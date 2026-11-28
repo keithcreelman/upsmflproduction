@@ -179,7 +179,7 @@
       else {
         start = new Date(acqMs + 14 * DAY);  // first 14 days = MYM
         date  = new Date(acqMs + 28 * DAY);  // days 15-28 = extension
-        basis = "WW/FCFS pickup — days 15-28 from acquisition";
+        basis = "Waiver/FCFS pickup — 14 to 28 days after the add";
       }
     } else if (isTradeAcq && !tradeIsRookieDeal) {
       // 4 weeks from the trade, but never EARLIER than the September deadline
