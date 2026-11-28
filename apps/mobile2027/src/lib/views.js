@@ -768,7 +768,7 @@
   function profile(S) {
     var p = M.playerOf(S, S.profile.pid);
     if (!p) {
-      var pr = S.intel && S.intel.players, wait = !pr || pr.state === "loading" || pr.state === "idle";
+      var pr = S.intel && S.intel.players, wait = !!pr && pr.state === "loading";   // only while MFL's player list is actually being read
       return '<div class="layer"><div class="scrim" data-act="close"></div><div class="sheet full" role="dialog" aria-modal="true" aria-label="Player profile" tabindex="-1"><div class="grab"></div><div class="top"><h3>' + (wait ? "Loading player…" : "Player not found") + '</h3></div>' + (wait ? "" : '<div class="ex">This player isn’t in the data that loaded.</div>') + '<button class="btn blk" data-act="close">Close</button></div></div>';
     }
     var fa = p.status === "fa", tab = S.profile.tab || (fa ? "perf" : "contract");
