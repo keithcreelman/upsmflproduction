@@ -860,33 +860,14 @@
         // pushes to loadErrors), so don't double-count it — just stop.
         if (!j) return {};
         if (!j.transactions) throw new Error("transactions export had no transactions");
-        var rows = asArray(j.transactions.transaction);
-        var map = {};
-        rows.forEach(function (t) {
-          if (!t) return;
-          var type = safeStr(t.type).toUpperCase();
-          var label;
-          if (type === "BBID_WAIVER") label = "WW blind-bid waiver claim";
-          else if (type === "FREE_AGENT") label = "WW free-agent add (FCFS)";
-          else return;
-          var fid = pad4(t.franchise);
-          var unix = safeInt(t.timestamp, 0);
-          if (!fid || unix <= 0) return;
-          var added = safeStr(t.transaction).split("|")[0];
-          if (!added) return;                       // drop-only row
-          var iso = isoEtDayFromUnix(unix);
-          if (!iso) return;                         // unreadable → no entry, not a guess
-          added.split(",").forEach(function (raw) {
-            var pid = safeStr(raw).replace(/\D/g, "");
-            if (!pid) return;
-            var key = fid + ":" + pid;
-            // Latest add for this franchise+player wins (claimed, dropped,
-            // re-claimed → the re-claim is the acquisition).
-            if (map[key] && map[key].unix >= unix) return;
-            map[key] = { label: label, date: iso, unix: unix };
-          });
-        });
-        return map;
+        // #1533: every acquisition kind (waiver, FCFS, trade, auction) plus the
+        // §C3 MYM clock, from the ONE shared builder desktop uses too
+        // (site/shared/contract_windows.js buildAcquisitionIndex).
+        var CW = window.UPS_CONTRACT_WINDOWS;
+        if (!CW || typeof CW.buildAcquisitionIndex !== "function") throw new Error("contract_windows.js acquisition index not loaded");
+        var ix = CW.buildAcquisitionIndex(j);
+        if (!ix.ok) throw new Error("transactions export unreadable");
+        return ix.byKey;
       })
       .catch(function (err) {
         state.loadErrors.push("waiver acquisitions (transactions): " +
