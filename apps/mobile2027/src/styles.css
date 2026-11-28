@@ -849,14 +849,23 @@ button.btnrow{cursor:pointer}
 .lgtg.sm{border-top:1px solid var(--bd);margin-top:6px}
 .lgt th{border-bottom:2px solid var(--bd)}
 
-/* All matchups in division blocks (Keith 11-28: "grouped based on the matchups ... divisional or not ... block it off"). A division block carries the
-   accent bar and a filled tag; a non-division block an outlined tag. The tag is words, never color alone. */
-.scblk{background:var(--s2);border:1px solid var(--bd);border-radius:12px;padding:0 12px;display:flex;flex-direction:column}
-.scblk.dv{border-left:5px solid var(--ac)}
-.scblk .scamr:first-of-type{border-top:2px solid var(--bd)}
-.scblk .scamr.nt{border-top:2px solid var(--bd)}   /* the next team's three games */
-.scbh{display:flex;align-items:center;gap:8px;min-height:40px;font-size:13px}
+/* All matchups in division blocks (Keith 11-28: "grouped based on the matchups ... divisional or not ... block it off", then "it needs some more
+   contrast"). Each block has a 2px outline in the text color and a solid title band in inverse colors: dark text color for Non-division, the
+   accent for Division (plus a 6px accent bar). Every other team's three games are shaded, with a heavier rule where the team changes. The tag is
+   words, never color alone. */
+.scblk{background:var(--sf);border:2px solid var(--tx);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;flex:none}
+.scblk.dv{border-color:var(--ac);border-left-width:6px}
+.scblk .scamr{padding:0 12px}
+.scblk .scamr.z{background:var(--bg)}   /* Light: the page tint (1.27:1 against the card) */
+[data-skin="dark"] .scblk .scamr.z,[data-skin="hc"] .scblk .scamr.z{background:var(--s2)}
+.scblk .scamr.nt{border-top:2px solid var(--tx)}   /* the next team's three games */
+.scbh{display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 12px;font-size:14px;background:var(--tx);color:var(--sf)}
+.scblk.dv .scbh{background:var(--ac);color:var(--on)}
 .scbh .in{flex:1;min-width:0}
+.scbh .mu{color:inherit;font-weight:400}
+.scblk .scbh + .scamr{border-top:0}
 .sctag{flex:none;font-size:12px;font-weight:700;line-height:1;padding:5px 8px;border-radius:999px;border:1.5px solid var(--bd);color:var(--tx);white-space:nowrap}
 .sctag.dv{background:var(--ac);border-color:var(--ac);color:var(--on)}
+.scbh .sctag{border-color:currentColor;color:inherit;background:transparent}
+.scbh .sctag.dv{background:var(--on);border-color:var(--on);color:var(--ac)}
 .scgcap{display:flex;align-items:center;gap:8px;margin:2px 0 6px}

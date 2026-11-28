@@ -190,12 +190,12 @@
   function allSheet(S, h) {
     var c = ctx(S, h); if (!c) return "";
     var fid = viewFid(S), P = pairs(c, fid), key = S.sc.mu, list = P.mine.concat(P.rest);
-    function row(pr, i, g) {
+    function row(pr, i, g, z) {
       var A = c.team(pr[0]), B = c.team(pr[1]), on = pr.join("|") === key || pr.slice().reverse().join("|") === key, nt = g && i > 0 && g[i - 1][0] !== pr[0];
-      return btn("scpick", "scamr" + (on ? " on" : "") + (nt ? " nt" : ""), ' data-v="' + esc(pr.join("|")) + '"', '<span class="in">' + esc(A.name) + "</span><b>" + f1(A.live) + '</b><span class="mu">–</span><b>' + f1(B.live) + '</b><span class="in r">' + esc(B.name) + "</span>");
+      return btn("scpick", "scamr" + (on ? " on" : "") + (nt ? " nt" : "") + (z ? " z" : ""), ' data-v="' + esc(pr.join("|")) + '"', '<span class="in">' + esc(A.name) + "</span><b>" + f1(A.live) + '</b><span class="mu">–</span><b>' + f1(B.live) + '</b><span class="in r">' + esc(B.name) + "</span>");
     }
     var bl = blocks(S, list, fid);
-    var rows = bl ? bl.map(function (B) { return '<section class="scblk' + (B.inDiv ? " dv" : "") + '" aria-label="' + esc(B.inDiv ? divName(B.a) + ", division games" : divName(B.a) + " vs " + divName(B.b) + ", non-division games") + '">' + blockHead(B) + B.games.map(row).join("") + "</section>"; }).join("")
+    var rows = bl ? bl.map(function (B) { return '<section class="scblk' + (B.inDiv ? " dv" : "") + '" aria-label="' + esc(B.inDiv ? divName(B.a) + ", division games" : divName(B.a) + " vs " + divName(B.b) + ", non-division games") + '">' + blockHead(B) + (function () { var gi = 0; return B.games.map(function (pr, i, g) { if (i > 0 && g[i - 1][0] !== pr[0]) gi++; return row(pr, i, g, gi % 2 === 1); }).join(""); })() + "</section>"; }).join("")
       : list.map(function (pr) { return row(pr); }).join("");
     return '<div class="layer"><div class="scrim" data-act="scallclose"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="All matchups" tabindex="-1"><div class="grab"></div><div class="top"><h3>All matchups · Week ' + week(S) + "</h3></div>" + rows + btn("scallclose", "btn blk", "", "Close") + "</div></div>";
   }
