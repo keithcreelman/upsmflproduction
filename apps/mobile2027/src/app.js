@@ -270,7 +270,7 @@
       var h = hashState();
       // Market R14: the free agents' names, positions and clubs (also for a free agent's profile opened from the address); the week's projections
       if ((S.tab === "market" && S.mk) || (h.p && !S.model.byId[h.p])) ensurePlayers(false, true);
-      if (S.tab === "market" && S.mk) mkProj(false);
+      if (S.tab === "market" && S.mk) { mkProj(false); mkGames(false); }
       var ids = S.model.teams.map(function (t) { return t.id; });
       if (h.t && ids.indexOf(h.t) >= 0) S.teamId = h.t;
       if (ids.indexOf(S.teamId) < 0) S.teamId = ids[0];
@@ -850,6 +850,13 @@
     m.projWeek = wk;
     mkRead("proj", function () { return TTs.weekProj(cfg, wk); }, function (b) { return MK().projMap(b, wk); });
   }
+  // Keith 2026-11-28 ("Like this"): each row's game line and this week's score, from the same lineup-week reads Team › Performance uses
+  function mkGames(force) {
+    var wk = S.model && S.model.week; if (!wk || !S.mk) return;
+    var mu = S.intel.mu[wk], sc = S.intel.scores[wk];
+    if (!mu || (force && mu.state === "error")) intelRead(S.intel.mu, wk, function (f) { return loader.loadMatchups(wk, f); }, !!force);
+    if (!sc || (force && sc.state === "error")) intelRead(S.intel.scores, wk, function (f) { return loader.loadScores(wk, f); }, !!force);
+  }
   function mkPending() { return mkMe() ? mkRead("pend", function () { return WV().pending(cfg); }, MK().pendRounds) : Promise.resolve(null); }
   function loadMarket(force) {
     if (!S.mk || !WV()) return;
@@ -861,7 +868,7 @@
     if (force || m.hot.state !== "ok") mkRead("hot", function () { return WV().hotCold(cfg); }, function (b) { return M.hotList(b) || []; });
     if (force || m.pts.state !== "ok") mkRead("pts", function () { return TTs.seasonScores(cfg, "YTD"); }, M.scoreMap);
     if (force || m.ppg.state !== "ok") mkRead("ppg", function () { return TTs.seasonScores(cfg, "AVG"); }, M.scoreMap);
-    mkProj(force);
+    mkProj(force); mkGames(force);
     if (force || m.pend.state !== "ok") mkPending();
   }
   function mkResult(r, after) { S.mk.busy = false; r.kind = "market"; S.submit = r; S.sheet = "result"; S.afterResult = after || null; render(); }
@@ -928,6 +935,7 @@
     else if (act === "mkmore") { m.more++; render(true); }
     else if (act === "mkretry") loadMarket(true);
     else if (act === "mkhotinfo") { S.sheet = "mkhot"; render(); }
+    else if (act === "mkcols") { S.sheet = "mkcols"; render(); }
     else if (act === "mkp" && pid) { S.sheet = null; openProfile(pid, false, true); }   // the same player profile as everywhere else
     else if (act === "mkgo" && pid) mkGo(pid);
     else if (act === "mkedit" && v) { if (!mkMe()) return; m.bs = M.openBid(S, null, parseInt(v, 10)); S.sheet = "mkbid"; render(); }

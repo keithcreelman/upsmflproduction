@@ -139,7 +139,7 @@ test("only what the screens use is kept: games and per-game averages from the ma
     st.rawMatchups = true;
     const mu = await L.loadMatchups(11); t.equal(mu.state, "ok");
     t.deepEqual(Object.keys(mu.data).sort(), ["asOf", "avg", "games", "hist", "horizon", "horizonWeeks", "lastComplete", "latestFinal", "season", "week"], "no spreads, weather or defense ratings are kept");
-    const g = Object.values(mu.data.games)[0]; t.deepEqual(Object.keys(g).sort(), ["isHome", "kickoff", "opp", "status"]);
+    const g = Object.values(mu.data.games)[0]; t.deepEqual(Object.keys(g).sort(), ["isHome", "kickoff", "opp", "passDefRank", "rushDefRank", "status"]);   // Market R14 (2026-11-28): the defense ranks draw the opponent rank
     t.ok(Object.keys(mu.data.games).length >= 20 && Object.values(mu.data.avg).every((a) => typeof a.avg === "number" && !Number.isNaN(a.avg)));
     const ss = await L.loadStatus(); t.equal(ss.state, "ok");
     t.doesNotMatch(JSON.stringify(ss.data), /exp_return|return_date/);

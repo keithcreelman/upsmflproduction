@@ -8,10 +8,10 @@
    answer (/api/waivers/availability), never re-derived here. This file only draws and builds; it has no network code. */
 (function (root, factory) {
   var req = typeof require === "function";
-  var api = factory(req ? require("./format.js") : root.UPS2027.format);
+  var api = factory(req ? require("./format.js") : root.UPS2027.format, req ? require("./photo.js") : root.UPS2027.photo);
   if (typeof module === "object" && module.exports) module.exports = api;
   else { root.UPS2027 = root.UPS2027 || {}; root.UPS2027.market = api; }
-})(typeof self !== "undefined" ? self : this, function (F) {
+})(typeof self !== "undefined" ? self : this, function (F, PH) {
   "use strict";
   var esc = F.esc;
   function pad4(x) { var s = String(x == null ? "" : x).trim(); return s ? ("0000" + s).slice(-4) : ""; }
@@ -24,7 +24,8 @@
   var GROUPS = [["all", "All"], ["QB", "QB", ["QB"]], ["RB", "RB", ["RB"]], ["WR", "WR", ["WR"]], ["TE", "TE", ["TE"]], ["K", "K", ["PK"]], ["P", "P", ["PN"]],
     ["DL", "DL", ["DT", "DE"]], ["LB", "LB", ["LB"]], ["DB", "DB", ["CB", "S"]]];
   // Keith 2026-11-28 phone review: "espn, yahoo, cbs they all show projected points". MFL's projection for the lineup week is shown and sorts first.
-  var SORTS = [["proj", "Proj"], ["pts", "Points"], ["ppg", "Per game"], ["hot", "Trending"]];
+  // Keith 2026-11-28 ("Like this": Yahoo, ESPN and Sleeper lists): number columns on the right, sorted by tapping the column. Score is this week's points.
+  var SORTS = [["proj", "Proj"], ["wk", "Score"], ["pts", "Season"]];
   var PAGE = 40, STRIP = 15;
   function posText(p) { return p === "PK" ? "K" : p === "PN" ? "P" : p; }
   function inGroup(pos, g) { var G = GROUPS.filter(function (x) { return x[0] === g; })[0]; return !G || !G[2] || G[2].indexOf(pos) >= 0; }
@@ -79,8 +80,27 @@
     if (!p) return null;
     var pts = m.pts.state === "ok" ? m.pts.data[pid] : null, ppg = m.ppg.state === "ok" ? m.ppg.data[pid] : null, proj = m.proj.state === "ok" ? m.proj.data[pid] : null, hot = null;
     if (m.hot.state === "ok" && m.hot.data) m.hot.data.some(function (x) { if (x.id === String(pid)) { hot = x.pct; return true; } return false; });
-    return { id: String(pid), name: first(p.name), pos: p.pos, club: p.club, pts: pts == null ? null : pts, ppg: ppg == null ? null : ppg, proj: proj == null ? null : proj, hot: hot };
+    var g = gameOf(S, p.club), sc = weekScores(S), wk = g && (g.status === "final" || g.status === "live") && sc && typeof sc[pid] === "number" ? sc[pid] : null;
+    return { id: String(pid), name: first(p.name), pos: p.pos, club: p.club, pts: pts == null ? null : pts, ppg: ppg == null ? null : ppg, proj: proj == null ? null : proj, wk: wk, hot: hot };
   }
+  // This week's NFL game for a club (the Worker's lineup matchups read: opponent, home or away, kickoff, status, each club's MFL defense ranks).
+  function games(S) { var wk = S.model && S.model.week, r = wk && S.intel && S.intel.mu ? S.intel.mu[wk] : null; return r && r.state === "ok" && r.data && r.data.games ? r.data.games : null; }
+  function gameOf(S, club) { var g = games(S), c = String(club || "").toUpperCase(); return g && c ? g[c] || null : null; }
+  function weekScores(S) { var wk = S.model && S.model.week, r = wk && S.intel && S.intel.scores ? S.intel.scores[wk] : null; return r && r.state === "ok" && r.data ? r.data.scores : null; }
+  function ord(n) { var v = n % 100; return n + (v >= 11 && v <= 13 ? "th" : n % 10 === 1 ? "st" : n % 10 === 2 ? "nd" : n % 10 === 3 ? "rd" : "th"); }
+  // "Sun 1:00 PM @ MIN (3rd)" / "Final · v DEN" / "Bye". The rank is the opponent's MFL defense rank against the pass (QB, WR, TE) or the run (RB);
+  // 1st is the toughest (red), 23rd and lower the easiest (green). Other positions get no rank.
+  function gameLine(S, x) {
+    var all = games(S); if (!all) return "";
+    var g = gameOf(S, x.club); if (!g) return x.club ? "Bye" : "";
+    var vs = (g.isHome ? "v " : "@ ") + F.commonCode(g.opp), o = all[String(g.opp).toUpperCase()] || {};
+    var rk = x.pos === "RB" ? o.rushDefRank : x.pos === "QB" || x.pos === "WR" || x.pos === "TE" ? o.passDefRank : null;
+    var tag = rk ? ' <span class="mkrk' + (rk <= 10 ? " tough" : rk >= 23 ? " easy" : "") + '">(' + ord(rk) + ")</span>" : "";
+    if (g.status === "final") return "Final · " + esc(vs);
+    if (g.status === "live") return "Live · " + esc(vs) + tag;
+    return esc((F.etKickoff(g.kickoff) || "") + " " + vs) + tag;
+  }
+  function short(n) { var s = String(n || ""), i = s.indexOf(" "); return i > 0 ? s.charAt(0) + ". " + s.slice(i + 1) : s; }
   function isFree(S, pid) { return S.mk.fa.state === "ok" && !!S.mk.fa.data[String(pid)]; }
   function pool(S) {
     var m = S.mk, by = names(S);
@@ -92,7 +112,7 @@
       if (q && x.name.toLowerCase().indexOf(q) < 0 && String((by[id] || {}).name || "").toLowerCase().indexOf(q) < 0) return;
       out.push(x);
     });
-    var key = m.sort === "ppg" ? "ppg" : m.sort === "hot" ? "hot" : m.sort === "pts" ? "pts" : "proj";
+    var key = m.sort === "wk" ? "wk" : m.sort === "pts" ? "pts" : "proj";
     out.sort(function (a, b) { var av = a[key] == null ? -1 : a[key], bv = b[key] == null ? -1 : b[key]; return bv - av || (b.pts || 0) - (a.pts || 0) || a.name.localeCompare(b.name); });
     return out;
   }
@@ -140,6 +160,15 @@
 
   // ---- drawing ----
   function btn(a, cls, attrs, label) { return '<button class="' + cls + '" data-act="' + a + '"' + attrs + ">" + label + "</button>"; }
+  // The round button at the left of a row or card: + to Bid / Add; a check when his bid is held; a dashed + (opens his profile, which says why) otherwise.
+  function plus(S, x) {
+    var a = action(S, x.id), id = ' data-pid="' + esc(x.id) + '"';
+    if (a.held) return btn("mkgo", "mkplus held", id + ' aria-label="Edit your bid on ' + esc(x.name) + '"', "✓");
+    if (a.kind === "bid" || a.kind === "add") return btn("mkgo", "mkplus", id + ' aria-label="' + esc(a.label + " " + x.name) + '"', "+");
+    return btn("mkp", "mkplus lk", id + ' aria-label="' + esc(a.badge + ": " + x.name) + '"', "+");
+  }
+  function photo(x) { var u = PH ? PH.chain("", x.id) : []; return '<span class="mkph" aria-hidden="true"><img alt="" loading="lazy" data-chain="' + esc(JSON.stringify(u)) + '" referrerpolicy="no-referrer" decoding="async"></span>'; }
+  function num(v) { return v == null ? "–" : f1(v); }
   function actBtn(S, pid, small) {
     var a = action(S, pid), cls = small ? "mkab sm" : "btn pri blk";
     if (a.kind === "bid" || a.kind === "add") return btn("mkgo", cls, ' data-pid="' + esc(pid) + '"', esc(a.label));
@@ -158,8 +187,8 @@
     var head = '<div class="mkstrip-h"><b>Trending adds</b>' + btn("mkhotinfo", "link sm", "", "MFL-wide ⓘ") + "</div>";
     if (!list.length) return head + '<div class="mu sm mkpad">No trending free agents' + (m.pos !== "all" ? " at " + esc(g ? g[1] : m.pos) : "") + " this week.</div>";
     return head + '<div class="mkstrip" role="list" aria-label="Trending adds">' + list.map(function (x) {
-      return '<div class="mkcard" role="listitem">' + btn("mkp", "mkname", ' data-pid="' + esc(x.id) + '"', esc(x.name)) +
-        '<div class="mu sm">' + esc(posText(x.pos) + " · " + (x.club || "FA") + " · " + projText(S, x)) + '</div><div class="mkrow2"><span class="mkup">▲ ' + Math.round(x.hot) + "%</span>" + actBtn(S, x.id, true) + "</div></div>";
+      return '<div class="mkcard" role="listitem">' + plus(S, x) + '<div class="in"><div class="mkct">' + btn("mkp", "mkname", ' data-pid="' + esc(x.id) + '"', esc(short(x.name))) +
+        ' <span class="mkpct">▲' + Math.round(x.hot) + "%</span></div>" + '<div class="mu sm">' + esc(posText(x.pos) + " · " + F.commonCode(x.club || "FA") + " · " + projText(S, x)) + "</div></div></div>";
     }).join("") + "</div>";
   }
   function chips(S) {
@@ -168,21 +197,29 @@
     }).join("") + "</div>";
   }
   function sorts(S) {
-    return '<div class="seg mkseg" role="group" aria-label="Sort">' + SORTS.map(function (s) { return '<button data-act="mksort" data-v="' + s[0] + '" aria-pressed="' + (S.mk.sort === s[0]) + '">' + s[1] + "</button>"; }).join("") + "</div>";
+    return '<div class="mkhd" role="group" aria-label="Sort"><span class="mkhp">Player ' + btn("mkcols", "link sm", ' aria-label="What the columns mean"', "ⓘ") + "</span>" + SORTS.map(function (s) {
+      var on = S.mk.sort === s[0];
+      return '<button class="mkcol' + (s[0] === "pts" ? " c3" : "") + '" data-act="mksort" data-v="' + s[0] + '" aria-pressed="' + on + '">' + (on ? "▾" : "") + s[1] + "</button>";
+    }).join("") + "</div>";
   }
   function row(S, x) {
-    var a = action(S, x.id);
-    return '<div class="mkr">' + '<div class="in">' + btn("mkp", "mkname", ' data-pid="' + esc(x.id) + '"', esc(x.name)) +
-      '<div class="mu sm"><b>' + esc(projText(S, x)) + "</b> · " + esc(posText(x.pos) + " · " + (x.club || "FA") + " · " + stat(x)) + (a.held ? " · <b>Bid in group " + a.held + "</b>" : "") + "</div></div>" + actBtn(S, x.id, true) + "</div>";
+    var a = action(S, x.id), gl = gameLine(S, x), flags = [];
+    if (a.held) flags.push("<b>Bid in group " + a.held + "</b>");
+    else if (a.kind === "no" || a.kind === "wait") flags.push(esc(a.badge));
+    if (x.hot != null) flags.push('<span class="mkup">▲' + Math.round(x.hot) + "%</span>");
+    var pr = S.mk.proj.state === "ok" ? num(x.proj) : S.mk.proj.state === "error" ? "n/a" : "…";
+    return '<div class="mkr">' + plus(S, x) + photo(x) + '<div class="in">' + btn("mkp", "mkname", ' data-pid="' + esc(x.id) + '"', esc(short(x.name))) +
+      '<div class="mu sm">' + esc(posText(x.pos) + " · " + F.commonCode(x.club || "FA")) + (flags.length ? " · " + flags.join(" · ") : "") + "</div>" + (gl ? '<div class="mu sm mkgl">' + gl + "</div>" : "") + "</div>" +
+      '<span class="mkn"><b>' + pr + '</b></span><span class="mkn">' + num(x.wk) + '</span><span class="mkn c3">' + num(x.pts) + "</span></div>";
   }
   function findBody(S) {
     var m = S.mk, list = pool(S), out = strip(S);
-    out += '<div class="mkpad"><input id="mkq" type="search" placeholder="Search free agents" autocomplete="off" value="' + esc(m.q) + '" aria-label="Search free agents"></div>' + chips(S) + sorts(S);
+    out += '<div class="mkpad"><input id="mkq" type="search" placeholder="Search free agents" autocomplete="off" value="' + esc(m.q) + '" aria-label="Search free agents"></div>' + chips(S);
     if (m.fa.state === "error") return out + '<div class="card hl"><b>Couldn’t read MFL’s free agents.</b>' + btn("mkretry", "btn blk", "", "Try again") + "</div>";
     if (!list) return out + '<div class="mu ctr sm">Loading free agents…</div>';
     if (!list.length) return out + '<div class="mu ctr sm">No free agents match.</div>';
     var n = PAGE * (m.more + 1);
-    return out + '<div class="card rows mkl">' + list.slice(0, n).map(function (x) { return row(S, x); }).join("") + "</div>" +
+    return out + '<div class="card rows mkl">' + sorts(S) + list.slice(0, n).map(function (x) { return row(S, x); }).join("") + "</div>" +
       (list.length > n ? btn("mkmore", "btn blk", "", "Show " + Math.min(PAGE, list.length - n) + " more") : "") + '<div class="mu ctr sm">' + list.length + " free agents</div>";
   }
   function pickLine(S, p) {
@@ -320,6 +357,12 @@
       (!signed ? '<div class="ex"><b>Sign in to bid or add:</b> open the test league home page link on this phone.</div>' :
         a.kind === "bid" || a.kind === "add" ? btn("mkgo", "btn pri blk", ' data-pid="' + esc(pid) + '"', a.kind === "add" ? "Add now" : a.held ? "Edit bid" : "Bid") : '<div class="mkbadge">' + esc(a.badge) + "</div>") + "</div>";
   }
+  function colsInfo(S) {
+    var wk = S.model && S.model.week;
+    return sheet("Columns", kvs([["Proj", "MFL’s projection for " + (wk ? "Week " + wk : "this week") + "."], ["Score", "His points this week, once his game starts."], ["Season", "His points this season."],
+      ["(3rd)", "The opponent’s MFL defense rank against the pass (QB, WR, TE) or the run (RB). 1st is the toughest: red is tough, green is easy."], ["✓", "Your bid on him is in a group."], ["Dashed +", "Can’t be claimed now. Tap for why."]]) + btn("mkclose", "btn blk", "", "Close"));
+  }
+  function kvs(rows) { return '<div class="kv">' + rows.map(function (r) { return "<b>" + esc(r[0]) + "</b><span>" + esc(r[1]) + "</span>"; }).join("") + "</div>"; }
   function hotInfo() {
     return sheet("Trending adds", '<div class="ex">MFL’s most added players across all its leagues this week, with the share of leagues that added each one. Most are ordinary yearly leagues without individual defenders, so this shows what’s hot league-wide, not what UPS owners are doing. Only players who are free agents here are shown, at the position you picked.</div>' + btn("mkclose", "btn blk", "", "Close"));
   }
@@ -330,6 +373,7 @@
     if (S.sheet === "mkbid" && S.mk.bs) return bidSheet(S);
     if (S.sheet === "mkadd" && S.mk.ad) return addSheet(S);
     if (S.sheet === "mkhot") return hotInfo();
+    if (S.sheet === "mkcols") return colsInfo(S);
     return "";
   }
 
@@ -372,6 +416,6 @@
   }
 
   return { fresh: fresh, screen: screen, layer: layer, scoreMap: scoreMap, faIds: faIds, hotList: hotList, pendRounds: pendRounds, picksOf: picksOf, samePicks: samePicks,
-    projMap: projMap, profileBlock: profileBlock, worstCase: worstCase, groupsWith: groupsWith, rosterCheck: rosterCheck, pool: pool, trending: trending, action: action, availability: availability, windowLine: windowLine, openBid: openBid, chooseWhere: chooseWhere, changed: changed,
+    gameLine: gameLine, short: short, projMap: projMap, profileBlock: profileBlock, worstCase: worstCase, groupsWith: groupsWith, rosterCheck: rosterCheck, pool: pool, trending: trending, action: action, availability: availability, windowLine: windowLine, openBid: openBid, chooseWhere: chooseWhere, changed: changed,
     move: move, amount: amount, typed: typed, wire: wire, why: why, bidOutcome: bidOutcome, addOutcome: addOutcome, info: info, UPS_POS: UPS_POS, GROUPS: GROUPS, pad4: pad4 };
 });
