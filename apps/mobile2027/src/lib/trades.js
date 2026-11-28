@@ -7,10 +7,10 @@
    limit, the accept gate and a 3-team trade's state are the worker's answers. This file only draws and builds; it has no network code. */
 (function (root, factory) {
   var req = typeof require === "function";
-  var api = factory(req ? require("./format.js") : root.UPS2027.format, req ? require("./adjust.js") : root.UPS2027.adjust, req ? require("./tradeimpact.js") : root.UPS2027.tradeimpact);
+  var api = factory(req ? require("./format.js") : root.UPS2027.format, req ? require("./adjust.js") : root.UPS2027.adjust, req ? require("./tradeimpact.js") : root.UPS2027.tradeimpact, req ? require("./photo.js") : root.UPS2027.photo);
   if (typeof module === "object" && module.exports) module.exports = api;
   else { root.UPS2027 = root.UPS2027 || {}; root.UPS2027.trades = api; }
-})(typeof self !== "undefined" ? self : this, function (F, A, IMP) {
+})(typeof self !== "undefined" ? self : this, function (F, A, IMP, PH) {
   "use strict";
   var esc = F.esc;
   function pad4(x) { var s = String(x == null ? "" : x).trim(); return s ? ("0000" + s).slice(-4) : ""; }
@@ -50,13 +50,15 @@
     return t;
   }
   // A player's name opens the app's player profile (the same "card" action the roster uses), without changing the selected team.
+  // Keith 2026-11-28: a headshot beside each player in an offer (same chain as the profile; the model's ESPN id when he is on a roster)
+  function face(S, pid) { var p = S && S.model ? S.model.byId[String(pid)] : null; return PH && PH.face ? PH.face(p ? p.espnId : "", pid, "face sm") : ""; }
   function plink(pid, name) { return '<button class="plk" data-act="card" data-pid="' + esc(pid) + '" data-x="1">' + esc(name) + "</button>"; }
   function line(S, toks) { return toks.length ? toks.map(function (t) { return esc(tokenLabel(S, t)); }).join(" · ") : '<span class="mu">Nothing</span>'; }
   // The review's detail row for one token: a player's salary and years left, a pick's original team, cap money.
   function detailRow(S, tok) {
     var t = String(tok || "").toUpperCase(); if (/^P_\d+$/.test(t)) t = t.slice(2);
     var p = /^\d+$/.test(t) && S.model ? S.model.byId[t] : null;
-    if (p) return '<div class="trd"><span class="in">' + plink(p.id, p.name) + " " + esc(p.pos) + '</span><span class="mu">' + esc((p.salary != null ? k$(p.salary) : "") + (p.years ? " · " + p.years + (p.years === 1 ? " yr" : " yrs") : "")) + "</span></div>";
+    if (p) return '<div class="trd">' + face(S, p.id) + '<span class="in">' + plink(p.id, p.name) + " " + esc(p.pos) + '</span><span class="mu">' + esc((p.salary != null ? k$(p.salary) : "") + (p.years ? " · " + p.years + (p.years === 1 ? " yr" : " yrs") : "")) + "</span></div>";
     return '<div class="trd"><span class="in">' + esc(tokenLabel(S, tok)) + "</span></div>";
   }
 
@@ -245,7 +247,7 @@
     if (inv.state === "error") return '<div class="ex wn">' + esc(inv.why || "Couldn’t read this team.") + ' <button class="link" data-act="trinv">Try again</button></div>';
     return toks.map(function (t) {
       var ip = playerOf(inv, t), txt = ip ? plink(ip.player_id, (S.model && S.model.byId[String(ip.player_id)] || {}).name || ip.display) + " " + esc(ip.position + " " + k$(ip.salary) + (ip.taxi ? " · Taxi" : "")) : esc(assetText(S, inv, t));
-      return '<div class="trsel"><span class="in">' + txt + "</span>" + (extra ? extra(t) : "") + '<button class="btn sm" data-act="trrm" data-v="' + esc(t) + '" data-fid="' + esc(fid) + '" aria-label="Remove">✕</button></div>';
+      return '<div class="trsel">' + (ip ? face(S, ip.player_id) : "") + '<span class="in">' + txt + "</span>" + (extra ? extra(t) : "") + '<button class="btn sm" data-act="trrm" data-v="' + esc(t) + '" data-fid="' + esc(fid) + '" aria-label="Remove">✕</button></div>';
     }).join("");
   }
   function addBtn(fid) { return '<button class="btn sm trad" data-act="trpick" data-fid="' + esc(fid) + '">+ Add</button>'; }
@@ -357,7 +359,7 @@
       if (!moves.length) return;
       h += '<div class="card"><h2>' + esc(to === me ? "You get" : teamName(S, to) + " gets") + "</h2>" + moves.map(function (m) {
         var fr = pad4(m.from && m.from.fid);
-        return (m.assets || []).map(function (a) { var ap = a.kind === "player" ? pid(a.player_id || a.token || a.id) : "", apl = ap && S.model && S.model.byId[ap]; return '<div class="trd"><span class="in">' + (apl ? plink(ap, apl.name) + " " + esc(apl.pos) : esc(threeAsset(S, a))) + '</span><span class="mu">from ' + esc(fr === me ? "you" : teamName(S, fr)) + "</span></div>"; }).join("");
+        return (m.assets || []).map(function (a) { var ap = a.kind === "player" ? pid(a.player_id || a.token || a.id) : "", apl = ap && S.model && S.model.byId[ap]; return '<div class="trd">' + (apl ? face(S, ap) : "") + '<span class="in">' + (apl ? plink(ap, apl.name) + " " + esc(apl.pos) : esc(threeAsset(S, a))) + '</span><span class="mu">from ' + esc(fr === me ? "you" : teamName(S, fr)) + "</span></div>"; }).join("");
       }).join("") + "</div>";
     });
     h += impactCard(S, me, movesOf3(tr));
@@ -395,7 +397,7 @@
     if (inv.state !== "ok") return h + '<div class="ex">' + (inv.state === "error" ? esc(inv.why || "Couldn’t read this team.") : "Loading…") + "</div></div></div>";
     h += (inv.players || []).map(function (p) {
       var k = "P_" + p.player_id, on = !!sel[k];
-      return '<button class="so trso" data-act="trtoggle" data-v="' + esc(k) + '" aria-pressed="' + on + '"><span class="in"><b>' + esc(p.display) + "</b><small>" + esc(p.position + " · " + k$(p.salary) + (p.taxi ? " · Taxi" : "")) + '</small></span><span class="trk" aria-hidden="true">' + (on ? "✓" : "+") + "</span></button>";
+      return '<button class="so trso" data-act="trtoggle" data-v="' + esc(k) + '" aria-pressed="' + on + '">' + face(S, p.player_id) + '<span class="in"><b>' + esc(p.display) + "</b><small>" + esc(p.position + " · " + k$(p.salary) + (p.taxi ? " · Taxi" : "")) + '</small></span><span class="trk" aria-hidden="true">' + (on ? "✓" : "+") + "</span></button>";
     }).join("");
     h += (inv.future_picks || []).map(function (fp) {
       var k = pickToken(fp), why = pickBlocked(fp), on = !why && !!sel[k];

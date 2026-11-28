@@ -166,7 +166,7 @@
     if (a.kind === "bid" || a.kind === "add") return btn("mkgo", "mkplus", id + ' aria-label="' + esc(a.label + " " + x.name) + '"', "+");
     return btn("mkp", "mkplus lk", id + ' aria-label="' + esc(a.badge + ": " + x.name) + '"', "+");
   }
-  function photo(x) { var u = PH ? PH.chain("", x.id) : []; return '<span class="mkph" aria-hidden="true"><img alt="" loading="lazy" data-chain="' + esc(JSON.stringify(u)) + '" referrerpolicy="no-referrer" decoding="async"></span>'; }
+  function photo(x) { return PH && PH.face ? PH.face("", x.id) : ""; }   // the same round headshot as the roster and trade rows
   function num(v) { return v == null ? "–" : f1(v); }
   function actBtn(S, pid, small) {
     var a = action(S, pid), cls = small ? "mkab sm" : "btn pri blk";

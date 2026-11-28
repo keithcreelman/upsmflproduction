@@ -87,9 +87,9 @@ test("slot badges: numbered labels, OFX/SFX/DFX, the occupying player's position
   // bench, IR and taxi rows keep the existing colored position badge; F4 (Keith 2026-11-26): on the current week's Lineup the bench badge is the
   // planner control (it opens the slots the player can fill); the name still opens the profile
   const html3 = V.rosterBody(S);
-  M.benchGroups(team(S)).forEach((g) => g.players.forEach((p) => t.match(html3, new RegExp('<button class="tag pp pbt" data-act="planfor" data-v="' + p.id + '" aria-label="[^"]*">' + '<span class="pc ' + p.pos + '">' + ({ PK: "K", PN: "P" }[p.pos] || p.pos) + '</span></button><div class="in"><button class="nm" data-act="card" data-pid="' + p.id + '"'))));
+  M.benchGroups(team(S)).forEach((g) => g.players.forEach((p) => t.match(html3, new RegExp('<button class="tag pp pbt" data-act="planfor" data-v="' + p.id + '" aria-label="[^"]*">' + '<span class="pc ' + p.pos + '">' + ({ PK: "K", PN: "P" }[p.pos] || p.pos) + '</span></button>(?:<span class="face"[^>]*><img [^>]*></span>)?<div class="in"><button class="nm" data-act="card" data-pid="' + p.id + '"'))));   // 2026-11-28: a headshot sits between the badge and the name
   t.doesNotMatch(V.rosterBody(state(intel, { view: "byes" })), /data-act="planfor"/, "the bench badge is a control only on the Lineup view");
-  M.reserve(team(S), "ir").concat(M.reserve(team(S), "taxi")).forEach((p) => t.match(html3, new RegExp('<span class="pc ' + p.pos + '">' + ({ PK: "K", PN: "P" }[p.pos] || p.pos) + '</span></span><div class="in"><button class="nm" data-act="card" data-pid="' + p.id + '"')));
+  M.reserve(team(S), "ir").concat(M.reserve(team(S), "taxi")).forEach((p) => t.match(html3, new RegExp('<span class="pc ' + p.pos + '">' + ({ PK: "K", PN: "P" }[p.pos] || p.pos) + '</span></span>(?:<span class="face"[^>]*><img [^>]*></span>)?<div class="in"><button class="nm" data-act="card" data-pid="' + p.id + '"')));
 });
 
 test("one count: 'Starting lineup · N/18' from the slot model, MFL's own count agrees, and a mismatch is said", async () => {

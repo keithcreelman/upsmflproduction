@@ -167,7 +167,7 @@
       // F4 (Keith 2026-11-26): while planning, a bench player's badge opens the slots he can fill, the same way a starter's slot badge does
       o.planFor ? '<button class="tag pp pbt" data-act="planfor" data-v="' + esc(p.id) + '" aria-label="' + esc(p.name + ", " + posText(p.pos) + ". Plan a change: the slots he can fill") + '">' + pcx(p.pos) + "</button>" :
       '<span class="tag pp">' + pcx(p.pos) + "</span>";
-    return '<div class="rx' + (o.problem ? " prob" : "") + '">' + tag + '<div class="in"><button class="nm" data-act="card" data-pid="' + esc(p.id) + '" aria-label="' + esc(p.name) + ', open player profile"><span class="n1">' + esc(p.name) + "</span><small>" + small + "</small></button>" +
+    return '<div class="rx' + (o.problem ? " prob" : "") + '">' + tag + P.face(p.espnId, p.id) + '<div class="in"><button class="nm" data-act="card" data-pid="' + esc(p.id) + '" aria-label="' + esc(p.name) + ', open player profile"><span class="n1">' + esc(p.name) + "</span><small>" + small + "</small></button>" +
       (chips.length ? '<div class="fl">' + chips.join("") + "</div>" : "") + "</div>" + right + '<span class="go" aria-hidden="true">›</span></div>';
   }
   // R6: a starting slot's badge. A filled badge takes the position color of the player in it (a QB in SFX is QB-colored; the colors are the

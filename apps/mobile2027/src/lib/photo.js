@@ -36,5 +36,12 @@
     if (urls.length) img.src = urls[0]; else { img.hidden = true; if (onResult) onResult("placeholder"); }
   }
 
-  return { chain: chain, attach: attach };
+  // Keith 2026-11-28 ("Yes" to headshots in the Team roster and lineup rows and the trade screens, as Market has): a small headshot for a list row,
+  // drawn by attach() like every other photo (ESPN, then MFL, then the neutral circle underneath). Lazy, so off-screen rows load nothing.
+  function face(espnId, mflId, cls) {
+    var urls = JSON.stringify(chain(espnId, mflId)).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    return '<span class="' + (cls || "face") + '" aria-hidden="true"><img alt="" data-chain="' + urls + '" referrerpolicy="no-referrer" decoding="async" loading="lazy"></span>';
+  }
+
+  return { chain: chain, attach: attach, face: face };
 });

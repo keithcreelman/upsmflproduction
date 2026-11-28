@@ -125,7 +125,7 @@ test("Market loads its reads, shows the window and the free agents, and POSTs no
   t.match(a.html(), /<span class="mkrk easy">\(28th\)<\/span>/);
   t.match(list, /L\. Linebacker LB · BAL · ▲3% Thu 1 PM @ CIN – – /, "no rank for a defender; a blank projection is none, never 0");
   t.ok(list.indexOf("M. Rudolph") < list.indexOf("B. Aiyuk") && list.indexOf("B. Aiyuk") < list.indexOf("R. Quiet"), "sorted by projection by default");
-  t.match(a.html(), /class="mkph"[^>]*><img alt="" loading="lazy" data-chain="\[&quot;https:\/\/www48\.myfantasyleague\.com\/player_photos_2014\/90001_thumb\.jpg&quot;\]"/, "a headshot per row");
+  t.match(a.html(), /class="face" aria-hidden="true"><img alt="" data-chain="\[&quot;https:\/\/www48\.myfantasyleague\.com\/player_photos_2014\/90001_thumb\.jpg&quot;\]" referrerpolicy="no-referrer" decoding="async" loading="lazy">/, "a headshot per row");
   await a.click({ "data-act": "mksort", "data-v": "pts" });
   const byPts = text(a.html()).split("Player ⓘ")[1];
   t.match(byPts, /^ Proj ▾Season /); t.ok(byPts.indexOf("R. Quiet") < byPts.indexOf("M. Rudolph"), "Season sort: Quiet (95) first");
