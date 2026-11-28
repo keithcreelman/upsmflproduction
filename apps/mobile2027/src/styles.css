@@ -902,4 +902,8 @@ button.btnrow{cursor:pointer}
 .chipb{min-height:44px;border:1.5px solid var(--bs)}
 .tbl th,.lgt th,.thead{border-bottom:2px solid var(--bd);font-weight:700}
 .lgtg .lgchev{border-left:0;padding-left:0;margin-left:auto;color:var(--tx)}   /* the same plain chevron as every other fold-out */
-.xt .go,.lsh.sct .chev{font-size:16px}
+/* every fold-out draws the same chevron (the ▸ / ▾ character stays in the page for readers that ignore aria-hidden, at zero size) */
+.xt .go,.lsh .chev{font-size:0;flex:0 0 auto;width:20px;height:20px;padding:0;margin-left:auto;display:inline-flex;align-items:center;justify-content:center;color:var(--tx)}
+.xt .go::before,.lsh .chev::before{content:"";width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .15s}
+.xt[aria-expanded="false"] .go::before,.lsh[aria-expanded="false"] .chev::before{transform:rotate(-45deg)}
+@media (prefers-reduced-motion:reduce){.xt .go::before,.lsh .chev::before{transition:none}}
