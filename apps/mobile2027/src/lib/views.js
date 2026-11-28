@@ -947,12 +947,23 @@
     var on = sampleOn(S);
     var TRUI = S.tradesUi && S.tr ? S.tradesUi : null;   // Trades v1: Test target only (lib/trades.js); the Preview build has no such module
     var MKUI = S.marketUi && S.mk ? S.marketUi : null;   // Market R14: Test target only (lib/market.js)
-    var screen = on ? sampleScreen() : S.tab === "team" ? teamScreen(S) : S.tab === "league" && TRUI ? TRUI.screen(S, { header: header, scroller: scroller }) : S.tab === "market" && MKUI ? MKUI.screen(S, { header: header, scroller: scroller }) : placeholderScreen(S.tab);
+    // Scores R15 (Keith 2026-11-28): Home's Live scoring card, and League = Scores | Trades (Test target only, lib/scores.js)
+    var SCUI = S.scoresUi && S.sc ? S.scoresUi : null;
+    var hh = { header: header, scroller: scroller, injuryChip: R.injuryChip, assignSlots: R.assignSlots };
+    var lgTabs = function (title, asof) {
+      return header("League", asof) + '<div class="tabs stk" role="tablist">' + [["scores", "Scores"], ["trades", "Trades"]].map(function (t) {
+        return '<button role="tab" data-act="lgsub" data-v="' + t[0] + '" aria-selected="' + ((S.lgSub || "scores") === t[0]) + '">' + t[1] + "</button>";
+      }).join("") + "</div>";
+    };
+    var lh = { header: lgTabs, scroller: scroller, injuryChip: R.injuryChip, assignSlots: R.assignSlots };
+    var league = SCUI ? ((S.lgSub || "scores") === "trades" && TRUI ? TRUI.screen(S, lh) : SCUI.screen(S, lh)) : TRUI ? TRUI.screen(S, { header: header, scroller: scroller }) : null;
+    var screen = on ? sampleScreen() : S.tab === "team" ? teamScreen(S) : S.tab === "home" && SCUI ? SCUI.home(S, hh) : S.tab === "league" && league ? league : S.tab === "market" && MKUI ? MKUI.screen(S, { header: header, scroller: scroller }) : placeholderScreen(S.tab);
     var layer = "";
     if (!on && S.sheet === "move" && S.model && S.move) layer = moveSheet(S);
     else if (!on && S.sheet === "result" && S.model && S.submit && S.submit.okTitle) layer = resultSheet(S);
     else if (!on && TRUI && /^tr/.test(S.sheet || "") && S.model) layer = TRUI.layer(S);
     else if (!on && MKUI && /^mk/.test(S.sheet || "")) layer = MKUI.layer(S);
+    else if (!on && SCUI && /^sc/.test(S.sheet || "")) layer = SCUI.layer(S, hh);   // Scores R15: a player's stat lines
     else if (S.sheet === "about") layer = aboutSheet(S);
     else if (!on && S.profile && S.model) layer = profile(S);
     else if (!on && S.sheet === "teams" && S.model) layer = teamSheet(S);

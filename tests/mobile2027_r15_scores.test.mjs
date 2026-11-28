@@ -1,0 +1,246 @@
+// UPS 2027 Scores R15 (Keith, 2026-11-28: "Live scoring needs to be accessible from Home Screen but if also League then do it"). Harness from the
+// Market R14 test. Proven: Home's Live scoring card and League › Scores draw the viewed team against each opponent from MFL's live scoring, with the
+// shared core's totals, live projection, win odds and Won / Winning words; head to head by position; lineup and bench; All-Play; the team picker;
+// the 30-second refresh only while a game is live and the screen is up; Trades still one tap away; nothing is ever POSTed.
+// (Original Market R14 header follows.)
+// UPS 2027 Market R14 (Keith, 2026-11-28): the real app.js, lib/submit.js and lib/market.js run against a stub page and a fake TEST worker.
+// Proven: Market loads the window, availability, free agents, trending and the owner's held bids, and POSTs nothing until a tap; the Trending
+// strip shows only free agents at UPS positions and follows the position chip; Bid sends only the chosen group, after a fresh read, and is
+// confirmed only from MFL's read-back; a group changed on MFL sends nothing; edit / reorder / withdraw a held group; Add now in first-come
+// mode; a lost reply is settled by reading MFL back; every POST carries its own Idempotency-Key.
+// Phone review 2026-11-28 (Keith): projected points on every row (sorted first); a free agent's name opens the SAME player profile as everywhere
+// else; rows look like Yahoo / ESPN (a + button, headshot, game line with the opponent's defense rank, Proj / Season columns sorted by tapping (no weekly score)
+// the column); the group choices read "Group N - Add conditional" / "Group N - New Bid"; the roster check adds up every group (each can win one player).
+//   node tests/mobile2027_r14_market.test.mjs
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { t, test, run } from "./fixtures/mini_test.mjs";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const SRC = path.join(HERE, "..", "apps", "mobile2027", "src");
+const FX = JSON.parse(fs.readFileSync(path.join(HERE, "fixtures/mobile2027/public_reads.json"), "utf8"));
+const BUILD = await import(pathToFileURL(path.join(HERE, "..", "apps", "mobile2027", "scripts", "build.mjs")).href);
+const INJURY_PURE = BUILD.derivedBytes(BUILD.DERIVED[0], path.join(HERE, "fixtures/mobile2027/shared")).toString("utf8");
+const LIVE_D = BUILD.DERIVED.find((d) => d.name === "live_scoring.js");
+const LIVE_PURE = BUILD.derivedBytes(LIVE_D, path.join(HERE, "fixtures/mobile2027/shared")).toString("utf8");   // the reviewed copy, never the live classic file
+const EQL = await import(pathToFileURL(path.join(HERE, "..", "apps", "mobile2027", "scripts", "live_equivalence.mjs")).href);
+const MK = (await import(pathToFileURL(path.join(SRC, "lib", "market.js")).href)).default;
+const read = (rel) => fs.readFileSync(path.join(SRC, rel), "utf8");
+const tick = async (n = 30) => { for (let i = 0; i < n; i++) await new Promise((r) => setTimeout(r, 0)); };
+const text = (h) => h.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
+
+const ME = "0010";
+const team = (fid) => FX.roster_workbench.teams.find((x) => x.franchise_id === fid);
+// Free agents: three trending (a QB, a WR, an LB), one team defense (never shown), and a quiet RB.
+const FA = [
+  { id: "90001", name: "Rudolph, Mason", position: "QB", team: "PIT" }, { id: "90002", name: "Aiyuk, Brandon", position: "WR", team: "WAS" },
+  { id: "90003", name: "Linebacker, Larry", position: "LB", team: "BAL" }, { id: "0517", name: "Giants, New York", position: "Def", team: "NYG" },
+  { id: "90004", name: "Quiet, Ronnie", position: "RB", team: "CIN" },
+];
+const HOT = [{ id: "90001", percent: 27.4 }, { id: "0517", percent: 26.3 }, { id: "90002", percent: 14.6 }, { id: "90003", percent: 3.1 }];
+
+function boot(opts = {}) {
+  const W = { detail: [], detailFail: !!opts.detailFail, live: opts.live || LIVE(), liveReads: [], timers: [], size: opts.rosterSize || 30, mode: opts.mode || "bbid", rounds: (opts.rounds || []).map((r) => ({ round: r.round, picks: r.picks.map((p) => ({ ...p })) })), posts: [], roster: team(ME).players.map((p) => p.id),
+    loseReply: 0, dropWrite: 0, sneak: null, refuse: null };
+  const calls = [];
+  const answer = (status, body) => ({ ok: status < 400, status, text: async () => JSON.stringify(body), headers: { get: () => "" } });
+  const players = FX.roster_workbench.teams.flatMap((tm) => tm.players.map((p) => ({ id: p.id, name: p.name, position: p.position, team: p.nfl_team }))).concat(FA);
+  const fetchFake = async (url, o) => {
+    const u = new URL(url), p = u.pathname, m = (o && o.method) || "GET", b = o && o.body ? JSON.parse(o.body) : null, T = u.searchParams.get("TYPE");
+    calls.push({ url, path: p, method: m, body: b });
+    if (m === "POST") W.posts.push({ path: p, key: o.headers["Idempotency-Key"], body: b });
+    if (p === "/api/me") return answer(200, { configured: true, franchise_id: ME, franchise_name: "Blake Bombers" });
+    if (p === "/api/waivers/state") return answer(200, { ok: true, write_enabled: true, window: { mode: W.mode, next_bbid_run_label: "Sat Nov 28, 9:00 AM ET", fcfs_closes_label: "" },
+      limits: { known: true, bbid_minimum: 1000, bbid_increment: 1000, max_rounds: 8, roster_size: W.size } });
+    if (p === "/api/waivers/availability") return answer(200, { ok: true, players: {}, by_team: {}, no_game: { code: W.mode === "fcfs" ? "available_now" : "waivers", badge: "", headline: "Waivers — next run: Saturday" } });
+    if (p === "/api/waivers/pending") { if (W.sneak) { W.rounds = W.sneak; W.sneak = null; } return answer(200, { ok: true, franchise_id: ME, known: true, rounds: W.rounds }); }
+    if (p === "/api/hot-cold") return answer(200, { ok: true, hot: { known: true, players: HOT }, cold: { known: true, players: [] } });
+    if (p === "/api/waivers/bbid-plan") {
+      if (W.refuse) return answer(502, { ok: false, error: "mfl_reject", mfl_response: W.refuse });
+      for (const r of b.rounds) { W.rounds = W.rounds.filter((x) => x.round !== r.round); if (r.picks.length) W.rounds.push({ round: r.round, picks: r.picks.map((x) => ({ ...x })) }); }
+      W.rounds.sort((a, c) => a.round - c.round);
+      return answer(200, { ok: true, rounds_written: b.rounds.map((r) => r.round), verify_known: true, verified: { known: true, rounds: W.rounds.filter((x) => b.rounds.some((r) => r.round === x.round)) } });
+    }
+    if (p === "/api/waivers/fcfs") { W.roster.push(b.add_pid); (b.drop_pids || []).forEach((d) => { W.roster = W.roster.filter((x) => x !== d); }); return answer(200, { ok: true, verified: true, verify_known: true }); }
+    if (p === "/api/mfl-export" && T === "freeAgents") return answer(200, { freeAgents: { leagueUnit: { player: FA.map((x) => ({ id: x.id, status: "locked" })) } } });
+    if (p === "/api/mfl-export" && T === "players") return answer(200, { players: { player: players } });
+    if (p === "/api/mfl-export" && T === "playerScores") { const w = u.searchParams.get("W"); if (/^\d+$/.test(w || "")) return answer(200, { playerScores: { week: w, playerScore: [{ id: "90001", score: "11.25" }, { id: "90004", score: "3" }] } });
+      return answer(200, { playerScores: { playerScore: [{ id: "90004", score: w === "AVG" ? "9.5" : "95" }, { id: "90001", score: w === "AVG" ? "4" : "40" }] } }); }
+    if (p === "/api/mfl-detailed") { W.detail.push(u.searchParams.get("P") + "|" + u.searchParams.get("W") + "|" + u.searchParams.get("L")); if (W.detailFail) return answer(502, { ok: false, lines: [], found: false });
+      return answer(200, { ok: true, player: { game: "SFO 27, SEA 20" }, lines: [{ points: 12, stat: "300 Passing Yards" }, { points: 3, stat: "300 Passing Yards" }, { points: 4, stat: "12 yd Passing TD" }, { points: 4, stat: "8 yd Passing TD" }, { points: -2.5, stat: "1 Interceptions Thrown" }, { points: 0, stat: "2 Rushing Yards" }], subtotal: 20.5, found: true }); }
+    if (p === "/api/mfl-export" && T === "nflSchedule") return answer(200, { nflSchedule: { week: u.searchParams.get("W"), matchup: [
+      { gameSecondsRemaining: "0", team: [{ id: "SFO", score: "27", isHome: "1" }, { id: "SEA", score: "20", isHome: "0" }] },
+      { gameSecondsRemaining: "1200", team: [{ id: "BUF", score: "14", isHome: "0" }, { id: "KCC", score: "10", isHome: "1" }] },
+      { gameSecondsRemaining: "3600", team: [{ id: "CLE", score: "", isHome: "1" }, { id: "PIT", score: "", isHome: "0" }] }] } });
+    if (p === "/api/mfl-export" && T === "leagueStandings") return answer(200, { leagueStandings: { franchise: [{ id: "0010", h2hw: "7", h2hl: "4" }, { id: "0003", h2hw: "4", h2hl: "7" }, { id: "0002", h2hw: "6", h2hl: "5", h2ht: "1" }] } });
+    if (p === "/api/mfl-export" && T === "liveScoring") { W.liveReads.push(u.searchParams.get("W") + "|" + u.searchParams.get("DETAILS")); return answer(200, W.live); }
+    if (p === "/api/lineup-matchups") return answer(200, { week: u.searchParams.get("W"), matchups: {
+      PIT: { opp: "DEN", isHome: true, kickoff: 1795650000, rushDefRank: 9, passDefRank: 12, status: "final" }, DEN: { opp: "PIT", isHome: false, kickoff: 1795650000, rushDefRank: 4, passDefRank: 21, status: "final" },
+      WAS: { opp: "NYG", isHome: false, kickoff: 1795716000, rushDefRank: 15, passDefRank: 30, status: "scheduled" }, NYG: { opp: "WAS", isHome: true, kickoff: 1795716000, rushDefRank: 25, passDefRank: 3, status: "scheduled" },
+      CLE: { opp: "PIT", isHome: true, kickoff: 1795716000, rushDefRank: 11, passDefRank: 11, status: "scheduled" },
+      CIN: { opp: "BAL", isHome: true, kickoff: 1795716000, rushDefRank: 2, passDefRank: 17, status: "scheduled" }, BAL: { opp: "CIN", isHome: false, kickoff: 1795716000, rushDefRank: 28, passDefRank: 26, status: "scheduled" } } });
+    if (p === "/api/mfl-export" && T === "projectedScores") return answer(200, { projectedScores: { week: u.searchParams.get("W"), playerScore: [{ id: "90001", score: "13.6" }, { id: "90002", score: "9" }, { id: "90003", score: "" }, { id: "15698", score: "18" }, { id: "16080", score: "16" }, { id: "17051", score: "10" }, { id: "13635", score: "9" }] } });
+    if (p === "/api/mfl-export" && T === "rosters") return answer(200, { rosters: { franchise: { id: ME, player: W.roster.map((id) => ({ id })) } } });
+    if (p === "/roster-workbench") return answer(200, FX.roster_workbench);
+    if (p === "/api/current-lineup-week") return answer(200, FX.current_lineup_week);
+    if (p === "/api/cap-penalty/preview") return answer(200, FX.cap_penalty);
+    if (T === "league") return answer(200, FX.league);
+    if (T === "weeklyResults") return answer(200, FX.weekly_results);
+    return answer(404, {});
+  };
+  const listeners = {}, storage = opts.signedOut ? {} : { ups_mfl_user_id: "owner-token" };
+  const appEl = { innerHTML: "", addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); }, contains: () => true, querySelector: () => null, querySelectorAll: () => [] };
+  const location = { hash: "", pathname: "/m2/", search: "", href: "https://ups-test-25625.pages.dev/m2/" };
+  const ctx = vm.createContext({
+    console, setTimeout: (fn, ms) => { if (ms >= 30000) { W.timers.push(ms); return 0; } return setTimeout(fn, ms); }, clearTimeout, URL, URLSearchParams, Intl, JSON, Date, Math, Promise, Array, Object, String, Number, isFinite, parseInt, parseFloat, encodeURIComponent, Uint8Array, crypto: globalThis.crypto,
+    document: { getElementById: (id) => (id === "app" ? appEl : null), documentElement: { setAttribute() {} }, activeElement: null, title: "" },
+    localStorage: { getItem: (k) => (k in storage ? storage[k] : null), setItem: (k, v) => { storage[k] = String(v); }, removeItem: (k) => { delete storage[k]; } },
+    history: { state: null, pushState() {}, replaceState() {}, back() {} }, location,
+  });
+  ctx.window = ctx; ctx.self = ctx;
+  ctx.fetch = async (url, o) => {
+    const post = o && o.method === "POST";
+    if (post && W.dropWrite) { W.dropWrite--; throw new TypeError("Load failed"); }
+    const r = await fetchFake(url, o);
+    if (post && W.loseReply) { W.loseReply--; throw new TypeError("Load failed"); }
+    return r;
+  };
+  ctx.matchMedia = () => ({ matches: false, addEventListener() {} });
+  ctx.addEventListener = () => {};
+  vm.runInContext(INJURY_PURE, ctx);
+  for (const f of ["config.js", "lib/format.js", "lib/contract.js", "lib/reviewed_names.js", "lib/adjust.js", "lib/model.js", "lib/roster.js", "lib/planner.js", "lib/coverage.js", "lib/data.js", "lib/recorded.js", "lib/photo.js", "lib/sample.js", "lib/clubhist.js", "lib/ranks.js", "lib/complete.js", "lib/boxlog.js", "lib/statranks.js", "lib/tabviews.js", "lib/breakdown.js", "lib/views.js", "lib/submit.js", "lib/tradeimpact.js", "lib/trades.js", "lib/market.js", "shared/live_scoring.pure.js", "lib/scores.js", "app.js"]) {
+    vm.runInContext(f === "shared/live_scoring.pure.js" ? LIVE_PURE : read(f), ctx, { filename: f });
+    if (f === "config.js") Object.assign(ctx.UPS2027_CONFIG, { data: "live", leagueId: "25625", workerBase: "https://ups-test.keith-creelman.workers.dev" });
+  }
+  const el = (attrs, value) => ({ value, classList: { contains: (c) => attrs.class === c }, getAttribute: (k) => (k in attrs ? attrs[k] : null) });
+  const click = async (attrs) => { const e = el(attrs); (listeners.click || []).forEach((fn) => fn({ target: { closest: () => e } })); await tick(); };
+  const change = async (attrs, value) => { (listeners.change || []).forEach((fn) => fn({ target: el(attrs, value) })); await tick(); };
+  const type = async (id, value) => { (listeners.input || []).forEach((fn) => fn({ target: { id, value } })); await new Promise((r) => setTimeout(r, 260)); await tick(4); };
+  return { W, calls, click, change, type, html: () => appEl.innerHTML, ctx };
+}
+
+// MFL liveScoring for the fixture's week: Blake Bombers (0010, the signed-in team) plays Gride (0003) and CBP (0002).
+//   0010: Purdy QB final 20.5; Shaheed WR live 8.0 (20 min left); Judkins RB yet to play; Anderson DE on the bench 12.0  -> 28.5
+//   0003: Young QB final 15.0; Moore WR live 3.0 (30 min left)                                                       -> 18.0
+//   0002: Love QB final 30.0                                                                                         -> 30.0
+function LIVE(over = {}) {
+  const pl = (id, score, gsr, status = "starter") => ({ id, score: String(score), gameSecondsRemaining: String(gsr), status });
+  const fr = (id, score, players, playing) => ({ id, score: String(score), playersCurrentlyPlaying: String(playing), playersYetToPlay: "0", players: { player: players } });
+  const me = fr("0010", 28.5, [pl("15698", 20.5, 0), pl("16080", 8, 1200), pl("17051", 0, 3600), pl("16223", 12, 0, "nonstarter")], over.meLive ?? 1);
+  if (over.meFinal) { me.players.player = [pl("15698", 20.5, 0), pl("16080", 14, 0), pl("17051", 6, 0)]; me.score = "40.5"; me.playersCurrentlyPlaying = "0"; }
+  const gr = fr("0003", 18, [pl("16148", 15, 0), pl("13635", 3, 1800)], over.meFinal ? 0 : 1);
+  if (over.meFinal) { gr.players.player = [pl("16148", 15, 0), pl("13635", 5, 0)]; gr.score = "20"; }
+  const cb = fr("0002", 30, [pl("14782", 30, 0)], 0);
+  return { liveScoring: { week: String(FX.current_lineup_week.week), matchup: [{ franchise: [me, gr] }, { franchise: [me, cb] }, { franchise: [gr, cb] }] } };
+}
+async function boot2(opts) { const a = boot(opts); await tick(80); return a; }
+const sec = (h, from, to) => { const t = text(h); const i = t.indexOf(from); return i < 0 ? "" : t.slice(i, to ? t.indexOf(to, i + from.length) : undefined); };
+
+test("Home: a Live scoring card for the signed-in team, every opponent, the score and Winning / Losing; one live-scoring read, nothing POSTed", async () => {
+  const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "home" }); await tick(60);
+  const tx = text(a.html());
+  t.match(tx, new RegExp("Live scoring Week " + FX.current_lineup_week.week + " Blake Bombers Proj 43\\.8 · this week 1-1 28\\.5"), "the shared core: 28.5 now, 43.8 projected (Shaheed 16 × 20/60 left + Judkins 10)");
+  t.match(tx, /vs Gride 28\.5–18\.0 Winning/); t.match(tx, /vs CBP 28\.5–30\.0 Losing/);
+  t.match(a.html(), /data-act="scopen"[^>]*>Open scores</);
+  t.deepEqual(a.W.liveReads, [String(FX.current_lineup_week.week) + "|1"], "one read, this week, with details");
+  t.equal(a.W.posts.length, 0);
+});
+
+test("Open scores: League › Scores (Trades beside it); the team's games, All matchups, the matchup header with the win bar, slot-by-slot rows (batch A)", async () => {
+  const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "home" }); await tick(40); await a.click({ "data-act": "scopen" }); await tick(40);
+  const h = a.html(), tx = text(h);
+  t.match(h, /data-act="lgsub" data-v="scores" aria-selected="true">Scores<\/button><button role="tab" data-act="lgsub" data-v="trades" aria-selected="false">Trades</);
+  t.match(h, /data-act="nav" data-v="league" aria-current="page"/, "the League tab is lit");
+  // the team's own games as a fixed row (no sideways strip, Keith 11-28), the first one open; All matchups for the rest
+  t.doesNotMatch(h, /scstrip|scchip/, "no scrolling strip");
+  t.deepEqual([...h.matchAll(/data-act="scmu" data-v="([0-9|]+)"/g)].map((m) => m[1]), ["0010|0003", "0010|0002"], "its games, it on the left");
+  t.match(h, /class="scg on" data-act="scmu" data-v="0010\|0003" aria-pressed="true"/, "its first game is open");
+  t.match(text(h), /vs GRID 28\.5–18\.0 vs DBCA 28\.5–30\.0 All matchups/, "each button: the opponent and the score");
+  // the header: both teams, record, players and minutes left, score, projection, the win bar
+  t.match(tx, /Blake Bombers 7-4 · 2 left · 80 min 28\.5 Proj 43\.8 Live Gride 4-7 · 1 left · 30 min 18\.0 Proj 22\.5 (\d+)% (\d+)%/, "records from MFL's standings; 2 starters left with 20 + 60 min");
+  const m = tx.match(/Proj 22\.5 (\d+)% (\d+)%/); t.equal(Number(m[1]) + Number(m[2]), 100); t.match(h, /<span class="scbar" role="img" aria-label="Win chance: Blake Bombers \d+%, Gride \d+%"><span class="a w\d+"><\/span><\/span>/);
+  // slot by slot: the slot in the middle, points over projection, the NFL result
+  t.match(tx, /B\. Purdy QB · SF Final \(W\) 27-20 20\.5 18\.0 QB 15\.0 – B\. Young QB · CAR Final/, "QB vs QB; a final game's result and his original projection");
+  t.match(tx, /R\. Shaheed WR · SEA Live 20-27 · 20 min left 8\.0 13\.3 WR 3\.0 7\.5 D\. Moore WR · BUF Live 14-10 · 30 min left/, "live: the NFL score, minutes left, the live projection");
+  t.match(tx, /Q\. Judkins RB · CLE Thu 1 PM v PIT 0\.0 10\.0 RB Empty/, "yet to play: kickoff; an empty slot says Empty");
+  for (const sl of ["FLX", "SFX", "DFX", "K", "P"]) t.match(h, new RegExp('<span class="scslot">' + sl + "</span>"), "the " + sl + " slot has its own row");
+  t.match(tx, /Bench not counted ▸ All-Play/, "the bench is folded until tapped (Keith 11-28)"); t.doesNotMatch(tx, /W\. Anderson/);
+  await a.click({ "data-act": "scbench" }); t.match(text(a.html()), /Bench not counted ▾ W\. Anderson DL · HOU Final 12\.0 – BN Empty/, "one tap shows it under the starters");
+  t.match(h, /data-act="card" data-pid="15698" data-x="1"/, "a name opens the shared player profile");
+  // another league game from All matchups
+  await a.click({ "data-act": "scall" });
+  const sh = text(a.html().split('aria-label="All matchups"')[1] || "");
+  t.match(sh, /All matchups · Week \d+ Blake Bombers 28\.5 – 18\.0 Gride Blake Bombers 28\.5 – 30\.0 CBP Gride 18\.0 – 30\.0 CBP/, "every game, the team's first");
+  await a.click({ "data-act": "scpick", "data-v": "0003|0002" });
+  t.match(text(a.html()), /All matchups · viewing GRID vs DBCA/, "the button says which league game is open");
+  t.match(text(a.html()), /Gride 4-7 · 1 left · 30 min 18\.0 Proj 22\.5 Live CBP 6-5-1 · All played 30\.0 Proj 30\.0/, "any league game opens the same way");
+  t.equal(a.W.posts.length, 0);
+});
+
+test("Bench folds away, All-Play by live and by projection, and the team picker", async () => {
+  const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "league" }); await tick(60);
+  t.doesNotMatch(text(a.html()), /W\. Anderson DL · HOU/, "the bench is folded by default");
+  await a.click({ "data-act": "scbench" }); t.match(text(a.html()), /W\. Anderson DL · HOU/, "one tap opens it");
+  await a.click({ "data-act": "scbench" }); t.doesNotMatch(text(a.html()), /W\. Anderson DL · HOU/, "and folds it again");
+  const ap = sec(a.html(), "All-Play record vs every team");
+  t.match(ap, /1 CBP 30\.0 2-0 2 Blake Bombers 28\.5 1-1 3 Gride 18\.0 0-2/, "by live points");
+  await a.click({ "data-act": "scap", "data-v": "proj" });
+  t.match(sec(a.html(), "All-Play record vs every team"), /1 Blake Bombers 43\.8 2-0 2 CBP 30\.0 1-1 3 Gride 22\.5 0-2/, "by projection");
+  await a.change({ "data-act": "scteam" }, "0003");
+  const h = a.html(), ch = [...h.matchAll(/data-act="scmu" data-v="([0-9|]+)"/g)].map((m) => m[1]);
+  t.deepEqual(ch, ["0003|0002", "0003|0010"], "Gride's games, Gride on the left"); t.match(h, /class="scg on" data-act="scmu" data-v="0003\|0002"/);
+  t.match(text(h), /Gride 4-7 · 1 left · 30 min 18\.0 Proj 22\.5 Live CBP 6-5-1/);
+});
+
+test("Refresh: every 30 s while a game is live and the screen is up; none on Team, none once every game is final", async () => {
+  const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "home" }); await tick(40);
+  t.ok(a.W.timers.includes(30000), "a live game: check again in 30 s");
+  const n = a.W.timers.length; await a.click({ "data-act": "nav", "data-v": "team" }); await tick(20); t.equal(a.W.timers.length, n, "Team is not a scores screen: no timer");
+  const b = await boot2({ live: LIVE({ meFinal: true }) }); await b.click({ "data-act": "nav", "data-v": "home" }); await tick(40);
+  t.equal(b.W.timers.filter((x) => x === 30000).length, 0, "every game final: no refresh");
+  t.match(text(b.html()), /vs Gride 40\.5–20\.0 Won/, "final words");
+});
+
+test("Trades stay one tap away in League; Scores errors say so with Try again", async () => {
+  const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "league" }); await tick(30);
+  await a.click({ "data-act": "lgsub", "data-v": "trades" }); await tick(30);
+  t.match(a.html(), /data-act="lgsub" data-v="trades" aria-selected="true"/); t.doesNotMatch(text(a.html()), /All-Play/, "Trades, not Scores");
+  t.ok(a.calls.some((c) => /trade/i.test(c.path)), "the trades read starts when Trades is opened");
+  const b = await boot2({ live: { error: "nope" } }); await b.click({ "data-act": "nav", "data-v": "league" }); await tick(40);
+  t.match(text(b.html()), /Couldn’t read live scoring\./); t.match(b.html(), /data-act="scretry"/);
+});
+
+test("Tap a score: MFL's stat lines behind it, grouped as the current app shows them, the total and the projection verdict", async () => {
+  const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "league" }); await tick(40);
+  t.match(a.html(), /data-act="scbd" data-pid="15698" aria-label="Brock Purdy: 20\.5 points\. Show the stats">20\.5</, "the points are a button");
+  await a.click({ "data-act": "scbd", "data-pid": "15698" }); await tick(30);
+  t.deepEqual(a.W.detail, ["15698|" + FX.current_lineup_week.week + "|25625"], "one read: this player, this week, the test league");
+  const tx = text(a.html());
+  t.match(tx, /Brock Purdy · 20\.5 QB · SF · Week \d+ · Final SFO 27, SEA 20 300 Passing Yards \+12\.0 Bonus 300\+ Passing Yards \+3\.0 2 Passing TD \(1-49 yd\) \+8\.0 1 Interceptions Thrown -2\.5 Total 20\.5 vs proj 18\.0 · \+2\.5 above expectation MFL Detailed Results/);
+  t.doesNotMatch(tx, /Rushing Yards/, "zero-point lines dropped");
+  await a.click({ "data-act": "scbdclose" }); await a.click({ "data-act": "scbd", "data-pid": "15698" }); await tick(20); t.equal(a.W.detail.length, 1, "a finished game's lines are read once");
+  await a.click({ "data-act": "scprof", "data-pid": "15698" }); await tick(20); t.match(a.html(), /aria-label="Player profile: Brock Purdy"/, "Player profile opens the shared profile");
+  const b = await boot2({ detailFail: true }); await b.click({ "data-act": "nav", "data-v": "league" }); await tick(30); await b.click({ "data-act": "scbd", "data-pid": "16080" }); await tick(30);
+  t.match(text(b.html()), /Couldn’t load the stats\. MFL didn’t return his stats\./); t.match(b.html(), /data-act="scbdretry"/); t.equal(b.W.posts.length + a.W.posts.length, 0);
+});
+
+test("Build: Scores is Test-only; the shared scoring core ships as a pinned derived copy that answers exactly like the original", async () => {
+  t.ok(BUILD.TEST_FILES.includes("lib/scores.js")); t.ok(LIVE_D && LIVE_D.out === "live_scoring.pure.js"); t.ok(BUILD.SUBMIT_ROUTES.includes("/api/mfl-detailed"));
+  t.deepEqual(BUILD.scanSubmit("lib/submit.js", read("lib/submit.js")), []);
+  t.doesNotMatch(read("index.html"), /lib\/scores\.js/, "the Preview page never loads the Scores module");
+  t.doesNotMatch(read("lib/scores.js"), /fetch\(|XMLHttpRequest|localStorage/, "Scores draws only");
+  const ORIG = fs.readFileSync(path.join(HERE, "fixtures/mobile2027/shared/live_scoring.js"), "utf8");
+  const changed = ORIG.split("\n").filter((l, i) => l !== LIVE_PURE.split("\n")[i]);
+  t.equal(changed.length, 4, "exactly four lines differ"); t.doesNotMatch(LIVE_PURE, /`/, "no backtick left");
+  t.deepEqual(BUILD.scanWriteCode("shared/live_scoring.pure.js", LIVE_PURE), [], "the Preview scan passes it"); t.deepEqual(BUILD.scan("shared/live_scoring.pure.js", LIVE_PURE), []);
+  const eq = EQL.compareLive(ORIG, LIVE_PURE); t.ok(eq.cases > 500); t.deepEqual(eq.diffs, [], "same answers as the classic file on " + eq.cases + " cases");
+  t.equal(BUILD.deriveLivePure(ORIG.replace("function asArray(v)", "function asArray(v) { var q = `x`; }\nfunction asArray2(v)")).ok, false, "a new backtick refuses the build");
+  const lock = JSON.parse(fs.readFileSync(path.join(HERE, "..", "apps", "mobile2027", "shared.lock.json"), "utf8"));
+  const crypto = await import("node:crypto"), sha = (x) => crypto.createHash("sha256").update(x).digest("hex");
+  t.equal(lock.derived["live_scoring.js"].source, sha(fs.readFileSync(path.join(HERE, "fixtures/mobile2027/shared/live_scoring.js"))), "the source is pinned");
+  t.equal(lock.derived["live_scoring.js"].output, sha(Buffer.from(LIVE_PURE, "utf8")), "and so is the derived result");
+});
+
+await run("mobile2027_r15_scores");

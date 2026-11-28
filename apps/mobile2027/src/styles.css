@@ -613,3 +613,98 @@ button.btnrow{cursor:pointer}
 .mkchk.warn{border:1.5px solid var(--wn)}
 .mkchk.warn>b{color:var(--wn)}
 .kvs{display:flex;flex-direction:column;gap:4px;margin:6px 0}
+/* Scores R15 (Keith 11-28): Home's Live scoring card and League › Scores */
+.sccard,.scmecard{display:flex;flex-direction:column;gap:8px;margin:8px 0}
+.sch{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:6px 0}
+.scme{display:flex;align-items:center;gap:10px}
+.scme .in,.scopp .in,.scmini .in,.scr .in,.scs .in,.scap .in{flex:1;min-width:0}
+.scme .in b{display:block;font-size:16px}
+.scme small,.scopp small,.scr small,.scs small{display:block;font-size:12px}
+.scbig{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}
+.scn{flex:none;text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
+.scn small{display:block;font-weight:400;font-size:11px}
+.scmini{display:flex;align-items:center;gap:8px;min-height:32px;border-top:1px solid var(--bd);font-size:14px}
+.scpill{flex:none;font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px;border:1.5px solid currentColor}
+.scpill.ok{color:var(--ok)}.scpill.cr{color:var(--cr)}.scpill.mu{color:var(--mu)}
+.scopp{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:8px;width:100%;min-height:48px;border-top:1px solid var(--bd);padding:4px 0}
+.scopp .in b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sch2{border:1px solid var(--bd);border-radius:10px;padding:6px 8px;margin:2px 0 8px}
+.schh{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:2px 0 6px}
+.schh b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.schh b+b{text-align:right}
+.schg{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;font-weight:700;color:var(--mu);padding:6px 0 2px;border-top:1px solid var(--bd)}
+.schr{display:flex;gap:8px;padding:3px 0}
+.scs{flex:1;min-width:0;display:flex;align-items:center;gap:6px;font-size:13px}
+.scs.r{text-align:right}.scs.r .in{text-align:right}
+.scs .plk,.scr .plk{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.scs small{white-space:normal;overflow-wrap:anywhere}
+.scp{flex:none;font-variant-numeric:tabular-nums;font-size:14px;min-width:34px}
+.scs.l .scp{text-align:right}
+.scs.on .scp,.scr.on .scn b{color:var(--ok)}
+.scl{margin:8px 0}
+.scr{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--bd)}
+.scr small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sct{width:100%}
+.scap{display:flex;align-items:center;gap:8px;min-height:36px;border-top:1px solid var(--bd);font-size:14px}
+.scap.me{font-weight:800}
+.scap .rk{flex:none;width:22px;color:var(--mu);font-variant-numeric:tabular-nums}
+.scap .rec{flex:none;width:44px;text-align:right}
+.scap .in{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scseg{margin:4px 0 6px}
+/* Scores R15 review (Keith 11-28): tap a score for its stats; the bench in head to head */
+.scpb{all:unset;cursor:pointer;font-weight:800;font-variant-numeric:tabular-nums;text-decoration:underline;text-decoration-color:var(--mu);text-underline-offset:3px;min-height:32px;min-width:36px;display:inline-flex;align-items:center;justify-content:flex-end}
+.scpb:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.scs.l .scpb{justify-content:flex-end}.scs.r .scpb{justify-content:flex-start}
+.schr.bn{opacity:.75}
+.scbdl{display:flex;flex-direction:column;margin:6px 0}
+.scbdr{display:flex;align-items:baseline;gap:8px;padding:5px 0;border-top:1px solid var(--bd);font-size:14px}
+.scbdr .in{flex:1;min-width:0}.scbdr b{flex:none;font-variant-numeric:tabular-nums}
+.scbdr.bn .in{color:var(--mu)}
+.scbdr.tot{border-top:2px solid var(--tx);font-weight:800}
+.scbdr b.ok,.ex.ok{color:var(--ok)}.scbdr b.cr,.ex.cr{color:var(--cr)}
+
+/* Scores batch A (Keith 11-28 "A"): the games strip, the matchup header with the win bar, slot-by-slot rows */
+.scstrip{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.scstrip::-webkit-scrollbar{display:none}
+.scchip{all:unset;box-sizing:border-box;cursor:pointer;flex:0 0 auto;min-width:118px;max-width:150px;border:1px solid var(--bd);border-radius:12px;background:var(--sf);padding:6px 10px;display:flex;flex-direction:column;gap:2px}
+.scchip.mine{border-color:var(--bs)}
+.scchip.on{border:2px solid var(--ac)}
+.scc{display:flex;gap:8px;font-size:13px;min-width:0}.scc .in{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.scc b{font-variant-numeric:tabular-nums}
+.scsep{flex:0 0 1px;background:var(--bd);margin:4px 2px}
+.scmu{padding:10px 10px 4px}
+.schead{display:flex;align-items:flex-start;gap:6px}
+.schd{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.schd.r{align-items:flex-end;text-align:right}
+.schd .scbig{font-size:28px;line-height:1.1}
+.schn{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.schd small{font-size:12px}
+.scic{width:36px;height:36px;border-radius:50%;overflow:hidden;background:var(--bd);display:inline-block}
+.scic img{width:100%;height:100%;object-fit:cover;display:block}
+.schmid{flex:none;align-self:center;padding:0 2px}
+.scwin{display:flex;align-items:center;gap:8px;margin:8px 0 4px;font-size:14px}
+.scwin b{flex:none;font-variant-numeric:tabular-nums}.scwin b.ok{color:var(--ok)}.scwin b.cr{color:var(--cr)}
+.scbar{flex:1;height:8px;border-radius:999px;background:var(--bd);overflow:hidden;display:flex}
+.scbar .a{display:block;height:100%;background:var(--ok);border-radius:999px}
+.scbar .w0{width:0%}.scbar .w5{width:5%}.scbar .w10{width:10%}.scbar .w15{width:15%}.scbar .w20{width:20%}.scbar .w25{width:25%}.scbar .w30{width:30%}.scbar .w35{width:35%}.scbar .w40{width:40%}.scbar .w45{width:45%}.scbar .w50{width:50%}.scbar .w55{width:55%}.scbar .w60{width:60%}.scbar .w65{width:65%}.scbar .w70{width:70%}.scbar .w75{width:75%}.scbar .w80{width:80%}.scbar .w85{width:85%}.scbar .w90{width:90%}.scbar .w95{width:95%}.scbar .w100{width:100%}
+.scrows{margin-top:6px}
+.scrows .schr{display:flex;align-items:center;gap:4px;padding:6px 0;border-top:1px solid var(--bd)}
+.scslot{flex:0 0 34px;text-align:center;font-size:11px;font-weight:800;color:var(--mu);background:var(--s2);border-radius:6px;padding:4px 0}
+.scrows .scs{flex:1;min-width:0;display:flex;align-items:center;gap:6px}
+.scrows .scs small{display:block;font-size:11px;white-space:normal;overflow-wrap:anywhere}
+.scrows .scs .plk{display:inline;font-size:13px}
+.scnum{flex:none;display:flex;flex-direction:column;align-items:flex-end;min-width:40px}
+.scs.r .scnum{align-items:flex-start}
+.scnum small{font-size:11px}
+.scs.empty .in{font-size:12px}
+.scinj{font-size:10px;font-weight:800;color:var(--cr)}
+.scs.on .scpb{color:var(--ok)}
+
+/* Scores (Keith 11-28 "don't love the scroll bar"): the team's games as a fixed row, All matchups in a sheet */
+.scgames{display:flex;gap:6px;margin:4px 0 8px}
+.scg{all:unset;box-sizing:border-box;cursor:pointer;flex:1 1 0;min-width:0;border:1px solid var(--bd);border-radius:10px;background:var(--sf);padding:6px 8px;display:flex;flex-direction:column;align-items:center;gap:1px;min-height:44px}
+.scg.on{border:2px solid var(--ac)}
+.scgn{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:700}
+.scgs{font-size:13px;font-variant-numeric:tabular-nums}
+.scallb{margin:0 0 8px}.scallb.on{border-color:var(--ac)}
+.scamr{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:6px;width:100%;min-height:44px;border-top:1px solid var(--bd);font-size:13px}
+.scamr .in{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.scamr .in.r{text-align:right}
+.scamr b{flex:none;font-variant-numeric:tabular-nums}.scamr.on{font-weight:800}

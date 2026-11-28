@@ -41,7 +41,7 @@ export const TEST_WORKER = "https://ups-test.keith-creelman.workers.dev";
 export const TEST_LEAGUE = "25625";
 export const TEST_OMIT = ["recorded_data.js"];
 // Files ONLY the Test target carries (never the Preview build; deploy_preview.mjs's allowlist stays FILES). R13 F3 (Keith 2026-11-26): the lineup submit.
-export const TEST_FILES = ["lib/submit.js", "lib/tradeimpact.js", "lib/trades.js", "lib/market.js"];   // market (Keith 2026-11-28): Market R14 draws the Market screens; no network code, Preview scan   // tradeimpact (Keith 2026-11-26): the trade Review's lineup impact, pure   // Trades v1 (Keith 2026-11-26): lib/trades.js draws the trade screens; it has no network code and gets the Preview scan
+export const TEST_FILES = ["lib/submit.js", "lib/tradeimpact.js", "lib/trades.js", "lib/market.js", "lib/scores.js"];   // scores (Keith 2026-11-28): Scores R15 draws Home's Live scoring card and League › Scores; no network code   // market (Keith 2026-11-28): Market R14 draws the Market screens; no network code, Preview scan   // tradeimpact (Keith 2026-11-26): the trade Review's lineup impact, pure   // Trades v1 (Keith 2026-11-26): lib/trades.js draws the trade screens; it has no network code and gets the Preview scan
 export const SUBMIT_FILE = "lib/submit.js";
 export const TEST_EDITS = {
   "config.js": [
@@ -54,7 +54,7 @@ export const TEST_EDITS = {
     ["connect-src " + PROD_WORKER + ";", "connect-src " + TEST_WORKER + ";"],
     ['<script src="recorded_data.js"></script>\n', ""],
     ["<title>UPS 2027 Preview 0</title>", "<title>UPS TEST · UPS 2027</title>"],
-    ['<script src="app.js"></script>', '<script src="lib/submit.js"></script>\n<script src="lib/tradeimpact.js"></script>\n<script src="lib/trades.js"></script>\n<script src="lib/market.js"></script>\n<script src="app.js"></script>'],
+    ['<script src="app.js"></script>', '<script src="lib/submit.js"></script>\n<script src="lib/tradeimpact.js"></script>\n<script src="lib/trades.js"></script>\n<script src="lib/market.js"></script>\n<script src="lib/scores.js"></script>\n<script src="app.js"></script>'],
   ],
 };
 export function applyTestEdits(name, text) {
@@ -101,7 +101,26 @@ export function deriveInjuryPure(text) {
   const out = text.slice(0, a) + text.slice(b + LOADER_END.length, c) + text.slice(c + LOADER_EXPORT.length);
   return { ok: true, text: out };
 }
-export const DERIVED = [{ name: "injury_status.js", out: "injury_status.pure.js", derive: deriveInjuryPure }];
+// Scores R15 (Keith 2026-11-28): site/shared/live_scoring.js is the ONE scoreboard core Game Day and the current phone app share (which payload,
+// team totals, live projection, win odds). It is pure, but the Preview scan refuses any backtick (and any \x40-\x7F escape), and it has four: two
+// inside the character classes of the two regexes that trim punctuation from injury text, and two in comments. The derived copy removes the backtick
+// from those two classes and turns the comment ones into plain quotes; nothing else changes. The one effect: injury text wrapped in backticks keeps
+// them in injuryToken / injuryShort / injuryDetail / injuryLabel. injuryFactor, and so every total, projection and win chance, is unchanged
+// (scripts/live_equivalence.mjs checks it). Any other backtick, or a different count, refuses the build.
+export function deriveLivePure(text) {
+  const lines = text.split("\n"); let code = 0, note = 0, bad = "";
+  const out = lines.map((ln, i) => {
+    if (ln.indexOf("`") < 0) return ln;
+    if (/^\s*\/\//.test(ln)) { note++; return ln.split("`").join("'"); }
+    if (/\.replace\(\/\^\[/.test(ln) && /\[[^\]]*`[^\]]*\]/.test(ln)) { code++; return ln.split("`").join(""); }
+    bad = bad || "line " + (i + 1) + " has a backtick outside a regex character class or comment";
+    return ln;
+  });
+  if (bad) return { ok: false, why: bad };
+  if (code !== 2 || note !== 2) return { ok: false, why: "expected 2 backticks in regex classes and 2 in comments, found " + code + " and " + note };
+  return { ok: true, text: out.join("\n") };
+}
+export const DERIVED = [{ name: "injury_status.js", out: "injury_status.pure.js", derive: deriveInjuryPure }, { name: "live_scoring.js", out: "live_scoring.pure.js", derive: deriveLivePure }];
 export const derivedOut = (d) => "shared/" + d.out;
 // The derived bytes for one entry, from the classic source in `sharedDir` (null if the source is missing or does not derive).
 export function derivedBytes(d, sharedDir = SHARED_DIR) {
@@ -207,7 +226,8 @@ export const SUBMIT_FETCH = "root.fetch(url, opts)";
 export const SUBMIT_ROUTES = ["/api/submit-lineup", "/roster-workbench/action", "/api/me", "/api/mfl-export",   // F8 (Keith 2026-11-26): the roster-move route
   "/api/trades/proposals", "/api/trades/proposals/action", "/api/trades/compliance-preview", "/api/franchise-assets", "/api/league-events",   // Trades v1 (Keith 2026-11-26)
   "/api/trades/3way", "/api/trades/3way/cancel", "/api/trades/3way/recheck", "/api/trades/3way/respond",   // Trades v2: the classic app's 3-team routes
-  "/api/waivers/state", "/api/waivers/availability", "/api/waivers/pending", "/api/hot-cold", "/api/waivers/bbid-plan", "/api/waivers/fcfs"];   // Market R14 (Keith 2026-11-28)
+  "/api/waivers/state", "/api/waivers/availability", "/api/waivers/pending", "/api/hot-cold", "/api/waivers/bbid-plan", "/api/waivers/fcfs",   // Market R14 (Keith 2026-11-28)
+  "/api/mfl-detailed"];   // Scores R15 (Keith 2026-11-28: "see the details when you click on the score"): MFL's Detailed Results lines for one player and week
 export function scanSubmit(name, text) {
   const hits = [], code = stripComments(text);
   const relaxed = new Set(["a write verb as a string", "a request method other than a literal GET"]);
