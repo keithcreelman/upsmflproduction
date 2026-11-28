@@ -190,13 +190,13 @@
   function allSheet(S, h) {
     var c = ctx(S, h); if (!c) return "";
     var fid = viewFid(S), P = pairs(c, fid), key = S.sc.mu, list = P.mine.concat(P.rest);
-    function row(pr) {
-      var A = c.team(pr[0]), B = c.team(pr[1]), on = pr.join("|") === key || pr.slice().reverse().join("|") === key;
-      return btn("scpick", "scamr" + (on ? " on" : ""), ' data-v="' + esc(pr.join("|")) + '"', '<span class="in">' + esc(A.name) + "</span><b>" + f1(A.live) + '</b><span class="mu">–</span><b>' + f1(B.live) + '</b><span class="in r">' + esc(B.name) + "</span>");
+    function row(pr, i, g) {
+      var A = c.team(pr[0]), B = c.team(pr[1]), on = pr.join("|") === key || pr.slice().reverse().join("|") === key, nt = g && i > 0 && g[i - 1][0] !== pr[0];
+      return btn("scpick", "scamr" + (on ? " on" : "") + (nt ? " nt" : ""), ' data-v="' + esc(pr.join("|")) + '"', '<span class="in">' + esc(A.name) + "</span><b>" + f1(A.live) + '</b><span class="mu">–</span><b>' + f1(B.live) + '</b><span class="in r">' + esc(B.name) + "</span>");
     }
     var bl = blocks(S, list, fid);
     var rows = bl ? bl.map(function (B) { return '<section class="scblk' + (B.inDiv ? " dv" : "") + '" aria-label="' + esc(B.inDiv ? divName(B.a) + ", division games" : divName(B.a) + " vs " + divName(B.b) + ", non-division games") + '">' + blockHead(B) + B.games.map(row).join("") + "</section>"; }).join("")
-      : list.map(row).join("");
+      : list.map(function (pr) { return row(pr); }).join("");
     return '<div class="layer"><div class="scrim" data-act="scallclose"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="All matchups" tabindex="-1"><div class="grab"></div><div class="top"><h3>All matchups · Week ' + week(S) + "</h3></div>" + rows + btn("scallclose", "btn blk", "", "Close") + "</div></div>";
   }
   function recOf(S, fid) { var r = S.sc.stand && S.sc.stand.state === "ok" ? S.sc.stand.data[fid] : null; return r ? r.w + "-" + r.l + (r.t ? "-" + r.t : "") : ""; }

@@ -854,6 +854,7 @@ button.btnrow{cursor:pointer}
 .scblk{background:var(--s2);border:1px solid var(--bd);border-radius:12px;padding:0 12px;display:flex;flex-direction:column}
 .scblk.dv{border-left:5px solid var(--ac)}
 .scblk .scamr:first-of-type{border-top:2px solid var(--bd)}
+.scblk .scamr.nt{border-top:2px solid var(--bd)}   /* the next team's three games */
 .scbh{display:flex;align-items:center;gap:8px;min-height:40px;font-size:13px}
 .scbh .in{flex:1;min-width:0}
 .sctag{flex:none;font-size:12px;font-weight:700;line-height:1;padding:5px 8px;border-radius:999px;border:1.5px solid var(--bd);color:var(--tx);white-space:nowrap}
