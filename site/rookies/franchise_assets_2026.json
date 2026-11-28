@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated_at_utc": "2026-11-27T19:10:29.018410+00:00",
+    "generated_at_utc": "2026-11-28T17:48:41.958139+00:00",
     "league_id": "74598",
     "year": "2026",
     "n_franchises": 12
@@ -2891,6 +2891,18 @@
           "taxi": false
         },
         {
+          "asset_id": "P_17308",
+          "display": "DJ Uiagalelei",
+          "player_id": "17308",
+          "position": "QB",
+          "nfl_team": "LAC",
+          "salary": 4000,
+          "contract_year": 1,
+          "contract_status": "Vet-WW",
+          "roster_status": "ROSTER",
+          "taxi": false
+        },
+        {
           "asset_id": "P_16245",
           "display": "Jordan Battle",
           "player_id": "16245",
@@ -3076,18 +3088,6 @@
           "player_id": "13832",
           "position": "PK",
           "nfl_team": "NYJ",
-          "salary": 1000,
-          "contract_year": 1,
-          "contract_status": "Vet-WW",
-          "roster_status": "ROSTER",
-          "taxi": false
-        },
-        {
-          "asset_id": "P_16757",
-          "display": "Kimani Vidal",
-          "player_id": "16757",
-          "position": "RB",
-          "nfl_team": "LAC",
           "salary": 1000,
           "contract_year": 1,
           "contract_status": "Vet-WW",
