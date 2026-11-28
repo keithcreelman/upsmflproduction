@@ -167,7 +167,7 @@
       // F4 (Keith 2026-11-26): while planning, a bench player's badge opens the slots he can fill, the same way a starter's slot badge does
       o.planFor ? '<button class="tag pp pbt" data-act="planfor" data-v="' + esc(p.id) + '" aria-label="' + esc(p.name + ", " + posText(p.pos) + ". Plan a change: the slots he can fill") + '">' + pcx(p.pos) + "</button>" :
       '<span class="tag pp">' + pcx(p.pos) + "</span>";
-    return '<div class="rx' + (o.problem ? " prob" : "") + '">' + tag + '<div class="in"><button class="nm" data-act="card" data-pid="' + esc(p.id) + '" aria-label="' + esc(p.name) + ', open player profile"><span class="n1">' + esc(p.name) + "</span><small>" + small + "</small></button>" +
+    return '<div class="rx' + (o.problem ? " prob" : "") + '">' + tag + P.face(p.espnId, p.id) + '<div class="in"><button class="nm" data-act="card" data-pid="' + esc(p.id) + '" aria-label="' + esc(p.name) + ', open player profile"><span class="n1">' + esc(p.name) + "</span><small>" + small + "</small></button>" +
       (chips.length ? '<div class="fl">' + chips.join("") + "</div>" : "") + "</div>" + right + '<span class="go" aria-hidden="true">›</span></div>';
   }
   // R6: a starting slot's badge. A filled badge takes the position color of the player in it (a QB in SFX is QB-colored; the colors are the
@@ -748,10 +748,17 @@
     return '<div class="sec2 first">Breakdown</div>' + TV.gameLog(S, p);
   }
   function scheduleTab() { return '<div class="ex">The schedule and matchup view is not in Preview 0.</div>'; }
+  // Market R14: a free agent has no UPS contract; the tab says what a pickup signs (canon §A4 blind bid, §A5 first come, first served).
+  function freeAgentContract() {
+    return '<div class="sec2 first">Free agent</div><div class="ex">No UPS contract.</div>' + kv([
+      ["Blind bid", "1 year · WW · the winning bid is his salary this season"],
+      ["First come, first served", "1 year · WW · $1K"]
+    ]);
+  }
   function moreTab(S, p) {
     return '<div class="sec2 first">Status</div>' + kv([
-      ["Roster spot", p.status === "ir" ? "Injured reserve" : p.status === "taxi" ? "Taxi squad" : p.starter ? "Starter, Week " + S.model.week : "Bench"],
-      ["Team", esc(p.franchiseName)],
+      ["Roster spot", p.status === "fa" ? "Free agent" : p.status === "ir" ? "Injured reserve" : p.status === "taxi" ? "Taxi squad" : p.starter ? "Starter, Week " + S.model.week : "Bench"],
+      ["Team", p.status === "fa" ? "None" : esc(p.franchiseName)],
       ["Acquired", esc(p.acquisition || "Not recorded")]
     ]) +
       (p.status === "taxi" ? '<div class="sec2">Taxi</div>' + kv([["Call-ups used", p.taxi.used == null ? "Not available" : p.taxi.used + (p.taxi.max ? " of " + p.taxi.max : "")], ["Eligibility", esc(p.taxi.text || "Not available")]]) : "") +
@@ -759,14 +766,15 @@
   }
 
   function profile(S) {
-    var p = S.model && S.model.byId[S.profile.pid];
+    var p = M.playerOf(S, S.profile.pid);
     if (!p) {
-      return '<div class="layer"><div class="scrim" data-act="close"></div><div class="sheet full" role="dialog" aria-modal="true" aria-label="Player profile" tabindex="-1"><div class="grab"></div><div class="top"><h3>Player not found</h3></div><div class="ex">This player is not on a roster in the data that loaded.</div><button class="btn blk" data-act="close">Close</button></div></div>';
+      var pr = S.intel && S.intel.players, wait = !!pr && pr.state === "loading";   // only while MFL's player list is actually being read
+      return '<div class="layer"><div class="scrim" data-act="close"></div><div class="sheet full" role="dialog" aria-modal="true" aria-label="Player profile" tabindex="-1"><div class="grab"></div><div class="top"><h3>' + (wait ? "Loading player…" : "Player not found") + '</h3></div>' + (wait ? "" : '<div class="ex">This player isn’t in the data that loaded.</div>') + '<button class="btn blk" data-act="close">Close</button></div></div>';
     }
-    var tab = S.profile.tab || "contract";
+    var fa = p.status === "fa", tab = S.profile.tab || (fa ? "perf" : "contract");
     var pills = (p.status === "ir" ? R.irBadge("IR", "hpb") : p.status === "taxi" ? pill("Taxi") : "") + (p.bye && p.bye === S.model.week ? pill("▲ Bye week") : "");
     var tabs = [["perf", "Performance"], ["sched", "Schedule"], ["contract", "Contract"], ["more", "More"]];
-    var body = tab === "perf" ? performanceTab(S, p) : tab === "sched" ? scheduleTab() : tab === "more" ? moreTab(S, p) : contractTab(S, p);
+    var body = tab === "perf" ? performanceTab(S, p) : tab === "sched" ? scheduleTab() : tab === "more" ? moreTab(S, p) : fa ? freeAgentContract(S) : contractTab(S, p);
     return '<div class="layer"><div class="scrim" data-act="close"></div><div class="sheet full phero" role="dialog" aria-modal="true" aria-label="Player profile: ' + esc(p.name) + '" tabindex="-1">' +
       hero(p, pills) + actionsBlock(S, p) +
       '<div class="ptabs" role="tablist">' + tabs.map(function (t) { return '<button role="tab" data-act="ptab" data-v="' + t[0] + '" aria-selected="' + (tab === t[0]) + '">' + t[1] + "</button>"; }).join("") + "</div>" +
@@ -811,6 +819,7 @@
     return out;
   }
   function actionsBlock(S, p) {
+    if (p.status === "fa") return S.marketUi && S.mk ? S.marketUi.profileBlock(S, p) : "";   // Market R14: projection, window and Bid / Add
     var m = movesFor(S, p); if (!m.length) return "";
     return '<div class="pact"><div class="lbl">Actions</div>' + m.map(function (x) {
       return '<button class="btn blk" data-act="move" data-v="' + esc(x.act) + '"' + (x.ok ? "" : " disabled") + ">" + esc(MOVE_LABEL[x.act]) + "</button>" + (x.why ? '<div class="ex">' + esc(x.why) + "</div>" : "");
@@ -855,7 +864,7 @@
   }
   function pill(text) { return '<span class="hp">' + esc(text) + "</span>"; }
   // R8: the readable Contract Type (Veteran / Rookie) from contract.describe, never the internal code ("Rookie-Draft", "Vet-FAA-FL")
-  function heroType(p) { var d = null; try { d = C.describe(p); } catch (e) { d = null; } return d && d.type ? d.type : "Contract type not recorded"; }
+  function heroType(p) { if (p.status === "fa") return "Free agent"; var d = null; try { d = C.describe(p); } catch (e) { d = null; } return d && d.type ? d.type : "Contract type not recorded"; }
   function hero(p, pills) {
     var np = nameParts(p.name), urls = require_photo(p);
     return '<div class="hero' + teamCls(p.nflTeam) + '"><div class="grab"></div>' +
@@ -937,11 +946,13 @@
   function app(S) {
     var on = sampleOn(S);
     var TRUI = S.tradesUi && S.tr ? S.tradesUi : null;   // Trades v1: Test target only (lib/trades.js); the Preview build has no such module
-    var screen = on ? sampleScreen() : S.tab === "team" ? teamScreen(S) : S.tab === "league" && TRUI ? TRUI.screen(S, { header: header, scroller: scroller }) : placeholderScreen(S.tab);
+    var MKUI = S.marketUi && S.mk ? S.marketUi : null;   // Market R14: Test target only (lib/market.js)
+    var screen = on ? sampleScreen() : S.tab === "team" ? teamScreen(S) : S.tab === "league" && TRUI ? TRUI.screen(S, { header: header, scroller: scroller }) : S.tab === "market" && MKUI ? MKUI.screen(S, { header: header, scroller: scroller }) : placeholderScreen(S.tab);
     var layer = "";
     if (!on && S.sheet === "move" && S.model && S.move) layer = moveSheet(S);
     else if (!on && S.sheet === "result" && S.model && S.submit && S.submit.okTitle) layer = resultSheet(S);
     else if (!on && TRUI && /^tr/.test(S.sheet || "") && S.model) layer = TRUI.layer(S);
+    else if (!on && MKUI && /^mk/.test(S.sheet || "")) layer = MKUI.layer(S);
     else if (S.sheet === "about") layer = aboutSheet(S);
     else if (!on && S.profile && S.model) layer = profile(S);
     else if (!on && S.sheet === "teams" && S.model) layer = teamSheet(S);

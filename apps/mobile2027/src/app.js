@@ -56,6 +56,9 @@
   // Trades v1 (Keith 2026-11-26 "go trades v1"): League › Trades, Test target only (lib/trades.js draws it, lib/submit.js sends it)
   S.tradesUi = S.submitMode && U.trades ? U.trades : null;
   S.tr = S.tradesUi ? Object.assign(U.trades.fresh(), { league: String(cfg.leagueId), season: String(cfg.season) }) : null;
+  // Market R14 (Keith 2026-11-28): Market, Test target only (lib/market.js draws it, lib/submit.js reads and sends it)
+  S.marketUi = S.submitMode && U.market ? U.market : null;
+  S.mk = S.marketUi ? U.market.fresh() : null;
 
   // ---- display choices ----
   var mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
@@ -79,12 +82,12 @@
   }
   function searchCaret() {
     var a = document.activeElement;
-    if (!a || a.id !== "pfq" || !appEl.contains(a)) return null;
+    if (!a || (a.id !== "pfq" && a.id !== "mkq") || !appEl.contains(a)) return null;   // Market R14: its search box too
     var s = null, e = null; try { s = a.selectionStart; e = a.selectionEnd; } catch (x) { s = e = null; }
-    return { s: s, e: e };
+    return { id: a.id, s: s, e: e };
   }
   function restoreCaret(c) {
-    var i = document.getElementById("pfq"); if (!i || !i.focus) return;
+    var i = document.getElementById(c.id || "pfq"); if (!i || !i.focus) return;
     i.focus({ preventScroll: true });
     if (c.s != null) { try { i.setSelectionRange(c.s, c.e == null ? c.s : c.e); } catch (x) { /* type=search may refuse a range on some engines */ } }
   }
@@ -105,7 +108,8 @@
       var urls = []; try { urls = JSON.parse(img.getAttribute("data-chain")) || []; } catch (e) { urls = []; }
       U.photo.attach(img, urls, function (src) { S.photoSource = S.photoSource || {}; S.photoSource[img.getAttribute("data-chain")] = src; }, known);
     });
-    document.title = S.profile && S.model && S.model.byId[S.profile.pid] ? S.model.byId[S.profile.pid].name + " · UPS Preview 0" : "UPS 2027 Preview 0";
+    var tp = S.profile && U.model.playerOf(S, S.profile.pid);
+    document.title = tp ? tp.name + " · UPS Preview 0" : "UPS 2027 Preview 0";
     ensureBreakdowns();
     ensureProjections(false);
     ensureStatPools();
@@ -158,7 +162,7 @@
     var keys = {}, C = U.breakdown.cutoffOf(S);
     // the open Breakdowns whose game stats are in (only those draw a season rollup), by the same state ensureBreakdowns reads
     if (C && C.state === "ok" && C.week >= 1) Object.keys(breakdownPids()).forEach(function (pid) {
-      var p = S.model.byId[pid], b = S.intel.box && S.intel.box[pid], g = p ? U.statranks.groupOf(p.pos) : "";
+      var p = U.model.playerOf(S, pid), b = S.intel.box && S.intel.box[pid], g = p ? U.statranks.groupOf(p.pos) : "";
       if (g && b && b.state === "ok") keys[U.breakdown.statKey(S, C, g)] = true;
     });
     Array.prototype.forEach.call(appEl.querySelectorAll("[data-pss]") || [], function (el) { var k = el.getAttribute("data-pss"); if (k) keys[k] = true; });   // any other call site
@@ -264,6 +268,9 @@
       if (r.week && r.weekly.state === "ok") S.intel.wk[r.week] = { state: "ok", data: r.weekly.data, at: Date.now() };
       if (S.submitMode && !S.me) checkMe();
       var h = hashState();
+      // Market R14: the free agents' names, positions and clubs (also for a free agent's profile opened from the address); the week's projections
+      if ((S.tab === "market" && S.mk) || (h.p && !S.model.byId[h.p])) ensurePlayers(false, true);
+      if (S.tab === "market" && S.mk) { mkProj(false); mkGames(false); }
       var ids = S.model.teams.map(function (t) { return t.id; });
       if (h.t && ids.indexOf(h.t) >= 0) S.teamId = h.t;
       if (ids.indexOf(S.teamId) < 0) S.teamId = ids[0];
@@ -480,15 +487,16 @@
   // A player from "Search other teams" (keepTeam) opens WITHOUT switching the selected team, so the search, position filter and sort under the
   // profile stay exactly as they were (they live in S.pf, which the profile never changes).
   function openProfile(pid, fromAddress, keepTeam) {
-    var p = S.model && S.model.byId[pid], scr = document.getElementById("scroll");
+    var p = U.model.playerOf(S, pid), scr = document.getElementById("scroll");
     S.lastFocusPid = pid;
     S.ret = fromAddress ? null : { teamId: S.teamId, top: scr ? scr.scrollTop : 0 };
-    S.profile = { pid: String(pid), tab: "contract" };
+    S.profile = { pid: String(pid), tab: p && p.status === "fa" ? "perf" : "contract" };   // Market R14: a free agent opens on Performance (he has no contract)
     S.flags = {};
     if (p && p.franchiseId && !keepTeam) { S.teamId = p.franchiseId; }
     if (!fromAddress) { try { history.pushState({ p: pid }, "", "#p=" + encodeURIComponent(pid)); } catch (e) { /* ignore */ } }
     render();
     loadPenalty(false);
+    if (S.profile.tab === "perf") ensurePerformance();
   }
   function closeLayer() {
     var wasProfile = !!S.profile;
@@ -537,6 +545,7 @@
       if (m.signedIn && S.model && S.model.teams.some(function (x) { return x.id === m.fid; }) && S.teamId !== m.fid) { S.teamId = m.fid; setPref("team", m.fid); S.open = {}; pfOnTeam(); }
       render(true);
       if (S.tab === "league") loadTrades(false);
+      if (S.tab === "market" && S.mk && m.signedIn) mkPending();
     });
   }
   function ownPlan() {
@@ -821,6 +830,133 @@
       return check(r.key, "", b.needs_review || b.execution_state === "executed_needs_review" ? " The commissioner finishes the contract step." : "");
     }, function (e) { return check("", lostText(e), ""); });
   }
+  // ---- Market R14 (Keith 2026-11-28) ----
+  var WV = function () { return U.submit && U.submit.waivers; };
+  var MK = function () { return U.market; };
+  function mkMe() { return S.mk && S.me && S.me.signedIn ? S.me.fid : ""; }
+  function mkRead(key, ask, parse) {
+    var m = S.mk; m[key] = { state: "loading" }; render(true);
+    return ask().then(function (r) {
+      var d = r && r.ok && r.body && r.body.ok !== false ? parse(r.body) : null;
+      m[key] = d != null ? { state: "ok", data: d, at: Date.now() } : { state: "error", why: MK().why(r, "Couldn’t read MFL.") };
+      render(true); return m[key];
+    }, function (e) { m[key] = { state: "error", why: String((e && e.message) || e) }; render(true); return m[key]; });
+  }
+  // Keith 2026-11-28 phone review ("espn, yahoo, cbs they all show projected points"): MFL's projections for the lineup week, one read per week
+  function mkProj(force) {
+    var m = S.mk, wk = S.model && S.model.week, TTs = TT();
+    if (!m || !wk || !TTs || !TTs.weekProj) return;
+    if (!force && m.projWeek === wk && (m.proj.state === "ok" || m.proj.state === "loading")) return;
+    m.projWeek = wk;
+    mkRead("proj", function () { return TTs.weekProj(cfg, wk); }, function (b) { return MK().projMap(b, wk); });
+  }
+  // Keith 2026-11-28 ("Like this"): each row's game line, from the same lineup-week matchups read Team › Performance uses
+  function mkGames(force) {
+    var wk = S.model && S.model.week; if (!wk || !S.mk) return;
+    var mu = S.intel.mu[wk];
+    if (!mu || (force && mu.state === "error")) intelRead(S.intel.mu, wk, function (f) { return loader.loadMatchups(wk, f); }, !!force);
+  }
+  function mkPending() { return mkMe() ? mkRead("pend", function () { return WV().pending(cfg); }, MK().pendRounds) : Promise.resolve(null); }
+  function loadMarket(force) {
+    if (!S.mk || !WV()) return;
+    ensurePlayers(false, true);
+    var m = S.mk, M = MK(), TTs = TT();
+    if (force || m.st.state !== "ok") mkRead("st", function () { return WV().state(cfg); }, function (b) { return b; });
+    if (force || m.av.state !== "ok") mkRead("av", function () { return WV().availability(cfg); }, function (b) { return b; });
+    if (force || m.fa.state !== "ok") mkRead("fa", function () { return WV().freeAgents(cfg); }, function (b) { var ids = M.faIds(b); return Object.keys(ids).length ? ids : null; });
+    if (force || m.hot.state !== "ok") mkRead("hot", function () { return WV().hotCold(cfg); }, function (b) { return M.hotList(b) || []; });
+    if (force || m.pts.state !== "ok") mkRead("pts", function () { return TTs.seasonScores(cfg, "YTD"); }, M.scoreMap);
+    if (force || m.ppg.state !== "ok") mkRead("ppg", function () { return TTs.seasonScores(cfg, "AVG"); }, M.scoreMap);
+    mkProj(force); mkGames(force);
+    if (force || m.pend.state !== "ok") mkPending();
+  }
+  function mkResult(r, after) { S.mk.busy = false; r.kind = "market"; S.submit = r; S.sheet = "result"; S.afterResult = after || null; render(); }
+  function mkBack(sheet) { return function () { if ((sheet === "mkbid" && S.mk.bs) || (sheet === "mkadd" && S.mk.ad)) { S.sheet = sheet; render(); } }; }
+  function mkName(pid) { var x = MK().info(S, pid); return x ? x.name : "Player " + pid; }
+  // One group, sent only after a fresh read shows MFL still holds what the sheet started from. A lost reply is settled by reading MFL back.
+  function mkSendBid() {
+    var bs = S.mk.bs, me = mkMe(), M = MK();
+    if (!bs || !me || S.mk.busy || !bs.where || !bs.round || !M.changed(bs)) return;
+    S.mk.busy = true; render(true);
+    var want = M.wire(bs.work), round = bs.round, head = { okTitle: want.length ? "Bids saved on MFL" : "Group withdrawn", noTitle: want.length ? "Bids NOT saved" : "Group NOT withdrawn" };
+    WV().pending(cfg).then(function (r) {
+      var now = r && r.ok ? M.pendRounds(r.body) : null;
+      if (!now) return mkResult(Object.assign(head, { state: "refused", text: "Nothing was sent.", reason: "Couldn’t read your bids on MFL just before sending." }), mkBack("mkbid"));
+      if (!M.samePicks(M.picksOf(now, round), bs.base)) { S.mk.busy = false; S.mk.pend = { state: "ok", data: now, at: Date.now() }; bs.stale = true; render(true); return null; }
+      return WV().bid(cfg, me, round, want).then(function (res) {
+        var o = M.bidOutcome(res, round, want);
+        if (o.state === "confirmed") { S.mk.bs = null; return mkPending().then(function () { mkResult(Object.assign(head, { state: "confirmed", text: want.length ? "Group " + round + " · confirmed on MFL." : "Confirmed on MFL.", key: res.key })); }); }
+        if (o.state === "refused") return mkResult(Object.assign(head, { state: "refused", text: "Nothing changed on MFL.", reason: o.reason, key: res.key }), mkBack("mkbid"));   // back to the sheet: Try again is safe only after a refusal
+        S.mk.bs = null;
+        return mkPending().then(function () { mkResult(Object.assign(head, { state: "unconfirmed", title: o.state === "different" ? "MFL shows different bids" : "Sent, not confirmed", text: o.state === "different" ? "Your Bids tab shows what MFL holds." : "MFL took it, but your bids couldn’t be read back. Check the Bids tab before sending again.", key: res.key })); });
+      }, function (e) {
+        var lost = String((e && e.message) || e);
+        return WV().pending(cfg).then(function (r2) {
+          var after = r2 && r2.ok ? M.pendRounds(r2.body) : null;
+          if (after) S.mk.pend = { state: "ok", data: after, at: Date.now() };
+          if (after && M.samePicks(M.picksOf(after, round), want)) { S.mk.bs = null; return mkResult(Object.assign(head, { state: "confirmed", text: "Group " + round + " · confirmed on MFL." })); }
+          S.mk.bs = null;
+          mkResult(Object.assign(head, { state: "unconfirmed", title: "No answer", text: "The test worker didn’t answer (" + lost + ")" + (after ? " and MFL’s bids don’t show the change." : ".") + " Check the Bids tab before sending again." }));
+        }, function () { S.mk.bs = null; mkResult(Object.assign(head, { state: "unconfirmed", title: "No answer", text: "The test worker didn’t answer (" + lost + "). Check MFL before sending again." })); });
+      });
+    }, function (e) { mkResult(Object.assign(head, { state: "refused", text: "Nothing was sent.", reason: "Couldn’t read your bids on MFL just before sending (" + ((e && e.message) || e) + ")." })); });
+  }
+  function mkSendAdd() {
+    var ad = S.mk.ad, me = mkMe(), M = MK();
+    if (!ad || !me || S.mk.busy) return;
+    S.mk.busy = true; render(true);
+    var name = mkName(ad.pid), head = { okTitle: name + " added", noTitle: name + " NOT added" };
+    function done() { S.mk.ad = null; S.profile = null; S.penalty = { state: "idle" }; loadCore(); loadMarket(true); }
+    WV().add(cfg, me, ad.pid, ad.drop ? [ad.drop] : []).then(function (res) {
+      var o = M.addOutcome(res);
+      if (o.state === "refused") return mkResult(Object.assign(head, { state: "refused", text: "Nothing changed on MFL.", reason: o.reason, key: res.key }), mkBack("mkadd"));
+      if (o.state === "confirmed") return mkResult(Object.assign(head, { state: "confirmed", text: "On your roster · confirmed on MFL.", key: res.key }), done);
+      mkResult(Object.assign(head, { state: "unconfirmed", title: o.state === "different" ? "MFL shows something different" : "Sent, not confirmed", text: "Check your roster before trying again.", key: res.key }), done);
+    }, function (e) {
+      var lost = String((e && e.message) || e);
+      TT().rosterIds(cfg, me).then(function (ids) {
+        if (ids.indexOf(String(ad.pid)) >= 0) return mkResult(Object.assign(head, { state: "confirmed", text: "On your roster · confirmed on MFL." }), done);
+        mkResult(Object.assign(head, { state: "unconfirmed", title: "No answer", text: "The test worker didn’t answer (" + lost + ") and your MFL roster doesn’t show him. Check MFL before trying again." }));
+      }, function () { mkResult(Object.assign(head, { state: "unconfirmed", title: "No answer", text: "The test worker didn’t answer (" + lost + "). Check MFL before trying again." })); });
+    });
+  }
+  function mkGo(pid) {
+    var a = MK().action(S, pid);
+    if (!mkMe()) { openProfile(pid, false, true); return; }   // the shared profile says how to sign in
+    if (a.kind === "bid") { S.mk.bs = MK().openBid(S, pid, a.held || 0); S.sheet = "mkbid"; render(); }
+    else if (a.kind === "add") { S.mk.ad = { pid: String(pid), drop: "" }; S.sheet = "mkadd"; render(); }
+  }
+  function mkHandle(act, v, el) {
+    var m = S.mk, M = MK(), bs = m.bs, i = el && el.getAttribute ? parseInt(el.getAttribute("data-i"), 10) : NaN, pid = el && el.getAttribute ? el.getAttribute("data-pid") : null;
+    if (act === "mksub") { if (v === "find" || v === "bids") { m.sub = v; render(true); if (v === "bids" && m.pend.state !== "ok") mkPending(); } }
+    else if (act === "mkpos") { m.pos = v; m.more = 0; render(true); }
+    else if (act === "mksort") { m.sort = v; m.more = 0; render(true); }
+    else if (act === "mkmore") { m.more++; render(true); }
+    else if (act === "mkretry") loadMarket(true);
+    else if (act === "mkhotinfo") { S.sheet = "mkhot"; render(); }
+    else if (act === "mkcols") { S.sheet = "mkcols"; render(); }
+    else if (act === "mkp" && pid) { S.sheet = null; openProfile(pid, false, true); }   // the same player profile as everywhere else
+    else if (act === "mkgo" && pid) mkGo(pid);
+    else if (act === "mkedit" && v) { if (!mkMe()) return; m.bs = M.openBid(S, null, parseInt(v, 10)); S.sheet = "mkbid"; render(); }
+    else if (act === "mkmv" && bs) { M.move(bs, i, v === "1" ? 1 : -1); render(true); }
+    else if (act === "mkamt" && bs) { M.amount(bs, i, v === "1" ? 1 : -1); render(true); }
+    else if (act === "mkrm" && bs && bs.work[i]) { bs.work.splice(i, 1); render(true); }
+    else if (act === "mkreload" && bs) { mkPending().then(function () { if (S.mk.bs) { M.chooseWhere(S, S.mk.bs, S.mk.bs.where); render(true); } }); }
+    else if (act === "mksend") mkSendBid();
+    else if (act === "mkaddsend") mkSendAdd();
+    else if (act === "mkclose") { if (m.busy) return; m.bs = null; m.ad = null; S.sheet = null; render(); }
+  }
+  var mkTimer = null;
+  function mkTyped() { if (mkTimer) clearTimeout(mkTimer); mkTimer = setTimeout(function () { mkTimer = null; render(true); }, 200); }
+  function mkChanged(el) {   // the sheet's dropdowns and the typed bid amount
+    var m = S.mk, act = el.getAttribute && el.getAttribute("data-act"), i = parseInt(el.getAttribute && el.getAttribute("data-i"), 10), val = String(el.value == null ? "" : el.value);
+    if (act === "mkwhere" && m.bs) { MK().chooseWhere(S, m.bs, val); render(true); return true; }
+    if (act === "mkdrop" && m.bs && m.bs.work[i]) { m.bs.work[i].drop_pid = val; render(true); return true; }
+    if (act === "mkadddrop" && m.ad) { m.ad.drop = val; render(true); return true; }
+    if (el.classList && el.classList.contains("mkamtin") && m.bs) { MK().typed(m.bs, i, val); render(true); return true; }
+    return false;
+  }
+
   function trHandle(act, v, el) {
     var d = S.tr.d, d3 = S.tr.d3, me = trMe(), at = function (k) { return el && el.getAttribute ? el.getAttribute(k) : null; };
     var fidOk = function (f) { return /^\d{4}$/.test(f || ""); };
@@ -897,7 +1033,7 @@
   }
   window.addEventListener("popstate", function () {
     var h = hashState();
-    if (h.p) { if (!S.profile || S.profile.pid !== h.p) { S.profile = { pid: h.p, tab: "contract" }; S.flags = {}; render(); loadPenalty(false); } }
+    if (h.p) { if (!S.profile || S.profile.pid !== h.p) { var hp = U.model.playerOf(S, h.p); S.profile = { pid: h.p, tab: hp && hp.status === "fa" ? "perf" : "contract" }; S.flags = {}; render(); loadPenalty(false); if (S.profile.tab === "perf") ensurePerformance(); } }
     else { var open = !!(S.profile || S.sheet), wasP = !!S.profile; S.profile = null; S.sheet = null; if (open) { if (wasP) returnFromProfile(); else render(); restoreFocus(); } }
   });
 
@@ -943,6 +1079,7 @@
   });
   function handle(act, v, el) {
     if (/^tr[a-z0-9]+$/.test(act || "")) { if (S.tr) trHandle(act, v, el); return; }   // Trades v1 (every trade tap starts "tr")
+    if (/^mk[a-z0-9]+$/.test(act || "")) { if (S.mk && act !== "mkwhere" && act !== "mkdrop" && act !== "mkadddrop") mkHandle(act, v, el); return; }   // Market R14 (every Market tap starts "mk"; dropdowns answer on change)
     if (act === "submit") doSubmit();
     else if (act === "optimal") doOptimal();
     else if (act === "move") { if (S.profile && S.submitMode) { S.move = { pid: S.profile.pid, act: v }; S.sheet = "move"; render(); } }
@@ -953,7 +1090,7 @@
     else if (act === "leavediscard") replayLeave(true);
     else if (act === "leavestay") { S.leave = null; S.sheet = null; render(); }
     else if (act === "signout") { if (U.submit) U.submit.signOut(); S.me = { signedIn: false, why: "Signed out" }; render(true); }
-    else if (act === "nav") { S.tab = v; S.profile = null; S.sheet = null; render(); ensureIntel(); if (v === "league" && S.tr) loadTrades(false); }
+    else if (act === "nav") { S.tab = v; S.profile = null; S.sheet = null; render(); ensureIntel(); if (v === "league" && S.tr) loadTrades(false); if (v === "market" && S.mk) loadMarket(false); }
     else if (act === "sub") { S.sub = v; render(); ensureIntel(); }
     else if (act === "view") { if (v === "lineup" || v === "byes") { S.view = v; S.sheet = null; render(); ensureIntel(); } }
     else if (act === "weeks") { S.sheet = "weeks"; render(); }
@@ -1021,13 +1158,14 @@
     } else return;
     if (done) setTimeout(trDraftChanged, 250);
   }
-  appEl.addEventListener("change", function (ev) { var el = ev.target; if (el && S.tr && el.classList && el.classList.contains("trcapin")) trCapTyped(el, true); });
+  appEl.addEventListener("change", function (ev) { var el = ev.target; if (el && S.mk && mkChanged(el)) return; if (el && S.tr && el.classList && el.classList.contains("trcapin")) trCapTyped(el, true); });
   appEl.addEventListener("input", function (ev) {
     var el = ev.target;
     if (el && S.tr && el.id === "trnote") { S.tr.d.note = String(el.value || "").slice(0, 2000); return; }                       // Trades v1: the offer's note (no redraw while typing)
     if (el && S.tr && el.id === "trnote3") { S.tr.d3.note = String(el.value || "").slice(0, 2000); return; }
     if (el && S.tr && el.id === "trdeclnote" && S.tr.dec) { S.tr.dec.note = String(el.value || "").slice(0, 2000); return; }    // and a decline's note
     if (el && S.tr && el.classList && el.classList.contains("trcapin")) { trCapTyped(el, false); return; }                    // cap money typed in (no redraw while typing)
+    if (el && S.mk && el.id === "mkq") { S.mk.q = String(el.value || "").slice(0, 40); S.mk.more = 0; mkTyped(); return; }   // Market search (redraws after a short pause)
     if (!el || el.id !== "pfq") return;
     S.pf.q = String(el.value || "").slice(0, 40); S.pf.note = null;
     if (!S.pf.q.trim()) S.pf.xt = false;   // R9: clearing the search ends "Search other teams"; a new search starts on this team again

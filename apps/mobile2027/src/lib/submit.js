@@ -73,7 +73,8 @@
   // Trades v1 (Keith 2026-11-26 "go trades v1"): the classic app's three trade POSTs. The compliance check and the accept review are POSTs that
   // change nothing on MFL; the test worker ledgers every POST, so each carries its own key too.
   var WRITES = ["/api/submit-lineup", "/roster-workbench/action", "/api/trades/proposals", "/api/trades/proposals/action", "/api/trades/compliance-preview",
-    "/api/trades/3way", "/api/trades/3way/cancel", "/api/trades/3way/recheck", "/api/trades/3way/respond"];   // respond: a partner's answer (test worker only)   // Trades v2 (Keith 2026-11-26): the classic app's 3-team routes
+    "/api/trades/3way", "/api/trades/3way/cancel", "/api/trades/3way/recheck", "/api/trades/3way/respond",
+    "/api/waivers/bbid-plan", "/api/waivers/fcfs"];   // Market R14 (Keith 2026-11-28): the classic app's blind-bid group and first-come add   // respond: a partner's answer (test worker only)   // Trades v2 (Keith 2026-11-26): the classic app's 3-team routes
   function post(cfg, route, bodyObj, key, params) {
     var t = token();
     if (WRITES.indexOf(route) < 0 || !t) return Promise.reject(new Error(!t ? "Not signed in" : "Unknown write"));
@@ -197,8 +198,34 @@
   function threeRespond(cfg, fid, id, action) { return threePost(cfg, fid, "/api/trades/3way/respond", { id: String(id), action: action === "accept" ? "accept" : "decline", acting_franchise_id: fid }); }
   function threeRecheck(cfg, fid, id) { return threePost(cfg, fid, "/api/trades/3way/recheck", { id: String(id), acting_franchise_id: fid }); }
 
+  // ---- Market R14 (Keith 2026-11-28): the classic app's waiver routes (site/m/app.js), same bodies ----
+  // The window, the limits and the kill switch (public; the owner's sign-in rides along so the worker can add the viewer block).
+  function waiverState(cfg) { return getJson(address(cfg, "/api/waivers/state", token() ? signed({ YEAR: cfg.season }) : { YEAR: cfg.season })); }
+  // When each free agent can be claimed: the worker's one resolver (public).
+  function waiverAvail(cfg) { return getJson(address(cfg, "/api/waivers/availability", { YEAR: cfg.season })); }
+  // The bids MFL holds for this owner now (needs the owner's sign-in), past any short cache.
+  function waiverPending(cfg) {
+    if (!token()) return Promise.resolve({ ok: false, status: 401, body: null });
+    return getJson(address(cfg, "/api/waivers/pending", signed({ YEAR: cfg.season, _: Date.now() })));
+  }
+  // MFL-wide most added (and most dropped) this week, already limited to players free in this league.
+  function hotCold(cfg) { return getJson(address(cfg, "/api/hot-cold", { YEAR: cfg.season })); }
+  // MFL's free agents in this league.
+  function freeAgents(cfg) { return getJson(address(cfg, "/api/mfl-export", { TYPE: "freeAgents", YEAR: cfg.season, JSON: 1 })); }
+  // ONE group: round present with picks [...] is written (MFL REPLACE=1 for that group only); picks [] clears it; other groups are left alone.
+  function bidGroup(cfg, fid, round, picks) {
+    var key = newKey();
+    return post(cfg, "/api/waivers/bbid-plan", { franchise_id: fid, rounds: [{ round: round, picks: picks }] }, key, { YEAR: cfg.season }).then(function (r) { return keyed(r, key); });
+  }
+  // A first-come add, with an optional drop. The salary is MFL's league default ($1K, one year); nothing here sets it.
+  function addNow(cfg, fid, addPid, dropPids) {
+    var key = newKey();
+    return post(cfg, "/api/waivers/fcfs", { franchise_id: fid, add_pid: String(addPid), drop_pids: dropPids || [] }, key, { YEAR: cfg.season }).then(function (r) { return keyed(r, key); });
+  }
+
   root.UPS2027 = root.UPS2027 || {};
   root.UPS2027.submit = { token: token, signOut: signOut, whoami: whoami, lineup: lineup, rosterMove: rosterMove, mflStarters: mflStarters,
     trades: { offers: tradeOffers, assets: tradeAssets, lock: tradeLock, rosterIds: rosterIds, check: tradeCheck, action: tradeAction, create: tradeCreate,
-      threeList: threeList, threeCreate: threeCreate, threeCancel: threeCancel, threeRecheck: threeRecheck, threeRespond: threeRespond, threeDetail: threeDetail, counter: tradeCounter, weekProj: weekProj, seasonScores: seasonScores } };
+      threeList: threeList, threeCreate: threeCreate, threeCancel: threeCancel, threeRecheck: threeRecheck, threeRespond: threeRespond, threeDetail: threeDetail, counter: tradeCounter, weekProj: weekProj, seasonScores: seasonScores },
+    waivers: { state: waiverState, availability: waiverAvail, pending: waiverPending, hotCold: hotCold, freeAgents: freeAgents, bid: bidGroup, add: addNow } };
 })(window);

@@ -435,7 +435,7 @@ test("data text is escaped everywhere it is drawn", () => {
     // no real tag carries an event-handler attribute (text inside a quoted attribute value does not count)
     [...html.matchAll(/<[a-z][^>]*>/gi)].forEach((m) => t.doesNotMatch(m[0].replace(/"[^"]*"/g, '""'), /\son[a-z]+\s*=/i));
     // the only <img> tags are the ones the page draws itself, each with an empty or labeled alt and a data-chain attribute
-    [...html.matchAll(/<img\b[^>]*>/gi)].forEach((m) => t.match(m[0], /^<img alt="[^"]*" data-chain="[^"]*" referrerpolicy="no-referrer"( decoding="async")?>$/));
+    [...html.matchAll(/<img\b[^>]*>/gi)].forEach((m) => t.match(m[0], /^<img alt="[^"]*" data-chain="[^"]*" referrerpolicy="no-referrer"( decoding="async")?( loading="lazy")?>$/));   // 2026-11-28: list-row headshots load lazily (a fixed attribute, no data)
   });
   t.equal(F.esc(`<&>"'`), "&lt;&amp;&gt;&quot;&#39;");
 });

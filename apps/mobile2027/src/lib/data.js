@@ -201,7 +201,8 @@
           var j = r.data;
           if (!j || j.ok === false || !j.matchups || typeof j.matchups !== "object") return { state: "error", data: null, error: "Unexpected answer" };
           var games = {}, avg = {}, season = {};
-          Object.keys(j.matchups).forEach(function (t) { var g = j.matchups[t] || {}; games[t] = { opp: String(g.opp || ""), isHome: g.isHome === true, kickoff: Number(g.kickoff) || 0, status: String(g.status || "") }; });
+          Object.keys(j.matchups).forEach(function (t) { var g = j.matchups[t] || {}; var rr = Number(g.rushDefRank), pr = Number(g.passDefRank); games[t] = { opp: String(g.opp || ""), isHome: g.isHome === true, kickoff: Number(g.kickoff) || 0, status: String(g.status || ""),
+            rushDefRank: rr >= 1 && rr <= 32 && Math.floor(rr) === rr ? rr : null, passDefRank: pr >= 1 && pr <= 32 && Math.floor(pr) === pr ? pr : null }; });   // Market R14: each club's MFL defense ranks (the opponent column)
           Object.keys(j.playerWindow || {}).forEach(function (id) { var w = j.playerWindow[id] || {}; if (isFinite(Number(w.avg)) && w.avg != null) avg[id] = { avg: Number(w.avg), games: Number(w.games) || 0 }; if (w.total != null && isFinite(Number(w.total)) && w.games != null && isFinite(Number(w.games))) season[id] = { total: Number(w.total), games: Number(w.games) }; });
           var latest = j.season && isFinite(Number(j.season.latestFinalWeek)) ? Number(j.season.latestFinalWeek) : null;
           // PR B: `lastCompleteWeek` (every game final) is the Worker's own second opinion on completion; `latestFinalWeek` (at least one final game) is NOT completion
