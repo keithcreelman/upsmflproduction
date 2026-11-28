@@ -79,7 +79,12 @@ export const FILES = [
 //   site/shared/injury_status.js  carries a loader (createLoader) that calls fetch, a second network path. It is taken as a DERIVED
 //                                 copy instead (below): the same file with exactly that loader cut out.
 export const SHARED_DIR = path.join(REPO, "site", "shared");
-export const SHARED = ["contract_windows.js", "taxi_rule.js", "standings_race.js"];   // standings_race (R16, Keith 2026-11-28): the race calculator the current phone app and desktop standings use; pure, loaded by the Test target's page only
+export const SHARED = ["contract_windows.js", "taxi_rule.js"];
+// Shared modules ONLY the Test target carries (as TEST_FILES is to FILES): the same intake rules (byte for byte, the Preview scan, no production league or
+// worker, a SHA-256 pin, kept under "testFiles" in shared.lock.json), but never copied into the Preview build, whose page would not load them.
+// standings_race (R16, Keith 2026-11-28 "Yes"): the race calculator the current phone app and the desktop standings already use (seeds explained, games back,
+// division races, the chalk bracket, each team's weeks). Pure: no DOM, no fetch.
+export const TEST_SHARED = ["standings_race.js"];
 export const sharedOut = (name) => "shared/" + name;
 
 // DERIVED copies (stage R2). The injury resolver is one classic file that mixes ~200 lines of pure rules with a small loader that calls
@@ -333,12 +338,13 @@ export function readLock(lockPath = LOCK) {
 export function computeLock(sharedDir = SHARED_DIR) {
   const files = {}, derived = {};
   for (const n of SHARED) files[n] = sha(fs.readFileSync(path.join(sharedDir, n)));
+  const testFiles = {}; for (const n of TEST_SHARED) testFiles[n] = sha(fs.readFileSync(path.join(sharedDir, n)));
   for (const d of DERIVED) {
     const r = d.derive(fs.readFileSync(path.join(sharedDir, d.name), "utf8"));
     if (!r.ok) throw new Error(`cannot derive ${d.out} from site/shared/${d.name}: ${r.why}`);
     derived[d.name] = { source: sha(fs.readFileSync(path.join(sharedDir, d.name))), output: sha(Buffer.from(r.text, "utf8")) };
   }
-  return { note: "SHA-256 of each shared module as reviewed, and, for each derived copy, of the classic source and of the derived result. If a classic-app change touches one, review whether the beta may take it, then run: node apps/mobile2027/scripts/build.mjs --write-lock", from: "site/shared", files, derived };
+  return { note: "SHA-256 of each shared module as reviewed, and, for each derived copy, of the classic source and of the derived result. If a classic-app change touches one, review whether the beta may take it, then run: node apps/mobile2027/scripts/build.mjs --write-lock", from: "site/shared", files, testFiles, derived };
 }
 
 // `srcDir`, `git`, `sharedDir` and `lockPath` are only passed by tests, to prove the build refuses a missing file, an extra
@@ -393,6 +399,16 @@ export function build(outDir, srcDir = SRC, git = gitState, sharedDir = SHARED_D
     files.push({ path: sharedOut(n), bytes: buf.length, sha256: sha(buf), buf });
   }
   if (lock && lock.files) for (const n of Object.keys(lock.files)) if (!SHARED.includes(n)) problems.push(`shared.lock.json pins a module that is not on the SHARED list: ${n}`);
+  if (test) for (const n of TEST_SHARED) {
+    const p = path.join(sharedDir, n);
+    if (!fs.existsSync(p)) { problems.push(`missing shared module: site/shared/${n}`); continue; }
+    const buf = fs.readFileSync(p), text = buf.toString("utf8");
+    problems.push(...scan(sharedOut(n), text), ...scanWriteCode(sharedOut(n), text));
+    if (text.includes("74598") || text.includes(PROD_WORKER)) problems.push(`${sharedOut(n)}: the test build would publish a shared module that names the production league or worker`);
+    if (!lock || !lock.testFiles || lock.testFiles[n] !== sha(buf)) problems.push(`shared module changed since it was pinned (or has no pin): site/shared/${n}. Review the change, then run build.mjs --write-lock.`);
+    files.push({ path: sharedOut(n), bytes: buf.length, sha256: sha(buf), buf });
+  }
+  if (lock && lock.testFiles) for (const n of Object.keys(lock.testFiles)) if (!TEST_SHARED.includes(n)) problems.push(`shared.lock.json pins a test-only module that is not on the TEST_SHARED list: ${n}`);
   for (const d of DERIVED) {
     const p = path.join(sharedDir, d.name);
     if (!fs.existsSync(p)) { problems.push(`missing shared module: site/shared/${d.name}`); continue; }
@@ -430,7 +446,7 @@ export function build(outDir, srcDir = SRC, git = gitState, sharedDir = SHARED_D
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (process.argv.includes("--write-lock")) {
     fs.writeFileSync(LOCK, JSON.stringify(computeLock(), null, 2) + "\n");
-    console.log("Pinned " + SHARED.length + " shared modules in " + path.relative(process.cwd(), LOCK));
+    console.log("Pinned " + (SHARED.length + TEST_SHARED.length) + " shared modules in " + path.relative(process.cwd(), LOCK));
   } else {
     const dev = process.argv.includes("--dev");
     const target = process.argv.includes("--test") ? TEST_MODE : undefined;   // --test: the Test target (see TEST_EDITS)

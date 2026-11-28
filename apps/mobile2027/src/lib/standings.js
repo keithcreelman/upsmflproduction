@@ -97,16 +97,17 @@
   function table(S, V) {
     var proj = !V.final, rows = V.rows.map(function (r, i) {
       var fid = pad4(r.franchise_id), st = status(V, r), g = reg(r), b = back(r), lw = form(V, fid, 1), you = fid === V.me;
-      var sub = (g ? "PF " + f1(g.pf_per_week) + "/wk · PA " + f1(g.pa_per_game) + "/g" : "PA " + f1(r.pa) + "/g") + (b != null && r.playoff_seed == null ? " · " + b + " back" : "");
+      // Avg: points for and against per game (a team's weekly score counts in each of its games, so its PF per week is also its PF per game)
+      var sub = (g ? "Avg " + Math.round(g.pf_per_week) + "–" + Math.round(g.pa_per_game) : "PA " + Math.round(Number(r.pa) || 0)) + (b != null && r.playoff_seed == null ? " · " + b + " back" : "");
       var row = btn("sdteam", "sdrow" + (you ? " you" : "") + (r.playoff_seed == null ? " hk" : ""), ' data-v="' + esc(fid) + '" aria-label="' + esc(nm(r) + ", seed " + seedCell(r, i) + ", schedule") + '"',
-        '<span class="sdseed">' + esc(seedCell(r, i)) + '</span><span class="sdnm"><span class="sdn">' + esc(nm(r)) + "</span>" + chip(st, proj) + '<small class="mu">' + esc(sub) + "</small></span>" +
+        '<span class="sdseed">' + esc(seedCell(r, i)) + '</span><span class="sdnm"><span class="sdn">' + esc(nm(r)) + "</span>" + '<small class="mu">' + chip(st, proj) + esc(sub) + "</small></span>" +
         '<span class="sdc">' + esc(rec(recOf(r))) + '</span><span class="sdc">' + pct3(apOf(r).pct) + '</span><span class="sdc">' + esc(String(Math.round(Number(pfOf(r)) || 0))) + '</span><span class="sdc ' + formCls(lw) + '">' + esc(lw ? rec(lw) : "—") + "</span>");
       var line = Number(r.playoff_seed) === 2 ? '<div class="sdline">First-round byes above</div>' : Number(r.playoff_seed) === 6 ? '<div class="sdline hk">Playoff line · below play the Hawk Tuah Bowl</div>' : "";
       return row + line;
     }).join("");
     var head = '<div class="sdhead" aria-hidden="true"><span class="sdseed">#</span><span class="sdnm">Team</span><span class="sdc">H2H</span><span class="sdc">AP%</span><span class="sdc">PF</span><span class="sdc">Last</span></div>';
     return '<div class="card sdcard"><h2>' + (V.final ? "Final seeds" : "Seeds if the season ended today") + "</h2>" + head + rows + facts(V) + "</div>" +
-      '<div class="ex sdkey">H2H: record in scheduled games. AP%: share of the other 11 teams outscored each week. PF: Points For. Last: record in the latest week' + (V.src.through ? " (Week " + esc(String(V.src.through)) + ")" : "") + '. Tap a team for its schedule.</div>' +
+      '<div class="ex sdkey">H2H: record in scheduled games. AP%: share of the other 11 teams outscored each week. PF: Points For. Avg: points for and against per game. Last: record in the latest week' + (V.src.through ? " (Week " + esc(String(V.src.through)) + ")" : "") + '. Tap a team for its schedule.</div>' +
       btn("sdhow", "btn blk", "", S.sd.how ? "Hide how seeding works" : "How seeding works") + (S.sd.how ? how() : "");
   }
   function facts(V) {
@@ -132,12 +133,12 @@
   function who(e) { return e ? '<span class="sdps">' + (e.seed > 6 ? "H" + (e.seed - 6) : e.seed) + "</span>" + esc(e.franchise_name) : '<span class="mu">To be set</span>'; }
   function game(g, you) {
     var mine = g && ((g.a && g.a.franchise_id === you) || (g.b && g.b.franchise_id === you));
-    return '<div class="sdg' + (mine ? " you" : "") + '"><span class="in">' + who(g && g.a) + '</span><span class="mu sm">vs</span><span class="in r">' + who(g && g.b) + "</span></div>";
+    return '<div class="sdg' + (mine ? " you" : "") + '"><span class="in">' + who(g && g.a) + '</span><span class="in">' + who(g && g.b) + "</span></div>";
   }
   function side(title, s, byes, weeks, you, hk) {
     var w = weeks || [15, 16, 17];
     return '<div class="card sdside' + (hk ? " hk" : "") + '"><h2>' + esc(title) + "</h2>" +
-      '<div class="ex"><b>Byes:</b> ' + byes.map(function (e) { return who(e); }).join(" · ") + "</div>" +
+      '<div class="ex"><b>Byes:</b> ' + byes.map(function (e) { return '<span class="sdby">' + who(e) + "</span>"; }).join(" · ") + "</div>" +
       '<div class="sdrd">Round 1 · Week ' + w[0] + "</div>" + s.r1.map(function (g) { return game(g, you); }).join("") +
       '<div class="sdrd">Round 2 · Week ' + w[1] + '</div><div class="ex">The ' + (hk ? "H1" : "1") + " seed plays the lowest seed left; the " + (hk ? "H2" : "2") + " seed plays the other winner.</div>" +
       '<div class="sdrd">' + (hk ? "Hawk Tuah Bowl" : "Championship") + " · Week " + w[2] + '</div><div class="ex">Round 2 winners.</div></div>';
@@ -147,7 +148,7 @@
     if (!B || B.status !== "ok") return '<div class="card"><b>Playoff picture unavailable.</b><div class="ex">The seeds couldn’t be read.</div></div>';
     var sd = seeds12(V), you = V.me, pw = arr(V.p.meta && V.p.meta.playoff_weeks).length === 3 ? V.p.meta.playoff_weeks : null;
     var weeks = pw || [15, 16, 17];
-    var lead = V.final ? "Final seeds." : "If the season ended today. The higher seed is shown in each game; nothing is decided until it’s played.";
+    var lead = V.final ? "Final seeds." : "If the season ended today: the games the seeds would set. Nothing is decided until it’s played.";
     return '<div class="ex sdlead">' + esc(lead) + "</div>" +
       side("UPS Playoffs", B.champ, [sd[0], sd[1]], weeks, you, false) + clinch(V) +
       side("Hawk Tuah Bowl", B.hawk, [sd[6], sd[7]], weeks, you, true);

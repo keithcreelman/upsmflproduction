@@ -19,7 +19,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import { DERIVED, LOCK, REPO, SHARED, SHARED_DIR, SRC, derivedOut, readLock, scan, scanWriteCode, sharedOut } from "./build.mjs";
+import { DERIVED, LOCK, REPO, SHARED, TEST_SHARED, SHARED_DIR, SRC, derivedOut, readLock, scan, scanWriteCode, sharedOut } from "./build.mjs";
 import { compareResolvers, loadResolver } from "./injury_equivalence.mjs";
 import { compareLive } from "./live_equivalence.mjs";
 
@@ -36,12 +36,13 @@ export function checkShared(opts = {}) {
 
   const lock = readLock(lockPath);
   if (!lock || !lock.files) { add("the pin file", false, "shared.lock.json is missing or unreadable"); return finish(items); }
-  for (const n of SHARED) {
+  for (const n of SHARED.concat(TEST_SHARED)) {
+    const pins = SHARED.includes(n) ? lock.files : (lock.testFiles || {});   // R16: test-only modules are pinned under testFiles
     const file = path.join(sharedDir, n);
     if (!fs.existsSync(file)) { add(`${n}: present`, false, `site/shared/${n} is gone`); continue; }
     const text = fs.readFileSync(file, "utf8");
     const actual = crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
-    add(`${n}: bytes equal the pin`, lock.files[n] === actual, lock.files[n] === actual ? "" : `site/shared/${n} changed since the beta pinned it. Review whether the beta may take the change, then run: node apps/mobile2027/scripts/build.mjs --write-lock`);
+    add(`${n}: bytes equal the pin`, pins[n] === actual, pins[n] === actual ? "" : `site/shared/${n} changed since the beta pinned it. Review whether the beta may take the change, then run: node apps/mobile2027/scripts/build.mjs --write-lock`);
     const problems = [...scan(sharedOut(n), text), ...scanWriteCode(sharedOut(n), text)];
     add(`${n}: still free of write and network code`, problems.length === 0, problems.join("; "));
     const calls = [];
@@ -53,6 +54,7 @@ export function checkShared(opts = {}) {
     add(`${n}: makes no request while loading`, calls.length === 0, calls.join(","));
   }
   for (const n of Object.keys(lock.files)) if (!SHARED.includes(n)) add(`pin for ${n}`, false, "the lock pins a module that is not on the SHARED list");
+  for (const n of Object.keys(lock.testFiles || {})) if (!TEST_SHARED.includes(n)) add(`pin for ${n}`, false, "the lock pins a test-only module that is not on the TEST_SHARED list");
 
   // derived copies: the classic source and the extraction, each against its pin, then the original and the derived side by side
   for (const d of DERIVED) {

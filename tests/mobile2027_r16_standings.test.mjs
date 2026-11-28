@@ -160,15 +160,15 @@ test("League › Standings: a third tab; one standings read for the test league;
   t.equal(a.W.posts.length, 0);
 });
 
-test("The table: the worker's seed order, H2H, AP%, PF, last week's record, BYE / DIV / WC, PF and PA per game, the playoff line and the next team out", async () => {
+test("The table: the worker's seed order, H2H, AP%, PF, last week's record, BYE / DIV / WC, average for and against, the playoff line and the next team out", async () => {
   const a = await openStandings(); const h = a.html(), tx = text(h);
-  t.match(tx, /Seeds if the season ended today # Team H2H AP% PF Last 1 C-Town Chivalry BYE PF 269\.8\/wk · PA 204\.1\/g 26-3 \.893 2968 2-0 /, "seed 1: record, All-Play %, Points For");
+  t.match(tx, /Seeds if the season ended today # Team H2H AP% PF Last 1 C-Town Chivalry BYE Avg 270–204 26-3 \.893 2968 2-0 /, "seed 1: record, All-Play %, Points For");
   const order = [...h.matchAll(/data-act="sdteam" data-v="(\d{4})"/g)].map((m) => m[1]);
   t.deepEqual(order, SAMPLE.standings.rows.map((r) => r.franchise_id), "the worker's order, never re-sorted here");
-  t.match(tx, /3 Blake Bombers DIV PF 231\.1\/wk · PA 210\.7\/g 18-11 \.661 2542/, "a division winner");
-  t.match(tx, /6 Hawks WC PF 202\.8\/wk · PA 211\.5\/g 16-13 \.521 2230/, "a wild card");
-  t.match(tx, /First-round byes above/); t.match(tx, /Playoff line · below play the Hawk Tuah Bowl H1 CBP PF 204\.8\/wk · PA 214\.4\/g · 6 back 13-16/, "H1, 6 All-Play wins behind the last wild card");
-  t.match(tx, /H4 Gride PF 184\.5\/wk · PA 214\.2\/g · 28 back 8-21 \.289 2029/);
+  t.match(tx, /3 Blake Bombers DIV Avg 231–211 18-11 \.661 2542/, "a division winner");
+  t.match(tx, /6 Hawks WC Avg 203–211 16-13 \.521 2230/, "a wild card");
+  t.match(tx, /First-round byes above/); t.match(tx, /Playoff line · below play the Hawk Tuah Bowl H1 CBP Avg 205–214 · 6 back 13-16/, "H1, 6 All-Play wins behind the last wild card");
+  t.match(tx, /H4 Gride Avg 184–214 · 28 back 8-21 \.289 2029/);
   t.match(tx, /Next out: CBP, 6 All-Play wins back/);
   t.match(h, /class="sdrow you" data-act="sdteam" data-v="0010"/, "the signed-in team's row is marked");
   // Last: the latest week's record (UPS plays two or three a week): Gride split Week 11 (beat CBP, lost to Blake Bombers)
@@ -182,9 +182,9 @@ test("The table: the worker's seed order, H2H, AP%, PF, last week's record, BYE 
 test("Playoff picture: both brackets by chalk, byes, Round 1 games, the re-seed rule, wild-card magic numbers; no draft picks", async () => {
   const a = await openStandings(); await a.click({ "data-act": "sdsub", "data-v": "playoffs" }); const h = a.html(), tx = text(h);
   t.match(h, /data-act="sdsub" data-v="playoffs" aria-pressed="true"/);
-  t.match(tx, /If the season ended today\. The higher seed is shown in each game; nothing is decided until it’s played\./);
-  t.match(tx, /UPS Playoffs Byes: 1 C-Town Chivalry · 2 HammerTime 🔨 ⏰ Round 1 · Week 15 3 Blake Bombers vs 6 Hawks 4 Pure Greatness vs 5 Real Deal Creel Round 2 · Week 16 The 1 seed plays the lowest seed left; the 2 seed plays the other winner\. Championship · Week 17/);
-  t.match(tx, /Hawk Tuah Bowl Byes: H1 CBP · H2 Cleon Ca\$h Round 1 · Week 15 H3 L\.A\. Looks vs H6 Sex Manther H4 Gride vs H5 The Long Haulers/);
+  t.match(tx, /If the season ended today: the games the seeds would set\. Nothing is decided until it’s played\./);
+  t.match(tx, /UPS Playoffs Byes: 1 C-Town Chivalry · 2 HammerTime 🔨 ⏰ Round 1 · Week 15 3 Blake Bombers 6 Hawks 4 Pure Greatness 5 Real Deal Creel Round 2 · Week 16 The 1 seed plays the lowest seed left; the 2 seed plays the other winner\. Championship · Week 17/);
+  t.match(tx, /Hawk Tuah Bowl Byes: H1 CBP · H2 Cleon Ca\$h Round 1 · Week 15 H3 L\.A\. Looks H6 Sex Manther H4 Gride H5 The Long Haulers/);
   t.match(tx, /Wild-card magic numbers Pure Greatness 15 Hawks 28 All-Play wins by the team, or All-Play losses by CBP \(the first team out\), that lock the spot\. 33 All-Play games are left/);
   t.match(h, /class="sdg you"><span class="in"><span class="sdps">3<\/span>Blake Bombers/, "the signed-in team's game is marked");
   t.doesNotMatch(tx, /1\.0\d|1\.1\d|pick/i, "no draft pick (Keith 11-20: pick slots come only from MFL's draft results)");
@@ -217,14 +217,23 @@ test("A played test league is shown as itself with MFL's schedule; a failed read
 
 test("Build: Standings is Test-only; the race calculator ships byte for byte (pinned); the sample names no production league, host or owner", async () => {
   for (const f of ["lib/standings.js", "lib/standings_sample.js"]) { t.ok(BUILD.TEST_FILES.includes(f)); t.deepEqual(BUILD.scanWriteCode(f, read(f), BUILD.TEST_CSP), [], f + ": the Preview scan"); t.deepEqual(BUILD.scan(f, read(f)), []); }
-  t.ok(BUILD.SHARED.includes("standings_race.js")); t.ok(BUILD.SUBMIT_ROUTES.includes("/api/standings"));
+  t.ok(BUILD.TEST_SHARED.includes("standings_race.js")); t.ok(!BUILD.SHARED.includes("standings_race.js")); t.ok(!BUILD.ALL_PATHS.includes("shared/standings_race.js"), "never in the Preview build"); t.ok(BUILD.SUBMIT_ROUTES.includes("/api/standings"));
   t.deepEqual(BUILD.scanSubmit("lib/submit.js", read("lib/submit.js")), []);
   t.deepEqual(BUILD.scanWriteCode("shared/standings_race.js", RACE_SRC), []); t.deepEqual(BUILD.scan("shared/standings_race.js", RACE_SRC), []);
   const lock = JSON.parse(fs.readFileSync(path.join(HERE, "..", "apps", "mobile2027", "shared.lock.json"), "utf8"));
   const crypto = await import("node:crypto"), sha = (x) => crypto.createHash("sha256").update(x).digest("hex");
-  t.equal(lock.files["standings_race.js"], sha(Buffer.from(RACE_SRC, "utf8")), "pinned");
+  t.equal(lock.testFiles["standings_race.js"], sha(Buffer.from(RACE_SRC, "utf8")), "pinned (test-only)");
   t.doesNotMatch(SAMPLE_SRC, /74598|workers\.dev|myfantasyleague|"owner_name"|"logo"/, "no league id, host, logo or owner name");
   t.equal(SAMPLE.standings.rows.length, 12); t.equal(SAMPLE.through, 11);
+  // the Test build carries it and refuses a changed copy until it is re-pinned; the Preview build never carries it
+  const os = await import("node:os"), G = () => ({ commit: "a".repeat(40), dirty: false }), LOCKP = path.join(HERE, "..", "apps", "mobile2027", "shared.lock.json");
+  const shCopy = fs.mkdtempSync(path.join(os.tmpdir(), "m27sd-")); fs.cpSync(path.join(HERE, "fixtures/mobile2027/shared"), shCopy, { recursive: true });
+  const o1 = path.join(os.tmpdir(), "m27sd-t-" + process.pid), o2 = path.join(os.tmpdir(), "m27sd-p-" + process.pid);
+  const rt = BUILD.build(o1, SRC, G, shCopy, LOCKP, { target: "test" }); t.ok(rt.ok, (rt.problems || []).join("; ")); t.ok(fs.existsSync(path.join(o1, "shared", "standings_race.js")), "the Test build carries it");
+  const rp = BUILD.build(o2, SRC, G, shCopy, LOCKP, {}); t.ok(rp.ok, (rp.problems || []).join("; ")); t.equal(fs.existsSync(path.join(o2, "shared", "standings_race.js")), false, "the Preview build does not");
+  fs.appendFileSync(path.join(shCopy, "standings_race.js"), "\n// changed for the classic app\n");
+  const rc = BUILD.build(o1 + "x", SRC, G, shCopy, LOCKP, { target: "test" }); t.equal(rc.ok, false); t.match(rc.problems.join(" "), /shared module changed since it was pinned \(or has no pin\): site\/shared\/standings_race\.js/);
+  [o1, o2, shCopy].forEach((d) => fs.rmSync(d, { recursive: true, force: true }));
   const idx = read("index.html"); t.doesNotMatch(idx, /standings/, "the Preview page never loads it");
   const e = BUILD.applyTestEdits("index.html", idx); t.deepEqual(e.problems, []);
   t.match(e.text, /<script src="lib\/scores\.js"><\/script>\n<script src="shared\/standings_race\.js"><\/script>\n<script src="lib\/standings_sample\.js"><\/script>\n<script src="lib\/standings\.js"><\/script>\n<script src="app\.js"><\/script>/, "the Test page loads the calculator, the sample, then the screen");
