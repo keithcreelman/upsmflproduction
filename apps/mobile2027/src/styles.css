@@ -1,21 +1,22 @@
-/* UPS 2027 Preview 0 styles. Colors come from the palette already reviewed in the Team roster and Player profile
+/* UPS 2027 Preview 0 styles. Contrast pass (Keith 2026-11-28, "the whole site needs better contrast"): in every skin, borders and dividers are at least
+   3:1 against a card, cards stand off the page (about 1.2-1.3:1 instead of 1.1), and all text stays at least 4.5:1. Colors come from the palette already reviewed in the Team roster and Player profile
    prototypes (Light, Dark, High contrast, each with the Vibrant position colors). The system font stack is used so the page
    makes no font requests. No inline styles are used anywhere, so the page's content policy can forbid them. */
 :root{
-  --bg:#edf2fa;--sf:#ffffff;--s2:#f3f7ff;--tx:#0f213f;--mu:#445f86;--ac:#1d4ed8;--on:#ffffff;
-  --ok:#0b6b49;--wn:#8a5600;--cr:#b4232d;--fc:#183c74;--bd:#9fb2ce;--bs:#6f86a8;--g2:#1d4ed8;
+  --bg:#dbe3f1;--sf:#ffffff;--s2:#eef3fb;--tx:#0f213f;--mu:#445f86;--ac:#1d4ed8;--on:#ffffff;
+  --ok:#0b6b49;--wn:#8a5600;--cr:#b4232d;--fc:#183c74;--bd:#7489b0;--bs:#6f86a8;--g2:#1d4ed8;
   --pq:var(--s2);--pqt:var(--tx);--pr:var(--s2);--prt:var(--tx);--pw:var(--s2);--pwt:var(--tx);--pt:var(--s2);--ptt:var(--tx);--pd:var(--s2);--pdt:var(--tx);
   --fb:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
   color-scheme:light;
 }
 /* Only used if the script never ran: follow the phone's setting. Once the script runs, data-skin decides. */
-@media (prefers-color-scheme: dark){:root:not([data-skin]){--bg:#0e1320;--sf:#141a26;--s2:#1a2230;--tx:#e8edf5;--mu:#98a5bb;--ac:#5b8dff;--on:#0a1222;--ok:#8be58b;--wn:#ffb86b;--cr:#ff6b6b;--fc:#ffffff;--bd:#2a3446;--bs:#6b7a96;--g2:#5b8dff;color-scheme:dark}}
-:root[data-skin="dark"]{--bg:#0e1320;--sf:#141a26;--s2:#1a2230;--tx:#e8edf5;--mu:#98a5bb;--ac:#5b8dff;--on:#0a1222;--ok:#8be58b;--wn:#ffb86b;--cr:#ff6b6b;--fc:#ffffff;--bd:#2a3446;--bs:#6b7a96;--g2:#5b8dff;color-scheme:dark}
-:root[data-skin="light"]{--bg:#edf2fa;--sf:#ffffff;--s2:#f3f7ff;--tx:#0f213f;--mu:#445f86;--ac:#1d4ed8;--on:#ffffff;--ok:#0b6b49;--wn:#8a5600;--cr:#b4232d;--fc:#183c74;--bd:#9fb2ce;--bs:#6f86a8;--g2:#1d4ed8;color-scheme:light}
-:root[data-skin="hc"]{--bg:#000000;--sf:#0b0f18;--s2:#141a26;--tx:#ffffff;--mu:#c9d3e3;--ac:#9dbcff;--on:#000000;--ok:#8be58b;--wn:#ffb86b;--cr:#ff9c9c;--fc:#ffe066;--bd:#8a97ad;--bs:#e8edf5;--g2:#9dbcff;color-scheme:dark}
-:root[data-skin="dark"][data-vib="1"]{--bg:#090d1c;--sf:#111936;--s2:#1a2550;--tx:#f4f7ff;--mu:#b4c1e0;--ac:#5b8bff;--on:#04112e;--ok:#3ee08a;--wn:#ffc247;--cr:#ff6f8a;--bd:#2c3a74;--bs:#7d8fc9;--g2:#9a78ff;--pq:#ff7aa2;--pqt:#2a0614;--pr:#37e8a8;--prt:#03231a;--pw:#58c4ff;--pwt:#021b2e;--pt:#ffb347;--ptt:#2b1700;--pd:#b99aff;--pdt:#150a33}
-:root[data-skin="light"][data-vib="1"]{--bg:#eef3ff;--sf:#ffffff;--s2:#e3ebff;--tx:#0a1530;--mu:#3a5483;--ac:#1f4fe0;--on:#ffffff;--ok:#08683f;--wn:#8a4b00;--cr:#b3122f;--bd:#9db3e6;--bs:#5f7bb8;--g2:#6d28d9;--pq:#c2185b;--pqt:#ffffff;--pr:#00695c;--prt:#ffffff;--pw:#0b57d0;--pwt:#ffffff;--pt:#b34700;--ptt:#ffffff;--pd:#6a2fc9;--pdt:#ffffff}
-:root[data-skin="hc"][data-vib="1"]{--bg:#000000;--sf:#0a0a0a;--s2:#161616;--tx:#ffffff;--mu:#d6dff0;--ac:#7fb0ff;--on:#000000;--ok:#5cff9a;--wn:#ffd24d;--cr:#ff8fa3;--bd:#9aa7c4;--bs:#ffffff;--g2:#c9b3ff;--pq:#ff8fb3;--pqt:#000000;--pr:#5cffb8;--prt:#000000;--pw:#7fd4ff;--pwt:#000000;--pt:#ffc266;--ptt:#000000;--pd:#c9b3ff;--pdt:#000000}
+@media (prefers-color-scheme: dark){:root:not([data-skin]){--bg:#05080f;--sf:#182133;--s2:#243049;--tx:#e8edf5;--mu:#a9b5c9;--ac:#6b98ff;--on:#0a1222;--ok:#8be58b;--wn:#ffb86b;--cr:#ff6b6b;--fc:#ffffff;--bd:#66738f;--bs:#6b7a96;--g2:#6b98ff;color-scheme:dark}}
+:root[data-skin="dark"]{--bg:#05080f;--sf:#182133;--s2:#243049;--tx:#e8edf5;--mu:#a9b5c9;--ac:#6b98ff;--on:#0a1222;--ok:#8be58b;--wn:#ffb86b;--cr:#ff6b6b;--fc:#ffffff;--bd:#66738f;--bs:#6b7a96;--g2:#6b98ff;color-scheme:dark}
+:root[data-skin="light"]{--bg:#dbe3f1;--sf:#ffffff;--s2:#eef3fb;--tx:#0f213f;--mu:#445f86;--ac:#1d4ed8;--on:#ffffff;--ok:#0b6b49;--wn:#8a5600;--cr:#b4232d;--fc:#183c74;--bd:#7489b0;--bs:#6f86a8;--g2:#1d4ed8;color-scheme:light}
+:root[data-skin="hc"]{--bg:#000000;--sf:#161b26;--s2:#252c3a;--tx:#ffffff;--mu:#c9d3e3;--ac:#9dbcff;--on:#000000;--ok:#8be58b;--wn:#ffb86b;--cr:#ff9c9c;--fc:#ffe066;--bd:#8a97ad;--bs:#e8edf5;--g2:#9dbcff;color-scheme:dark}
+:root[data-skin="dark"][data-vib="1"]{--bg:#04061a;--sf:#152045;--s2:#22305f;--tx:#f4f7ff;--mu:#b4c1e0;--ac:#6d97ff;--on:#04112e;--ok:#3ee08a;--wn:#ffc247;--cr:#ff6f8a;--bd:#6070b8;--bs:#7d8fc9;--g2:#9a78ff;--pq:#ff7aa2;--pqt:#2a0614;--pr:#37e8a8;--prt:#03231a;--pw:#58c4ff;--pwt:#021b2e;--pt:#ffb347;--ptt:#2b1700;--pd:#b99aff;--pdt:#150a33}
+:root[data-skin="light"][data-vib="1"]{--bg:#dbe4fb;--sf:#ffffff;--s2:#e9effe;--tx:#0a1530;--mu:#3a5483;--ac:#1f4fe0;--on:#ffffff;--ok:#08683f;--wn:#8a4b00;--cr:#b3122f;--bd:#6f86c2;--bs:#5f7bb8;--g2:#6d28d9;--pq:#c2185b;--pqt:#ffffff;--pr:#00695c;--prt:#ffffff;--pw:#0b57d0;--pwt:#ffffff;--pt:#b34700;--ptt:#ffffff;--pd:#6a2fc9;--pdt:#ffffff}
+:root[data-skin="hc"][data-vib="1"]{--bg:#000000;--sf:#171717;--s2:#2a2a2a;--tx:#ffffff;--mu:#d6dff0;--ac:#7fb0ff;--on:#000000;--ok:#5cff9a;--wn:#ffd24d;--cr:#ff8fa3;--bd:#9aa7c4;--bs:#ffffff;--g2:#c9b3ff;--pq:#ff8fb3;--pqt:#000000;--pr:#5cffb8;--prt:#000000;--pw:#7fd4ff;--pwt:#000000;--pt:#ffc266;--ptt:#000000;--pd:#c9b3ff;--pdt:#000000}
 
 *{box-sizing:border-box}
 html,body{height:100%}
@@ -842,3 +843,8 @@ button.btnrow{cursor:pointer}
 .lgpw{border-bottom:1px solid var(--bd);padding-bottom:4px}
 .lgsg{display:flex;gap:8px;align-items:center;min-height:28px;padding-left:12px;font-size:13px}.lgsg span:nth-child(2){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lgr{flex:none;width:16px;font-weight:700}
+/* Contrast pass (Keith 2026-11-28): a fold-out row (Head-to-head, Race details, Weekly points, By position ...) is a filled button, set apart from the table
+   above it, so it can't be read as another team's row; standings tables get a heavier header rule */
+.lgtg{background:var(--s2);border:1px solid var(--bd);border-radius:10px;padding:0 4px 0 12px;margin-top:10px;color:var(--tx)}
+.lgtg.sm{border-top:1px solid var(--bd);margin-top:6px}
+.lgt th{border-bottom:2px solid var(--bd)}
