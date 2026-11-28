@@ -63,6 +63,9 @@
   S.scoresUi = S.submitMode && U.scores && window.UPSLive ? U.scores : null;
   S.sc = S.scoresUi ? U.scores.fresh() : null;
   S.lgSub = "scores";
+  // Standings R16 (Keith 2026-11-28): League › Standings (Test target only; seeds from the worker, the race from site/shared/standings_race.js)
+  S.standUi = S.scoresUi && U.standings && window.UPS_STANDINGS_RACE ? U.standings : null;
+  S.sd = S.standUi ? U.standings.fresh() : null;
 
   // ---- display choices ----
   var mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
@@ -864,7 +867,7 @@
   // ---- Scores R15: one live-scoring read per week, refreshed while Home or League › Scores is on screen: every 30 s while a game is live (the
   // current phone app's SB_POLL_MS), every 5 min while a starter is yet to play, never once the week is final or the screen is left. ----
   var scTimer = null;
-  function scVisible() { return !!S.sc && (S.tab === "home" || (S.tab === "league" && S.lgSub !== "trades")) && !S.sample.on && !(document && document.hidden); }
+  function scVisible() { return !!S.sc && (S.tab === "home" || (S.tab === "league" && S.lgSub === "scores")) && !S.sample.on && !(document && document.hidden); }
   function scSchedule() {
     if (scTimer) { clearTimeout(scTimer); scTimer = null; }
     if (!scVisible()) return;
@@ -888,6 +891,29 @@
     }, function (e) { S.sc.live = S.sc.live.state === "ok" ? Object.assign(S.sc.live, { busy: false }) : { state: "error", why: String((e && e.message) || e) }; render(true); scSchedule(); });
   }
   if (document && document.addEventListener) document.addEventListener("visibilitychange", function () { if (!document.hidden && scVisible()) scLoad(false); });   // back on the page: catch up, then the timer resumes
+  // ---- Standings R16: the worker's standings once per visit (again after 5 min), and MFL's schedule once ----
+  function sdLoad(force) {
+    var TTs = TT(), d = S.sd; if (!d || !TTs || !TTs.leagueTable) return;
+    if (d.live.state === "loading" || (!force && d.live.state === "ok" && Date.now() - d.live.at < 300000)) return;
+    d.live = { state: "loading" }; render(true);
+    TTs.leagueTable(cfg).then(function (res) {
+      var b = res && res.ok && res.body && Array.isArray(res.body.rows) && res.body.ok !== false ? res.body : null;
+      d.live = b ? { state: "ok", data: b, at: Date.now() } : { state: "error", why: (res && res.body && (res.body.error || res.body.message)) || ("HTTP " + (res && res.status)) };
+      if (b && U.standings.played(b) && TTs.schedule && d.sched.state === "idle") {
+        d.sched = { state: "loading" };
+        TTs.schedule(cfg).then(function (r2) { var m = r2 && r2.ok ? U.standings.parseSched(r2.body, b.regular_season && b.regular_season.through_week) : null; d.sched = m ? { state: "ok", data: m } : { state: "error" }; render(true); }, function () { d.sched = { state: "error" }; render(true); });
+      }
+      render(true);
+    }, function (e) { d.live = { state: "error", why: String((e && e.message) || e) }; render(true); });
+  }
+  function sdHandle(act, v) {
+    var d = S.sd;
+    if (act === "sdsub") { if (v === "table" || v === "playoffs") { d.sub = v; render(true); } }
+    else if (act === "sdteam" && v) { d.fid = v; S.sheet = "sdteam"; render(); }   // Keith 2026-11-28: tap a team for its schedule
+    else if (act === "sdclose") { d.fid = ""; S.sheet = null; render(); }
+    else if (act === "sdhow") { d.how = !d.how; render(true); }
+    else if (act === "sdretry") sdLoad(true);
+  }
   function scHandle(act, v, el) {
     var c = S.sc, pid = el && el.getAttribute ? el.getAttribute("data-pid") : null;
     if (act === "scopen") { S.tab = "league"; S.lgSub = "scores"; S.profile = null; S.sheet = null; render(); scLoad(false); }
@@ -1139,7 +1165,8 @@
   });
   function handle(act, v, el) {
     if (/^tr[a-z0-9]+$/.test(act || "")) { if (S.tr) trHandle(act, v, el); return; }   // Trades v1 (every trade tap starts "tr")
-    if (/^sc[a-z]+$/.test(act || "") && S.sc && act !== "scteam") { scHandle(act, v, el); return; }   // Scores R15 (every Scores tap starts "sc"; the team select answers on change)
+    if (/^sc[a-z]+$/.test(act || "") && S.sc && act !== "scteam") { scHandle(act, v, el); return; }
+    if (/^sd[a-z]+$/.test(act || "") && S.sd) { sdHandle(act, v); return; }   // Standings R16 (every Standings tap starts "sd")   // Scores R15 (every Scores tap starts "sc"; the team select answers on change)
     if (/^mk[a-z0-9]+$/.test(act || "")) { if (S.mk && act !== "mkwhere" && act !== "mkdrop" && act !== "mkadddrop") mkHandle(act, v, el); return; }   // Market R14 (every Market tap starts "mk"; dropdowns answer on change)
     if (act === "submit") doSubmit();
     else if (act === "optimal") doOptimal();
@@ -1151,8 +1178,8 @@
     else if (act === "leavediscard") replayLeave(true);
     else if (act === "leavestay") { S.leave = null; S.sheet = null; render(); }
     else if (act === "signout") { if (U.submit) U.submit.signOut(); S.me = { signedIn: false, why: "Signed out" }; render(true); }
-    else if (act === "nav") { S.tab = v; S.profile = null; S.sheet = null; render(); ensureIntel(); if (v === "league" && S.tr && (!S.sc || S.lgSub === "trades")) loadTrades(false); if (v === "market" && S.mk) loadMarket(false); if ((v === "home" || v === "league") && S.sc) scLoad(false); }
-    else if (act === "lgsub") { if (S.sc && (v === "scores" || v === "trades")) { S.lgSub = v; render(); if (v === "trades" && S.tr) loadTrades(false); else scLoad(false); } }   // Scores R15: League = Scores | Trades
+    else if (act === "nav") { S.tab = v; S.profile = null; S.sheet = null; render(); ensureIntel(); if (v === "league" && S.tr && (!S.sc || S.lgSub === "trades")) loadTrades(false); if (v === "market" && S.mk) loadMarket(false); if ((v === "home" || v === "league") && S.sc) scLoad(false); if (v === "league" && S.sd && S.lgSub === "standings") sdLoad(false); }
+    else if (act === "lgsub") { if (S.sc && (v === "scores" || v === "trades" || (v === "standings" && S.sd))) { S.lgSub = v; render(); if (v === "trades" && S.tr) loadTrades(false); else if (v === "standings") sdLoad(false); else scLoad(false); } }   // League = Scores | Trades | Standings (R15, R16)
     else if (act === "sub") { S.sub = v; render(); ensureIntel(); }
     else if (act === "view") { if (v === "lineup" || v === "byes") { S.view = v; S.sheet = null; render(); ensureIntel(); } }
     else if (act === "weeks") { S.sheet = "weeks"; render(); }

@@ -949,14 +949,15 @@
     var MKUI = S.marketUi && S.mk ? S.marketUi : null;   // Market R14: Test target only (lib/market.js)
     // Scores R15 (Keith 2026-11-28): Home's Live scoring card, and League = Scores | Trades (Test target only, lib/scores.js)
     var SCUI = S.scoresUi && S.sc ? S.scoresUi : null;
+    var SDUI = S.standUi && S.sd ? S.standUi : null;   // Standings R16 (Keith 2026-11-28): League › Standings (lib/standings.js)
     var hh = { header: header, scroller: scroller, injuryChip: R.injuryChip, assignSlots: R.assignSlots };
     var lgTabs = function (title, asof) {
-      return header("League", asof) + '<div class="tabs stk" role="tablist">' + [["scores", "Scores"], ["trades", "Trades"]].map(function (t) {
+      return header("League", asof) + '<div class="tabs stk" role="tablist">' + [["scores", "Scores"], ["trades", "Trades"]].concat(SDUI ? [["standings", "Standings"]] : []).map(function (t) {
         return '<button role="tab" data-act="lgsub" data-v="' + t[0] + '" aria-selected="' + ((S.lgSub || "scores") === t[0]) + '">' + t[1] + "</button>";
       }).join("") + "</div>";
     };
     var lh = { header: lgTabs, scroller: scroller, injuryChip: R.injuryChip, assignSlots: R.assignSlots };
-    var league = SCUI ? ((S.lgSub || "scores") === "trades" && TRUI ? TRUI.screen(S, lh) : SCUI.screen(S, lh)) : TRUI ? TRUI.screen(S, { header: header, scroller: scroller }) : null;
+    var league = SCUI ? ((S.lgSub || "scores") === "trades" && TRUI ? TRUI.screen(S, lh) : S.lgSub === "standings" && SDUI ? SDUI.screen(S, lh) : SCUI.screen(S, lh)) : TRUI ? TRUI.screen(S, { header: header, scroller: scroller }) : null;
     var screen = on ? sampleScreen() : S.tab === "team" ? teamScreen(S) : S.tab === "home" && SCUI ? SCUI.home(S, hh) : S.tab === "league" && league ? league : S.tab === "market" && MKUI ? MKUI.screen(S, { header: header, scroller: scroller }) : placeholderScreen(S.tab);
     var layer = "";
     if (!on && S.sheet === "move" && S.model && S.move) layer = moveSheet(S);
@@ -964,6 +965,7 @@
     else if (!on && TRUI && /^tr/.test(S.sheet || "") && S.model) layer = TRUI.layer(S);
     else if (!on && MKUI && /^mk/.test(S.sheet || "")) layer = MKUI.layer(S);
     else if (!on && SCUI && /^sc/.test(S.sheet || "")) layer = SCUI.layer(S, hh);   // Scores R15: a player's stat lines
+    else if (!on && SDUI && /^sd/.test(S.sheet || "")) layer = SDUI.layer(S);   // Standings R16: a team's standing and schedule
     else if (S.sheet === "about") layer = aboutSheet(S);
     else if (!on && S.profile && S.model) layer = profile(S);
     else if (!on && S.sheet === "teams" && S.model) layer = teamSheet(S);

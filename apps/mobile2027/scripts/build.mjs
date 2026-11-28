@@ -41,7 +41,7 @@ export const TEST_WORKER = "https://ups-test.keith-creelman.workers.dev";
 export const TEST_LEAGUE = "25625";
 export const TEST_OMIT = ["recorded_data.js"];
 // Files ONLY the Test target carries (never the Preview build; deploy_preview.mjs's allowlist stays FILES). R13 F3 (Keith 2026-11-26): the lineup submit.
-export const TEST_FILES = ["lib/submit.js", "lib/tradeimpact.js", "lib/trades.js", "lib/market.js", "lib/scores.js"];   // scores (Keith 2026-11-28): Scores R15 draws Home's Live scoring card and League › Scores; no network code   // market (Keith 2026-11-28): Market R14 draws the Market screens; no network code, Preview scan   // tradeimpact (Keith 2026-11-26): the trade Review's lineup impact, pure   // Trades v1 (Keith 2026-11-26): lib/trades.js draws the trade screens; it has no network code and gets the Preview scan
+export const TEST_FILES = ["lib/submit.js", "lib/tradeimpact.js", "lib/trades.js", "lib/market.js", "lib/scores.js", "lib/standings_sample.js", "lib/standings.js"];   // standings (Keith 2026-11-28 "Yes"): Standings R16 draws League › Standings; standings_sample.js is the labeled saved copy of the real standings, data only   // scores (Keith 2026-11-28): Scores R15 draws Home's Live scoring card and League › Scores; no network code   // market (Keith 2026-11-28): Market R14 draws the Market screens; no network code, Preview scan   // tradeimpact (Keith 2026-11-26): the trade Review's lineup impact, pure   // Trades v1 (Keith 2026-11-26): lib/trades.js draws the trade screens; it has no network code and gets the Preview scan
 export const SUBMIT_FILE = "lib/submit.js";
 export const TEST_EDITS = {
   "config.js": [
@@ -54,7 +54,7 @@ export const TEST_EDITS = {
     ["connect-src " + PROD_WORKER + ";", "connect-src " + TEST_WORKER + ";"],
     ['<script src="recorded_data.js"></script>\n', ""],
     ["<title>UPS 2027 Preview 0</title>", "<title>UPS TEST · UPS 2027</title>"],
-    ['<script src="app.js"></script>', '<script src="lib/submit.js"></script>\n<script src="lib/tradeimpact.js"></script>\n<script src="lib/trades.js"></script>\n<script src="lib/market.js"></script>\n<script src="lib/scores.js"></script>\n<script src="app.js"></script>'],
+    ['<script src="app.js"></script>', '<script src="lib/submit.js"></script>\n<script src="lib/tradeimpact.js"></script>\n<script src="lib/trades.js"></script>\n<script src="lib/market.js"></script>\n<script src="lib/scores.js"></script>\n<script src="shared/standings_race.js"></script>\n<script src="lib/standings_sample.js"></script>\n<script src="lib/standings.js"></script>\n<script src="app.js"></script>'],
   ],
 };
 export function applyTestEdits(name, text) {
@@ -79,7 +79,7 @@ export const FILES = [
 //   site/shared/injury_status.js  carries a loader (createLoader) that calls fetch, a second network path. It is taken as a DERIVED
 //                                 copy instead (below): the same file with exactly that loader cut out.
 export const SHARED_DIR = path.join(REPO, "site", "shared");
-export const SHARED = ["contract_windows.js", "taxi_rule.js"];
+export const SHARED = ["contract_windows.js", "taxi_rule.js", "standings_race.js"];   // standings_race (R16, Keith 2026-11-28): the race calculator the current phone app and desktop standings use; pure, loaded by the Test target's page only
 export const sharedOut = (name) => "shared/" + name;
 
 // DERIVED copies (stage R2). The injury resolver is one classic file that mixes ~200 lines of pure rules with a small loader that calls
@@ -227,7 +227,8 @@ export const SUBMIT_ROUTES = ["/api/submit-lineup", "/roster-workbench/action", 
   "/api/trades/proposals", "/api/trades/proposals/action", "/api/trades/compliance-preview", "/api/franchise-assets", "/api/league-events",   // Trades v1 (Keith 2026-11-26)
   "/api/trades/3way", "/api/trades/3way/cancel", "/api/trades/3way/recheck", "/api/trades/3way/respond",   // Trades v2: the classic app's 3-team routes
   "/api/waivers/state", "/api/waivers/availability", "/api/waivers/pending", "/api/hot-cold", "/api/waivers/bbid-plan", "/api/waivers/fcfs",   // Market R14 (Keith 2026-11-28)
-  "/api/mfl-detailed"];   // Scores R15 (Keith 2026-11-28: "see the details when you click on the score"): MFL's Detailed Results lines for one player and week
+  "/api/mfl-detailed",
+  "/api/standings"];   // Standings R16 (Keith 2026-11-28): the worker's standings (seeds, ladder, weekly results), the read the current phone app makes   // Scores R15 (Keith 2026-11-28: "see the details when you click on the score"): MFL's Detailed Results lines for one player and week
 export function scanSubmit(name, text) {
   const hits = [], code = stripComments(text);
   const relaxed = new Set(["a write verb as a string", "a request method other than a literal GET"]);

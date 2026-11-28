@@ -24,7 +24,7 @@ import { compareResolvers, loadResolver } from "./injury_equivalence.mjs";
 import { compareLive } from "./live_equivalence.mjs";
 
 const require = createRequire(import.meta.url);
-const GLOBALS = { "contract_windows.js": "UPS_CONTRACT_WINDOWS", "taxi_rule.js": "UPS_TAXI_RULE" };
+const GLOBALS = { "contract_windows.js": "UPS_CONTRACT_WINDOWS", "taxi_rule.js": "UPS_TAXI_RULE", "standings_race.js": "UPS_STANDINGS_RACE" };
 
 // `opts` ({ sharedDir, lockPath, capMath, recording }) is only passed by tests, to stand in for the repository.
 export function checkShared(opts = {}) {
