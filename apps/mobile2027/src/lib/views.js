@@ -937,11 +937,13 @@
   function app(S) {
     var on = sampleOn(S);
     var TRUI = S.tradesUi && S.tr ? S.tradesUi : null;   // Trades v1: Test target only (lib/trades.js); the Preview build has no such module
-    var screen = on ? sampleScreen() : S.tab === "team" ? teamScreen(S) : S.tab === "league" && TRUI ? TRUI.screen(S, { header: header, scroller: scroller }) : placeholderScreen(S.tab);
+    var MKUI = S.marketUi && S.mk ? S.marketUi : null;   // Market R14: Test target only (lib/market.js)
+    var screen = on ? sampleScreen() : S.tab === "team" ? teamScreen(S) : S.tab === "league" && TRUI ? TRUI.screen(S, { header: header, scroller: scroller }) : S.tab === "market" && MKUI ? MKUI.screen(S, { header: header, scroller: scroller }) : placeholderScreen(S.tab);
     var layer = "";
     if (!on && S.sheet === "move" && S.model && S.move) layer = moveSheet(S);
     else if (!on && S.sheet === "result" && S.model && S.submit && S.submit.okTitle) layer = resultSheet(S);
     else if (!on && TRUI && /^tr/.test(S.sheet || "") && S.model) layer = TRUI.layer(S);
+    else if (!on && MKUI && /^mk/.test(S.sheet || "")) layer = MKUI.layer(S);
     else if (S.sheet === "about") layer = aboutSheet(S);
     else if (!on && S.profile && S.model) layer = profile(S);
     else if (!on && S.sheet === "teams" && S.model) layer = teamSheet(S);
