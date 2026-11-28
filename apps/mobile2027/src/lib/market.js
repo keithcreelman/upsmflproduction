@@ -144,7 +144,7 @@
     var list = trending(S);
     if (!list) return "";
     var g = GROUPS.filter(function (x) { return x[0] === m.pos; })[0];
-    var head = '<div class="mkstrip-h"><b>Trending adds</b>' + btn("mkhotinfo", "link sm", "", "% of MFL leagues · this week ⓘ") + "</div>";
+    var head = '<div class="mkstrip-h"><b>Trending adds</b>' + btn("mkhotinfo", "link sm", "", "MFL-wide ⓘ") + "</div>";
     if (!list.length) return head + '<div class="mu sm mkpad">No trending free agents' + (m.pos !== "all" ? " at " + esc(g ? g[1] : m.pos) : "") + " this week.</div>";
     return head + '<div class="mkstrip" role="list" aria-label="Trending adds">' + list.map(function (x) {
       return '<div class="mkcard" role="listitem">' + btn("mkp", "mkname", ' data-pid="' + esc(x.id) + '"', esc(x.name)) +
@@ -241,8 +241,8 @@
     }).join("");
     if (bs.pid) {
       var nr = newRound(S), opts = '<option value=""' + (bs.where ? "" : " selected") + ">Choose a group…</option>" + groups.map(function (g) {
-        return '<option value="' + g.round + '"' + (bs.where === String(g.round) ? " selected" : "") + ">Group " + g.round + " — alternative: only one is meant to win</option>";
-      }).join("") + (nr ? '<option value="new"' + (bs.where === "new" ? " selected" : "") + ">New group " + nr + " — a separate pickup</option>" : "");
+        return '<option value="' + g.round + '"' + (bs.where === String(g.round) ? " selected" : "") + ">Group " + g.round + " · alternative (one wins)</option>";
+      }).join("") + (nr ? '<option value="new"' + (bs.where === "new" ? " selected" : "") + ">New group " + nr + " · separate pickup</option>" : "");
       out += groups.length ? '<label class="mkh" for="mkwhere">Where does this bid go?</label><select id="mkwhere" class="mksel" data-act="mkwhere">' + opts + "</select>" : '<div class="mu sm">Your first bid: its own group.</div>';
       if (!nr && !bs.where) out += '<div class="mu sm">All ' + (limits(S) ? limits(S).max_rounds : 8) + " groups are in use, so it can only join one.</div>";
     }

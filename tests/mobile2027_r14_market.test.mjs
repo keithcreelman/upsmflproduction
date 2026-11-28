@@ -143,7 +143,7 @@ test("Bid with groups on MFL: the dropdown must be chosen; an alternative goes l
   const a = boot({ rounds: [{ round: 1, picks: [{ add_pid: "90001", bid_dollars: 2000, drop_pid: "" }] }, { round: 2, picks: [{ add_pid: "90002", bid_dollars: 1000, drop_pid: "" }] }] });
   await market(a);
   await a.click({ "data-act": "mkgo", "data-pid": "90004" });
-  t.match(a.html(), /data-act="mksend" disabled/, "no Submit until a group is chosen"); t.match(text(a.html()), /New group 3 — a separate pickup/);
+  t.match(a.html(), /data-act="mksend" disabled/, "no Submit until a group is chosen"); t.match(text(a.html()), /New group 3 · separate pickup/);
   await a.click({ "data-act": "mksend" }); t.equal(a.W.posts.length, 0);
   await a.change({ "data-act": "mkwhere" }, "1");
   t.match(text(a.html()), /1\. Mason Rudolph.*2\. Ronnie Quiet/, "the new bid goes last"); t.match(text(a.html()), /first bid MFL can award wins/);
