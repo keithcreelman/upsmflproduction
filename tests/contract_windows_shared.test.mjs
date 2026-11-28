@@ -184,34 +184,81 @@ await check("a caller-precomputed contractDeadlineDate takes priority over contr
   assert.strictEqual(r.in_window, false);
 });
 
-console.log("\n§C4 extension — in-season WW/FCFS pickup (days 15-28)");
-const WW_PLAYER = { years: 1, type: "Vet-WW", special: "", acquisitionTypeLabel: "Waiver", acquisitionDate: "2026-09-15" };
-const wwAcqMs = Date.parse("2026-09-15T12:00:00-04:00");
-for (const [label, dayOffset, expected] of [
-  ["day 14 (still MYM, not extension yet)", 14, false],
-  ["day 15 (extension opens)", 15, true],
-  ["day 28 (last eligible day)", 28, true],
-  ["day 29 (window shut)", 29, false],
+console.log("\n§C4 extension — in-season WW/FCFS pickup: 14 to 28 days from the EXACT acquisition (#1533)");
+const wwAcqMs = Date.parse("2026-09-15T09:00:00-04:00");
+const WW_PLAYER = { years: 1, type: "Vet-WW", special: "", acquisitionTypeLabel: "Waiver", acquisitionDate: "2026-09-15", acquisitionUnix: wwAcqMs / 1000 };
+const SEC = 1000, D = 86400000;
+for (const [label, offset, expected] of [
+  ["1s before 14 days (still MYM, not extension yet)", 14 * D - SEC, false],
+  ["exactly 14 days (extension opens)", 14 * D, true],
+  ["exactly 28 days (last eligible instant)", 28 * D, true],
+  ["1s after 28 days (window shut)", 28 * D + SEC, false],
 ]) {
   await check(`WW pickup, ${label}: in_window=${expected}`, () => {
     const ctx = { season: 2026, contractDeadlineYmd: DEADLINE_YMD, isRookieLikeStatus, tagDeadlineDate: () => null,
-      nowMs: wwAcqMs + dayOffset * 86400000 };
+      nowMs: wwAcqMs + offset };
     assert.strictEqual(CW.standardExtensionWindow(WW_PLAYER, ctx).in_window, expected);
   });
 }
+await check("WW pickup with no exact acquisition instant: FAILS CLOSED (resolved=false)", () => {
+  const { acquisitionUnix, ...noUnix } = WW_PLAYER;
+  const r = CW.standardExtensionWindow(noUnix, { season: 2026, contractDeadlineYmd: DEADLINE_YMD, isRookieLikeStatus,
+    tagDeadlineDate: () => null, nowMs: wwAcqMs + 20 * D });
+  assert.strictEqual(r.resolved, false);
+  assert.strictEqual(r.in_window, false);
+});
+await check("Boye Mafe (claimed 2026-10-29 9:00 AM EDT): 28 x 24h ends 2026-11-26 8:00 AM EST, across the clock change", () => {
+  const acq = Date.parse("2026-10-29T09:00:00-04:00");
+  const p = { years: 1, type: "Vet-WW", special: "CL 1| TCV 1K| AAV 1K", acquisitionTypeLabel: "WW blind-bid waiver claim", acquisitionDate: "2026-10-29", acquisitionUnix: acq / 1000 };
+  const ctx = (nowIso) => ({ season: 2026, contractDeadlineYmd: DEADLINE_YMD, isRookieLikeStatus, tagDeadlineDate: () => null, nowMs: Date.parse(nowIso) });
+  assert.strictEqual(CW.standardExtensionWindow(p, ctx("2026-11-26T07:59:59-05:00")).in_window, true);
+  assert.strictEqual(CW.standardExtensionWindow(p, ctx("2026-11-26T08:00:01-05:00")).in_window, false);
+});
 
-console.log("\n§C4 extension — in-season trade acquisition (4 weeks)");
-const TRADE_PLAYER = { years: 1, type: "Veteran", special: "", acquisitionTypeLabel: "Trade", acquisitionDate: "2026-09-15" };
-const tradeAcqMs = Date.parse("2026-09-15T12:00:00-04:00");
-await check("trade-acquired THIS season, day 28: still open", () => {
+console.log("\n§C4 extension — in-season trade acquisition (4 weeks from the trade)");
+const tradeAcqMs = Date.parse("2026-09-15T14:27:40-04:00");
+const TRADE_PLAYER = { years: 1, type: "Veteran", special: "", acquisitionTypeLabel: "Trade", acquisitionDate: "2026-09-15", acquisitionUnix: tradeAcqMs / 1000 };
+await check("trade-acquired THIS season, exactly 28 days: still open", () => {
   const ctx = { season: 2026, contractDeadlineYmd: DEADLINE_YMD, isRookieLikeStatus, tagDeadlineDate: () => null,
-    nowMs: tradeAcqMs + 28 * 86400000 };
+    nowMs: tradeAcqMs + 28 * D };
   assert.strictEqual(CW.standardExtensionWindow(TRADE_PLAYER, ctx).in_window, true);
 });
-await check("trade-acquired THIS season, day 29: closed", () => {
+await check("trade-acquired THIS season, 1s after 28 days: closed", () => {
   const ctx = { season: 2026, contractDeadlineYmd: DEADLINE_YMD, isRookieLikeStatus, tagDeadlineDate: () => null,
-    nowMs: tradeAcqMs + 29 * 86400000 };
+    nowMs: tradeAcqMs + 28 * D + SEC };
   assert.strictEqual(CW.standardExtensionWindow(TRADE_PLAYER, ctx).in_window, false);
+});
+await check("Kirk Cousins (Vet-FAA, traded 2026-11-10 2:27:40 PM ET): open through 2026-12-08 2:27:40 PM ET", () => {
+  const acq = 1794338860;
+  const p = { years: 1, type: "Vet-FAA", special: "CL 1| TCV 5K| AAV 5K", acquisitionTypeLabel: "Trade", acquisitionDate: "2026-11-10", acquisitionUnix: acq };
+  const ctx = (ms) => ({ season: 2026, contractDeadlineYmd: DEADLINE_YMD, isRookieLikeStatus, tagDeadlineDate: () => null, nowMs: ms });
+  assert.strictEqual(CW.standardExtensionWindow(p, ctx(Date.parse("2026-11-26T08:00:00-05:00"))).in_window, true);
+  assert.strictEqual(CW.standardExtensionWindow(p, ctx((acq + 28 * 86400) * 1000)).in_window, true);
+  assert.strictEqual(CW.standardExtensionWindow(p, ctx((acq + 28 * 86400 + 1) * 1000)).in_window, false);
+});
+await check("a pre-season (July) trade never SHORTENS the September deadline", () => {
+  const acq = Date.parse("2026-07-22T13:52:47-04:00");
+  const p = { years: 1, type: "Veteran", special: "", acquisitionTypeLabel: "Trade", acquisitionDate: "2026-07-22", acquisitionUnix: acq / 1000 };
+  const r = CW.standardExtensionWindow(p, { season: 2026, contractDeadlineYmd: DEADLINE_YMD, isRookieLikeStatus, tagDeadlineDate: () => null, nowMs: acq + 35 * D });
+  assert.strictEqual(r.in_window, true, "Aug 26 is before the Sept deadline");
+  assert.match(r.basis, /September/);
+});
+await check("a final-year ROOKIE contract traded in-season keeps the May rookie window (Keith 2026-11-26)", () => {
+  const may = new Date("2027-05-21T04:00:00Z");
+  const acq = Date.parse("2026-09-29T06:59:28-04:00");
+  const p = { years: 1, type: "Rookie-Draft", special: "CL 3| TCV 15K| AAV 5K", acquisitionTypeLabel: "Trade", acquisitionDate: "2026-09-29", acquisitionUnix: acq / 1000 };
+  const r = CW.standardExtensionWindow(p, { season: 2026, contractDeadlineYmd: DEADLINE_YMD, isRookieLikeStatus,
+    tagDeadlineDate: (y) => { assert.strictEqual(y, 2027); return may; }, nowMs: Date.parse("2026-11-26T12:00:00-05:00") });
+  assert.strictEqual(r.in_window, true);
+  assert.match(r.basis, /Rookie/);
+});
+await check("a Rookie-WW waiver contract traded in-season takes the 4-week trade window, not the May rookie window", () => {
+  const acq = Date.parse("2026-10-01T09:00:00-04:00");
+  const p = { years: 1, type: "Rookie-WW", special: "CL 1| TCV 1K| AAV 1K", acquisitionTypeLabel: "Trade", acquisitionDate: "2026-10-01", acquisitionUnix: acq / 1000 };
+  const r = CW.standardExtensionWindow(p, { season: 2026, contractDeadlineYmd: DEADLINE_YMD, isRookieLikeStatus,
+    tagDeadlineDate: () => new Date("2027-05-21T04:00:00Z"), nowMs: acq + 29 * D });
+  assert.strictEqual(r.in_window, false);
+  assert.match(r.basis, /Trade/);
 });
 await check("a LAST-season trade (Goedert's actual shape) does NOT get the 4-week window", () => {
   // This is exactly the distinction that matters for Goedert: his trade
