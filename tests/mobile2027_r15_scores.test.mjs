@@ -148,16 +148,16 @@ test("Home: a Live scoring card for the signed-in team, every opponent, the scor
   t.equal(a.W.posts.length, 0);
 });
 
-test("Open scores: League › Scores (Trades beside it); the games strip, the matchup header with the win bar, slot-by-slot rows (batch A)", async () => {
+test("Open scores: League › Scores (Trades beside it); the team's games, All matchups, the matchup header with the win bar, slot-by-slot rows (batch A)", async () => {
   const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "home" }); await tick(40); await a.click({ "data-act": "scopen" }); await tick(40);
   const h = a.html(), tx = text(h);
   t.match(h, /data-act="lgsub" data-v="scores" aria-selected="true">Scores<\/button><button role="tab" data-act="lgsub" data-v="trades" aria-selected="false">Trades</);
   t.match(h, /data-act="nav" data-v="league" aria-current="page"/, "the League tab is lit");
-  // the strip: the team's own games first (it on the left), then the rest of the league, each game once
-  const chips = [...h.matchAll(/data-act="scmu" data-v="([0-9|]+)"/g)].map((m) => m[1]);
-  t.deepEqual(chips.slice(0, 2), ["0010|0003", "0010|0002"], "Blake Bombers' games first"); t.equal(new Set(chips).size, chips.length, "each game once");
-  t.ok(chips.includes("0003|0002"), "then the league");
-  t.doesNotMatch(text(h.split('class="scstrip"')[1].split('class="card scmu"')[0]), /\b00\d\d\b/, "chips never show a bare franchise number"); t.match(h, /class="scchip on mine" data-act="scmu" data-v="0010\|0003" aria-pressed="true"/, "its first game is open");
+  // the team's own games as a fixed row (no sideways strip, Keith 11-28), the first one open; All matchups for the rest
+  t.doesNotMatch(h, /scstrip|scchip/, "no scrolling strip");
+  t.deepEqual([...h.matchAll(/data-act="scmu" data-v="([0-9|]+)"/g)].map((m) => m[1]), ["0010|0003", "0010|0002"], "its games, it on the left");
+  t.match(h, /class="scg on" data-act="scmu" data-v="0010\|0003" aria-pressed="true"/, "its first game is open");
+  t.match(text(h), /vs GRID 28\.5–18\.0 vs DBCA 28\.5–30\.0 All matchups/, "each button: the opponent and the score");
   // the header: both teams, record, players and minutes left, score, projection, the win bar
   t.match(tx, /Blake Bombers 7-4 · 2 left · 80 min 28\.5 Proj 43\.8 Live Gride 4-7 · 1 left · 30 min 18\.0 Proj 22\.5 (\d+)% (\d+)%/, "records from MFL's standings; 2 starters left with 20 + 60 min");
   const m = tx.match(/Proj 22\.5 (\d+)% (\d+)%/); t.equal(Number(m[1]) + Number(m[2]), 100); t.match(h, /<span class="scbar" role="img" aria-label="Win chance: Blake Bombers \d+%, Gride \d+%"><span class="a w\d+"><\/span><\/span>/);
@@ -166,25 +166,31 @@ test("Open scores: League › Scores (Trades beside it); the games strip, the ma
   t.match(tx, /R\. Shaheed WR · SEA Live 20-27 · 20 min left 8\.0 13\.3 WR 3\.0 7\.5 D\. Moore WR · BUF Live 14-10 · 30 min left/, "live: the NFL score, minutes left, the live projection");
   t.match(tx, /Q\. Judkins RB · CLE Thu 1 PM v PIT 0\.0 10\.0 RB Empty/, "yet to play: kickoff; an empty slot says Empty");
   for (const sl of ["FLX", "SFX", "DFX", "K", "P"]) t.match(h, new RegExp('<span class="scslot">' + sl + "</span>"), "the " + sl + " slot has its own row");
-  t.match(tx, /Bench not counted ▾ W\. Anderson DL · HOU Final 12\.0 – BN Empty/, "the bench under the starters (Keith 11-28)");
+  t.match(tx, /Bench not counted ▸ All-Play/, "the bench is folded until tapped (Keith 11-28)"); t.doesNotMatch(tx, /W\. Anderson/);
+  await a.click({ "data-act": "scbench" }); t.match(text(a.html()), /Bench not counted ▾ W\. Anderson DL · HOU Final 12\.0 – BN Empty/, "one tap shows it under the starters");
   t.match(h, /data-act="card" data-pid="15698" data-x="1"/, "a name opens the shared player profile");
-  // another game from the strip
-  await a.click({ "data-act": "scmu", "data-v": "0003|0002" });
+  // another league game from All matchups
+  await a.click({ "data-act": "scall" });
+  const sh = text(a.html().split('aria-label="All matchups"')[1] || "");
+  t.match(sh, /All matchups · Week \d+ Blake Bombers 28\.5 – 18\.0 Gride Blake Bombers 28\.5 – 30\.0 CBP Gride 18\.0 – 30\.0 CBP/, "every game, the team's first");
+  await a.click({ "data-act": "scpick", "data-v": "0003|0002" });
+  t.match(text(a.html()), /All matchups · viewing GRID vs DBCA/, "the button says which league game is open");
   t.match(text(a.html()), /Gride 4-7 · 1 left · 30 min 18\.0 Proj 22\.5 Live CBP 6-5-1 · All played 30\.0 Proj 30\.0/, "any league game opens the same way");
   t.equal(a.W.posts.length, 0);
 });
 
 test("Bench folds away, All-Play by live and by projection, and the team picker", async () => {
   const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "league" }); await tick(60);
-  t.match(text(a.html()), /W\. Anderson DL · HOU/, "the bench shows by default");
-  await a.click({ "data-act": "scbench" }); t.doesNotMatch(text(a.html()), /W\. Anderson DL · HOU/, "and can be folded away");
+  t.doesNotMatch(text(a.html()), /W\. Anderson DL · HOU/, "the bench is folded by default");
+  await a.click({ "data-act": "scbench" }); t.match(text(a.html()), /W\. Anderson DL · HOU/, "one tap opens it");
+  await a.click({ "data-act": "scbench" }); t.doesNotMatch(text(a.html()), /W\. Anderson DL · HOU/, "and folds it again");
   const ap = sec(a.html(), "All-Play record vs every team");
   t.match(ap, /1 CBP 30\.0 2-0 2 Blake Bombers 28\.5 1-1 3 Gride 18\.0 0-2/, "by live points");
   await a.click({ "data-act": "scap", "data-v": "proj" });
   t.match(sec(a.html(), "All-Play record vs every team"), /1 Blake Bombers 43\.8 2-0 2 CBP 30\.0 1-1 3 Gride 22\.5 0-2/, "by projection");
   await a.change({ "data-act": "scteam" }, "0003");
   const h = a.html(), ch = [...h.matchAll(/data-act="scmu" data-v="([0-9|]+)"/g)].map((m) => m[1]);
-  t.deepEqual(ch.slice(0, 2), ["0003|0002", "0003|0010"], "Gride's games first, Gride on the left"); t.match(h, /class="scchip on mine" data-act="scmu" data-v="0003\|0002"/);
+  t.deepEqual(ch, ["0003|0002", "0003|0010"], "Gride's games, Gride on the left"); t.match(h, /class="scg on" data-act="scmu" data-v="0003\|0002"/);
   t.match(text(h), /Gride 4-7 · 1 left · 30 min 18\.0 Proj 22\.5 Live CBP 6-5-1/);
 });
 

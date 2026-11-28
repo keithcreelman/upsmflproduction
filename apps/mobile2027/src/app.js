@@ -891,7 +891,10 @@
   function scHandle(act, v, el) {
     var c = S.sc, pid = el && el.getAttribute ? el.getAttribute("data-pid") : null;
     if (act === "scopen") { S.tab = "league"; S.lgSub = "scores"; S.profile = null; S.sheet = null; render(); scLoad(false); }
-    else if (act === "scmu") { c.mu = v || ""; render(true); }   // batch A: pick a game in the strip
+    else if (act === "scmu") { c.mu = v || ""; render(true); }   // one of the viewed team's games
+    else if (act === "scall") { S.sheet = "scall"; render(); }   // All matchups (Keith 11-28: no sideways strip)
+    else if (act === "scpick") { c.mu = v || ""; S.sheet = null; render(); }
+    else if (act === "scallclose") { S.sheet = null; render(); }
     else if (act === "scbench") { c.bench = !c.bench; render(true); }
     else if (act === "scap") { if (v === "live" || v === "proj") { c.ap = v; render(true); } }
     else if (act === "scretry") scLoad(true);

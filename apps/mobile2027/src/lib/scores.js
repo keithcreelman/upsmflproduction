@@ -21,8 +21,8 @@
   function short(n) { var s = String(n || ""), i = s.indexOf(" "); return i > 0 ? s.charAt(0) + ". " + s.slice(i + 1) : s; }
   function btn(a, cls, attrs, label) { return '<button class="' + cls + '" data-act="' + a + '"' + attrs + ">" + label + "</button>"; }
 
-  // bench shown by default (Keith 2026-11-28: "I also need to see the bench"); bd: the player whose stat lines are open; bdc: those reads by week|player
-  function fresh() { return { live: { state: "idle" }, nfl: { state: "idle" }, stand: { state: "idle" }, fid: "", mu: "", bench: true, ap: "live", bd: null, bdc: {} }; }
+  // the bench is folded until tapped (Keith 2026-11-28: "need to see the bench", then "don't love the fact the bench isn't collapsible by default"); bd: the player whose stat lines are open; bdc: those reads by week|player
+  function fresh() { return { live: { state: "idle" }, nfl: { state: "idle" }, stand: { state: "idle" }, fid: "", mu: "", bench: false, ap: "live", bd: null, bdc: {} }; }
 
   // ---- the week's reads ----
   function week(S) { return S.model && S.model.week; }
@@ -138,15 +138,27 @@
   }
   // MFL's abbreviation when it is a real one; a blank or a bare number (the test league's) falls back to the team name
   function abbr(S, fid) { var t = teamsOf(S).filter(function (x) { return x.id === fid; })[0], a = t ? String(t.abbrev || "").trim() : ""; return t ? (a && !/^\d+$/.test(a) ? a : t.name) : fid; }
-  function strip(S, c, P, sel) {
+  // The viewed team's games (it plays three) as a fixed row of buttons, and All matchups for the rest of the league (Keith 2026-11-28: "Don't love
+  // the scroll bar for the scores": no sideways strip).
+  function mine(S, c, P, sel) {
     var key = sel ? sel.join("|") : "";
-    function line(t) { return '<span class="scc"><span class="in">' + esc(abbr(S, t.fid)) + "</span><b>" + f1(t.live) + "</b></span>"; }
-    function chip(pr, mine) {
+    var row = P.mine.map(function (pr) {
       var A = c.team(pr[0]), B = c.team(pr[1]), on = pr.join("|") === key;
-      return btn("scmu", "scchip" + (on ? " on" : "") + (mine ? " mine" : ""), ' data-v="' + esc(pr.join("|")) + '" aria-pressed="' + on + '" aria-label="' + esc(A.name + " " + f1(A.live) + ", " + B.name + " " + f1(B.live)) + '"', line(A) + line(B));
-    }
-    return '<div class="scstrip" role="group" aria-label="This week’s games">' + P.mine.map(function (pr) { return chip(pr, true); }).join("") +
-      (P.mine.length && P.rest.length ? '<span class="scsep" aria-hidden="true"></span>' : "") + P.rest.map(function (pr) { return chip(pr, false); }).join("") + "</div>";
+      return btn("scmu", "scg" + (on ? " on" : ""), ' data-v="' + esc(pr.join("|")) + '" aria-pressed="' + on + '" aria-label="' + esc("vs " + B.name + ", " + f1(A.live) + " to " + f1(B.live)) + '"',
+        '<span class="scgn">vs ' + esc(abbr(S, B.fid)) + '</span><span class="scgs">' + f1(A.live) + "–" + f1(B.live) + "</span>");
+    }).join("");
+    var other = P.rest.some(function (pr) { return pr.join("|") === key; });
+    return (row ? '<div class="scgames" role="group" aria-label="Your games this week">' + row + "</div>" : "") +
+      (P.rest.length ? btn("scall", "btn blk scallb" + (other ? " on" : ""), "", other ? "All matchups · viewing " + esc(abbr(S, sel[0]) + " vs " + abbr(S, sel[1])) : "All matchups") : "");
+  }
+  function allSheet(S, h) {
+    var c = ctx(S, h); if (!c) return "";
+    var P = pairs(c, viewFid(S)), key = S.sc.mu;
+    var rows = P.mine.concat(P.rest).map(function (pr) {
+      var A = c.team(pr[0]), B = c.team(pr[1]), on = pr.join("|") === key;
+      return btn("scpick", "scamr" + (on ? " on" : ""), ' data-v="' + esc(pr.join("|")) + '"', '<span class="in">' + esc(A.name) + "</span><b>" + f1(A.live) + '</b><span class="mu">–</span><b>' + f1(B.live) + '</b><span class="in r">' + esc(B.name) + "</span>");
+    }).join("");
+    return '<div class="layer"><div class="scrim" data-act="scallclose"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="All matchups" tabindex="-1"><div class="grab"></div><div class="top"><h3>All matchups · Week ' + week(S) + "</h3></div>" + rows + btn("scallclose", "btn blk", "", "Close") + "</div></div>";
   }
   function recOf(S, fid) { var r = S.sc.stand && S.sc.stand.state === "ok" ? S.sc.stand.data[fid] : null; return r ? r.w + "-" + r.l + (r.t ? "-" + r.t : "") : ""; }
   function left(t) { var n = t.starters.filter(function (p) { return !p.done; }).length, m = Math.round(t.secRem / 60); return n ? n + " left · " + m + " min" : "All played"; }
@@ -226,7 +238,7 @@
     var fid = viewFid(S), P = pairs(c, fid), sel = pick(S, P.mine.concat(P.rest));
     if (!sel) return picker(S, fid) + '<div class="ex pad">No games this week.</div>' + allPlay(S, c);
     var A = c.team(sel[0]), B = c.team(sel[1]);
-    return picker(S, fid) + strip(S, c, P, sel) + '<div class="card scmu">' + header(S, c, A, B) + rows(S, c, h, A, B) + "</div>" + allPlay(S, c);
+    return picker(S, fid) + mine(S, c, P, sel) + '<div class="card scmu">' + header(S, c, A, B) + rows(S, c, h, A, B) + "</div>" + allPlay(S, c);
   }
   // MFL nflSchedule -> { week, clubs: { CLUB: { us, them, final, secs } } }, or null when it is not that shape
   function parseNfl(j) {
@@ -305,7 +317,7 @@
     return '<div class="layer"><div class="scrim" data-act="scbdclose"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="' + esc(name) + ' stats" tabindex="-1"><div class="grab"></div><div class="top"><h3>' + esc(name) + " · " + f1(p ? p.live : 0) + "</h3></div>" + out +
       btn("scprof", "btn blk", ' data-pid="' + esc(pid) + '"', "Player profile") + btn("scbdclose", "btn blk", "", "Close") + "</div></div>";
   }
-  function layer(S, h) { return S.sheet === "scbd" && S.sc.bd ? bdSheet(S, h) : ""; }
+  function layer(S, h) { return S.sheet === "scbd" && S.sc.bd ? bdSheet(S, h) : S.sheet === "scall" ? allSheet(S, h) : ""; }
   function asOf(S) {
     var r = S.sc.live, w = week(S);
     var t = r.state === "ok" && r.at ? new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }).format(new Date(r.at)) + " ET" : "";

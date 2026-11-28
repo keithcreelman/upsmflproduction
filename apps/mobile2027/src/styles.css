@@ -697,3 +697,14 @@ button.btnrow{cursor:pointer}
 .scs.empty .in{font-size:12px}
 .scinj{font-size:10px;font-weight:800;color:var(--cr)}
 .scs.on .scpb{color:var(--ok)}
+
+/* Scores (Keith 11-28 "don't love the scroll bar"): the team's games as a fixed row, All matchups in a sheet */
+.scgames{display:flex;gap:6px;margin:4px 0 8px}
+.scg{all:unset;box-sizing:border-box;cursor:pointer;flex:1 1 0;min-width:0;border:1px solid var(--bd);border-radius:10px;background:var(--sf);padding:6px 8px;display:flex;flex-direction:column;align-items:center;gap:1px;min-height:44px}
+.scg.on{border:2px solid var(--ac)}
+.scgn{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:700}
+.scgs{font-size:13px;font-variant-numeric:tabular-nums}
+.scallb{margin:0 0 8px}.scallb.on{border-color:var(--ac)}
+.scamr{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:6px;width:100%;min-height:44px;border-top:1px solid var(--bd);font-size:13px}
+.scamr .in{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.scamr .in.r{text-align:right}
+.scamr b{flex:none;font-variant-numeric:tabular-nums}.scamr.on{font-weight:800}
