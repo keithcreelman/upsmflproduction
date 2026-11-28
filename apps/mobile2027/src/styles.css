@@ -613,3 +613,40 @@ button.btnrow{cursor:pointer}
 .mkchk.warn{border:1.5px solid var(--wn)}
 .mkchk.warn>b{color:var(--wn)}
 .kvs{display:flex;flex-direction:column;gap:4px;margin:6px 0}
+/* Scores R15 (Keith 11-28): Home's Live scoring card and League › Scores */
+.sccard,.scmecard{display:flex;flex-direction:column;gap:8px;margin:8px 0}
+.sch{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:6px 0}
+.scme{display:flex;align-items:center;gap:10px}
+.scme .in,.scopp .in,.scmini .in,.scr .in,.scs .in,.scap .in{flex:1;min-width:0}
+.scme .in b{display:block;font-size:16px}
+.scme small,.scopp small,.scr small,.scs small{display:block;font-size:12px}
+.scbig{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}
+.scn{flex:none;text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
+.scn small{display:block;font-weight:400;font-size:11px}
+.scmini{display:flex;align-items:center;gap:8px;min-height:32px;border-top:1px solid var(--bd);font-size:14px}
+.scpill{flex:none;font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px;border:1.5px solid currentColor}
+.scpill.ok{color:var(--ok)}.scpill.cr{color:var(--cr)}.scpill.mu{color:var(--mu)}
+.scopp{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:8px;width:100%;min-height:48px;border-top:1px solid var(--bd);padding:4px 0}
+.scopp .in b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sch2{border:1px solid var(--bd);border-radius:10px;padding:6px 8px;margin:2px 0 8px}
+.schh{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:2px 0 6px}
+.schh b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.schh b+b{text-align:right}
+.schg{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;font-weight:700;color:var(--mu);padding:6px 0 2px;border-top:1px solid var(--bd)}
+.schr{display:flex;gap:8px;padding:3px 0}
+.scs{flex:1;min-width:0;display:flex;align-items:center;gap:6px;font-size:13px}
+.scs.r{text-align:right}.scs.r .in{text-align:right}
+.scs .plk,.scr .plk{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.scs small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scp{flex:none;font-variant-numeric:tabular-nums;font-size:14px;min-width:34px}
+.scs.l .scp{text-align:right}
+.scs.on .scp,.scr.on .scn b{color:var(--ok)}
+.scl{margin:8px 0}
+.scr{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--bd)}
+.scr small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sct{width:100%}
+.scap{display:flex;align-items:center;gap:8px;min-height:36px;border-top:1px solid var(--bd);font-size:14px}
+.scap.me{font-weight:800}
+.scap .rk{flex:none;width:22px;color:var(--mu);font-variant-numeric:tabular-nums}
+.scap .rec{flex:none;width:44px;text-align:right}
+.scap .in{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scseg{margin:4px 0 6px}

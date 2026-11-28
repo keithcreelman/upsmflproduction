@@ -9,6 +9,10 @@
     "injury_status.js": {
       "source": "b603856a7f347f5b7871667d88449fed32e4a9d6041ed11e964cb0c00dbe93ad",
       "output": "f587ea6be815348bc8208d65ab5756d8cd3012f3abb70d8cb3de18b5390bfe61"
+    },
+    "live_scoring.js": {
+      "source": "502401d658f97498b0660d7a19a79d9d14f04a7869cef7e417e31fd351dcc7e2",
+      "output": "fa34c6eeac5078e5c87f67295b5d4e8d61e2a35dce527313d91c697fd1566df8"
     }
   }
 }

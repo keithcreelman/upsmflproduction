@@ -21,6 +21,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { DERIVED, LOCK, REPO, SHARED, SHARED_DIR, SRC, derivedOut, readLock, scan, scanWriteCode, sharedOut } from "./build.mjs";
 import { compareResolvers, loadResolver } from "./injury_equivalence.mjs";
+import { compareLive } from "./live_equivalence.mjs";
 
 const require = createRequire(import.meta.url);
 const GLOBALS = { "contract_windows.js": "UPS_CONTRACT_WINDOWS", "taxi_rule.js": "UPS_TAXI_RULE" };
@@ -65,7 +66,7 @@ export function checkShared(opts = {}) {
     add(`${d.out}: equals its pin`, !!pin && pin.output === crypto.createHash("sha256").update(Buffer.from(r.text, "utf8")).digest("hex"), "the derived result differs from the pinned, reviewed one");
     const problems = [...scan(derivedOut(d), r.text), ...scanWriteCode(derivedOut(d), r.text)];
     add(`${d.out}: free of write and network code`, problems.length === 0, problems.join("; "));
-    const eq = compareResolvers(text, r.text);
+    const eq = d.name === "live_scoring.js" ? compareLive(text, r.text) : compareResolvers(text, r.text);   // Scores R15: the live-scoring core has its own comparison
     add(`${d.out}: answers exactly like ${d.name} (${eq.cases} generated cases)`, eq.diffs.length === 0, eq.diffs.slice(0, 3).join(" | "));
   }
   for (const n of Object.keys((lock.derived) || {})) if (!DERIVED.some((d) => d.name === n)) add(`derived pin for ${n}`, false, "the lock pins a derived copy that is not on the DERIVED list");
