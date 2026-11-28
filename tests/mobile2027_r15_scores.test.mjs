@@ -70,6 +70,11 @@ function boot(opts = {}) {
       return answer(200, { playerScores: { playerScore: [{ id: "90004", score: w === "AVG" ? "9.5" : "95" }, { id: "90001", score: w === "AVG" ? "4" : "40" }] } }); }
     if (p === "/api/mfl-detailed") { W.detail.push(u.searchParams.get("P") + "|" + u.searchParams.get("W") + "|" + u.searchParams.get("L")); if (W.detailFail) return answer(502, { ok: false, lines: [], found: false });
       return answer(200, { ok: true, player: { game: "SFO 27, SEA 20" }, lines: [{ points: 12, stat: "300 Passing Yards" }, { points: 3, stat: "300 Passing Yards" }, { points: 4, stat: "12 yd Passing TD" }, { points: 4, stat: "8 yd Passing TD" }, { points: -2.5, stat: "1 Interceptions Thrown" }, { points: 0, stat: "2 Rushing Yards" }], subtotal: 20.5, found: true }); }
+    if (p === "/api/mfl-export" && T === "nflSchedule") return answer(200, { nflSchedule: { week: u.searchParams.get("W"), matchup: [
+      { gameSecondsRemaining: "0", team: [{ id: "SFO", score: "27", isHome: "1" }, { id: "SEA", score: "20", isHome: "0" }] },
+      { gameSecondsRemaining: "1200", team: [{ id: "BUF", score: "14", isHome: "0" }, { id: "KCC", score: "10", isHome: "1" }] },
+      { gameSecondsRemaining: "3600", team: [{ id: "CLE", score: "", isHome: "1" }, { id: "PIT", score: "", isHome: "0" }] }] } });
+    if (p === "/api/mfl-export" && T === "leagueStandings") return answer(200, { leagueStandings: { franchise: [{ id: "0010", h2hw: "7", h2hl: "4" }, { id: "0003", h2hw: "4", h2hl: "7" }, { id: "0002", h2hw: "6", h2hl: "5", h2ht: "1" }] } });
     if (p === "/api/mfl-export" && T === "liveScoring") { W.liveReads.push(u.searchParams.get("W") + "|" + u.searchParams.get("DETAILS")); return answer(200, W.live); }
     if (p === "/api/lineup-matchups") return answer(200, { week: u.searchParams.get("W"), matchups: {
       PIT: { opp: "DEN", isHome: true, kickoff: 1795650000, rushDefRank: 9, passDefRank: 12, status: "final" }, DEN: { opp: "PIT", isHome: false, kickoff: 1795650000, rushDefRank: 4, passDefRank: 21, status: "final" },
@@ -143,37 +148,43 @@ test("Home: a Live scoring card for the signed-in team, every opponent, the scor
   t.equal(a.W.posts.length, 0);
 });
 
-test("Open scores: League › Scores (Trades beside it); each opponent with projection and win odds; head to head by position", async () => {
+test("Open scores: League › Scores (Trades beside it); the games strip, the matchup header with the win bar, slot-by-slot rows (batch A)", async () => {
   const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "home" }); await tick(40); await a.click({ "data-act": "scopen" }); await tick(40);
-  const h = a.html();
+  const h = a.html(), tx = text(h);
   t.match(h, /data-act="lgsub" data-v="scores" aria-selected="true">Scores<\/button><button role="tab" data-act="lgsub" data-v="trades" aria-selected="false">Trades</);
   t.match(h, /data-act="nav" data-v="league" aria-current="page"/, "the League tab is lit");
-  const opp = sec(h, "vs Gride", "vs CBP");
-  t.match(opp, /^vs Gride Proj 43\.8–22\.5 · win (\d+)% 28\.5–18\.0 Winning/, "Gride projects 22.5 (Moore 9 × 30/60 left)");
-  t.match(sec(h, "vs CBP", "lineup"), /^vs CBP Proj 43\.8–30\.0 · win \d+% 28\.5–30\.0 Losing/);
-  await a.click({ "data-act": "scvs", "data-v": "0003" });
-  const hh = sec(a.html(), "Blake Bombers Gride", "vs CBP");
-  t.match(hh, /Quarterback|QB/); t.match(hh, /B\. Purdy QB · Final 20\.5 15\.0 B\. Young QB · Final/, "QBs side by side");
-  t.match(hh, /R\. Shaheed WR · Live · 20 min left 8\.0 3\.0 D\. Moore WR · Live · 30 min left/, "live players with minutes left");
-  t.match(hh, /Q\. Judkins RB · Thu 1 PM v PIT 0\.0/, "a player yet to play shows his kickoff");
-  t.match(a.html(), /data-act="card" data-pid="15698" data-x="1"/, "a name opens the shared player profile");
-  t.match(hh, /Bench not counted W\. Anderson DL · Final 12\.0/, "the bench sits under the starters in head to head (Keith 11-28)");
-  await a.click({ "data-act": "scvs", "data-v": "0003" }); t.doesNotMatch(text(a.html()), /B\. Purdy QB · Final 20\.5 15\.0/, "tap again to close");
+  // the strip: the team's own games first (it on the left), then the rest of the league, each game once
+  const chips = [...h.matchAll(/data-act="scmu" data-v="([0-9|]+)"/g)].map((m) => m[1]);
+  t.deepEqual(chips.slice(0, 2), ["0010|0003", "0010|0002"], "Blake Bombers' games first"); t.equal(new Set(chips).size, chips.length, "each game once");
+  t.ok(chips.includes("0003|0002"), "then the league"); t.match(h, /class="scchip on mine" data-act="scmu" data-v="0010\|0003" aria-pressed="true"/, "its first game is open");
+  // the header: both teams, record, players and minutes left, score, projection, the win bar
+  t.match(tx, /Blake Bombers 7-4 · 2 left · 80 min 28\.5 Proj 43\.8 Live Gride 4-7 · 1 left · 30 min 18\.0 Proj 22\.5 (\d+)% (\d+)%/, "records from MFL's standings; 2 starters left with 20 + 60 min");
+  const m = tx.match(/Proj 22\.5 (\d+)% (\d+)%/); t.equal(Number(m[1]) + Number(m[2]), 100); t.match(h, /<span class="scbar" role="img" aria-label="Win chance: Blake Bombers \d+%, Gride \d+%"><span class="a w\d+"><\/span><\/span>/);
+  // slot by slot: the slot in the middle, points over projection, the NFL result
+  t.match(tx, /B\. Purdy QB · SF Final \(W\) 27-20 20\.5 18\.0 QB 15\.0 – B\. Young QB · CAR Final/, "QB vs QB; a final game's result and his original projection");
+  t.match(tx, /R\. Shaheed WR · SEA Live 20-27 · 20 min left 8\.0 13\.3 WR 3\.0 7\.5 D\. Moore WR · BUF Live 14-10 · 30 min left/, "live: the NFL score, minutes left, the live projection");
+  t.match(tx, /Q\. Judkins RB · CLE Thu 1 PM v PIT 0\.0 10\.0 RB Empty/, "yet to play: kickoff; an empty slot says Empty");
+  for (const sl of ["FLX", "SFX", "DFX", "K", "P"]) t.match(h, new RegExp('<span class="scslot">' + sl + "</span>"), "the " + sl + " slot has its own row");
+  t.match(tx, /Bench not counted ▾ W\. Anderson DL · HOU Final 12\.0 – BN Empty/, "the bench under the starters (Keith 11-28)");
+  t.match(h, /data-act="card" data-pid="15698" data-x="1"/, "a name opens the shared player profile");
+  // another game from the strip
+  await a.click({ "data-act": "scmu", "data-v": "0003|0002" });
+  t.match(text(a.html()), /Gride 4-7 · 1 left · 30 min 18\.0 Proj 22\.5 Live CBP 6-5-1 · All played 30\.0 Proj 30\.0/, "any league game opens the same way");
   t.equal(a.W.posts.length, 0);
 });
 
-test("Lineup and bench, All-Play by live and by projection, and the team picker", async () => {
+test("Bench folds away, All-Play by live and by projection, and the team picker", async () => {
   const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "league" }); await tick(60);
-  let tx = text(a.html());
-  t.match(tx, /Blake Bombers lineup 28\.5 · proj 43\.8/); t.match(tx, /R\. Shaheed WR · SEA · Live · 20 min left 8\.0 proj 13\.3/);
-  t.match(tx, /Bench · 1 .*W\. Anderson DL · HOU · Final 12\.0/, "the bench shows by default (Keith 11-28)");
+  t.match(text(a.html()), /W\. Anderson DL · HOU/, "the bench shows by default");
   await a.click({ "data-act": "scbench" }); t.doesNotMatch(text(a.html()), /W\. Anderson DL · HOU/, "and can be folded away");
   const ap = sec(a.html(), "All-Play record vs every team");
   t.match(ap, /1 CBP 30\.0 2-0 2 Blake Bombers 28\.5 1-1 3 Gride 18\.0 0-2/, "by live points");
   await a.click({ "data-act": "scap", "data-v": "proj" });
   t.match(sec(a.html(), "All-Play record vs every team"), /1 Blake Bombers 43\.8 2-0 2 CBP 30\.0 1-1 3 Gride 22\.5 0-2/, "by projection");
   await a.change({ "data-act": "scteam" }, "0003");
-  tx = text(a.html()); t.match(tx, /Gride Proj 22\.5 · this week 0-2 18\.0/); t.match(tx, /vs Blake Bombers .*18\.0–28\.5 Losing/);
+  const h = a.html(), ch = [...h.matchAll(/data-act="scmu" data-v="([0-9|]+)"/g)].map((m) => m[1]);
+  t.deepEqual(ch.slice(0, 2), ["0003|0002", "0003|0010"], "Gride's games first, Gride on the left"); t.match(h, /class="scchip on mine" data-act="scmu" data-v="0003\|0002"/);
+  t.match(text(h), /Gride 4-7 · 1 left · 30 min 18\.0 Proj 22\.5 Live CBP 6-5-1/);
 });
 
 test("Refresh: every 30 s while a game is live and the screen is up; none on Team, none once every game is final", async () => {

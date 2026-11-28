@@ -22,7 +22,7 @@
   function btn(a, cls, attrs, label) { return '<button class="' + cls + '" data-act="' + a + '"' + attrs + ">" + label + "</button>"; }
 
   // bench shown by default (Keith 2026-11-28: "I also need to see the bench"); bd: the player whose stat lines are open; bdc: those reads by week|player
-  function fresh() { return { live: { state: "idle" }, fid: "", open: "", bench: true, ap: "live", bd: null, bdc: {} }; }
+  function fresh() { return { live: { state: "idle" }, nfl: { state: "idle" }, stand: { state: "idle" }, fid: "", mu: "", bench: true, ap: "live", bd: null, bdc: {} }; }
 
   // ---- the week's reads ----
   function week(S) { return S.model && S.model.week; }
@@ -89,7 +89,6 @@
     if (g && g.kickoff) return String(F.etKickoff(g.kickoff) || "").replace(":00 ", " ") + " " + (g.isHome ? "v " : "@ ") + F.commonCode(g.opp);
     return "Yet to play";
   }
-  function face(S, p) { var m = S.model && S.model.byId[p.pid]; return PH && PH.face ? PH.face(m ? m.espnId : "", p.pid, "face sm") : ""; }
   function posText(p) { return p === "PK" ? "K" : p === "PN" ? "P" : p; }
 
   // ---- Home: the Live scoring card ----
@@ -108,74 +107,146 @@
     return h.scroller(h.header("Home", ""), card(S, h) + '<div class="ex pad">More of Home comes later: what needs you, deadlines and your lineup check.</div>');
   }
 
-  // ---- the Scores screen ----
+  // ---- the Scores screen. Batch A (Keith 2026-11-28 "A", from his Yahoo / Sleeper / ESPN screenshots): a strip of this week's games (the viewed
+  // team's three first, then the league), the chosen game's header (both teams, scores, projections, a win bar, records, players and minutes left),
+  // slot-by-slot rows with the slot in the middle (flex slots included), each player's points over his projection, his NFL result and injury tag,
+  // then the bench and the All-Play board. ----
   function picker(S, fid) {
     return '<label class="mkh" for="scteam">Team</label><select id="scteam" class="mksel" data-act="scteam">' + teamsOf(S).map(function (t) {
       return '<option value="' + esc(t.id) + '"' + (t.id === fid ? " selected" : "") + ">" + esc(t.name) + (S.me && S.me.signedIn && S.me.fid === t.id ? " (you)" : "") + "</option>";
     }).join("") + "</select>";
   }
-  function oppRow(S, c, me, o) {
-    var open = S.sc.open === o.fid, st = c.LS.matchupState(c.source, me, o), wp = st === "final" ? null : c.LS.winProb(me, o, SIGMA);
-    var h = '<button class="scopp" data-act="scvs" data-v="' + esc(o.fid) + '" aria-expanded="' + open + '"><span class="in"><b>vs ' + esc(o.name) + '</b><small class="mu">' +
-      (st === "final" ? "Final" : "Proj " + f1(me.projFinal) + "–" + f1(o.projFinal) + " · win " + pct(wp)) + '</small></span><span class="scn">' + f1(me.live) + "–" + f1(o.live) + "</span>" + pill(c.LS.outcome(c.source, me, o)) + '<span class="go" aria-hidden="true">' + (open ? "▾" : "▸") + "</span></button>";
-    return h + (open ? h2h(S, c, me, o) : "");
+  // Every head-to-head game this week, each once: the viewed team's own games first (it plays three), each with it on the left; then the rest.
+  function pairs(c, fid) {
+    var seen = {}, mine = [], rest = [];
+    function scan(ms) {
+      arr(ms).forEach(function (m) {
+        var ids = arr(m && m.franchise).map(function (f) { return pad4(f && f.id); }).filter(function (id) { return id && id !== "0000"; });
+        if (ids.length !== 2) return;
+        var k = ids.slice().sort().join("|"); if (seen[k]) return; seen[k] = 1;
+        if (ids.indexOf(fid) >= 0) mine.push(ids[0] === fid ? ids : [ids[1], ids[0]]); else rest.push(ids);
+      });
+    }
+    if (c.weekly && c.weekly.weeklyResults) scan(c.weekly.weeklyResults.matchup);
+    if (!mine.length && !rest.length && c.live && c.live.liveScoring) scan(c.live.liveScoring.matchup);
+    return { mine: mine, rest: rest };
   }
-  // Head to head: the two lineups side by side, by position (the shared grouping), each row's points
-  function h2h(S, c, me, o) {
-    var A = {}, B = {}, LS = c.LS;
-    LS.groupStarters(me.starters).forEach(function (g) { A[g.group] = g; });
-    LS.groupStarters(o.starters).forEach(function (g) { B[g.group] = g; });
-    var out = LS.POS_ORDER.filter(function (g) { return A[g] || B[g]; }).map(function (g) {
-      var a = A[g] ? A[g].rows : [], b = B[g] ? B[g].rows : [], n = Math.max(a.length, b.length), rows = "";
-      for (var i = 0; i < n; i++) rows += '<div class="schr">' + side(S, a[i], "l") + side(S, b[i], "r") + "</div>";
-      var lab = (A[g] || B[g]).label || g;
-      return '<div class="schg"><span>' + esc(lab) + '</span><span class="mu sm">' + f1(A[g] ? A[g].live : 0) + " – " + f1(B[g] ? B[g].live : 0) + "</span></div>" + rows;
-    }).join("");
-    var nb = Math.max(me.bench.length, o.bench.length), bench = "";
-    for (var j = 0; j < nb; j++) bench += '<div class="schr bn">' + side(S, me.bench[j], "l") + side(S, o.bench[j], "r") + "</div>";
-    if (nb) bench = '<div class="schg"><span>Bench</span><span class="mu sm">not counted</span></div>' + bench;
-    return '<div class="sch2"><div class="schh"><b>' + esc(me.name) + "</b><b>" + esc(o.name) + "</b></div>" + (out || '<div class="ex">No starters reported yet.</div>') + bench + "</div>";
+  function pick(S, all) {
+    var k = S.sc.mu, hit = null;
+    if (k) all.some(function (pr) { if (pr.join("|") === k || pr.slice().reverse().join("|") === k) { hit = pr; return true; } return false; });
+    return hit || all[0] || null;
   }
-  function side(S, p, lr) {
-    if (!p) return '<div class="scs ' + lr + '"></div>';
-    var nm = btn("card", "plk", ' data-pid="' + esc(p.pid) + '" data-x="1"', esc(short(p.name)));
-    var pts = ptsBtn(p, "scp");
-    var info = '<span class="in">' + nm + '<small class="mu">' + esc(posText(p.pos) + " · " + stateLine(S, p)) + "</small></span>";
-    return '<div class="scs ' + lr + (p.playing ? " on" : "") + '">' + (lr === "l" ? info + pts : pts + info) + "</div>";
+  function abbr(S, fid) { var t = teamsOf(S).filter(function (x) { return x.id === fid; })[0]; return t ? (t.abbrev || t.name) : fid; }
+  function strip(S, c, P, sel) {
+    var key = sel ? sel.join("|") : "";
+    function line(t) { return '<span class="scc"><span class="in">' + esc(abbr(S, t.fid)) + "</span><b>" + f1(t.live) + "</b></span>"; }
+    function chip(pr, mine) {
+      var A = c.team(pr[0]), B = c.team(pr[1]), on = pr.join("|") === key;
+      return btn("scmu", "scchip" + (on ? " on" : "") + (mine ? " mine" : ""), ' data-v="' + esc(pr.join("|")) + '" aria-pressed="' + on + '" aria-label="' + esc(A.name + " " + f1(A.live) + ", " + B.name + " " + f1(B.live)) + '"', line(A) + line(B));
+    }
+    return '<div class="scstrip" role="group" aria-label="This week’s games">' + P.mine.map(function (pr) { return chip(pr, true); }).join("") +
+      (P.mine.length && P.rest.length ? '<span class="scsep" aria-hidden="true"></span>' : "") + P.rest.map(function (pr) { return chip(pr, false); }).join("") + "</div>";
+  }
+  function recOf(S, fid) { var r = S.sc.stand && S.sc.stand.state === "ok" ? S.sc.stand.data[fid] : null; return r ? r.w + "-" + r.l + (r.t ? "-" + r.t : "") : ""; }
+  function left(t) { var n = t.starters.filter(function (p) { return !p.done; }).length, m = Math.round(t.secRem / 60); return n ? n + " left · " + m + " min" : "All played"; }
+  function icon(S, fid) { var t = teamsOf(S).filter(function (x) { return x.id === fid; })[0], u = t && t.icon ? [t.icon] : []; return '<span class="scic" aria-hidden="true"><img alt="" data-chain="' + esc(JSON.stringify(u)) + '" referrerpolicy="no-referrer"></span>'; }
+  function header(S, c, A, B) {
+    var st = c.LS.matchupState(c.source, A, B), wp = st === "final" ? (A.live > B.live ? 1 : A.live < B.live ? 0 : 0.5) : c.LS.winProb(A, B, SIGMA);
+    var pa = Math.round(wp * 100), pb = 100 - pa, step = Math.round(pa / 5) * 5;
+    function team(t, lr) {
+      var rec = recOf(S, t.fid);
+      return '<div class="schd ' + lr + '">' + icon(S, t.fid) + '<b class="schn">' + esc(t.name) + '</b><small class="mu">' + esc((rec ? rec + " · " : "") + left(t)) + '</small><span class="scbig">' + f1(t.live) + '</span><small class="mu">Proj ' + f1(t.projFinal) + "</small></div>";
+    }
+    var mid = st === "final" ? pill(c.LS.outcome(c.source, A, B)) : '<span class="mu sm">' + (st === "live" ? "Live" : "vs") + "</span>";
+    return '<div class="schead">' + team(A, "l") + '<div class="schmid">' + mid + "</div>" + team(B, "r") + "</div>" +
+      '<div class="scwin"><b class="' + (pa >= 50 ? "ok" : "cr") + '">' + pa + '%</b><span class="scbar" role="img" aria-label="' + esc("Win chance: " + A.name + " " + pa + "%, " + B.name + " " + pb + "%") + '"><span class="a w' + step + '"></span></span><b class="' + (pb > 50 ? "ok" : "cr") + '">' + pb + "%</b></div>";
+  }
+  // MFL's NFL schedule for the week, by club: { us, them, final, secs } (scores as MFL serves them)
+  function nfl(S, club) {
+    var r = S.sc.nfl, w = week(S);
+    if (!r || r.state !== "ok" || Number(r.data.week) !== Number(w)) return null;
+    return r.data.clubs[String(club || "").toUpperCase()] || null;
+  }
+  var SLOT_TAG = { QB1: "QB", RB1: "RB", RB2: "RB", WR1: "WR", WR2: "WR", TE1: "TE", OFX1: "FLX", OFX2: "FLX", SFX: "SFX", K: "K", P: "P", DL1: "DL", DL2: "DL", LB1: "LB", LB2: "LB", DB1: "DB", DB2: "DB", DFX: "DFX" };
+  // His NFL game: "Final (W) 27-5 v DEN", "Live 14-10 @ DEN · 20 min left", or the kickoff and opponent
+  function nflLine(S, p) {
+    var g = gameOf(S, p.nfl), sc = nfl(S, p.nfl), vs = g ? (g.isHome ? "v " : "@ ") + F.commonCode(g.opp) : "";
+    var score = sc && sc.us != null && sc.them != null ? sc.us + "-" + sc.them : "";
+    if (p.done && p.gsr <= 0) return "Final" + (score ? " (" + (sc.us > sc.them ? "W" : sc.us < sc.them ? "L" : "T") + ") " + score : "") + (vs ? " " + vs : "");
+    if (p.playing) return "Live " + (score ? score + " " : "") + vs + " · " + Math.max(1, Math.ceil(p.gsr / 60)) + " min left";
+    return stateLine(S, p);
+  }
+  function tag(S, h, p) { var m = S.model && S.model.byId[p.pid], ch = m && h && h.injuryChip ? h.injuryChip(S, m) : null; return ch && ch.code ? ' <span class="scinj">' + esc(ch.code === "OUT" ? "OUT" : ch.code) + "</span>" : ""; }
+  function cell(S, h, p, lr) {
+    if (!p) return '<div class="scs ' + lr + ' empty"><span class="in"><span class="mu">Empty</span></span></div>';
+    var nm = btn("card", "plk", ' data-pid="' + esc(p.pid) + '" data-x="1"', esc(short(p.name))) + tag(S, h, p);
+    var pj = p.done ? (p.origProj > 0 ? p.origProj : null) : p.projFinal;
+    var num = '<span class="scnum">' + ptsBtn(p, "") + '<small class="mu">' + (pj == null ? "–" : f1(pj)) + "</small></span>";
+    var info = '<span class="in">' + nm + '<small class="mu">' + esc(posText(p.pos) + " · " + F.commonCode(p.nfl || "FA")) + '</small><small class="mu">' + esc(nflLine(S, p)) + "</small></span>";
+    return '<div class="scs ' + lr + (p.playing ? " on" : "") + '">' + (lr === "l" ? info + num : num + info) + "</div>";
+  }
+  function slots(h, t) {
+    var list = t.starters.map(function (p) { return { id: p.pid, pos: p.pos, row: p }; });
+    var r = h && h.assignSlots ? h.assignSlots(list) : { slots: [], extra: list };
+    return { slots: r.slots.map(function (x) { return { slot: x.slot, p: x.player ? x.player.row : null }; }), extra: r.extra.map(function (x) { return x.row; }) };
+  }
+  function rows(S, c, h, A, B) {
+    var a = slots(h, A), b = slots(h, B), out = "";
+    a.slots.forEach(function (x, i) {
+      var y = b.slots[i] || { p: null };
+      out += '<div class="schr">' + cell(S, h, x.p, "l") + '<span class="scslot">' + esc(SLOT_TAG[x.slot.tag] || x.slot.tag) + "</span>" + cell(S, h, y.p, "r") + "</div>";
+    });
+    var nx = Math.max(a.extra.length, b.extra.length);
+    for (var i = 0; i < nx; i++) out += '<div class="schr">' + cell(S, h, a.extra[i], "l") + '<span class="scslot">+</span>' + cell(S, h, b.extra[i], "r") + "</div>";
+    var nb = Math.max(A.bench.length, B.bench.length);
+    if (nb) {
+      out += btn("scbench", "lsh sct", ' aria-expanded="' + !!S.sc.bench + '"', "<b>Bench</b><span class=\"mu sm\">not counted</span><span class=\"chev\" aria-hidden=\"true\">" + (S.sc.bench ? "▾" : "▸") + "</span>");
+      if (S.sc.bench) for (var j = 0; j < nb; j++) out += '<div class="schr bn">' + cell(S, h, A.bench[j], "l") + '<span class="scslot">BN</span>' + cell(S, h, B.bench[j], "r") + "</div>";
+    }
+    return '<div class="scrows">' + out + "</div>";
   }
   // The points are a button: tap for the stat lines behind them
   function ptsBtn(p, cls) { return btn("scbd", "scpb" + (cls ? " " + cls : ""), ' data-pid="' + esc(p.pid) + '" aria-label="' + esc(p.name + ": " + f1(p.live) + " points. Show the stats") + '"', f1(p.live)); }
-  function lineup(S, c, t) {
-    var LS = c.LS, rows = LS.groupStarters(t.starters).map(function (g) {
-      return '<div class="schg"><span>' + esc(g.label) + '</span><span class="mu sm">' + f1(g.live) + "</span></div>" + g.rows.map(function (p) { return row(S, p); }).join("");
-    }).join("");
-    var bench = t.bench.length ? btn("scbench", "lsh sct", ' aria-expanded="' + !!S.sc.bench + '"', "<b>Bench · " + t.bench.length + '</b><span class="chev" aria-hidden="true">' + (S.sc.bench ? "▾" : "▸") + "</span>") +
-      (S.sc.bench ? t.bench.map(function (p) { return row(S, p); }).join("") : "") : "";
-    return '<div class="card rows scl"><div class="sch"><b>' + esc(t.name) + " lineup</b><span class=\"mu sm\">" + f1(t.live) + " · proj " + f1(t.projFinal) + "</span></div>" + (rows || '<div class="ex">No starters reported yet.</div>') + bench + "</div>";
-  }
-  function row(S, p) {
-    return '<div class="scr' + (p.playing ? " on" : "") + '">' + face(S, p) + '<span class="in">' + btn("card", "plk", ' data-pid="' + esc(p.pid) + '" data-x="1"', esc(short(p.name))) +
-      '<small class="mu">' + esc(posText(p.pos) + " · " + F.commonCode(p.nfl || "FA") + " · " + stateLine(S, p)) + '</small></span><span class="scn">' + ptsBtn(p, "") + '<small class="mu">' + (p.done ? "" : "proj " + f1(p.projFinal)) + "</small></span></div>";
-  }
   function allPlay(S, c) {
     var all = teamsOf(S).map(function (t) { return c.team(t.id); }).filter(function (x) { return x.hasData; }), proj = S.sc.ap === "proj";
     var m = function (x) { return proj ? x.projFinal : x.live; };
     all.sort(function (a, b) { return m(b) - m(a); });
-    var rows = all.map(function (x, i) {
+    var rws = all.map(function (x, i) {
       var beat = all.filter(function (y) { return y.fid !== x.fid && m(y) < m(x); }).length, tie = all.filter(function (y) { return y.fid !== x.fid && m(y) === m(x); }).length, lost = all.length - 1 - beat - tie;
       return '<div class="scap' + (x.fid === viewFid(S) ? " me" : "") + '"><span class="rk">' + (i + 1) + '</span><span class="in">' + esc(x.name) + '</span><span class="scn">' + f1(m(x)) + '</span><span class="mu sm rec">' + beat + "-" + lost + (tie ? "-" + tie : "") + "</span></div>";
     }).join("");
     var seg = '<div class="seg scseg" role="group" aria-label="All-Play by">' + [["live", "Live"], ["proj", "Projected"]].map(function (s) { return btn("scap", "", ' data-v="' + s[0] + '" aria-pressed="' + (S.sc.ap === s[0]) + '"', s[1]); }).join("") + "</div>";
-    return '<div class="card rows"><div class="sch"><b>All-Play</b><span class="mu sm">record vs every team</span></div>' + seg + rows + "</div>";
+    return '<div class="card rows"><div class="sch"><b>All-Play</b><span class="mu sm">record vs every team</span></div>' + seg + rws + "</div>";
   }
   function body(S, h) {
     if (!S.model) return '<div class="ex pad">Loading the league…</div>';
     var r = S.sc.live, c = ctx(S, h);
     if (!c) return r.state === "error" ? '<div class="card hl"><b>Couldn’t read live scoring.</b><div class="ex">' + esc(r.why || "") + "</div>" + btn("scretry", "btn blk", "", "Try again") + "</div>" : '<div class="ex pad">Loading live scoring…</div>';
-    var fid = viewFid(S), me = c.team(fid), opps = opponents(c, fid).map(c.team), rec = c.LS.h2hRecord(c.source, me, opps);
-    var top = '<div class="card scmecard"><div class="scme"><span class="in"><b>' + esc(me.name) + '</b><small class="mu">Proj ' + f1(me.projFinal) + (rec.w || rec.l || rec.t ? " · this week " + rec.str : "") + '</small></span><span class="scbig">' + f1(me.live) + "</span></div>" +
-      (opps.length ? opps.map(function (o) { return oppRow(S, c, me, o); }).join("") : '<div class="ex">No opponent this week (bye). All-Play still counts.</div>') + "</div>";
-    return picker(S, fid) + top + lineup(S, c, me) + allPlay(S, c);
+    var fid = viewFid(S), P = pairs(c, fid), sel = pick(S, P.mine.concat(P.rest));
+    if (!sel) return picker(S, fid) + '<div class="ex pad">No games this week.</div>' + allPlay(S, c);
+    var A = c.team(sel[0]), B = c.team(sel[1]);
+    return picker(S, fid) + strip(S, c, P, sel) + '<div class="card scmu">' + header(S, c, A, B) + rows(S, c, h, A, B) + "</div>" + allPlay(S, c);
+  }
+  // MFL nflSchedule -> { week, clubs: { CLUB: { us, them, final, secs } } }, or null when it is not that shape
+  function parseNfl(j) {
+    var root = j && j.nflSchedule; if (!root) return null;
+    var clubs = {};
+    arr(root.matchup).forEach(function (m) {
+      var t = arr(m && m.team); if (t.length !== 2) return;
+      var secs = m.gameSecondsRemaining == null || String(m.gameSecondsRemaining).trim() === "" ? null : Number(m.gameSecondsRemaining);
+      var sa = String(t[0].score == null ? "" : t[0].score).trim(), sb = String(t[1].score == null ? "" : t[1].score).trim();
+      var na = sa === "" ? null : Number(sa), nb = sb === "" ? null : Number(sb), both = na != null && nb != null && isFinite(na) && isFinite(nb);
+      clubs[String(t[0].id || "").toUpperCase()] = { us: both ? na : null, them: both ? nb : null, secs: secs, final: both && secs === 0 };
+      clubs[String(t[1].id || "").toUpperCase()] = { us: both ? nb : null, them: both ? na : null, secs: secs, final: both && secs === 0 };
+    });
+    return { week: Number(root.week) || null, clubs: clubs };
+  }
+  // MFL leagueStandings -> { fid: { w, l, t } } (head-to-head), or null
+  function parseStand(j) {
+    var fr = j && j.leagueStandings && j.leagueStandings.franchise; if (!fr) return null;
+    var out = {};
+    arr(fr).forEach(function (f) { var id = pad4(f && f.id); if (id) out[id] = { w: parseInt(f.h2hw, 10) || 0, l: parseInt(f.h2hl, 10) || 0, t: parseInt(f.h2ht, 10) || 0 }; });
+    return out;
   }
   // ---- the stat lines behind a player's points (MFL Detailed Results through /api/mfl-detailed) ----
   // MFL's raw lines re-expressed as the current app shows them (site/m/views/scores.js transformLines, a mirror of desktop Game Day): a second yardage
@@ -241,5 +312,5 @@
   }
   function screen(S, h) { return h.scroller(h.header("League", asOf(S)), body(S, h)); }
 
-  return { statLines: statLines, layer: layer, fresh: fresh, home: home, card: card, screen: screen, body: body, viewFid: viewFid, opponents: opponents, ctx: ctx, anyLive: anyLive, anyYet: anyYet, stateLine: stateLine, short: short };
+  return { parseNfl: parseNfl, parseStand: parseStand, pairs: pairs, nflLine: nflLine, statLines: statLines, layer: layer, fresh: fresh, home: home, card: card, screen: screen, body: body, viewFid: viewFid, opponents: opponents, ctx: ctx, anyLive: anyLive, anyYet: anyYet, stateLine: stateLine, short: short };
 });

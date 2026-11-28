@@ -879,6 +879,8 @@
     if (!force && r.state === "ok" && r.data && r.data.week === wk && Date.now() - r.at < 30000) { scSchedule(); return; }
     if (r.state === "ok") r.busy = true; else S.sc.live = { state: "loading" };
     render(true);
+    if (TTs.nflSchedule) TTs.nflSchedule(cfg, wk).then(function (res) { var d = res && res.ok ? U.scores.parseNfl(res.body) : null; if (d) { S.sc.nfl = { state: "ok", data: d, at: Date.now() }; render(true); } }, function () {});   // NFL scores, refreshed with live scoring
+    if (TTs.standings && S.sc.stand.state === "idle") { S.sc.stand = { state: "loading" }; TTs.standings(cfg).then(function (res) { var d = res && res.ok ? U.scores.parseStand(res.body) : null; S.sc.stand = d ? { state: "ok", data: d } : { state: "error" }; render(true); }, function () { S.sc.stand = { state: "error" }; }); }   // records, once
     TTs.liveScoring(cfg, wk).then(function (res) {
       var b = res && res.ok && res.body && res.body.liveScoring ? res.body : null;
       S.sc.live = b ? { state: "ok", data: { week: wk, body: b }, at: Date.now() } : (S.sc.live.state === "ok" ? Object.assign(S.sc.live, { busy: false }) : { state: "error", why: (res && res.body && (res.body.error || res.body.message)) || ("HTTP " + (res && res.status)) });
@@ -889,7 +891,7 @@
   function scHandle(act, v, el) {
     var c = S.sc, pid = el && el.getAttribute ? el.getAttribute("data-pid") : null;
     if (act === "scopen") { S.tab = "league"; S.lgSub = "scores"; S.profile = null; S.sheet = null; render(); scLoad(false); }
-    else if (act === "scvs") { c.open = c.open === v ? "" : v; render(true); }
+    else if (act === "scmu") { c.mu = v || ""; render(true); }   // batch A: pick a game in the strip
     else if (act === "scbench") { c.bench = !c.bench; render(true); }
     else if (act === "scap") { if (v === "live" || v === "proj") { c.ap = v; render(true); } }
     else if (act === "scretry") scLoad(true);
@@ -1215,7 +1217,7 @@
     } else return;
     if (done) setTimeout(trDraftChanged, 250);
   }
-  appEl.addEventListener("change", function (ev) { var el = ev.target; if (el && S.sc && el.getAttribute && el.getAttribute("data-act") === "scteam") { S.sc.fid = String(el.value || ""); S.sc.open = ""; render(true); return; } if (el && S.mk && mkChanged(el)) return; if (el && S.tr && el.classList && el.classList.contains("trcapin")) trCapTyped(el, true); });
+  appEl.addEventListener("change", function (ev) { var el = ev.target; if (el && S.sc && el.getAttribute && el.getAttribute("data-act") === "scteam") { S.sc.fid = String(el.value || ""); S.sc.mu = ""; render(true); return; } if (el && S.mk && mkChanged(el)) return; if (el && S.tr && el.classList && el.classList.contains("trcapin")) trCapTyped(el, true); });
   appEl.addEventListener("input", function (ev) {
     var el = ev.target;
     if (el && S.tr && el.id === "trnote") { S.tr.d.note = String(el.value || "").slice(0, 2000); return; }                       // Trades v1: the offer's note (no redraw while typing)
