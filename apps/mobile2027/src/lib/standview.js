@@ -122,7 +122,7 @@
     });
     var out = '<div class="card"><div class="lgtw"><table class="lgt"><thead><tr><th class="t">Seed</th><th class="t">Team</th><th class="lgwide">AP%</th><th class="lgwide">W–L</th><th>Playoff %</th></tr></thead><tbody>' + h + "</tbody></table></div>";
     if (W.noReport) out += '<div class="lgnote wn">This standings answer doesn’t list the ties no settled tiebreak decides, so no seeds, tags, cutoff lines, magic numbers or simulated Playoff % are shown for any team. Records and verified clinches and eliminations still show.</div>';
-    else if (W.divisionTies.length) out += '<div class="lgnote wn">' + W.divisionTies.map(function (g) { return g.fids.length + " teams lead " + esc(M.divisions[g.division] || "a division") + " on win % and division win % (" + g.fids.map(function (f) { return nm(M, f); }).join(", ") + ")"; }).join("; ") + ". The rules don’t say how the games between three or more teams settle it, so no seeds, tags, cutoff lines, magic numbers or simulated Playoff % are shown for any team. Records, verified clinches and eliminations, and locked seeds still show.</div>";
+    else if (W.divisionTies.length) out += '<div class="lgnote wn">' + W.divisionTies.map(function (g) { return g.fids.length + " teams lead " + esc(F.divName(M.divisions[g.division]) || "a division") + " on win % and division win % (" + g.fids.map(function (f) { return nm(M, f); }).join(", ") + ")"; }).join("; ") + ". The rules don’t say how the games between three or more teams settle it, so no seeds, tags, cutoff lines, magic numbers or simulated Playoff % are shown for any team. Records, verified clinches and eliminations, and locked seeds still show.</div>";
     else if (W.any) out += '<div class="lgnote wn">' + W.groups.map(function (g) { return g.fids.map(function (x) { return nm(M, x.fid); }).join(" and ") + " are level on " + (TIEWORDS[g.pool] || "every settled tiebreak"); }).join("; ") + ". No settled tiebreak orders them yet, so the seeds that depend on it, and their tags, Playoff % and magic numbers, are not shown until they separate. Records and verified clinches still show.</div>";
     out += '<p class="lgn">Through Week ' + M.through + " of " + M.lastReg + ". " + (M.forecast.fresh ? "Playoff % from the forecast run after Week " + M.forecast.throughWeek + "." : esc(M.forecast.why || "")) + (anyClinch ? "" : " No team has clinched yet, so every tag is a current position.") + "</p>";
     out += tog(S, "rd", "Race details") + (on(S, "rd") ? '<div class="lgxb">' + raceDetails(M) + "</div>" : "") + "</div>";
@@ -135,7 +135,7 @@
     if (!m || m.status !== "ok") return '<div class="ex">Magic numbers are not available (' + esc(m && m.status || "no schedule") + ").</div>";
     d += '<div><b>Division magic numbers</b><div class="lgn">Wins by the leader plus losses by the closest rival that settle the division.</div></div>';
     Object.keys(m.division.byDivision).forEach(function (k) { var x = m.division.byDivision[k]; if (W.fids[x.leader] || W.fids[x.vs]) return;
-      d += '<div class="lgl">' + esc(M.divisions[k] || k) + ": " + nm(M, x.leader) + " <b>" + esc(String(x.magic)) + '</b> <span class="mu">vs ' + nm(M, x.vs) + "</span></div>"; });
+      d += '<div class="lgl">' + esc(F.divName(M.divisions[k]) || k) + ": " + nm(M, x.leader) + " <b>" + esc(String(x.magic)) + '</b> <span class="mu">vs ' + nm(M, x.vs) + "</span></div>"; });
     if (!W.fids[m.wildCard.vs]) {
       d += '<div><b>Wild-card magic numbers</b><div class="lgn">All-Play wins by the wild card plus All-Play losses by ' + nm(M, m.wildCard.vs) + ", the first team out, that keep it ahead.</div></div>";
       m.wildCard.teams.forEach(function (x) { if (!W.fids[x.franchise_id]) d += '<div class="lgl">' + nm(M, x.franchise_id) + " <b>" + esc(String(x.magic)) + "</b></div>"; });
@@ -212,7 +212,7 @@
     Object.keys(M.divisions).sort(function (a, b) { return (b === String(myDiv)) - (a === String(myDiv)) || (a < b ? -1 : 1); }).forEach(function (d) {
       var rows = M.rows.filter(function (r) { return String(r.division) === d; }).sort(function (a, b) { return a.division_rank - b.division_rank; });
       var mineD = myDiv != null && d === String(myDiv);
-      h += '<div class="card bandc"><h2 class="band"><span class="in">' + esc(M.divisions[d]) + "</span>" + (mineD ? '<span class="sctag">Your division</span>' : "") + '</h2><div class="lgtw"><table class="lgt"><thead><tr><th class="t">Team</th><th>W–L</th><th>Div</th><th>GB</th><th>PF</th></tr></thead><tbody>';
+      h += '<div class="card bandc"><h2 class="band"><span class="in">' + esc(F.divName(M.divisions[d])) + "</span>" + (mineD ? '<span class="sctag">Your division</span>' : "") + '</h2><div class="lgtw"><table class="lgt"><thead><tr><th class="t">Team</th><th>W–L</th><th>Div</th><th>GB</th><th>PF</th></tr></thead><tbody>';
       var dtie = (M.withheld.divisionTies || []).filter(function (g) { return g.division === d; })[0];
       rows.forEach(function (r) {
         var rs = r.regular_season, va = r.division_reason && r.division_reason.vs_above, line = "", panel = "";
@@ -330,7 +330,7 @@
     if (!M || M.state !== "ok" || !M.byFid[f]) return sheet("Team", '<div class="ex">This team is not in the standings that loaded.</div>');
     var r = M.byFid[f], rs = r.regular_season, Sf = M.sf.byFranchise[f], L = M.leaders.byFranchise[f], C = M.contrib, held = !!M.withheld.fids[f];
     var tag = held ? "Seed not shown (unresolved tie)" : r.playoff_status === "bye" ? "Bye" : r.playoff_status === "division_winner" ? "Division" : r.playoff_status === "wild_card" ? "Wild card" : "Outside the field";
-    var h = '<div class="ex">' + esc(M.divisions[String(r.division)] || "") + " · " + (r.playoff_seed && !held ? "Seed " + r.playoff_seed + " · " : "") + esc(tag) + " (current position)</div>";
+    var h = '<div class="ex">' + esc(F.divName(M.divisions[String(r.division)]) || "") + " · " + (r.playoff_seed && !held ? "Seed " + r.playoff_seed + " · " : "") + esc(tag) + " (current position)</div>";
     h += '<div class="card"><div class="lgkv"><div class="h">Through Week ' + M.through + '</div><div class="h n">Value</div><div class="h n">Rank</div>' +
       "<div>Total Pts</div><div class=\"n\">" + t1(Sf.scored.pf) + '</div><div class="n">' + esc(String(Sf.scored.pfRank)) + "</div>" +
       '<div>Pts/Wk</div><div class="n">' + t1(Sf.scored.pfPerWeek) + '</div><div class="n"></div>' +

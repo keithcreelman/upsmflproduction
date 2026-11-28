@@ -901,3 +901,5 @@ button.btnrow{cursor:pointer}
 .lgtag{border-radius:999px;border-width:1.5px;padding:1px 8px;color:var(--tx);font-weight:600}
 .chipb{min-height:44px;border:1.5px solid var(--bs)}
 .tbl th,.lgt th,.thead{border-bottom:2px solid var(--bd);font-weight:700}
+.lgtg .lgchev{border-left:0;padding-left:0;margin-left:auto;color:var(--tx)}   /* the same plain chevron as every other fold-out */
+.xt .go,.lsh.sct .chev{font-size:16px}

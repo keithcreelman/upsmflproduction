@@ -164,13 +164,7 @@
   // it off"). Each team's division comes from MFL's league settings (model.divisions). UPS plays a week either inside the divisions (each division's
   // three teams play each other) or division against division (three against three), so the games fall into blocks. ----
   function divOf(S, fid) { var d = S.model && S.model.divisions; return (d && d[fid]) || null; }
-  // MFL keeps the names in capitals ("LEGION OF BOOM"); shown as words ("Legion of Boom"). A name already in mixed case is left as typed.
-  var SMALL = { of: 1, the: 1, a: 1, an: 1, and: 1, "in": 1, on: 1, at: 1, to: 1, vs: 1 };
-  function divName(d) {
-    var n = String((d && d.name) || "").trim();
-    if (n !== n.toUpperCase()) return n;
-    return n.toLowerCase().split(/\s+/).map(function (w, i) { return i && SMALL[w] ? w : w.charAt(0).toUpperCase() + w.slice(1); }).join(" ");
-  }
+  function divName(d) { return F.divName(d && d.name); }   // shared with Standings (format.js)
   // The games as blocks, one per pair of divisions: the viewed team's block first, its division on the left; null when any team's division is unknown.
   function blocks(S, list, fid) {
     if (!list.length || !list.every(function (pr) { return divOf(S, pr[0]) && divOf(S, pr[1]); })) return null;

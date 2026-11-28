@@ -169,6 +169,12 @@ test("Tap a team: Total Pts with a thousands comma, then its schedule: games sti
 
 test("Divisions stay (Keith 2026-11-28 \"Keep divisions\"); a played test league is shown as itself; a failed read says so and never shows the sample", async () => {
   const a = await openStandings(); await a.click({ "data-act": "lgsub", "data-v": "div" }); t.match(text(a.html()), /DOG POUND 4 LIFE/i);
+  // one look with Scores (Keith 2026-11-28 "consistent throughout ... color contrast in scoring but not divisions"): a title band per division,
+  // the viewed team's division first and tagged, names as words
+  const hd = a.html(), bands = [...hd.matchAll(/<div class="card bandc"><h2 class="band"><span class="in">([^<]+)<\/span>/g)].map((m) => m[1]);
+  t.equal(bands.length, 4, "every division card has the title band"); t.ok(bands.every((b) => b !== b.toUpperCase()), "names as words, not capitals: " + bands.join(", "));
+  const mineAt = hd.indexOf('aria-current="true"'), firstBand = hd.indexOf('class="card bandc"'), secondBand = hd.indexOf('class="card bandc"', firstBand + 1);
+  t.ok(mineAt > firstBand && mineAt < secondBand, "the viewed team's division comes first"); t.match(hd, /<span class="sctag">Your division<\/span>/);
   const p = await openStandings({ std: "played" }); t.doesNotMatch(text(p.html()), /Sample:/); t.match(text(p.html()), /through Week 11 of 14 · regular season(?! · sample)/);
   const b = await openStandings({ std: "fail" }); const tb = text(b.html());
   t.match(tb, /Couldn’t read the standings\. Try again\./); t.doesNotMatch(tb, /Sample:/);

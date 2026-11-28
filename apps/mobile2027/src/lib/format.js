@@ -119,5 +119,12 @@
     return COMMON[c] || c;
   }
 
-  return { str: str, money: money, esc: esc, plain: plain, flipName: flipName, posGroup: posGroup, POS_ORDER: POS_ORDER, etStamp: etStamp, etRecorded: etRecorded, etRange: etRange, etKickoff: etKickoff, dateLabel: dateLabel, commonCode: commonCode };
+  // A division name as words: MFL keeps some in capitals ("LEGION OF BOOM" -> "Legion of Boom"); a name already in mixed case is left as typed.
+  var SMALLW = { of: 1, the: 1, a: 1, an: 1, and: 1, "in": 1, on: 1, at: 1, to: 1, vs: 1 };
+  function divName(n) {
+    n = String(n == null ? "" : n).trim();
+    if (!n || n !== n.toUpperCase()) return n;
+    return n.toLowerCase().split(/\s+/).map(function (w, i) { return i && SMALLW[w] ? w : w.charAt(0).toUpperCase() + w.slice(1); }).join(" ");
+  }
+  return { divName: divName, str: str, money: money, esc: esc, plain: plain, flipName: flipName, posGroup: posGroup, POS_ORDER: POS_ORDER, etStamp: etStamp, etRecorded: etRecorded, etRange: etRange, etKickoff: etKickoff, dateLabel: dateLabel, commonCode: commonCode };
 });
