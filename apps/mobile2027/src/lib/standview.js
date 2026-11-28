@@ -167,7 +167,7 @@
     function who(e) { return e ? '<span class="lgps">' + (e.seed > 6 ? "H" + (e.seed - 6) : e.seed) + "</span>" + tn(M, e.franchise_id) : '<span class="mu">To be set</span>'; }
     function game(g) { var y = g && ((g.a && g.a.franchise_id === mine) || (g.b && g.b.franchise_id === mine)); return '<div class="lgpg' + (y ? " lgme" : "") + '"><div>' + who(g.a) + "</div><div>" + who(g.b) + "</div></div>"; }
     function side(title, sd, byes, hk) {
-      return '<div class="card lgpo' + (hk ? " hk" : "") + '"><h2>' + title + '</h2><div class="ex"><b>Byes:</b> ' + byes.map(who).join(" · ") + "</div>" +
+      return '<div class="card lgpo bandc' + (hk ? " hk" : "") + '"><h2 class="band">' + title + '</h2><div class="ex"><b>Byes:</b> ' + byes.map(who).join(" · ") + "</div>" +
         '<div class="lgprd">Round 1 · Week 15</div>' + sd.r1.map(game).join("") +
         '<div class="lgprd">Round 2 · Week 16</div><div class="ex">The ' + (hk ? "H1" : "1") + " seed plays the lowest seed left; the " + (hk ? "H2" : "2") + " seed plays the other winner.</div>" +
         '<div class="lgprd">' + (hk ? "Hawk Tuah Bowl" : "Championship") + ' · Week 17</div><div class="ex">The Round 2 winners.</div></div>';
@@ -207,9 +207,12 @@
   }
   function divisions(S, M) {
     var h = "", anyLine = false;
-    Object.keys(M.divisions).sort().forEach(function (d) {
+    // the viewed team's division first, as Scores puts it first and on the left (Keith 2026-11-28: "so you can see how your division is doing")
+    var myDiv = (M.rows.filter(function (r) { return r.franchise_id === S.teamId; })[0] || {}).division;
+    Object.keys(M.divisions).sort(function (a, b) { return (b === String(myDiv)) - (a === String(myDiv)) || (a < b ? -1 : 1); }).forEach(function (d) {
       var rows = M.rows.filter(function (r) { return String(r.division) === d; }).sort(function (a, b) { return a.division_rank - b.division_rank; });
-      h += '<div class="card"><h2>' + esc(M.divisions[d]) + '</h2><div class="lgtw"><table class="lgt"><thead><tr><th class="t">Team</th><th>W–L</th><th>Div</th><th>GB</th><th>PF</th></tr></thead><tbody>';
+      var mineD = myDiv != null && d === String(myDiv);
+      h += '<div class="card bandc"><h2 class="band"><span class="in">' + esc(M.divisions[d]) + "</span>" + (mineD ? '<span class="sctag">Your division</span>' : "") + '</h2><div class="lgtw"><table class="lgt"><thead><tr><th class="t">Team</th><th>W–L</th><th>Div</th><th>GB</th><th>PF</th></tr></thead><tbody>';
       var dtie = (M.withheld.divisionTies || []).filter(function (g) { return g.division === d; })[0];
       rows.forEach(function (r) {
         var rs = r.regular_season, va = r.division_reason && r.division_reason.vs_above, line = "", panel = "";

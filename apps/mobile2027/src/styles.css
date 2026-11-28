@@ -870,3 +870,34 @@ button.btnrow{cursor:pointer}
 .scbh .sctag{border-color:currentColor;color:inherit;background:transparent}
 .scbh .sctag.dv{background:var(--on);border-color:var(--on);color:var(--ac)}
 .scgcap{display:flex;align-items:center;gap:8px;margin:2px 0 6px}
+
+/* ---- One look across the app (Keith 2026-11-28: "do a review of the site and ensure [it's] consistent throughout ... we have color contrast in
+   scoring but not divisions"). Four shared patterns, measured in every skin:
+   1. A boxed group has a 2px outline in the text color and a solid title band in inverse colors: Scores' All matchups blocks, Standings' division
+      cards and playoff brackets, Performance's position groups. (Accent band: a division block in Scores. Red band: the Hawk Tuah Bowl.)
+   2. A group inside a card is a shaded sub-header with a 2px rule in the text color: Roster's position groups, Contracts' year groups.
+   3. A fold-out is one filled button with a chevron: Race details, Head-to-head, Weekly points, Rules and totals, Bench.
+   4. Tags are pills; filter chips are 44px tall; table headers sit on a 2px rule. ---- */
+.card.bandc{border:2px solid var(--tx);padding-top:0;overflow:hidden}
+.card.bandc>h2.band{display:flex;align-items:center;gap:8px;min-height:44px;margin:0 -12px 8px;padding:6px 12px;background:var(--tx);color:var(--sf);font-size:14px;font-weight:700;letter-spacing:0;text-transform:none}
+.card.bandc>h2.band .in{flex:1;min-width:0}
+.card.bandc>h2.band .sctag{border-color:currentColor;color:inherit;background:transparent}
+.card.lgpo.hk.bandc{border-color:var(--cr)}
+.card.lgpo.hk.bandc>h2.band{background:var(--cr);color:var(--on)}
+/* Performance: the position band joined to its card */
+.gh2{min-height:44px;border:2px solid var(--tx);border-bottom:0;border-radius:12px 12px 0 0;background:var(--tx);color:var(--sf);font-weight:700;font-size:14px;padding:4px 12px}
+.gh2 span:last-child{color:inherit;font-weight:600;font-size:13px}
+.gh2 + .card{border:2px solid var(--tx);border-top:0;border-radius:0 0 12px 12px;margin-top:-8px}
+.gh2.xth{border-bottom:2px solid var(--tx);border-radius:12px}
+/* sub-headers inside a card */
+.lps,.gh3{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:36px;margin:0 -12px;padding:4px 12px;background:var(--bg);border-top:2px solid var(--tx);border-bottom:1px solid var(--bd);font-size:13px;font-weight:700;letter-spacing:0;text-transform:none;color:var(--tx)}
+[data-skin="dark"] .lps,[data-skin="hc"] .lps,[data-skin="dark"] .gh3,[data-skin="hc"] .gh3{background:var(--s2)}
+.gh3 span:last-child{color:var(--tx);font-weight:600}
+/* fold-outs */
+.xt,.lgtg,.lsh.sct{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;margin-top:8px;padding:0 12px;background:var(--s2);border:1px solid var(--bd);border-radius:10px;color:var(--tx);font-size:14px;font-weight:700;text-align:left}
+.lgtg.sm{font-size:14px;font-weight:700;margin-top:8px;border-top:1px solid var(--bd)}
+.xt .go,.lgtg .go,.lsh.sct .chev{margin-left:auto;color:var(--tx);font-size:13px;font-weight:600}
+/* tags, chips, table headers */
+.lgtag{border-radius:999px;border-width:1.5px;padding:1px 8px;color:var(--tx);font-weight:600}
+.chipb{min-height:44px;border:1.5px solid var(--bs)}
+.tbl th,.lgt th,.thead{border-bottom:2px solid var(--bd);font-weight:700}
