@@ -636,7 +636,7 @@ button.btnrow{cursor:pointer}
 .scs{flex:1;min-width:0;display:flex;align-items:center;gap:6px;font-size:13px}
 .scs.r{text-align:right}.scs.r .in{text-align:right}
 .scs .plk,.scr .plk{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
-.scs small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scs small{white-space:normal;overflow-wrap:anywhere}
 .scp{flex:none;font-variant-numeric:tabular-nums;font-size:14px;min-width:34px}
 .scs.l .scp{text-align:right}
 .scs.on .scp,.scr.on .scn b{color:var(--ok)}
