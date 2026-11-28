@@ -110,8 +110,8 @@ function boot(opts = {}) {
   ctx.matchMedia = () => ({ matches: false, addEventListener() {} });
   ctx.addEventListener = () => {};
   vm.runInContext(INJURY_PURE, ctx);
-  for (const f of ["config.js", "lib/format.js", "lib/contract.js", "lib/reviewed_names.js", "lib/adjust.js", "lib/model.js", "lib/roster.js", "lib/planner.js", "lib/coverage.js", "lib/data.js", "lib/recorded.js", "lib/photo.js", "lib/sample.js", "lib/clubhist.js", "lib/ranks.js", "lib/complete.js", "lib/boxlog.js", "lib/statranks.js", "lib/tabviews.js", "lib/breakdown.js", "lib/views.js", "lib/submit.js", "lib/tradeimpact.js", "lib/trades.js", "lib/market.js", "shared/live_scoring.pure.js", "lib/scores.js", "app.js"]) {
-    vm.runInContext(f === "shared/live_scoring.pure.js" ? LIVE_PURE : read(f), ctx, { filename: f });
+  for (const f of ["config.js", "lib/format.js", "lib/contract.js", "lib/reviewed_names.js", "lib/adjust.js", "lib/model.js", "lib/roster.js", "lib/planner.js", "lib/coverage.js", "lib/data.js", "lib/recorded.js", "lib/photo.js", "lib/sample.js", "lib/clubhist.js", "lib/ranks.js", "lib/complete.js", "lib/boxlog.js", "lib/statranks.js", "lib/tabviews.js", "lib/breakdown.js", "lib/standings.js", "lib/standview.js", "lib/views.js", "lib/submit.js", "lib/tradeimpact.js", "lib/trades.js", "lib/market.js", "shared/live_scoring.pure.js", "lib/scores.js", "shared/standings_race.js", "shared/standings_clinch.js", "shared/odds_display.js", "lib/standings_sample.js", "app.js"]) {
+    vm.runInContext(f === "shared/live_scoring.pure.js" ? LIVE_PURE : f.startsWith("shared/") ? fs.readFileSync(path.join(HERE, "fixtures/mobile2027", f), "utf8") : read(f), ctx, { filename: f });
     if (f === "config.js") Object.assign(ctx.UPS2027_CONFIG, { data: "live", leagueId: "25625", workerBase: "https://ups-test.keith-creelman.workers.dev" });
   }
   const el = (attrs, value) => ({ value, classList: { contains: (c) => attrs.class === c }, getAttribute: (k) => (k in attrs ? attrs[k] : null) });
@@ -148,10 +148,10 @@ test("Home: a Live scoring card for the signed-in team, every opponent, the scor
   t.equal(a.W.posts.length, 0);
 });
 
-test("Open scores: League › Scores (Trades beside it); the team's games, All matchups, the matchup header with the win bar, slot-by-slot rows (batch A)", async () => {
+test("Open scores: League › Scores (Standings beside it); the team's games, All matchups, the matchup header with the win bar, slot-by-slot rows (batch A)", async () => {
   const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "home" }); await tick(40); await a.click({ "data-act": "scopen" }); await tick(40);
   const h = a.html(), tx = text(h);
-  t.match(h, /data-act="lgsub" data-v="scores" aria-selected="true">Scores<\/button><button role="tab" data-act="lgsub" data-v="trades" aria-selected="false">Trades</);
+  t.match(h, /data-act="lgtab" data-v="scores" aria-selected="true">Scores<\/button><button role="tab" data-act="lgtab" data-v="standings" aria-selected="false">Standings<\/button><\/div>/, "League = Scores | Standings (Keith 2026-11-28: Trades moved to Team)");
   t.match(h, /data-act="nav" data-v="league" aria-current="page"/, "the League tab is lit");
   // the team's own games as a fixed row (no sideways strip, Keith 11-28), the first one open; All matchups for the rest
   t.doesNotMatch(h, /scstrip|scchip/, "no scrolling strip");
@@ -203,11 +203,16 @@ test("Refresh: every 30 s while a game is live and the screen is up; none on Tea
   t.match(text(b.html()), /vs Gride 40\.5–20\.0 Won/, "final words");
 });
 
-test("Trades stay one tap away in League; Scores errors say so with Try again", async () => {
+test("Trades live in Team (Keith 2026-11-28), not League; Scores errors say so with Try again", async () => {
   const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "league" }); await tick(30);
-  await a.click({ "data-act": "lgsub", "data-v": "trades" }); await tick(30);
-  t.match(a.html(), /data-act="lgsub" data-v="trades" aria-selected="true"/); t.doesNotMatch(text(a.html()), /All-Play/, "Trades, not Scores");
-  t.ok(a.calls.some((c) => /trade/i.test(c.path)), "the trades read starts when Trades is opened");
+  t.doesNotMatch(a.html(), /data-v="trades"/, "no Trades tab in League");
+  await a.click({ "data-act": "nav", "data-v": "team" }); await tick(30);
+  t.match(a.html(), /data-act="sub" data-v="contracts" aria-selected="false">Contracts<\/button><button role="tab" data-act="sub" data-v="trades" aria-selected="false">Trades<\/button>/, "Team › Trades takes the 4th tab (Cap & picks was an empty placeholder)");
+  t.doesNotMatch(a.html(), /Cap &amp; picks|Cap & picks/);
+  const n = a.calls.filter((c) => /trade/i.test(c.path)).length;
+  await a.click({ "data-act": "sub", "data-v": "trades" }); await tick(30);
+  t.match(a.html(), /data-act="sub" data-v="trades" aria-selected="true"/); t.match(a.html(), /<h1>Team<\/h1>/, "under Team's own heading");
+  t.ok(a.calls.filter((c) => /trade/i.test(c.path)).length > n, "the trades read starts when Team › Trades is opened");
   const b = await boot2({ live: { error: "nope" } }); await b.click({ "data-act": "nav", "data-v": "league" }); await tick(40);
   t.match(text(b.html()), /Couldn’t read live scoring\./); t.match(b.html(), /data-act="scretry"/);
 });

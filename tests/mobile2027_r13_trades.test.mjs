@@ -30,7 +30,7 @@ async function fresh(me) {
   const L = D.createLoader(CFG, RC.createFetch(BUNDLE));
   const core = await L.loadCore();
   const model = M.build(core.roster.data, core.league.data, core.weekly.data, core.week, 2026);
-  const S = { model, load: { core: "ok", coreNotes: [] }, penalty: { state: "idle" }, ns: { state: "idle" }, teamId: me, tab: "league", sub: "roster", view: "lineup", open: {}, flags: {}, profile: null, sheet: null,
+  const S = { model, load: { core: "ok", coreNotes: [] }, penalty: { state: "idle" }, ns: { state: "idle" }, teamId: me, tab: "team", sub: "trades", view: "lineup", open: {}, flags: {}, profile: null, sheet: null,
     skin: "system", vib: "1", build: "test", requestLog: [], wk: null, live: null, pf: { s: "pos", open: {}, res: {}, q: "", pos: "all", xt: false, xpos: "all", note: null },
     ct: { f: "all", l: "all", s: "exp", y: 0, d: 1, open: {}, hist: {}, bd: false, cat: {}, ns: false }, requestSummary: { requests: 0, ok: 0, failed: 0, refused: 0, nonGet: 0 }, sample: { on: false },
     plans: {}, planPick: null, planFor: null, submitMode: true, me: { signedIn: true, fid: me }, submit: null, leave: null, intel: { status: null, mu: {}, wk: {}, scores: {}, sched: {}, players: null, cal: null, proj: {}, reread: {} } };
@@ -176,7 +176,7 @@ test("one list + Propose (Keith 2026-11-26): every pending trade opens its Revie
   S.tr.offers = { state: "ok", inc: [{ trade_id: "501", from_franchise_id: "0002", to_franchise_id: "0006", will_give_up: a + ",BB_2000", will_receive: b[0], message: "fair?" }],
     out: [{ trade_id: "502", from_franchise_id: "0006", to_franchise_id: "0003", will_give_up: b[1], will_receive: "FP_0003_2027_1" }] };
   const h = V.app(S), tx = text(h);
-  t.match(h, /data-act="trpropose">Propose trade/); t.doesNotMatch(h, /role="tab"/, "no Offers / New offer tabs");
+  t.match(h, /data-act="trpropose">Propose trade/); t.doesNotMatch(h, /role="tab"[^>]*data-act="tr/, "no Offers / New offer tabs (the only tabs are Team's)"); t.match(h, /data-act="sub" data-v="trades" aria-selected="true">Trades</, "Team › Trades (Keith 2026-11-28)");
   t.match(h, /data-act="trreview" data-v="501"/); t.match(h, /data-act="trreview" data-v="502"/);
   t.match(tx, /Get .*\$2K cap/); t.match(tx, /2027 R1 \(/); t.match(tx, /To you · 1/); t.match(tx, /You sent · 1/);
   S.tr.view = "review"; S.tr.rv = { tid: "501", offer: S.tr.offers.inc[0], state: "loading" };
@@ -224,15 +224,15 @@ test("results: confirmed only from MFL's answer afterwards (the offer list, and 
   t.match(tx, /Offer NOT sent Nothing was sent to MFL\. Why: Trades are locked by the commissioner\./); t.doesNotMatch(tx, /His game has started/);
 });
 
-test("the Preview build: League stays a placeholder and carries no trade code; the Test build adds lib/trades.js, which has no network code", async () => {
+test("the Preview build: no Trades tab and no trade code (League is Standings); the Test build adds lib/trades.js, which has no network code", async () => {
   const S = await fresh("0006"); S.tradesUi = null; S.tr = null; S.submitMode = false;
-  t.doesNotMatch(V.app(S), /data-act="tr/); t.match(text(V.app(S)), /Standings, scores and schedule/);
+  S.sub = "roster"; t.doesNotMatch(V.app(S), /data-act="tr|>Trades</); S.tab = "league"; t.doesNotMatch(V.app(S), /data-act="tr/); t.match(V.app(S), /<h1>Standings<\/h1>/, "the Preview build's League is #1503's Standings");
   const pv = tmp(), tt = tmp();
   const p = B.build(pv, SRC, git, FIXSH, FIXLOCK, { dev: true }), q = B.build(tt, SRC, git, FIXSH, FIXLOCK, { dev: true, target: "test" });
   t.ok(p.ok, JSON.stringify(p.problems)); t.ok(q.ok, JSON.stringify(q.problems));
   t.ok(!fs.existsSync(path.join(pv, "lib/trades.js")) && !fs.existsSync(path.join(pv, "lib/submit.js")), "no trade or write file in the Preview build");
   t.ok(fs.existsSync(path.join(tt, "lib/trades.js")));
-  t.match(fs.readFileSync(path.join(tt, "index.html"), "utf8"), /<script src="lib\/submit\.js"><\/script>\n<script src="lib\/tradeimpact\.js"><\/script>\n<script src="lib\/trades\.js"><\/script>\n<script src="lib\/market\.js"><\/script>\n<script src="lib\/scores\.js"><\/script>\n<script src="app\.js"><\/script>/);
+  t.match(fs.readFileSync(path.join(tt, "index.html"), "utf8"), /<script src="lib\/submit\.js"><\/script>\n<script src="lib\/tradeimpact\.js"><\/script>\n<script src="lib\/trades\.js"><\/script>\n<script src="lib\/market\.js"><\/script>\n<script src="lib\/scores\.js"><\/script>\n<script src="lib\/standings_sample\.js"><\/script>\n<script src="app\.js"><\/script>/);
   t.deepEqual(B.scanWriteCode("lib/trades.js", TRADES, B.TEST_CSP), [], "the Preview scan: no network or write code");
   // a fetch slipped into trades.js stops the test build
   const src = tmp();
