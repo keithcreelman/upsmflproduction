@@ -12,11 +12,12 @@
     req ? require("./roster.js") : root.UPS2027.roster,
     req ? require("./tabviews.js") : root.UPS2027.tabviews,
     req ? require("./coverage.js") : root.UPS2027.coverage,
-    req ? require("./planner.js") : root.UPS2027.planner
+    req ? require("./planner.js") : root.UPS2027.planner,
+    req ? require("./standview.js") : root.UPS2027.standview
   );
   if (typeof module === "object" && module.exports) module.exports = api;
   else { root.UPS2027 = root.UPS2027 || {}; root.UPS2027.views = api; }
-})(typeof self !== "undefined" ? self : this, function (F, C, M, P, SM, R, TV, COV, PL) {
+})(typeof self !== "undefined" ? self : this, function (F, C, M, P, SM, R, TV, COV, PL, SV) {
   "use strict";
 
   var esc = F.esc, money = F.money, commonCode = F.commonCode;
@@ -46,8 +47,9 @@
 
   // R8: the heading and the freshness line are the first thing INSIDE the scrolling area (#scroll), so they scroll away; the Team tabs that follow
   // them stick to its top (.tabs.stk), and the marker above it stays one line.
-  function header(title, asof) {
-    return '<div class="hdw"><div class="hd"><h1>' + esc(title) + '</h1><button class="ib" data-act="about" aria-label="About this preview and display settings">ⓘ</button></div>' + (asof ? '<div class="asof">' + asof + "</div>" : "") + "</div>";
+  // `help` (Standings): the heading's ⓘ opens that screen's Help, which links on to About
+  function header(title, asof, help) {
+    return '<div class="hdw"><div class="hd"><h1>' + esc(title) + "</h1>" + (help ? '<button class="ib" data-act="help" aria-label="Help: what these mean, and About this preview">ⓘ</button>' : '<button class="ib" data-act="about" aria-label="About this preview and display settings">ⓘ</button>') + "</div>" + (asof ? '<div class="asof">' + asof + "</div>" : "") + "</div>";
   }
 
   function asOfLine(S) {
@@ -623,9 +625,10 @@
     return '<div class="card"><h2>' + esc(name) + "</h2><p class=\"m0\">" + esc(text) + "</p></div>";
   }
 
-  function teamScreen(S) {
+  function teamScreen(S, TRUI) {
     var body;
-    var tabs = '<div class="tabs tabs4 stk" role="tablist">' + [["roster", "Roster"], ["performance", "Performance"], ["contracts", "Contracts"], ["cap", "Cap & picks"]].map(function (o) {
+    // Keith 2026-11-28 ("Trades should be in Team ... it shouldn't be in League"): in the Test target, Trades takes the 4th tab, where Cap & picks is still an empty placeholder
+    var tabs = '<div class="tabs tabs4 stk" role="tablist">' + [["roster", "Roster"], ["performance", "Performance"], ["contracts", "Contracts"], TRUI ? ["trades", "Trades"] : ["cap", "Cap & picks"]].map(function (o) {
       return '<button role="tab" data-act="sub" data-v="' + o[0] + '" aria-selected="' + (S.sub === o[0]) + '">' + esc(o[1]) + "</button>";
     }).join("") + "</div>";
     if (S.load.core === "loading") body = '<div class="card rows" aria-busy="true">' + skeletonRows(7) + '</div><div class="mu ctr sm">Loading the league…</div>';
@@ -633,12 +636,25 @@
     else if ((S.sub === "contracts" || S.sub === "performance") && !R.lineupCoherence(S, team(S)).ok) body = teamPicker(team(S)) + countsLine(team(S), S.model.limits) + dataUnavailableCard(S, team(S), R.lineupCoherence(S, team(S)));
     else if (S.sub === "contracts") body = teamPicker(team(S)) + countsLine(team(S), S.model.limits) + TV.contractsBody(S);
     else if (S.sub === "performance") body = teamPicker(team(S)) + countsLine(team(S), S.model.limits) + TV.performanceBody(S);
+    else if (S.sub === "trades" && TRUI) return TRUI.screen(S, { header: function () { return ""; }, scroller: function (top, inner) { return scroller(header("Team", asOfLine(S)) + tabs, inner); } });
     else if (S.sub === "cap") body = later("Cap & picks", "Not in this preview. Cap space is left out on purpose until it can be checked against the Front Office number.");
     else body = rosterBody(S);
     return scroller(header("Team", asOfLine(S)) + tabs, body);
   }
   // R8: one scrolling area (#scroll) holds the heading, the sticky tabs and the screen body (#screen), so the heading scrolls away under the marker.
   function scroller(top, body) { return '<div id="scroll" class="scroll">' + top + '<div id="screen">' + body + "</div></div>"; }
+
+  // League › Standings (#1503): Race, Divisions and Scoring (lib/standview.js draws them from the model in S.lgd.model)
+  function leagueScreen(S) {
+    if (S.load.core === "error" || (!S.model && S.load.core !== "loading")) return placeholderScreen("league");
+    return scroller(header("Standings", SV.asOf(S), true) + SV.tabs(S), SV.body(S));
+  }
+
+  function leagueStandings(S, top) {
+    if (S.load.core === "error" || (!S.model && S.load.core !== "loading")) return placeholderScreen("league");
+    var smp = S.lgd && S.lgd.sample, note = smp && S.lgd.model ? '<div class="card lgsample" role="note"><b>Sample: real UPS standings, ' + esc(smp.label) + '</b><div class="ex">Through Week ' + esc(String(smp.through)) + ". The test league has no results yet, so this saved copy stands in. It never updates.</div></div>" : "";
+    return scroller(top(SV.asOf(S) + (note ? " · sample" : ""), true) + SV.tabs(S).replace('class="tabs stk"', 'class="tabs lgsubt"'), note + SV.body(S));
+  }
 
   function placeholderScreen(id) {
     var name = NAVS.filter(function (n) { return n[0] === id; })[0][1];
@@ -945,19 +961,20 @@
 
   function app(S) {
     var on = sampleOn(S);
-    var TRUI = S.tradesUi && S.tr ? S.tradesUi : null;   // Trades v1: Test target only (lib/trades.js); the Preview build has no such module
+    var TRUI = S.tradesUi && S.tr ? S.tradesUi : null;   // Trades v1: Test target only (lib/trades.js); Keith 2026-11-28: it lives in Team (Team › Trades), not League
     var MKUI = S.marketUi && S.mk ? S.marketUi : null;   // Market R14: Test target only (lib/market.js)
-    // Scores R15 (Keith 2026-11-28): Home's Live scoring card, and League = Scores | Trades (Test target only, lib/scores.js)
+    // Scores R15 (Keith 2026-11-28): Home's Live scoring card, and League = Scores | Standings (Test target only, lib/scores.js; Standings is #1503's lib/standview.js)
     var SCUI = S.scoresUi && S.sc ? S.scoresUi : null;
     var hh = { header: header, scroller: scroller, injuryChip: R.injuryChip, assignSlots: R.assignSlots };
-    var lgTabs = function (title, asof) {
-      return header("League", asof) + '<div class="tabs stk" role="tablist">' + [["scores", "Scores"], ["trades", "Trades"]].map(function (t) {
-        return '<button role="tab" data-act="lgsub" data-v="' + t[0] + '" aria-selected="' + ((S.lgSub || "scores") === t[0]) + '">' + t[1] + "</button>";
+    var lgCur = S.lgSub === "standings" && SV ? "standings" : "scores";
+    var lgTop = function (asof, help) {
+      return header("League", asof, help) + '<div class="tabs stk" role="tablist" aria-label="League">' + [["scores", "Scores"]].concat(SV ? [["standings", "Standings"]] : []).map(function (t) {
+        return '<button role="tab" data-act="lgtab" data-v="' + t[0] + '" aria-selected="' + (lgCur === t[0]) + '">' + t[1] + "</button>";
       }).join("") + "</div>";
     };
-    var lh = { header: lgTabs, scroller: scroller, injuryChip: R.injuryChip, assignSlots: R.assignSlots };
-    var league = SCUI ? ((S.lgSub || "scores") === "trades" && TRUI ? TRUI.screen(S, lh) : SCUI.screen(S, lh)) : TRUI ? TRUI.screen(S, { header: header, scroller: scroller }) : null;
-    var screen = on ? sampleScreen() : S.tab === "team" ? teamScreen(S) : S.tab === "home" && SCUI ? SCUI.home(S, hh) : S.tab === "league" && league ? league : S.tab === "market" && MKUI ? MKUI.screen(S, { header: header, scroller: scroller }) : placeholderScreen(S.tab);
+    var lh = { header: function (title, asof) { return lgTop(asof, false); }, scroller: scroller, injuryChip: R.injuryChip, assignSlots: R.assignSlots };
+    var league = !SCUI ? (SV ? leagueScreen(S) : null) : lgCur === "standings" ? leagueStandings(S, lgTop) : SCUI.screen(S, lh);
+    var screen = on ? sampleScreen() : S.tab === "team" ? teamScreen(S, TRUI) : S.tab === "home" && SCUI ? SCUI.home(S, hh) : S.tab === "league" && league ? league : S.tab === "market" && MKUI ? MKUI.screen(S, { header: header, scroller: scroller }) : placeholderScreen(S.tab);
     var layer = "";
     if (!on && S.sheet === "move" && S.model && S.move) layer = moveSheet(S);
     else if (!on && S.sheet === "result" && S.model && S.submit && S.submit.okTitle) layer = resultSheet(S);
@@ -966,6 +983,9 @@
     else if (!on && SCUI && /^sc/.test(S.sheet || "")) layer = SCUI.layer(S, hh);   // Scores R15: a player's stat lines
     else if (S.sheet === "about") layer = aboutSheet(S);
     else if (!on && S.profile && S.model) layer = profile(S);
+    else if (!on && S.tab === "league" && SV && S.sheet === "lteam") layer = SV.teamSheet(S);
+    else if (!on && S.tab === "league" && SV && S.sheet === "lbrk") layer = SV.brkSheet(S);
+    else if (!on && S.tab === "league" && SV && S.sheet === "help") layer = SV.helpSheet(S);
     else if (!on && S.sheet === "teams" && S.model) layer = teamSheet(S);
     else if (!on && S.sheet === "weeks" && S.model) layer = weekSheet(S);
     else if (!on && S.sheet === "help" && S.model) layer = helpSheet(S);

@@ -51,7 +51,11 @@
     plans: {}, planPick: null, planFor: null, submitMode: !!(U.submit && cfg.data === "live"), me: null, submit: null, leave: null, // R13 F3: the Test target's lineup submit (lib/submit.js), the signed-in team, the last submit, a held navigation // R12: Lineup planner plans by team ({ week, base, draft }), in this page's memory only: never stored, never sent; the slot whose choices are open
     profile: null, sheet: null, skin: pref("skin", "system"), vib: pref("vib", "1"), build: cfg.build,
     requestLog: loader.log, requestSummary: loader.summary(), recorded: recordedInfo, // recorded: null in live mode, else { at, label } for the marker, Help and About
-    sample: U.sample.create() // Sample mode: client-only, labeled, off at every start (it is never stored)
+    sample: U.sample.create(), // Sample mode: client-only, labeled, off at every start (it is never stored)
+    // League › Standings (#1503): what is on screen (sub-tab, Season | Week, the Season view, the week, which rows are open, the team of an open detail,
+    // the breakdown view) and its reads + model (S.lgd: the standings and the league schedule by holder, the model built from them, weeks re-read once)
+    lg: { sub: "race", per: "season", cset: "pts", wk: null, open: {}, team: null, brk: "pos" },
+    lgd: { st: null, fs: null, model: null, sig: "", reread: {} }
   };
   // Trades v1 (Keith 2026-11-26 "go trades v1"): League › Trades, Test target only (lib/trades.js draws it, lib/submit.js sends it)
   S.tradesUi = S.submitMode && U.trades ? U.trades : null;
@@ -108,6 +112,9 @@
     if (again) { var f = appEl.querySelector(again); if (f && f.focus) f.focus({ preventScroll: true }); }
     if (typing && !sheet2) restoreCaret(typing);
     if (S.rev) revealAgain();
+    // Standings › Week: the selected week's chip is brought into view in its sideways strip (Week 10 is off-screen at 320 px otherwise)
+    var lwk = appEl.querySelector(".lgwkc [aria-pressed=\"true\"]");
+    if (lwk && lwk.parentNode && lwk.parentNode.scrollWidth > lwk.parentNode.clientWidth) lwk.parentNode.scrollLeft = Math.max(0, lwk.offsetLeft - lwk.parentNode.clientWidth / 2);
     Array.prototype.forEach.call(appEl.querySelectorAll("img[data-chain]"), function (img) {
       var urls = []; try { urls = JSON.parse(img.getAttribute("data-chain")) || []; } catch (e) { urls = []; }
       U.photo.attach(img, urls, function (src) { S.photoSource = S.photoSource || {}; S.photoSource[img.getAttribute("data-chain")] = src; }, known);
@@ -269,6 +276,7 @@
       S.model = U.model.build(rw, r.league.state === "ok" ? r.league.data : null, r.weekly.state === "ok" ? r.weekly.data : null, r.week, parseInt(cfg.season, 10));
       S.load = { core: notes.length ? "partial" : "ok", coreNotes: notes, error: "" };
       S.intel = { status: null, mu: {}, wk: {}, scores: {}, sched: {}, players: null, cal: null, reread: {} }; S.wk = null; S.ns = { state: "idle" }; S.live = null;
+      S.lgd = { st: null, fs: null, model: null, sig: "", reread: {} };
       if (r.week && r.weekly.state === "ok") S.intel.wk[r.week] = { state: "ok", data: r.weekly.data, at: Date.now() };
       if (S.submitMode && !S.me) checkMe();
       var h = hashState();
@@ -281,6 +289,7 @@
       if (ids.indexOf(S.teamId) < 0) S.teamId = ids[0];
       if (h.p) openProfile(h.p, true); else render();
       ensureIntel();
+      ensureLeague();
     });
   }
 
@@ -451,6 +460,68 @@
     });
   }
 
+  // ---- League › Standings (#1503) ----
+  // Reads, each asked once and reused (switching Race, Divisions, Scoring, Season | Week, weeks or teams asks nothing): the standings (kept 10 minutes),
+  // the league's schedule (6 hours), then that season's weekly lineups and scores, Weeks 1..through (the same per-week reads Team › Roster uses, S.intel.wk,
+  // kept an hour). Corrections: the standings answer carries every team's weekly score, so it is the change detector. When a completed week's lineups no
+  // longer add up to it, that week alone is read again, once per detected change; a week that still disagrees is shown as not reconciled, never forced.
+  // The forecast and the frozen position list exist only in the recorded preview (recorded_standings.js); live mode shows "—" and no contributions.
+  function leagueStatic() { var R = cfg.data === "recorded" ? window.UPS2027_RECORDED : null; return R && R.static ? R.static : null; }
+  function ensureLeague(force) {
+    if (S.sample.on || !S.model || S.tab !== "league" || !U.standings || (S.sc && S.lgSub !== "standings")) return;   // with Scores beside it, read only when Standings is open
+    var L = S.lgd;
+    if (!L.st || (force && L.st.state === "error")) intelRead(L, "st", function (f) { return loader.loadStandings(f); }, !!force, function () { buildLeague(); ensureLeague(false); });
+    if (!L.fs || (force && L.fs.state === "error")) intelRead(L, "fs", function (f) { return loader.loadFantasySchedule(f); }, !!force, function () { buildLeague(); });
+    var thr = L.st && L.st.state === "ok" && L.st.data.regular_season ? Number(L.st.data.regular_season.through_week) : 0;
+    for (var w = 1; w <= thr; w++) (function (wk) {
+      var rec = S.intel.wk[wk];
+      if (rec && !(force && rec.state === "error")) return;
+      intelRead(S.intel.wk, wk, function (f) { return loader.loadWeekly(wk, f); }, !!(force && rec), function () { buildLeague(); });
+    })(w);
+    if (S.sheet === "lbrk") ensurePlayers(false);
+  }
+  // The Test target's sample (lib/standings_sample.js): only after the test league ANSWERED with no scored game; a failed read shows Try again, never the sample
+  function leagueSample(stData) {
+    var smp = cfg.mode === "test" && window.UPS2027 && window.UPS2027.standingsSample;
+    if (!smp || !smp.standings || !stData) return null;
+    var played = (Array.isArray(stData.weekly) ? stData.weekly : []).some(function (g) { return Math.abs(Number(g && g.ts) || 0) > 0.001; });
+    return played ? null : smp;
+  }
+  // MFL's schedule export reduced as data.loadFantasySchedule reduces it ({ byWeek, raw })
+  function fantasySchedule(raw) {
+    var ws = raw && raw.schedule && raw.schedule.weeklySchedule; ws = Array.isArray(ws) ? ws : ws ? [ws] : [];
+    var byWeek = {};
+    ws.forEach(function (e) { var w = parseInt(e && e.week, 10); if (!(w >= 1)) return; var ms = Array.isArray(e.matchup) ? e.matchup : e.matchup ? [e.matchup] : [];
+      byWeek[w] = ms.map(function (m) { var f = m && Array.isArray(m.franchise) ? m.franchise : []; return f.length === 2 ? [String(f[0].id), String(f[1].id)] : null; }).filter(Boolean); });
+    return { byWeek: byWeek, raw: raw };
+  }
+  function buildLeague() {
+    var L = S.lgd;
+    if (!L.st || L.st.state === "loading" || !L.fs || L.fs.state === "loading") return;
+    if (L.st.state !== "ok") { L.model = null; render(true); return; }
+    var thr = Number(L.st.data.regular_season && L.st.data.regular_season.through_week) || 0, weeks = {}, wstate = "ok", sig = [L.st.at, L.fs.at];
+    for (var w = 1; w <= thr; w++) { var r = S.intel.wk[w]; if (!r || r.state === "loading") { wstate = wstate === "error" ? "error" : "loading"; } else if (r.state !== "ok") wstate = "error"; else weeks[w] = r.data; sig.push(r ? r.state + r.at : "-"); }
+    var key = sig.join("|"); if (key === L.sig && L.model) return; L.sig = key;
+    var st = leagueStatic(), smp = leagueSample(L.st.data);
+    L.sample = smp ? { label: smp.label, through: smp.through } : null;
+    if (smp) {   // Keith 2026-11-28 "Yes": the test league has no results, so the labeled saved copy of the real standings stands in (no weekly lineups: no contributions)
+      L.model = U.standings.build({ standings: smp.standings, schedule: fantasySchedule(smp.scheduleRaw), weeks: null, weeksState: "error", positions: null, forecast: null, season: parseInt(cfg.season, 10),
+        mods: { race: window.UPS_STANDINGS_RACE, clinch: window.UPS_STANDINGS_CLINCH, odds: window.UPS_ODDS_DISPLAY } });
+      if (L.model && L.model.contrib) L.model.contrib.why = "The sample has no weekly lineups, so contributions are not shown.";
+      render(true); return;
+    }
+    L.model = U.standings.build({ standings: L.st.data, schedule: L.fs.state === "ok" ? L.fs.data : null, weeks: wstate === "ok" ? weeks : null, weeksState: wstate,
+      positions: st ? st.positions : null, forecast: st ? st.forecast : null, season: parseInt(cfg.season, 10),
+      mods: { race: window.UPS_STANDINGS_RACE, clinch: window.UPS_STANDINGS_CLINCH, odds: window.UPS_ODDS_DISPLAY } });
+    // a completed week whose lineups no longer add up to the standings: read it again, once for this answer
+    var C = L.model && L.model.contrib;
+    if (C && C.problems) C.problems.forEach(function (p) {
+      var tag = p.w + "@" + L.st.at;
+      if (/vs standings/.test(p.why) && !L.reread[tag]) { L.reread[tag] = true; intelRead(S.intel.wk, p.w, function () { return loader.loadWeekly(p.w, true); }, true, function () { buildLeague(); }); }
+    });
+    render(true);
+  }
+
   function loadPenalty(force) {
     if (S.sample.on) return;
     if (!force && (S.penalty.state === "loading" || S.penalty.state === "ok")) return;
@@ -549,7 +620,7 @@
       // F11 (Keith 2026-11-26): signed in, the app opens on the owner's own team first
       if (m.signedIn && S.model && S.model.teams.some(function (x) { return x.id === m.fid; }) && S.teamId !== m.fid) { S.teamId = m.fid; setPref("team", m.fid); S.open = {}; pfOnTeam(); }
       render(true);
-      if (S.tab === "league") loadTrades(false);
+      if (S.tab === "team" && S.sub === "trades") loadTrades(false);
       if (S.tab === "market" && S.mk && m.signedIn) mkPending();
     });
   }
@@ -864,7 +935,7 @@
   // ---- Scores R15: one live-scoring read per week, refreshed while Home or League › Scores is on screen: every 30 s while a game is live (the
   // current phone app's SB_POLL_MS), every 5 min while a starter is yet to play, never once the week is final or the screen is left. ----
   var scTimer = null;
-  function scVisible() { return !!S.sc && (S.tab === "home" || (S.tab === "league" && S.lgSub !== "trades")) && !S.sample.on && !(document && document.hidden); }
+  function scVisible() { return !!S.sc && (S.tab === "home" || (S.tab === "league" && S.lgSub !== "standings")) && !S.sample.on && !(document && document.hidden); }
   function scSchedule() {
     if (scTimer) { clearTimeout(scTimer); scTimer = null; }
     if (!scVisible()) return;
@@ -1127,8 +1198,11 @@
     }
     loader.clearErrors();
     if (!S.model || S.load.core === "loading" || S.load.core === "error") { loadCore(); return; }
+    if (S.lgd.st && S.lgd.st.state === "loading") S.lgd.st = null;
+    if (S.lgd.fs && S.lgd.fs.state === "loading") S.lgd.fs = null;
     render(true);
     ensureIntel();
+    ensureLeague();
   }
   appEl.addEventListener("click", function (ev) {
     var el = ev.target.closest ? ev.target.closest("[data-act]") : null;
@@ -1151,9 +1225,19 @@
     else if (act === "leavediscard") replayLeave(true);
     else if (act === "leavestay") { S.leave = null; S.sheet = null; render(); }
     else if (act === "signout") { if (U.submit) U.submit.signOut(); S.me = { signedIn: false, why: "Signed out" }; render(true); }
-    else if (act === "nav") { S.tab = v; S.profile = null; S.sheet = null; render(); ensureIntel(); if (v === "league" && S.tr && (!S.sc || S.lgSub === "trades")) loadTrades(false); if (v === "market" && S.mk) loadMarket(false); if ((v === "home" || v === "league") && S.sc) scLoad(false); }
-    else if (act === "lgsub") { if (S.sc && (v === "scores" || v === "trades")) { S.lgSub = v; render(); if (v === "trades" && S.tr) loadTrades(false); else scLoad(false); } }   // Scores R15: League = Scores | Trades
-    else if (act === "sub") { S.sub = v; render(); ensureIntel(); }
+    else if (act === "nav") { S.tab = v; S.profile = null; S.sheet = null; render(); ensureIntel(); ensureLeague(); if (v === "team" && S.tr && S.sub === "trades") loadTrades(false); if (v === "market" && S.mk) loadMarket(false); if ((v === "home" || v === "league") && S.sc) scLoad(false); }
+    else if (act === "lgtab") { if (S.sc && (v === "scores" || v === "standings")) { S.lgSub = v; render(); if (v === "standings") ensureLeague(); else scLoad(false); } }   // League = Scores | Standings (R15; Keith 2026-11-28: Trades moved to Team)
+    // League › Standings (#1503): taps change only what is drawn; none asks for data except Try again
+    else if (act === "lgsub") { if (v === "race" || v === "div" || v === "po" || v === "scoring") { S.lg.sub = v; render(true); } }
+    else if (act === "lgper") { if (v === "season" || v === "week") { S.lg.per = v; render(true); } }
+    else if (act === "lgset") { if (v === "pts" || v === "fin" || v === "grp") { S.lg.cset = v; render(true); } }
+    else if (act === "lgwk") { var lw = parseInt(v, 10), LM = S.lgd.model; if (el.getAttribute("aria-disabled") !== "true" && LM && lw >= 1 && lw <= LM.through) { S.lg.wk = lw; render(true); } }
+    else if (act === "lgt") { if (v && /^[a-z0-9:]+$/i.test(v)) { S.lg.open[v] = !S.lg.open[v]; render(true); } }
+    else if (act === "lgteam") { var tf = el.getAttribute("data-fid"); if (tf && /^\d{4}$/.test(tf)) { S.lg.team = tf; S.sheet = "lteam"; render(); } }
+    else if (act === "lgbrk") { var bf = el.getAttribute("data-fid"); if (bf && /^\d{4}$/.test(bf)) { if (v === "pos" || v === "slot") S.lg.brk = v; S.lg.team = bf; S.sheet = "lbrk"; render(); ensurePlayers(false); } }
+    else if (act === "lgbv") { if (v === "pos" || v === "slot") { S.lg.brk = v; render(true); } }
+    else if (act === "lgretry") { ensureLeague(true); }
+    else if (act === "sub") { S.sub = v; render(); ensureIntel(); if (v === "trades" && S.tr) loadTrades(false); }   // Team › Trades (Keith 2026-11-28)
     else if (act === "view") { if (v === "lineup" || v === "byes") { S.view = v; S.sheet = null; render(); ensureIntel(); } }
     else if (act === "weeks") { S.sheet = "weeks"; render(); }
     else if (act === "ctf") { S.ct.f = v; render(true); }
