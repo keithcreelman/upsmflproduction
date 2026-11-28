@@ -4,7 +4,7 @@
 // confirmed only from MFL's read-back; a group changed on MFL sends nothing; edit / reorder / withdraw a held group; Add now in first-come
 // mode; a lost reply is settled by reading MFL back; every POST carries its own Idempotency-Key.
 // Phone review 2026-11-28 (Keith): projected points on every row (sorted first); a free agent's name opens the SAME player profile as everywhere
-// else; rows look like Yahoo / ESPN (a + button, headshot, game line with the opponent's defense rank, Proj / Score / Season columns sorted by tapping
+// else; rows look like Yahoo / ESPN (a + button, headshot, game line with the opponent's defense rank, Proj / Season columns sorted by tapping (no weekly score)
 // the column); the group choices read "Group N - Add conditional" / "Group N - New Bid"; the roster check adds up every group (each can win one player).
 //   node tests/mobile2027_r14_market.test.mjs
 import fs from "node:fs";
@@ -117,20 +117,18 @@ test("Market loads its reads, shows the window and the free agents, and POSTs no
   const proj = a.calls.find((c) => c.path === "/api/mfl-export" && new URL(c.url).searchParams.get("TYPE") === "projectedScores");
   t.ok(proj, "MFL's projections read"); t.equal(new URL(proj.url).searchParams.get("W"), String(FX.current_lineup_week.week), "for the lineup week");
   const list = tx.split("Player ⓘ")[1];
-  t.match(list, /^ ▾Proj Score Season /, "columns: Proj (sorted), Score, Season");
-  t.match(list, /\+ M\. Rudolph QB · PIT · ▲27% Final · v DEN 13\.6 11\.3 40 /, "a final game: his score this week shows");
-  t.match(list, /\+ B\. Aiyuk WR · WAS · ▲15% Thu 1 PM @ NYG \(3rd\) 9 – – /, "a game not started: no score; the opponent's pass defense rank");
+  t.match(list, /^ ▾Proj Season /, "columns: Proj (sorted) and Season; no weekly score"); t.doesNotMatch(a.html(), /data-v="wk"|>Score</);
+  t.match(list, /\+ M\. Rudolph QB · PIT · ▲27% Final · v DEN 13\.6 40 /, "a final game: no weekly score");
+  t.match(list, /\+ B\. Aiyuk WR · WAS · ▲15% Thu 1 PM @ NYG \(3rd\) 9 – /, "the opponent's pass defense rank");
   t.match(a.html(), /<span class="mkrk tough">\(3rd\)<\/span>/, "a top-10 defense is marked tough");
-  t.match(list, /R\. Quiet RB · CIN Thu 1 PM v BAL \(28th\) – – 95 /, "an RB gets the opponent's run defense rank");
+  t.match(list, /R\. Quiet RB · CIN Thu 1 PM v BAL \(28th\) – 95 /, "an RB gets the opponent's run defense rank");
   t.match(a.html(), /<span class="mkrk easy">\(28th\)<\/span>/);
-  t.match(list, /L\. Linebacker LB · BAL · ▲3% Thu 1 PM @ CIN – – – /, "no rank for a defender; a blank projection is none, never 0");
+  t.match(list, /L\. Linebacker LB · BAL · ▲3% Thu 1 PM @ CIN – – /, "no rank for a defender; a blank projection is none, never 0");
   t.ok(list.indexOf("M. Rudolph") < list.indexOf("B. Aiyuk") && list.indexOf("B. Aiyuk") < list.indexOf("R. Quiet"), "sorted by projection by default");
   t.match(a.html(), /class="mkph"[^>]*><img alt="" loading="lazy" data-chain="\[&quot;https:\/\/www48\.myfantasyleague\.com\/player_photos_2014\/90001_thumb\.jpg&quot;\]"/, "a headshot per row");
   await a.click({ "data-act": "mksort", "data-v": "pts" });
   const byPts = text(a.html()).split("Player ⓘ")[1];
-  t.match(byPts, /^ Proj Score ▾Season /); t.ok(byPts.indexOf("R. Quiet") < byPts.indexOf("M. Rudolph"), "Season sort: Quiet (95) first");
-  await a.click({ "data-act": "mksort", "data-v": "wk" });
-  const byWk = text(a.html()).split("Player ⓘ")[1]; t.ok(byWk.indexOf("M. Rudolph") < byWk.indexOf("R. Quiet"), "Score sort: Rudolph (11.25, final) first; Quiet's game hasn't started");
+  t.match(byPts, /^ Proj ▾Season /); t.ok(byPts.indexOf("R. Quiet") < byPts.indexOf("M. Rudolph"), "Season sort: Quiet (95) first");
   await a.click({ "data-act": "mkcols" }); t.match(text(a.html()), /1st is the toughest: red is tough, green is easy\./);
 });
 

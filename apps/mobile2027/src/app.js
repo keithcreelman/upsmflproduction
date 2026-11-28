@@ -850,12 +850,11 @@
     m.projWeek = wk;
     mkRead("proj", function () { return TTs.weekProj(cfg, wk); }, function (b) { return MK().projMap(b, wk); });
   }
-  // Keith 2026-11-28 ("Like this"): each row's game line and this week's score, from the same lineup-week reads Team › Performance uses
+  // Keith 2026-11-28 ("Like this"): each row's game line, from the same lineup-week matchups read Team › Performance uses
   function mkGames(force) {
     var wk = S.model && S.model.week; if (!wk || !S.mk) return;
-    var mu = S.intel.mu[wk], sc = S.intel.scores[wk];
+    var mu = S.intel.mu[wk];
     if (!mu || (force && mu.state === "error")) intelRead(S.intel.mu, wk, function (f) { return loader.loadMatchups(wk, f); }, !!force);
-    if (!sc || (force && sc.state === "error")) intelRead(S.intel.scores, wk, function (f) { return loader.loadScores(wk, f); }, !!force);
   }
   function mkPending() { return mkMe() ? mkRead("pend", function () { return WV().pending(cfg); }, MK().pendRounds) : Promise.resolve(null); }
   function loadMarket(force) {

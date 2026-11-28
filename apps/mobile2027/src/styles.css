@@ -586,7 +586,7 @@ button.btnrow{cursor:pointer}
 .mkrk{color:var(--mu)}
 .mkrk.tough{color:var(--cr);font-weight:700}
 .mkrk.easy{color:var(--ok);font-weight:700}
-@media (max-width:359px){.c3{display:none}.mkhp{padding-left:0}.mkph{display:none}}
+@media (max-width:359px){.mkhp{padding-left:0}.mkph{display:none}}
 .mkr:last-child{border-bottom:0}
 .mkr .in{flex:1;min-width:0}
 .mkname{all:unset;cursor:pointer;font-weight:700;text-decoration:underline;text-underline-offset:2px;color:var(--tx)}

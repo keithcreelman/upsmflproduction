@@ -24,8 +24,9 @@
   var GROUPS = [["all", "All"], ["QB", "QB", ["QB"]], ["RB", "RB", ["RB"]], ["WR", "WR", ["WR"]], ["TE", "TE", ["TE"]], ["K", "K", ["PK"]], ["P", "P", ["PN"]],
     ["DL", "DL", ["DT", "DE"]], ["LB", "LB", ["LB"]], ["DB", "DB", ["CB", "S"]]];
   // Keith 2026-11-28 phone review: "espn, yahoo, cbs they all show projected points". MFL's projection for the lineup week is shown and sorts first.
-  // Keith 2026-11-28 ("Like this": Yahoo, ESPN and Sleeper lists): number columns on the right, sorted by tapping the column. Score is this week's points.
-  var SORTS = [["proj", "Proj"], ["wk", "Score"], ["pts", "Season"]];
+  // Keith 2026-11-28 ("Like this": Yahoo, ESPN and Sleeper lists): number columns on the right, sorted by tapping the column. No weekly score column
+  // (Keith 2026-11-28: "I don't need to see their weekly score").
+  var SORTS = [["proj", "Proj"], ["pts", "Season"]];
   var PAGE = 40, STRIP = 15;
   function posText(p) { return p === "PK" ? "K" : p === "PN" ? "P" : p; }
   function inGroup(pos, g) { var G = GROUPS.filter(function (x) { return x[0] === g; })[0]; return !G || !G[2] || G[2].indexOf(pos) >= 0; }
@@ -80,13 +81,11 @@
     if (!p) return null;
     var pts = m.pts.state === "ok" ? m.pts.data[pid] : null, ppg = m.ppg.state === "ok" ? m.ppg.data[pid] : null, proj = m.proj.state === "ok" ? m.proj.data[pid] : null, hot = null;
     if (m.hot.state === "ok" && m.hot.data) m.hot.data.some(function (x) { if (x.id === String(pid)) { hot = x.pct; return true; } return false; });
-    var g = gameOf(S, p.club), sc = weekScores(S), wk = g && (g.status === "final" || g.status === "live") && sc && typeof sc[pid] === "number" ? sc[pid] : null;
-    return { id: String(pid), name: first(p.name), pos: p.pos, club: p.club, pts: pts == null ? null : pts, ppg: ppg == null ? null : ppg, proj: proj == null ? null : proj, wk: wk, hot: hot };
+    return { id: String(pid), name: first(p.name), pos: p.pos, club: p.club, pts: pts == null ? null : pts, ppg: ppg == null ? null : ppg, proj: proj == null ? null : proj, hot: hot };
   }
   // This week's NFL game for a club (the Worker's lineup matchups read: opponent, home or away, kickoff, status, each club's MFL defense ranks).
   function games(S) { var wk = S.model && S.model.week, r = wk && S.intel && S.intel.mu ? S.intel.mu[wk] : null; return r && r.state === "ok" && r.data && r.data.games ? r.data.games : null; }
   function gameOf(S, club) { var g = games(S), c = String(club || "").toUpperCase(); return g && c ? g[c] || null : null; }
-  function weekScores(S) { var wk = S.model && S.model.week, r = wk && S.intel && S.intel.scores ? S.intel.scores[wk] : null; return r && r.state === "ok" && r.data ? r.data.scores : null; }
   function ord(n) { var v = n % 100; return n + (v >= 11 && v <= 13 ? "th" : n % 10 === 1 ? "st" : n % 10 === 2 ? "nd" : n % 10 === 3 ? "rd" : "th"); }
   // "Sun 1:00 PM @ MIN (3rd)" / "Final · v DEN" / "Bye". The rank is the opponent's MFL defense rank against the pass (QB, WR, TE) or the run (RB);
   // 1st is the toughest (red), 23rd and lower the easiest (green). Other positions get no rank.
@@ -112,7 +111,7 @@
       if (q && x.name.toLowerCase().indexOf(q) < 0 && String((by[id] || {}).name || "").toLowerCase().indexOf(q) < 0) return;
       out.push(x);
     });
-    var key = m.sort === "wk" ? "wk" : m.sort === "pts" ? "pts" : "proj";
+    var key = m.sort === "pts" ? "pts" : "proj";
     out.sort(function (a, b) { var av = a[key] == null ? -1 : a[key], bv = b[key] == null ? -1 : b[key]; return bv - av || (b.pts || 0) - (a.pts || 0) || a.name.localeCompare(b.name); });
     return out;
   }
@@ -199,7 +198,7 @@
   function sorts(S) {
     return '<div class="mkhd" role="group" aria-label="Sort"><span class="mkhp">Player ' + btn("mkcols", "link sm", ' aria-label="What the columns mean"', "ⓘ") + "</span>" + SORTS.map(function (s) {
       var on = S.mk.sort === s[0];
-      return '<button class="mkcol' + (s[0] === "pts" ? " c3" : "") + '" data-act="mksort" data-v="' + s[0] + '" aria-pressed="' + on + '">' + (on ? "▾" : "") + s[1] + "</button>";
+      return '<button class="mkcol" data-act="mksort" data-v="' + s[0] + '" aria-pressed="' + on + '">' + (on ? "▾" : "") + s[1] + "</button>";
     }).join("") + "</div>";
   }
   function row(S, x) {
@@ -210,7 +209,7 @@
     var pr = S.mk.proj.state === "ok" ? num(x.proj) : S.mk.proj.state === "error" ? "n/a" : "…";
     return '<div class="mkr">' + plus(S, x) + photo(x) + '<div class="in">' + btn("mkp", "mkname", ' data-pid="' + esc(x.id) + '"', esc(short(x.name))) +
       '<div class="mu sm">' + esc(posText(x.pos) + " · " + F.commonCode(x.club || "FA")) + (flags.length ? " · " + flags.join(" · ") : "") + "</div>" + (gl ? '<div class="mu sm mkgl">' + gl + "</div>" : "") + "</div>" +
-      '<span class="mkn"><b>' + pr + '</b></span><span class="mkn">' + num(x.wk) + '</span><span class="mkn c3">' + num(x.pts) + "</span></div>";
+      '<span class="mkn"><b>' + pr + '</b></span><span class="mkn">' + num(x.pts) + "</span></div>";
   }
   function findBody(S) {
     var m = S.mk, list = pool(S), out = strip(S);
@@ -359,7 +358,7 @@
   }
   function colsInfo(S) {
     var wk = S.model && S.model.week;
-    return sheet("Columns", kvs([["Proj", "MFL’s projection for " + (wk ? "Week " + wk : "this week") + "."], ["Score", "His points this week, once his game starts."], ["Season", "His points this season."],
+    return sheet("Columns", kvs([["Proj", "MFL’s projection for " + (wk ? "Week " + wk : "this week") + "."], ["Season", "His points this season."],
       ["(3rd)", "The opponent’s MFL defense rank against the pass (QB, WR, TE) or the run (RB). 1st is the toughest: red is tough, green is easy."], ["✓", "Your bid on him is in a group."], ["Dashed +", "Can’t be claimed now. Tap for why."]]) + btn("mkclose", "btn blk", "", "Close"));
   }
   function kvs(rows) { return '<div class="kv">' + rows.map(function (r) { return "<b>" + esc(r[0]) + "</b><span>" + esc(r[1]) + "</span>"; }).join("") + "</div>"; }
