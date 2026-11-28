@@ -128,5 +128,19 @@
   function starters(team) { return team.players.filter(function (p) { return p.starter; }).sort(function (a, b) { return (F.POS_ORDER.indexOf(a.pos) - F.POS_ORDER.indexOf(b.pos)) || byContract(a, b); }); }
   function reserve(team, status) { return team.players.filter(function (p) { return p.status === status; }).sort(byContract); }
 
-  return { build: build, startersByFranchise: startersByFranchise, benchGroups: benchGroups, starters: starters, reserve: reserve, pad4: pad4 };
+  // Market R14 (Keith 2026-11-28: "the player card should be the same player card used throughout the site"): one lookup for the profile. A rostered
+  // player comes from the roster read; a free agent (on no roster) is drawn from MFL's player list (name, position, NFL club only), marked status "fa",
+  // with no contract, salary or franchise. null while neither has him (the players read may still be loading).
+  function playerOf(S, pid) {
+    var id = String(pid == null ? "" : pid), m = S && S.model;
+    if (!m || !id) return null;
+    if (m.byId[id]) return m.byId[id];
+    var r = S.intel && S.intel.players, e = r && r.state === "ok" && r.data && r.data.byId ? r.data.byId[id] : null;
+    if (!e || !e.name) return null;
+    return { id: id, rawName: F.str(e.name), name: F.flipName(e.name), rawPos: F.str(e.pos), pos: F.posGroup(e.pos), nflTeam: F.str(e.club), salary: null, salaryUnresolved: false,
+      years: 0, type: "", special: "", aav: null, acquisition: "", status: "fa", bye: null, espnId: "", points: null, order: null, franchiseId: "", franchiseName: "", starter: false,
+      taxi: { used: null, max: null, eligible: false, text: "" } };
+  }
+
+  return { build: build, startersByFranchise: startersByFranchise, benchGroups: benchGroups, starters: starters, reserve: reserve, pad4: pad4, playerOf: playerOf };
 });

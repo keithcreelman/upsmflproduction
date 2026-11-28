@@ -23,21 +23,30 @@
   var UPS_POS = { QB: 1, RB: 1, WR: 1, TE: 1, PK: 1, PN: 1, DT: 1, DE: 1, LB: 1, CB: 1, S: 1 };
   var GROUPS = [["all", "All"], ["QB", "QB", ["QB"]], ["RB", "RB", ["RB"]], ["WR", "WR", ["WR"]], ["TE", "TE", ["TE"]], ["K", "K", ["PK"]], ["P", "P", ["PN"]],
     ["DL", "DL", ["DT", "DE"]], ["LB", "LB", ["LB"]], ["DB", "DB", ["CB", "S"]]];
-  var SORTS = [["pts", "Points"], ["ppg", "Per game"], ["hot", "Trending"]];
+  // Keith 2026-11-28 phone review: "espn, yahoo, cbs they all show projected points". MFL's projection for the lineup week is shown and sorts first.
+  var SORTS = [["proj", "Proj"], ["pts", "Points"], ["ppg", "Per game"], ["hot", "Trending"]];
   var PAGE = 40, STRIP = 15;
   function posText(p) { return p === "PK" ? "K" : p === "PN" ? "P" : p; }
   function inGroup(pos, g) { var G = GROUPS.filter(function (x) { return x[0] === g; })[0]; return !G || !G[2] || G[2].indexOf(pos) >= 0; }
   function first(name) { var n = String(name || ""), i = n.indexOf(", "); return i > 0 ? n.slice(i + 2) + " " + n.slice(0, i) : n; }
 
   function fresh() {
-    return { sub: "find", q: "", pos: "all", sort: "pts", more: 0, st: { state: "idle" }, av: { state: "idle" }, fa: { state: "idle" }, hot: { state: "idle" },
-      pts: { state: "idle" }, ppg: { state: "idle" }, pend: { state: "idle" }, p: null, bs: null, ad: null, busy: false };
+    return { sub: "find", q: "", pos: "all", sort: "proj", more: 0, st: { state: "idle" }, av: { state: "idle" }, fa: { state: "idle" }, hot: { state: "idle" },
+      pts: { state: "idle" }, ppg: { state: "idle" }, proj: { state: "idle" }, pend: { state: "idle" }, bs: null, ad: null, busy: false };
   }
 
   // ---- reading the worker's answers ----
   function scoreMap(body) {
     var out = {}, ps = body && body.playerScores;
     arr(ps && ps.playerScore).forEach(function (x) { var s = parseFloat(x && x.score); if (x && x.id != null && isFinite(s)) out[String(x.id)] = s; });
+    return out;
+  }
+  // MFL's projectedScores for one week: { projectedScores: { week, playerScore: [{ id, score }] } }. A blank score is no projection (never 0).
+  // null when the answer is not that week's list.
+  function projMap(body, week) {
+    var ps = body && body.projectedScores, out = {};
+    if (!ps || (week && int(ps.week) !== int(week))) return null;
+    arr(ps.playerScore).forEach(function (x) { var t = x && String(x.score == null ? "" : x.score).trim(), v = parseFloat(t); if (x && x.id != null && t !== "" && isFinite(v)) out[String(x.id)] = v; });
     return out;
   }
   function faIds(body) {
@@ -68,9 +77,9 @@
   function info(S, pid) {
     var by = names(S), p = by && by[String(pid)], m = S.mk;
     if (!p) return null;
-    var pts = m.pts.state === "ok" ? m.pts.data[pid] : null, ppg = m.ppg.state === "ok" ? m.ppg.data[pid] : null, hot = null;
+    var pts = m.pts.state === "ok" ? m.pts.data[pid] : null, ppg = m.ppg.state === "ok" ? m.ppg.data[pid] : null, proj = m.proj.state === "ok" ? m.proj.data[pid] : null, hot = null;
     if (m.hot.state === "ok" && m.hot.data) m.hot.data.some(function (x) { if (x.id === String(pid)) { hot = x.pct; return true; } return false; });
-    return { id: String(pid), name: first(p.name), pos: p.pos, club: p.club, pts: pts == null ? null : pts, ppg: ppg == null ? null : ppg, hot: hot };
+    return { id: String(pid), name: first(p.name), pos: p.pos, club: p.club, pts: pts == null ? null : pts, ppg: ppg == null ? null : ppg, proj: proj == null ? null : proj, hot: hot };
   }
   function isFree(S, pid) { return S.mk.fa.state === "ok" && !!S.mk.fa.data[String(pid)]; }
   function pool(S) {
@@ -83,7 +92,7 @@
       if (q && x.name.toLowerCase().indexOf(q) < 0 && String((by[id] || {}).name || "").toLowerCase().indexOf(q) < 0) return;
       out.push(x);
     });
-    var key = m.sort === "ppg" ? "ppg" : m.sort === "hot" ? "hot" : "pts";
+    var key = m.sort === "ppg" ? "ppg" : m.sort === "hot" ? "hot" : m.sort === "pts" ? "pts" : "proj";
     out.sort(function (a, b) { var av = a[key] == null ? -1 : a[key], bv = b[key] == null ? -1 : b[key]; return bv - av || (b.pts || 0) - (a.pts || 0) || a.name.localeCompare(b.name); });
     return out;
   }
@@ -136,7 +145,9 @@
     if (a.kind === "bid" || a.kind === "add") return btn("mkgo", cls, ' data-pid="' + esc(pid) + '"', esc(a.label));
     return '<span class="mkbadge">' + esc(a.badge) + "</span>";
   }
-  function stat(x) { return x.pts != null ? (Math.round(x.pts * 10) / 10) + " pts" + (x.ppg != null ? " · " + (Math.round(x.ppg * 10) / 10) + "/g" : "") : "No points yet"; }
+  function f1(v) { return String(Math.round(v * 10) / 10); }
+  function projText(S, x) { return S.mk.proj.state === "ok" ? "Proj " + (x.proj != null ? f1(x.proj) : "—") : S.mk.proj.state === "error" ? "Proj n/a" : "Proj …"; }
+  function stat(x) { return x.pts != null ? f1(x.pts) + " pts" + (x.ppg != null ? " · " + f1(x.ppg) + "/g" : "") : "No points yet"; }
   function strip(S) {
     var m = S.mk;
     if (m.hot.state === "loading" || m.hot.state === "idle") return '<div class="mkstrip-h"><b>Trending adds</b></div><div class="mu sm mkpad">Loading…</div>';
@@ -148,7 +159,7 @@
     if (!list.length) return head + '<div class="mu sm mkpad">No trending free agents' + (m.pos !== "all" ? " at " + esc(g ? g[1] : m.pos) : "") + " this week.</div>";
     return head + '<div class="mkstrip" role="list" aria-label="Trending adds">' + list.map(function (x) {
       return '<div class="mkcard" role="listitem">' + btn("mkp", "mkname", ' data-pid="' + esc(x.id) + '"', esc(x.name)) +
-        '<div class="mu sm">' + esc(posText(x.pos) + " · " + (x.club || "FA")) + '</div><div class="mkrow2"><span class="mkup">▲ ' + Math.round(x.hot) + "%</span>" + actBtn(S, x.id, true) + "</div></div>";
+        '<div class="mu sm">' + esc(posText(x.pos) + " · " + (x.club || "FA") + " · " + projText(S, x)) + '</div><div class="mkrow2"><span class="mkup">▲ ' + Math.round(x.hot) + "%</span>" + actBtn(S, x.id, true) + "</div></div>";
     }).join("") + "</div>";
   }
   function chips(S) {
@@ -162,7 +173,7 @@
   function row(S, x) {
     var a = action(S, x.id);
     return '<div class="mkr">' + '<div class="in">' + btn("mkp", "mkname", ' data-pid="' + esc(x.id) + '"', esc(x.name)) +
-      '<div class="mu sm">' + esc(posText(x.pos) + " · " + (x.club || "FA") + " · " + stat(x)) + (a.held ? " · <b>Bid in group " + a.held + "</b>" : "") + "</div></div>" + actBtn(S, x.id, true) + "</div>";
+      '<div class="mu sm"><b>' + esc(projText(S, x)) + "</b> · " + esc(posText(x.pos) + " · " + (x.club || "FA") + " · " + stat(x)) + (a.held ? " · <b>Bid in group " + a.held + "</b>" : "") + "</div></div>" + actBtn(S, x.id, true) + "</div>";
   }
   function findBody(S) {
     var m = S.mk, list = pool(S), out = strip(S);
@@ -176,7 +187,7 @@
   }
   function pickLine(S, p) {
     var x = info(S, p.add_pid), d = p.drop_pid ? (S.model && S.model.byId[p.drop_pid]) : null;
-    return '<div class="mkr"><div class="in"><b>' + esc(x ? x.name : "Player " + p.add_pid) + "</b> " + esc(x ? posText(x.pos) : "") + '<div class="mu sm">' + esc(k$(p.bid_dollars)) + " · " + esc(d ? "drop " + d.name : "no drop") + "</div></div></div>";
+    return '<div class="mkr"><div class="in">' + btn("mkp", "mkname", ' data-pid="' + esc(p.add_pid) + '"', esc(x ? x.name : "Player " + p.add_pid)) + " " + esc(x ? posText(x.pos) : "") + '<div class="mu sm">' + esc(k$(p.bid_dollars)) + " · " + esc(d ? "drop " + d.name : "no drop") + "</div></div></div>";
   }
   function bidsBody(S) {
     var m = S.mk;
@@ -185,9 +196,9 @@
     if (m.pend.state === "error") return '<div class="card hl"><b>Couldn’t read your bids on MFL.</b><div class="ex">' + esc(m.pend.why || "") + "</div>" + btn("mkretry", "btn blk", "", "Try again") + "</div>";
     var w = windowOf(S), runs = w && w.next_bbid_run_label ? '<div class="mu sm mkpad">Next run ' + esc(w.next_bbid_run_label) + "</div>" : "";
     if (!m.pend.data.length) return runs + '<div class="card"><b>No bids on MFL.</b><div class="ex">Tap Bid on a free agent to start a group.</div></div>';
-    return runs + m.pend.data.map(function (g) {
+    return runs + rosterCheck(S, groupsWith(S, null)) + m.pend.data.map(function (g) {
       return '<div class="card rows"><div class="mkgh"><b>Group ' + g.round + "</b>" + btn("mkedit", "link", ' data-v="' + g.round + '"', "Edit group") + "</div>" + g.picks.map(function (p) { return pickLine(S, p); }).join("") + "</div>";
-    }).join("") + '<div class="mu sm mkpad">Each group is tried top to bottom; the first bid MFL can award wins and the rest of that group is skipped. Groups don’t outrank each other.</div>';
+    }).join("") + '<div class="mu sm mkpad">Only one bid in each group can win; MFL tries them in the order shown. Each group is a separate pickup.</div>';
   }
   function screen(S, h) {
     var m = S.mk, n = m.pend.state === "ok" ? m.pend.data.reduce(function (s, g) { return s + g.picks.length; }, 0) : 0;
@@ -219,6 +230,30 @@
     if (bs.pid && !bs.work.some(function (p) { return p.add_pid === bs.pid; })) bs.work.push({ add_pid: bs.pid, bid_dollars: bs.min, drop_pid: "", isNew: true });
   }
   function changed(bs) { return !samePicks(bs.base, bs.work); }
+  // Keith 2026-11-28 phone review: "If we have 3 groups are we really going to 29???" Each group can award one player, so the worst case is every
+  // group winning: a group adds one unless EVERY bid in it names a drop. The sheet's version of its group replaces MFL's (a new group is added).
+  function groupsWith(S, bs) {
+    var held = S.mk.pend.state === "ok" ? S.mk.pend.data : [], out = held.filter(function (g) { return !bs || !bs.where || g.round !== bs.round; }).map(function (g) { return { round: g.round, picks: g.picks }; });
+    if (bs && bs.where && bs.round) out.push({ round: bs.round, picks: bs.work });
+    return out.filter(function (g) { return g.picks.length; }).sort(function (a, b) { return a.round - b.round; });
+  }
+  function rosterMax(S) { var L = limits(S); return L && L.roster_size ? int(L.roster_size) : (S.model && S.model.limits.roster) || 0; }
+  function worstCase(S, groups) {
+    var t = myTeam(S); if (!t) return null;
+    var adds = groups.filter(function (g) { return g.picks.some(function (p) { return !p.drop_pid; }); }).map(function (g) { return g.round; });
+    var seen = {}, twice = [];
+    groups.forEach(function (g) { var d = {}; g.picks.forEach(function (p) { if (p.drop_pid) d[p.drop_pid] = 1; }); Object.keys(d).forEach(function (id) { seen[id] = (seen[id] || 0) + 1; if (seen[id] === 2) twice.push(id); }); });
+    return { now: t.counts.active, adds: adds, total: t.counts.active + adds.length, max: rosterMax(S), twice: twice };
+  }
+  function listRounds(r) { return r.length === 1 ? "group " + r[0] : "groups " + r.slice(0, -1).join(", ") + " and " + r[r.length - 1]; }
+  function rosterCheck(S, groups) {
+    var w = worstCase(S, groups); if (!w || !groups.length) return "";
+    var over = w.max && w.total > w.max;
+    var head = over ? "If every group wins: " + w.total + " players, over the " + w.max + " max by " + (w.total - w.max) + ". Add a drop to a bid." : "If every group wins: " + w.total + " of " + w.max + " players.";
+    var sub = w.now + " now" + (w.adds.length ? " · +1 each from " + listRounds(w.adds) : " · every bid has a drop");
+    var dup = w.twice.map(function (id) { var d = S.model && S.model.byId[id]; return (d ? d.name : "Player " + id) + " is the drop in more than one group; he can only be dropped once."; });
+    return '<div class="mkchk' + (over || dup.length ? " warn" : "") + '"><b>' + esc(head) + '</b><div class="mu sm">' + esc(sub) + "</div>" + dup.map(function (x) { return '<div class="sm">' + esc(x) + "</div>"; }).join("") + "</div>";
+  }
   function rosterLine(S, p) {
     var t = myTeam(S), L = limits(S), max = L && L.roster_size ? int(L.roster_size) : (S.model && S.model.limits.roster) || 0;
     if (!t) return "";
@@ -241,8 +276,8 @@
     }).join("");
     if (bs.pid) {
       var nr = newRound(S), opts = '<option value=""' + (bs.where ? "" : " selected") + ">Choose a group…</option>" + groups.map(function (g) {
-        return '<option value="' + g.round + '"' + (bs.where === String(g.round) ? " selected" : "") + ">Group " + g.round + " · alternative (one wins)</option>";
-      }).join("") + (nr ? '<option value="new"' + (bs.where === "new" ? " selected" : "") + ">New group " + nr + " · separate pickup</option>" : "");
+        return '<option value="' + g.round + '"' + (bs.where === String(g.round) ? " selected" : "") + ">Group " + g.round + " - Add conditional</option>";
+      }).join("") + (nr ? '<option value="new"' + (bs.where === "new" ? " selected" : "") + ">Group " + nr + " - New Bid</option>" : "");
       out += groups.length ? '<label class="mkh" for="mkwhere">Where does this bid go?</label><select id="mkwhere" class="mksel" data-act="mkwhere">' + opts + "</select>" : '<div class="mu sm">Your first bid: its own group.</div>';
       if (!nr && !bs.where) out += '<div class="mu sm">All ' + (limits(S) ? limits(S).max_rounds : 8) + " groups are in use, so it can only join one.</div>";
     }
@@ -254,9 +289,9 @@
           '<span class="mkmv">' + btn("mkmv", "ib", ' data-i="' + i + '" data-v="-1" aria-label="Move up"' + (i ? "" : " disabled"), "▲") + btn("mkmv", "ib", ' data-i="' + i + '" data-v="1" aria-label="Move down"' + (i < bs.work.length - 1 ? "" : " disabled"), "▼") +
           btn("mkrm", "ib", ' data-i="' + i + '" aria-label="Withdraw this bid"', "✕") + "</span></div>" +
           '<div class="mkbr">' + btn("mkamt", "ib", ' data-i="' + i + '" data-v="-1" aria-label="Lower bid"', "−") + '<span class="trcapbox">$<input class="mkamtin" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="' + Math.round(p.bid_dollars / 1000) + '" data-i="' + i + '" aria-label="Bid, in thousands">K</span>' +
-          btn("mkamt", "ib", ' data-i="' + i + '" data-v="1" aria-label="Raise bid"', "+") + dropSelect(S, "mkdrop", i, p.drop_pid) + "</div>" + rosterLine(S, p) + "</div>";
+          btn("mkamt", "ib", ' data-i="' + i + '" data-v="1" aria-label="Raise bid"', "+") + dropSelect(S, "mkdrop", i, p.drop_pid) + "</div></div>";
       }).join("") : '<div class="mu sm">Every bid in this group is withdrawn.</div>';
-      out += '<div class="ex">' + (bs.where === "new" ? "Its own group: it can be awarded along with your other groups." : "Tried top to bottom: the first bid MFL can award wins and the rest of this group is skipped.") + "</div>";
+      out += '<div class="ex">' + (bs.where === "new" ? "A separate pickup: it can win along with your other groups." : "Only one bid in this group can win. MFL tries them in this order.") + "</div>" + rosterCheck(S, groupsWith(S, bs));
     }
     if (bs.stale) out += '<div class="card hl"><b>This group changed on MFL. Nothing was sent.</b>' + btn("mkreload", "btn blk", "", "Reload group and review") + "</div>";
     var can = bs.where && changed(bs) && !bs.stale && !S.mk.busy && bs.round > 0;
@@ -271,16 +306,19 @@
       btn("mkaddsend", "btn pri blk", S.mk.busy ? " disabled" : "", S.mk.busy ? "Adding…" : "Add now") + btn("mkclose", "btn blk", "", "Cancel");
     return sheet("Add · " + (x ? x.name : "Player " + ad.pid), out);
   }
-  function playerSheet(S) {
-    var pid = S.mk.p, x = info(S, pid), a = action(S, pid), av = availability(S, x);
-    if (!x) return sheet("Player", '<div class="ex">This player isn’t in MFL’s player list.</div>' + btn("mkclose", "btn blk", "", "Close"));
-    var out = '<div class="ex">' + esc(posText(x.pos) + " · " + (x.club || "FA")) + '</div><div class="kvs"><div><span class="mu">This season</span> ' + esc(stat(x)) + "</div>" +
-      (x.hot != null ? '<div><span class="mu">Trending</span> ▲ ' + Math.round(x.hot) + "% of MFL leagues added him this week</div>" : "") +
-      (a.held ? "<div><b>Your bid is in group " + a.held + ".</b></div>" : "") + "</div>" +
-      (av && av.headline ? '<div class="ex">' + esc(av.headline) + "</div>" : a.why ? '<div class="ex">' + esc(a.why) + "</div>" : "") +
-      (S.mk.signNote ? '<div class="card hl"><b>Sign in to bid or add.</b><div class="ex">Open the test league home page link on this phone.</div></div>' : "") +
-      (a.kind === "bid" || a.kind === "add" ? actBtn(S, pid, false) : '<div class="mkbadge">' + esc(a.badge) + "</div>") + btn("mkclose", "btn blk", "", "Close");
-    return sheet(x.name, out);
+  // Market R14 (Keith 2026-11-28: "the player card should be the same player card used throughout the site"): a free agent opens the shared profile;
+  // this block sits where a rostered player's Actions go: the week's projection, this season, trending, the window and one Bid / Add button.
+  function profileBlock(S, p) {
+    var pid = String(p.id), x = info(S, pid), a = action(S, pid), av = availability(S, x), wk = S.model && S.model.week;
+    var facts = [];
+    if (x) facts.push((wk ? "Week " + wk + " " : "") + (S.mk.proj.state === "ok" ? "projection " + (x.proj != null ? f1(x.proj) : "—") : "projection " + (S.mk.proj.state === "error" ? "n/a" : "…")) + " · " + stat(x) + " this season");
+    if (x && x.hot != null) facts.push("▲ " + Math.round(x.hot) + "% of MFL leagues added him this week");
+    if (a.held) facts.push("Your bid is in group " + a.held + ".");
+    var line = av && av.headline ? av.headline : a.why || "";
+    var signed = !!(S.me && S.me.signedIn);
+    return '<div class="pact"><div class="lbl">Free agent</div>' + facts.map(function (f) { return '<div class="ex">' + esc(f) + "</div>"; }).join("") + (line ? '<div class="ex">' + esc(line) + "</div>" : "") +
+      (!signed ? '<div class="ex"><b>Sign in to bid or add:</b> open the test league home page link on this phone.</div>' :
+        a.kind === "bid" || a.kind === "add" ? btn("mkgo", "btn pri blk", ' data-pid="' + esc(pid) + '"', a.kind === "add" ? "Add now" : a.held ? "Edit bid" : "Bid") : '<div class="mkbadge">' + esc(a.badge) + "</div>") + "</div>";
   }
   function hotInfo() {
     return sheet("Trending adds", '<div class="ex">MFL’s most added players across all its leagues this week, with the share of leagues that added each one. Most are ordinary yearly leagues without individual defenders, so this shows what’s hot league-wide, not what UPS owners are doing. Only players who are free agents here are shown, at the position you picked.</div>' + btn("mkclose", "btn blk", "", "Close"));
@@ -291,7 +329,6 @@
   function layer(S) {
     if (S.sheet === "mkbid" && S.mk.bs) return bidSheet(S);
     if (S.sheet === "mkadd" && S.mk.ad) return addSheet(S);
-    if (S.sheet === "mkp" && S.mk.p) return playerSheet(S);
     if (S.sheet === "mkhot") return hotInfo();
     return "";
   }
@@ -335,6 +372,6 @@
   }
 
   return { fresh: fresh, screen: screen, layer: layer, scoreMap: scoreMap, faIds: faIds, hotList: hotList, pendRounds: pendRounds, picksOf: picksOf, samePicks: samePicks,
-    pool: pool, trending: trending, action: action, availability: availability, windowLine: windowLine, openBid: openBid, chooseWhere: chooseWhere, changed: changed,
+    projMap: projMap, profileBlock: profileBlock, worstCase: worstCase, groupsWith: groupsWith, rosterCheck: rosterCheck, pool: pool, trending: trending, action: action, availability: availability, windowLine: windowLine, openBid: openBid, chooseWhere: chooseWhere, changed: changed,
     move: move, amount: amount, typed: typed, wire: wire, why: why, bidOutcome: bidOutcome, addOutcome: addOutcome, info: info, UPS_POS: UPS_POS, GROUPS: GROUPS, pad4: pad4 };
 });

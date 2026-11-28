@@ -108,7 +108,8 @@
       var urls = []; try { urls = JSON.parse(img.getAttribute("data-chain")) || []; } catch (e) { urls = []; }
       U.photo.attach(img, urls, function (src) { S.photoSource = S.photoSource || {}; S.photoSource[img.getAttribute("data-chain")] = src; }, known);
     });
-    document.title = S.profile && S.model && S.model.byId[S.profile.pid] ? S.model.byId[S.profile.pid].name + " · UPS Preview 0" : "UPS 2027 Preview 0";
+    var tp = S.profile && U.model.playerOf(S, S.profile.pid);
+    document.title = tp ? tp.name + " · UPS Preview 0" : "UPS 2027 Preview 0";
     ensureBreakdowns();
     ensureProjections(false);
     ensureStatPools();
@@ -161,7 +162,7 @@
     var keys = {}, C = U.breakdown.cutoffOf(S);
     // the open Breakdowns whose game stats are in (only those draw a season rollup), by the same state ensureBreakdowns reads
     if (C && C.state === "ok" && C.week >= 1) Object.keys(breakdownPids()).forEach(function (pid) {
-      var p = S.model.byId[pid], b = S.intel.box && S.intel.box[pid], g = p ? U.statranks.groupOf(p.pos) : "";
+      var p = U.model.playerOf(S, pid), b = S.intel.box && S.intel.box[pid], g = p ? U.statranks.groupOf(p.pos) : "";
       if (g && b && b.state === "ok") keys[U.breakdown.statKey(S, C, g)] = true;
     });
     Array.prototype.forEach.call(appEl.querySelectorAll("[data-pss]") || [], function (el) { var k = el.getAttribute("data-pss"); if (k) keys[k] = true; });   // any other call site
@@ -266,8 +267,10 @@
       S.intel = { status: null, mu: {}, wk: {}, scores: {}, sched: {}, players: null, cal: null, reread: {} }; S.wk = null; S.ns = { state: "idle" }; S.live = null;
       if (r.week && r.weekly.state === "ok") S.intel.wk[r.week] = { state: "ok", data: r.weekly.data, at: Date.now() };
       if (S.submitMode && !S.me) checkMe();
-      if (S.tab === "market" && S.mk) ensurePlayers(false, true);   // Market R14: the free agents' names, positions and clubs
       var h = hashState();
+      // Market R14: the free agents' names, positions and clubs (also for a free agent's profile opened from the address); the week's projections
+      if ((S.tab === "market" && S.mk) || (h.p && !S.model.byId[h.p])) ensurePlayers(false, true);
+      if (S.tab === "market" && S.mk) mkProj(false);
       var ids = S.model.teams.map(function (t) { return t.id; });
       if (h.t && ids.indexOf(h.t) >= 0) S.teamId = h.t;
       if (ids.indexOf(S.teamId) < 0) S.teamId = ids[0];
@@ -484,15 +487,16 @@
   // A player from "Search other teams" (keepTeam) opens WITHOUT switching the selected team, so the search, position filter and sort under the
   // profile stay exactly as they were (they live in S.pf, which the profile never changes).
   function openProfile(pid, fromAddress, keepTeam) {
-    var p = S.model && S.model.byId[pid], scr = document.getElementById("scroll");
+    var p = U.model.playerOf(S, pid), scr = document.getElementById("scroll");
     S.lastFocusPid = pid;
     S.ret = fromAddress ? null : { teamId: S.teamId, top: scr ? scr.scrollTop : 0 };
-    S.profile = { pid: String(pid), tab: "contract" };
+    S.profile = { pid: String(pid), tab: p && p.status === "fa" ? "perf" : "contract" };   // Market R14: a free agent opens on Performance (he has no contract)
     S.flags = {};
     if (p && p.franchiseId && !keepTeam) { S.teamId = p.franchiseId; }
     if (!fromAddress) { try { history.pushState({ p: pid }, "", "#p=" + encodeURIComponent(pid)); } catch (e) { /* ignore */ } }
     render();
     loadPenalty(false);
+    if (S.profile.tab === "perf") ensurePerformance();
   }
   function closeLayer() {
     var wasProfile = !!S.profile;
@@ -838,6 +842,14 @@
       render(true); return m[key];
     }, function (e) { m[key] = { state: "error", why: String((e && e.message) || e) }; render(true); return m[key]; });
   }
+  // Keith 2026-11-28 phone review ("espn, yahoo, cbs they all show projected points"): MFL's projections for the lineup week, one read per week
+  function mkProj(force) {
+    var m = S.mk, wk = S.model && S.model.week, TTs = TT();
+    if (!m || !wk || !TTs || !TTs.weekProj) return;
+    if (!force && m.projWeek === wk && (m.proj.state === "ok" || m.proj.state === "loading")) return;
+    m.projWeek = wk;
+    mkRead("proj", function () { return TTs.weekProj(cfg, wk); }, function (b) { return MK().projMap(b, wk); });
+  }
   function mkPending() { return mkMe() ? mkRead("pend", function () { return WV().pending(cfg); }, MK().pendRounds) : Promise.resolve(null); }
   function loadMarket(force) {
     if (!S.mk || !WV()) return;
@@ -849,6 +861,7 @@
     if (force || m.hot.state !== "ok") mkRead("hot", function () { return WV().hotCold(cfg); }, function (b) { return M.hotList(b) || []; });
     if (force || m.pts.state !== "ok") mkRead("pts", function () { return TTs.seasonScores(cfg, "YTD"); }, M.scoreMap);
     if (force || m.ppg.state !== "ok") mkRead("ppg", function () { return TTs.seasonScores(cfg, "AVG"); }, M.scoreMap);
+    mkProj(force);
     if (force || m.pend.state !== "ok") mkPending();
   }
   function mkResult(r, after) { S.mk.busy = false; r.kind = "market"; S.submit = r; S.sheet = "result"; S.afterResult = after || null; render(); }
@@ -903,8 +916,8 @@
   }
   function mkGo(pid) {
     var a = MK().action(S, pid);
-    if (!mkMe()) { S.mk.p = pid; S.sheet = "mkp"; S.mk.signNote = true; render(); return; }
-    if (a.kind === "bid") { S.mk.bs = MK().openBid(S, pid, 0); S.sheet = "mkbid"; render(); }
+    if (!mkMe()) { openProfile(pid, false, true); return; }   // the shared profile says how to sign in
+    if (a.kind === "bid") { S.mk.bs = MK().openBid(S, pid, a.held || 0); S.sheet = "mkbid"; render(); }
     else if (a.kind === "add") { S.mk.ad = { pid: String(pid), drop: "" }; S.sheet = "mkadd"; render(); }
   }
   function mkHandle(act, v, el) {
@@ -915,7 +928,7 @@
     else if (act === "mkmore") { m.more++; render(true); }
     else if (act === "mkretry") loadMarket(true);
     else if (act === "mkhotinfo") { S.sheet = "mkhot"; render(); }
-    else if (act === "mkp" && pid) { m.p = pid; S.sheet = "mkp"; render(); }
+    else if (act === "mkp" && pid) { S.sheet = null; openProfile(pid, false, true); }   // the same player profile as everywhere else
     else if (act === "mkgo" && pid) mkGo(pid);
     else if (act === "mkedit" && v) { if (!mkMe()) return; m.bs = M.openBid(S, null, parseInt(v, 10)); S.sheet = "mkbid"; render(); }
     else if (act === "mkmv" && bs) { M.move(bs, i, v === "1" ? 1 : -1); render(true); }
@@ -924,7 +937,7 @@
     else if (act === "mkreload" && bs) { mkPending().then(function () { if (S.mk.bs) { M.chooseWhere(S, S.mk.bs, S.mk.bs.where); render(true); } }); }
     else if (act === "mksend") mkSendBid();
     else if (act === "mkaddsend") mkSendAdd();
-    else if (act === "mkclose") { if (m.busy) return; m.bs = null; m.ad = null; m.p = null; m.signNote = false; S.sheet = null; render(); }
+    else if (act === "mkclose") { if (m.busy) return; m.bs = null; m.ad = null; S.sheet = null; render(); }
   }
   var mkTimer = null;
   function mkTyped() { if (mkTimer) clearTimeout(mkTimer); mkTimer = setTimeout(function () { mkTimer = null; render(true); }, 200); }
@@ -1013,7 +1026,7 @@
   }
   window.addEventListener("popstate", function () {
     var h = hashState();
-    if (h.p) { if (!S.profile || S.profile.pid !== h.p) { S.profile = { pid: h.p, tab: "contract" }; S.flags = {}; render(); loadPenalty(false); } }
+    if (h.p) { if (!S.profile || S.profile.pid !== h.p) { var hp = U.model.playerOf(S, h.p); S.profile = { pid: h.p, tab: hp && hp.status === "fa" ? "perf" : "contract" }; S.flags = {}; render(); loadPenalty(false); if (S.profile.tab === "perf") ensurePerformance(); } }
     else { var open = !!(S.profile || S.sheet), wasP = !!S.profile; S.profile = null; S.sheet = null; if (open) { if (wasP) returnFromProfile(); else render(); restoreFocus(); } }
   });
 

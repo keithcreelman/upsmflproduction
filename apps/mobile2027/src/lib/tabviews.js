@@ -560,7 +560,9 @@
     if (!mu || mu.state !== "ok") return { read: mu ? mu.state : "loading" };
     var d = mu.data, clubs = {}, byePlayers = [];
     S.model.teams.forEach(function (t) { t.players.forEach(function (p) { byePlayers.push({ club: p.nflTeam, bye: p.bye }); }); });
-    ids.forEach(function (id) { var p = S.model.byId[id]; clubs[id] = p ? p.nflTeam : ""; });
+    // Market R14: a free agent's profile (on no roster) takes his NFL club from MFL's player list
+    var plr = S.intel && S.intel.players && S.intel.players.state === "ok" && S.intel.players.data ? S.intel.players.data.byId : null;
+    ids.forEach(function (id) { var p = S.model.byId[id], e = !p && plr ? plr[id] : null; clubs[id] = p ? p.nflTeam : e ? String(e.club || "") : ""; });
     // PR B: the last week in which EVERY game is final, judged per game (lib/complete.js); the Worker's latestFinalWeek is never used.
     var C0 = completion(S);
     if (C0.state !== "ok") return { read: "completion", completion: C0, mu: d };

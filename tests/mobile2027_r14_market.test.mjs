@@ -3,6 +3,8 @@
 // strip shows only free agents at UPS positions and follows the position chip; Bid sends only the chosen group, after a fresh read, and is
 // confirmed only from MFL's read-back; a group changed on MFL sends nothing; edit / reorder / withdraw a held group; Add now in first-come
 // mode; a lost reply is settled by reading MFL back; every POST carries its own Idempotency-Key.
+// Phone review 2026-11-28 (Keith): projected points on every row (sorted first); a free agent's name opens the SAME player profile as everywhere
+// else; the group choices read "Group N - Add conditional" / "Group N - New Bid"; the roster check adds up every group (each can win one player).
 //   node tests/mobile2027_r14_market.test.mjs
 import fs from "node:fs";
 import path from "node:path";
@@ -31,7 +33,7 @@ const FA = [
 const HOT = [{ id: "90001", percent: 27.4 }, { id: "0517", percent: 26.3 }, { id: "90002", percent: 14.6 }, { id: "90003", percent: 3.1 }];
 
 function boot(opts = {}) {
-  const W = { mode: opts.mode || "bbid", rounds: (opts.rounds || []).map((r) => ({ round: r.round, picks: r.picks.map((p) => ({ ...p })) })), posts: [], roster: team(ME).players.map((p) => p.id),
+  const W = { size: opts.rosterSize || 30, mode: opts.mode || "bbid", rounds: (opts.rounds || []).map((r) => ({ round: r.round, picks: r.picks.map((p) => ({ ...p })) })), posts: [], roster: team(ME).players.map((p) => p.id),
     loseReply: 0, dropWrite: 0, sneak: null, refuse: null };
   const calls = [];
   const answer = (status, body) => ({ ok: status < 400, status, text: async () => JSON.stringify(body), headers: { get: () => "" } });
@@ -42,7 +44,7 @@ function boot(opts = {}) {
     if (m === "POST") W.posts.push({ path: p, key: o.headers["Idempotency-Key"], body: b });
     if (p === "/api/me") return answer(200, { configured: true, franchise_id: ME, franchise_name: "Blake Bombers" });
     if (p === "/api/waivers/state") return answer(200, { ok: true, write_enabled: true, window: { mode: W.mode, next_bbid_run_label: "Sat Nov 28, 9:00 AM ET", fcfs_closes_label: "" },
-      limits: { known: true, bbid_minimum: 1000, bbid_increment: 1000, max_rounds: 8, roster_size: 30 } });
+      limits: { known: true, bbid_minimum: 1000, bbid_increment: 1000, max_rounds: 8, roster_size: W.size } });
     if (p === "/api/waivers/availability") return answer(200, { ok: true, players: {}, by_team: {}, no_game: { code: W.mode === "fcfs" ? "available_now" : "waivers", badge: "", headline: "Waivers — next run: Saturday" } });
     if (p === "/api/waivers/pending") { if (W.sneak) { W.rounds = W.sneak; W.sneak = null; } return answer(200, { ok: true, franchise_id: ME, known: true, rounds: W.rounds }); }
     if (p === "/api/hot-cold") return answer(200, { ok: true, hot: { known: true, players: HOT }, cold: { known: true, players: [] } });
@@ -56,6 +58,7 @@ function boot(opts = {}) {
     if (p === "/api/mfl-export" && T === "freeAgents") return answer(200, { freeAgents: { leagueUnit: { player: FA.map((x) => ({ id: x.id, status: "locked" })) } } });
     if (p === "/api/mfl-export" && T === "players") return answer(200, { players: { player: players } });
     if (p === "/api/mfl-export" && T === "playerScores") return answer(200, { playerScores: { playerScore: [{ id: "90004", score: u.searchParams.get("W") === "AVG" ? "9.5" : "95" }, { id: "90001", score: u.searchParams.get("W") === "AVG" ? "4" : "40" }] } });
+    if (p === "/api/mfl-export" && T === "projectedScores") return answer(200, { projectedScores: { week: u.searchParams.get("W"), playerScore: [{ id: "90001", score: "13.6" }, { id: "90002", score: "9" }, { id: "90003", score: "" }] } });
     if (p === "/api/mfl-export" && T === "rosters") return answer(200, { rosters: { franchise: { id: ME, player: W.roster.map((id) => ({ id })) } } });
     if (p === "/roster-workbench") return answer(200, FX.roster_workbench);
     if (p === "/api/current-lineup-week") return answer(200, FX.current_lineup_week);
@@ -64,7 +67,7 @@ function boot(opts = {}) {
     if (T === "weeklyResults") return answer(200, FX.weekly_results);
     return answer(404, {});
   };
-  const listeners = {}, storage = { ups_mfl_user_id: "owner-token" };
+  const listeners = {}, storage = opts.signedOut ? {} : { ups_mfl_user_id: "owner-token" };
   const appEl = { innerHTML: "", addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); }, contains: () => true, querySelector: () => null, querySelectorAll: () => [] };
   const location = { hash: "", pathname: "/m2/", search: "", href: "https://ups-test-25625.pages.dev/m2/" };
   const ctx = vm.createContext({
@@ -105,7 +108,16 @@ test("Market loads its reads, shows the window and the free agents, and POSTs no
   t.ok(a.calls.some((c) => c.path === "/api/mfl-export" && new URL(c.url).searchParams.get("TYPE") === "freeAgents"), "MFL's free agents read");
   t.equal(new URL(a.calls.find((c) => c.path === "/api/waivers/pending").url).searchParams.get("MFL_USER_ID"), "owner-token", "the owner's own sign-in reads the bids");
   t.match(tx, /Ronnie Quiet/); t.match(tx, /4 free agents/, "the team defense is not a UPS position");
-  t.ok(tx.indexOf("Ronnie Quiet") > tx.indexOf("Search"), "sorted by points: Quiet (95) is listed"); t.equal(a.W.posts.length, 0, "reads only");
+  t.ok(tx.split("Per game Trending")[1].indexOf("Ronnie Quiet") >= 0, "Quiet is listed"); t.equal(a.W.posts.length, 0, "reads only");
+  const proj = a.calls.find((c) => c.path === "/api/mfl-export" && new URL(c.url).searchParams.get("TYPE") === "projectedScores");
+  t.ok(proj, "MFL's projections read"); t.equal(new URL(proj.url).searchParams.get("W"), String(FX.current_lineup_week.week), "for the lineup week");
+  const list = tx.split("Per game Trending")[1];
+  t.match(list, /Mason Rudolph Proj 13\.6 · QB · PIT · 40 pts · 4\/g/, "projection first on the row");
+  t.ok(list.indexOf("Mason Rudolph") < list.indexOf("Brandon Aiyuk") && list.indexOf("Brandon Aiyuk") < list.indexOf("Ronnie Quiet"), "sorted by projection by default");
+  t.match(list, /Larry Linebacker Proj — /, "a blank projection is shown as none, never 0");
+  await a.click({ "data-act": "mksort", "data-v": "pts" });
+  const byPts = text(a.html()).split("Per game Trending")[1];
+  t.ok(byPts.indexOf("Ronnie Quiet") < byPts.indexOf("Mason Rudolph"), "Points sort: Quiet (95) first");
 });
 
 test("Trending strip: free agents at UPS positions only, MFL's order, and it follows the position chip", async () => {
@@ -123,12 +135,14 @@ test("Trending strip: free agents at UPS positions only, MFL's order, and it fol
 });
 
 test("Bid, first group: one group sent after a fresh read, confirmed from MFL's read-back; nothing else touched", async () => {
-  const a = boot(); await market(a);
+  const now = team(ME).players.filter((p) => p.status === "ROSTER").length;
+  const a = boot({ rosterSize: now + 2 }); await market(a);
   await a.click({ "data-act": "mkgo", "data-pid": "90004" });
-  t.match(text(a.html()), /Your first bid: its own group\./); t.match(text(a.html()), /Roster goes to/);
+  t.match(text(a.html()), /Your first bid: its own group\./);
+  t.match(text(a.html()), new RegExp("If every group wins: " + (now + 1) + " of " + (now + 2) + " players\\. " + now + " now · \\+1 each from group 1"));
   await a.click({ "data-act": "mkamt", "data-i": "0", "data-v": "1" }); await a.click({ "data-act": "mkamt", "data-i": "0", "data-v": "1" });
   await a.change({ "data-act": "mkdrop", "data-i": "0" }, drop());
-  t.match(text(a.html()), /Roster stays at/);
+  t.match(text(a.html()), /every bid has a drop/);
   const before = a.calls.filter((c) => c.path === "/api/waivers/pending").length;
   await a.click({ "data-act": "mksend" }); await tick(40);
   t.ok(a.calls.filter((c) => c.path === "/api/waivers/pending").length > before, "read MFL just before sending");
@@ -143,10 +157,11 @@ test("Bid with groups on MFL: the dropdown must be chosen; an alternative goes l
   const a = boot({ rounds: [{ round: 1, picks: [{ add_pid: "90001", bid_dollars: 2000, drop_pid: "" }] }, { round: 2, picks: [{ add_pid: "90002", bid_dollars: 1000, drop_pid: "" }] }] });
   await market(a);
   await a.click({ "data-act": "mkgo", "data-pid": "90004" });
-  t.match(a.html(), /data-act="mksend" disabled/, "no Submit until a group is chosen"); t.match(text(a.html()), /New group 3 · separate pickup/);
+  t.match(a.html(), /data-act="mksend" disabled/, "no Submit until a group is chosen"); t.match(text(a.html()), /Group 1 - Add conditional/); t.match(text(a.html()), /Group 3 - New Bid/);
   await a.click({ "data-act": "mksend" }); t.equal(a.W.posts.length, 0);
   await a.change({ "data-act": "mkwhere" }, "1");
-  t.match(text(a.html()), /1\. Mason Rudolph.*2\. Ronnie Quiet/, "the new bid goes last"); t.match(text(a.html()), /first bid MFL can award wins/);
+  t.match(text(a.html()), /1\. Mason Rudolph.*2\. Ronnie Quiet/, "the new bid goes last"); t.match(text(a.html()), /Only one bid in this group can win\. MFL tries them in this order\./);
+  t.match(text(a.html()), /\+1 each from groups 1 and 2/, "the roster check counts both groups");
   await a.click({ "data-act": "mkmv", "data-i": "1", "data-v": "-1" });
   t.match(text(a.html()), /1\. Ronnie Quiet.*2\. Mason Rudolph/, "and can be moved up");
   await a.click({ "data-act": "mksend" }); await tick(40);
@@ -216,6 +231,43 @@ test("First come, first served: Add now with a drop, confirmed by the worker's r
   t.ok(a.calls.filter((c) => c.path === "/roster-workbench").length > rw, "the roster is read again");
 });
 
+test("Roster check: every group can win one player; over the max is flagged, and so is a drop named in two groups", async () => {
+  const now = team(ME).players.filter((p) => p.status === "ROSTER").length;
+  const a = boot({ rosterSize: now + 1, rounds: [{ round: 1, picks: [{ add_pid: "90001", bid_dollars: 2000, drop_pid: "" }, { add_pid: "90003", bid_dollars: 1000, drop_pid: drop() }] }, { round: 2, picks: [{ add_pid: "90002", bid_dollars: 1000, drop_pid: "" }] }] });
+  await market(a);
+  await a.click({ "data-act": "mkgo", "data-pid": "90004" }); await a.change({ "data-act": "mkwhere" }, "new");
+  let tx = text(a.html());
+  t.match(tx, new RegExp("If every group wins: " + (now + 3) + " players, over the " + (now + 1) + " max by 2\\. Add a drop to a bid\\."), "three groups, each can add one");
+  t.match(tx, /\+1 each from groups 1, 2 and 3/); t.match(a.html(), /class="mkchk warn"/);
+  await a.change({ "data-act": "mkdrop", "data-i": "0" }, drop());
+  tx = text(a.html());
+  t.match(tx, new RegExp("over the " + (now + 1) + " max by 1"), "a drop on the only bid of group 3 takes it out of the count");
+  t.match(tx, /is the drop in more than one group; he can only be dropped once\./, "the same drop in groups 1 and 3 is named");
+  await a.click({ "data-act": "mkclose" }); await a.click({ "data-act": "mksub", "data-v": "bids" });
+  t.match(text(a.html()), new RegExp("If every group wins: " + (now + 2) + " players, over"), "the Bids tab shows the same check for what MFL holds");
+  t.equal(a.W.posts.length, 0);
+});
+
+test("A free agent's name opens the shared player profile: projection, Bid, a no-contract tab; Bid opens the sheet over it", async () => {
+  const a = boot(); await market(a);
+  await a.click({ "data-act": "mkp", "data-pid": "90001" }); await tick(30);
+  let h = a.html(), tx = text(h);
+  t.match(h, /aria-label="Player profile: Mason Rudolph"/, "the same profile sheet as a rostered player"); t.match(h, /data-act="ptab" data-v="perf" aria-selected="true"/, "opens on Performance");
+  t.match(tx, /Free agent Week \d+ projection 13\.6 · 40 pts · 4\/g this season/); t.match(tx, /▲ 27% of MFL leagues added him this week/);
+  t.match(h, /data-act="mkgo" data-pid="90001">Bid</);
+  await a.click({ "data-act": "ptab", "data-v": "contract" });
+  t.match(text(a.html()), /No UPS contract\. Blind bid 1 year · WW · the winning bid is his salary this season First come, first served 1 year · WW · \$1K/);
+  await a.click({ "data-act": "mkgo", "data-pid": "90001" });
+  t.match(text(a.html()), /Bid · Mason Rudolph/, "the bid sheet opens over the profile");
+  await a.click({ "data-act": "mkclose" });
+  t.match(a.html(), /aria-label="Player profile: Mason Rudolph"/, "Cancel goes back to the profile");
+  t.equal(a.W.posts.length, 0);
+  const b = boot({ signedOut: true }); await market(b);
+  await b.click({ "data-act": "mkgo", "data-pid": "90002" }); await tick(30);
+  t.match(b.html(), /aria-label="Player profile: Brandon Aiyuk"/); t.match(text(b.html()), /Sign in to bid or add: open the test league home page link on this phone\./);
+  t.doesNotMatch(b.html().split('aria-label="Player profile')[1], /data-act="mkgo"/, "no Bid button on the profile before sign-in");
+});
+
 test("Pure parts: bid outcomes and the pending normalizer never read unknown as empty", () => {
   t.equal(MK.pendRounds({ ok: true, known: false, rounds: null }), null);
   t.deepEqual(MK.pendRounds({ ok: true, known: true, rounds: [{ round: "2", picks: [{ add_pid: 5, bid_dollars: "1000" }] }, { round: 1, picks: [] }] }), [{ round: 2, picks: [{ add_pid: "5", bid_dollars: 1000, drop_pid: "" }] }]);
@@ -226,6 +278,8 @@ test("Pure parts: bid outcomes and the pending normalizer never read unknown as 
   t.equal(MK.bidOutcome({ ok: false, status: 502, body: { ok: false, error: "verify_mismatch" } }, 3, want).state, "different");
   t.equal(MK.bidOutcome({ ok: false, status: 401, body: { ok: false, error: "MISSING_VIEWER_COOKIE" } }, 3, want).reason, "Your sign-in expired. Open the test league home page link again.");
   t.equal(MK.hotList({ hot: { known: false, players: null } }), null, "an unreadable trending read is not an empty one");
+  t.deepEqual(MK.projMap({ projectedScores: { week: "13", playerScore: [{ id: 1, score: "4.5" }, { id: 2, score: "" }] } }, 13), { 1: 4.5 }, "blank = no projection");
+  t.equal(MK.projMap({ projectedScores: { week: "12", playerScore: [] } }, 13), null, "another week's list is not this week's");
 });
 
 test("Build: the Test target carries lib/market.js and passes its scans; the Preview build has no Market code", async () => {
