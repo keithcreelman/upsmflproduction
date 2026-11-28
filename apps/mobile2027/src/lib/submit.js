@@ -188,6 +188,8 @@
   function weekProj(cfg, w) { return getJson(address(cfg, "/api/mfl-export", { TYPE: "projectedScores", YEAR: cfg.season, W: w, JSON: 1 })); }
   // Scores R15 (Keith 2026-11-28): MFL's live scoring for one week (every team's starters, points and game clock), the read the current phone app's scoreboard makes
   function liveScoring(cfg, w) { return getJson(address(cfg, "/api/mfl-export", { TYPE: "liveScoring", YEAR: cfg.season, W: w, DETAILS: 1, JSON: 1 })); }
+  // Scores R15 (Keith 2026-11-28): the stat lines behind one player's points for a week (MFL's Detailed Results, as the current app's scoreboard reads it)
+  function detailed(cfg, pid, w) { return getJson(address(cfg, "/api/mfl-detailed", { YEAR: cfg.season, P: pid, W: w })); }
   function seasonScores(cfg, w) { return getJson(address(cfg, "/api/mfl-export", { TYPE: "playerScores", YEAR: cfg.season, W: w === "AVG" ? "AVG" : "YTD", JSON: 1 })); }
   function threeDetail(cfg, fid, id) { if (!token()) return Promise.resolve({ ok: false, status: 401, body: null }); return getJson(address(cfg, "/api/trades/3way", threeParams(cfg, fid, { id: String(id), _: Date.now() }))); }
   // A counter (the classic app's COUNTER): the worker declines offer `tradeId` on MFL and sends `body` (the builder's offer) back to the team that made it.
@@ -228,6 +230,6 @@
   root.UPS2027 = root.UPS2027 || {};
   root.UPS2027.submit = { token: token, signOut: signOut, whoami: whoami, lineup: lineup, rosterMove: rosterMove, mflStarters: mflStarters,
     trades: { offers: tradeOffers, assets: tradeAssets, lock: tradeLock, rosterIds: rosterIds, check: tradeCheck, action: tradeAction, create: tradeCreate,
-      threeList: threeList, threeCreate: threeCreate, threeCancel: threeCancel, threeRecheck: threeRecheck, threeRespond: threeRespond, threeDetail: threeDetail, counter: tradeCounter, weekProj: weekProj, seasonScores: seasonScores, liveScoring: liveScoring },
+      threeList: threeList, threeCreate: threeCreate, threeCancel: threeCancel, threeRecheck: threeRecheck, threeRespond: threeRespond, threeDetail: threeDetail, counter: tradeCounter, weekProj: weekProj, seasonScores: seasonScores, liveScoring: liveScoring, detailed: detailed },
     waivers: { state: waiverState, availability: waiverAvail, pending: waiverPending, hotCold: hotCold, freeAgents: freeAgents, bid: bidGroup, add: addNow } };
 })(window);

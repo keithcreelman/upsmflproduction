@@ -886,13 +886,30 @@
     }, function (e) { S.sc.live = S.sc.live.state === "ok" ? Object.assign(S.sc.live, { busy: false }) : { state: "error", why: String((e && e.message) || e) }; render(true); scSchedule(); });
   }
   if (document && document.addEventListener) document.addEventListener("visibilitychange", function () { if (!document.hidden && scVisible()) scLoad(false); });   // back on the page: catch up, then the timer resumes
-  function scHandle(act, v) {
-    var c = S.sc;
+  function scHandle(act, v, el) {
+    var c = S.sc, pid = el && el.getAttribute ? el.getAttribute("data-pid") : null;
     if (act === "scopen") { S.tab = "league"; S.lgSub = "scores"; S.profile = null; S.sheet = null; render(); scLoad(false); }
     else if (act === "scvs") { c.open = c.open === v ? "" : v; render(true); }
     else if (act === "scbench") { c.bench = !c.bench; render(true); }
     else if (act === "scap") { if (v === "live" || v === "proj") { c.ap = v; render(true); } }
     else if (act === "scretry") scLoad(true);
+    else if (act === "scbd" && pid) { c.bd = pid; S.sheet = "scbd"; render(); scDetail(pid, false); }   // Keith 2026-11-28: tap a score for its stats
+    else if (act === "scbdretry" && c.bd) scDetail(c.bd, true);
+    else if (act === "scbdclose") { c.bd = null; S.sheet = null; render(); }
+    else if (act === "scprof" && pid) { c.bd = null; S.sheet = null; openProfile(pid, false, true); }
+  }
+  // One player's MFL Detailed Results for the lineup week: read once per week and player (a live game's lines are read again after 60 s)
+  function scDetail(pid, force) {
+    var wk = S.model && S.model.week, key = wk + "|" + pid, rec = S.sc.bdc[key], TTs = TT();
+    if (!wk || !TTs || !TTs.detailed) return;
+    if (rec && rec.state === "loading") return;
+    if (!force && rec && rec.state === "ok" && (!rec.live || Date.now() - rec.at < 60000)) return;
+    S.sc.bdc[key] = { state: "loading" }; render(true);
+    TTs.detailed(cfg, pid, wk).then(function (r) {
+      var b = r && r.body, ok = b && Array.isArray(b.lines) && b.ok !== false;   // the lines array is the proof (an unknown route answers a bare ok)
+      S.sc.bdc[key] = ok ? { state: "ok", data: b, at: Date.now(), live: U.scores.anyLive(S) } : { state: "error", why: b && b.found === false ? "MFL didn’t return his stats." : (b && b.error) || ("HTTP " + (r && r.status)) };
+      render(true);
+    }, function (e) { S.sc.bdc[key] = { state: "error", why: String((e && e.message) || e) }; render(true); });
   }
   function mkPending() { return mkMe() ? mkRead("pend", function () { return WV().pending(cfg); }, MK().pendRounds) : Promise.resolve(null); }
   function loadMarket(force) {
@@ -1117,7 +1134,7 @@
   });
   function handle(act, v, el) {
     if (/^tr[a-z0-9]+$/.test(act || "")) { if (S.tr) trHandle(act, v, el); return; }   // Trades v1 (every trade tap starts "tr")
-    if (/^sc[a-z]+$/.test(act || "") && S.sc && act !== "scteam") { scHandle(act, v); return; }   // Scores R15 (every Scores tap starts "sc"; the team select answers on change)
+    if (/^sc[a-z]+$/.test(act || "") && S.sc && act !== "scteam") { scHandle(act, v, el); return; }   // Scores R15 (every Scores tap starts "sc"; the team select answers on change)
     if (/^mk[a-z0-9]+$/.test(act || "")) { if (S.mk && act !== "mkwhere" && act !== "mkdrop" && act !== "mkadddrop") mkHandle(act, v, el); return; }   // Market R14 (every Market tap starts "mk"; dropdowns answer on change)
     if (act === "submit") doSubmit();
     else if (act === "optimal") doOptimal();

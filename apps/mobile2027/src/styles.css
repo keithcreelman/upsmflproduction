@@ -650,3 +650,14 @@ button.btnrow{cursor:pointer}
 .scap .rec{flex:none;width:44px;text-align:right}
 .scap .in{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .scseg{margin:4px 0 6px}
+/* Scores R15 review (Keith 11-28): tap a score for its stats; the bench in head to head */
+.scpb{all:unset;cursor:pointer;font-weight:800;font-variant-numeric:tabular-nums;text-decoration:underline;text-decoration-color:var(--mu);text-underline-offset:3px;min-height:32px;min-width:36px;display:inline-flex;align-items:center;justify-content:flex-end}
+.scpb:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.scs.l .scpb{justify-content:flex-end}.scs.r .scpb{justify-content:flex-start}
+.schr.bn{opacity:.75}
+.scbdl{display:flex;flex-direction:column;margin:6px 0}
+.scbdr{display:flex;align-items:baseline;gap:8px;padding:5px 0;border-top:1px solid var(--bd);font-size:14px}
+.scbdr .in{flex:1;min-width:0}.scbdr b{flex:none;font-variant-numeric:tabular-nums}
+.scbdr.bn .in{color:var(--mu)}
+.scbdr.tot{border-top:2px solid var(--tx);font-weight:800}
+.scbdr b.ok,.ex.ok{color:var(--ok)}.scbdr b.cr,.ex.cr{color:var(--cr)}

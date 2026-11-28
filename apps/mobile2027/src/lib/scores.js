@@ -21,7 +21,8 @@
   function short(n) { var s = String(n || ""), i = s.indexOf(" "); return i > 0 ? s.charAt(0) + ". " + s.slice(i + 1) : s; }
   function btn(a, cls, attrs, label) { return '<button class="' + cls + '" data-act="' + a + '"' + attrs + ">" + label + "</button>"; }
 
-  function fresh() { return { live: { state: "idle" }, fid: "", open: "", bench: false, ap: "live" }; }
+  // bench shown by default (Keith 2026-11-28: "I also need to see the bench"); bd: the player whose stat lines are open; bdc: those reads by week|player
+  function fresh() { return { live: { state: "idle" }, fid: "", open: "", bench: true, ap: "live", bd: null, bdc: {} }; }
 
   // ---- the week's reads ----
   function week(S) { return S.model && S.model.week; }
@@ -130,15 +131,20 @@
       var lab = (A[g] || B[g]).label || g;
       return '<div class="schg"><span>' + esc(lab) + '</span><span class="mu sm">' + f1(A[g] ? A[g].live : 0) + " – " + f1(B[g] ? B[g].live : 0) + "</span></div>" + rows;
     }).join("");
-    return '<div class="sch2"><div class="schh"><b>' + esc(me.name) + "</b><b>" + esc(o.name) + "</b></div>" + (out || '<div class="ex">No starters reported yet.</div>') + "</div>";
+    var nb = Math.max(me.bench.length, o.bench.length), bench = "";
+    for (var j = 0; j < nb; j++) bench += '<div class="schr bn">' + side(S, me.bench[j], "l") + side(S, o.bench[j], "r") + "</div>";
+    if (nb) bench = '<div class="schg"><span>Bench</span><span class="mu sm">not counted</span></div>' + bench;
+    return '<div class="sch2"><div class="schh"><b>' + esc(me.name) + "</b><b>" + esc(o.name) + "</b></div>" + (out || '<div class="ex">No starters reported yet.</div>') + bench + "</div>";
   }
   function side(S, p, lr) {
     if (!p) return '<div class="scs ' + lr + '"></div>';
     var nm = btn("card", "plk", ' data-pid="' + esc(p.pid) + '" data-x="1"', esc(short(p.name)));
-    var pts = '<b class="scp">' + f1(p.live) + "</b>";
+    var pts = ptsBtn(p, "scp");
     var info = '<span class="in">' + nm + '<small class="mu">' + esc(posText(p.pos) + " · " + stateLine(S, p)) + "</small></span>";
     return '<div class="scs ' + lr + (p.playing ? " on" : "") + '">' + (lr === "l" ? info + pts : pts + info) + "</div>";
   }
+  // The points are a button: tap for the stat lines behind them
+  function ptsBtn(p, cls) { return btn("scbd", "scpb" + (cls ? " " + cls : ""), ' data-pid="' + esc(p.pid) + '" aria-label="' + esc(p.name + ": " + f1(p.live) + " points. Show the stats") + '"', f1(p.live)); }
   function lineup(S, c, t) {
     var LS = c.LS, rows = LS.groupStarters(t.starters).map(function (g) {
       return '<div class="schg"><span>' + esc(g.label) + '</span><span class="mu sm">' + f1(g.live) + "</span></div>" + g.rows.map(function (p) { return row(S, p); }).join("");
@@ -149,7 +155,7 @@
   }
   function row(S, p) {
     return '<div class="scr' + (p.playing ? " on" : "") + '">' + face(S, p) + '<span class="in">' + btn("card", "plk", ' data-pid="' + esc(p.pid) + '" data-x="1"', esc(short(p.name))) +
-      '<small class="mu">' + esc(posText(p.pos) + " · " + F.commonCode(p.nfl || "FA") + " · " + stateLine(S, p)) + '</small></span><span class="scn"><b>' + f1(p.live) + '</b><small class="mu">' + (p.done ? "" : "proj " + f1(p.projFinal)) + "</small></span></div>";
+      '<small class="mu">' + esc(posText(p.pos) + " · " + F.commonCode(p.nfl || "FA") + " · " + stateLine(S, p)) + '</small></span><span class="scn">' + ptsBtn(p, "") + '<small class="mu">' + (p.done ? "" : "proj " + f1(p.projFinal)) + "</small></span></div>";
   }
   function allPlay(S, c) {
     var all = teamsOf(S).map(function (t) { return c.team(t.id); }).filter(function (x) { return x.hasData; }), proj = S.sc.ap === "proj";
@@ -171,6 +177,63 @@
       (opps.length ? opps.map(function (o) { return oppRow(S, c, me, o); }).join("") : '<div class="ex">No opponent this week (bye). All-Play still counts.</div>') + "</div>";
     return picker(S, fid) + top + lineup(S, c, me) + allPlay(S, c);
   }
+  // ---- the stat lines behind a player's points (MFL Detailed Results through /api/mfl-detailed) ----
+  // MFL's raw lines re-expressed as the current app shows them (site/m/views/scores.js transformLines, a mirror of desktop Game Day): a second yardage
+  // line is the milestone bonus; touchdowns grouped by type and length tier ("2 Passing TD (1-49 yd)") with the 50+ yard bonus on its own line; zero-point
+  // lines dropped. Totals unchanged.
+  var YARD_MS = { Rushing: [100, 150, 200, 250], Receiving: [100, 150, 200], Passing: [300, 375, 425] };
+  function statLines(lines) {
+    var seenYd = {}, agg = {}, out = [];
+    (lines || []).forEach(function (l) {
+      var stat = String(l.stat || ""), pts = Number(l.points) || 0;
+      var td = stat.match(/^(\d+)\s*yd\s+(.+?)\s+TD$/i);
+      if (td) {
+        var len = parseInt(td[1], 10), type = td[2], fifty = len >= 50, tier = fifty ? "50+" : "1-49", bk = "B|" + type + "|" + tier;
+        if (!agg[bk]) { agg[bk] = { count: 0, points: 0, stat: type + " TD (" + tier + " yd)" }; out.push({ ref: bk }); }
+        agg[bk].count++; agg[bk].points += fifty ? (pts - 1) : pts;
+        if (fifty) { var nk = "N|" + type; if (!agg[nk]) { agg[nk] = { count: 0, points: 0, stat: "Bonus 50+ yd " + type + " TD", bonus: true }; out.push({ ref: nk }); } agg[nk].count++; agg[nk].points += 1; }
+        return;
+      }
+      var yd = stat.match(/^(\d+)\s+(Rushing|Receiving|Passing)\s+Yards$/i);
+      if (yd) {
+        var kind = yd[2].charAt(0).toUpperCase() + yd[2].slice(1).toLowerCase();
+        if (seenYd[kind]) { var val = parseInt(yd[1], 10), thr = 0; (YARD_MS[kind] || []).forEach(function (m) { if (val >= m) thr = m; }); out.push({ points: pts, stat: "Bonus " + (thr || "") + "+ " + kind + " Yards", bonus: true }); }
+        else { seenYd[kind] = true; out.push({ points: pts, stat: stat }); }
+        return;
+      }
+      out.push({ points: pts, stat: stat });
+    });
+    return out.map(function (e) { if (!e.ref) return e; var a = agg[e.ref]; return { points: a.points, stat: a.count + " " + a.stat, bonus: a.bonus }; })
+      .filter(function (e) { return Math.round((Number(e.points) || 0) * 100) !== 0; });
+  }
+  function findPlayer(S, h, pid) {
+    var c = ctx(S, h); if (!c) return null;
+    var hit = null;
+    teamsOf(S).some(function (t) { var tm = c.team(t.id); return tm.starters.concat(tm.bench).some(function (p) { if (p.pid === pid) { hit = p; return true; } return false; }); });
+    return { c: c, p: hit };
+  }
+  function bdSheet(S, h) {
+    var pid = S.sc.bd, w = week(S), f = findPlayer(S, h, pid), p = f && f.p, m = S.model && S.model.byId[pid];
+    var name = p ? p.name : m ? m.name : "Player " + pid, rec = S.sc.bdc[w + "|" + pid], out = "";
+    var sub = (p ? posText(p.pos) + " · " + F.commonCode(p.nfl || "FA") + " · " : "") + "Week " + w + (p ? " · " + stateLine(S, p) : "");
+    out += '<div class="ex">' + esc(sub) + "</div>";
+    if (!rec || rec.state === "loading") out += '<div class="ex">Loading the stats…</div>';
+    else if (rec.state === "error") out += '<div class="card hl"><b>Couldn’t load the stats.</b><div class="ex">' + esc(rec.why || "") + "</div>" + btn("scbdretry", "btn blk", "", "Try again") + "</div>";
+    else {
+      var d = rec.data, ls = statLines(d.lines), game = d.player && (d.player.game || d.player.score);
+      if (game) out += '<div class="ex"><b>' + esc(game) + "</b></div>";
+      if (!ls.length) out += '<div class="ex">' + (p && p.yet ? "Hasn’t played yet." : "No scoring stats this week.") + "</div>";
+      else out += '<div class="scbdl">' + ls.map(function (l) { var pos = (Number(l.points) || 0) >= 0; return '<div class="scbdr' + (l.bonus ? " bn" : "") + '"><span class="in">' + esc(l.stat) + '</span><b class="' + (pos ? "ok" : "cr") + '">' + (pos ? "+" : "") + f1(l.points) + "</b></div>"; }).join("") + "</div>";
+      var subtotal = d.subtotal != null ? Number(d.subtotal) : (d.lines || []).reduce(function (a, l) { return a + (Number(l.points) || 0); }, 0);
+      if (ls.length) out += '<div class="scbdr tot"><span class="in">Total</span><b>' + f1(subtotal) + "</b></div>";
+      var note = p && f.c.LS.projectionNote ? f.c.LS.projectionNote(p, subtotal, f1) : null;   // the shared core's words: vs projection / projected now / not played
+      if (note) out += '<div class="ex ' + (note.good ? "ok" : "cr") + '">' + esc(note.text) + "</div>";
+      out += '<div class="mu sm">MFL Detailed Results</div>';
+    }
+    return '<div class="layer"><div class="scrim" data-act="scbdclose"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="' + esc(name) + ' stats" tabindex="-1"><div class="grab"></div><div class="top"><h3>' + esc(name) + " · " + f1(p ? p.live : 0) + "</h3></div>" + out +
+      btn("scprof", "btn blk", ' data-pid="' + esc(pid) + '"', "Player profile") + btn("scbdclose", "btn blk", "", "Close") + "</div></div>";
+  }
+  function layer(S, h) { return S.sheet === "scbd" && S.sc.bd ? bdSheet(S, h) : ""; }
   function asOf(S) {
     var r = S.sc.live, w = week(S);
     var t = r.state === "ok" && r.at ? new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }).format(new Date(r.at)) + " ET" : "";
@@ -178,5 +241,5 @@
   }
   function screen(S, h) { return h.scroller(h.header("League", asOf(S)), body(S, h)); }
 
-  return { fresh: fresh, home: home, card: card, screen: screen, body: body, viewFid: viewFid, opponents: opponents, ctx: ctx, anyLive: anyLive, anyYet: anyYet, stateLine: stateLine, short: short };
+  return { statLines: statLines, layer: layer, fresh: fresh, home: home, card: card, screen: screen, body: body, viewFid: viewFid, opponents: opponents, ctx: ctx, anyLive: anyLive, anyYet: anyYet, stateLine: stateLine, short: short };
 });

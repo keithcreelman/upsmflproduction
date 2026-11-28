@@ -963,6 +963,7 @@
     else if (!on && S.sheet === "result" && S.model && S.submit && S.submit.okTitle) layer = resultSheet(S);
     else if (!on && TRUI && /^tr/.test(S.sheet || "") && S.model) layer = TRUI.layer(S);
     else if (!on && MKUI && /^mk/.test(S.sheet || "")) layer = MKUI.layer(S);
+    else if (!on && SCUI && /^sc/.test(S.sheet || "")) layer = SCUI.layer(S, hh);   // Scores R15: a player's stat lines
     else if (S.sheet === "about") layer = aboutSheet(S);
     else if (!on && S.profile && S.model) layer = profile(S);
     else if (!on && S.sheet === "teams" && S.model) layer = teamSheet(S);
