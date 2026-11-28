@@ -20,7 +20,7 @@ const text = (h) => h.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
 async function fresh(me) {
   const L = D.createLoader(CFG, RC.createFetch(BUNDLE)); const core = await L.loadCore();
   const model = M.build(core.roster.data, core.league.data, core.weekly.data, core.week, 2026);
-  const S = { model, load: { core: "ok", coreNotes: [] }, penalty: { state: "idle" }, ns: { state: "idle" }, teamId: me, tab: "league", sub: "roster", view: "lineup", open: {}, flags: {}, profile: null, sheet: null,
+  const S = { model, load: { core: "ok", coreNotes: [] }, penalty: { state: "idle" }, ns: { state: "idle" }, teamId: me, tab: "team", sub: "trades", view: "lineup", open: {}, flags: {}, profile: null, sheet: null,
     skin: "system", vib: "1", build: "test", requestLog: [], wk: null, live: null, pf: { s: "pos", open: {}, res: {}, q: "", pos: "all", xt: false, xpos: "all", note: null },
     ct: { f: "all", l: "all", s: "exp", y: 0, d: 1, open: {}, hist: {}, bd: false, cat: {}, ns: false }, requestSummary: { requests: 0, ok: 0, failed: 0, refused: 0, nonGet: 0 }, sample: { on: false },
     plans: {}, submitMode: true, me: { signedIn: true, fid: me }, intel: { status: null, mu: {}, wk: {}, scores: {}, sched: {}, players: null, cal: null, proj: {}, reread: {} } };

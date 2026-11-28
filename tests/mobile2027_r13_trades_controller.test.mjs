@@ -126,9 +126,9 @@ function boot() {
   return { W, calls, click, type, typeCap, html: () => appEl.innerHTML };
 }
 
-test("League › Trades: the owner's offers and the lock load; nothing is POSTed until a tap", async () => {
+test("Team › Trades (Keith 2026-11-28): the owner's offers and the lock load; nothing is POSTed until a tap", async () => {
   const a = boot(); await tick(60);
-  await a.click({ "data-act": "nav", "data-v": "league" }); await tick(30);
+  await a.click({ "data-act": "nav", "data-v": "team" }); await a.click({ "data-act": "sub", "data-v": "trades" }); await tick(30);
   const tx = text(a.html());
   t.match(tx, /To you · 1/); t.match(tx, /You sent · 1/); t.match(tx, /Trades lock Thu, Dec 3, 8:15 PM ET\./);
   t.match(a.html(), /data-act="trreview" data-v="777"/); t.match(a.html(), /data-act="trreview" data-v="778"/); t.match(a.html(), /data-act="trpropose"/);
@@ -138,7 +138,7 @@ test("League › Trades: the owner's offers and the lock load; nothing is POSTed
 
 test("New offer: pick a team and players (round 6 off), check, send once; confirmed when MFL's pending list shows the offer", async () => {
   const a = boot(); await tick(60);
-  await a.click({ "data-act": "nav", "data-v": "league" }); await tick(30);
+  await a.click({ "data-act": "nav", "data-v": "team" }); await a.click({ "data-act": "sub", "data-v": "trades" }); await tick(30);
   await a.click({ "data-act": "trpropose" }); await a.click({ "data-act": "trteams", "data-v": "to" }); await a.click({ "data-act": "trteampick", "data-v": THEM }); await tick(20);
   await a.click({ "data-act": "trnote" }); t.match(a.html(), /id="trnote"/, "the note opens on a tap");
   const mine = team(ME).players[2].id, theirs = team(THEM).players[1].id;
@@ -167,7 +167,7 @@ test("New offer: pick a team and players (round 6 off), check, send once; confir
 
 test("Accept: reviewed first, confirmed only when the owner's MFL roster shows the player; a refusal says why and changes nothing", async () => {
   const a = boot(); await tick(60);
-  await a.click({ "data-act": "nav", "data-v": "league" }); await tick(30);
+  await a.click({ "data-act": "nav", "data-v": "team" }); await a.click({ "data-act": "sub", "data-v": "trades" }); await tick(30);
   await a.click({ "data-act": "traccept" }); t.equal(a.W.posts.length, 0, "no accept without a review");
   await a.click({ "data-act": "trreview", "data-v": "777" }); await tick(20);
   t.deepEqual(a.W.posts.map((p) => p.body.action), ["preview"]);
@@ -177,14 +177,14 @@ test("Accept: reviewed first, confirmed only when the owner's MFL roster shows t
   t.match(text(a.html()), /Trade accepted Confirmed on MFL\./);
   t.ok(a.calls.some((c) => c.path === "/api/mfl-export" && new URL(c.url).searchParams.get("TYPE") === "rosters"), "the roster was read back");
   const b = boot(); await tick(60); b.W.refuseAccept = true;
-  await b.click({ "data-act": "nav", "data-v": "league" }); await tick(30);
+  await b.click({ "data-act": "nav", "data-v": "team" }); await b.click({ "data-act": "sub", "data-v": "trades" }); await tick(30);
   await b.click({ "data-act": "trreview", "data-v": "777" }); await tick(20); await b.click({ "data-act": "traccept" }); await tick(30);
   t.match(text(b.html()), /Trade NOT accepted Nothing changed on MFL\. Why: That trade is no longer pending on MFL\./);
 });
 
 test("Decline with a note, and Cancel: each confirmed only when the offer is gone from MFL's list", async () => {
   const a = boot(); await tick(60);
-  await a.click({ "data-act": "nav", "data-v": "league" }); await tick(30);
+  await a.click({ "data-act": "nav", "data-v": "team" }); await a.click({ "data-act": "sub", "data-v": "trades" }); await tick(30);
   await a.click({ "data-act": "trdecline", "data-v": "777" }); await a.type("trdeclnote", "too rich");
   await a.click({ "data-act": "trdeclinego" }); await tick(30);
   t.equal(a.W.posts[0].body.action, "reject"); t.equal(a.W.posts[0].body.message, "too rich");
@@ -197,7 +197,7 @@ test("Decline with a note, and Cancel: each confirmed only when the offer is gon
 
 test("3 teams: pick both teams, add assets, flip one's destination, check, send; it shows under 3-team and can be cancelled; a refusal says why", async () => {
   const a = boot(); await tick(60);
-  await a.click({ "data-act": "nav", "data-v": "league" }); await tick(30);
+  await a.click({ "data-act": "nav", "data-v": "team" }); await a.click({ "data-act": "sub", "data-v": "trades" }); await tick(30);
   await a.click({ "data-act": "trpropose" }); await a.click({ "data-act": "trmode", "data-v": "3" });
   await a.click({ "data-act": "trteams", "data-v": "b" }); await a.click({ "data-act": "trteampick", "data-v": THEM });
   await a.click({ "data-act": "trteams", "data-v": "c" }); await a.click({ "data-act": "trteampick", "data-v": "0004" }); await tick(20);
@@ -220,7 +220,7 @@ test("3 teams: pick both teams, add assets, flip one's destination, check, send;
   t.equal(a.W.posts.at(-1).path, "/api/trades/3way/cancel"); t.equal(a.W.posts.at(-1).body.id, id);
   t.match(text(a.html()), /Ménage cancelled Confirmed\./);
   const b = boot(); await tick(60); b.W.threeOff = true;
-  await b.click({ "data-act": "nav", "data-v": "league" }); await tick(30);
+  await b.click({ "data-act": "nav", "data-v": "team" }); await b.click({ "data-act": "sub", "data-v": "trades" }); await tick(30);
   await b.click({ "data-act": "trpropose" }); await b.click({ "data-act": "trmode", "data-v": "3" });
   await b.click({ "data-act": "trteams", "data-v": "b" }); await b.click({ "data-act": "trteampick", "data-v": THEM });
   await b.click({ "data-act": "trteams", "data-v": "c" }); await b.click({ "data-act": "trteampick", "data-v": "0004" }); await tick(20);
@@ -234,7 +234,7 @@ test("3 teams, as a partner: Accept and Decline on the card; confirmed only when
     participants: [{ slot: "initiator", fid: THEM, name: "C-Town", state: "" }, { slot: "team_b", fid: ME, name: "Blake Bombers", state: "pending" }, { slot: "team_c", fid: "0004", name: "Pure Greatness", state: "pending" }],
     movements: [{ from: { fid: THEM }, to: { fid: ME }, assets: [{ label: "Player X" }] }] }); };
   const a = boot(); seed(a); await tick(60);
-  await a.click({ "data-act": "nav", "data-v": "league" }); await tick(30);
+  await a.click({ "data-act": "nav", "data-v": "team" }); await a.click({ "data-act": "sub", "data-v": "trades" }); await tick(30);
   await a.click({ "data-act": "tr3review", "data-v": "t3-p" });
   t.match(a.html(), /data-act="tr3accept" data-v="t3-p">Accept/); t.match(a.html(), /data-act="tr3decline" data-v="t3-p"/); t.doesNotMatch(a.html(), /data-act="tr3cancel"/);
   await a.click({ "data-act": "tr3accept", "data-v": "t3-p" }); t.match(text(a.html()), /Accept this ménage\?/); t.equal(a.W.posts.length, 0, "nothing until confirmed");
@@ -243,14 +243,14 @@ test("3 teams, as a partner: Accept and Decline on the card; confirmed only when
   t.match(text(a.html()), /Accepted Waiting on Pure Greatness\./);
   await a.click({ "data-act": "resultok" }); await a.click({ "data-act": "tr3review", "data-v": "t3-p" }); t.doesNotMatch(a.html(), /data-act="tr3accept"/, "answered: no buttons");
   const b = boot(); seed(b); await tick(60);
-  await b.click({ "data-act": "nav", "data-v": "league" }); await tick(30);
+  await b.click({ "data-act": "nav", "data-v": "team" }); await b.click({ "data-act": "sub", "data-v": "trades" }); await tick(30);
   await b.click({ "data-act": "tr3review", "data-v": "t3-p" }); await b.click({ "data-act": "tr3decline", "data-v": "t3-p" }); await b.click({ "data-act": "tr3declinego" }); await tick(30);
   t.equal(b.W.posts[0].body.action, "decline"); t.match(text(b.html()), /Ménage declined Confirmed\./);
 });
 
 test("Counter: from the Review, the builder starts from the offer; Send counter declines the original and sends ours back; confirmed when MFL shows both", async () => {
   const a = boot(); await tick(60);
-  await a.click({ "data-act": "nav", "data-v": "league" }); await tick(30);
+  await a.click({ "data-act": "nav", "data-v": "team" }); await a.click({ "data-act": "sub", "data-v": "trades" }); await tick(30);
   await a.click({ "data-act": "trreview", "data-v": "777" }); await tick(20);
   await a.click({ "data-act": "trcounter", "data-v": "777" }); await tick(20);
   const h = text(a.html());
@@ -267,7 +267,7 @@ test("Counter: from the Review, the builder starts from the offer; Send counter 
 
 test("Lineup impact: opening a Review reads MFL's projections (this week to 17) and season points once; Details drills down; nothing is POSTed", async () => {
   const a = boot(); await tick(60);
-  await a.click({ "data-act": "nav", "data-v": "league" }); await tick(30);
+  await a.click({ "data-act": "nav", "data-v": "team" }); await a.click({ "data-act": "sub", "data-v": "trades" }); await tick(30);
   await a.click({ "data-act": "trreview", "data-v": "777" }); await tick(40);
   const pj = a.calls.filter((c) => c.path === "/api/mfl-export" && new URL(c.url).searchParams.get("TYPE") === "projectedScores").map((c) => +new URL(c.url).searchParams.get("W"));
   t.ok(pj.length >= 1 && pj[pj.length - 1] === 17, "weeks through 17: " + pj.join(","));
@@ -282,7 +282,7 @@ test("Lineup impact: opening a Review reads MFL's projections (this week to 17) 
 
 test("Keith 2026-11-27: a lost reply is checked against MFL. The counter went through: Confirmed. Nothing arrived: No answer, and nothing is resent", async () => {
   const a = boot(); await tick(60);
-  await a.click({ "data-act": "nav", "data-v": "league" }); await tick(30);
+  await a.click({ "data-act": "nav", "data-v": "team" }); await a.click({ "data-act": "sub", "data-v": "trades" }); await tick(30);
   await a.click({ "data-act": "trreview", "data-v": "777" }); await tick(20);
   await a.click({ "data-act": "trcounter", "data-v": "777" }); await tick(20);
   await a.click({ "data-act": "trcheck" }); await tick(20);
@@ -292,7 +292,7 @@ test("Keith 2026-11-27: a lost reply is checked against MFL. The counter went th
   await a.click({ "data-act": "resultok" }); t.match(text(a.html()), /You sent · 2/);
 
   const b = boot(); await tick(60);
-  await b.click({ "data-act": "nav", "data-v": "league" }); await tick(30);
+  await b.click({ "data-act": "nav", "data-v": "team" }); await b.click({ "data-act": "sub", "data-v": "trades" }); await tick(30);
   await b.click({ "data-act": "trpropose" }); await tick(20);
   await b.click({ "data-act": "trteams", "data-v": "to" }); await b.click({ "data-act": "trteampick", "data-v": THEM }); await tick(20);
   await b.click({ "data-act": "trpick", "data-fid": ME }); await b.click({ "data-act": "trtoggle", "data-v": "P_" + team(ME).players[0].id }); await b.click({ "data-act": "trclose" });
@@ -303,7 +303,7 @@ test("Keith 2026-11-27: a lost reply is checked against MFL. The counter went th
   t.match(text(b.html()), /No answer The test worker didn.t answer \(Load failed\) and MFL.s offer list doesn.t show it\./);
 
   const c = boot(); await tick(60);
-  await c.click({ "data-act": "nav", "data-v": "league" }); await tick(30);
+  await c.click({ "data-act": "nav", "data-v": "team" }); await c.click({ "data-act": "sub", "data-v": "trades" }); await tick(30);
   await c.click({ "data-act": "trreview", "data-v": "778" }); await tick(20);
   c.W.loseReply = 1; await c.click({ "data-act": "trcancel", "data-v": "778" }); await c.click({ "data-act": "trcancelgo" }); await tick(40);
   t.match(text(c.html()), /Offer cancelled Confirmed on MFL\./, "a lost reply on Cancel: the offer is gone from MFL, so it's confirmed");
@@ -311,7 +311,7 @@ test("Keith 2026-11-27: a lost reply is checked against MFL. The counter went th
 
 test("Keith 2026-11-27: a player's name opens his profile; cap money can be typed (held to its max); a counter has an open note that goes to MFL", async () => {
   const a = boot(); await tick(60);
-  await a.click({ "data-act": "nav", "data-v": "league" }); await tick(30);
+  await a.click({ "data-act": "nav", "data-v": "team" }); await a.click({ "data-act": "sub", "data-v": "trades" }); await tick(30);
   await a.click({ "data-act": "trreview", "data-v": "777" }); await tick(20);
   const pidThem = team(THEM).players[0].id;
   t.match(a.html(), new RegExp('<button class="plk" data-act="card" data-pid="' + pidThem + '" data-x="1">'), "the name is a button");
