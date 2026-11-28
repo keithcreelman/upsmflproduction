@@ -503,9 +503,13 @@
     var extensionEligible = !rookieOptionActionEligible(player) && (years === 1 || expiredRookie) &&
                             status.indexOf("tag") === -1 && !noFurtherExt &&
                             !myacEligible && (!mymEligible || tradedIn);
-    if (ladder) {
+    if (ladder && !tradedIn) {
       // On the ladder, Extension is rung 3 — Week 3 kickoff → Week 5 kickoff —
-      // and nothing after that.
+      // and nothing after that. (A player who arrived by TRADE is judged on the
+      // trade's own four-week window below instead (#1533): a fresh auction
+      // win's 1-year Vet-FAA status says nothing about the new team's rights —
+      // Kirk Cousins, traded 2026-11-10, was being held to a ladder that closed
+      // at Week 5.)
       extensionEligible = extensionEligible && ladder.stage === "extension";
     } else if (extensionEligible) {
       // Off the ladder (held veterans, rookies, in-season trades, in-season
