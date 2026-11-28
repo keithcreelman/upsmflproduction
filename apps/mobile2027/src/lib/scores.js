@@ -149,7 +149,14 @@
     }).join("");
     var other = P.rest.some(function (pr) { return pr.join("|") === key; });
     var me = divOf(S, P.mine.length ? P.mine[0][0] : ""), od = P.mine.map(function (pr) { return divOf(S, pr[1]); });
-    var cap = me && od.length && od.every(function (d) { return d && d.id === od[0].id; }) ? (od[0].id === me.id ? '<div class="scgcap"><span class="sctag dv">Division</span><span class="mu sm">' + esc(divName(me)) + "</span></div>" : '<div class="scgcap"><span class="sctag">Non-division</span><span class="mu sm">vs ' + esc(divName(od[0])) + "</span></div>") : "";
+    var cap = "";
+    if (me && od.length && od.every(function (d) { return d && d.id === od[0].id; })) {
+      if (od[0].id === me.id) cap = '<div class="scgcap"><span class="sctag dv">Division</span><span class="mu sm">' + esc(divName(me)) + "</span></div>";
+      else {
+        var bl = blocks(S, P.mine.concat(P.rest), P.mine[0][0]), T = bl && bl[0] && bl[0].mine ? tally(c, bl[0]) : null;
+        cap = '<div class="scgcap"><span class="sctag">Non-division</span><span class="sm">' + (T ? "<b>" + esc(divName(me)) + " " + T.rec + "</b> " : esc(divName(me)) + " ") + '<span class="mu">vs</span> ' + esc(divName(od[0])) + "</span></div>";
+      }
+    }
     return cap + (row ? '<div class="scgames" role="group" aria-label="Your games this week">' + row + "</div>" : "") +
       (P.rest.length ? btn("scall", "btn blk scallb" + (other ? " on" : ""), "", other ? "All matchups · viewing " + esc(abbr(S, sel[0]) + " vs " + abbr(S, sel[1])) : "All matchups") : "");
   }
@@ -183,8 +190,22 @@
     });
     return order.map(function (k) { return by[k]; }).sort(function (x, y) { return (y.mine - x.mine) || (x.a.id + x.b.id < y.a.id + y.b.id ? -1 : 1); });
   }
-  function blockHead(B) {
-    return '<div class="scbh"><span class="in">' + (B.inDiv ? "<b>" + esc(divName(B.a)) + "</b>" : "<b>" + esc(divName(B.a)) + '</b> <span class="mu">vs</span> <b>' + esc(divName(B.b)) + "</b>") + "</span>" +
+  // How the viewed team's division is doing against the other one (Keith 2026-11-28: "always show your division on the left side. So you can see
+  // how your division is doing"): its games won / lost / tied so far, from the shared core's verdicts; null before any game starts.
+  function tally(c, B) {
+    var w = 0, l = 0, t = 0, n = 0, fin = 0;
+    B.games.forEach(function (g) {
+      var X = c.team(g[0]), Y = c.team(g[1]), o = c.LS.outcome(c.source, X, Y);
+      if (!o) return; n++; if (c.LS.matchupState(c.source, X, Y) === "final") fin++;
+      if (o === "won" || o === "winning") w++; else if (o === "lost" || o === "losing") l++; else t++;
+    });
+    if (!n) return null;
+    var done = fin === B.games.length;
+    return { w: w, l: l, t: t, rec: w + "-" + l + (t ? "-" + t : ""), verb: w > l ? (done ? "won" : "leads") : w < l ? (done ? "lost" : "trails") : (done ? "tied" : "tied") };
+  }
+  function blockHead(B, T) {
+    return '<div class="scbh"><span class="in">' + (B.inDiv ? "<b>" + esc(divName(B.a)) + "</b>" : "<b>" + esc(divName(B.a)) + '</b> <span class="mu">vs</span> <b>' + esc(divName(B.b)) + "</b>") +
+      (T ? '<small class="sctl">' + esc(divName(B.a) + " " + T.verb + " " + T.rec) + "</small>" : "") + "</span>" +
       '<span class="sctag' + (B.inDiv ? " dv" : "") + '">' + (B.inDiv ? "Division" : "Non-division") + "</span></div>";
   }
   function allSheet(S, h) {
@@ -195,7 +216,7 @@
       return btn("scpick", "scamr" + (on ? " on" : "") + (nt ? " nt" : "") + (z ? " z" : ""), ' data-v="' + esc(pr.join("|")) + '"', '<span class="in">' + esc(A.name) + "</span><b>" + f1(A.live) + '</b><span class="mu">–</span><b>' + f1(B.live) + '</b><span class="in r">' + esc(B.name) + "</span>");
     }
     var bl = blocks(S, list, fid);
-    var rows = bl ? bl.map(function (B) { return '<section class="scblk' + (B.inDiv ? " dv" : "") + '" aria-label="' + esc(B.inDiv ? divName(B.a) + ", division games" : divName(B.a) + " vs " + divName(B.b) + ", non-division games") + '">' + blockHead(B) + (function () { var gi = 0; return B.games.map(function (pr, i, g) { if (i > 0 && g[i - 1][0] !== pr[0]) gi++; return row(pr, i, g, gi % 2 === 1); }).join(""); })() + "</section>"; }).join("")
+    var rows = bl ? bl.map(function (B) { return '<section class="scblk' + (B.inDiv ? " dv" : "") + '" aria-label="' + esc(B.inDiv ? divName(B.a) + ", division games" : divName(B.a) + " vs " + divName(B.b) + ", non-division games") + '">' + blockHead(B, B.mine && !B.inDiv ? tally(c, B) : null) + (function () { var gi = 0; return B.games.map(function (pr, i, g) { if (i > 0 && g[i - 1][0] !== pr[0]) gi++; return row(pr, i, g, gi % 2 === 1); }).join(""); })() + "</section>"; }).join("")
       : list.map(function (pr) { return row(pr); }).join("");
     return '<div class="layer"><div class="scrim" data-act="scallclose"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="All matchups" tabindex="-1"><div class="grab"></div><div class="top"><h3>All matchups · Week ' + week(S) + "</h3></div>" + rows + btn("scallclose", "btn blk", "", "Close") + "</div></div>";
   }
@@ -364,5 +385,5 @@
   }
   function screen(S, h) { return h.scroller(h.header("League", asOf(S)), body(S, h)); }
 
-  return { parseNfl: parseNfl, parseStand: parseStand, pairs: pairs, nflLine: nflLine, statLines: statLines, layer: layer, fresh: fresh, home: home, card: card, screen: screen, body: body, viewFid: viewFid, opponents: opponents, ctx: ctx, blocks: blocks, divName: divName, anyLive: anyLive, anyYet: anyYet, stateLine: stateLine, short: short };
+  return { parseNfl: parseNfl, parseStand: parseStand, pairs: pairs, nflLine: nflLine, statLines: statLines, layer: layer, fresh: fresh, home: home, card: card, screen: screen, body: body, viewFid: viewFid, opponents: opponents, ctx: ctx, blocks: blocks, tally: tally, divName: divName, anyLive: anyLive, anyYet: anyYet, stateLine: stateLine, short: short };
 });

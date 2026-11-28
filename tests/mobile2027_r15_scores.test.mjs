@@ -185,10 +185,11 @@ const DIVLEAGUE = (divs) => ({ league: { ...FX.league.league, divisions: { divis
   franchises: { franchise: Object.entries(divs).map(([id, division]) => ({ id, name: "Team " + id, division })) } } });
 test("All matchups in division blocks: a division block is marked and barred; a division-vs-division block names both; no division data keeps one list", async () => {
   const a = await boot2({ league: DIVLEAGUE({ ...REST, "0010": "00", "0003": "01", "0002": "01" }) }); await a.click({ "data-act": "nav", "data-v": "league" }); await tick(60);
-  t.match(text(a.html()), /Non-division vs Legion of Boom vs GRID/, "the team's own games say whom they are against");
+  t.match(text(a.html()), /Non-division Ice Up Son! 1-1 vs Legion of Boom vs GRID/, "the team's own games: its division's record so far and whom it plays (Keith: \"see how your division is doing\")");
   await a.click({ "data-act": "scall" });
   const h = a.html().split('aria-label="All matchups"')[1] || "", sh = text(h);
-  t.match(sh, /All matchups · Week \d+ Ice Up Son! vs Legion of Boom Non-division Blake Bombers 28\.5 – 18\.0 Gride Blake Bombers 28\.5 – 30\.0 CBP Legion of Boom Division Gride 18\.0 – 30\.0 CBP/, "the viewed team's block first; MFL's capitals shown as words");
+  t.match(sh, /All matchups · Week \d+ Ice Up Son! vs Legion of Boom Ice Up Son! tied 1-1 Non-division Blake Bombers 28\.5 – 18\.0 Gride Blake Bombers 28\.5 – 30\.0 CBP Legion of Boom Division Gride 18\.0 – 30\.0 CBP/, "the viewed team's block first, its division on the left with its record so far; MFL's capitals shown as words");
+  t.doesNotMatch(sh, /Legion of Boom (leads|trails|tied|won|lost)/, "only your division's block carries a record");
   t.match(h, /<section class="scblk dv" aria-label="Legion of Boom, division games"><div class="scbh">/, "the division block carries the bar");
   t.match(h, /<section class="scblk" aria-label="Ice Up Son! vs Legion of Boom, non-division games">/);
   t.match(h, /<span class="sctag dv">Division<\/span>/, "said in words, not color alone");
@@ -214,6 +215,13 @@ test("A three-on-three block lists each team's games together (MFL interleaves t
   const L = [["0010", "0005"], ["0010", "0002"], ["0010", "0006"], ["0008", "0005"], ["0012", "0005"], ["0008", "0002"], ["0012", "0002"], ["0008", "0006"], ["0012", "0006"]];
   const B = req(path.join(SRC, "lib/scores.js")).blocks(S, L, "0010");
   t.equal(B.length, 1); t.equal(B[0].inDiv, false);
+  // your division's record: leads / trails while games are live, won / lost once all are final, nothing before kickoff
+  const SC = req(path.join(SRC, "lib/scores.js"));
+  const fake = (pts, st) => ({ source: "live", LS: { matchupState: () => st, outcome: (src, X, Y) => st === "pre" ? "" : X.live === Y.live ? "tied" : X.live > Y.live ? (st === "final" ? "won" : "winning") : (st === "final" ? "lost" : "losing") }, team: (f) => ({ live: pts[f] || 0 }) });
+  const blk = { games: [["0010", "0005"], ["0008", "0002"], ["0012", "0006"]] };
+  t.equal(SC.tally(fake({ "0010": 9, "0008": 9, "0002": 1 }, "live"), blk).verb + " " + SC.tally(fake({ "0010": 9, "0008": 9, "0002": 1 }, "live"), blk).rec, "leads 2-0-1");
+  t.equal(SC.tally(fake({ "0005": 9, "0002": 9, "0012": 1 }, "final"), blk).verb, "lost");
+  t.equal(SC.tally(fake({}, "pre"), blk), null, "no record before any game starts");
   t.deepEqual(B[0].games.map((g) => g.join("-")), ["0010-0005", "0010-0002", "0010-0006", "0008-0005", "0008-0002", "0008-0006", "0012-0005", "0012-0002", "0012-0006"]);
   t.equal(a.W.posts.length, 0);
 });
