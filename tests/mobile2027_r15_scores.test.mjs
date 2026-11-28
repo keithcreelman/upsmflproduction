@@ -206,6 +206,18 @@ test("All matchups in division blocks: a division block is marked and barred; a 
   t.equal(a.W.posts.length + b.W.posts.length + c.W.posts.length, 0);
 });
 
+test("A three-on-three block lists each team's games together (MFL interleaves them), the viewed team's first", async () => {
+  const a = await boot2();   // the block order is pure: scores.js loaded on its own below
+  const { createRequire } = await import("node:module"); const req = createRequire(import.meta.url);
+  globalThis.self = globalThis; globalThis.UPS2027 = { format: req(path.join(SRC, "lib/format.js")), photo: req(path.join(SRC, "lib/photo.js")) };
+  const S = { model: { divisions: Object.fromEntries([["0010", "02"], ["0008", "02"], ["0012", "02"], ["0005", "00"], ["0002", "00"], ["0006", "00"]].map(([f, d]) => [f, { id: d, name: d === "02" ? "MAKE IT RAIN" : "ICE UP SON!" }])) } };
+  const L = [["0010", "0005"], ["0010", "0002"], ["0010", "0006"], ["0008", "0005"], ["0012", "0005"], ["0008", "0002"], ["0012", "0002"], ["0008", "0006"], ["0012", "0006"]];
+  const B = req(path.join(SRC, "lib/scores.js")).blocks(S, L, "0010");
+  t.equal(B.length, 1); t.equal(B[0].inDiv, false);
+  t.deepEqual(B[0].games.map((g) => g.join("-")), ["0010-0005", "0010-0002", "0010-0006", "0008-0005", "0008-0002", "0008-0006", "0012-0005", "0012-0002", "0012-0006"]);
+  t.equal(a.W.posts.length, 0);
+});
+
 test("Bench folds away, All-Play by live and by projection, and the team picker", async () => {
   const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "league" }); await tick(60);
   t.doesNotMatch(text(a.html()), /W\. Anderson DL · HOU/, "the bench is folded by default");

@@ -175,6 +175,12 @@
       if (!by[k]) { by[k] = { a: da, b: db, inDiv: da.id === db.id, mine: !!me && (da.id === me.id || db.id === me.id), games: [] }; order.push(k); }
       by[k].games.push(g);
     });
+    // inside a block, each team's games together (MFL lists a three-on-three week interleaved), in the order each team first appears on its side
+    order.forEach(function (k) {
+      var g = by[k].games, L = [], R = [];
+      g.forEach(function (pr) { if (L.indexOf(pr[0]) < 0) L.push(pr[0]); if (R.indexOf(pr[1]) < 0) R.push(pr[1]); });
+      by[k].games = g.map(function (pr, i) { return { pr: pr, i: i }; }).sort(function (x, y) { return (L.indexOf(x.pr[0]) - L.indexOf(y.pr[0])) || (R.indexOf(x.pr[1]) - R.indexOf(y.pr[1])) || (x.i - y.i); }).map(function (o) { return o.pr; });
+    });
     return order.map(function (k) { return by[k]; }).sort(function (x, y) { return (y.mine - x.mine) || (x.a.id + x.b.id < y.a.id + y.b.id ? -1 : 1); });
   }
   function blockHead(B) {
