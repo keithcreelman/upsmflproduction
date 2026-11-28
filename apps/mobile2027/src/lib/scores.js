@@ -136,7 +136,8 @@
     if (k) all.some(function (pr) { if (pr.join("|") === k || pr.slice().reverse().join("|") === k) { hit = pr; return true; } return false; });
     return hit || all[0] || null;
   }
-  function abbr(S, fid) { var t = teamsOf(S).filter(function (x) { return x.id === fid; })[0]; return t ? (t.abbrev || t.name) : fid; }
+  // MFL's abbreviation when it is a real one; a blank or a bare number (the test league's) falls back to the team name
+  function abbr(S, fid) { var t = teamsOf(S).filter(function (x) { return x.id === fid; })[0], a = t ? String(t.abbrev || "").trim() : ""; return t ? (a && !/^\d+$/.test(a) ? a : t.name) : fid; }
   function strip(S, c, P, sel) {
     var key = sel ? sel.join("|") : "";
     function line(t) { return '<span class="scc"><span class="in">' + esc(abbr(S, t.fid)) + "</span><b>" + f1(t.live) + "</b></span>"; }

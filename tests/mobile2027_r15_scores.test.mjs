@@ -156,7 +156,8 @@ test("Open scores: League › Scores (Trades beside it); the games strip, the ma
   // the strip: the team's own games first (it on the left), then the rest of the league, each game once
   const chips = [...h.matchAll(/data-act="scmu" data-v="([0-9|]+)"/g)].map((m) => m[1]);
   t.deepEqual(chips.slice(0, 2), ["0010|0003", "0010|0002"], "Blake Bombers' games first"); t.equal(new Set(chips).size, chips.length, "each game once");
-  t.ok(chips.includes("0003|0002"), "then the league"); t.match(h, /class="scchip on mine" data-act="scmu" data-v="0010\|0003" aria-pressed="true"/, "its first game is open");
+  t.ok(chips.includes("0003|0002"), "then the league");
+  t.doesNotMatch(text(h.split('class="scstrip"')[1].split('class="card scmu"')[0]), /\b00\d\d\b/, "chips never show a bare franchise number"); t.match(h, /class="scchip on mine" data-act="scmu" data-v="0010\|0003" aria-pressed="true"/, "its first game is open");
   // the header: both teams, record, players and minutes left, score, projection, the win bar
   t.match(tx, /Blake Bombers 7-4 · 2 left · 80 min 28\.5 Proj 43\.8 Live Gride 4-7 · 1 left · 30 min 18\.0 Proj 22\.5 (\d+)% (\d+)%/, "records from MFL's standings; 2 starters left with 20 + 60 min");
   const m = tx.match(/Proj 22\.5 (\d+)% (\d+)%/); t.equal(Number(m[1]) + Number(m[2]), 100); t.match(h, /<span class="scbar" role="img" aria-label="Win chance: Blake Bombers \d+%, Gride \d+%"><span class="a w\d+"><\/span><\/span>/);
