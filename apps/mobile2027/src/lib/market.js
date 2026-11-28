@@ -98,7 +98,7 @@
     var tag = rk ? ' <span class="mkrk' + (rk <= 10 ? " tough" : rk >= 23 ? " easy" : "") + '">(' + ord(rk) + ")</span>" : "";
     if (g.status === "final") return "Final · " + esc(vs);
     if (g.status === "live") return "Live · " + esc(vs) + tag;
-    return esc((F.etKickoff(g.kickoff) || "") + " " + vs) + tag;
+    return esc(String(F.etKickoff(g.kickoff) || "").replace(":00 ", " ") + " " + vs) + tag;   // "Sun 1 PM", as Yahoo and ESPN shorten it
   }
   function short(n) { var s = String(n || ""), i = s.indexOf(" "); return i > 0 ? s.charAt(0) + ". " + s.slice(i + 1) : s; }
   function isFree(S, pid) { return S.mk.fa.state === "ok" && !!S.mk.fa.data[String(pid)]; }

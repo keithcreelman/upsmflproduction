@@ -119,11 +119,11 @@ test("Market loads its reads, shows the window and the free agents, and POSTs no
   const list = tx.split("Player ⓘ")[1];
   t.match(list, /^ ▾Proj Score Season /, "columns: Proj (sorted), Score, Season");
   t.match(list, /\+ M\. Rudolph QB · PIT · ▲27% Final · v DEN 13\.6 11\.3 40 /, "a final game: his score this week shows");
-  t.match(list, /\+ B\. Aiyuk WR · WAS · ▲15% Thu 1:00 PM @ NYG \(3rd\) 9 – – /, "a game not started: no score; the opponent's pass defense rank");
+  t.match(list, /\+ B\. Aiyuk WR · WAS · ▲15% Thu 1 PM @ NYG \(3rd\) 9 – – /, "a game not started: no score; the opponent's pass defense rank");
   t.match(a.html(), /<span class="mkrk tough">\(3rd\)<\/span>/, "a top-10 defense is marked tough");
-  t.match(list, /R\. Quiet RB · CIN Thu 1:00 PM v BAL \(28th\) – – 95 /, "an RB gets the opponent's run defense rank");
+  t.match(list, /R\. Quiet RB · CIN Thu 1 PM v BAL \(28th\) – – 95 /, "an RB gets the opponent's run defense rank");
   t.match(a.html(), /<span class="mkrk easy">\(28th\)<\/span>/);
-  t.match(list, /L\. Linebacker LB · BAL · ▲3% Thu 1:00 PM @ CIN – – – /, "no rank for a defender; a blank projection is none, never 0");
+  t.match(list, /L\. Linebacker LB · BAL · ▲3% Thu 1 PM @ CIN – – – /, "no rank for a defender; a blank projection is none, never 0");
   t.ok(list.indexOf("M. Rudolph") < list.indexOf("B. Aiyuk") && list.indexOf("B. Aiyuk") < list.indexOf("R. Quiet"), "sorted by projection by default");
   t.match(a.html(), /class="mkph"[^>]*><img alt="" loading="lazy" data-chain="\[&quot;https:\/\/www48\.myfantasyleague\.com\/player_photos_2014\/90001_thumb\.jpg&quot;\]"/, "a headshot per row");
   await a.click({ "data-act": "mksort", "data-v": "pts" });
