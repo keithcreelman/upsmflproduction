@@ -42,6 +42,15 @@
     return { roster: int(l.rosterSize), ir: int(l.injuredReserve), taxi: int(l.taxiSquad), starters: int(l.starters && l.starters.count) };
   }
 
+  // Each team's division from MFL's league settings (already read at start): { "0003": { id: "01", name: "LEGION OF BOOM" } }. A team without a
+  // named division is left out, so Scores falls back to one list rather than guessing.
+  function divisionsFrom(league) {
+    var l = (league && league.league) || {}, names = {}, out = {};
+    asArray(l.divisions && l.divisions.division).forEach(function (d) { var id = F.str(d && d.id); if (id) names[id] = F.str(d && d.name); });
+    asArray(l.franchises && l.franchises.franchise).forEach(function (f) { var id = pad4(f && f.id), d = F.str(f && f.division); if (id && d && names[d]) out[id] = { id: d, name: names[d] }; });
+    return out;
+  }
+
   // rw: the /roster-workbench payload. league and weekly may be null when their read failed.
   function build(rw, league, weekly, week, season) {
     var limits = limitsFrom(league);
@@ -104,7 +113,7 @@
     // The league's salary cap for the season, as the roster read reports it (salary_cap_dollars). It is never typed into the app: without a real
     // number above zero the screen says the total cap is unavailable and draws no available figure.
     var capLimit = num(rw && rw.salary_cap_dollars);
-    return { season: season, week: week, asOf: F.str(rw && rw.generated_at), limits: limits, capLimit: capLimit != null && capLimit > 0 ? capLimit : null, teams: teams, byId: byId };
+    return { season: season, week: week, asOf: F.str(rw && rw.generated_at), limits: limits, capLimit: capLimit != null && capLimit > 0 ? capLimit : null, teams: teams, byId: byId, divisions: divisionsFrom(league) };
   }
 
   // Bench groups for one team: active players who are not starters, by position group in the league's order.
@@ -142,5 +151,5 @@
       taxi: { used: null, max: null, eligible: false, text: "" } };
   }
 
-  return { build: build, startersByFranchise: startersByFranchise, benchGroups: benchGroups, starters: starters, reserve: reserve, pad4: pad4, playerOf: playerOf };
+  return { build: build, divisionsFrom: divisionsFrom, startersByFranchise: startersByFranchise, benchGroups: benchGroups, starters: starters, reserve: reserve, pad4: pad4, playerOf: playerOf };
 });

@@ -42,7 +42,7 @@ const FA = [
 const HOT = [{ id: "90001", percent: 27.4 }, { id: "0517", percent: 26.3 }, { id: "90002", percent: 14.6 }, { id: "90003", percent: 3.1 }];
 
 function boot(opts = {}) {
-  const W = { detail: [], detailFail: !!opts.detailFail, live: opts.live || LIVE(), liveReads: [], timers: [], size: opts.rosterSize || 30, mode: opts.mode || "bbid", rounds: (opts.rounds || []).map((r) => ({ round: r.round, picks: r.picks.map((p) => ({ ...p })) })), posts: [], roster: team(ME).players.map((p) => p.id),
+  const W = { league: opts.league || null, detail: [], detailFail: !!opts.detailFail, live: opts.live || LIVE(), liveReads: [], timers: [], size: opts.rosterSize || 30, mode: opts.mode || "bbid", rounds: (opts.rounds || []).map((r) => ({ round: r.round, picks: r.picks.map((p) => ({ ...p })) })), posts: [], roster: team(ME).players.map((p) => p.id),
     loseReply: 0, dropWrite: 0, sneak: null, refuse: null };
   const calls = [];
   const answer = (status, body) => ({ ok: status < 400, status, text: async () => JSON.stringify(body), headers: { get: () => "" } });
@@ -86,7 +86,7 @@ function boot(opts = {}) {
     if (p === "/roster-workbench") return answer(200, FX.roster_workbench);
     if (p === "/api/current-lineup-week") return answer(200, FX.current_lineup_week);
     if (p === "/api/cap-penalty/preview") return answer(200, FX.cap_penalty);
-    if (T === "league") return answer(200, FX.league);
+    if (T === "league") return answer(200, W.league || FX.league);
     if (T === "weeklyResults") return answer(200, FX.weekly_results);
     return answer(404, {});
   };
@@ -177,6 +177,33 @@ test("Open scores: League › Scores (Standings beside it); the team's games, Al
   t.match(text(a.html()), /All matchups · viewing GRID vs DBCA/, "the button says which league game is open");
   t.match(text(a.html()), /Gride 4-7 · 1 left · 30 min 18\.0 Proj 22\.5 Live CBP 6-5-1 · All played 30\.0 Proj 30\.0/, "any league game opens the same way");
   t.equal(a.W.posts.length, 0);
+});
+
+// Keith 2026-11-28 (phone): "This should be grouped based on the matchups. Either we're playing divisional or [not]. Highlight this ... block it off".
+const REST = { "0005": "02", "0004": "02", "0006": "02", "0008": "03", "0007": "03", "0001": "03", "0009": "03", "0012": "03", "0011": "03" };   // the rest of the weekly fixture
+const DIVLEAGUE = (divs) => ({ league: { ...FX.league.league, divisions: { division: [{ id: "00", name: "ICE UP SON!" }, { id: "01", name: "LEGION OF BOOM" }, { id: "02", name: "Maddie Mondays" }, { id: "03", name: "DOG POUND 4 LIFE" }] },
+  franchises: { franchise: Object.entries(divs).map(([id, division]) => ({ id, name: "Team " + id, division })) } } });
+test("All matchups in division blocks: a division block is marked and barred; a division-vs-division block names both; no division data keeps one list", async () => {
+  const a = await boot2({ league: DIVLEAGUE({ ...REST, "0010": "00", "0003": "01", "0002": "01" }) }); await a.click({ "data-act": "nav", "data-v": "league" }); await tick(60);
+  t.match(text(a.html()), /Non-division vs Legion of Boom vs GRID/, "the team's own games say whom they are against");
+  await a.click({ "data-act": "scall" });
+  const h = a.html().split('aria-label="All matchups"')[1] || "", sh = text(h);
+  t.match(sh, /All matchups · Week \d+ Ice Up Son! vs Legion of Boom Non-division Blake Bombers 28\.5 – 18\.0 Gride Blake Bombers 28\.5 – 30\.0 CBP Legion of Boom Division Gride 18\.0 – 30\.0 CBP/, "the viewed team's block first; MFL's capitals shown as words");
+  t.match(h, /<section class="scblk dv" aria-label="Legion of Boom, division games"><div class="scbh">/, "the division block carries the bar");
+  t.match(h, /<section class="scblk" aria-label="Ice Up Son! vs Legion of Boom, non-division games">/);
+  t.match(h, /<span class="sctag dv">Division<\/span>/, "said in words, not color alone");
+  await a.click({ "data-act": "scpick", "data-v": "0003|0002" }); t.match(text(a.html()), /Gride 4-7 · 1 left · 30 min 18\.0/, "a game in a block opens as before");
+  const b = await boot2({ league: DIVLEAGUE({ ...REST, "0010": "01", "0003": "01", "0002": "01" }) }); await b.click({ "data-act": "nav", "data-v": "league" }); await tick(60);
+  t.match(text(b.html()), /Division Legion of Boom vs GRID/, "a division week");
+  await b.click({ "data-act": "scall" });
+  const lob = (b.html().split('aria-label="Legion of Boom, division games"')[1] || "").split("</section>")[0];
+  t.equal((lob.match(/data-act="scpick"/g) || []).length, 3, "one division block holds all three of its games");
+  t.match(b.html(), /aria-label="Maddie Mondays, division games"/, "a name already in mixed case is left as typed");
+  t.doesNotMatch(b.html(), /non-division games/, "a division week has no non-division block");
+  const c = await boot2({ league: DIVLEAGUE({ "0010": "00", "0003": "01" }) }); await c.click({ "data-act": "nav", "data-v": "league" }); await tick(60); await c.click({ "data-act": "scall" });
+  t.doesNotMatch(c.html(), /scblk|sctag/, "a team without a division: one plain list, no guessed blocks");
+  t.match(text(c.html().split('aria-label="All matchups"')[1] || ""), /Blake Bombers 28\.5 – 18\.0 Gride Blake Bombers 28\.5 – 30\.0 CBP Gride 18\.0 – 30\.0 CBP/);
+  t.equal(a.W.posts.length + b.W.posts.length + c.W.posts.length, 0);
 });
 
 test("Bench folds away, All-Play by live and by projection, and the team picker", async () => {

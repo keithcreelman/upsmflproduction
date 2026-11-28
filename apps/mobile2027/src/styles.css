@@ -848,3 +848,14 @@ button.btnrow{cursor:pointer}
 .lgtg{background:var(--s2);border:1px solid var(--bd);border-radius:10px;padding:0 4px 0 12px;margin-top:10px;color:var(--tx)}
 .lgtg.sm{border-top:1px solid var(--bd);margin-top:6px}
 .lgt th{border-bottom:2px solid var(--bd)}
+
+/* All matchups in division blocks (Keith 11-28: "grouped based on the matchups ... divisional or not ... block it off"). A division block carries the
+   accent bar and a filled tag; a non-division block an outlined tag. The tag is words, never color alone. */
+.scblk{background:var(--s2);border:1px solid var(--bd);border-radius:12px;padding:0 12px;display:flex;flex-direction:column}
+.scblk.dv{border-left:5px solid var(--ac)}
+.scblk .scamr:first-of-type{border-top:2px solid var(--bd)}
+.scbh{display:flex;align-items:center;gap:8px;min-height:40px;font-size:13px}
+.scbh .in{flex:1;min-width:0}
+.sctag{flex:none;font-size:12px;font-weight:700;line-height:1;padding:5px 8px;border-radius:999px;border:1.5px solid var(--bd);color:var(--tx);white-space:nowrap}
+.sctag.dv{background:var(--ac);border-color:var(--ac);color:var(--on)}
+.scgcap{display:flex;align-items:center;gap:8px;margin:2px 0 6px}

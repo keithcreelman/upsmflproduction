@@ -148,16 +148,49 @@
         '<span class="scgn">vs ' + esc(abbr(S, B.fid)) + '</span><span class="scgs">' + f1(A.live) + "–" + f1(B.live) + "</span>");
     }).join("");
     var other = P.rest.some(function (pr) { return pr.join("|") === key; });
-    return (row ? '<div class="scgames" role="group" aria-label="Your games this week">' + row + "</div>" : "") +
+    var me = divOf(S, P.mine.length ? P.mine[0][0] : ""), od = P.mine.map(function (pr) { return divOf(S, pr[1]); });
+    var cap = me && od.length && od.every(function (d) { return d && d.id === od[0].id; }) ? (od[0].id === me.id ? '<div class="scgcap"><span class="sctag dv">Division</span><span class="mu sm">' + esc(divName(me)) + "</span></div>" : '<div class="scgcap"><span class="sctag">Non-division</span><span class="mu sm">vs ' + esc(divName(od[0])) + "</span></div>") : "";
+    return cap + (row ? '<div class="scgames" role="group" aria-label="Your games this week">' + row + "</div>" : "") +
       (P.rest.length ? btn("scall", "btn blk scallb" + (other ? " on" : ""), "", other ? "All matchups · viewing " + esc(abbr(S, sel[0]) + " vs " + abbr(S, sel[1])) : "All matchups") : "");
+  }
+  // ---- divisions (Keith 2026-11-28: "This should be grouped based on the matchups. Either we're playing divisional or [not]. Highlight this... block
+  // it off"). Each team's division comes from MFL's league settings (model.divisions). UPS plays a week either inside the divisions (each division's
+  // three teams play each other) or division against division (three against three), so the games fall into blocks. ----
+  function divOf(S, fid) { var d = S.model && S.model.divisions; return (d && d[fid]) || null; }
+  // MFL keeps the names in capitals ("LEGION OF BOOM"); shown as words ("Legion of Boom"). A name already in mixed case is left as typed.
+  var SMALL = { of: 1, the: 1, a: 1, an: 1, and: 1, "in": 1, on: 1, at: 1, to: 1, vs: 1 };
+  function divName(d) {
+    var n = String((d && d.name) || "").trim();
+    if (n !== n.toUpperCase()) return n;
+    return n.toLowerCase().split(/\s+/).map(function (w, i) { return i && SMALL[w] ? w : w.charAt(0).toUpperCase() + w.slice(1); }).join(" ");
+  }
+  // The games as blocks, one per pair of divisions: the viewed team's block first, its division on the left; null when any team's division is unknown.
+  function blocks(S, list, fid) {
+    if (!list.length || !list.every(function (pr) { return divOf(S, pr[0]) && divOf(S, pr[1]); })) return null;
+    var me = divOf(S, fid), by = {}, order = [];
+    list.forEach(function (pr) {
+      var a = divOf(S, pr[0]), b = divOf(S, pr[1]);
+      var flip = me && (a.id === me.id || b.id === me.id) ? (a.id !== me.id) : a.id > b.id;
+      var g = flip ? [pr[1], pr[0]] : pr, da = flip ? b : a, db = flip ? a : b, k = da.id + "|" + db.id;
+      if (!by[k]) { by[k] = { a: da, b: db, inDiv: da.id === db.id, mine: !!me && (da.id === me.id || db.id === me.id), games: [] }; order.push(k); }
+      by[k].games.push(g);
+    });
+    return order.map(function (k) { return by[k]; }).sort(function (x, y) { return (y.mine - x.mine) || (x.a.id + x.b.id < y.a.id + y.b.id ? -1 : 1); });
+  }
+  function blockHead(B) {
+    return '<div class="scbh"><span class="in">' + (B.inDiv ? "<b>" + esc(divName(B.a)) + "</b>" : "<b>" + esc(divName(B.a)) + '</b> <span class="mu">vs</span> <b>' + esc(divName(B.b)) + "</b>") + "</span>" +
+      '<span class="sctag' + (B.inDiv ? " dv" : "") + '">' + (B.inDiv ? "Division" : "Non-division") + "</span></div>";
   }
   function allSheet(S, h) {
     var c = ctx(S, h); if (!c) return "";
-    var P = pairs(c, viewFid(S)), key = S.sc.mu;
-    var rows = P.mine.concat(P.rest).map(function (pr) {
-      var A = c.team(pr[0]), B = c.team(pr[1]), on = pr.join("|") === key;
+    var fid = viewFid(S), P = pairs(c, fid), key = S.sc.mu, list = P.mine.concat(P.rest);
+    function row(pr) {
+      var A = c.team(pr[0]), B = c.team(pr[1]), on = pr.join("|") === key || pr.slice().reverse().join("|") === key;
       return btn("scpick", "scamr" + (on ? " on" : ""), ' data-v="' + esc(pr.join("|")) + '"', '<span class="in">' + esc(A.name) + "</span><b>" + f1(A.live) + '</b><span class="mu">–</span><b>' + f1(B.live) + '</b><span class="in r">' + esc(B.name) + "</span>");
-    }).join("");
+    }
+    var bl = blocks(S, list, fid);
+    var rows = bl ? bl.map(function (B) { return '<section class="scblk' + (B.inDiv ? " dv" : "") + '" aria-label="' + esc(B.inDiv ? divName(B.a) + ", division games" : divName(B.a) + " vs " + divName(B.b) + ", non-division games") + '">' + blockHead(B) + B.games.map(row).join("") + "</section>"; }).join("")
+      : list.map(row).join("");
     return '<div class="layer"><div class="scrim" data-act="scallclose"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="All matchups" tabindex="-1"><div class="grab"></div><div class="top"><h3>All matchups · Week ' + week(S) + "</h3></div>" + rows + btn("scallclose", "btn blk", "", "Close") + "</div></div>";
   }
   function recOf(S, fid) { var r = S.sc.stand && S.sc.stand.state === "ok" ? S.sc.stand.data[fid] : null; return r ? r.w + "-" + r.l + (r.t ? "-" + r.t : "") : ""; }
@@ -325,5 +358,5 @@
   }
   function screen(S, h) { return h.scroller(h.header("League", asOf(S)), body(S, h)); }
 
-  return { parseNfl: parseNfl, parseStand: parseStand, pairs: pairs, nflLine: nflLine, statLines: statLines, layer: layer, fresh: fresh, home: home, card: card, screen: screen, body: body, viewFid: viewFid, opponents: opponents, ctx: ctx, anyLive: anyLive, anyYet: anyYet, stateLine: stateLine, short: short };
+  return { parseNfl: parseNfl, parseStand: parseStand, pairs: pairs, nflLine: nflLine, statLines: statLines, layer: layer, fresh: fresh, home: home, card: card, screen: screen, body: body, viewFid: viewFid, opponents: opponents, ctx: ctx, blocks: blocks, divName: divName, anyLive: anyLive, anyYet: anyYet, stateLine: stateLine, short: short };
 });
