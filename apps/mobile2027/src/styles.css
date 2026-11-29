@@ -1,21 +1,22 @@
-/* UPS 2027 Preview 0 styles. Colors come from the palette already reviewed in the Team roster and Player profile
+/* UPS 2027 Preview 0 styles. Contrast pass (Keith 2026-11-28, "the whole site needs better contrast"): in every skin, borders and dividers are at least
+   3:1 against a card, cards stand off the page (about 1.2-1.3:1 instead of 1.1), and all text stays at least 4.5:1. Colors come from the palette already reviewed in the Team roster and Player profile
    prototypes (Light, Dark, High contrast, each with the Vibrant position colors). The system font stack is used so the page
    makes no font requests. No inline styles are used anywhere, so the page's content policy can forbid them. */
 :root{
-  --bg:#edf2fa;--sf:#ffffff;--s2:#f3f7ff;--tx:#0f213f;--mu:#445f86;--ac:#1d4ed8;--on:#ffffff;
-  --ok:#0b6b49;--wn:#8a5600;--cr:#b4232d;--fc:#183c74;--bd:#9fb2ce;--bs:#6f86a8;--g2:#1d4ed8;
+  --bg:#dbe3f1;--sf:#ffffff;--s2:#eef3fb;--tx:#0f213f;--mu:#445f86;--ac:#1d4ed8;--on:#ffffff;
+  --ok:#0b6b49;--wn:#8a5600;--cr:#b4232d;--fc:#183c74;--bd:#7489b0;--bs:#6f86a8;--g2:#1d4ed8;
   --pq:var(--s2);--pqt:var(--tx);--pr:var(--s2);--prt:var(--tx);--pw:var(--s2);--pwt:var(--tx);--pt:var(--s2);--ptt:var(--tx);--pd:var(--s2);--pdt:var(--tx);
   --fb:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
   color-scheme:light;
 }
 /* Only used if the script never ran: follow the phone's setting. Once the script runs, data-skin decides. */
-@media (prefers-color-scheme: dark){:root:not([data-skin]){--bg:#0e1320;--sf:#141a26;--s2:#1a2230;--tx:#e8edf5;--mu:#98a5bb;--ac:#5b8dff;--on:#0a1222;--ok:#8be58b;--wn:#ffb86b;--cr:#ff6b6b;--fc:#ffffff;--bd:#2a3446;--bs:#6b7a96;--g2:#5b8dff;color-scheme:dark}}
-:root[data-skin="dark"]{--bg:#0e1320;--sf:#141a26;--s2:#1a2230;--tx:#e8edf5;--mu:#98a5bb;--ac:#5b8dff;--on:#0a1222;--ok:#8be58b;--wn:#ffb86b;--cr:#ff6b6b;--fc:#ffffff;--bd:#2a3446;--bs:#6b7a96;--g2:#5b8dff;color-scheme:dark}
-:root[data-skin="light"]{--bg:#edf2fa;--sf:#ffffff;--s2:#f3f7ff;--tx:#0f213f;--mu:#445f86;--ac:#1d4ed8;--on:#ffffff;--ok:#0b6b49;--wn:#8a5600;--cr:#b4232d;--fc:#183c74;--bd:#9fb2ce;--bs:#6f86a8;--g2:#1d4ed8;color-scheme:light}
-:root[data-skin="hc"]{--bg:#000000;--sf:#0b0f18;--s2:#141a26;--tx:#ffffff;--mu:#c9d3e3;--ac:#9dbcff;--on:#000000;--ok:#8be58b;--wn:#ffb86b;--cr:#ff9c9c;--fc:#ffe066;--bd:#8a97ad;--bs:#e8edf5;--g2:#9dbcff;color-scheme:dark}
-:root[data-skin="dark"][data-vib="1"]{--bg:#090d1c;--sf:#111936;--s2:#1a2550;--tx:#f4f7ff;--mu:#b4c1e0;--ac:#5b8bff;--on:#04112e;--ok:#3ee08a;--wn:#ffc247;--cr:#ff6f8a;--bd:#2c3a74;--bs:#7d8fc9;--g2:#9a78ff;--pq:#ff7aa2;--pqt:#2a0614;--pr:#37e8a8;--prt:#03231a;--pw:#58c4ff;--pwt:#021b2e;--pt:#ffb347;--ptt:#2b1700;--pd:#b99aff;--pdt:#150a33}
-:root[data-skin="light"][data-vib="1"]{--bg:#eef3ff;--sf:#ffffff;--s2:#e3ebff;--tx:#0a1530;--mu:#3a5483;--ac:#1f4fe0;--on:#ffffff;--ok:#08683f;--wn:#8a4b00;--cr:#b3122f;--bd:#9db3e6;--bs:#5f7bb8;--g2:#6d28d9;--pq:#c2185b;--pqt:#ffffff;--pr:#00695c;--prt:#ffffff;--pw:#0b57d0;--pwt:#ffffff;--pt:#b34700;--ptt:#ffffff;--pd:#6a2fc9;--pdt:#ffffff}
-:root[data-skin="hc"][data-vib="1"]{--bg:#000000;--sf:#0a0a0a;--s2:#161616;--tx:#ffffff;--mu:#d6dff0;--ac:#7fb0ff;--on:#000000;--ok:#5cff9a;--wn:#ffd24d;--cr:#ff8fa3;--bd:#9aa7c4;--bs:#ffffff;--g2:#c9b3ff;--pq:#ff8fb3;--pqt:#000000;--pr:#5cffb8;--prt:#000000;--pw:#7fd4ff;--pwt:#000000;--pt:#ffc266;--ptt:#000000;--pd:#c9b3ff;--pdt:#000000}
+@media (prefers-color-scheme: dark){:root:not([data-skin]){--bg:#05080f;--sf:#182133;--s2:#243049;--tx:#e8edf5;--mu:#a9b5c9;--ac:#6b98ff;--on:#0a1222;--ok:#8be58b;--wn:#ffb86b;--cr:#ff6b6b;--fc:#ffffff;--bd:#66738f;--bs:#6b7a96;--g2:#6b98ff;color-scheme:dark}}
+:root[data-skin="dark"]{--bg:#05080f;--sf:#182133;--s2:#243049;--tx:#e8edf5;--mu:#a9b5c9;--ac:#6b98ff;--on:#0a1222;--ok:#8be58b;--wn:#ffb86b;--cr:#ff6b6b;--fc:#ffffff;--bd:#66738f;--bs:#6b7a96;--g2:#6b98ff;color-scheme:dark}
+:root[data-skin="light"]{--bg:#dbe3f1;--sf:#ffffff;--s2:#eef3fb;--tx:#0f213f;--mu:#445f86;--ac:#1d4ed8;--on:#ffffff;--ok:#0b6b49;--wn:#8a5600;--cr:#b4232d;--fc:#183c74;--bd:#7489b0;--bs:#6f86a8;--g2:#1d4ed8;color-scheme:light}
+:root[data-skin="hc"]{--bg:#000000;--sf:#161b26;--s2:#252c3a;--tx:#ffffff;--mu:#c9d3e3;--ac:#9dbcff;--on:#000000;--ok:#8be58b;--wn:#ffb86b;--cr:#ff9c9c;--fc:#ffe066;--bd:#8a97ad;--bs:#e8edf5;--g2:#9dbcff;color-scheme:dark}
+:root[data-skin="dark"][data-vib="1"]{--bg:#04061a;--sf:#152045;--s2:#22305f;--tx:#f4f7ff;--mu:#b4c1e0;--ac:#6d97ff;--on:#04112e;--ok:#3ee08a;--wn:#ffc247;--cr:#ff6f8a;--bd:#6070b8;--bs:#7d8fc9;--g2:#9a78ff;--pq:#ff7aa2;--pqt:#2a0614;--pr:#37e8a8;--prt:#03231a;--pw:#58c4ff;--pwt:#021b2e;--pt:#ffb347;--ptt:#2b1700;--pd:#b99aff;--pdt:#150a33}
+:root[data-skin="light"][data-vib="1"]{--bg:#dbe4fb;--sf:#ffffff;--s2:#e9effe;--tx:#0a1530;--mu:#3a5483;--ac:#1f4fe0;--on:#ffffff;--ok:#08683f;--wn:#8a4b00;--cr:#b3122f;--bd:#6f86c2;--bs:#5f7bb8;--g2:#6d28d9;--pq:#c2185b;--pqt:#ffffff;--pr:#00695c;--prt:#ffffff;--pw:#0b57d0;--pwt:#ffffff;--pt:#b34700;--ptt:#ffffff;--pd:#6a2fc9;--pdt:#ffffff}
+:root[data-skin="hc"][data-vib="1"]{--bg:#000000;--sf:#171717;--s2:#2a2a2a;--tx:#ffffff;--mu:#d6dff0;--ac:#7fb0ff;--on:#000000;--ok:#5cff9a;--wn:#ffd24d;--cr:#ff8fa3;--bd:#9aa7c4;--bs:#ffffff;--g2:#c9b3ff;--pq:#ff8fb3;--pqt:#000000;--pr:#5cffb8;--prt:#000000;--pw:#7fd4ff;--pwt:#000000;--pt:#ffc266;--ptt:#000000;--pd:#c9b3ff;--pdt:#000000}
 
 *{box-sizing:border-box}
 html,body{height:100%}
@@ -708,3 +709,332 @@ button.btnrow{cursor:pointer}
 .scamr{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:6px;width:100%;min-height:44px;border-top:1px solid var(--bd);font-size:13px}
 .scamr .in{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.scamr .in.r{text-align:right}
 .scamr b{flex:none;font-variant-numeric:tabular-nums}.scamr.on{font-weight:800}
+/* League › Standings (#1503). Same tokens as every other screen; numbers are right-aligned tabular figures; nothing smaller than 12px. */
+.lghelp{display:flex;justify-content:flex-end;margin:-4px 0 -4px}
+.lglink{border:0;background:transparent;color:var(--ac);font-size:13px;min-height:44px;padding:0;text-align:left}
+.lgtw{overflow-x:auto;margin:0 -4px}
+.lgt{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.lgt th{font-size:12px;font-weight:600;color:var(--mu);text-align:right;padding:4px 4px 6px;border-bottom:1px solid var(--bd);white-space:nowrap}
+.lgt td{padding:6px 4px;min-height:44px;height:44px;text-align:right;border-bottom:1px solid var(--bd);white-space:nowrap;font-size:13px;vertical-align:middle}
+.lgt tbody tr:last-child td{border-bottom:0}
+.lgt th.t,.lgt td.t{text-align:left}
+.lgt td.t{white-space:normal;line-height:1.25;width:100%}
+.lgt td.rk{color:var(--mu);font-size:12px;text-align:left}
+.lgtn{border:0;background:transparent;color:var(--tx);font-weight:600;padding:0;text-align:left;min-height:32px;overflow-wrap:anywhere}
+.lgsub{display:block;font-weight:400;color:var(--mu);font-size:12px}
+.lgtag{display:inline-block;font-size:12px;border:1px solid var(--bd);border-radius:6px;padding:0 5px;color:var(--mu);font-weight:400}
+.lgtag.cl{background:var(--ok);border-color:var(--ok);color:var(--on)}
+.lgt tr.lgcut td{height:auto;min-height:0;padding:4px;border-bottom:2px dashed var(--ac);font-size:12px;color:var(--ac);text-align:left;font-weight:600}
+.lgwhy{display:block;border:0;background:transparent;color:var(--ac);font-size:12px;padding:2px 0;text-align:left;min-height:32px}
+.lgt tr.lgsubrow td{height:auto;min-height:0;padding:2px 4px 8px;text-align:left;white-space:normal;font-size:12px;color:var(--mu)}
+.lgt tr.lgsubrow b{color:var(--tx)}
+.lgwhyx{background:var(--s2);border-radius:8px;padding:6px 8px}
+.lgtie{width:100%;border-collapse:collapse;table-layout:fixed;font-variant-numeric:tabular-nums}
+.lgtie th,.lgtie td{font-size:12px;padding:3px 2px;border-bottom:1px solid var(--bd);white-space:normal;overflow-wrap:anywhere;text-align:right;color:var(--tx)}
+.lgtie th{color:var(--mu);font-weight:600}
+.lgtie th.t,.lgtie td.t{text-align:left;width:32%}
+.lgnote{font-size:12px;border-left:3px solid var(--wn);padding:4px 8px;background:var(--s2);border-radius:4px;margin-top:6px}
+.lgn{font-size:12px;color:var(--mu);margin:6px 0 0}
+.lgtg{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;min-height:44px;border:0;border-top:1px solid var(--bd);background:transparent;padding:0;font-weight:600;font-size:14px;text-align:left}
+.lgtg.sm{font-weight:400;font-size:13px;border-top:0;min-height:40px}
+.lgtg .go,.lgbrow .go{font-size:12px;color:var(--ac);font-weight:400;flex:0 0 auto}
+.lgxb{display:flex;flex-direction:column;gap:6px;font-size:13px;padding:2px 0 6px}
+.lgl{font-size:13px}
+.lgser{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--mu);padding-left:8px}
+.lgrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.lgseg{min-width:0}
+.lgseg button{min-width:72px}
+.lgseg button[aria-disabled="true"]{opacity:.5;cursor:default}
+.lgseg.sm button{min-width:0;font-size:12px;min-height:40px}
+.lgscope{font-size:12px;color:var(--mu);margin:6px 0 2px}
+.lgx{min-width:40px;min-height:40px;border:1px solid var(--bd);border-radius:8px;background:transparent;color:var(--ac);font-size:16px;line-height:1;padding:0}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.lgwkc{display:flex;gap:6px;overflow-x:auto;padding:6px 0 4px;align-items:center}
+.lgwkc button{flex:0 0 auto;min-width:40px;min-height:40px;border:1px solid var(--bd);background:var(--sf);border-radius:8px;font-size:13px}
+.lgwkc button[aria-pressed="true"]{background:var(--ac);color:var(--on);border-color:var(--ac);font-weight:700}
+.lgwkc button[aria-disabled="true"]{color:var(--mu);opacity:.5;cursor:default}
+.lglab{flex:0 0 auto;font-size:12px;color:var(--mu);padding:0 2px 0 6px;text-transform:uppercase;letter-spacing:.06em}
+.lgsum{font-size:13px;display:flex;flex-direction:column;gap:2px;margin:4px 0}
+.lgnarrow{display:none}
+@media (max-width:360px){.lgwt .lgwide{display:none}.lgnarrow{display:block}}
+.lgkv{display:grid;grid-template-columns:1fr auto auto;gap:0 12px;font-size:13px;font-variant-numeric:tabular-nums;align-items:center}
+.lgkv>div{min-height:36px;display:flex;align-items:center;border-bottom:1px solid var(--bd)}
+.lgkv>div.h{font-size:12px;color:var(--mu);font-weight:600;min-height:28px}
+.lgkv>div.n{justify-content:flex-end}
+.lgcounts{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:4px}
+.lgcounts div{flex:1 1 0;min-width:84px;background:var(--s2);border-radius:10px;padding:8px;text-align:center}
+.lgcounts b{display:block;font-size:20px}
+.lgcounts span{font-size:12px;color:var(--mu)}
+.lgbar{display:flex;align-items:center;gap:6px;font-size:12px;font-variant-numeric:tabular-nums;min-height:28px}
+.lgbw{flex:0 0 40px}
+.lgb{display:block;height:8px;border-radius:4px;background:var(--ac);flex:0 0 auto}
+.lgbv{margin-left:auto;text-align:right}
+.lgb.w1{width:2%}.lgb.w2{width:4%}.lgb.w3{width:6%}.lgb.w4{width:8%}.lgb.w5{width:10%}.lgb.w6{width:12%}.lgb.w7{width:14%}.lgb.w8{width:16%}.lgb.w9{width:18%}.lgb.w10{width:20%}
+.lgb.w11{width:22%}.lgb.w12{width:24%}.lgb.w13{width:26%}.lgb.w14{width:28%}.lgb.w15{width:30%}.lgb.w16{width:32%}.lgb.w17{width:34%}.lgb.w18{width:36%}.lgb.w19{width:38%}.lgb.w20{width:40%}
+.lgbrow{display:grid;grid-template-columns:1fr 64px 48px 40px;align-items:center;width:100%;min-height:44px;font-variant-numeric:tabular-nums;font-size:14px;border:0;border-bottom:1px solid var(--bd);background:transparent;padding:0;text-align:left}
+.lgbrow.h{font-size:12px;color:var(--mu);font-weight:600;min-height:28px}
+.lgbrow .n{text-align:right}
+.lgpl{display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:3px 0 3px 10px;color:var(--mu)}
+.lgpl b{color:var(--tx);font-weight:400}
+.lgnw{white-space:nowrap}
+
+/* Standings presentation pass (#1503, review of ff3dc709) */
+.lgtn{overflow-wrap:normal;word-break:normal}
+@media (max-width:360px){.lgwide{display:none}.lgnarrow{display:block}}
+/* the selected team (Team's chosen team) */
+.lgt tr.lgme td,.lgcr.lgme{background:var(--s2)}
+.lgt tr.lgme td:first-child,.lgcr.lgme{box-shadow:inset 3px 0 0 var(--ac)}
+/* the bye line after seed 2: same family as the playoff line, quieter */
+.lgt tr.lgcut.lgbye td{border-bottom:1px dashed var(--ac);font-weight:600}
+/* chevrons instead of Show/Hide: the whole row is the button; the chevron turns when open */
+.lgchev{flex:0 0 auto;width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;color:var(--ac);border-left:1px solid var(--bd);margin-left:8px;padding-left:6px;box-sizing:content-box}
+.lgchev::before{content:"";width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .15s}
+[aria-expanded="true"]>.lgchev::before{transform:rotate(45deg)}
+@media (prefers-reduced-motion:reduce){.lgchev::before{transition:none}}
+.lgbrow{grid-template-columns:1fr 64px 48px 36px}
+.lgbrow .lgchev{justify-self:end}
+/* Scoring controls: one full-width row each */
+.lgctl{display:flex;flex-direction:column;gap:8px;margin-bottom:4px}
+.seg.lgfull{width:100%}
+.seg.lgfull button{flex:1 1 auto;white-space:nowrap;padding:0 6px}
+.seg.lgsmseg button{min-height:40px;font-size:12px}
+.seg.lgfull button[aria-disabled="true"]{opacity:.5;cursor:default}
+@media (max-width:360px){.seg.lgviews button{font-size:12px;padding:0 4px}}
+/* Contributions rows: value leads, rank subordinate; at 320 px the name has its own line */
+.lgcg{display:flex;flex-direction:column;font-variant-numeric:tabular-nums}
+.lgcr{display:grid;grid-template-columns:minmax(0,1fr) 64px 56px 56px 44px;align-items:center;column-gap:4px;min-height:52px;border-bottom:1px solid var(--bd);padding:4px 2px}
+.lgcr.h{min-height:28px;font-size:12px;color:var(--mu);font-weight:600}
+.lgcr>span{text-align:right}
+.lgcr>span.t{text-align:left;min-width:0}
+.lgcr .lgv{display:block;font-size:14px;font-weight:600}
+.lgcr .lgrk{display:block;font-size:12px;color:var(--mu)}
+@media (max-width:360px){.lgcr{grid-template-columns:1fr 1fr 1fr 44px;row-gap:2px}.lgcr>span.t{grid-column:1/-1}.lgcr.h>span.t{display:none}.lgcr>span:not(.t){text-align:left}.lgcr>span:last-child{text-align:right}}
+/* Contributions: the last cell opens the team's points by position or lineup slot (a bordered 44 px target, not a bare "+") */
+.lgcgo{display:inline-flex;align-items:center;justify-content:center;width:40px;min-height:44px;padding:0;border:1px solid var(--bd);border-radius:8px;background:transparent;color:var(--ac)}
+.lgcgo .lgchev{border-left:0;margin-left:0;padding-left:0}
+.lggo{color:var(--ac)}
+/* Team detail: one subtle full-row divider per row, not a line under every cell */
+.lgkv{gap:0}
+.lgkv>div{border-bottom:1px solid var(--bd);border-bottom-color:color-mix(in srgb,var(--bd) 55%,transparent)}
+.lgkv>div.n{padding-left:12px}
+/* Divisions head-to-head: team | record | team | chevron, names wrap at spaces */
+.lgpair{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto;align-items:center;gap:8px;width:100%;min-height:44px;border:0;border-bottom:1px solid var(--bd);background:transparent;padding:4px 0;font-size:13px;text-align:left}
+.lgpair .lgpb{text-align:right}
+.lgpair .lgprec{font-variant-numeric:tabular-nums;font-size:14px;padding:0 4px}
+.lgser .lgsr{display:grid;grid-template-columns:1fr 56px 12px 56px;gap:4px;font-variant-numeric:tabular-nums}
+.lgser .lgsr .n,.lgser .lgsr span:last-child{text-align:right}
+.lgser .lgsr span:nth-child(3){text-align:center}
+/* sheets: sections keep their height (the breakdown switch was squeezed away) */
+.sheet.lgsh>*{flex-shrink:0}
+.sheet.lgsh .seg{margin:2px 0}
+/* League = Scores | Standings (Keith 2026-11-28): the Standings view's own Race | Divisions | Scoring row sits under the League row and scrolls (only one row is sticky) */
+.tabs.lgsubt{margin-top:0;border-bottom:1px solid var(--bd)}
+.tabs.lgsubt button{min-height:40px;font-size:12.5px}
+.lgsample{border-color:var(--wn);margin:8px 0}.lgsample b{color:var(--wn)}
+/* Standings R16 additions (Keith 2026-11-28): movement, the playoff picture, a team's schedule */
+.lgmv{font-size:11px;font-weight:700;white-space:nowrap}
+.lgpo{margin:8px 0;display:flex;flex-direction:column;gap:4px}.lgpo.hk{border-color:var(--cr)}
+.lgprd{font-size:12px;font-weight:700;margin-top:8px}
+.lgpg{display:flex;flex-direction:column;gap:2px;padding:6px 10px;border:1px solid var(--bd);border-radius:8px}
+.lgpg.lgme{border-color:var(--ac);border-width:2px}
+.lgpg>div{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.5}
+.lgps{display:inline-block;min-width:26px;font-weight:700;color:var(--mu);font-size:12px}
+.lgsw{display:flex;gap:8px;align-items:baseline;min-height:32px;padding:4px 0}.lgsw b{flex:none;min-width:62px;font-size:13px}.lgsw span{flex:1;min-width:0;font-size:13px}
+.lgpw{border-bottom:1px solid var(--bd);padding-bottom:4px}
+.lgsg{display:flex;gap:8px;align-items:center;min-height:28px;padding-left:12px;font-size:13px}.lgsg span:nth-child(2){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lgr{flex:none;width:16px;font-weight:700}
+/* Contrast pass (Keith 2026-11-28): a fold-out row (Head-to-head, Race details, Weekly points, By position ...) is a filled button, set apart from the table
+   above it, so it can't be read as another team's row; standings tables get a heavier header rule */
+.lgtg{background:var(--s2);border:1px solid var(--bd);border-radius:10px;padding:0 4px 0 12px;margin-top:10px;color:var(--tx)}
+.lgtg.sm{border-top:1px solid var(--bd);margin-top:6px}
+.lgt th{border-bottom:2px solid var(--bd)}
+
+/* All matchups in division blocks (Keith 11-28: "grouped based on the matchups ... divisional or not ... block it off", then "it needs some more
+   contrast"). Each block has a 2px outline in the text color and a solid title band in inverse colors: dark text color for Non-division, the
+   accent for Division (plus a 6px accent bar). Every other team's three games are shaded, with a heavier rule where the team changes. The tag is
+   words, never color alone. */
+.scblk{background:var(--sf);border:2px solid var(--tx);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;flex:none}
+.scblk.dv{border-color:var(--ac);border-left-width:6px}
+.scblk .scamr{padding:0 12px}
+.scblk .scamr.z{background:var(--bg)}   /* Light: the page tint (1.27:1 against the card) */
+[data-skin="dark"] .scblk .scamr.z,[data-skin="hc"] .scblk .scamr.z{background:var(--s2)}
+.scblk .scamr.nt{border-top:2px solid var(--tx)}   /* the next team's three games */
+.scbh{display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 12px;font-size:14px;background:var(--tx);color:var(--sf)}
+.scblk.dv .scbh{background:var(--ac);color:var(--on)}
+.scbh .in{flex:1;min-width:0}
+.scbh .sctl{display:block;font-size:13px;font-weight:700;margin-top:2px}   /* your division's record so far */
+.scbh .mu{color:inherit;font-weight:400}
+.scblk .scbh + .scamr{border-top:0}
+.sctag{flex:none;font-size:12px;font-weight:700;line-height:1;padding:5px 8px;border-radius:999px;border:1.5px solid var(--bd);color:var(--tx);white-space:nowrap}
+.sctag.dv{background:var(--ac);border-color:var(--ac);color:var(--on)}
+.scbh .sctag{border-color:currentColor;color:inherit;background:transparent}
+.scbh .sctag.dv{background:var(--on);border-color:var(--on);color:var(--ac)}
+.scgcap{display:flex;align-items:center;gap:8px;margin:2px 0 6px}
+
+/* ---- One look across the app (Keith 2026-11-28: "do a review of the site and ensure [it's] consistent throughout ... we have color contrast in
+   scoring but not divisions"). Four shared patterns, measured in every skin:
+   1. A boxed group has a 2px outline in the text color and a solid title band in inverse colors: Scores' All matchups blocks, Standings' division
+      cards and playoff brackets, Performance's position groups. (Accent band: a division block in Scores. Red band: the Hawk Tuah Bowl.)
+   2. A group inside a card is a shaded sub-header with a 2px rule in the text color: Roster's position groups, Contracts' year groups.
+   3. A fold-out is one filled button with a chevron: Race details, Head-to-head, Weekly points, Rules and totals, Bench.
+   4. Tags are pills; filter chips are 44px tall; table headers sit on a 2px rule. ---- */
+.card.bandc{border:2px solid var(--tx);padding-top:0;overflow:hidden}
+.card.bandc>h2.band{display:flex;align-items:center;gap:8px;min-height:44px;margin:0 -12px 8px;padding:6px 12px;background:var(--tx);color:var(--sf);font-size:14px;font-weight:700;letter-spacing:0;text-transform:none}
+.card.bandc>h2.band .in{flex:1;min-width:0}
+.card.bandc>h2.band .sctag{border-color:currentColor;color:inherit;background:transparent}
+.card.lgpo.hk.bandc{border-color:var(--cr)}
+.card.lgpo.hk.bandc>h2.band{background:var(--cr);color:var(--on)}
+/* Performance: the position band joined to its card */
+.gh2{min-height:44px;border:2px solid var(--tx);border-bottom:0;border-radius:12px 12px 0 0;background:var(--tx);color:var(--sf);font-weight:700;font-size:14px;padding:4px 12px}
+.gh2 span:last-child{color:inherit;font-weight:600;font-size:13px}
+.gh2 + .card{border:2px solid var(--tx);border-top:0;border-radius:0 0 12px 12px;margin-top:-8px}
+.gh2.xth{border-bottom:2px solid var(--tx);border-radius:12px}
+/* sub-headers inside a card */
+.lps,.gh3{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:36px;margin:0 -12px;padding:4px 12px;background:var(--bg);border-top:2px solid var(--tx);border-bottom:1px solid var(--bd);font-size:13px;font-weight:700;letter-spacing:0;text-transform:none;color:var(--tx)}
+[data-skin="dark"] .lps,[data-skin="hc"] .lps,[data-skin="dark"] .gh3,[data-skin="hc"] .gh3{background:var(--s2)}
+.gh3 span:last-child{color:var(--tx);font-weight:600}
+/* fold-outs */
+.xt,.lgtg,.lsh.sct{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;margin-top:8px;padding:0 12px;background:var(--s2);border:1px solid var(--bd);border-radius:10px;color:var(--tx);font-size:14px;font-weight:700;text-align:left}
+.lgtg.sm{font-size:14px;font-weight:700;margin-top:8px;border-top:1px solid var(--bd)}
+.xt .go,.lgtg .go,.lsh.sct .chev{margin-left:auto;color:var(--tx);font-size:13px;font-weight:600}
+/* tags, chips, table headers */
+.lgtag{border-radius:999px;border-width:1.5px;padding:1px 8px;color:var(--tx);font-weight:600}
+.chipb{min-height:44px;border:1.5px solid var(--bs)}
+.tbl th,.lgt th,.thead{border-bottom:2px solid var(--bd);font-weight:700}
+.lgtg .lgchev{border-left:0;padding-left:0;margin-left:auto;color:var(--tx)}   /* the same plain chevron as every other fold-out */
+/* every fold-out draws the same chevron (the ▸ / ▾ character stays in the page for readers that ignore aria-hidden, at zero size) */
+.xt .go,.lsh .chev{font-size:0;flex:0 0 auto;width:20px;height:20px;padding:0;margin-left:auto;display:inline-flex;align-items:center;justify-content:center;color:var(--tx)}
+.xt .go::before,.lsh .chev::before{content:"";width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .15s}
+.xt[aria-expanded="false"] .go::before,.lsh[aria-expanded="false"] .chev::before{transform:rotate(-45deg)}
+@media (prefers-reduced-motion:reduce){.xt .go::before,.lsh .chev::before{transition:none}}
+.scps .scpsw{display:block;font-weight:400;margin-top:2px}   /* projected standings: this week's projected result under each name */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* Home › Needs you: rows that open the screen that fixes them; an item that needs you carries the warning bar (words say it too) */
+.hnr{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;min-height:52px;padding:6px 0;border-top:1px solid var(--bd);cursor:pointer;color:var(--tx)}
+.hneed .band + .hnr{border-top:0}
+.hnr .in{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.hnr .in b{font-size:14px}.hnr .in small{font-size:12.5px;color:var(--mu)}
+.hnr.wn{box-shadow:inset 4px 0 0 var(--wn);padding-left:12px}
+.hnr .lgchev{border-left:0;padding-left:0;margin-left:auto;color:var(--tx)}
+.hnr:focus-visible{outline:3px solid var(--fc);outline-offset:-3px}
+.card.bandc.sccard>h2.band{margin-bottom:0}
+.card.bandc.sccard{gap:8px}
+.sheet .lps.wklater{margin:8px -16px 0;padding-left:16px;padding-right:16px}   /* the week sheet's Later weeks heading spans the sheet */
+/* League › Schedule (Keith 2026-11-28): a team's weeks, one row each: the week, its opponents (with the score once played), the Division tag and the week's record */
+.skr{display:flex;align-items:flex-start;gap:8px;padding:8px 0;border-top:1px solid var(--bd);font-size:13px}
+.skcard .lps + .skr{border-top:0}
+.skr.now{box-shadow:inset 4px 0 0 var(--ac);padding-left:10px}
+.skw{flex:0 0 44px;font-weight:700;display:flex;flex-direction:column}.skw small{font-weight:600;color:var(--ac);font-size:12px}
+.skos{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.sko{display:flex;gap:6px;align-items:baseline}.sko .in{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sko b{flex:none;font-variant-numeric:tabular-nums}
+.skrt{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:4px}.skrec{font-variant-numeric:tabular-nums}
+/* League › Transactions (Keith 2026-11-28): filter chips wrap (never a sideways strip); each move a card: team, kind, time; + added, − dropped */
+.txf{display:flex;flex-wrap:wrap;gap:6px;padding:4px 0 8px}
+.lps.txday{background:none;border:0;margin:14px 0 6px;padding:0 2px;min-height:0;font-size:13px;font-weight:700;color:var(--tx)}   /* a day heading on the page, not a band */
+.txcard{display:flex;flex-direction:column;gap:4px;margin-bottom:8px}
+.txh{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.txh b{flex:1;min-width:0}
+.txl{display:flex;gap:8px;align-items:baseline;font-size:14px}.txl .in{flex:1;min-width:0}
+.txs{flex:0 0 14px;font-weight:800;text-align:center}.txs.ok{color:var(--ok)}.txs.cr{color:var(--cr)}
+.txside .lps{margin:4px -12px 2px}
+.txc{font-size:13px;color:var(--tx);border-left:3px solid var(--bd);padding:2px 0 2px 10px;margin-top:4px;white-space:pre-wrap;overflow-wrap:anywhere}
+/* NFL scores (Keith 2026-11-28): one card per game, the two teams stacked with records and scores, the clock or kickoff on the right */
+.scbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.scbtns .btn{width:100%;min-height:44px}.srv{text-align:right;max-width:60%}.srv>span{display:block}
+.nflg{display:grid;grid-template-columns:1fr auto;gap:4px 10px;margin-bottom:8px}
+.nflg.live{border-color:var(--ac);border-width:2px}
+.nflrows{display:flex;flex-direction:column;gap:4px;min-width:0}
+.nflt{display:flex;align-items:baseline;gap:8px;font-size:15px}.nflt .in{flex:1;min-width:0}.nflt.won b{font-weight:800}
+.nfls{flex:none;font-variant-numeric:tabular-nums;font-size:16px}
+.nflp{color:var(--ac);font-size:11px}
+.nflst{align-self:center;text-align:right;font-size:13px;border-left:1px solid var(--bd);padding-left:10px}
+.nflft{grid-column:1 / -1;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;flex-wrap:wrap}
+.nflt .nfllg{flex:0 0 22px;width:22px;height:22px;display:inline-block}.nflt .nfllg img{width:22px;height:22px;object-fit:contain;display:block}
+.nflst small{display:block;color:var(--mu);font-size:12px;margin-top:2px}
+.nfllead{grid-column:1 / -1;display:flex;flex-direction:column;gap:2px;font-size:12.5px;border-top:1px solid var(--bd);padding-top:6px}
+.nflgo{margin-top:2px}
+/* a card inside a sheet keeps its full height (the sheet scrolls); a clipped card hid Game stats rows (found 11-28) */
+.sheet > .card{flex:none}
+.nflpts{color:var(--ac)}.lgt th.nflptc,.lgt td.nflptc{border-left:1px solid var(--bd);padding-left:8px}
+
+/* player news and depth charts (Keith 2026-11-29, "Player card + Market") */
+.rsl{display:flex;flex-direction:column}
+.rsn{display:flex;flex-direction:column;gap:3px;padding:10px 0;border-bottom:1px solid var(--bd)}
+.rsn:last-child{border-bottom:0}
+.rsh{font-weight:700;color:var(--tx);text-decoration:none;line-height:1.3}
+a.rsh:after{content:" ↗";color:var(--mu);font-weight:400}
+.rsp{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.rstg{display:inline-block;margin-left:4px;padding:0 5px;border-radius:6px;font-size:11px;line-height:16px;background:var(--s2);color:var(--mu)}
+.rstg.me{background:var(--ac);color:var(--on)}
+.rstg.fa{border:1px solid var(--bd)}
+.rsdt{padding:8px 0;border-bottom:1px solid var(--bd);display:grid;grid-template-columns:auto 1fr;gap:2px 8px;align-items:baseline}
+.rsdt:last-child{border-bottom:0}
+.rsdt .link{justify-self:end}
+.rsdt .rsdl{grid-column:1/-1}
+.rsdc{font-size:15px}
+.rsdl{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;padding:4px 0}
+.rsdl>.mu.sm{min-width:62px}
+.rsds{min-width:44px;font-weight:700;font-size:12px;color:var(--mu)}
+.rsdp{white-space:nowrap}
+.rsinj{color:var(--cr);font-weight:700;font-size:11px}
+.rsrow{padding-left:0}
+.rsmfl{margin-top:12px;text-align:center;text-decoration:none}
+
+/* depth chart grid (Keith 2026-11-29: "Depth chart is clunky") */
+.rsgw{padding:4px 10px}
+.rsg{display:flex;flex-direction:column}
+.rsgh,.rsgr{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,1fr);gap:6px;align-items:center}
+.rsgh{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mu);padding:8px 0;border-bottom:2px solid var(--bd)}
+.rsgt{border-bottom:1px solid var(--bd);padding:4px 0}
+.rsgt:last-child{border-bottom:0}
+.rsgr{min-height:30px;align-items:start;padding:3px 0}
+.rsgc{font-weight:800;font-size:14px;text-align:left;background:none;border:0;padding:0;color:var(--tx);min-height:30px}
+.rsgs{font-size:12px;font-weight:700;color:var(--mu)}
+.rsc{display:flex;align-items:baseline;gap:4px;min-width:0}
+.rsn2{background:none;border:0;padding:0;font:inherit;font-size:14px;color:var(--tx);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.rsc.me .rsn2{color:var(--ac);font-weight:700}
+.rsm{font-size:10px;color:var(--mu);white-space:nowrap}
+.rsm.me{color:var(--ac);font-weight:700}
+.rsm.fa{color:var(--ok);font-weight:700}
+.rsb{display:flex;flex-direction:column;gap:2px;min-width:0}
+.rsbi{display:flex;align-items:baseline;gap:4px;min-width:0}
+.rso{font-size:10px;color:var(--mu);min-width:9px}
+.rsx{font-size:11px}
+
+/* reported layer (Keith 2026-11-29 "A"): reporters' posts and team-site headlines */
+.rsa{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline}
+.rst{line-height:1.35;white-space:pre-line;overflow-wrap:anywhere}
+.rsv{font-size:12px;color:var(--ac);text-decoration:none;align-self:flex-start}
+.rsp .mu.sm{margin-right:2px}
+
+/* News, one card per player (Keith 2026-11-29: "feels messy ... consolidate") */
+.rnsel{display:grid;grid-template-columns:1.25fr 1fr .8fr;gap:6px}
+.rnsel .mksel{min-width:0;width:100%}
+.rnsel label{display:flex;flex-direction:column;min-width:0}
+.rnlist{display:flex;flex-direction:column;gap:8px}
+.rnc{background:var(--sf);border:1px solid var(--bd);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:6px}
+.rnh{display:flex;align-items:center;gap:10px}
+.rnf{width:40px;height:40px;flex:none}
+.rnw{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;min-width:0}
+.rnw .plk{font-weight:700}
+.rnl{font-weight:700;color:var(--tx);text-decoration:none;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.rnl.post{font-weight:500;-webkit-line-clamp:3}
+.rnl.sm{font-size:14px;-webkit-line-clamp:2}
+.rnm{display:block}
+.rnx{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--bd);padding-top:8px}
+.rnxi{display:flex;flex-direction:column;gap:2px;padding:6px 0}
+.card.rnlist .rnxi+.rnxi{border-top:1px solid var(--bd)}
+.rnc>.link{align-self:flex-start;min-height:36px;padding:0;text-align:left}
+
+/* News › Hot right now (Keith 2026-11-29) */
+.rnhot{padding-bottom:4px}
+.rnhr{display:flex;flex-direction:column;gap:4px;padding:10px 0;border-bottom:1px solid var(--bd)}
+.rnhr:last-of-type{border-bottom:0}
+.rnbs{display:flex;flex-wrap:wrap;gap:6px}
+.rnb{font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;background:var(--s2);color:var(--tx)}
+.rnb.up{color:var(--ok)}
+.rnb.dn{color:var(--cr)}
+.rnhl{display:flex;flex-direction:column;gap:2px}
+
+/* Test target hero: his NFL team's logo at the right (Keith 2026-11-29), no helmet placeholder on the headshot */
+.hlogo{flex:0 0 auto;width:clamp(52px,16vw,68px);aspect-ratio:1;display:grid;place-items:center}
+.hlogo img{width:100%;height:100%;object-fit:contain}
+.hlogo img[hidden]{display:none}
+.scbtns .btn:only-child{grid-column:1/-1}

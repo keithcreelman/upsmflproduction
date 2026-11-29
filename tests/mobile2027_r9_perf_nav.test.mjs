@@ -131,7 +131,7 @@ test("Search other teams: offered only when nothing on this team matches; on tap
 test("Search other teams: the tap is explicit, makes no read; clearing the search ends it; the profile opens without switching team and closing restores team and scroll", () => {
   t.match(appJs, /act === "pfxt"\) \{ if \(S\.pf\.q && S\.pf\.q\.trim\(\)\) \{ S\.pf\.xt = true; S\.pf\.xpos = S\.pf\.pos; S\.pf\.note = null; render\(true\); \} \}/);
   t.match(appJs, /if \(!S\.pf\.q\.trim\(\)\) S\.pf\.xt = false;/);
-  t.match(appJs, /act === "card"\) openProfile\(el\.getAttribute\("data-pid"\), false, el\.getAttribute\("data-x"\) === "1"\)/);
+  t.match(appJs, /act === "card"\) openProfile\(el\.getAttribute\("data-pid"\), false, el\.getAttribute\("data-x"\) === "1", el\.getAttribute\("data-tab"\) \|\| ""\)/);
   const op = appJs.split("function openProfile(")[1].split("\n  }\n")[0];
   t.match(op, /S\.ret = fromAddress \? null : \{ teamId: S\.teamId, top: scr \? scr\.scrollTop : 0 \}/, "where it was opened is remembered");
   t.match(op, /if \(p && p\.franchiseId && !keepTeam\) \{ S\.teamId = p\.franchiseId; \}/, "a cross-team result keeps the selected team");

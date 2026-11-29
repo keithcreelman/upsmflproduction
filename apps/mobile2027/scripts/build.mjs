@@ -39,10 +39,27 @@ export const TEST_MODE = "test";
 export const PROD_WORKER = "https://upsmflproduction.keith-creelman.workers.dev";
 export const TEST_WORKER = "https://ups-test.keith-creelman.workers.dev";
 export const TEST_LEAGUE = "25625";
-export const TEST_OMIT = ["recorded_data.js"];
+export const TEST_OMIT = ["recorded_data.js", "recorded_standings.js"];   // recorded_standings.js (#1503) only extends the recording, which the Test target leaves out
 // Files ONLY the Test target carries (never the Preview build; deploy_preview.mjs's allowlist stays FILES). R13 F3 (Keith 2026-11-26): the lineup submit.
-export const TEST_FILES = ["lib/submit.js", "lib/tradeimpact.js", "lib/trades.js", "lib/market.js", "lib/scores.js"];   // scores (Keith 2026-11-28): Scores R15 draws Home's Live scoring card and League › Scores; no network code   // market (Keith 2026-11-28): Market R14 draws the Market screens; no network code, Preview scan   // tradeimpact (Keith 2026-11-26): the trade Review's lineup impact, pure   // Trades v1 (Keith 2026-11-26): lib/trades.js draws the trade screens; it has no network code and gets the Preview scan
+export const TEST_FILES = ["lib/submit.js", "lib/tradeimpact.js", "lib/trades.js", "lib/market.js", "lib/scores.js", "lib/standings_sample.js", "lib/projstand.js", "lib/schedule.js", "lib/transactions.js", "lib/research.js"];   // research (Keith 2026-11-29 "player news ... NFL Depth Chart", "Player card + Market"): draws Market › News, Market › Depth and the player card's News tab from ESPN through the Worker; no network code   // transactions (Keith 2026-11-28 "Transactions next"): draws League › Transactions from MFL's transactions read; no network code   // schedule (Keith 2026-11-28 "League fantasy schedule"): draws League › Schedule from the league schedule read; no network code   // projstand (Keith 2026-11-28 "projected standings"): feeds the Worker's own seeding code this week's projected scores; no network code   // standings_sample (Keith 2026-11-28 "Yes"): the labeled saved copy of the real standings the Test target's Standings shows while the test league has no results; data only   // scores (Keith 2026-11-28): Scores R15 draws Home's Live scoring card and League › Scores; no network code   // market (Keith 2026-11-28): Market R14 draws the Market screens; no network code, Preview scan   // tradeimpact (Keith 2026-11-26): the trade Review's lineup impact, pure   // Trades v1 (Keith 2026-11-26): lib/trades.js draws the trade screens; it has no network code and gets the Preview scan
 export const SUBMIT_FILE = "lib/submit.js";
+// The Beta target (Keith 2026-11-29: "publish this now as a live version on my production league BUT DONT REPLACE the old link"; then "I want a
+// site that can read/write"; hosting ruled "Own address"). The PRODUCTION league and worker, live data, writes through the production worker's
+// existing routes (the same ones today's app uses). Until the production worker allows it (a separate pull request), the page sends no
+// Idempotency-Key header and asks for none of the test-only routes (NFL scores and stats, news, depth charts, scoring settings): nflRoutes false.
+// The same source and scans as the Test target; config names production; the page may talk to the production worker only; no recording.
+export const BETA_MODE = "beta";
+export const BETA_EDITS = {
+  "config.js": [
+    ['\n  data: "recorded",', '\n  data: "live",\n  projections: "mfl",\n  nflRoutes: false,\n  idempotencyHeader: false,\n  threeRespond: false,'],
+    ['mode: "preview"', 'mode: "' + BETA_MODE + '"'],
+  ],
+  "index.html": [
+    ['<script src="recorded_data.js"></script>\n', ""],
+    ['<script src="recorded_standings.js"></script>\n', ""],
+    ["<title>UPS 2027 Preview 0</title>", "<title>UPS 2.0 BETA</title>"],
+  ],
+};
 export const TEST_EDITS = {
   "config.js": [
     ['workerBase: "' + PROD_WORKER + '"', 'workerBase: "' + TEST_WORKER + '"'],
@@ -53,12 +70,15 @@ export const TEST_EDITS = {
   "index.html": [
     ["connect-src " + PROD_WORKER + ";", "connect-src " + TEST_WORKER + ";"],
     ['<script src="recorded_data.js"></script>\n', ""],
+    ['<script src="recorded_standings.js"></script>\n', ""],
     ["<title>UPS 2027 Preview 0</title>", "<title>UPS TEST · UPS 2027</title>"],
-    ['<script src="app.js"></script>', '<script src="lib/submit.js"></script>\n<script src="lib/tradeimpact.js"></script>\n<script src="lib/trades.js"></script>\n<script src="lib/market.js"></script>\n<script src="lib/scores.js"></script>\n<script src="app.js"></script>'],
+    ['<script src="app.js"></script>', '<script src="lib/submit.js"></script>\n<script src="lib/tradeimpact.js"></script>\n<script src="lib/trades.js"></script>\n<script src="lib/market.js"></script>\n<script src="lib/scores.js"></script>\n<script src="lib/standings_sample.js"></script>\n<script src="lib/projstand.js"></script>\n<script src="lib/schedule.js"></script>\n<script src="lib/transactions.js"></script>\n<script src="lib/research.js"></script>\n<script src="app.js"></script>'],
   ],
 };
-export function applyTestEdits(name, text) {
-  const edits = TEST_EDITS[name] || [];
+// the Beta page loads the same live-target scripts as the Test page
+BETA_EDITS["index.html"].push(TEST_EDITS["index.html"].find((e) => e[0] === '<script src="app.js"></script>'));
+export function applyTestEdits(name, text, map = TEST_EDITS) {
+  const edits = map[name] || [];
   let out = text; const problems = [];
   for (const [from, to] of edits) {
     const n = out.split(from).length - 1;
@@ -69,8 +89,8 @@ export function applyTestEdits(name, text) {
 }
 
 export const FILES = [
-  "index.html", "styles.css", "team-colors.css", "config.js", "recorded_data.js", "app.js", "_headers",
-  "lib/format.js", "lib/reviewed_extensions.js", "lib/contract.js", "lib/reviewed_names.js", "lib/adjust.js", "lib/model.js", "lib/roster.js", "lib/planner.js", "lib/coverage.js", "lib/data.js", "lib/recorded.js", "lib/photo.js", "lib/sample.js", "lib/clubhist.js", "lib/ranks.js", "lib/complete.js", "lib/boxlog.js", "lib/statranks.js", "lib/tabviews.js", "lib/oppctx.js", "lib/breakdown.js", "lib/views.js",
+  "index.html", "styles.css", "team-colors.css", "config.js", "recorded_data.js", "recorded_standings.js", "app.js", "_headers",
+  "lib/format.js", "lib/reviewed_extensions.js", "lib/contract.js", "lib/reviewed_names.js", "lib/adjust.js", "lib/model.js", "lib/roster.js", "lib/planner.js", "lib/coverage.js", "lib/data.js", "lib/recorded.js", "lib/photo.js", "lib/sample.js", "lib/clubhist.js", "lib/ranks.js", "lib/complete.js", "lib/boxlog.js", "lib/statranks.js", "lib/tabviews.js", "lib/oppctx.js", "lib/breakdown.js", "lib/standings.js", "lib/standview.js", "lib/views.js",
 ];
 
 // Shared modules taken from site/shared/ unchanged: the contract-window rules and the taxi rule, which the next stages need.
@@ -79,7 +99,9 @@ export const FILES = [
 //   site/shared/injury_status.js  carries a loader (createLoader) that calls fetch, a second network path. It is taken as a DERIVED
 //                                 copy instead (below): the same file with exactly that loader cut out.
 export const SHARED_DIR = path.join(REPO, "site", "shared");
-export const SHARED = ["contract_windows.js", "taxi_rule.js"];
+// Standings (#1503): the race module, the clinch engine and the odds display policy, byte for byte. standings_clinch.js and odds_display.js are the
+// reviewed #1521 head (b5b02799), merged into this draft branch as an explicit dependency: this build cannot reach main before #1521 does.
+export const SHARED = ["contract_windows.js", "taxi_rule.js", "standings_race.js", "standings_clinch.js", "odds_display.js"];
 export const sharedOut = (name) => "shared/" + name;
 
 // DERIVED copies (stage R2). The injury resolver is one classic file that mixes ~200 lines of pure rules with a small loader that calls
@@ -120,11 +142,39 @@ export function deriveLivePure(text) {
   if (code !== 2 || note !== 2) return { ok: false, why: "expected 2 backticks in regex classes and 2 in comments, found " + code + " and " + note };
   return { ok: true, text: out.join("\n") };
 }
-export const DERIVED = [{ name: "injury_status.js", out: "injury_status.pure.js", derive: deriveInjuryPure }, { name: "live_scoring.js", out: "live_scoring.pure.js", derive: deriveLivePure }];
+// Projected standings (Keith 2026-11-28: "I'd like to see a projected standings, not just finalized"): the Worker's OWN seeding code, never a
+// second copy of the rules. worker/src/standings_truth.js (records, division order, seeds) and worker/src/seeding.js (the §F.1 ladders) are pure ES
+// modules with no imports. The derived copy changes only their packaging: each "export " keyword is dropped, the file is wrapped in a function that
+// publishes the same names on one global, and the backticks in comments become quotes (the Preview scan refuses a backtick anywhere). Code with a
+// backtick, an import, or a different set of exports refuses the build. scripts/check_shared.mjs runs the original and the copy side by side.
+export function deriveEsmGlobal(globalName, names) {
+  return function (text) {
+    if (/^\s*import\s/m.test(text)) return { ok: false, why: "the module imports something; only a self-contained module can be packaged" };
+    const found = [], bad = [];
+    const lines = text.split("\n").map((ln, i) => {
+      const m = /^export (function|const) ([A-Za-z_$][\w$]*)/.exec(ln);
+      if (m) { found.push(m[2]); ln = ln.slice("export ".length); }
+      else if (/^\s*export\b/.test(ln)) bad.push("line " + (i + 1) + " exports in a way the packaging does not handle");
+      if (ln.indexOf("`") >= 0) { if (/^\s*\/\//.test(ln)) ln = ln.split("`").join("'"); else bad.push("line " + (i + 1) + " has a backtick in code"); }
+      return ln;
+    });
+    if (bad.length) return { ok: false, why: bad[0] };
+    if (found.slice().sort().join(",") !== names.slice().sort().join(",")) return { ok: false, why: "expected exports " + names.join(", ") + "; found " + found.join(", ") };
+    const out = "/* Derived from worker/src (see apps/mobile2027/scripts/build.mjs deriveEsmGlobal): the Worker's own code, packaged for the page. */\n" +
+      "(function (root) {\n\"use strict\";\n" + lines.join("\n") + "\nroot." + globalName + " = { " + names.map((n) => n + ": " + n).join(", ") + " };\n})(typeof self !== \"undefined\" ? self : this);\n";
+    return { ok: true, text: out };
+  };
+}
+export const DERIVED = [{ name: "injury_status.js", out: "injury_status.pure.js", derive: deriveInjuryPure }, { name: "live_scoring.js", out: "live_scoring.pure.js", derive: deriveLivePure },
+  { name: "seeding.js", dir: "worker/src", out: "seeding.pure.js", derive: deriveEsmGlobal("UPSSeeding", ["SEED_STEPS", "LADDERS", "playoffLadders", "HAWK_TUAH_STEPS", "playoffField", "legacyStandingsTiebreak", "modernField"]) },
+  { name: "standings_truth.js", dir: "worker/src", out: "standings_truth.pure.js", derive: deriveEsmGlobal("UPSStandingsTruth", ["playoffFlag", "regularSeasonTotals", "divisionOrder", "seedCurrentSeason"]) }];
+// Where a derived copy's source lives: worker/src for the Worker's modules, else the shared folder (tests pass a fixture copy of site/shared).
+export const derivedSrc = (d, sharedDir = SHARED_DIR) => d.dir ? path.join(REPO, d.dir, d.name) : path.join(sharedDir, d.name);
+export const derivedLabel = (d) => (d.dir || "site/shared") + "/" + d.name;
 export const derivedOut = (d) => "shared/" + d.out;
 // The derived bytes for one entry, from the classic source in `sharedDir` (null if the source is missing or does not derive).
 export function derivedBytes(d, sharedDir = SHARED_DIR) {
-  const p = path.join(sharedDir, d.name);
+  const p = derivedSrc(d, sharedDir);
   if (!fs.existsSync(p)) return null;
   const r = d.derive(fs.readFileSync(p, "utf8"));
   return r.ok ? Buffer.from(r.text, "utf8") : null;
@@ -333,9 +383,9 @@ export function computeLock(sharedDir = SHARED_DIR) {
   const files = {}, derived = {};
   for (const n of SHARED) files[n] = sha(fs.readFileSync(path.join(sharedDir, n)));
   for (const d of DERIVED) {
-    const r = d.derive(fs.readFileSync(path.join(sharedDir, d.name), "utf8"));
-    if (!r.ok) throw new Error(`cannot derive ${d.out} from site/shared/${d.name}: ${r.why}`);
-    derived[d.name] = { source: sha(fs.readFileSync(path.join(sharedDir, d.name))), output: sha(Buffer.from(r.text, "utf8")) };
+    const r = d.derive(fs.readFileSync(derivedSrc(d, sharedDir), "utf8"));
+    if (!r.ok) throw new Error(`cannot derive ${d.out} from ${derivedLabel(d)}: ${r.why}`);
+    derived[d.name] = { source: sha(fs.readFileSync(derivedSrc(d, sharedDir))), output: sha(Buffer.from(r.text, "utf8")) };
   }
   return { note: "SHA-256 of each shared module as reviewed, and, for each derived copy, of the classic source and of the derived result. If a classic-app change touches one, review whether the beta may take it, then run: node apps/mobile2027/scripts/build.mjs --write-lock", from: "site/shared", files, derived };
 }
@@ -351,8 +401,8 @@ export function build(outDir, srcDir = SRC, git = gitState, sharedDir = SHARED_D
   try { state = git(); } catch (e) { problems.push("could not read the git state, so the build cannot name its source commit: " + e.message); }
   if (state && !/^[0-9a-f]{40}$/.test(state.commit)) problems.push("the source commit is not a full 40-character git commit id");
   if (state && state.dirty && !opts.dev) problems.push("the git working tree has uncommitted changes: commit them first, so the build names the commit it came from");
-  const test = opts.target === TEST_MODE;
-  if (opts.target && !test) problems.push(`unknown build target "${opts.target}"`);
+  const test = opts.target === TEST_MODE, beta = opts.target === BETA_MODE, live = test || beta;   // live: the Test or the Beta target
+  if (opts.target && !live) problems.push(`unknown build target "${opts.target}"`);
   const present = listSrc(srcDir);
   for (const f of FILES) if (!present.includes(f)) problems.push(`missing from src/: ${f}`);
   for (const f of present) if (!FILES.includes(f) && !TEST_FILES.includes(f)) problems.push(`not on the allowlist (add it to FILES on purpose, or remove it): ${f}`);
@@ -360,23 +410,25 @@ export function build(outDir, srcDir = SRC, git = gitState, sharedDir = SHARED_D
   const files = [];
   for (const f of FILES) {
     if (!present.includes(f)) continue;
-    if (test && TEST_OMIT.includes(f)) continue;
+    if (live && TEST_OMIT.includes(f)) continue;
     let buf = fs.readFileSync(path.join(srcDir, f));
     let text = buf.toString("utf8");
-    if (test) {
-      const e = applyTestEdits(f, text);
+    if (live) {
+      const e = applyTestEdits(f, text, test ? TEST_EDITS : BETA_EDITS);
       problems.push(...e.problems);
       text = e.text; buf = Buffer.from(text, "utf8");
-      if (text.includes("74598") || text.includes(PROD_WORKER)) problems.push(`${f}: the test build still names the production league or worker`);
+      if (test && (text.includes("74598") || text.includes(PROD_WORKER))) problems.push(`${f}: the test build still names the production league or worker`);
+      if (beta && (text.includes(TEST_WORKER) || text.includes('"' + TEST_LEAGUE + '"'))) problems.push(`${f}: the beta build names the test league or worker`);
     }
     problems.push(...scan(f, text), ...scanWriteCode(f, text, test ? TEST_CSP : EXPECTED_CSP));
     files.push({ path: f, bytes: buf.length, sha256: sha(buf), buf });
   }
-  if (test) for (const f of TEST_FILES) {
+  if (live) for (const f of TEST_FILES) {
     if (!present.includes(f)) continue;
     const buf = fs.readFileSync(path.join(srcDir, f)), text = buf.toString("utf8");
-    if (text.includes("74598") || text.includes(PROD_WORKER)) problems.push(`${f}: the test build still names the production league or worker`);
-    problems.push(...scan(f, text), ...(f === SUBMIT_FILE ? scanSubmit(f, text) : scanWriteCode(f, text, TEST_CSP)));
+    if (test && (text.includes("74598") || text.includes(PROD_WORKER))) problems.push(`${f}: the test build still names the production league or worker`);
+    if (beta && text.includes(TEST_WORKER)) problems.push(`${f}: the beta build names the test worker`);
+    problems.push(...scan(f, text), ...(f === SUBMIT_FILE ? scanSubmit(f, text) : scanWriteCode(f, text, test ? TEST_CSP : EXPECTED_CSP)));
     files.push({ path: f, bytes: buf.length, sha256: sha(buf), buf });
   }
   const lock = readLock(lockPath);
@@ -393,14 +445,14 @@ export function build(outDir, srcDir = SRC, git = gitState, sharedDir = SHARED_D
   }
   if (lock && lock.files) for (const n of Object.keys(lock.files)) if (!SHARED.includes(n)) problems.push(`shared.lock.json pins a module that is not on the SHARED list: ${n}`);
   for (const d of DERIVED) {
-    const p = path.join(sharedDir, d.name);
-    if (!fs.existsSync(p)) { problems.push(`missing shared module: site/shared/${d.name}`); continue; }
+    const p = derivedSrc(d, sharedDir);
+    if (!fs.existsSync(p)) { problems.push(`missing shared module: ${derivedLabel(d)}`); continue; }
     const srcBuf = fs.readFileSync(p);
     const pin = lock && lock.derived && lock.derived[d.name];
     if (!pin) { problems.push(`shared.lock.json has no pin for the derived copy of ${d.name}: review it, then run build.mjs --write-lock`); continue; }
-    if (pin.source !== sha(srcBuf)) { problems.push(`shared module changed since it was pinned: site/shared/${d.name} (the beta derives ${d.out} from it). Review the change, then run build.mjs --write-lock.`); continue; }
+    if (pin.source !== sha(srcBuf)) { problems.push(`shared module changed since it was pinned: ${derivedLabel(d)} (the beta derives ${d.out} from it). Review the change, then run build.mjs --write-lock.`); continue; }
     const r = d.derive(srcBuf.toString("utf8"));
-    if (!r.ok) { problems.push(`cannot derive ${d.out} from site/shared/${d.name}: ${r.why}`); continue; }
+    if (!r.ok) { problems.push(`cannot derive ${d.out} from ${derivedLabel(d)}: ${r.why}`); continue; }
     const buf = Buffer.from(r.text, "utf8");
     if (pin.output !== sha(buf)) { problems.push(`the derived copy ${d.out} does not match its pin (the extraction changed)`); continue; }
     problems.push(...scan(derivedOut(d), r.text), ...scanWriteCode(derivedOut(d), r.text));
@@ -411,13 +463,20 @@ export function build(outDir, srcDir = SRC, git = gitState, sharedDir = SHARED_D
   const cfg = files.find((x) => x.path === "config.js");
   const m = cfg ? /\bmode\s*:\s*"([a-z]+)"/.exec(cfg.buf.toString("utf8")) : null;
   if (!m) problems.push("config.js does not name a build mode");
-  else if (m[1] !== (test ? TEST_MODE : MODE)) problems.push(`config.js says mode "${m[1]}", but this build only makes "${test ? TEST_MODE : MODE}"`);
+  else if (m[1] !== (test ? TEST_MODE : beta ? BETA_MODE : MODE)) problems.push(`config.js says mode "${m[1]}", but this build only makes "${test ? TEST_MODE : beta ? BETA_MODE : MODE}"`);
   if (problems.length) return { ok: false, problems };
   const digest = digestOf(files);
-  const manifest = { build: test ? "test" : "preview0", mode: test ? TEST_MODE : MODE, source: { commit: state.commit }, digest, files: files.map(({ path: p, bytes, sha256 }) => ({ path: p, bytes, sha256 })) };
+  const manifest = { build: test ? "test" : beta ? "beta" : "preview0", mode: test ? TEST_MODE : beta ? BETA_MODE : MODE, source: { commit: state.commit }, digest, files: files.map(({ path: p, bytes, sha256 }) => ({ path: p, bytes, sha256 })) };
   if (opts.dev) manifest.dev = true; // not accepted by deploy_preview.mjs
+  let written = files;
+  if (opts.bundle) {
+    const b = makeBundle(files);
+    if (!b.ok) return { ok: false, problems: b.problems };
+    written = b.files.map((x) => x.path === "_headers" ? Object.assign({}, x, { buf: Buffer.from(x.buf.toString("utf8").replace(/\n*$/, "\n") + BUNDLE_HEADERS, "utf8") }) : x);
+    manifest.bundle = { version: b.version, path: b.dir + "app.js", sha256: b.files[1].sha256, of: b.of, css: b.css.map((p) => b.dir + p) };
+  }
   fs.rmSync(outDir, { recursive: true, force: true });
-  for (const x of files) {
+  for (const x of written) {
     const dest = path.join(outDir, x.path);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.writeFileSync(dest, x.buf);
@@ -426,15 +485,60 @@ export function build(outDir, srcDir = SRC, git = gitState, sharedDir = SHARED_D
   return { ok: true, digest, manifest, outDir };
 }
 
+// Fix A (Keith 2026-11-28 "Fix a"; ruled 11-28 on #1537: "one versioned file", required before production). Measured 11-28 on the test site:
+// the page loads 42 scripts and the phone asks the server about each one on every open (about 1.7-2.4 s before the app can start its first read).
+// --bundle writes the SAME reviewed bytes as one file under a versioned folder (v/<version>/app.js, plus the style sheets there), which the host may
+// let the phone keep for a year (the folder name changes whenever a byte does), and an index.html that loads only that file. Nothing is
+// transformed: the bundle is each script, in the page's own order, byte for byte, between marker comments (and a ";" so no two files run
+// together); unbundle() splits it back and checks every segment against the reviewed file's SHA-256 before anything is written.
+export const BUNDLE_DIR = "v";
+const MARK = (p, h, n) => "\n;/*@@UPS2027 " + p + " sha256:" + h + " bytes:" + n + "@@*/\n";
+export function makeBundle(files) {
+  const idx = files.find((x) => x.path === "index.html");
+  if (!idx) return { ok: false, problems: ["no index.html to bundle"] };
+  const html = idx.buf.toString("utf8");
+  const srcs = [...html.matchAll(/<script src="([^"]+)"><\/script>\n?/g)].map((m) => m[1]);
+  const csss = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map((m) => m[1]);
+  const byPath = Object.fromEntries(files.map((x) => [x.path, x]));
+  const problems = [];
+  for (const p of srcs.concat(csss)) if (!byPath[p]) problems.push(`index.html loads ${p}, which is not in the build`);
+  if (!srcs.length) problems.push("index.html loads no script");
+  if (problems.length) return { ok: false, problems };
+  const js = "/* UPS 2027: the page's scripts in its own order, byte for byte (apps/mobile2027/scripts/build.mjs makeBundle) */" +
+    srcs.map((p) => MARK(p, byPath[p].sha256, byPath[p].bytes) + byPath[p].buf.toString("utf8")).join("") + "\n";
+  const back = unbundle(js);
+  if (back.length !== srcs.length || back.some((b, i) => b.path !== srcs[i] || sha(Buffer.from(b.text, "utf8")) !== byPath[srcs[i]].sha256)) return { ok: false, problems: ["the bundle does not split back into the reviewed files"] };
+  const version = crypto.createHash("sha256").update(js).update(csss.map((p) => byPath[p].buf.toString("utf8")).join("\n")).digest("hex").slice(0, 12);
+  const dir = BUNDLE_DIR + "/" + version + "/";
+  let out = html.replace(/<script src="[^"]+"><\/script>\n?/g, "");
+  out = out.replace(/<link rel="stylesheet" href="([^"]+)">/g, (m, p) => '<link rel="stylesheet" href="' + dir + p + '">');
+  out = out.replace("</body>", '<script src="' + dir + 'app.js"></script>\n</body>');
+  if (out.indexOf('<script src="' + dir + 'app.js"></script>') < 0) return { ok: false, problems: ["index.html has no </body> to load the bundle before"] };
+  const add = (p, buf) => ({ path: p, bytes: buf.length, sha256: sha(buf), buf });
+  const outFiles = [add("index.html", Buffer.from(out, "utf8")), add(dir + "app.js", Buffer.from(js, "utf8"))].concat(csss.map((p) => add(dir + p, byPath[p].buf)));
+  const keep = files.filter((x) => x.path !== "index.html" && srcs.indexOf(x.path) < 0 && csss.indexOf(x.path) < 0);
+  return { ok: true, version, dir, files: outFiles.concat(keep), of: srcs.map((p) => ({ path: p, sha256: byPath[p].sha256 })), css: csss };
+}
+// The bundle back into its files: [{ path, sha256, text }] in order (the marker's own hash, and the exact bytes between markers).
+export function unbundle(js) {
+  const re = /\n;\/\*@@UPS2027 (\S+) sha256:([0-9a-f]{64}) bytes:(\d+)@@\*\/\n/g, out = [];
+  let m, last = null;
+  while ((m = re.exec(js))) { if (last) last.text = js.slice(last.from, m.index); last = { path: m[1], sha256: m[2], from: re.lastIndex }; out.push(last); }
+  if (last) last.text = js.slice(last.from, js.length - 1);
+  return out.map((x) => ({ path: x.path, sha256: x.sha256, text: x.text }));
+}
+// The host may keep a versioned bundle for a year; the page itself is always asked again.
+export const BUNDLE_HEADERS = "/" + BUNDLE_DIR + "/*\n  Cache-Control: public, max-age=31536000, immutable\n";
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (process.argv.includes("--write-lock")) {
     fs.writeFileSync(LOCK, JSON.stringify(computeLock(), null, 2) + "\n");
     console.log("Pinned " + SHARED.length + " shared modules in " + path.relative(process.cwd(), LOCK));
   } else {
     const dev = process.argv.includes("--dev");
-    const target = process.argv.includes("--test") ? TEST_MODE : undefined;   // --test: the Test target (see TEST_EDITS)
-    const out = path.resolve(process.argv.slice(2).find((a) => !a.startsWith("--")) || path.join(ROOT, target ? (dev ? "dist-test-dev" : "dist-test") : (dev ? "dist-dev" : "dist")));
-    const r = build(out, SRC, gitState, SHARED_DIR, LOCK, { dev, target });
+    const target = process.argv.includes("--test") ? TEST_MODE : process.argv.includes("--beta") ? BETA_MODE : undefined;   // --test: the Test target (TEST_EDITS); --beta: the Beta target (BETA_EDITS)
+    const out = path.resolve(process.argv.slice(2).find((a) => !a.startsWith("--")) || path.join(ROOT, target ? (dev ? "dist-" + target + "-dev" : "dist-" + target) : (dev ? "dist-dev" : "dist")));
+    const r = build(out, SRC, gitState, SHARED_DIR, LOCK, { dev, target, bundle: process.argv.includes("--bundle") });   // --bundle: fix A (one versioned file)
     if (!r.ok) { console.error("Build refused:\n  " + r.problems.join("\n  ")); process.exit(1); }
     console.log(`Built ${r.manifest.files.length} files (mode ${r.manifest.mode}) into ${out}\nsource commit ${r.manifest.source.commit}\nartifact digest ${r.digest}`);
   }

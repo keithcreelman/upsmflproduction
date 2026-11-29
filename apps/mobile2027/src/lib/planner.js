@@ -60,10 +60,48 @@
     return { ok: true, why: "" };
   }
 
+  // The week being planned (Keith 2026-11-28 ruling "A": set a lineup for a future week). The current week, unless a later week is chosen AND the
+  // worker said it accepts a checked future-week lineup (S.futureOk, from /api/current-lineup-week); an older worker would write the current week.
+  function planWeek(S) {
+    var cur = S.model && S.model.week, w = S.wk;
+    return cur && w != null && w > cur && S.futureOk ? w : cur;
+  }
+  function isFuture(S) { var w = planWeek(S); return !!(w && S.model && w > S.model.week); }
+  // A future week's starting point: MFL's own lineup for that week when it lists one for this team; otherwise EMPTY (Keith 2026-11-28: "I don't
+  // like auto copy. That should be an option not default"). MFL's answer still loading or failed turns planning off.
+  function futureBase(S, team, wk) {
+    var rec = R.lineupFor(S, team, wk);
+    if (rec.state === "loading") return { ok: false, why: "Loading MFL’s Week " + wk + " lineup" };
+    if (rec.state === "error") return { ok: false, why: "MFL’s Week " + wk + " lineup couldn’t be read" };
+    if (!(rec.state === "ok" && rec.starters && rec.starters.length)) return { ok: true, draft: {}, why: "", from: "none" };
+    var players = [], unknown = 0;
+    rec.starters.forEach(function (sp) { var p = S.model.byId[String(sp.id)]; if (p && p.franchiseId === team.id) players.push(p); else unknown++; });
+    var ca = R.assignSlots(players);
+    if (unknown || (ca.extra && ca.extra.length)) return { ok: false, why: "Some of MFL’s Week " + wk + " starters fit no slot or are no longer on the roster" };
+    var d = {};
+    ca.slots.forEach(function (x) { if (x.player) d[x.slot.id] = String(x.player.id); });
+    return { ok: true, draft: d, why: "", from: "mfl" };
+  }
+  // The optional copy of this week's lineup into a future week (the owner taps "Copy"): only players who can start THAT week, so a player on a
+  // bye then (or on IR or taxi now) is left out and named. { draft, left: [{ name, why }] }, or null when this week's lineup isn't loaded.
+  function copyDraft(S, team, wk) {
+    if (!team || !team.lineup || team.lineup.state !== "ok") return null;
+    var keep = [], left = [];
+    (team.lineup.ids || []).forEach(function (id) {
+      var p = S.model.byId[String(id)]; if (!p || p.franchiseId !== team.id) return;
+      var st = startable(S, p, wk);
+      if (st.ok) keep.push(p); else left.push({ name: p.name, why: st.why });
+    });
+    var ca = R.assignSlots(keep), d = {};
+    ca.slots.forEach(function (x) { if (x.player) d[x.slot.id] = String(x.player.id); });
+    (ca.extra || []).forEach(function (p) { left.push({ name: p.name, why: "No slot left" }); });
+    return { draft: d, left: left };
+  }
   // The recorded lineup as a draft. Planning needs every recorded starter placed: a starter no slot takes, or one missing from the roster read,
   // turns the planner off for that team (said why), so a plan is never built on a lineup the screen cannot fully show.
   function baseDraft(S, team) {
-    var wk = S.model && S.model.week;
+    var wk = planWeek(S);
+    if (wk && team && isFuture(S)) return futureBase(S, team, wk);
     if (!wk || !team || !team.lineup || team.lineup.state !== "ok") return { ok: false, draft: {}, why: "MFL’s lineup for this week is not loaded" };
     var L = R.lineupFor(S, team, wk);
     if (!L || L.state !== "ok") return { ok: false, draft: {}, why: "MFL’s lineup for this week is not loaded" };
@@ -78,18 +116,18 @@
   function draftOf(S, team) {
     var b = baseDraft(S, team), pl = S.plans && team ? S.plans[team.id] : null;
     if (!b.ok) return { ok: false, why: b.why, draft: {}, base: {}, changed: [], planned: false };
-    if (pl && pl.week === S.model.week && pl.base === sig(b.draft)) {
+    if (pl && pl.week === planWeek(S) && pl.base === sig(b.draft)) {
       var ch = changedSlots(b.draft, pl.draft);
-      return { ok: true, why: "", draft: pl.draft, base: b.draft, changed: ch, planned: ch.length > 0 };
+      return { ok: true, why: "", draft: pl.draft, base: b.draft, changed: ch, planned: ch.length > 0, from: b.from || "" };
     }
-    return { ok: true, why: "", draft: b.draft, base: b.draft, changed: [], planned: false, stale: !!pl };
+    return { ok: true, why: "", draft: b.draft, base: b.draft, changed: [], planned: false, stale: !!pl, from: b.from || "" };
   }
   function slotOfPid(draft, pid) { for (var i = 0; i < SLOTS.length; i++) if (draft[SLOTS[i].id] === pid) return SLOTS[i].id; return null; }
 
   // The choices for one slot. Only players whose position the slot takes are listed (anyone else is never a choice). A listed player who cannot
   // move says why. A starter in another slot is a slot-to-slot swap, allowed only when each player fits the other's slot and neither is locked.
   function options(S, team, draft, slotId) {
-    var slot = slotById(slotId), wk = S.model.week, byId = S.model.byId;
+    var slot = slotById(slotId), wk = planWeek(S), byId = S.model.byId;
     if (!slot) return { slot: null, occupant: null, blocked: true, why: "Unknown slot", choices: [] };
     var occ = draft[slotId] ? byId[draft[slotId]] || null : null;
     if (occ) { var lk = lockOf(S, occ, wk); if (lk.locked) return { slot: slot, occupant: occ, blocked: true, why: lk.why + ": he can’t be moved out of " + slot.tag + ", and no one can be moved in.", choices: [] }; }
@@ -128,7 +166,7 @@
 
   // validateSlots (front_office_lineup.js) on the beta's slots, with rangeProblems (lineup_flex.js): the same counts and the same order of messages.
   function validate(S, team, draft) {
-    var wk = S.model.week, byId = S.model.byId, filled = 0, dupes = 0, ineligible = 0, mismatch = 0, seen = {}, byes = [], byeWeek = 0, count = {}, fl = { O: 0, D: 0 }, tot = { O: 0, D: 0 };
+    var wk = planWeek(S), byId = S.model.byId, filled = 0, dupes = 0, ineligible = 0, mismatch = 0, seen = {}, byes = [], byeWeek = 0, count = {}, fl = { O: 0, D: 0 }, tot = { O: 0, D: 0 };
     SLOTS.forEach(function (s) {
       var side = sideOf(s); tot[side]++;
       var pid = draft[s.id]; if (!pid) return;
@@ -165,7 +203,7 @@
   //   - a player with no projection ranks below any number (worth 0 in the total); a slot no one can fill is left empty.
   // The slot model itself keeps MFL's ranges (QB 1-2, RB 2-5 ...), so the result passes validate() whenever the roster can fill it.
   function optimal(S, team, draft, projOf) {
-    var wk = S.model.week, byId = S.model.byId, out = {}, used = {};
+    var wk = planWeek(S), byId = S.model.byId, out = {}, used = {};
     SLOTS.forEach(function (s) {
       var pid = draft[s.id], p = pid ? byId[pid] : null;
       if (p && lockOf(S, p, wk).locked && !R.onBye(p, wk)) { out[s.id] = pid; used[pid] = 1; }
@@ -208,6 +246,6 @@
     return order.filter(function (g) { return groups[g] && groups[g].length; }).map(function (g) { return { pos: g, players: groups[g] }; });
   }
 
-  return { SLOTS: SLOTS, RANGES: RANGES, slotById: slotById, lockOf: lockOf, startable: startable, baseDraft: baseDraft, sig: sig, draftOf: draftOf, changedSlots: changedSlots,
+  return { planWeek: planWeek, isFuture: isFuture, copyDraft: copyDraft, SLOTS: SLOTS, RANGES: RANGES, slotById: slotById, lockOf: lockOf, startable: startable, baseDraft: baseDraft, sig: sig, draftOf: draftOf, changedSlots: changedSlots,
     options: options, apply: apply, optimal: optimal, validate: validate, lineupOf: lineupOf, benchOf: benchOf, slotOfPid: slotOfPid };
 });

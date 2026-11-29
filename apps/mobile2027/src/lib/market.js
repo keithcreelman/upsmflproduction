@@ -61,6 +61,12 @@
     if (!h || h.known !== true || !Array.isArray(h.players)) return null;   // unreadable is never "no one trending"
     return h.players.map(function (x) { return { id: String(x.id), pct: Number(x.percent) || 0 }; });
   }
+  // MFL's most DROPPED players across its leagues (the same read; Keith 2026-11-29 "hot player news ... high add/drops"). Unreadable is null.
+  function coldList(body) {
+    var h = body && body.cold;
+    if (!h || h.known !== true || !Array.isArray(h.players)) return null;
+    return h.players.map(function (x) { return { id: String(x.id), pct: Number(x.percent) || 0 }; });
+  }
   // MFL's held bids: { known, rounds: [{ round, picks: [{ add_pid, bid_dollars, drop_pid }] }] }. Unknown is never "no bids".
   function pendRounds(body) {
     if (!body || body.ok === false || body.known !== true || !Array.isArray(body.rounds)) return null;
@@ -227,7 +233,7 @@
   }
   function bidsBody(S) {
     var m = S.mk;
-    if (!(S.me && S.me.signedIn)) return '<div class="card"><b>Sign in to see your bids.</b><div class="ex">Open the test league home page link on this phone.</div></div>';
+    if (!(S.me && S.me.signedIn)) return '<div class="card"><b>Sign in to see your bids.</b><div class="ex">Open the league home page link on this phone.</div></div>';
     if (m.pend.state === "loading" || m.pend.state === "idle") return '<div class="mu ctr sm">Reading your bids on MFL…</div>';
     if (m.pend.state === "error") return '<div class="card hl"><b>Couldn’t read your bids on MFL.</b><div class="ex">' + esc(m.pend.why || "") + "</div>" + btn("mkretry", "btn blk", "", "Try again") + "</div>";
     var w = windowOf(S), runs = w && w.next_bbid_run_label ? '<div class="mu sm mkpad">Next run ' + esc(w.next_bbid_run_label) + "</div>" : "";
@@ -238,10 +244,12 @@
   }
   function screen(S, h) {
     var m = S.mk, n = m.pend.state === "ok" ? m.pend.data.reduce(function (s, g) { return s + g.picks.length; }, 0) : 0;
-    var tabs = '<div class="tabs stk" role="tablist">' + [["find", "Find"], ["bids", "Bids" + (n ? " · " + n : "")]].map(function (t) {
+    var extra = h.more || [], tabs = '<div class="tabs stk' + (extra.length ? " tabs4" : "") + '" role="tablist">' + [["find", "Find"], ["bids", "Bids" + (n ? " · " + n : "")]].concat(extra).map(function (t) {
       return '<button role="tab" data-act="mksub" data-v="' + t[0] + '" aria-selected="' + (m.sub === t[0]) + '">' + esc(t[1]) + "</button>";
     }).join("") + "</div>";
-    return h.scroller(h.header("Market", windowLine(S)) + tabs, m.sub === "bids" ? bidsBody(S) : findBody(S));
+    // Market › News and Market › Depth (Keith 2026-11-29, "Player card + Market"), drawn by lib/research.js when the Test target has it
+    var other = extra.some(function (t) { return t[0] === m.sub; }) && h.moreBody ? h.moreBody(m.sub) : null;
+    return h.scroller(h.header("Market", windowLine(S)) + tabs, other != null ? other : m.sub === "bids" ? bidsBody(S) : findBody(S));
   }
 
   // ---- the bid sheet: groups first, one dropdown, then the chosen group ----
@@ -353,7 +361,7 @@
     var line = av && av.headline ? av.headline : a.why || "";
     var signed = !!(S.me && S.me.signedIn);
     return '<div class="pact"><div class="lbl">Free agent</div>' + facts.map(function (f) { return '<div class="ex">' + esc(f) + "</div>"; }).join("") + (line ? '<div class="ex">' + esc(line) + "</div>" : "") +
-      (!signed ? '<div class="ex"><b>Sign in to bid or add:</b> open the test league home page link on this phone.</div>' :
+      (!signed ? '<div class="ex"><b>Sign in to bid or add:</b> open the league home page link on this phone.</div>' :
         a.kind === "bid" || a.kind === "add" ? btn("mkgo", "btn pri blk", ' data-pid="' + esc(pid) + '"', a.kind === "add" ? "Add now" : a.held ? "Edit bid" : "Bid") : '<div class="mkbadge">' + esc(a.badge) + "</div>") + "</div>";
   }
   function colsInfo(S) {
@@ -385,7 +393,7 @@
   // ---- what came back ----
   function why(r, dflt) {
     var b = (r && r.body) || {};
-    if (b.error === "MISSING_VIEWER_COOKIE") return "Your sign-in expired. Open the test league home page link again.";
+    if (b.error === "MISSING_VIEWER_COOKIE") return "Your sign-in expired. Open the league home page link again.";
     if (b.error === "waivers_inapp_disabled") return "In-app bids are switched off right now.";
     if (b.error === "FRANCHISE_MISMATCH") return "That sign-in is for a different team.";
     if (b.error === "validation" && Array.isArray(b.details) && b.details.length) return b.details.map(function (d) { return String((d && (d.message || d.code)) || ""); }).filter(Boolean).join(" · ");
@@ -414,7 +422,7 @@
     return { state: "refused", reason: why(r) };
   }
 
-  return { fresh: fresh, screen: screen, layer: layer, scoreMap: scoreMap, faIds: faIds, hotList: hotList, pendRounds: pendRounds, picksOf: picksOf, samePicks: samePicks,
+  return { fresh: fresh, screen: screen, layer: layer, scoreMap: scoreMap, faIds: faIds, hotList: hotList, coldList: coldList, pendRounds: pendRounds, picksOf: picksOf, samePicks: samePicks,
     gameLine: gameLine, short: short, projMap: projMap, profileBlock: profileBlock, worstCase: worstCase, groupsWith: groupsWith, rosterCheck: rosterCheck, pool: pool, trending: trending, action: action, availability: availability, windowLine: windowLine, openBid: openBid, chooseWhere: chooseWhere, changed: changed,
     move: move, amount: amount, typed: typed, wire: wire, why: why, bidOutcome: bidOutcome, addOutcome: addOutcome, info: info, UPS_POS: UPS_POS, GROUPS: GROUPS, pad4: pad4 };
 });

@@ -3,7 +3,7 @@
    Read-only by construction:
    - every request is a plain GET with credentials omitted and no custom headers;
    - the address must be the UPS worker, one of the allowed paths (RULES), and only the query names listed below;
-   - an MFL export may only be of a TYPE on the allowlist (no transactions, trade bait or other owner text);
+   - an MFL export may only be of a TYPE on the allowlist (no transactions, trade bait or other owner text; the Test target may read transactions, Keith 2026-11-28);
    - a session id, API key or cookie can never be sent: no such query name is allowed and nothing here reads one.
    Anything else is refused before the network is touched, and the refusal is recorded in the request log shown
    on the About screen. */
@@ -18,7 +18,13 @@
     { path: "/roster-workbench", query: ["L", "YEAR"] },
     // R3: playerScores (every player's recorded score for one week; public MFL scoring, no owner text) feeds Team › Performance
     // PR A: players (MFL's complete player list: id, name, position, club; public data) names the player on a cap adjustment by id, whether or not he is on a roster, and gives the position pools of the ranks (PR B)
-    { path: "/api/mfl-export", query: ["TYPE", "L", "YEAR", "JSON", "W"], types: ["league", "weeklyResults", "playerScores", "players", "nflSchedule", "nflByeWeeks"] },
+    // Standings (#1503): `schedule` is the league's own fantasy schedule (who plays whom each week; public, no owner text). It gives each team's
+    // remaining head-to-head games for the clinch rules and the magic numbers.
+    { path: "/api/mfl-export", query: ["TYPE", "L", "YEAR", "JSON", "W"], types: ["league", "weeklyResults", "playerScores", "players", "nflSchedule", "nflByeWeeks", "schedule"] },
+    // Standings (#1503): the Worker's season standings (seeds from its regular-season ladder, every team's weekly scores and games). Public.
+    // In the recorded preview this answer is GENERATED OFFLINE by the Worker's own seedCurrentSeason from committed files (recorded_standings.js says so);
+    // the live route reads D1 and is not used until a live read is approved.
+    { path: "/api/standings", query: ["year"] },
     { path: "/api/current-lineup-week", query: ["L", "YEAR"] },
     { path: "/api/cap-penalty/preview", query: ["L", "YEAR"] },
     // stage R2 (Team › Roster): injury status for every player, and this week's NFL games (opponent, home or away, kickoff)
@@ -37,10 +43,21 @@
   ];
   // F6 (Keith 2026-11-26: "A", then "a": always show MFL's number). The Test target ONLY (config projections: "mfl") may also read MFL's weekly
   // projections export; for every other build the rule above stands (R7, Keith 2026-11-23, decision 5: the stored, kickoff-frozen read only).
-  var MFL_PROJ_TYPES = ["league", "weeklyResults", "playerScores", "players", "nflSchedule", "nflByeWeeks", "projectedScores"];
+  // Every export type the page may read, plus MFL's projections. Derived from RULES (Keith 2026-11-28, League › Schedule: a hand-kept copy of this
+  // list had fallen behind and refused the league schedule in this mode).
+  // Transactions (Keith 2026-11-28: "Owner comments are perfectly fine"): the Test target may also read MFL's transactions export, trade comments
+  // included. The Preview build's rule above is unchanged (its release keeps no owner text).
+  var MFL_PROJ_TYPES = RULES.filter(function (r) { return r.path === "/api/mfl-export"; })[0].types.concat(["projectedScores", "transactions"]);
+  // Test-target-only routes. NFL scores (Keith 2026-11-28 "Yes"): the Worker's reduced copy of ESPN's public scoreboard (scores, TV, odds; no
+  // sportsbook links). The Preview build's list above is unchanged.
+  var TEST_RULES = [{ path: "/api/nfl-scoreboard", query: ["season", "week", "type"] }, { path: "/api/nfl-game", query: ["event", "season"] }, { path: "/api/scoring-rules", query: ["L", "YEAR"] },
+    // player news and depth charts (Keith 2026-11-29, "Player card + Market"): ESPN through the Worker; team=ALL is every team's chart
+    { path: "/api/nfl-news", query: ["season", "team"] }, { path: "/api/nfl-depth", query: ["team", "season"] },
+    // the reported layer (Keith 2026-11-29 ruled "A" on #1356): reporters' Bluesky posts (part=social) and team-site headlines (part=teams)
+    { path: "/api/nfl-reported", query: ["part", "season"] }];   // nfl-game: one game's box score; scoring-rules: the league's MFL scoring settings (Keith 2026-11-28)
   function rulesFor(cfg) {
     if (!cfg || cfg.projections !== "mfl") return RULES;
-    return RULES.map(function (r) { return r.types ? { path: r.path, query: r.query, types: MFL_PROJ_TYPES } : r; });
+    return RULES.map(function (r) { return r.types ? { path: r.path, query: r.query, types: MFL_PROJ_TYPES } : r; }).concat(TEST_RULES);
   }
   var SECRET_NAME = /mfl_user_id|apikey|api_key|key|token|session|cookie|password|auth/i;
   // R7: the draft routes' own limits (worker/src/player_projections.js MAX_IDS; worker/src/position_season_stats.js POSITION_GROUPS)
@@ -103,6 +120,15 @@
       nextSeason: base + "/api/cap-adjustments/next-season?" + q({ L: L, YEAR: Y }),
       schedule: function (w) { return base + "/api/mfl-export?" + q({ TYPE: "nflSchedule", L: L, YEAR: Y, JSON: 1, W: w }); },
       byes: base + "/api/mfl-export?" + q({ TYPE: "nflByeWeeks", L: L, YEAR: Y, JSON: 1 }),
+      standings: base + "/api/standings?" + q({ year: Y }),
+      fantasySchedule: base + "/api/mfl-export?" + q({ TYPE: "schedule", L: L, YEAR: Y, JSON: 1 }),
+      transactions: base + "/api/mfl-export?" + q({ TYPE: "transactions", L: L, YEAR: Y, JSON: 1 }),
+      nflBoard: function (w) { return base + "/api/nfl-scoreboard?" + q({ season: Y, week: w }); },
+      nflGame: function (ev) { return base + "/api/nfl-game?" + q({ event: ev, season: Y }); },
+      scoringRules: base + "/api/scoring-rules?" + q({ L: L, YEAR: Y }),
+      nflNews: function (team) { return base + "/api/nfl-news?" + q(team ? { season: Y, team: team } : { season: Y }); },
+      nflReported: function (part) { return base + "/api/nfl-reported?" + q({ part: part, season: Y }); },
+      nflDepth: function (team) { return base + "/api/nfl-depth?" + q({ team: team, season: Y }); },
       fullSchedule: base + "/api/mfl-export?" + q({ TYPE: "nflSchedule", L: L, YEAR: Y, JSON: 1, W: "ALL" }),
       box: function (id) { return base + "/api/player-weekly-box?" + q({ season: Y, mfl_id: id, L: L }); },
       // ids: a comma-separated list, already unique, ascending and at most PROJECTION_IDS long (projections() makes it)
@@ -433,6 +459,108 @@
       }, force);
     }
 
+    // Standings (#1503). The Worker's season standings: kept as sent (lib/standings.js validates every field it uses and fails closed). Asked once and
+    // kept 10 minutes; changing between Race, Divisions and Scoring never asks again.
+    function loadStandings(force) {
+      return cached("standings", 10 * 60 * 1000, function () {
+        return settle(get(urls.standings, "standings")).then(function (r) {
+          if (r.state !== "ok") return r;
+          var j = r.data;
+          if (!j || j.ok !== true || !Array.isArray(j.rows)) return { state: "error", data: null, error: "Unexpected answer" };
+          return { state: "ok", data: j, at: Date.now() };
+        });
+      }, force);
+    }
+    // The league's fantasy schedule (all weeks): reduced at once to { week: [[fidA, fidB], ...] }. Kept six hours (it changes only if the commissioner edits it).
+    function loadFantasySchedule(force) {
+      return cached("fsched", 6 * 60 * 60 * 1000, function () {
+        return settle(get(urls.fantasySchedule, "league schedule")).then(function (r) {
+          if (r.state !== "ok") return r;
+          var ws = r.data && r.data.schedule && r.data.schedule.weeklySchedule;
+          ws = Array.isArray(ws) ? ws : ws ? [ws] : [];
+          if (!ws.length) return { state: "error", data: null, error: "Unexpected answer" };
+          var byWeek = {}, bad = false;
+          ws.forEach(function (e) {
+            var w = parseInt(e && e.week, 10); if (!(w >= 1)) { bad = true; return; }
+            var ms = Array.isArray(e.matchup) ? e.matchup : e.matchup ? [e.matchup] : [];
+            byWeek[w] = ms.map(function (m) { var f = m && Array.isArray(m.franchise) ? m.franchise : []; return f.length === 2 ? [String(f[0].id), String(f[1].id)] : null; });
+            if (byWeek[w].some(function (p) { return !p; })) bad = true;
+          });
+          if (bad) return { state: "error", data: null, error: "Unexpected answer" };
+          return { state: "ok", data: { byWeek: byWeek, raw: r.data }, at: Date.now() };
+        });
+      }, force);
+    }
+
+    // Transactions (Test target, Keith 2026-11-28): the season's MFL transactions, as sent (lib/transactions.js reads them). Kept two minutes.
+    function loadTransactions(force) {
+      return cached("tx", 2 * 60 * 1000, function () {
+        return settle(get(urls.transactions, "transactions")).then(function (r) {
+          if (r.state !== "ok") return r;
+          if (!r.data || !r.data.transactions) return { state: "error", data: null, error: "Unexpected answer" };
+          return { state: "ok", data: r.data, at: Date.now() };
+        });
+      }, force);
+    }
+    // NFL scores from ESPN through the Worker (kept 30 seconds). A Worker without the read answers 404: the app then shows MFL's NFL schedule.
+    function loadNflBoard(week, force) {
+      return cached("nflb:" + week, 30 * 1000, function () {
+        return settle(get(urls.nflBoard(week), "NFL scores")).then(function (r) {
+          if (r.state !== "ok") return r;
+          if (!r.data || r.data.ok !== true || !Array.isArray(r.data.games)) return { state: "error", data: null, error: "Unexpected answer" };
+          return { state: "ok", data: r.data, at: Date.now() };
+        });
+      }, force);
+    }
+    // one NFL game's box score from ESPN through the Worker (kept 30 seconds here; the Worker keeps a final ten minutes)
+    function loadNflGame(ev, force) {
+      return cached("nflg:" + ev, 30 * 1000, function () {
+        return settle(get(urls.nflGame(ev), "NFL game stats")).then(function (r) {
+          if (r.state !== "ok") return r;
+          if (!r.data || r.data.ok !== true || !Array.isArray(r.data.teams)) return { state: "error", data: null, error: "Unexpected answer" };
+          return { state: "ok", data: r.data, at: Date.now() };
+        });
+      }, force);
+    }
+    // ESPN's news (league-wide, or one NFL team's) and depth charts (one team, or ALL) through the Worker; news kept five minutes, charts thirty
+    function loadNflNews(team, force) {
+      return cached("nfln:" + (team || "all"), 5 * 60 * 1000, function () {
+        return settle(get(urls.nflNews(team), "NFL news")).then(function (r) {
+          if (r.state !== "ok") return r;
+          if (!r.data || r.data.ok !== true || !Array.isArray(r.data.items)) return { state: "error", data: null, error: "Unexpected answer" };
+          return { state: "ok", data: r.data, at: Date.now() };
+        });
+      }, force);
+    }
+    function loadNflReported(part, force) {
+      return cached("nflr:" + part, 5 * 60 * 1000, function () {
+        return settle(get(urls.nflReported(part), part === "social" ? "reporters' posts" : "team-site news")).then(function (r) {
+          if (r.state !== "ok") return r;
+          if (!r.data || r.data.ok !== true || !Array.isArray(r.data.items)) return { state: "error", data: null, error: "Unexpected answer" };
+          return { state: "ok", data: r.data, at: Date.now() };
+        });
+      }, force);
+    }
+    function loadNflDepth(team, force) {
+      return cached("nfld:" + team, 30 * 60 * 1000, function () {
+        return settle(get(urls.nflDepth(team), "NFL depth chart")).then(function (r) {
+          if (r.state !== "ok") return r;
+          var d = r.data, ok = d && d.ok === true && (team === "ALL" ? d.teams && typeof d.teams === "object" : Array.isArray(d.groups));
+          if (!ok) return { state: "error", data: null, error: "Unexpected answer" };
+          return { state: "ok", data: d, at: Date.now() };
+        });
+      }, force);
+    }
+    // the league's scoring settings (MFL's rules with MFL's names, through the Worker); they change rarely, so kept six hours
+    function loadScoringRules(force) {
+      return cached("rules", 6 * 60 * 60 * 1000, function () {
+        return settle(get(urls.scoringRules, "scoring settings")).then(function (r) {
+          if (r.state !== "ok") return r;
+          if (!r.data || r.data.ok !== true || !Array.isArray(r.data.rules) || !r.data.rules.length) return { state: "error", data: null, error: "Unexpected answer" };
+          return { state: "ok", data: r.data, at: Date.now() };
+        });
+      }, force);
+    }
     function loadSchedule(week, parse, force) {
       return cached("sched:" + week, 2 * 60 * 1000, function () {
         return settle(get(urls.schedule(week), "NFL schedule, week " + week)).then(function (r) {
@@ -471,7 +599,7 @@
       return by;
     }
 
-    return { urls: urls, log: log, get: get, loadCore: loadCore, loadPenalty: loadPenalty, loadNextSeason: loadNextSeason, loadPlayers: loadPlayers, loadCalendar: loadCalendar, loadSchedule: loadSchedule, loadStatus: loadStatus, loadMatchups: loadMatchups, loadScores: loadScores, loadWeekly: loadWeekly, loadWeeklyBox: loadWeeklyBox, projections: projections, positionSeasonStats: positionSeasonStats, clearErrors: clearErrors, summary: summary };
+    return { urls: urls, log: log, get: get, loadCore: loadCore, loadPenalty: loadPenalty, loadNextSeason: loadNextSeason, loadPlayers: loadPlayers, loadCalendar: loadCalendar, loadSchedule: loadSchedule, loadStatus: loadStatus, loadMatchups: loadMatchups, loadScores: loadScores, loadWeekly: loadWeekly, loadStandings: loadStandings, loadFantasySchedule: loadFantasySchedule, loadTransactions: loadTransactions, loadNflBoard: loadNflBoard, loadNflGame: loadNflGame, loadScoringRules: loadScoringRules, loadNflNews: loadNflNews, loadNflDepth: loadNflDepth, loadNflReported: loadNflReported, loadWeeklyBox: loadWeeklyBox, projections: projections, positionSeasonStats: positionSeasonStats, clearErrors: clearErrors, summary: summary };
   }
 
   return { RULES: RULES, rulesFor: rulesFor, check: check, createLoader: createLoader, PROJECTION_IDS: PROJECTION_IDS, POSITION_GROUPS: POSITION_GROUPS, normIds: normIds };

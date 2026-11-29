@@ -12,11 +12,12 @@
     req ? require("./roster.js") : root.UPS2027.roster,
     req ? require("./tabviews.js") : root.UPS2027.tabviews,
     req ? require("./coverage.js") : root.UPS2027.coverage,
-    req ? require("./planner.js") : root.UPS2027.planner
+    req ? require("./planner.js") : root.UPS2027.planner,
+    req ? require("./standview.js") : root.UPS2027.standview
   );
   if (typeof module === "object" && module.exports) module.exports = api;
   else { root.UPS2027 = root.UPS2027 || {}; root.UPS2027.views = api; }
-})(typeof self !== "undefined" ? self : this, function (F, C, M, P, SM, R, TV, COV, PL) {
+})(typeof self !== "undefined" ? self : this, function (F, C, M, P, SM, R, TV, COV, PL, SV) {
   "use strict";
 
   var esc = F.esc, money = F.money, commonCode = F.commonCode;
@@ -46,8 +47,9 @@
 
   // R8: the heading and the freshness line are the first thing INSIDE the scrolling area (#scroll), so they scroll away; the Team tabs that follow
   // them stick to its top (.tabs.stk), and the marker above it stays one line.
-  function header(title, asof) {
-    return '<div class="hdw"><div class="hd"><h1>' + esc(title) + '</h1><button class="ib" data-act="about" aria-label="About this preview and display settings">ⓘ</button></div>' + (asof ? '<div class="asof">' + asof + "</div>" : "") + "</div>";
+  // `help` (Standings): the heading's ⓘ opens that screen's Help, which links on to About
+  function header(title, asof, help) {
+    return '<div class="hdw"><div class="hd"><h1>' + esc(title) + "</h1>" + (help ? '<button class="ib" data-act="help" aria-label="Help: what these mean, and About this preview">ⓘ</button>' : '<button class="ib" data-act="about" aria-label="About this preview and display settings">ⓘ</button>') + "</div>" + (asof ? '<div class="asof">' + asof + "</div>" : "") + "</div>";
   }
 
   function asOfLine(S) {
@@ -83,21 +85,29 @@
   // ---------- the week on screen ----------
   function weekBar(S, wi) {
     if (!wi.cur) return "";
-    var past = wi.past;
-    return '<button class="wsel' + (past ? " past" : "") + '" data-act="weeks" aria-label="Week ' + wi.sel + (past ? ", past" : ", current") + '. Change week"><span class="r1"><span class="w1">Week ' + wi.sel +
-      '</span><span class="w2">' + (past ? "past" : "current") + '</span><span class="go" aria-hidden="true">▾</span></span>' +
+    var past = wi.past, ahead = !past && wi.sel > wi.cur;
+    return '<button class="wsel' + (past ? " past" : "") + '" data-act="weeks" aria-label="Week ' + wi.sel + (past ? ", past" : ahead ? ", ahead" : ", current") + '. Change week"><span class="r1"><span class="w1">Week ' + wi.sel +
+      '</span><span class="w2">' + (past ? "past" : ahead ? "ahead" : "current") + '</span><span class="go" aria-hidden="true">▾</span></span>' +
       // R6: the current week carries no "As MFL has it" provenance chip; a past week keeps its "Played" label (it changes what is drawn)
       (past ? '<span class="r2">' + chip("", "Played · as MFL recorded it") + "</span>" : "") + "</button>";
   }
+  // The week sheet (Keith 2026-11-28: "Show current week as an option, prior weeks as a dropdown then future weeks. Not one list"): the current week,
+  // then the played weeks folded away (open while one of them is on screen), then the later weeks (set ahead, when the worker checks a future week).
   function weekSheet(S) {
-    var wi = R.weekInfo(S);
+    var wi = R.weekInfo(S), ch = R.weekChoices(wi.cur);
+    function opt(c, label, off) {
+      var on = c.n === wi.sel;
+      return '<button class="so' + (off ? " off" : "") + '" data-act="pickweek" data-v="' + c.n + '"' + (off ? " disabled" : "") + ' aria-pressed="' + on + '"><span class="in"><b>Week ' + c.n + "</b><small>" + label + "</small></span>" + (on ? '<span class="ok">✓</span>' : "") + "</button>";
+    }
+    var cur = ch.filter(function (c) { return c.kind === "current"; }), past = ch.filter(function (c) { return c.kind === "past"; }), later = ch.filter(function (c) { return c.kind === "future"; });
+    var openPast = !!S.flags.wkpast || !!wi.past;
+    var h = cur.map(function (c) { return opt(c, "Current week", false); }).join("");
+    if (past.length) h += '<button class="xt" data-act="tog" data-v="wkpast" aria-expanded="' + openPast + '"><span>Played weeks · ' + past.length + '</span><span class="go" aria-hidden="true">' + (openPast ? "▾" : "▸") + "</span></button>" +
+      (openPast ? past.map(function (c) { return opt(c, "Played", false); }).join("") : "");
+    if (later.length) h += '<div class="lps wklater">Later weeks</div>' + (S.futureOk ? later.map(function (c) { return opt(c, "Set your lineup ahead", false); }).join("") : '<div class="ex">Not available in this preview.</div>');
+    if (!wi.cur) h = ch.map(function (c) { return opt(c, "Unavailable", true); }).join("");
     return '<div class="layer"><div class="scrim" data-act="close"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="Choose a week" tabindex="-1"><div class="grab"></div><div class="top"><h3>Choose a week</h3><button class="btn" data-act="close">Close</button></div>' +
-      '<div class="ex">A past week shows that week’s lineup and scores as MFL recorded them, on Lineup. NFL opponents and bye weeks, injury status, rosters and contracts are only shown for the current week, and Byes always shows today’s data. Later weeks are not available in this preview.</div>' +
-      R.weekChoices(wi.cur).map(function (c) {
-        var label = c.kind === "current" ? "Current week" : c.kind === "past" ? "Played" : c.kind === "future" ? "Not available in this preview" : "Unavailable";
-        var on = c.n === wi.sel, off = c.kind === "future" || c.kind === "unknown";
-        return '<button class="so' + (off ? " off" : "") + '" data-act="pickweek" data-v="' + c.n + '"' + (off ? " disabled" : "") + ' aria-pressed="' + on + '"><span class="in"><b>Week ' + c.n + "</b><small>" + label + "</small></span>" + (on ? '<span class="ok">✓</span>' : "") + "</button>";
-      }).join("") + "</div></div>";
+      '<div class="ex">A played week shows its lineup and scores as MFL recorded them. ' + (S.futureOk ? "A later week is where you set your lineup ahead." : "") + "</div>" + h + "</div></div>";
   }
 
   // ---------- rows ----------
@@ -219,6 +229,58 @@
     return '<div class="card rows lsec">' + head + body + reasons.map(function (r) { return '<div class="ex lsr">' + esc(r) + ".</div>"; }).join("") + "</div>";
   }
 
+  // ---------- Home: Needs you (Keith 2026-11-28: "Home 'needs you'"; the current phone app's attention queue, site/m views/home.js + contracts.js
+  // renderActionCenter, rebuilt on what the 2.0 app already reads). Each row opens the screen that fixes it. Facts only: a read that hasn't
+  // answered is said as such, never as "nothing to do" (R6). Contract windows and league deadlines come later (the 2.0 app has no contract
+  // actions yet). ----
+  function hrow(tone, text, sub, dest) {
+    var inner = '<span class="in"><b>' + esc(text) + "</b>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</span>";
+    return dest ? '<button class="hnr' + (tone ? " " + tone : "") + '" data-act="hgo" data-v="' + dest + '">' + inner + '<span class="lgchev" aria-hidden="true"></span></button>'
+      : '<div class="hnr' + (tone ? " " + tone : "") + '">' + inner + "</div>";
+  }
+  function needsCard(S) {
+    if (!S.model) return "";
+    var me = S.me && S.me.signedIn ? S.model.teams.filter(function (x) { return x.id === S.me.fid; })[0] : null, t = me || team(S);
+    if (!t) return "";
+    var now = [], soon = [], m = S.model, cur = R.viewWeek(S).cur;
+    // this week's lineup: no lineup set, or starters Out / designated / Doubtful / on bye, and empty slots (R.attention, the Roster screen's own check)
+    if (cur) {
+      var lu = t.lineup.state === "ok" ? R.lineupFor(S, t, cur) : null;
+      if (!lu || lu.state !== "ok") now.push(hrow("wn", "Week " + cur + " lineup couldn’t be read", "", "lineup"));
+      else if (noSubmission(lu)) now.push(hrow("wn", "No lineup set for Week " + cur, "Lineups reset every week.", "lineup"));
+      else {
+        var a = R.attention(S, lu, cur), bits = a.items.slice(0, 3).map(function (it) { return it.slot.tag + " " + it.player.name + ": " + it.issues.map(function (x) { return x.text; }).join(", "); });
+        var empty = a.empties.length + a.emptyCount; if (empty) bits.push(empty + (empty === 1 ? " empty slot" : " empty slots"));
+        if (a.n) now.push(hrow("wn", a.n + (a.n === 1 ? " lineup issue" : " lineup issues") + " for Week " + cur, bits.join(" · "), "lineup"));
+        else soon.push(hrow("", lineupCount(lu), a.injuriesChecked ? "" : "Injuries not checked yet.", "lineup"));
+      }
+    }
+    // roster limit (active only; taxi and IR don't count, canon)
+    var lim = m.limits && m.limits.roster;
+    if (lim && t.counts.active > lim) now.push(hrow("wn", "Active roster " + t.counts.active + " of " + lim, (t.counts.active - lim) + " over the limit.", "roster"));
+    // an active player carrying an MFL designation (IR, PUP, NFI, SUSP, RET): IR is worth money (50% cap relief and off the active count, canon §B3)
+    var des = t.players.filter(function (p) { return p.status === "active"; }).map(function (p) { return { p: p, c: R.injuryChip(S, p) }; }).filter(function (x) { return x.c && x.c.kind === "res"; });
+    if (des.length) now.push(hrow("wn", des.length + " active " + (des.length === 1 ? "player has" : "players have") + " an MFL designation",
+      des.slice(0, 3).map(function (x) { return x.p.name + ": " + x.c.code; }).join(" · ") + (des.some(function (x) { return x.c.code === "IR"; }) ? " · On IR, a salary counts 50%." : ""), "roster"));
+    // trades waiting on you (signed in only)
+    if (S.tr) {
+      var O = S.tr.offers;
+      if (!me) soon.push(hrow("", "Sign in to see your trades and bids", "", ""));
+      else if (O.state === "ok" && O.inc.length) now.push(hrow("wn", O.inc.length + (O.inc.length === 1 ? " trade offer" : " trade offers") + " to you", "", "trades"));
+      else if (O.state === "error") soon.push(hrow("", "Your trades couldn’t be read", "", "trades"));
+    }
+    // waivers: the next run and the bids you hold
+    if (S.mk) {
+      var st = S.mk.st.state === "ok" ? S.mk.st.data : null, w = st && st.window, pend = me && S.mk.pend.state === "ok" ? S.mk.pend.data : null;
+      var groups = pend ? pend.length : 0, held = pend ? (groups ? "You hold " + groups + (groups === 1 ? " bid group" : " bid groups") + "." : "No bids held.") : "";
+      if (w && w.mode === "bbid") soon.push(hrow("", "Blind bids · next run " + (w.next_bbid_run_label || "not set"), held, groups ? "bids" : "market"));
+      else if (w && w.mode === "fcfs") soon.push(hrow("", "Free agents: first come, first served", held, groups ? "bids" : "market"));
+    }
+    var tag = now.length ? '<span class="sctag">' + now.length + (now.length === 1 ? " item" : " items") + "</span>" : "";
+    return '<div class="card bandc hneed"><h2 class="band"><span class="in">Needs you · ' + esc(t.name) + "</span>" + tag + "</h2>" + now.join("") +
+      (soon.length ? '<div class="lps">This week</div>' + soon.join("") : "") + "</div>";
+  }
+
   // ---------- summary lines ----------
   function sumCard(html) { return '<div class="card sumc">' + html + "</div>"; }
   // "n need attention", counted per starting slot (R.attention). R6: no "nothing needs attention" success wording; an injury read that is
@@ -309,18 +371,21 @@
     // F10: another team, or nobody signed in, has no planner. Signed out says once how to sign in; another team says nothing.
     if (!D) return res + (S.me && S.me.state !== "loading" && !me.signedIn && S.view === "lineup" ? '<div class="ex pad plh">Sign in to change your lineup.</div>' : "");
     if (!D.ok) return res + '<div class="ex pad">Lineup changes are off for this team: ' + esc(D.why) + ".</div>";
-    var who = own ? "" : "You can submit only your own team’s lineup.";
+    var who = own ? "" : "You can submit only your own team’s lineup.", fut = PL.isFuture(S), fw = PL.planWeek(S);
     var projOk = !!(S.intel && S.intel.proj && S.model && S.intel.proj[S.model.week] && S.intel.proj[S.model.week].state === "ok");
     // F5 (Keith 2026-11-26): fills the best legal lineup by projected points as a plan to review; nothing is sent until Submit Lineup
-    var opt = own ? '<button class="btn blk" data-act="optimal"' + (projOk && !(last && last.state === "sending") ? "" : " disabled") + ">MFL Optimal Starters</button>" + (projOk ? "" : '<div class="ex">Projections not loaded.</div>') : "";
+    var opt = own && !fut ? '<button class="btn blk" data-act="optimal"' + (projOk && !(last && last.state === "sending") ? "" : " disabled") + ">MFL Optimal Starters</button>" + (projOk ? "" : '<div class="ex">Projections not loaded.</div>') : "";
     var note = S.optNote && S.optNote.fid === t.id ? '<div class="ex" role="status">' + esc(S.optNote.text) + "</div>" : "";
-    if (!D.planned) return res + '<div class="ex pad plh">' + esc(own ? "Tap a badge to change your lineup." : who) + "</div>" + note + opt;
+    // a future week MFL holds no lineup for starts EMPTY; copying this week's is an option (Keith 2026-11-28), and leaves out players who can't start then
+    var copyBtn = own && fut && D.from === "none" && !D.planned ? '<button class="btn blk" data-act="plancopy">Copy Week ' + S.model.week + " lineup</button>" : "";
+    var copied = S.copyNote && S.copyNote.fid === t.id && S.copyNote.week === fw && S.copyNote.left.length ? '<div class="ex wn">Left out: ' + esc(S.copyNote.left.map(function (x) { return x.name + " (" + x.why + ")"; }).join(" · ")) + ".</div>" : "";
+    if (!D.planned) return res + '<div class="ex pad plh">' + esc(own ? (fut && D.from === "none" ? "Tap a bench player’s badge to add a starter, or copy this week’s lineup." : "Tap a badge to change your lineup.") : who) + "</div>" + note + copyBtn + opt;
     // Keith 2026-11-26 ("A"): MFL's lineup import requires at least one starter ("Missing Starters"), so an empty lineup can't be sent
     var v = PL.validate(S, t, D.draft), sending = !!(last && last.state === "sending"), empty = !v.filled, can = own && !v.problems && !sending && !empty;
     return res + '<div class="card planc" role="status"><div class="plt"><b>' + plural(D.changed.length, "change", "changes") + '</b><span class="plb"><button class="btn" data-act="planreset">Undo</button>' +
-      '<button class="btn pri" data-act="submit"' + (can ? "" : " disabled") + ">" + (sending ? "Submitting…" : "Submit Lineup") + "</button></span></div>" +
+      '<button class="btn pri" data-act="submit"' + (can ? "" : " disabled") + ">" + (sending ? "Submitting…" : fut ? "Set Week " + fw + " lineup" : "Submit Lineup") + "</button></span></div>" +
       (v.problems ? '<div class="ex wn">' + esc(v.errors.join(" · ")) + "</div>" : empty ? '<div class="ex wn">MFL needs at least one starter.</div>' : v.filled < v.total ? '<div class="ex">Short lineup: ' + v.filled + " of " + v.total + " starters.</div>" : "") +
-      (who ? '<div class="ex">' + esc(who) + "</div>" : "") + note + "</div>" + opt;
+      (who ? '<div class="ex">' + esc(who) + "</div>" : "") + copied + note + "</div>" + opt;
   }
   function planBar(S, t, D) {
     if (S.submitMode) return submitBar(S, t, D);
@@ -348,7 +413,7 @@
   }
   // The slot's choices (planner.options): only players whose position the slot takes; a listed player who can't move says why in a few words.
   function planSheet(S) {
-    var t = team(S), slotId = S.planPick, D = PL.draftOf(S, t), wk = S.model.week;
+    var t = team(S), slotId = S.planPick, D = PL.draftOf(S, t), wk = PL.planWeek(S);
     var head = '<div class="layer"><div class="scrim" data-act="close"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="Plan a lineup change" tabindex="-1"><div class="grab"></div>';
     if (!D.ok) return head + '<div class="top"><h3>Lineup planner</h3><button class="btn" data-act="close">Close</button></div><div class="ex">Lineup planner is off for this team: ' + esc(D.why) + ".</div></div></div>";
     var O = PL.options(S, t, D.draft, slotId), sl = O.slot;
@@ -411,7 +476,7 @@
   // F4 (Keith 2026-11-26): a bench player's choices, the reverse of planSheet: every slot he can fill now, with who is there. The same
   // planner.options rules decide each one, and choosing one applies the same swap a starter's slot badge would.
   function planForSheet(S) {
-    var t = team(S), pid = String(S.planFor || ""), D = PL.draftOf(S, t), wk = S.model.week, p = S.model.byId[pid];
+    var t = team(S), pid = String(S.planFor || ""), D = PL.draftOf(S, t), wk = PL.planWeek(S), p = S.model.byId[pid];
     var head = '<div class="layer"><div class="scrim" data-act="close"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="Plan a lineup change" tabindex="-1"><div class="grab"></div>';
     if (!D.ok || !p) return head + '<div class="top"><h3>Lineup planner</h3><button class="btn" data-act="close">Close</button></div>' + (D.ok ? "" : '<div class="ex">Lineup planner is off for this team: ' + esc(D.why) + ".</div>") + "</div></div>";
     var k = R.kickoffInfo(S, p, wk), o = R.oppText(S, p, wk), pj = TV.projectionSlot ? TV.projectionSlot(S, p) : null;
@@ -587,6 +652,10 @@
       return out + lineupBlock(S, t, sel, pl, true) + '<div class="ex pad">Bench, injured reserve and taxi are not shown for past weeks: rosters change, and a roster drawn here would be today’s, not that week’s.</div>';
     }
 
+    // A future week (Keith 2026-11-28 ruling "A": "important to SET your lineup for future weeks"). Only with a worker that checks a future week
+    // (S.futureOk), only the signed-in owner's own team. The lineup is the plan: MFL's own lineup for that week, or a copy of this week's, said which.
+    // Byes, opponents and locks are that week's; injury chips are today's.
+    if (weekAware && sel.cur && sel.sel > sel.cur) return out + futureBody(S, t, sel);
     var cur = wi.cur, lineup = t.lineup.state === "ok" ? R.lineupFor(S, t, cur) : null;
     var inj = R.injuryNote(S);
     // R12: the Lineup planner (current week, Lineup view only). With a plan, the slots, the count, the warnings and the bench are drawn from the plan
@@ -619,13 +688,31 @@
     return out;
   }
 
+  function futureBody(S, t, sel) {
+    var fw = sel.sel, wiF = { cur: fw, sel: fw, past: false }, mine = !!(S.submitMode && S.me && S.me.signedIn && S.me.fid === t.id);
+    if (!S.futureOk) return '<div class="card warnc"><div class="ex">Later weeks can’t be set here yet.</div></div>';
+    if (!mine) return '<div class="card"><div class="ex">' + (S.me && S.me.signedIn ? "Only your own team’s lineup can be set ahead." : "Sign in to set your lineup ahead.") + "</div></div>";
+    var D = PL.draftOf(S, t);
+    if (!D.ok) return /^Loading/.test(D.why) ? '<div class="card rows" aria-busy="true">' + skeletonRows(6) + '</div><div class="mu ctr sm">' + esc(D.why) + "…</div>" : '<div class="card warnc"><div class="ex">Week ' + fw + " can’t be set: " + esc(D.why) + ".</div></div>";
+    var shown = PL.lineupOf(S, t, D.draft), out = "";
+    out += sumCard("<b>Week " + fw + " · ahead</b> · " + (D.from === "mfl" ? "MFL’s Week " + fw + " lineup." : "MFL holds no Week " + fw + " lineup yet.") + " Byes and opponents are Week " + fw + "’s; injuries are today’s.");
+    out += planBar(S, t, D) + lineupWarn(S, wiF, shown, false) + lineupBlock(S, t, wiF, shown, false, { changed: D.changed, unsubmitted: false });
+    var groups = PL.benchOf(t, D.draft, F.POS_ORDER), benchN = groups.reduce(function (n, g) { return n + g.players.length; }, 0);
+    out += section(S, "bench", "Bench", String(benchN), groups, [], function (p) { return { planFor: p.status === "active", wk: fw }; });
+    var ir = M.reserve(t, "ir"), tx = M.reserve(t, "taxi"), m = S.model;
+    out += section(S, "ir", "Injured reserve", ir.length + (m.limits.ir ? " of " + m.limits.ir : ""), [{ pos: "", players: ir }]);
+    out += section(S, "taxi", "Taxi squad", tx.length + (m.limits.taxi ? " of " + m.limits.taxi : ""), [{ pos: "", players: tx }]);
+    return out;
+  }
+
   function later(name, text) {
     return '<div class="card"><h2>' + esc(name) + "</h2><p class=\"m0\">" + esc(text) + "</p></div>";
   }
 
-  function teamScreen(S) {
+  function teamScreen(S, TRUI) {
     var body;
-    var tabs = '<div class="tabs tabs4 stk" role="tablist">' + [["roster", "Roster"], ["performance", "Performance"], ["contracts", "Contracts"], ["cap", "Cap & picks"]].map(function (o) {
+    // Keith 2026-11-28 ("Trades should be in Team ... it shouldn't be in League"): in the Test target, Trades takes the 4th tab, where Cap & picks is still an empty placeholder
+    var tabs = '<div class="tabs tabs4 stk" role="tablist">' + [["roster", "Roster"], ["performance", "Performance"], ["contracts", "Contracts"], TRUI ? ["trades", "Trades"] : ["cap", "Cap & picks"]].map(function (o) {
       return '<button role="tab" data-act="sub" data-v="' + o[0] + '" aria-selected="' + (S.sub === o[0]) + '">' + esc(o[1]) + "</button>";
     }).join("") + "</div>";
     if (S.load.core === "loading") body = '<div class="card rows" aria-busy="true">' + skeletonRows(7) + '</div><div class="mu ctr sm">Loading the league…</div>';
@@ -633,12 +720,25 @@
     else if ((S.sub === "contracts" || S.sub === "performance") && !R.lineupCoherence(S, team(S)).ok) body = teamPicker(team(S)) + countsLine(team(S), S.model.limits) + dataUnavailableCard(S, team(S), R.lineupCoherence(S, team(S)));
     else if (S.sub === "contracts") body = teamPicker(team(S)) + countsLine(team(S), S.model.limits) + TV.contractsBody(S);
     else if (S.sub === "performance") body = teamPicker(team(S)) + countsLine(team(S), S.model.limits) + TV.performanceBody(S);
+    else if (S.sub === "trades" && TRUI) return TRUI.screen(S, { header: function () { return ""; }, scroller: function (top, inner) { return scroller(header("Team", asOfLine(S)) + tabs, inner); } });
     else if (S.sub === "cap") body = later("Cap & picks", "Not in this preview. Cap space is left out on purpose until it can be checked against the Front Office number.");
     else body = rosterBody(S);
     return scroller(header("Team", asOfLine(S)) + tabs, body);
   }
   // R8: one scrolling area (#scroll) holds the heading, the sticky tabs and the screen body (#screen), so the heading scrolls away under the marker.
   function scroller(top, body) { return '<div id="scroll" class="scroll">' + top + '<div id="screen">' + body + "</div></div>"; }
+
+  // League › Standings (#1503): Race, Divisions and Scoring (lib/standview.js draws them from the model in S.lgd.model)
+  function leagueScreen(S) {
+    if (S.load.core === "error" || (!S.model && S.load.core !== "loading")) return placeholderScreen("league");
+    return scroller(header("Standings", SV.asOf(S), true) + SV.tabs(S), SV.body(S));
+  }
+
+  function leagueStandings(S, top) {
+    if (S.load.core === "error" || (!S.model && S.load.core !== "loading")) return placeholderScreen("league");
+    var smp = S.lgd && S.lgd.sample, note = smp && S.lgd.model ? '<div class="card lgsample" role="note"><b>Sample: real UPS standings, ' + esc(smp.label) + '</b><div class="ex">Through Week ' + esc(String(smp.through)) + ". The test league has no results yet, so this saved copy stands in. It never updates.</div></div>" : "";
+    return scroller(top(SV.asOf(S) + (note ? " · sample" : ""), true) + SV.tabs(S).replace('class="tabs stk"', 'class="tabs lgsubt"'), note + SV.body(S));
+  }
 
   function placeholderScreen(id) {
     var name = NAVS.filter(function (n) { return n[0] === id; })[0][1];
@@ -773,10 +873,13 @@
     }
     var fa = p.status === "fa", tab = S.profile.tab || (fa ? "perf" : "contract");
     var pills = (p.status === "ir" ? R.irBadge("IR", "hpb") : p.status === "taxi" ? pill("Taxi") : "") + (p.bye && p.bye === S.model.week ? pill("▲ Bye week") : "");
-    var tabs = [["perf", "Performance"], ["sched", "Schedule"], ["contract", "Contract"], ["more", "More"]];
-    var body = tab === "perf" ? performanceTab(S, p) : tab === "sched" ? scheduleTab() : tab === "more" ? moreTab(S, p) : fa ? freeAgentContract(S) : contractTab(S, p);
+    // the Test target's player card: News (his depth-chart spot and ESPN's news on him; Keith 2026-11-29 "Player card + Market") where
+    // Preview 0 has its empty Schedule placeholder
+    var RS = S.rsUi && S.rs ? S.rsUi : null;
+    var tabs = [["perf", "Performance"], RS ? ["news", "News"] : ["sched", "Schedule"], ["contract", "Contract"], ["more", "More"]];
+    var body = tab === "perf" ? performanceTab(S, p) : tab === "news" && RS ? RS.profileTab(S, M, p, S.mflPlayerUrl ? S.mflPlayerUrl(p.id) : "") : tab === "sched" ? scheduleTab() : tab === "more" ? moreTab(S, p) : fa ? freeAgentContract(S) : contractTab(S, p);
     return '<div class="layer"><div class="scrim" data-act="close"></div><div class="sheet full phero" role="dialog" aria-modal="true" aria-label="Player profile: ' + esc(p.name) + '" tabindex="-1">' +
-      hero(p, pills) + actionsBlock(S, p) +
+      hero(p, pills, !!S.submitMode) + actionsBlock(S, p) +
       '<div class="ptabs" role="tablist">' + tabs.map(function (t) { return '<button role="tab" data-act="ptab" data-v="' + t[0] + '" aria-selected="' + (tab === t[0]) + '">' + t[1] + "</button>"; }).join("") + "</div>" +
       '<div class="pbody">' + body + "</div></div></div>";
   }
@@ -865,13 +968,21 @@
   function pill(text) { return '<span class="hp">' + esc(text) + "</span>"; }
   // R8: the readable Contract Type (Veteran / Rookie) from contract.describe, never the internal code ("Rookie-Draft", "Vet-FAA-FL")
   function heroType(p) { if (p.status === "fa") return "Free agent"; var d = null; try { d = C.describe(p); } catch (e) { d = null; } return d && d.type ? d.type : "Contract type not recorded"; }
-  function hero(p, pills) {
+  // The Test target (Keith 2026-11-29: "remove the helmet TBD over player head shots ... move that to the empty space on the right ... Team
+  // logo"): no placeholder on the headshot, and his NFL team's logo (ESPN's team art) at the right. Preview 0 keeps its approved placeholder.
+  var ESPN_LOGO = { WAS: "wsh" };
+  function teamLogo(p) {
+    var c = commonCode(p.nflTeam || ""); if (!/^[A-Z]{2,3}$/.test(c) || c === "FA") return "";
+    var url = "https://a.espncdn.com/i/teamlogos/nfl/500/" + (ESPN_LOGO[c] || c.toLowerCase()) + ".png";
+    return '<div class="hlogo"><img alt="' + esc(c) + ' logo" data-chain="' + esc(JSON.stringify([url])) + '" referrerpolicy="no-referrer" decoding="async"></div>';
+  }
+  function hero(p, pills, logo) {
     var np = nameParts(p.name), urls = require_photo(p);
     return '<div class="hero' + teamCls(p.nflTeam) + '"><div class="grab"></div>' +
       '<div class="top"><span class="hlb">Player profile</span><button class="hx" data-act="close" aria-label="Close player profile"><span>Close</span></button></div>' +
-      '<div class="hrow"><div class="pfw"><div class="av2" aria-hidden="false"><span class="avpos">' + esc(posText(p.pos)) + '</span><img alt="' + esc(p.name) + ' headshot" data-chain="' + esc(JSON.stringify(urls)) + '" referrerpolicy="no-referrer" decoding="async"></div>' + helmetPlaceholder() + "</div>" +
+      '<div class="hrow"><div class="pfw"><div class="av2" aria-hidden="false"><span class="avpos">' + esc(posText(p.pos)) + '</span><img alt="' + esc(p.name) + ' headshot" data-chain="' + esc(JSON.stringify(urls)) + '" referrerpolicy="no-referrer" decoding="async"></div>' + (logo ? "" : helmetPlaceholder()) + "</div>" +
       '<div class="htx"><h3 class="hnm">' + (np[0] ? '<span class="hfn">' + esc(np[0]) + "</span> " : "") + '<span class="hln">' + esc(np[1]) + "</span></h3>" +
-      '<div class="hsub"><b>' + esc(commonCode(p.nflTeam) || "No NFL team") + "</b><span>" + esc(posText(p.pos)) + "</span><span>" + esc(heroType(p)) + "</span></div></div></div>" +
+      '<div class="hsub"><b>' + esc(commonCode(p.nflTeam) || "No NFL team") + "</b><span>" + esc(posText(p.pos)) + "</span><span>" + esc(heroType(p)) + "</span></div></div>" + (logo ? teamLogo(p) : "") + "</div>" +
       (pills ? '<div class="hpills">' + pills + "</div>" : "") + '<div class="hbar"></div></div>';
   }
 
@@ -934,7 +1045,7 @@
   // R8: in recorded mode the marker is one short line, "Test · Recorded data", with the "Known issues" button; the two capture times are in About.
   function envBar(S) {
     var on = sampleOn(S), rec = !on && !!S.recorded;
-    var txt = !on && S.submitMode ? "Test league · real MFL moves" : SM.envText(on, rec);   // the Test target writes to league 25625
+    var txt = !on && S.submitMode ? (S.beta ? "BETA · your real league · moves are real" : "Test league · real MFL moves") : SM.envText(on, rec);   // the Test target writes to league 25625; the Beta target to the real league
     return '<div class="envbar' + (on ? " sample" : rec ? " rec" : "") + '"><span>' + esc(txt) + "</span>" + (rec ? ' <button class="link" data-act="about">Known issues</button>' : "") + "</div>";
   }
   function sampleScreen() {
@@ -945,27 +1056,35 @@
 
   function app(S) {
     var on = sampleOn(S);
-    var TRUI = S.tradesUi && S.tr ? S.tradesUi : null;   // Trades v1: Test target only (lib/trades.js); the Preview build has no such module
+    var TRUI = S.tradesUi && S.tr ? S.tradesUi : null;   // Trades v1: Test target only (lib/trades.js); Keith 2026-11-28: it lives in Team (Team › Trades), not League
     var MKUI = S.marketUi && S.mk ? S.marketUi : null;   // Market R14: Test target only (lib/market.js)
-    // Scores R15 (Keith 2026-11-28): Home's Live scoring card, and League = Scores | Trades (Test target only, lib/scores.js)
+    // Scores R15 (Keith 2026-11-28): Home's Live scoring card, and League = Scores | Standings (Test target only, lib/scores.js; Standings is #1503's lib/standview.js)
     var SCUI = S.scoresUi && S.sc ? S.scoresUi : null;
-    var hh = { header: header, scroller: scroller, injuryChip: R.injuryChip, assignSlots: R.assignSlots };
-    var lgTabs = function (title, asof) {
-      return header("League", asof) + '<div class="tabs stk" role="tablist">' + [["scores", "Scores"], ["trades", "Trades"]].map(function (t) {
-        return '<button role="tab" data-act="lgsub" data-v="' + t[0] + '" aria-selected="' + ((S.lgSub || "scores") === t[0]) + '">' + t[1] + "</button>";
+    var hh = { header: header, scroller: scroller, injuryChip: R.injuryChip, assignSlots: R.assignSlots, needs: needsCard };
+    var SKUI = S.scheduleUi && S.sk ? S.scheduleUi : null;   // League › Schedule (Keith 2026-11-28 "League fantasy schedule"), Test target only
+    var TXUI = S.txUi && S.tx ? S.txUi : null;   // League › Transactions (Keith 2026-11-28 "Transactions next"), Test target only
+    var lgCur = S.lgSub === "standings" && SV ? "standings" : S.lgSub === "schedule" && SKUI ? "schedule" : S.lgSub === "transactions" && TXUI ? "transactions" : "scores";
+    var lgTop = function (asof, help) {
+      var lgTabs = [["scores", "Scores"]].concat(SV ? [["standings", "Standings"]] : [], SKUI ? [["schedule", "Schedule"]] : [], TXUI ? [["transactions", "Transactions"]] : []);
+      return header("League", asof, help) + '<div class="tabs stk' + (lgTabs.length >= 4 ? " tabs4" : "") + '" role="tablist" aria-label="League">' + lgTabs.map(function (t) {   // four tabs: Team's compact tab bar
+        return '<button role="tab" data-act="lgtab" data-v="' + t[0] + '" aria-selected="' + (lgCur === t[0]) + '">' + t[1] + "</button>";
       }).join("") + "</div>";
     };
-    var lh = { header: lgTabs, scroller: scroller, injuryChip: R.injuryChip, assignSlots: R.assignSlots };
-    var league = SCUI ? ((S.lgSub || "scores") === "trades" && TRUI ? TRUI.screen(S, lh) : SCUI.screen(S, lh)) : TRUI ? TRUI.screen(S, { header: header, scroller: scroller }) : null;
-    var screen = on ? sampleScreen() : S.tab === "team" ? teamScreen(S) : S.tab === "home" && SCUI ? SCUI.home(S, hh) : S.tab === "league" && league ? league : S.tab === "market" && MKUI ? MKUI.screen(S, { header: header, scroller: scroller }) : placeholderScreen(S.tab);
+    var lh = { header: function (title, asof) { return lgTop(asof, false); }, scroller: scroller, injuryChip: R.injuryChip, assignSlots: R.assignSlots };
+    var league = !SCUI ? (SV ? leagueScreen(S) : null) : lgCur === "standings" ? leagueStandings(S, lgTop) : lgCur === "schedule" ? SKUI.screen(S, lh, SCUI) : lgCur === "transactions" ? TXUI.screen(S, lh, M, S.tradesUi) : SCUI.screen(S, lh);
+    var screen = on ? sampleScreen() : S.tab === "team" ? teamScreen(S, TRUI) : S.tab === "home" && SCUI ? SCUI.home(S, hh) : S.tab === "league" && league ? league : S.tab === "market" && MKUI ? MKUI.screen(S, { header: header, scroller: scroller, more: S.rsUi && S.rs ? [["news", "News"], ["depth", "Depth"]] : [], moreBody: function (sub) { return sub === "news" ? S.rsUi.newsBody(S, M) : sub === "depth" ? S.rsUi.depthBody(S, M) : null; } }) : placeholderScreen(S.tab);
     var layer = "";
     if (!on && S.sheet === "move" && S.model && S.move) layer = moveSheet(S);
     else if (!on && S.sheet === "result" && S.model && S.submit && S.submit.okTitle) layer = resultSheet(S);
     else if (!on && TRUI && /^tr/.test(S.sheet || "") && S.model) layer = TRUI.layer(S);
     else if (!on && MKUI && /^mk/.test(S.sheet || "")) layer = MKUI.layer(S);
-    else if (!on && SCUI && /^sc/.test(S.sheet || "")) layer = SCUI.layer(S, hh);   // Scores R15: a player's stat lines
+    else if (!on && SCUI && /^sc/.test(S.sheet || "")) layer = SCUI.layer(S, hh);
+    else if (!on && SKUI && /^sk/.test(S.sheet || "")) layer = SKUI.layer(S);   // League › Schedule's week sheet   // Scores R15: a player's stat lines
     else if (S.sheet === "about") layer = aboutSheet(S);
     else if (!on && S.profile && S.model) layer = profile(S);
+    else if (!on && S.tab === "league" && SV && S.sheet === "lteam") layer = SV.teamSheet(S);
+    else if (!on && S.tab === "league" && SV && S.sheet === "lbrk") layer = SV.brkSheet(S);
+    else if (!on && S.tab === "league" && SV && S.sheet === "help") layer = SV.helpSheet(S);
     else if (!on && S.sheet === "teams" && S.model) layer = teamSheet(S);
     else if (!on && S.sheet === "weeks" && S.model) layer = weekSheet(S);
     else if (!on && S.sheet === "help" && S.model) layer = helpSheet(S);
