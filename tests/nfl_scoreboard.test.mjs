@@ -1,0 +1,62 @@
+// GET /api/nfl-scoreboard (Keith 2026-11-28: "Can we use sources other than MFL" → "Yes"): ESPN's public scoreboard, reduced to what the 2.0 app
+// shows. Synthetic rows in ESPN's real shapes (checked 11-28). Proven: kickoff, state, clock, TV, teams (away first, ESPN's WSH as WAS), records,
+// logos only from ESPN's image host, possession and down & distance only while live, the odds ESPN lists; every sportsbook link is dropped; bad
+// parameters are refused; a cached answer is served without asking ESPN; ESPN failing is said, never guessed.
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { t, test, run } from "./fixtures/mini_test.mjs";
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const N = await import(pathToFileURL(path.join(HERE, "..", "worker", "src", "nfl_scoreboard.js")).href);
+const SRC = fs.readFileSync(path.join(HERE, "..", "worker", "src", "index.js"), "utf8");
+const link = { href: "https://sportsbook.draftkings.com/gateway?wpcid=x", rel: ["bets"] };
+const team = (id, abbr, name, logo) => ({ id, abbreviation: abbr, shortDisplayName: name, logo: logo || `https://a.espncdn.com/i/teamlogos/nfl/500/scoreboard/${abbr.toLowerCase()}.png` });
+const RAW = { season: { year: 2026, type: 2 }, week: { number: 12 }, events: [
+  { id: "1", date: "2026-11-29T18:00Z", competitions: [{ status: { clock: 3600, displayClock: "15:00", period: 0, type: { state: "pre", completed: false, shortDetail: "11/29 - 1:00 PM EST" } },
+    broadcasts: [{ names: ["CBS"] }], competitors: [{ homeAway: "home", score: "0", team: team("4", "CIN", "Bengals"), records: [{ summary: "7-3" }] }, { homeAway: "away", score: "0", team: team("18", "NO", "Saints"), records: [{ summary: "3-7" }] }],
+    odds: [{ provider: { displayName: "DraftKings" }, details: "CIN -9.5", spread: -9.5, overUnder: 48.5, moneyline: { home: { close: { odds: "-545", link } }, away: { open: { odds: "+400", link }, close: { odds: "+415", link } } }, pointSpread: { home: { close: { line: "-9.5", link } } } }] }] },
+  { id: "2", date: "2026-11-29T21:25Z", competitions: [{ status: { displayClock: "4:12", period: 3, type: { state: "in", completed: false, shortDetail: "4:12 - 3rd" } }, broadcasts: [{ names: ["FOX"] }, { names: ["FOX"] }],
+    situation: { possession: "28", shortDownDistanceText: "3rd & 4 at ARI 35", isRedZone: false },
+    competitors: [{ homeAway: "away", score: "17", team: team("28", "WSH", "Commanders"), records: [{ summary: "4-5-1" }] }, { homeAway: "home", score: "10", team: team("22", "ARI", "Cardinals", "https://evil.example/x.png"), records: [{ summary: "3-8" }] }] }] },
+  { id: "3", date: "2026-11-26T21:30Z", competitions: [{ status: { displayClock: "0:00", period: 4, type: { state: "post", completed: true, shortDetail: "Final" } }, broadcasts: [{ names: ["Netflix"] }], situation: { possession: "9" },
+    competitors: [{ homeAway: "home", score: "26", team: team("14", "LAR", "Rams"), records: [{ summary: "7-4" }] }, { homeAway: "away", score: "13", team: team("9", "GB", "Packers"), records: [{ summary: "6-5" }] }] }] }
+] };
+
+test("normalize: what the app shows, away first, WSH as WAS, live-only situation, odds without a single sportsbook link", () => {
+  const o = N.normalizeScoreboard(RAW), [pre, live, fin] = o.games;
+  t.equal(o.week, 12); t.equal(o.season, 2026);
+  t.deepEqual(pre.teams.map((x) => [x.code, x.name, x.home, x.score, x.record]), [["NO", "Saints", false, null, "3-7"], ["CIN", "Bengals", true, null, "7-3"]], "away first; no score before kickoff");
+  t.deepEqual(pre.odds, { provider: "DraftKings", details: "CIN -9.5", spread: -9.5, overUnder: 48.5, mlAway: "+415", mlHome: "-545" });
+  t.equal(pre.network, "CBS"); t.equal(pre.state, "pre"); t.equal(pre.kickoff, Date.parse("2026-11-29T18:00Z") / 1000); t.equal(pre.situation, null);
+  t.deepEqual(live.teams.map((x) => [x.code, x.score, x.possession]), [["WAS", 17, true], ["ARI", 10, false]], "ESPN's WSH is the app's WAS; possession by ESPN team id");
+  t.deepEqual(live.situation, { downDistance: "3rd & 4 at ARI 35", redZone: false }); t.equal(live.detail, "4:12 - 3rd"); t.equal(live.network, "FOX", "one network once");
+  t.equal(live.teams[1].logo, "", "a logo from anywhere but ESPN's image host is dropped");
+  t.equal(fin.situation, null, "no situation once the game is over"); t.equal(fin.completed, true); t.equal(fin.teams[0].possession, false);
+  t.doesNotMatch(JSON.stringify(o), /sportsbook|draftkings\.com|wpcid|href/i, "no sportsbook link survives");
+});
+
+test("parameters, cache and failure", async () => {
+  const q = (o) => new URLSearchParams(o);
+  t.deepEqual(N.scoreboardParams(q({ season: "2026", week: "12" })), { ok: true, season: "2026", week: "12", type: "2" });
+  for (const bad of [{ season: "26", week: "1" }, { season: "2026", week: "19" }, { season: "2026", week: "x" }, { season: "2026", week: "3", type: "1" }]) t.equal(N.scoreboardParams(q(bad)).ok, false, JSON.stringify(bad));
+  t.equal(N.espnUrl({ season: "2026", week: "12", type: "2" }), "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week=12&dates=2026");
+  const store = new Map(), cache = { match: async (k) => (store.has(k) ? new Response(store.get(k)) : undefined), put: async (k, r) => { store.set(k, await r.text()); } };
+  let calls = 0; const fetchImpl = async () => { calls++; return new Response(JSON.stringify(RAW), { status: 200 }); };
+  const p = { season: "2026", week: "12", type: "2" };
+  const a = await N.readScoreboard(p, { fetchImpl, cache, now: () => 0 }), b = await N.readScoreboard(p, { fetchImpl, cache });
+  t.equal(calls, 1, "the second read comes from the cache"); t.deepEqual(a, b); t.equal(a.ok, true); t.equal(a.source, "espn");
+  const down = await N.readScoreboard(p, { fetchImpl: async () => new Response("no", { status: 503 }) });
+  t.deepEqual(down, { ok: false, source: "espn", error: "ESPN answered 503" });
+  const junk = await N.readScoreboard(p, { fetchImpl: async () => new Response("{}", { status: 200 }) });
+  t.equal(junk.ok, false); t.match(junk.error, /not a scoreboard/);
+});
+
+test("the route: GET only, refuses bad parameters before asking ESPN, 502 when ESPN fails, no D1", () => {
+  const at = SRC.indexOf('path === "/api/nfl-scoreboard" && request.method === "GET"'), block = SRC.slice(at, at + 700);
+  t.ok(at > 0);
+  t.match(block, /if \(!p\.ok\) return jsonOut\(400, \{ ok: false, error: p\.error \}\);/);
+  t.match(block, /return jsonOut\(out\.ok \? 200 : 502, out\);/);
+  t.doesNotMatch(block, /UPS_MFL_DB|prepare\(/, "no database");
+});
+
+await run("nfl_scoreboard");

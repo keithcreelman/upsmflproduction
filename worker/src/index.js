@@ -1,4 +1,5 @@
 import { futureLineupWeek } from "./lineup_week.js";
+import { scoreboardParams, readScoreboard } from "./nfl_scoreboard.js";
 import { handleHallRequest } from "./hall.js";
 import { taxiEligibility, taxiPermanent, taxiCutVerdict, TAXI_LEGACY_SEASON, TAXI_TRACKED_FROM_SEASON } from "./taxi_rule.js";
 import { applyRankPending } from "./rank_pending.js";
@@ -17178,6 +17179,15 @@ export default {
       // call the one shared resolveCurrentLineupWeek() (defined near the top of
       // this file, well before this handler's TDZ-prone `const`s) so there is
       // exactly one definition of "current lineup week" in the whole app.
+      // ── GET /api/nfl-scoreboard: NFL scores, TV and odds from ESPN's public scoreboard (Keith 2026-11-28 "Yes"; 2.0 app's NFL scores) ──
+      // Public data only; ESPN's sportsbook links are dropped (nfl_scoreboard.js). Cached 30 s. No D1.
+      if (path === "/api/nfl-scoreboard" && request.method === "GET") {
+        const p = scoreboardParams(url.searchParams);
+        if (!p.ok) return jsonOut(400, { ok: false, error: p.error });
+        const cache = typeof caches !== "undefined" && caches && caches.default ? caches.default : null;
+        const out = await readScoreboard(p, { cache });
+        return jsonOut(out.ok ? 200 : 502, out);
+      }
       if (path === "/api/current-lineup-week" && request.method === "GET") {
         try {
           const leagueId = _rdhLeagueId();
