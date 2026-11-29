@@ -67,7 +67,7 @@
   // screen he sent): his photo, name, position and team, who has him in UPS, then the newest headline with its source and time. Every other
   // update about him folds under "N more". A story naming no player goes to League headlines, folded at the bottom.
   // the time window (Keith 2026-11-29: "default last 7 days but also give last 14 and 28"); an item with no readable time is kept
-  var WIN = [["7", "Last 7 days"], ["14", "Last 14 days"], ["28", "Last 28 days"]];
+  var WIN = [["7", "7 days"], ["14", "14 days"], ["28", "28 days"]];
   function days(S) { var d = parseInt(S.rs && S.rs.nwin, 10); return d === 14 || d === 28 ? d : 7; }
   function within(d) { return function (e) { var t = Date.parse(e.at); return !isFinite(t) || Date.now() - t <= d * 864e5; }; }
   function entryOf(it) {
