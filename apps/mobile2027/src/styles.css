@@ -1037,3 +1037,4 @@ a.rsh:after{content:" ↗";color:var(--mu);font-weight:400}
 .hlogo{flex:0 0 auto;width:clamp(52px,16vw,68px);aspect-ratio:1;display:grid;place-items:center}
 .hlogo img{width:100%;height:100%;object-fit:contain}
 .hlogo img[hidden]{display:none}
+.scbtns .btn:only-child{grid-column:1/-1}

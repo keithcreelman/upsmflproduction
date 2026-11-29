@@ -407,7 +407,7 @@
     var E = S.sc.espn && S.sc.espn.state === "ok" && Number(S.sc.espn.week) === Number(w) ? S.sc.espn.data : null, espnDown = S.sc.espn && S.sc.espn.state === "error" && Number(S.sc.espn.week) === Number(w);
     var top = '<div class="layer"><div class="scrim" data-act="scnflclose"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="NFL scores" tabindex="-1"><div class="grab"></div><div class="top"><h3>NFL scores · Week ' + w + "</h3>" + btn("scnflclose", "btn", "", "Close") + "</div>";
     if (E) return espnSheet(S, h, E, top);
-    if (!espnDown && !(S.sc.espn && Number(S.sc.espn.week) === Number(w))) return top + '<div class="ex pad">Loading the NFL games…</div></div></div>';
+    if (S.nflRoutes !== false && !espnDown && !(S.sc.espn && Number(S.sc.espn.week) === Number(w))) return top + '<div class="ex pad">Loading the NFL games…</div></div></div>';   // without ESPN's route (the Beta target for now): MFL's schedule straight away
     if (!d || !d.games) return top + '<div class="ex pad">Loading the NFL games…</div></div></div>';
     var rec = records(S), c = ctx(S, h), mineBy = {};
     if (c) c.team(viewFid(S)).starters.forEach(function (p) { var k = F.commonCode(p.nfl || ""); if (k) mineBy[k] = (mineBy[k] || 0) + 1; });
@@ -426,7 +426,7 @@
     }
     var gs = d.games.slice(), live = gs.filter(function (g) { return g.live; }), next = gs.filter(function (g) { return !g.live && !g.final; }).sort(function (x, y) { return x.kickoff - y.kickoff; }), fin = gs.filter(function (g) { return g.final; }).sort(function (x, y) { return y.kickoff - x.kickoff; });
     var out = (live.length ? '<div class="lps wklater">Live</div>' + live.map(card).join("") : "") + (next.length ? '<div class="lps wklater">Still to play</div>' + next.map(card).join("") : "") + (fin.length ? '<div class="lps wklater">Final</div>' + fin.map(card).join("") : "");
-    return top + (out || '<div class="ex pad">No NFL games this week.</div>') + (rec ? "" : '<div class="ex">Records are loading.</div>') + '<div class="ex">Scores: MFL (ESPN’s scoreboard couldn’t be read, so there is no TV or odds).</div>' + btn("scnflclose", "btn blk", "", "Close") + "</div></div>";
+    return top + (out || '<div class="ex pad">No NFL games this week.</div>') + (rec ? "" : '<div class="ex">Records are loading.</div>') + '<div class="ex">Scores: MFL' + (S.nflRoutes === false ? "." : " (ESPN’s scoreboard couldn’t be read, so there is no TV or odds).") + "</div>" + btn("scnflclose", "btn blk", "", "Close") + "</div></div>";
   }
 
   // ---- the week picker: the same sheet shape as Team's (Keith 2026-11-28: "current week as an option, prior weeks as a dropdown"); no later
@@ -491,7 +491,7 @@
     var fid = viewFid(S), P = pairs(c, fid), sel = pick(S, P.mine.concat(P.rest));
     if (!sel) return wb + picker(S, fid) + '<div class="ex pad">No games this week.</div>' + allPlay(S, c);
     var A = c.team(sel[0]), B = c.team(sel[1]);
-    return wb + picker(S, fid) + mine(S, c, P, sel) + '<div class="scbtns">' + btn("scnfl", "btn", "", "NFL scores") + btn("scrules", "btn", "", "Scoring settings") + "</div>" + '<div class="card scmu">' + header(S, c, A, B) + rows(S, c, h, A, B) + "</div>" + allPlay(S, c) + projCard(S, c);
+    return wb + picker(S, fid) + mine(S, c, P, sel) + '<div class="scbtns">' + btn("scnfl", "btn", "", "NFL scores") + (S.nflRoutes === false ? "" : btn("scrules", "btn", "", "Scoring settings")) + "</div>" + '<div class="card scmu">' + header(S, c, A, B) + rows(S, c, h, A, B) + "</div>" + allPlay(S, c) + projCard(S, c);
   }
   // MFL nflSchedule -> { week, clubs: { CLUB: { us, them, final, secs } } }, or null when it is not that shape
   function parseNfl(j) {

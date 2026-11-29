@@ -79,9 +79,10 @@
     var t = token();
     if (WRITES.indexOf(route) < 0 || !t) return Promise.reject(new Error(!t ? "Not signed in" : "Unknown write"));
     var p = Object.assign({}, params || {}); p[SESSION] = t;
+    // the Beta target (cfg.idempotencyHeader false): the production worker's browser rules allow only Content-Type, so the key stays in the page
     return send(address(cfg, route, p), {
       method: "POST", mode: "cors", credentials: "omit", cache: "no-store", redirect: "error",
-      headers: { "Content-Type": "application/json", "Idempotency-Key": key }, body: JSON.stringify(bodyObj),
+      headers: cfg.idempotencyHeader === false ? { "Content-Type": "application/json" } : { "Content-Type": "application/json", "Idempotency-Key": key }, body: JSON.stringify(bodyObj),
     }).then(readJson);
   }
 
@@ -113,7 +114,7 @@
         return { state: "different", title: "MFL shows a different lineup", text: "MFL’s lineup is shown.", key: key, week: wk, starters: onMfl };
       }, function (e) { return { state: "unconfirmed", title: "Submitted, not confirmed", text: "MFL accepted it; reading it back failed (" + (e && e.message || e) + ").", key: key, week: wk, starters: null }; });
     }, function (e) {
-      return { state: "unconfirmed", title: "No answer", text: "The test worker didn’t answer (" + (e && e.message || e) + "). Check MFL before submitting again.", key: key };
+      return { state: "unconfirmed", title: "No answer", text: "The worker didn’t answer (" + (e && e.message || e) + "). Check MFL before submitting again.", key: key };
     });
   }
 
@@ -133,7 +134,7 @@
       if (r.ok && b.ok && b.verification && b.verification.ok) return Object.assign(base, { state: "confirmed", text: "Confirmed on MFL." });   // Keith 2026-11-26: short; not the worker's message
       if (r.ok && (b.error_code === "MFL_WRITE_UNCONFIRMED" || (b.ok && !(b.verification && b.verification.ok)))) return Object.assign(base, { state: "unconfirmed", title: "Sent, not confirmed", text: "Couldn’t read your roster back." });
       return Object.assign(base, { state: "refused", text: "Nothing changed on MFL.", reason: String(b.error || b.message || b.code || b.error_code || ("HTTP " + r.status)) });
-    }, function (e) { return { state: "unconfirmed", title: "No answer", text: "The test worker didn’t answer (" + (e && e.message || e) + "). Check MFL before trying again.", key: key, okTitle: M.ok, noTitle: M.no }; });
+    }, function (e) { return { state: "unconfirmed", title: "No answer", text: "The worker didn’t answer (" + (e && e.message || e) + "). Check MFL before trying again.", key: key, okTitle: M.ok, noTitle: M.no }; });
   }
 
   // ---- Trades v1 (Keith 2026-11-26): the classic app's routes (site/m/views/trade.js), two-team offers only ----

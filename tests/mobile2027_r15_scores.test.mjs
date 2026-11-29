@@ -118,7 +118,7 @@ function boot(opts = {}) {
   vm.runInContext(INJURY_PURE, ctx);
   for (const f of ["config.js", "lib/format.js", "lib/contract.js", "lib/reviewed_names.js", "lib/adjust.js", "lib/model.js", "lib/roster.js", "lib/planner.js", "lib/coverage.js", "lib/data.js", "lib/recorded.js", "lib/photo.js", "lib/sample.js", "lib/clubhist.js", "lib/ranks.js", "lib/complete.js", "lib/boxlog.js", "lib/statranks.js", "lib/tabviews.js", "lib/breakdown.js", "lib/standings.js", "lib/standview.js", "lib/views.js", "lib/submit.js", "lib/tradeimpact.js", "lib/trades.js", "lib/market.js", "shared/live_scoring.pure.js", "lib/scores.js", "shared/standings_race.js", "shared/standings_clinch.js", "shared/odds_display.js", "lib/standings_sample.js", "lib/research.js", "app.js"]) {
     vm.runInContext(f === "shared/live_scoring.pure.js" ? LIVE_PURE : f.startsWith("shared/") ? fs.readFileSync(path.join(HERE, "fixtures/mobile2027", f), "utf8") : read(f), ctx, { filename: f });
-    if (f === "config.js") Object.assign(ctx.UPS2027_CONFIG, { data: "live", leagueId: "25625", workerBase: "https://ups-test.keith-creelman.workers.dev", projections: "mfl" });   // as the Test build sets it (its Test-only reads)
+    if (f === "config.js") Object.assign(ctx.UPS2027_CONFIG, { data: "live", leagueId: "25625", workerBase: "https://ups-test.keith-creelman.workers.dev", projections: "mfl" }, opts.beta ? { mode: "beta", leagueId: "74598", workerBase: "https://upsmflproduction.keith-creelman.workers.dev", nflRoutes: false, idempotencyHeader: false } : {});   // as the Test build sets it (its Test-only reads); opts.beta: as the Beta build sets it
   }
   const el = (attrs, value) => ({ value, classList: { contains: (c) => attrs.class === c }, getAttribute: (k) => (k in attrs ? attrs[k] : null) });
   const click = async (attrs) => { const e = el(attrs); (listeners.click || []).forEach((fn) => fn({ target: { closest: () => e } })); await tick(); };
@@ -494,6 +494,23 @@ test("News: a story about two players counts for both (Keith 11-29: ESPN tagged 
   t.ok(cards.every((c) => c.includes("Steelers move on from Rodgers")), "the story under both players");
   S.rs.nf = "fa"; const fa = RS.newsBody(S, M);
   t.equal(fa.split('class="rnc"').length - 1, 1, "Free agents: only Rodgers' card"); t.ok(fa.includes("Aaron Rodgers"));
+});
+
+test("Beta target (Keith 11-29, read/write on the real league): the production worker's missing routes are never asked for; their screens stay off; writes carry no Idempotency-Key header", async () => {
+  const a = await boot2({ beta: true }); await tick(40);
+  t.match(text(a.html()), /BETA · your real league · moves are real/, "the bar says this is the real league");
+  await a.click({ "data-act": "nav", "data-v": "league" }); await tick(60);
+  t.match(a.html(), /<div class="scbtns"><button class="btn" data-act="scnfl">NFL scores<\/button><\/div>/, "no Scoring settings (its route isn't on production yet)");
+  await a.click({ "data-act": "scnfl" }); await tick(40);
+  t.equal(a.W.espnReads.length, 0, "ESPN's scoreboard route isn't asked for");
+  t.match(text(a.html()), /Scores: MFL\./, "MFL's schedule, said plainly");
+  await a.click({ "data-act": "scnflclose" }); await a.click({ "data-act": "nav", "data-v": "market" }); await tick(40);
+  t.doesNotMatch(a.html(), /data-act="mksub" data-v="news"|data-act="mksub" data-v="depth"/, "Market: no News or Depth tab yet");
+  t.equal(a.W.rsReads.length, 0, "no news or depth route asked for");
+  await a.click({ "data-act": "card", "data-pid": "15698", "data-x": "1" }); await tick(20);
+  t.match(a.html(), /<div class="hlogo">/, "the team logo, as on the test site");
+  t.doesNotMatch(a.html(), /data-act="ptab" data-v="news"/, "no News tab on the card yet");
+  t.equal(a.W.posts.length, 0);
 });
 
 test("Bench folds away, All-Play by live and by projection, and the team picker", async () => {

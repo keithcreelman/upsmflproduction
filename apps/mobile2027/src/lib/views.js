@@ -879,7 +879,7 @@
     var tabs = [["perf", "Performance"], RS ? ["news", "News"] : ["sched", "Schedule"], ["contract", "Contract"], ["more", "More"]];
     var body = tab === "perf" ? performanceTab(S, p) : tab === "news" && RS ? RS.profileTab(S, M, p, S.mflPlayerUrl ? S.mflPlayerUrl(p.id) : "") : tab === "sched" ? scheduleTab() : tab === "more" ? moreTab(S, p) : fa ? freeAgentContract(S) : contractTab(S, p);
     return '<div class="layer"><div class="scrim" data-act="close"></div><div class="sheet full phero" role="dialog" aria-modal="true" aria-label="Player profile: ' + esc(p.name) + '" tabindex="-1">' +
-      hero(p, pills, !!(S.rsUi && S.rs)) + actionsBlock(S, p) +
+      hero(p, pills, !!S.submitMode) + actionsBlock(S, p) +
       '<div class="ptabs" role="tablist">' + tabs.map(function (t) { return '<button role="tab" data-act="ptab" data-v="' + t[0] + '" aria-selected="' + (tab === t[0]) + '">' + t[1] + "</button>"; }).join("") + "</div>" +
       '<div class="pbody">' + body + "</div></div></div>";
   }
@@ -1045,7 +1045,7 @@
   // R8: in recorded mode the marker is one short line, "Test · Recorded data", with the "Known issues" button; the two capture times are in About.
   function envBar(S) {
     var on = sampleOn(S), rec = !on && !!S.recorded;
-    var txt = !on && S.submitMode ? "Test league · real MFL moves" : SM.envText(on, rec);   // the Test target writes to league 25625
+    var txt = !on && S.submitMode ? (S.beta ? "BETA · your real league · moves are real" : "Test league · real MFL moves") : SM.envText(on, rec);   // the Test target writes to league 25625; the Beta target to the real league
     return '<div class="envbar' + (on ? " sample" : rec ? " rec" : "") + '"><span>' + esc(txt) + "</span>" + (rec ? ' <button class="link" data-act="about">Known issues</button>' : "") + "</div>";
   }
   function sampleScreen() {

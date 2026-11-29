@@ -70,7 +70,11 @@
   S.sk = S.scheduleUi ? U.schedule.fresh() : null;
   S.txUi = S.scoresUi && U.transactions ? U.transactions : null;   // League › Transactions (Keith 2026-11-28), Test target only
   S.tx = S.txUi ? U.transactions.fresh() : null;
-  S.rsUi = S.scoresUi && U.research ? U.research : null;   // player news and depth charts (Keith 2026-11-29 "Player card + Market"), Test target only
+  // the Beta target (Keith 2026-11-29) runs on the production worker, which doesn't have the NFL scores/stats, news, depth or scoring-settings
+  // routes yet (cfg.nflRoutes false): those screens stay off until it does. The Test target has them.
+  S.nflRoutes = cfg.nflRoutes !== false;
+  S.beta = cfg.mode === "beta";
+  S.rsUi = S.scoresUi && U.research && S.nflRoutes ? U.research : null;   // player news and depth charts (Keith 2026-11-29 "Player card + Market"), Test target only
   S.rs = S.rsUi ? U.research.fresh() : null;
   S.mflPlayerUrl = function (pid) { return "https://www48.myfantasyleague.com/" + encodeURIComponent(String(cfg.season)) + "/player?L=" + encodeURIComponent(String(cfg.leagueId)) + "&P=" + encodeURIComponent(String(pid)); };
   S.lgSub = "scores";
@@ -1030,7 +1034,7 @@
   }
   // NFL scores from ESPN (Keith 2026-11-28 "Yes"): read when the sheet opens, again with each live refresh while it is open
   function scEspn(force) {
-    var w = U.scores.week(S); if (!S.sc || !w || S.sample.on) return;
+    var w = U.scores.week(S); if (!S.sc || !w || S.sample.on || !S.nflRoutes) return;
     loader.loadNflBoard(w, force).then(function (r) { S.sc.espn = r.state === "ok" ? { state: "ok", data: r.data, week: w, at: r.at } : { state: "error", week: w, why: r.error || "" }; if (S.sheet === "scnfl") render(true); });
   }
   // ESPN news and depth charts (Keith 2026-11-29): each read once per freshness window; the screen redraws when it lands
@@ -1070,7 +1074,7 @@
     loader.loadScoringRules(force).then(function (r) { S.sc.rules = r.state === "ok" ? { state: "ok", data: r.data } : { state: "error", why: r.error || "" }; if (S.sheet === "scrules") render(true); });
   }
   function scGame(force) {
-    var ev = S.sc && S.sc.game; if (!ev || S.sample.on) return;
+    var ev = S.sc && S.sc.game; if (!ev || S.sample.on || !S.nflRoutes) return;
     // every player's UPS points for the week (MFL playerScores, free agents included), beside live scoring; refreshed with the game while it is played
     var sw = U.scores.week(S); if (sw) intelRead(S.intel.scores, sw, function (f) { return loader.loadScores(sw, f); }, !!force, function () { if (S.sheet === "scgame") render(true); });
     if (!S.sc.gameRec || S.sc.gameRec.ev !== ev) S.sc.gameRec = { state: "loading", ev: ev };

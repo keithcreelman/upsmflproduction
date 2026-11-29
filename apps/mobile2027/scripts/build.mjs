@@ -43,6 +43,23 @@ export const TEST_OMIT = ["recorded_data.js", "recorded_standings.js"];   // rec
 // Files ONLY the Test target carries (never the Preview build; deploy_preview.mjs's allowlist stays FILES). R13 F3 (Keith 2026-11-26): the lineup submit.
 export const TEST_FILES = ["lib/submit.js", "lib/tradeimpact.js", "lib/trades.js", "lib/market.js", "lib/scores.js", "lib/standings_sample.js", "lib/projstand.js", "lib/schedule.js", "lib/transactions.js", "lib/research.js"];   // research (Keith 2026-11-29 "player news ... NFL Depth Chart", "Player card + Market"): draws Market › News, Market › Depth and the player card's News tab from ESPN through the Worker; no network code   // transactions (Keith 2026-11-28 "Transactions next"): draws League › Transactions from MFL's transactions read; no network code   // schedule (Keith 2026-11-28 "League fantasy schedule"): draws League › Schedule from the league schedule read; no network code   // projstand (Keith 2026-11-28 "projected standings"): feeds the Worker's own seeding code this week's projected scores; no network code   // standings_sample (Keith 2026-11-28 "Yes"): the labeled saved copy of the real standings the Test target's Standings shows while the test league has no results; data only   // scores (Keith 2026-11-28): Scores R15 draws Home's Live scoring card and League › Scores; no network code   // market (Keith 2026-11-28): Market R14 draws the Market screens; no network code, Preview scan   // tradeimpact (Keith 2026-11-26): the trade Review's lineup impact, pure   // Trades v1 (Keith 2026-11-26): lib/trades.js draws the trade screens; it has no network code and gets the Preview scan
 export const SUBMIT_FILE = "lib/submit.js";
+// The Beta target (Keith 2026-11-29: "publish this now as a live version on my production league BUT DONT REPLACE the old link"; then "I want a
+// site that can read/write"; hosting ruled "Own address"). The PRODUCTION league and worker, live data, writes through the production worker's
+// existing routes (the same ones today's app uses). Until the production worker allows it (a separate pull request), the page sends no
+// Idempotency-Key header and asks for none of the test-only routes (NFL scores and stats, news, depth charts, scoring settings): nflRoutes false.
+// The same source and scans as the Test target; config names production; the page may talk to the production worker only; no recording.
+export const BETA_MODE = "beta";
+export const BETA_EDITS = {
+  "config.js": [
+    ['\n  data: "recorded",', '\n  data: "live",\n  projections: "mfl",\n  nflRoutes: false,\n  idempotencyHeader: false,'],
+    ['mode: "preview"', 'mode: "' + BETA_MODE + '"'],
+  ],
+  "index.html": [
+    ['<script src="recorded_data.js"></script>\n', ""],
+    ['<script src="recorded_standings.js"></script>\n', ""],
+    ["<title>UPS 2027 Preview 0</title>", "<title>UPS 2.0 BETA</title>"],
+  ],
+};
 export const TEST_EDITS = {
   "config.js": [
     ['workerBase: "' + PROD_WORKER + '"', 'workerBase: "' + TEST_WORKER + '"'],
@@ -58,8 +75,10 @@ export const TEST_EDITS = {
     ['<script src="app.js"></script>', '<script src="lib/submit.js"></script>\n<script src="lib/tradeimpact.js"></script>\n<script src="lib/trades.js"></script>\n<script src="lib/market.js"></script>\n<script src="lib/scores.js"></script>\n<script src="lib/standings_sample.js"></script>\n<script src="lib/projstand.js"></script>\n<script src="lib/schedule.js"></script>\n<script src="lib/transactions.js"></script>\n<script src="lib/research.js"></script>\n<script src="app.js"></script>'],
   ],
 };
-export function applyTestEdits(name, text) {
-  const edits = TEST_EDITS[name] || [];
+// the Beta page loads the same live-target scripts as the Test page
+BETA_EDITS["index.html"].push(TEST_EDITS["index.html"].find((e) => e[0] === '<script src="app.js"></script>'));
+export function applyTestEdits(name, text, map = TEST_EDITS) {
+  const edits = map[name] || [];
   let out = text; const problems = [];
   for (const [from, to] of edits) {
     const n = out.split(from).length - 1;
@@ -382,8 +401,8 @@ export function build(outDir, srcDir = SRC, git = gitState, sharedDir = SHARED_D
   try { state = git(); } catch (e) { problems.push("could not read the git state, so the build cannot name its source commit: " + e.message); }
   if (state && !/^[0-9a-f]{40}$/.test(state.commit)) problems.push("the source commit is not a full 40-character git commit id");
   if (state && state.dirty && !opts.dev) problems.push("the git working tree has uncommitted changes: commit them first, so the build names the commit it came from");
-  const test = opts.target === TEST_MODE;
-  if (opts.target && !test) problems.push(`unknown build target "${opts.target}"`);
+  const test = opts.target === TEST_MODE, beta = opts.target === BETA_MODE, live = test || beta;   // live: the Test or the Beta target
+  if (opts.target && !live) problems.push(`unknown build target "${opts.target}"`);
   const present = listSrc(srcDir);
   for (const f of FILES) if (!present.includes(f)) problems.push(`missing from src/: ${f}`);
   for (const f of present) if (!FILES.includes(f) && !TEST_FILES.includes(f)) problems.push(`not on the allowlist (add it to FILES on purpose, or remove it): ${f}`);
@@ -391,23 +410,25 @@ export function build(outDir, srcDir = SRC, git = gitState, sharedDir = SHARED_D
   const files = [];
   for (const f of FILES) {
     if (!present.includes(f)) continue;
-    if (test && TEST_OMIT.includes(f)) continue;
+    if (live && TEST_OMIT.includes(f)) continue;
     let buf = fs.readFileSync(path.join(srcDir, f));
     let text = buf.toString("utf8");
-    if (test) {
-      const e = applyTestEdits(f, text);
+    if (live) {
+      const e = applyTestEdits(f, text, test ? TEST_EDITS : BETA_EDITS);
       problems.push(...e.problems);
       text = e.text; buf = Buffer.from(text, "utf8");
-      if (text.includes("74598") || text.includes(PROD_WORKER)) problems.push(`${f}: the test build still names the production league or worker`);
+      if (test && (text.includes("74598") || text.includes(PROD_WORKER))) problems.push(`${f}: the test build still names the production league or worker`);
+      if (beta && (text.includes(TEST_WORKER) || text.includes('"' + TEST_LEAGUE + '"'))) problems.push(`${f}: the beta build names the test league or worker`);
     }
     problems.push(...scan(f, text), ...scanWriteCode(f, text, test ? TEST_CSP : EXPECTED_CSP));
     files.push({ path: f, bytes: buf.length, sha256: sha(buf), buf });
   }
-  if (test) for (const f of TEST_FILES) {
+  if (live) for (const f of TEST_FILES) {
     if (!present.includes(f)) continue;
     const buf = fs.readFileSync(path.join(srcDir, f)), text = buf.toString("utf8");
-    if (text.includes("74598") || text.includes(PROD_WORKER)) problems.push(`${f}: the test build still names the production league or worker`);
-    problems.push(...scan(f, text), ...(f === SUBMIT_FILE ? scanSubmit(f, text) : scanWriteCode(f, text, TEST_CSP)));
+    if (test && (text.includes("74598") || text.includes(PROD_WORKER))) problems.push(`${f}: the test build still names the production league or worker`);
+    if (beta && text.includes(TEST_WORKER)) problems.push(`${f}: the beta build names the test worker`);
+    problems.push(...scan(f, text), ...(f === SUBMIT_FILE ? scanSubmit(f, text) : scanWriteCode(f, text, test ? TEST_CSP : EXPECTED_CSP)));
     files.push({ path: f, bytes: buf.length, sha256: sha(buf), buf });
   }
   const lock = readLock(lockPath);
@@ -442,10 +463,10 @@ export function build(outDir, srcDir = SRC, git = gitState, sharedDir = SHARED_D
   const cfg = files.find((x) => x.path === "config.js");
   const m = cfg ? /\bmode\s*:\s*"([a-z]+)"/.exec(cfg.buf.toString("utf8")) : null;
   if (!m) problems.push("config.js does not name a build mode");
-  else if (m[1] !== (test ? TEST_MODE : MODE)) problems.push(`config.js says mode "${m[1]}", but this build only makes "${test ? TEST_MODE : MODE}"`);
+  else if (m[1] !== (test ? TEST_MODE : beta ? BETA_MODE : MODE)) problems.push(`config.js says mode "${m[1]}", but this build only makes "${test ? TEST_MODE : beta ? BETA_MODE : MODE}"`);
   if (problems.length) return { ok: false, problems };
   const digest = digestOf(files);
-  const manifest = { build: test ? "test" : "preview0", mode: test ? TEST_MODE : MODE, source: { commit: state.commit }, digest, files: files.map(({ path: p, bytes, sha256 }) => ({ path: p, bytes, sha256 })) };
+  const manifest = { build: test ? "test" : beta ? "beta" : "preview0", mode: test ? TEST_MODE : beta ? BETA_MODE : MODE, source: { commit: state.commit }, digest, files: files.map(({ path: p, bytes, sha256 }) => ({ path: p, bytes, sha256 })) };
   if (opts.dev) manifest.dev = true; // not accepted by deploy_preview.mjs
   let written = files;
   if (opts.bundle) {
@@ -515,8 +536,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     console.log("Pinned " + SHARED.length + " shared modules in " + path.relative(process.cwd(), LOCK));
   } else {
     const dev = process.argv.includes("--dev");
-    const target = process.argv.includes("--test") ? TEST_MODE : undefined;   // --test: the Test target (see TEST_EDITS)
-    const out = path.resolve(process.argv.slice(2).find((a) => !a.startsWith("--")) || path.join(ROOT, target ? (dev ? "dist-test-dev" : "dist-test") : (dev ? "dist-dev" : "dist")));
+    const target = process.argv.includes("--test") ? TEST_MODE : process.argv.includes("--beta") ? BETA_MODE : undefined;   // --test: the Test target (TEST_EDITS); --beta: the Beta target (BETA_EDITS)
+    const out = path.resolve(process.argv.slice(2).find((a) => !a.startsWith("--")) || path.join(ROOT, target ? (dev ? "dist-" + target + "-dev" : "dist-" + target) : (dev ? "dist-dev" : "dist")));
     const r = build(out, SRC, gitState, SHARED_DIR, LOCK, { dev, target, bundle: process.argv.includes("--bundle") });   // --bundle: fix A (one versioned file)
     if (!r.ok) { console.error("Build refused:\n  " + r.problems.join("\n  ")); process.exit(1); }
     console.log(`Built ${r.manifest.files.length} files (mode ${r.manifest.mode}) into ${out}\nsource commit ${r.manifest.source.commit}\nartifact digest ${r.digest}`);
