@@ -32,7 +32,14 @@ export function normalizeScoreboard(j) {
     const ml = (side) => { const m = o && o.moneyline && o.moneyline[side]; const v = m && ((m.close && m.close.odds) || (m.open && m.open.odds)); return s(v) || null; };
     const odds = o ? { provider: s(o.provider && (o.provider.displayName || o.provider.name)), details: s(o.details), spread: num(o.spread), overUnder: num(o.overUnder), mlAway: ml("away"), mlHome: ml("home") } : null;
     const networks = (Array.isArray(c.broadcasts) ? c.broadcasts : []).flatMap((b) => (Array.isArray(b.names) ? b.names : [])).map(s).filter(Boolean);
-    return { id: s(e.id), kickoff: Math.floor(Date.parse(s(e.date)) / 1000) || null, state: s(st.state) || "pre", completed: !!st.completed, detail: s(st.shortDetail || st.detail),
+    // the game's leaders (passing, rushing, receiving) once it has started: ESPN's own one-line summaries ("17/29, 198 YDS, 1 TD, 2 INT")
+    const tidCode = {}; (Array.isArray(c.competitors) ? c.competitors : []).forEach((t) => { const tm = t.team || {}, code = s(tm.abbreviation).toUpperCase(); tidCode[s(tm.id)] = CODE[code] || code; });
+    const leaders = st.state === "pre" ? [] : (Array.isArray(c.leaders) ? c.leaders : []).map((L) => {
+      const top = Array.isArray(L.leaders) ? L.leaders[0] : null, ath = top && top.athlete;
+      const cat = { passingYards: "Pass", rushingYards: "Rush", receivingYards: "Rec" }[s(L.name)];
+      return cat && top ? { cat, name: s(ath && (ath.shortName || ath.displayName)), team: tidCode[s((top.team && top.team.id) || (ath && ath.team && ath.team.id))] || "", line: s(top.displayValue) } : null;
+    }).filter(Boolean);
+    return { id: s(e.id), leaders, kickoff: Math.floor(Date.parse(s(e.date)) / 1000) || null, state: s(st.state) || "pre", completed: !!st.completed, detail: s(st.shortDetail || st.detail),
       period: num(c.status && c.status.period), clock: s(c.status && c.status.displayClock), network: [...new Set(networks)].join(" / "), teams,
       situation: st.state === "in" ? { downDistance: s(sit.shortDownDistanceText || sit.downDistanceText), redZone: !!sit.isRedZone } : null, odds };
   }).filter((g) => g.teams.length === 2);
@@ -50,5 +57,44 @@ export async function readScoreboard(p, { fetchImpl = fetch, cache = null, now =
   if (!j || !Array.isArray(j.events)) return { ok: false, source: "espn", error: "ESPN's answer was not a scoreboard" };
   const out = { ok: true, source: "espn", fetched_at: new Date(now()).toISOString(), ...normalizeScoreboard(j) };
   if (cache) await cache.put(key, new Response(JSON.stringify(out), { headers: { "Content-Type": "application/json", "Cache-Control": "max-age=30" } })).catch(() => {});
+  return out;
+}
+
+// One game's box score (Keith 2026-11-28: "Can u add stats to the nfl scores"): ESPN's game summary reduced to the team comparison and each
+// team's passing, rushing and receiving lines. Links, headshots, news, odds and every other part of the summary are dropped.
+const TEAM_STATS = [["totalYards", "Total yards"], ["netPassingYards", "Passing"], ["rushingYards", "Rushing"], ["firstDowns", "1st downs"], ["thirdDownEff", "3rd down"],
+  ["redZoneAttempts", "Red zone"], ["turnovers", "Turnovers"], ["totalPenaltiesYards", "Penalties"], ["possessionTime", "Possession"]];
+const GROUPS = ["passing", "rushing", "receiving"];
+export function gameParams(q) { const ev = s(q.get("event")); return /^\d{6,12}$/.test(ev) ? { ok: true, event: ev } : { ok: false, error: "event must be ESPN's game id" }; }
+export function normalizeGame(j) {
+  const h = (j && j.header && Array.isArray(j.header.competitions) ? j.header.competitions[0] : null) || {}, st = (h.status && h.status.type) || {};
+  const order = (Array.isArray(h.competitors) ? h.competitors : []).map((c) => ({ code: (CODE[s(c.team && c.team.abbreviation).toUpperCase()] || s(c.team && c.team.abbreviation).toUpperCase()), home: s(c.homeAway) === "home", score: num(c.score) }))
+    .sort((a, b) => (a.home === b.home ? 0 : a.home ? 1 : -1));
+  const bs = (j && j.boxscore) || {}, codeOf = (t) => { const c = s(t && t.team && t.team.abbreviation).toUpperCase(); return CODE[c] || c; };
+  const teams = order.map((o) => {
+    const bt = (Array.isArray(bs.teams) ? bs.teams : []).filter((t) => codeOf(t) === o.code)[0];
+    const byName = {}; (bt && Array.isArray(bt.statistics) ? bt.statistics : []).forEach((x) => { if (!(s(x.name) in byName)) byName[s(x.name)] = s(x.displayValue); });
+    const bp = (Array.isArray(bs.players) ? bs.players : []).filter((t) => codeOf(t) === o.code)[0];
+    const groups = GROUPS.map((g) => {
+      const G = bp && Array.isArray(bp.statistics) ? bp.statistics.filter((x) => s(x.name) === g)[0] : null;
+      if (!G) return null;
+      return { group: g, labels: (G.labels || []).map(s), rows: (Array.isArray(G.athletes) ? G.athletes : []).map((a) => ({ name: s(a.athlete && (a.athlete.shortName || a.athlete.displayName)), stats: (a.stats || []).map(s) })).filter((r) => r.name) };
+    }).filter(Boolean);
+    return { code: o.code, home: o.home, score: o.score, stats: TEAM_STATS.filter(([k]) => k in byName).map(([k, label]) => ({ key: k, label, value: byName[k] })), groups };
+  });
+  return { state: s(st.state) || "pre", completed: !!st.completed, detail: s(st.shortDetail || st.detail), teams };
+}
+export async function readGame(p, { fetchImpl = fetch, cache = null, now = Date.now } = {}) {
+  const key = `https://ups-cache.internal/nfl-game/${p.event}`;
+  if (cache) { const hit = await cache.match(key).catch(() => null); if (hit) return hit.json(); }
+  let r;
+  try { r = await fetchImpl(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=${p.event}`, { headers: { "User-Agent": "upsmflproduction-worker", Accept: "application/json" } }); }
+  catch (e) { return { ok: false, source: "espn", error: "ESPN could not be reached" }; }
+  if (!r.ok) return { ok: false, source: "espn", error: "ESPN answered " + r.status };
+  const j = await r.json().catch(() => null);
+  if (!j || !j.header) return { ok: false, source: "espn", error: "ESPN's answer was not a game summary" };
+  const out = { ok: true, source: "espn", event: p.event, fetched_at: new Date(now()).toISOString(), ...normalizeGame(j) };
+  // a finished game is kept ten minutes, one being played thirty seconds
+  if (cache) await cache.put(key, new Response(JSON.stringify(out), { headers: { "Content-Type": "application/json", "Cache-Control": "max-age=" + (out.completed ? 600 : 30) } })).catch(() => {});
   return out;
 }

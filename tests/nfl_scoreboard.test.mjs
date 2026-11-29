@@ -19,6 +19,8 @@ const RAW = { season: { year: 2026, type: 2 }, week: { number: 12 }, events: [
     situation: { possession: "28", shortDownDistanceText: "3rd & 4 at ARI 35", isRedZone: false },
     competitors: [{ homeAway: "away", score: "17", team: team("28", "WSH", "Commanders"), records: [{ summary: "4-5-1" }] }, { homeAway: "home", score: "10", team: team("22", "ARI", "Cardinals", "https://evil.example/x.png"), records: [{ summary: "3-8" }] }] }] },
   { id: "3", date: "2026-11-26T21:30Z", competitions: [{ status: { displayClock: "0:00", period: 4, type: { state: "post", completed: true, shortDetail: "Final" } }, broadcasts: [{ names: ["Netflix"] }], situation: { possession: "9" },
+    leaders: [{ name: "passingYards", leaders: [{ displayValue: "17/29, 198 YDS, 1 TD, 2 INT", athlete: { shortName: "J. Love", headshot: "https://a.espncdn.com/h.png", links: [link], team: { id: "9" } }, team: { id: "9" } }] },
+      { name: "rushingYards", leaders: [{ displayValue: "32 CAR, 184 YDS, 1 TD", athlete: { shortName: "B. Corum", team: { id: "14" } }, team: { id: "14" } }] }, { name: "someOther", leaders: [{ displayValue: "x" }] }],
     competitors: [{ homeAway: "home", score: "26", team: team("14", "LAR", "Rams"), records: [{ summary: "7-4" }] }, { homeAway: "away", score: "13", team: team("9", "GB", "Packers"), records: [{ summary: "6-5" }] }] }] }
 ] };
 
@@ -32,7 +34,9 @@ test("normalize: what the app shows, away first, WSH as WAS, live-only situation
   t.deepEqual(live.situation, { downDistance: "3rd & 4 at ARI 35", redZone: false }); t.equal(live.detail, "4:12 - 3rd"); t.equal(live.network, "FOX", "one network once");
   t.equal(live.teams[1].logo, "", "a logo from anywhere but ESPN's image host is dropped");
   t.equal(fin.situation, null, "no situation once the game is over"); t.equal(fin.completed, true); t.equal(fin.teams[0].possession, false);
-  t.doesNotMatch(JSON.stringify(o), /sportsbook|draftkings\.com|wpcid|href/i, "no sportsbook link survives");
+  t.deepEqual(fin.leaders, [{ cat: "Pass", name: "J. Love", team: "GB", line: "17/29, 198 YDS, 1 TD, 2 INT" }, { cat: "Rush", name: "B. Corum", team: "LAR", line: "32 CAR, 184 YDS, 1 TD" }], "the game's leaders, ESPN's own lines; unknown kinds dropped");
+  t.deepEqual(pre.leaders, [], "no leaders before kickoff");
+  t.doesNotMatch(JSON.stringify(o), /sportsbook|draftkings\.com|wpcid|href|headshot/i, "no sportsbook link (or headshot) survives");
 });
 
 test("parameters, cache and failure", async () => {
@@ -57,6 +61,28 @@ test("the route: GET only, refuses bad parameters before asking ESPN, 502 when E
   t.match(block, /if \(!p\.ok\) return jsonOut\(400, \{ ok: false, error: p\.error \}\);/);
   t.match(block, /return jsonOut\(out\.ok \? 200 : 502, out\);/);
   t.doesNotMatch(block, /UPS_MFL_DB|prepare\(/, "no database");
+});
+
+test("one game's box score: the team comparison and each team's passing, rushing and receiving lines; nothing else from the summary", async () => {
+  const st = (name, displayValue) => ({ name, displayValue, label: name });
+  const SUM = { header: { competitions: [{ status: { type: { state: "post", completed: true, shortDetail: "Final" } }, competitors: [{ homeAway: "home", score: "26", team: { abbreviation: "LAR" } }, { homeAway: "away", score: "13", team: { abbreviation: "GB" } }] }] },
+    boxscore: { teams: [{ team: { abbreviation: "GB" }, statistics: [st("totalYards", "244"), st("turnovers", "3"), st("possessionTime", "19:20"), st("interceptions", "2"), st("interceptions", "9")] }, { team: { abbreviation: "LAR" }, statistics: [st("totalYards", "373"), st("turnovers", "1")] }],
+      players: [{ team: { abbreviation: "GB" }, statistics: [{ name: "passing", labels: ["C/ATT", "YDS"], athletes: [{ athlete: { displayName: "Jordan Love", links: [link] }, stats: ["17/29", "198"] }] }, { name: "defensive", labels: ["TOT"], athletes: [{ athlete: { displayName: "X" }, stats: ["9"] }] }] }] },
+    news: { articles: [{ links: [link] }] }, pickcenter: [{ links: [link] }], odds: [{ link }] };
+  const g = N.normalizeGame(SUM);
+  t.deepEqual(g.teams.map((x) => [x.code, x.home, x.score]), [["GB", false, 13], ["LAR", true, 26]], "away first");
+  t.deepEqual(g.teams[0].stats, [{ key: "totalYards", label: "Total yards", value: "244" }, { key: "turnovers", label: "Turnovers", value: "3" }, { key: "possessionTime", label: "Possession", value: "19:20" }], "the comparison rows, in order");
+  t.deepEqual(g.teams[0].groups, [{ group: "passing", labels: ["C/ATT", "YDS"], rows: [{ name: "Jordan Love", stats: ["17/29", "198"] }] }], "passing/rushing/receiving only");
+  t.equal(g.completed, true);
+  t.doesNotMatch(JSON.stringify(g), /sportsbook|href|news|odds/i);
+  t.deepEqual(N.gameParams(new URLSearchParams({ event: "401873079" })), { ok: true, event: "401873079" });
+  t.equal(N.gameParams(new URLSearchParams({ event: "../x" })).ok, false);
+  const store = new Map(), cache = { match: async (k) => (store.has(k) ? new Response(store.get(k)) : undefined), put: async (k, r) => { store.set(k, await r.text()); } };
+  let calls = 0; const f = async () => { calls++; return new Response(JSON.stringify(SUM)); };
+  await N.readGame({ event: "401873079" }, { fetchImpl: f, cache }); await N.readGame({ event: "401873079" }, { fetchImpl: f, cache });
+  t.equal(calls, 1, "cached");
+  const at = SRC.indexOf('path === "/api/nfl-game" && request.method === "GET"'), block = SRC.slice(at, at + 600);
+  t.match(block, /if \(!p\.ok\) return jsonOut\(400/); t.doesNotMatch(block, /UPS_MFL_DB|prepare\(/);
 });
 
 await run("nfl_scoreboard");

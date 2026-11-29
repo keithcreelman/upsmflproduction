@@ -1,4 +1,4 @@
-import { scoreboardParams, readScoreboard } from "./nfl_scoreboard.js";
+import { scoreboardParams, readScoreboard, gameParams, readGame } from "./nfl_scoreboard.js";
 import { handleHallRequest } from "./hall.js";
 import { taxiEligibility, taxiPermanent, taxiCutVerdict, TAXI_LEGACY_SEASON, TAXI_TRACKED_FROM_SEASON } from "./taxi_rule.js";
 import { applyRankPending } from "./rank_pending.js";
@@ -17173,6 +17173,14 @@ export default {
         if (!p.ok) return jsonOut(400, { ok: false, error: p.error });
         const cache = typeof caches !== "undefined" && caches && caches.default ? caches.default : null;
         const out = await readScoreboard(p, { cache });
+        return jsonOut(out.ok ? 200 : 502, out);
+      }
+      // ── GET /api/nfl-game?event=ID: one NFL game's box score from ESPN's game summary (Keith 2026-11-28 "add stats to the nfl scores") ──
+      if (path === "/api/nfl-game" && request.method === "GET") {
+        const p = gameParams(url.searchParams);
+        if (!p.ok) return jsonOut(400, { ok: false, error: p.error });
+        const cache = typeof caches !== "undefined" && caches && caches.default ? caches.default : null;
+        const out = await readGame(p, { cache });
         return jsonOut(out.ok ? 200 : 502, out);
       }
       if (path === "/api/current-lineup-week" && request.method === "GET") {
