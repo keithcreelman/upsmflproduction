@@ -274,6 +274,8 @@
       if (!r.week) notes.push("The current lineup week could not be read, so no starters are shown.");
       else if (r.weekly.state !== "ok") notes.push("MFL’s submitted lineups could not be read (" + r.weekly.error + ").");
       S.model = U.model.build(rw, r.league.state === "ok" ? r.league.data : null, r.weekly.state === "ok" ? r.weekly.data : null, r.week, parseInt(cfg.season, 10));
+      // Keith 2026-11-28 ("A"): a future week can be set only when the worker says it checks one (an older worker writes the current week instead)
+      S.futureOk = !!(S.submitMode && r.weekRead && r.weekRead.state === "ok" && r.weekRead.data && r.weekRead.data.future_lineups === true);
       S.load = { core: notes.length ? "partial" : "ok", coreNotes: notes, error: "" };
       S.intel = { status: null, mu: {}, wk: {}, scores: {}, sched: {}, players: null, cal: null, reread: {} }; S.wk = null; S.ns = { state: "idle" }; S.live = null;
       S.lgd = { st: null, fs: null, model: null, sig: "", reread: {} };
@@ -430,6 +432,13 @@
     var wi = U.roster.weekInfo(S);
     if (!wi.cur) return;
     var historical = wi.past && S.view === "lineup";
+    if (S.view === "lineup" && wi.sel > wi.cur) {
+      // a future week (Keith 2026-11-28 "A"): MFL's lineup for that week (if it holds one) and that week's NFL games (opponents, byes, locks)
+      ensureStatus(force);
+      intelRead(S.intel.wk, wi.sel, function (f) { return loader.loadWeekly(wi.sel, f); }, force && S.intel.wk[wi.sel] && S.intel.wk[wi.sel].state === "error");
+      intelRead(S.intel.mu, wi.sel, function (f) { return loader.loadMatchups(wi.sel, f); }, force && S.intel.mu[wi.sel] && S.intel.mu[wi.sel].state === "error");
+      return;
+    }
     if (historical) {
       // a past week needs only its own lineups and scores; its NFL games are not asked for (see MAT-1 in views.js: no read says which club a player was with then)
       intelRead(S.intel.wk, wi.sel, function (f) { return loader.loadWeekly(wi.sel, f); }, force && S.intel.wk[wi.sel] && S.intel.wk[wi.sel].state === "error");
@@ -607,14 +616,14 @@
   function planOpen(slotId) {
     var t = curTeam(), P = U.planner;
     if (!mayPlan(t)) return;
-    if (!t || !P || !P.slotById(slotId) || S.view !== "lineup" || S.wk != null) return;   // current week, Lineup view only
+    if (!t || !P || !P.slotById(slotId) || S.view !== "lineup" || (S.wk != null && !P.isFuture(S))) return;   // the current week, or a future week a checking worker accepts; Lineup view only
     S.planPick = slotId; S.sheet = "plan"; render();
   }
   // F4 (Keith 2026-11-26): a bench player's badge opens the slots he can fill; choosing one is the same move as choosing him from that slot.
   function planOpenFor(pid) {
     var t = curTeam(), P = U.planner;
     if (!mayPlan(t)) return;
-    if (!t || !P || S.view !== "lineup" || S.wk != null || !S.model || !S.model.byId[String(pid)]) return;
+    if (!t || !P || S.view !== "lineup" || (S.wk != null && !P.isFuture(S)) || !S.model || !S.model.byId[String(pid)]) return;
     S.planFor = String(pid); S.sheet = "planfor"; render();
   }
   function planForPick(slotId) {
@@ -643,16 +652,28 @@
     var t = S.model.teams.filter(function (x) { return x.id === S.me.fid; })[0]; if (!t) return null;
     var D = P.draftOf(S, t); return D.ok && D.planned ? { t: t, D: D } : null;
   }
+  // What Submit may send: the owner's plan, or (a future week MFL holds no lineup for) the copy of this week's lineup, unchanged
+  function submittable() {
+    var P = U.planner, own = ownPlan(); if (own) return own;
+    if (!P || !S.submitMode || !S.me || !S.me.signedIn || !S.model || !P.isFuture(S)) return null;
+    var t = S.model.teams.filter(function (x) { return x.id === S.me.fid; })[0]; if (!t) return null;
+    var D = P.draftOf(S, t); return D.ok && D.from === "current" ? { t: t, D: D } : null;
+  }
   function doSubmit(then) {
-    var P = U.planner, t = curTeam(), own = ownPlan();
+    var P = U.planner, t = curTeam(), own = submittable();
     if (!own || !t || own.t.id !== t.id || (S.submit && S.submit.state === "sending")) return;
     var v = P.validate(S, t, own.D.draft); if (v.problems) return;              // a broken lineup (two slots, wrong slot, bye, over a range) is never sent
     var starters = P.SLOTS.map(function (sl) { return own.D.draft[sl.id]; }).filter(Boolean);
     if (!starters.length) return;                                              // MFL refuses an empty lineup ("Missing Starters"); Keith 2026-11-26: "A"
+    var wk = P.planWeek(S), future = P.isFuture(S);
+    if (future && !S.futureOk) return;                                         // never a future week to a worker that would write the current one
     S.submit = { state: "sending", fid: t.id }; render(true);
-    U.submit.lineup(cfg, t.id, S.model.week, starters).then(function (r) {
+    U.submit.lineup(cfg, t.id, wk, starters, future ? { future: true } : null).then(function (r) {
       r.fid = t.id; S.submit = r;
-      if (r.starters) { t.lineup = { state: "ok", count: r.starters.length, ids: r.starters.slice() }; delete S.plans[t.id]; }   // MFL's own answer is now the lineup shown
+      if (future) {
+        // a future week: MFL's answer for that week becomes the starting point (re-read), never this week's lineup
+        if (r.state === "confirmed" || r.state === "different" || r.state === "unconfirmed") { delete S.plans[t.id]; S.intel.wk[wk] = null; intelRead(S.intel.wk, wk, function (f) { return loader.loadWeekly(wk, f); }, true); }
+      } else if (r.starters) { t.lineup = { state: "ok", count: r.starters.length, ids: r.starters.slice() }; delete S.plans[t.id]; }   // MFL's own answer is now the lineup shown
       S.afterResult = then && r.state === "confirmed" ? then : null;
       S.sheet = "result"; render();                                            // the big result pop-up; OK closes it
     });
@@ -660,7 +681,7 @@
   // "Any time you want to navigate off the page without saving have a warning": leaving the signed-in team's Lineup with changes not submitted
   // is held, and a sheet asks to submit, discard or keep editing. Closing or reloading the page asks through the browser.
   var LEAVES = { nav: function (v) { return v !== "team"; }, sub: function (v) { return v !== "roster"; }, view: function (v) { return v === "byes"; },
-    pickteam: function (v, fid) { return fid !== S.teamId; }, pickweek: function (v) { var wi = S.model && U.roster.weekInfo ? U.roster.weekInfo(S) : null; return !wi || String(v) !== String(wi.cur); } };
+    pickteam: function (v, fid) { return fid !== S.teamId; }, pickweek: function (v) { return !S.model || !U.planner || String(v) !== String(U.planner.planWeek(S)); } };   // leaving the week being planned
   function leaveGuard(act, v, el) {
     if (!LEAVES[act] || !ownPlan() || S.teamId !== S.me.fid || S.tab !== "team" || S.sub !== "roster" || S.view !== "lineup") return false;
     var fid = el && el.getAttribute ? el.getAttribute("data-fid") : null;
@@ -679,6 +700,7 @@
   // players, MFL's ranges by the slot model) becomes the plan; the owner reviews it and submits. Own team only, projections loaded.
   function doOptimal() {
     var t = curTeam(), P = U.planner, wk = S.model && S.model.week;
+    if (P && P.isFuture(S)) return;   // Optimal uses this week's projections only
     if (!t || !P || !mayPlan(t) || !S.submitMode || !S.intel.proj || !S.intel.proj[wk] || S.intel.proj[wk].state !== "ok") return;
     var D = P.draftOf(S, t); if (!D.ok) return;
     var next = P.optimal(S, t, D.draft, function (p) { var g = U.tabviews.projectionSlot(S, p); return g ? g.value : null; });
@@ -708,7 +730,7 @@
     var O = P.options(S, t, D.draft, slotId); if (O.blocked) return;           // a locked starter can't be moved
     var next = {}; Object.keys(D.draft).forEach(function (k) { if (k !== slotId && D.draft[k]) next[k] = D.draft[k]; });
     if (P.sig(next) === P.sig(D.base)) delete S.plans[t.id];
-    else S.plans[t.id] = { week: S.model.week, base: P.sig(D.base), draft: next };
+    else S.plans[t.id] = { week: P.planWeek(S), base: P.sig(D.base), draft: next };
     S.planPick = null; S.sheet = null; render(true);
   }
   function planPick(pid) {
@@ -719,7 +741,7 @@
     if (!c) return;                                                         // only a listed, allowed choice is ever applied
     var next = P.apply(D.draft, slotId, String(pid));
     if (P.sig(next) === P.sig(D.base)) delete S.plans[t.id];               // back to the recorded lineup: no plan left
-    else S.plans[t.id] = { week: S.model.week, base: P.sig(D.base), draft: next };
+    else S.plans[t.id] = { week: P.planWeek(S), base: P.sig(D.base), draft: next };
     S.planPick = null; S.sheet = null; S.optNote = null; render(true);
   }
   // ---- Trades v1 (Keith 2026-11-26): the classic app's trade flow on the test league. Every write is followed by a read-back from MFL. ----
@@ -1302,7 +1324,8 @@
     else if (act === "retrybox") { ensureBox(el.getAttribute("data-pid"), true); }
     else if (act === "pickweek") {
       var n = parseInt(v, 10), wi0 = U.roster.weekInfo(S);
-      if (isFinite(n) && wi0.cur && n >= 1 && n <= wi0.cur) { var again = n === wi0.sel; S.wk = n === wi0.cur ? null : n; S.sheet = null; render(); ensureIntel(again); }
+      var lastWk = 17;   // the sheet's range (roster.weekChoices); the worker checks the season's real last week before anything is written
+      if (isFinite(n) && wi0.cur && n >= 1 && (n <= wi0.cur || (S.futureOk && n <= lastWk))) { var again = n === wi0.sel; S.wk = n === wi0.cur ? null : n; S.sheet = null; render(); ensureIntel(again); }
     }
     else if (act === "grp") { var g = el.getAttribute("data-g"); S.open[g] = !U.views.isOpen(S, g); render(true); }
     else if (act === "expall") { var keys = groupKeys(), all = keys.every(function (k) { return U.views.isOpen(S, k); }); keys.forEach(function (k) { S.open[k] = !all; }); render(true); }

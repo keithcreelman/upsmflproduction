@@ -171,7 +171,7 @@ test("6. opening and closing a profile keeps the plan; a team switch keeps it an
   // Byes uses the recorded lineup; a past week shows only what MFL recorded, with no planner controls
   S.view = "byes"; t.doesNotMatch(screen(V.app(S)), /data-act="plan"|Plan only/);
   S.view = "lineup"; S.wk = S.model.week - 1; t.doesNotMatch(screen(V.app(S)), /data-act="plan"|Plan only/);
-  t.match(appJs, /if \(!t \|\| !P \|\| !P\.slotById\(slotId\) \|\| S\.view !== "lineup" \|\| S\.wk != null\) return;/, "the planner opens only on the current week's Lineup");
+  t.match(appJs, /if \(!t \|\| !P \|\| !P\.slotById\(slotId\) \|\| S\.view !== "lineup" \|\| \(S\.wk != null && !P\.isFuture\(S\)\)\) return;/, "the planner opens on the current week's Lineup, or a future week a checking worker accepts (Keith 2026-11-28 \"A\"); never a past week");
 });
 
 test("review fix (b8aee0b1): a starter on a bye is never offered for another slot; a bye-week occupant still leaves through a bench player", async () => {
