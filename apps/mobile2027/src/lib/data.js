@@ -43,7 +43,9 @@
   ];
   // F6 (Keith 2026-11-26: "A", then "a": always show MFL's number). The Test target ONLY (config projections: "mfl") may also read MFL's weekly
   // projections export; for every other build the rule above stands (R7, Keith 2026-11-23, decision 5: the stored, kickoff-frozen read only).
-  var MFL_PROJ_TYPES = ["league", "weeklyResults", "playerScores", "players", "nflSchedule", "nflByeWeeks", "projectedScores"];
+  // Every export type the page may read, plus MFL's projections. Derived from RULES (Keith 2026-11-28, League › Schedule: a hand-kept copy of this
+  // list had fallen behind and refused the league schedule in this mode).
+  var MFL_PROJ_TYPES = RULES.filter(function (r) { return r.path === "/api/mfl-export"; })[0].types.concat(["projectedScores"]);
   function rulesFor(cfg) {
     if (!cfg || cfg.projections !== "mfl") return RULES;
     return RULES.map(function (r) { return r.types ? { path: r.path, query: r.query, types: MFL_PROJ_TYPES } : r; });

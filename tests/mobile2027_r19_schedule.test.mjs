@@ -76,4 +76,11 @@ test("app.js: Schedule is a League tab that reads the shared schedule; a game op
   t.match(appJs, /intelRead\(L, "fs", function \(f\) \{ return loader\.loadFantasySchedule\(f\); \}/, "the read Standings shares");
 });
 
+test("the Test target may read the league schedule: its MFL-projections rule list is the full list plus projections (found live 11-28: a hand-kept copy refused it)", () => {
+  const D = require(path.join(SRC, "lib/data.js"));
+  const all = D.RULES.find((r) => r.path === "/api/mfl-export").types, test = D.rulesFor({ projections: "mfl" }).find((r) => r.path === "/api/mfl-export").types;
+  for (const ty of all) t.ok(test.includes(ty), ty + " is readable in the Test target too");
+  t.ok(test.includes("schedule")); t.ok(test.includes("projectedScores")); t.ok(!all.includes("projectedScores"), "projections stay Test-only");
+});
+
 await run("mobile2027_r19_schedule");
