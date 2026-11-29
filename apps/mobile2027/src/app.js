@@ -1006,6 +1006,20 @@
     if (!S.cx.cal || force) intelRead(S.cx, "cal", function (f) { return loader.loadContractCalendar(f); }, !!force);
     if (!S.lgd.tx || force) intelRead(S.lgd, "tx", function (f) { return loader.loadTransactions(f); }, !!force);
   }
+  // Contracts R17b (Keith 2026-11-29 "Yes": Extend first): one extension, the payload from the Front Office mirror, confirmed only from MFL's read-back
+  function cxExtend() {
+    var X = S.cx && S.cx.ext, p = X && S.model && S.model.byId[X.pid];
+    if (!X || X.busy || !p || !U.submit || !S.submitMode || !(S.me && S.me.signedIn && S.me.fid === p.franchiseId)) return;
+    var opt = S.cxUi.extOptions(p)[X.opt], payload = opt ? S.cxUi.extPayload(S, cfg, p, opt) : null;
+    if (!payload) return;
+    X.busy = true; render(true);
+    U.submit.extend(cfg, p.franchiseId, payload).then(function (r) {
+      S.cx.ext = null;
+      S.submit = { state: r.state, okTitle: "Extended", noTitle: "Not extended", title: r.state === "different" ? "Check MFL" : r.state === "unconfirmed" ? "Sent, not confirmed" : "", text: r.state === "refused" ? "His contract is unchanged." : r.text, reason: r.reason || "", key: r.key, fid: p.franchiseId };
+      if (r.state === "confirmed") { S.profile = null; S.penalty = { state: "idle" }; loadCore(); }
+      S.sheet = "result"; render();
+    });
+  }
   // League › Schedule: the league schedule read Standings shares (kept six hours); a failed read is asked again only on Try again
   function ensureSchedule(force) {
     if (!S.sk || S.sample.on || !S.model) return;
@@ -1417,7 +1431,11 @@
     else if (act === "lgretry") { ensureLeague(true); }
     else if (act === "sub") { S.sub = v; render(); ensureIntel(); if (v === "trades" && S.tr) loadTrades(false); if (v === "contracts") ensureCx(false); }
     else if (act === "cxa" && S.cx) { S.cx.a = v || ""; render(); ensureCx(false); }
-    else if (act === "cxretry" && S.cx) { render(); ensureCx(true); }   // Team › Trades (Keith 2026-11-28)
+    else if (act === "cxretry" && S.cx) { render(); ensureCx(true); }
+    else if (act === "cxext" && S.cx && S.submitMode) { S.cx.ext = { pid: v, opt: null, busy: false }; S.sheet = "cxext"; render(); }
+    else if (act === "cxopt" && S.cx && S.cx.ext && !S.cx.ext.busy) { S.cx.ext.opt = parseInt(v, 10); render(true); }
+    else if (act === "cxextno" && S.cx && S.cx.ext && !S.cx.ext.busy) { S.cx.ext = null; S.sheet = null; render(); }
+    else if (act === "cxextgo") cxExtend();   // Team › Trades (Keith 2026-11-28)
     else if (act === "view") { if (v === "lineup" || v === "byes") { S.view = v; S.sheet = null; render(); ensureIntel(); } }
     else if (act === "weeks") { S.sheet = "weeks"; render(); }
     else if (act === "ctf") { S.ct.f = v; render(true); }

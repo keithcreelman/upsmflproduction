@@ -28,6 +28,10 @@
     "front_office_actions.js": {
       "source": "369d828ab95ab8f3434daa1c7403b614ed01e712a15a9bc33c6136a8a460240a",
       "output": "64af0efcbf7113755346fab4c206e16454f05bb466d0b8b289c398a832c70655"
+    },
+    "front_office_extend_submit.js": {
+      "source": "ee956e59cdf42b65b4e5e9a8a6f3ce45eb3b75e635f0567c33b08ddb1f7e6e9c",
+      "output": "7bf33cfc9e5ea7b24d02c6d307b477ef17ecd3c0cd7a6985f0a61f1a6af82aad"
     }
   }
 }

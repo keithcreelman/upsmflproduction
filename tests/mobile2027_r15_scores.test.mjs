@@ -55,7 +55,7 @@ function boot(opts = {}) {
   const players = FX.roster_workbench.teams.flatMap((tm) => tm.players.map((p) => ({ id: p.id, name: p.name, position: p.position, team: p.nfl_team }))).concat(FA);
   const fetchFake = async (url, o) => {
     const u = new URL(url), p = u.pathname, m = (o && o.method) || "GET", b = o && o.body ? JSON.parse(o.body) : null, T = u.searchParams.get("TYPE");
-    calls.push({ url, path: p, method: m, body: b });
+    calls.push({ url, path: p, method: m, body: b, opts: o });
     if (m === "POST") W.posts.push({ path: p, key: o.headers["Idempotency-Key"], body: b });
     if (p === "/api/me") return answer(200, { configured: true, franchise_id: ME, franchise_name: "Blake Bombers" });
     if (p === "/api/waivers/state") return answer(200, { ok: true, write_enabled: true, window: { mode: W.mode, next_bbid_run_label: "Sat Nov 28, 9:00 AM ET", fcfs_closes_label: "" },
@@ -88,8 +88,9 @@ function boot(opts = {}) {
       CLE: { opp: "PIT", isHome: true, kickoff: 1795716000, rushDefRank: 11, passDefRank: 11, status: "scheduled" },
       CIN: { opp: "BAL", isHome: true, kickoff: 1795716000, rushDefRank: 2, passDefRank: 17, status: "scheduled" }, BAL: { opp: "CIN", isHome: false, kickoff: 1795716000, rushDefRank: 28, passDefRank: 26, status: "scheduled" } } });
     if (p === "/api/mfl-export" && T === "projectedScores") return answer(200, { projectedScores: { week: u.searchParams.get("W"), playerScore: [{ id: "90001", score: "13.6" }, { id: "90002", score: "9" }, { id: "90003", score: "" }, { id: "15698", score: "18" }, { id: "16080", score: "16" }, { id: "17051", score: "10" }, { id: "13635", score: "9" }] } });
-    if (p === "/api/mfl-export" && T === "rosters") return answer(200, { rosters: { franchise: { id: ME, player: W.roster.map((id) => ({ id })) } } });
-    if (p === "/roster-workbench") return answer(200, FX.roster_workbench);
+    if (p === "/api/mfl-export" && T === "rosters") return answer(200, { rosters: { franchise: { id: ME, player: W.roster.map((id) => Object.assign({ id }, (W.mflContract || {})[id] || {})) } } });
+    if (p === "/roster-workbench") return answer(200, opts.rw || FX.roster_workbench);
+    if (p === "/commish-contract-update") return answer(W.extHttp || 200, W.extAnswer || { status: "import_ok_log_dispatched", submission_id: "s1", details: {} });
     // Contracts R17a: the contract calendar and MFL's transactions (opts.cx)
     if (p === "/api/league-events") { W.cxReads.push("cal:" + u.searchParams.get("season") + "|" + u.searchParams.get("from") + "|" + u.searchParams.get("kickoffs")); return W.calFail ? answer(503, { ok: false }) : answer(200, W.cal || { ok: true, events: [] }); }
     if (p === "/api/mfl-export" && T === "transactions") { W.cxReads.push("tx"); return answer(200, W.tx || { transactions: { transaction: [] } }); }
@@ -128,6 +129,7 @@ function boot(opts = {}) {
     if (f === "app.js" && opts.cx) {
       vm.runInContext(CX_FIX("contract_windows.js"), ctx, { filename: "shared/contract_windows.js" });
       vm.runInContext(FOA_PURE, ctx, { filename: "shared/front_office_actions.pure.js" });
+      vm.runInContext(BUILD.deriveExtendPure(CX_FIX("front_office_extend_submit.js")).text, ctx, { filename: "shared/front_office_extend.pure.js" });
       for (const g of ["lib/transactions.js", "lib/contracts_hub.js"]) vm.runInContext(read(g), ctx, { filename: g });
     }
     vm.runInContext(f === "shared/live_scoring.pure.js" ? LIVE_PURE : f.startsWith("shared/") ? fs.readFileSync(path.join(HERE, "fixtures/mobile2027", f), "utf8") : read(f), ctx, { filename: f });
@@ -644,7 +646,7 @@ test("Contracts R17a: an unreadable calendar lists nothing (windows can't be con
   t.match(text(a.html()), /Eligible · 3 George Kittle/);
   await a.click({ "data-act": "card", "data-pid": "16896", "data-tab": "contract" }); await tick(30);
   let h = text(a.html());
-  t.match(h, /Open now MYM until [A-Z][a-z]{2} \d{1,2}, 2026 · \d+d left/); t.match(h, /View only in this build/);
+  t.match(h, /Open now MYM until [A-Z][a-z]{2} \d{1,2}, 2026 · \d+d left/); t.match(h, /MYAC, MYM and Restructure: use today’s phone app or Front Office for now\./);
   await a.click({ "data-act": "close" }); await a.click({ "data-act": "card", "data-pid": "14823", "data-tab": "contract" }); await tick(30);
   h = text(a.html());
   t.match(h, /No contract action is open for him now\. \$11,000 Salary/, "Rico Dowdle: his September deadline has passed (no reason line; the extended-by-this-team block only speaks inside an open window)");
@@ -662,6 +664,85 @@ test("Contracts R17a: the build takes the Front Office mirror byte for byte exce
   t.equal(lock.derived["front_office_actions.js"].source, sha(Buffer.from(src, "utf8")), "the source is pinned");
   t.equal(lock.derived["front_office_actions.js"].output, sha(Buffer.from(FOA_PURE, "utf8")), "and so is the derived result");
   t.doesNotMatch(BUILD.stripComments(read("lib/contracts_hub.js")), /fetch|POST|XMLHttpRequest/, "the chips module has no network code");
+});
+
+// ---- Contracts R17b (Keith 2026-11-29 "Yes": Extend first) ----
+// George Kittle's two option rows exactly as the production roster read served them on 2026-11-29 (the worker's live re-pricing).
+const KITTLE_PREVIEWS = [
+  { franchise_id: "0010", player_id: "13299", extension_term: "1YR", loaded_indicator: "NONE", new_contract_status: "Vet-Ext1", new_contract_length: 2, new_TCV: 68000, new_aav_current: 29000, new_aav_future: 39000, preview_contract_info_string: "CL 2|TCV 68K|AAV 29K, 39K|Y1-29K, Y2-39K|Ext: Bomb|GTD: 51K" },
+  { franchise_id: "0010", player_id: "13299", extension_term: "2YR", loaded_indicator: "NONE", new_contract_status: "Vet-Ext2", new_contract_length: 3, new_TCV: 127000, new_aav_current: 29000, new_aav_future: 49000, preview_contract_info_string: "CL 3|TCV 127K|AAV 29K, 49K|Y1-29K, Y2-49K, Y3-49K|Ext: Bomb|GTD: 95.3K" }];
+function rwWithKittle() {
+  const rw = JSON.parse(JSON.stringify(FX.roster_workbench));
+  rw.teams.find((x) => x.franchise_id === "0010").players.find((x) => x.id === "13299").extension_previews = KITTLE_PREVIEWS;
+  return rw;
+}
+async function extOpen(opts = {}) {
+  const a = await cxBoot({ rw: rwWithKittle(), ...opts });
+  await a.click({ "data-act": "card", "data-pid": "13299", "data-tab": "contract" }); await tick(30);
+  return a;
+}
+
+test("Extend R17b: the owner's own final-year player, the worker's options, a before/after review, one write with the Front Office payload, confirmed only from MFL's read-back", async () => {
+  const a = await extOpen();
+  t.match(a.html(), /data-act="cxext" data-v="13299">Extend…</);
+  await a.click({ "data-act": "cxext", "data-v": "13299" });
+  let h = text(a.html());
+  t.match(h, /Extend George Kittle Close Now: Vet-FAA · 1 year left · \$29,000 this season/);
+  t.match(h, /1 more year Vet-Ext1 2026 \$29K · 2027 \$39K Total \$68,000 · Guaranteed \$51K/);
+  t.match(h, /2 more years Vet-Ext2 2026 \$29K · 2027 \$49K · 2028 \$49K Total \$127,000 · Guaranteed \$95\.3K/);
+  t.doesNotMatch(a.html(), /data-act="cxextgo"/, "nothing to send until an option is chosen");
+  await a.click({ "data-act": "cxopt", "data-v": "0" });
+  h = text(a.html());
+  t.match(h, /Contract type Vet-FAA Vet-Ext1 Years left 1 2 2026 salary \$29,000 \$29,000 Contract CL 2\| TCV 58K\| AAV 29K\| Y1-29K, Y2-29K\| GTD: 43\.5K CL 2\|TCV 68K\|AAV 29K, 39K\|Y1-29K, Y2-39K\|Ext: Bomb\|GTD: 51K/);
+  t.match(h, /No change to this season’s cap\. This writes to MFL and can’t be undone from the app\./);
+  t.equal(a.W.posts.length, 0, "the review sends nothing");
+  a.W.mflContract = { "13299": { salary: "29000", contractYear: "2", contractStatus: "Vet-Ext1", contractInfo: "CL 2|TCV 68K|AAV 29K, 39K|Y1-29K, Y2-39K|Ext: Bomb|GTD: 51K" } };
+  await a.click({ "data-act": "cxextgo" }); await tick(40);
+  t.equal(a.W.posts.length, 1);
+  const post = a.W.posts[0], call = a.calls.find((c) => c.path === "/commish-contract-update"), u = new URL(call.url);
+  t.equal(post.path, "/commish-contract-update"); t.match(post.key, /^m27-/);
+  t.equal(u.searchParams.get("MFL_USER_ID"), "owner-token"); t.equal(u.searchParams.get("YEAR"), "2026");
+  const b = post.body;
+  t.deepEqual([b.type, b.submission_kind, b.dry_run, b.commish_override_flag, b.player_id, b.franchise_id], ["MANUAL_CONTRACT_UPDATE", "extension", 0, 0, "13299", "0010"]);
+  t.deepEqual([b.salary, b.contract_year, b.contract_status, b.contract_info], [29000, 2, "Vet-Ext1", "CL 2|TCV 68K|AAV 29K, 39K|Y1-29K, Y2-39K|Ext: Bomb|GTD: 51K"]);
+  t.deepEqual([b.prior_salary, b.prior_contract_year, b.prior_contract_status], [29000, 1, "Vet-FAA"]);
+  t.match(text(a.html()), /Extended Confirmed on MFL\./);
+});
+
+test("Extend R17b: a refusal changes nothing and says why; a read-back that differs says Check MFL; no price, another team, or signed out: no Extend button", async () => {
+  let a = await extOpen();
+  a.W.extAnswer = { status: "validation_fail", submission_id: "", details: { reason: "Extension window closed for this player." } };
+  await a.click({ "data-act": "cxext", "data-v": "13299" }); await a.click({ "data-act": "cxopt", "data-v": "1" }); await a.click({ "data-act": "cxextgo" }); await tick(40);
+  t.match(text(a.html()), /Not extended His contract is unchanged\. Why: Extension window closed for this player\./);
+  a = await extOpen();
+  a.W.mflContract = { "13299": { salary: "29000", contractYear: "1", contractStatus: "Vet-FAA", contractInfo: "CL 2| TCV 58K| AAV 29K| Y1-29K, Y2-29K| GTD: 43.5K" } };
+  await a.click({ "data-act": "cxext", "data-v": "13299" }); await a.click({ "data-act": "cxopt", "data-v": "0" }); await a.click({ "data-act": "cxextgo" }); await tick(40);
+  t.match(text(a.html()), /Check MFL MFL holds a different contract\. MFL’s is shown\./);
+  a = await cxBoot({ rw: rwWithKittle() });
+  await a.click({ "data-act": "card", "data-pid": "16622", "data-tab": "contract" }); await tick(30);
+  t.match(text(a.html()), /No price for him yet, so he can’t be extended here\. Front Office can price him\./, "Ricky Pearsall: eligible, but the roster read has no option rows for him");
+  t.doesNotMatch(a.html(), /data-act="cxext"/);
+  a = await extOpen({ signedOut: true });
+  t.match(text(a.html()), /Only his owner, signed in, can extend him\./); t.doesNotMatch(a.html(), /data-act="cxext"/);
+  t.equal(a.W.posts.length, 0);
+});
+
+test("Extend R17b: the Beta sends the same payload to the production worker without the Idempotency-Key header", async () => {
+  const a = await extOpen({ beta: true });
+  a.W.mflContract = { "13299": { salary: "29000", contractYear: "2", contractStatus: "Vet-Ext1", contractInfo: "CL 2|TCV 68K|AAV 29K, 39K|Y1-29K, Y2-39K|Ext: Bomb|GTD: 51K" } };
+  await a.click({ "data-act": "cxext", "data-v": "13299" }); await a.click({ "data-act": "cxopt", "data-v": "0" }); await a.click({ "data-act": "cxextgo" }); await tick(40);
+  const call = a.calls.find((c) => c.path === "/commish-contract-update");
+  t.ok(call && call.url.startsWith("https://upsmflproduction.keith-creelman.workers.dev/commish-contract-update?L=74598"), "the production worker, the real league");
+  t.equal(call.opts.headers["Idempotency-Key"], undefined); t.equal(call.body.dry_run, 0);
+});
+
+test("Extend R17b: the build takes the phone app's Extend file minus exactly its network code", () => {
+  const src = CX_FIX("front_office_extend_submit.js"), r = BUILD.deriveExtendPure(src);
+  t.ok(r.ok, r.why);
+  t.doesNotMatch(BUILD.stripComments(r.text), /fetch|postJson|postForm|submitExtension|loadOptionsForPlayer/);
+  t.ok(r.text.includes("function buildExtensionPayload") && r.text.includes("function applyExtensionOptionReshape") && r.text.includes("[^ -~]"));
+  t.equal(BUILD.scanWriteCode("shared/front_office_extend.pure.js", r.text).length, 0);
+  t.equal(BUILD.deriveExtendPure(src.replace("  function submitExtension(args) {", "  function submitIt(args) {")).ok, false, "a moved anchor refuses the build");
 });
 
 await run("mobile2027_r15_scores");

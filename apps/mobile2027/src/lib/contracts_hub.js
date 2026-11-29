@@ -213,7 +213,62 @@
     return '<div class="card cxp"><b>Open now</b>' + open.map(function (o) {
       var dl = o[0] === "restructure" ? null : deadlineFor(S, row, fid, o[0]);
       return '<div class="cxo"><span>' + esc(o[1]) + "</span><span>" + (dl && dl.date ? "until " + esc(fmtDate(dl.date)) + (dl.daysUntil != null ? " · " + esc(daysText(dl.daysUntil)) : "") : "") + "</span></div>";
-    }).join("") + '<div class="ex">View only in this build: submit with today’s phone app or Front Office.</div></div>';
+    }).join("") + extButton(S, p, ext.ok) + (open.some(function (o) { return o[0] !== "extend"; }) ? '<div class="ex">MYAC, MYM and Restructure: use today’s phone app or Front Office for now.</div>' : "") + "</div>";
   }
-  return { fresh: fresh, ACTIONS: ACTIONS, chipRow: chipRow, actionBody: actionBody, profileLine: profileLine, inputs: inputs, ladderFrom: ladderFrom, eligible: eligible, deadlineFor: deadlineFor, install: install, rowOf: rowOf, fmtDate: fmtDate, TAG_NOTE: TAG_NOTE };
+
+  // ---- Extend (R17b, Keith 2026-11-29 "Yes"): the worker's options for him, reshaped by the Front Office mirror (shared/front_office_extend.pure.js:
+  // normalizeExtensionPreviewRows, then applyExtensionOptionReshape against his live contract, exactly as today's phone app does), a before/after
+  // review, then one write. Only the signed-in owner's own player. A player with no option rows gets no price: never one made up here.
+  function EXT() { return root.UPS_FRONT_OFFICE_EXT || null; }
+  function extOptions(p) {
+    var E = EXT(); if (!E || !p) return [];
+    return (E.applyExtensionOptionReshape(E.normalizeExtensionPreviewRows(p.extPreviews || []), rowOf(p)) || []).filter(Boolean);
+  }
+  function mine(S, p) { return !!(S.me && S.me.signedIn && p && S.me.fid === p.franchiseId); }
+  function extButton(S, p, open) {
+    if (!open) return "";
+    if (!mine(S, p)) return '<div class="ex">Only his owner, signed in, can extend him.</div>';
+    if (!extOptions(p).length) return '<div class="ex">No price for him yet, so he can’t be extended here. Front Office can price him.</div>';
+    return '<button class="btn pri blk" data-act="cxext" data-v="' + esc(p.id) + '">Extend…</button>';
+  }
+  // the salary by year an option writes, read from its own contract text (display only; the payload sends the text itself)
+  function yearsOf(info) {
+    var out = [], re = /Y(\d+)\s*-\s*([0-9]+(?:\.[0-9]+)?)K?/gi, m;
+    while ((m = re.exec(s(info)))) out.push({ y: int(m[1]), k: Number(m[2]) });
+    return out;
+  }
+  function kText(n) { return n == null || !isFinite(n) ? "—" : "$" + (Math.round(n * 10) / 10).toString().replace(/\.0$/, "") + "K"; }
+  function gtdOf(info) { var m = /GTD:\s*([0-9]+(?:\.[0-9]+)?)K?/i.exec(s(info)); return m ? Number(m[1]) : null; }
+  function extSheet(S) {
+    var X = S.cx && S.cx.ext, p = X && S.model && S.model.byId[X.pid];
+    var head = '<div class="layer"><div class="scrim" data-act="cxextno"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="Extend a contract" tabindex="-1"><div class="grab"></div>';
+    if (!p || !mine(S, p)) return head + '<div class="top"><h3>Extend</h3><button class="btn" data-act="cxextno">Close</button></div><div class="ex">Only his owner, signed in, can extend him.</div></div></div>';
+    var season = S.model.season, opts = extOptions(p), pick = X.opt != null ? opts[X.opt] : null;
+    var out = head + '<div class="top"><h3>Extend ' + esc(p.name) + '</h3><button class="btn" data-act="cxextno">Close</button></div>' +
+      '<div class="ex">Now: ' + esc(s(p.type) || "Contract") + " · " + (p.years || 0) + (p.years === 1 ? " year left" : " years left") + " · " + esc(F.money(p.salary)) + " this season</div>";
+    if (!opts.length) return out + '<div class="card"><b>No price for him yet.</b><div class="ex">Front Office can price him.</div></div></div></div>';
+    out += '<div class="lbl">Choose</div><div class="cxopts" role="group" aria-label="Extension length">' + opts.map(function (o, i) {
+      var ys = yearsOf(o.contractInfo).map(function (x) { return (season + x.y - 1) + " " + kText(x.k); }).join(" · ");
+      return '<button class="cxopt" data-act="cxopt" data-v="' + i + '" aria-pressed="' + (X.opt === i) + '"><b>' + (o.yearsToAdd === 2 ? "2 more years" : "1 more year") + "</b> " + esc(o.contractStatus) +
+        "<span>" + esc(ys) + "</span><span>Total " + esc(F.money(o.tcv)) + (gtdOf(o.contractInfo) != null ? " · Guaranteed " + esc(kText(gtdOf(o.contractInfo))) : "") + "</span></button>";
+    }).join("") + "</div>";
+    if (!pick) return out + "</div></div>";
+    var diff = (Number(pick.salaryToSend) || 0) - (Number(p.salary) || 0);
+    var rows = [["Contract type", s(p.type) || "—", pick.contractStatus], ["Years left", String(p.years || 0), String(pick.contractLength)],
+      [season + " salary", F.money(p.salary), F.money(pick.salaryToSend)], ["Contract", s(p.special) || "—", pick.contractInfo]];
+    out += '<div class="lbl">Before and after</div><div class="cxba" role="table" aria-label="Before and after">' +
+      '<div role="row" class="cxbh"><span role="columnheader"></span><span role="columnheader">Now</span><span role="columnheader">After</span></div>' +
+      rows.map(function (r) { return '<div role="row"><span role="rowheader">' + esc(r[0]) + '</span><span role="cell">' + esc(r[1]) + '</span><span role="cell"><b>' + esc(r[2]) + "</b></span></div>"; }).join("") + "</div>" +
+      '<div class="ex">' + (diff === 0 ? "No change to this season’s cap." : "This season’s cap changes by " + esc(F.money(diff)) + ".") + " This writes to MFL and can’t be undone from the app.</div>" +
+      '<button class="btn pri blk" data-act="cxextgo"' + (X.busy ? " disabled" : "") + ">" + (X.busy ? "Sending…" : "Extend " + esc(p.name)) + "</button></div></div>";
+    return out;
+  }
+  // the payload, built by the Front Office mirror (never here); dry_run 0, no commissioner override
+  function extPayload(S, cfg, p, option) {
+    var E = EXT(); if (!E || !option) return null;
+    var t = S.model.teams.filter(function (x) { return x.id === p.franchiseId; })[0];
+    return E.buildExtensionPayload({ leagueId: cfg.leagueId, year: cfg.season, option: option, rosterRow: rowOf(p), pid: p.id, playerName: p.rawName,
+      fid: p.franchiseId, franchiseName: t ? t.name : "", position: p.rawPos, dryRun: false, commishOverride: false });
+  }
+  return { extOptions: extOptions, extSheet: extSheet, extPayload: extPayload, fresh: fresh, ACTIONS: ACTIONS, chipRow: chipRow, actionBody: actionBody, profileLine: profileLine, inputs: inputs, ladderFrom: ladderFrom, eligible: eligible, deadlineFor: deadlineFor, install: install, rowOf: rowOf, fmtDate: fmtDate, TAG_NOTE: TAG_NOTE };
 });

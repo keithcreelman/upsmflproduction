@@ -174,10 +174,36 @@ export function deriveCommentQuotes(text) {
   if (stripComments(out) !== stripComments(text)) return { ok: false, why: "a backtick is in code, not only in comments" };
   return { ok: true, text: out };
 }
+// Contracts R17b (Keith 2026-11-29 "Yes": Extend first). The current phone app's Extend file (site/m/front_office_extend_submit.js, the verbatim
+// mirror of the Front Office's option reshape and submit payload) mixes those pure pieces with its own network code. The derived copy cuts out
+// exactly the network spans (its POST helpers, submitExtension, and loadOptionsForPlayer, which reads a site file the page can't reach; 2.0 takes
+// the same option rows from the roster read) and their two export entries, and writes one regex class without escapes ([^\x20-\x7E] -> [^ -~],
+// the same characters) because the Preview scan refuses escaped letters. Nothing else changes; every anchor must be found exactly once.
+const EXT_CUTS = [
+  ["  // \u2500\u2500 HTTP submit helpers (same pattern as Tag)", "  // Build the extension submit payload"],
+  ["  function submitExtension(args) {", "  // \u2500\u2500 2-year LOADED (FL/BL) extension"]];
+export function deriveExtendPure(text) {
+  let out = text;
+  for (const [a, b] of EXT_CUTS) {
+    const i = findOnce(out, a), j = findOnce(out, b);
+    if (i < 0 || j < 0 || j < i) return { ok: false, why: "a network span's anchors were not found exactly once, in order" };
+    out = out.slice(0, i) + out.slice(j);
+  }
+  for (const e of ["    loadOptionsForPlayer: loadOptionsForPlayer,\n", "    submitExtension: submitExtension,\n"]) {
+    if (findOnce(out, e) < 0) return { ok: false, why: "an export entry was not found exactly once" };
+    out = out.split(e).join("");
+  }
+  const cls = "[^\\x20-\\x7E]";
+  if (findOnce(out, cls) < 0) return { ok: false, why: "the printable-character class was not found exactly once" };
+  out = out.split(cls).join("[^ -~]");
+  if (/(?:^|[^A-Za-z0-9_$])fetch\b/.test(stripComments(out))) return { ok: false, why: "network code is left" };
+  return { ok: true, text: out };
+}
 export const DERIVED = [{ name: "injury_status.js", out: "injury_status.pure.js", derive: deriveInjuryPure }, { name: "live_scoring.js", out: "live_scoring.pure.js", derive: deriveLivePure },
   { name: "seeding.js", dir: "worker/src", out: "seeding.pure.js", derive: deriveEsmGlobal("UPSSeeding", ["SEED_STEPS", "LADDERS", "playoffLadders", "HAWK_TUAH_STEPS", "playoffField", "legacyStandingsTiebreak", "modernField"]) },
   { name: "standings_truth.js", dir: "worker/src", out: "standings_truth.pure.js", derive: deriveEsmGlobal("UPSStandingsTruth", ["playoffFlag", "regularSeasonTotals", "divisionOrder", "seedCurrentSeason"]) },
-  { name: "front_office_actions.js", dir: "site/m", out: "front_office_actions.pure.js", derive: deriveCommentQuotes }];
+  { name: "front_office_actions.js", dir: "site/m", out: "front_office_actions.pure.js", derive: deriveCommentQuotes },
+  { name: "front_office_extend_submit.js", dir: "site/m", out: "front_office_extend.pure.js", derive: deriveExtendPure }];
 // Where a derived copy's source lives: worker/src for the Worker's modules, else the shared folder (tests pass a fixture copy of site/shared).
 export const derivedSrc = (d, sharedDir = SHARED_DIR) => d.dir ? path.join(REPO, d.dir, d.name) : path.join(sharedDir, d.name);
 export const derivedLabel = (d) => (d.dir || "site/shared") + "/" + d.name;
@@ -287,7 +313,8 @@ export const SUBMIT_ROUTES = ["/api/submit-lineup", "/roster-workbench/action", 
   "/api/trades/proposals", "/api/trades/proposals/action", "/api/trades/compliance-preview", "/api/franchise-assets", "/api/league-events",   // Trades v1 (Keith 2026-11-26)
   "/api/trades/3way", "/api/trades/3way/cancel", "/api/trades/3way/recheck", "/api/trades/3way/respond",   // Trades v2: the classic app's 3-team routes
   "/api/waivers/state", "/api/waivers/availability", "/api/waivers/pending", "/api/hot-cold", "/api/waivers/bbid-plan", "/api/waivers/fcfs",   // Market R14 (Keith 2026-11-28)
-  "/api/mfl-detailed"];   // Scores R15 (Keith 2026-11-28: "see the details when you click on the score"): MFL's Detailed Results lines for one player and week
+  "/api/mfl-detailed",
+  "/commish-contract-update"];   // Contracts R17b (Keith 2026-11-29 "Yes": Extend first): the classic app's contract write (site/m/front_office_extend_submit.js)   // Scores R15 (Keith 2026-11-28: "see the details when you click on the score"): MFL's Detailed Results lines for one player and week
 export function scanSubmit(name, text) {
   const hits = [], code = stripComments(text);
   const relaxed = new Set(["a write verb as a string", "a request method other than a literal GET"]);

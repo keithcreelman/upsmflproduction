@@ -239,7 +239,7 @@ test("the source holds no write verb, credential name or second transport; fetch
 test("the model keeps an allowlist of fields, flips names, groups IDP positions and reads the submitted lineup", () => {
   const m = model();
   t.equal(m.teams.length, 12); t.equal(m.week, 11); t.deepEqual(m.limits, { roster: 30, ir: 15, taxi: 10, starters: 18 });
-  const allowed = ["id", "rawName", "name", "rawPos", "pos", "nflTeam", "salary", "salaryUnresolved", "years", "type", "special", "aav", "acquisition", "status", "bye", "espnId", "points", "order", "franchiseId", "franchiseName", "starter", "taxi"].sort();
+  const allowed = ["id", "rawName", "name", "rawPos", "pos", "nflTeam", "salary", "salaryUnresolved", "years", "type", "special", "aav", "acquisition", "extPreviews", "status", "bye", "espnId", "points", "order", "franchiseId", "franchiseName", "starter", "taxi"].sort();   // extPreviews: R17b, the worker's extension options
   Object.values(m.byId).forEach((p) => t.deepEqual(Object.keys(p).sort(), allowed, "no extra fields on " + p.name));
   const sn = findPlayer((p) => /Smith-Njigba/.test(p.name));
   t.equal(m.byId[sn.id].name, "Jaxon Smith-Njigba");
