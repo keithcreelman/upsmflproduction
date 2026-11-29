@@ -1010,7 +1010,8 @@
   function cxExtend() {
     var X = S.cx && S.cx.ext, p = X && S.model && S.model.byId[X.pid];
     if (!X || X.busy || !p || !U.submit || !S.submitMode || !(S.me && S.me.signedIn && S.me.fid === p.franchiseId)) return;
-    var opt = S.cxUi.extOptions(p)[X.opt], payload = opt ? S.cxUi.extPayload(S, cfg, p, opt) : null;
+    var LD = X.opt === "L" ? (S.cxUi.loadedCap(S, p).ok ? S.cxUi.loaded(S, p, X.y2) : null) : null;
+    var opt = X.opt === "L" ? (LD && !LD.err ? LD.option : null) : S.cxUi.extOptions(p)[X.opt], payload = opt ? S.cxUi.extPayload(S, cfg, p, opt) : null;
     if (!payload) return;
     X.busy = true; render(true);
     U.submit.extend(cfg, p.franchiseId, payload).then(function (r) {
@@ -1433,7 +1434,11 @@
     else if (act === "cxa" && S.cx) { S.cx.a = v || ""; render(); ensureCx(false); }
     else if (act === "cxretry" && S.cx) { render(); ensureCx(true); }
     else if (act === "cxext" && S.cx && S.submitMode) { S.cx.ext = { pid: v, opt: null, busy: false }; S.sheet = "cxext"; render(); }
-    else if (act === "cxopt" && S.cx && S.cx.ext && !S.cx.ext.busy) { S.cx.ext.opt = parseInt(v, 10); render(true); }
+    else if (act === "cxopt" && S.cx && S.cx.ext && !S.cx.ext.busy) { S.cx.ext.opt = v === "L" ? "L" : parseInt(v, 10); S.cx.ext.y2 = null; render(true); }
+    else if (act === "cxy2" && S.cx && S.cx.ext && S.cx.ext.opt === "L" && !S.cx.ext.busy) {
+      var lp = S.model.byId[S.cx.ext.pid], L = lp && S.cxUi.loaded(S, lp, S.cx.ext.y2);
+      if (L) { S.cx.ext.y2 = Math.max(L.c.minExtYear, Math.min(L.c.extensionTotal - L.c.minExtYear, L.y2 + (parseInt(v, 10) || 0))); render(true); }
+    }
     else if (act === "cxextno" && S.cx && S.cx.ext && !S.cx.ext.busy) { S.cx.ext = null; S.sheet = null; render(); }
     else if (act === "cxextgo") cxExtend();   // Team › Trades (Keith 2026-11-28)
     else if (act === "view") { if (v === "lineup" || v === "byes") { S.view = v; S.sheet = null; render(); ensureIntel(); } }

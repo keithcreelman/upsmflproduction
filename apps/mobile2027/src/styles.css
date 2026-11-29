@@ -1062,3 +1062,6 @@ a.rsh:after{content:" ↗";color:var(--mu);font-weight:400}
 .cxba>div{display:grid;grid-template-columns:minmax(72px,0.8fr) minmax(0,1fr) minmax(0,1fr);gap:8px;padding:8px 0;border-bottom:1px solid var(--bd);font-size:13px}
 .cxba span{min-width:0;overflow-wrap:anywhere}
 .cxbh{color:var(--mu);font-weight:700}
+.cxsteps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:6px 0}
+.cxstep{min-height:44px;padding:0 4px}
+.cxerr{color:var(--cr);font-weight:700}

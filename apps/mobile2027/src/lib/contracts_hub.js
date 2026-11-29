@@ -239,6 +239,38 @@
   }
   function kText(n) { return n == null || !isFinite(n) ? "—" : "$" + (Math.round(n * 10) / 10).toString().replace(/\.0$/, "") + "K"; }
   function gtdOf(info) { var m = /GTD:\s*([0-9]+(?:\.[0-9]+)?)K?/i.exec(s(info)); return m ? Number(m[1]) : null; }
+  // ---- the LOADED 2-year extension (Keith 2026-11-29: "I should be able to Load the 2 yr extension"; canon §C4: Ext2 may be FL or BL, each
+  // extension year at least 20% of the extension total, counts toward the 5-loaded cap). The rules are the Front Office mirror's own
+  // (loadedExtensionConstraints / buildLoadedExtensionOption / validateLoadedExtensionYears) over the flat 2-year option's escalated AAV, and the
+  // cap is the phone app's loadedContractCount over the shared classifier, failing closed when the count can't be trusted.
+  // ONE deliberate difference from today's apps: their loaded contract text drops the "Ext:" history segment that the flat options carry (desktop
+  // and phone build it without one, and the worker only reads Ext: from the text it is sent), so the extending team is lost and the
+  // can't-extend-twice rule can't see it. Here the Ext: segment of the worker's own 2-year option for him is carried onto the loaded text. Keith's
+  // ruling on this is asked on #1546 before any loaded write.
+  function MYAC() { return root.UPS_M_FO_MYAC || null; }
+  function twoYearFlat(opts) { return opts.filter(function (o) { return o.yearsToAdd === 2 && o.loadedIndicator === "NONE"; })[0] || null; }
+  function loadedCap(S, p) {
+    var M = MYAC(), t = S.model.teams.filter(function (x) { return x.id === p.franchiseId; })[0];
+    if (!M || !t) return { ok: false, why: "Your loaded-contract count can’t be checked." };
+    var c = M.loadedContractCount(t.players.map(rowOf));
+    if (c.unavailable) return { ok: false, why: "Your loaded-contract count can’t be verified right now." };
+    if (c.count >= M.LOADED_MAX) return { ok: false, why: "At the " + M.LOADED_MAX + "-loaded-contract cap: trade or cut a loaded player first." };
+    return { ok: true, count: c.count, max: M.LOADED_MAX };
+  }
+  function loaded(S, p, y2) {
+    var E = EXT(), two = twoYearFlat(extOptions(p));
+    if (!E || !two || !(Number(two.futureAav) >= 1000)) return null;
+    var c = E.loadedExtensionConstraints(rowOf(p), two.futureAav);
+    var y = y2 == null ? c.futureAav : y2, o = E.buildLoadedExtensionOption(c, y);
+    var err = E.validateLoadedExtensionYears(o.yrs[1], o.yrs[2], c.minExtYear);
+    var ext = /(?:^|\|)\s*(Ext:\s*[^|]*)/i.exec(s(two.contractInfo));
+    if (ext) o.contractInfo += "|" + ext[1].trim();
+    return { c: c, y2: o.yrs[1], option: o, err: err };
+  }
+  function stepBtn(d, L) {
+    var nv = L.y2 + d, off = nv < L.c.minExtYear || nv > L.c.extensionTotal - L.c.minExtYear;
+    return '<button class="btn cxstep" data-act="cxy2" data-v="' + d + '"' + (off ? " disabled" : "") + ' aria-label="' + (d > 0 ? "Add " : "Take off ") + F.money(Math.abs(d)) + '">' + (d > 0 ? "+" : "−") + kText(Math.abs(d) / 1000) + "</button>";
+  }
   function extSheet(S) {
     var X = S.cx && S.cx.ext, p = X && S.model && S.model.byId[X.pid];
     var head = '<div class="layer"><div class="scrim" data-act="cxextno"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="Extend a contract" tabindex="-1"><div class="grab"></div>';
@@ -251,7 +283,21 @@
       var ys = yearsOf(o.contractInfo).map(function (x) { return (season + x.y - 1) + " " + kText(x.k); }).join(" · ");
       return '<button class="cxopt" data-act="cxopt" data-v="' + i + '" aria-pressed="' + (X.opt === i) + '"><b>' + (o.yearsToAdd === 2 ? "2 more years" : "1 more year") + "</b> " + esc(o.contractStatus) +
         "<span>" + esc(ys) + "</span><span>Total " + esc(F.money(o.tcv)) + (gtdOf(o.contractInfo) != null ? " · Guaranteed " + esc(kText(gtdOf(o.contractInfo))) : "") + "</span></button>";
-    }).join("") + "</div>";
+    }).join("") + (twoYearFlat(opts) ? '<button class="cxopt" data-act="cxopt" data-v="L" aria-pressed="' + (X.opt === "L") + '"><b>2 more years, loaded</b> Vet-Ext2-FL or -BL<span>You set ' + (season + 1) + "; " + (season + 2) + " fills in. Same total as 2 more years.</span></button>" : "") + "</div>";
+    if (X.opt === "L") {
+      var cap = loadedCap(S, p), L = cap.ok ? loaded(S, p, X.y2) : null;
+      if (!cap.ok) return out + '<div class="card"><b>Can’t load this extension.</b><div class="ex">' + esc(cap.why) + "</div></div></div></div>";
+      if (!L) return out + '<div class="card"><b>No 2-year price for him, so it can’t be loaded.</b></div></div></div>';
+      out += '<div class="lbl">Set the years</div><div class="card cxld">' +
+        '<div class="cxo"><span>' + season + " (stays)</span><span>" + esc(F.money(L.option.yrs[0])) + "</span></div>" +
+        '<div class="cxo"><span><b>' + (season + 1) + "</b></span><span><b>" + esc(F.money(L.option.yrs[1])) + "</b></span></div>" +
+        '<div class="cxsteps">' + stepBtn(-5000, L) + stepBtn(-1000, L) + stepBtn(1000, L) + stepBtn(5000, L) + "</div>" +
+        '<div class="cxo"><span>' + (season + 2) + " (fills in)</span><span>" + esc(F.money(L.option.yrs[2])) + "</span></div>" +
+        '<div class="ex">Each extension year at least ' + esc(F.money(L.c.minExtYear)) + " (20% of " + esc(F.money(L.c.extensionTotal)) + "). Loaded contracts on your team: " + cap.count + " of " + cap.max + ".</div>" +
+        (L.err ? '<div class="ex cxerr">' + esc(L.err) + "</div>" : "") + "</div>";
+      if (L.err) return out + "</div></div>";
+      pick = { contractStatus: L.option.contractStatus, contractLength: L.option.contractLength, salaryToSend: L.option.salaryToSend, contractInfo: L.option.contractInfo };
+    }
     if (!pick) return out + "</div></div>";
     var diff = (Number(pick.salaryToSend) || 0) - (Number(p.salary) || 0);
     var rows = [["Contract type", s(p.type) || "—", pick.contractStatus], ["Years left", String(p.years || 0), String(pick.contractLength)],
@@ -270,5 +316,5 @@
     return E.buildExtensionPayload({ leagueId: cfg.leagueId, year: cfg.season, option: option, rosterRow: rowOf(p), pid: p.id, playerName: p.rawName,
       fid: p.franchiseId, franchiseName: t ? t.name : "", position: p.rawPos, dryRun: false, commishOverride: false });
   }
-  return { extOptions: extOptions, extSheet: extSheet, extPayload: extPayload, fresh: fresh, ACTIONS: ACTIONS, chipRow: chipRow, actionBody: actionBody, profileLine: profileLine, inputs: inputs, ladderFrom: ladderFrom, eligible: eligible, deadlineFor: deadlineFor, install: install, rowOf: rowOf, fmtDate: fmtDate, TAG_NOTE: TAG_NOTE };
+  return { loaded: loaded, loadedCap: loadedCap, extOptions: extOptions, extSheet: extSheet, extPayload: extPayload, fresh: fresh, ACTIONS: ACTIONS, chipRow: chipRow, actionBody: actionBody, profileLine: profileLine, inputs: inputs, ladderFrom: ladderFrom, eligible: eligible, deadlineFor: deadlineFor, install: install, rowOf: rowOf, fmtDate: fmtDate, TAG_NOTE: TAG_NOTE };
 });

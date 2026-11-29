@@ -130,6 +130,8 @@ function boot(opts = {}) {
       vm.runInContext(CX_FIX("contract_windows.js"), ctx, { filename: "shared/contract_windows.js" });
       vm.runInContext(FOA_PURE, ctx, { filename: "shared/front_office_actions.pure.js" });
       vm.runInContext(BUILD.deriveExtendPure(CX_FIX("front_office_extend_submit.js")).text, ctx, { filename: "shared/front_office_extend.pure.js" });
+      vm.runInContext(CX_FIX("loaded_contract_classification.js"), ctx, { filename: "shared/loaded_contract_classification.js" });
+      vm.runInContext(BUILD.deriveMyacPure(CX_FIX("front_office_myac_submit.js")).text, ctx, { filename: "shared/front_office_myac.pure.js" });
       for (const g of ["lib/transactions.js", "lib/contracts_hub.js"]) vm.runInContext(read(g), ctx, { filename: g });
     }
     vm.runInContext(f === "shared/live_scoring.pure.js" ? LIVE_PURE : f.startsWith("shared/") ? fs.readFileSync(path.join(HERE, "fixtures/mobile2027", f), "utf8") : read(f), ctx, { filename: f });
@@ -734,6 +736,38 @@ test("Extend R17b: the Beta sends the same payload to the production worker with
   const call = a.calls.find((c) => c.path === "/commish-contract-update");
   t.ok(call && call.url.startsWith("https://upsmflproduction.keith-creelman.workers.dev/commish-contract-update?L=74598"), "the production worker, the real league");
   t.equal(call.opts.headers["Idempotency-Key"], undefined); t.equal(call.body.dry_run, 0);
+});
+
+test("Extend R17b, loaded 2 years (Keith 2026-11-29 \"I should be able to Load the 2 yr extension\"): set 2027 with steps, 2028 fills in, FL/BL from the shape, 20% floor, loaded cap, Ext: history kept", async () => {
+  const a = await extOpen();
+  await a.click({ "data-act": "cxext", "data-v": "13299" });
+  t.match(text(a.html()), /2 more years, loaded Vet-Ext2-FL or -BL You set 2027; 2028 fills in\. Same total as 2 more years\./);
+  await a.click({ "data-act": "cxopt", "data-v": "L" });
+  let h = text(a.html());
+  t.match(h, /Set the years 2026 \(stays\) \$29,000 2027 \$49,000 −\$5K −\$1K \+\$1K \+\$5K 2028 \(fills in\) \$49,000/);
+  t.match(h, /Each extension year at least \$20,000 \(20% of \$98,000\)\. Loaded contracts on your team: \d of 5\./);
+  await a.click({ "data-act": "cxy2", "data-v": "5000" }); await a.click({ "data-act": "cxy2", "data-v": "1000" });
+  h = text(a.html());
+  t.match(h, /2027 \$55,000/); t.match(h, /2028 \(fills in\) \$43,000/);
+  t.match(h, /Contract type Vet-FAA Vet-Ext2-FL Years left 1 3 2026 salary \$29,000 \$29,000 Contract .* CL 3\|TCV 127K\|AAV 29K, 49K\|Y1-29K, Y2-55K, Y3-43K\|GTD: 95\.3K\|Ext: Bomb/);
+  for (let i = 0; i < 12; i++) await a.click({ "data-act": "cxy2", "data-v": "-5000" });
+  h = text(a.html());
+  t.match(h, /2027 \$20,000/, "never below the 20% floor"); t.match(h, /Vet-Ext2-BL/); t.match(a.html(), /data-act="cxy2" data-v="-1000" disabled/);
+  a.W.mflContract = { "13299": { salary: "29000", contractYear: "3", contractStatus: "Vet-Ext2-BL", contractInfo: "CL 3|TCV 127K|AAV 29K, 49K|Y1-29K, Y2-20K, Y3-78K|GTD: 95.3K|Ext: Bomb" } };
+  await a.click({ "data-act": "cxextgo" }); await tick(40);
+  const b = a.W.posts[0].body;
+  t.deepEqual([b.contract_status, b.contract_year, b.salary, b.contract_info, b.dry_run], ["Vet-Ext2-BL", 3, 29000, "CL 3|TCV 127K|AAV 29K, 49K|Y1-29K, Y2-20K, Y3-78K|GTD: 95.3K|Ext: Bomb", 0]);
+  t.match(text(a.html()), /Extended Confirmed on MFL\./);
+});
+
+test("Extend R17b, loaded: at the 5-loaded cap the loaded choice is refused (and an unreadable count refuses too)", async () => {
+  const rw = rwWithKittle(), tm = rw.teams.find((x) => x.franchise_id === "0010");
+  tm.players.filter((x) => !/-(FL|BL)$/.test(x.type) && x.status === "ROSTER").slice(0, 3).forEach((x) => { x.type = "Vet-FAA-BL"; x.special = "CL 2|TCV 8K|AAV 4K|Y1-2K, Y2-6K|GTD: 6K"; x.years = 2; });
+  const a = await cxBoot({ rw });
+  await a.click({ "data-act": "card", "data-pid": "13299", "data-tab": "contract" }); await tick(30);
+  await a.click({ "data-act": "cxext", "data-v": "13299" }); await a.click({ "data-act": "cxopt", "data-v": "L" });
+  t.match(text(a.html()), /Can’t load this extension\. (At the 5-loaded-contract cap: trade or cut a loaded player first\.|Your loaded-contract count can’t be verified right now\.)/);
+  t.doesNotMatch(a.html(), /data-act="cxextgo"/); t.equal(a.W.posts.length, 0);
 });
 
 test("Extend R17b: the build takes the phone app's Extend file minus exactly its network code", () => {
