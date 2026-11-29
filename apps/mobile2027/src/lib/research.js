@@ -14,7 +14,7 @@
   var esc = F.esc;
   function arr(x) { return Array.isArray(x) ? x : []; }
   function btn(a, cls, attrs, label) { return '<button class="' + cls + '" data-act="' + a + '"' + attrs + ">" + label + "</button>"; }
-  function fresh() { return { news: {}, rep: {}, src: "all", nmore: false, depth: {}, nf: "all", nteam: "", dview: "pos", dpos: "QB", dteam: "", dside: "offense" }; }
+  function fresh() { return { news: {}, rep: {}, nsrc: "all", nmore: false, depth: {}, nf: "all", nteam: "", dview: "pos", dpos: "QB", dteam: "", dside: "offense" }; }
   var TEAMS = ["ARI", "ATL", "BAL", "BUF", "CAR", "CHI", "CIN", "CLE", "DAL", "DEN", "DET", "GB", "HOU", "IND", "JAX", "KC", "LAC", "LAR", "LV", "MIA", "MIN", "NE", "NO", "NYG", "NYJ", "PHI", "PIT", "SEA", "SF", "TB", "TEN", "WAS"];
 
   function ago(iso) {
@@ -82,7 +82,7 @@
     return arr(r.data.missing).length ? '<div class="ex">No answer from ' + esc(r.data.missing.join(", ")) + ".</div>" : "";
   }
   function newsBody(S, M) {
-    var X = S.rs, src = X.src || "all", es = rec(S, "news", X.nteam || "all"), so = rec(S, "rep", "social"), tm = rec(S, "rep", "teams");
+    var X = S.rs, src = X.nsrc || "all", es = rec(S, "news", X.nteam || "all"), so = rec(S, "rep", "social"), tm = rec(S, "rep", "teams");
     var chips = '<div class="txf" role="group" aria-label="Show">' + NF.map(function (f) { return btn("rsnf", "chipb", ' data-v="' + f[0] + '" aria-pressed="' + (X.nf === f[0]) + '"', f[1]); }).join("") + "</div>";
     var srcs = '<div class="txf" role="group" aria-label="Source">' + SRC.map(function (f) { return btn("rsnsrc", "chipb", ' data-v="' + f[0] + '" aria-pressed="' + (src === f[0]) + '"', f[1]); }).join("") + "</div>";
     var pick = '<label class="mkh" for="rsnteam">NFL team</label><select id="rsnteam" class="mksel" data-act="rsnteam"><option value="">All teams</option>' + TEAMS.map(function (c) { return '<option value="' + c + '"' + (X.nteam === c ? " selected" : "") + ">" + c + "</option>"; }).join("") + "</select>";

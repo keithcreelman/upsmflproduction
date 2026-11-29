@@ -1049,7 +1049,7 @@
   function rsHandle(act, v) {
     var X = S.rs;
     if (act === "rsnf") { X.nf = v || "all"; X.nmore = false; render(true); }
-    else if (act === "rsnsrc") { X.src = v || "all"; X.nmore = false; render(true); }
+    else if (act === "rsnsrc") { X.nsrc = v || "all"; X.nmore = false; render(true); }
     else if (act === "rsnmore") { X.nmore = true; render(true); }
     else if (act === "rsnteam") { X.nteam = v || ""; render(true); rsNews(false); }
     else if (act === "rsnretry") { if (S.profile) rsProfile(true); else rsNews(true); }
