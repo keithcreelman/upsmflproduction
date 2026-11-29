@@ -34,7 +34,7 @@ test("normalize: what the app shows, away first, WSH as WAS, live-only situation
   t.deepEqual(live.situation, { downDistance: "3rd & 4 at ARI 35", redZone: false }); t.equal(live.detail, "4:12 - 3rd"); t.equal(live.network, "FOX", "one network once");
   t.equal(live.teams[1].logo, "", "a logo from anywhere but ESPN's image host is dropped");
   t.equal(fin.situation, null, "no situation once the game is over"); t.equal(fin.completed, true); t.equal(fin.teams[0].possession, false);
-  t.deepEqual(fin.leaders, [{ cat: "Pass", name: "J. Love", team: "GB", line: "17/29, 198 YDS, 1 TD, 2 INT" }, { cat: "Rush", name: "B. Corum", team: "LAR", line: "32 CAR, 184 YDS, 1 TD" }], "the game's leaders, ESPN's own lines; unknown kinds dropped");
+  t.deepEqual(fin.leaders, [{ cat: "Pass", name: "J. Love", team: "GB", line: "17/29, 198 YDS, 1 TD, 2 INT", mfl: "" }, { cat: "Rush", name: "B. Corum", team: "LAR", line: "32 CAR, 184 YDS, 1 TD", mfl: "" }], "the game's leaders, ESPN's own lines; unknown kinds dropped");
   t.deepEqual(pre.leaders, [], "no leaders before kickoff");
   t.doesNotMatch(JSON.stringify(o), /sportsbook|draftkings\.com|wpcid|href|headshot/i, "no sportsbook link (or headshot) survives");
 });
@@ -47,11 +47,11 @@ test("parameters, cache and failure", async () => {
   const store = new Map(), cache = { match: async (k) => (store.has(k) ? new Response(store.get(k)) : undefined), put: async (k, r) => { store.set(k, await r.text()); } };
   let calls = 0; const fetchImpl = async () => { calls++; return new Response(JSON.stringify(RAW), { status: 200 }); };
   const p = { season: "2026", week: "12", type: "2" };
-  const a = await N.readScoreboard(p, { fetchImpl, cache, now: () => 0 }), b = await N.readScoreboard(p, { fetchImpl, cache });
+  const a = await N.readScoreboard(p, { fetchImpl, cache, now: () => 0, map: {} }), b = await N.readScoreboard(p, { fetchImpl, cache, map: {} });
   t.equal(calls, 1, "the second read comes from the cache"); t.deepEqual(a, b); t.equal(a.ok, true); t.equal(a.source, "espn");
-  const down = await N.readScoreboard(p, { fetchImpl: async () => new Response("no", { status: 503 }) });
+  const down = await N.readScoreboard(p, { fetchImpl: async () => new Response("no", { status: 503 }), map: {} });
   t.deepEqual(down, { ok: false, source: "espn", error: "ESPN answered 503" });
-  const junk = await N.readScoreboard(p, { fetchImpl: async () => new Response("{}", { status: 200 }) });
+  const junk = await N.readScoreboard(p, { fetchImpl: async () => new Response("{}", { status: 200 }), map: {} });
   t.equal(junk.ok, false); t.match(junk.error, /not a scoreboard/);
 });
 
@@ -72,17 +72,35 @@ test("one game's box score: the team comparison and each team's passing, rushing
   const g = N.normalizeGame(SUM);
   t.deepEqual(g.teams.map((x) => [x.code, x.home, x.score]), [["GB", false, 13], ["LAR", true, 26]], "away first");
   t.deepEqual(g.teams[0].stats, [{ key: "totalYards", label: "Total yards", value: "244" }, { key: "turnovers", label: "Turnovers", value: "3" }, { key: "possessionTime", label: "Possession", value: "19:20" }], "the comparison rows, in order");
-  t.deepEqual(g.teams[0].groups, [{ group: "passing", labels: ["C/ATT", "YDS"], rows: [{ name: "Jordan Love", stats: ["17/29", "198"] }] }], "passing/rushing/receiving only");
+  t.deepEqual(g.teams[0].groups, [{ group: "passing", labels: ["C/ATT", "YDS"], rows: [{ name: "Jordan Love", mfl: "", stats: ["17/29", "198"] }] }], "passing/rushing/receiving only");
   t.equal(g.completed, true);
   t.doesNotMatch(JSON.stringify(g), /sportsbook|href|news|odds/i);
-  t.deepEqual(N.gameParams(new URLSearchParams({ event: "401873079" })), { ok: true, event: "401873079" });
+  t.deepEqual(N.gameParams(new URLSearchParams({ event: "401873079", season: "2026" })), { ok: true, event: "401873079", season: "2026" });
+  t.equal(N.gameParams(new URLSearchParams({ event: "401873079", season: "26" })).ok, false);
   t.equal(N.gameParams(new URLSearchParams({ event: "../x" })).ok, false);
   const store = new Map(), cache = { match: async (k) => (store.has(k) ? new Response(store.get(k)) : undefined), put: async (k, r) => { store.set(k, await r.text()); } };
   let calls = 0; const f = async () => { calls++; return new Response(JSON.stringify(SUM)); };
-  await N.readGame({ event: "401873079" }, { fetchImpl: f, cache }); await N.readGame({ event: "401873079" }, { fetchImpl: f, cache });
+  await N.readGame({ event: "401873079", season: "2026" }, { fetchImpl: f, cache, map: {} }); await N.readGame({ event: "401873079", season: "2026" }, { fetchImpl: f, cache, map: {} });
   t.equal(calls, 1, "cached");
   const at = SRC.indexOf('path === "/api/nfl-game" && request.method === "GET"'), block = SRC.slice(at, at + 600);
   t.match(block, /if \(!p\.ok\) return jsonOut\(400/); t.doesNotMatch(block, /UPS_MFL_DB|prepare\(/);
+});
+
+test("ESPN's players carry MFL's id (Keith 2026-11-28: \"assign the fantasy points to the players and the stats\"): exact espn_id matches only, from MFL's player list", async () => {
+  const PL = { players: { player: [{ id: "14782", espn_id: "4036378", name: "Love, Jordan" }, { id: "16593", espn_id: "4429096" }, { id: "99999", espn_id: "" }, { id: "x", espn_id: "1" }] } };
+  t.deepEqual(N.espnMapFrom(PL), { "4036378": "14782", "4429096": "16593" }, "ids only; blanks and junk dropped");
+  const SUM = { header: { competitions: [{ status: { type: { state: "post", completed: true } }, competitors: [{ homeAway: "away", score: "13", team: { abbreviation: "GB" } }, { homeAway: "home", score: "26", team: { abbreviation: "LAR" } }] }] },
+    boxscore: { teams: [], players: [{ team: { abbreviation: "GB" }, statistics: [{ name: "passing", labels: ["C/ATT"], athletes: [{ athlete: { id: "4036378", displayName: "Jordan Love" }, stats: ["17/29"] }, { athlete: { id: "555", displayName: "Unknown Guy" }, stats: ["1/1"] }] }] }] } };
+  const g = N.normalizeGame(SUM, N.espnMapFrom(PL));
+  t.deepEqual(g.teams[0].groups[0].rows.map((r) => [r.name, r.mfl]), [["Jordan Love", "14782"], ["Unknown Guy", ""]], "no match: no id (never a name guess)");
+  const o = N.normalizeScoreboard({ events: [{ id: "3", date: "2026-11-26T21:30Z", competitions: [{ status: { type: { state: "post", completed: true } }, competitors: [{ homeAway: "away", team: { id: "9", abbreviation: "GB" } }, { homeAway: "home", team: { id: "14", abbreviation: "LAR" } }],
+    leaders: [{ name: "passingYards", leaders: [{ displayValue: "x", athlete: { id: "4036378", shortName: "J. Love", team: { id: "9" } }, team: { id: "9" } }] }] }] }] }, N.espnMapFrom(PL));
+  t.equal(o.games[0].leaders[0].mfl, "14782");
+  const store = new Map(), cache = { match: async (k) => (store.has(k) ? new Response(store.get(k)) : undefined), put: async (k, r) => { store.set(k, await r.text()); } };
+  let calls = 0; const f = async (u) => { calls++; t.match(String(u), /^https:\/\/api\.myfantasyleague\.com\/2026\/export\?TYPE=players&DETAILS=1&JSON=1$/); return new Response(JSON.stringify(PL)); };
+  t.deepEqual(await N.readEspnMap("2026", { fetchImpl: f, cache }), N.espnMapFrom(PL)); await N.readEspnMap("2026", { fetchImpl: f, cache });
+  t.equal(calls, 1, "MFL's player list read once, then cached");
+  t.deepEqual(await N.readEspnMap("2026", { fetchImpl: async () => new Response("x", { status: 500 }) }), {}, "MFL unreadable: no ids, never a guess");
 });
 
 await run("nfl_scoreboard");

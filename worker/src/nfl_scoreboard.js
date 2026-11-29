@@ -9,6 +9,25 @@ const s = (v) => (v == null ? "" : String(v)).trim();
 const num = (v) => { const n = Number(v); return v === "" || v == null || !isFinite(n) ? null : n; };
 const CODE = { WSH: "WAS" };   // ESPN's codes that differ from the common ones the app uses (MFL's WAS)
 
+// ESPN athlete id -> MFL player id, from MFL's own player list (DETAILS=1 carries espn_id), so the app can put UPS fantasy points on ESPN's
+// lines (Keith 2026-11-28: "assign the fantasy points to the players and the stats"). Exact ids only; no name matching. Kept six hours.
+export function espnMapFrom(j) {
+  const out = {}, rows = j && j.players && j.players.player;
+  (Array.isArray(rows) ? rows : rows ? [rows] : []).forEach((p) => { const e = s(p && p.espn_id), id = s(p && p.id); if (/^\d+$/.test(e) && /^\d+$/.test(id)) out[e] = id; });
+  return out;
+}
+export async function readEspnMap(season, { fetchImpl = fetch, cache = null } = {}) {
+  const key = `https://ups-cache.internal/espn-mfl-map/${season}`;
+  if (cache) { const hit = await cache.match(key).catch(() => null); if (hit) return hit.json(); }
+  try {
+    const r = await fetchImpl(`https://api.myfantasyleague.com/${season}/export?TYPE=players&DETAILS=1&JSON=1`, { headers: { "User-Agent": "upsmflproduction-worker" } });
+    if (!r.ok) return {};
+    const map = espnMapFrom(await r.json());
+    if (cache && Object.keys(map).length) await cache.put(key, new Response(JSON.stringify(map), { headers: { "Content-Type": "application/json", "Cache-Control": "max-age=21600" } })).catch(() => {});
+    return map;
+  } catch (e) { return {}; }
+}
+
 export function scoreboardParams(q) {
   const season = s(q.get("season")), week = s(q.get("week")), type = s(q.get("type") || "2");
   if (!/^20\d\d$/.test(season)) return { ok: false, error: "season must be a year like 2026" };
@@ -18,7 +37,7 @@ export function scoreboardParams(q) {
 }
 export function espnUrl(p) { return `${ESPN}?seasontype=${p.type}&week=${p.week}&dates=${p.season}`; }
 
-export function normalizeScoreboard(j) {
+export function normalizeScoreboard(j, map = {}) {
   const games = (Array.isArray(j && j.events) ? j.events : []).map((e) => {
     const c = (e && Array.isArray(e.competitions) ? e.competitions[0] : null) || {};
     const st = (c.status && c.status.type) || {}, sit = c.situation || {};
@@ -37,7 +56,7 @@ export function normalizeScoreboard(j) {
     const leaders = st.state === "pre" ? [] : (Array.isArray(c.leaders) ? c.leaders : []).map((L) => {
       const top = Array.isArray(L.leaders) ? L.leaders[0] : null, ath = top && top.athlete;
       const cat = { passingYards: "Pass", rushingYards: "Rush", receivingYards: "Rec" }[s(L.name)];
-      return cat && top ? { cat, name: s(ath && (ath.shortName || ath.displayName)), team: tidCode[s((top.team && top.team.id) || (ath && ath.team && ath.team.id))] || "", line: s(top.displayValue) } : null;
+      return cat && top ? { cat, name: s(ath && (ath.shortName || ath.displayName)), team: tidCode[s((top.team && top.team.id) || (ath && ath.team && ath.team.id))] || "", line: s(top.displayValue), mfl: map[s(ath && ath.id)] || "" } : null;
     }).filter(Boolean);
     return { id: s(e.id), leaders, kickoff: Math.floor(Date.parse(s(e.date)) / 1000) || null, state: s(st.state) || "pre", completed: !!st.completed, detail: s(st.shortDetail || st.detail),
       period: num(c.status && c.status.period), clock: s(c.status && c.status.displayClock), network: [...new Set(networks)].join(" / "), teams,
@@ -46,7 +65,7 @@ export function normalizeScoreboard(j) {
   return { season: num(j && j.season && j.season.year), week: num(j && j.week && j.week.number), games };
 }
 
-export async function readScoreboard(p, { fetchImpl = fetch, cache = null, now = Date.now } = {}) {
+export async function readScoreboard(p, { fetchImpl = fetch, cache = null, now = Date.now, map = null } = {}) {
   const key = `https://ups-cache.internal/nfl-scoreboard/${p.season}/${p.type}/${p.week}`;
   if (cache) { const hit = await cache.match(key).catch(() => null); if (hit) return hit.json(); }
   let r;
@@ -55,7 +74,7 @@ export async function readScoreboard(p, { fetchImpl = fetch, cache = null, now =
   if (!r.ok) return { ok: false, source: "espn", error: "ESPN answered " + r.status };
   const j = await r.json().catch(() => null);
   if (!j || !Array.isArray(j.events)) return { ok: false, source: "espn", error: "ESPN's answer was not a scoreboard" };
-  const out = { ok: true, source: "espn", fetched_at: new Date(now()).toISOString(), ...normalizeScoreboard(j) };
+  const out = { ok: true, source: "espn", fetched_at: new Date(now()).toISOString(), ...normalizeScoreboard(j, map || (await readEspnMap(p.season, { fetchImpl, cache }))) };
   if (cache) await cache.put(key, new Response(JSON.stringify(out), { headers: { "Content-Type": "application/json", "Cache-Control": "max-age=30" } })).catch(() => {});
   return out;
 }
@@ -65,8 +84,13 @@ export async function readScoreboard(p, { fetchImpl = fetch, cache = null, now =
 const TEAM_STATS = [["totalYards", "Total yards"], ["netPassingYards", "Passing"], ["rushingYards", "Rushing"], ["firstDowns", "1st downs"], ["thirdDownEff", "3rd down"],
   ["redZoneAttempts", "Red zone"], ["turnovers", "Turnovers"], ["totalPenaltiesYards", "Penalties"], ["possessionTime", "Possession"]];
 const GROUPS = ["passing", "rushing", "receiving"];
-export function gameParams(q) { const ev = s(q.get("event")); return /^\d{6,12}$/.test(ev) ? { ok: true, event: ev } : { ok: false, error: "event must be ESPN's game id" }; }
-export function normalizeGame(j) {
+export function gameParams(q) {
+  const ev = s(q.get("event")), season = s(q.get("season") || String(new Date().getUTCFullYear()));
+  if (!/^\d{6,12}$/.test(ev)) return { ok: false, error: "event must be ESPN's game id" };
+  if (!/^20\d\d$/.test(season)) return { ok: false, error: "season must be a year like 2026" };
+  return { ok: true, event: ev, season };
+}
+export function normalizeGame(j, map = {}) {
   const h = (j && j.header && Array.isArray(j.header.competitions) ? j.header.competitions[0] : null) || {}, st = (h.status && h.status.type) || {};
   const order = (Array.isArray(h.competitors) ? h.competitors : []).map((c) => ({ code: (CODE[s(c.team && c.team.abbreviation).toUpperCase()] || s(c.team && c.team.abbreviation).toUpperCase()), home: s(c.homeAway) === "home", score: num(c.score) }))
     .sort((a, b) => (a.home === b.home ? 0 : a.home ? 1 : -1));
@@ -78,13 +102,13 @@ export function normalizeGame(j) {
     const groups = GROUPS.map((g) => {
       const G = bp && Array.isArray(bp.statistics) ? bp.statistics.filter((x) => s(x.name) === g)[0] : null;
       if (!G) return null;
-      return { group: g, labels: (G.labels || []).map(s), rows: (Array.isArray(G.athletes) ? G.athletes : []).map((a) => ({ name: s(a.athlete && (a.athlete.shortName || a.athlete.displayName)), stats: (a.stats || []).map(s) })).filter((r) => r.name) };
+      return { group: g, labels: (G.labels || []).map(s), rows: (Array.isArray(G.athletes) ? G.athletes : []).map((a) => ({ name: s(a.athlete && (a.athlete.shortName || a.athlete.displayName)), mfl: map[s(a.athlete && a.athlete.id)] || "", stats: (a.stats || []).map(s) })).filter((r) => r.name) };
     }).filter(Boolean);
     return { code: o.code, home: o.home, score: o.score, stats: TEAM_STATS.filter(([k]) => k in byName).map(([k, label]) => ({ key: k, label, value: byName[k] })), groups };
   });
   return { state: s(st.state) || "pre", completed: !!st.completed, detail: s(st.shortDetail || st.detail), teams };
 }
-export async function readGame(p, { fetchImpl = fetch, cache = null, now = Date.now } = {}) {
+export async function readGame(p, { fetchImpl = fetch, cache = null, now = Date.now, map = null } = {}) {
   const key = `https://ups-cache.internal/nfl-game/${p.event}`;
   if (cache) { const hit = await cache.match(key).catch(() => null); if (hit) return hit.json(); }
   let r;
@@ -93,7 +117,7 @@ export async function readGame(p, { fetchImpl = fetch, cache = null, now = Date.
   if (!r.ok) return { ok: false, source: "espn", error: "ESPN answered " + r.status };
   const j = await r.json().catch(() => null);
   if (!j || !j.header) return { ok: false, source: "espn", error: "ESPN's answer was not a game summary" };
-  const out = { ok: true, source: "espn", event: p.event, fetched_at: new Date(now()).toISOString(), ...normalizeGame(j) };
+  const out = { ok: true, source: "espn", event: p.event, fetched_at: new Date(now()).toISOString(), ...normalizeGame(j, map || (await readEspnMap(p.season, { fetchImpl, cache }))) };
   // a finished game is kept ten minutes, one being played thirty seconds
   if (cache) await cache.put(key, new Response(JSON.stringify(out), { headers: { "Content-Type": "application/json", "Cache-Control": "max-age=" + (out.completed ? 600 : 30) } })).catch(() => {});
   return out;
