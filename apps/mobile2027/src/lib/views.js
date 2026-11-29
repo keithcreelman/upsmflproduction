@@ -1054,7 +1054,8 @@
     var TXUI = S.txUi && S.tx ? S.txUi : null;   // League › Transactions (Keith 2026-11-28 "Transactions next"), Test target only
     var lgCur = S.lgSub === "standings" && SV ? "standings" : S.lgSub === "schedule" && SKUI ? "schedule" : S.lgSub === "transactions" && TXUI ? "transactions" : "scores";
     var lgTop = function (asof, help) {
-      return header("League", asof, help) + '<div class="tabs stk" role="tablist" aria-label="League">' + [["scores", "Scores"]].concat(SV ? [["standings", "Standings"]] : [], SKUI ? [["schedule", "Schedule"]] : [], TXUI ? [["transactions", "Transactions"]] : []).map(function (t) {
+      var lgTabs = [["scores", "Scores"]].concat(SV ? [["standings", "Standings"]] : [], SKUI ? [["schedule", "Schedule"]] : [], TXUI ? [["transactions", "Transactions"]] : []);
+      return header("League", asof, help) + '<div class="tabs stk' + (lgTabs.length >= 4 ? " tabs4" : "") + '" role="tablist" aria-label="League">' + lgTabs.map(function (t) {   // four tabs: Team's compact tab bar
         return '<button role="tab" data-act="lgtab" data-v="' + t[0] + '" aria-selected="' + (lgCur === t[0]) + '">' + t[1] + "</button>";
       }).join("") + "</div>";
     };
