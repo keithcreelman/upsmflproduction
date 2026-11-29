@@ -380,7 +380,8 @@ test("Scoring settings (Keith 2026-11-28: \"a scoring settings page accessible f
   const sh = a.html().split('aria-label="Scoring settings"')[1] || "", tx = text(sh);
   t.equal(a.W.rulesReads.length, 1, "one read"); t.match(a.W.rulesReads[0], /^\d+\|\d{4}$/, "this league and season");
   t.match(tx, /Differs by position Receptions RB ×0\.8 TE ×1\.5 Everyone else ×1 Tackles DT ×1\.5 CB ×1\.3 Every/, "per position; the widest group is 'Everyone else' only when it covers everyone");
-  t.match(tx, /Every position Passing Length of Passing TD 0–49: \+6 · 50\+: \+7 Passing Yards 0\.1 per 2\.5 · 300–374: \+1 · 425\+: \+3 Pass Interceptions Thrown ×-2 Defense Sacked a QB ×3/, "MFL's order, by category; tiers read as ranges");
+  t.match(tx, /Every position Passing Length of Passing TD 0–49: \+6 50\+: \+7 Passing Yards 0\.1 per 2\.5 300–374: \+1 425\+: \+3 Pass Interceptions Thrown ×-2 Defense Sacked a QB ×3/, "MFL's order, by category; tiers read as ranges");
+  t.match(sh, /<b class="srv"><span class="nw">0\.1 per 2\.5<\/span><span class="nw">300–374: \+1<\/span><span class="nw">425\+: \+3<\/span><\/b>/, "one tier per line, never split");
   t.match(tx, /From MFL’s settings for this league\./);
   await a.click({ "data-act": "scnflclose" }); await a.click({ "data-act": "scrules" }); await tick(20);
   t.equal(a.W.rulesReads.length, 1, "kept: reopening asks nothing");
