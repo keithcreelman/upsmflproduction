@@ -32,7 +32,8 @@ export function norm(t) {
 export function nameIndexFrom(j) {
   const seen = {}, out = {};
   arr(j && j.players && j.players.player).forEach((p) => {
-    if (!p || !FANTASY[s(p.position).toUpperCase()] || !s(p.team) || s(p.team).toUpperCase() === "FA") return;
+    // free agents count too (Keith 2026-11-29: Aaron Rodgers, released, had "no news" while PFT posted about him daily)
+    if (!p || !FANTASY[s(p.position).toUpperCase()]) return;
     const parts = s(p.name).split(","), full = norm(parts.length > 1 ? parts.slice(1).join(" ") + " " + parts[0] : parts[0]);
     if (full.split(" ").length < 2) return;
     (seen[full] = seen[full] || []).push(s(p.id));
