@@ -77,7 +77,7 @@ function unxml(t) {
   return s(t).replace(/^<!\[CDATA\[([\s\S]*?)\]\]>$/, "$1").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n))).trim();
 }
-export function rssItems(xml, code, idx, max = 12) {
+export function rssItems(xml, code, idx, max = 25) {
   const out = [], host = TEAM_SITES[code];
   const blocks = s(xml).match(/<item[\s>][\s\S]*?<\/item>/g) || [];
   blocks.slice(0, 60).forEach((b) => {
@@ -105,7 +105,7 @@ export async function readReported(p, { fetchImpl = fetch, cache = null, now = D
   const I = idx || (await readNameIndex(p.season, { fetchImpl, cache }));
   if (!Object.keys(I).length) return { ok: false, error: "MFL's player list could not be read, so no player can be named" };
   const jobs = p.part === "social"
-    ? BLUESKY.map(([h, n]) => ({ label: n, url: `https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=${encodeURIComponent(h)}&limit=30&filter=posts_no_replies`, read: (r) => r.json().then((j) => bskyItems(j, h, n, I)) }))
+    ? BLUESKY.map(([h, n]) => ({ label: n, url: `https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=${encodeURIComponent(h)}&limit=100&filter=posts_no_replies`, read: (r) => r.json().then((j) => bskyItems(j, h, n, I)) }))
     : Object.keys(TEAM_SITES).map((c) => ({ label: c, url: `https://www.${TEAM_SITES[c]}/rss/news`, read: (r) => r.text().then((x) => rssItems(x, c, I)) }));
   const missing = [], items = [];
   await Promise.all(jobs.map(async (j) => {
@@ -113,7 +113,11 @@ export async function readReported(p, { fetchImpl = fetch, cache = null, now = D
     catch (e) { missing.push(j.label); }
   }));
   if (!items.length && missing.length === jobs.length) return { ok: false, error: "No source answered" };
-  items.sort((a, b) => (a.published < b.published ? 1 : a.published > b.published ? -1 : 0));
+  // the app offers 7, 14 or 28 days (Keith 2026-11-29); nothing older is sent
+  const since = now() - 28 * 864e5;
+  const kept = items.filter((x) => { const t = Date.parse(x.published); return !isFinite(t) || t >= since; });
+  kept.sort((a, b) => (a.published < b.published ? 1 : a.published > b.published ? -1 : 0));
+  items.length = 0; kept.forEach((x) => items.push(x));
   const out = { ok: true, layer: "reported", part: p.part, fetched_at: new Date(now()).toISOString(), items, missing: missing.sort() };
   if (cache) await cache.put(key, new Response(JSON.stringify(out), { headers: { "Content-Type": "application/json", "Cache-Control": "max-age=" + ttl } })).catch(() => {});
   return out;
