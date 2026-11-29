@@ -103,27 +103,43 @@ test("the week sheet (Keith 2026-11-28: \"current week as an option, prior weeks
   t.equal(PL.planWeek(Object.assign({}, S, { wk: nx })), nx);
 });
 
-test("a future week: planned from a copy of this week's lineup (said so) or MFL's own lineup for it; that week's games; Set Week N", async () => {
+test("a future week (Keith 2026-11-28: \"I don't like auto copy. That should be an option not default and it should obviously NOT include players on bye\"): empty until MFL holds one; Copy is an option that leaves out bye players", async () => {
   const S = await own(), cur = S.model.week, nx = cur + 1, tm = teamOf(S);
   S.futureOk = true; S.wk = nx;
   S.intel.wk[nx] = { state: "loading" };
-  t.match(text(screen(V.app(S))), new RegExp("Loading MFL’s Week " + nx + " lineup"), "MFL's answer still loading: no copy stands in");
+  t.match(text(screen(V.app(S))), new RegExp("Loading MFL’s Week " + nx + " lineup"), "MFL's answer still loading: nothing stands in");
   S.intel.wk[nx] = { state: "error", error: "x" };
-  t.match(text(screen(V.app(S))), new RegExp("Week " + nx + " can’t be set: MFL’s Week " + nx + " lineup couldn’t be read"), "failed: planning off, never a copy");
+  t.match(text(screen(V.app(S))), new RegExp("Week " + nx + " can’t be set: MFL’s Week " + nx + " lineup couldn’t be read"));
   S.intel.wk[nx] = { state: "ok", data: { weeklyResults: { week: String(nx), matchup: [] } }, at: Date.now() };
   S.intel.mu[nx] = JSON.parse(JSON.stringify(S.intel.mu[cur]));
-  let tx = text(screen(V.app(S)));
-  t.match(tx, new RegExp("Week " + nx + " · ahead · MFL holds no Week " + nx + " lineup yet; this is your Week " + cur + " lineup, copied\\. Byes and opponents are Week " + nx + "’s; injuries are today’s\\."));
-  const D = PL.draftOf(S, tm); t.equal(D.from, "current"); t.equal(Object.keys(D.draft).length > 0, true, "the copy holds this week's starters");
-  t.match(screen(V.app(S)), new RegExp('data-act="submit"[^>]*>Set Week ' + nx + " lineup</button>"), "the copy can be set as it is");
-  t.doesNotMatch(screen(V.app(S)), /data-act="optimal"/, "Optimal uses this week's projections only");
-  // MFL already holds a lineup for that week: it is the starting point
-  const someone = Object.values(D.draft)[0];
+  let h = screen(V.app(S)), tx = text(h);
+  t.match(tx, new RegExp("Week " + nx + " · ahead · MFL holds no Week " + nx + " lineup yet\\. Byes and opponents are Week " + nx + "’s; injuries are today’s\\."));
+  const D = PL.draftOf(S, tm); t.equal(D.from, "none"); t.deepEqual(D.draft, {}, "empty by default: no auto copy");
+  t.doesNotMatch(h, /data-act="submit"/, "nothing to send yet");
+  t.match(h, new RegExp('<button class="btn blk" data-act="plancopy">Copy Week ' + cur + " lineup</button>"), "copying is an option");
+  t.match(tx, /Tap a bench player’s badge to add a starter, or copy this week’s lineup\./);
+  t.doesNotMatch(h, /data-act="optimal"/, "Optimal uses this week's projections only");
+  // the copy leaves out a starter on a bye that week (this test gives one of this week's starters a bye next week)
+  const starters = tm.lineup.ids.map((id) => S.model.byId[id]).filter(Boolean), byeP = starters[0], was = byeP.bye;
+  byeP.bye = nx;
+  try {
+    const c = PL.copyDraft(S, tm, nx);
+    t.ok(!Object.values(c.draft).includes(String(byeP.id)), "the bye player is not copied");
+    t.ok(c.left.some((x) => x.name === byeP.name && /Bye week/.test(x.why)), "and is named as left out");
+    t.equal(Object.values(c.draft).length + c.left.length, starters.length, "every starter is either copied or named as left out");
+    // what app.js planCopy does, then the screen
+    S.plans[tm.id] = { week: nx, base: PL.sig({}), draft: c.draft }; S.copyNote = { fid: tm.id, week: nx, left: c.left };
+    h = screen(V.app(S)); tx = text(h);
+    t.match(h, new RegExp('data-act="submit"[^>]*>Set Week ' + nx + " lineup</button>"), "after copying, it can be set");
+    t.match(tx, new RegExp("Left out: " + byeP.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + " \\(Bye week\\)"));
+  } finally { byeP.bye = was; delete S.plans[tm.id]; S.copyNote = null; }
+  // MFL already holds a lineup for that week: it is the starting point, and there is no Copy
+  const someone = String(tm.lineup.ids[1] || tm.lineup.ids[0]);
   S.intel.wk[nx] = { state: "ok", data: weeklyOf(nx, tm.id, [someone]), at: Date.now() };
-  tx = text(screen(V.app(S)));
-  t.match(tx, new RegExp("Week " + nx + " · ahead · MFL’s Week " + nx + " lineup\\."));
+  h = screen(V.app(S));
+  t.match(text(h), new RegExp("Week " + nx + " · ahead · MFL’s Week " + nx + " lineup\\."));
   t.deepEqual(Object.values(PL.draftOf(S, tm).draft), [someone]);
-  t.doesNotMatch(screen(V.app(S)), /data-act="submit"/, "MFL's own lineup unchanged: nothing to send until a change");
+  t.doesNotMatch(h, /data-act="plancopy"|data-act="submit"/, "MFL's own lineup: no copy offered, nothing to send until a change");
   // another team, or signed out
   S.teamId = S.model.teams.find((x) => x.id !== tm.id).id;
   t.match(text(screen(V.app(S))), /Only your own team’s lineup can be set ahead\./);
@@ -134,6 +150,8 @@ test("a future week: planned from a copy of this week's lineup (said so) or MFL'
 test("app.js: the capability comes from the worker; a future week is never sent without it; pickweek opens later weeks only with it", () => {
   t.match(appJs, /S\.futureOk = !!\(S\.submitMode && r\.weekRead && r\.weekRead\.state === "ok" && r\.weekRead\.data && r\.weekRead\.data\.future_lineups === true\);/);
   t.match(appJs, /if \(future && !S\.futureOk\) return;/);
+  t.match(appJs, /var c = P\.copyDraft\(S, t, wk\); if \(!c\) return;/, "Copy only on a tap, through the planner's copy (bye players left out)");
+  t.doesNotMatch(appJs, /function submittable/, "no copy is ever sent without the owner choosing it");
   t.match(appJs, /U\.submit\.lineup\(cfg, t\.id, wk, starters, future \? \{ future: true \} : null\)/);
   t.match(appJs, /\(n <= wi0\.cur \|\| \(S\.futureOk && n <= lastWk\)\)/);
   t.match(plannerJs, /return cur && w != null && w > cur && S\.futureOk \? w : cur;/);

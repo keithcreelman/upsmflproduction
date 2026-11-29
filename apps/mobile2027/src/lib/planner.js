@@ -67,25 +67,35 @@
     return cur && w != null && w > cur && S.futureOk ? w : cur;
   }
   function isFuture(S) { var w = planWeek(S); return !!(w && S.model && w > S.model.week); }
-  // A future week's starting point: MFL's own lineup for that week when it lists one for this team, else a copy of this week's lineup (said so
-  // on screen). MFL's answer still loading or failed turns planning off: a copy must never stand in for a lineup MFL may already hold.
+  // A future week's starting point: MFL's own lineup for that week when it lists one for this team; otherwise EMPTY (Keith 2026-11-28: "I don't
+  // like auto copy. That should be an option not default"). MFL's answer still loading or failed turns planning off.
   function futureBase(S, team, wk) {
     var rec = R.lineupFor(S, team, wk);
     if (rec.state === "loading") return { ok: false, why: "Loading MFL’s Week " + wk + " lineup" };
     if (rec.state === "error") return { ok: false, why: "MFL’s Week " + wk + " lineup couldn’t be read" };
-    var ids, from;
-    if (rec.state === "ok" && rec.starters && rec.starters.length) { ids = rec.starters.map(function (p) { return String(p.id); }); from = "mfl"; }
-    else {
-      if (!team.lineup || team.lineup.state !== "ok") return { ok: false, why: "MFL’s lineup for this week is not loaded" };
-      ids = (team.lineup.ids || []).map(String); from = "current";
-    }
+    if (!(rec.state === "ok" && rec.starters && rec.starters.length)) return { ok: true, draft: {}, why: "", from: "none" };
     var players = [], unknown = 0;
-    ids.forEach(function (id) { var p = S.model.byId[id]; if (p && p.franchiseId === team.id) players.push(p); else unknown++; });
+    rec.starters.forEach(function (sp) { var p = S.model.byId[String(sp.id)]; if (p && p.franchiseId === team.id) players.push(p); else unknown++; });
     var ca = R.assignSlots(players);
-    if (unknown || (ca.extra && ca.extra.length)) return { ok: false, why: "Some starters to copy fit no slot or are no longer on the roster" };
+    if (unknown || (ca.extra && ca.extra.length)) return { ok: false, why: "Some of MFL’s Week " + wk + " starters fit no slot or are no longer on the roster" };
     var d = {};
     ca.slots.forEach(function (x) { if (x.player) d[x.slot.id] = String(x.player.id); });
-    return { ok: true, draft: d, why: "", from: from };
+    return { ok: true, draft: d, why: "", from: "mfl" };
+  }
+  // The optional copy of this week's lineup into a future week (the owner taps "Copy"): only players who can start THAT week, so a player on a
+  // bye then (or on IR or taxi now) is left out and named. { draft, left: [{ name, why }] }, or null when this week's lineup isn't loaded.
+  function copyDraft(S, team, wk) {
+    if (!team || !team.lineup || team.lineup.state !== "ok") return null;
+    var keep = [], left = [];
+    (team.lineup.ids || []).forEach(function (id) {
+      var p = S.model.byId[String(id)]; if (!p || p.franchiseId !== team.id) return;
+      var st = startable(S, p, wk);
+      if (st.ok) keep.push(p); else left.push({ name: p.name, why: st.why });
+    });
+    var ca = R.assignSlots(keep), d = {};
+    ca.slots.forEach(function (x) { if (x.player) d[x.slot.id] = String(x.player.id); });
+    (ca.extra || []).forEach(function (p) { left.push({ name: p.name, why: "No slot left" }); });
+    return { draft: d, left: left };
   }
   // The recorded lineup as a draft. Planning needs every recorded starter placed: a starter no slot takes, or one missing from the roster read,
   // turns the planner off for that team (said why), so a plan is never built on a lineup the screen cannot fully show.
@@ -236,6 +246,6 @@
     return order.filter(function (g) { return groups[g] && groups[g].length; }).map(function (g) { return { pos: g, players: groups[g] }; });
   }
 
-  return { planWeek: planWeek, isFuture: isFuture, SLOTS: SLOTS, RANGES: RANGES, slotById: slotById, lockOf: lockOf, startable: startable, baseDraft: baseDraft, sig: sig, draftOf: draftOf, changedSlots: changedSlots,
+  return { planWeek: planWeek, isFuture: isFuture, copyDraft: copyDraft, SLOTS: SLOTS, RANGES: RANGES, slotById: slotById, lockOf: lockOf, startable: startable, baseDraft: baseDraft, sig: sig, draftOf: draftOf, changedSlots: changedSlots,
     options: options, apply: apply, optimal: optimal, validate: validate, lineupOf: lineupOf, benchOf: benchOf, slotOfPid: slotOfPid };
 });

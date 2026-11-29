@@ -652,15 +652,8 @@
     var t = S.model.teams.filter(function (x) { return x.id === S.me.fid; })[0]; if (!t) return null;
     var D = P.draftOf(S, t); return D.ok && D.planned ? { t: t, D: D } : null;
   }
-  // What Submit may send: the owner's plan, or (a future week MFL holds no lineup for) the copy of this week's lineup, unchanged
-  function submittable() {
-    var P = U.planner, own = ownPlan(); if (own) return own;
-    if (!P || !S.submitMode || !S.me || !S.me.signedIn || !S.model || !P.isFuture(S)) return null;
-    var t = S.model.teams.filter(function (x) { return x.id === S.me.fid; })[0]; if (!t) return null;
-    var D = P.draftOf(S, t); return D.ok && D.from === "current" ? { t: t, D: D } : null;
-  }
   function doSubmit(then) {
-    var P = U.planner, t = curTeam(), own = submittable();
+    var P = U.planner, t = curTeam(), own = ownPlan();
     if (!own || !t || own.t.id !== t.id || (S.submit && S.submit.state === "sending")) return;
     var v = P.validate(S, t, own.D.draft); if (v.problems) return;              // a broken lineup (two slots, wrong slot, bye, over a range) is never sent
     var starters = P.SLOTS.map(function (sl) { return own.D.draft[sl.id]; }).filter(Boolean);
@@ -732,6 +725,14 @@
     if (P.sig(next) === P.sig(D.base)) delete S.plans[t.id];
     else S.plans[t.id] = { week: P.planWeek(S), base: P.sig(D.base), draft: next };
     S.planPick = null; S.sheet = null; render(true);
+  }
+  function planCopy() {
+    var t = curTeam(), P = U.planner;
+    if (!t || !P || !mayPlan(t) || !P.isFuture(S)) return;
+    var D = P.draftOf(S, t), wk = P.planWeek(S); if (!D.ok || D.from !== "none") return;
+    var c = P.copyDraft(S, t, wk); if (!c) return;
+    if (P.sig(c.draft) !== P.sig(D.base)) S.plans[t.id] = { week: wk, base: P.sig(D.base), draft: c.draft };
+    S.copyNote = { fid: t.id, week: wk, left: c.left }; render(true);
   }
   function planPick(pid) {
     var t = curTeam(), P = U.planner, slotId = S.planPick;
@@ -1029,7 +1030,6 @@
   function ensureHome() {
     if (S.tab !== "home" || !S.model || S.sample.on) return;
     if (!S.intel.status) ensureStatus(false);
-    if (S.futureOk && S.model.week && !S.intel.wk[S.model.week + 1]) { var nx = S.model.week + 1; intelRead(S.intel.wk, nx, function (f) { return loader.loadWeekly(nx, f); }, false); }   // next week's lineup, set ahead
     if (S.mk && WV()) {
       if (S.mk.st.state === "idle") mkRead("st", function () { return WV().state(cfg); }, function (b) { return b; });
       if (mkMe() && S.mk.pend.state === "idle") mkPending();
@@ -1276,7 +1276,6 @@
     else if (act === "signout") { if (U.submit) U.submit.signOut(); S.me = { signedIn: false, why: "Signed out" }; render(true); }
     else if (act === "hgo") {   // Home › Needs you: each row opens the screen that fixes it
       if (v === "lineup" || v === "roster") { S.tab = "team"; S.sub = "roster"; if (v === "lineup") { S.view = "lineup"; S.wk = null; } }
-      else if (v === "ahead" && S.futureOk && S.model && S.model.week) { S.tab = "team"; S.sub = "roster"; S.view = "lineup"; S.wk = S.model.week + 1; }   // next week, set ahead
       else if (v === "trades" && S.tr) { S.tab = "team"; S.sub = "trades"; }
       else if ((v === "market" || v === "bids") && S.mk) { S.tab = "market"; S.mk.sub = v === "bids" ? "bids" : "find"; }
       else return;
@@ -1334,6 +1333,7 @@
     else if (act === "card") openProfile(el.getAttribute("data-pid"), false, el.getAttribute("data-x") === "1");
     else if (act === "close") closeLayer();
     else if (act === "plan") planOpen(v);
+    else if (act === "plancopy") planCopy();   // a future week: copy this week's lineup, as an option (Keith 2026-11-28), leaving out who can't start then
     else if (act === "planpick") planPick(v);
     else if (act === "planfor") planOpenFor(v);
     else if (act === "planbench") planBench();
