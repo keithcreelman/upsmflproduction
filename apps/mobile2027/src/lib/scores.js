@@ -326,12 +326,14 @@
     function card(g) {
       var a = g.teams[0], b = g.teams[1], st = done(g) ? "Final" : g.state === "in" ? (g.period ? "Q" + g.period + " " : "") + (g.clock || "") : String(F.etKickoff(g.kickoff) || g.detail || "").replace(":00 ", " ");
       if (g.state === "in" && /half/i.test(g.detail)) st = "Halftime";
-      var o = g.odds, odds = o ? [o.details ? "Spread: " + o.details : "", o.overUnder != null ? "Total: " + o.overUnder : "", o.mlAway || o.mlHome ? "ML: " + (o.mlAway ? a.code + " " + o.mlAway : "") + (o.mlAway && o.mlHome ? " · " : "") + (o.mlHome ? b.code + " " + o.mlHome : "") : ""].filter(Boolean).join(" · ") : "";
+      // each piece of the odds line stays whole on a narrow phone ("CIN -546" never splits)
+      var o = g.odds, nwp = function (x) { return '<span class="nw">' + esc(x) + "</span>"; };
+      var odds = o ? [o.details ? "Spread: " + o.details : "", o.overUnder != null ? "Total: " + o.overUnder : "", o.mlAway ? "ML: " + a.code + " " + o.mlAway : "", o.mlHome ? (o.mlAway ? "" : "ML: ") + b.code + " " + o.mlHome : ""].filter(Boolean).map(nwp).join(" · ") : "";
       if (o && o.provider) providers[o.provider] = true;
       var mine = (mineBy[a.code] || 0) + (mineBy[b.code] || 0), sit = g.situation;
       return '<div class="card nflg' + (g.state === "in" ? " live" : "") + '"><div class="nflrows">' + row(a, b, g) + row(b, a, g) + '</div><div class="nflst"><b>' + esc(st) + "</b>" + (g.network ? "<small>" + esc(g.network) + "</small>" : "") + "</div>" +
         (sit && sit.downDistance ? '<div class="nflft"><span>' + esc(sit.downDistance) + (sit.redZone ? ' <span class="scinj">RZ</span>' : "") + "</span></div>" : "") +
-        (odds || mine ? '<div class="nflft">' + (odds ? '<span class="mu">' + esc(odds) + "</span>" : "<span></span>") + (mine ? '<span class="sctag">' + mine + (mine === 1 ? " starter of yours" : " starters of yours") + "</span>" : "") + "</div>" : "") + "</div>";
+        (odds || mine ? '<div class="nflft">' + (odds ? '<span class="mu">' + odds + "</span>" : "<span></span>") + (mine ? '<span class="sctag">' + mine + (mine === 1 ? " starter of yours" : " starters of yours") + "</span>" : "") + "</div>" : "") + "</div>";
     }
     var gs = E.games.slice(), live = gs.filter(function (g) { return g.state === "in"; }), next = gs.filter(function (g) { return g.state === "pre"; }).sort(function (x, y) { return x.kickoff - y.kickoff; }), fin = gs.filter(function (g) { return done(g); }).sort(function (x, y) { return y.kickoff - x.kickoff; });
     var out = (live.length ? '<div class="lps wklater">Live</div>' + live.map(card).join("") : "") + (next.length ? '<div class="lps wklater">Still to play</div>' + next.map(card).join("") : "") + (fin.length ? '<div class="lps wklater">Final</div>' + fin.map(card).join("") : "");
