@@ -235,15 +235,16 @@ test("'Needs you' on the Bench card: a player still on the active roster with an
   t.doesNotMatch(text(V.rosterBody(state(await intelFor()))), /Needs you/);
 });
 
-test("the week sheet: past weeks can be chosen, later weeks are listed as not available, the current week is marked", async () => {
+test("the week sheet (Keith 2026-11-28: \"current week as an option, prior weeks as a dropdown then future weeks. Not one list\"): current week, played weeks folded, later weeks", async () => {
   const html = V.weekSheet(state(await intelFor(), { sheet: "weeks" }));
   t.match(html, /aria-label="Choose a week"/);
-  t.equal((html.match(/data-act="pickweek" data-v="\d+"( disabled)?/g) || []).length, 17);
-  t.equal((html.match(/data-act="pickweek" data-v="\d+" disabled/g) || []).length, 6, "weeks 12 to 17 are listed and disabled");
-  t.match(text(html), /Week 11 Current week/); t.match(text(html), /Week 12 Not available in this preview/); t.match(text(html), /Week 3 Played/);
-  t.deepEqual([...html.matchAll(/data-act="pickweek" data-v="(\d+)"/g)].map((m) => +m[1]), [11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 12, 13, 14, 15, 16, 17], "current week first, then played weeks most recent first, then later weeks");
-  t.match(html, /data-v="11" aria-pressed="true"/);
-  t.match(text(html), /NFL opponents and bye weeks, injury status, rosters and contracts are only shown for the current week/);
+  t.deepEqual([...html.matchAll(/data-act="pickweek" data-v="(\d+)"/g)].map((m) => +m[1]), [11], "only the current week until the played weeks are opened");
+  t.match(html, /data-v="11" aria-pressed="true"/); t.match(text(html), /Week 11 Current week/);
+  t.match(html, /<button class="xt" data-act="tog" data-v="wkpast" aria-expanded="false"><span>Played weeks · 10<\/span>/, "the played weeks behind one fold-out");
+  t.match(text(html), /Later weeks Not available in this preview\./, "later weeks: one line, not six disabled rows");
+  const open = V.weekSheet(state(await intelFor(), { sheet: "weeks", flags: { wkpast: true } }));
+  t.deepEqual([...open.matchAll(/data-act="pickweek" data-v="(\d+)"/g)].map((m) => +m[1]), [11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1], "opened: current week, then played weeks most recent first");
+  t.match(text(open), /Week 3 Played/);
 });
 
 test("the status line (R2b P3): 'n need attention' counts slots that need a decision, once each; empty slots, byes, Out, designations and Doubtful count, Questionable does not", async () => {
