@@ -362,7 +362,11 @@
   }
   // One NFL game's box score (ESPN through the Worker): the team comparison, the viewed team's players in it with their fantasy points, and
   // each team's passing, rushing and receiving lines (the columns that fit a phone; no sideways scroll)
-  var KEEP = { passing: ["C/ATT", "YDS", "TD", "INT"], rushing: ["CAR", "YDS", "TD", "LONG"], receiving: ["REC", "YDS", "TD", "TGTS"] };
+  var KEEP = { passing: ["C/ATT", "YDS", "TD", "INT"], rushing: ["CAR", "YDS", "TD", "LONG"], receiving: ["REC", "YDS", "TD", "TGTS"],
+    // UPS's defense and kicking (Keith 2026-11-29: "nfl stats needs our defense and kicking"); four columns each, so nothing scrolls sideways
+    defensive: ["TOT", "SOLO", "SACKS", "PD"], interceptions: ["INT", "YDS", "TD"], fumbles: ["FUM", "LOST", "REC"], kicking: ["FG", "LONG", "XP", "PTS"],
+    punting: ["NO", "AVG", "In 20", "LONG"], kickReturns: ["NO", "YDS", "LONG", "TD"], puntReturns: ["NO", "YDS", "LONG", "TD"] };
+  var GLABEL = { defensive: "Defense", interceptions: "Interceptions", fumbles: "Fumbles", kicking: "Kicking", punting: "Punting", kickReturns: "Kick returns", puntReturns: "Punt returns" };
   function gameSheet(S, h) {
     var ev = S.sc.game, E = S.sc.espn && S.sc.espn.state === "ok" ? S.sc.espn.data : null, g0 = E ? E.games.filter(function (x) { return x.id === ev; })[0] : null;
     var R = S.sc.gameRec && S.sc.gameRec.ev === ev ? S.sc.gameRec : null, G = R && R.state === "ok" ? R.data : null;
@@ -387,7 +391,7 @@
       var body = t.groups.map(function (gr) {
         var keep = KEEP[gr.group] || gr.labels, idx = keep.map(function (l) { return gr.labels.indexOf(l); });
         if (!gr.rows.length) return "";
-        return '<div class="lps">' + esc(gr.group.charAt(0).toUpperCase() + gr.group.slice(1)) + '</div><table class="lgt"><thead><tr><th class="t"></th>' + keep.map(function (l) { return "<th>" + esc(l) + "</th>"; }).join("") + '<th class="nflptc">Pts</th></tr></thead><tbody>' +
+        return '<div class="lps">' + esc(GLABEL[gr.group] || gr.group.charAt(0).toUpperCase() + gr.group.slice(1)) + '</div><table class="lgt"><thead><tr><th class="t"></th>' + keep.map(function (l) { return "<th>" + esc(l) + "</th>"; }).join("") + '<th class="nflptc">Pts</th></tr></thead><tbody>' +
           gr.rows.map(function (r) {
             var pt = r.mfl && PTS[r.mfl] != null ? f1(PTS[r.mfl]) : "—", ow = owner(S, r.mfl);
             var nm = r.mfl && S.model && S.model.byId[r.mfl] ? btn("card", "plk", ' data-pid="' + esc(r.mfl) + '" data-x="1"', esc(r.name)) : esc(r.name);

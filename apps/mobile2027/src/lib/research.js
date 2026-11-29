@@ -75,34 +75,51 @@
     arr(groups).forEach(function (g) { arr(g.rows).forEach(function (r) { if (want.indexOf(r.pos) >= 0) out.push(r); }); });
     return out;
   }
-  function inj(p) { return p.injury ? ' <span class="rsinj">' + esc(p.injury.charAt(0).toUpperCase()) + "</span>" : ""; }
-  function names(S, M, list) { return list.map(function (p) { return '<span class="rsdp">' + who(S, M, p.mfl, p.name) + inj(p) + "</span>"; }).join(""); }
+  // Depth charts as a plain grid (Keith 2026-11-29: "Depth chart is clunky"): one line per spot, Starter | Backup, short names, and a small
+  // mark for who has him in UPS (yours highlighted, FA, or the team's short code). No pills, no extra buttons.
+  function inj(p) { return p.injury ? '<span class="rsinj">' + esc(p.injury.charAt(0).toUpperCase()) + "</span>" : ""; }
+  function shortName(n) { var w = String(n || "").trim().split(/\s+/); if (w.length < 2) return n || ""; var last = w.slice(1).join(" "); return w[0].charAt(0) + ". " + last; }
+  function mark(S, M, mfl) {
+    var p = mfl && M ? M.playerOf(S, mfl) : null; if (!p) return { cls: "", tag: "" };
+    if (p.status === "fa" || !p.franchiseId) return { cls: " fa", tag: '<span class="rsm fa">FA</span>' };
+    if (S.me && S.me.signedIn && S.me.fid === p.franchiseId) return { cls: " me", tag: '<span class="rsm me">You</span>' };
+    var t = teamOf(S, p.franchiseId), a = t && t.abbrev && !/^\d+$/.test(t.abbrev) ? t.abbrev : "";
+    return { cls: "", tag: a ? '<span class="rsm">' + esc(a) + "</span>" : "" };
+  }
+  function cell(S, M, p) {
+    if (!p) return '<span class="rsc mu">—</span>';
+    var m = mark(S, M, p.mfl), nm = esc(shortName(p.name)), known = p.mfl && M && M.playerOf(S, p.mfl);
+    return '<span class="rsc' + m.cls + '">' + (known ? btn("card", "rsn2", ' data-pid="' + esc(p.mfl) + '" data-x="1" aria-label="' + esc(p.name) + '"', nm) : '<span class="rsn2">' + nm + "</span>") + inj(p) + m.tag + "</span>";
+  }
+  function more(list) { return list.length > 2 ? '<span class="rsx mu">+' + (list.length - 2) + "</span>" : ""; }
+  function grid(head, rows) { return '<div class="rsg" role="table"><div class="rsgh" role="row"><span>' + head + "</span><span>Starter</span><span>Backup</span></div>" + rows + "</div>"; }
   function byPosition(S, M, all) {
     var X = S.rs, chips = '<div class="txf" role="group" aria-label="Position">' + POS.map(function (x) { return btn("rsdpos", "chipb", ' data-v="' + x[0] + '" aria-pressed="' + (X.dpos === x[0]) + '"', x[0]); }).join("") + "</div>";
     var rows = Object.keys(all.teams || {}).sort().map(function (code) {
       var sl = slotsFor(all.teams[code], X.dpos); if (!sl.length) return "";
-      var st = sl.map(function (r) { return r.players[0]; }).filter(Boolean), bk = [];
-      sl.forEach(function (r) { r.players.slice(1).forEach(function (p) { bk.push(p); }); });
-      return '<div class="rsdt"><b class="rsdc">' + esc(code) + "</b>" + btn("rsdteam", "link sm", ' data-v="' + esc(code) + '"', "Team ▸") +
-        '<div class="rsdl"><span class="mu sm">' + (st.length > 1 ? "Starters" : "Starter") + "</span>" + names(S, M, st) + "</div>" +
-        (bk.length ? '<div class="rsdl"><span class="mu sm">Backups</span>' + names(S, M, bk) + "</div>" : "") + "</div>";
+      return '<div class="rsgt" role="rowgroup">' + sl.map(function (r, i) {
+        return '<div class="rsgr" role="row">' + (i === 0 ? btn("rsdteam", "rsgc", ' data-v="' + esc(code) + '" aria-label="' + esc(code) + ' depth chart"', esc(code)) : "<span></span>") +
+          cell(S, M, r.players[0]) + '<span class="rsb">' + cell(S, M, r.players[1]) + more(r.players) + "</span></div>";
+      }).join("") + "</div>";
     }).join("");
     var miss = arr(all.missing).length ? '<div class="ex">ESPN didn’t answer for ' + esc(all.missing.join(", ")) + ".</div>" : "";
-    return chips + '<div class="card rsl">' + (rows || '<div class="ex pad">No players listed.</div>') + "</div>" + miss;
+    return chips + '<div class="card rsgw">' + (rows ? grid("Team", rows) : '<div class="ex pad">No players listed.</div>') + "</div>" + miss;
   }
   function byTeam(S, M, team) {
     var X = S.rs, r = rec(S, "depth", team), wait = waitOr(r, "depth chart", "rsdretry");
     var pick = '<label class="mkh" for="rsdteamsel">NFL team</label><select id="rsdteamsel" class="mksel" data-act="rsdteamsel">' + TEAMS.map(function (c) { return '<option value="' + c + '"' + (team === c ? " selected" : "") + ">" + c + "</option>"; }).join("") + "</select>";
     if (wait) return pick + wait;
     var groups = arr(r.data.groups), sides = groups.map(function (g) { return g.side; }), side = sides.indexOf(X.dside) >= 0 ? X.dside : sides[0];
-    var seg = '<div class="seg scseg" role="group" aria-label="Unit">' + groups.map(function (g) { return '<button data-act="rsdside" data-v="' + esc(g.side) + '" aria-pressed="' + (g.side === side) + '">' + esc(g.label) + "</button>"; }).join("") + "</div>";
+    var seg = '<div class="seg scseg" role="group" aria-label="Unit">' + groups.map(function (g) { return '<button data-act="rsdside" data-v="' + esc(g.side) + '" aria-pressed="' + (g.side === side) + '">' + esc(g.label.replace("Special teams", "Special")) + "</button>"; }).join("") + "</div>";
     var g = groups.filter(function (x) { return x.side === side; })[0];
-    return pick + seg + (g ? '<div class="card bandc"><h2 class="band"><span class="in">' + esc(team + " " + g.label) + '</span><span class="sctag">' + esc(g.formation) + "</span></h2>" +
-      g.rows.map(function (rw) { return '<div class="rsdl"><span class="rsds">' + esc(rw.slot) + "</span>" + names(S, M, rw.players) + "</div>"; }).join("") + "</div>" : "");
+    return pick + seg + (g ? '<div class="card rsgw">' + grid("Spot", g.rows.map(function (rw) {
+      return '<div class="rsgr" role="row"><span class="rsgs">' + esc(rw.slot) + "</span>" + cell(S, M, rw.players[0]) + '<span class="rsb">' + cell(S, M, rw.players[1]) + more(rw.players) + "</span></div>";
+    }).join("")) + '<div class="ex">' + esc(team + " · " + g.formation) + "</div></div>" : "");
   }
+  function names(S, M, list) { return list.map(function (p) { return cell(S, M, p); }).join(""); }
   function depthBody(S, M) {
     var X = S.rs, seg = '<div class="seg scseg" role="group" aria-label="View"><button data-act="rsdview" data-v="pos" aria-pressed="' + (X.dview === "pos") + '">By position</button><button data-act="rsdview" data-v="team" aria-pressed="' + (X.dview === "team") + '">By team</button></div>';
-    var note = '<div class="ex">Depth charts: ESPN. A starter is first in each spot; O out, Q questionable, D doubtful, I injured reserve.</div>';
+    var note = '<div class="ex">Depth charts: ESPN. O out · Q questionable · D doubtful · I injured reserve. Tap a team for its full chart.</div>';
     if (X.dview === "team") return seg + byTeam(S, M, X.dteam || TEAMS[0]) + note;
     var r = rec(S, "depth", "ALL"), wait = waitOr(r, "depth charts", "rsdretry");
     return seg + (wait || byPosition(S, M, r.data)) + note;

@@ -348,7 +348,9 @@ test("Game stats (Keith 2026-11-28: \"Can u add stats to the nfl scores\"): the 
   const espn = { ok: true, source: "espn", season: 2026, week: wk, games: [{ id: "401873090", kickoff: 1795700000, state: "in", completed: false, detail: "4:12 - 3rd", period: 3, clock: "4:12", network: "FOX", teams: [tm("SF", "49ers", false, 17), tm("SEA", "Seahawks", true, 10)], situation: null, odds: null, leaders: [] }] };
   const game = { ok: true, source: "espn", event: "401873090", state: "in", completed: false, detail: "4:12 - 3rd", teams: [
     { code: "SF", home: false, score: 17, stats: [{ key: "totalYards", label: "Total yards", value: "301" }, { key: "turnovers", label: "Turnovers", value: "0" }], groups: [{ group: "passing", labels: ["C/ATT", "YDS", "AVG", "TD", "INT", "SACKS", "QBR", "RTG"], rows: [{ name: "B. Purdy", mfl: "15698", stats: ["18/24", "231", "9.6", "2", "0", "1-6", "80.1", "130.2"] }, { name: "Backup Guy", mfl: "", stats: ["1/1", "4", "4.0", "0", "0", "0-0", "--", "83.3"] }, { name: "Free Agent", mfl: "90001", stats: ["0/1", "0", "0.0", "0", "0", "0-0", "--", "39.6"] }] }] },
-    { code: "SEA", home: true, score: 10, stats: [{ key: "totalYards", label: "Total yards", value: "198" }, { key: "turnovers", label: "Turnovers", value: "2" }], groups: [{ group: "receiving", labels: ["REC", "YDS", "AVG", "TD", "LONG", "TGTS"], rows: [{ name: "R. Shaheed", mfl: "16080", stats: ["3", "40", "13.3", "0", "22", "5"] }] }] }] };
+    { code: "SEA", home: true, score: 10, stats: [{ key: "totalYards", label: "Total yards", value: "198" }, { key: "turnovers", label: "Turnovers", value: "2" }], groups: [{ group: "receiving", labels: ["REC", "YDS", "AVG", "TD", "LONG", "TGTS"], rows: [{ name: "R. Shaheed", mfl: "16080", stats: ["3", "40", "13.3", "0", "22", "5"] }] },
+      { group: "defensive", labels: ["TOT", "SOLO", "SACKS", "TFL", "PD", "QB HTS", "TD"], rows: [{ name: "D. Guy", mfl: "90004", stats: ["7", "5", "1", "2", "1", "1", "0"] }] },
+      { group: "kicking", labels: ["FG", "PCT", "LONG", "XP", "PTS"], rows: [{ name: "K. Leg", mfl: "", stats: ["2/3", "66.7", "51", "1/1", "7"] }] }] }] };
   const a = await boot2({ espn, game }); await a.click({ "data-act": "nav", "data-v": "league" }); await tick(60);
   await a.click({ "data-act": "scnfl" }); await tick(40);
   await a.click({ "data-act": "scgame", "data-v": "401873090" }); await tick(40);
@@ -359,6 +361,7 @@ test("Game stats (Keith 2026-11-28: \"Can u add stats to the nfl scores\"): the 
   t.match(tx, /49ers 17 Passing C\/ATT YDS TD INT Pts B\. Purdy \S+ 18\/24 231 2 0 20\.5 Backup Guy 1\/1 4 0 0 — Free Agent 0\/1 0 0 0 11\.3/, "passing: four columns plus UPS points (MFL live scoring), the UPS team that has him; no MFL match: a dash; a free agent: MFL's playerScores (Keith 11-28 \"every player\")");
   t.match(tx, /Seahawks 10 Receiving REC YDS TD TGTS Pts R\. Shaheed \S+ 3 40 0 5 8\.0/);
   t.match(sh, /data-act="card" data-pid="15698" data-x="1">B\. Purdy<\/button>/, "a rostered player's name opens the shared profile");
+  t.match(tx, /Defense TOT SOLO SACKS PD Pts D\. Guy \S* ?7 5 1 1 3\.0 Kicking FG LONG XP PTS Pts K\. Leg 2\/3 51 1\/1 7 —/, "UPS's defense and kicking (Keith 11-29), with UPS points");
   t.doesNotMatch(tx, /QBR|RTG|AVG/, "no columns that would scroll sideways");
   t.match(tx, /Stats: ESPN\. Pts: UPS points from MFL’s scoring \(— = no MFL score yet\)\. The team after a name is the UPS team that has him\. How UPS scores/);
   await a.click({ "data-act": "scnfl" }); await tick(20);
@@ -423,21 +426,22 @@ test("Player news and depth charts (Keith 2026-11-29, \"Player card + Market\"):
   await a.click({ "data-act": "mksub", "data-v": "depth" }); await tick(40);
   tx = text(a.html());
   t.ok(a.W.rsReads.includes("depth:ALL"), "every team's chart in one read");
-  t.match(tx, /By position By team QB RB WR TE K P DL LB DB DEN Team ▸ Starter Bo Nix Backups Backup SF Team ▸ Starter Brock Purdy Yours Backups Mac Jones Q ESPN didn’t answer for NYJ\./, "QB: one row per NFL team, starter then backups, injury letter; a missing team said");
+t.match(tx, /By position By team QB RB WR TE K P DL LB DB Team Starter Backup DEN B\. Nix Backup SF B\. Purdy You M\. Jones Q ESPN didn’t answer for NYJ\./, "QB: a Team | Starter | Backup grid, short names, You / injury letter; a missing team said");
+  t.match(a.html(), /<button class="rsgc" data-act="rsdteam" data-v="SF" aria-label="SF depth chart">SF<\/button>/, "the team code opens its chart");
   await a.click({ "data-act": "rsdpos", "data-v": "DL" }); tx = text(a.html());
-  t.match(tx, /SF Team ▸ Starter Edge/); t.doesNotMatch(tx, /DEN Team/, "a team with no DL listed has no row");
+  t.match(tx, /Team Starter Backup SF Edge —/); t.doesNotMatch(tx, /DEN B\./, "a team with no DL listed has no row");
   await a.click({ "data-act": "rsdteam", "data-v": "SF" }); await tick(40);
   tx = text(a.html());
   t.ok(a.W.rsReads.includes("depth:SF"));
-  t.match(tx, /By position By team NFL team .* Offense Defense SF Offense 3WR 1TE QB Brock Purdy Yours Mac Jones Q WR1 WR One/, "by team: the unit picker, ESPN's formation, every spot");
-  await a.click({ "data-act": "rsdside", "data-v": "defense" }); t.match(text(a.html()), /SF Defense Base 4-3 D LDE Edge/);
+  t.match(tx, /By position By team NFL team .* Offense Defense Spot Starter Backup QB B\. Purdy You M\. Jones Q WR1 W\. One — SF · 3WR 1TE/, "by team: the unit picker, every spot as Starter | Backup, ESPN's formation");
+  await a.click({ "data-act": "rsdside", "data-v": "defense" }); t.match(text(a.html()), /Spot Starter Backup LDE Edge — SF · Base 4-3 D/);
   t.doesNotMatch(a.html(), /<table/, "no tables that could scroll sideways");
   // the player card's News tab
   await a.click({ "data-act": "card", "data-pid": "15698", "data-x": "1" }); await tick(20);
   t.match(a.html(), /data-act="ptab" data-v="news" aria-selected="false">News<\/button>/, "News where Preview 0 has its Schedule placeholder");
   await a.click({ "data-act": "ptab", "data-v": "news" }); await tick(40);
   const card = text(a.html().split('class="pbody"')[1] || "");
-  t.match(card, /Depth chart QB 1st of 2 SF offense Brock Purdy Yours Mac Jones Q News Brock Purdy Yours Purdy limited at practice 3h ago · ESPN · SF More news on MFL ↗ MFL carries RotoWire’s updates, which aren’t ours to show here\./, "his spot, the others at it, ESPN news tagging him, his MFL page");
+  t.match(card, /Depth chart QB 1st of 2 SF offense B\. Purdy You M\. Jones Q News Brock Purdy Yours Purdy limited at practice 3h ago · ESPN · SF More news on MFL ↗ MFL carries RotoWire’s updates, which aren’t ours to show here\./, "his spot, the others at it, ESPN news tagging him, his MFL page");
   t.doesNotMatch(card, /Free agent signs/, "only news that tags him");
   t.match(a.html(), /href="https:\/\/www48\.myfantasyleague\.com\/\d{4}\/player\?L=\d+&amp;P=15698"/);
   t.equal(a.W.posts.length, 0);

@@ -976,3 +976,22 @@ a.rsh:after{content:" ↗";color:var(--mu);font-weight:400}
 .rsinj{color:var(--cr);font-weight:700;font-size:11px}
 .rsrow{padding-left:0}
 .rsmfl{margin-top:12px;text-align:center;text-decoration:none}
+
+/* depth chart grid (Keith 2026-11-29: "Depth chart is clunky") */
+.rsgw{padding:4px 10px}
+.rsg{display:flex;flex-direction:column}
+.rsgh,.rsgr{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,1fr);gap:6px;align-items:center}
+.rsgh{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mu);padding:8px 0;border-bottom:2px solid var(--bd)}
+.rsgt{border-bottom:1px solid var(--bd);padding:4px 0}
+.rsgt:last-child{border-bottom:0}
+.rsgr{min-height:30px}
+.rsgc{font-weight:800;font-size:14px;text-align:left;background:none;border:0;padding:0;color:var(--tx);min-height:30px}
+.rsgs{font-size:12px;font-weight:700;color:var(--mu)}
+.rsc{display:flex;align-items:baseline;gap:4px;min-width:0}
+.rsn2{background:none;border:0;padding:0;font:inherit;font-size:14px;color:var(--tx);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.rsc.me .rsn2{color:var(--ac);font-weight:700}
+.rsm{font-size:10px;color:var(--mu);white-space:nowrap}
+.rsm.me{color:var(--ac);font-weight:700}
+.rsm.fa{color:var(--ok);font-weight:700}
+.rsb{display:flex;align-items:baseline;gap:4px;min-width:0}
+.rsx{font-size:11px}
