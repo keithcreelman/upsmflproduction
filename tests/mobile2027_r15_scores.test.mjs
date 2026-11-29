@@ -42,7 +42,7 @@ const FA = [
 const HOT = [{ id: "90001", percent: 27.4 }, { id: "0517", percent: 26.3 }, { id: "90002", percent: 14.6 }, { id: "90003", percent: 3.1 }];
 
 function boot(opts = {}) {
-  const W = { league: opts.league || null, detail: [], detailFail: !!opts.detailFail, live: opts.live || LIVE(), liveReads: [], timers: [], size: opts.rosterSize || 30, mode: opts.mode || "bbid", rounds: (opts.rounds || []).map((r) => ({ round: r.round, picks: r.picks.map((p) => ({ ...p })) })), posts: [], roster: team(ME).players.map((p) => p.id),
+  const W = { league: opts.league || null, future: !!opts.future, nextWeekly: opts.nextWeekly || null, detail: [], detailFail: !!opts.detailFail, live: opts.live || LIVE(), liveReads: [], timers: [], size: opts.rosterSize || 30, mode: opts.mode || "bbid", rounds: (opts.rounds || []).map((r) => ({ round: r.round, picks: r.picks.map((p) => ({ ...p })) })), posts: [], roster: team(ME).players.map((p) => p.id),
     loseReply: 0, dropWrite: 0, sneak: null, refuse: null };
   const calls = [];
   const answer = (status, body) => ({ ok: status < 400, status, text: async () => JSON.stringify(body), headers: { get: () => "" } });
@@ -84,10 +84,10 @@ function boot(opts = {}) {
     if (p === "/api/mfl-export" && T === "projectedScores") return answer(200, { projectedScores: { week: u.searchParams.get("W"), playerScore: [{ id: "90001", score: "13.6" }, { id: "90002", score: "9" }, { id: "90003", score: "" }, { id: "15698", score: "18" }, { id: "16080", score: "16" }, { id: "17051", score: "10" }, { id: "13635", score: "9" }] } });
     if (p === "/api/mfl-export" && T === "rosters") return answer(200, { rosters: { franchise: { id: ME, player: W.roster.map((id) => ({ id })) } } });
     if (p === "/roster-workbench") return answer(200, FX.roster_workbench);
-    if (p === "/api/current-lineup-week") return answer(200, FX.current_lineup_week);
+    if (p === "/api/current-lineup-week") return answer(200, W.future ? { ...FX.current_lineup_week, future_lineups: true } : FX.current_lineup_week);
     if (p === "/api/cap-penalty/preview") return answer(200, FX.cap_penalty);
     if (T === "league") return answer(200, W.league || FX.league);
-    if (T === "weeklyResults") return answer(200, FX.weekly_results);
+    if (T === "weeklyResults") { if (W.nextWeekly && Number(u.searchParams.get("W")) === Number(FX.current_lineup_week.week) + 1) return answer(200, W.nextWeekly); return answer(200, FX.weekly_results); }
     return answer(404, {});
   };
   const listeners = {}, storage = opts.signedOut ? {} : { ups_mfl_user_id: "owner-token" };
@@ -257,6 +257,29 @@ test("Home › Needs you (Keith 2026-11-28): lineup issues, the waiver run and y
   t.match(a.html(), /data-act="nav" data-v="team" aria-current="page"/, "the lineup row opens Team");
   t.match(a.html(), /data-act="sub" data-v="roster" aria-selected="true"/, "on Roster");
   t.equal(a.W.posts.length, 0);
+});
+
+test("Home › Needs you, next week (Keith 2026-11-28 \"A\"): no lineup set yet, or a starter set ahead who is on a bye; only with a worker that accepts a future week", async () => {
+  const nx = Number(FX.current_lineup_week.week) + 1, empty = { weeklyResults: { week: String(nx), matchup: [{ franchise: [{ id: "0010", isHome: "0" }, { id: "0003", isHome: "1" }] }] } };
+  const a = await boot2({ future: true, nextWeekly: empty }); await a.click({ "data-act": "nav", "data-v": "home" }); await tick(80);
+  const card = () => text(a.html().split('class="card bandc hneed"')[1] || "").split("Live scoring")[0];
+  t.match(card(), new RegExp("This week Week " + nx + ": no lineup set You can set it ahead\\."), "said once, under This week");
+  t.equal(a.calls.filter((c) => c.url.includes("TYPE=weeklyResults") && new URL(c.url).searchParams.get("W") === String(nx)).length, 1, "next week read once");
+  await a.click({ "data-act": "hgo", "data-v": "ahead" }); await tick(60);
+  t.match(a.html(), /data-act="nav" data-v="team" aria-current="page"/); t.match(text(a.html()), new RegExp("Week " + nx + " ahead"), "the row opens next week's lineup");
+  // an older worker: no next-week row and no next-week read
+  const b = await boot2({ nextWeekly: empty }); await b.click({ "data-act": "nav", "data-v": "home" }); await tick(80);
+  t.doesNotMatch(text(b.html()), /no lineup set You can set it ahead/);
+  t.equal(b.calls.filter((c) => c.url.includes("TYPE=weeklyResults") && new URL(c.url).searchParams.get("W") === String(nx)).length, 0);
+  // a starter set ahead who is on a bye that week
+  const pl = FX.roster_workbench.teams.find((tm) => tm.franchise_id === "0010").players.find((p) => p.status !== "taxi" && p.status !== "ir"), was = pl.bye;
+  pl.bye = nx;   // this test only: one player's bye week is next week
+  try {
+    const c = await boot2({ future: true, nextWeekly: { weeklyResults: { week: String(nx), matchup: [{ franchise: [{ id: "0010", starters: String(pl.id) + ",", player: [{ id: String(pl.id), status: "starter" }] }, { id: "0003" }] }] } } });   // MFL's real future-week shape (Gride's Week 13, 11-28): a player list with statuses, plus starters
+    await c.click({ "data-act": "nav", "data-v": "home" }); await tick(80);
+    t.match(text(c.html()), new RegExp("1 starter is on a bye in Week " + nx), "a bye in next week's lineup needs you");
+  } finally { pl.bye = was; }
+  t.equal(a.W.posts.length + b.W.posts.length, 0);
 });
 
 test("Bench folds away, All-Play by live and by projection, and the team picker", async () => {

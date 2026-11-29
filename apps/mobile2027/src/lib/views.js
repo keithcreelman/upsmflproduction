@@ -255,6 +255,15 @@
         else soon.push(hrow("", lineupCount(lu), a.injuriesChecked ? "" : "Injuries not checked yet.", "lineup"));
       }
     }
+    // next week, set ahead (Keith 2026-11-28 "A"; MFL lists a future week's lineup in its weekly results, verified 11-28 with Gride's Week 13 write):
+    // no lineup yet, or starters already set who are on a bye that week. Only with a worker that accepts a future week.
+    var nx = cur ? cur + 1 : 0, nrec = nx && S.futureOk && S.intel && S.intel.wk ? S.intel.wk[nx] : null;
+    if (nrec && nrec.state === "ok") {
+      var NL = R.lineupFor(S, t, nx), nst = NL.state === "ok" && NL.starters ? NL.starters : [];
+      var onBye = nst.filter(function (p) { return p.bye === nx; });
+      if (onBye.length) now.push(hrow("wn", onBye.length + (onBye.length === 1 ? " starter is" : " starters are") + " on a bye in Week " + nx, onBye.slice(0, 3).map(function (p) { return p.name; }).join(" · "), "ahead"));
+      else if (!nst.length && (NL.state === "ok" || NL.state === "missing")) soon.push(hrow("", "Week " + nx + ": no lineup set", "You can set it ahead.", "ahead"));
+    }
     // roster limit (active only; taxi and IR don't count, canon)
     var lim = m.limits && m.limits.roster;
     if (lim && t.counts.active > lim) now.push(hrow("wn", "Active roster " + t.counts.active + " of " + lim, (t.counts.active - lim) + " over the limit.", "roster"));

@@ -1029,6 +1029,7 @@
   function ensureHome() {
     if (S.tab !== "home" || !S.model || S.sample.on) return;
     if (!S.intel.status) ensureStatus(false);
+    if (S.futureOk && S.model.week && !S.intel.wk[S.model.week + 1]) { var nx = S.model.week + 1; intelRead(S.intel.wk, nx, function (f) { return loader.loadWeekly(nx, f); }, false); }   // next week's lineup, set ahead
     if (S.mk && WV()) {
       if (S.mk.st.state === "idle") mkRead("st", function () { return WV().state(cfg); }, function (b) { return b; });
       if (mkMe() && S.mk.pend.state === "idle") mkPending();
@@ -1274,7 +1275,8 @@
     else if (act === "leavestay") { S.leave = null; S.sheet = null; render(); }
     else if (act === "signout") { if (U.submit) U.submit.signOut(); S.me = { signedIn: false, why: "Signed out" }; render(true); }
     else if (act === "hgo") {   // Home › Needs you: each row opens the screen that fixes it
-      if (v === "lineup" || v === "roster") { S.tab = "team"; S.sub = "roster"; if (v === "lineup") S.view = "lineup"; }
+      if (v === "lineup" || v === "roster") { S.tab = "team"; S.sub = "roster"; if (v === "lineup") { S.view = "lineup"; S.wk = null; } }
+      else if (v === "ahead" && S.futureOk && S.model && S.model.week) { S.tab = "team"; S.sub = "roster"; S.view = "lineup"; S.wk = S.model.week + 1; }   // next week, set ahead
       else if (v === "trades" && S.tr) { S.tab = "team"; S.sub = "trades"; }
       else if ((v === "market" || v === "bids") && S.mk) { S.tab = "market"; S.mk.sub = v === "bids" ? "bids" : "find"; }
       else return;
