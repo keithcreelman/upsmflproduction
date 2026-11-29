@@ -66,8 +66,10 @@
   // Market › News, one card per PLAYER (Keith 2026-11-29: "feels messy ... any way to consolidate?"; the layout of the Research › Player News
   // screen he sent): his photo, name, position and team, who has him in UPS, then the newest headline with its source and time. Every other
   // update about him folds under "N more". A story naming no player goes to League headlines, folded at the bottom.
-  // news is the last seven days (team feeds and quiet accounts reach back months); an item with no readable time is kept
-  function recent(e) { var t = Date.parse(e.at); return !isFinite(t) || Date.now() - t <= 7 * 864e5; }
+  // the time window (Keith 2026-11-29: "default last 7 days but also give last 14 and 28"); an item with no readable time is kept
+  var WIN = [["7", "Last 7 days"], ["14", "Last 14 days"], ["28", "Last 28 days"]];
+  function days(S) { var d = parseInt(S.rs && S.rs.nwin, 10); return d === 14 || d === 28 ? d : 7; }
+  function within(d) { return function (e) { var t = Date.parse(e.at); return !isFinite(t) || Date.now() - t <= d * 864e5; }; }
   function entryOf(it) {
     var exact = arr(it.athletes).filter(function (a) { return a.mfl; }), named = arr(it.mentions).filter(function (a) { return a.mfl; });
     var who2 = exact.length ? exact[0].mfl : named.length ? named[0].mfl : "";
@@ -91,9 +93,9 @@
     var X = S.rs, src = X.nsrc || "all", es = rec(S, "news", X.nteam || "all"), so = rec(S, "rep", "social"), tm = rec(S, "rep", "teams");
     var chips = '<div class="txf" role="group" aria-label="Show">' + NF.map(function (f) { return btn("rsnf", "chipb", ' data-v="' + f[0] + '" aria-pressed="' + (X.nf === f[0]) + '"', f[1]); }).join("") + "</div>";
     var sel = function (id, act, opts, cur) { return '<select id="' + id + '" class="mksel" data-act="' + act + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (cur === o[0] ? " selected" : "") + ">" + esc(o[1]) + "</option>"; }).join("") + "</select>"; };
-    var pickers = '<div class="rnsel"><label><span class="mkh">Source</span>' + sel("rsnsrcsel", "rsnsrcsel", SRC, src) + '</label><label><span class="mkh">NFL team</span>' + sel("rsnteam", "rsnteam", [["", "All teams"]].concat(TEAMS.map(function (c) { return [c, c]; })), X.nteam || "") + "</label></div>";
-    var raw = [], issues = [];
-    function add(r, what, want) { if (!(src === "all" || src === want)) return; var l = partLine(r, what); if (l) issues.push(l); if (r && r.state === "ok") arr(r.data.items).forEach(function (it) { var e = entryOf(it); if (recent(e)) raw.push(e); }); }
+    var pickers = '<div class="rnsel"><label><span class="mkh">When</span>' + sel("rsnwin", "rsnwin", WIN, String(days(S))) + '</label><label><span class="mkh">Source</span>' + sel("rsnsrcsel", "rsnsrcsel", SRC.map(function (x) { return [x[0], x[0] === "all" ? "All" : x[1]]; }), src) + '</label><label><span class="mkh">NFL team</span>' + sel("rsnteam", "rsnteam", [["", "All"]].concat(TEAMS.map(function (c) { return [c, c]; })), X.nteam || "") + "</label></div>";
+    var raw = [], issues = [], inWin = within(days(S));
+    function add(r, what, want) { if (!(src === "all" || src === want)) return; var l = partLine(r, what); if (l) issues.push(l); if (r && r.state === "ok") arr(r.data.items).forEach(function (it) { var e = entryOf(it); if (inWin(e)) raw.push(e); }); }
     add(es, "ESPN", "espn"); add(so, "Reporters", "bluesky"); add(tm, "Team sites", "team");
     raw.sort(function (a, b) { return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; });
     var groups = [], byPid = {}, league = [];
@@ -106,10 +108,10 @@
     });
     var shown = groups.slice(0, X.nmore ? groups.length : 30), open = X.nopen || {};
     var body = shown.length ? '<div class="rnlist">' + shown.map(function (g) { return playerCard(S, M, g, !!open[g.pid]); }).join("") + "</div>" + (shown.length < groups.length ? btn("rsnmore", "btn blk", "", "Show all " + groups.length + " players") : "") :
-      '<div class="ex pad">No player news ' + (X.nf === "mine" ? "on your players" : X.nf === "fa" ? "on free agents" : "") + (X.nteam ? " for " + esc(X.nteam) : "") + " right now.</div>";
+      '<div class="ex pad">No player news ' + (X.nf === "mine" ? "on your players" : X.nf === "fa" ? "on free agents" : "") + (X.nteam ? " for " + esc(X.nteam) : "") + " in the last " + days(S) + " days.</div>";
     var lg = league.length ? '<button class="xt" data-act="rnleague" aria-expanded="' + !!X.nleague + '"><span>League headlines · ' + league.length + '</span><span class="go" aria-hidden="true">▸</span></button>' +
       (X.nleague ? '<div class="card rnlist">' + league.slice(0, 40).map(function (e) { return '<div class="rnxi">' + line(e, false) + "</div>"; }).join("") + "</div>" : "") : "";
-    return chips + pickers + body + lg + '<div class="ex">The last 7 days from ESPN, reporters on Bluesky and the teams’ own sites. “Names him” means matched by name, not an official tag.' + (issues.length ? " (" + esc(issues.join("; ")) + ".)" : "") + "</div>";
+    return chips + pickers + body + lg + '<div class="ex">ESPN, reporters on Bluesky and the teams’ own sites. “Names him” means matched by name, not an official tag.' + (issues.length ? " (" + esc(issues.join("; ")) + ".)" : "") + "</div>";
   }
 
   // ---------- depth charts ----------
@@ -196,7 +198,7 @@
     var nr = team ? rec(S, "news", team) : null, all = [], waiting = !nr || nr.state === "loading";
     if (nr && nr.state === "ok") arr(nr.data.items).forEach(function (it) { if (arr(it.athletes).some(function (a) { return a.mfl === p.id; })) all.push(entryOf(it)); });
     ["social", "teams"].forEach(function (k) { var r2 = rec(S, "rep", k); if (!r2 || r2.state === "loading") waiting = true; if (r2 && r2.state === "ok") arr(r2.data.items).forEach(function (it) { if (arr(it.mentions).some(function (m) { return m.mfl === p.id; })) { var e = entryOf(it); e.exact = false; all.push(e); } }); });
-    all = all.filter(recent);
+    all = all.filter(within(days(S)));
     all.sort(function (a, b) { return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; });
     out += all.length ? '<div class="rnlist">' + all.slice(0, 15).map(function (e) { return '<div class="rnxi">' + line(e, false) + "</div>"; }).join("") + "</div>" :
       '<div class="ex">' + (waiting && team ? "Loading news…" : "No recent news on him.") + "</div>";

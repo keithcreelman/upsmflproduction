@@ -1005,7 +1005,8 @@ a.rsh:after{content:" ↗";color:var(--mu);font-weight:400}
 .rsp .mu.sm{margin-right:2px}
 
 /* News, one card per player (Keith 2026-11-29: "feels messy ... consolidate") */
-.rnsel{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rnsel{display:grid;grid-template-columns:1.25fr 1fr .8fr;gap:6px}
+.rnsel .mksel{min-width:0;width:100%}
 .rnsel label{display:flex;flex-direction:column;min-width:0}
 .rnlist{display:flex;flex-direction:column;gap:8px}
 .rnc{background:var(--sf);border:1px solid var(--bd);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:6px}

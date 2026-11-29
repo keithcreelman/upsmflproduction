@@ -417,11 +417,15 @@ test("Player news and depth charts (Keith 2026-11-29, \"Player card + Market\"):
   await a.click({ "data-act": "mksub", "data-v": "news" }); await tick(40);
   let tx = text(a.html());
   t.deepEqual(a.W.rsReads.slice().sort(), ["news:all", "rep:social", "rep:teams"], "ESPN, reporters and team sites, one read each");
-  t.match(tx, /All My players Free agents Source All sources ESPN Reporters Team sites NFL team All teams .* Brock Purdy QB · SF Yours 49ers QB Brock Purdy is out Sunday\. 1h ago · Ian Rapoport on Bluesky · names him 2 more updates ▸ Mason Rudolph QB · PIT FA Free agent signs 5h ago · ESPN League headlines · 1 ▸/, "one card per player: photo, name, team, who has him, the newest update with source and time; his other updates folded");
+  t.match(tx, /All My players Free agents When Last 7 days Last 14 days Last 28 days Source All ESPN Reporters Team sites NFL team All .* Brock Purdy QB · SF Yours 49ers QB Brock Purdy is out Sunday\. 1h ago · Ian Rapoport on Bluesky · names him 2 more updates ▸ Mason Rudolph QB · PIT FA Free agent signs 5h ago · ESPN League headlines · 1 ▸/, "one card per player: photo, name, team, who has him, the newest update with source and time; his other updates folded");
   t.equal((a.html().match(/class="rnc"/g) || []).length, 2, "Purdy's three updates are ONE card; the free agent's is the other");
   t.match(tx, /League headlines · 1/, "a story naming no player is folded at the bottom");
   t.doesNotMatch(tx, /League story/, "folded until opened");
-  t.doesNotMatch(a.html(), /Old Purdy item/, "older than 7 days: left out");
+  t.doesNotMatch(a.html(), /Old Purdy item/, "older than 7 days: left out by default");
+  t.match(a.html(), /<option value="7" selected>Last 7 days<\/option><option value="14">Last 14 days<\/option><option value="28">Last 28 days<\/option>/, "7 days is the default");
+  await a.change({ "data-act": "rsnwin" }, "14"); await a.click({ "data-act": "rnfold", "data-v": "15698" });
+  t.match(text(a.html()), /Old Purdy item 9d ago · ESPN/, "14 days: the 9-day-old update is back, under his card");
+  await a.click({ "data-act": "rnfold", "data-v": "15698" }); await a.change({ "data-act": "rsnwin" }, "7");
   t.match(tx, /“Names him” means matched by name, not an official tag\. \(no answer from Matt Barrows\.\)/, "one footnote; a source that didn't answer is said");
   t.match(a.html(), /<a class="rnl post" href="https:\/\/bsky\.app\/profile\/rapsheet\.bsky\.social\/post\/3abc" target="_blank" rel="noopener noreferrer">49ers QB Brock Purdy is out Sunday\.<\/a>/, "a post opens on Bluesky");
   await a.click({ "data-act": "rnfold", "data-v": "15698" }); tx = text(a.html());
