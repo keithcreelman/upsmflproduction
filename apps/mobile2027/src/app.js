@@ -1028,6 +1028,8 @@
     else if (act === "scmu") { c.mu = v || ""; render(true); }   // one of the viewed team's games
     else if (act === "scall") { S.sheet = "scall"; render(); }   // All matchups (Keith 11-28: no sideways strip)
     else if (act === "scweeks") { S.sheet = "scweeks"; render(); }   // the week picker (Keith 2026-11-28)
+    else if (act === "scnfl") { S.sheet = "scnfl"; render(); ensureCalendar(false); }   // NFL scores (Keith 2026-11-28): records come from the full-season schedule
+    else if (act === "scnflclose") { S.sheet = null; render(); }
     else if (act === "scweek") { var sw = parseInt(v, 10), scw = S.model && S.model.week; if (sw >= 1 && scw && sw <= scw) { c.wk = sw === scw ? null : sw; c.mu = ""; c.bd = null; S.sheet = null; render(); scLoad(false); } }
     else if (act === "scpick") { c.mu = v || ""; S.sheet = null; render(); }
     else if (act === "scallclose") { S.sheet = null; render(); }

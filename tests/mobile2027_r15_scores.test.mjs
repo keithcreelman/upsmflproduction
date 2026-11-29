@@ -298,6 +298,21 @@ test("Scores week picker (Keith 2026-11-28): current week, played weeks folded; 
   t.equal(a.W.posts.length, 0);
 });
 
+test("NFL scores (Keith 2026-11-28, from ESPN's sheet): the week's NFL games, live first, then to come, then final; the clock, the winner, your starters per game; records from finals", async () => {
+  const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "league" }); await tick(60);
+  t.match(a.html(), /<button class="btn blk scnflb" data-act="scnfl">NFL scores<\/button>/);
+  await a.click({ "data-act": "scnfl" }); await tick(40);
+  const sh = a.html().split('aria-label="NFL scores"')[1] || "", tx = text(sh);
+  t.match(tx, /NFL scores · Week \d+ Close Live Bills 14 Chiefs 10 Live · 20 min left Still to play Steelers Browns 1 starter of yours Final Seahawks 20 49ers 27 Final 2 starters of yours/, "live, then to come, then final; away team first; your starters per game (Judkins CLE; Purdy SF and Shaheed SEA)");
+  t.match(sh, /<div class="nflt won"><span class="in"><b>49ers<\/b>/, "the winner of a final in bold");
+  t.doesNotMatch(tx, /Total|ML:|Fox|CBS/, "no total, moneyline or network: MFL sends none");
+  await a.click({ "data-act": "scnflclose" }); t.doesNotMatch(a.html(), /aria-label="NFL scores"/);
+  const SC = await import(pathToFileURL(path.join(SRC, "lib/scores.js")).href).then((m) => m.default || m);
+  const rec = SC.nflRecords({ intel: { cal: { state: "ok", data: { days: { 1: [{ secs: "0", teams: [{ id: "MIN", score: "24" }, { id: "ATL", score: "10" }] }, { secs: "1800", teams: [{ id: "NOS", score: "7" }, { id: "CIN", score: "3" }] }], 2: [{ secs: "0", teams: [{ id: "ATL", score: "17" }, { id: "MIN", score: "17" }] }] } } } } });
+  t.deepEqual(rec.MIN, { w: 1, l: 0, t: 1 }); t.deepEqual(rec.ATL, { w: 0, l: 1, t: 1 }); t.equal(rec.NO, undefined, "an unfinished game counts for nobody");
+  t.equal(a.W.posts.length, 0);
+});
+
 test("Bench folds away, All-Play by live and by projection, and the team picker", async () => {
   const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "league" }); await tick(60);
   t.doesNotMatch(text(a.html()), /W\. Anderson DL · HOU/, "the bench is folded by default");

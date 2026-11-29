@@ -936,3 +936,13 @@ button.btnrow{cursor:pointer}
 .txs{flex:0 0 14px;font-weight:800;text-align:center}.txs.ok{color:var(--ok)}.txs.cr{color:var(--cr)}
 .txside .lps{margin:4px -12px 2px}
 .txc{font-size:13px;color:var(--tx);border-left:3px solid var(--bd);padding:2px 0 2px 10px;margin-top:4px;white-space:pre-wrap;overflow-wrap:anywhere}
+/* NFL scores (Keith 2026-11-28): one card per game, the two teams stacked with records and scores, the clock or kickoff on the right */
+.scnflb{margin-top:8px}
+.nflg{display:grid;grid-template-columns:1fr auto;gap:4px 10px;margin-bottom:8px}
+.nflg.live{border-color:var(--ac);border-width:2px}
+.nflrows{display:flex;flex-direction:column;gap:4px;min-width:0}
+.nflt{display:flex;align-items:baseline;gap:8px;font-size:15px}.nflt .in{flex:1;min-width:0}.nflt.won b{font-weight:800}
+.nfls{flex:none;font-variant-numeric:tabular-nums;font-size:16px}
+.nflp{color:var(--ac);font-size:11px}
+.nflst{align-self:center;text-align:right;font-size:13px;border-left:1px solid var(--bd);padding-left:10px}
+.nflft{grid-column:1 / -1;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;flex-wrap:wrap}
