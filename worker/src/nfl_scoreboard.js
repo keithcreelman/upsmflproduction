@@ -83,7 +83,8 @@ export async function readScoreboard(p, { fetchImpl = fetch, cache = null, now =
 // team's passing, rushing and receiving lines. Links, headshots, news, odds and every other part of the summary are dropped.
 const TEAM_STATS = [["totalYards", "Total yards"], ["netPassingYards", "Passing"], ["rushingYards", "Rushing"], ["firstDowns", "1st downs"], ["thirdDownEff", "3rd down"],
   ["redZoneAttempts", "Red zone"], ["turnovers", "Turnovers"], ["totalPenaltiesYards", "Penalties"], ["possessionTime", "Possession"]];
-const GROUPS = ["passing", "rushing", "receiving"];
+// every group UPS scores (Keith 2026-11-29: "nfl stats needs our defense and kicking"): offense, then IDP defense, then kicking, punting, returns
+const GROUPS = ["passing", "rushing", "receiving", "defensive", "interceptions", "fumbles", "kicking", "punting", "kickReturns", "puntReturns"];
 export function gameParams(q) {
   const ev = s(q.get("event")), season = s(q.get("season") || String(new Date().getUTCFullYear()));
   if (!/^\d{6,12}$/.test(ev)) return { ok: false, error: "event must be ESPN's game id" };
