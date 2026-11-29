@@ -1015,11 +1015,17 @@
     render(true);
     if (TTs.nflSchedule) TTs.nflSchedule(cfg, wk).then(function (res) { var d = res && res.ok ? U.scores.parseNfl(res.body) : null; if (d) { S.sc.nfl = { state: "ok", data: d, at: Date.now() }; render(true); } }, function () {});   // NFL scores, refreshed with live scoring
     if (TTs.standings && S.sc.stand.state === "idle") { S.sc.stand = { state: "loading" }; TTs.standings(cfg).then(function (res) { var d = res && res.ok ? U.scores.parseStand(res.body) : null; S.sc.stand = d ? { state: "ok", data: d } : { state: "error" }; render(true); }, function () { S.sc.stand = { state: "error" }; }); }   // records, once
+    if (S.sheet === "scnfl") scEspn(true);   // the NFL scores sheet is open: ESPN with the same refresh
     TTs.liveScoring(cfg, wk).then(function (res) {
       var b = res && res.ok && res.body && res.body.liveScoring ? res.body : null;
       S.sc.live = b ? { state: "ok", data: { week: wk, body: b }, at: Date.now() } : (S.sc.live.state === "ok" ? Object.assign(S.sc.live, { busy: false }) : { state: "error", why: (res && res.body && (res.body.error || res.body.message)) || ("HTTP " + (res && res.status)) });
       render(true); scSchedule();
     }, function (e) { S.sc.live = S.sc.live.state === "ok" ? Object.assign(S.sc.live, { busy: false }) : { state: "error", why: String((e && e.message) || e) }; render(true); scSchedule(); });
+  }
+  // NFL scores from ESPN (Keith 2026-11-28 "Yes"): read when the sheet opens, again with each live refresh while it is open
+  function scEspn(force) {
+    var w = U.scores.week(S); if (!S.sc || !w || S.sample.on) return;
+    loader.loadNflBoard(w, force).then(function (r) { S.sc.espn = r.state === "ok" ? { state: "ok", data: r.data, week: w, at: r.at } : { state: "error", week: w, why: r.error || "" }; if (S.sheet === "scnfl") render(true); });
   }
   if (document && document.addEventListener) document.addEventListener("visibilitychange", function () { if (!document.hidden && scVisible()) scLoad(false); });   // back on the page: catch up, then the timer resumes
   function scHandle(act, v, el) {
@@ -1028,7 +1034,7 @@
     else if (act === "scmu") { c.mu = v || ""; render(true); }   // one of the viewed team's games
     else if (act === "scall") { S.sheet = "scall"; render(); }   // All matchups (Keith 11-28: no sideways strip)
     else if (act === "scweeks") { S.sheet = "scweeks"; render(); }   // the week picker (Keith 2026-11-28)
-    else if (act === "scnfl") { S.sheet = "scnfl"; render(); ensureCalendar(false); }   // NFL scores (Keith 2026-11-28): records come from the full-season schedule
+    else if (act === "scnfl") { S.sheet = "scnfl"; render(); ensureCalendar(false); scEspn(false); }   // NFL scores (Keith 2026-11-28): ESPN through the Worker; MFL's schedule (and records) the fallback
     else if (act === "scnflclose") { S.sheet = null; render(); }
     else if (act === "scweek") { var sw = parseInt(v, 10), scw = S.model && S.model.week; if (sw >= 1 && scw && sw <= scw) { c.wk = sw === scw ? null : sw; c.mu = ""; c.bd = null; S.sheet = null; render(); scLoad(false); } }
     else if (act === "scpick") { c.mu = v || ""; S.sheet = null; render(); }

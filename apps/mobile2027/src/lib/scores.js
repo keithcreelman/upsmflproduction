@@ -311,9 +311,38 @@
     });
     return r;
   }
+  // ESPN's scoreboard through the Worker (Keith 2026-11-28 "Yes"): TV, odds, quarter and clock, down & distance, logos; MFL's sheet below is the fallback
+  function espnSheet(S, h, E, top) {
+    var c = ctx(S, h), mineBy = {};
+    if (c) c.team(viewFid(S)).starters.forEach(function (p) { var k = F.commonCode(p.nfl || ""); if (k) mineBy[k] = (mineBy[k] || 0) + 1; });
+    var providers = {};
+    function logo(t) { return t.logo ? '<span class="nfllg" aria-hidden="true"><img alt="" data-chain="' + esc(JSON.stringify([t.logo])) + '" referrerpolicy="no-referrer"></span>' : '<span class="nfllg" aria-hidden="true"></span>'; }
+    function row(t, other, g) {
+      var won = g.completed && t.score != null && other.score != null && t.score > other.score;
+      return '<div class="nflt' + (won ? " won" : "") + '">' + logo(t) + '<span class="in"><b>' + esc(t.name || t.code) + "</b>" + (t.possession ? ' <span class="nflp" aria-label="has the ball">●</span>' : "") +
+        (t.record ? ' <small class="mu">' + esc(t.record) + "</small>" : "") + '</span><b class="nfls">' + (t.score == null ? "" : esc(String(t.score))) + "</b></div>";
+    }
+    function card(g) {
+      var a = g.teams[0], b = g.teams[1], st = g.state === "post" ? "Final" : g.state === "in" ? (g.period ? "Q" + g.period + " " : "") + (g.clock || "") : String(F.etKickoff(g.kickoff) || g.detail || "").replace(":00 ", " ");
+      if (g.state === "in" && /half/i.test(g.detail)) st = "Halftime";
+      var o = g.odds, odds = o ? [o.details ? "Spread: " + o.details : "", o.overUnder != null ? "Total: " + o.overUnder : "", o.mlAway || o.mlHome ? "ML: " + (o.mlAway ? a.code + " " + o.mlAway : "") + (o.mlAway && o.mlHome ? " · " : "") + (o.mlHome ? b.code + " " + o.mlHome : "") : ""].filter(Boolean).join(" · ") : "";
+      if (o && o.provider) providers[o.provider] = true;
+      var mine = (mineBy[a.code] || 0) + (mineBy[b.code] || 0), sit = g.situation;
+      return '<div class="card nflg' + (g.state === "in" ? " live" : "") + '"><div class="nflrows">' + row(a, b, g) + row(b, a, g) + '</div><div class="nflst"><b>' + esc(st) + "</b>" + (g.network ? "<small>" + esc(g.network) + "</small>" : "") + "</div>" +
+        (sit && sit.downDistance ? '<div class="nflft"><span>' + esc(sit.downDistance) + (sit.redZone ? ' <span class="scinj">RZ</span>' : "") + "</span></div>" : "") +
+        (odds || mine ? '<div class="nflft">' + (odds ? '<span class="mu">' + esc(odds) + "</span>" : "<span></span>") + (mine ? '<span class="sctag">' + mine + (mine === 1 ? " starter of yours" : " starters of yours") + "</span>" : "") + "</div>" : "") + "</div>";
+    }
+    var gs = E.games.slice(), live = gs.filter(function (g) { return g.state === "in"; }), next = gs.filter(function (g) { return g.state === "pre"; }).sort(function (x, y) { return x.kickoff - y.kickoff; }), fin = gs.filter(function (g) { return g.state === "post"; }).sort(function (x, y) { return y.kickoff - x.kickoff; });
+    var out = (live.length ? '<div class="lps wklater">Live</div>' + live.map(card).join("") : "") + (next.length ? '<div class="lps wklater">Still to play</div>' + next.map(card).join("") : "") + (fin.length ? '<div class="lps wklater">Final</div>' + fin.map(card).join("") : "");
+    var src = '<div class="ex">Scores and TV: ESPN' + (Object.keys(providers).length ? "; odds: " + esc(Object.keys(providers).join(", ")) + " via ESPN" : "") + ".</div>";
+    return top + (out || '<div class="ex pad">No NFL games this week.</div>') + src + btn("scnflclose", "btn blk", "", "Close") + "</div></div>";
+  }
   function nflSheet(S, h) {
     var r = S.sc.nfl, w = week(S), d = r && r.state === "ok" && r.data && Number(r.data.week) === Number(w) ? r.data : null;
+    var E = S.sc.espn && S.sc.espn.state === "ok" && Number(S.sc.espn.week) === Number(w) ? S.sc.espn.data : null, espnDown = S.sc.espn && S.sc.espn.state === "error" && Number(S.sc.espn.week) === Number(w);
     var top = '<div class="layer"><div class="scrim" data-act="scnflclose"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="NFL scores" tabindex="-1"><div class="grab"></div><div class="top"><h3>NFL scores · Week ' + w + "</h3>" + btn("scnflclose", "btn", "", "Close") + "</div>";
+    if (E) return espnSheet(S, h, E, top);
+    if (!espnDown && !(S.sc.espn && Number(S.sc.espn.week) === Number(w))) return top + '<div class="ex pad">Loading the NFL games…</div></div></div>';
     if (!d || !d.games) return top + '<div class="ex pad">Loading the NFL games…</div></div></div>';
     var rec = records(S), c = ctx(S, h), mineBy = {};
     if (c) c.team(viewFid(S)).starters.forEach(function (p) { var k = F.commonCode(p.nfl || ""); if (k) mineBy[k] = (mineBy[k] || 0) + 1; });
@@ -332,7 +361,7 @@
     }
     var gs = d.games.slice(), live = gs.filter(function (g) { return g.live; }), next = gs.filter(function (g) { return !g.live && !g.final; }).sort(function (x, y) { return x.kickoff - y.kickoff; }), fin = gs.filter(function (g) { return g.final; }).sort(function (x, y) { return y.kickoff - x.kickoff; });
     var out = (live.length ? '<div class="lps wklater">Live</div>' + live.map(card).join("") : "") + (next.length ? '<div class="lps wklater">Still to play</div>' + next.map(card).join("") : "") + (fin.length ? '<div class="lps wklater">Final</div>' + fin.map(card).join("") : "");
-    return top + (out || '<div class="ex pad">No NFL games this week.</div>') + (rec ? "" : '<div class="ex">Records are loading.</div>') + btn("scnflclose", "btn blk", "", "Close") + "</div></div>";
+    return top + (out || '<div class="ex pad">No NFL games this week.</div>') + (rec ? "" : '<div class="ex">Records are loading.</div>') + '<div class="ex">Scores: MFL (ESPN’s scoreboard couldn’t be read, so there is no TV or odds).</div>' + btn("scnflclose", "btn blk", "", "Close") + "</div></div>";
   }
 
   // ---- the week picker: the same sheet shape as Team's (Keith 2026-11-28: "current week as an option, prior weeks as a dropdown"); no later

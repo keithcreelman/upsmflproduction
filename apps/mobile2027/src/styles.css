@@ -946,3 +946,5 @@ button.btnrow{cursor:pointer}
 .nflp{color:var(--ac);font-size:11px}
 .nflst{align-self:center;text-align:right;font-size:13px;border-left:1px solid var(--bd);padding-left:10px}
 .nflft{grid-column:1 / -1;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;flex-wrap:wrap}
+.nflt .nfllg{flex:0 0 22px;width:22px;height:22px;display:inline-block}.nflt .nfllg img{width:22px;height:22px;object-fit:contain;display:block}
+.nflst small{display:block;color:var(--mu);font-size:12px;margin-top:2px}
