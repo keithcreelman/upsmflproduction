@@ -41,7 +41,7 @@ export const TEST_WORKER = "https://ups-test.keith-creelman.workers.dev";
 export const TEST_LEAGUE = "25625";
 export const TEST_OMIT = ["recorded_data.js", "recorded_standings.js"];   // recorded_standings.js (#1503) only extends the recording, which the Test target leaves out
 // Files ONLY the Test target carries (never the Preview build; deploy_preview.mjs's allowlist stays FILES). R13 F3 (Keith 2026-11-26): the lineup submit.
-export const TEST_FILES = ["lib/submit.js", "lib/tradeimpact.js", "lib/trades.js", "lib/market.js", "lib/scores.js", "lib/standings_sample.js"];   // standings_sample (Keith 2026-11-28 "Yes"): the labeled saved copy of the real standings the Test target's Standings shows while the test league has no results; data only   // scores (Keith 2026-11-28): Scores R15 draws Home's Live scoring card and League › Scores; no network code   // market (Keith 2026-11-28): Market R14 draws the Market screens; no network code, Preview scan   // tradeimpact (Keith 2026-11-26): the trade Review's lineup impact, pure   // Trades v1 (Keith 2026-11-26): lib/trades.js draws the trade screens; it has no network code and gets the Preview scan
+export const TEST_FILES = ["lib/submit.js", "lib/tradeimpact.js", "lib/trades.js", "lib/market.js", "lib/scores.js", "lib/standings_sample.js", "lib/projstand.js"];   // projstand (Keith 2026-11-28 "projected standings"): feeds the Worker's own seeding code this week's projected scores; no network code   // standings_sample (Keith 2026-11-28 "Yes"): the labeled saved copy of the real standings the Test target's Standings shows while the test league has no results; data only   // scores (Keith 2026-11-28): Scores R15 draws Home's Live scoring card and League › Scores; no network code   // market (Keith 2026-11-28): Market R14 draws the Market screens; no network code, Preview scan   // tradeimpact (Keith 2026-11-26): the trade Review's lineup impact, pure   // Trades v1 (Keith 2026-11-26): lib/trades.js draws the trade screens; it has no network code and gets the Preview scan
 export const SUBMIT_FILE = "lib/submit.js";
 export const TEST_EDITS = {
   "config.js": [
@@ -55,7 +55,7 @@ export const TEST_EDITS = {
     ['<script src="recorded_data.js"></script>\n', ""],
     ['<script src="recorded_standings.js"></script>\n', ""],
     ["<title>UPS 2027 Preview 0</title>", "<title>UPS TEST · UPS 2027</title>"],
-    ['<script src="app.js"></script>', '<script src="lib/submit.js"></script>\n<script src="lib/tradeimpact.js"></script>\n<script src="lib/trades.js"></script>\n<script src="lib/market.js"></script>\n<script src="lib/scores.js"></script>\n<script src="lib/standings_sample.js"></script>\n<script src="app.js"></script>'],
+    ['<script src="app.js"></script>', '<script src="lib/submit.js"></script>\n<script src="lib/tradeimpact.js"></script>\n<script src="lib/trades.js"></script>\n<script src="lib/market.js"></script>\n<script src="lib/scores.js"></script>\n<script src="lib/standings_sample.js"></script>\n<script src="lib/projstand.js"></script>\n<script src="app.js"></script>'],
   ],
 };
 export function applyTestEdits(name, text) {
@@ -123,11 +123,39 @@ export function deriveLivePure(text) {
   if (code !== 2 || note !== 2) return { ok: false, why: "expected 2 backticks in regex classes and 2 in comments, found " + code + " and " + note };
   return { ok: true, text: out.join("\n") };
 }
-export const DERIVED = [{ name: "injury_status.js", out: "injury_status.pure.js", derive: deriveInjuryPure }, { name: "live_scoring.js", out: "live_scoring.pure.js", derive: deriveLivePure }];
+// Projected standings (Keith 2026-11-28: "I'd like to see a projected standings, not just finalized"): the Worker's OWN seeding code, never a
+// second copy of the rules. worker/src/standings_truth.js (records, division order, seeds) and worker/src/seeding.js (the §F.1 ladders) are pure ES
+// modules with no imports. The derived copy changes only their packaging: each "export " keyword is dropped, the file is wrapped in a function that
+// publishes the same names on one global, and the backticks in comments become quotes (the Preview scan refuses a backtick anywhere). Code with a
+// backtick, an import, or a different set of exports refuses the build. scripts/check_shared.mjs runs the original and the copy side by side.
+export function deriveEsmGlobal(globalName, names) {
+  return function (text) {
+    if (/^\s*import\s/m.test(text)) return { ok: false, why: "the module imports something; only a self-contained module can be packaged" };
+    const found = [], bad = [];
+    const lines = text.split("\n").map((ln, i) => {
+      const m = /^export (function|const) ([A-Za-z_$][\w$]*)/.exec(ln);
+      if (m) { found.push(m[2]); ln = ln.slice("export ".length); }
+      else if (/^\s*export\b/.test(ln)) bad.push("line " + (i + 1) + " exports in a way the packaging does not handle");
+      if (ln.indexOf("`") >= 0) { if (/^\s*\/\//.test(ln)) ln = ln.split("`").join("'"); else bad.push("line " + (i + 1) + " has a backtick in code"); }
+      return ln;
+    });
+    if (bad.length) return { ok: false, why: bad[0] };
+    if (found.slice().sort().join(",") !== names.slice().sort().join(",")) return { ok: false, why: "expected exports " + names.join(", ") + "; found " + found.join(", ") };
+    const out = "/* Derived from worker/src (see apps/mobile2027/scripts/build.mjs deriveEsmGlobal): the Worker's own code, packaged for the page. */\n" +
+      "(function (root) {\n\"use strict\";\n" + lines.join("\n") + "\nroot." + globalName + " = { " + names.map((n) => n + ": " + n).join(", ") + " };\n})(typeof self !== \"undefined\" ? self : this);\n";
+    return { ok: true, text: out };
+  };
+}
+export const DERIVED = [{ name: "injury_status.js", out: "injury_status.pure.js", derive: deriveInjuryPure }, { name: "live_scoring.js", out: "live_scoring.pure.js", derive: deriveLivePure },
+  { name: "seeding.js", dir: "worker/src", out: "seeding.pure.js", derive: deriveEsmGlobal("UPSSeeding", ["SEED_STEPS", "LADDERS", "playoffLadders", "HAWK_TUAH_STEPS", "playoffField", "legacyStandingsTiebreak", "modernField"]) },
+  { name: "standings_truth.js", dir: "worker/src", out: "standings_truth.pure.js", derive: deriveEsmGlobal("UPSStandingsTruth", ["playoffFlag", "regularSeasonTotals", "divisionOrder", "seedCurrentSeason"]) }];
+// Where a derived copy's source lives: worker/src for the Worker's modules, else the shared folder (tests pass a fixture copy of site/shared).
+export const derivedSrc = (d, sharedDir = SHARED_DIR) => d.dir ? path.join(REPO, d.dir, d.name) : path.join(sharedDir, d.name);
+export const derivedLabel = (d) => (d.dir || "site/shared") + "/" + d.name;
 export const derivedOut = (d) => "shared/" + d.out;
 // The derived bytes for one entry, from the classic source in `sharedDir` (null if the source is missing or does not derive).
 export function derivedBytes(d, sharedDir = SHARED_DIR) {
-  const p = path.join(sharedDir, d.name);
+  const p = derivedSrc(d, sharedDir);
   if (!fs.existsSync(p)) return null;
   const r = d.derive(fs.readFileSync(p, "utf8"));
   return r.ok ? Buffer.from(r.text, "utf8") : null;
@@ -336,9 +364,9 @@ export function computeLock(sharedDir = SHARED_DIR) {
   const files = {}, derived = {};
   for (const n of SHARED) files[n] = sha(fs.readFileSync(path.join(sharedDir, n)));
   for (const d of DERIVED) {
-    const r = d.derive(fs.readFileSync(path.join(sharedDir, d.name), "utf8"));
-    if (!r.ok) throw new Error(`cannot derive ${d.out} from site/shared/${d.name}: ${r.why}`);
-    derived[d.name] = { source: sha(fs.readFileSync(path.join(sharedDir, d.name))), output: sha(Buffer.from(r.text, "utf8")) };
+    const r = d.derive(fs.readFileSync(derivedSrc(d, sharedDir), "utf8"));
+    if (!r.ok) throw new Error(`cannot derive ${d.out} from ${derivedLabel(d)}: ${r.why}`);
+    derived[d.name] = { source: sha(fs.readFileSync(derivedSrc(d, sharedDir))), output: sha(Buffer.from(r.text, "utf8")) };
   }
   return { note: "SHA-256 of each shared module as reviewed, and, for each derived copy, of the classic source and of the derived result. If a classic-app change touches one, review whether the beta may take it, then run: node apps/mobile2027/scripts/build.mjs --write-lock", from: "site/shared", files, derived };
 }
@@ -396,14 +424,14 @@ export function build(outDir, srcDir = SRC, git = gitState, sharedDir = SHARED_D
   }
   if (lock && lock.files) for (const n of Object.keys(lock.files)) if (!SHARED.includes(n)) problems.push(`shared.lock.json pins a module that is not on the SHARED list: ${n}`);
   for (const d of DERIVED) {
-    const p = path.join(sharedDir, d.name);
-    if (!fs.existsSync(p)) { problems.push(`missing shared module: site/shared/${d.name}`); continue; }
+    const p = derivedSrc(d, sharedDir);
+    if (!fs.existsSync(p)) { problems.push(`missing shared module: ${derivedLabel(d)}`); continue; }
     const srcBuf = fs.readFileSync(p);
     const pin = lock && lock.derived && lock.derived[d.name];
     if (!pin) { problems.push(`shared.lock.json has no pin for the derived copy of ${d.name}: review it, then run build.mjs --write-lock`); continue; }
-    if (pin.source !== sha(srcBuf)) { problems.push(`shared module changed since it was pinned: site/shared/${d.name} (the beta derives ${d.out} from it). Review the change, then run build.mjs --write-lock.`); continue; }
+    if (pin.source !== sha(srcBuf)) { problems.push(`shared module changed since it was pinned: ${derivedLabel(d)} (the beta derives ${d.out} from it). Review the change, then run build.mjs --write-lock.`); continue; }
     const r = d.derive(srcBuf.toString("utf8"));
-    if (!r.ok) { problems.push(`cannot derive ${d.out} from site/shared/${d.name}: ${r.why}`); continue; }
+    if (!r.ok) { problems.push(`cannot derive ${d.out} from ${derivedLabel(d)}: ${r.why}`); continue; }
     const buf = Buffer.from(r.text, "utf8");
     if (pin.output !== sha(buf)) { problems.push(`the derived copy ${d.out} does not match its pin (the extraction changed)`); continue; }
     problems.push(...scan(derivedOut(d), r.text), ...scanWriteCode(derivedOut(d), r.text));

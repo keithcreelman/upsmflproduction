@@ -480,6 +480,17 @@
     })(w);
     if (S.sheet === "lbrk") ensurePlayers(false);
   }
+  // Projected standings in Scores: the standings so far, from the same read (and cache) Standings uses; in the Test target, the labeled sample under
+  // the same rule as Standings (only after the test league answered with no scored game; a failed read says so and offers Try again).
+  function projBase(force) {
+    var L = S.lgd;
+    function set() {
+      var st = L.st, smp = st && st.state === "ok" ? leagueSample(st.data) : null;
+      S.sc.base = !st || st.state === "loading" ? { state: "loading" } : st.state !== "ok" ? { state: "error" } : smp ? { state: "ok", data: smp.standings, sample: smp.label, through: smp.through } : { state: "ok", data: st.data };
+    }
+    if (!L.st || (force && L.st.state === "error")) intelRead(L, "st", function (f) { return loader.loadStandings(f); }, !!force, function () { set(); render(true); });
+    set();
+  }
   // The Test target's sample (lib/standings_sample.js): only after the test league ANSWERED with no scored game; a failed read shows Try again, never the sample
   function leagueSample(stData) {
     var smp = cfg.mode === "test" && window.UPS2027 && window.UPS2027.standingsSample;
@@ -967,6 +978,8 @@
     else if (act === "scpick") { c.mu = v || ""; S.sheet = null; render(); }
     else if (act === "scallclose") { S.sheet = null; render(); }
     else if (act === "scbench") { c.bench = !c.bench; render(true); }
+    else if (act === "scps") { c.ps = !c.ps; if (c.ps) projBase(false); render(true); }   // Projected standings (Keith 2026-11-28): the standings are read only when opened
+    else if (act === "scpsretry") { projBase(true); render(true); }
     else if (act === "scap") { if (v === "live" || v === "proj") { c.ap = v; render(true); } }
     else if (act === "scretry") scLoad(true);
     else if (act === "scbd" && pid) { c.bd = pid; S.sheet = "scbd"; render(); scDetail(pid, false); }   // Keith 2026-11-28: tap a score for its stats

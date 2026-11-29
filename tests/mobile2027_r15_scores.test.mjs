@@ -226,6 +226,19 @@ test("A three-on-three block lists each team's games together (MFL interleaves t
   t.equal(a.W.posts.length, 0);
 });
 
+test("Projected standings (Keith 2026-11-28): a fold-out under All-Play; nothing is read until it opens, then one standings read; a failed read says so", async () => {
+  const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "league" }); await tick(60);
+  const std = () => a.calls.filter((c) => c.path === "/api/standings").length;
+  t.match(a.html(), /<button class="xt" data-act="scps" aria-expanded="false"><span>Projected standings · after Week \d+<\/span>/, "the same fold-out as everywhere else");
+  t.equal(std(), 0, "no standings read until it is opened");
+  await a.click({ "data-act": "scps" }); await tick(60);
+  t.equal(std(), 1, "one read when opened");
+  t.match(text(a.html()), /Projected standings After Week \d+ Couldn’t read the standings\. Try again/, "the fake worker has no standings: it says so, never a made-up table");
+  t.match(a.html(), /<div class="card bandc scps"><h2 class="band">/, "the title band every boxed group uses");
+  await a.click({ "data-act": "scps" }); t.doesNotMatch(a.html(), /scps"><h2/, "and it folds away");
+  t.equal(a.W.posts.length, 0);
+});
+
 test("Bench folds away, All-Play by live and by projection, and the team picker", async () => {
   const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "league" }); await tick(60);
   t.doesNotMatch(text(a.html()), /W\. Anderson DL · HOU/, "the bench is folded by default");

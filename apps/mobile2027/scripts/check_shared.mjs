@@ -19,7 +19,8 @@ import path from "node:path";
 import vm from "node:vm";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import { DERIVED, LOCK, REPO, SHARED, SHARED_DIR, SRC, derivedOut, readLock, scan, scanWriteCode, sharedOut } from "./build.mjs";
+import { DERIVED, LOCK, REPO, SHARED, SHARED_DIR, SRC, derivedOut, derivedSrc, derivedLabel, readLock, scan, scanWriteCode, sharedOut } from "./build.mjs";
+import { compareSeeding } from "./seeding_equivalence.mjs";
 import { compareResolvers, loadResolver } from "./injury_equivalence.mjs";
 import { compareLive } from "./live_equivalence.mjs";
 
@@ -57,9 +58,10 @@ export function checkShared(opts = {}) {
   for (const n of Object.keys(lock.files)) if (!SHARED.includes(n)) add(`pin for ${n}`, false, "the lock pins a module that is not on the SHARED list");
 
   // derived copies: the classic source and the extraction, each against its pin, then the original and the derived side by side
+  const packaged = {};   // the Worker's seeding modules (projected standings), compared together below
   for (const d of DERIVED) {
-    const file = path.join(sharedDir, d.name), pin = lock.derived && lock.derived[d.name];
-    if (!fs.existsSync(file)) { add(`${d.name}: present`, false, `site/shared/${d.name} is gone`); continue; }
+    const file = derivedSrc(d, sharedDir), pin = lock.derived && lock.derived[d.name];
+    if (!fs.existsSync(file)) { add(`${d.name}: present`, false, `${derivedLabel(d)} is gone`); continue; }
     const buf = fs.readFileSync(file), text = buf.toString("utf8");
     add(`${d.name}: bytes equal the pin`, !!pin && pin.source === crypto.createHash("sha256").update(buf).digest("hex"), `site/shared/${d.name} changed since the beta pinned it (the beta derives ${d.out} from it). Review whether the beta may take the change, then run: node apps/mobile2027/scripts/build.mjs --write-lock`);
     const r = d.derive(text);
@@ -68,8 +70,13 @@ export function checkShared(opts = {}) {
     add(`${d.out}: equals its pin`, !!pin && pin.output === crypto.createHash("sha256").update(Buffer.from(r.text, "utf8")).digest("hex"), "the derived result differs from the pinned, reviewed one");
     const problems = [...scan(derivedOut(d), r.text), ...scanWriteCode(derivedOut(d), r.text)];
     add(`${d.out}: free of write and network code`, problems.length === 0, problems.join("; "));
+    if (d.dir) { packaged[d.name] = r.text; continue; }
     const eq = d.name === "live_scoring.js" ? compareLive(text, r.text) : compareResolvers(text, r.text);   // Scores R15: the live-scoring core has its own comparison
     add(`${d.out}: answers exactly like ${d.name} (${eq.cases} generated cases)`, eq.diffs.length === 0, eq.diffs.slice(0, 3).join(" | "));
+  }
+  if (packaged["standings_truth.js"] && packaged["seeding.js"]) {
+    const eq = compareSeeding(packaged["standings_truth.js"], packaged["seeding.js"]);
+    add(`standings_truth.pure.js + seeding.pure.js: answer exactly like worker/src (${eq.cases} cases: every saved week and generated what-if weeks)`, eq.diffs.length === 0, eq.diffs.slice(0, 3).join(" | "));
   }
   for (const n of Object.keys((lock.derived) || {})) if (!DERIVED.some((d) => d.name === n)) add(`derived pin for ${n}`, false, "the lock pins a derived copy that is not on the DERIVED list");
 

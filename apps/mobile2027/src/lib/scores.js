@@ -22,7 +22,7 @@
   function btn(a, cls, attrs, label) { return '<button class="' + cls + '" data-act="' + a + '"' + attrs + ">" + label + "</button>"; }
 
   // the bench is folded until tapped (Keith 2026-11-28: "need to see the bench", then "don't love the fact the bench isn't collapsible by default"); bd: the player whose stat lines are open; bdc: those reads by week|player
-  function fresh() { return { live: { state: "idle" }, nfl: { state: "idle" }, stand: { state: "idle" }, fid: "", mu: "", bench: false, ap: "live", bd: null, bdc: {} }; }
+  function fresh() { return { live: { state: "idle" }, nfl: { state: "idle" }, stand: { state: "idle" }, fid: "", mu: "", bench: false, ap: "live", bd: null, bdc: {}, ps: false, base: null }; }
 
   // ---- the week's reads ----
   function week(S) { return S.model && S.model.week; }
@@ -285,6 +285,36 @@
     var seg = '<div class="seg scseg" role="group" aria-label="All-Play by">' + [["live", "Live"], ["proj", "Projected"]].map(function (s) { return btn("scap", "", ' data-v="' + s[0] + '" aria-pressed="' + (S.sc.ap === s[0]) + '"', s[1]); }).join("") + "</div>";
     return '<div class="card rows"><div class="sch"><b>All-Play</b><span class="mu sm">record vs every team</span></div>' + seg + rws + "</div>";
   }
+  // ---- Projected standings (Keith 2026-11-28: "a projected standings, not just finalized ... if we projected a team would go 11-0 on the week
+  // then what's the new projected standings"). lib/projstand.js runs the Worker's own seeding on the standings so far plus this week's games at
+  // their projected final scores (the same live projection the matchup header shows). Read only when opened. ----
+  function projMod() { var g = typeof self !== "undefined" ? self : this; return g && g.UPS2027 && g.UPS2027.projstand || null; }
+  function projTable(S, R, b) {
+    var me = viewFid(S), h = '<div class="ex">If every game ends as projected: live points plus each starter’s remaining projection. Seeds follow the same rules as Standings.</div>' +
+      (b.sample ? '<div class="ex wn">Before this week: the saved sample of the real standings (' + esc(b.sample) + ", through Week " + esc(String(b.through)) + ").</div>" : "") +
+      (R.unresolved ? '<div class="ex wn">A tie the rules don’t settle is open, so part of this order isn’t settled. Standings shows which teams.</div>' : "") +
+      '<div class="lgtw"><table class="lgt"><thead><tr><th class="t">Seed</th><th class="t">Team</th><th>W–L</th><th>AP</th><th><span class="sr">Move</span></th></tr></thead><tbody>';
+    R.rows.forEach(function (r, i) {
+      if (i === 2) h += '<tr class="lgcut lgbye"><td colspan="5">Bye line</td></tr>';
+      if (i === 6) h += '<tr class="lgcut"><td colspan="5">Playoff line</td></tr>';
+      var mv = r.move ? '<span class="lgmv ' + (r.move > 0 ? "ok" : "wn") + '" aria-label="' + (r.move > 0 ? "up " : "down ") + Math.abs(r.move) + ' from now">' + (r.move > 0 ? "▲" : "▼") + Math.abs(r.move) + "</span>" : "";
+      h += "<tr" + (r.fid === me ? ' class="lgme" aria-current="true"' : "") + '><td class="rk">' + (r.seed != null ? r.seed : "H" + (r.place - 6)) + '</td><td class="t"><b>' + esc(r.name) + '</b><small class="mu scpsw">Week ' + R.week + ": " + esc(r.wkH2h) + " · AP " + esc(r.wkAp) + " · " + f1(r.score) + "</small></td><td>" + esc(r.record) + "</td><td>" + esc(r.ap) + "</td><td>" + mv + "</td></tr>";
+    });
+    return h + "</tbody></table></div>";
+  }
+  function projCard(S, c) {
+    var w = week(S), open = !!S.sc.ps;
+    var head = btn("scps", "xt", ' aria-expanded="' + open + '"', "<span>Projected standings · after Week " + esc(String(w)) + '</span><span class="go" aria-hidden="true">' + (open ? "▾" : "▸") + "</span>");
+    if (!open) return head;
+    var b = S.sc.base, PS = projMod(), inner;
+    if (!b || b.state === "loading") inner = '<div class="ex">Loading the standings…</div>';
+    else if (b.state !== "ok") inner = '<div class="ex">Couldn’t read the standings.</div>' + btn("scpsretry", "btn blk", "", "Try again");
+    else {
+      var P = pairs(c, viewFid(S)), R = PS ? PS.project(b.data, w, P.mine.concat(P.rest), function (fid) { var t = c.team(fid); return t && t.hasData ? t.projFinal : NaN; }) : { state: "unavailable", why: "The projection code didn’t load." };
+      inner = R.state === "ok" ? projTable(S, R, b) : '<div class="ex">' + esc(R.why) + "</div>";
+    }
+    return head + '<div class="card bandc scps"><h2 class="band"><span class="in">Projected standings</span><span class="sctag">After Week ' + esc(String(w)) + "</span></h2>" + inner + "</div>";
+  }
   function body(S, h) {
     if (!S.model) return '<div class="ex pad">Loading the league…</div>';
     var r = S.sc.live, c = ctx(S, h);
@@ -292,7 +322,7 @@
     var fid = viewFid(S), P = pairs(c, fid), sel = pick(S, P.mine.concat(P.rest));
     if (!sel) return picker(S, fid) + '<div class="ex pad">No games this week.</div>' + allPlay(S, c);
     var A = c.team(sel[0]), B = c.team(sel[1]);
-    return picker(S, fid) + mine(S, c, P, sel) + '<div class="card scmu">' + header(S, c, A, B) + rows(S, c, h, A, B) + "</div>" + allPlay(S, c);
+    return picker(S, fid) + mine(S, c, P, sel) + '<div class="card scmu">' + header(S, c, A, B) + rows(S, c, h, A, B) + "</div>" + allPlay(S, c) + projCard(S, c);
   }
   // MFL nflSchedule -> { week, clubs: { CLUB: { us, them, final, secs } } }, or null when it is not that shape
   function parseNfl(j) {
