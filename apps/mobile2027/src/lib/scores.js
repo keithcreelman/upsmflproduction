@@ -94,13 +94,13 @@
   // ---- Home: the Live scoring card ----
   function card(S, h) {
     var c = S.model ? ctx(S, h) : null, w = week(S), r = S.sc && S.sc.live;
-    var head = '<div class="sch"><b>Live scoring</b>' + (w ? '<span class="mu sm">Week ' + w + "</span>" : "") + "</div>";
-    if (!c) return '<div class="card sccard">' + head + '<div class="ex">' + (r && r.state === "error" ? "Couldn’t read live scoring." : "Loading…") + "</div>" + btn("scopen", "btn blk", "", "Open scores") + "</div>";
+    var head = '<h2 class="band"><span class="in">Live scoring</span>' + (w ? '<span class="sctag">Week ' + w + "</span>" : "") + "</h2>";   // the title band every boxed group uses
+    if (!c) return '<div class="card bandc sccard">' + head + '<div class="ex">' + (r && r.state === "error" ? "Couldn’t read live scoring." : "Loading…") + "</div>" + btn("scopen", "btn blk", "", "Open scores") + "</div>";
     var fid = viewFid(S), me = c.team(fid), opps = opponents(c, fid).map(c.team), rec = c.LS.h2hRecord(c.source, me, opps);
     var rows = opps.map(function (o) {
       return '<div class="scmini"><span class="in">vs ' + esc(o.name) + '</span><span class="scn">' + f1(me.live) + "–" + f1(o.live) + "</span>" + pill(c.LS.outcome(c.source, me, o)) + "</div>";
     }).join("");
-    return '<div class="card sccard">' + head + '<div class="scme"><span class="in"><b>' + esc(me.name) + '</b><small class="mu">Proj ' + f1(me.projFinal) + (opps.length && (rec.w || rec.l || rec.t) ? " · this week " + rec.str : "") + '</small></span><span class="scbig">' + f1(me.live) + "</span></div>" +
+    return '<div class="card bandc sccard">' + head + '<div class="scme"><span class="in"><b>' + esc(me.name) + '</b><small class="mu">Proj ' + f1(me.projFinal) + (opps.length && (rec.w || rec.l || rec.t) ? " · this week " + rec.str : "") + '</small></span><span class="scbig">' + f1(me.live) + "</span></div>" +
       (rows || '<div class="ex">No opponent this week.</div>') + btn("scopen", "btn pri blk", "", "Open scores") + "</div>";
   }
   function home(S, h) {

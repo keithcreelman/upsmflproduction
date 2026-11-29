@@ -916,3 +916,5 @@ button.btnrow{cursor:pointer}
 .hnr.wn{box-shadow:inset 4px 0 0 var(--wn);padding-left:12px}
 .hnr .lgchev{border-left:0;padding-left:0;margin-left:auto;color:var(--tx)}
 .hnr:focus-visible{outline:3px solid var(--fc);outline-offset:-3px}
+.card.bandc.sccard>h2.band{margin-bottom:0}
+.card.bandc.sccard{gap:8px}
