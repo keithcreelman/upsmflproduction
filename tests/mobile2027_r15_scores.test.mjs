@@ -400,7 +400,7 @@ const require_rs = () => NODE_MODULE.createRequire(import.meta.url)(path.join(SR
 const RS_NEWS = { ok: true, source: "espn", team: null, items: [
   { id: "2", kind: "News", headline: "Purdy limited at practice", published: new Date(Date.now() - 3 * 3600e3).toISOString(), link: "https://www.espn.com/nfl/story/_/id/2", athletes: [{ espn: "1", mfl: "15698", name: "Brock Purdy" }], teams: ["SF"] },
   { id: "3", kind: "News", headline: "Free agent signs", published: new Date(Date.now() - 5 * 3600e3).toISOString(), link: "https://www.espn.com/nfl/story/_/id/3", athletes: [{ espn: "9", mfl: "90001", name: "FA Guy" }], teams: [] },
-  { id: "4", kind: "Story", headline: "League story", published: new Date(Date.now() - 26 * 3600e3).toISOString(), link: "", athletes: [], teams: ["DEN"] }] };
+  { id: "4", kind: "Story", headline: "League story", published: new Date(Date.now() - 26 * 3600e3).toISOString(), link: "", athletes: [], teams: ["DEN"] }, { id: "5", kind: "News", headline: "Old Purdy item", published: new Date(Date.now() - 9 * 864e5).toISOString(), link: "", athletes: [{ espn: "1", mfl: "15698", name: "Brock Purdy" }], teams: ["SF"] }] };
 const ago = (h) => new Date(Date.now() - h * 3600e3).toISOString();
 const REP = { social: { ok: true, layer: "reported", part: "social", missing: ["Matt Barrows"], items: [{ id: "bsky:1", kind: "Post", source: "bluesky", author: { handle: "rapsheet.bsky.social", name: "Ian Rapoport" }, headline: "49ers QB Brock Purdy is out Sunday.", published: ago(1), url: "https://bsky.app/profile/rapsheet.bsky.social/post/3abc", mentions: [{ mfl: "15698", said: "brock purdy" }], teams: ["SF"] }] },
   teams: { ok: true, layer: "reported", part: "teams", missing: [], items: [{ id: "team:x", kind: "Team site", source: "team", author: { team: "SF", site: "49ers.com" }, headline: "Injury update: Brock Purdy", published: ago(4), url: "https://www.49ers.com/news/injury", mentions: [{ mfl: "15698", said: "brock purdy" }], teams: ["SF"] }] } };
@@ -421,6 +421,7 @@ test("Player news and depth charts (Keith 2026-11-29, \"Player card + Market\"):
   t.equal((a.html().match(/class="rnc"/g) || []).length, 2, "Purdy's three updates are ONE card; the free agent's is the other");
   t.match(tx, /League headlines · 1/, "a story naming no player is folded at the bottom");
   t.doesNotMatch(tx, /League story/, "folded until opened");
+  t.doesNotMatch(a.html(), /Old Purdy item/, "older than 7 days: left out");
   t.match(tx, /“Names him” means matched by name, not an official tag\. \(no answer from Matt Barrows\.\)/, "one footnote; a source that didn't answer is said");
   t.match(a.html(), /<a class="rnl post" href="https:\/\/bsky\.app\/profile\/rapsheet\.bsky\.social\/post\/3abc" target="_blank" rel="noopener noreferrer">49ers QB Brock Purdy is out Sunday\.<\/a>/, "a post opens on Bluesky");
   await a.click({ "data-act": "rnfold", "data-v": "15698" }); tx = text(a.html());
