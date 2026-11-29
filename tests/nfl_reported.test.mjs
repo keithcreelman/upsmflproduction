@@ -50,6 +50,11 @@ test("read: one part per call, a failing source listed, cached; params checked; 
   const r = await N.readReported({ part: "social", season: "2026" }, { fetchImpl: fake, cache, idx: IDX });
   t.equal(r.ok, true); t.deepEqual(r.missing, ["Matt Barrows"]); t.equal(seen.length, N.BLUESKY.length, "one read per account, under the 50-read limit");
   await N.readReported({ part: "social", season: "2026" }, { fetchImpl: fake, cache, idx: IDX }); t.equal(seen.length, N.BLUESKY.length, "cached");
+  const old = await N.readReported({ part: "social", season: "2026" }, { now: () => Date.parse("2026-11-29T12:00:00Z"), idx: IDX, fetchImpl: async (u) => ({ ok: true, json: async () => ({ feed: u.includes("rapsheet") ? [
+    { post: { uri: "at://x/app.bsky.feed.post/1", author: { handle: "rapsheet.bsky.social" }, record: { text: "Geno Smith news", createdAt: "2026-11-20T00:00:00Z" } } },
+    { post: { uri: "at://x/app.bsky.feed.post/2", author: { handle: "rapsheet.bsky.social" }, record: { text: "A.J. Brown old news", createdAt: "2026-10-01T00:00:00Z" } } }] : [] }) }) });
+  t.deepEqual(old.items.map((x) => x.headline), ["Geno Smith news"], "older than 28 days: not sent");
+  t.ok(N.BLUESKY.length < 50, "still under the 50-read limit");
   const none = await N.readReported({ part: "teams", season: "2026" }, { fetchImpl: async () => { throw new Error("x"); }, idx: IDX });
   t.equal(none.ok, false, "nothing answered: said");
   const noNames = await N.readReported({ part: "teams", season: "2026" }, { fetchImpl: async () => ({ ok: false }) });
