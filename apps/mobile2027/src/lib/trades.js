@@ -366,10 +366,12 @@
     h += capTable(S, fids, tr.compliance || null) + loadedWarn(S, tr.compliance);
     var mine = (tr.participants || []).filter(function (p) { return pad4(p.fid) === me; })[0];
     var answer = tr.status === "collecting" && mine && mine.slot !== "initiator" && mine.state === "pending";   // Keith 2026-11-26 "A": partners answer here
+    var viaDiscord = answer && S.threeRespond === false;   // the production worker answers partners only with the Discord buttons for now
+    if (viaDiscord) answer = false;
     var btns = (answer ? '<button class="btn pri" data-act="tr3accept" data-v="' + esc(tr.id) + '">Accept</button><button class="btn" data-act="tr3decline" data-v="' + esc(tr.id) + '">Decline</button>' : "") +
       (perm.can_cancel ? '<button class="btn" data-act="tr3cancel" data-v="' + esc(tr.id) + '">Cancel trade</button>' : "") +
       (perm.can_recheck ? '<button class="btn pri" data-act="tr3recheck" data-v="' + esc(tr.id) + '">Re-check</button>' : "");
-    return h + (btns ? '<div class="trb3">' + btns + "</div>" : "");
+    return h + (viaDiscord ? '<div class="card"><b>Your answer goes in Discord.</b><div class="ex">Use the Accept or Decline buttons on this trade’s Discord post.</div></div>' : "") + (btns ? '<div class="trb3">' + btns + "</div>" : "");
   }
 
   function screen(S, H) {

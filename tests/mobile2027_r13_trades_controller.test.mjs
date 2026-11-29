@@ -24,7 +24,7 @@ const assetsOf = (fid) => ({ ok: true, players: team(fid).players.slice(0, 5).ma
   future_picks: [{ year: "2027", round: "1", original_fid: fid }, { year: "2027", round: "6", original_fid: fid }], forfeit_check: "ok" });
 const COMPLIANCE = { cap: { status: "ok", rows: [{ franchise_id: ME, franchise_name: "Blake Bombers", used_after: 250000, cap_dollars: 300000, room_after: 50000, over_by: 0 }] }, roster: { status: "ok", rows: [] }, loaded_contracts: { status: "ok", executable: true, max: 5, rows: [] } };
 
-function boot() {
+function boot(extra) {
   const now = Math.floor(Date.now() / 1000);
   const W = { three: [], threeOff: false, offers: { incoming: [], outgoing: [] }, roster: team(ME).players.map((p) => p.id), posts: [], next: 900, holdCreate: null, refuseAccept: false };
   W.offers.incoming.push({ trade_id: "777", from_franchise_id: THEM, to_franchise_id: ME, will_give_up: team(THEM).players[0].id, will_receive: team(ME).players[0].id, message: "" });
@@ -113,7 +113,7 @@ function boot() {
   vm.runInContext(INJURY_PURE, ctx);
   for (const f of ["config.js", "lib/format.js", "lib/contract.js", "lib/reviewed_names.js", "lib/adjust.js", "lib/model.js", "lib/roster.js", "lib/planner.js", "lib/coverage.js", "lib/data.js", "lib/recorded.js", "lib/photo.js", "lib/sample.js", "lib/clubhist.js", "lib/ranks.js", "lib/complete.js", "lib/boxlog.js", "lib/statranks.js", "lib/tabviews.js", "lib/breakdown.js", "lib/views.js", "lib/submit.js", "lib/tradeimpact.js", "lib/trades.js", "app.js"]) {
     vm.runInContext(read(f), ctx, { filename: f });
-    if (f === "config.js") Object.assign(ctx.UPS2027_CONFIG, { data: "live", leagueId: "25625", workerBase: "https://ups-test.keith-creelman.workers.dev" });
+    if (f === "config.js") Object.assign(ctx.UPS2027_CONFIG, { data: "live", leagueId: "25625", workerBase: "https://ups-test.keith-creelman.workers.dev" }, extra || {});
   }
   const click = async (attrs) => { const el = { getAttribute: (k) => (k in attrs ? attrs[k] : null) }; (listeners.click || []).forEach((fn) => fn({ target: { closest: () => el } })); await tick(); };
   const type = async (id, value) => { (listeners.input || []).forEach((fn) => fn({ target: { id, value } })); await tick(2); };
@@ -229,6 +229,18 @@ test("3 teams: pick both teams, add assets, flip one's destination, check, send;
   t.match(text(b.html()), /Ménage NOT sent Nothing was sent\. Why: 3-way trades aren.{1,5}t turned on right now\./);
 });
 
+test("3 teams, as a partner, on a worker without the app answer (the Beta, threeRespond false): Discord answers, no Accept or Decline here", async () => {
+  const a = boot({ threeRespond: false });
+  a.W.three.push({ id: "t3-d", status: "collecting", state_view: { label: "Waiting on 2 teams", terminal: false }, permissions: { can_cancel: false },
+    participants: [{ slot: "initiator", fid: THEM, name: "C-Town", state: "" }, { slot: "team_b", fid: ME, name: "Blake Bombers", state: "pending" }, { slot: "team_c", fid: "0004", name: "Pure Greatness", state: "pending" }],
+    movements: [{ from: { fid: THEM }, to: { fid: ME }, assets: [{ label: "Player X" }] }] });
+  await tick(60);
+  await a.click({ "data-act": "nav", "data-v": "team" }); await a.click({ "data-act": "sub", "data-v": "trades" }); await tick(30);
+  await a.click({ "data-act": "tr3review", "data-v": "t3-d" });
+  t.doesNotMatch(a.html(), /data-act="tr3accept"|data-act="tr3decline"/); t.match(text(a.html()), /Your answer goes in Discord\. Use the Accept or Decline buttons on this trade.s Discord post\./);
+  t.equal(a.W.posts.length, 0);
+});
+
 test("3 teams, as a partner: Accept and Decline on the card; confirmed only when the worker's list shows the answer", async () => {
   const seed = (a) => { a.W.three.push({ id: "t3-p", status: "collecting", state_view: { label: "Waiting on 2 teams", terminal: false }, permissions: { can_cancel: false },
     participants: [{ slot: "initiator", fid: THEM, name: "C-Town", state: "" }, { slot: "team_b", fid: ME, name: "Blake Bombers", state: "pending" }, { slot: "team_c", fid: "0004", name: "Pure Greatness", state: "pending" }],
@@ -300,7 +312,7 @@ test("Keith 2026-11-27: a lost reply is checked against MFL. The counter went th
   await b.click({ "data-act": "trcheck" }); await tick(20);
   b.W.dropWrite = 1; const before = b.W.offers.outgoing.length; await b.click({ "data-act": "trsend" }); await tick(40);
   t.equal(b.W.offers.outgoing.length, before, "nothing reached MFL");
-  t.match(text(b.html()), /No answer The test worker didn.t answer \(Load failed\) and MFL.s offer list doesn.t show it\./);
+  t.match(text(b.html()), /No answer The worker didn.t answer \(Load failed\) and MFL.s offer list doesn.t show it\./);
 
   const c = boot(); await tick(60);
   await c.click({ "data-act": "nav", "data-v": "team" }); await c.click({ "data-act": "sub", "data-v": "trades" }); await tick(30);

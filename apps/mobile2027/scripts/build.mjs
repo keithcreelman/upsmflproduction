@@ -51,7 +51,7 @@ export const SUBMIT_FILE = "lib/submit.js";
 export const BETA_MODE = "beta";
 export const BETA_EDITS = {
   "config.js": [
-    ['\n  data: "recorded",', '\n  data: "live",\n  projections: "mfl",\n  nflRoutes: false,\n  idempotencyHeader: false,'],
+    ['\n  data: "recorded",', '\n  data: "live",\n  projections: "mfl",\n  nflRoutes: false,\n  idempotencyHeader: false,\n  threeRespond: false,'],
     ['mode: "preview"', 'mode: "' + BETA_MODE + '"'],
   ],
   "index.html": [
