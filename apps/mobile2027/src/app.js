@@ -614,7 +614,7 @@
     loadPenalty(false);
     if (S.profile.tab === "perf") ensurePerformance();
     if (S.profile.tab === "news") rsProfile(false);
-    if (S.profile.tab === "contract") ensureCx(false);
+    ensureCx(false);   // the profile's Actions box shows the open contract actions on every tab
   }
   function closeLayer() {
     var wasProfile = !!S.profile;
@@ -1453,6 +1453,7 @@
     else if (act === "lgretry") { ensureLeague(true); }
     else if (act === "sub") { S.sub = v; render(); ensureIntel(); if (v === "trades" && S.tr) loadTrades(false); if (v === "contracts") ensureCx(false); }
     else if (act === "cxretry" && S.cx) { render(); ensureCx(true); }
+    else if (act === "cxf" && S.cx) { S.cx.f = v || ""; render(); }   // Contracts: the Contract actions filter (narrows the contracts list)
     else if (act === "cxext" && S.cx && S.submitMode) { S.cx.ext = { pid: v, kind: "ext", opt: null, busy: false }; S.sheet = "cxext"; render(); }
     else if (act === "cxmym" && S.cx && S.submitMode) { S.cx.ext = { pid: v, kind: "mym", opt: null, busy: false }; S.sheet = "cxext"; render(); }
     else if (act === "cxopt" && S.cx && S.cx.ext && !S.cx.ext.busy) { S.cx.ext.opt = v === "L" && S.cx.ext.kind !== "mym" ? "L" : parseInt(v, 10); S.cx.ext.y2 = null; S.cx.ext.y2txt = null; render(true); }

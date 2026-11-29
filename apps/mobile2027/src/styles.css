@@ -1046,6 +1046,11 @@ a.rsh:after{content:" ↗";color:var(--mu);font-weight:400}
 .cxa.now{border-color:var(--cr);color:var(--cr)}
 .cxwait{margin:0 2px 8px}
 .cxp{margin-bottom:10px}
+/* the profile's one Actions box: a contract action button carries its deadline on a second line */
+.pact .cxpb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px}
+.pact .cxpb small{font-size:13px;font-weight:600;opacity:.9}
+.cxpi{display:flex;flex-direction:column;gap:2px;padding:8px 2px;font-size:15px}
+.cxpi small{font-size:13px;color:var(--mu)}
 .cxo{display:flex;justify-content:space-between;gap:10px;min-height:32px;align-items:center;font-size:15px}
 .cxo span:last-child{color:var(--mu);font-size:13px;text-align:right}
 /* Contracts R17b: Extend sheet */

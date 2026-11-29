@@ -224,11 +224,15 @@
       (li ? '<ol class="hil">' + li + "</ol>" : '<div class="ex">No events recorded.</div>') + '<div class="ex">Seasons only, no dates. Extension eligibility is not shown.</div></div>';
   }
 
-  function contractsBody(S, acts) {   // acts: live targets' { playerId: action chips html } for the actions open now (contracts_hub teamActions)
+  // acts (live targets only): contracts_hub teamActions, { byId: playerId -> action chips html, keys: playerId -> open action keys }.
+  // Keith 2026-11-29: "I also want to see the filter on the contracts tab": a Contract actions filter that narrows THIS list (not a separate list).
+  var CX_FILTERS = [["myac", "MYAC"], ["extend", "Extend"], ["restructure", "Restructure"], ["mym", "MYM"]];
+  function contractsBody(S, acts) {
+    var keys = acts && acts.keys ? acts.keys : null, af = keys && S.cx && S.cx.f ? S.cx.f : "";
     var t = teamOf(S), m = S.model, season = m.season, c = ctState(S), out = "";
     var ny = Math.max(1, longest(t));
     var want = loadOf(c.l)[2];
-    var list = t.players.filter(function (p) { return (c.f === "all" || p.status === c.f) && (!want || want.indexOf(C.describe(p).structure) >= 0); });
+    var list = t.players.filter(function (p) { return (c.f === "all" || p.status === c.f) && (!want || want.indexOf(C.describe(p).structure) >= 0) && (!af || (keys[p.id] || []).indexOf(af) >= 0); });
     function sal(p, k) { var v = salaryAt(p, season, k); return v; }
     // Each sort is written in its own starting direction (Expiration soonest first, Salary highest first, Position QB to DB, Name A to Z by surname); the
     // direction multiplies the whole comparison, so a reversed list is the exact reverse of the first (groups and the order inside them).
@@ -246,6 +250,13 @@
     out += capCard(S, t);
 
     out += '<div class="lbl">Roster status</div><div class="chs" role="group" aria-label="Roster status">' + CT_FILTERS.map(function (o) { return '<button class="ch" data-act="ctf" data-v="' + o[0] + '" aria-pressed="' + (c.f === o[0]) + '">' + o[1] + "</button>"; }).join("") + "</div>";
+    if (keys) {
+      var cnt = {}; Object.keys(keys).forEach(function (id) { keys[id].forEach(function (k) { cnt[k] = (cnt[k] || 0) + 1; }); });
+      var shown = CX_FILTERS.filter(function (o) { return cnt[o[0]] || af === o[0]; });
+      if (shown.length) out += '<div class="lbl">Contract actions</div><div class="chs" role="group" aria-label="Contract actions">' + [["", "All"]].concat(shown).map(function (o) {
+        return '<button class="ch" data-act="cxf" data-v="' + o[0] + '" aria-pressed="' + (af === o[0]) + '">' + o[1] + (o[0] ? " " + (cnt[o[0]] || 0) : "") + "</button>";
+      }).join("") + "</div>";
+    }
     out += '<div class="lbl">Salary structure</div><div class="chs ldc" role="group" aria-label="Salary structure">' + CT_LOADS.map(function (o) { return '<button class="ch" data-act="ctl" data-v="' + o[0] + '" aria-pressed="' + (c.l === o[0]) + '">' + o[1] + "</button>"; }).join("") + "</div>";
     // ONE sort control: Contract exp. | Salary | Position | Name. The active segment shows its direction (▲ ascending, ▼ descending) and says it in words; tapping it again reverses.
     var DIRW = { sal: ["lowest first", "highest first"], exp: ["soonest first", "latest first"], pos: ["QB first", "DB first"], name: ["A to Z", "Z to A"] };   // [ascending, descending]
@@ -271,7 +282,7 @@
       // Two separate controls: the player's NAME (with his position badge) opens his profile; a quiet "Details" control opens or closes the contract details.
       var h = '<div class="rw"><div class="rwh"><button class="nmb" data-act="card" data-pid="' + esc(p.id) + '" aria-label="Open ' + esc(p.name) + ' profile"><span class="l1">' + pcx(POS_LABEL[p.pos] || p.pos) + ' <span class="nmt">' + esc(p.name) + "</span>" + (p.status === "ir" ? " " + R.irBadge() : p.status === "taxi" ? " " + chip("", "Taxi") : "") + '</span></button>' +
         '<button class="rb dtl" data-act="ctx" data-v="' + esc(p.id) + '" aria-expanded="' + open + '" aria-label="' + (open ? "Hide" : "Show") + " contract details for " + esc(p.name) + '">Details <span aria-hidden="true">' + (open ? "▾" : "▸") + "</span></button></div>" +
-        '<div class="l2">' + meta + '</div><div class="cells ' + cols + '">' + cells + "</div>" + (acts && acts[p.id] ? acts[p.id] : "");
+        '<div class="l2">' + meta + '</div><div class="cells ' + cols + '">' + cells + "</div>" + (acts && acts.byId && acts.byId[p.id] ? acts.byId[p.id] : "");
       if (open) h += detailsHtml(S, p, g);
       return h + "</div>";
     }

@@ -160,12 +160,13 @@
   // when the signed-in owner can take it here (Extend with a price, MYM); otherwise it opens his Contract tab, which says what to do.
   function teamActions(S, t) {
     var inp = inputs(S);
-    if (inp.state === "loading") return { head: '<div class="ex cxwait" aria-busy="true">Checking contract actions…</div>', byId: {} };
-    if (inp.state === "error") return { head: retryCard(inp), byId: {} };
+    if (inp.state === "loading") return { head: '<div class="ex cxwait" aria-busy="true">Checking contract actions…</div>', byId: {}, keys: {} };
+    if (inp.state === "error") return { head: retryCard(inp), byId: {}, keys: {} };
     install(S, inp);
-    var byId = {};
+    var byId = {}, keys = {};
     t.players.forEach(function (p) {
       var open = openFor(S, p, t.id); if (!open.length) return;
+      keys[p.id] = open.map(function (o) { return o.key; });
       byId[p.id] = '<div class="cxacts">' + open.map(function (o) {
         var n = o.dl ? o.dl.daysUntil : null, cls = n == null ? "" : n <= 14 ? " now" : n <= 45 ? " soon" : "";
         var direct = S.submitMode && mine(S, p) && (o.key === "mym" || (o.key === "extend" && extOptions(p).length));
@@ -174,23 +175,26 @@
         return '<button class="cxa' + cls + '" ' + act + ' aria-label="' + esc(o.label + " " + p.name + (o.dl && o.dl.date ? ", open until " + fmtDate(o.dl.date) : "")) + '">' + esc(o.label) + (when ? " · " + esc(when) : "") + "</button>";
       }).join("") + "</div>";
     });
-    return { head: "", byId: byId };
+    return { head: "", byId: byId, keys: keys };
   }
-  // a player's Contract tab: which action is open for him now (or none, with the extension's own reason when one blocks it)
-  function profileLine(S, p) {
-    if (!p || p.status === "fa" || !p.franchiseId) return "";
+  // ---- the player profile's ONE Actions box (Keith 2026-11-29, with a screenshot of Drop in Actions and MYM in a separate "Open now" card: "I
+  // wanted to see one box for action for example Drop & MYM"). views.js actionsBlock puts these beside the roster moves. Each open contract action
+  // is a button with its deadline for the signed-in owner when it can be done here; otherwise one line saying it is open and until when.
+  function profileActions(S, p) {
+    var none = { items: [], note: "" };
+    if (!p || p.status === "fa" || !p.franchiseId) return none;
     var inp = inputs(S);
-    if (inp.state === "loading") return '<div class="card cxp" aria-busy="true"><div class="ex">Checking contract actions…</div></div>';
-    if (inp.state === "error") return '<div class="card cxp"><b>Couldn’t check contract actions.</b><button class="btn blk" data-act="cxretry">Try again</button></div>';
+    if (inp.state === "loading") return { items: [], note: '<div class="ex" aria-busy="true">Checking contract actions…</div>' };
+    if (inp.state === "error") return { items: [], note: '<div class="ex">Couldn’t check contract actions. <button class="link" data-act="cxretry">Try again</button></div>' };
     install(S, inp);
-    var A = FOA(); if (!A) return "";
-    var row = rowOf(p), fid = p.franchiseId, ext = A.extensionAvailableFor(row, fid), open = openFor(S, p, fid);
-    if (!open.length) return '<div class="card cxp"><b>No contract action is open for him now.</b>' + (ext.reason ? '<div class="ex">' + esc(ext.reason) + "</div>" : "") + "</div>";
-    var has = function (k) { return open.some(function (o) { return o.key === k; }); };
-    return '<div class="card cxp"><b>Open now</b>' + open.map(function (o) {
-      var dl = o.dl;
-      return '<div class="cxo"><span>' + esc(o.label) + "</span><span>" + (dl && dl.date ? "until " + esc(fmtDate(dl.date)) + (dl.daysUntil != null ? " · " + esc(daysText(dl.daysUntil)) : "") : "") + "</span></div>";
-    }).join("") + actionButtons(S, p, has("extend"), has("mym")) + (has("myac") || has("restructure") ? '<div class="ex">MYAC and Restructure aren’t here yet: use Front Office.</div>' : "") + "</div>";
+    var own = !!S.submitMode && mine(S, p);
+    return { note: "", items: openFor(S, p, p.franchiseId).map(function (o) {
+      var when = o.dl && o.dl.date ? "until " + fmtDate(o.dl.date) + (o.dl.daysUntil != null ? " · " + daysText(o.dl.daysUntil) : "") : "";
+      var go = own && (o.key === "mym" || (o.key === "extend" && extOptions(p).length));
+      if (go) return '<button class="btn pri blk cxpb" data-act="' + (o.key === "mym" ? "cxmym" : "cxext") + '" data-v="' + esc(p.id) + '">' + esc(o.label) + "…" + (when ? "<small>" + esc(when) + "</small>" : "") + "</button>";
+      var why = !own ? "" : o.key === "extend" ? "No extension price for him yet." : "Use Front Office for now.";
+      return '<div class="cxpi"><span><b>' + esc(o.label) + "</b> open" + (when ? " " + esc(when) : "") + "</span>" + (why ? "<small>" + esc(why) + "</small>" : "") + "</div>";
+    }) };
   }
 
   // ---- Extend (R17b, Keith 2026-11-29 "Yes"): the worker's options for him, reshaped by the Front Office mirror (shared/front_office_extend.pure.js:
@@ -202,18 +206,6 @@
     return (E.applyExtensionOptionReshape(E.normalizeExtensionPreviewRows(p.extPreviews || []), rowOf(p)) || []).filter(Boolean);
   }
   function mine(S, p) { return !!(S.me && S.me.signedIn && p && S.me.fid === p.franchiseId); }
-  function extButton(S, p, open) {
-    if (!open) return "";
-    if (!mine(S, p)) return '<div class="ex">Only his owner can extend him.</div>';
-    if (!extOptions(p).length) return '<div class="ex">No extension price for him yet.</div>';
-    return '<button class="btn pri blk" data-act="cxext" data-v="' + esc(p.id) + '">Extend…</button>';
-  }
-  // R17c: the MYM button beside Extend (both only for the signed-in owner's own player)
-  function actionButtons(S, p, extOpen, mymOpen) {
-    if (!mymOpen) return extButton(S, p, extOpen);
-    if (!mine(S, p)) return '<div class="ex">Only his owner can change his contract.</div>';
-    return (extOpen ? extButton(S, p, true) : "") + '<button class="btn pri blk" data-act="cxmym" data-v="' + esc(p.id) + '">MYM…</button>';
-  }
   // the salary by year an option writes, read from its own contract text (display only; the payload sends the text itself)
   function yearsOf(info) {
     var out = [], re = /Y(\d+)\s*-\s*([0-9]+(?:\.[0-9]+)?)K?/gi, m;
@@ -365,5 +357,5 @@
     if (c.count >= M.LOADED_MAX) return { ok: false, why: "You have the most loaded contracts allowed (" + M.LOADED_MAX + "). Trade or cut one first." };
     return { ok: true, count: c.count, max: M.LOADED_MAX };
   }
-  return { mymPayload: mymPayload, parseK: parseK, loadedOut: loadedOut, capFromRows: capFromRows, loaded: loaded, loadedCap: loadedCap, extOptions: extOptions, extSheet: extSheet, extPayload: extPayload, fresh: fresh, teamActions: teamActions, openFor: openFor, profileLine: profileLine, inputs: inputs, ladderFrom: ladderFrom, eligible: eligible, deadlineFor: deadlineFor, install: install, rowOf: rowOf, fmtDate: fmtDate };
+  return { mymPayload: mymPayload, parseK: parseK, loadedOut: loadedOut, capFromRows: capFromRows, loaded: loaded, loadedCap: loadedCap, extOptions: extOptions, extSheet: extSheet, extPayload: extPayload, fresh: fresh, teamActions: teamActions, openFor: openFor, profileActions: profileActions, inputs: inputs, ladderFrom: ladderFrom, eligible: eligible, deadlineFor: deadlineFor, install: install, rowOf: rowOf, fmtDate: fmtDate };
 });

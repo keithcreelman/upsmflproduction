@@ -638,6 +638,14 @@ test("Contracts: each player's row carries the actions open for him now (no sepa
   t.deepEqual(chips("14823"), [], "Rico Dowdle: already extended by this team, deadline passed: no chip");
   t.match(html, /aria-label="Extend George Kittle, open until [A-Z][a-z]{2} \d{1,2}, 2026"/);
   t.doesNotMatch(h, /Tags made this season|isn’t in this build|today’s phone app/, "no system wording on the list");
+  // Keith 2026-11-29: "I also want to see the filter on the contracts tab": it narrows THIS list; only actions open for someone are offered, with counts
+  t.match(html, /<div class="lbl">Contract actions<\/div><div class="chs" role="group" aria-label="Contract actions"><button class="ch" data-act="cxf" data-v="" aria-pressed="true">All<\/button><button class="ch" data-act="cxf" data-v="extend" aria-pressed="false">Extend 3<\/button><button class="ch" data-act="cxf" data-v="mym" aria-pressed="false">MYM 1<\/button><\/div>/);
+  await a.click({ "data-act": "cxf", "data-v": "mym" }); await tick(10);
+  let f = a.html();
+  t.match(f, /data-act="cxf" data-v="mym" aria-pressed="true">MYM 1</); t.match(f, /Spencer Shrader/); t.doesNotMatch(f, /George Kittle|Blake Corum|Josh Allen/, "only the MYM player is listed");
+  t.match(text(f), /Roster status/, "still the contracts list, with its other filters");
+  await a.click({ "data-act": "cxf", "data-v": "" }); await tick(10);
+  t.match(a.html(), /George Kittle/, "All shows everyone again");
   t.equal(a.W.posts.length, 0, "view only: nothing is ever sent");
 });
 
@@ -653,10 +661,13 @@ test("Contracts: an unreadable calendar shows Try again and no chips; a player's
   t.match(a.html(), /class="cxa[^"]*" data-act="card" data-pid="13299"/);
   await a.click({ "data-act": "card", "data-pid": "16896", "data-tab": "contract" }); await tick(30);
   let h = text(a.html());
-  t.match(h, /Open now MYM until [A-Z][a-z]{2} \d{1,2}, 2026 · \d+d left/); t.match(a.html(), /data-act="cxmym" data-v="16896">MYM…</); t.doesNotMatch(h, /MYAC and Restructure/, "only MYM is open for him");
+  // Keith 2026-11-29 ("one box for action for example Drop & MYM"): the open contract action is a button in the profile's ONE Actions box, beside Drop
+  t.match(a.html(), /<div class="pact"><div class="lbl">Actions<\/div><button class="btn pri blk cxpb" data-act="cxmym" data-v="16896">MYM…<small>until [A-Z][a-z]{2} \d{1,2}, 2026 · \d+d left<\/small><\/button>/);
+  t.match(a.html(), /<div class="pact">(?:(?!<\/div><\/div>).)*data-act="move" data-v="drop_player"/s, "Drop is in the same box");
+  t.doesNotMatch(h, /Open now|MYAC and Restructure/, "no separate Open now card; only MYM is open for him");
   await a.click({ "data-act": "close" }); await a.click({ "data-act": "card", "data-pid": "14823", "data-tab": "contract" }); await tick(30);
   h = text(a.html());
-  t.match(h, /No contract action is open for him now\. \$11,000 Salary/, "Rico Dowdle: his September deadline has passed (no reason line; the extended-by-this-team block only speaks inside an open window)");
+  t.doesNotMatch(a.html(), /class="btn pri blk cxpb"|class="cxpi"/, "Rico Dowdle: his September deadline has passed: no contract action in his Actions box");
   t.equal(a.W.posts.length, 0);
 });
 
@@ -732,7 +743,7 @@ test("Extend R17b: a refusal changes nothing and says why; a read-back that diff
   t.doesNotMatch(a.html(), /data-act="cxext" data-v="16622"/, "neither on his Contract tab nor on his row in the list");
   t.match(a.html(), /class="cxa[^"]*" data-act="card" data-pid="16622" data-tab="contract"/, "his row's chip opens his Contract tab, which says why");
   a = await extOpen({ signedOut: true });
-  t.match(text(a.html()), /Only his owner can extend him\./); t.doesNotMatch(a.html(), /data-act="cxext"/);
+  t.match(text(a.html()), /Actions Extend open until [A-Z][a-z]{2} \d{1,2}, 2026 · \d+d left/, "signed out: the action and its deadline, no button"); t.doesNotMatch(a.html(), /data-act="cxext"/);
   t.equal(a.W.posts.length, 0);
 });
 
@@ -843,7 +854,7 @@ test("MYM R17c: the worker's refusal (window, 4-per-season cap) changes nothing 
   t.match(text(a.html()), /Check MFL MFL has a different contract\./);
   a = await cxBoot({ rw, signedOut: true });
   await a.click({ "data-act": "card", "data-pid": "16896", "data-tab": "contract" }); await tick(30);
-  t.match(text(a.html()), /Only his owner can change his contract\./); t.doesNotMatch(a.html(), /data-act="cxmym"/);
+  t.match(text(a.html()), /MYM open until [A-Z][a-z]{2} \d{1,2}, 2026/, "another team's player: the action and its deadline, no button"); t.doesNotMatch(a.html(), /data-act="cxmym"/);
 });
 
 test("MYM R17c: the build takes the phone app's MYM file minus exactly its network code", () => {

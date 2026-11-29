@@ -719,7 +719,7 @@
     else if (S.load.core === "error" || !S.model) body = '<div class="card hl"><h2>Roster</h2><div class="big2"><b>Couldn’t load the league. Try again.</b></div><button class="btn pri blk" data-act="retry">Try again</button></div>';
     else if ((S.sub === "contracts" || S.sub === "performance") && !R.lineupCoherence(S, team(S)).ok) body = teamPicker(team(S)) + countsLine(team(S), S.model.limits) + dataUnavailableCard(S, team(S), R.lineupCoherence(S, team(S)));
     // Contracts (Keith 2026-11-29 "let's have contracts up with actions. We don't need a separate bucket."): live targets put each player's open actions on his row
-    else if (S.sub === "contracts") { var cxa = S.cxUi && S.cx ? S.cxUi.teamActions(S, team(S)) : null; body = teamPicker(team(S)) + countsLine(team(S), S.model.limits) + (cxa ? cxa.head : "") + TV.contractsBody(S, cxa ? cxa.byId : null); }
+    else if (S.sub === "contracts") { var cxa = S.cxUi && S.cx ? S.cxUi.teamActions(S, team(S)) : null; body = teamPicker(team(S)) + countsLine(team(S), S.model.limits) + (cxa ? cxa.head : "") + TV.contractsBody(S, cxa); }
     else if (S.sub === "performance") body = teamPicker(team(S)) + countsLine(team(S), S.model.limits) + TV.performanceBody(S);
     else if (S.sub === "trades" && TRUI) return TRUI.screen(S, { header: function () { return ""; }, scroller: function (top, inner) { return scroller(header("Team", asOfLine(S)) + tabs, inner); } });
     else if (S.sub === "cap") body = later("Cap & picks", "Not in this preview. Cap space is left out on purpose until it can be checked against the Front Office number.");
@@ -878,7 +878,7 @@
     // Preview 0 has its empty Schedule placeholder
     var RS = S.rsUi && S.rs ? S.rsUi : null;
     var tabs = [["perf", "Performance"], RS ? ["news", "News"] : ["sched", "Schedule"], ["contract", "Contract"], ["more", "More"]];
-    var body = tab === "perf" ? performanceTab(S, p) : tab === "news" && RS ? RS.profileTab(S, M, p, S.mflPlayerUrl ? S.mflPlayerUrl(p.id) : "") : tab === "sched" ? scheduleTab() : tab === "more" ? moreTab(S, p) : fa ? freeAgentContract(S) : (S.cxUi && S.cx ? S.cxUi.profileLine(S, p) : "") + contractTab(S, p);   // R17a: the open contract action, view only
+    var body = tab === "perf" ? performanceTab(S, p) : tab === "news" && RS ? RS.profileTab(S, M, p, S.mflPlayerUrl ? S.mflPlayerUrl(p.id) : "") : tab === "sched" ? scheduleTab() : tab === "more" ? moreTab(S, p) : fa ? freeAgentContract(S) : contractTab(S, p);   // contract actions are in the Actions box above (actionsBlock)
     return '<div class="layer"><div class="scrim" data-act="close"></div><div class="sheet full phero" role="dialog" aria-modal="true" aria-label="Player profile: ' + esc(p.name) + '" tabindex="-1">' +
       hero(p, pills, !!S.submitMode) + actionsBlock(S, p) +
       '<div class="ptabs" role="tablist">' + tabs.map(function (t) { return '<button role="tab" data-act="ptab" data-v="' + t[0] + '" aria-selected="' + (tab === t[0]) + '">' + t[1] + "</button>"; }).join("") + "</div>" +
@@ -924,10 +924,12 @@
   }
   function actionsBlock(S, p) {
     if (p.status === "fa") return S.marketUi && S.mk ? S.marketUi.profileBlock(S, p) : "";   // Market R14: projection, window and Bid / Add
-    var m = movesFor(S, p); if (!m.length) return "";
-    return '<div class="pact"><div class="lbl">Actions</div>' + m.map(function (x) {
+    // Keith 2026-11-29: ONE Actions box: the open contract actions (MYM, Extend…, with their deadlines) and the roster moves (Drop, IR, taxi) together
+    var m = movesFor(S, p), cx = S.cxUi && S.cx ? S.cxUi.profileActions(S, p) : { items: [], note: "" };
+    if (!m.length && !cx.items.length && !cx.note) return "";
+    return '<div class="pact"><div class="lbl">Actions</div>' + cx.items.join("") + m.map(function (x) {
       return '<button class="btn blk" data-act="move" data-v="' + esc(x.act) + '"' + (x.ok ? "" : " disabled") + ">" + esc(MOVE_LABEL[x.act]) + "</button>" + (x.why ? '<div class="ex">' + esc(x.why) + "</div>" : "");
-    }).join("") + "</div>";
+    }).join("") + cx.note + "</div>";
   }
   // The confirm step: what the move does, in a few words; Confirm sends it, Cancel goes back.
   function moveSheet(S) {
