@@ -9240,6 +9240,12 @@ export default {
         // they 400 "Missing L param" before the handler ever runs.
         !path.startsWith("/api/waivers/") &&
         !path.startsWith("/admin/adds/") &&
+        // 2.0 app NFL reads (2026-11-29): public ESPN, Bluesky and team-site data with no league in it, so no ?L= is sent
+        path !== "/api/nfl-scoreboard" &&
+        path !== "/api/nfl-game" &&
+        path !== "/api/nfl-news" &&
+        path !== "/api/nfl-depth" &&
+        path !== "/api/nfl-reported" &&
         path !== "/api/giphy-search" &&
         path !== "/api/franchise-ownership-history" &&
         path !== "/api/roast-thread/track" &&
