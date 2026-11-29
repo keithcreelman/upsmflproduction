@@ -91,15 +91,16 @@
     var m = mark(S, M, p.mfl), nm = esc(shortName(p.name)), known = p.mfl && M && M.playerOf(S, p.mfl);
     return '<span class="rsc' + m.cls + '">' + (known ? btn("card", "rsn2", ' data-pid="' + esc(p.mfl) + '" data-x="1" aria-label="' + esc(p.name) + '"', nm) : '<span class="rsn2">' + nm + "</span>") + inj(p) + m.tag + "</span>";
   }
-  function more(list) { return list.length > 2 ? '<span class="rsx mu">+' + (list.length - 2) + "</span>" : ""; }
-  function grid(head, rows) { return '<div class="rsg" role="table"><div class="rsgh" role="row"><span>' + head + "</span><span>Starter</span><span>Backup</span></div>" + rows + "</div>"; }
+  // everyone behind the starter, in ESPN's order (Keith 2026-11-29: "needs to see more than just the backup"); the list wraps, never scrolls
+  function behind(S, M, list) { var b = list.slice(1); return b.length ? b.map(function (p, i) { return '<span class="rsbi"><span class="rso">' + (i + 2) + "</span>" + cell(S, M, p) + "</span>"; }).join("") : cell(S, M, null); }
+  function grid(head, rows) { return '<div class="rsg" role="table"><div class="rsgh" role="row"><span>' + head + "</span><span>Starter</span><span>Behind him</span></div>" + rows + "</div>"; }
   function byPosition(S, M, all) {
     var X = S.rs, chips = '<div class="txf" role="group" aria-label="Position">' + POS.map(function (x) { return btn("rsdpos", "chipb", ' data-v="' + x[0] + '" aria-pressed="' + (X.dpos === x[0]) + '"', x[0]); }).join("") + "</div>";
     var rows = Object.keys(all.teams || {}).sort().map(function (code) {
       var sl = slotsFor(all.teams[code], X.dpos); if (!sl.length) return "";
       return '<div class="rsgt" role="rowgroup">' + sl.map(function (r, i) {
         return '<div class="rsgr" role="row">' + (i === 0 ? btn("rsdteam", "rsgc", ' data-v="' + esc(code) + '" aria-label="' + esc(code) + ' depth chart"', esc(code)) : "<span></span>") +
-          cell(S, M, r.players[0]) + '<span class="rsb">' + cell(S, M, r.players[1]) + more(r.players) + "</span></div>";
+          cell(S, M, r.players[0]) + '<span class="rsb">' + behind(S, M, r.players) + "</span></div>";
       }).join("") + "</div>";
     }).join("");
     var miss = arr(all.missing).length ? '<div class="ex">ESPN didn’t answer for ' + esc(all.missing.join(", ")) + ".</div>" : "";
@@ -113,7 +114,7 @@
     var seg = '<div class="seg scseg" role="group" aria-label="Unit">' + groups.map(function (g) { return '<button data-act="rsdside" data-v="' + esc(g.side) + '" aria-pressed="' + (g.side === side) + '">' + esc(g.label.replace("Special teams", "Special")) + "</button>"; }).join("") + "</div>";
     var g = groups.filter(function (x) { return x.side === side; })[0];
     return pick + seg + (g ? '<div class="card rsgw">' + grid("Spot", g.rows.map(function (rw) {
-      return '<div class="rsgr" role="row"><span class="rsgs">' + esc(rw.slot) + "</span>" + cell(S, M, rw.players[0]) + '<span class="rsb">' + cell(S, M, rw.players[1]) + more(rw.players) + "</span></div>";
+      return '<div class="rsgr" role="row"><span class="rsgs">' + esc(rw.slot) + "</span>" + cell(S, M, rw.players[0]) + '<span class="rsb">' + behind(S, M, rw.players) + "</span></div>";
     }).join("")) + '<div class="ex">' + esc(team + " · " + g.formation) + "</div></div>" : "");
   }
   function names(S, M, list) { return list.map(function (p) { return cell(S, M, p); }).join(""); }

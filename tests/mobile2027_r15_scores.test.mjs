@@ -404,7 +404,7 @@ const QBROW = (a, b) => ({ slot: "QB", pos: "QB", players: [{ name: a[0], espn: 
 const SF_DEPTH = { ok: true, source: "espn", team: "SF", groups: [{ side: "offense", label: "Offense", formation: "3WR 1TE", rows: [QBROW(["Brock Purdy", "15698"], ["Mac Jones", "", "Questionable"]), { slot: "WR1", pos: "WR", players: [{ name: "WR One", espn: "5", mfl: "", injury: "" }] }] },
   { side: "defense", label: "Defense", formation: "Base 4-3 D", rows: [{ slot: "LDE", pos: "DE", players: [{ name: "Edge", espn: "6", mfl: "", injury: "" }] }] }] };
 test("Player news and depth charts (Keith 2026-11-29, \"Player card + Market\"): Market › News filters, Market › Depth by position and by team, and the player card's News tab", async () => {
-  const depthAll = { ok: true, source: "espn", team: "ALL", missing: ["NYJ"], teams: { SF: SF_DEPTH.groups, DEN: [{ side: "offense", label: "Offense", formation: "3WR 1TE", rows: [QBROW(["Bo Nix", ""], ["Backup", ""])] }] } };
+  const depthAll = { ok: true, source: "espn", team: "ALL", missing: ["NYJ"], teams: { SF: SF_DEPTH.groups, DEN: [{ side: "offense", label: "Offense", formation: "3WR 1TE", rows: [{ slot: "QB", pos: "QB", players: [{ name: "Bo Nix", espn: "1", mfl: "", injury: "" }, { name: "Backup", espn: "2", mfl: "", injury: "" }, { name: "Third Guy", espn: "3", mfl: "", injury: "Out" }, { name: "Fourth Guy", espn: "4", mfl: "", injury: "" }] }] }] } };
   const a = await boot2({ news: { all: RS_NEWS, SF: RS_NEWS }, depth: { ALL: depthAll, SF: SF_DEPTH, ARI: SF_DEPTH } });
   await a.click({ "data-act": "nav", "data-v": "market" }); await tick(40);
   const tabs = a.html().match(/<div class="tabs stk tabs4" role="tablist">.*?<\/div>/)[0];
@@ -426,15 +426,15 @@ test("Player news and depth charts (Keith 2026-11-29, \"Player card + Market\"):
   await a.click({ "data-act": "mksub", "data-v": "depth" }); await tick(40);
   tx = text(a.html());
   t.ok(a.W.rsReads.includes("depth:ALL"), "every team's chart in one read");
-t.match(tx, /By position By team QB RB WR TE K P DL LB DB Team Starter Backup DEN B\. Nix Backup SF B\. Purdy You M\. Jones Q ESPN didn’t answer for NYJ\./, "QB: a Team | Starter | Backup grid, short names, You / injury letter; a missing team said");
+t.match(tx, /By position By team QB RB WR TE K P DL LB DB Team Starter Behind him DEN B\. Nix 2 Backup 3 T\. Guy O 4 F\. Guy SF B\. Purdy You 2 M\. Jones Q ESPN didn’t answer for NYJ\./, "QB: a Team | Starter | Behind him grid listing EVERY player behind the starter, numbered (Keith 11-29 \"more than just the backup\"); You / injury letter; a missing team said");
   t.match(a.html(), /<button class="rsgc" data-act="rsdteam" data-v="SF" aria-label="SF depth chart">SF<\/button>/, "the team code opens its chart");
   await a.click({ "data-act": "rsdpos", "data-v": "DL" }); tx = text(a.html());
-  t.match(tx, /Team Starter Backup SF Edge —/); t.doesNotMatch(tx, /DEN B\./, "a team with no DL listed has no row");
+  t.match(tx, /Team Starter Behind him SF Edge —/); t.doesNotMatch(tx, /DEN B\./, "a team with no DL listed has no row");
   await a.click({ "data-act": "rsdteam", "data-v": "SF" }); await tick(40);
   tx = text(a.html());
   t.ok(a.W.rsReads.includes("depth:SF"));
-  t.match(tx, /By position By team NFL team .* Offense Defense Spot Starter Backup QB B\. Purdy You M\. Jones Q WR1 W\. One — SF · 3WR 1TE/, "by team: the unit picker, every spot as Starter | Backup, ESPN's formation");
-  await a.click({ "data-act": "rsdside", "data-v": "defense" }); t.match(text(a.html()), /Spot Starter Backup LDE Edge — SF · Base 4-3 D/);
+  t.match(tx, /By position By team NFL team .* Offense Defense Spot Starter Behind him QB B\. Purdy You 2 M\. Jones Q WR1 W\. One — SF · 3WR 1TE/, "by team: the unit picker, every spot as Starter | Backup, ESPN's formation");
+  await a.click({ "data-act": "rsdside", "data-v": "defense" }); t.match(text(a.html()), /Spot Starter Behind him LDE Edge — SF · Base 4-3 D/);
   t.doesNotMatch(a.html(), /<table/, "no tables that could scroll sideways");
   // the player card's News tab
   await a.click({ "data-act": "card", "data-pid": "15698", "data-x": "1" }); await tick(20);
