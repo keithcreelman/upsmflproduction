@@ -36,11 +36,12 @@ export async function readTeamIds({ fetchImpl = fetch, cache = null } = {}) {
 // ── depth charts ──
 export function depthParams(q) {
   const team = s(q.get("team")).toUpperCase(), season = s(q.get("season"));
-  if (!/^[A-Z]{2,3}$/.test(team)) return { ok: false, error: "team must be a team code like DEN" };
+  if (!/^[A-Z]{2,3}$/.test(team)) return { ok: false, error: "team must be a team code like DEN, or ALL" };
   if (!/^20\d\d$/.test(season)) return { ok: false, error: "season must be a year like 2026" };
   return { ok: true, team, season };
 }
 const DEFPOS = { DE: 1, DT: 1, NT: 1, DL: 1, LB: 1, OLB: 1, ILB: 1, MLB: 1, CB: 1, S: 1, SS: 1, FS: 1, DB: 1, NB: 1 };
+const SKIP = { LT: 1, LG: 1, C: 1, RG: 1, RT: 1, T: 1, G: 1, OT: 1, OG: 1, OL: 1, LS: 1, H: 1 };
 const SIDE = { OFF: ["offense", "Offense", 0], DEF: ["defense", "Defense", 1], ST: ["special", "Special teams", 2] };
 export function normalizeDepth(j, map = {}) {
   const groups = [];
@@ -55,6 +56,7 @@ export function normalizeDepth(j, map = {}) {
         const espn = s(a && a.id), inj = arr(a && a.injuries)[0];
         return { name: s(a && a.displayName), espn, mfl: map[espn] || "", injury: inj ? s(inj.status || (inj.type && inj.type.abbreviation) || "") : "" };
       }).filter((x) => x.name);
+      if (SKIP[s(pos && pos.abbreviation).toUpperCase()]) return;   // offensive line, long snapper, holder: no fantasy role in UPS
       if (players.length) rows.push({ slot: key.toUpperCase(), pos: s(pos && pos.abbreviation).toUpperCase(), players });
     });
     if (rows.length) groups.push({ side: side ? side[0] : "other", label: side ? side[1] : s(g.name), formation: s(g.name), order: side ? side[2] : 9, rows });
@@ -72,6 +74,21 @@ export async function readDepth(p, { fetchImpl = fetch, cache = null, now = Date
     const d = normalizeDepth(g.j, map || (await readEspnMap(p.season, { fetchImpl, cache })));
     if (!d.groups.length) return { ok: false, source: "espn", error: "ESPN has no depth chart for " + p.team };
     return { ok: true, source: "espn", fetched_at: new Date(now()).toISOString(), team: p.team, groups: d.groups };
+  });
+}
+
+// every team at once, for the by-position view (Keith's screenshot: QB, RB, WR ... one row per NFL team). One ESPN read per team (32), each
+// kept an hour on its own, the whole kept an hour; a team ESPN can't answer for is listed as missing, never dropped silently.
+export async function readDepthAll(p, { fetchImpl = fetch, cache = null, now = Date.now, map = null, ids = null } = {}) {
+  return cached(cache, `https://ups-cache.internal/nfl-depth/${p.season}/ALL`, 3600, async () => {
+    const T = ids || (await readTeamIds({ fetchImpl, cache })), codes = Object.keys(T).sort();
+    if (codes.length < 30) return { ok: false, source: "espn", error: "ESPN's team list could not be read" };
+    const M = map || (await readEspnMap(p.season, { fetchImpl, cache }));
+    const got = await Promise.all(codes.map((c) => readDepth({ team: c, season: p.season }, { fetchImpl, cache, now, map: M, ids: T })));
+    const teams = {}, missing = [];
+    got.forEach((d, i) => { if (d && d.ok) teams[codes[i]] = d.groups; else missing.push(codes[i]); });
+    if (!Object.keys(teams).length) return { ok: false, source: "espn", error: "ESPN answered for no team" };
+    return { ok: true, source: "espn", fetched_at: new Date(now()).toISOString(), team: "ALL", teams, missing };
   });
 }
 

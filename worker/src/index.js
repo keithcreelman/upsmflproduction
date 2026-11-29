@@ -1,6 +1,6 @@
 import { scoreboardParams, readScoreboard, gameParams, readGame } from "./nfl_scoreboard.js";
 import { rulesParams, readRules } from "./scoring_rules.js";
-import { depthParams, readDepth, newsParams, readNews } from "./nfl_research.js";
+import { depthParams, readDepth, readDepthAll, newsParams, readNews } from "./nfl_research.js";
 import { handleHallRequest } from "./hall.js";
 import { taxiEligibility, taxiPermanent, taxiCutVerdict, TAXI_LEGACY_SEASON, TAXI_TRACKED_FROM_SEASON } from "./taxi_rule.js";
 import { applyRankPending } from "./rank_pending.js";
@@ -17182,7 +17182,7 @@ export default {
         const depth = path === "/api/nfl-depth", p = depth ? depthParams(url.searchParams) : newsParams(url.searchParams);
         if (!p.ok) return jsonOut(400, { ok: false, error: p.error });
         const cache = typeof caches !== "undefined" && caches && caches.default ? caches.default : null;
-        const out = depth ? await readDepth(p, { cache }) : await readNews(p, { cache });
+        const out = depth ? await (p.team === "ALL" ? readDepthAll(p, { cache }) : readDepth(p, { cache })) : await readNews(p, { cache });
         return jsonOut(out.ok ? 200 : 502, out);
       }
       // ── GET /api/scoring-rules?L=&YEAR=: the league's scoring settings, MFL's rules with MFL's descriptions (Keith 2026-11-28) ──

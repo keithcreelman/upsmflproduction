@@ -32,6 +32,8 @@ test("depth: offense, defense, special teams; ESPN's order; MFL ids only by exac
   t.deepEqual(d.groups.map((g) => [g.side, g.label, g.formation]), [["offense", "Offense", "3WR 1TE"], ["defense", "Defense", "Base 3-4 D"], ["special", "Special teams", "Special Teams"]]);
   t.deepEqual(d.groups[0].rows[0], { slot: "QB", pos: "QB", players: [{ name: "Starter QB", espn: "1", mfl: "100", injury: "" }, { name: "Backup QB", espn: "2", mfl: "", injury: "" }] }, "no match: no id, never a name guess");
   t.equal(d.groups[1].rows[0].players[1].injury, "Out");
+  const ol = N.normalizeDepth({ team: { abbreviation: "DEN" }, depthchart: [{ name: "3WR 1TE", positions: { lt: { position: pos("LT", "OFF"), athletes: [ath("7", "Tackle")] }, qb: { position: pos("QB", "OFF"), athletes: [ath("1", "Starter QB")] } } }] }, MAP);
+  t.deepEqual(ol.groups[0].rows.map((r) => r.slot), ["QB"], "offensive line left out (no fantasy role)");
 });
 test("news: ESPN's own written items only, espn.com links only, newest first, tagged players with MFL ids", () => {
   const n = N.normalizeNews(NEWS, MAP);
@@ -58,6 +60,8 @@ test("read: the team id from ESPN's list (WAS -> WSH's id), cached; ESPN failing
   t.equal(n.ok, true); t.ok(seen.includes("https://site.api.espn.com/apis/site/v2/sports/football/nfl/news?limit=50&team=28"));
   const down = await N.readDepth({ team: "DEN", season: "2026" }, { fetchImpl: async () => { throw new Error("x"); }, map: MAP, ids: { DEN: "7" } });
   t.equal(down.ok, false); t.match(down.error, /ESPN could not be reached/);
+  const all = await N.readDepthAll({ team: "ALL", season: "2026" }, { fetchImpl: async (u) => (u.includes("/teams/2/") ? { ok: false, status: 500 } : { ok: true, json: async () => DEPTH }), map: MAP, ids: Object.fromEntries(Array.from({ length: 32 }, (_, i) => ["T" + i, String(i + 1)])) });
+  t.equal(all.ok, true); t.equal(Object.keys(all.teams).length, 31); t.deepEqual(all.missing, ["T1"], "a team ESPN couldn't answer for is listed as missing");
   const none = await N.readDepth({ team: "ZZZ", season: "2026" }, { fetchImpl: fake, map: MAP, ids: { DEN: "7" } });
   t.equal(none.ok, false);
 });
