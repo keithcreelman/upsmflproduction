@@ -90,7 +90,11 @@ function boot(opts = {}) {
     if (p === "/api/mfl-export" && T === "projectedScores") return answer(200, { projectedScores: { week: u.searchParams.get("W"), playerScore: [{ id: "90001", score: "13.6" }, { id: "90002", score: "9" }, { id: "90003", score: "" }, { id: "15698", score: "18" }, { id: "16080", score: "16" }, { id: "17051", score: "10" }, { id: "13635", score: "9" }] } });
     if (p === "/api/mfl-export" && T === "rosters") return answer(200, { rosters: { franchise: { id: ME, player: W.roster.map((id) => Object.assign({ id }, (W.mflContract || {})[id] || {})) } } });
     if (p === "/roster-workbench") return answer(200, opts.rw || FX.roster_workbench);
-    if (p === "/commish-contract-update") return answer(W.extHttp || 200, W.extAnswer || { status: "import_ok_log_dispatched", submission_id: "s1", details: {} });
+    if (p === "/commish-contract-update") {
+      // W.applyExt: MFL takes the contract that was sent (what a real import does), so the read-back sees it
+      if (W.applyExt && b && W.mflContract) W.mflContract[b.player_id] = Object.assign({}, W.mflContract[b.player_id] || {}, { salary: String(b.salary), contractYear: String(b.contract_year), contractStatus: b.contract_status, contractInfo: b.contract_info });
+      return answer(W.extHttp || 200, W.extAnswer || { status: "import_ok_log_dispatched", submission_id: "s1", details: {} });
+    }
     // Contracts R17a: the contract calendar and MFL's transactions (opts.cx)
     if (p === "/api/league-events") { W.cxReads.push("cal:" + u.searchParams.get("season") + "|" + u.searchParams.get("from") + "|" + u.searchParams.get("kickoffs")); return W.calFail ? answer(503, { ok: false }) : answer(200, W.cal || { ok: true, events: [] }); }
     if (p === "/api/mfl-export" && T === "transactions") { W.cxReads.push("tx"); return answer(200, W.tx || { transactions: { transaction: [] } }); }
@@ -738,36 +742,61 @@ test("Extend R17b: the Beta sends the same payload to the production worker with
   t.equal(call.opts.headers["Idempotency-Key"], undefined); t.equal(call.body.dry_run, 0);
 });
 
-test("Extend R17b, loaded 2 years (Keith 2026-11-29 \"I should be able to Load the 2 yr extension\"): set 2027 with steps, 2028 fills in, FL/BL from the shape, 20% floor, loaded cap, Ext: history kept", async () => {
-  const a = await extOpen();
+// MFL's roster as the fresh read before a loaded extension returns it: every player's contract, from the same roster the page read
+function mflFrom(rw, over = {}) {
+  const out = {};
+  rw.teams.find((x) => x.franchise_id === "0010").players.forEach((x) => { out[x.id] = { status: x.status, salary: String(x.salary), contractYear: String(x.years), contractStatus: x.type, contractInfo: x.special }; });
+  return Object.assign(out, over);
+}
+test("Extend R17b, loaded 2 years (Keith 2026-11-29: \"I should be able to Load the 2 yr extension\", \"Prefer to have the person enter the number\"): the owner types 2027, 2028 fills in, FL/BL, 20% floor, Ext: history kept", async () => {
+  const rw = rwWithKittle(), a = await extOpen({ rw });
   await a.click({ "data-act": "cxext", "data-v": "13299" });
-  t.match(text(a.html()), /2 more years, loaded Vet-Ext2-FL or -BL You set 2027; 2028 fills in\. Same total as 2 more years\./);
-  await a.click({ "data-act": "cxopt", "data-v": "L" });
   let h = text(a.html());
-  t.match(h, /Set the years 2026 \(stays\) \$29,000 2027 \$49,000 −\$5K −\$1K \+\$1K \+\$5K 2028 \(fills in\) \$49,000/);
-  t.match(h, /Each extension year at least \$20,000 \(20% of \$98,000\)\. Loaded contracts on your team: \d of 5\./);
-  await a.click({ "data-act": "cxy2", "data-v": "5000" }); await a.click({ "data-act": "cxy2", "data-v": "1000" });
+  t.match(h, /2 more years, loaded Vet-Ext2-FL or -BL You enter 2027; 2028 fills in\. Same total as 2 more years\. Loaded contracts on your team: \d of 5\./);
+  await a.click({ "data-act": "cxopt", "data-v": "L" });
+  t.match(a.html(), /<input id="cxy2" type="text" inputmode="numeric" autocomplete="off" maxlength="7" value="49"/, "starts at the flat split");
+  t.match(text(a.html()), /Whole thousands, from \$20K to \$78K \(each extension year at least 20% of \$98,000\)\./);
+  await a.type("cxy2", "55");
   h = text(a.html());
-  t.match(h, /2027 \$55,000/); t.match(h, /2028 \(fills in\) \$43,000/);
+  t.match(h, /2028 \(fills in\) \$43,000 Contract type Vet-Ext2-FL/);
   t.match(h, /Contract type Vet-FAA Vet-Ext2-FL Years left 1 3 2026 salary \$29,000 \$29,000 Contract .* CL 3\|TCV 127K\|AAV 29K, 49K\|Y1-29K, Y2-55K, Y3-43K\|GTD: 95\.3K\|Ext: Bomb/);
-  for (let i = 0; i < 12; i++) await a.click({ "data-act": "cxy2", "data-v": "-5000" });
-  h = text(a.html());
-  t.match(h, /2027 \$20,000/, "never below the 20% floor"); t.match(h, /Vet-Ext2-BL/); t.match(a.html(), /data-act="cxy2" data-v="-1000" disabled/);
-  a.W.mflContract = { "13299": { salary: "29000", contractYear: "3", contractStatus: "Vet-Ext2-BL", contractInfo: "CL 3|TCV 127K|AAV 29K, 49K|Y1-29K, Y2-20K, Y3-78K|GTD: 95.3K|Ext: Bomb" } };
-  await a.click({ "data-act": "cxextgo" }); await tick(40);
+  t.match(a.html(), /value="55"/, "what was typed stays in the box");
+  await a.type("cxy2", "19");
+  t.match(text(a.html()), /Each extension year must be ≥ \$20,000 \(20% of the total\)\./); t.doesNotMatch(a.html(), /data-act="cxextgo"/);
+  await a.type("cxy2", "abc");
+  t.match(text(a.html()), /Enter 2027’s salary in whole thousands, like 23\./); t.doesNotMatch(a.html(), /data-act="cxextgo"/);
+  await a.type("cxy2", "20000");
+  t.match(text(a.html()), /2028 \(fills in\) \$78,000 Contract type Vet-Ext2-BL/, "dollars work too");
+  a.W.mflContract = mflFrom(rw); a.W.applyExt = true;
+  await a.click({ "data-act": "cxextgo" }); await tick(150);
+  t.ok(a.calls.some((c) => c.path === "/api/mfl-export" && new URL(c.url).searchParams.get("TYPE") === "rosters" && c.url.indexOf("FRANCHISE=0010") > 0), "MFL's roster is read again before the send");
   const b = a.W.posts[0].body;
   t.deepEqual([b.contract_status, b.contract_year, b.salary, b.contract_info, b.dry_run], ["Vet-Ext2-BL", 3, 29000, "CL 3|TCV 127K|AAV 29K, 49K|Y1-29K, Y2-20K, Y3-78K|GTD: 95.3K|Ext: Bomb", 0]);
   t.match(text(a.html()), /Extended Confirmed on MFL\./);
 });
 
-test("Extend R17b, loaded: at the 5-loaded cap the loaded choice is refused (and an unreadable count refuses too)", async () => {
+test("Extend R17b, loaded (Keith 2026-11-29: \"make sure you check the loaded contract counts before allowing a loaded extension\"): the choice is off at the cap; and at send MFL is counted again, so a cap reached since the page loaded sends nothing", async () => {
+  // at the cap in the page: the loaded choice is off and says why
   const rw = rwWithKittle(), tm = rw.teams.find((x) => x.franchise_id === "0010");
-  tm.players.filter((x) => !/-(FL|BL)$/.test(x.type) && x.status === "ROSTER").slice(0, 3).forEach((x) => { x.type = "Vet-FAA-BL"; x.special = "CL 2|TCV 8K|AAV 4K|Y1-2K, Y2-6K|GTD: 6K"; x.years = 2; });
-  const a = await cxBoot({ rw });
+  tm.players.filter((x) => !/-(FL|BL)$/.test(x.type) && x.status === "ROSTER" && x.id !== "13299").slice(0, 3).forEach((x) => { x.type = "Vet-FAA-BL"; x.special = "CL 2|TCV 8K|AAV 4K|Y1-2K, Y2-6K|GTD: 6K"; x.years = 2; });
+  let a = await cxBoot({ rw });
   await a.click({ "data-act": "card", "data-pid": "13299", "data-tab": "contract" }); await tick(30);
-  await a.click({ "data-act": "cxext", "data-v": "13299" }); await a.click({ "data-act": "cxopt", "data-v": "L" });
-  t.match(text(a.html()), /Can’t load this extension\. (At the 5-loaded-contract cap: trade or cut a loaded player first\.|Your loaded-contract count can’t be verified right now\.)/);
-  t.doesNotMatch(a.html(), /data-act="cxextgo"/); t.equal(a.W.posts.length, 0);
+  await a.click({ "data-act": "cxext", "data-v": "13299" });
+  t.match(a.html(), /data-act="cxopt" data-v="L" aria-pressed="false" disabled>/);
+  t.match(text(a.html()), /2 more years, loaded .* (At the 5-loaded-contract cap: trade or cut a loaded player first\.|Your loaded-contract count can’t be verified right now\.)/);
+  // under the cap in the page, but MFL now shows 5 loaded: refused before any write
+  const rw2 = rwWithKittle();
+  a = await extOpen({ rw: rw2 });
+  const extra = {}; rw2.teams.find((x) => x.franchise_id === "0010").players.filter((x) => !/-(FL|BL)$/.test(x.type) && x.status === "ROSTER" && x.id !== "13299").slice(0, 3).forEach((x) => { extra[x.id] = { status: "ROSTER", contractStatus: "Vet-FAA-BL", contractInfo: "CL 2|TCV 8K|AAV 4K|Y1-2K, Y2-6K|GTD: 6K" }; });
+  a.W.mflContract = mflFrom(rw2, extra);
+  await a.click({ "data-act": "cxext", "data-v": "13299" }); await a.click({ "data-act": "cxopt", "data-v": "L" }); await a.type("cxy2", "40"); await a.click({ "data-act": "cxextgo" }); await tick(150);
+  t.match(text(a.html()), /Not extended His contract is unchanged\. Why: (At the 5-loaded-contract cap on MFL: trade or cut a loaded player first\.|Your loaded-contract count can’t be verified right now\.)/);
+  t.equal(a.W.posts.length, 0, "nothing sent");
+  // MFL's roster unreadable at send: refused
+  a = await extOpen({ rw: rwWithKittle() });
+  a.W.mflContract = null; a.W.roster = [];
+  await a.click({ "data-act": "cxext", "data-v": "13299" }); await a.click({ "data-act": "cxopt", "data-v": "L" }); await a.click({ "data-act": "cxextgo" }); await tick(150);
+  t.match(text(a.html()), /Not extended .* Why: Your loaded-contract count couldn’t be read from MFL/); t.equal(a.W.posts.length, 0);
 });
 
 test("Extend R17b: the build takes the phone app's Extend file minus exactly its network code", () => {

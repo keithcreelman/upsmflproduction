@@ -252,6 +252,17 @@
       return hit ? { salary: Number(hit.salary), contractYear: Number(hit.contractYear), contractStatus: String(hit.contractStatus || ""), contractInfo: String(hit.contractInfo || "") } : null;
     });
   }
+  // the team's contracts on MFL right now (past the worker's short cache): the loaded-contract count before a loaded extension is sent
+  function teamContracts(cfg, fid) {
+    var p = { TYPE: "rosters", YEAR: cfg.season, FRANCHISE: fid, JSON: 1 }; p._ = Date.now();
+    return getJson(address(cfg, "/api/mfl-export", p)).then(function (r) {
+      if (!r.ok || !r.body || !r.body.rosters) throw new Error("MFL’s roster couldn’t be read");
+      var rows = [];
+      arr(r.body.rosters.franchise).forEach(function (f) { if (pad4(f.id) === fid) arr(f.player).forEach(function (x) { rows.push({ id: String(x.id), status: String(x.status || ""), contractStatus: String(x.contractStatus || ""), contractInfo: String(x.contractInfo || "") }); }); });
+      if (!rows.length) throw new Error("MFL’s roster has no players for this team");
+      return rows;
+    });
+  }
   function extend(cfg, fid, payload) {
     if (!token()) return Promise.resolve({ state: "refused", reason: "Not signed in" });
     if (!payload || Number(payload.dry_run) !== 0 || pad4(payload.franchise_id) !== fid) return Promise.resolve({ state: "refused", reason: "Not this team’s extension" });
@@ -268,7 +279,7 @@
       }, function (e) { return { state: "unconfirmed", text: "The worker reports it sent; reading it back failed (" + (e && e.message || e) + ").", key: key, status: st }; });
     }, function (e) { return { state: "unconfirmed", text: "The worker didn’t answer (" + (e && e.message || e) + "). Check MFL before trying again.", key: key }; });
   }
-  root.UPS2027.submit = { token: token, signOut: signOut, whoami: whoami, lineup: lineup, rosterMove: rosterMove, extend: extend, contractOnMfl: contractOnMfl, mflStarters: mflStarters,
+  root.UPS2027.submit = { token: token, signOut: signOut, whoami: whoami, lineup: lineup, rosterMove: rosterMove, extend: extend, contractOnMfl: contractOnMfl, teamContracts: teamContracts, mflStarters: mflStarters,
     trades: { offers: tradeOffers, assets: tradeAssets, lock: tradeLock, rosterIds: rosterIds, check: tradeCheck, action: tradeAction, create: tradeCreate,
       threeList: threeList, threeCreate: threeCreate, threeCancel: threeCancel, threeRecheck: threeRecheck, threeRespond: threeRespond, threeDetail: threeDetail, counter: tradeCounter, weekProj: weekProj, seasonScores: seasonScores, liveScoring: liveScoring, detailed: detailed, nflSchedule: nflSchedule, standings: standings },
     waivers: { state: waiverState, availability: waiverAvail, pending: waiverPending, hotCold: hotCold, freeAgents: freeAgents, bid: bidGroup, add: addNow } };

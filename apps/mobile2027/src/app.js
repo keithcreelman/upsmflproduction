@@ -1010,11 +1010,19 @@
   function cxExtend() {
     var X = S.cx && S.cx.ext, p = X && S.model && S.model.byId[X.pid];
     if (!X || X.busy || !p || !U.submit || !S.submitMode || !(S.me && S.me.signedIn && S.me.fid === p.franchiseId)) return;
-    var LD = X.opt === "L" ? (S.cxUi.loadedCap(S, p).ok ? S.cxUi.loaded(S, p, X.y2) : null) : null;
+    var typedBad = X.y2txt != null && X.y2 === null;   // the box holds something that isn't a whole number (untouched: the flat split shown)
+    var LD = X.opt === "L" ? (S.cxUi.loadedCap(S, p).ok && !typedBad ? S.cxUi.loaded(S, p, X.y2) : null) : null;
     var opt = X.opt === "L" ? (LD && !LD.err ? LD.option : null) : S.cxUi.extOptions(p)[X.opt], payload = opt ? S.cxUi.extPayload(S, cfg, p, opt) : null;
     if (!payload) return;
     X.busy = true; render(true);
-    U.submit.extend(cfg, p.franchiseId, payload).then(function (r) {
+    // Keith 2026-11-29: "make sure you check the loaded contract counts before allowing a loaded extension". The worker enforces the 5-loaded cap
+    // only for restructures, so before a loaded extension is sent the team's contracts are read from MFL again and counted; at the cap, or when
+    // the count can't be read or trusted, nothing is sent.
+    var gate = X.opt === "L" ? U.submit.teamContracts(cfg, p.franchiseId).then(function (rows) { return S.cxUi.capFromRows(rows); }, function (e) { return { ok: false, why: "Your loaded-contract count couldn’t be read from MFL (" + (e && e.message || e) + ")." }; }) : Promise.resolve({ ok: true });
+    gate.then(function (g) {
+      if (!g.ok) return { state: "refused", reason: g.why };
+      return U.submit.extend(cfg, p.franchiseId, payload);
+    }).then(function (r) {
       S.cx.ext = null;
       S.submit = { state: r.state, okTitle: "Extended", noTitle: "Not extended", title: r.state === "different" ? "Check MFL" : r.state === "unconfirmed" ? "Sent, not confirmed" : "", text: r.state === "refused" ? "His contract is unchanged." : r.text, reason: r.reason || "", key: r.key, fid: p.franchiseId };
       if (r.state === "confirmed") { S.profile = null; S.penalty = { state: "idle" }; loadCore(); }
@@ -1434,11 +1442,7 @@
     else if (act === "cxa" && S.cx) { S.cx.a = v || ""; render(); ensureCx(false); }
     else if (act === "cxretry" && S.cx) { render(); ensureCx(true); }
     else if (act === "cxext" && S.cx && S.submitMode) { S.cx.ext = { pid: v, opt: null, busy: false }; S.sheet = "cxext"; render(); }
-    else if (act === "cxopt" && S.cx && S.cx.ext && !S.cx.ext.busy) { S.cx.ext.opt = v === "L" ? "L" : parseInt(v, 10); S.cx.ext.y2 = null; render(true); }
-    else if (act === "cxy2" && S.cx && S.cx.ext && S.cx.ext.opt === "L" && !S.cx.ext.busy) {
-      var lp = S.model.byId[S.cx.ext.pid], L = lp && S.cxUi.loaded(S, lp, S.cx.ext.y2);
-      if (L) { S.cx.ext.y2 = Math.max(L.c.minExtYear, Math.min(L.c.extensionTotal - L.c.minExtYear, L.y2 + (parseInt(v, 10) || 0))); render(true); }
-    }
+    else if (act === "cxopt" && S.cx && S.cx.ext && !S.cx.ext.busy) { S.cx.ext.opt = v === "L" ? "L" : parseInt(v, 10); S.cx.ext.y2 = null; S.cx.ext.y2txt = null; render(true); }
     else if (act === "cxextno" && S.cx && S.cx.ext && !S.cx.ext.busy) { S.cx.ext = null; S.sheet = null; render(); }
     else if (act === "cxextgo") cxExtend();   // Team › Trades (Keith 2026-11-28)
     else if (act === "view") { if (v === "lineup" || v === "byes") { S.view = v; S.sheet = null; render(); ensureIntel(); } }
@@ -1516,6 +1520,12 @@
     if (el && S.tr && el.id === "trnote3") { S.tr.d3.note = String(el.value || "").slice(0, 2000); return; }
     if (el && S.tr && el.id === "trdeclnote" && S.tr.dec) { S.tr.dec.note = String(el.value || "").slice(0, 2000); return; }    // and a decline's note
     if (el && S.tr && el.classList && el.classList.contains("trcapin")) { trCapTyped(el, false); return; }                    // cap money typed in (no redraw while typing)
+    if (el && S.cx && S.cx.ext && el.id === "cxy2") {   // Contracts R17b: the loaded extension's typed 2027 salary (only the part below the box redraws)
+      S.cx.ext.y2txt = String(el.value || "").slice(0, 7); S.cx.ext.y2 = S.cxUi.parseK(S.cx.ext.y2txt);
+      var lp = S.model && S.model.byId[S.cx.ext.pid], ob = document.getElementById("cxldout");
+      if (ob && lp) ob.innerHTML = S.cxUi.loadedOut(S, lp); else render(true);
+      return;
+    }
     if (el && S.mk && el.id === "mkq") { S.mk.q = String(el.value || "").slice(0, 40); S.mk.more = 0; mkTyped(); return; }   // Market search (redraws after a short pause)
     if (!el || el.id !== "pfq") return;
     S.pf.q = String(el.value || "").slice(0, 40); S.pf.note = null;
