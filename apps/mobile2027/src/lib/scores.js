@@ -311,11 +311,22 @@
     });
     return r;
   }
+  // UPS fantasy points by MFL player id for the week on screen (Keith 2026-11-28: "assign the fantasy points to the players and the stats"): MFL's
+  // live scoring for the current week, its weekly results for a played week. Every rostered player in the league is in them; a free agent is not
+  // (MFL records no UPS points for him), so he shows a dash.
+  function ptsMap(S) {
+    var out = {}, src = pastWeek(S) ? weeklyData(S) : liveData(S), root = src && (src.liveScoring || src.weeklyResults);
+    if (!root) return out;
+    function take(fr) { arr(fr).forEach(function (f) { var pl = f && f.players ? f.players.player : f && f.player; arr(pl).forEach(function (p) { var n = parseFloat(p && p.score); if (p && p.id != null && isFinite(n)) out[String(p.id)] = n; }); }); }
+    take(root.franchise); arr(root.matchup).forEach(function (m) { take(m && m.franchise); });
+    return out;
+  }
+  function owner(S, mfl) { var p = mfl && S.model ? S.model.byId[mfl] : null, t = p && S.model.teams.filter(function (x) { return x.id === p.franchiseId; })[0]; return t ? (t.abbrev && !/^\d+$/.test(t.abbrev) ? t.abbrev : t.name) : ""; }
   // ESPN's scoreboard through the Worker (Keith 2026-11-28 "Yes"): TV, odds, quarter and clock, down & distance, logos; MFL's sheet below is the fallback
   function espnSheet(S, h, E, top) {
     var c = ctx(S, h), mineBy = {};
     if (c) c.team(viewFid(S)).starters.forEach(function (p) { var k = F.commonCode(p.nfl || ""); if (k) mineBy[k] = (mineBy[k] || 0) + 1; });
-    var providers = {};
+    var providers = {}, PTS = ptsMap(S);
     function done(g) { return !!g.completed || (g.state !== "in" && g.state !== "pre"); }   // ESPN's finished state, without its word (the Preview scan reads it as a write verb)
     function logo(t) { return t.logo ? '<span class="nfllg" aria-hidden="true"><img alt="" data-chain="' + esc(JSON.stringify([t.logo])) + '" referrerpolicy="no-referrer"></span>' : '<span class="nfllg" aria-hidden="true"></span>'; }
     function row(t, other, g) {
@@ -334,7 +345,8 @@
       return '<div class="card nflg' + (g.state === "in" ? " live" : "") + '"><div class="nflrows">' + row(a, b, g) + row(b, a, g) + '</div><div class="nflst"><b>' + esc(st) + "</b>" + (g.network ? "<small>" + esc(g.network) + "</small>" : "") + "</div>" +
         (sit && sit.downDistance ? '<div class="nflft"><span>' + esc(sit.downDistance) + (sit.redZone ? ' <span class="scinj">RZ</span>' : "") + "</span></div>" : "") +
         // the game's leaders and its box score once it has started (Keith 2026-11-28: "Can u add stats to the nfl scores")
-        ((g.leaders || []).length ? '<div class="nfllead">' + g.leaders.map(function (L) { return '<div><b>' + esc(L.cat) + ":</b> " + esc(L.name) + (L.team ? ' <small class="mu">' + esc(L.team) + "</small>" : "") + " " + '<span class="nw">' + esc(L.line) + "</span></div>"; }).join("") + "</div>" : "") +
+        ((g.leaders || []).length ? '<div class="nfllead">' + g.leaders.map(function (L) { var pt = L.mfl && PTS[L.mfl] != null ? PTS[L.mfl] : null, ow = owner(S, L.mfl);
+          return '<div><b>' + esc(L.cat) + ":</b> " + esc(L.name) + (L.team ? ' <small class="mu">' + esc(L.team) + "</small>" : "") + " " + '<span class="nw">' + esc(L.line) + "</span>" + (pt != null ? ' <b class="nw nflpts">' + f1(pt) + " pts</b>" : "") + (ow ? ' <small class="mu nw">' + esc(ow) + "</small>" : "") + "</div>"; }).join("") + "</div>" : "") +
         (g.state !== "pre" ? '<div class="nflft">' + btn("scgame", "xt nflgo", ' data-v="' + esc(g.id) + '" aria-expanded="false"', "<span>Game stats</span>" + '<span class="go" aria-hidden="true">▸</span>') + "</div>" : "") +
         (odds || mine ? '<div class="nflft">' + (odds ? '<span class="mu">' + odds + "</span>" : "<span></span>") + (mine ? '<span class="sctag">' + mine + (mine === 1 ? " starter of yours" : " starters of yours") + "</span>" : "") + "</div>" : "") + "</div>";
     }
@@ -365,16 +377,21 @@
       return '<div class="txl"><span class="in">' + btn("card", "plk", ' data-pid="' + esc(x.p.pid) + '" data-x="1"', esc(short(x.p.name))) + ' <small class="mu">' + esc(posText(x.p.pos) + " · " + F.commonCode(x.p.nfl || "") + (x.start ? "" : " · bench")) + '</small></span><b class="nw">' + f1(x.p.live) + " pts</b></div>";
     }).join("") + "</div>";
     // each team's lines
+    var PTS = ptsMap(S);
     G.teams.forEach(function (t) {
       var body = t.groups.map(function (gr) {
         var keep = KEEP[gr.group] || gr.labels, idx = keep.map(function (l) { return gr.labels.indexOf(l); });
         if (!gr.rows.length) return "";
-        return '<div class="lps">' + esc(gr.group.charAt(0).toUpperCase() + gr.group.slice(1)) + '</div><table class="lgt"><thead><tr><th class="t"></th>' + keep.map(function (l) { return "<th>" + esc(l) + "</th>"; }).join("") + "</tr></thead><tbody>" +
-          gr.rows.map(function (r) { return '<tr><td class="t">' + esc(r.name) + "</td>" + idx.map(function (i) { return "<td>" + esc(i >= 0 ? r.stats[i] || "" : "") + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table>";
+        return '<div class="lps">' + esc(gr.group.charAt(0).toUpperCase() + gr.group.slice(1)) + '</div><table class="lgt"><thead><tr><th class="t"></th>' + keep.map(function (l) { return "<th>" + esc(l) + "</th>"; }).join("") + '<th class="nflptc">Pts</th></tr></thead><tbody>' +
+          gr.rows.map(function (r) {
+            var pt = r.mfl && PTS[r.mfl] != null ? f1(PTS[r.mfl]) : "—", ow = owner(S, r.mfl);
+            var nm = r.mfl && S.model && S.model.byId[r.mfl] ? btn("card", "plk", ' data-pid="' + esc(r.mfl) + '" data-x="1"', esc(r.name)) : esc(r.name);
+            return '<tr><td class="t">' + nm + (ow ? ' <small class="mu">' + esc(ow) + "</small>" : "") + "</td>" + idx.map(function (i) { return "<td>" + esc(i >= 0 ? r.stats[i] || "" : "") + "</td>"; }).join("") + '<td class="nflptc"><b>' + esc(pt) + "</b></td></tr>";
+          }).join("") + "</tbody></table>";
       }).join("");
       if (body) out += '<div class="card bandc"><h2 class="band"><span class="in">' + esc(nick(t.code)) + "</span>" + (t.score == null ? "" : '<span class="sctag">' + esc(String(t.score)) + "</span>") + "</h2>" + body + "</div>";
     });
-    return top + h2 + (out || '<div class="ex pad">ESPN has no stats for this game yet.</div>') + '<div class="ex">Stats: ESPN. Fantasy points: MFL live scoring.</div>' + btn("scnflclose", "btn blk", "", "Close") + "</div></div>";
+    return top + h2 + (out || '<div class="ex pad">ESPN has no stats for this game yet.</div>') + '<div class="ex">Stats: ESPN. Pts: UPS fantasy points from MFL (rostered players; a free agent shows —). The team after a name is the UPS team that has him.</div>' + btn("scnflclose", "btn blk", "", "Close") + "</div></div>";
   }
   function nflSheet(S, h) {
     var r = S.sc.nfl, w = week(S), d = r && r.state === "ok" && r.data && Number(r.data.week) === Number(w) ? r.data : null;

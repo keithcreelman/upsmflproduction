@@ -50,7 +50,7 @@
   var MFL_PROJ_TYPES = RULES.filter(function (r) { return r.path === "/api/mfl-export"; })[0].types.concat(["projectedScores", "transactions"]);
   // Test-target-only routes. NFL scores (Keith 2026-11-28 "Yes"): the Worker's reduced copy of ESPN's public scoreboard (scores, TV, odds; no
   // sportsbook links). The Preview build's list above is unchanged.
-  var TEST_RULES = [{ path: "/api/nfl-scoreboard", query: ["season", "week", "type"] }, { path: "/api/nfl-game", query: ["event"] }];   // nfl-game: one game's box score (Keith 2026-11-28)
+  var TEST_RULES = [{ path: "/api/nfl-scoreboard", query: ["season", "week", "type"] }, { path: "/api/nfl-game", query: ["event", "season"] }];   // nfl-game: one game's box score (Keith 2026-11-28)
   function rulesFor(cfg) {
     if (!cfg || cfg.projections !== "mfl") return RULES;
     return RULES.map(function (r) { return r.types ? { path: r.path, query: r.query, types: MFL_PROJ_TYPES } : r; }).concat(TEST_RULES);
@@ -120,7 +120,7 @@
       fantasySchedule: base + "/api/mfl-export?" + q({ TYPE: "schedule", L: L, YEAR: Y, JSON: 1 }),
       transactions: base + "/api/mfl-export?" + q({ TYPE: "transactions", L: L, YEAR: Y, JSON: 1 }),
       nflBoard: function (w) { return base + "/api/nfl-scoreboard?" + q({ season: Y, week: w }); },
-      nflGame: function (ev) { return base + "/api/nfl-game?" + q({ event: ev }); },
+      nflGame: function (ev) { return base + "/api/nfl-game?" + q({ event: ev, season: Y }); },
       fullSchedule: base + "/api/mfl-export?" + q({ TYPE: "nflSchedule", L: L, YEAR: Y, JSON: 1, W: "ALL" }),
       box: function (id) { return base + "/api/player-weekly-box?" + q({ season: Y, mfl_id: id, L: L }); },
       // ids: a comma-separated list, already unique, ascending and at most PROJECTION_IDS long (projections() makes it)
