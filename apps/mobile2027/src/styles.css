@@ -909,3 +909,10 @@ button.btnrow{cursor:pointer}
 @media (prefers-reduced-motion:reduce){.xt .go::before,.lsh .chev::before{transition:none}}
 .scps .scpsw{display:block;font-weight:400;margin-top:2px}   /* projected standings: this week's projected result under each name */
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* Home › Needs you: rows that open the screen that fixes them; an item that needs you carries the warning bar (words say it too) */
+.hnr{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;min-height:52px;padding:6px 0;border-top:1px solid var(--bd);cursor:pointer;color:var(--tx)}
+.hneed .band + .hnr{border-top:0}
+.hnr .in{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.hnr .in b{font-size:14px}.hnr .in small{font-size:12.5px;color:var(--mu)}
+.hnr.wn{box-shadow:inset 4px 0 0 var(--wn);padding-left:12px}
+.hnr .lgchev{border-left:0;padding-left:0;margin-left:auto;color:var(--tx)}
+.hnr:focus-visible{outline:3px solid var(--fc);outline-offset:-3px}

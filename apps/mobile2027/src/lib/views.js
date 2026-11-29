@@ -221,6 +221,58 @@
     return '<div class="card rows lsec">' + head + body + reasons.map(function (r) { return '<div class="ex lsr">' + esc(r) + ".</div>"; }).join("") + "</div>";
   }
 
+  // ---------- Home: Needs you (Keith 2026-11-28: "Home 'needs you'"; the current phone app's attention queue, site/m views/home.js + contracts.js
+  // renderActionCenter, rebuilt on what the 2.0 app already reads). Each row opens the screen that fixes it. Facts only: a read that hasn't
+  // answered is said as such, never as "nothing to do" (R6). Contract windows and league deadlines come later (the 2.0 app has no contract
+  // actions yet). ----
+  function hrow(tone, text, sub, dest) {
+    var inner = '<span class="in"><b>' + esc(text) + "</b>" + (sub ? "<small>" + esc(sub) + "</small>" : "") + "</span>";
+    return dest ? '<button class="hnr' + (tone ? " " + tone : "") + '" data-act="hgo" data-v="' + dest + '">' + inner + '<span class="lgchev" aria-hidden="true"></span></button>'
+      : '<div class="hnr' + (tone ? " " + tone : "") + '">' + inner + "</div>";
+  }
+  function needsCard(S) {
+    if (!S.model) return "";
+    var me = S.me && S.me.signedIn ? S.model.teams.filter(function (x) { return x.id === S.me.fid; })[0] : null, t = me || team(S);
+    if (!t) return "";
+    var now = [], soon = [], m = S.model, cur = R.viewWeek(S).cur;
+    // this week's lineup: no lineup set, or starters Out / designated / Doubtful / on bye, and empty slots (R.attention, the Roster screen's own check)
+    if (cur) {
+      var lu = t.lineup.state === "ok" ? R.lineupFor(S, t, cur) : null;
+      if (!lu || lu.state !== "ok") now.push(hrow("wn", "Week " + cur + " lineup couldn’t be read", "", "lineup"));
+      else if (noSubmission(lu)) now.push(hrow("wn", "No lineup set for Week " + cur, "Lineups reset every week.", "lineup"));
+      else {
+        var a = R.attention(S, lu, cur), bits = a.items.slice(0, 3).map(function (it) { return it.slot.tag + " " + it.player.name + ": " + it.issues.map(function (x) { return x.text; }).join(", "); });
+        var empty = a.empties.length + a.emptyCount; if (empty) bits.push(empty + (empty === 1 ? " empty slot" : " empty slots"));
+        if (a.n) now.push(hrow("wn", a.n + (a.n === 1 ? " lineup issue" : " lineup issues") + " for Week " + cur, bits.join(" · "), "lineup"));
+        else soon.push(hrow("", lineupCount(lu), a.injuriesChecked ? "" : "Injuries not checked yet.", "lineup"));
+      }
+    }
+    // roster limit (active only; taxi and IR don't count, canon)
+    var lim = m.limits && m.limits.roster;
+    if (lim && t.counts.active > lim) now.push(hrow("wn", "Active roster " + t.counts.active + " of " + lim, (t.counts.active - lim) + " over the limit.", "roster"));
+    // an active player carrying an MFL designation (IR, PUP, NFI, SUSP, RET): IR is worth money (50% cap relief and off the active count, canon §B3)
+    var des = t.players.filter(function (p) { return p.status === "active"; }).map(function (p) { return { p: p, c: R.injuryChip(S, p) }; }).filter(function (x) { return x.c && x.c.kind === "res"; });
+    if (des.length) now.push(hrow("wn", des.length + " active " + (des.length === 1 ? "player has" : "players have") + " an MFL designation",
+      des.slice(0, 3).map(function (x) { return x.p.name + ": " + x.c.code; }).join(" · ") + (des.some(function (x) { return x.c.code === "IR"; }) ? " · On IR, a salary counts 50%." : ""), "roster"));
+    // trades waiting on you (signed in only)
+    if (S.tr) {
+      var O = S.tr.offers;
+      if (!me) soon.push(hrow("", "Sign in to see your trades and bids", "", ""));
+      else if (O.state === "ok" && O.inc.length) now.push(hrow("wn", O.inc.length + (O.inc.length === 1 ? " trade offer" : " trade offers") + " to you", "", "trades"));
+      else if (O.state === "error") soon.push(hrow("", "Your trades couldn’t be read", "", "trades"));
+    }
+    // waivers: the next run and the bids you hold
+    if (S.mk) {
+      var st = S.mk.st.state === "ok" ? S.mk.st.data : null, w = st && st.window, pend = me && S.mk.pend.state === "ok" ? S.mk.pend.data : null;
+      var groups = pend ? pend.length : 0, held = pend ? (groups ? "You hold " + groups + (groups === 1 ? " bid group" : " bid groups") + "." : "No bids held.") : "";
+      if (w && w.mode === "bbid") soon.push(hrow("", "Blind bids · next run " + (w.next_bbid_run_label || "not set"), held, groups ? "bids" : "market"));
+      else if (w && w.mode === "fcfs") soon.push(hrow("", "Free agents: first come, first served", held, groups ? "bids" : "market"));
+    }
+    var tag = now.length ? '<span class="sctag">' + now.length + (now.length === 1 ? " item" : " items") + "</span>" : "";
+    return '<div class="card bandc hneed"><h2 class="band"><span class="in">Needs you · ' + esc(t.name) + "</span>" + tag + "</h2>" + now.join("") +
+      (soon.length ? '<div class="lps">This week</div>' + soon.join("") : "") + "</div>";
+  }
+
   // ---------- summary lines ----------
   function sumCard(html) { return '<div class="card sumc">' + html + "</div>"; }
   // "n need attention", counted per starting slot (R.attention). R6: no "nothing needs attention" success wording; an injury read that is
@@ -965,7 +1017,7 @@
     var MKUI = S.marketUi && S.mk ? S.marketUi : null;   // Market R14: Test target only (lib/market.js)
     // Scores R15 (Keith 2026-11-28): Home's Live scoring card, and League = Scores | Standings (Test target only, lib/scores.js; Standings is #1503's lib/standview.js)
     var SCUI = S.scoresUi && S.sc ? S.scoresUi : null;
-    var hh = { header: header, scroller: scroller, injuryChip: R.injuryChip, assignSlots: R.assignSlots };
+    var hh = { header: header, scroller: scroller, injuryChip: R.injuryChip, assignSlots: R.assignSlots, needs: needsCard };
     var lgCur = S.lgSub === "standings" && SV ? "standings" : "scores";
     var lgTop = function (asof, help) {
       return header("League", asof, help) + '<div class="tabs stk" role="tablist" aria-label="League">' + [["scores", "Scores"]].concat(SV ? [["standings", "Standings"]] : []).map(function (t) {

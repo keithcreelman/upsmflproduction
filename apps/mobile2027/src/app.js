@@ -284,6 +284,7 @@
       if ((S.tab === "market" && S.mk) || (h.p && !S.model.byId[h.p])) ensurePlayers(false, true);
       if (S.tab === "market" && S.mk) { mkProj(false); mkGames(false); }
       if (S.sc && (S.tab === "home" || S.tab === "league")) scLoad(false);
+      ensureHome();
       var ids = S.model.teams.map(function (t) { return t.id; });
       if (h.t && ids.indexOf(h.t) >= 0) S.teamId = h.t;
       if (ids.indexOf(S.teamId) < 0) S.teamId = ids[0];
@@ -632,6 +633,7 @@
       if (m.signedIn && S.model && S.model.teams.some(function (x) { return x.id === m.fid; }) && S.teamId !== m.fid) { S.teamId = m.fid; setPref("team", m.fid); S.open = {}; pfOnTeam(); }
       render(true);
       if (S.tab === "team" && S.sub === "trades") loadTrades(false);
+      ensureHome();   // signed in now: Home can show your bids and the trades sent to you
       if (S.tab === "market" && S.mk && m.signedIn) mkPending();
     });
   }
@@ -1000,6 +1002,17 @@
       render(true);
     }, function (e) { S.sc.bdc[key] = { state: "error", why: String((e && e.message) || e) }; render(true); });
   }
+  // Home › Needs you: the injury report (for the lineup check), the waiver window, and, signed in, the bids held and the trades sent to you; each
+  // asked once and reused by Team, Market and Trades.
+  function ensureHome() {
+    if (S.tab !== "home" || !S.model || S.sample.on) return;
+    if (!S.intel.status) ensureStatus(false);
+    if (S.mk && WV()) {
+      if (S.mk.st.state === "idle") mkRead("st", function () { return WV().state(cfg); }, function (b) { return b; });
+      if (mkMe() && S.mk.pend.state === "idle") mkPending();
+    }
+    if (trMe() && TT() && S.tr.offers.state === "idle") readOffers(trMe());
+  }
   function mkPending() { return mkMe() ? mkRead("pend", function () { return WV().pending(cfg); }, MK().pendRounds) : Promise.resolve(null); }
   function loadMarket(force) {
     if (!S.mk || !WV()) return;
@@ -1238,7 +1251,16 @@
     else if (act === "leavediscard") replayLeave(true);
     else if (act === "leavestay") { S.leave = null; S.sheet = null; render(); }
     else if (act === "signout") { if (U.submit) U.submit.signOut(); S.me = { signedIn: false, why: "Signed out" }; render(true); }
-    else if (act === "nav") { S.tab = v; S.profile = null; S.sheet = null; render(); ensureIntel(); ensureLeague(); if (v === "team" && S.tr && S.sub === "trades") loadTrades(false); if (v === "market" && S.mk) loadMarket(false); if ((v === "home" || v === "league") && S.sc) scLoad(false); }
+    else if (act === "hgo") {   // Home › Needs you: each row opens the screen that fixes it
+      if (v === "lineup" || v === "roster") { S.tab = "team"; S.sub = "roster"; if (v === "lineup") S.view = "lineup"; }
+      else if (v === "trades" && S.tr) { S.tab = "team"; S.sub = "trades"; }
+      else if ((v === "market" || v === "bids") && S.mk) { S.tab = "market"; S.mk.sub = v === "bids" ? "bids" : "find"; }
+      else return;
+      S.profile = null; S.sheet = null; render(); ensureIntel();
+      if (S.tab === "team" && S.sub === "trades") loadTrades(false);
+      if (S.tab === "market") loadMarket(false);
+    }
+    else if (act === "nav") { S.tab = v; S.profile = null; S.sheet = null; render(); ensureIntel(); ensureLeague(); ensureHome(); if (v === "team" && S.tr && S.sub === "trades") loadTrades(false); if (v === "market" && S.mk) loadMarket(false); if ((v === "home" || v === "league") && S.sc) scLoad(false); }
     else if (act === "lgtab") { if (S.sc && (v === "scores" || v === "standings")) { S.lgSub = v; render(); if (v === "standings") ensureLeague(); else scLoad(false); } }   // League = Scores | Standings (R15; Keith 2026-11-28: Trades moved to Team)
     // League › Standings (#1503): taps change only what is drawn; none asks for data except Try again
     else if (act === "lgsub") { if (v === "race" || v === "div" || v === "po" || v === "scoring") { S.lg.sub = v; render(true); } }

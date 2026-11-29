@@ -239,6 +239,26 @@ test("Projected standings (Keith 2026-11-28): a fold-out under All-Play; nothing
   t.equal(a.W.posts.length, 0);
 });
 
+test("Home › Needs you (Keith 2026-11-28): lineup issues, the waiver run and your bids, trades; each row opens the screen that fixes it; nothing POSTed", async () => {
+  const a = await boot2({ rounds: [{ round: 1, picks: [{ add_pid: "90001", bid_dollars: 2000, drop_pid: "" }] }] }); await a.click({ "data-act": "nav", "data-v": "home" }); await tick(80);
+  const card = () => text(a.html().split('class="card bandc hneed"')[1] || "").split("Live scoring")[0];
+  t.match(card(), /Needs you · Blake Bombers 1 item 1 lineup issue for Week \d+ 1 empty slot/, "the Roster screen's own lineup check, said once");
+  t.match(card(), /This week Your trades couldn’t be read Blind bids · next run Sat Nov 28, 9:00 AM ET You hold 1 bid group\./, "a failed read says so; the run and the bids held");
+  t.match(a.html(), /<div class="card bandc hneed"><h2 class="band">/, "the title band every boxed group uses");
+  t.doesNotMatch(text(a.html()), /More of Home comes later/, "the placeholder is gone");
+  const n = (p) => a.calls.filter((c) => c.path === p).length;
+  t.equal(n("/api/waivers/state"), 1); t.equal(n("/api/waivers/pending"), 1); t.equal(n("/api/trades/proposals"), 1, "each read once");
+  await a.click({ "data-act": "hgo", "data-v": "bids" }); await tick(60);
+  t.match(a.html(), /data-act="nav" data-v="market" aria-current="page"/, "the bids row opens Market");
+  t.match(a.html(), /data-act="mksub" data-v="bids" aria-selected="true"/, "on Bids");
+  t.equal(n("/api/waivers/state"), 1, "Market reuses the window Home read");
+  await a.click({ "data-act": "nav", "data-v": "home" }); await tick(30);
+  await a.click({ "data-act": "hgo", "data-v": "lineup" }); await tick(40);
+  t.match(a.html(), /data-act="nav" data-v="team" aria-current="page"/, "the lineup row opens Team");
+  t.match(a.html(), /data-act="sub" data-v="roster" aria-selected="true"/, "on Roster");
+  t.equal(a.W.posts.length, 0);
+});
+
 test("Bench folds away, All-Play by live and by projection, and the team picker", async () => {
   const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "league" }); await tick(60);
   t.doesNotMatch(text(a.html()), /W\. Anderson DL · HOU/, "the bench is folded by default");
