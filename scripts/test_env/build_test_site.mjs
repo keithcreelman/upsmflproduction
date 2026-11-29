@@ -52,7 +52,10 @@ export function headersFor(worker, scriptHashes = []) {
     "base-uri 'self'",
     "form-action 'none'",
   ].join("; ");
-  return `/*\n  Content-Security-Policy: ${csp}\n  X-Robots-Tag: noindex, nofollow\n  Referrer-Policy: no-referrer\n  X-Content-Type-Options: nosniff\n`;
+  // Fix A (Keith 2026-11-28): the 2.0 app's versioned bundle (/m2/v/<version>/, a new folder whenever a byte changes) may be kept by the phone for a
+  // year, so reopening the app asks the server only about the page itself.
+  return `/*\n  Content-Security-Policy: ${csp}\n  X-Robots-Tag: noindex, nofollow\n  Referrer-Policy: no-referrer\n  X-Content-Type-Options: nosniff\n` +
+    `/m2/v/*\n  Cache-Control: public, max-age=31536000, immutable\n`;
 }
 
 // The test worker refuses a write without an Idempotency-Key (428 idempotency_key_required). The real app has no
