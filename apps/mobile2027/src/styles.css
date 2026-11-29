@@ -918,3 +918,4 @@ button.btnrow{cursor:pointer}
 .hnr:focus-visible{outline:3px solid var(--fc);outline-offset:-3px}
 .card.bandc.sccard>h2.band{margin-bottom:0}
 .card.bandc.sccard{gap:8px}
+.sheet .lps.wklater{margin:8px -16px 0;padding-left:16px;padding-right:16px}   /* the week sheet's Later weeks heading spans the sheet */

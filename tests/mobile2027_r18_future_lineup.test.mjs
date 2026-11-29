@@ -87,12 +87,18 @@ test("submit.js: a future week is sent with intent \"future\", confirmed only fr
 async function own(fid) { const S = await fresh(fid); S.submitMode = true; S.me = { signedIn: true, fid: fid || "0006" }; return S; }
 const sheetOf = (S) => { S.sheet = "weeks"; const h = V.app(S); S.sheet = null; return h; };
 
-test("the week sheet: later weeks stay closed unless the worker checks a future week", async () => {
-  const S = await own(), nx = S.model.week + 1;
-  let h = sheetOf(S);
-  t.match(h, new RegExp('class="so off" data-act="pickweek" data-v="' + nx + '" disabled[^>]*><span class="in"><b>Week ' + nx + "</b><small>Not available in this preview"), "an older worker: closed");
+test("the week sheet (Keith 2026-11-28: \"current week as an option, prior weeks as a dropdown then future weeks. Not one list\"); later weeks open only with the worker's word", async () => {
+  const S = await own(), cur = S.model.week, nx = cur + 1;
+  let h = text(sheetOf(S));
+  t.match(h, new RegExp("Choose a week Close .*Week " + cur + " Current week ✓ Played weeks · " + (cur - 1) + " ▸ Later weeks Not available in this preview\\."), "current, then played weeks folded, then later weeks");
+  t.doesNotMatch(sheetOf(S), new RegExp('data-act="pickweek" data-v="' + (cur - 1) + '"'), "played weeks are folded away");
+  t.doesNotMatch(sheetOf(S), new RegExp('data-act="pickweek" data-v="' + nx + '"'), "an older worker: no later week to pick");
+  S.flags.wkpast = true; h = sheetOf(S);
+  t.match(h, /data-act="tog" data-v="wkpast" aria-expanded="true"/); t.match(h, new RegExp('data-act="pickweek" data-v="' + (cur - 1) + '"'), "the fold opens");
+  S.flags.wkpast = false; S.wk = cur - 2; t.match(sheetOf(S), new RegExp('data-act="pickweek" data-v="' + (cur - 2) + '" aria-pressed="true"'), "viewing a played week keeps the fold open"); S.wk = null;
   S.futureOk = true; h = sheetOf(S);
-  t.match(h, new RegExp('class="so" data-act="pickweek" data-v="' + nx + '" aria-pressed="false"><span class="in"><b>Week ' + nx + "</b><small>Set your lineup ahead"), "a checking worker: open");
+  t.match(h, new RegExp('class="so" data-act="pickweek" data-v="' + nx + '" aria-pressed="false"><span class="in"><b>Week ' + nx + "</b><small>Set your lineup ahead"), "a checking worker: later weeks listed after the played-weeks fold");
+  t.ok(h.indexOf('data-v="wkpast"') < h.indexOf('data-v="' + nx + '"'));
   t.equal(PL.planWeek(Object.assign({}, S, { wk: nx, futureOk: false })), S.model.week, "without the worker's word the planner stays on the current week");
   t.equal(PL.planWeek(Object.assign({}, S, { wk: nx })), nx);
 });

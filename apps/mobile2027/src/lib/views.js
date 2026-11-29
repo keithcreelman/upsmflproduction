@@ -91,15 +91,23 @@
       // R6: the current week carries no "As MFL has it" provenance chip; a past week keeps its "Played" label (it changes what is drawn)
       (past ? '<span class="r2">' + chip("", "Played · as MFL recorded it") + "</span>" : "") + "</button>";
   }
+  // The week sheet (Keith 2026-11-28: "Show current week as an option, prior weeks as a dropdown then future weeks. Not one list"): the current week,
+  // then the played weeks folded away (open while one of them is on screen), then the later weeks (set ahead, when the worker checks a future week).
   function weekSheet(S) {
-    var wi = R.weekInfo(S);
+    var wi = R.weekInfo(S), ch = R.weekChoices(wi.cur);
+    function opt(c, label, off) {
+      var on = c.n === wi.sel;
+      return '<button class="so' + (off ? " off" : "") + '" data-act="pickweek" data-v="' + c.n + '"' + (off ? " disabled" : "") + ' aria-pressed="' + on + '"><span class="in"><b>Week ' + c.n + "</b><small>" + label + "</small></span>" + (on ? '<span class="ok">✓</span>' : "") + "</button>";
+    }
+    var cur = ch.filter(function (c) { return c.kind === "current"; }), past = ch.filter(function (c) { return c.kind === "past"; }), later = ch.filter(function (c) { return c.kind === "future"; });
+    var openPast = !!S.flags.wkpast || !!wi.past;
+    var h = cur.map(function (c) { return opt(c, "Current week", false); }).join("");
+    if (past.length) h += '<button class="xt" data-act="tog" data-v="wkpast" aria-expanded="' + openPast + '"><span>Played weeks · ' + past.length + '</span><span class="go" aria-hidden="true">' + (openPast ? "▾" : "▸") + "</span></button>" +
+      (openPast ? past.map(function (c) { return opt(c, "Played", false); }).join("") : "");
+    if (later.length) h += '<div class="lps wklater">Later weeks</div>' + (S.futureOk ? later.map(function (c) { return opt(c, "Set your lineup ahead", false); }).join("") : '<div class="ex">Not available in this preview.</div>');
+    if (!wi.cur) h = ch.map(function (c) { return opt(c, "Unavailable", true); }).join("");
     return '<div class="layer"><div class="scrim" data-act="close"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="Choose a week" tabindex="-1"><div class="grab"></div><div class="top"><h3>Choose a week</h3><button class="btn" data-act="close">Close</button></div>' +
-      '<div class="ex">A past week shows that week’s lineup and scores as MFL recorded them, on Lineup. NFL opponents and bye weeks, injury status, rosters and contracts are only shown for the current week, and Byes always shows today’s data. Later weeks are not available in this preview.</div>' +
-      R.weekChoices(wi.cur).map(function (c) {
-        var label = c.kind === "current" ? "Current week" : c.kind === "past" ? "Played" : c.kind === "future" ? (S.futureOk ? "Set your lineup ahead" : "Not available in this preview") : "Unavailable";
-        var on = c.n === wi.sel, off = (c.kind === "future" && !S.futureOk) || c.kind === "unknown";
-        return '<button class="so' + (off ? " off" : "") + '" data-act="pickweek" data-v="' + c.n + '"' + (off ? " disabled" : "") + ' aria-pressed="' + on + '"><span class="in"><b>Week ' + c.n + "</b><small>" + label + "</small></span>" + (on ? '<span class="ok">✓</span>' : "") + "</button>";
-      }).join("") + "</div></div>";
+      '<div class="ex">A played week shows its lineup and scores as MFL recorded them. ' + (S.futureOk ? "A later week is where you set your lineup ahead." : "") + "</div>" + h + "</div></div>";
   }
 
   // ---------- rows ----------
