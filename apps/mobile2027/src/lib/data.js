@@ -26,8 +26,6 @@
     // the live route reads D1 and is not used until a live read is approved.
     { path: "/api/standings", query: ["year"] },
     { path: "/api/current-lineup-week", query: ["L", "YEAR"] },
-    // NFL scores (Keith 2026-11-28 "Yes"): the Worker's reduced copy of ESPN's public scoreboard (scores, TV, odds; no sportsbook links). Public.
-    { path: "/api/nfl-scoreboard", query: ["season", "week", "type"] },
     { path: "/api/cap-penalty/preview", query: ["L", "YEAR"] },
     // stage R2 (Team › Roster): injury status for every player, and this week's NFL games (opponent, home or away, kickoff)
     { path: "/api/player-status", query: ["season", "L"] },
@@ -50,9 +48,12 @@
   // Transactions (Keith 2026-11-28: "Owner comments are perfectly fine"): the Test target may also read MFL's transactions export, trade comments
   // included. The Preview build's rule above is unchanged (its release keeps no owner text).
   var MFL_PROJ_TYPES = RULES.filter(function (r) { return r.path === "/api/mfl-export"; })[0].types.concat(["projectedScores", "transactions"]);
+  // Test-target-only routes. NFL scores (Keith 2026-11-28 "Yes"): the Worker's reduced copy of ESPN's public scoreboard (scores, TV, odds; no
+  // sportsbook links). The Preview build's list above is unchanged.
+  var TEST_RULES = [{ path: "/api/nfl-scoreboard", query: ["season", "week", "type"] }];
   function rulesFor(cfg) {
     if (!cfg || cfg.projections !== "mfl") return RULES;
-    return RULES.map(function (r) { return r.types ? { path: r.path, query: r.query, types: MFL_PROJ_TYPES } : r; });
+    return RULES.map(function (r) { return r.types ? { path: r.path, query: r.query, types: MFL_PROJ_TYPES } : r; }).concat(TEST_RULES);
   }
   var SECRET_NAME = /mfl_user_id|apikey|api_key|key|token|session|cookie|password|auth/i;
   // R7: the draft routes' own limits (worker/src/player_projections.js MAX_IDS; worker/src/position_season_stats.js POSITION_GROUPS)
