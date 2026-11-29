@@ -419,10 +419,10 @@ test("Player news and depth charts (Keith 2026-11-29, \"Player card + Market\"):
   t.deepEqual(a.W.rsReads.slice().sort(), ["news:all", "rep:social", "rep:teams"], "ESPN, reporters and team sites, one read each");
   t.match(tx, /All My players Free agents When 7 days 14 days 28 days Source All ESPN Reporters Team sites NFL team All .* Brock Purdy QB · SF Yours 49ers QB Brock Purdy is out Sunday\. 1h ago · Ian Rapoport on Bluesky · names him 2 more updates ▸ Mason Rudolph QB · PIT FA Free agent signs 5h ago · ESPN League headlines · 1 ▸/, "one card per player: photo, name, team, who has him, the newest update with source and time; his other updates folded");
   const hot = text(a.html().split('class="card bandc rnhot"')[1].split('class="rnlist"')[0]);
-  t.match(hot, /Hot right now Mason Rudolph QB · PIT FA ▲ 27% adding Free agent signs 5h ago · ESPN Brock Purdy QB · SF Yours 3 updates 49ers QB Brock Purdy is out Sunday\. 1h ago · Ian Rapoport on Bluesky · names him Rashid Shaheed WR · SEA Yours ▼ 24% dropping No news on him in the last 7 days\. Brandon Aiyuk/, "news and MFL's adds/drops together rank hottest (each update counts like 10%); each row with his newest update, or none");
+  t.match(hot, /Hot right now Most news Brock Purdy QB · SF Yours 3 updates 49ers QB Brock Purdy is out Sunday\. 1h ago · Ian Rapoport on Bluesky · names him Most added or dropped on MFL Mason Rudolph QB · PIT FA ▲ 27% adding Free agent signs 5h ago · ESPN Rashid Shaheed WR · SEA Yours ▼ 24% dropping No news on him in the last 7 days\. Brandon Aiyuk WR · WAS FA ▲ 15% adding/, "two groups: the most-covered players, then MFL's biggest movers (so heavy news never crowds the movers out)");
   t.doesNotMatch(hot, /DEF ·/, "no team defenses: UPS starts none");
   t.match(hot, /Shaheed WR · SEA Yours ▼ 24% dropping No news on him in the last 7 days\./, "a heavily dropped player of yours, even with no news");
-  t.match(hot, /Hot: 3\+ updates, or 10%\+ of MFL’s leagues adding or dropping him this week/);
+  t.match(hot, /Most news: 3\+ updates\. Added or dropped: 10%\+ of MFL’s leagues this week/);
   t.equal((a.html().match(/class="rnc"/g) || []).length, 2, "Purdy's three updates are ONE card; the free agent's is the other");
   t.match(tx, /League headlines · 1/, "a story naming no player is folded at the bottom");
   t.doesNotMatch(tx, /League story/, "folded until opened");

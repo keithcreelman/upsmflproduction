@@ -118,13 +118,20 @@
       cand.push({ p: p, n: n, add: add, drop: drop, g: byPid[g.pid] || null, heat: n * 10 + Math.max(add, drop) });   // one update counts like 10% of MFL's leagues moving on him
     });
     if (!cand.length) return "";
-    cand.sort(function (a, b) { return b.heat - a.heat; });
-    return '<div class="card bandc rnhot"><h2 class="band"><span class="in">Hot right now</span></h2>' + cand.slice(0, 5).map(function (c) {
+    // two short groups (live, news volume crowded MFL's movers out of a single ranking): the most-covered players, then the biggest movers on MFL
+    var news = cand.filter(function (c) { return c.n >= HOT_NEWS; }).sort(function (a, b) { return b.n - a.n || Math.max(b.add, b.drop) - Math.max(a.add, a.drop); }).slice(0, 3);
+    var inNews = {}; news.forEach(function (c) { inNews[c.p.id] = 1; });
+    var moves = cand.filter(function (c) { return !inNews[c.p.id] && (c.add >= HOT_PCT || c.drop >= HOT_PCT); }).sort(function (a, b) { return Math.max(b.add, b.drop) - Math.max(a.add, a.drop); }).slice(0, 3);
+    function row(c) {
       var badges = (c.n >= HOT_NEWS ? '<span class="rnb">' + c.n + " updates</span>" : "") + (c.add >= HOT_PCT ? '<span class="rnb up">▲ ' + Math.round(c.add) + "% adding</span>" : "") + (c.drop >= HOT_PCT ? '<span class="rnb dn">▼ ' + Math.round(c.drop) + "% dropping</span>" : "");
       var latest = c.g && c.g.list[0] ? '<div class="rnhl">' + line(c.g.list[0], false) + "</div>" : '<small class="mu">No news on him in the last ' + days(S) + " days.</small>";
       return '<div class="rnhr"><div class="rnh">' + (PH && PH.face ? PH.face(c.p.espnId || "", c.p.id, "face rnf") : "") + '<div class="rnw">' + btn("card", "plk", ' data-pid="' + esc(c.p.id) + '" data-x="1"', esc(c.p.name)) +
         '<small class="mu">' + esc((c.p.pos || "") + (c.p.nflTeam ? " · " + F.commonCode(c.p.nflTeam) : "")) + "</small>" + tag(S, M, c.p.id) + '</div></div><div class="rnbs">' + badges + "</div>" + latest + "</div>";
-    }).join("") + '<div class="ex">Hot: ' + HOT_NEWS + "+ updates, or " + HOT_PCT + "%+ of MFL’s leagues adding or dropping him this week (MFL-wide, mostly leagues without defenders).</div></div>";
+    }
+    return '<div class="card bandc rnhot"><h2 class="band"><span class="in">Hot right now</span></h2>' +
+      (news.length ? '<div class="lps">Most news</div>' + news.map(row).join("") : "") +
+      (moves.length ? '<div class="lps">Most added or dropped on MFL</div>' + moves.map(row).join("") : "") +
+      '<div class="ex">Most news: ' + HOT_NEWS + "+ updates. Added or dropped: " + HOT_PCT + "%+ of MFL’s leagues this week (MFL-wide, mostly leagues without defenders).</div></div>";
   }
   function newsBody(S, M) {
     var X = S.rs, src = X.nsrc || "all", es = rec(S, "news", X.nteam || "all"), so = rec(S, "rep", "social"), tm = rec(S, "rep", "teams");
