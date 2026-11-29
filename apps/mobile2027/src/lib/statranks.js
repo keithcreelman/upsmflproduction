@@ -58,7 +58,7 @@
       snap_share: { den: "games with a snap row (the share is his snaps over his club's snaps in those games)", perGame: { QB: 0.5, RB: 0.5, WR: 0.5, TE: 0.5 } },
       def_share: { den: "games with a snap row (his defensive snaps over his club's in those games)", perGame: { DL: 0.5, LB: 0.5, DB: 0.5 } },
       tackles_per_snap: { den: "defensive snaps", perGame: { DL: 25, LB: 25, DB: 25 } },
-      pressure_rate: { den: null, perGame: null, withheld: "No pass-rush snap count exists (snap counts are offense, defense and special teams only; the PFR ingest stores pressures only), so pressure rate is not ranked." },
+      pressure_rate: { den: null, perGame: null, withheld: "Pressure rate isn’t ranked." },
       fg_pct: { den: "field goal attempts", perGame: { PK: 1 } },
       xp_pct: { den: "extra point attempts", perGame: { PK: 1 } },
       gross: { den: "punts", perGame: { PN: 2 } },
@@ -241,17 +241,9 @@
 
   // Help text for the season-stats ranks (to be placed in the screen's Help).
   function helpText() {
-    return "Season stat ranks compare him with every player at his MFL position group (QB, RB, WR, TE, K, P, DL, LB, DB) through the same week as the season figures. " +
-      "Tied players share a rank. A rank shows only when no player's incomplete figure could change his place; " +
-      "otherwise it is " + DASH + " and Rank details say why, including when it is unknown whether a player with incomplete figures reaches a rate's minimum. " +
-      "An incomplete figure is never counted as zero; in the Breakdown, " + DASH + " for a stat means it is not recorded (or, for a rate, that there were no attempts), never a zero. Kicking distance bands rank on attempts from that distance, not accuracy. " +
-      "Ranks on totals (yards, targets, snaps, tackles), shares and depth (air yards per attempt or target) describe volume or role, not quality. " +
-      "Fewer is better for INT rate (interceptions per 100 pass attempts), sacks taken and sack yards lost; the interception count itself is not ranked. " +
-      "INT rate shows two decimals; the rank uses the exact rate, so only identical rates share a rank. " +
-      "Rates (and the fewer-is-better totals) rank only players with enough attempts, carries, targets, receptions, punts or snaps of their own: " +
-      "a minimum per team game times the fewest games any NFL club has played through that week (for example 15 pass attempts × 9 games = 135), with a fixed floor for wide receiver and tight end carries (proposed, pending approval); below it the value shows and the rank is " + DASH + ". " +
-      "For INT rate, once the position figures give every quarterback's own club games, the minimum becomes 15 × the games his NFL club played while he was on it (Rank details then say so); until then it is the bar above. " +
-      "Pressure rate is not ranked: no pass-rush snap count exists.";
+    return "He is ranked against every player in his position group through the same week as the season figures. Tied players share a rank. " +
+      DASH + " means no rank: a figure is incomplete or he is under the minimum attempts. Rates need a minimum per team game (for example 15 pass attempts a game). " +
+      "Fewer is better for INT rate, sacks taken and sack yards. Pressure rate isn’t ranked.";
   }
 
   return { RATE_BARS: RATE_BARS, METRICS: M, groupOf: groupOf, prefix: function (g) { return PREFIX[g] || g; }, checkPool: checkPool, teamGames: teamGames, barOf: barOf, rankOf: rankOf, helpText: helpText };

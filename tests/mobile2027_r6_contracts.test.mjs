@@ -135,7 +135,7 @@ test("history(): missing terms stay missing: a missing completed-year token is n
   // the screen: Not recorded, never $0, and one plain note when the earlier years are unknown
   const s = state(), p = s.model.teams.find((x) => x.id === "0010").players[0], keep = p.special;
   p.special = "TCV 15K| Y1-4K"; const h = text(body(V.app({ ...s, ct: { ...CT0(), open: { [p.id]: true } } }))); p.special = keep;
-  t.match(h, /Earlier years of this contract are not recorded\./); t.match(h, /Term Start not recorded, ends 2027 · 2 years left Contract Type/);
+  t.match(h, /Earlier years of this contract aren’t on MFL\./); t.match(h, /Term Start not recorded, ends 2027 · 2 years left Contract Type/);
 });
 
 // R7 (restructure re-base, canon §C5.1): 10 restructured contracts whose recorded terms begin at the restructure no longer claim a start or a

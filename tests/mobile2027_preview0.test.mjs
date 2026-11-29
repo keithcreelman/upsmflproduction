@@ -325,9 +325,9 @@ test("a blank or unresolved salary stays unknown from the raw read to the roster
     t.match(html, /<b class="wn">Not recorded<\/b><small>Salary 2026<\/small>/, name + ": the salary tile says Not recorded");
     t.match(html, /<b class="wn">Not recorded<\/b><small>2026<\/small>/, name + ": this season's salary-by-year cell says Not recorded");
     t.doesNotMatch(html, /<b>\$0<\/b><small>(Salary 2026|2026)<\/small>/, name + ": neither is $0");
-    t.doesNotMatch(html, /The recorded year amount differs/, name + ": an unknown salary does not raise a mismatch note");
-    if (patch.salary_unresolved === true) t.match(html, /MFL has no salary recorded for this player/, name + ": the profile says why");
-    else t.doesNotMatch(html, /MFL has no salary recorded for this player/);
+    t.doesNotMatch(html, /The recorded year amount differs|This year’s amount in the contract differs/, name + ": an unknown salary does not raise a mismatch note");
+    if (patch.salary_unresolved === true) t.match(html, /No salary on MFL for this player\./, name + ": the profile says why");
+    else t.doesNotMatch(html, /No salary on MFL for this player/);
   });
   // the same through the contract maths
   t.equal(C.schedule({ salary: null, years: 2, special: "CL 2|TCV 4K|AAV 2K|Y1-2K, Y2-2K" }, 2026).rows[0].amount, null);
@@ -348,7 +348,7 @@ test("when the lineup cannot be read the screen says so, and the bye chip shows 
 test("a failed or loading roster read shows a plain state with a retry, not an empty league", () => {
   t.match(V.app(state({ model: null, load: { core: "loading", coreNotes: [] } })), /aria-busy="true"/);
   const fail = V.app(state({ model: null, load: { core: "error", coreNotes: [], error: "HTTP 502" } }));
-  t.match(fail, /Couldn’t read the league data/); t.match(fail, /data-act="retry"/); t.match(fail, /HTTP 502/);
+  t.match(fail, /Couldn’t load the league\./); t.match(fail, /data-act="retry"/); t.doesNotMatch(fail, /HTTP 502/);   // Keith 2026-11-29: no raw code on screen
   const partial = V.app(state({ load: { core: "partial", coreNotes: ["League roster limits did not load."] } }));
   t.match(partial, /Not everything loaded/);
 });
@@ -366,7 +366,7 @@ test("the Player profile Contract tab: salary, years left, earned, remaining gua
   t.match(opened, /Total value<\/b><span>\$70,000/); t.match(opened, /Guarantee<\/b><span>\$52,500<small>\$14,588 earned through Week 10<\/small>/); t.match(opened, /AAV<\/b><span>2026–2027 · \$30K<\/span>/, "R9: the recorded AAV labeled by its years");
   t.match(opened, /\$14,000 from played years \+ \$588 this season/); t.match(opened, /Cut charge<\/b><span><b>\$37,912<\/b><small>Guarantee rule: the guaranteed amount not yet earned\.<\/small>/);
   t.doesNotMatch(opened, /minus earned|Remaining guarantee|Vet-FAA|Rookie-Draft|>Type</, "R8: no arithmetic under If cut now, no duplicate guarantee, no internal type code");
-  t.doesNotMatch(opened, /CL 3\| TCV 70K/); t.match(opened, /Nothing can be cut from here/);
+  t.doesNotMatch(opened, /CL 3\| TCV 70K/); t.doesNotMatch(opened, /Nothing can be cut from here/);   // Keith 2026-11-29: no system wording on screen; the read-only note is gone
 });
 
 test("a rookie option year is shown separately and labeled, not as an obligation", () => {

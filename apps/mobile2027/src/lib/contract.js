@@ -230,7 +230,7 @@
   // R10: a reviewed attribution reads like a verified one ("Extended by C-Town Chivalry · 2025")
   function extensionLine(e) {
     if (!e) return "";
-    if (e.verified === false) return "Extended" + (e.year != null ? " · " + e.year : "") + " · extending team not verified";
+    if (e.verified === false) return "Extended" + (e.year != null ? " · " + e.year : "") + " · team unknown";
     return "Extended" + (e.by ? " by " + e.by.name : "") + (e.year != null ? " · " + e.year : "");
   }
 
@@ -340,7 +340,7 @@
         year: cur ? ext.year : null, why: cur ? curWhy : null, team: t ? { id: t.id, name: t.name } : null });
     });
     if (rvApart) ev.push({ kind: "extension", words: "Extended by " + ext.by.name + added, year: ext.year, why: curWhy, team: { id: ext.by.id, name: ext.by.name }, current: true });
-    else if (n && (!lin.length || !verified)) ev.push({ kind: "extension", words: "Extended · " + (lin.length ? "extending team not verified" : "team not recorded") + added, year: ext ? ext.year : null, why: ext && ext.year != null ? (ext.yearWhy === "restructure_bound" ? "restructure" : "terms") : null, team: null, current: true });
+    else if (n && (!lin.length || !verified)) ev.push({ kind: "extension", words: "Extended · " + "team unknown" + added, year: ext ? ext.year : null, why: ext && ext.year != null ? (ext.yearWhy === "restructure_bound" ? "restructure" : "terms") : null, team: null, current: true });
     var re = /restructur(?:ed|e)\s*:?\s*(\d{4})/gi, m, seen = {};
     while ((m = re.exec(F.str(player && player.special)))) { if (!seen[m[1]]) { seen[m[1]] = 1; ev.push({ kind: "restructure", words: "Restructured", year: parseInt(m[1], 10), why: "recorded" }); } }
     if (up[0] === "TAG") ev.push({ kind: "tag", words: "Tagged", year: h.start != null && h.startWhy === "terms" ? h.start : null, why: h.start != null && h.startWhy === "terms" ? "terms" : null });
@@ -366,7 +366,7 @@
     var rule = row.earned_rule;
     if (rule === "full_year_sub_5k") return { kind: "rule", label: "Full-year rule" };
     if (rule === "ww_earned_na") return { kind: "na", label: "Not applicable" };
-    if (rule) return { kind: "unavailable", why: "An earned rule this preview does not know" };
+    if (rule) return { kind: "unavailable", why: "Not available" };
     if (finite(row.earned)) return { kind: "amount", amount: row.earned };
     return { kind: "unavailable", why: "No earned amount in the calculation" };
   }
@@ -411,7 +411,7 @@
   function cutRule(row) {
     var b = row && typeof row.basis === "string" ? row.basis : "";
     var r = Object.prototype.hasOwnProperty.call(CUT_RULES, b) ? CUT_RULES[b] : null;
-    if (!r) return { rule: "unknown", tag: "", words: "The cap calculation names a rule this preview does not know." };
+    if (!r) return { rule: "unknown", tag: "", words: "Cut rule not available." };
     // a guarantee-rule charge of $0 that is not no_penalty_zero still reads as fully earned
     var tag = r[0] === "guarantee" && finite(row.penalty) && row.penalty === 0 ? "Fully earned" : r[1];
     return { rule: r[0], tag: tag, words: r[2] };

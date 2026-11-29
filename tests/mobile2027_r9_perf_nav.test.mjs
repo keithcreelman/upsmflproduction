@@ -220,15 +220,16 @@ test("INT rate: two decimals on screen; ranked on the exact rate with shared tie
   const k = pool("QB", [E(1, { pass_ints: 19, pass_att: 1000 }), E(2, { pass_ints: 7, pass_att: 368 })]);
   t.equal(it(19, 1000).value, it(7, 368).value); t.equal(rank(k, 1, "int_rate").text, "QB1"); t.equal(rank(k, 2, "int_rate").text, "QB2");
   t.equal(SR.barOf("int_rate", "QB", 9), 135); t.deepEqual(SR.RATE_BARS.bars.int_rate.perGame, { QB: 15 });
-  t.match(SR.helpText(), /fewest games any NFL club has played through that week \(for example 15 pass attempts × 9 games = 135\)/, "Help documents the denominator");
-  t.match(SR.helpText(), /INT rate shows two decimals; the rank uses the exact rate/);
+  // Keith 2026-11-29: no system wording on screen; Help keeps the minimum in one line, without the fewest-games and two-decimal mechanics
+  t.match(SR.helpText(), /Rates need a minimum per team game \(for example 15 pass attempts a game\)\./, "Help documents the minimum");
+  t.doesNotMatch(SR.helpText(), /fewest games any NFL club|INT rate shows two decimals/);
 });
 
 // ---------------- copy ----------------
 test("Help: compact, week-labeled projection; the position filter, search and Search other teams explained once; xFP stays Not Available", async () => {
   const I = await intel(), h = V.app(state({ intel: I, sheet: "help" }));
-  t.match(text(h), /Provider: MFL\. “Week N Proj\.” is MFL’s last projection for the lineup week captured before the player’s game kicked off\. Not Available when there is none \(for example a bye\)\./);
-  t.match(text(h), /Search other teams lists rostered players on the other league teams with their team, with its own Position choice covering every position among them; free agents are not searched\./);
+  t.match(text(h), /Projection MFL’s last projection before his game\. None on a bye\./);
+  t.match(text(h), /Search and sort Search finds this team’s players\. If no one matches, you can search the other teams\. Free agents aren’t searched\./);
   const p = body(V.app(state({ intel: I })));
   t.match(p, /Week 11 Proj\./);
   const xf = [...p.matchAll(/<span>xFP PPG<\/span><b><span class="na">([^<]+)<\/span>/g)].map((m) => m[1]);

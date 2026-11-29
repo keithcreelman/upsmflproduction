@@ -45,7 +45,7 @@ test("an incoherent team shows one data-unavailable state on every Team screen: 
   BAD.forEach((id) => [["roster", "lineup"], ["roster", "byes"], ["contracts", "lineup"], ["performance", "lineup"]].forEach(([sub, view]) => {
     const html = V.app(state({ teamId: id, sub, view })), tx = text(html);
     t.match(tx, /Roster and lineup data don’t match/, id + " " + sub + "/" + view);
-    t.match(tx, /MFL’s Week 11 lineup lists \d+ starters, but \d+ of them are not on this team’s roster/);
+    t.match(tx, /MFL’s Week 11 lineup lists \d+ starters, but \d+ of them aren’t on this team’s roster \(it has \d+ active players?\), so this team’s lineup, contracts and scores aren’t shown\./);
     t.doesNotMatch(tx, /Starter fits no lineup slot/); t.doesNotMatch(tx, /Player \d+/); t.doesNotMatch(tx, /need attention|needs attention/);
     t.doesNotMatch(tx, /starters ·|Starting lineup ·|Bench ·|Injured reserve ·|Cap space · \d{4} season/);
     t.match(html, /role="alert"/); t.match(html, /data-act="retry"/);
@@ -73,8 +73,8 @@ test("the line between a real problem and a data problem: one or two starters dr
     t.ok(coh.ok, n + " unresolved of " + coh.total + " is a real lineup case"); t.equal(coh.unresolved, n);
     const tx = text(V.app(state({ model: m, teamId: "0009" })));
     t.doesNotMatch(tx, /Roster and lineup data don’t match/);
-    // PR A: an unresolved starter is a data gap, listed apart ("Not in this roster read"), never a "fits no lineup slot" claim
-    t.equal((tx.match(/Not in this roster read/g) || []).length, n, "each unresolved starter is listed apart"); t.doesNotMatch(tx, /Starter fits no lineup slot/);
+    // PR A: an unresolved starter is a data gap, listed apart ("Not on this roster"), never a "fits no lineup slot" claim
+    t.equal((tx.match(/Not on this roster/g) || []).length, n, "each unresolved starter is listed apart"); t.doesNotMatch(tx, /Starter fits no lineup slot/);
   });
   const m3 = withMissing(3), tm3 = m3.teams.find((x) => x.id === "0009");
   t.ok(!R.lineupCoherence({ model: m3 }, tm3).ok, "three unresolved is a data problem"); t.match(text(V.app(state({ model: m3, teamId: "0009" }))), /Roster and lineup data don’t match/);

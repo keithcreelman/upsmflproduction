@@ -135,7 +135,7 @@
   function cutWords(g) {
     if (g.kind === "loading") return "Loading…";
     if (g.kind === "review") return "Under review" + (g.why ? ": " + esc(g.why) : "");
-    if (g.kind !== "amount") return g.noFigure ? "Unavailable<small>No cut charge in the cap calculation for this contract.</small>" : "Unavailable";
+    if (g.kind !== "amount") return g.noFigure ? "Unavailable" : "Unavailable";
     return "<b>" + esc(g.text) + "</b><small>" + esc(g.rule.words) + "</small>";
   }
   // The original guarantee and what is earned of it, only under the guarantee rule and only when the Worker gave both figures.
@@ -164,9 +164,9 @@
     var season = S.model.season, h = C.history(p, season), rows = "";
     h.rows.forEach(function (r) { rows += "<span>" + r.year + '</span><span class="mu">' + PHASE[r.phase] + "</span><span>" + (r.amount == null ? '<span class="wn">Not recorded</span>' : money(r.amount)) + "</span>"; });
     if (h.option) rows += "<span>" + h.option.year + '</span><span class="mu">Option year</span><span>' + money(h.option.amount) + "</span>";
-    var note = h.yearsLeft && h.earlier === "unknown" ? "Earlier years of this contract are not recorded." : h.earlier === "conflict" ? "Earlier years are not shown: the recorded terms do not match this season’s salary." :
-      h.earlier === "restructured" ? "Restructured in " + h.restructured + ". Years before the restructure are not in the recorded terms." :
-      h.restructured != null && h.startWhy === "auction" ? "Restructured in " + h.restructured + ". Salaries before the restructure are not in the recorded terms." : "";
+    var note = h.yearsLeft && h.earlier === "unknown" ? "Earlier years of this contract aren’t on MFL." : h.earlier === "conflict" ? "Earlier years aren’t shown: they don’t match this season’s salary." :
+      h.earlier === "restructured" ? "Restructured in " + h.restructured + ". Earlier years aren’t shown." :
+      h.restructured != null && h.startWhy === "auction" ? "Restructured in " + h.restructured + ". Earlier salaries aren’t shown." : "";
     // R7: who made the extension in force now, from the contract's own Ext: record (lib/contract.js extension); never the current owner by default
     var ext = C.extension(p, season, S.model.teams), extLine = C.extensionLine(ext);
     var hopen = !!ctState(S).hist[p.id];
@@ -200,10 +200,10 @@
   // R10: when only this season is supported, the later years follow as "2027–2028 · not mapped"
   function aavWords(a) {
     if (a.state === "none") return esc(NR);
-    if (a.state === "unmapped") return esc("Recorded: " + a.amounts.map(kmoney).join(", ") + " · years not mapped");
+    if (a.state === "unmapped") return esc(a.amounts.map(kmoney).join(", ") + " · years unclear");
     var span = function (f, t) { return f === t ? String(f) : f + "–" + t; }, um = a.unmapped || [];
     return a.lines.map(function (l) { return esc(span(l.from, l.to) + " · " + kmoney(l.amount)); }).join("<br>") +
-      (um.length ? "<small>" + esc(span(um[0], um[um.length - 1]) + " · not mapped") + "</small>" : "");
+      (um.length ? "<small>" + esc(span(um[0], um[um.length - 1]) + " · unclear") + "</small>" : "");
   }
   // inDetails: Team › Contracts Details already print the extension line above the schedule, so the source says only how many years were added
   // (the attribution appears once); the profile, which has no such line, carries it under the source
@@ -214,7 +214,7 @@
   }
   // R9: Contract history (collapsed by default): dated events by season, then the ones with no season; a season worked out from the contract terms
   // says so. One line says when the history is incomplete; eligibility is not judged here (the app has no extension-eligibility rules).
-  var HWHY = { terms: "Season from the contract terms", restructure: "Season from the restructured terms", reviewed: "Team and season from UPS’s reviewed list" };
+  var HWHY = { terms: "Season from the contract", restructure: "Season from the restructure", reviewed: "Team and season checked by UPS" };
   function historyHtml(S, p) {
     var hh = C.contractHistory(p, S.model.season, S.model.teams);
     var li = hh.events.map(function (e) {
@@ -307,7 +307,7 @@
   // The one pattern for a technical failure: a plain sentence, Retry, and a visibly disabled Report bug placeholder. The placeholder has no
   // handler of any kind: it copies nothing, sends nothing, notifies no one and logs nothing.
   function failCard(retryAct, retryV) {
-    return '<div class="card warnc"><div class="big2"><b>Couldn’t load this</b></div><div><button class="btn" data-act="' + esc(retryAct) + '"' + (retryV ? ' data-v="' + esc(retryV) + '"' : "") + '>Retry</button> <button class="btn" disabled aria-disabled="true">Report bug</button></div></div>';
+    return '<div class="card warnc"><div class="big2"><b>Couldn’t load this</b></div><div><button class="btn" data-act="' + esc(retryAct) + '"' + (retryV ? ' data-v="' + esc(retryV) + '"' : "") + '>Retry</button></div></div>';
   }
   function smoney(n) { return n == null || !isFinite(n) ? DASH : (n > 0 ? "+" : n < 0 ? MINUS : "") + money(Math.abs(n)); }
   // "Taxi-eligible", once per player (R8: the cut charge itself is on the If cut now line, not repeated here; the sentence that explains it is in Help).
@@ -316,50 +316,45 @@
   }
 
   // ---- Help: one control per Team screen; this is its text for each tab ----
+  // Keith 2026-11-29 ("unnecessary verbiage ... review all of it"): Help says what each figure means in short owner words. How the app reads
+  // or checks its data is in the code and the PR record, not here.
   function screenHelp(S) {
-    var rec = S && S.recorded ? "<h4>Recorded data</h4><p>This preview uses a recorded snapshot taken " + esc(S.recorded.label) + ", so the figures will not move." + (S.recorded.later ? " Game stats, season totals and projections were recorded later that day, " + esc(S.recorded.later) + "." : "") + "</p>" : "";
+    var rec = S && S.recorded ? "<h4>Data</h4><p>As of " + esc(S.recorded.label) + "." + (S.recorded.later ? " Stats and projections as of " + esc(S.recorded.later) + "." : "") + "</p>" : "";
     return rec + screenHelpBody(S);
   }
   function screenHelpBody(S) {
     var sub = S.sub, m = S.model, wk = S.penalty && S.penalty.meta ? S.penalty.meta.earnedThroughWeek : null, asOf = m ? F.etStamp(m.asOf) : "";
-    var G = A.NEXT_SEASON_GAP;
     function h(title, text) { return "<h4>" + esc(title) + "</h4><p>" + text + "</p>"; }
     if (sub === "contracts") {
-      return h("Available cap space", "Total cap minus Cap charge. A negative number means the team is over the cap.") +
-        h("Total cap", "The salary cap for the season, as the league’s roster read reports it. If it is not reported, no available figure is shown.") +
-        h("Total committed cap", "Salaries, less taxi relief (taxi squad players count $0) and injured reserve relief (half of each injured reserve player’s salary). Adjustments are not part of it.") +
-        h("Cap charge", "Total committed cap plus or minus the adjustments (Cut penalties, Traded salary, Other, Rounding). It is what counts against the cap, so Available cap space is Total cap minus Cap charge.") +
-        h("Later years", "Each later year shows its Total committed cap. This season gives injured reserve players half relief and taxi players $0. <b>Planning assumption for later years:</b> players now on taxi stay on taxi ($0) and injured reserve players count at full scheduled salary. No injury relief is projected. A year’s Details list the adjustments recorded for it; next season’s come from the UPS ledger, and no source records adjustments for the years after that, so none are shown (that is not $0).") +
-        h("Salary schedule", "A player’s Details list every year of his current contract as MFL records it, completed years included. A year with no recorded amount says “Not recorded”. Salaries from an earlier contract are never added.") +
-        h("Extensions", "An extension starts a new current contract in the season it is made: it keeps that season’s salary and adds one or two years, so a player extended this season for two years shows this season and the next two. “Extended by” names the team that made that extension, from the contract’s own extension record, even if he has changed teams since. When the record does not name a current team, no team is shown. When the extension’s season is known only from restructured terms, the record’s last name may not be the team that made it, so it reads “extending team not verified” and the names appear only in the Contract history, unless UPS’s reviewed list confirms the team and season for that exact contract. A restructure keeps the contract but MFL then records only the years from the restructure on, so earlier years can be missing.") +
-        h("Taxi", "A taxi-eligible player can be released with a $0 cut charge while taxi eligibility applies. Releasing ends eligibility.") +
-        h("Where the numbers come from", "Contracts as recorded on MFL" + (asOf ? " (as of " + esc(asOf) + ")" : "") + ". Earned, guarantee and cut charge: the UPS cap calculation" + (wk != null ? " through Week " + esc(wk) : "") + ".") +
-        h("Symbols", esc(DASH) + " contract ended · n/r no amount recorded.") +
-        h("Adjustments", "Cut penalties, Traded salary (including three-team trades), Other, Rounding. Other holds every fine, FA auction fines included, each named in its row, and any posted adjustment that fits no category; its reason is not guessed. Adjustments are charged to the season in the heading (the charge season); a cut date can be in an earlier season. A traded-salary entry names the other team and the trade date only when a trade record links them; this preview has no trade records, so each says “Trade details not recorded”.") +
-        h("Player names", "A name comes from the player ID on the charge, looked up in MFL’s complete player list (so it works whether or not he is on a roster now), or, for older add/drop records that carry no player ID, from UPS’s reviewed list. If neither names him it reads “Player Unknown”. A fine, rounding or settlement has no player.") +
-        h("Cut dates", "Dates are Eastern Time and shown only when verified: the date comes from the drop time recorded on the charge, from UPS’s reviewed list, or, for next season, from the ledger’s drop time. Otherwise the row says “Cut date not recorded”. Waiver drops process at 9:00 AM ET, so only the date is shown.") +
-        h("If cut now", "What cutting the player today would charge against the cap, from the UPS cap calculation. Most contracts use the guarantee rule: the guaranteed amount (75% of the contract’s total value) not yet earned; “Fully earned” means nothing is owed. Small contracts use their own rule instead: <b>No guarantee</b> (a one-year original contract under $5K, or a waiver pickup of $4K or less in its final year, is cut free), <b>$1K rule</b> (a contract worth under $5K costs $1K while two or more years remain and nothing in its final year), or <b>Taxi</b> (a taxi-eligible player is cut free). A player’s Details name the rule, and show the guarantee and what is earned of it only under the guarantee rule.") +
-        h("Contract Type and Source", "Contract Type is Veteran or Rookie. Contract Source is how the current contract began (Rookie Draft, FA Auction, Expired Rookie Auction, Waiver Wire, including FCFS, or Extension, with the team that extended him and the season when the record supports it). Acquired is how his current team got him, kept separate. Later changes (Mid-Year Multi, a restructure, a tag) are listed separately. Loading classification is the league’s rule classification, Flat, Front-loaded or Back-loaded; a one-year extension is Flat by rule. A fact the contract record does not state reads “Not recorded”.") +
-        h("AAV", "The average annual value as MFL records it, labeled with the years it applies to. After an extension the current season keeps its old AAV and the added years carry the new one. A later year is shown only when the contract’s rules and its recorded total value support it; otherwise only this season is shown and the later years say “not mapped”. When the record does not show which years an amount belongs to, it says “years not mapped”. AAV is never worked out from the total value.") +
-        h("Contract history", "Inside a player’s Details: how the contract began, how his team acquired him, every extension in the contract’s extension record (oldest first), restructures and tags, by season. Seasons only, no dates; a season worked out from the contract terms says so. Earlier events never add years to the salary schedule. Extension eligibility is not shown.") +
-        h("Next-season adjustments", esc(G.completeness) + " " + esc(G.reconciliation) + " " + esc(G.calculation));
+      return (S.cxUi ? h("Contract actions", "A button on a player’s row means that action is open for him now, with the days left. Tap it to start.") : "") +
+        h("Available cap space", "Total cap minus Cap charge. Negative means over the cap.") +
+        h("Total cap", "The season’s salary cap.") +
+        h("Total committed cap", "Salaries, with taxi players at $0 and IR players at half.") +
+        h("Cap charge", "Total committed cap plus adjustments (cut penalties, traded salary, fines, rounding). This is what counts against the cap.") +
+        h("Later years", "Assumes taxi players stay on taxi and IR players count in full. Adjustments are known for this season and next only.") +
+        h("Salary schedule", "Every year of his current contract. “Not recorded” means MFL has no amount for that year.") +
+        h("Extensions", "An extension keeps this season’s salary and adds one or two years. “Extended by” is the team that extended him. After a restructure, earlier years may not show.") +
+        h("If cut now", "What cutting him today costs your cap. Most contracts: the unearned part of the guarantee (75% of total value); “Fully earned” means $0. Under $5K: $1K with two or more years left, free in the final year. Some one-year deals and taxi-eligible players are free.") +
+        h("Contract type and source", "Type is Veteran or Rookie. Source is how the contract began; Acquired is how his team got him. Loading is Flat, Front-loaded or Back-loaded.") +
+        h("AAV", "Average annual value. After an extension, this season keeps its old AAV and the added years carry the new one.") +
+        h("Symbols", esc(DASH) + " contract ended · n/r no amount on MFL.") +
+        h("Where the numbers come from", "Contracts: MFL" + (asOf ? ", as of " + esc(asOf) : "") + ". Earned and cut cost: UPS cap rules" + (wk != null ? ", through Week " + esc(wk) : "") + ". Dates are Eastern Time.");
     }
     if (sub === "performance") {
-      return h("Through Week", "Every season figure and both ranks run through one week for everyone: the last week in which every NFL game is final. Newer scores appear in each player’s game log, outside the season figures. Missing or late team history does not hold any figure back.") +
-        h("Tot. Pts., PPG, scored games", "Tot. Pts. is the player’s official MFL scores added up. PPG is Tot. Pts. divided by scored games, the games with a recorded score (0.0 and negative scores count; a game with no recorded score does not). A 0.0 is a score MFL recorded; it is not proof that he played.") +
-        h("Ranks", "QB2 is the player’s place among players at his position (tied players share a place). QB2–4 means some players cannot be placed yet (no position on file, a score that could not be read, or a PPG eligibility that is not settled), so he could be anywhere from 2nd to 4th. Ranges can narrow as weeks complete. " + esc(DASH) + " means no supported rank. The PPG rank needs scores in at least half of the team’s games. For a range, the Breakdown says why and how large the group could be. The game log’s Rank column is the player’s exact place at his position that week (WR3), shown only for completed weeks and only when it is exact; otherwise " + esc(DASH) + ".") +
-        h("PPG rank without team history", "Where a player’s NFL team history is available, the half-of-team-games rule uses the games of the club or clubs he was with. Where it is not (this recording has none), his current NFL club’s schedule is used instead: every week through the season cutoff is a team game except his club’s bye. That is a provisional basis, not independently verified, and a player’s Breakdown says so. A known earlier club is never replaced by the current one. A player whose evidence contradicts it (a score in his current club’s bye week, more scores than his club has played, no current club or bye on file, or a recorded club change that history does not yet cover) has no PPG rank, with the reason in his Breakdown; his points and PPG still show, and no one else is affected.") +
-        h("xFP PPG and Over Expectations", "Not Available until the expected-points model is approved.") +
-        h("Projection", "Provider: MFL. “Week N Proj.” is MFL’s last projection for the lineup week captured before the player’s game kicked off. Not Available when there is none (for example a bye).") +
-        h("Position, Search players and Sort", "Position shows one position (All shows everyone); only positions on this team are offered. Search players finds this team’s players by name, within that position. Sort orders what is shown; By position groups it. When no one on this team matches, Search other teams lists rostered players on the other league teams with their team, with its own Position choice covering every position among them; free agents are not searched. Closing a profile returns to the same team, search, position, sort and place in the list.") +
+      return h("Through Week", "Season figures run through the last week with every NFL game final. Newer games show in the game log.") +
+        h("Tot. Pts. and PPG", "Tot. Pts. is his MFL scores added up. PPG is points per game scored.") +
+        h("Ranks", "QB2 is his place at his position. A range like QB2–4 means it isn’t final yet. The PPG rank needs scores in at least half his team’s games.") +
+        h("Projection", "MFL’s last projection before his game. None on a bye.") +
+        h("Search and sort", "Search finds this team’s players. If no one matches, you can search the other teams. Free agents aren’t searched.") +
         (SR && SR.helpText ? h("Season stat ranks", esc(SR.helpText())) : "");
     }
-    if (sub === "cap") return h("Cap & picks", "Not in this preview.");
-    return h("Lineup planner", "Plan only, never submitted. On this week’s Lineup, tap a position badge to see who can play that slot and try a change: a bench player swaps in, or two starters trade slots when each fits the other’s slot (Flex, Superflex and Defensive flex included). The rules are the current app’s: a slot takes only its own positions, a player on injured reserve, taxi or a bye can’t start, and once a player’s game has started he can’t be moved in or out. One player is never in two slots. Reset returns to the lineup MFL has. The plan stays on this page (across teams, tabs and profiles) until you reset it, reload or close the page. Nothing is saved or sent to MFL; to change your real lineup, use MFL or the current app.") +
-      h("Recorded starters", "A past week shows the starters and scores MFL recorded. Slots, positions, bench, injured reserve, taxi, injuries and contracts are shown for the current week only.") +
-      h("Can’t check", "MFL lists this player as a starter but he is not in the roster that loaded. His position, slot and status are unknown, so nothing is checked for him. Everyone else is still checked.") +
-      h("Doubtful", "A decision may be needed. It does not mean the player is out.") +
-      h("Kickoff", "Every matchup shows its kickoff in Eastern Time.");
+    if (sub === "cap") return h("Cap & picks", "Coming soon.");
+    return (S.submitMode ? h("Lineup", "Tap a position badge to see who can play that slot and make a change, then submit it to MFL. A player on IR, taxi or a bye can’t start, and once his game starts he can’t be moved.")
+      : h("Lineup planner", "Tap a position badge to try a change. Nothing is sent to MFL. A player on IR, taxi or a bye can’t start, and once his game starts he can’t be moved.")) +
+      h("Past weeks", "Show that week’s starters and scores only.") +
+      h("Can’t check", "MFL lists him as a starter, but he isn’t on this roster.") +
+      h("Doubtful", "A decision may be needed. It doesn’t mean he’s out.") +
+      h("Kickoff", "Times are Eastern.");
   }
 
   // ---- PR A: the cap charge, its Breakdown, and cap commitments by year ----
@@ -431,7 +426,7 @@
   function capCard(S, t) {
     var m = S.model, season = m.season, b = t.cap ? A.capBreakdown(t, t.cap) : null, limit = m.capLimit == null ? null : m.capLimit;
     var out = '<div class="card"><h2>Cap space · ' + season + " season</h2>";
-    if (!b || b.capCharge == null) out += '<div class="ex">Unavailable: this roster read did not include the team’s cap total.</div>';
+    if (!b || b.capCharge == null) out += '<div class="ex">Cap total not available.</div>';
     else {
       var charge = b.capCharge, avail = limit == null ? null : limit - charge, over = avail != null && avail < 0;
       // Available cap space is Total cap minus Cap charge. If the league's cap was not read, no available figure is drawn (the cap is never assumed).
@@ -449,7 +444,7 @@
             (b.irN ? '<div class="cl mu"><span>Injured reserve (50%), ' + plural(b.irN, "player", "players") + "</span><b>" + MINUS + money(b.irRelief) + "</b></div>" : "") +
             '<div class="cl"><b>Total committed cap</b><b>' + money(b.capHits) + "</b></div>";
           if (adj && adj.reconciled && Math.abs(adj.total - t.cap.adjTotal) < 0.5) lines += '<div class="sec2">' + season + " adjustments</div>" + categoryLines(S, adj, "y26");
-          else if (t.cap.adjTotal) lines += '<div class="cl"><span>Adjustments</span><b>' + smoney(t.cap.adjTotal) + '</b></div><div class="ex wn">Detail unavailable: ' + esc(adj && adj.mismatch ? adj.mismatch : "the adjustments could not be itemized") + ".</div>";
+          else if (t.cap.adjTotal) lines += '<div class="cl"><span>Adjustments</span><b>' + smoney(t.cap.adjTotal) + '</b></div><div class="ex wn">Detail not available.</div>';
           lines += '<div class="cl"><b>Cap charge</b><b>' + money(charge) + "</b></div>";
           if (limit != null) lines += '<div class="cl"><span>Total cap</span><b>' + money(limit) + '</b></div><div class="cl"><b>Available cap space</b><b' + (over ? ' class="wn"' : "") + ">" + negmoney(avail) + "</b></div>";
           else lines += '<div class="ex wn">Total cap unavailable</div>';
@@ -505,13 +500,13 @@
         if (whole) out += '<div class="cl"><b>Cap charge</b><b>' + money(y.total) + "</b></div>";
       }
     }
-    out += '<div class="ex">Recorded by UPS; on MFL after the rollover.</div>';
+    out += '<div class="ex">Shows on MFL after the new season starts.</div>';
     if (p.waiting) out += '<div class="ex wn">' + plural(p.waiting, "cut is", "cuts are") + " waiting for a price and not counted.</div>";
     if (p.review) out += '<div class="ex wn">' + plural(p.review, "cut needs", "cuts need") + " review and not counted.</div>";
     var onMfl = (p.unverifiedWhy && p.unverifiedWhy.already_on_mfl) || 0, unv = (p.unverified || 0) - onMfl;
     if (onMfl) out += '<div class="ex wn">' + plural(onMfl, "record is", "records are") + " already on MFL and not counted here.</div>";
-    if (unv > 0) out += '<div class="ex wn">' + plural(unv, "record", "records") + " could not be verified and not counted.</div>";
-    if (!p.reconciled) out += '<div class="ex wn">Detail unavailable: ' + esc(onMfl && unv <= 0 ? "records already on MFL are not counted, so the total cannot be checked" : p.mismatch || "the items do not add up") + ".</div>";
+    if (unv > 0) out += '<div class="ex wn">' + plural(unv, "record", "records") + " not counted yet.</div>";
+    if (!p.reconciled) out += '<div class="ex wn">Detail not available.</div>';
     return out + "</div>";
   }
 
@@ -621,12 +616,12 @@
   function verifyNote(vr, N) {
     if (vr.state === "ok" || vr.state === "checking") return "";
     var lines = [];
-    if (vr.state === "unverified") lines.push("Game completion unverified: the NFL club list and the schedule of earlier weeks could not be read, so weeks 1 to " + (N - 1) + " were not checked against them. Figures include everything MFL has recorded. " + '<button class="link" data-act="retryperf">Try again</button>');
+    if (vr.state === "unverified") lines.push("Couldn’t confirm which weeks are complete. " + '<button class="link" data-act="retryperf">Try again</button>');
     else {
       vr.problems.slice(0, 3).forEach(function (p) {
-        lines.push(p.state === "not_final" ? "Week " + p.week + " has a game that is not final (" + esc(p.clubs[0]) + " and " + esc(p.clubs[1]) + "). Figures include what MFL has recorded and may change when it is played."
-          : p.state === "unavailable" ? "Week " + p.week + "'s NFL schedule could not be read, so that week is not confirmed complete."
-          : "Week " + p.week + "'s NFL schedule does not account for every club, so that week is not confirmed complete.");
+        lines.push(p.state === "not_final" ? "Week " + p.week + " isn’t final yet (" + esc(p.clubs[0]) + " and " + esc(p.clubs[1]) + "). Figures may change."
+          : p.state === "unavailable" ? "Week " + p.week + " isn’t confirmed complete."
+          : "Week " + p.week + " isn’t confirmed complete.");
       });
       if (vr.problems.length > 3) lines.push(plural(vr.problems.length - 3, "more week is", "more weeks are") + " not confirmed complete.");
     }
@@ -760,7 +755,7 @@
     var c = K.compactRank(r);
     if (r.exact) return [label, c, ""];
     var k = r.worst - r.best;
-    var who = "can’t be placed yet (" + (kind === "ppg" ? "no position on file, or not yet known to have scored in enough team games" : "no position on file, or a score that could not be read") + ")";
+    var who = "can’t be placed yet";
     return [label, c, "A range: " + plural(k, "player", "players") + " who could rank ahead of him " + who + ". " + r.group + " group: " + rng(r.poolLo, r.poolHi) + " players."];
   }
   // Season points, per scored game, scored games and both ranks for one player. Never a figure from a partial set.
@@ -780,7 +775,7 @@
     var pg = K.perGameRank(RD.entries, id, RD.unplacedGame), e = RD.elig[id];
     if (pg) {
       o.gameRank = K.compactRank(pg); o.gameRankLong = K.rankText(pg); o.detail.push(rankLine("PPG rank", pg, "ppg")); if (!pg.exact) o.range = true;
-      if (e && e.provisional) o.detail.push(["PPG rank basis", "Provisional", "Counted against his current NFL club’s games, because his team history is not available. See Help."]);   // inside the opened Breakdown only; said once in Help
+      if (e && e.provisional) o.detail.push(["PPG rank basis", "Provisional", "Based on his current team’s games."]);   // inside the opened Breakdown only; said once in Help
     }
     else if (e) {
       var why = histOff && /^Team history/.test(e.why || "") ? "" : e.why;   // a reason about this player goes to his Breakdown; "no team history" is said once, at the top
@@ -822,9 +817,9 @@
   // Both stored captures are offered to the rule: the latest (captured_at) and the first (first_captured_at with first_projected), so a player whose
   // latest capture landed after kickoff (the pre-2026-10-27 writer) still gets his last pregame value if the first one was before kickoff.
   // The kickoff is his CURRENT club's game in the lineup week, from the whole-season schedule the page already reads (S.intel.cal.data.days).
-  var PROJ_WHY = { no_read: "No projection read for this week", loading: "Loading", failed: "The projection read failed", absent: "Not in this recording",
-    other_week: "The answer was for another week", no_row: "No projection captured for him", no_kickoff: "His game’s kickoff is not known",
-    bye: "His club has a bye", after_kickoff: "Only captures after his kickoff (never used as a pregame projection)", no_capture: "No readable capture" };
+  var PROJ_WHY = { no_read: "No projection yet", loading: "Loading", failed: "Projection didn’t load", absent: "No projection",
+    other_week: "No projection", no_row: "No projection for him", no_kickoff: "Kickoff time unknown",
+    bye: "Bye week", after_kickoff: "No projection before kickoff", no_capture: "No projection" };
   function kickoffOf(S, week, club) {
     var cal = S.intel && S.intel.cal, days = cal && cal.state === "ok" && cal.data ? cal.data.days : null, list = days && Array.isArray(days[week]) ? days[week] : null;
     var c = String(club || "").trim().toUpperCase(), hit = [], byeOf = cal && cal.state === "ok" && cal.data ? cal.data.byeOf : null;
@@ -876,7 +871,7 @@
     var loadingRanks = ctx.rank && ctx.rank.state === "loading", ranksOk = ctx.rank && ctx.rank.state === "ok";
     var tr = loadingRanks ? "…" : ranksOk ? f.seasonRank : DASH, gr = loadingRanks ? "…" : ranksOk ? f.gameRank : DASH;
     var nbad = (ctx.bad && ctx.bad[p.id]) || f.bad, why = f.gameWhy;
-    if (nbad) { total = null; ppg = null; tr = DASH; gr = DASH; why = "A recorded score could not be read"; }
+    if (nbad) { total = null; ppg = null; tr = DASH; gr = DASH; why = "A score didn’t load"; }
     else if (f.noPos && f.total != null) { tr = DASH; gr = DASH; why = "Position not confirmed"; }
     return { f: f, total: total, n: n, ppg: ppg, totRank: tr, ppgRank: gr, why: why, nbad: nbad, noPos: f.noPos, model: modelSlots(), proj: projectionSlot(S, p) };
   }
@@ -903,7 +898,7 @@
       '<div class="pf2">' + metric("xFP PPG", '<span class="na">' + esc(g.model.text) + "</span>", null, "pfv") + metric("Over Expectations", '<span class="na">' + esc(g.model.text) + "</span>", null, "pfv") + "</div>" +
       '<div class="pf3"><span class="pfp">' + esc(g.proj.label) + ' <b' + (g.proj.value == null ? ' class="na"' : "") + ">" + esc(g.proj.text) + "</b></span>" +
       '<button class="link pfb" data-act="pfx" data-v="' + esc(p.id) + '" aria-expanded="' + open + '" aria-label="' + (open ? "Hide" : "Show") + " breakdown for " + nm + '">Breakdown ' + (open ? "▾" : "▸") + "</button></div>" +
-      (g.nbad ? '<div class="ex wn">' + plural(g.nbad, "score", "scores") + " could not be read, so his season figures are not shown.</div>" : "") +
+      (g.nbad ? '<div class="ex wn">' + plural(g.nbad, "score", "scores") + " didn’t load, so his season figures aren’t shown.</div>" : "") +
       (lc.retry ? '<div class="ex"><button class="link" data-act="retryperf">Retry</button></div>' : "");
     if (open) h += API.breakdown(S, p.id, ctx);
     return h + "</div>";
@@ -926,7 +921,7 @@
       var cs0 = ctx.completion.state;
       if (cs0 === "loading") return '<div class="card rows" aria-busy="true">' + skeleton(6) + '</div><div class="mu ctr sm">Checking which games are final…</div>';
       if (cs0 === "none") return '<div class="card"><h2>Performance</h2><div class="ex">No week has been completed yet, so there are no scores to show.</div></div>';
-      if (cs0 === "conflict" && ctx.completion.why) return '<div class="card"><h2>Performance</h2><div class="ex wn">The NFL schedule for Week ' + esc(ctx.completion.week) + ' does not account for every club (games are missing from it), so it cannot be treated as a complete week, and no season figure is shown.</div></div>' + failCard("retryperf");
+      if (cs0 === "conflict" && ctx.completion.why) return '<div class="card"><h2>Performance</h2><div class="ex wn">The NFL schedule for Week ' + esc(ctx.completion.week) + ' is missing games, so season figures aren’t shown.</div></div>' + failCard("retryperf");
       return failCard("retryperf"); // no way to say which week is complete: nothing is drawn from the season, nothing is guessed
     }
     if (ctx.read !== "ok") return failCard("retryperf");
@@ -940,7 +935,7 @@
     var warn = !!(hl && hl.warn) || !!lag || vr.state === "unverified" || vr.state === "problems" || ctx.failed;
     out += '<div class="card pfh' + (warn ? " warnc" : "") + '"><b>Through Week ' + W + "</b>" + verifyNote(vr, W) +
       (hl ? '<div class="ex' + (hl.warn ? " wn" : "") + '">' + esc(hl.text) + "</div>" : "") + (lag ? '<div class="ex wn">' + esc(lag) + "</div>" : "") +
-      (ctx.failed ? '<div class="ex wn mt4">Some weeks of scores could not be read. <button class="link" data-act="retryperf">Try again</button></div>' : ctx.loading ? '<div class="ex mt4">Loading the latest weeks…</div>' : "") + "</div>";
+      (ctx.failed ? '<div class="ex wn mt4">Some weeks of scores didn’t load. <button class="link" data-act="retryperf">Try again</button></div>' : ctx.loading ? '<div class="ex mt4">Loading the latest weeks…</div>' : "") + "</div>";
 
     // R8: "Search players" narrows THIS team's list by name (no network, no free agents); the sort and grouping apply to what matches.
     // R9: the position filter sits under the search; other teams are searched only on the owner's explicit "Search other teams".
@@ -995,7 +990,7 @@
     var xp = c.xpos !== "all" && present.some(function (g) { return g[0] === c.xpos; }) ? c.xpos : "all";
     var hits = xp === "all" ? any : any.filter(function (h) { return h.p.pos === xp; }), scope = (xp === "all" ? "" : posWord(xp) + " · ") + "rostered players only";
     var out = '<div class="gh2 xth"><span>Other teams · ' + esc(scope) + '</span><span role="status">' + hits.length + "</span></div>";
-    if (!any.length) return out + '<div class="card"><div class="ex">No rostered player on another team matches either. Free agents are not searched.</div></div>';
+    if (!any.length) return out + '<div class="card"><div class="ex">No players on other teams match. Free agents aren’t searched.</div></div>';
     if (c.xpos !== "all" && xp === "all") out += '<div class="ex" role="status">No ' + esc(posWord(c.xpos)) + " on another team has a name containing “" + esc(pfQuery(S).trim()) + "”, so every position is shown.</div>";
     out += '<div class="chs pfpos xtp" role="group" aria-label="Position, other teams">' + posChips("pfxpos", [["all", "All"]].concat(present), xp) + "</div>";
     out += '<div class="card rows">' + hits.slice(0, XT_MAX).map(function (h) {
@@ -1043,7 +1038,7 @@
   }
   // The one line about team history, or null when it is available. "Not served yet" is not a data problem and says so plainly; any other reason is named,
   // once, here. It never says or implies that a player's own data is missing or wrong.
-  var HIST_WHY = { malformed: "the answer was not in the expected form", past_season: "it is not for this season", context_failed: "it could not be built", no_history: "none is recorded", crosswalk_failed: "player records could not be matched", crosswalk_suspect: "player records did not match cleanly" };
+  var HIST_WHY = { malformed: "it didn’t load", past_season: "it isn’t for this season", context_failed: "it didn’t load", no_history: "none is recorded", crosswalk_failed: "it didn’t load", crosswalk_suspect: "it didn’t load" };
   function histLine(ev) {
     // R11: no history line. Missing or lagging team history does not stop any figure or rank; how eligibility is settled without it is said once in Help.
     return null;
@@ -1063,7 +1058,7 @@
   }
   function gameLog(S, p, opts) {
     var BD = breakdownApi();
-    return BD ? BD.panel(S, p, opts) : '<div class="ex">The breakdown is not available in this build.</div>';
+    return BD ? BD.panel(S, p, opts) : '<div class="ex">Breakdown not available.</div>';
   }
 
   function mixApi(a, b) { for (var key in b) if (Object.prototype.hasOwnProperty.call(b, key) && !Object.prototype.hasOwnProperty.call(a, key)) a[key] = b[key]; return a; }

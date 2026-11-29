@@ -55,9 +55,9 @@ test("exact match only: another id, type or any change to the contract text neve
   [[Number(r.player_id), r.contract_match.type, r.contract_match.special], [r.player_id, null, r.contract_match.special], [r.player_id, r.contract_match.type, [r.contract_match.special]], ["__proto__", "x", "y"], ["constructor", "x", "y"]].forEach((a) => t.equal(RX.lookup.apply(null, a), null, JSON.stringify(a).slice(0, 40)));
 });
 
-test("a changed contract falls back to the app's own rule (restructure-bound: 'extending team not verified'); a team that is not one of today's teams is never named", () => {
+test("a changed contract falls back to the app's own rule (restructure-bound: 'team unknown'); a team that is not one of today's teams is never named", () => {
   const p = playerById("15751"), changed = { ...p, special: p.special.replace("GTD: 71.3K", "GTD: 71.4K") };
-  const e = C.extension(changed, 2026, TEAMS); t.equal(e.reviewed, false); t.equal(C.extensionLine(e), "Extended · 2026 · extending team not verified");
+  const e = C.extension(changed, 2026, TEAMS); t.equal(e.reviewed, false); t.equal(C.extensionLine(e), "Extended · 2026 · team unknown");
   const noTeam = C.extension(p, 2026, TEAMS.filter((x) => x.id !== "0009")); t.equal(noTeam.reviewed, false, "the reviewed team is not in the read: the row is not applied");
   // a season that disagrees with the year the terms bind is not applied (guard): read as season 2027, Hurts's terms bind 2027, not the row's 2026
   const e27 = C.extension(playerById("14783"), 2027, TEAMS); t.equal(e27.year, 2027); t.equal(e27.reviewed, false);

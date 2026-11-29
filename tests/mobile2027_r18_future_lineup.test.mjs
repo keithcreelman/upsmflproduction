@@ -74,7 +74,7 @@ test("submit.js: a future week is sent with intent \"future\", confirmed only fr
   t.equal(r.state, "confirmed"); t.equal(r.title, "Week 13 lineup set"); t.equal(r.text, "Confirmed on MFL · week 13.");
   const B2 = browser((url, o) => o.method === "POST" ? { status: 200, body: { ok: true, week_used: "12" } } : { status: 200, body: weeklyOf(12, "0003", ["16148"]) });
   const r2 = await B2.api.lineup(CFGT, "0003", 13, ["16148"], { future: true });
-  t.equal(r2.state, "different"); t.match(r2.text, /You set Week 13, but the worker reports writing week 12/); t.equal(r2.starters, null);
+  t.equal(r2.state, "different"); t.match(r2.text, /You set Week 13, but Week 12 was saved\. Check that week on MFL\./); t.equal(r2.starters, null);
   t.equal(B2.calls.filter((c) => c.url.includes("weeklyResults")).length, 0, "nothing read back as if it were Week 13");
   const B3 = browser((url, o) => o.method === "POST" ? { status: 400, body: { ok: false, error: "Week 13 is not a future week (the current week is 13). Nothing was sent to MFL." } } : { status: 404, body: {} });
   const r3 = await B3.api.lineup(CFGT, "0003", 13, ["16148"], { future: true });
@@ -113,7 +113,7 @@ test("a future week (Keith 2026-11-28: \"I don't like auto copy. That should be 
   S.intel.wk[nx] = { state: "ok", data: { weeklyResults: { week: String(nx), matchup: [] } }, at: Date.now() };
   S.intel.mu[nx] = JSON.parse(JSON.stringify(S.intel.mu[cur]));
   let h = screen(V.app(S)), tx = text(h);
-  t.match(tx, new RegExp("Week " + nx + " · ahead · MFL holds no Week " + nx + " lineup yet\\. Byes and opponents are Week " + nx + "’s; injuries are today’s\\."));
+  t.match(tx, new RegExp("Week " + nx + " · ahead · No Week " + nx + " lineup on MFL yet\\. Injuries are as of today\\."));
   const D = PL.draftOf(S, tm); t.equal(D.from, "none"); t.deepEqual(D.draft, {}, "empty by default: no auto copy");
   t.doesNotMatch(h, /data-act="submit"/, "nothing to send yet");
   t.match(h, new RegExp('<button class="btn blk" data-act="plancopy">Copy Week ' + cur + " lineup</button>"), "copying is an option");
@@ -137,7 +137,7 @@ test("a future week (Keith 2026-11-28: \"I don't like auto copy. That should be 
   const someone = String(tm.lineup.ids[1] || tm.lineup.ids[0]);
   S.intel.wk[nx] = { state: "ok", data: weeklyOf(nx, tm.id, [someone]), at: Date.now() };
   h = screen(V.app(S));
-  t.match(text(h), new RegExp("Week " + nx + " · ahead · MFL’s Week " + nx + " lineup\\."));
+  t.match(text(h), new RegExp("Week " + nx + " · ahead · Your Week " + nx + " lineup on MFL\\."));
   t.deepEqual(Object.values(PL.draftOf(S, tm).draft), [someone]);
   t.doesNotMatch(h, /data-act="plancopy"|data-act="submit"/, "MFL's own lineup: no copy offered, nothing to send until a change");
   // another team, or signed out

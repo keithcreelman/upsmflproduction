@@ -49,7 +49,7 @@
   // them stick to its top (.tabs.stk), and the marker above it stays one line.
   // `help` (Standings): the heading's ⓘ opens that screen's Help, which links on to About
   function header(title, asof, help) {
-    return '<div class="hdw"><div class="hd"><h1>' + esc(title) + "</h1>" + (help ? '<button class="ib" data-act="help" aria-label="Help: what these mean, and About this preview">ⓘ</button>' : '<button class="ib" data-act="about" aria-label="About this preview and display settings">ⓘ</button>') + "</div>" + (asof ? '<div class="asof">' + asof + "</div>" : "") + "</div>";
+    return '<div class="hdw"><div class="hd"><h1>' + esc(title) + "</h1>" + (help ? '<button class="ib" data-act="help" aria-label="Help">ⓘ</button>' : '<button class="ib" data-act="about" aria-label="About and display settings">ⓘ</button>') + "</div>" + (asof ? '<div class="asof">' + asof + "</div>" : "") + "</div>";
   }
 
   function asOfLine(S) {
@@ -89,7 +89,7 @@
     return '<button class="wsel' + (past ? " past" : "") + '" data-act="weeks" aria-label="Week ' + wi.sel + (past ? ", past" : ahead ? ", ahead" : ", current") + '. Change week"><span class="r1"><span class="w1">Week ' + wi.sel +
       '</span><span class="w2">' + (past ? "past" : ahead ? "ahead" : "current") + '</span><span class="go" aria-hidden="true">▾</span></span>' +
       // R6: the current week carries no "As MFL has it" provenance chip; a past week keeps its "Played" label (it changes what is drawn)
-      (past ? '<span class="r2">' + chip("", "Played · as MFL recorded it") + "</span>" : "") + "</button>";
+      (past ? '<span class="r2">' + chip("", "Played") + "</span>" : "") + "</button>";
   }
   // The week sheet (Keith 2026-11-28: "Show current week as an option, prior weeks as a dropdown then future weeks. Not one list"): the current week,
   // then the played weeks folded away (open while one of them is on screen), then the later weeks (set ahead, when the worker checks a future week).
@@ -107,7 +107,7 @@
     if (later.length) h += '<div class="lps wklater">Later weeks</div>' + (S.futureOk ? later.map(function (c) { return opt(c, "Set your lineup ahead", false); }).join("") : '<div class="ex">Not available in this preview.</div>');
     if (!wi.cur) h = ch.map(function (c) { return opt(c, "Unavailable", true); }).join("");
     return '<div class="layer"><div class="scrim" data-act="close"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="Choose a week" tabindex="-1"><div class="grab"></div><div class="top"><h3>Choose a week</h3><button class="btn" data-act="close">Close</button></div>' +
-      '<div class="ex">A played week shows its lineup and scores as MFL recorded them. ' + (S.futureOk ? "A later week is where you set your lineup ahead." : "") + "</div>" + h + "</div></div>";
+      '<div class="ex">Past weeks show that week’s lineup and scores.' + (S.futureOk ? " Later weeks let you set your lineup ahead." : "") + "</div>" + h + "</div></div>";
   }
 
   // ---------- rows ----------
@@ -199,10 +199,10 @@
   }
   // A starter MFL names who is not in this roster read: no name, position, slot, bye or injury is claimed for him, and no lineup warning is drawn.
   function unresolvedRow(id) {
-    return '<div class="rx"><div class="in"><b>Not in this roster read</b><small>Player ID ' + esc(id) + ' · MFL lists him as a starter</small><div class="fl">' + chip("wn", "Can’t check") + "</div></div></div>";
+    return '<div class="rx"><div class="in"><b>Not on this roster</b><small>MFL lists him as a starter</small><div class="fl">' + chip("wn", "Can’t check") + "</div></div></div>";
   }
   function unresolvedNote(n) {
-    return n ? '<div class="ex wn mt4">' + n + (n === 1 ? " starter couldn’t be matched" : " starters couldn’t be matched") + " to this roster read, so checks that need " + (n === 1 ? "him" : "them") + " are skipped. Everyone else is still checked.</div>" : "";
+    return n ? '<div class="ex wn mt4">' + n + (n === 1 ? " starter isn’t" : " starters aren’t") + " on this roster, so " + (n === 1 ? "he isn’t" : "they aren’t") + " checked.</div>" : "";
   }
 
   // R6: Bench, Injured reserve and Taxi squad are one card each ("bench", "ir", "taxi"), open by default so the full list shows; the heading
@@ -344,7 +344,7 @@
       // the recorded starters, in the recorded order, with the recorded count: no slots, no empty slots, no filled-slot count (MAT-2)
       return '<div class="grp"><span>Recorded starters · Week ' + wk + " · " + lineup.count + (lim ? " of " + lim : "") + '</span></div><div class="card rows">' +
         (lineup.starters.length ? lineup.starters.map(function (p, i) { return row(p, S, { ord: i + 1, wk: wk, past: true }); }).join("") : '<div class="rx"><div class="in"><b>No starters recorded</b></div></div>') + "</div>" +
-        '<div class="ex pad">Listed in the order MFL recorded them. Slots and positions are not shown for a past week: no read gives a player’s slot or position in that week.</div>';
+        '<div class="ex pad">Past weeks show starters only, not slots.</div>';
     }
     var held = !!(lineup.unresolved && lineup.unresolved.length); // an empty slot cannot be named while unmatched starters may fill it
     var unsub = !!(plan && plan.unsubmitted) || noSubmission(lineup);
@@ -523,12 +523,12 @@
   // R10 (decision 7): each recent week labeled, "W8 3.0 · W9 — · W10 −1.5": zero and negative scores as numbers, "—" only for no score entry.
   function pointsText(o, cut) {
     if (o.points.length) return "Recent: " + o.points.map(function (x) { return "W" + x.week + " " + x.text; }).join(" · ");
-    return cut && cut.state === "loading" ? "Recent points: checking which weeks are settled…" : "Recent points not available";
+    return cut && cut.state === "loading" ? "Loading recent points…" : "Recent points not available";
   }
   // One line above the taxi list: taxi players are never counted in coverage, and what the recent weeks are.
   function pointsKey(tx) {
     var w = tx.weeks || [];
-    return '<div class="ex cvo">Not counted in coverage.' + (w.length ? " Recent: the last three settled weeks, as on Performance (through W" + w[w.length - 1] + "). — = no MFL score entry." : "") + "</div>";
+    return '<div class="ex cvo">Not counted in coverage.' + (w.length ? " Recent: last 3 weeks, through W" + w[w.length - 1] + ". — = no score." : "") + "</div>";
   }
   // A taxi or IR option: who he is, the verified facts, and the obstacles that are his alone (chips beside him). No control changes anything.
   function optionRow(p, facts, obstacles, pointsLine) {
@@ -554,12 +554,12 @@
   function irBlock(S, cv, cur) {
     var ir = cv.ir;
     if (!ir.options.length) {
-      var why = cv.week !== cur ? "The NFL injury report covers Week " + cur + " only." : !ir.checked ? "Injury status isn’t available right now." : "No IR player who fits has return evidence this week.";
+      var why = cv.week !== cur ? "The NFL injury report covers Week " + cur + " only." : !ir.checked ? "Injury status isn’t available right now." : "No IR player who fits is listed to return this week.";
       return '<div class="lsh cvt"><span class="t"><b>Possible IR returns · none</b><small>' + esc(why) + "</small></span></div>";
     }
     var tg = optionToggle(S, "bwir" + cv.week, "Possible IR returns · " + ir.options.length);
     if (!tg.open) return tg.html;
-    return tg.html + teamObstacleLines(ir.team) + '<div class="ex cvo">Possible, not confirmed: the evidence is this week’s NFL report.</div>' + ir.options.map(function (o) {
+    return tg.html + teamObstacleLines(ir.team) + '<div class="ex cvo">Possible, based on this week’s NFL report.</div>' + ir.options.map(function (o) {
       return optionRow(o.player, R.irBadge() + " " + esc(o.evidence), o.obstacles, pointsText(o, cv.taxi && cv.taxi.cut));
     }).join("");
   }
@@ -622,14 +622,14 @@
 
   // Contracts and Byes are always "as of now" (R2b, P2): a plain line instead of the week bar, so a past week is never shown over today's data.
   function nowLine(wi) {
-    return sumCard("<b>As of now" + (wi.cur ? " · Week " + wi.cur : "") + "</b> · This view always shows today’s roster, injuries and lineup.");
+    return sumCard("<b>As of now" + (wi.cur ? " · Week " + wi.cur : "") + "</b> · Today’s roster, injuries and lineup.");
   }
 
   // Roster data that does not hold together is said so, once, in place of everything that would be judged from it (starters, bench, contracts,
   // performance, warnings). Nothing is guessed in its place.
   function dataUnavailableCard(S, t, coh) {
     return '<div class="card warnc" role="alert"><h2>Roster and lineup data don’t match</h2><div class="ex">MFL’s Week ' + esc(S.model.week) + " lineup lists " + coh.total + " starters, but " + coh.unresolved +
-      " of them are not on this team’s roster in the data that loaded (the roster has " + coh.active + " active player" + (coh.active === 1 ? "" : "s") + "). The roster read may be incomplete, so starters, bench, contracts, scores and lineup warnings are not shown for this team. Nothing is guessed.</div>" +
+      " of them aren’t on this team’s roster (it has " + coh.active + " active player" + (coh.active === 1 ? "" : "s") + "), so this team’s lineup, contracts and scores aren’t shown. Try again shortly.</div>" +
       '<button class="btn blk" data-act="retry">Reload the data</button></div>';
   }
   function rosterBody(S) {
@@ -645,11 +645,11 @@
 
     // A past week (Lineup and Performance only): only what MFL recorded for that week.
     if (weekAware && sel.past) {
-      out += sumCard("<b>Week " + sel.sel + " · played</b> · Lineup and scores are from that week. NFL opponents and bye weeks are Unavailable for a past week: no read says which NFL team a player was with then, and his team today could be the wrong one. Injury status, rosters and contracts are as of now, so none of them is drawn here.<div><button class=\"link\" data-act=\"pickweek\" data-v=\"" + sel.cur + "\">Go to Week " + sel.cur + " (current)</button></div>");
+      out += sumCard("<b>Week " + sel.sel + " · played</b> · That week’s lineup and scores. Opponents, byes and injuries aren’t shown for past weeks.<div><button class=\"link\" data-act=\"pickweek\" data-v=\"" + sel.cur + "\">Go to Week " + sel.cur + " (current)</button></div>");
       var pl = R.lineupFor(S, t, sel.sel);
       if (pl.state === "loading") return out + '<div class="card rows" aria-busy="true">' + skeletonRows(6) + '</div><div class="mu ctr sm">Loading Week ' + sel.sel + "…</div>";
-      if (pl.state !== "ok") return out + '<div class="card warnc"><h2>Week ' + sel.sel + '</h2><div class="ex">' + (pl.state === "missing" ? "MFL has no lineup recorded for this team in that week." : "That week’s lineup could not be read" + (pl.error ? " (" + esc(pl.error) + ")" : "") + ". Nothing is guessed in its place.") + '</div><button class="btn blk" data-act="pickweek" data-v="' + sel.sel + '">Try again</button></div>';
-      return out + lineupBlock(S, t, sel, pl, true) + '<div class="ex pad">Bench, injured reserve and taxi are not shown for past weeks: rosters change, and a roster drawn here would be today’s, not that week’s.</div>';
+      if (pl.state !== "ok") return out + '<div class="card warnc"><h2>Week ' + sel.sel + '</h2><div class="ex">' + (pl.state === "missing" ? "No lineup on MFL for this team that week." : "Couldn’t load that week’s lineup.") + '</div><button class="btn blk" data-act="pickweek" data-v="' + sel.sel + '">Try again</button></div>';
+      return out + lineupBlock(S, t, sel, pl, true) + '<div class="ex pad">Bench, IR and taxi aren’t shown for past weeks.</div>';
     }
 
     // A future week (Keith 2026-11-28 ruling "A": "important to SET your lineup for future weeks"). Only with a worker that checks a future week
@@ -673,7 +673,7 @@
       if (S.view === "byes") return out + byesBody(S, t, wi, lineup);
       out += lineupBlock(S, t, wi, shown, false, planOn ? { changed: D.changed, unsubmitted: unsub } : null);
     } else {
-      out += '<div class="card warnc"><h2>Lineup not available</h2><div class="ex">MFL’s submitted lineup could not be read, so no starters are shown. Every active player is under Bench. This is not an empty lineup.</div></div>';
+      out += '<div class="card warnc"><h2>Lineup not available</h2><div class="ex">Couldn’t load this team’s lineup from MFL, so everyone shows under Bench. The lineup isn’t empty.</div></div>';
       if (S.view === "byes") return out + byesBody(S, t, wi, null);
     }
     // R6: Bench, Injured reserve and Taxi squad, one compact card each; the bench grouped by position inside its card
@@ -695,7 +695,7 @@
     var D = PL.draftOf(S, t);
     if (!D.ok) return /^Loading/.test(D.why) ? '<div class="card rows" aria-busy="true">' + skeletonRows(6) + '</div><div class="mu ctr sm">' + esc(D.why) + "…</div>" : '<div class="card warnc"><div class="ex">Week ' + fw + " can’t be set: " + esc(D.why) + ".</div></div>";
     var shown = PL.lineupOf(S, t, D.draft), out = "";
-    out += sumCard("<b>Week " + fw + " · ahead</b> · " + (D.from === "mfl" ? "MFL’s Week " + fw + " lineup." : "MFL holds no Week " + fw + " lineup yet.") + " Byes and opponents are Week " + fw + "’s; injuries are today’s.");
+    out += sumCard("<b>Week " + fw + " · ahead</b> · " + (D.from === "mfl" ? "Your Week " + fw + " lineup on MFL." : "No Week " + fw + " lineup on MFL yet.") + " Injuries are as of today.");
     out += planBar(S, t, D) + lineupWarn(S, wiF, shown, false) + lineupBlock(S, t, wiF, shown, false, { changed: D.changed, unsubmitted: false });
     var groups = PL.benchOf(t, D.draft, F.POS_ORDER), benchN = groups.reduce(function (n, g) { return n + g.players.length; }, 0);
     out += section(S, "bench", "Bench", String(benchN), groups, [], function (p) { return { planFor: p.status === "active", wk: fw }; });
@@ -716,7 +716,7 @@
       return '<button role="tab" data-act="sub" data-v="' + o[0] + '" aria-selected="' + (S.sub === o[0]) + '">' + esc(o[1]) + "</button>";
     }).join("") + "</div>";
     if (S.load.core === "loading") body = '<div class="card rows" aria-busy="true">' + skeletonRows(7) + '</div><div class="mu ctr sm">Loading the league…</div>';
-    else if (S.load.core === "error" || !S.model) body = '<div class="card hl"><h2>Roster</h2><div class="big2"><b>Couldn’t read the league data. Try again.</b></div><div class="ex">' + esc(S.load.error || "") + '</div><button class="btn pri blk" data-act="retry">Try again</button></div>';
+    else if (S.load.core === "error" || !S.model) body = '<div class="card hl"><h2>Roster</h2><div class="big2"><b>Couldn’t load the league. Try again.</b></div><button class="btn pri blk" data-act="retry">Try again</button></div>';
     else if ((S.sub === "contracts" || S.sub === "performance") && !R.lineupCoherence(S, team(S)).ok) body = teamPicker(team(S)) + countsLine(team(S), S.model.limits) + dataUnavailableCard(S, team(S), R.lineupCoherence(S, team(S)));
     // Contracts (Keith 2026-11-29 "let's have contracts up with actions. We don't need a separate bucket."): live targets put each player's open actions on his row
     else if (S.sub === "contracts") { var cxa = S.cxUi && S.cx ? S.cxUi.teamActions(S, team(S)) : null; body = teamPicker(team(S)) + countsLine(team(S), S.model.limits) + (cxa ? cxa.head : "") + TV.contractsBody(S, cxa ? cxa.byId : null); }
@@ -787,7 +787,7 @@
       // R8: the one primary amount is the cut charge (the Worker's, under its own rule); there is no Remaining guarantee tile
       cutCell = g.kind === "amount" ? "<b>" + esc(g.text) + "</b>" : g.kind === "review" ? '<b class="wn">Under review</b>' : '<b class="wn">Not available</b>';
     }
-    var blank = p.salaryUnresolved ? '<div class="ex wn mt4">MFL has no salary recorded for this player, so none is shown.</div>' : "";
+    var blank = p.salaryUnresolved ? '<div class="ex wn mt4">No salary on MFL for this player.</div>' : "";
     out += blank + '<div class="k2"><div>' + salary + "<small>Salary " + season + "</small></div><div><b>" + esc(left) + "</b><small>Years left</small></div><div>" + cutCell + "<small>If cut now" + (g.tag ? " · " + esc(g.tag) : "") + "</small></div><div>" + earnedCell + "<small>Earned to date</small></div></div>";
     if (ok && wk != null) out += '<div class="ex mt4">Earned counts through Week ' + wk + ".</div>";
     if (pstate === "error") out += TV.failCard("retrypen");
@@ -803,7 +803,7 @@
       out += '<div class="ex wn mt6"><b>Beyond ' + (season + 2) + ":</b> " + sched.rows.slice(3).map(function (r) { return r.year + " " + (r.amount == null ? "not recorded" : money(r.amount)); }).join(", ") + "</div>";
     }
     if (sched.option) out += '<div class="ex mt6"><b>Option ' + sched.option.year + ":</b> " + money(sched.option.amount) + ". An unexercised rookie option, not an obligation.</div>";
-    if (sched.notes.indexOf("current_year_token_differs") >= 0) out += '<div class="ex wn mt6">The recorded year amount differs from this season’s salary. The salary on the roster is shown.</div>';
+    if (sched.notes.indexOf("current_year_token_differs") >= 0) out += '<div class="ex wn mt6">This year’s amount in the contract differs from his roster salary. The roster salary is shown.</div>';
 
     // rules and totals
     // R8: the contract's facts in owner words (Term, Contract Type, Contract Source, Later changes, Salary structure; shared with Team › Contracts), then
@@ -821,7 +821,7 @@
     out += tog(S, "earned", "How earned is counted");
     if (S.flags && S.flags.earned) {
       var eb;
-      if (!ok || !row) eb = "Not available until the UPS cap calculation loads.";
+      if (!ok || !row) eb = "Not available yet.";
       else if (e.kind === "amount") eb = "<b>" + money(e.amount) + "</b> = " + money(row.prior_earned) + " from played years + " + money(row.current_year_earned) + " this season (" + (row.acquisition_week ? "picked up Week " + esc(row.acquisition_week) + ", " : "") + esc(row.eligible_weeks) + " eligible weeks).";
       else if (e.kind === "rule") eb = "<b>Full-year rule.</b> A contract paying the minimum every year has no weekly earned amount.";
       else if (e.kind === "na") eb = "<b>Not applicable.</b> A one-year waiver pickup of $4K or less has no earned amount.";
@@ -833,13 +833,13 @@
     if (S.flags && S.flags.cut) {
       // R8: the amount and the rule in one sentence (no arithmetic); the guarantee and what is earned of it only under the guarantee rule
       var cb;
-      if (!ok) cb = "<b>Not available</b> until the UPS cap calculation loads.";
+      if (!ok) cb = "<b>Not available yet.</b>";
       else cb = '<div class="kv"><b>Cut charge</b><span>' + TV.cutWords(g) + "</span>" + TV.guaranteeFacts(S, g) + "</div>";
-      out += '<div class="xb">' + cb + '<div class="ex mt6">A read-only figure from the UPS cap calculation. Nothing can be cut from here.</div></div>';
+      out += '<div class="xb">' + cb + '</div>';
     }
     // (the raw contract text is not shown on any owner screen: its diagnostic destination is deferred, #1496 D6)
 
-    out += '<div class="sec2">Where these numbers come from</div><div class="ex">Salary, years and the year-by-year amounts: the contract recorded on MFL, as the Front Office reads it (' + esc(F.etStamp(S.model.asOf) || "just now") + "). Earned, guarantee and the cost of a cut: the UPS cap calculation" + (ok && S.penalty.meta && S.penalty.meta.calculatedAt ? " at " + esc(F.etStamp(S.penalty.meta.calculatedAt) || S.penalty.meta.calculatedAt) : "") + ". Closed actions and their deadlines are not in Preview 0.</div>";
+    out += '<div class="sec2">Where these numbers come from</div><div class="ex">Contract: MFL, as of ' + esc(F.etStamp(S.model.asOf) || "just now") + ". Earned, guarantee and cut cost: UPS cap rules" + (ok && S.penalty.meta && S.penalty.meta.calculatedAt ? ", as of " + esc(F.etStamp(S.penalty.meta.calculatedAt) || S.penalty.meta.calculatedAt) : "") + ".</div>";
     return out;
   }
 
@@ -1021,7 +1021,15 @@
   ];
   function knownIssuesCard() { return '<div class="card" id="known-issues"><h2>Known issues in this test build</h2><ul class="pl">' + KNOWN_ISSUES.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul></div>"; }
 
+  // Keith 2026-11-29 ("unnecessary verbiage"): on the live targets About is just the data time, Reload and Display; the preview's build notes stay on Preview 0
+  function aboutLive(S) {
+    return '<div class="layer"><div class="scrim" data-act="close"></div><div class="sheet full" role="dialog" aria-modal="true" aria-label="About" tabindex="-1"><div class="grab"></div><div class="top"><h3>About</h3><button class="btn" data-act="close">Close</button></div>' +
+      '<div class="card"><h2>Data</h2><div class="ex">As of ' + esc(S.model ? F.etStamp(S.model.asOf) || "just now" : "just now") + '.</div><button class="btn blk" data-act="retry">Reload</button></div>' +
+      '<div class="card"><h2>Display</h2>' + chipRow("skin", [["system", "Match my phone"], ["light", "Light"], ["dark", "Dark"], ["hc", "High contrast"]], S.skin, "Skin") + chipRow("vib", [["1", "Vibrant"], ["0", "Plain"]], S.vib, "Position colors") + "</div>" +
+      '<div class="ex">Build ' + esc(S.build || "") + "</div></div></div>";
+  }
   function aboutSheet(S) {
+    if (S.submitMode && !sampleOn(S)) return aboutLive(S);
     var log = S.requestLog || [], sum = S.requestSummary || { requests: 0, ok: 0, failed: 0, refused: 0, nonGet: 0 };
     var rows = log.map(function (e) {
       var what = e.path + (e.type ? " · " + e.type : "");
@@ -1046,7 +1054,7 @@
   // R8: in recorded mode the marker is one short line, "Test · Recorded data", with the "Known issues" button; the two capture times are in About.
   function envBar(S) {
     var on = sampleOn(S), rec = !on && !!S.recorded;
-    var txt = !on && S.submitMode ? (S.beta ? "BETA · your real league · moves are real" : "Test league · real MFL moves") : SM.envText(on, rec);   // the Test target writes to league 25625; the Beta target to the real league
+    var txt = !on && S.submitMode ? (S.beta ? "BETA · real league · moves are real" : "Test league · moves are real") : SM.envText(on, rec);   // the Test target writes to league 25625; the Beta target to the real league
     return '<div class="envbar' + (on ? " sample" : rec ? " rec" : "") + '"><span>' + esc(txt) + "</span>" + (rec ? ' <button class="link" data-act="about">Known issues</button>' : "") + "</div>";
   }
   function sampleScreen() {

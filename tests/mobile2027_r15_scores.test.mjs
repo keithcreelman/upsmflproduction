@@ -340,7 +340,7 @@ test("NFL scores (Keith 2026-11-28, from ESPN's sheet): the week's NFL games, li
   t.match(tx, /NFL scores · Week \d+ Close Live Bills 14 Chiefs 10 Live · 20 min left Still to play Steelers Browns 1 starter of yours Final Seahawks 20 49ers 27 Final 2 starters of yours/, "live, then to come, then final; away team first; your starters per game (Judkins CLE; Purdy SF and Shaheed SEA)");
   t.match(sh, /<div class="nflt won"><span class="in"><b>49ers<\/b>/, "the winner of a final in bold");
   t.doesNotMatch(tx, /Total|ML:|Fox|CBS/, "no total, moneyline or network: MFL sends none");
-  t.match(tx, /Scores: MFL \(ESPN’s scoreboard couldn’t be read, so there is no TV or odds\)\./, "a Worker without the ESPN read: MFL's schedule, said so");
+  t.match(tx, /Scores: MFL\. TV and odds aren’t available right now\./, "a Worker without the ESPN read: MFL's schedule, said so");
   await a.click({ "data-act": "scnflclose" }); t.doesNotMatch(a.html(), /aria-label="NFL scores"/);
   const SC = await import(pathToFileURL(path.join(SRC, "lib/scores.js")).href).then((m) => m.default || m);
   const rec = SC.nflRecords({ intel: { cal: { state: "ok", data: { days: { 1: [{ secs: "0", teams: [{ id: "MIN", score: "24" }, { id: "ATL", score: "10" }] }, { secs: "1800", teams: [{ id: "NOS", score: "7" }, { id: "CIN", score: "3" }] }], 2: [{ secs: "0", teams: [{ id: "ATL", score: "17" }, { id: "MIN", score: "17" }] }] } } } } });
@@ -392,7 +392,7 @@ test("Game stats (Keith 2026-11-28: \"Can u add stats to the nfl scores\"): the 
   t.match(sh, /data-act="card" data-pid="15698" data-x="1">B\. Purdy<\/button>/, "a rostered player's name opens the shared profile");
   t.match(tx, /Defense TOT SOLO SACKS PD Pts D\. Guy \S* ?7 5 1 1 3\.0 Kicking FG LONG XP PTS Pts K\. Leg 2\/3 51 1\/1 7 —/, "UPS's defense and kicking (Keith 11-29), with UPS points");
   t.doesNotMatch(tx, /QBR|RTG|AVG/, "no columns that would scroll sideways");
-  t.match(tx, /Stats: ESPN\. Pts: UPS points from MFL’s scoring \(— = no MFL score yet\)\. The team after a name is the UPS team that has him\. How UPS scores/);
+  t.match(tx, /Stats: ESPN\. Pts: UPS points from MFL’s scoring \(— = not scored yet\)\. The team after a name is the UPS team that has him\. How UPS scores/);
   await a.click({ "data-act": "scnfl" }); await tick(20);
   t.match(a.html(), /aria-label="NFL scores"/, "back to NFL scores");
   t.equal(a.W.posts.length, 0);
@@ -450,7 +450,7 @@ test("Player news and depth charts (Keith 2026-11-29, \"Player card + Market\"):
   t.match(hot, /Hot right now Most news Brock Purdy QB · SF Yours 3 updates 49ers QB Brock Purdy is out Sunday\. 1h ago · Ian Rapoport on Bluesky · names him Most added or dropped on MFL Mason Rudolph QB · PIT FA ▲ 27% adding Free agent signs 5h ago · ESPN Rashid Shaheed WR · SEA Yours ▼ 24% dropping No news on him in the last 7 days\. Brandon Aiyuk WR · WAS FA ▲ 15% adding/, "two groups: the most-covered players, then MFL's biggest movers (so heavy news never crowds the movers out)");
   t.doesNotMatch(hot, /DEF ·/, "no team defenses: UPS starts none");
   t.match(hot, /Shaheed WR · SEA Yours ▼ 24% dropping No news on him in the last 7 days\./, "a heavily dropped player of yours, even with no news");
-  t.match(hot, /Most news: 3\+ updates\. Added or dropped: 10%\+ of MFL’s leagues this week/);
+  t.match(hot, /Most news: 3\+ updates\. Added or dropped: 10%\+ of MFL leagues this week\./);
   t.equal((a.html().match(/class="rnc"/g) || []).length, 2, "Purdy's three updates are ONE card; the free agent's is the other");
   t.match(tx, /League headlines · 1/, "a story naming no player is folded at the bottom");
   t.doesNotMatch(tx, /League story/, "folded until opened");
@@ -504,7 +504,8 @@ t.match(tx, /By position By team QB RB WR TE K P DL LB DB Team Starter Behind hi
   t.match(a.html(), /data-act="ptab" data-v="news" aria-selected="false">News<\/button>/, "News where Preview 0 has its Schedule placeholder");
   await a.click({ "data-act": "ptab", "data-v": "news" }); await tick(40);
   const card = text(a.html().split('class="pbody"')[1] || "");
-  t.match(card, /Depth chart QB 1st of 2 SF offense B\. Purdy You M\. Jones Q News 49ers QB Brock Purdy is out Sunday\. 1h ago · Ian Rapoport on Bluesky · names him Purdy limited at practice 3h ago · ESPN Injury update: Brock Purdy 4h ago · 49ers\.com · names him More news on MFL ↗ MFL carries RotoWire’s updates, which aren’t ours to show here\./, "his spot and the others at it; ONE news list, newest first, name matches labeled; his MFL page");
+  t.match(card, /Depth chart QB 1st of 2 SF offense B\. Purdy You M\. Jones Q News 49ers QB Brock Purdy is out Sunday\. 1h ago · Ian Rapoport on Bluesky · names him Purdy limited at practice 3h ago · ESPN Injury update: Brock Purdy 4h ago · 49ers\.com · names him More news on MFL ↗/, "his spot and the others at it; ONE news list, newest first, name matches labeled; his MFL page");
+  t.doesNotMatch(card, /RotoWire/, "Keith 2026-11-29: no system wording on screen; the licensing note under the MFL link is gone");
   t.doesNotMatch(card, /Free agent signs/, "only news that tags him");
   t.match(a.html(), /href="https:\/\/www48\.myfantasyleague\.com\/\d{4}\/player\?L=\d+&amp;P=15698"/);
   t.equal(a.W.posts.length, 0);
@@ -526,7 +527,7 @@ test("News: a story about two players counts for both (Keith 11-29: ESPN tagged 
 
 test("Beta target (Keith 11-29, read/write on the real league): the production worker's missing routes are never asked for; their screens stay off; writes carry no Idempotency-Key header", async () => {
   const a = await boot2({ beta: true }); await tick(40);
-  t.match(text(a.html()), /BETA · your real league · moves are real/, "the bar says this is the real league");
+  t.match(text(a.html()), /BETA · real league · moves are real/, "the bar says this is the real league");
   await a.click({ "data-act": "nav", "data-v": "league" }); await tick(60);
   t.match(a.html(), /<div class="scbtns"><button class="btn" data-act="scnfl">NFL scores<\/button><\/div>/, "no Scoring settings (its route isn't on production yet)");
   await a.click({ "data-act": "scnfl" }); await tick(40);
@@ -585,7 +586,7 @@ test("Tap a score: MFL's stat lines behind it, grouped as the current app shows 
   await a.click({ "data-act": "scbd", "data-pid": "15698" }); await tick(30);
   t.deepEqual(a.W.detail, ["15698|" + FX.current_lineup_week.week + "|25625"], "one read: this player, this week, the test league");
   const tx = text(a.html());
-  t.match(tx, /Brock Purdy · 20\.5 QB · SF · Week \d+ · Final SFO 27, SEA 20 300 Passing Yards \+12\.0 Bonus 300\+ Passing Yards \+3\.0 2 Passing TD \(1-49 yd\) \+8\.0 1 Interceptions Thrown -2\.5 Total 20\.5 vs proj 18\.0 · \+2\.5 above expectation MFL Detailed Results/);
+  t.match(tx, /Brock Purdy · 20\.5 QB · SF · Week \d+ · Final SFO 27, SEA 20 300 Passing Yards \+12\.0 Bonus 300\+ Passing Yards \+3\.0 2 Passing TD \(1-49 yd\) \+8\.0 1 Interceptions Thrown -2\.5 Total 20\.5 vs proj 18\.0 · \+2\.5 above expectation Stat lines/);
   t.doesNotMatch(tx, /Rushing Yards/, "zero-point lines dropped");
   await a.click({ "data-act": "scbdclose" }); await a.click({ "data-act": "scbd", "data-pid": "15698" }); await tick(20); t.equal(a.W.detail.length, 1, "a finished game's lines are read once");
   await a.click({ "data-act": "scprof", "data-pid": "15698" }); await tick(20); t.match(a.html(), /aria-label="Player profile: Brock Purdy"/, "Player profile opens the shared profile");
@@ -644,7 +645,7 @@ test("Contracts: an unreadable calendar shows Try again and no chips; a player's
   const a = await boot2({ cx: true, cal: CX_CAL, tx: CX_TX });
   a.W.calFail = true;
   await a.click({ "data-act": "nav", "data-v": "team" }); await a.click({ "data-act": "sub", "data-v": "contracts" }); await tick(40);
-  t.match(text(a.html()), /Couldn’t check contract actions\. Couldn’t read the contract calendar\. Try again/);
+  t.match(text(a.html()), /Couldn’t check contract actions\. Try again/); t.doesNotMatch(text(a.html()), /Couldn’t read the contract calendar/);
   t.doesNotMatch(a.html(), /class="cxa/);
   t.match(text(a.html()), /Roster status/, "the contracts still show");
   a.W.calFail = false;
@@ -701,7 +702,7 @@ test("Extend R17b: the owner's own final-year player, the worker's options, a be
   await a.click({ "data-act": "cxopt", "data-v": "0" });
   h = text(a.html());
   t.match(h, /Contract type Vet-FAA Vet-Ext1 Years left 1 2 2026 salary \$29,000 \$29,000 Contract CL 2\| TCV 58K\| AAV 29K\| Y1-29K, Y2-29K\| GTD: 43\.5K CL 2\|TCV 68K\|AAV 29K, 39K\|Y1-29K, Y2-39K\|Ext: Bomb\|GTD: 51K/);
-  t.match(h, /No change to this season’s cap\. This writes to MFL and can’t be undone from the app\./);
+  t.match(h, /No change to this season’s cap\./); t.doesNotMatch(h, /can’t be undone from the app/, "Keith 2026-11-29: no system wording on screen");
   t.equal(a.W.posts.length, 0, "the review sends nothing");
   a.W.mflContract = { "13299": { salary: "29000", contractYear: "2", contractStatus: "Vet-Ext1", contractInfo: "CL 2|TCV 68K|AAV 29K, 39K|Y1-29K, Y2-39K|Ext: Bomb|GTD: 51K" } };
   await a.click({ "data-act": "cxextgo" }); await tick(40);
@@ -724,14 +725,14 @@ test("Extend R17b: a refusal changes nothing and says why; a read-back that diff
   a = await extOpen();
   a.W.mflContract = { "13299": { salary: "29000", contractYear: "1", contractStatus: "Vet-FAA", contractInfo: "CL 2| TCV 58K| AAV 29K| Y1-29K, Y2-29K| GTD: 43.5K" } };
   await a.click({ "data-act": "cxext", "data-v": "13299" }); await a.click({ "data-act": "cxopt", "data-v": "0" }); await a.click({ "data-act": "cxextgo" }); await tick(40);
-  t.match(text(a.html()), /Check MFL MFL holds a different contract\. MFL’s is shown\./);
+  t.match(text(a.html()), /Check MFL MFL has a different contract\. MFL’s is shown\./);
   a = await cxBoot({ rw: rwWithKittle() });
   await a.click({ "data-act": "card", "data-pid": "16622", "data-tab": "contract" }); await tick(30);
-  t.match(text(a.html()), /No price for him yet, so he can’t be extended here\. Front Office can price him\./, "Ricky Pearsall: eligible, but the roster read has no option rows for him");
+  t.match(text(a.html()), /No extension price for him yet\./, "Ricky Pearsall: eligible, but the roster read has no option rows for him");
   t.doesNotMatch(a.html(), /data-act="cxext" data-v="16622"/, "neither on his Contract tab nor on his row in the list");
   t.match(a.html(), /class="cxa[^"]*" data-act="card" data-pid="16622" data-tab="contract"/, "his row's chip opens his Contract tab, which says why");
   a = await extOpen({ signedOut: true });
-  t.match(text(a.html()), /Only his owner, signed in, can extend him\./); t.doesNotMatch(a.html(), /data-act="cxext"/);
+  t.match(text(a.html()), /Only his owner can extend him\./); t.doesNotMatch(a.html(), /data-act="cxext"/);
   t.equal(a.W.posts.length, 0);
 });
 
@@ -754,10 +755,10 @@ test("Extend R17b, loaded 2 years (Keith 2026-11-29: \"I should be able to Load 
   const rw = rwWithKittle(), a = await extOpen({ rw });
   await a.click({ "data-act": "cxext", "data-v": "13299" });
   let h = text(a.html());
-  t.match(h, /2 more years, loaded Vet-Ext2-FL or -BL You enter 2027; 2028 fills in\. Same total as 2 more years\. Loaded contracts on your team: \d of 5\./);
+  t.match(h, /2 more years, loaded Vet-Ext2-FL or -BL You set 2027; 2028 fills in\. Same total\. Your loaded contracts: \d of 5\./);
   await a.click({ "data-act": "cxopt", "data-v": "L" });
   t.match(a.html(), /<input id="cxy2" type="text" inputmode="numeric" autocomplete="off" maxlength="7" value="49"/, "starts at the flat split");
-  t.match(text(a.html()), /Whole thousands, from \$20K to \$78K \(each extension year at least 20% of \$98,000\)\./);
+  t.match(text(a.html()), /\$20K to \$78K, in thousands\./);
   await a.type("cxy2", "55");
   h = text(a.html());
   t.match(h, /2028 \(fills in\) \$43,000 Contract type Vet-Ext2-FL/);
@@ -766,7 +767,7 @@ test("Extend R17b, loaded 2 years (Keith 2026-11-29: \"I should be able to Load 
   await a.type("cxy2", "19");
   t.match(text(a.html()), /Each extension year must be ≥ \$20,000 \(20% of the total\)\./); t.doesNotMatch(a.html(), /data-act="cxextgo"/);
   await a.type("cxy2", "abc");
-  t.match(text(a.html()), /Enter 2027’s salary in whole thousands, like 23\./); t.doesNotMatch(a.html(), /data-act="cxextgo"/);
+  t.match(text(a.html()), /Enter 2027 in thousands, like 23\./); t.doesNotMatch(a.html(), /data-act="cxextgo"/);
   await a.type("cxy2", "20000");
   t.match(text(a.html()), /2028 \(fills in\) \$78,000 Contract type Vet-Ext2-BL/, "dollars work too");
   a.W.mflContract = mflFrom(rw); a.W.applyExt = true;
@@ -785,20 +786,20 @@ test("Extend R17b, loaded (Keith 2026-11-29: \"make sure you check the loaded co
   await a.click({ "data-act": "card", "data-pid": "13299", "data-tab": "contract" }); await tick(30);
   await a.click({ "data-act": "cxext", "data-v": "13299" });
   t.match(a.html(), /data-act="cxopt" data-v="L" aria-pressed="false" disabled>/);
-  t.match(text(a.html()), /2 more years, loaded .* (At the 5-loaded-contract cap: trade or cut a loaded player first\.|Your loaded-contract count can’t be verified right now\.)/);
+  t.match(text(a.html()), /2 more years, loaded .* (You have the most loaded contracts allowed \(5\)\. Trade or cut one first\.|Can’t check your loaded contracts right now\.)/);
   // under the cap in the page, but MFL now shows 5 loaded: refused before any write
   const rw2 = rwWithKittle();
   a = await extOpen({ rw: rw2 });
   const extra = {}; rw2.teams.find((x) => x.franchise_id === "0010").players.filter((x) => !/-(FL|BL)$/.test(x.type) && x.status === "ROSTER" && x.id !== "13299").slice(0, 3).forEach((x) => { extra[x.id] = { status: "ROSTER", contractStatus: "Vet-FAA-BL", contractInfo: "CL 2|TCV 8K|AAV 4K|Y1-2K, Y2-6K|GTD: 6K" }; });
   a.W.mflContract = mflFrom(rw2, extra);
   await a.click({ "data-act": "cxext", "data-v": "13299" }); await a.click({ "data-act": "cxopt", "data-v": "L" }); await a.type("cxy2", "40"); await a.click({ "data-act": "cxextgo" }); await tick(150);
-  t.match(text(a.html()), /Not extended His contract is unchanged\. Why: (At the 5-loaded-contract cap on MFL: trade or cut a loaded player first\.|Your loaded-contract count can’t be verified right now\.)/);
+  t.match(text(a.html()), /Not extended His contract is unchanged\. Why: (You have the most loaded contracts allowed \(5\)\. Trade or cut one first\.|Can’t check your loaded contracts right now\.)/);
   t.equal(a.W.posts.length, 0, "nothing sent");
   // MFL's roster unreadable at send: refused
   a = await extOpen({ rw: rwWithKittle() });
   a.W.mflContract = null; a.W.roster = [];
   await a.click({ "data-act": "cxext", "data-v": "13299" }); await a.click({ "data-act": "cxopt", "data-v": "L" }); await a.click({ "data-act": "cxextgo" }); await tick(150);
-  t.match(text(a.html()), /Not extended .* Why: Your loaded-contract count couldn’t be read from MFL/); t.equal(a.W.posts.length, 0);
+  t.match(text(a.html()), /Not extended .* Why: Couldn’t check your loaded contracts on MFL\./); t.equal(a.W.posts.length, 0);
 });
 
 // ---- Contracts R17c, MYM (Keith 2026-11-29 "Next"; canon §C3) ----
@@ -808,12 +809,13 @@ test("MYM R17c: the owner's in-season pickup, 2 or 3 years at the same salary, t
   t.match(a.html(), /data-act="cxmym" data-v="16896">MYM…</);
   await a.click({ "data-act": "cxmym", "data-v": "16896" });
   let h = text(a.html());
-  t.match(h, /MYM Spencer Shrader Close Now: Vet-WW · 1 year left · \$1,000 this season Window closes [A-Z][a-z]{2} \d{1,2}, 2026 · \d+d left\. Same salary every year; can’t be loaded\. Up to 4 MYMs a season\./);
+  t.match(h, /MYM Spencer Shrader Close Now: Vet-WW · 1 year left · \$1,000 this season Open until [A-Z][a-z]{2} \d{1,2}, 2026 · \d+d left\. Same salary each year\. Up to 4 MYMs a season\./);
   t.match(h, /2 years Vet-MYM 2026 \$1K · 2027 \$1K Total \$2,000 · Guaranteed \$1,000/);
   t.match(h, /3 years Vet-MYM 2026 \$1K · 2027 \$1K · 2028 \$1K Total \$3,000 · Guaranteed \$1,000/);
   await a.click({ "data-act": "cxopt", "data-v": "2" });
   h = text(a.html());
-  t.match(h, /Contract type Vet-WW Vet-MYM \(the worker sets it\) Years left 1 2 2026 salary \$1,000 \$1,000 Contract CL 1\| TCV 1K\| AAV 1K CL 2\| TCV 2K\| AAV 1K\| Y1-1K, Y2-1K\| GTD: 1K/);
+  // Keith 2026-11-29: no system wording on screen; "(the worker sets it)" is gone
+  t.match(h, /Contract type Vet-WW Vet-MYM Years left 1 2 2026 salary \$1,000 \$1,000 Contract CL 1\| TCV 1K\| AAV 1K CL 2\| TCV 2K\| AAV 1K\| Y1-1K, Y2-1K\| GTD: 1K/);
   t.equal(a.W.posts.length, 0);
   a.W.mflContract = mflFrom(rw); a.W.applyExt = true;
   await a.click({ "data-act": "cxextgo" }); await tick(150);
@@ -838,10 +840,10 @@ test("MYM R17c: the worker's refusal (window, 4-per-season cap) changes nothing 
   a.W.mflContract = mflFrom(rw); a.W.applyExt = true; a.W.mymStatus = "Veteran";
   await a.click({ "data-act": "card", "data-pid": "16896", "data-tab": "contract" }); await tick(30);
   await a.click({ "data-act": "cxmym", "data-v": "16896" }); await a.click({ "data-act": "cxopt", "data-v": "2" }); await a.click({ "data-act": "cxextgo" }); await tick(150);
-  t.match(text(a.html()), /Check MFL MFL holds a different contract\./);
+  t.match(text(a.html()), /Check MFL MFL has a different contract\./);
   a = await cxBoot({ rw, signedOut: true });
   await a.click({ "data-act": "card", "data-pid": "16896", "data-tab": "contract" }); await tick(30);
-  t.match(text(a.html()), /Only his owner, signed in, can change his contract\./); t.doesNotMatch(a.html(), /data-act="cxmym"/);
+  t.match(text(a.html()), /Only his owner can change his contract\./); t.doesNotMatch(a.html(), /data-act="cxmym"/);
 });
 
 test("MYM R17c: the build takes the phone app's MYM file minus exactly its network code", () => {

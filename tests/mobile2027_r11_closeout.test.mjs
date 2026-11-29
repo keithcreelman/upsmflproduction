@@ -157,9 +157,11 @@ test("Team tab order, PPG wording, Contracts filters", async () => {
   t.match(text(body(V.app(Object.assign(S, { ct: Object.assign({}, S.ct, { l: "all", open: {} }) })))), /Loading classification|If cut now/, "detailed wording stays inside Details");
 });
 
-test("Help explains the fallback once; Known issues no longer says every PPG rank is —", async () => {
+test("the fallback is said once, in the Breakdown; Known issues no longer says every PPG rank is —", async () => {
   const tv = fs.readFileSync(path.join(SRC, "lib/tabviews.js"), "utf8"), vw = fs.readFileSync(path.join(SRC, "lib/views.js"), "utf8");
-  t.equal((tv.match(/PPG rank without team history/g) || []).length, 1);
+  // Keith 2026-11-29: no system wording on screen; the long "PPG rank without team history" Help entry is gone; the Breakdown's one line remains
+  t.equal((tv.match(/PPG rank without team history/g) || []).length, 0);
+  t.equal((tv.match(/Based on his current team’s games\./g) || []).length, 1);
   t.doesNotMatch(vw, /Points-per-game rank shows — for everyone/);
   t.match(vw, /counts each player against his current NFL club/);
   t.equal(CH.seasonCutoff(10, null).week, 10);

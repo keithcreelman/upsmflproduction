@@ -126,7 +126,7 @@ test("R11: the recorded case (no team history at all): Tot. Pts., PPG, scored ga
   t.deepEqual([ctx.rank.fb.scorers, ctx.rank.fb.fallback, ctx.rank.fb.unresolved, ctx.rank.fb.reasons], [1634, 1606, 28, { no_club: 15, bye_score: 13 }]);
   // the Breakdown says the basis once, per player: Provisional
   Sn.pf = { s: "pos", open: { [ID.purdy]: true }, res: {} };
-  t.match(text(body(V.app(Sn)).split('data-act="card" data-pid="' + ID.purdy + '"')[1].split('<div class="rw pfc">')[0]), /PPG rank basis Provisional Counted against his current NFL club’s games/);
+  t.match(text(body(V.app(Sn)).split('data-act="card" data-pid="' + ID.purdy + '"')[1].split('<div class="rw pfc">')[0]), /PPG rank basis Provisional Based on his current team’s games\./);
   const f = TV.statFigures(Sn, ID.purdy, ctx.rank, true); t.deepEqual(f.detail.filter((d) => d[0] === "PPG rank basis").map((d) => d[1]), ["Provisional"]);
 });
 
@@ -274,7 +274,7 @@ test("xFP gate: no source file reads a modeled value; xFP PPG and Over Expectati
   actives(S).forEach((p) => { const c = card(html, p.id); t.match(c, /<span>xFP PPG<\/span><b><span class="na">Not Available<\/span><\/b>/, p.name); t.match(c, /<span>Over Expectations<\/span><b><span class="na">Not Available<\/span><\/b>/, p.name); });
   t.deepEqual(TV.modelSlots(), { ppg: null, overExpectations: null, text: "Not Available" });
   const f = TV.perfFigures(S, ID.purdy); t.equal(f.model.ppg, null); t.equal(f.model.overExpectations, null); t.doesNotMatch(JSON.stringify(f), /987|876|765/, "the export the Breakdown reads carries none either");
-  const help = text(TV.screenHelp(S)); t.match(help, /xFP PPG and Over Expectations Not Available until/);
+  const help = text(TV.screenHelp(S)); t.doesNotMatch(help, /xFP PPG and Over Expectations Not Available until/);   // Keith 2026-11-29: no system wording on screen; the xFP approval note left Help (the cards still say Not Available)
 });
 
 // ---------------- projection: week label now, selection rule tested, no read ----------------
@@ -330,9 +330,9 @@ test("R8 projection on screen: only the card line 'Week 11 Proj. 21.4' (secondar
   const rowOf = (id) => text(html.split('data-act="card" data-pid="' + id + '"')[1].split('<div class="rw pfc">')[0]);
   t.equal((rowOf(ID.purdy).match(/Proj\./g) || []).length, 1, "the projection once, on the card"); t.doesNotMatch(rowOf(ID.purdy), /captured|kickoff|Frozen|MFL projection/i, "no capture or freeze explanation on screen");
   const g = TV.projectionSlot(S, p); t.equal(g.capturedAt, Date.parse(isoAt(k.ko - 3600)), "the capture time is kept internally"); t.equal(g.kickoff, k.ko * 1000, "and the kickoff it was checked against");
-  t.doesNotMatch(rowOf(ID.shaheed), /His club has a bye/); t.equal(TV.projectionSlot(S, S.model.byId[ID.shaheed]).why, "bye", "Shaheed's club is on its Week 11 bye: the reason is the bye, not a missing row");
-  t.equal(TV.projectionReason(TV.projectionSlot(S, S.model.byId[ID.shaheed])), "His club has a bye"); t.equal(TV.projectionReason(g), "");
-  t.match(text(TV.screenHelp(S)), /Projection Provider: MFL\./, "the provider stays in Help"); t.doesNotMatch(text(TV.screenHelp(S)), /Breakdown shows when it was captured/);
+  t.doesNotMatch(rowOf(ID.shaheed), /His club has a bye|Bye week/); t.equal(TV.projectionSlot(S, S.model.byId[ID.shaheed]).why, "bye", "Shaheed's club is on its Week 11 bye: the reason is the bye, not a missing row");
+  t.equal(TV.projectionReason(TV.projectionSlot(S, S.model.byId[ID.shaheed])), "Bye week"); t.equal(TV.projectionReason(g), "");
+  t.match(text(TV.screenHelp(S)), /Projection MFL’s last projection before his game\./, "the provider stays in Help"); t.doesNotMatch(text(TV.screenHelp(S)), /Breakdown shows when it was captured/);
   t.equal(TV.projectionSlot(S, Object.assign({}, p, { id: "99999" })).why, "no_row", "a player with a game and no captured row");
 });
 

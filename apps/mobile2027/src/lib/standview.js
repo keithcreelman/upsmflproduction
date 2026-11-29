@@ -240,7 +240,7 @@
       }
       h += "</div>";
     });
-    h += '<p class="lgn">Order: the division tiebreak order in the league’s settings (win %, division win %, the games between the tied teams, Points For, All-Play %). How MFL itself applies the games-between step to three or more teams is not verified. ' + (anyLine ? "A line under a team names the step that separates it; tap it for the figures." : "Every division is decided on win % this week, so no tiebreak line shows.") + "</p>";
+    h += '<p class="lgn">Order: win %, division win %, head-to-head, Points For, All-Play %. ' + (anyLine ? "A line under a team names the step that separates it; tap it for the figures." : "Every division is decided on win % this week, so no tiebreak line shows.") + "</p>";
     return h;
   }
   // the figures behind a division tiebreak line: each step in the league's order, the two teams' values, which step decides
@@ -401,7 +401,7 @@
       }
       h += "</div>";
     });
-    h += '<p class="lgn">' + (byPos ? "Grouped by the player’s MFL position (list " + esc(C.version) + ")." : "Slots are assigned from each week’s scores (see Help); they are derived, not the owner’s own choice of slot. A ×2 row is two slots together: its Pts/Wk is their combined points.") + " Position and slot are separate views of the same points; don’t add them together. Rank: 1–12 among the league’s teams over the same weeks, T = shared.</p>";
+    h += '<p class="lgn">' + (byPos ? "By the player’s position." : "Slots are estimated from each week’s scores. A ×2 row is two slots together.") + " Don’t add the position and slot views together. Rank: 1–12 in the league, T = shared.</p>";
     return sheet("Points breakdown", h);
   }
 
@@ -414,29 +414,28 @@
   function help(S) {
     var M = S.lgd && S.lgd.model, C = M && M.contrib, fc = M && M.forecast;
     function h(t, x) { return "<h4>" + esc(t) + "</h4><p>" + x + "</p>"; }
-    var rec0 = S.recorded ? h("Recorded data", "This preview uses recordings, so nothing moves. The weekly lineups and scores were recorded " + esc(S.recorded.label) + ". The standings are generated offline from committed files with the Worker’s own seeding code (not a live answer)" + (M && M.through ? ", through Week " + M.through : "") + "." + (fc && fc.at ? (fc.replay ? " The forecast is the Week " + esc(String(fc.throughWeek)) + " forecast re-run " + esc(F.etStamp(fc.at) || fc.at) + " on its recorded inputs under the corrected playoff tiebreakers (2026-11-25)." : " The forecast was run " + esc(F.etStamp(fc.at) || fc.at) + ".") : "")) : "";
+    // Keith 2026-11-29 ("unnecessary verbiage"): each entry says what the owner sees, in a sentence or two; no system or approval history
+    var rec0 = S.recorded ? h("Data", "As of " + esc(S.recorded.label) + (M && M.through ? ", through Week " + M.through : "") + ".") : "";
     return rec0 +
-      h("Seed", "Where a team stands if the season ended today. Seeds 1–2 are the two division winners with the best All-Play %; seeds 3–6 are the other division winners and the two wild cards. A green tag is clinched; an outlined tag is only the current position.") +
-      h("Seeding order", "Seeds 1 and 2 (the byes) are the two division winners with the best All-Play %. The two wild cards are the best other teams by All-Play %, then total Points For, then the games between the tied teams. Seeds 3–6 are the other two division winners and the wild cards, by All-Play %, then total Points For. Overall record is not a seeding tiebreaker. Exact records are compared, not the rounded percentages. A line under a team names the step that separated it from its neighbor; tap it for the figures.") +
-      h("Seeds not shown", "If teams are level on every tiebreak the league has settled for that place (division winners level on All-Play % for a bye or for seeds 1 and 2; seeds 3–6 level on All-Play % and total Points For; or a wild card still level after the games between them, where the next steps are Power Rank and a coin flip), the seeds that depend on it show “—”, with the tied teams’ tags, Playoff % and magic numbers, until they separate. Records and verified clinches still show.") +
-      h("No tie list", "Each standings answer lists the ties no settled tiebreak decides. If an answer arrives without that list, nothing shows which seeds are final, so no seeds, tags, cutoff lines, magic numbers or simulated Playoff % are shown for any team. Records and verified clinches still show.") +
-      h("Division order", "The division tiebreak order in the league’s settings: win %, division win %, the games between the tied teams, Points For, then All-Play %. If three or more teams are level on win % and division win %, the rules don’t say how the games between them settle it; that division’s lead is then shown as unsettled, and no seeds, tags, cutoff lines, magic numbers or simulated Playoff % are shown for any team until it settles (verified clinches and eliminations still show). How MFL itself applies that step is not verified.") +
-      h("Playoff %", "Share of " + (fc && fc.runs ? Number(fc.runs).toLocaleString("en-US") : "the") + " simulated seasons that reach the playoffs. 100% or 0% only when clinched or ruled out by the clinch rules; otherwise &gt;99% and &lt;1% mark the ends.") +
-      h("Open ties in the forecast", "Not every tie has a league rule yet (for example, two division winners on the same All-Play %). When a simulated season ends in one, the forecast gives each tied team an equal chance at that place. That is a forecast assumption Keith approved on 2026-11-25, not a league tiebreak; the league’s rule for these ties is still pending." +
-        (fc && fc.openTies != null && fc.runs ? " This forecast: " + fc.openTies.toLocaleString("en-US") + " of " + Number(fc.runs).toLocaleString("en-US") + " seasons." : "")) +
-      h("Total Pts, Pts/Wk", "Points scored in completed regular-season weeks. Each week counts once, even in two- and three-game weeks. Pts/Wk describes past weeks, not a projection.") +
-      h("Top / Top 3 / Bot 3, Avg rk", "Weeks with the league’s highest score, a top-3 score or a bottom-3 score. Avg rk is the average weekly score rank (1 = highest), shown to two decimals; ties come from the exact averages.") +
-      h("All-Play and H2H", "All-Play: a week’s score against every other team’s that week (11 results). H2H: the week’s scheduled games combined, e.g. 2–1.") +
-      h("Offense, IDP, Kicking & Punting", "Official MFL points credited to each team’s actual starters that week, grouped by the player’s position, shown per week. A return touchdown by a receiver stays with WR. The three add up to the team’s Pts/Wk. Tap › on Contributions, or By position or By lineup slot in a team’s detail, for each position’s or slot’s points per week, then each week’s players.") +
-      h("By lineup slot", "MFL records which players started, not which slot each filled, so these slots are derived, not recorded owner choices. Each week, required positions are filled first with the highest scorers, then SFX (the second QB if two started, otherwise the best remaining RB, WR or TE), then OFX, then DFX; weeks are then added up. Equal scores go to the lower MFL player id. Zero and negative scores count. A ×2 row (RB, WR, OFX, DL, LB, DB) shows two slots together, so its Pts/Wk is their combined points.") +
-      h("Bye line and Playoff line", "The Bye line falls after seed 2 (the two first-round byes); the Playoff line after seed 6. Your selected team (the one chosen on Team) is highlighted in every table.") +
-      h("—", "At player level: MFL’s weekly results list the player as a starter but give no score. Nothing is added to the team’s total, and it isn’t a recorded zero. A real 0.0 shows as 0.0." + (C && C.noScore ? " This season: " + C.noScore.length + " such starters." : "")) +
-      h("Positions", C && C.version ? "Each player’s MFL position from a fixed, versioned list saved with this data (" + esc(C.version) + "), so past weeks don’t change if a player’s position changes later. MFL’s weekly results don’t say what position a player had that week." : "Not available in this mode: contributions need a dated position list.") +
-      (C && C.problems && C.problems.length ? h("Contributions withheld", "A team-week whose starters’ points don’t add up to the official score (or can’t be allocated) means that team’s season contributions can’t be supported, so they aren’t shown, and no league ranks are shown, since every rank would depend on them. Official team scores are unaffected.<br>" + C.problems.map(function (p) { return "Week " + p.w + ", " + esc(M.names[p.fid] || p.fid) + ": " + esc(p.why); }).join("<br>")) : "") +
+      h("Seed", "Where a team stands if the season ended today. A green tag is clinched; an outlined tag is the current position.") +
+      h("Seeding order", "Seeds 1–2 (byes): the two division winners with the best All-Play %. Wild cards: the best other teams by All-Play %, then Points For, then head-to-head. Seeds 3–6: the other division winners and the wild cards, by All-Play %, then Points For. Tap the line under a team to see what separated it.") +
+      h("Seeds not shown", "“—” means teams are still tied on every settled tiebreak for that spot. Records and clinches still show.") +
+      h("Division order", "Win %, division win %, head-to-head, Points For, then All-Play %. When three or more teams are tied on win % and division win %, the division lead shows as unsettled.") +
+      h("Playoff %", "Share of " + (fc && fc.runs ? Number(fc.runs).toLocaleString("en-US") : "the") + " simulated seasons that reach the playoffs. 100% and 0% only when clinched or eliminated.") +
+      h("Open ties in the forecast", "When a simulated season ends in a tie the rules don’t settle, each tied team gets an equal chance.") +
+      h("Total Pts, Pts/Wk", "Points in completed regular-season weeks. Each week counts once.") +
+      h("Top / Top 3 / Bot 3, Avg rk", "Weeks with the top score, a top-3 or a bottom-3 score. Avg rk is the average weekly rank (1 = highest).") +
+      h("All-Play and H2H", "All-Play: each week’s score against every other team (11 results). H2H: that week’s scheduled games.") +
+      h("Offense, IDP, Kicking & Punting", "Points from each team’s starters, by position, per week. The three add up to Pts/Wk. Tap › for each position’s players.") +
+      h("By lineup slot", "MFL doesn’t say which slot each starter filled, so slots are estimated from each week’s scores. A ×2 row is two slots together.") +
+      h("Bye line and Playoff line", "The Bye line is after seed 2; the Playoff line after seed 6. Your team is highlighted.") +
+      h("—", "MFL lists him as a starter with no score. A real 0.0 shows as 0.0.") +
+      h("Positions", "Each player’s position from a fixed list, so past weeks don’t change.") +
+      (C && C.problems && C.problems.length ? h("Contributions not shown", "A week’s starters’ points don’t add up to the team score, so contributions aren’t shown. Team scores are unaffected.<br>" + C.problems.map(function (p) { return "Week " + p.w + ", " + esc(M.names[p.fid] || p.fid); }).join("<br>")) : "") +
       h("Best / worst week", "Observed scores, not a forecast of a ceiling or floor.") + h("T", "Shared rank.");
   }
   // Standings' one information control (ⓘ in the heading) opens Help; About this preview stays one tap away inside it
-  function helpSheet(S) { return sheet("Help", '<div class="helpb">' + help(S) + '</div><button class="btn blk" data-act="about">About this preview and display settings</button>'); }
+  function helpSheet(S) { return sheet("Help", '<div class="helpb">' + help(S) + '</div><button class="btn blk" data-act="about">About and display settings</button>'); }
 
   return { tabs: tabs, body: body, asOf: asOf, teamSheet: teamSheet, brkSheet: brkSheet, helpSheet: helpSheet, t1: t1, t2: t2 };
 });

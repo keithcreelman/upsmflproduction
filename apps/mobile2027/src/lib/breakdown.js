@@ -95,7 +95,7 @@
     var rec = S.intel && S.intel.pss ? S.intel.pss[statKey(S, C, group)] : null;
     if (!rec) return function () { return null; };
     if (rec.state === "loading") return function () { return { text: "…", why: "Position ranks are loading." }; };
-    if (rec.state !== "ok") return function () { return { text: DASH, why: rec.state === "absent" ? "Position ranks are not in this recording." : "Position ranks did not load." }; };
+    if (rec.state !== "ok") return function () { return { text: DASH, why: rec.state === "absent" ? "Position ranks not available." : "Position ranks did not load." }; };
     var pool = SR.checkPool(rec.data, S.model.season, C.week, group);
     if (pool.ok && pool.dataMaxWeek != null && Math.min(C.week, pool.dataMaxWeek) !== R.to) pool = { ok: false, why: "for other weeks" };
     var cal = S.intel.cal && S.intel.cal.state === "ok" ? S.intel.cal.data : null;
@@ -188,8 +188,8 @@
     settled.forEach(function (r) { if (r.ptsKind === "score") { tot += Math.round(r.pts * 100); nsc++; } else if (r.ptsKind === "loading") nLoad++; else if (r.ptsKind === "error") nErr++; else if (r.ptsKind === "unreadable") nBad++; });
     // an unreadable score after W* is outside the season figures: its row shows "?" and the figures stand
     if (opts.summary !== false) out += '<div class="bdsum"><b>Through Week ' + C.week + "</b> · " + (nBad || nErr || nLoad ? '<span class="mu">' + (nLoad ? "points still loading" : "season points not shown") + "</span>" : esc(BL.f1(tot / 100)) + " pts · " + nsc + (nsc === 1 ? " scored game" : " scored games")) + "</div>";
-    if (nBad && opts.summary !== false) out += '<div class="ex wn">' + (nBad === 1 ? "1 score" : nBad + " scores") + " could not be read, so his season figures are not shown.</div>";
-    if (nErr) out += '<div class="ex wn">' + (nErr === 1 ? "1 week" : nErr + " weeks") + ' of scores could not be read and show n/a. <button class="link" data-act="retrylog">Try again</button></div>';
+    if (nBad && opts.summary !== false) out += '<div class="ex wn">' + (nBad === 1 ? "1 score" : nBad + " scores") + " didn’t load, so his season figures aren’t shown.</div>";
+    if (nErr) out += '<div class="ex wn">' + (nErr === 1 ? "1 week" : nErr + " weeks") + ' of scores didn’t load and show n/a. <button class="link" data-act="retrylog">Try again</button></div>';
     // R8: Season stats | Game log, one at a time (Season stats by default). The choice lives in the same per-player Breakdown state as the
     // game-log view (S.bd.t[pid], beside S.bd.v[pid]); switching replaces the content below the control.
     var tab = st.t && st.t[pid] === "log" ? "log" : "season";
@@ -205,7 +205,7 @@
     // the game-stats read: one line when it is not there
     if (!boxRec || boxRec.state === "loading") return out + '<div class="ex">Loading game stats…</div>';
     if (boxRec.state === "absent") return out + '<div class="ex">Game stats aren’t in this recording; the game log shows fantasy points only.</div>';
-    if (boxRec.state === "error") return out + '<div class="ex wn">Game stats didn’t load' + (boxRec.error ? " (" + esc(boxRec.error) + ")" : "") + '. <button class="link" data-act="retrybox" data-pid="' + esc(pid) + '">Try again</button></div>';
+    if (boxRec.state === "error") return out + '<div class="ex wn">Game stats didn’t load. <button class="link" data-act="retrybox" data-pid="' + esc(pid) + '">Try again</button></div>';
     var notes = [];
     if (boxRec.data.through != null && boxRec.data.through < C.week) notes.push("Game stats are in through Week " + boxRec.data.through + ".");
     if (g.kind === "k") notes.push("Missed-kick distances are not in the stats feed.");

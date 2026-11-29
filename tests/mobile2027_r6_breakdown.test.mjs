@@ -333,12 +333,12 @@ test("missing is not zero: no stat line, an unread week, an unreadable score and
   const bo = BD.panel(logState(I), P("16641"));
   t.match(bo, /<b>W1<\/b> <span class="nw">—<\/span><small><\/small><\/button><\/th><td class="n"><span class="mu">—<\/span><\/td><td class="n mu">—<\/td><td>—<small>Club not established<\/small><\/td>/);
   const S2 = state(clone(I)); S2.intel.scores[4] = { state: "error", error: "HTTP 503" };
-  const h2 = BD.panel(S2, P("16185")); t.match(text(h2), /1 week of scores could not be read and show n\/a\. Try again/); t.match(h2, /data-act="retrylog"/); t.match(text(h2), /season points not shown/);
+  const h2 = BD.panel(S2, P("16185")); t.match(text(h2), /1 week of scores didn’t load and show n\/a\. Try again/); t.match(h2, /data-act="retrylog"/); t.match(text(h2), /season points not shown/);
   const sc = clone(FX4.scores); sc["3"] = sc["3"].map((x) => (x.id === "16185" ? { id: x.id, score: "N/A" } : x));
   const { intel: I3 } = await intel(["16185"], { scores: sc }); const h3 = BD.panel(state(I3), P("16185")), h3L = BD.panel(logState(I3), P("16185"));
-  t.match(text(h3), /1 score could not be read, so his season figures are not shown\./); t.match(h3L, /<span class="mu" title="This score could not be read">\?<\/span>/);
+  t.match(text(h3), /1 score didn’t load, so his season figures aren’t shown\./); t.match(h3L, /<span class="mu" title="This score could not be read">\?<\/span>/);
   const S4 = state(clone(I)); S4.intel.box["16185"] = { state: "error", error: "HTTP 503" };
-  const h4 = BD.panel(S4, P("16185")); t.match(text(h4), /Game stats didn’t load \(HTTP 503\)\. Try again/); t.match(h4, /data-act="retrybox" data-pid="16185"/);
+  const h4 = BD.panel(S4, P("16185")); t.match(text(h4), /Game stats didn’t load\. Try again/); t.match(h4, /data-act="retrybox" data-pid="16185"/);
   const S4L = logState(clone(I)); S4L.intel.box["16185"] = { state: "error", error: "HTTP 503" }; t.doesNotMatch(BD.panel(S4L, P("16185")), /data-act="bdv"/, "only the fantasy view without the stats");
 });
 

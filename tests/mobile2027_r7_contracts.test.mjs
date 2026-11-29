@@ -144,20 +144,20 @@ test("restructure: the re-based terms (canon §C5.1) start at the restructure; t
   t.equal(eh.by.id, "0006"); t.equal(eh.reviewed, true); t.equal(eh.verified, true); t.equal(eh.traded, false); t.equal(C.extensionLine(eh), "Extended by The Long Haulers · 2026");
   // R9 (evidence 2026-11-23): without a reviewed row a restructure-bound year does not verify the last Ext: name as the extender in force
   const hx = { ...hurts, special: hurts.special + " " }, ex = C.extension(hx, 2026, TEAMS);
-  t.equal(ex.by.id, "0005"); t.equal(ex.verified, false); t.equal(ex.reviewed, false); t.equal(ex.traded, false); t.equal(C.extensionLine(ex), "Extended · 2026 · extending team not verified");
+  t.equal(ex.by.id, "0005"); t.equal(ex.verified, false); t.equal(ex.reviewed, false); t.equal(ex.traded, false); t.equal(C.extensionLine(ex), "Extended · 2026 · team unknown");
   // an Ext2 restructured with one year after it: extended that season or the one before -> unknown, no start, no length, no year
   const nc = player("Nico Collins"), hn = C.history(nc, 2026), en = C.extension(nc, 2026, TEAMS);
   t.equal(hn.earlier, "restructured"); t.equal(hn.start, null); t.equal(hn.length, null); t.equal(hn.complete, false); t.equal(en.year, null); t.equal(C.extensionLine(en), "Extended by CBP");
   t.deepEqual(yrs(hn), [[2026, 19000, "now"], [2027, 75000, "left"]]);
   const dn = detailsOf("Nico Collins");
-  t.match(dn, /Salary schedule Extended by CBP 2026 This season \$19,000 2027 Remaining \$75,000 Restructured in 2026\. Years before the restructure are not in the recorded terms\./);
+  t.match(dn, /Salary schedule Extended by CBP 2026 This season \$19,000 2027 Remaining \$75,000 Restructured in 2026\. Earlier years aren’t shown\./);
   t.match(dn, /Term Start not recorded, ends 2027 · 2 years left/);
   // a re-based 2025 restructure keeps its recorded 2025 year (Chris Olave): listed, start still unknown
   t.deepEqual(yrs(C.history(player("Chris Olave"), 2026)), [[2025, 51000, "done"], [2026, 11000, "now"]]);
   // an auction contract restructured later: the auction year is its start; the year before the restructure is Not recorded (Terry McLaurin)
   const tm = C.history(player("Terry McLaurin"), 2026);
   t.equal(tm.start, 2025); t.equal(tm.startWhy, "auction"); t.deepEqual(yrs(tm), [[2025, null, "done"], [2026, 8000, "now"], [2027, 30000, "left"]]); t.equal(tm.earlier, "partial");
-  t.match(detailsOf("Terry McLaurin"), /2025 Completed Not recorded 2026 This season \$8,000 2027 Remaining \$30,000 Restructured in 2026\. Salaries before the restructure are not in the recorded terms\. .*Term 2025–2027 \(3 years\) · 2 years left .*Later changes Restructured 2026 Loading classification Back-loaded/);
+  t.match(detailsOf("Terry McLaurin"), /2025 Completed Not recorded 2026 This season \$8,000 2027 Remaining \$30,000 Restructured in 2026\. Earlier salaries aren’t shown\. .*Term 2025–2027 \(3 years\) · 2 years left .*Later changes Restructured 2026 Loading classification Back-loaded/);
   // a restructure token that is not the first recorded year (not re-based): the terms are read as they are
   const nr = C.history(P("CL 3| Y1-4K, Y2-5K, Y3-6K| Restructured 2025", 1, 6000), 2026); t.equal(nr.start, 2024); t.equal(nr.earlier, "recorded");
   t.equal(C.restructureYear("CL 2| restructure: 2025"), 2025); t.equal(C.restructureYear("Restructured 2026"), 2026); t.equal(C.restructureYear("CL 2"), null);

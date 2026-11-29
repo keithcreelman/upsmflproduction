@@ -85,9 +85,10 @@ test("seeding comes from the Worker's own ladders: Week 10 Hawks and CBP (both 5
   t.doesNotMatch(h, /overall record|Overall record/, "overall record is not a seeding step");
   // Help: the byes by All-Play, the pool ladders, and the forecast named as the Week 10 replay under the corrected tiebreakers
   const hs = SV.helpSheet(Object.assign({}, S, { recorded: { label: "Sun Nov 22, 2026, 10:22 AM ET" } }));
-  t.match(hs, /Seeds 1–2 are the two division winners with the best All-Play %/);
-  t.match(hs, /The two wild cards are the best other teams by All-Play %, then total Points For, then the games between the tied teams\. Seeds 3–6 are the other two division winners and the wild cards, by All-Play %, then total Points For\. Overall record is not a seeding tiebreaker\./);
-  t.match(hs, /The forecast is the Week 10 forecast re-run .* on its recorded inputs under the corrected playoff tiebreakers \(2026-11-25\)\./);
+  t.match(hs, /Seeds 1–2 \(byes\): the two division winners with the best All-Play %/);
+  t.match(hs, /Wild cards: the best other teams by All-Play %, then Points For, then head-to-head\. Seeds 3–6: the other division winners and the wild cards, by All-Play %, then Points For\./);
+  // Keith 2026-11-29: no system wording on screen; the recorded-data entry is just the data time, without the forecast re-run history
+  t.match(hs, /<h4>Data<\/h4><p>As of Sun Nov 22, 2026, 10:22 AM ET, through Week 10\.<\/p>/); t.doesNotMatch(hs, /re-run .* on its recorded inputs/);
 });
 
 test("contributions reconcile exactly: groups and derived slots equal each team's official total for every team; 18 starters; 13 missing scores never zeroed", () => {
@@ -176,10 +177,10 @@ test("a standings answer without the Worker's unresolved list: no seeds, tags, l
 
 test("live mode has no dated position list or forecast: no contributions (never today's positions), Playoff % only where verified", () => {
   const M = ST.build(input({ positions: null, forecast: null }));
-  t.equal(M.contrib.state, "unavailable"); t.match(M.contrib.why, /dated, versioned position list/);
+  t.equal(M.contrib.state, "unavailable"); t.equal(M.contrib.why, "Contributions aren’t available.");
   M.fids.forEach((f) => { const v = M.forecast.by[f]; t.ok(v.playoffs === "—" || v.playoffs === "100%" || v.playoffs === "0%", f + " " + v.playoffs); });
   const stale = ST.build(input({ forecast: Object.assign(clone(RECD.static.forecast), { throughWeek: 9 }) }));
-  t.equal(stale.forecast.fresh, false); t.match(stale.forecast.why, /Week 9, not Week 10/);
+  t.equal(stale.forecast.fresh, false); t.match(stale.forecast.why, /The forecast is from Week 9, so it isn’t shown\./);
 });
 
 // ───────────── MAT-1..MAT-4 (ChatGPT review of ff3dc709). Each fails on ff3dc709's lib files. ─────────────
@@ -241,13 +242,13 @@ test("MAT-2: a same-week forecast is shown only when it starts from these standi
     t.equal(desk.hard.length === 0, k === "valid", k + ": the desktop check agrees (" + desk.hard[0] + ")");
     const mine = ST.forecastReconcile(sim, clone(STAND));
     t.equal(mine.hard.length === 0, desk.hard.length === 0, k + ": same verdict as the desktop check (" + mine.hard[0] + " / " + desk.hard[0] + ")");
-    if (k !== "valid") { M.fids.forEach((f) => t.ok(["—", "100%", "0%"].includes(M.forecast.by[f].playoffs), k + " " + f + ": no simulated probability")); t.match(M.forecast.why, /doesn’t start from these standings/); }
+    if (k !== "valid") { M.fids.forEach((f) => t.ok(["—", "100%", "0%"].includes(M.forecast.by[f].playoffs), k + " " + f + ": no simulated probability")); t.match(M.forecast.why, /Playoff % isn’t shown: the forecast is out of date\. Clinches still show\./); }
   }
   t.equal(ST.build(input()).forecast.by[BASE.rows[5].franchise_id].playoffs, "56%", "valid: CBP 56%");
   // a forecast simulated under the earlier seeding rules (the published Week 10 file: overall-record step) is refused, whatever its week
   const old = clone(fc); delete old.model.seedingRule;
   const Mo = ST.build(input({ forecast: old }));
-  t.equal(Mo.forecast.fresh, false); t.match(Mo.forecast.why, /made under earlier seeding rules/);
+  t.equal(Mo.forecast.fresh, false); t.match(Mo.forecast.why, /Playoff % isn’t shown yet\. Clinches still show\./);
   Mo.fids.forEach((f) => t.ok(["—", "100%", "0%"].includes(Mo.forecast.by[f].playoffs), "old rules " + f + ": no simulated probability"));
   // a verified clinch still shows when the forecast is refused
   const M2 = ST.build(input({ forecast: cases.wrongTeams })); M2.fids.forEach((f) => { const v = M2.forecast.by[f].verdicts; if (v.playoffs) t.ok(/^(100|0)%$/.test(M2.forecast.by[f].playoffs)); });
@@ -363,12 +364,13 @@ test("Contributions: › opens the team's points by position (or slot) directly,
   }
 });
 
-test("Help: the forecast's open ties get equal chances, an approved forecast assumption (not a league tiebreak), and are counted (63 of 10,000)", () => {
+test("Help: the forecast's open ties get equal chances (the count is on the model, not in Help)", () => {
   const M = ST.build(input());
   t.equal(M.forecast.openTies, 63);
   const hs = SV.helpSheet({ lg: { open: {} }, lgd: { model: M }, intel: { players: null } });
-  t.match(hs, /<h4>Open ties in the forecast<\/h4><p>Not every tie has a league rule yet .* the forecast gives each tied team an equal chance at that place\. That is a forecast assumption Keith approved on 2026-11-25, not a league tiebreak; the league’s rule for these ties is still pending\. This forecast: 63 of 10,000 seasons\.<\/p>/);
-  t.match(hs, /<h4>No tie list<\/h4>/);
+  t.match(hs, /<h4>Open ties in the forecast<\/h4><p>When a simulated season ends in a tie the rules don’t settle, each tied team gets an equal chance\.<\/p>/);
+  // Keith 2026-11-29: no system wording on screen; the approval history, the per-forecast count and the "No tie list" entry left Help
+  t.doesNotMatch(hs, /Keith approved|This forecast: 63 of 10,000 seasons|<h4>No tie list<\/h4>/);
 });
 
 test("every Standings state draws no inline style, script, form field, link or event handler, and only the read-only Standings controls; data text is escaped", () => {
@@ -425,7 +427,7 @@ test("ZERO NETWORK: League › Standings tapped through every view; nothing unre
   await a.click({ "data-act": "lgteam", "data-fid": "0012" }); t.match(a.html(), /Wins expected from All-Play/); ok("team");
   await a.click({ "data-act": "lgbrk", "data-fid": "0012" }); t.match(a.html(), /By lineup slot/); ok("breakdown");
   await a.click({ "data-act": "lgbv", "data-v": "slot" }); t.match(a.html(), /SFX/); ok("slots");
-  await a.click({ "data-act": "close" }); await a.click({ "data-act": "help" }); t.match(a.html(), /ups-positions-2026-wk10-v1/); t.match(a.html(), /derived, not recorded owner choices/); ok("help");
+  await a.click({ "data-act": "close" }); await a.click({ "data-act": "help" }); t.match(a.html(), /Positions<\/h4><p>Each player’s position from a fixed list, so past weeks don’t change\./); t.match(a.html(), /slots are estimated from each week’s scores/); t.doesNotMatch(a.html(), /ups-positions-2026-wk10-v1/, "Keith 2026-11-29: no system wording on screen; the list version left Help"); ok("help");
   await a.click({ "data-act": "close" }); await a.click({ "data-act": "nav", "data-v": "team" }); t.match(a.html(), /Starting lineup · /, "back on Team, nothing lost"); ok("team again");
 });
 

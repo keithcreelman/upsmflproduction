@@ -224,7 +224,7 @@ test("MFL refuses: says why, nothing changed; a lost reply is settled by MFL's b
   await a.click({ "data-act": "resultok" });
   await a.click({ "data-act": "mkgo", "data-pid": "90001" }); await a.change({ "data-act": "mkwhere" }, "new");
   a.W.dropWrite = 1; await a.click({ "data-act": "mksend" }); await tick(40);
-  t.match(text(a.html()), /No answer .*MFL’s bids don’t show the change\. Check the Bids tab before sending again\./);
+  t.match(text(a.html()), /No answer Your bids on MFL show no change\. Check the Bids tab before sending again\./);
   t.equal(a.W.posts.filter((p) => p.path === "/api/waivers/bbid-plan").length, 2, "nothing was resent");
 });
 
@@ -288,7 +288,7 @@ test("Pure parts: bid outcomes and the pending normalizer never read unknown as 
   t.equal(MK.bidOutcome({ ok: true, body: { ok: true, verify_known: true, verified: { rounds: [{ round: 3, picks: [] }] } } }, 3, want).state, "different");
   t.equal(MK.bidOutcome({ ok: true, body: { ok: true, verify_known: false } }, 3, want).state, "unconfirmed");
   t.equal(MK.bidOutcome({ ok: false, status: 502, body: { ok: false, error: "verify_mismatch" } }, 3, want).state, "different");
-  t.equal(MK.bidOutcome({ ok: false, status: 401, body: { ok: false, error: "MISSING_VIEWER_COOKIE" } }, 3, want).reason, "Your sign-in expired. Open the league home page link again.");
+  t.equal(MK.bidOutcome({ ok: false, status: 401, body: { ok: false, error: "MISSING_VIEWER_COOKIE" } }, 3, want).reason, "Your sign-in expired. Open the league home page link to sign in again.");
   t.equal(MK.hotList({ hot: { known: false, players: null } }), null, "an unreadable trending read is not an empty one");
   t.deepEqual(MK.projMap({ projectedScores: { week: "13", playerScore: [{ id: 1, score: "4.5" }, { id: 2, score: "" }] } }, 13), { 1: 4.5 }, "blank = no projection");
   t.equal(MK.projMap({ projectedScores: { week: "12", playerScore: [] } }, 13), null, "another week's list is not this week's");

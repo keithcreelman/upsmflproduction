@@ -151,7 +151,7 @@
     var st = I.standings, Rm = I.mods && I.mods.race, CLm = I.mods && I.mods.clinch, OD = I.mods && I.mods.odds;
     if (!st || st.ok !== true || !Array.isArray(st.rows) || !Rm || !OD) { M.why = "The standings did not load."; return M; }
     var rsx = st.regular_season || {};
-    if (st.standings_basis !== "regular_season_ladder" || rsx.status !== "ok") { M.state = "unavailable"; M.why = "The Worker could not seed this season from its weekly results" + (rsx.status ? " (" + rsx.status + ")" : "") + ", so no seeds are shown."; return M; }
+    if (st.standings_basis !== "regular_season_ladder" || rsx.status !== "ok") { M.state = "unavailable"; M.why = "Seeds aren’t available right now."; return M; }
     var through = Number(rsx.through_week), lastReg = Number(rsx.last_regular_season_week);
     if (!(through >= 1) || !(lastReg >= through)) { M.why = "The standings did not say which weeks are complete."; return M; }
     var rows = st.rows.slice(), N = {}, DIV = {}, DIVN = {}, FIDS = [];
@@ -181,10 +181,10 @@
       // season_sim.py model.pendingTieSeasons: simulated seasons that ended level on every settled tiebreak, given equal chances (a forecast
       // assumption Keith approved 2026-11-25, option A; not a league tiebreak, which stays pending). null = the run doesn't count them.
       openTies: fcx && fcx.model && Number(fcx.model.pendingTieSeasons) >= 0 ? Number(fcx.model.pendingTieSeasons) : null,
-      why: !fcx ? "No forecast is available in this mode." : !sameWeek ? "The forecast was run after Week " + fcx.throughWeek + ", not Week " + through + ", so it is not shown."
-        : !ruleOk ? "The forecast was made under earlier seeding rules, so its probabilities are not shown. Verified clinches still show."
-        : !fresh ? "The forecast doesn’t start from these standings (" + rc.hard[0] + (rc.hard.length > 1 ? ", and " + (rc.hard.length - 1) + " more" : "") + "), so its probabilities are not shown. Verified clinches still show."
-        : rc.corrections.length ? "A score changed after the forecast ran without changing any result (" + rc.corrections[0] + ")." : "" };
+      why: !fcx ? "No forecast yet." : !sameWeek ? "The forecast is from Week " + fcx.throughWeek + ", so it isn’t shown."
+        : !ruleOk ? "Playoff % isn’t shown yet. Clinches still show."
+        : !fresh ? "Playoff % isn’t shown: the forecast is out of date. Clinches still show."
+        : rc.corrections.length ? "A score changed after the forecast ran; no result changed." : "" };
     FIDS.forEach(function (f) {
       var t = fcx && arr(fcx.teams).filter(function (x) { return x.franchiseId === f; })[0], v = OD.verdicts(M.clinch[f] || null);
       // verified: the clinch rules' own outcome (100% / 0%), independent of any simulation; kept wherever simulated percentages are withheld
@@ -231,11 +231,11 @@
   function contributions(I, M, payload) {
     var C = { state: "unavailable", why: "", version: null };
     var rule = RULES[I.season];
-    if (!rule) { C.why = "Contributions are not available for this season (its lineup rules are not in this preview)."; return C; }
+    if (!rule) { C.why = "Contributions aren’t available for this season."; return C; }
     var P = I.positions;
-    if (!P || !P.positions || !P.version) { C.why = "Contributions need a dated, versioned position list; none is available in this mode, so they are not shown rather than using today's positions."; return C; }
+    if (!P || !P.positions || !P.version) { C.why = "Contributions aren’t available."; return C; }
     C.version = P.version; C.sha = P.sha256_16 || null;
-    if (!I.weeks) { C.state = I.weeksState === "error" ? "unavailable" : "loading"; C.why = I.weeksState === "error" ? "Some weeks’ lineups did not load, so contributions are not shown." : "Loading the weekly lineups…"; return C; }
+    if (!I.weeks) { C.state = I.weeksState === "error" ? "unavailable" : "loading"; C.why = I.weeksState === "error" ? "Some lineups didn’t load, so contributions aren’t shown." : "Loading the weekly lineups…"; return C; }
     var through = M.through, FIDS = M.fids, team = {};
     payload.weeklyScores.forEach(function (r) { team[r.fid + "|" + r.w] = Number(r.ts); });
     var byPos = {}, bySlot = {}, audit = {}, problems = [], noScore = [], missingWeeks = [];
