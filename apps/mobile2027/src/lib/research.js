@@ -14,7 +14,7 @@
   var esc = F.esc;
   function arr(x) { return Array.isArray(x) ? x : []; }
   function btn(a, cls, attrs, label) { return '<button class="' + cls + '" data-act="' + a + '"' + attrs + ">" + label + "</button>"; }
-  function fresh() { return { news: {}, depth: {}, nf: "all", nteam: "", dview: "pos", dpos: "QB", dteam: "", dside: "offense" }; }
+  function fresh() { return { news: {}, rep: {}, src: "all", nmore: false, depth: {}, nf: "all", nteam: "", dview: "pos", dpos: "QB", dteam: "", dside: "offense" }; }
   var TEAMS = ["ARI", "ATL", "BAL", "BUF", "CAR", "CHI", "CIN", "CLE", "DAL", "DEN", "DET", "GB", "HOU", "IND", "JAX", "KC", "LAC", "LAR", "LV", "MIA", "MIN", "NE", "NO", "NYG", "NYJ", "PHI", "PIT", "SEA", "SF", "TB", "TEN", "WAS"];
 
   function ago(iso) {
@@ -48,23 +48,54 @@
     var h = it.link ? '<a class="rsh" href="' + esc(it.link) + '" target="_blank" rel="noopener noreferrer">' + esc(it.headline) + "</a>" : '<b class="rsh">' + esc(it.headline) + "</b>";
     return '<div class="rsn">' + (ppl ? '<div class="rsp">' + ppl + "</div>" : "") + h + '<small class="mu">' + esc(ago(it.published)) + " · ESPN" + (it.kind !== "News" ? " " + esc(it.kind.toLowerCase()) : "") + (it.teams && it.teams.length ? " · " + esc(it.teams.length > 3 ? (it.teams.length >= 30 ? "League-wide" : it.teams.slice(0, 3).join(", ") + " +" + (it.teams.length - 3)) : it.teams.join(", ")) : "") + "</small></div>";
   }
+  // the reported layer (Keith 2026-11-29 ruled "A" on #1356): a reporter's Bluesky post or a team site's headline, with credit and a link. Players
+  // in it are MENTIONS (an exact full-name match), never a status; the card says so.
+  function mentionLine(S, M, it) {
+    var m = arr(it.mentions); if (!m.length) return "";
+    return '<div class="rsp"><span class="mu sm">Mentions</span>' + m.map(function (x) { return who(S, M, x.mfl, ""); }).join(" ") + "</div>";
+  }
+  function repItem(S, M, it) {
+    if (it.source === "bluesky") {
+      return '<div class="rsn rep"><div class="rsa"><b>' + esc(it.author.name) + '</b><small class="mu">@' + esc(it.author.handle) + " · " + esc(ago(it.published)) + '</small></div><div class="rst">' + esc(it.headline) + "</div>" + mentionLine(S, M, it) +
+        (it.url ? '<a class="rsv" href="' + esc(it.url) + '" target="_blank" rel="noopener noreferrer">View on Bluesky ↗</a>' : "") + "</div>";
+    }
+    return '<div class="rsn rep"><a class="rsh" href="' + esc(it.url) + '" target="_blank" rel="noopener noreferrer">' + esc(it.headline) + '</a><small class="mu">' + esc(it.author.site) + " · " + esc(ago(it.published)) + "</small>" + mentionLine(S, M, it) + "</div>";
+  }
+  function idsOf(it) { return arr(it.athletes).concat(arr(it.mentions)).map(function (a) { return a.mfl; }).filter(Boolean); }
   var NF = [["all", "All"], ["mine", "My players"], ["fa", "Free agents"]];
+  var SRC = [["all", "All sources"], ["espn", "ESPN"], ["bluesky", "Reporters"], ["team", "Team sites"]];
   function keep(S, M, it, f) {
     if (f === "all") return true;
-    return arr(it.athletes).some(function (a) {
-      var p = a.mfl && M ? M.playerOf(S, a.mfl) : null; if (!p) return false;
+    return idsOf(it).some(function (id) {
+      var p = M ? M.playerOf(S, id) : null; if (!p) return false;
       return f === "fa" ? p.status === "fa" || !p.franchiseId : !!(S.me && S.me.signedIn && p.franchiseId === S.me.fid);
     });
   }
+  function onTeam(S, M, it, code) {
+    if (!code) return true;
+    if (arr(it.teams).indexOf(code) >= 0) return true;
+    return idsOf(it).some(function (id) { var p = M ? M.playerOf(S, id) : null; return p && F.commonCode(p.nflTeam || "") === code; });
+  }
+  function partLine(r, what) {
+    if (!r || r.state === "loading") return '<div class="ex">Loading ' + what + "…</div>";
+    if (r.state !== "ok") return '<div class="ex">' + what.charAt(0).toUpperCase() + what.slice(1) + " couldn’t be read. " + btn("rsnretry", "link", "", "Try again") + "</div>";
+    return arr(r.data.missing).length ? '<div class="ex">No answer from ' + esc(r.data.missing.join(", ")) + ".</div>" : "";
+  }
   function newsBody(S, M) {
-    var X = S.rs, r = rec(S, "news", X.nteam || "all"), wait = waitOr(r, "news", "rsnretry");
+    var X = S.rs, src = X.src || "all", es = rec(S, "news", X.nteam || "all"), so = rec(S, "rep", "social"), tm = rec(S, "rep", "teams");
     var chips = '<div class="txf" role="group" aria-label="Show">' + NF.map(function (f) { return btn("rsnf", "chipb", ' data-v="' + f[0] + '" aria-pressed="' + (X.nf === f[0]) + '"', f[1]); }).join("") + "</div>";
+    var srcs = '<div class="txf" role="group" aria-label="Source">' + SRC.map(function (f) { return btn("rsnsrc", "chipb", ' data-v="' + f[0] + '" aria-pressed="' + (src === f[0]) + '"', f[1]); }).join("") + "</div>";
     var pick = '<label class="mkh" for="rsnteam">NFL team</label><select id="rsnteam" class="mksel" data-act="rsnteam"><option value="">All teams</option>' + TEAMS.map(function (c) { return '<option value="' + c + '"' + (X.nteam === c ? " selected" : "") + ">" + c + "</option>"; }).join("") + "</select>";
-    if (wait) return chips + pick + wait;
-    var list = arr(r.data.items).filter(function (it) { return keep(S, M, it, X.nf); });
-    var body = list.length ? '<div class="card rsl">' + list.map(function (it) { return item(S, M, it); }).join("") + "</div>" :
-      '<div class="ex pad">No ESPN news ' + (X.nf === "mine" ? "on your players" : X.nf === "fa" ? "on free agents" : "") + (X.nteam ? " for " + esc(X.nteam) : "") + " right now.</div>";
-    return chips + pick + body + '<div class="ex">News: ESPN’s own reporting (the latest ' + (X.nteam ? "for the team" : "league-wide") + "). Tap a headline to read it on espn.com.</div>";
+    var all = [], notes = "";
+    if (src === "all" || src === "espn") { notes += partLine(es, "ESPN news"); if (es && es.state === "ok") arr(es.data.items).forEach(function (it) { all.push({ at: it.published, html: function () { return item(S, M, it); }, it: it }); }); }
+    if (src === "all" || src === "bluesky") { notes += partLine(so, "reporters"); if (so && so.state === "ok") arr(so.data.items).forEach(function (it) { all.push({ at: it.published, html: function () { return repItem(S, M, it); }, it: it }); }); }
+    if (src === "all" || src === "team") { notes += partLine(tm, "team sites"); if (tm && tm.state === "ok") arr(tm.data.items).forEach(function (it) { all.push({ at: it.published, html: function () { return repItem(S, M, it); }, it: it }); }); }
+    var list = all.filter(function (x) { return keep(S, M, x.it, X.nf) && (x.it.source === undefined ? true : onTeam(S, M, x.it, X.nteam)); })
+      .sort(function (a, b) { return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; });
+    var shown = list.slice(0, X.nmore ? list.length : 40);
+    var body = shown.length ? '<div class="card rsl">' + shown.map(function (x) { return x.html(); }).join("") + "</div>" + (shown.length < list.length ? btn("rsnmore", "btn blk", "", "Show all " + list.length) : "") :
+      '<div class="ex pad">No news ' + (X.nf === "mine" ? "on your players" : X.nf === "fa" ? "on free agents" : "") + (X.nteam ? " for " + esc(X.nteam) : "") + " right now.</div>";
+    return chips + srcs + pick + notes + body + '<div class="ex">ESPN’s own reporting, reporters’ public Bluesky posts and the teams’ own sites. “Mentions” are matched by name, not an official tag, so they never change a player’s status.</div>';
   }
 
   // ---------- depth charts ----------
@@ -153,6 +184,11 @@
       var mine = nr ? arr(nr.data.items).filter(function (it) { return arr(it.athletes).some(function (a) { return a.mfl && a.mfl === p.id; }); }) : [];
       out += mine.length ? '<div class="rsl">' + mine.map(function (it) { return item(S, M, it); }).join("") + "</div>" : '<div class="ex">No recent ESPN news on him.</div>';
     }
+    // reporters' posts and team-site headlines that name him (by name, so labeled)
+    var rp = [];
+    ["social", "teams"].forEach(function (k) { var r2 = rec(S, "rep", k); if (r2 && r2.state === "ok") arr(r2.data.items).forEach(function (it) { if (arr(it.mentions).some(function (m) { return m.mfl === p.id; })) rp.push(it); }); });
+    rp.sort(function (a, b) { return a.published < b.published ? 1 : -1; });
+    out += '<div class="sec2">Reporters and team sites</div>' + (rp.length ? '<div class="rsl">' + rp.slice(0, 12).map(function (it) { return repItem(S, M, it); }).join("") + '</div><div class="ex">Matched by his name, not an official tag.</div>' : '<div class="ex">No recent posts naming him.</div>');
     if (mflUrl) out += '<a class="btn blk rsmfl" href="' + esc(mflUrl) + '" target="_blank" rel="noopener noreferrer">More news on MFL ↗</a><div class="ex">MFL carries RotoWire’s updates, which aren’t ours to show here.</div>';
     return out;
   }

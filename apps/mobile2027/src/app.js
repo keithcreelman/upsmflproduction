@@ -1037,17 +1037,20 @@
     var h = S.rs[kind]; if (!h[key] || h[key].state !== "ok") h[key] = { state: "loading" };
     ask(force).then(function (r) { h[key] = r.state === "ok" ? { state: "ok", data: r.data } : { state: "error", why: r.error || "" }; render(true); });
   }
-  function rsNews(force) { var k = S.rs.nteam || "all"; rsRead("news", k, function (f) { return loader.loadNflNews(S.rs.nteam || "", f); }, force); }
+  function rsRep(force) { ["social", "teams"].forEach(function (part) { rsRead("rep", part, function (f) { return loader.loadNflReported(part, f); }, force); }); }   // reporters and team sites (Keith 11-29 "A")
+  function rsNews(force) { var k = S.rs.nteam || "all"; rsRead("news", k, function (f) { return loader.loadNflNews(S.rs.nteam || "", f); }, force); rsRep(force); }
   function rsDepth(team, force) { rsRead("depth", team, function (f) { return loader.loadNflDepth(team, f); }, force); }
   function rsDepthView(force) { rsDepth(S.rs.dview === "team" ? S.rs.dteam || S.rsUi.TEAMS[0] : "ALL", force); }
   function rsProfile(force) {
     var p = S.profile && U.model.playerOf(S, S.profile.pid), team = p ? U.format.commonCode(p.nflTeam || "") : "";
     if (!team) { render(true); return; }
-    rsDepth(team, force); rsRead("news", team, function (f) { return loader.loadNflNews(team, f); }, force);
+    rsDepth(team, force); rsRead("news", team, function (f) { return loader.loadNflNews(team, f); }, force); rsRep(force);
   }
   function rsHandle(act, v) {
     var X = S.rs;
-    if (act === "rsnf") { X.nf = v || "all"; render(true); }
+    if (act === "rsnf") { X.nf = v || "all"; X.nmore = false; render(true); }
+    else if (act === "rsnsrc") { X.src = v || "all"; X.nmore = false; render(true); }
+    else if (act === "rsnmore") { X.nmore = true; render(true); }
     else if (act === "rsnteam") { X.nteam = v || ""; render(true); rsNews(false); }
     else if (act === "rsnretry") { if (S.profile) rsProfile(true); else rsNews(true); }
     else if (act === "rsdview") { X.dview = v === "team" ? "team" : "pos"; render(true); rsDepthView(false); }

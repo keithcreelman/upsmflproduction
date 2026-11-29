@@ -52,7 +52,9 @@
   // sportsbook links). The Preview build's list above is unchanged.
   var TEST_RULES = [{ path: "/api/nfl-scoreboard", query: ["season", "week", "type"] }, { path: "/api/nfl-game", query: ["event", "season"] }, { path: "/api/scoring-rules", query: ["L", "YEAR"] },
     // player news and depth charts (Keith 2026-11-29, "Player card + Market"): ESPN through the Worker; team=ALL is every team's chart
-    { path: "/api/nfl-news", query: ["season", "team"] }, { path: "/api/nfl-depth", query: ["team", "season"] }];   // nfl-game: one game's box score; scoring-rules: the league's MFL scoring settings (Keith 2026-11-28)
+    { path: "/api/nfl-news", query: ["season", "team"] }, { path: "/api/nfl-depth", query: ["team", "season"] },
+    // the reported layer (Keith 2026-11-29 ruled "A" on #1356): reporters' Bluesky posts (part=social) and team-site headlines (part=teams)
+    { path: "/api/nfl-reported", query: ["part", "season"] }];   // nfl-game: one game's box score; scoring-rules: the league's MFL scoring settings (Keith 2026-11-28)
   function rulesFor(cfg) {
     if (!cfg || cfg.projections !== "mfl") return RULES;
     return RULES.map(function (r) { return r.types ? { path: r.path, query: r.query, types: MFL_PROJ_TYPES } : r; }).concat(TEST_RULES);
@@ -125,6 +127,7 @@
       nflGame: function (ev) { return base + "/api/nfl-game?" + q({ event: ev, season: Y }); },
       scoringRules: base + "/api/scoring-rules?" + q({ L: L, YEAR: Y }),
       nflNews: function (team) { return base + "/api/nfl-news?" + q(team ? { season: Y, team: team } : { season: Y }); },
+      nflReported: function (part) { return base + "/api/nfl-reported?" + q({ part: part, season: Y }); },
       nflDepth: function (team) { return base + "/api/nfl-depth?" + q({ team: team, season: Y }); },
       fullSchedule: base + "/api/mfl-export?" + q({ TYPE: "nflSchedule", L: L, YEAR: Y, JSON: 1, W: "ALL" }),
       box: function (id) { return base + "/api/player-weekly-box?" + q({ season: Y, mfl_id: id, L: L }); },
@@ -529,6 +532,15 @@
         });
       }, force);
     }
+    function loadNflReported(part, force) {
+      return cached("nflr:" + part, 5 * 60 * 1000, function () {
+        return settle(get(urls.nflReported(part), part === "social" ? "reporters' posts" : "team-site news")).then(function (r) {
+          if (r.state !== "ok") return r;
+          if (!r.data || r.data.ok !== true || !Array.isArray(r.data.items)) return { state: "error", data: null, error: "Unexpected answer" };
+          return { state: "ok", data: r.data, at: Date.now() };
+        });
+      }, force);
+    }
     function loadNflDepth(team, force) {
       return cached("nfld:" + team, 30 * 60 * 1000, function () {
         return settle(get(urls.nflDepth(team), "NFL depth chart")).then(function (r) {
@@ -587,7 +599,7 @@
       return by;
     }
 
-    return { urls: urls, log: log, get: get, loadCore: loadCore, loadPenalty: loadPenalty, loadNextSeason: loadNextSeason, loadPlayers: loadPlayers, loadCalendar: loadCalendar, loadSchedule: loadSchedule, loadStatus: loadStatus, loadMatchups: loadMatchups, loadScores: loadScores, loadWeekly: loadWeekly, loadStandings: loadStandings, loadFantasySchedule: loadFantasySchedule, loadTransactions: loadTransactions, loadNflBoard: loadNflBoard, loadNflGame: loadNflGame, loadScoringRules: loadScoringRules, loadNflNews: loadNflNews, loadNflDepth: loadNflDepth, loadWeeklyBox: loadWeeklyBox, projections: projections, positionSeasonStats: positionSeasonStats, clearErrors: clearErrors, summary: summary };
+    return { urls: urls, log: log, get: get, loadCore: loadCore, loadPenalty: loadPenalty, loadNextSeason: loadNextSeason, loadPlayers: loadPlayers, loadCalendar: loadCalendar, loadSchedule: loadSchedule, loadStatus: loadStatus, loadMatchups: loadMatchups, loadScores: loadScores, loadWeekly: loadWeekly, loadStandings: loadStandings, loadFantasySchedule: loadFantasySchedule, loadTransactions: loadTransactions, loadNflBoard: loadNflBoard, loadNflGame: loadNflGame, loadScoringRules: loadScoringRules, loadNflNews: loadNflNews, loadNflDepth: loadNflDepth, loadNflReported: loadNflReported, loadWeeklyBox: loadWeeklyBox, projections: projections, positionSeasonStats: positionSeasonStats, clearErrors: clearErrors, summary: summary };
   }
 
   return { RULES: RULES, rulesFor: rulesFor, check: check, createLoader: createLoader, PROJECTION_IDS: PROJECTION_IDS, POSITION_GROUPS: POSITION_GROUPS, normIds: normIds };

@@ -997,3 +997,9 @@ a.rsh:after{content:" ↗";color:var(--mu);font-weight:400}
 .rsbi{display:flex;align-items:baseline;gap:4px;min-width:0}
 .rso{font-size:10px;color:var(--mu);min-width:9px}
 .rsx{font-size:11px}
+
+/* reported layer (Keith 2026-11-29 "A"): reporters' posts and team-site headlines */
+.rsa{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline}
+.rst{line-height:1.35;white-space:pre-line;overflow-wrap:anywhere}
+.rsv{font-size:12px;color:var(--ac);text-decoration:none;align-self:flex-start}
+.rsp .mu.sm{margin-right:2px}

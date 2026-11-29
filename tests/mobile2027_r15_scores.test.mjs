@@ -43,7 +43,7 @@ const FA = [
 const HOT = [{ id: "90001", percent: 27.4 }, { id: "0517", percent: 26.3 }, { id: "90002", percent: 14.6 }, { id: "90003", percent: 3.1 }];
 
 function boot(opts = {}) {
-  const W = { espn: opts.espn || null, espnReads: [], rules: opts.rules || null, rulesReads: [], news: opts.news || null, depth: opts.depth || null, rsReads: [], game: opts.game || null, gameReads: [], league: opts.league || null, future: !!opts.future, nextWeekly: opts.nextWeekly || null, pastWeekly: opts.pastWeekly || null, detail: [], detailFail: !!opts.detailFail, live: opts.live || LIVE(), liveReads: [], timers: [], size: opts.rosterSize || 30, mode: opts.mode || "bbid", rounds: (opts.rounds || []).map((r) => ({ round: r.round, picks: r.picks.map((p) => ({ ...p })) })), posts: [], roster: team(ME).players.map((p) => p.id),
+  const W = { espn: opts.espn || null, espnReads: [], rules: opts.rules || null, rulesReads: [], news: opts.news || null, depth: opts.depth || null, rep: opts.rep || null, rsReads: [], game: opts.game || null, gameReads: [], league: opts.league || null, future: !!opts.future, nextWeekly: opts.nextWeekly || null, pastWeekly: opts.pastWeekly || null, detail: [], detailFail: !!opts.detailFail, live: opts.live || LIVE(), liveReads: [], timers: [], size: opts.rosterSize || 30, mode: opts.mode || "bbid", rounds: (opts.rounds || []).map((r) => ({ round: r.round, picks: r.picks.map((p) => ({ ...p })) })), posts: [], roster: team(ME).players.map((p) => p.id),
     loseReply: 0, dropWrite: 0, sneak: null, refuse: null };
   const calls = [];
   const answer = (status, body) => ({ ok: status < 400, status, text: async () => JSON.stringify(body), headers: { get: () => "" } });
@@ -85,6 +85,7 @@ function boot(opts = {}) {
     if (p === "/api/mfl-export" && T === "projectedScores") return answer(200, { projectedScores: { week: u.searchParams.get("W"), playerScore: [{ id: "90001", score: "13.6" }, { id: "90002", score: "9" }, { id: "90003", score: "" }, { id: "15698", score: "18" }, { id: "16080", score: "16" }, { id: "17051", score: "10" }, { id: "13635", score: "9" }] } });
     if (p === "/api/mfl-export" && T === "rosters") return answer(200, { rosters: { franchise: { id: ME, player: W.roster.map((id) => ({ id })) } } });
     if (p === "/roster-workbench") return answer(200, FX.roster_workbench);
+    if (p === "/api/nfl-reported") { const part = u.searchParams.get("part"); W.rsReads.push("rep:" + part); const v = W.rep && W.rep[part]; return v ? answer(200, v) : answer(404, { ok: false }); }
     if (p === "/api/nfl-news" || p === "/api/nfl-depth") { const k = (p === "/api/nfl-news" ? "news:" : "depth:") + (u.searchParams.get("team") || "all"); W.rsReads.push(k); const src = p === "/api/nfl-news" ? W.news : W.depth; const v = src && src[u.searchParams.get("team") || "all"]; return v ? answer(200, v) : answer(404, { ok: false }); }
     if (p === "/api/scoring-rules") { W.rulesReads.push(u.searchParams.get("L") + "|" + u.searchParams.get("YEAR")); return W.rules ? answer(200, W.rules) : answer(404, { ok: false }); }
     if (p === "/api/nfl-game") { W.gameReads.push(u.searchParams.get("event")); return W.game ? answer(200, W.game) : answer(404, { ok: false }); }
@@ -400,28 +401,38 @@ const RS_NEWS = { ok: true, source: "espn", team: null, items: [
   { id: "2", kind: "News", headline: "Purdy limited at practice", published: new Date(Date.now() - 3 * 3600e3).toISOString(), link: "https://www.espn.com/nfl/story/_/id/2", athletes: [{ espn: "1", mfl: "15698", name: "Brock Purdy" }], teams: ["SF"] },
   { id: "3", kind: "News", headline: "Free agent signs", published: new Date(Date.now() - 5 * 3600e3).toISOString(), link: "https://www.espn.com/nfl/story/_/id/3", athletes: [{ espn: "9", mfl: "90001", name: "FA Guy" }], teams: [] },
   { id: "4", kind: "Story", headline: "League story", published: new Date(Date.now() - 26 * 3600e3).toISOString(), link: "", athletes: [], teams: ["DEN"] }] };
+const ago = (h) => new Date(Date.now() - h * 3600e3).toISOString();
+const REP = { social: { ok: true, layer: "reported", part: "social", missing: ["Matt Barrows"], items: [{ id: "bsky:1", kind: "Post", source: "bluesky", author: { handle: "rapsheet.bsky.social", name: "Ian Rapoport" }, headline: "49ers QB Brock Purdy is out Sunday.", published: ago(1), url: "https://bsky.app/profile/rapsheet.bsky.social/post/3abc", mentions: [{ mfl: "15698", said: "brock purdy" }], teams: ["SF"] }] },
+  teams: { ok: true, layer: "reported", part: "teams", missing: [], items: [{ id: "team:x", kind: "Team site", source: "team", author: { team: "SF", site: "49ers.com" }, headline: "Injury update: Brock Purdy", published: ago(4), url: "https://www.49ers.com/news/injury", mentions: [{ mfl: "15698", said: "brock purdy" }], teams: ["SF"] }] } };
 const QBROW = (a, b) => ({ slot: "QB", pos: "QB", players: [{ name: a[0], espn: "1", mfl: a[1], injury: "" }, { name: b[0], espn: "2", mfl: b[1], injury: b[2] || "" }] });
 const SF_DEPTH = { ok: true, source: "espn", team: "SF", groups: [{ side: "offense", label: "Offense", formation: "3WR 1TE", rows: [QBROW(["Brock Purdy", "15698"], ["Mac Jones", "", "Questionable"]), { slot: "WR1", pos: "WR", players: [{ name: "WR One", espn: "5", mfl: "", injury: "" }] }] },
   { side: "defense", label: "Defense", formation: "Base 4-3 D", rows: [{ slot: "LDE", pos: "DE", players: [{ name: "Edge", espn: "6", mfl: "", injury: "" }] }] }] };
 test("Player news and depth charts (Keith 2026-11-29, \"Player card + Market\"): Market › News filters, Market › Depth by position and by team, and the player card's News tab", async () => {
   const depthAll = { ok: true, source: "espn", team: "ALL", missing: ["NYJ"], teams: { SF: SF_DEPTH.groups, DEN: [{ side: "offense", label: "Offense", formation: "3WR 1TE", rows: [{ slot: "QB", pos: "QB", players: [{ name: "Bo Nix", espn: "1", mfl: "", injury: "" }, { name: "Backup", espn: "2", mfl: "", injury: "" }, { name: "Third Guy", espn: "3", mfl: "", injury: "Out" }, { name: "Fourth Guy", espn: "4", mfl: "", injury: "" }] }] }] } };
-  const a = await boot2({ news: { all: RS_NEWS, SF: RS_NEWS }, depth: { ALL: depthAll, SF: SF_DEPTH, ARI: SF_DEPTH } });
+  const a = await boot2({ rep: REP, news: { all: RS_NEWS, SF: RS_NEWS }, depth: { ALL: depthAll, SF: SF_DEPTH, ARI: SF_DEPTH } });
   await a.click({ "data-act": "nav", "data-v": "market" }); await tick(40);
   const tabs = a.html().match(/<div class="tabs stk tabs4" role="tablist">.*?<\/div>/)[0];
   t.match(text(tabs), /Find Bids.* News Depth/, "Market: Find | Bids | News | Depth");
   t.equal(a.W.rsReads.length, 0, "nothing read until a tab is opened");
   await a.click({ "data-act": "mksub", "data-v": "news" }); await tick(40);
   let tx = text(a.html());
-  t.deepEqual(a.W.rsReads, ["news:all"]);
-  t.match(tx, /All My players Free agents NFL team All teams .* Brock Purdy Yours Purdy limited at practice 3h ago · ESPN · SF FA Guy FA Free agent signs 5h ago · ESPN League story 26h ago · ESPN story · DEN/, "newest first; who has him (Yours / FA); ESPN; teams");
+  t.deepEqual(a.W.rsReads.slice().sort(), ["news:all", "rep:social", "rep:teams"], "ESPN, reporters and team sites, one read each");
+  t.match(tx, /All My players Free agents All sources ESPN Reporters Team sites NFL team All teams .* No answer from Matt Barrows\. Ian Rapoport @rapsheet\.bsky\.social · 1h ago 49ers QB Brock Purdy is out Sunday\. Mentions Brock Purdy Yours View on Bluesky ↗ Brock Purdy Yours Purdy limited at practice 3h ago · ESPN · SF Injury update: Brock Purdy 49ers\.com · 4h ago Mentions Brock Purdy Yours FA Guy FA Free agent signs 5h ago · ESPN League story 26h ago · ESPN story · DEN/, "all sources, newest first; a post credited with a link; players named in it are Mentions; a source that didn't answer is said");
+  t.match(tx, /“Mentions” are matched by name, not an official tag, so they never change a player’s status\./);
+  t.match(a.html(), /<a class="rsv" href="https:\/\/bsky\.app\/profile\/rapsheet\.bsky\.social\/post\/3abc" target="_blank" rel="noopener noreferrer">View on Bluesky ↗<\/a>/);
+  await a.click({ "data-act": "rsnsrc", "data-v": "bluesky" }); tx = text(a.html());
+  t.match(tx, /Purdy is out Sunday/); t.doesNotMatch(tx, /Purdy limited at practice|Injury update/, "Reporters: only the posts");
+  await a.click({ "data-act": "rsnsrc", "data-v": "team" }); tx = text(a.html());
+  t.match(tx, /Injury update: Brock Purdy/); t.doesNotMatch(tx, /out Sunday|limited at practice/, "Team sites: only the teams' headlines");
+  await a.click({ "data-act": "rsnsrc", "data-v": "all" });
   t.equal(text(require_rs().newsBody({ rs: { news: { all: { state: "ok", data: { items: [{ id: "9", kind: "Story", headline: "Uniforms", published: "", link: "", athletes: [], teams: Array.from({ length: 32 }, (_, i) => "T" + i) }, { id: "8", kind: "News", headline: "Five", published: "", link: "", athletes: [], teams: ["A", "B", "C", "D", "E"] }] } } }, nf: "all", nteam: "" }, me: {} }, null)).match(/ESPN story · League-wide .* ESPN · A, B, C \+2/) != null, true, "many teams: League-wide, or the first three and a count");
   t.match(a.html(), /<a class="rsh" href="https:\/\/www\.espn\.com\/nfl\/story\/_\/id\/2" target="_blank" rel="noopener noreferrer">Purdy limited at practice<\/a>/, "a headline opens espn.com");
   await a.click({ "data-act": "rsnf", "data-v": "mine" }); tx = text(a.html());
-  t.match(tx, /Purdy limited at practice/); t.doesNotMatch(tx, /Free agent signs|League story/, "My players: only news tagging one of yours");
+  t.match(tx, /Purdy is out Sunday.*Purdy limited at practice.*Injury update/); t.doesNotMatch(tx, /Free agent signs|League story/, "My players: tagged or mentioned players of yours");
   await a.click({ "data-act": "rsnf", "data-v": "fa" }); tx = text(a.html());
   t.match(tx, /Free agent signs/); t.doesNotMatch(tx, /Purdy limited/, "Free agents: only news tagging a free agent");
   await a.change({ "data-act": "rsnteam" }, "SF"); await tick(30);
-  t.deepEqual(a.W.rsReads, ["news:all", "news:SF"], "a team's own feed");
+  t.ok(a.W.rsReads.includes("news:SF"), "a team's own ESPN feed");
   // depth by position (the screenshot's view) and by team
   await a.click({ "data-act": "mksub", "data-v": "depth" }); await tick(40);
   tx = text(a.html());
@@ -441,7 +452,7 @@ t.match(tx, /By position By team QB RB WR TE K P DL LB DB Team Starter Behind hi
   t.match(a.html(), /data-act="ptab" data-v="news" aria-selected="false">News<\/button>/, "News where Preview 0 has its Schedule placeholder");
   await a.click({ "data-act": "ptab", "data-v": "news" }); await tick(40);
   const card = text(a.html().split('class="pbody"')[1] || "");
-  t.match(card, /Depth chart QB 1st of 2 SF offense B\. Purdy You M\. Jones Q News Brock Purdy Yours Purdy limited at practice 3h ago · ESPN · SF More news on MFL ↗ MFL carries RotoWire’s updates, which aren’t ours to show here\./, "his spot, the others at it, ESPN news tagging him, his MFL page");
+  t.match(card, /Depth chart QB 1st of 2 SF offense B\. Purdy You M\. Jones Q News Brock Purdy Yours Purdy limited at practice 3h ago · ESPN · SF Reporters and team sites Ian Rapoport @rapsheet\.bsky\.social · 1h ago 49ers QB Brock Purdy is out Sunday\. Mentions Brock Purdy Yours View on Bluesky ↗ Injury update: Brock Purdy 49ers\.com · 4h ago Mentions Brock Purdy Yours Matched by his name, not an official tag\. More news on MFL ↗ MFL carries RotoWire’s updates, which aren’t ours to show here\./, "his spot, the others at it, ESPN news tagging him, his MFL page");
   t.doesNotMatch(card, /Free agent signs/, "only news that tags him");
   t.match(a.html(), /href="https:\/\/www48\.myfantasyleague\.com\/\d{4}\/player\?L=\d+&amp;P=15698"/);
   t.equal(a.W.posts.length, 0);
