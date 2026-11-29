@@ -87,17 +87,17 @@ function preseasonPickup(daysBeforeKickoff) {
     acquisitionTypeLabel: "Waiver", acquisitionDate: new Date(acqMs).toISOString().slice(0, 10),
   };
 }
-function inSeasonPickup(daysSinceAcq) {
-  // A fixed calendar day, well after Week 1 kickoff (Sept 9). standardExtensionWindow
-  // reconstructs acqDate from the DATE STRING at noon ET internally — __nowMsForTest
-  // must be computed from that SAME noon-ET instant, not an arbitrary precise moment,
-  // or a UTC/ET day-boundary mismatch shifts every day-count test by up to a day.
+function inSeasonPickup(offsetMs) {
+  // A waiver claim made in the 9:00 AM ET run, well after Week 1 kickoff
+  // (Sept 9). #1533 (Keith 2026-11-26, "It should be from the time of
+  // acquisition"): the clock runs from the EXACT acquisition instant
+  // (acquisitionUnix), so __nowMsForTest is that instant plus the offset.
   const acqDateOnly = "2026-09-14";
-  const acqNoonEtMs = Date.parse(acqDateOnly + "T12:00:00-04:00");
+  const acqMs = Date.parse(acqDateOnly + "T09:00:00-04:00");
   return {
     years: 1, type: "Vet-WW", special: "CL 1|TCV 3K|AAV 3K", salary: 3000,
-    acquisitionTypeLabel: "Waiver", acquisitionDate: acqDateOnly,
-    __nowMsForTest: acqNoonEtMs + daysSinceAcq * DAY,
+    acquisitionTypeLabel: "Waiver", acquisitionDate: acqDateOnly, acquisitionUnix: acqMs / 1000,
+    __nowMsForTest: acqMs + offsetMs,
   };
 }
 
@@ -168,12 +168,12 @@ check('ladder UNRESOLVED (server never answered): fails closed, not extension-el
   } finally { Date.now = savedNow; }
 });
 
-console.log("\nPRESERVED: genuine in-season WW/FCFS pickup still uses the days-15-28 clock");
+console.log("\ngenuine in-season WW/FCFS pickup: extension from 14 to 28 days after the exact acquisition instant (#1533)");
 for (const [label, daysSinceAcq, expected] of [
-  ["day 14 (still MYM territory, not extension yet)", 14, false],
-  ["day 15 (extension opens)", 15, true],
-  ["day 28 (last eligible day)", 28, true],
-  ["day 29 (window shut)", 29, false],
+  ["1 second before 14 days (still MYM territory)", 14 * DAY - 1000, false],
+  ["exactly 14 days (extension opens)", 14 * DAY, true],
+  ["exactly 28 days (last eligible instant)", 28 * DAY, true],
+  ["1 second after 28 days (window shut)", 28 * DAY + 1000, false],
 ]) {
   check(`in-season pickup, ${label}: extensionEligible=${expected}`, () => {
     RW.state.weekKickoffs[1] = WEEK1_KICKOFF_MS;

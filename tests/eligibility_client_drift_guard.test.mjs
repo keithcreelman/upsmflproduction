@@ -98,7 +98,9 @@ check('mobile: the off-ladder ("plain held veteran") branch now checks the share
   // with NOTHING for the else (non-ladder) case — extensionEligible stayed
   // whatever the shape-only value above computed. There must now be an
   // else branch that consults the shared module.
-  assert.match(body, /if \(ladder\)/, "the ladder branch must still be present (server-resolved rung, untouched)");
+  // #1533: a player who arrived by TRADE skips the ladder and is judged on the
+  // trade's own four-week window, so the branch reads `if (ladder && !tradedIn)`.
+  assert.match(body, /if \(ladder( && !tradedIn)?\)/, "the ladder branch must still be present (server-resolved rung, untouched)");
   assert.match(body, /else if \(extensionEligible\)/, "an off-ladder branch must exist alongside the ladder branch");
   assert.match(body, /UPS_CONTRACT_WINDOWS/);
   assert.match(body, /standardExtensionWindow\(/);
