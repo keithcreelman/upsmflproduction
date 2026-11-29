@@ -447,8 +447,15 @@ export function build(outDir, srcDir = SRC, git = gitState, sharedDir = SHARED_D
   const digest = digestOf(files);
   const manifest = { build: test ? "test" : "preview0", mode: test ? TEST_MODE : MODE, source: { commit: state.commit }, digest, files: files.map(({ path: p, bytes, sha256 }) => ({ path: p, bytes, sha256 })) };
   if (opts.dev) manifest.dev = true; // not accepted by deploy_preview.mjs
+  let written = files;
+  if (opts.bundle) {
+    const b = makeBundle(files);
+    if (!b.ok) return { ok: false, problems: b.problems };
+    written = b.files.map((x) => x.path === "_headers" ? Object.assign({}, x, { buf: Buffer.from(x.buf.toString("utf8").replace(/\n*$/, "\n") + BUNDLE_HEADERS, "utf8") }) : x);
+    manifest.bundle = { version: b.version, path: b.dir + "app.js", sha256: b.files[1].sha256, of: b.of, css: b.css.map((p) => b.dir + p) };
+  }
   fs.rmSync(outDir, { recursive: true, force: true });
-  for (const x of files) {
+  for (const x of written) {
     const dest = path.join(outDir, x.path);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.writeFileSync(dest, x.buf);
@@ -456,6 +463,51 @@ export function build(outDir, srcDir = SRC, git = gitState, sharedDir = SHARED_D
   fs.writeFileSync(path.join(outDir, "build-manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
   return { ok: true, digest, manifest, outDir };
 }
+
+// Fix A (Keith 2026-11-28 "Fix a"; ruled 11-28 on #1537: "one versioned file", required before production). Measured 11-28 on the test site:
+// the page loads 42 scripts and the phone asks the server about each one on every open (about 1.7-2.4 s before the app can start its first read).
+// --bundle writes the SAME reviewed bytes as one file under a versioned folder (v/<version>/app.js, plus the style sheets there), which the host may
+// let the phone keep for a year (the folder name changes whenever a byte does), and an index.html that loads only that file. Nothing is
+// transformed: the bundle is each script, in the page's own order, byte for byte, between marker comments (and a ";" so no two files run
+// together); unbundle() splits it back and checks every segment against the reviewed file's SHA-256 before anything is written.
+export const BUNDLE_DIR = "v";
+const MARK = (p, h, n) => "\n;/*@@UPS2027 " + p + " sha256:" + h + " bytes:" + n + "@@*/\n";
+export function makeBundle(files) {
+  const idx = files.find((x) => x.path === "index.html");
+  if (!idx) return { ok: false, problems: ["no index.html to bundle"] };
+  const html = idx.buf.toString("utf8");
+  const srcs = [...html.matchAll(/<script src="([^"]+)"><\/script>\n?/g)].map((m) => m[1]);
+  const csss = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map((m) => m[1]);
+  const byPath = Object.fromEntries(files.map((x) => [x.path, x]));
+  const problems = [];
+  for (const p of srcs.concat(csss)) if (!byPath[p]) problems.push(`index.html loads ${p}, which is not in the build`);
+  if (!srcs.length) problems.push("index.html loads no script");
+  if (problems.length) return { ok: false, problems };
+  const js = "/* UPS 2027: the page's scripts in its own order, byte for byte (apps/mobile2027/scripts/build.mjs makeBundle) */" +
+    srcs.map((p) => MARK(p, byPath[p].sha256, byPath[p].bytes) + byPath[p].buf.toString("utf8")).join("") + "\n";
+  const back = unbundle(js);
+  if (back.length !== srcs.length || back.some((b, i) => b.path !== srcs[i] || sha(Buffer.from(b.text, "utf8")) !== byPath[srcs[i]].sha256)) return { ok: false, problems: ["the bundle does not split back into the reviewed files"] };
+  const version = crypto.createHash("sha256").update(js).update(csss.map((p) => byPath[p].buf.toString("utf8")).join("\n")).digest("hex").slice(0, 12);
+  const dir = BUNDLE_DIR + "/" + version + "/";
+  let out = html.replace(/<script src="[^"]+"><\/script>\n?/g, "");
+  out = out.replace(/<link rel="stylesheet" href="([^"]+)">/g, (m, p) => '<link rel="stylesheet" href="' + dir + p + '">');
+  out = out.replace("</body>", '<script src="' + dir + 'app.js"></script>\n</body>');
+  if (out.indexOf('<script src="' + dir + 'app.js"></script>') < 0) return { ok: false, problems: ["index.html has no </body> to load the bundle before"] };
+  const add = (p, buf) => ({ path: p, bytes: buf.length, sha256: sha(buf), buf });
+  const outFiles = [add("index.html", Buffer.from(out, "utf8")), add(dir + "app.js", Buffer.from(js, "utf8"))].concat(csss.map((p) => add(dir + p, byPath[p].buf)));
+  const keep = files.filter((x) => x.path !== "index.html" && srcs.indexOf(x.path) < 0 && csss.indexOf(x.path) < 0);
+  return { ok: true, version, dir, files: outFiles.concat(keep), of: srcs.map((p) => ({ path: p, sha256: byPath[p].sha256 })), css: csss };
+}
+// The bundle back into its files: [{ path, sha256, text }] in order (the marker's own hash, and the exact bytes between markers).
+export function unbundle(js) {
+  const re = /\n;\/\*@@UPS2027 (\S+) sha256:([0-9a-f]{64}) bytes:(\d+)@@\*\/\n/g, out = [];
+  let m, last = null;
+  while ((m = re.exec(js))) { if (last) last.text = js.slice(last.from, m.index); last = { path: m[1], sha256: m[2], from: re.lastIndex }; out.push(last); }
+  if (last) last.text = js.slice(last.from, js.length - 1);
+  return out.map((x) => ({ path: x.path, sha256: x.sha256, text: x.text }));
+}
+// The host may keep a versioned bundle for a year; the page itself is always asked again.
+export const BUNDLE_HEADERS = "/" + BUNDLE_DIR + "/*\n  Cache-Control: public, max-age=31536000, immutable\n";
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (process.argv.includes("--write-lock")) {
@@ -465,7 +517,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const dev = process.argv.includes("--dev");
     const target = process.argv.includes("--test") ? TEST_MODE : undefined;   // --test: the Test target (see TEST_EDITS)
     const out = path.resolve(process.argv.slice(2).find((a) => !a.startsWith("--")) || path.join(ROOT, target ? (dev ? "dist-test-dev" : "dist-test") : (dev ? "dist-dev" : "dist")));
-    const r = build(out, SRC, gitState, SHARED_DIR, LOCK, { dev, target });
+    const r = build(out, SRC, gitState, SHARED_DIR, LOCK, { dev, target, bundle: process.argv.includes("--bundle") });   // --bundle: fix A (one versioned file)
     if (!r.ok) { console.error("Build refused:\n  " + r.problems.join("\n  ")); process.exit(1); }
     console.log(`Built ${r.manifest.files.length} files (mode ${r.manifest.mode}) into ${out}\nsource commit ${r.manifest.source.commit}\nartifact digest ${r.digest}`);
   }
