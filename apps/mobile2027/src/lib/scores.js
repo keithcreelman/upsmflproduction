@@ -298,7 +298,8 @@
       if (i === 2) h += '<tr class="lgcut lgbye"><td colspan="5">Bye line</td></tr>';
       if (i === 6) h += '<tr class="lgcut"><td colspan="5">Playoff line</td></tr>';
       var mv = r.move ? '<span class="lgmv ' + (r.move > 0 ? "ok" : "wn") + '" aria-label="' + (r.move > 0 ? "up " : "down ") + Math.abs(r.move) + ' from now">' + (r.move > 0 ? "▲" : "▼") + Math.abs(r.move) + "</span>" : "";
-      h += "<tr" + (r.fid === me ? ' class="lgme" aria-current="true"' : "") + '><td class="rk">' + (r.seed != null ? r.seed : "H" + (r.place - 6)) + '</td><td class="t"><b>' + esc(r.name) + '</b><small class="mu scpsw">Week ' + R.week + ": " + esc(r.wkH2h) + " · AP " + esc(r.wkAp) + " · " + f1(r.score) + "</small></td><td>" + esc(r.record) + "</td><td>" + esc(r.ap) + "</td><td>" + mv + "</td></tr>";
+      var nw = function (x) { return '<span class="nw">' + x + "</span>"; };
+      h += "<tr" + (r.fid === me ? ' class="lgme" aria-current="true"' : "") + '><td class="rk">' + (r.seed != null ? r.seed : "H" + (r.place - 6)) + '</td><td class="t"><b>' + esc(r.name) + '</b><small class="mu scpsw">' + nw("Week " + R.week + ": " + esc(r.wkH2h)) + " · " + nw("AP " + esc(r.wkAp)) + " · " + nw(f1(r.score) + " proj") + "</small></td><td>" + esc(r.record) + "</td><td>" + esc(r.ap) + "</td><td>" + mv + "</td></tr>";
     });
     return h + "</tbody></table></div>";
   }
@@ -311,7 +312,9 @@
     else if (b.state !== "ok") inner = '<div class="ex">Couldn’t read the standings.</div>' + btn("scpsretry", "btn blk", "", "Try again");
     else {
       var P = pairs(c, viewFid(S)), R = PS ? PS.project(b.data, w, P.mine.concat(P.rest), function (fid) { var t = c.team(fid); return t && t.hasData ? t.projFinal : NaN; }) : { state: "unavailable", why: "The projection code didn’t load." };
-      inner = R.state === "ok" ? projTable(S, R, b) : '<div class="ex">' + esc(R.why) + "</div>";
+      // a team with no lineup set projects 0.0: said plainly, so a table of ties isn't read as a forecast
+      var none = teamsOf(S).filter(function (t) { var x = c.team(t.id); return x && x.hasData && !(x.starters || []).length; }).map(function (t) { return t.name; });
+      inner = R.state === "ok" ? (none.length ? '<div class="ex wn">' + (none.length === 1 ? esc(none[0]) + " has" : none.length + " teams have") + " no lineup set, so " + (none.length === 1 ? "it projects" : "they project") + " 0.0 this week.</div>" : "") + projTable(S, R, b) : '<div class="ex">' + esc(R.why) + "</div>";
     }
     return head + '<div class="card bandc scps"><h2 class="band"><span class="in">Projected standings</span><span class="sctag">After Week ' + esc(String(w)) + "</span></h2>" + inner + "</div>";
   }
