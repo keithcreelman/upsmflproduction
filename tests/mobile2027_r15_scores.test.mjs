@@ -43,7 +43,7 @@ const FA = [
 const HOT = [{ id: "90001", percent: 27.4 }, { id: "0517", percent: 26.3 }, { id: "90002", percent: 14.6 }, { id: "90003", percent: 3.1 }];
 
 function boot(opts = {}) {
-  const W = { espn: opts.espn || null, espnReads: [], rules: opts.rules || null, rulesReads: [], news: opts.news || null, depth: opts.depth || null, rep: opts.rep || null, rsReads: [], game: opts.game || null, gameReads: [], league: opts.league || null, future: !!opts.future, nextWeekly: opts.nextWeekly || null, pastWeekly: opts.pastWeekly || null, detail: [], detailFail: !!opts.detailFail, live: opts.live || LIVE(), liveReads: [], timers: [], size: opts.rosterSize || 30, mode: opts.mode || "bbid", rounds: (opts.rounds || []).map((r) => ({ round: r.round, picks: r.picks.map((p) => ({ ...p })) })), posts: [], roster: team(ME).players.map((p) => p.id),
+  const W = { espn: opts.espn || null, espnReads: [], rules: opts.rules || null, rulesReads: [], news: opts.news || null, depth: opts.depth || null, rep: opts.rep || null, cold: opts.cold || null, rsReads: [], game: opts.game || null, gameReads: [], league: opts.league || null, future: !!opts.future, nextWeekly: opts.nextWeekly || null, pastWeekly: opts.pastWeekly || null, detail: [], detailFail: !!opts.detailFail, live: opts.live || LIVE(), liveReads: [], timers: [], size: opts.rosterSize || 30, mode: opts.mode || "bbid", rounds: (opts.rounds || []).map((r) => ({ round: r.round, picks: r.picks.map((p) => ({ ...p })) })), posts: [], roster: team(ME).players.map((p) => p.id),
     loseReply: 0, dropWrite: 0, sneak: null, refuse: null };
   const calls = [];
   const answer = (status, body) => ({ ok: status < 400, status, text: async () => JSON.stringify(body), headers: { get: () => "" } });
@@ -57,7 +57,7 @@ function boot(opts = {}) {
       limits: { known: true, bbid_minimum: 1000, bbid_increment: 1000, max_rounds: 8, roster_size: W.size } });
     if (p === "/api/waivers/availability") return answer(200, { ok: true, players: {}, by_team: {}, no_game: { code: W.mode === "fcfs" ? "available_now" : "waivers", badge: "", headline: "Waivers — next run: Saturday" } });
     if (p === "/api/waivers/pending") { if (W.sneak) { W.rounds = W.sneak; W.sneak = null; } return answer(200, { ok: true, franchise_id: ME, known: true, rounds: W.rounds }); }
-    if (p === "/api/hot-cold") return answer(200, { ok: true, hot: { known: true, players: HOT }, cold: { known: true, players: [] } });
+    if (p === "/api/hot-cold") return answer(200, { ok: true, hot: { known: true, players: HOT }, cold: { known: true, players: W.cold || [] } });
     if (p === "/api/waivers/bbid-plan") {
       if (W.refuse) return answer(502, { ok: false, error: "mfl_reject", mfl_response: W.refuse });
       for (const r of b.rounds) { W.rounds = W.rounds.filter((x) => x.round !== r.round); if (r.picks.length) W.rounds.push({ round: r.round, picks: r.picks.map((x) => ({ ...x })) }); }
@@ -409,7 +409,7 @@ const SF_DEPTH = { ok: true, source: "espn", team: "SF", groups: [{ side: "offen
   { side: "defense", label: "Defense", formation: "Base 4-3 D", rows: [{ slot: "LDE", pos: "DE", players: [{ name: "Edge", espn: "6", mfl: "", injury: "" }] }] }] };
 test("Player news and depth charts (Keith 2026-11-29, \"Player card + Market\"): Market › News filters, Market › Depth by position and by team, and the player card's News tab", async () => {
   const depthAll = { ok: true, source: "espn", team: "ALL", missing: ["NYJ"], teams: { SF: SF_DEPTH.groups, DEN: [{ side: "offense", label: "Offense", formation: "3WR 1TE", rows: [{ slot: "QB", pos: "QB", players: [{ name: "Bo Nix", espn: "1", mfl: "", injury: "" }, { name: "Backup", espn: "2", mfl: "", injury: "" }, { name: "Third Guy", espn: "3", mfl: "", injury: "Out" }, { name: "Fourth Guy", espn: "4", mfl: "", injury: "" }] }] }] } };
-  const a = await boot2({ rep: REP, news: { all: RS_NEWS, SF: RS_NEWS }, depth: { ALL: depthAll, SF: SF_DEPTH, ARI: SF_DEPTH } });
+  const a = await boot2({ cold: [{ id: "16080", percent: 24.4 }], rep: REP, news: { all: RS_NEWS, SF: RS_NEWS }, depth: { ALL: depthAll, SF: SF_DEPTH, ARI: SF_DEPTH } });
   await a.click({ "data-act": "nav", "data-v": "market" }); await tick(40);
   const tabs = a.html().match(/<div class="tabs stk tabs4" role="tablist">.*?<\/div>/)[0];
   t.match(text(tabs), /Find Bids.* News Depth/, "Market: Find | Bids | News | Depth");
@@ -418,6 +418,11 @@ test("Player news and depth charts (Keith 2026-11-29, \"Player card + Market\"):
   let tx = text(a.html());
   t.deepEqual(a.W.rsReads.slice().sort(), ["news:all", "rep:social", "rep:teams"], "ESPN, reporters and team sites, one read each");
   t.match(tx, /All My players Free agents When 7 days 14 days 28 days Source All ESPN Reporters Team sites NFL team All .* Brock Purdy QB · SF Yours 49ers QB Brock Purdy is out Sunday\. 1h ago · Ian Rapoport on Bluesky · names him 2 more updates ▸ Mason Rudolph QB · PIT FA Free agent signs 5h ago · ESPN League headlines · 1 ▸/, "one card per player: photo, name, team, who has him, the newest update with source and time; his other updates folded");
+  const hot = text(a.html().split('class="card bandc rnhot"')[1].split('class="rnlist"')[0]);
+  t.match(hot, /Hot right now Mason Rudolph QB · PIT FA ▲ 27% adding Free agent signs 5h ago · ESPN Brock Purdy QB · SF Yours 3 updates 49ers QB Brock Purdy is out Sunday\. 1h ago · Ian Rapoport on Bluesky · names him Rashid Shaheed WR · SEA Yours ▼ 24% dropping No news on him in the last 7 days\. Brandon Aiyuk/, "news and MFL's adds/drops together rank hottest (each update counts like 10%); each row with his newest update, or none");
+  t.doesNotMatch(hot, /DEF ·/, "no team defenses: UPS starts none");
+  t.match(hot, /Shaheed WR · SEA Yours ▼ 24% dropping No news on him in the last 7 days\./, "a heavily dropped player of yours, even with no news");
+  t.match(hot, /Hot: 3\+ updates, or 10%\+ of MFL’s leagues adding or dropping him this week/);
   t.equal((a.html().match(/class="rnc"/g) || []).length, 2, "Purdy's three updates are ONE card; the free agent's is the other");
   t.match(tx, /League headlines · 1/, "a story naming no player is folded at the bottom");
   t.doesNotMatch(tx, /League story/, "folded until opened");

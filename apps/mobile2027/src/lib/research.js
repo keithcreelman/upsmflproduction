@@ -89,6 +89,43 @@
       btn("rnfold", "link sm", ' data-v="' + esc(g.pid) + '"', rest.length + " more update" + (rest.length > 1 ? "s" : "") + " ▸")) : "";
     return '<div class="rnc">' + head + line(first, true) + more + "</div>";
   }
+  // Hot right now (Keith 2026-11-29: "a hot player news if there's lots of news for a player and/or if that player is trending with high
+  // add/drops"): the players with the most updates in the window, and those MFL's leagues are adding or dropping most this week (MFL's own
+  // topAdds / topDrops by MFL id, the read Market's Trending adds uses). Up to five, the strongest first; the same filters apply.
+  var HOT_NEWS = 3, HOT_PCT = 10;
+  var UPS_POS = { QB: 1, RB: 1, WR: 1, TE: 1, K: 1, P: 1, PK: 1, PN: 1, DL: 1, LB: 1, DB: 1 };   // UPS starts no team defense (MFL's "DEF" is left out)
+  function trendMap(S) {
+    var out = {}, mk = S.mk || {};
+    if (mk.hot && mk.hot.state === "ok") arr(mk.hot.data).forEach(function (x) { (out[x.id] = out[x.id] || {}).add = x.pct; });
+    if (mk.cold && mk.cold.state === "ok") arr(mk.cold.data).forEach(function (x) { (out[x.id] = out[x.id] || {}).drop = x.pct; });
+    return out;
+  }
+  function hotCard(S, M, groups, X) {
+    var T = trendMap(S), byPid = {}, cand = [];
+    groups.forEach(function (g) { byPid[g.pid] = g; });
+    function allowed(p) {
+      if (!p || !UPS_POS[String(p.pos || "").toUpperCase()]) return false;
+      if (X.nf === "fa" && !(p.status === "fa" || !p.franchiseId)) return false;
+      if (X.nf === "mine" && !(S.me && S.me.signedIn && p.franchiseId === S.me.fid)) return false;
+      if (X.nteam && F.commonCode(p.nflTeam || "") !== X.nteam) return false;
+      return true;
+    }
+    var seen = {};
+    groups.concat(Object.keys(T).map(function (id) { return { pid: id, list: [] }; })).forEach(function (g) {
+      if (seen[g.pid]) return; seen[g.pid] = 1;
+      var p = M ? M.playerOf(S, g.pid) : null, n = (byPid[g.pid] || g).list.length, t = T[g.pid] || {}, add = t.add || 0, drop = t.drop || 0;
+      if (!allowed(p) || !(n >= HOT_NEWS || add >= HOT_PCT || drop >= HOT_PCT)) return;
+      cand.push({ p: p, n: n, add: add, drop: drop, g: byPid[g.pid] || null, heat: n * 10 + Math.max(add, drop) });   // one update counts like 10% of MFL's leagues moving on him
+    });
+    if (!cand.length) return "";
+    cand.sort(function (a, b) { return b.heat - a.heat; });
+    return '<div class="card bandc rnhot"><h2 class="band"><span class="in">Hot right now</span></h2>' + cand.slice(0, 5).map(function (c) {
+      var badges = (c.n >= HOT_NEWS ? '<span class="rnb">' + c.n + " updates</span>" : "") + (c.add >= HOT_PCT ? '<span class="rnb up">▲ ' + Math.round(c.add) + "% adding</span>" : "") + (c.drop >= HOT_PCT ? '<span class="rnb dn">▼ ' + Math.round(c.drop) + "% dropping</span>" : "");
+      var latest = c.g && c.g.list[0] ? '<div class="rnhl">' + line(c.g.list[0], false) + "</div>" : '<small class="mu">No news on him in the last ' + days(S) + " days.</small>";
+      return '<div class="rnhr"><div class="rnh">' + (PH && PH.face ? PH.face(c.p.espnId || "", c.p.id, "face rnf") : "") + '<div class="rnw">' + btn("card", "plk", ' data-pid="' + esc(c.p.id) + '" data-x="1"', esc(c.p.name)) +
+        '<small class="mu">' + esc((c.p.pos || "") + (c.p.nflTeam ? " · " + F.commonCode(c.p.nflTeam) : "")) + "</small>" + tag(S, M, c.p.id) + '</div></div><div class="rnbs">' + badges + "</div>" + latest + "</div>";
+    }).join("") + '<div class="ex">Hot: ' + HOT_NEWS + "+ updates, or " + HOT_PCT + "%+ of MFL’s leagues adding or dropping him this week (MFL-wide, mostly leagues without defenders).</div></div>";
+  }
   function newsBody(S, M) {
     var X = S.rs, src = X.nsrc || "all", es = rec(S, "news", X.nteam || "all"), so = rec(S, "rep", "social"), tm = rec(S, "rep", "teams");
     var chips = '<div class="txf" role="group" aria-label="Show">' + NF.map(function (f) { return btn("rsnf", "chipb", ' data-v="' + f[0] + '" aria-pressed="' + (X.nf === f[0]) + '"', f[1]); }).join("") + "</div>";
@@ -111,7 +148,7 @@
       '<div class="ex pad">No player news ' + (X.nf === "mine" ? "on your players" : X.nf === "fa" ? "on free agents" : "") + (X.nteam ? " for " + esc(X.nteam) : "") + " in the last " + days(S) + " days.</div>";
     var lg = league.length ? '<button class="xt" data-act="rnleague" aria-expanded="' + !!X.nleague + '"><span>League headlines · ' + league.length + '</span><span class="go" aria-hidden="true">▸</span></button>' +
       (X.nleague ? '<div class="card rnlist">' + league.slice(0, 40).map(function (e) { return '<div class="rnxi">' + line(e, false) + "</div>"; }).join("") + "</div>" : "") : "";
-    return chips + pickers + body + lg + '<div class="ex">ESPN, reporters on Bluesky and the teams’ own sites. “Names him” means matched by name, not an official tag.' + (issues.length ? " (" + esc(issues.join("; ")) + ".)" : "") + "</div>";
+    return chips + pickers + hotCard(S, M, groups, X) + body + lg + '<div class="ex">ESPN, reporters on Bluesky and the teams’ own sites. “Names him” means matched by name, not an official tag.' + (issues.length ? " (" + esc(issues.join("; ")) + ".)" : "") + "</div>";
   }
 
   // ---------- depth charts ----------

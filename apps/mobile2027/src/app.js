@@ -1132,7 +1132,7 @@
     if (force || m.st.state !== "ok") mkRead("st", function () { return WV().state(cfg); }, function (b) { return b; });
     if (force || m.av.state !== "ok") mkRead("av", function () { return WV().availability(cfg); }, function (b) { return b; });
     if (force || m.fa.state !== "ok") mkRead("fa", function () { return WV().freeAgents(cfg); }, function (b) { var ids = M.faIds(b); return Object.keys(ids).length ? ids : null; });
-    if (force || m.hot.state !== "ok") mkRead("hot", function () { return WV().hotCold(cfg); }, function (b) { return M.hotList(b) || []; });
+    if (force || m.hot.state !== "ok") mkRead("hot", function () { return WV().hotCold(cfg); }, function (b) { var c = M.coldList(b); m.cold = c ? { state: "ok", data: c } : { state: "error" }; return M.hotList(b) || []; });   // drops kept for News › Hot right now (Keith 11-29)
     if (force || m.pts.state !== "ok") mkRead("pts", function () { return TTs.seasonScores(cfg, "YTD"); }, M.scoreMap);
     if (force || m.ppg.state !== "ok") mkRead("ppg", function () { return TTs.seasonScores(cfg, "AVG"); }, M.scoreMap);
     mkProj(force); mkGames(force);

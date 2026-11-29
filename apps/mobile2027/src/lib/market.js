@@ -61,6 +61,12 @@
     if (!h || h.known !== true || !Array.isArray(h.players)) return null;   // unreadable is never "no one trending"
     return h.players.map(function (x) { return { id: String(x.id), pct: Number(x.percent) || 0 }; });
   }
+  // MFL's most DROPPED players across its leagues (the same read; Keith 2026-11-29 "hot player news ... high add/drops"). Unreadable is null.
+  function coldList(body) {
+    var h = body && body.cold;
+    if (!h || h.known !== true || !Array.isArray(h.players)) return null;
+    return h.players.map(function (x) { return { id: String(x.id), pct: Number(x.percent) || 0 }; });
+  }
   // MFL's held bids: { known, rounds: [{ round, picks: [{ add_pid, bid_dollars, drop_pid }] }] }. Unknown is never "no bids".
   function pendRounds(body) {
     if (!body || body.ok === false || body.known !== true || !Array.isArray(body.rounds)) return null;
@@ -416,7 +422,7 @@
     return { state: "refused", reason: why(r) };
   }
 
-  return { fresh: fresh, screen: screen, layer: layer, scoreMap: scoreMap, faIds: faIds, hotList: hotList, pendRounds: pendRounds, picksOf: picksOf, samePicks: samePicks,
+  return { fresh: fresh, screen: screen, layer: layer, scoreMap: scoreMap, faIds: faIds, hotList: hotList, coldList: coldList, pendRounds: pendRounds, picksOf: picksOf, samePicks: samePicks,
     gameLine: gameLine, short: short, projMap: projMap, profileBlock: profileBlock, worstCase: worstCase, groupsWith: groupsWith, rosterCheck: rosterCheck, pool: pool, trending: trending, action: action, availability: availability, windowLine: windowLine, openBid: openBid, chooseWhere: chooseWhere, changed: changed,
     move: move, amount: amount, typed: typed, wire: wire, why: why, bidOutcome: bidOutcome, addOutcome: addOutcome, info: info, UPS_POS: UPS_POS, GROUPS: GROUPS, pad4: pad4 };
 });
