@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated_at_utc": "2026-11-28T17:48:41.958139+00:00",
+    "generated_at_utc": "2026-11-29T18:17:34.119711+00:00",
     "league_id": "74598",
     "year": "2026",
     "n_franchises": 12
@@ -297,18 +297,6 @@
           "taxi": false
         },
         {
-          "asset_id": "P_14957",
-          "display": "Amik Robertson",
-          "player_id": "14957",
-          "position": "CB",
-          "nfl_team": "WAS",
-          "salary": 2000,
-          "contract_year": 1,
-          "contract_status": "Vet-WW",
-          "roster_status": "ROSTER",
-          "taxi": false
-        },
-        {
           "asset_id": "P_16596",
           "display": "Braelon Allen",
           "player_id": "16596",
@@ -401,6 +389,18 @@
           "salary": 1000,
           "contract_year": 2,
           "contract_status": "Rookie-Draft",
+          "roster_status": "ROSTER",
+          "taxi": false
+        },
+        {
+          "asset_id": "P_17097",
+          "display": "Tai Felton",
+          "player_id": "17097",
+          "position": "WR",
+          "nfl_team": "MIN",
+          "salary": 1000,
+          "contract_year": 1,
+          "contract_status": "Vet-WW",
           "roster_status": "ROSTER",
           "taxi": false
         },
@@ -2671,7 +2671,7 @@
           "salary": 56000,
           "contract_year": 1,
           "contract_status": "Vet-Ext1",
-          "roster_status": "ROSTER",
+          "roster_status": "INJURED_RESERVE",
           "taxi": false
         },
         {
@@ -2804,6 +2804,18 @@
           "contract_year": 2,
           "contract_status": "Vet-FAA",
           "roster_status": "INJURED_RESERVE",
+          "taxi": false
+        },
+        {
+          "asset_id": "P_16626",
+          "display": "Adonai Mitchell",
+          "player_id": "16626",
+          "position": "WR",
+          "nfl_team": "NYJ",
+          "salary": 5000,
+          "contract_year": 1,
+          "contract_status": "Rookie-Draft",
+          "roster_status": "ROSTER",
           "taxi": false
         },
         {
@@ -3117,18 +3129,6 @@
           "contract_status": "Vet-ERA",
           "roster_status": "INJURED_RESERVE",
           "taxi": false
-        },
-        {
-          "asset_id": "P_16626",
-          "display": "Adonai Mitchell",
-          "player_id": "16626",
-          "position": "WR",
-          "nfl_team": "NYJ",
-          "salary": 5000,
-          "contract_year": 1,
-          "contract_status": "Rookie-Draft",
-          "roster_status": "TAXI_SQUAD",
-          "taxi": true
         },
         {
           "asset_id": "P_17503",
@@ -4150,18 +4150,6 @@
           "taxi": false
         },
         {
-          "asset_id": "P_17599",
-          "display": "Caleb Douglas",
-          "player_id": "17599",
-          "position": "WR",
-          "nfl_team": "MIA",
-          "salary": 2000,
-          "contract_year": 3,
-          "contract_status": "Rookie-Draft",
-          "roster_status": "ROSTER",
-          "taxi": false
-        },
-        {
           "asset_id": "P_16212",
           "display": "Michael Mayer",
           "player_id": "16212",
@@ -4182,6 +4170,18 @@
           "salary": 2000,
           "contract_year": 3,
           "contract_status": "Rookie-Draft",
+          "roster_status": "ROSTER",
+          "taxi": false
+        },
+        {
+          "asset_id": "P_16207",
+          "display": "Andrei Iosivas",
+          "player_id": "16207",
+          "position": "WR",
+          "nfl_team": "CIN",
+          "salary": 1000,
+          "contract_year": 1,
+          "contract_status": "Vet-WW",
           "roster_status": "ROSTER",
           "taxi": false
         },
@@ -4336,6 +4336,18 @@
           "position": "WR",
           "nfl_team": "SFO",
           "salary": 5000,
+          "contract_year": 3,
+          "contract_status": "Rookie-Draft",
+          "roster_status": "TAXI_SQUAD",
+          "taxi": true
+        },
+        {
+          "asset_id": "P_17599",
+          "display": "Caleb Douglas",
+          "player_id": "17599",
+          "position": "WR",
+          "nfl_team": "MIA",
+          "salary": 2000,
           "contract_year": 3,
           "contract_status": "Rookie-Draft",
           "roster_status": "TAXI_SQUAD",
@@ -4555,6 +4567,18 @@
           "player_id": "16719",
           "position": "S",
           "nfl_team": "GBP",
+          "salary": 2000,
+          "contract_year": 1,
+          "contract_status": "Vet-WW",
+          "roster_status": "ROSTER",
+          "taxi": false
+        },
+        {
+          "asset_id": "P_15797",
+          "display": "Greg Dulcich",
+          "player_id": "15797",
+          "position": "TE",
+          "nfl_team": "MIA",
           "salary": 2000,
           "contract_year": 1,
           "contract_status": "Vet-WW",
