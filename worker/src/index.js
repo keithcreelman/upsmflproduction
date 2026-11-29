@@ -1,3 +1,4 @@
+import { futureLineupWeek } from "./lineup_week.js";
 import { handleHallRequest } from "./hall.js";
 import { taxiEligibility, taxiPermanent, taxiCutVerdict, TAXI_LEGACY_SEASON, TAXI_TRACKED_FROM_SEASON } from "./taxi_rule.js";
 import { applyRankPending } from "./rank_pending.js";
@@ -3053,6 +3054,19 @@ function saladjMatchTrade(fidA, fidB, unix, absAmount, ref, trades) {
 // -- degrading toward the old (occasionally-stale but never wrong-direction)
 // behavior rather than guessing a bump with no data behind it.
 const _LINEUP_WEEK_GRACE_SEC = 7 * 3600; // OT / late-running MNF games; better a week lingers too long than flips too early
+// MFL's last week of the season for this league (league export endWeek), for the future-week lineup check (lineup_week.js). 0 when unreadable:
+// the check then refuses, it never guesses a season length.
+async function leagueEndWeek(season, leagueId) {
+  const yr = String(season || "").replace(/\D/g, ""), lid = String(leagueId || "");
+  try {
+    const r = await fetch(`https://www48.myfantasyleague.com/${encodeURIComponent(yr)}/export?TYPE=league&L=${encodeURIComponent(lid)}&JSON=1`,
+      { headers: { "User-Agent": "upsmflproduction-worker" }, cf: { cacheTtl: 300 } });
+    if (!r.ok) return 0;
+    const j = await r.json().catch(() => null);
+    return parseInt(j && j.league && j.league.endWeek, 10) || 0;
+  } catch (_) { return 0; }
+}
+
 async function resolveCurrentLineupWeek(season, leagueId) {
   const yr = String(season || "").replace(/\D/g, "");
   const lid = String(leagueId || "");
@@ -17173,6 +17187,9 @@ export default {
             ok: resolved.week > 0,
             week: resolved.week || null,
             source: resolved.source,
+            // Keith 2026-11-28 ("A"): this Worker accepts a checked future-week lineup (POST /api/submit-lineup with intent "future"). A page offers
+            // future-week Submit ONLY when it sees this; an older Worker would write the current week instead.
+            future_lineups: true,
           });
         } catch (e) {
           return jsonOut(500, { ok: false, error: String(e?.message || e) });
@@ -17260,7 +17277,7 @@ export default {
           if (weekResolveError) {
             console.warn("[submit-lineup] live week unresolved, falling back to client week:", weekResolveError);
           }
-          const week = weekCurrent || weekRequested;
+          let week = weekCurrent || weekRequested;   // reassigned only by a checked future week (below)
           // Carried on EVERY response from this route, rejections included, so
           // "which week would this have written?" is answerable without a
           // successful write -- and so an override or fallback is never silent.
@@ -17293,6 +17310,17 @@ export default {
                 ", cannot submit lineup for " + fidReq,
               ...weekDiag,
             });
+          }
+          // Keith 2026-11-28 ("A"): a future week, only when asked for explicitly AND confirmed here (lineup_week.js). The normal path above is
+          // unchanged; this replaces `week` only after the check passes, and every answer says which week was used.
+          const futureCheck = futureLineupWeek({ intent: body.intent, requested: weekRequested, current: weekCurrent,
+            endWeek: safeStr(body.intent || "") === "future" && weekCurrent ? await leagueEndWeek(year, leagueId) : 0 });
+          if (futureCheck) {
+            weekDiag.intent = safeStr(body.intent || "");
+            if (!futureCheck.ok) return jsonOut(futureCheck.status, { ok: false, error: futureCheck.error, ...weekDiag, week_used: null });
+            week = futureCheck.week;
+            weekDiag.week_used = week;
+            weekDiag.week_source = futureCheck.source;
           }
           // MFL import?TYPE=lineup — owner cookie auth. Target league's home
           // server (www48) directly — api. subdomain 302-redirects league-
