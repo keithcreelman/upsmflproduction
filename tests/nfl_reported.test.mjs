@@ -20,7 +20,7 @@ const IDX = N.nameIndexFrom(PL);
 test("names: exact and unambiguous only; suffixes and punctuation don't block; non-fantasy players never named; free agents are", () => {
   t.equal(IDX["aj brown"], "14104"); t.equal(IDX["omar cooper"], "2", "Jr. dropped"); t.equal(IDX["alijah vera tucker"], "7", "hyphen read as a space");
   t.equal(IDX["josh johnson"], undefined, "two players named Josh Johnson: never guessed");
-  t.equal(IDX["blake fisher"], undefined, "an offensive lineman has no fantasy role"); t.equal(IDX["free agent"], "6", "a free agent (no NFL team) is named too: Aaron Rodgers, released, was missed (Keith 11-29)");
+  t.equal(IDX["blake fisher"], undefined, "an offensive lineman has no fantasy role"); t.equal(IDX["agent free"], "6", "a free agent (no NFL team) is named too: Aaron Rodgers, released, was missed (Keith 11-29)");
   t.deepEqual(N.mentions("Patriots place WR A.J. Brown on IR; Geno Smith starts", IDX), [{ mfl: "14104", said: "aj brown" }, { mfl: "1", said: "geno smith" }]);
   t.deepEqual(N.mentions("Brown and Smith both play", IDX), [], "last names alone never match");
 });
