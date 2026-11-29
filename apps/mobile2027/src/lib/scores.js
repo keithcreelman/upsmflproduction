@@ -589,7 +589,7 @@
     // one entry per event in MFL's order; for an event that differs by position, one line per position group ("Everyone else" for the widest)
     var order = [], ev = {};
     rules.forEach(function (r) { if (!ev[r.code]) { ev[r.code] = { code: r.code, label: r.label, groups: [] }; order.push(ev[r.code]); } var e = ev[r.code], k = r.positions.join("/"), g = e.groups.filter(function (x) { return x.k === k; })[0]; if (!g) { g = { k: k, pos: r.positions, all: isAll(r), rules: [] }; e.groups.push(g); } g.rules.push(r); });
-    function vals(g) { var top = g.rules.reduce(function (m, r) { return r.points && r.points.kind === "flat" && r.range && r.range.hi > m ? r.range.hi : m; }, -Infinity); return g.rules.map(function (r) { return tierText(r, top); }).join(" · "); }
+    function vals(g) { var top = g.rules.reduce(function (m, r) { return r.points && r.points.kind === "flat" && r.range && r.range.hi > m ? r.range.hi : m; }, -Infinity); return g.rules.map(function (r) { return '<span class="nw">' + esc(tierText(r, top)) + "</span>"; }).join(""); }   // one tier per line (Keith's phone: no tier split across lines)
     var byPos = order.filter(function (e) { return e.groups.length > 1 || !e.groups[0].all; }), out = "";
     if (byPos.length) out += '<div class="card bandc"><h2 class="band"><span class="in">Differs by position</span></h2>' + byPos.map(function (e) {
       var widest = e.groups.slice().sort(function (a, b) { return b.pos.length - a.pos.length; })[0], covered = {};
@@ -597,14 +597,14 @@
       var full = every.every(function (p) { return covered[p]; });
       var other = full && e.groups.length > 1 ? widest : null;   // "Everyone else" only when the groups cover every position; it goes last
       return '<div class="lps">' + esc(e.label) + "</div>" + e.groups.filter(function (g) { return g !== other; }).concat(other ? [other] : []).map(function (g) {
-        return '<div class="txl"><span class="in">' + esc(g === other ? "Everyone else" : g.pos.join(", ")) + '</span><b class="srv">' + esc(vals(g)) + "</b></div>";
+        return '<div class="txl"><span class="in">' + esc(g === other ? "Everyone else" : g.pos.join(", ")) + '</span><b class="srv">' + vals(g) + "</b></div>";
       }).join("");
     }).join("") + "</div>";
     var cats = {}, corder = [];
     order.filter(function (e) { return byPos.indexOf(e) < 0; }).forEach(function (e) { var c = catOf(e.code); if (!cats[c]) { cats[c] = []; corder.push(c); } cats[c].push(e); });
     corder.sort(function (a, b) { var A = CAT.map(function (x) { return x[0]; }); return (A.indexOf(a) < 0 ? 99 : A.indexOf(a)) - (A.indexOf(b) < 0 ? 99 : A.indexOf(b)); });
     if (corder.length) out += '<div class="card bandc"><h2 class="band"><span class="in">Every position</span></h2>' + corder.map(function (c) {
-      return '<div class="lps">' + esc(c) + "</div>" + cats[c].map(function (e) { return '<div class="txl"><span class="in">' + esc(e.label) + '</span><b class="srv">' + esc(vals(e.groups[0])) + "</b></div>"; }).join("");
+      return '<div class="lps">' + esc(c) + "</div>" + cats[c].map(function (e) { return '<div class="txl"><span class="in">' + esc(e.label) + '</span><b class="srv">' + vals(e.groups[0]) + "</b></div>"; }).join("");
     }).join("") + "</div>";
     return top + out + '<div class="ex">From MFL’s settings for this league' + (R.data.described ? "" : " (MFL’s names for the stats couldn’t be read, so its codes are shown)") + ". ×N = points per unit; a range is a bonus tier or a touchdown’s length.</div>" + btn("scnflclose", "btn blk", "", "Close") + "</div></div>";
   }
