@@ -15,6 +15,7 @@
 //   R4 final year  — years remaining = 1 (or an expired ROOKIE, 0, while the rookie-extension window is open)              [MFL salaries export; tag/rookie deadline]
 //   R5 type/lock   — not tagged (tag overrides extension, §Tag), and not a Vet-ERA winner inside its MYAC window (§E3)    [D1 ups_tag_master + MFL contractStatus; Sept deadline]
 //   R6 deadline    — on/before the September contract deadline; after it ONLY inside the four-week acquisition window     [contract deadline (calendar → hardcoded, fail-closed); MFL transactions]
+//                    (a final-year ROOKIE contract runs to the May rookie-extension deadline of the year it expires — #1533)
 //   R7 history     — nobody extended him this season, and this franchise's earlier extension is not still running          [D1 ups_extension_master]
 //   R8 restructure — his contract was not restructured after the offer was made (it moved on)                             [D1 ups_restructure_submissions]
 //   R9 amount      — the live salary/AAV still anchors year 1 of the offer; the offer is internally consistent           [MFL salaries export vs the stored offer]
@@ -143,7 +144,16 @@ export function evaluateExtensionEligibility({ request, facts, nowUnix }) {
 
   // R6 — the deadline / four-week window
   let window = "standard";
-  if (now > deadline) {
+  // A rookie contract in its final year (not a Rookie-WW waiver deal) stays
+  // extendable through the May rookie-extension deadline of the year it
+  // expires (Keith 2026-11-26, #1533: final-year rookies "can be extended") —
+  // the September deadline does not close it.
+  const finalYearRookie = cy === 1 && /^rookie/i.test(status) && !/(^|-)ww(-|$)/i.test(status);
+  if (now > deadline && finalYearRookie) {
+    if (f.rookieFinalYearWindowOpen === null || f.rookieFinalYearWindowOpen === undefined) return missing("rookie_deadline");
+    if (!f.rookieFinalYearWindowOpen) return no("window", "rookie_window_closed", "The rookie-extension deadline has passed.");
+    window = "rookie_window";
+  } else if (now > deadline) {
     if (f.acquisition === undefined) return missing("transactions");
     if (f.acquisition === null) return no("window", "deadline_passed", "The September contract deadline has passed and no recent acquisition opens a window.");
     const age = now - Number(f.acquisition.ts);

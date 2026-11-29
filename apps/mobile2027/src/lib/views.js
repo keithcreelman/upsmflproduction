@@ -718,7 +718,9 @@
     if (S.load.core === "loading") body = '<div class="card rows" aria-busy="true">' + skeletonRows(7) + '</div><div class="mu ctr sm">Loading the league…</div>';
     else if (S.load.core === "error" || !S.model) body = '<div class="card hl"><h2>Roster</h2><div class="big2"><b>Couldn’t read the league data. Try again.</b></div><div class="ex">' + esc(S.load.error || "") + '</div><button class="btn pri blk" data-act="retry">Try again</button></div>';
     else if ((S.sub === "contracts" || S.sub === "performance") && !R.lineupCoherence(S, team(S)).ok) body = teamPicker(team(S)) + countsLine(team(S), S.model.limits) + dataUnavailableCard(S, team(S), R.lineupCoherence(S, team(S)));
-    else if (S.sub === "contracts") body = teamPicker(team(S)) + countsLine(team(S), S.model.limits) + TV.contractsBody(S);
+    // Contracts R17a (Keith 2026-11-29 "Contracts - Chips and Actions Chips"): live targets show the action chips above the contracts; a chosen action
+    // replaces the list with that action's eligible players
+    else if (S.sub === "contracts") body = teamPicker(team(S)) + countsLine(team(S), S.model.limits) + (S.cxUi && S.cx ? S.cxUi.chipRow(S) + (S.cx.a ? S.cxUi.actionBody(S, team(S)) : TV.contractsBody(S)) : TV.contractsBody(S));
     else if (S.sub === "performance") body = teamPicker(team(S)) + countsLine(team(S), S.model.limits) + TV.performanceBody(S);
     else if (S.sub === "trades" && TRUI) return TRUI.screen(S, { header: function () { return ""; }, scroller: function (top, inner) { return scroller(header("Team", asOfLine(S)) + tabs, inner); } });
     else if (S.sub === "cap") body = later("Cap & picks", "Not in this preview. Cap space is left out on purpose until it can be checked against the Front Office number.");
@@ -877,7 +879,7 @@
     // Preview 0 has its empty Schedule placeholder
     var RS = S.rsUi && S.rs ? S.rsUi : null;
     var tabs = [["perf", "Performance"], RS ? ["news", "News"] : ["sched", "Schedule"], ["contract", "Contract"], ["more", "More"]];
-    var body = tab === "perf" ? performanceTab(S, p) : tab === "news" && RS ? RS.profileTab(S, M, p, S.mflPlayerUrl ? S.mflPlayerUrl(p.id) : "") : tab === "sched" ? scheduleTab() : tab === "more" ? moreTab(S, p) : fa ? freeAgentContract(S) : contractTab(S, p);
+    var body = tab === "perf" ? performanceTab(S, p) : tab === "news" && RS ? RS.profileTab(S, M, p, S.mflPlayerUrl ? S.mflPlayerUrl(p.id) : "") : tab === "sched" ? scheduleTab() : tab === "more" ? moreTab(S, p) : fa ? freeAgentContract(S) : (S.cxUi && S.cx ? S.cxUi.profileLine(S, p) : "") + contractTab(S, p);   // R17a: the open contract action, view only
     return '<div class="layer"><div class="scrim" data-act="close"></div><div class="sheet full phero" role="dialog" aria-modal="true" aria-label="Player profile: ' + esc(p.name) + '" tabindex="-1">' +
       hero(p, pills, !!S.submitMode) + actionsBlock(S, p) +
       '<div class="ptabs" role="tablist">' + tabs.map(function (t) { return '<button role="tab" data-act="ptab" data-v="' + t[0] + '" aria-selected="' + (tab === t[0]) + '">' + t[1] + "</button>"; }).join("") + "</div>" +

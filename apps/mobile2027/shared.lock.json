@@ -2,7 +2,7 @@
   "note": "SHA-256 of each shared module as reviewed, and, for each derived copy, of the classic source and of the derived result. If a classic-app change touches one, review whether the beta may take it, then run: node apps/mobile2027/scripts/build.mjs --write-lock",
   "from": "site/shared",
   "files": {
-    "contract_windows.js": "3b1d9486c03983e33ab04de706bc839e444353d5c76a9e6c18a3733424f27211",
+    "contract_windows.js": "92352116d497616d2cfecc7088814961a9deadadad63a44f9998dbdcb70c08a0",
     "taxi_rule.js": "17a5364feffd0280b154da9acadbc1b32cacdada456dbafa2022625a44a504a0",
     "standings_race.js": "3e54992c97e394c981ffdb172fac1e9a5d6b066e49453e555b8d5b474334963a",
     "standings_clinch.js": "df9789bb900f4c900f79a5746308e00c2680b6ae4af4dcf6c54a3e54bfe4de4b",
@@ -24,6 +24,10 @@
     "standings_truth.js": {
       "source": "f44333b5a9523c7c555a88be46e9345e3d1ae10a09dcb0e6f2b194f65c233e84",
       "output": "766ba59bf81edcecb11ebba544dd03dc1c791bb896c5da50e839015cf3e3b911"
+    },
+    "front_office_actions.js": {
+      "source": "369d828ab95ab8f3434daa1c7403b614ed01e712a15a9bc33c6136a8a460240a",
+      "output": "64af0efcbf7113755346fab4c206e16454f05bb466d0b8b289c398a832c70655"
     }
   }
 }

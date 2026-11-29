@@ -440,8 +440,9 @@
 
   // Per-player contract-action deadline. §C4 extension deadlines are a
   // verbatim mirror of desktop extensionDeadlineForPlayer (front_office.js:1525)
-  // — Rookie → May of expiry year; in-season WW/FCFS → acq+28d (days 15–28);
-  // in-season trade → acq+28d (4 weeks); Veteran → September — and the
+  // — Rookie → May of expiry year; in-season WW/FCFS → 14 to 28 days after the
+  // exact add; in-season trade → 28 days after the trade; Veteran → September —
+  // read from site/shared/contract_windows.js (#1533) — and the
   // PRE-SEASON ACQUISITION LADDER (FA auction or pre-season waivers, canon
   // ~379/~1211/~1214) is layered in front of them:
   //   Multi-Year Contract (MYAC)  → September contract deadline
@@ -474,9 +475,6 @@
     var m = U.safeStr(iso).slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})/);
     return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], 12, 0, 0)) : null;
   }
-  function septContractDeadline() {
-    return isoDeadlineDate(M.state.contractDeadline);
-  }
   // The ladder rung this player is on, as a { date, basis } pair. Returns null
   // when they are not on the pre-season ladder, so the desktop-mirror branches
   // below keep running unchanged for everyone else.
@@ -503,27 +501,16 @@
   }
   function contractActionDeadlineFor(row, fid, action) {
     var seasonInt = parseInt(M.state.ctx.year, 10) || new Date().getUTCFullYear();
-    var cy = Math.max(0, U.safeInt(row.contractYear, 0));
-    var statusLc = U.safeStr(row.contractStatus).toLowerCase();
-    var special = U.safeStr(row.contractInfo).toLowerCase();
-    var expiredRookie = special.indexOf("expired rookie") !== -1 || (rookieLikeStatus(statusLc) && cy <= 0);
-    var isRookieContract = rookieLikeStatus(statusLc) || expiredRookie;
     var acq = DATA.acquisitionForPlayer ? DATA.acquisitionForPlayer(fid, row.id) : null;
-    var acqLabel = U.safeStr(acq && acq.label).toLowerCase();
-    var acqDateStr = U.safeStr(acq && acq.date);
-    var acquiredThisSeason = acqDateStr.slice(0, 4) === String(seasonInt);
-    var acqDate = null;
-    try { if (acqDateStr) acqDate = new Date(acqDateStr.slice(0, 10) + "T12:00:00-04:00"); } catch (e) {}
-    var isWW = acquiredThisSeason && acqDate && /\b(ww|fcfs|blind|waiver|free agent)\b/.test(acqLabel) && acqLabel.indexOf("auction") === -1;
-    var isTradeAcq = acquiredThisSeason && acqDate && acqLabel.indexOf("trade") !== -1;
-    var DAY = 86400000, date = null, start = null, basis = "";
+    var DAY = 86400000;
+    // #1533: a player who arrived by TRADE is judged on the trade's windows,
+    // never on the pre-season ladder (Kirk Cousins, traded 2026-11-10, showed
+    // "all contract windows have closed" while his four-week window was open).
+    var tradedIn = U.safeStr(acq && acq.kind) === "trade";
     // The ladder answers FIRST for the players it covers — an FA-auction win or
     // a PRE-SEASON waiver claim. It is classified off contractStatus, so it
-    // still fires when the acquisition lookup has never heard of the player
-    // (which is the normal case for anyone signed after the lookup was last
-    // generated) and no unmatched label can quietly demote them to the
-    // veteran branch below.
-    var ladder = ladderDeadlineFor(row, fid);
+    // still fires when the acquisition lookup has never heard of the player.
+    var ladder = tradedIn ? null : ladderDeadlineFor(row, fid);
     if (ladder) {
       var lNow = Date.now();
       var lEnd = (ladder.endMs != null) ? ladder.endMs
@@ -535,32 +522,56 @@
         inWindow: lEnd != null && lNow < lEnd
       };
     }
-    if (isWW && action === "mym") {
-      // The IN-SEASON §C3 clock (canon ~391) — untouched by the ladder above.
-      date = new Date(acqDate.getTime() + 14 * DAY);
-      basis = "In-season WW/FCFS pickup — days 1–14";
-    } else if (isWW) {
-      start = new Date(acqDate.getTime() + 15 * DAY);
-      date = new Date(acqDate.getTime() + 28 * DAY);
-      basis = "In-season WW/FCFS pickup — days 15–28";
-    } else if (isTradeAcq) {
-      date = new Date(acqDate.getTime() + 28 * DAY);
-      basis = "Trade-acquired — 4 weeks";
-    } else if (isRookieContract) {
-      date = mayRookieDeadline(seasonInt + cy);
-      basis = "Rookie — May " + (seasonInt + cy);
-    } else {
-      date = septContractDeadline();
-      basis = "Veteran — September contract deadline";
-    }
+    // Everything else reads the ONE shared rule (site/shared/contract_windows.js)
+    // that eligibility itself uses, so the date printed here is the window the
+    // button actually follows: in-season clocks run from the EXACT acquisition
+    // instant (Keith 2026-11-26, "It should be from the time of acquisition").
+    var CW = window.UPS_CONTRACT_WINDOWS;
+    if (!CW || typeof CW.standardExtensionWindow !== "function") return { date: null, basis: "", daysUntil: null, inWindow: false };
+    var shaped = {
+      years: row.contractYear, type: row.contractStatus, special: row.contractInfo,
+      acquisitionTypeLabel: acq ? acq.label : "", acquisitionDate: acq ? acq.date : "",
+      acquisitionUnix: acq ? U.safeInt(acq.unix, 0) : 0,
+      acquisitionMymStartUnix: acq ? U.safeInt(acq.mymStartUnix, 0) : 0,
+      acquisitionCooldown: acq && acq.cooldown ? acq.cooldown : null
+    };
     var now = Date.now();
-    var daysUntil = date ? Math.ceil((date.getTime() - now) / DAY) : null;
-    var inWindow = !!date && now <= date.getTime() && (!start || now >= start.getTime());
-    return { date: date, basis: basis, daysUntil: daysUntil, inWindow: inWindow };
+    if (action === "mym" && typeof CW.inSeasonMymWindow === "function") {
+      var FOA = window.UPS_FRONT_OFFICE_ACTIONS;
+      var wk1 = FOA && FOA.contractLadderDates ? FOA.contractLadderDates().seasonStartMs : null;
+      var mw = CW.inSeasonMymWindow(shaped, { week1KickoffMs: wk1, allowUnresolvedWeek1: true });
+      if (mw.closesMs != null) {
+        return {
+          date: new Date(mw.closesMs),
+          basis: tradedIn ? "Rest of the 14-day MYM clock (it carries through a trade)" : "In-season pickup — 14 days from acquisition",
+          daysUntil: Math.ceil((mw.closesMs - now) / DAY),
+          inWindow: mw.open
+        };
+      }
+      if (mw.reason === "reacquisition_cooldown") {
+        return { date: null, basis: "Re-added after the team's own drop before a waiver run cleared — no MYM (§C3)", daysUntil: null, inWindow: false };
+      }
+    }
+    var w = CW.standardExtensionWindow(shaped, {
+      season: seasonInt,
+      contractDeadlineYmd: M.state.contractDeadline,
+      isRookieLikeStatus: rookieLikeStatus,
+      tagDeadlineDate: mayRookieDeadline
+    });
+    return { date: w.date, basis: w.basis, daysUntil: w.days_until, inWindow: !!w.in_window };
   }
   var DL_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  // The calendar day in ET — every UPS deadline is an ET instant, and an exact
+  // late-evening acquisition time (#1533) would otherwise roll to the next UTC day.
   function fmtDeadlineDate(d) {
-    return d ? (DL_MONTHS[d.getUTCMonth()] + " " + d.getUTCDate() + ", " + d.getUTCFullYear()) : "—";
+    if (!d) return "—";
+    try {
+      var parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "numeric", day: "numeric" }).formatToParts(d);
+      var m = {}; parts.forEach(function (p) { m[p.type] = p.value; });
+      return DL_MONTHS[parseInt(m.month, 10) - 1] + " " + parseInt(m.day, 10) + ", " + m.year;
+    } catch (e) {
+      return DL_MONTHS[d.getUTCMonth()] + " " + d.getUTCDate() + ", " + d.getUTCFullYear();
+    }
   }
 
   // The pre-season ladder, as a header strip on the MYAC / MYM lists.

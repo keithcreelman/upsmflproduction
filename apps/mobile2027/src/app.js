@@ -77,6 +77,10 @@
   S.threeRespond = cfg.threeRespond !== false;   // 3-team partners answer in the app only where the worker has the respond route on (production: off until Keith rules; Discord buttons answer)
   S.rsUi = S.scoresUi && U.research && S.nflRoutes ? U.research : null;   // player news and depth charts (Keith 2026-11-29 "Player card + Market"), Test target only
   S.rs = S.rsUi ? U.research.fresh() : null;
+  // Contracts R17a (Keith 2026-11-29 "Contracts - Chips and Actions Chips"): the action chips on Team › Contracts and the open-action line on a
+  // player's Contract tab, live targets only, view only. Needs MFL's transactions (acquisitions), so it rides on the Transactions read.
+  S.cxUi = S.txUi && U.contractsHub && window.UPS_FRONT_OFFICE_ACTIONS ? U.contractsHub : null;
+  S.cx = S.cxUi ? U.contractsHub.fresh() : null;
   S.mflPlayerUrl = function (pid) { return "https://www48.myfantasyleague.com/" + encodeURIComponent(String(cfg.season)) + "/player?L=" + encodeURIComponent(String(cfg.leagueId)) + "&P=" + encodeURIComponent(String(pid)); };
   S.lgSub = "scores";
 
@@ -292,6 +296,7 @@
       S.load = { core: notes.length ? "partial" : "ok", coreNotes: notes, error: "" };
       S.intel = { status: null, mu: {}, wk: {}, scores: {}, sched: {}, players: null, cal: null, reread: {} }; S.wk = null; S.ns = { state: "idle" }; S.live = null;
       S.lgd = { st: null, fs: null, model: null, sig: "", reread: {} };
+      if (S.cx) S.cx.cal = null;
       if (r.week && r.weekly.state === "ok") S.intel.wk[r.week] = { state: "ok", data: r.weekly.data, at: Date.now() };
       if (S.submitMode && !S.me) checkMe();
       var h = hashState();
@@ -609,6 +614,7 @@
     loadPenalty(false);
     if (S.profile.tab === "perf") ensurePerformance();
     if (S.profile.tab === "news") rsProfile(false);
+    if (S.profile.tab === "contract") ensureCx(false);
   }
   function closeLayer() {
     var wasProfile = !!S.profile;
@@ -993,6 +999,12 @@
     var L = S.lgd;
     if (!L.tx || force) intelRead(L, "tx", function (f) { return loader.loadTransactions(f); }, !!force, function () { render(true); });
     ensurePlayers(false, true);
+  }
+  // Contracts R17a: the contract calendar (kept ten minutes) and MFL's transactions (shared with League › Transactions, kept two minutes)
+  function ensureCx(force) {
+    if (!S.cx || S.sample.on || !S.model) return;
+    if (!S.cx.cal || force) intelRead(S.cx, "cal", function (f) { return loader.loadContractCalendar(f); }, !!force);
+    if (!S.lgd.tx || force) intelRead(S.lgd, "tx", function (f) { return loader.loadTransactions(f); }, !!force);
   }
   // League › Schedule: the league schedule read Standings shares (kept six hours); a failed read is asked again only on Try again
   function ensureSchedule(force) {
@@ -1403,7 +1415,9 @@
     else if (act === "lgbrk") { var bf = el.getAttribute("data-fid"); if (bf && /^\d{4}$/.test(bf)) { if (v === "pos" || v === "slot") S.lg.brk = v; S.lg.team = bf; S.sheet = "lbrk"; render(); ensurePlayers(false); } }
     else if (act === "lgbv") { if (v === "pos" || v === "slot") { S.lg.brk = v; render(true); } }
     else if (act === "lgretry") { ensureLeague(true); }
-    else if (act === "sub") { S.sub = v; render(); ensureIntel(); if (v === "trades" && S.tr) loadTrades(false); }   // Team › Trades (Keith 2026-11-28)
+    else if (act === "sub") { S.sub = v; render(); ensureIntel(); if (v === "trades" && S.tr) loadTrades(false); if (v === "contracts") ensureCx(false); }
+    else if (act === "cxa" && S.cx) { S.cx.a = v || ""; render(); ensureCx(false); }
+    else if (act === "cxretry" && S.cx) { render(); ensureCx(true); }   // Team › Trades (Keith 2026-11-28)
     else if (act === "view") { if (v === "lineup" || v === "byes") { S.view = v; S.sheet = null; render(); ensureIntel(); } }
     else if (act === "weeks") { S.sheet = "weeks"; render(); }
     else if (act === "ctf") { S.ct.f = v; render(true); }
@@ -1454,7 +1468,7 @@
     else if (act === "skin") { S.skin = v; setPref("skin", v); applySkin(); render(true); }
     else if (act === "vib") { S.vib = v; setPref("vib", v); applySkin(); render(true); }
     else if (act === "tog") { S.flags[v] = !S.flags[v]; render(true); }
-    else if (act === "ptab") { if (S.profile) { S.profile.tab = v; render(true); if (v === "perf") ensurePerformance(); if (v === "news" && S.rs) rsProfile(false); } }
+    else if (act === "ptab") { if (S.profile) { S.profile.tab = v; render(true); if (v === "perf") ensurePerformance(); if (v === "news" && S.rs) rsProfile(false); if (v === "contract") ensureCx(false); } }
     else if (act === "retry") { S.sheet = null; S.penalty = { state: "idle" }; loadCore(); }
     else if (act === "retrypen") loadPenalty(true);
   }

@@ -70,6 +70,7 @@ import { makeCapAckStore, capAckSignature, evaluateCapAcknowledgment, capAckTerm
 import { classifyAdminRequest } from "./admin_front_door.js";
 import { makeLedger, EXEC, isMflExecuted, findExecutedTrade } from "./trade_execution.js";
 import { evaluateExtensionEligibility, latestAcquisition } from "./extension_eligibility.js";
+import { buildAcquisitionIndex, acquisitionFor } from "./acquisition_index.js";
 import { priceExtension, checkExtensionRequest, canonicalizePreviewRows, storedTerms as storedExtensionTerms, compareTerms as compareExtensionTerms, parseContractInfo as parseExtContractInfo, lineageWithExtender, PRICING_VERSION } from "./extension_pricing.js";
 import { adminAuthority, adminDenial, bearerKey } from "./admin_authority.js";
 import { loadStarterRates, fetchMflByeWeeks } from "./starter_rates.js";
@@ -38963,7 +38964,7 @@ const mflToSleeper = {};
       const loadExtensionFacts = async ({ season, leagueId, reqs, opts }) => {
         // (TWR_TEST_NOW_MS is a deploy-config-only test clock so the deadline boundaries can be exercised; unset in production.)
         const nowUnix = Math.floor((Number(env && env.TWR_TEST_NOW_MS) || Date.now()) / 1000);
-        const facts = { currentSeason: safeStr(YEAR), tradeSeason: safeStr(season), tradeLeagueId: safeStr(leagueId), owners: null, tags: null, ext: null, restructures: null, deadlineUnix: null, rookieWindowOpen: null, txs: undefined };
+        const facts = { currentSeason: safeStr(YEAR), tradeSeason: safeStr(season), tradeLeagueId: safeStr(leagueId), owners: null, tags: null, ext: null, restructures: null, deadlineUnix: null, rookieWindowOpen: null, rookieFinalYearWindowOpen: null, txs: undefined };
         const pids = [...new Set(reqs.map((r) => safeStr(r.player_id).replace(/\D/g, "")).filter(Boolean))];
         try {   // rosters — who owns each player right now
           const r = await mflExportJson(season, leagueId, "rosters", {}, { includeApiKey: true, useCookie: true });
@@ -39000,6 +39001,7 @@ const mflToSleeper = {};
           if (d && d.deadline && !d.error) facts.deadlineUnix = Math.floor(d.deadline.getTime() / 1000);
         } catch (_) { /* stays null */ }
         try { facts.rookieWindowOpen = !hasTagDeadlinePassed(season); } catch (_) { /* stays null */ }
+        try { facts.rookieFinalYearWindowOpen = !hasTagDeadlinePassed(String(safeInt(season, 0) + 1)); } catch (_) { /* stays null */ }
         if (facts.deadlineUnix != null && nowUnix > facts.deadlineUnix) {   // only after the deadline does the acquisition time matter
           try {
             const r = await mflExportJson(season, leagueId, "transactions", { DAYS: "40" }, { includeApiKey: true, useCookie: true });
@@ -39045,6 +39047,7 @@ const mflToSleeper = {};
                 restructuredSinceOffer: facts.restructures && facts.offerCreatedMs != null ? facts.restructures.some((x) => x.pid === pid && Number.isFinite(x.at) && x.at > facts.offerCreatedMs) : null,
                 septDeadlineUnix: facts.deadlineUnix,
                 rookieWindowOpen: facts.rookieWindowOpen,
+                rookieFinalYearWindowOpen: facts.rookieFinalYearWindowOpen,
                 acquisition: facts.txs === undefined ? undefined : latestAcquisition(facts.txs, pid, extender),
                 // the plan the eligibility rules see is the CANONICAL one (the price the worker would actually import)
                 plan: { year1Salary: canonical.salary_year1, length: canonical.contract_length, tcv: canonical.tcv },
@@ -61000,10 +61003,20 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         // to see what would happen, and a guard that refuses to simulate hides
         // the answer the owner asked for. The verdict rides in the response.
         if (isMymSubmission && !isRestructure) {
+          // #1533: the acquisition straight from MFL's transaction log (40 days
+          // covers any clock still open and the drop behind any re-add). An
+          // unreadable log leaves it undefined and the guard's D1 path runs.
+          let mymAcq = undefined, mymWeek1 = 0;
+          try {
+            const txr = await mflExportJson(year, leagueId, "transactions", { DAYS: "40" }, { includeApiKey: true, useCookie: true });
+            if (txr && txr.ok) mymAcq = acquisitionFor(buildAcquisitionIndex(txr.data || {}), franchiseId, playerId);
+          } catch (_) { mymAcq = undefined; }
+          try { mymWeek1 = Number(await nflWeekFirstKickoffUnix(year, 1)) || 0; } catch (_) { mymWeek1 = 0; }
           const mymGuard = await checkMymEligibility(env, {
             season: year, leagueId,
             fid: franchiseId, playerId,
             isCommishOverride: !!(sessionByApiKey || commishOverrideFlag),
+            acquisition: mymAcq, week1KickoffUnix: mymWeek1,
           }).catch((e) => ({ allowed: true, reason: "guard_error", detail: String(e && e.message || e) }));
           if (mymGuard.overridden) {
             console.log(`[offer-mym] §C3 ${mymGuard.reason} OVERRIDDEN by commish for fid=${franchiseId} pid=${playerId}`);
@@ -61121,19 +61134,48 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         // year's; an expired rookie (cy=0) → this year's May. A VETERAN in its final
         // year extends by the SEPTEMBER contract deadline of the season.
         const _isRookieContractExt = isExtensionSubmission && /rookie/.test(_priorStatusLc);
-        // In-season pickup windows (§C4), derived from the acquisition date/type
-        // the FO forwards: a WW/FCFS pickup is extension-eligible ONLY on days
-        // 15–28 of the post-pickup window (days 1–14 are MYM); a trade-acquired
-        // final-year player has 4 weeks. These take priority over the season
-        // rookie/veteran deadlines.
-        const _acqTypeLc = safeStr(body.acquisition_type || body.acquisitionTypeLabel || body.acquisition_text).toLowerCase();
-        const _acqDateRaw = safeStr(body.acquisition_date || body.acquisitionDate);
-        const _acqDate = _acqDateRaw ? new Date(_acqDateRaw.slice(0, 10) + "T12:00:00-04:00") : null;
-        const _acqOk = _acqDate && !isNaN(_acqDate.getTime());
-        const _acqThisSeason = _acqOk && _acqDateRaw.slice(0, 4) === String(_yearInt);
-        const _isWWpickup = _acqThisSeason && /\b(ww|fcfs|blind|waiver|free agent)\b/.test(_acqTypeLc) && !/auction/.test(_acqTypeLc);
-        const _isTradeAcq = _acqThisSeason && /\btrade\b/.test(_acqTypeLc);
+        // In-season pickup windows (§C4). #1533: the acquisition is read from
+        // MFL's own transaction log on the server — it used to be whatever the
+        // browser forwarded, which had no trades at all, so a final-year player
+        // traded in-season never got his four-week window (Kirk Cousins, traded
+        // 2026-11-10). Windows run from the EXACT acquisition instant in whole
+        // 24-hour days (Keith 2026-11-26: "It should be from the time of
+        // acquisition"): a WW/FCFS pickup is extension-eligible from 14 to 28
+        // days after the add (the first 14 days are MYM); a trade gives 28 days
+        // from the trade, never less than the September deadline, and a rookie
+        // contract keeps its May rookie-extension deadline after a trade.
+        // Resolved only where the lock below applies; an unreadable log
+        // REFUSES the extension (503) rather than guessing a window.
         const _DAY_MS = 86400000;
+        let _acqRec = null;
+        const _lockApplies = dryRunFlag !== 1 && submissionKindRaw !== "untag" && commishOverrideFlag !== 1;
+        if (isExtensionSubmission && _lockApplies) {
+          let _acqRead = undefined;
+          try {
+            // The WHOLE season: a waiver contract's own pickup decides its window
+            // however long ago it was (a stale Rookie-WW must never fall through
+            // to the rookie May deadline).
+            const txr = await mflExportJson(year, leagueId, "transactions", {}, { includeApiKey: true, useCookie: true });
+            if (txr && txr.ok) _acqRead = acquisitionFor(buildAcquisitionIndex(txr.data || {}), franchiseId, playerId);
+          } catch (_) { _acqRead = undefined; }
+          if (_acqRead === undefined) {
+            return mutationResponse(
+              "validation_fail",
+              String(body.submission_id || body.submissionId || "").trim(),
+              {
+                reason: "Cannot read this player's acquisition from MFL right now, so the extension window can't be confirmed. Retry shortly.",
+                code: "ACQUISITION_UNRESOLVED",
+                submission_kind: submissionKindRaw,
+              },
+              503
+            );
+          }
+          _acqRec = _acqRead;
+        }
+        const _acqDate = _acqRec ? new Date(Number(_acqRec.unix) * 1000) : null;
+        const _isWWpickup = !!_acqRec && _acqRec.kind === "pickup";
+        const _isTradeAcq = !!_acqRec && _acqRec.kind === "trade";
+        const _isWwStatus = /(^|-)ww(-|$)/.test(_priorStatusLc);
 
         if (dryRunFlag !== 1 && submissionKindRaw !== "untag" && commishOverrideFlag !== 1) {
           // Tags → the May tag deadline of the current season.
@@ -61157,13 +61199,20 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           if (isExtensionSubmission) {
             let _extDeadline = null, _extStart = null, _extClass = "";
             if (_isWWpickup) {
-              _extStart = new Date(_acqDate.getTime() + 15 * _DAY_MS);
+              _extStart = new Date(_acqDate.getTime() + 14 * _DAY_MS);
               _extDeadline = new Date(_acqDate.getTime() + 28 * _DAY_MS);
               _extClass = "ww_pickup";
-            } else if (_isTradeAcq) {
+            } else if (_isTradeAcq && !(_isRookieContractExt && !_isWwStatus)) {
               _extDeadline = new Date(_acqDate.getTime() + 28 * _DAY_MS);
               _extClass = "trade_acquired";
-            } else if (_isRookieContractExt) {
+              // Never shorter than the September deadline every final-year
+              // player already has (a July trade still extends through September).
+              const _cdT = await resolveContractDeadlineUtc(year);
+              if (_cdT && !_cdT.error && _cdT.deadline && _cdT.deadline.getTime() > _extDeadline.getTime()) {
+                _extDeadline = _cdT.deadline;
+                _extClass = "veteran";
+              }
+            } else if (_isRookieContractExt && !_isWwStatus) {
               _extDeadline = getTagDeadlineUtc(_yearInt + Math.max(0, _priorCY));
               _extClass = "rookie";
             } else {
@@ -61196,7 +61245,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
                 String(body.submission_id || body.submissionId || "").trim(),
                 {
                   reason: _tooEarly
-                    ? `Extension window not open yet — a WW/FCFS pickup is extension-eligible only on days 15–28 of the post-pickup window (opens ${_extStart.toISOString()}); it is MYM-eligible until then.`
+                    ? `Extension window not open yet — a WW/FCFS pickup is extension-eligible from 14 to 28 days after the add (opens ${_extStart.toISOString()}); it is MYM-eligible until then.`
                     : `${_extClass} extension submissions are locked — the deadline passed (${_extDeadline ? _extDeadline.toISOString() : "unknown"}). Contact the commissioner for late corrections.`,
                   code: _tooEarly ? "EXTENSION_WINDOW_NOT_OPEN" : "EXTENSION_DEADLINE_PASSED",
                   deadline_utc: _extDeadline ? _extDeadline.toISOString() : null,

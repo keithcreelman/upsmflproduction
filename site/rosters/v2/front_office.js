@@ -1341,14 +1341,6 @@
   function acquisitionLookupKey(fid, pid) {
     return pad4(fid) + ":" + safeStr(pid).replace(/\D/g, "");
   }
-  // Unix seconds → the ISO calendar day in Eastern time. Mirrors
-  // site/m/app.js isoEtDayFromUnix — same convention every UPS deadline uses.
-  function isoEtDayFromUnixFO(unix) {
-    try {
-      const parts = new Date(unix * 1000).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-      return /^\d{4}-\d{2}-\d{2}$/.test(parts) ? parts : "";
-    } catch (e) { return ""; }
-  }
   // Live waiver/FA acquisitions straight from MFL's own transaction log —
   // the same override mobile already ships (site/m/app.js
   // fetchWaiverAcquisitionIndex / acquisitionForPlayer, "the reported bug").
@@ -1365,40 +1357,24 @@
   // never got the same fix. Keyed fid:pid so an add by a PREVIOUS owner is
   // never read as the current owner's acquisition.
   async function loadLiveWaiverAcquisitions(year) {
+    // #1533: every acquisition KIND from MFL's live log — waiver claims, FCFS
+    // adds, trades and auction wins — built by the ONE shared builder
+    // (site/shared/contract_windows.js buildAcquisitionIndex) that mobile uses
+    // too. Trades used to be missing entirely (the static lookup predates this
+    // season and this overlay read only BBID/FCFS), so a final-year player
+    // traded in-season never got his §C4 four-week extension window. Each row
+    // also carries the §C3 MYM clock (carried through a trade; withheld by the
+    // reacquisition cooldown).
     try {
+      const CW = window.UPS_CONTRACT_WINDOWS;
+      if (!CW || typeof CW.buildAcquisitionIndex !== "function") throw new Error("contract_windows.js acquisition index not loaded");
       const j = await fetchJSON(apiUrl("/api/mfl-export") + "?TYPE=transactions&L=" +
         encodeURIComponent(LEAGUE_ID) + "&YEAR=" + encodeURIComponent(year) + "&JSON=1");
-      if (!j || !j.transactions) return {};
-      let rows = j.transactions.transaction;
-      if (!Array.isArray(rows)) rows = rows ? [rows] : [];
-      const map = Object.create(null);
-      rows.forEach((t) => {
-        if (!t) return;
-        const type = safeStr(t.type).toUpperCase();
-        let label;
-        if (type === "BBID_WAIVER") label = "WW blind-bid waiver claim";
-        else if (type === "FREE_AGENT") label = "WW free-agent add (FCFS)";
-        else return;
-        const fid = pad4(t.franchise);
-        const unix = safeInt(t.timestamp, 0);
-        if (!fid || unix <= 0) return;
-        const added = safeStr(t.transaction).split("|")[0];
-        if (!added) return; // drop-only row
-        const iso = isoEtDayFromUnixFO(unix);
-        if (!iso) return; // unreadable → no entry, not a guess
-        added.split(",").forEach((raw) => {
-          const pid = safeStr(raw).replace(/\D/g, "");
-          if (!pid) return;
-          const key = fid + ":" + pid;
-          // Latest add for this franchise+player wins (claimed, dropped,
-          // re-claimed → the re-claim is the acquisition).
-          if (map[key] && map[key].unix >= unix) return;
-          map[key] = { label: label, date: iso, unix: unix };
-        });
-      });
-      return map;
+      const ix = CW.buildAcquisitionIndex(j);
+      if (!ix.ok) throw new Error("transactions export unreadable");
+      return ix.byKey;
     } catch (e) {
-      console.warn("[fo] live waiver acquisition load failed (falling back to static lookup only):", e.message || e);
+      console.warn("[fo] live acquisition load failed (falling back to static lookup only):", e.message || e);
       return {};
     }
   }
@@ -1463,6 +1439,9 @@
           player.acquisitionTypeLabel = safeStr(live.label);
           player.acquisitionDetail = "";
           player.acquisitionUnix = safeInt(live.unix, 0);
+          player.acquisitionKind = safeStr(live.kind);
+          player.acquisitionMymStartUnix = safeInt(live.mymStartUnix, 0);
+          player.acquisitionCooldown = live.cooldown || null;
         }
         // Stash original rookie-draft row (if any). Repair will use this
         // for §A1.4 derivation when the current row isn't rookie-draft.
@@ -2309,56 +2288,33 @@
     var myacEligible = (isEra || isFreshAuction || isFreshFaaStatus ||
                         (wwClass === "yes" && !!ladder && ladder.stage === "myac")) &&
                        years === 1 && !isPastContractDeadlineFO();
-    // MYM (Mid-Year Multi, §C3): an in-season WW/FCFS/waiver pickup can convert
-    // to a FLAT 2- or 3-year deal within 14 days of acquisition. Distinct from
-    // MYAC (auction wins) and Extension. Best-effort from the acquisition
-    // label/date the roster carries; the worker re-validates the 14-day window +
-    // the 4-per-season cap on submit. WW pickup days 1–14 = MYM, days 15–28 =
-    // extension — so this is mutually exclusive with the extension window.
+    // MYM (Mid-Year Multi, §C3): an in-season pickup converts to a FLAT 2- or
+    // 3-year deal at the same salary within 14 days of acquisition. Distinct
+    // from MYAC (auction wins) and Extension. The worker re-validates the
+    // window, the cooldown and the 4-per-season cap on submit.
     //
-    // `wwClass === "no"` keeps a PRE-SEASON claim off this path — the 14/28-day
-    // clocks are the IN-SEASON rule; a pre-season pickup runs the ladder above
-    // instead. By construction a WW/FCFS pickup can never satisfy both paths:
-    // wwClass is exactly one of "yes" (ladder) / "no" (this clock) / "unknown"
-    // (neither).
-    // wwClass !== "yes" -- deliberately NOT === "no". "unknown" (the
-    // /api/league-events kickoffs fetch failed, or never resolved this
-    // session) must fall through to the SAME 14-day-from-acquisition
-    // evaluation this file has always used, not fail closed.
+    // #1533 (Keith 2026-11-26, "It should be from the time of acquisition"):
+    // the clock runs from the EXACT acquisition instant through 14 × 24 hours,
+    // read off the shared acquisition index — a waiver claim or FCFS add
+    // starts it, a trade carries whatever is left of it ("The 14-day clock
+    // does NOT reset on trade"), and the reacquisition cooldown withholds it.
     //
-    // Before this ladder existed, mymEligible for an in-season pickup
-    // depended ONLY on mymDays (derived from p.acquisitionDate) -- nothing
-    // about /api/league-events. Requiring wwClass === "no" here would make
-    // that fetch's success a new, previously-nonexistent dependency for a
-    // completely unrelated, already-working feature: an outage would
-    // silently flip mymEligible=true to false for a real in-season player
-    // mid-window, for the whole browser session, with no visible error
-    // (caught in review). wwClass !== "yes" preserves the pre-existing
-    // behavior whenever we cannot positively confirm PRE-season instead --
-    // the ladder's own arms (myacEligible's new OR-branch, and mymEligible's
-    // ladder check below) stay strictly gated on wwClass === "yes" and never
-    // fire on "unknown", so nothing is offered on a guess either way.
-    var isInSeasonPickup = /\b(ww|fcfs|blind|waiver|free agent)\b/.test(acqLabel) &&
-                           acqLabel.indexOf("auction") === -1 && acqYr === String(SEASON) &&
-                           wwClass !== "yes";
-    var acqDateMs = (function () {
-      try { var d = new Date(safeStr(p && p.acquisitionDate).slice(0, 10) + "T12:00:00-04:00");
-            return isNaN(d.getTime()) ? null : d.getTime(); } catch (_) { return null; }
-    })();
-    var mymDays = acqDateMs != null ? Math.floor((Date.now() - acqDateMs) / 86400000) : null;
-    // wwClass "yes" — ladder rung 2 (contract deadline → Week 3 kickoff),
-    // REPLACING the day-count test for this player entirely (not adding to
-    // it). wwClass "no" OR "unknown" — the untouched in-season day clock,
-    // byte-identical to the pre-ladder behavior (isInSeasonPickup requires
-    // wwClass !== "yes", so "unknown" falls through here rather than
-    // suppressing eligibility on a fetch that this rule never used to
-    // depend on).
+    // wwClass !== "yes" (not === "no"): a pre-season claim runs the ladder
+    // instead. When Week 1's kickoff is unresolved (the /api/league-events
+    // fetch failed) wwClass is "unknown" and the clock is still evaluated, as
+    // it always was — this rule never depended on that fetch, and an outage
+    // must not silently remove a real in-season player's MYM mid-window.
+    var CWm = window.UPS_CONTRACT_WINDOWS;
+    var mymWin = (wwClass !== "yes" && CWm && typeof CWm.inSeasonMymWindow === "function")
+      ? CWm.inSeasonMymWindow(p, { week1KickoffMs: finiteMsOrNullFO(STATE.weekKickoffs && STATE.weekKickoffs[1]),
+                                   allowUnresolvedWeek1: true })
+      : null;
+    var mymDays = mymWin ? mymWin.daysSince : null;
     var mymEligible = wwClass === "yes"
       ? (!!ladder && ladder.stage === "mym" && !myacEligible &&
          status.indexOf("tag") === -1 && !rookieOptionActionEligible(p))
-      : (isInSeasonPickup && mymDays != null && mymDays >= 0 && mymDays <= 14 &&
-         years <= 1 && status.indexOf("tag") === -1 && !myacEligible &&
-         !rookieOptionActionEligible(p));
+      : (!!mymWin && mymWin.open && years === 1 && parseContractLengthValue(p && p.special) === 1 &&
+         status.indexOf("tag") === -1 && !myacEligible && !rookieOptionActionEligible(p));
     var extCandidate = !rookieOptionActionEligible(p) && status.indexOf("tag") === -1 &&
                        !noFurther && !myacEligible && (years === 1 || expiredRookie);
     return {

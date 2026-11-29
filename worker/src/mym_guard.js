@@ -60,17 +60,50 @@ export async function checkMymSeasonCap(env, { season, leagueId, fid }) {
 
 // The 14-day window, measured from the acquisition that started it.
 //
-// ups_add_events is the acquisition record (bbid | fcfs, with acquired_at_unix).
-// Canon §C3: the clock does NOT reset on trade, so the ORIGINAL add is the
-// anchor — which is exactly what this table holds, since a trade writes no add
-// event. Nothing extra is needed to honour that rule; it falls out of the source.
+// Primary source (#1533): MFL's live transaction log, via the shared
+// acquisition index the caller passes as `acquisition`. It carries the clock
+// through a trade (canon §C3: the clock does NOT reset on trade) and applies the
+// reacquisition cooldown. The D1 ups_add_events path below is the fallback when
+// that log could not be read. Its query is keyed to THIS franchise, so it finds
+// no add for a player who arrived by trade and stands aside — the hole the
+// primary path closes.
 //
-// A player with no add event is a preseason/auction/draft acquisition, whose MYM
-// eligibility runs to the Week 3 deadline rather than a 14-day clock. That is a
-// different rule with a different deadline, so this guard stands aside for it.
-export async function checkMymWindow(env, { season, leagueId, fid, playerId, nowUnix }) {
-  const db = env && env.UPS_MFL_DB;
+// A player with no in-season clock is a preseason/auction/draft acquisition,
+// whose MYM eligibility runs to the Week 3 deadline rather than a 14-day clock.
+// That is a different rule with a different deadline, so this guard stands
+// aside for it.
+export async function checkMymWindow(env, { season, leagueId, fid, playerId, nowUnix, acquisition, week1KickoffUnix }) {
   const now = Number(nowUnix) || Math.floor(Date.now() / 1000);
+  // #1533 — the acquisition as MFL's live transaction log records it, built by
+  // the shared index (worker/src/acquisition_index.js). When the caller could
+  // read it, it decides; when it could not (undefined), the original D1 path
+  // below runs unchanged.
+  if (acquisition !== undefined) {
+    const a = acquisition;
+    const wk1 = Number(week1KickoffUnix) || 0;
+    if (!a || a.kind === "auction") return { allowed: true, reason: "no_in_season_add" };
+    if (a.kind === "pickup" && a.cooldown === "blocked") {
+      return {
+        allowed: false, reason: "reacquisition_cooldown", acquired_at_unix: Number(a.unix) || null,
+        detail: "This team dropped the player and re-added him before he cleared a waiver run open to the rest of the league, so no Mid-Year Multi is available on this pickup (§C3 reacquisition cooldown).",
+      };
+    }
+    // A pickup starts the clock; a trade carries whatever is left of it ("The
+    // 14-day clock does NOT reset on trade"). A trade with no clock behind it
+    // (auction / draft / pre-season origin) is a different rule — stand aside.
+    const at = a.kind === "pickup" ? Number(a.mymStartUnix) || 0 : Number(a.clockUnix) || 0;
+    if (!at) return { allowed: true, reason: "no_in_season_add" };
+    if (wk1 && at < wk1) return { allowed: true, reason: "preseason_ladder" };
+    const closes = at + MYM_WINDOW_DAYS * 86400;
+    return {
+      allowed: now <= closes,
+      reason: now <= closes ? "" : "mym_window_closed",
+      acquired_at_unix: at, closes_unix: closes, source: _s(a.source),
+      detail: now <= closes ? "" : `The 14-day Mid-Year Multi window for this player closed ${new Date(closes * 1000)
+        .toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} ET (§C3). It runs from acquisition and does not reset on trade.`,
+    };
+  }
+  const db = env && env.UPS_MFL_DB;
   if (!db) return { allowed: true, reason: "no_db" };
   let row = null;
   try {
@@ -103,9 +136,9 @@ export async function checkMymWindow(env, { season, leagueId, fid, playerId, now
 
 // Both guards, for the submit path. Returns the FIRST blocking reason so the
 // owner gets one clear message rather than a list.
-export async function checkMymEligibility(env, { season, leagueId, fid, playerId, nowUnix, isCommishOverride }) {
+export async function checkMymEligibility(env, { season, leagueId, fid, playerId, nowUnix, isCommishOverride, acquisition, week1KickoffUnix }) {
   const cap = await checkMymSeasonCap(env, { season, leagueId, fid });
-  const win = await checkMymWindow(env, { season, leagueId, fid, playerId, nowUnix });
+  const win = await checkMymWindow(env, { season, leagueId, fid, playerId, nowUnix, acquisition, week1KickoffUnix });
   const blocked = !cap.allowed ? cap : (!win.allowed ? win : null);
   // The commissioner can always push one through — §C3's limits are league
   // rules, not data integrity, and every other submit guard in this worker

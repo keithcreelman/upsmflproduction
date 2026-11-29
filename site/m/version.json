@@ -1,4 +1,4 @@
 {
-  "build": "2026.11.25.1",
-  "label": "Standings: playoff seeds follow the corrected tiebreakers (wild cards and seeds 3–6 by All-Play %, then Points For)."
+  "build": "2026.11.28.1",
+  "label": "Contracts: extension and MYM windows run from the exact time of acquisition, and trades open the 4-week extension window (#1533)."
 }
