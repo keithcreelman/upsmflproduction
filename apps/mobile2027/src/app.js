@@ -1016,6 +1016,7 @@
     if (TTs.nflSchedule) TTs.nflSchedule(cfg, wk).then(function (res) { var d = res && res.ok ? U.scores.parseNfl(res.body) : null; if (d) { S.sc.nfl = { state: "ok", data: d, at: Date.now() }; render(true); } }, function () {});   // NFL scores, refreshed with live scoring
     if (TTs.standings && S.sc.stand.state === "idle") { S.sc.stand = { state: "loading" }; TTs.standings(cfg).then(function (res) { var d = res && res.ok ? U.scores.parseStand(res.body) : null; S.sc.stand = d ? { state: "ok", data: d } : { state: "error" }; render(true); }, function () { S.sc.stand = { state: "error" }; }); }   // records, once
     if (S.sheet === "scnfl") scEspn(true);   // the NFL scores sheet is open: ESPN with the same refresh
+    if (S.sheet === "scgame" && !(S.sc.gameRec && S.sc.gameRec.data && S.sc.gameRec.data.completed)) scGame(true);   // a game being played: its stats with the same refresh
     TTs.liveScoring(cfg, wk).then(function (res) {
       var b = res && res.ok && res.body && res.body.liveScoring ? res.body : null;
       S.sc.live = b ? { state: "ok", data: { week: wk, body: b }, at: Date.now() } : (S.sc.live.state === "ok" ? Object.assign(S.sc.live, { busy: false }) : { state: "error", why: (res && res.body && (res.body.error || res.body.message)) || ("HTTP " + (res && res.status)) });
@@ -1027,6 +1028,11 @@
     var w = U.scores.week(S); if (!S.sc || !w || S.sample.on) return;
     loader.loadNflBoard(w, force).then(function (r) { S.sc.espn = r.state === "ok" ? { state: "ok", data: r.data, week: w, at: r.at } : { state: "error", week: w, why: r.error || "" }; if (S.sheet === "scnfl") render(true); });
   }
+  function scGame(force) {
+    var ev = S.sc && S.sc.game; if (!ev || S.sample.on) return;
+    if (!S.sc.gameRec || S.sc.gameRec.ev !== ev) S.sc.gameRec = { state: "loading", ev: ev };
+    loader.loadNflGame(ev, force).then(function (r) { if (S.sc.game !== ev) return; S.sc.gameRec = r.state === "ok" ? { state: "ok", ev: ev, data: r.data } : { state: "error", ev: ev, why: r.error || "" }; if (S.sheet === "scgame") render(true); });
+  }
   if (document && document.addEventListener) document.addEventListener("visibilitychange", function () { if (!document.hidden && scVisible()) scLoad(false); });   // back on the page: catch up, then the timer resumes
   function scHandle(act, v, el) {
     var c = S.sc, pid = el && el.getAttribute ? el.getAttribute("data-pid") : null;
@@ -1036,6 +1042,8 @@
     else if (act === "scweeks") { S.sheet = "scweeks"; render(); }   // the week picker (Keith 2026-11-28)
     else if (act === "scnfl") { S.sheet = "scnfl"; render(); ensureCalendar(false); scEspn(false); }   // NFL scores (Keith 2026-11-28): ESPN through the Worker; MFL's schedule (and records) the fallback
     else if (act === "scnflclose") { S.sheet = null; render(); }
+    else if (act === "scgame" && v) { c.game = v; S.sheet = "scgame"; render(); scGame(false); }   // one game's box score (Keith 2026-11-28)
+    else if (act === "scgameretry") scGame(true);
     else if (act === "scweek") { var sw = parseInt(v, 10), scw = S.model && S.model.week; if (sw >= 1 && scw && sw <= scw) { c.wk = sw === scw ? null : sw; c.mu = ""; c.bd = null; S.sheet = null; render(); scLoad(false); } }
     else if (act === "scpick") { c.mu = v || ""; S.sheet = null; render(); }
     else if (act === "scallclose") { S.sheet = null; render(); }

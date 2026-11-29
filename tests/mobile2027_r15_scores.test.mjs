@@ -42,7 +42,7 @@ const FA = [
 const HOT = [{ id: "90001", percent: 27.4 }, { id: "0517", percent: 26.3 }, { id: "90002", percent: 14.6 }, { id: "90003", percent: 3.1 }];
 
 function boot(opts = {}) {
-  const W = { espn: opts.espn || null, espnReads: [], league: opts.league || null, future: !!opts.future, nextWeekly: opts.nextWeekly || null, pastWeekly: opts.pastWeekly || null, detail: [], detailFail: !!opts.detailFail, live: opts.live || LIVE(), liveReads: [], timers: [], size: opts.rosterSize || 30, mode: opts.mode || "bbid", rounds: (opts.rounds || []).map((r) => ({ round: r.round, picks: r.picks.map((p) => ({ ...p })) })), posts: [], roster: team(ME).players.map((p) => p.id),
+  const W = { espn: opts.espn || null, espnReads: [], game: opts.game || null, gameReads: [], league: opts.league || null, future: !!opts.future, nextWeekly: opts.nextWeekly || null, pastWeekly: opts.pastWeekly || null, detail: [], detailFail: !!opts.detailFail, live: opts.live || LIVE(), liveReads: [], timers: [], size: opts.rosterSize || 30, mode: opts.mode || "bbid", rounds: (opts.rounds || []).map((r) => ({ round: r.round, picks: r.picks.map((p) => ({ ...p })) })), posts: [], roster: team(ME).players.map((p) => p.id),
     loseReply: 0, dropWrite: 0, sneak: null, refuse: null };
   const calls = [];
   const answer = (status, body) => ({ ok: status < 400, status, text: async () => JSON.stringify(body), headers: { get: () => "" } });
@@ -84,6 +84,7 @@ function boot(opts = {}) {
     if (p === "/api/mfl-export" && T === "projectedScores") return answer(200, { projectedScores: { week: u.searchParams.get("W"), playerScore: [{ id: "90001", score: "13.6" }, { id: "90002", score: "9" }, { id: "90003", score: "" }, { id: "15698", score: "18" }, { id: "16080", score: "16" }, { id: "17051", score: "10" }, { id: "13635", score: "9" }] } });
     if (p === "/api/mfl-export" && T === "rosters") return answer(200, { rosters: { franchise: { id: ME, player: W.roster.map((id) => ({ id })) } } });
     if (p === "/roster-workbench") return answer(200, FX.roster_workbench);
+    if (p === "/api/nfl-game") { W.gameReads.push(u.searchParams.get("event")); return W.game ? answer(200, W.game) : answer(404, { ok: false }); }
     if (p === "/api/nfl-scoreboard") { W.espnReads.push(u.searchParams.get("season") + "|" + u.searchParams.get("week")); return W.espn ? answer(200, W.espn) : answer(404, { ok: false }); }
     if (p === "/api/current-lineup-week") return answer(200, W.future ? { ...FX.current_lineup_week, future_lineups: true } : FX.current_lineup_week);
     if (p === "/api/cap-penalty/preview") return answer(200, FX.cap_penalty);
@@ -321,20 +322,43 @@ test("NFL scores from ESPN (Keith 2026-11-28 \"Yes\"): TV, odds, quarter and clo
   const espn = { ok: true, source: "espn", season: 2026, week: Number(wk), games: [
     { id: "1", kickoff: 1795716000, state: "pre", completed: false, detail: "Sun 1:00 PM", period: 0, clock: "15:00", network: "CBS", teams: [tm("NO", "Saints", false, null, "3-7"), tm("CIN", "Bengals", true, null, "7-3", "https://a.espncdn.com/i/teamlogos/nfl/500/scoreboard/cin.png")], situation: null,
       odds: { provider: "DraftKings", details: "CIN -9.5", spread: -9.5, overUnder: 48.5, mlAway: "+415", mlHome: "-545" } },
-    { id: "2", kickoff: 1795700000, state: "in", completed: false, detail: "4:12 - 3rd", period: 3, clock: "4:12", network: "FOX", teams: [tm("SF", "49ers", false, 17, "9-1", "", true), tm("SEA", "Seahawks", true, 10, "6-4")], situation: { downDistance: "3rd & 4 at SEA 35", redZone: true }, odds: null },
+    { id: "2", kickoff: 1795700000, state: "in", completed: false, detail: "4:12 - 3rd", period: 3, clock: "4:12", network: "FOX", teams: [tm("SF", "49ers", false, 17, "9-1", "", true), tm("SEA", "Seahawks", true, 10, "6-4")], situation: { downDistance: "3rd & 4 at SEA 35", redZone: true }, odds: null, leaders: [{ cat: "Pass", name: "B. Purdy", team: "SF", line: "18/24, 231 YDS, 2 TD" }] },
     { id: "3", kickoff: 1795600000, state: "post", completed: true, detail: "Final", period: 4, clock: "0:00", network: "Netflix", teams: [tm("GB", "Packers", false, 13, "6-5"), tm("LAR", "Rams", true, 26, "7-4")], situation: null, odds: null } ] };
   const a = await boot2({ espn }); await a.click({ "data-act": "nav", "data-v": "league" }); await tick(60);
   t.equal(a.W.espnReads.length, 0, "nothing asked of ESPN until the sheet opens");
   await a.click({ "data-act": "scnfl" }); await tick(40);
   const sh = a.html().split('aria-label="NFL scores"')[1] || "", tx = text(sh);
   t.deepEqual(a.W.espnReads, ["2026|" + wk], "one read, this season and week");
-  t.match(tx, /Live 49ers ● 9-1 17 Seahawks 6-4 10 Q3 4:12 FOX 3rd &amp; 4 at SEA 35 RZ 2 starters of yours/, "live: quarter and clock, TV, ball, down & distance, red zone; Purdy (SF) and Shaheed (SEA)");
+  t.match(tx, /Live 49ers ● 9-1 17 Seahawks 6-4 10 Q3 4:12 FOX 3rd &amp; 4 at SEA 35 RZ Pass: B\. Purdy SF 18\/24, 231 YDS, 2 TD Game stats ▸ 2 starters of yours/, "live: quarter and clock, TV, ball, down & distance, red zone, the game's leaders, Game stats; Purdy (SF) and Shaheed (SEA)");
   t.match(tx, /Still to play Saints 3-7 Bengals 7-3 .* CBS Spread: CIN -9\.5 · Total: 48\.5 · ML: NO \+415 · CIN -545/, "to come: kickoff, TV, the odds line");
   t.match(tx, /Final Packers 6-5 13 Rams 7-4 26 Final Netflix/);
   t.match(sh, /<div class="nflt won"><span class="nfllg" aria-hidden="true"><\/span><span class="in"><b>Rams<\/b>/, "the winner in bold");
   t.match(sh, /data-chain="\[&quot;https:\/\/a\.espncdn\.com\/i\/teamlogos\/nfl\/500\/scoreboard\/cin\.png&quot;\]"/, "logos through the app's image loader, ESPN's host only");
   t.match(tx, /Scores and TV: ESPN; odds: DraftKings via ESPN\./, "the source is said");
   t.doesNotMatch(tx, /Scores: MFL/, "not the fallback");
+  t.doesNotMatch(sh.split("Still to play")[1].split("Final")[0], /data-act="scgame"/, "no box score before kickoff");
+  t.equal(a.W.posts.length, 0);
+});
+
+test("Game stats (Keith 2026-11-28: \"Can u add stats to the nfl scores\"): the team comparison, your players with their fantasy points, each team's lines; back to NFL scores", async () => {
+  const wk = Number(FX.current_lineup_week.week), tm = (code, name, home, score) => ({ code, name, home, score, record: "", logo: "", possession: false });
+  const espn = { ok: true, source: "espn", season: 2026, week: wk, games: [{ id: "401873090", kickoff: 1795700000, state: "in", completed: false, detail: "4:12 - 3rd", period: 3, clock: "4:12", network: "FOX", teams: [tm("SF", "49ers", false, 17), tm("SEA", "Seahawks", true, 10)], situation: null, odds: null, leaders: [] }] };
+  const game = { ok: true, source: "espn", event: "401873090", state: "in", completed: false, detail: "4:12 - 3rd", teams: [
+    { code: "SF", home: false, score: 17, stats: [{ key: "totalYards", label: "Total yards", value: "301" }, { key: "turnovers", label: "Turnovers", value: "0" }], groups: [{ group: "passing", labels: ["C/ATT", "YDS", "AVG", "TD", "INT", "SACKS", "QBR", "RTG"], rows: [{ name: "B. Purdy", stats: ["18/24", "231", "9.6", "2", "0", "1-6", "80.1", "130.2"] }] }] },
+    { code: "SEA", home: true, score: 10, stats: [{ key: "totalYards", label: "Total yards", value: "198" }, { key: "turnovers", label: "Turnovers", value: "2" }], groups: [{ group: "receiving", labels: ["REC", "YDS", "AVG", "TD", "LONG", "TGTS"], rows: [{ name: "R. Shaheed", stats: ["3", "40", "13.3", "0", "22", "5"] }] }] }] };
+  const a = await boot2({ espn, game }); await a.click({ "data-act": "nav", "data-v": "league" }); await tick(60);
+  await a.click({ "data-act": "scnfl" }); await tick(40);
+  await a.click({ "data-act": "scgame", "data-v": "401873090" }); await tick(40);
+  const sh = a.html().split('aria-label="Game stats"')[1] || "", tx = text(sh);
+  t.deepEqual(a.W.gameReads, ["401873090"], "one read for that game");
+  t.match(tx, /SF 17 @ SEA 10 Close ‹ NFL scores 4:12 - 3rd Team stats SF SEA Total yards 301 198 Turnovers 0 2/, "the comparison, away team first");
+  t.match(tx, /Your players in this game B\. Purdy QB · SF \d+\.\d pts R\. Shaheed WR · SEA \d+\.\d pts/, "the viewed team's players in it, with MFL fantasy points");
+  t.match(tx, /49ers 17 Passing C\/ATT YDS TD INT B\. Purdy 18\/24 231 2 0/, "passing: the four columns that fit a phone");
+  t.match(tx, /Seahawks 10 Receiving REC YDS TD TGTS R\. Shaheed 3 40 0 5/);
+  t.doesNotMatch(tx, /QBR|RTG|AVG/, "no columns that would scroll sideways");
+  t.match(tx, /Stats: ESPN\. Fantasy points: MFL live scoring\./);
+  await a.click({ "data-act": "scnfl" }); await tick(20);
+  t.match(a.html(), /aria-label="NFL scores"/, "back to NFL scores");
   t.equal(a.W.posts.length, 0);
 });
 

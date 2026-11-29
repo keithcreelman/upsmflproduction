@@ -948,3 +948,5 @@ button.btnrow{cursor:pointer}
 .nflft{grid-column:1 / -1;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;flex-wrap:wrap}
 .nflt .nfllg{flex:0 0 22px;width:22px;height:22px;display:inline-block}.nflt .nfllg img{width:22px;height:22px;object-fit:contain;display:block}
 .nflst small{display:block;color:var(--mu);font-size:12px;margin-top:2px}
+.nfllead{grid-column:1 / -1;display:flex;flex-direction:column;gap:2px;font-size:12.5px;border-top:1px solid var(--bd);padding-top:6px}
+.nflgo{margin-top:2px}

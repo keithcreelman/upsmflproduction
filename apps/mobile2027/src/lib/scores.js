@@ -333,12 +333,48 @@
       var mine = (mineBy[a.code] || 0) + (mineBy[b.code] || 0), sit = g.situation;
       return '<div class="card nflg' + (g.state === "in" ? " live" : "") + '"><div class="nflrows">' + row(a, b, g) + row(b, a, g) + '</div><div class="nflst"><b>' + esc(st) + "</b>" + (g.network ? "<small>" + esc(g.network) + "</small>" : "") + "</div>" +
         (sit && sit.downDistance ? '<div class="nflft"><span>' + esc(sit.downDistance) + (sit.redZone ? ' <span class="scinj">RZ</span>' : "") + "</span></div>" : "") +
+        // the game's leaders and its box score once it has started (Keith 2026-11-28: "Can u add stats to the nfl scores")
+        ((g.leaders || []).length ? '<div class="nfllead">' + g.leaders.map(function (L) { return '<div><b>' + esc(L.cat) + ":</b> " + esc(L.name) + (L.team ? ' <small class="mu">' + esc(L.team) + "</small>" : "") + " " + '<span class="nw">' + esc(L.line) + "</span></div>"; }).join("") + "</div>" : "") +
+        (g.state !== "pre" ? '<div class="nflft">' + btn("scgame", "xt nflgo", ' data-v="' + esc(g.id) + '" aria-expanded="false"', "<span>Game stats</span>" + '<span class="go" aria-hidden="true">▸</span>') + "</div>" : "") +
         (odds || mine ? '<div class="nflft">' + (odds ? '<span class="mu">' + odds + "</span>" : "<span></span>") + (mine ? '<span class="sctag">' + mine + (mine === 1 ? " starter of yours" : " starters of yours") + "</span>" : "") + "</div>" : "") + "</div>";
     }
     var gs = E.games.slice(), live = gs.filter(function (g) { return g.state === "in"; }), next = gs.filter(function (g) { return g.state === "pre"; }).sort(function (x, y) { return x.kickoff - y.kickoff; }), fin = gs.filter(function (g) { return done(g); }).sort(function (x, y) { return y.kickoff - x.kickoff; });
     var out = (live.length ? '<div class="lps wklater">Live</div>' + live.map(card).join("") : "") + (next.length ? '<div class="lps wklater">Still to play</div>' + next.map(card).join("") : "") + (fin.length ? '<div class="lps wklater">Final</div>' + fin.map(card).join("") : "");
     var src = '<div class="ex">Scores and TV: ESPN' + (Object.keys(providers).length ? "; odds: " + esc(Object.keys(providers).join(", ")) + " via ESPN" : "") + ".</div>";
     return top + (out || '<div class="ex pad">No NFL games this week.</div>') + src + btn("scnflclose", "btn blk", "", "Close") + "</div></div>";
+  }
+  // One NFL game's box score (ESPN through the Worker): the team comparison, the viewed team's players in it with their fantasy points, and
+  // each team's passing, rushing and receiving lines (the columns that fit a phone; no sideways scroll)
+  var KEEP = { passing: ["C/ATT", "YDS", "TD", "INT"], rushing: ["CAR", "YDS", "TD", "LONG"], receiving: ["REC", "YDS", "TD", "TGTS"] };
+  function gameSheet(S, h) {
+    var ev = S.sc.game, E = S.sc.espn && S.sc.espn.state === "ok" ? S.sc.espn.data : null, g0 = E ? E.games.filter(function (x) { return x.id === ev; })[0] : null;
+    var R = S.sc.gameRec && S.sc.gameRec.ev === ev ? S.sc.gameRec : null, G = R && R.state === "ok" ? R.data : null;
+    var title = g0 ? g0.teams[0].code + " " + (g0.teams[0].score == null ? "" : g0.teams[0].score) + " @ " + g0.teams[1].code + " " + (g0.teams[1].score == null ? "" : g0.teams[1].score) : "Game stats";
+    var top = '<div class="layer"><div class="scrim" data-act="scnflclose"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="Game stats" tabindex="-1"><div class="grab"></div><div class="top"><h3>' + esc(title) + "</h3>" + btn("scnflclose", "btn", "", "Close") + "</div>" +
+      btn("scnfl", "link", "", "‹ NFL scores");
+    if (!R || R.state === "loading") return top + '<div class="ex pad">Loading the game’s stats…</div></div></div>';
+    if (!G) return top + '<div class="card hl"><b>ESPN’s game stats couldn’t be read.</b>' + btn("scgameretry", "btn blk", "", "Try again") + "</div></div></div>";
+    var a = G.teams[0], b = G.teams[1], h2 = '<div class="ex">' + esc(G.completed ? "Final" : G.detail || "") + "</div>";
+    // the team comparison
+    var rows = a.stats.map(function (st) { var o = b.stats.filter(function (x) { return x.key === st.key; })[0]; return "<tr><td class=\"t\">" + esc(st.label) + "</td><td>" + esc(st.value) + "</td><td>" + esc(o ? o.value : "") + "</td></tr>"; }).join("");
+    var out = rows ? '<div class="card bandc"><h2 class="band"><span class="in">Team stats</span></h2><table class="lgt"><thead><tr><th class="t"></th><th>' + esc(a.code) + "</th><th>" + esc(b.code) + "</th></tr></thead><tbody>" + rows + "</tbody></table></div>" : "";
+    // the viewed team's players in this game, with their fantasy points (MFL live scoring)
+    var c = ctx(S, h), me = c ? c.team(viewFid(S)) : null, codes = [a.code, b.code];
+    var mine = me ? me.starters.map(function (p) { return { p: p, start: true }; }).concat((me.bench || []).map(function (p) { return { p: p, start: false }; })).filter(function (x) { return codes.indexOf(F.commonCode(x.p.nfl || "")) >= 0; }) : [];
+    if (mine.length) out += '<div class="card bandc"><h2 class="band"><span class="in">Your players in this game</span></h2>' + mine.map(function (x) {
+      return '<div class="txl"><span class="in">' + btn("card", "plk", ' data-pid="' + esc(x.p.pid) + '" data-x="1"', esc(short(x.p.name))) + ' <small class="mu">' + esc(posText(x.p.pos) + " · " + F.commonCode(x.p.nfl || "") + (x.start ? "" : " · bench")) + '</small></span><b class="nw">' + f1(x.p.live) + " pts</b></div>";
+    }).join("") + "</div>";
+    // each team's lines
+    G.teams.forEach(function (t) {
+      var body = t.groups.map(function (gr) {
+        var keep = KEEP[gr.group] || gr.labels, idx = keep.map(function (l) { return gr.labels.indexOf(l); });
+        if (!gr.rows.length) return "";
+        return '<div class="lps">' + esc(gr.group.charAt(0).toUpperCase() + gr.group.slice(1)) + '</div><table class="lgt"><thead><tr><th class="t"></th>' + keep.map(function (l) { return "<th>" + esc(l) + "</th>"; }).join("") + "</tr></thead><tbody>" +
+          gr.rows.map(function (r) { return '<tr><td class="t">' + esc(r.name) + "</td>" + idx.map(function (i) { return "<td>" + esc(i >= 0 ? r.stats[i] || "" : "") + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table>";
+      }).join("");
+      if (body) out += '<div class="card bandc"><h2 class="band"><span class="in">' + esc(nick(t.code)) + "</span>" + (t.score == null ? "" : '<span class="sctag">' + esc(String(t.score)) + "</span>") + "</h2>" + body + "</div>";
+    });
+    return top + h2 + (out || '<div class="ex pad">ESPN has no stats for this game yet.</div>') + '<div class="ex">Stats: ESPN. Fantasy points: MFL live scoring.</div>' + btn("scnflclose", "btn blk", "", "Close") + "</div></div>";
   }
   function nflSheet(S, h) {
     var r = S.sc.nfl, w = week(S), d = r && r.state === "ok" && r.data && Number(r.data.week) === Number(w) ? r.data : null;
@@ -512,7 +548,7 @@
     return '<div class="layer"><div class="scrim" data-act="scbdclose"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="' + esc(name) + ' stats" tabindex="-1"><div class="grab"></div><div class="top"><h3>' + esc(name) + " · " + f1(p ? p.live : 0) + "</h3></div>" + out +
       btn("scprof", "btn blk", ' data-pid="' + esc(pid) + '"', "Player profile") + btn("scbdclose", "btn blk", "", "Close") + "</div></div>";
   }
-  function layer(S, h) { return S.sheet === "scbd" && S.sc.bd ? bdSheet(S, h) : S.sheet === "scall" ? allSheet(S, h) : S.sheet === "scweeks" ? weekSheet(S) : S.sheet === "scnfl" ? nflSheet(S, h) : ""; }
+  function layer(S, h) { return S.sheet === "scbd" && S.sc.bd ? bdSheet(S, h) : S.sheet === "scall" ? allSheet(S, h) : S.sheet === "scweeks" ? weekSheet(S) : S.sheet === "scnfl" ? nflSheet(S, h) : S.sheet === "scgame" ? gameSheet(S, h) : ""; }
   function asOf(S) {
     var r = S.sc.live, w = week(S);
     var t = r.state === "ok" && r.at ? new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }).format(new Date(r.at)) + " ET" : "";
