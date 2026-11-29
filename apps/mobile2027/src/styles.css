@@ -919,3 +919,11 @@ button.btnrow{cursor:pointer}
 .card.bandc.sccard>h2.band{margin-bottom:0}
 .card.bandc.sccard{gap:8px}
 .sheet .lps.wklater{margin:8px -16px 0;padding-left:16px;padding-right:16px}   /* the week sheet's Later weeks heading spans the sheet */
+/* League › Schedule (Keith 2026-11-28): a team's weeks, one row each: the week, its opponents (with the score once played), the Division tag and the week's record */
+.skr{display:flex;align-items:flex-start;gap:8px;padding:8px 0;border-top:1px solid var(--bd);font-size:13px}
+.skcard .lps + .skr{border-top:0}
+.skr.now{box-shadow:inset 4px 0 0 var(--ac);padding-left:10px}
+.skw{flex:0 0 44px;font-weight:700;display:flex;flex-direction:column}.skw small{font-weight:600;color:var(--ac);font-size:12px}
+.skos{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.sko{display:flex;gap:6px;align-items:baseline}.sko .in{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sko b{flex:none;font-variant-numeric:tabular-nums}
+.skrt{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:4px}.skrec{font-variant-numeric:tabular-nums}

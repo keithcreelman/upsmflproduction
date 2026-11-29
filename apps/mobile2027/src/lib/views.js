@@ -1050,21 +1050,23 @@
     // Scores R15 (Keith 2026-11-28): Home's Live scoring card, and League = Scores | Standings (Test target only, lib/scores.js; Standings is #1503's lib/standview.js)
     var SCUI = S.scoresUi && S.sc ? S.scoresUi : null;
     var hh = { header: header, scroller: scroller, injuryChip: R.injuryChip, assignSlots: R.assignSlots, needs: needsCard };
-    var lgCur = S.lgSub === "standings" && SV ? "standings" : "scores";
+    var SKUI = S.scheduleUi && S.sk ? S.scheduleUi : null;   // League › Schedule (Keith 2026-11-28 "League fantasy schedule"), Test target only
+    var lgCur = S.lgSub === "standings" && SV ? "standings" : S.lgSub === "schedule" && SKUI ? "schedule" : "scores";
     var lgTop = function (asof, help) {
-      return header("League", asof, help) + '<div class="tabs stk" role="tablist" aria-label="League">' + [["scores", "Scores"]].concat(SV ? [["standings", "Standings"]] : []).map(function (t) {
+      return header("League", asof, help) + '<div class="tabs stk" role="tablist" aria-label="League">' + [["scores", "Scores"]].concat(SV ? [["standings", "Standings"]] : [], SKUI ? [["schedule", "Schedule"]] : []).map(function (t) {
         return '<button role="tab" data-act="lgtab" data-v="' + t[0] + '" aria-selected="' + (lgCur === t[0]) + '">' + t[1] + "</button>";
       }).join("") + "</div>";
     };
     var lh = { header: function (title, asof) { return lgTop(asof, false); }, scroller: scroller, injuryChip: R.injuryChip, assignSlots: R.assignSlots };
-    var league = !SCUI ? (SV ? leagueScreen(S) : null) : lgCur === "standings" ? leagueStandings(S, lgTop) : SCUI.screen(S, lh);
+    var league = !SCUI ? (SV ? leagueScreen(S) : null) : lgCur === "standings" ? leagueStandings(S, lgTop) : lgCur === "schedule" ? SKUI.screen(S, lh, SCUI) : SCUI.screen(S, lh);
     var screen = on ? sampleScreen() : S.tab === "team" ? teamScreen(S, TRUI) : S.tab === "home" && SCUI ? SCUI.home(S, hh) : S.tab === "league" && league ? league : S.tab === "market" && MKUI ? MKUI.screen(S, { header: header, scroller: scroller }) : placeholderScreen(S.tab);
     var layer = "";
     if (!on && S.sheet === "move" && S.model && S.move) layer = moveSheet(S);
     else if (!on && S.sheet === "result" && S.model && S.submit && S.submit.okTitle) layer = resultSheet(S);
     else if (!on && TRUI && /^tr/.test(S.sheet || "") && S.model) layer = TRUI.layer(S);
     else if (!on && MKUI && /^mk/.test(S.sheet || "")) layer = MKUI.layer(S);
-    else if (!on && SCUI && /^sc/.test(S.sheet || "")) layer = SCUI.layer(S, hh);   // Scores R15: a player's stat lines
+    else if (!on && SCUI && /^sc/.test(S.sheet || "")) layer = SCUI.layer(S, hh);
+    else if (!on && SKUI && /^sk/.test(S.sheet || "")) layer = SKUI.layer(S);   // League › Schedule's week sheet   // Scores R15: a player's stat lines
     else if (S.sheet === "about") layer = aboutSheet(S);
     else if (!on && S.profile && S.model) layer = profile(S);
     else if (!on && S.tab === "league" && SV && S.sheet === "lteam") layer = SV.teamSheet(S);

@@ -66,6 +66,8 @@
   // Scores R15 (Keith 2026-11-28): Home's Live scoring card and League › Scores (Test target only; the numbers are site/shared/live_scoring.js)
   S.scoresUi = S.submitMode && U.scores && window.UPSLive ? U.scores : null;
   S.sc = S.scoresUi ? U.scores.fresh() : null;
+  S.scheduleUi = S.scoresUi && U.schedule ? U.schedule : null;   // League › Schedule (Keith 2026-11-28), Test target only
+  S.sk = S.scheduleUi ? U.schedule.fresh() : null;
   S.lgSub = "scores";
 
   // ---- display choices ----
@@ -971,7 +973,13 @@
   // ---- Scores R15: one live-scoring read per week, refreshed while Home or League › Scores is on screen: every 30 s while a game is live (the
   // current phone app's SB_POLL_MS), every 5 min while a starter is yet to play, never once the week is final or the screen is left. ----
   var scTimer = null;
-  function scVisible() { return !!S.sc && (S.tab === "home" || (S.tab === "league" && S.lgSub !== "standings")) && !S.sample.on && !(document && document.hidden); }
+  function scVisible() { return !!S.sc && (S.tab === "home" || (S.tab === "league" && S.lgSub !== "standings" && S.lgSub !== "schedule")) && !S.sample.on && !(document && document.hidden); }
+  // League › Schedule: the league schedule read Standings shares (kept six hours); a failed read is asked again only on Try again
+  function ensureSchedule(force) {
+    if (!S.sk || S.sample.on || !S.model) return;
+    var L = S.lgd;
+    if (!L.fs || (force && L.fs.state === "error")) intelRead(L, "fs", function (f) { return loader.loadFantasySchedule(f); }, !!force, function () { render(true); });
+  }
   function scSchedule() {
     if (scTimer) { clearTimeout(scTimer); scTimer = null; }
     if (!scVisible()) return;
@@ -1295,8 +1303,16 @@
       if (S.tab === "team" && S.sub === "trades") loadTrades(false);
       if (S.tab === "market") loadMarket(false);
     }
-    else if (act === "nav") { S.tab = v; S.profile = null; S.sheet = null; render(); ensureIntel(); ensureLeague(); ensureHome(); if (v === "team" && S.tr && S.sub === "trades") loadTrades(false); if (v === "market" && S.mk) loadMarket(false); if ((v === "home" || v === "league") && S.sc) scLoad(false); }
-    else if (act === "lgtab") { if (S.sc && (v === "scores" || v === "standings")) { S.lgSub = v; render(); if (v === "standings") ensureLeague(); else scLoad(false); } }   // League = Scores | Standings (R15; Keith 2026-11-28: Trades moved to Team)
+    else if (act === "nav") { S.tab = v; S.profile = null; S.sheet = null; render(); ensureIntel(); ensureLeague(); ensureHome(); if (v === "league" && S.lgSub === "schedule") ensureSchedule(false); if (v === "team" && S.tr && S.sub === "trades") loadTrades(false); if (v === "market" && S.mk) loadMarket(false); if ((v === "home" || v === "league") && S.sc) scLoad(false); }
+    else if (act === "lgtab") { if (S.sc && (v === "scores" || v === "standings" || (v === "schedule" && S.sk))) { S.lgSub = v; render(); if (v === "standings") ensureLeague(); else if (v === "schedule") ensureSchedule(false); else scLoad(false); } }
+    else if (act === "skview" && S.sk) { if (v === "team" || v === "week") { S.sk.view = v; render(true); } }
+    else if (act === "skweeks" && S.sk) { S.sheet = "skweeks"; render(); }
+    else if (act === "skweek" && S.sk) { var kw = parseInt(v, 10); if (kw >= 1 && kw <= 17) { S.sk.wk = kw === (S.model && S.model.week) ? null : kw; S.sheet = null; render(); } }
+    else if (act === "skretry") ensureSchedule(true);
+    else if (act === "skgo" && S.sc) {   // a game from the schedule opens in Scores (that week, that game)
+      var gp = String(v || "").split("|"), gw = parseInt(gp[0], 10), cw = S.model && S.model.week;
+      if (gw >= 1 && cw && gw <= cw && gp.length === 3) { S.lgSub = "scores"; S.sc.wk = gw === cw ? null : gw; S.sc.mu = gp[1] + "|" + gp[2]; S.sc.fid = gp[1]; render(); scLoad(false); }
+    }   // League = Scores | Standings (R15; Keith 2026-11-28: Trades moved to Team)
     // League › Standings (#1503): taps change only what is drawn; none asks for data except Try again
     else if (act === "lgsub") { if (v === "race" || v === "div" || v === "po" || v === "scoring") { S.lg.sub = v; render(true); } }
     else if (act === "lgper") { if (v === "season" || v === "week") { S.lg.per = v; render(true); } }
@@ -1376,7 +1392,7 @@
     } else return;
     if (done) setTimeout(trDraftChanged, 250);
   }
-  appEl.addEventListener("change", function (ev) { var el = ev.target; if (el && S.sc && el.getAttribute && el.getAttribute("data-act") === "scteam") { S.sc.fid = String(el.value || ""); S.sc.mu = ""; render(true); return; } if (el && S.mk && mkChanged(el)) return; if (el && S.tr && el.classList && el.classList.contains("trcapin")) trCapTyped(el, true); });
+  appEl.addEventListener("change", function (ev) { var el = ev.target; if (el && S.sc && el.getAttribute && el.getAttribute("data-act") === "scteam") { S.sc.fid = String(el.value || ""); S.sc.mu = ""; render(true); return; } if (el && S.sk && el.getAttribute && el.getAttribute("data-act") === "skteam") { S.sk.fid = String(el.value || ""); render(true); return; } if (el && S.mk && mkChanged(el)) return; if (el && S.tr && el.classList && el.classList.contains("trcapin")) trCapTyped(el, true); });
   appEl.addEventListener("input", function (ev) {
     var el = ev.target;
     if (el && S.tr && el.id === "trnote") { S.tr.d.note = String(el.value || "").slice(0, 2000); return; }                       // Trades v1: the offer's note (no redraw while typing)
