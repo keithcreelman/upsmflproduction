@@ -761,7 +761,7 @@ test("shared modules: taken byte for byte, pinned by SHA-256, loadable in the pa
   const B = await import(pathToFileURL(path.join(APP, "scripts/build.mjs")).href);
   const { createHash } = await import("node:crypto");
   const sha = (b) => createHash("sha256").update(b).digest("hex");
-  t.deepEqual(B.SHARED, ["contract_windows.js", "taxi_rule.js", "standings_race.js", "standings_clinch.js", "odds_display.js"], "the two pure modules of the first intake, then Standings (#1503): the race module and #1521's clinch engine and odds display policy");
+  t.deepEqual(B.SHARED, ["contract_windows.js", "taxi_rule.js", "standings_race.js", "standings_clinch.js", "odds_display.js", "loaded_contract_classification.js"], "the two pure modules of the first intake, then Standings (#1503): the race module and #1521's clinch engine and odds display policy, then R17b: the loaded-contract classifier");
   // the committed lock is well formed (whether it matches the LIVE classic files is check_shared.mjs's job, not the suite's)
   const committed = B.readLock(); t.ok(committed && committed.files);
   t.deepEqual(Object.keys(committed.files).sort(), B.SHARED.slice().sort(), "the committed lock pins exactly the shared list");
