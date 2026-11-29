@@ -72,9 +72,11 @@
   function within(d) { return function (e) { var t = Date.parse(e.at); return !isFinite(t) || Date.now() - t <= d * 864e5; }; }
   function entryOf(it) {
     var exact = arr(it.athletes).filter(function (a) { return a.mfl; }), named = arr(it.mentions).filter(function (a) { return a.mfl; });
-    var who2 = exact.length ? exact[0].mfl : named.length ? named[0].mfl : "";
+    // every player the story is about (tagged first, then named; up to three), so it counts for each (Keith 11-29: ESPN tagged Rodgers second, behind Rudolph)
+    var pids = []; exact.concat(named).forEach(function (a) { if (pids.indexOf(a.mfl) < 0 && pids.length < 3) pids.push(a.mfl); });
+    var who2 = pids[0] || "";
     var src = it.source === "bluesky" ? it.author.name : it.source === "team" ? it.author.site : "ESPN";
-    return { it: it, pid: who2, exact: !!exact.length, at: it.published || "", src: src, url: it.url || it.link || "", text: it.headline, post: it.source === "bluesky" };
+    return { it: it, pid: who2, pids: pids, exactIds: exact.map(function (a) { return a.mfl; }), exact: !!exact.length, at: it.published || "", src: src, url: it.url || it.link || "", text: it.headline, post: it.source === "bluesky" };
   }
   function line(e, big) {
     var meta = esc(ago(e.at)) + " · " + esc(e.src) + (e.post ? " on Bluesky" : "") + (e.exact ? "" : " · names him");
@@ -145,10 +147,16 @@
     var groups = [], byPid = {}, league = [];
     raw.forEach(function (e) {
       if (!keep(S, M, e.it, X.nf) || !onTeam(S, M, e.it, X.nteam)) return;
-      var p = e.pid && M ? M.playerOf(S, e.pid) : null;
-      if (!p) { if (X.nf === "all") league.push(e); return; }
-      if (!byPid[e.pid]) { byPid[e.pid] = { pid: e.pid, list: [] }; groups.push(byPid[e.pid]); }
-      byPid[e.pid].list.push(e);
+      var placed = false;
+      e.pids.forEach(function (pid) {
+        var p = M ? M.playerOf(S, pid) : null; if (!p) return;
+        if (X.nf === "mine" && !(S.me && S.me.signedIn && p.franchiseId === S.me.fid)) return;
+        if (X.nf === "fa" && !(p.status === "fa" || !p.franchiseId)) return;
+        if (!byPid[pid]) { byPid[pid] = { pid: pid, list: [] }; groups.push(byPid[pid]); }
+        byPid[pid].list.push(Object.assign({}, e, { exact: e.exactIds.indexOf(pid) >= 0 }));
+        placed = true;
+      });
+      if (!placed && X.nf === "all") league.push(e);
     });
     var shown = groups.slice(0, X.nmore ? groups.length : 30), open = X.nopen || {};
     var body = shown.length ? '<div class="rnlist">' + shown.map(function (g) { return playerCard(S, M, g, !!open[g.pid]); }).join("") + "</div>" + (shown.length < groups.length ? btn("rsnmore", "btn blk", "", "Show all " + groups.length + " players") : "") :

@@ -484,6 +484,18 @@ t.match(tx, /By position By team QB RB WR TE K P DL LB DB Team Starter Behind hi
   t.match(text(b.html()), /ESPN’s depth charts couldn’t be read\. Try again/, "a Worker without the route: said, never guessed");
 });
 
+test("News: a story about two players counts for both (Keith 11-29: ESPN tagged Aaron Rodgers second, behind Mason Rudolph, and Rodgers showed no news)", () => {
+  const RS = require_rs(), PL = { "1": { id: "1", name: "Mason Rudolph", pos: "QB", nflTeam: "PIT", status: "active", franchiseId: "0001" }, "2": { id: "2", name: "Aaron Rodgers", pos: "QB", nflTeam: "", status: "fa", franchiseId: "" } };
+  const M = { playerOf: (S, id) => PL[id] || null };
+  const item = { id: "9", kind: "Story", headline: "Steelers move on from Rodgers", published: new Date(Date.now() - 3600e3).toISOString(), link: "https://www.espn.com/x", athletes: [{ espn: "a", mfl: "1", name: "Mason Rudolph" }, { espn: "b", mfl: "2", name: "Aaron Rodgers" }], teams: ["PIT"] };
+  const S = { rs: Object.assign(RS.fresh(), { news: { all: { state: "ok", data: { items: [item] } } }, rep: { social: { state: "ok", data: { items: [] } }, teams: { state: "ok", data: { items: [] } } } }), me: {}, model: { teams: [] } };
+  const h = RS.newsBody(S, M), cards = h.split('class="rnc"').slice(1);
+  t.equal(cards.length, 2, "one card each");
+  t.ok(cards.every((c) => c.includes("Steelers move on from Rodgers")), "the story under both players");
+  S.rs.nf = "fa"; const fa = RS.newsBody(S, M);
+  t.equal(fa.split('class="rnc"').length - 1, 1, "Free agents: only Rodgers' card"); t.ok(fa.includes("Aaron Rodgers"));
+});
+
 test("Bench folds away, All-Play by live and by projection, and the team picker", async () => {
   const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "league" }); await tick(60);
   t.doesNotMatch(text(a.html()), /W\. Anderson DL · HOU/, "the bench is folded by default");
