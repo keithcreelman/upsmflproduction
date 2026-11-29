@@ -462,6 +462,15 @@ t.match(tx, /By position By team QB RB WR TE K P DL LB DB Team Starter Behind hi
   t.match(tx, /By position By team NFL team .* Offense Defense Spot Starter Behind him QB B\. Purdy You 2 M\. Jones Q WR1 W\. One — SF · 3WR 1TE/, "by team: the unit picker, every spot as Starter | Backup, ESPN's formation");
   await a.click({ "data-act": "rsdside", "data-v": "defense" }); t.match(text(a.html()), /Spot Starter Behind him LDE Edge — SF · Base 4-3 D/);
   t.doesNotMatch(a.html(), /<table/, "no tables that could scroll sideways");
+  // from News, his name opens his profile straight on News (Keith 11-29 "make sure news goes to the individual player profile")
+  await a.click({ "data-act": "mksub", "data-v": "news" }); await a.click({ "data-act": "rsnf", "data-v": "all" }); await a.change({ "data-act": "rsnteam" }, ""); await tick(30);
+  t.match(a.html(), /data-act="card" data-pid="15698" data-x="1" data-tab="news">Brock Purdy<\/button>/);
+  await a.click({ "data-act": "card", "data-pid": "15698", "data-x": "1", "data-tab": "news" }); await tick(30);
+  t.match(a.html(), /data-act="ptab" data-v="news" aria-selected="true">News<\/button>/, "opens on his News tab");
+  // the Test target's hero: no helmet placeholder; his NFL team's logo at the right (Keith 11-29)
+  t.doesNotMatch(a.html(), /class="hm ph"/, "no helmet TBD over the headshot");
+  t.match(a.html(), /<div class="hlogo"><img alt="SF logo" data-chain="\[&quot;https:\/\/a\.espncdn\.com\/i\/teamlogos\/nfl\/500\/sf\.png&quot;\]"/, "the team logo in the space at the right");
+  await a.click({ "data-act": "close" }); await tick(10);
   // the player card's News tab
   await a.click({ "data-act": "card", "data-pid": "15698", "data-x": "1" }); await tick(20);
   t.match(a.html(), /data-act="ptab" data-v="news" aria-selected="false">News<\/button>/, "News where Preview 0 has its Schedule placeholder");

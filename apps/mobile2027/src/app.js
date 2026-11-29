@@ -590,17 +590,19 @@
   // R9: a profile opened from the page remembers where it was opened (the selected team and the scroll offset of #scroll); closing it puts both back.
   // A player from "Search other teams" (keepTeam) opens WITHOUT switching the selected team, so the search, position filter and sort under the
   // profile stay exactly as they were (they live in S.pf, which the profile never changes).
-  function openProfile(pid, fromAddress, keepTeam) {
+  function openProfile(pid, fromAddress, keepTeam, tab) {
     var p = U.model.playerOf(S, pid), scr = document.getElementById("scroll");
     S.lastFocusPid = pid;
     S.ret = fromAddress ? null : { teamId: S.teamId, top: scr ? scr.scrollTop : 0 };
     S.profile = { pid: String(pid), tab: p && p.status === "fa" ? "perf" : "contract" };   // Market R14: a free agent opens on Performance (he has no contract)
+    if (tab === "news" && S.rs) S.profile.tab = "news";   // from News: straight to his news (Keith 2026-11-29 "make sure news goes to the individual player profile")
     S.flags = {};
     if (p && p.franchiseId && !keepTeam) { S.teamId = p.franchiseId; }
     if (!fromAddress) { try { history.pushState({ p: pid }, "", "#p=" + encodeURIComponent(pid)); } catch (e) { /* ignore */ } }
     render();
     loadPenalty(false);
     if (S.profile.tab === "perf") ensurePerformance();
+    if (S.profile.tab === "news") rsProfile(false);
   }
   function closeLayer() {
     var wasProfile = !!S.profile;
@@ -1430,7 +1432,7 @@
     }
     else if (act === "grp") { var g = el.getAttribute("data-g"); S.open[g] = !U.views.isOpen(S, g); render(true); }
     else if (act === "expall") { var keys = groupKeys(), all = keys.every(function (k) { return U.views.isOpen(S, k); }); keys.forEach(function (k) { S.open[k] = !all; }); render(true); }
-    else if (act === "card") openProfile(el.getAttribute("data-pid"), false, el.getAttribute("data-x") === "1");
+    else if (act === "card") openProfile(el.getAttribute("data-pid"), false, el.getAttribute("data-x") === "1", el.getAttribute("data-tab") || "");
     else if (act === "close") closeLayer();
     else if (act === "plan") planOpen(v);
     else if (act === "plancopy") planCopy();   // a future week: copy this week's lineup, as an option (Keith 2026-11-28), leaving out who can't start then

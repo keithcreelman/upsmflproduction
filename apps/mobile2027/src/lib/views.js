@@ -879,7 +879,7 @@
     var tabs = [["perf", "Performance"], RS ? ["news", "News"] : ["sched", "Schedule"], ["contract", "Contract"], ["more", "More"]];
     var body = tab === "perf" ? performanceTab(S, p) : tab === "news" && RS ? RS.profileTab(S, M, p, S.mflPlayerUrl ? S.mflPlayerUrl(p.id) : "") : tab === "sched" ? scheduleTab() : tab === "more" ? moreTab(S, p) : fa ? freeAgentContract(S) : contractTab(S, p);
     return '<div class="layer"><div class="scrim" data-act="close"></div><div class="sheet full phero" role="dialog" aria-modal="true" aria-label="Player profile: ' + esc(p.name) + '" tabindex="-1">' +
-      hero(p, pills) + actionsBlock(S, p) +
+      hero(p, pills, !!(S.rsUi && S.rs)) + actionsBlock(S, p) +
       '<div class="ptabs" role="tablist">' + tabs.map(function (t) { return '<button role="tab" data-act="ptab" data-v="' + t[0] + '" aria-selected="' + (tab === t[0]) + '">' + t[1] + "</button>"; }).join("") + "</div>" +
       '<div class="pbody">' + body + "</div></div></div>";
   }
@@ -968,13 +968,21 @@
   function pill(text) { return '<span class="hp">' + esc(text) + "</span>"; }
   // R8: the readable Contract Type (Veteran / Rookie) from contract.describe, never the internal code ("Rookie-Draft", "Vet-FAA-FL")
   function heroType(p) { if (p.status === "fa") return "Free agent"; var d = null; try { d = C.describe(p); } catch (e) { d = null; } return d && d.type ? d.type : "Contract type not recorded"; }
-  function hero(p, pills) {
+  // The Test target (Keith 2026-11-29: "remove the helmet TBD over player head shots ... move that to the empty space on the right ... Team
+  // logo"): no placeholder on the headshot, and his NFL team's logo (ESPN's team art) at the right. Preview 0 keeps its approved placeholder.
+  var ESPN_LOGO = { WAS: "wsh" };
+  function teamLogo(p) {
+    var c = commonCode(p.nflTeam || ""); if (!/^[A-Z]{2,3}$/.test(c) || c === "FA") return "";
+    var url = "https://a.espncdn.com/i/teamlogos/nfl/500/" + (ESPN_LOGO[c] || c.toLowerCase()) + ".png";
+    return '<div class="hlogo"><img alt="' + esc(c) + ' logo" data-chain="' + esc(JSON.stringify([url])) + '" referrerpolicy="no-referrer" decoding="async"></div>';
+  }
+  function hero(p, pills, logo) {
     var np = nameParts(p.name), urls = require_photo(p);
     return '<div class="hero' + teamCls(p.nflTeam) + '"><div class="grab"></div>' +
       '<div class="top"><span class="hlb">Player profile</span><button class="hx" data-act="close" aria-label="Close player profile"><span>Close</span></button></div>' +
-      '<div class="hrow"><div class="pfw"><div class="av2" aria-hidden="false"><span class="avpos">' + esc(posText(p.pos)) + '</span><img alt="' + esc(p.name) + ' headshot" data-chain="' + esc(JSON.stringify(urls)) + '" referrerpolicy="no-referrer" decoding="async"></div>' + helmetPlaceholder() + "</div>" +
+      '<div class="hrow"><div class="pfw"><div class="av2" aria-hidden="false"><span class="avpos">' + esc(posText(p.pos)) + '</span><img alt="' + esc(p.name) + ' headshot" data-chain="' + esc(JSON.stringify(urls)) + '" referrerpolicy="no-referrer" decoding="async"></div>' + (logo ? "" : helmetPlaceholder()) + "</div>" +
       '<div class="htx"><h3 class="hnm">' + (np[0] ? '<span class="hfn">' + esc(np[0]) + "</span> " : "") + '<span class="hln">' + esc(np[1]) + "</span></h3>" +
-      '<div class="hsub"><b>' + esc(commonCode(p.nflTeam) || "No NFL team") + "</b><span>" + esc(posText(p.pos)) + "</span><span>" + esc(heroType(p)) + "</span></div></div></div>" +
+      '<div class="hsub"><b>' + esc(commonCode(p.nflTeam) || "No NFL team") + "</b><span>" + esc(posText(p.pos)) + "</span><span>" + esc(heroType(p)) + "</span></div></div>" + (logo ? teamLogo(p) : "") + "</div>" +
       (pills ? '<div class="hpills">' + pills + "</div>" : "") + '<div class="hbar"></div></div>';
   }
 

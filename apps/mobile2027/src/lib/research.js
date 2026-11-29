@@ -83,7 +83,7 @@
   }
   function playerCard(S, M, g, open) {
     var p = M ? M.playerOf(S, g.pid) : null, first = g.list[0], rest = g.list.slice(1);
-    var head = p ? '<div class="rnh">' + (PH && PH.face ? PH.face(p.espnId || "", p.id, "face rnf") : "") + '<div class="rnw">' + btn("card", "plk", ' data-pid="' + esc(p.id) + '" data-x="1"', esc(p.name)) +
+    var head = p ? '<div class="rnh">' + (PH && PH.face ? PH.face(p.espnId || "", p.id, "face rnf") : "") + '<div class="rnw">' + btn("card", "plk", ' data-pid="' + esc(p.id) + '" data-x="1" data-tab="news"', esc(p.name)) +
       '<small class="mu">' + esc((p.pos || "") + (p.nflTeam ? " · " + F.commonCode(p.nflTeam) : "")) + "</small>" + tag(S, M, p.id) + "</div></div>" : "";
     var more = rest.length ? (open ? '<div class="rnx">' + rest.map(function (e) { return '<div class="rnxi">' + line(e, false) + "</div>"; }).join("") + "</div>" + btn("rnfold", "link sm", ' data-v="' + esc(g.pid) + '"', "Show less") :
       btn("rnfold", "link sm", ' data-v="' + esc(g.pid) + '"', rest.length + " more update" + (rest.length > 1 ? "s" : "") + " ▸")) : "";
@@ -125,7 +125,7 @@
     function row(c) {
       var badges = (c.n >= HOT_NEWS ? '<span class="rnb">' + c.n + " updates</span>" : "") + (c.add >= HOT_PCT ? '<span class="rnb up">▲ ' + Math.round(c.add) + "% adding</span>" : "") + (c.drop >= HOT_PCT ? '<span class="rnb dn">▼ ' + Math.round(c.drop) + "% dropping</span>" : "");
       var latest = c.g && c.g.list[0] ? '<div class="rnhl">' + line(c.g.list[0], false) + "</div>" : '<small class="mu">No news on him in the last ' + days(S) + " days.</small>";
-      return '<div class="rnhr"><div class="rnh">' + (PH && PH.face ? PH.face(c.p.espnId || "", c.p.id, "face rnf") : "") + '<div class="rnw">' + btn("card", "plk", ' data-pid="' + esc(c.p.id) + '" data-x="1"', esc(c.p.name)) +
+      return '<div class="rnhr"><div class="rnh">' + (PH && PH.face ? PH.face(c.p.espnId || "", c.p.id, "face rnf") : "") + '<div class="rnw">' + btn("card", "plk", ' data-pid="' + esc(c.p.id) + '" data-x="1" data-tab="news"', esc(c.p.name)) +
         '<small class="mu">' + esc((c.p.pos || "") + (c.p.nflTeam ? " · " + F.commonCode(c.p.nflTeam) : "")) + "</small>" + tag(S, M, c.p.id) + '</div></div><div class="rnbs">' + badges + "</div>" + latest + "</div>";
     }
     return '<div class="card bandc rnhot"><h2 class="band"><span class="in">Hot right now</span></h2>' +

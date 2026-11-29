@@ -1032,3 +1032,8 @@ a.rsh:after{content:" ↗";color:var(--mu);font-weight:400}
 .rnb.up{color:var(--ok)}
 .rnb.dn{color:var(--cr)}
 .rnhl{display:flex;flex-direction:column;gap:2px}
+
+/* Test target hero: his NFL team's logo at the right (Keith 2026-11-29), no helmet placeholder on the headshot */
+.hlogo{flex:0 0 auto;width:clamp(52px,16vw,68px);aspect-ratio:1;display:grid;place-items:center}
+.hlogo img{width:100%;height:100%;object-fit:contain}
+.hlogo img[hidden]{display:none}
