@@ -119,7 +119,7 @@
   function names(S, M, list) { return list.map(function (p) { return cell(S, M, p); }).join(""); }
   function depthBody(S, M) {
     var X = S.rs, seg = '<div class="seg scseg" role="group" aria-label="View"><button data-act="rsdview" data-v="pos" aria-pressed="' + (X.dview === "pos") + '">By position</button><button data-act="rsdview" data-v="team" aria-pressed="' + (X.dview === "team") + '">By team</button></div>';
-    var note = '<div class="ex">Depth charts: ESPN. O out · Q questionable · D doubtful · I injured reserve. Tap a team for its full chart.</div>';
+    var note = '<div class="ex">Depth charts: ESPN. FA free agent · You yours · no mark: on a UPS team. O out · Q questionable · D doubtful · I injured reserve. Tap a team for its full chart.</div>';
     if (X.dview === "team") return seg + byTeam(S, M, X.dteam || TEAMS[0]) + note;
     var r = rec(S, "depth", "ALL"), wait = waitOr(r, "depth charts", "rsdretry");
     return seg + (wait || byPosition(S, M, r.data)) + note;
