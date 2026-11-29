@@ -90,6 +90,12 @@ function boot(opts = {}) {
     if (p === "/api/mfl-export" && T === "projectedScores") return answer(200, { projectedScores: { week: u.searchParams.get("W"), playerScore: [{ id: "90001", score: "13.6" }, { id: "90002", score: "9" }, { id: "90003", score: "" }, { id: "15698", score: "18" }, { id: "16080", score: "16" }, { id: "17051", score: "10" }, { id: "13635", score: "9" }] } });
     if (p === "/api/mfl-export" && T === "rosters") return answer(200, { rosters: { franchise: { id: ME, player: W.roster.map((id) => Object.assign({ id }, (W.mflContract || {})[id] || {})) } } });
     if (p === "/roster-workbench") return answer(200, opts.rw || FX.roster_workbench);
+    if (p === "/offer-mym") {
+      // the real worker writes Vet-MYM / Rookie-MYM itself (the payload says "Veteran")
+      W.mymPosts = (W.mymPosts || 0) + 1;
+      if (W.applyExt && b && W.mflContract) W.mflContract[b.player_id] = Object.assign({}, W.mflContract[b.player_id] || {}, { salary: String(b.salary), contractYear: String(b.contract_year), contractStatus: W.mymStatus || "Vet-MYM", contractInfo: b.contract_info });
+      return answer(W.extHttp || 200, W.extAnswer || { status: "import_ok_log_dispatched", submission_id: "m1", details: {} });
+    }
     if (p === "/commish-contract-update") {
       // W.applyExt: MFL takes the contract that was sent (what a real import does), so the read-back sees it
       if (W.applyExt && b && W.mflContract) W.mflContract[b.player_id] = Object.assign({}, W.mflContract[b.player_id] || {}, { salary: String(b.salary), contractYear: String(b.contract_year), contractStatus: b.contract_status, contractInfo: b.contract_info });
@@ -136,6 +142,7 @@ function boot(opts = {}) {
       vm.runInContext(BUILD.deriveExtendPure(CX_FIX("front_office_extend_submit.js")).text, ctx, { filename: "shared/front_office_extend.pure.js" });
       vm.runInContext(CX_FIX("loaded_contract_classification.js"), ctx, { filename: "shared/loaded_contract_classification.js" });
       vm.runInContext(BUILD.deriveMyacPure(CX_FIX("front_office_myac_submit.js")).text, ctx, { filename: "shared/front_office_myac.pure.js" });
+      vm.runInContext(BUILD.deriveMymPure(CX_FIX("front_office_mym_submit.js")).text, ctx, { filename: "shared/front_office_mym.pure.js" });
       for (const g of ["lib/transactions.js", "lib/contracts_hub.js"]) vm.runInContext(read(g), ctx, { filename: g });
     }
     vm.runInContext(f === "shared/live_scoring.pure.js" ? LIVE_PURE : f.startsWith("shared/") ? fs.readFileSync(path.join(HERE, "fixtures/mobile2027", f), "utf8") : read(f), ctx, { filename: f });
@@ -652,7 +659,7 @@ test("Contracts R17a: an unreadable calendar lists nothing (windows can't be con
   t.match(text(a.html()), /Eligible · 3 George Kittle/);
   await a.click({ "data-act": "card", "data-pid": "16896", "data-tab": "contract" }); await tick(30);
   let h = text(a.html());
-  t.match(h, /Open now MYM until [A-Z][a-z]{2} \d{1,2}, 2026 · \d+d left/); t.match(h, /MYAC, MYM and Restructure: use today’s phone app or Front Office for now\./);
+  t.match(h, /Open now MYM until [A-Z][a-z]{2} \d{1,2}, 2026 · \d+d left/); t.match(a.html(), /data-act="cxmym" data-v="16896">MYM…</); t.doesNotMatch(h, /MYAC and Restructure: use today/, "only MYM is open for him");
   await a.click({ "data-act": "close" }); await a.click({ "data-act": "card", "data-pid": "14823", "data-tab": "contract" }); await tick(30);
   h = text(a.html());
   t.match(h, /No contract action is open for him now\. \$11,000 Salary/, "Rico Dowdle: his September deadline has passed (no reason line; the extended-by-this-team block only speaks inside an open window)");
@@ -797,6 +804,58 @@ test("Extend R17b, loaded (Keith 2026-11-29: \"make sure you check the loaded co
   a.W.mflContract = null; a.W.roster = [];
   await a.click({ "data-act": "cxext", "data-v": "13299" }); await a.click({ "data-act": "cxopt", "data-v": "L" }); await a.click({ "data-act": "cxextgo" }); await tick(150);
   t.match(text(a.html()), /Not extended .* Why: Your loaded-contract count couldn’t be read from MFL/); t.equal(a.W.posts.length, 0);
+});
+
+// ---- Contracts R17c, MYM (Keith 2026-11-29 "Next"; canon §C3) ----
+test("MYM R17c: the owner's in-season pickup, 2 or 3 years at the same salary, the window from the shared rule, one write to /offer-mym, confirmed from MFL (the worker's -MYM status)", async () => {
+  const rw = rwWithKittle(), a = await cxBoot({ rw });
+  await a.click({ "data-act": "card", "data-pid": "16896", "data-tab": "contract" }); await tick(30);
+  t.match(a.html(), /data-act="cxmym" data-v="16896">MYM…</);
+  await a.click({ "data-act": "cxmym", "data-v": "16896" });
+  let h = text(a.html());
+  t.match(h, /MYM Spencer Shrader Close Now: Vet-WW · 1 year left · \$1,000 this season Window closes [A-Z][a-z]{2} \d{1,2}, 2026 · \d+d left\. Same salary every year; can’t be loaded\. Up to 4 MYMs a season\./);
+  t.match(h, /2 years Vet-MYM 2026 \$1K · 2027 \$1K Total \$2,000 · Guaranteed \$1,000/);
+  t.match(h, /3 years Vet-MYM 2026 \$1K · 2027 \$1K · 2028 \$1K Total \$3,000 · Guaranteed \$1,000/);
+  await a.click({ "data-act": "cxopt", "data-v": "2" });
+  h = text(a.html());
+  t.match(h, /Contract type Vet-WW Vet-MYM \(the worker sets it\) Years left 1 2 2026 salary \$1,000 \$1,000 Contract CL 1\| TCV 1K\| AAV 1K CL 2\| TCV 2K\| AAV 1K\| Y1-1K, Y2-1K\| GTD: 1K/);
+  t.equal(a.W.posts.length, 0);
+  a.W.mflContract = mflFrom(rw); a.W.applyExt = true;
+  await a.click({ "data-act": "cxextgo" }); await tick(150);
+  t.equal(a.W.posts.length, 1);
+  const post = a.W.posts[0], b = post.body, u = new URL(a.calls.find((c) => c.path === "/offer-mym").url);
+  t.equal(post.path, "/offer-mym"); t.equal(u.searchParams.get("MFL_USER_ID"), "owner-token");
+  t.deepEqual([b.type, b.submission_kind, b.dry_run, b.commish_override_flag, b.contract_status, b.contract_year, b.salary, b.per_year, b.mym_option, b.sub_type, b.tcv, b.guaranteed],
+    ["MYM", "mym", 0, 0, "Veteran", 2, 1000, 1000, "mym2", "WW-MYM", 2000, 1000]);
+  t.equal(b.contract_info, "CL 2| TCV 2K| AAV 1K| Y1-1K, Y2-1K| GTD: 1K");
+  t.deepEqual([b.prior_contract_status, b.prior_contract_year, b.acquisition_type], ["Vet-WW", 1, "WW free-agent add (FCFS)"]);
+  t.match(text(a.html()), /MYM done Confirmed on MFL\./);
+});
+
+test("MYM R17c: the worker's refusal (window, 4-per-season cap) changes nothing and says why; a read-back without an -MYM status says Check MFL; another team's player has no MYM button", async () => {
+  const rw = rwWithKittle();
+  let a = await cxBoot({ rw });
+  a.W.extHttp = 422; a.W.extAnswer = { status: "validation_fail", submission_id: "", details: { reason: "This team has used all 4 MYMs this season.", rule: "mym_cap" } };
+  await a.click({ "data-act": "card", "data-pid": "16896", "data-tab": "contract" }); await tick(30);
+  await a.click({ "data-act": "cxmym", "data-v": "16896" }); await a.click({ "data-act": "cxopt", "data-v": "3" }); await a.click({ "data-act": "cxextgo" }); await tick(150);
+  t.match(text(a.html()), /No MYM His contract is unchanged\. Why: This team has used all 4 MYMs this season\./);
+  a = await cxBoot({ rw });
+  a.W.mflContract = mflFrom(rw); a.W.applyExt = true; a.W.mymStatus = "Veteran";
+  await a.click({ "data-act": "card", "data-pid": "16896", "data-tab": "contract" }); await tick(30);
+  await a.click({ "data-act": "cxmym", "data-v": "16896" }); await a.click({ "data-act": "cxopt", "data-v": "2" }); await a.click({ "data-act": "cxextgo" }); await tick(150);
+  t.match(text(a.html()), /Check MFL MFL holds a different contract\./);
+  a = await cxBoot({ rw, signedOut: true });
+  await a.click({ "data-act": "card", "data-pid": "16896", "data-tab": "contract" }); await tick(30);
+  t.match(text(a.html()), /Only his owner, signed in, can change his contract\./); t.doesNotMatch(a.html(), /data-act="cxmym"/);
+});
+
+test("MYM R17c: the build takes the phone app's MYM file minus exactly its network code", () => {
+  const src = CX_FIX("front_office_mym_submit.js"), r = BUILD.deriveMymPure(src);
+  t.ok(r.ok, r.why);
+  t.doesNotMatch(BUILD.stripComments(r.text), /fetch|postJson|postForm|submitMym/);
+  t.ok(r.text.includes("function buildMymPayload") && r.text.includes("function buildMymContract") && r.text.includes("function mymSubType"));
+  t.equal(BUILD.scanWriteCode("shared/front_office_mym.pure.js", r.text).length, 0);
+  t.ok(BUILD.SUBMIT_ROUTES.includes("/offer-mym"));
 });
 
 test("Extend R17b: the build takes the phone app's Extend file minus exactly its network code", () => {

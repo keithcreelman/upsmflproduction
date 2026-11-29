@@ -75,7 +75,7 @@
   var WRITES = ["/api/submit-lineup", "/roster-workbench/action", "/api/trades/proposals", "/api/trades/proposals/action", "/api/trades/compliance-preview",
     "/api/trades/3way", "/api/trades/3way/cancel", "/api/trades/3way/recheck", "/api/trades/3way/respond",
     "/api/waivers/bbid-plan", "/api/waivers/fcfs",
-    "/commish-contract-update"];   // Contracts R17b (Keith 2026-11-29): an extension, through the classic app's route with the owner's own sign-in   // Market R14 (Keith 2026-11-28): the classic app's blind-bid group and first-come add   // respond: a partner's answer (test worker only)   // Trades v2 (Keith 2026-11-26): the classic app's 3-team routes
+    "/commish-contract-update", "/offer-mym"];   // Contracts R17b (Keith 2026-11-29): an extension, through the classic app's route with the owner's own sign-in   // Market R14 (Keith 2026-11-28): the classic app's blind-bid group and first-come add   // respond: a partner's answer (test worker only)   // Trades v2 (Keith 2026-11-26): the classic app's 3-team routes
   function post(cfg, route, bodyObj, key, params) {
     var t = token();
     if (WRITES.indexOf(route) < 0 || !t) return Promise.reject(new Error(!t ? "Not signed in" : "Unknown write"));
@@ -263,23 +263,28 @@
       return rows;
     });
   }
-  function extend(cfg, fid, payload) {
+  // One contract write, confirmed only from MFL's read-back. statusOk says which contractStatus counts as "what was sent": the payload's own for
+  // an extension; for an MYM the worker chooses Vet-MYM or Rookie-MYM itself (the payload says "Veteran"), so any -MYM status counts there.
+  function contractWrite(cfg, fid, route, payload, statusOk) {
     if (!token()) return Promise.resolve({ state: "refused", reason: "Not signed in" });
-    if (!payload || Number(payload.dry_run) !== 0 || pad4(payload.franchise_id) !== fid) return Promise.resolve({ state: "refused", reason: "Not this team’s extension" });
+    if (!payload || Number(payload.dry_run) !== 0 || pad4(payload.franchise_id) !== fid) return Promise.resolve({ state: "refused", reason: "Not this team’s contract" });
     var key = newKey();
-    return post(cfg, "/commish-contract-update", payload, key, { YEAR: cfg.season }).then(function (r) {
+    return post(cfg, route, payload, key, { YEAR: cfg.season }).then(function (r) {
       var b = r.body || {}, st = String(b.status || ""), d = b.details || {};
-      var why = String(d.reason || d.message || b.error || b.message || st || ("HTTP " + r.status));
+      var why = String(d.reason || d.message || b.reason || b.error || b.message || st || ("HTTP " + r.status));
       if (!r.ok || !/^(import_ok|import_no_change|verify_unavailable)/.test(st)) return { state: "refused", reason: why, key: key, status: st };
       return contractOnMfl(cfg, fid, payload.player_id).then(function (c) {
         if (!c) return { state: "unconfirmed", text: "MFL’s roster doesn’t list him on this team.", key: key, status: st };
-        var same = c.contractStatus === String(payload.contract_status) && c.contractYear === Number(payload.contract_year) && c.salary === Number(payload.salary) &&
+        var same = statusOk(c.contractStatus) && c.contractYear === Number(payload.contract_year) && c.salary === Number(payload.salary) &&
           c.contractInfo.replace(/\s+/g, "") === String(payload.contract_info).replace(/\s+/g, "");
         return same ? { state: "confirmed", text: "Confirmed on MFL.", key: key, status: st, mfl: c } : { state: "different", text: "MFL holds a different contract. MFL’s is shown.", key: key, status: st, mfl: c };
       }, function (e) { return { state: "unconfirmed", text: "The worker reports it sent; reading it back failed (" + (e && e.message || e) + ").", key: key, status: st }; });
     }, function (e) { return { state: "unconfirmed", text: "The worker didn’t answer (" + (e && e.message || e) + "). Check MFL before trying again.", key: key }; });
   }
-  root.UPS2027.submit = { token: token, signOut: signOut, whoami: whoami, lineup: lineup, rosterMove: rosterMove, extend: extend, contractOnMfl: contractOnMfl, teamContracts: teamContracts, mflStarters: mflStarters,
+  function extend(cfg, fid, payload) { return contractWrite(cfg, fid, "/commish-contract-update", payload, function (st) { return st === String(payload && payload.contract_status); }); }
+  // Contracts R17c (Keith 2026-11-29 "Next"): an MYM through the classic route (/offer-mym; the worker checks the 14-day window and the 4-per-season cap)
+  function mym(cfg, fid, payload) { return contractWrite(cfg, fid, "/offer-mym", payload, function (st) { return /^(Vet|Rookie)-MYM$/.test(st); }); }
+  root.UPS2027.submit = { token: token, signOut: signOut, whoami: whoami, lineup: lineup, rosterMove: rosterMove, extend: extend, mym: mym, contractOnMfl: contractOnMfl, teamContracts: teamContracts, mflStarters: mflStarters,
     trades: { offers: tradeOffers, assets: tradeAssets, lock: tradeLock, rosterIds: rosterIds, check: tradeCheck, action: tradeAction, create: tradeCreate,
       threeList: threeList, threeCreate: threeCreate, threeCancel: threeCancel, threeRecheck: threeRecheck, threeRespond: threeRespond, threeDetail: threeDetail, counter: tradeCounter, weekProj: weekProj, seasonScores: seasonScores, liveScoring: liveScoring, detailed: detailed, nflSchedule: nflSchedule, standings: standings },
     waivers: { state: waiverState, availability: waiverAvail, pending: waiverPending, hotCold: hotCold, freeAgents: freeAgents, bid: bidGroup, add: addNow } };
