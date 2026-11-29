@@ -1049,8 +1049,10 @@
   function rsHandle(act, v) {
     var X = S.rs;
     if (act === "rsnf") { X.nf = v || "all"; X.nmore = false; render(true); }
-    else if (act === "rsnsrc") { X.nsrc = v || "all"; X.nmore = false; render(true); }
+    else if (act === "rsnsrc" || act === "rsnsrcsel") { X.nsrc = v || "all"; X.nmore = false; render(true); }
     else if (act === "rsnmore") { X.nmore = true; render(true); }
+    else if (act === "rnfold") { X.nopen = X.nopen || {}; X.nopen[v] = !X.nopen[v]; render(true); }   // a player's other updates (Keith 11-29 "consolidate")
+    else if (act === "rnleague") { X.nleague = !X.nleague; render(true); }
     else if (act === "rsnteam") { X.nteam = v || ""; render(true); rsNews(false); }
     else if (act === "rsnretry") { if (S.profile) rsProfile(true); else rsNews(true); }
     else if (act === "rsdview") { X.dview = v === "team" ? "team" : "pos"; render(true); rsDepthView(false); }
@@ -1348,7 +1350,7 @@
   function handle(act, v, el) {
     if (/^tr[a-z0-9]+$/.test(act || "")) { if (S.tr) trHandle(act, v, el); return; }   // Trades v1 (every trade tap starts "tr")
     if (/^sc[a-z]+$/.test(act || "") && S.sc && act !== "scteam") { scHandle(act, v, el); return; }
-    if (/^rs[a-z]+$/.test(act || "") && S.rs && act !== "rsnteam" && act !== "rsdteamsel") { rsHandle(act, v); return; }   // news and depth charts (Keith 2026-11-29); the two team selects answer on change   // Scores R15 (every Scores tap starts "sc"; the team select answers on change)
+    if (/^(rs|rn)[a-z]+$/.test(act || "") && S.rs && act !== "rsnteam" && act !== "rsdteamsel" && act !== "rsnsrcsel") { rsHandle(act, v); return; }   // news and depth charts (Keith 2026-11-29); the two team selects answer on change   // Scores R15 (every Scores tap starts "sc"; the team select answers on change)
     if (/^mk[a-z0-9]+$/.test(act || "")) { if (S.mk && act !== "mkwhere" && act !== "mkdrop" && act !== "mkadddrop") mkHandle(act, v, el); return; }   // Market R14 (every Market tap starts "mk"; dropdowns answer on change)
     if (act === "submit") doSubmit();
     else if (act === "optimal") doOptimal();
@@ -1461,7 +1463,7 @@
     } else return;
     if (done) setTimeout(trDraftChanged, 250);
   }
-  appEl.addEventListener("change", function (ev) { var el = ev.target; if (el && S.sc && el.getAttribute && el.getAttribute("data-act") === "scteam") { S.sc.fid = String(el.value || ""); S.sc.mu = ""; render(true); return; } if (el && S.sk && el.getAttribute && el.getAttribute("data-act") === "skteam") { S.sk.fid = String(el.value || ""); render(true); return; } if (el && S.tx && el.getAttribute && el.getAttribute("data-act") === "txteam") { S.tx.fid = String(el.value || ""); S.tx.more = false; render(true); return; } if (el && S.rs && el.getAttribute && (el.getAttribute("data-act") === "rsnteam" || el.getAttribute("data-act") === "rsdteamsel")) { rsHandle(el.getAttribute("data-act"), String(el.value || "")); return; } if (el && S.mk && mkChanged(el)) return; if (el && S.tr && el.classList && el.classList.contains("trcapin")) trCapTyped(el, true); });
+  appEl.addEventListener("change", function (ev) { var el = ev.target; if (el && S.sc && el.getAttribute && el.getAttribute("data-act") === "scteam") { S.sc.fid = String(el.value || ""); S.sc.mu = ""; render(true); return; } if (el && S.sk && el.getAttribute && el.getAttribute("data-act") === "skteam") { S.sk.fid = String(el.value || ""); render(true); return; } if (el && S.tx && el.getAttribute && el.getAttribute("data-act") === "txteam") { S.tx.fid = String(el.value || ""); S.tx.more = false; render(true); return; } if (el && S.rs && el.getAttribute && (el.getAttribute("data-act") === "rsnteam" || el.getAttribute("data-act") === "rsdteamsel" || el.getAttribute("data-act") === "rsnsrcsel")) { rsHandle(el.getAttribute("data-act"), String(el.value || "")); return; } if (el && S.mk && mkChanged(el)) return; if (el && S.tr && el.classList && el.classList.contains("trcapin")) trCapTyped(el, true); });
   appEl.addEventListener("input", function (ev) {
     var el = ev.target;
     if (el && S.tr && el.id === "trnote") { S.tr.d.note = String(el.value || "").slice(0, 2000); return; }                       // Trades v1: the offer's note (no redraw while typing)
