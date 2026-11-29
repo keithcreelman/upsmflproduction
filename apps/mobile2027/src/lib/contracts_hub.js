@@ -1,7 +1,7 @@
-/* UPS 2027 Team › Contracts action chips (R17a). LIVE TARGETS ONLY (Test and Beta). VIEW ONLY: nothing here submits.
-   Keith 2026-11-29, asked "action chips on Team › Contracts (like today), or profile actions only?": "Contracts - Chips and Actions Chips".
-   Like the current phone app (site/m/views/contracts.js "Contracts hub"): a chip per contract action; each lists the team's eligible players
-   with each player's own deadline; a player's Contract tab says which action is open for him now.
+/* UPS 2027 Team › Contracts actions (R17a-c). LIVE TARGETS ONLY (Test and Beta).
+   Keith 2026-11-29, asked "action chips on Team › Contracts (like today), or profile actions only?": "Contracts - Chips and Actions Chips";
+   then, after seeing it: "let's have contracts up with actions. We don't need a separate bucket." So the contracts list is the screen and each
+   player's row carries the actions open for him now (teamActions); his Contract tab says the same and holds the buttons (profileLine).
    The RULES are not here. Eligibility is the current phone app's verbatim Front Office mirror (site/m/front_office_actions.js, taken byte for
    byte as shared/front_office_actions.pure.js) and the deadlines are the shared window rule (site/shared/contract_windows.js). This file only
    feeds them the state they read (window.UPS_MOBILE, the same shape the current phone app gives them) and draws the answers. It has no network
@@ -17,18 +17,8 @@
   function s(v) { return v == null ? "" : String(v).trim(); }
   function int(v) { var n = parseInt(v, 10); return isFinite(n) ? n : 0; }
   function pad4(v) { var d = s(v).replace(/\D/g, ""); return d ? ("0000" + d).slice(-4) : ""; }
-  function fresh() { return { a: "" }; }
+  function fresh() { return {}; }
   var DAY = 86400000;
-
-  // The chips, in the current phone app's order, with its own one-line descriptions (site/m/views/contracts.js CONTRACT_ACTIONS), without the rulebook references (Keith 2026-11-26: none on screen).
-  var ACTIONS = [
-    { key: "myac", label: "MYAC", blurb: "Set a fresh 1-year auction win or pre-season waiver pickup to a 2- or 3-year deal, through the contract deadline." },
-    { key: "extend", label: "Extend", blurb: "Add years to a final-year contract before its deadline." },
-    { key: "restructure", label: "Restructure", blurb: "Reshape salary across the remaining years: offseason, 3 per season." },
-    { key: "mym", label: "MYM", blurb: "Flat 2- or 3-year deal: pre-season pickups from the contract deadline to Week 3 kickoff; in-season pickups within 14 days." },
-    { key: "tag", label: "Tag", blurb: "Keep an expiring player one more year: 1 offense and 1 defense." }
-  ];
-  function actionOf(k) { for (var i = 0; i < ACTIONS.length; i++) if (ACTIONS[i].key === k) return ACTIONS[i]; return null; }
 
   // ---- the state the Front Office mirror reads (the current phone app's window.UPS_MOBILE, built from 2.0's own reads) ----
   // the contract calendar answer -> the ladder the mirror reads; site/m/app.js fetchContractCalendar, the same parsing
@@ -63,8 +53,8 @@
     return { state: "ok", ladder: ladderFrom(cal.data), acq: ix.byKey };
   }
   // Tag submissions: the current phone app reads site/ccc/tag_submissions.json, which the page may not reach and which holds no row after
-  // 2025 (last changed 2026-02-16). It is left EMPTY here and the Extend list says so (TAG_NOTE): exactly what the current app sees today.
-  var TAG_NOTE = "Tags made this season aren’t published, so a player tagged and then untagged this season isn’t caught here.";
+  // 2025 (last changed 2026-02-16). It is left EMPTY here: exactly what the current app sees today (a player tagged and then untagged this
+  // season isn't caught). Not said on screen (Keith 2026-11-29: no system wording); it is in the PR record.
   function install(S, inp) {
     var teams = (S.model && S.model.teams) || [];
     root.UPS_MOBILE = {
@@ -149,52 +139,43 @@
   }
   function daysText(n) { return n == null ? "" : n < 0 ? "passed" : n === 0 ? "today" : n + "d left"; }
 
-  // ---- what an action list says when it is empty for a reason the owner should know ----
-  function windowNote(action) {
-    var CW = root.UPS_CONTRACT_WINDOWS, M = root.UPS_MOBILE;
-    if (action === "restructure" && CW && typeof CW.restructureWindowOpen === "function") {
-      var r = CW.restructureWindowOpen(Date.now(), M.state.contractDeadline);
-      if (!r.open) return r.detail ? s(r.detail) : "The restructure window is closed.";
-    }
-    return "";
-  }
-
   // ---- drawing ----
-  function chipRow(S) {
-    var a = (S.cx && S.cx.a) || "";
-    return '<div class="lbl">Contract actions</div><div class="chs cxch" role="group" aria-label="Contract actions">' +
-      '<button class="ch" data-act="cxa" data-v="" aria-pressed="' + (a === "") + '">All contracts</button>' +
-      ACTIONS.map(function (o) { return '<button class="ch" data-act="cxa" data-v="' + o.key + '" aria-pressed="' + (a === o.key) + '">' + esc(o.label) + "</button>"; }).join("") + "</div>";
-  }
+  // Keith 2026-11-29 (after R17a): "let's have contracts up with actions. We don't need a separate bucket." The contracts list stays the
+  // screen; each player's row carries the actions open for him now, with how long each stays open. No per-action list.
   function retryCard(inp) {
-    return '<div class="card"><b>Couldn’t read ' + esc(inp.what) + ".</b><div class=\"ex\">Contract windows can’t be confirmed without it, so no action is listed.</div>" +
+    return '<div class="card"><b>Couldn’t check contract actions.</b><div class="ex">Couldn’t read ' + esc(inp.what) + '.</div>' +
       '<button class="btn blk" data-act="cxretry">Try again</button></div>';
   }
-  // the action list for one team (the chip's screen)
-  function actionBody(S, t) {
-    var meta = actionOf(S.cx.a); if (!meta) return "";
-    var head = '<div class="card cxbl"><b>' + esc(meta.label) + '</b><div class="ex">' + esc(meta.blurb) + "</div></div>";
-    if (meta.key === "tag") return head + '<div class="card"><b>The tag plan isn’t in this build yet.</b><div class="ex">Tags are set in the offseason. Today’s phone app and Front Office still have the tag screen.</div></div>';
+  // the actions open for one player now: [{ key, label, dl }] in the chips' order
+  function openFor(S, p, fid) {
+    var A = FOA(); if (!A) return [];
+    var row = rowOf(p), e = A.eligibilityForRosterRow(row, fid), ext = A.extensionAvailableFor(row, fid), open = [];
+    if (e.myacEligible) open.push({ key: "myac", label: "MYAC" });
+    if (ext.ok) open.push({ key: "extend", label: "Extend" });
+    if (e.restructureEligible) open.push({ key: "restructure", label: "Restructure" });
+    if (e.mymEligible) open.push({ key: "mym", label: "MYM" });
+    open.forEach(function (o) { o.dl = o.key === "restructure" ? null : deadlineFor(S, row, fid, o.key); });
+    return open;
+  }
+  // { head, byId }: a line above the list while the rules' reads load or fail, and each player's action chips. A chip opens the action itself
+  // when the signed-in owner can take it here (Extend with a price, MYM); otherwise it opens his Contract tab, which says what to do.
+  function teamActions(S, t) {
     var inp = inputs(S);
-    if (inp.state === "loading") return head + '<div class="card" aria-busy="true"><div class="ex">Loading the contract calendar…</div></div>';
-    if (inp.state === "error") return head + retryCard(inp);
+    if (inp.state === "loading") return { head: '<div class="ex cxwait" aria-busy="true">Checking contract actions…</div>', byId: {} };
+    if (inp.state === "error") return { head: retryCard(inp), byId: {} };
     install(S, inp);
-    var list = eligible(t, meta.key).slice().sort(function (a, b) { return (Number(b.salary) || 0) - (Number(a.salary) || 0); });
-    var note = meta.key === "extend" ? '<div class="ex cxnote">' + esc(TAG_NOTE) + "</div>" : "";
-    if (!list.length) {
-      var why = windowNote(meta.key);
-      return head + '<div class="card"><b>No players are eligible to ' + esc(meta.label) + " right now.</b>" + (why ? '<div class="ex">' + esc(why) + "</div>" : "") + "</div>" + note;
-    }
-    var dated = meta.key === "extend" || meta.key === "myac" || meta.key === "mym";
-    var rows = list.map(function (p) {
-      var dl = dated ? deadlineFor(S, rowOf(p), t.id, meta.key) : null, n = dl ? dl.daysUntil : null;
-      var cls = n == null ? "" : n < 0 ? " past" : n <= 14 ? " now" : n <= 45 ? " soon" : "";
-      return '<button class="cxr" data-act="card" data-pid="' + esc(p.id) + '" data-tab="contract" aria-label="' + esc(p.name + ", " + meta.label) + '">' +
-        '<span class="cxn"><b>' + esc(p.name) + "</b> " + esc(p.pos) + (p.nflTeam ? " · " + esc(p.nflTeam) : "") + "</span>" +
-        '<span class="cxs">' + esc(s(p.type) || "Contract") + " · " + (p.years || 0) + (p.years === 1 ? " yr left" : " yrs left") + (dl && dl.basis ? "<br>" + esc(dl.basis) : "") + "</span>" +
-        '<span class="cxd' + cls + '">' + (dl ? esc(fmtDate(dl.date)) + "<i>" + esc(daysText(n)) + "</i>" : esc(F.money ? F.money(p.salary) : String(p.salary))) + "</span></button>";
-    }).join("");
-    return head + '<div class="card cxl"><div class="gh3"><span>Eligible · ' + list.length + "</span></div>" + rows + "</div>" + note;
+    var byId = {};
+    t.players.forEach(function (p) {
+      var open = openFor(S, p, t.id); if (!open.length) return;
+      byId[p.id] = '<div class="cxacts">' + open.map(function (o) {
+        var n = o.dl ? o.dl.daysUntil : null, cls = n == null ? "" : n <= 14 ? " now" : n <= 45 ? " soon" : "";
+        var direct = S.submitMode && mine(S, p) && (o.key === "mym" || (o.key === "extend" && extOptions(p).length));
+        var act = direct ? 'data-act="' + (o.key === "mym" ? "cxmym" : "cxext") + '" data-v="' + esc(p.id) + '"' : 'data-act="card" data-pid="' + esc(p.id) + '" data-tab="contract"';
+        var when = o.dl && o.dl.date ? daysText(n) : "";
+        return '<button class="cxa' + cls + '" ' + act + ' aria-label="' + esc(o.label + " " + p.name + (o.dl && o.dl.date ? ", open until " + fmtDate(o.dl.date) : "")) + '">' + esc(o.label) + (when ? " · " + esc(when) : "") + "</button>";
+      }).join("") + "</div>";
+    });
+    return { head: "", byId: byId };
   }
   // a player's Contract tab: which action is open for him now (or none, with the extension's own reason when one blocks it)
   function profileLine(S, p) {
@@ -204,16 +185,13 @@
     if (inp.state === "error") return '<div class="card cxp"><b>Contract actions can’t be checked.</b><div class="ex">Couldn’t read ' + esc(inp.what) + '.</div><button class="btn blk" data-act="cxretry">Try again</button></div>';
     install(S, inp);
     var A = FOA(); if (!A) return "";
-    var row = rowOf(p), fid = p.franchiseId, e = A.eligibilityForRosterRow(row, fid), ext = A.extensionAvailableFor(row, fid), open = [];
-    if (e.myacEligible) open.push(["myac", "MYAC"]);
-    if (ext.ok) open.push(["extend", "Extend"]);
-    if (e.restructureEligible) open.push(["restructure", "Restructure"]);
-    if (e.mymEligible) open.push(["mym", "MYM"]);
+    var row = rowOf(p), fid = p.franchiseId, ext = A.extensionAvailableFor(row, fid), open = openFor(S, p, fid);
     if (!open.length) return '<div class="card cxp"><b>No contract action is open for him now.</b>' + (ext.reason ? '<div class="ex">' + esc(ext.reason) + "</div>" : "") + "</div>";
+    var has = function (k) { return open.some(function (o) { return o.key === k; }); };
     return '<div class="card cxp"><b>Open now</b>' + open.map(function (o) {
-      var dl = o[0] === "restructure" ? null : deadlineFor(S, row, fid, o[0]);
-      return '<div class="cxo"><span>' + esc(o[1]) + "</span><span>" + (dl && dl.date ? "until " + esc(fmtDate(dl.date)) + (dl.daysUntil != null ? " · " + esc(daysText(dl.daysUntil)) : "") : "") + "</span></div>";
-    }).join("") + actionButtons(S, p, ext.ok, !!e.mymEligible) + (open.some(function (o) { return o[0] === "myac" || o[0] === "restructure"; }) ? '<div class="ex">MYAC and Restructure: use today’s phone app or Front Office for now.</div>' : "") + "</div>";
+      var dl = o.dl;
+      return '<div class="cxo"><span>' + esc(o.label) + "</span><span>" + (dl && dl.date ? "until " + esc(fmtDate(dl.date)) + (dl.daysUntil != null ? " · " + esc(daysText(dl.daysUntil)) : "") : "") + "</span></div>";
+    }).join("") + actionButtons(S, p, has("extend"), has("mym")) + (has("myac") || has("restructure") ? '<div class="ex">MYAC and Restructure: use today’s phone app or Front Office for now.</div>' : "") + "</div>";
   }
 
   // ---- Extend (R17b, Keith 2026-11-29 "Yes"): the worker's options for him, reshaped by the Front Office mirror (shared/front_office_extend.pure.js:
@@ -388,5 +366,5 @@
     if (c.count >= M.LOADED_MAX) return { ok: false, why: "At the " + M.LOADED_MAX + "-loaded-contract cap on MFL: trade or cut a loaded player first." };
     return { ok: true, count: c.count, max: M.LOADED_MAX };
   }
-  return { mymPayload: mymPayload, parseK: parseK, loadedOut: loadedOut, capFromRows: capFromRows, loaded: loaded, loadedCap: loadedCap, extOptions: extOptions, extSheet: extSheet, extPayload: extPayload, fresh: fresh, ACTIONS: ACTIONS, chipRow: chipRow, actionBody: actionBody, profileLine: profileLine, inputs: inputs, ladderFrom: ladderFrom, eligible: eligible, deadlineFor: deadlineFor, install: install, rowOf: rowOf, fmtDate: fmtDate, TAG_NOTE: TAG_NOTE };
+  return { mymPayload: mymPayload, parseK: parseK, loadedOut: loadedOut, capFromRows: capFromRows, loaded: loaded, loadedCap: loadedCap, extOptions: extOptions, extSheet: extSheet, extPayload: extPayload, fresh: fresh, teamActions: teamActions, openFor: openFor, profileLine: profileLine, inputs: inputs, ladderFrom: ladderFrom, eligible: eligible, deadlineFor: deadlineFor, install: install, rowOf: rowOf, fmtDate: fmtDate };
 });

@@ -224,7 +224,7 @@
       (li ? '<ol class="hil">' + li + "</ol>" : '<div class="ex">No events recorded.</div>') + '<div class="ex">Seasons only, no dates. Extension eligibility is not shown.</div></div>';
   }
 
-  function contractsBody(S) {
+  function contractsBody(S, acts) {   // acts: live targets' { playerId: action chips html } for the actions open now (contracts_hub teamActions)
     var t = teamOf(S), m = S.model, season = m.season, c = ctState(S), out = "";
     var ny = Math.max(1, longest(t));
     var want = loadOf(c.l)[2];
@@ -271,7 +271,7 @@
       // Two separate controls: the player's NAME (with his position badge) opens his profile; a quiet "Details" control opens or closes the contract details.
       var h = '<div class="rw"><div class="rwh"><button class="nmb" data-act="card" data-pid="' + esc(p.id) + '" aria-label="Open ' + esc(p.name) + ' profile"><span class="l1">' + pcx(POS_LABEL[p.pos] || p.pos) + ' <span class="nmt">' + esc(p.name) + "</span>" + (p.status === "ir" ? " " + R.irBadge() : p.status === "taxi" ? " " + chip("", "Taxi") : "") + '</span></button>' +
         '<button class="rb dtl" data-act="ctx" data-v="' + esc(p.id) + '" aria-expanded="' + open + '" aria-label="' + (open ? "Hide" : "Show") + " contract details for " + esc(p.name) + '">Details <span aria-hidden="true">' + (open ? "▾" : "▸") + "</span></button></div>" +
-        '<div class="l2">' + meta + '</div><div class="cells ' + cols + '">' + cells + "</div>";
+        '<div class="l2">' + meta + '</div><div class="cells ' + cols + '">' + cells + "</div>" + (acts && acts[p.id] ? acts[p.id] : "");
       if (open) h += detailsHtml(S, p, g);
       return h + "</div>";
     }

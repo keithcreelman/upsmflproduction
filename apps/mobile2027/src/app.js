@@ -1452,7 +1452,6 @@
     else if (act === "lgbv") { if (v === "pos" || v === "slot") { S.lg.brk = v; render(true); } }
     else if (act === "lgretry") { ensureLeague(true); }
     else if (act === "sub") { S.sub = v; render(); ensureIntel(); if (v === "trades" && S.tr) loadTrades(false); if (v === "contracts") ensureCx(false); }
-    else if (act === "cxa" && S.cx) { S.cx.a = v || ""; render(); ensureCx(false); }
     else if (act === "cxretry" && S.cx) { render(); ensureCx(true); }
     else if (act === "cxext" && S.cx && S.submitMode) { S.cx.ext = { pid: v, kind: "ext", opt: null, busy: false }; S.sheet = "cxext"; render(); }
     else if (act === "cxmym" && S.cx && S.submitMode) { S.cx.ext = { pid: v, kind: "mym", opt: null, busy: false }; S.sheet = "cxext"; render(); }

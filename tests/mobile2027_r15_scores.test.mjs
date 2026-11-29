@@ -621,45 +621,38 @@ const CX_TX = { transactions: { transaction: [
 const CX_CAL = { ok: true, season: 2026, events: [{ event: "ups_contract_deadline", date: "2026-09-06" }], week_kickoffs: { 1: 1788999600, 3: 1790295300, 5: 1791504900 }, contract_ladder: { stage: "closed", end_unix: 1791504900 } };
 async function cxBoot(opts = {}) { const a = await boot2({ cx: true, cal: CX_CAL, tx: CX_TX, ...opts }); await a.click({ "data-act": "nav", "data-v": "team" }); await a.click({ "data-act": "sub", "data-v": "contracts" }); await tick(40); return a; }
 
-test("Contracts R17a: the action chips sit above the contracts; each action lists the team's eligible players with their own deadline, from the Front Office rules", async () => {
+test("Contracts: each player's row carries the actions open for him now (no separate per-action list), from the Front Office rules", async () => {
   const a = await cxBoot();
-  t.match(a.html(), /data-act="cxa" data-v="" aria-pressed="true">All contracts</);
-  for (const k of ["MYAC", "Extend", "Restructure", "MYM", "Tag"]) t.match(a.html(), new RegExp('data-act="cxa" data-v="[a-z]+" aria-pressed="false">' + k + "<"));
+  const html = a.html(), h = text(html);
+  t.doesNotMatch(html, /data-act="cxa"|All contracts|Eligible ·/, "no action filter chips and no per-action list (Keith 2026-11-29)");
   t.ok(a.W.cxReads.includes("cal:2026|all|1,3,5") && a.W.cxReads.includes("tx"), "the calendar (every row, Week 1/3/5 kickoffs) and MFL's transactions are read on entering Contracts");
-  await a.click({ "data-act": "cxa", "data-v": "extend" }); await tick(20);
-  let h = text(a.html());
-  t.match(h, /Extend Add years to a final-year contract before its deadline\. Eligible · 3 George Kittle TE · SFO Vet-FAA · 1 yr left Trade-acquired — 4 weeks from the trade [A-Z][a-z]{2} \d{1,2}, 2026 \d+d left/, "the traded-in final-year veteran: the trade's four-week window");
-  t.match(h, /Blake Corum RB · LAR Rookie-Draft · 1 yr left Rookie — May 2027 \(rookie-extension deadline\) May 2\d, 2027/, "a final-year rookie: May of the next year");
-  t.match(h, /\d+d left/); t.doesNotMatch(h, /Rico Dowdle|Spencer Shrader|Derrick Henry/, "already extended by this team / MYM path / September deadline passed");
-  t.match(h, /Tags made this season aren’t published/);
-  t.match(a.html(), /<button class="cxr" data-act="card" data-pid="13299" data-tab="contract"/);
-  await a.click({ "data-act": "cxa", "data-v": "mym" }); await tick(20);
-  h = text(a.html());
-  t.match(h, /Eligible · 1 Spencer Shrader PK/); t.match(h, /In-season pickup: 14 days from acquisition/);
-  await a.click({ "data-act": "cxa", "data-v": "myac" }); await tick(20);
-  t.match(text(a.html()), /No players are eligible to MYAC right now\./);
-  await a.click({ "data-act": "cxa", "data-v": "restructure" }); await tick(20);
-  t.match(text(a.html()), /No players are eligible to Restructure right now\./);
-  await a.click({ "data-act": "cxa", "data-v": "tag" }); await tick(20);
-  t.match(text(a.html()), /The tag plan isn’t in this build yet\./);
-  await a.click({ "data-act": "cxa", "data-v": "" }); await tick(20);
-  t.match(text(a.html()), /Roster status/, "All contracts is the contracts list again");
+  t.match(h, /Roster status/, "the contracts list is the screen");
+  const chips = (pid) => (html.match(new RegExp('<button class="cxa[^"]*" data-act="[a-z]+" (?:data-pid|data-v)="' + pid + '"[^>]*>[^<]*<', "g")) || []).map((x) => x.replace(/^.*>/, "").replace(/<$/, ""));
+  t.deepEqual(chips("13299").length, 1); t.match(chips("13299")[0], /^Extend · \d+d left$/, "George Kittle (traded-in final year): Extend, with the days left in the trade's window");
+  t.match(html, /class="cxa[^"]*" data-act="card" data-pid="13299" data-tab="contract"/, "no price rows for him in this read: the chip opens his Contract tab");
+  t.match(html, /class="cxa[^"]*" data-act="cxmym" data-v="16896"/, "and MYM");
+  t.equal((html.match(/<button class="cxa[^"]*"[^>]*>Extend · /g) || []).length, 3, "the same three Extend players as the classic list (Kittle, Corum, and one more)");
+  t.match(html, /aria-label="Extend Blake Corum, open until May 2\d, 2027"/, "a final-year rookie: May of the next year");
+  t.match(chips("16896").join(), /^MYM · \d+d left$/, "Spencer Shrader (in-season pickup): MYM");
+  t.deepEqual(chips("14823"), [], "Rico Dowdle: already extended by this team, deadline passed: no chip");
+  t.match(html, /aria-label="Extend George Kittle, open until [A-Z][a-z]{2} \d{1,2}, 2026"/);
+  t.doesNotMatch(h, /Tags made this season|isn’t in this build|today’s phone app/, "no system wording on the list");
   t.equal(a.W.posts.length, 0, "view only: nothing is ever sent");
 });
 
-test("Contracts R17a: an unreadable calendar lists nothing (windows can't be confirmed) and Try again reads it again; a player's Contract tab names the open action or why none is", async () => {
+test("Contracts: an unreadable calendar shows Try again and no chips; a player's Contract tab names the open action or why none is", async () => {
   const a = await boot2({ cx: true, cal: CX_CAL, tx: CX_TX });
   a.W.calFail = true;
   await a.click({ "data-act": "nav", "data-v": "team" }); await a.click({ "data-act": "sub", "data-v": "contracts" }); await tick(40);
-  await a.click({ "data-act": "cxa", "data-v": "extend" }); await tick(20);
-  t.match(text(a.html()), /Couldn’t read the contract calendar\. Contract windows can’t be confirmed without it, so no action is listed\./);
-  t.doesNotMatch(text(a.html()), /George Kittle/);
+  t.match(text(a.html()), /Couldn’t check contract actions\. Couldn’t read the contract calendar\. Try again/);
+  t.doesNotMatch(a.html(), /class="cxa/);
+  t.match(text(a.html()), /Roster status/, "the contracts still show");
   a.W.calFail = false;
   await a.click({ "data-act": "cxretry" }); await tick(40);
-  t.match(text(a.html()), /Eligible · 3 George Kittle/);
+  t.match(a.html(), /class="cxa[^"]*" data-act="card" data-pid="13299"/);
   await a.click({ "data-act": "card", "data-pid": "16896", "data-tab": "contract" }); await tick(30);
   let h = text(a.html());
-  t.match(h, /Open now MYM until [A-Z][a-z]{2} \d{1,2}, 2026 · \d+d left/); t.match(a.html(), /data-act="cxmym" data-v="16896">MYM…</); t.doesNotMatch(h, /MYAC and Restructure: use today/, "only MYM is open for him");
+  t.match(h, /Open now MYM until [A-Z][a-z]{2} \d{1,2}, 2026 · \d+d left/); t.match(a.html(), /data-act="cxmym" data-v="16896">MYM…</); t.doesNotMatch(h, /MYAC and Restructure/, "only MYM is open for him");
   await a.click({ "data-act": "close" }); await a.click({ "data-act": "card", "data-pid": "14823", "data-tab": "contract" }); await tick(30);
   h = text(a.html());
   t.match(h, /No contract action is open for him now\. \$11,000 Salary/, "Rico Dowdle: his September deadline has passed (no reason line; the extended-by-this-team block only speaks inside an open window)");
@@ -698,6 +691,7 @@ async function extOpen(opts = {}) {
 test("Extend R17b: the owner's own final-year player, the worker's options, a before/after review, one write with the Front Office payload, confirmed only from MFL's read-back", async () => {
   const a = await extOpen();
   t.match(a.html(), /data-act="cxext" data-v="13299">Extend…</);
+  t.match(a.html(), /class="cxa[^"]*" data-act="cxext" data-v="13299"[^>]*>Extend · \d+d left</, "with a price, his row's chip in the list opens Extend itself too");
   await a.click({ "data-act": "cxext", "data-v": "13299" });
   let h = text(a.html());
   t.match(h, /Extend George Kittle Close Now: Vet-FAA · 1 year left · \$29,000 this season/);
@@ -734,7 +728,8 @@ test("Extend R17b: a refusal changes nothing and says why; a read-back that diff
   a = await cxBoot({ rw: rwWithKittle() });
   await a.click({ "data-act": "card", "data-pid": "16622", "data-tab": "contract" }); await tick(30);
   t.match(text(a.html()), /No price for him yet, so he can’t be extended here\. Front Office can price him\./, "Ricky Pearsall: eligible, but the roster read has no option rows for him");
-  t.doesNotMatch(a.html(), /data-act="cxext"/);
+  t.doesNotMatch(a.html(), /data-act="cxext" data-v="16622"/, "neither on his Contract tab nor on his row in the list");
+  t.match(a.html(), /class="cxa[^"]*" data-act="card" data-pid="16622" data-tab="contract"/, "his row's chip opens his Contract tab, which says why");
   a = await extOpen({ signedOut: true });
   t.match(text(a.html()), /Only his owner, signed in, can extend him\./); t.doesNotMatch(a.html(), /data-act="cxext"/);
   t.equal(a.W.posts.length, 0);
