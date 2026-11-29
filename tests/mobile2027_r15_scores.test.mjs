@@ -14,6 +14,7 @@
 //   node tests/mobile2027_r14_market.test.mjs
 import fs from "node:fs";
 import path from "node:path";
+import * as NODE_MODULE from "node:module";
 import vm from "node:vm";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { t, test, run } from "./fixtures/mini_test.mjs";
@@ -391,6 +392,7 @@ test("Scoring settings (Keith 2026-11-28: \"a scoring settings page accessible f
   t.match(text(b.html()), /The scoring settings couldn’t be read\. Try again/, "a Worker without the route: said, never guessed");
 });
 
+const require_rs = () => NODE_MODULE.createRequire(import.meta.url)(path.join(SRC, "lib/research.js"));
 const RS_NEWS = { ok: true, source: "espn", team: null, items: [
   { id: "2", kind: "News", headline: "Purdy limited at practice", published: new Date(Date.now() - 3 * 3600e3).toISOString(), link: "https://www.espn.com/nfl/story/_/id/2", athletes: [{ espn: "1", mfl: "15698", name: "Brock Purdy" }], teams: ["SF"] },
   { id: "3", kind: "News", headline: "Free agent signs", published: new Date(Date.now() - 5 * 3600e3).toISOString(), link: "https://www.espn.com/nfl/story/_/id/3", athletes: [{ espn: "9", mfl: "90001", name: "FA Guy" }], teams: [] },
@@ -409,6 +411,7 @@ test("Player news and depth charts (Keith 2026-11-29, \"Player card + Market\"):
   let tx = text(a.html());
   t.deepEqual(a.W.rsReads, ["news:all"]);
   t.match(tx, /All My players Free agents NFL team All teams .* Brock Purdy Yours Purdy limited at practice 3h ago · ESPN · SF FA Guy FA Free agent signs 5h ago · ESPN League story 26h ago · ESPN story · DEN/, "newest first; who has him (Yours / FA); ESPN; teams");
+  t.equal(text(require_rs().newsBody({ rs: { news: { all: { state: "ok", data: { items: [{ id: "9", kind: "Story", headline: "Uniforms", published: "", link: "", athletes: [], teams: Array.from({ length: 32 }, (_, i) => "T" + i) }, { id: "8", kind: "News", headline: "Five", published: "", link: "", athletes: [], teams: ["A", "B", "C", "D", "E"] }] } } }, nf: "all", nteam: "" }, me: {} }, null)).match(/ESPN story · League-wide .* ESPN · A, B, C \+2/) != null, true, "many teams: League-wide, or the first three and a count");
   t.match(a.html(), /<a class="rsh" href="https:\/\/www\.espn\.com\/nfl\/story\/_\/id\/2" target="_blank" rel="noopener noreferrer">Purdy limited at practice<\/a>/, "a headline opens espn.com");
   await a.click({ "data-act": "rsnf", "data-v": "mine" }); tx = text(a.html());
   t.match(tx, /Purdy limited at practice/); t.doesNotMatch(tx, /Free agent signs|League story/, "My players: only news tagging one of yours");

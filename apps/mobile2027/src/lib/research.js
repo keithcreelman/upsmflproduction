@@ -46,7 +46,7 @@
   function item(S, M, it) {
     var ppl = arr(it.athletes).map(function (a) { return who(S, M, a.mfl, a.name); }).join(" ");
     var h = it.link ? '<a class="rsh" href="' + esc(it.link) + '" target="_blank" rel="noopener noreferrer">' + esc(it.headline) + "</a>" : '<b class="rsh">' + esc(it.headline) + "</b>";
-    return '<div class="rsn">' + (ppl ? '<div class="rsp">' + ppl + "</div>" : "") + h + '<small class="mu">' + esc(ago(it.published)) + " · ESPN" + (it.kind !== "News" ? " " + esc(it.kind.toLowerCase()) : "") + (it.teams && it.teams.length ? " · " + esc(it.teams.join(", ")) : "") + "</small></div>";
+    return '<div class="rsn">' + (ppl ? '<div class="rsp">' + ppl + "</div>" : "") + h + '<small class="mu">' + esc(ago(it.published)) + " · ESPN" + (it.kind !== "News" ? " " + esc(it.kind.toLowerCase()) : "") + (it.teams && it.teams.length ? " · " + esc(it.teams.length > 3 ? (it.teams.length >= 30 ? "League-wide" : it.teams.slice(0, 3).join(", ") + " +" + (it.teams.length - 3)) : it.teams.join(", ")) : "") + "</small></div>";
   }
   var NF = [["all", "All"], ["mine", "My players"], ["fa", "Free agents"]];
   function keep(S, M, it, f) {
@@ -102,7 +102,7 @@
   }
   function depthBody(S, M) {
     var X = S.rs, seg = '<div class="seg scseg" role="group" aria-label="View"><button data-act="rsdview" data-v="pos" aria-pressed="' + (X.dview === "pos") + '">By position</button><button data-act="rsdview" data-v="team" aria-pressed="' + (X.dview === "team") + '">By team</button></div>';
-    var note = '<div class="ex">Depth charts: ESPN. A starter is first in each spot; O = out, Q = questionable, D = doubtful.</div>';
+    var note = '<div class="ex">Depth charts: ESPN. A starter is first in each spot; O out, Q questionable, D doubtful, I injured reserve.</div>';
     if (X.dview === "team") return seg + byTeam(S, M, X.dteam || TEAMS[0]) + note;
     var r = rec(S, "depth", "ALL"), wait = waitOr(r, "depth charts", "rsdretry");
     return seg + (wait || byPosition(S, M, r.data)) + note;
