@@ -42,7 +42,7 @@ const FA = [
 const HOT = [{ id: "90001", percent: 27.4 }, { id: "0517", percent: 26.3 }, { id: "90002", percent: 14.6 }, { id: "90003", percent: 3.1 }];
 
 function boot(opts = {}) {
-  const W = { league: opts.league || null, future: !!opts.future, nextWeekly: opts.nextWeekly || null, detail: [], detailFail: !!opts.detailFail, live: opts.live || LIVE(), liveReads: [], timers: [], size: opts.rosterSize || 30, mode: opts.mode || "bbid", rounds: (opts.rounds || []).map((r) => ({ round: r.round, picks: r.picks.map((p) => ({ ...p })) })), posts: [], roster: team(ME).players.map((p) => p.id),
+  const W = { league: opts.league || null, future: !!opts.future, nextWeekly: opts.nextWeekly || null, pastWeekly: opts.pastWeekly || null, detail: [], detailFail: !!opts.detailFail, live: opts.live || LIVE(), liveReads: [], timers: [], size: opts.rosterSize || 30, mode: opts.mode || "bbid", rounds: (opts.rounds || []).map((r) => ({ round: r.round, picks: r.picks.map((p) => ({ ...p })) })), posts: [], roster: team(ME).players.map((p) => p.id),
     loseReply: 0, dropWrite: 0, sneak: null, refuse: null };
   const calls = [];
   const answer = (status, body) => ({ ok: status < 400, status, text: async () => JSON.stringify(body), headers: { get: () => "" } });
@@ -87,7 +87,7 @@ function boot(opts = {}) {
     if (p === "/api/current-lineup-week") return answer(200, W.future ? { ...FX.current_lineup_week, future_lineups: true } : FX.current_lineup_week);
     if (p === "/api/cap-penalty/preview") return answer(200, FX.cap_penalty);
     if (T === "league") return answer(200, W.league || FX.league);
-    if (T === "weeklyResults") { if (W.nextWeekly && Number(u.searchParams.get("W")) === Number(FX.current_lineup_week.week) + 1) return answer(200, W.nextWeekly); return answer(200, FX.weekly_results); }
+    if (T === "weeklyResults") { if (W.pastWeekly && Number(u.searchParams.get("W")) === Number(FX.current_lineup_week.week) - 1) return answer(200, W.pastWeekly); if (W.nextWeekly && Number(u.searchParams.get("W")) === Number(FX.current_lineup_week.week) + 1) return answer(200, W.nextWeekly); return answer(200, FX.weekly_results); }
     return answer(404, {});
   };
   const listeners = {}, storage = opts.signedOut ? {} : { ups_mfl_user_id: "owner-token" };
@@ -265,6 +265,36 @@ test("Home › Needs you shows no next week (Keith 2026-11-28: \"Next week doesn
   t.doesNotMatch(text(a.html()), new RegExp("Week " + nx + ":|on a bye in Week " + nx));
   t.equal(a.calls.filter((c) => c.url.includes("TYPE=weeklyResults") && new URL(c.url).searchParams.get("W") === String(nx)).length, 0, "no next-week read");
   t.doesNotMatch(a.html(), /data-act="hgo" data-v="ahead"/);
+  t.equal(a.W.posts.length, 0);
+});
+
+test("Scores week picker (Keith 2026-11-28): current week, played weeks folded; a played week shows MFL's final results with no live read; Home stays on this week", async () => {
+  const cur = Number(FX.current_lineup_week.week), pw = cur - 1;
+  const ros = (fid) => FX.roster_workbench.teams.find((tm) => tm.franchise_id === fid).players.filter((p) => p.status !== "taxi" && p.status !== "ir");
+  const a1 = ros("0010")[0].id, g1 = ros("0003")[0].id, c1 = ros("0002")[0].id;
+  const fr = (id, pid, sc) => ({ id, score: String(sc), player: [{ id: String(pid), status: "starter", score: String(sc) }] });
+  const past = { weeklyResults: { week: String(pw), matchup: [{ franchise: [fr("0010", a1, 20.5), fr("0003", g1, 10)] }, { franchise: [fr("0010", a1, 20.5), fr("0002", c1, 31)] }, { franchise: [fr("0003", g1, 10), fr("0002", c1, 31)] }] } };
+  const a = await boot2({ pastWeekly: past }); await a.click({ "data-act": "nav", "data-v": "league" }); await tick(60);
+  t.match(a.html(), new RegExp('data-act="scweeks"[^>]*aria-label="Week ' + cur + ', current\\. Change week"'), "a week button on Scores");
+  await a.click({ "data-act": "scweeks" });
+  const sh = () => a.html().split('aria-label="Choose a week"')[1] || "";
+  t.match(text(sh()), new RegExp("Week " + cur + " Current week ✓ Played weeks · " + (cur - 1) + " ▸"), "the same sheet shape as Team's; no later weeks");
+  t.doesNotMatch(sh(), new RegExp('data-act="scweek" data-v="' + pw + '"'), "played weeks folded away");
+  await a.click({ "data-act": "tog", "data-v": "scwkpast" });
+  const lives = () => a.W.liveReads.length, before = lives();
+  await a.click({ "data-act": "scweek", "data-v": String(pw) }); await tick(60);
+  const tx = text(a.html());
+  t.match(tx, new RegExp("League ⓘ Week " + pw + " · final"), "the header says which week, final");
+  t.match(a.html(), new RegExp('aria-label="Week ' + pw + ', final\\. Change week"'));
+  t.match(tx, /vs GRID 20\.5–10\.0/, "MFL's final results for that week");
+  t.equal(lives(), before, "no live-scoring read for a played week");
+  t.equal(a.calls.filter((c) => c.url.includes("TYPE=weeklyResults") && new URL(c.url).searchParams.get("W") === String(pw)).length, 1, "that week read once");
+  t.doesNotMatch(a.html(), /data-act="scps"/, "projected standings only for the current week");
+  await a.click({ "data-act": "nav", "data-v": "home" }); await tick(40);
+  t.match(text(a.html()), new RegExp("Live scoring Week " + cur), "Home stays on this week");
+  await a.click({ "data-act": "nav", "data-v": "league" }); await tick(40);
+  await a.click({ "data-act": "scweeks" }); await a.click({ "data-act": "scweek", "data-v": String(cur) }); await tick(40);
+  t.match(text(a.html()), new RegExp("League ⓘ Week " + cur + "(?! · final)"), "back to the current week");
   t.equal(a.W.posts.length, 0);
 });
 

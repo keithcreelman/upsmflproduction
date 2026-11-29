@@ -981,6 +981,16 @@
   function scLoad(force) {
     var wk = S.model && S.model.week, TTs = TT(), r = S.sc && S.sc.live;
     if (!S.sc || !wk || !TTs || !TTs.liveScoring) return;
+    if (S.tab === "league" && U.scores.pastWeek(S)) {
+      // a played week (Keith 2026-11-28 "Scores week picker"): MFL's weekly results for it (the read Standings uses), its NFL games and scores;
+      // no live-scoring read and no refresh timer
+      var pw = U.scores.week(S), rec = S.intel.wk[pw];
+      if (!rec || (force && rec.state === "error")) intelRead(S.intel.wk, pw, function (f) { return loader.loadWeekly(pw, f); }, !!(force && rec));
+      if (!S.intel.mu[pw]) intelRead(S.intel.mu, pw, function (f) { return loader.loadMatchups(pw, f); }, false);
+      if (TTs.nflSchedule && !(S.sc.nfl && S.sc.nfl.state === "ok" && Number(S.sc.nfl.data.week) === Number(pw))) TTs.nflSchedule(cfg, pw).then(function (res) { var d = res && res.ok ? U.scores.parseNfl(res.body) : null; if (d) { S.sc.nfl = { state: "ok", data: d, at: Date.now() }; render(true); } }, function () {});
+      if (TTs.standings && S.sc.stand.state === "idle") { S.sc.stand = { state: "loading" }; TTs.standings(cfg).then(function (res) { var d = res && res.ok ? U.scores.parseStand(res.body) : null; S.sc.stand = d ? { state: "ok", data: d } : { state: "error" }; render(true); }, function () { S.sc.stand = { state: "error" }; }); }
+      render(true); return;   // the refresh timer is left as it is: it follows the current week (Home still refreshes)
+    }
     mkProj(false); mkGames(false);
     if (r.state === "loading" || r.busy) return;
     if (!force && r.state === "ok" && r.data && r.data.week === wk && Date.now() - r.at < 30000) { scSchedule(); return; }
@@ -1000,6 +1010,8 @@
     if (act === "scopen") { S.tab = "league"; S.lgSub = "scores"; S.profile = null; S.sheet = null; render(); scLoad(false); }
     else if (act === "scmu") { c.mu = v || ""; render(true); }   // one of the viewed team's games
     else if (act === "scall") { S.sheet = "scall"; render(); }   // All matchups (Keith 11-28: no sideways strip)
+    else if (act === "scweeks") { S.sheet = "scweeks"; render(); }   // the week picker (Keith 2026-11-28)
+    else if (act === "scweek") { var sw = parseInt(v, 10), scw = S.model && S.model.week; if (sw >= 1 && scw && sw <= scw) { c.wk = sw === scw ? null : sw; c.mu = ""; c.bd = null; S.sheet = null; render(); scLoad(false); } }
     else if (act === "scpick") { c.mu = v || ""; S.sheet = null; render(); }
     else if (act === "scallclose") { S.sheet = null; render(); }
     else if (act === "scbench") { c.bench = !c.bench; render(true); }
@@ -1014,7 +1026,7 @@
   }
   // One player's MFL Detailed Results for the lineup week: read once per week and player (a live game's lines are read again after 60 s)
   function scDetail(pid, force) {
-    var wk = S.model && S.model.week, key = wk + "|" + pid, rec = S.sc.bdc[key], TTs = TT();
+    var wk = U.scores.week(S), key = wk + "|" + pid, rec = S.sc.bdc[key], TTs = TT();   // the week on screen
     if (!wk || !TTs || !TTs.detailed) return;
     if (rec && rec.state === "loading") return;
     if (!force && rec && rec.state === "ok" && (!rec.live || Date.now() - rec.at < 60000)) return;

@@ -25,7 +25,10 @@
   function fresh() { return { live: { state: "idle" }, nfl: { state: "idle" }, stand: { state: "idle" }, fid: "", mu: "", bench: false, ap: "live", bd: null, bdc: {}, ps: false, base: null }; }
 
   // ---- the week's reads ----
-  function week(S) { return S.model && S.model.week; }
+  // The week on screen (Keith 2026-11-28: "Scores week picker"): the current week, or a played week chosen in the week sheet (S.sc.wk).
+  function curWeek(S) { return S.model && S.model.week; }
+  function week(S) { var w = S.sc && S.sc.wk, c = curWeek(S); return w && c && w < c ? w : c; }
+  function pastWeek(S) { return week(S) !== curWeek(S); }
   function liveData(S) { var r = S.sc && S.sc.live; return r && r.state === "ok" && r.data && Number(r.data.week) === Number(week(S)) ? r.data.body : null; }
   function weeklyData(S) { var w = week(S), r = w && S.intel && S.intel.wk ? S.intel.wk[w] : null; return r && r.state === "ok" ? r.data : null; }
   function projOf(S) { var m = S.mk, p = m && m.proj && m.proj.state === "ok" && m.projWeek === week(S) ? m.proj.data : null; return function (pid) { return p && p[pid] != null ? p[pid] : 0; }; }
@@ -59,8 +62,9 @@
     if (!out.length && c.live && c.live.liveScoring) scan(c.live.liveScoring.matchup);
     return out;
   }
+  function liveCur(S) { var r = S.sc && S.sc.live; return r && r.state === "ok" && r.data && Number(r.data.week) === Number(curWeek(S)) ? r.data.body : null; }   // the timer follows the CURRENT week, whatever week Scores shows
   function anyLive(S) {   // for the refresh timer: a game in progress anywhere in this week's live scoring
-    var live = liveData(S), ls = live && live.liveScoring;
+    var live = liveCur(S), ls = live && live.liveScoring;
     if (!ls) return false;
     var hit = false;
     function f(fr) { arr(fr).forEach(function (x) { if (parseInt(x && x.playersCurrentlyPlaying, 10) > 0) hit = true; }); }
@@ -68,7 +72,7 @@
     return hit;
   }
   function anyYet(S) {   // a starter whose game has not started (the timer checks back less often until kickoff)
-    var live = liveData(S), ls = live && live.liveScoring;
+    var live = liveCur(S), ls = live && live.liveScoring;
     if (!ls) return false;
     var hit = false;
     function f(fr) { arr(fr).forEach(function (x) { if (parseInt(x && x.playersYetToPlay, 10) > 0) hit = true; }); }
@@ -93,6 +97,7 @@
 
   // ---- Home: the Live scoring card ----
   function card(S, h) {
+    if (S.sc && S.sc.wk) S = Object.assign({}, S, { sc: Object.assign({}, S.sc, { wk: null }) });   // Home always shows the current week
     var c = S.model ? ctx(S, h) : null, w = week(S), r = S.sc && S.sc.live;
     var head = '<h2 class="band"><span class="in">Live scoring</span>' + (w ? '<span class="sctag">Week ' + w + "</span>" : "") + "</h2>";   // the title band every boxed group uses
     if (!c) return '<div class="card bandc sccard">' + head + '<div class="ex">' + (r && r.state === "error" ? "Couldn’t read live scoring." : "Loading…") + "</div>" + btn("scopen", "btn blk", "", "Open scores") + "</div>";
@@ -285,6 +290,22 @@
     var seg = '<div class="seg scseg" role="group" aria-label="All-Play by">' + [["live", "Live"], ["proj", "Projected"]].map(function (s) { return btn("scap", "", ' data-v="' + s[0] + '" aria-pressed="' + (S.sc.ap === s[0]) + '"', s[1]); }).join("") + "</div>";
     return '<div class="card rows"><div class="sch"><b>All-Play</b><span class="mu sm">record vs every team</span></div>' + seg + rws + "</div>";
   }
+  // ---- the week picker: the same sheet shape as Team's (Keith 2026-11-28: "current week as an option, prior weeks as a dropdown"); no later
+  // weeks (they have no scores) ----
+  function weekBtn(S) {
+    var w = week(S), past = pastWeek(S);
+    return btn("scweeks", "wsel" + (past ? " past" : ""), ' aria-label="Week ' + w + (past ? ", final" : ", current") + '. Change week"',
+      '<span class="r1"><span class="w1">Week ' + w + '</span><span class="w2">' + (past ? "final" : "current") + '</span><span class="go" aria-hidden="true">▾</span></span>');
+  }
+  function weekSheet(S) {
+    var c = curWeek(S), w = week(S), open = !!(S.flags && S.flags.scwkpast) || pastWeek(S), past = [];
+    for (var n = c - 1; n >= 1; n--) past.push(n);
+    function opt(n, label) { var on = n === w; return btn("scweek", "so", ' data-v="' + n + '" aria-pressed="' + on + '"', '<span class="in"><b>Week ' + n + "</b><small>" + label + "</small></span>" + (on ? '<span class="ok">✓</span>' : "")); }
+    var h = opt(c, "Current week");
+    if (past.length) h += btn("tog", "xt", ' data-v="scwkpast" aria-expanded="' + open + '"', "<span>Played weeks · " + past.length + '</span><span class="go" aria-hidden="true">' + (open ? "▾" : "▸") + "</span>") + (open ? past.map(function (n) { return opt(n, "Final"); }).join("") : "");
+    return '<div class="layer"><div class="scrim" data-act="close"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="Choose a week" tabindex="-1"><div class="grab"></div><div class="top"><h3>Choose a week</h3>' + btn("close", "btn", "", "Close") + "</div>" + h + "</div></div>";
+  }
+
   // ---- Projected standings (Keith 2026-11-28: "a projected standings, not just finalized ... if we projected a team would go 11-0 on the week
   // then what's the new projected standings"). lib/projstand.js runs the Worker's own seeding on the standings so far plus this week's games at
   // their projected final scores (the same live projection the matchup header shows). Read only when opened. ----
@@ -304,6 +325,7 @@
     return h + "</tbody></table></div>";
   }
   function projCard(S, c) {
+    if (pastWeek(S)) return "";   // a played week's standings are on Standings
     var w = week(S), open = !!S.sc.ps;
     var head = btn("scps", "xt", ' aria-expanded="' + open + '"', "<span>Projected standings · after Week " + esc(String(w)) + '</span><span class="go" aria-hidden="true">' + (open ? "▾" : "▸") + "</span>");
     if (!open) return head;
@@ -320,12 +342,17 @@
   }
   function body(S, h) {
     if (!S.model) return '<div class="ex pad">Loading the league…</div>';
-    var r = S.sc.live, c = ctx(S, h);
-    if (!c) return r.state === "error" ? '<div class="card hl"><b>Couldn’t read live scoring.</b><div class="ex">' + esc(r.why || "") + "</div>" + btn("scretry", "btn blk", "", "Try again") + "</div>" : '<div class="ex pad">Loading live scoring…</div>';
+    var r = S.sc.live, c = ctx(S, h), wb = weekBtn(S);
+    if (!c && pastWeek(S)) {
+      var rec = S.intel && S.intel.wk ? S.intel.wk[week(S)] : null;
+      return wb + (rec && rec.state === "error" ? '<div class="card hl"><b>Week ' + week(S) + " results couldn’t be read.</b>" + btn("scretry", "btn blk", "", "Try again") + "</div>"
+        : rec && rec.state === "ok" ? '<div class="ex pad">MFL has no scores for Week ' + week(S) + ".</div>" : '<div class="ex pad">Loading Week ' + week(S) + "…</div>");
+    }
+    if (!c) return wb + (r.state === "error" ? '<div class="card hl"><b>Couldn’t read live scoring.</b><div class="ex">' + esc(r.why || "") + "</div>" + btn("scretry", "btn blk", "", "Try again") + "</div>" : '<div class="ex pad">Loading live scoring…</div>');
     var fid = viewFid(S), P = pairs(c, fid), sel = pick(S, P.mine.concat(P.rest));
-    if (!sel) return picker(S, fid) + '<div class="ex pad">No games this week.</div>' + allPlay(S, c);
+    if (!sel) return wb + picker(S, fid) + '<div class="ex pad">No games this week.</div>' + allPlay(S, c);
     var A = c.team(sel[0]), B = c.team(sel[1]);
-    return picker(S, fid) + mine(S, c, P, sel) + '<div class="card scmu">' + header(S, c, A, B) + rows(S, c, h, A, B) + "</div>" + allPlay(S, c) + projCard(S, c);
+    return wb + picker(S, fid) + mine(S, c, P, sel) + '<div class="card scmu">' + header(S, c, A, B) + rows(S, c, h, A, B) + "</div>" + allPlay(S, c) + projCard(S, c);
   }
   // MFL nflSchedule -> { week, clubs: { CLUB: { us, them, final, secs } } }, or null when it is not that shape
   function parseNfl(j) {
@@ -404,13 +431,14 @@
     return '<div class="layer"><div class="scrim" data-act="scbdclose"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="' + esc(name) + ' stats" tabindex="-1"><div class="grab"></div><div class="top"><h3>' + esc(name) + " · " + f1(p ? p.live : 0) + "</h3></div>" + out +
       btn("scprof", "btn blk", ' data-pid="' + esc(pid) + '"', "Player profile") + btn("scbdclose", "btn blk", "", "Close") + "</div></div>";
   }
-  function layer(S, h) { return S.sheet === "scbd" && S.sc.bd ? bdSheet(S, h) : S.sheet === "scall" ? allSheet(S, h) : ""; }
+  function layer(S, h) { return S.sheet === "scbd" && S.sc.bd ? bdSheet(S, h) : S.sheet === "scall" ? allSheet(S, h) : S.sheet === "scweeks" ? weekSheet(S) : ""; }
   function asOf(S) {
     var r = S.sc.live, w = week(S);
     var t = r.state === "ok" && r.at ? new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }).format(new Date(r.at)) + " ET" : "";
+    if (pastWeek(S)) return "Week " + w + " · final";
     return (w ? "Week " + w : "") + (t ? " · updated " + t : "") + (anyLive(S) ? " · live" : "");
   }
   function screen(S, h) { return h.scroller(h.header("League", asOf(S)), body(S, h)); }
 
-  return { parseNfl: parseNfl, parseStand: parseStand, pairs: pairs, nflLine: nflLine, statLines: statLines, layer: layer, fresh: fresh, home: home, card: card, screen: screen, body: body, viewFid: viewFid, opponents: opponents, ctx: ctx, blocks: blocks, tally: tally, divName: divName, anyLive: anyLive, anyYet: anyYet, stateLine: stateLine, short: short };
+  return { week: week, pastWeek: pastWeek, parseNfl: parseNfl, parseStand: parseStand, pairs: pairs, nflLine: nflLine, statLines: statLines, layer: layer, fresh: fresh, home: home, card: card, screen: screen, body: body, viewFid: viewFid, opponents: opponents, ctx: ctx, blocks: blocks, tally: tally, divName: divName, anyLive: anyLive, anyYet: anyYet, stateLine: stateLine, short: short };
 });
