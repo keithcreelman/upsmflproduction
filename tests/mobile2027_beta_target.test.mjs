@@ -34,6 +34,7 @@ test("beta target: production worker and league, live data, the write module; pr
   const html = fs.readFileSync(path.join(out, "index.html"), "utf8");
   t.ok(html.includes('content="' + B.EXPECTED_CSP + '"'), "the reviewed policy: the production worker is the only connect-src");
   t.match(html, /<title>UPS 2\.0 BETA<\/title>/);
+  t.match(fs.readFileSync(path.join(SRC, "app.js"), "utf8"), /var tname = S\.beta \? "UPS 2\.0 BETA" :/, "the app keeps the Beta name in the tab (it showed Preview 0 on the first Beta deploy)");
   t.match(html, /<script src="lib\/submit\.js"><\/script>[\s\S]*<script src="lib\/research\.js"><\/script>\n<script src="app\.js"><\/script>/, "the live-target scripts, writes included");
   t.doesNotMatch(html, /recorded_data|recorded_standings/); t.ok(!fs.existsSync(path.join(out, "recorded_data.js")));
   for (const p of walk(out)) t.ok(!/ups-test\.keith-creelman|ups-test-25625/.test(fs.readFileSync(p, "utf8")), path.relative(out, p) + ": names no test worker or site");
