@@ -26,6 +26,11 @@ const BUILD = await import(pathToFileURL(path.join(HERE, "..", "apps", "mobile20
 const INJURY_PURE = BUILD.derivedBytes(BUILD.DERIVED[0], path.join(HERE, "fixtures/mobile2027/shared")).toString("utf8");
 const LIVE_D = BUILD.DERIVED.find((d) => d.name === "live_scoring.js");
 const LIVE_PURE = BUILD.derivedBytes(LIVE_D, path.join(HERE, "fixtures/mobile2027/shared")).toString("utf8");   // the reviewed copy, never the live classic file
+// Contracts R17a: pinned copies of the classic files (tests never read site/ itself): the shared window rule as of #1539, and the Front Office mirror,
+// derived exactly as the build derives it
+const CX_FIX = (f) => fs.readFileSync(path.join(HERE, "fixtures/mobile2027/contracts", f), "utf8");
+const FOA_SRC = CX_FIX("front_office_actions.js");
+const FOA_PURE = BUILD.deriveCommentQuotes(FOA_SRC).text;
 const EQL = await import(pathToFileURL(path.join(HERE, "..", "apps", "mobile2027", "scripts", "live_equivalence.mjs")).href);
 const MK = (await import(pathToFileURL(path.join(SRC, "lib", "market.js")).href)).default;
 const read = (rel) => fs.readFileSync(path.join(SRC, rel), "utf8");
@@ -44,7 +49,7 @@ const HOT = [{ id: "90001", percent: 27.4 }, { id: "0517", percent: 26.3 }, { id
 
 function boot(opts = {}) {
   const W = { espn: opts.espn || null, espnReads: [], rules: opts.rules || null, rulesReads: [], news: opts.news || null, depth: opts.depth || null, rep: opts.rep || null, cold: opts.cold || null, rsReads: [], game: opts.game || null, gameReads: [], league: opts.league || null, future: !!opts.future, nextWeekly: opts.nextWeekly || null, pastWeekly: opts.pastWeekly || null, detail: [], detailFail: !!opts.detailFail, live: opts.live || LIVE(), liveReads: [], timers: [], size: opts.rosterSize || 30, mode: opts.mode || "bbid", rounds: (opts.rounds || []).map((r) => ({ round: r.round, picks: r.picks.map((p) => ({ ...p })) })), posts: [], roster: team(ME).players.map((p) => p.id),
-    loseReply: 0, dropWrite: 0, sneak: null, refuse: null };
+    loseReply: 0, dropWrite: 0, sneak: null, refuse: null, cal: opts.cal || null, tx: opts.tx || null, calFail: false, cxReads: [] };
   const calls = [];
   const answer = (status, body) => ({ ok: status < 400, status, text: async () => JSON.stringify(body), headers: { get: () => "" } });
   const players = FX.roster_workbench.teams.flatMap((tm) => tm.players.map((p) => ({ id: p.id, name: p.name, position: p.position, team: p.nfl_team }))).concat(FA);
@@ -85,6 +90,9 @@ function boot(opts = {}) {
     if (p === "/api/mfl-export" && T === "projectedScores") return answer(200, { projectedScores: { week: u.searchParams.get("W"), playerScore: [{ id: "90001", score: "13.6" }, { id: "90002", score: "9" }, { id: "90003", score: "" }, { id: "15698", score: "18" }, { id: "16080", score: "16" }, { id: "17051", score: "10" }, { id: "13635", score: "9" }] } });
     if (p === "/api/mfl-export" && T === "rosters") return answer(200, { rosters: { franchise: { id: ME, player: W.roster.map((id) => ({ id })) } } });
     if (p === "/roster-workbench") return answer(200, FX.roster_workbench);
+    // Contracts R17a: the contract calendar and MFL's transactions (opts.cx)
+    if (p === "/api/league-events") { W.cxReads.push("cal:" + u.searchParams.get("season") + "|" + u.searchParams.get("from") + "|" + u.searchParams.get("kickoffs")); return W.calFail ? answer(503, { ok: false }) : answer(200, W.cal || { ok: true, events: [] }); }
+    if (p === "/api/mfl-export" && T === "transactions") { W.cxReads.push("tx"); return answer(200, W.tx || { transactions: { transaction: [] } }); }
     if (p === "/api/nfl-reported") { const part = u.searchParams.get("part"); W.rsReads.push("rep:" + part); const v = W.rep && W.rep[part]; return v ? answer(200, v) : answer(404, { ok: false }); }
     if (p === "/api/nfl-news" || p === "/api/nfl-depth") { const k = (p === "/api/nfl-news" ? "news:" : "depth:") + (u.searchParams.get("team") || "all"); W.rsReads.push(k); const src = p === "/api/nfl-news" ? W.news : W.depth; const v = src && src[u.searchParams.get("team") || "all"]; return v ? answer(200, v) : answer(404, { ok: false }); }
     if (p === "/api/scoring-rules") { W.rulesReads.push(u.searchParams.get("L") + "|" + u.searchParams.get("YEAR")); return W.rules ? answer(200, W.rules) : answer(404, { ok: false }); }
@@ -117,6 +125,11 @@ function boot(opts = {}) {
   ctx.addEventListener = () => {};
   vm.runInContext(INJURY_PURE, ctx);
   for (const f of ["config.js", "lib/format.js", "lib/contract.js", "lib/reviewed_names.js", "lib/adjust.js", "lib/model.js", "lib/roster.js", "lib/planner.js", "lib/coverage.js", "lib/data.js", "lib/recorded.js", "lib/photo.js", "lib/sample.js", "lib/clubhist.js", "lib/ranks.js", "lib/complete.js", "lib/boxlog.js", "lib/statranks.js", "lib/tabviews.js", "lib/breakdown.js", "lib/standings.js", "lib/standview.js", "lib/views.js", "lib/submit.js", "lib/tradeimpact.js", "lib/trades.js", "lib/market.js", "shared/live_scoring.pure.js", "lib/scores.js", "shared/standings_race.js", "shared/standings_clinch.js", "shared/odds_display.js", "lib/standings_sample.js", "lib/research.js", "app.js"]) {
+    if (f === "app.js" && opts.cx) {
+      vm.runInContext(CX_FIX("contract_windows.js"), ctx, { filename: "shared/contract_windows.js" });
+      vm.runInContext(FOA_PURE, ctx, { filename: "shared/front_office_actions.pure.js" });
+      for (const g of ["lib/transactions.js", "lib/contracts_hub.js"]) vm.runInContext(read(g), ctx, { filename: g });
+    }
     vm.runInContext(f === "shared/live_scoring.pure.js" ? LIVE_PURE : f.startsWith("shared/") ? fs.readFileSync(path.join(HERE, "fixtures/mobile2027", f), "utf8") : read(f), ctx, { filename: f });
     if (f === "config.js") Object.assign(ctx.UPS2027_CONFIG, { data: "live", leagueId: "25625", workerBase: "https://ups-test.keith-creelman.workers.dev", projections: "mfl" }, opts.beta ? { mode: "beta", leagueId: "74598", workerBase: "https://upsmflproduction.keith-creelman.workers.dev", nflRoutes: false, idempotencyHeader: false } : {});   // as the Test build sets it (its Test-only reads); opts.beta: as the Beta build sets it
   }
@@ -580,6 +593,75 @@ test("Build: Scores is Test-only; the shared scoring core ships as a pinned deri
   const crypto = await import("node:crypto"), sha = (x) => crypto.createHash("sha256").update(x).digest("hex");
   t.equal(lock.derived["live_scoring.js"].source, sha(fs.readFileSync(path.join(HERE, "fixtures/mobile2027/shared/live_scoring.js"))), "the source is pinned");
   t.equal(lock.derived["live_scoring.js"].output, sha(Buffer.from(LIVE_PURE, "utf8")), "and so is the derived result");
+});
+
+// ---- Contracts R17a (Keith 2026-11-29 "Contracts - Chips and Actions Chips", Gate A "Beta"): view only ----
+// Made-up acquisitions on the fixture's Blake Bombers (0010): a first-come add of Spencer Shrader (Vet-WW, CL 1) three days ago, and George Kittle
+// (Vet-FAA, CL 2, final year) traded in from CBP (0002) five days ago. Rico Dowdle (final year, "Ext: Blake") was already extended by this team.
+const NOWS = Math.floor(Date.now() / 1000), DAYS = 86400;
+const CX_TX = { transactions: { transaction: [
+  { type: "TRADE", franchise: "0002", franchise2: "0010", franchise1_gave_up: "13299,", franchise2_gave_up: "", timestamp: String(NOWS - 5 * DAYS) },
+  { type: "FREE_AGENT", franchise: "0010", transaction: "16896,|", timestamp: String(NOWS - 3 * DAYS) }] } };
+// the real 2026 calendar answer's shape: the contract deadline row, NFL Week 1/3/5 kickoffs, the ladder rung the Worker resolved
+const CX_CAL = { ok: true, season: 2026, events: [{ event: "ups_contract_deadline", date: "2026-09-06" }], week_kickoffs: { 1: 1788999600, 3: 1790295300, 5: 1791504900 }, contract_ladder: { stage: "closed", end_unix: 1791504900 } };
+async function cxBoot(opts = {}) { const a = await boot2({ cx: true, cal: CX_CAL, tx: CX_TX, ...opts }); await a.click({ "data-act": "nav", "data-v": "team" }); await a.click({ "data-act": "sub", "data-v": "contracts" }); await tick(40); return a; }
+
+test("Contracts R17a: the action chips sit above the contracts; each action lists the team's eligible players with their own deadline, from the Front Office rules", async () => {
+  const a = await cxBoot();
+  t.match(a.html(), /data-act="cxa" data-v="" aria-pressed="true">All contracts</);
+  for (const k of ["MYAC", "Extend", "Restructure", "MYM", "Tag"]) t.match(a.html(), new RegExp('data-act="cxa" data-v="[a-z]+" aria-pressed="false">' + k + "<"));
+  t.ok(a.W.cxReads.includes("cal:2026|all|1,3,5") && a.W.cxReads.includes("tx"), "the calendar (every row, Week 1/3/5 kickoffs) and MFL's transactions are read on entering Contracts");
+  await a.click({ "data-act": "cxa", "data-v": "extend" }); await tick(20);
+  let h = text(a.html());
+  t.match(h, /Extend Add years to a final-year contract before its deadline\. Eligible · 3 George Kittle TE · SFO Vet-FAA · 1 yr left Trade-acquired — 4 weeks from the trade [A-Z][a-z]{2} \d{1,2}, 2026 \d+d left/, "the traded-in final-year veteran: the trade's four-week window");
+  t.match(h, /Blake Corum RB · LAR Rookie-Draft · 1 yr left Rookie — May 2027 \(rookie-extension deadline\) May 2\d, 2027/, "a final-year rookie: May of the next year");
+  t.match(h, /\d+d left/); t.doesNotMatch(h, /Rico Dowdle|Spencer Shrader|Derrick Henry/, "already extended by this team / MYM path / September deadline passed");
+  t.match(h, /Tags made this season aren’t published/);
+  t.match(a.html(), /<button class="cxr" data-act="card" data-pid="13299" data-tab="contract"/);
+  await a.click({ "data-act": "cxa", "data-v": "mym" }); await tick(20);
+  h = text(a.html());
+  t.match(h, /Eligible · 1 Spencer Shrader PK/); t.match(h, /In-season pickup: 14 days from acquisition/);
+  await a.click({ "data-act": "cxa", "data-v": "myac" }); await tick(20);
+  t.match(text(a.html()), /No players are eligible to MYAC right now\./);
+  await a.click({ "data-act": "cxa", "data-v": "restructure" }); await tick(20);
+  t.match(text(a.html()), /No players are eligible to Restructure right now\./);
+  await a.click({ "data-act": "cxa", "data-v": "tag" }); await tick(20);
+  t.match(text(a.html()), /The tag plan isn’t in this build yet\./);
+  await a.click({ "data-act": "cxa", "data-v": "" }); await tick(20);
+  t.match(text(a.html()), /Roster status/, "All contracts is the contracts list again");
+  t.equal(a.W.posts.length, 0, "view only: nothing is ever sent");
+});
+
+test("Contracts R17a: an unreadable calendar lists nothing (windows can't be confirmed) and Try again reads it again; a player's Contract tab names the open action or why none is", async () => {
+  const a = await boot2({ cx: true, cal: CX_CAL, tx: CX_TX });
+  a.W.calFail = true;
+  await a.click({ "data-act": "nav", "data-v": "team" }); await a.click({ "data-act": "sub", "data-v": "contracts" }); await tick(40);
+  await a.click({ "data-act": "cxa", "data-v": "extend" }); await tick(20);
+  t.match(text(a.html()), /Couldn’t read the contract calendar\. Contract windows can’t be confirmed without it, so no action is listed\./);
+  t.doesNotMatch(text(a.html()), /George Kittle/);
+  a.W.calFail = false;
+  await a.click({ "data-act": "cxretry" }); await tick(40);
+  t.match(text(a.html()), /Eligible · 3 George Kittle/);
+  await a.click({ "data-act": "card", "data-pid": "16896", "data-tab": "contract" }); await tick(30);
+  let h = text(a.html());
+  t.match(h, /Open now MYM until [A-Z][a-z]{2} \d{1,2}, 2026 · \d+d left/); t.match(h, /View only in this build/);
+  await a.click({ "data-act": "close" }); await a.click({ "data-act": "card", "data-pid": "14823", "data-tab": "contract" }); await tick(30);
+  h = text(a.html());
+  t.match(h, /No contract action is open for him now\. \$11,000 Salary/, "Rico Dowdle: his September deadline has passed (no reason line; the extended-by-this-team block only speaks inside an open window)");
+  t.equal(a.W.posts.length, 0);
+});
+
+test("Contracts R17a: the build takes the Front Office mirror byte for byte except comment backticks, refuses one in code, and only live targets carry the chips", async () => {
+  const crypto = await import("node:crypto"), sha = (x) => crypto.createHash("sha256").update(x).digest("hex");
+  const src = FOA_SRC;
+  t.equal(BUILD.stripComments(FOA_PURE), BUILD.stripComments(src), "the code is unchanged");
+  t.equal(FOA_PURE, src.split("`").join("'"));
+  t.equal(BUILD.deriveCommentQuotes("var a = `x`;").ok, false, "a backtick in code refuses the build");
+  t.ok(BUILD.TEST_FILES.includes("lib/contracts_hub.js") && !BUILD.FILES.includes("lib/contracts_hub.js"), "the chips are a live-target file");
+  const lock = JSON.parse(fs.readFileSync(path.join(HERE, "..", "apps", "mobile2027", "shared.lock.json"), "utf8"));
+  t.equal(lock.derived["front_office_actions.js"].source, sha(Buffer.from(src, "utf8")), "the source is pinned");
+  t.equal(lock.derived["front_office_actions.js"].output, sha(Buffer.from(FOA_PURE, "utf8")), "and so is the derived result");
+  t.doesNotMatch(BUILD.stripComments(read("lib/contracts_hub.js")), /fetch|POST|XMLHttpRequest/, "the chips module has no network code");
 });
 
 await run("mobile2027_r15_scores");

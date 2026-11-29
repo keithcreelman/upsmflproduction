@@ -41,7 +41,7 @@ export const TEST_WORKER = "https://ups-test.keith-creelman.workers.dev";
 export const TEST_LEAGUE = "25625";
 export const TEST_OMIT = ["recorded_data.js", "recorded_standings.js"];   // recorded_standings.js (#1503) only extends the recording, which the Test target leaves out
 // Files ONLY the Test target carries (never the Preview build; deploy_preview.mjs's allowlist stays FILES). R13 F3 (Keith 2026-11-26): the lineup submit.
-export const TEST_FILES = ["lib/submit.js", "lib/tradeimpact.js", "lib/trades.js", "lib/market.js", "lib/scores.js", "lib/standings_sample.js", "lib/projstand.js", "lib/schedule.js", "lib/transactions.js", "lib/research.js"];   // research (Keith 2026-11-29 "player news ... NFL Depth Chart", "Player card + Market"): draws Market › News, Market › Depth and the player card's News tab from ESPN through the Worker; no network code   // transactions (Keith 2026-11-28 "Transactions next"): draws League › Transactions from MFL's transactions read; no network code   // schedule (Keith 2026-11-28 "League fantasy schedule"): draws League › Schedule from the league schedule read; no network code   // projstand (Keith 2026-11-28 "projected standings"): feeds the Worker's own seeding code this week's projected scores; no network code   // standings_sample (Keith 2026-11-28 "Yes"): the labeled saved copy of the real standings the Test target's Standings shows while the test league has no results; data only   // scores (Keith 2026-11-28): Scores R15 draws Home's Live scoring card and League › Scores; no network code   // market (Keith 2026-11-28): Market R14 draws the Market screens; no network code, Preview scan   // tradeimpact (Keith 2026-11-26): the trade Review's lineup impact, pure   // Trades v1 (Keith 2026-11-26): lib/trades.js draws the trade screens; it has no network code and gets the Preview scan
+export const TEST_FILES = ["lib/submit.js", "lib/tradeimpact.js", "lib/trades.js", "lib/market.js", "lib/scores.js", "lib/standings_sample.js", "lib/projstand.js", "lib/schedule.js", "lib/transactions.js", "lib/research.js", "lib/contracts_hub.js"];   // research (Keith 2026-11-29 "player news ... NFL Depth Chart", "Player card + Market"): draws Market › News, Market › Depth and the player card's News tab from ESPN through the Worker; no network code   // transactions (Keith 2026-11-28 "Transactions next"): draws League › Transactions from MFL's transactions read; no network code   // schedule (Keith 2026-11-28 "League fantasy schedule"): draws League › Schedule from the league schedule read; no network code   // projstand (Keith 2026-11-28 "projected standings"): feeds the Worker's own seeding code this week's projected scores; no network code   // standings_sample (Keith 2026-11-28 "Yes"): the labeled saved copy of the real standings the Test target's Standings shows while the test league has no results; data only   // scores (Keith 2026-11-28): Scores R15 draws Home's Live scoring card and League › Scores; no network code   // market (Keith 2026-11-28): Market R14 draws the Market screens; no network code, Preview scan   // tradeimpact (Keith 2026-11-26): the trade Review's lineup impact, pure   // Trades v1 (Keith 2026-11-26): lib/trades.js draws the trade screens; it has no network code and gets the Preview scan
 export const SUBMIT_FILE = "lib/submit.js";
 // The Beta target (Keith 2026-11-29: "publish this now as a live version on my production league BUT DONT REPLACE the old link"; then "I want a
 // site that can read/write"; hosting ruled "Own address"). The PRODUCTION league and worker, live data, writes through the production worker's
@@ -72,7 +72,7 @@ export const TEST_EDITS = {
     ['<script src="recorded_data.js"></script>\n', ""],
     ['<script src="recorded_standings.js"></script>\n', ""],
     ["<title>UPS 2027 Preview 0</title>", "<title>UPS TEST · UPS 2027</title>"],
-    ['<script src="app.js"></script>', '<script src="lib/submit.js"></script>\n<script src="lib/tradeimpact.js"></script>\n<script src="lib/trades.js"></script>\n<script src="lib/market.js"></script>\n<script src="lib/scores.js"></script>\n<script src="lib/standings_sample.js"></script>\n<script src="lib/projstand.js"></script>\n<script src="lib/schedule.js"></script>\n<script src="lib/transactions.js"></script>\n<script src="lib/research.js"></script>\n<script src="app.js"></script>'],
+    ['<script src="app.js"></script>', '<script src="lib/submit.js"></script>\n<script src="lib/tradeimpact.js"></script>\n<script src="lib/trades.js"></script>\n<script src="lib/market.js"></script>\n<script src="lib/scores.js"></script>\n<script src="lib/standings_sample.js"></script>\n<script src="lib/projstand.js"></script>\n<script src="lib/schedule.js"></script>\n<script src="lib/transactions.js"></script>\n<script src="lib/research.js"></script>\n<script src="lib/contracts_hub.js"></script>\n<script src="app.js"></script>'],
   ],
 };
 // the Beta page loads the same live-target scripts as the Test page
@@ -165,9 +165,19 @@ export function deriveEsmGlobal(globalName, names) {
     return { ok: true, text: out };
   };
 }
+// Contracts R17 (Keith 2026-11-29: "Contracts - Chips and Actions Chips"): the current phone app's contract-action eligibility, which is the Front Office's
+// own rules mirrored verbatim (site/m/front_office_actions.js), taken unchanged so 2.0 never carries a second copy of a contract rule. The Preview scan
+// refuses any backtick, and the file has them only in comments: the derived copy turns those into plain quotes and nothing else. The build proves it:
+// the file with comments removed must be identical before and after, so a backtick anywhere in code refuses the build.
+export function deriveCommentQuotes(text) {
+  const out = text.split("`").join("'");
+  if (stripComments(out) !== stripComments(text)) return { ok: false, why: "a backtick is in code, not only in comments" };
+  return { ok: true, text: out };
+}
 export const DERIVED = [{ name: "injury_status.js", out: "injury_status.pure.js", derive: deriveInjuryPure }, { name: "live_scoring.js", out: "live_scoring.pure.js", derive: deriveLivePure },
   { name: "seeding.js", dir: "worker/src", out: "seeding.pure.js", derive: deriveEsmGlobal("UPSSeeding", ["SEED_STEPS", "LADDERS", "playoffLadders", "HAWK_TUAH_STEPS", "playoffField", "legacyStandingsTiebreak", "modernField"]) },
-  { name: "standings_truth.js", dir: "worker/src", out: "standings_truth.pure.js", derive: deriveEsmGlobal("UPSStandingsTruth", ["playoffFlag", "regularSeasonTotals", "divisionOrder", "seedCurrentSeason"]) }];
+  { name: "standings_truth.js", dir: "worker/src", out: "standings_truth.pure.js", derive: deriveEsmGlobal("UPSStandingsTruth", ["playoffFlag", "regularSeasonTotals", "divisionOrder", "seedCurrentSeason"]) },
+  { name: "front_office_actions.js", dir: "site/m", out: "front_office_actions.pure.js", derive: deriveCommentQuotes }];
 // Where a derived copy's source lives: worker/src for the Worker's modules, else the shared folder (tests pass a fixture copy of site/shared).
 export const derivedSrc = (d, sharedDir = SHARED_DIR) => d.dir ? path.join(REPO, d.dir, d.name) : path.join(sharedDir, d.name);
 export const derivedLabel = (d) => (d.dir || "site/shared") + "/" + d.name;
