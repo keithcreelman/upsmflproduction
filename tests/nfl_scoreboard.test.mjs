@@ -63,7 +63,7 @@ test("the route: GET only, refuses bad parameters before asking ESPN, 502 when E
   t.doesNotMatch(block, /UPS_MFL_DB|prepare\(/, "no database");
 });
 
-test("one game's box score: the team comparison and each team's passing, rushing and receiving lines; nothing else from the summary", async () => {
+test("one game's box score: the team comparison and each team's lines for every group UPS scores (offense, defense, kicking, punting, returns); nothing else from the summary", async () => {
   const st = (name, displayValue) => ({ name, displayValue, label: name });
   const SUM = { header: { competitions: [{ status: { type: { state: "post", completed: true, shortDetail: "Final" } }, competitors: [{ homeAway: "home", score: "26", team: { abbreviation: "LAR" } }, { homeAway: "away", score: "13", team: { abbreviation: "GB" } }] }] },
     boxscore: { teams: [{ team: { abbreviation: "GB" }, statistics: [st("totalYards", "244"), st("turnovers", "3"), st("possessionTime", "19:20"), st("interceptions", "2"), st("interceptions", "9")] }, { team: { abbreviation: "LAR" }, statistics: [st("totalYards", "373"), st("turnovers", "1")] }],
@@ -72,7 +72,7 @@ test("one game's box score: the team comparison and each team's passing, rushing
   const g = N.normalizeGame(SUM);
   t.deepEqual(g.teams.map((x) => [x.code, x.home, x.score]), [["GB", false, 13], ["LAR", true, 26]], "away first");
   t.deepEqual(g.teams[0].stats, [{ key: "totalYards", label: "Total yards", value: "244" }, { key: "turnovers", label: "Turnovers", value: "3" }, { key: "possessionTime", label: "Possession", value: "19:20" }], "the comparison rows, in order");
-  t.deepEqual(g.teams[0].groups, [{ group: "passing", labels: ["C/ATT", "YDS"], rows: [{ name: "Jordan Love", mfl: "", stats: ["17/29", "198"] }] }], "passing/rushing/receiving only");
+  t.deepEqual(g.teams[0].groups, [{ group: "passing", labels: ["C/ATT", "YDS"], rows: [{ name: "Jordan Love", mfl: "", stats: ["17/29", "198"] }] }, { group: "defensive", labels: ["TOT"], rows: [{ name: "X", mfl: "", stats: ["9"] }] }], "every group UPS scores, defense included (Keith 11-29)");
   t.equal(g.completed, true);
   t.doesNotMatch(JSON.stringify(g), /sportsbook|href|news|odds/i);
   t.deepEqual(N.gameParams(new URLSearchParams({ event: "401873079", season: "2026" })), { ok: true, event: "401873079", season: "2026" });
