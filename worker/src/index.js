@@ -19816,30 +19816,19 @@ export default {
           return { player, lines, subtotal, found: lines.length > 0 || subtotal != null };
         };
         try {
-          // REQUIRED — MFL started 403ing `detailed?` without a Referer,
-          // which made this route return 502 with an empty `lines` array
-          // and killed GameDay's on-click scoring breakdown in production.
-          // Isolated by experiment on 2026-08-04: same URL, same worker UA
-          // → 403 with no Referer, 200 with one. The UA is NOT the gate.
-          const detailedInit = (origin) => ({
+          const r = await fetch(upstream, {
             cf: { cacheTtl: 60, cacheEverything: true },
-            redirect: "manual",
             headers: {
               "User-Agent": "upsmflproduction-worker",
               "Accept": "text/html",
-              "Referer": `${origin}/${encodeURIComponent(yr)}/home/${encodeURIComponent(lid)}`,
+              // REQUIRED — MFL started 403ing `detailed?` without a Referer,
+              // which made this route return 502 with an empty `lines` array
+              // and killed GameDay's on-click scoring breakdown in production.
+              // Isolated by experiment on 2026-08-04: same URL, same worker UA
+              // → 403 with no Referer, 200 with one. The UA is NOT the gate.
+              "Referer": `${host}/${encodeURIComponent(yr)}/home/${encodeURIComponent(lid)}`,
             },
           });
-          let r = await fetch(upstream, detailedInit(host));
-          // A league other than 74598 is asked at api.*, which answers 302 to the league's own shard (wwwNN). MFL 403s
-          // the report when the Referer names another host (verified 2026-11-28, league 25625: api.* Referer -> 403,
-          // www48 Referer -> 200), so the one hop is followed here with the Referer naming the shard. 74598 goes
-          // straight to www48 and never takes this path.
-          if (r.status >= 300 && r.status < 400) {
-            let nx = null;
-            try { nx = new URL(r.headers.get("location") || "", upstream); } catch (_) { nx = null; }
-            if (nx && nx.protocol === "https:" && /^www\d+\.myfantasyleague\.com$/i.test(nx.hostname)) r = await fetch(nx.toString(), detailedInit(nx.origin));
-          }
           const html = await r.text();
           // MFL signals "this season needs auth" with a 200 whose body is a
           // warning banner. Left unhandled it parses to an empty `lines` array
