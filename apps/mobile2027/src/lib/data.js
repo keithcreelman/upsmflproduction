@@ -3,7 +3,7 @@
    Read-only by construction:
    - every request is a plain GET with credentials omitted and no custom headers;
    - the address must be the UPS worker, one of the allowed paths (RULES), and only the query names listed below;
-   - an MFL export may only be of a TYPE on the allowlist (no transactions, trade bait or other owner text);
+   - an MFL export may only be of a TYPE on the allowlist (no transactions, trade bait or other owner text; the Test target may read transactions, Keith 2026-11-28);
    - a session id, API key or cookie can never be sent: no such query name is allowed and nothing here reads one.
    Anything else is refused before the network is touched, and the refusal is recorded in the request log shown
    on the About screen. */
@@ -45,7 +45,9 @@
   // projections export; for every other build the rule above stands (R7, Keith 2026-11-23, decision 5: the stored, kickoff-frozen read only).
   // Every export type the page may read, plus MFL's projections. Derived from RULES (Keith 2026-11-28, League › Schedule: a hand-kept copy of this
   // list had fallen behind and refused the league schedule in this mode).
-  var MFL_PROJ_TYPES = RULES.filter(function (r) { return r.path === "/api/mfl-export"; })[0].types.concat(["projectedScores"]);
+  // Transactions (Keith 2026-11-28: "Owner comments are perfectly fine"): the Test target may also read MFL's transactions export, trade comments
+  // included. The Preview build's rule above is unchanged (its release keeps no owner text).
+  var MFL_PROJ_TYPES = RULES.filter(function (r) { return r.path === "/api/mfl-export"; })[0].types.concat(["projectedScores", "transactions"]);
   function rulesFor(cfg) {
     if (!cfg || cfg.projections !== "mfl") return RULES;
     return RULES.map(function (r) { return r.types ? { path: r.path, query: r.query, types: MFL_PROJ_TYPES } : r; });
@@ -113,6 +115,7 @@
       byes: base + "/api/mfl-export?" + q({ TYPE: "nflByeWeeks", L: L, YEAR: Y, JSON: 1 }),
       standings: base + "/api/standings?" + q({ year: Y }),
       fantasySchedule: base + "/api/mfl-export?" + q({ TYPE: "schedule", L: L, YEAR: Y, JSON: 1 }),
+      transactions: base + "/api/mfl-export?" + q({ TYPE: "transactions", L: L, YEAR: Y, JSON: 1 }),
       fullSchedule: base + "/api/mfl-export?" + q({ TYPE: "nflSchedule", L: L, YEAR: Y, JSON: 1, W: "ALL" }),
       box: function (id) { return base + "/api/player-weekly-box?" + q({ season: Y, mfl_id: id, L: L }); },
       // ids: a comma-separated list, already unique, ascending and at most PROJECTION_IDS long (projections() makes it)
@@ -476,6 +479,16 @@
       }, force);
     }
 
+    // Transactions (Test target, Keith 2026-11-28): the season's MFL transactions, as sent (lib/transactions.js reads them). Kept two minutes.
+    function loadTransactions(force) {
+      return cached("tx", 2 * 60 * 1000, function () {
+        return settle(get(urls.transactions, "transactions")).then(function (r) {
+          if (r.state !== "ok") return r;
+          if (!r.data || !r.data.transactions) return { state: "error", data: null, error: "Unexpected answer" };
+          return { state: "ok", data: r.data, at: Date.now() };
+        });
+      }, force);
+    }
     function loadSchedule(week, parse, force) {
       return cached("sched:" + week, 2 * 60 * 1000, function () {
         return settle(get(urls.schedule(week), "NFL schedule, week " + week)).then(function (r) {
@@ -514,7 +527,7 @@
       return by;
     }
 
-    return { urls: urls, log: log, get: get, loadCore: loadCore, loadPenalty: loadPenalty, loadNextSeason: loadNextSeason, loadPlayers: loadPlayers, loadCalendar: loadCalendar, loadSchedule: loadSchedule, loadStatus: loadStatus, loadMatchups: loadMatchups, loadScores: loadScores, loadWeekly: loadWeekly, loadStandings: loadStandings, loadFantasySchedule: loadFantasySchedule, loadWeeklyBox: loadWeeklyBox, projections: projections, positionSeasonStats: positionSeasonStats, clearErrors: clearErrors, summary: summary };
+    return { urls: urls, log: log, get: get, loadCore: loadCore, loadPenalty: loadPenalty, loadNextSeason: loadNextSeason, loadPlayers: loadPlayers, loadCalendar: loadCalendar, loadSchedule: loadSchedule, loadStatus: loadStatus, loadMatchups: loadMatchups, loadScores: loadScores, loadWeekly: loadWeekly, loadStandings: loadStandings, loadFantasySchedule: loadFantasySchedule, loadTransactions: loadTransactions, loadWeeklyBox: loadWeeklyBox, projections: projections, positionSeasonStats: positionSeasonStats, clearErrors: clearErrors, summary: summary };
   }
 
   return { RULES: RULES, rulesFor: rulesFor, check: check, createLoader: createLoader, PROJECTION_IDS: PROJECTION_IDS, POSITION_GROUPS: POSITION_GROUPS, normIds: normIds };

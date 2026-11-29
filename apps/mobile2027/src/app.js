@@ -68,6 +68,8 @@
   S.sc = S.scoresUi ? U.scores.fresh() : null;
   S.scheduleUi = S.scoresUi && U.schedule ? U.schedule : null;   // League › Schedule (Keith 2026-11-28), Test target only
   S.sk = S.scheduleUi ? U.schedule.fresh() : null;
+  S.txUi = S.scoresUi && U.transactions ? U.transactions : null;   // League › Transactions (Keith 2026-11-28), Test target only
+  S.tx = S.txUi ? U.transactions.fresh() : null;
   S.lgSub = "scores";
 
   // ---- display choices ----
@@ -973,7 +975,14 @@
   // ---- Scores R15: one live-scoring read per week, refreshed while Home or League › Scores is on screen: every 30 s while a game is live (the
   // current phone app's SB_POLL_MS), every 5 min while a starter is yet to play, never once the week is final or the screen is left. ----
   var scTimer = null;
-  function scVisible() { return !!S.sc && (S.tab === "home" || (S.tab === "league" && S.lgSub !== "standings" && S.lgSub !== "schedule")) && !S.sample.on && !(document && document.hidden); }
+  function scVisible() { return !!S.sc && (S.tab === "home" || (S.tab === "league" && S.lgSub !== "standings" && S.lgSub !== "schedule" && S.lgSub !== "transactions")) && !S.sample.on && !(document && document.hidden); }
+  // League › Transactions: MFL's transactions for the season (kept two minutes), and the player list so a dropped or free-agent player has his name
+  function ensureTx(force) {
+    if (!S.tx || S.sample.on || !S.model) return;
+    var L = S.lgd;
+    if (!L.tx || force) intelRead(L, "tx", function (f) { return loader.loadTransactions(f); }, !!force, function () { render(true); });
+    ensurePlayers(false, true);
+  }
   // League › Schedule: the league schedule read Standings shares (kept six hours); a failed read is asked again only on Try again
   function ensureSchedule(force) {
     if (!S.sk || S.sample.on || !S.model) return;
@@ -1303,8 +1312,11 @@
       if (S.tab === "team" && S.sub === "trades") loadTrades(false);
       if (S.tab === "market") loadMarket(false);
     }
-    else if (act === "nav") { S.tab = v; S.profile = null; S.sheet = null; render(); ensureIntel(); ensureLeague(); ensureHome(); if (v === "league" && S.lgSub === "schedule") ensureSchedule(false); if (v === "team" && S.tr && S.sub === "trades") loadTrades(false); if (v === "market" && S.mk) loadMarket(false); if ((v === "home" || v === "league") && S.sc) scLoad(false); }
-    else if (act === "lgtab") { if (S.sc && (v === "scores" || v === "standings" || (v === "schedule" && S.sk))) { S.lgSub = v; render(); if (v === "standings") ensureLeague(); else if (v === "schedule") ensureSchedule(false); else scLoad(false); } }
+    else if (act === "nav") { S.tab = v; S.profile = null; S.sheet = null; render(); ensureIntel(); ensureLeague(); ensureHome(); if (v === "league" && S.lgSub === "schedule") ensureSchedule(false); if (v === "league" && S.lgSub === "transactions") ensureTx(false); if (v === "team" && S.tr && S.sub === "trades") loadTrades(false); if (v === "market" && S.mk) loadMarket(false); if ((v === "home" || v === "league") && S.sc) scLoad(false); }
+    else if (act === "lgtab") { if (S.sc && (v === "scores" || v === "standings" || (v === "schedule" && S.sk) || (v === "transactions" && S.tx))) { S.lgSub = v; render(); if (v === "standings") ensureLeague(); else if (v === "schedule") ensureSchedule(false); else if (v === "transactions") ensureTx(false); else scLoad(false); } }
+    else if (act === "txf" && S.tx) { S.tx.f = v || "all"; S.tx.more = false; render(true); }
+    else if (act === "txmore" && S.tx) { S.tx.more = true; render(true); }
+    else if (act === "txretry") ensureTx(true);
     else if (act === "skview" && S.sk) { if (v === "team" || v === "week") { S.sk.view = v; render(true); } }
     else if (act === "skweeks" && S.sk) { S.sheet = "skweeks"; render(); }
     else if (act === "skweek" && S.sk) { var kw = parseInt(v, 10); if (kw >= 1 && kw <= 17) { S.sk.wk = kw === (S.model && S.model.week) ? null : kw; S.sheet = null; render(); } }
@@ -1392,7 +1404,7 @@
     } else return;
     if (done) setTimeout(trDraftChanged, 250);
   }
-  appEl.addEventListener("change", function (ev) { var el = ev.target; if (el && S.sc && el.getAttribute && el.getAttribute("data-act") === "scteam") { S.sc.fid = String(el.value || ""); S.sc.mu = ""; render(true); return; } if (el && S.sk && el.getAttribute && el.getAttribute("data-act") === "skteam") { S.sk.fid = String(el.value || ""); render(true); return; } if (el && S.mk && mkChanged(el)) return; if (el && S.tr && el.classList && el.classList.contains("trcapin")) trCapTyped(el, true); });
+  appEl.addEventListener("change", function (ev) { var el = ev.target; if (el && S.sc && el.getAttribute && el.getAttribute("data-act") === "scteam") { S.sc.fid = String(el.value || ""); S.sc.mu = ""; render(true); return; } if (el && S.sk && el.getAttribute && el.getAttribute("data-act") === "skteam") { S.sk.fid = String(el.value || ""); render(true); return; } if (el && S.tx && el.getAttribute && el.getAttribute("data-act") === "txteam") { S.tx.fid = String(el.value || ""); S.tx.more = false; render(true); return; } if (el && S.mk && mkChanged(el)) return; if (el && S.tr && el.classList && el.classList.contains("trcapin")) trCapTyped(el, true); });
   appEl.addEventListener("input", function (ev) {
     var el = ev.target;
     if (el && S.tr && el.id === "trnote") { S.tr.d.note = String(el.value || "").slice(0, 2000); return; }                       // Trades v1: the offer's note (no redraw while typing)
