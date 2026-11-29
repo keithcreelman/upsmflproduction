@@ -1028,8 +1028,15 @@
     var w = U.scores.week(S); if (!S.sc || !w || S.sample.on) return;
     loader.loadNflBoard(w, force).then(function (r) { S.sc.espn = r.state === "ok" ? { state: "ok", data: r.data, week: w, at: r.at } : { state: "error", week: w, why: r.error || "" }; if (S.sheet === "scnfl") render(true); });
   }
+  function scRules(force) {
+    if (!S.sc || S.sample.on) return;
+    if (!S.sc.rules || S.sc.rules.state !== "ok") S.sc.rules = { state: "loading" };
+    loader.loadScoringRules(force).then(function (r) { S.sc.rules = r.state === "ok" ? { state: "ok", data: r.data } : { state: "error", why: r.error || "" }; if (S.sheet === "scrules") render(true); });
+  }
   function scGame(force) {
     var ev = S.sc && S.sc.game; if (!ev || S.sample.on) return;
+    // every player's UPS points for the week (MFL playerScores, free agents included), beside live scoring; refreshed with the game while it is played
+    var sw = U.scores.week(S); if (sw) intelRead(S.intel.scores, sw, function (f) { return loader.loadScores(sw, f); }, !!force, function () { if (S.sheet === "scgame") render(true); });
     if (!S.sc.gameRec || S.sc.gameRec.ev !== ev) S.sc.gameRec = { state: "loading", ev: ev };
     loader.loadNflGame(ev, force).then(function (r) { if (S.sc.game !== ev) return; S.sc.gameRec = r.state === "ok" ? { state: "ok", ev: ev, data: r.data } : { state: "error", ev: ev, why: r.error || "" }; if (S.sheet === "scgame") render(true); });
   }
@@ -1044,6 +1051,8 @@
     else if (act === "scnflclose") { S.sheet = null; render(); }
     else if (act === "scgame" && v) { c.game = v; S.sheet = "scgame"; render(); scGame(false); }   // one game's box score (Keith 2026-11-28)
     else if (act === "scgameretry") scGame(true);
+    else if (act === "scrules") { S.sheet = "scrules"; render(); scRules(false); }   // Scoring settings (Keith 2026-11-28)
+    else if (act === "scrulesretry") scRules(true);
     else if (act === "scweek") { var sw = parseInt(v, 10), scw = S.model && S.model.week; if (sw >= 1 && scw && sw <= scw) { c.wk = sw === scw ? null : sw; c.mu = ""; c.bd = null; S.sheet = null; render(); scLoad(false); } }
     else if (act === "scpick") { c.mu = v || ""; S.sheet = null; render(); }
     else if (act === "scallclose") { S.sheet = null; render(); }

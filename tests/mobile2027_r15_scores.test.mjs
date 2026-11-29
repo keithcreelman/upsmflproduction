@@ -42,7 +42,7 @@ const FA = [
 const HOT = [{ id: "90001", percent: 27.4 }, { id: "0517", percent: 26.3 }, { id: "90002", percent: 14.6 }, { id: "90003", percent: 3.1 }];
 
 function boot(opts = {}) {
-  const W = { espn: opts.espn || null, espnReads: [], game: opts.game || null, gameReads: [], league: opts.league || null, future: !!opts.future, nextWeekly: opts.nextWeekly || null, pastWeekly: opts.pastWeekly || null, detail: [], detailFail: !!opts.detailFail, live: opts.live || LIVE(), liveReads: [], timers: [], size: opts.rosterSize || 30, mode: opts.mode || "bbid", rounds: (opts.rounds || []).map((r) => ({ round: r.round, picks: r.picks.map((p) => ({ ...p })) })), posts: [], roster: team(ME).players.map((p) => p.id),
+  const W = { espn: opts.espn || null, espnReads: [], rules: opts.rules || null, rulesReads: [], game: opts.game || null, gameReads: [], league: opts.league || null, future: !!opts.future, nextWeekly: opts.nextWeekly || null, pastWeekly: opts.pastWeekly || null, detail: [], detailFail: !!opts.detailFail, live: opts.live || LIVE(), liveReads: [], timers: [], size: opts.rosterSize || 30, mode: opts.mode || "bbid", rounds: (opts.rounds || []).map((r) => ({ round: r.round, picks: r.picks.map((p) => ({ ...p })) })), posts: [], roster: team(ME).players.map((p) => p.id),
     loseReply: 0, dropWrite: 0, sneak: null, refuse: null };
   const calls = [];
   const answer = (status, body) => ({ ok: status < 400, status, text: async () => JSON.stringify(body), headers: { get: () => "" } });
@@ -84,6 +84,7 @@ function boot(opts = {}) {
     if (p === "/api/mfl-export" && T === "projectedScores") return answer(200, { projectedScores: { week: u.searchParams.get("W"), playerScore: [{ id: "90001", score: "13.6" }, { id: "90002", score: "9" }, { id: "90003", score: "" }, { id: "15698", score: "18" }, { id: "16080", score: "16" }, { id: "17051", score: "10" }, { id: "13635", score: "9" }] } });
     if (p === "/api/mfl-export" && T === "rosters") return answer(200, { rosters: { franchise: { id: ME, player: W.roster.map((id) => ({ id })) } } });
     if (p === "/roster-workbench") return answer(200, FX.roster_workbench);
+    if (p === "/api/scoring-rules") { W.rulesReads.push(u.searchParams.get("L") + "|" + u.searchParams.get("YEAR")); return W.rules ? answer(200, W.rules) : answer(404, { ok: false }); }
     if (p === "/api/nfl-game") { W.gameReads.push(u.searchParams.get("event")); return W.game ? answer(200, W.game) : answer(404, { ok: false }); }
     if (p === "/api/nfl-scoreboard") { W.espnReads.push(u.searchParams.get("season") + "|" + u.searchParams.get("week")); return W.espn ? answer(200, W.espn) : answer(404, { ok: false }); }
     if (p === "/api/current-lineup-week") return answer(200, W.future ? { ...FX.current_lineup_week, future_lineups: true } : FX.current_lineup_week);
@@ -302,7 +303,7 @@ test("Scores week picker (Keith 2026-11-28): current week, played weeks folded; 
 
 test("NFL scores (Keith 2026-11-28, from ESPN's sheet): the week's NFL games, live first, then to come, then final; the clock, the winner, your starters per game; records from finals", async () => {
   const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "league" }); await tick(60);
-  t.match(a.html(), /<button class="btn blk scnflb" data-act="scnfl">NFL scores<\/button>/);
+  t.match(a.html(), /<button class="btn" data-act="scnfl">NFL scores<\/button>/);
   await a.click({ "data-act": "scnfl" }); await tick(40);
   const sh = a.html().split('aria-label="NFL scores"')[1] || "", tx = text(sh);
   t.match(tx, /NFL scores · Week \d+ Close Live Bills 14 Chiefs 10 Live · 20 min left Still to play Steelers Browns 1 starter of yours Final Seahawks 20 49ers 27 Final 2 starters of yours/, "live, then to come, then final; away team first; your starters per game (Judkins CLE; Purdy SF and Shaheed SEA)");
@@ -344,7 +345,7 @@ test("Game stats (Keith 2026-11-28: \"Can u add stats to the nfl scores\"): the 
   const wk = Number(FX.current_lineup_week.week), tm = (code, name, home, score) => ({ code, name, home, score, record: "", logo: "", possession: false });
   const espn = { ok: true, source: "espn", season: 2026, week: wk, games: [{ id: "401873090", kickoff: 1795700000, state: "in", completed: false, detail: "4:12 - 3rd", period: 3, clock: "4:12", network: "FOX", teams: [tm("SF", "49ers", false, 17), tm("SEA", "Seahawks", true, 10)], situation: null, odds: null, leaders: [] }] };
   const game = { ok: true, source: "espn", event: "401873090", state: "in", completed: false, detail: "4:12 - 3rd", teams: [
-    { code: "SF", home: false, score: 17, stats: [{ key: "totalYards", label: "Total yards", value: "301" }, { key: "turnovers", label: "Turnovers", value: "0" }], groups: [{ group: "passing", labels: ["C/ATT", "YDS", "AVG", "TD", "INT", "SACKS", "QBR", "RTG"], rows: [{ name: "B. Purdy", mfl: "15698", stats: ["18/24", "231", "9.6", "2", "0", "1-6", "80.1", "130.2"] }, { name: "Backup Guy", mfl: "", stats: ["1/1", "4", "4.0", "0", "0", "0-0", "--", "83.3"] }] }] },
+    { code: "SF", home: false, score: 17, stats: [{ key: "totalYards", label: "Total yards", value: "301" }, { key: "turnovers", label: "Turnovers", value: "0" }], groups: [{ group: "passing", labels: ["C/ATT", "YDS", "AVG", "TD", "INT", "SACKS", "QBR", "RTG"], rows: [{ name: "B. Purdy", mfl: "15698", stats: ["18/24", "231", "9.6", "2", "0", "1-6", "80.1", "130.2"] }, { name: "Backup Guy", mfl: "", stats: ["1/1", "4", "4.0", "0", "0", "0-0", "--", "83.3"] }, { name: "Free Agent", mfl: "90001", stats: ["0/1", "0", "0.0", "0", "0", "0-0", "--", "39.6"] }] }] },
     { code: "SEA", home: true, score: 10, stats: [{ key: "totalYards", label: "Total yards", value: "198" }, { key: "turnovers", label: "Turnovers", value: "2" }], groups: [{ group: "receiving", labels: ["REC", "YDS", "AVG", "TD", "LONG", "TGTS"], rows: [{ name: "R. Shaheed", mfl: "16080", stats: ["3", "40", "13.3", "0", "22", "5"] }] }] }] };
   const a = await boot2({ espn, game }); await a.click({ "data-act": "nav", "data-v": "league" }); await tick(60);
   await a.click({ "data-act": "scnfl" }); await tick(40);
@@ -353,14 +354,39 @@ test("Game stats (Keith 2026-11-28: \"Can u add stats to the nfl scores\"): the 
   t.deepEqual(a.W.gameReads, ["401873090"], "one read for that game");
   t.match(tx, /SF 17 @ SEA 10 Close ‹ NFL scores 4:12 - 3rd Team stats SF SEA Total yards 301 198 Turnovers 0 2/, "the comparison, away team first");
   t.match(tx, /Your players in this game B\. Purdy QB · SF \d+\.\d pts R\. Shaheed WR · SEA \d+\.\d pts/, "the viewed team's players in it, with MFL fantasy points");
-  t.match(tx, /49ers 17 Passing C\/ATT YDS TD INT Pts B\. Purdy \S+ 18\/24 231 2 0 20\.5 Backup Guy 1\/1 4 0 0 —/, "passing: four columns plus UPS points (MFL live scoring), the UPS team that has him; no MFL match: a dash");
+  t.match(tx, /49ers 17 Passing C\/ATT YDS TD INT Pts B\. Purdy \S+ 18\/24 231 2 0 20\.5 Backup Guy 1\/1 4 0 0 — Free Agent 0\/1 0 0 0 11\.3/, "passing: four columns plus UPS points (MFL live scoring), the UPS team that has him; no MFL match: a dash; a free agent: MFL's playerScores (Keith 11-28 \"every player\")");
   t.match(tx, /Seahawks 10 Receiving REC YDS TD TGTS Pts R\. Shaheed \S+ 3 40 0 5 8\.0/);
   t.match(sh, /data-act="card" data-pid="15698" data-x="1">B\. Purdy<\/button>/, "a rostered player's name opens the shared profile");
   t.doesNotMatch(tx, /QBR|RTG|AVG/, "no columns that would scroll sideways");
-  t.match(tx, /Stats: ESPN\. Pts: UPS fantasy points from MFL \(rostered players; a free agent shows —\)\./);
+  t.match(tx, /Stats: ESPN\. Pts: UPS points from MFL’s scoring \(— = no MFL score yet\)\. The team after a name is the UPS team that has him\. How UPS scores/);
   await a.click({ "data-act": "scnfl" }); await tick(20);
   t.match(a.html(), /aria-label="NFL scores"/, "back to NFL scores");
   t.equal(a.W.posts.length, 0);
+});
+
+test("Scoring settings (Keith 2026-11-28: \"a scoring settings page accessible from the scores page\"): MFL's own rules, those that differ by position first, then every position by category", async () => {
+  const P = (code, label, positions, range, points) => ({ positions: positions.split("|"), code, label, detail: "", range, points, raw: {} });
+  const ANY = { lo: -50, hi: 999, text: "any" }, R = (lo, hi, text) => ({ lo, hi, text });
+  const rules = { ok: true, source: "mfl", league: "25625", year: "2026", described: true, rules: [
+    P("PS", "Length of Passing TD", "QB|RB|WR|TE|DT|CB", R(0, 49, "0–49"), { kind: "flat", value: 6 }), P("PS", "Length of Passing TD", "QB|RB|WR|TE|DT|CB", R(50, 110, "50–110"), { kind: "flat", value: 7 }),
+    P("PY", "Passing Yards", "QB|RB|WR|TE|DT|CB", ANY, { kind: "per", value: 0.1, per: 2.5 }), P("PY", "Passing Yards", "QB|RB|WR|TE|DT|CB", R(300, 374, "300–374"), { kind: "flat", value: 1 }), P("PY", "Passing Yards", "QB|RB|WR|TE|DT|CB", R(425, 999, "425+"), { kind: "flat", value: 3 }),
+    P("IN", "Pass Interceptions Thrown", "QB|RB|WR|TE|DT|CB", R(0, 10, "0–10"), { kind: "each", value: -2 }), P("SK", "Sacked a QB", "QB|RB|WR|TE|DT|CB", R(0, 25, "0–25"), { kind: "each", value: 3 }),
+    P("CC", "Receptions", "RB", R(0, 99, "0–99"), { kind: "each", value: 0.8 }), P("CC", "Receptions", "TE", R(0, 99, "0–99"), { kind: "each", value: 1.5 }), P("CC", "Receptions", "QB|WR|DT|CB", R(0, 99, "0–99"), { kind: "each", value: 1 }),
+    P("TK", "Tackles", "DT", R(0, 99, "0–99"), { kind: "each", value: 1.5 }), P("TK", "Tackles", "CB", R(0, 99, "0–99"), { kind: "each", value: 1.3 })] };
+  const a = await boot2({ rules }); await a.click({ "data-act": "nav", "data-v": "league" }); await tick(60);
+  t.match(a.html(), /<div class="scbtns"><button class="btn" data-act="scnfl">NFL scores<\/button><button class="btn" data-act="scrules">Scoring settings<\/button><\/div>/, "beside NFL scores on Scores");
+  t.equal(a.W.rulesReads.length, 0, "not read until opened");
+  await a.click({ "data-act": "scrules" }); await tick(40);
+  const sh = a.html().split('aria-label="Scoring settings"')[1] || "", tx = text(sh);
+  t.equal(a.W.rulesReads.length, 1, "one read"); t.match(a.W.rulesReads[0], /^\d+\|\d{4}$/, "this league and season");
+  t.match(tx, /Differs by position Receptions RB ×0\.8 TE ×1\.5 Everyone else ×1 Tackles DT ×1\.5 CB ×1\.3 Every/, "per position; the widest group is 'Everyone else' only when it covers everyone");
+  t.match(tx, /Every position Passing Length of Passing TD 0–49: \+6 · 50\+: \+7 Passing Yards 0\.1 per 2\.5 · 300–374: \+1 · 425\+: \+3 Pass Interceptions Thrown ×-2 Defense Sacked a QB ×3/, "MFL's order, by category; tiers read as ranges");
+  t.match(tx, /From MFL’s settings for this league\./);
+  await a.click({ "data-act": "scnflclose" }); await a.click({ "data-act": "scrules" }); await tick(20);
+  t.equal(a.W.rulesReads.length, 1, "kept: reopening asks nothing");
+  t.equal(a.W.posts.length, 0);
+  const b = await boot2(); await b.click({ "data-act": "nav", "data-v": "league" }); await tick(60); await b.click({ "data-act": "scrules" }); await tick(40);
+  t.match(text(b.html()), /The scoring settings couldn’t be read\. Try again/, "a Worker without the route: said, never guessed");
 });
 
 test("Bench folds away, All-Play by live and by projection, and the team picker", async () => {

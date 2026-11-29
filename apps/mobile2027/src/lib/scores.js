@@ -319,8 +319,13 @@
     if (!root) return out;
     function take(fr) { arr(fr).forEach(function (f) { var pl = f && f.players ? f.players.player : f && f.player; arr(pl).forEach(function (p) { var n = parseFloat(p && p.score); if (p && p.id != null && isFinite(n)) out[String(p.id)] = n; }); }); }
     take(root.franchise); arr(root.matchup).forEach(function (m) { take(m && m.franchise); });
+    // every other player MFL has scored this week (free agents included; Keith 2026-11-28 "assign the fantasy production to every player"):
+    // MFL's own playerScores for the week, the same UPS scoring. A player MFL has no score for still shows a dash: nothing is computed here.
+    var w = week(S), ps = w && S.intel && S.intel.scores && S.intel.scores[w], sc = ps && ps.state === "ok" && ps.data && ps.data.scores;
+    if (sc) Object.keys(sc).forEach(function (id) { if (out[id] == null && typeof sc[id] === "number") out[id] = sc[id]; });
     return out;
   }
+  function allScored(S) { var w = week(S), ps = w && S.intel && S.intel.scores && S.intel.scores[w]; return !!(ps && ps.state === "ok"); }
   function owner(S, mfl) { var p = mfl && S.model ? S.model.byId[mfl] : null, t = p && S.model.teams.filter(function (x) { return x.id === p.franchiseId; })[0]; return t ? (t.abbrev && !/^\d+$/.test(t.abbrev) ? t.abbrev : t.name) : ""; }
   // ESPN's scoreboard through the Worker (Keith 2026-11-28 "Yes"): TV, odds, quarter and clock, down & distance, logos; MFL's sheet below is the fallback
   function espnSheet(S, h, E, top) {
@@ -391,7 +396,7 @@
       }).join("");
       if (body) out += '<div class="card bandc"><h2 class="band"><span class="in">' + esc(nick(t.code)) + "</span>" + (t.score == null ? "" : '<span class="sctag">' + esc(String(t.score)) + "</span>") + "</h2>" + body + "</div>";
     });
-    return top + h2 + (out || '<div class="ex pad">ESPN has no stats for this game yet.</div>') + '<div class="ex">Stats: ESPN. Pts: UPS fantasy points from MFL (rostered players; a free agent shows —). The team after a name is the UPS team that has him.</div>' + btn("scnflclose", "btn blk", "", "Close") + "</div></div>";
+    return top + h2 + (out || '<div class="ex pad">ESPN has no stats for this game yet.</div>') + '<div class="ex">Stats: ESPN. Pts: UPS points from MFL’s scoring' + (allScored(S) ? " (— = no MFL score yet)" : " (rostered players only right now; MFL hasn’t scored the rest)") + ". The team after a name is the UPS team that has him.</div>" + btn("scrules", "link", "", "How UPS scores") + btn("scnflclose", "btn blk", "", "Close") + "</div></div>";
   }
   function nflSheet(S, h) {
     var r = S.sc.nfl, w = week(S), d = r && r.state === "ok" && r.data && Number(r.data.week) === Number(w) ? r.data : null;
@@ -482,7 +487,7 @@
     var fid = viewFid(S), P = pairs(c, fid), sel = pick(S, P.mine.concat(P.rest));
     if (!sel) return wb + picker(S, fid) + '<div class="ex pad">No games this week.</div>' + allPlay(S, c);
     var A = c.team(sel[0]), B = c.team(sel[1]);
-    return wb + picker(S, fid) + mine(S, c, P, sel) + btn("scnfl", "btn blk scnflb", "", "NFL scores") + '<div class="card scmu">' + header(S, c, A, B) + rows(S, c, h, A, B) + "</div>" + allPlay(S, c) + projCard(S, c);
+    return wb + picker(S, fid) + mine(S, c, P, sel) + '<div class="scbtns">' + btn("scnfl", "btn", "", "NFL scores") + btn("scrules", "btn", "", "Scoring settings") + "</div>" + '<div class="card scmu">' + header(S, c, A, B) + rows(S, c, h, A, B) + "</div>" + allPlay(S, c) + projCard(S, c);
   }
   // MFL nflSchedule -> { week, clubs: { CLUB: { us, them, final, secs } } }, or null when it is not that shape
   function parseNfl(j) {
@@ -565,7 +570,45 @@
     return '<div class="layer"><div class="scrim" data-act="scbdclose"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="' + esc(name) + ' stats" tabindex="-1"><div class="grab"></div><div class="top"><h3>' + esc(name) + " · " + f1(p ? p.live : 0) + "</h3></div>" + out +
       btn("scprof", "btn blk", ' data-pid="' + esc(pid) + '"', "Player profile") + btn("scbdclose", "btn blk", "", "Close") + "</div></div>";
   }
-  function layer(S, h) { return S.sheet === "scbd" && S.sc.bd ? bdSheet(S, h) : S.sheet === "scall" ? allSheet(S, h) : S.sheet === "scweeks" ? weekSheet(S) : S.sheet === "scnfl" ? nflSheet(S, h) : S.sheet === "scgame" ? gameSheet(S, h) : ""; }
+  // Scoring settings (Keith 2026-11-28: "a scoring settings page accessible from the scores page"): MFL's own rules for this league through the
+  // Worker, each event named by MFL. Shown as MFL states them: "×1.5" is MFL's per-unit multiplier, "0.1 per 2.5" its per-step value, and a range
+  // with a flat value is a tier ("300–374: +1"). Rules that differ by position come first. The category headings are display only; no rule lives here.
+  var CAT = [["Passing", "PS PY IN #IT TSY P2 #P PC PA PI2"], ["Rushing", "RS RY R2 #R RA"], ["Receiving", "RC CY C2 CC #C"], ["Kicking", "FG MG EP EM #F"],
+    ["Punting", "ANY PI HBP PU"], ["Returns", "PR UY KO KY MF"], ["Fumbles", "FL FC #FT FR"], ["Defense", "DR FF IR IC PD #BF BLF #BP BLP BLE SK QH SF D2 TK AS TKL"]];
+  function catOf(code) { for (var i = 0; i < CAT.length; i++) if ((" " + CAT[i][1] + " ").indexOf(" " + code + " ") >= 0) return CAT[i][0]; return "Other"; }
+  function ptsText(r) { var p = r.points || {}; if (p.kind === "each") return "×" + p.value; if (p.kind === "per") return p.value + " per " + p.per; if (p.kind === "flat") return (p.value > 0 ? "+" : "") + p.value; return p.text || ""; }
+  // a tier's range as written, except the event's open-ended top tier ("425-999", a 50-110 yard touchdown), read as "425+"
+  function tierText(r, top) { var p = r.points || {}, rg = r.range || {}; if (p.kind !== "flat") return ptsText(r); var t = rg.lo > 0 && rg.hi >= 99 && rg.hi === top ? rg.lo + "+" : rg.text; return t + ": " + ptsText(r); }
+  function rulesSheet(S) {
+    var R = S.sc.rules, top = '<div class="layer"><div class="scrim" data-act="scnflclose"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="Scoring settings" tabindex="-1"><div class="grab"></div><div class="top"><h3>Scoring settings</h3>' + btn("scnflclose", "btn", "", "Close") + "</div>";
+    if (!R || R.state === "loading") return top + '<div class="ex pad">Loading the league’s scoring…</div></div></div>';
+    if (R.state !== "ok") return top + '<div class="card hl"><b>The scoring settings couldn’t be read.</b>' + btn("scrulesretry", "btn blk", "", "Try again") + "</div></div></div>";
+    var rules = R.data.rules, all = {};
+    rules.forEach(function (r) { r.positions.forEach(function (p) { all[p] = true; }); });
+    var every = Object.keys(all), isAll = function (r) { return every.every(function (p) { return r.positions.indexOf(p) >= 0; }); };
+    // one entry per event in MFL's order; for an event that differs by position, one line per position group ("Everyone else" for the widest)
+    var order = [], ev = {};
+    rules.forEach(function (r) { if (!ev[r.code]) { ev[r.code] = { code: r.code, label: r.label, groups: [] }; order.push(ev[r.code]); } var e = ev[r.code], k = r.positions.join("/"), g = e.groups.filter(function (x) { return x.k === k; })[0]; if (!g) { g = { k: k, pos: r.positions, all: isAll(r), rules: [] }; e.groups.push(g); } g.rules.push(r); });
+    function vals(g) { var top = g.rules.reduce(function (m, r) { return r.points && r.points.kind === "flat" && r.range && r.range.hi > m ? r.range.hi : m; }, -Infinity); return g.rules.map(function (r) { return tierText(r, top); }).join(" · "); }
+    var byPos = order.filter(function (e) { return e.groups.length > 1 || !e.groups[0].all; }), out = "";
+    if (byPos.length) out += '<div class="card bandc"><h2 class="band"><span class="in">Differs by position</span></h2>' + byPos.map(function (e) {
+      var widest = e.groups.slice().sort(function (a, b) { return b.pos.length - a.pos.length; })[0], covered = {};
+      e.groups.forEach(function (g) { g.pos.forEach(function (p) { covered[p] = true; }); });
+      var full = every.every(function (p) { return covered[p]; });
+      var other = full && e.groups.length > 1 ? widest : null;   // "Everyone else" only when the groups cover every position; it goes last
+      return '<div class="lps">' + esc(e.label) + "</div>" + e.groups.filter(function (g) { return g !== other; }).concat(other ? [other] : []).map(function (g) {
+        return '<div class="txl"><span class="in">' + esc(g === other ? "Everyone else" : g.pos.join(", ")) + '</span><b class="srv">' + esc(vals(g)) + "</b></div>";
+      }).join("");
+    }).join("") + "</div>";
+    var cats = {}, corder = [];
+    order.filter(function (e) { return byPos.indexOf(e) < 0; }).forEach(function (e) { var c = catOf(e.code); if (!cats[c]) { cats[c] = []; corder.push(c); } cats[c].push(e); });
+    corder.sort(function (a, b) { var A = CAT.map(function (x) { return x[0]; }); return (A.indexOf(a) < 0 ? 99 : A.indexOf(a)) - (A.indexOf(b) < 0 ? 99 : A.indexOf(b)); });
+    if (corder.length) out += '<div class="card bandc"><h2 class="band"><span class="in">Every position</span></h2>' + corder.map(function (c) {
+      return '<div class="lps">' + esc(c) + "</div>" + cats[c].map(function (e) { return '<div class="txl"><span class="in">' + esc(e.label) + '</span><b class="srv">' + esc(vals(e.groups[0])) + "</b></div>"; }).join("");
+    }).join("") + "</div>";
+    return top + out + '<div class="ex">From MFL’s settings for this league' + (R.data.described ? "" : " (MFL’s names for the stats couldn’t be read, so its codes are shown)") + ". ×N = points per unit; a range is a bonus tier or a touchdown’s length.</div>" + btn("scnflclose", "btn blk", "", "Close") + "</div></div>";
+  }
+  function layer(S, h) { return S.sheet === "scbd" && S.sc.bd ? bdSheet(S, h) : S.sheet === "scall" ? allSheet(S, h) : S.sheet === "scweeks" ? weekSheet(S) : S.sheet === "scnfl" ? nflSheet(S, h) : S.sheet === "scgame" ? gameSheet(S, h) : S.sheet === "scrules" ? rulesSheet(S) : ""; }
   function asOf(S) {
     var r = S.sc.live, w = week(S);
     var t = r.state === "ok" && r.at ? new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }).format(new Date(r.at)) + " ET" : "";
@@ -574,5 +617,5 @@
   }
   function screen(S, h) { return h.scroller(h.header("League", asOf(S)), body(S, h)); }
 
-  return { week: week, pastWeek: pastWeek, nflRecords: records, parseNfl: parseNfl, parseStand: parseStand, pairs: pairs, nflLine: nflLine, statLines: statLines, layer: layer, fresh: fresh, home: home, card: card, screen: screen, body: body, viewFid: viewFid, opponents: opponents, ctx: ctx, blocks: blocks, tally: tally, divName: divName, anyLive: anyLive, anyYet: anyYet, stateLine: stateLine, short: short };
+  return { week: week, pastWeek: pastWeek, ptsMap: ptsMap, ptsText: ptsText, tierText: tierText, nflRecords: records, parseNfl: parseNfl, parseStand: parseStand, pairs: pairs, nflLine: nflLine, statLines: statLines, layer: layer, fresh: fresh, home: home, card: card, screen: screen, body: body, viewFid: viewFid, opponents: opponents, ctx: ctx, blocks: blocks, tally: tally, divName: divName, anyLive: anyLive, anyYet: anyYet, stateLine: stateLine, short: short };
 });
