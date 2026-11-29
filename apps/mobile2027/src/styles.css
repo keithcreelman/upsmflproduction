@@ -953,3 +953,26 @@ button.btnrow{cursor:pointer}
 /* a card inside a sheet keeps its full height (the sheet scrolls); a clipped card hid Game stats rows (found 11-28) */
 .sheet > .card{flex:none}
 .nflpts{color:var(--ac)}.lgt th.nflptc,.lgt td.nflptc{border-left:1px solid var(--bd);padding-left:8px}
+
+/* player news and depth charts (Keith 2026-11-29, "Player card + Market") */
+.rsl{display:flex;flex-direction:column}
+.rsn{display:flex;flex-direction:column;gap:3px;padding:10px 0;border-bottom:1px solid var(--bd)}
+.rsn:last-child{border-bottom:0}
+.rsh{font-weight:700;color:var(--tx);text-decoration:none;line-height:1.3}
+a.rsh:after{content:" ↗";color:var(--mu);font-weight:400}
+.rsp{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.rstg{display:inline-block;margin-left:4px;padding:0 5px;border-radius:6px;font-size:11px;line-height:16px;background:var(--s2);color:var(--mu)}
+.rstg.me{background:var(--ac);color:var(--on)}
+.rstg.fa{border:1px solid var(--bd)}
+.rsdt{padding:8px 0;border-bottom:1px solid var(--bd);display:grid;grid-template-columns:auto 1fr;gap:2px 8px;align-items:baseline}
+.rsdt:last-child{border-bottom:0}
+.rsdt .link{justify-self:end}
+.rsdt .rsdl{grid-column:1/-1}
+.rsdc{font-size:15px}
+.rsdl{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;padding:4px 0}
+.rsdl>.mu.sm{min-width:62px}
+.rsds{min-width:44px;font-weight:700;font-size:12px;color:var(--mu)}
+.rsdp{white-space:nowrap}
+.rsinj{color:var(--cr);font-weight:700;font-size:11px}
+.rsrow{padding-left:0}
+.rsmfl{margin-top:12px;text-align:center;text-decoration:none}

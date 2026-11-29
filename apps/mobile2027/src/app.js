@@ -70,6 +70,9 @@
   S.sk = S.scheduleUi ? U.schedule.fresh() : null;
   S.txUi = S.scoresUi && U.transactions ? U.transactions : null;   // League › Transactions (Keith 2026-11-28), Test target only
   S.tx = S.txUi ? U.transactions.fresh() : null;
+  S.rsUi = S.scoresUi && U.research ? U.research : null;   // player news and depth charts (Keith 2026-11-29 "Player card + Market"), Test target only
+  S.rs = S.rsUi ? U.research.fresh() : null;
+  S.mflPlayerUrl = function (pid) { return "https://www48.myfantasyleague.com/" + encodeURIComponent(String(cfg.season)) + "/player?L=" + encodeURIComponent(String(cfg.leagueId)) + "&P=" + encodeURIComponent(String(pid)); };
   S.lgSub = "scores";
 
   // ---- display choices ----
@@ -1028,6 +1031,31 @@
     var w = U.scores.week(S); if (!S.sc || !w || S.sample.on) return;
     loader.loadNflBoard(w, force).then(function (r) { S.sc.espn = r.state === "ok" ? { state: "ok", data: r.data, week: w, at: r.at } : { state: "error", week: w, why: r.error || "" }; if (S.sheet === "scnfl") render(true); });
   }
+  // ESPN news and depth charts (Keith 2026-11-29): each read once per freshness window; the screen redraws when it lands
+  function rsRead(kind, key, ask, force) {
+    if (!S.rs || S.sample.on) return;
+    var h = S.rs[kind]; if (!h[key] || h[key].state !== "ok") h[key] = { state: "loading" };
+    ask(force).then(function (r) { h[key] = r.state === "ok" ? { state: "ok", data: r.data } : { state: "error", why: r.error || "" }; render(true); });
+  }
+  function rsNews(force) { var k = S.rs.nteam || "all"; rsRead("news", k, function (f) { return loader.loadNflNews(S.rs.nteam || "", f); }, force); }
+  function rsDepth(team, force) { rsRead("depth", team, function (f) { return loader.loadNflDepth(team, f); }, force); }
+  function rsDepthView(force) { rsDepth(S.rs.dview === "team" ? S.rs.dteam || S.rsUi.TEAMS[0] : "ALL", force); }
+  function rsProfile(force) {
+    var p = S.profile && U.model.playerOf(S, S.profile.pid), team = p ? U.format.commonCode(p.nflTeam || "") : "";
+    if (!team) { render(true); return; }
+    rsDepth(team, force); rsRead("news", team, function (f) { return loader.loadNflNews(team, f); }, force);
+  }
+  function rsHandle(act, v) {
+    var X = S.rs;
+    if (act === "rsnf") { X.nf = v || "all"; render(true); }
+    else if (act === "rsnteam") { X.nteam = v || ""; render(true); rsNews(false); }
+    else if (act === "rsnretry") { if (S.profile) rsProfile(true); else rsNews(true); }
+    else if (act === "rsdview") { X.dview = v === "team" ? "team" : "pos"; render(true); rsDepthView(false); }
+    else if (act === "rsdpos") { X.dpos = v; render(true); }
+    else if (act === "rsdteam" || act === "rsdteamsel") { X.dteam = v; X.dview = "team"; render(true); rsDepthView(false); }
+    else if (act === "rsdside") { X.dside = v; render(true); }
+    else if (act === "rsdretry") { if (S.profile) rsProfile(true); else rsDepthView(true); }
+  }
   function scRules(force) {
     if (!S.sc || S.sample.on) return;
     if (!S.sc.rules || S.sc.rules.state !== "ok") S.sc.rules = { state: "loading" };
@@ -1162,7 +1190,7 @@
   }
   function mkHandle(act, v, el) {
     var m = S.mk, M = MK(), bs = m.bs, i = el && el.getAttribute ? parseInt(el.getAttribute("data-i"), 10) : NaN, pid = el && el.getAttribute ? el.getAttribute("data-pid") : null;
-    if (act === "mksub") { if (v === "find" || v === "bids") { m.sub = v; render(true); if (v === "bids" && m.pend.state !== "ok") mkPending(); } }
+    if (act === "mksub") { if (v === "find" || v === "bids" || (S.rs && (v === "news" || v === "depth"))) { m.sub = v; render(true); if (v === "bids" && m.pend.state !== "ok") mkPending(); if (v === "news") rsNews(false); if (v === "depth") rsDepthView(false); } }
     else if (act === "mkpos") { m.pos = v; m.more = 0; render(true); }
     else if (act === "mksort") { m.sort = v; m.more = 0; render(true); }
     else if (act === "mkmore") { m.more++; render(true); }
@@ -1316,7 +1344,8 @@
   });
   function handle(act, v, el) {
     if (/^tr[a-z0-9]+$/.test(act || "")) { if (S.tr) trHandle(act, v, el); return; }   // Trades v1 (every trade tap starts "tr")
-    if (/^sc[a-z]+$/.test(act || "") && S.sc && act !== "scteam") { scHandle(act, v, el); return; }   // Scores R15 (every Scores tap starts "sc"; the team select answers on change)
+    if (/^sc[a-z]+$/.test(act || "") && S.sc && act !== "scteam") { scHandle(act, v, el); return; }
+    if (/^rs[a-z]+$/.test(act || "") && S.rs && act !== "rsnteam" && act !== "rsdteamsel") { rsHandle(act, v); return; }   // news and depth charts (Keith 2026-11-29); the two team selects answer on change   // Scores R15 (every Scores tap starts "sc"; the team select answers on change)
     if (/^mk[a-z0-9]+$/.test(act || "")) { if (S.mk && act !== "mkwhere" && act !== "mkdrop" && act !== "mkadddrop") mkHandle(act, v, el); return; }   // Market R14 (every Market tap starts "mk"; dropdowns answer on change)
     if (act === "submit") doSubmit();
     else if (act === "optimal") doOptimal();
@@ -1411,7 +1440,7 @@
     else if (act === "skin") { S.skin = v; setPref("skin", v); applySkin(); render(true); }
     else if (act === "vib") { S.vib = v; setPref("vib", v); applySkin(); render(true); }
     else if (act === "tog") { S.flags[v] = !S.flags[v]; render(true); }
-    else if (act === "ptab") { if (S.profile) { S.profile.tab = v; render(true); if (v === "perf") ensurePerformance(); } }
+    else if (act === "ptab") { if (S.profile) { S.profile.tab = v; render(true); if (v === "perf") ensurePerformance(); if (v === "news" && S.rs) rsProfile(false); } }
     else if (act === "retry") { S.sheet = null; S.penalty = { state: "idle" }; loadCore(); }
     else if (act === "retrypen") loadPenalty(true);
   }
@@ -1429,7 +1458,7 @@
     } else return;
     if (done) setTimeout(trDraftChanged, 250);
   }
-  appEl.addEventListener("change", function (ev) { var el = ev.target; if (el && S.sc && el.getAttribute && el.getAttribute("data-act") === "scteam") { S.sc.fid = String(el.value || ""); S.sc.mu = ""; render(true); return; } if (el && S.sk && el.getAttribute && el.getAttribute("data-act") === "skteam") { S.sk.fid = String(el.value || ""); render(true); return; } if (el && S.tx && el.getAttribute && el.getAttribute("data-act") === "txteam") { S.tx.fid = String(el.value || ""); S.tx.more = false; render(true); return; } if (el && S.mk && mkChanged(el)) return; if (el && S.tr && el.classList && el.classList.contains("trcapin")) trCapTyped(el, true); });
+  appEl.addEventListener("change", function (ev) { var el = ev.target; if (el && S.sc && el.getAttribute && el.getAttribute("data-act") === "scteam") { S.sc.fid = String(el.value || ""); S.sc.mu = ""; render(true); return; } if (el && S.sk && el.getAttribute && el.getAttribute("data-act") === "skteam") { S.sk.fid = String(el.value || ""); render(true); return; } if (el && S.tx && el.getAttribute && el.getAttribute("data-act") === "txteam") { S.tx.fid = String(el.value || ""); S.tx.more = false; render(true); return; } if (el && S.rs && el.getAttribute && (el.getAttribute("data-act") === "rsnteam" || el.getAttribute("data-act") === "rsdteamsel")) { rsHandle(el.getAttribute("data-act"), String(el.value || "")); return; } if (el && S.mk && mkChanged(el)) return; if (el && S.tr && el.classList && el.classList.contains("trcapin")) trCapTyped(el, true); });
   appEl.addEventListener("input", function (ev) {
     var el = ev.target;
     if (el && S.tr && el.id === "trnote") { S.tr.d.note = String(el.value || "").slice(0, 2000); return; }                       // Trades v1: the offer's note (no redraw while typing)

@@ -238,10 +238,12 @@
   }
   function screen(S, h) {
     var m = S.mk, n = m.pend.state === "ok" ? m.pend.data.reduce(function (s, g) { return s + g.picks.length; }, 0) : 0;
-    var tabs = '<div class="tabs stk" role="tablist">' + [["find", "Find"], ["bids", "Bids" + (n ? " · " + n : "")]].map(function (t) {
+    var extra = h.more || [], tabs = '<div class="tabs stk' + (extra.length ? " tabs4" : "") + '" role="tablist">' + [["find", "Find"], ["bids", "Bids" + (n ? " · " + n : "")]].concat(extra).map(function (t) {
       return '<button role="tab" data-act="mksub" data-v="' + t[0] + '" aria-selected="' + (m.sub === t[0]) + '">' + esc(t[1]) + "</button>";
     }).join("") + "</div>";
-    return h.scroller(h.header("Market", windowLine(S)) + tabs, m.sub === "bids" ? bidsBody(S) : findBody(S));
+    // Market › News and Market › Depth (Keith 2026-11-29, "Player card + Market"), drawn by lib/research.js when the Test target has it
+    var other = extra.some(function (t) { return t[0] === m.sub; }) && h.moreBody ? h.moreBody(m.sub) : null;
+    return h.scroller(h.header("Market", windowLine(S)) + tabs, other != null ? other : m.sub === "bids" ? bidsBody(S) : findBody(S));
   }
 
   // ---- the bid sheet: groups first, one dropdown, then the chosen group ----
