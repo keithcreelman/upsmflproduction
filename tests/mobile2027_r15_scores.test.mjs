@@ -324,7 +324,7 @@ test("Scores week picker (Keith 2026-11-28): current week, played weeks folded; 
   const lives = () => a.W.liveReads.length, before = lives();
   await a.click({ "data-act": "scweek", "data-v": String(pw) }); await tick(60);
   const tx = text(a.html());
-  t.match(tx, new RegExp("League 🔍 ⓘ Week " + pw + " · final"), "the header says which week, final (🔍 opens Players, R22)");
+  t.match(tx, new RegExp("League Week " + pw + " · final"), "the header says which week, final (🔍 opens Players, R22)");
   t.match(a.html(), new RegExp('aria-label="Week ' + pw + ', final\\. Change week"'));
   t.match(tx, /vs GRID 20\.5–10\.0/, "MFL's final results for that week");
   t.equal(lives(), before, "no live-scoring read for a played week");
@@ -334,7 +334,7 @@ test("Scores week picker (Keith 2026-11-28): current week, played weeks folded; 
   t.match(text(a.html()), new RegExp("Live scoring Week " + cur), "Home stays on this week");
   await a.click({ "data-act": "nav", "data-v": "league" }); await tick(40);
   await a.click({ "data-act": "scweeks" }); await a.click({ "data-act": "scweek", "data-v": String(cur) }); await tick(40);
-  t.match(text(a.html()), new RegExp("League 🔍 ⓘ Week " + cur + "(?! · final)"), "back to the current week");
+  t.match(text(a.html()), new RegExp("League Week " + cur + "(?! · final)"), "back to the current week");
   t.equal(a.W.posts.length, 0);
 });
 
@@ -963,7 +963,7 @@ test("Extend R17b: the build takes the phone app's Extend file minus exactly its
 // ───────────────────────── Players (R22, Keith 2026-11-30 "go": search plus stat leaders) ─────────────────────────
 test("Players: the 🔍 in every heading opens the season's leaders (UPS points from MFL), each row naming its UPS team or FA; one read each, nothing sent", async () => {
   const a = await boot2(); a.W.rosteredScores = true;
-  t.match(a.html(), /<h1>Team<\/h1><button class="ib" data-act="find" aria-label="Search players and rules">🔍<\/button>/, "the Team heading carries 🔍 (Players and, R24, Rules)");
+  t.match(a.html(), /<h1>Team<\/h1><button class="ib" data-act="find" aria-label="Search players and rules"><svg class="gear"[^]*?<\/svg><\/button>/, "the Team heading carries 🔍 (Players and, R24, Rules)");
   await a.click({ "data-act": "nav", "data-v": "league" }); await tick(20);
   t.match(a.html(), /<h1>League<\/h1><button class="ib" data-act="find"/, "and League's");
   await a.click({ "data-act": "find" }); await tick(40);
@@ -1042,7 +1042,7 @@ test("Home: a League dates card with the next date and Calendar; the sheet lists
 // ───────────────────────── Rules (R24, Keith 2026-11-30 "go ... make sure it is user friendly") ─────────────────────────
 test("Rules: 🔍 › Rules lists the common questions and the four groups; a question opens its topic (answer, numbers, the rule, examples, watch out)", async () => {
   const a = await boot2(); await a.click({ "data-act": "find" }); await tick(20);
-  t.match(a.html(), /<button class="ib" data-act="find" aria-label="Search players and rules">🔍/);
+  t.match(a.html(), /<button class="ib" data-act="find" aria-label="Search players and rules"><svg/);
   t.match(a.html(), /data-act="fdmode" data-v="players" aria-pressed="true">Players<\/button><button data-act="fdmode" data-v="rules" aria-pressed="false">Rules/);
   await a.click({ "data-act": "fdmode", "data-v": "rules" });
   let h = a.html(), tx = text(h);
@@ -1094,6 +1094,22 @@ test("A1/A2: on the live targets the profile has no Preview 0 line and no method
   t.doesNotMatch(h, /Where these numbers come from/); t.match(h, /Updated \w{3} \d{1,2}:\d{2} [AP]M ET\./);
   await a.click({ "data-act": "ptab", "data-v": "more" }); h = text(a.html());
   t.doesNotMatch(h, /Preview 0/);
+});
+
+// ---- D1 (Keith 2026-11-30, "Split them"): ⓘ is always help for the screen; the gear always opens Settings ----
+test("D1: every heading has the Settings gear; ⓘ only where the screen has help, and it opens Help, never Settings", async () => {
+  const a = await boot2();
+  const hd = (h) => (h.match(/<div class="hd">[^]*?<\/div>/) || [""])[0];
+  for (const [nav, sub] of [["home"], ["team", "roster"], ["market"], ["league"]]) {
+    await a.click({ "data-act": "nav", "data-v": nav }); if (sub) await a.click({ "data-act": "sub", "data-v": sub }); await tick(20);
+    const h = hd(a.html());
+    t.match(h, /<button class="ib" data-act="about" aria-label="Settings"><svg class="gear"/, nav + ": the gear opens Settings");
+    t.doesNotMatch(h, /data-act="about"[^>]*>ⓘ/, nav + ": ⓘ never opens Settings");
+  }
+  await a.click({ "data-act": "nav", "data-v": "team" });
+  t.match(a.html(), /<button class="ib" data-act="help" aria-label="Help for this screen">ⓘ<\/button><\/div>/, "Team: its one ⓘ (by the team picker) is Help");
+  t.equal((a.html().match(/>ⓘ</g) || []).length, 1, "Team shows one ⓘ, not two");
+  await a.click({ "data-act": "about" }); t.match(a.html(), /aria-label="Settings" tabindex="-1"><div class="grab"><\/div><div class="top"><h3>Settings<\/h3>/);
 });
 
 await run("mobile2027_r15_scores");

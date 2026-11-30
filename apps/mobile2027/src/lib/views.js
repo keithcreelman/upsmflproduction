@@ -50,8 +50,12 @@
   // `help` (Standings): the heading's ⓘ opens that screen's Help, which links on to About
   // R22 (Keith 2026-11-30): on the live targets every heading carries 🔍, which opens Players (search and leaders, lib/finder.js)
   var FIND_ON = false, FIND_LABEL = "Find a player";
+  // D1 (Keith 2026-11-30, "Split them"): ⓘ always means help for this screen; the gear always opens Settings (account and sign-in, display, reload)
+  // Keith 2026-11-30 ("that settings gear is wonky"): a standard, symmetric gear; the search button uses the matching line icon (the 🔍 emoji was gray)
+  var SETTINGS_BTN = '<button class="ib" data-act="about" aria-label="Settings"><svg class="gear" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>';
+  var FIND_ICON = '<svg class="gear" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-4.2-4.2"/></svg>';
   function header(title, asof, help) {
-    return '<div class="hdw"><div class="hd"><h1>' + esc(title) + "</h1>" + (FIND_ON ? '<button class="ib" data-act="find" aria-label="' + FIND_LABEL + '">🔍</button>' : "") + (help ? '<button class="ib" data-act="help" aria-label="Help">ⓘ</button>' : '<button class="ib" data-act="about" aria-label="About and display settings">ⓘ</button>') + "</div>" + (asof ? '<div class="asof">' + asof + "</div>" : "") + "</div>";
+    return '<div class="hdw"><div class="hd"><h1>' + esc(title) + "</h1>" + (FIND_ON ? '<button class="ib" data-act="find" aria-label="' + FIND_LABEL + '">' + FIND_ICON + "</button>" : "") + (help ? '<button class="ib" data-act="help" aria-label="Help for this screen">ⓘ</button>' : "") + SETTINGS_BTN + "</div>" + (asof ? '<div class="asof">' + asof + "</div>" : "") + "</div>";
   }
 
   function asOfLine(S) {
@@ -1040,7 +1044,7 @@
     return '<div class="card"><h2>Account</h2><div class="ex"><b>Not signed in.</b> ' + esc(F.SIGNIN_HOW) + "</div></div>";
   }
   function aboutLive(S) {
-    return '<div class="layer"><div class="scrim" data-act="close"></div><div class="sheet full" role="dialog" aria-modal="true" aria-label="About" tabindex="-1"><div class="grab"></div><div class="top"><h3>About</h3><button class="btn" data-act="close">Close</button></div>' +
+    return '<div class="layer"><div class="scrim" data-act="close"></div><div class="sheet full" role="dialog" aria-modal="true" aria-label="Settings" tabindex="-1"><div class="grab"></div><div class="top"><h3>Settings</h3><button class="btn" data-act="close">Close</button></div>' +
       accountCard(S) + '<div class="card"><h2>Data</h2><div class="ex">As of ' + esc(S.model ? F.etStamp(S.model.asOf) || "just now" : "just now") + '.</div><button class="btn blk" data-act="retry">Reload</button></div>' +
       '<div class="card"><h2>Display</h2>' + chipRow("skin", [["system", "Match my phone"], ["light", "Light"], ["dark", "Dark"], ["hc", "High contrast"]], S.skin, "Skin") + chipRow("vib", [["1", "Vibrant"], ["0", "Plain"]], S.vib, "Position colors") + "</div>" +
       '<div class="ex">Build ' + esc(S.build || "") + "</div></div></div>";

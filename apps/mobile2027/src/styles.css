@@ -1145,3 +1145,6 @@ mark{background:color-mix(in srgb,var(--ac) 22%,transparent);color:inherit;borde
 
 /* Keith 2026-11-30: a sheet that is only being redrawn does not slide up again */
 .layer .sheet.still{animation:none}
+
+/* D1 (11-30): the Settings gear beside ⓘ */
+.ib .gear{display:block;margin:auto}

@@ -435,7 +435,7 @@
       h("Best / worst week", "Observed scores, not a forecast of a ceiling or floor.") + h("T", "Shared rank.");
   }
   // Standings' one information control (ⓘ in the heading) opens Help; About this preview stays one tap away inside it
-  function helpSheet(S) { return sheet("Help", '<div class="helpb">' + help(S) + '</div><button class="btn blk" data-act="about">About and display settings</button>'); }
+  function helpSheet(S) { return sheet("Help", '<div class="helpb">' + help(S) + '</div><button class="btn blk" data-act="about">Settings</button>'); }
 
   return { tabs: tabs, body: body, asOf: asOf, teamSheet: teamSheet, brkSheet: brkSheet, helpSheet: helpSheet, t1: t1, t2: t2 };
 });
