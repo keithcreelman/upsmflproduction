@@ -46,7 +46,10 @@
       if (!label) return;
       var at = null, time = "";
       if (key === "ups_trade_deadline" && tl && tl.start_unix && tl.date_et === e.date) { at = Number(tl.start_unix); time = String(tl.time_et || "") ? F.etKickoff(at).replace(/^\w+ /, "") + " ET" : ""; }
-      else if (ladder[key] && ladder[key].kickoff_unix && ladder[key].date === e.date) { at = Number(ladder[key].kickoff_unix); time = F.etKickoff(at).replace(/^\w+ /, "") + " ET (kickoff)"; }
+      else {
+        var ko = ladder[key] && ladder[key].kickoff_unix && ladder[key].date === e.date ? ladder[key].kickoff_unix : e.kickoff_unix;   // the ladder, or the row itself
+        if (ko && Number(ko) > 0) { at = Number(ko); time = F.etKickoff(at).replace(/^\w+ /, "") + " ET (kickoff)"; }
+      }
       var past = at ? at * 1000 <= nowMs : e.date < today;
       out.push({ key: key, date: e.date, label: label, time: time, at: at, past: past, today: e.date === today });
     });

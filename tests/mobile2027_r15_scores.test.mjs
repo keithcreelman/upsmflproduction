@@ -974,6 +974,7 @@ test("Calendar rows: the league's dates in order, short names, the trade deadlin
   t.equal(C.rows(LG_CAL, Date.UTC(2026, 10, 26, 1, 1)).find((x) => x.key === "ups_trade_deadline").past, true, "a minute after 8:00 PM ET it has passed");
   t.match(r.find((x) => x.key === "preseason_mymdeadline").time, /^8:15 PM ET \(kickoff\)$/);
   t.equal(C.dayText("2026-11-25"), "Wed, Nov 25");
+  t.equal(C.rows({ events: [{ event: "preseason_extensiondeadline", date: "2026-10-08", kickoff_unix: 1791504900 }] }, now)[0].time, "8:15 PM ET (kickoff)", "a kickoff on the row itself (the test worker's answer)");
 });
 test("Home: a League dates card with the next date and Calendar; the sheet lists Coming up then Passed; a failed read says so; nothing sent", async () => {
   const ymd = (d) => new Date(Date.now() + d * 86400000).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
