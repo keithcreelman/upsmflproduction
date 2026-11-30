@@ -516,6 +516,10 @@
       return { t: t, avail: limit != null && charge != null ? limit - charge : null, next: next && !next.hitsIncomplete ? next.hits : null, picks: pk };
     }).sort(function (a, b) { return (b.avail == null ? -1e12 : b.avail) - (a.avail == null ? -1e12 : a.avail); });
     var head = '<div class="layer"><div class="scrim" data-act="close"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="All teams" tabindex="-1"><div class="grab"></div><div class="top"><h3>All teams</h3><button class="btn" data-act="close">Close</button></div>';
+    // Keith 2026-11-30 ("go": the cap adjustments ledger): the same sheet's second tab lists every team's adjustments this season, line by line
+    var seg = '<div class="seg capseg" role="group" aria-label="Show">' + [["cap", "Cap &amp; picks"], ["adj", "Adjustments"]].map(function (x) {
+      return '<button data-act="capalltab" data-v="' + x[0] + '" aria-pressed="' + ((S.ct && S.ct.allTab === "adj" ? "adj" : "cap") === x[0]) + '">' + x[1] + "</button>"; }).join("") + "</div>";
+    if (S.ct && S.ct.allTab === "adj") return head + seg + adjAll(S) + "</div></div>";
     var th = '<div class="capall capallh"><span>Team</span><span>' + season + ' room</span><span>' + (season + 1) + ' committed</span>' + (by ? "<span>" + (season + 1) + " picks</span>" : "") + "</div>";
     var body = rows.map(function (r) {
       var me = S.me && S.me.signedIn && S.me.fid === r.t.id;
@@ -526,7 +530,25 @@
     }).join("");
     var note = '<div class="ex">Room: the salary cap minus each team’s cap charge. Committed: next season’s salaries already signed (taxi at $0). Tap a team to view it.</div>';
     var pickNote = !S.fdp ? "" : S.fdp.state === "loading" ? '<div class="ex">Loading picks…</div>' : S.fdp.state !== "ok" ? '<div class="ex">Couldn’t load picks. <button class="link" data-act="retryfdp">Try again</button></div>' : "";
-    return head + (limit == null ? '<div class="ex wn">The salary cap isn’t available, so room can’t be shown.</div>' : "") + th + body + pickNote + note + "</div></div>";
+    return head + seg + (limit == null ? '<div class="ex wn">The salary cap isn’t available, so room can’t be shown.</div>' : "") + th + body + pickNote + note + "</div></div>";
+  }
+  // Every team's adjustments this season (the league read's own lines, the same ones each team's Breakdown shows): the team's total, then on a tap
+  // its categories, each opening to its lines (the player and cut date for a cut penalty). Teams with the most in adjustments first.
+  function adjAll(S) {
+    var m = S.model, season = m.season, rows = m.teams.map(function (t) {
+      var adj = t.adjust, ok = !!(adj && adj.reconciled && t.cap && Math.abs(adj.total - t.cap.adjTotal) < 0.5);
+      return { t: t, adj: ok ? adj : null, total: ok ? adj.total : t.cap ? t.cap.adjTotal || 0 : null };
+    }).sort(function (a, b) { return Math.abs(b.total || 0) - Math.abs(a.total || 0) || String(a.t.name).localeCompare(String(b.t.name)); });
+    var out = '<div class="sec2">' + season + " adjustments</div>";
+    rows.forEach(function (r) {
+      var key = "all" + r.t.id, open = !!(S.ct && S.ct.cat && S.ct.cat[key]), me = S.me && S.me.signedIn && S.me.fid === r.t.id;
+      var nm = (me ? "<b>" : "") + esc(r.t.name) + (me ? "</b>" : "");
+      if (r.total == null) { out += '<div class="cl"><span>' + nm + '</span><b class="mu">—</b></div>'; return; }
+      if (!r.adj || !r.adj.items.length) { out += '<div class="cl"><span>' + nm + "</span><b>" + smoney(r.total) + "</b></div>" + (r.total && !r.adj ? '<div class="ex wn">Detail not available.</div>' : ""); return; }
+      out += '<div class="cl pr"><button class="link" data-act="ctcat" data-v="' + esc(key) + '" aria-expanded="' + open + '">' + nm + " " + (open ? "▾" : "▸") + "</button><b>" + smoney(r.total) + "</b></div>";
+      if (open) out += '<div class="det">' + categoryLines(S, r.adj, key + "-") + "</div>";
+    });
+    return out + '<div class="ex">A charge adds to the team’s cap charge; a credit (−) takes from it. Tap a team for each line.</div>';
   }
   function nextAdj(S, t) {
     var ns = S.ns || { state: "idle" };
