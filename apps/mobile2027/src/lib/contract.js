@@ -299,7 +299,7 @@
     if (!s) return { kind: "none", words: "", year: null };
     if ((m = s.match(/^(\d{1,2}\.\d{2})(?:\s*\(\d{4}\))?$/))) return { kind: "draft", words: "Rookie Draft, pick " + m[1], year: yr };
     if ((m = s.match(/^Auction\s+(\$[\d,]+)(?:\s*\(\d{4}\))?$/i))) return { kind: "auction", words: "Auction, " + m[1], year: yr };
-    if ((m = s.match(/^BB\s+(\$[\d,]+)(?:\s*\(\d{4}\))?$/i))) return { kind: "waiver", words: "Waiver claim, " + m[1], year: yr };
+    if ((m = s.match(/^BB\s+(\$[\d,]+)(?:\s*\(\d{4}\))?$/i))) return { kind: "waiver", words: "Blind bid, " + m[1], year: yr };
     if (/^FCFS$/i.test(s)) return { kind: "waiver", words: "Waiver pickup (FCFS)", year: null };
     if (/^Trade(?:\s*\(\d{4}\))?$/i.test(s)) return { kind: "trade", words: "Trade", year: yr };
     return { kind: "other", words: "", year: null };
