@@ -80,9 +80,19 @@ t('combined: unreadable count refuses even with an open window', [elig.allowed, 
 const ovUnreadable = await checkMymEligibility(envWith({ throwOn: 'ups_mym_submissions' }), { ...args, isCommishOverride: true });
 t('the commish override still applies, RECORDED (unchanged rule)', [ovUnreadable.allowed, ovUnreadable.overridden, ovUnreadable.reason], [true, true, 'mym_count_unreadable']);
 
-console.log('\n-- the 14-day window\'s D1 fallback is UNCHANGED (still stands aside when unreadable) --');
-t('no db -> allowed', (await checkMymWindow({}, args)).allowed, true);
-t('add query throws -> allowed', (await checkMymWindow(envWith({ throwOn: 'ups_add_events' }), args)).allowed, true);
+console.log('\n-- the 14-day window\'s D1 fallback FAILS CLOSED (#1567 round 2: unknown history refuses) --');
+const noDb = await checkMymWindow({}, args);
+t('no db -> REFUSED', [noDb.allowed, noDb.reason], [false, 'mym_window_unreadable']);
+t('  says nothing changed', /nothing was changed/.test(noDb.detail), true);
+const addThrows = await checkMymWindow(envWith({ throwOn: 'ups_add_events' }), args);
+t('add query throws -> REFUSED', [addThrows.allowed, addThrows.reason], [false, 'mym_window_unreadable']);
+const badTime = await checkMymWindow(envWith({ add: { acquired_at_unix: 'x', source: 'waiver' } }), args);
+t('a record with no readable time -> REFUSED (unknown, not "no add")', [badTime.allowed, badTime.reason], [false, 'mym_window_unreadable']);
+t('the lookup ran and found no add -> stands aside (a different rule governs)', (await checkMymWindow(envWith({ add: null }), args)).reason, 'no_in_season_add');
+const eligW = await checkMymEligibility(envWith({ count: 1, throwOn: 'ups_add_events' }), args);
+t('combined: under the cap but the window unreadable -> REFUSED for the window', [eligW.allowed, eligW.reason], [false, 'mym_window_unreadable']);
+const eligOv = await checkMymEligibility(envWith({ count: 1, throwOn: 'ups_add_events' }), { ...args, isCommishOverride: true });
+t('  the commissioner\'s recorded override still applies (unchanged rule)', [eligOv.allowed, eligOv.overridden, eligOv.reason], [true, true, 'mym_window_unreadable']);
 
 console.log('\n-- combined: first blocking reason wins, one clear message --');
 const capped = await checkMymEligibility(envWith({ count: 4, add: { acquired_at_unix: NOW - 1 * DAY } }), args);

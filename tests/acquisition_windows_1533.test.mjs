@@ -151,9 +151,9 @@ await check("auction origin / no in-season clock → stands aside (the pre-seaso
   assert.strictEqual((await g(acquisitionFor(ix, "0008", COUSINS))).reason, "no_in_season_add");
   assert.strictEqual((await g(null)).reason, "no_in_season_add");
 });
-await check("acquisition undefined (MFL log unreadable) → the original D1 path still runs", async () => {
+await check("acquisition undefined (MFL log unreadable) → the D1 fallback runs; with no database it REFUSES (fail closed, #1567 round 2)", async () => {
   const r = await checkMymWindow({}, { season: "2026", leagueId: "74598", fid: "0008", playerId: MHJ, nowUnix: NOW });
-  assert.strictEqual(r.reason, "no_db");
+  assert.strictEqual(r.allowed, false); assert.strictEqual(r.reason, "mym_window_unreadable");
 });
 
 console.log("\npre-trade extension (extension_eligibility R6) — final-year rookies keep the May window");

@@ -35,6 +35,8 @@ export const MYM_MAX_PER_SEASON = 4;
 // §C3: an in-season WW/FCFS pickup carries a 14-day MYM window from acquisition.
 export const MYM_WINDOW_DAYS = 14;
 // What an owner reads when the used-MYM count can't be checked. Nothing was written, so it says so.
+export const MYM_WINDOW_UNREADABLE_DETAIL =
+  "We couldn't check when your team picked up this player, so nothing was changed. Please try again in a few minutes.";
 export const MYM_COUNT_UNREADABLE_DETAIL =
   "We couldn't check how many Mid-Year Multis your team has used this season, so nothing was changed. Please try again in a few minutes.";
 
@@ -116,8 +118,12 @@ export async function checkMymWindow(env, { season, leagueId, fid, playerId, now
         .toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} ET (§C3). It runs from acquisition and does not reset on trade.`,
     };
   }
+  // Fallback (MFL's log couldn't be read). It FAILS CLOSED (Codex #1567 round 2; never-fail-open rule): no database, a lookup that errors, or a
+  // record whose time can't be read REFUSES — the 14-day window can't be checked, so nothing is changed. Only a lookup that ran and found no
+  // in-season add stands aside (a different rule governs that player).
+  const unreadable = () => ({ allowed: false, reason: "mym_window_unreadable", detail: MYM_WINDOW_UNREADABLE_DETAIL });
   const db = env && env.UPS_MFL_DB;
-  if (!db) return { allowed: true, reason: "no_db" };
+  if (!db) return unreadable();
   let row = null;
   try {
     row = await db.prepare(
@@ -126,13 +132,14 @@ export async function checkMymWindow(env, { season, leagueId, fid, playerId, now
         ORDER BY acquired_at_unix DESC LIMIT 1`
     ).bind(String(season), String(leagueId), _s(playerId), _fid(fid)).first();
   } catch (_) {
-    return { allowed: true, reason: "add_events_unreadable" };
+    return unreadable();
   }
-  const at = Number(row && row.acquired_at_unix) || 0;
-  if (!at) {
-    // No in-season add on record. Not a violation — a different window governs.
+  if (!row) {
+    // The lookup ran and found no in-season add. Not a violation — a different window governs.
     return { allowed: true, reason: "no_in_season_add" };
   }
+  const at = Number(row.acquired_at_unix) || 0;
+  if (!(at > 0)) return unreadable();   // a record without a readable time is unknown history, not "no add"
   const closes = at + MYM_WINDOW_DAYS * 86400;
   return {
     allowed: now <= closes,

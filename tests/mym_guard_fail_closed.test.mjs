@@ -8,7 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { t, test, run } from "./fixtures/mini_test.mjs";
 import { makeWorkerEnv, makeMfl, callWorker, quiet } from "./fixtures/worker_harness.mjs";
-import { MYM_COUNT_UNREADABLE_DETAIL } from "../worker/src/mym_guard.js";
+import { MYM_COUNT_UNREADABLE_DETAIL, MYM_WINDOW_UNREADABLE_DETAIL } from "../worker/src/mym_guard.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MIGRATION_0074 = fs.readFileSync(path.join(ROOT, "worker/migrations/0074_mym_submissions.sql"), "utf8");
@@ -106,6 +106,37 @@ test("unchanged: a DRY RUN with an unreadable count still runs as a dry run (rep
     const r = await offerMym(env, { dry_run: 1 });
     t.equal(r.status, 200, r.text.slice(0, 300));
     t.ok(untouched(mfl), "a dry run never writes MFL");
+  } finally { restore(); }
+});
+
+test("#1567 round 2: MFL's transaction log can't be read AND the D1 add-history lookup fails → the 14-day window REFUSES, nothing written", async () => {
+  const restore = quiet();
+  try {
+    const { env, mfl } = fresh({ used: 1 });                       // under the cap: only the window can refuse
+    mfl.st.exportFail = { transactions: 503 };                     // MFL's log unreadable -> the D1 fallback runs
+    const r = await offerMym(env);                                 // no ups_add_events table: the fallback lookup throws
+    t.equal(r.status, 422, r.text.slice(0, 300));
+    t.equal(r.json.details.rule, "mym_window_unreadable");
+    t.equal(r.json.details.reason, MYM_WINDOW_UNREADABLE_DETAIL); t.match(r.json.details.reason, /nothing was changed/);
+    t.ok(untouched(mfl), "Gride's contract is untouched on MFL");
+  } finally { restore(); }
+});
+
+test("#1567 round 2: the D1 add-history lookup runs and finds a record with no readable time → REFUSED (unknown history, not 'no add')", async () => {
+  const restore = quiet();
+  try {
+    const { env, mfl } = fresh({ used: 1 });
+    mfl.st.exportFail = { transactions: 503 };
+    env.UPS_MFL_DB.raw.exec("CREATE TABLE ups_add_events (season TEXT, league_id TEXT, player_id TEXT, franchise_id TEXT, acquired_at_unix, source TEXT)");
+    env.UPS_MFL_DB.raw.prepare("INSERT INTO ups_add_events VALUES ('2026','74598','15000','0003','not-a-time','waiver')").run();
+    const r = await offerMym(env);
+    t.equal(r.status, 422, r.text.slice(0, 300)); t.equal(r.json.details.rule, "mym_window_unreadable");
+    t.ok(untouched(mfl));
+    // control: the same lookup finding NO add stands aside (a different rule governs), so the MYM goes through
+    const c = fresh({ used: 1 }); c.mfl.st.exportFail = { transactions: 503 };
+    c.env.UPS_MFL_DB.raw.exec("CREATE TABLE ups_add_events (season TEXT, league_id TEXT, player_id TEXT, franchise_id TEXT, acquired_at_unix, source TEXT)");
+    const ok = await offerMym(c.env);
+    t.equal(ok.status, 200, ok.text.slice(0, 300)); t.equal(c.mfl.writes("salaries").length, 1);
   } finally { restore(); }
 });
 
