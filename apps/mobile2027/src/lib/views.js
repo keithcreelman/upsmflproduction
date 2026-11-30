@@ -262,12 +262,17 @@
     if (lim && t.counts.active > lim) now.push(hrow("wn", "Active roster " + t.counts.active + " of " + lim, (t.counts.active - lim) + " over the limit.", "roster"));
     // an active player carrying an MFL designation (IR, PUP, NFI, SUSP, RET): IR is worth money (50% cap relief and off the active count, canon §B3)
     var des = t.players.filter(function (p) { return p.status === "active"; }).map(function (p) { return { p: p, c: R.injuryChip(S, p) }; }).filter(function (x) { return x.c && x.c.kind === "res"; });
-    if (des.length) now.push(hrow("wn", des.length + " active " + (des.length === 1 ? "player has" : "players have") + " an MFL designation",
-      des.slice(0, 3).map(function (x) { return x.p.name + ": " + x.c.code; }).join(" · ") + (des.some(function (x) { return x.c.code === "IR"; }) ? " · On IR, a salary counts 50%." : ""), "roster"));
+    // A6 (11-30): say what MFL lists them as, and what moving an IR player to IR does (not as if they were there already)
+    if (des.length) {
+      var codes = des.map(function (x) { return x.c.code; }).filter(function (c, i, a) { return a.indexOf(c) === i; });
+      now.push(hrow("wn", des.length + " active " + (des.length === 1 ? "player is" : "players are") + " listed " + (codes.length > 2 ? codes.slice(0, -1).join(", ") + " or " + codes[codes.length - 1] : codes.join(" or ")),
+        des.slice(0, 3).map(function (x) { return x.p.name + " (" + x.c.code + ")"; }).join(" · ") + (des.length > 3 ? " · +" + (des.length - 3) + " more" : "") +
+        (codes.indexOf("IR") >= 0 ? ". Moving a player to IR counts 50% of his salary." : ""), "roster"));
+    }
     // trades waiting on you (signed in only)
     if (S.tr) {
       var O = S.tr.offers;
-      if (!me) soon.push(hrow("", "Sign in to see your trades and bids", "", ""));
+      if (!me) soon.push('<div class="hnr"><span class="in">' + F.signIn("see your trades and bids") + "</span></div>");   // A5 (11-30): the one sign-in prompt, with How
       else if (O.state === "ok" && O.inc.length) now.push(hrow("wn", O.inc.length + (O.inc.length === 1 ? " trade offer" : " trade offers") + " to you", "", "trades"));
       else if (O.state === "error") soon.push(hrow("", "Your trades couldn’t be read", "", "trades"));
     }
@@ -547,7 +552,7 @@
     var tx = cv.taxi, tg = optionToggle(S, "bwtx" + cv.week, "Taxi options · " + plural(tx.eligible, "eligible", "eligible") + (tx.options.length > tx.eligible ? " of " + tx.options.length : ""));
     if (!tx.options.length) return '<div class="lsh cvt"><span class="t"><b>Taxi options · none</b><small>No taxi player fits the open slots.</small></span></div>';
     if (!tg.open) return tg.html;
-    var head = tx.team.length ? teamObstacleLines(tx.team) : '<div class="ex cvo">An active roster spot is open. Cap room is not checked here.</div>';
+    var head = tx.team.length ? teamObstacleLines(tx.team) : '<div class="ex cvo">An active roster spot is open. Cap space isn’t checked here.</div>';
     return tg.html + head + pointsKey(tx) + tx.options.map(function (o) {
       var facts = esc(F.commonCode(o.player.nflTeam) || "No NFL team") + " · " + esc(o.eligibility) + (o.eligible ? " · " + esc(o.leftText) : "");
       return optionRow(o.player, facts, o.obstacles, pointsText(o, tx.cut));
@@ -841,7 +846,9 @@
     }
     // (the raw contract text is not shown on any owner screen: its diagnostic destination is deferred, #1496 D6)
 
-    out += '<div class="sec2">Where these numbers come from</div><div class="ex">Contract: MFL, as of ' + esc(F.etStamp(S.model.asOf) || "just now") + ". Earned, guarantee and cut cost: UPS cap rules" + (ok && S.penalty.meta && S.penalty.meta.calculatedAt ? ", as of " + esc(F.etStamp(S.penalty.meta.calculatedAt) || S.penalty.meta.calculatedAt) : "") + ".</div>";
+    // Keith 2026-11-30 design review A2: on the live targets no methodology on the owner's screen, only when it was updated; the Preview keeps its source line
+    if (S.submitMode) out += '<div class="ex mt6">Updated ' + esc(F.etStamp(S.model.asOf) || "just now") + ".</div>";
+    else out += '<div class="sec2">Where these numbers come from</div><div class="ex">Contract: MFL, as of ' + esc(F.etStamp(S.model.asOf) || "just now") + ". Earned, guarantee and cut cost: UPS cap rules" + (ok && S.penalty.meta && S.penalty.meta.calculatedAt ? ", as of " + esc(F.etStamp(S.penalty.meta.calculatedAt) || S.penalty.meta.calculatedAt) : "") + ".</div>";
     return out;
   }
 
@@ -854,8 +861,8 @@
   // Market R14: a free agent has no UPS contract; the tab says what a pickup signs (canon §A4 blind bid, §A5 first come, first served).
   function freeAgentContract() {
     return '<div class="sec2 first">Free agent</div><div class="ex">No UPS contract.</div>' + kv([
-      ["Blind bid", "1 year · WW · the winning bid is his salary this season"],
-      ["First come, first served", "1 year · WW · $1K"]
+      ["Blind bid", "1 year · the winning bid is his salary this season"],
+      ["First come, first served", "1 year · $1K"]
     ]);
   }
   function moreTab(S, p) {
@@ -865,7 +872,7 @@
       ["Acquired", esc(p.acquisition || "Not recorded")]
     ]) +
       (p.status === "taxi" ? '<div class="sec2">Taxi</div>' + kv([["Call-ups used", p.taxi.used == null ? "Not available" : p.taxi.used + (p.taxi.max ? " of " + p.taxi.max : "")], ["Eligibility", esc(p.taxi.text || "Not available")]]) : "") +
-      '<div class="ex mt6">News and bio are not in Preview 0. Injury tags show on the roster rows; this profile shows no injury detail and no return date yet.</div>';
+      (S.submitMode ? "" : '<div class="ex mt6">News and bio are not in Preview 0. Injury tags show on the roster rows; this profile shows no injury detail and no return date yet.</div>');   // A1 (11-30): Preview only
   }
 
   function profile(S) {

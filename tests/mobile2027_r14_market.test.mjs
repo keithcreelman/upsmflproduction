@@ -9,6 +9,7 @@
 //   node tests/mobile2027_r14_market.test.mjs
 import fs from "node:fs";
 import path from "node:path";
+import { createRequire } from "node:module";
 import vm from "node:vm";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { t, test, run } from "./fixtures/mini_test.mjs";
@@ -269,7 +270,7 @@ test("A free agent's name opens the shared player profile: projection, Bid, a no
   t.match(tx, /Free agent Week \d+ projection 13\.6 · 40 pts · 4\/g this season/); t.match(tx, /▲ 27% of MFL leagues added him this week/);
   t.match(h, /data-act="mkgo" data-pid="90001">Bid</);
   await a.click({ "data-act": "ptab", "data-v": "contract" });
-  t.match(text(a.html()), /No UPS contract\. Blind bid 1 year · WW · the winning bid is his salary this season First come, first served 1 year · WW · \$1K/);
+  t.match(text(a.html()), /No UPS contract\. Blind bid 1 year · the winning bid is his salary this season First come, first served 1 year · \$1K/);
   await a.click({ "data-act": "mkgo", "data-pid": "90001" });
   t.match(text(a.html()), /Bid · Mason Rudolph/, "the bid sheet opens over the profile");
   await a.click({ "data-act": "mkclose" });
@@ -302,4 +303,22 @@ test("Build: the Test target carries lib/market.js and passes its scans; the Pre
   t.doesNotMatch(read("index.html"), /market\.js/, "the Preview page never loads the Market module");
 });
 
-await run("mobile2027_r14_market");
+await // ---- Design review A (Keith 2026-11-30 "A") ----
+test("A7: a player opened from the bid sheet closes back to the bid sheet, the draft kept; A3: no raw MFL or worker text in an error", async () => {
+  const a = boot(); await market(a);
+  await a.click({ "data-act": "mkgo", "data-pid": "90001" });
+  t.match(text(a.html()), /Bid · Mason Rudolph/);
+  await a.click({ "data-act": "mkp", "data-pid": "90001" }); await tick(20);
+  t.match(a.html(), /aria-label="Player profile: Mason Rudolph"/, "the profile opens");
+  await a.click({ "data-act": "close" }); await tick(10);
+  t.match(text(a.html()), /Bid · Mason Rudolph/, "Close goes back to the bid being built");
+  const M = createRequire(import.meta.url)(path.join(SRC, "lib", "market.js"));
+  t.equal(M.why({ body: { error: "verify_mismatch" } }), "Couldn’t send that. Nothing changed. Try again.", "a code is never shown");
+  t.equal(M.why({ body: { message: '{"status":"bad"}' } }), "Couldn’t send that. Nothing changed. Try again.", "nor JSON");
+  t.equal(M.why({ body: { mfl_response: "<html><body>Internal error</body></html>" } }, "Couldn’t reach MFL."), "Couldn’t reach MFL.", "nor an MFL error page");
+  t.equal(M.why({ body: { mfl_response: "<error>Player is locked</error>" } }), "Player is locked", "MFL's plain refusal is kept");
+  t.equal(M.why({ body: { error: "validation", details: [{ code: "bid_too_low", message: "Bids start at $1K." }] } }), "Bids start at $1K.", "a plain worker sentence is kept");
+  t.equal(a.W.posts.length, 0);
+});
+
+run("mobile2027_r14_market");

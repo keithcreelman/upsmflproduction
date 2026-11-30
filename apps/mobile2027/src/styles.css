@@ -1137,3 +1137,7 @@ mark{background:color-mix(in srgb,var(--ac) 22%,transparent);color:inherit;borde
 
 /* All teams › Adjustments (Keith 2026-11-30) */
 .capseg{margin:0 0 8px}
+
+/* Design review A8 (11-30): Home's game rows are buttons */
+.scminib{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:8px;width:100%;min-height:44px;border-top:1px solid var(--bd);font-size:14px;color:var(--tx)}
+.scminib .lgchev{flex:none}

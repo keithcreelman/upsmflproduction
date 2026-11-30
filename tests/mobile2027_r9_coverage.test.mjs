@@ -168,7 +168,7 @@ test("the Byes view: coverage in each heading, option sections collapsed, team o
   // an open spot: no team-wide obstacle line, and the cap is not claimed
   const s29 = shortTeam(29); s29.tm.lineup = { state: "ok", count: 0, ids: [] };
   const t29 = text(V.rosterBody(Object.assign({}, s29.S, { open: { bw11: true, bwtx11: true } })));
-  t.doesNotMatch(t29, /Active roster is full/); t.match(t29, /An active roster spot is open\. Cap room is not checked here\./);
+  t.doesNotMatch(t29, /Active roster is full/); t.match(t29, /An active roster spot is open\. Cap space isn’t checked here\./);
   // a later short week has no IR evidence and says why
   s29.tm.players.filter((p) => p.status === "active" && p.pos === "PK")[0].bye = 13;
   const t13 = text(V.rosterBody(Object.assign({}, s29.S, { open: { bw13: true } })));

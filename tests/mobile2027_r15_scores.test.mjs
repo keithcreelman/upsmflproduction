@@ -708,7 +708,7 @@ test("Cap & picks: Team › Contracts shows the team's draft picks by year (acqu
   t.match(h, /Draft picks 2027 R1 · R1 \S+ · R2 Traded: R3 to \S+ 2028 R1 A team after a round is the team the pick came from\./, "own R1, then the acquired R1 (its team named), own R2; his R3 traded away; 2028 R1");
   t.doesNotMatch(h, /pick 1\.\d|1\.0\d|slot/i, "never a pick slot");
   await a.click({ "data-act": "capall" }); h = text(a.html());
-  t.match(h, /All teams Close Cap &amp; picks Adjustments (?:The salary cap isn’t available, so room can’t be shown\. )?Team 2026 room 2027 committed 2027 picks Bomb — \$199K 3 · 2 R1s /, "this fixture carries no salary cap, so room says it can't be shown (never assumed)");
+  t.match(h, /All teams Close Cap &amp; picks Adjustments (?:The salary cap isn’t available, so cap space can’t be shown\. )?Team 2026 cap space 2027 committed 2027 picks Bomb — \$199K 3 · 2 R1s /, "this fixture carries no salary cap, so room says it can't be shown (never assumed)");
   t.match(a.html(), /<button class="capall" data-act="pickteam" data-fid="0010"[^>]*>.*?<span>3 · 2 R1s<\/span><\/button>/s, "Blake Bombers: three 2027 picks, two of them firsts");
   t.equal((a.html().match(/class="capall" data-act="pickteam"/g) || []).length, 12, "every team");
   await a.click({ "data-act": "pickteam", "data-fid": "0003" });
@@ -1031,6 +1031,25 @@ test("Rules: search finds topics by the words owners use, with the line that mat
   t.doesNotMatch(RULES_PURE, /Enforcement intent|ups-m-rb-int|"sections"|open_questions|era_notes|canon_rules/);
   t.equal(BUILD.deriveRulesTopics('window.UPS_RULES_DATA = {"topics":[{"key":"x","title":"<b>x</b>"}]};').ok, false, "a topic carrying HTML is refused");
   t.equal(BUILD.deriveRulesTopics("nothing here").ok, false);
+});
+
+// ---- Design review A (Keith 2026-11-30 "A") ----
+test("A8: a Home game row opens that game in League › Scores; A5: the Home sign-in line is the one prompt with How", async () => {
+  const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "home" }); await tick(40);
+  const h = a.html();
+  t.match(h, /<button class="scmini scminib" data-act="schome" data-v="0010\|0003" aria-label="Open the game vs Gride">/, "each game row is a button");
+  await a.click({ "data-act": "schome", "data-v": "0010|0002" }); await tick(30);
+  t.match(a.html(), /data-act="nav" data-v="league" aria-current="page"/); t.match(a.html(), /class="scg on" data-act="scmu" data-v="0010\|0002" aria-pressed="true"/, "that game is the one open");
+  const b = await boot2({ signedOut: true }); await b.click({ "data-act": "nav", "data-v": "home" }); await tick(40);
+  if (/Sign in to see your trades and bids/.test(b.html())) t.match(b.html(), /<b>Sign in to see your trades and bids\.<\/b> <button class="link" data-act="about">How<\/button>/, "the shared prompt");
+});
+test("A1/A2: on the live targets the profile has no Preview 0 line and no methodology block, only when it was updated", async () => {
+  const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "team" }); await tick(20);
+  await a.click({ "data-act": "card", "data-pid": "15698" }); await tick(20);
+  await a.click({ "data-act": "ptab", "data-v": "contract" }); let h = text(a.html());
+  t.doesNotMatch(h, /Where these numbers come from/); t.match(h, /Updated \w{3} \d{1,2}:\d{2} [AP]M ET\./);
+  await a.click({ "data-act": "ptab", "data-v": "more" }); h = text(a.html());
+  t.doesNotMatch(h, /Preview 0/);
 });
 
 await run("mobile2027_r15_scores");

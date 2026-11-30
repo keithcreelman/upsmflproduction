@@ -156,8 +156,8 @@
   }
   function windowLine(S) {
     var w = windowOf(S);
-    if (S.mk.st.state === "error") return "Couldn’t read the waiver window.";
-    if (!w) return "Checking the waiver window…";
+    if (S.mk.st.state === "error") return "Couldn’t read the bidding window.";
+    if (!w) return "Checking the bidding window…";
     if (w.mode === "bbid") return "Blind bids" + (w.next_bbid_run_label ? " · next run " + w.next_bbid_run_label : "");
     if (w.mode === "fcfs") return "First come, first served" + (w.fcfs_closes_label ? " · until " + w.fcfs_closes_label : "");
     return "No adds or drops right now";
@@ -393,17 +393,19 @@
   function wire(work) { return work.map(function (p) { return { add_pid: String(p.add_pid), bid_dollars: int(p.bid_dollars), drop_pid: p.drop_pid ? String(p.drop_pid) : "" }; }); }
 
   // ---- what came back ----
+  // A3 (Keith 2026-11-30 design review): an answer the app knows gets a fixed sentence; anything else gets the plain default, never MFL's or the
+  // worker's raw text (codes, JSON, an MFL error page). A worker message is shown only when it is already a short plain sentence.
+  function plainMsg(m) { var t = String(m == null ? "" : m).trim(); return t && t.length <= 160 && / /.test(t) && !/[{}<>_|\\]|https?:/i.test(t) && t !== t.toUpperCase() ? t : ""; }
   function why(r, dflt) {
     var b = (r && r.body) || {};
     if (b.error === "MISSING_VIEWER_COOKIE") return F.SIGNIN_EXPIRED;
     if (b.error === "waivers_inapp_disabled") return "Bids are off right now.";
     if (b.error === "FRANCHISE_MISMATCH") return "That sign-in is for another team.";
-    if (b.error === "validation" && Array.isArray(b.details) && b.details.length) return b.details.map(function (d) { return String((d && (d.message || d.code)) || ""); }).filter(Boolean).join(" · ");
-    if (b.message) return String(b.message);
-    if (b.mfl_response) return String(typeof b.mfl_response === "string" ? b.mfl_response : JSON.stringify(b.mfl_response)).replace(/<\/?error>/gi, "").slice(0, 300);
-    if (b.error) return String(b.error);
-    return dflt || "Not sent. Try again.";
+    var d = b.error === "validation" && Array.isArray(b.details) ? b.details.map(function (x) { return plainMsg(x && x.message); }).filter(Boolean).join(" ") : "";
+    var mfl = b.mfl_response == null ? "" : typeof b.mfl_response === "string" ? b.mfl_response.replace(/<\/?error>/gi, "") : "";   // MFL's own refusal, when it is a plain sentence ("Player is locked")
+    return d || plainMsg(b.message) || plainMsg(mfl) || dflt || "Couldn’t send that. Nothing changed. Try again.";
   }
+
   // A group's answer from /api/waivers/bbid-plan, judged against what the owner sent (`want`, in order).
   function bidOutcome(r, round, want) {
     var b = (r && r.body) || {};
