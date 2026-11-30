@@ -1,0 +1,188 @@
+{
+ "fetchedAtUtc": "2026-09-17T09:47:08Z",
+ "players": {
+  "00-0032764": {
+   "gsis": "00-0032764",
+   "matchedBy": "crosswalk",
+   "mfl": "12626",
+   "name": "Derrick Henry",
+   "pos": "RB",
+   "team": "BAL",
+   "xfp": 20.76
+  },
+  "00-0033288": {
+   "gsis": "00-0033288",
+   "matchedBy": "crosswalk",
+   "mfl": "13299",
+   "name": "George Kittle",
+   "pos": "TE",
+   "team": "SF",
+   "xfp": 13.45
+  },
+  "00-0033555": {
+   "gsis": "00-0033555",
+   "matchedBy": "crosswalk",
+   "mfl": "13289",
+   "name": "Mack Hollins",
+   "pos": "WR",
+   "team": "NE",
+   "xfp": 8.72
+  },
+  "00-0034857": {
+   "gsis": "00-0034857",
+   "matchedBy": "crosswalk",
+   "mfl": "13589",
+   "name": "Josh Allen",
+   "pos": "QB",
+   "team": "BUF",
+   "xfp": 29.0
+  },
+  "00-0035659": {
+   "gsis": "00-0035659",
+   "matchedBy": "crosswalk",
+   "mfl": "14109",
+   "name": "Terry McLaurin",
+   "pos": "WR",
+   "team": "WAS",
+   "xfp": 6.75
+  },
+  "00-0036139": {
+   "gsis": "00-0036139",
+   "matchedBy": "crosswalk",
+   "mfl": "14823",
+   "name": "Rico Dowdle",
+   "pos": "RB",
+   "team": "PIT",
+   "xfp": 10.7
+  },
+  "00-0036912": {
+   "gsis": "00-0036912",
+   "matchedBy": "crosswalk",
+   "mfl": "15282",
+   "name": "DeVonta Smith",
+   "pos": "WR",
+   "team": "PHI",
+   "xfp": 10.77
+  },
+  "00-0037238": {
+   "gsis": "00-0037238",
+   "matchedBy": "crosswalk",
+   "mfl": "15751",
+   "name": "Drake London",
+   "pos": "WR",
+   "team": "ATL",
+   "xfp": 6.55
+  },
+  "00-0037545": {
+   "gsis": "00-0037545",
+   "matchedBy": "crosswalk",
+   "mfl": "16080",
+   "name": "Rashid Shaheed",
+   "pos": "WR",
+   "team": "SEA",
+   "xfp": 4.49
+  },
+  "00-0037834": {
+   "gsis": "00-0037834",
+   "matchedBy": "crosswalk",
+   "mfl": "15698",
+   "name": "Brock Purdy",
+   "pos": "QB",
+   "team": "SF",
+   "xfp": 33.58
+  },
+  "00-0038935": {
+   "gsis": "00-0038935",
+   "matchedBy": "crosswalk",
+   "mfl": "16269",
+   "name": "Brenton Strange",
+   "pos": "TE",
+   "team": "JAX",
+   "xfp": 8.73
+  },
+  "00-0039424": {
+   "gsis": "00-0039424",
+   "matchedBy": "crosswalk",
+   "mfl": "16788",
+   "name": "Devaughn Vele",
+   "pos": "WR",
+   "team": "NO",
+   "xfp": 16.49
+  },
+  "00-0039738": {
+   "gsis": "00-0039738",
+   "matchedBy": "crosswalk",
+   "mfl": "16593",
+   "name": "Blake Corum",
+   "pos": "RB",
+   "team": "LA",
+   "xfp": 5.4
+  },
+  "00-0039793": {
+   "gsis": "00-0039793",
+   "matchedBy": "crosswalk",
+   "mfl": "16723",
+   "name": "AJ Barner",
+   "pos": "TE",
+   "team": "SEA",
+   "xfp": 3.81
+  },
+  "00-0040134": {
+   "gsis": "00-0040134",
+   "matchedBy": "crosswalk",
+   "mfl": "17082",
+   "name": "Pat Bryant",
+   "pos": "WR",
+   "team": "DEN",
+   "xfp": 9.19
+  },
+  "00-0040719": {
+   "gsis": "00-0040719",
+   "matchedBy": "crosswalk",
+   "mfl": "17052",
+   "name": "Bhayshul Tuten",
+   "pos": "RB",
+   "team": "JAX",
+   "xfp": 10.09
+  },
+  "00-0040737": {
+   "gsis": "00-0040737",
+   "matchedBy": "crosswalk",
+   "mfl": "17107",
+   "name": "Terrance Ferguson",
+   "pos": "TE",
+   "team": "LA",
+   "xfp": 1.29
+  },
+  "00-0040784": {
+   "gsis": "00-0040784",
+   "matchedBy": "crosswalk",
+   "mfl": "17051",
+   "name": "Quinshon Judkins",
+   "pos": "RB",
+   "team": "CLE",
+   "xfp": 8.95
+  },
+  "00-0041037": {
+   "gsis": "00-0041037",
+   "matchedBy": "name+position+team",
+   "mfl": "17500",
+   "name": "Denzel Boston",
+   "pos": "WR",
+   "team": "CLE",
+   "xfp": 7.34
+  },
+  "00-0041096": {
+   "gsis": "00-0041096",
+   "matchedBy": "name+position+team",
+   "mfl": "17478",
+   "name": "Kaytron Allen",
+   "pos": "RB",
+   "team": "WAS",
+   "xfp": 3.6
+  }
+ },
+ "season": 2026,
+ "source": "FIXTURE: team 0010's offensive players (and any unmatched row) copied from site/wire/data/xfp_2026_wk01.json on 2026-11-30",
+ "week": 1
+}

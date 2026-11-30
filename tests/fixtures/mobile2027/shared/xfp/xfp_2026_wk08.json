@@ -1,0 +1,125 @@
+{
+ "fetchedAtUtc": "2026-11-05T13:24:04Z",
+ "players": {
+  "00-0032764": {
+   "gsis": "00-0032764",
+   "matchedBy": "crosswalk",
+   "mfl": "12626",
+   "name": "Derrick Henry",
+   "pos": "RB",
+   "team": "BAL",
+   "xfp": 10.65
+  },
+  "00-0034857": {
+   "gsis": "00-0034857",
+   "matchedBy": "crosswalk",
+   "mfl": "13589",
+   "name": "Josh Allen",
+   "pos": "QB",
+   "team": "BUF",
+   "xfp": 47.74
+  },
+  "00-0035993": {
+   "gsis": "00-0035993",
+   "matchedBy": "crosswalk",
+   "mfl": "14789",
+   "name": "Tyler Huntley",
+   "pos": "QB",
+   "team": "BAL",
+   "xfp": 1.24
+  },
+  "00-0036139": {
+   "gsis": "00-0036139",
+   "matchedBy": "crosswalk",
+   "mfl": "14823",
+   "name": "Rico Dowdle",
+   "pos": "RB",
+   "team": "PIT",
+   "xfp": 10.01
+  },
+  "00-0037238": {
+   "gsis": "00-0037238",
+   "matchedBy": "crosswalk",
+   "mfl": "15751",
+   "name": "Drake London",
+   "pos": "WR",
+   "team": "ATL",
+   "xfp": 9.7
+  },
+  "00-0038935": {
+   "gsis": "00-0038935",
+   "matchedBy": "crosswalk",
+   "mfl": "16269",
+   "name": "Brenton Strange",
+   "pos": "TE",
+   "team": "JAX",
+   "xfp": 4.4
+  },
+  "00-0039738": {
+   "gsis": "00-0039738",
+   "matchedBy": "crosswalk",
+   "mfl": "16593",
+   "name": "Blake Corum",
+   "pos": "RB",
+   "team": "LA",
+   "xfp": 7.09
+  },
+  "00-0039793": {
+   "gsis": "00-0039793",
+   "matchedBy": "crosswalk",
+   "mfl": "16723",
+   "name": "AJ Barner",
+   "pos": "TE",
+   "team": "SEA",
+   "xfp": 10.0
+  },
+  "00-0040719": {
+   "gsis": "00-0040719",
+   "matchedBy": "crosswalk",
+   "mfl": "17052",
+   "name": "Bhayshul Tuten",
+   "pos": "RB",
+   "team": "JAX",
+   "xfp": 13.93
+  },
+  "00-0040784": {
+   "gsis": "00-0040784",
+   "matchedBy": "crosswalk",
+   "mfl": "17051",
+   "name": "Quinshon Judkins",
+   "pos": "RB",
+   "team": "CLE",
+   "xfp": 13.52
+  },
+  "00-0041037": {
+   "gsis": "00-0041037",
+   "matchedBy": "name+position+team",
+   "mfl": "17500",
+   "name": "Denzel Boston",
+   "pos": "WR",
+   "team": "CLE",
+   "xfp": 19.11
+  },
+  "00-0041398": {
+   "gsis": "00-0041398",
+   "matchedBy": null,
+   "mfl": null,
+   "name": "Riley Nowakowski",
+   "pos": "RB",
+   "team": "PIT",
+   "xfp": 1.47
+  },
+  "00-0041496": {
+   "gsis": "00-0041496",
+   "matchedBy": "name+position+team",
+   "mfl": "17477",
+   "name": "Jonah Coleman",
+   "pos": "RB",
+   "team": "DEN",
+   "xfp": 22.04
+  }
+ },
+ "season": 2026,
+ "source": "FIXTURE: team 0010's offensive players (and any unmatched row) copied from site/wire/data/xfp_2026_wk08.json on 2026-11-30",
+ "week": 8
+}

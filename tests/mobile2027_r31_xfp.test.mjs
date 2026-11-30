@@ -1,0 +1,221 @@
+// UPS 2027 R31 (#1283; Keith 2026-11-30: "why don't I have xFP yet? ... send a separate session to build"): xFP PPG and Over Expectations on
+// Team › Performance, on the TEST target only.
+//   node tests/mobile2027_r31_xfp.test.mjs
+// Proven: the build derives one pinned copy of the weekly xFP files (refusing a gap, a wrong week or season, a duplicate id, a missing value, and
+// any file added or changed since the pin); only the Test page carries and loads it (the Beta and the Preview carry nothing, so they stay
+// "Not Available"); with the copy, an offensive player's card shows xFP PPG = his xFP over Weeks 1..X / his MFL scored games in Weeks 1..X and
+// Over Expectations = (MFL points - xFP) / the same games (the Stats Workbench's xFP/g and ±/g), X = the earlier of W* and the copy's last week,
+// said once at the top when the copy is behind; kickers, punters and defenders carry no xFP line; "—" (never 0) without the evidence.
+// Fixtures only: tests/fixtures/mobile2027/shared/xfp/ is team 0010's offensive rows copied from the weekly files; the scores are the recording.
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { createRequire } from "node:module";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { t, test, run } from "./fixtures/mini_test.mjs";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const APP = path.join(HERE, "..", "apps", "mobile2027");
+const SRC = path.join(APP, "src");
+const FIXSH = path.join(HERE, "fixtures/mobile2027/shared");
+const XDIR = path.join(FIXSH, "xfp");
+const require = createRequire(import.meta.url);
+const B = await import(pathToFileURL(path.join(APP, "scripts/build.mjs")).href);
+const FIXLOCK = path.join(os.tmpdir(), "m27-r31-xfp-lock-" + process.pid + ".json");
+fs.writeFileSync(FIXLOCK, JSON.stringify(B.computeLock(FIXSH), null, 2));
+process.on("exit", () => { try { fs.rmSync(FIXLOCK, { force: true }); } catch (e) { /* ignore */ } });
+const git = () => ({ commit: "c".repeat(40), dirty: false });
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "m27-r31-"));
+const walk = (d, all = []) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p, all); else all.push(p); } return all; };
+
+// the fixture weeks as the build reads them, and the copy the Test page would load
+const DOCS = B.xfpSources(XDIR).map((x) => ({ name: x.name, week: x.week, text: fs.readFileSync(x.file, "utf8") }));
+const dataOf = (docs) => { const r = B.deriveXfpSeason(docs); if (!r.ok) throw new Error(r.why); const box = {}; new Function("self", r.text)(box); return box.UPS2027.xfpData; };
+const XD10 = dataOf(DOCS), XD9 = dataOf(DOCS.slice(0, 9));
+const RAW = DOCS.map((d) => JSON.parse(d.text));
+
+// the screen, as tests/mobile2027_r6_performance.test.mjs builds it (the recording: Weeks 1-10 final, lineup week 11)
+const M = require(path.join(SRC, "lib/model.js")), D = require(path.join(SRC, "lib/data.js")), V = require(path.join(SRC, "lib/views.js")), X = require(path.join(SRC, "lib/complete.js"));
+const TV = require(path.join(SRC, "lib/tabviews.js"));
+const FX = JSON.parse(fs.readFileSync(path.join(HERE, "fixtures/mobile2027/public_reads.json"), "utf8"));
+const FX3 = JSON.parse(fs.readFileSync(path.join(HERE, "fixtures/mobile2027/r3_reads.json"), "utf8"));
+const FX4 = JSON.parse(fs.readFileSync(path.join(HERE, "fixtures/mobile2027/r4_reads.json"), "utf8"));
+const CAL = JSON.parse(fs.readFileSync(path.join(HERE, "fixtures/mobile2027/calendar_2026.json"), "utf8"));
+const CFG = { workerBase: "https://upsmflproduction.keith-creelman.workers.dev", leagueId: "74598", season: "2026" };
+const text = (html) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
+const clone = (x) => JSON.parse(JSON.stringify(x));
+const body = (html) => html.split('id="screen"')[1].split("<nav")[0];
+const named = (p) => (p.name ? p : Object.assign({ name: "Player, " + p.id }, p));
+async function intel(over) {
+  over = over || {};
+  const lm = Object.assign({}, clone(FX3.lineup_matchups_w11), clone(FX4.hist));
+  const ok = (b) => ({ ok: true, status: 200, text: async () => JSON.stringify(b) });
+  const scores = over.scores || FX4.scores;
+  const fake = async (url) => {
+    const u = new URL(url), ty = u.searchParams.get("TYPE"), w = u.searchParams.get("W");
+    if (u.pathname === "/api/lineup-matchups") return ok(Object.assign({}, lm, { week: Number(w) }));
+    if (ty === "playerScores") return ok({ playerScore: undefined, playerScores: { playerScore: scores[w] || (w === "11" ? [{ id: "1", score: "0" }] : []) } });
+    if (ty === "players") return ok({ players: { player: FX4.players.map(named) } });
+    if (ty === "nflByeWeeks") return ok(CAL.byes);
+    if (ty === "nflSchedule" && w === "ALL") return ok(CAL.full);
+    if (ty === "nflSchedule") return ok(w === "10" ? FX4.schedule10 : w === "11" ? FX4.schedule11 : { nflSchedule: { matchup: [] } });
+    return ok({});
+  };
+  const L = D.createLoader(CFG, fake), rec = (r) => ({ state: r.state, data: r.data, error: r.error, at: Date.now() });
+  const out = { status: null, mu: { 11: rec(await L.loadMatchups(11)) }, wk: {}, scores: {}, sched: {}, players: rec(await L.loadPlayers()) };
+  for (const w of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) out.scores[w] = rec(await L.loadScores(w));
+  for (const w of [10, 11]) out.sched[w] = rec(await L.loadSchedule(w, X.parseSchedule));
+  out.cal = rec(await L.loadCalendar(X.parseCalendar));
+  Object.keys(out.scores).forEach((k) => { out.scores[k].at += 1000; });
+  return out;
+}
+const state = (over) => ({ model: M.build(FX.roster_workbench, FX.league, FX.weekly_results, 11, 2026), load: { core: "ok", coreNotes: [] }, penalty: { state: "idle" }, ns: { state: "idle" }, teamId: "0010", tab: "team", sub: "performance", view: "lineup",
+  open: {}, flags: {}, profile: null, sheet: null, skin: "system", vib: "1", build: "test", requestLog: [], gdef: "needs", wk: null, live: null, pf: { s: "pos", open: {}, res: {} },
+  requestSummary: { requests: 0, ok: 0, failed: 0, refused: 0, nonGet: 0 }, ...(over || {}) });
+const card = (html, id) => (html.split('data-act="card" data-pid="' + id + '"')[1] || "").split('<div class="rw pfc">')[0].split('<div class="det')[0];
+const team = (S) => S.model.teams.find((x) => x.id === "0010");
+const OFF = ["QB", "RB", "WR", "TE"];
+const withCopy = (d, fn) => async () => { const prev = globalThis.UPS2027; globalThis.UPS2027 = Object.assign({}, prev || {}, { xfpData: d }); try { await fn(); } finally { globalThis.UPS2027 = prev; } };
+
+// what the figures must be, computed independently of tabviews from the raw fixture rows and the recorded scores (hundredths, then divided)
+function expected(id, X, scores = FX4.scores) {
+  let pts = 0, n = 0, xs = 0, rows = 0;
+  for (let w = 1; w <= X; w++) {
+    const s = (scores[w] || []).find((r) => r.id === id);
+    if (s) { pts += Math.round(Number(s.score) * 100); n++; }
+    const r = Object.values(RAW[w - 1].players).find((p) => p.mfl === id);
+    if (r) { xs += Math.round(r.xfp * 100); rows++; }
+  }
+  return { n, rows, ppg: n ? xs / 100 / n : null, over: n ? (pts - xs) / 100 / n : null };
+}
+const half1 = (v) => (Math.sign(v) * Math.round(Math.abs(v) * 10 + 1e-9) / 10);
+const f1 = (v) => half1(v).toFixed(1);
+const sg = (v) => { const r = half1(v); return (r > 0 ? "+" : r < 0 ? "−" : "") + Math.abs(r).toFixed(1); };
+
+// ---------------- the derived copy ----------------
+test("derive: every row with an MFL id, week by week (null = no row that week), 2 decimals; names and usage left out; unmatched rows counted", () => {
+  t.equal(XD10.season, 2026); t.equal(XD10.through, 10); t.equal(XD10.fetched.length, 10); t.equal(XD10.fetched[9], "2026-11-19");
+  t.deepEqual(XD10.unmatched, RAW.map((d) => Object.values(d.players).filter((p) => !p.mfl).length), "rows without an MFL id are counted, not kept");
+  const purdy = XD10.byId["15698"]; t.equal(purdy.length, 10);
+  RAW.forEach((d, i) => { const r = Object.values(d.players).find((p) => p.mfl === "15698"); t.equal(purdy[i], r ? r.xfp : null, "week " + (i + 1)); });
+  t.equal(XD10.byId["15698"][7], null, "Week 8 (his bye): no row, null, never 0");
+  const txt = B.deriveXfpSeason(DOCS).text; t.doesNotMatch(txt, /Purdy|gsis|matchedBy|"team"|"pos"/, "no names, ids other than MFL's, or usage fields");
+  t.match(txt, /^\/\* DERIVED from site\/wire\/data\/xfp_2026_wk01\.\.wk10\.json/); t.match(txt, /Test target only/);
+  t.deepEqual(B.scan(B.XFP_OUT, txt), [], "the secret scan passes"); t.deepEqual(B.scanWriteCode(B.XFP_OUT, txt), [], "no write or network code");
+});
+test("derive refuses: a missing week, a file for another week or season, two rows for one MFL id, a missing xFP, no files", () => {
+  const edit = (i, fn) => DOCS.map((d, j) => (j === i ? Object.assign({}, d, { text: JSON.stringify(fn(JSON.parse(d.text))) }) : d));
+  t.match(B.deriveXfpSeason(DOCS.filter((d) => d.week !== 3)).why, /without a gap \(week 3 is missing\)/);
+  t.match(B.deriveXfpSeason(edit(4, (d) => Object.assign(d, { week: 6 }))).why, /xfp_2026_wk05\.json is for 2026 week 6/);
+  t.match(B.deriveXfpSeason(edit(0, (d) => Object.assign(d, { season: 2025 }))).why, /is for 2025 week 1/);
+  t.match(B.deriveXfpSeason(edit(0, (d) => { const k = Object.keys(d.players)[0]; d.players.dup = Object.assign({}, d.players[k]); return d; })).why, /two rows for MFL id/);
+  t.match(B.deriveXfpSeason(edit(0, (d) => { d.players[Object.keys(d.players)[0]].xfp = null; return d; })).why, /a missing xFP/);
+  t.match(B.deriveXfpSeason(edit(0, (d) => { d.players[Object.keys(d.players)[0]].mfl = "abc"; return d; })).why, /not a number/);
+  t.equal(B.deriveXfpSeason([]).ok, false);
+});
+
+// ---------------- the build: Test only, pinned ----------------
+test("build: only the Test target carries shared/xfp_season.pure.js, loaded right before app.js; the Beta and the Preview carry and load nothing", () => {
+  const lock = JSON.parse(fs.readFileSync(FIXLOCK, "utf8"));
+  t.deepEqual(Object.keys(lock.xfp.sources), DOCS.map((d) => d.name), "every weekly file is pinned");
+  const tt = tmp(), r = B.build(tt, SRC, git, FIXSH, FIXLOCK, { target: "test" });
+  t.ok(r.ok, JSON.stringify(r.problems));
+  t.ok(r.manifest.files.some((f) => f.path === "shared/xfp_season.pure.js"), "in the Test manifest");
+  t.equal(fs.readFileSync(path.join(tt, "shared/xfp_season.pure.js"), "utf8"), B.deriveXfpSeason(DOCS).text, "the derived bytes");
+  t.match(fs.readFileSync(path.join(tt, "index.html"), "utf8"), /<script src="lib\/rules\.js"><\/script>\n<script src="shared\/xfp_season\.pure\.js"><\/script>\n<script src="app\.js"><\/script>/);
+  const bb = tmp(), rb = B.build(bb, SRC, git, FIXSH, FIXLOCK, { target: "beta" }), pv = tmp(), rp = B.build(pv, SRC, git, FIXSH, FIXLOCK, {});
+  t.ok(rb.ok, JSON.stringify(rb.problems)); t.ok(rp.ok, JSON.stringify(rp.problems));
+  for (const [out, nm] of [[bb, "beta"], [pv, "preview"]]) {
+    t.ok(!fs.existsSync(path.join(out, "shared/xfp_season.pure.js")), nm + ": no copy");
+    t.doesNotMatch(fs.readFileSync(path.join(out, "index.html"), "utf8"), /xfp/i, nm + ": the page loads none");
+    for (const p of walk(out)) t.doesNotMatch(fs.readFileSync(p, "utf8"), /xfpData = \{/, nm + ": " + path.relative(out, p) + " defines no data");
+  }
+  t.ok(!B.ALL_PATHS.includes("shared/xfp_season.pure.js"), "never on the Preview deploy's allowlist");
+  const bun = tmp(), rq = B.build(bun, SRC, git, FIXSH, FIXLOCK, { target: "test", bundle: true });
+  t.ok(rq.ok, JSON.stringify(rq.problems)); t.ok(rq.manifest.bundle.of.some((x) => x.path === "shared/xfp_season.pure.js"), "the one-file bundle carries it in page order");
+  [tt, bb, pv, bun].forEach((d) => fs.rmSync(d, { recursive: true, force: true }));
+});
+test("build: a weekly file added, changed or removed since the pin refuses the Test build (a new week needs a reviewed re-pin)", () => {
+  const dir = tmp(), sh = path.join(dir, "shared"); fs.cpSync(FIXSH, sh, { recursive: true });
+  const lockPath = path.join(dir, "lock.json"); fs.writeFileSync(lockPath, JSON.stringify(B.computeLock(sh)));
+  const b = () => B.build(path.join(dir, "out"), SRC, git, sh, lockPath, { target: "test" });
+  t.ok(b().ok, "pinned: builds");
+  const w11 = JSON.parse(fs.readFileSync(path.join(sh, "xfp/xfp_2026_wk10.json"), "utf8")); w11.week = 11;
+  fs.writeFileSync(path.join(sh, "xfp/xfp_2026_wk11.json"), JSON.stringify(w11));
+  t.match(b().problems.join(" "), /xFP weekly files changed since they were pinned/, "added");
+  fs.rmSync(path.join(sh, "xfp/xfp_2026_wk11.json"));
+  fs.appendFileSync(path.join(sh, "xfp/xfp_2026_wk02.json"), " ");
+  t.match(b().problems.join(" "), /xFP weekly files changed since they were pinned/, "changed");
+  fs.writeFileSync(lockPath, JSON.stringify(B.computeLock(sh))); t.ok(b().ok, "re-pinned: builds again");
+  const l = JSON.parse(fs.readFileSync(lockPath, "utf8")); delete l.xfp; fs.writeFileSync(lockPath, JSON.stringify(l));
+  t.match(b().problems.join(" "), /no pin for the xFP weekly files/, "no pin");
+  t.ok(B.build(path.join(dir, "out2"), SRC, git, sh, lockPath, { target: "beta" }).ok, "the Beta does not need the pin");
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+// ---------------- the screen ----------------
+test("without the copy (Preview, Beta): every card still reads Not Available, as before", async () => {
+  const S = state({ intel: await intel() }), html = body(V.app(S));
+  team(S).players.filter((p) => p.status === "active").forEach((p) => t.match(card(html, p.id), /<span>xFP PPG<\/span><b><span class="na">Not Available<\/span><\/b>/, p.name));
+  t.doesNotMatch(html, /xFP through Week/); t.doesNotMatch(text(TV.screenHelp(S)), /usage/);
+});
+test("with the copy: xFP PPG = xFP / MFL scored games and Over Expectations = (MFL points - xFP) / games, Weeks 1..10, for every offensive card", withCopy(XD10, async () => {
+  const S = state({ intel: await intel() }), html = body(V.app(S));
+  t.doesNotMatch(html, /Not Available<\/span><\/b><\/div><div class="pfv"><span>Over/, "no Not Available pair left");
+  t.doesNotMatch(html, /xFP through Week/, "the copy reaches W*: no note");
+  let checked = 0;
+  team(S).players.filter((p) => OFF.includes(p.pos) && p.status === "active").forEach((p) => {   // IR and Taxi groups start collapsed
+    const e = expected(p.id, 10), c = card(html, p.id);
+    if (!e.n || !e.rows) { t.match(c, /<span>xFP PPG<\/span><b><span class="na" aria-label="not available">—<\/span><\/b>/, p.name + ": no evidence, a dash"); return; }
+    t.match(c, new RegExp("<span>xFP PPG</span><b>" + f1(e.ppg).replace(".", "\\.") + "</b>"), p.name + " xFP PPG");
+    t.match(c, new RegExp("<span>Over Expectations</span><b>" + sg(e.over).replace(".", "\\.").replace("+", "\\+") + "</b>"), p.name + " Over Expectations");
+    const s = TV.perfFigures(S, p.id); t.ok(Math.abs(s.model.overExpectations - (s.ppg - s.model.ppg)) < 1e-9, p.name + ": Over = PPG - xFP PPG (same weeks)");
+    checked++;
+  });
+  t.ok(checked >= 12, "most of the team's offense is checked (" + checked + ")");
+  // Brock Purdy by hand: 9 scored games (Week 8 bye), his xFP over Weeks 1-10
+  const pe = expected("15698", 10); t.equal(pe.n, 9); t.equal(pe.rows, 9);
+  t.equal(TV.perfFigures(S, "15698").model.text, f1(pe.ppg));
+}));
+test("with the copy: kickers, punters and defenders carry no xFP line; Help explains xFP once (offense only, not a forecast)", withCopy(XD10, async () => {
+  const S = state({ intel: await intel() }), html = body(V.app(S));
+  const others = team(S).players.filter((p) => !OFF.includes(p.pos) && p.status === "active");
+  t.ok(others.some((p) => p.pos === "PK") && others.some((p) => p.pos === "PN") && others.some((p) => p.pos === "DL"), "the team has K, P and defenders");
+  others.forEach((p) => { const c = card(html, p.id); t.ok(c.length > 0, p.name + " drawn"); t.doesNotMatch(c, /xFP|Over Expectations|Not Available<\/span><\/b><\/div><div class="pfv">/, p.name + ": no xFP line"); });
+  t.equal(TV.modelSlots(S, others[0], null).state, "nopos");
+  const help = text(TV.screenHelp(S));
+  t.match(help, /xFP PPG Expected points per game from his usage: what his targets, carries and throws usually score in UPS scoring\. It isn’t a forecast\. QB, RB, WR and TE only\./);
+  t.match(help, /Over Expectations His PPG minus his xFP PPG, over the same weeks\./);
+  t.doesNotMatch(help + text(html), /nflverse|ffopportunity|derived|pinned|model gate/i, "no system wording on screen");
+}));
+test("with a copy one week behind W*: one line 'xFP through Week 9.' at the top, and both figures use Weeks 1..9 (points and games too)", withCopy(XD9, async () => {
+  const S = state({ intel: await intel() }), html = body(V.app(S));
+  t.equal((html.match(/xFP through Week 9\./g) || []).length, 1, "said once");
+  const e = expected("15751", 9), e10 = expected("15751", 10), g = TV.perfFigures(S, "15751");
+  t.equal(g.model.text, f1(e.ppg)); t.equal(g.model.overText, sg(e.over)); t.equal(g.model.through, 9); t.equal(g.model.lag, true);
+  t.equal(g.n, e10.n, "the card's own game count stays through Week 10"); t.ok(e.ppg !== e10.ppg || e.over !== e10.over, "and Weeks 1..9 differ from 1..10 for this player");
+}));
+test("with the copy: '—' (never 0) for no scored game, no xFP row at all, a score that is not a number, another season, or weekly scores still loading", withCopy(XD10, async () => {
+  const S = state({ intel: await intel() });
+  const kaytron = S.model.byId["17478"], simpson = S.model.byId["17463"];
+  t.equal(TV.perfFigures(S, simpson.id).model.why, "no_games", "Ty Simpson: no scored game");
+  const noRow = clone(XD10); delete noRow.byId["17051"];
+  globalThis.UPS2027.xfpData = noRow; t.equal(TV.perfFigures(S, "17051").model.why, "no_usage", "games but no xFP row in any week: a dash, not 0.0");
+  t.match(card(body(V.app(S)), "17051"), /<span>Over Expectations<\/span><b><span class="na" aria-label="not available">—<\/span>/);
+  globalThis.UPS2027.xfpData = Object.assign(clone(XD10), { season: 2025 }); t.equal(TV.perfFigures(S, "15698").model.why, "other_season");
+  globalThis.UPS2027.xfpData = XD10;
+  const bad = clone(FX4.scores); bad["3"] = bad["3"].map((r) => (r.id === "15698" ? { id: r.id, score: "x" } : r));
+  const S2 = state({ intel: await intel({ scores: bad }) }); const m2 = TV.perfFigures(S2, "15698");
+  t.ok(m2 == null || m2.model.state !== "ok", "an unreadable score: no figure");
+  const S3 = state({ intel: await intel() }); S3.intel.scores[4] = { state: "loading" };
+  t.match(card(body(V.app(S3)), "15698"), /<span>xFP PPG<\/span><b><span class="na" aria-label="not available">—<\/span>/, "a week still loading: a dash");
+  t.ok(kaytron && TV.perfFigures(S, kaytron.id).model.state === "ok", "a 0.0-point taxi back with usage still gets figures");
+}));
+test("the app sends nothing new: no route, no request, no model field on any read for xFP", () => {
+  const dataSrc = fs.readFileSync(path.join(SRC, "lib/data.js"), "utf8");
+  t.doesNotMatch(dataSrc, /xfp/i); t.deepEqual(D.RULES.map((r) => r.path).filter((p) => /xfp|expect/i.test(p)), []);
+  const files = ["app.js", ...fs.readdirSync(path.join(SRC, "lib")).map((f) => "lib/" + f)].filter((f) => f.endsWith(".js"));
+  files.forEach((f) => t.equal((fs.readFileSync(path.join(SRC, f), "utf8").match(/\.xfpData\b/g) || []).length, f === "lib/tabviews.js" ? 1 : 0, f + ": the copy is read in exactly one place"));
+});
+
+await run("mobile2027 R31 xFP");
