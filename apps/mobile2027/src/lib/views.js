@@ -272,7 +272,7 @@
     // trades waiting on you (signed in only)
     if (S.tr) {
       var O = S.tr.offers;
-      if (!me) soon.push('<div class="hnr"><span class="in">' + F.signIn("see your trades and bids") + "</span></div>");   // A5 (11-30): the one sign-in prompt, with How
+      if (!me) soon.push('<div class="hnr"><span class="in hsign">' + F.signIn("see your trades and bids") + "</span></div>");   // A5 (11-30): the one sign-in prompt, with How
       else if (O.state === "ok" && O.inc.length) now.push(hrow("wn", O.inc.length + (O.inc.length === 1 ? " trade offer" : " trade offers") + " to you", "", "trades"));
       else if (O.state === "error") soon.push(hrow("", "Your trades couldn’t be read", "", "trades"));
     }
