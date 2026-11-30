@@ -249,18 +249,23 @@
     for (var k = 0; k < ny; k++) yrs.push(season + k);
     out += capCard(S, t) + picksCard(S, t);
 
-    out += '<div class="lbl">Roster status</div><div class="chs" role="group" aria-label="Roster status">' + CT_FILTERS.map(function (o) { return '<button class="ch" data-act="ctf" data-v="' + o[0] + '" aria-pressed="' + (c.f === o[0]) + '">' + o[1] + "</button>"; }).join("") + "</div>";
+    // Keith 2026-11-30 ("too much wasted space"): the filters are ONE compact chip block, no heading rows and no "All" chips. Each group (Roster
+    // status, Contract actions, Salary structure) is its own labeled group; nothing pressed = all players. Tapping a pressed chip clears that group.
+    function fch(act, v, label, on, off, grp) {
+      return '<button class="ch" data-act="' + act + '" data-v="' + (on ? off : v) + '" aria-pressed="' + on + '"' + (on ? ' aria-label="' + label + ', ' + grp + ' filter on. Tap to show all."' : "") + ">" + label + "</button>";
+    }
+    var fg = [];
+    fg.push('<span class="cg" role="group" aria-label="Roster status">' + CT_FILTERS.slice(1).map(function (o) { return fch("ctf", o[0], o[1], c.f === o[0], "all", "Roster status"); }).join("") + "</span>");
     if (keys) {
       var cnt = {}; Object.keys(keys).forEach(function (id) { keys[id].forEach(function (k) { cnt[k] = (cnt[k] || 0) + 1; }); });
       var shown = CX_FILTERS.filter(function (o) { return cnt[o[0]] || af === o[0]; });
-      if (shown.length) out += '<div class="lbl">Contract actions</div><div class="chs" role="group" aria-label="Contract actions">' + [["", "All"]].concat(shown).map(function (o) {
-        return '<button class="ch" data-act="cxf" data-v="' + o[0] + '" aria-pressed="' + (af === o[0]) + '">' + o[1] + (o[0] ? " " + (cnt[o[0]] || 0) : "") + "</button>";
-      }).join("") + "</div>";
+      if (shown.length) fg.push('<span class="cg" role="group" aria-label="Contract actions">' + shown.map(function (o) { return fch("cxf", o[0], o[1] + " " + (cnt[o[0]] || 0), af === o[0], "", "Contract actions"); }).join("") + "</span>");
     }
-    out += '<div class="lbl">Salary structure</div><div class="chs ldc" role="group" aria-label="Salary structure">' + CT_LOADS.map(function (o) { return '<button class="ch" data-act="ctl" data-v="' + o[0] + '" aria-pressed="' + (c.l === o[0]) + '">' + o[1] + "</button>"; }).join("") + "</div>";
+    fg.push('<span class="cg" role="group" aria-label="Salary structure">' + CT_LOADS.slice(1).map(function (o) { return fch("ctl", o[0], o[1], c.l === o[0], "all", "Salary structure"); }).join("") + "</span>");
+    out += '<div class="chs ctfl" role="group" aria-label="Filter contracts">' + fg.join("") + "</div>";
     // ONE sort control: Contract exp. | Salary | Position | Name. The active segment shows its direction (▲ ascending, ▼ descending) and says it in words; tapping it again reverses.
     var DIRW = { sal: ["lowest first", "highest first"], exp: ["soonest first", "latest first"], pos: ["QB first", "DB first"], name: ["A to Z", "Z to A"] };   // [ascending, descending]
-    out += '<div class="lbl">Sort</div><div class="seg seg4" role="group" aria-label="Sort">' + CT_SORTS.map(function (o) {
+    out += '<div class="seg seg4 ctsort" role="group" aria-label="Sort">' + CT_SORTS.map(function (o) {
       var on = c.s === o[0], shown = on ? DIRW[o[0]][c.d === 1 ? 0 : 1] : "";
       return '<button data-act="cts" data-v="' + o[0] + '" aria-pressed="' + on + '" aria-label="' + (on ? "Sorted by " + o[2] + ", " + shown + ". Tap to reverse." : "Sort by " + o[2]) + '">' + o[1] + (on ? ' <span aria-hidden="true">' + (c.d === 1 ? "▲" : "▼") + "</span>" : "") + "</button>";
     }).join("") + "</div>";

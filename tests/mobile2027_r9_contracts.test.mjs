@@ -38,7 +38,7 @@ test("sort control reads Contract exp. | Salary | Position | Name; Contract exp.
   const h = screen(player("Rico Dowdle"), {});
   t.deepEqual([...h.matchAll(/data-act="cts" data-v="(\w+)" aria-pressed="(true|false)"/g)].map((m) => m[1] + ":" + m[2]), ["exp:true", "sal:false", "pos:false", "name:false"]);
   t.deepEqual(TV.ctNextSort({ s: "exp", d: 1 }, "pos"), { s: "pos", d: 1 }); t.deepEqual(TV.ctNextSort({ s: "pos", d: 1 }, "pos"), { s: "pos", d: -1 });
-  t.match(h, /class="seg seg4"/, "the existing four-segment layout (wraps 2×2 under 360 px)");
+  t.match(h, /class="seg seg4 ctsort"/, "the existing four-segment layout (wraps 2×2 under 360 px)");
 });
 
 test("Position sort draws grouped sections in the league's order (QB first), reversed with the direction; every player appears once", () => {
@@ -204,9 +204,10 @@ test("Loading filter reads the rule classification only; 'Loading classification
   t.deepEqual([cnt("Flat"), cnt("Front-loaded"), cnt("Back-loaded")], [447, 18, 21]);
   t.equal(all.filter((p) => C.describe(p).structureWhy === "one_year_extension").length, 18, "18 plain one-year extensions");
   const tm = TEAMS.find((x) => x.id === "0010"), h = (l) => screen(tm.players[0], { l });
-  t.match(h("all"), /<div class="lbl">Salary structure<\/div><div class="chs ldc" role="group" aria-label="Salary structure">/); t.doesNotMatch(h("all"), /<div class="lbl">Loading<\/div>/);
-  t.deepEqual([...h("all").matchAll(/data-act="ctl" data-v="(\w+)" aria-pressed="(true|false)">([^<]+)</g)].map((m) => m[3] + ":" + m[2]), ["All:true", "Flat:false", "Loaded:false"]);
-  t.deepEqual([...h("all").matchAll(/data-act="ctl" data-v="(\w+)"/g)].map((m) => m[1]), ["all", "flat", "ld"], "the old fl / bl values are gone");
+  t.match(h("all"), /<span class="cg" role="group" aria-label="Salary structure">/); t.doesNotMatch(h("all"), /<div class="lbl">(Loading|Salary structure)<\/div>/, "Keith 2026-11-30: no heading rows");
+  t.deepEqual([...h("all").matchAll(/data-act="ctl" data-v="(\w+)" aria-pressed="(true|false)">([^<]+)</g)].map((m) => m[3] + ":" + m[2]), ["Flat:false", "Loaded:false"], "no All chip: nothing pressed = all");
+  t.deepEqual([...h("all").matchAll(/data-act="ctl" data-v="(\w+)"/g)].map((m) => m[1]), ["flat", "ld"], "the old fl / bl values are gone");
+  t.match(h("flat"), /data-act="ctl" data-v="all" aria-pressed="true" aria-label="Flat, Salary structure filter on\. Tap to show all\.">Flat</, "tapping the pressed chip shows all again");
   t.doesNotMatch(h("all"), /Front-loaded<\/button>|Back-loaded<\/button>/, "no separate Front-loaded or Back-loaded choice");
   t.equal(idsOf(h("flat")).length, tm.players.filter((p) => C.describe(p).structure === "Flat").length, "Flat");
   const isLd = (p) => ["Front-loaded", "Back-loaded"].includes(C.describe(p).structure), ld = idsOf(h("ld"));

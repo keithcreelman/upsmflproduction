@@ -148,8 +148,8 @@ test("Team tab order, PPG wording, Contracts filters", async () => {
   t.doesNotMatch(perf, /Actual PPG/); t.match(perf, /\bPPG\b/);
   t.match(body(V.app(S)), /data-act="pfs" data-v="ppg" aria-pressed="false">PPG</);
   const ct = body(V.app(Object.assign(S, { sub: "contracts" })));
-  t.match(ct, /<div class="lbl">Roster status<\/div>/); t.match(ct, /<div class="lbl">Salary structure<\/div>/); t.doesNotMatch(ct, /<div class="lbl">(Show|Loading)<\/div>/);
-  t.deepEqual([...ct.matchAll(/data-act="ctl" data-v="(\w+)" aria-pressed="\w+">([^<]+)</g)].map((m) => m[2]), ["All", "Flat", "Loaded"]);
+  t.match(ct, /aria-label="Roster status"/); t.match(ct, /aria-label="Salary structure"/); t.doesNotMatch(ct, /<div class="lbl">(Show|Loading|Roster status|Salary structure|Sort)<\/div>/, "Keith 2026-11-30: one compact filter block");
+  t.deepEqual([...ct.matchAll(/data-act="ctl" data-v="(\w+)" aria-pressed="\w+">([^<]+)</g)].map((m) => m[2]), ["Flat", "Loaded"]);
   const names = (html) => [...html.matchAll(/class="nmt">([^<]+)</g)].map((m) => m[1]);
   const all = names(ct), flat = names(body(V.app(Object.assign(S, { ct: Object.assign({}, S.ct, { l: "flat" }) })))), ldd = names(body(V.app(Object.assign(S, { ct: Object.assign({}, S.ct, { l: "ld" }) }))));
   t.ok(flat.length >= 1 && ldd.length >= 1, "both groups exist in the recording (Flat " + flat.length + ", Loaded " + ldd.length + ")");

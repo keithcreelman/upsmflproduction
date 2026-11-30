@@ -630,7 +630,7 @@ test("Contracts: each player's row carries the actions open for him now (no sepa
   const html = a.html(), h = text(html);
   t.doesNotMatch(html, /data-act="cxa"|All contracts|Eligible ·/, "no action filter chips and no per-action list (Keith 2026-11-29)");
   t.ok(a.W.cxReads.includes("cal:2026|all|1,3,5") && a.W.cxReads.includes("tx"), "the calendar (every row, Week 1/3/5 kickoffs) and MFL's transactions are read on entering Contracts");
-  t.match(h, /Roster status/, "the contracts list is the screen");
+  t.match(html, /aria-label="Roster status"/, "the contracts list is the screen");
   const chips = (pid) => (html.match(new RegExp('<button class="cxa[^"]*" data-act="[a-z]+" (?:data-pid|data-v)="' + pid + '"[^>]*>[^<]*<', "g")) || []).map((x) => x.replace(/^.*>/, "").replace(/<$/, ""));
   t.deepEqual(chips("13299").length, 1); t.match(chips("13299")[0], /^Extend · \d+d left$/, "George Kittle (traded-in final year): Extend, with the days left in the trade's window");
   t.match(html, /class="cxa[^"]*" data-act="card" data-pid="13299" data-tab="contract"/, "no price rows for him in this read: the chip opens his Contract tab");
@@ -642,11 +642,11 @@ test("Contracts: each player's row carries the actions open for him now (no sepa
   t.match(html, /aria-label="Extend George Kittle, open until [A-Z][a-z]{2} \d{1,2}, 2026"/);
   t.doesNotMatch(h, /Tags made this season|isn’t in this build|today’s phone app/, "no system wording on the list");
   // Keith 2026-11-29: "I also want to see the filter on the contracts tab": it narrows THIS list; only actions open for someone are offered, with counts
-  t.match(html, /<div class="lbl">Contract actions<\/div><div class="chs" role="group" aria-label="Contract actions"><button class="ch" data-act="cxf" data-v="" aria-pressed="true">All<\/button><button class="ch" data-act="cxf" data-v="extend" aria-pressed="false">Extend 3<\/button><button class="ch" data-act="cxf" data-v="mym" aria-pressed="false">MYM 1<\/button><\/div>/);
+  t.match(html, /<span class="cg" role="group" aria-label="Contract actions"><button class="ch" data-act="cxf" data-v="extend" aria-pressed="false">Extend 3<\/button><button class="ch" data-act="cxf" data-v="mym" aria-pressed="false">MYM 1<\/button><\/span>/, "Keith 2026-11-30: in the one compact filter block, no All chip");
   await a.click({ "data-act": "cxf", "data-v": "mym" }); await tick(10);
   let f = a.html();
-  t.match(f, /data-act="cxf" data-v="mym" aria-pressed="true">MYM 1</); t.match(f, /Spencer Shrader/); t.doesNotMatch(f, /George Kittle|Blake Corum|Josh Allen/, "only the MYM player is listed");
-  t.match(text(f), /Roster status/, "still the contracts list, with its other filters");
+  t.match(f, /data-act="cxf" data-v="" aria-pressed="true" aria-label="MYM 1, Contract actions filter on\. Tap to show all\.">MYM 1</); t.match(f, /Spencer Shrader/); t.doesNotMatch(f, /George Kittle|Blake Corum|Josh Allen/, "only the MYM player is listed");
+  t.match(f, /aria-label="Roster status"/, "still the contracts list, with its other filters");
   await a.click({ "data-act": "cxf", "data-v": "" }); await tick(10);
   t.match(a.html(), /George Kittle/, "All shows everyone again");
   t.equal(a.W.posts.length, 0, "view only: nothing is ever sent");
@@ -658,7 +658,7 @@ test("Contracts: an unreadable calendar shows Try again and no chips; a player's
   await a.click({ "data-act": "nav", "data-v": "team" }); await a.click({ "data-act": "sub", "data-v": "contracts" }); await tick(40);
   t.match(text(a.html()), /Couldn’t check contract actions\. Try again/); t.doesNotMatch(text(a.html()), /Couldn’t read the contract calendar/);
   t.doesNotMatch(a.html(), /class="cxa/);
-  t.match(text(a.html()), /Roster status/, "the contracts still show");
+  t.match(a.html(), /aria-label="Roster status"/, "the contracts still show");
   a.W.calFail = false;
   await a.click({ "data-act": "cxretry" }); await tick(40);
   t.match(a.html(), /class="cxa[^"]*" data-act="card" data-pid="13299"/);
