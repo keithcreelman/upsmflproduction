@@ -1091,3 +1091,12 @@ a.rsh:after{content:" ↗";color:var(--mu);font-weight:400}
 .ctfl{gap:6px 14px;margin:8px 0 6px}
 .ctfl .cg{display:inline-flex;flex-wrap:wrap;gap:6px}
 .ctsort{margin-bottom:4px}
+
+/* Players (R22, Keith 2026-11-30): search and the season's leaders */
+.fdtop{display:flex;gap:8px;align-items:center;padding:6px 0}
+.fdtop input[type="search"]{flex:1;min-width:0;box-sizing:border-box;min-height:44px;font-size:16px;padding:0 12px;border:1px solid var(--bd);border-radius:10px;background:var(--sf);color:var(--tx)}
+.fdtop .btn{flex:none}
+.fdnote{margin:2px 0 6px}
+.fdhp{flex:1;min-width:0;white-space:nowrap}
+.fdr .fdk{flex:none;width:24px;text-align:right;font-variant-numeric:tabular-nums;font-size:12px;color:var(--mu)}
+.fdr .in{flex:1;min-width:0}

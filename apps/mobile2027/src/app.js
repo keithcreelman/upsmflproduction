@@ -81,6 +81,9 @@
   // player's Contract tab, live targets only, view only. Needs MFL's transactions (acquisitions), so it rides on the Transactions read.
   S.cxUi = S.txUi && U.contractsHub && window.UPS_FRONT_OFFICE_ACTIONS ? U.contractsHub : null;
   S.cx = S.cxUi ? U.contractsHub.fresh() : null;
+  // Players (R22, Keith 2026-11-30 "go"): search every player and the season's leaders, from the 🔍 in every heading; live targets only
+  S.fdUi = S.submitMode && U.finder ? U.finder : null;
+  S.fd = S.fdUi ? U.finder.fresh() : null;
   S.mflPlayerUrl = function (pid) { return "https://www48.myfantasyleague.com/" + encodeURIComponent(String(cfg.season)) + "/player?L=" + encodeURIComponent(String(cfg.leagueId)) + "&P=" + encodeURIComponent(String(pid)); };
   S.lgSub = "scores";
 
@@ -106,7 +109,7 @@
   }
   function searchCaret() {
     var a = document.activeElement;
-    if (!a || (a.id !== "pfq" && a.id !== "mkq") || !appEl.contains(a)) return null;   // Market R14: its search box too
+    if (!a || (a.id !== "pfq" && a.id !== "mkq" && a.id !== "fdq") || !appEl.contains(a)) return null;   // Market R14: its search box too
     var s = null, e = null; try { s = a.selectionStart; e = a.selectionEnd; } catch (x) { s = e = null; }
     return { id: a.id, s: s, e: e };
   }
@@ -303,6 +306,7 @@
       // Market R14: the free agents' names, positions and clubs (also for a free agent's profile opened from the address); the week's projections
       if ((S.tab === "market" && S.mk) || (h.p && !S.model.byId[h.p])) ensurePlayers(false, true);
       if (S.tab === "market" && S.mk) { mkProj(false); mkGames(false); }
+      if (S.fd && S.fd.open) ensureFind(false);   // Players (R22) stays open across Reload: its reads are asked again
       if (S.sc && (S.tab === "home" || S.tab === "league")) scLoad(false);
       ensureHome();
       var ids = S.model.teams.map(function (t) { return t.id; });
@@ -396,6 +400,20 @@
     if (rec && !force && !again) return;
     intelRead(S.intel, "players", function (f) { return loader.loadPlayers(f); }, !!force && !!rec, null);
   }
+  // Players (R22): MFL's player list (shared with the profile and Market), this league's season points (W=YTD) and points per game (W=AVG).
+  // Each is one read, kept by the loader (player list 6 h, points 10 min); a failed read is asked again only on Try again.
+  function ensureFind(force) {
+    if (!S.fd || S.sample.on || !S.model) return;
+    if (force) { ["players", "ytd", "avg"].forEach(function (k) { if (S.intel[k] && S.intel[k].state === "error") S.intel[k] = { state: "loading" }; }); render(true); }
+    ensurePlayers(false, true);
+    ["ytd", "avg"].forEach(function (k) {
+      var rec = S.intel[k];
+      if (rec && !force) return;   // asked already (the loader keeps the answer); Try again forces a new read
+      intelRead(S.intel, k, function (f) { return loader.loadScores(k === "ytd" ? "YTD" : "AVG", f); }, !!force, null);
+    });
+  }
+  var fdTimer = null;
+  function fdTyped() { if (fdTimer) clearTimeout(fdTimer); fdTimer = setTimeout(function () { fdTimer = null; render(true); }, 200); }
   function ensurePerformance(force) {
     if (S.sample.on || !S.model || !S.model.week) return;
     var cur = S.model.week, rec = S.intel.mu[cur];
@@ -1436,7 +1454,7 @@
       if (S.tab === "team" && S.sub === "trades") loadTrades(false);
       if (S.tab === "market") loadMarket(false);
     }
-    else if (act === "nav") { S.tab = v; S.profile = null; S.sheet = null; render(); ensureIntel(); ensureLeague(); ensureHome(); if (v === "league" && S.lgSub === "schedule") ensureSchedule(false); if (v === "league" && S.lgSub === "transactions") ensureTx(false); if (v === "team" && S.tr && S.sub === "trades") loadTrades(false); if (v === "market" && S.mk) loadMarket(false); if ((v === "home" || v === "league") && S.sc) scLoad(false); }
+    else if (act === "nav") { S.tab = v; S.profile = null; S.sheet = null; if (S.fd) S.fd.open = false; render(); ensureIntel(); ensureLeague(); ensureHome(); if (v === "league" && S.lgSub === "schedule") ensureSchedule(false); if (v === "league" && S.lgSub === "transactions") ensureTx(false); if (v === "team" && S.tr && S.sub === "trades") loadTrades(false); if (v === "market" && S.mk) loadMarket(false); if ((v === "home" || v === "league") && S.sc) scLoad(false); }
     else if (act === "lgtab") { if (S.sc && (v === "scores" || v === "standings" || (v === "schedule" && S.sk) || (v === "transactions" && S.tx))) { S.lgSub = v; render(); if (v === "standings") ensureLeague(); else if (v === "schedule") ensureSchedule(false); else if (v === "transactions") ensureTx(false); else scLoad(false); } }
     else if (act === "txf" && S.tx) { S.tx.f = v || "all"; S.tx.more = false; render(true); }
     else if (act === "txmore" && S.tx) { S.tx.more = true; render(true); }
@@ -1512,6 +1530,12 @@
     else if (act === "planreset") { var tr = curTeam(); if (tr && S.plans) delete S.plans[tr.id]; S.optNote = null; render(true); }
     else if (act === "teams") { S.sheet = "teams"; render(); }
     else if (act === "capall") { S.sheet = "capall"; render(); ensureFdp(false); }
+    else if (act === "find" && S.fd) { S.fd.open = true; S.sheet = null; render(); ensureFind(false); var sc = document.getElementById("scroll"); if (sc) sc.scrollTop = 0; }   // Players (R22)
+    else if (act === "fdclose" && S.fd) { S.fd.open = false; render(); }
+    else if (act === "fdpos" && S.fd) { S.fd.pos = v; S.fd.more = 0; render(true); }
+    else if (act === "fdsort" && S.fd) { if (v === "pts" || v === "ppg") { S.fd.sort = v; S.fd.more = 0; render(true); } }
+    else if (act === "fdmore" && S.fd) { S.fd.more++; render(true); }
+    else if (act === "fdretry" && S.fd) ensureFind(true);
     else if (act === "retryfdp") { ensureFdp(true); }
     else if (act === "pickteam") { S.teamId = el.getAttribute("data-fid"); setPref("team", S.teamId); S.open = {}; S.sheet = null; pfOnTeam(); render(); }
     else if (act === "about") { S.sheet = "about"; render(); }
@@ -1550,6 +1574,7 @@
       if (ob && lp) ob.innerHTML = S.cxUi.loadedOut(S, lp); else render(true);
       return;
     }
+    if (el && S.fd && el.id === "fdq") { S.fd.q = String(el.value || "").slice(0, 40); S.fd.more = 0; fdTyped(); return; }   // Players search (redraws after a short pause)
     if (el && S.mk && el.id === "mkq") { S.mk.q = String(el.value || "").slice(0, 40); S.mk.more = 0; mkTyped(); return; }   // Market search (redraws after a short pause)
     if (!el || el.id !== "pfq") return;
     S.pf.q = String(el.value || "").slice(0, 40); S.pf.note = null;
