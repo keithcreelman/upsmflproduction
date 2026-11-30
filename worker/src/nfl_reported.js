@@ -78,13 +78,19 @@ function unxml(t) {
   return s(t).replace(/^<!\[CDATA\[([\s\S]*?)\]\]>$/, "$1").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n))).trim();
 }
+// the team's own site: https, and the PARSED hostname is the team's host or a real subdomain of it (never a substring of the URL)
+export function onTeamSite(link, host) {
+  let u; try { u = new URL(s(link)); } catch (e) { return false; }
+  const h = u.hostname.toLowerCase();
+  return u.protocol === "https:" && !!host && (h === host || h.endsWith("." + host));
+}
 export function rssItems(xml, code, idx, max = 25) {
   const out = [], host = TEAM_SITES[code];
   const blocks = s(xml).match(/<item[\s>][\s\S]*?<\/item>/g) || [];
   blocks.slice(0, 60).forEach((b) => {
     const tag = (n) => { const m = new RegExp("<" + n + "[^>]*>([\\s\\S]*?)</" + n + ">").exec(b); return m ? unxml(m[1]) : ""; };
     const title = tag("title"), link = tag("link"), when = Date.parse(tag("pubDate"));
-    if (!title || !/^https:\/\/(www\.)?[a-z0-9.-]+\//.test(link) || link.indexOf(host) < 0) return;   // the team's own site only
+    if (!title || !onTeamSite(link, host)) return;   // the team's own site only
     const m = mentions(title, idx);
     if (!m.length) return;   // a team story naming no player is left out (features, podcasts, tickets)
     out.push({ id: "team:" + link, kind: "Team site", source: "team", author: { team: code, site: host }, headline: title.slice(0, 300),

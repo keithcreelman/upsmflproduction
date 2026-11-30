@@ -86,9 +86,10 @@ const TEAM_STATS = [["totalYards", "Total yards"], ["netPassingYards", "Passing"
 // every group UPS scores (Keith 2026-11-29: "nfl stats needs our defense and kicking"): offense, then IDP defense, then kicking, punting, returns
 const GROUPS = ["passing", "rushing", "receiving", "defensive", "interceptions", "fumbles", "kicking", "punting", "kickReturns", "puntReturns"];
 export function gameParams(q) {
-  const ev = s(q.get("event")), season = s(q.get("season") || String(new Date().getUTCFullYear()));
+  // no calendar-year fallback: an omitted season is taken from ESPN's own game record (header.season.year) in readGame
+  const ev = s(q.get("event")), season = s(q.get("season"));
   if (!/^\d{6,12}$/.test(ev)) return { ok: false, error: "event must be ESPN's game id" };
-  if (!/^20\d\d$/.test(season)) return { ok: false, error: "season must be a year like 2026" };
+  if (season && !/^20\d\d$/.test(season)) return { ok: false, error: "season must be a year like 2026" };
   return { ok: true, event: ev, season };
 }
 export function normalizeGame(j, map = {}) {
@@ -110,7 +111,9 @@ export function normalizeGame(j, map = {}) {
   return { state: s(st.state) || "pre", completed: !!st.completed, detail: s(st.shortDetail || st.detail), teams };
 }
 export async function readGame(p, { fetchImpl = fetch, cache = null, now = Date.now, map = null } = {}) {
-  const key = `https://ups-cache.internal/nfl-game/${p.event}`;
+  // The answer maps ESPN athletes to MFL ids for ONE season, so the cache key carries the season (the caller's, or "auto" when it gave none)
+  // and a stored answer is only ever one whose season ESPN's own record confirmed.
+  const key = `https://ups-cache.internal/nfl-game/${p.event}/${p.season || "auto"}`;
   if (cache) { const hit = await cache.match(key).catch(() => null); if (hit) return hit.json(); }
   let r;
   try { r = await fetchImpl(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=${p.event}`, { headers: { "User-Agent": "upsmflproduction-worker", Accept: "application/json" } }); }
@@ -118,8 +121,13 @@ export async function readGame(p, { fetchImpl = fetch, cache = null, now = Date.
   if (!r.ok) return { ok: false, source: "espn", error: "ESPN answered " + r.status };
   const j = await r.json().catch(() => null);
   if (!j || !j.header) return { ok: false, source: "espn", error: "ESPN's answer was not a game summary" };
-  const out = { ok: true, source: "espn", event: p.event, fetched_at: new Date(now()).toISOString(), ...normalizeGame(j, map || (await readEspnMap(p.season, { fetchImpl, cache }))) };
-  // a finished game is kept ten minutes, one being played thirty seconds
-  if (cache) await cache.put(key, new Response(JSON.stringify(out), { headers: { "Content-Type": "application/json", "Cache-Control": "max-age=" + (out.completed ? 600 : 30) } })).catch(() => {});
+  const canon = s(j.header.season && j.header.season.year);   // the game's own season, from ESPN's record
+  if (canon && !/^20\d\d$/.test(canon)) return { ok: false, source: "espn", error: "ESPN's game record has no usable season" };
+  if (canon && p.season && canon !== p.season) return { ok: false, source: "espn", error: `event ${p.event} belongs to the ${canon} season, not ${p.season}` };
+  const season = canon || p.season;
+  if (!season) return { ok: false, source: "espn", error: "ESPN's game record does not say which season it belongs to; pass season" };
+  const out = { ok: true, source: "espn", event: p.event, season, fetched_at: new Date(now()).toISOString(), ...normalizeGame(j, map || (await readEspnMap(season, { fetchImpl, cache }))) };
+  // a finished game is kept ten minutes, one being played thirty seconds; an answer whose season ESPN did not confirm is not kept
+  if (cache && canon) await cache.put(key, new Response(JSON.stringify(out), { headers: { "Content-Type": "application/json", "Cache-Control": "max-age=" + (out.completed ? 600 : 30) } })).catch(() => {});
   return out;
 }

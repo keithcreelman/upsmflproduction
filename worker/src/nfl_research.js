@@ -77,7 +77,7 @@ export async function readDepth(p, { fetchImpl = fetch, cache = null, now = Date
   });
 }
 
-// every team at once, for the by-position view (Keith's screenshot: QB, RB, WR ... one row per NFL team). One ESPN read per team (32), each
+// every team at once, for the by-position view (Keith's screenshot: QB, RB, WR ... one row per NFL team). One ESPN read per team (32) plus the team list and MFL's player map when cold (34 outside reads at most), each
 // kept an hour on its own, the whole kept an hour; a team ESPN can't answer for is listed as missing, never dropped silently.
 export async function readDepthAll(p, { fetchImpl = fetch, cache = null, now = Date.now, map = null, ids = null } = {}) {
   return cached(cache, `https://ups-cache.internal/nfl-depth/${p.season}/ALL`, 3600, async () => {

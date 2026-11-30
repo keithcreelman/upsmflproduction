@@ -65,7 +65,7 @@ test("the route: GET only, refuses bad parameters before asking ESPN, 502 when E
 
 test("one game's box score: the team comparison and each team's lines for every group UPS scores (offense, defense, kicking, punting, returns); nothing else from the summary", async () => {
   const st = (name, displayValue) => ({ name, displayValue, label: name });
-  const SUM = { header: { competitions: [{ status: { type: { state: "post", completed: true, shortDetail: "Final" } }, competitors: [{ homeAway: "home", score: "26", team: { abbreviation: "LAR" } }, { homeAway: "away", score: "13", team: { abbreviation: "GB" } }] }] },
+  const SUM = { header: { season: { year: 2026 }, competitions: [{ status: { type: { state: "post", completed: true, shortDetail: "Final" } }, competitors: [{ homeAway: "home", score: "26", team: { abbreviation: "LAR" } }, { homeAway: "away", score: "13", team: { abbreviation: "GB" } }] }] },
     boxscore: { teams: [{ team: { abbreviation: "GB" }, statistics: [st("totalYards", "244"), st("turnovers", "3"), st("possessionTime", "19:20"), st("interceptions", "2"), st("interceptions", "9")] }, { team: { abbreviation: "LAR" }, statistics: [st("totalYards", "373"), st("turnovers", "1")] }],
       players: [{ team: { abbreviation: "GB" }, statistics: [{ name: "passing", labels: ["C/ATT", "YDS"], athletes: [{ athlete: { displayName: "Jordan Love", links: [link] }, stats: ["17/29", "198"] }] }, { name: "defensive", labels: ["TOT"], athletes: [{ athlete: { displayName: "X" }, stats: ["9"] }] }] }] },
     news: { articles: [{ links: [link] }] }, pickcenter: [{ links: [link] }], odds: [{ link }] };
@@ -82,6 +82,25 @@ test("one game's box score: the team comparison and each team's lines for every 
   let calls = 0; const f = async () => { calls++; return new Response(JSON.stringify(SUM)); };
   await N.readGame({ event: "401873079", season: "2026" }, { fetchImpl: f, cache, map: {} }); await N.readGame({ event: "401873079", season: "2026" }, { fetchImpl: f, cache, map: {} });
   t.equal(calls, 1, "cached");
+  // cross-season isolation (Codex MAT-1): the key carries the season, the event's own season (ESPN header) decides, a disagreeing season is refused
+  // and never cached, and the athlete map is the event's season's, not the caller's
+  const store2 = new Map(), cache2 = { match: async (k) => (store2.has(k) ? new Response(store2.get(k)) : undefined), put: async (k, r) => { store2.set(k, await r.text()); } };
+  const seasons = []; const f2 = async (u) => { const m = /\/(\d{4})\/export/.exec(u); if (m) { seasons.push(m[1]); return new Response(JSON.stringify({ players: { player: [] } })); } return new Response(JSON.stringify(SUM)); };
+  const bad = await N.readGame({ event: "401873079", season: "2025" }, { fetchImpl: f2, cache: cache2 });
+  t.equal(bad.ok, false); t.match(bad.error, /2026 season, not 2025/); t.equal(store2.size, 0, "a refused season stores nothing"); t.equal(seasons.length, 0, "no map is built for a refused season");
+  const good = await N.readGame({ event: "401873079", season: "2026" }, { fetchImpl: f2, cache: cache2 });
+  t.equal(good.ok, true); t.equal(good.season, "2026"); t.deepEqual(seasons, ["2026"]);
+  t.deepEqual([...store2.keys()], ["https://ups-cache.internal/nfl-game/401873079/2026"], "key = event + season");
+  const again = await N.readGame({ event: "401873079", season: "2025" }, { fetchImpl: f2, cache: cache2 });
+  t.equal(again.ok, false, "the 2026 entry is never served to a 2025 request");
+  const auto = await N.readGame({ event: "401873079" }, { fetchImpl: f2, cache: cache2 });
+  t.equal(auto.ok, true); t.equal(auto.season, "2026", "no season given: ESPN's own season, not the calendar year");
+  t.equal(N.gameParams(new URLSearchParams({ event: "401873079" })).season, "", "no calendar-year default");
+  const noSeason = { header: { competitions: SUM.header.competitions }, boxscore: SUM.boxscore }, f3 = async () => new Response(JSON.stringify(noSeason));
+  t.equal((await N.readGame({ event: "401873079" }, { fetchImpl: f3, cache: cache2 })).ok, false, "unknown season and none given: refused, not guessed");
+  const store3 = new Map(), cache3 = { match: async (k) => (store3.has(k) ? new Response(store3.get(k)) : undefined), put: async (k, r) => { store3.set(k, await r.text()); } };
+  t.equal((await N.readGame({ event: "401873079", season: "2026" }, { fetchImpl: async (u) => (/export/.test(u) ? new Response("{}") : new Response(JSON.stringify(noSeason))), cache: cache3 })).ok, true);
+  t.equal(store3.size, 0, "a season ESPN did not confirm is not cached");
   const at = SRC.indexOf('path === "/api/nfl-game" && request.method === "GET"'), block = SRC.slice(at, at + 600);
   t.match(block, /if \(!p\.ok\) return jsonOut\(400/); t.doesNotMatch(block, /UPS_MFL_DB|prepare\(/);
 });
