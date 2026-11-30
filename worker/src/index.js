@@ -57,7 +57,7 @@ import { runLineupDmSweep, runLineupBooking, runLineupBookingFastPath, runLineup
 import { sendLineupCorrectionDm } from "./lineup_correction.js";
 import { listLineupCases, recordLineupRuling, previewLineupNotice, postLineupNotice, verifyLineupSanction, verifyInjuryThread, runLineupAutoPublish, alertMassBooking, alertBookingSkips, previewStandingRule } from "./lineup_rulings.js";
 import { checkForfeitedPicks, reconcileForfeitedPicks, selectForfeitedPick, markForfeitedPicks } from "./lineup_forfeits.js";
-import { checkMymEligibility, MYM_MAX_PER_SEASON, MYM_WINDOW_DAYS } from "./mym_guard.js";
+import { checkMymEligibility, MYM_MAX_PER_SEASON, MYM_WINDOW_DAYS, MYM_COUNT_UNREADABLE_DETAIL } from "./mym_guard.js";
 import { checkRestructureCap, checkRestructureWindow, RESTRUCTURE_MAX_PER_SEASON } from "./restructure_cap.js";
 import { computeWeekComplete, computeFinalizedThroughWeek, shouldSkipRebuild, computeMflScoresFingerprint } from "./leaderboard_coverage.js";
 import { checkQbCaps, MAX_ACTIVE_QBS, MAX_STARTING_QBS } from "./qb_cap_check.js";
@@ -61017,7 +61017,12 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             fid: franchiseId, playerId,
             isCommishOverride: !!(sessionByApiKey || commishOverrideFlag),
             acquisition: mymAcq, week1KickoffUnix: mymWeek1,
-          }).catch((e) => ({ allowed: true, reason: "guard_error", detail: String(e && e.message || e) }));
+          }).catch((e) => {
+            // #1547 MAT-1: a guard that threw has checked NOTHING, so it refuses (it used to allow). The owner reads a plain message;
+            // the error itself goes to the log, not the screen.
+            console.error(`[offer-mym] §C3 guard error for fid=${franchiseId} pid=${playerId}: ${String(e && e.message || e)}`);
+            return { allowed: false, reason: "guard_error", detail: MYM_COUNT_UNREADABLE_DETAIL };
+          });
           if (mymGuard.overridden) {
             console.log(`[offer-mym] §C3 ${mymGuard.reason} OVERRIDDEN by commish for fid=${franchiseId} pid=${playerId}`);
           }
