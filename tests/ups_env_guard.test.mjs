@@ -791,19 +791,24 @@ test("redirects: every hop is decided again; method, body and credentials follow
 
 // UPS sign-in token through the TEST deployment (Keith 2026-11-29 "B now"): the test site trades the link's MFL id for a token; the
 // ledger keeps only hashes, never the id; the preflight lets the site send the token header; another league is still refused.
-test("sign-in token on the test deployment: traded once, the token signs in, the MFL id is in no table, 74598 still refused", withMfl(async (mfl) => {
+test("sign-in token on the test deployment: the link lands on /m2/ with only the token, the token signs in, the MFL id is in no table, 74598 still refused", withMfl(async (mfl) => {
   const SITE = "https://ups-test-25625.pages.dev";
   const KEY = Buffer.from(Array.from({ length: 32 }, (_, i) => 200 - i)).toString("base64");
   const env = testEnv({ TEST_SITE_ORIGINS: SITE, UPS_SESSION_KEY: KEY });
   const pre = await viaEntry(env, "OPTIONS", "/api/session?L=25625", { headers: { Origin: SITE, "Access-Control-Request-Method": "GET", "Access-Control-Request-Headers": "x-ups-session" } });
   t.equal(pre.status, 204); t.match(pre.headers.get("access-control-allow-headers"), /X-UPS-Session/);
-  const made = await viaEntry(env, "POST", "/api/session?L=25625&YEAR=2026", { body: { mfl_user_id: OWNER_TOK }, headers: { Origin: SITE, "Idempotency-Key": "sess-key-0001" } });
-  t.equal(made.status, 200); t.equal(made.json.franchise_id, "0012"); t.match(made.json.token, /^u1\./);
-  const who = await viaEntry(env, "GET", "/api/session?L=25625&YEAR=2026", { headers: { "X-UPS-Session": made.json.token } });
+  // the 25625 home-page link opens the worker; it lands on the test site's 2.0 page with only the token, in the fragment
+  const start = await viaEntry(env, "GET", "/api/session/start?L=25625&YEAR=2026&MFL_USER_ID=" + encodeURIComponent(OWNER_TOK));
+  t.equal(start.status, 302); const loc = start.headers.get("Location") || "";
+  t.match(loc, /^https:\/\/ups-test-25625\.pages\.dev\/m2\/#ups_session=u1\./); t.doesNotMatch(loc, new RegExp(OWNER_TOK));
+  const token = new URLSearchParams(loc.split("#")[1]).get("ups_session");
+  const who = await viaEntry(env, "GET", "/api/session?L=25625&YEAR=2026", { headers: { "X-UPS-Session": token } });
   t.equal(who.status, 200); t.equal(who.json.franchise_id, "0012");
   const db = env.UPS_MFL_DB.raw, tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((r) => r.name);
   for (const tb of tables) t.doesNotMatch(JSON.stringify(db.prepare(`SELECT * FROM "${tb}"`).all()), new RegExp(OWNER_TOK), `table ${tb} holds no MFL id`);
-  const prod = await viaEntry(env, "GET", "/api/session?L=74598&YEAR=2026", { headers: { "X-UPS-Session": made.json.token } });
+  const prod = await viaEntry(env, "GET", "/api/session?L=74598&YEAR=2026", { headers: { "X-UPS-Session": token } });
+  const prodStart = await viaEntry(env, "GET", "/api/session/start?L=74598&YEAR=2026&MFL_USER_ID=" + encodeURIComponent(OWNER_TOK));
+  t.notEqual(prodStart.status, 302, "the test worker never signs anyone in to the production league");
   t.notEqual(prod.status, 200, "the production league is refused before the token is looked at");
   t.equal(importsTo(mfl, "74598").length, 0);
 }));
