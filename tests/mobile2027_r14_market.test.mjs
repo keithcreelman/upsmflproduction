@@ -12,6 +12,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { t, test, run } from "./fixtures/mini_test.mjs";
+import { OWNER_TOKEN, signedInStorage, headerOf, sessionRoute } from "./fixtures/mobile2027_session.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SRC = path.join(HERE, "..", "apps", "mobile2027", "src");
@@ -41,7 +42,8 @@ function boot(opts = {}) {
   const players = FX.roster_workbench.teams.flatMap((tm) => tm.players.map((p) => ({ id: p.id, name: p.name, position: p.position, team: p.nfl_team }))).concat(FA);
   const fetchFake = async (url, o) => {
     const u = new URL(url), p = u.pathname, m = (o && o.method) || "GET", b = o && o.body ? JSON.parse(o.body) : null, T = u.searchParams.get("TYPE");
-    calls.push({ url, path: p, method: m, body: b });
+    calls.push({ url, path: p, method: m, body: b, opts: o });
+    const ses = sessionRoute(p, m, o, ME, "Blake Bombers"); if (ses) return answer(ses[0], ses[1]);   // sign-in (Keith 2026-11-29 "B now"): not a league write
     if (m === "POST") W.posts.push({ path: p, key: o.headers["Idempotency-Key"], body: b });
     if (p === "/api/me") return answer(200, { configured: true, franchise_id: ME, franchise_name: "Blake Bombers" });
     if (p === "/api/waivers/state") return answer(200, { ok: true, write_enabled: true, window: { mode: W.mode, next_bbid_run_label: "Sat Nov 28, 9:00 AM ET", fcfs_closes_label: "" },
@@ -73,7 +75,7 @@ function boot(opts = {}) {
     if (T === "weeklyResults") return answer(200, FX.weekly_results);
     return answer(404, {});
   };
-  const listeners = {}, storage = opts.signedOut ? {} : { ups_mfl_user_id: "owner-token" };
+  const listeners = {}, storage = opts.signedOut ? {} : signedInStorage();
   const appEl = { innerHTML: "", addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); }, contains: () => true, querySelector: () => null, querySelectorAll: () => [] };
   const location = { hash: "", pathname: "/m2/", search: "", href: "https://ups-test-25625.pages.dev/m2/" };
   const ctx = vm.createContext({
@@ -112,7 +114,8 @@ test("Market loads its reads, shows the window and the free agents, and POSTs no
   t.match(tx, /Blind bids · next run Sat Nov 28, 9:00 AM ET/);
   for (const r of ["/api/waivers/state", "/api/waivers/availability", "/api/waivers/pending", "/api/hot-cold"]) t.ok(a.calls.some((c) => c.path === r), r + " read");
   t.ok(a.calls.some((c) => c.path === "/api/mfl-export" && new URL(c.url).searchParams.get("TYPE") === "freeAgents"), "MFL's free agents read");
-  t.equal(new URL(a.calls.find((c) => c.path === "/api/waivers/pending").url).searchParams.get("MFL_USER_ID"), "owner-token", "the owner's own sign-in reads the bids");
+  const pend = a.calls.find((c) => c.path === "/api/waivers/pending");
+  t.equal(headerOf(pend.opts), OWNER_TOKEN, "the owner's own sign-in reads the bids"); t.equal(new URL(pend.url).searchParams.get("MFL_USER_ID"), null, "with no MFL session id in the address");
   t.match(tx, /R\. Quiet/); t.match(tx, /4 free agents/, "the team defense is not a UPS position"); t.equal(a.W.posts.length, 0, "reads only");
   const proj = a.calls.find((c) => c.path === "/api/mfl-export" && new URL(c.url).searchParams.get("TYPE") === "projectedScores");
   t.ok(proj, "MFL's projections read"); t.equal(new URL(proj.url).searchParams.get("W"), String(FX.current_lineup_week.week), "for the lineup week");

@@ -8,6 +8,7 @@ import vm from "node:vm";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { t, test, run } from "./fixtures/mini_test.mjs";
+import { OWNER_TOKEN, signedInStorage, headerOf } from "./fixtures/mobile2027_session.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const APP = path.join(HERE, "..", "apps", "mobile2027"), SRC = path.join(APP, "src");
@@ -49,7 +50,7 @@ function inv(S, fid) {
 // lib/submit.js against a fake browser
 function browser(stored, answers) {
   const calls = [], store = Object.assign({}, stored || {});
-  const win = { location: { href: "https://ups-test-25625.pages.dev/m2/" }, crypto: globalThis.crypto, URL, Uint8Array, JSON, Promise, String, Object, Array, Date,
+  const win = { location: { href: "https://ups-test-25625.pages.dev/m2/" }, crypto: globalThis.crypto, URL, URLSearchParams, Uint8Array, JSON, Promise, String, Object, Array, Date,
     history: { replaceState: () => {} },
     localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } },
     fetch: (url, opts) => { calls.push({ url, opts }); const a = answers(url, opts); return Promise.resolve({ ok: a.status < 400, status: a.status, text: () => Promise.resolve(JSON.stringify(a.body)), headers: { get: () => "" } }); } };
@@ -61,18 +62,18 @@ const CFGT = { workerBase: "https://ups-test.keith-creelman.workers.dev", league
 const route = (c) => { const u = new URL(c.url); return u.origin + u.pathname; };
 
 test("submit.js: offers is a GET with the owner's sign-in; check, create and every action are one POST each with a new Idempotency-Key, credentials omitted", async () => {
-  const W = browser({ ups_mfl_user_id: "tok" }, (url) => ({ status: 200, body: { ok: true, incoming: [], outgoing: [] } }));
+  const W = browser(signedInStorage(), (url) => ({ status: 200, body: { ok: true, incoming: [], outgoing: [] } }));
   await W.api.offers(CFGT, "0001");
   const g = W.calls[0], gu = new URL(g.url);
   t.equal(route(g), "https://ups-test.keith-creelman.workers.dev/api/trades/proposals"); t.equal(g.opts.method, "GET"); t.equal(g.opts.credentials, "omit");
-  t.equal(gu.searchParams.get("MFL_USER_ID"), "tok"); t.equal(gu.searchParams.get("franchise_id"), "0001"); t.equal(gu.searchParams.get("L"), "25625"); t.equal(gu.searchParams.get("YEAR"), "2026");
+  t.equal(headerOf(g.opts), OWNER_TOKEN, "the owner's read carries the token header"); t.equal(gu.searchParams.get("MFL_USER_ID"), null, "and no MFL session id in the address"); t.equal(gu.searchParams.get("franchise_id"), "0001"); t.equal(gu.searchParams.get("L"), "25625"); t.equal(gu.searchParams.get("YEAR"), "2026");
   await W.api.check(CFGT, "0001", [{ from: "0001", to: "0002", asset_tokens: ["P_1"], cap_k: 0 }]);
   await W.api.create(CFGT, { from_franchise_id: "0001", to_franchise_id: "0002", payload: {} }, "sig-1");
   await W.api.action(CFGT, "0001", "accept", "123", "");
   await W.api.action(CFGT, "0001", "reject", "124", "no thanks");
   const posts = W.calls.slice(1);
   t.deepEqual(posts.map(route).map((u) => u.replace("https://ups-test.keith-creelman.workers.dev", "")), ["/api/trades/compliance-preview", "/api/trades/proposals", "/api/trades/proposals/action", "/api/trades/proposals/action"]);
-  posts.forEach((c) => { t.equal(c.opts.method, "POST"); t.equal(c.opts.credentials, "omit"); t.match(c.opts.headers["Idempotency-Key"], /^m27-/); t.equal(new URL(c.url).searchParams.get("MFL_USER_ID"), "tok"); });
+  posts.forEach((c) => { t.equal(c.opts.method, "POST"); t.equal(c.opts.credentials, "omit"); t.match(c.opts.headers["Idempotency-Key"], /^m27-/); t.equal(headerOf(c.opts), OWNER_TOKEN); t.equal(new URL(c.url).searchParams.get("MFL_USER_ID"), null); });
   t.equal(new Set(posts.map((c) => c.opts.headers["Idempotency-Key"])).size, 4, "a new key for every request");
   t.deepEqual(JSON.parse(posts[1].opts.body).cap_ack, { signature: "sig-1" }, "an acknowledged overage is sent with its signature");
   const a = JSON.parse(posts[2].opts.body); t.equal(a.action, "accept"); t.equal(a.trade_id, "123"); t.equal(a.franchise_id, "0001"); t.equal(a.acting_franchise_id, "0001"); t.equal(a.league_id, "25625");

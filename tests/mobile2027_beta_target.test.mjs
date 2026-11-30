@@ -43,7 +43,10 @@ test("beta target: production worker and league, live data, the write module; pr
 });
 test("beta target: the write module keeps its key and drops only the header when the config says so; the preview deploy refuses a beta build", () => {
   const sub = fs.readFileSync(path.join(SRC, "lib/submit.js"), "utf8");
-  t.match(sub, /headers: cfg\.idempotencyHeader === false \? \{ "Content-Type": "application\/json" \} : \{ "Content-Type": "application\/json", "Idempotency-Key": key \}/);
+  // sign-in token (Keith 2026-11-29 "B now"): the Beta's headers are Content-Type plus X-UPS-Session (added after); still no Idempotency-Key
+  t.match(sub, /var h = cfg\.idempotencyHeader === false \? \{ "Content-Type": "application\/json" \} : \{ "Content-Type": "application\/json", "Idempotency-Key": key \};/);
+  t.match(sub, /\n    h = authHeaders\(h\);/, "every write adds the token header (the app sends no sign-in of its own: the worker does it, Keith 2026-11-29 \"A\")");
+  t.match(sub, /headers: h, body: JSON\.stringify\(bodyObj\)/);
   t.equal(B.scanSubmit("lib/submit.js", sub).length, 0, "the submit scan passes unchanged");
   const out = tmp(), r = bld(out, { target: "beta" });
   t.ok(r.ok);

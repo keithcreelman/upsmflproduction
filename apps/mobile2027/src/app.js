@@ -1418,7 +1418,7 @@
     else if (act === "leavesubmit") { var L0 = S.leave; S.leave = null; S.sheet = null; render(); doSubmit(function () { S.leave = L0; replayLeave(false); }); }
     else if (act === "leavediscard") replayLeave(true);
     else if (act === "leavestay") { S.leave = null; S.sheet = null; render(); }
-    else if (act === "signout") { if (U.submit) U.submit.signOut(); S.me = { signedIn: false, why: "Signed out" }; render(true); }
+    else if (act === "signout") { if (U.submit) U.submit.signOut(cfg); S.me = { signedIn: false, why: "Signed out" }; render(true); }   // the worker ends the token
     else if (act === "hgo") {   // Home › Needs you: each row opens the screen that fixes it
       if (v === "lineup" || v === "roster") { S.tab = "team"; S.sub = "roster"; if (v === "lineup") { S.view = "lineup"; S.wk = null; } }
       else if (v === "trades" && S.tr) { S.tab = "team"; S.sub = "trades"; }
