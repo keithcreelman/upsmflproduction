@@ -84,6 +84,7 @@
   // Players (R22, Keith 2026-11-30 "go"): search every player and the season's leaders, from the 🔍 in every heading; live targets only
   S.fdUi = S.submitMode && U.finder ? U.finder : null;
   S.fd = S.fdUi ? U.finder.fresh() : null;
+  S.rulesUi = S.fdUi && U.rules ? U.rules : null;   // Rules (R24, Keith 2026-11-30): 🔍 › Rules, the owner rulebook (no reads: it ships with the app)
   // League calendar (R23, Keith 2026-11-30 "go"): Home's League dates card and the Calendar sheet, from the worker's league dates; live targets only
   S.calUi = S.submitMode && U.calendar ? U.calendar : null;
   S.mflPlayerUrl = function (pid) { return "https://www48.myfantasyleague.com/" + encodeURIComponent(String(cfg.season)) + "/player?L=" + encodeURIComponent(String(cfg.leagueId)) + "&P=" + encodeURIComponent(String(pid)); };
@@ -111,7 +112,7 @@
   }
   function searchCaret() {
     var a = document.activeElement;
-    if (!a || (a.id !== "pfq" && a.id !== "mkq" && a.id !== "fdq") || !appEl.contains(a)) return null;   // Market R14: its search box too
+    if (!a || (a.id !== "pfq" && a.id !== "mkq" && a.id !== "fdq" && a.id !== "fdrq") || !appEl.contains(a)) return null;   // Market R14: its search box too
     var s = null, e = null; try { s = a.selectionStart; e = a.selectionEnd; } catch (x) { s = e = null; }
     return { id: a.id, s: s, e: e };
   }
@@ -414,6 +415,7 @@
       intelRead(S.intel, k, function (f) { return loader.loadScores(k === "ytd" ? "YTD" : "AVG", f); }, !!force, null);
     });
   }
+  function fdTop() { var sc = document.getElementById("scroll"); if (sc) sc.scrollTop = 0; }
   var fdTimer = null;
   function fdTyped() { if (fdTimer) clearTimeout(fdTimer); fdTimer = setTimeout(function () { fdTimer = null; render(true); }, 200); }
   function ensurePerformance(force) {
@@ -1544,6 +1546,8 @@
     else if (act === "calretry" && S.calUi) ensureLeagueCal(true);
     else if (act === "find" && S.fd) { S.fd.open = true; S.sheet = null; render(); ensureFind(false); var sc = document.getElementById("scroll"); if (sc) sc.scrollTop = 0; }   // Players (R22)
     else if (act === "fdclose" && S.fd) { S.fd.open = false; render(); }
+    else if (act === "fdmode" && S.fd) { if (v === "rules" && S.rulesUi) S.fd.mode = "rules"; else if (v === "players") { S.fd.mode = "players"; ensureFind(false); } render(); fdTop(); }
+    else if (act === "rbtopic" && S.fd) { S.fd.topic = v || ""; render(); fdTop(); }   // a Rules topic ("" = back to the list or the results)
     else if (act === "fdpos" && S.fd) { S.fd.pos = v; S.fd.more = 0; render(true); }
     else if (act === "fdsort" && S.fd) { if (v === "pts" || v === "ppg") { S.fd.sort = v; S.fd.more = 0; render(true); } }
     else if (act === "fdmore" && S.fd) { S.fd.more++; render(true); }
@@ -1586,6 +1590,7 @@
       if (ob && lp) ob.innerHTML = S.cxUi.loadedOut(S, lp); else render(true);
       return;
     }
+    if (el && S.fd && el.id === "fdrq") { S.fd.rq = String(el.value || "").slice(0, 60); S.fd.topic = ""; fdTyped(); return; }   // Rules search
     if (el && S.fd && el.id === "fdq") { S.fd.q = String(el.value || "").slice(0, 40); S.fd.more = 0; fdTyped(); return; }   // Players search (redraws after a short pause)
     if (el && S.mk && el.id === "mkq") { S.mk.q = String(el.value || "").slice(0, 40); S.mk.more = 0; mkTyped(); return; }   // Market search (redraws after a short pause)
     if (!el || el.id !== "pfq") return;

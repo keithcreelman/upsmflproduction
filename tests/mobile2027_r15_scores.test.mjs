@@ -26,6 +26,7 @@ const BUILD = await import(pathToFileURL(path.join(HERE, "..", "apps", "mobile20
 const INJURY_PURE = BUILD.derivedBytes(BUILD.DERIVED[0], path.join(HERE, "fixtures/mobile2027/shared")).toString("utf8");
 const LIVE_D = BUILD.DERIVED.find((d) => d.name === "live_scoring.js");
 const LIVE_PURE = BUILD.derivedBytes(LIVE_D, path.join(HERE, "fixtures/mobile2027/shared")).toString("utf8");   // the reviewed copy, never the live classic file
+const RULES_PURE = BUILD.deriveRulesTopics(fs.readFileSync(path.join(HERE, "fixtures/mobile2027/rules_data.js"), "utf8")).text;   // R24: the derived rulebook, from a fixture copy
 // Contracts R17a: pinned copies of the classic files (tests never read site/ itself): the shared window rule as of #1539, and the Front Office mirror,
 // derived exactly as the build derives it
 const CX_FIX = (f) => fs.readFileSync(path.join(HERE, "fixtures/mobile2027/contracts", f), "utf8");
@@ -140,7 +141,7 @@ function boot(opts = {}) {
   ctx.matchMedia = () => ({ matches: false, addEventListener() {} });
   ctx.addEventListener = () => {};
   vm.runInContext(INJURY_PURE, ctx);
-  for (const f of ["config.js", "lib/format.js", "lib/contract.js", "lib/reviewed_names.js", "lib/adjust.js", "lib/model.js", "lib/roster.js", "lib/planner.js", "lib/coverage.js", "lib/data.js", "lib/recorded.js", "lib/photo.js", "lib/sample.js", "lib/clubhist.js", "lib/ranks.js", "lib/complete.js", "lib/boxlog.js", "lib/statranks.js", "lib/tabviews.js", "lib/breakdown.js", "lib/standings.js", "lib/standview.js", "lib/views.js", "lib/submit.js", "lib/tradeimpact.js", "lib/trades.js", "lib/market.js", "shared/live_scoring.pure.js", "lib/scores.js", "shared/standings_race.js", "shared/standings_clinch.js", "shared/odds_display.js", "lib/standings_sample.js", "lib/research.js", "lib/finder.js", "lib/calendar.js", "app.js"]) {
+  for (const f of ["config.js", "lib/format.js", "lib/contract.js", "lib/reviewed_names.js", "lib/adjust.js", "lib/model.js", "lib/roster.js", "lib/planner.js", "lib/coverage.js", "lib/data.js", "lib/recorded.js", "lib/photo.js", "lib/sample.js", "lib/clubhist.js", "lib/ranks.js", "lib/complete.js", "lib/boxlog.js", "lib/statranks.js", "lib/tabviews.js", "lib/breakdown.js", "lib/standings.js", "lib/standview.js", "lib/views.js", "lib/submit.js", "lib/tradeimpact.js", "lib/trades.js", "lib/market.js", "shared/live_scoring.pure.js", "lib/scores.js", "shared/standings_race.js", "shared/standings_clinch.js", "shared/odds_display.js", "lib/standings_sample.js", "lib/research.js", "lib/finder.js", "lib/calendar.js", "shared/rules_topics.pure.js", "lib/rules.js", "app.js"]) {
     if (f === "app.js" && opts.cx) {
       vm.runInContext(CX_FIX("contract_windows.js"), ctx, { filename: "shared/contract_windows.js" });
       vm.runInContext(FOA_PURE, ctx, { filename: "shared/front_office_actions.pure.js" });
@@ -150,7 +151,7 @@ function boot(opts = {}) {
       vm.runInContext(BUILD.deriveMymPure(CX_FIX("front_office_mym_submit.js")).text, ctx, { filename: "shared/front_office_mym.pure.js" });
       for (const g of ["lib/transactions.js", "lib/contracts_hub.js"]) vm.runInContext(read(g), ctx, { filename: g });
     }
-    vm.runInContext(f === "shared/live_scoring.pure.js" ? LIVE_PURE : f.startsWith("shared/") ? fs.readFileSync(path.join(HERE, "fixtures/mobile2027", f), "utf8") : read(f), ctx, { filename: f });
+    vm.runInContext(f === "shared/rules_topics.pure.js" ? RULES_PURE : f === "shared/live_scoring.pure.js" ? LIVE_PURE : f.startsWith("shared/") ? fs.readFileSync(path.join(HERE, "fixtures/mobile2027", f), "utf8") : read(f), ctx, { filename: f });
     if (f === "config.js") Object.assign(ctx.UPS2027_CONFIG, { data: "live", leagueId: "25625", workerBase: "https://ups-test.keith-creelman.workers.dev", projections: "mfl" }, opts.beta ? { mode: "beta", leagueId: "74598", workerBase: "https://upsmflproduction.keith-creelman.workers.dev", nflRoutes: false, idempotencyHeader: false } : {});   // as the Test build sets it (its Test-only reads); opts.beta: as the Beta build sets it
   }
   const el = (attrs, value) => ({ value, classList: { contains: (c) => attrs.class === c }, getAttribute: (k) => (k in attrs ? attrs[k] : null) });
@@ -918,7 +919,7 @@ test("Extend R17b: the build takes the phone app's Extend file minus exactly its
 // ───────────────────────── Players (R22, Keith 2026-11-30 "go": search plus stat leaders) ─────────────────────────
 test("Players: the 🔍 in every heading opens the season's leaders (UPS points from MFL), each row naming its UPS team or FA; one read each, nothing sent", async () => {
   const a = await boot2(); a.W.rosteredScores = true;
-  t.match(a.html(), /<h1>Team<\/h1><button class="ib" data-act="find" aria-label="Find a player">🔍<\/button>/, "the Team heading carries 🔍");
+  t.match(a.html(), /<h1>Team<\/h1><button class="ib" data-act="find" aria-label="Search players and rules">🔍<\/button>/, "the Team heading carries 🔍 (Players and, R24, Rules)");
   await a.click({ "data-act": "nav", "data-v": "league" }); await tick(20);
   t.match(a.html(), /<h1>League<\/h1><button class="ib" data-act="find"/, "and League's");
   await a.click({ "data-act": "find" }); await tick(40);
@@ -992,6 +993,44 @@ test("Home: a League dates card with the next date and Calendar; the sheet lists
   t.match(text(c.html()), /League dates Try again Couldn’t read the league’s dates\./);
   c.W.calFail = false; c.W.cal = cal; await c.click({ "data-act": "calretry" }); await tick(40);
   t.match(text(c.html()), /League dates Calendar Next/);
+});
+
+// ───────────────────────── Rules (R24, Keith 2026-11-30 "go ... make sure it is user friendly") ─────────────────────────
+test("Rules: 🔍 › Rules lists the common questions and the four groups; a question opens its topic (answer, numbers, the rule, examples, watch out)", async () => {
+  const a = await boot2(); await a.click({ "data-act": "find" }); await tick(20);
+  t.match(a.html(), /<button class="ib" data-act="find" aria-label="Search players and rules">🔍/);
+  t.match(a.html(), /data-act="fdmode" data-v="players" aria-pressed="true">Players<\/button><button data-act="fdmode" data-v="rules" aria-pressed="false">Rules/);
+  await a.click({ "data-act": "fdmode", "data-v": "rules" });
+  let h = a.html(), tx = text(h);
+  t.match(h, /<h1>Rules<\/h1>/); t.match(h, /<input id="fdrq" type="search" placeholder="Search the rules"/);
+  t.match(tx, /Common questions What\S{1,6}s my starting lineup\? › .*What\S{1,6}s the cut penalty\? ›/);
+  t.match(tx, /Your Roster Setting Your Lineup You start 18/, "each group, each topic with its one-line answer");
+  for (const g of ["Your Roster", "Adding & Dropping", "Contracts", "The Season"]) t.match(tx, new RegExp(g.replace("&", "&amp;") + " "), g);
+  t.match(tx, /Updated Nov 25, 2026/, "when the rulebook last changed");
+  t.doesNotMatch(h, /ups-m-rb-int|Enforcement intent|open_questions|Canon does not state/, "no commissioner notes and no canon gaps");
+  await a.click({ "data-act": "rbtopic", "data-v": "cutting" });
+  h = a.html(); tx = text(h);
+  t.match(tx, /‹ All rules Cutting a Player /);
+  t.match(tx, /The rule .* Examples 3-year \$30K veteran, cut in March .*Penalty = \(75% x \$90K\) - \$30K = \$37\.5K .* Watch out /, "the rule, worked examples, then watch out");
+  await a.click({ "data-act": "rbtopic", "data-v": "" }); t.match(text(a.html()), /Common questions/, "back to the list");
+  t.equal(a.W.posts.length, 0);
+});
+test("Rules: search finds topics by the words owners use, with the line that matched marked; nothing found says what to try", async () => {
+  const a = await boot2(); await a.click({ "data-act": "find" }); await a.click({ "data-act": "fdmode", "data-v": "rules" });
+  await a.type("fdrq", "cut penalty"); let h = a.html();
+  t.match(text(h), /\d+ topics? /); t.match(h, /data-act="rbtopic" data-v="cutting"><span><b><mark>Cut<\/mark>ting a Player<\/b>/, "the cutting topic, title marked");
+  t.ok(h.indexOf('data-v="cutting"') < h.indexOf('data-v="trades"') || h.indexOf('data-v="trades"') < 0, "the best match first");
+  await a.type("fdrq", "taxi call"); t.match(a.html(), /data-v="taxi"/);
+  await a.click({ "data-act": "rbtopic", "data-v": "taxi" }); t.match(text(a.html()), /‹ Results Taxi Squad/, "from search, back goes to the results");
+  t.match(a.html(), /<mark>[Tt]axi<\/mark>/, "the searched words are marked on the topic");
+  await a.type("fdrq", "zzzz"); t.match(text(a.html()), /Nothing in the rules matches “zzzz”\. Try a shorter word/);
+  const R = a.ctx.UPS2027.rules;
+  t.equal(R.hl("a <b> & cut", ["cut"]), "a &lt;b&gt; &amp; <mark>cut</mark>", "escaped piece by piece");
+  t.equal(R.hl("&amp", ["amp"]), "&amp;<mark>amp</mark>", "a mark never lands inside an entity");
+  // the build takes only plain-text owner topics: no canon section text (with its commissioner notes), no open questions, no HTML
+  t.doesNotMatch(RULES_PURE, /Enforcement intent|ups-m-rb-int|"sections"|open_questions|era_notes|canon_rules/);
+  t.equal(BUILD.deriveRulesTopics('window.UPS_RULES_DATA = {"topics":[{"key":"x","title":"<b>x</b>"}]};').ok, false, "a topic carrying HTML is refused");
+  t.equal(BUILD.deriveRulesTopics("nothing here").ok, false);
 });
 
 await run("mobile2027_r15_scores");

@@ -49,9 +49,9 @@
   // them stick to its top (.tabs.stk), and the marker above it stays one line.
   // `help` (Standings): the heading's ⓘ opens that screen's Help, which links on to About
   // R22 (Keith 2026-11-30): on the live targets every heading carries 🔍, which opens Players (search and leaders, lib/finder.js)
-  var FIND_ON = false;
+  var FIND_ON = false, FIND_LABEL = "Find a player";
   function header(title, asof, help) {
-    return '<div class="hdw"><div class="hd"><h1>' + esc(title) + "</h1>" + (FIND_ON ? '<button class="ib" data-act="find" aria-label="Find a player">🔍</button>' : "") + (help ? '<button class="ib" data-act="help" aria-label="Help">ⓘ</button>' : '<button class="ib" data-act="about" aria-label="About and display settings">ⓘ</button>') + "</div>" + (asof ? '<div class="asof">' + asof + "</div>" : "") + "</div>";
+    return '<div class="hdw"><div class="hd"><h1>' + esc(title) + "</h1>" + (FIND_ON ? '<button class="ib" data-act="find" aria-label="' + FIND_LABEL + '">🔍</button>' : "") + (help ? '<button class="ib" data-act="help" aria-label="Help">ⓘ</button>' : '<button class="ib" data-act="about" aria-label="About and display settings">ⓘ</button>') + "</div>" + (asof ? '<div class="asof">' + asof + "</div>" : "") + "</div>";
   }
 
   function asOfLine(S) {
@@ -1077,6 +1077,8 @@
     var on = sampleOn(S);
     var FDUI = S.fdUi && S.fd ? S.fdUi : null;
     FIND_ON = !!FDUI && !on && !!S.model;
+    var RBUI = FDUI && S.rulesUi ? S.rulesUi : null;   // Rules (R24): the second tab of 🔍
+    FIND_LABEL = RBUI ? "Search players and rules" : "Find a player";
     var TRUI = S.tradesUi && S.tr ? S.tradesUi : null;   // Trades v1: Test target only (lib/trades.js); Keith 2026-11-28: it lives in Team (Team › Trades), not League
     var MKUI = S.marketUi && S.mk ? S.marketUi : null;   // Market R14: Test target only (lib/market.js)
     // Scores R15 (Keith 2026-11-28): Home's Live scoring card, and League = Scores | Standings (Test target only, lib/scores.js; Standings is #1503's lib/standview.js)
@@ -1095,7 +1097,12 @@
     var lh = { header: function (title, asof) { return lgTop(asof, false); }, scroller: scroller, injuryChip: R.injuryChip, assignSlots: R.assignSlots };
     var league = !SCUI ? (SV ? leagueScreen(S) : null) : lgCur === "standings" ? leagueStandings(S, lgTop) : lgCur === "schedule" ? SKUI.screen(S, lh, SCUI) : lgCur === "transactions" ? TXUI.screen(S, lh, M, S.tradesUi) : SCUI.screen(S, lh);
     var screen = on ? sampleScreen() : S.tab === "team" ? teamScreen(S, TRUI) : S.tab === "home" && SCUI ? SCUI.home(S, hh) : S.tab === "league" && league ? league : S.tab === "market" && MKUI ? MKUI.screen(S, { header: header, scroller: scroller, more: S.rsUi && S.rs ? [["news", "News"], ["depth", "Depth"]] : [], moreBody: function (sub) { return sub === "news" ? S.rsUi.newsBody(S, M) : sub === "depth" ? S.rsUi.depthBody(S, M) : null; } }) : placeholderScreen(S.tab);
-    if (!on && FDUI && S.fd.open && S.model) screen = FDUI.screen(S, { header: header, scroller: scroller });   // Players (R22)
+    if (!on && FDUI && S.fd.open && S.model) {   // Players (R22) | Rules (R24)
+      var fdMode = RBUI && S.fd.mode === "rules" ? "rules" : "players";
+      var fdSeg = RBUI ? '<div class="seg fdseg" role="group" aria-label="Search">' + [["players", "Players"], ["rules", "Rules"]].map(function (x) {
+        return '<button data-act="fdmode" data-v="' + x[0] + '" aria-pressed="' + (fdMode === x[0]) + '">' + x[1] + "</button>"; }).join("") + "</div>" : "";
+      screen = fdMode === "rules" ? RBUI.screen(S, { header: header, scroller: scroller }, fdSeg) : FDUI.screen(S, { header: header, scroller: scroller }, fdSeg);
+    }
     var layer = "";
     if (!on && S.sheet === "move" && S.model && S.move) layer = moveSheet(S);
     else if (!on && S.sheet === "result" && S.model && S.submit && S.submit.okTitle) layer = resultSheet(S);

@@ -19,7 +19,7 @@
   var SORTS = [["pts", "Season"], ["ppg", "PPG"]];
   var PAGE = 40;
 
-  function fresh() { return { open: false, q: "", pos: "all", sort: "pts", more: 0 }; }
+  function fresh() { return { open: false, mode: "players", q: "", pos: "all", sort: "pts", more: 0, rq: "", topic: "" }; }   // mode: players | rules (R24); rq, topic: the Rules search and open topic
   function posText(p) { return p === "PK" ? "K" : p === "PN" ? "P" : p; }
   function inGroup(pos, g) { var G = GROUPS.filter(function (x) { return x[0] === g; })[0]; return !G || !G[2] || G[2].indexOf(pos) >= 0; }
   function norm(s) { return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim(); }
@@ -86,10 +86,10 @@
       '<span class="mkn"><b>' + fmt(x.pts) + '</b></span><span class="mkn">' + fmt(x.ppg) + "</span></div>";
   }
   // the screen (the app's heading, then the search box and the position chips, then the list), drawn with the app's own heading and scroller
-  function screen(S, h) {
+  function screen(S, h, seg) {
     var f = S.fd, rd = readiness(S), q = String(f.q || "").trim();
     var top = h.header("Players", "", false);
-    var ctl = '<div class="fdtop"><input id="fdq" type="search" placeholder="Search all players" autocomplete="off" autocapitalize="off" spellcheck="false" value="' + esc(f.q) +
+    var ctl = (seg || "") + '<div class="fdtop"><input id="fdq" type="search" placeholder="Search all players" autocomplete="off" autocapitalize="off" spellcheck="false" value="' + esc(f.q) +
       '" aria-label="Search all players"><button class="btn" data-act="fdclose">Done</button></div>' + chips(S);
     if (rd.state === "error") return h.scroller(top, ctl + '<div class="card hl"><b>Couldn’t read MFL’s players or season points.</b><button class="btn blk" data-act="fdretry">Try again</button></div>');
     if (rd.state !== "ok") return h.scroller(top, ctl + '<div class="mu ctr sm">Loading players…</div>');
