@@ -57,10 +57,11 @@ test("/roster-workbench serves these rows, gated on a readable contract; the lab
   t.doesNotMatch(W, /recomputeExtPreviewsLive/, "the old per-route copy is gone");
   t.ok(/priceable: !salaryUnresolved && !contractUnknown && !rookieContractFilledIn,/.test(W), "never priced from a blank salary, an unknown contract, or a contract filled in for display");
   t.ok(/rookieContractFilledIn = true;/.test(W));
-  const src = W.slice(W.indexOf("const extenderLabelFor = (meta) => {"), W.indexOf("const teams = Array.from(franchiseIds)"));
-  const extenderLabelFor = new Function("safeStr", "return " + src.replace(/^const extenderLabelFor = /, "").trim().replace(/;$/, ""))((v) => (v == null ? "" : String(v).trim()));
+  const src = W.slice(W.indexOf("const EXT_LABEL_BY_NAME = "), W.indexOf("const teams = Array.from(franchiseIds)"));
+  const extenderLabelFor = new Function("safeStr", src.replace(/const extenderLabelFor = /, "return ").trim().replace(/;$/, ""))((v) => (v == null ? "" : String(v).trim()));
   t.equal(extenderLabelFor({ franchise_abbrev: "Cash", franchise_name: "Cleon Ca$h" }), "Cash");
-  t.equal(extenderLabelFor({ franchise_abbrev: "🔨 ⏰", franchise_name: "HammerTime 🔨 ⏰" }), "HammerTime", "an emoji abbreviation: the name's first word (Front Office's rule)");
+  t.equal(extenderLabelFor({ franchise_abbrev: "🔨 ⏰", franchise_name: "HammerTime 🔨 ⏰" }), "Hammer", "Keith 2026-11-30: HammerTime's emoji abbreviation → \"Hammer\", as on its 5 existing contracts");
+  t.equal(extenderLabelFor({ franchise_abbrev: "★", franchise_name: "Star Squad" }), "Star", "another unprintable abbreviation: the name's first word (Front Office's rule)");
   t.equal(extenderLabelFor({ franchise_abbrev: "0003", franchise_name: "Gride" }), "Gride", "a test league's numeric abbreviation: the name");
   t.equal(extenderLabelFor({ franchise_abbrev: "0003", franchise_name: "0003" }), "", "nothing printable: no label");
 });

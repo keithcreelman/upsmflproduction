@@ -48766,10 +48766,12 @@ const mflToSleeper = {};
         // liveExtensionRows / priceExtension, §C4): Y1 = the live current-year salary; extension years = the live AAV + the position's
         // escalator. Snapshot rows are re-priced (Keith 2026-06-28: QJ/Downs stale, Hurts loaded); a final-year player the snapshot doesn't
         // list gets his two flat rows priced here (Keith 2026-11-30, decision A on #1546: 51 of 73 eligible players had no price).
+        // Keith 2026-11-30: HammerTime's extensions say "Hammer" (its 5 existing contracts); its abbreviation is an emoji MFL can't print.
+        const EXT_LABEL_BY_NAME = { hammertime: "Hammer" };
         const extenderLabelFor = (meta) => {
           const ascii = (x) => safeStr(x).replace(/[^\x20-\x7E]/g, "").replace(/\s{2,}/g, " ").trim();
           const ab = ascii(meta && meta.franchise_abbrev), first = ascii(meta && meta.franchise_name).split(/\s+/)[0] || "";
-          const label = (/^\d+$/.test(ab) ? "" : ab) || first;
+          const label = (/^\d+$/.test(ab) ? "" : ab) || EXT_LABEL_BY_NAME[first.toLowerCase().replace(/[^a-z0-9]/g, "")] || first;
           return /^\d+$/.test(label) ? "" : label;
         };
         const teams = Array.from(franchiseIds).map((franchiseId) => {
@@ -48982,8 +48984,8 @@ const mflToSleeper = {};
                   rows: extensionPreviewsByPlayer[playerId] || [],
                   playerId, franchiseId, franchiseName: safeStr(meta.franchise_name), playerName: safeStr(pMeta?.player_name || ""),
                   position: safeStr(pMeta?.position), season: currentSeason, years, salary, contractInfo: special,
-                  // the label MFL can print (ASCII): the abbreviation, else the name's first word (Front Office's rule; HammerTime's abbreviation
-                  // is an emoji, a test league's are bare numbers)
+                  // the label MFL can print (ASCII): the abbreviation, else the team's ruled label (HammerTime → "Hammer"), else the name's first
+                  // word (Front Office's rule; a test league's abbreviations are bare numbers)
                   extenderLabel: extenderLabelFor(meta),
                   // nothing is priced from a contract MFL didn't give us (blank salary, unknown contract, a rookie contract filled in for display)
                   priceable: !salaryUnresolved && !contractUnknown && !rookieContractFilledIn,
