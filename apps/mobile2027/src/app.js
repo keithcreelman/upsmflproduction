@@ -297,6 +297,7 @@
       S.intel = { status: null, mu: {}, wk: {}, scores: {}, sched: {}, players: null, cal: null, reread: {} }; S.wk = null; S.ns = { state: "idle" }; S.live = null;
       S.lgd = { st: null, fs: null, model: null, sig: "", reread: {} };
       if (S.cx) S.cx.cal = null;
+      S.fdp = null; S.fdpStale = true; S.fdpAsked = 0;   // draft picks: read again on the next look (Reload, a confirmed trade)
       if (r.week && r.weekly.state === "ok") S.intel.wk[r.week] = { state: "ok", data: r.weekly.data, at: Date.now() };
       if (S.submitMode && !S.me) checkMe();
       var h = hashState();
@@ -1003,11 +1004,18 @@
   }
   // Contracts R17a: the contract calendar (kept ten minutes) and MFL's transactions (shared with League › Transactions, kept two minutes)
   // Cap & picks (Keith 2026-11-29 "1"): every team's future draft picks, one public read kept five minutes; live targets only (S.fdp)
+  // Draft picks stay current (Codex #1551 MAT-1): a core reload (Reload, a confirmed trade) marks them stale and the next look reads MFL again past
+  // the loader's cache; an answer older than the loader's 5 minutes is read again in the background (the old picks stay on screen meanwhile);
+  // one read at a time.
+  var FDP_TTL = 5 * 60 * 1000;
   function ensureFdp(force) {
     if (!S.cxUi || S.sample.on || !S.model) return;
-    if (S.fdp && !force) return;
+    var stale = !!S.fdpStale, old = S.fdp && S.fdp.state === "ok" && Date.now() - (S.fdp.at || 0) > FDP_TTL;
+    if (S.fdp && !force && !stale && !old) return;
+    if (!force && S.fdpAsked && Date.now() - S.fdpAsked < 15000) return;   // a read is already out
+    S.fdpStale = false; S.fdpAsked = Date.now();
     if (force) { S.fdp = { state: "loading" }; render(true); }
-    intelRead(S, "fdp", function (f) { return loader.loadFuturePicks(f); }, !!force);
+    intelRead(S, "fdp", function (f) { return loader.loadFuturePicks(f); }, !!(force || stale || old), function () { S.fdpAsked = 0; });
   }
   function ensureCx(force) {
     if (!S.cx || S.sample.on || !S.model) return;

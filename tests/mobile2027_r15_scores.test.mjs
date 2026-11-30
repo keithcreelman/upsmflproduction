@@ -722,6 +722,25 @@ test("Cap & picks: a failed picks read says so with Try again; the cap figures s
   t.match(text(a.html()), /Draft picks 2027 R1/);
 });
 
+test("Cap & picks stay current (Codex #1551 MAT-1): Reload reads MFL's picks again; after 5 minutes the next look reads them again with the old ones still shown; one read at a time", async () => {
+  const a = await cxBoot();
+  t.equal(a.W.fdpReads, 1);
+  await a.click({ "data-act": "sub", "data-v": "contracts" }); await a.click({ "data-act": "sub", "data-v": "contracts" }); await tick(40);
+  t.equal(a.W.fdpReads, 1, "fresh picks: no second read");
+  await a.click({ "data-act": "about" }); await a.click({ "data-act": "retry" }); await tick(80);
+  await a.click({ "data-act": "nav", "data-v": "team" }); await a.click({ "data-act": "sub", "data-v": "contracts" }); await tick(60);
+  t.equal(a.W.fdpReads, 2, "Reload (also what a confirmed trade does): read again, past the 5-minute cache");
+  t.match(text(a.html()), /Draft picks 2027 R1/);
+  const real = Date.now;
+  try {
+    Date.now = () => real() + 6 * 60 * 1000;
+    await a.click({ "data-act": "sub", "data-v": "roster" }); await a.click({ "data-act": "sub", "data-v": "contracts" });
+    t.match(text(a.html()), /Draft picks 2027 R1/, "the old picks stay on screen while they're read again");
+    await a.click({ "data-act": "sub", "data-v": "contracts" }); await tick(60);
+    t.equal(a.W.fdpReads, 3, "older than 5 minutes: read again, once");
+  } finally { Date.now = real; }
+});
+
 // ---- Contracts R17b (Keith 2026-11-29 "Yes": Extend first) ----
 // George Kittle's two option rows exactly as the production roster read served them on 2026-11-29 (the worker's live re-pricing).
 const KITTLE_PREVIEWS = [
