@@ -97,7 +97,7 @@ test("one game's box score: the team comparison and each team's lines for every 
   t.equal(auto.ok, true); t.equal(auto.season, "2026", "no season given: ESPN's own season, not the calendar year");
   t.equal(N.gameParams(new URLSearchParams({ event: "401873079" })).season, "", "no calendar-year default");
   const noSeason = { header: { competitions: SUM.header.competitions }, boxscore: SUM.boxscore }, f3 = async () => new Response(JSON.stringify(noSeason));
-  t.equal((await N.readGame({ event: "401873079" }, { fetchImpl: f3, cache: cache2 })).ok, false, "unknown season and none given: refused, not guessed");
+  t.equal((await N.readGame({ event: "401873079" }, { fetchImpl: f3, cache: null })).ok, false, "unknown season and none given: refused, not guessed");
   const store3 = new Map(), cache3 = { match: async (k) => (store3.has(k) ? new Response(store3.get(k)) : undefined), put: async (k, r) => { store3.set(k, await r.text()); } };
   t.equal((await N.readGame({ event: "401873079", season: "2026" }, { fetchImpl: async (u) => (/export/.test(u) ? new Response("{}") : new Response(JSON.stringify(noSeason))), cache: cache3 })).ok, true);
   t.equal(store3.size, 0, "a season ESPN did not confirm is not cached");
