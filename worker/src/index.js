@@ -29,7 +29,7 @@ import { checkAgingDropFirstSequences } from "./trade_2way.js";
 import { resolveTradeCaller, isAdminCaller, callerFailureBody, safeEqual } from "./trade_authz.js";
 import { getAllFeatureFlags, getFeatureFlag, setFeatureFlags } from "./feature_flags.js";
 import { parseDropLockSetting, dropsFromTransactions, resolveWaiverAvailability } from "./waiver_availability.js";
-import { AUCTION_CAL_FIELDS, getAuctionCalendar, setAuctionCalendar, buildCalendarEvents, buildLeagueEventRows, normalizeMflCalendar, etWallClockToUnix, deadlineOverridesFromCalendar } from "./auction_calendar.js";
+import { AUCTION_CAL_FIELDS, getAuctionCalendar, setAuctionCalendar, buildCalendarEvents, buildLeagueEventRows, normalizeMflCalendar, etWallClockToUnix, deadlineOverridesFromCalendar, productionLeagueId } from "./auction_calendar.js";
 import { resolveActiveSeason, mflSeasonReaders } from "./league_year.js";
 import { FAA_NOMS_REQUIRED, FAA_NOMS_MAX, etDayKey, etDayBounds, faaWindowAt, faaWindowStateFromCount, faaNomSchedule } from "./auction_windows.js";
 import { buildLeagueEvents, contractLadderStage } from "./league_events_ladder.js";
@@ -4086,13 +4086,19 @@ const _dropPenaltyCapSeason = ({ season, dropUnix, auctionStartUnix }) => {
 // cap year a penalty belongs to — before this move, only the charge path
 // could see it, so a real dollar penalty could post to Discord with no
 // indication it lands on next season's cap rather than this one's.
-const _faaAuctionStartUnix = async (env, season) => {
+// leagueId (optional, 2026-11-30 Codex review of #1544): the league whose calendar to read. Omitted or the production league ⇒ the production
+// calendar, byte-for-byte the old behavior (every existing caller is about the real league). Any other league reads ITS OWN namespaced
+// calendar ('auction_calendar:<id>'); a league with none configured is unresolved ({ unix: null }), never production's dates. The
+// env.FA_AUCTION_START_AT break-glass is production's and is not applied to another league.
+const _faaAuctionStartUnix = async (env, season, leagueId) => {
   const seasonNum = Number(season) || 0;
+  const lg = String(leagueId == null ? "" : leagueId).replace(/\D/g, "");
+  const otherLeague = !!lg && lg !== productionLeagueId(env);
   const inSeason = (unix) => {
     if (!seasonNum) return false;   // no season context ⇒ cannot validate ⇒ unresolved
     return new Date(unix * 1000).getUTCFullYear() === seasonNum;
   };
-  const ovRaw = String((env && env.FA_AUCTION_START_AT) || "").trim();
+  const ovRaw = otherLeague ? "" : String((env && env.FA_AUCTION_START_AT) || "").trim();
   if (ovRaw) {
     const ov = /^\d+$/.test(ovRaw)
       ? Number(ovRaw)
@@ -4104,7 +4110,7 @@ const _faaAuctionStartUnix = async (env, season) => {
     }
   }
   try {
-    const cal = await getAuctionCalendar(env);
+    const cal = await getAuctionCalendar(env, otherLeague ? lg : undefined);
     if (cal && cal.read_error) {
       console.warn(`[drop-cap-year] auction calendar UNREADABLE (${cal.read_error}) — refusing to bucket any penalty.`);
       return { unix: null, source: "auction_calendar_read_failed", read_error: cal.read_error };
@@ -55578,7 +55584,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           // penalty is charged to, from the SAME rule and inputs the drop tracker posts with (_dropPenaltyCapSeason fed by
           // _faaAuctionStartUnix(env, season), the scan's capYear). Fail-closed like the rule: ok:false (with its reason) when the season,
           // the drop time or the auction start can't be resolved; the app then holds the drop rather than guess a year.
-          const pvAuctionStart = await _faaAuctionStartUnix(env, pvSeason);
+          const pvAuctionStart = await _faaAuctionStartUnix(env, pvSeason, pvLeague);
           const pvCharge = _dropPenaltyCapSeason({
             season: Number(pvSeason) || 0, dropUnix: Math.floor(Date.parse(pvDropIso) / 1000) || 0, auctionStartUnix: pvAuctionStart && pvAuctionStart.unix,
           });
