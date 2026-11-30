@@ -188,7 +188,7 @@ test("Build: the sample is Test-only data that names no production league, host,
   t.ok(BUILD.TEST_OMIT.includes("recorded_standings.js"), "the Test target leaves out the Preview's recording");
   const idx = read("index.html"); t.doesNotMatch(idx, /standings_sample/);
   const e = BUILD.applyTestEdits("index.html", idx); t.deepEqual(e.problems, []);
-  t.doesNotMatch(e.text, /recorded_standings\.js/); t.match(e.text, /<script src="lib\/scores\.js"><\/script>\n<script src="lib\/standings_sample\.js"><\/script>\n<script src="lib\/projstand\.js"><\/script>\n<script src="lib\/schedule\.js"><\/script>\n<script src="lib\/transactions\.js"><\/script>\n<script src="lib\/research\.js"><\/script>\n<script src="lib\/contracts_hub\.js"><\/script>\n<script src="app\.js"><\/script>/);
+  t.doesNotMatch(e.text, /recorded_standings\.js/); t.match(e.text, /<script src="lib\/scores\.js"><\/script>\n<script src="lib\/standings_sample\.js"><\/script>\n<script src="lib\/projstand\.js"><\/script>\n<script src="lib\/schedule\.js"><\/script>\n<script src="lib\/transactions\.js"><\/script>\n<script src="lib\/research\.js"><\/script>\n<script src="lib\/contracts_hub\.js"><\/script>\n<script src="lib\/finder\.js"><\/script>\n<script src="app\.js"><\/script>/);
 });
 
 await run("mobile2027_r16_standings");

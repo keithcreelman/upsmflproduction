@@ -73,7 +73,9 @@ function boot(opts = {}) {
     if (p === "/api/mfl-export" && T === "freeAgents") return answer(200, { freeAgents: { leagueUnit: { player: FA.map((x) => ({ id: x.id, status: "locked" })) } } });
     if (p === "/api/mfl-export" && T === "players") return answer(200, { players: { player: players } });
     if (p === "/api/mfl-export" && T === "playerScores") { const w = u.searchParams.get("W"); if (/^\d+$/.test(w || "")) return answer(200, { playerScores: { week: w, playerScore: [{ id: "90001", score: "11.25" }, { id: "90004", score: "3" }] } });
-      return answer(200, { playerScores: { playerScore: [{ id: "90004", score: w === "AVG" ? "9.5" : "95" }, { id: "90001", score: w === "AVG" ? "4" : "40" }] } }); }
+      W.seasonReads = (W.seasonReads || []).concat([w]);
+      if (W.seasonFail) return answer(503, { ok: false });
+      return answer(200, { playerScores: { playerScore: [{ id: "90004", score: w === "AVG" ? "9.5" : "95" }, { id: "90001", score: w === "AVG" ? "4" : "40" }].concat(W.rosteredScores ? [{ id: "15698", score: w === "AVG" ? "20" : "200" }, { id: "13589", score: w === "AVG" ? "8" : "40" }] : []) } }); }
     if (p === "/api/mfl-detailed") { W.detail.push(u.searchParams.get("P") + "|" + u.searchParams.get("W") + "|" + u.searchParams.get("L")); if (W.detailFail) return answer(502, { ok: false, lines: [], found: false });
       return answer(200, { ok: true, player: { game: "SFO 27, SEA 20" }, lines: [{ points: 12, stat: "300 Passing Yards" }, { points: 3, stat: "300 Passing Yards" }, { points: 4, stat: "12 yd Passing TD" }, { points: 4, stat: "8 yd Passing TD" }, { points: -2.5, stat: "1 Interceptions Thrown" }, { points: 0, stat: "2 Rushing Yards" }], subtotal: 20.5, found: true }); }
     if (p === "/api/mfl-export" && T === "nflSchedule") return answer(200, { nflSchedule: { week: u.searchParams.get("W"), matchup: [
@@ -138,7 +140,7 @@ function boot(opts = {}) {
   ctx.matchMedia = () => ({ matches: false, addEventListener() {} });
   ctx.addEventListener = () => {};
   vm.runInContext(INJURY_PURE, ctx);
-  for (const f of ["config.js", "lib/format.js", "lib/contract.js", "lib/reviewed_names.js", "lib/adjust.js", "lib/model.js", "lib/roster.js", "lib/planner.js", "lib/coverage.js", "lib/data.js", "lib/recorded.js", "lib/photo.js", "lib/sample.js", "lib/clubhist.js", "lib/ranks.js", "lib/complete.js", "lib/boxlog.js", "lib/statranks.js", "lib/tabviews.js", "lib/breakdown.js", "lib/standings.js", "lib/standview.js", "lib/views.js", "lib/submit.js", "lib/tradeimpact.js", "lib/trades.js", "lib/market.js", "shared/live_scoring.pure.js", "lib/scores.js", "shared/standings_race.js", "shared/standings_clinch.js", "shared/odds_display.js", "lib/standings_sample.js", "lib/research.js", "app.js"]) {
+  for (const f of ["config.js", "lib/format.js", "lib/contract.js", "lib/reviewed_names.js", "lib/adjust.js", "lib/model.js", "lib/roster.js", "lib/planner.js", "lib/coverage.js", "lib/data.js", "lib/recorded.js", "lib/photo.js", "lib/sample.js", "lib/clubhist.js", "lib/ranks.js", "lib/complete.js", "lib/boxlog.js", "lib/statranks.js", "lib/tabviews.js", "lib/breakdown.js", "lib/standings.js", "lib/standview.js", "lib/views.js", "lib/submit.js", "lib/tradeimpact.js", "lib/trades.js", "lib/market.js", "shared/live_scoring.pure.js", "lib/scores.js", "shared/standings_race.js", "shared/standings_clinch.js", "shared/odds_display.js", "lib/standings_sample.js", "lib/research.js", "lib/finder.js", "app.js"]) {
     if (f === "app.js" && opts.cx) {
       vm.runInContext(CX_FIX("contract_windows.js"), ctx, { filename: "shared/contract_windows.js" });
       vm.runInContext(FOA_PURE, ctx, { filename: "shared/front_office_actions.pure.js" });
@@ -321,7 +323,7 @@ test("Scores week picker (Keith 2026-11-28): current week, played weeks folded; 
   const lives = () => a.W.liveReads.length, before = lives();
   await a.click({ "data-act": "scweek", "data-v": String(pw) }); await tick(60);
   const tx = text(a.html());
-  t.match(tx, new RegExp("League ⓘ Week " + pw + " · final"), "the header says which week, final");
+  t.match(tx, new RegExp("League 🔍 ⓘ Week " + pw + " · final"), "the header says which week, final (🔍 opens Players, R22)");
   t.match(a.html(), new RegExp('aria-label="Week ' + pw + ', final\\. Change week"'));
   t.match(tx, /vs GRID 20\.5–10\.0/, "MFL's final results for that week");
   t.equal(lives(), before, "no live-scoring read for a played week");
@@ -331,7 +333,7 @@ test("Scores week picker (Keith 2026-11-28): current week, played weeks folded; 
   t.match(text(a.html()), new RegExp("Live scoring Week " + cur), "Home stays on this week");
   await a.click({ "data-act": "nav", "data-v": "league" }); await tick(40);
   await a.click({ "data-act": "scweeks" }); await a.click({ "data-act": "scweek", "data-v": String(cur) }); await tick(40);
-  t.match(text(a.html()), new RegExp("League ⓘ Week " + cur + "(?! · final)"), "back to the current week");
+  t.match(text(a.html()), new RegExp("League 🔍 ⓘ Week " + cur + "(?! · final)"), "back to the current week");
   t.equal(a.W.posts.length, 0);
 });
 
@@ -955,6 +957,46 @@ test("Extend R17b: the build takes the phone app's Extend file minus exactly its
   t.ok(r.text.includes("function buildExtensionPayload") && r.text.includes("function applyExtensionOptionReshape") && r.text.includes("[^ -~]"));
   t.equal(BUILD.scanWriteCode("shared/front_office_extend.pure.js", r.text).length, 0);
   t.equal(BUILD.deriveExtendPure(src.replace("  function submitExtension(args) {", "  function submitIt(args) {")).ok, false, "a moved anchor refuses the build");
+});
+
+// ───────────────────────── Players (R22, Keith 2026-11-30 "go": search plus stat leaders) ─────────────────────────
+test("Players: the 🔍 in every heading opens the season's leaders (UPS points from MFL), each row naming its UPS team or FA; one read each, nothing sent", async () => {
+  const a = await boot2(); a.W.rosteredScores = true;
+  t.match(a.html(), /<h1>Team<\/h1><button class="ib" data-act="find" aria-label="Find a player">🔍<\/button>/, "the Team heading carries 🔍");
+  await a.click({ "data-act": "nav", "data-v": "league" }); await tick(20);
+  t.match(a.html(), /<h1>League<\/h1><button class="ib" data-act="find"/, "and League's");
+  await a.click({ "data-act": "find" }); await tick(40);
+  const h = a.html(), tx = text(h);
+  t.match(h, /<h1>Players<\/h1>/); t.match(h, /<input id="fdq" type="search" placeholder="Search all players"/);
+  t.match(tx, /Leaders · UPS points · as of/);
+  t.match(tx, /Player ▾Season PPG 1 Brock Purdy QB · SF · Bomb 200\.0 20\.0 2 Ronnie Quiet RB · CIN · FA 95\.0 9\.5 3 Josh Allen QB · BUF · Bomb 40\.0 8\.0 3 Mason Rudolph QB · PIT · FA 40\.0 4\.0/, "ranked by season points (tied players share a rank); the UPS team, or FA");
+  t.doesNotMatch(tx, /New York Giants|Giants, New York/, "team defenses never show");
+  t.deepEqual([...new Set(a.W.seasonReads)].sort(), ["AVG", "YTD"], "one season read and one per-game read");
+  t.match(h, /data-act="card" data-pid="15698" data-x="1">Brock Purdy</, "a name opens the shared player profile");
+  await a.click({ "data-act": "fdsort", "data-v": "ppg" }); t.match(text(a.html()), /Player Season ▾PPG 1 Brock Purdy .* 2 Ronnie Quiet .* 3 Josh Allen .* 4 Mason Rudolph/, "PPG sort");
+  await a.click({ "data-act": "fdpos", "data-v": "QB" }); t.match(text(a.html()), /QB leaders/); t.doesNotMatch(text(a.html()), /Ronnie Quiet/, "QB only");
+  await a.click({ "data-act": "fdclose" }); t.match(a.html(), /<h1>League<\/h1>/, "Done goes back");
+  t.equal(a.W.posts.length, 0, "nothing is sent");
+});
+
+test("Players: typing searches every player in MFL's list, rostered or free agent, by first or last name; no match says so", async () => {
+  const a = await boot2(); await a.click({ "data-act": "find" }); await tick(40);
+  await a.type("fdq", "allen"); let tx = text(a.html());
+  t.match(tx, /\d+ players? /); t.match(tx, /Josh Allen QB · BUF · Bomb/, "a rostered player"); t.doesNotMatch(tx, /Leaders/);
+  await a.type("fdq", "brandon aiy"); tx = text(a.html());
+  t.match(tx, /1 player Player ▾Season PPG Brandon Aiyuk WR · WAS · FA — —/, "a free agent with no season points yet: dashes, never 0");
+  await a.type("fdq", "aiyuk, br"); t.match(text(a.html()), /Brandon Aiyuk/, "MFL's Last, First order works too");
+  await a.type("fdq", "zzz");
+  t.equal(a.ctx.UPS2027.finder.rankAt([{ pts: 9 }, { pts: 5 }, { pts: 5 }, { pts: null }], 2, "pts"), 2, "a tie shares the rank"); t.equal(a.ctx.UPS2027.finder.rankAt([{ pts: null }], 0, "pts"), "—"); t.match(text(a.html()), /No player matches “zzz”\./);
+});
+
+test("Players: a failed read says so with Try again, which reads again", async () => {
+  const a = await boot2(); a.W.seasonFail = true;
+  await a.click({ "data-act": "find" }); await tick(40);
+  t.match(text(a.html()), /Couldn’t read MFL’s players or season points\. Try again/);
+  a.W.seasonFail = false; a.W.rosteredScores = true;
+  await a.click({ "data-act": "fdretry" }); await tick(40);
+  t.match(text(a.html()), /1 Brock Purdy QB · SF · Bomb 200\.0/);
 });
 
 await run("mobile2027_r15_scores");
