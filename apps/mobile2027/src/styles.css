@@ -1148,3 +1148,7 @@ mark{background:color-mix(in srgb,var(--ac) 22%,transparent);color:inherit;borde
 
 /* D1 (11-30): the Settings gear beside ⓘ */
 .ib .gear{display:block;margin:auto}
+
+/* D2 (11-30): the links to a Rules topic */
+.rblink{margin:4px 0 8px}
+.rblink .link{min-height:44px;font-size:14px}

@@ -94,7 +94,7 @@
   }
   function listBody(S, me, G) {
     var O = S.tr.offers, T3 = S.tr.three;
-    var h = '<div class="trtop"><span class="ex' + (G.ok ? "" : " wn") + '">' + esc(G.text || "") + '</span><button class="link" data-act="trload">Refresh</button></div>' +
+    var h = '<div class="trtop"><span class="ex' + (G.ok ? "" : " wn") + '">' + esc(G.text || "") + (G.text && S.rulesUi ? ' <button class="link" data-act="rulesopen" data-v="trades">Trade rules ›</button>' : "") + '</span><button class="link" data-act="trload">Refresh</button></div>' +   // D2 (11-30): the trade rules beside the lock line
       '<button class="btn pri blk trprop" data-act="trpropose">Propose trade</button>';
     if (O.state === "loading" || O.state === "idle") return h + '<div class="ex pad">Loading trades…</div>';
     if (O.state !== "ok") return h + '<div class="card warnc"><div class="ex">' + esc(O.why || "Couldn’t read your trades.") + '</div><button class="btn blk" data-act="trload">Try again</button></div>';
