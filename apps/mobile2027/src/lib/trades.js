@@ -418,9 +418,18 @@
     return sheetHead("Decline offer") + '<textarea id="trdeclnote" class="pfq trn" maxlength="2000" rows="2" placeholder="Note (optional)">' + esc((S.tr.dec && S.tr.dec.note) || "") + "</textarea>" +
       '<button class="btn pri blk" data-act="trdeclinego"' + (S.tr.busy ? " disabled" : "") + ">Decline offer</button></div></div>";
   }
-  function confirmSheet(title, text, go, goLabel) {
+  function confirmSheet(title, text, go, goLabel, back) {
     return '<div class="layer ctrl"><div class="scrim"></div><div class="rm wn" role="alertdialog" aria-modal="true" aria-labelledby="trc-t" tabindex="-1"><h2 id="trc-t">' + esc(title) + "</h2>" + (text ? "<p>" + esc(text) + "</p>" : "") +
-      '<button class="rmok" data-act="' + go + '">' + esc(goLabel) + '</button><button class="btn blk" data-act="trclose">Back</button></div></div>';
+      '<button class="rmok" data-act="' + go + '">' + esc(goLabel) + '</button><button class="btn blk" data-act="' + (back || "trclose") + '">Back</button></div></div>';
+  }
+  // D6 (Keith 2026-11-30 "AGREE"): Accept asks first, like every other trade answer. Back returns to the same review.
+  function sideText(S, toks) {
+    return toks.map(function (tok) { var t = String(tok || "").toUpperCase().replace(/^P_/, ""), p = /^\d+$/.test(t) && S.model ? S.model.byId[t] : null; return p ? p.name : tokenLabel(S, tok); }).join(", ") || "nothing";
+  }
+  function acceptSheet(S, me) {
+    var o = S.tr.rv && S.tr.rv.offer; if (!o) return "";
+    var x = offerSides(S, o, me);
+    return confirmSheet("Accept this trade?", "You get " + sideText(S, x.get) + ". You give " + sideText(S, x.give) + ".", "tracceptgo", "Accept", "trconfback");
   }
   function layer(S) {
     var me = S.me && S.me.signedIn ? S.me.fid : "";
@@ -428,6 +437,7 @@
     if (S.sheet === "trpick" && S.tr.pk) return pickSheet(S, me);
     if (S.sheet === "trteams" && S.tr.tp) return teamSheet(S, me);
     if (S.sheet === "trdecline") return declineSheet(S);
+    if (S.sheet === "traccept") return acceptSheet(S, me);
     if (S.sheet === "trcancel") return confirmSheet("Cancel this offer?", "", "trcancelgo", "Cancel offer");
     if (S.sheet === "tr3cancel") return confirmSheet("Cancel this ménage?", "", "tr3cancelgo", "Cancel trade");
     if (S.sheet === "tr3accept") return confirmSheet("Accept this ménage?", "", "tr3acceptgo", "Accept");

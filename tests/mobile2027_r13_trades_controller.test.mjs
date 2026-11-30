@@ -172,13 +172,18 @@ test("Accept: reviewed first, confirmed only when the owner's MFL roster shows t
   await a.click({ "data-act": "trreview", "data-v": "777" }); await tick(20);
   t.deepEqual(a.W.posts.map((p) => p.body.action), ["preview"]);
   t.match(a.html(), /data-act="traccept">Accept/); t.match(text(a.html()), /Cap space/);
-  await a.click({ "data-act": "traccept" }); await tick(40);
+  await a.click({ "data-act": "traccept" }); await tick(20);
+  t.deepEqual(a.W.posts.map((p) => p.body.action), ["preview"], "D6: Accept asks first; nothing sent yet");
+  t.match(a.html(), /role="alertdialog"[^>]*><h2 id="trc-t">Accept this trade\?<\/h2><p>You get [^<]+\. You give [^<]+\.<\/p><button class="rmok" data-act="tracceptgo">Accept<\/button><button class="btn blk" data-act="trconfback">Back<\/button>/);
+  await a.click({ "data-act": "trconfback" }); t.equal(a.W.posts.length, 1, "Back sends nothing"); t.match(a.html(), /data-act="traccept">Accept/, "Back returns to the same review");
+  t.doesNotMatch(a.html(), /alertdialog/);
+  await a.click({ "data-act": "traccept" }); await a.click({ "data-act": "tracceptgo" }); await tick(40);
   t.deepEqual(a.W.posts.map((p) => p.body.action), ["preview", "accept"]);
   t.match(text(a.html()), /Trade accepted Confirmed on MFL\./);
   t.ok(a.calls.some((c) => c.path === "/api/mfl-export" && new URL(c.url).searchParams.get("TYPE") === "rosters"), "the roster was read back");
   const b = boot(); await tick(60); b.W.refuseAccept = true;
   await b.click({ "data-act": "nav", "data-v": "team" }); await b.click({ "data-act": "sub", "data-v": "trades" }); await tick(30);
-  await b.click({ "data-act": "trreview", "data-v": "777" }); await tick(20); await b.click({ "data-act": "traccept" }); await tick(30);
+  await b.click({ "data-act": "trreview", "data-v": "777" }); await tick(20); await b.click({ "data-act": "traccept" }); await b.click({ "data-act": "tracceptgo" }); await tick(30);
   t.match(text(b.html()), /Trade NOT accepted Nothing changed on MFL\. Why: That trade is no longer pending on MFL\./);
 });
 
