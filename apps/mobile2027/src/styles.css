@@ -1077,3 +1077,17 @@ a.rsh:after{content:" ↗";color:var(--mu);font-weight:400}
 .scpb::after{content:"";position:absolute;inset:-6px -4px}
 /* name links clip long names (overflow:hidden), so they grow by padding, with an equal negative margin so rows keep their height */
 .mkl .mkname,.mkcard .mkname,.scs .plk,.scr .plk{padding-block:12px;margin-block:-12px}
+
+/* Cap & picks (Keith 2026-11-29 "1"): the viewed team's picks by year; every team's room in one table */
+.pkrow{display:grid;grid-template-columns:3.2em minmax(0,1fr);gap:8px;padding:8px 0;border-bottom:1px solid var(--bd);font-size:15px}
+.pkrow:last-of-type{border-bottom:0}
+.pkrow small{display:block;color:var(--mu);font-size:13px;margin-top:2px}
+.capallb{margin-top:10px}
+.capall{display:grid;grid-template-columns:minmax(0,1.2fr) 1fr 1fr 0.9fr;gap:6px;align-items:center;width:100%;min-height:44px;padding:6px 2px;border:0;border-bottom:1px solid var(--bd);background:transparent;color:var(--tx);font:inherit;font-size:14px;text-align:right}
+.capall span:first-child{text-align:left;overflow-wrap:anywhere}
+.capallh{color:var(--mu);font-size:12px;font-weight:700;min-height:32px}
+
+/* Keith 2026-11-30: Contracts filters in one compact block (groups wrap as units; a wider gap between groups than inside one) */
+.ctfl{gap:6px 14px;margin:8px 0 6px}
+.ctfl .cg{display:inline-flex;flex-wrap:wrap;gap:6px}
+.ctsort{margin-bottom:4px}

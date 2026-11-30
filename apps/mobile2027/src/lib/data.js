@@ -47,7 +47,8 @@
   // list had fallen behind and refused the league schedule in this mode).
   // Transactions (Keith 2026-11-28: "Owner comments are perfectly fine"): the Test target may also read MFL's transactions export, trade comments
   // included. The Preview build's rule above is unchanged (its release keeps no owner text).
-  var MFL_PROJ_TYPES = RULES.filter(function (r) { return r.path === "/api/mfl-export"; })[0].types.concat(["projectedScores", "transactions"]);
+  // Cap & picks (Keith 2026-11-29, "1"): MFL's future draft picks, every team's, in one public read (no database on the worker).
+  var MFL_PROJ_TYPES = RULES.filter(function (r) { return r.path === "/api/mfl-export"; })[0].types.concat(["projectedScores", "transactions", "futureDraftPicks"]);
   // Test-target-only routes. NFL scores (Keith 2026-11-28 "Yes"): the Worker's reduced copy of ESPN's public scoreboard (scores, TV, odds; no
   // sportsbook links). The Preview build's list above is unchanged.
   var TEST_RULES = [{ path: "/api/nfl-scoreboard", query: ["season", "week", "type"] }, { path: "/api/nfl-game", query: ["event", "season"] }, { path: "/api/scoring-rules", query: ["L", "YEAR"] },
@@ -126,6 +127,7 @@
       standings: base + "/api/standings?" + q({ year: Y }),
       fantasySchedule: base + "/api/mfl-export?" + q({ TYPE: "schedule", L: L, YEAR: Y, JSON: 1 }),
       transactions: base + "/api/mfl-export?" + q({ TYPE: "transactions", L: L, YEAR: Y, JSON: 1 }),
+      futurePicks: base + "/api/mfl-export?" + q({ TYPE: "futureDraftPicks", L: L, YEAR: Y, JSON: 1 }),
       nflBoard: function (w) { return base + "/api/nfl-scoreboard?" + q({ season: Y, week: w }); },
       nflGame: function (ev) { return base + "/api/nfl-game?" + q({ event: ev, season: Y }); },
       scoringRules: base + "/api/scoring-rules?" + q({ L: L, YEAR: Y }),
@@ -506,6 +508,16 @@
         });
       }, force);
     }
+    // Every team's future draft picks (kept five minutes): { franchise: [{ id, futureDraftPick: [{ year, round, originalPickFor }] }] }
+    function loadFuturePicks(force) {
+      return cached("fdp", 5 * 60 * 1000, function () {
+        return settle(get(urls.futurePicks, "future draft picks")).then(function (r) {
+          if (r.state !== "ok") return r;
+          if (!r.data || !r.data.futureDraftPicks) return { state: "error", data: null, error: "Unexpected answer" };
+          return { state: "ok", data: r.data.futureDraftPicks, at: Date.now() };
+        });
+      }, force);
+    }
     // NFL scores from ESPN through the Worker (kept 30 seconds). A Worker without the read answers 404: the app then shows MFL's NFL schedule.
     function loadNflBoard(week, force) {
       return cached("nflb:" + week, 30 * 1000, function () {
@@ -613,7 +625,7 @@
       return by;
     }
 
-    return { urls: urls, log: log, get: get, loadCore: loadCore, loadPenalty: loadPenalty, loadNextSeason: loadNextSeason, loadPlayers: loadPlayers, loadCalendar: loadCalendar, loadSchedule: loadSchedule, loadStatus: loadStatus, loadMatchups: loadMatchups, loadScores: loadScores, loadWeekly: loadWeekly, loadStandings: loadStandings, loadFantasySchedule: loadFantasySchedule, loadTransactions: loadTransactions, loadNflBoard: loadNflBoard, loadNflGame: loadNflGame, loadScoringRules: loadScoringRules, loadContractCalendar: loadContractCalendar, loadNflNews: loadNflNews, loadNflDepth: loadNflDepth, loadNflReported: loadNflReported, loadWeeklyBox: loadWeeklyBox, projections: projections, positionSeasonStats: positionSeasonStats, clearErrors: clearErrors, summary: summary };
+    return { urls: urls, log: log, get: get, loadCore: loadCore, loadPenalty: loadPenalty, loadNextSeason: loadNextSeason, loadPlayers: loadPlayers, loadCalendar: loadCalendar, loadSchedule: loadSchedule, loadStatus: loadStatus, loadMatchups: loadMatchups, loadScores: loadScores, loadWeekly: loadWeekly, loadStandings: loadStandings, loadFantasySchedule: loadFantasySchedule, loadTransactions: loadTransactions, loadFuturePicks: loadFuturePicks, loadNflBoard: loadNflBoard, loadNflGame: loadNflGame, loadScoringRules: loadScoringRules, loadContractCalendar: loadContractCalendar, loadNflNews: loadNflNews, loadNflDepth: loadNflDepth, loadNflReported: loadNflReported, loadWeeklyBox: loadWeeklyBox, projections: projections, positionSeasonStats: positionSeasonStats, clearErrors: clearErrors, summary: summary };
   }
 
   return { RULES: RULES, rulesFor: rulesFor, check: check, createLoader: createLoader, PROJECTION_IDS: PROJECTION_IDS, POSITION_GROUPS: POSITION_GROUPS, normIds: normIds };

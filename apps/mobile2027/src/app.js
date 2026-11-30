@@ -297,6 +297,7 @@
       S.intel = { status: null, mu: {}, wk: {}, scores: {}, sched: {}, players: null, cal: null, reread: {} }; S.wk = null; S.ns = { state: "idle" }; S.live = null;
       S.lgd = { st: null, fs: null, model: null, sig: "", reread: {} };
       if (S.cx) S.cx.cal = null;
+      S.fdp = null; S.fdpStale = true; S.fdpAsked = 0;   // draft picks: read again on the next look (Reload, a confirmed trade)
       if (r.week && r.weekly.state === "ok") S.intel.wk[r.week] = { state: "ok", data: r.weekly.data, at: Date.now() };
       if (S.submitMode && !S.me) checkMe();
       var h = hashState();
@@ -443,6 +444,7 @@
       if (S.ct && S.ct.ns && S.ns.state === "idle") loadNext(false); // the row is open and nothing is in flight (a reload or Sample mode dropped the answer)
       if (S.penalty.state === "idle") loadPenalty(false); else if (force && S.penalty.state === "error") loadPenalty(true);
       ensurePlayers(false, true);
+      ensureCx(false); ensureFdp(false);   // contract actions and draft picks (live targets only; each a no-op elsewhere)
       return;
     }
     if (S.sub === "performance") { ensureStatus(force); ensurePerformance(force); return; }
@@ -1001,6 +1003,20 @@
     ensurePlayers(false, true);
   }
   // Contracts R17a: the contract calendar (kept ten minutes) and MFL's transactions (shared with League › Transactions, kept two minutes)
+  // Cap & picks (Keith 2026-11-29 "1"): every team's future draft picks, one public read kept five minutes; live targets only (S.fdp)
+  // Draft picks stay current (Codex #1551 MAT-1): a core reload (Reload, a confirmed trade) marks them stale and the next look reads MFL again past
+  // the loader's cache; an answer older than the loader's 5 minutes is read again in the background (the old picks stay on screen meanwhile);
+  // one read at a time.
+  var FDP_TTL = 5 * 60 * 1000;
+  function ensureFdp(force) {
+    if (!S.cxUi || S.sample.on || !S.model) return;
+    var stale = !!S.fdpStale, old = S.fdp && S.fdp.state === "ok" && Date.now() - (S.fdp.at || 0) > FDP_TTL;
+    if (S.fdp && !force && !stale && !old) return;
+    if (!force && S.fdpAsked && Date.now() - S.fdpAsked < 15000) return;   // a read is already out
+    S.fdpStale = false; S.fdpAsked = Date.now();
+    if (force) { S.fdp = { state: "loading" }; render(true); }
+    intelRead(S, "fdp", function (f) { return loader.loadFuturePicks(f); }, !!(force || stale || old), function () { S.fdpAsked = 0; });
+  }
   function ensureCx(force) {
     if (!S.cx || S.sample.on || !S.model) return;
     if (!S.cx.cal || force) intelRead(S.cx, "cal", function (f) { return loader.loadContractCalendar(f); }, !!force);
@@ -1451,7 +1467,7 @@
     else if (act === "lgbrk") { var bf = el.getAttribute("data-fid"); if (bf && /^\d{4}$/.test(bf)) { if (v === "pos" || v === "slot") S.lg.brk = v; S.lg.team = bf; S.sheet = "lbrk"; render(); ensurePlayers(false); } }
     else if (act === "lgbv") { if (v === "pos" || v === "slot") { S.lg.brk = v; render(true); } }
     else if (act === "lgretry") { ensureLeague(true); }
-    else if (act === "sub") { S.sub = v; render(); ensureIntel(); if (v === "trades" && S.tr) loadTrades(false); if (v === "contracts") ensureCx(false); }
+    else if (act === "sub") { S.sub = v; render(); ensureIntel(); if (v === "trades" && S.tr) loadTrades(false); if (v === "contracts") { ensureCx(false); ensureFdp(false); } }
     else if (act === "cxretry" && S.cx) { render(); ensureCx(true); }
     else if (act === "cxf" && S.cx) { S.cx.f = v || ""; render(); }   // Contracts: the Contract actions filter (narrows the contracts list)
     else if (act === "cxext" && S.cx && S.submitMode) { S.cx.ext = { pid: v, kind: "ext", opt: null, busy: false }; S.sheet = "cxext"; render(); }
@@ -1503,6 +1519,8 @@
     else if (act === "planforpick") planForPick(v);
     else if (act === "planreset") { var tr = curTeam(); if (tr && S.plans) delete S.plans[tr.id]; S.optNote = null; render(true); }
     else if (act === "teams") { S.sheet = "teams"; render(); }
+    else if (act === "capall") { S.sheet = "capall"; render(); ensureFdp(false); }
+    else if (act === "retryfdp") { ensureFdp(true); }
     else if (act === "pickteam") { S.teamId = el.getAttribute("data-fid"); setPref("team", S.teamId); S.open = {}; S.sheet = null; pfOnTeam(); render(); }
     else if (act === "about") { S.sheet = "about"; render(); }
     else if (act === "sample") { toggleSample(); }

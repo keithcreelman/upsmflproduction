@@ -103,6 +103,9 @@ function boot(opts = {}) {
     }
     // Contracts R17a: the contract calendar and MFL's transactions (opts.cx)
     if (p === "/api/league-events") { W.cxReads.push("cal:" + u.searchParams.get("season") + "|" + u.searchParams.get("from") + "|" + u.searchParams.get("kickoffs")); return W.calFail ? answer(503, { ok: false }) : answer(200, W.cal || { ok: true, events: [] }); }
+    if (p === "/api/mfl-export" && T === "futureDraftPicks") { W.fdpReads = (W.fdpReads || 0) + 1; return W.fdpFail ? answer(503, { ok: false }) : answer(200, { futureDraftPicks: { franchise: [
+      { id: "0010", futureDraftPick: [{ year: "2027", round: "1", originalPickFor: "0010" }, { year: "2027", round: "2", originalPickFor: "0010" }, { year: "2027", round: "1", originalPickFor: "0003" }, { year: "2028", round: "1", originalPickFor: "0010" }] },
+      { id: "0003", futureDraftPick: [{ year: "2027", round: "3", originalPickFor: "0003" }, { year: "2027", round: "3", originalPickFor: "0010" }] }] } }); }
     if (p === "/api/mfl-export" && T === "transactions") { W.cxReads.push("tx"); return answer(200, W.tx || { transactions: { transaction: [] } }); }
     if (p === "/api/nfl-reported") { const part = u.searchParams.get("part"); W.rsReads.push("rep:" + part); const v = W.rep && W.rep[part]; return v ? answer(200, v) : answer(404, { ok: false }); }
     if (p === "/api/nfl-news" || p === "/api/nfl-depth") { const k = (p === "/api/nfl-news" ? "news:" : "depth:") + (u.searchParams.get("team") || "all"); W.rsReads.push(k); const src = p === "/api/nfl-news" ? W.news : W.depth; const v = src && src[u.searchParams.get("team") || "all"]; return v ? answer(200, v) : answer(404, { ok: false }); }
@@ -627,7 +630,7 @@ test("Contracts: each player's row carries the actions open for him now (no sepa
   const html = a.html(), h = text(html);
   t.doesNotMatch(html, /data-act="cxa"|All contracts|Eligible ·/, "no action filter chips and no per-action list (Keith 2026-11-29)");
   t.ok(a.W.cxReads.includes("cal:2026|all|1,3,5") && a.W.cxReads.includes("tx"), "the calendar (every row, Week 1/3/5 kickoffs) and MFL's transactions are read on entering Contracts");
-  t.match(h, /Roster status/, "the contracts list is the screen");
+  t.match(html, /aria-label="Roster status"/, "the contracts list is the screen");
   const chips = (pid) => (html.match(new RegExp('<button class="cxa[^"]*" data-act="[a-z]+" (?:data-pid|data-v)="' + pid + '"[^>]*>[^<]*<', "g")) || []).map((x) => x.replace(/^.*>/, "").replace(/<$/, ""));
   t.deepEqual(chips("13299").length, 1); t.match(chips("13299")[0], /^Extend · \d+d left$/, "George Kittle (traded-in final year): Extend, with the days left in the trade's window");
   t.match(html, /class="cxa[^"]*" data-act="card" data-pid="13299" data-tab="contract"/, "no price rows for him in this read: the chip opens his Contract tab");
@@ -639,11 +642,11 @@ test("Contracts: each player's row carries the actions open for him now (no sepa
   t.match(html, /aria-label="Extend George Kittle, open until [A-Z][a-z]{2} \d{1,2}, 2026"/);
   t.doesNotMatch(h, /Tags made this season|isn’t in this build|today’s phone app/, "no system wording on the list");
   // Keith 2026-11-29: "I also want to see the filter on the contracts tab": it narrows THIS list; only actions open for someone are offered, with counts
-  t.match(html, /<div class="lbl">Contract actions<\/div><div class="chs" role="group" aria-label="Contract actions"><button class="ch" data-act="cxf" data-v="" aria-pressed="true">All<\/button><button class="ch" data-act="cxf" data-v="extend" aria-pressed="false">Extend 3<\/button><button class="ch" data-act="cxf" data-v="mym" aria-pressed="false">MYM 1<\/button><\/div>/);
+  t.match(html, /<span class="cg" role="group" aria-label="Contract actions"><button class="ch" data-act="cxf" data-v="extend" aria-pressed="false">Extend 3<\/button><button class="ch" data-act="cxf" data-v="mym" aria-pressed="false">MYM 1<\/button><\/span>/, "Keith 2026-11-30: in the one compact filter block, no All chip");
   await a.click({ "data-act": "cxf", "data-v": "mym" }); await tick(10);
   let f = a.html();
-  t.match(f, /data-act="cxf" data-v="mym" aria-pressed="true">MYM 1</); t.match(f, /Spencer Shrader/); t.doesNotMatch(f, /George Kittle|Blake Corum|Josh Allen/, "only the MYM player is listed");
-  t.match(text(f), /Roster status/, "still the contracts list, with its other filters");
+  t.match(f, /data-act="cxf" data-v="" aria-pressed="true" aria-label="MYM 1, Contract actions filter on\. Tap to show all\.">MYM 1</); t.match(f, /Spencer Shrader/); t.doesNotMatch(f, /George Kittle|Blake Corum|Josh Allen/, "only the MYM player is listed");
+  t.match(f, /aria-label="Roster status"/, "still the contracts list, with its other filters");
   await a.click({ "data-act": "cxf", "data-v": "" }); await tick(10);
   t.match(a.html(), /George Kittle/, "All shows everyone again");
   t.equal(a.W.posts.length, 0, "view only: nothing is ever sent");
@@ -655,7 +658,7 @@ test("Contracts: an unreadable calendar shows Try again and no chips; a player's
   await a.click({ "data-act": "nav", "data-v": "team" }); await a.click({ "data-act": "sub", "data-v": "contracts" }); await tick(40);
   t.match(text(a.html()), /Couldn’t check contract actions\. Try again/); t.doesNotMatch(text(a.html()), /Couldn’t read the contract calendar/);
   t.doesNotMatch(a.html(), /class="cxa/);
-  t.match(text(a.html()), /Roster status/, "the contracts still show");
+  t.match(a.html(), /aria-label="Roster status"/, "the contracts still show");
   a.W.calFail = false;
   await a.click({ "data-act": "cxretry" }); await tick(40);
   t.match(a.html(), /class="cxa[^"]*" data-act="card" data-pid="13299"/);
@@ -692,6 +695,50 @@ test("Sign-in: About › Account names the signed-in team and offers Sign out; s
   await a.click({ "data-act": "signout" }); await a.click({ "data-act": "about" }); h = text(a.html());
   t.match(h, /Account Not signed in\. Open your league’s MFL home page on this phone, signed in to MFL, and tap the UPS 2\.0 link\. This phone then stays signed in\./);
   t.equal(a.W.posts.length, 0);
+});
+
+// ---- Cap & picks (Keith 2026-11-29 "1", before the Dec 3 trade deadline): the viewed team's picks; every team's cap room in one table ----
+test("Cap & picks: Team › Contracts shows the team's draft picks by year (acquired ones name their team; traded-away ones say where); All teams lists every team's room and picks", async () => {
+  const a = await cxBoot();
+  t.equal(a.W.fdpReads, 1, "one read of MFL's future picks for the whole league");
+  let h = text(a.html());
+  t.match(h, /Draft picks 2027 R1 · R1 \S+ · R2 Traded: R3 to \S+ 2028 R1 A team after a round is the team the pick came from\./, "own R1, then the acquired R1 (its team named), own R2; his R3 traded away; 2028 R1");
+  t.doesNotMatch(h, /pick 1\.\d|1\.0\d|slot/i, "never a pick slot");
+  await a.click({ "data-act": "capall" }); h = text(a.html());
+  t.match(h, /All teams Close (?:The salary cap isn’t available, so room can’t be shown\. )?Team 2026 room 2027 committed 2027 picks Bomb — \$199K 3 · 2 R1s /, "this fixture carries no salary cap, so room says it can't be shown (never assumed)");
+  t.match(a.html(), /<button class="capall" data-act="pickteam" data-fid="0010"[^>]*>.*?<span>3 · 2 R1s<\/span><\/button>/s, "Blake Bombers: three 2027 picks, two of them firsts");
+  t.equal((a.html().match(/class="capall" data-act="pickteam"/g) || []).length, 12, "every team");
+  await a.click({ "data-act": "pickteam", "data-fid": "0003" });
+  t.match(text(a.html()), /Viewing Gride/, "tapping a team views it");
+  t.equal(a.W.posts.length, 0, "view only");
+});
+
+test("Cap & picks: a failed picks read says so with Try again; the cap figures still show", async () => {
+  const a = await boot2({ cx: true, cal: CX_CAL, tx: CX_TX });
+  a.W.fdpFail = true;
+  await a.click({ "data-act": "nav", "data-v": "team" }); await a.click({ "data-act": "sub", "data-v": "contracts" }); await tick(40);
+  t.match(text(a.html()), /Draft picks Couldn’t load picks\. Try again/); t.match(text(a.html()), /Cap space/);
+  a.W.fdpFail = false; await a.click({ "data-act": "retryfdp" }); await tick(40);
+  t.match(text(a.html()), /Draft picks 2027 R1/);
+});
+
+test("Cap & picks stay current (Codex #1551 MAT-1): Reload reads MFL's picks again; after 5 minutes the next look reads them again with the old ones still shown; one read at a time", async () => {
+  const a = await cxBoot();
+  t.equal(a.W.fdpReads, 1);
+  await a.click({ "data-act": "sub", "data-v": "contracts" }); await a.click({ "data-act": "sub", "data-v": "contracts" }); await tick(40);
+  t.equal(a.W.fdpReads, 1, "fresh picks: no second read");
+  await a.click({ "data-act": "about" }); await a.click({ "data-act": "retry" }); await tick(80);
+  await a.click({ "data-act": "nav", "data-v": "team" }); await a.click({ "data-act": "sub", "data-v": "contracts" }); await tick(60);
+  t.equal(a.W.fdpReads, 2, "Reload (also what a confirmed trade does): read again, past the 5-minute cache");
+  t.match(text(a.html()), /Draft picks 2027 R1/);
+  const real = Date.now;
+  try {
+    Date.now = () => real() + 6 * 60 * 1000;
+    await a.click({ "data-act": "sub", "data-v": "roster" }); await a.click({ "data-act": "sub", "data-v": "contracts" });
+    t.match(text(a.html()), /Draft picks 2027 R1/, "the old picks stay on screen while they're read again");
+    await a.click({ "data-act": "sub", "data-v": "contracts" }); await tick(60);
+    t.equal(a.W.fdpReads, 3, "older than 5 minutes: read again, once");
+  } finally { Date.now = real; }
 });
 
 // ---- Contracts R17b (Keith 2026-11-29 "Yes": Extend first) ----
