@@ -24227,7 +24227,9 @@ const mflToSleeper = {};
       // /admin/add-salary-adjustment, /admin/auction/auto-drop-expired-rookies
       // among them — served UNAUTHENTICATED. A worker with no key configured
       // must refuse admin writes, not open them.
-      const sessionByApiKey = !!commishApiKey && !!browserApiKey && browserApiKey === commishApiKey;
+      // #1549 round 3: never true for a UPS token request (the token gate already refuses ?APIKEY=; this says so where it is read),
+      // so no override that this gates (untag past the deadline, ERA retention, IR eligibility, the contract routes' commissioner path) is one.
+      const sessionByApiKey = !upsScope && !!commishApiKey && !!browserApiKey && browserApiKey === commishApiKey;
       const sessionKnown = !!browserCookieValue || (!!commishApiKey && !!browserApiKey);
       const sessionMatch = sessionByCookie || sessionByApiKey;
       const cookieHeader = mflCookieHeader(cookie);
@@ -61023,7 +61025,8 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           )
             .trim()
             .toLowerCase();
-          // An owner's request can't grant itself the commissioner's override.
+          // An owner's request can't grant itself the commissioner's override. (A UPS token request is never contractCallerIsCommish:
+          // sessionByApiKey is false for it and resolveTradeCaller gives it isCommish:false; #1549 round 3.)
           return (raw === "1" || raw === "true" || raw === "yes") && contractCallerIsCommish ? 1 : 0;
         })();
 
@@ -61153,10 +61156,11 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             const s = String(v == null ? "" : v).trim().toLowerCase();
             return s === "1" || s === "true" || s === "yes" || s === "y";
           };
-          if (truthy(body.silence_discord) || truthy(body.silenceDiscord)) return true;
+          // a UPS token request can't silence its own announcement (#1549 round 3; the token gate refuses the flag too)
+          if (!upsScope && (truthy(body.silence_discord) || truthy(body.silenceDiscord))) return true;
           try {
             const qs = url.searchParams;
-            if (truthy(qs.get("silence_discord") || qs.get("SILENCE_DISCORD"))) return true;
+            if (!upsScope && truthy(qs.get("silence_discord") || qs.get("SILENCE_DISCORD"))) return true;
           } catch (_) {}
           // NON-PRODUCTION LEAGUE ⇒ never post to Discord. The contract Discord
           // dispatch is NOT otherwise league-gated (sendDiscordContractActivity
@@ -61632,10 +61636,10 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         // extension is never legitimate (extensions don't reprice the current
         // year), so bypass requires a distinct, deliberate confirm_stale_salary
         // acknowledgment that no client sets today.
-        const confirmStaleSalary =
+        const confirmStaleSalary = !upsScope && (   // never for a UPS token request (#1549 round 3; the token gate refuses it too)
           body.confirm_stale_salary === 1 || body.confirm_stale_salary === "1" ||
           body.confirm_stale_salary === true || body.force_stale_salary === 1 ||
-          body.force_stale_salary === "1" || body.force_stale_salary === true;
+          body.force_stale_salary === "1" || body.force_stale_salary === true);
         if (
           isExtensionSubmission &&
           dryRunFlag !== 1 &&
