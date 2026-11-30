@@ -141,8 +141,8 @@ export function makeMfl(opts) {
         if (type === "transactions") return json({ transactions: { transaction: st.transactions || [] } });   // (a test sets st.transactions to serve MFL's ledger)
         if (type === "players") {
           const want = (params.get("PLAYERS") || params.get("P") || "").split(",").map((x) => x.trim()).filter(Boolean);
-          const pos = st.positions || DEFAULT_POSITIONS;
-          return json({ players: { player: Object.entries(pos).filter(([id]) => !want.length || want.includes(id)).map(([id, position]) => ({ id, position, name: `P${id}, Test`, team: "TST" })) } });
+          const pos = st.positions || DEFAULT_POSITIONS;   // st.draftYears = { id: 2024 } serves an NFL draft year (the rookie-contract display fallback reads it)
+          return json({ players: { player: Object.entries(pos).filter(([id]) => !want.length || want.includes(id)).map(([id, position]) => ({ id, position, name: `P${id}, Test`, team: "TST", ...(st.draftYears && st.draftYears[id] ? { draft_year: String(st.draftYears[id]) } : {}) })) } });
         }
         return json({});
       }

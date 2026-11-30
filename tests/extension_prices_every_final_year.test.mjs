@@ -13,7 +13,7 @@ import { makeWorkerEnv, makeMfl, callWorker, quiet } from "./fixtures/worker_har
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const W = fs.readFileSync(path.join(ROOT, "worker/src/index.js"), "utf8");
 const RB = { playerId: "15256", franchiseId: "0004", franchiseName: "Cleon Ca$h", playerName: "Williams, Javonte", position: "RB", season: "2026",
-  years: 1, salary: 30000, contractInfo: "CL 2|TCV 60K|AAV 30K|Y1-30K, Y2-30K|Ext: LH|GTD: 45K", extenderLabel: "Cash", priceable: true };
+  years: 1, mflContractYear: "1", salary: 30000, contractInfo: "CL 2|TCV 60K|AAV 30K|Y1-30K, Y2-30K|Ext: LH|GTD: 45K", extenderLabel: "Cash", priceable: true };
 
 test("a final-year player with no snapshot row gets both flat rows, priced by §C4, the current owner added to the Ext: history", () => {
   const rows = liveExtensionRows({ ...RB, rows: [] });
@@ -36,6 +36,8 @@ test("nothing is priced when the contract can't be read or isn't in its final ye
   t.deepEqual(liveExtensionRows({ ...RB, rows: [], priceable: false }), [], "blank salary / unknown contract / a contract filled in for display");
   t.deepEqual(liveExtensionRows({ ...RB, rows: [], salary: "" }), [], "blank is not $0");
   t.deepEqual(liveExtensionRows({ ...RB, rows: [], position: "" }), [], "no position, no schedule");
+  // #1552 MAT-1: years = 1 is not enough; MFL's own contractYear must say exactly "1"
+  for (const raw of ["", "0", null, undefined, "2", "1.5", "one"]) t.deepEqual(liveExtensionRows({ ...RB, rows: [], mflContractYear: raw }), [], `MFL contractYear ${JSON.stringify(raw)}: years the worker inferred never price`);
 });
 
 test("snapshot rows are re-priced exactly as before: the live Ext: history (no owner appended), a loaded row passed through", () => {
@@ -55,8 +57,9 @@ test("snapshot rows are re-priced exactly as before: the live Ext: history (no o
 test("/roster-workbench serves these rows, gated on a readable contract; the label is the one MFL can print", () => {
   t.ok(/extension_previews: liveExtensionRows\(\{/.test(W), "the route uses liveExtensionRows");
   t.doesNotMatch(W, /recomputeExtPreviewsLive/, "the old per-route copy is gone");
-  t.ok(/priceable: !salaryUnresolved && !contractUnknown && !rookieContractFilledIn,/.test(W), "never priced from a blank salary, an unknown contract, or a contract filled in for display");
-  t.ok(/rookieContractFilledIn = true;/.test(W));
+  t.ok(/priceable: !salaryUnresolved && !contractUnknown && !rookieContractFilledIn && !rookieYearsFilledIn,/.test(W), "never priced from a blank salary, an unknown contract, or a contract or years filled in for display");
+  t.ok(/rookieContractFilledIn = true;/.test(W)); t.ok(/rookieYearsFilledIn = years > 0;/.test(W));
+  t.ok(/\n\s+mflContractYear,\n/.test(W), "the route passes MFL's own contractYear");
   const src = W.slice(W.indexOf("const EXT_LABEL_BY_NAME = "), W.indexOf("const teams = Array.from(franchiseIds)"));
   const extenderLabelFor = new Function("safeStr", src.replace(/const extenderLabelFor = /, "return ").trim().replace(/;$/, ""))((v) => (v == null ? "" : String(v).trim()));
   t.equal(extenderLabelFor({ franchise_abbrev: "Cash", franchise_name: "Cleon Ca$h" }), "Cash");
@@ -85,6 +88,35 @@ test("the REAL worker under Node: /roster-workbench serves the two rows for a fi
     t.equal(pl["14056"].extension_previews[1].new_contract_status, "Vet-Ext2");
     t.deepEqual(pl["13100"].extension_previews, [], "MFL left the salary blank: no price");
     t.deepEqual(pl["15000"].extension_previews, [], "two years left: no price");
+    t.equal(mfl.st.imports.length, 0, "a read: nothing is written to MFL");
+  } finally { restore(); }
+});
+
+test("#1552 MAT-1, the REAL worker: years the worker INFERRED are never priced as a final year; MFL's own contractYear \"1\" is", async () => {
+  const restore = quiet();
+  try {
+    const env = makeWorkerEnv({}); const mfl = makeMfl(); mfl.install();
+    // 2024 Rookie-Draft players in 2026 (3-year rookie deal ⇒ the display fallback synthesizes years = 3 − 2 = 1), contract text present
+    const ROOKIE = { salary: 1000, contractStatus: "Rookie-Draft", contractInfo: "CL 3|TCV 3K|AAV 1K|Y1-1K, Y2-1K, Y3-1K" };
+    mfl.st.positions = { "16614": "WR", "16181": "WR", "16650": "WR", "16193": "WR" };
+    mfl.st.draftYears = { "16614": 2024, "16181": 2024, "16650": 2024, "16193": 2024 };
+    mfl.st.rosters = {
+      "0001": [{ id: "16614", ...ROOKIE, contractYear: "" }],   // Codex's case: raw contractYear blank, text readable
+      "0002": [{ id: "16181", ...ROOKIE, contractYear: 0 }],    // raw contractYear "0" (expired, per MFL)
+      "0003": [{ id: "16650", ...ROOKIE, contractYear: "", status: "TAXI_SQUAD", contractInfo: "CL 1|TCV 1K|AAV 1K|Y1-1K" }],   // taxi: years read off CL
+      "0008": [{ id: "16193", ...ROOKIE, contractYear: 1 }],    // control: MFL says 1 year left
+    };
+    const r = await callWorker(env, "GET", "/roster-workbench?L=74598&YEAR=2026");
+    t.equal(r.status, 200);
+    const pl = {}; for (const tm of r.json.teams) for (const p of tm.players) pl[p.id] = p;
+    t.equal(pl["16614"].years, 1, "the display fallback still shows 1 year (display unchanged)");
+    t.deepEqual(pl["16614"].extension_previews, [], "blank raw contractYear + readable text: no price (was priced before the fix)");
+    t.equal(pl["16181"].years, 1); t.deepEqual(pl["16181"].extension_previews, [], "raw contractYear \"0\": no price");
+    t.equal(pl["16650"].years, 1, "taxi years come from the CL token"); t.deepEqual(pl["16650"].extension_previews, [], "taxi years read off CL: no price");
+    t.deepEqual(pl["16193"].extension_previews.map((x) => x.extension_term + " " + x.preview_contract_info_string), [
+      "1YR CL 2|TCV 12K|AAV 1K, 11K|Y1-1K, Y2-11K|Ext: RealDeal|GTD: 9K",
+      "2YR CL 3|TCV 43K|AAV 1K, 21K|Y1-1K, Y2-21K, Y3-21K|Ext: RealDeal|GTD: 32.3K",
+    ], "MFL's own contractYear 1: priced (Schedule 1 +$10K / +$20K)");
     t.equal(mfl.st.imports.length, 0, "a read: nothing is written to MFL");
   } finally { restore(); }
 });

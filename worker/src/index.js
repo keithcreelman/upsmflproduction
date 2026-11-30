@@ -24890,6 +24890,8 @@ const mflToSleeper = {};
               salary: safeInt(p?.salary, 0),
               salary_blank: !safeStr(p?.salary),
               years: yearsRemainingFromRoster(p),
+              // MFL's contractYear exactly as sent (`years` above can be derived from the CL token on a taxi row): what new pricing must check
+              contract_year_raw: safeStr(p?.contractYear ?? p?.contractyear ?? ""),
               contract_type: isTaxi ? "Taxi" : contractStatus,
               contract_info: safeStr(p?.contractInfo || p?.contractinfo),
               taxi: isTaxi,
@@ -48288,6 +48290,7 @@ const mflToSleeper = {};
             out[pid] = {
               salary: salaryRaw ? safeInt(salaryRaw, 0) : null,
               contractYear: contractYearInt,
+              contractYearRaw,
               contractStatus: contractStatusRaw || null,
               contractInfo: contractInfoRaw || null,
             };
@@ -48802,6 +48805,11 @@ const mflToSleeper = {};
               let years = overlay && overlay.contractYear != null
                 ? safeInt(overlay.contractYear, 0)
                 : (asset?.years == null ? 0 : safeInt(asset?.years, 0));
+              // MFL's own contractYear string for the contract `years` describes (the salaries export when it has the player, else the roster
+              // export), never a fallback. New extension prices require it to be exactly "1" (#1552 MAT-1).
+              const mflContractYear = overlay && overlay.contractYear != null
+                ? safeStr(overlay.contractYearRaw)
+                : safeStr(asset?.contract_year_raw);
               const type = safeStr(overlay?.contractStatus || asset?.contract_type || "");
               let specialRaw = safeStr(overlay?.contractInfo || asset?.contract_info || "");
               const nflTeam = safeStr(pMeta?.nfl_team || "").toUpperCase();
@@ -48876,9 +48884,11 @@ const mflToSleeper = {};
               const contractUnknown =
                 isBlankField(yearsRaw) && isBlankField(type) && isBlankField(specialRaw);
               let rookieContractFilledIn = false;
+              let rookieYearsFilledIn = false;
               if (contractDataMissing && inRookieWindow && onRookieContractPerMfl) {
                 if (years <= 0) {
                   years = Math.max(0, 3 - Math.max(0, currentSeason - draftYear));
+                  rookieYearsFilledIn = years > 0;
                 }
                 if (years > 0 && salary > 0 && (!specialRaw || specialRaw === "-")) {
                   const sK = Math.max(1, Math.round(salary / 1000));
@@ -48987,8 +48997,10 @@ const mflToSleeper = {};
                   // the label MFL can print (ASCII): the abbreviation, else the team's ruled label (HammerTime → "Hammer"), else the name's first
                   // word (Front Office's rule; a test league's abbreviations are bare numbers)
                   extenderLabel: extenderLabelFor(meta),
-                  // nothing is priced from a contract MFL didn't give us (blank salary, unknown contract, a rookie contract filled in for display)
-                  priceable: !salaryUnresolved && !contractUnknown && !rookieContractFilledIn,
+                  // nothing NEW is priced from a contract MFL didn't give us: blank salary, unknown contract, a rookie contract or rookie years
+                  // filled in for display, or years remaining that aren't MFL's own contractYear "1" (#1552 MAT-1). Snapshot rows: unchanged.
+                  priceable: !salaryUnresolved && !contractUnknown && !rookieContractFilledIn && !rookieYearsFilledIn,
+                  mflContractYear,
                 }),
                 taxi_callups_used: taxiCallup ? taxiCallup.used : 0,
                 taxi_callups_pending: taxiCallup ? (taxiCallup.pending || 0) : 0,

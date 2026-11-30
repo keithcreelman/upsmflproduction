@@ -321,9 +321,10 @@ export function canonicalizePreviewRows({ rows, assetsByFranchise, abbrevByFid, 
  *     live contract (else the row's). A row this pricer can't price (a loaded FL/BL row) is passed through unchanged.
  *   - A final-year player (1 year left) with NO snapshot row gets the two flat rows (1YR, 2YR), priced here, with the current owner's
  *     abbreviation appended to the live `Ext:` history (as the snapshot's own rows carry it). Nothing is invented when his contract can't
- *     be read (blank salary, unknown contract, a contract the worker filled in for display): he gets no row, as before.
+ *     be read (blank salary, unknown contract, a contract the worker filled in for display): he gets no row, as before. "Final year" is MFL's
+ *     own raw contractYear, exactly "1" (`mflContractYear`); years the worker inferred never qualify (#1552 MAT-1).
  *   - Whether the player may be extended at all (deadline, already extended by this team, MYAC, …) is decided by the apps, as before.
- * @param input { rows, playerId, franchiseId, franchiseName, playerName, position, season, years, salary, contractInfo, extenderLabel, priceable }
+ * @param input { rows, playerId, franchiseId, franchiseName, playerName, position, season, years, mflContractYear, salary, contractInfo, extenderLabel, priceable }
  * @returns rows (snapshot rows re-priced, or new rows, or [])
  */
 export function liveExtensionRows(input) {
@@ -341,7 +342,9 @@ export function liveExtensionRows(input) {
       return { ...row, new_aav_current: c.aav_current, new_aav_future: c.aav_future, new_TCV: c.tcv, new_current_salary: c.salary_year1, new_contract_length: c.contract_length, new_contract_guarantee: c.gtd, preview_contract_info_string: c.contract_info };
     });
   }
-  if (!i.priceable || parseInt(s(i.years), 10) !== 1) return [];
+  // a NEW row needs MFL's own contractYear to say exactly "1": a years-remaining of 1 the worker derived (a rookie fallback, a taxi row's CL
+  // token) is not MFL saying the contract is in its final year (#1552 MAT-1). NO FAIL-OPEN: missing or anything else ⇒ no row.
+  if (!i.priceable || s(i.mflContractYear).trim() !== "1" || parseInt(s(i.years), 10) !== 1) return [];
   const out = [];
   for (const term of ["1YR", "2YR"]) {
     const priced = price(term, "NONE", lineageWithExtender(liveExt, i.extenderLabel));
