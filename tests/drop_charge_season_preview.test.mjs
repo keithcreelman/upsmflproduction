@@ -12,7 +12,7 @@ const block = (from, len) => { const i = SRC.indexOf(from); return i < 0 ? "" : 
 test("preview and posting compute the charge season with the same function and the same auction-start source", () => {
   const pv = block('path === "/api/cap-penalty/preview" && request.method === "GET"', 40000).split("} catch (pvErr)")[0];
   t.ok(pv, "the preview route");
-  t.match(pv, /const pvAuctionStart = await _faaAuctionStartUnix\(env, pvSeason\);/);
+  t.match(pv, /const pvAuctionStart = await _faaAuctionStartUnix\(env, pvSeason, pvLeague\);/);
   t.match(pv, /const pvCharge = _dropPenaltyCapSeason\(\{\s*season: Number\(pvSeason\) \|\| 0, dropUnix: Math\.floor\(Date\.parse\(pvDropIso\) \/ 1000\) \|\| 0, auctionStartUnix: pvAuctionStart && pvAuctionStart\.unix,/);
   t.equal((pv.match(/charge: pvChargeOut/g) || []).length, 2, "both answers (one player, all players) carry it");
   // the posting path: the drop tracker's scan
@@ -33,6 +33,27 @@ test("the rule: before the auction -> this season; from auction start -> next se
   t.equal(rule({ season: 2026, dropUnix: A + 1, auctionStartUnix: 0 }).ok, false, "no auction start: refused");
   t.equal(rule({ season: 0, dropUnix: A, auctionStartUnix: A }).ok, false, "no season: refused");
   t.equal(rule({ season: 2026, dropUnix: 0, auctionStartUnix: A }).ok, false, "no drop time: refused");
+});
+
+// Codex round 1 MAT-1 (#1544): the preview must read the REQUESTED league's calendar. Runs the real helper text against the real calendar module and a
+// fake D1 holding two calendars with different boundaries (production: auction Jul 25; test league 25625: Aug 25).
+test("the charge season uses the requested league's own calendar; production is unchanged; an unconfigured league is refused, never production's dates", async () => {
+  const cal = await import(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "worker", "src", "auction_calendar.js"));
+  const grab = (name) => { const i = SRC.indexOf("const " + name + " = "); const e = SRC.indexOf("\n};", i) + 3; return SRC.slice(i, e); };
+  const make = (rows) => ({ UPS_MFL_DB: { prepare: (sql) => ({ run: async () => ({}), bind: (k) => ({ first: async () => (k in rows ? { value: JSON.stringify(rows[k]), updated_at: "x" } : null) }) }) } });
+  const build = new Function("getAuctionCalendar", "etWallClockToUnix", "productionLeagueId", grab("_faaAuctionStartUnix") + "\n" + grab("_dropPenaltyCapSeason") + "\nreturn { start: _faaAuctionStartUnix, rule: _dropPenaltyCapSeason };");
+  const { start, rule } = build(cal.getAuctionCalendar, cal.etWallClockToUnix, cal.productionLeagueId);
+  const env = make({ auction_calendar: { season: 2026, faa: { faa_open_at: "2026-07-25T12:00" } }, "auction_calendar:25625": { season: 2026, faa: { faa_open_at: "2026-08-25T12:00" } } });
+  const drop = Date.parse("2026-08-01T16:00:00Z") / 1000, charge = async (league) => { const a = await start(env, "2026", league); return rule({ season: 2026, dropUnix: drop, auctionStartUnix: a.unix }); };
+  t.equal((await charge("74598")).applies_to_season, 2027, "production: Aug 1 is after its Jul 25 auction");
+  t.equal((await charge(undefined)).applies_to_season, 2027, "no league given: production, as before");
+  t.equal((await charge("25625")).applies_to_season, 2026, "test league: Aug 1 is before its Aug 25 auction");
+  const none = await start(make({ auction_calendar: { season: 2026, faa: { faa_open_at: "2026-07-25T12:00" } } }), "2026", "25625");
+  t.equal(none.unix, null); t.equal(none.source, "faa_open_at_unset", "a league with no calendar is unresolved, not production's date");
+  t.equal(rule({ season: 2026, dropUnix: drop, auctionStartUnix: none.unix }).ok, false, "so the preview answers ok:false");
+  const ov = { ...env, FA_AUCTION_START_AT: String(Date.parse("2026-07-25T16:00:00Z") / 1000), UPS_MFL_DB: env.UPS_MFL_DB };
+  t.equal((await start(ov, "2026", "74598")).source, "env.FA_AUCTION_START_AT", "production keeps its break-glass override");
+  t.equal((await start(ov, "2026", "25625")).source, "auction_calendar.faa_open_at", "another league ignores production's override");
 });
 
 await run("drop_charge_season_preview");
