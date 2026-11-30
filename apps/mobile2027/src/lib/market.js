@@ -210,8 +210,10 @@
   function row(S, x) {
     var a = action(S, x.id), gl = gameLine(S, x), flags = [];
     if (a.held) flags.push("<b>Bid in group " + a.held + "</b>");
-    else if (a.kind === "no" || a.kind === "wait") flags.push(esc(a.badge));
-    if (x.hot != null) flags.push('<span class="mkup">▲' + Math.round(x.hot) + "%</span>");
+    // Keith 2026-11-29 (screenshot, "What is this"): "Game locked" repeated the game line under it ("Final · v CHI"), and the trending
+    // percent was cut to "▲…". The lock is said once (the game line and the dashed +); the percent says what it counts and is never cut.
+    else if ((a.kind === "no" || a.kind === "wait") && !(gl && /lock/i.test(a.badge || ""))) flags.push(esc(a.badge));
+    if (x.hot != null) flags.push('<span class="mkup">▲' + Math.round(x.hot) + "% added</span>");
     var pr = S.mk.proj.state === "ok" ? num(x.proj) : S.mk.proj.state === "error" ? "n/a" : "…";
     return '<div class="mkr">' + plus(S, x) + photo(x) + '<div class="in">' + btn("mkp", "mkname", ' data-pid="' + esc(x.id) + '"', esc(short(x.name))) +
       '<div class="mu sm">' + esc(posText(x.pos) + " · " + F.commonCode(x.club || "FA")) + (flags.length ? " · " + flags.join(" · ") : "") + "</div>" + (gl ? '<div class="mu sm mkgl">' + gl + "</div>" : "") + "</div>" +
@@ -367,7 +369,7 @@
   function colsInfo(S) {
     var wk = S.model && S.model.week;
     return sheet("Columns", kvs([["Proj", "MFL’s projection for " + (wk ? "Week " + wk : "this week") + "."], ["Season", "His points this season."],
-      ["(3rd)", "The opponent’s MFL defense rank against the pass (QB, WR, TE) or the run (RB). 1st is the toughest: red is tough, green is easy."], ["✓", "Your bid on him is in a group."], ["Dashed +", "Can’t be claimed now. Tap for why."]]) + btn("mkclose", "btn blk", "", "Close"));
+      ["(3rd)", "The opponent’s MFL defense rank against the pass (QB, WR, TE) or the run (RB). 1st is the toughest: red is tough, green is easy."], ["✓", "Your bid on him is in a group."], ["▲6% added", "The share of all MFL leagues, not just UPS, that added him this week."], ["Dashed +", "Can’t be claimed now. Tap for why."]]) + btn("mkclose", "btn blk", "", "Close"));
   }
   function kvs(rows) { return '<div class="kv">' + rows.map(function (r) { return "<b>" + esc(r[0]) + "</b><span>" + esc(r[1]) + "</span>"; }).join("") + "</div>"; }
   function hotInfo() {

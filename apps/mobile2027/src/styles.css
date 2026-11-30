@@ -571,7 +571,7 @@ button.btnrow{cursor:pointer}
 .mkr{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--bd)}
 .card.rows.mkl{padding:0}
 .mkl .mkr{gap:6px;padding:8px}
-.mkl .mkr .in .sm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mkl .mkr .in .sm{overflow-wrap:anywhere}   /* wraps instead of cutting a fact to "…" (Keith 2026-11-29) */
 .mkl .mkr .in .mkgl{white-space:normal}
 .mkl .mkname{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 .mkplus{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid var(--ok);background:transparent;color:var(--ok);font-size:20px;line-height:1;font-weight:400;display:inline-flex;align-items:center;justify-content:center;padding:0}
