@@ -928,8 +928,8 @@
     var m = movesFor(S, p), cx = S.cxUi && S.cx ? S.cxUi.profileActions(S, p) : { items: [], note: "" };
     if (!m.length && !cx.items.length && !cx.note) return "";
     return '<div class="pact"><div class="lbl">Actions</div>' + cx.items.join("") + m.map(function (x) {
-      return '<button class="btn blk" data-act="move" data-v="' + esc(x.act) + '"' + (x.ok ? "" : " disabled") + ">" + esc(MOVE_LABEL[x.act]) + "</button>" + (x.why ? '<div class="ex">' + esc(x.why) + "</div>" : "");
-    }).join("") + cx.note + "</div>";
+      return '<button class="btn" data-act="move" data-v="' + esc(x.act) + '"' + (x.ok ? "" : " disabled") + ">" + esc(MOVE_LABEL[x.act]) + "</button>";
+    }).join("") + m.filter(function (x) { return x.why; }).map(function (x) { return '<div class="ex">' + esc(MOVE_LABEL[x.act]) + ": " + esc(x.why) + "</div>"; }).join("") + cx.note + "</div>";
   }
   // The confirm step: what the move does, in a few words; Confirm sends it, Cancel goes back.
   function moveSheet(S) {

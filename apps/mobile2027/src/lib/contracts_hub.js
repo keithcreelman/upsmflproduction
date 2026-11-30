@@ -191,7 +191,9 @@
     return { note: "", items: openFor(S, p, p.franchiseId).map(function (o) {
       var when = o.dl && o.dl.date ? "until " + fmtDate(o.dl.date) + (o.dl.daysUntil != null ? " · " + daysText(o.dl.daysUntil) : "") : "";
       var go = own && (o.key === "mym" || (o.key === "extend" && extOptions(p).length));
-      if (go) return '<button class="btn pri blk cxpb" data-act="' + (o.key === "mym" ? "cxmym" : "cxext") + '" data-v="' + esc(p.id) + '">' + esc(o.label) + "…" + (when ? "<small>" + esc(when) + "</small>" : "") + "</button>";
+      // Keith 2026-11-29: "no reason ... to make the buttons that large and take up 2 rows": one compact button, the days left inline; the date is in its label
+      var left = o.dl && o.dl.date && o.dl.daysUntil != null ? daysText(o.dl.daysUntil) : "";
+      if (go) return '<button class="btn pri cxpb" data-act="' + (o.key === "mym" ? "cxmym" : "cxext") + '" data-v="' + esc(p.id) + '" aria-label="' + esc(o.label + " " + p.name + (when ? ", " + when : "")) + '">' + esc(o.label) + (left ? " · " + esc(left) : "") + "</button>";
       var why = !own ? "" : o.key === "extend" ? "No extension price for him yet." : "Use Front Office for now.";
       return '<div class="cxpi"><span><b>' + esc(o.label) + "</b> open" + (when ? " " + esc(when) : "") + "</span>" + (why ? "<small>" + esc(why) + "</small>" : "") + "</div>";
     }) };

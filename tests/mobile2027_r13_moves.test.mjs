@@ -111,7 +111,7 @@ test("the profile shows Actions only for the owner's player; the confirm sheet s
   S.profile = { pid: String(p.id), tab: "contract" };
   const tx = (h) => h.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
   const txP = Object.assign(p, { status: "taxi", taxi: { used: 3, max: 3, eligible: false } });
-  t.match(V.app(S), /<div class="pact"><div class="lbl">Actions<\/div><button class="btn blk" data-act="move" data-v="promote_taxi"/);
+  t.match(V.app(S), /<div class="pact"><div class="lbl">Actions<\/div><button class="btn" data-act="move" data-v="promote_taxi"/);
   S.move = { pid: String(p.id), act: "promote_taxi" }; S.sheet = "move";
   t.match(tx(V.app(S)), /Promote from taxi\? .* 4th call-up: permanent\./);
   txP.taxi.used = 1; t.match(tx(V.moveSheet(S)), /Call-up 2 of 3\./);

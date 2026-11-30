@@ -479,8 +479,9 @@ button.btnrow{cursor:pointer}
 @media (prefers-reduced-motion:no-preference){.layer.ctrl .rm{animation:pop .16s ease-out}@keyframes pop{from{transform:scale(.96);opacity:.6}to{transform:none;opacity:1}}}
 
 /* R13 F8: the profile's Actions (own player, Test target) */
-.pact{padding:10px 16px 4px;display:flex;flex-direction:column;gap:6px}
-.pact .btn{min-height:44px}
+.pact{padding:10px 16px 4px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.pact .lbl,.pact .ex,.pact .cxpi{flex-basis:100%}
+.pact .btn{min-height:44px;padding:0 16px}
 .rm .btn.blk{margin-top:8px;min-height:48px}
 /* Trades v1 (Keith 2026-11-26): League › Trades on the Test target */
 .tro{display:flex;flex-direction:column;gap:8px}
@@ -1047,8 +1048,6 @@ a.rsh:after{content:" ↗";color:var(--mu);font-weight:400}
 .cxwait{margin:0 2px 8px}
 .cxp{margin-bottom:10px}
 /* the profile's one Actions box: a contract action button carries its deadline on a second line */
-.pact .cxpb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px}
-.pact .cxpb small{font-size:13px;font-weight:600;opacity:.9}
 .cxpi{display:flex;flex-direction:column;gap:2px;padding:8px 2px;font-size:15px}
 .cxpi small{font-size:13px;color:var(--mu)}
 .cxo{display:flex;justify-content:space-between;gap:10px;min-height:32px;align-items:center;font-size:15px}

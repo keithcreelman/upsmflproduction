@@ -662,7 +662,7 @@ test("Contracts: an unreadable calendar shows Try again and no chips; a player's
   await a.click({ "data-act": "card", "data-pid": "16896", "data-tab": "contract" }); await tick(30);
   let h = text(a.html());
   // Keith 2026-11-29 ("one box for action for example Drop & MYM"): the open contract action is a button in the profile's ONE Actions box, beside Drop
-  t.match(a.html(), /<div class="pact"><div class="lbl">Actions<\/div><button class="btn pri blk cxpb" data-act="cxmym" data-v="16896">MYM…<small>until [A-Z][a-z]{2} \d{1,2}, 2026 · \d+d left<\/small><\/button>/);
+  t.match(a.html(), /<div class="pact"><div class="lbl">Actions<\/div><button class="btn pri cxpb" data-act="cxmym" data-v="16896" aria-label="MYM Spencer Shrader, until [A-Z][a-z]{2} \d{1,2}, 2026 · \d+d left">MYM · \d+d left<\/button><button class="btn" data-act="move" data-v="drop_player"/, "Keith 2026-11-29: compact buttons on one row: MYM (days left inline, the date in its label), then Drop");
   t.match(a.html(), /<div class="pact">(?:(?!<\/div><\/div>).)*data-act="move" data-v="drop_player"/s, "Drop is in the same box");
   t.doesNotMatch(h, /Open now|MYAC and Restructure/, "no separate Open now card; only MYM is open for him");
   await a.click({ "data-act": "close" }); await a.click({ "data-act": "card", "data-pid": "14823", "data-tab": "contract" }); await tick(30);
@@ -702,7 +702,7 @@ async function extOpen(opts = {}) {
 
 test("Extend R17b: the owner's own final-year player, the worker's options, a before/after review, one write with the Front Office payload, confirmed only from MFL's read-back", async () => {
   const a = await extOpen();
-  t.match(a.html(), /data-act="cxext" data-v="13299">Extend…</);
+  t.match(a.html(), /data-act="cxext" data-v="13299"[^>]*>Extend · \d+d left</);
   t.match(a.html(), /class="cxa[^"]*" data-act="cxext" data-v="13299"[^>]*>Extend · \d+d left</, "with a price, his row's chip in the list opens Extend itself too");
   await a.click({ "data-act": "cxext", "data-v": "13299" });
   let h = text(a.html());
@@ -817,7 +817,7 @@ test("Extend R17b, loaded (Keith 2026-11-29: \"make sure you check the loaded co
 test("MYM R17c: the owner's in-season pickup, 2 or 3 years at the same salary, the window from the shared rule, one write to /offer-mym, confirmed from MFL (the worker's -MYM status)", async () => {
   const rw = rwWithKittle(), a = await cxBoot({ rw });
   await a.click({ "data-act": "card", "data-pid": "16896", "data-tab": "contract" }); await tick(30);
-  t.match(a.html(), /data-act="cxmym" data-v="16896">MYM…</);
+  t.match(a.html(), /data-act="cxmym" data-v="16896"[^>]*>MYM · \d+d left</);
   await a.click({ "data-act": "cxmym", "data-v": "16896" });
   let h = text(a.html());
   t.match(h, /MYM Spencer Shrader Close Now: Vet-WW · 1 year left · \$1,000 this season Open until [A-Z][a-z]{2} \d{1,2}, 2026 · \d+d left\. Same salary each year\. Up to 4 MYMs a season\./);
