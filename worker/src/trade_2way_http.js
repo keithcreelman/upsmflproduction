@@ -54,7 +54,7 @@ export async function handle2WayStagedHttp(a) {
     const r = await resolveTradeCaller({
       url, body: null, env, deps,
       defaultLeagueId: a.defaultLeagueId, defaultSeason: a.defaultSeason,
-      queryToken: a.browserMflUserId, cookieToken: a.cookieMflUserId, allowCookieToken: true,
+      queryToken: a.browserMflUserId, cookieToken: a.cookieMflUserId, allowCookieToken: true, sessionScope: a.upsScope,
     });
     if (!r.ok) return out(r.http, callerFailureBody(r));
     if (!isAdminCaller(r.caller)) return out(403, { ok: false, code: "forbidden", error: "Commissioner only.", message: "Commissioner only." });
@@ -79,7 +79,7 @@ export async function handle2WayStagedHttp(a) {
     const r = await resolveTradeCaller({
       url, body: execBody, env, deps,
       defaultLeagueId: a.defaultLeagueId, defaultSeason: a.defaultSeason,
-      queryToken: a.browserMflUserId, cookieToken: a.cookieMflUserId, allowCookieToken: true,
+      queryToken: a.browserMflUserId, cookieToken: a.cookieMflUserId, allowCookieToken: true, sessionScope: a.upsScope,
     });
     if (!r.ok) return out2(r.http, callerFailureBody(r));
     if (!isAdminCaller(r.caller)) return out2(403, { ok: false, code: "forbidden", error: "Commissioner only.", message: "Commissioner only." });
@@ -113,7 +113,7 @@ export async function handle2WayStagedHttp(a) {
   const r = await resolveTradeCaller({
     url, body, env, deps, declaredFid: declared,
     defaultLeagueId: a.defaultLeagueId, defaultSeason: a.defaultSeason,
-    queryToken: a.browserMflUserId, cookieToken: a.cookieMflUserId, allowCookieToken: true,
+    queryToken: a.browserMflUserId, cookieToken: a.cookieMflUserId, allowCookieToken: true, sessionScope: a.upsScope,
   });
   if (!r.ok) return out(r.http, callerFailureBody(r));
   const c = r.caller;

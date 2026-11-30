@@ -7,14 +7,17 @@
 //        chosen destination) with the token in the address FRAGMENT (#ups_session=...), which browsers never send to a server.
 //        A refusal redirects there too, with #ups_signin_error=<code>.
 //   GET  /api/session      (X-UPS-Session)  -> who this token signs in (franchise, league, expiry), or 401.
-//   POST /api/session/end  (X-UPS-Session)  -> Sign out: the row is deleted; the token stops working everywhere.
-// On every other request, a valid X-UPS-Session header stands in for ?MFL_USER_ID= (index.js sets browserMflUserId from it), so
-// every existing owner route (lineups, trades, bids, roster moves) works unchanged. A token NEVER grants admin: /admin authority
-// reads its own credentials (admin_authority.js) and ignores this header.
+//   POST /api/session/end  (X-UPS-Session)  -> Sign out: the row is deleted. The answer says whether D1 CONFIRMED it (revokeSession);
+//        other worker isolates may still accept the token for up to 60 s (their cached copy), so it is not an instant global sign-out.
+// On the owner routes in TOKEN_ROUTES, a valid X-UPS-Session header stands in for ?MFL_USER_ID= (index.js sets browserMflUserId from
+// it), bound to the token's league and franchise (bindTokenRequest). The token is OWNER-ONLY: it opens no /admin route and no other
+// route, never travels with another credential, and is never the commissioner in any authority check, even when the MFL id behind it
+// holds a commissioner's franchise (#1549 MAT-1/MAT-2).
 //
 // Fails closed: no UPS_SESSION_KEY -> sign-in refused (sessions_unconfigured) and no token resolves. A token that is unknown, expired,
-// revoked or for another league signs in nobody (and the request's ?MFL_USER_ID= is ignored, so a stale token can't be mixed with an id).
-// D1 cost: a sign-in = 1 insert (+ a purge of expired rows); each request with a token = 1 primary-key read, cached in the isolate 60 s.
+// revoked or for another league is refused before any handler runs.
+// D1 cost (#1549 MAT-4, measured on a local D1 in the PR): a sign-in = 2 schema no-ops + a bounded purge (index range on expires_at,
+// at most 50 rows) + 1 insert; each request with a token = 1 primary-key read, cached in the isolate 60 s (at most 1000 entries).
 export const SESSION_HEADER = "X-UPS-Session";
 export const SESSION_TTL_DAYS = 30;
 // The ONE app address per league a sign-in may land on. Nothing in the request can change it (no open redirect).
@@ -22,8 +25,11 @@ export const APP_FOR_LEAGUE = { "74598": "https://ups-2027-beta.pages.dev/", "25
 export function appFor(leagueId) { return APP_FOR_LEAGUE[String(leagueId || "")] || ""; }
 const TABLE = "ups_sessions";
 const CACHE_MS = 60 * 1000;
+const CACHE_MAX = 1000;     // entries per isolate (#1549 MIN-1)
+const PURGE_BATCH = 50;     // expired rows removed per sign-in, at most (#1549 MAT-4)
+const NO_TABLE_RE = /no such table/i;
 const TOKEN_RE = /^u1\.[A-Za-z0-9_-]{43}$/;
-const cache = new Map();   // token hash -> { at, row }
+const cache = new Map();   // token hash -> { at, row }, bounded by cachePut
 
 const s = (v) => (v == null ? "" : String(v).trim());
 const enc = new TextEncoder();
@@ -57,10 +63,12 @@ async function unseal(key, sealed) {
   const m = /^v1\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/.exec(s(sealed)); if (!m) return "";
   try { return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64u(m[1]) }, key, unb64u(m[2]))); } catch (_) { return ""; }
 }
-async function ensureTable(db) {
-  await db.prepare(`CREATE TABLE IF NOT EXISTS ${TABLE} (token_hash TEXT PRIMARY KEY, league_id TEXT NOT NULL, franchise_id TEXT NOT NULL,
-    mfl_sealed TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL)`).run();
-}
+// The same schema as migrations/0174_ups_sessions.sql (kept identical; tests/ups_session_token.test.mjs compares them).
+export const SCHEMA_SQL = [
+  `CREATE TABLE IF NOT EXISTS ${TABLE} (token_hash TEXT PRIMARY KEY, league_id TEXT NOT NULL, franchise_id TEXT NOT NULL, mfl_sealed TEXT NOT NULL, created_at TEXT NOT NULL, expires_at TEXT NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS ups_sessions_expires_idx ON ${TABLE} (expires_at)`,
+];
+async function ensureTable(db) { for (const sql of SCHEMA_SQL) await db.prepare(sql).run(); }
 const pad4 = (v) => { const d = s(v).replace(/\D/g, ""); return d ? ("0000" + d).slice(-4) : ""; };
 
 // The header's token, or "" (anything not shaped like one of ours is no token at all).
@@ -96,39 +104,126 @@ export async function createSession(env, { leagueId, franchiseId, mflUserId, now
   const token = "u1." + b64u(crypto.getRandomValues(new Uint8Array(32)));
   const expiresAt = new Date(now + SESSION_TTL_DAYS * 86400000).toISOString();
   await ensureTable(db);
-  await db.prepare(`DELETE FROM ${TABLE} WHERE expires_at < ?`).bind(new Date(now).toISOString()).run();
+  // Bounded purge (#1549 MAT-4): at most PURGE_BATCH expired rows per sign-in, found through ups_sessions_expires_idx (an index
+  // range, never a table scan). A sign-in with nothing expired reads no row here.
+  await db.prepare(`DELETE FROM ${TABLE} WHERE token_hash IN (SELECT token_hash FROM ${TABLE} WHERE expires_at < ? ORDER BY expires_at LIMIT ${PURGE_BATCH})`)
+    .bind(new Date(now).toISOString()).run();
   await db.prepare(`INSERT INTO ${TABLE} (token_hash, league_id, franchise_id, mfl_sealed, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)`)
     .bind(await sha256hex(token), s(leagueId), pad4(franchiseId), await seal(key, s(mflUserId)), new Date(now).toISOString(), expiresAt).run();
   return { ok: true, token, expiresAt };
 }
 
-// A token -> { ok, mflUserId, franchiseId, leagueId, expiresAt } | { ok:false, reason }
+// The isolate's token cache (#1549 MIN-1): at most CACHE_MAX entries, each good for CACHE_MS. Writing a full cache first drops every
+// stale entry, then the oldest ones (a Map keeps insertion order, and an entry is re-inserted whenever it is refreshed).
+function cachePut(h, entry) {
+  cache.delete(h);
+  if (cache.size >= CACHE_MAX) {
+    for (const [k, v] of cache) if (entry.at - v.at >= CACHE_MS) cache.delete(k);
+    while (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value);
+  }
+  cache.set(h, entry);
+}
+export function _sessionCacheSize() { return cache.size; }
+
+// A token -> { ok, mflUserId, franchiseId, leagueId, expiresAt } | { ok:false, reason }   (reason "unavailable": D1 didn't answer)
 export async function resolveSession(env, token, leagueId, nowMs) {
   if (!TOKEN_RE.test(s(token))) return { ok: false, reason: "no_token" };
   const key = await aesKey(env), db = env && env.UPS_MFL_DB;
   if (!key || !db) return { ok: false, reason: "sessions_unconfigured" };
   const now = Number(nowMs) || Date.now(), h = await sha256hex(token);
   let hit = cache.get(h), row;
-  if (hit && now - hit.at < CACHE_MS) row = hit.row;
+  if (hit && now - hit.at >= 0 && now - hit.at < CACHE_MS) row = hit.row;
   else {
     try { row = await db.prepare(`SELECT league_id, franchise_id, mfl_sealed, expires_at FROM ${TABLE} WHERE token_hash = ?`).bind(h).first(); }
-    catch (_) { row = null; }   // no table yet: no sessions
-    cache.set(h, { at: now, row: row || null });
+    catch (e) {
+      if (!NO_TABLE_RE.test(String((e && e.message) || e))) return { ok: false, reason: "unavailable" };   // not cached: the next request asks again
+      row = null;   // no table yet: no sessions
+    }
+    cachePut(h, { at: now, row: row || null });
   }
   if (!row) return { ok: false, reason: "unknown" };
   if (Date.parse(row.expires_at) <= now) return { ok: false, reason: "expired" };
   if (leagueId && s(row.league_id) !== s(leagueId)) return { ok: false, reason: "other_league" };
   const mflUserId = await unseal(key, row.mfl_sealed);
   if (!mflUserId) return { ok: false, reason: "unreadable" };
-  return { ok: true, mflUserId, franchiseId: row.franchise_id, leagueId: row.league_id, expiresAt: row.expires_at };
+  return { ok: true, mflUserId, franchiseId: pad4(row.franchise_id), leagueId: s(row.league_id), expiresAt: row.expires_at };
 }
 
-// Sign out: the token's row is deleted (and forgotten by this isolate).
+// Sign out (#1549 MAT-3): the token's row is deleted and this isolate forgets it. The answer says only what is confirmed:
+//   { ok:true, revoked:true, existed }   D1 confirmed the DELETE (existed:false = there was no row: already ended, or never made)
+//   { ok:false, revoked:false, http, error }   not confirmed (no token, sessions off, D1 failed): the token may still work
+// Either way, OTHER worker isolates that read the token in the last CACHE_MS may accept it until their cached copy expires.
 export async function revokeSession(env, token) {
-  if (!TOKEN_RE.test(s(token))) return { ok: false, reason: "no_token" };
-  const db = env && env.UPS_MFL_DB; if (!db) return { ok: false, reason: "sessions_unconfigured" };
+  if (!TOKEN_RE.test(s(token))) return { ok: false, revoked: false, http: 400, error: "no_token" };
+  const db = env && env.UPS_MFL_DB; if (!db) return { ok: false, revoked: false, http: 503, error: "sessions_unconfigured" };
   const h = await sha256hex(token); cache.delete(h);
-  try { await db.prepare(`DELETE FROM ${TABLE} WHERE token_hash = ?`).bind(h).run(); } catch (_) { /* no table: nothing to end */ }
-  return { ok: true };
+  let res;
+  try { res = await db.prepare(`DELETE FROM ${TABLE} WHERE token_hash = ?`).bind(h).run(); }
+  catch (e) {
+    if (NO_TABLE_RE.test(String((e && e.message) || e))) return { ok: true, revoked: true, existed: false };   // no table: no session can exist
+    return { ok: false, revoked: false, http: 503, error: "revoke_failed" };
+  }
+  if (!res || res.success === false) return { ok: false, revoked: false, http: 503, error: "revoke_failed" };
+  const changes = Number(res.meta && res.meta.changes);
+  return { ok: true, revoked: true, existed: Number.isFinite(changes) ? changes > 0 : null };
 }
+export const CROSS_ISOLATE_GRACE_SECONDS = CACHE_MS / 1000;
 export function _clearSessionCache() { cache.clear(); }
+
+// ---------- binding a token-authenticated request (#1549 MAT-1, MAT-2) ----------
+// A token is an OWNER credential for ONE franchise in ONE league, on the owner routes the 2.0 app uses, and nothing else:
+//   * only the routes in TOKEN_ROUTES accept it (every /admin route, every commissioner tool, every other route refuses it);
+//   * it never travels with another credential (?MFL_USER_ID=, ?APIKEY=, an MFL_USER_ID cookie): one request, one identity;
+//   * the request must name the token's league (?L=), and any league or acting-franchise the request names (address or body)
+//     must be the token's — refused before any handler, MFL call or write runs;
+//   * the scope it yields ({ authority: "owner" }) is carried to every authority check in index.js and trade_authz.js, which
+//     never treat it as the commissioner, whatever franchise the MFL id behind it holds.
+export const TOKEN_ROUTES = new Set([
+  "GET /api/session",
+  "GET /api/lineup", "POST /api/submit-lineup",
+  "POST /roster-workbench/action",
+  "GET /api/trades/proposals", "POST /api/trades/proposals", "POST /api/trades/proposals/action", "POST /api/trades/compliance-preview",
+  "GET /api/trades/3way", "POST /api/trades/3way", "POST /api/trades/3way/cancel", "POST /api/trades/3way/recheck", "POST /api/trades/3way/respond",
+  "GET /api/waivers/state", "GET /api/waivers/pending", "POST /api/waivers/bbid-plan", "POST /api/waivers/fcfs",
+  "POST /commish-contract-update", "POST /offer-mym",
+]);
+const LEAGUE_KEYS = ["league_id", "leagueId", "LEAGUE_ID", "league", "L"];
+const QUERY_LEAGUE_KEYS = ["league_id", "leagueId", "LEAGUE_ID", "league"];
+// the keys a handler reads as "the team this request acts for" (address or body); a partner's team (to_franchise_id, team_b...) is not one
+const ACTING_KEYS = ["franchise_id", "franchiseId", "FRANCHISE_ID", "FRANCHISE", "acting_franchise_id", "actingFranchiseId", "ACTING_FRANCHISE_ID",
+  "from_franchise_id", "fromFranchiseId", "fid", "F"];
+const NESTED_ACTING = [["counter_offer", "from_franchise_id"], ["initiator", "fid"]];
+const digits = (v) => s(v).replace(/\D/g, "");
+
+// The request's body as an object (JSON, or a form), read from a CLONE so the handler still has it. Unreadable -> {}.
+async function bodyOf(request) {
+  if (!request || ["GET", "HEAD", "OPTIONS"].includes(request.method)) return {};
+  let text = ""; try { text = await request.clone().text(); } catch (_) { return {}; }
+  if (!text) return {};
+  try { const j = JSON.parse(text); return j && typeof j === "object" && !Array.isArray(j) ? j : {}; } catch (_) { /* not JSON */ }
+  try { return Object.fromEntries(new URLSearchParams(text)); } catch (_) { return {}; }
+}
+
+// -> { ok:true, scope } | { ok:false, http, error, reason? }. `scope` = { authority:"owner", leagueId, franchiseId, mflUserId, expiresAt }.
+export async function bindTokenRequest(env, request, url, nowMs) {
+  const method = s(request && request.method).toUpperCase(), path = url.pathname || "/";
+  const token = tokenFrom(request);
+  if (!token) return { ok: false, http: 401, error: "session_invalid", reason: "malformed_token" };
+  const cookie = s(request.headers.get("Cookie"));
+  if (url.searchParams.has("MFL_USER_ID") || url.searchParams.has("APIKEY") || /(^|;\s*)MFL_USER_ID=/i.test(cookie)) {
+    return { ok: false, http: 400, error: "mixed_credentials" };
+  }
+  if (!TOKEN_ROUTES.has(method + " " + path)) return { ok: false, http: 403, error: "ups_session_not_accepted_here" };
+  const leagueId = digits(url.searchParams.get("L"));
+  if (!leagueId) return { ok: false, http: 400, error: "league_required" };
+  const sess = await resolveSession(env, token, leagueId, nowMs);
+  if (!sess.ok) return sess.reason === "unavailable" ? { ok: false, http: 503, error: "session_unavailable" }
+    : { ok: false, http: 401, error: "session_invalid", reason: sess.reason };
+  const body = await bodyOf(request);
+  const leagues = [...QUERY_LEAGUE_KEYS.map((k) => url.searchParams.get(k)), ...LEAGUE_KEYS.map((k) => body[k])];
+  for (const v of leagues) if (v != null && s(v) !== "" && digits(v) !== sess.leagueId) return { ok: false, http: 403, error: "league_mismatch" };
+  const acting = [...ACTING_KEYS.map((k) => url.searchParams.get(k)), ...ACTING_KEYS.map((k) => body[k]),
+    ...NESTED_ACTING.map(([o, k]) => (body[o] && typeof body[o] === "object" ? body[o][k] : null))];
+  for (const v of acting) if (v != null && s(v) !== "" && pad4(v) !== sess.franchiseId) return { ok: false, http: 403, error: "franchise_mismatch" };
+  return { ok: true, scope: { authority: "owner", leagueId: sess.leagueId, franchiseId: sess.franchiseId, mflUserId: sess.mflUserId, expiresAt: sess.expiresAt } };
+}
