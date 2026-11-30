@@ -22,18 +22,23 @@
 
   // Walks the chain on image errors. `onResult(source)` reports where it ended: "espn", "mfl" or "placeholder".
   // `known` (optional) remembers addresses that already loaded, so a re-draw does not flash the badge again.
+  // Keith 2026-11-30 ("the image jumps very frequently at the onset"): `known` remembers every address's outcome this visit (true = loaded,
+  // false = failed), so a re-draw starts at the address that already loaded (no retry of a failed ESPN headshot, no hide-and-show), and a chain
+  // that already ran out goes straight to the placeholder.
   function attach(img, urls, onResult, known) {
     var i = 0;
+    if (known) while (i < urls.length && known[urls[i]] === false) i++;
     function names(idx) { return /espncdn/.test(urls[idx] || "") ? "espn" : "mfl"; }
-    img.hidden = !(known && urls[0] && known[urls[0]]); // the position badge underneath shows until a photo has actually loaded
+    img.hidden = !(known && i < urls.length && known[urls[i]] === true); // the position badge underneath shows until a photo has actually loaded
     img.addEventListener("load", function () { img.hidden = false; if (known) known[urls[i]] = true; if (onResult) onResult(names(i)); });
     img.addEventListener("error", function () {
       if (img.isConnected === false) return; // the screen was redrawn: do not keep walking the chain for an image nobody sees
+      if (known) known[urls[i]] = false;
       i++;
       if (i < urls.length) img.src = urls[i];
       else { img.removeAttribute("src"); img.hidden = true; if (onResult) onResult("placeholder"); }
     });
-    if (urls.length) img.src = urls[0]; else { img.hidden = true; if (onResult) onResult("placeholder"); }
+    if (i < urls.length) img.src = urls[i]; else { img.removeAttribute("src"); img.hidden = true; if (onResult) onResult("placeholder"); }
   }
 
   // Keith 2026-11-28 ("Yes" to headshots in the Team roster and lineup rows and the trade screens, as Market has): a small headshot for a list row,
