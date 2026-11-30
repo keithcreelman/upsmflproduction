@@ -841,6 +841,7 @@
     }
     // cut cost
     out += tog(S, "cut", "If cut now");
+    if (S.rulesUi) out += '<div class="rblink"><button class="link" data-act="rulesopen" data-v="cutting">How cuts work ›</button></div>';   // D2 (11-30)
     if (S.flags && S.flags.cut) {
       // R8: the amount and the rule in one sentence (no arithmetic); the guarantee and what is earned of it only under the guarantee rule
       var cb;
@@ -939,10 +940,12 @@
     if (p.status === "fa") return S.marketUi && S.mk ? S.marketUi.profileBlock(S, p) : "";   // Market R14: projection, window and Bid / Add
     // Keith 2026-11-29: ONE Actions box: the open contract actions (MYM, Extend…, with their deadlines) and the roster moves (Drop, IR, taxi) together
     var m = movesFor(S, p), cx = S.cxUi && S.cx ? S.cxUi.profileActions(S, p) : { items: [], note: "" };
-    if (!m.length && !cx.items.length && !cx.note) return "";
+    // D2 (Keith 2026-11-30): a final-year player with no Extend open gets the link to why (the extension rules)
+    var noExt = S.rulesUi && p.years === 1 && !cx.note && !cx.items.some(function (h) { return /\bExtend\b/.test(h); }) ? '<div class="rblink"><button class="link" data-act="rulesopen" data-v="extending-restructuring">Why can’t I extend? ›</button></div>' : "";
+    if (!m.length && !cx.items.length && !cx.note && !noExt) return "";
     return '<div class="pact"><div class="lbl">Actions</div>' + cx.items.join("") + m.map(function (x) {
       return '<button class="btn" data-act="move" data-v="' + esc(x.act) + '"' + (x.ok ? "" : " disabled") + ">" + esc(MOVE_LABEL[x.act]) + "</button>";
-    }).join("") + m.filter(function (x) { return x.why; }).map(function (x) { return '<div class="ex">' + esc(MOVE_LABEL[x.act]) + ": " + esc(x.why) + "</div>"; }).join("") + cx.note + "</div>";
+    }).join("") + m.filter(function (x) { return x.why; }).map(function (x) { return '<div class="ex">' + esc(MOVE_LABEL[x.act]) + ": " + esc(x.why) + "</div>"; }).join("") + cx.note + noExt + "</div>";
   }
   // The confirm step: what the move does, in a few words; Confirm sends it, Cancel goes back.
   function moveSheet(S) {
@@ -1045,6 +1048,8 @@
   }
   function aboutLive(S) {
     return '<div class="layer"><div class="scrim" data-act="close"></div><div class="sheet full" role="dialog" aria-modal="true" aria-label="Settings" tabindex="-1"><div class="grab"></div><div class="top"><h3>Settings</h3><button class="btn" data-act="close">Close</button></div>' +
+      // D2 (Keith 2026-11-30, "League rules in Settings with the links"): the league's rules are the first row, as ESPN and Sleeper put rules with settings
+      (S.rulesUi ? '<div class="card rows"><button class="rbrow" data-act="rulesopen" data-v=""><span><b>League rules</b><span class="mu sm rbone">Common questions, contracts, cuts, trades and more</span></span><span class="go" aria-hidden="true">›</span></button></div>' : "") +
       accountCard(S) + '<div class="card"><h2>Data</h2><div class="ex">As of ' + esc(S.model ? F.etStamp(S.model.asOf) || "just now" : "just now") + '.</div><button class="btn blk" data-act="retry">Reload</button></div>' +
       '<div class="card"><h2>Display</h2>' + chipRow("skin", [["system", "Match my phone"], ["light", "Light"], ["dark", "Dark"], ["hc", "High contrast"]], S.skin, "Skin") + chipRow("vib", [["1", "Vibrant"], ["0", "Plain"]], S.vib, "Position colors") + "</div>" +
       '<div class="ex">Build ' + esc(S.build || "") + "</div></div></div>";
@@ -1089,7 +1094,7 @@
     var FDUI = S.fdUi && S.fd ? S.fdUi : null;
     FIND_ON = !!FDUI && !on && !!S.model;
     var RBUI = FDUI && S.rulesUi ? S.rulesUi : null;   // Rules (R24): the second tab of 🔍
-    FIND_LABEL = RBUI ? "Search players and rules" : "Find a player";
+    FIND_LABEL = "Find a player";   // D2 (11-30): 🔍 is player search only; Rules opens from Settings and the links beside cuts, extensions and trades
     var TRUI = S.tradesUi && S.tr ? S.tradesUi : null;   // Trades v1: Test target only (lib/trades.js); Keith 2026-11-28: it lives in Team (Team › Trades), not League
     var MKUI = S.marketUi && S.mk ? S.marketUi : null;   // Market R14: Test target only (lib/market.js)
     // Scores R15 (Keith 2026-11-28): Home's Live scoring card, and League = Scores | Standings (Test target only, lib/scores.js; Standings is #1503's lib/standview.js)
@@ -1109,9 +1114,7 @@
     var league = !SCUI ? (SV ? leagueScreen(S) : null) : lgCur === "standings" ? leagueStandings(S, lgTop) : lgCur === "schedule" ? SKUI.screen(S, lh, SCUI) : lgCur === "transactions" ? TXUI.screen(S, lh, M, S.tradesUi) : SCUI.screen(S, lh);
     var screen = on ? sampleScreen() : S.tab === "team" ? teamScreen(S, TRUI) : S.tab === "home" && SCUI ? SCUI.home(S, hh) : S.tab === "league" && league ? league : S.tab === "market" && MKUI ? MKUI.screen(S, { header: header, scroller: scroller, more: S.rsUi && S.rs ? [["news", "News"], ["depth", "Depth"]] : [], moreBody: function (sub) { return sub === "news" ? S.rsUi.newsBody(S, M) : sub === "depth" ? S.rsUi.depthBody(S, M) : null; } }) : placeholderScreen(S.tab);
     if (!on && FDUI && S.fd.open && S.model) {   // Players (R22) | Rules (R24)
-      var fdMode = RBUI && S.fd.mode === "rules" ? "rules" : "players";
-      var fdSeg = RBUI ? '<div class="seg fdseg" role="group" aria-label="Search">' + [["players", "Players"], ["rules", "Rules"]].map(function (x) {
-        return '<button data-act="fdmode" data-v="' + x[0] + '" aria-pressed="' + (fdMode === x[0]) + '">' + x[1] + "</button>"; }).join("") + "</div>" : "";
+      var fdMode = RBUI && S.fd.mode === "rules" ? "rules" : "players", fdSeg = "";
       screen = fdMode === "rules" ? RBUI.screen(S, { header: header, scroller: scroller }, fdSeg) : FDUI.screen(S, { header: header, scroller: scroller }, fdSeg);
     }
     var layer = "";

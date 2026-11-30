@@ -919,7 +919,7 @@ test("Extend R17b: the build takes the phone app's Extend file minus exactly its
 // ───────────────────────── Players (R22, Keith 2026-11-30 "go": search plus stat leaders) ─────────────────────────
 test("Players: the 🔍 in every heading opens the season's leaders (UPS points from MFL), each row naming its UPS team or FA; one read each, nothing sent", async () => {
   const a = await boot2(); a.W.rosteredScores = true;
-  t.match(a.html(), /<h1>Team<\/h1><button class="ib" data-act="find" aria-label="Search players and rules"><svg class="gear"[^]*?<\/svg><\/button>/, "the Team heading carries 🔍 (Players and, R24, Rules)");
+  t.match(a.html(), /<h1>Team<\/h1><button class="ib" data-act="find" aria-label="Find a player"><svg class="gear"[^]*?<\/svg><\/button>/, "the Team heading carries the search button (players only since D2, 11-30)");
   await a.click({ "data-act": "nav", "data-v": "league" }); await tick(20);
   t.match(a.html(), /<h1>League<\/h1><button class="ib" data-act="find"/, "and League's");
   await a.click({ "data-act": "find" }); await tick(40);
@@ -996,11 +996,12 @@ test("Home: a League dates card with the next date and Calendar; the sheet lists
 });
 
 // ───────────────────────── Rules (R24, Keith 2026-11-30 "go ... make sure it is user friendly") ─────────────────────────
-test("Rules: 🔍 › Rules lists the common questions and the four groups; a question opens its topic (answer, numbers, the rule, examples, watch out)", async () => {
+test("Rules: Settings › League rules lists the common questions and the four groups; a question opens its topic (answer, numbers, the rule, examples, watch out)", async () => {
   const a = await boot2(); await a.click({ "data-act": "find" }); await tick(20);
-  t.match(a.html(), /<button class="ib" data-act="find" aria-label="Search players and rules"><svg/);
-  t.match(a.html(), /data-act="fdmode" data-v="players" aria-pressed="true">Players<\/button><button data-act="fdmode" data-v="rules" aria-pressed="false">Rules/);
-  await a.click({ "data-act": "fdmode", "data-v": "rules" });
+  t.doesNotMatch(a.html(), /data-act="fdmode"/, "D2 (11-30): the search screen is players only, no Rules tab");
+  await a.click({ "data-act": "fdclose" }); await a.click({ "data-act": "about" });
+  t.match(a.html(), /<h3>Settings<\/h3><button class="btn" data-act="close">Close<\/button><\/div><div class="card rows"><button class="rbrow" data-act="rulesopen" data-v=""><span><b>League rules<\/b>/, "D2: League rules is Settings' first row");
+  await a.click({ "data-act": "rulesopen", "data-v": "" });
   let h = a.html(), tx = text(h);
   t.match(h, /<h1>Rules<\/h1>/); t.match(h, /<input id="fdrq" type="search" placeholder="Search the rules"/);
   t.match(tx, /Common questions What\S{1,6}s my starting lineup\? › .*What\S{1,6}s the cut penalty\? ›/);
@@ -1016,7 +1017,7 @@ test("Rules: 🔍 › Rules lists the common questions and the four groups; a qu
   t.equal(a.W.posts.length, 0);
 });
 test("Rules: search finds topics by the words owners use, with the line that matched marked; nothing found says what to try", async () => {
-  const a = await boot2(); await a.click({ "data-act": "find" }); await a.click({ "data-act": "fdmode", "data-v": "rules" });
+  const a = await boot2(); await a.click({ "data-act": "rulesopen", "data-v": "" });
   await a.type("fdrq", "cut penalty"); let h = a.html();
   t.match(text(h), /\d+ topics? /); t.match(h, /data-act="rbtopic" data-v="cutting"><span><b><mark>Cut<\/mark>ting a Player<\/b>/, "the cutting topic, title marked");
   t.ok(h.indexOf('data-v="cutting"') < h.indexOf('data-v="trades"') || h.indexOf('data-v="trades"') < 0, "the best match first");
@@ -1066,6 +1067,30 @@ test("D1: every heading has the Settings gear; ⓘ only where the screen has hel
   t.match(a.html(), /<button class="ib" data-act="help" aria-label="Help for this screen">ⓘ<\/button><\/div>/, "Team: its one ⓘ (by the team picker) is Help");
   t.equal((a.html().match(/>ⓘ</g) || []).length, 1, "Team shows one ⓘ, not two");
   await a.click({ "data-act": "about" }); t.match(a.html(), /aria-label="Settings" tabindex="-1"><div class="grab"><\/div><div class="top"><h3>Settings<\/h3>/);
+});
+
+// ---- D2 (Keith 2026-11-30, "League rules in Settings with the links") ----
+test("D2: the links beside a cut, a missing extension and the trade lock open their Rules topic; from a profile, Done comes back to the player", async () => {
+  const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "team" }); await tick(20);
+  await a.click({ "data-act": "card", "data-pid": "15698" }); await tick(20); await a.click({ "data-act": "ptab", "data-v": "contract" });
+  t.match(a.html(), /<div class="rblink"><button class="link" data-act="rulesopen" data-v="cutting">How cuts work ›<\/button><\/div>/, "under If cut now");
+  await a.click({ "data-act": "rulesopen", "data-v": "cutting" });
+  t.match(text(a.html()), /Rules .*‹ All rules Cutting a Player /, "the cutting topic");
+  t.doesNotMatch(a.html(), /aria-label="Player profile/, "the profile is closed under Rules");
+  await a.click({ "data-act": "fdclose" }); await tick(10);
+  t.match(a.html(), /aria-label="Player profile: Brock Purdy"/, "Done comes back to the player"); t.match(a.html(), /data-act="ptab" data-v="contract" aria-selected="true"/, "on the tab he was on");
+  t.equal(a.W.posts.length, 0);
+});
+test("D2: 'Why can't I extend?' shows for a final-year player with no Extend open, not for one who has it; 'Trade rules' sits on the trade lock line", async () => {
+  const a = await cxBoot();
+  const WHY = /data-act="rulesopen" data-v="extending-restructuring">Why can’t I extend\? ›/;
+  await a.click({ "data-act": "card", "data-pid": "14823" }); await tick(10);
+  t.match(a.html(), WHY, "Rico Dowdle: final year, already extended by this team, no Extend: the link");
+  await a.click({ "data-act": "close" }); await a.click({ "data-act": "card", "data-pid": "13299" }); await tick(10);
+  t.match(a.html(), /Extend/); t.doesNotMatch(a.html(), WHY, "George Kittle: Extend is open, no link");
+  await a.click({ "data-act": "close" }); await a.click({ "data-act": "sub", "data-v": "trades" }); await tick(30);
+  const h = a.html();
+  t.match(h, /<div class="trtop"><span class="ex[^"]*">[^<]+ <button class="link" data-act="rulesopen" data-v="trades">Trade rules ›<\/button><\/span>/, "beside the trade deadline line");
 });
 
 await run("mobile2027_r15_scores");

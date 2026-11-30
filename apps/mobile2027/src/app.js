@@ -1551,8 +1551,13 @@
     else if (act === "capall") { S.sheet = "capall"; render(); ensureFdp(false); }
     else if (act === "calopen" && S.calUi) { S.sheet = "cal"; render(); ensureLeagueCal(false); }   // League calendar (R23)
     else if (act === "calretry" && S.calUi) ensureLeagueCal(true);
-    else if (act === "find" && S.fd) { S.fd.open = true; S.sheet = null; render(); ensureFind(false); var sc = document.getElementById("scroll"); if (sc) sc.scrollTop = 0; }   // Players (R22)
-    else if (act === "fdclose" && S.fd) { S.fd.open = false; render(); }
+    else if (act === "find" && S.fd) { S.fd.open = true; S.fd.mode = "players"; S.sheet = null; render(); ensureFind(false); var sc = document.getElementById("scroll"); if (sc) sc.scrollTop = 0; }   // Players (R22)
+    else if (act === "fdclose" && S.fd) { S.fd.open = false; var fb = S.fd.back; S.fd.back = null; if (fb) { openProfile(fb.pid, false, true); if (S.profile && fb.tab) { S.profile.tab = fb.tab; render(); } } else render(); }
+    else if (act === "rulesopen" && S.fd && S.rulesUi) {
+      // from a player's profile, Done comes back to him (the profile's address is cleared so Back doesn't reopen it underneath Rules)
+      S.fd.back = S.profile ? { pid: S.profile.pid, tab: S.profile.tab } : null;
+      if (S.profile) { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* ignore */ } }
+      S.sheet = null; S.profile = null; S.fd.open = true; S.fd.mode = "rules"; S.fd.rq = ""; S.fd.topic = v || ""; render(); fdTop(); }   // D2 (Keith 2026-11-30): League rules from Settings and the links
     else if (act === "fdmode" && S.fd) { if (v === "rules" && S.rulesUi) S.fd.mode = "rules"; else if (v === "players") { S.fd.mode = "players"; ensureFind(false); } render(); fdTop(); }
     else if (act === "rbtopic" && S.fd) { S.fd.topic = v || ""; render(); fdTop(); }   // a Rules topic ("" = back to the list or the results)
     else if (act === "fdpos" && S.fd) { S.fd.pos = v; S.fd.more = 0; render(true); }
