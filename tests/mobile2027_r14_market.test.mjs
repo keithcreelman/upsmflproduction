@@ -118,12 +118,13 @@ test("Market loads its reads, shows the window and the free agents, and POSTs no
   t.ok(proj, "MFL's projections read"); t.equal(new URL(proj.url).searchParams.get("W"), String(FX.current_lineup_week.week), "for the lineup week");
   const list = tx.split("Player ⓘ")[1];
   t.match(list, /^ ▾Proj Season /, "columns: Proj (sorted) and Season; no weekly score"); t.doesNotMatch(a.html(), /data-v="wk"|>Score</);
-  t.match(list, /\+ M\. Rudolph QB · PIT · ▲27% Final · v DEN 13\.6 40 /, "a final game: no weekly score");
-  t.match(list, /\+ B\. Aiyuk WR · WAS · ▲15% Thu 1 PM @ NYG \(3rd\) 9 – /, "the opponent's pass defense rank");
+  t.match(list, /\+ M\. Rudolph QB · PIT · ▲27% added Final · v DEN 13\.6 40 /, "a final game: no weekly score; the trending percent says what it counts (Keith 2026-11-29)");
+  t.doesNotMatch(list, /Game locked/, "the lock is said once, by the game line (Final) and the dashed +");
+  t.match(list, /\+ B\. Aiyuk WR · WAS · ▲15% added Thu 1 PM @ NYG \(3rd\) 9 – /, "the opponent's pass defense rank");
   t.match(a.html(), /<span class="mkrk tough">\(3rd\)<\/span>/, "a top-10 defense is marked tough");
   t.match(list, /R\. Quiet RB · CIN Thu 1 PM v BAL \(28th\) – 95 /, "an RB gets the opponent's run defense rank");
   t.match(a.html(), /<span class="mkrk easy">\(28th\)<\/span>/);
-  t.match(list, /L\. Linebacker LB · BAL · ▲3% Thu 1 PM @ CIN – – /, "no rank for a defender; a blank projection is none, never 0");
+  t.match(list, /L\. Linebacker LB · BAL · ▲3% added Thu 1 PM @ CIN – – /, "no rank for a defender; a blank projection is none, never 0");
   t.ok(list.indexOf("M. Rudolph") < list.indexOf("B. Aiyuk") && list.indexOf("B. Aiyuk") < list.indexOf("R. Quiet"), "sorted by projection by default");
   t.match(a.html(), /class="face" aria-hidden="true"><img alt="" data-chain="\[&quot;https:\/\/www48\.myfantasyleague\.com\/player_photos_2014\/90001_thumb\.jpg&quot;\]" referrerpolicy="no-referrer" decoding="async" loading="lazy">/, "a headshot per row");
   await a.click({ "data-act": "mksort", "data-v": "pts" });
@@ -276,7 +277,7 @@ test("A free agent's name opens the shared player profile: projection, Bid, a no
   t.equal(a.W.posts.length, 0);
   const b = boot({ signedOut: true }); await market(b);
   await b.click({ "data-act": "mkgo", "data-pid": "90002" }); await tick(30);
-  t.match(b.html(), /aria-label="Player profile: Brandon Aiyuk"/); t.match(text(b.html()), /Sign in to bid or add: open the league home page link on this phone\./);
+  t.match(b.html(), /aria-label="Player profile: Brandon Aiyuk"/); t.match(text(b.html()), /Sign in to bid or add\. How/);
   t.doesNotMatch(b.html().split('aria-label="Player profile')[1], /data-act="mkgo"/, "no Bid button on the profile before sign-in");
 });
 
@@ -288,7 +289,7 @@ test("Pure parts: bid outcomes and the pending normalizer never read unknown as 
   t.equal(MK.bidOutcome({ ok: true, body: { ok: true, verify_known: true, verified: { rounds: [{ round: 3, picks: [] }] } } }, 3, want).state, "different");
   t.equal(MK.bidOutcome({ ok: true, body: { ok: true, verify_known: false } }, 3, want).state, "unconfirmed");
   t.equal(MK.bidOutcome({ ok: false, status: 502, body: { ok: false, error: "verify_mismatch" } }, 3, want).state, "different");
-  t.equal(MK.bidOutcome({ ok: false, status: 401, body: { ok: false, error: "MISSING_VIEWER_COOKIE" } }, 3, want).reason, "Your sign-in expired. Open the league home page link to sign in again.");
+  t.equal(MK.bidOutcome({ ok: false, status: 401, body: { ok: false, error: "MISSING_VIEWER_COOKIE" } }, 3, want).reason, "Your sign-in expired. Sign in again.");
   t.equal(MK.hotList({ hot: { known: false, players: null } }), null, "an unreadable trending read is not an empty one");
   t.deepEqual(MK.projMap({ projectedScores: { week: "13", playerScore: [{ id: 1, score: "4.5" }, { id: 2, score: "" }] } }, 13), { 1: 4.5 }, "blank = no projection");
   t.equal(MK.projMap({ projectedScores: { week: "12", playerScore: [] } }, 13), null, "another week's list is not this week's");

@@ -541,13 +541,13 @@ button.btnrow{cursor:pointer}
 .impsub{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mu);font-variant-numeric:tabular-nums}.impsub b{font-size:15px}
 .iwk{display:grid;grid-template-columns:44px 52px 52px minmax(0,1fr) 52px;align-items:center;gap:6px;min-height:34px;border-bottom:1px solid var(--bd);font-size:13px;font-variant-numeric:tabular-nums}
 .iwk:last-of-type{border-bottom:0}.iwk span:nth-child(2),.iwk span:nth-child(3),.iwk span:nth-child(5){text-align:right}.iwk span:nth-child(5){font-weight:800}.iwk small{color:var(--ac);font-size:10.5px;font-weight:700}
-.ihead{min-height:26px;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--mu)}
+.ihead{min-height:26px;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--mu)}
 .ibar{display:flex;height:12px;min-width:0}.ihalf{flex:1;display:flex;min-width:0}.ihalf.l{justify-content:flex-end;border-right:1.5px solid var(--bs)}
 .ifill{display:block;height:100%;border-radius:3px}.ifill.up{background:var(--ok)}.ifill.dn{background:var(--cr)}
 .ifill.w0{width:0}.ifill.w1{width:10%}.ifill.w2{width:20%}.ifill.w3{width:30%}.ifill.w4{width:40%}.ifill.w5{width:50%}.ifill.w6{width:60%}.ifill.w7{width:70%}.ifill.w8{width:80%}.ifill.w9{width:90%}.ifill.w10{width:100%}
 .itbl{display:flex;flex-direction:column}
 .irow{display:grid;grid-template-columns:minmax(0,1fr) 46px 40px 40px 46px;align-items:center;gap:6px;min-height:44px;border-bottom:1px solid var(--bd);font-size:12.5px;font-variant-numeric:tabular-nums}
-.irow:last-child{border-bottom:0}.irow span:not(.in){text-align:right}.irow .in{min-width:0;overflow-wrap:anywhere}.irow .in small{display:block;color:var(--mu);font-size:11px}
+.irow:last-child{border-bottom:0}.irow span:not(.in){text-align:right}.irow .in{min-width:0;overflow-wrap:anywhere}.irow .in small{display:block;color:var(--mu);font-size:12px}
 .trcr{flex-wrap:wrap;padding:4px 0;border-bottom:1px solid var(--bd)}.trcr:last-of-type{border-bottom:0}.trcr .trnm{flex:1 1 100%;font-weight:600}.trcr .trcs{flex:1 1 100%;justify-content:flex-start;align-items:center;gap:6px}
 .irow.ihead span.in{text-align:left}
 
@@ -560,7 +560,7 @@ button.btnrow{cursor:pointer}
 .mkcard{flex:0 0 200px;scroll-snap-align:start;border:1px solid var(--bd);border-radius:12px;background:var(--sf);padding:8px 10px;display:flex;align-items:center;gap:8px;min-width:0}
 .mkcard .in{flex:1;min-width:0}
 .mkct{display:flex;align-items:center;gap:6px;min-width:0}
-.mkpct{flex:none;font-size:11px;font-weight:700;color:var(--on);background:var(--ok);border-radius:4px;padding:1px 4px}
+.mkpct{flex:none;font-size:12px;font-weight:700;color:var(--on);background:var(--ok);border-radius:4px;padding:1px 4px}
 .mkcard .mkname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .mkrow2{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:4px}
 .mkup{color:var(--ok);font-weight:700;font-size:12px}
@@ -571,7 +571,7 @@ button.btnrow{cursor:pointer}
 .mkr{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--bd)}
 .card.rows.mkl{padding:0}
 .mkl .mkr{gap:6px;padding:8px}
-.mkl .mkr .in .sm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mkl .mkr .in .sm{overflow-wrap:anywhere}   /* wraps instead of cutting a fact to "…" (Keith 2026-11-29) */
 .mkl .mkr .in .mkgl{white-space:normal}
 .mkl .mkname{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 .mkplus{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid var(--ok);background:transparent;color:var(--ok);font-size:20px;line-height:1;font-weight:400;display:inline-flex;align-items:center;justify-content:center;padding:0}
@@ -603,7 +603,7 @@ button.btnrow{cursor:pointer}
 .mkbr .mksel{flex:1 1 100%;width:100%;min-width:0;max-width:100%;margin:0}
 .mkamtin{width:3.6em;min-height:36px;font-size:16px;text-align:center;color:var(--tx);background:var(--sf);border:1px solid var(--bd);border-radius:8px}
 .mkb .warn,.mu.warn{color:var(--wn);font-weight:700}
-.mkb .pill{font-size:11px;border:1px solid var(--ac);color:var(--ac);border-radius:999px;padding:0 6px}
+.mkb .pill{font-size:12px;border:1px solid var(--ac);color:var(--ac);border-radius:999px;padding:0 6px}
 /* Headshots in list rows (Keith 11-28): roster and lineup rows, trade players; the neutral circle shows until a photo loads; none below 360px */
 .face{flex:none;width:36px;height:36px;border-radius:50%;overflow:hidden;background:var(--bd);display:inline-block}
 .face.sm{width:28px;height:28px;align-self:center}
@@ -624,9 +624,9 @@ button.btnrow{cursor:pointer}
 .scme small,.scopp small,.scr small,.scs small{display:block;font-size:12px}
 .scbig{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}
 .scn{flex:none;text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
-.scn small{display:block;font-weight:400;font-size:11px}
+.scn small{display:block;font-weight:400;font-size:12px}
 .scmini{display:flex;align-items:center;gap:8px;min-height:32px;border-top:1px solid var(--bd);font-size:14px}
-.scpill{flex:none;font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px;border:1.5px solid currentColor}
+.scpill{flex:none;font-size:12px;font-weight:700;border-radius:999px;padding:2px 8px;border:1.5px solid currentColor}
 .scpill.ok{color:var(--ok)}.scpill.cr{color:var(--cr)}.scpill.mu{color:var(--mu)}
 .scopp{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:8px;width:100%;min-height:48px;border-top:1px solid var(--bd);padding:4px 0}
 .scopp .in b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -689,15 +689,15 @@ button.btnrow{cursor:pointer}
 .scbar .w0{width:0%}.scbar .w5{width:5%}.scbar .w10{width:10%}.scbar .w15{width:15%}.scbar .w20{width:20%}.scbar .w25{width:25%}.scbar .w30{width:30%}.scbar .w35{width:35%}.scbar .w40{width:40%}.scbar .w45{width:45%}.scbar .w50{width:50%}.scbar .w55{width:55%}.scbar .w60{width:60%}.scbar .w65{width:65%}.scbar .w70{width:70%}.scbar .w75{width:75%}.scbar .w80{width:80%}.scbar .w85{width:85%}.scbar .w90{width:90%}.scbar .w95{width:95%}.scbar .w100{width:100%}
 .scrows{margin-top:6px}
 .scrows .schr{display:flex;align-items:center;gap:4px;padding:6px 0;border-top:1px solid var(--bd)}
-.scslot{flex:0 0 34px;text-align:center;font-size:11px;font-weight:800;color:var(--mu);background:var(--s2);border-radius:6px;padding:4px 0}
+.scslot{flex:0 0 34px;text-align:center;font-size:12px;font-weight:800;color:var(--mu);background:var(--s2);border-radius:6px;padding:4px 0}
 .scrows .scs{flex:1;min-width:0;display:flex;align-items:center;gap:6px}
-.scrows .scs small{display:block;font-size:11px;white-space:normal;overflow-wrap:anywhere}
+.scrows .scs small{display:block;font-size:12px;white-space:normal;overflow-wrap:anywhere}
 .scrows .scs .plk{display:inline;font-size:13px}
 .scnum{flex:none;display:flex;flex-direction:column;align-items:flex-end;min-width:40px}
 .scs.r .scnum{align-items:flex-start}
-.scnum small{font-size:11px}
+.scnum small{font-size:12px}
 .scs.empty .in{font-size:12px}
-.scinj{font-size:10px;font-weight:800;color:var(--cr)}
+.scinj{font-size:12px;font-weight:800;color:var(--cr)}
 .scs.on .scpb{color:var(--ok)}
 
 /* Scores (Keith 11-28 "don't love the scroll bar"): the team's games as a fixed row, All matchups in a sheet */
@@ -833,7 +833,7 @@ button.btnrow{cursor:pointer}
 .tabs.lgsubt button{min-height:40px;font-size:12.5px}
 .lgsample{border-color:var(--wn);margin:8px 0}.lgsample b{color:var(--wn)}
 /* Standings R16 additions (Keith 2026-11-28): movement, the playoff picture, a team's schedule */
-.lgmv{font-size:11px;font-weight:700;white-space:nowrap}
+.lgmv{font-size:12px;font-weight:700;white-space:nowrap}
 .lgpo{margin:8px 0;display:flex;flex-direction:column;gap:4px}.lgpo.hk{border-color:var(--cr)}
 .lgprd{font-size:12px;font-weight:700;margin-top:8px}
 .lgpg{display:flex;flex-direction:column;gap:2px;padding:6px 10px;border:1px solid var(--bd);border-radius:8px}
@@ -944,7 +944,7 @@ button.btnrow{cursor:pointer}
 .nflrows{display:flex;flex-direction:column;gap:4px;min-width:0}
 .nflt{display:flex;align-items:baseline;gap:8px;font-size:15px}.nflt .in{flex:1;min-width:0}.nflt.won b{font-weight:800}
 .nfls{flex:none;font-variant-numeric:tabular-nums;font-size:16px}
-.nflp{color:var(--ac);font-size:11px}
+.nflp{color:var(--ac);font-size:12px}
 .nflst{align-self:center;text-align:right;font-size:13px;border-left:1px solid var(--bd);padding-left:10px}
 .nflft{grid-column:1 / -1;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;flex-wrap:wrap}
 .nflt .nfllg{flex:0 0 22px;width:22px;height:22px;display:inline-block}.nflt .nfllg img{width:22px;height:22px;object-fit:contain;display:block}
@@ -962,7 +962,7 @@ button.btnrow{cursor:pointer}
 .rsh{font-weight:700;color:var(--tx);text-decoration:none;line-height:1.3}
 a.rsh:after{content:" ↗";color:var(--mu);font-weight:400}
 .rsp{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
-.rstg{display:inline-block;margin-left:4px;padding:0 5px;border-radius:6px;font-size:11px;line-height:16px;background:var(--s2);color:var(--mu)}
+.rstg{display:inline-block;margin-left:4px;padding:0 5px;border-radius:6px;font-size:12px;line-height:16px;background:var(--s2);color:var(--mu)}
 .rstg.me{background:var(--ac);color:var(--on)}
 .rstg.fa{border:1px solid var(--bd)}
 .rsdt{padding:8px 0;border-bottom:1px solid var(--bd);display:grid;grid-template-columns:auto 1fr;gap:2px 8px;align-items:baseline}
@@ -974,7 +974,7 @@ a.rsh:after{content:" ↗";color:var(--mu);font-weight:400}
 .rsdl>.mu.sm{min-width:62px}
 .rsds{min-width:44px;font-weight:700;font-size:12px;color:var(--mu)}
 .rsdp{white-space:nowrap}
-.rsinj{color:var(--cr);font-weight:700;font-size:11px}
+.rsinj{color:var(--cr);font-weight:700;font-size:12px}
 .rsrow{padding-left:0}
 .rsmfl{margin-top:12px;text-align:center;text-decoration:none}
 
@@ -982,7 +982,7 @@ a.rsh:after{content:" ↗";color:var(--mu);font-weight:400}
 .rsgw{padding:4px 10px}
 .rsg{display:flex;flex-direction:column}
 .rsgh,.rsgr{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,1fr);gap:6px;align-items:center}
-.rsgh{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mu);padding:8px 0;border-bottom:2px solid var(--bd)}
+.rsgh{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mu);padding:8px 0;border-bottom:2px solid var(--bd)}
 .rsgt{border-bottom:1px solid var(--bd);padding:4px 0}
 .rsgt:last-child{border-bottom:0}
 .rsgr{min-height:30px;align-items:start;padding:3px 0}
@@ -991,13 +991,13 @@ a.rsh:after{content:" ↗";color:var(--mu);font-weight:400}
 .rsc{display:flex;align-items:baseline;gap:4px;min-width:0}
 .rsn2{background:none;border:0;padding:0;font:inherit;font-size:14px;color:var(--tx);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .rsc.me .rsn2{color:var(--ac);font-weight:700}
-.rsm{font-size:10px;color:var(--mu);white-space:nowrap}
+.rsm{font-size:12px;color:var(--mu);white-space:nowrap}
 .rsm.me{color:var(--ac);font-weight:700}
 .rsm.fa{color:var(--ok);font-weight:700}
 .rsb{display:flex;flex-direction:column;gap:2px;min-width:0}
 .rsbi{display:flex;align-items:baseline;gap:4px;min-width:0}
-.rso{font-size:10px;color:var(--mu);min-width:9px}
-.rsx{font-size:11px}
+.rso{font-size:12px;color:var(--mu);min-width:9px}
+.rsx{font-size:12px}
 
 /* reported layer (Keith 2026-11-29 "A"): reporters' posts and team-site headlines */
 .rsa{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline}
@@ -1029,7 +1029,7 @@ a.rsh:after{content:" ↗";color:var(--mu);font-weight:400}
 .rnhr{display:flex;flex-direction:column;gap:4px;padding:10px 0;border-bottom:1px solid var(--bd)}
 .rnhr:last-of-type{border-bottom:0}
 .rnbs{display:flex;flex-wrap:wrap;gap:6px}
-.rnb{font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;background:var(--s2);color:var(--tx)}
+.rnb{font-size:12px;font-weight:700;padding:1px 7px;border-radius:999px;background:var(--s2);color:var(--tx)}
 .rnb.up{color:var(--ok)}
 .rnb.dn{color:var(--cr)}
 .rnhl{display:flex;flex-direction:column;gap:2px}
@@ -1068,3 +1068,12 @@ a.rsh:after{content:" ↗";color:var(--mu);font-weight:400}
 .cxinw{display:inline-flex;align-items:center;gap:4px;font-weight:700}
 .cxinw input{width:5.5em;min-height:44px;padding:0 10px;border-radius:10px;border:1.5px solid var(--bs);background:var(--sf);color:var(--tx);font:inherit;font-size:16px;text-align:right}
 .cxopt:disabled{opacity:.6}
+
+/* R19 visual fixes (assessment C, 2026-11-29): every tap target reaches 44px. The small controls keep their look and their row height; an
+   invisible ::after widens what a finger can hit. */
+.mkplus,.scpb{position:relative;z-index:1}
+.mkl .mkname,.mkcard .mkname,.scs .plk,.scr .plk{position:relative;z-index:1}   /* above the line under them; never inside a sticky-header table */
+.mkplus::after{content:"";position:absolute;inset:-9px}   /* inset is from the padding box: 26px + 18px = 44px */
+.scpb::after{content:"";position:absolute;inset:-6px -4px}
+/* name links clip long names (overflow:hidden), so they grow by padding, with an equal negative margin so rows keep their height */
+.mkl .mkname,.mkcard .mkname,.scs .plk,.scr .plk{padding-block:12px;margin-block:-12px}

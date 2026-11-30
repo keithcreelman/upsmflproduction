@@ -189,7 +189,7 @@ test("one list + Propose (Keith 2026-11-26): every pending trade opens its Revie
   t.match(V.app(S), /data-act="trcancel" data-v="502">Cancel offer/); t.doesNotMatch(V.app(S), /data-act="traccept"/);
   S.tr.view = "list";
   S.tr.offers = { state: "error", why: "Your MFL sign-in expired." }; t.match(text(V.app(S)), /Your MFL sign-in expired\. Try again/);
-  S.me = { signedIn: false }; t.match(text(V.app(S)), /Sign in with your own team to trade\./);
+  S.me = { signedIn: false }; t.match(text(V.app(S)), /Sign in to trade\. How/); t.match(V.app(S), /<b>Sign in to trade\.<\/b> <button class="link" data-act="about">How<\/button>/, "Keith 2026-11-29: one sign-in prompt; How opens About › Account");
 });
 
 test("the accept review: the worker decides; Accept only when the cap is fine (or every overage acknowledged) and the loaded-contract limit can run", async () => {

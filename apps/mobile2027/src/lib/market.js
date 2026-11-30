@@ -210,8 +210,10 @@
   function row(S, x) {
     var a = action(S, x.id), gl = gameLine(S, x), flags = [];
     if (a.held) flags.push("<b>Bid in group " + a.held + "</b>");
-    else if (a.kind === "no" || a.kind === "wait") flags.push(esc(a.badge));
-    if (x.hot != null) flags.push('<span class="mkup">▲' + Math.round(x.hot) + "%</span>");
+    // Keith 2026-11-29 (screenshot, "What is this"): "Game locked" repeated the game line under it ("Final · v CHI"), and the trending
+    // percent was cut to "▲…". The lock is said once (the game line and the dashed +); the percent says what it counts and is never cut.
+    else if ((a.kind === "no" || a.kind === "wait") && !(gl && /lock/i.test(a.badge || ""))) flags.push(esc(a.badge));
+    if (x.hot != null) flags.push('<span class="mkup">▲' + Math.round(x.hot) + "% added</span>");
     var pr = S.mk.proj.state === "ok" ? num(x.proj) : S.mk.proj.state === "error" ? "n/a" : "…";
     return '<div class="mkr">' + plus(S, x) + photo(x) + '<div class="in">' + btn("mkp", "mkname", ' data-pid="' + esc(x.id) + '"', esc(short(x.name))) +
       '<div class="mu sm">' + esc(posText(x.pos) + " · " + F.commonCode(x.club || "FA")) + (flags.length ? " · " + flags.join(" · ") : "") + "</div>" + (gl ? '<div class="mu sm mkgl">' + gl + "</div>" : "") + "</div>" +
@@ -233,7 +235,7 @@
   }
   function bidsBody(S) {
     var m = S.mk;
-    if (!(S.me && S.me.signedIn)) return '<div class="card"><b>Sign in to see your bids.</b><div class="ex">Open the league home page link on this phone.</div></div>';
+    if (!(S.me && S.me.signedIn)) return '<div class="card"><div class="ex">' + F.signIn("see your bids") + "</div></div>";
     if (m.pend.state === "loading" || m.pend.state === "idle") return '<div class="mu ctr sm">Reading your bids on MFL…</div>';
     if (m.pend.state === "error") return '<div class="card hl"><b>Couldn’t read your bids on MFL.</b><div class="ex">' + esc(m.pend.why || "") + "</div>" + btn("mkretry", "btn blk", "", "Try again") + "</div>";
     var w = windowOf(S), runs = w && w.next_bbid_run_label ? '<div class="mu sm mkpad">Next run ' + esc(w.next_bbid_run_label) + "</div>" : "";
@@ -361,13 +363,13 @@
     var line = av && av.headline ? av.headline : a.why || "";
     var signed = !!(S.me && S.me.signedIn);
     return '<div class="pact"><div class="lbl">Free agent</div>' + facts.map(function (f) { return '<div class="ex">' + esc(f) + "</div>"; }).join("") + (line ? '<div class="ex">' + esc(line) + "</div>" : "") +
-      (!signed ? '<div class="ex"><b>Sign in to bid or add:</b> open the league home page link on this phone.</div>' :
+      (!signed ? '<div class="ex">' + F.signIn("bid or add") + "</div>" :
         a.kind === "bid" || a.kind === "add" ? btn("mkgo", "btn pri blk", ' data-pid="' + esc(pid) + '"', a.kind === "add" ? "Add now" : a.held ? "Edit bid" : "Bid") : '<div class="mkbadge">' + esc(a.badge) + "</div>") + "</div>";
   }
   function colsInfo(S) {
     var wk = S.model && S.model.week;
     return sheet("Columns", kvs([["Proj", "MFL’s projection for " + (wk ? "Week " + wk : "this week") + "."], ["Season", "His points this season."],
-      ["(3rd)", "The opponent’s MFL defense rank against the pass (QB, WR, TE) or the run (RB). 1st is the toughest: red is tough, green is easy."], ["✓", "Your bid on him is in a group."], ["Dashed +", "Can’t be claimed now. Tap for why."]]) + btn("mkclose", "btn blk", "", "Close"));
+      ["(3rd)", "The opponent’s MFL defense rank against the pass (QB, WR, TE) or the run (RB). 1st is the toughest: red is tough, green is easy."], ["✓", "Your bid on him is in a group."], ["▲6% added", "The share of all MFL leagues, not just UPS, that added him this week."], ["Dashed +", "Can’t be claimed now. Tap for why."]]) + btn("mkclose", "btn blk", "", "Close"));
   }
   function kvs(rows) { return '<div class="kv">' + rows.map(function (r) { return "<b>" + esc(r[0]) + "</b><span>" + esc(r[1]) + "</span>"; }).join("") + "</div>"; }
   function hotInfo() {
@@ -393,7 +395,7 @@
   // ---- what came back ----
   function why(r, dflt) {
     var b = (r && r.body) || {};
-    if (b.error === "MISSING_VIEWER_COOKIE") return "Your sign-in expired. Open the league home page link to sign in again.";
+    if (b.error === "MISSING_VIEWER_COOKIE") return F.SIGNIN_EXPIRED;
     if (b.error === "waivers_inapp_disabled") return "Bids are off right now.";
     if (b.error === "FRANCHISE_MISMATCH") return "That sign-in is for another team.";
     if (b.error === "validation" && Array.isArray(b.details) && b.details.length) return b.details.map(function (d) { return String((d && (d.message || d.code)) || ""); }).filter(Boolean).join(" · ");
