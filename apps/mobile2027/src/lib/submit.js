@@ -24,7 +24,8 @@
       else signinError = err || "bad_token";
     } catch (e) { /* the address is left alone */ }
   })();
-  function token() { try { return root.localStorage.getItem(KEY) || memToken; } catch (e) { return memToken; } }
+  // the current visit's token first: if storing a new one failed, an older stored one never wins (Codex #1550 MIN-1)
+  function token() { if (memToken) return memToken; try { return root.localStorage.getItem(KEY) || ""; } catch (e) { return ""; } }
   function forget() { memToken = ""; try { root.localStorage.removeItem(KEY); } catch (e) { /* nothing stored */ } }
   function pad4(x) { var s = String(x == null ? "" : x).trim(); return s ? ("0000" + s).slice(-4) : ""; }
   function arr(x) { return x == null ? [] : Array.isArray(x) ? x : [x]; }
@@ -62,15 +63,23 @@
       return { signedIn: true, fid: fid, name: "" };
     }, function () { return { signedIn: false, why: "Couldn’t check the sign-in" }; });
   }
-  // Sign out: the worker ends the token (it stops working everywhere), and this phone forgets it either way
-  function signOut(cfg) {
-    var t = token(); forget();
-    if (!t || !cfg) return Promise.resolve({ ok: true });
-    memToken = t;   // for the one call that ends it
-    var done = post(cfg, "/api/session/end", {}, newKey()).then(function () { return { ok: true }; }, function () { return { ok: false }; });
-    memToken = "";
-    return done;
+  // Sign out (Codex #1550 MAT-1): this phone forgets the token at once, whatever happens. The worker ending it everywhere is confirmed only by
+  // HTTP 2xx with { ok: true }; anything else (no answer, an error) is "not confirmed", and the token is kept in memory only (never stored, never
+  // sent as a sign-in) so "Try again" can end it. { ok: true } = confirmed (or nothing to end); { ok: false } = this phone only.
+  var pendingEnd = "";
+  function endToken(cfg, t) {
+    var done;
+    memToken = t;   // for the one call that ends it; cleared even if the call throws
+    try { done = post(cfg, "/api/session/end", {}, newKey()); } catch (e) { done = Promise.reject(e); } finally { memToken = ""; }
+    done = done.then(function (r) { return !!(r && r.ok && r.body && r.body.ok === true); }, function () { return false; });
+    return done.then(function (ok) { pendingEnd = ok ? "" : t; return { ok: ok }; });
   }
+  function signOut(cfg) {
+    var t = token() || pendingEnd; forget();
+    if (!t || !cfg) { pendingEnd = ""; return Promise.resolve({ ok: true }); }
+    return endToken(cfg, t);
+  }
+  function signOutAgain(cfg) { return pendingEnd && cfg ? endToken(cfg, pendingEnd) : Promise.resolve({ ok: true }); }
 
   // MFL's weekly results for one team: the starters MFL holds now (null when the answer has no entry for the team).
   function mflStarters(cfg, week, fid) {
@@ -310,7 +319,7 @@
   function extend(cfg, fid, payload) { return contractWrite(cfg, fid, "/commish-contract-update", payload, function (st) { return st === String(payload && payload.contract_status); }); }
   // Contracts R17c (Keith 2026-11-29 "Next"): an MYM through the classic route (/offer-mym; the worker checks the 14-day window and the 4-per-season cap)
   function mym(cfg, fid, payload) { return contractWrite(cfg, fid, "/offer-mym", payload, function (st) { return /^(Vet|Rookie)-MYM$/.test(st); }); }
-  root.UPS2027.submit = { token: token, signOut: signOut, whoami: whoami, lineup: lineup, rosterMove: rosterMove, extend: extend, mym: mym, contractOnMfl: contractOnMfl, teamContracts: teamContracts, mflStarters: mflStarters,
+  root.UPS2027.submit = { token: token, signOut: signOut, signOutAgain: signOutAgain, whoami: whoami, lineup: lineup, rosterMove: rosterMove, extend: extend, mym: mym, contractOnMfl: contractOnMfl, teamContracts: teamContracts, mflStarters: mflStarters,
     trades: { offers: tradeOffers, assets: tradeAssets, lock: tradeLock, rosterIds: rosterIds, check: tradeCheck, action: tradeAction, create: tradeCreate,
       threeList: threeList, threeCreate: threeCreate, threeCancel: threeCancel, threeRecheck: threeRecheck, threeRespond: threeRespond, threeDetail: threeDetail, counter: tradeCounter, weekProj: weekProj, seasonScores: seasonScores, liveScoring: liveScoring, detailed: detailed, nflSchedule: nflSchedule, standings: standings },
     waivers: { state: waiverState, availability: waiverAvail, pending: waiverPending, hotCold: hotCold, freeAgents: freeAgents, bid: bidGroup, add: addNow } };

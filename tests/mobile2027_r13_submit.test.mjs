@@ -196,7 +196,32 @@ test("sign-in: Sign out ends the token with one POST /api/session/end carrying t
   const B2 = browser("https://x/m2/", {}, () => { throw new Error("must not be called"); });
   t.equal((await B2.api.signOut(CFGT)).ok, true); t.equal(B2.calls.length, 0, "signed out already: Sign out sends nothing");
   const B3 = browser("https://x/m2/", signedInStorage(), () => ({ status: 500, body: {} }));
-  await B3.api.signOut(CFGT); t.deepEqual(B3.store, {}, "a worker that fails still leaves the phone signed out");
+  const r3 = await B3.api.signOut(CFGT); t.deepEqual(B3.store, {}, "a worker that fails still leaves the phone signed out");
+  t.equal(r3.ok, false, "Codex #1550 MAT-1: an HTTP 500 is not a confirmed sign-out");
+});
+
+test("sign-out (Codex #1550): confirmed only by HTTP 2xx with ok:true; otherwise this phone only, and Try again ends the same token once", async () => {
+  let fail = true;
+  const B = browser("https://x/m2/", signedInStorage(), (url, opts) => fail ? { status: 200, body: { ok: false } } : worker("0003", "Gride")(url, opts));
+  t.equal((await B.api.signOut(CFGT)).ok, false, "200 with ok:false is not confirmed");
+  t.deepEqual(B.store, {}, "forgotten on this phone at once"); t.equal(B.api.token(), "", "the kept copy is never a sign-in");
+  t.equal((await B.api.whoami(CFGT)).signedIn, false);
+  fail = false;
+  const again = await B.api.signOutAgain(CFGT);
+  t.equal(again.ok, true, "Try again: confirmed");
+  const ends = fetches(B).filter((c) => route(c) === "/api/session/end");
+  t.equal(ends.length, 2); t.equal(headerOf(ends[1].opts), OWNER_TOKEN, "the same token is ended");
+  t.equal((await B.api.signOutAgain(CFGT)).ok, true); t.equal(fetches(B).filter((c) => route(c) === "/api/session/end").length, 2, "nothing left to end: nothing sent");
+  const N = browser("https://x/m2/", signedInStorage(), () => { throw new Error("offline"); });
+  t.equal((await N.api.signOut(CFGT)).ok, false, "no answer: not confirmed"); t.equal(N.api.token(), "", "and the token isn't left in memory");
+});
+
+test("Codex #1550 MIN-1: this visit's token wins over an older stored one when storing the new one fails", async () => {
+  const NEW = "u1." + "B".repeat(43);
+  const B = browser("https://x/m2/#ups_session=" + NEW, signedInStorage(), worker("0003", "Gride"));
+  B.win.localStorage.setItem = () => { throw new Error("quota"); };
+  vm.runInNewContext(SUBMIT, B.win);
+  t.equal(B.win.UPS2027.submit.token(), NEW, "the token from this visit, not the stored " + OWNER_TOKEN.slice(0, 6) + "…");
 });
 
 test("sign-in: a refused sign-in arrives as #ups_signin_error=<code>: cleared from the address, said in words, nothing stored or sent", async () => {

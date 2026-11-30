@@ -1418,7 +1418,11 @@
     else if (act === "leavesubmit") { var L0 = S.leave; S.leave = null; S.sheet = null; render(); doSubmit(function () { S.leave = L0; replayLeave(false); }); }
     else if (act === "leavediscard") replayLeave(true);
     else if (act === "leavestay") { S.leave = null; S.sheet = null; render(); }
-    else if (act === "signout") { if (U.submit) U.submit.signOut(cfg); S.me = { signedIn: false, why: "Signed out" }; render(true); }   // the worker ends the token
+    else if (act === "signout" || act === "signoutagain") {   // the phone forgets the token at once; the worker ending it everywhere is confirmed or said not to be (Codex #1550)
+      S.me = { signedIn: false, why: "Signed out", ending: "busy" }; render(true);
+      var ends = U.submit ? (act === "signout" ? U.submit.signOut(cfg) : U.submit.signOutAgain(cfg)) : Promise.resolve({ ok: true });
+      ends.then(function (r) { if (S.me && !S.me.signedIn) { S.me.ending = r && r.ok ? "" : "failed"; render(true); } });
+    }
     else if (act === "hgo") {   // Home › Needs you: each row opens the screen that fixes it
       if (v === "lineup" || v === "roster") { S.tab = "team"; S.sub = "roster"; if (v === "lineup") { S.view = "lineup"; S.wk = null; } }
       else if (v === "trades" && S.tr) { S.tab = "team"; S.sub = "trades"; }

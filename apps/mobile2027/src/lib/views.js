@@ -1028,6 +1028,8 @@
     var me = S.me || {}, t = me.signedIn && S.model ? S.model.teams.filter(function (x) { return x.id === me.fid; })[0] : null;
     if (me.state === "loading") return '<div class="card"><h2>Account</h2><div class="ex">Checking your sign-in…</div></div>';
     if (me.signedIn) return '<div class="card"><h2>Account</h2><div class="ex">Signed in as <b>' + esc(t ? t.name : me.name || me.fid) + '</b>.</div><button class="btn blk" data-act="signout">Sign out</button></div>';
+    if (me.ending === "busy") return '<div class="card"><h2>Account</h2><div class="ex">Signing out…</div></div>';
+    if (me.ending === "failed") return '<div class="card"><h2>Account</h2><div class="ex"><b>Signed out on this phone.</b> UPS didn’t confirm the sign-out, so the old sign-in may still work elsewhere for now.</div><button class="btn blk" data-act="signoutagain">Try again</button></div>';
     return '<div class="card"><h2>Account</h2><div class="ex"><b>Not signed in.</b> ' + esc(F.SIGNIN_HOW) + "</div></div>";
   }
   function aboutLive(S) {

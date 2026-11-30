@@ -57,6 +57,7 @@ function boot(opts = {}) {
   const fetchFake = async (url, o) => {
     const u = new URL(url), p = u.pathname, m = (o && o.method) || "GET", b = o && o.body ? JSON.parse(o.body) : null, T = u.searchParams.get("TYPE");
     calls.push({ url, path: p, method: m, body: b, opts: o });
+    if (p === "/api/session/end" && W.endFails) return answer(500, { ok: false });   // Codex #1550: a sign-out the worker can't confirm
     const ses = sessionRoute(p, m, o, ME, "Blake Bombers"); if (ses) return answer(ses[0], ses[1]);   // sign-in (Keith 2026-11-29 "B now"): not a league write
     if (m === "POST") W.posts.push({ path: p, key: o.headers["Idempotency-Key"], body: b });
     if (p === "/api/me") return answer(200, { configured: true, franchise_id: ME, franchise_name: "Blake Bombers" });
@@ -705,6 +706,21 @@ test("Sign-in: About › Account names the signed-in team and offers Sign out; s
   const after = a.calls.slice(a.calls.indexOf(end[0]) + 1);
   t.ok(after.every((c) => headerOf(c.opts) === null), "after Sign out no request carries a token");
   t.equal(a.W.posts.length, 0, "no league write");
+});
+
+test("Sign out the worker can't confirm (Codex #1550 MAT-1): signed out on this phone, said so, and Try again ends it; nothing says 'signed out' everywhere until it's confirmed", async () => {
+  const a = await cxBoot();
+  a.W.endFails = true;
+  await a.click({ "data-act": "about" }); await a.click({ "data-act": "signout" }); await tick(20);
+  let h = text(a.html());
+  t.match(h, /Account Signed out on this phone\. UPS didn’t confirm the sign-out, so the old sign-in may still work elsewhere for now\. Try again/);
+  t.equal(a.storage.ups_session_token, undefined, "forgotten on this phone at once");
+  a.W.endFails = false;
+  await a.click({ "data-act": "signoutagain" }); await tick(20);
+  h = text(a.html());
+  t.match(h, /Account Not signed in\./); t.doesNotMatch(h, /Signed out on this phone/);
+  const end = a.calls.filter((c) => c.path === "/api/session/end");
+  t.equal(end.length, 2); t.equal(headerOf(end[1].opts), OWNER_TOKEN, "Try again ends the same token");
 });
 
 test("Sign-in from the MFL home-page link (Keith 2026-11-29 \"B now\", then \"A\"): the worker's redirect brings only a UPS token; the app keeps it and opens signed in", async () => {
