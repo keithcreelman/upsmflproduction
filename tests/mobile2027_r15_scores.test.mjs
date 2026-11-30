@@ -18,6 +18,7 @@ import * as NODE_MODULE from "node:module";
 import vm from "node:vm";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { t, test, run } from "./fixtures/mini_test.mjs";
+import { OWNER_TOKEN, LINK_TOKEN, signedInStorage, headerOf, sessionRoute } from "./fixtures/mobile2027_session.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SRC = path.join(HERE, "..", "apps", "mobile2027", "src");
@@ -56,6 +57,8 @@ function boot(opts = {}) {
   const fetchFake = async (url, o) => {
     const u = new URL(url), p = u.pathname, m = (o && o.method) || "GET", b = o && o.body ? JSON.parse(o.body) : null, T = u.searchParams.get("TYPE");
     calls.push({ url, path: p, method: m, body: b, opts: o });
+    if (p === "/api/session/end" && W.endFails) return answer(500, { ok: false });   // Codex #1550: a sign-out the worker can't confirm
+    const ses = sessionRoute(p, m, o, ME, "Blake Bombers"); if (ses) return answer(ses[0], ses[1]);   // sign-in (Keith 2026-11-29 "B now"): not a league write
     if (m === "POST") W.posts.push({ path: p, key: o.headers["Idempotency-Key"], body: b });
     if (p === "/api/me") return answer(200, { configured: true, franchise_id: ME, franchise_name: "Blake Bombers" });
     if (p === "/api/waivers/state") return answer(200, { ok: true, write_enabled: true, window: { mode: W.mode, next_bbid_run_label: "Sat Nov 28, 9:00 AM ET", fcfs_closes_label: "" },
@@ -115,14 +118,15 @@ function boot(opts = {}) {
     if (T === "weeklyResults") { if (W.pastWeekly && Number(u.searchParams.get("W")) === Number(FX.current_lineup_week.week) - 1) return answer(200, W.pastWeekly); if (W.nextWeekly && Number(u.searchParams.get("W")) === Number(FX.current_lineup_week.week) + 1) return answer(200, W.nextWeekly); return answer(200, FX.weekly_results); }
     return answer(404, {});
   };
-  const listeners = {}, storage = opts.signedOut ? {} : { ups_mfl_user_id: "owner-token" };
+  const listeners = {}, storage = opts.signedOut ? {} : signedInStorage();
   const appEl = { innerHTML: "", addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); }, contains: () => true, querySelector: () => null, querySelectorAll: () => [] };
-  const location = { hash: "", pathname: "/m2/", search: "", href: "https://ups-test-25625.pages.dev/m2/" };
+  const location = { hash: "", pathname: "/m2/", search: "", href: opts.href || "https://ups-test-25625.pages.dev/m2/" };
+  const replaced = [];   // the address after the app cleans it (a sign-in link's MFL id is taken out at once)
   const ctx = vm.createContext({
     console, setTimeout: (fn, ms) => { if (ms >= 30000) { W.timers.push(ms); return 0; } return setTimeout(fn, ms); }, clearTimeout, URL, URLSearchParams, Intl, JSON, Date, Math, Promise, Array, Object, String, Number, isFinite, parseInt, parseFloat, encodeURIComponent, Uint8Array, crypto: globalThis.crypto,
     document: { getElementById: (id) => (id === "app" ? appEl : null), documentElement: { setAttribute() {} }, activeElement: null, title: "" },
     localStorage: { getItem: (k) => (k in storage ? storage[k] : null), setItem: (k, v) => { storage[k] = String(v); }, removeItem: (k) => { delete storage[k]; } },
-    history: { state: null, pushState() {}, replaceState() {}, back() {} }, location,
+    history: { state: null, pushState() {}, replaceState(a, b, u) { if (u != null) { location.href = new URL(u, location.href).toString(); replaced.push(location.href); } }, back() {} }, location,
   });
   ctx.window = ctx; ctx.self = ctx;
   ctx.fetch = async (url, o) => {
@@ -152,7 +156,7 @@ function boot(opts = {}) {
   const click = async (attrs) => { const e = el(attrs); (listeners.click || []).forEach((fn) => fn({ target: { closest: () => e } })); await tick(); };
   const change = async (attrs, value) => { (listeners.change || []).forEach((fn) => fn({ target: el(attrs, value) })); await tick(); };
   const type = async (id, value) => { (listeners.input || []).forEach((fn) => fn({ target: { id, value } })); await new Promise((r) => setTimeout(r, 260)); await tick(4); };
-  return { W, calls, click, change, type, html: () => appEl.innerHTML, ctx };
+  return { W, calls, click, change, type, html: () => appEl.innerHTML, ctx, storage, location, replaced };
 }
 
 // MFL liveScoring for the fixture's week: Blake Bombers (0010, the signed-in team) plays Gride (0003) and CBP (0002).
@@ -689,9 +693,46 @@ test("Sign-in: About › Account names the signed-in team and offers Sign out; s
   let a = await cxBoot();
   await a.click({ "data-act": "about" }); let h = text(a.html());
   t.match(h, /Account Signed in as Blake Bombers ?\. Sign out/); t.match(a.html(), /data-act="signout">Sign out</);
-  await a.click({ "data-act": "signout" }); await a.click({ "data-act": "about" }); h = text(a.html());
+  t.equal(a.calls.filter((c) => c.path === "/api/session/end").length, 0, "nothing ends before the tap");
+  const who = a.calls.filter((c) => c.path === "/api/session");
+  t.ok(who.length >= 1 && who.every((c) => c.method === "GET" && headerOf(c.opts) === OWNER_TOKEN), "a stored token is checked with GET /api/session and the header, never re-traded");
+  await a.click({ "data-act": "signout" }); await tick(10); await a.click({ "data-act": "about" }); h = text(a.html());
   t.match(h, /Account Not signed in\. Open your league’s MFL home page on this phone, signed in to MFL, and tap the UPS 2\.0 link\. This phone then stays signed in\./);
-  t.equal(a.W.posts.length, 0);
+  // sign-in token (Keith 2026-11-29 "B now"): Sign out ends the token on the worker, once, with the header; the phone forgets it
+  const end = a.calls.filter((c) => c.path === "/api/session/end");
+  t.equal(end.length, 1, "one POST /api/session/end"); t.equal(end[0].method, "POST"); t.equal(headerOf(end[0].opts), OWNER_TOKEN, "carrying the token it ends");
+  t.equal(new URL(end[0].url).searchParams.get("MFL_USER_ID"), null);
+  t.equal(a.storage.ups_session_token, undefined, "the token is gone from this phone"); t.deepEqual(Object.keys(a.storage).filter((k) => /session|mfl_user/i.test(k)), []);
+  const after = a.calls.slice(a.calls.indexOf(end[0]) + 1);
+  t.ok(after.every((c) => headerOf(c.opts) === null), "after Sign out no request carries a token");
+  t.equal(a.W.posts.length, 0, "no league write");
+});
+
+test("Sign out the worker can't confirm (Codex #1550 MAT-1): signed out on this phone, said so, and Try again ends it; nothing says 'signed out' everywhere until it's confirmed", async () => {
+  const a = await cxBoot();
+  a.W.endFails = true;
+  await a.click({ "data-act": "about" }); await a.click({ "data-act": "signout" }); await tick(20);
+  let h = text(a.html());
+  t.match(h, /Account Signed out on this phone\. UPS didn’t confirm the sign-out, so the old sign-in may still work elsewhere for now\. Try again/);
+  t.equal(a.storage.ups_session_token, undefined, "forgotten on this phone at once");
+  a.W.endFails = false;
+  await a.click({ "data-act": "signoutagain" }); await tick(20);
+  h = text(a.html());
+  t.match(h, /Account Not signed in\./); t.doesNotMatch(h, /Signed out on this phone/);
+  const end = a.calls.filter((c) => c.path === "/api/session/end");
+  t.equal(end.length, 2); t.equal(headerOf(end[1].opts), OWNER_TOKEN, "Try again ends the same token");
+});
+
+test("Sign-in from the MFL home-page link (Keith 2026-11-29 \"B now\", then \"A\"): the worker's redirect brings only a UPS token; the app keeps it and opens signed in", async () => {
+  const TOK = "u1." + "b".repeat(43);
+  const a = await boot2({ signedOut: true, href: "https://ups-test-25625.pages.dev/m2/#ups_session=" + TOK });
+  t.doesNotMatch(a.location.href, /ups_session/, "the token is out of the address bar");
+  t.deepEqual(a.storage, { ups_session_token: TOK }, "only the UPS token is kept");
+  t.equal(a.calls.filter((c) => c.path === "/api/session" && c.method === "POST").length, 0, "the app sends no sign-in of its own");
+  t.ok(a.calls.every((c) => !c.url.includes(TOK) && !/MFL_USER_ID/.test(c.url)), "the token is never in an address, and no MFL id anywhere");
+  await a.click({ "data-act": "about" });
+  t.match(text(a.html()), /Account Signed in as Blake Bombers ?\. Sign out/, "the app shows him signed in");
+  t.equal(a.W.posts.length, 0, "the sign-in is not a league write");
 });
 
 // ---- Contracts R17b (Keith 2026-11-29 "Yes": Extend first) ----
@@ -730,7 +771,7 @@ test("Extend R17b: the owner's own final-year player, the worker's options, a be
   t.equal(a.W.posts.length, 1);
   const post = a.W.posts[0], call = a.calls.find((c) => c.path === "/commish-contract-update"), u = new URL(call.url);
   t.equal(post.path, "/commish-contract-update"); t.match(post.key, /^m27-/);
-  t.equal(u.searchParams.get("MFL_USER_ID"), "owner-token"); t.equal(u.searchParams.get("YEAR"), "2026");
+  t.equal(headerOf(call.opts), OWNER_TOKEN, "the extension carries the owner's sign-in token header"); t.equal(u.searchParams.get("MFL_USER_ID"), null, "and no MFL session id in the address"); t.equal(u.searchParams.get("YEAR"), "2026");
   const b = post.body;
   t.deepEqual([b.type, b.submission_kind, b.dry_run, b.commish_override_flag, b.player_id, b.franchise_id], ["MANUAL_CONTRACT_UPDATE", "extension", 0, 0, "13299", "0010"]);
   t.deepEqual([b.salary, b.contract_year, b.contract_status, b.contract_info], [29000, 2, "Vet-Ext1", "CL 2|TCV 68K|AAV 29K, 39K|Y1-29K, Y2-39K|Ext: Bomb|GTD: 51K"]);
@@ -764,6 +805,8 @@ test("Extend R17b: the Beta sends the same payload to the production worker with
   const call = a.calls.find((c) => c.path === "/commish-contract-update");
   t.ok(call && call.url.startsWith("https://upsmflproduction.keith-creelman.workers.dev/commish-contract-update?L=74598"), "the production worker, the real league");
   t.equal(call.opts.headers["Idempotency-Key"], undefined); t.equal(call.body.dry_run, 0);
+  t.deepEqual(Object.keys(call.opts.headers).sort(), ["Content-Type", "X-UPS-Session"], "only the two headers the production worker's browser rules allow");
+  t.equal(headerOf(call.opts), OWNER_TOKEN); t.equal(new URL(call.url).searchParams.get("MFL_USER_ID"), null, "no MFL session id in the address");
 });
 
 // MFL's roster as the fresh read before a loaded extension returns it: every player's contract, from the same roster the page read
@@ -866,8 +909,8 @@ test("MYM R17c: the owner's in-season pickup, 2 or 3 years at the same salary, t
   a.W.mflContract = mflFrom(rw); a.W.applyExt = true;
   await a.click({ "data-act": "cxextgo" }); await tick(150);
   t.equal(a.W.posts.length, 1);
-  const post = a.W.posts[0], b = post.body, u = new URL(a.calls.find((c) => c.path === "/offer-mym").url);
-  t.equal(post.path, "/offer-mym"); t.equal(u.searchParams.get("MFL_USER_ID"), "owner-token");
+  const post = a.W.posts[0], b = post.body, mc = a.calls.find((c) => c.path === "/offer-mym"), u = new URL(mc.url);
+  t.equal(post.path, "/offer-mym"); t.equal(headerOf(mc.opts), OWNER_TOKEN, "the MYM carries the owner's sign-in token header"); t.equal(u.searchParams.get("MFL_USER_ID"), null, "and no MFL session id in the address");
   t.deepEqual([b.type, b.submission_kind, b.dry_run, b.commish_override_flag, b.contract_status, b.contract_year, b.salary, b.per_year, b.mym_option, b.sub_type, b.tcv, b.guaranteed],
     ["MYM", "mym", 0, 0, "Veteran", 2, 1000, 1000, "mym2", "WW-MYM", 2000, 1000]);
   t.equal(b.contract_info, "CL 2| TCV 2K| AAV 1K| Y1-1K, Y2-1K| GTD: 1K");

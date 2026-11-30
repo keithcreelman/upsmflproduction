@@ -7,6 +7,7 @@ import vm from "node:vm";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { t, test, run } from "./fixtures/mini_test.mjs";
+import { OWNER_TOKEN, signedInStorage, headerOf } from "./fixtures/mobile2027_session.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SRC = path.join(HERE, "..", "apps", "mobile2027", "src");
@@ -61,7 +62,7 @@ const out = () => fs.mkdtempSync(path.join(os.tmpdir(), "m27-sub-"));
 // lib/submit.js against a fake browser
 function browser(href, stored, answers) {
   const calls = [], store = Object.assign({}, stored || {});
-  const win = { location: { href: href }, crypto: globalThis.crypto, URL, Uint8Array, JSON, Promise, String, Object, Array, Date,
+  const win = { location: { href: href }, crypto: globalThis.crypto, URL, URLSearchParams, Uint8Array, JSON, Promise, String, Object, Array, Date,
     history: { replaceState: (a, b, u) => { win.location.href = new URL(u, href).toString(); calls.push({ replaced: u }); } },
     localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } },
     fetch: (url, opts) => { calls.push({ url, opts }); const a = answers(url, opts); return Promise.resolve({ ok: a.status < 400, status: a.status, text: () => Promise.resolve(JSON.stringify(a.body)), headers: { get: () => a.ledger || "" } }); } };
@@ -120,18 +121,18 @@ test("the profile shows Actions only for the owner's player; the confirm sheet s
 });
 
 test("submit.js rosterMove: one POST to /roster-workbench/action with the owner session and an Idempotency-Key; verified = done; a refusal says why", async () => {
-  const B1 = browser("https://x/m2/", { ups_mfl_user_id: "tok" }, (url, opts) => ({ status: 200, body: { ok: true, message: "Moved Brazzell, Chris to injured reserve.", verification: { ok: true } } }));
+  const B1 = browser("https://x/m2/", signedInStorage(), (url, opts) => ({ status: 200, body: { ok: true, message: "Moved Brazzell, Chris to injured reserve.", verification: { ok: true } } }));
   const r = await B1.api.rosterMove(CFGT, "0003", "17509", "deactivate_ir");
   const post = B1.calls[0], u = new URL(post.url);
-  t.equal(u.origin + u.pathname, "https://ups-test.keith-creelman.workers.dev/roster-workbench/action"); t.equal(u.searchParams.get("MFL_USER_ID"), "tok"); t.equal(u.searchParams.get("L"), "25625");
+  t.equal(u.origin + u.pathname, "https://ups-test.keith-creelman.workers.dev/roster-workbench/action"); t.equal(headerOf(post.opts), OWNER_TOKEN, "the owner session rides in the token header"); t.equal(u.searchParams.get("MFL_USER_ID"), null, "never in the address"); t.equal(u.searchParams.get("L"), "25625");
   t.equal(post.opts.method, "POST"); t.equal(post.opts.credentials, "omit"); t.match(post.opts.headers["Idempotency-Key"], /^m27-/);
   t.deepEqual(JSON.parse(post.opts.body), { action: "deactivate_ir", league_id: "25625", season: "2026", franchise_id: "0003", player_id: "17509" });
   t.equal(r.state, "confirmed"); t.equal(r.okTitle, "Moved to IR"); t.equal(B1.calls.length, 1, "exactly one request");
-  const B2 = browser("https://x/m2/", { ups_mfl_user_id: "tok" }, () => ({ status: 400, body: { ok: false, code: "IR_NOT_ELIGIBLE", error: "Player has no IR designation on MFL" } }));
+  const B2 = browser("https://x/m2/", signedInStorage(), () => ({ status: 400, body: { ok: false, code: "IR_NOT_ELIGIBLE", error: "Player has no IR designation on MFL" } }));
   const r2 = await B2.api.rosterMove(CFGT, "0003", "1", "deactivate_ir"); t.equal(r2.state, "refused"); t.equal(r2.noTitle, "Not moved to IR"); t.match(r2.reason, /no IR designation/);
-  const B3 = browser("https://x/m2/", { ups_mfl_user_id: "tok" }, () => ({ status: 200, body: { ok: true, verified: false, error_code: "MFL_WRITE_UNCONFIRMED" } }));
+  const B3 = browser("https://x/m2/", signedInStorage(), () => ({ status: 200, body: { ok: true, verified: false, error_code: "MFL_WRITE_UNCONFIRMED" } }));
   t.equal((await B3.api.rosterMove(CFGT, "0003", "1", "promote_taxi")).state, "unconfirmed");
-  const B4 = browser("https://x/m2/", { ups_mfl_user_id: "tok" }, () => { throw new Error("no"); });
+  const B4 = browser("https://x/m2/", signedInStorage(), () => { throw new Error("no"); });
   t.equal((await B4.api.rosterMove(CFGT, "0003", "1", "drop")).state, "refused"); t.equal(B4.calls.length, 0, "an unknown move sends nothing");
   t.deepEqual(B.scanSubmit("lib/submit.js", SUBMIT), [], "still one network line and one POST");
 });
@@ -167,7 +168,7 @@ test("Drop is held unless the worker priced the cut, confirmed it, named the sea
 });
 
 test("rosterMove drop_player and the preview's charge season as the app keeps it", async () => {
-  const B1 = browser("https://x/m2/", { ups_mfl_user_id: "tok" }, () => ({ status: 200, body: { ok: true, message: "Dropped Brazzell II, Chris.", verification: { ok: true } } }));
+  const B1 = browser("https://x/m2/", signedInStorage(), () => ({ status: 200, body: { ok: true, message: "Dropped Brazzell II, Chris.", verification: { ok: true } } }));
   const r = await B1.api.rosterMove(CFGT, "0003", "17509", "drop_player");
   t.deepEqual(JSON.parse(B1.calls[0].opts.body), { action: "drop_player", league_id: "25625", season: "2026", franchise_id: "0003", player_id: "17509" });
   t.equal(r.state, "confirmed"); t.equal(r.okTitle, "Player dropped");

@@ -8,6 +8,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { t, test, run } from "./fixtures/mini_test.mjs";
+import { OWNER_TOKEN, signedInStorage, headerOf, sessionRoute } from "./fixtures/mobile2027_session.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SRC = path.join(HERE, "..", "apps", "mobile2027", "src");
@@ -34,6 +35,7 @@ function boot(extra) {
   const fetchFake = async (url, opts) => {
     const u = new URL(url), p = u.pathname, m = (opts && opts.method) || "GET", b = opts && opts.body ? JSON.parse(opts.body) : null;
     calls.push({ url, path: p, method: m, opts, body: b });
+    const ses = sessionRoute(p, m, opts, ME, "Blake Bombers"); if (ses) return answer(ses[0], ses[1]);   // sign-in (Keith 2026-11-29 "B now"): not a league write
     if (m === "POST") W.posts.push({ path: p, key: opts.headers["Idempotency-Key"], body: b });
     if (p === "/api/me") return answer(200, { configured: true, franchise_id: ME, franchise_name: "Blake Bombers" });
     if (p === "/api/league-events") return answer(200, { ok: true, trade_lock: { state: "upcoming", start_unix: now + 7 * 86400, end_unix: now + 40 * 86400, label: "Thu, Dec 3, 8:15 PM ET" } });
@@ -90,7 +92,7 @@ function boot(extra) {
     if (u.searchParams.get("TYPE") === "weeklyResults") return answer(200, FX.weekly_results);
     return answer(404, {});
   };
-  const listeners = {}, storage = { ups_mfl_user_id: "owner-token" };
+  const listeners = {}, storage = signedInStorage();
   const appEl = { innerHTML: "", addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); }, contains: () => true, querySelector: () => null, querySelectorAll: () => [] };
   const location = { hash: "", pathname: "/m2/", search: "", href: "https://ups-test-25625.pages.dev/m2/" };
   const ctx = vm.createContext({
@@ -132,7 +134,7 @@ test("Team › Trades (Keith 2026-11-28): the owner's offers and the lock load; 
   const tx = text(a.html());
   t.match(tx, /To you · 1/); t.match(tx, /You sent · 1/); t.match(tx, /Trades lock Thu, Dec 3, 8:15 PM ET\./);
   t.match(a.html(), /data-act="trreview" data-v="777"/); t.match(a.html(), /data-act="trreview" data-v="778"/); t.match(a.html(), /data-act="trpropose"/);
-  const off = a.calls.find((c) => c.path === "/api/trades/proposals"); t.equal(new URL(off.url).searchParams.get("MFL_USER_ID"), "owner-token"); t.equal(new URL(off.url).searchParams.get("franchise_id"), ME);
+  const off = a.calls.find((c) => c.path === "/api/trades/proposals"); t.equal(headerOf(off.opts), OWNER_TOKEN, "the owner's own read carries the sign-in token header"); t.equal(new URL(off.url).searchParams.get("MFL_USER_ID"), null, "and no MFL session id in the address"); t.equal(new URL(off.url).searchParams.get("franchise_id"), ME);
   t.equal(a.W.posts.length, 0, "reads only");
 });
 

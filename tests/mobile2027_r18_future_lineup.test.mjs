@@ -12,6 +12,7 @@ import vm from "node:vm";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { t, test, run } from "./fixtures/mini_test.mjs";
+import { signedInStorage } from "./fixtures/mobile2027_session.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SRC = path.join(HERE, "..", "apps", "mobile2027", "src");
@@ -57,8 +58,8 @@ const nameIn = (S, slotId) => { const tm = teamOf(S), d = PL.draftOf(S, tm).draf
 
 const SUBMIT = fs.readFileSync(path.join(SRC, "lib/submit.js"), "utf8");
 function browser(answers) {
-  const calls = [], store = { ups_mfl_user_id: "tok" };
-  const win = { location: { href: "https://x/m2/" }, crypto: globalThis.crypto, URL, Uint8Array, JSON, Promise, String, Object, Array, Date, history: { replaceState: () => {} },
+  const calls = [], store = signedInStorage();
+  const win = { location: { href: "https://x/m2/" }, crypto: globalThis.crypto, URL, URLSearchParams, Uint8Array, JSON, Promise, String, Object, Array, Date, history: { replaceState: () => {} },
     localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } },
     fetch: (url, opts) => { calls.push({ url, opts }); const a = answers(url, opts); return Promise.resolve({ ok: a.status < 400, status: a.status, text: () => Promise.resolve(JSON.stringify(a.body)), headers: { get: () => "" } }); } };
   win.window = win; vm.runInNewContext(SUBMIT, win); return { calls, api: win.UPS2027.submit };

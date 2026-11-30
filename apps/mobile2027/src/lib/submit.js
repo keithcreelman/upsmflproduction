@@ -3,52 +3,83 @@
    build gives it its own scan (scanSubmit): one POST, to /api/submit-lineup, with an Idempotency-Key, credentials omitted, through one
    network line. Everything else the app reads still goes through lib/data.js (GET only).
 
-   Sign-in: the MFL session id the UPS TEST site already keeps on this device (the classic test app stores it after the 25625 home-page
-   link); a link that brings it here is taken once and removed from the address bar. It is sent only to the TEST worker.
+   Sign-in (Keith 2026-11-29 "B now", then "A"): the league home-page link opens the WORKER (GET /api/session/start), which proves the
+   owner with MFL and sends the phone here with a UPS-only token in the address fragment (#ups_session=...). This page never sees MFL's
+   own session id. The token is taken out of the address at once, kept on this phone (localStorage ups_session_token) and sent, in the
+   X-UPS-Session header, on the owner's own calls only. A refused sign-in arrives as #ups_signin_error=<code>. Sign out ends the token.
    After MFL accepts, MFL's own weekly results for the week are read again (past the worker's short cache) and compared starter by starter. */
 (function (root) {
   "use strict";
-  var KEY = "ups_mfl_user_id", SESSION = "MFL_USER_ID";
-  var captured = "";
+  var KEY = "ups_session_token", OWN = "__own", HEADER = "X-UPS-Session";
+  var memToken = "", signinError = "";   // memToken: a private window's token (no storage)
   (function capture() {
     try {
-      var u = new URL(root.location.href), t = u.searchParams.get(SESSION);
-      if (!t) return;
-      captured = t;
-      try { root.localStorage.setItem(KEY, t); } catch (e) { /* private window: this visit only */ }
-      u.searchParams.delete(SESSION);
-      root.history.replaceState(null, "", u.pathname + u.search + u.hash);
+      var u = new URL(root.location.href), h = new URLSearchParams(String(u.hash || "").replace(/^#/, ""));
+      var t = h.get("ups_session"), err = h.get("ups_signin_error");
+      if (!t && !err) return;
+      h.delete("ups_session"); h.delete("ups_signin_error");
+      var rest = h.toString();
+      root.history.replaceState(null, "", u.pathname + u.search + (rest ? "#" + rest : ""));
+      if (t && /^u1\.[A-Za-z0-9_-]{43}$/.test(t)) { memToken = t; try { root.localStorage.setItem(KEY, t); } catch (e) { /* this visit only */ } }
+      else signinError = err || "bad_token";
     } catch (e) { /* the address is left alone */ }
   })();
-  function token() { try { return root.localStorage.getItem(KEY) || captured; } catch (e) { return captured; } }
-  function signOut() { captured = ""; try { root.localStorage.removeItem(KEY); } catch (e) { /* nothing stored */ } }
+  // the current visit's token first: if storing a new one failed, an older stored one never wins (Codex #1550 MIN-1)
+  function token() { if (memToken) return memToken; try { return root.localStorage.getItem(KEY) || ""; } catch (e) { return ""; } }
+  function forget() { memToken = ""; try { root.localStorage.removeItem(KEY); } catch (e) { /* nothing stored */ } }
   function pad4(x) { var s = String(x == null ? "" : x).trim(); return s ? ("0000" + s).slice(-4) : ""; }
   function arr(x) { return x == null ? [] : Array.isArray(x) ? x : [x]; }
   // Keith 2026-11-29 ("unnecessary verbiage"): a refusal shows the reason in words; a bare code or HTTP status is never shown
   function plain(v) { var x = String(v == null ? "" : v).trim(); if (/^HTTP\s*\d+$/i.test(x) || /^\d+$/.test(x)) return ""; if (/^[A-Za-z0-9_.:-]+$/.test(x) && (/_/.test(x) || /^[A-Z0-9]+$/.test(x))) return ""; return x; }
 
+  var owned = {};   // addresses built for the owner's own calls: they carry the token header (never the token in the address)
   function address(cfg, path, params) {
-    var u = new URL(String(cfg.workerBase).replace(/\/+$/, "") + path);
+    var u = new URL(String(cfg.workerBase).replace(/\/+$/, "") + path), mine = false;
     u.searchParams.set("L", String(cfg.leagueId));
-    Object.keys(params || {}).forEach(function (k) { if (params[k] != null && params[k] !== "") u.searchParams.set(k, String(params[k])); });
-    return u.toString();
+    Object.keys(params || {}).forEach(function (k) { if (k === OWN) { mine = !!params[k]; return; } if (params[k] != null && params[k] !== "") u.searchParams.set(k, String(params[k])); });
+    var out = u.toString(); if (mine) owned[out] = 1;
+    return out;
   }
+  function authHeaders(base) { var h = Object.assign({}, base || {}), t = token(); if (t) h[HEADER] = t; return h; }
   // the module's one network line
   function send(url, opts) { return root.fetch(url, opts); }
   function readJson(r) { return r.text().then(function (t) { var j = null; try { j = JSON.parse(t); } catch (e) { j = null; } return { status: r.status, ok: r.ok, body: j, ledger: r.headers.get("x-ups-ledger-state") || "" }; }); }
-  function getJson(url) { return send(url, { method: "GET", mode: "cors", credentials: "omit", cache: "no-store", redirect: "error" }).then(readJson); }
+  function getJson(url) {
+    var mine = !!owned[url]; delete owned[url];
+    return send(url, { method: "GET", mode: "cors", credentials: "omit", cache: "no-store", redirect: "error", headers: mine ? authHeaders() : {} }).then(readJson);
+  }
 
   // Whose team this sign-in is: MFL's answer through the worker. No sign-in, or no team in this league, is "signed out".
+  var SIGNIN_WHY = { mfl_session_invalid: "MFL didn’t recognize that sign-in. Sign in to MFL and tap the link again.", not_a_member: "That MFL sign-in has no team in this league.",
+    no_franchise: "That MFL sign-in has no team in this league.", mfl_unavailable: "MFL didn’t answer. Try the link again.", sessions_unconfigured: "Sign-in isn’t available right now." };
   function whoami(cfg) {
-    var t = token();
-    if (!t) return Promise.resolve({ signedIn: false, why: "Not signed in" });
-    var p = {}; p[SESSION] = t;
-    return getJson(address(cfg, "/api/me", p)).then(function (r) {
+    if (signinError && !token()) { var e = signinError; signinError = ""; return Promise.resolve({ signedIn: false, why: SIGNIN_WHY[e] || "Couldn’t sign in. Tap the link on the MFL home page again." }); }
+    if (!token()) return Promise.resolve({ signedIn: false, why: "Not signed in" });
+    var p = {}; p[OWN] = 1;
+    return getJson(address(cfg, "/api/session", p)).then(function (r) {
       var fid = pad4(r.body && r.body.franchise_id);
-      if (!r.ok || !r.body || !r.body.configured || !fid || fid === "0000") return { signedIn: false, why: "No team found for this sign-in" };
-      return { signedIn: true, fid: fid, name: String(r.body.franchise_name || "") };
+      if (r.status === 401) { forget(); return { signedIn: false, why: "Your sign-in expired. Sign in again." }; }
+      if (!r.ok || !r.body || !r.body.ok || !fid || fid === "0000") return { signedIn: false, why: "Couldn’t check the sign-in" };
+      return { signedIn: true, fid: fid, name: "" };
     }, function () { return { signedIn: false, why: "Couldn’t check the sign-in" }; });
   }
+  // Sign out (Codex #1550 MAT-1): this phone forgets the token at once, whatever happens. The worker ending it everywhere is confirmed only by
+  // HTTP 2xx with { ok: true }; anything else (no answer, an error) is "not confirmed", and the token is kept in memory only (never stored, never
+  // sent as a sign-in) so "Try again" can end it. { ok: true } = confirmed (or nothing to end); { ok: false } = this phone only.
+  var pendingEnd = "";
+  function endToken(cfg, t) {
+    var done;
+    memToken = t;   // for the one call that ends it; cleared even if the call throws
+    try { done = post(cfg, "/api/session/end", {}, newKey()); } catch (e) { done = Promise.reject(e); } finally { memToken = ""; }
+    done = done.then(function (r) { return !!(r && r.ok && r.body && r.body.ok === true); }, function () { return false; });
+    return done.then(function (ok) { pendingEnd = ok ? "" : t; return { ok: ok }; });
+  }
+  function signOut(cfg) {
+    var t = token() || pendingEnd; forget();
+    if (!t || !cfg) { pendingEnd = ""; return Promise.resolve({ ok: true }); }
+    return endToken(cfg, t);
+  }
+  function signOutAgain(cfg) { return pendingEnd && cfg ? endToken(cfg, pendingEnd) : Promise.resolve({ ok: true }); }
 
   // MFL's weekly results for one team: the starters MFL holds now (null when the answer has no entry for the team).
   function mflStarters(cfg, week, fid) {
@@ -77,15 +108,17 @@
   var WRITES = ["/api/submit-lineup", "/roster-workbench/action", "/api/trades/proposals", "/api/trades/proposals/action", "/api/trades/compliance-preview",
     "/api/trades/3way", "/api/trades/3way/cancel", "/api/trades/3way/recheck", "/api/trades/3way/respond",
     "/api/waivers/bbid-plan", "/api/waivers/fcfs",
-    "/commish-contract-update", "/offer-mym"];   // Contracts R17b (Keith 2026-11-29): an extension, through the classic app's route with the owner's own sign-in   // Market R14 (Keith 2026-11-28): the classic app's blind-bid group and first-come add   // respond: a partner's answer (test worker only)   // Trades v2 (Keith 2026-11-26): the classic app's 3-team routes
+    "/commish-contract-update", "/offer-mym",
+    "/api/session/end"];   // Sign out ends the UPS sign-in token (Keith 2026-11-29 "B now")   // Contracts R17b (Keith 2026-11-29): an extension, through the classic app's route with the owner's own sign-in   // Market R14 (Keith 2026-11-28): the classic app's blind-bid group and first-come add   // respond: a partner's answer (test worker only)   // Trades v2 (Keith 2026-11-26): the classic app's 3-team routes
   function post(cfg, route, bodyObj, key, params) {
     var t = token();
     if (WRITES.indexOf(route) < 0 || !t) return Promise.reject(new Error(!t ? "Not signed in" : "Unknown write"));
-    var p = Object.assign({}, params || {}); p[SESSION] = t;
-    // the Beta target (cfg.idempotencyHeader false): the production worker's browser rules allow only Content-Type, so the key stays in the page
-    return send(address(cfg, route, p), {
+    // the Beta target (cfg.idempotencyHeader false): the production worker's browser rules allow Content-Type and the token header only
+    var h = cfg.idempotencyHeader === false ? { "Content-Type": "application/json" } : { "Content-Type": "application/json", "Idempotency-Key": key };
+    h = authHeaders(h);
+    return send(address(cfg, route, params || {}), {
       method: "POST", mode: "cors", credentials: "omit", cache: "no-store", redirect: "error",
-      headers: cfg.idempotencyHeader === false ? { "Content-Type": "application/json" } : { "Content-Type": "application/json", "Idempotency-Key": key }, body: JSON.stringify(bodyObj),
+      headers: h, body: JSON.stringify(bodyObj),
     }).then(readJson);
   }
 
@@ -141,7 +174,7 @@
   }
 
   // ---- Trades v1 (Keith 2026-11-26): the classic app's routes (site/m/views/trade.js), two-team offers only ----
-  function signed(p) { var o = p || {}; o[SESSION] = token(); return o; }
+  function signed(p) { var o = p || {}; o[OWN] = token() ? 1 : ""; return o; }   // marks the owner's call (address() turns it into the token header)
   function keyed(r, key) { r.key = key; return r; }
   // Offers this team sent or received: MFL's live pending trades through the worker (it needs the owner's own sign-in).
   function tradeOffers(cfg, fid) {
@@ -286,7 +319,7 @@
   function extend(cfg, fid, payload) { return contractWrite(cfg, fid, "/commish-contract-update", payload, function (st) { return st === String(payload && payload.contract_status); }); }
   // Contracts R17c (Keith 2026-11-29 "Next"): an MYM through the classic route (/offer-mym; the worker checks the 14-day window and the 4-per-season cap)
   function mym(cfg, fid, payload) { return contractWrite(cfg, fid, "/offer-mym", payload, function (st) { return /^(Vet|Rookie)-MYM$/.test(st); }); }
-  root.UPS2027.submit = { token: token, signOut: signOut, whoami: whoami, lineup: lineup, rosterMove: rosterMove, extend: extend, mym: mym, contractOnMfl: contractOnMfl, teamContracts: teamContracts, mflStarters: mflStarters,
+  root.UPS2027.submit = { token: token, signOut: signOut, signOutAgain: signOutAgain, whoami: whoami, lineup: lineup, rosterMove: rosterMove, extend: extend, mym: mym, contractOnMfl: contractOnMfl, teamContracts: teamContracts, mflStarters: mflStarters,
     trades: { offers: tradeOffers, assets: tradeAssets, lock: tradeLock, rosterIds: rosterIds, check: tradeCheck, action: tradeAction, create: tradeCreate,
       threeList: threeList, threeCreate: threeCreate, threeCancel: threeCancel, threeRecheck: threeRecheck, threeRespond: threeRespond, threeDetail: threeDetail, counter: tradeCounter, weekProj: weekProj, seasonScores: seasonScores, liveScoring: liveScoring, detailed: detailed, nflSchedule: nflSchedule, standings: standings },
     waivers: { state: waiverState, availability: waiverAvail, pending: waiverPending, hotCold: hotCold, freeAgents: freeAgents, bid: bidGroup, add: addNow } };
