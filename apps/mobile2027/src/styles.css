@@ -1166,3 +1166,4 @@ mark{background:color-mix(in srgb,var(--ac) 22%,transparent);color:inherit;borde
 .seg4.ctsort{flex-wrap:nowrap}
 .seg4.ctsort button{flex:1 1 auto;white-space:nowrap;font-size:12px;padding:0 6px;border-bottom:0}
 @media (max-width:359px){.seg4.ctsort button{flex:1 1 auto;font-size:12px;border-right:1px solid var(--bd)}.seg4.ctsort button:last-child{border-right:0}}
+.card .capfig{align-items:flex-start}   /* D3: the big figure stays at the top beside Total cap and Breakdown */
