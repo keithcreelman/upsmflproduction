@@ -942,7 +942,8 @@ test("Players: typing searches every player in MFL's list, rostered or free agen
   await a.type("fdq", "brandon aiy"); tx = text(a.html());
   t.match(tx, /1 player Player ▾Season PPG Brandon Aiyuk WR · WAS · FA — —/, "a free agent with no season points yet: dashes, never 0");
   await a.type("fdq", "aiyuk, br"); t.match(text(a.html()), /Brandon Aiyuk/, "MFL's Last, First order works too");
-  await a.type("fdq", "zzz"); t.match(text(a.html()), /No player matches “zzz”\./);
+  await a.type("fdq", "zzz");
+  t.equal(a.ctx.UPS2027.finder.rankAt([{ pts: 9 }, { pts: 5 }, { pts: 5 }, { pts: null }], 2, "pts"), 2, "a tie shares the rank"); t.equal(a.ctx.UPS2027.finder.rankAt([{ pts: null }], 0, "pts"), "—"); t.match(text(a.html()), /No player matches “zzz”\./);
 });
 
 test("Players: a failed read says so with Try again, which reads again", async () => {

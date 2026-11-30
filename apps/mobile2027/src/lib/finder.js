@@ -82,7 +82,7 @@
   function row(x, rank) {
     var who = x.team ? esc(shortTeam(x.team)) : "FA";
     return '<div class="mkr fdr">' + (rank ? '<span class="fdk">' + rank + "</span>" : "") + '<div class="in"><button class="link mkname" data-act="card" data-pid="' + esc(x.id) + '" data-x="1">' + esc(x.name) + "</button>" +
-      '<div class="mu sm">' + esc(posText(x.pos) + " · " + F.commonCode(x.club || "FA")) + " · " + (x.team ? "<b>" + who + "</b>" : who) + "</div></div>" +
+      '<div class="mu sm">' + esc(posText(x.pos) + (x.club && x.club !== "FA" ? " · " + F.commonCode(x.club) : "")) + " · " + (x.team ? "<b>" + who + "</b>" : who) + "</div></div>" +   // no NFL club: not said twice ("DT · FA")
       '<span class="mkn"><b>' + fmt(x.pts) + '</b></span><span class="mkn">' + fmt(x.ppg) + "</span></div>";
   }
   // the screen (the app's heading, then the search box and the position chips, then the list), drawn with the app's own heading and scroller
