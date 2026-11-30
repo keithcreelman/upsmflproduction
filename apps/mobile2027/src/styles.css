@@ -1152,3 +1152,12 @@ mark{background:color-mix(in srgb,var(--ac) 22%,transparent);color:inherit;borde
 /* D2 (11-30): the links to a Rules topic */
 .rblink{margin:4px 0 8px}
 .rblink .link{min-height:44px;font-size:14px}
+
+/* D3 (Keith 2026-11-30, "tighten"): All teams in the cap card's heading row; the action chips' own row */
+.cardh{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.cardh h2{margin-bottom:0}
+.cardh .capalll{flex:none;min-height:44px;font-size:14px;font-weight:600}
+.ctact{margin:8px 0 0}
+.ctact .ch{border-color:var(--ac);color:var(--ac);font-weight:600}
+.ctact .ch[aria-pressed="true"]{color:var(--on)}
+.ctact + .ctfl{margin-top:6px}
