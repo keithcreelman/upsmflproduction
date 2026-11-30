@@ -218,4 +218,18 @@ test("R8 traded salary: every 2026 entry shows its signed amount and 'Trade deta
   t.doesNotMatch(text(body(V.app(state({ model: half, ct: { ...CT0(), bd: true, cat: { y26trade: true } } })))), /Trade with/, "a link without a date is not used");
 });
 
+// Keith 2026-11-30 ("go": the cap adjustments ledger): All teams › Adjustments, every team's adjustments this season from the same league read
+test("All teams › Adjustments: every team's total (largest first, equal to its cap total's adjustments), each opening to the Breakdown's categories and lines", () => {
+  const TV = require(path.join(SRC, "lib", "tabviews.js"));
+  const h = text(TV.capAllSheet(state({ ct: { ...CT0(), allTab: "adj" } })));
+  t.match(h, /All teams Close Cap &amp; picks Adjustments 2026 adjustments Sex Manther ▸ \+\$41,000 Gride ▸ \+\$35,000 The Long Haulers ▸ \+\$30,000 Blake Bombers ▸ −\$27,000 CBP ▸ −\$15,000 /, "largest first, a credit with a minus");
+  MODEL.teams.forEach((tm) => { const amt = Math.abs(tm.cap.adjTotal).toLocaleString("en-US"); t.ok(h.indexOf(tm.name.split(" ")[0]) >= 0 && h.indexOf("$" + amt) >= 0, tm.name + " " + amt); });
+  t.doesNotMatch(h, /Tyler Lockett/, "closed until tapped");
+  const o = text(TV.capAllSheet(state({ ct: { ...CT0(), allTab: "adj", cat: { all0012: true, "all0012-cut": true } } })));
+  t.match(o, /Hawks ▾ \+\$10,000 Cut penalties ▾ \+\$6,500 Tyler Lockett Cut Nov 4, 2025 \+\$3,000 Jameis Winston Cut Dec 4, 2025 \+\$3,500 Traded salary \$0 Other ▸ \+\$3,000 Rounding \+\$500 Total adjustments \+\$10,000 /, "the same lines as Hawks' own Breakdown");
+  const own = text(V.app(state({ teamId: "0012", ct: { ...CT0(), bd: true, cat: { "y26cut": true } } })));
+  t.match(own, /Cut penalties ▾ \+\$6,500 Tyler Lockett Cut Nov 4, 2025 \+\$3,000 Jameis Winston Cut Dec 4, 2025 \+\$3,500/, "(control: the team's own Breakdown)");
+  t.match(text(TV.capAllSheet(state({ ct: { ...CT0() } }))), /Cap &amp; picks Adjustments Team 2026 room/, "the first tab is still Cap & picks");
+});
+
 run("mobile2027_r6_contracts");

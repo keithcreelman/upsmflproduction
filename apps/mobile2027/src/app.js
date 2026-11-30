@@ -1515,6 +1515,7 @@
     else if (act === "cth") { S.ct.hist = S.ct.hist || {}; S.ct.hist[v] = !S.ct.hist[v]; render(true); }   // R9: a player's Contract history (collapsed by default)
     else if (act === "ctbd") { S.ct.bd = !S.ct.bd; render(true); }
     else if (act === "ctcat") { S.ct.cat[v] = !S.ct.cat[v]; render(true); }
+    else if (act === "capalltab") { if (v === "cap" || v === "adj") { S.ct.allTab = v; render(true); } }   // All teams: Cap & picks | Adjustments (Keith 2026-11-30)
     else if (act === "nsx") { S.ct.ns = !S.ct.ns; render(true); if (S.ct.ns) loadNext(false); }
     else if (act === "retryns") { loadNext(true); }
     else if (act === "help") { S.sheet = "help"; render(); }
