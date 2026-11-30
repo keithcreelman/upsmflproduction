@@ -109,7 +109,7 @@
       (rows || '<div class="ex">No opponent this week.</div>') + btn("scopen", "btn pri blk", "", "Open scores") + "</div>";
   }
   function home(S, h) {
-    return h.scroller(h.header("Home", ""), (h.needs ? h.needs(S) : "") + card(S, h));
+    return h.scroller(h.header("Home", ""), (h.needs ? h.needs(S) : "") + card(S, h) + (h.dates ? h.dates(S) : ""));   // R23: League dates under Live scoring
   }
 
   // ---- the Scores screen. Batch A (Keith 2026-11-28 "A", from his Yahoo / Sleeper / ESPN screenshots): a strip of this week's games (the viewed
