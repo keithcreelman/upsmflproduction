@@ -50,8 +50,10 @@
   // `help` (Standings): the heading's ⓘ opens that screen's Help, which links on to About
   // R22 (Keith 2026-11-30): on the live targets every heading carries 🔍, which opens Players (search and leaders, lib/finder.js)
   var FIND_ON = false, FIND_LABEL = "Find a player";
+  // D1 (Keith 2026-11-30, "Split them"): ⓘ always means help for this screen; the gear always opens Settings (account and sign-in, display, reload)
+  var SETTINGS_BTN = '<button class="ib" data-act="about" aria-label="Settings"><svg class="gear" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M10.3 3h3.4l.5 2.4 1.9.8 2-1.4 2.4 2.4-1.4 2 .8 1.9 2.4.5v3.4l-2.4.5-.8 1.9 1.4 2-2.4 2.4-2-1.4-1.9.8-.5 2.4h-3.4l-.5-2.4-1.9-.8-2 1.4-2.4-2.4 1.4-2-.8-1.9L3 13.7v-3.4l2.4-.5.8-1.9-1.4-2 2.4-2.4 2 1.4 1.9-.8z"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></button>';
   function header(title, asof, help) {
-    return '<div class="hdw"><div class="hd"><h1>' + esc(title) + "</h1>" + (FIND_ON ? '<button class="ib" data-act="find" aria-label="' + FIND_LABEL + '">🔍</button>' : "") + (help ? '<button class="ib" data-act="help" aria-label="Help">ⓘ</button>' : '<button class="ib" data-act="about" aria-label="About and display settings">ⓘ</button>') + "</div>" + (asof ? '<div class="asof">' + asof + "</div>" : "") + "</div>";
+    return '<div class="hdw"><div class="hd"><h1>' + esc(title) + "</h1>" + (FIND_ON ? '<button class="ib" data-act="find" aria-label="' + FIND_LABEL + '">🔍</button>' : "") + (help ? '<button class="ib" data-act="help" aria-label="Help for this screen">ⓘ</button>' : "") + SETTINGS_BTN + "</div>" + (asof ? '<div class="asof">' + asof + "</div>" : "") + "</div>";
   }
 
   function asOfLine(S) {
@@ -1040,7 +1042,7 @@
     return '<div class="card"><h2>Account</h2><div class="ex"><b>Not signed in.</b> ' + esc(F.SIGNIN_HOW) + "</div></div>";
   }
   function aboutLive(S) {
-    return '<div class="layer"><div class="scrim" data-act="close"></div><div class="sheet full" role="dialog" aria-modal="true" aria-label="About" tabindex="-1"><div class="grab"></div><div class="top"><h3>About</h3><button class="btn" data-act="close">Close</button></div>' +
+    return '<div class="layer"><div class="scrim" data-act="close"></div><div class="sheet full" role="dialog" aria-modal="true" aria-label="Settings" tabindex="-1"><div class="grab"></div><div class="top"><h3>Settings</h3><button class="btn" data-act="close">Close</button></div>' +
       accountCard(S) + '<div class="card"><h2>Data</h2><div class="ex">As of ' + esc(S.model ? F.etStamp(S.model.asOf) || "just now" : "just now") + '.</div><button class="btn blk" data-act="retry">Reload</button></div>' +
       '<div class="card"><h2>Display</h2>' + chipRow("skin", [["system", "Match my phone"], ["light", "Light"], ["dark", "Dark"], ["hc", "High contrast"]], S.skin, "Skin") + chipRow("vib", [["1", "Vibrant"], ["0", "Plain"]], S.vib, "Position colors") + "</div>" +
       '<div class="ex">Build ' + esc(S.build || "") + "</div></div></div>";
