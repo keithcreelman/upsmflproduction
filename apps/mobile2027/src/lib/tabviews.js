@@ -443,15 +443,16 @@
   function capCard(S, t) {
     var m = S.model, season = m.season, b = t.cap ? A.capBreakdown(t, t.cap) : null, limit = m.capLimit == null ? null : m.capLimit;
     // D3 (Keith 2026-11-30, "tighten"): All teams is a link in the card's heading row; Draft picks is a section inside this card
-    var out = '<div class="card"><div class="cardh"><h2>Cap space · ' + season + " season</h2>" + (S.cxUi ? '<button class="link capalll" data-act="capall" aria-label="All teams: cap space and picks">All teams ›</button>' : "") + "</div>";
+    var out = '<div class="card"><div class="cardh"><h2>Cap space · ' + season + "</h2>" + (S.cxUi ? '<button class="link capalll" data-act="capall" aria-label="All teams: cap space and picks">All teams ›</button>' : "") + "</div>";
     if (!b || b.capCharge == null) out += '<div class="ex">Cap total not available.</div>';
     else {
-      var charge = b.capCharge, avail = limit == null ? null : limit - charge, over = avail != null && avail < 0;
+      var charge = b.capCharge, avail = limit == null ? null : limit - charge, over = avail != null && avail < 0, open = !!(S.ct && S.ct.bd);
+      // D3: Breakdown sits under Total cap (its own row cost a full line)
+      var bdBtn = '<button class="link" data-act="ctbd" aria-expanded="' + open + '">Breakdown ' + (open ? "▾" : "▸") + "</button>";
       // Available cap space is Total cap minus Cap charge. If the league's cap was not read, no available figure is drawn (the cap is never assumed).
-      if (avail != null) out += '<div class="capfig"><div class="capa"><div class="big' + (over ? " wn" : "") + '">' + negmoney(avail) + '</div><div class="ex">Available cap space' + (over ? ' · <b class="wn">Over the cap</b>' : "") + '</div></div><div class="capt"><b>' + money(limit) + '</b><div class="ex">Total cap</div></div></div>';
+      if (avail != null) out += '<div class="capfig"><div class="capa"><div class="big' + (over ? " wn" : "") + '">' + negmoney(avail) + '</div><div class="ex">Available cap space' + (over ? ' · <b class="wn">Over the cap</b>' : "") + '</div></div><div class="capt"><b>' + money(limit) + '</b><div class="ex">Total cap</div>' + bdBtn + "</div></div>";
       else out += '<div class="big">' + money(charge) + '</div><div class="ex">Cap charge</div><div class="ex wn">Total cap unavailable</div>';
-      var open = !!(S.ct && S.ct.bd);
-      out += '<div><button class="link" data-act="ctbd" aria-expanded="' + open + '">Breakdown ' + (open ? "▾" : "▸") + "</button></div>";
+      if (avail == null) out += "<div>" + bdBtn + "</div>";
       if (open) {
         var adj = t.adjust, lines = "";
         if (!b.ok) lines = '<div class="ex wn">The salary lines don’t add up to the cap total, so only the total is shown.</div>';
@@ -568,7 +569,7 @@
   function laterYears(S, t) {
     var season = S.model.season;
     var adj0 = t.adjust && t.adjust.reconciled && t.cap && Math.abs(t.adjust.total - t.cap.adjTotal) < 0.5 ? { known: true, total: t.cap.adjTotal, state: "ok" } : { known: false, total: null, state: "unavailable" };
-    var adj1 = nextAdj(S, t), ys = A.commitments(t, season, adj0, adj1, 3), out = '<div class="sec2">Total committed cap, later years</div>';
+    var adj1 = nextAdj(S, t), ys = A.commitments(t, season, adj0, adj1, 3), out = '<div class="sec2">Committed cap, later years</div>';
     ys.forEach(function (y, i) {
       if (i === 0) return;   // this season is the figure above
       var fig = y.hitsIncomplete ? DASH : money(y.hits);

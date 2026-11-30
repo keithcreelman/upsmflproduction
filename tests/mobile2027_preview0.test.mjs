@@ -421,7 +421,7 @@ test("other tabs and states: placeholders say what is not here; taxi details; un
   t.match(miss, /Player not found/);
   ["home", "market"].forEach((id) => t.match(V.app(state({ tab: id })), /not in Preview 0/i));
   t.match(V.app(state({ tab: "league" })), /<h1>Standings<\/h1>[\s\S]*Loading the standings/, "Standings (#1503): League draws Standings; tests/mobile2027_standings.test.mjs covers it");
-  t.match(V.app(state({ sub: "contracts" })), /Cap space · 2026 season/); t.doesNotMatch(V.app(state({ sub: "contracts" })), /gotoview/);
+  t.match(V.app(state({ sub: "contracts" })), /Cap space · 2026/); t.doesNotMatch(V.app(state({ sub: "contracts" })), /gotoview/);
   const cap = V.app(state({ sub: "cap" })); t.match(cap, /Not in this preview\. Cap space is left out on purpose/); t.doesNotMatch(cap, /data-act="(?!nav|sub|about)/, "nothing on Cap & picks links anywhere");
 });
 

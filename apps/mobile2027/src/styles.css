@@ -1161,3 +1161,8 @@ mark{background:color-mix(in srgb,var(--ac) 22%,transparent);color:inherit;borde
 .ctact .ch{border-color:var(--ac);color:var(--ac);font-weight:600}
 .ctact .ch[aria-pressed="true"]{color:var(--on)}
 .ctact + .ctfl{margin-top:6px}
+/* D3: Breakdown under Total cap; the sort is one row at 320 px (each button as wide as its words) */
+.capt .link{min-height:44px;margin-right:-6px}
+.seg4.ctsort{flex-wrap:nowrap}
+.seg4.ctsort button{flex:1 1 auto;white-space:nowrap;font-size:12px;padding:0 6px;border-bottom:0}
+@media (max-width:359px){.seg4.ctsort button{flex:1 1 auto;font-size:12px;border-right:1px solid var(--bd)}.seg4.ctsort button:last-child{border-right:0}}

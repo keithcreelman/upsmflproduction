@@ -1096,7 +1096,7 @@ test("D2: 'Why can't I extend?' shows for a final-year player with no Extend ope
 // ---- D3 (Keith 2026-11-30, "tighten") ----
 test("D3: Draft picks is a section of the cap card; All teams is a link in its heading row; no separate picks card or full-width button", async () => {
   const a = await cxBoot(); const h = a.html();
-  t.match(h, /<div class="card"><div class="cardh"><h2>Cap space · \d{4} season<\/h2><button class="link capalll" data-act="capall" aria-label="All teams: cap space and picks">All teams ›<\/button><\/div>/);
+  t.match(h, /<div class="card"><div class="cardh"><h2>Cap space · \d{4}<\/h2><button class="link capalll" data-act="capall" aria-label="All teams: cap space and picks">All teams ›<\/button><\/div>/);
   const card = h.split('<div class="cardh"><h2>Cap space')[1].split('<div class="chs ctact"')[0];
   t.match(card, /<div class="sec2">Draft picks<\/div><div class="pkrow"><b>2027<\/b>/, "picks inside the cap card");
   t.doesNotMatch(h, /<h2>Draft picks<\/h2>|capallb/, "no separate picks card, no full-width button");
