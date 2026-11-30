@@ -71,7 +71,7 @@ import { classifyAdminRequest } from "./admin_front_door.js";
 import { makeLedger, EXEC, isMflExecuted, findExecutedTrade } from "./trade_execution.js";
 import { evaluateExtensionEligibility, latestAcquisition } from "./extension_eligibility.js";
 import { buildAcquisitionIndex, acquisitionFor } from "./acquisition_index.js";
-import { priceExtension, checkExtensionRequest, canonicalizePreviewRows, storedTerms as storedExtensionTerms, compareTerms as compareExtensionTerms, parseContractInfo as parseExtContractInfo, lineageWithExtender, PRICING_VERSION } from "./extension_pricing.js";
+import { priceExtension, liveExtensionRows, checkExtensionRequest, canonicalizePreviewRows, storedTerms as storedExtensionTerms, compareTerms as compareExtensionTerms, parseContractInfo as parseExtContractInfo, lineageWithExtender, PRICING_VERSION } from "./extension_pricing.js";
 import { adminAuthority, adminDenial, bearerKey } from "./admin_authority.js";
 import { loadStarterRates, fetchMflByeWeeks } from "./starter_rates.js";
 import { loadPlayerStatus } from "./player_status.js";
@@ -48762,25 +48762,16 @@ const mflToSleeper = {};
         // classes at the source, so no client surgery can get it wrong. Only
         // case A (1+ year remaining); expired rookies (years<=0) untouched.
         // Keith 2026-06-28.
-        const recomputeExtPreviewsLive = (rows, live) => {
-          if (!Array.isArray(rows) || !rows.length) return rows || [];
-          const info = safeStr(live && live.contractInfo);
-          const extHist = (s) => { const m = String(s || "").match(/Ext:\s*([^|]*)/i); return m ? m[1].replace(/[^\x20-\x7E]/g, "").replace(/\s{2,}/g, " ").replace(/^[,\s]+|[,\s]+$/g, "") : ""; };
-          return rows.map((row) => {
-            // Prior-owner extension history: read it from the LIVE contract_info FIRST (it carries the full lineage; the snapshot row's `Ext` was
-            // rewritten down to the current owner by remapExtensionPreviewRowsToCurrentOwners). Keith 2026-06-28 (Jalen Hurts).
-            const eh = extHist(info) || extHist(row && row.preview_contract_info_string);
-            const priced = priceExtension({
-              position: live && live.position, yearsRemaining: live && live.years, salary: live && live.salary, contractInfo: info,
-              term: row && row.extension_term, loaded: row && row.loaded_indicator, extLineage: eh,
-            });
-            // FO shows what it always has when a row cannot be priced here (this is the commissioner's own view, not the trade builder feed).
-            if (!priced.ok) return row;
-            const c = priced.terms;
-            return { ...row, new_aav_current: c.aav_current, new_aav_future: c.aav_future, new_TCV: c.tcv, new_current_salary: c.salary_year1, new_contract_length: c.contract_length, new_contract_guarantee: c.gtd, preview_contract_info_string: c.contract_info };
-          });
+        // Every extension price is computed here from the player's LIVE contract by the canonical pricer (extension_pricing.js
+        // liveExtensionRows / priceExtension, §C4): Y1 = the live current-year salary; extension years = the live AAV + the position's
+        // escalator. Snapshot rows are re-priced (Keith 2026-06-28: QJ/Downs stale, Hurts loaded); a final-year player the snapshot doesn't
+        // list gets his two flat rows priced here (Keith 2026-11-30, decision A on #1546: 51 of 73 eligible players had no price).
+        const extenderLabelFor = (meta) => {
+          const ascii = (x) => safeStr(x).replace(/[^\x20-\x7E]/g, "").replace(/\s{2,}/g, " ").trim();
+          const ab = ascii(meta && meta.franchise_abbrev), first = ascii(meta && meta.franchise_name).split(/\s+/)[0] || "";
+          const label = (/^\d+$/.test(ab) ? "" : ab) || first;
+          return /^\d+$/.test(label) ? "" : label;
         };
-
         const teams = Array.from(franchiseIds).map((franchiseId) => {
           const meta = franchiseMetaById[franchiseId] || {
             franchise_id: franchiseId,
@@ -48882,6 +48873,7 @@ const mflToSleeper = {};
               const isBlankField = (v) => !v || v === "-";
               const contractUnknown =
                 isBlankField(yearsRaw) && isBlankField(type) && isBlankField(specialRaw);
+              let rookieContractFilledIn = false;
               if (contractDataMissing && inRookieWindow && onRookieContractPerMfl) {
                 if (years <= 0) {
                   years = Math.max(0, 3 - Math.max(0, currentSeason - draftYear));
@@ -48894,6 +48886,7 @@ const mflToSleeper = {};
                   }
                   specialRaw =
                     `CL ${years}|TCV ${sK * years}K|AAV ${sK}K|` + yearParts.join(", ");
+                  rookieContractFilledIn = true;
                 }
               }
 
@@ -48985,10 +48978,16 @@ const mflToSleeper = {};
                 is_taxi: isTaxi,
                 is_ir: isIr,
                 espn_id: safeStr(pMeta?.espn_id || ""),
-                extension_previews: recomputeExtPreviewsLive(
-                  extensionPreviewsByPlayer[playerId] || [],
-                  { salary, years, contractInfo: special, position: safeStr(pMeta?.position), aav }
-                ),
+                extension_previews: liveExtensionRows({
+                  rows: extensionPreviewsByPlayer[playerId] || [],
+                  playerId, franchiseId, franchiseName: safeStr(meta.franchise_name), playerName: safeStr(pMeta?.player_name || ""),
+                  position: safeStr(pMeta?.position), season: currentSeason, years, salary, contractInfo: special,
+                  // the label MFL can print (ASCII): the abbreviation, else the name's first word (Front Office's rule; HammerTime's abbreviation
+                  // is an emoji, a test league's are bare numbers)
+                  extenderLabel: extenderLabelFor(meta),
+                  // nothing is priced from a contract MFL didn't give us (blank salary, unknown contract, a rookie contract filled in for display)
+                  priceable: !salaryUnresolved && !contractUnknown && !rookieContractFilledIn,
+                }),
                 taxi_callups_used: taxiCallup ? taxiCallup.used : 0,
                 taxi_callups_pending: taxiCallup ? (taxiCallup.pending || 0) : 0,
                 taxi_callups_max: 3,
