@@ -239,7 +239,7 @@ test("the source holds no write verb, credential name or second transport; fetch
 test("the model keeps an allowlist of fields, flips names, groups IDP positions and reads the submitted lineup", () => {
   const m = model();
   t.equal(m.teams.length, 12); t.equal(m.week, 11); t.deepEqual(m.limits, { roster: 30, ir: 15, taxi: 10, starters: 18 });
-  const allowed = ["id", "rawName", "name", "rawPos", "pos", "nflTeam", "salary", "salaryUnresolved", "years", "type", "special", "aav", "acquisition", "status", "bye", "espnId", "points", "order", "franchiseId", "franchiseName", "starter", "taxi"].sort();
+  const allowed = ["id", "rawName", "name", "rawPos", "pos", "nflTeam", "salary", "salaryUnresolved", "years", "type", "special", "aav", "acquisition", "extPreviews", "status", "bye", "espnId", "points", "order", "franchiseId", "franchiseName", "starter", "taxi"].sort();   // extPreviews: R17b, the worker's extension options
   Object.values(m.byId).forEach((p) => t.deepEqual(Object.keys(p).sort(), allowed, "no extra fields on " + p.name));
   const sn = findPlayer((p) => /Smith-Njigba/.test(p.name));
   t.equal(m.byId[sn.id].name, "Jaxon Smith-Njigba");
@@ -761,7 +761,7 @@ test("shared modules: taken byte for byte, pinned by SHA-256, loadable in the pa
   const B = await import(pathToFileURL(path.join(APP, "scripts/build.mjs")).href);
   const { createHash } = await import("node:crypto");
   const sha = (b) => createHash("sha256").update(b).digest("hex");
-  t.deepEqual(B.SHARED, ["contract_windows.js", "taxi_rule.js", "standings_race.js", "standings_clinch.js", "odds_display.js"], "the two pure modules of the first intake, then Standings (#1503): the race module and #1521's clinch engine and odds display policy");
+  t.deepEqual(B.SHARED, ["contract_windows.js", "taxi_rule.js", "standings_race.js", "standings_clinch.js", "odds_display.js", "loaded_contract_classification.js"], "the two pure modules of the first intake, then Standings (#1503): the race module and #1521's clinch engine and odds display policy, then R17b: the loaded-contract classifier");
   // the committed lock is well formed (whether it matches the LIVE classic files is check_shared.mjs's job, not the suite's)
   const committed = B.readLock(); t.ok(committed && committed.files);
   t.deepEqual(Object.keys(committed.files).sort(), B.SHARED.slice().sort(), "the committed lock pins exactly the shared list");

@@ -79,6 +79,8 @@
           special: F.str(p.special),
           aav: num(p.aav),
           acquisition: F.str(p.acquisition_text),
+          // Contracts R17b: the worker's extension options for him (its live re-pricing of the D1 preview rows; the same rows Front Office reads)
+          extPreviews: Array.isArray(p.extension_previews) ? p.extension_previews : [],
           status: status,
           bye: int(p.bye),
           espnId: /^\d+$/.test(F.str(p.espn_id)) ? F.str(p.espn_id) : "",

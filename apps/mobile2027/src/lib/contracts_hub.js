@@ -213,7 +213,142 @@
     return '<div class="card cxp"><b>Open now</b>' + open.map(function (o) {
       var dl = o[0] === "restructure" ? null : deadlineFor(S, row, fid, o[0]);
       return '<div class="cxo"><span>' + esc(o[1]) + "</span><span>" + (dl && dl.date ? "until " + esc(fmtDate(dl.date)) + (dl.daysUntil != null ? " · " + esc(daysText(dl.daysUntil)) : "") : "") + "</span></div>";
-    }).join("") + '<div class="ex">View only in this build: submit with today’s phone app or Front Office.</div></div>';
+    }).join("") + extButton(S, p, ext.ok) + (open.some(function (o) { return o[0] !== "extend"; }) ? '<div class="ex">MYAC, MYM and Restructure: use today’s phone app or Front Office for now.</div>' : "") + "</div>";
   }
-  return { fresh: fresh, ACTIONS: ACTIONS, chipRow: chipRow, actionBody: actionBody, profileLine: profileLine, inputs: inputs, ladderFrom: ladderFrom, eligible: eligible, deadlineFor: deadlineFor, install: install, rowOf: rowOf, fmtDate: fmtDate, TAG_NOTE: TAG_NOTE };
+
+  // ---- Extend (R17b, Keith 2026-11-29 "Yes"): the worker's options for him, reshaped by the Front Office mirror (shared/front_office_extend.pure.js:
+  // normalizeExtensionPreviewRows, then applyExtensionOptionReshape against his live contract, exactly as today's phone app does), a before/after
+  // review, then one write. Only the signed-in owner's own player. A player with no option rows gets no price: never one made up here.
+  function EXT() { return root.UPS_FRONT_OFFICE_EXT || null; }
+  function extOptions(p) {
+    var E = EXT(); if (!E || !p) return [];
+    return (E.applyExtensionOptionReshape(E.normalizeExtensionPreviewRows(p.extPreviews || []), rowOf(p)) || []).filter(Boolean);
+  }
+  function mine(S, p) { return !!(S.me && S.me.signedIn && p && S.me.fid === p.franchiseId); }
+  function extButton(S, p, open) {
+    if (!open) return "";
+    if (!mine(S, p)) return '<div class="ex">Only his owner, signed in, can extend him.</div>';
+    if (!extOptions(p).length) return '<div class="ex">No price for him yet, so he can’t be extended here. Front Office can price him.</div>';
+    return '<button class="btn pri blk" data-act="cxext" data-v="' + esc(p.id) + '">Extend…</button>';
+  }
+  // the salary by year an option writes, read from its own contract text (display only; the payload sends the text itself)
+  function yearsOf(info) {
+    var out = [], re = /Y(\d+)\s*-\s*([0-9]+(?:\.[0-9]+)?)K?/gi, m;
+    while ((m = re.exec(s(info)))) out.push({ y: int(m[1]), k: Number(m[2]) });
+    return out;
+  }
+  function kText(n) { return n == null || !isFinite(n) ? "—" : "$" + (Math.round(n * 10) / 10).toString().replace(/\.0$/, "") + "K"; }
+  function gtdOf(info) { var m = /GTD:\s*([0-9]+(?:\.[0-9]+)?)K?/i.exec(s(info)); return m ? Number(m[1]) : null; }
+  // ---- the LOADED 2-year extension (Keith 2026-11-29: "I should be able to Load the 2 yr extension"; canon §C4: Ext2 may be FL or BL, each
+  // extension year at least 20% of the extension total, counts toward the 5-loaded cap). The rules are the Front Office mirror's own
+  // (loadedExtensionConstraints / buildLoadedExtensionOption / validateLoadedExtensionYears) over the flat 2-year option's escalated AAV, and the
+  // cap is the phone app's loadedContractCount over the shared classifier, failing closed when the count can't be trusted.
+  // ONE deliberate difference from today's apps: their loaded contract text drops the "Ext:" history segment that the flat options carry (desktop
+  // and phone build it without one, and the worker only reads Ext: from the text it is sent), so the extending team is lost and the
+  // can't-extend-twice rule can't see it. Here the Ext: segment of the worker's own 2-year option for him is carried onto the loaded text. Keith's
+  // ruling on this is asked on #1546 before any loaded write.
+  function MYAC() { return root.UPS_M_FO_MYAC || null; }
+  function twoYearFlat(opts) { return opts.filter(function (o) { return o.yearsToAdd === 2 && o.loadedIndicator === "NONE"; })[0] || null; }
+  // Canon §C4 limits the roster that RESULTS from the extension to 5 loaded contracts. The player being extended is counted as what he becomes
+  // (loaded), never as what he is now, so replacing his own loaded contract with a loaded extension doesn't count him twice (Codex #1546 MAT-1).
+  // The others must all be classifiable; an unknown classification still refuses.
+  function resultingLoaded(M, rows, pid, inMfl) {
+    var others = rows.filter(function (r) { return String(r.id) !== String(pid); });
+    var c = M.loadedContractCount(others);
+    if (c.unavailable) return { ok: false, why: "Your loaded-contract count can’t be verified right now." };
+    if (c.count + 1 > M.LOADED_MAX) return { ok: false, why: "At the " + M.LOADED_MAX + "-loaded-contract cap" + (inMfl ? " on MFL" : "") + ": trade or cut a loaded player first." };
+    return { ok: true, count: c.count + 1, max: M.LOADED_MAX };
+  }
+  function loadedCap(S, p) {
+    var M = MYAC(), t = S.model.teams.filter(function (x) { return x.id === p.franchiseId; })[0];
+    if (!M || !t) return { ok: false, why: "Your loaded-contract count can’t be checked." };
+    return resultingLoaded(M, t.players.map(rowOf), p.id, false);
+  }
+  function loaded(S, p, y2) {
+    var E = EXT(), two = twoYearFlat(extOptions(p));
+    if (!E || !two || !(Number(two.futureAav) >= 1000)) return null;
+    var c = E.loadedExtensionConstraints(rowOf(p), two.futureAav);
+    var y = y2 == null ? c.futureAav : y2, o = E.buildLoadedExtensionOption(c, y);
+    var err = E.validateLoadedExtensionYears(o.yrs[1], o.yrs[2], c.minExtYear);
+    var ext = /(?:^|\|)\s*(Ext:\s*[^|]*)/i.exec(s(two.contractInfo));
+    if (ext) o.contractInfo += "|" + ext[1].trim();
+    return { c: c, y2: o.yrs[1], option: o, err: err };
+  }
+  // Keith 2026-11-29: "Prefer to have the person enter the number". The owner types 2027 in whole thousands ("23" or "23000"); anything else
+  // is no number at all (the sheet says so and offers nothing to send). Typing redraws only the part below the box (loadedOut), so the box
+  // keeps focus.
+  function parseK(v) {
+    var x = s(v).replace(/[$,\s]/g, "").replace(/k$/i, "");
+    if (!/^\d{1,7}$/.test(x)) return null;
+    var n = parseInt(x, 10);
+    return n < 1000 ? n * 1000 : n;
+  }
+  function baTable(S, p, pick, X) {
+    var season = S.model.season, diff = (Number(pick.salaryToSend) || 0) - (Number(p.salary) || 0);
+    var rows = [["Contract type", s(p.type) || "—", pick.contractStatus], ["Years left", String(p.years || 0), String(pick.contractLength)],
+      [season + " salary", F.money(p.salary), F.money(pick.salaryToSend)], ["Contract", s(p.special) || "—", pick.contractInfo]];
+    return '<div class="lbl">Before and after</div><div class="cxba" role="table" aria-label="Before and after">' +
+      '<div role="row" class="cxbh"><span role="columnheader"></span><span role="columnheader">Now</span><span role="columnheader">After</span></div>' +
+      rows.map(function (r) { return '<div role="row"><span role="rowheader">' + esc(r[0]) + '</span><span role="cell">' + esc(r[1]) + '</span><span role="cell"><b>' + esc(r[2]) + "</b></span></div>"; }).join("") + "</div>" +
+      '<div class="ex">' + (diff === 0 ? "No change to this season’s cap." : "This season’s cap changes by " + esc(F.money(diff)) + ".") + " This writes to MFL and can’t be undone from the app.</div>" +
+      '<button class="btn pri blk" data-act="cxextgo"' + (X.busy ? " disabled" : "") + ">" + (X.busy ? "Sending…" : "Extend " + esc(p.name)) + "</button>";
+  }
+  // everything under the typed box: 2028, the label, the floor, any problem, then the review and the button (only when the numbers are valid)
+  function loadedOut(S, p) {
+    var X = S.cx.ext, season = S.model.season, cap = loadedCap(S, p);
+    if (!cap.ok) return '<div class="ex cxerr">' + esc(cap.why) + "</div>";
+    if (X.y2 === null && X.y2txt != null) return '<div class="ex cxerr">Enter ' + (season + 1) + "’s salary in whole thousands, like 23.</div>";
+    var L = loaded(S, p, X.y2); if (!L) return "";
+    var out = '<div class="cxo"><span>' + (season + 2) + " (fills in)</span><span>" + esc(F.money(L.option.yrs[2])) + "</span></div>" +
+      '<div class="cxo"><span>Contract type</span><span>' + esc(L.option.contractStatus) + "</span></div>" +
+      (L.err ? '<div class="ex cxerr">' + esc(L.err) + "</div>" : "");
+    if (L.err) return out;
+    return out + baTable(S, p, { contractStatus: L.option.contractStatus, contractLength: L.option.contractLength, salaryToSend: L.option.salaryToSend, contractInfo: L.option.contractInfo }, X);
+  }
+  function extSheet(S) {
+    var X = S.cx && S.cx.ext, p = X && S.model && S.model.byId[X.pid];
+    var head = '<div class="layer"><div class="scrim" data-act="cxextno"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="Extend a contract" tabindex="-1"><div class="grab"></div>';
+    if (!p || !mine(S, p)) return head + '<div class="top"><h3>Extend</h3><button class="btn" data-act="cxextno">Close</button></div><div class="ex">Only his owner, signed in, can extend him.</div></div></div>';
+    var season = S.model.season, opts = extOptions(p), pick = X.opt != null && X.opt !== "L" ? opts[X.opt] : null;
+    var out = head + '<div class="top"><h3>Extend ' + esc(p.name) + '</h3><button class="btn" data-act="cxextno">Close</button></div>' +
+      '<div class="ex">Now: ' + esc(s(p.type) || "Contract") + " · " + (p.years || 0) + (p.years === 1 ? " year left" : " years left") + " · " + esc(F.money(p.salary)) + " this season</div>";
+    if (!opts.length) return out + '<div class="card"><b>No price for him yet.</b><div class="ex">Front Office can price him.</div></div></div></div>';
+    // Keith 2026-11-29: "make sure you check the loaded contract counts before allowing a loaded extension". The count shows on the choice
+    // itself, and the choice is off at the cap or when the count can't be trusted; app.js counts again from a fresh MFL read before sending.
+    var two = twoYearFlat(opts), cap = two ? loadedCap(S, p) : null;
+    out += '<div class="lbl">Choose</div><div class="cxopts" role="group" aria-label="Extension length">' + opts.map(function (o, i) {
+      var ys = yearsOf(o.contractInfo).map(function (x) { return (season + x.y - 1) + " " + kText(x.k); }).join(" · ");
+      return '<button class="cxopt" data-act="cxopt" data-v="' + i + '" aria-pressed="' + (X.opt === i) + '"><b>' + (o.yearsToAdd === 2 ? "2 more years" : "1 more year") + "</b> " + esc(o.contractStatus) +
+        "<span>" + esc(ys) + "</span><span>Total " + esc(F.money(o.tcv)) + (gtdOf(o.contractInfo) != null ? " · Guaranteed " + esc(kText(gtdOf(o.contractInfo))) : "") + "</span></button>";
+    }).join("") + (two ? '<button class="cxopt" data-act="cxopt" data-v="L" aria-pressed="' + (X.opt === "L") + '"' + (cap.ok ? "" : " disabled") + '><b>2 more years, loaded</b> Vet-Ext2-FL or -BL' +
+      "<span>You enter " + (season + 1) + "; " + (season + 2) + " fills in. Same total as 2 more years.</span>" +
+      "<span>" + (cap.ok ? "Loaded contracts after this: " + cap.count + " of " + cap.max + "." : esc(cap.why)) + "</span></button>" : "") + "</div>";
+    if (X.opt === "L") {
+      if (!cap || !cap.ok) return out + "</div></div>";
+      var L = loaded(S, p, X.y2 == null ? null : X.y2);
+      if (!L) return out + '<div class="card"><b>No 2-year price for him, so it can’t be loaded.</b></div></div></div>';
+      var shown = X.y2txt != null ? X.y2txt : String(L.c.futureAav / 1000);
+      return out + '<div class="lbl">Set the years</div><div class="card cxld">' +
+        '<div class="cxo"><span>' + season + " (stays)</span><span>" + esc(F.money(L.option.yrs[0])) + "</span></div>" +
+        '<label class="cxin" for="cxy2"><span><b>' + (season + 1) + '</b></span><span class="cxinw">$<input id="cxy2" type="text" inputmode="numeric" autocomplete="off" maxlength="7" value="' + esc(shown) + '" aria-describedby="cxldh">K</span></label>' +
+        '<div class="ex" id="cxldh">Whole thousands, from ' + esc(kText(L.c.minExtYear / 1000)) + " to " + esc(kText((L.c.extensionTotal - L.c.minExtYear) / 1000)) + " (each extension year at least 20% of " + esc(F.money(L.c.extensionTotal)) + ").</div>" +
+        '<div id="cxldout">' + loadedOut(S, p) + "</div></div></div></div>";
+    }
+    if (!pick) return out + "</div></div>";
+    return out + baTable(S, p, pick, X) + "</div></div>";
+  }
+  // the payload, built by the Front Office mirror (never here); dry_run 0, no commissioner override
+  function extPayload(S, cfg, p, option) {
+    var E = EXT(); if (!E || !option) return null;
+    var t = S.model.teams.filter(function (x) { return x.id === p.franchiseId; })[0];
+    return E.buildExtensionPayload({ leagueId: cfg.leagueId, year: cfg.season, option: option, rosterRow: rowOf(p), pid: p.id, playerName: p.rawName,
+      fid: p.franchiseId, franchiseName: t ? t.name : "", position: p.rawPos, dryRun: false, commishOverride: false });
+  }
+  // a team's loaded count from a fresh MFL roster read (app.js asks for one right before a loaded extension is sent)
+  function capFromRows(rows, pid) {
+    var M = MYAC(); if (!M) return { ok: false, why: "Your loaded-contract count can’t be checked." };
+    if (!pid || !rows.some(function (r) { return String(r.id) === String(pid); })) return { ok: false, why: "He isn’t on your roster on MFL right now." };
+    return resultingLoaded(M, rows, pid, true);
+  }
+  return { parseK: parseK, loadedOut: loadedOut, capFromRows: capFromRows, loaded: loaded, loadedCap: loadedCap, extOptions: extOptions, extSheet: extSheet, extPayload: extPayload, fresh: fresh, ACTIONS: ACTIONS, chipRow: chipRow, actionBody: actionBody, profileLine: profileLine, inputs: inputs, ladderFrom: ladderFrom, eligible: eligible, deadlineFor: deadlineFor, install: install, rowOf: rowOf, fmtDate: fmtDate, TAG_NOTE: TAG_NOTE };
 });

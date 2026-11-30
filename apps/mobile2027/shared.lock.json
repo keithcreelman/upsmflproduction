@@ -6,7 +6,8 @@
     "taxi_rule.js": "17a5364feffd0280b154da9acadbc1b32cacdada456dbafa2022625a44a504a0",
     "standings_race.js": "3e54992c97e394c981ffdb172fac1e9a5d6b066e49453e555b8d5b474334963a",
     "standings_clinch.js": "df9789bb900f4c900f79a5746308e00c2680b6ae4af4dcf6c54a3e54bfe4de4b",
-    "odds_display.js": "67c75d683dda8efc6b603a4e205b9cb61d1e28a44ed06d86a3b95ab85b76bd93"
+    "odds_display.js": "67c75d683dda8efc6b603a4e205b9cb61d1e28a44ed06d86a3b95ab85b76bd93",
+    "loaded_contract_classification.js": "d95e96ec462f0a4b074a34163a7428be395059d8ddc21ab2e66a54b347449123"
   },
   "derived": {
     "injury_status.js": {
@@ -28,6 +29,14 @@
     "front_office_actions.js": {
       "source": "369d828ab95ab8f3434daa1c7403b614ed01e712a15a9bc33c6136a8a460240a",
       "output": "64af0efcbf7113755346fab4c206e16454f05bb466d0b8b289c398a832c70655"
+    },
+    "front_office_extend_submit.js": {
+      "source": "ee956e59cdf42b65b4e5e9a8a6f3ce45eb3b75e635f0567c33b08ddb1f7e6e9c",
+      "output": "7bf33cfc9e5ea7b24d02c6d307b477ef17ecd3c0cd7a6985f0a61f1a6af82aad"
+    },
+    "front_office_myac_submit.js": {
+      "source": "6eb9439dda385a079f8df6c69ffb23acef01b3f9e45e57f608f449d8503b7b07",
+      "output": "3204440de1b3b23e2d8990e4a6e93d0b0c9f238795228eccdf39660679450e35"
     }
   }
 }

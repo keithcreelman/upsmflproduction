@@ -1053,3 +1053,19 @@ a.rsh:after{content:" ↗";color:var(--mu);font-weight:400}
 .cxp{margin-bottom:10px}
 .cxo{display:flex;justify-content:space-between;gap:10px;min-height:32px;align-items:center;font-size:15px}
 .cxo span:last-child{color:var(--mu);font-size:13px;text-align:right}
+/* Contracts R17b: Extend sheet */
+.cxopts{display:grid;gap:8px;margin-bottom:10px}
+.cxopt{display:grid;gap:2px;min-height:56px;padding:10px 12px;border-radius:12px;border:1.5px solid var(--bs);background:transparent;color:var(--tx);text-align:left;font:inherit;font-size:14px}
+.cxopt[aria-pressed="true"]{border-color:var(--ac);box-shadow:inset 0 0 0 1px var(--ac)}
+.cxopt span{color:var(--mu);font-size:13px;overflow-wrap:anywhere}
+.cxba{display:grid;gap:0;margin-bottom:8px;border-top:1px solid var(--bd)}
+.cxba>div{display:grid;grid-template-columns:minmax(72px,0.8fr) minmax(0,1fr) minmax(0,1fr);gap:8px;padding:8px 0;border-bottom:1px solid var(--bd);font-size:13px}
+.cxba span{min-width:0;overflow-wrap:anywhere}
+.cxbh{color:var(--mu);font-weight:700}
+
+
+.cxerr{color:var(--cr);font-weight:700}
+.cxin{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;font-size:15px}
+.cxinw{display:inline-flex;align-items:center;gap:4px;font-weight:700}
+.cxinw input{width:5.5em;min-height:44px;padding:0 10px;border-radius:10px;border:1.5px solid var(--bs);background:var(--sf);color:var(--tx);font:inherit;font-size:16px;text-align:right}
+.cxopt:disabled{opacity:.6}

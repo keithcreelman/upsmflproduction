@@ -74,7 +74,8 @@
   // change nothing on MFL; the test worker ledgers every POST, so each carries its own key too.
   var WRITES = ["/api/submit-lineup", "/roster-workbench/action", "/api/trades/proposals", "/api/trades/proposals/action", "/api/trades/compliance-preview",
     "/api/trades/3way", "/api/trades/3way/cancel", "/api/trades/3way/recheck", "/api/trades/3way/respond",
-    "/api/waivers/bbid-plan", "/api/waivers/fcfs"];   // Market R14 (Keith 2026-11-28): the classic app's blind-bid group and first-come add   // respond: a partner's answer (test worker only)   // Trades v2 (Keith 2026-11-26): the classic app's 3-team routes
+    "/api/waivers/bbid-plan", "/api/waivers/fcfs",
+    "/commish-contract-update"];   // Contracts R17b (Keith 2026-11-29): an extension, through the classic app's route with the owner's own sign-in   // Market R14 (Keith 2026-11-28): the classic app's blind-bid group and first-come add   // respond: a partner's answer (test worker only)   // Trades v2 (Keith 2026-11-26): the classic app's 3-team routes
   function post(cfg, route, bodyObj, key, params) {
     var t = token();
     if (WRITES.indexOf(route) < 0 || !t) return Promise.reject(new Error(!t ? "Not signed in" : "Unknown write"));
@@ -238,7 +239,47 @@
   }
 
   root.UPS2027 = root.UPS2027 || {};
-  root.UPS2027.submit = { token: token, signOut: signOut, whoami: whoami, lineup: lineup, rosterMove: rosterMove, mflStarters: mflStarters,
+  // ---- Contracts R17b (Keith 2026-11-29 "Yes": Extend first): one extension through the classic app's route (/commish-contract-update), with the
+  // owner's own sign-in. The payload is built by the Front Office mirror (shared/front_office_extend.pure.js buildExtensionPayload), never here.
+  // The worker validates, sends MFL's import and verifies it itself (status import_ok_*); the app then reads the player's contract back from MFL
+  // and calls it confirmed only when MFL holds exactly the contract that was sent. dry_run is never set: the worker's dry run is not side-effect free.
+  function contractOnMfl(cfg, fid, pid) {
+    var p = { TYPE: "rosters", YEAR: cfg.season, FRANCHISE: fid, JSON: 1 }; p._ = Date.now();
+    return getJson(address(cfg, "/api/mfl-export", p)).then(function (r) {
+      if (!r.ok || !r.body || !r.body.rosters) throw new Error("MFL’s roster couldn’t be read back");
+      var hit = null;
+      arr(r.body.rosters.franchise).forEach(function (f) { if (pad4(f.id) === fid) arr(f.player).forEach(function (x) { if (String(x.id) === String(pid)) hit = x; }); });
+      return hit ? { salary: Number(hit.salary), contractYear: Number(hit.contractYear), contractStatus: String(hit.contractStatus || ""), contractInfo: String(hit.contractInfo || "") } : null;
+    });
+  }
+  // the team's contracts on MFL right now (past the worker's short cache): the loaded-contract count before a loaded extension is sent
+  function teamContracts(cfg, fid) {
+    var p = { TYPE: "rosters", YEAR: cfg.season, FRANCHISE: fid, JSON: 1 }; p._ = Date.now();
+    return getJson(address(cfg, "/api/mfl-export", p)).then(function (r) {
+      if (!r.ok || !r.body || !r.body.rosters) throw new Error("MFL’s roster couldn’t be read");
+      var rows = [];
+      arr(r.body.rosters.franchise).forEach(function (f) { if (pad4(f.id) === fid) arr(f.player).forEach(function (x) { rows.push({ id: String(x.id), status: String(x.status || ""), contractStatus: String(x.contractStatus || ""), contractInfo: String(x.contractInfo || "") }); }); });
+      if (!rows.length) throw new Error("MFL’s roster has no players for this team");
+      return rows;
+    });
+  }
+  function extend(cfg, fid, payload) {
+    if (!token()) return Promise.resolve({ state: "refused", reason: "Not signed in" });
+    if (!payload || Number(payload.dry_run) !== 0 || pad4(payload.franchise_id) !== fid) return Promise.resolve({ state: "refused", reason: "Not this team’s extension" });
+    var key = newKey();
+    return post(cfg, "/commish-contract-update", payload, key, { YEAR: cfg.season }).then(function (r) {
+      var b = r.body || {}, st = String(b.status || ""), d = b.details || {};
+      var why = String(d.reason || d.message || b.error || b.message || st || ("HTTP " + r.status));
+      if (!r.ok || !/^(import_ok|import_no_change|verify_unavailable)/.test(st)) return { state: "refused", reason: why, key: key, status: st };
+      return contractOnMfl(cfg, fid, payload.player_id).then(function (c) {
+        if (!c) return { state: "unconfirmed", text: "MFL’s roster doesn’t list him on this team.", key: key, status: st };
+        var same = c.contractStatus === String(payload.contract_status) && c.contractYear === Number(payload.contract_year) && c.salary === Number(payload.salary) &&
+          c.contractInfo.replace(/\s+/g, "") === String(payload.contract_info).replace(/\s+/g, "");
+        return same ? { state: "confirmed", text: "Confirmed on MFL.", key: key, status: st, mfl: c } : { state: "different", text: "MFL holds a different contract. MFL’s is shown.", key: key, status: st, mfl: c };
+      }, function (e) { return { state: "unconfirmed", text: "The worker reports it sent; reading it back failed (" + (e && e.message || e) + ").", key: key, status: st }; });
+    }, function (e) { return { state: "unconfirmed", text: "The worker didn’t answer (" + (e && e.message || e) + "). Check MFL before trying again.", key: key }; });
+  }
+  root.UPS2027.submit = { token: token, signOut: signOut, whoami: whoami, lineup: lineup, rosterMove: rosterMove, extend: extend, contractOnMfl: contractOnMfl, teamContracts: teamContracts, mflStarters: mflStarters,
     trades: { offers: tradeOffers, assets: tradeAssets, lock: tradeLock, rosterIds: rosterIds, check: tradeCheck, action: tradeAction, create: tradeCreate,
       threeList: threeList, threeCreate: threeCreate, threeCancel: threeCancel, threeRecheck: threeRecheck, threeRespond: threeRespond, threeDetail: threeDetail, counter: tradeCounter, weekProj: weekProj, seasonScores: seasonScores, liveScoring: liveScoring, detailed: detailed, nflSchedule: nflSchedule, standings: standings },
     waivers: { state: waiverState, availability: waiverAvail, pending: waiverPending, hotCold: hotCold, freeAgents: freeAgents, bid: bidGroup, add: addNow } };
