@@ -156,6 +156,9 @@ Status words: **In force** (built or to be built as stated), **Proposed** (a num
 - **Projection (R7 + R8, in force).** The card shows only "Week N Proj. X.X". Pre-kickoff validation, freeze at kickoff and timestamps are kept internally; the provider is in Help. *Supersedes:* the visible "captured before kickoff / frozen at kickoff" copy and the Breakdown's duplicate projection.
 - **Recent/Earlier** stays out (R7, follow-up).
 
+## Market and Players
+- **Position chips wrap (D5, Keith 2026-11-30 "wrap", in force).** On Market › Find and the 🔍 Players screen, all ten position chips (All, QB, RB, WR, TE, K, P, DL, LB, DB) are always in view: they wrap to a second row on a phone instead of scrolling sideways. Measured on the test build: with the scroll, 4 chips were off screen at 375 px and 5 at 320 px (every defensive position); wrapping costs one row (50 px). *Supersedes:* the 11-18 Market find layout A detail "position chips that scroll sideways" (search first is unchanged).
+
 ## Data defects (tracked on #1503, owner: Infrastructure session)
 - Blank PFR box rows (D1): 812 rows across 2024–2026, plus 153 ext rows. Writer fix is draft #1518; cleanup is prepared, not requested.
 - Red-zone load record (D2): verified for 2026 W1–10; the durable load record is a design on #1500.

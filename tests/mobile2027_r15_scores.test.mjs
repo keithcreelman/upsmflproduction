@@ -1103,4 +1103,13 @@ test("D3: Draft picks is a section of the cap card; All teams is a link in its h
   await a.click({ "data-act": "capall" }); t.match(a.html(), /aria-label="All teams"/, "the link opens All teams");
 });
 
+test("D5: the position chips wrap (no sideways scroll) on Market and Players", () => {
+  const css = fs.readFileSync(path.join(SRC, "styles.css"), "utf8");
+  const rule = css.match(/\.mkchips\{[^}]*\}/g) || [];
+  t.equal(rule.length, 1, "one .mkchips rule");
+  t.match(rule[0], /flex-wrap:wrap/); t.doesNotMatch(rule[0], /overflow-x:auto/, "no sideways scroll");
+  t.doesNotMatch(css, /\.mkchips[^{,]*\{[^}]*(nowrap|overflow-x:\s*auto)/, "nothing later turns the scroll back on");
+  for (const f of ["market.js", "finder.js"]) t.match(fs.readFileSync(path.join(SRC, "lib", f), "utf8"), /<div class="mkchips" role="group" aria-label="Position">/, f + " uses the shared chips");
+});
+
 await run("mobile2027_r15_scores");

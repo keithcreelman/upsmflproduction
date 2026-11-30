@@ -556,7 +556,7 @@ button.btnrow{cursor:pointer}
 .mkpad input[type="search"]{width:100%;box-sizing:border-box;min-height:44px;font-size:16px;padding:0 12px;border:1px solid var(--bd);border-radius:10px;background:var(--sf);color:var(--tx)}
 .mkstrip-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:8px 0 2px;white-space:nowrap}
 .mkstrip{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px;scroll-snap-type:x proximity;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-.mkstrip::-webkit-scrollbar,.mkchips::-webkit-scrollbar{display:none}
+.mkstrip::-webkit-scrollbar{display:none}
 .mkcard{flex:0 0 200px;scroll-snap-align:start;border:1px solid var(--bd);border-radius:12px;background:var(--sf);padding:8px 10px;display:flex;align-items:center;gap:8px;min-width:0}
 .mkcard .in{flex:1;min-width:0}
 .mkct{display:flex;align-items:center;gap:6px;min-width:0}
@@ -564,7 +564,8 @@ button.btnrow{cursor:pointer}
 .mkcard .mkname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .mkrow2{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:4px}
 .mkup{color:var(--ok);font-weight:700;font-size:12px}
-.mkchips{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px;scrollbar-width:none}
+/* D5 (Keith 2026-11-30 "wrap"): every position chip in view, two rows on a phone; supersedes the 11-18 sideways scroll */
+.mkchips{display:flex;flex-wrap:wrap;gap:6px;padding:4px 0 8px}
 .chipb{flex:0 0 auto;min-height:36px;min-width:44px;padding:0 12px;border-radius:999px;border:1px solid var(--bd);background:transparent;color:var(--tx);font-size:13px}
 .chipb[aria-pressed="true"]{background:var(--ac);border-color:var(--ac);color:var(--on);font-weight:700}
 .mkseg{margin:0 0 8px}

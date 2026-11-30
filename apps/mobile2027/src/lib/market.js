@@ -1,6 +1,6 @@
 /* UPS 2027 Market (R14). TEST TARGET ONLY. Keith 2026-11-28: build the Market brief (PR #1537 comment 7239584569) plus the Trending strip
    (comment 7239673706): "As long as they're free agents for the strip then that's good or based on the filters".
-   The design is Keith's 11-18 Market rulings: find layout A (search first, position chips that scroll sideways); one action per player chosen by
+   The design is Keith's 11-18 Market rulings: find layout A (search first, then the position chips; since D5, Keith 2026-11-30 "wrap", they wrap to a second row instead of scrolling sideways); one action per player chosen by
    MFL's window (Bid / Add now / a locked badge); conditional bids in groups, shown first; one dropdown chooses an existing group (an alternative,
    only one meant to win) or a new group (a separate pickup); arrows, amount, drop and withdraw on every bid of the chosen group, held ones too;
    one Submit sends only that group, after a fresh read of what MFL holds; the result is read back. No cart, no finalize.
