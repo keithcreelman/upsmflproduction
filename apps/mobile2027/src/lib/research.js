@@ -133,7 +133,7 @@
     return '<div class="card bandc rnhot"><h2 class="band"><span class="in">Hot right now</span></h2>' +
       (news.length ? '<div class="lps">Most news</div>' + news.map(row).join("") : "") +
       (moves.length ? '<div class="lps">Most added or dropped on MFL</div>' + moves.map(row).join("") : "") +
-      '<div class="ex">Most news: ' + HOT_NEWS + "+ updates. Added or dropped: " + HOT_PCT + "%+ of MFL’s leagues this week (MFL-wide, mostly leagues without defenders).</div></div>";
+      '<div class="ex">Most news: ' + HOT_NEWS + "+ updates. Added or dropped: " + HOT_PCT + "%+ of MFL leagues this week.</div></div>";
   }
   function newsBody(S, M) {
     var X = S.rs, src = X.nsrc || "all", es = rec(S, "news", X.nteam || "all"), so = rec(S, "rep", "social"), tm = rec(S, "rep", "teams");
@@ -254,7 +254,7 @@
     all.sort(function (a, b) { return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; });
     out += all.length ? '<div class="rnlist">' + all.slice(0, 15).map(function (e) { return '<div class="rnxi">' + line(e, false) + "</div>"; }).join("") + "</div>" :
       '<div class="ex">' + (waiting && team ? "Loading news…" : "No recent news on him.") + "</div>";
-    if (mflUrl) out += '<a class="btn blk rsmfl" href="' + esc(mflUrl) + '" target="_blank" rel="noopener noreferrer">More news on MFL ↗</a><div class="ex">MFL carries RotoWire’s updates, which aren’t ours to show here.</div>';
+    if (mflUrl) out += '<a class="btn blk rsmfl" href="' + esc(mflUrl) + '" target="_blank" rel="noopener noreferrer">More news on MFL ↗</a>';
     return out;
   }
 

@@ -37,6 +37,10 @@
     "front_office_myac_submit.js": {
       "source": "6eb9439dda385a079f8df6c69ffb23acef01b3f9e45e57f608f449d8503b7b07",
       "output": "3204440de1b3b23e2d8990e4a6e93d0b0c9f238795228eccdf39660679450e35"
+    },
+    "front_office_mym_submit.js": {
+      "source": "214c6594edc85201a89f0c9f472435f594e9b91c849ed9a049e94aa7d2276e3c",
+      "output": "98a2d98c0805a9dbe07c7d30e8581420d2f3e9524311e7934d2538fdd8364954"
     }
   }
 }

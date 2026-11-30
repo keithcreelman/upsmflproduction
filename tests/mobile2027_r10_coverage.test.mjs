@@ -191,7 +191,7 @@ test("7: recent points run through the shared cutoff W*, each week labeled; zero
   TV.seasonCutoff = () => ({ state: "ok", week: 9 });
   let tx;
   try { tx = text(V.rosterBody(Object.assign({}, S, { open: { bw11: true, bwtx11: true } }))); } finally { TV.seasonCutoff = realCut; }
-  t.match(tx, /Not counted in coverage\. Recent: the last three settled weeks, as on Performance \(through W9\)\. — = no MFL score entry\./);
+  t.match(tx, /Not counted in coverage\. Recent: last 3 weeks, through W9\. — = no score\./);
   t.match(tx, /Taxi Low [^▲]*Recent: W7 0\.0 · W8 — · W9 3\.0/);
   t.match(tx, /Taxi Neg [^▲]*Recent: W7 −1\.5 · W8 Unreadable/);
   t.doesNotMatch(tx, /W10/);

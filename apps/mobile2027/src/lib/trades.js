@@ -442,7 +442,7 @@
     var m = b.message || b.error || b.reason || "";
     if (typeof m !== "string") m = "";
     if (!m && r && r.status === 401) m = "Sign in again from MFL.";
-    return m || fallback || ("HTTP " + ((r && r.status) || "?"));
+    return (/^[A-Za-z0-9_]+$/.test(m) && /_|^[A-Z]+$/.test(m) ? "" : m) || fallback || "Couldn’t connect. Try again.";
   }
   // The accept review (action preview), as the classic app reads it (interpretPreview): cap ok, or an overage every affected team acknowledged; and the
   // loaded-contract limit executable.

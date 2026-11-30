@@ -26,7 +26,7 @@ const GHOST = ["99999001", "99999002", "99999003", "99999004"];
 test("the coherent recorded team: none unresolved, every named starter placed, no data note", () => {
   const m = fresh(), tm = team(m), lu = R.lineupFor(state(m), tm, 11), coh = R.lineupCoherence(state(m), tm);
   t.ok(baseIds().length >= 15); t.ok(coh.ok); t.equal(coh.unresolved, 0); t.equal(lu.unresolved.length, 0); t.equal(lu.filled + lu.extra.length, baseIds().length);
-  const tx = text(V.app(state(m))); t.doesNotMatch(tx, /Not in this roster read|couldn’t be matched|Can’t check/);
+  const tx = text(V.app(state(m))); t.doesNotMatch(tx, /Not in this roster read|couldn’t be matched|Not on this roster|aren?’t on this roster|isn’t on this roster|Can’t check/);
 });
 
 test("one unresolved starter: listed apart; never 'fits no lineup slot'; no placeholder name; no banner; the rest is still checked", () => {
@@ -37,7 +37,8 @@ test("one unresolved starter: listed apart; never 'fits no lineup slot'; no plac
   t.deepEqual(lu.unresolved, [GHOST[0]]); t.equal(lu.extra.length, 0, "an unresolved starter is not an extra"); t.equal(lu.count, N); t.equal(lu.filled, N - 1);
   const a = R.attention(s, lu, 11); t.equal(a.unresolved.length, 1); t.equal(a.extras.length, 0); t.equal(a.empties.length, 0, "no slot is named empty: the unresolved starter may fill it"); t.equal(a.emptyCount, Math.max(0, emptyGrid - 1));
   const tx = text(V.app(s));
-  t.match(tx, /Not in this roster read/); t.match(tx, /Player ID 99999001/); t.match(tx, /Can’t check/); t.match(tx, /1 starter couldn’t be matched to this roster read/);
+  t.match(tx, /Not on this roster MFL lists him as a starter/); t.match(tx, /Can’t check/); t.match(tx, /1 starter isn’t on this roster, so he isn’t checked\./);
+  t.doesNotMatch(tx, /Player ID 99999001/, "Keith 2026-11-29: no system wording on screen; the raw player id is no longer shown");
   t.doesNotMatch(tx, /Starter fits no lineup slot/); t.doesNotMatch(tx, /Player 99999001/); t.doesNotMatch(tx, /Roster and lineup data don’t match/);
   t.match(tx, /1 can’t be checked/, "the summary does not claim an all-clear");
 });
@@ -46,11 +47,11 @@ test("two unresolved starters: both listed apart, neither judged; the banner app
   const ids = baseIds(); ids[3] = GHOST[0]; ids[9] = GHOST[1];
   const m = withIds(ids), tm = team(m), s = state(m), lu = R.lineupFor(s, tm, 11);
   t.ok(R.lineupCoherence(s, tm).ok, "2 of 18 is under a quarter"); t.deepEqual(lu.unresolved, [GHOST[0], GHOST[1]]); t.equal(lu.extra.length, 0);
-  const tx = text(V.app(s)); t.match(tx, /2 starters couldn’t be matched to this roster read/); t.doesNotMatch(tx, /Starter fits no lineup slot/);
+  const tx = text(V.app(s)); t.match(tx, /2 starters aren’t on this roster, so they aren’t checked\./); t.doesNotMatch(tx, /Starter fits no lineup slot/);
   // the same two among eight starters is a quarter: the threshold withholds the screen, and the rows are not judged either way
   const small = baseIds().slice(0, 6).concat([GHOST[0], GHOST[1]]), m2 = withIds(small), s2 = state(m2);
   t.equal(R.lineupCoherence(s2, team(m2)).ok, false); const tx2 = text(V.app(s2));
-  t.match(tx2, /Roster and lineup data don’t match/); t.doesNotMatch(tx2, /Starter fits no lineup slot|Not in this roster read|Can’t check/);
+  t.match(tx2, /Roster and lineup data don’t match/); t.doesNotMatch(tx2, /Starter fits no lineup slot|Not on this roster|Can’t check/);
 });
 
 test("the threshold chooses the message only: the unresolved starter is never a lineup error under it, and a genuine misfit still warns", () => {
@@ -67,14 +68,14 @@ test("widespread mismatch: the whole screen is the data-unavailable card; no row
   const ids = baseIds(); ids[1] = GHOST[0]; ids[2] = GHOST[1]; ids[3] = GHOST[2];
   const m = withIds(ids), s = state(m); t.equal(R.lineupCoherence(s, team(m)).ok, false);
   [["roster", "lineup"], ["roster", "byes"], ["contracts", "lineup"], ["performance", "lineup"]].forEach(([sub, view]) => {
-    const tx = text(V.app(state(m, { sub, view }))); t.match(tx, /Roster and lineup data don’t match/); t.doesNotMatch(tx, /Starter fits no lineup slot|Not in this roster read|Can’t check|Empty/);
+    const tx = text(V.app(state(m, { sub, view }))); t.match(tx, /Roster and lineup data don’t match/); t.doesNotMatch(tx, /Starter fits no lineup slot|Not on this roster|Can’t check|Empty/);
   });
 });
 
 test("a failed lineup read is an error state, never an empty lineup: no empty-slot claim, the roster still shows", () => {
   const m = fresh(), tm = team(m); tm.lineup = { state: "unavailable" };
   const s = state(m), tx = text(V.app(s));
-  t.match(tx, /Lineup not available/); t.match(tx, /This is not an empty lineup/); t.doesNotMatch(tx, /Empty|fits no lineup slot|starters ·/);
+  t.match(tx, /Lineup not available/); t.match(tx, /Couldn’t load this team’s lineup from MFL, so everyone shows under Bench\. The lineup isn’t empty\./); t.doesNotMatch(tx, /Empty|fits no lineup slot|starters ·/);
   t.ok(R.lineupCoherence(s, tm).ok && !R.lineupCoherence(s, tm).checked, "no lineup, so no coherence judgment");
   t.match(tx, /Bench/, "the roster itself still draws");
   const noRead = M.build(FX.roster_workbench, FX.league, null, 11, 2026); t.equal(team(noRead).lineup.state, "unavailable", "a failed weekly read builds an unavailable lineup, not an empty one");
@@ -84,7 +85,7 @@ test("a valid empty lineup (read succeeded, team entry present, zero starters) i
   const m = withIds([]), tm = team(m), s = state(m), lu = R.lineupFor(s, tm, 11), a = R.attention(s, lu, 11);
   t.ok(R.lineupCoherence(s, tm).ok); t.equal(lu.count, 0); t.equal(lu.unresolved.length, 0); t.equal(a.empties.length, 18); t.equal(a.n, 18);
   // F1 (Keith 2026-11-26): lineups reset every week, so a week with no submission is one line, not 18 empty slots and an "18 need attention" card
-  const tx = text(V.app(s)); t.match(tx, /Starting lineup · No lineup set/); t.doesNotMatch(tx, /QB1 · Empty|need attention|0\/18/); t.doesNotMatch(tx, /Not in this roster read/);
+  const tx = text(V.app(s)); t.match(tx, /Starting lineup · No lineup set/); t.doesNotMatch(tx, /QB1 · Empty|need attention|0\/18/); t.doesNotMatch(tx, /Not in this roster read|Not on this roster/);
   t.match(text(V.app(state(m, { view: "byes" }))), /Starting lineup · No lineup set/);
   // a team that is absent from a successful lineup read is unknown, not empty
   const wr = JSON.parse(JSON.stringify(FX.weekly_results)); const mm = M.build(FX.roster_workbench, FX.league, wr, 11, 2026);

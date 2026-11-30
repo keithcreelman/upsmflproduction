@@ -106,8 +106,9 @@ test("INT rate: a QB below the minimum keeps his interception count and INT rate
   const own = pool([E(2, 1, 140, 10), E(4, 4, 300, 10)]), few = pool([E(2, 1, 140), E(4, 4, 300)]);
   t.equal(rank(own, 2).text, "—", "own club games: 140 < 150"); t.equal(rank(few, 2, "int_rate", 10).text, "—", "fewest games 10: 140 < 150");
   t.ok(/he has 140\.$/.test(rank(own, 2).why) && /he has 140\.$/.test(rank(few, 2, "int_rate", 10).why), "Rank details give his attempts");
-  t.match(SR.helpText(), /For INT rate, once the position figures give every quarterback's own club games, the minimum becomes 15 × the games his NFL club played while he was on it/);
-  t.match(SR.helpText(), /15 pass attempts × 9 games = 135/, "the bar in force today is still documented");
+  // Keith 2026-11-29: no system wording on screen; Help now states the minimum in one line, without the own-club-games mechanics
+  t.doesNotMatch(SR.helpText(), /once the position figures give every quarterback's own club games/);
+  t.match(SR.helpText(), /Rates need a minimum per team game \(for example 15 pass attempts a game\)\./, "the minimum is still documented");
 });
 
 // ---------------- 5. Position chips: All + this team's positions ----------------

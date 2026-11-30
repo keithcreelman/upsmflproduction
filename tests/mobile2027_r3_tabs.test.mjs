@@ -222,7 +222,7 @@ test("P7 (R6): labeled numbers with no arrows and no comparison block on the mai
   const w = activeIds().find((id) => FX4.scores["3"].some((x) => x.id === id)), sc = clone(FX4.scores); sc["3"] = (sc["3"] || []).map((x) => (x.id === w ? { id: x.id, score: "N/A" } : x));
   t.ok(FX4.scores["3"].some((x) => x.id === w), "he has a Week 3 score in the fixture");
   const wh = await perf({ scores: sc }), card = wh.split('data-act="card" data-pid="' + w + '"')[1].split('<div class="rw pfc">')[0];
-  t.match(text(card), /Tot\. Pts\. — —/); t.match(card, /aria-label="Tot\. Pts\. rank not available">—<\/em>/); t.match(text(card), /1 score could not be read, so his season figures are not shown\./);
+  t.match(text(card), /Tot\. Pts\. — —/); t.match(card, /aria-label="Tot\. Pts\. rank not available">—<\/em>/); t.match(text(card), /1 score didn’t load, so his season figures aren’t shown\./);
 });
 
 test("P8 (R6): with team history absent (W1 not live) scores, season figures and scored games still show; no BYE without club identity; only the PPG rank is withheld, said once at the top", async () => {

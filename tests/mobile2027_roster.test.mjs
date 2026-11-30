@@ -182,23 +182,21 @@ test("MFL's 'expected return' text is never kept or drawn (ruling 2026-11-20: Un
 test("a past week shows only that week's facts; every current fact is left out or labeled as of now", async () => {
   const intel = await intelFor();
   const S = state(intel, { wk: 10 }), html = V.rosterBody(S), tx = text(html);
-  t.match(tx, /Week 10 · played · Lineup and scores are from that week/);
-  t.match(tx, /NFL opponents and bye weeks are Unavailable for a past week: no read says which NFL team a player was with then/);
-  t.match(tx, /Injury status, rosters and contracts are as of now, so none of them is drawn here/);
+  t.match(tx, /Week 10 · played · That week’s lineup and scores\. Opponents, byes and injuries aren’t shown for past weeks\./);
   t.match(tx, /Go to Week 11 \(current\)/);
-  t.match(html, /class="wsel past"/); t.match(tx, /Played · as MFL recorded it/);
+  t.match(html, /class="wsel past"/); t.match(tx, /Week 10 past ▾ Played Lineup/); t.doesNotMatch(tx, /as MFL recorded it/);
   t.match(tx, /Recorded starters · Week 10 · \d+ of 18/);
   t.match(html, /<b[^>]*>[\d.]+<\/b><span class="mu sm">Wk 10<\/span>/, "each starter shows that week's points, labeled with the week");
   // current facts are absent: injury chips, cap notes, the bench, injured reserve and taxi blocks
   t.doesNotMatch(html, /▲ Questionable|■ OUT|■ IR|class="chip (wn|cr)">[^<]*(Questionable|Doubtful|OUT)/);
   t.doesNotMatch(tx, /cap hit 50%|taxi, \$0|call-ups|Return: Unavailable|Bench · |Injured reserve ·|Taxi squad ·|Needs you/);
-  t.match(tx, /Bench, injured reserve and taxi are not shown for past weeks/);
+  t.match(tx, /Bench, IR and taxi aren’t shown for past weeks\./);
   // Byes is not week-by-week (R2b P1/P2): it draws TODAY's data under "As of now · Week 11", never under the chosen past week
   ["byes"].forEach((view) => {
     const h = V.rosterBody(state(intel, { wk: 10, view })), tx2 = text(h);
-    t.match(tx2, /As of now · Week 11 · This view always shows today’s roster, injuries and lineup\./);
+    t.match(tx2, /As of now · Week 11 · Today’s roster, injuries and lineup\./);
     t.doesNotMatch(tx2, /Week 10/, view + ": nothing is labeled Week 10"); t.doesNotMatch(h, /class="wsel past"/, view + ": no past-week bar");
-    t.doesNotMatch(tx2, /Played · as MFL recorded it|Lineup and scores are from that week/);
+    t.doesNotMatch(tx2, /Week \d+ · played|That week’s lineup and scores/);
   });
   t.match(text(V.rosterBody(state(intel, { wk: 10, view: "byes" }))), /Starting lineup · 18\/18/, "today's starters carry today's week");
   // a starter who is no longer on a UPS roster is shown by id with no current facts, never with today's team
@@ -210,11 +208,11 @@ test("a past week shows only that week's facts; every current fact is left out o
 test("a past week that could not be read says so and offers a retry; nothing is guessed in its place", async () => {
   const intel = await intelFor();
   const bad = V.rosterBody(state({ ...intel, wk: { ...intel.wk, 10: { state: "error", error: "HTTP 502" } } }, { wk: 10 }));
-  t.match(text(bad), /That week’s lineup could not be read \(HTTP 502\)\. Nothing is guessed in its place/); t.match(bad, /data-act="pickweek" data-v="10"/);
+  t.match(text(bad), /Couldn’t load that week’s lineup\./); t.doesNotMatch(text(bad), /HTTP 502/); t.match(bad, /data-act="pickweek" data-v="10"/);
   t.doesNotMatch(bad, /class="tag sl"/);
   const wait = V.rosterBody(state({ ...intel, wk: { 11: intel.wk[11] } }, { wk: 10 })); t.match(wait, /aria-busy="true"/); t.match(text(wait), /Loading Week 10/);
   const missing = clone(FX2.weekly_results_w10); missing.weeklyResults.matchup = missing.weeklyResults.matchup.filter((m) => !m.franchise.some((f) => f.id === TEAM));
-  t.match(text(V.rosterBody(state({ ...intel, wk: { ...intel.wk, 10: { state: "ok", data: missing, at: Date.now() } } }, { wk: 10 }))), /MFL has no lineup recorded for this team in that week/);
+  t.match(text(V.rosterBody(state({ ...intel, wk: { ...intel.wk, 10: { state: "ok", data: missing, at: Date.now() } } }, { wk: 10 }))), /No lineup on MFL for this team that week/);
 });
 
 test("'Needs you' on the Bench card: a player still on the active roster with an MFL roster designation; the sections are open with the full list", async () => {
@@ -374,7 +372,7 @@ test("MAT-2 (Codex, 4951dfce): a past week lists the recorded starters in the re
   t.match(text(h17), /Recorded starters · Week 10 · 17 of 18/); t.equal(rows(h17), 17); t.doesNotMatch(h17, /Empty/);
   t.match(text(h19), /Recorded starters · Week 10 · 19 of 18/); t.equal(rows(h19), 19); t.doesNotMatch(h19, /Empty/);
   // the note says what is not shown; no recorded starters reads as no starters recorded
-  t.match(text(base), /Listed in the order MFL recorded them\. Slots and positions are not shown for a past week/);
+  t.match(text(base), /Past weeks show starters only, not slots\./);
   // the current week is unchanged: slots, empty slots and the filled count are still built from today's positions
   const curBase = V.rosterBody(state(intel));
   t.match(curBase, /class="tag sl ps QB pbt" data-act="plan" data-v="QB1"[^>]*>QB1</); t.match(text(curBase), /Starting lineup · 18\/18/);

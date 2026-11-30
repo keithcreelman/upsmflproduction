@@ -156,10 +156,10 @@ test("the Byes view: coverage in each heading, option sections collapsed, team o
   const both = V.rosterBody(Object.assign({}, S, { open: { bw11: true, bwtx11: true, bwir11: true } })), bt = text(both);
   const tx1 = bt.split("Taxi options")[1].split("Possible IR returns")[0];
   t.ok(tx1.indexOf("Active roster is full (30 of 30)") >= 0 && tx1.indexOf("Active roster is full") < tx1.indexOf("Low Scorer"), "the team-wide obstacle is above the candidates");
-  t.match(tx1, /Low Scorer [^▲]*Call-up eligible · 3 of 3 call-ups left/); t.match(tx1, /Recent points: checking which weeks are settled…/, "R10: no schedule read yet, so W* is not established and no week is guessed");
+  t.match(tx1, /Low Scorer [^▲]*Call-up eligible · 3 of 3 call-ups left/); t.match(tx1, /Loading recent points…/, "R10: no schedule read yet, so W* is not established and no week is guessed");
   t.match(tx1, /Last Callup[^]*?▲ No temporary call-ups left: another call-up is permanent/);
   t.match(tx1, /Unrecorded Count[^]*?Call-ups left: Not recorded/);
-  t.match(bt.split("Possible IR returns")[1], /Possible, not confirmed[^]*Practicing Back IR NFL report Week 11: Questionable · full practice/);
+  t.match(bt.split("Possible IR returns")[1], /Possible, based on this week’s NFL report[^]*Practicing Back IR NFL report Week 11: Questionable · full practice/);
   t.match(both, /chip irb/, "an IR candidate carries the IR badge");
   // read-only: every control is a profile link or an open/close toggle
   const acts = [...both.matchAll(/data-act="([^"]+)"/g)].map((m) => m[1]);

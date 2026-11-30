@@ -32,7 +32,7 @@ test("the threshold table is ONE config object, marked proposed, and every bar n
   });
   // every rate / fewer-is-better metric has a bar (no rank without an approved-shape minimum)
   Object.keys(SR.METRICS).forEach((id) => { if (SR.METRICS[id].kind !== "count") t.ok(SR.RATE_BARS.bars[id], id + " has a bar"); });
-  t.ok(/pass-rush snap/.test(SR.RATE_BARS.bars.pressure_rate.withheld), "IDP pressure rate withheld with its reason");
+  t.ok(/^Pressure rate isn’t ranked\.$/.test(SR.RATE_BARS.bars.pressure_rate.withheld), "IDP pressure rate withheld, said in owner words (Keith 2026-11-29: no system wording on screen; the snap-count reason left the screen)");
   // R7b final: no qualifier minimum, no distance-band accuracy ranks
   t.equal(SR.RATE_BARS.minQualifiers, undefined);
   ["fg_pct_0_39", "fg_pct_40_49", "fg_pct_50_59", "fg_pct_60plus"].forEach((id) => { t.equal(SR.RATE_BARS.bars[id], undefined, id + ": no accuracy bar"); t.equal(SR.METRICS[id], undefined, id + ": no accuracy rank"); });
@@ -96,7 +96,7 @@ test("missing denominators withhold the rate rank; ties never do; pressure rate 
   t.equal(rank(j, 1, "snap_share").text, "WR2"); t.equal(rank(j, 3, "snap_share").text, "WR1");
   t.equal(rank(j, 2, "snap_share").text, "—", "no snap row: no share");
   const d = pool("DL", [E(1, { def_snaps: 300, team_def_snaps: 600, def_tackles_total: 20 })]);
-  const pr = rank(d, 1, "pressure_rate"); t.equal(pr.text, "—"); t.ok(/pass-rush snap/.test(pr.why));
+  const pr = rank(d, 1, "pressure_rate"); t.equal(pr.text, "—"); t.ok(/Pressure rate isn’t ranked/.test(pr.why));
   // his own denominator incomplete and under the bar: withheld for that reason, not "below the bar"
   const q = pool("QB", [E(1, { pass_cmp: 80, pass_att: 120 }, { cov: { pass_att: 8, pass_cmp: 8 } }), E(2, { pass_cmp: 100, pass_att: 160 })]);
   const r1 = rank(q, 1, "cmp_pct"); t.equal(r1.text, "—"); t.ok(/missing some games/.test(r1.why), r1.why);

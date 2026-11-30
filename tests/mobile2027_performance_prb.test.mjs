@@ -94,11 +94,11 @@ test("partial week: history through Week 11 does not move the cutoff past the la
   t.match(text(card(await perf({ lm: worse }), ID.purdy)), /Tot\. Pts\.\s+270\.0\s+QB3\b.*PPG\s+30\.0\s+QB2\b/, "the figures and ranks are unchanged (his PPG rank is judged on his current club)");
 });
 
-test("evidence missing: no schedule means no cutoff and no season figure; a failed read says so with Retry and a disabled Report bug; nothing is guessed", async () => {
+test("evidence missing: no schedule means no cutoff and no season figure; a failed read says so with Retry; nothing is guessed", async () => {
   for (const failSched of ["10"]) {
     const I = await intel({ failSched }); I.sched[10] = { state: "error", error: "x" };
     const html = body(V.app(state({ intel: I }))), tx = text(html);
-    t.match(tx, /Couldn’t load this/); t.match(html, /data-act="retryperf"/); t.match(html, /<button class="btn" disabled aria-disabled="true">Report bug<\/button>/);
+    t.match(tx, /Couldn’t load this/); t.match(html, /data-act="retryperf"/); t.doesNotMatch(html, /Report bug/);   // Keith 2026-11-29: no system wording on screen; the placeholder button is gone
     t.doesNotMatch(tx, /Tot\. Pts\.|Through Week|QB\d|WR\d/);
   }
   const noLast = LM(); delete noLast.season.lastCompleteWeek; t.match(text(await perf({ lm: noLast })), /Couldn’t load this/, "no lastCompleteWeek in the answer: the cutoff cannot be established");
@@ -254,7 +254,7 @@ test("unreadable scores: kept as text by the loader, shown as unverified (figure
   t.equal(r.data.scores["1"], "N/A"); t.equal(r.data.scores["2"], undefined, "a blank is no score"); t.equal(r.data.scores["3"], 7.5); t.equal(r.data.scores["4"], "-");
   const sc = clone(FX4.scores); sc["3"] = sc["3"].map((x) => (x.id === ID.purdy ? { id: x.id, score: "N/A" } : x));
   const html = await perf({ scores: sc }), p = text(card(html, ID.purdy));
-  t.match(p, /Tot\. Pts\.\s+—\s+—/); t.match(p, /PPG\s+—\s+—/); t.match(p, /1 score could not be read, so his season figures are not shown\./); t.doesNotMatch(p, /QB\d/, "no season or per-game rank");
+  t.match(p, /Tot\. Pts\.\s+—\s+—/); t.match(p, /PPG\s+—\s+—/); t.match(p, /1 score didn’t load, so his season figures aren’t shown\./); t.doesNotMatch(p, /QB\d/, "no season or per-game rank");
   t.match(text(card(html, ID.shaheed)), /WR66\b/, "his position is known: another position's rank is not widened by him");
   const I = await intel({ scores: sc }), S2 = state({ intel: I, sub: "contracts", profile: { pid: ID.purdy, tab: "perf", all: true }, bd: { v: {}, g: {}, t: { [ID.purdy]: "log" } } });
   t.match((V.app(S2).split('data-act="bdg" data-v="3"')[1] || "").split("</tr>")[0], /<td class="n"><span class="mu" title="This score could not be read">\?<\/span><\/td>/, "the game log says the score could not be read, not a dash");
@@ -291,16 +291,16 @@ test("calendar: MFL's own list of all 32 clubs and the whole season's schedule: 
 });
 
 test("older incomplete games: an unfinished game, a truncated week, an unreadable week and a failed calendar each put a warning under 'Through Week 10' and say why; a clean calendar says nothing more", async () => {
-  const warn = /not final|not confirmed complete|could not be read|unverified|does not account/;
+  const warn = /not final|not confirmed complete|could not be read|unverified|does not account|isn’t final|isn’t confirmed complete|Couldn’t confirm which weeks/;
   const clean = await perf(); t.doesNotMatch(text(clean), warn); t.match(clean, /<div class="card pfh"><b>Through Week 10<\/b>/, "no warning style");
   const nfH = await perf({ calFull: calFull((l) => { wkOf(l, 5).matchup[0].gameSecondsRemaining = "900"; }) }), nf = text(nfH);
-  t.match(nf, /Through Week 10/); t.match(nfH, /class="card pfh warnc"/); t.match(nf, /Week 5 has a game that is not final \(\w+ and \w+\)\. Figures include what MFL has recorded and may change when it is played/);
-  const cancelled = text(await perf({ calFull: calFull((l) => { const g = wkOf(l, 7).matchup[1]; g.gameSecondsRemaining = "3600"; g.team.forEach((x) => { x.score = ""; }); }) })); t.match(cancelled, /Week 7 has a game that is not final/, "a postponed or cancelled game is not final");
-  const tr = text(await perf({ calFull: calFull((l) => { wkOf(l, 3).matchup.shift(); }) })); t.match(tr, /Week 3's NFL schedule does not account for every club/);
-  const gone = text(await perf({ calFull: calFull((l) => { wkOf(l, 4).matchup = []; }) })); t.match(gone, /Week 4's NFL schedule could not be read/);
-  const many = text(await perf({ calFull: calFull((l) => { [2, 3, 4, 5, 6].forEach((w) => { wkOf(l, w).matchup[0].gameSecondsRemaining = "60"; }); }) })); t.match(many, /Week 2 has a game/); t.match(many, /Week 4 has a game/); t.match(many, /2 more weeks are not confirmed complete/);
-  const f = text(await perf({ failCal: true })); t.match(f, /Game completion unverified/); t.match(f, /could not be read, so weeks 1 to 9 were not checked against them/);
-  const I = await intel(); delete I.cal; t.match(text(body(V.app(state({ intel: I })))), /Game completion unverified/, "no calendar read: not claimed verified");
+  t.match(nf, /Through Week 10/); t.match(nfH, /class="card pfh warnc"/); t.match(nf, /Week 5 isn’t final yet \(\w+ and \w+\)\. Figures may change\./);
+  const cancelled = text(await perf({ calFull: calFull((l) => { const g = wkOf(l, 7).matchup[1]; g.gameSecondsRemaining = "3600"; g.team.forEach((x) => { x.score = ""; }); }) })); t.match(cancelled, /Week 7 isn’t final yet/, "a postponed or cancelled game is not final");
+  const tr = text(await perf({ calFull: calFull((l) => { wkOf(l, 3).matchup.shift(); }) })); t.match(tr, /Week 3 isn’t confirmed complete\./);
+  const gone = text(await perf({ calFull: calFull((l) => { wkOf(l, 4).matchup = []; }) })); t.match(gone, /Week 4 isn’t confirmed complete\./);
+  const many = text(await perf({ calFull: calFull((l) => { [2, 3, 4, 5, 6].forEach((w) => { wkOf(l, w).matchup[0].gameSecondsRemaining = "60"; }); }) })); t.match(many, /Week 2 isn’t final yet/); t.match(many, /Week 4 isn’t final yet/); t.match(many, /2 more weeks are not confirmed complete/);
+  const f = text(await perf({ failCal: true })); t.match(f, /Couldn’t confirm which weeks are complete\. Try again/);
+  const I = await intel(); delete I.cal; t.match(text(body(V.app(state({ intel: I })))), /Couldn’t confirm which weeks are complete/, "no calendar read: not claimed verified");
   const I2 = await intel(); I2.cal = { state: "loading" }; const h2 = text(body(V.app(state({ intel: I2 })))); t.match(h2, /Checking which games are final/, "while the calendar is read nothing is drawn");
 });
 
@@ -349,21 +349,21 @@ test("unreadable scores: one definition (anything but a plain decimal with at mo
   t.equal(r.data.scores.i, undefined, "blank: no score"); t.equal(r.data.scores.j, undefined, "null: no score"); t.equal(r.data.scores.k, "N/A", "an id listed twice stays unreadable if either row is");
   const sc = clone(FX4.scores); sc["3"] = sc["3"].map((x) => (x.id === ID.purdy ? { id: x.id, score: "12.345" } : x));
   const html = await perf({ scores: sc }), p = row(html, ID.purdy), tx = text(p);
-  t.match(tx, /Tot\. Pts\.\s+—\s+—/); t.match(tx, /1 score could not be read, so his season figures are not shown/);
+  t.match(tx, /Tot\. Pts\.\s+—\s+—/); t.match(tx, /1 score didn’t load, so his season figures aren’t shown/);
   const scR = clone(FX4.scores); scR["10"] = scR["10"].map((x) => (x.id === ID.purdy ? { id: x.id, score: "N/A" } : x));
   const open = text(row(await perf({ scores: scR }, { pf: { s: "pos", open: { [ID.purdy]: true }, res: {} } }), ID.purdy)); t.match(open, /PPG\s+—\s+—/); t.doesNotMatch(open, /QB \d+ of/, "no rank in the opened Breakdown either");
   // the note and the dashes come from the score reads themselves, so they show even when the players read failed
-  const noPl = text(row(await perf({ scores: sc, noPlayers: true }), ID.purdy)); t.match(noPl, /Tot\. Pts\.\s+—\s+—/); t.match(noPl, /1 score could not be read, so his season figures are not shown/);
+  const noPl = text(row(await perf({ scores: sc, noPlayers: true }), ID.purdy)); t.match(noPl, /Tot\. Pts\.\s+—\s+—/); t.match(noPl, /1 score didn’t load, so his season figures aren’t shown/);
   // R11: with history one week behind the figures still run through Week 10 (L), so an unreadable Week 10 score withholds his figures exactly as with complete history
   const lm = Object.assign(LM(), histAt(9)); const sc10 = clone(FX4.scores); sc10["10"] = sc10["10"].map((x) => (x.id === ID.purdy ? { id: x.id, score: "N/A" } : x));
-  const h9 = await perf({ lm, scores: sc10 }); t.match(text(h9), /Through Week 10/); t.match(text(card(h9, ID.purdy)), /Tot\. Pts\.\s+—\s+—/); t.match(text(card(h9, ID.purdy)), /1 score could not be read, so his season figures are not shown/);
+  const h9 = await perf({ lm, scores: sc10 }); t.match(text(h9), /Through Week 10/); t.match(text(card(h9, ID.purdy)), /Tot\. Pts\.\s+—\s+—/); t.match(text(card(h9, ID.purdy)), /1 score didn’t load, so his season figures aren’t shown/);
   t.equal(text(card(await perf({ scores: sc10 }), ID.purdy)), text(card(h9, ID.purdy)), "the same card as with complete history");
 });
 
 test("failed calendar read: available totals stay, the screen says 'Game completion unverified' with no completed-games claim, and an unreadable score still withholds that player's figures", async () => {
   const sc = clone(FX4.scores); sc["3"] = sc["3"].map((x) => (x.id === ID.purdy ? { id: x.id, score: "12.345" } : x));
   const html = await perf({ failCal: true, scores: sc }), tx = text(html);
-  t.match(tx, /Game completion unverified/); t.match(tx, /Through Week 10/);
+  t.match(tx, /Couldn’t confirm which weeks are complete/); t.match(tx, /Through Week 10/);
   t.match(text(row(html, ID.purdy)), /Tot\. Pts\.\s+—\s+—/, "the unreadable score withholds his figures"); t.match(text(row(html, ID.shaheed)), /Tot\. Pts\.\s+66\.7/, "another player's available totals stay");
 });
 
@@ -397,7 +397,7 @@ test("exponent and hexadecimal score text end to end: the player's totals, per-g
     const html = await perf({ scores: sc }, { pf: { f: "all", s: "pos", open: { [ID.purdy]: true }, res: {} } }), tx = text(html), p = text(row(html, ID.purdy));
     const total = sum - w3 + (bad === "1e3" ? 1000 : 16), perGame = total / mine.length;
     [total, perGame].forEach((n) => { const a = n.toFixed(1), b = n.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 }); t.ok(!p.includes(a) && !p.includes(b), bad + ": the value " + a + " is not shown in his row"); if (bad === "1e3") t.ok(!tx.includes(a) && !tx.includes(b), bad + ": the value " + a + " appears nowhere on the screen"); });
-    t.match(p, /Tot\. Pts\.\s+—\s+—/, bad + ": season points withheld"); t.match(p, /PPG\s+—\s+—/, bad + ": per-game withheld"); t.match(p, /1 score could not be read/);
+    t.match(p, /Tot\. Pts\.\s+—\s+—/, bad + ": season points withheld"); t.match(p, /PPG\s+—\s+—/, bad + ": per-game withheld"); t.match(p, /1 score didn’t load/);
     // R6 integration: the opened Breakdown now holds the weekly game log, whose exact weekly rank of a week with a readable score is a different fact and stays
     t.doesNotMatch(text(row(html, ID.purdy).split('<div class="bdx"')[0]), /QB ?\d+(–\d+)?/, bad + ": no season or per-game rank for him");
     t.doesNotMatch(text(row(html, ID.purdy)), /QB ?\d+ of|QB ?\d+–\d+/, bad + ": no season or per-game rank (with a pool or a range) anywhere in his card or Breakdown");
@@ -461,7 +461,8 @@ test("R6 wording: compact ranks only on the card; no pool, no methodology, no co
   t.equal(count(html, /class="rcn"|class="cmpl"|class="cells4"|class="stat3"/g), 0, "no comparison block, weekly strip or old stat grid on the main card");
   t.doesNotMatch(tx, /team (Actual )?PPG|Team PPG|PPG \(team\)/i, "no team-level PPG summary (player PPGs are never summed)");
   const help = text(TV.screenHelp(state()));
-  t.match(help, /Tot\. Pts\./); t.match(help, /PPG/); t.match(help, /scored games/); t.match(help, /QB2–4/); t.match(help, /Through Week/); t.match(help, /Not Available/);
+  t.match(help, /Tot\. Pts\./); t.match(help, /PPG/); t.match(help, /PPG is points per game scored/); t.match(help, /QB2–4/); t.match(help, /Through Week/); t.match(help, /Projection MFL’s last projection before his game\. None on a bye\./);
+  t.doesNotMatch(help, /expected-points model/, "Keith 2026-11-29: no system wording on screen; the xFP approval note left Help");
   t.doesNotMatch(help, /worker|endpoint|backend|server|\bAPI\b|PR #/i, "no backend mechanics in Help");
 });
 
@@ -478,7 +479,7 @@ test("R11: team history not available prints NO notice; every eligible player ha
   const p = text(card(html, ID.purdy));
   t.match(p, /Tot\. Pts\.\s+270\.0\s+QB3\b/); t.match(p, /PPG\s+30\.0\s+QB2\b/); t.match(p, /9 scored games/);
   t.match(text(html), /PPG rank basis Provisional/, "each opened Breakdown says the basis (Breakdown only; the card stays plain)"); t.doesNotMatch(text(top), /Provisional/);
-  const f = text(await perf({ lm: noHistLM(), failCal: true })); t.match(f, /Game completion unverified/); t.equal(count(f, NOTICE), 0);
+  const f = text(await perf({ lm: noHistLM(), failCal: true })); t.match(f, /Couldn’t confirm which weeks are complete/); t.equal(count(f, NOTICE), 0);
   t.equal(count(text(await perf()), NOTICE), 0, "history available: no notice");
   const mal = LM(); mal.teamHistoryThrough = 13; const mh = text(await perf({ lm: mal }, allOpen()));
   t.equal(count(mh, /Team history unavailable/g), 0, "a history the screen does not believe prints no line either"); t.equal(count(mh, NOTICE), 0); t.match(mh, /Through Week 10/);

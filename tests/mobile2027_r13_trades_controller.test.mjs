@@ -192,7 +192,7 @@ test("Decline with a note, and Cancel: each confirmed only when the offer is gon
   await a.click({ "data-act": "resultok" });
   await a.click({ "data-act": "trcancel", "data-v": "778" }); t.match(text(a.html()), /Cancel this offer\?/);
   await a.click({ "data-act": "trcancelgo" }); await tick(30);
-  t.equal(a.W.posts[1].body.action, "revoke"); t.match(text(a.html()), /Offer cancelled Confirmed on MFL\./);
+  t.equal(a.W.posts[1].body.action, "revoke"); t.match(text(a.html()), /Offer canceled Confirmed on MFL\./);
 });
 
 test("3 teams: pick both teams, add assets, flip one's destination, check, send; it shows under 3-team and can be cancelled; a refusal says why", async () => {
@@ -218,7 +218,7 @@ test("3 teams: pick both teams, add assets, flip one's destination, check, send;
   await a.click({ "data-act": "tr3review", "data-v": id }); t.match(a.html(), /data-act="tr3cancel"/);
   await a.click({ "data-act": "tr3cancel", "data-v": id }); await a.click({ "data-act": "tr3cancelgo" }); await tick(30);
   t.equal(a.W.posts.at(-1).path, "/api/trades/3way/cancel"); t.equal(a.W.posts.at(-1).body.id, id);
-  t.match(text(a.html()), /Ménage cancelled Confirmed\./);
+  t.match(text(a.html()), /Ménage canceled Confirmed\./);
   const b = boot(); await tick(60); b.W.threeOff = true;
   await b.click({ "data-act": "nav", "data-v": "team" }); await b.click({ "data-act": "sub", "data-v": "trades" }); await tick(30);
   await b.click({ "data-act": "trpropose" }); await b.click({ "data-act": "trmode", "data-v": "3" });
@@ -312,13 +312,13 @@ test("Keith 2026-11-27: a lost reply is checked against MFL. The counter went th
   await b.click({ "data-act": "trcheck" }); await tick(20);
   b.W.dropWrite = 1; const before = b.W.offers.outgoing.length; await b.click({ "data-act": "trsend" }); await tick(40);
   t.equal(b.W.offers.outgoing.length, before, "nothing reached MFL");
-  t.match(text(b.html()), /No answer The worker didn.t answer \(Load failed\) and MFL.s offer list doesn.t show it\./);
+  t.match(text(b.html()), /No answer It isn’t on MFL’s offer list\. Check MFL before sending again\./); t.doesNotMatch(text(b.html()), /worker|Load failed/i);
 
   const c = boot(); await tick(60);
   await c.click({ "data-act": "nav", "data-v": "team" }); await c.click({ "data-act": "sub", "data-v": "trades" }); await tick(30);
   await c.click({ "data-act": "trreview", "data-v": "778" }); await tick(20);
   c.W.loseReply = 1; await c.click({ "data-act": "trcancel", "data-v": "778" }); await c.click({ "data-act": "trcancelgo" }); await tick(40);
-  t.match(text(c.html()), /Offer cancelled Confirmed on MFL\./, "a lost reply on Cancel: the offer is gone from MFL, so it's confirmed");
+  t.match(text(c.html()), /Offer canceled Confirmed on MFL\./, "a lost reply on Cancel: the offer is gone from MFL, so it's confirmed");
 });
 
 test("Keith 2026-11-27: a player's name opens his profile; cap money can be typed (held to its max); a counter has an open note that goes to MFL", async () => {

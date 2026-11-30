@@ -1,7 +1,7 @@
-/* UPS 2027 Team › Contracts action chips (R17a). LIVE TARGETS ONLY (Test and Beta). VIEW ONLY: nothing here submits.
-   Keith 2026-11-29, asked "action chips on Team › Contracts (like today), or profile actions only?": "Contracts - Chips and Actions Chips".
-   Like the current phone app (site/m/views/contracts.js "Contracts hub"): a chip per contract action; each lists the team's eligible players
-   with each player's own deadline; a player's Contract tab says which action is open for him now.
+/* UPS 2027 Team › Contracts actions (R17a-c). LIVE TARGETS ONLY (Test and Beta).
+   Keith 2026-11-29, asked "action chips on Team › Contracts (like today), or profile actions only?": "Contracts - Chips and Actions Chips";
+   then, after seeing it: "let's have contracts up with actions. We don't need a separate bucket." So the contracts list is the screen and each
+   player's row carries the actions open for him now (teamActions); his Contract tab says the same and holds the buttons (profileLine).
    The RULES are not here. Eligibility is the current phone app's verbatim Front Office mirror (site/m/front_office_actions.js, taken byte for
    byte as shared/front_office_actions.pure.js) and the deadlines are the shared window rule (site/shared/contract_windows.js). This file only
    feeds them the state they read (window.UPS_MOBILE, the same shape the current phone app gives them) and draws the answers. It has no network
@@ -17,18 +17,8 @@
   function s(v) { return v == null ? "" : String(v).trim(); }
   function int(v) { var n = parseInt(v, 10); return isFinite(n) ? n : 0; }
   function pad4(v) { var d = s(v).replace(/\D/g, ""); return d ? ("0000" + d).slice(-4) : ""; }
-  function fresh() { return { a: "" }; }
+  function fresh() { return {}; }
   var DAY = 86400000;
-
-  // The chips, in the current phone app's order, with its own one-line descriptions (site/m/views/contracts.js CONTRACT_ACTIONS), without the rulebook references (Keith 2026-11-26: none on screen).
-  var ACTIONS = [
-    { key: "myac", label: "MYAC", blurb: "Set a fresh 1-year auction win or pre-season waiver pickup to a 2- or 3-year deal, through the contract deadline." },
-    { key: "extend", label: "Extend", blurb: "Add years to a final-year contract before its deadline." },
-    { key: "restructure", label: "Restructure", blurb: "Reshape salary across the remaining years: offseason, 3 per season." },
-    { key: "mym", label: "MYM", blurb: "Flat 2- or 3-year deal: pre-season pickups from the contract deadline to Week 3 kickoff; in-season pickups within 14 days." },
-    { key: "tag", label: "Tag", blurb: "Keep an expiring player one more year: 1 offense and 1 defense." }
-  ];
-  function actionOf(k) { for (var i = 0; i < ACTIONS.length; i++) if (ACTIONS[i].key === k) return ACTIONS[i]; return null; }
 
   // ---- the state the Front Office mirror reads (the current phone app's window.UPS_MOBILE, built from 2.0's own reads) ----
   // the contract calendar answer -> the ladder the mirror reads; site/m/app.js fetchContractCalendar, the same parsing
@@ -63,8 +53,8 @@
     return { state: "ok", ladder: ladderFrom(cal.data), acq: ix.byKey };
   }
   // Tag submissions: the current phone app reads site/ccc/tag_submissions.json, which the page may not reach and which holds no row after
-  // 2025 (last changed 2026-02-16). It is left EMPTY here and the Extend list says so (TAG_NOTE): exactly what the current app sees today.
-  var TAG_NOTE = "Tags made this season aren’t published, so a player tagged and then untagged this season isn’t caught here.";
+  // 2025 (last changed 2026-02-16). It is left EMPTY here: exactly what the current app sees today (a player tagged and then untagged this
+  // season isn't caught). Not said on screen (Keith 2026-11-29: no system wording); it is in the PR record.
   function install(S, inp) {
     var teams = (S.model && S.model.teams) || [];
     root.UPS_MOBILE = {
@@ -133,8 +123,8 @@
     if (action === "mym" && typeof CW.inSeasonMymWindow === "function") {
       var A = FOA(), wk1 = A && A.contractLadderDates ? A.contractLadderDates().seasonStartMs : null;
       var mw = CW.inSeasonMymWindow(shaped, { week1KickoffMs: wk1, allowUnresolvedWeek1: true });
-      if (mw.closesMs != null) return { date: new Date(mw.closesMs), basis: tradedIn ? "Rest of the 14-day MYM clock (it carries through a trade)" : "In-season pickup: 14 days from acquisition", daysUntil: Math.ceil((mw.closesMs - now) / DAY), inWindow: mw.open };
-      if (mw.reason === "reacquisition_cooldown") return { date: null, basis: "Re-added after the team’s own drop before a waiver run cleared: no MYM", daysUntil: null, inWindow: false };
+      if (mw.closesMs != null) return { date: new Date(mw.closesMs), basis: tradedIn ? "The rest of his 14-day MYM window" : "14 days from his pickup", daysUntil: Math.ceil((mw.closesMs - now) / DAY), inWindow: mw.open };
+      if (mw.reason === "reacquisition_cooldown") return { date: null, basis: "No MYM: dropped and re-added before waivers ran", daysUntil: null, inWindow: false };
     }
     var w = CW.standardExtensionWindow(shaped, { season: seasonInt, contractDeadlineYmd: M.state.contractDeadline, isRookieLikeStatus: rookieLikeStatus, tagDeadlineDate: mayRookieDeadline });
     return { date: w.date, basis: w.basis, daysUntil: w.days_until, inWindow: !!w.in_window };
@@ -149,71 +139,64 @@
   }
   function daysText(n) { return n == null ? "" : n < 0 ? "passed" : n === 0 ? "today" : n + "d left"; }
 
-  // ---- what an action list says when it is empty for a reason the owner should know ----
-  function windowNote(action) {
-    var CW = root.UPS_CONTRACT_WINDOWS, M = root.UPS_MOBILE;
-    if (action === "restructure" && CW && typeof CW.restructureWindowOpen === "function") {
-      var r = CW.restructureWindowOpen(Date.now(), M.state.contractDeadline);
-      if (!r.open) return r.detail ? s(r.detail) : "The restructure window is closed.";
-    }
-    return "";
-  }
-
   // ---- drawing ----
-  function chipRow(S) {
-    var a = (S.cx && S.cx.a) || "";
-    return '<div class="lbl">Contract actions</div><div class="chs cxch" role="group" aria-label="Contract actions">' +
-      '<button class="ch" data-act="cxa" data-v="" aria-pressed="' + (a === "") + '">All contracts</button>' +
-      ACTIONS.map(function (o) { return '<button class="ch" data-act="cxa" data-v="' + o.key + '" aria-pressed="' + (a === o.key) + '">' + esc(o.label) + "</button>"; }).join("") + "</div>";
-  }
+  // Keith 2026-11-29 (after R17a): "let's have contracts up with actions. We don't need a separate bucket." The contracts list stays the
+  // screen; each player's row carries the actions open for him now, with how long each stays open. No per-action list.
   function retryCard(inp) {
-    return '<div class="card"><b>Couldn’t read ' + esc(inp.what) + ".</b><div class=\"ex\">Contract windows can’t be confirmed without it, so no action is listed.</div>" +
-      '<button class="btn blk" data-act="cxretry">Try again</button></div>';
+    return '<div class="card"><b>Couldn’t check contract actions.</b><button class="btn blk" data-act="cxretry">Try again</button></div>';
   }
-  // the action list for one team (the chip's screen)
-  function actionBody(S, t) {
-    var meta = actionOf(S.cx.a); if (!meta) return "";
-    var head = '<div class="card cxbl"><b>' + esc(meta.label) + '</b><div class="ex">' + esc(meta.blurb) + "</div></div>";
-    if (meta.key === "tag") return head + '<div class="card"><b>The tag plan isn’t in this build yet.</b><div class="ex">Tags are set in the offseason. Today’s phone app and Front Office still have the tag screen.</div></div>';
-    var inp = inputs(S);
-    if (inp.state === "loading") return head + '<div class="card" aria-busy="true"><div class="ex">Loading the contract calendar…</div></div>';
-    if (inp.state === "error") return head + retryCard(inp);
-    install(S, inp);
-    var list = eligible(t, meta.key).slice().sort(function (a, b) { return (Number(b.salary) || 0) - (Number(a.salary) || 0); });
-    var note = meta.key === "extend" ? '<div class="ex cxnote">' + esc(TAG_NOTE) + "</div>" : "";
-    if (!list.length) {
-      var why = windowNote(meta.key);
-      return head + '<div class="card"><b>No players are eligible to ' + esc(meta.label) + " right now.</b>" + (why ? '<div class="ex">' + esc(why) + "</div>" : "") + "</div>" + note;
-    }
-    var dated = meta.key === "extend" || meta.key === "myac" || meta.key === "mym";
-    var rows = list.map(function (p) {
-      var dl = dated ? deadlineFor(S, rowOf(p), t.id, meta.key) : null, n = dl ? dl.daysUntil : null;
-      var cls = n == null ? "" : n < 0 ? " past" : n <= 14 ? " now" : n <= 45 ? " soon" : "";
-      return '<button class="cxr" data-act="card" data-pid="' + esc(p.id) + '" data-tab="contract" aria-label="' + esc(p.name + ", " + meta.label) + '">' +
-        '<span class="cxn"><b>' + esc(p.name) + "</b> " + esc(p.pos) + (p.nflTeam ? " · " + esc(p.nflTeam) : "") + "</span>" +
-        '<span class="cxs">' + esc(s(p.type) || "Contract") + " · " + (p.years || 0) + (p.years === 1 ? " yr left" : " yrs left") + (dl && dl.basis ? "<br>" + esc(dl.basis) : "") + "</span>" +
-        '<span class="cxd' + cls + '">' + (dl ? esc(fmtDate(dl.date)) + "<i>" + esc(daysText(n)) + "</i>" : esc(F.money ? F.money(p.salary) : String(p.salary))) + "</span></button>";
-    }).join("");
-    return head + '<div class="card cxl"><div class="gh3"><span>Eligible · ' + list.length + "</span></div>" + rows + "</div>" + note;
+  // the actions open for one player now: [{ key, label, dl }] in the chips' order
+  function openFor(S, p, fid) {
+    var A = FOA(); if (!A) return [];
+    var row = rowOf(p), e = A.eligibilityForRosterRow(row, fid), ext = A.extensionAvailableFor(row, fid), open = [];
+    if (e.myacEligible) open.push({ key: "myac", label: "MYAC" });
+    if (ext.ok) open.push({ key: "extend", label: "Extend" });
+    if (e.restructureEligible) open.push({ key: "restructure", label: "Restructure" });
+    if (e.mymEligible) open.push({ key: "mym", label: "MYM" });
+    open.forEach(function (o) { o.dl = o.key === "restructure" ? null : deadlineFor(S, row, fid, o.key); });
+    return open;
   }
-  // a player's Contract tab: which action is open for him now (or none, with the extension's own reason when one blocks it)
-  function profileLine(S, p) {
-    if (!p || p.status === "fa" || !p.franchiseId) return "";
+  // { head, byId }: a line above the list while the rules' reads load or fail, and each player's action chips. A chip opens the action itself
+  // when the signed-in owner can take it here (Extend with a price, MYM); otherwise it opens his Contract tab, which says what to do.
+  function teamActions(S, t) {
     var inp = inputs(S);
-    if (inp.state === "loading") return '<div class="card cxp" aria-busy="true"><div class="ex">Checking contract actions…</div></div>';
-    if (inp.state === "error") return '<div class="card cxp"><b>Contract actions can’t be checked.</b><div class="ex">Couldn’t read ' + esc(inp.what) + '.</div><button class="btn blk" data-act="cxretry">Try again</button></div>';
+    if (inp.state === "loading") return { head: '<div class="ex cxwait" aria-busy="true">Checking contract actions…</div>', byId: {}, keys: {} };
+    if (inp.state === "error") return { head: retryCard(inp), byId: {}, keys: {} };
     install(S, inp);
-    var A = FOA(); if (!A) return "";
-    var row = rowOf(p), fid = p.franchiseId, e = A.eligibilityForRosterRow(row, fid), ext = A.extensionAvailableFor(row, fid), open = [];
-    if (e.myacEligible) open.push(["myac", "MYAC"]);
-    if (ext.ok) open.push(["extend", "Extend"]);
-    if (e.restructureEligible) open.push(["restructure", "Restructure"]);
-    if (e.mymEligible) open.push(["mym", "MYM"]);
-    if (!open.length) return '<div class="card cxp"><b>No contract action is open for him now.</b>' + (ext.reason ? '<div class="ex">' + esc(ext.reason) + "</div>" : "") + "</div>";
-    return '<div class="card cxp"><b>Open now</b>' + open.map(function (o) {
-      var dl = o[0] === "restructure" ? null : deadlineFor(S, row, fid, o[0]);
-      return '<div class="cxo"><span>' + esc(o[1]) + "</span><span>" + (dl && dl.date ? "until " + esc(fmtDate(dl.date)) + (dl.daysUntil != null ? " · " + esc(daysText(dl.daysUntil)) : "") : "") + "</span></div>";
-    }).join("") + extButton(S, p, ext.ok) + (open.some(function (o) { return o[0] !== "extend"; }) ? '<div class="ex">MYAC, MYM and Restructure: use today’s phone app or Front Office for now.</div>' : "") + "</div>";
+    var byId = {}, keys = {};
+    t.players.forEach(function (p) {
+      var open = openFor(S, p, t.id); if (!open.length) return;
+      keys[p.id] = open.map(function (o) { return o.key; });
+      byId[p.id] = '<div class="cxacts">' + open.map(function (o) {
+        var n = o.dl ? o.dl.daysUntil : null, cls = n == null ? "" : n <= 14 ? " now" : n <= 45 ? " soon" : "";
+        var direct = S.submitMode && mine(S, p) && (o.key === "mym" || (o.key === "extend" && extOptions(p).length));
+        var act = direct ? 'data-act="' + (o.key === "mym" ? "cxmym" : "cxext") + '" data-v="' + esc(p.id) + '"' : 'data-act="card" data-pid="' + esc(p.id) + '" data-tab="contract"';
+        var when = o.dl && o.dl.date ? daysText(n) : "";
+        return '<button class="cxa' + cls + '" ' + act + ' aria-label="' + esc(o.label + " " + p.name + (o.dl && o.dl.date ? ", open until " + fmtDate(o.dl.date) : "")) + '">' + esc(o.label) + (when ? " · " + esc(when) : "") + "</button>";
+      }).join("") + "</div>";
+    });
+    return { head: "", byId: byId, keys: keys };
+  }
+  // ---- the player profile's ONE Actions box (Keith 2026-11-29, with a screenshot of Drop in Actions and MYM in a separate "Open now" card: "I
+  // wanted to see one box for action for example Drop & MYM"). views.js actionsBlock puts these beside the roster moves. Each open contract action
+  // is a button with its deadline for the signed-in owner when it can be done here; otherwise one line saying it is open and until when.
+  function profileActions(S, p) {
+    var none = { items: [], note: "" };
+    if (!p || p.status === "fa" || !p.franchiseId) return none;
+    var inp = inputs(S);
+    if (inp.state === "loading") return { items: [], note: '<div class="ex" aria-busy="true">Checking contract actions…</div>' };
+    if (inp.state === "error") return { items: [], note: '<div class="ex">Couldn’t check contract actions. <button class="link" data-act="cxretry">Try again</button></div>' };
+    install(S, inp);
+    var own = !!S.submitMode && mine(S, p);
+    return { note: "", items: openFor(S, p, p.franchiseId).map(function (o) {
+      var when = o.dl && o.dl.date ? "until " + fmtDate(o.dl.date) + (o.dl.daysUntil != null ? " · " + daysText(o.dl.daysUntil) : "") : "";
+      var go = own && (o.key === "mym" || (o.key === "extend" && extOptions(p).length));
+      // Keith 2026-11-29: "no reason ... to make the buttons that large and take up 2 rows": one compact button, the days left inline; the date is in its label
+      var left = o.dl && o.dl.date && o.dl.daysUntil != null ? daysText(o.dl.daysUntil) : "";
+      if (go) return '<button class="btn pri cxpb" data-act="' + (o.key === "mym" ? "cxmym" : "cxext") + '" data-v="' + esc(p.id) + '" aria-label="' + esc(o.label + " " + p.name + (when ? ", " + when : "")) + '">' + esc(o.label) + (left ? " · " + esc(left) : "") + "</button>";
+      var why = !own ? "" : o.key === "extend" ? "No extension price for him yet." : "Use Front Office for now.";
+      return '<div class="cxpi"><span><b>' + esc(o.label) + "</b> open" + (when ? " " + esc(when) : "") + "</span>" + (why ? "<small>" + esc(why) + "</small>" : "") + "</div>";
+    }) };
   }
 
   // ---- Extend (R17b, Keith 2026-11-29 "Yes"): the worker's options for him, reshaped by the Front Office mirror (shared/front_office_extend.pure.js:
@@ -225,12 +208,6 @@
     return (E.applyExtensionOptionReshape(E.normalizeExtensionPreviewRows(p.extPreviews || []), rowOf(p)) || []).filter(Boolean);
   }
   function mine(S, p) { return !!(S.me && S.me.signedIn && p && S.me.fid === p.franchiseId); }
-  function extButton(S, p, open) {
-    if (!open) return "";
-    if (!mine(S, p)) return '<div class="ex">Only his owner, signed in, can extend him.</div>';
-    if (!extOptions(p).length) return '<div class="ex">No price for him yet, so he can’t be extended here. Front Office can price him.</div>';
-    return '<button class="btn pri blk" data-act="cxext" data-v="' + esc(p.id) + '">Extend…</button>';
-  }
   // the salary by year an option writes, read from its own contract text (display only; the payload sends the text itself)
   function yearsOf(info) {
     var out = [], re = /Y(\d+)\s*-\s*([0-9]+(?:\.[0-9]+)?)K?/gi, m;
@@ -252,17 +229,17 @@
   // Canon §C4 limits the roster that RESULTS from the extension to 5 loaded contracts. The player being extended is counted as what he becomes
   // (loaded), never as what he is now, so replacing his own loaded contract with a loaded extension doesn't count him twice (Codex #1546 MAT-1).
   // The others must all be classifiable; an unknown classification still refuses.
-  function resultingLoaded(M, rows, pid, inMfl) {
+  function resultingLoaded(M, rows, pid) {
     var others = rows.filter(function (r) { return String(r.id) !== String(pid); });
     var c = M.loadedContractCount(others);
-    if (c.unavailable) return { ok: false, why: "Your loaded-contract count can’t be verified right now." };
-    if (c.count + 1 > M.LOADED_MAX) return { ok: false, why: "At the " + M.LOADED_MAX + "-loaded-contract cap" + (inMfl ? " on MFL" : "") + ": trade or cut a loaded player first." };
+    if (c.unavailable) return { ok: false, why: "Can’t check your loaded contracts right now." };
+    if (c.count + 1 > M.LOADED_MAX) return { ok: false, why: "You have the most loaded contracts allowed (" + M.LOADED_MAX + "). Trade or cut one first." };
     return { ok: true, count: c.count + 1, max: M.LOADED_MAX };
   }
   function loadedCap(S, p) {
     var M = MYAC(), t = S.model.teams.filter(function (x) { return x.id === p.franchiseId; })[0];
-    if (!M || !t) return { ok: false, why: "Your loaded-contract count can’t be checked." };
-    return resultingLoaded(M, t.players.map(rowOf), p.id, false);
+    if (!M || !t) return { ok: false, why: "Can’t check your loaded contracts right now." };
+    return resultingLoaded(M, t.players.map(rowOf), p.id);
   }
   function loaded(S, p, y2) {
     var E = EXT(), two = twoYearFlat(extOptions(p));
@@ -283,21 +260,22 @@
     var n = parseInt(x, 10);
     return n < 1000 ? n * 1000 : n;
   }
-  function baTable(S, p, pick, X) {
+  function baTable(S, p, pick, X, go) {
+    go = go || { act: "cxextgo", label: "Extend " + p.name };
     var season = S.model.season, diff = (Number(pick.salaryToSend) || 0) - (Number(p.salary) || 0);
     var rows = [["Contract type", s(p.type) || "—", pick.contractStatus], ["Years left", String(p.years || 0), String(pick.contractLength)],
       [season + " salary", F.money(p.salary), F.money(pick.salaryToSend)], ["Contract", s(p.special) || "—", pick.contractInfo]];
     return '<div class="lbl">Before and after</div><div class="cxba" role="table" aria-label="Before and after">' +
       '<div role="row" class="cxbh"><span role="columnheader"></span><span role="columnheader">Now</span><span role="columnheader">After</span></div>' +
       rows.map(function (r) { return '<div role="row"><span role="rowheader">' + esc(r[0]) + '</span><span role="cell">' + esc(r[1]) + '</span><span role="cell"><b>' + esc(r[2]) + "</b></span></div>"; }).join("") + "</div>" +
-      '<div class="ex">' + (diff === 0 ? "No change to this season’s cap." : "This season’s cap changes by " + esc(F.money(diff)) + ".") + " This writes to MFL and can’t be undone from the app.</div>" +
-      '<button class="btn pri blk" data-act="cxextgo"' + (X.busy ? " disabled" : "") + ">" + (X.busy ? "Sending…" : "Extend " + esc(p.name)) + "</button>";
+      '<div class="ex">' + (diff === 0 ? "No change to this season’s cap." : "This season’s cap changes by " + esc(F.money(diff)) + ".") + "</div>" +
+      '<button class="btn pri blk" data-act="' + go.act + '"' + (X.busy ? " disabled" : "") + ">" + (X.busy ? "Sending…" : esc(go.label)) + "</button>";
   }
   // everything under the typed box: 2028, the label, the floor, any problem, then the review and the button (only when the numbers are valid)
   function loadedOut(S, p) {
     var X = S.cx.ext, season = S.model.season, cap = loadedCap(S, p);
     if (!cap.ok) return '<div class="ex cxerr">' + esc(cap.why) + "</div>";
-    if (X.y2 === null && X.y2txt != null) return '<div class="ex cxerr">Enter ' + (season + 1) + "’s salary in whole thousands, like 23.</div>";
+    if (X.y2 === null && X.y2txt != null) return '<div class="ex cxerr">Enter ' + (season + 1) + " in thousands, like 23.</div>";
     var L = loaded(S, p, X.y2); if (!L) return "";
     var out = '<div class="cxo"><span>' + (season + 2) + " (fills in)</span><span>" + esc(F.money(L.option.yrs[2])) + "</span></div>" +
       '<div class="cxo"><span>Contract type</span><span>' + esc(L.option.contractStatus) + "</span></div>" +
@@ -305,14 +283,50 @@
     if (L.err) return out;
     return out + baTable(S, p, { contractStatus: L.option.contractStatus, contractLength: L.option.contractLength, salaryToSend: L.option.salaryToSend, contractInfo: L.option.contractInfo }, X);
   }
+  // ---- MYM (R17c, Keith 2026-11-29 "Next"; canon §C3): 2 or 3 years at the SAME salary, flat, never loaded. The contract text, the sub-type and
+  // the payload are the phone app's MYM mirror (shared/front_office_mym.pure.js), unchanged. The worker sets the status (Vet-MYM or Rookie-MYM)
+  // and checks the 14-day window and the 4-per-season cap; the sheet shows the window from the shared rule.
+  function MYMX() { return root.UPS_M_FO_MYM || null; }
+  function mymOption(S, p, years) {
+    var M = MYMX(); if (!M) return null;
+    var acq = root.UPS_MOBILE && root.UPS_MOBILE.data ? root.UPS_MOBILE.data.acquisitionForPlayer(p.franchiseId, p.id) : null;
+    var c = M.buildMymContract(p.salary, years, M.mymSubType(p.type, acq ? acq.label : ""));
+    return { c: c, err: M.validateMym(c.perYear, years), acq: acq };
+  }
+  function mymStatus(p) { return /rookie/i.test(s(p.type)) ? "Rookie-MYM" : "Vet-MYM"; }
+  function mymSheet(S, X, p, head) {
+    var season = S.model.season, inp = inputs(S);
+    var out = head + '<div class="top"><h3>MYM ' + esc(p.name) + '</h3><button class="btn" data-act="cxextno">Close</button></div>' +
+      '<div class="ex">Now: ' + esc(s(p.type) || "Contract") + " · " + (p.years || 0) + (p.years === 1 ? " year left" : " years left") + " · " + esc(F.money(p.salary)) + " this season</div>";
+    if (inp.state !== "ok") return out + '<div class="card"><b>The MYM window can’t be checked right now.</b></div></div></div>';
+    install(S, inp);
+    var dl = deadlineFor(S, rowOf(p), p.franchiseId, "mym");
+    out += '<div class="ex">' + (dl && dl.date ? "Open until " + esc(fmtDate(dl.date)) + (dl.daysUntil != null ? " · " + esc(daysText(dl.daysUntil)) : "") + ". " : "") + "Same salary each year. Up to 4 MYMs a season.</div>";
+    out += '<div class="lbl">Choose</div><div class="cxopts" role="group" aria-label="MYM length">' + [2, 3].map(function (n) {
+      var o = mymOption(S, p, n); if (!o) return "";
+      return '<button class="cxopt" data-act="cxopt" data-v="' + n + '" aria-pressed="' + (X.opt === n) + '"><b>' + n + " years</b> " + esc(mymStatus(p)) +
+        "<span>" + yearsOf(o.c.contractInfo).map(function (x) { return (season + x.y - 1) + " " + kText(x.k); }).join(" · ") + "</span><span>Total " + esc(F.money(o.c.tcv)) + " · Guaranteed " + esc(F.money(o.c.gtd)) + "</span></button>";
+    }).join("") + "</div>";
+    var pick = X.opt === 2 || X.opt === 3 ? mymOption(S, p, X.opt) : null;
+    if (!pick) return out + "</div></div>";
+    if (pick.err) return out + '<div class="ex cxerr">' + esc(pick.err) + "</div></div></div>";
+    return out + baTable(S, p, { contractStatus: mymStatus(p), contractLength: X.opt, salaryToSend: pick.c.perYear, contractInfo: pick.c.contractInfo }, X, { act: "cxextgo", label: "MYM " + p.name }) + "</div></div>";
+  }
+  function mymPayload(S, cfg, p, years) {
+    var M = MYMX(), o = mymOption(S, p, years); if (!M || !o || o.err) return null;
+    var t = S.model.teams.filter(function (x) { return x.id === p.franchiseId; })[0];
+    return M.buildMymPayload({ leagueId: cfg.leagueId, year: cfg.season, contract: o.c, rosterRow: rowOf(p), pid: p.id, playerName: p.rawName, fid: p.franchiseId,
+      franchiseName: t ? t.name : "", position: p.rawPos, acquisitionDate: o.acq ? o.acq.date : "", acquisitionType: o.acq ? o.acq.label : "", dryRun: false, commishOverride: false });
+  }
   function extSheet(S) {
     var X = S.cx && S.cx.ext, p = X && S.model && S.model.byId[X.pid];
     var head = '<div class="layer"><div class="scrim" data-act="cxextno"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="Extend a contract" tabindex="-1"><div class="grab"></div>';
-    if (!p || !mine(S, p)) return head + '<div class="top"><h3>Extend</h3><button class="btn" data-act="cxextno">Close</button></div><div class="ex">Only his owner, signed in, can extend him.</div></div></div>';
+    if (!p || !mine(S, p)) return head + '<div class="top"><h3>Extend</h3><button class="btn" data-act="cxextno">Close</button></div><div class="ex">Only his owner can extend him.</div></div></div>';
+    if (X.kind === "mym") return mymSheet(S, X, p, head);
     var season = S.model.season, opts = extOptions(p), pick = X.opt != null && X.opt !== "L" ? opts[X.opt] : null;
     var out = head + '<div class="top"><h3>Extend ' + esc(p.name) + '</h3><button class="btn" data-act="cxextno">Close</button></div>' +
       '<div class="ex">Now: ' + esc(s(p.type) || "Contract") + " · " + (p.years || 0) + (p.years === 1 ? " year left" : " years left") + " · " + esc(F.money(p.salary)) + " this season</div>";
-    if (!opts.length) return out + '<div class="card"><b>No price for him yet.</b><div class="ex">Front Office can price him.</div></div></div></div>';
+    if (!opts.length) return out + '<div class="card"><b>No extension price for him yet.</b></div></div></div>';
     // Keith 2026-11-29: "make sure you check the loaded contract counts before allowing a loaded extension". The count shows on the choice
     // itself, and the choice is off at the cap or when the count can't be trusted; app.js counts again from a fresh MFL read before sending.
     var two = twoYearFlat(opts), cap = two ? loadedCap(S, p) : null;
@@ -321,8 +335,8 @@
       return '<button class="cxopt" data-act="cxopt" data-v="' + i + '" aria-pressed="' + (X.opt === i) + '"><b>' + (o.yearsToAdd === 2 ? "2 more years" : "1 more year") + "</b> " + esc(o.contractStatus) +
         "<span>" + esc(ys) + "</span><span>Total " + esc(F.money(o.tcv)) + (gtdOf(o.contractInfo) != null ? " · Guaranteed " + esc(kText(gtdOf(o.contractInfo))) : "") + "</span></button>";
     }).join("") + (two ? '<button class="cxopt" data-act="cxopt" data-v="L" aria-pressed="' + (X.opt === "L") + '"' + (cap.ok ? "" : " disabled") + '><b>2 more years, loaded</b> Vet-Ext2-FL or -BL' +
-      "<span>You enter " + (season + 1) + "; " + (season + 2) + " fills in. Same total as 2 more years.</span>" +
-      "<span>" + (cap.ok ? "Loaded contracts after this: " + cap.count + " of " + cap.max + "." : esc(cap.why)) + "</span></button>" : "") + "</div>";
+      "<span>You set " + (season + 1) + "; " + (season + 2) + " fills in. Same total.</span>" +
+      "<span>" + (cap.ok ? "Your loaded contracts after this: " + cap.count + " of " + cap.max + "." : esc(cap.why)) + "</span></button>" : "") + "</div>";
     if (X.opt === "L") {
       if (!cap || !cap.ok) return out + "</div></div>";
       var L = loaded(S, p, X.y2 == null ? null : X.y2);
@@ -331,7 +345,7 @@
       return out + '<div class="lbl">Set the years</div><div class="card cxld">' +
         '<div class="cxo"><span>' + season + " (stays)</span><span>" + esc(F.money(L.option.yrs[0])) + "</span></div>" +
         '<label class="cxin" for="cxy2"><span><b>' + (season + 1) + '</b></span><span class="cxinw">$<input id="cxy2" type="text" inputmode="numeric" autocomplete="off" maxlength="7" value="' + esc(shown) + '" aria-describedby="cxldh">K</span></label>' +
-        '<div class="ex" id="cxldh">Whole thousands, from ' + esc(kText(L.c.minExtYear / 1000)) + " to " + esc(kText((L.c.extensionTotal - L.c.minExtYear) / 1000)) + " (each extension year at least 20% of " + esc(F.money(L.c.extensionTotal)) + ").</div>" +
+        '<div class="ex" id="cxldh">' + esc(kText(L.c.minExtYear / 1000)) + " to " + esc(kText((L.c.extensionTotal - L.c.minExtYear) / 1000)) + ", in thousands.</div>" +
         '<div id="cxldout">' + loadedOut(S, p) + "</div></div></div></div>";
     }
     if (!pick) return out + "</div></div>";
@@ -346,9 +360,9 @@
   }
   // a team's loaded count from a fresh MFL roster read (app.js asks for one right before a loaded extension is sent)
   function capFromRows(rows, pid) {
-    var M = MYAC(); if (!M) return { ok: false, why: "Your loaded-contract count can’t be checked." };
+    var M = MYAC(); if (!M) return { ok: false, why: "Can’t check your loaded contracts right now." };
     if (!pid || !rows.some(function (r) { return String(r.id) === String(pid); })) return { ok: false, why: "He isn’t on your roster on MFL right now." };
-    return resultingLoaded(M, rows, pid, true);
+    return resultingLoaded(M, rows, pid);
   }
-  return { parseK: parseK, loadedOut: loadedOut, capFromRows: capFromRows, loaded: loaded, loadedCap: loadedCap, extOptions: extOptions, extSheet: extSheet, extPayload: extPayload, fresh: fresh, ACTIONS: ACTIONS, chipRow: chipRow, actionBody: actionBody, profileLine: profileLine, inputs: inputs, ladderFrom: ladderFrom, eligible: eligible, deadlineFor: deadlineFor, install: install, rowOf: rowOf, fmtDate: fmtDate, TAG_NOTE: TAG_NOTE };
+  return { mymPayload: mymPayload, parseK: parseK, loadedOut: loadedOut, capFromRows: capFromRows, loaded: loaded, loadedCap: loadedCap, extOptions: extOptions, extSheet: extSheet, extPayload: extPayload, fresh: fresh, teamActions: teamActions, openFor: openFor, profileActions: profileActions, inputs: inputs, ladderFrom: ladderFrom, eligible: eligible, deadlineFor: deadlineFor, install: install, rowOf: rowOf, fmtDate: fmtDate };
 });

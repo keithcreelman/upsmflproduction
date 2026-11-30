@@ -136,7 +136,7 @@
       U.photo.attach(img, urls, function (src) { S.photoSource = S.photoSource || {}; S.photoSource[img.getAttribute("data-chain")] = src; }, known);
     });
     var tp = S.profile && U.model.playerOf(S, S.profile.pid);
-    var tname = S.beta ? "UPS 2.0 BETA" : S.submitMode ? "UPS TEST · UPS 2027" : "UPS 2027 Preview 0";   // the tab keeps the build's own name (Beta deploy 2026-11-29 showed "Preview 0")
+    var tname = S.beta ? "UPS 2.0 BETA" : S.submitMode ? "UPS 2027 Test" : "UPS 2027";   // the tab keeps the build's own name (Beta deploy 2026-11-29 showed "Preview 0")
     document.title = tp ? tp.name + " · " + tname : tname;
     ensureBreakdowns();
     ensureProjections(false);
@@ -283,13 +283,13 @@
       if (mine !== gen || S.sample.on) return; // Sample mode was switched on (or a newer load started) while this read was out
       var rw = r.roster.state === "ok" ? r.roster.data : null;
       if (!rw || rw.ok !== true || !Array.isArray(rw.teams) || !rw.teams.length) {
-        S.load = { core: "error", coreNotes: [], error: r.roster.state === "ok" ? "The league data came back in an unexpected shape." : r.roster.error };
+        S.load = { core: "error", coreNotes: [], error: r.roster.state === "ok" ? "Couldn’t load the league." : r.roster.error };
         return render();
       }
       var notes = [];
-      if (r.league.state !== "ok") notes.push("League roster limits did not load, so counts show without limits (" + r.league.error + ").");
-      if (!r.week) notes.push("The current lineup week could not be read, so no starters are shown.");
-      else if (r.weekly.state !== "ok") notes.push("MFL’s submitted lineups could not be read (" + r.weekly.error + ").");
+      if (r.league.state !== "ok") notes.push("Roster limits didn’t load, so counts show without them.");
+      if (!r.week) notes.push("Couldn’t find this week’s lineup, so starters aren’t shown.");
+      else if (r.weekly.state !== "ok") notes.push("Couldn’t load lineups from MFL.");
       S.model = U.model.build(rw, r.league.state === "ok" ? r.league.data : null, r.weekly.state === "ok" ? r.weekly.data : null, r.week, parseInt(cfg.season, 10));
       // Keith 2026-11-28 ("A"): a future week can be set only when the worker says it checks one (an older worker writes the current week instead)
       S.futureOk = !!(S.submitMode && r.weekRead && r.weekRead.state === "ok" && r.weekRead.data && r.weekRead.data.future_lineups === true);
@@ -614,7 +614,7 @@
     loadPenalty(false);
     if (S.profile.tab === "perf") ensurePerformance();
     if (S.profile.tab === "news") rsProfile(false);
-    if (S.profile.tab === "contract") ensureCx(false);
+    ensureCx(false);   // the profile's Actions box shows the open contract actions on every tab
   }
   function closeLayer() {
     var wasProfile = !!S.profile;
@@ -786,7 +786,7 @@
     return TT().offers(cfg, me).then(function (r) {
       S.tr.offers = r.ok && r.body && r.body.ok !== false ? { state: "ok", inc: r.body.incoming || [], out: r.body.outgoing || [], at: Date.now() } : { state: "error", why: U.trades.why(r, "Couldn’t read your offers.") };
       render(true); return S.tr.offers;
-    }, function () { S.tr.offers = { state: "error", why: "Couldn’t reach the worker." }; render(true); return S.tr.offers; });
+    }, function () { S.tr.offers = { state: "error", why: "Couldn’t connect." }; render(true); return S.tr.offers; });
   }
   function readThree(me) {
     S.tr.three = { state: "loading" };
@@ -801,7 +801,7 @@
     TT().assets(cfg, fid).then(function (r) {
       S.tr.inv[fid] = r.ok && r.body && Array.isArray(r.body.players) ? { state: "ok", players: r.body.players, future_picks: r.body.future_picks || [] } : { state: "error", why: U.trades.why(r, "Couldn’t read this team.") };
       render(true);
-    }, function () { S.tr.inv[fid] = { state: "error", why: "Couldn’t reach the worker." }; render(true); });
+    }, function () { S.tr.inv[fid] = { state: "error", why: "Couldn’t connect." }; render(true); });
   }
   function trDraftChanged() {
     var me = trMe();
@@ -820,7 +820,7 @@
       if (S.tr.chk.sig !== B.sig) return;   // the offer changed while it was being checked
       S.tr.chk = r.ok && r.body && r.body.ok !== false && r.body.compliance ? { state: "ok", sig: B.sig, c: r.body.compliance } : { state: "error", sig: B.sig, why: U.trades.why(r, "Couldn’t check this trade.") };
       render(true);
-    }, function () { if (S.tr.chk.sig === B.sig) { S.tr.chk = { state: "error", sig: B.sig, why: "Couldn’t reach the worker." }; render(true); } });
+    }, function () { if (S.tr.chk.sig === B.sig) { S.tr.chk = { state: "error", sig: B.sig, why: "Couldn’t connect." }; render(true); } });
   }
   function trResult(r) { r.kind = "trade"; S.submit = r; S.sheet = "result"; S.tr.busy = false; if (r.state === "confirmed" && S.tr.view !== "build") S.tr.view = "list"; render(); }
   // Keith 2026-11-27: a counter went through on MFL but the phone showed "No answer" (the worker answered OK after 13 s; the reply never reached the
@@ -844,7 +844,7 @@
           return before.indexOf(String(t.id)) < 0 && fids === team;   // a lost reply: a new one with these two teams
         });
         if (found) { S.tr.d3 = U.trades.blankDraft3(); S.tr.chk = { state: "idle", sig: "" }; S.tr.note = false; S.tr.view = "list"; }
-        trResult(Object.assign(head, found ? { state: "confirmed", text: "Waiting on both teams.", key: key } : lost ? { state: "unconfirmed", title: "No answer", text: "The worker didn’t answer (" + lost + ") and the Ménage list doesn’t show it. Check before sending again." } : { state: "unconfirmed", title: "Sent, not confirmed", text: "The trade list doesn’t show it yet.", key: key }));
+        trResult(Object.assign(head, found ? { state: "confirmed", text: "Waiting on both teams.", key: key } : lost ? { state: "unconfirmed", title: "No answer", text: "It isn’t on the Ménage list. Check before sending again." } : { state: "unconfirmed", title: "Sent, not confirmed", text: "Not on the trade list yet.", key: key }));
       });
     };
     TT().threeCreate(cfg, me, B.body).then(function (r) {
@@ -855,7 +855,7 @@
   }
   function tr3Act(kind, id) {
     var me = trMe(); if (!me || S.tr.busy) return;
-    var head = kind === "cancel" ? { okTitle: "Ménage cancelled", noTitle: "Not cancelled" } : kind === "accept" ? { okTitle: "Accepted", noTitle: "NOT accepted" } :
+    var head = kind === "cancel" ? { okTitle: "Ménage canceled", noTitle: "Not canceled" } : kind === "accept" ? { okTitle: "Accepted", noTitle: "NOT accepted" } :
       kind === "decline" ? { okTitle: "Ménage declined", noTitle: "NOT declined" } : { okTitle: "Re-checked", noTitle: "Still held" };
     S.tr.busy = true; S.sheet = null; render(true);
     var check = function (b, key, lost) {
@@ -865,7 +865,7 @@
         var done = kind === "cancel" || kind === "decline" ? L.state === "ok" && (!t || t.status === "cancelled") :
           kind === "accept" ? L.state === "ok" && (!t || (mineNow && mineNow.state === "accepted") || t.status !== "collecting") : !lost;
         var text = kind === "accept" ? (t && t.state_view && t.state_view.label ? String(t.state_view.label) + "." : "Confirmed.") : kind === "recheck" ? String(b.message || "Checked again.") : "Confirmed.";
-        trResult(Object.assign(head, done ? { state: "confirmed", text: text, key: key } : lost ? { state: "unconfirmed", title: "No answer", text: "The worker didn’t answer (" + lost + ") and the Ménage list doesn’t show the change." } : { state: "unconfirmed", title: "Not confirmed", text: "The trade list doesn’t show it yet.", key: key }));
+        trResult(Object.assign(head, done ? { state: "confirmed", text: text, key: key } : lost ? { state: "unconfirmed", title: "No answer", text: "The Ménage list doesn’t show the change." } : { state: "unconfirmed", title: "Not confirmed", text: "Not on the trade list yet.", key: key }));
       });
     };
     (kind === "cancel" ? TT().threeCancel(cfg, me, id) : kind === "accept" || kind === "decline" ? TT().threeRespond(cfg, me, id, kind) : TT().threeRecheck(cfg, me, id)).then(function (r) {
@@ -886,7 +886,7 @@
         var found = O.state === "ok" ? U.trades.findSent(fresh, B.body.to_franchise_id, B.expect) : null;
         if (found && ctr && trOffer(ctr.tid)) found = null;   // a counter is done only when the original offer is gone too
         if (found) { S.tr.d = U.trades.blankDraft(); S.tr.chk = { state: "idle", sig: "" }; S.tr.note = false; S.tr.counter = null; S.tr.view = "list"; }
-        trResult(Object.assign(head, found ? { state: "confirmed", text: "Confirmed on MFL.", key: key } : lost ? { state: "unconfirmed", title: "No answer", text: "The worker didn’t answer (" + lost + ") and MFL’s offer list doesn’t show it. Check MFL before sending again." } : { state: "unconfirmed", title: "Sent, not confirmed", text: "MFL’s offer list doesn’t show it yet.", key: key }));
+        trResult(Object.assign(head, found ? { state: "confirmed", text: "Confirmed on MFL.", key: key } : lost ? { state: "unconfirmed", title: "No answer", text: "It isn’t on MFL’s offer list. Check MFL before sending again." } : { state: "unconfirmed", title: "Sent, not confirmed", text: "Not on MFL’s offer list yet.", key: key }));
       });
     };
     // A counter is the classic app's COUNTER: the worker declines the offer on MFL and sends this one back to the team that made it.
@@ -907,7 +907,7 @@
     var ask = x.inc ? TT().action(cfg, me, "preview", tid, "") : TT().check(cfg, me, trMovements(me, x)).then(function (r) {
       return r.ok && r.body && r.body.ok !== false && r.body.compliance ? { ok: true, status: 200, body: { ok: true, compliance: r.body.compliance } } : r; });
     ask.then(function (r) { if (S.tr.rv && S.tr.rv.tid === tid) { Object.assign(S.tr.rv, U.trades.review(r)); render(true); } },
-      function () { if (S.tr.rv && S.tr.rv.tid === tid) { S.tr.rv.state = "error"; S.tr.rv.why = "Couldn’t reach the worker."; render(true); } });
+      function () { if (S.tr.rv && S.tr.rv.tid === tid) { S.tr.rv.state = "error"; S.tr.rv.why = "Couldn’t connect."; render(true); } });
   }
   function trMovements(me, x) {
     var mv = function (from, to, toks) { var cap = 0, at = []; toks.forEach(function (t) { var m = /^BB_(\d+(?:\.\d+)?)$/.exec(t); if (m) cap += Math.round(Number(m[1]) / 1000); else at.push(/^\d+$/.test(t) ? "P_" + t : t); }); return { from: from, to: to, asset_tokens: at, cap_k: cap }; };
@@ -937,11 +937,11 @@
     var me = trMe(), rv = S.tr.rv; if (!me || !rv || rv.ackBusy) return;
     rv.ackBusy = true; render(true);
     TT().action(cfg, me, "ack_cap", rv.tid, "").then(function (r) { rv.ackBusy = false; rv.ackMsg = r.ok && r.body && r.body.ok === true ? "Acknowledged." : U.trades.why(r, "Couldn’t acknowledge."); trReview(rv.tid); },
-      function () { rv.ackBusy = false; rv.ackMsg = "Couldn’t reach the worker."; render(true); });
+      function () { rv.ackBusy = false; rv.ackMsg = "Couldn’t connect."; render(true); });
   }
   // accept | reject | revoke. A confirmed result needs MFL's own answer afterwards: the offer is gone from the pending list, and for an accept the players
   // received are on the owner's MFL roster.
-  var TR_ACT = { accept: { ok: "Trade accepted", no: "Trade NOT accepted" }, reject: { ok: "Offer declined", no: "Offer NOT declined" }, revoke: { ok: "Offer cancelled", no: "Offer NOT cancelled" } };
+  var TR_ACT = { accept: { ok: "Trade accepted", no: "Trade NOT accepted" }, reject: { ok: "Offer declined", no: "Offer NOT declined" }, revoke: { ok: "Offer canceled", no: "Offer NOT canceled" } };
   function trAct(verb, tid, note) {
     var me = trMe(), o = trOffer(tid), M = TR_ACT[verb]; if (!me || !o || !M || S.tr.busy) return;
     if (verb === "accept" && !(S.tr.rv && S.tr.rv.data && S.tr.rv.data.canAccept && U.trades.gate(S).ok)) return;
@@ -953,12 +953,12 @@
       return Promise.all([readOffers(me), rosterCheck]).then(function (res) {
         var gone = res[0].state === "ok" && !trOffer(tid), done = gone && res[1];
         if (verb === "accept" && done) { S.profile = null; S.tr.inv = {}; S.penalty = { state: "idle" }; loadCore(); }
-        trResult(Object.assign(head, done ? { state: "confirmed", text: "Confirmed on MFL." + (review || ""), key: key } : lost ? { state: "unconfirmed", title: "No answer", text: "The worker didn’t answer (" + lost + ") and MFL " + (verb === "accept" ? "doesn’t show the trade yet." : "still lists the offer.") + " Check MFL before trying again." } : { state: "unconfirmed", title: "Sent, not confirmed", text: verb === "accept" ? "Your MFL roster doesn’t show it yet." : "MFL still lists the offer.", key: key }));
+        trResult(Object.assign(head, done ? { state: "confirmed", text: "Confirmed on MFL." + (review || ""), key: key } : lost ? { state: "unconfirmed", title: "No answer", text: "MFL " + (verb === "accept" ? "doesn’t show the trade yet." : "still lists the offer.") + " Check MFL before trying again." } : { state: "unconfirmed", title: "Sent, not confirmed", text: verb === "accept" ? "Not on your MFL roster yet." : "MFL still lists the offer.", key: key }));
       });
     };
     TT().action(cfg, me, verb, tid, note || "").then(function (r) {
       var b = r.body || {};
-      if (b.code === "execution_unconfirmed" || b.code === "execution_in_progress") return trResult(Object.assign(head, { state: "unconfirmed", title: "Not confirmed", text: "Couldn’t confirm MFL processed it. It wasn’t sent again.", key: r.key }));
+      if (b.code === "execution_unconfirmed" || b.code === "execution_in_progress") return trResult(Object.assign(head, { state: "unconfirmed", title: "Not confirmed", text: "Not confirmed on MFL. It wasn’t sent again.", key: r.key }));
       if ((!r.ok || b.ok === false) && b.code !== "already_executed") return trResult(Object.assign(head, { state: "refused", text: "Nothing changed on MFL.", reason: U.trades.why(r), key: r.key }));
       return check(r.key, "", b.needs_review || b.execution_state === "executed_needs_review" ? " The commissioner finishes the contract step." : "");
     }, function (e) { return check("", lostText(e), ""); });
@@ -971,7 +971,7 @@
     var m = S.mk; m[key] = { state: "loading" }; render(true);
     return ask().then(function (r) {
       var d = r && r.ok && r.body && r.body.ok !== false ? parse(r.body) : null;
-      m[key] = d != null ? { state: "ok", data: d, at: Date.now() } : { state: "error", why: MK().why(r, "Couldn’t read MFL.") };
+      m[key] = d != null ? { state: "ok", data: d, at: Date.now() } : { state: "error", why: MK().why(r, "Couldn’t reach MFL.") };
       render(true); return m[key];
     }, function (e) { m[key] = { state: "error", why: String((e && e.message) || e) }; render(true); return m[key]; });
   }
@@ -1010,6 +1010,7 @@
   function cxExtend() {
     var X = S.cx && S.cx.ext, p = X && S.model && S.model.byId[X.pid];
     if (!X || X.busy || !p || !U.submit || !S.submitMode || !(S.me && S.me.signedIn && S.me.fid === p.franchiseId)) return;
+    if (X.kind === "mym") return cxMym(X, p);
     var typedBad = X.y2txt != null && X.y2 === null;   // the box holds something that isn't a whole number (untouched: the flat split shown)
     var LD = X.opt === "L" ? (S.cxUi.loadedCap(S, p).ok && !typedBad ? S.cxUi.loaded(S, p, X.y2) : null) : null;
     var opt = X.opt === "L" ? (LD && !LD.err ? LD.option : null) : S.cxUi.extOptions(p)[X.opt], payload = opt ? S.cxUi.extPayload(S, cfg, p, opt) : null;
@@ -1018,13 +1019,25 @@
     // Keith 2026-11-29: "make sure you check the loaded contract counts before allowing a loaded extension". The worker enforces the 5-loaded cap
     // only for restructures, so before a loaded extension is sent the team's contracts are read from MFL again and counted; at the cap, or when
     // the count can't be read or trusted, nothing is sent.
-    var gate = X.opt === "L" ? U.submit.teamContracts(cfg, p.franchiseId).then(function (rows) { return S.cxUi.capFromRows(rows, p.id); }, function (e) { return { ok: false, why: "Your loaded-contract count couldn’t be read from MFL (" + (e && e.message || e) + ")." }; }) : Promise.resolve({ ok: true });
+    var gate = X.opt === "L" ? U.submit.teamContracts(cfg, p.franchiseId).then(function (rows) { return S.cxUi.capFromRows(rows, p.id); }, function (e) { return { ok: false, why: "Couldn’t check your loaded contracts on MFL." }; }) : Promise.resolve({ ok: true });
     gate.then(function (g) {
       if (!g.ok) return { state: "refused", reason: g.why };
       return U.submit.extend(cfg, p.franchiseId, payload);
     }).then(function (r) {
       S.cx.ext = null;
       S.submit = { state: r.state, okTitle: "Extended", noTitle: "Not extended", title: r.state === "different" ? "Check MFL" : r.state === "unconfirmed" ? "Sent, not confirmed" : "", text: r.state === "refused" ? "His contract is unchanged." : r.text, reason: r.reason || "", key: r.key, fid: p.franchiseId };
+      if (r.state === "confirmed") { S.profile = null; S.penalty = { state: "idle" }; loadCore(); }
+      S.sheet = "result"; render();
+    });
+  }
+  // Contracts R17c (Keith 2026-11-29 "Next"): one MYM, the payload from the phone app's MYM mirror, confirmed only from MFL's read-back
+  function cxMym(X, p) {
+    var payload = (X.opt === 2 || X.opt === 3) ? S.cxUi.mymPayload(S, cfg, p, X.opt) : null;
+    if (!payload) return;
+    X.busy = true; render(true);
+    U.submit.mym(cfg, p.franchiseId, payload).then(function (r) {
+      S.cx.ext = null;
+      S.submit = { state: r.state, okTitle: "MYM done", noTitle: "No MYM", title: r.state === "different" ? "Check MFL" : r.state === "unconfirmed" ? "Sent, not confirmed" : "", text: r.state === "refused" ? "His contract is unchanged." : r.text, reason: r.reason || "", key: r.key, fid: p.franchiseId };
       if (r.state === "confirmed") { S.profile = null; S.penalty = { state: "idle" }; loadCore(); }
       S.sheet = "result"; render();
     });
@@ -1192,14 +1205,14 @@
     var want = M.wire(bs.work), round = bs.round, head = { okTitle: want.length ? "Bids saved on MFL" : "Group withdrawn", noTitle: want.length ? "Bids NOT saved" : "Group NOT withdrawn" };
     WV().pending(cfg).then(function (r) {
       var now = r && r.ok ? M.pendRounds(r.body) : null;
-      if (!now) return mkResult(Object.assign(head, { state: "refused", text: "Nothing was sent.", reason: "Couldn’t read your bids on MFL just before sending." }), mkBack("mkbid"));
+      if (!now) return mkResult(Object.assign(head, { state: "refused", text: "Nothing was sent.", reason: "Couldn’t check your bids on MFL." }), mkBack("mkbid"));
       if (!M.samePicks(M.picksOf(now, round), bs.base)) { S.mk.busy = false; S.mk.pend = { state: "ok", data: now, at: Date.now() }; bs.stale = true; render(true); return null; }
       return WV().bid(cfg, me, round, want).then(function (res) {
         var o = M.bidOutcome(res, round, want);
         if (o.state === "confirmed") { S.mk.bs = null; return mkPending().then(function () { mkResult(Object.assign(head, { state: "confirmed", text: want.length ? "Group " + round + " · confirmed on MFL." : "Confirmed on MFL.", key: res.key })); }); }
         if (o.state === "refused") return mkResult(Object.assign(head, { state: "refused", text: "Nothing changed on MFL.", reason: o.reason, key: res.key }), mkBack("mkbid"));   // back to the sheet: Try again is safe only after a refusal
         S.mk.bs = null;
-        return mkPending().then(function () { mkResult(Object.assign(head, { state: "unconfirmed", title: o.state === "different" ? "MFL shows different bids" : "Sent, not confirmed", text: o.state === "different" ? "Your Bids tab shows what MFL holds." : "MFL took it, but your bids couldn’t be read back. Check the Bids tab before sending again.", key: res.key })); });
+        return mkPending().then(function () { mkResult(Object.assign(head, { state: "unconfirmed", title: o.state === "different" ? "MFL shows different bids" : "Sent, not confirmed", text: o.state === "different" ? "The Bids tab shows what’s on MFL." : "MFL took it, but it isn’t confirmed. Check the Bids tab before sending again.", key: res.key })); });
       }, function (e) {
         var lost = String((e && e.message) || e);
         return WV().pending(cfg).then(function (r2) {
@@ -1207,10 +1220,10 @@
           if (after) S.mk.pend = { state: "ok", data: after, at: Date.now() };
           if (after && M.samePicks(M.picksOf(after, round), want)) { S.mk.bs = null; return mkResult(Object.assign(head, { state: "confirmed", text: "Group " + round + " · confirmed on MFL." })); }
           S.mk.bs = null;
-          mkResult(Object.assign(head, { state: "unconfirmed", title: "No answer", text: "The worker didn’t answer (" + lost + ")" + (after ? " and MFL’s bids don’t show the change." : ".") + " Check the Bids tab before sending again." }));
-        }, function () { S.mk.bs = null; mkResult(Object.assign(head, { state: "unconfirmed", title: "No answer", text: "The worker didn’t answer (" + lost + "). Check MFL before sending again." })); });
+          mkResult(Object.assign(head, { state: "unconfirmed", title: "No answer", text: (after ? "Your bids on MFL show no change. " : "") + "Check the Bids tab before sending again." }));
+        }, function () { S.mk.bs = null; mkResult(Object.assign(head, { state: "unconfirmed", title: "No answer", text: "Check MFL before sending again." })); });
       });
-    }, function (e) { mkResult(Object.assign(head, { state: "refused", text: "Nothing was sent.", reason: "Couldn’t read your bids on MFL just before sending (" + ((e && e.message) || e) + ")." })); });
+    }, function (e) { mkResult(Object.assign(head, { state: "refused", text: "Nothing was sent.", reason: "Couldn’t check your bids on MFL." })); });
   }
   function mkSendAdd() {
     var ad = S.mk.ad, me = mkMe(), M = MK();
@@ -1227,8 +1240,8 @@
       var lost = String((e && e.message) || e);
       TT().rosterIds(cfg, me).then(function (ids) {
         if (ids.indexOf(String(ad.pid)) >= 0) return mkResult(Object.assign(head, { state: "confirmed", text: "On your roster · confirmed on MFL." }), done);
-        mkResult(Object.assign(head, { state: "unconfirmed", title: "No answer", text: "The worker didn’t answer (" + lost + ") and your MFL roster doesn’t show him. Check MFL before trying again." }));
-      }, function () { mkResult(Object.assign(head, { state: "unconfirmed", title: "No answer", text: "The worker didn’t answer (" + lost + "). Check MFL before trying again." })); });
+        mkResult(Object.assign(head, { state: "unconfirmed", title: "No answer", text: "He isn’t on your MFL roster. Check MFL before trying again." }));
+      }, function () { mkResult(Object.assign(head, { state: "unconfirmed", title: "No answer", text: "Check MFL before trying again." })); });
     });
   }
   function mkGo(pid) {
@@ -1439,10 +1452,11 @@
     else if (act === "lgbv") { if (v === "pos" || v === "slot") { S.lg.brk = v; render(true); } }
     else if (act === "lgretry") { ensureLeague(true); }
     else if (act === "sub") { S.sub = v; render(); ensureIntel(); if (v === "trades" && S.tr) loadTrades(false); if (v === "contracts") ensureCx(false); }
-    else if (act === "cxa" && S.cx) { S.cx.a = v || ""; render(); ensureCx(false); }
     else if (act === "cxretry" && S.cx) { render(); ensureCx(true); }
-    else if (act === "cxext" && S.cx && S.submitMode) { S.cx.ext = { pid: v, opt: null, busy: false }; S.sheet = "cxext"; render(); }
-    else if (act === "cxopt" && S.cx && S.cx.ext && !S.cx.ext.busy) { S.cx.ext.opt = v === "L" ? "L" : parseInt(v, 10); S.cx.ext.y2 = null; S.cx.ext.y2txt = null; render(true); }
+    else if (act === "cxf" && S.cx) { S.cx.f = v || ""; render(); }   // Contracts: the Contract actions filter (narrows the contracts list)
+    else if (act === "cxext" && S.cx && S.submitMode) { S.cx.ext = { pid: v, kind: "ext", opt: null, busy: false }; S.sheet = "cxext"; render(); }
+    else if (act === "cxmym" && S.cx && S.submitMode) { S.cx.ext = { pid: v, kind: "mym", opt: null, busy: false }; S.sheet = "cxext"; render(); }
+    else if (act === "cxopt" && S.cx && S.cx.ext && !S.cx.ext.busy) { S.cx.ext.opt = v === "L" && S.cx.ext.kind !== "mym" ? "L" : parseInt(v, 10); S.cx.ext.y2 = null; S.cx.ext.y2txt = null; render(true); }
     else if (act === "cxextno" && S.cx && S.cx.ext && !S.cx.ext.busy) { S.cx.ext = null; S.sheet = null; render(); }
     else if (act === "cxextgo") cxExtend();   // Team › Trades (Keith 2026-11-28)
     else if (act === "view") { if (v === "lineup" || v === "byes") { S.view = v; S.sheet = null; render(); ensureIntel(); } }

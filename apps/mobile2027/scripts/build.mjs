@@ -216,12 +216,29 @@ export function deriveMyacPure(text) {
   if (/(?:^|[^A-Za-z0-9_$])fetch\b/.test(stripComments(out))) return { ok: false, why: "network code is left" };
   return { ok: true, text: out };
 }
+// Contracts R17c, MYM (Keith 2026-11-29 "Next"): the phone app's MYM file (site/m/front_office_mym_submit.js: mymSubType, buildMymContract,
+// validateMym, buildMymPayload) minus exactly its network spans (POST helpers and submitMym) and that export entry.
+export function deriveMymPure(text) {
+  let out = text;
+  const cuts = [["  // \u2500\u2500 HTTP submit helpers (same pattern as front_office_myac_submit.js)", "  // Build the MYM submit payload"], ["  function submitMym(args) {", "  window.UPS_M_FO_MYM = {"]];
+  for (const [a, b] of cuts) {
+    const i = findOnce(out, a), j = findOnce(out, b);
+    if (i < 0 || j < 0 || j < i) return { ok: false, why: "a network span's anchors were not found exactly once, in order" };
+    out = out.slice(0, i) + out.slice(j);
+  }
+  const e = "    buildMymPayload: buildMymPayload,\n    submitMym: submitMym\n";
+  if (findOnce(out, e) < 0) return { ok: false, why: "the submitMym export entry was not found exactly once" };
+  out = out.split(e).join("    buildMymPayload: buildMymPayload\n");
+  if (/(?:^|[^A-Za-z0-9_$])fetch\b/.test(stripComments(out))) return { ok: false, why: "network code is left" };
+  return { ok: true, text: out };
+}
 export const DERIVED = [{ name: "injury_status.js", out: "injury_status.pure.js", derive: deriveInjuryPure }, { name: "live_scoring.js", out: "live_scoring.pure.js", derive: deriveLivePure },
   { name: "seeding.js", dir: "worker/src", out: "seeding.pure.js", derive: deriveEsmGlobal("UPSSeeding", ["SEED_STEPS", "LADDERS", "playoffLadders", "HAWK_TUAH_STEPS", "playoffField", "legacyStandingsTiebreak", "modernField"]) },
   { name: "standings_truth.js", dir: "worker/src", out: "standings_truth.pure.js", derive: deriveEsmGlobal("UPSStandingsTruth", ["playoffFlag", "regularSeasonTotals", "divisionOrder", "seedCurrentSeason"]) },
   { name: "front_office_actions.js", dir: "site/m", out: "front_office_actions.pure.js", derive: deriveCommentQuotes },
   { name: "front_office_extend_submit.js", dir: "site/m", out: "front_office_extend.pure.js", derive: deriveExtendPure },
-  { name: "front_office_myac_submit.js", dir: "site/m", out: "front_office_myac.pure.js", derive: deriveMyacPure }];
+  { name: "front_office_myac_submit.js", dir: "site/m", out: "front_office_myac.pure.js", derive: deriveMyacPure },
+  { name: "front_office_mym_submit.js", dir: "site/m", out: "front_office_mym.pure.js", derive: deriveMymPure }];
 // Where a derived copy's source lives: worker/src for the Worker's modules, else the shared folder (tests pass a fixture copy of site/shared).
 export const derivedSrc = (d, sharedDir = SHARED_DIR) => d.dir ? path.join(REPO, d.dir, d.name) : path.join(sharedDir, d.name);
 export const derivedLabel = (d) => (d.dir || "site/shared") + "/" + d.name;
@@ -332,7 +349,7 @@ export const SUBMIT_ROUTES = ["/api/submit-lineup", "/roster-workbench/action", 
   "/api/trades/3way", "/api/trades/3way/cancel", "/api/trades/3way/recheck", "/api/trades/3way/respond",   // Trades v2: the classic app's 3-team routes
   "/api/waivers/state", "/api/waivers/availability", "/api/waivers/pending", "/api/hot-cold", "/api/waivers/bbid-plan", "/api/waivers/fcfs",   // Market R14 (Keith 2026-11-28)
   "/api/mfl-detailed",
-  "/commish-contract-update"];   // Contracts R17b (Keith 2026-11-29 "Yes": Extend first): the classic app's contract write (site/m/front_office_extend_submit.js)   // Scores R15 (Keith 2026-11-28: "see the details when you click on the score"): MFL's Detailed Results lines for one player and week
+  "/commish-contract-update", "/offer-mym"];   // Contracts R17b (Keith 2026-11-29 "Yes": Extend first): the classic app's contract write (site/m/front_office_extend_submit.js)   // Scores R15 (Keith 2026-11-28: "see the details when you click on the score"): MFL's Detailed Results lines for one player and week
 export function scanSubmit(name, text) {
   const hits = [], code = stripComments(text);
   const relaxed = new Set(["a write verb as a string", "a request method other than a literal GET"]);

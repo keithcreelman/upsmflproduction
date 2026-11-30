@@ -155,9 +155,9 @@ test("a Breakdown that does not tie hides its lines and keeps the headline; an u
   const broken = text(V.app(bd({}, (r) => { r.teams.find((x) => x.franchise_id === "0010").summary.cap_total_dollars += 1000; })));
   t.match(broken, /\$299,000|\$298,000|\$1,000 Available cap space|\$3,000 Available cap space/); t.match(broken, /The salary lines don’t add up to the cap total, so only the total is shown\./); t.doesNotMatch(broken, /Recorded salaries, \d+ players/);
   const bad = text(V.app(bd({}, (r) => { r.teams.find((x) => x.franchise_id === "0010").summary.salary_adjustment_raw_rows[0].amount = "abc"; })));
-  t.match(bad, /Detail unavailable: 1 record could not be verified/); t.doesNotMatch(bad, /Cut penalties ▸/); t.match(bad, /Total committed cap \$325,000/);
+  t.match(bad, /Adjustments −\$27,000 Detail not available\./); t.doesNotMatch(bad, /Cut penalties ▸/); t.match(bad, /Total committed cap \$325,000/);
   const none = text(V.app(state({}, (r) => { delete r.teams.find((x) => x.franchise_id === "0010").summary; })));
-  t.match(none, /Unavailable: this roster read did not include the team’s cap total\./); t.doesNotMatch(none, /\$298,000|Available cap space/);
+  t.match(none, /Cap total not available\./); t.doesNotMatch(none, /\$298,000|Available cap space/);
 });
 
 test("later years: 2027 and 2028 count injured reserve in full and taxi at $0; 2027's Details hold its ledger adjustments in the same order as this season; 2028 has none and no Details", () => {
@@ -165,16 +165,17 @@ test("later years: 2027 and 2028 count injured reserve in full and taxi at $0; 2
   t.match(tx, /2027 Details ▸ \$199,000 2028 \$40,000/);
   const ok = withNext(state({ ct: { ...CT0(), cat: { "y27cut": true }, ns: true } }), LEDGER), h = text(V.app(ok));
   t.match(h, /2027 Details ▾ \$199,000 Total committed cap \$199,000 2027 adjustments Cut penalties ▾ \+\$1,000 Player Unknown Cut date not recorded \+\$1,000 Traded salary \$0 Other ▸ \+\$3,000 Rounding \$0 Total adjustments \+\$4,000 Cap charge \$203,000/);
-  t.match(h, /Recorded by UPS; on MFL after the rollover\./);
+  t.match(h, /Shows on MFL after the new season starts\./);
   t.match(h, /2028 \$40,000/); t.doesNotMatch(h, /2028 Details/, "2028 has no adjustment source");
   const fine = withNext(state({ ct: { ...CT0(), cat: { "y27other": true }, ns: true } }), LEDGER); t.match(text(V.app(fine)), /Other ▾ \+\$3,000 FA auction fine Rule 2 \+\$3,000/);
 });
 
-test("2027 states: loading, failed (Couldn't load this, Retry, disabled Report bug), none recorded, waiting for a price, not counted", () => {
+test("2027 states: loading, failed (Couldn't load this, Retry), none recorded, waiting for a price, not counted", () => {
   const open = { ...CT0(), ns: true };
   t.match(text(V.app(state({ ct: open, ns: { state: "loading" } }))), /Loading…/);
   const err = V.app(state({ ct: open, ns: { state: "error", why: "read" } })), e = text(err);
-  t.match(e, /Couldn’t load this/); t.match(err, /data-act="retryns"/); t.match(err, /<button class="btn" disabled aria-disabled="true">Report bug<\/button>/); t.match(e, /2027 Details ▾ \$199,000/); t.doesNotMatch(e, /Total adjustments|Cap charge \$2\d\d/);
+  // Keith 2026-11-29: no system wording on screen; the disabled "Report bug" placeholder button is gone
+  t.match(e, /Couldn’t load this/); t.match(err, /data-act="retryns"/); t.doesNotMatch(err, /Report bug/); t.match(e, /2027 Details ▾ \$199,000/); t.doesNotMatch(e, /Total adjustments|Cap charge \$2\d\d/);
   const empty = text(V.app(withNext(state({ ct: open }), { ok: true, rows: [], by_fid: {}, held_unpriced: [], needs_review: [] })));
   t.match(empty, /No 2027 adjustments recorded yet\./); t.match(empty, /2027 Details ▾ \$199,000/);
   const held = text(V.app(withNext(state({ ct: open }), { ...LEDGER, held_unpriced: [{ franchise_id: "0010", player_id: "9" }], needs_review: [{ franchise_id: "0010" }] })));
@@ -191,9 +192,11 @@ test("2027 cut dates: dropped_at_iso (UTC) is shown as the Eastern Time date, on
   t.match(loading, /… Cut Aug 8, 2026 \+\$1,000/); t.doesNotMatch(loading, /Player Unknown|Dyami Brown/, "no 'Player Unknown' while the list is out (the placeholder is quiet), and no name until it arrives");
 });
 
-test("2027 gap: Help names three separate statements (completeness, reconciliation, calculation) and never says an amount is wrong", () => {
+test("2027 gap: Help no longer carries the completeness / reconciliation / calculation statements, and never says an amount is wrong", () => {
   const h = text(V.app(state({ sheet: "help" })));
-  t.match(h, /Source completeness is not confirmed/); t.match(h, /Reconciliation: the listed amounts add up to the ledger’s own team total/); t.match(h, /Calculation: each amount is UPS’s cut-charge calculation/); t.match(h, /Nothing here says an amount is wrong/);
+  // Keith 2026-11-29: no system wording on screen; the next-season source statements left Help (they stay in the code and PR record)
+  t.doesNotMatch(h, /Source completeness is not confirmed|Reconciliation: the listed amounts|Calculation: each amount is UPS’s cut-charge calculation|Nothing here says an amount is wrong/);
+  t.match(h, /Later years Assumes taxi players stay on taxi and IR players count in full\. Adjustments are known for this season and next only\./);
   t.doesNotMatch(h, /incorrect|may be wrong|unreliable/i);
   t.doesNotMatch(text(V.app(state({ ct: { ...CT0(), ns: true } }))), /Source completeness|Reconciliation:|Calculation: each/, "the three statements live in Help, not on the screen");
 });
@@ -201,14 +204,15 @@ test("2027 gap: Help names three separate statements (completeness, reconciliati
 test("one Help control per Team screen, with text for the tab: the cap terms, names and cut dates, the guarantee terms and the assumptions live there", () => {
   ["roster", "contracts", "performance"].forEach((sub) => { const html = V.app(state({ sub })); t.equal((html.match(/data-act="help"/g) || []).length, 1, sub + ": exactly one help control"); t.match(html, /aria-label="Help for this screen"/); });
   const h = text(V.app(state({ sheet: "help" })));
-  ["Available cap space Total cap minus Cap charge", "Total cap The salary cap for the season", "Total committed cap Salaries, less taxi relief", "Cap charge Total committed cap plus or minus the adjustments"].forEach((x) => t.match(h, new RegExp(x), x));
-  t.match(h, /Planning assumption for later years/); t.match(h, /No injury relief is projected/); t.match(h, /taxi-eligible player can be released with a \$0 cut charge/);
-  t.match(h, /A name comes from the player ID on the charge, looked up in MFL’s complete player list/); t.match(h, /UPS’s reviewed list/); t.match(h, /Otherwise it reads|If neither names him it reads “Player Unknown”/);
-  t.match(h, /Dates are Eastern Time and shown only when verified/); t.match(h, /Cut date not recorded/); t.match(h, /Waiver drops process at 9:00 AM ET/); t.match(h, /charge season/i);
-  t.match(h, /If cut now What cutting the player today would charge against the cap/); t.match(h, /No guarantee \(a one-year original contract under \$5K, or a waiver pickup of \$4K or less in its final year, is cut free\)/); t.match(h, /\$1K rule \(a contract worth under \$5K costs \$1K while two or more years remain and nothing in its final year\)/);
-  t.match(h, /Contract Type and Source Contract Type is Veteran or Rookie/); t.match(h, /this preview has no trade records, so each says “Trade details not recorded”/);
+  ["Available cap space Total cap minus Cap charge", "Total cap The season’s salary cap", "Total committed cap Salaries, with taxi players at \\$0 and IR players at half", "Cap charge Total committed cap plus adjustments"].forEach((x) => t.match(h, new RegExp(x), x));
+  t.match(h, /Later years Assumes taxi players stay on taxi and IR players count in full/); t.match(h, /taxi-eligible players are free/);
+  // Keith 2026-11-29: no system wording on screen; the name-lookup, cut-date sourcing, "no injury relief projected" and trade-record entries left Help
+  t.doesNotMatch(h, /A name comes from the player ID|If neither names him|shown only when verified|Waiver drops process|charge season|this preview has no trade records|No injury relief is projected/i);
+  t.match(h, /Dates are Eastern Time\./);
+  t.match(h, /If cut now What cutting him today costs your cap/); t.match(h, /Some one-year deals and taxi-eligible players are free\./); t.match(h, /Under \$5K: \$1K with two or more years left, free in the final year\./);
+  t.match(h, /Contract type and source Type is Veteran or Rookie/);
   t.doesNotMatch(h, /Remaining guarantee|Weekly guarantee/, "R8: the Remaining guarantee entries are gone");
-  const r = text(V.app(state({ sheet: "help", sub: "roster" }))); t.match(r, /Can’t check/); t.match(r, /Recorded starters/); t.match(r, /Doubtful/);
+  const r = text(V.app(state({ sheet: "help", sub: "roster" }))); t.match(r, /Can’t check/); t.match(r, /Past weeks Show that week’s starters and scores only\./); t.match(r, /Doubtful/);
 });
 
 test("copy: owner-facing text never says worker, contract text or caching, on any Contracts state, the profile, Help or About", () => {
@@ -238,10 +242,10 @@ const GROWS = [
   ["flat1k", { ...SMALL, basis: "full_year_1k_contract", earned_rule: "full_year_sub_5k", penalty: 1000 }, "$1,000 $1K rule", "\\$1K drop rule: a contract worth under \\$5K costs \\$1K to cut while two or more years remain, and nothing in its final year\\."],
   ["flat", { ...SMALL, basis: "tcv_under_5k_flat", penalty: 1000 }, "$1,000 $1K rule", "\\$1K drop rule"],
   ["tcv", { ...SMALL, basis: "tcv_under_5k_final_year_exempt", earned_rule: "full_year_sub_5k", exempt_reason: "Sub-5K TCV in its final year (or a 1-year deal) — cap-free (§D2)." }, "$0 $1K rule", "\\$1K drop rule: a contract worth under \\$5K costs \\$1K to cut while two or more years remain, and nothing in its final year\\."],
-  ["new", { ...SMALL, basis: "a_rule_the_preview_has_never_seen", earned_rule: "full_year_sub_5k" }, "$0", "The cap calculation names a rule this preview does not know\\."],
+  ["new", { ...SMALL, basis: "a_rule_the_preview_has_never_seen", earned_rule: "full_year_sub_5k" }, "$0", "Cut rule not available\\."],
   ["zero", { basis: "no_penalty_zero", guaranteed: 129000, earned: 145647, penalty: 0, exempt_reason: "Earned ≥ guaranteed (no penalty)." }, "$0 Fully earned", "Guarantee rule: the guaranteed amount is fully earned, so nothing is owed\\."],
   ["amt", { basis: "guarantee_minus_earned", guaranteed: 20000, earned: 5000, penalty: 15000 }, "$15,000", "Guarantee rule: the guaranteed amount not yet earned\\."],
-  ["nofig", { basis: "guarantee_minus_earned", guaranteed: 20000, earned: 5000, penalty: null }, "Unavailable", "Unavailable No cut charge in the cap calculation for this contract\\."]
+  ["nofig", { basis: "guarantee_minus_earned", guaranteed: 20000, earned: 5000, penalty: null }, "Unavailable", "Unavailable(?! No cut charge)"]   // Keith 2026-11-29: no system wording on screen; the "No cut charge in the cap calculation" note is gone
 ];
 
 test("R8 If cut now: the column header; one amount per contract from the Worker's penalty under its own rule; Details name the rule without arithmetic; the guarantee line only under the guarantee rule", () => {

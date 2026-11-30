@@ -479,8 +479,9 @@ button.btnrow{cursor:pointer}
 @media (prefers-reduced-motion:no-preference){.layer.ctrl .rm{animation:pop .16s ease-out}@keyframes pop{from{transform:scale(.96);opacity:.6}to{transform:none;opacity:1}}}
 
 /* R13 F8: the profile's Actions (own player, Test target) */
-.pact{padding:10px 16px 4px;display:flex;flex-direction:column;gap:6px}
-.pact .btn{min-height:44px}
+.pact{padding:10px 16px 4px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.pact .lbl,.pact .ex,.pact .cxpi{flex-basis:100%}
+.pact .btn{min-height:44px;padding:0 16px}
 .rm .btn.blk{margin-top:8px;min-height:48px}
 /* Trades v1 (Keith 2026-11-26): League › Trades on the Test target */
 .tro{display:flex;flex-direction:column;gap:8px}
@@ -1039,18 +1040,16 @@ a.rsh:after{content:" ↗";color:var(--mu);font-weight:400}
 .hlogo img[hidden]{display:none}
 .scbtns .btn:only-child{grid-column:1/-1}
 /* Contracts R17a (Keith 2026-11-29 "Contracts - Chips and Actions Chips"): the action chips, each action's eligible players, the profile's open action */
-.cxch{margin-bottom:8px}
-.cxbl .ex{margin-top:4px}
-.cxl{padding-bottom:4px}
-.cxr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;width:100%;min-height:56px;padding:8px 0;border:0;border-bottom:1px solid var(--bd);background:transparent;color:var(--tx);text-align:left;font:inherit}
-.cxr:last-child{border-bottom:0}
-.cxn{grid-column:1;font-size:15px;min-width:0;overflow-wrap:anywhere}
-.cxs{grid-column:1;font-size:13px;color:var(--mu);min-width:0;overflow-wrap:anywhere}
-.cxd{grid-column:2;grid-row:1/3;text-align:right;font-size:14px;font-weight:700;white-space:nowrap}
-.cxd i{display:block;font-style:normal;font-weight:400;font-size:13px;color:var(--mu)}
-.cxd.now i,.cxd.past i{color:var(--tx);font-weight:700}
-.cxnote{margin:6px 2px 0}
+/* Team › Contracts: each player's open actions on his row (Keith 2026-11-29: no separate bucket) */
+.cxacts{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}
+.cxa{min-height:44px;padding:0 14px;border-radius:99px;border:1.5px solid var(--ac);background:transparent;color:var(--ac);font:inherit;font-size:14px;font-weight:700}
+.cxa.soon{border-color:var(--wn);color:var(--wn)}
+.cxa.now{border-color:var(--cr);color:var(--cr)}
+.cxwait{margin:0 2px 8px}
 .cxp{margin-bottom:10px}
+/* the profile's one Actions box: a contract action button carries its deadline on a second line */
+.cxpi{display:flex;flex-direction:column;gap:2px;padding:8px 2px;font-size:15px}
+.cxpi small{font-size:13px;color:var(--mu)}
 .cxo{display:flex;justify-content:space-between;gap:10px;min-height:32px;align-items:center;font-size:15px}
 .cxo span:last-child{color:var(--mu);font-size:13px;text-align:right}
 /* Contracts R17b: Extend sheet */

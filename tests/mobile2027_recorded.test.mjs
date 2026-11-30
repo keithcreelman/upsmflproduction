@@ -274,7 +274,7 @@ function boot({ data, bundle, fetchImpl, hash = "" } = {}) {
   const type = async (value, n = 20) => { (listeners.input || []).forEach((fn) => fn({ target: { id: "pfq", value } })); await tick(n); };
   return { ctx, net, click, type, html: () => appEl.innerHTML, misses: () => Array.from(ctx.UPS2027.recorded.misses), location };   // Array.from: the page's arrays belong to another realm, which a strict deepEqual would refuse
 }
-const TROUBLE = /Couldn’t load this|Couldn’t read the league data|could not be read|couldn’t be loaded|couldn’t load|Not in the recorded/;
+const TROUBLE = /Couldn’t load this|Couldn’t read the league data|could not be read|couldn’t be loaded|couldn’t load|Not in the recorded|Couldn’t load|didn’t load|Couldn’t confirm which weeks/;
 const FIRST = BUNDLE.routes[ROSTER_ROUTE].teams[0];
 
 test("ZERO NETWORK: every screen of the real app is tapped through with fetch, XMLHttpRequest and sendBeacon all throwing; nothing is unrecorded and no failure text appears", async () => {
@@ -308,7 +308,7 @@ test("ZERO NETWORK: every screen of the real app is tapped through with fetch, X
   const cat = /data-act="ctcat" data-v="(y26[^"]+)"/.exec(a.html());
   t.ok(cat, "the Blake Bombers have a 2026 adjustment category to open");
   await a.click({ "data-act": "ctcat", "data-v": cat[1] }); t.match(a.html(), /<div class="det adj">/, "a category opens its rows"); ok("category");
-  await a.click({ "data-act": "nsx" }, 60); t.match(a.html(), /Recorded by UPS; on MFL after the rollover/, "the 2027 row opens to the recorded ledger"); ok("2027 row");
+  await a.click({ "data-act": "nsx" }, 60); t.match(a.html(), /Shows on MFL after the new season starts\./, "the 2027 row opens to the recorded ledger"); ok("2027 row");
   const cat27 = /data-act="ctcat" data-v="(y27[^"]+)"/.exec(a.html());
   t.ok(cat27, "and a 2027 category");
   await a.click({ "data-act": "ctcat", "data-v": cat27[1] }); t.match(a.html(), /Cut [A-Z][a-z]{2} \d{1,2}, 202\d|Cut date not recorded/); t.doesNotMatch(a.html(), /Name unavailable/); ok("2027 category");
@@ -371,7 +371,7 @@ test("ZERO NETWORK: every screen of the real app is tapped through with fetch, X
   for (const s of ["roster", "contracts", "performance", "cap"]) {
     await a.click({ "data-act": "sub", "data-v": s }, 40);
     await a.click({ "data-act": "help" }); t.match(a.html(), /aria-label="Help for this screen"/);
-    t.match(a.html(), /This preview uses a recorded snapshot taken Sun Nov 22, 2026, 10:22 AM ET, so the figures will not move\./, "Help says so on " + s); await a.click({ "data-act": "close" });
+    t.match(a.html(), /<h4>Data<\/h4><p>As of Sun Nov 22, 2026, 10:22 AM ET\./, "Help says so on " + s); await a.click({ "data-act": "close" });
   }
   await a.click({ "data-act": "about" });
   t.match(a.html(), /This preview uses a recorded snapshot taken Sun Nov 22, 2026, 10:22 AM ET, not the live league\. The figures will not move\. Game stats, season totals and projections were recorded later that day, 10:11–10:14 PM ET\./);
@@ -407,7 +407,7 @@ test("R7: a player whose game stats were not recorded: his Breakdown says so onc
 test("recorded mode never falls back to the network: a missing or empty bundle, or one without a route, shows the normal failure", async () => {
   for (const [label, bundle] of [["missing", null], ["empty routes", { meta: BUNDLE.meta, routes: {} }], ["not a route table", { meta: BUNDLE.meta, routes: [] }]]) {
     const a = boot({ bundle }); await tick(30);
-    t.match(a.html(), /Couldn’t read the league data/, label + ": the existing failure screen"); t.match(a.html(), /HTTP 404/, label + ": a 404-like answer from the recording");
+    t.match(a.html(), /Couldn’t load the league\./, label + ": the existing failure screen"); t.doesNotMatch(a.html(), /HTTP 404/, label + ": no raw code on screen (Keith 2026-11-29: no system wording on screen)");
     t.doesNotMatch(a.html(), /Starting lineup · /); t.match(a.html(), /Test · Recorded data/, label + ": the marker still says recorded");
     t.ok(a.misses().length >= 1, label + ": the miss is counted"); t.deepEqual(a.net, [], label + ": and nothing reached the network");
   }
@@ -416,12 +416,12 @@ test("recorded mode never falls back to the network: a missing or empty bundle, 
   const b = boot({ bundle: noScores5 }); await tick(60);
   t.match(b.html(), /Starting lineup · /, "the roster still draws");
   await b.click({ "data-act": "sub", "data-v": "performance" }, 150);
-  t.match(b.html(), /Some weeks of scores could not be read/, "Performance names the week it could not read"); t.match(b.html(), /data-act="retryperf"/);
+  t.match(b.html(), /Some weeks of scores didn’t load\./, "Performance says some weeks did not load"); t.match(b.html(), /data-act="retryperf"/);
   t.deepEqual(b.misses(), [R.canonical(D.createLoader(CFG, async () => null).urls.scores(5))], "exactly the unrecorded route is counted");
   await b.click({ "data-act": "retryperf" }, 80); t.equal(b.misses().length, 2, "Retry asks again, and the recording still has no answer: counted again, never the network"); t.deepEqual(b.net, []);
   // no roster route at all (a recording of another league): the failure screen
   const noRoster = JSON.parse(JSON.stringify(BUNDLE)); delete noRoster.routes[ROSTER_ROUTE];
-  const c = boot({ bundle: noRoster }); await tick(30); t.match(c.html(), /Couldn’t read the league data/); t.deepEqual(c.net, []);
+  const c = boot({ bundle: noRoster }); await tick(30); t.match(c.html(), /Couldn’t load the league\./); t.deepEqual(c.net, []);
 });
 
 test("the config switch: live uses the supplied fetch and never the recording; an unknown mode makes no request; the live marker is the old one", async () => {
@@ -436,7 +436,7 @@ test("the config switch: live uses the supplied fetch and never the recording; a
   await a.click({ "data-act": "close" }); await a.click({ "data-act": "help" }); t.doesNotMatch(a.html(), /Recorded data/, "no recorded-data text in live Help");
   // an unknown mode is not "live": no request of any kind
   const calls2 = []; const b = boot({ data: "typo", fetchImpl: async (u) => { calls2.push(u); return { ok: true, status: 200, text: async () => "{}" }; } }); await tick(40);
-  t.equal(calls2.length, 0); t.deepEqual(b.net, []); t.match(b.html(), /Couldn’t read the league data/); t.match(b.html(), /Unknown data mode/);
+  t.equal(calls2.length, 0); t.deepEqual(b.net, []); t.match(b.html(), /Couldn’t load the league\./); t.doesNotMatch(b.html(), /Unknown data mode/);   // Keith 2026-11-29: no system wording on screen
   t.doesNotMatch(b.html(), /RECORDED/);
 });
 

@@ -147,7 +147,7 @@
     var st = S.mk.st, x = info(S, pid);
     if (st.state !== "ok") return { kind: "wait", badge: st.state === "error" ? "Can’t confirm" : "Checking…" };
     if (!isFree(S, pid)) return { kind: "no", badge: "Not a free agent" };
-    if (st.data.write_enabled !== true) return { kind: "no", badge: "Bids off", why: "In-app bids are switched off right now." };
+    if (st.data.write_enabled !== true) return { kind: "no", badge: "Bids off", why: "Bids are off right now." };
     var av = availability(S, x), w = windowOf(S) || {};
     if (!av) return { kind: "wait", badge: S.mk.av.state === "error" ? "Can’t confirm" : "Checking…" };
     if (w.mode === "bbid" && av.code === "waivers") return { kind: "bid", label: "Bid", held: heldRound(S, pid), why: av.headline || "" };
@@ -371,7 +371,7 @@
   }
   function kvs(rows) { return '<div class="kv">' + rows.map(function (r) { return "<b>" + esc(r[0]) + "</b><span>" + esc(r[1]) + "</span>"; }).join("") + "</div>"; }
   function hotInfo() {
-    return sheet("Trending adds", '<div class="ex">MFL’s most added players across all its leagues this week, with the share of leagues that added each one. Most are ordinary yearly leagues without individual defenders, so this shows what’s hot league-wide, not what UPS owners are doing. Only players who are free agents here are shown, at the position you picked.</div>' + btn("mkclose", "btn blk", "", "Close"));
+    return sheet("Trending adds", '<div class="ex">Most-added players across all MFL leagues this week, not just UPS. Only free agents here are shown.</div>' + btn("mkclose", "btn blk", "", "Close"));
   }
   function sheet(title, body) {
     return '<div class="layer"><div class="scrim" data-act="mkclose"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="' + esc(title) + '" tabindex="-1"><div class="grab"></div><div class="top"><h3>' + esc(title) + "</h3></div>" + body + "</div></div>";
@@ -393,14 +393,14 @@
   // ---- what came back ----
   function why(r, dflt) {
     var b = (r && r.body) || {};
-    if (b.error === "MISSING_VIEWER_COOKIE") return "Your sign-in expired. Open the league home page link again.";
-    if (b.error === "waivers_inapp_disabled") return "In-app bids are switched off right now.";
-    if (b.error === "FRANCHISE_MISMATCH") return "That sign-in is for a different team.";
+    if (b.error === "MISSING_VIEWER_COOKIE") return "Your sign-in expired. Open the league home page link to sign in again.";
+    if (b.error === "waivers_inapp_disabled") return "Bids are off right now.";
+    if (b.error === "FRANCHISE_MISMATCH") return "That sign-in is for another team.";
     if (b.error === "validation" && Array.isArray(b.details) && b.details.length) return b.details.map(function (d) { return String((d && (d.message || d.code)) || ""); }).filter(Boolean).join(" · ");
     if (b.message) return String(b.message);
     if (b.mfl_response) return String(typeof b.mfl_response === "string" ? b.mfl_response : JSON.stringify(b.mfl_response)).replace(/<\/?error>/gi, "").slice(0, 300);
     if (b.error) return String(b.error);
-    return dflt || ("HTTP " + (r && r.status));
+    return dflt || "Not sent. Try again.";
   }
   // A group's answer from /api/waivers/bbid-plan, judged against what the owner sent (`want`, in order).
   function bidOutcome(r, round, want) {

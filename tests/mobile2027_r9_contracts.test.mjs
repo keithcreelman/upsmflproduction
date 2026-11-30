@@ -90,7 +90,7 @@ test("AAV: recorded tiers labeled by year; single, dual mapped (an extension mad
   const nonExt = C.aavYears(P("CL 2|TCV 28K|AAV 4K, 24K|Y1-4K, Y2-24K", 2, 4000), 2026, TEAMS); t.equal(nonExt.state, "unmapped");
   const one = C.aavYears(P("CL 2|TCV 24K|AAV 12K|Y1-1K, Y2-23K|Ext: PG", 2, 1000, { type: "Vet-Ext1" }), 2026, TEAMS); t.equal(one.state, "unmapped", "one tier on an extension made this season cannot be placed");
   t.equal(C.aavYears(P("CL 2|TCV 24K", 2, 12000), 2026, TEAMS).state, "none");
-  t.equal(TV.contractFacts(C.history(P("CL 2|TCV 28K|AAV 4K, 24K|Y1-4K, Y2-24K", 2, 4000), 2026), C.describe({ type: "Vet-FAA" }), { aav: nonExt }).match(/<b>AAV<\/b><span>([^<]*)<\/span>/)[1], "Recorded: $4K, $24K · years not mapped");
+  t.equal(TV.contractFacts(C.history(P("CL 2|TCV 28K|AAV 4K, 24K|Y1-4K, Y2-24K", 2, 4000), 2026), C.describe({ type: "Vet-FAA" }), { aav: nonExt }).match(/<b>AAV<\/b><span>([^<]*)<\/span>/)[1], "$4K, $24K · years unclear");
   t.ok(!/\$14K/.test(text(details("Will Anderson")).split("AAV")[1].split("If cut")[0]), "not TCV 5K ÷ 2 or any average");
   let mapped = 0, dual = 0; TEAMS.forEach((tm) => tm.players.forEach((p) => { const a = C.aavYears(p, 2026, TEAMS); if (a.state === "mapped") mapped++; if (a.lines.length === 2) dual++; }));
   t.deepEqual([mapped, dual], [486, 12], "recording: every AAV maps; the 12 dual tiers are all extensions made in 2026");
@@ -103,7 +103,7 @@ test("R10 AAV: a later year gets an amount only with support (structure + the re
   // no extension, the token disagrees with TCV (e.g. overwritten with a salary): this season only
   const bad = C.aavYears(P("CL 3|TCV 30K|AAV 4K|Y1-10K, Y2-10K, Y3-10K", 3, 10000), 2026, TEAMS);
   t.deepEqual([bad.state, bad.check, bad.lines, bad.unmapped], ["mapped", "fail", [{ from: 2026, to: 2026, amount: 4000 }], [2027, 2028]]);
-  t.equal(TV.contractFacts(C.history(P("CL 3|TCV 30K|AAV 4K|Y1-10K, Y2-10K, Y3-10K", 3, 10000), 2026), C.describe({ type: "Vet-FAA" }), { aav: bad }).match(/<b>AAV<\/b><span>(.*?)<\/span>/)[1], "2026 · $4K<small>2027–2028 · not mapped</small>");
+  t.equal(TV.contractFacts(C.history(P("CL 3|TCV 30K|AAV 4K|Y1-10K, Y2-10K, Y3-10K", 3, 10000), 2026), C.describe({ type: "Vet-FAA" }), { aav: bad }).match(/<b>AAV<\/b><span>(.*?)<\/span>/)[1], "2026 · $4K<small>2027–2028 · unclear</small>");
   // no TCV or CL to check: this season only
   const none = C.aavYears(P("Y1-5K, Y2-5K|AAV 5K", 2, 5000), 2026, TEAMS); t.deepEqual([none.check, none.lines.length, none.unmapped], ["missing", 1, [2027]]);
   // extension, all remaining years are added years: check TCV = N × AAV (CL = N)
@@ -135,7 +135,7 @@ test("Contract history: collapsed by default, below the current contract; chrono
   const closed = details("Rico Dowdle"); t.match(closed, /data-act="cth" data-v="\d+" aria-expanded="false"/); t.doesNotMatch(closed, /class="hist"/);
   const open = details("Rico Dowdle", true), tx = text(open);
   t.ok(tx.indexOf("If cut now") < tx.indexOf("Contract history"), "facts above the history");
-  t.match(tx, /2025 Acquired by trade 2025 Extended by Blake Bombers \(current contract, 1 year added\) Season from the contract terms/);
+  t.match(tx, /2025 Acquired by trade 2025 Extended by Blake Bombers \(current contract, 1 year added\) Season from the contract/);
   t.match(tx, /Seasons only, no dates\. Extension eligibility is not shown\./);
   t.doesNotMatch(tx, /2025-\d\d|November|\d{1,2}:\d\d/, "no invented dates");
   // the schedule is unchanged by the history
@@ -161,11 +161,11 @@ test("restructure-bound extension years (London, Cook, Love, Hurts shapes) WITHO
     withText(name, player(name).special.replace("GTD:", "GTD :"), (p) => {
       const e = C.extension(p, 2026, TEAMS);
       t.equal(e.yearWhy, "restructure_bound", name); t.equal(e.verified, false); t.equal(e.reviewed, false); t.equal(e.year, 2026);
-      t.equal(C.extensionLine(e), "Extended · 2026 · extending team not verified", name);
+      t.equal(C.extensionLine(e), "Extended · 2026 · team unknown", name);
       const tx = text(details(name, true));
       t.doesNotMatch(tx, /Extended by [^·(]*· 2026/, name + ": no team paired with the 2026 year");
-      t.equal((tx.match(/extending team not verified/g) || []).length, 2, name + ": once on the schedule line, once as the history's current-contract event");
-      t.match(tx, /2026 Extended · extending team not verified \(current contract, 1 year added\) Season from the restructured terms/);
+      t.equal((tx.match(/team unknown/g) || []).length, 2, name + ": once on the schedule line, once as the history's current-contract event");
+      t.match(tx, /2026 Extended · team unknown \(current contract, 1 year added\) Season from the restructure/);
       recorded.forEach((r) => t.match(tx, new RegExp("— Extended by " + r + "[^(]*\\(in the extension record\\)"), name + ": the record's " + r + " is listed, undated"));
       t.match(tx, /Incomplete: .*the record may not name the team that made the current extension/);
       const h = C.contractHistory(p, 2026, TEAMS); t.equal(h.extTeamsComplete, false); t.equal(h.complete, false);
@@ -187,7 +187,7 @@ test("R10 reviewed attributions on the recording: all 10 restructure-bound contr
   });
   // London: the token's Pure Greatness stays a record-only, undated event; the current extension is C-Town Chivalry's, its own dated event
   const tl = text(details("Drake London", true));
-  t.match(tl, /2026 Extended by C-Town Chivalry \(current contract, 1 year added\) Team and season from UPS’s reviewed list/);
+  t.match(tl, /2026 Extended by C-Town Chivalry \(current contract, 1 year added\) Team and season checked by UPS/);
   t.match(tl, /— Extended by Pure Greatness \(in the extension record\)/);
   t.deepEqual(C.contractHistory(player("Drake London"), 2026, TEAMS).extTeams.map((x) => x.id), ["0004", "0009"]);
   // Hurts: Gride and HammerTime stay record-only; The Long Haulers is the current extension

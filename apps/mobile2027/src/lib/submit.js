@@ -24,6 +24,8 @@
   function signOut() { captured = ""; try { root.localStorage.removeItem(KEY); } catch (e) { /* nothing stored */ } }
   function pad4(x) { var s = String(x == null ? "" : x).trim(); return s ? ("0000" + s).slice(-4) : ""; }
   function arr(x) { return x == null ? [] : Array.isArray(x) ? x : [x]; }
+  // Keith 2026-11-29 ("unnecessary verbiage"): a refusal shows the reason in words; a bare code or HTTP status is never shown
+  function plain(v) { var x = String(v == null ? "" : v).trim(); if (/^HTTP\s*\d+$/i.test(x) || /^\d+$/.test(x)) return ""; if (/^[A-Za-z0-9_.:-]+$/.test(x) && (/_/.test(x) || /^[A-Z0-9]+$/.test(x))) return ""; return x; }
 
   function address(cfg, path, params) {
     var u = new URL(String(cfg.workerBase).replace(/\/+$/, "") + path);
@@ -43,7 +45,7 @@
     var p = {}; p[SESSION] = t;
     return getJson(address(cfg, "/api/me", p)).then(function (r) {
       var fid = pad4(r.body && r.body.franchise_id);
-      if (!r.ok || !r.body || !r.body.configured || !fid || fid === "0000") return { signedIn: false, why: "This sign-in has no team in league " + cfg.leagueId };
+      if (!r.ok || !r.body || !r.body.configured || !fid || fid === "0000") return { signedIn: false, why: "No team found for this sign-in" };
       return { signedIn: true, fid: fid, name: String(r.body.franchise_name || "") };
     }, function () { return { signedIn: false, why: "Couldn’t check the sign-in" }; });
   }
@@ -52,7 +54,7 @@
   function mflStarters(cfg, week, fid) {
     var p = { TYPE: "weeklyResults", YEAR: cfg.season, W: week, JSON: 1 }; p._ = Date.now();   // past the worker's short cache
     return getJson(address(cfg, "/api/mfl-export", p)).then(function (r) {
-      if (!r.ok || !r.body || !r.body.weeklyResults) throw new Error("MFL’s lineup for week " + week + " couldn’t be read back");
+      if (!r.ok || !r.body || !r.body.weeklyResults) throw new Error("Couldn’t confirm your Week " + week + " lineup");
       var found = null, W = r.body.weeklyResults;
       arr(W.matchup).forEach(function (m) { arr(m.franchise).forEach(function (f) { if (!found && pad4(f.id) === fid) found = f; }); });
       arr(W.franchise).forEach(function (f) { if (!found && pad4(f.id) === fid) found = f; });
@@ -75,7 +77,7 @@
   var WRITES = ["/api/submit-lineup", "/roster-workbench/action", "/api/trades/proposals", "/api/trades/proposals/action", "/api/trades/compliance-preview",
     "/api/trades/3way", "/api/trades/3way/cancel", "/api/trades/3way/recheck", "/api/trades/3way/respond",
     "/api/waivers/bbid-plan", "/api/waivers/fcfs",
-    "/commish-contract-update"];   // Contracts R17b (Keith 2026-11-29): an extension, through the classic app's route with the owner's own sign-in   // Market R14 (Keith 2026-11-28): the classic app's blind-bid group and first-come add   // respond: a partner's answer (test worker only)   // Trades v2 (Keith 2026-11-26): the classic app's 3-team routes
+    "/commish-contract-update", "/offer-mym"];   // Contracts R17b (Keith 2026-11-29): an extension, through the classic app's route with the owner's own sign-in   // Market R14 (Keith 2026-11-28): the classic app's blind-bid group and first-come add   // respond: a partner's answer (test worker only)   // Trades v2 (Keith 2026-11-26): the classic app's 3-team routes
   function post(cfg, route, bodyObj, key, params) {
     var t = token();
     if (WRITES.indexOf(route) < 0 || !t) return Promise.reject(new Error(!t ? "Not signed in" : "Unknown write"));
@@ -99,23 +101,23 @@
       var b = r.body || {};
       if (!r.ok || !b.ok) {
         var why = b.error || (b.mfl_response && b.mfl_response.error && (b.mfl_response.error.$t || b.mfl_response.error)) || ("HTTP " + r.status);
-        return { state: "refused", title: "Lineup NOT submitted", text: "Your lineup on MFL is unchanged.", reason: String(why), key: key };
+        return { state: "refused", title: "Lineup NOT submitted", text: "Your lineup on MFL is unchanged.", reason: plain(why), key: key };
       }
       if (future && String(b.week_used) !== String(week)) {
-        return { state: "different", title: "Check MFL: a different week was written", text: "You set Week " + week + ", but the worker reports writing week " + (b.week_used || "unknown") + ". Check that week on MFL.", key: key, week: String(b.week_used || ""), starters: null };
+        return { state: "different", title: "Check MFL: a different week was written", text: "You set Week " + week + ", but Week " + (b.week_used || "?") + " was saved. Check that week on MFL.", key: key, week: String(b.week_used || ""), starters: null };
       }
       var wk = String(b.week_used || week);
       return mflStarters(cfg, wk, fid).then(function (onMfl) {
-        if (!onMfl) return { state: "unconfirmed", title: "Submitted, not confirmed", text: "MFL accepted it, but its results for week " + wk + " don’t list this team yet.", key: key, week: wk, starters: null };
+        if (!onMfl) return { state: "unconfirmed", title: "Submitted, not confirmed", text: "MFL took it, but doesn’t show your Week " + wk + " lineup yet.", key: key, week: wk, starters: null };
         var want = {}, miss = [], extra = [];
         starters.forEach(function (x) { want[String(x)] = 1; });
         starters.forEach(function (x) { if (onMfl.indexOf(String(x)) < 0) miss.push(String(x)); });
         onMfl.forEach(function (x) { if (!want[x]) extra.push(x); });
         if (!miss.length && !extra.length) return { state: "confirmed", title: future ? "Week " + wk + " lineup set" : "Lineup submitted", text: "Confirmed on MFL · week " + wk + ".", key: key, week: wk, starters: onMfl };
         return { state: "different", title: "MFL shows a different lineup", text: "MFL’s lineup is shown.", key: key, week: wk, starters: onMfl };
-      }, function (e) { return { state: "unconfirmed", title: "Submitted, not confirmed", text: "MFL accepted it; reading it back failed (" + (e && e.message || e) + ").", key: key, week: wk, starters: null }; });
+      }, function (e) { return { state: "unconfirmed", title: "Submitted, not confirmed", text: "MFL took it, but it isn’t confirmed. Check MFL.", key: key, week: wk, starters: null }; });
     }, function (e) {
-      return { state: "unconfirmed", title: "No answer", text: "The worker didn’t answer (" + (e && e.message || e) + "). Check MFL before submitting again.", key: key };
+      return { state: "unconfirmed", title: "No answer", text: "Check MFL before submitting again.", key: key };
     });
   }
 
@@ -127,15 +129,15 @@
     drop_player: { ok: "Player dropped", no: "Not dropped" } };   // Drop (Keith 2026-11-26)
   function rosterMove(cfg, fid, pid, action) {
     var M = MOVES[action];
-    if (!M) return Promise.resolve({ state: "refused", noTitle: "Not moved", text: "Nothing changed on MFL.", reason: "Unknown move" });
+    if (!M) return Promise.resolve({ state: "refused", noTitle: "Not moved", text: "Nothing changed on MFL.", reason: "That move isn’t available" });
     if (!token()) return Promise.resolve({ state: "refused", noTitle: M.no, text: "Nothing changed on MFL.", reason: "Not signed in" });
     var key = newKey();
     return post(cfg, "/roster-workbench/action", { action: action, league_id: String(cfg.leagueId), season: String(cfg.season), franchise_id: fid, player_id: String(pid) }, key).then(function (r) {
       var b = r.body || {}, base = { key: key, okTitle: M.ok, noTitle: M.no, action: action };
       if (r.ok && b.ok && b.verification && b.verification.ok) return Object.assign(base, { state: "confirmed", text: "Confirmed on MFL." });   // Keith 2026-11-26: short; not the worker's message
-      if (r.ok && (b.error_code === "MFL_WRITE_UNCONFIRMED" || (b.ok && !(b.verification && b.verification.ok)))) return Object.assign(base, { state: "unconfirmed", title: "Sent, not confirmed", text: "Couldn’t read your roster back." });
-      return Object.assign(base, { state: "refused", text: "Nothing changed on MFL.", reason: String(b.error || b.message || b.code || b.error_code || ("HTTP " + r.status)) });
-    }, function (e) { return { state: "unconfirmed", title: "No answer", text: "The worker didn’t answer (" + (e && e.message || e) + "). Check MFL before trying again.", key: key, okTitle: M.ok, noTitle: M.no }; });
+      if (r.ok && (b.error_code === "MFL_WRITE_UNCONFIRMED" || (b.ok && !(b.verification && b.verification.ok)))) return Object.assign(base, { state: "unconfirmed", title: "Sent, not confirmed", text: "Not confirmed. Check MFL." });
+      return Object.assign(base, { state: "refused", text: "Nothing changed on MFL.", reason: plain(b.error || b.message || b.code || b.error_code) });
+    }, function (e) { return { state: "unconfirmed", title: "No answer", text: "Check MFL before trying again.", key: key, okTitle: M.ok, noTitle: M.no }; });
   }
 
   // ---- Trades v1 (Keith 2026-11-26): the classic app's routes (site/m/views/trade.js), two-team offers only ----
@@ -263,23 +265,28 @@
       return rows;
     });
   }
-  function extend(cfg, fid, payload) {
+  // One contract write, confirmed only from MFL's read-back. statusOk says which contractStatus counts as "what was sent": the payload's own for
+  // an extension; for an MYM the worker chooses Vet-MYM or Rookie-MYM itself (the payload says "Veteran"), so any -MYM status counts there.
+  function contractWrite(cfg, fid, route, payload, statusOk) {
     if (!token()) return Promise.resolve({ state: "refused", reason: "Not signed in" });
-    if (!payload || Number(payload.dry_run) !== 0 || pad4(payload.franchise_id) !== fid) return Promise.resolve({ state: "refused", reason: "Not this team’s extension" });
+    if (!payload || Number(payload.dry_run) !== 0 || pad4(payload.franchise_id) !== fid) return Promise.resolve({ state: "refused", reason: "Not your player" });
     var key = newKey();
-    return post(cfg, "/commish-contract-update", payload, key, { YEAR: cfg.season }).then(function (r) {
+    return post(cfg, route, payload, key, { YEAR: cfg.season }).then(function (r) {
       var b = r.body || {}, st = String(b.status || ""), d = b.details || {};
-      var why = String(d.reason || d.message || b.error || b.message || st || ("HTTP " + r.status));
+      var why = plain(d.reason || d.message || b.reason || b.error || b.message || st);
       if (!r.ok || !/^(import_ok|import_no_change|verify_unavailable)/.test(st)) return { state: "refused", reason: why, key: key, status: st };
       return contractOnMfl(cfg, fid, payload.player_id).then(function (c) {
-        if (!c) return { state: "unconfirmed", text: "MFL’s roster doesn’t list him on this team.", key: key, status: st };
-        var same = c.contractStatus === String(payload.contract_status) && c.contractYear === Number(payload.contract_year) && c.salary === Number(payload.salary) &&
+        if (!c) return { state: "unconfirmed", text: "MFL doesn’t show him on your team.", key: key, status: st };
+        var same = statusOk(c.contractStatus) && c.contractYear === Number(payload.contract_year) && c.salary === Number(payload.salary) &&
           c.contractInfo.replace(/\s+/g, "") === String(payload.contract_info).replace(/\s+/g, "");
-        return same ? { state: "confirmed", text: "Confirmed on MFL.", key: key, status: st, mfl: c } : { state: "different", text: "MFL holds a different contract. MFL’s is shown.", key: key, status: st, mfl: c };
-      }, function (e) { return { state: "unconfirmed", text: "The worker reports it sent; reading it back failed (" + (e && e.message || e) + ").", key: key, status: st }; });
-    }, function (e) { return { state: "unconfirmed", text: "The worker didn’t answer (" + (e && e.message || e) + "). Check MFL before trying again.", key: key }; });
+        return same ? { state: "confirmed", text: "Confirmed on MFL.", key: key, status: st, mfl: c } : { state: "different", text: "MFL has a different contract. MFL’s is shown.", key: key, status: st, mfl: c };
+      }, function (e) { return { state: "unconfirmed", text: "Sent, but not confirmed. Check MFL.", key: key, status: st }; });
+    }, function (e) { return { state: "unconfirmed", text: "Check MFL before trying again.", key: key }; });
   }
-  root.UPS2027.submit = { token: token, signOut: signOut, whoami: whoami, lineup: lineup, rosterMove: rosterMove, extend: extend, contractOnMfl: contractOnMfl, teamContracts: teamContracts, mflStarters: mflStarters,
+  function extend(cfg, fid, payload) { return contractWrite(cfg, fid, "/commish-contract-update", payload, function (st) { return st === String(payload && payload.contract_status); }); }
+  // Contracts R17c (Keith 2026-11-29 "Next"): an MYM through the classic route (/offer-mym; the worker checks the 14-day window and the 4-per-season cap)
+  function mym(cfg, fid, payload) { return contractWrite(cfg, fid, "/offer-mym", payload, function (st) { return /^(Vet|Rookie)-MYM$/.test(st); }); }
+  root.UPS2027.submit = { token: token, signOut: signOut, whoami: whoami, lineup: lineup, rosterMove: rosterMove, extend: extend, mym: mym, contractOnMfl: contractOnMfl, teamContracts: teamContracts, mflStarters: mflStarters,
     trades: { offers: tradeOffers, assets: tradeAssets, lock: tradeLock, rosterIds: rosterIds, check: tradeCheck, action: tradeAction, create: tradeCreate,
       threeList: threeList, threeCreate: threeCreate, threeCancel: threeCancel, threeRecheck: threeRecheck, threeRespond: threeRespond, threeDetail: threeDetail, counter: tradeCounter, weekProj: weekProj, seasonScores: seasonScores, liveScoring: liveScoring, detailed: detailed, nflSchedule: nflSchedule, standings: standings },
     waivers: { state: waiverState, availability: waiverAvail, pending: waiverPending, hotCold: hotCold, freeAgents: freeAgents, bid: bidGroup, add: addNow } };

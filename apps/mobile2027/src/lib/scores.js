@@ -400,7 +400,7 @@
       }).join("");
       if (body) out += '<div class="card bandc"><h2 class="band"><span class="in">' + esc(nick(t.code)) + "</span>" + (t.score == null ? "" : '<span class="sctag">' + esc(String(t.score)) + "</span>") + "</h2>" + body + "</div>";
     });
-    return top + h2 + (out || '<div class="ex pad">ESPN has no stats for this game yet.</div>') + '<div class="ex">Stats: ESPN. Pts: UPS points from MFL’s scoring' + (allScored(S) ? " (— = no MFL score yet)" : " (rostered players only right now; MFL hasn’t scored the rest)") + ". The team after a name is the UPS team that has him.</div>" + btn("scrules", "link", "", "How UPS scores") + btn("scnflclose", "btn blk", "", "Close") + "</div></div>";
+    return top + h2 + (out || '<div class="ex pad">ESPN has no stats for this game yet.</div>') + '<div class="ex">Stats: ESPN. Pts: UPS points from MFL’s scoring' + (allScored(S) ? " (— = not scored yet)" : " (rostered players only for now)") + ". The team after a name is the UPS team that has him.</div>" + btn("scrules", "link", "", "How UPS scores") + btn("scnflclose", "btn blk", "", "Close") + "</div></div>";
   }
   function nflSheet(S, h) {
     var r = S.sc.nfl, w = week(S), d = r && r.state === "ok" && r.data && Number(r.data.week) === Number(w) ? r.data : null;
@@ -426,7 +426,7 @@
     }
     var gs = d.games.slice(), live = gs.filter(function (g) { return g.live; }), next = gs.filter(function (g) { return !g.live && !g.final; }).sort(function (x, y) { return x.kickoff - y.kickoff; }), fin = gs.filter(function (g) { return g.final; }).sort(function (x, y) { return y.kickoff - x.kickoff; });
     var out = (live.length ? '<div class="lps wklater">Live</div>' + live.map(card).join("") : "") + (next.length ? '<div class="lps wklater">Still to play</div>' + next.map(card).join("") : "") + (fin.length ? '<div class="lps wklater">Final</div>' + fin.map(card).join("") : "");
-    return top + (out || '<div class="ex pad">No NFL games this week.</div>') + (rec ? "" : '<div class="ex">Records are loading.</div>') + '<div class="ex">Scores: MFL' + (S.nflRoutes === false ? "." : " (ESPN’s scoreboard couldn’t be read, so there is no TV or odds).") + "</div>" + btn("scnflclose", "btn blk", "", "Close") + "</div></div>";
+    return top + (out || '<div class="ex pad">No NFL games this week.</div>') + (rec ? "" : '<div class="ex">Records are loading.</div>') + '<div class="ex">Scores: MFL' + (S.nflRoutes === false ? "." : ". TV and odds aren’t available right now.") + "</div>" + btn("scnflclose", "btn blk", "", "Close") + "</div></div>";
   }
 
   // ---- the week picker: the same sheet shape as Team's (Keith 2026-11-28: "current week as an option, prior weeks as a dropdown"); no later
@@ -569,7 +569,7 @@
       if (ls.length) out += '<div class="scbdr tot"><span class="in">Total</span><b>' + f1(subtotal) + "</b></div>";
       var note = p && f.c.LS.projectionNote ? f.c.LS.projectionNote(p, subtotal, f1) : null;   // the shared core's words: vs projection / projected now / not played
       if (note) out += '<div class="ex ' + (note.good ? "ok" : "cr") + '">' + esc(note.text) + "</div>";
-      out += '<div class="mu sm">MFL Detailed Results</div>';
+      out += '<div class="mu sm">Stat lines</div>';
     }
     return '<div class="layer"><div class="scrim" data-act="scbdclose"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="' + esc(name) + ' stats" tabindex="-1"><div class="grab"></div><div class="top"><h3>' + esc(name) + " · " + f1(p ? p.live : 0) + "</h3></div>" + out +
       btn("scprof", "btn blk", ' data-pid="' + esc(pid) + '"', "Player profile") + btn("scbdclose", "btn blk", "", "Close") + "</div></div>";

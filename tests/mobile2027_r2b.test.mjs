@@ -75,7 +75,7 @@ test("P1/P2: Byes is always 'as of now', whatever week was chosen; Lineup keeps 
     t.equal(V.rosterBody(state(intel, { view, wk: 10 })), V.rosterBody(state(intel, { view })), view + ": a chosen past week changes nothing on this screen, byte for byte");
     t.equal(V.rosterBody(state(intel, { view, wk: 3 })), V.rosterBody(state(intel, { view })));
     const tx = text(V.rosterBody(state(intel, { view, wk: 10 })));
-    t.match(tx, /As of now · Week 11 · This view always shows today’s roster, injuries and lineup\./);
+    t.match(tx, /As of now · Week 11 · Today’s roster, injuries and lineup\./);
     t.doesNotMatch(tx, /Week 10|Week 3\b|Played · as MFL recorded it/);
   });
   // the week-aware view still shows the chosen week
