@@ -145,7 +145,7 @@ test("taps: expand and collapse all, open Team › Contracts, open the placehold
   await a.click({ "data-act": "expall" });
   t.equal((a.html().match(/data-act="card"/g) || []).length, before);
   await a.click({ "data-act": "sub", "data-v": "contracts" });
-  t.match(a.html(), /Cap space · 2026 season/); t.match(a.html(), /Expires 20\d\d/);
+  t.match(a.html(), /Cap space · 2026/); t.match(a.html(), /Expires 20\d\d/);
   await a.click({ "data-act": "sub", "data-v": "cap" }); t.match(a.html(), /Cap space is left out on purpose/);
   await a.click({ "data-act": "nav", "data-v": "market" }); t.match(a.html(), /not in Preview 0/i); t.doesNotMatch(a.html(), /Starting lineup · /);
   await a.click({ "data-act": "nav", "data-v": "team" }); t.match(a.html(), /Cap space is left out on purpose/, "the Team tab keeps its sub-tab");
@@ -411,7 +411,7 @@ const scoreReads = (a) => a.calls.filter((c) => c.type === "playerScores").map((
 test("R3: Team › Contracts paints the table first and says Loading… for the guarantee column; the answer then fills it; nothing is $0 while it is out", async () => {
   const a = boot({ holdPen: true }); await tick(40); const n = a.calls.length;
   await a.click({ "data-act": "sub", "data-v": "contracts" }); await tick(5);
-  t.match(a.html(), /Cap space · 2026 season/); t.match(a.html(), /<span>If cut now<\/span>/); t.match(a.html(), /Loading…/, "the If cut now column says Loading (R8: it replaced the guarantee column)");
+  t.match(a.html(), /Cap space · 2026/); t.match(a.html(), /<span>If cut now<\/span>/); t.match(a.html(), /Loading…/, "the If cut now column says Loading (R8: it replaced the guarantee column)");
   t.doesNotMatch(a.html(), /Fully earned|Not applicable|No guarantee|\$1K rule/); t.doesNotMatch(a.html(), /<b>\$0<\/b>/);
   t.deepEqual(a.calls.slice(n).map((c) => c.path + (c.type ? ":" + c.type : "")), ["/api/cap-penalty/preview", "/api/mfl-export:players"], "the extra reads are the guarantee calculation, asked after the table was drawn, and MFL's player list (PR A)");
   a.releasePen(); await tick(30);
@@ -703,7 +703,7 @@ test("PR A revision: while the player list is out a name is a quiet '…'; if it
   await a.click({ "data-act": "sub", "data-v": "contracts" }); await a.click({ "data-act": "nsx" }); await tick(30); await a.click({ "data-act": "ctcat", "data-v": "y27cut" }); await tick(5);
   t.doesNotMatch(a.html(), /Player Unknown/);
   t.match(a.html().replace(/<[^>]*>/g, " ").replace(/\s+/g, " "), /Name unavailable Cut Aug 31, 2026 \+\$1,000/);
-  t.match(a.html(), /Cap space · 2026 season/, "the rest of the screen works");
+  t.match(a.html(), /Cap space · 2026/, "the rest of the screen works");
   t.equal(a.calls.filter((c) => c.type === "players").length, 1, "a failed list is not asked again on every tap");
 });
 

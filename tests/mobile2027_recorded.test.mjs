@@ -301,7 +301,7 @@ test("ZERO NETWORK: every screen of the real app is tapped through with fetch, X
   await a.click({ "data-act": "weeks" }); await a.click({ "data-act": "pickweek", "data-v": "11" }); t.match(a.html(), /Starting lineup · /);
   // Contracts: the cap card with its figures, the Breakdown, a category, the 2027 row, every sort and year, a row opened
   await a.click({ "data-act": "sub", "data-v": "contracts" }, 60);
-  t.match(a.html(), /Cap space · 2026 season/); t.match(a.html(), /Available cap space/); t.match(a.html(), /<div class="capa"><div class="big[^"]*">[-−]?\$[\d,]+<\/div>/, "an available cap space figure"); t.match(a.html(), /<div class="capt"><b>\$300,000<\/b><div class="ex">Total cap<\/div>/, "the total cap, from the roster read");
+  t.match(a.html(), /Cap space · 2026/); t.match(a.html(), /Available cap space/); t.match(a.html(), /<div class="capa"><div class="big[^"]*">[-−]?\$[\d,]+<\/div>/, "an available cap space figure"); t.match(a.html(), /<div class="capt"><b>\$300,000<\/b><div class="ex">Total cap<\/div>/, "the total cap, from the roster read");
   t.doesNotMatch(a.html(), /Loading…/, "the guarantee column has its values (the calculation was recorded)");
   ok("contracts");
   await a.click({ "data-act": "ctbd" }); t.match(a.html(), /Total committed cap/); t.match(a.html(), /<b>Cap charge<\/b><b>\$[\d,]+<\/b>/, "a cap charge"); t.match(a.html(), /<b>Available cap space<\/b>/); ok("breakdown");

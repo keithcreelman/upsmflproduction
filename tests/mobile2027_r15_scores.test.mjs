@@ -645,10 +645,10 @@ test("Contracts: each player's row carries the actions open for him now (no sepa
   t.match(html, /aria-label="Extend George Kittle, open until [A-Z][a-z]{2} \d{1,2}, 2026"/);
   t.doesNotMatch(h, /Tags made this season|isn’t in this build|today’s phone app/, "no system wording on the list");
   // Keith 2026-11-29: "I also want to see the filter on the contracts tab": it narrows THIS list; only actions open for someone are offered, with counts
-  t.match(html, /<span class="cg" role="group" aria-label="Contract actions"><button class="ch" data-act="cxf" data-v="extend" aria-pressed="false">Extend 3<\/button><button class="ch" data-act="cxf" data-v="mym" aria-pressed="false">MYM 1<\/button><\/span>/, "Keith 2026-11-30: in the one compact filter block, no All chip");
+  t.match(html, /<div class="chs ctact" role="group" aria-label="Contract actions"><button class="ch" data-act="cxf" data-v="extend" aria-pressed="false">Extend · 3<\/button><button class="ch" data-act="cxf" data-v="mym" aria-pressed="false">MYM · 1<\/button><\/div><div class="chs ctfl"/, "D3 (Keith 2026-11-30, tighten): the actions are their own row, just above the filters; no All chip");
   await a.click({ "data-act": "cxf", "data-v": "mym" }); await tick(10);
   let f = a.html();
-  t.match(f, /data-act="cxf" data-v="" aria-pressed="true" aria-label="MYM 1, Contract actions filter on\. Tap to show all\.">MYM 1</); t.match(f, /Spencer Shrader/); t.doesNotMatch(f, /George Kittle|Blake Corum|Josh Allen/, "only the MYM player is listed");
+  t.match(f, /data-act="cxf" data-v="" aria-pressed="true" aria-label="MYM · 1, Contract actions filter on\. Tap to show all\.">MYM · 1</); t.match(f, /Spencer Shrader/); t.doesNotMatch(f, /George Kittle|Blake Corum|Josh Allen/, "only the MYM player is listed");
   t.match(f, /aria-label="Roster status"/, "still the contracts list, with its other filters");
   await a.click({ "data-act": "cxf", "data-v": "" }); await tick(10);
   t.match(a.html(), /George Kittle/, "All shows everyone again");
@@ -1135,6 +1135,16 @@ test("D2: 'Why can't I extend?' shows for a final-year player with no Extend ope
   await a.click({ "data-act": "close" }); await a.click({ "data-act": "sub", "data-v": "trades" }); await tick(30);
   const h = a.html();
   t.match(h, /<div class="trtop"><span class="ex[^"]*">[^<]+ <button class="link" data-act="rulesopen" data-v="trades">Trade rules ›<\/button><\/span>/, "beside the trade deadline line");
+});
+
+// ---- D3 (Keith 2026-11-30, "tighten") ----
+test("D3: Draft picks is a section of the cap card; All teams is a link in its heading row; no separate picks card or full-width button", async () => {
+  const a = await cxBoot(); const h = a.html();
+  t.match(h, /<div class="card"><div class="cardh"><h2>Cap space · \d{4}<\/h2><button class="link capalll" data-act="capall" aria-label="All teams: cap space and picks">All teams ›<\/button><\/div>/);
+  const card = h.split('<div class="cardh"><h2>Cap space')[1].split('<div class="chs ctact"')[0];
+  t.match(card, /<div class="sec2">Draft picks<\/div><div class="pkrow"><b>2027<\/b>/, "picks inside the cap card");
+  t.doesNotMatch(h, /<h2>Draft picks<\/h2>|capallb/, "no separate picks card, no full-width button");
+  await a.click({ "data-act": "capall" }); t.match(a.html(), /aria-label="All teams"/, "the link opens All teams");
 });
 
 await run("mobile2027_r15_scores");

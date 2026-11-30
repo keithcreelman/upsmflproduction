@@ -40,7 +40,7 @@ const bd = (over, edit) => state({ ct: { ...CT0(), bd: true }, ...(over || {}) }
 test("cap card: Available cap space is the large figure with Total cap beside it (Total cap minus Cap charge); the old explanation and the 'Cap hits' label are gone", () => {
   const s = state(), tx = text(V.app(s)), blake = s.model.teams.find((x) => x.id === "0010");
   t.equal(blake.cap.capTotal + blake.cap.adjTotal, 298000); t.equal(s.model.capLimit, 300000, "the limit is read from the roster read, not typed into the app");
-  t.match(tx, /Cap space · 2026 season \$2,000 Available cap space \$300,000 Total cap Breakdown ▸/);
+  t.match(tx, /Cap space · 2026 \$2,000 Available cap space \$300,000 Total cap Breakdown ▸/);
   t.match(V.app(s), /<div class="big">\$2,000<\/div>/, "the available figure is the big one");
   t.doesNotMatch(tx, /Counts against the cap|Not cap room|Cap hits|Cap commitments by year|Cap charge ·/); t.doesNotMatch(tx, /Salaries, \d+ players/, "the Breakdown starts closed");
 });
@@ -96,7 +96,7 @@ test("R6 one card for this season and the later years: no recorded-salary card, 
   t.doesNotMatch(tx, /Recorded salary, not cap space|players? shown|Cap commitments by year|Counts against the cap|Not cap room|adjustments not recorded|adjustments not loaded|Adjustments pending|adjustments unavailable|Later years assume/);
   t.doesNotMatch(tx, /2026 \$298,000|2026 —/, "this season is the one figure above");
   const card = html.split('<div class="chs ctfl"')[0];
-  t.match(text(card), /Total committed cap, later years 2027 Details ▸ \$199,000 2028 \$40,000 $/);
+  t.match(text(card), /Committed cap, later years 2027 Details ▸ \$199,000 2028 \$40,000 $/);
   t.equal((card.match(/data-act="nsx"/g) || []).length, 1, "only 2027 opens"); const nsx = card.match(/<button class="link blk fy" data-act="nsx"[^>]*>([^]*?)<\/button>/)[1]; t.match(text(nsx), /2027/); t.doesNotMatch(text(nsx), /2028/, "2028 is not inside the 2027 control");
   t.doesNotMatch(tx, /What is and isn’t verified yet is in Help|Recorded in the UPS ledger/);
 });

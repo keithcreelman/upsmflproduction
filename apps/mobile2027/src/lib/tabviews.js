@@ -247,22 +247,23 @@
     // R6: ONE cap card (the separate recorded-salary summary card is gone; Total committed cap by year is inside the cap card)
     var cols = "g" + (ny + 1), yrs = [];
     for (var k = 0; k < ny; k++) yrs.push(season + k);
-    out += capCard(S, t) + picksCard(S, t);
+    out += capCard(S, t);   // D3: Draft picks is inside the cap card
 
     // Keith 2026-11-30 ("too much wasted space"): the filters are ONE compact chip block, no heading rows and no "All" chips. Each group (Roster
     // status, Contract actions, Salary structure) is its own labeled group; nothing pressed = all players. Tapping a pressed chip clears that group.
     function fch(act, v, label, on, off, grp) {
       return '<button class="ch" data-act="' + act + '" data-v="' + (on ? off : v) + '" aria-pressed="' + on + '"' + (on ? ' aria-label="' + label + ', ' + grp + ' filter on. Tap to show all."' : "") + ">" + label + "</button>";
     }
-    var fg = [];
+    var fg = [], actRow = "";
     fg.push('<span class="cg" role="group" aria-label="Roster status">' + CT_FILTERS.slice(1).map(function (o) { return fch("ctf", o[0], o[1], c.f === o[0], "all", "Roster status"); }).join("") + "</span>");
     if (keys) {
       var cnt = {}; Object.keys(keys).forEach(function (id) { keys[id].forEach(function (k) { cnt[k] = (cnt[k] || 0) + 1; }); });
       var shown = CX_FILTERS.filter(function (o) { return cnt[o[0]] || af === o[0]; });
-      if (shown.length) fg.push('<span class="cg" role="group" aria-label="Contract actions">' + shown.map(function (o) { return fch("cxf", o[0], o[1] + " " + (cnt[o[0]] || 0), af === o[0], "", "Contract actions"); }).join("") + "</span>");
+      // D3 (Keith 2026-11-30, "tighten"): the open contract actions are their own row, apart from the roster and salary filters ("Extend · 2" = two players)
+      if (shown.length) actRow = '<div class="chs ctact" role="group" aria-label="Contract actions">' + shown.map(function (o) { return fch("cxf", o[0], o[1] + " · " + (cnt[o[0]] || 0), af === o[0], "", "Contract actions"); }).join("") + "</div>";
     }
     fg.push('<span class="cg" role="group" aria-label="Salary structure">' + CT_LOADS.slice(1).map(function (o) { return fch("ctl", o[0], o[1], c.l === o[0], "all", "Salary structure"); }).join("") + "</span>");
-    out += '<div class="chs ctfl" role="group" aria-label="Filter contracts">' + fg.join("") + "</div>";
+    out += actRow + '<div class="chs ctfl" role="group" aria-label="Filter contracts">' + fg.join("") + "</div>";
     // ONE sort control: Contract exp. | Salary | Position | Name. The active segment shows its direction (▲ ascending, ▼ descending) and says it in words; tapping it again reverses.
     var DIRW = { sal: ["lowest first", "highest first"], exp: ["soonest first", "latest first"], pos: ["QB first", "DB first"], name: ["A to Z", "Z to A"] };   // [ascending, descending]
     out += '<div class="seg seg4 ctsort" role="group" aria-label="Sort">' + CT_SORTS.map(function (o) {
@@ -441,15 +442,17 @@
   // ONE card: this season's cap (Available cap space large, Total cap beside it, the Breakdown) and the later years under it.
   function capCard(S, t) {
     var m = S.model, season = m.season, b = t.cap ? A.capBreakdown(t, t.cap) : null, limit = m.capLimit == null ? null : m.capLimit;
-    var out = '<div class="card"><h2>Cap space · ' + season + " season</h2>";
+    // D3 (Keith 2026-11-30, "tighten"): All teams is a link in the card's heading row; Draft picks is a section inside this card
+    var out = '<div class="card"><div class="cardh"><h2>Cap space · ' + season + "</h2>" + (S.cxUi ? '<button class="link capalll" data-act="capall" aria-label="All teams: cap space and picks">All teams ›</button>' : "") + "</div>";
     if (!b || b.capCharge == null) out += '<div class="ex">Cap total not available.</div>';
     else {
-      var charge = b.capCharge, avail = limit == null ? null : limit - charge, over = avail != null && avail < 0;
+      var charge = b.capCharge, avail = limit == null ? null : limit - charge, over = avail != null && avail < 0, open = !!(S.ct && S.ct.bd);
+      // D3: Breakdown sits under Total cap (its own row cost a full line)
+      var bdBtn = '<button class="link" data-act="ctbd" aria-expanded="' + open + '">Breakdown ' + (open ? "▾" : "▸") + "</button>";
       // Available cap space is Total cap minus Cap charge. If the league's cap was not read, no available figure is drawn (the cap is never assumed).
-      if (avail != null) out += '<div class="capfig"><div class="capa"><div class="big' + (over ? " wn" : "") + '">' + negmoney(avail) + '</div><div class="ex">Available cap space' + (over ? ' · <b class="wn">Over the cap</b>' : "") + '</div></div><div class="capt"><b>' + money(limit) + '</b><div class="ex">Total cap</div></div></div>';
+      if (avail != null) out += '<div class="capfig"><div class="capa"><div class="big' + (over ? " wn" : "") + '">' + negmoney(avail) + '</div><div class="ex">Available cap space' + (over ? ' · <b class="wn">Over the cap</b>' : "") + '</div></div><div class="capt"><b>' + money(limit) + '</b><div class="ex">Total cap</div>' + bdBtn + "</div></div>";
       else out += '<div class="big">' + money(charge) + '</div><div class="ex">Cap charge</div><div class="ex wn">Total cap unavailable</div>';
-      var open = !!(S.ct && S.ct.bd);
-      out += '<div><button class="link" data-act="ctbd" aria-expanded="' + open + '">Breakdown ' + (open ? "▾" : "▸") + "</button></div>";
+      if (avail == null) out += "<div>" + bdBtn + "</div>";
       if (open) {
         var adj = t.adjust, lines = "";
         if (!b.ok) lines = '<div class="ex wn">The salary lines don’t add up to the cap total, so only the total is shown.</div>';
@@ -468,7 +471,7 @@
         out += '<div class="det">' + lines + "</div>";
       }
     }
-    return out + laterYears(S, t, b) + (S.cxUi ? '<button class="btn blk capallb" data-act="capall">All teams: cap space and picks</button>' : "") + "</div>";   // Keith 2026-11-29 "1": live targets (Test, Beta)
+    return out + laterYears(S, t, b) + picksCard(S, t) + "</div>";   // Keith 2026-11-29 "1": live targets (Test, Beta)
   }
   // ---- Cap & picks (Keith 2026-11-29, "1"; ahead of the Dec 3 trade deadline): the viewed team's draft picks, and every team's cap room ----
   // Picks are MFL's futureDraftPicks (one public read for the league; S.fdp, live targets only). A pick always names the team it began with.
@@ -490,21 +493,21 @@
   function wholeK(n) { return n == null || !isFinite(n) ? DASH : (n < 0 ? MINUS : "") + "$" + Math.round(Math.abs(n) / 1000) + "K"; }
   function picksCard(S, t) {
     if (!S.fdp) return "";
-    var f = S.fdp, out = '<div class="card"><h2>Draft picks</h2>';
-    if (f.state === "loading") return out + '<div class="ex" aria-busy="true">Loading picks…</div></div>';
-    if (f.state !== "ok") return out + '<div class="ex">Couldn’t load picks.</div><button class="btn blk" data-act="retryfdp">Try again</button></div>';
+    var f = S.fdp, out = '<div class="sec2">Draft picks</div>';
+    if (f.state === "loading") return out + '<div class="ex" aria-busy="true">Loading picks…</div>';
+    if (f.state !== "ok") return out + '<div class="ex">Couldn’t load picks. <button class="link" data-act="retryfdp">Try again</button></div>';
     var by = picksBy(S) || {}, mine = by[t.id] || [], away = [];
     Object.keys(by).forEach(function (fid) { if (fid !== t.id) by[fid].forEach(function (p) { if (p.orig === t.id) away.push({ year: p.year, round: p.round, to: fid }); }); });
     var years = {}; mine.forEach(function (p) { years[p.year] = 1; }); away.forEach(function (p) { years[p.year] = 1; });
     var ys = Object.keys(years).map(Number).sort();
-    if (!ys.length) return out + '<div class="ex">No future picks on MFL.</div></div>';
+    if (!ys.length) return out + '<div class="ex">No future picks on MFL.</div>';
     ys.forEach(function (y) {
       var own = mine.filter(function (p) { return p.year === y; }).sort(function (a, b) { return a.round - b.round || (a.orig === t.id ? 0 : 1) - (b.orig === t.id ? 0 : 1); }).map(function (p) { return "R" + p.round + (p.orig === t.id ? "" : " " + esc(abbrOf(S, p.orig))); });
       var gone = away.filter(function (p) { return p.year === y; }).sort(function (a, b) { return a.round - b.round; }).map(function (p) { return "R" + p.round + " to " + esc(abbrOf(S, p.to)); });
       out += '<div class="pkrow"><b>' + y + "</b><span>" + (own.length ? own.join(" · ") : "None") + (gone.length ? '<small>Traded: ' + gone.join(" · ") + "</small>" : "") + "</span></div>";
     });
     var anyAcq = mine.some(function (p) { return p.orig !== t.id; });
-    return out + (anyAcq ? '<div class="ex">A team after a round is the team the pick came from.</div>' : "") + "</div>";
+    return out + (anyAcq ? '<div class="ex">A team after a round is the team the pick came from.</div>' : "");
   }
   // every team's cap room this season, next season's committed cap, and next year's pick count; tap a team to view it
   function capAllSheet(S) {
@@ -566,7 +569,7 @@
   function laterYears(S, t) {
     var season = S.model.season;
     var adj0 = t.adjust && t.adjust.reconciled && t.cap && Math.abs(t.adjust.total - t.cap.adjTotal) < 0.5 ? { known: true, total: t.cap.adjTotal, state: "ok" } : { known: false, total: null, state: "unavailable" };
-    var adj1 = nextAdj(S, t), ys = A.commitments(t, season, adj0, adj1, 3), out = '<div class="sec2">Total committed cap, later years</div>';
+    var adj1 = nextAdj(S, t), ys = A.commitments(t, season, adj0, adj1, 3), out = '<div class="sec2">Committed cap, later years</div>';
     ys.forEach(function (y, i) {
       if (i === 0) return;   // this season is the figure above
       var fig = y.hitsIncomplete ? DASH : money(y.hits);

@@ -1152,3 +1152,18 @@ mark{background:color-mix(in srgb,var(--ac) 22%,transparent);color:inherit;borde
 /* D2 (11-30): the links to a Rules topic */
 .rblink{margin:4px 0 8px}
 .rblink .link{min-height:44px;font-size:14px}
+
+/* D3 (Keith 2026-11-30, "tighten"): All teams in the cap card's heading row; the action chips' own row */
+.cardh{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.cardh h2{margin-bottom:0}
+.cardh .capalll{flex:none;min-height:44px;font-size:14px;font-weight:600}
+.ctact{margin:8px 0 0}
+.ctact .ch{border-color:var(--ac);color:var(--ac);font-weight:600}
+.ctact .ch[aria-pressed="true"]{color:var(--on)}
+.ctact + .ctfl{margin-top:6px}
+/* D3: Breakdown under Total cap; the sort is one row at 320 px (each button as wide as its words) */
+.capt .link{min-height:44px;margin-right:-6px}
+.seg4.ctsort{flex-wrap:nowrap}
+.seg4.ctsort button{flex:1 1 auto;white-space:nowrap;font-size:12px;padding:0 6px;border-bottom:0}
+@media (max-width:359px){.seg4.ctsort button{flex:1 1 auto;font-size:12px;border-right:1px solid var(--bd)}.seg4.ctsort button:last-child{border-right:0}}
+.card .capfig{align-items:flex-start}   /* D3: the big figure stays at the top beside Total cap and Breakdown */

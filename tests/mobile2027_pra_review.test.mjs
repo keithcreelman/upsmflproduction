@@ -64,7 +64,7 @@ test("2027 detail: figures only when the items add up to the ledger's own total;
 
 test("the cap card shows no total and no available figure when the roster read has no cap total; the later years still show", () => {
   const s = state({ ct: { f: "all", s: "exp", y: 0, d: 1, open: {}, bd: false, cat: {}, ns: false } }), tm = s.model.teams.find((x) => x.id === "0010"); tm.cap = { capTotal: null, adjTotal: null, unresolved: true };
-  const tx = text(V.app(s)); t.match(tx, /Cap total not available\./); t.match(tx, /Total committed cap, later years 2027 Details ▸ \$[\d,]+/); t.doesNotMatch(tx, /2026 \$\d|Available cap space/, "no dollar total for this season");
+  const tx = text(V.app(s)); t.match(tx, /Cap total not available\./); t.match(tx, /Committed cap, later years 2027 Details ▸ \$[\d,]+/); t.doesNotMatch(tx, /2026 \$\d|Available cap space/, "no dollar total for this season");
 });
 
 test("a disabled button looks disabled", () => {
