@@ -103,6 +103,9 @@ function boot(opts = {}) {
     }
     // Contracts R17a: the contract calendar and MFL's transactions (opts.cx)
     if (p === "/api/league-events") { W.cxReads.push("cal:" + u.searchParams.get("season") + "|" + u.searchParams.get("from") + "|" + u.searchParams.get("kickoffs")); return W.calFail ? answer(503, { ok: false }) : answer(200, W.cal || { ok: true, events: [] }); }
+    if (p === "/api/mfl-export" && T === "futureDraftPicks") { W.fdpReads = (W.fdpReads || 0) + 1; return W.fdpFail ? answer(503, { ok: false }) : answer(200, { futureDraftPicks: { franchise: [
+      { id: "0010", futureDraftPick: [{ year: "2027", round: "1", originalPickFor: "0010" }, { year: "2027", round: "2", originalPickFor: "0010" }, { year: "2027", round: "1", originalPickFor: "0003" }, { year: "2028", round: "1", originalPickFor: "0010" }] },
+      { id: "0003", futureDraftPick: [{ year: "2027", round: "3", originalPickFor: "0003" }, { year: "2027", round: "3", originalPickFor: "0010" }] }] } }); }
     if (p === "/api/mfl-export" && T === "transactions") { W.cxReads.push("tx"); return answer(200, W.tx || { transactions: { transaction: [] } }); }
     if (p === "/api/nfl-reported") { const part = u.searchParams.get("part"); W.rsReads.push("rep:" + part); const v = W.rep && W.rep[part]; return v ? answer(200, v) : answer(404, { ok: false }); }
     if (p === "/api/nfl-news" || p === "/api/nfl-depth") { const k = (p === "/api/nfl-news" ? "news:" : "depth:") + (u.searchParams.get("team") || "all"); W.rsReads.push(k); const src = p === "/api/nfl-news" ? W.news : W.depth; const v = src && src[u.searchParams.get("team") || "all"]; return v ? answer(200, v) : answer(404, { ok: false }); }
@@ -692,6 +695,31 @@ test("Sign-in: About › Account names the signed-in team and offers Sign out; s
   await a.click({ "data-act": "signout" }); await a.click({ "data-act": "about" }); h = text(a.html());
   t.match(h, /Account Not signed in\. Open your league’s MFL home page on this phone, signed in to MFL, and tap the UPS 2\.0 link\. This phone then stays signed in\./);
   t.equal(a.W.posts.length, 0);
+});
+
+// ---- Cap & picks (Keith 2026-11-29 "1", before the Dec 3 trade deadline): the viewed team's picks; every team's cap room in one table ----
+test("Cap & picks: Team › Contracts shows the team's draft picks by year (acquired ones name their team; traded-away ones say where); All teams lists every team's room and picks", async () => {
+  const a = await cxBoot();
+  t.equal(a.W.fdpReads, 1, "one read of MFL's future picks for the whole league");
+  let h = text(a.html());
+  t.match(h, /Draft picks 2027 R1 · R1 \S+ · R2 Traded: R3 to \S+ 2028 R1 A team name after a round is the team the pick came from\./, "own R1, then the acquired R1 (its team named), own R2; his R3 traded away; 2028 R1");
+  t.doesNotMatch(h, /pick 1\.\d|1\.0\d|slot/i, "never a pick slot");
+  await a.click({ "data-act": "capall" }); h = text(a.html());
+  t.match(h, /All teams Close (?:The salary cap isn’t available, so room can’t be shown\. )?Team 2026 room 2027 committed 2027 picks Bomb — \$199K 3 · R1×2 /, "this fixture carries no salary cap, so room says it can't be shown (never assumed)");
+  t.match(a.html(), /<button class="capall" data-act="pickteam" data-fid="0010"[^>]*>.*?<span>3 · R1×2<\/span><\/button>/s, "Blake Bombers: three 2027 picks, two of them firsts");
+  t.equal((a.html().match(/class="capall" data-act="pickteam"/g) || []).length, 12, "every team");
+  await a.click({ "data-act": "pickteam", "data-fid": "0003" });
+  t.match(text(a.html()), /Viewing Gride/, "tapping a team views it");
+  t.equal(a.W.posts.length, 0, "view only");
+});
+
+test("Cap & picks: a failed picks read says so with Try again; the cap figures still show", async () => {
+  const a = await boot2({ cx: true, cal: CX_CAL, tx: CX_TX });
+  a.W.fdpFail = true;
+  await a.click({ "data-act": "nav", "data-v": "team" }); await a.click({ "data-act": "sub", "data-v": "contracts" }); await tick(40);
+  t.match(text(a.html()), /Draft picks Couldn’t load picks\. Try again/); t.match(text(a.html()), /Cap space/);
+  a.W.fdpFail = false; await a.click({ "data-act": "retryfdp" }); await tick(40);
+  t.match(text(a.html()), /Draft picks 2027 R1/);
 });
 
 // ---- Contracts R17b (Keith 2026-11-29 "Yes": Extend first) ----

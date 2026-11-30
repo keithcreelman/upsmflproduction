@@ -443,6 +443,7 @@
       if (S.ct && S.ct.ns && S.ns.state === "idle") loadNext(false); // the row is open and nothing is in flight (a reload or Sample mode dropped the answer)
       if (S.penalty.state === "idle") loadPenalty(false); else if (force && S.penalty.state === "error") loadPenalty(true);
       ensurePlayers(false, true);
+      ensureCx(false); ensureFdp(false);   // contract actions and draft picks (live targets only; each a no-op elsewhere)
       return;
     }
     if (S.sub === "performance") { ensureStatus(force); ensurePerformance(force); return; }
@@ -1001,6 +1002,13 @@
     ensurePlayers(false, true);
   }
   // Contracts R17a: the contract calendar (kept ten minutes) and MFL's transactions (shared with League › Transactions, kept two minutes)
+  // Cap & picks (Keith 2026-11-29 "1"): every team's future draft picks, one public read kept five minutes; live targets only (S.fdp)
+  function ensureFdp(force) {
+    if (!S.cxUi || S.sample.on || !S.model) return;
+    if (S.fdp && !force) return;
+    if (force) { S.fdp = { state: "loading" }; render(true); }
+    intelRead(S, "fdp", function (f) { return loader.loadFuturePicks(f); }, !!force);
+  }
   function ensureCx(force) {
     if (!S.cx || S.sample.on || !S.model) return;
     if (!S.cx.cal || force) intelRead(S.cx, "cal", function (f) { return loader.loadContractCalendar(f); }, !!force);
@@ -1451,7 +1459,7 @@
     else if (act === "lgbrk") { var bf = el.getAttribute("data-fid"); if (bf && /^\d{4}$/.test(bf)) { if (v === "pos" || v === "slot") S.lg.brk = v; S.lg.team = bf; S.sheet = "lbrk"; render(); ensurePlayers(false); } }
     else if (act === "lgbv") { if (v === "pos" || v === "slot") { S.lg.brk = v; render(true); } }
     else if (act === "lgretry") { ensureLeague(true); }
-    else if (act === "sub") { S.sub = v; render(); ensureIntel(); if (v === "trades" && S.tr) loadTrades(false); if (v === "contracts") ensureCx(false); }
+    else if (act === "sub") { S.sub = v; render(); ensureIntel(); if (v === "trades" && S.tr) loadTrades(false); if (v === "contracts") { ensureCx(false); ensureFdp(false); } }
     else if (act === "cxretry" && S.cx) { render(); ensureCx(true); }
     else if (act === "cxf" && S.cx) { S.cx.f = v || ""; render(); }   // Contracts: the Contract actions filter (narrows the contracts list)
     else if (act === "cxext" && S.cx && S.submitMode) { S.cx.ext = { pid: v, kind: "ext", opt: null, busy: false }; S.sheet = "cxext"; render(); }
@@ -1503,6 +1511,8 @@
     else if (act === "planforpick") planForPick(v);
     else if (act === "planreset") { var tr = curTeam(); if (tr && S.plans) delete S.plans[tr.id]; S.optNote = null; render(true); }
     else if (act === "teams") { S.sheet = "teams"; render(); }
+    else if (act === "capall") { S.sheet = "capall"; render(); ensureFdp(false); }
+    else if (act === "retryfdp") { ensureFdp(true); }
     else if (act === "pickteam") { S.teamId = el.getAttribute("data-fid"); setPref("team", S.teamId); S.open = {}; S.sheet = null; pfOnTeam(); render(); }
     else if (act === "about") { S.sheet = "about"; render(); }
     else if (act === "sample") { toggleSample(); }

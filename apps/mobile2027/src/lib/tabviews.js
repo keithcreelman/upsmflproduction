@@ -247,7 +247,7 @@
     // R6: ONE cap card (the separate recorded-salary summary card is gone; Total committed cap by year is inside the cap card)
     var cols = "g" + (ny + 1), yrs = [];
     for (var k = 0; k < ny; k++) yrs.push(season + k);
-    out += capCard(S, t);
+    out += capCard(S, t) + picksCard(S, t);
 
     out += '<div class="lbl">Roster status</div><div class="chs" role="group" aria-label="Roster status">' + CT_FILTERS.map(function (o) { return '<button class="ch" data-act="ctf" data-v="' + o[0] + '" aria-pressed="' + (c.f === o[0]) + '">' + o[1] + "</button>"; }).join("") + "</div>";
     if (keys) {
@@ -463,7 +463,60 @@
         out += '<div class="det">' + lines + "</div>";
       }
     }
-    return out + laterYears(S, t, b) + "</div>";
+    return out + laterYears(S, t, b) + (S.cxUi ? '<button class="btn blk capallb" data-act="capall">All teams: cap room and picks</button>' : "") + "</div>";   // Keith 2026-11-29 "1": live targets (Test, Beta)
+  }
+  // ---- Cap & picks (Keith 2026-11-29, "1"; ahead of the Dec 3 trade deadline): the viewed team's draft picks, and every team's cap room ----
+  // Picks are MFL's futureDraftPicks (one public read for the league; S.fdp, live targets only). A pick always names the team it began with.
+  // No pick SLOT is ever shown: slots come only from MFL's draft results, never standings.
+  function picksBy(S) {
+    var f = S.fdp, by = {};
+    if (!f || f.state !== "ok" || !f.data) return null;
+    var fr = f.data.franchise; fr = Array.isArray(fr) ? fr : fr ? [fr] : [];
+    fr.forEach(function (x) {
+      var id = String(x.id || ""), ps = x.futureDraftPick; ps = Array.isArray(ps) ? ps : ps ? [ps] : [];
+      by[id] = ps.map(function (p) { return { year: parseInt(p.year, 10), round: parseInt(p.round, 10), orig: String(p.originalPickFor || "") }; })
+        .filter(function (p) { return p.year > 0 && p.round > 0 && p.orig; }).sort(function (a, b) { return a.year - b.year || a.round - b.round || (a.orig < b.orig ? -1 : 1); });
+    });
+    return by;
+  }
+  function abbrOf(S, fid) { var t = S.model.teams.filter(function (x) { return x.id === fid; })[0]; return t ? (t.abbrev || t.name) : fid; }
+  function picksCard(S, t) {
+    if (!S.fdp) return "";
+    var f = S.fdp, out = '<div class="card"><h2>Draft picks</h2>';
+    if (f.state === "loading") return out + '<div class="ex" aria-busy="true">Loading picks…</div></div>';
+    if (f.state !== "ok") return out + '<div class="ex">Couldn’t load picks.</div><button class="btn blk" data-act="retryfdp">Try again</button></div>';
+    var by = picksBy(S) || {}, mine = by[t.id] || [], away = [];
+    Object.keys(by).forEach(function (fid) { if (fid !== t.id) by[fid].forEach(function (p) { if (p.orig === t.id) away.push({ year: p.year, round: p.round, to: fid }); }); });
+    var years = {}; mine.forEach(function (p) { years[p.year] = 1; }); away.forEach(function (p) { years[p.year] = 1; });
+    var ys = Object.keys(years).map(Number).sort();
+    if (!ys.length) return out + '<div class="ex">No future picks on MFL.</div></div>';
+    ys.forEach(function (y) {
+      var own = mine.filter(function (p) { return p.year === y; }).sort(function (a, b) { return a.round - b.round || (a.orig === t.id ? 0 : 1) - (b.orig === t.id ? 0 : 1); }).map(function (p) { return "R" + p.round + (p.orig === t.id ? "" : " " + esc(abbrOf(S, p.orig))); });
+      var gone = away.filter(function (p) { return p.year === y; }).sort(function (a, b) { return a.round - b.round; }).map(function (p) { return "R" + p.round + " to " + esc(abbrOf(S, p.to)); });
+      out += '<div class="pkrow"><b>' + y + "</b><span>" + (own.length ? own.join(" · ") : "None") + (gone.length ? '<small>Traded: ' + gone.join(" · ") + "</small>" : "") + "</span></div>";
+    });
+    return out + '<div class="ex">A team name after a round is the team the pick came from.</div></div>';
+  }
+  // every team's cap room this season, next season's committed cap, and next year's pick count; tap a team to view it
+  function capAllSheet(S) {
+    var m = S.model, season = m.season, limit = m.capLimit == null ? null : m.capLimit, by = picksBy(S);
+    var rows = m.teams.map(function (t) {
+      var b = t.cap ? A.capBreakdown(t, t.cap) : null, charge = b && b.capCharge != null ? b.capCharge : null;
+      var ys = A.commitments(t, season, { known: false, total: null, state: "unavailable" }, { known: false, total: null, state: "unavailable" }, 2), next = ys[1];
+      var pk = by ? (by[t.id] || []).filter(function (p) { return p.year === season + 1; }) : null;
+      return { t: t, avail: limit != null && charge != null ? limit - charge : null, next: next && !next.hitsIncomplete ? next.hits : null, picks: pk };
+    }).sort(function (a, b) { return (b.avail == null ? -1e12 : b.avail) - (a.avail == null ? -1e12 : a.avail); });
+    var head = '<div class="layer"><div class="scrim" data-act="close"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="All teams" tabindex="-1"><div class="grab"></div><div class="top"><h3>All teams</h3><button class="btn" data-act="close">Close</button></div>';
+    var th = '<div class="capall capallh"><span>Team</span><span>' + season + ' room</span><span>' + (season + 1) + ' committed</span>' + (by ? "<span>" + (season + 1) + " picks</span>" : "") + "</div>";
+    var body = rows.map(function (r) {
+      var me = S.me && S.me.signedIn && S.me.fid === r.t.id;
+      var pk = r.picks ? (r.picks.length + (r.picks.some(function (p) { return p.round === 1; }) ? " · R1×" + r.picks.filter(function (p) { return p.round === 1; }).length : "")) : "";
+      return '<button class="capall" data-act="pickteam" data-fid="' + esc(r.t.id) + '" aria-label="' + esc(r.t.name + ", view team") + '"><span>' + (me ? "<b>" : "") + esc(r.t.abbrev || r.t.name) + (me ? "</b>" : "") + "</span>" +
+        '<span class="' + (r.avail != null && r.avail < 0 ? "wn" : "") + '">' + (r.avail == null ? DASH : (r.avail < 0 ? MINUS : "") + kmoney(Math.abs(r.avail))) + "</span><span>" + (r.next == null ? DASH : kmoney(r.next)) + "</span>" + (by ? "<span>" + esc(pk) + "</span>" : "") + "</button>";
+    }).join("");
+    var note = '<div class="ex">Room: the salary cap minus each team’s cap charge. Committed: next season’s salaries already signed (taxi at $0). Tap a team to view it.</div>';
+    var pickNote = !S.fdp ? "" : S.fdp.state === "loading" ? '<div class="ex">Loading picks…</div>' : S.fdp.state !== "ok" ? '<div class="ex">Couldn’t load picks. <button class="link" data-act="retryfdp">Try again</button></div>' : "";
+    return head + (limit == null ? '<div class="ex wn">The salary cap isn’t available, so room can’t be shown.</div>' : "") + th + body + pickNote + note + "</div></div>";
   }
   function nextAdj(S, t) {
     var ns = S.ns || { state: "idle" };
@@ -1073,6 +1126,6 @@
   }
 
   function mixApi(a, b) { for (var key in b) if (Object.prototype.hasOwnProperty.call(b, key) && !Object.prototype.hasOwnProperty.call(a, key)) a[key] = b[key]; return a; }
-  var API = mixApi({ rankData: rankData, completion: completion, contractsBody: contractsBody, performanceBody: performanceBody, performanceList: performanceList, pfMatcher: pfMatcher, pfPosOk: pfPosOk, PF_POS: PF_POS, crossHits: crossHits, pfTeamSwitch: pfTeamSwitch, posOf: posOf, gameLog: gameLog, screenHelp: screenHelp, failCard: failCard, capCard: capCard, ctNextSort: ctNextSort, cutCharge: cutCharge, cutWords: cutWords, guaranteeFacts: guaranteeFacts, contractFacts: contractFacts, contractFactsFor: contractFactsFor, historyHtml: historyHtml, nameParts: nameParts, byName: byName, termWords: termWords, perfInput: perfInput, weeksFor: weeksFor, logWeeks: logWeeks, throughOf: throughOf, kmoney: kmoney, coverFor: coverFor, verification: verification, staleScores: staleScores }, PERF_API);
+  var API = mixApi({ capAllSheet: capAllSheet, picksBy: picksBy, rankData: rankData, completion: completion, contractsBody: contractsBody, performanceBody: performanceBody, performanceList: performanceList, pfMatcher: pfMatcher, pfPosOk: pfPosOk, PF_POS: PF_POS, crossHits: crossHits, pfTeamSwitch: pfTeamSwitch, posOf: posOf, gameLog: gameLog, screenHelp: screenHelp, failCard: failCard, capCard: capCard, ctNextSort: ctNextSort, cutCharge: cutCharge, cutWords: cutWords, guaranteeFacts: guaranteeFacts, contractFacts: contractFacts, contractFactsFor: contractFactsFor, historyHtml: historyHtml, nameParts: nameParts, byName: byName, termWords: termWords, perfInput: perfInput, weeksFor: weeksFor, logWeeks: logWeeks, throughOf: throughOf, kmoney: kmoney, coverFor: coverFor, verification: verification, staleScores: staleScores }, PERF_API);
   return API;
 });
