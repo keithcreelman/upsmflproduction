@@ -46,5 +46,22 @@
       "source": "5dbf9360f4ffa26a69ae2d754acd462136d35b688a60a5c82c740ca55867bb37",
       "output": "cf4746950ddd89b3bdc991e1975e55df613adb9259e341666c90b795f61466df"
     }
+  },
+  "xfp": {
+    "from": "site/wire/data",
+    "season": 2026,
+    "sources": {
+      "xfp_2026_wk01.json": "7282a661b469819bc4b7f72be2e1ab572f3686823349a089fbb834232300d866",
+      "xfp_2026_wk02.json": "977b74dca7a29619ed21416b84ac42a9591da6551c3204ecdddaae5ea363447a",
+      "xfp_2026_wk03.json": "78a35d072e247b198f134b73fc5b865eedf32eae74cb283617670ec33675fd05",
+      "xfp_2026_wk04.json": "90a5aab91e25aff6b705fcbd4f5f60a01c8b2fc84bafa2199bfe345cbe2afe2b",
+      "xfp_2026_wk05.json": "083f0759b04a1d872d5ff0f6b3ca238b419237a8fa55f7c38b06c0d379a85cbf",
+      "xfp_2026_wk06.json": "305e53f6151c34ede4252ddd7c235c4b819e12f865eafa1af89a88345dc90a23",
+      "xfp_2026_wk07.json": "3e5ff63e87dd45fa2096d5aca3562229cc68b2cfbff8786cadc4cd16f7c13816",
+      "xfp_2026_wk08.json": "309891c515ace2586a58b3ec281d39e20f10cdb9ccda6a896d1cfc79fed815fb",
+      "xfp_2026_wk09.json": "b446cfa3e3d749630e48a6abcf250976e14a0a7fdd42b72b6d5e20003dcd0ac4",
+      "xfp_2026_wk10.json": "ece79778327060ae4ad327bb6819d6dada6dfdd903716cef40519aeffa657738"
+    },
+    "output": "10965d0e0340d56ca2b366e01eed81dcf51f6446a51dd8f807d273314fb67616"
   }
 }
