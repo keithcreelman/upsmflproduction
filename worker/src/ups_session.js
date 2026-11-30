@@ -173,7 +173,9 @@ export function _clearSessionCache() { cache.clear(); }
 // ---------- binding a token-authenticated request (#1549 MAT-1, MAT-2) ----------
 // A token is an OWNER credential for ONE franchise in ONE league, on the owner routes the 2.0 app uses, and nothing else:
 //   * only the routes in TOKEN_ROUTES accept it (every /admin route, every commissioner tool, every other route refuses it);
-//   * it never travels with another credential (?MFL_USER_ID=, ?APIKEY=, an MFL_USER_ID cookie): one request, one identity;
+//   * it never travels with another credential (?MFL_USER_ID=, ?APIKEY=, an MFL_USER_ID cookie, a credential header, or a
+//     credential field anywhere in the body): one request, one identity;
+//   * it never carries a commissioner, override or bypass flag that is switched on (address or body; DENIED_FLAG_KEYS);
 //   * the request must name the token's league (?L=), and any league or acting-franchise the request names (address or body)
 //     must be the token's — refused before any handler, MFL call or write runs;
 //   * the scope it yields ({ authority: "owner" }) is carried to every authority check in index.js and trade_authz.js, which
@@ -195,13 +197,74 @@ const ACTING_KEYS = ["franchise_id", "franchiseId", "FRANCHISE_ID", "FRANCHISE",
 const NESTED_ACTING = [["counter_offer", "from_franchise_id"], ["initiator", "fid"]];
 const digits = (v) => s(v).replace(/\D/g, "");
 
-// The request's body as an object (JSON, or a form), read from a CLONE so the handler still has it. Unreadable -> {}.
+// ---------- what a token request may never carry (#1549 round 3, Codex: credential and authority fields in the BODY) ----------
+// One deny list, from the round-3 route trace (PR body). Keys compare case-insensitively with "_", "-" and "." ignored, so
+// MFL_USER_ID = mfl_user_id = mflUserId = mfl-user-id. Checked in the address, in the body (JSON at EVERY depth: counter_offer,
+// initiator, payload, rounds[].picks[] ... are all walked; or every pair of a form) and, for credentials, in the headers.
+//   DENIED_CREDENTIAL_KEYS: a second identity or credential, or a claim of who is acting (acting_user_id, BECOME). Refused
+//     whatever the value, even empty (400 mixed_credentials).
+//   DENIED_FLAG_KEYS: a commissioner / override / bypass / dry-run flag. Refused unless it is plainly OFF: JSON
+//     false, 0 or null, or the string "", "0" or "false" (403 authority_not_allowed). The Front Office mirror's Extend and MYM
+//     payloads send commish_override_flag:0 and dry_run:0 on every submit, and those pass; true, 1, "1", "yes" or any other value
+//     is refused. A token is never the commissioner, and a token request is never a dry run (the contract routes' dry run still
+//     writes an audit row and skips the MYM guard), so neither can be switched on through one.
+const normKey = (k) => String(k == null ? "" : k).toLowerCase().replace(/[_\-.\s]/g, "");
+export const DENIED_CREDENTIAL_KEYS = new Set([
+  "mfluserid", "mflsession", "mflcookie", "cookie", "cookies", "setcookie",
+  "session", "sessionid", "sessiontoken", "sessionkey", "upssession", "xupssession", "hallsession", "xhallsession",
+  "apikey", "commishapikey", "xcommishapikey", "mflapikey", "xmflapikey",
+  "authorization", "auth", "authtoken", "accesstoken", "bearer", "token", "password", "passwd", "secret", "internalauth", "xinternalauth",
+  "become", "actinguserid", "actingmfluserid", "submittedbymfluserid",
+].map(normKey));
+// the address also refuses ?key= (an admin key on several worker routes)
+const DENIED_QUERY_CREDENTIAL_KEYS = new Set([...DENIED_CREDENTIAL_KEYS, "key"]);
+export const DENIED_FLAG_KEYS = new Set([
+  "commish", "commissioner", "iscommish", "iscommissioner", "ascommish", "commishmode",
+  "commishoverride", "commishoverrideflag", "admin", "isadmin", "asadmin", "adminoverride",
+  "override", "overrideflag", "overridetagdeadline", "overrideeraretention", "overrideireligibility", "overrideasof", "overrideasofdate",
+  "confirmstalesalary", "forcestalesalary", "force", "bypass", "bypassguards", "skipguards", "skipchecks", "skipvalidation",
+  "silencediscord", "dryrun",
+].map(normKey));
+// headers that carry a credential on some worker route (Cookie is checked for MFL_USER_ID separately)
+const DENIED_HEADERS = ["Authorization", "X-COMMISH-APIKEY", "X-MFL-APIKEY", "X-Internal-Auth", "X-Hall-Session"];
+const isOff = (v) => v == null || v === false || v === 0 || (typeof v === "string" && ["", "0", "false"].includes(v.trim().toLowerCase()));
+const SCAN_MAX_DEPTH = 16, SCAN_MAX_NODES = 20000;
+// the first denied field in [key, value] pairs (and everything beneath them) -> { field, kind } | null; { kind:"too_complex" } past the bounds
+function deniedIn(pairs, credentialKeys) {
+  let nodes = 0;
+  const walk = (entries, depth) => {
+    if (depth > SCAN_MAX_DEPTH) return { kind: "too_complex" };
+    for (const [k, v] of entries) {
+      if (++nodes > SCAN_MAX_NODES) return { kind: "too_complex" };
+      const n = normKey(k);
+      if (credentialKeys.has(n)) return { field: String(k), kind: "credential" };
+      if (DENIED_FLAG_KEYS.has(n) && !isOff(v)) return { field: String(k), kind: "authority" };
+      if (v && typeof v === "object") {
+        const hit = walk(Array.isArray(v) ? v.map((x, i) => [String(i), x]) : Object.entries(v), depth + 1);
+        if (hit) return hit;
+      }
+    }
+    return null;
+  };
+  return walk(pairs, 0);
+}
+const refusal = (hit, where) => hit.kind === "too_complex" ? { ok: false, http: 400, error: "body_too_complex" }
+  : hit.kind === "credential" ? { ok: false, http: 400, error: "mixed_credentials", reason: where + ":" + hit.field }
+  : { ok: false, http: 403, error: "authority_not_allowed", reason: where + ":" + hit.field };
+
+// The request's body, read from a CLONE so the handler still has it: { ok, body, pairs }. `body` is the object the league and
+// franchise checks read (JSON, or a form: as the handlers read them); `pairs` is everything the deny list walks (the JSON value
+// whatever its shape, or every form pair, repeats included). A body that can't be read at all is refused (fail closed).
 async function bodyOf(request) {
-  if (!request || ["GET", "HEAD", "OPTIONS"].includes(request.method)) return {};
-  let text = ""; try { text = await request.clone().text(); } catch (_) { return {}; }
-  if (!text) return {};
-  try { const j = JSON.parse(text); return j && typeof j === "object" && !Array.isArray(j) ? j : {}; } catch (_) { /* not JSON */ }
-  try { return Object.fromEntries(new URLSearchParams(text)); } catch (_) { return {}; }
+  if (!request || ["GET", "HEAD", "OPTIONS"].includes(request.method)) return { ok: true, body: {}, pairs: [] };
+  let text = ""; try { text = await request.clone().text(); } catch (_) { return { ok: false }; }
+  if (!text) return { ok: true, body: {}, pairs: [] };
+  try {
+    const j = JSON.parse(text);
+    const body = j && typeof j === "object" && !Array.isArray(j) ? j : {};
+    return { ok: true, body, pairs: j && typeof j === "object" ? (Array.isArray(j) ? j.map((x, i) => [String(i), x]) : Object.entries(j)) : [] };
+  } catch (_) { /* not JSON */ }
+  try { const f = new URLSearchParams(text); return { ok: true, body: Object.fromEntries(f), pairs: [...f] }; } catch (_) { return { ok: false }; }
 }
 
 // -> { ok:true, scope } | { ok:false, http, error, reason? }. `scope` = { authority:"owner", leagueId, franchiseId, mflUserId, expiresAt }.
@@ -213,13 +276,21 @@ export async function bindTokenRequest(env, request, url, nowMs) {
   if (url.searchParams.has("MFL_USER_ID") || url.searchParams.has("APIKEY") || /(^|;\s*)MFL_USER_ID=/i.test(cookie)) {
     return { ok: false, http: 400, error: "mixed_credentials" };
   }
+  for (const h of DENIED_HEADERS) if (request.headers.has(h)) return { ok: false, http: 400, error: "mixed_credentials", reason: "header:" + h };
+  const inQuery = deniedIn([...url.searchParams], DENIED_QUERY_CREDENTIAL_KEYS);
+  if (inQuery) return refusal(inQuery, "query");
   if (!TOKEN_ROUTES.has(method + " " + path)) return { ok: false, http: 403, error: "ups_session_not_accepted_here" };
   const leagueId = digits(url.searchParams.get("L"));
   if (!leagueId) return { ok: false, http: 400, error: "league_required" };
+  // the body is checked before the token is even looked up: a refused request costs no D1 read
+  const read = await bodyOf(request);
+  if (!read.ok) return { ok: false, http: 400, error: "body_unreadable" };
+  const inBody = deniedIn(read.pairs, DENIED_CREDENTIAL_KEYS);
+  if (inBody) return refusal(inBody, "body");
+  const body = read.body;
   const sess = await resolveSession(env, token, leagueId, nowMs);
   if (!sess.ok) return sess.reason === "unavailable" ? { ok: false, http: 503, error: "session_unavailable" }
     : { ok: false, http: 401, error: "session_invalid", reason: sess.reason };
-  const body = await bodyOf(request);
   const leagues = [...QUERY_LEAGUE_KEYS.map((k) => url.searchParams.get(k)), ...LEAGUE_KEYS.map((k) => body[k])];
   for (const v of leagues) if (v != null && s(v) !== "" && digits(v) !== sess.leagueId) return { ok: false, http: 403, error: "league_mismatch" };
   const acting = [...ACTING_KEYS.map((k) => url.searchParams.get(k)), ...ACTING_KEYS.map((k) => body[k]),

@@ -3,7 +3,8 @@
 import { t, test, run } from "./fixtures/mini_test.mjs";
 import { makeWorkerEnv, makeMfl, callWorker, quiet } from "./fixtures/worker_harness.mjs";
 import fs from "node:fs";
-import { _clearSessionCache, _sessionCacheSize, tokenFrom, resolveSession, SCHEMA_SQL, SESSION_HEADER, TOKEN_ROUTES } from "../worker/src/ups_session.js";
+import vm from "node:vm";
+import { _clearSessionCache, _sessionCacheSize, tokenFrom, resolveSession, SCHEMA_SQL, SESSION_HEADER, TOKEN_ROUTES, bindTokenRequest, DENIED_CREDENTIAL_KEYS, DENIED_FLAG_KEYS } from "../worker/src/ups_session.js";
 import { resolveTradeCaller, isAdminCaller } from "../worker/src/trade_authz.js";
 import { makeD1 } from "./fixtures/d1_sqlite.mjs";
 
@@ -251,6 +252,145 @@ test("MIN-1: the isolate's token cache stays bounded", async () => {
   t.ok(_sessionCacheSize() <= 1000, "at most 1000 entries (got " + _sessionCacheSize() + ")");
   await resolveSession(env, "u1." + "Y".repeat(43), "74598", now + 120000);
   t.equal(_sessionCacheSize(), 1, "a write to a full cache drops every stale entry first");
+});
+
+// ---------------- #1549 round 3 (Codex: credential and authority fields in the REQUEST BODY) ----------------
+// The 2.0 app's own request shapes (apps/mobile2027/src/lib/submit.js, trades.js and market.js on claude/beta-r32-accept-confirm), as token 0001
+// in 74598 sends them. Extend and MYM bodies come from the Front Office mirror itself (site/m/front_office_*_submit.js), run as the app runs it.
+function foModule(file, name) {
+  const win = { UPS_MOBILE: { api: { getStoredMflUserId: () => "" } } };
+  const ctx = { window: win, URLSearchParams, console, JSON, String, Object, Array, Math, Number, Promise, Date, encodeURIComponent, decodeURIComponent, fetch: async () => ({ ok: false }) };
+  vm.createContext(ctx); vm.runInContext(fs.readFileSync(new URL("../site/m/" + file, import.meta.url), "utf8"), ctx);
+  return win[name];
+}
+const EXT = foModule("front_office_extend_submit.js", "UPS_FRONT_OFFICE_EXT").buildExtensionPayload({ leagueId: "74598", year: "2026", pid: "13593", playerName: "Owner Player",
+  fid: "0001", franchiseName: "Team One", position: "WR", dryRun: false, commishOverride: false,
+  option: { salaryToSend: 12000, contractLength: 2, contractStatus: "Vet-Ext1", contractInfo: "CL 2| TCV 24K| AAV 12K| GTD: 18K" },
+  rosterRow: { contractStatus: "Veteran", salary: 10000, contractYear: 1, contractInfo: "CL 1| TCV 10K| AAV 10K" } });
+const MYM = foModule("front_office_mym_submit.js", "UPS_M_FO_MYM").buildMymPayload({ leagueId: "74598", year: "2026", pid: "13593", playerName: "Owner Player",
+  fid: "0001", franchiseName: "Team One", position: "WR", dryRun: false, commishOverride: false, acquisitionDate: "2026-11-20", acquisitionType: "FA",
+  contract: { perYear: 5000, totalYears: 2, contractInfo: "CL 2| TCV 10K| AAV 5K| GTD: 7.5K", subType: "", tcv: 10000, aav: 5000, gtd: 7500 }, rosterRow: { contractStatus: "Veteran", salary: 1000, contractYear: 1, contractInfo: "" } });
+const ASSET = { asset_id: "P_13593", type: "PLAYER", player_id: "13593", player_name: "Owner Player", description: null, position: "WR", nfl_team: "KC", salary: 10000, years: 1,
+  contract_type: "Veteran", contract_info: "CL 1", contract_length: 1, already_extended_by_this_franchise: false, taxi: false, pick_key: null, pick_season: null, pick_round: null, pick_slot: null };
+const TRADE_PAYLOAD = { schema_version: 1, generated_at: "2026-11-30T00:00:00.000Z", source: "ups-2027-test-trade-builder", league_id: "74598", season: "2026",
+  teams: [{ role: "left", franchise_id: "0001", franchise_name: "Team One", selected_assets: [ASSET], traded_salary_adjustment_dollars: 0, traded_salary_adjustment_k: 0, traded_salary_adjustment_max_k: 999, selected_non_taxi_salary_dollars: 10000 },
+    { role: "right", franchise_id: "0002", franchise_name: "Team Two", selected_assets: [{ ...ASSET, asset_id: "P_14777", player_id: "14777" }], traded_salary_adjustment_dollars: 0, traded_salary_adjustment_k: 0, traded_salary_adjustment_max_k: 999, selected_non_taxi_salary_dollars: 10000 }],
+  extension_requests: [], filters: { search: "" }, ui: { left_team_id: "0001", right_team_id: "0002" } };
+const MOVEMENTS = [{ from: "0001", to: "0002", asset_tokens: ["P_13593"], cap_k: 0 }, { from: "0002", to: "0001", asset_tokens: ["P_14777"], cap_k: 0 }];
+// route -> [address query (after ?L=74598), body or null, why]; every TOKEN_ROUTES entry must have at least one
+const APP = [
+  ["GET /api/session", "", null, "who am I"],
+  ["GET /api/lineup", "&W=12", null, "lineup read"],
+  ["POST /api/submit-lineup", "", { franchiseId: "0001", week: "12", starters: ["13593", "14777"] }, "lineup"],
+  ["POST /api/submit-lineup", "", { franchiseId: "0001", week: "13", starters: ["13593"], intent: "future" }, "a later week's lineup"],
+  ["POST /roster-workbench/action", "", { action: "drop_player", league_id: "74598", season: "2026", franchise_id: "0001", player_id: "13593" }, "roster drop"],
+  ["POST /roster-workbench/action", "", { action: "deactivate_ir", league_id: "74598", season: "2026", franchise_id: "0001", player_id: "13593" }, "roster IR"],
+  ["GET /api/trades/proposals", "&YEAR=2026&franchise_id=0001&_=1", null, "offer list"],
+  ["POST /api/trades/proposals", "", { league_id: "74598", season: "2026", from_franchise_id: "0001", to_franchise_id: "0002", from_franchise_name: "Team One", to_franchise_name: "Team Two",
+    message: "", payload: TRADE_PAYLOAD, cap_ack: { signature: "sig-1" } }, "trade offer (with a cap acknowledgment)"],
+  ["POST /api/trades/proposals/action", "", { action: "accept", trade_id: "123", league_id: "74598", franchise_id: "0001", acting_franchise_id: "0001", year: "2026", message: "" }, "accept"],
+  ["POST /api/trades/proposals/action", "", { action: "ack_cap", trade_id: "123", league_id: "74598", franchise_id: "0001", acting_franchise_id: "0001", year: "2026", message: "" }, "cap acknowledgment"],
+  ["POST /api/trades/proposals/action", "", { action: "COUNTER", trade_id: "123", league_id: "74598", season: "2026", year: "2026", franchise_id: "0001", acting_franchise_id: "0001", message: "n",
+    counter_offer: { from_franchise_id: "0001", to_franchise_id: "0002", payload: TRADE_PAYLOAD, message: "n" } }, "counter"],
+  ["POST /api/trades/compliance-preview", "", { league_id: "74598", season: "2026", from_franchise_id: "0001", movements: MOVEMENTS }, "trade check"],
+  ["GET /api/trades/3way", "&YEAR=2026&acting_franchise_id=0001&franchise_id=0001&_=1", null, "3-team list"],
+  ["POST /api/trades/3way", "&YEAR=2026&acting_franchise_id=0001", { league_id: "74598", season: "2026", initiator: { fid: "0001", name: "Team One" }, team_b: { fid: "0002", name: "Team Two" },
+    team_c: { fid: "0003", name: "Team Three" }, movements: [{ from: "0001", to: "0002", asset_tokens: ["P_13593"], cap_k: 0, summary: "Owner Player WR $10K" }], extension_requests: [], notes: "" }, "3-team offer"],
+  ["POST /api/trades/3way/cancel", "&YEAR=2026&acting_franchise_id=0001", { id: "3w-1", acting_franchise_id: "0001" }, "3-team cancel"],
+  ["POST /api/trades/3way/recheck", "&YEAR=2026&acting_franchise_id=0001", { id: "3w-1", acting_franchise_id: "0001" }, "3-team re-check"],
+  ["POST /api/trades/3way/respond", "&YEAR=2026&acting_franchise_id=0001", { id: "3w-1", action: "accept", acting_franchise_id: "0001" }, "3-team answer"],
+  ["GET /api/waivers/state", "&YEAR=2026", null, "waiver state"],
+  ["GET /api/waivers/pending", "&YEAR=2026&_=1", null, "pending bids"],
+  ["POST /api/waivers/bbid-plan", "&YEAR=2026", { franchise_id: "0001", rounds: [{ round: 1, picks: [{ add_pid: "15000", bid_dollars: 3000, drop_pid: "" }] }] }, "blind bid group"],
+  ["POST /api/waivers/bbid-plan", "&YEAR=2026", { franchise_id: "0001", rounds: [{ round: 2, picks: [] }] }, "group withdrawn"],
+  ["POST /api/waivers/fcfs", "&YEAR=2026", { franchise_id: "0001", add_pid: "15000", drop_pids: ["13593"] }, "first-come add"],
+  ["POST /commish-contract-update", "&YEAR=2026", EXT, "Extend (commish_override_flag:0, dry_run:0)"],
+  ["POST /commish-contract-update", "&YEAR=2026", { ...EXT, commishOverride: false, commish_override: false, dryRun: false }, "Extend naming the off flags every way"],
+  ["POST /offer-mym", "&YEAR=2026", MYM, "MYM (commish_override_flag:0, dry_run:0)"],
+];
+const BINDER_ERRORS = ["mixed_credentials", "authority_not_allowed", "body_too_complex", "body_unreadable", "ups_session_not_accepted_here", "league_required", "league_mismatch", "franchise_mismatch", "session_invalid", "session_unavailable"];
+const route = (k) => k.split(" ");
+
+test("round 3: the deny list (one list, case-insensitive) and every token route has an app shape here", async () => {
+  for (const k of TOKEN_ROUTES) t.ok(APP.some(([r]) => r === k), "an app request shape for " + k);
+  for (const k of ["mfluserid", "apikey", "cookie", "session", "actinguserid", "become"]) t.ok(DENIED_CREDENTIAL_KEYS.has(k), "credential: " + k);
+  for (const k of ["commishoverride", "commishoverrideflag", "iscommish", "admin", "dryrun", "silencediscord", "confirmstalesalary", "forcestalesalary", "overrideeraretention", "overrideireligibility", "overridetagdeadline"]) t.ok(DENIED_FLAG_KEYS.has(k), "flag: " + k);
+});
+
+test("round 3: owner-legitimate 2.0 app bodies pass the binder (Extend and MYM with commish_override_flag:0 and dry_run:0 included)", async () => {
+  const { env } = fresh();
+  const tok = (await signIn(env, "tok-B")).token;
+  t.equal(EXT.commish_override_flag, 0); t.equal(EXT.dry_run, 0); t.equal(MYM.commish_override_flag, 0, "the mirror's real payloads carry the flags, off");
+  for (const [k, q, body, why] of APP) {
+    const [m, p] = route(k);
+    const u = new URL(`https://worker.test${p}?L=74598${q}`);
+    const b = await bindTokenRequest(env, new Request(u, { method: m, headers: { [SESSION_HEADER]: tok, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined }), u);
+    t.equal(b.ok, true, `${why} (${k}) passes the binder${b.ok ? "" : ": " + b.error + " " + (b.reason || "")}`);
+    if (b.ok) { t.equal(b.scope.authority, "owner"); t.equal(b.scope.franchiseId, "0001"); }
+  }
+  // the same Extend, form-encoded (the mirror's fallback): the off flags are the strings "0"
+  const form = new URLSearchParams(Object.entries(EXT).map(([k, v]) => [k, String(v)])).toString();
+  const u = new URL("https://worker.test/commish-contract-update?L=74598&YEAR=2026");
+  const fb = await bindTokenRequest(env, new Request(u, { method: "POST", headers: { [SESSION_HEADER]: tok, "Content-Type": "application/x-www-form-urlencoded" }, body: form }), u);
+  t.equal(fb.ok, true, "form Extend passes");
+  for (const off of [false, 0, "0", "false", "", null]) {
+    const b2 = await bindTokenRequest(env, new Request(u, { method: "POST", headers: { [SESSION_HEADER]: tok, "Content-Type": "application/json" }, body: JSON.stringify({ ...EXT, commishOverride: off }) }), u);
+    t.equal(b2.ok, true, "commishOverride " + JSON.stringify(off) + " is off and passes");
+  }
+  // and through the real worker: each one gets past the gate to its handler (whatever the handler then answers, it is not a binder refusal)
+  for (const [k, q, body, why] of APP) {
+    const [m, p] = route(k);
+    const r = await callWorker(env, m, `${p}?L=74598${q}`, { ...H(tok), ...(body ? { body } : {}) });
+    t.ok(!(r.json && BINDER_ERRORS.includes(r.json.error)), `${why}: reached the handler (got ${r.status} ${r.json && r.json.error})`);
+  }
+});
+
+test("round 3: on EVERY token route, a credential or a switched-on commissioner/override flag (body at any depth, form, address or header) is refused before any MFL call or D1 statement", async () => {
+  const { env, mfl } = fresh();
+  const tok = (await signIn(env, "tok-B")).token;
+  const BODY_CREDS = [{ MFL_USER_ID: "tok-C" }, { mfl_user_id: "tok-C" }, { mflUserId: "tok-C" }, { "MFL-USER-ID": "tok-C" }, { APIKEY: "admin-key-secret" }, { api_key: "x" }, { apiKey: "x" },
+    { cookie: "MFL_USER_ID=tok-C" }, { Cookie: "MFL_USER_ID=tok-C" }, { session: "tok-C" }, { acting_user_id: "tok-C" }, { BECOME: "0000" }, { MFL_USER_ID: "" },
+    { counter_offer: { from_franchise_id: "0001", MFL_USER_ID: "tok-C" } }, { initiator: { fid: "0001", cookie: "MFL_USER_ID=tok-C" } }, { payload: { ui: { apiKey: "x" } } },
+    { rounds: [{ round: 1, picks: [{ add_pid: "1", mfl_user_id: "tok-C" }] }] }];
+  const BODY_FLAGS = [{ commish_override: true }, { commishOverride: true }, { commish_override_flag: 1 }, { commish_override_flag: "1" }, { COMMISH_OVERRIDE_FLAG: "yes" }, { commishOverride: "no" },
+    { is_commish: true }, { isCommish: 1 }, { admin: true }, { override_tag_deadline: "true" }, { override_era_retention: "1" }, { override_ir_eligibility: true }, { override_as_of_date: "2026-01-01" },
+    { confirm_stale_salary: 1 }, { force_stale_salary: true }, { silence_discord: "1" }, { dry_run: 1 }, { dryRun: true }, { DRY_RUN: "y" },
+    { payload: { commishOverride: true } }, { counter_offer: { payload: { dry_run: 1 } } }, { movements: [{ from: "0001", to: "0002", is_commish: true }] }];
+  const QUERY = [["&mfl_user_id=tok-C", "mixed_credentials"], ["&mflUserId=tok-C", "mixed_credentials"], ["&apiKey=x", "mixed_credentials"], ["&api_key=x", "mixed_credentials"],
+    ["&key=admin-key-secret", "mixed_credentials"], ["&session=x", "mixed_credentials"], ["&commish_override=1", "authority_not_allowed"], ["&commishOverride=true", "authority_not_allowed"],
+    ["&dry_run=1", "authority_not_allowed"], ["&DRY_RUN=1", "authority_not_allowed"], ["&silence_discord=1", "authority_not_allowed"]];
+  const HEADERS = [{ Authorization: "Bearer x" }, { "X-COMMISH-APIKEY": "admin-key-secret" }, { "X-MFL-APIKEY": "x" }, { "X-Internal-Auth": "x" }, { "X-Hall-Session": "x" }];
+  const before = mflCalls(mfl), dbBefore = env.UPS_MFL_DB.log.length;
+  const seen = new Set(); let n = 0;
+  for (const [k, q, body, why] of APP) {
+    if (seen.has(k)) continue; seen.add(k);
+    const [m, p] = route(k), addr = `${p}?L=74598${q}`;
+    const expect = async (r, err, label) => { n++; t.equal(r.status, err === "mixed_credentials" ? 400 : 403, `${k} ${label}: ${r.status}`); t.equal(r.json && r.json.error, err, `${k} ${label}`); };
+    for (const [extra, err] of QUERY) await expect(await callWorker(env, m, addr + extra, { ...H(tok), ...(body ? { body } : {}) }), err, "address " + extra);
+    for (const h of HEADERS) await expect(await callWorker(env, m, addr, { headers: { [SESSION_HEADER]: tok, ...h }, ...(body ? { body } : {}) }), "mixed_credentials", "header " + Object.keys(h)[0]);
+    if (!body) continue;
+    for (const c of BODY_CREDS) await expect(await callWorker(env, m, addr, { ...H(tok), body: { ...body, ...c } }), "mixed_credentials", "body " + JSON.stringify(c));
+    for (const f of BODY_FLAGS) await expect(await callWorker(env, m, addr, { ...H(tok), body: { ...body, ...f } }), "authority_not_allowed", "body " + JSON.stringify(f));
+  }
+  // form bodies (the contract routes read them): a credential, a flag on, and a repeated flag whose LAST copy (what the handler keeps) is on
+  for (const p of ["/commish-contract-update", "/offer-mym"]) {
+    for (const [form, err] of [["franchise_id=0001&player_id=1&MFL_USER_ID=tok-C", "mixed_credentials"], ["franchise_id=0001&player_id=1&commish_override_flag=1", "authority_not_allowed"],
+      ["franchise_id=0001&player_id=1&commish_override_flag=0&commish_override_flag=1", "authority_not_allowed"], ["franchise_id=0001&player_id=1&dry_run=true", "authority_not_allowed"]]) {
+      const r = await callWorker(env, "POST", `${p}?L=74598&YEAR=2026`, { headers: { [SESSION_HEADER]: tok, "Content-Type": "application/x-www-form-urlencoded" }, body: form });
+      n++; t.equal(r.json && r.json.error, err, `${p} form ${form}`);
+    }
+  }
+  t.ok(n > 600, "every route x every case (" + n + " requests)");
+  t.equal(mflCalls(mfl), before, "no MFL read or write for any refused request");
+  t.equal(env.UPS_MFL_DB.log.length, dbBefore, "no D1 statement at all: refused before the token is even looked up");
+});
+
+test("round 3: inside a handler, a UPS token is never the commissioner even if a flag reached it (defense in depth)", async () => {
+  const src = fs.readFileSync(new URL("../worker/src/index.js", import.meta.url), "utf8");
+  t.match(src, /const sessionByApiKey = !upsScope && /, "no APIKEY-gated override for a token request");
+  t.match(src, /const contractCallerIsCommish = sessionByApiKey \|\| !!\(contractCaller && contractCaller\.isCommish\);/, "commish_override_flag needs sessionByApiKey or isCommish, both false for a token");
+  t.match(src, /const confirmStaleSalary = !upsScope && \(/, "the stale-salary bypass is off for a token request");
+  t.match(src, /if \(!upsScope && \(truthy\(body\.silence_discord\)/, "a token request can't silence its own announcement");
 });
 
 await run();
