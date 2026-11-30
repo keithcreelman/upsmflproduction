@@ -799,11 +799,36 @@ function mflFrom(rw, over = {}) {
   rw.teams.find((x) => x.franchise_id === "0010").players.forEach((x) => { out[x.id] = { status: x.status, salary: String(x.salary), contractYear: String(x.years), contractStatus: x.type, contractInfo: x.special }; });
   return Object.assign(out, over);
 }
+
+test("Extend R17b, loaded (Codex #1546 MAT-1; canon §C4 limits the RESULTING roster to 5 loaded): a loaded player re-loaded at 5 stays at 5 and may go ahead; one more loaded player refuses, in the page and from MFL at send", async () => {
+  const LOADED = { type: "Vet-FAA-BL", special: "CL 2|TCV 8K|AAV 4K|Y1-2K, Y2-6K|GTD: 6K", years: 2 };
+  const mk = (others) => {
+    const rw = rwWithKittle(), tm = rw.teams.find((x) => x.franchise_id === "0010");
+    tm.players.filter((x) => /-(FL|BL)$/.test(x.type)).forEach((x) => { x.type = "Vet-FAA"; x.special = "CL 2|TCV 8K|AAV 4K|Y1-4K, Y2-4K|GTD: 6K"; });   // start from none loaded
+    const k = tm.players.find((x) => x.id === "13299"); k.type = k.type.replace(/(-FL|-BL)?$/, "-FL");   // the player being extended is loaded today
+    tm.players.filter((x) => x.status === "ROSTER" && x.id !== "13299").slice(0, others).forEach((x) => Object.assign(x, LOADED));
+    return rw;
+  };
+  // him + 4 others = 5 today; re-loaded, still 5: allowed, and MFL's fresh count agrees at send
+  let rw = mk(4), a = await extOpen({ rw });
+  await a.click({ "data-act": "cxext", "data-v": "13299" });
+  t.match(text(a.html()), /Your loaded contracts after this: 5 of 5\./);
+  t.match(a.html(), /data-act="cxopt" data-v="L" aria-pressed="false">/, "the loaded choice is on");
+  a.W.mflContract = mflFrom(rw);
+  await a.click({ "data-act": "cxopt", "data-v": "L" }); await a.type("cxy2", "40"); await a.click({ "data-act": "cxextgo" }); await tick(150);
+  t.doesNotMatch(text(a.html()), /loaded-contract cap/, "not refused at send");
+  t.ok(a.W.posts.length >= 1, "the extension was sent");
+  // him + 5 others: 6 after: refused in the page
+  rw = mk(5); a = await extOpen({ rw });
+  await a.click({ "data-act": "cxext", "data-v": "13299" });
+  t.match(a.html(), /data-act="cxopt" data-v="L" aria-pressed="false" disabled>/);
+  t.match(text(a.html()), /You have the most loaded contracts allowed \(5\)\. Trade or cut one first\./);
+});
 test("Extend R17b, loaded 2 years (Keith 2026-11-29: \"I should be able to Load the 2 yr extension\", \"Prefer to have the person enter the number\"): the owner types 2027, 2028 fills in, FL/BL, 20% floor, Ext: history kept", async () => {
   const rw = rwWithKittle(), a = await extOpen({ rw });
   await a.click({ "data-act": "cxext", "data-v": "13299" });
   let h = text(a.html());
-  t.match(h, /2 more years, loaded Vet-Ext2-FL or -BL You set 2027; 2028 fills in\. Same total\. Your loaded contracts: \d of 5\./);
+  t.match(h, /2 more years, loaded Vet-Ext2-FL or -BL You set 2027; 2028 fills in\. Same total\. Your loaded contracts after this: \d of 5\./);
   await a.click({ "data-act": "cxopt", "data-v": "L" });
   t.match(a.html(), /<input id="cxy2" type="text" inputmode="numeric" autocomplete="off" maxlength="7" value="49"/, "starts at the flat split");
   t.match(text(a.html()), /\$20K to \$78K, in thousands\./);
