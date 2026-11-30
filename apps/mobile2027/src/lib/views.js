@@ -369,7 +369,7 @@
     // the result itself is the pop-up (resultSheet); the bar only says a submit is on its way
     var res = last && last.state === "sending" ? '<div class="card planc" role="status"><b>Submitting…</b></div>' : "";
     // F10: another team, or nobody signed in, has no planner. Signed out says once how to sign in; another team says nothing.
-    if (!D) return res + (S.me && S.me.state !== "loading" && !me.signedIn && S.view === "lineup" ? '<div class="ex pad plh">Sign in to change your lineup.</div>' : "");
+    if (!D) return res + (S.me && S.me.state !== "loading" && !me.signedIn && S.view === "lineup" ? '<div class="ex pad plh">' + F.signIn("change your lineup") + "</div>" : "");
     if (!D.ok) return res + '<div class="ex pad">Lineup changes are off for this team: ' + esc(D.why) + ".</div>";
     var who = own ? "" : "You can submit only your own team’s lineup.", fut = PL.isFuture(S), fw = PL.planWeek(S);
     var projOk = !!(S.intel && S.intel.proj && S.model && S.intel.proj[S.model.week] && S.intel.proj[S.model.week].state === "ok");
@@ -691,7 +691,7 @@
   function futureBody(S, t, sel) {
     var fw = sel.sel, wiF = { cur: fw, sel: fw, past: false }, mine = !!(S.submitMode && S.me && S.me.signedIn && S.me.fid === t.id);
     if (!S.futureOk) return '<div class="card warnc"><div class="ex">Later weeks can’t be set here yet.</div></div>';
-    if (!mine) return '<div class="card"><div class="ex">' + (S.me && S.me.signedIn ? "Only your own team’s lineup can be set ahead." : "Sign in to set your lineup ahead.") + "</div></div>";
+    if (!mine) return '<div class="card"><div class="ex">' + (S.me && S.me.signedIn ? esc("Only your own team’s lineup can be set ahead.") : F.signIn("set your lineup ahead")) + "</div></div>";
     var D = PL.draftOf(S, t);
     if (!D.ok) return /^Loading/.test(D.why) ? '<div class="card rows" aria-busy="true">' + skeletonRows(6) + '</div><div class="mu ctr sm">' + esc(D.why) + "…</div>" : '<div class="card warnc"><div class="ex">Week ' + fw + " can’t be set: " + esc(D.why) + ".</div></div>";
     var shown = PL.lineupOf(S, t, D.draft), out = "";
@@ -1024,9 +1024,15 @@
   function knownIssuesCard() { return '<div class="card" id="known-issues"><h2>Known issues in this test build</h2><ul class="pl">' + KNOWN_ISSUES.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul></div>"; }
 
   // Keith 2026-11-29 ("unnecessary verbiage"): on the live targets About is just the data time, Reload and Display; the preview's build notes stay on Preview 0
+  function accountCard(S) {
+    var me = S.me || {}, t = me.signedIn && S.model ? S.model.teams.filter(function (x) { return x.id === me.fid; })[0] : null;
+    if (me.state === "loading") return '<div class="card"><h2>Account</h2><div class="ex">Checking your sign-in…</div></div>';
+    if (me.signedIn) return '<div class="card"><h2>Account</h2><div class="ex">Signed in as <b>' + esc(t ? t.name : me.name || me.fid) + '</b>.</div><button class="btn blk" data-act="signout">Sign out</button></div>';
+    return '<div class="card"><h2>Account</h2><div class="ex"><b>Not signed in.</b> ' + esc(F.SIGNIN_HOW) + "</div></div>";
+  }
   function aboutLive(S) {
     return '<div class="layer"><div class="scrim" data-act="close"></div><div class="sheet full" role="dialog" aria-modal="true" aria-label="About" tabindex="-1"><div class="grab"></div><div class="top"><h3>About</h3><button class="btn" data-act="close">Close</button></div>' +
-      '<div class="card"><h2>Data</h2><div class="ex">As of ' + esc(S.model ? F.etStamp(S.model.asOf) || "just now" : "just now") + '.</div><button class="btn blk" data-act="retry">Reload</button></div>' +
+      accountCard(S) + '<div class="card"><h2>Data</h2><div class="ex">As of ' + esc(S.model ? F.etStamp(S.model.asOf) || "just now" : "just now") + '.</div><button class="btn blk" data-act="retry">Reload</button></div>' +
       '<div class="card"><h2>Display</h2>' + chipRow("skin", [["system", "Match my phone"], ["light", "Light"], ["dark", "Dark"], ["hc", "High contrast"]], S.skin, "Skin") + chipRow("vib", [["1", "Vibrant"], ["0", "Plain"]], S.vib, "Position colors") + "</div>" +
       '<div class="ex">Build ' + esc(S.build || "") + "</div></div></div>";
   }

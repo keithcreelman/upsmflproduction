@@ -684,6 +684,16 @@ test("Contracts R17a: the build takes the Front Office mirror byte for byte exce
   t.doesNotMatch(BUILD.stripComments(read("lib/contracts_hub.js")), /fetch|POST|XMLHttpRequest/, "the chips module has no network code");
 });
 
+// ---- Sign-in (Keith 2026-11-29 "Fix #1" / "How will teams log in?"): one prompt, and About › Account says who is signed in, how to sign in, and Sign out ----
+test("Sign-in: About › Account names the signed-in team and offers Sign out; signed out it says how to sign in once", async () => {
+  let a = await cxBoot();
+  await a.click({ "data-act": "about" }); let h = text(a.html());
+  t.match(h, /Account Signed in as Blake Bombers ?\. Sign out/); t.match(a.html(), /data-act="signout">Sign out</);
+  await a.click({ "data-act": "signout" }); await a.click({ "data-act": "about" }); h = text(a.html());
+  t.match(h, /Account Not signed in\. Open your league’s MFL home page on this phone, signed in to MFL, and tap the UPS 2\.0 link\. This phone then stays signed in\./);
+  t.equal(a.W.posts.length, 0);
+});
+
 // ---- Contracts R17b (Keith 2026-11-29 "Yes": Extend first) ----
 // George Kittle's two option rows exactly as the production roster read served them on 2026-11-29 (the worker's live re-pricing).
 const KITTLE_PREVIEWS = [

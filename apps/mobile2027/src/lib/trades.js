@@ -380,7 +380,7 @@
       v !== "list" ? '<div class="trback"><button class="link" data-act="trback">‹ Trades</button><span class="trbt">' + esc(v === "build" ? (S.tr.counter ? "Counter offer" : "Propose trade") : "Review") + "</span></div>" : "";
     var body;
     if (!S.model) body = '<div class="ex pad">Loading the league…</div>';
-    else if (!me) body = '<div class="card warnc"><div class="ex">' + esc(S.me && S.me.state === "loading" ? "Checking your sign-in…" : "Sign in with your own team to trade.") + "</div></div>";
+    else if (!me) body = '<div class="card warnc"><div class="ex">' + (S.me && S.me.state === "loading" ? "Checking your sign-in…" : F.signIn("trade")) + "</div></div>";
     else { var G = gate(S); body = v === "impact" ? impactBody(S, me) : v === "build" ? buildBody(S, me, G) : v === "review" ? review2Body(S, me, G) : v === "review3" ? review3Body(S, me, G) : listBody(S, me, G); }
     return H.scroller(H.header("Trades", ""), back + body);
   }
@@ -441,7 +441,7 @@
     var b = (r && r.body) || {};
     var m = b.message || b.error || b.reason || "";
     if (typeof m !== "string") m = "";
-    if (!m && r && r.status === 401) m = "Sign in again from MFL.";
+    if (!m && r && r.status === 401) m = F.SIGNIN_EXPIRED;
     return (/^[A-Za-z0-9_]+$/.test(m) && /_|^[A-Z]+$/.test(m) ? "" : m) || fallback || "Couldn’t connect. Try again.";
   }
   // The accept review (action preview), as the classic app reads it (interpretPreview): cap ok, or an overage every affected team acknowledged; and the
