@@ -80,7 +80,7 @@ export async function handle3WayHttp(a) {
   const r = await resolveTradeCaller({
     url, body, env, deps, declaredFid: declared,
     defaultLeagueId: a.defaultLeagueId, defaultSeason: a.defaultSeason,
-    queryToken: a.browserMflUserId, cookieToken: a.cookieMflUserId, allowCookieToken: true,
+    queryToken: a.browserMflUserId, cookieToken: a.cookieMflUserId, allowCookieToken: true, sessionScope: a.upsScope,
   });
   if (!r.ok) return out(r.http, callerFailureBody(r));
   const c = r.caller;
