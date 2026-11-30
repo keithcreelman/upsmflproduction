@@ -1018,7 +1018,7 @@
     // Keith 2026-11-29: "make sure you check the loaded contract counts before allowing a loaded extension". The worker enforces the 5-loaded cap
     // only for restructures, so before a loaded extension is sent the team's contracts are read from MFL again and counted; at the cap, or when
     // the count can't be read or trusted, nothing is sent.
-    var gate = X.opt === "L" ? U.submit.teamContracts(cfg, p.franchiseId).then(function (rows) { return S.cxUi.capFromRows(rows); }, function (e) { return { ok: false, why: "Your loaded-contract count couldn’t be read from MFL (" + (e && e.message || e) + ")." }; }) : Promise.resolve({ ok: true });
+    var gate = X.opt === "L" ? U.submit.teamContracts(cfg, p.franchiseId).then(function (rows) { return S.cxUi.capFromRows(rows, p.id); }, function (e) { return { ok: false, why: "Your loaded-contract count couldn’t be read from MFL (" + (e && e.message || e) + ")." }; }) : Promise.resolve({ ok: true });
     gate.then(function (g) {
       if (!g.ok) return { state: "refused", reason: g.why };
       return U.submit.extend(cfg, p.franchiseId, payload);
