@@ -140,7 +140,7 @@ function boot(opts = {}) {
   ctx.matchMedia = () => ({ matches: false, addEventListener() {} });
   ctx.addEventListener = () => {};
   vm.runInContext(INJURY_PURE, ctx);
-  for (const f of ["config.js", "lib/format.js", "lib/contract.js", "lib/reviewed_names.js", "lib/adjust.js", "lib/model.js", "lib/roster.js", "lib/planner.js", "lib/coverage.js", "lib/data.js", "lib/recorded.js", "lib/photo.js", "lib/sample.js", "lib/clubhist.js", "lib/ranks.js", "lib/complete.js", "lib/boxlog.js", "lib/statranks.js", "lib/tabviews.js", "lib/breakdown.js", "lib/standings.js", "lib/standview.js", "lib/views.js", "lib/submit.js", "lib/tradeimpact.js", "lib/trades.js", "lib/market.js", "shared/live_scoring.pure.js", "lib/scores.js", "shared/standings_race.js", "shared/standings_clinch.js", "shared/odds_display.js", "lib/standings_sample.js", "lib/research.js", "lib/finder.js", "app.js"]) {
+  for (const f of ["config.js", "lib/format.js", "lib/contract.js", "lib/reviewed_names.js", "lib/adjust.js", "lib/model.js", "lib/roster.js", "lib/planner.js", "lib/coverage.js", "lib/data.js", "lib/recorded.js", "lib/photo.js", "lib/sample.js", "lib/clubhist.js", "lib/ranks.js", "lib/complete.js", "lib/boxlog.js", "lib/statranks.js", "lib/tabviews.js", "lib/breakdown.js", "lib/standings.js", "lib/standview.js", "lib/views.js", "lib/submit.js", "lib/tradeimpact.js", "lib/trades.js", "lib/market.js", "shared/live_scoring.pure.js", "lib/scores.js", "shared/standings_race.js", "shared/standings_clinch.js", "shared/odds_display.js", "lib/standings_sample.js", "lib/research.js", "lib/finder.js", "lib/calendar.js", "app.js"]) {
     if (f === "app.js" && opts.cx) {
       vm.runInContext(CX_FIX("contract_windows.js"), ctx, { filename: "shared/contract_windows.js" });
       vm.runInContext(FOA_PURE, ctx, { filename: "shared/front_office_actions.pure.js" });
@@ -953,6 +953,44 @@ test("Players: a failed read says so with Try again, which reads again", async (
   a.W.seasonFail = false; a.W.rosteredScores = true;
   await a.click({ "data-act": "fdretry" }); await tick(40);
   t.match(text(a.html()), /1 Brock Purdy QB · SF · Bomb 200\.0/);
+});
+
+// ───────────────────────── League calendar (R23, Keith 2026-11-30 "go") ─────────────────────────
+// the worker's /api/league-events answer for 74598 as read 2026-11-29 (events, the trade deadline from MFL's calendar, the Week 3/5 kickoff ladder)
+const LG_CAL = { ok: true, season: "2026", events: [
+  { event: "ups_rookie_draft", date: "2026-05-24", description: "Rookie draft" }, { event: "ups_tag_deadline", date: "2026-05-27", description: "Franchise tag deadline — same instant as the rookie extension deadline" },
+  { event: "ups_contract_deadline", date: "2026-09-06" }, { event: "nfl_kickoff", date: "2026-09-10" }, { event: "preseason_mymdeadline", date: "2026-09-24" },
+  { event: "ups_trade_deadline", date: "2026-11-25" }, { event: "some_new_event", date: "2026-12-01", description: "Holiday party — bring snacks" }, { event: "no_label", date: "2026-12-02" }, { event: "bad_date", date: "2026-02-30", description: "x" }],
+  preseason_ladder: { preseason_mymdeadline: { date: "2026-09-24", kickoff_unix: 1790295300 } },
+  trade_lock: { state: "closed", start_unix: 1795654800, date_et: "2026-11-25", time_et: "20:00", label: "Wed, Nov 25, 8:00 PM ET" } };
+test("Calendar rows: the league's dates in order, short names, the trade deadline at MFL's time, the MYM deadline at its kickoff; nothing guessed", async () => {
+  const a = await boot2(); const C = a.ctx.UPS2027.calendar;
+  const now = Date.UTC(2026, 10, 25, 23, 0);   // Wed Nov 25, 6:00 PM ET: the trade deadline is two hours away
+  const r = C.rows(LG_CAL, now);
+  t.deepEqual([...r.map((x) => x.label)], ["Rookie draft", "Franchise tag deadline", "Contract deadline (extensions, MYAC)", "NFL season kicks off", "MYM deadline for preseason pickups", "Trade deadline", "Holiday party"],
+    "short names; an unknown key uses the worker's description (before the dash); no label and an impossible date are left out");
+  const td = r.find((x) => x.key === "ups_trade_deadline");
+  t.equal(td.time, "8:00 PM ET"); t.equal(td.past, false, "two hours before MFL's moment it is still coming"); t.equal(td.today, true);
+  t.equal(C.rows(LG_CAL, Date.UTC(2026, 10, 26, 1, 1)).find((x) => x.key === "ups_trade_deadline").past, true, "a minute after 8:00 PM ET it has passed");
+  t.match(r.find((x) => x.key === "preseason_mymdeadline").time, /^8:15 PM ET \(kickoff\)$/);
+  t.equal(C.dayText("2026-11-25"), "Wed, Nov 25");
+});
+test("Home: a League dates card with the next date and Calendar; the sheet lists Coming up then Passed; a failed read says so; nothing sent", async () => {
+  const ymd = (d) => new Date(Date.now() + d * 86400000).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  const cal = { ok: true, season: "2026", events: [{ event: "ups_rookie_draft", date: ymd(-40) }, { event: "ups_contract_deadline", date: ymd(-3) }, { event: "ups_fa_auction_start", date: ymd(9) }, { event: "ups_tag_deadline", date: ymd(9) }, { event: "nfl_kickoff", date: ymd(20) }] };
+  const a = await boot2({ cal }); await a.click({ "data-act": "nav", "data-v": "home" }); await tick(40);
+  let tx = text(a.html());
+  t.match(tx, /League dates Calendar Next \w{3}, \w{3} \d+ Free agent auction opens \w{3}, \w{3} \d+ Franchise tag deadline/, "the next date (both events that day)");
+  t.doesNotMatch(tx.split("League dates")[1], /NFL season kicks off|Rookie draft/, "only the next date on Home");
+  await a.click({ "data-act": "calopen" }); tx = text(a.html().split('aria-label="League calendar"')[1] || "");
+  t.match(tx, /Calendar · 2026 Close Coming up .*Free agent auction opens .*Franchise tag deadline .*NFL season kicks off Passed .*Contract deadline \(extensions, MYAC\) .*Rookie draft/, "coming up first, then passed (most recent first)");
+  t.equal(a.W.posts.length, 0);
+  const b = await boot2({ cal: { ok: true, events: [{ event: "ups_rookie_draft", date: ymd(-5) }] } }); await b.click({ "data-act": "nav", "data-v": "home" }); await tick(40);
+  t.match(text(b.html()), /League dates Calendar No more league dates this season\./);
+  const c = await boot2(); c.W.calFail = true; await c.click({ "data-act": "nav", "data-v": "home" }); await tick(40);
+  t.match(text(c.html()), /League dates Try again Couldn’t read the league’s dates\./);
+  c.W.calFail = false; c.W.cal = cal; await c.click({ "data-act": "calretry" }); await tick(40);
+  t.match(text(c.html()), /League dates Calendar Next/);
 });
 
 await run("mobile2027_r15_scores");

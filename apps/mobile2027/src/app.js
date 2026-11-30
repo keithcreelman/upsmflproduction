@@ -84,6 +84,8 @@
   // Players (R22, Keith 2026-11-30 "go"): search every player and the season's leaders, from the 🔍 in every heading; live targets only
   S.fdUi = S.submitMode && U.finder ? U.finder : null;
   S.fd = S.fdUi ? U.finder.fresh() : null;
+  // League calendar (R23, Keith 2026-11-30 "go"): Home's League dates card and the Calendar sheet, from the worker's league dates; live targets only
+  S.calUi = S.submitMode && U.calendar ? U.calendar : null;
   S.mflPlayerUrl = function (pid) { return "https://www48.myfantasyleague.com/" + encodeURIComponent(String(cfg.season)) + "/player?L=" + encodeURIComponent(String(cfg.leagueId)) + "&P=" + encodeURIComponent(String(pid)); };
   S.lgSub = "scores";
 
@@ -1205,6 +1207,14 @@
       if (mkMe() && S.mk.pend.state === "idle") mkPending();
     }
     if (trMe() && TT() && S.tr.offers.state === "idle") readOffers(trMe());
+    ensureLeagueCal(false);
+  }
+  // the league's dates (the worker's /api/league-events; the loader shares the read Team › Contracts makes and keeps it 10 minutes)
+  function ensureLeagueCal(force) {
+    if (!S.calUi || S.sample.on || !S.model) return;
+    if (S.intel.lcal && !force) return;
+    if (force) { S.intel.lcal = { state: "loading" }; render(true); }
+    intelRead(S.intel, "lcal", function (f) { return loader.loadContractCalendar(f); }, !!force, null);
   }
   function mkPending() { return mkMe() ? mkRead("pend", function () { return WV().pending(cfg); }, MK().pendRounds) : Promise.resolve(null); }
   function loadMarket(force) {
@@ -1530,6 +1540,8 @@
     else if (act === "planreset") { var tr = curTeam(); if (tr && S.plans) delete S.plans[tr.id]; S.optNote = null; render(true); }
     else if (act === "teams") { S.sheet = "teams"; render(); }
     else if (act === "capall") { S.sheet = "capall"; render(); ensureFdp(false); }
+    else if (act === "calopen" && S.calUi) { S.sheet = "cal"; render(); ensureLeagueCal(false); }   // League calendar (R23)
+    else if (act === "calretry" && S.calUi) ensureLeagueCal(true);
     else if (act === "find" && S.fd) { S.fd.open = true; S.sheet = null; render(); ensureFind(false); var sc = document.getElementById("scroll"); if (sc) sc.scrollTop = 0; }   // Players (R22)
     else if (act === "fdclose" && S.fd) { S.fd.open = false; render(); }
     else if (act === "fdpos" && S.fd) { S.fd.pos = v; S.fd.more = 0; render(true); }
