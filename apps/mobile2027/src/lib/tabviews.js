@@ -364,7 +364,7 @@
         h("Tot. Pts. and PPG", "Tot. Pts. is his MFL scores added up. PPG is points per game scored.") +
         h("Ranks", "QB2 is his place at his position. A range like QB2–4 means it isn’t final yet. The PPG rank needs scores in at least half his team’s games.") +
         (xfpData() ? h("xFP PPG", "Expected points per game from his usage: what his targets, carries and throws usually score in UPS scoring. It isn’t a forecast. QB, RB, WR and TE only.") +
-          h("Over Expectations", "His PPG minus his xFP PPG, over the same weeks. Above zero, he scored more than his usage usually gives.") : "") +
+          h("Over Expectations", "His points per game minus his xFP PPG, over the same games. Above zero, he scored more than his usage usually gives.") : "") +
         h("Projection", "MFL’s last projection before his game. None on a bye.") +
         h("Search and sort", "Search finds this team’s players. If no one matches, you can search the other teams. Free agents aren’t searched.") +
         (SR && SR.helpText ? h("Season stat ranks", esc(SR.helpText())) : "");
@@ -914,10 +914,12 @@
   // in every view, summary and export, exactly as before; nothing else (state, player field, route) is ever read for them.
   // With it, for an offensive player (QB, RB, WR, TE: the only positions the model covers):
   //   X           = the earlier of the screen's week W* and the copy's last week (said once at the top when the copy is behind W*);
-  //   xFP PPG     = his xFP over Weeks 1..X / his MFL scored games in Weeks 1..X (the Stats Workbench's xFP/g: MFL's game count is the denominator);
-  //   Over Exp.   = (his MFL points - his xFP) over Weeks 1..X / the same games = PPG - xFP PPG over the same weeks (the Workbench's ±/g).
-  // A week with no xFP row counts 0 (no target, carry or throw that week). No scored game, no xFP row at all, a score that didn't load or isn't a
-  // number: "—" (never 0, never a guess). Kickers, punters and defenders have no model: their cards carry no xFP line (Help says so once).
+  //   the games   = his MFL scored games in Weeks 1..X that ALSO have an xFP row (Codex #1562 MAT-1: a missing row is missing data, never a 0;
+  //                 the row can be absent because the player wasn't matched, so that game leaves BOTH sides);
+  //   xFP PPG     = his xFP over those games / their count;
+  //   Over Exp.   = (his MFL points - his xFP) over those games / their count.
+  // No scored game, no game with an xFP row, a score that didn't load or isn't a number: "—" (never 0, never a guess). Kickers, punters and
+  // defenders have no model: their cards carry no xFP line (Help says so once).
   // Sums are in hundredths so the totals are exact.
   var XFP_POS = { QB: 1, RB: 1, WR: 1, TE: 1 };
   function xfpData() { var d = XD ? XD() : null; return d && typeof d === "object" && d.byId && typeof d.byId === "object" && typeof d.through === "number" && d.through >= 1 ? d : null; }
@@ -930,18 +932,21 @@
     if (!L) return none("no_week");
     if (S && S.model && Number(S.model.season) !== Number(d.season)) return none("other_season");
     if (!ctx.input.season) return none("scores");   // every weekly read 1..W* must be in (the card's own rule)
-    var row = Object.prototype.hasOwnProperty.call(d.byId, p.id) ? d.byId[p.id] : null, pts = 0, n = 0, xs = 0, rows = 0;
+    var row = Object.prototype.hasOwnProperty.call(d.byId, p.id) ? d.byId[p.id] : null, pts = 0, n = 0, xs = 0, k = 0;
     for (var w = 1; w <= X0; w++) {
       var m = ctx.input.scores[w];
       if (!m) return none("scores");
-      if (Object.prototype.hasOwnProperty.call(m, p.id)) { var v = m[p.id]; if (typeof v !== "number" || !isFinite(v)) return none("bad_score"); pts += Math.round(v * 100); n += 1; }
+      if (!Object.prototype.hasOwnProperty.call(m, p.id)) continue;   // not a scored game
+      var v = m[p.id]; if (typeof v !== "number" || !isFinite(v)) return none("bad_score");
+      n += 1;
       var xv = row && Array.isArray(row) ? row[w - 1] : null;
-      if (typeof xv === "number" && isFinite(xv)) { xs += Math.round(xv * 100); rows += 1; }
+      if (typeof xv !== "number" || !isFinite(xv)) continue;   // no usage row: this game leaves both sides
+      pts += Math.round(v * 100); xs += Math.round(xv * 100); k += 1;
     }
     if (!n) return none("no_games");
-    if (!rows) return none("no_usage");
-    var ppg = xs / 100 / n, over = (pts - xs) / 100 / n;
-    return { state: "ok", ppg: ppg, overExpectations: over, text: f1(ppg), overText: signed(over), through: X0, n: n, lag: X0 < L };
+    if (!k) return none("no_usage");
+    var ppg = xs / 100 / k, over = (pts - xs) / 100 / k;
+    return { state: "ok", ppg: ppg, overExpectations: over, text: f1(ppg), overText: signed(over), through: X0, n: k, scored: n, lag: X0 < L };
   }
   // The one line at the top when the copy stops before W* ("" otherwise, and always "" without the copy).
   function xfpThroughNote(W) { var d = xfpData(); return d && W && d.through < W ? "xFP through Week " + d.through + "." : ""; }

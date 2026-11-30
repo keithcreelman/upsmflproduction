@@ -79,14 +79,16 @@ const withCopy = (d, fn) => async () => { const prev = globalThis.UPS2027; globa
 
 // what the figures must be, computed independently of tabviews from the raw fixture rows and the recorded scores (hundredths, then divided)
 function expected(id, X, scores = FX4.scores) {
+  // Codex #1562 MAT-1: only games with BOTH an MFL score and an xFP row count, on both sides
   let pts = 0, n = 0, xs = 0, rows = 0;
   for (let w = 1; w <= X; w++) {
     const s = (scores[w] || []).find((r) => r.id === id);
-    if (s) { pts += Math.round(Number(s.score) * 100); n++; }
+    if (!s) continue; n++;
     const r = Object.values(RAW[w - 1].players).find((p) => p.mfl === id);
-    if (r) { xs += Math.round(r.xfp * 100); rows++; }
+    if (!r) continue;
+    pts += Math.round(Number(s.score) * 100); xs += Math.round(r.xfp * 100); rows++;
   }
-  return { n, rows, ppg: n ? xs / 100 / n : null, over: n ? (pts - xs) / 100 / n : null };
+  return { n, rows, ppg: rows ? xs / 100 / rows : null, over: rows ? (pts - xs) / 100 / rows : null };
 }
 const half1 = (v) => (Math.sign(v) * Math.round(Math.abs(v) * 10 + 1e-9) / 10);
 const f1 = (v) => half1(v).toFixed(1);
@@ -169,7 +171,7 @@ test("with the copy: xFP PPG = xFP / MFL scored games and Over Expectations = (M
     if (!e.n || !e.rows) { t.match(c, /<span>xFP PPG<\/span><b><span class="na" aria-label="not available">—<\/span><\/b>/, p.name + ": no evidence, a dash"); return; }
     t.match(c, new RegExp("<span>xFP PPG</span><b>" + f1(e.ppg).replace(".", "\\.") + "</b>"), p.name + " xFP PPG");
     t.match(c, new RegExp("<span>Over Expectations</span><b>" + sg(e.over).replace(".", "\\.").replace("+", "\\+") + "</b>"), p.name + " Over Expectations");
-    const s = TV.perfFigures(S, p.id); t.ok(Math.abs(s.model.overExpectations - (s.ppg - s.model.ppg)) < 1e-9, p.name + ": Over = PPG - xFP PPG (same weeks)");
+    const s = TV.perfFigures(S, p.id); if (e.rows === e.n) t.ok(Math.abs(s.model.overExpectations - (s.ppg - s.model.ppg)) < 1e-9, p.name + ": every game has a row: Over = PPG - xFP PPG");
     checked++;
   });
   t.ok(checked >= 12, "most of the team's offense is checked (" + checked + ")");
@@ -185,7 +187,7 @@ test("with the copy: kickers, punters and defenders carry no xFP line; Help expl
   t.equal(TV.modelSlots(S, others[0], null).state, "nopos");
   const help = text(TV.screenHelp(S));
   t.match(help, /xFP PPG Expected points per game from his usage: what his targets, carries and throws usually score in UPS scoring\. It isn’t a forecast\. QB, RB, WR and TE only\./);
-  t.match(help, /Over Expectations His PPG minus his xFP PPG, over the same weeks\./);
+  t.match(help, /Over Expectations His points per game minus his xFP PPG, over the same games\./);
   t.doesNotMatch(help + text(html), /nflverse|ffopportunity|derived|pinned|model gate/i, "no system wording on screen");
 }));
 test("with a copy one week behind W*: one line 'xFP through Week 9.' at the top, and both figures use Weeks 1..9 (points and games too)", withCopy(XD9, async () => {
@@ -211,6 +213,28 @@ test("with the copy: '—' (never 0) for no scored game, no xFP row at all, a sc
   t.match(card(body(V.app(S3)), "15698"), /<span>xFP PPG<\/span><b><span class="na" aria-label="not available">—<\/span>/, "a week still loading: a dash");
   t.ok(kaytron && TV.perfFigures(S, kaytron.id).model.state === "ok", "a 0.0-point taxi back with usage still gets figures");
 }));
+test("Codex #1562 MAT-1: a scored game with no xFP row leaves BOTH sides (never a 0 expectation); Codex's own example: 2 games, 40 points, one 20-point row", withCopy(XD10, async () => {
+  const S = state({ intel: await intel() });
+  const id = "15698", sc = FX4.scores, row = XD10.byId[id];
+  const games = []; for (let w = 1; w <= 10; w++) { const r = (sc[w] || []).find((x) => x.id === id); if (r && typeof row[w - 1] === "number") games.push(w); }
+  t.ok(games.length >= 3, "Purdy has scored games with rows");
+  // take away one game's row: that game leaves both the points and the expectation
+  const drop = games[0], d = clone(XD10); d.byId[id][drop - 1] = null;
+  globalThis.UPS2027.xfpData = d;
+  let pts = 0, xs = 0; games.slice(1).forEach((w) => { pts += Math.round(Number(sc[w].find((x) => x.id === id).score) * 100); xs += Math.round(row[w - 1] * 100); });
+  const k = games.length - 1, m = TV.perfFigures(S, id).model;
+  t.equal(m.n, k, "one game fewer"); t.ok(Math.abs(m.ppg - xs / 100 / k) < 1e-9, "xFP PPG over the games with a row");
+  t.ok(Math.abs(m.overExpectations - (pts - xs) / 100 / k) < 1e-9, "Over Expectations over the same games");
+  // the literal example, in the pure arithmetic: two games of 20 points, one row of 20 -> 20.0 and 0.0 (the old rule said 10.0 and +10.0)
+  const ex = clone(XD10); ex.byId[id] = new Array(10).fill(null);
+  const two = games.slice(0, 2); ex.byId[id][two[0] - 1] = 20;
+  const sc2 = clone(sc); for (let w = 1; w <= 10; w++) sc2[w] = (sc2[w] || []).map((r) => r.id === id ? { id, score: two.includes(w) ? "20" : r.score } : r).filter((r) => r.id !== id || two.includes(w));
+  globalThis.UPS2027.xfpData = ex;
+  const S2 = state({ intel: await intel({ scores: sc2 }) }), m2 = TV.perfFigures(S2, id).model;
+  t.equal(m2.text, "20.0"); t.equal(m2.overText, "0.0"); t.equal(m2.n, 1); t.equal(m2.scored, 2);
+  globalThis.UPS2027.xfpData = XD10;
+}));
+
 test("the app sends nothing new: no route, no request, no model field on any read for xFP", () => {
   const dataSrc = fs.readFileSync(path.join(SRC, "lib/data.js"), "utf8");
   t.doesNotMatch(dataSrc, /xfp/i); t.deepEqual(D.RULES.map((r) => r.path).filter((p) => /xfp|expect/i.test(p)), []);
