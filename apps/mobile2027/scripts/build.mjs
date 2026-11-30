@@ -41,7 +41,7 @@ export const TEST_WORKER = "https://ups-test.keith-creelman.workers.dev";
 export const TEST_LEAGUE = "25625";
 export const TEST_OMIT = ["recorded_data.js", "recorded_standings.js"];   // recorded_standings.js (#1503) only extends the recording, which the Test target leaves out
 // Files ONLY the Test target carries (never the Preview build; deploy_preview.mjs's allowlist stays FILES). R13 F3 (Keith 2026-11-26): the lineup submit.
-export const TEST_FILES = ["lib/submit.js", "lib/tradeimpact.js", "lib/trades.js", "lib/market.js", "lib/scores.js", "lib/standings_sample.js", "lib/projstand.js", "lib/schedule.js", "lib/transactions.js", "lib/research.js", "lib/contracts_hub.js", "lib/finder.js", "lib/calendar.js"];   // calendar (Keith 2026-11-30 "go"): Home's League dates card and the Calendar sheet; no network code   // finder (Keith 2026-11-30 "go"): Players, search and the season's leaders; no network code   // research (Keith 2026-11-29 "player news ... NFL Depth Chart", "Player card + Market"): draws Market › News, Market › Depth and the player card's News tab from ESPN through the Worker; no network code   // transactions (Keith 2026-11-28 "Transactions next"): draws League › Transactions from MFL's transactions read; no network code   // schedule (Keith 2026-11-28 "League fantasy schedule"): draws League › Schedule from the league schedule read; no network code   // projstand (Keith 2026-11-28 "projected standings"): feeds the Worker's own seeding code this week's projected scores; no network code   // standings_sample (Keith 2026-11-28 "Yes"): the labeled saved copy of the real standings the Test target's Standings shows while the test league has no results; data only   // scores (Keith 2026-11-28): Scores R15 draws Home's Live scoring card and League › Scores; no network code   // market (Keith 2026-11-28): Market R14 draws the Market screens; no network code, Preview scan   // tradeimpact (Keith 2026-11-26): the trade Review's lineup impact, pure   // Trades v1 (Keith 2026-11-26): lib/trades.js draws the trade screens; it has no network code and gets the Preview scan
+export const TEST_FILES = ["lib/submit.js", "lib/tradeimpact.js", "lib/trades.js", "lib/market.js", "lib/scores.js", "lib/standings_sample.js", "lib/projstand.js", "lib/schedule.js", "lib/transactions.js", "lib/research.js", "lib/contracts_hub.js", "lib/finder.js", "lib/calendar.js", "lib/rules.js"];   // rules (Keith 2026-11-30 "go"): the owner rulebook under 🔍 › Rules; no network code   // calendar (Keith 2026-11-30 "go"): Home's League dates card and the Calendar sheet; no network code   // finder (Keith 2026-11-30 "go"): Players, search and the season's leaders; no network code   // research (Keith 2026-11-29 "player news ... NFL Depth Chart", "Player card + Market"): draws Market › News, Market › Depth and the player card's News tab from ESPN through the Worker; no network code   // transactions (Keith 2026-11-28 "Transactions next"): draws League › Transactions from MFL's transactions read; no network code   // schedule (Keith 2026-11-28 "League fantasy schedule"): draws League › Schedule from the league schedule read; no network code   // projstand (Keith 2026-11-28 "projected standings"): feeds the Worker's own seeding code this week's projected scores; no network code   // standings_sample (Keith 2026-11-28 "Yes"): the labeled saved copy of the real standings the Test target's Standings shows while the test league has no results; data only   // scores (Keith 2026-11-28): Scores R15 draws Home's Live scoring card and League › Scores; no network code   // market (Keith 2026-11-28): Market R14 draws the Market screens; no network code, Preview scan   // tradeimpact (Keith 2026-11-26): the trade Review's lineup impact, pure   // Trades v1 (Keith 2026-11-26): lib/trades.js draws the trade screens; it has no network code and gets the Preview scan
 export const SUBMIT_FILE = "lib/submit.js";
 // The Beta target (Keith 2026-11-29: "publish this now as a live version on my production league BUT DONT REPLACE the old link"; then "I want a
 // site that can read/write"; hosting ruled "Own address"). The PRODUCTION league and worker, live data, writes through the production worker's
@@ -72,7 +72,7 @@ export const TEST_EDITS = {
     ['<script src="recorded_data.js"></script>\n', ""],
     ['<script src="recorded_standings.js"></script>\n', ""],
     ["<title>UPS 2027 Preview 0</title>", "<title>UPS TEST · UPS 2027</title>"],
-    ['<script src="app.js"></script>', '<script src="lib/submit.js"></script>\n<script src="lib/tradeimpact.js"></script>\n<script src="lib/trades.js"></script>\n<script src="lib/market.js"></script>\n<script src="lib/scores.js"></script>\n<script src="lib/standings_sample.js"></script>\n<script src="lib/projstand.js"></script>\n<script src="lib/schedule.js"></script>\n<script src="lib/transactions.js"></script>\n<script src="lib/research.js"></script>\n<script src="lib/contracts_hub.js"></script>\n<script src="lib/finder.js"></script>\n<script src="lib/calendar.js"></script>\n<script src="app.js"></script>'],
+    ['<script src="app.js"></script>', '<script src="lib/submit.js"></script>\n<script src="lib/tradeimpact.js"></script>\n<script src="lib/trades.js"></script>\n<script src="lib/market.js"></script>\n<script src="lib/scores.js"></script>\n<script src="lib/standings_sample.js"></script>\n<script src="lib/projstand.js"></script>\n<script src="lib/schedule.js"></script>\n<script src="lib/transactions.js"></script>\n<script src="lib/research.js"></script>\n<script src="lib/contracts_hub.js"></script>\n<script src="lib/finder.js"></script>\n<script src="lib/calendar.js"></script>\n<script src="shared/rules_topics.pure.js"></script>\n<script src="lib/rules.js"></script>\n<script src="app.js"></script>'],
   ],
 };
 // the Beta page loads the same live-target scripts as the Test page
@@ -232,13 +232,42 @@ export function deriveMymPure(text) {
   if (/(?:^|[^A-Za-z0-9_$])fetch\b/.test(stripComments(out))) return { ok: false, why: "network code is left" };
   return { ok: true, text: out };
 }
+// Rules (R24, Keith 2026-11-30 "go ... make sure it is user friendly"): the owner rulebook the classic phone app shows, generated from canon by
+// scripts/build_rulebook_data.py into site/m/data/rules_data.js. Only the owner topics are taken (plain text, no HTML): title, one-liner, the rule
+// today, numbers, table, timeline, examples, watch-outs, the four groups and the common questions. Canon's verbatim sections (which carry
+// commissioner notes), open questions, history notes and rule ids are left out. Output: a global, UPS2027.rulesData.
+export function deriveRulesTopics(text) {
+  const m = /window\.UPS_RULES_DATA\s*=\s*(\{[\s\S]*\})\s*;\s*$/.exec(String(text || ""));
+  if (!m) return { ok: false, why: "no window.UPS_RULES_DATA object" };
+  let d; try { d = JSON.parse(m[1]); } catch (e) { return { ok: false, why: "the rulebook data is not JSON" }; }
+  const str = (v) => (typeof v === "string" ? v : "");
+  const list = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === "string") : []);
+  if (!Array.isArray(d.topics) || !d.topics.length) return { ok: false, why: "no topics" };
+  const topics = d.topics.map((t) => ({
+    key: str(t.key), group: str(t.group), title: str(t.title), one_liner: str(t.one_liner), today: list(t.today), gotchas: list(t.gotchas),
+    numbers: (Array.isArray(t.numbers) ? t.numbers : []).map((n) => ({ label: str(n && n.label), value: str(n && n.value) })).filter((n) => n.label && n.value),
+    table: t.table && Array.isArray(t.table.rows) ? { caption: str(t.table.caption), head: list(t.table.head), rows: t.table.rows.map(list) } : null,
+    timeline: (Array.isArray(t.timeline) ? t.timeline : []).map((e) => ({ when: str(e && e.when), what: str(e && e.what), detail: str(e && e.detail) })).filter((e) => e.when && e.what),
+    examples: (Array.isArray(t.examples) ? t.examples : []).map((e) => ({ title: str(e && e.title), lines: list(e && e.lines) })).filter((e) => e.title),
+  })).filter((t) => t.key && t.title);
+  const out = {
+    version: str(d.version), updated: str(d.canon_date).slice(0, 10),
+    groups: (Array.isArray(d.groups) ? d.groups : []).map((g) => ({ key: str(g.key), title: str(g.title), blurb: str(g.blurb) })).filter((g) => g.key && g.title),
+    quick: (Array.isArray(d.quick) ? d.quick : []).map((q) => ({ q: str(q.q), topic: str(q.topic) })).filter((q) => q.q && topics.some((t) => t.key === q.topic)),
+    topics,
+  };
+  if (/<[a-z!/]/i.test(JSON.stringify(out))) return { ok: false, why: "the owner topics carry HTML" };
+  return { ok: true, text: "/* DERIVED from site/m/data/rules_data.js (generated from canon) by apps/mobile2027/scripts/build.mjs deriveRulesTopics. Do not edit. */\n" +
+    "(function (root) { root.UPS2027 = root.UPS2027 || {}; root.UPS2027.rulesData = " + JSON.stringify(out) + "; })(typeof self !== \"undefined\" ? self : this);\n" };
+}
 export const DERIVED = [{ name: "injury_status.js", out: "injury_status.pure.js", derive: deriveInjuryPure }, { name: "live_scoring.js", out: "live_scoring.pure.js", derive: deriveLivePure },
   { name: "seeding.js", dir: "worker/src", out: "seeding.pure.js", derive: deriveEsmGlobal("UPSSeeding", ["SEED_STEPS", "LADDERS", "playoffLadders", "HAWK_TUAH_STEPS", "playoffField", "legacyStandingsTiebreak", "modernField"]) },
   { name: "standings_truth.js", dir: "worker/src", out: "standings_truth.pure.js", derive: deriveEsmGlobal("UPSStandingsTruth", ["playoffFlag", "regularSeasonTotals", "divisionOrder", "seedCurrentSeason"]) },
   { name: "front_office_actions.js", dir: "site/m", out: "front_office_actions.pure.js", derive: deriveCommentQuotes },
   { name: "front_office_extend_submit.js", dir: "site/m", out: "front_office_extend.pure.js", derive: deriveExtendPure },
   { name: "front_office_myac_submit.js", dir: "site/m", out: "front_office_myac.pure.js", derive: deriveMyacPure },
-  { name: "front_office_mym_submit.js", dir: "site/m", out: "front_office_mym.pure.js", derive: deriveMymPure }];
+  { name: "front_office_mym_submit.js", dir: "site/m", out: "front_office_mym.pure.js", derive: deriveMymPure },
+  { name: "rules_data.js", dir: "site/m/data", out: "rules_topics.pure.js", derive: deriveRulesTopics }];
 // Where a derived copy's source lives: worker/src for the Worker's modules, else the shared folder (tests pass a fixture copy of site/shared).
 export const derivedSrc = (d, sharedDir = SHARED_DIR) => d.dir ? path.join(REPO, d.dir, d.name) : path.join(sharedDir, d.name);
 export const derivedLabel = (d) => (d.dir || "site/shared") + "/" + d.name;
