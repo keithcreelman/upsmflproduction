@@ -1073,7 +1073,7 @@ a.rsh:after{content:" ↗";color:var(--mu);font-weight:400}
    invisible ::after widens what a finger can hit. */
 .mkplus,.scpb{position:relative;z-index:1}
 .mkl .mkname,.mkcard .mkname,.scs .plk,.scr .plk{position:relative;z-index:1}   /* above the line under them; never inside a sticky-header table */
-.mkplus::after{content:"";position:absolute;inset:-7px}
+.mkplus::after{content:"";position:absolute;inset:-9px}   /* inset is from the padding box: 26px + 18px = 44px */
 .scpb::after{content:"";position:absolute;inset:-6px -4px}
 /* name links clip long names (overflow:hidden), so they grow by padding, with an equal negative margin so rows keep their height */
 .mkl .mkname,.mkcard .mkname,.scs .plk,.scr .plk{padding-block:12px;margin-block:-12px}
