@@ -702,11 +702,11 @@ test("Cap & picks: Team › Contracts shows the team's draft picks by year (acqu
   const a = await cxBoot();
   t.equal(a.W.fdpReads, 1, "one read of MFL's future picks for the whole league");
   let h = text(a.html());
-  t.match(h, /Draft picks 2027 R1 · R1 \S+ · R2 Traded: R3 to \S+ 2028 R1 A team name after a round is the team the pick came from\./, "own R1, then the acquired R1 (its team named), own R2; his R3 traded away; 2028 R1");
+  t.match(h, /Draft picks 2027 R1 · R1 \S+ · R2 Traded: R3 to \S+ 2028 R1 A team after a round is the team the pick came from\./, "own R1, then the acquired R1 (its team named), own R2; his R3 traded away; 2028 R1");
   t.doesNotMatch(h, /pick 1\.\d|1\.0\d|slot/i, "never a pick slot");
   await a.click({ "data-act": "capall" }); h = text(a.html());
-  t.match(h, /All teams Close (?:The salary cap isn’t available, so room can’t be shown\. )?Team 2026 room 2027 committed 2027 picks Bomb — \$199K 3 · R1×2 /, "this fixture carries no salary cap, so room says it can't be shown (never assumed)");
-  t.match(a.html(), /<button class="capall" data-act="pickteam" data-fid="0010"[^>]*>.*?<span>3 · R1×2<\/span><\/button>/s, "Blake Bombers: three 2027 picks, two of them firsts");
+  t.match(h, /All teams Close (?:The salary cap isn’t available, so room can’t be shown\. )?Team 2026 room 2027 committed 2027 picks Bomb — \$199K 3 · 2 R1s /, "this fixture carries no salary cap, so room says it can't be shown (never assumed)");
+  t.match(a.html(), /<button class="capall" data-act="pickteam" data-fid="0010"[^>]*>.*?<span>3 · 2 R1s<\/span><\/button>/s, "Blake Bombers: three 2027 picks, two of them firsts");
   t.equal((a.html().match(/class="capall" data-act="pickteam"/g) || []).length, 12, "every team");
   await a.click({ "data-act": "pickteam", "data-fid": "0003" });
   t.match(text(a.html()), /Viewing Gride/, "tapping a team views it");

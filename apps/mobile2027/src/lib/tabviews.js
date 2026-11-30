@@ -479,7 +479,10 @@
     });
     return by;
   }
-  function abbrOf(S, fid) { var t = S.model.teams.filter(function (x) { return x.id === fid; })[0]; return t ? (t.abbrev || t.name) : fid; }
+  // a team's short name: its abbreviation, unless that is only its number (the test league's are), then its name
+  function shortName(t) { return t.abbrev && !/^\d+$/.test(t.abbrev) ? t.abbrev : t.name; }
+  function abbrOf(S, fid) { var t = S.model.teams.filter(function (x) { return x.id === fid; })[0]; return t ? shortName(t) : fid; }
+  function wholeK(n) { return n == null || !isFinite(n) ? DASH : (n < 0 ? MINUS : "") + "$" + Math.round(Math.abs(n) / 1000) + "K"; }
   function picksCard(S, t) {
     if (!S.fdp) return "";
     var f = S.fdp, out = '<div class="card"><h2>Draft picks</h2>';
@@ -495,7 +498,8 @@
       var gone = away.filter(function (p) { return p.year === y; }).sort(function (a, b) { return a.round - b.round; }).map(function (p) { return "R" + p.round + " to " + esc(abbrOf(S, p.to)); });
       out += '<div class="pkrow"><b>' + y + "</b><span>" + (own.length ? own.join(" · ") : "None") + (gone.length ? '<small>Traded: ' + gone.join(" · ") + "</small>" : "") + "</span></div>";
     });
-    return out + '<div class="ex">A team name after a round is the team the pick came from.</div></div>';
+    var anyAcq = mine.some(function (p) { return p.orig !== t.id; });
+    return out + (anyAcq ? '<div class="ex">A team after a round is the team the pick came from.</div>' : "") + "</div>";
   }
   // every team's cap room this season, next season's committed cap, and next year's pick count; tap a team to view it
   function capAllSheet(S) {
@@ -510,9 +514,10 @@
     var th = '<div class="capall capallh"><span>Team</span><span>' + season + ' room</span><span>' + (season + 1) + ' committed</span>' + (by ? "<span>" + (season + 1) + " picks</span>" : "") + "</div>";
     var body = rows.map(function (r) {
       var me = S.me && S.me.signedIn && S.me.fid === r.t.id;
-      var pk = r.picks ? (r.picks.length + (r.picks.some(function (p) { return p.round === 1; }) ? " · R1×" + r.picks.filter(function (p) { return p.round === 1; }).length : "")) : "";
-      return '<button class="capall" data-act="pickteam" data-fid="' + esc(r.t.id) + '" aria-label="' + esc(r.t.name + ", view team") + '"><span>' + (me ? "<b>" : "") + esc(r.t.abbrev || r.t.name) + (me ? "</b>" : "") + "</span>" +
-        '<span class="' + (r.avail != null && r.avail < 0 ? "wn" : "") + '">' + (r.avail == null ? DASH : (r.avail < 0 ? MINUS : "") + kmoney(Math.abs(r.avail))) + "</span><span>" + (r.next == null ? DASH : kmoney(r.next)) + "</span>" + (by ? "<span>" + esc(pk) + "</span>" : "") + "</button>";
+      var n1 = r.picks ? r.picks.filter(function (p) { return p.round === 1; }).length : 0;   // one first is the usual case: only a different count is said
+      var pk = r.picks ? r.picks.length + (n1 === 1 ? "" : n1 === 0 ? " · no R1" : " · " + n1 + " R1s") : "";
+      return '<button class="capall" data-act="pickteam" data-fid="' + esc(r.t.id) + '" aria-label="' + esc(r.t.name + ", view team") + '"><span>' + (me ? "<b>" : "") + esc(shortName(r.t)) + (me ? "</b>" : "") + "</span>" +
+        '<span class="' + (r.avail != null && r.avail < 0 ? "wn" : "") + '">' + wholeK(r.avail) + "</span><span>" + wholeK(r.next) + "</span>" + (by ? "<span>" + esc(pk) + "</span>" : "") + "</button>";
     }).join("");
     var note = '<div class="ex">Room: the salary cap minus each team’s cap charge. Committed: next season’s salaries already signed (taxi at $0). Tap a team to view it.</div>';
     var pickNote = !S.fdp ? "" : S.fdp.state === "loading" ? '<div class="ex">Loading picks…</div>' : S.fdp.state !== "ok" ? '<div class="ex">Couldn’t load picks. <button class="link" data-act="retryfdp">Try again</button></div>' : "";
