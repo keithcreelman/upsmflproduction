@@ -123,13 +123,16 @@
   }
   function render(keepFocus) {
     var scr = document.getElementById("scroll"), sheet = appEl.querySelector(".sheet");   // R8: #scroll is the scrolling area (heading, tabs, #screen)
-    var scrTop = scr ? scr.scrollTop : 0, sheetTop = sheet ? sheet.scrollTop : 0, hadSheet = !!sheet;
+    var scrTop = scr ? scr.scrollTop : 0, sheetTop = sheet ? sheet.scrollTop : 0, hadSheet = !!sheet, sheetName = sheet ? sheet.getAttribute("aria-label") : null;
     var again = keepFocus ? focusKey() : null; // a toggle or tab that was just tapped keeps keyboard focus after the redraw
     var typing = searchCaret(); // R8: a redraw while the owner is in "Search players" (data arriving, a sort tapped) keeps the box focused, cursor in place
     S.requestSummary = loader.summary();
     appEl.innerHTML = U.views.app(S);
     var scr2 = document.getElementById("scroll"); if (scr2) scr2.scrollTop = scrTop;
     var sheet2 = appEl.querySelector(".sheet");
+    // Keith 2026-11-30 ("the image jumps very frequently at the onset"): a redraw of a sheet that was already open (data arriving) does not
+    // play its slide-up again; only a sheet that just opened (or a different one) slides up
+    if (sheet2 && hadSheet && sheet2.getAttribute("aria-label") === sheetName) sheet2.classList.add("still");
     if (sheet2) { if (hadSheet) sheet2.scrollTop = sheetTop; if (!keepFocus || !hadSheet) sheet2.focus({ preventScroll: true }); }
     if (again) { var f = appEl.querySelector(again); if (f && f.focus) f.focus({ preventScroll: true }); }
     if (typing && !sheet2) restoreCaret(typing);

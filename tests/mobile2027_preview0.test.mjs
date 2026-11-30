@@ -491,6 +491,13 @@ test("the headshot chain is ESPN, then MFL, then a placeholder, in that order", 
   const img4 = mk(); P.attach(img4, P.chain("1", "2"), null, known); t.equal(img4.hidden, false, "a photo that already loaded does not flash the badge");
   // an image whose screen was redrawn (no longer in the page) stops walking the chain: no further address is requested for it
   const img5 = mk(); P.attach(img5, P.chain("1", "2"), null); const first = img5.src; img5.isConnected = false; img5.handlers.error(); t.equal(img5.src, first, "a detached image does not move on to the next address");
+  // Keith 2026-11-30 ("the image jumps very frequently at the onset"): a redraw remembers a failed ESPN address and starts at the MFL photo that loaded
+  const k2 = {}; const r1 = mk(); P.attach(r1, P.chain("1", "2"), null, k2); r1.handlers.error(); r1.handlers.load();
+  const r2 = mk(); P.attach(r2, P.chain("1", "2"), null, k2);
+  t.match(r2.src, /myfantasyleague/, "the redraw goes straight to the MFL photo (ESPN is not asked again)"); t.equal(r2.hidden, false, "and it shows at once, no flash");
+  const k3 = {}; const q1 = mk(); P.attach(q1, P.chain("1", "2"), null, k3); q1.handlers.error(); q1.handlers.error();
+  const q2 = mk(); const s3 = []; P.attach(q2, P.chain("1", "2"), (x) => s3.push(x), k3);
+  t.equal(q2.hidden, true); t.deepEqual(s3, ["placeholder"], "a chain that ran out goes straight to the placeholder on a redraw");
 });
 
 // ───────────────────────── 6. page policy ─────────────────────────
