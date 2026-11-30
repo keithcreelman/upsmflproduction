@@ -1374,7 +1374,9 @@
     else if (act === "trreview") trReview(v);
     else if (act === "trretry") { if (S.tr.rv) trReview(S.tr.rv.tid); }
     else if (act === "trackcap") trAckCap();
-    else if (act === "traccept") { if (S.tr.rv) trAct("accept", S.tr.rv.tid, ""); }
+    else if (act === "traccept") { if (S.tr.rv && S.tr.rv.data && S.tr.rv.data.canAccept && U.trades.gate(S).ok && !S.tr.busy) { S.sheet = "traccept"; render(); } }   // D6: asks first
+    else if (act === "tracceptgo") { if (S.sheet === "traccept" && S.tr.rv) trAct("accept", S.tr.rv.tid, ""); }
+    else if (act === "trconfback") { S.sheet = null; render(true); }   // back to the same review
     else if (act === "trdecline") { if (trOffer(v)) { S.tr.dec = { tid: v, note: "" }; S.sheet = "trdecline"; render(); } }
     else if (act === "trdeclinego") { if (S.tr.dec) trAct("reject", S.tr.dec.tid, S.tr.dec.note); }
     else if (act === "trcancel") { if (trOffer(v)) { S.tr.can = { tid: v }; S.sheet = "trcancel"; render(); } }

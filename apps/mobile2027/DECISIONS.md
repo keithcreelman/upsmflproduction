@@ -159,6 +159,10 @@ Status words: **In force** (built or to be built as stated), **Proposed** (a num
 ## Market and Players
 - **Position chips wrap (D5, Keith 2026-11-30 "wrap", in force).** On Market › Find and the 🔍 Players screen, all ten position chips (All, QB, RB, WR, TE, K, P, DL, LB, DB) are always in view: they wrap to a second row on a phone instead of scrolling sideways. Measured on the test build: with the scroll, 4 chips were off screen at 375 px and 5 at 320 px (every defensive position); wrapping costs one row (50 px). *Supersedes:* the 11-18 Market find layout A detail "position chips that scroll sideways" (search first is unchanged).
 
+
+## Trades
+- **Accept asks first (design review D6, Keith 2026-11-30 "AGREE", in force).** On a two-team trade's Review, Accept opens a short confirmation ("Accept this trade? You get … You give …") with Accept and Back; Back returns to the same Review and sends nothing. This matches Decline, Cancel and the three-team answers, which already asked. *Supersedes:* Accept sending from the Review in one tap.
+
 ## Data defects (tracked on #1503, owner: Infrastructure session)
 - Blank PFR box rows (D1): 812 rows across 2024–2026, plus 153 ext rows. Writer fix is draft #1518; cleanup is prepared, not requested.
 - Red-zone load record (D2): verified for 2026 W1–10; the durable load record is a design on #1500.
