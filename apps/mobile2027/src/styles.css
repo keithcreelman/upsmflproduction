@@ -1119,7 +1119,7 @@ a.rsh:after{content:" ↗";color:var(--mu);font-weight:400}
 .rbone{display:block;margin-top:2px;line-height:1.35}
 .card.rows.rbq .rbrow{font-weight:600}
 .rbback{min-height:44px;padding:0 2px;font-size:15px}
-.rbt h2{margin:0 0 6px;font-size:20px}
+.card.rbt h2{margin:0 0 6px;font-size:20px;text-transform:none;letter-spacing:0;color:var(--tx);font-weight:700}
 .rblead{margin:0 0 8px;font-size:16px;line-height:1.4;font-weight:600}
 .rbnums{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
 .rbnum{padding:4px 10px;border-radius:999px;background:var(--sf);border:1px solid var(--bd);font-size:13px}
