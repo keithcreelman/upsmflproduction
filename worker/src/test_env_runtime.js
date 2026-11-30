@@ -544,7 +544,7 @@ function preflight(request, env, cfg) {
   return new Response(null, { status: 204, headers: {
     "access-control-allow-origin": "*",
     "access-control-allow-methods": "GET,POST,OPTIONS",
-    "access-control-allow-headers": keyed ? "Content-Type, Idempotency-Key" : "Content-Type",
+    "access-control-allow-headers": keyed ? "Content-Type, Idempotency-Key, X-UPS-Session" : "Content-Type, X-UPS-Session",   // X-UPS-Session: the UPS sign-in token (ups_session.js)
     "access-control-max-age": "600",
     "vary": "Origin",
     "x-ups-env": "test",

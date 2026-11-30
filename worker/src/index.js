@@ -79,6 +79,7 @@ import { priceExtension, checkExtensionRequest, canonicalizePreviewRows, storedT
 import { adminAuthority, adminDenial, bearerKey } from "./admin_authority.js";
 import { loadStarterRates, fetchMflByeWeeks } from "./starter_rates.js";
 import { loadPlayerStatus } from "./player_status.js";
+import { SESSION_HEADER, tokenFrom as upsTokenFrom, resolveSession as upsResolveSession, createSession as upsCreateSession, revokeSession as upsRevokeSession, franchiseForMflId as upsFranchiseForMflId } from "./ups_session.js";
 import { seasonTeamSnaps, coversPlayer } from "./team_snaps_season.js";
 import { currentCapHit as sharedCurrentCapHit, parseCapDollars } from "./cap_math.js";
 import { buildWaiverRunPlan, buildWaiverReportPlan, buildMissReportPlan, parseWaiverMisses, parsePlayerCell, humanizeDropBasis, explainPenalty, capYearNote } from "./lib/waiver_run_post.js";
@@ -9046,7 +9047,7 @@ export default {
       const corsHeaders = {
         "Access-Control-Allow-Origin": "*",
         "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
-        "Access-Control-Allow-Headers": "Content-Type",
+        "Access-Control-Allow-Headers": "Content-Type, " + SESSION_HEADER,   // the UPS sign-in token (ups_session.js; Keith 2026-11-29)
       };
       if (request.method === "OPTIONS") {
         return new Response("", { headers: corsHeaders });
@@ -9092,8 +9093,41 @@ export default {
           (pathYearMatch ? pathYearMatch[1] : defaultSeason) ||
           defaultSeason
       ).trim() || defaultSeason;
-      const browserMflUserId = String(url.searchParams.get("MFL_USER_ID") || "").trim();
+      let browserMflUserId = String(url.searchParams.get("MFL_USER_ID") || "").trim();
       const browserApiKey = String(url.searchParams.get("APIKEY") || "").trim();
+
+      // ---------- UPS sign-in token (worker/src/ups_session.js; Keith 2026-11-29 "B now") ----------
+      // The 2.0 phone app holds a UPS-only token, never MFL's session id. A request carrying X-UPS-Session is signed in as the
+      // stored (encrypted) MFL id behind it, so every owner route below works unchanged; a token that doesn't resolve signs in
+      // NOBODY (any ?MFL_USER_ID= on the same request is ignored). Never admin: /admin authority reads its own credentials.
+      const upsToken = upsTokenFrom(request);
+      const upsSessionJson = (status, obj) => new Response(JSON.stringify(obj), { status, headers: { "content-type": "application/json", "Cache-Control": "no-store", ...corsHeaders } });
+      if (path === "/api/session" && request.method === "POST") {
+        const leagueId = String(L || "").replace(/\D/g, "");
+        if (!leagueId) return upsSessionJson(400, { ok: false, error: "league_required" });
+        let b = {}; try { b = await request.json(); } catch (_) { b = {}; }
+        const mflId = String((b && (b.mfl_user_id || b.MFL_USER_ID)) || "").trim();
+        if (!mflId || mflId.length > 400) return upsSessionJson(400, { ok: false, error: "mfl_user_id_required" });
+        const who = await upsFranchiseForMflId((u, i) => fetch(u, i), mflId, leagueId, YEAR);
+        if (!who.ok) return upsSessionJson(who.http, { ok: false, error: who.error });
+        const made = await upsCreateSession(env, { leagueId, franchiseId: who.franchiseId, mflUserId: mflId });
+        if (!made.ok) return upsSessionJson(made.http, { ok: false, error: made.error });
+        return upsSessionJson(200, { ok: true, token: made.token, franchise_id: who.franchiseId, franchise_name: who.franchiseName, league_id: leagueId, expires_at: made.expiresAt });
+      }
+      if (path === "/api/session/end" && request.method === "POST") {
+        await upsRevokeSession(env, upsToken);
+        return upsSessionJson(200, { ok: true });
+      }
+      if (upsToken) {
+        const sess = await upsResolveSession(env, upsToken, String(L || "").replace(/\D/g, ""));
+        browserMflUserId = sess.ok ? sess.mflUserId : "";
+        if (path === "/api/session" && request.method === "GET") {
+          return sess.ok ? upsSessionJson(200, { ok: true, franchise_id: sess.franchiseId, league_id: sess.leagueId, expires_at: sess.expiresAt })
+            : upsSessionJson(401, { ok: false, error: "session_invalid", reason: sess.reason });
+        }
+      } else if (path === "/api/session" && request.method === "GET") {
+        return upsSessionJson(401, { ok: false, error: "session_invalid", reason: "no_token" });
+      }
 
       // ---------- /admin/* front door (exact match) ----------
       // An admin route exists only if it is, exactly, in worker/src/admin_routes.js with an allowed method. Anything in the admin
