@@ -79,7 +79,7 @@ import { priceExtension, checkExtensionRequest, canonicalizePreviewRows, storedT
 import { adminAuthority, adminDenial, bearerKey } from "./admin_authority.js";
 import { loadStarterRates, fetchMflByeWeeks } from "./starter_rates.js";
 import { loadPlayerStatus } from "./player_status.js";
-import { SESSION_HEADER, tokenFrom as upsTokenFrom, resolveSession as upsResolveSession, createSession as upsCreateSession, revokeSession as upsRevokeSession, franchiseForMflId as upsFranchiseForMflId, appFor as upsAppFor } from "./ups_session.js";
+import { SESSION_HEADER, createSession as upsCreateSession, revokeSession as upsRevokeSession, franchiseForMflId as upsFranchiseForMflId, appFor as upsAppFor, bindTokenRequest as upsBindTokenRequest, CROSS_ISOLATE_GRACE_SECONDS as UPS_SESSION_GRACE_SECONDS } from "./ups_session.js";
 import { seasonTeamSnaps, coversPlayer } from "./team_snaps_season.js";
 import { currentCapHit as sharedCurrentCapHit, parseCapDollars } from "./cap_math.js";
 import { buildWaiverRunPlan, buildWaiverReportPlan, buildMissReportPlan, parseWaiverMisses, parsePlayerCell, humanizeDropBasis, explainPenalty, capYearNote } from "./lib/waiver_run_post.js";
@@ -9071,6 +9071,37 @@ export default {
       const url = new URL(request.url);
       const path = url.pathname || "/";
       const L = url.searchParams.get("L") || "";
+
+      // ---------- UPS sign-in token gate (worker/src/ups_session.js; Keith 2026-11-29 "B now"; #1549 MAT-1/2/3) ----------
+      // Runs BEFORE any season lookup, handler, MFL call or write. A request carrying X-UPS-Session is either refused here or
+      // leaves with `upsScope` = { authority:"owner", leagueId, franchiseId, mflUserId }: an owner route in TOKEN_ROUTES, the
+      // token's own league (?L=), no league or acting franchise other than the token's anywhere in the address or body, and no
+      // second credential (?MFL_USER_ID=, ?APIKEY=, an MFL_USER_ID cookie). upsScope is carried to every authority check below
+      // (tradeCaller / resolveTradeCaller, _rdhCommishFids, the commissioner-session probes, sessionByCookie): a token is NEVER
+      // the commissioner, whatever franchise the MFL id behind it holds. Sign in (/api/session/start) is handled further down.
+      const upsSessionJson = (status, obj) => new Response(JSON.stringify(obj), { status, headers: { "content-type": "application/json", "Cache-Control": "no-store", ...corsHeaders } });
+      let upsScope = null;
+      if (path === "/api/session/end" && request.method === "POST") {
+        // Sign out. 200 { ok:true, revoked:true } ONLY when D1 confirmed the row is gone; otherwise non-2xx { ok:false, revoked:false }
+        // (the app keeps the token "not confirmed"). Other isolates may still accept it for up to 60 s (their cached copy).
+        const ended = await upsRevokeSession(env, String(request.headers.get(SESSION_HEADER) || "").trim());
+        const grace = { cross_isolate_delay_seconds: UPS_SESSION_GRACE_SECONDS,
+          note: `Ended on the server. Other worker instances may still accept this token for up to ${UPS_SESSION_GRACE_SECONDS} seconds.` };
+        return ended.ok
+          ? upsSessionJson(200, { ok: true, revoked: true, existed: ended.existed, ...grace })
+          : upsSessionJson(ended.http || 503, { ok: false, revoked: false, error: ended.error,
+            note: "Sign out was NOT confirmed on the server; the token may still work. Try again." });
+      }
+      if (request.headers.has(SESSION_HEADER) && path !== "/api/session/start") {
+        const bound = await upsBindTokenRequest(env, request, url);
+        if (!bound.ok) return upsSessionJson(bound.http, { ok: false, error: bound.error, ...(bound.reason ? { reason: bound.reason } : {}) });
+        upsScope = bound.scope;
+        if (path === "/api/session" && request.method === "GET") {
+          return upsSessionJson(200, { ok: true, franchise_id: upsScope.franchiseId, league_id: upsScope.leagueId, expires_at: upsScope.expiresAt, authority: "owner" });
+        }
+      } else if (path === "/api/session" && request.method === "GET") {
+        return upsSessionJson(401, { ok: false, error: "session_invalid", reason: "no_token" });
+      }
       const pathYearMatch = String(path || "").match(/\/(\d{4})(?:\/|$)/);
       // #1237: a request that names its season (?YEAR=, a /YYYY/ path) uses it. On ACTIVE_SEASON_PATHS one that names
       // none (?season=/?year= count as naming it there) means the ACTIVE season, never a calendar year, and answers 503
@@ -9096,12 +9127,10 @@ export default {
       let browserMflUserId = String(url.searchParams.get("MFL_USER_ID") || "").trim();
       const browserApiKey = String(url.searchParams.get("APIKEY") || "").trim();
 
-      // ---------- UPS sign-in token (worker/src/ups_session.js; Keith 2026-11-29 "B now") ----------
-      // The 2.0 phone app holds a UPS-only token, never MFL's session id. A request carrying X-UPS-Session is signed in as the
-      // stored (encrypted) MFL id behind it, so every owner route below works unchanged; a token that doesn't resolve signs in
-      // NOBODY (any ?MFL_USER_ID= on the same request is ignored). Never admin: /admin authority reads its own credentials.
-      const upsToken = upsTokenFrom(request);
-      const upsSessionJson = (status, obj) => new Response(JSON.stringify(obj), { status, headers: { "content-type": "application/json", "Cache-Control": "no-store", ...corsHeaders } });
+      // the token gate above already bound this request: the token's owner, and only that owner
+      if (upsScope) browserMflUserId = upsScope.mflUserId;
+
+      // ---------- UPS sign-in (worker/src/ups_session.js; Keith 2026-11-29 "B now", then "A") ----------
       // the MFL home-page link lands here: sign in, then on to the league's one fixed app address with the token in the fragment
       if (path === "/api/session/start" && request.method === "GET") {
         const leagueId = String(L || "").replace(/\D/g, ""), app = upsAppFor(leagueId);
@@ -9111,23 +9140,11 @@ export default {
         if (!mflId || mflId.length > 400) return go("ups_signin_error=mfl_user_id_required");
         const who = await upsFranchiseForMflId((u, i) => fetch(u, i), mflId, leagueId, YEAR);
         if (!who.ok) return go("ups_signin_error=" + encodeURIComponent(who.error));
-        const made = await upsCreateSession(env, { leagueId, franchiseId: who.franchiseId, mflUserId: mflId });
+        let made;
+        try { made = await upsCreateSession(env, { leagueId, franchiseId: who.franchiseId, mflUserId: mflId }); }
+        catch (_) { made = { ok: false, error: "sessions_unavailable" }; }   // D1 didn't take the row: no token is handed out
         if (!made.ok) return go("ups_signin_error=" + encodeURIComponent(made.error));
         return go("ups_session=" + encodeURIComponent(made.token));
-      }
-      if (path === "/api/session/end" && request.method === "POST") {
-        await upsRevokeSession(env, upsToken);
-        return upsSessionJson(200, { ok: true });
-      }
-      if (upsToken) {
-        const sess = await upsResolveSession(env, upsToken, String(L || "").replace(/\D/g, ""));
-        browserMflUserId = sess.ok ? sess.mflUserId : "";
-        if (path === "/api/session" && request.method === "GET") {
-          return sess.ok ? upsSessionJson(200, { ok: true, franchise_id: sess.franchiseId, league_id: sess.leagueId, expires_at: sess.expiresAt })
-            : upsSessionJson(401, { ok: false, error: "session_invalid", reason: sess.reason });
-        }
-      } else if (path === "/api/session" && request.method === "GET") {
-        return upsSessionJson(401, { ok: false, error: "session_invalid", reason: "no_token" });
       }
 
       // ---------- /admin/* front door (exact match) ----------
@@ -9546,6 +9563,7 @@ export default {
       // that MFL could invalidate. Cached (commishProofCache): fresh 10 min,
       // stale-honored 30 min when MFL errors, so polling doesn't hammer MFL.
       const commishSessionProven = async () => {
+        if (upsScope) return { ok: false, reason: "ups_session_owner_only" };   // #1549 MAT-1
         if (commishKeyProven()) return { ok: true, reason: "ok_apikey" };
         const token = browserMflUserId;
         if (!token) return { ok: false, reason: "no_token" };
@@ -11126,7 +11144,7 @@ export default {
           // the Push button work without embedding a secret in public JS.
           const browserKey = String(url.searchParams.get("APIKEY") || "").trim();
           let keyOk = browserKey && (browserKey === String(env.COMMISH_API_KEY || "").trim() || browserKey === String(env.TEST_SYNC_API_KEY || "").trim());
-          if (!keyOk && browserMflUserId) {
+          if (!keyOk && browserMflUserId && !upsScope) {   // #1549 MAT-1: a UPS token never proves the commissioner
             try {
               const commishSet = new Set(
                 String(env.COMMISH_FRANCHISE_IDS || "0008").split(",").map((s) => s.trim().replace(/\D/g, "").padStart(4, "0")).filter(Boolean)
@@ -15992,6 +16010,7 @@ export default {
           note: "The active season couldn't be read from MFL, so nothing was written. Name it with ?YEAR= to proceed." }) };
       };
       const _rdhCommishFids = () => {
+        if (upsScope) return [];   // #1549 MAT-1: a UPS sign-in token is never the commissioner
         // Commish allowlist (Keith 2026-06-06: only 0008 + 0000, NOT 0001):
         //   0008 — Keith / Real Deal Creel (actual UPS commish team)
         //   0000 — MFL pseudo-franchise for the league owner login (no
@@ -16321,6 +16340,7 @@ export default {
         deps: { detectFranchise: _rdhDetectFranchise, commishFids: _rdhCommishFids },
         defaultLeagueId: _rdhLeagueId(), defaultSeason: YEAR, declaredFid,
         queryToken: browserMflUserId, cookieToken: "", allowCookieToken: false, ...opts,
+        sessionScope: upsScope,   // #1549 MAT-1: a UPS token is this owner only, never the commissioner (not overridable by opts)
       });
       const tradeDeny = (r) => jsonOut(r.http, callerFailureBody(r));
       const tradeForbidden = (message) => jsonOut(403, { ok: false, code: "forbidden", error: message, message });
@@ -24282,7 +24302,8 @@ const mflToSleeper = {};
       // Empty when there's no browser identity (the payload is then proxy-free
       // and safe to share under the plain franchise key).
       const acqViewerCacheTag = browserCookieValue ? `u:${browserCookieValue}` : "";
-      const sessionByCookie = !!browserCookieValue && browserCookieValue === secretCookieValue;
+      // #1549 MAT-1: a UPS token is never the commissioner, even when the MFL id behind it is the worker's own commissioner cookie
+      const sessionByCookie = !upsScope && !!browserCookieValue && browserCookieValue === secretCookieValue;
       const commishApiKey = String(env.COMMISH_API_KEY || "").trim();
       // NOTE: false whenever COMMISH_API_KEY is unset/empty — which is exactly
       // what we want. Every commish-only route now gates on `!sessionByApiKey`
@@ -24316,7 +24337,7 @@ const mflToSleeper = {};
       // the route chain is one big if-chain and consts are TDZ before their line.
       if (path === "/admin/config-health" && request.method === "GET") {
         let chAuthed = !!sessionByApiKey;
-        if (!chAuthed && browserMflUserId) {
+        if (!chAuthed && browserMflUserId && !upsScope) {   // #1549 MAT-1: never via a UPS token
           const det = await _rdhDetectFranchise(browserMflUserId);
           chAuthed = !!det && _rdhPadFid(det.franchise_id) === "0008";
         }
@@ -24386,7 +24407,7 @@ const mflToSleeper = {};
       // UI show staleness instead.) Auth: same commish gate as config-health.
       if (path === "/admin/health-summary" && request.method === "GET") {
         let hsAuthed = !!sessionByApiKey;
-        if (!hsAuthed && browserMflUserId) {
+        if (!hsAuthed && browserMflUserId && !upsScope) {   // #1549 MAT-1: never via a UPS token
           const det = await _rdhDetectFranchise(browserMflUserId);
           hsAuthed = !!det && _rdhPadFid(det.franchise_id) === "0008";
         }
@@ -39460,6 +39481,7 @@ const mflToSleeper = {};
         },
         detectFranchise: _rdhDetectFranchise,
         commishFids: _rdhCommishFids,
+        sessionScope: upsScope,   // #1549 MAT-1: resolveTradeCaller treats a UPS token as its owner only
         // Authoritative, season-scoped franchise names (MFL league export).
         franchiseNames: async ({ leagueId, season }) => {
           const r = await mflExportJson(season, leagueId, "league", {});
@@ -39502,7 +39524,7 @@ const mflToSleeper = {};
         const resp3w = await handle3WayHttp({
           request, url, path, env, ctx, corsHeaders,
           defaultLeagueId: _rdhLeagueId(), defaultSeason: ss3w.season,
-          browserMflUserId, cookieMflUserId: (cookieMatch3w && cookieMatch3w[1]) || "",
+          browserMflUserId, cookieMflUserId: (cookieMatch3w && cookieMatch3w[1]) || "", upsScope,
           deps: threeWayDeps,
         });
         if (resp3w) return resp3w;
@@ -39520,7 +39542,7 @@ const mflToSleeper = {};
         const resp2ws = await handle2WayStagedHttp({
           request, url, path, env, ctx, corsHeaders,
           defaultLeagueId: _rdhLeagueId(), defaultSeason: ss2w.season,
-          browserMflUserId, cookieMflUserId: (cookieMatch2ws && cookieMatch2ws[1]) || "",
+          browserMflUserId, cookieMflUserId: (cookieMatch2ws && cookieMatch2ws[1]) || "", upsScope,
           deps: threeWayDeps,
         });
         if (resp2ws) return resp2ws;
@@ -57770,6 +57792,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
       // forwarded fine, you're just not the commish), and guessing between them
       // while locked out of the settings page is miserable.
       const provenCommish = async (season, leagueId) => {
+        if (upsScope) return { fid: "", reason: "ups_session_owner_only" };   // #1549 MAT-1
         if (commishKeyProven()) return { fid: "apikey", reason: "ok_apikey" };
         if (!browserCookieHeader) return { fid: "", reason: "no_token" };
         // Capability probe, used only when the identity probe below can't
@@ -58477,7 +58500,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
       if (path === "/admin/auction/delete-test-lots" && request.method === "POST") {
         if (!env.UPS_MFL_DB) return jsonOut(500, { ok: false, error: "UPS_MFL_DB missing" });
         let authed = !!sessionByApiKey;
-        if (!authed && browserMflUserId) {
+        if (!authed && browserMflUserId && !upsScope) {   // #1549 MAT-1: never via a UPS token
           const det = await _rdhDetectFranchise(browserMflUserId);
           authed = !!det && _rdhPadFid(det.franchise_id) === "0008";
         }
@@ -58508,7 +58531,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
       if (path === "/admin/auction/delete-test-nom-fines" && request.method === "POST") {
         if (!env.UPS_MFL_DB) return jsonOut(500, { ok: false, error: "UPS_MFL_DB missing" });
         let authed = !!sessionByApiKey;
-        if (!authed && browserMflUserId) {
+        if (!authed && browserMflUserId && !upsScope) {   // #1549 MAT-1: never via a UPS token
           const det = await _rdhDetectFranchise(browserMflUserId);
           authed = !!det && _rdhPadFid(det.franchise_id) === "0008";
         }
