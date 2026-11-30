@@ -75,7 +75,7 @@ import { priceExtension, checkExtensionRequest, canonicalizePreviewRows, storedT
 import { adminAuthority, adminDenial, bearerKey } from "./admin_authority.js";
 import { loadStarterRates, fetchMflByeWeeks } from "./starter_rates.js";
 import { loadPlayerStatus } from "./player_status.js";
-import { SESSION_HEADER, tokenFrom as upsTokenFrom, resolveSession as upsResolveSession, createSession as upsCreateSession, revokeSession as upsRevokeSession, franchiseForMflId as upsFranchiseForMflId } from "./ups_session.js";
+import { SESSION_HEADER, tokenFrom as upsTokenFrom, resolveSession as upsResolveSession, createSession as upsCreateSession, revokeSession as upsRevokeSession, franchiseForMflId as upsFranchiseForMflId, appFor as upsAppFor } from "./ups_session.js";
 import { seasonTeamSnaps, coversPlayer } from "./team_snaps_season.js";
 import { currentCapHit as sharedCurrentCapHit, parseCapDollars } from "./cap_math.js";
 import { buildWaiverRunPlan, buildWaiverReportPlan, buildMissReportPlan, parseWaiverMisses, parsePlayerCell, humanizeDropBasis, explainPenalty, capYearNote } from "./lib/waiver_run_post.js";
@@ -9085,17 +9085,18 @@ export default {
       // NOBODY (any ?MFL_USER_ID= on the same request is ignored). Never admin: /admin authority reads its own credentials.
       const upsToken = upsTokenFrom(request);
       const upsSessionJson = (status, obj) => new Response(JSON.stringify(obj), { status, headers: { "content-type": "application/json", "Cache-Control": "no-store", ...corsHeaders } });
-      if (path === "/api/session" && request.method === "POST") {
-        const leagueId = String(L || "").replace(/\D/g, "");
-        if (!leagueId) return upsSessionJson(400, { ok: false, error: "league_required" });
-        let b = {}; try { b = await request.json(); } catch (_) { b = {}; }
-        const mflId = String((b && (b.mfl_user_id || b.MFL_USER_ID)) || "").trim();
-        if (!mflId || mflId.length > 400) return upsSessionJson(400, { ok: false, error: "mfl_user_id_required" });
+      // the MFL home-page link lands here: sign in, then on to the league's one fixed app address with the token in the fragment
+      if (path === "/api/session/start" && request.method === "GET") {
+        const leagueId = String(L || "").replace(/\D/g, ""), app = upsAppFor(leagueId);
+        const go = (frag) => new Response(null, { status: 302, headers: { Location: app + "#" + frag, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
+        if (!app) return upsSessionJson(400, { ok: false, error: "league_not_signin_enabled" });
+        const mflId = browserMflUserId;
+        if (!mflId || mflId.length > 400) return go("ups_signin_error=mfl_user_id_required");
         const who = await upsFranchiseForMflId((u, i) => fetch(u, i), mflId, leagueId, YEAR);
-        if (!who.ok) return upsSessionJson(who.http, { ok: false, error: who.error });
+        if (!who.ok) return go("ups_signin_error=" + encodeURIComponent(who.error));
         const made = await upsCreateSession(env, { leagueId, franchiseId: who.franchiseId, mflUserId: mflId });
-        if (!made.ok) return upsSessionJson(made.http, { ok: false, error: made.error });
-        return upsSessionJson(200, { ok: true, token: made.token, franchise_id: who.franchiseId, franchise_name: who.franchiseName, league_id: leagueId, expires_at: made.expiresAt });
+        if (!made.ok) return go("ups_signin_error=" + encodeURIComponent(made.error));
+        return go("ups_session=" + encodeURIComponent(made.token));
       }
       if (path === "/api/session/end" && request.method === "POST") {
         await upsRevokeSession(env, upsToken);

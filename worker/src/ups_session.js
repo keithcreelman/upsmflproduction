@@ -1,20 +1,25 @@
-// UPS sign-in token (Keith 2026-11-29, "B now"): MFL's own session id (MFL_USER_ID) never stays on an owner's phone.
+// UPS sign-in token (Keith 2026-11-29, "B now", then "A": the link goes to the worker): MFL's session id (MFL_USER_ID) never reaches
+// the 2.0 app or its website, and never stays on an owner's phone.
 //
-// The 2.0 page receives MFL_USER_ID once, from the league home-page link, and immediately trades it here for a UPS-only token:
-//   POST /api/session      { mfl_user_id }  -> MFL proves the id belongs to a franchise in league L (TYPE=myleagues); the worker
-//                                              stores the id ENCRYPTED (AES-GCM, key = env.UPS_SESSION_KEY) under the SHA-256 of a
-//                                              new random token, and returns the token. The phone keeps only the token.
+//   GET  /api/session/start?L=&YEAR=&MFL_USER_ID=   the MFL league home-page link opens THIS (not the app). MFL proves the id
+//        (TYPE=myleagues: a real franchise in league L); the worker stores the id ENCRYPTED (AES-GCM, env.UPS_SESSION_KEY) under the
+//        SHA-256 of a new random token, then redirects to the league's ONE fixed app address (APP_FOR_LEAGUE; there is no caller-
+//        chosen destination) with the token in the address FRAGMENT (#ups_session=...), which browsers never send to a server.
+//        A refusal redirects there too, with #ups_signin_error=<code>.
 //   GET  /api/session      (X-UPS-Session)  -> who this token signs in (franchise, league, expiry), or 401.
 //   POST /api/session/end  (X-UPS-Session)  -> Sign out: the row is deleted; the token stops working everywhere.
 // On every other request, a valid X-UPS-Session header stands in for ?MFL_USER_ID= (index.js sets browserMflUserId from it), so
 // every existing owner route (lineups, trades, bids, roster moves) works unchanged. A token NEVER grants admin: /admin authority
 // reads its own credentials (admin_authority.js) and ignores this header.
 //
-// Fails closed: no UPS_SESSION_KEY -> 503 on POST /api/session and no token resolves. A token that is unknown, expired, revoked or
-// for another league signs in nobody (and the request's ?MFL_USER_ID= is ignored, so a stale token can't be mixed with an id).
-// D1 cost: POST = 1 insert (+ a purge of expired rows); each request with a token = 1 primary-key read, cached in the isolate 60 s.
+// Fails closed: no UPS_SESSION_KEY -> sign-in refused (sessions_unconfigured) and no token resolves. A token that is unknown, expired,
+// revoked or for another league signs in nobody (and the request's ?MFL_USER_ID= is ignored, so a stale token can't be mixed with an id).
+// D1 cost: a sign-in = 1 insert (+ a purge of expired rows); each request with a token = 1 primary-key read, cached in the isolate 60 s.
 export const SESSION_HEADER = "X-UPS-Session";
 export const SESSION_TTL_DAYS = 30;
+// The ONE app address per league a sign-in may land on. Nothing in the request can change it (no open redirect).
+export const APP_FOR_LEAGUE = { "74598": "https://ups-2027-beta.pages.dev/", "25625": "https://ups-test-25625.pages.dev/m2/" };
+export function appFor(leagueId) { return APP_FOR_LEAGUE[String(leagueId || "")] || ""; }
 const TABLE = "ups_sessions";
 const CACHE_MS = 60 * 1000;
 const TOKEN_RE = /^u1\.[A-Za-z0-9_-]{43}$/;
