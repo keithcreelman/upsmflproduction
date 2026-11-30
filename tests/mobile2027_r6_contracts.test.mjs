@@ -229,7 +229,7 @@ test("All teams › Adjustments: every team's total (largest first, equal to its
   t.match(o, /Hawks ▾ \+\$10,000 Cut penalties ▾ \+\$6,500 Tyler Lockett Cut Nov 4, 2025 \+\$3,000 Jameis Winston Cut Dec 4, 2025 \+\$3,500 Traded salary \$0 Other ▸ \+\$3,000 Rounding \+\$500 Total adjustments \+\$10,000 /, "the same lines as Hawks' own Breakdown");
   const own = text(V.app(state({ teamId: "0012", ct: { ...CT0(), bd: true, cat: { "y26cut": true } } })));
   t.match(own, /Cut penalties ▾ \+\$6,500 Tyler Lockett Cut Nov 4, 2025 \+\$3,000 Jameis Winston Cut Dec 4, 2025 \+\$3,500/, "(control: the team's own Breakdown)");
-  t.match(text(TV.capAllSheet(state({ ct: { ...CT0() } }))), /Cap &amp; picks Adjustments Team 2026 room/, "the first tab is still Cap & picks");
+  t.match(text(TV.capAllSheet(state({ ct: { ...CT0() } }))), /Cap &amp; picks Adjustments Team 2026 cap space/, "the first tab is still Cap & picks");
 });
 
 run("mobile2027_r6_contracts");

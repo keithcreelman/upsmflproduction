@@ -33,7 +33,7 @@
     if (!t || !t.cap || !m || m.capLimit == null || !A || !A.capBreakdown) return null;
     var b = A.capBreakdown(t, t.cap); return b && b.capCharge != null ? m.capLimit - b.capCharge : null;
   }
-  function roomText(S, fid) { var r = capRoom(S, fid); return r == null ? "" : r < 0 ? "Over by " + k$(-r) : k$(r) + " room"; }
+  function roomText(S, fid) { var r = capRoom(S, fid); return r == null ? "" : r < 0 ? "Over by " + k$(-r) : k$(r) + " cap space"; }
   function tokens(s) { return String(s || "").split(/\s*,\s*/).map(function (x) { return x.trim().toUpperCase(); }).filter(function (x) { return x && !/^BB_0*(\.0+)?$/.test(x); }); }
 
   // One MFL trade token, short. A pick always names the team it originally belonged to.

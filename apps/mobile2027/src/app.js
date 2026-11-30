@@ -1173,6 +1173,7 @@
     var c = S.sc, pid = el && el.getAttribute ? el.getAttribute("data-pid") : null;
     if (act === "scopen") { S.tab = "league"; S.lgSub = "scores"; S.profile = null; S.sheet = null; render(); scLoad(false); }
     else if (act === "scmu") { c.mu = v || ""; render(true); }   // one of the viewed team's games
+    else if (act === "schome") { S.tab = "league"; S.lgSub = "scores"; S.profile = null; S.sheet = null; c.wk = null; c.mu = v || ""; render(); scLoad(false); }   // A8 (11-30): a Home matchup row opens that game
     else if (act === "scall") { S.sheet = "scall"; render(); }   // All matchups (Keith 11-28: no sideways strip)
     else if (act === "scweeks") { S.sheet = "scweeks"; render(); }   // the week picker (Keith 2026-11-28)
     else if (act === "scnfl") { S.sheet = "scnfl"; render(); ensureCalendar(false); scEspn(false); }   // NFL scores (Keith 2026-11-28): ESPN through the Worker; MFL's schedule (and records) the fallback
@@ -1192,7 +1193,7 @@
     else if (act === "scbd" && pid) { c.bd = pid; S.sheet = "scbd"; render(); scDetail(pid, false); }   // Keith 2026-11-28: tap a score for its stats
     else if (act === "scbdretry" && c.bd) scDetail(c.bd, true);
     else if (act === "scbdclose") { c.bd = null; S.sheet = null; render(); }
-    else if (act === "scprof" && pid) { c.bd = null; S.sheet = null; openProfile(pid, false, true); }
+    else if (act === "scprof" && pid) { var scBack = { sheet: S.sheet, scbd: c.bd }; c.bd = null; S.sheet = null; openProfile(pid, false, true); if (S.ret) { S.ret.sheet = scBack.sheet; S.ret.scbd = scBack.scbd; } }   // A7: Close returns to the stat sheet
   }
   // One player's MFL Detailed Results for the lineup week: read once per week and player (a live game's lines are read again after 60 s)
   function scDetail(pid, force) {
@@ -1305,7 +1306,7 @@
     else if (act === "mkretry") loadMarket(true);
     else if (act === "mkhotinfo") { S.sheet = "mkhot"; render(); }
     else if (act === "mkcols") { S.sheet = "mkcols"; render(); }
-    else if (act === "mkp" && pid) { S.sheet = null; openProfile(pid, false, true); }   // the same player profile as everywhere else
+    else if (act === "mkp" && pid) { var mkBackSheet = S.sheet; S.sheet = null; openProfile(pid, false, true); if (S.ret) S.ret.sheet = mkBackSheet; }   // the same player profile as everywhere else; A7 (11-30): Close returns to the bid sheet, the draft kept
     else if (act === "mkgo" && pid) mkGo(pid);
     else if (act === "mkedit" && v) { if (!mkMe()) return; m.bs = M.openBid(S, null, parseInt(v, 10)); S.sheet = "mkbid"; render(); }
     else if (act === "mkmv" && bs) { M.move(bs, i, v === "1" ? 1 : -1); render(true); }
@@ -1393,6 +1394,8 @@
   function returnFromProfile() {
     var r = S.ret; S.ret = null;
     if (r && r.teamId && S.model && S.model.teams.some(function (t) { return t.id === r.teamId; })) S.teamId = r.teamId;
+    // A7 (Keith 2026-11-30 design review): a profile opened from a sheet (a bid being built, a player's stat lines) closes back to that sheet
+    if (r && r.sheet) { S.sheet = r.sheet; if (r.scbd !== undefined && S.sc) S.sc.bd = r.scbd; }
     render();
     var scr = document.getElementById("scroll"); if (r && scr) scr.scrollTop = r.top;
   }

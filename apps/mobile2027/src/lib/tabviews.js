@@ -468,7 +468,7 @@
         out += '<div class="det">' + lines + "</div>";
       }
     }
-    return out + laterYears(S, t, b) + (S.cxUi ? '<button class="btn blk capallb" data-act="capall">All teams: cap room and picks</button>' : "") + "</div>";   // Keith 2026-11-29 "1": live targets (Test, Beta)
+    return out + laterYears(S, t, b) + (S.cxUi ? '<button class="btn blk capallb" data-act="capall">All teams: cap space and picks</button>' : "") + "</div>";   // Keith 2026-11-29 "1": live targets (Test, Beta)
   }
   // ---- Cap & picks (Keith 2026-11-29, "1"; ahead of the Dec 3 trade deadline): the viewed team's draft picks, and every team's cap room ----
   // Picks are MFL's futureDraftPicks (one public read for the league; S.fdp, live targets only). A pick always names the team it began with.
@@ -520,7 +520,7 @@
     var seg = '<div class="seg capseg" role="group" aria-label="Show">' + [["cap", "Cap &amp; picks"], ["adj", "Adjustments"]].map(function (x) {
       return '<button data-act="capalltab" data-v="' + x[0] + '" aria-pressed="' + ((S.ct && S.ct.allTab === "adj" ? "adj" : "cap") === x[0]) + '">' + x[1] + "</button>"; }).join("") + "</div>";
     if (S.ct && S.ct.allTab === "adj") return head + seg + adjAll(S) + "</div></div>";
-    var th = '<div class="capall capallh"><span>Team</span><span>' + season + ' room</span><span>' + (season + 1) + ' committed</span>' + (by ? "<span>" + (season + 1) + " picks</span>" : "") + "</div>";
+    var th = '<div class="capall capallh"><span>Team</span><span>' + season + ' cap space</span><span>' + (season + 1) + ' committed</span>' + (by ? "<span>" + (season + 1) + " picks</span>" : "") + "</div>";
     var body = rows.map(function (r) {
       var me = S.me && S.me.signedIn && S.me.fid === r.t.id;
       var n1 = r.picks ? r.picks.filter(function (p) { return p.round === 1; }).length : 0;   // one first is the usual case: only a different count is said
@@ -528,9 +528,9 @@
       return '<button class="capall" data-act="pickteam" data-fid="' + esc(r.t.id) + '" aria-label="' + esc(r.t.name + ", view team") + '"><span>' + (me ? "<b>" : "") + esc(shortName(r.t)) + (me ? "</b>" : "") + "</span>" +
         '<span class="' + (r.avail != null && r.avail < 0 ? "wn" : "") + '">' + wholeK(r.avail) + "</span><span>" + wholeK(r.next) + "</span>" + (by ? "<span>" + esc(pk) + "</span>" : "") + "</button>";
     }).join("");
-    var note = '<div class="ex">Room: the salary cap minus each team’s cap charge. Committed: next season’s salaries already signed (taxi at $0). Tap a team to view it.</div>';
+    var note = '<div class="ex">Cap space: the salary cap minus each team’s cap charge. Committed: next season’s salaries already signed (taxi at $0). Tap a team to view it.</div>';
     var pickNote = !S.fdp ? "" : S.fdp.state === "loading" ? '<div class="ex">Loading picks…</div>' : S.fdp.state !== "ok" ? '<div class="ex">Couldn’t load picks. <button class="link" data-act="retryfdp">Try again</button></div>' : "";
-    return head + seg + (limit == null ? '<div class="ex wn">The salary cap isn’t available, so room can’t be shown.</div>' : "") + th + body + pickNote + note + "</div></div>";
+    return head + seg + (limit == null ? '<div class="ex wn">The salary cap isn’t available, so cap space can’t be shown.</div>' : "") + th + body + pickNote + note + "</div></div>";
   }
   // Every team's adjustments this season (the league read's own lines, the same ones each team's Breakdown shows): the team's total, then on a tap
   // its categories, each opening to its lines (the player and cut date for a cut penalty). Teams with the most in adjustments first.
