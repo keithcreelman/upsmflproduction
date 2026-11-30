@@ -353,12 +353,22 @@
       "finding": "Ian Thomas (0004, dropped 2019-08-29) charged the old 20% ($1,200); Jerick McKinnon (0012, dropped 2019-08-30) charged the new 75% ($7,500).",
       "impact": "Thomas undercharged $3,300 under canon",
       "audit_confidence": "medium-high",
-      "status": "error_recorded",
+      "status": "closed",
       "ruling": {
         "by": "Commissioner (Keith Creelman)",
         "at": "2026-10-06",
         "text": "2025 and before was all manual. Recorded here for our own records; MFL data is not changed. (Applied to the remaining pre-2026 audit items: \"yes apply it to the 11\".)"
       },
+      "later_rulings": [
+        {
+          "by": "Commissioner (Keith Creelman)",
+          "at": "2026-11-24",
+          "register_id": "DR-THOMASGF-01",
+          "text": "Ian Thomas's May 5, 2019 one-year $6K agreement is grandfathered (GF). The July 27, 2019 commissioner roster load restored that agreement, so the August 2019 release carries the $1,200 GF charge. Raw source labels are preserved beside this classification (MFL's drop text reads Type: Veteran).",
+          "effect": "Supersedes this entry's conclusion that Thomas was undercharged $3,300: the $1,200 charge is correct. The finding, impact and 2026-10-06 ruling above are kept as the record of the audit. McKinnon's charge is not addressed by this ruling.",
+          "previous_status": "error_recorded"
+        }
+      ],
       "mfl_action": "none"
     },
     {
@@ -622,6 +632,15 @@
         "at": "2026-10-06",
         "text": "Closed by commissioner ruling: no §D2a settlement; final for this case; not a precedent. Recorded in canon §D2a and the special-cases file."
       },
+      "later_rulings": [
+        {
+          "by": "Commissioner (Keith Creelman)",
+          "at": "2026-11-24",
+          "register_id": "DR-COOPERRETIRE-01",
+          "text": "The retirement underpayment should have been $17,000 (2024 AAV $37K less $20K paid for 2024). Retirement treatment replaces the ordinary guarantee calculation (75% x $84K - $20K = $43K); the retirement year's obligation is removed and the completed year's underpayment remains. $27K and $22K used different baselines and are withdrawn. The commissioner has confirmed the charge was overlooked.",
+          "effect": "Supersedes the 2026-10-06 ruling only as to the amount that should have been assessed. That ruling stays as the record of the historical treatment: nothing was assessed or posted, and no retroactive charge is authorized. Specific to this case; the §D2a rule is unchanged."
+        }
+      ],
       "mfl_action": "none"
     },
     {
