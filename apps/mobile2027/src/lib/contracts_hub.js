@@ -226,13 +226,20 @@
   // ruling on this is asked on #1546 before any loaded write.
   function MYAC() { return root.UPS_M_FO_MYAC || null; }
   function twoYearFlat(opts) { return opts.filter(function (o) { return o.yearsToAdd === 2 && o.loadedIndicator === "NONE"; })[0] || null; }
+  // Canon §C4 limits the roster that RESULTS from the extension to 5 loaded contracts. The player being extended is counted as what he becomes
+  // (loaded), never as what he is now, so replacing his own loaded contract with a loaded extension doesn't count him twice (Codex #1546 MAT-1).
+  // The others must all be classifiable; an unknown classification still refuses.
+  function resultingLoaded(M, rows, pid) {
+    var others = rows.filter(function (r) { return String(r.id) !== String(pid); });
+    var c = M.loadedContractCount(others);
+    if (c.unavailable) return { ok: false, why: "Can’t check your loaded contracts right now." };
+    if (c.count + 1 > M.LOADED_MAX) return { ok: false, why: "You have the most loaded contracts allowed (" + M.LOADED_MAX + "). Trade or cut one first." };
+    return { ok: true, count: c.count + 1, max: M.LOADED_MAX };
+  }
   function loadedCap(S, p) {
     var M = MYAC(), t = S.model.teams.filter(function (x) { return x.id === p.franchiseId; })[0];
     if (!M || !t) return { ok: false, why: "Can’t check your loaded contracts right now." };
-    var c = M.loadedContractCount(t.players.map(rowOf));
-    if (c.unavailable) return { ok: false, why: "Can’t check your loaded contracts right now." };
-    if (c.count >= M.LOADED_MAX) return { ok: false, why: "You have the most loaded contracts allowed (" + M.LOADED_MAX + "). Trade or cut one first." };
-    return { ok: true, count: c.count, max: M.LOADED_MAX };
+    return resultingLoaded(M, t.players.map(rowOf), p.id);
   }
   function loaded(S, p, y2) {
     var E = EXT(), two = twoYearFlat(extOptions(p));
@@ -329,7 +336,7 @@
         "<span>" + esc(ys) + "</span><span>Total " + esc(F.money(o.tcv)) + (gtdOf(o.contractInfo) != null ? " · Guaranteed " + esc(kText(gtdOf(o.contractInfo))) : "") + "</span></button>";
     }).join("") + (two ? '<button class="cxopt" data-act="cxopt" data-v="L" aria-pressed="' + (X.opt === "L") + '"' + (cap.ok ? "" : " disabled") + '><b>2 more years, loaded</b> Vet-Ext2-FL or -BL' +
       "<span>You set " + (season + 1) + "; " + (season + 2) + " fills in. Same total.</span>" +
-      "<span>" + (cap.ok ? "Your loaded contracts: " + cap.count + " of " + cap.max + "." : esc(cap.why)) + "</span></button>" : "") + "</div>";
+      "<span>" + (cap.ok ? "Your loaded contracts after this: " + cap.count + " of " + cap.max + "." : esc(cap.why)) + "</span></button>" : "") + "</div>";
     if (X.opt === "L") {
       if (!cap || !cap.ok) return out + "</div></div>";
       var L = loaded(S, p, X.y2 == null ? null : X.y2);
@@ -352,12 +359,10 @@
       fid: p.franchiseId, franchiseName: t ? t.name : "", position: p.rawPos, dryRun: false, commishOverride: false });
   }
   // a team's loaded count from a fresh MFL roster read (app.js asks for one right before a loaded extension is sent)
-  function capFromRows(rows) {
+  function capFromRows(rows, pid) {
     var M = MYAC(); if (!M) return { ok: false, why: "Can’t check your loaded contracts right now." };
-    var c = M.loadedContractCount(rows);
-    if (c.unavailable) return { ok: false, why: "Can’t check your loaded contracts right now." };
-    if (c.count >= M.LOADED_MAX) return { ok: false, why: "You have the most loaded contracts allowed (" + M.LOADED_MAX + "). Trade or cut one first." };
-    return { ok: true, count: c.count, max: M.LOADED_MAX };
+    if (!pid || !rows.some(function (r) { return String(r.id) === String(pid); })) return { ok: false, why: "He isn’t on your roster on MFL right now." };
+    return resultingLoaded(M, rows, pid);
   }
   return { mymPayload: mymPayload, parseK: parseK, loadedOut: loadedOut, capFromRows: capFromRows, loaded: loaded, loadedCap: loadedCap, extOptions: extOptions, extSheet: extSheet, extPayload: extPayload, fresh: fresh, teamActions: teamActions, openFor: openFor, profileActions: profileActions, inputs: inputs, ladderFrom: ladderFrom, eligible: eligible, deadlineFor: deadlineFor, install: install, rowOf: rowOf, fmtDate: fmtDate };
 });
