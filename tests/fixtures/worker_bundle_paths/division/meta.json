@@ -1,0 +1,43 @@
+{
+ "inputs": {
+  "../site/shared/rules.js": {
+   "bytes": 18,
+   "imports": []
+  },
+  "src/index.js": {
+   "bytes": 127,
+   "format": "esm",
+   "imports": [
+    {
+     "kind": "import-statement",
+     "original": "../../site/shared/rules.js",
+     "path": "../site/shared/rules.js"
+    }
+   ]
+  }
+ },
+ "outputs": {
+  "out/index.js": {
+   "bytes": 230,
+   "entryPoint": "src/index.js",
+   "exports": [
+    "default"
+   ],
+   "imports": [],
+   "inputs": {
+    "../site/shared/rules.js": {
+     "bytesInOutput": 18
+    },
+    "src/index.js": {
+     "bytesInOutput": 95
+    }
+   }
+  },
+  "out/index.js.map": {
+   "bytes": 611,
+   "exports": [],
+   "imports": [],
+   "inputs": {}
+  }
+ }
+}

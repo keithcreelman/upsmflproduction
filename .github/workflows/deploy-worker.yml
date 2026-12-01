@@ -10,10 +10,11 @@ name: Deploy worker
 #     the public site serves the same file. #1569: a change to it alone
 #     must redeploy the worker too, or the two copies drift)
 #
-# Every file outside worker/ that the worker bundles must be listed in
-# `paths` below. scripts/check_worker_bundle_paths.mjs proves it on every
-# pull request (.github/workflows/check-worker-bundle-paths.yml and the
-# safe suite); add a new import here and that check tells you.
+# Every file the worker bundles must be covered by `paths` below. On every
+# pull request .github/workflows/check-worker-bundle-paths.yml builds the
+# worker locally (no credentials) and scripts/check_worker_bundle_paths.mjs
+# checks each bundled file against this list; a new import outside worker/
+# that is not listed fails that check.
 #
 # This is the auto-deploy half of the rule-integration workflow:
 # when a passed rule is merged into league_context_v1.md, the bot

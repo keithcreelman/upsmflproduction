@@ -6,153 +6,77 @@
 // docs/league_context_v1.md). .github/workflows/deploy-worker.yml redeploys only when a push to main matches its `paths`. A bundled
 // file the filter does not cover can change on main and on the public site while the live Worker keeps the old copy.
 //
-// WHAT: start at wrangler.toml's `main`, follow every relative import (static `import`/`export ... from`, bare `import "x"`,
-// `import("literal")` and `require("literal")`), and check EVERY reached file, inside worker/ too, plus worker/wrangler.toml (and the
-// package manifests when a package is bundled), against the workflow's push `paths`
-// (GitHub filter semantics: `*` = no slash, `**` = any, `?` = one char, a leading `!` excludes; the last matching pattern wins).
-// FAILS CLOSED: a TypeScript, JSX or other module type it does not scan (#1570 review: those could hide further imports), a
-// require() or createRequire it cannot follow, an import it cannot resolve to a file, a dynamic import whose argument is not a string literal, an unreadable
-// workflow, or a `paths-ignore` it does not model are all failures, never a silent pass. Bare specifiers ("node:*", "cloudflare:*",
-// packages) resolve inside worker/node_modules or the runtime, so worker/** covers them.
+// HOW (#1570 review, round 3): the dependency graph comes from the BUILD ITSELF, not from reading source code. The PR workflow runs
+// the same wrangler the deploy installs (worker/package-lock.json) as a local build with no credentials:
+//     cd worker && npm ci && npx wrangler deploy --dry-run --outdir <dir> --metafile <file.json>
+// and this script reads esbuild's metafile from that build. That is exactly what wrangler bundles, with its own resolution order
+// (TypeScript before JavaScript for an extensionless import), require(), every syntax form, and every module rule. An earlier
+// version scanned the source by hand; review found it could pick the wrong sibling file or lose its place in valid code, so it was
+// replaced, not patched.
 //
-// Usage: node scripts/check_worker_bundle_paths.mjs   (exit 0 = covered; 1 = a gap or something it could not verify)
+// WHAT is checked, each against the workflow's push `paths` (GitHub filter semantics: `*` = no slash, `**` = any, `?` = one char,
+// a leading `!` excludes, the last matching pattern wins):
+//   - every bundled input file, inside worker/ too;
+//   - every additional module wrangler emits (a [[rules]] Text/Data module, named "<sha1 of its content>-<file name>"), mapped back
+//     to the one repository file with that name and content;
+//   - worker/wrangler.toml, and worker/package.json + package-lock.json when any package (node_modules) code is bundled.
+// FAILS CLOSED: no metafile, an unreadable one, an input outside the repository or in a virtual namespace, an additional module
+// that maps to no file or to more than one, an external import that is not a runtime module, an unreadable workflow, or a
+// `paths-ignore` it does not model. A shared-file change never needs a worker/** edit.
+//
+// Usage: node scripts/check_worker_bundle_paths.mjs --metafile <file.json> [--worker-dir worker]
+//        (exit 0 = covered; 1 = a gap or something it could not verify; 2 = usage)
 import fs from "node:fs";
 import path from "node:path";
+import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const RUNTIME = /^(node:|cloudflare:|__STATIC_CONTENT_MANIFEST$)/;
+const MODULE_FILE = /^\.\/([0-9a-f]{40})-([^/]+)$/;   // how wrangler names an additional module in its output
+const SKIP_DIRS = new Set([".git", "node_modules"]);
 
-// ---- the JavaScript scan: code tokens only (comments, strings, template text and regex literals are skipped) ----
-// Returns [{ spec, kind, line }] for every import specifier, and [{ line }] for a dynamic import with a non-literal argument.
-export function importsOf(src) {
-  const out = [], opaque = [];
-  let i = 0, line = 1, prev = "";   // prev: the last significant token, to tell a regex literal from a division
-  const n = src.length;
-  const isId = (c) => /[A-Za-z0-9_$]/.test(c);
-  const regexAfter = (p) => p === "" || /^[(,=:[!&|?{};+\-*%<>~^]$/.test(p) || /^(return|typeof|instanceof|in|of|new|delete|void|throw|case|do|else|yield|await)$/.test(p);
-  function skipWs() {
-    for (;;) {
-      const c = src[i];
-      if (c === "\n") { line++; i++; }
-      else if (c === " " || c === "\t" || c === "\r") i++;
-      else if (c === "/" && src[i + 1] === "/") { while (i < n && src[i] !== "\n") i++; }
-      else if (c === "/" && src[i + 1] === "*") { i += 2; while (i < n && !(src[i] === "*" && src[i + 1] === "/")) { if (src[i] === "\n") line++; i++; } i += 2; }
-      else return;
+// every repository file with this base name (node_modules and .git skipped)
+function filesNamed(root, base) {
+  const out = [], stack = [root];
+  while (stack.length) {
+    const d = stack.pop();
+    let ents; try { ents = fs.readdirSync(d, { withFileTypes: true }); } catch (e) { continue; }
+    for (const e of ents) {
+      if (e.isDirectory()) { if (!SKIP_DIRS.has(e.name)) stack.push(path.join(d, e.name)); }
+      else if (e.name === base) out.push(path.join(d, e.name));
     }
   }
-  function readString(q) {   // at the opening quote; returns the value
-    let v = ""; i++;
-    while (i < n && src[i] !== q) { if (src[i] === "\\") { v += src[i + 1]; i += 2; continue; } if (src[i] === "\n") line++; v += src[i++]; }
-    i++; return v;
+  return out;
+}
+const sha1 = (p) => crypto.createHash("sha1").update(fs.readFileSync(p)).digest("hex");
+
+// The build's inputs as repository paths: { inputs, packages, problems }
+export function bundleInputs(meta, { root = ROOT, workerDir = "worker" } = {}) {
+  const problems = [], inputs = new Set(); let packages = false;
+  const repoPath = (abs) => path.relative(root, abs).split(path.sep).join("/");
+  if (!meta || typeof meta !== "object" || !meta.inputs || !meta.outputs) return { inputs: [], packages, problems: ["the metafile has no inputs/outputs: not an esbuild metafile"] };
+  for (const key of Object.keys(meta.inputs)) {
+    if (/^[a-z-]+:/i.test(key) || key.startsWith("<")) { problems.push('a bundle input in a virtual namespace ("' + key + '"): cannot be mapped to a file'); continue; }
+    const abs = path.resolve(root, workerDir, key), rel = repoPath(abs);
+    if (rel.startsWith("..") || path.isAbsolute(rel)) { problems.push('a bundle input outside the repository ("' + key + '")'); continue; }
+    if (rel.split("/").includes("node_modules")) { packages = true; continue; }   // pinned by the package manifests (checked below)
+    if (!fs.existsSync(abs)) { problems.push(rel + ": a bundle input that does not exist in this checkout"); continue; }
+    inputs.add(rel);
   }
-  function skipTemplate() {   // at the backtick; each ${...} is scanned as code (regexes, strings, nested templates, imports)
-    i++;
-    while (i < n && src[i] !== "`") {
-      if (src[i] === "\\") { i += 2; continue; }
-      if (src[i] === "\n") line++;
-      if (src[i] === "$" && src[i + 1] === "{") { i += 2; prev = "{"; code(true); continue; }
-      i++;
-    }
-    i++;
+  const externals = new Set();
+  for (const o of Object.values(meta.outputs)) for (const im of o.imports || []) if (im.external) externals.add(im.path);
+  for (const ex of externals) {
+    if (RUNTIME.test(ex)) continue;
+    const m = MODULE_FILE.exec(ex);
+    if (!m) { problems.push('an external import that is not a runtime module or a wrangler module file ("' + ex + '"): cannot be verified'); continue; }
+    const hits = filesNamed(root, m[2]).filter((p) => sha1(p) === m[1]);
+    if (hits.length !== 1) { problems.push('the module "' + m[2] + '" in the build maps to ' + hits.length + " repository files with its content (needs exactly one)"); continue; }
+    inputs.add(repoPath(hits[0]));
   }
-  function skipRegex() {   // at the opening slash
-    i++; let cls = false;
-    while (i < n) { const c = src[i]; if (c === "\\") { i += 2; continue; } if (c === "[") cls = true; else if (c === "]") cls = false; else if (c === "/" && !cls) break; else if (c === "\n") break; i++; }
-    i++; while (i < n && /[a-z]/.test(src[i])) i++;
-  }
-  // code(true) scans an interpolation and returns after its closing brace; code(false) scans to the end of the file
-  function code(inInterp) {
-    let depth = 0;
-    while (i < n) {
-      skipWs(); if (i >= n) break;
-      const c = src[i];
-      if (c === "'" || c === '"') { readString(c); prev = "str"; continue; }
-      if (c === "`") { skipTemplate(); prev = "str"; continue; }
-      if (c === "/" && regexAfter(prev)) { skipRegex(); prev = "re"; continue; }
-      if (c === "{") { depth++; prev = c; i++; continue; }
-      if (c === "}") { if (inInterp && depth === 0) { i++; return; } depth--; prev = c; i++; continue; }
-      if (isId(c)) {
-        let w = ""; while (i < n && isId(src[i])) w += src[i++];
-        const afterDot = prev === ".";
-        prev = w;
-        if (afterDot) continue;
-        if (w === "createRequire") { opaque.push({ line: line, why: "createRequire() builds a require the scan cannot follow" }); continue; }
-        if (w === "require") {
-          const at = line; skipWs();
-          if (src[i] !== "(") continue;   // the word alone (a property name, typeof require ...) loads nothing
-          i++; skipWs();
-          const q = src[i];
-          if (q === "'" || q === '"') { const spec = readString(q); skipWs(); if (src[i] === ")") { out.push({ spec, kind: "require", line: at }); i++; prev = ")"; continue; } }
-          opaque.push({ line: at, why: "a require() whose argument is not a string literal (cannot be verified)" }); prev = "("; continue;
-        }
-        if (w !== "import" && w !== "from") continue;
-        const at = line; skipWs();
-        if (src[i] === "'" || src[i] === '"') { out.push({ spec: readString(src[i]), kind: w === "from" ? "static" : "side-effect", line: at }); prev = "str"; continue; }
-        if (w === "import" && src[i] === "(") {
-          i++; skipWs();
-          const q = src[i];
-          if (q === "'" || q === '"') { const spec = readString(q); skipWs(); if (src[i] === ")") { out.push({ spec, kind: "dynamic", line: at }); i++; prev = ")"; continue; } }
-          opaque.push({ line: at, why: "a dynamic import whose argument is not a string literal (cannot be verified)" }); prev = "("; continue;
-        }
-        continue;
-      }
-      prev = c; i++;
-    }
-  }
-  code(false);
-  return { imports: out, opaque };
+  return { inputs: [...inputs].sort(), packages, problems };
 }
 
-// ---- resolution and the walk ----
-// esbuild's resolution order for an extensionless specifier, so a TypeScript or JSX file is FOUND (and then refused below), not missed
-const RESOLVE_EXT = ["", ".js", ".mjs", ".cjs", ".ts", ".mts", ".cts", ".tsx", ".jsx", ".json", "/index.js", "/index.mjs", "/index.cjs", "/index.ts", "/index.tsx", "/index.jsx", "/index.json"];
-export function resolveSpec(fromFile, spec) {
-  if (!spec.startsWith("./") && !spec.startsWith("../") && !spec.startsWith("/")) return { bare: true };
-  const base = path.resolve(path.dirname(fromFile), spec);
-  for (const e of RESOLVE_EXT) { const p = base + e; if (fs.existsSync(p) && fs.statSync(p).isFile()) return { file: p }; }
-  return { missing: base };
-}
-// What a reached file is: SCANNED (plain JavaScript: its imports and requires are followed), TERMINAL (bundled as data or text by
-// esbuild or a wrangler [[rules]] type; it loads nothing), or anything else, which is REFUSED: TypeScript, JSX and other executable
-// module types can import further files this scan does not read, so they never get a successful verification (#1570 Codex review).
-const SCANNED = /\.(m?js|cjs)$/i;
-const TERMINAL = /\.(json|md|txt|html|sql|bin|wasm)$/i;
-const BUILTIN = /^(node:|cloudflare:|__STATIC_CONTENT_MANIFEST$)/;
-const NAIVE = [/^\s*import\s*["']/, /^\s*(?:import|export)\b[^"'`]*\bfrom\s*["']/, /(?:^|[^\w$.])import\s*\(\s*["']/, /(?:^|[^\w$.])require\s*\(\s*["']/];
-export function walkBundle(entry, scan = importsOf, root = ROOT) {
-  const seen = new Set(), problems = [], queue = [entry], bare = new Set();
-  const r0 = (p) => path.relative(root, p).split(path.sep).join("/");
-  while (queue.length) {
-    const f = queue.shift(); if (seen.has(f)) continue; seen.add(f);
-    if (TERMINAL.test(f)) continue;
-    if (!SCANNED.test(f)) { problems.push(r0(f) + ": an unsupported module type (" + (path.extname(f) || "no extension") + "): its own imports can't be followed, so the bundle can't be verified. Use plain .js/.mjs/.cjs, or extend this check"); continue; }
-    const text = fs.readFileSync(f, "utf8"), { imports, opaque } = scan(text);
-    // Desync guard: every line a plain line-by-line pattern sees as an import or require must also be one the scanner found. If not,
-    // the scanner may have lost track of code vs. text there, so the walk can't be trusted: fail closed (an import-like line inside a
-    // string or template can trip this too; that is a false alarm on the safe side).
-    const found = new Set(imports.map((x) => x.line).concat(opaque.map((x) => x.line)));
-    text.split("\n").forEach((l, k) => { if (NAIVE.some((re) => re.test(l)) && !found.has(k + 1)) problems.push(r0(f) + ":" + (k + 1) + ": looks like an import the scanner did not read (it may have lost sync): " + l.trim().slice(0, 80)); });
-    for (const o of opaque) problems.push(r0(f) + ":" + o.line + ": " + (o.why || "an import the scan cannot follow"));
-    for (const im of imports) {
-      const r = resolveSpec(f, im.spec);
-      if (r.bare) { if (!BUILTIN.test(im.spec)) bare.add(im.spec); continue; }
-      if (r.missing) { problems.push(r0(f) + ":" + im.line + ': import "' + im.spec + '" does not resolve to a file'); continue; }
-      queue.push(r.file);
-    }
-  }
-  return { files: [...seen].sort(), problems, bare: [...bare].sort() };
-}
-export const rel = (p) => path.relative(ROOT, p).split(path.sep).join("/");
-
-// ---- wrangler.toml main, and the workflow's push filter ----
-export function wranglerMain(tomlText) {
-  for (const raw of tomlText.split("\n")) {
-    const l = raw.replace(/#.*$/, "").trim();
-    if (/^\[/.test(l)) break;   // `main` is a top-level key: stop at the first table
-    const m = /^main\s*=\s*["']([^"']+)["']$/.exec(l); if (m) return m[1];
-  }
-  return null;
-}
 // { paths, problems }: the `on.push.paths` list of a workflow (block or inline list). Fails closed on anything else.
 export function pushPaths(yml) {
   const lines = yml.split("\n").map((l) => (/^\s*#/.test(l) ? "" : l.replace(/\s+#.*$/, "").replace(/\r$/, "")));
@@ -192,29 +116,28 @@ export function covered(file, patterns) {
   return hit;
 }
 
+
 // ---- the check ----
-export function check({ root = ROOT, workerDir = "worker", workflow = ".github/workflows/deploy-worker.yml" } = {}) {
-  const problems = [], wdir = path.join(root, workerDir);
-  const toml = fs.readFileSync(path.join(wdir, "wrangler.toml"), "utf8"), main = wranglerMain(toml);
-  if (!main) return { ok: false, problems: ["worker/wrangler.toml has no top-level `main`"], external: [] };
-  const entry = path.join(wdir, main);
-  if (!fs.existsSync(entry)) return { ok: false, problems: ["the entry " + main + " does not exist"], external: [] };
-  const w = walkBundle(entry, importsOf, root); problems.push(...w.problems);
-  const relTo = (p) => path.relative(root, p).split(path.sep).join("/");
-  const inputs = w.files.map(relTo), external = inputs.filter((f) => !f.startsWith(workerDir + "/"));
-  // Deploy inputs that are not modules: the config always; the package manifests when a package is bundled (they pin its version)
-  const config = [workerDir + "/wrangler.toml"];
-  if (w.bare.length) for (const m of ["package.json", "package-lock.json"]) if (fs.existsSync(path.join(wdir, m))) config.push(workerDir + "/" + m);
+export function check({ root = ROOT, workerDir = "worker", workflow = ".github/workflows/deploy-worker.yml", metafile } = {}) {
+  if (!metafile) return { ok: false, problems: ["no --metafile: run the build first (see the header)"], inputs: [], external: [] };
+  let meta; try { meta = JSON.parse(fs.readFileSync(metafile, "utf8")); } catch (e) { return { ok: false, problems: ["the metafile can't be read: " + e.message], inputs: [], external: [] }; }
+  const b = bundleInputs(meta, { root, workerDir }), problems = b.problems.slice();
+  if (!b.inputs.length) problems.push("the build lists no input files");
+  const wdir = path.join(root, workerDir), config = [workerDir + "/wrangler.toml"];
+  if (b.packages) for (const m of ["package.json", "package-lock.json"]) if (fs.existsSync(path.join(wdir, m))) config.push(workerDir + "/" + m);
   const pp = pushPaths(fs.readFileSync(path.join(root, workflow), "utf8")); problems.push(...pp.problems);
-  // EVERY discovered input, inside worker/ too, against the ordered filter (an exclusion like !worker/src/lib.js is a gap; #1570 review)
-  if (pp.paths) for (const f of inputs.concat(config)) if (!covered(f, pp.paths)) problems.push(f + (inputs.includes(f) ? " is bundled into the Worker" : " is a Worker build input") + " but " + workflow + " on.push.paths does not cover it: a change to it would not redeploy the Worker");
-  return { ok: problems.length === 0, problems, external, bundled: w.files.length, paths: pp.paths };
+  // EVERY input, inside worker/ too, against the ordered filter (an exclusion like !worker/src/lib.js is a gap; #1570 review)
+  if (pp.paths) for (const f of b.inputs.concat(config)) if (!covered(f, pp.paths)) problems.push(f + (b.inputs.includes(f) ? " is bundled into the Worker" : " is a Worker build input") + " but " + workflow + " on.push.paths does not cover it: a change to it would not redeploy the Worker");
+  return { ok: problems.length === 0, problems, inputs: b.inputs, external: b.inputs.filter((f) => !f.startsWith(workerDir + "/")), packages: b.packages, paths: pp.paths };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const r = check();
-  console.log("Worker bundle: " + r.bundled + " files; outside worker/: " + (r.external.length ? r.external.join(", ") : "none"));
-  if (r.ok) { console.log("OK: all " + r.bundled + " bundled files and the Worker config are covered by the Deploy worker push paths."); process.exit(0); }
+  const a = process.argv.slice(2), opt = (k) => { const i = a.indexOf(k); return i >= 0 ? a[i + 1] : undefined; };
+  const metafile = opt("--metafile");
+  if (!metafile) { console.error("usage: node scripts/check_worker_bundle_paths.mjs --metafile <file.json> [--worker-dir worker]\n(build it first: cd worker && npm ci && npx wrangler deploy --dry-run --outdir <dir> --metafile <file.json>)"); process.exit(2); }
+  const r = check({ metafile: path.resolve(metafile), workerDir: opt("--worker-dir") || "worker" });
+  console.log("Worker bundle: " + r.inputs.length + " files; outside worker/: " + (r.external.length ? r.external.join(", ") : "none") + (r.packages ? "; package code bundled" : ""));
+  if (r.ok) { console.log("OK: all " + r.inputs.length + " bundled files and the Worker config are covered by the Deploy worker push paths."); process.exit(0); }
   console.error("FAIL:\n  " + r.problems.join("\n  "));
   console.error("Fix: add each file above to .github/workflows/deploy-worker.yml on.push.paths (no worker/** edit is required).");
   process.exit(1);

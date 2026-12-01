@@ -1,0 +1,1 @@
+globalThis.w = 1;
