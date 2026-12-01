@@ -285,9 +285,13 @@ export function derivedBytes(d, sharedDir = SHARED_DIR) {
 // xFP (#1283, R31): the season's usage-based expected points, a TEST-ONLY derived copy. Source: the weekly files the UPS Center pipeline writes
 // (pipelines/etl/wire/wire_xfp.py fetch -> site/wire/data/xfp_<season>_wk<NN>.json: nflverse ffopportunity, re-scored with UPS rules by the
 // Stats Workbench's score_offense). Every weekly file is pinned in shared.lock.json (xfp.sources) together with the derived result (xfp.output),
-// so a new week reaches the app only through a reviewed re-pin (build.mjs --write-lock). Taken: the MFL id and the week's xFP (2 decimals) of every
-// row that has an MFL id, in week order; a week with no row for a player is null (no opportunity recorded that week). Weeks must run 1..N with no
-// gap. Names, game ids and the usage components are left out. Output: a global, UPS2027.xfpData = { season, through, fetched, unmatched, byId }.
+// so a new week reaches the app only through a reviewed re-pin (build.mjs --write-lock).
+// Taken (Keith 2026-12-01, option A on #1562: the same scoring pieces on both sides, no yardage bonus on either): for every row with an MFL id,
+// the week's pair [expected, actual] = [xfpBase, fpBase] (2 decimals), both re-scored by wire_xfp.py from one nflverse pull. A week with no row,
+// or a row the components pass did not score, is null (that game has no evidence and leaves both sides). The Wire's own xfp (bonuses on expected
+// yards) is not taken. A file the components pass never ran on (no componentsAtUtc) refuses the copy. Weeks must run 1..N with no gap. Names,
+// game ids and the usage components are left out. Output: a global, UPS2027.xfpData = { season, through, fetched, components, unmatched,
+// unscored, byId }.
 export const XFP_OUT = "shared/xfp_season.pure.js";
 export const XFP_SEASON = 2026;
 export const XFP_DIR = path.join(REPO, "site", "wire", "data");
@@ -300,29 +304,33 @@ export function xfpSources(dir, season = XFP_SEASON) {
 }
 export function deriveXfpSeason(docs, season = XFP_SEASON) {
   if (!Array.isArray(docs) || !docs.length) return { ok: false, why: "no weekly xFP files" };
-  const byId = {}, fetched = [], unmatched = [], through = docs.length;
+  const byId = {}, fetched = [], components = [], unmatched = [], unscored = [], through = docs.length;
+  const num = (v) => typeof v === "number" && isFinite(v);
   for (let i = 0; i < docs.length; i++) {
     const w = i + 1, x = docs[i];
     if (!x || x.week !== w) return { ok: false, why: "the weeks do not run 1.." + through + " without a gap (week " + w + " is missing)" };
     let d; try { d = JSON.parse(x.text); } catch (e) { return { ok: false, why: x.name + " is not JSON" }; }
     if (Number(d.season) !== season || Number(d.week) !== w) return { ok: false, why: x.name + " is for " + d.season + " week " + d.week };
     if (!d.players || typeof d.players !== "object") return { ok: false, why: x.name + " has no players" };
-    const seen = {}; let miss = 0;
+    if (!/^\d{4}-\d{2}-\d{2}T/.test(String(d.componentsAtUtc || ""))) return { ok: false, why: x.name + " has no matched-components scores (run wire_xfp.py components)" };
+    const seen = {}; let miss = 0, bare = 0;
     for (const k of Object.keys(d.players)) {
       const r = d.players[k], id = r && r.mfl != null ? String(r.mfl) : "";
       if (!id) { miss++; continue; }
       if (!/^\d{1,6}$/.test(id)) return { ok: false, why: x.name + ": an MFL id that is not a number (" + id.slice(0, 12) + ")" };
       if (seen[id]) return { ok: false, why: x.name + ": two rows for MFL id " + id };
-      if (typeof r.xfp !== "number" || !isFinite(r.xfp)) return { ok: false, why: x.name + ": a missing xFP for MFL id " + id };
       seen[id] = true;
-      (byId[id] || (byId[id] = new Array(through).fill(null)))[i] = Math.round(r.xfp * 100) / 100;
+      const hasX = Object.prototype.hasOwnProperty.call(r, "xfpBase"), hasA = Object.prototype.hasOwnProperty.call(r, "fpBase");
+      if (!hasX && !hasA) { bare++; (byId[id] || (byId[id] = new Array(through).fill(null))); continue; }   // not in the components pull: no evidence that week
+      if (!num(r.xfpBase) || !num(r.fpBase)) return { ok: false, why: x.name + ": a missing or unreadable expected or actual score for MFL id " + id };
+      (byId[id] || (byId[id] = new Array(through).fill(null)))[i] = [Math.round(r.xfpBase * 100) / 100, Math.round(r.fpBase * 100) / 100];
     }
-    fetched.push(String(d.fetchedAtUtc || "").slice(0, 10)); unmatched.push(miss);
+    fetched.push(String(d.fetchedAtUtc || "").slice(0, 10)); components.push(String(d.componentsAtUtc).slice(0, 10)); unmatched.push(miss); unscored.push(bare);
   }
   const ids = Object.keys(byId).sort((a, b) => Number(a) - Number(b)), sorted = {};
   ids.forEach((id) => { sorted[id] = byId[id]; });
-  const out = { season, through, fetched, unmatched, byId: sorted };
-  return { ok: true, text: "/* DERIVED from site/wire/data/xfp_" + season + "_wk01..wk" + String(through).padStart(2, "0") + ".json (nflverse ffopportunity re-scored with UPS rules) by apps/mobile2027/scripts/build.mjs deriveXfpSeason. Test target only. Do not edit. */\n" +
+  const out = { season, through, fetched, components, unmatched, unscored, byId: sorted };
+  return { ok: true, text: "/* DERIVED from site/wire/data/xfp_" + season + "_wk01..wk" + String(through).padStart(2, "0") + ".json (nflverse ffopportunity: [expected, actual] from the same scoring pieces, no yardage bonus, UPS rules) by apps/mobile2027/scripts/build.mjs deriveXfpSeason. Test target only. Do not edit. */\n" +
     "(function (root) { root.UPS2027 = root.UPS2027 || {}; root.UPS2027.xfpData = " + JSON.stringify(out) + "; })(typeof self !== \"undefined\" ? self : this);\n" };
 }
 // The weekly sources read and derived together: { sources: { name: sha }, r } (r is deriveXfpSeason's answer).

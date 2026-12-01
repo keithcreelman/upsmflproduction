@@ -13,7 +13,15 @@ components are re-scored with this league's rules by the same function the
 Stats Workbench uses (pipelines/etl/scripts/build_nfl_xfp.py score_offense), so
 Wire xFP and Workbench xFP are one number.
 
-OVER/UNDER EXPECTED = the player's official MFL score minus his xFP. MFL's score
+MATCHED COMPONENTS (Keith 2026-12-01, option A on #1562): each row also carries
+xfpBase and fpBase, the EXPECTED and the ACTUAL scoring pieces the model prices
+(catches, yards, touchdowns, first downs, two-pointers, interceptions) re-scored
+with no yardage bonus on either side. The 2.0 app's Over Expectations compares
+these two, so both sides count the same things. `components` adds them to a
+week already fetched, from a fresh nflverse pull and the file's own MFL ids
+(no D1 read); the existing xfp and fetchedAtUtc are left as they were.
+
+OVER/UNDER EXPECTED (Wire) = the player's official MFL score minus his xFP. MFL's score
 also carries what the model does not price (fumbles, sacks, the 50+ yard TD
 bonus), which lands in the over/under -- the same convention as the Workbench.
 Offense only: ffopportunity has no defensive model.
@@ -44,12 +52,35 @@ def _rel(season, week):
     return "site/wire/data/xfp_%d_wk%02d.json" % (int(season), int(week))
 
 
-def fetch(season, week):
+# Every column the matched-components scores read, actual and expected. A missing column
+# would silently score 0, so its absence refuses the pull instead.
+COMPONENTS = ("pass_yards_gained", "rush_yards_gained", "rec_yards_gained", "pass_touchdown", "rush_touchdown",
+              "rec_touchdown", "pass_interception", "pass_two_point_conv", "rush_two_point_conv", "rec_two_point_conv",
+              "receptions", "pass_first_down", "rush_first_down", "rec_first_down")
+
+
+def _week_rows(season, week):
     import nflreadpy as nfl
     df = nfl.load_ff_opportunity(seasons=[int(season)], stat_type="weekly")
+    cols = set(df.columns)
+    missing = [c for b in COMPONENTS for c in (b, b + "_exp") if c not in cols]
+    if missing:
+        raise D.DataError("nflverse ffopportunity is missing columns: %s" % ", ".join(missing))
     rows = [r for r in df.to_dicts() if r.get("week") is not None and int(float(r["week"])) == int(week)]
     if not rows:
         raise D.DataError("nflverse ffopportunity has no %d week %d rows yet" % (season, week))
+    return rows
+
+
+def matched_components(r, pos):
+    """(xfpBase, fpBase): expected and actual points from the same scoring pieces, no yardage bonus."""
+    f = lambda n: float(r.get(n) or 0.0)  # noqa: E731 -- None = no attempt of that kind, scored 0 (column presence checked above)
+    return (round(score_offense(lambda n: f(n + "_exp"), pos, bonuses=False)[0], 2),
+            round(score_offense(lambda n: f(n), pos, bonuses=False)[0], 2))
+
+
+def fetch(season, week):
+    rows = _week_rows(season, week)
     xwalk = dict((str(r["gsis_id"]), str(r["mfl_player_id"])) for r in D.d1(
         "SELECT gsis_id, mfl_player_id FROM player_id_crosswalk WHERE gsis_id IS NOT NULL"))
     # Rookies are often missing from the crosswalk (Jadarian Price, Carnell Tate and
@@ -84,14 +115,41 @@ def fetch(season, week):
             "yards": f(r, "total_yards_gained"), "yardsExp": f(r, "total_yards_gained_exp"),
             "tds": f(r, "total_touchdown"), "tdsExp": f(r, "total_touchdown_exp"),
         }
+        players[str(r["player_id"])]["xfpBase"], players[str(r["player_id"])]["fpBase"] = matched_components(r, pos)
     doc = {"season": int(season), "week": int(week), "fetchedAtUtc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
            "source": "nflverse ffopportunity weekly (nflreadpy.load_ff_opportunity), expected components re-scored "
                      "with UPS rules by build_nfl_xfp.score_offense",
            "players": players}
+    doc["componentsAtUtc"] = doc["fetchedAtUtc"]
     with io.open(os.path.join(D.REPO, _rel(season, week)), "w", encoding="utf-8") as fh:
         json.dump(doc, fh, indent=1, sort_keys=True)
         fh.write("\n")
     return doc
+
+
+def components(season, week):
+    """Add xfpBase / fpBase to a week already fetched, from a fresh nflverse pull. Rows are joined
+    by nflverse's own player id (gsis); the file's MFL ids are kept, so no D1 read is needed. A row
+    the fresh pull no longer has gets no scores (the app leaves that game out); nothing else changes."""
+    path = os.path.join(D.REPO, _rel(season, week))
+    doc = load(season, week)
+    if doc is None:
+        raise D.DataError("%s does not exist; run fetch first" % _rel(season, week))
+    fresh = dict((str(r["player_id"]), r) for r in _week_rows(season, week) if r.get("player_id"))
+    added, gone = 0, []
+    for gsis, p in doc["players"].items():
+        r = fresh.get(gsis)
+        p.pop("xfpBase", None); p.pop("fpBase", None)
+        if r is None:
+            gone.append(gsis)
+            continue
+        p["xfpBase"], p["fpBase"] = matched_components(r, p["pos"])
+        added += 1
+    doc["componentsAtUtc"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    with io.open(path, "w", encoding="utf-8") as fh:
+        json.dump(doc, fh, indent=1, sort_keys=True)
+        fh.write("\n")
+    return added, gone
 
 
 def load(season, week):
@@ -156,11 +214,16 @@ def starters_vs_expected(season, week, n=5):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("cmd", choices=("fetch",))
+    ap.add_argument("cmd", choices=("fetch", "components"))
     ap.add_argument("--season", type=int, required=True)
     ap.add_argument("--week", type=int, required=True)
     a = ap.parse_args()
     try:
+        if a.cmd == "components":
+            added, gone = components(a.season, a.week)
+            print("added matched-components scores to %s: %d rows; %d rows not in today's pull%s" % (
+                _rel(a.season, a.week), added, len(gone), (" (" + ", ".join(gone[:5]) + ")") if gone else ""))
+            return 0
         doc = fetch(a.season, a.week)
     except D.DataError as exc:
         print("wire_xfp REFUSED: %s" % exc, file=sys.stderr)

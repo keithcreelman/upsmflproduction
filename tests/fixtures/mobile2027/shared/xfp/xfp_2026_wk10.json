@@ -1,176 +1,215 @@
 {
+ "componentsAtUtc": "2026-12-01T11:05:28Z",
  "fetchedAtUtc": "2026-11-19T14:13:27Z",
  "players": {
   "00-0032764": {
+   "fpBase": 18.4,
    "gsis": "00-0032764",
    "matchedBy": "crosswalk",
    "mfl": "12626",
    "name": "Derrick Henry",
    "pos": "RB",
    "team": "BAL",
-   "xfp": 18.77
+   "xfp": 18.77,
+   "xfpBase": 18.8
   },
   "00-0033288": {
+   "fpBase": 17.2,
    "gsis": "00-0033288",
    "matchedBy": "crosswalk",
    "mfl": "13299",
    "name": "George Kittle",
    "pos": "TE",
    "team": "SF",
-   "xfp": 19.98
+   "xfp": 19.98,
+   "xfpBase": 19.96
   },
   "00-0033555": {
+   "fpBase": 10.0,
    "gsis": "00-0033555",
    "matchedBy": "crosswalk",
    "mfl": "13289",
    "name": "Mack Hollins",
    "pos": "WR",
    "team": "NE",
-   "xfp": 10.18
+   "xfp": 10.18,
+   "xfpBase": 10.2
   },
   "00-0034857": {
+   "fpBase": 26.34,
    "gsis": "00-0034857",
    "matchedBy": "crosswalk",
    "mfl": "13589",
    "name": "Josh Allen",
    "pos": "QB",
    "team": "BUF",
-   "xfp": 23.1
+   "xfp": 23.1,
+   "xfpBase": 23.13
   },
   "00-0036139": {
+   "fpBase": 5.4,
    "gsis": "00-0036139",
    "matchedBy": "crosswalk",
    "mfl": "14823",
    "name": "Rico Dowdle",
    "pos": "RB",
    "team": "PIT",
-   "xfp": 5.61
+   "xfp": 5.61,
+   "xfpBase": 5.57
   },
   "00-0037238": {
+   "fpBase": 17.7,
    "gsis": "00-0037238",
    "matchedBy": "crosswalk",
    "mfl": "15751",
    "name": "Drake London",
    "pos": "WR",
    "team": "ATL",
-   "xfp": 22.48
+   "xfp": 22.48,
+   "xfpBase": 20.63
   },
   "00-0037545": {
+   "fpBase": 2.0,
    "gsis": "00-0037545",
    "matchedBy": "crosswalk",
    "mfl": "16080",
    "name": "Rashid Shaheed",
    "pos": "WR",
    "team": "SEA",
-   "xfp": 2.92
+   "xfp": 2.92,
+   "xfpBase": 3.02
   },
   "00-0037834": {
+   "fpBase": 41.26,
    "gsis": "00-0037834",
    "matchedBy": "crosswalk",
    "mfl": "15698",
    "name": "Brock Purdy",
    "pos": "QB",
    "team": "SF",
-   "xfp": 17.05
+   "xfp": 17.05,
+   "xfpBase": 17.1
   },
   "00-0038935": {
+   "fpBase": 10.1,
    "gsis": "00-0038935",
    "matchedBy": "crosswalk",
    "mfl": "16269",
    "name": "Brenton Strange",
    "pos": "TE",
    "team": "JAX",
-   "xfp": 9.0
+   "xfp": 9.0,
+   "xfpBase": 9.02
   },
   "00-0039424": {
+   "fpBase": 3.6,
    "gsis": "00-0039424",
    "matchedBy": "crosswalk",
    "mfl": "16788",
    "name": "Devaughn Vele",
    "pos": "WR",
    "team": "NO",
-   "xfp": 2.49
+   "xfp": 2.49,
+   "xfpBase": 2.52
   },
   "00-0039738": {
+   "fpBase": 21.9,
    "gsis": "00-0039738",
    "matchedBy": "crosswalk",
    "mfl": "16593",
    "name": "Blake Corum",
    "pos": "RB",
    "team": "LA",
-   "xfp": 19.24
+   "xfp": 19.24,
+   "xfpBase": 18.1
   },
   "00-0039793": {
+   "fpBase": 6.8,
    "gsis": "00-0039793",
    "matchedBy": "crosswalk",
    "mfl": "16723",
    "name": "AJ Barner",
    "pos": "TE",
    "team": "SEA",
-   "xfp": 5.86
+   "xfp": 5.86,
+   "xfpBase": 5.89
   },
   "00-0040506": {
+   "fpBase": 16.5,
    "gsis": "00-0040506",
    "matchedBy": "crosswalk",
    "mfl": "17360",
    "name": "Myles Price",
    "pos": "WR",
    "team": "MIN",
-   "xfp": 7.07
+   "xfp": 7.07,
+   "xfpBase": 7.12
   },
   "00-0040719": {
+   "fpBase": 20.7,
    "gsis": "00-0040719",
    "matchedBy": "crosswalk",
    "mfl": "17052",
    "name": "Bhayshul Tuten",
    "pos": "RB",
    "team": "JAX",
-   "xfp": 28.77
+   "xfp": 28.77,
+   "xfpBase": 27.06
   },
   "00-0040784": {
+   "fpBase": 16.3,
    "gsis": "00-0040784",
    "matchedBy": "crosswalk",
    "mfl": "17051",
    "name": "Quinshon Judkins",
    "pos": "RB",
    "team": "CLE",
-   "xfp": 12.05
+   "xfp": 12.05,
+   "xfpBase": 11.68
   },
   "00-0041037": {
+   "fpBase": 2.8,
    "gsis": "00-0041037",
    "matchedBy": "name+position+team",
    "mfl": "17500",
    "name": "Denzel Boston",
    "pos": "WR",
    "team": "CLE",
-   "xfp": 3.79
+   "xfp": 3.79,
+   "xfpBase": 3.78
   },
   "00-0041081": {
+   "fpBase": 0.0,
    "gsis": "00-0041081",
    "matchedBy": null,
    "mfl": null,
    "name": "Max Bredeson",
    "pos": "RB",
    "team": "MIN",
-   "xfp": 1.64
+   "xfp": 1.64,
+   "xfpBase": 1.58
   },
   "00-0041096": {
+   "fpBase": 0.4,
    "gsis": "00-0041096",
    "matchedBy": "name+position+team",
    "mfl": "17478",
    "name": "Kaytron Allen",
    "pos": "RB",
    "team": "MIA",
-   "xfp": 1.53
+   "xfp": 1.53,
+   "xfpBase": 1.53
   },
   "00-0041399": {
+   "fpBase": 3.4,
    "gsis": "00-0041399",
    "matchedBy": null,
    "mfl": null,
    "name": "CJ Daniels",
    "pos": "WR",
    "team": "LA",
-   "xfp": 5.07
+   "xfp": 5.07,
+   "xfpBase": 5.1
   }
  },
  "season": 2026,
