@@ -158,4 +158,25 @@ test("Codex #1567 round 3: MFL's log has Gride's pickup of the player with an un
   } finally { restore(); }
 });
 
+test("Codex #1567 round 3: the extension window uses the same history — Gride's pickup at an unreadable time → 503 ACQUISITION_UNRESOLVED before any MFL write", async () => {
+  const restore = quiet();
+  try {
+    const ext = (env) => callWorker(env, "POST", "/commish-contract-update?L=74598&YEAR=2026&MFL_USER_ID=tok-O", { body: {
+      type: "MANUAL_CONTRACT_UPDATE", submission_kind: "extension", L: "74598", YEAR: "2026", player_id: "15000", player_name: "Test",
+      franchise_id: "0003", franchise_name: "Gride", position: "WR", salary: 2000, contract_year: 2, contract_status: "Vet-Ext1",
+      contract_info: "CL 2| TCV 6K| AAV 2K, 4K| Y1-2K, Y2-4K| Ext: Gride| GTD: 4.5K", dry_run: 0,
+    } });
+    const { env, mfl } = fresh({ used: 0 });
+    mfl.st.transactions = [{ type: "FREE_AGENT", franchise: "0003", transaction: "15000,|", timestamp: "abc" }];
+    const r = await ext(env);
+    t.equal(r.status, 503, r.text.slice(0, 300)); t.equal(r.json.details.code, "ACQUISITION_UNRESOLVED");
+    t.ok(untouched(mfl), "nothing written to MFL");
+    // control: the same pickup with a readable time gets past this check (whatever the extension rules then say)
+    const c = fresh({ used: 0 });
+    c.mfl.st.transactions = [{ type: "FREE_AGENT", franchise: "0003", transaction: "15000,|", timestamp: String(Math.floor(Date.now() / 1000) - 3 * 86400) }];
+    const ok = await ext(c.env);
+    t.ok(!(ok.json && ok.json.details && ok.json.details.code === "ACQUISITION_UNRESOLVED"), "a readable pickup is not 'unresolved': " + ok.text.slice(0, 160));
+  } finally { restore(); }
+});
+
 await run("mym_guard_fail_closed");
