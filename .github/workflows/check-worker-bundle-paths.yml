@@ -1,0 +1,25 @@
+name: Worker bundle paths
+
+# #1569: every file outside worker/ that the Worker bundles (followed from
+# worker/wrangler.toml `main` through every relative import) must be covered
+# by .github/workflows/deploy-worker.yml on.push.paths, so a change to it
+# alone redeploys the Worker. A shared file does NOT need a worker/** edit.
+# Runs on every pull request: a new import anywhere in worker/, a moved file,
+# or a filter edit can each open the gap. Offline: no install, no network.
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Every bundled file outside worker/ redeploys the Worker
+        run: node scripts/check_worker_bundle_paths.mjs
