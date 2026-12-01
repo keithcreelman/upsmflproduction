@@ -140,4 +140,22 @@ test("#1567 round 2: the D1 add-history lookup runs and finds a record with no r
   } finally { restore(); }
 });
 
+test("Codex #1567 round 3: MFL's log has Gride's pickup of the player with an unreadable timestamp → /offer-mym REFUSES before any MFL write", async () => {
+  const restore = quiet();
+  try {
+    const { env, mfl } = fresh({ used: 1 });
+    mfl.st.transactions = [{ type: "FREE_AGENT", franchise: "0003", transaction: "15000,|", timestamp: "" }];
+    const r = await offerMym(env);
+    t.equal(r.status, 422, r.text.slice(0, 300));
+    t.equal(r.json.details.rule, "mym_window_unreadable");
+    t.equal(r.json.details.reason, MYM_WINDOW_UNREADABLE_DETAIL);
+    t.ok(untouched(mfl), "nothing written to MFL");
+    // control: the same pickup with a readable time inside the 14 days goes through
+    const c = fresh({ used: 1 });
+    c.mfl.st.transactions = [{ type: "FREE_AGENT", franchise: "0003", transaction: "15000,|", timestamp: String(Math.floor(Date.now() / 1000) - 3 * 86400) }];
+    const ok = await offerMym(c.env);
+    t.equal(ok.status, 200, ok.text.slice(0, 300)); t.equal(c.mfl.writes("salaries").length, 1);
+  } finally { restore(); }
+});
+
 await run("mym_guard_fail_closed");

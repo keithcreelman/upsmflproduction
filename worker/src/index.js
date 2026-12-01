@@ -61163,7 +61163,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             const txr = await mflExportJson(year, leagueId, "transactions", {}, { includeApiKey: true, useCookie: true });
             if (txr && txr.ok) _acqRead = acquisitionFor(buildAcquisitionIndex(txr.data || {}), franchiseId, playerId);
           } catch (_) { _acqRead = undefined; }
-          if (_acqRead === undefined) {
+          if (_acqRead === undefined || (_acqRead && _acqRead.kind === "unreadable")) {   // unreadable history refuses too (Codex #1567 round 3)
             return mutationResponse(
               "validation_fail",
               String(body.submission_id || body.submissionId || "").trim(),

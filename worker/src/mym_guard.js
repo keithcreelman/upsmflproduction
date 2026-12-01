@@ -96,6 +96,11 @@ export async function checkMymWindow(env, { season, leagueId, fid, playerId, now
   if (acquisition !== undefined) {
     const a = acquisition;
     const wk1 = Number(week1KickoffUnix) || 0;
+    // Codex #1567 round 3: MFL's log names this player in a row whose time can't be read (or a kind this guard doesn't know): his history
+    // is unknown, so the window can't be checked. Refuse; never read it as "no in-season pickup".
+    if (a && !["pickup", "trade", "auction"].includes(a.kind)) {
+      return { allowed: false, reason: "mym_window_unreadable", detail: MYM_WINDOW_UNREADABLE_DETAIL };
+    }
     if (!a || a.kind === "auction") return { allowed: true, reason: "no_in_season_add" };
     if (a.kind === "pickup" && a.cooldown === "blocked") {
       return {
