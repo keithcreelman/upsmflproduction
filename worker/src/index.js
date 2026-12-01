@@ -1,3 +1,8 @@
+import { futureLineupWeek } from "./lineup_week.js";
+import { scoreboardParams, readScoreboard, gameParams, readGame } from "./nfl_scoreboard.js";
+import { rulesParams, readRules } from "./scoring_rules.js";
+import { depthParams, readDepth, readDepthAll, newsParams, readNews } from "./nfl_research.js";
+import { reportedParams, readReported } from "./nfl_reported.js";
 import { handleHallRequest } from "./hall.js";
 import { taxiEligibility, taxiPermanent, taxiCutVerdict, TAXI_LEGACY_SEASON, TAXI_TRACKED_FROM_SEASON } from "./taxi_rule.js";
 import { applyRankPending } from "./rank_pending.js";
@@ -75,6 +80,7 @@ import { priceExtension, checkExtensionRequest, canonicalizePreviewRows, storedT
 import { adminAuthority, adminDenial, bearerKey } from "./admin_authority.js";
 import { loadStarterRates, fetchMflByeWeeks } from "./starter_rates.js";
 import { loadPlayerStatus } from "./player_status.js";
+import { SESSION_HEADER, createSession as upsCreateSession, revokeSession as upsRevokeSession, franchiseForMflId as upsFranchiseForMflId, appFor as upsAppFor, bindTokenRequest as upsBindTokenRequest, CROSS_ISOLATE_GRACE_SECONDS as UPS_SESSION_GRACE_SECONDS } from "./ups_session.js";
 import { seasonTeamSnaps, coversPlayer } from "./team_snaps_season.js";
 import { currentCapHit as sharedCurrentCapHit, parseCapDollars } from "./cap_math.js";
 import { buildWaiverRunPlan, buildWaiverReportPlan, buildMissReportPlan, parseWaiverMisses, parsePlayerCell, humanizeDropBasis, explainPenalty, capYearNote } from "./lib/waiver_run_post.js";
@@ -3054,6 +3060,19 @@ function saladjMatchTrade(fidA, fidB, unix, absAmount, ref, trades) {
 // -- degrading toward the old (occasionally-stale but never wrong-direction)
 // behavior rather than guessing a bump with no data behind it.
 const _LINEUP_WEEK_GRACE_SEC = 7 * 3600; // OT / late-running MNF games; better a week lingers too long than flips too early
+// MFL's last week of the season for this league (league export endWeek), for the future-week lineup check (lineup_week.js). 0 when unreadable:
+// the check then refuses, it never guesses a season length.
+async function leagueEndWeek(season, leagueId) {
+  const yr = String(season || "").replace(/\D/g, ""), lid = String(leagueId || "");
+  try {
+    const r = await fetch(`https://www48.myfantasyleague.com/${encodeURIComponent(yr)}/export?TYPE=league&L=${encodeURIComponent(lid)}&JSON=1`,
+      { headers: { "User-Agent": "upsmflproduction-worker" }, cf: { cacheTtl: 300 } });
+    if (!r.ok) return 0;
+    const j = await r.json().catch(() => null);
+    return parseInt(j && j.league && j.league.endWeek, 10) || 0;
+  } catch (_) { return 0; }
+}
+
 async function resolveCurrentLineupWeek(season, leagueId) {
   const yr = String(season || "").replace(/\D/g, "");
   const lid = String(leagueId || "");
@@ -9029,7 +9048,7 @@ export default {
       const corsHeaders = {
         "Access-Control-Allow-Origin": "*",
         "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
-        "Access-Control-Allow-Headers": "Content-Type",
+        "Access-Control-Allow-Headers": "Content-Type, " + SESSION_HEADER,   // the UPS sign-in token (ups_session.js; Keith 2026-11-29)
       };
       if (request.method === "OPTIONS") {
         return new Response("", { headers: corsHeaders });
@@ -9053,6 +9072,37 @@ export default {
       const url = new URL(request.url);
       const path = url.pathname || "/";
       const L = url.searchParams.get("L") || "";
+
+      // ---------- UPS sign-in token gate (worker/src/ups_session.js; Keith 2026-11-29 "B now"; #1549 MAT-1/2/3) ----------
+      // Runs BEFORE any season lookup, handler, MFL call or write. A request carrying X-UPS-Session is either refused here or
+      // leaves with `upsScope` = { authority:"owner", leagueId, franchiseId, mflUserId }: an owner route in TOKEN_ROUTES, the
+      // token's own league (?L=), no league or acting franchise other than the token's anywhere in the address or body, and no
+      // second credential (?MFL_USER_ID=, ?APIKEY=, an MFL_USER_ID cookie). upsScope is carried to every authority check below
+      // (tradeCaller / resolveTradeCaller, _rdhCommishFids, the commissioner-session probes, sessionByCookie): a token is NEVER
+      // the commissioner, whatever franchise the MFL id behind it holds. Sign in (/api/session/start) is handled further down.
+      const upsSessionJson = (status, obj) => new Response(JSON.stringify(obj), { status, headers: { "content-type": "application/json", "Cache-Control": "no-store", ...corsHeaders } });
+      let upsScope = null;
+      if (path === "/api/session/end" && request.method === "POST") {
+        // Sign out. 200 { ok:true, revoked:true } ONLY when D1 confirmed the row is gone; otherwise non-2xx { ok:false, revoked:false }
+        // (the app keeps the token "not confirmed"). Other isolates may still accept it for up to 60 s (their cached copy).
+        const ended = await upsRevokeSession(env, String(request.headers.get(SESSION_HEADER) || "").trim());
+        const grace = { cross_isolate_delay_seconds: UPS_SESSION_GRACE_SECONDS,
+          note: `Ended on the server. Other worker instances may still accept this token for up to ${UPS_SESSION_GRACE_SECONDS} seconds.` };
+        return ended.ok
+          ? upsSessionJson(200, { ok: true, revoked: true, existed: ended.existed, ...grace })
+          : upsSessionJson(ended.http || 503, { ok: false, revoked: false, error: ended.error,
+            note: "Sign out was NOT confirmed on the server; the token may still work. Try again." });
+      }
+      if (request.headers.has(SESSION_HEADER) && path !== "/api/session/start") {
+        const bound = await upsBindTokenRequest(env, request, url);
+        if (!bound.ok) return upsSessionJson(bound.http, { ok: false, error: bound.error, ...(bound.reason ? { reason: bound.reason } : {}) });
+        upsScope = bound.scope;
+        if (path === "/api/session" && request.method === "GET") {
+          return upsSessionJson(200, { ok: true, franchise_id: upsScope.franchiseId, league_id: upsScope.leagueId, expires_at: upsScope.expiresAt, authority: "owner" });
+        }
+      } else if (path === "/api/session" && request.method === "GET") {
+        return upsSessionJson(401, { ok: false, error: "session_invalid", reason: "no_token" });
+      }
       const pathYearMatch = String(path || "").match(/\/(\d{4})(?:\/|$)/);
       // #1237: a request that names its season (?YEAR=, a /YYYY/ path) uses it. On ACTIVE_SEASON_PATHS one that names
       // none (?season=/?year= count as naming it there) means the ACTIVE season, never a calendar year, and answers 503
@@ -9075,8 +9125,28 @@ export default {
           (pathYearMatch ? pathYearMatch[1] : defaultSeason) ||
           defaultSeason
       ).trim() || defaultSeason;
-      const browserMflUserId = String(url.searchParams.get("MFL_USER_ID") || "").trim();
+      let browserMflUserId = String(url.searchParams.get("MFL_USER_ID") || "").trim();
       const browserApiKey = String(url.searchParams.get("APIKEY") || "").trim();
+
+      // the token gate above already bound this request: the token's owner, and only that owner
+      if (upsScope) browserMflUserId = upsScope.mflUserId;
+
+      // ---------- UPS sign-in (worker/src/ups_session.js; Keith 2026-11-29 "B now", then "A") ----------
+      // the MFL home-page link lands here: sign in, then on to the league's one fixed app address with the token in the fragment
+      if (path === "/api/session/start" && request.method === "GET") {
+        const leagueId = String(L || "").replace(/\D/g, ""), app = upsAppFor(leagueId);
+        const go = (frag) => new Response(null, { status: 302, headers: { Location: app + "#" + frag, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
+        if (!app) return upsSessionJson(400, { ok: false, error: "league_not_signin_enabled" });
+        const mflId = browserMflUserId;
+        if (!mflId || mflId.length > 400) return go("ups_signin_error=mfl_user_id_required");
+        const who = await upsFranchiseForMflId((u, i) => fetch(u, i), mflId, leagueId, YEAR);
+        if (!who.ok) return go("ups_signin_error=" + encodeURIComponent(who.error));
+        let made;
+        try { made = await upsCreateSession(env, { leagueId, franchiseId: who.franchiseId, mflUserId: mflId }); }
+        catch (_) { made = { ok: false, error: "sessions_unavailable" }; }   // D1 didn't take the row: no token is handed out
+        if (!made.ok) return go("ups_signin_error=" + encodeURIComponent(made.error));
+        return go("ups_session=" + encodeURIComponent(made.token));
+      }
 
       // ---------- /admin/* front door (exact match) ----------
       // An admin route exists only if it is, exactly, in worker/src/admin_routes.js with an allowed method. Anything in the admin
@@ -9494,6 +9564,7 @@ export default {
       // that MFL could invalidate. Cached (commishProofCache): fresh 10 min,
       // stale-honored 30 min when MFL errors, so polling doesn't hammer MFL.
       const commishSessionProven = async () => {
+        if (upsScope) return { ok: false, reason: "ups_session_owner_only" };   // #1549 MAT-1
         if (commishKeyProven()) return { ok: true, reason: "ok_apikey" };
         const token = browserMflUserId;
         if (!token) return { ok: false, reason: "no_token" };
@@ -11074,7 +11145,7 @@ export default {
           // the Push button work without embedding a secret in public JS.
           const browserKey = String(url.searchParams.get("APIKEY") || "").trim();
           let keyOk = browserKey && (browserKey === String(env.COMMISH_API_KEY || "").trim() || browserKey === String(env.TEST_SYNC_API_KEY || "").trim());
-          if (!keyOk && browserMflUserId) {
+          if (!keyOk && browserMflUserId && !upsScope) {   // #1549 MAT-1: a UPS token never proves the commissioner
             try {
               const commishSet = new Set(
                 String(env.COMMISH_FRANCHISE_IDS || "0008").split(",").map((s) => s.trim().replace(/\D/g, "").padStart(4, "0")).filter(Boolean)
@@ -15940,6 +16011,7 @@ export default {
           note: "The active season couldn't be read from MFL, so nothing was written. Name it with ?YEAR= to proceed." }) };
       };
       const _rdhCommishFids = () => {
+        if (upsScope) return [];   // #1549 MAT-1: a UPS sign-in token is never the commissioner
         // Commish allowlist (Keith 2026-06-06: only 0008 + 0000, NOT 0001):
         //   0008 — Keith / Real Deal Creel (actual UPS commish team)
         //   0000 — MFL pseudo-franchise for the league owner login (no
@@ -16269,6 +16341,7 @@ export default {
         deps: { detectFranchise: _rdhDetectFranchise, commishFids: _rdhCommishFids },
         defaultLeagueId: _rdhLeagueId(), defaultSeason: YEAR, declaredFid,
         queryToken: browserMflUserId, cookieToken: "", allowCookieToken: false, ...opts,
+        sessionScope: upsScope,   // #1549 MAT-1: a UPS token is this owner only, never the commissioner (not overridable by opts)
       });
       const tradeDeny = (r) => jsonOut(r.http, callerFailureBody(r));
       const tradeForbidden = (message) => jsonOut(403, { ok: false, code: "forbidden", error: message, message });
@@ -17165,6 +17238,47 @@ export default {
       // call the one shared resolveCurrentLineupWeek() (defined near the top of
       // this file, well before this handler's TDZ-prone `const`s) so there is
       // exactly one definition of "current lineup week" in the whole app.
+      // ── GET /api/nfl-scoreboard: NFL scores, TV and odds from ESPN's public scoreboard (Keith 2026-11-28 "Yes"; 2.0 app's NFL scores) ──
+      // Public data only; ESPN's sportsbook links are dropped (nfl_scoreboard.js). Cached 30 s. No D1.
+      if (path === "/api/nfl-scoreboard" && request.method === "GET") {
+        const p = scoreboardParams(url.searchParams);
+        if (!p.ok) return jsonOut(400, { ok: false, error: p.error });
+        const cache = typeof caches !== "undefined" && caches && caches.default ? caches.default : null;
+        const out = await readScoreboard(p, { cache });
+        return jsonOut(out.ok ? 200 : 502, out);
+      }
+      // ── GET /api/nfl-reported?part=social|teams&season=: reporters' Bluesky posts and team-site headlines, players as labeled mentions (Keith 11-29 "A") ──
+      if (path === "/api/nfl-reported" && request.method === "GET") {
+        const p = reportedParams(url.searchParams);
+        if (!p.ok) return jsonOut(400, { ok: false, error: p.error });
+        const cache = typeof caches !== "undefined" && caches && caches.default ? caches.default : null;
+        const out = await readReported(p, { cache });
+        return jsonOut(out.ok ? 200 : 502, out);
+      }
+      // ── GET /api/nfl-depth?team=DEN&season= and /api/nfl-news?season=[&team=]: ESPN depth charts and ESPN's own news (Keith 2026-11-29) ──
+      if ((path === "/api/nfl-depth" || path === "/api/nfl-news") && request.method === "GET") {
+        const depth = path === "/api/nfl-depth", p = depth ? depthParams(url.searchParams) : newsParams(url.searchParams);
+        if (!p.ok) return jsonOut(400, { ok: false, error: p.error });
+        const cache = typeof caches !== "undefined" && caches && caches.default ? caches.default : null;
+        const out = depth ? await (p.team === "ALL" ? readDepthAll(p, { cache }) : readDepth(p, { cache })) : await readNews(p, { cache });
+        return jsonOut(out.ok ? 200 : 502, out);
+      }
+      // ── GET /api/scoring-rules?L=&YEAR=: the league's scoring settings, MFL's rules with MFL's descriptions (Keith 2026-11-28) ──
+      if (path === "/api/scoring-rules" && request.method === "GET") {
+        const p = rulesParams(url.searchParams, _rdhLeagueId());
+        if (!p.ok) return jsonOut(400, { ok: false, error: p.error });
+        const cache = typeof caches !== "undefined" && caches && caches.default ? caches.default : null;
+        const out = await readRules(p, { cache });
+        return jsonOut(out.ok ? 200 : 502, out);
+      }
+      // ── GET /api/nfl-game?event=ID: one NFL game's box score from ESPN's game summary (Keith 2026-11-28 "add stats to the nfl scores") ──
+      if (path === "/api/nfl-game" && request.method === "GET") {
+        const p = gameParams(url.searchParams);
+        if (!p.ok) return jsonOut(400, { ok: false, error: p.error });
+        const cache = typeof caches !== "undefined" && caches && caches.default ? caches.default : null;
+        const out = await readGame(p, { cache });
+        return jsonOut(out.ok ? 200 : 502, out);
+      }
       if (path === "/api/current-lineup-week" && request.method === "GET") {
         try {
           const leagueId = _rdhLeagueId();
@@ -17174,6 +17288,9 @@ export default {
             ok: resolved.week > 0,
             week: resolved.week || null,
             source: resolved.source,
+            // Keith 2026-11-28 ("A"): this Worker accepts a checked future-week lineup (POST /api/submit-lineup with intent "future"). A page offers
+            // future-week Submit ONLY when it sees this; an older Worker would write the current week instead.
+            future_lineups: true,
           });
         } catch (e) {
           return jsonOut(500, { ok: false, error: String(e?.message || e) });
@@ -17261,7 +17378,7 @@ export default {
           if (weekResolveError) {
             console.warn("[submit-lineup] live week unresolved, falling back to client week:", weekResolveError);
           }
-          const week = weekCurrent || weekRequested;
+          let week = weekCurrent || weekRequested;   // reassigned only by a checked future week (below)
           // Carried on EVERY response from this route, rejections included, so
           // "which week would this have written?" is answerable without a
           // successful write -- and so an override or fallback is never silent.
@@ -17275,7 +17392,9 @@ export default {
             ? body.starters.map((s) => String(s).trim()).filter(Boolean)
             : [];
           if (!fidReq) return jsonOut(400, { ok: false, error: "franchiseId required", ...weekDiag });
-          if (!starters.length) return jsonOut(400, { ok: false, error: "starters[] required", ...weekDiag });
+          // Keith 2026-11-26 (#1475/#1537): an EMPTY lineup is allowed (not against the rules; an owner may sit everyone, e.g. to make room for a
+          // pickup). The list itself must be sent; an empty one is posted to MFL as STARTERS= (MFL's own answer decides).
+          if (!Array.isArray(body.starters)) return jsonOut(400, { ok: false, error: "starters[] required", ...weekDiag });
           // Caller-franchise identity check via MFL_USER_ID cookie.
           const cookieHeader = request.headers.get("Cookie") || "";
           const cookieMatch = cookieHeader.match(/MFL_USER_ID=([^;]+)/i);
@@ -17292,6 +17411,17 @@ export default {
                 ", cannot submit lineup for " + fidReq,
               ...weekDiag,
             });
+          }
+          // Keith 2026-11-28 ("A"): a future week, only when asked for explicitly AND confirmed here (lineup_week.js). The normal path above is
+          // unchanged; this replaces `week` only after the check passes, and every answer says which week was used.
+          const futureCheck = futureLineupWeek({ intent: body.intent, requested: weekRequested, current: weekCurrent,
+            endWeek: safeStr(body.intent || "") === "future" && weekCurrent ? await leagueEndWeek(year, leagueId) : 0 });
+          if (futureCheck) {
+            weekDiag.intent = safeStr(body.intent || "");
+            if (!futureCheck.ok) return jsonOut(futureCheck.status, { ok: false, error: futureCheck.error, ...weekDiag, week_used: null });
+            week = futureCheck.week;
+            weekDiag.week_used = week;
+            weekDiag.week_source = futureCheck.source;
           }
           // MFL import?TYPE=lineup — owner cookie auth. Target league's home
           // server (www48) directly — api. subdomain 302-redirects league-
@@ -19771,19 +19901,30 @@ export default {
           return { player, lines, subtotal, found: lines.length > 0 || subtotal != null };
         };
         try {
-          const r = await fetch(upstream, {
+          // REQUIRED — MFL started 403ing `detailed?` without a Referer,
+          // which made this route return 502 with an empty `lines` array
+          // and killed GameDay's on-click scoring breakdown in production.
+          // Isolated by experiment on 2026-08-04: same URL, same worker UA
+          // → 403 with no Referer, 200 with one. The UA is NOT the gate.
+          const detailedInit = (origin) => ({
             cf: { cacheTtl: 60, cacheEverything: true },
+            redirect: "manual",
             headers: {
               "User-Agent": "upsmflproduction-worker",
               "Accept": "text/html",
-              // REQUIRED — MFL started 403ing `detailed?` without a Referer,
-              // which made this route return 502 with an empty `lines` array
-              // and killed GameDay's on-click scoring breakdown in production.
-              // Isolated by experiment on 2026-08-04: same URL, same worker UA
-              // → 403 with no Referer, 200 with one. The UA is NOT the gate.
-              "Referer": `${host}/${encodeURIComponent(yr)}/home/${encodeURIComponent(lid)}`,
+              "Referer": `${origin}/${encodeURIComponent(yr)}/home/${encodeURIComponent(lid)}`,
             },
           });
+          let r = await fetch(upstream, detailedInit(host));
+          // A league other than 74598 is asked at api.*, which answers 302 to the league's own shard (wwwNN). MFL 403s
+          // the report when the Referer names another host (verified 2026-11-28, league 25625: api.* Referer -> 403,
+          // www48 Referer -> 200), so the one hop is followed here with the Referer naming the shard. 74598 goes
+          // straight to www48 and never takes this path.
+          if (r.status >= 300 && r.status < 400) {
+            let nx = null;
+            try { nx = new URL(r.headers.get("location") || "", upstream); } catch (_) { nx = null; }
+            if (nx && nx.protocol === "https:" && /^www\d+\.myfantasyleague\.com$/i.test(nx.hostname)) r = await fetch(nx.toString(), detailedInit(nx.origin));
+          }
           const html = await r.text();
           // MFL signals "this season needs auth" with a 200 whose body is a
           // warning banner. Left unhandled it parses to an empty `lines` array
@@ -19810,13 +19951,17 @@ export default {
         }
       }
 
+      // The league for the Pts Agst engine's routes: the request's L when it is a league id, else 74598 (was always 74598).
+      const _fpaLeague = () => (/^\d{4,6}$/.test(L) ? L : "74598");
       // ── GET /api/lineup-matchups?YEAR=&W=[&last=N] — Lineup matchup info ──
       // Mobile Lineup + Players picker and desktop Game Day. The defense numbers come
       // from the Pts Agst engine (./fpa_engine.js) through ./lineup_matchups.js, so
       // they match the Pts Agst board (review #1249).
       if (path === "/api/lineup-matchups" && request.method === "GET") {
         try {
-          return await handleLineupMatchups(request, env, ctx, { jsonOut, lid: "74598" });
+          // #1475 (Keith 2026-11-26): the league the request names (the test deployment pins L=25625); 74598 when none is
+          // given, so production, which never sends another league here, reads exactly what it did before.
+          return await handleLineupMatchups(request, env, ctx, { jsonOut, lid: _fpaLeague() });
         } catch (e) {
           return jsonOut(500, { ok: false, error: String(e && e.message || e) });
         }
@@ -19833,7 +19978,7 @@ export default {
       // live weeks, current-team attribution, failures dropped, nflverse games.csv).
       if (path === "/api/fantasy-sos" && request.method === "GET") {
         try {
-          return await handleFpaRequest(request, env, ctx, { jsonOut, lid: "74598" });
+          return await handleFpaRequest(request, env, ctx, { jsonOut, lid: _fpaLeague() });
         } catch (e) {
           return jsonOut(500, { ok: false, error: String(e && e.message || e) });
         }
@@ -19850,7 +19995,7 @@ export default {
       // /api/fantasy-sos (Stats → Sched) use it too.
       if ((path === "/api/fantasy-points-against" || path === "/api/fpa-detail") && request.method === "GET") {
         try {
-          return await handleFpaRequest(request, env, ctx, { jsonOut, lid: "74598" });
+          return await handleFpaRequest(request, env, ctx, { jsonOut, lid: _fpaLeague() });
         } catch (e) {
           return jsonOut(500, { ok: false, error: String(e && e.message || e) });
         }
@@ -24160,7 +24305,8 @@ const mflToSleeper = {};
       // Empty when there's no browser identity (the payload is then proxy-free
       // and safe to share under the plain franchise key).
       const acqViewerCacheTag = browserCookieValue ? `u:${browserCookieValue}` : "";
-      const sessionByCookie = !!browserCookieValue && browserCookieValue === secretCookieValue;
+      // #1549 MAT-1: a UPS token is never the commissioner, even when the MFL id behind it is the worker's own commissioner cookie
+      const sessionByCookie = !upsScope && !!browserCookieValue && browserCookieValue === secretCookieValue;
       const commishApiKey = String(env.COMMISH_API_KEY || "").trim();
       // NOTE: false whenever COMMISH_API_KEY is unset/empty — which is exactly
       // what we want. Every commish-only route now gates on `!sessionByApiKey`
@@ -24171,7 +24317,9 @@ const mflToSleeper = {};
       // /admin/add-salary-adjustment, /admin/auction/auto-drop-expired-rookies
       // among them — served UNAUTHENTICATED. A worker with no key configured
       // must refuse admin writes, not open them.
-      const sessionByApiKey = !!commishApiKey && !!browserApiKey && browserApiKey === commishApiKey;
+      // #1549 round 3: never true for a UPS token request (the token gate already refuses ?APIKEY=; this says so where it is read),
+      // so no override that this gates (untag past the deadline, ERA retention, IR eligibility, the contract routes' commissioner path) is one.
+      const sessionByApiKey = !upsScope && !!commishApiKey && !!browserApiKey && browserApiKey === commishApiKey;
       const sessionKnown = !!browserCookieValue || (!!commishApiKey && !!browserApiKey);
       const sessionMatch = sessionByCookie || sessionByApiKey;
       const cookieHeader = mflCookieHeader(cookie);
@@ -24194,7 +24342,7 @@ const mflToSleeper = {};
       // the route chain is one big if-chain and consts are TDZ before their line.
       if (path === "/admin/config-health" && request.method === "GET") {
         let chAuthed = !!sessionByApiKey;
-        if (!chAuthed && browserMflUserId) {
+        if (!chAuthed && browserMflUserId && !upsScope) {   // #1549 MAT-1: never via a UPS token
           const det = await _rdhDetectFranchise(browserMflUserId);
           chAuthed = !!det && _rdhPadFid(det.franchise_id) === "0008";
         }
@@ -24264,7 +24412,7 @@ const mflToSleeper = {};
       // UI show staleness instead.) Auth: same commish gate as config-health.
       if (path === "/admin/health-summary" && request.method === "GET") {
         let hsAuthed = !!sessionByApiKey;
-        if (!hsAuthed && browserMflUserId) {
+        if (!hsAuthed && browserMflUserId && !upsScope) {   // #1549 MAT-1: never via a UPS token
           const det = await _rdhDetectFranchise(browserMflUserId);
           hsAuthed = !!det && _rdhPadFid(det.franchise_id) === "0008";
         }
@@ -29895,19 +30043,29 @@ const mflToSleeper = {};
           : baseImportUrl;
 
         let targetImportUrl = probeUrl;
+        // Keith 2026-11-26 ("Go fix probe"): found with a READ (TYPE=league&L=…), never with the write itself; see
+        // resolveMflImportTargetUrlForCookie. The import then goes to the league's server once, with the same query as before.
+        const probeL = safeStr(probeQs.get("L"));
         try {
-          const probeRes = await fetch(probeUrl, {
-            method: "GET",
-            redirect: "manual",
-            headers: {
-              Cookie: cookieHeader,
-              "User-Agent": "upsmflproduction-worker",
-            },
-            cf: { cacheTtl: 0, cacheEverything: false },
-          });
-          const loc = probeRes.headers.get("Location") || probeRes.headers.get("location");
-          if (probeRes.status >= 300 && probeRes.status < 400 && loc) {
-            targetImportUrl = new URL(loc, probeUrl).toString();
+          if (probeL) {
+            const readUrl = `https://api.myfantasyleague.com/${encodeURIComponent(String(season || YEAR || new Date().getUTCFullYear()))}/export?TYPE=league&L=${encodeURIComponent(probeL)}&JSON=1`;
+            const probeRes = await fetch(readUrl, {
+              method: "GET",
+              redirect: "manual",
+              headers: {
+                Cookie: cookieHeader,
+                "User-Agent": "upsmflproduction-worker",
+              },
+              cf: { cacheTtl: 0, cacheEverything: false },
+            });
+            const loc = probeRes.headers.get("Location") || probeRes.headers.get("location");
+            if (probeRes.status >= 300 && probeRes.status < 400 && loc) {
+              const host = new URL(loc, readUrl);
+              const t = new URL(baseImportUrl);
+              t.protocol = host.protocol; t.host = host.host;
+              t.search = probeQs.toString();
+              targetImportUrl = t.toString();
+            }
           }
         } catch (_) {
           // Fall back to default API shard URL.
@@ -30035,19 +30193,32 @@ const mflToSleeper = {};
         }
         const probeUrl = probeQs.toString() ? `${baseImportUrl}?${probeQs.toString()}` : baseImportUrl;
         let targetImportUrl = probeUrl;
+        // Keith 2026-11-26 ("Go fix probe"; #1475/#1537): the league's home server is found with a READ, never with the write itself.
+        // This probe used to be the full import as a GET (e.g. TYPE=ir&DEACTIVATE=…), so every owner write reached MFL twice: once at
+        // api.* (answered with a 302 today, so nothing happened) and once at the league's server. Had api.* ever processed it, the write
+        // would have been applied twice. Now: a league read on api.* (TYPE=league&L=…), whose 302 names the same server; the import goes
+        // there once, with the same query it always carried. No L, or no redirect: the api.* import URL, as before.
+        const probeL = safeStr(probeQs.get("L"));
         try {
-          const probeRes = await fetch(probeUrl, {
-            method: "GET",
-            redirect: "manual",
-            headers: {
-              Cookie: cookieHeaderOverride,
-              "User-Agent": "upsmflproduction-worker",
-            },
-            cf: { cacheTtl: 0, cacheEverything: false },
-          });
-          const loc = probeRes.headers.get("Location") || probeRes.headers.get("location");
-          if (probeRes.status >= 300 && probeRes.status < 400 && loc) {
-            targetImportUrl = new URL(loc, probeUrl).toString();
+          if (probeL) {
+            const readUrl = `https://api.myfantasyleague.com/${encodeURIComponent(String(season || YEAR || new Date().getUTCFullYear()))}/export?TYPE=league&L=${encodeURIComponent(probeL)}&JSON=1`;
+            const probeRes = await fetch(readUrl, {
+              method: "GET",
+              redirect: "manual",
+              headers: {
+                Cookie: cookieHeaderOverride,
+                "User-Agent": "upsmflproduction-worker",
+              },
+              cf: { cacheTtl: 0, cacheEverything: false },
+            });
+            const loc = probeRes.headers.get("Location") || probeRes.headers.get("location");
+            if (probeRes.status >= 300 && probeRes.status < 400 && loc) {
+              const host = new URL(loc, readUrl);
+              const t = new URL(baseImportUrl);
+              t.protocol = host.protocol; t.host = host.host;
+              t.search = probeQs.toString();
+              targetImportUrl = t.toString();
+            }
           }
         } catch (_) {}
         return targetImportUrl;
@@ -39337,6 +39508,7 @@ const mflToSleeper = {};
         },
         detectFranchise: _rdhDetectFranchise,
         commishFids: _rdhCommishFids,
+        sessionScope: upsScope,   // #1549 MAT-1: resolveTradeCaller treats a UPS token as its owner only
         // Authoritative, season-scoped franchise names (MFL league export).
         franchiseNames: async ({ leagueId, season }) => {
           const r = await mflExportJson(season, leagueId, "league", {});
@@ -39379,7 +39551,7 @@ const mflToSleeper = {};
         const resp3w = await handle3WayHttp({
           request, url, path, env, ctx, corsHeaders,
           defaultLeagueId: _rdhLeagueId(), defaultSeason: ss3w.season,
-          browserMflUserId, cookieMflUserId: (cookieMatch3w && cookieMatch3w[1]) || "",
+          browserMflUserId, cookieMflUserId: (cookieMatch3w && cookieMatch3w[1]) || "", upsScope,
           deps: threeWayDeps,
         });
         if (resp3w) return resp3w;
@@ -39397,7 +39569,7 @@ const mflToSleeper = {};
         const resp2ws = await handle2WayStagedHttp({
           request, url, path, env, ctx, corsHeaders,
           defaultLeagueId: _rdhLeagueId(), defaultSeason: ss2w.season,
-          browserMflUserId, cookieMflUserId: (cookieMatch2ws && cookieMatch2ws[1]) || "",
+          browserMflUserId, cookieMflUserId: (cookieMatch2ws && cookieMatch2ws[1]) || "", upsScope,
           deps: threeWayDeps,
         });
         if (resp2ws) return resp2ws;
@@ -55521,6 +55693,15 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           // ?drop_date=YYYY-MM-DD and ?acquisition_week=W drive the per-week math.
           const pvDropIso = url.searchParams.get("drop_date") || new Date().toISOString();
           const pvAcqWhatIf = url.searchParams.get("acquisition_week");
+          // Keith 2026-11-18 (release dependency for any real Drop in the 2027 app, #1537): the preview names the cap season a drop's
+          // penalty is charged to, from the SAME rule and inputs the drop tracker posts with (_dropPenaltyCapSeason fed by
+          // _faaAuctionStartUnix(env, season), the scan's capYear). Fail-closed like the rule: ok:false (with its reason) when the season,
+          // the drop time or the auction start can't be resolved; the app then holds the drop rather than guess a year.
+          const pvAuctionStart = await _faaAuctionStartUnix(env, pvSeason);
+          const pvCharge = _dropPenaltyCapSeason({
+            season: Number(pvSeason) || 0, dropUnix: Math.floor(Date.parse(pvDropIso) / 1000) || 0, auctionStartUnix: pvAuctionStart && pvAuctionStart.unix,
+          });
+          const pvChargeOut = { ok: !!pvCharge.ok, applies_to_season: pvCharge.ok ? pvCharge.applies_to_season : null, bucket: pvCharge.bucket || "", reason: pvCharge.reason || "" };
           // Real Week-1 boundary from MFL's schedule (2026 opens Wednesday, so
           // the "Thursday after Labor Day" derivation is a day late). null →
           // _parseContractData falls back to that derivation.
@@ -55621,7 +55802,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
               current_lineup_week: pvCurrentLineupWeek, earned_through_week: pvWeekAuthority.weeks,
               week_authority_source: pvWeekAuthority.source, acquisition_week_source: pvAcqSource,
               ...(pvAcqError ? { acquisition_week_error: pvAcqError } : {}), calculated_at: new Date().toISOString(),
-              ...penaltyFor(wf) });
+              charge: pvChargeOut, ...penaltyFor(wf) });
           }
 
           // BATCH
@@ -55639,7 +55820,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             current_lineup_week: pvCurrentLineupWeek, earned_through_week: pvWeekAuthority.weeks,
             week_authority_source: pvWeekAuthority.source, acquisition_week_source: pvAcqSource,
             ...(pvAcqError ? { acquisition_week_error: pvAcqError } : {}), calculated_at: new Date().toISOString(),
-            count: Object.keys(players).length, players });
+            charge: pvChargeOut, count: Object.keys(players).length, players });
         } catch (pvErr) {
           return jsonOut(500, { ok: false, error: safeStr(pvErr && pvErr.message ? pvErr.message : String(pvErr)) });
         }
@@ -57638,6 +57819,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
       // forwarded fine, you're just not the commish), and guessing between them
       // while locked out of the settings page is miserable.
       const provenCommish = async (season, leagueId) => {
+        if (upsScope) return { fid: "", reason: "ups_session_owner_only" };   // #1549 MAT-1
         if (commishKeyProven()) return { fid: "apikey", reason: "ok_apikey" };
         if (!browserCookieHeader) return { fid: "", reason: "no_token" };
         // Capability probe, used only when the identity probe below can't
@@ -58345,7 +58527,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
       if (path === "/admin/auction/delete-test-lots" && request.method === "POST") {
         if (!env.UPS_MFL_DB) return jsonOut(500, { ok: false, error: "UPS_MFL_DB missing" });
         let authed = !!sessionByApiKey;
-        if (!authed && browserMflUserId) {
+        if (!authed && browserMflUserId && !upsScope) {   // #1549 MAT-1: never via a UPS token
           const det = await _rdhDetectFranchise(browserMflUserId);
           authed = !!det && _rdhPadFid(det.franchise_id) === "0008";
         }
@@ -58376,7 +58558,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
       if (path === "/admin/auction/delete-test-nom-fines" && request.method === "POST") {
         if (!env.UPS_MFL_DB) return jsonOut(500, { ok: false, error: "UPS_MFL_DB missing" });
         let authed = !!sessionByApiKey;
-        if (!authed && browserMflUserId) {
+        if (!authed && browserMflUserId && !upsScope) {   // #1549 MAT-1: never via a UPS token
           const det = await _rdhDetectFranchise(browserMflUserId);
           authed = !!det && _rdhPadFid(det.franchise_id) === "0008";
         }
@@ -60965,7 +61147,8 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           )
             .trim()
             .toLowerCase();
-          // An owner's request can't grant itself the commissioner's override.
+          // An owner's request can't grant itself the commissioner's override. (A UPS token request is never contractCallerIsCommish:
+          // sessionByApiKey is false for it and resolveTradeCaller gives it isCommish:false; #1549 round 3.)
           return (raw === "1" || raw === "true" || raw === "yes") && contractCallerIsCommish ? 1 : 0;
         })();
 
@@ -61095,10 +61278,11 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             const s = String(v == null ? "" : v).trim().toLowerCase();
             return s === "1" || s === "true" || s === "yes" || s === "y";
           };
-          if (truthy(body.silence_discord) || truthy(body.silenceDiscord)) return true;
+          // a UPS token request can't silence its own announcement (#1549 round 3; the token gate refuses the flag too)
+          if (!upsScope && (truthy(body.silence_discord) || truthy(body.silenceDiscord))) return true;
           try {
             const qs = url.searchParams;
-            if (truthy(qs.get("silence_discord") || qs.get("SILENCE_DISCORD"))) return true;
+            if (!upsScope && truthy(qs.get("silence_discord") || qs.get("SILENCE_DISCORD"))) return true;
           } catch (_) {}
           // NON-PRODUCTION LEAGUE ⇒ never post to Discord. The contract Discord
           // dispatch is NOT otherwise league-gated (sendDiscordContractActivity
@@ -61574,10 +61758,10 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         // extension is never legitimate (extensions don't reprice the current
         // year), so bypass requires a distinct, deliberate confirm_stale_salary
         // acknowledgment that no client sets today.
-        const confirmStaleSalary =
+        const confirmStaleSalary = !upsScope && (   // never for a UPS token request (#1549 round 3; the token gate refuses it too)
           body.confirm_stale_salary === 1 || body.confirm_stale_salary === "1" ||
           body.confirm_stale_salary === true || body.force_stale_salary === 1 ||
-          body.force_stale_salary === "1" || body.force_stale_salary === true;
+          body.force_stale_salary === "1" || body.force_stale_salary === true);
         if (
           isExtensionSubmission &&
           dryRunFlag !== 1 &&

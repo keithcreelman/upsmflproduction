@@ -42,9 +42,13 @@ const fail = (http, code, message) => ({ ok: false, http, code, message });
  * @param a.queryToken     MFL_USER_ID query param (the token every client forwards)
  * @param a.cookieToken    MFL_USER_ID from a Cookie header (only used when a.allowCookieToken)
  * @param a.allowAdminKey  default true
+ * @param a.sessionScope   (or a.deps.sessionScope) the UPS sign-in token's scope (ups_session.js bindTokenRequest):
+ *                         { authority:'owner', leagueId, franchiseId }. When present the caller is that OWNER and nothing
+ *                         more (#1549 MAT-1): never admin, never the commissioner (even if the MFL id behind the token holds
+ *                         a commissioner's franchise), only in the token's league, only as the token's franchise.
  * @returns { ok:true, caller } | { ok:false, http, code, message }
- *   caller = { kind:'owner'|'admin', via:'session'|'apikey', sessionFid, fid, isCommish,
- *              actingAs, token, leagueId, season }
+ *   caller = { kind:'owner'|'admin', via:'session'|'apikey'|'ups_session', sessionFid, fid, isCommish,
+ *              actingAs, token, leagueId, season, ownerOnly }
  */
 export async function resolveTradeCaller(a) {
   const url = a.url, body = a.body && typeof a.body === "object" ? a.body : null;
@@ -55,6 +59,13 @@ export async function resolveTradeCaller(a) {
   const season = safeStr(url.searchParams.get("YEAR") || url.searchParams.get("season") || (body && body.season)) || safeStr(a.defaultSeason);
   if (!isValidSeason(season)) return fail(400, "bad_request", "That request named an invalid season.");
   const declared = padFid(a.declaredFid);
+  const scope = a.sessionScope || (a.deps && a.deps.sessionScope) || null;
+  if (scope) {
+    // a UPS sign-in token: owner-only, one league, one franchise -- checked before any identity lookup
+    if (safeStr(scope.authority) !== "owner") return fail(403, "forbidden", "That sign-in can't do that.");
+    if (leagueId !== safeStr(scope.leagueId)) return fail(403, "league_mismatch", "That sign-in is for another league.");
+    if (declared && declared !== padFid(scope.franchiseId)) return fail(403, "forbidden", "You can only act as your own team.");
+  }
 
   // ── explicit administrative authority ─────────────────────────────────────
   // The owner token is read FIRST because a supplied APIKEY that fails to
@@ -69,7 +80,8 @@ export async function resolveTradeCaller(a) {
   // is concerned, and the request falls through to normal owner verification
   // below.
   const apiKey = safeStr(url.searchParams.get("APIKEY"));
-  const token = safeStr(a.queryToken) || (a.allowCookieToken ? safeStr(a.cookieToken) : "");
+  const token = scope ? safeStr(a.queryToken) : (safeStr(a.queryToken) || (a.allowCookieToken ? safeStr(a.cookieToken) : ""));
+  if (apiKey && scope) return fail(400, "mixed_credentials", "That request carried two sign-ins.");
   if (apiKey && a.allowAdminKey !== false) {
     const expected = safeStr(a.env && a.env.COMMISH_API_KEY);
     if (expected && safeEqual(apiKey, expected)) {
@@ -94,16 +106,19 @@ export async function resolveTradeCaller(a) {
     return fail(503, "identity_unavailable", "Couldn't verify your MFL sign-in right now. Try again in a moment.");
   }
   const sessionFid = padFid(det.franchise_id);
-  const isCommish = (a.deps.commishFids() || []).map(padFid).includes(sessionFid);
+  if (scope && sessionFid !== padFid(scope.franchiseId)) return fail(403, "forbidden", "That sign-in no longer matches your team. Sign in again.");
+  // a token is NEVER the commissioner, whatever franchise MFL says its id holds (#1549 MAT-1)
+  const isCommish = scope ? false : (a.deps.commishFids() || []).map(padFid).includes(sessionFid);
   if (declared && declared !== sessionFid && !isCommish) return fail(403, "forbidden", "You can only act as your own team.");
   const fid = declared || sessionFid;
-  return { ok: true, caller: { kind: "owner", via: "session", sessionFid, fid, isCommish, actingAs: fid !== sessionFid, token, leagueId, season } };
+  return { ok: true, caller: { kind: "owner", via: scope ? "ups_session" : "session", sessionFid, fid, isCommish, actingAs: fid !== sessionFid, token, leagueId, season, ownerOnly: !!scope } };
 }
 
 // An explicit administrative route (outbox replay, reconcile…) accepts EITHER the admin
 // key OR a proven commissioner session — and nothing else.
 export function isAdminCaller(caller) {
-  return !!caller && (caller.kind === "admin" || (caller.kind === "owner" && caller.isCommish));
+  if (!caller || caller.ownerOnly || caller.via === "ups_session") return false;   // a UPS sign-in token is never administrative
+  return caller.kind === "admin" || (caller.kind === "owner" && caller.isCommish);
 }
 
 export const callerFailureBody = (r) => ({ ok: false, code: r.code, error: r.message, message: r.message });
