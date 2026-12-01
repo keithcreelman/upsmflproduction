@@ -3,7 +3,9 @@
 // Proven: the import scan reads code only (comments, strings, templates and regexes, including a regex inside a template's ${...},
 // never produce or hide an import); GitHub filter matching; the workflow's push paths are read or the check fails closed; on fixture
 // repositories an uncovered external file, an unresolvable import, a non-literal dynamic import and a scanner that loses sync each
-// fail; and the real repository passes with exactly the two external files wrangler bundles today.
+// fail; require() is followed and TypeScript/JSX modules are refused (#1570 review: loader.cjs and loader.ts hid site/shared/rules.js);
+// every bundle input, inside worker/ too, is checked against the ordered filter (an exclusion like !worker/src/lib.js fails); and the
+// real repository passes with exactly the two external files wrangler bundles today. This file must stay runnable by the safe suite.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -125,13 +127,62 @@ test("desync guard: if the scanner misses an import a plain line pattern sees, t
 test("the real repository: wrangler.toml main, every relative import followed, and exactly the two files outside worker/ that wrangler bundles are covered", () => {
   const r = C.check();
   t.ok(r.ok, r.problems.join("\n"));
-  // the same two files a `wrangler deploy --dry-run --metafile` build lists (PR #1569 evidence: 69 JS inputs + the Text module)
+  // the same two outside files as wrangler's own local build listing of its inputs (PR #1570 evidence: 69 JS inputs + the Text module)
   t.deepEqual(r.external, ["docs/league_context_v1.md", "site/shared/contract_windows.js"]);
   t.ok(r.bundled >= 60, "the whole worker graph is walked (" + r.bundled + " files)");
   t.ok(r.paths.includes("site/shared/contract_windows.js"), "the shared file redeploys the Worker on its own");
   const wf = fs.readFileSync(path.join(C.ROOT, ".github/workflows/check-worker-bundle-paths.yml"), "utf8");
   t.match(wf, /on:\n  pull_request:\n/); t.match(wf, /node scripts\/check_worker_bundle_paths\.mjs/);
   t.doesNotMatch(wf, /paths:/, "runs on every pull request: a new import anywhere in worker/ can open the gap");
+});
+
+test("#1570 review: index.js -> loader.cjs -> require('../../site/shared/rules.js') with only worker/** covered fails, naming rules.js", () => {
+  const files = { "worker/src/index.js": 'import "./loader.cjs";\n', "worker/src/loader.cjs": 'const r = require("../../site/shared/rules.js");\nmodule.exports = r;\n', "site/shared/rules.js": "exports.w = 1;\n" };
+  const r = C.check({ root: repo(files, ["worker/**"]) });
+  t.equal(r.ok, false, "never a successful verification"); t.deepEqual(r.external, ["site/shared/rules.js"], "the require is followed");
+  t.match(r.problems.join(" "), /site\/shared\/rules\.js is bundled into the Worker but/);
+  t.ok(C.check({ root: repo(files, ["worker/**", "site/shared/rules.js"]) }).ok, "covered: passes");
+  t.deepEqual(specs('const a = require("./a.cjs");\nconst b = obj.require("./no.js");\nconst c = typeof require;\n'), ["require:./a.cjs"], "a method named require is not one");
+  const opq = C.importsOf("const m = require(name);\nconst req = createRequire(import.meta.url);\n").opaque;
+  t.deepEqual(opq.map((o) => o.line), [1, 2]); t.match(opq.map((o) => o.why).join(" "), /require\(\) whose argument.*createRequire/);
+  t.equal(C.check({ root: repo({ "worker/src/index.js": "const m = require(name);\n" }, ["worker/**"]) }).ok, false, "a non-literal require fails closed");
+});
+
+test("#1570 review: index.js -> loader.ts -> import '../../site/shared/rules.js' with only worker/** covered fails: TypeScript and JSX are refused", () => {
+  const files = { "worker/src/index.js": 'import { w } from "./loader.ts";\n', "worker/src/loader.ts": 'import { w } from "../../site/shared/rules.js";\nexport const v: number = w;\n', "site/shared/rules.js": "export const w = 1;\n" };
+  for (const paths of [["worker/**"], ["worker/**", "site/shared/rules.js"]]) {
+    const r = C.check({ root: repo(files, paths) });
+    t.equal(r.ok, false, "refused even when rules.js happens to be covered: the .ts file's own imports were never read (" + paths.join(",") + ")");
+    t.match(r.problems.join(" "), /worker\/src\/loader\.ts: an unsupported module type \(\.ts\)/);
+  }
+  const ext = C.check({ root: repo({ "worker/src/index.js": 'import "./loader";\n', "worker/src/loader.ts": "export {};\n" }, ["worker/**"]) });
+  t.match(ext.problems.join(" "), /loader\.ts: an unsupported module type/, "an extensionless import that resolves to .ts is found and refused, not missed");
+  const jsx = C.check({ root: repo({ "worker/src/index.js": 'import "./v.jsx";\n', "worker/src/v.jsx": "export {};\n" }, ["worker/**"]) });
+  t.match(jsx.problems.join(" "), /unsupported module type \(\.jsx\)/);
+  const data = C.check({ root: repo({ "worker/src/index.js": 'import d from "./d.json";\nimport t2 from "./t.txt";\n', "worker/src/d.json": "{}", "worker/src/t.txt": "x" }, ["worker/**"]) });
+  t.ok(data.ok, "JSON and text modules load nothing: terminal, allowed " + data.problems.join(";"));
+});
+
+test("#1570 review: every discovered input is checked against the ordered filter, inside worker/ too (worker/** then !worker/src/lib.js fails)", () => {
+  const files = { "worker/src/index.js": 'import { w } from "./lib.js";\n', "worker/src/lib.js": "export const w = 1;\n" };
+  const r = C.check({ root: repo(files, ["worker/**", "!worker/src/lib.js"]) });
+  t.equal(r.ok, false); t.match(r.problems.join(" "), /worker\/src\/lib\.js is bundled into the Worker but/);
+  t.doesNotMatch(r.problems.join(" "), /worker\/src\/index\.js is bundled/, "only the excluded file is reported");
+  t.ok(C.check({ root: repo(files, ["worker/**"]) }).ok);
+  const cfg = C.check({ root: repo(files, ["worker/src/**"]) });
+  t.match(cfg.problems.join(" "), /worker\/wrangler\.toml is a Worker build input but/, "the config redeploys the Worker too");
+  const pkgFiles = Object.assign({}, files, { "worker/src/index.js": 'import lib from "some-package";\nimport "./lib.js";\n', "worker/package.json": "{}", "worker/package-lock.json": "{}" });
+  const pkg = C.check({ root: repo(pkgFiles, ["worker/src/**", "worker/wrangler.toml"]) });
+  t.match(pkg.problems.join(" "), /worker\/package\.json is a Worker build input/, "a bundled package: its manifests must redeploy the Worker");
+  t.match(pkg.problems.join(" "), /worker\/package-lock\.json is a Worker build input/);
+  t.ok(C.check({ root: repo(Object.assign({}, files, { "worker/src/index.js": 'import c from "node:crypto";\nimport "./lib.js";\n', "worker/package.json": "{}" }), ["worker/src/**", "worker/wrangler.toml"]) }).ok,
+    "a runtime module needs no package manifest");
+});
+
+test("this test file stays runnable: the safe suite's tripwire finds nothing in it (it never invokes production tooling)", async () => {
+  const R = await import("../scripts/safe_tests/run.mjs");
+  t.deepEqual(R.tripwireText(fs.readFileSync(new URL(import.meta.url), "utf8")), []);
+  t.deepEqual(R.tripwireText(fs.readFileSync(path.join(C.ROOT, "scripts/check_worker_bundle_paths.mjs"), "utf8")), [], "nor in the checker it runs");
 });
 
 await run("worker_bundle_paths");
