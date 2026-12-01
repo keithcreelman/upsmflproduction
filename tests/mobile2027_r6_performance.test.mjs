@@ -253,9 +253,15 @@ test("an ambiguous week changes only that player's eligibility bounds; other pla
 });
 
 // ---------------- xFP / Over Expectations: hard gate ----------------
-test("xFP gate: no source file reads a modeled value; xFP PPG and Over Expectations render exactly 'Not Available' on every card, whatever the state carries; exports carry no value", async () => {
+// R31 (#1283): the ONE source of a modeled value is UPS2027.xfpData, the derived copy only the TEST page loads (tests/mobile2027_r31_xfp.test.mjs
+// proves the Beta and the Preview carry and load none). Here, without that copy, nothing the state carries can reach a card.
+test("xFP gate: only lib/tabviews.js reads a modeled value, and only from the Test-only copy; without it xFP PPG and Over Expectations render exactly 'Not Available' on every card, whatever the state carries; exports carry no value", async () => {
   const files = ["app.js", ...fs.readdirSync(path.join(SRC, "lib")).map((f) => "lib/" + f)].filter((f) => f.endsWith(".js"));
-  files.forEach((f) => { const src = fs.readFileSync(path.join(SRC, f), "utf8"); const hits = (src.match(/xfp/gi) || []).length, labels = (src.match(/xFP PPG/g) || []).length; t.equal(hits, labels, f + ": every 'xfp' is the label 'xFP PPG' (no identifier, field, route or file)"); t.doesNotMatch(src, /expected_?points|overExpect[a-z]*\s*[:=]\s*(?!null\b)[^\s]|xfp_20|wire\/data/i, f + ": no model field or file"); });
+  files.forEach((f) => {
+    const src = fs.readFileSync(path.join(SRC, f), "utf8");
+    if (f === "lib/tabviews.js") { t.equal((src.match(/\.xfpData\b/g) || []).length, 1, f + ": the copy is read in one place"); t.doesNotMatch(src.replace(/\/\/[^\n]*/g, ""), /expected_?points|xfp_20|wire\/data|S\.(?:intel\.)?(?:xfp|model\.byId\[[^\]]*\]\.xfp)/i, f + ": no model field, file or state read"); return; }
+    const hits = (src.match(/xfp/gi) || []).length, labels = (src.match(/xFP PPG/g) || []).length; t.equal(hits, labels, f + ": every 'xfp' is the label 'xFP PPG' (no identifier, field, route or file)"); t.doesNotMatch(src, /expected_?points|overExpect[a-z]*\s*[:=]\s*(?!null\b)[^\s]|xfp_20|wire\/data/i, f + ": no model field or file");
+  });
   // R7 (Keith, 2026-11-23, decision 5: integrate the stored-projection read): the one projection read allowed is the stored, kickoff-frozen
   // /api/player-projections; MFL's live projectedScores export and every model (xFP) read stay off the allowlist
   // F6 (Keith 2026-11-26, "A" then "a") narrows that for the Test target only: MFL's projectedScores is allowed when config says projections: "mfl" (rulesFor),
@@ -272,7 +278,8 @@ test("xFP gate: no source file reads a modeled value; xFP PPG and Over Expectati
   const html = body(V.app(S));
   t.doesNotMatch(html, /987|876|765/, "no injected model value reaches the screen, opened Breakdowns included");
   actives(S).forEach((p) => { const c = card(html, p.id); t.match(c, /<span>xFP PPG<\/span><b><span class="na">Not Available<\/span><\/b>/, p.name); t.match(c, /<span>Over Expectations<\/span><b><span class="na">Not Available<\/span><\/b>/, p.name); });
-  t.deepEqual(TV.modelSlots(), { ppg: null, overExpectations: null, text: "Not Available" });
+  t.deepEqual(TV.modelSlots(), { state: "off", ppg: null, overExpectations: null, text: "Not Available" });
+  t.deepEqual(TV.modelSlots(S, S.model.byId[ID.purdy], null), { state: "off", ppg: null, overExpectations: null, text: "Not Available" }, "a player and state change nothing without the copy");
   const f = TV.perfFigures(S, ID.purdy); t.equal(f.model.ppg, null); t.equal(f.model.overExpectations, null); t.doesNotMatch(JSON.stringify(f), /987|876|765/, "the export the Breakdown reads carries none either");
   const help = text(TV.screenHelp(S)); t.doesNotMatch(help, /xFP PPG and Over Expectations Not Available until/);   // Keith 2026-11-29: no system wording on screen; the xFP approval note left Help (the cards still say Not Available)
 });

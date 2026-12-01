@@ -77,6 +77,9 @@ export const TEST_EDITS = {
 };
 // the Beta page loads the same live-target scripts as the Test page
 BETA_EDITS["index.html"].push(TEST_EDITS["index.html"].find((e) => e[0] === '<script src="app.js"></script>'));
+// xFP (#1283, R31): ONLY the Test page loads the season's expected-points copy; the Beta and the Preview never carry it, so their xFP PPG and Over
+// Expectations stay "Not Available" (DECISIONS.md, Release boundaries) until Keith's go. Applied after the edit above (it matches the text that edit wrote).
+TEST_EDITS["index.html"].push(['<script src="lib/rules.js"></script>\n<script src="app.js"></script>', '<script src="lib/rules.js"></script>\n<script src="shared/xfp_season.pure.js"></script>\n<script src="app.js"></script>']);
 export function applyTestEdits(name, text, map = TEST_EDITS) {
   const edits = map[name] || [];
   let out = text; const problems = [];
@@ -279,6 +282,64 @@ export function derivedBytes(d, sharedDir = SHARED_DIR) {
   const r = d.derive(fs.readFileSync(p, "utf8"));
   return r.ok ? Buffer.from(r.text, "utf8") : null;
 }
+// xFP (#1283, R31): the season's usage-based expected points, a TEST-ONLY derived copy. Source: the weekly files the UPS Center pipeline writes
+// (pipelines/etl/wire/wire_xfp.py fetch -> site/wire/data/xfp_<season>_wk<NN>.json: nflverse ffopportunity, re-scored with UPS rules by the
+// Stats Workbench's score_offense). Every weekly file is pinned in shared.lock.json (xfp.sources) together with the derived result (xfp.output),
+// so a new week reaches the app only through a reviewed re-pin (build.mjs --write-lock).
+// Taken (Keith 2026-12-01, option A on #1562: the same scoring pieces on both sides, no yardage bonus on either): for every row with an MFL id,
+// the week's pair [expected, actual] = [xfpBase, fpBase] (2 decimals), both re-scored by wire_xfp.py from one nflverse pull. A week with no row,
+// or a row the components pass did not score, is null (that game has no evidence and leaves both sides). The Wire's own xfp (bonuses on expected
+// yards) is not taken. A file the components pass never ran on (no componentsAtUtc) refuses the copy. Weeks must run 1..N with no gap. Names,
+// game ids and the usage components are left out. Output: a global, UPS2027.xfpData = { season, through, fetched, components, unmatched,
+// unscored, byId }.
+export const XFP_OUT = "shared/xfp_season.pure.js";
+export const XFP_SEASON = 2026;
+export const XFP_DIR = path.join(REPO, "site", "wire", "data");
+// Where the weekly files are read from: the repository's for the real shared folder; a test's fixture shared folder carries its own (shared/xfp/).
+export const xfpDirFor = (sharedDir = SHARED_DIR) => sharedDir === SHARED_DIR ? XFP_DIR : path.join(sharedDir, "xfp");
+export function xfpSources(dir, season = XFP_SEASON) {
+  if (!fs.existsSync(dir)) return [];
+  const re = new RegExp("^xfp_" + season + "_wk(\\d{2})\\.json$");
+  return fs.readdirSync(dir).map((n) => { const m = re.exec(n); return m ? { name: n, week: Number(m[1]), file: path.join(dir, n) } : null; }).filter(Boolean).sort((a, b) => a.week - b.week);
+}
+export function deriveXfpSeason(docs, season = XFP_SEASON) {
+  if (!Array.isArray(docs) || !docs.length) return { ok: false, why: "no weekly xFP files" };
+  const byId = {}, fetched = [], components = [], unmatched = [], unscored = [], through = docs.length;
+  const num = (v) => typeof v === "number" && isFinite(v);
+  for (let i = 0; i < docs.length; i++) {
+    const w = i + 1, x = docs[i];
+    if (!x || x.week !== w) return { ok: false, why: "the weeks do not run 1.." + through + " without a gap (week " + w + " is missing)" };
+    let d; try { d = JSON.parse(x.text); } catch (e) { return { ok: false, why: x.name + " is not JSON" }; }
+    if (Number(d.season) !== season || Number(d.week) !== w) return { ok: false, why: x.name + " is for " + d.season + " week " + d.week };
+    if (!d.players || typeof d.players !== "object") return { ok: false, why: x.name + " has no players" };
+    if (!/^\d{4}-\d{2}-\d{2}T/.test(String(d.componentsAtUtc || ""))) return { ok: false, why: x.name + " has no matched-components scores (run wire_xfp.py components)" };
+    const seen = {}; let miss = 0, bare = 0;
+    for (const k of Object.keys(d.players)) {
+      const r = d.players[k], id = r && r.mfl != null ? String(r.mfl) : "";
+      if (!id) { miss++; continue; }
+      if (!/^\d{1,6}$/.test(id)) return { ok: false, why: x.name + ": an MFL id that is not a number (" + id.slice(0, 12) + ")" };
+      if (seen[id]) return { ok: false, why: x.name + ": two rows for MFL id " + id };
+      seen[id] = true;
+      const hasX = Object.prototype.hasOwnProperty.call(r, "xfpBase"), hasA = Object.prototype.hasOwnProperty.call(r, "fpBase");
+      if (!hasX && !hasA) { bare++; (byId[id] || (byId[id] = new Array(through).fill(null))); continue; }   // not in the components pull: no evidence that week
+      if (!num(r.xfpBase) || !num(r.fpBase)) return { ok: false, why: x.name + ": a missing or unreadable expected or actual score for MFL id " + id };
+      (byId[id] || (byId[id] = new Array(through).fill(null)))[i] = [Math.round(r.xfpBase * 100) / 100, Math.round(r.fpBase * 100) / 100];
+    }
+    fetched.push(String(d.fetchedAtUtc || "").slice(0, 10)); components.push(String(d.componentsAtUtc).slice(0, 10)); unmatched.push(miss); unscored.push(bare);
+  }
+  const ids = Object.keys(byId).sort((a, b) => Number(a) - Number(b)), sorted = {};
+  ids.forEach((id) => { sorted[id] = byId[id]; });
+  const out = { season, through, fetched, components, unmatched, unscored, byId: sorted };
+  return { ok: true, text: "/* DERIVED from site/wire/data/xfp_" + season + "_wk01..wk" + String(through).padStart(2, "0") + ".json (nflverse ffopportunity: [expected, actual] from the same scoring pieces, no yardage bonus, UPS rules) by apps/mobile2027/scripts/build.mjs deriveXfpSeason. Test target only. Do not edit. */\n" +
+    "(function (root) { root.UPS2027 = root.UPS2027 || {}; root.UPS2027.xfpData = " + JSON.stringify(out) + "; })(typeof self !== \"undefined\" ? self : this);\n" };
+}
+// The weekly sources read and derived together: { sources: { name: sha }, r } (r is deriveXfpSeason's answer).
+export function xfpDerive(dir) {
+  const src = xfpSources(dir), sources = {};
+  const docs = src.map((x) => { const buf = fs.readFileSync(x.file); sources[x.name] = sha(buf); return { name: x.name, week: x.week, text: buf.toString("utf8") }; });
+  return { sources, r: deriveXfpSeason(docs) };
+}
+
 // Every file in the artifact, in the order the digest is computed.
 export const ALL_PATHS = FILES.concat(SHARED.map(sharedOut), DERIVED.map(derivedOut));
 
@@ -481,14 +542,16 @@ export function readLock(lockPath = LOCK) {
   try { return JSON.parse(fs.readFileSync(lockPath, "utf8")); } catch (e) { return null; }
 }
 export function computeLock(sharedDir = SHARED_DIR) {
-  const files = {}, derived = {};
+  const files = {}, derived = {}, xd = xfpDerive(xfpDirFor(sharedDir));
+  if (!xd.r.ok && Object.keys(xd.sources).length) throw new Error("cannot derive " + XFP_OUT + ": " + xd.r.why);   // no weekly files at all: no pin (a Test build then refuses)
   for (const n of SHARED) files[n] = sha(fs.readFileSync(path.join(sharedDir, n)));
   for (const d of DERIVED) {
     const r = d.derive(fs.readFileSync(derivedSrc(d, sharedDir), "utf8"));
     if (!r.ok) throw new Error(`cannot derive ${d.out} from ${derivedLabel(d)}: ${r.why}`);
     derived[d.name] = { source: sha(fs.readFileSync(derivedSrc(d, sharedDir))), output: sha(Buffer.from(r.text, "utf8")) };
   }
-  return { note: "SHA-256 of each shared module as reviewed, and, for each derived copy, of the classic source and of the derived result. If a classic-app change touches one, review whether the beta may take it, then run: node apps/mobile2027/scripts/build.mjs --write-lock", from: "site/shared", files, derived };
+  return { note: "SHA-256 of each shared module as reviewed, and, for each derived copy, of the classic source and of the derived result. If a classic-app change touches one, review whether the beta may take it, then run: node apps/mobile2027/scripts/build.mjs --write-lock", from: "site/shared", files, derived,
+    xfp: xd.r.ok ? { from: "site/wire/data", season: XFP_SEASON, sources: xd.sources, output: sha(Buffer.from(xd.r.text, "utf8")) } : null };
 }
 
 // `srcDir`, `git`, `sharedDir` and `lockPath` are only passed by tests, to prove the build refuses a missing file, an extra
@@ -560,6 +623,18 @@ export function build(outDir, srcDir = SRC, git = gitState, sharedDir = SHARED_D
     files.push({ path: derivedOut(d), bytes: buf.length, sha256: sha(buf), buf });
   }
   if (lock && lock.derived) for (const n of Object.keys(lock.derived)) if (!DERIVED.some((d) => d.name === n)) problems.push(`shared.lock.json pins a derived copy that is not on the DERIVED list: ${n}`);
+  // xFP (#1283): the Test target only. Every weekly source must match its pin (no file added, changed or removed since the review) and so must the result.
+  if (test) {
+    const xd = xfpDerive(opts.xfpDir || xfpDirFor(sharedDir)), pin = lock && lock.xfp;
+    if (!pin || !pin.sources) problems.push("shared.lock.json has no pin for the xFP weekly files: review them, then run build.mjs --write-lock");
+    else if (JSON.stringify(Object.keys(pin.sources).sort()) !== JSON.stringify(Object.keys(xd.sources).sort()) || Object.keys(xd.sources).some((n) => pin.sources[n] !== xd.sources[n])) problems.push("the xFP weekly files changed since they were pinned (a week added, changed or removed). Review them, then run build.mjs --write-lock.");
+    else if (!xd.r.ok) problems.push("cannot derive " + XFP_OUT + ": " + xd.r.why);
+    else {
+      const buf = Buffer.from(xd.r.text, "utf8");
+      if (pin.output !== sha(buf)) problems.push("the derived copy " + XFP_OUT + " does not match its pin (the extraction changed)");
+      else { problems.push(...scan(XFP_OUT, xd.r.text), ...scanWriteCode(XFP_OUT, xd.r.text)); files.push({ path: XFP_OUT, bytes: buf.length, sha256: sha(buf), buf }); }
+    }
+  }
   // the page's own configuration names the mode; it must be the one mode this build makes
   const cfg = files.find((x) => x.path === "config.js");
   const m = cfg ? /\bmode\s*:\s*"([a-z]+)"/.exec(cfg.buf.toString("utf8")) : null;

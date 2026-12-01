@@ -49,13 +49,23 @@ def tier(v, ts):
     return b
 
 
-def score_offense(get, pos):
-    """get(name) -> component value; pos for PPR. Mirrors compute() offense block."""
+def score_offense(get, pos, bonuses=True):
+    """get(name) -> component value; pos for PPR. Mirrors compute() offense block.
+
+    bonuses=False leaves out the yardage tier bonuses (300+ passing, 100+ rushing and
+    receiving yards). The 2.0 app compares a player's actual and expected points on the
+    same scoring pieces with no yardage bonus on either side (Keith 2026-12-01, option A
+    on #1562), because a bonus on EXPECTED yards prices a 100-yard game that was never
+    expected. The default keeps the Workbench and Wire number unchanged."""
     pos = (pos or "").upper()
     ppr = 1.5 if pos == "TE" else (0.8 if pos == "RB" else 1.0)
     pass_y = get("pass_yards_gained")
     rush_y = get("rush_yards_gained")
     rec_y = get("rec_yards_gained")
+    if not bonuses:
+        tier = lambda v, ts: 0  # noqa: E731 -- shadows the module tier() for this call only
+    else:
+        tier = globals()["tier"]
     p = 0.0
     p += pass_y * 0.04 + tier(pass_y, [(300, 1), (375, 2), (425, 3)])
     p += get("pass_touchdown") * 6 + get("pass_interception") * -2 + get("pass_two_point_conv") * 2

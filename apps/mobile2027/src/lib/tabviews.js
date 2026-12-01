@@ -21,11 +21,13 @@
     req ? require("./adjust.js") : root.UPS2027.adjust,
     req ? require("./ranks.js") : root.UPS2027.ranks,
     req ? require("./complete.js") : root.UPS2027.complete,
-    req ? require("./statranks.js") : root.UPS2027.statranks
+    req ? require("./statranks.js") : root.UPS2027.statranks,
+    // R31 (#1283): the season's expected points, a copy ONLY the Test page loads (shared/xfp_season.pure.js). The Preview and the Beta never carry it.
+    function () { var u = root && root.UPS2027; if (!u && typeof globalThis !== "undefined") u = globalThis.UPS2027; return (u && u.xfpData) || null; }
   );
   if (typeof module === "object" && module.exports) module.exports = api;
   else { root.UPS2027 = root.UPS2027 || {}; root.UPS2027.tabviews = api; }
-})(typeof self !== "undefined" ? self : this, function (F, C, R, CH, A, K, X, SR) {
+})(typeof self !== "undefined" ? self : this, function (F, C, R, CH, A, K, X, SR, XD) {
   "use strict";
 
   var esc = F.esc, money = F.money;
@@ -361,6 +363,8 @@
       return h("Through Week", "Season figures run through the last week with every NFL game final. Newer games show in the game log.") +
         h("Tot. Pts. and PPG", "Tot. Pts. is his MFL scores added up. PPG is points per game scored.") +
         h("Ranks", "QB2 is his place at his position. A range like QB2–4 means it isn’t final yet. The PPG rank needs scores in at least half his team’s games.") +
+        (xfpData() ? h("xFP PPG", "Expected points per game from his usage: what his targets, carries and throws usually score in UPS scoring, without yardage bonuses. It isn’t a forecast. QB, RB, WR and TE only.") +
+          h("Over Expectations", "His points per game from catches, yards, touchdowns, first downs, two-point plays and interceptions, minus his xFP PPG, over the same games. Yardage bonuses, sacks and fumbles count on neither side, so it can differ from his PPG minus his xFP PPG. Above zero, he scored more than his usage usually gives.") : "") +
         h("Projection", "MFL’s last projection before his game. None on a bye.") +
         h("Search and sort", "Search finds this team’s players. If no one matches, you can search the other teams. Free agents aren’t searched.") +
         (SR && SR.helpText ? h("Season stat ranks", esc(SR.helpText())) : "");
@@ -611,7 +615,7 @@
 
   // ============================== Performance ==============================
   // R6 main screen (Keith 2026-11-23, sections 5, 6, 11, 12). One card per player: identity (the name opens the profile), the scored-game count once,
-  // Tot. Pts. and PPG with their own compact positional ranks, xFP PPG and Over Expectations beneath (both "Not Available": the hard gate below),
+  // Tot. Pts. and PPG with their own compact positional ranks, xFP PPG and Over Expectations beneath (the model gate below: "Not Available" unless the page carries the xFP copy),
   // the week-labeled projection (secondary), and a quiet "Breakdown" text control. Every player of the team is listed, grouped by position (no
   // All / Starters / Bench filter). Every season figure runs through ONE week (seasonCutoff), said once at the top.
   var PF_SORTS = [["pos", "By position"], ["tot", "Tot. Pts."], ["ppg", "PPG"]];
@@ -905,9 +909,57 @@
   function scoresOf(S) { return (S.intel && S.intel.scores) || {}; }
 
   // ---- the hard gates (sections 11 and 12) ----
-  // Model figures: until Keith approves activation, both slots are the literal "Not Available" in every view, summary and export. This function reads NOTHING
-  // (no state, no player field, no file): there is no code path by which a modeled value can reach the screen. A test enforces it.
-  function modelSlots() { return { ppg: null, overExpectations: null, text: NOT_AVAILABLE }; }
+  // Model figures (R31, #1283). The ONLY source is the xfpData global (shared/xfp_season.pure.js), the derived copy of the weekly xFP files that only the TEST page loads (build.mjs
+  // TEST_EDITS; DECISIONS.md: the Preview and the Beta stay "Not Available" until Keith's go). Without it, both slots are the literal "Not Available"
+  // in every view, summary and export, exactly as before; nothing else (state, player field, route) is ever read for them.
+  // With it, for an offensive player (QB, RB, WR, TE: the only positions the model covers):
+  //   X           = the earlier of the screen's week W* and the copy's last week (said once at the top when the copy is behind W*);
+  //   the games   = his MFL scored games in Weeks 1..X that ALSO have an xFP pair (Codex #1562 MAT-1: a missing pair is missing data, never a 0;
+  //                 it can be absent because the player wasn't matched, so that game leaves BOTH sides);
+  //   the pair    = [expected, actual] from the SAME scoring pieces (catches, yards, TDs, first downs, two-pointers, interceptions), no yardage bonus
+  //                 on either side (Keith 2026-12-01, option A on #1562). Sacks, fumbles and bonuses are in neither, so Over Exp. is NOT PPG - xFP PPG;
+  //   xFP PPG     = his expected over those games / their count;
+  //   Over Exp.   = (his actual - his expected) over those games / their count.
+  // No scored game, no game with an xFP row, a score that didn't load or isn't a number: "—" (never 0, never a guess). Kickers, punters and
+  // defenders have no model: their cards carry no xFP line (Help says so once).
+  // Sums are in hundredths so the totals are exact.
+  var XFP_POS = { QB: 1, RB: 1, WR: 1, TE: 1 };
+  function fin(v) { return typeof v === "number" && isFinite(v); }
+  function xfpData() { var d = XD ? XD() : null; return d && typeof d === "object" && d.byId && typeof d.byId === "object" && typeof d.through === "number" && d.through >= 1 ? d : null; }
+  function modelSlots(S, p, ctx) {
+    var d = xfpData();
+    if (!d) return { state: "off", ppg: null, overExpectations: null, text: NOT_AVAILABLE };
+    if (!p || !XFP_POS[p.pos]) return { state: "nopos", ppg: null, overExpectations: null, text: "" };
+    var L = ctx && ctx.input ? ctx.input.latestFinal : null, X0 = L ? Math.min(L, d.through) : null;
+    var none = function (why) { return { state: "none", ppg: null, overExpectations: null, text: DASH, overText: DASH, why: why, through: X0 }; };
+    if (!L) return none("no_week");
+    if (S && S.model && Number(S.model.season) !== Number(d.season)) return none("other_season");
+    if (!ctx.input.season) return none("scores");   // every weekly read 1..W* must be in (the card's own rule)
+    var row = Object.prototype.hasOwnProperty.call(d.byId, p.id) ? d.byId[p.id] : null, act = 0, n = 0, xs = 0, k = 0;
+    for (var w = 1; w <= X0; w++) {
+      var m = ctx.input.scores[w];
+      if (!m) return none("scores");
+      if (!Object.prototype.hasOwnProperty.call(m, p.id)) continue;   // not a scored game
+      var v = m[p.id]; if (typeof v !== "number" || !isFinite(v)) return none("bad_score");
+      n += 1;
+      var pr = row && Array.isArray(row) ? row[w - 1] : null;
+      if (!Array.isArray(pr) || !fin(pr[0]) || !fin(pr[1])) continue;   // no pair: this game leaves both sides
+      xs += Math.round(pr[0] * 100); act += Math.round(pr[1] * 100); k += 1;
+    }
+    if (!n) return none("no_games");
+    if (!k) return none("no_usage");
+    var ppg = xs / 100 / k, over = (act - xs) / 100 / k;
+    return { state: "ok", ppg: ppg, overExpectations: over, text: f1(ppg), overText: signed(over), through: X0, n: k, scored: n, lag: X0 < L };
+  }
+  // The one line at the top when the copy stops before W* ("" otherwise, and always "" without the copy).
+  function xfpThroughNote(W) { var d = xfpData(); return d && W && d.through < W ? "xFP through Week " + d.through + "." : ""; }
+  // The card's second line: the two figures (Not Available without the copy, exactly as before); none for a position the model does not cover.
+  function modelLine(mx) {
+    if (mx.state === "nopos") return "";
+    if (mx.state === "ok") return '<div class="pf2">' + metric("xFP PPG", esc(mx.text), null, "pfv") + metric("Over Expectations", esc(mx.overText), null, "pfv") + "</div>";
+    var na = mx.state === "none" ? '<span class="na" aria-label="not available">' + DASH + "</span>" : '<span class="na">' + esc(mx.text) + "</span>";
+    return '<div class="pf2">' + metric("xFP PPG", na, null, "pfv") + metric("Over Expectations", na, null, "pfv") + "</div>";
+  }
   // R7 (decision 5): the secondary projection, labeled with the lineup week ("Week 11 Proj. 14.2"). Source: the stored-projection read (#1515,
   // GET /api/player-projections, loaded by D.projections(season, week, ids) in lib/data.js) kept by the page as
   //   S.intel.proj[week] = { state: "ok" | "loading" | "error" | "absent", data: { ok, season, week, provider, projections: { id: {...} | null } }, at }
@@ -972,7 +1024,7 @@
     var nbad = (ctx.bad && ctx.bad[p.id]) || f.bad, why = f.gameWhy;
     if (nbad) { total = null; ppg = null; tr = DASH; gr = DASH; why = "A score didn’t load"; }
     else if (f.noPos && f.total != null) { tr = DASH; gr = DASH; why = "Position not confirmed"; }
-    return { f: f, total: total, n: n, ppg: ppg, totRank: tr, ppgRank: gr, why: why, nbad: nbad, noPos: f.noPos, model: modelSlots(), proj: projectionSlot(S, p) };
+    return { f: f, total: total, n: n, ppg: ppg, totRank: tr, ppgRank: gr, why: why, nbad: nbad, noPos: f.noPos, model: modelSlots(S, p, ctx), proj: projectionSlot(S, p) };
   }
   function metric(label, value, rank, cls) {
     return '<div class="' + cls + '"><span>' + esc(label) + "</span><b>" + value + "</b>" + (rank == null ? "" : '<em aria-label="' + esc(label) + " rank " + esc(rank === DASH ? "not available" : rank) + '">' + esc(rank) + "</em>") + "</div>";
@@ -994,7 +1046,7 @@
     var h = '<div class="rw pfc"><button class="nmb" data-act="card" data-pid="' + esc(p.id) + '" aria-label="Open ' + nm + ' profile"><span class="l1">' + nm + " " + pcx(p.pos) + "</span></button>" +
       '<div class="pfm">' + meta.join(" · ") + (startingTag(p) + injuryChip(S, p) + lc.html ? ' <span class="fl">' + startingTag(p) + injuryChip(S, p) + lc.html + "</span>" : "") + "</div>" +
       '<div class="pf1">' + metric("Tot. Pts.", f1(g.total), g.totRank, "pfv") + metric("PPG", f1(g.ppg), g.ppgRank, "pfv") + "</div>" +
-      '<div class="pf2">' + metric("xFP PPG", '<span class="na">' + esc(g.model.text) + "</span>", null, "pfv") + metric("Over Expectations", '<span class="na">' + esc(g.model.text) + "</span>", null, "pfv") + "</div>" +
+      modelLine(g.model) +
       '<div class="pf3"><span class="pfp">' + esc(g.proj.label) + ' <b' + (g.proj.value == null ? ' class="na"' : "") + ">" + esc(g.proj.text) + "</b></span>" +
       '<button class="link pfb" data-act="pfx" data-v="' + esc(p.id) + '" aria-expanded="' + open + '" aria-label="' + (open ? "Hide" : "Show") + " breakdown for " + nm + '">Breakdown ' + (open ? "▾" : "▸") + "</button></div>" +
       (g.nbad ? '<div class="ex wn">' + plural(g.nbad, "score", "scores") + " didn’t load, so his season figures aren’t shown.</div>" : "") +
@@ -1031,9 +1083,10 @@
     // R7 (decision 2): history two or more weeks behind holds EVERY figure at its week; that is a real feed issue, said once. One week behind is the
     // expected refresh lag (Help explains it), so it gets no line.
     var lag = "";   // R11: no history notice at any gap; every figure runs through the last all-final week and Help explains how eligibility is settled
+    var xn = xfpThroughNote(W);   // R31: the xFP copy stops before W* (the weekly file is not in yet): said once, not on every card
     var warn = !!(hl && hl.warn) || !!lag || vr.state === "unverified" || vr.state === "problems" || ctx.failed;
     out += '<div class="card pfh' + (warn ? " warnc" : "") + '"><b>Through Week ' + W + "</b>" + verifyNote(vr, W) +
-      (hl ? '<div class="ex' + (hl.warn ? " wn" : "") + '">' + esc(hl.text) + "</div>" : "") + (lag ? '<div class="ex wn">' + esc(lag) + "</div>" : "") +
+      (hl ? '<div class="ex' + (hl.warn ? " wn" : "") + '">' + esc(hl.text) + "</div>" : "") + (lag ? '<div class="ex wn">' + esc(lag) + "</div>" : "") + (xn ? '<div class="ex">' + esc(xn) + "</div>" : "") +
       (ctx.failed ? '<div class="ex wn mt4">Some weeks of scores didn’t load. <button class="link" data-act="retryperf">Try again</button></div>' : ctx.loading ? '<div class="ex mt4">Loading the latest weeks…</div>' : "") + "</div>";
 
     // R8: "Search players" narrows THIS team's list by name (no network, no free agents); the sort and grouping apply to what matches.
