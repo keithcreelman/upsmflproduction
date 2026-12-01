@@ -113,7 +113,7 @@ test("package code in the bundle: worker/package.json and package-lock.json must
   t.ok(synthetic(meta(["src/index.js"]), files, ["worker/src/**", "worker/wrangler.toml"]).ok, "no package code: the manifests are not required");
 });
 
-test("filter patterns: GitHub semantics (*, **, ?, a leading ! excludes, the last match wins)", () => {
+test("filter patterns: GitHub semantics (*, **, a leading ! excludes, the last match wins)", () => {
   const P = ["worker/**", "docs/league_context_v1.md", "site/shared/contract_windows.js"];
   t.ok(C.covered("worker/src/index.js", P)); t.ok(C.covered("site/shared/contract_windows.js", P));
   t.ok(!C.covered("site/shared/cap_math.js", P)); t.ok(!C.covered("docs/league_context_v2.md", P));
@@ -121,8 +121,37 @@ test("filter patterns: GitHub semantics (*, **, ?, a leading ! excludes, the las
   t.ok(C.covered("site/a/b/x.js", ["site/**/x.js"])); t.ok(C.covered("site/x.js", ["site/**/x.js"]), "**/ can be empty");
   t.ok(!C.covered("site/shared/x.js", ["site/**", "!site/shared/**"]), "an exclusion after the match");
   t.ok(C.covered("site/shared/x.js", ["!site/shared/**", "site/**"]), "a later include wins");
-  t.ok(C.covered("docs/a.md", ["docs/?.md"])); t.ok(!C.covered("docs/ab.md", ["docs/?.md"]));
   t.ok(!C.covered("site/shared/contract_windowsXjs", ["site/shared/contract_windows.js"]), "a dot is literal");
+});
+
+test("filter patterns (#1570 round 4): ? = zero or one of the preceding character, + = one or more of it, [ ] = one letter or digit, \\ escapes", () => {
+  t.ok(C.covered("page.js", ["*.jsx?"])); t.ok(C.covered("page.jsx", ["*.jsx?"]), "the docs' own example");
+  t.ok(!C.covered("page.jsy", ["*.jsx?"]), "? is not an arbitrary character"); t.ok(!C.covered("page.jsxx", ["*.jsx?"]));
+  t.ok(C.covered("site/shared/rules.js", ["site/shared/rules?.js"]), "rules?.js matches rules.js (the s is optional)");
+  t.ok(C.covered("site/shared/rule.js", ["site/shared/rules?.js"])); t.ok(!C.covered("site/shared/rulesX.js", ["site/shared/rules?.js"]));
+  t.ok(C.covered("site/shared/rules.js", ["site/shared/rule+s.js"]), "rule+s.js matches rules.js (one or more e)");
+  t.ok(C.covered("site/shared/ruleees.js", ["site/shared/rule+s.js"])); t.ok(!C.covered("site/shared/ruls.js", ["site/shared/rule+s.js"]));
+  t.ok(!C.covered("site/shared/rule+s.js", ["site/shared/rule+s.js"]), "+ is not literal");
+  t.ok(C.covered("Cat", ["[CB]at"])); t.ok(C.covered("200", ["[1-2]00"])); t.ok(!C.covered("300", ["[1-2]00"]));
+  t.ok(C.covered("a?b+.js", ["a\\?b\\+.js"]), "an escaped ? and + are literal"); t.ok(!C.covered("ab.js", ["a\\?b\\+.js"]));
+});
+
+test("filter patterns (#1570 round 4): syntax the check cannot verify fails the check, never a guess", () => {
+  for (const pat of ["docs/?.md", "?x", "site/*?.js", "site/**+", "a??.js", "a+?.js", "[^a].js", "[.]js", "[z-a].js", "[a-Z].js", "[ab", "a].js", "a{b,c}.js", "a(b).js", "a\\"]) {
+    let msg = ""; try { C.filterRegExp(pat); } catch (e) { msg = e.message; }
+    t.match(msg, /cannot verify/, pat + " is refused");
+  }
+  const r = checkCase("shared", ["worker/**", "docs/ctx.md", "site/shared/**", "!site/shared/*?.js"]);
+  t.equal(r.ok, false); t.match(problems(r), /"site\/shared\/\*\?\.js" uses/, "an unverifiable pattern fails the whole check");
+});
+
+test("recorded build (#1570 round 4): the review's two exclusions, !site/shared/rules?.js and !site/shared/rule+s.js, exclude the bundled rules.js and fail", () => {
+  t.ok(checkCase("cjs", ["worker/**", "site/shared/**"]).ok, "the control: site/shared/** covers it");
+  for (const ex of ["!site/shared/rules?.js", "!site/shared/rule+s.js"]) {
+    const r = checkCase("cjs", ["worker/**", "site/shared/**", ex]);
+    t.equal(r.ok, false, ex + " fails"); t.match(problems(r), /site\/shared\/rules\.js is bundled into the Worker but/, ex + " names rules.js");
+    t.equal(r.problems.length, 1, ex + ": only rules.js");
+  }
 });
 
 test("workflow: on.push.paths read from a block or an inline list; anything it can't model fails closed", () => {

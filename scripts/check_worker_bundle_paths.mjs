@@ -14,13 +14,18 @@
 // version scanned the source by hand; review found it could pick the wrong sibling file or lose its place in valid code, so it was
 // replaced, not patched.
 //
-// WHAT is checked, each against the workflow's push `paths` (GitHub filter semantics: `*` = no slash, `**` = any, `?` = one char,
-// a leading `!` excludes, the last matching pattern wins):
+// WHAT is checked, each against the workflow's push `paths`, with GitHub's filter-pattern semantics (#1570 review, round 4; docs:
+// workflow-syntax "Filter pattern cheat sheet"): `*` = any characters but `/`, `**` = any characters, `?` = zero or one of the
+// preceding character, `+` = one or more of the preceding character, `[..]` = one letter or digit from the list or an a-z / A-Z /
+// 0-9 range, `\` escapes the next character, a leading `!` excludes, and the last matching pattern wins. A pattern this check
+// cannot verify FAILS the check instead of being guessed at: `?` or `+` after a wildcard, a slash, another operator or nothing; a
+// `[..]` with anything but letters, digits and ascending ranges; an unclosed `[`; a stray `]`; `{ } ( )`; a trailing `\`.
+// Checked:
 //   - every bundled input file, inside worker/ too;
 //   - every additional module wrangler emits (a [[rules]] Text/Data module, named "<sha1 of its content>-<file name>"), mapped back
 //     to the one repository file with that name and content;
 //   - worker/wrangler.toml, and worker/package.json + package-lock.json when any package (node_modules) code is bundled.
-// FAILS CLOSED: no metafile, an unreadable one, an input outside the repository or in a virtual namespace, an additional module
+// FAILS CLOSED: no metafile, an unreadable one, a filter pattern it cannot verify (above), an input outside the repository or in a virtual namespace, an additional module
 // that maps to no file or to more than one, an external import that is not a runtime module, an unreadable workflow, or a
 // `paths-ignore` it does not model. A shared-file change never needs a worker/** edit.
 //
@@ -98,18 +103,28 @@ export function pushPaths(yml) {
   if (!items.length) problems.push("`on.push.paths` is empty or not a list");
   return { paths: items, problems };
 }
-// GitHub's filter-pattern matching for one path (the last matching pattern decides; a leading ! excludes)
+// GitHub's filter-pattern syntax for one pattern (without its leading !) as a RegExp. Throws on syntax this check cannot verify.
+const reEsc = (ch) => ch.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 export function filterRegExp(pat) {
-  let re = "";
+  const bad = (why) => { throw new Error('the filter pattern "' + pat + '" uses ' + why + ", which this check cannot verify: rewrite it with *, **, letters/digits [ ] or plain characters"); };
+  let re = "", atom = false;   // atom: the last token is one character or one [ ] class, so ? or + may follow it
   for (let k = 0; k < pat.length; k++) {
     const c = pat[k];
-    if (c === "*") { if (pat[k + 1] === "*") { k++; if (pat[k + 1] === "/") { k++; re += "(?:.*/)?"; } else re += ".*"; } else re += "[^/]*"; }
-    else if (c === "?") re += "[^/]";
-    else if (c === "[") { const e = pat.indexOf("]", k); if (e < 0) re += "\\["; else { re += pat.slice(k, e + 1); k = e; } }
-    else re += c.replace(/[.+^${}()|\\]/g, "\\$&");
+    if (c === "\\") { if (k + 1 >= pat.length) bad("a trailing \\"); const n = pat[++k]; re += reEsc(n); atom = n !== "/"; }
+    else if (c === "*") { if (pat[k + 1] === "*") { k++; if (pat[k + 1] === "/") { k++; re += "(?:.*/)?"; } else re += ".*"; } else re += "[^/]*"; atom = false; }
+    else if (c === "?" || c === "+") { if (!atom) bad('"' + c + '" with no single preceding character (after a wildcard, a slash, another ? or +, or at the start)'); re += c; atom = false; }
+    else if (c === "[") {
+      const e = pat.indexOf("]", k); if (e < 0) bad("an unclosed [");
+      const body = pat.slice(k + 1, e), ranges = body.match(/[A-Za-z0-9]-[A-Za-z0-9]/g) || [];
+      if (!/^(?:[a-z]-[a-z]|[A-Z]-[A-Z]|[0-9]-[0-9]|[A-Za-z0-9])+$/.test(body) || ranges.some((r) => r[0] > r[2])) bad("a [ ] class with something other than letters, digits and ascending a-z, A-Z or 0-9 ranges");
+      re += "[" + body + "]"; k = e; atom = true;
+    }
+    else if (c === "]" || c === "{" || c === "}" || c === "(" || c === ")") bad('"' + c + '"');
+    else { re += reEsc(c); atom = c !== "/"; }
   }
   return new RegExp("^" + re + "$");
 }
+// covered(): GitHub's decision for one path: the last matching pattern decides, a leading ! excludes. Throws like filterRegExp.
 export function covered(file, patterns) {
   let hit = false;
   for (const raw of patterns) { const neg = raw.startsWith("!"), pat = neg ? raw.slice(1) : raw; if (filterRegExp(pat).test(file)) hit = !neg; }
@@ -126,8 +141,12 @@ export function check({ root = ROOT, workerDir = "worker", workflow = ".github/w
   const wdir = path.join(root, workerDir), config = [workerDir + "/wrangler.toml"];
   if (b.packages) for (const m of ["package.json", "package-lock.json"]) if (fs.existsSync(path.join(wdir, m))) config.push(workerDir + "/" + m);
   const pp = pushPaths(fs.readFileSync(path.join(root, workflow), "utf8")); problems.push(...pp.problems);
+  // every pattern must be one this check can evaluate exactly; one it can't fails the check rather than being guessed at
+  const unverifiable = [];
+  for (const raw of pp.paths || []) { try { filterRegExp(raw.startsWith("!") ? raw.slice(1) : raw); } catch (e) { unverifiable.push(e.message); } }
+  problems.push(...unverifiable);
   // EVERY input, inside worker/ too, against the ordered filter (an exclusion like !worker/src/lib.js is a gap; #1570 review)
-  if (pp.paths) for (const f of b.inputs.concat(config)) if (!covered(f, pp.paths)) problems.push(f + (b.inputs.includes(f) ? " is bundled into the Worker" : " is a Worker build input") + " but " + workflow + " on.push.paths does not cover it: a change to it would not redeploy the Worker");
+  if (pp.paths && !unverifiable.length) for (const f of b.inputs.concat(config)) if (!covered(f, pp.paths)) problems.push(f + (b.inputs.includes(f) ? " is bundled into the Worker" : " is a Worker build input") + " but " + workflow + " on.push.paths does not cover it: a change to it would not redeploy the Worker");
   return { ok: problems.length === 0, problems, inputs: b.inputs, external: b.inputs.filter((f) => !f.startsWith(workerDir + "/")), packages: b.packages, paths: pp.paths };
 }
 
