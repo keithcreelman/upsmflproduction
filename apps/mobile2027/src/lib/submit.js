@@ -274,6 +274,10 @@
   }
   // One contract write, confirmed only from MFL's read-back. statusOk says which contractStatus counts as "what was sent": the payload's own for
   // an extension; for an MYM the worker chooses Vet-MYM or Rookie-MYM itself (the payload says "Veteran"), so any -MYM status counts there.
+  // #1572 review 2: ONLY these exact statuses mean "held for the commissioner". The worker returns none of them today (owner writes post to MFL
+  // at once); the final server permissions decide the real name, and this list is updated with them. Anything else that isn't an import_ status
+  // is a refusal (e.g. offer_not_pending, approval_denied), never shown as pending.
+  var PENDING = { pending_commish_approval: true, pending_approval: true };
   function contractWrite(cfg, fid, route, payload, statusOk) {
     if (cfg && cfg.contractWrites === false) return Promise.resolve({ state: "refused", reason: "Use Front Office for now" });   // R33: the Beta sends no contract write
     if (!token()) return Promise.resolve({ state: "refused", reason: "Not signed in" });
@@ -284,7 +288,7 @@
       var why = plain(d.reason || d.message || b.reason || b.error || b.message || st);
       // #1572: a submission held for the commissioner is PENDING, never "done" and never "refused" (the worker has no such state today; if the
       // final permissions add one, the owner sees it waiting, and nothing is read back as confirmed)
-      if (r.ok && /pending|queued|await|approval/i.test(st)) return { state: "pending", text: "Sent for the commissioner’s approval. It isn’t on MFL yet.", key: key, status: st };
+      if (r.ok && PENDING[st] === true) return { state: "pending", text: "Sent for the commissioner’s approval. It isn’t on MFL yet.", key: key, status: st };
       if (!r.ok || !/^(import_ok|import_no_change|verify_unavailable)/.test(st)) return { state: "refused", reason: why, key: key, status: st };
       return contractOnMfl(cfg, fid, payload.player_id).then(function (c) {
         if (!c) return { state: "unconfirmed", text: "MFL doesn’t show him on your team.", key: key, status: st };

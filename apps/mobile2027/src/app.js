@@ -1108,7 +1108,7 @@
     var LD = X.opt === "L" ? (S.cxUi.loadedCap(S, p).ok && !typedBad ? S.cxUi.loaded(S, p, X.y2) : null) : null;
     var opt = X.opt === "L" ? (LD && !LD.err ? LD.option : null) : S.cxUi.extOptions(p)[X.opt], payload = opt ? S.cxUi.extPayload(S, cfg, p, opt) : null;
     if (!payload || S.cxUi.sentHold(S, p)) return;   // #1572: one send per player until MFL shows his contract changed
-    X.busy = true; render(true);
+    X.busy = true; S.cxUi.markSent(S, p, "sending"); render(true);
     // Keith 2026-11-29: "make sure you check the loaded contract counts before allowing a loaded extension". The worker enforces the 5-loaded cap
     // only for restructures, so before a loaded extension is sent the team's contracts are read from MFL again and counted; at the cap, or when
     // the count can't be read or trusted, nothing is sent.
@@ -1118,7 +1118,7 @@
       return U.submit.extend(cfg, p.franchiseId, payload);
     }).then(function (r) {
       S.cx.ext = null;
-      if (r.state !== "refused") S.cxUi.markSent(S, p, r.state);   // sent (whatever MFL shows): no second send until his contract has changed
+      if (r.state !== "refused") S.cxUi.markSent(S, p, r.state); else S.cxUi.clearSent(S, p);   // sent (whatever MFL shows): no second send until his contract has changed; a refusal releases it
       S.submit = { state: r.state, okTitle: "Extended", noTitle: "Not extended", title: r.state === "different" ? "Check MFL" : r.state === "unconfirmed" ? "Sent, not confirmed" : "", text: r.state === "refused" ? "His contract is unchanged." : r.text, reason: r.reason || "", key: r.key, fid: p.franchiseId };
       if (r.state === "confirmed") { S.profile = null; S.penalty = { state: "idle" }; loadCore(); }
       S.sheet = "result"; render();
@@ -1128,10 +1128,10 @@
   function cxMym(X, p) {
     var payload = (X.opt === 2 || X.opt === 3) ? S.cxUi.mymPayload(S, cfg, p, X.opt) : null;
     if (!payload || S.cxUi.sentHold(S, p)) return;
-    X.busy = true; render(true);
+    X.busy = true; S.cxUi.markSent(S, p, "sending"); render(true);
     U.submit.mym(cfg, p.franchiseId, payload).then(function (r) {
       S.cx.ext = null;
-      if (r.state !== "refused") S.cxUi.markSent(S, p, r.state);
+      if (r.state !== "refused") S.cxUi.markSent(S, p, r.state); else S.cxUi.clearSent(S, p);
       S.submit = { state: r.state, okTitle: "MYM done", noTitle: "No MYM", title: r.state === "different" ? "Check MFL" : r.state === "unconfirmed" ? "Sent, not confirmed" : "", text: r.state === "refused" ? "His contract is unchanged." : r.text, reason: r.reason || "", key: r.key, fid: p.franchiseId };
       if (r.state === "confirmed") { S.profile = null; S.penalty = { state: "idle" }; loadCore(); }
       S.sheet = "result"; render();

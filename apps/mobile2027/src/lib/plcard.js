@@ -82,6 +82,9 @@
   // (1 = allows the most), through the latest completed week. It is the CURRENT rank, never a forecast for a later week, and the tab says so.
   // -> { n, of, group } | { none: why }
   var GROUP = { QB: "QB", RB: "RB", WR: "WR", TE: "TE", PK: "PK", K: "PK", PN: "PN", P: "PN", DE: "DL", DT: "DL", DL: "DL", LB: "LB", CB: "DB", S: "DB", DB: "DB" };
+  // For DL, LB and DB the worker's table ranks the opponent's OFFENSE those players faced (lineup_matchups.js: "For DL/LB/DB the team is the
+  // OFFENSE those players faced"), so the row is headed "<club> offense" for them (#1572 review 2)
+  var IDP = { DL: 1, LB: 1, DB: 1 };
   var GWORD = { QB: "QBs", RB: "RBs", WR: "WRs", TE: "TEs", PK: "kickers", PN: "punters", DL: "DLs", LB: "LBs", DB: "DBs" };
   function defRank(mu, opp, pos, muState) {
     var g = GROUP[str(pos).toUpperCase()] || "";
@@ -128,7 +131,7 @@
       else {
         var r = defRank(mu, t.opp, p.pos, muState), bt = basisText(mu);
         out += '<div class="kv"><b>Opponent</b><span>' + oppLabel(t) + "</span><b>" + (t.state === "final" || t.state === "live" ? "Game" : "Kickoff") + "</b><span>" + esc(resultText(t)) + "</span>" +
-          "<b>" + esc(t.opp) + " defense</b><span>" + (r.none ? '<span class="mu">' + esc(r.none) + "</span>" + (r.err ? ' <button class="link" data-act="plschedretry">Try again</button>' : "") : esc(rankWords(r)) + '<small class="mu">Per game, UPS scoring' + (bt ? ", " + esc(bt) : "") + "</small>") + "</span></div>";
+          "<b>" + esc(t.opp) + (IDP[GROUP[str(p.pos).toUpperCase()] || ""] ? " offense" : " defense") + "</b><span>" + (r.none ? '<span class="mu">' + esc(r.none) + "</span>" + (r.err ? ' <button class="link" data-act="plschedretry">Try again</button>' : "") : esc(rankWords(r)) + '<small class="mu">Per game, UPS scoring' + (bt ? ", " + esc(bt) : "") + "</small>") + "</span></div>";
       }
     }
     // the season
@@ -143,11 +146,14 @@
       var rkHtml = !rk || rk.wait || rk.err ? "" : rk.none ? '<small class="mu plrk">' + esc(x.opp) + " rank not available</small>" : '<small class="mu plrk">' + esc(x.opp) + " now: " + esc(ordinal(rk.n)) + "-most UPS pts allowed to " + esc(GWORD[rk.group]) + "</small>";
       rows += "<tr" + (now ? ' class="lgme" aria-current="true"' : "") + '><td class="rk">' + w + '</td><td class="t">' + opp + '</td><td class="t">' + when + rkHtml + "</td></tr>";
     }
+    // #1572 review 2: with no game this week (his bye), the this-week block can't say the ranks' read is loading or failed; say it here
+    var noneThisWeek = !cur || weekGame(cal, club, cur).kind !== "game";
+    if (anyLater && noneThisWeek && muState !== "ok") out += '<div class="ex">' + (muState === "loading" ? "Loading opponent ranks…" : "Opponent ranks didn’t load. <button class=\"link\" data-act=\"plschedretry\">Try again</button>") + "</div>";
     out += '<div class="sec2">' + esc(club) + " season</div>" +
       (rows ? '<div class="lgtw"><table class="lgt plsch"><thead><tr><th scope="col" class="t">Wk</th><th scope="col" class="t">Opp</th><th scope="col" class="t">Kickoff or result</th></tr></thead><tbody>' + rows + "</tbody></table></div>" : '<div class="ex">No games listed.</div>');
     var bt0 = basisText(mu);
     out += '<div class="ex mt6">' + esc(club) + "’s games, his current NFL team. Times are Eastern. Source: MFL’s NFL schedule" + (rec.at ? ", read " + esc(F.etStamp(new Date(rec.at).toISOString()) || "") : "") + "." +
-      (anyLater || (cur && weekGame(cal, club, cur).kind === "game") ? " Opponent ranks are today’s: UPS points allowed per game" + (bt0 ? " in " + esc(bt0) : "") + ", 1st allows the most. They aren’t a forecast for later weeks." : "") + "</div>";
+      ((anyLater || (cur && weekGame(cal, club, cur).kind === "game")) && muState === "ok" ? " Opponent ranks are today’s: UPS points allowed per game" + (bt0 ? " in " + esc(bt0) : "") + ", 1st allows the most. They aren’t a forecast for later weeks." : "") + "</div>";
     return out;
   }
 

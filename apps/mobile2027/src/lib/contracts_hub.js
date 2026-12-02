@@ -157,21 +157,25 @@
   }
   // #1572 duplicate protection: the worker has no idempotency for contract writes, so the page sends at most ONE extension or MYM per player
   // until MFL shows his contract changed (any answer but a refusal holds it; a reload keeps it for this browser tab's session).
-  function sentKey(p) { return "ups2027_cxsent_" + s(p && p.id); }
+  function sentKey(p, S) { return "ups2027_cxsent_" + s(S && S.model && S.model.leagueId || (root.UPS2027_CONFIG && root.UPS2027_CONFIG.leagueId)) + "_" + s(p && p.id); }   // per league (#1572 review 2)
+  // #1572 review 2: the hold starts BEFORE the request goes out ("sending"), so a sheet reopened mid-send can't send a second write; a refusal
+  // releases it (clearSent), any other answer keeps it with its outcome
+  function clearSent(S, p) { if (S.cxSent) delete S.cxSent[p.id]; try { root.sessionStorage && root.sessionStorage.removeItem(sentKey(p, S)); } catch (e) { /* ignore */ } }
   function markSent(S, p, state) {
     var x = { at: Date.now(), info: s(p.special), years: p.years, state: state };
     S.cxSent = S.cxSent || {}; S.cxSent[p.id] = x;
-    try { root.sessionStorage && root.sessionStorage.setItem(sentKey(p), JSON.stringify(x)); } catch (e) { /* ignore */ }
+    try { root.sessionStorage && root.sessionStorage.setItem(sentKey(p, S), JSON.stringify(x)); } catch (e) { /* ignore */ }
   }
   function sentOf(S, p) {
     var x = S.cxSent && S.cxSent[p.id];
-    if (!x) { try { var raw = root.sessionStorage && root.sessionStorage.getItem(sentKey(p)); x = raw ? JSON.parse(raw) : null; } catch (e) { x = null; } }
+    if (!x) { try { var raw = root.sessionStorage && root.sessionStorage.getItem(sentKey(p, S)); x = raw ? JSON.parse(raw) : null; } catch (e) { x = null; } }
     return x && x.info === s(p.special) && x.years === p.years ? x : null;   // his contract changed since: the hold is over
   }
   function sentHold(S, p) { return !!sentOf(S, p); }
   function sentLine(S, p) {
     var x = sentOf(S, p); if (!x) return "";
     var t = ""; try { var m = {}; new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }).formatToParts(new Date(x.at)).forEach(function (q) { m[q.type] = q.value; }); t = m.hour + ":" + m.minute + " " + (m.dayPeriod || "") + " ET"; } catch (e) { t = ""; }
+    if (x.state === "sending") return "Sending…";
     return (x.state === "pending" ? "Sent for approval" : "Sent") + (t ? " at " + t : "") + ". Check MFL before sending again.";
   }
   function daysText(n) { return n == null ? "" : n < 0 ? "passed" : n === 0 ? "today" : n + "d left"; }
@@ -410,5 +414,5 @@
     if (!pid || !rows.some(function (r) { return String(r.id) === String(pid); })) return { ok: false, why: "He isn’t on your roster on MFL right now." };
     return resultingLoaded(M, rows, pid);
   }
-  return { mymPayload: mymPayload, parseK: parseK, loadedOut: loadedOut, capFromRows: capFromRows, loaded: loaded, loadedCap: loadedCap, extOptions: extOptions, extSheet: extSheet, extPayload: extPayload, fresh: fresh, teamActions: teamActions, openFor: openFor, profileActions: profileActions, inputs: inputs, ladderFrom: ladderFrom, eligible: eligible, deadlineFor: deadlineFor, install: install, rowOf: rowOf, fmtDate: fmtDate, fmtWhen: fmtWhen, markSent: markSent, sentHold: sentHold, sentLine: sentLine };
+  return { mymPayload: mymPayload, parseK: parseK, loadedOut: loadedOut, capFromRows: capFromRows, loaded: loaded, loadedCap: loadedCap, extOptions: extOptions, extSheet: extSheet, extPayload: extPayload, fresh: fresh, teamActions: teamActions, openFor: openFor, profileActions: profileActions, inputs: inputs, ladderFrom: ladderFrom, eligible: eligible, deadlineFor: deadlineFor, install: install, rowOf: rowOf, fmtDate: fmtDate, fmtWhen: fmtWhen, markSent: markSent, clearSent: clearSent, sentHold: sentHold, sentLine: sentLine };
 });

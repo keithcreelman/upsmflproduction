@@ -347,6 +347,8 @@
     });
     out += "</tbody></table></div>";
     if (!drew) out += '<div class="ex">No games yet.</div>';
+    // #1572: the Opp column's metric and direction on the screen (it differs from the Schedule tab's, where 1st allows the most)
+    if (fan && S && S.intel && S.intel.opp && S.intel.opp.state === "ok" && OC && OC.group(p.pos)) out += '<div class="ex">Opp vs ' + esc(OC.label ? OC.label(OC.group(p.pos)) : OC.group(p.pos)) + ": the opponent’s rank in UPS points allowed per game to his position before that game; 1st allowed the fewest.</div>";
     return out;
   }
 

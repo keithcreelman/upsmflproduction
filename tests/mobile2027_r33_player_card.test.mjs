@@ -46,7 +46,7 @@ test("Schedule: this week's matchup with the opponent's rank for his position (U
   t.doesNotMatch(h, /30th|MFL rank; 1st is the toughest/, "MFL's schedule-row rank is no longer used");
   t.match(strip(PC.scheduleTab(S(), { nflTeam: "WAS", pos: "RB" }, { now: NOW })), /TEN defense 22nd-most UPS points allowed per game to RBs/, "his own position group");
   t.match(strip(PC.scheduleTab(S(), { nflTeam: "WAS", pos: "PK" }, { now: NOW })), /TEN defense 5th-most UPS points allowed per game to kickers/, "a kicker has a group too");
-  t.match(strip(PC.scheduleTab(S(), { nflTeam: "WAS", pos: "DE" }, { now: NOW })), /TEN defense 9th-most UPS points allowed per game to DLs/, "DE ranks with DL");
+  t.match(strip(PC.scheduleTab(S(), { nflTeam: "WAS", pos: "DE" }, { now: NOW })), /TEN offense 9th-most UPS points allowed per game to DLs/, "DE ranks with DL, against the offense");
   t.match(strip(PC.scheduleTab(S(), { nflTeam: "WAS", pos: "TE" }, { now: NOW })), /TEN defense No rank for TEN yet\./, "a club without his group's rank says so");
   const none = S(); delete none.intel.mu[13].data.defPpg;
   t.match(strip(PC.scheduleTab(none, { nflTeam: "WAS", pos: "WR" }, { now: NOW })), /TEN defense Opponent ranks aren’t available right now\./, "no table: said, not guessed");
@@ -306,6 +306,27 @@ test("#1572 review: the opponent ranks' read is said apart: loading, or failed w
   t.match(strip(PC.scheduleTab(no, { nflTeam: "WAS", pos: "WR" }, { now: NOW })), /TEN defense Loading opponent ranks…/, "not asked yet: the card asks for it (app.js ensurePlayerCard)");
   const app = fs.readFileSync(path.join(SRC, "app.js"), "utf8");
   t.match(app, /if \(cw && \(!mr \|\| mr\.state === "error"\)\) intelRead\(S\.intel\.mu, cw, function \(f\) \{ return loader\.loadMatchups\(cw, f\); \}, !!mr\);/);
+});
+
+test("#1572 review 2: a defender's row names the opponent's OFFENSE (what the worker ranks for DL/LB/DB); a bye week still says the ranks' read state", () => {
+  t.match(strip(PC.scheduleTab(S(), { nflTeam: "WAS", pos: "DE" }, { now: NOW })), /TEN offense 9th-most UPS points allowed per game to DLs/);
+  t.match(strip(PC.scheduleTab(S(), { nflTeam: "WAS", pos: "WR" }, { now: NOW })), /TEN defense 3rd-most/);
+  const bye = S(); bye.model.week = 12; bye.intel.mu = { 12: { state: "error" } };
+  const h = strip(PC.scheduleTab(bye, { nflTeam: "WAS", pos: "WR" }, { now: NOW }));
+  t.match(h, /Bye week\. No game\. Opponent ranks didn’t load\. Try again WAS season/, "his bye: the failed read is said once, above the season");
+  t.doesNotMatch(h, /Opponent ranks are today’s/, "no claim about ranks that didn't load");
+});
+test("#1572 review 2: only exact held-for-approval statuses read as pending; a hold starts before the send and a refusal releases it", () => {
+  const sub = fs.readFileSync(path.join(SRC, "lib/submit.js"), "utf8");
+  t.match(sub, /var PENDING = \{ pending_commish_approval: true, pending_approval: true \};/); t.match(sub, /if \(r\.ok && PENDING\[st\] === true\) return \{ state: "pending"/);
+  t.doesNotMatch(sub, /pending\|queued\|await\|approval/, "no loose pattern (offer_not_pending, approval_denied stay refusals)");
+  const app = fs.readFileSync(path.join(SRC, "app.js"), "utf8");
+  t.equal((app.match(/X\.busy = true; S\.cxUi\.markSent\(S, p, "sending"\); render\(true\);/g) || []).length, 2, "extension and MYM both hold before the request");
+  t.equal((app.match(/else S\.cxUi\.clearSent\(S, p\);/g) || []).length, 2, "a refusal releases the hold");
+  const H = require(path.join(SRC, "lib/contracts_hub.js")), St = { model: { leagueId: "74598" } }, p = { id: "10700", special: "CL 1| TCV 5K| AAV 5K", years: 1 };
+  H.markSent(St, p, "sending"); t.equal(H.sentHold(St, p), true); t.equal(H.sentLine(St, p), "Sending…");
+  H.clearSent(St, p); t.equal(H.sentHold(St, p), false);
+  H.markSent(St, p, "unconfirmed"); t.equal(H.sentHold(St, { id: "10700", special: "CL 2|TCV 20K|AAV 5K, 15K|Y1-5K, Y2-15K", years: 2 }), false, "MFL shows a changed contract: the hold is over");
 });
 
 await run("mobile2027_r33_player_card");
