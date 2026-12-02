@@ -4,7 +4,8 @@
 
    Sources (all already read by the production worker's public routes, no sign-in):
      schedule   S.intel.cal.data.days: MFL's whole-season NFL schedule (kickoff, seconds left, each club's score), byeOf: MFL's bye weeks
-     matchup    S.intel.mu[week].data.games: the worker's lineup matchups (each club's game this week and its MFL defense ranks)
+     matchup    S.intel.mu[week].data.defPpg: the worker's lineup-matchup read; each club's rank in UPS points allowed per game to each position
+                group, for all 32 clubs (defRatings ppgRank, the order Lineup uses), over data.defWeeks
      injury     S.intel.status.data: /api/player-status (MFL's injuries export, MFL roster designations, the official NFL report), with
                 MFL's expected return kept apart in data.returns (lib/data.js) so the lineup checks never read it
      bio        S.intel.bio[id]: MFL's player details (TYPE=players&DETAILS=1 for one player)
@@ -76,12 +77,25 @@
     var bye = cal && cal.byeOf ? cal.byeOf[club] : null;
     return bye === w ? { kind: "bye" } : { kind: "none" };
   }
-  // the opponent's MFL defense rank against what this player does (QB, WR, TE: pass; RB: run), from this week's matchup read; else null
+  // #1572 (Keith's phone review: "@ NYJ" in Week 17 had no rank): the rank came from MFL's ranks on THIS week's schedule rows, so a club on bye
+  // this week (NYJ, Week 13) had none. It now comes from the league's own table for every club: his position group's UPS points allowed per game
+  // (1 = allows the most), through the latest completed week. It is the CURRENT rank, never a forecast for a later week, and the tab says so.
+  // -> { n, of, group } | { none: why }
+  var GROUP = { QB: "QB", RB: "RB", WR: "WR", TE: "TE", PK: "PK", K: "PK", PN: "PN", P: "PN", DE: "DL", DT: "DL", DL: "DL", LB: "LB", CB: "DB", S: "DB", DB: "DB" };
+  var GWORD = { QB: "QBs", RB: "RBs", WR: "WRs", TE: "TEs", PK: "kickers", PN: "punters", DL: "DLs", LB: "LBs", DB: "DBs" };
   function defRank(mu, opp, pos) {
-    var g = mu && mu.games ? mu.games[opp] : null; if (!g) return null;
-    var k = pos === "RB" ? "rushDefRank" : pos === "QB" || pos === "WR" || pos === "TE" ? "passDefRank" : "";
-    var n = k ? g[k] : null;
-    return typeof n === "number" && n >= 1 && n <= 32 ? { n: n, what: pos === "RB" ? "run" : "pass" } : null;
+    var g = GROUP[str(pos).toUpperCase()] || "";
+    if (!g) return { none: "No opponent rank for his position." };
+    if (!mu || !mu.defPpg || !Object.keys(mu.defPpg).length) return { none: "Opponent ranks aren’t available right now." };
+    var row = mu.defPpg[opp], c = row ? row[g] : null;
+    if (!c) return { none: "No rank for " + opp + " yet." };
+    return { n: c.n, of: c.of, group: g };
+  }
+  function rankWords(r) { return ordinal(r.n) + "-most points allowed to " + GWORD[r.group] + " (of " + r.of + ")"; }
+  function basisText(mu) {
+    if (!mu || !mu.defWeeks) return "";
+    var w = mu.defWeeks, span = w.from === w.to ? "Week " + w.from : "Weeks " + w.from + "–" + w.to;
+    return (mu.defPrior && mu.defYear ? mu.defYear + " " : "") + span;
   }
   function oppLabel(x) { return (x.home ? "vs " : "@ ") + esc(x.opp); }
   function resultText(x) {
@@ -108,24 +122,28 @@
       if (t.kind === "bye") out += '<div class="ex">Bye week. No game.</div>';
       else if (t.kind === "none") out += '<div class="ex">No game listed for ' + esc(club) + " this week.</div>";
       else {
-        var r = defRank(mu, t.opp, p.pos);
+        var r = defRank(mu, t.opp, p.pos), bt = basisText(mu);
         out += '<div class="kv"><b>Opponent</b><span>' + oppLabel(t) + "</span><b>" + (t.state === "final" || t.state === "live" ? "Game" : "Kickoff") + "</b><span>" + esc(resultText(t)) + "</span>" +
-          (r ? "<b>" + esc(t.opp) + " " + r.what + " defense</b><span>" + esc(ordinal(r.n)) + " of 32<small class=\"mu\">MFL rank; 1st is the toughest</small></span>" : "") + "</div>";
+          "<b>" + esc(t.opp) + " rank</b><span>" + (r.none ? '<span class="mu">' + esc(r.none) + "</span>" : esc(rankWords(r)) + '<small class="mu">Per game, UPS scoring' + (bt ? ", " + esc(bt) : "") + "</small>") + "</span></div>";
       }
     }
     // the season
-    var rows = "";
+    var rows = "", anyLater = false;
     for (var w = 1; w <= REG_WEEKS; w++) {
       if (!own(cal.days, String(w)) && !(cal.byeOf && cal.byeOf[club] === w)) continue;
       var x = weekGame(cal, club, w), now = cur === w;
       var opp = x.kind === "game" ? oppLabel(x) : x.kind === "bye" ? "Bye" : "—";
       var when = x.kind === "game" ? esc(resultText(x)) : x.kind === "bye" ? "No game" : "No game listed";
-      var rk = x.kind === "game" && x.state !== "final" && x.state !== "live" && w > (cur || 0) ? defRank(mu, x.opp, p.pos) : null;
-      rows += "<tr" + (now ? ' class="lgme" aria-current="true"' : "") + '><td class="rk">' + w + '</td><td class="t">' + opp + '</td><td class="t">' + when + (rk ? '<small class="mu plrk">' + esc(x.opp) + " " + rk.what + " D " + esc(ordinal(rk.n)) + "</small>" : "") + "</td></tr>";
+      var later = x.kind === "game" && x.state !== "final" && x.state !== "live" && w > (cur || 0), rk = later ? defRank(mu, x.opp, p.pos) : null;
+      if (later) anyLater = true;
+      var rkHtml = !rk ? "" : rk.none ? '<small class="mu plrk">' + esc(x.opp) + " rank not available</small>" : '<small class="mu plrk">' + esc(x.opp) + " now: " + esc(ordinal(rk.n)) + "-most allowed to " + esc(GWORD[rk.group]) + "</small>";
+      rows += "<tr" + (now ? ' class="lgme" aria-current="true"' : "") + '><td class="rk">' + w + '</td><td class="t">' + opp + '</td><td class="t">' + when + rkHtml + "</td></tr>";
     }
     out += '<div class="sec2">' + esc(club) + " season</div>" +
       (rows ? '<div class="lgtw"><table class="lgt plsch"><thead><tr><th scope="col" class="t">Wk</th><th scope="col" class="t">Opp</th><th scope="col" class="t">Kickoff or result</th></tr></thead><tbody>' + rows + "</tbody></table></div>" : '<div class="ex">No games listed.</div>');
-    out += '<div class="ex mt6">' + esc(club) + "’s games, his current NFL team. Times are Eastern. Source: MFL’s NFL schedule" + (rec.at ? ", read " + esc(F.etStamp(new Date(rec.at).toISOString()) || "") : "") + ".</div>";
+    var bt0 = basisText(mu);
+    out += '<div class="ex mt6">' + esc(club) + "’s games, his current NFL team. Times are Eastern. Source: MFL’s NFL schedule" + (rec.at ? ", read " + esc(F.etStamp(new Date(rec.at).toISOString()) || "") : "") + "." +
+      (anyLater || (cur && weekGame(cal, club, cur).kind === "game") ? " Opponent ranks are today’s: UPS points allowed per game" + (bt0 ? " in " + esc(bt0) : "") + ", 1st allows the most. They aren’t a forecast for later weeks." : "") + "</div>";
     return out;
   }
 

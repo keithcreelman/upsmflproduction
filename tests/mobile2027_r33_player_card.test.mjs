@@ -34,14 +34,32 @@ function cal(extra) {
   }, extra || {}) };
 }
 function S(over) {
-  return Object.assign({ model: { week: 13 }, intel: { cal: { state: "ok", data: cal(), at: NOW }, mu: { 13: { state: "ok", data: { games: { TEN: { passDefRank: 30, rushDefRank: 10 }, NYG: { passDefRank: 12, rushDefRank: 4 } } } } } } }, over || {});
+  // #1572: the opponent rank is the league's own table for every club (defPpg: UPS points allowed per game to each position group, 1 = the most),
+  // never MFL's ranks on this week's schedule rows (games[].passDefRank), which a club on bye doesn't have
+  return Object.assign({ model: { week: 13 }, intel: { cal: { state: "ok", data: cal(), at: NOW }, mu: { 13: { state: "ok", data: { games: { TEN: { passDefRank: 30, rushDefRank: 10 }, NYG: { passDefRank: 12, rushDefRank: 4 } },
+    defPpg: { TEN: { WR: { n: 3, of: 32 }, RB: { n: 22, of: 32 }, PK: { n: 5, of: 32 }, DL: { n: 9, of: 32 } }, NYG: { WR: { n: 12, of: 32 } }, NYJ: { WR: { n: 7, of: 32 } } }, defWeeks: { from: 1, to: 12 } } } } } }, over || {});
 }
 
-test("Schedule: this week's matchup with the opponent's MFL defense rank for his position, kickoff in Eastern Time", () => {
+test("Schedule: this week's matchup with the opponent's rank for his position (UPS points allowed, current), kickoff in Eastern Time", () => {
   const h = strip(PC.scheduleTab(S(), { nflTeam: "WAS", pos: "WR" }, { now: NOW }));
-  t.match(h, /This week · Week 13 Opponent @ TEN Kickoff Sun 12\/6 · 1:00 PM ET TEN pass defense 30th of 32 MFL rank; 1st is the toughest/);
-  t.match(strip(PC.scheduleTab(S(), { nflTeam: "WAS", pos: "RB" }, { now: NOW })), /TEN run defense 10th of 32/, "a running back gets the run defense");
-  t.doesNotMatch(strip(PC.scheduleTab(S(), { nflTeam: "WAS", pos: "PK" }, { now: NOW })), /defense \d/, "a kicker gets no defense rank");
+  t.match(h, /This week · Week 13 Opponent @ TEN Kickoff Sun 12\/6 · 1:00 PM ET TEN rank 3rd-most points allowed to WRs \(of 32\) Per game, UPS scoring, Weeks 1–12/);
+  t.doesNotMatch(h, /30th|MFL rank; 1st is the toughest/, "MFL's schedule-row rank is no longer used");
+  t.match(strip(PC.scheduleTab(S(), { nflTeam: "WAS", pos: "RB" }, { now: NOW })), /TEN rank 22nd-most points allowed to RBs/, "his own position group");
+  t.match(strip(PC.scheduleTab(S(), { nflTeam: "WAS", pos: "PK" }, { now: NOW })), /TEN rank 5th-most points allowed to kickers/, "a kicker has a group too");
+  t.match(strip(PC.scheduleTab(S(), { nflTeam: "WAS", pos: "DE" }, { now: NOW })), /TEN rank 9th-most points allowed to DLs/, "DE ranks with DL");
+  t.match(strip(PC.scheduleTab(S(), { nflTeam: "WAS", pos: "TE" }, { now: NOW })), /TEN rank No rank for TEN yet\./, "a club without his group's rank says so");
+  const none = S(); delete none.intel.mu[13].data.defPpg;
+  t.match(strip(PC.scheduleTab(none, { nflTeam: "WAS", pos: "WR" }, { now: NOW })), /TEN rank Opponent ranks aren’t available right now\./, "no table: said, not guessed");
+});
+
+test("#1572 regression: a later opponent on bye THIS week (NYJ, Week 17) still gets his rank, labeled current, not a forecast", () => {
+  const s = S(); s.intel.cal.data.days["17"] = [{ kickoff: String(K14 + 4 * 7 * 86400), secs: "3600", teams: [{ id: "WAS", isHome: "0", score: "" }, { id: "NYJ", isHome: "1", score: "" }] }];
+  t.equal(s.intel.mu[13].data.games.NYJ, undefined, "NYJ is not in this week's games (its bye), the case Keith saw");
+  const html = PC.scheduleTab(s, { nflTeam: "WAS", pos: "WR" }, { now: NOW }), h = strip(html);
+  t.match(h, /17 @ NYJ Sun 1\/10 · 1:00 PM ET NYJ now: 7th-most allowed to WRs/, "the rank is shown, marked as today's");
+  t.match(h, /Opponent ranks are today’s: UPS points allowed per game in Weeks 1–12, 1st allows the most\. They aren’t a forecast for later weeks\./);
+  const s2 = S(); s2.intel.cal.data.days["17"] = [{ kickoff: String(K14), secs: "3600", teams: [{ id: "WAS", isHome: "0", score: "" }, { id: "MIA", isHome: "1", score: "" }] }];
+  t.match(strip(PC.scheduleTab(s2, { nflTeam: "WAS", pos: "WR" }, { now: NOW })), /17 @ MIA Sun 12\/13 · 1:00 PM ET MIA rank not available/, "a club missing from the table says so explicitly");
 });
 
 test("Schedule: the season says final, in progress, bye and upcoming explicitly; only regular-season weeks; nothing is guessed", () => {
@@ -49,7 +67,7 @@ test("Schedule: the season says final, in progress, bye and upcoming explicitly;
   t.match(h, /1 vs PHI Final · L 20–24/, "a final game: result and score");
   t.match(h, /11 @ DAL In progress/);
   t.match(h, /12 Bye No game/, "MFL's bye week");
-  t.match(h, /14 vs NYG Sun 12\/13 · 1:00 PM ET NYG pass D 12th/, "an upcoming game: kickoff and the opponent's rank");
+  t.match(h, /14 vs NYG Sun 12\/13 · 1:00 PM ET NYG now: 12th-most allowed to WRs/, "an upcoming game: kickoff and the opponent's current rank");
   t.doesNotMatch(h, /GBP|\b19\b/, "the postseason is not listed");
   t.match(h, /15 — No game listed/, "a listed week with no game for him and not his bye says so, never 'Bye'");
   const wks = [...PC.scheduleTab(S(), { nflTeam: "WAS", pos: "WR" }, { now: NOW }).matchAll(/<td class="rk">(\d+)</g)].map((m) => Number(m[1]));
@@ -240,7 +258,41 @@ test("Test-site fix: the lineup attention line says nothing about the opponent w
 
 test("Test-site fix: a player the worker can't match to NFL records gets a plain line, not a Try again that can't work", () => {
   const src = fs.readFileSync(path.join(SRC, "lib/breakdown.js"), "utf8");
-  t.match(src, /boxRec\.error === "player not matched to NFL records"\) return out \+ '<div class="ex">No NFL game stats for him: he isn’t matched to NFL records yet\.<\/div>'/);
+  t.match(src, /boxRec\.error === "player not matched to NFL records"\) boxLine = '<div class="ex">No NFL game stats for him: he isn’t matched to NFL records yet\.<\/div>'/);
+});
+
+test("#1572 Rank column trace: the production worker (no /api/position-season-stats) answers 400 'Missing L param' without L; the app sends L, gets 404, and says not available", async () => {
+  // the two answers recorded from https://upsmflproduction.keith-creelman.workers.dev on 2026-12-02 (GET, no sign-in)
+  const asked = [];
+  const prod = async (url) => {
+    const u = new URL(url); asked.push(u.pathname + "?" + u.searchParams.toString());
+    if (u.pathname === "/api/position-season-stats") return u.searchParams.get("L") ? { ok: false, status: 404, text: async () => '{"ok":false,"error":"not_found"}' } : { ok: false, status: 400, text: async () => '{"ok":false,"isAdmin":false,"reason":"Missing L param"}' };
+    return { ok: false, status: 404, text: async () => "" };
+  };
+  const L = D.createLoader({ workerBase: "https://upsmflproduction.keith-creelman.workers.dev", leagueId: "74598", season: "2026", data: "live" }, prod);
+  const r = await L.positionSeasonStats("2026", 12, "QB");
+  t.equal(asked[0], "/api/position-season-stats?season=2026&through=12&group=QB&L=74598", "L is sent");
+  t.equal(r.state, "absent", "a route the worker doesn't have is 'not available', not a failed request (which offered a Try again that can't work)");
+  // without the fix (no L) the same worker's answer would have been read as a failure
+  const old = await prod("https://upsmflproduction.keith-creelman.workers.dev/api/position-season-stats?season=2026&through=12&group=QB"); t.equal(old.status, 400);
+  // the recording (Preview) keeps the address it was captured with
+  t.equal(D.createLoader({ workerBase: "https://w.example", leagueId: "74598", season: "2026", data: "recorded" }, prod).urls.positionStats("2026", 10, "WR"), "https://w.example/api/position-season-stats?season=2026&through=10&group=WR");
+});
+
+test("#1572 the matchup read keeps every club's points-allowed rank per position (NYJ included while on bye), rank and pool size only; a bad value is dropped", async () => {
+  // NYJ and KCC rows exactly as /api/lineup-matchups?YEAR=2026&W=13 answered on 2026-12-02 (NYJ is on bye in Week 13: not in matchups)
+  const DEF = {"NYJ": {"QB": {"rank": 7, "of": 32, "ratio": 1.14, "games": 12, "perGame": 21.9, "usual": 19.3, "ppgRank": 11, "ppgOf": 32}, "RB": {"rank": 9, "of": 32, "ratio": 1.05, "games": 12, "perGame": 27, "usual": 25.6, "ppgRank": 9, "ppgOf": 32}, "WR": {"rank": 30, "of": 32, "ratio": 0.87, "games": 12, "perGame": 31.1, "usual": 35.7, "ppgRank": 29, "ppgOf": 32}, "TE": {"rank": 14, "of": 32, "ratio": 1.02, "games": 12, "perGame": 17.5, "usual": 17.2, "ppgRank": 13, "ppgOf": 32}, "DL": {"rank": 10, "of": 32, "ratio": 1.05, "games": 12, "perGame": 32.5, "usual": 30.8, "ppgRank": 19, "ppgOf": 32}, "LB": {"rank": 13, "of": 32, "ratio": 1.02, "games": 12, "perGame": 20.8, "usual": 20.3, "ppgRank": 8, "ppgOf": 32}, "DB": {"rank": 24, "of": 32, "ratio": 0.96, "games": 12, "perGame": 39.9, "usual": 41.8, "ppgRank": 22, "ppgOf": 32}, "PK": {"rank": 28, "of": 32, "ratio": 0.81, "games": 12, "perGame": 7.2, "usual": 8.8, "ppgRank": 29, "ppgOf": 32}, "PN": {"rank": 28, "of": 32, "ratio": 0.82, "games": 12, "perGame": 5.6, "usual": 6.8, "ppgRank": 30, "ppgOf": 32}}, "KCC": {"QB": {"rank": 24, "of": 32, "ratio": 0.89, "games": 11, "perGame": 14, "usual": 15.8, "ppgRank": 30, "ppgOf": 32}, "RB": {"rank": 28, "of": 32, "ratio": 0.87, "games": 11, "perGame": 21.4, "usual": 24.5, "ppgRank": 28, "ppgOf": 32}, "WR": {"rank": 20, "of": 32, "ratio": 0.96, "games": 11, "perGame": 27.6, "usual": 28.9, "ppgRank": 31, "ppgOf": 32}, "TE": {"rank": 7, "of": 32, "ratio": 1.12, "games": 11, "perGame": 19.8, "usual": 17.7, "ppgRank": 6, "ppgOf": 32}, "DL": {"rank": 32, "of": 32, "ratio": 0.81, "games": 11, "perGame": 28.3, "usual": 34.9, "ppgRank": 29, "ppgOf": 32}, "LB": {"rank": 24, "of": 32, "ratio": 0.96, "games": 11, "perGame": 17.1, "usual": 17.9, "ppgRank": 27, "ppgOf": 32}, "DB": {"rank": 31, "of": 32, "ratio": 0.86, "games": 11, "perGame": 35.8, "usual": 41.8, "ppgRank": 32, "ppgOf": 32}, "PK": {"rank": 13, "of": 32, "ratio": 1.07, "games": 11, "perGame": 9.6, "usual": 8.9, "ppgRank": 15, "ppgOf": 32}, "PN": {"rank": 5, "of": 32, "ratio": 1.21, "games": 11, "perGame": 9.1, "usual": 7.5, "ppgRank": 6, "ppgOf": 32}}};
+  DEF.BAD = { QB: { ppgRank: 0, ppgOf: 32 }, RB: { ppgRank: 3.5, ppgOf: 32 }, WR: { ppgRank: 40, ppgOf: 32 }, TE: { ppgRank: 2, ppgOf: 1 } };
+  const body = { ok: true, week: 13, season: { lastCompleteWeek: 12, latestFinalWeek: 12 }, matchups: { KCC: { opp: "LAR", isHome: false, kickoff: 1796346900, rushDefRank: 11, passDefRank: 6, status: "scheduled" } },
+    defRatings: DEF, weeksUsed: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], ratingYear: "2026", priorSeason: false, as_of: "2026-12-02T22:16:55.561Z" };
+  const L = D.createLoader({ workerBase: "https://upsmflproduction.keith-creelman.workers.dev", leagueId: "74598", season: "2026", data: "live" }, async () => ({ ok: true, status: 200, text: async () => JSON.stringify(body) }));
+  const r = await L.loadMatchups(13);
+  t.equal(r.state, "ok"); t.equal(r.data.games.NYJ, undefined, "NYJ has no game this week");
+  t.deepEqual(r.data.defPpg.NYJ.WR, { n: 29, of: 32 }, "but its rank is kept: 29th-most points allowed to WRs"); t.deepEqual(r.data.defPpg.NYJ.QB, { n: 11, of: 32 });
+  t.deepEqual(r.data.defWeeks, { from: 1, to: 12 }); t.equal(r.data.defPrior, false);
+  t.deepEqual(r.data.defPpg.BAD, {}, "zero, fractional, out-of-pool ranks are dropped, never shown");
+  const h = strip(PC.scheduleTab({ model: { week: 13 }, intel: { cal: { state: "ok", data: { byeOf: { NYJ: 13 }, days: { "13": [], "17": [{ kickoff: "1799000000", secs: "3600", teams: [{ id: "MIN", isHome: "0", score: "" }, { id: "NYJ", isHome: "1", score: "" }] }] } } }, mu: { 13: r } } }, { nflTeam: "MIN", pos: "QB" }, { now: NOW }));
+  t.match(h, /17 @ NYJ .* NYJ now: 11th-most allowed to QBs/, "Keith's Week 17 case end to end: the read, then the Schedule row");
 });
 
 await run("mobile2027_r33_player_card");

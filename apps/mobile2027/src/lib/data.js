@@ -40,7 +40,7 @@
     // (asked once per freshness window, never retried in a loop). The captured MFL projection per player for one week, with its capture times:
     { path: "/api/player-projections", query: ["season", "week", "ids"] },
     // and one position group's league-wide season sums through a week (the pool for season stat ranks):
-    { path: "/api/position-season-stats", query: ["season", "through", "group"] }
+    { path: "/api/position-season-stats", query: ["season", "through", "group", "L"] }   // #1572: L, so a worker without the route answers 404 (not available), not 400
   ];
   // F6 (Keith 2026-11-26: "A", then "a": always show MFL's number). The Test target ONLY (config projections: "mfl") may also read MFL's weekly
   // projections export; for every other build the rule above stands (R7, Keith 2026-11-23, decision 5: the stored, kickoff-frozen read only).
@@ -141,7 +141,7 @@
       box: function (id) { return base + "/api/player-weekly-box?" + q({ season: Y, mfl_id: id, L: L }); },
       // ids: a comma-separated list, already unique, ascending and at most PROJECTION_IDS long (projections() makes it)
       projections: function (season, week, ids) { return base + "/api/player-projections?" + q({ season: season, week: week, ids: ids }); },
-      positionStats: function (season, through, group) { return base + "/api/position-season-stats?" + q({ season: season, through: through, group: group }); }
+      positionStats: function (season, through, group) { return base + "/api/position-season-stats?" + q(cfg.data === "recorded" ? { season: season, through: through, group: group } : { season: season, through: through, group: group, L: L }); }   // #1572: L on live targets (the recording was captured without it)
     };
 
     function get(url, label) {
@@ -245,7 +245,17 @@
           var lastComplete = j.season && j.season.lastCompleteWeek != null && isFinite(Number(j.season.lastCompleteWeek)) ? Number(j.season.lastCompleteWeek) : null;
           var horizon = {};
           Object.keys(j.horizon || {}).forEach(function (t) { var a = j.horizon[t]; if (Array.isArray(a)) horizon[t] = a.map(function (g) { return { wk: Number(g && g.wk), opp: String(g && g.opp || ""), isHome: !!(g && g.isHome) }; }); });
-          return { state: "ok", data: { week: Number(j.week) || Number(week), games: games, avg: avg, season: season, latestFinal: latest, lastComplete: lastComplete, horizon: horizon, horizonWeeks: Array.isArray(j.horizonWeeks) ? j.horizonWeeks.map(Number) : [], hist: pickHist(j), asOf: String(j.as_of || "") }, at: Date.now() };
+          // #1572: every club's points allowed per game to each position group (defRatings[club][group].ppgRank of ppgOf, 1 = allows the most), over
+          // weeksUsed: the league's own ranks, for all 32 clubs whether or not a club plays this week (the player card's Schedule tab). Kept only when whole.
+          var defPpg = {}, wu = Array.isArray(j.weeksUsed) ? j.weeksUsed.map(Number).filter(function (x) { return x >= 1 && x <= 18 && Math.floor(x) === x; }) : [];
+          Object.keys(j.defRatings && typeof j.defRatings === "object" ? j.defRatings : {}).forEach(function (t) {
+            var row = j.defRatings[t] || {}, o = {};
+            Object.keys(row).forEach(function (g) { var c = row[g] || {}, n = Number(c.ppgRank), of = Number(c.ppgOf); if (n >= 1 && of >= n && of <= 32 && Math.floor(n) === n && Math.floor(of) === of) o[g] = { n: n, of: of }; });
+            defPpg[String(t).toUpperCase()] = o;
+          });
+          var defWeeks = wu.length ? { from: Math.min.apply(null, wu), to: Math.max.apply(null, wu) } : null;
+          return { state: "ok", data: { week: Number(j.week) || Number(week), games: games, avg: avg, season: season, latestFinal: latest, lastComplete: lastComplete, horizon: horizon, horizonWeeks: Array.isArray(j.horizonWeeks) ? j.horizonWeeks.map(Number) : [], hist: pickHist(j), asOf: String(j.as_of || ""),
+            defPpg: defPpg, defWeeks: defWeeks, defYear: String(j.ratingYear || ""), defPrior: j.priorSeason === true }, at: Date.now() };
         });
       }, force);
     }

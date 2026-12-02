@@ -123,12 +123,14 @@ function boot(opts = {}) {
   };
   const listeners = {}, storage = opts.signedOut ? {} : { ups_mfl_user_id: "owner-token" };
   const appEl = { innerHTML: "", addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); }, contains: () => true, querySelector: () => null, querySelectorAll: () => [] };
-  const location = { hash: "", pathname: "/m2/", search: "", href: "https://ups-test-25625.pages.dev/m2/" };
+  const location = { hash: opts.hash || "", pathname: "/m2/", search: "", href: "https://ups-test-25625.pages.dev/m2/" };
+  // #1572: opts.realHistory makes pushState/replaceState change the address like a browser (the tab kept in #p=..&pt=..)
+  const setUrl = (u) => { if (u == null) return; const i = String(u).indexOf("#"); location.hash = i >= 0 ? String(u).slice(i) : ""; };
   const ctx = vm.createContext({
     console, setTimeout: (fn, ms) => { if (ms >= 30000) { W.timers.push(ms); return 0; } return setTimeout(fn, ms); }, clearTimeout, URL, URLSearchParams, Intl, JSON, Date, Math, Promise, Array, Object, String, Number, isFinite, parseInt, parseFloat, encodeURIComponent, Uint8Array, crypto: globalThis.crypto,
     document: { getElementById: (id) => (id === "app" ? appEl : null), documentElement: { setAttribute() {} }, activeElement: null, title: "" },
     localStorage: { getItem: (k) => (k in storage ? storage[k] : null), setItem: (k, v) => { storage[k] = String(v); }, removeItem: (k) => { delete storage[k]; } },
-    history: { state: null, pushState() {}, replaceState() {}, back() {} }, location,
+    history: opts.realHistory ? { state: null, pushState(st, t, u) { this.state = st; setUrl(u); }, replaceState(st, t, u) { this.state = st; setUrl(u); }, back() {} } : { state: null, pushState() {}, replaceState() {}, back() {} }, location,
   });
   ctx.window = ctx; ctx.self = ctx;
   ctx.fetch = async (url, o) => {
@@ -799,7 +801,8 @@ test("Extend R17b: a refusal changes nothing and says why; a read-back that diff
   t.match(text(a.html()), /Check MFL MFL has a different contract\. MFL’s is shown\./);
   a = await cxBoot({ rw: rwWithKittle() });
   await a.click({ "data-act": "card", "data-pid": "16622", "data-tab": "contract" }); await tick(30);
-  t.match(text(a.html()), /No extension price for him yet\./, "Ricky Pearsall: eligible, but the roster read has no option rows for him");
+  t.match(text(a.html()), /Extend open until [^.]+ \S+ No extension price for him yet, so it can’t be sent from here\./, "Ricky Pearsall: eligible (#1572: said apart from the price), but the roster read has no option rows for him");
+  t.doesNotMatch(text(a.html()), /Use Front Office for now\./, "the price is the restriction here; nothing else is claimed");
   t.doesNotMatch(a.html(), /data-act="cxext" data-v="16622"/, "neither on his Contract tab nor on his row in the list");
   t.match(a.html(), /class="cxa[^"]*" data-act="card" data-pid="16622" data-tab="contract"/, "his row's chip opens his Contract tab, which says why");
   a = await extOpen({ signedOut: true });
@@ -906,12 +909,47 @@ test("R33 contractWrites false: the MYM and Extend chips open his Contract tab, 
   t.match(html, /<button class="cxa[^"]*" data-act="card" data-pid="16896" data-tab="contract"[^>]*>MYM/, "the MYM chip opens his Contract tab");
   await a.click({ "data-act": "card", "data-pid": "16896", "data-tab": "contract" }); await tick(30);
   html = a.html();
-  t.doesNotMatch(html, /data-act="cxmym"|data-act="cxext"/); t.match(text(html), /MYM open until [A-Z][a-z]{2} \d{1,2}, 2026 · \d+d left Use Front Office for now\./);
+  t.doesNotMatch(html, /data-act="cxmym"|data-act="cxext"/); t.match(text(html), /MYM open until [A-Z][a-z]{2} \d{1,2}, 2026 · \d+d left 14 days from his pickup\. Use Front Office for now\./, "#1572: why it is open (his window), then what this target can do");
   await a.click({ "data-act": "cxmym", "data-v": "16896" }); await a.click({ "data-act": "cxext", "data-v": "13299" }); await tick(40);
   t.doesNotMatch(a.html(), /aria-label="Extend a contract"|<h3>MYM /, "a forged tap opens no sheet"); t.equal(a.W.posts.length, 0, "nothing is sent");
 });
 
 // ---- #1572 Codex finding 2 (2026-12-02): writes false (the Beta REVIEW copy only): the whole page is view only, whatever sign-in is stored ----
+test("#1572 phone review: the card's tabs are Contract | Performance | Schedule | (News) | More, and the chosen tab survives Reload and a page reload", async () => {
+  const tabsOf = (h) => [...h.matchAll(/<button role="tab" data-act="ptab" data-v="([a-z]+)" aria-selected="(true|false)">/g)].map((m) => m[1] + (m[2] === "true" ? "*" : ""));
+  let a = await boot2({ realHistory: true });
+  await a.click({ "data-act": "card", "data-pid": "13299" }); await tick(30);
+  const first = tabsOf(a.html());
+  t.equal(first[0], "contract*", "Contract all the way left, and a rostered player opens on it");
+  t.deepEqual(first.map((x) => x.replace("*", "")).filter((x) => x !== "news"), ["contract", "perf", "sched", "more"]);
+  if (first.some((x) => x.startsWith("news"))) t.equal(first.map((x) => x.replace("*", "")).indexOf("news"), 3, "News, where it exists, sits before More");
+  await a.click({ "data-act": "ptab", "data-v": "sched" }); await tick(20);
+  t.equal(a.ctx.location.hash, "#p=13299&pt=sched", "the chosen tab is kept in the address (replaced, not a new Back step)");
+  await a.click({ "data-act": "retry" }); await tick(80);
+  t.deepEqual(tabsOf(a.html()).filter((x) => x.endsWith("*")), ["sched*"], "Reload re-reads the league and reopens the card on Schedule, not Contract");
+  // opening the page at that address (a browser reload) opens the same tab; a tab name that isn't one is ignored
+  a = await boot2({ hash: "#p=13299&pt=more" });
+  t.deepEqual(tabsOf(a.html()).filter((x) => x.endsWith("*")), ["more*"]);
+  a = await boot2({ hash: "#p=13299&pt=bogus" });
+  t.deepEqual(tabsOf(a.html()).filter((x) => x.endsWith("*")), ["contract*"]);
+  t.equal(a.W.posts.length, 0);
+});
+
+test("#1572 phone review (Kirk Cousins): eligibility, price and what this copy can do are three separate lines; none is inferred from the chip", async () => {
+  // George Kittle in this fixture is Cousins's case on 2026-12-02: traded in, final year, no price rows in the roster read (extension_previews: [])
+  const facts = (h) => text(h).replace(/^[\s\S]*?Actions /, "").replace(/ (Drop|Contract Performance)[\s\S]*$/, "");
+  let a = await cxBoot({ beta: true, cfg: { contractWrites: false, writes: false } });
+  await a.click({ "data-act": "card", "data-pid": "13299", "data-tab": "contract" }); await tick(30);
+  t.match(facts(a.html()), /^Extend open until [A-Z][a-z]{2} \d{1,2}, 2026 · \d+d left Traded for: 4 weeks from the trade to extend\. No extension price for him yet, so it can’t be sent from here\. This review copy can’t send anything\.$/,
+    "why he is eligible (canon §C4: 4 weeks from the trade), why it can't be sent (no price), and the review copy's own limit, each on its own");
+  t.equal((a.html().match(/<small>/g) || []).length >= 3, true);
+  // the same player on a copy that CAN send (Test target, signed in as his owner): the price is still the restriction; no review-copy line
+  a = await cxBoot({ rw: rwWithKittle() }); await a.click({ "data-act": "card", "data-pid": "13299", "data-tab": "contract" }); await tick(30);
+  t.doesNotMatch(text(a.html()), /review copy/i, "a copy that can send never says it can't");
+  t.match(a.html(), /data-act="cxext" data-v="13299"/, "with price rows (rwWithKittle) the owner gets the Extend button, not a restriction line");
+  t.equal(a.W.posts.length, 0);
+});
+
 test("#1572 writes false: with a synthetic sign-in stored, the page never signs in, says view only, and no contract, lineup, roster, trade or waiver tap sends a POST", async () => {
   const rw = rwWithKittle(), a = await cxBoot({ rw, beta: true, cfg: { contractWrites: false, writes: false } });
   t.equal(a.calls.filter((c) => c.path === "/api/me").length, 0, "the stored sign-in is never checked or used");

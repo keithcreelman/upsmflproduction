@@ -129,6 +129,12 @@
     var w = CW.standardExtensionWindow(shaped, { season: seasonInt, contractDeadlineYmd: M.state.contractDeadline, isRookieLikeStatus: rookieLikeStatus, tagDeadlineDate: mayRookieDeadline });
     return { date: w.date, basis: w.basis, daysUntil: w.days_until, inWindow: !!w.in_window };
   }
+  // the shared window rule's basis, in owner words ("Trade-acquired — 4 weeks from the trade" -> "Traded for: 4 weeks from the trade to extend.")
+  function basisWords(b) {
+    var t = s(b);
+    if (/^Trade-acquired/i.test(t)) return "Traded for: 4 weeks from the trade to extend.";
+    return t ? t.replace(/\s+—\s+/g, ": ") + (/[.!]$/.test(t) ? "" : ".") : "";
+  }
   var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   function fmtDate(d) {
     if (!d) return "—";
@@ -194,8 +200,15 @@
       // Keith 2026-11-29: "no reason ... to make the buttons that large and take up 2 rows": one compact button, the days left inline; the date is in its label
       var left = o.dl && o.dl.date && o.dl.daysUntil != null ? daysText(o.dl.daysUntil) : "";
       if (go) return '<button class="btn pri cxpb" data-act="' + (o.key === "mym" ? "cxmym" : "cxext") + '" data-v="' + esc(p.id) + '" aria-label="' + esc(o.label + " " + p.name + (when ? ", " + when : "")) + '">' + esc(o.label) + (left ? " · " + esc(left) : "") + "</button>";
-      var why = !own ? "" : S.contractWrites === false ? "Use Front Office for now." : o.key === "extend" ? "No extension price for him yet." : "Use Front Office for now.";
-      return '<div class="cxpi"><span><b>' + esc(o.label) + "</b> open" + (when ? " " + esc(when) : "") + "</span>" + (why ? "<small>" + esc(why) + "</small>" : "") + "</div>";
+      // #1572 (Keith's phone review, Kirk Cousins): three separate facts, never folded into one: WHY the action is open (the window rule that
+      // applies to him, from the shared window module), whether a price exists for him (the worker's extension options; none is ever made up),
+      // and what THIS copy can do (the review copy sends nothing; Beta sends no contract writes yet). The owner sees all three; others the first two.
+      var facts = [], noPrice = o.key === "extend" && !extOptions(p).length;
+      if ((o.key === "extend" || o.key === "mym") && o.dl && o.dl.basis) facts.push(basisWords(o.dl.basis));
+      if (noPrice) facts.push("No extension price for him yet, so it can’t be sent from here.");
+      if (S.writes === false) facts.push("This review copy can’t send anything.");
+      else if (own && !noPrice) facts.push("Use Front Office for now.");
+      return '<div class="cxpi"><span><b>' + esc(o.label) + "</b> open" + (when ? " " + esc(when) : "") + "</span>" + facts.map(function (f) { return "<small>" + esc(f) + "</small>"; }).join("") + "</div>";
     }) };
   }
 

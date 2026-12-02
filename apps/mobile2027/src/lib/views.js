@@ -895,8 +895,9 @@
     var pills = (p.status === "ir" ? R.irBadge("IR", "hpb") : p.status === "taxi" ? pill("Taxi") : "") + (p.bye && p.bye === S.model.week ? pill("▲ Bye week") : "");
     // the Test target's player card adds News (his depth-chart spot and ESPN's news on him; Keith 2026-11-29 "Player card + Market")
     var RS = S.rsUi && S.rs ? S.rsUi : null;
-    // R33 (Keith 2026-12-02): Schedule is its own tab on every target; News joins it where the NFL routes exist (the Test target today)
-    var tabs = [["perf", "Performance"], ["sched", "Schedule"]].concat(RS ? [["news", "News"]] : []).concat([["contract", "Contract"], ["more", "More"]]);
+    // R33 (Keith 2026-12-02): Schedule is its own tab on every target; News joins it where the NFL routes exist (the Test target today).
+    // #1572 (Keith's phone review): Contract first, all the way left: Contract | Performance | Schedule | (News) | More.
+    var tabs = [["contract", "Contract"], ["perf", "Performance"], ["sched", "Schedule"]].concat(RS ? [["news", "News"]] : []).concat([["more", "More"]]);
     var body = tab === "perf" ? performanceTab(S, p) : tab === "news" && RS ? RS.profileTab(S, M, p, S.mflPlayerUrl ? S.mflPlayerUrl(p.id) : "") : tab === "sched" ? scheduleTab(S, p) : tab === "more" ? moreTab(S, p) : fa ? freeAgentContract(S) : contractTab(S, p);   // contract actions are in the Actions box above (actionsBlock)
     return '<div class="layer"><div class="scrim" data-act="close"></div><div class="sheet full phero" role="dialog" aria-modal="true" aria-label="Player profile: ' + esc(p.name) + '" tabindex="-1">' +
       hero(p, pills, !!S.submitMode) + injuryLine(S, p, tab) + actionsBlock(S, p) +

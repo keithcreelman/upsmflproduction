@@ -350,7 +350,7 @@
       var ids = S.model.teams.map(function (t) { return t.id; });
       if (h.t && ids.indexOf(h.t) >= 0) S.teamId = h.t;
       if (ids.indexOf(S.teamId) < 0) S.teamId = ids[0];
-      if (h.p) openProfile(h.p, true); else render();
+      if (h.p) openProfile(h.p, true, false, h.pt); else render();
       ensureIntel();
       ensureLeague();
     });
@@ -652,9 +652,21 @@
 
   // ---- routing: the address only records the open profile, so Back closes it ----
   function hashState() {
-    var o = { p: "", t: "" };
-    try { var sp = new URLSearchParams(location.hash.replace(/^#/, "")); o.p = (sp.get("p") || "").replace(/\D/g, ""); o.t = (sp.get("t") || "").replace(/\D/g, ""); } catch (e) { /* ignore */ }
+    var o = { p: "", t: "", pt: "" };
+    try { var sp = new URLSearchParams(location.hash.replace(/^#/, "")); o.p = (sp.get("p") || "").replace(/\D/g, ""); o.t = (sp.get("t") || "").replace(/\D/g, ""); o.pt = PTABS.indexOf(sp.get("pt") || "") >= 0 ? sp.get("pt") : ""; } catch (e) { /* ignore */ }
     return o;
+  }
+  // #1572 (Keith: "Preserve the selected tab during refreshes"): the open profile's tab is kept in the address (#p=<id>&pt=<tab>, replaced, not a new
+  // history step), so reloading the page reopens the same tab. Data refreshes never change S.profile.tab. News is honored only where it exists.
+  var PTABS = ["contract", "perf", "sched", "news", "more"];
+  function profileTabFor(p, want) {
+    if (want === "news") return S.rs ? "news" : "";
+    if (want === "contract" && p && p.status === "fa") return "perf";   // a free agent has no Contract tab content of his own; he opens on Performance
+    return PTABS.indexOf(want) >= 0 ? want : "";
+  }
+  function rememberProfileTab() {
+    if (!S.profile) return;
+    try { history.replaceState(history.state, "", "#p=" + encodeURIComponent(S.profile.pid) + (S.profile.tab ? "&pt=" + encodeURIComponent(S.profile.tab) : "")); } catch (e) { /* ignore */ }
   }
   // R9: a profile opened from the page remembers where it was opened (the selected team and the scroll offset of #scroll); closing it puts both back.
   // A player from "Search other teams" (keepTeam) opens WITHOUT switching the selected team, so the search, position filter and sort under the
@@ -665,6 +677,7 @@
     S.ret = fromAddress ? null : { teamId: S.teamId, top: scr ? scr.scrollTop : 0 };
     S.profile = { pid: String(pid), tab: p && p.status === "fa" ? "perf" : "contract" };   // Market R14: a free agent opens on Performance (he has no contract)
     if (tab === "news" && S.rs) S.profile.tab = "news";   // from News: straight to his news (Keith 2026-11-29 "make sure news goes to the individual player profile")
+    else if (tab && profileTabFor(p, tab)) S.profile.tab = profileTabFor(p, tab);   // #1572: the tab kept in the address (a reload)
     S.flags = {};
     if (p && p.franchiseId && !keepTeam) { S.teamId = p.franchiseId; }
     if (!fromAddress) { try { history.pushState({ p: pid }, "", "#p=" + encodeURIComponent(pid)); } catch (e) { /* ignore */ } }
@@ -672,6 +685,7 @@
     loadPenalty(false);
     if (S.profile.tab === "perf") ensurePerformance();
     if (S.profile.tab === "news") rsProfile(false);
+    if (fromAddress && S.profile.tab !== "contract") rememberProfileTab();
     ensureCx(false);   // the profile's Actions box shows the open contract actions on every tab
     ensurePlayerCard(String(pid), S.profile.tab);   // R33: the injury line under his name, and the Schedule and More tabs
   }
@@ -1444,7 +1458,7 @@
   }
   window.addEventListener("popstate", function () {
     var h = hashState();
-    if (h.p) { if (!S.profile || S.profile.pid !== h.p) { var hp = U.model.playerOf(S, h.p); S.profile = { pid: h.p, tab: hp && hp.status === "fa" ? "perf" : "contract" }; S.flags = {}; render(); loadPenalty(false); if (S.profile.tab === "perf") ensurePerformance(); } }
+    if (h.p) { if (!S.profile || S.profile.pid !== h.p) { var hp = U.model.playerOf(S, h.p); S.profile = { pid: h.p, tab: profileTabFor(hp, h.pt) || (hp && hp.status === "fa" ? "perf" : "contract") }; S.flags = {}; render(); loadPenalty(false); if (S.profile.tab === "perf") ensurePerformance(); if (S.profile.tab === "sched" || S.profile.tab === "more") ensurePlayerCard(h.p, S.profile.tab); } }
     else { var open = !!(S.profile || S.sheet), wasP = !!S.profile; S.profile = null; S.sheet = null; if (open) { if (wasP) returnFromProfile(); else render(); restoreFocus(); } }
   });
 
@@ -1614,7 +1628,8 @@
     else if (act === "skin") { S.skin = v; setPref("skin", v); applySkin(); render(true); }
     else if (act === "vib") { S.vib = v; setPref("vib", v); applySkin(); render(true); }
     else if (act === "tog") { S.flags[v] = !S.flags[v]; render(true); }
-    else if (act === "ptab") { if (S.profile) { S.profile.tab = v; render(true); if (v === "perf") ensurePerformance(); if (v === "news" && S.rs) rsProfile(false); if (v === "contract") ensureCx(false); if (v === "sched" || v === "more") ensurePlayerCard(S.profile.pid, v); } }
+    else if (act === "retrypss") ensureStatPools(true);   // #1572: a failed position-totals read (the Season stats Rank column), asked again
+    else if (act === "ptab") { if (S.profile) { S.profile.tab = v; render(true); rememberProfileTab(); if (v === "perf") ensurePerformance(); if (v === "news" && S.rs) rsProfile(false); if (v === "contract") ensureCx(false); if (v === "sched" || v === "more") ensurePlayerCard(S.profile.pid, v); } }
     else if (act === "plschedretry") { if (S.profile) { ensurePlayerCard(S.profile.pid, "sched"); render(true); } }
     else if (act === "plbioretry") { if (S.profile) { ensureBio(S.profile.pid, true); render(true); } }
     else if (act === "retry") { S.sheet = null; S.penalty = { state: "idle" }; loadCore(); }
