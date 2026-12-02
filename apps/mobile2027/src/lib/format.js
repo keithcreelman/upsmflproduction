@@ -130,6 +130,9 @@
   // that says how to sign in, who is signed in, and Sign out). `what` is plain text.
   var SIGNIN_HOW = "Open your league’s MFL home page on this phone, signed in to MFL, and tap the UPS 2.0 link. This phone then stays signed in.";
   var SIGNIN_EXPIRED = "Your sign-in expired. Sign in again.";
-  function signIn(what) { return "<b>Sign in to " + esc(what) + '.</b> <button class="link" data-act="about">How</button>'; }
-  return { signIn: signIn, SIGNIN_HOW: SIGNIN_HOW, SIGNIN_EXPIRED: SIGNIN_EXPIRED, divName: divName, str: str, money: money, esc: esc, plain: plain, flipName: flipName, posGroup: posGroup, POS_ORDER: POS_ORDER, etStamp: etStamp, etRecorded: etRecorded, etRange: etRange, etKickoff: etKickoff, dateLabel: dateLabel, commonCode: commonCode };
+  // #1572 review: on a view-only copy (config writes: false) every sign-in prompt says the copy can't change anything (app.js sets it once at start)
+  var VIEW_ONLY = false;
+  function setViewOnly(v) { VIEW_ONLY = !!v; }
+  function signIn(what) { return VIEW_ONLY ? "<b>View only: this review copy can’t change anything.</b>" : "<b>Sign in to " + esc(what) + '.</b> <button class="link" data-act="about">How</button>'; }
+  return { signIn: signIn, setViewOnly: setViewOnly, SIGNIN_HOW: SIGNIN_HOW, SIGNIN_EXPIRED: SIGNIN_EXPIRED, divName: divName, str: str, money: money, esc: esc, plain: plain, flipName: flipName, posGroup: posGroup, POS_ORDER: POS_ORDER, etStamp: etStamp, etRecorded: etRecorded, etRange: etRange, etKickoff: etKickoff, dateLabel: dateLabel, commonCode: commonCode };
 });

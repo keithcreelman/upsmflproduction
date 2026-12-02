@@ -34,7 +34,13 @@
     return u.toString();
   }
   // the module's one network line
-  function send(url, opts) { return root.fetch(url, opts); }
+  // #1572 review (Keith 2026-12-02): a view-only copy (config writes: false, the Beta review build only) sends NO POST. Enforced here, the one place
+  // every request of this file goes through, and again in post() below; the screens say "view only" and never sign in (app.js checkMe).
+  function viewOnly(cfg) { var c = cfg || root.UPS2027_CONFIG; return !!(c && c.writes === false); }
+  function send(url, opts) {
+    if (viewOnly() && String((opts && opts.method) || "GET").toUpperCase() !== "GET") return Promise.reject(new Error("View-only copy: nothing was sent"));
+    return root.fetch(url, opts);
+  }
   function readJson(r) { return r.text().then(function (t) { var j = null; try { j = JSON.parse(t); } catch (e) { j = null; } return { status: r.status, ok: r.ok, body: j, ledger: r.headers.get("x-ups-ledger-state") || "" }; }); }
   function getJson(url) { return send(url, { method: "GET", mode: "cors", credentials: "omit", cache: "no-store", redirect: "error" }).then(readJson); }
 
@@ -79,6 +85,7 @@
     "/api/waivers/bbid-plan", "/api/waivers/fcfs",
     "/commish-contract-update", "/offer-mym"];   // Contracts R17b (Keith 2026-11-29): an extension, through the classic app's route with the owner's own sign-in   // Market R14 (Keith 2026-11-28): the classic app's blind-bid group and first-come add   // respond: a partner's answer (test worker only)   // Trades v2 (Keith 2026-11-26): the classic app's 3-team routes
   function post(cfg, route, bodyObj, key, params) {
+    if (viewOnly(cfg)) return Promise.reject(new Error("View-only copy: nothing was sent"));
     var t = token();
     if (WRITES.indexOf(route) < 0 || !t) return Promise.reject(new Error(!t ? "Not signed in" : "Unknown write"));
     var p = Object.assign({}, params || {}); p[SESSION] = t;

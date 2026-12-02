@@ -85,6 +85,11 @@ BETA_EDITS["index.html"].push(TEST_EDITS["index.html"].find((e) => e[0] === '<sc
 // xFP (#1283, R31): ONLY the Test page loads the season's expected-points copy; the Beta and the Preview never carry it, so their xFP PPG and Over
 // Expectations stay "Not Available" (DECISIONS.md, Release boundaries) until Keith's go. Applied after the edit above (it matches the text that edit wrote).
 TEST_EDITS["index.html"].push(['<script src="lib/rules.js"></script>\n<script src="app.js"></script>', '<script src="lib/rules.js"></script>\n<script src="shared/xfp_season.pure.js"></script>\n<script src="app.js"></script>']);
+// #1572 review: the Beta REVIEW copy (build.mjs --beta --review): view only, labeled as a review copy. Never part of the live Beta (BETA_EDITS).
+export const REVIEW_EDITS = {
+  "config.js": [['\n  contractWrites: false,', '\n  contractWrites: false,\n  writes: false,']],
+  "index.html": [["<title>UPS 2.0 BETA</title>", "<title>UPS 2.0 BETA · REVIEW COPY</title>"]],
+};
 export function applyTestEdits(name, text, map = TEST_EDITS) {
   const edits = map[name] || [];
   let out = text; const problems = [];
@@ -571,6 +576,8 @@ export function build(outDir, srcDir = SRC, git = gitState, sharedDir = SHARED_D
   if (state && !/^[0-9a-f]{40}$/.test(state.commit)) problems.push("the source commit is not a full 40-character git commit id");
   if (state && state.dirty && !opts.dev) problems.push("the git working tree has uncommitted changes: commit them first, so the build names the commit it came from");
   const test = opts.target === TEST_MODE, beta = opts.target === BETA_MODE, live = test || beta;   // live: the Test or the Beta target
+  const review = beta && !!opts.review;   // the Beta review copy (view only)
+  if (opts.review && !beta) problems.push("--review is only for the Beta target");
   if (opts.target && !live) problems.push(`unknown build target "${opts.target}"`);
   const present = listSrc(srcDir);
   for (const f of FILES) if (!present.includes(f)) problems.push(`missing from src/: ${f}`);
@@ -588,9 +595,11 @@ export function build(outDir, srcDir = SRC, git = gitState, sharedDir = SHARED_D
       text = e.text;
       // R33 (Keith 2026-12-02, "correct build stamp"): About › Build names the target and the source commit, never the Preview's "preview0.2"
       if (f === "config.js" && state && state.commit) {
-        const st = applyTestEdits(f, text, { "config.js": [['build: "preview0.2"', 'build: "' + (test ? "test" : "beta") + " " + state.commit.slice(0, 8) + '"']] });
+        const st = applyTestEdits(f, text, { "config.js": [['build: "preview0.2"', 'build: "' + (test ? "test" : review ? "beta-review" : "beta") + " " + state.commit.slice(0, 8) + '"']] });
         problems.push(...st.problems); text = st.text;
       }
+      // #1572 review (Keith 2026-12-02): the Beta REVIEW copy only (--beta --review): the whole page is view only; separate from the live Beta config
+      if (review) { const rv = applyTestEdits(f, text, REVIEW_EDITS); problems.push(...rv.problems); text = rv.text; }
       buf = Buffer.from(text, "utf8");
       if (test && (text.includes("74598") || text.includes(PROD_WORKER))) problems.push(`${f}: the test build still names the production league or worker`);
       if (beta && (text.includes(TEST_WORKER) || text.includes('"' + TEST_LEAGUE + '"'))) problems.push(`${f}: the beta build names the test league or worker`);
@@ -653,7 +662,7 @@ export function build(outDir, srcDir = SRC, git = gitState, sharedDir = SHARED_D
   else if (m[1] !== (test ? TEST_MODE : beta ? BETA_MODE : MODE)) problems.push(`config.js says mode "${m[1]}", but this build only makes "${test ? TEST_MODE : beta ? BETA_MODE : MODE}"`);
   if (problems.length) return { ok: false, problems };
   const digest = digestOf(files);
-  const manifest = { build: test ? "test" : beta ? "beta" : "preview0", mode: test ? TEST_MODE : beta ? BETA_MODE : MODE, source: { commit: state.commit }, digest, files: files.map(({ path: p, bytes, sha256 }) => ({ path: p, bytes, sha256 })) };
+  const manifest = { build: test ? "test" : review ? "beta-review" : beta ? "beta" : "preview0", mode: test ? TEST_MODE : beta ? BETA_MODE : MODE, source: { commit: state.commit }, digest, files: files.map(({ path: p, bytes, sha256 }) => ({ path: p, bytes, sha256 })) };
   if (opts.dev) manifest.dev = true; // not accepted by deploy_preview.mjs
   let written = files;
   if (opts.bundle) {
@@ -725,7 +734,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const dev = process.argv.includes("--dev");
     const target = process.argv.includes("--test") ? TEST_MODE : process.argv.includes("--beta") ? BETA_MODE : undefined;   // --test: the Test target (TEST_EDITS); --beta: the Beta target (BETA_EDITS)
     const out = path.resolve(process.argv.slice(2).find((a) => !a.startsWith("--")) || path.join(ROOT, target ? (dev ? "dist-" + target + "-dev" : "dist-" + target) : (dev ? "dist-dev" : "dist")));
-    const r = build(out, SRC, gitState, SHARED_DIR, LOCK, { dev, target, bundle: process.argv.includes("--bundle") });   // --bundle: fix A (one versioned file)
+    const r = build(out, SRC, gitState, SHARED_DIR, LOCK, { dev, target, bundle: process.argv.includes("--bundle"), review: process.argv.includes("--review") });   // --review: the Beta review copy (view only)   // --bundle: fix A (one versioned file)
     if (!r.ok) { console.error("Build refused:\n  " + r.problems.join("\n  ")); process.exit(1); }
     console.log(`Built ${r.manifest.files.length} files (mode ${r.manifest.mode}) into ${out}\nsource commit ${r.manifest.source.commit}\nartifact digest ${r.digest}`);
   }

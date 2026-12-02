@@ -138,8 +138,12 @@
     if (!rec || rec.state === "loading") return { has: false, line: "", html: '<div class="sec2">Injury</div><div class="ex" aria-busy="true">Checking injuries…</div>' };
     if (rec.state !== "ok" || !rec.data || !fresh) return { has: false, line: "", html: '<div class="sec2">Injury</div><div class="ex wn">Injury status can’t be checked right now.</div>' };
     var d = rec.data, e = (d.players && d.players[p.id]) || {}, ret = (d.returns && d.returns[p.id]) || {};
-    var mfl = e.mfl || null, rep = e.report || null, ros = e.roster || null;
     var mf = d.mfl_feed || {}, rf = d.report_feed || {}, of = d.roster_feed || {};
+    // Each source counts only while it is valid on its own, by the shared resolver's rules (site/shared/injury_status.js resolve): the official
+    // report only when report_feed.current is true (a fresh read can still carry last week's rows: #1572 Codex finding 1); MFL's game status and
+    // MFL's roster designations unless their feed says it failed (ok === false). MFL's expected return goes with the MFL source it came from.
+    var mflOk = mf.ok !== false, rosOk = of.ok !== false, repOk = rf.current === true;
+    var mfl = mflOk ? e.mfl || null : null, rep = repOk ? e.report || null : null, ros = rosOk ? e.roster || null : null;
     var kv = [], line = [];
     if (ros && (ros.label || ros.status)) {
       kv.push(["Roster designation", esc(ros.label || ros.status) + (ros.detail ? " · " + esc(ros.detail) : ""), "MFL" + (of.updated_utc ? ", updated " + esc(stamp(of.updated_utc)) : "")]);
@@ -156,8 +160,9 @@
       if (!line.length && rep.status) line.push(str(rep.status) + (rep.injury ? " · " + str(rep.injury) : ""));
     }
     // MFL's expected return: its own estimate (Keith 2026-12-02), never a clearance; the lineup checks don't use it
-    var rd = calDate(ret.mfl && ret.mfl.return_date) || calDate(ret.mfl && ret.mfl.exp_return) || calDate(ret.roster && ret.roster.exp_return);
-    var rawRet = str((ret.mfl && (ret.mfl.exp_return || ret.mfl.return_date)) || (ret.roster && ret.roster.exp_return));
+    var rm = mfl ? ret.mfl : null, rr = ros ? ret.roster : null;
+    var rd = calDate(rm && rm.return_date) || calDate(rm && rm.exp_return) || calDate(rr && rr.exp_return);
+    var rawRet = str((rm && (rm.exp_return || rm.return_date)) || (rr && rr.exp_return));
     if (kv.length) {
       var today = now != null ? etYmd(now) : "";
       if (rd) kv.push(["Expected return", esc(rd.text) + (today && rd.ymd < today ? '<small class="wn">This date has passed; MFL hasn’t updated it.</small>' : ""), "MFL’s estimate"]);
@@ -165,10 +170,13 @@
       else kv.push(["Expected return", "No date given", "MFL"]);
       if (rd && !(today && rd.ymd < today)) line.push("MFL est. return " + rd.text.replace(/, \d{4}$/, ""));
     }
-    if (rf.current === false) kv.push(["Official NFL report", "Not available right now", ""]);
-    var html = '<div class="sec2">Injury</div>' + (kv.length ? '<div class="kv">' + kv.map(function (r) { return "<b>" + esc(r[0]) + "</b><span>" + r[1] + (r[2] ? '<small class="mu">' + r[2] + "</small>" : "") + "</span>"; }).join("") + "</div>" :
-      '<div class="ex">No injury listed' + (mf.updated_utc ? " (MFL, " + esc(stamp(mf.updated_utc)) + ")" : "") + ".</div>" + (rf.current === false ? '<div class="ex">The official NFL report isn’t available right now.</div>' : ""));
-    return { has: kv.length > 0 && line.length > 0, line: line.join(" · "), html: html };
+    var facts = kv.length, notes = [];
+    if (!repOk) notes.push("The official NFL report isn’t available right now.");
+    if (!mflOk) notes.push("MFL’s injury list couldn’t be read right now.");
+    var none = mflOk ? "No injury listed" + (mf.updated_utc ? " (MFL, " + esc(stamp(mf.updated_utc)) + ")" : "") + "." : "";
+    var html = '<div class="sec2">Injury</div>' + (facts ? '<div class="kv">' + kv.map(function (r) { return "<b>" + esc(r[0]) + "</b><span>" + r[1] + (r[2] ? '<small class="mu">' + r[2] + "</small>" : "") + "</span>"; }).join("") + "</div>" : (none ? '<div class="ex">' + none + "</div>" : "")) +
+      notes.map(function (n) { return '<div class="ex">' + n + "</div>"; }).join("");
+    return { has: facts > 0 && line.length > 0, line: line.join(" · "), html: html };
   }
 
   // ---------- bio ----------

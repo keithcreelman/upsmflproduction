@@ -77,6 +77,10 @@
   // R33 (Keith 2026-12-02): Extend and MYM send nothing where the config turns contract writes off (the Beta, until the security release's final
   // permissions and submission behavior are known). Their chips stay view only and open the player's Contract tab, as before R17b.
   S.contractWrites = cfg.contractWrites !== false;
+  // #1572 review (Keith 2026-12-02): writes false makes the WHOLE page view only (the Beta review copy; never the live Beta): it never signs in,
+  // lib/submit.js refuses every write request, and the banner and sign-in prompts say so.
+  S.writes = cfg.writes !== false;
+  if (!S.writes && U.format && U.format.setViewOnly) U.format.setViewOnly(true);
   S.threeRespond = cfg.threeRespond !== false;   // 3-team partners answer in the app only where the worker has the respond route on (production: off until Keith rules; Discord buttons answer)
   S.rsUi = S.scoresUi && U.research && S.nflRoutes ? U.research : null;   // player news and depth charts (Keith 2026-11-29 "Player card + Market"), Test target only
   S.rs = S.rsUi ? U.research.fresh() : null;
@@ -711,6 +715,7 @@
   // Whose team this device is signed in as (MFL's answer through the worker). Submit is offered only on that team.
   function checkMe() {
     if (!S.submitMode) return;
+    if (!S.writes) { S.me = { signedIn: false, why: "View-only review copy" }; return; }   // a stored sign-in is never used here
     S.me = { state: "loading" };
     U.submit.whoami(cfg).then(function (m) {
       S.me = m;

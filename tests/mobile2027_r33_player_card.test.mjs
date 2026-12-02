@@ -6,6 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
+import vm from "node:vm";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { t, test, run } from "./fixtures/mini_test.mjs";
 
@@ -99,7 +100,38 @@ test("Injury: an old, failed or loading read is never shown as current", () => {
   t.match(PC.injuryInfo({ intel: { status: { state: "error" } } }, { id: "1" }, { now: NOW, fresh: true }).html, /can’t be checked right now/);
   t.match(PC.injuryInfo({ intel: { status: { state: "loading" } } }, { id: "1" }, { now: NOW, fresh: true }).html, /Checking injuries/);
   const stNo = stat({ 1: { mfl: { status: "Out" } } }, {}, { report_feed: { current: false } });
-  t.match(strip(PC.injuryInfo({ intel: { status: stNo } }, { id: "1" }, { now: NOW, fresh: true }).html), /Official NFL report Not available right now/);
+  t.match(strip(PC.injuryInfo({ intel: { status: stNo } }, { id: "1" }, { now: NOW, fresh: true }).html), /The official NFL report isn’t available right now\./);
+});
+
+// #1572 Codex finding 1 (2026-12-02): each source counts only while valid on its own. A fresh read can still carry last week's official-report rows.
+test("Injury (#1572 finding 1): stale official-report rows (report_feed.current false) never reach the headline or the details; a current report does", () => {
+  const players = { 5: { mfl: { status: "Out", details: "Knee", week: 13 }, report: { status: "Doubtful", injury: "Hamstring", practice: "Did Not Participate In Practice" } },
+    6: { report: { status: "Out", injury: "Knee", practice: "Did Not Participate In Practice" } } };
+  const stale = stat(players, {}, { report_feed: { week: 12, updated_utc: "2026-11-26T07:00:00Z", current: false, reason: "Week 13 report not out yet" } });
+  const a = PC.injuryInfo({ intel: { status: stale } }, { id: "5" }, { now: NOW, fresh: true }), ah = strip(a.html);
+  t.equal(a.line, "Out · Knee", "the headline is MFL's status only");
+  t.doesNotMatch(ah, /Doubtful|Hamstring|Did not practice|Week 12/, "no detail from the old report");
+  t.equal((ah.match(/official NFL report/gi) || []).length, 1, "the report is named once"); t.match(ah, /The official NFL report isn’t available right now\./);
+  const b = PC.injuryInfo({ intel: { status: stale } }, { id: "6" }, { now: NOW, fresh: true });
+  t.equal(b.has, false, "a player only in the stale report has no headline"); t.doesNotMatch(strip(b.html), /Out|Knee/);
+  t.match(strip(b.html), /No injury listed \(MFL, Wed 2:01 PM ET\)\. The official NFL report isn’t available right now\./);
+  // control: the same rows with a CURRENT report are shown, with its week and time
+  const cur = stat(players, {}, { report_feed: { week: 13, updated_utc: "2026-12-02T07:01:02Z", current: true } });
+  const c = strip(PC.injuryInfo({ intel: { status: cur } }, { id: "5" }, { now: NOW, fresh: true }).html);
+  t.match(c, /Official NFL report Doubtful · Hamstring · Did not practice Week 13, updated Wed 2:01 AM ET/); t.doesNotMatch(c, /isn’t available/);
+  const d = PC.injuryInfo({ intel: { status: cur } }, { id: "6" }, { now: NOW, fresh: true });
+  t.equal(d.line, "Out · Knee", "with a current report and nothing from MFL, the report is the headline");
+});
+test("Injury (#1572 finding 1): MFL's game status, MFL's designations and MFL's return each count only while their own feed is valid", () => {
+  const players = { 8: { mfl: { status: "Out", details: "Ankle" }, roster: { status: "IR", label: "Injured reserve" } } };
+  const returns = { 8: { mfl: { return_date: "2026-12-20" }, roster: { exp_return: "Jan 3, 2027" } } };
+  const mflDown = stat(players, returns, { mfl_feed: { ok: false } });
+  const m = PC.injuryInfo({ intel: { status: mflDown } }, { id: "8" }, { now: NOW, fresh: true }), mh = strip(m.html);
+  t.doesNotMatch(mh, /Ankle|Game status|Dec 20/, "nothing from a failed MFL injuries feed, its return date included");
+  t.match(mh, /Roster designation Injured reserve .* Expected return Jan 3, 2027 MFL’s estimate/); t.match(mh, /MFL’s injury list couldn’t be read right now\./);
+  const rosDown = stat(players, returns, { roster_feed: { ok: false } });
+  const r = strip(PC.injuryInfo({ intel: { status: rosDown } }, { id: "8" }, { now: NOW, fresh: true }).html);
+  t.doesNotMatch(r, /Injured reserve|Jan 3/); t.match(r, /Game status Out · Ankle .* Expected return Dec 20, 2026/);
 });
 
 test("the loader keeps MFL's return text OUT of every player row (the resolver and lineup checks can't read it) and apart in returns", async () => {
@@ -137,8 +169,16 @@ test("the Beta build: contract writes off, the build stamp names the target and 
     t.ok(r.ok, (r.problems || []).join("; "));
     const cfg = fs.readFileSync(path.join(out, "config.js"), "utf8"), html = fs.readFileSync(path.join(out, "index.html"), "utf8");
     t.match(cfg, /contractWrites: false,/); t.match(cfg, /build: "beta abcdef01"/); t.doesNotMatch(cfg, /preview0\.2/);
+    t.doesNotMatch(cfg, /writes: false/, "the LIVE Beta config never carries the review copy's view-only switch");
     t.match(html, /aria-label="UPS 2\.0 Beta"/); t.doesNotMatch(html, /Preview 0|xfp_season/);
     t.ok(fs.existsSync(path.join(out, "lib/plcard.js")));
+    // #1572 finding 2: the REVIEW copy (--beta --review) is the same build plus exactly the view-only switch and its label
+    const rv = B.build(out, SRC, () => ({ commit: "abcdef0123456789".padEnd(40, "0"), dirty: false }), FIXSH, lock, { target: "beta", review: true });
+    t.ok(rv.ok, (rv.problems || []).join("; ")); t.equal(rv.manifest.build, "beta-review"); t.equal(rv.manifest.mode, "beta");
+    const rcfg = fs.readFileSync(path.join(out, "config.js"), "utf8");
+    t.match(rcfg, /contractWrites: false,\n  writes: false,/); t.match(rcfg, /build: "beta-review abcdef01"/);
+    t.match(fs.readFileSync(path.join(out, "index.html"), "utf8"), /<title>UPS 2\.0 BETA · REVIEW COPY<\/title>/);
+    t.equal(B.build(out, SRC, () => ({ commit: "1".repeat(40), dirty: false }), FIXSH, lock, { target: "test", review: true }).ok, false, "--review is refused on the Test target");
     const rt = B.build(out, SRC, () => ({ commit: "1234567890".padEnd(40, "0"), dirty: false }), FIXSH, lock, { target: "test" });
     t.ok(rt.ok, (rt.problems || []).join("; "));
     t.match(fs.readFileSync(path.join(out, "config.js"), "utf8"), /build: "test 12345678"/); t.doesNotMatch(fs.readFileSync(path.join(out, "config.js"), "utf8"), /contractWrites/);
@@ -156,6 +196,36 @@ test("xFP Help where the page carries no copy (the Beta): Not Available, with th
   const TV = require(path.join(SRC, "lib/tabviews.js"));
   const h = TV.screenHelp({ tab: "team", sub: "performance", model: { week: 13 }, intel: {} });
   t.match(h, /xFP PPG and Over Expectations/); t.match(h, /still being checked against UPS scoring for this league/);
+});
+
+// #1572 Codex finding 2 (2026-12-02): the review copy is view only at the common POST boundary, whatever sign-in is stored
+function browser(cfgWrites) {
+  const calls = [], store = { ups_mfl_user_id: "synthetic-owner-token" };
+  const win = { location: { href: "https://candidate.example/" }, crypto: globalThis.crypto, URL, URLSearchParams, Uint8Array, JSON, Promise, String, Object, Array, Date, Number, Math, isFinite,
+    history: { replaceState() {} },
+    localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } },
+    fetch: (url, opts) => { calls.push({ url, method: String((opts && opts.method) || "GET") }); return Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve("{}"), headers: { get: () => "" } }); } };
+  win.window = win; win.UPS2027_CONFIG = { workerBase: "https://upsmflproduction.keith-creelman.workers.dev", leagueId: "74598", season: "2026", writes: cfgWrites, contractWrites: false };
+  vm.runInNewContext(fs.readFileSync(path.join(SRC, "lib/submit.js"), "utf8"), win);
+  return { calls, api: win.UPS2027.submit, cfg: win.UPS2027_CONFIG };
+}
+test("writes false: every contract, lineup, roster, trade and waiver write sends NO POST, with a synthetic sign-in stored", async () => {
+  const B = browser(false), A = B.api, c = B.cfg, fid = "0010";
+  t.equal(A.token(), "synthetic-owner-token", "the synthetic sign-in is there");
+  const tries = [
+    () => A.lineup(c, fid, 13, ["13589"]), () => A.lineup(c, fid, 14, ["13589"], { future: true }), () => A.rosterMove(c, fid, "13589", "drop_player"),
+    () => A.rosterMove(c, fid, "13589", "deactivate_ir"), () => A.extend(c, fid, { dry_run: 0, franchise_id: fid }), () => A.mym(c, fid, { dry_run: 0, franchise_id: fid }),
+    () => A.trades.check(c, fid, []), () => A.trades.action(c, fid, "accept", "1", ""), () => A.trades.create(c, { franchise_id: fid }, false), () => A.trades.counter(c, fid, "1", {}),
+    () => A.trades.threeCreate(c, fid, {}), () => A.trades.threeCancel(c, fid, "1"), () => A.trades.threeRespond(c, fid, "1", "accept"), () => A.trades.threeRecheck(c, fid, "1"),
+    () => A.waivers.bid(c, fid, 1, []), () => A.waivers.add(c, fid, "16000", []),
+  ];
+  for (const f of tries) { try { await f(); } catch (e) { /* refused */ } }
+  t.equal(B.calls.filter((x) => x.method !== "GET").length, 0, "no POST left the page");
+  t.equal(B.calls.filter((x) => /submit-lineup|roster-workbench\/action|trades|waivers\/(bbid-plan|fcfs)|commish-contract-update|offer-mym/.test(x.url) && x.method !== "GET").length, 0);
+  // the boundary itself: even a direct send of a POST is refused (control: the same page with writes on does send it)
+  const on = browser(undefined);
+  try { await on.api.rosterMove(on.cfg, fid, "13589", "drop_player"); } catch (e) { /* the fake answers {} */ }
+  t.ok(on.calls.some((x) => x.method === "POST" && /roster-workbench\/action/.test(x.url)), "control: with writes on, the same call does POST");
 });
 
 test("Test-site fix: the lineup attention line says nothing about the opponent while the games read is out", () => {

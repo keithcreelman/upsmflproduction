@@ -911,6 +911,25 @@ test("R33 contractWrites false: the MYM and Extend chips open his Contract tab, 
   t.doesNotMatch(a.html(), /aria-label="Extend a contract"|<h3>MYM /, "a forged tap opens no sheet"); t.equal(a.W.posts.length, 0, "nothing is sent");
 });
 
+// ---- #1572 Codex finding 2 (2026-12-02): writes false (the Beta REVIEW copy only): the whole page is view only, whatever sign-in is stored ----
+test("#1572 writes false: with a synthetic sign-in stored, the page never signs in, says view only, and no contract, lineup, roster, trade or waiver tap sends a POST", async () => {
+  const rw = rwWithKittle(), a = await cxBoot({ rw, beta: true, cfg: { contractWrites: false, writes: false } });
+  t.equal(a.calls.filter((c) => c.path === "/api/me").length, 0, "the stored sign-in is never checked or used");
+  let html = a.html();
+  t.match(text(html), /Review copy · real league · view only/); t.doesNotMatch(html, /moves are real/i);
+  t.doesNotMatch(html, /data-act="(cxmym|cxext|submit|moveconfirm|trpropose|trsend|traccept|mkgo|mkaddsend)"/, "no write control is drawn");
+  // forged taps on every write action, on every screen that has one
+  const forged = [["cxmym", "16896"], ["cxext", "13299"], ["cxextgo", ""], ["move", "drop_player"], ["moveconfirm", ""], ["submit", ""], ["leavesubmit", ""],
+    ["trpropose", ""], ["trsend", ""], ["trsendack", ""], ["traccept", "1"], ["tracceptgo", ""], ["trdecline", "1"], ["trdeclinego", ""], ["trcancelgo", ""],
+    ["tr3accept", "1"], ["tr3acceptgo", ""], ["mkgo", ""], ["mkaddsend", ""], ["mkadddrop", ""]];
+  await a.click({ "data-act": "card", "data-pid": "16896", "data-tab": "contract" }); await tick(20);
+  for (const [act, v] of forged) await a.click({ "data-act": act, "data-v": v });
+  for (const tab of ["home", "market", "league", "team"]) { await a.click({ "data-act": "nav", "data-v": tab }); await tick(20); for (const [act, v] of forged) await a.click({ "data-act": act, "data-v": v }); }
+  await tick(150);
+  t.equal(a.W.posts.length, 0, "no POST reached the worker"); t.equal(a.calls.filter((c) => c.method === "POST").length, 0, "no POST left the page");
+  await a.click({ "data-act": "about" }); t.match(text(a.html()), /View-only review copy\. Sign-in is off here and nothing can be sent\./);
+});
+
 // ---- Contracts R17c, MYM (Keith 2026-11-29 "Next"; canon §C3) ----
 test("MYM R17c: the owner's in-season pickup, 2 or 3 years at the same salary, the window from the shared rule, one write to /offer-mym, confirmed from MFL (the worker's -MYM status)", async () => {
   const rw = rwWithKittle(), a = await cxBoot({ rw });

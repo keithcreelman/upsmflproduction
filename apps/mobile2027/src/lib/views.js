@@ -1054,6 +1054,7 @@
   // Keith 2026-11-29 ("unnecessary verbiage"): on the live targets About is just the data time, Reload and Display; the preview's build notes stay on Preview 0
   function accountCard(S) {
     var me = S.me || {}, t = me.signedIn && S.model ? S.model.teams.filter(function (x) { return x.id === me.fid; })[0] : null;
+    if (S.writes === false) return '<div class="card"><h2>Account</h2><div class="ex"><b>View-only review copy.</b> Sign-in is off here and nothing can be sent.</div></div>';
     if (me.state === "loading") return '<div class="card"><h2>Account</h2><div class="ex">Checking your sign-in…</div></div>';
     if (me.signedIn) return '<div class="card"><h2>Account</h2><div class="ex">Signed in as <b>' + esc(t ? t.name : me.name || me.fid) + '</b>.</div><button class="btn blk" data-act="signout">Sign out</button></div>';
     return '<div class="card"><h2>Account</h2><div class="ex"><b>Not signed in.</b> ' + esc(F.SIGNIN_HOW) + "</div></div>";
@@ -1092,7 +1093,7 @@
   // R8: in recorded mode the marker is one short line, "Test · Recorded data", with the "Known issues" button; the two capture times are in About.
   function envBar(S) {
     var on = sampleOn(S), rec = !on && !!S.recorded;
-    var txt = !on && S.submitMode ? (S.beta ? "BETA · real league · moves are real" : "Test league · moves are real") : SM.envText(on, rec);   // the Test target writes to league 25625; the Beta target to the real league
+    var txt = !on && S.submitMode ? (S.writes === false ? "Review copy · real league · view only" : S.beta ? "BETA · real league · moves are real" : "Test league · moves are real") : SM.envText(on, rec);   // the Test target writes to league 25625; the Beta target to the real league
     return '<div class="envbar' + (on ? " sample" : rec ? " rec" : "") + '"><span>' + esc(txt) + "</span>" + (rec ? ' <button class="link" data-act="about">Known issues</button>' : "") + "</div>";
   }
   function sampleScreen() {
