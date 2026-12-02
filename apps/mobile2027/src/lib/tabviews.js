@@ -364,7 +364,9 @@
         h("Tot. Pts. and PPG", "Tot. Pts. is his MFL scores added up. PPG is points per game scored.") +
         h("Ranks", "QB2 is his place at his position. A range like QB2–4 means it isn’t final yet. The PPG rank needs scores in at least half his team’s games.") +
         (xfpData() ? h("xFP PPG", "Expected points per game from his usage: what his targets, carries and throws usually score in UPS scoring, without yardage bonuses. It isn’t a forecast. QB, RB, WR and TE only.") +
-          h("Over Expectations", "His points per game from catches, yards, touchdowns, first downs, two-point plays and interceptions, minus his xFP PPG, over the same games. Yardage bonuses, sacks and fumbles count on neither side, so it can differ from his PPG minus his xFP PPG. Above zero, he scored more than his usage usually gives.") : "") +
+          h("Over Expectations", "His points per game from catches, yards, touchdowns, first downs, two-point plays and interceptions, minus his xFP PPG, over the same games. Yardage bonuses, sacks and fumbles count on neither side, so it can differ from his PPG minus his xFP PPG. Above zero, he scored more than his usage usually gives.") :
+          // R33 (Keith 2026-12-02): where the page carries no xFP copy (the Beta), say why the two slots read Not Available
+          h("xFP PPG and Over Expectations", "Not Available yet. These expected-points figures are still being checked against UPS scoring for this league. They’ll appear once that check is signed off.")) +
         h("Projection", "MFL’s last projection before his game. None on a bye.") +
         h("Search and sort", "Search finds this team’s players. If no one matches, you can search the other teams. Free agents aren’t searched.") +
         (SR && SR.helpText ? h("Season stat ranks", esc(SR.helpText())) : "");

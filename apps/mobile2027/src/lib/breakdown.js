@@ -205,6 +205,8 @@
     // the game-stats read: one line when it is not there
     if (!boxRec || boxRec.state === "loading") return out + '<div class="ex">Loading game stats…</div>';
     if (boxRec.state === "absent") return out + '<div class="ex">Game stats aren’t in this recording; the game log shows fantasy points only.</div>';
+    // R33: the Worker answered but has no NFL id for him (the Test league's database has no id map): Try again can't change that, so it isn't offered
+    if (boxRec.state === "error" && boxRec.error === "player not matched to NFL records") return out + '<div class="ex">No NFL game stats for him: he isn’t matched to NFL records yet.</div>';
     if (boxRec.state === "error") return out + '<div class="ex wn">Game stats didn’t load. <button class="link" data-act="retrybox" data-pid="' + esc(pid) + '">Try again</button></div>';
     var notes = [];
     if (boxRec.data.through != null && boxRec.data.through < C.week) notes.push("Game stats are in through Week " + boxRec.data.through + ".");

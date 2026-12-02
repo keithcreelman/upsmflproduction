@@ -143,12 +143,14 @@ test("only what the screens use is kept: games and per-game averages from the ma
     const g = Object.values(mu.data.games)[0]; t.deepEqual(Object.keys(g).sort(), ["isHome", "kickoff", "opp", "passDefRank", "rushDefRank", "status"]);   // Market R14 (2026-11-28): the defense ranks draw the opponent rank
     t.ok(Object.keys(mu.data.games).length >= 20 && Object.values(mu.data.avg).every((a) => typeof a.avg === "number" && !Number.isNaN(a.avg)));
     const ss = await L.loadStatus(); t.equal(ss.state, "ok");
-    t.doesNotMatch(JSON.stringify(ss.data), /exp_return|return_date/);
+    // R33 (Keith 2026-12-02): the return text is kept ONLY apart, in ss.data.returns (the player card shows it as MFL's estimate); no player row has it
+    t.doesNotMatch(JSON.stringify(ss.data.players), /exp_return|return_date/);
+    t.match(JSON.stringify(ss.data.returns), /exp_return/, "MFL's estimate is kept apart for the player card");
     t.match(JSON.stringify(FX2.player_status), /exp_return/, "(control: the recording does carry it)");
     const sample = Object.entries(FX2.player_status.players).find(([, v]) => v.mfl || v.roster);
     const kept = ss.data.players[sample[0]]; const src = sample[1].mfl || sample[1].roster, key = sample[1].mfl ? "mfl" : "roster";
     Object.keys(src).filter((k) => k !== "exp_return" && k !== "return_date").forEach((k) => t.equal(JSON.stringify(kept[key][k]), JSON.stringify(src[k]), "kept unchanged: " + k));
-    t.deepEqual(Object.keys(ss.data).sort(), Object.keys(FX2.player_status).sort(), "every feed field is still there");
+    t.deepEqual(Object.keys(ss.data).filter((k) => k !== "returns").sort(), Object.keys(FX2.player_status).sort(), "every feed field is still there (plus the separate returns)");
     // the source recording is not modified by the stripping
     t.match(JSON.stringify(FX2.player_status.players[sample[0]]), /exp_return/);
   } finally { done(); }

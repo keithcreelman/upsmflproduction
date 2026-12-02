@@ -141,7 +141,7 @@ function boot(opts = {}) {
   ctx.matchMedia = () => ({ matches: false, addEventListener() {} });
   ctx.addEventListener = () => {};
   vm.runInContext(INJURY_PURE, ctx);
-  for (const f of ["config.js", "lib/format.js", "lib/contract.js", "lib/reviewed_names.js", "lib/adjust.js", "lib/model.js", "lib/roster.js", "lib/planner.js", "lib/coverage.js", "lib/data.js", "lib/recorded.js", "lib/photo.js", "lib/sample.js", "lib/clubhist.js", "lib/ranks.js", "lib/complete.js", "lib/boxlog.js", "lib/statranks.js", "lib/tabviews.js", "lib/breakdown.js", "lib/standings.js", "lib/standview.js", "lib/views.js", "lib/submit.js", "lib/tradeimpact.js", "lib/trades.js", "lib/market.js", "shared/live_scoring.pure.js", "lib/scores.js", "shared/standings_race.js", "shared/standings_clinch.js", "shared/odds_display.js", "lib/standings_sample.js", "lib/research.js", "lib/finder.js", "lib/calendar.js", "shared/rules_topics.pure.js", "lib/rules.js", "app.js"]) {
+  for (const f of ["config.js", "lib/format.js", "lib/contract.js", "lib/reviewed_names.js", "lib/adjust.js", "lib/model.js", "lib/roster.js", "lib/planner.js", "lib/coverage.js", "lib/data.js", "lib/recorded.js", "lib/photo.js", "lib/sample.js", "lib/clubhist.js", "lib/ranks.js", "lib/complete.js", "lib/boxlog.js", "lib/statranks.js", "lib/tabviews.js", "lib/breakdown.js", "lib/standings.js", "lib/standview.js", "lib/plcard.js", "lib/views.js", "lib/submit.js", "lib/tradeimpact.js", "lib/trades.js", "lib/market.js", "shared/live_scoring.pure.js", "lib/scores.js", "shared/standings_race.js", "shared/standings_clinch.js", "shared/odds_display.js", "lib/standings_sample.js", "lib/research.js", "lib/finder.js", "lib/calendar.js", "shared/rules_topics.pure.js", "lib/rules.js", "app.js"]) {
     if (f === "app.js" && opts.cx) {
       vm.runInContext(CX_FIX("contract_windows.js"), ctx, { filename: "shared/contract_windows.js" });
       vm.runInContext(FOA_PURE, ctx, { filename: "shared/front_office_actions.pure.js" });
@@ -152,7 +152,7 @@ function boot(opts = {}) {
       for (const g of ["lib/transactions.js", "lib/contracts_hub.js"]) vm.runInContext(read(g), ctx, { filename: g });
     }
     vm.runInContext(f === "shared/rules_topics.pure.js" ? RULES_PURE : f === "shared/live_scoring.pure.js" ? LIVE_PURE : f.startsWith("shared/") ? fs.readFileSync(path.join(HERE, "fixtures/mobile2027", f), "utf8") : read(f), ctx, { filename: f });
-    if (f === "config.js") Object.assign(ctx.UPS2027_CONFIG, { data: "live", leagueId: "25625", workerBase: "https://ups-test.keith-creelman.workers.dev", projections: "mfl" }, opts.beta ? { mode: "beta", leagueId: "74598", workerBase: "https://upsmflproduction.keith-creelman.workers.dev", nflRoutes: false, idempotencyHeader: false } : {});   // as the Test build sets it (its Test-only reads); opts.beta: as the Beta build sets it
+    if (f === "config.js") Object.assign(ctx.UPS2027_CONFIG, { data: "live", leagueId: "25625", workerBase: "https://ups-test.keith-creelman.workers.dev", projections: "mfl" }, opts.beta ? { mode: "beta", leagueId: "74598", workerBase: "https://upsmflproduction.keith-creelman.workers.dev", nflRoutes: false, idempotencyHeader: false } : {}, opts.cfg || {});   // as the Test build sets it (its Test-only reads); opts.beta: as the Beta build sets it
   }
   const el = (attrs, value) => ({ value, classList: { contains: (c) => attrs.class === c }, getAttribute: (k) => (k in attrs ? attrs[k] : null) });
   const click = async (attrs) => { const e = el(attrs); (listeners.click || []).forEach((fn) => fn({ target: { closest: () => e } })); await tick(); };
@@ -896,6 +896,19 @@ test("Extend R17b, loaded (Keith 2026-11-29: \"make sure you check the loaded co
   a.W.mflContract = null; a.W.roster = [];
   await a.click({ "data-act": "cxext", "data-v": "13299" }); await a.click({ "data-act": "cxopt", "data-v": "L" }); await a.click({ "data-act": "cxextgo" }); await tick(150);
   t.match(text(a.html()), /Not extended .* Why: Couldn’t check your loaded contracts on MFL\./); t.equal(a.W.posts.length, 0);
+});
+
+// ---- R33 (Keith 2026-12-02): contractWrites false (the Beta): Extend and MYM stay view only and nothing is sent ----
+test("R33 contractWrites false: the MYM and Extend chips open his Contract tab, the Actions box says to use Front Office, and a direct tap sends nothing", async () => {
+  const rw = rwWithKittle(), a = await cxBoot({ rw, cfg: { contractWrites: false } });
+  let html = a.html();
+  t.doesNotMatch(html, /data-act="cxmym"|data-act="cxext"/, "no chip opens an action");
+  t.match(html, /<button class="cxa[^"]*" data-act="card" data-pid="16896" data-tab="contract"[^>]*>MYM/, "the MYM chip opens his Contract tab");
+  await a.click({ "data-act": "card", "data-pid": "16896", "data-tab": "contract" }); await tick(30);
+  html = a.html();
+  t.doesNotMatch(html, /data-act="cxmym"|data-act="cxext"/); t.match(text(html), /MYM open until [A-Z][a-z]{2} \d{1,2}, 2026 · \d+d left Use Front Office for now\./);
+  await a.click({ "data-act": "cxmym", "data-v": "16896" }); await a.click({ "data-act": "cxext", "data-v": "13299" }); await tick(40);
+  t.doesNotMatch(a.html(), /aria-label="Extend a contract"|<h3>MYM /, "a forged tap opens no sheet"); t.equal(a.W.posts.length, 0, "nothing is sent");
 });
 
 // ---- Contracts R17c, MYM (Keith 2026-11-29 "Next"; canon §C3) ----

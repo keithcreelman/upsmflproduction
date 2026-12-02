@@ -74,6 +74,9 @@
   // routes yet (cfg.nflRoutes false): those screens stay off until it does. The Test target has them.
   S.nflRoutes = cfg.nflRoutes !== false;
   S.beta = cfg.mode === "beta";
+  // R33 (Keith 2026-12-02): Extend and MYM send nothing where the config turns contract writes off (the Beta, until the security release's final
+  // permissions and submission behavior are known). Their chips stay view only and open the player's Contract tab, as before R17b.
+  S.contractWrites = cfg.contractWrites !== false;
   S.threeRespond = cfg.threeRespond !== false;   // 3-team partners answer in the app only where the worker has the respond route on (production: off until Keith rules; Discord buttons answer)
   S.rsUi = S.scoresUi && U.research && S.nflRoutes ? U.research : null;   // player news and depth charts (Keith 2026-11-29 "Player card + Market"), Test target only
   S.rs = S.rsUi ? U.research.fresh() : null;
@@ -258,6 +261,30 @@
     Array.prototype.forEach.call(appEl.querySelectorAll("[data-bdpid]") || [], function (el) { var v = el.getAttribute("data-bdpid"); if (v) ids[v] = true; });   // any other call site
     return ids;
   }
+  // R33: what the player card's Schedule tab, injury detail and bio read: MFL's season schedule (shared with the game log), the injury read
+  // (shared with the roster chips) and his MFL details (one small read, asked once per player and kept as long as the player list).
+  // Each read is asked only where it is shown: the injury read on opening (the line under his name), the schedule on Schedule, the details on More.
+  function ensurePlayerCard(pid, tab) {
+    if (S.sample.on || !S.model) return;
+    if (!S.intel.status || S.intel.status.state === "error" && tab === "more") ensureStatus(tab === "more");
+    if (tab === "sched") { var rec = S.intel.cal; if (!rec || rec.state === "error") intelRead(S.intel, "cal", function (f) { return loader.loadCalendar(U.complete.parseCalendar, f); }, !!rec); }   // no Performance follow-up
+    if (tab === "more") ensureBio(pid, false);
+  }
+  function ensureBio(pid, force) {
+    if (S.sample.on || !S.model || !pid || !U.plcard) return;
+    S.intel.bio = S.intel.bio || {};
+    if (cfg.data === "recorded") { S.intel.bio[pid] = { state: "absent" }; return; }   // the Preview's recording has no player details: the bio is left out, never asked
+    var rec = S.intel.bio[pid];
+    if (rec && !(force && rec.state === "error")) return;
+    S.intel.bio[pid] = { state: "loading" };
+    var mine = gen;
+    loader.loadBio(pid, !!force).then(function (r) {
+      if (mine !== gen || S.sample.on) return;
+      S.intel.bio = S.intel.bio || {};
+      S.intel.bio[pid] = r.state === "ok" ? { state: "ok", data: r.data, at: r.at || Date.now() } : r.state === "absent" ? { state: "absent" } : { state: "error", error: r.error || "" };
+      render(true);
+    });
+  }
   function ensureBox(pid, force) {
     if (S.sample.on || !S.model || !U.boxlog || !pid) return;
     S.intel.box = S.intel.box || {};
@@ -303,7 +330,7 @@
       // Keith 2026-11-28 ("A"): a future week can be set only when the worker says it checks one (an older worker writes the current week instead)
       S.futureOk = !!(S.submitMode && r.weekRead && r.weekRead.state === "ok" && r.weekRead.data && r.weekRead.data.future_lineups === true);
       S.load = { core: notes.length ? "partial" : "ok", coreNotes: notes, error: "" };
-      S.intel = { status: null, mu: {}, wk: {}, scores: {}, sched: {}, players: null, cal: null, reread: {} }; S.wk = null; S.ns = { state: "idle" }; S.live = null;
+      S.intel = { status: null, mu: {}, wk: {}, scores: {}, sched: {}, players: null, cal: null, reread: {}, bio: {} }; S.wk = null; S.ns = { state: "idle" }; S.live = null;
       S.lgd = { st: null, fs: null, model: null, sig: "", reread: {} };
       if (S.cx) S.cx.cal = null;
       S.fdp = null; S.fdpStale = true; S.fdpAsked = 0;   // draft picks: read again on the next look (Reload, a confirmed trade)
@@ -642,6 +669,7 @@
     if (S.profile.tab === "perf") ensurePerformance();
     if (S.profile.tab === "news") rsProfile(false);
     ensureCx(false);   // the profile's Actions box shows the open contract actions on every tab
+    ensurePlayerCard(String(pid), S.profile.tab);   // R33: the injury line under his name, and the Schedule and More tabs
   }
   function closeLayer() {
     var wasProfile = !!S.profile;
@@ -1508,8 +1536,8 @@
     else if (act === "sub") { S.sub = v; render(); ensureIntel(); if (v === "trades" && S.tr) loadTrades(false); if (v === "contracts") { ensureCx(false); ensureFdp(false); } }
     else if (act === "cxretry" && S.cx) { render(); ensureCx(true); }
     else if (act === "cxf" && S.cx) { S.cx.f = v || ""; render(); }   // Contracts: the Contract actions filter (narrows the contracts list)
-    else if (act === "cxext" && S.cx && S.submitMode) { S.cx.ext = { pid: v, kind: "ext", opt: null, busy: false }; S.sheet = "cxext"; render(); }
-    else if (act === "cxmym" && S.cx && S.submitMode) { S.cx.ext = { pid: v, kind: "mym", opt: null, busy: false }; S.sheet = "cxext"; render(); }
+    else if (act === "cxext" && S.cx && S.submitMode && S.contractWrites) { S.cx.ext = { pid: v, kind: "ext", opt: null, busy: false }; S.sheet = "cxext"; render(); }
+    else if (act === "cxmym" && S.cx && S.submitMode && S.contractWrites) { S.cx.ext = { pid: v, kind: "mym", opt: null, busy: false }; S.sheet = "cxext"; render(); }
     else if (act === "cxopt" && S.cx && S.cx.ext && !S.cx.ext.busy) { S.cx.ext.opt = v === "L" && S.cx.ext.kind !== "mym" ? "L" : parseInt(v, 10); S.cx.ext.y2 = null; S.cx.ext.y2txt = null; render(true); }
     else if (act === "cxextno" && S.cx && S.cx.ext && !S.cx.ext.busy) { S.cx.ext = null; S.sheet = null; render(); }
     else if (act === "cxextgo") cxExtend();   // Team › Trades (Keith 2026-11-28)
@@ -1581,7 +1609,9 @@
     else if (act === "skin") { S.skin = v; setPref("skin", v); applySkin(); render(true); }
     else if (act === "vib") { S.vib = v; setPref("vib", v); applySkin(); render(true); }
     else if (act === "tog") { S.flags[v] = !S.flags[v]; render(true); }
-    else if (act === "ptab") { if (S.profile) { S.profile.tab = v; render(true); if (v === "perf") ensurePerformance(); if (v === "news" && S.rs) rsProfile(false); if (v === "contract") ensureCx(false); } }
+    else if (act === "ptab") { if (S.profile) { S.profile.tab = v; render(true); if (v === "perf") ensurePerformance(); if (v === "news" && S.rs) rsProfile(false); if (v === "contract") ensureCx(false); if (v === "sched" || v === "more") ensurePlayerCard(S.profile.pid, v); } }
+    else if (act === "plschedretry") { if (S.profile) { ensurePlayerCard(S.profile.pid, "sched"); render(true); } }
+    else if (act === "plbioretry") { if (S.profile) { ensureBio(S.profile.pid, true); render(true); } }
     else if (act === "retry") { S.sheet = null; S.penalty = { state: "idle" }; loadCore(); }
     else if (act === "retrypen") loadPenalty(true);
   }

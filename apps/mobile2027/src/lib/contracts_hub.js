@@ -169,7 +169,7 @@
       keys[p.id] = open.map(function (o) { return o.key; });
       byId[p.id] = '<div class="cxacts">' + open.map(function (o) {
         var n = o.dl ? o.dl.daysUntil : null, cls = n == null ? "" : n <= 14 ? " now" : n <= 45 ? " soon" : "";
-        var direct = S.submitMode && mine(S, p) && (o.key === "mym" || (o.key === "extend" && extOptions(p).length));
+        var direct = S.submitMode && S.contractWrites !== false && mine(S, p) && (o.key === "mym" || (o.key === "extend" && extOptions(p).length));   // R33: never where contract writes are off
         var act = direct ? 'data-act="' + (o.key === "mym" ? "cxmym" : "cxext") + '" data-v="' + esc(p.id) + '"' : 'data-act="card" data-pid="' + esc(p.id) + '" data-tab="contract"';
         var when = o.dl && o.dl.date ? daysText(n) : "";
         return '<button class="cxa' + cls + '" ' + act + ' aria-label="' + esc(o.label + " " + p.name + (o.dl && o.dl.date ? ", open until " + fmtDate(o.dl.date) : "")) + '">' + esc(o.label) + (when ? " · " + esc(when) : "") + "</button>";
@@ -190,11 +190,11 @@
     var own = !!S.submitMode && mine(S, p);
     return { note: "", items: openFor(S, p, p.franchiseId).map(function (o) {
       var when = o.dl && o.dl.date ? "until " + fmtDate(o.dl.date) + (o.dl.daysUntil != null ? " · " + daysText(o.dl.daysUntil) : "") : "";
-      var go = own && (o.key === "mym" || (o.key === "extend" && extOptions(p).length));
+      var go = own && S.contractWrites !== false && (o.key === "mym" || (o.key === "extend" && extOptions(p).length));   // R33: never where contract writes are off
       // Keith 2026-11-29: "no reason ... to make the buttons that large and take up 2 rows": one compact button, the days left inline; the date is in its label
       var left = o.dl && o.dl.date && o.dl.daysUntil != null ? daysText(o.dl.daysUntil) : "";
       if (go) return '<button class="btn pri cxpb" data-act="' + (o.key === "mym" ? "cxmym" : "cxext") + '" data-v="' + esc(p.id) + '" aria-label="' + esc(o.label + " " + p.name + (when ? ", " + when : "")) + '">' + esc(o.label) + (left ? " · " + esc(left) : "") + "</button>";
-      var why = !own ? "" : o.key === "extend" ? "No extension price for him yet." : "Use Front Office for now.";
+      var why = !own ? "" : S.contractWrites === false ? "Use Front Office for now." : o.key === "extend" ? "No extension price for him yet." : "Use Front Office for now.";
       return '<div class="cxpi"><span><b>' + esc(o.label) + "</b> open" + (when ? " " + esc(when) : "") + "</span>" + (why ? "<small>" + esc(why) + "</small>" : "") + "</div>";
     }) };
   }

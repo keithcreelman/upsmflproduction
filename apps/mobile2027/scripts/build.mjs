@@ -51,13 +51,16 @@ export const SUBMIT_FILE = "lib/submit.js";
 export const BETA_MODE = "beta";
 export const BETA_EDITS = {
   "config.js": [
-    ['\n  data: "recorded",', '\n  data: "live",\n  projections: "mfl",\n  nflRoutes: false,\n  idempotencyHeader: false,\n  threeRespond: false,'],
+    // R33 (Keith 2026-12-02): contractWrites false: Extend and MYM stay view only on the Beta (they are group 2: later, after the security release)
+    ['\n  data: "recorded",', '\n  data: "live",\n  projections: "mfl",\n  nflRoutes: false,\n  idempotencyHeader: false,\n  threeRespond: false,\n  contractWrites: false,'],
     ['mode: "preview"', 'mode: "' + BETA_MODE + '"'],
   ],
   "index.html": [
     ['<script src="recorded_data.js"></script>\n', ""],
     ['<script src="recorded_standings.js"></script>\n', ""],
     ["<title>UPS 2027 Preview 0</title>", "<title>UPS 2.0 BETA</title>"],
+    ['aria-label="UPS 2027 Preview 0"', 'aria-label="UPS 2.0 Beta"'],
+    ["This preview needs JavaScript.", "UPS 2.0 needs JavaScript."],
   ],
 };
 export const TEST_EDITS = {
@@ -72,6 +75,8 @@ export const TEST_EDITS = {
     ['<script src="recorded_data.js"></script>\n', ""],
     ['<script src="recorded_standings.js"></script>\n', ""],
     ["<title>UPS 2027 Preview 0</title>", "<title>UPS TEST · UPS 2027</title>"],
+    ['aria-label="UPS 2027 Preview 0"', 'aria-label="UPS 2.0 Test"'],
+    ["This preview needs JavaScript.", "UPS 2.0 needs JavaScript."],
     ['<script src="app.js"></script>', '<script src="lib/submit.js"></script>\n<script src="lib/tradeimpact.js"></script>\n<script src="lib/trades.js"></script>\n<script src="lib/market.js"></script>\n<script src="lib/scores.js"></script>\n<script src="lib/standings_sample.js"></script>\n<script src="lib/projstand.js"></script>\n<script src="lib/schedule.js"></script>\n<script src="lib/transactions.js"></script>\n<script src="lib/research.js"></script>\n<script src="lib/contracts_hub.js"></script>\n<script src="lib/finder.js"></script>\n<script src="lib/calendar.js"></script>\n<script src="shared/rules_topics.pure.js"></script>\n<script src="lib/rules.js"></script>\n<script src="app.js"></script>'],
   ],
 };
@@ -93,7 +98,7 @@ export function applyTestEdits(name, text, map = TEST_EDITS) {
 
 export const FILES = [
   "index.html", "styles.css", "team-colors.css", "config.js", "recorded_data.js", "recorded_standings.js", "app.js", "_headers",
-  "lib/format.js", "lib/reviewed_extensions.js", "lib/contract.js", "lib/reviewed_names.js", "lib/adjust.js", "lib/model.js", "lib/roster.js", "lib/planner.js", "lib/coverage.js", "lib/data.js", "lib/recorded.js", "lib/photo.js", "lib/sample.js", "lib/clubhist.js", "lib/ranks.js", "lib/complete.js", "lib/boxlog.js", "lib/statranks.js", "lib/tabviews.js", "lib/oppctx.js", "lib/breakdown.js", "lib/standings.js", "lib/standview.js", "lib/views.js",
+  "lib/format.js", "lib/reviewed_extensions.js", "lib/contract.js", "lib/reviewed_names.js", "lib/adjust.js", "lib/model.js", "lib/roster.js", "lib/planner.js", "lib/coverage.js", "lib/data.js", "lib/recorded.js", "lib/photo.js", "lib/sample.js", "lib/clubhist.js", "lib/ranks.js", "lib/complete.js", "lib/boxlog.js", "lib/statranks.js", "lib/tabviews.js", "lib/oppctx.js", "lib/breakdown.js", "lib/standings.js", "lib/standview.js", "lib/plcard.js", "lib/views.js",
 ];
 
 // Shared modules taken from site/shared/ unchanged: the contract-window rules and the taxi rule, which the next stages need.
@@ -580,7 +585,13 @@ export function build(outDir, srcDir = SRC, git = gitState, sharedDir = SHARED_D
     if (live) {
       const e = applyTestEdits(f, text, test ? TEST_EDITS : BETA_EDITS);
       problems.push(...e.problems);
-      text = e.text; buf = Buffer.from(text, "utf8");
+      text = e.text;
+      // R33 (Keith 2026-12-02, "correct build stamp"): About › Build names the target and the source commit, never the Preview's "preview0.2"
+      if (f === "config.js" && state && state.commit) {
+        const st = applyTestEdits(f, text, { "config.js": [['build: "preview0.2"', 'build: "' + (test ? "test" : "beta") + " " + state.commit.slice(0, 8) + '"']] });
+        problems.push(...st.problems); text = st.text;
+      }
+      buf = Buffer.from(text, "utf8");
       if (test && (text.includes("74598") || text.includes(PROD_WORKER))) problems.push(`${f}: the test build still names the production league or worker`);
       if (beta && (text.includes(TEST_WORKER) || text.includes('"' + TEST_LEAGUE + '"'))) problems.push(`${f}: the beta build names the test league or worker`);
     }

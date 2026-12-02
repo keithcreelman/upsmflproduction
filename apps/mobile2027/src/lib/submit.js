@@ -268,6 +268,7 @@
   // One contract write, confirmed only from MFL's read-back. statusOk says which contractStatus counts as "what was sent": the payload's own for
   // an extension; for an MYM the worker chooses Vet-MYM or Rookie-MYM itself (the payload says "Veteran"), so any -MYM status counts there.
   function contractWrite(cfg, fid, route, payload, statusOk) {
+    if (cfg && cfg.contractWrites === false) return Promise.resolve({ state: "refused", reason: "Use Front Office for now" });   // R33: the Beta sends no contract write
     if (!token()) return Promise.resolve({ state: "refused", reason: "Not signed in" });
     if (!payload || Number(payload.dry_run) !== 0 || pad4(payload.franchise_id) !== fid) return Promise.resolve({ state: "refused", reason: "Not your player" });
     var key = newKey();

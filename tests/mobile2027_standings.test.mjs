@@ -409,7 +409,7 @@ function boot() {
   ctx.matchMedia = () => ({ matches: false, addEventListener() {} }); ctx.addEventListener = (type, fn) => { winL[type] = fn; };
   vm.runInContext(INJURY_PURE, ctx);
   for (const f of SHARED3) vm.runInContext(sharedText(f), ctx, { filename: "shared/" + f });
-  const files = ["config.js", "recorded_data.js", "recorded_standings.js", "lib/format.js", "lib/contract.js", "lib/reviewed_names.js", "lib/adjust.js", "lib/model.js", "lib/roster.js", "lib/planner.js", "lib/coverage.js", "lib/data.js", "lib/recorded.js", "lib/photo.js", "lib/sample.js", "lib/clubhist.js", "lib/ranks.js", "lib/complete.js", "lib/boxlog.js", "lib/statranks.js", "lib/tabviews.js", "lib/breakdown.js", "lib/standings.js", "lib/standview.js", "lib/views.js", "app.js"];
+  const files = ["config.js", "recorded_data.js", "recorded_standings.js", "lib/format.js", "lib/contract.js", "lib/reviewed_names.js", "lib/adjust.js", "lib/model.js", "lib/roster.js", "lib/planner.js", "lib/coverage.js", "lib/data.js", "lib/recorded.js", "lib/photo.js", "lib/sample.js", "lib/clubhist.js", "lib/ranks.js", "lib/complete.js", "lib/boxlog.js", "lib/statranks.js", "lib/tabviews.js", "lib/breakdown.js", "lib/standings.js", "lib/standview.js", "lib/plcard.js", "lib/views.js", "app.js"];
   for (const f of files) vm.runInContext(read(f), ctx, { filename: f });
   const click = async (attrs, n = 30) => { const el = { getAttribute: (k) => (k in attrs ? attrs[k] : null) }; (listeners.click || []).forEach((fn) => fn({ target: { closest: () => el } })); await tick(n); };
   return { net, click, html: () => appEl.innerHTML, misses: () => Array.from(ctx.UPS2027.recorded.misses) };
