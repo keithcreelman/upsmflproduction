@@ -356,8 +356,19 @@
     host: s(window.UPS_GAMEDAY_HOST) || "www48.myfantasyleague.com",
     franchiseId: pad4(window.UPS_GAMEDAY_FRANCHISE_ID || qp.get("FRANCHISE_ID") || qp.get("FRANCHISE") || "")
   };
+  // An address taken from the page URL may name only this project's own workers (or, from a local page, a local dev
+  // server): requests to it carry the viewer's MFL sign-in, and on commissioner pages the commissioner key.
+  function upsOwnWorker(raw) {
+    try {
+      var u = new URL(String(raw || ""));
+      var local = /^(localhost|127\.0\.0\.1|\[::1\]|10(\.\d{1,3}){3}|192\.168(\.\d{1,3}){2})$/;
+      var own = u.protocol === "https:" && /^([a-z0-9-]+\.)+keith-creelman\.workers\.dev$/.test(u.hostname);
+      var dev = local.test(window.location.hostname) && local.test(u.hostname);
+      return (own || dev) && !u.username && !u.password ? String(raw).replace(/\/+$/, "") : "";
+    } catch (e) { return ""; }
+  }
   var WORKER_BASE = (function () {
-    try { var o = qp.get("worker_base"); if (o) return o.replace(/\/$/, ""); } catch (e) {}
+    try { var o = upsOwnWorker(qp.get("worker_base")); if (o) return o; } catch (e) {}
     if (typeof window.UPS_GAMEDAY_API_BASE === "string" && window.UPS_GAMEDAY_API_BASE) return s(window.UPS_GAMEDAY_API_BASE).replace(/\/$/, "");
     return "https://upsmflproduction.keith-creelman.workers.dev";
   })();

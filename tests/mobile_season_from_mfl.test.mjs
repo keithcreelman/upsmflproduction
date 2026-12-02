@@ -92,7 +92,9 @@ async function withWorld(o, now, fn) {
   globalThis.fetch = net.fetch;
   try { return await fn(net); } finally { globalThis.Date = RealDate; globalThis.fetch = realFetch; }
 }
-const call = (pathQs, init, env) => worker.fetch(new Request("https://w.test" + pathQs, init), env || {}, { waitUntil() {}, passThroughOnException() {} })
+// A write is only served for the deployment's own league (write_door.js), so by default the deployment under test is the one named.
+const deploymentFor = (pathQs) => { const L = new URL("https://w.test" + pathQs).searchParams.get("L"); return L ? { LEAGUE_ID: L } : {}; };
+const call = (pathQs, init, env) => worker.fetch(new Request("https://w.test" + pathQs, init), env || deploymentFor(pathQs), { waitUntil() {}, passThroughOnException() {} })
   .then(async (r) => ({ status: r.status, json: await r.json().catch(() => null) }));
 
 // ── 1. read routes ──
@@ -219,7 +221,7 @@ test("cron hourly at 13:05 UTC on Sat Jan 2 (2027 created early): taxi call-up c
   t.ok(k2.errors.some((e) => /taxi call-up confirm SKIPPED/.test(e)) && k2.errors.some((e) => /deadline reminders SKIPPED/.test(e)), k2.errors.join("\n").slice(0, 600));
 });
 // ── 2b. every other write-capable route: the season after the credentials, never the calendar ──
-const post = (p, body, headers) => call(p, { method: "POST", headers: { "content-type": "application/json", ...(headers || {}) }, body: JSON.stringify(body || {}) }, { COMMISH_API_KEY: "admin-key", MFL_COOKIE: "MFL_USER_ID=test-cookie" });
+const post = (p, body, headers) => call(p, { method: "POST", headers: { "content-type": "application/json", ...(headers || {}) }, body: JSON.stringify(body || {}) }, { ...deploymentFor(p), COMMISH_API_KEY: "admin-key", MFL_COOKIE: "MFL_USER_ID=test-cookie" });
 test("an /admin WRITE naming no season: a bad key → refused with NO MFL read; the key + MFL unreadable → 503, nothing run", async () => {
   await withWorld({ down: true }, JAN2, async (net) => {
     const a = await post("/admin/adds/scan-and-record?APIKEY=wrong&L=" + newLeague(), { days: 2 });
@@ -284,13 +286,27 @@ test("owner writes WITH credentials and MFL unreadable → 503, nothing imported
     t.ok(!net.calls.some((c) => /\/import/.test(c)));
   });
 });
-test("Acquisition Hub actions and auction bids name their season or are refused (400) — never the calendar, no MFL read", async () => {
+test("the archived Acquisition Hub actions are off; auction bids without a sign-in are refused — no MFL read for either", async () => {
   await withWorld({ down: true }, JAN2, async (net) => {
-    for (const p of ["/acquisition-hub/rookie-draft/action", "/acquisition-hub/free-agent-auction/action", "/acquisition-hub/expired-rookie-auction/action", "/api/auction/bid", "/api/auction/nominate"]) {
+    for (const p of ["/acquisition-hub/rookie-draft/action", "/acquisition-hub/free-agent-auction/action", "/acquisition-hub/expired-rookie-auction/action"]) {
       const r = await post(p + "?L=74598", {});
-      t.ok(r.status === 400 && r.json.error === "season_required", p + " → " + JSON.stringify(r));
+      t.ok(r.status === 503 && r.json.code === "temporarily_disabled", p + " → " + JSON.stringify(r));
+    }
+    for (const p of ["/api/auction/bid", "/api/auction/nominate"]) {
+      const r = await post(p + "?L=74598", {});
+      t.ok(r.status === 401 && r.json.code === "unauthenticated", p + " → " + JSON.stringify(r));
     }
     t.deepEqual(net.mfl(), []);
+  });
+});
+test("auction bids with a sign-in but no season still name it or are refused (400) — never the calendar", async () => {
+  await withWorld({}, LAST + 16 * 24 * H, async (net) => {
+    const L = newLeague();
+    for (const p of ["/api/auction/bid", "/api/auction/nominate"]) {
+      const r = await post(p + "?MFL_USER_ID=tok&L=" + L, {});
+      t.ok(r.status === 400 && r.json.error === "season_required", p + " → " + JSON.stringify(r));
+    }
+    t.ok(!net.calls.some((c) => /\/import|auction_bid/.test(c)), "nothing sent");
   });
 });
 test("worker source: no calendar-year default left for a season (`env.YEAR || new Date()…getUTCFullYear()` / UPS_SEASON) in index.js", () => {

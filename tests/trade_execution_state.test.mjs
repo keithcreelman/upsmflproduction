@@ -116,17 +116,20 @@ test("LOST RESPONSE (ambiguous): MFL cannot confirm either way → 503 execution
   // an administrator reconciles: still ambiguous → nothing changes
   const still = await admin(env, "POST", "/admin/trade/reconcile-execution", { id });
   t.equal(still.status, 409); t.equal(still.json.code, "still_ambiguous"); t.equal(led(env, id).state, "executing");
-  // MFL's ledger catches up → reconcile finds it, marks it executed and runs the post-processing once
+  // MFL's ledger catches up → reconcile finds it and records that it executed. It starts NO follow-up step (D-11): that is the explicit retry.
   tradeTx(mfl);
   const rec = await admin(env, "POST", "/admin/trade/reconcile-execution", { id });
-  t.equal(rec.status, 200, rec.text.slice(0, 200)); t.equal(rec.json.code, "reconciled_executed"); t.equal(rec.json.executed, true);
+  t.equal(rec.status, 200, rec.text.slice(0, 200)); t.equal(rec.json.code, "reconciled_executed"); t.equal(rec.json.executed, true); t.equal(rec.json.state, "mfl_executed");
+  t.equal(led(env, id).state, "mfl_executed"); t.equal(mfl.writes("salaryAdj").length, 0, "reconcile posted nothing");
+  const retry = await admin(env, "POST", "/admin/trade/postprocess-retry", { id });              // the explicit retry runs the post-processing once
+  t.equal(retry.json.code, "completed", retry.text.slice(0, 200));
   t.equal(led(env, id).state, "completed"); t.equal(mfl.writes("salaryAdj").length, 1); t.equal(acceptCount(mfl), 1, "still exactly one MFL accept");
   const done = await accept(env, id); t.equal(done.status, 200); t.equal(done.json.already, true); t.equal(done.json.executed, true);
   const noop = await admin(env, "POST", "/admin/trade/reconcile-execution", { id }); t.equal(noop.json.code, "nothing_to_reconcile");
 });
-test("LOST RESPONSE (never executed): MFL still holds the offer as pending → proven NOT executed → the lock is released and a retry executes once", async () => {
+test("REFUSED BY MFL (never executed): MFL answers with its own explicit error → provably NOT executed → the lock is released and a retry executes once", async () => {
   const { env, mfl } = fresh(); const id = await sendOffer(env, mfl, payloadOf());
-  mfl.st.failNext = { type: "tradeResponse", status: 500 };                                // MFL refused before doing anything
+  mfl.st.failNext = { type: "tradeResponse", status: 200, message: "That trade is no longer valid." };   // MFL refused in its own words (D-12: only this counts as definitive)
   const r = await accept(env, id);
   t.ok(r.status >= 500); t.equal(mfl.st.done.length, 0); t.equal(led(env, id).state, "not_executed", "provably not executed → released");
   const ok = await accept(env, id); t.equal(ok.status, 200); t.equal(acceptCount(mfl), 1); t.equal(led(env, id).state, "completed");
@@ -142,7 +145,10 @@ test("D1 FAILURE after MFL success: the trade is reported EXECUTED (never 'faile
   t.equal(mfl.writes("salaryAdj").length, 1, "the cap money WAS posted");
   env.UPS_MFL_DB.opts.beforeRun = null;                                                     // D1 recovers
   const rec = await admin(env, "POST", "/admin/trade/reconcile-execution", { id });
-  t.equal(rec.status, 200, rec.text.slice(0, 200)); t.equal(rec.json.code, "reconciled_executed");
+  t.equal(rec.status, 200, rec.text.slice(0, 200)); t.equal(rec.json.code, "reconciled_executed"); t.equal(led(env, id).state, "mfl_executed", "reconcile records the state only (D-11)");
+  t.equal(mfl.writes("salaryAdj").length, 1, "reconcile posted nothing");
+  const retry = await admin(env, "POST", "/admin/trade/postprocess-retry", { id });               // the explicit retry finishes the record
+  t.equal(retry.json.code, "completed", retry.text.slice(0, 200));
   t.equal(led(env, id).state, "completed"); t.equal(mfl.writes("salaryAdj").length, 1, "the retried post-processing found its rows already posted — no double adjustment");
   t.equal(acceptCount(mfl), 1);
   const again = await accept(env, id); t.equal(again.status, 200); t.equal(again.json.already, true); t.equal(again.json.executed, true);

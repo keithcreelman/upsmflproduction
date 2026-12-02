@@ -40,6 +40,7 @@ import {
   injuryHistoryForWeek, injuryObservedFrom, statusAsOf, lastInjuryPollUnix,
   lineupLadderRung, REQUIRED_STARTERS,
 } from "./lineup_compliance.js";
+import { credentialSafeFetch as fetch } from "./mfl_session_guard.js";
 // Discord helpers are imported LAZILY, inside the send path only. Statically
 // they drag in discord_round -> anthropic_explain -> a `.md` import that only
 // wrangler's build can resolve, which makes this whole module unloadable under

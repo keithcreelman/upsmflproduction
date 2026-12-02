@@ -137,7 +137,7 @@ async function dispatchApplicationCommand(interaction, env, ctx) {
   return ephemeralReply(`Subcommand \`${subName || "(none)"}\` not recognized.`);
 }
 
-export async function handleDiscordInteraction(request, env, ctx) {
+export async function handleDiscordInteraction(request, env, ctx, deps) {
   // ctx comes from the Workers fetch handler. Used to keep async work alive
   // (e.g. Claude API calls + Discord webhook follow-up) after we return a
   // deferred interaction response.
@@ -224,7 +224,7 @@ export async function handleDiscordInteraction(request, env, ctx) {
     // 3-way trade buttons ("tr3:accept|decline:<id>") — checked before "tr:".
     if (customId.startsWith("tr3:")) {
       try {
-        return await handle3WayButton(interaction, env, ctx);
+        return await handle3WayButton(interaction, env, ctx, deps);
       } catch (e) {
         console.log(`[3way-btn] EXCEPTION: ${e && e.message} ${e && e.stack}`);
         return ephemeralReply(`3-way trade button failed: ${e && e.message ? e.message : "unknown error"}`);

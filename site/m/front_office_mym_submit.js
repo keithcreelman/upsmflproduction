@@ -150,11 +150,25 @@
     if (!tok || /[?&]MFL_USER_ID=/.test(url)) return url;
     return url + (url.indexOf("?") === -1 ? "?" : "&") + "MFL_USER_ID=" + encodeURIComponent(tok);
   }
+  // Contract changes are commissioner-only for now: the worker saves the request and when it arrived. Show the owner that
+  // message (it stays until dismissed), and report it to the sheet as not applied.
+  function showHeld(resp) {
+    window.alert(resp.body.message);
+    // The worker says when nothing was saved; never call that "held".
+    var short = resp.body.recorded === false ? "not saved, message the commissioner" : "held for the commissioner, not applied";
+    resp.body.error = short;
+    resp.body.reason = short;
+    return resp;
+  }
   function postContractUpdate(url, payload) {
     url = withViewerSession(url);
     return postJson(url, payload).then(function (resp) {
       if (resp.ok) return resp;
-      return postForm(url, payload);
+      if (resp.body && resp.body.status === "held_for_commissioner") return showHeld(resp);
+      return postForm(url, payload).then(function (again) {
+        var b = !again.ok && again.body;
+        return b && (b.status === "held_for_commissioner" || b.recorded === false) ? showHeld(again) : again;
+      });
     });
   }
 

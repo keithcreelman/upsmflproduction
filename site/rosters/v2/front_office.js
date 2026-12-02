@@ -24,9 +24,20 @@
     try { return new URL(window.location.href).searchParams; } catch (e) { return new URLSearchParams(); }
   })();
 
+  // An address taken from the page URL may name only this project's own workers (or, from a local page, a local dev
+  // server): requests to it carry the viewer's MFL sign-in, and on commissioner pages the commissioner key.
+  function upsOwnWorker(raw) {
+    try {
+      var u = new URL(String(raw || ""));
+      var local = /^(localhost|127\.0\.0\.1|\[::1\]|10(\.\d{1,3}){3}|192\.168(\.\d{1,3}){2})$/;
+      var own = u.protocol === "https:" && /^([a-z0-9-]+\.)+keith-creelman\.workers\.dev$/.test(u.hostname);
+      var dev = local.test(window.location.hostname) && local.test(u.hostname);
+      return (own || dev) && !u.username && !u.password ? String(raw).replace(/\/+$/, "") : "";
+    } catch (e) { return ""; }
+  }
   const WORKER_BASE = (function () {
-    const override = QS.get("worker_base");
-    if (override) return String(override).replace(/\/$/, "");
+    const override = upsOwnWorker(QS.get("worker_base"));
+    if (override) return override;
     if (typeof window.UPS_FO_API_BASE === "string" && window.UPS_FO_API_BASE) {
       return String(window.UPS_FO_API_BASE).replace(/\/$/, "");
     }
@@ -8811,6 +8822,12 @@
       if (data && data.ok === false) throw new Error(data.error || "Worker rejected payload");
       return data;
     }
+    // Commissioner-only for now: the worker saved the request and when it arrived. Tell the owner (stays until dismissed).
+    const held = await r.json().catch(function () { return null; });
+    if (held && held.status === "held_for_commissioner") {
+      window.alert(held.message);
+      throw new Error(held.recorded === false ? "not saved, message the commissioner" : "held for the commissioner, not applied");
+    }
     // Fallback: same request as form-urlencoded.
     const form = new URLSearchParams();
     Object.keys(body).forEach(function (k) {
@@ -8824,6 +8841,10 @@
       body: form.toString()
     });
     const d2 = await r2.json().catch(function () { return {}; });
+    if (d2 && (d2.recorded === false || d2.status === "held_for_commissioner")) {
+      window.alert(d2.message);
+      throw new Error(d2.recorded === false ? "not saved, message the commissioner" : "held for the commissioner, not applied");
+    }
     if (!r2.ok || (d2 && d2.ok === false)) {
       throw new Error((d2 && d2.error) || ("HTTP " + r2.status));
     }
@@ -9292,8 +9313,10 @@
     flashToast((IS_DRY_RUN ? "[DRY-RUN] " : "") + "Applying tag for " + row.player_name + "…", "ok");
     let loaded = false;
     try {
-      // Phase 1: load_player onto the roster (idempotent if already on).
-      const d1 = await postRosterAction("load_player", row.franchise_id, row.player_id);
+      // Phase 1: load_player onto the roster (idempotent if already on). It is commissioner-only for now: an owner's tag
+      // request still goes on to Phase 2, where the worker records it and when it arrived.
+      const d1 = await postRosterAction("load_player", row.franchise_id, row.player_id)
+        .catch(function (e) { if (e && e.code === "commissioner_only") return { ok: false }; throw e; });
       loaded = !!d1.ok && !d1.skipped;
       // Phase 2: post the TAG contract.
       await postContractUpdate(updateUrl, tagPayload);

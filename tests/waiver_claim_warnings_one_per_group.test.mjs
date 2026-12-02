@@ -43,7 +43,7 @@ globalThis.fetch = async (input) => {
   if (type === "nflSchedule") return json({ nflSchedule: { week: u.searchParams.get("W"), matchup: [] } });
   return json({ error: { $t: "test: no such call" } }, 503);
 };
-const env = { UPS_MFL_DB: makeD1({}), COMMISH_API_KEY: "admin", MFL_COOKIE: "COMMISH", MFL_APIKEY: "k" };
+const env = { UPS_MFL_DB: makeD1({}), COMMISH_API_KEY: "admin", MFL_COOKIE: "COMMISH", MFL_APIKEY: "k", LEAGUE_ID: LEAGUE, YEAR: "2026" /* a deployment serving the rehearsal league (write_door.js) */ };
 const realNow = Date.now;
 async function submit(rounds) {
   const NOW = Date.parse("2026-10-14T12:00:00-04:00");   // a Wednesday: the Thursday blind-bid run is open
