@@ -482,12 +482,15 @@ test("READS return only the owner's own pending trades", async () => {
 // The deployed desktop calls /refresh/after-trade with reconcile_extensions:true after every accepted trade.
 // That handler self-calls the (now admin-only) reconcile route; it must do so with explicit internal authority.
 const AFTER = { league_id: "74598", season: "2026", trade_id: "2001", acting_franchise_id: "0001", dispatch_refresh_mym_json: false, reconcile_extensions: true };
-test("AFTER-TRADE: an ordinary owner's refresh (reconcile on) succeeds â€” the internal reconcile is authorised, not 403'd by the new gate", async () => {
+test("AFTER-TRADE: an ordinary owner's refresh succeeds but does not re-apply contracts; the commissioner's does, and the internal reconcile is authorised", async () => {
   const { env } = fresh();
   // no SELF binding: the internal call falls back to the worker's own origin (model it as a same-origin hop)
   const real = globalThis.fetch; const inner = workerFetch(env);
   globalThis.fetch = async (u, i) => (new URL(String(u)).hostname === "worker.test" ? inner(u, i) : real(u, i));
-  const r = await callWorker(env, "POST", `/refresh/after-trade?${Q}&MFL_USER_ID=tok-B`, { body: AFTER });
+  const owner = await callWorker(env, "POST", `/refresh/after-trade?${Q}&MFL_USER_ID=tok-B`, { body: AFTER });
+  t.equal(owner.status, 200);
+  t.equal(owner.json.reconcile_extensions && owner.json.reconcile_extensions.reason, "commissioner_only");
+  const r = await callWorker(env, "POST", `/refresh/after-trade?${Q}&APIKEY=${ADMIN_KEY}`, { body: AFTER });
   globalThis.fetch = real;
   t.equal(r.status, 200);
   t.ok(r.json.reconcile_extensions, "reconcile ran");
@@ -503,7 +506,9 @@ test("AFTER-TRADE: internal admin calls go through env.SELF (service binding) â€
   const netCalls = [];
   const real = globalThis.fetch;
   globalThis.fetch = async (u, i) => { netCalls.push(String(u)); return real(u, i); };
-  const r = await callWorker(env, "POST", `/refresh/after-trade?${Q}&MFL_USER_ID=tok-B`, { body: AFTER });
+  await callWorker(env, "POST", `/refresh/after-trade?${Q}&MFL_USER_ID=tok-B`, { body: AFTER });
+  t.equal(selfCalls.filter((u) => /\/reconcile\/extensions|\/trade-outbox\/replay/.test(u)).length, 0, "an owner's refresh starts no contract re-run");
+  const r = await callWorker(env, "POST", `/refresh/after-trade?${Q}&APIKEY=${ADMIN_KEY}`, { body: AFTER });
   globalThis.fetch = real;
   t.equal(r.status, 200); t.equal(r.json.reconcile_extensions.status, 200);
   t.ok(selfCalls.some((u) => /\/reconcile\/extensions/.test(u) && u.includes("APIKEY=")), "reconcile went via SELF");

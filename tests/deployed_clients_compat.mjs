@@ -2,7 +2,11 @@
 // (fetched read-only from GitHub Pages, verified byte-identical to origin/main 912d4750) against the
 // CORRECTED worker (real index.js, real SQLite/migrations, stateful MFL stub at the network edge).
 //
-//   DEPLOYED_DIR=<dir holding m/… trades/… rookies/…> node tests/deployed_clients_compat.mjs
+//   DEPLOYED_DIR=<dir holding m/… shared/… trades/… rookies/…> node tests/deployed_clients_compat.mjs
+//
+// The phone client draws accept and 3-way screens with shared/trade_3way_view.js, so that file is loaded with it. The
+// client's own click wiring runs: a stand-in element keeps the listeners it is given, and a test "presses" a button by
+// sending them a click on it, only when the client actually drew that button.
 //
 // Nothing is reconstructed: the request bodies/URLs/headers are produced by the deployed code itself.
 // The ONLY addition is one accessor line appended INSIDE the deployed mobile view's closure (its builders
@@ -27,16 +31,32 @@ function world() {
   const env = makeWorkerEnv({ TRADE_3WAY_EXECUTE: "0" });
   const mfl = makeMfl({ tokens: { "tok-H": "0012" } }); mfl.install();
   for (const [f, d] of [["0008", DISCORD.A], ["0001", DISCORD.B], ["0012", DISCORD.C]]) env.UPS_MFL_DB.raw.prepare("INSERT INTO discord_owners VALUES (?,?,?)").run(f, "Y", d);
+  // The accept's loaded-contract check reads every contract's structure; a roster with none is "can't verify".
+  mfl.st.rosters = Object.fromEntries(Object.entries(mfl.st.rosters).map(([f, ps]) => [f, ps.map((id) => contract(id, 5000))]));
   return { env, mfl, log: [] };
 }
+function contract(id, salary) { return { id, salary, contractYear: 1, contractStatus: "Vet-FAA", contractInfo: `CL 1|TCV ${salary / 1000}K|AAV ${salary / 1000}K|Y1-${salary / 1000}K` }; }
 const redact = (r) => ({ ...r, query: Object.fromEntries(Object.entries(r.query).map(([k, v]) => [k, /MFL_USER_ID|APIKEY/.test(k) ? "‹redacted›" : v])) });
 
 // A permissive DOM sink: the builders re-render overlays we don't inspect.
 const dummy = () => new Proxy(function () {}, { get: (_, k) => (k === "length" ? 0 : k === "style" ? {} : k === Symbol.toPrimitive ? () => "" : dummy()), apply: () => dummy(), set: () => true });
+// An element that remembers its click listeners, and a press that goes through them as a browser click would.
+function clickable(el) {
+  const clicks = [];
+  el.addEventListener = (type, fn) => { if (type === "click") clicks.push(fn); };
+  el.listeners3 = clicks;
+  return el;
+}
+function press(root, act) {
+  if (!root.listeners3.length) throw new Error(`the deployed UI wired no click handler for ${act}`);
+  const button = { disabled: false, getAttribute: (k) => (k === "data-t3w-act" ? act : "") };
+  for (const fn of root.listeners3) fn({ preventDefault() {}, target: { closest: (sel) => (sel === "[data-t3w-act]" ? button : null) } });
+}
 function mount() {
   const listeners = [];
   const el = {
     innerHTML: "", textContent: "", style: {},
+    contains: () => true,
     // The deployed render() wires [data-3w-cancel] and .btn-act[data-act] buttons after writing innerHTML.
     querySelector(sel) { return /^#/.test(sel) ? (el.innerHTML.includes(`id="${sel.slice(1)}"`) ? { addEventListener() {} } : null) : null; },
     querySelectorAll(sel) {
@@ -53,6 +73,7 @@ function mount() {
     throw new Error(`the deployed UI rendered no button with ${attr}=${value}`);
   };
   el.has = (attr, value) => listeners.some((l) => l.a[attr] === value || (value === undefined && attr in l.a));
+  clickable(el);
   return el;
 }
 
@@ -73,19 +94,34 @@ function loadMobile(w, { token, fid, extra = {}, src: srcOverride }) {
     ui: { showToast: (msg, tone) => toasts.push([tone, msg]) },
     route: { renderRoute: () => M.tradeView.render(m, []) },
   };
+  const els = {};   // one stable element per id: the client compares them and writes into them
+  const element = (id) => els[id] || (els[id] = clickable({ id, innerHTML: "", style: {}, insertAdjacentHTML() {}, remove() {}, appendChild() {}, querySelector: () => null, contains: () => true }));
   const sandbox = { fetch: workerFetch(w.env, w.log), console, setTimeout, Promise, URL, encodeURIComponent, decodeURIComponent, isFinite, parseInt, String, Number, JSON, Object, Array, Date, Math,
-    document: { getElementById: () => dummy(), body: dummy(), querySelector: () => null, addEventListener() {} } };
+    document: { getElementById: (id) => (/^ups-m-(app$|accept-)/.test(id) ? element(id) : dummy()), body: dummy(), querySelector: () => null, addEventListener() {} } };
   sandbox.window = sandbox; sandbox.UPS_MOBILE = M; sandbox.confirm = () => true;
   Object.assign(sandbox, extra);
   vm.createContext(sandbox);
+  if (fs.existsSync(path.join(DIR, "shared/trade_3way_view.js"))) vm.runInContext(rd("shared/trade_3way_view.js"), sandbox, { filename: "DEPLOYED shared/trade_3way_view.js" });
   let src = srcOverride || rd("m/views/trade.js");
   const tail = src.lastIndexOf("})();");
-  src = src.slice(0, tail) + "M.__t = (function () { var g = function (f) { try { return f(); } catch (e) { return undefined; } }; return { get state() { return g(function () { return state; }); }, set builder(v) { try { builderState = v; } catch (e) {} }, get builder() { return g(function () { return builderState; }); }, freshBuilderState: g(function () { return freshBuilderState; }), set b3(v) { try { b3 = v; } catch (e) {} }, get b3() { return g(function () { return b3; }); }, fresh3: g(function () { return fresh3; }), submitOffer: g(function () { return submitOffer; }), submit3Way: g(function () { return submit3Way; }), cancel3WayTrade: g(function () { return cancel3WayTrade; }), loadOffers: g(function () { return loadOffers; }), loadThreeWays: g(function () { return loadThreeWays; }), handleAction: g(function () { return handleAction; }), runTradeAction: g(function () { return runTradeAction; }) }; })();\n" + src.slice(tail);
+  src = src.slice(0, tail) + "M.__t = (function () { var g = function (f) { try { return f(); } catch (e) { return undefined; } }; return { get state() { return g(function () { return state; }); }, set builder(v) { try { builderState = v; } catch (e) {} }, get builder() { return g(function () { return builderState; }); }, freshBuilderState: g(function () { return freshBuilderState; }), set b3(v) { try { b3 = v; } catch (e) {} }, get b3() { return g(function () { return b3; }); }, fresh3: g(function () { return fresh3; }), submitOffer: g(function () { return submitOffer; }), submit3Way: g(function () { return submit3Way; }), cancel3WayTrade: g(function () { return cancel3WayTrade; }), doCancelThreeWay: g(function () { return doCancelThreeWay; }), loadOffers: g(function () { return loadOffers; }), loadThreeWays: g(function () { return loadThreeWays; }), handleAction: g(function () { return handleAction; }), runTradeAction: g(function () { return runTradeAction; }) }; })();\n" + src.slice(tail);
   vm.runInContext(src, sandbox, { filename: "DEPLOYED m/views/trade.js" });
-  return { M, m, toasts, w, T: M.__t, show: async () => { M.route.renderRoute(); await settle(20); M.route.renderRoute(); await settle(4); } };
+  const c = { M, m, toasts, w, els, parts: [], T: M.__t, show: async () => { M.route.renderRoute(); await settle(20); M.route.renderRoute(); await settle(4); } };
+  M.route.renderRoute = () => M.tradeView.render(m, c.parts);
+  // The accept screen: open it, and press "Accept trade" only if the client offers it.
+  c.sheet = () => (els["ups-m-accept-body"] || {}).innerHTML || "";
+  c.accept = async (id) => {
+    c.T.handleAction("accept", id); await settle(40);
+    const offered = c.sheet().includes('data-t3w-act="accept-confirm"');
+    if (offered) { press(element("ups-m-accept-overlay"), "accept-confirm"); await settle(60); }
+    return offered;
+  };
+  c.open3 = async (id) => { c.parts = ["3w", id]; await c.show(); };
+  return c;
 }
 const last = (a) => a[a.length - 1];
 const req = (w, method, pathPrefix) => w.log.filter((r) => r.method === method && r.path.startsWith(pathPrefix));
+const actions = (w, name) => req(w, "POST", "/api/trades/proposals/action").filter((r) => String(r.body.action).toLowerCase() === name);
 
 // ══════════════ DEPLOYED MOBILE — TWO-TEAM ══════════════
 test("MOBILE (deployed) 2-way LIST: owner sees the outgoing offer; the request carries the session and is accepted", async () => {
@@ -100,13 +136,16 @@ test("MOBILE (deployed) 2-way LIST: owner sees the outgoing offer; the request c
   t.doesNotMatch(c.m.innerHTML, /Failed to load|Signed out/);
 });
 
-test("MOBILE (deployed) 2-way LIST signed out: shows the honest 'Signed out of MFL' message, never '0 offers'", async () => {
+test("MOBILE (deployed) 2-way LIST signed out: says to sign in, never '0 offers'; the server gives a signed-out request nothing", async () => {
   const w = world(); w.mfl.addPending({ offeringteam: "0001", offeredto: "0002" });
   const c = loadMobile(w, { token: "", fid: "0001" });
   await c.show();
-  const r = req(w, "GET", "/api/trades/proposals")[0];
-  t.ok(r.status === 401 || r.status === 403, `status ${r.status}`);
-  t.match(c.m.innerHTML, /Signed out of MFL/);
+  t.match(c.m.innerHTML, /data-inbox-state="signed_out"/); t.doesNotMatch(c.m.innerHTML, /Outgoing · |Incoming · /);
+  t.equal(req(w, "GET", "/api/trades/proposals").length, 0, "this client doesn't ask without a session");
+  for (const p of ["/api/trades/proposals", "/trade-offers"]) {
+    const r = await workerFetch(w.env, w.log)(`${WORKER}${p}?L=74598&YEAR=2026&franchise_id=0001`);
+    t.ok(r.status === 401 || r.status === 403, `${p}: ${r.status}`); t.doesNotMatch(await r.text(), /14056|P14056/);
+  }
   t.equal(w.mfl.commishCookieWrites().length, 0);
 });
 
@@ -176,73 +215,81 @@ test("MOBILE (deployed) 2-way DECLINE by the recipient: the deployed runTradeAct
   t.deepEqual(w.mfl.st.done.map((d) => [d.response, d.by, d.cookie]), [["reject", "0002", "MFL_USER_ID=tok-C"]]);
 });
 
-test("MOBILE (deployed) 2-way ACCEPT by the WRONG team is refused with the worker's text in the toast, and nothing changes", async () => {
+test("MOBILE (deployed) 2-way ACCEPT by the WRONG team: the screen offers no Accept; forcing it is refused and nothing changes", async () => {
   const w = world(); const id = w.mfl.addPending({ offeringteam: "0001", offeredto: "0002" });
   const c = loadMobile(w, { token: "tok-O", fid: "0003" });
-  c.T.handleAction("accept", id); await settle(40);
-  const a = req(w, "POST", "/api/trades/proposals/action")[0];
-  t.equal(a.status, 409);
-  t.ok(c.toasts.some((x) => x[0] === "err" && /Failed: /.test(x[1])), JSON.stringify(c.toasts));
-  t.equal(w.mfl.st.done.length, 0); t.equal(w.mfl.st.pending.length, 1);
+  t.equal(await c.accept(id), false, c.sheet().slice(0, 300));
+  const p = actions(w, "preview")[0];
+  t.ok(p && p.status >= 400, `preview ${p && p.status}`);
+  c.T.runTradeAction("accept", id, ""); await settle(40);
+  const a = actions(w, "accept")[0];
+  t.ok(a && [403, 409].includes(a.status), `accept ${a && a.status}`);
+  t.ok(c.toasts.some((x) => x[0] === "err"), JSON.stringify(c.toasts));
+  t.equal(w.mfl.st.done.length, 0); t.equal(w.mfl.st.pending.length, 1); t.equal(w.mfl.writes().length, 0);
 });
 
 // ══════════════ DEPLOYED MOBILE — THREE-TEAM ══════════════
 const seed3 = (w, over) => { seedTrade(w.env, over); };
-test("MOBILE (deployed) 3-way LIST: the old card renderer gets every field it reads (role, waiting_on names, from_name/to_name, summary, can_cancel)", async () => {
+test("MOBILE (deployed) 3-way LIST: each team sees its own role; only the initiator is offered Cancel", async () => {
   const w = world(); seed3(w);
   const init = loadMobile(w, { token: "tok-A", fid: "0008" });
   await init.show();
   const r = req(w, "GET", "/api/trades/3way")[0];
   t.ok(r); t.equal(r.status, 200); t.equal(r.query.L, "74598");
-  t.match(init.m.innerHTML, /3-Way Trades · 1/); t.match(init.m.innerHTML, /You started this/); t.match(init.m.innerHTML, /Waiting on L\.A\. Looks &amp; Hawks/);
-  t.match(init.m.innerHTML, /Real Deal Creel → Hawks/); t.ok(init.m.has("data-3w-cancel", TRADE_ID));
+  t.match(init.m.innerHTML, /3-Way Trades · 1/); t.match(init.m.innerHTML, /You started this/);
+  t.match(init.m.innerHTML, /Real Deal Creel → Hawks/); t.ok(init.m.innerHTML.includes('data-t3w-act="open-cancel"'));
   const partner = loadMobile(w, { token: "tok-B", fid: "0001" });
   await partner.show();
-  t.match(partner.m.innerHTML, /You(&#39;|')re a partner/); t.match(partner.m.innerHTML, /Waiting on/); t.equal(partner.m.has("data-3w-cancel", TRADE_ID), false);
+  t.match(partner.m.innerHTML, /You(&#39;|')re a partner/); t.equal(partner.m.innerHTML.includes('data-t3w-act="open-cancel"'), false);
 });
 
-test("MOBILE (deployed) 3-way CANCEL by the initiator: the request that used to 400 'Missing L param' now succeeds; toast '3-way called off ✓'", async () => {
+test("MOBILE (deployed) 3-way CANCEL by the initiator, through the client's own confirm step", async () => {
   const w = world(); seed3(w);
   const c = loadMobile(w, { token: "tok-A", fid: "0008" });
-  await c.show();
-  c.m.click("data-3w-cancel", TRADE_ID); await settle(40);
+  await c.open3(TRADE_ID);
+  t.ok(c.m.innerHTML.includes('data-t3w-act="cancel"'), c.m.innerHTML.slice(0, 300));
+  press(c.m, "cancel"); await settle(10);
+  t.ok(c.m.innerHTML.includes('data-t3w-act="confirm-cancel"'));
+  press(c.m, "confirm-cancel"); await settle(40);
   const r = req(w, "POST", "/api/trades/3way/cancel")[0];
-  t.ok(r); t.equal(r.status, 200); t.equal(r.query.L, undefined, "the deployed client sends NO L — the original outage");
-  t.equal(r.body.franchise_id, "0008"); t.equal(r.body.league_id, "74598");
-  t.ok(c.toasts.some((x) => x[1] === "3-way called off ✓"), JSON.stringify(c.toasts));
+  t.ok(r); t.equal(r.status, 200); t.equal(r.query.L, "74598");
+  t.ok(c.toasts.some((x) => x[0] === "ok" && /called off/.test(x[1])), JSON.stringify(c.toasts));
   t.equal(readRow(w.env).status, "cancelled");
 });
 
-test("MOBILE (deployed) 3-way CANCEL by a partner (forced): 403, the server's plain message reaches the toast, trade untouched", async () => {
+test("MOBILE (deployed) 3-way CANCEL by a partner: no Cancel is drawn; forced, it is refused with a plain message and the trade is untouched", async () => {
   const w = world(); seed3(w);
   const c = loadMobile(w, { token: "tok-B", fid: "0001" });
-  c.T.cancel3WayTrade(TRADE_ID); await settle(40);
+  await c.open3(TRADE_ID);
+  t.equal(c.m.innerHTML.includes('data-t3w-act="cancel"'), false);
+  c.T.doCancelThreeWay(TRADE_ID); await settle(40);
   const r = req(w, "POST", "/api/trades/3way/cancel")[0];
   t.equal(r.status, 403);
-  t.ok(c.toasts.some((x) => x[0] === "err" && /Only the team that started this 3-way/.test(x[1])), JSON.stringify(c.toasts));
+  t.ok(c.toasts.some((x) => x[0] === "err"), JSON.stringify(c.toasts));
   t.equal(readRow(w.env).status, "collecting");
 });
 
-test("MOBILE (deployed) 3-way CANCEL with no session / a commissioner-declared body franchise: refused; a client claiming another franchise cannot borrow it", async () => {
+test("MOBILE (deployed) 3-way CANCEL with no session, or an owner claiming to be the initiator: refused", async () => {
   const w = world(); seed3(w);
   const anon = loadMobile(w, { token: "", fid: "0008" });
-  anon.T.cancel3WayTrade(TRADE_ID); await settle(40);
+  anon.T.doCancelThreeWay(TRADE_ID); await settle(40);
   t.equal(req(w, "POST", "/api/trades/3way/cancel")[0].status, 401);
   t.ok(anon.toasts.some((x) => x[0] === "err"), JSON.stringify(anon.toasts));
   // an ordinary owner whose client claims to be the initiator (forged M.state.viewerFranchiseId)
   const forged = loadMobile(w, { token: "tok-O", fid: "0008" });
-  forged.T.cancel3WayTrade(TRADE_ID); await settle(40);
+  forged.T.doCancelThreeWay(TRADE_ID); await settle(40);
   const f = req(w, "POST", "/api/trades/3way/cancel")[1];
-  t.equal(f.body.franchise_id, "0008"); t.equal(f.status, 403);
-  t.equal(readRow(w.env).status, "collecting");
+  t.equal(f.body.acting_franchise_id, "0008"); t.equal(f.status, 403);
+  t.equal(readRow(w.env).status, "collecting"); t.equal(w.mfl.writes().length, 0);
 });
 
-test("MOBILE (deployed) 3-way LIST signed out: old client shows an empty outbox (it swallows non-OK); the server returns 401 and no trade data", async () => {
+test("MOBILE (deployed) 3-way LIST signed out: the server returns 401 and the screen shows a problem, no trade data", async () => {
   const w = world(); seed3(w);
   const c = loadMobile(w, { token: "", fid: "0008" });
   await c.show();
   const r = req(w, "GET", "/api/trades/3way")[0];
-  t.equal(r.status, 401); t.doesNotMatch(c.m.innerHTML, /Real Deal Creel → Hawks|3-Way Trades/);
+  t.equal(r.status, 401); t.doesNotMatch(c.m.innerHTML, /Real Deal Creel → Hawks|3-Way Trades · /);
+  t.match(c.m.innerHTML, /Signed out of MFL|data-inbox-state="signed_out"/, c.m.innerHTML.slice(0, 300));
 });
 
 test("MOBILE (deployed) 3-way CREATE: the deployed builder's body is accepted; initiator is the authenticated franchise", async () => {
@@ -312,8 +359,8 @@ async function sendRealOffer(w, capK) {
 test("MOBILE (deployed) ACCEPT by the recipient: the deployed client's own request (action fields only) is accepted for a real offer with a pick and cap money", async () => {
   const w = world(); const id = await sendRealOffer(w);
   const c = loadMobile(w, { token: "tok-C", fid: "0002" });
-  c.T.handleAction("accept", id); await settle(60);
-  const a = req(w, "POST", "/api/trades/proposals/action")[0];
+  t.equal(await c.accept(id), true, c.sheet().slice(0, 400));
+  const a = actions(w, "accept")[0];
   t.ok(a); t.equal(a.status, 200, JSON.stringify(a.body).slice(0, 200));
   t.ok(c.toasts.some((x) => x[1] === "Done ✓"), JSON.stringify(c.toasts));
   t.equal(w.mfl.st.done.filter((d) => d.response === "accept").length, 1);
@@ -331,14 +378,16 @@ test("MOBILE (deployed) ACCEPT: an attacker who edits the deployed client's requ
 // ── salary-cap block vs the deployed clients (ruling 2026-09-25): a proven post-trade cap violation is refused by the worker
 //    (409 cap_exceeded) BEFORE MFL is called; the deployed clients show the worker's owner-safe text and nothing changes.
 function overCap(w) {                                        // 0001 would end at 310,000 (payroll 295,000 − 5,000 + 20,000)
-  w.mfl.st.rosters["0001"] = [{ id: "14056", salary: 5000 }, { id: "90001", salary: 290000 }];
-  w.mfl.st.rosters["0002"] = [{ id: "13100", salary: 20000 }, { id: "90002", salary: 100000 }];
+  w.mfl.st.rosters["0001"] = [contract("14056", 5000), contract("90001", 290000)];
+  w.mfl.st.rosters["0002"] = [contract("13100", 20000), contract("90002", 100000)];
 }
-test("MOBILE (deployed) ACCEPT over the cap: the deployed toast carries the worker's cap message; MFL is never called and nothing is written", async () => {
+test("MOBILE (deployed) ACCEPT over the cap: the screen shows the cap figure and offers no Accept; forced, it is refused and nothing is written", async () => {
   const w = world(); const id = await sendRealOffer(w, 0); overCap(w);
   const c = loadMobile(w, { token: "tok-C", fid: "0002" });
-  c.T.handleAction("accept", id); await settle(60);
-  const a = req(w, "POST", "/api/trades/proposals/action")[0];
+  t.equal(await c.accept(id), false, c.sheet().slice(0, 400));
+  t.match(c.sheet(), /L\.A\. Looks/); t.match(c.sheet(), /\$10,000/); t.doesNotMatch(c.sheet(), /HTTP 409|undefined|\[object|Failed to fetch|D1_|stack/);
+  c.T.runTradeAction("accept", id, ""); await settle(60);
+  const a = actions(w, "accept")[0];
   t.ok(a); t.equal(a.status, 409);
   const toast = c.toasts.find((x) => x[0] === "err");
   t.ok(toast, JSON.stringify(c.toasts)); t.match(toast[1], /L\.A\. Looks would be \$10,000 over the \$300,000 salary cap/); t.doesNotMatch(toast[1], /HTTP 409|undefined|\[object|Failed to fetch|D1_|stack/);

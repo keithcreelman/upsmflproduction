@@ -286,11 +286,28 @@
     }
     return false;
   }
+  // Malformed history fails closed (Codex #1567 round 3): an acquisition row (waiver/FCFS add or drop, auction win, trade) whose timestamp
+  // can't be read is never silently dropped. Every player it names is listed in `unreadable`, so a caller can tell "his history can't be
+  // read" from "no in-season pickup" (which would otherwise let an MYM through). A row that isn't an object at all can't be attributed to
+  // anyone, so the whole index is unreadable ({ ok:false }).
+  var ACQ_TYPES = { BBID_WAIVER: 1, FREE_AGENT: 1, AUCTION_WON: 1, TRADE: 1 };
+  function playersNamedBy(t) {
+    var type = safeStr(t.type).toUpperCase(), out = [];
+    if (type === "BBID_WAIVER" || type === "FREE_AGENT") safeStr(t.transaction).split("|").forEach(function (part) { out = out.concat(playerIdsOf(part)); });
+    else if (type === "AUCTION_WON") { var a = safeStr(safeStr(t.transaction).split("|")[0]).replace(/\D/g, ""); if (a) out.push(a); }
+    else if (type === "TRADE") out = playerIdsOf(t.franchise1_gave_up).concat(playerIdsOf(t.franchise2_gave_up));
+    return out;
+  }
   function buildAcquisitionIndex(txJson) {
     if (!txJson || !txJson.transactions) return { ok: false, byKey: {} };
     var raw = txJson.transactions.transaction;
-    var rows = (Array.isArray(raw) ? raw : (raw ? [raw] : [])).filter(function (t) {
-      return t && typeof t === "object" && safeInt(t.timestamp, 0) > 0;
+    var all = Array.isArray(raw) ? raw : (raw ? [raw] : []);
+    if (all.some(function (t) { return !t || typeof t !== "object"; })) return { ok: false, byKey: {} };
+    var unreadable = {};
+    var rows = all.filter(function (t) {
+      if (safeInt(t.timestamp, 0) > 0) return true;
+      if (ACQ_TYPES[safeStr(t.type).toUpperCase()]) playersNamedBy(t).forEach(function (pid) { unreadable[pid] = true; });
+      return false;
     });
     rows = rows.map(function (t, i) { return { t: t, i: i }; })
       .sort(function (a, b) { return (safeInt(a.t.timestamp, 0) - safeInt(b.t.timestamp, 0)) || (a.i - b.i); })
@@ -339,7 +356,7 @@
         });
       }
     });
-    return { ok: true, byKey: byKey };
+    return { ok: true, byKey: byKey, unreadable: unreadable };
   }
 
   // §C3 in-season MYM clock for a player carrying buildAcquisitionIndex

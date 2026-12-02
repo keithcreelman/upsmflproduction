@@ -16,6 +16,7 @@
 import { canonFpToken } from "./lineup_forfeits.js";
 import { mflCookieHeader } from "./mfl_cookie.js";
 import { setLockout, inspectAbilities } from "./mfl_lockout.js";
+import { credentialSafeFetch as fetch } from "./mfl_session_guard.js";
 
 const _s = (v) => String(v == null ? "" : v).trim();
 const _fid = (v) => { const d = _s(v).replace(/\D/g, ""); return d ? d.padStart(4, "0") : ""; };

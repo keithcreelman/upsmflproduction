@@ -87,7 +87,7 @@ test("the worker passes `_` through to MFL, so a fresh read is a distinct 60-sec
   const route = cut(WORKER, 'if (path === "/api/mfl-export" && request.method === "GET") {', 'if (path === "/api/mfl-detailed"');
   t.match(route, /if \(\["TYPE", "L", "YEAR", "JSON", "SERVER"\]\.includes\(k\)\) return;\s*\n\s*extra\.set\(k, v\);/, "every other param is forwarded");
   t.match(route, /\$\{extraStr \? "&" \+ extraStr : ""\}`;/, "…into the upstream URL");
-  t.match(route, /cf: \{ cacheTtl: 60, cacheEverything: true \}/, "the 60-second edge cache this works around");
+  t.match(route, /: \{ cacheTtl: 60, cacheEverything: true \}/, "the 60-second edge cache this works around (every read without the stored session)");
 });
 
 await run("mobile_fresh_reads_after_move");

@@ -55,6 +55,26 @@ await check("unreadable export → ok:false (callers fail closed), never 'no acq
   assert.strictEqual(CW.buildAcquisitionIndex(null).ok, false);
   assert.strictEqual(CW.buildAcquisitionIndex({ error: "x" }).ok, false);
 });
+await check("Codex #1567 round 3: an acquisition row with an unreadable timestamp is never dropped silently — the players it names are 'unreadable', and the MYM window refuses", async () => {
+  const badPickup = { ...fcfs("0003", "15000", "14000", "2026-11-20T10:00:00-05:00"), timestamp: "" };
+  const alt = CW.buildAcquisitionIndex(tx([...LIVE.transactions.transaction, badPickup]));
+  assert.strictEqual(alt.ok, true); assert.strictEqual(alt.unreadable["15000"], true); assert.strictEqual(alt.unreadable["14000"], true, "the drop it names too");
+  assert.strictEqual(alt.byKey["0008:" + COUSINS].kind, "trade", "everyone else's history is unchanged");
+  const wix = workerBuild(tx([badPickup]));
+  const a = acquisitionFor(wix, "0003", "15000");
+  assert.strictEqual(a.kind, "unreadable", "never null ('no pickup')");
+  const r = await checkMymWindow({}, { season: "2026", leagueId: "74598", fid: "0003", playerId: "15000", nowUnix: et("2026-11-21T10:00:00-05:00"), acquisition: a, week1KickoffUnix: WEEK1_MS / 1000 });
+  assert.strictEqual(r.allowed, false); assert.strictEqual(r.reason, "mym_window_unreadable");
+  for (const ts of ["0", "-5", "abc", undefined]) {
+    const b = { ...badPickup }; if (ts === undefined) delete b.timestamp; else b.timestamp = ts;
+    assert.strictEqual(CW.buildAcquisitionIndex(tx([b])).unreadable["15000"], true, "timestamp " + String(ts));
+  }
+  for (const row of [{ ...won("0003", "15001", "2026-07-30T09:00:00-04:00"), timestamp: "x" }, { ...trade("0003", "15002,", "0004", "15003,", "2026-11-10T10:00:00-05:00"), timestamp: "" }]) {
+    const u = CW.buildAcquisitionIndex(tx([row])).unreadable; assert.ok(Object.keys(u).length >= 1, row.type);
+  }
+  assert.deepStrictEqual(CW.buildAcquisitionIndex(tx([{ type: "IR", franchise: "0003", transaction: "15000,", timestamp: "" }])).unreadable, {}, "a non-acquisition row doesn't matter");
+  assert.strictEqual(CW.buildAcquisitionIndex(tx([...LIVE.transactions.transaction, "garbage"])).ok, false, "a row that isn't an object: the whole log is unreadable");
+});
 await check("Kirk Cousins: the CURRENT holder's acquisition is the 11-10 trade (it used to be invisible)", () => {
   const r = ix.byKey["0008:" + COUSINS];
   assert.strictEqual(r.kind, "trade"); assert.strictEqual(r.unix, et("2026-11-10T14:27:40-05:00"));
@@ -151,9 +171,9 @@ await check("auction origin / no in-season clock → stands aside (the pre-seaso
   assert.strictEqual((await g(acquisitionFor(ix, "0008", COUSINS))).reason, "no_in_season_add");
   assert.strictEqual((await g(null)).reason, "no_in_season_add");
 });
-await check("acquisition undefined (MFL log unreadable) → the original D1 path still runs", async () => {
+await check("acquisition undefined (MFL log unreadable) → the D1 fallback runs; with no database it REFUSES (fail closed, #1567 round 2)", async () => {
   const r = await checkMymWindow({}, { season: "2026", leagueId: "74598", fid: "0008", playerId: MHJ, nowUnix: NOW });
-  assert.strictEqual(r.reason, "no_db");
+  assert.strictEqual(r.allowed, false); assert.strictEqual(r.reason, "mym_window_unreadable");
 });
 
 console.log("\npre-trade extension (extension_eligibility R6) — final-year rookies keep the May window");

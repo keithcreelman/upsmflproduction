@@ -1579,7 +1579,18 @@
   // Config
   // ────────────────────────────────────────────────────────────────────────
   var qs = new URL(window.location.href).searchParams;
-  var WORKER_BASE = qs.get("worker") || "https://upsmflproduction.keith-creelman.workers.dev";
+  // An address taken from the page URL may name only this project's own workers (or, from a local page, a local dev
+  // server): requests to it carry the viewer's MFL sign-in, and on commissioner pages the commissioner key.
+  function upsOwnWorker(raw) {
+    try {
+      var u = new URL(String(raw || ""));
+      var local = /^(localhost|127\.0\.0\.1|\[::1\]|10(\.\d{1,3}){3}|192\.168(\.\d{1,3}){2})$/;
+      var own = u.protocol === "https:" && /^([a-z0-9-]+\.)+keith-creelman\.workers\.dev$/.test(u.hostname);
+      var dev = local.test(window.location.hostname) && local.test(u.hostname);
+      return (own || dev) && !u.username && !u.password ? String(raw).replace(/\/+$/, "") : "";
+    } catch (e) { return ""; }
+  }
+  var WORKER_BASE = upsOwnWorker(qs.get("worker")) || "https://upsmflproduction.keith-creelman.workers.dev";
   var FIRST_YEAR = 2010;
   var ERA_FIRST = 2011;
   // Standings v3 (desktop): seven tabs, Full League first (Keith 2026-10-21: "Make Full League the default and first

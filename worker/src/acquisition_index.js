@@ -23,7 +23,10 @@ export function buildAcquisitionIndex(txData) {
 
 // The CURRENT holder's latest acquisition: a row, null (none in the export),
 // or undefined when the index itself is unreadable.
+// A player named by an acquisition row whose timestamp couldn't be read gets { kind: "unreadable" }: his history is unknown, never "none"
+// (Codex #1567 round 3). Every caller refuses on it.
 export function acquisitionFor(index, fid, pid) {
   if (!index || !index.ok) return undefined;
+  if (index.unreadable && index.unreadable[digits(pid)]) return { kind: "unreadable", fid: pad4(fid), pid: digits(pid) };
   return index.byKey[pad4(fid) + ":" + digits(pid)] || null;
 }

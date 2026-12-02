@@ -71,13 +71,41 @@ test("fail closed: MFL can't confirm the session → 503, nothing written", asyn
   t.ok(untouched(mfl));
 });
 
-test("the owner's proven session still writes their OWN team's contract", async () => {
+test("a hand-written (manual) contract is the commissioner's: refused for an owner, even on their own player", async () => {
   const { env, mfl } = fresh();
   const r = await rewrite(env, "/commish-contract-update", "&MFL_USER_ID=tok-O");   // Gride
-  t.equal(r.status, 200, r.text.slice(0, 300));
-  t.equal(mfl.writes("salaries").length, 1);
-  t.ok(mfl.writes("salaries")[0].asCommish, "the write itself still goes out with the commissioner's cookie (MFL only takes salaries imports from the commissioner)");
-  t.equal(mfl.st.salaries[0].salary, "1000");
+  t.equal(r.status, 403, r.text.slice(0, 300)); t.equal(r.json.code, "commissioner_only");
+  t.ok(untouched(mfl));
+});
+
+test("an owner can't reach ANOTHER team's player by naming their own team, by any submission kind or route", async () => {
+  for (const [path, kind] of [["/commish-contract-update", "manual"], ["/commish-contract-update", "myac"], ["/commish-contract-update", "extension"], ["/commish-contract-update", "tag"], ["/offer-mym", "mym"], ["/offer-restructure", "restructure"]]) {
+    for (const dry of [0, 1]) {
+      const { env, mfl } = fresh();
+      mfl.st.rosters = { "0001": [{ id: "15000", salary: 30000, status: "ROSTER", contractYear: 2, contractStatus: ORIG.contractStatus, contractInfo: ORIG.contractInfo }], "0003": [{ id: "16000", salary: 1000, status: "ROSTER" }] };
+      const r = await rewrite(env, path, "&MFL_USER_ID=tok-O", { submission_kind: kind, dry_run: dry });
+      t.equal(r.status, 403, `${path} ${kind} dry=${dry}: ${r.text.slice(0, 200)}`);
+      t.ok(untouched(mfl), `${path} ${kind}: nothing written`);
+    }
+  }
+});
+
+test("rosters unreadable: an owner's request is only kept (marked); a player id that isn't one is refused — no contract written", async () => {
+  const down = fresh(); down.mfl.st.exportFail = { rosters: 500 };
+  const r = await rewrite(down.env, "/commish-contract-update", "&MFL_USER_ID=tok-O", { submission_kind: "myac" });
+  t.equal(r.status, 403, r.text.slice(0, 200)); t.equal(r.json.code, "held_for_commissioner"); t.ok(untouched(down.mfl));
+  for (const player_id of ["15000,16000", "15000\" x=\"", "abc"]) {
+    const { env, mfl } = fresh();
+    t.equal((await rewrite(env, "/commish-contract-update", "&MFL_USER_ID=tok-O", { submission_kind: "myac", player_id })).status, 403, player_id);
+    t.ok(untouched(mfl));
+  }
+});
+
+test("containment: an owner's own submission (MYAC, own player) is held for the commissioner — no contract written", async () => {
+  const { env, mfl } = fresh();
+  const r = await rewrite(env, "/commish-contract-update", "&MFL_USER_ID=tok-O", { submission_kind: "myac" });   // Gride
+  t.equal(r.status, 403, r.text.slice(0, 300)); t.equal(r.json.code, "held_for_commissioner");
+  t.ok(untouched(mfl));
 });
 
 test("the commissioner key (the worker's own self-calls) and a proven commissioner session may act for any team", async () => {
