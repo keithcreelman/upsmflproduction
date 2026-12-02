@@ -93,7 +93,7 @@
     if (!c) return { none: "No rank for " + opp + " yet." };
     return { n: c.n, of: c.of, group: g };
   }
-  function rankWords(r) { return ordinal(r.n) + "-most points allowed to " + GWORD[r.group] + " (of " + r.of + ")"; }
+  function rankWords(r) { return ordinal(r.n) + "-most UPS points allowed per game to " + GWORD[r.group] + " (of " + r.of + ")"; }
   function basisText(mu) {
     if (!mu || !mu.defWeeks) return "";
     var w = mu.defWeeks, span = w.from === w.to ? "Week " + w.from : "Weeks " + w.from + "–" + w.to;
@@ -128,7 +128,7 @@
       else {
         var r = defRank(mu, t.opp, p.pos, muState), bt = basisText(mu);
         out += '<div class="kv"><b>Opponent</b><span>' + oppLabel(t) + "</span><b>" + (t.state === "final" || t.state === "live" ? "Game" : "Kickoff") + "</b><span>" + esc(resultText(t)) + "</span>" +
-          "<b>" + esc(t.opp) + " rank</b><span>" + (r.none ? '<span class="mu">' + esc(r.none) + "</span>" + (r.err ? ' <button class="link" data-act="plschedretry">Try again</button>' : "") : esc(rankWords(r)) + '<small class="mu">Per game, UPS scoring' + (bt ? ", " + esc(bt) : "") + "</small>") + "</span></div>";
+          "<b>" + esc(t.opp) + " defense</b><span>" + (r.none ? '<span class="mu">' + esc(r.none) + "</span>" + (r.err ? ' <button class="link" data-act="plschedretry">Try again</button>' : "") : esc(rankWords(r)) + '<small class="mu">Per game, UPS scoring' + (bt ? ", " + esc(bt) : "") + "</small>") + "</span></div>";
       }
     }
     // the season
@@ -140,7 +140,7 @@
       var when = x.kind === "game" ? esc(resultText(x)) : x.kind === "bye" ? "No game" : "No game listed";
       var later = x.kind === "game" && x.state !== "final" && x.state !== "live" && w > (cur || 0), rk = later ? defRank(mu, x.opp, p.pos, muState) : null;
       if (later) anyLater = true;
-      var rkHtml = !rk || rk.wait || rk.err ? "" : rk.none ? '<small class="mu plrk">' + esc(x.opp) + " rank not available</small>" : '<small class="mu plrk">' + esc(x.opp) + " now: " + esc(ordinal(rk.n)) + "-most allowed to " + esc(GWORD[rk.group]) + "</small>";
+      var rkHtml = !rk || rk.wait || rk.err ? "" : rk.none ? '<small class="mu plrk">' + esc(x.opp) + " rank not available</small>" : '<small class="mu plrk">' + esc(x.opp) + " now: " + esc(ordinal(rk.n)) + "-most UPS pts allowed to " + esc(GWORD[rk.group]) + "</small>";
       rows += "<tr" + (now ? ' class="lgme" aria-current="true"' : "") + '><td class="rk">' + w + '</td><td class="t">' + opp + '</td><td class="t">' + when + rkHtml + "</td></tr>";
     }
     out += '<div class="sec2">' + esc(club) + " season</div>" +

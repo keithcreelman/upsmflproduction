@@ -94,13 +94,15 @@
   function gameOf(S, club) { var g = games(S), c = String(club || "").toUpperCase(); return g && c ? g[c] || null : null; }
   function ord(n) { var v = n % 100; return n + (v >= 11 && v <= 13 ? "th" : n % 10 === 1 ? "st" : n % 10 === 2 ? "nd" : n % 10 === 3 ? "rd" : "th"); }
   // "Sun 1:00 PM @ MIN (3rd)" / "Final · v DEN" / "Bye". The rank is the opponent's MFL defense rank against the pass (QB, WR, TE) or the run (RB);
-  // 1st is the toughest (red), 23rd and lower the easiest (green). Other positions get no rank.
+  // #1572 (Keith 2026-12-02: each label names its metric and direction): this is MFL's OWN ranking (nflSchedule passDefenseRank / rushDefenseRank
+  // on this week's game; MFL doesn't publish the formula), 1st = MFL's best defense, the hardest matchup (red); 23rd and lower the easiest (green).
+  // It is a different measure from the player card's UPS points-allowed rank (1st = allows the most). Other positions get no rank.
   function gameLine(S, x) {
     var all = games(S); if (!all) return "";
     var g = gameOf(S, x.club); if (!g) return x.club ? "Bye" : "";
     var vs = (g.isHome ? "v " : "@ ") + F.commonCode(g.opp), o = all[String(g.opp).toUpperCase()] || {};
     var rk = x.pos === "RB" ? o.rushDefRank : x.pos === "QB" || x.pos === "WR" || x.pos === "TE" ? o.passDefRank : null;
-    var tag = rk ? ' <span class="mkrk' + (rk <= 10 ? " tough" : rk >= 23 ? " easy" : "") + '">(' + ord(rk) + ")</span>" : "";
+    var tag = rk ? ' <span class="mkrk' + (rk <= 10 ? " tough" : rk >= 23 ? " easy" : "") + '" aria-label="MFL ' + (x.pos === "RB" ? "run" : "pass") + " defense rank " + ord(rk) + ', 1st is the best defense">(MFL D ' + ord(rk) + ")</span>" : "";
     if (g.status === "final") return "Final · " + esc(vs);
     if (g.status === "live") return "Live · " + esc(vs) + tag;
     return esc(String(F.etKickoff(g.kickoff) || "").replace(":00 ", " ") + " " + vs) + tag;   // "Sun 1 PM", as Yahoo and ESPN shorten it
@@ -369,7 +371,7 @@
   function colsInfo(S) {
     var wk = S.model && S.model.week;
     return sheet("Columns", kvs([["Proj", "MFL’s projection for " + (wk ? "Week " + wk : "this week") + "."], ["Season", "His points this season."],
-      ["(3rd)", "The opponent’s MFL defense rank against the pass (QB, WR, TE) or the run (RB). 1st is the toughest: red is tough, green is easy."], ["✓", "Your bid on him is in a group."], ["▲6% added", "The share of all MFL leagues, not just UPS, that added him this week."], ["Dashed +", "Can’t be claimed now. Tap for why."]]) + btn("mkclose", "btn blk", "", "Close"));
+      ["(MFL D 3rd)", "MFL’s own rank of the opponent’s defense against the pass (QB, WR, TE) or the run (RB) this week. 1st is MFL’s best defense, the hardest matchup: red is hard, green is easy. MFL doesn’t say how it ranks. The player card’s Schedule uses a different measure: UPS points allowed per game, where 1st allows the most."], ["✓", "Your bid on him is in a group."], ["▲6% added", "The share of all MFL leagues, not just UPS, that added him this week."], ["Dashed +", "Can’t be claimed now. Tap for why."]]) + btn("mkclose", "btn blk", "", "Close"));
   }
   function kvs(rows) { return '<div class="kv">' + rows.map(function (r) { return "<b>" + esc(r[0]) + "</b><span>" + esc(r[1]) + "</span>"; }).join("") + "</div>"; }
   function hotInfo() {
