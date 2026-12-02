@@ -43,7 +43,16 @@ async function getJson(url) {
 }
 
 // pure core (tested offline): -> { rows: [new rows], refused: [{ pid, name, reason }], candidates }
+// preview_ts (Keith 2026-12-02: "record the actual generation time or explicitly identify an unknown time"): the moment of the LIVE contracts
+// these prices were computed from (/roster-workbench generated_at), in UTC, in the "YYYY-MM-DD HH:MM:SS" shape every reader sorts on, with the
+// zone written out; preview_ts_source says where it came from. No generated_at -> "unknown" (never a made-up time).
+export function previewStamp(generatedAt) {
+  const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})(?:\.\d+)?Z$/.exec(String(generatedAt || ""));
+  return m ? { preview_ts: `${m[1]} ${m[2]} UTC`, preview_ts_source: "seed_missing_extension_previews.mjs: /roster-workbench generated_at (the live contracts priced), UTC" }
+    : { preview_ts: "unknown", preview_ts_source: "seed_missing_extension_previews.mjs: /roster-workbench gave no generated_at; generation time unknown" };
+}
 export function seedRows({ workbench, priorRosters, existing, season: yr }) {
+  const stamp = previewStamp(workbench && workbench.generated_at);
   const have = new Set(asList(existing).map((r) => s(r.player_id)));
   const assetsByFranchise = {}, abbrevByFid = {}, meta = {};
   for (const t of asList(workbench && workbench.teams)) {
@@ -77,7 +86,7 @@ export function seedRows({ workbench, priorRosters, existing, season: yr }) {
   }
   const rows = c.rows.map((r) => {
     const m = meta[r.player_id];
-    return { nfl_season: yr, franchise_id: m.fid, player_id: r.player_id, preview_ts: `${yr}-01-01 00:00:00`, extension_term: r.extension_term, loaded_indicator: "NONE",
+    return { nfl_season: yr, franchise_id: m.fid, player_id: r.player_id, preview_ts: stamp.preview_ts, preview_ts_source: stamp.preview_ts_source, extension_term: r.extension_term, loaded_indicator: "NONE",
       success: 1, error_message: null, new_contract_status: r.new_contract_status, new_contract_length: r.new_contract_length, new_TCV: r.new_TCV,
       new_aav_current: r.new_aav_current, new_aav_future: r.new_aav_future, new_contract_guarantee: r.new_contract_guarantee,
       preview_contract_info_string: r.preview_contract_info_string, franchise_name: m.fname, player_name: m.name, position: m.pos,

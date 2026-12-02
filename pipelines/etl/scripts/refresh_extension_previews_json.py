@@ -55,7 +55,9 @@ def build_rows(data: dict, season: str) -> list[dict]:
                     # Stable (NOT the fetch time) so the file is byte-identical when
                     # no contract changed — the refresh workflow then only commits
                     # on a real change, not every run.
-                    "preview_ts": f"{season}-01-01 00:00:00",
+                    # Keep the row's own preview_ts when the worker carries it (a seeded row records when it was priced, #1574); the
+                    # stable "<season>-01-01 00:00:00" is the old SYNTHETIC value (not a real time) for rows that never had one.
+                    "preview_ts": e.get("preview_ts") or f"{season}-01-01 00:00:00",
                     "extension_term": term, "loaded_indicator": load,
                     "success": 1, "error_message": None,
                     "new_contract_status": e.get("new_contract_status"),
@@ -65,6 +67,7 @@ def build_rows(data: dict, season: str) -> list[dict]:
                     "new_aav_future": e.get("new_aav_future"),
                     "new_contract_guarantee": e.get("new_contract_guarantee"),
                     "preview_contract_info_string": e.get("preview_contract_info_string"),
+                    **({"preview_ts_source": e["preview_ts_source"]} if e.get("preview_ts_source") else {}),
                     "franchise_name": fname, "player_name": p.get("name"),
                     "position": p.get("position"),
                     "committed": 0, "committed_ts": None, "committed_event_id": None,
