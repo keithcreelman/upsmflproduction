@@ -228,6 +228,10 @@ test("writes false: every contract, lineup, roster, trade and waiver write sends
   t.ok(on.calls.some((x) => x.method === "POST" && /roster-workbench\/action/.test(x.url)), "control: with writes on, the same call does POST");
 });
 
+test("the review copy's browser tab says REVIEW COPY too (the app sets the tab title itself)", () => {
+  t.match(fs.readFileSync(path.join(SRC, "app.js"), "utf8"), /var tname = S\.beta \? \(S\.writes === false \? "UPS 2\.0 BETA · REVIEW COPY" : "UPS 2\.0 BETA"\)/);
+});
+
 test("Test-site fix: the lineup attention line says nothing about the opponent while the games read is out", () => {
   const src = fs.readFileSync(path.join(SRC, "lib/views.js"), "utf8");
   t.doesNotMatch(src, /R\.oppText\(S, p, cur\) \|\| "Opponent unavailable"/, "the old fallback is gone");

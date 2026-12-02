@@ -152,7 +152,7 @@
       U.photo.attach(img, urls, function (src) { S.photoSource = S.photoSource || {}; S.photoSource[img.getAttribute("data-chain")] = src; }, known);
     });
     var tp = S.profile && U.model.playerOf(S, S.profile.pid);
-    var tname = S.beta ? "UPS 2.0 BETA" : S.submitMode ? "UPS 2027 Test" : "UPS 2027";   // the tab keeps the build's own name (Beta deploy 2026-11-29 showed "Preview 0")
+    var tname = S.beta ? (S.writes === false ? "UPS 2.0 BETA · REVIEW COPY" : "UPS 2.0 BETA") : S.submitMode ? "UPS 2027 Test" : "UPS 2027";   // the tab keeps the build's own name (Beta deploy 2026-11-29 showed "Preview 0")
     document.title = tp ? tp.name + " · " + tname : tname;
     ensureBreakdowns();
     ensureProjections(false);
