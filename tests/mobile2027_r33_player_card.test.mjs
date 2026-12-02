@@ -295,4 +295,17 @@ test("#1572 the matchup read keeps every club's points-allowed rank per position
   t.match(h, /17 @ NYJ .* NYJ now: 11th-most allowed to QBs/, "Keith's Week 17 case end to end: the read, then the Schedule row");
 });
 
+test("#1572 review: the opponent ranks' read is said apart: loading, or failed with Try again; never 'not available' while it is on its way", () => {
+  const ld = S(); ld.intel.mu[13] = { state: "loading" };
+  const h1 = strip(PC.scheduleTab(ld, { nflTeam: "WAS", pos: "WR" }, { now: NOW }));
+  t.match(h1, /TEN rank Loading opponent ranks…/); t.doesNotMatch(h1, /not available|NYG now/, "no row claims a missing rank while loading");
+  const er = S(); er.intel.mu[13] = { state: "error", error: "HTTP 500" };
+  const h2 = PC.scheduleTab(er, { nflTeam: "WAS", pos: "WR" }, { now: NOW });
+  t.match(strip(h2), /TEN rank Opponent ranks didn’t load\. Try again/); t.match(h2, /data-act="plschedretry"/);
+  const no = S(); delete no.intel.mu;
+  t.match(strip(PC.scheduleTab(no, { nflTeam: "WAS", pos: "WR" }, { now: NOW })), /TEN rank Loading opponent ranks…/, "not asked yet: the card asks for it (app.js ensurePlayerCard)");
+  const app = fs.readFileSync(path.join(SRC, "app.js"), "utf8");
+  t.match(app, /if \(cw && \(!mr \|\| mr\.state === "error"\)\) intelRead\(S\.intel\.mu, cw, function \(f\) \{ return loader\.loadMatchups\(cw, f\); \}, !!mr\);/);
+});
+
 await run("mobile2027_r33_player_card");

@@ -132,7 +132,8 @@
   // the shared window rule's basis, in owner words ("Trade-acquired — 4 weeks from the trade" -> "Traded for: 4 weeks from the trade to extend.")
   function basisWords(b) {
     var t = s(b);
-    if (/^Trade-acquired/i.test(t)) return "Traded for: 4 weeks from the trade to extend.";
+    if (/^Trade-acquired — 4 weeks/i.test(t)) return "Traded for: 4 weeks from the trade to extend.";
+    if (/time unknown/i.test(t)) return "The trade or pickup time isn’t known, so the window can’t be placed.";
     return t ? t.replace(/\s+—\s+/g, ": ") + (/[.!]$/.test(t) ? "" : ".") : "";
   }
   var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -142,6 +143,36 @@
       var m = {}; new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "numeric", day: "numeric" }).formatToParts(d).forEach(function (p) { m[p.type] = p.value; });
       return MONTHS[parseInt(m.month, 10) - 1] + " " + parseInt(m.day, 10) + ", " + m.year;
     } catch (e) { return MONTHS[d.getUTCMonth()] + " " + d.getUTCDate() + ", " + d.getUTCFullYear(); }
+  }
+  // #1572: a window measured from an exact moment (a trade, a pickup: whole 24-hour days from MFL's timestamp, the #1533 rule the worker also
+  // enforces) closes at a time of day, so the time is shown in Eastern Time: "Dec 8, 2026, 2:27 PM ET". A calendar deadline shows its date.
+  function exactWindow(dl) { return !!(dl && dl.date && /Trade-acquired|Waiver\/FCFS|14 days from|rest of his 14-day/i.test(s(dl.basis))); }
+  function fmtWhen(dl) {
+    if (!dl || !dl.date) return "—";
+    if (!exactWindow(dl)) return fmtDate(dl.date);
+    try {
+      var m = {}; new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }).formatToParts(dl.date).forEach(function (p) { m[p.type] = p.value; });
+      return fmtDate(dl.date) + ", " + m.hour + ":" + m.minute + " " + (m.dayPeriod || "") + " ET";
+    } catch (e) { return fmtDate(dl.date); }
+  }
+  // #1572 duplicate protection: the worker has no idempotency for contract writes, so the page sends at most ONE extension or MYM per player
+  // until MFL shows his contract changed (any answer but a refusal holds it; a reload keeps it for this browser tab's session).
+  function sentKey(p) { return "ups2027_cxsent_" + s(p && p.id); }
+  function markSent(S, p, state) {
+    var x = { at: Date.now(), info: s(p.special), years: p.years, state: state };
+    S.cxSent = S.cxSent || {}; S.cxSent[p.id] = x;
+    try { root.sessionStorage && root.sessionStorage.setItem(sentKey(p), JSON.stringify(x)); } catch (e) { /* ignore */ }
+  }
+  function sentOf(S, p) {
+    var x = S.cxSent && S.cxSent[p.id];
+    if (!x) { try { var raw = root.sessionStorage && root.sessionStorage.getItem(sentKey(p)); x = raw ? JSON.parse(raw) : null; } catch (e) { x = null; } }
+    return x && x.info === s(p.special) && x.years === p.years ? x : null;   // his contract changed since: the hold is over
+  }
+  function sentHold(S, p) { return !!sentOf(S, p); }
+  function sentLine(S, p) {
+    var x = sentOf(S, p); if (!x) return "";
+    var t = ""; try { var m = {}; new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }).formatToParts(new Date(x.at)).forEach(function (q) { m[q.type] = q.value; }); t = m.hour + ":" + m.minute + " " + (m.dayPeriod || "") + " ET"; } catch (e) { t = ""; }
+    return (x.state === "pending" ? "Sent for approval" : "Sent") + (t ? " at " + t : "") + ". Check MFL before sending again.";
   }
   function daysText(n) { return n == null ? "" : n < 0 ? "passed" : n === 0 ? "today" : n + "d left"; }
 
@@ -175,10 +206,10 @@
       keys[p.id] = open.map(function (o) { return o.key; });
       byId[p.id] = '<div class="cxacts">' + open.map(function (o) {
         var n = o.dl ? o.dl.daysUntil : null, cls = n == null ? "" : n <= 14 ? " now" : n <= 45 ? " soon" : "";
-        var direct = S.submitMode && S.contractWrites !== false && mine(S, p) && (o.key === "mym" || (o.key === "extend" && extOptions(p).length));   // R33: never where contract writes are off
+        var direct = S.submitMode && S.contractWrites !== false && mine(S, p) && !sentHold(S, p) && (o.key === "mym" || (o.key === "extend" && extOptions(p).length));   // R33: never where contract writes are off
         var act = direct ? 'data-act="' + (o.key === "mym" ? "cxmym" : "cxext") + '" data-v="' + esc(p.id) + '"' : 'data-act="card" data-pid="' + esc(p.id) + '" data-tab="contract"';
         var when = o.dl && o.dl.date ? daysText(n) : "";
-        return '<button class="cxa' + cls + '" ' + act + ' aria-label="' + esc(o.label + " " + p.name + (o.dl && o.dl.date ? ", open until " + fmtDate(o.dl.date) : "")) + '">' + esc(o.label) + (when ? " · " + esc(when) : "") + "</button>";
+        return '<button class="cxa' + cls + '" ' + act + ' aria-label="' + esc(o.label + " " + p.name + (o.dl && o.dl.date ? ", open until " + fmtWhen(o.dl) : "")) + '">' + esc(o.label) + (when ? " · " + esc(when) : "") + "</button>";
       }).join("") + "</div>";
     });
     return { head: "", byId: byId, keys: keys };
@@ -195,8 +226,9 @@
     install(S, inp);
     var own = !!S.submitMode && mine(S, p);
     return { note: "", items: openFor(S, p, p.franchiseId).map(function (o) {
-      var when = o.dl && o.dl.date ? "until " + fmtDate(o.dl.date) + (o.dl.daysUntil != null ? " · " + daysText(o.dl.daysUntil) : "") : "";
-      var go = own && S.contractWrites !== false && (o.key === "mym" || (o.key === "extend" && extOptions(p).length));   // R33: never where contract writes are off
+      var when = o.dl && o.dl.date ? "until " + fmtWhen(o.dl) + (o.dl.daysUntil != null ? " · " + daysText(o.dl.daysUntil) : "") : "";
+      var held = sentHold(S, p);
+      var go = own && S.contractWrites !== false && !held && (o.key === "mym" || (o.key === "extend" && extOptions(p).length));   // R33: never where contract writes are off
       // Keith 2026-11-29: "no reason ... to make the buttons that large and take up 2 rows": one compact button, the days left inline; the date is in its label
       var left = o.dl && o.dl.date && o.dl.daysUntil != null ? daysText(o.dl.daysUntil) : "";
       if (go) return '<button class="btn pri cxpb" data-act="' + (o.key === "mym" ? "cxmym" : "cxext") + '" data-v="' + esc(p.id) + '" aria-label="' + esc(o.label + " " + p.name + (when ? ", " + when : "")) + '">' + esc(o.label) + (left ? " · " + esc(left) : "") + "</button>";
@@ -206,6 +238,7 @@
       var facts = [], noPrice = o.key === "extend" && !extOptions(p).length;
       if ((o.key === "extend" || o.key === "mym") && o.dl && o.dl.basis) facts.push(basisWords(o.dl.basis));
       if (noPrice) facts.push("No extension price for him yet, so it can’t be sent from here.");
+      if (held && (o.key === "extend" || o.key === "mym")) facts.push(sentLine(S, p));
       if (S.writes === false) facts.push("This review copy can’t send anything.");
       else if (own && !noPrice) facts.push("Use Front Office for now.");
       return '<div class="cxpi"><span><b>' + esc(o.label) + "</b> open" + (when ? " " + esc(when) : "") + "</span>" + facts.map(function (f) { return "<small>" + esc(f) + "</small>"; }).join("") + "</div>";
@@ -314,7 +347,7 @@
     if (inp.state !== "ok") return out + '<div class="card"><b>The MYM window can’t be checked right now.</b></div></div></div>';
     install(S, inp);
     var dl = deadlineFor(S, rowOf(p), p.franchiseId, "mym");
-    out += '<div class="ex">' + (dl && dl.date ? "Open until " + esc(fmtDate(dl.date)) + (dl.daysUntil != null ? " · " + esc(daysText(dl.daysUntil)) : "") + ". " : "") + "Same salary each year. Up to 4 MYMs a season.</div>";
+    out += '<div class="ex">' + (dl && dl.date ? "Open until " + esc(fmtWhen(dl)) + (dl.daysUntil != null ? " · " + esc(daysText(dl.daysUntil)) : "") + ". " : "") + "Same salary each year. Up to 4 MYMs a season.</div>";
     out += '<div class="lbl">Choose</div><div class="cxopts" role="group" aria-label="MYM length">' + [2, 3].map(function (n) {
       var o = mymOption(S, p, n); if (!o) return "";
       return '<button class="cxopt" data-act="cxopt" data-v="' + n + '" aria-pressed="' + (X.opt === n) + '"><b>' + n + " years</b> " + esc(mymStatus(p)) +
@@ -377,5 +410,5 @@
     if (!pid || !rows.some(function (r) { return String(r.id) === String(pid); })) return { ok: false, why: "He isn’t on your roster on MFL right now." };
     return resultingLoaded(M, rows, pid);
   }
-  return { mymPayload: mymPayload, parseK: parseK, loadedOut: loadedOut, capFromRows: capFromRows, loaded: loaded, loadedCap: loadedCap, extOptions: extOptions, extSheet: extSheet, extPayload: extPayload, fresh: fresh, teamActions: teamActions, openFor: openFor, profileActions: profileActions, inputs: inputs, ladderFrom: ladderFrom, eligible: eligible, deadlineFor: deadlineFor, install: install, rowOf: rowOf, fmtDate: fmtDate };
+  return { mymPayload: mymPayload, parseK: parseK, loadedOut: loadedOut, capFromRows: capFromRows, loaded: loaded, loadedCap: loadedCap, extOptions: extOptions, extSheet: extSheet, extPayload: extPayload, fresh: fresh, teamActions: teamActions, openFor: openFor, profileActions: profileActions, inputs: inputs, ladderFrom: ladderFrom, eligible: eligible, deadlineFor: deadlineFor, install: install, rowOf: rowOf, fmtDate: fmtDate, fmtWhen: fmtWhen, markSent: markSent, sentHold: sentHold, sentLine: sentLine };
 });

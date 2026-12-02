@@ -282,6 +282,9 @@
     return post(cfg, route, payload, key, { YEAR: cfg.season }).then(function (r) {
       var b = r.body || {}, st = String(b.status || ""), d = b.details || {};
       var why = plain(d.reason || d.message || b.reason || b.error || b.message || st);
+      // #1572: a submission held for the commissioner is PENDING, never "done" and never "refused" (the worker has no such state today; if the
+      // final permissions add one, the owner sees it waiting, and nothing is read back as confirmed)
+      if (r.ok && /pending|queued|await|approval/i.test(st)) return { state: "pending", text: "Sent for the commissioner’s approval. It isn’t on MFL yet.", key: key, status: st };
       if (!r.ok || !/^(import_ok|import_no_change|verify_unavailable)/.test(st)) return { state: "refused", reason: why, key: key, status: st };
       return contractOnMfl(cfg, fid, payload.player_id).then(function (c) {
         if (!c) return { state: "unconfirmed", text: "MFL doesn’t show him on your team.", key: key, status: st };
@@ -291,10 +294,12 @@
       }, function (e) { return { state: "unconfirmed", text: "Sent, but not confirmed. Check MFL.", key: key, status: st }; });
     }, function (e) { return { state: "unconfirmed", text: "Check MFL before trying again.", key: key }; });
   }
-  function extend(cfg, fid, payload) { return contractWrite(cfg, fid, "/commish-contract-update", payload, function (st) { return st === String(payload && payload.contract_status); }); }
+  // #1572: the worker adds -FL / -BL to a loaded 2-year extension sent with a plain Ext2 status; MFL holding that suffix is the contract that was sent
+  function extStatusOk(sent) { var x = String(sent || ""); return function (st) { return st === x || (/-Ext2$/i.test(x) && (st === x + "-FL" || st === x + "-BL")); }; }
+  function extend(cfg, fid, payload) { return contractWrite(cfg, fid, "/commish-contract-update", payload, extStatusOk(payload && payload.contract_status)); }
   // Contracts R17c (Keith 2026-11-29 "Next"): an MYM through the classic route (/offer-mym; the worker checks the 14-day window and the 4-per-season cap)
   function mym(cfg, fid, payload) { return contractWrite(cfg, fid, "/offer-mym", payload, function (st) { return /^(Vet|Rookie)-MYM$/.test(st); }); }
-  root.UPS2027.submit = { token: token, signOut: signOut, whoami: whoami, lineup: lineup, rosterMove: rosterMove, extend: extend, mym: mym, contractOnMfl: contractOnMfl, teamContracts: teamContracts, mflStarters: mflStarters,
+  root.UPS2027.submit = { extStatusOk: extStatusOk, token: token, signOut: signOut, whoami: whoami, lineup: lineup, rosterMove: rosterMove, extend: extend, mym: mym, contractOnMfl: contractOnMfl, teamContracts: teamContracts, mflStarters: mflStarters,
     trades: { offers: tradeOffers, assets: tradeAssets, lock: tradeLock, rosterIds: rosterIds, check: tradeCheck, action: tradeAction, create: tradeCreate,
       threeList: threeList, threeCreate: threeCreate, threeCancel: threeCancel, threeRecheck: threeRecheck, threeRespond: threeRespond, threeDetail: threeDetail, counter: tradeCounter, weekProj: weekProj, seasonScores: seasonScores, liveScoring: liveScoring, detailed: detailed, nflSchedule: nflSchedule, standings: standings },
     waivers: { state: waiverState, availability: waiverAvail, pending: waiverPending, hotCold: hotCold, freeAgents: freeAgents, bid: bidGroup, add: addNow } };

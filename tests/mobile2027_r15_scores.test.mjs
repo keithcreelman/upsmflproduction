@@ -644,7 +644,7 @@ test("Contracts: each player's row carries the actions open for him now (no sepa
   t.match(html, /aria-label="Extend Blake Corum, open until May 2\d, 2027"/, "a final-year rookie: May of the next year");
   t.match(chips("16896").join(), /^MYM · \d+d left$/, "Spencer Shrader (in-season pickup): MYM");
   t.deepEqual(chips("14823"), [], "Rico Dowdle: already extended by this team, deadline passed: no chip");
-  t.match(html, /aria-label="Extend George Kittle, open until [A-Z][a-z]{2} \d{1,2}, 2026"/);
+  t.match(html, /aria-label="Extend George Kittle, open until [A-Z][a-z]{2} \d{1,2}, 2026, \d{1,2}:\d{2} [AP]M ET"/);
   t.doesNotMatch(h, /Tags made this season|isn’t in this build|today’s phone app/, "no system wording on the list");
   // Keith 2026-11-29: "I also want to see the filter on the contracts tab": it narrows THIS list; only actions open for someone are offered, with counts
   t.match(html, /<div class="chs ctact" role="group" aria-label="Contract actions"><button class="ch" data-act="cxf" data-v="extend" aria-pressed="false">Extend · 3<\/button><button class="ch" data-act="cxf" data-v="mym" aria-pressed="false">MYM · 1<\/button><\/div><div class="chs ctfl"/, "D3 (Keith 2026-11-30, tighten): the actions are their own row, just above the filters; no All chip");
@@ -670,7 +670,7 @@ test("Contracts: an unreadable calendar shows Try again and no chips; a player's
   await a.click({ "data-act": "card", "data-pid": "16896", "data-tab": "contract" }); await tick(30);
   let h = text(a.html());
   // Keith 2026-11-29 ("one box for action for example Drop & MYM"): the open contract action is a button in the profile's ONE Actions box, beside Drop
-  t.match(a.html(), /<div class="pact"><div class="lbl">Actions<\/div><button class="btn pri cxpb" data-act="cxmym" data-v="16896" aria-label="MYM Spencer Shrader, until [A-Z][a-z]{2} \d{1,2}, 2026 · \d+d left">MYM · \d+d left<\/button><button class="btn" data-act="move" data-v="drop_player"/, "Keith 2026-11-29: compact buttons on one row: MYM (days left inline, the date in its label), then Drop");
+  t.match(a.html(), /<div class="pact"><div class="lbl">Actions<\/div><button class="btn pri cxpb" data-act="cxmym" data-v="16896" aria-label="MYM Spencer Shrader, until [A-Z][a-z]{2} \d{1,2}, 2026, \d{1,2}:\d{2} [AP]M ET · \d+d left">MYM · \d+d left<\/button><button class="btn" data-act="move" data-v="drop_player"/, "Keith 2026-11-29: compact buttons on one row: MYM (days left inline, the date in its label), then Drop");
   t.match(a.html(), /<div class="pact">(?:(?!<\/div><\/div>).)*data-act="move" data-v="drop_player"/s, "Drop is in the same box");
   t.doesNotMatch(h, /Open now|MYAC and Restructure/, "no separate Open now card; only MYM is open for him");
   await a.click({ "data-act": "close" }); await a.click({ "data-act": "card", "data-pid": "14823", "data-tab": "contract" }); await tick(30);
@@ -806,7 +806,7 @@ test("Extend R17b: a refusal changes nothing and says why; a read-back that diff
   t.doesNotMatch(a.html(), /data-act="cxext" data-v="16622"/, "neither on his Contract tab nor on his row in the list");
   t.match(a.html(), /class="cxa[^"]*" data-act="card" data-pid="16622" data-tab="contract"/, "his row's chip opens his Contract tab, which says why");
   a = await extOpen({ signedOut: true });
-  t.match(text(a.html()), /Actions Extend open until [A-Z][a-z]{2} \d{1,2}, 2026 · \d+d left/, "signed out: the action and its deadline, no button"); t.doesNotMatch(a.html(), /data-act="cxext"/);
+  t.match(text(a.html()), /Actions Extend open until [A-Z][a-z]{2} \d{1,2}, 2026, \d{1,2}:\d{2} [AP]M ET · \d+d left/, "signed out: the action and its deadline, no button"); t.doesNotMatch(a.html(), /data-act="cxext"/);
   t.equal(a.W.posts.length, 0);
 });
 
@@ -909,7 +909,7 @@ test("R33 contractWrites false: the MYM and Extend chips open his Contract tab, 
   t.match(html, /<button class="cxa[^"]*" data-act="card" data-pid="16896" data-tab="contract"[^>]*>MYM/, "the MYM chip opens his Contract tab");
   await a.click({ "data-act": "card", "data-pid": "16896", "data-tab": "contract" }); await tick(30);
   html = a.html();
-  t.doesNotMatch(html, /data-act="cxmym"|data-act="cxext"/); t.match(text(html), /MYM open until [A-Z][a-z]{2} \d{1,2}, 2026 · \d+d left 14 days from his pickup\. Use Front Office for now\./, "#1572: why it is open (his window), then what this target can do");
+  t.doesNotMatch(html, /data-act="cxmym"|data-act="cxext"/); t.match(text(html), /MYM open until [A-Z][a-z]{2} \d{1,2}, 2026, \d{1,2}:\d{2} [AP]M ET · \d+d left 14 days from his pickup\. Use Front Office for now\./, "#1572: why it is open (his window), then what this target can do");
   await a.click({ "data-act": "cxmym", "data-v": "16896" }); await a.click({ "data-act": "cxext", "data-v": "13299" }); await tick(40);
   t.doesNotMatch(a.html(), /aria-label="Extend a contract"|<h3>MYM /, "a forged tap opens no sheet"); t.equal(a.W.posts.length, 0, "nothing is sent");
 });
@@ -940,7 +940,7 @@ test("#1572 phone review (Kirk Cousins): eligibility, price and what this copy c
   const facts = (h) => text(h).replace(/^[\s\S]*?Actions /, "").replace(/ (Drop|Contract Performance)[\s\S]*$/, "");
   let a = await cxBoot({ beta: true, cfg: { contractWrites: false, writes: false } });
   await a.click({ "data-act": "card", "data-pid": "13299", "data-tab": "contract" }); await tick(30);
-  t.match(facts(a.html()), /^Extend open until [A-Z][a-z]{2} \d{1,2}, 2026 · \d+d left Traded for: 4 weeks from the trade to extend\. No extension price for him yet, so it can’t be sent from here\. This review copy can’t send anything\.$/,
+  t.match(facts(a.html()), /^Extend open until [A-Z][a-z]{2} \d{1,2}, 2026, \d{1,2}:\d{2} [AP]M ET · \d+d left Traded for: 4 weeks from the trade to extend\. No extension price for him yet, so it can’t be sent from here\. This review copy can’t send anything\.$/,
     "why he is eligible (canon §C4: 4 weeks from the trade), why it can't be sent (no price), and the review copy's own limit, each on its own");
   t.equal((a.html().match(/<small>/g) || []).length >= 3, true);
   // the same player on a copy that CAN send (Test target, signed in as his owner): the price is still the restriction; no review-copy line
@@ -948,6 +948,49 @@ test("#1572 phone review (Kirk Cousins): eligibility, price and what this copy c
   t.doesNotMatch(text(a.html()), /review copy/i, "a copy that can send never says it can't");
   t.match(a.html(), /data-act="cxext" data-v="13299"/, "with price rows (rwWithKittle) the owner gets the Extend button, not a restriction line");
   t.equal(a.W.posts.length, 0);
+});
+
+test("#1572 extension workflow: the exact deadline (ET), one send per player until MFL changes, a held submission shows as pending, the worker's FL/BL suffix counts as sent", async () => {
+  // deadline: a trade window closes at a time of day, shown in Eastern Time
+  let a = await extOpen();
+  t.match(text(a.html()), /Extend · \d+d left|Extend open until [A-Z][a-z]{2} \d{1,2}, 2026, \d{1,2}:\d{2} [AP]M ET/);
+  t.match(a.html(), /aria-label="Extend George Kittle, open until [A-Z][a-z]{2} \d{1,2}, 2026, \d{1,2}:\d{2} [AP]M ET/, "the button names the exact cutoff");
+  // a read-back that differs: sent, so a second send is refused on the page (the worker has no idempotency)
+  a.W.mflContract = { "13299": { salary: "29000", contractYear: "1", contractStatus: "Vet-FAA", contractInfo: "CL 2| TCV 58K| AAV 29K| Y1-29K, Y2-29K| GTD: 43.5K" } };
+  await a.click({ "data-act": "cxext", "data-v": "13299" }); await a.click({ "data-act": "cxopt", "data-v": "0" }); await a.click({ "data-act": "cxextgo" }); await tick(40);
+  t.equal(a.W.posts.length, 1); t.match(text(a.html()), /Check MFL/);
+  await a.click({ "data-act": "resultok" }); await a.click({ "data-act": "card", "data-pid": "13299", "data-tab": "contract" }); await tick(30);
+  t.doesNotMatch(a.html(), /data-act="cxext" data-v="13299"/, "no Extend button for him now");
+  t.match(text(a.html()), /Sent at \d{1,2}:\d{2} [AP]M ET\. Check MFL before sending again\./);
+  await a.click({ "data-act": "cxext", "data-v": "13299" }); await a.click({ "data-act": "cxopt", "data-v": "0" }); await a.click({ "data-act": "cxextgo" }); await tick(40);
+  t.equal(a.W.posts.length, 1, "a forged second tap sends nothing");
+  // a refusal does NOT hold: the owner can try again
+  a = await extOpen();
+  a.W.extAnswer = { status: "validation_fail", submission_id: "", details: { reason: "Extension window closed for this player." } };
+  await a.click({ "data-act": "cxext", "data-v": "13299" }); await a.click({ "data-act": "cxopt", "data-v": "0" }); await a.click({ "data-act": "cxextgo" }); await tick(40);
+  await a.click({ "data-act": "resultok" }); await a.click({ "data-act": "card", "data-pid": "13299", "data-tab": "contract" }); await tick(30);
+  t.match(a.html(), /data-act="cxext" data-v="13299"/, "refused: nothing changed, the button stays");
+  // a submission held for the commissioner: Pending approval, never Extended, nothing read back as confirmed
+  a = await extOpen();
+  a.W.extAnswer = { status: "pending_commish_approval", submission_id: "s1", details: {} };
+  await a.click({ "data-act": "cxext", "data-v": "13299" }); await a.click({ "data-act": "cxopt", "data-v": "0" }); await a.click({ "data-act": "cxextgo" }); await tick(40);
+  t.match(text(a.html()), /Pending approval Sent for the commissioner’s approval\. It isn’t on MFL yet\./); t.doesNotMatch(text(a.html()), /Extended Confirmed/);
+  await a.click({ "data-act": "resultok" }); await a.click({ "data-act": "card", "data-pid": "13299", "data-tab": "contract" }); await tick(30);
+  t.match(text(a.html()), /Sent for approval at \d{1,2}:\d{2} [AP]M ET\. Check MFL before sending again\./);
+  // the worker adds -FL/-BL to a loaded 2-year extension sent as plain Ext2
+  const ok = a.ctx.UPS2027.submit.extStatusOk;
+  t.equal(ok("Vet-Ext2")("Vet-Ext2-BL"), true); t.equal(ok("Vet-Ext2")("Vet-Ext2-FL"), true); t.equal(ok("Vet-Ext2")("Vet-Ext2"), true);
+  t.equal(ok("Vet-Ext1")("Vet-Ext1-FL"), false, "a 1-year extension is never loaded"); t.equal(ok("Vet-Ext2-BL")("Vet-Ext2-FL"), false, "a sent suffix must match");
+});
+
+test("#1572 review: Schedule opened from Team › Contracts asks for this week's matchup read itself", async () => {
+  const a = await cxBoot();
+  const before = a.calls.filter((c) => c.path === "/api/lineup-matchups").length;
+  await a.click({ "data-act": "card", "data-pid": "13299", "data-tab": "contract" }); await tick(20);
+  await a.click({ "data-act": "ptab", "data-v": "sched" }); await tick(40);
+  const after = a.calls.filter((c) => c.path === "/api/lineup-matchups").length;
+  t.ok(after >= 1 && (before >= 1 || after > before), "the read is there for the opponent ranks (" + before + " -> " + after + ")");
+  t.doesNotMatch(text(a.html()), /Loading opponent ranks…/, "and it finished");
 });
 
 test("#1572 writes false: with a synthetic sign-in stored, the page never signs in, says view only, and no contract, lineup, roster, trade or waiver tap sends a POST", async () => {
@@ -975,7 +1018,7 @@ test("MYM R17c: the owner's in-season pickup, 2 or 3 years at the same salary, t
   t.match(a.html(), /data-act="cxmym" data-v="16896"[^>]*>MYM · \d+d left</);
   await a.click({ "data-act": "cxmym", "data-v": "16896" });
   let h = text(a.html());
-  t.match(h, /MYM Spencer Shrader Close Now: Vet-WW · 1 year left · \$1,000 this season Open until [A-Z][a-z]{2} \d{1,2}, 2026 · \d+d left\. Same salary each year\. Up to 4 MYMs a season\./);
+  t.match(h, /MYM Spencer Shrader Close Now: Vet-WW · 1 year left · \$1,000 this season Open until [A-Z][a-z]{2} \d{1,2}, 2026, \d{1,2}:\d{2} [AP]M ET · \d+d left\. Same salary each year\. Up to 4 MYMs a season\./);
   t.match(h, /2 years Vet-MYM 2026 \$1K · 2027 \$1K Total \$2,000 · Guaranteed \$1,000/);
   t.match(h, /3 years Vet-MYM 2026 \$1K · 2027 \$1K · 2028 \$1K Total \$3,000 · Guaranteed \$1,000/);
   await a.click({ "data-act": "cxopt", "data-v": "2" });
@@ -1009,7 +1052,7 @@ test("MYM R17c: the worker's refusal (window, 4-per-season cap) changes nothing 
   t.match(text(a.html()), /Check MFL MFL has a different contract\./);
   a = await cxBoot({ rw, signedOut: true });
   await a.click({ "data-act": "card", "data-pid": "16896", "data-tab": "contract" }); await tick(30);
-  t.match(text(a.html()), /MYM open until [A-Z][a-z]{2} \d{1,2}, 2026/, "another team's player: the action and its deadline, no button"); t.doesNotMatch(a.html(), /data-act="cxmym"/);
+  t.match(text(a.html()), /MYM open until [A-Z][a-z]{2} \d{1,2}, 2026, \d{1,2}:\d{2} [AP]M ET/, "another team's player: the action and its deadline, no button"); t.doesNotMatch(a.html(), /data-act="cxmym"/);
 });
 
 test("MYM R17c: the build takes the phone app's MYM file minus exactly its network code", () => {

@@ -83,9 +83,11 @@
   // -> { n, of, group } | { none: why }
   var GROUP = { QB: "QB", RB: "RB", WR: "WR", TE: "TE", PK: "PK", K: "PK", PN: "PN", P: "PN", DE: "DL", DT: "DL", DL: "DL", LB: "LB", CB: "DB", S: "DB", DB: "DB" };
   var GWORD = { QB: "QBs", RB: "RBs", WR: "WRs", TE: "TEs", PK: "kickers", PN: "punters", DL: "DLs", LB: "LBs", DB: "DBs" };
-  function defRank(mu, opp, pos) {
+  function defRank(mu, opp, pos, muState) {
     var g = GROUP[str(pos).toUpperCase()] || "";
     if (!g) return { none: "No opponent rank for his position." };
+    if (muState === "loading") return { none: "Loading opponent ranks…", wait: true };
+    if (muState === "error") return { none: "Opponent ranks didn’t load.", err: true };
     if (!mu || !mu.defPpg || !Object.keys(mu.defPpg).length) return { none: "Opponent ranks aren’t available right now." };
     var row = mu.defPpg[opp], c = row ? row[g] : null;
     if (!c) return { none: "No rank for " + opp + " yet." };
@@ -114,6 +116,8 @@
     if (!rec || rec.state === "loading") return '<div class="sec2 first">Schedule</div><div class="ex" aria-busy="true">Loading the NFL schedule…</div>';
     if (rec.state !== "ok" || !rec.data || !rec.data.days) return '<div class="sec2 first">Schedule</div><div class="ex wn">The NFL schedule didn’t load. <button class="link" data-act="plschedretry">Try again</button></div>';
     var cal = rec.data, mr = S.intel.mu && cur ? S.intel.mu[cur] : null, mu = mr && mr.state === "ok" ? mr.data : null;
+    // #1572 review: the ranks' read is said apart: loading, or failed with Try again (never "not available" while it is only on its way)
+    var muState = !mr || mr.state === "loading" ? "loading" : mr.state === "ok" ? "ok" : "error";
     var out = "";
     // this week's matchup
     if (cur) {
@@ -122,9 +126,9 @@
       if (t.kind === "bye") out += '<div class="ex">Bye week. No game.</div>';
       else if (t.kind === "none") out += '<div class="ex">No game listed for ' + esc(club) + " this week.</div>";
       else {
-        var r = defRank(mu, t.opp, p.pos), bt = basisText(mu);
+        var r = defRank(mu, t.opp, p.pos, muState), bt = basisText(mu);
         out += '<div class="kv"><b>Opponent</b><span>' + oppLabel(t) + "</span><b>" + (t.state === "final" || t.state === "live" ? "Game" : "Kickoff") + "</b><span>" + esc(resultText(t)) + "</span>" +
-          "<b>" + esc(t.opp) + " rank</b><span>" + (r.none ? '<span class="mu">' + esc(r.none) + "</span>" : esc(rankWords(r)) + '<small class="mu">Per game, UPS scoring' + (bt ? ", " + esc(bt) : "") + "</small>") + "</span></div>";
+          "<b>" + esc(t.opp) + " rank</b><span>" + (r.none ? '<span class="mu">' + esc(r.none) + "</span>" + (r.err ? ' <button class="link" data-act="plschedretry">Try again</button>' : "") : esc(rankWords(r)) + '<small class="mu">Per game, UPS scoring' + (bt ? ", " + esc(bt) : "") + "</small>") + "</span></div>";
       }
     }
     // the season
@@ -134,9 +138,9 @@
       var x = weekGame(cal, club, w), now = cur === w;
       var opp = x.kind === "game" ? oppLabel(x) : x.kind === "bye" ? "Bye" : "—";
       var when = x.kind === "game" ? esc(resultText(x)) : x.kind === "bye" ? "No game" : "No game listed";
-      var later = x.kind === "game" && x.state !== "final" && x.state !== "live" && w > (cur || 0), rk = later ? defRank(mu, x.opp, p.pos) : null;
+      var later = x.kind === "game" && x.state !== "final" && x.state !== "live" && w > (cur || 0), rk = later ? defRank(mu, x.opp, p.pos, muState) : null;
       if (later) anyLater = true;
-      var rkHtml = !rk ? "" : rk.none ? '<small class="mu plrk">' + esc(x.opp) + " rank not available</small>" : '<small class="mu plrk">' + esc(x.opp) + " now: " + esc(ordinal(rk.n)) + "-most allowed to " + esc(GWORD[rk.group]) + "</small>";
+      var rkHtml = !rk || rk.wait || rk.err ? "" : rk.none ? '<small class="mu plrk">' + esc(x.opp) + " rank not available</small>" : '<small class="mu plrk">' + esc(x.opp) + " now: " + esc(ordinal(rk.n)) + "-most allowed to " + esc(GWORD[rk.group]) + "</small>";
       rows += "<tr" + (now ? ' class="lgme" aria-current="true"' : "") + '><td class="rk">' + w + '</td><td class="t">' + opp + '</td><td class="t">' + when + rkHtml + "</td></tr>";
     }
     out += '<div class="sec2">' + esc(club) + " season</div>" +

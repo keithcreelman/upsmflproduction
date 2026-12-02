@@ -271,7 +271,12 @@
   function ensurePlayerCard(pid, tab) {
     if (S.sample.on || !S.model) return;
     if (!S.intel.status || S.intel.status.state === "error" && tab === "more") ensureStatus(tab === "more");
-    if (tab === "sched") { var rec = S.intel.cal; if (!rec || rec.state === "error") intelRead(S.intel, "cal", function (f) { return loader.loadCalendar(U.complete.parseCalendar, f); }, !!rec); }   // no Performance follow-up
+    if (tab === "sched") {
+      var rec = S.intel.cal; if (!rec || rec.state === "error") intelRead(S.intel, "cal", function (f) { return loader.loadCalendar(U.complete.parseCalendar, f); }, !!rec);   // no Performance follow-up
+      // #1572 review: the opponent ranks are in this week's matchup read; opened from Contracts, Trades or Home it may not have been asked yet
+      var cw = S.model.week, mr = cw ? S.intel.mu[cw] : null;
+      if (cw && (!mr || mr.state === "error")) intelRead(S.intel.mu, cw, function (f) { return loader.loadMatchups(cw, f); }, !!mr);
+    }
     if (tab === "more") ensureBio(pid, false);
   }
   function ensureBio(pid, force) {
@@ -685,7 +690,7 @@
     loadPenalty(false);
     if (S.profile.tab === "perf") ensurePerformance();
     if (S.profile.tab === "news") rsProfile(false);
-    if (fromAddress && S.profile.tab !== "contract") rememberProfileTab();
+    if (S.profile.tab !== (p && p.status === "fa" ? "perf" : "contract")) rememberProfileTab();   // #1572 review: News (or any tab it opened on) survives Reload
     ensureCx(false);   // the profile's Actions box shows the open contract actions on every tab
     ensurePlayerCard(String(pid), S.profile.tab);   // R33: the injury line under his name, and the Schedule and More tabs
   }
@@ -1102,7 +1107,7 @@
     var typedBad = X.y2txt != null && X.y2 === null;   // the box holds something that isn't a whole number (untouched: the flat split shown)
     var LD = X.opt === "L" ? (S.cxUi.loadedCap(S, p).ok && !typedBad ? S.cxUi.loaded(S, p, X.y2) : null) : null;
     var opt = X.opt === "L" ? (LD && !LD.err ? LD.option : null) : S.cxUi.extOptions(p)[X.opt], payload = opt ? S.cxUi.extPayload(S, cfg, p, opt) : null;
-    if (!payload) return;
+    if (!payload || S.cxUi.sentHold(S, p)) return;   // #1572: one send per player until MFL shows his contract changed
     X.busy = true; render(true);
     // Keith 2026-11-29: "make sure you check the loaded contract counts before allowing a loaded extension". The worker enforces the 5-loaded cap
     // only for restructures, so before a loaded extension is sent the team's contracts are read from MFL again and counted; at the cap, or when
@@ -1113,6 +1118,7 @@
       return U.submit.extend(cfg, p.franchiseId, payload);
     }).then(function (r) {
       S.cx.ext = null;
+      if (r.state !== "refused") S.cxUi.markSent(S, p, r.state);   // sent (whatever MFL shows): no second send until his contract has changed
       S.submit = { state: r.state, okTitle: "Extended", noTitle: "Not extended", title: r.state === "different" ? "Check MFL" : r.state === "unconfirmed" ? "Sent, not confirmed" : "", text: r.state === "refused" ? "His contract is unchanged." : r.text, reason: r.reason || "", key: r.key, fid: p.franchiseId };
       if (r.state === "confirmed") { S.profile = null; S.penalty = { state: "idle" }; loadCore(); }
       S.sheet = "result"; render();
@@ -1121,10 +1127,11 @@
   // Contracts R17c (Keith 2026-11-29 "Next"): one MYM, the payload from the phone app's MYM mirror, confirmed only from MFL's read-back
   function cxMym(X, p) {
     var payload = (X.opt === 2 || X.opt === 3) ? S.cxUi.mymPayload(S, cfg, p, X.opt) : null;
-    if (!payload) return;
+    if (!payload || S.cxUi.sentHold(S, p)) return;
     X.busy = true; render(true);
     U.submit.mym(cfg, p.franchiseId, payload).then(function (r) {
       S.cx.ext = null;
+      if (r.state !== "refused") S.cxUi.markSent(S, p, r.state);
       S.submit = { state: r.state, okTitle: "MYM done", noTitle: "No MYM", title: r.state === "different" ? "Check MFL" : r.state === "unconfirmed" ? "Sent, not confirmed" : "", text: r.state === "refused" ? "His contract is unchanged." : r.text, reason: r.reason || "", key: r.key, fid: p.franchiseId };
       if (r.state === "confirmed") { S.profile = null; S.penalty = { state: "idle" }; loadCore(); }
       S.sheet = "result"; render();
@@ -1458,7 +1465,7 @@
   }
   window.addEventListener("popstate", function () {
     var h = hashState();
-    if (h.p) { if (!S.profile || S.profile.pid !== h.p) { var hp = U.model.playerOf(S, h.p); S.profile = { pid: h.p, tab: profileTabFor(hp, h.pt) || (hp && hp.status === "fa" ? "perf" : "contract") }; S.flags = {}; render(); loadPenalty(false); if (S.profile.tab === "perf") ensurePerformance(); if (S.profile.tab === "sched" || S.profile.tab === "more") ensurePlayerCard(h.p, S.profile.tab); } }
+    if (h.p) { if (!S.profile || S.profile.pid !== h.p) { var hp = U.model.playerOf(S, h.p); S.profile = { pid: h.p, tab: profileTabFor(hp, h.pt) || (hp && hp.status === "fa" ? "perf" : "contract") }; S.flags = {}; render(); loadPenalty(false); if (S.profile.tab === "perf") ensurePerformance(); if (S.profile.tab === "news" && S.rs) rsProfile(false); if (S.profile.tab === "sched" || S.profile.tab === "more") ensurePlayerCard(h.p, S.profile.tab); } }
     else { var open = !!(S.profile || S.sheet), wasP = !!S.profile; S.profile = null; S.sheet = null; if (open) { if (wasP) returnFromProfile(); else render(); restoreFocus(); } }
   });
 
