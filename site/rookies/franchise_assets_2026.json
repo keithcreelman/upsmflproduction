@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated_at_utc": "2026-11-29T18:17:34.119711+00:00",
+    "generated_at_utc": "2026-12-02T07:15:48.806553+00:00",
     "league_id": "74598",
     "year": "2026",
     "n_franchises": 12
@@ -333,6 +333,18 @@
           "taxi": false
         },
         {
+          "asset_id": "P_17120",
+          "display": "Mike Green",
+          "player_id": "17120",
+          "position": "DE",
+          "nfl_team": "BAL",
+          "salary": 2000,
+          "contract_year": 2,
+          "contract_status": "Rookie-Draft",
+          "roster_status": "ROSTER",
+          "taxi": false
+        },
+        {
           "asset_id": "P_16650",
           "display": "Dallas Turner",
           "player_id": "16650",
@@ -341,18 +353,6 @@
           "salary": 1000,
           "contract_year": 1,
           "contract_status": "Rookie-Draft",
-          "roster_status": "ROSTER",
-          "taxi": false
-        },
-        {
-          "asset_id": "P_16216",
-          "display": "Darnell Washington",
-          "player_id": "16216",
-          "position": "TE",
-          "nfl_team": "PIT",
-          "salary": 1000,
-          "contract_year": 1,
-          "contract_status": "Vet-WW",
           "roster_status": "ROSTER",
           "taxi": false
         },
@@ -446,18 +446,6 @@
           "player_id": "17047",
           "position": "RB",
           "nfl_team": "CLE",
-          "salary": 2000,
-          "contract_year": 2,
-          "contract_status": "Rookie-Draft",
-          "roster_status": "TAXI_SQUAD",
-          "taxi": true
-        },
-        {
-          "asset_id": "P_17120",
-          "display": "Mike Green",
-          "player_id": "17120",
-          "position": "DE",
-          "nfl_team": "BAL",
           "salary": 2000,
           "contract_year": 2,
           "contract_status": "Rookie-Draft",
@@ -735,7 +723,7 @@
           "salary": 5000,
           "contract_year": 2,
           "contract_status": "Vet-FAA",
-          "roster_status": "INJURED_RESERVE",
+          "roster_status": "ROSTER",
           "taxi": false
         },
         {
@@ -879,18 +867,6 @@
           "salary": 1000,
           "contract_year": 1,
           "contract_status": "Vet-FAA",
-          "roster_status": "ROSTER",
-          "taxi": false
-        },
-        {
-          "asset_id": "P_16303",
-          "display": "Nick Herbig",
-          "player_id": "16303",
-          "position": "DE",
-          "nfl_team": "PIT",
-          "salary": 1000,
-          "contract_year": 1,
-          "contract_status": "Vet-WW",
           "roster_status": "ROSTER",
           "taxi": false
         },
@@ -2891,18 +2867,6 @@
           "taxi": false
         },
         {
-          "asset_id": "P_13629",
-          "display": "Calvin Ridley",
-          "player_id": "13629",
-          "position": "WR",
-          "nfl_team": "TEN",
-          "salary": 4000,
-          "contract_year": 1,
-          "contract_status": "Vet-WW",
-          "roster_status": "ROSTER",
-          "taxi": false
-        },
-        {
           "asset_id": "P_17308",
           "display": "DJ Uiagalelei",
           "player_id": "17308",
@@ -3434,7 +3398,7 @@
           "salary": 7000,
           "contract_year": 1,
           "contract_status": "Rookie-Draft",
-          "roster_status": "INJURED_RESERVE",
+          "roster_status": "ROSTER",
           "taxi": false
         },
         {
