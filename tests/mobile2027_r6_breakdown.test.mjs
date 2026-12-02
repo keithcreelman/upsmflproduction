@@ -389,6 +389,7 @@ test("#1572: the Rank column's pool state is said once on the screen (absent, fa
   t.match(text(ha), /Stat ranks: not available yet\. The league server doesn’t have the position-wide totals these ranks compare him against\./);
   t.equal((text(ha).match(/Stat ranks: not available yet/g) || []).length, 1, "once, not per stat"); t.doesNotMatch(ha, /\stitle="/, "no hover-only reason");
   t.doesNotMatch(ha, /data-act="retrypss"/, "not available: Try again can't help, so it isn't offered");
+  t.ok(ha.indexOf("Stat ranks: not available yet") < ha.indexOf('<div class="card bdr"'), "right above the table, where the dashes are");
   t.match(ha, /<td>Fantasy points<\/td>[^]*?<td class="n rk">WR\d+<\/td>/, "the supported ranks (Fantasy points, PPG) still show");
   const he = draw({ state: "error", error: "HTTP 500" });
   t.match(he, /<div class="ex bdrk wn">Stat ranks didn’t load\. <button class="link" data-act="retrypss">Try again<\/button><\/div>/);

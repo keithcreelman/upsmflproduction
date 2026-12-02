@@ -437,7 +437,7 @@ button.btnrow{cursor:pointer}
 .bdwhy summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;color:var(--tx);font-weight:600;list-style:none}
 .bdwhy summary::-webkit-details-marker{display:none}
 .bdwhy summary::after{content:"Show";font-weight:600;color:var(--ac)}.bdwhy[open] summary::after{content:"Hide"}
-.bdrk{margin:6px 0 2px}
+.bdrk{margin:2px 0 8px}
 .bdwhy ul{margin:0 0 4px;padding-left:18px}.bdwhy li{margin:4px 0}.bdwhy b{color:var(--tx);font-weight:600}
 .bdw{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--bd);border-radius:12px;background:var(--sf);max-width:100%}
 .bdt{border-collapse:separate;border-spacing:0;font-size:13px;min-width:100%}

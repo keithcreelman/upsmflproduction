@@ -129,13 +129,16 @@
   // attempts) reads "—" (no rate); a figure that is not recorded reads "Not available". Neither is ever shown as 0.
   // #1572: lead = the Fantasy rows (fantasyLead below), drawn first in the same table, even when the game stats aren't there (then R is null and
   // boxLine says why under the table). Every reason a rank is blank is on the screen, not in a hover title: the pool's own state in one line
-  // (ranker.pool), and each per-stat reason once under Rank details, open by default.
+  // above the table (ranker.pool), and each per-stat reason once under Rank details, open by default.
   function rollupHtml(R, notes, ranker, pssKey, lead, boxLine) {
     lead = lead || null;
     if (!R && !lead) return "";
     if (R && !R.to && !lead) return '<div class="ex">No settled week has game stats yet.</div>';
-    var weeks = lead ? lead.to : R.to;
-    var out = '<div class="sec2">' + (weeks > 1 ? "Weeks 1" + ENDASH + weeks : "Week 1") + '</div><div class="card bdr"' + (pssKey ? ' data-pss="' + esc(pssKey) + '"' : "") + '><table><tr><th>Stat</th><th class="n">Season</th><th class="n rk">Rank</th></tr>';
+    var weeks = lead ? lead.to : R.to, sections = R && R.to ? R.sections : [];
+    var pl = ranker && ranker.pool && sections.length ? ranker.pool : null;
+    // the pool's state goes right above the table, where the dashes are (Keith's phone review: the reason must be seen, not found)
+    var out = '<div class="sec2">' + (weeks > 1 ? "Weeks 1" + ENDASH + weeks : "Week 1") + "</div>" +
+      (pl && pl.line ? '<div class="ex bdrk' + (pl.state === "error" ? " wn" : "") + '">' + esc(pl.line) + (pl.state === "error" ? ' <button class="link" data-act="retrypss">Try again</button>' : "") + "</div>" : "") + '<div class="card bdr"' + (pssKey ? ' data-pss="' + esc(pssKey) + '"' : "") + '><table><tr><th>Stat</th><th class="n">Season</th><th class="n rk">Rank</th></tr>';
     var why = {}, whyOrder = [];   // Rank details: each reason once, with the stats it applies to
     function note(label, w) { if (!why[w]) { why[w] = []; whyOrder.push(w); } why[w].push(label); }
     if (lead) {
@@ -145,7 +148,6 @@
         out += "<tr><td>" + esc(r.label) + '</td><td class="n">' + r.valueHtml + "</td>" + rankCell({ text: r.rank }) + "</tr>";
       });
     }
-    var sections = R && R.to ? R.sections : [];
     sections.forEach(function (sec) {
       out += '<tr class="bdh"><th colspan="3">' + esc(sec.h) + "</th></tr>";
       sec.items.forEach(function (it) {
@@ -158,8 +160,6 @@
     out += "</table></div>";
     if (boxLine) out += boxLine;
     else if (R && !R.to) out += '<div class="ex">No settled week has game stats yet.</div>';
-    var pl = ranker && ranker.pool && sections.length ? ranker.pool : null;
-    if (pl && pl.line) out += '<div class="ex bdrk' + (pl.state === "error" ? " wn" : "") + '">' + esc(pl.line) + (pl.state === "error" ? ' <button class="link" data-act="retrypss">Try again</button>' : "") + "</div>";
     if (whyOrder.length) out += '<details class="bdwhy" open><summary>Rank details</summary><ul>' + whyOrder.map(function (w) { return "<li><b>" + esc(why[w].join(", ")) + ":</b> " + esc(w) + "</li>"; }).join("") + "</ul></details>";
     if (R && R.to) out += '<div class="ex">' + (R.games === 1 ? "1 game" : R.games + " games") + " with a stat line." + (notes.length ? " " + notes.map(esc).join(" ") : "") + "</div>";
     return out;
