@@ -1,4 +1,6 @@
 import { futureLineupWeek } from "./lineup_week.js";
+import { depthParams, readDepth, readDepthAll, newsParams, readNews } from "./nfl_research.js";
+import { reportedParams, readReported } from "./nfl_reported.js";
 import { handleHallRequest } from "./hall.js";
 import { taxiEligibility, taxiPermanent, taxiCutVerdict, TAXI_LEGACY_SEASON, TAXI_TRACKED_FROM_SEASON } from "./taxi_rule.js";
 import { applyRankPending } from "./rank_pending.js";
@@ -17286,6 +17288,27 @@ export default {
         const det = await _rdhDetectFranchise(mflUserId);
         if (det && det.error) return jsonOut(400, det);
         return jsonOut(200, det);
+      }
+
+      // ── Player news and NFL depth charts for the 2.0 app (Keith 2026-12-03 "News": the Beta's News tab on the real league). Ported as-is
+      // from the test worker (#1522: d5f280d9, 5c8759cf, 4f8c3dd7, 0014c5b6). Public sources only (ESPN, reporters' Bluesky posts, the 32
+      // team sites' RSS, MFL's public player list); no D1, nothing stored beyond the edge cache; no cookie is ever sent (fetch is the
+      // credential-safe one). ──
+      // GET /api/nfl-reported?part=social|teams&season=: reporters' Bluesky posts and team-site headlines, players as labeled mentions
+      if (path === "/api/nfl-reported" && request.method === "GET") {
+        const p = reportedParams(url.searchParams);
+        if (!p.ok) return jsonOut(400, { ok: false, error: p.error });
+        const cache = typeof caches !== "undefined" && caches && caches.default ? caches.default : null;
+        const out = await readReported(p, { cache, fetchImpl: fetch });
+        return jsonOut(out.ok ? 200 : 502, out);
+      }
+      // GET /api/nfl-depth?team=DEN|ALL&season= and /api/nfl-news?season=[&team=]: ESPN depth charts and ESPN's own news
+      if ((path === "/api/nfl-depth" || path === "/api/nfl-news") && request.method === "GET") {
+        const depth = path === "/api/nfl-depth", p = depth ? depthParams(url.searchParams) : newsParams(url.searchParams);
+        if (!p.ok) return jsonOut(400, { ok: false, error: p.error });
+        const cache = typeof caches !== "undefined" && caches && caches.default ? caches.default : null;
+        const out = depth ? await (p.team === "ALL" ? readDepthAll(p, { cache, fetchImpl: fetch }) : readDepth(p, { cache, fetchImpl: fetch })) : await readNews(p, { cache, fetchImpl: fetch });
+        return jsonOut(out.ok ? 200 : 502, out);
       }
 
       // ── GET /api/current-lineup-week — the single source of truth for
