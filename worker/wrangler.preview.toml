@@ -13,6 +13,10 @@
 name = "upsmflproduction-standings-preview"
 main = "src/index.js"
 compatibility_date = "2026-02-02"
+# No per-version preview addresses: each one keeps serving an OLD version of this code with the same secrets.
+preview_urls = false
+# This config binds the PRODUCTION database, so it gets no public address either. Turning one on is a deliberate act.
+workers_dev = false
 
 # Deliberately NO [triggers] block — preview worker doesn't run crons.
 

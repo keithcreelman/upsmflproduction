@@ -35,6 +35,7 @@ import { makeCapAckStore, capAckSignature, evaluateCapAcknowledgment } from "./t
 import { makeConditionalDropStore } from "./trade_conditional_drops.js";
 import { checkForfeitedPicks, movementsToTokens } from "./lineup_forfeits.js";
 import { mflCookieHeader } from "./mfl_cookie.js";
+import { credentialSafeFetch as fetch } from "./mfl_session_guard.js";
 
 // ───────────────────────────── helpers ─────────────────────────────────────
 function safeStr(v) { return String(v == null ? "" : v).trim(); }
@@ -533,7 +534,7 @@ function parseExtReqs(row) { try { const v = JSON.parse(row.extension_requests_j
 // own /admin/3way/apply-extensions (which reuses applyExtensionsFromPayload — a
 // cookie-only salaries import the APIKEY trade path can't do) via the SELF service
 // binding. Best-effort: the trade already executed by the time we get here.
-async function applyExtensionsViaSelf(env, row, tradeIds) {
+async function applyExtensionsViaSelf(env, row, tradeIds, opts) {
   const extReqs = parseExtReqs(row);
   if (!extReqs.length) return { ok: true, applied: 0, none: true };
   if (!env.SELF) { console.error(`[3way] ${row.id}: ${extReqs.length} extension(s) but env.SELF missing — cannot apply.`); return { ok: false, error: "no_self_binding" }; }
@@ -544,13 +545,18 @@ async function applyExtensionsViaSelf(env, row, tradeIds) {
     const r = await env.SELF.fetch(u, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ league_id: safeStr(row.league_id), season: safeStr(row.season), extension_requests: extReqs, trade_id: (tradeIds || []).join(",") }),
+      body: JSON.stringify({ league_id: safeStr(row.league_id), season: safeStr(row.season), three_way_id: safeStr(row.id), extension_requests: extReqs, trade_id: (tradeIds || []).join(","), ...(opts && opts.force ? { force_unverified: true } : {}), lock_token: safeStr(opts && opts.token) }),
     });
     const j = await r.json().catch(() => null);
     return j || { ok: false, error: `apply HTTP ${r.status}` };
   } catch (e) {
     return { ok: false, error: e?.message || String(e) };
   }
+}
+// What the failed attempt saw of each player's contract (the apply route returns it): a retry must still find the contracts so.
+function beforeOfApply(out, prev) {
+  const b = out && out.before_snapshot && typeof out.before_snapshot === "object" && Object.keys(out.before_snapshot).length ? out.before_snapshot : (prev && prev.before) || null;
+  return b ? { before: b } : {};
 }
 function pairKey(x, y) { return [padFid(x), padFid(y)].sort().join("|"); }
 // Decompose free-form movements into pairwise 2-party trades. For each team-pair
@@ -902,13 +908,15 @@ export async function adminCancel3WayTrade(env, ctx, { id, leagueId, reason }, d
 }
 
 // ─────────────────── accept / decline (in-Discord button) ───────────────────
-export async function handle3WayButton(interaction, env, ctx) {
+export async function handle3WayButton(interaction, env, ctx, deps) {
   const customId = safeStr(interaction?.data?.custom_id || "");
   const [pfx, action, id] = customId.split(":");
   if (pfx !== "tr3" || !action || !id) return ephemeral("Unknown button.");
   if (!env.UPS_MFL_DB) return ephemeral("This trade isn't available anymore.");
   const row = await getRow(env, id);
   if (!row) return ephemeral("This 3-way trade no longer exists.");
+  // Franchise ids repeat across leagues: a button answers only a trade of the league this worker serves.
+  if (safeStr(row.league_id) !== safeStr(env.LEAGUE_ID || "74598")) return ephemeral("This trade belongs to a different league, so it can't be answered here.");
   if (safeStr(row.status) !== "collecting") return ephemeral(`This 3-way trade is already ${row.status}.`);
 
   const caller = digits(callerId(interaction));
@@ -918,6 +926,15 @@ export async function handle3WayButton(interaction, env, ctx) {
   const myFid = isB ? padFid(row.team_b_fid) : padFid(row.team_c_fid);
   const myCol = isB ? "team_b_state" : "team_c_state";
   const myState = safeStr(isB ? row.team_b_state : row.team_c_state);
+  // The ids saved at creation say who was asked. Teams change hands: only the team's CURRENT owner answers for it.
+  const current = await resolveDiscordUserIds(env, myFid);
+  if (!current.includes(caller)) return ephemeral(current.length ? "You're no longer listed as this team's owner, so nothing was recorded." : "Couldn't confirm you own this team right now, so nothing was recorded. Try again in a moment.");
+
+  // A trade built for an earlier season can no longer be answered, either way. The season comes from the worker (or the
+  // operator's pin).
+  const act = deps && deps.activeSeason ? await deps.activeSeason() : { ok: !!digits(env.YEAR), season: digits(env.YEAR) };
+  if (!act || !act.ok) return ephemeral("Couldn't confirm the active season, so nothing was recorded. Try again in a moment.");
+  if (safeStr(row.season) !== safeStr(act.season)) return ephemeral("This trade was built for a different season, so it can't be answered.");
 
   if (action === "decline") {
     // Guarded on status='collecting' so a decline can't overwrite a trade that
@@ -1042,11 +1059,21 @@ export async function retry3WayPostProcessing(env, id, { force } = {}) {
   if (prev.request_ok && !prev.ok && !force) return { ok: false, http: 409, code: "manual_verification_required", message: "An earlier extension attempt reached MFL but could not be verified. Check the player's contract in MFL first; retrying blind could extend it twice. Pass force=1 only after confirming it did NOT apply.", state: led.state };
   const claim = await ledger.claimResume(key, new Date(Date.now() - 120000).toISOString());
   if (!claim.claimed) return { ok: false, http: 409, code: "in_progress", message: "Post-processing is already running for this trade.", state: claim.row ? claim.row.state : null };
+  // `force` is the one named override of this retry: it skips the unconfirmed-import and changed-contract checks, never the history or usage refusals.
+  // It is written to the ledger before anything is sent; if that cannot be written, nothing is forced and the trade goes back to review.
+  if (force) {
+    try {
+      await ledger.recordStep(key, "forced_retry", { forced: true, by: "commissioner_key", bypassed: [...(prev.request_ok && !prev.ok ? ["unconfirmed_earlier_import"] : []), ...(prev.before ? ["contract_snapshot"] : [])], previous_failed_step: safeStr(led.failed_step) });
+    } catch (_) {
+      await ledger.move(key, { from: [EXEC.POSTPROCESSING], to: EXEC.NEEDS_REVIEW, token: claim.token }).catch(() => false);
+      return { ok: false, http: 409, code: "force_not_recorded", message: "The override could not be recorded, so nothing was forced. Try again in a few minutes." };
+    }
+  }
   const ids = safeStr(row.mfl_trade_ids).split(",").map((x) => x.trim()).filter(Boolean);
-  const extOut = await applyExtensionsViaSelf(env, row, ids);
+  const extOut = await applyExtensionsViaSelf(env, row, ids, { force: !!force, token: claim.token });
   const ok = !!(extOut && extOut.ok);
   const detail = ok ? "" : safeStr(extOut && (extOut.error || extOut.reason)).slice(0, 300) || "extension import failed";
-  await ledger.recordStep(key, "extensions", { ok, request_ok: !!(extOut && extOut.request_ok), ...(ok ? {} : { detail }) });
+  await ledger.recordStep(key, "extensions", { ok, request_ok: !!(extOut && extOut.request_ok), ...(ok ? {} : { detail, ...beforeOfApply(extOut, prev) }) });
   await ledger.move(key, ok
     ? { from: [EXEC.POSTPROCESSING], to: EXEC.COMPLETED, token: claim.token, set: { completed_at_utc: nowIso(), failed_step: null, failure_detail: null } }
     : { from: [EXEC.POSTPROCESSING], to: EXEC.NEEDS_REVIEW, token: claim.token, set: { failed_step: "extensions", failure_detail: detail } });
@@ -1288,7 +1315,7 @@ export async function execute3Way(env, id) {
         console.error(`[3way] ${id} ${leg.label} BLOCKED by MFL commissioner lockout — nothing moved.`);
         await finish("failed", { failure_reason: `lockout_${leg.label}: MFL commissioner lockout on` });
         await ledger.move(key, { from: EXEC.EXECUTING, to: EXEC.NOT_EXECUTED, token }).catch(() => {});
-        await dmAllThree(`⏸️ The 3-way is approved by all three, but MFL's commissioner lockout is on, so the bot can't process it yet. **Commish: toggle lockout off and re-run** — nothing has moved.`);
+        await dmAllThree(`⏸️ The 3-way is approved by all three, but MFL's commissioner lockout is on, so the bot can't process it yet. **Commish: do not use a retry in this release.** Nothing has moved. Check the trade in MFL and, if the owners still want it, process it by hand there; leave this record as it is.`);
       } else {
         console.error(`[3way] ${id} ${leg.label} FAILED (safe — nothing moved): ${r.step}/${r.error}`);
         await finish("failed", { failure_reason: `${leg.label}_${r.step}: ${safeStr(r.error).slice(0, 200)}` });
@@ -1312,7 +1339,7 @@ export async function execute3Way(env, id) {
   // trade: it is recorded as executed_needs_review with the exact failed step, and only that step can be retried.
   let extOut = null, extFailed = false, extDetail = "";
   if (extReqs.length) {
-    extOut = await applyExtensionsViaSelf(env, row, done);
+    extOut = await applyExtensionsViaSelf(env, row, done, { token });
     if (extOut && extOut.ok) {
       console.log(`[3way] ${id} extensions applied: ${safeInt(extOut.applied, 0)}/${extReqs.length}`);
     } else {
@@ -1321,7 +1348,7 @@ export async function execute3Way(env, id) {
     }
   }
   try {
-    await ledger.recordStep(key, "extensions", extReqs.length ? { ok: !extFailed, request_ok: !!(extOut && extOut.request_ok), ...(extFailed ? { detail: extDetail } : {}) } : { ok: true, skipped: true });
+    await ledger.recordStep(key, "extensions", extReqs.length ? { ok: !extFailed, request_ok: !!(extOut && extOut.request_ok), ...(extFailed ? { detail: extDetail, ...beforeOfApply(extOut) } : {}) } : { ok: true, skipped: true });
     await ledger.move(key, extFailed
       ? { from: [EXEC.POSTPROCESSING, EXEC.MFL_EXECUTED], to: EXEC.NEEDS_REVIEW, token, set: { failed_step: "extensions", failure_detail: extDetail } }
       : { from: [EXEC.POSTPROCESSING, EXEC.MFL_EXECUTED], to: EXEC.COMPLETED, token, set: { completed_at_utc: nowIso() } });
@@ -1330,7 +1357,7 @@ export async function execute3Way(env, id) {
   // `completed` here means "MFL executed it" — the review flag lives on the ledger and in failure_reason, never a return to a pending state.
   await finish("completed", { ...progressFields(done), executed_at_utc: nowIso(), ...(extFailed ? { failure_reason: `executed_needs_review:extensions: ${extDetail}`.slice(0, 250) } : {}) });
   if (extFailed) {
-    await dmAllThree(`⚠️ The 3-way trade WAS executed in MFL (trades ${done.join(", ")}), but ${extReqs.length} pre-trade extension(s) couldn't be applied. **Commish: retry just the extensions** (the trade itself must not be re-run).`);
+    await dmAllThree(`⚠️ The 3-way trade WAS executed in MFL (trades ${done.join(", ")}), but ${extReqs.length} pre-trade extension(s) couldn't be applied. **Commish: do not use a retry in this release.** Check the trade and each affected player's contract in MFL, enter any missing extension by hand, and leave this trade flagged for review (the trade itself must not be re-run).`);
     return { ok: true, executed: true, needs_review: true, failed_step: "extensions", mode, trades: done, extensions: extOut };
   }
   console.log(`[3way] ${id} COMPLETE (${mode}): trades=${done.join(",")}${extReqs.length ? " ext=ok" : ""}`);

@@ -115,7 +115,12 @@ test("ACQUISITION: read from MFL's real transaction shapes (FCFS/waiver/auction 
   ] } };
   t.deepEqual(latestAcquisition(tx, "14056", "0001"), { kind: "trade", ts: 2000 }, "latest ADD/receive by that franchise (the drop at 4000 and the other team's claim don't count)");
   t.deepEqual(latestAcquisition(tx, "14056", "0002"), { kind: "pickup", ts: 3000 });
-  t.equal(latestAcquisition(tx, "99999", "0001"), null); t.equal(latestAcquisition({}, "14056", "0001"), null); t.equal(latestAcquisition(null, "14056", "0001"), null);
+  t.equal(latestAcquisition(tx, "99999", "0001"), null); t.equal(latestAcquisition({}, "14056", "0001"), null);
+  // a history that can't be read is unknown, never "none" and never an older row
+  for (const bad of [{ type: "FREE_AGENT", franchise: "0001", transaction: "14056,|", timestamp: "" }, { type: "BBID_WAIVER", franchise: "0002", transaction: "9,|1000|14056,", timestamp: "x" }, { type: "TRADE", franchise: "0003", franchise1_gave_up: "14056,", franchise2: "0001", franchise2_gave_up: "9,", timestamp: 0 }, null]) {
+    t.equal(latestAcquisition({ transactions: { transaction: [...tx.transactions.transaction, bad] } }, "14056", "0001"), undefined, JSON.stringify(bad));
+  }
+  t.deepEqual(latestAcquisition({ transactions: { transaction: [...tx.transactions.transaction, { type: "FREE_AGENT", franchise: "0001", transaction: "777,|", timestamp: "" }] } }, "14056", "0001"), { kind: "trade", ts: 2000 }, "another player's bad row doesn't hide this one"); t.equal(latestAcquisition(null, "14056", "0001"), null);
   t.deepEqual(parseLiveContract("CL 2|TCV 12K|AAV 6K"), { tcv: 12000, cl: 2, aav: 6000 });
 });
 
@@ -194,6 +199,7 @@ test("WORKER (2-way): after the September deadline only the four-week acquisitio
   { const { env, mfl } = fresh(at(NOW)); pickupAt(14 * DAY)({ mfl }); const id = await sendOffer(env, mfl); const r = await accept(env, id); t.equal(r.status, 200, "day 15 of a pickup: " + r.text.slice(0, 160)); }
   // the transactions ledger unreadable after the deadline → closed (NOT read as "no acquisition")
   await refused(at(NOW), ({ mfl }) => { mfl.st.exportFail = { transactions: 503 }; }, "authority_unavailable:transactions", "transactions unreadable after the deadline");
+  await refused(at(NOW), ({ mfl }) => { mfl.st.transactions = [{ type: "TRADE", franchise: "0003", franchise1_gave_up: "14056,", franchise2: "0001", franchise2_gave_up: "9,", timestamp: String(Math.floor(Date.parse(NOW) / 1000) - 86400) }, { type: "FREE_AGENT", franchise: "0001", transaction: "14056,|", timestamp: "" }]; }, "authority_unavailable:transactions", "a row for this player with no readable time");
   { const { env, mfl } = fresh({ ...at(NOW), COMMISH_API_KEY: "k" }); void env; void mfl; }
 });
 test("WORKER (3-way): the same rules at the Discord accept — a changed owner, a tag and a restructure refuse it (accept NOT recorded, nothing changes)", async () => {

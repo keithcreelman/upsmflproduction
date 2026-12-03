@@ -15,6 +15,7 @@
 // cookie: an ordinary owner request that lacks proof is refused (401), never quietly
 // upgraded (Keith 2026-05-28: "trades are always owner-to-owner; the commissioner
 // cookie is never an acceptable substitute for an owner's session").
+import { isCommishLeague } from "./admin_authority.js";
 
 function safeStr(v) { return String(v == null ? "" : v).trim(); }
 export function padFid(v) { const s = safeStr(v).replace(/\D/g, ""); return s ? s.padStart(4, "0").slice(-4) : ""; }
@@ -94,7 +95,8 @@ export async function resolveTradeCaller(a) {
     return fail(503, "identity_unavailable", "Couldn't verify your MFL sign-in right now. Try again in a moment.");
   }
   const sessionFid = padFid(det.franchise_id);
-  const isCommish = (a.deps.commishFids() || []).map(padFid).includes(sessionFid);
+  // A franchise id such as 0008 exists in every league: it is commissioner authority only in this app's own leagues.
+  const isCommish = isCommishLeague(a.env, leagueId) && (a.deps.commishFids() || []).map(padFid).includes(sessionFid);
   if (declared && declared !== sessionFid && !isCommish) return fail(403, "forbidden", "You can only act as your own team.");
   const fid = declared || sessionFid;
   return { ok: true, caller: { kind: "owner", via: "session", sessionFid, fid, isCommish, actingAs: fid !== sessionFid, token, leagueId, season } };

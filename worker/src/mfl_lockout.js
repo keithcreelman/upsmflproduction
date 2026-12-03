@@ -16,6 +16,7 @@
 // Callers are responsible for when this may run; this module only does it safely.
 
 import { mflCookieHeader, becomeCommissioner, sessionIdentity } from "./mfl_cookie.js";
+import { credentialSafeFetch as fetch } from "./mfl_session_guard.js";
 
 const _s = (v) => String(v == null ? "" : v);
 

@@ -344,7 +344,7 @@ test("CONCURRENT: two accepts with DIFFERENT payloads execute at most once, and 
 // ══════════════════════════════ failures never leave a false 'completed' ══════════════════════════════
 test("FAILURE: an MFL accept failure is a 502, the offer stays pending, nothing is imported, and a retry succeeds once", async () => {
   const { env, mfl } = fresh(); const o = await sendOffer(env, mfl, RICH());
-  mfl.st.failNext = { type: "tradeResponse", status: 500 };
+  mfl.st.failNext = { type: "tradeResponse", status: 200, message: "That trade is no longer valid." };    // MFL refuses in its own words (D-12: only this releases the trade)
   const r = await accept(env, mobileBody(o.id));
   t.ok(r.status >= 500); t.notEqual(r.json && r.json.ok, true);
   t.equal(mfl.st.pending.length, 1); t.equal(mfl.st.done.length, 0); t.equal(mfl.writes("salaryAdj").length, 0);
