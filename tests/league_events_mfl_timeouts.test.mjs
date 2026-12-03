@@ -1,8 +1,9 @@
 // /api/league-events answers during an api.myfantasyleague.com outage (2026-12-03).
 // After #1578 fixed the active season, the phone's Home and the desktop Front Office still never loaded: the reads behind
-// /api/league-events (NFL kickoffs, MFL's trade calendar and ICS) called api.* with no timeout, and the app waits for that
-// route. Every shared-host read here is now bounded; a timeout is the same failure each reader already returned (0 =
-// unresolved kickoff, "calendar_fetch_failed" trade lock): never a guessed date.
+// /api/league-events (NFL kickoffs, MFL's trade calendar and ICS) called api.* with no timeout, and both apps wait for
+// that route. Every such read now goes through mflSharedHostRead, which bounds the WHOLE response (headers and body); a
+// timeout is the failure each reader already returned (kickoff 0 = unresolved, trade lock calendar_fetch_failed), never
+// a guessed date, and nothing about a failure is remembered beyond the one request.
 //   node tests/league_events_mfl_timeouts.test.mjs
 import fs from "node:fs";
 import path from "node:path";
@@ -14,47 +15,95 @@ const SRC = fs.readFileSync(path.join(ROOT, "worker/src/index.js"), "utf8");
 const fnBody = (name) => {
   const i = SRC.indexOf(`async function ${name}(`);
   if (i < 0) throw new Error("missing " + name);
-  const next = SRC.indexOf("\nasync function ", i + 10), nextConst = SRC.indexOf("\nconst ", i + 10);
-  return SRC.slice(i, Math.min(...[next, nextConst].filter((x) => x > 0)));
+  const ends = ["\nasync function ", "\nfunction ", "\nconst ", "\n// "].map((m) => SRC.indexOf(m, i + 10)).filter((x) => x > 0);
+  return SRC.slice(i, Math.min(...ends));
 };
 
-test("every api.myfantasyleague.com read behind /api/league-events and the kickoff helpers is bounded", () => {
-  for (const name of ["_nflWeekFirstKickoffRead", "readMflTradeLock", "nflWeekLastKickoffUnix", "nflWeekKickoffsByTeam"]) {
+// The real helper, run against a fake fetch.
+function loadRead(fakeFetch) {
+  const make = new Function("fetch", "MFL_SHARED_HOST_READ_MS", fnBody("mflSharedHostRead") + "\nreturn mflSharedHostRead;");
+  return make(fakeFetch, 5000);
+}
+const response = (status, bodyPromiseFn) => ({ ok: status >= 200 && status < 300, status, text: bodyPromiseFn });
+const timed = async (p) => { const t0 = Date.now(); try { return { v: await p, ms: Date.now() - t0 }; } catch (e) { return { e, ms: Date.now() - t0 }; } };
+
+test("a server that sends headers and then stalls the body is cut off at the deadline", async () => {
+  let aborted = false;
+  const read = loadRead(async (_u, init) => { init.signal.addEventListener("abort", () => { aborted = true; });
+    return response(200, () => new Promise(() => {})); });            // body never finishes
+  const r = await timed(read("https://api.myfantasyleague.com/x", {}, 150));
+  t.ok(r.e, "rejects"); t.match(String(r.e.message), /mfl_shared_host_timeout_150ms/);
+  t.ok(r.ms >= 140 && r.ms < 1000, "at the deadline: " + r.ms); t.ok(aborted, "the request is aborted");
+});
+
+test("a request that never answers is cut off at the deadline", async () => {
+  const read = loadRead(() => new Promise(() => {}));
+  const r = await timed(read("https://api.myfantasyleague.com/x", {}, 120));
+  t.ok(r.e); t.ok(r.ms >= 110 && r.ms < 1000, String(r.ms));
+});
+
+test("a normal answer comes back whole: ok, status, text(), json(); a non-JSON body makes json() reject", async () => {
+  const read = loadRead(async () => response(200, async () => '{"nflSchedule":{"week":"3"}}'));
+  const r = await read("https://api.myfantasyleague.com/x", {});
+  t.equal(r.ok, true); t.equal(r.status, 200);
+  t.deepEqual(await r.json(), { nflSchedule: { week: "3" } });
+  t.equal(await r.text(), '{"nflSchedule":{"week":"3"}}');
+  const bad = await loadRead(async () => response(503, async () => "<html>down</html>"))("u", {});
+  t.equal(bad.ok, false); t.equal(bad.status, 503);
+  let threw = false; await bad.json().catch(() => { threw = true; }); t.ok(threw);
+});
+
+test("a network error surfaces as a rejection (each caller's existing failure path), with no unhandled rejection", async () => {
+  const unhandled = []; const on = (e) => unhandled.push(e); process.on("unhandledRejection", on);
+  const read = loadRead(async () => { throw new Error("connection reset"); });
+  const r = await timed(read("u", {}, 200));
+  t.match(String(r.e && r.e.message), /connection reset/);
+  await new Promise((res) => setTimeout(res, 300));
+  process.off("unhandledRejection", on);
+  t.equal(unhandled.length, 0);
+});
+
+test("every api.myfantasyleague.com read behind /api/league-events and the kickoff helpers uses the bounded read", () => {
+  for (const name of ["nflWeekFirstKickoffUnix", "readMflTradeLock", "nflWeekLastKickoffUnix", "nflWeekKickoffsByTeam"]) {
     const body = fnBody(name);
     t.doesNotMatch(body, /await fetch\(/, name + " has an unbounded fetch");
-    t.match(body, /fetchBounded\([\s\S]*?MFL_SHARED_HOST_READ_MS\s*\)/, name);
+    t.match(body, /await mflSharedHostRead\(/, name);
   }
+  t.equal((fnBody("readMflTradeLock").match(/mflSharedHostRead\(/g) || []).length, 2, "calendar + ics");
   t.match(SRC, /const MFL_SHARED_HOST_READ_MS = 5000;/);
-  t.equal((fnBody("readMflTradeLock").match(/fetchBounded\(/g) || []).length, 2, "calendar + ics");
 });
 
-test("fetchBounded aborts at its timeout (the failure path each reader already handles)", () => {
-  const body = fnBody("fetchBounded");
-  t.match(body, /new AbortController\(\)/);
-  t.match(body, /setTimeout\(\(\) => ctrl\.abort\(\), timeoutMs \|\| 8000\)/);
-  t.match(body, /signal: ctrl\.signal/);
+test("nothing about a failure is remembered: the kickoff cache still keeps real answers only", () => {
+  const body = fnBody("nflWeekFirstKickoffUnix");
+  t.match(body, /if \(earliest > 0\) _nflWeekKickoffCache\.set\(key, \{ unix: earliest, at: Date\.now\(\) \}\);/);
+  t.doesNotMatch(SRC, /_NFL_KICKOFF_FAIL_TTL_MS|_nflWeekKickoffInFlight/);
 });
 
-test("a kickoff failure is remembered 30 s only (an answer 1 h), and concurrent asks share one read", () => {
-  t.match(SRC, /const _NFL_KICKOFF_FAIL_TTL_MS = 30 \* 1000;/);
-  const outer = fnBody("nflWeekFirstKickoffUnix");
-  t.match(outer, /memo\.unix > 0 \? _NFL_KICKOFF_TTL_MS : _NFL_KICKOFF_FAIL_TTL_MS/);
-  t.match(outer, /_nflWeekKickoffInFlight\.has\(key\)/);
-  t.match(outer, /finally \{ _nflWeekKickoffInFlight\.delete\(key\); \}/);
-  const read = fnBody("_nflWeekFirstKickoffRead");
-  t.match(read, /_nflWeekKickoffCache\.set\(key, \{ unix: earliest > 0 \? earliest : 0, at: Date\.now\(\) \}\)/);
-  t.match(read, /return earliest;/);   // 0 on any failure: "unresolved", never a date
-});
-
-test("/api/league-events reads the kickoffs at the same time as the trade lock, not after it", () => {
+test("/api/league-events reads each kickoff once per request, alongside the trade lock, and reuses it in every block", () => {
   const i = SRC.indexOf('if (path === "/api/league-events" && request.method === "GET")');
-  const route = SRC.slice(i, i + 4000);
-  const warm = route.indexOf("const kickoffWarm = Promise.all(warmWeeks.map");
+  const route = SRC.slice(i, i + 9000);
+  const warm = route.indexOf("for (const w of warmWeeks) kickoffOf(season, w);");
   const lock = route.indexOf("const tradeLock = await readMflTradeLock(");
-  const awaitWarm = route.indexOf("await kickoffWarm;");
-  t.ok(warm > 0 && lock > warm && awaitWarm > lock, "warm → trade lock → await warm");
-  t.match(route, /const warmWeeks = \[3, 5\];/);
-  t.match(route, /url\.searchParams\.get\("kickoffs"\)/);
+  t.ok(warm > 0 && lock > warm, "kickoff reads start before the trade lock is awaited");
+  t.match(route, /const reqKickoffs = new Map\(\);/);
+  t.match(route, /kickoffFor: kickoffOf,/);
+  t.match(route, /weeks\.map\(\(w\) => kickoffOf\(season, w\)\)/);
+  t.match(route, /kickoffOf\(season, 3\),\s*kickoffOf\(season, 5\),/);
+  t.doesNotMatch(route.slice(0, route.indexOf("const out = {")), /kickoffFor: nflWeekFirstKickoffUnix/);
+});
+
+test("kickoffOf: one read per week per request; another season goes to the shared helper; a failure is 0", async () => {
+  const i = SRC.indexOf("const reqKickoffs = new Map();");
+  const block = SRC.slice(i, SRC.indexOf("const warmWeeks", i));
+  const calls = [];
+  const make = new Function("nflWeekFirstKickoffUnix", "season", block + "\nreturn kickoffOf;");
+  const kickoffOf = make(async (yr, w) => { calls.push(`${yr}|${w}`); if (w === 5) throw new Error("boom"); return w === 3 ? 1789000000 : 0; }, "2026");
+  t.equal(await kickoffOf("2026", 3), 1789000000);
+  t.equal(await kickoffOf("2026", 3), 1789000000);
+  t.equal(await kickoffOf("2026", 5), 0);
+  t.equal(await kickoffOf("2026", 5), 0);
+  await kickoffOf("2025", 3);
+  t.deepEqual(calls, ["2026|3", "2026|5", "2025|3"]);
 });
 
 await run("league_events_mfl_timeouts");
