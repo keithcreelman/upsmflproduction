@@ -228,7 +228,7 @@ def run_week(season, week, workdir, now, pr_mode="live", ingest=True, chat_since
     sys.path.insert(0, os.path.join(DUE.REPO, "pipelines", "etl", "scripts"))
     import ingest_discord_chat as ING          # noqa: E402  (Keychain token, 429-aware GET; reads only)
     ING.TOKEN = ING.keychain_token()
-    msgs = ING.api("/channels/%s/messages?limit=100" % DUE.ANNOUNCE_CHANNEL)
+    msgs = DUE.recent_announcements(ING.api)
     dup = DUE.preflight_findings(season, week, json.loads(idx), live_index, page, threads, msgs, stage="publish",
                                  aid=aid if sandbox else None, path=article_rel if sandbox else None,
                                  title=("UPS Center sandbox %s" % aid) if sandbox else None)
