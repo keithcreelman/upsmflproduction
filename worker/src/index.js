@@ -66,6 +66,7 @@ import { sendLineupCorrectionDm } from "./lineup_correction.js";
 import { listLineupCases, recordLineupRuling, previewLineupNotice, postLineupNotice, verifyLineupSanction, verifyInjuryThread, runLineupAutoPublish, alertMassBooking, alertBookingSkips, previewStandingRule } from "./lineup_rulings.js";
 import { checkForfeitedPicks, reconcileForfeitedPicks, selectForfeitedPick, markForfeitedPicks } from "./lineup_forfeits.js";
 import { checkMymEligibility, MYM_MAX_PER_SEASON, MYM_WINDOW_DAYS, MYM_COUNT_UNREADABLE_DETAIL } from "./mym_guard.js";
+import { OWNER_EXT_PATHS, ownerExtensionEnabled, buildOptions, countLoaded, getRun, submitOwnerExtension, ownerExtensionStatus, releaseOwnerExtension, HISTORY_GUARD, historyMark } from "./owner_extension.js";
 import { submissionKind, isDryRun, recordContractReceipt, listContractReceipts, heldResponseBody, extensionsOutsideTrade, notRecordedBody, termsOf, MESSAGE_THE_COMMISSIONER } from "./contract_containment.js";
 import { createCommishEntry, overrideHint, mymFindings, recordCommishEntry, listCommishEntries, HELD_FOR_HISTORY } from "./commish_entry.js";
 import { checkRestructureCap, checkRestructureWindow, RESTRUCTURE_MAX_PER_SEASON } from "./restructure_cap.js";
@@ -61185,6 +61186,171 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           }),
           { status: 200, headers: { "content-type": "application/json", ...corsHeaders } }
         );
+      }
+
+      // ---------- Owner extensions: the server prices, checks and applies an owner's own extension (owner_extension.js) ----------
+      // Only where switched on (env.OWNER_EXTENSION_LEAGUES; production lists none, so there every owner extension stays a
+      // receipt for the commissioner). OPTIONS and STATUS are reads; SUBMIT writes one player's contract to MFL with this
+      // deployment's commissioner session after the checks; RESOLVE is the commissioner's release of an unconfirmed claim.
+      if (path === OWNER_EXT_PATHS.OPTIONS || path === OWNER_EXT_PATHS.SUBMIT || path === OWNER_EXT_PATHS.STATUS || path === OWNER_EXT_PATHS.RESOLVE) {
+        const oxOut = (http, obj) => new Response(JSON.stringify(obj), { status: http, headers: { "content-type": "application/json", "Cache-Control": "no-store", ...corsHeaders } });
+        const oxPost = path === OWNER_EXT_PATHS.SUBMIT || path === OWNER_EXT_PATHS.RESOLVE;
+        if (request.method !== (oxPost ? "POST" : "GET")) return oxOut(405, { ok: false, status: "refused", reason: "method_not_allowed", message: "Method not allowed." });
+        let oxBody = {};
+        if (oxPost) {
+          try { oxBody = await request.json(); } catch (_) { return oxOut(400, { ok: false, status: "refused", reason: "bad_request", message: "That request couldn't be read. Nothing was changed." }); }
+          if (!oxBody || typeof oxBody !== "object" || Array.isArray(oxBody)) oxBody = {};
+        } else {
+          for (const [k, v] of url.searchParams.entries()) if (!/^(MFL_USER_ID|APIKEY)$/i.test(k)) oxBody[k] = v;
+        }
+        // one league: every league the request names must agree (as for every contract route)
+        const oxNamed = [...new Set([String(L || "").replace(/\D/g, ""), ...leagueIdsInBody(oxBody)].map((v) => String(v == null ? "" : v).trim()).filter(Boolean))];
+        if (oxNamed.length > 1) return oxOut(400, { ok: false, status: "refused", reason: "league_mismatch", message: "That request named two different leagues. Nothing was changed." });
+        const oxLeague = oxNamed[0] || String(homeLeagueId(env) || "").trim();
+        const oxFid = padFranchiseId(oxBody.franchise_id || oxBody.franchiseId || "");
+        const oxPid = String(oxBody.player_id || oxBody.playerId || "").replace(/\D/g, "");
+        if (!oxPid) return oxOut(400, { ok: false, status: "refused", reason: "bad_request", message: "That request didn't name a player." });
+        const oxResolve = path === OWNER_EXT_PATHS.RESOLVE;
+        // the caller: an owner proven by their MFL session (own team only); RESOLVE: the commissioner (key or proven session); STATUS: either
+        const oxCallerRes = await tradeCaller(oxBody, oxResolve ? "" : oxFid, { allowAdminKey: oxResolve || path === OWNER_EXT_PATHS.STATUS, defaultLeagueId: oxLeague });
+        if (!oxCallerRes.ok) return oxOut(oxCallerRes.http, { ok: false, status: "refused", reason: oxCallerRes.code, message: oxCallerRes.code === "unauthenticated" ? "This page didn't send your MFL sign-in. Reload it and try again; nothing was changed." : oxCallerRes.message });
+        const oxCaller = oxCallerRes.caller;
+        if (String(oxCaller.leagueId || "") !== oxLeague) return oxOut(400, { ok: false, status: "refused", reason: "league_mismatch", message: "That request named two different leagues. Nothing was changed." });
+        const oxIsCommish = isAdminCaller(oxCaller);
+        if (oxResolve && !oxIsCommish) return oxOut(403, { ok: false, status: "refused", reason: "commissioner_only", message: "Only the commissioner can release an extension." });
+        if ((path === OWNER_EXT_PATHS.OPTIONS || path === OWNER_EXT_PATHS.SUBMIT) && (oxCaller.kind !== "owner" || oxCaller.actingAs || !oxFid || oxCaller.sessionFid !== oxFid)) {
+          return oxOut(403, { ok: false, status: "refused", reason: "own_team_only", message: "You can only extend players on your own team." });
+        }
+        if (path === OWNER_EXT_PATHS.STATUS && !oxIsCommish && (!oxFid || oxCaller.sessionFid !== oxFid)) return oxOut(403, { ok: false, status: "refused", reason: "own_team_only", message: "You can only see your own team's extensions." });
+        const oxEnabled = ownerExtensionEnabled(env, oxLeague);
+        if (!oxEnabled) {
+          return oxOut(path === OWNER_EXT_PATHS.OPTIONS ? 200 : 403, { ok: path === OWNER_EXT_PATHS.OPTIONS, enabled: false, status: "not_enabled", reason: "owner_extensions_off",
+            message: "Extensions go to the commissioner for now: send your request and its time is kept." });
+        }
+        // the ACTIVE season only; a different one named is refused
+        const oxAct = await activeSeason(oxLeague, env);
+        if (!oxAct.ok) return oxOut(503, { ok: false, status: "refused", reason: "season_unresolved", message: "Couldn't tell which season is active from MFL, so nothing was changed. Try again in a moment." });
+        const oxSeason = String(oxAct.season);
+        const oxSeasonNamed = String(namedSeason || oxBody.YEAR || oxBody.year || oxBody.season || "").replace(/\D/g, "");
+        if (oxSeasonNamed && oxSeasonNamed !== oxSeason) return oxOut(400, { ok: false, status: "refused", reason: "wrong_season", message: `Extensions are for the ${oxSeason} season. Reload and try again; nothing was changed.` });
+        if (String(YEAR) !== oxSeason) return oxOut(400, { ok: false, status: "refused", reason: "wrong_season", message: `Extensions are for the ${oxSeason} season. Reload and try again; nothing was changed.` });
+        const oxDb = env.UPS_MFL_DB;
+        if (!oxDb) return oxOut(503, { ok: false, status: "refused", reason: "store_unavailable", message: "The extension couldn't be recorded, so nothing was changed." });
+        // MFL reads and the one-player write, with this deployment's commissioner session
+        const oxReadPlayer = async () => {
+          const r = await fetch(`https://api.myfantasyleague.com/${encodeURIComponent(oxSeason)}/export?TYPE=salaries&L=${encodeURIComponent(oxLeague)}&JSON=1&_=${Date.now()}`,
+            { headers: { Cookie: cookieHeader, "User-Agent": "upsmflproduction-worker" }, cf: { cacheTtl: 0, cacheEverything: false } });
+          if (!r.ok) return null;
+          const v = await r.json();
+          const byId = parseSalariesExportByPlayer(v);
+          const p = byId[oxPid];
+          return p ? { salary: p.salary, contractYear: p.contractYear, contractStatus: p.contractStatus, contractInfo: p.contractInfo } : null;
+        };
+        const oxPostImport = async (xml) => {
+          const importUrl = `https://api.myfantasyleague.com/${encodeURIComponent(oxSeason)}/import?TYPE=salaries&L=${encodeURIComponent(oxLeague)}&APPEND=1`;
+          let target = importUrl;
+          const probe = await fetch(importUrl, { method: "GET", redirect: "manual", headers: { Cookie: cookieHeader, "User-Agent": "upsmflproduction-worker" }, cf: { cacheTtl: 0, cacheEverything: false } });
+          const loc = probe.headers.get("Location") || probe.headers.get("location");
+          if (probe.status >= 300 && probe.status < 400 && loc && /^https:\/\/[a-z0-9]+\.myfantasyleague\.com\//i.test(loc)) target = loc;
+          const res = await fetch(target, { method: "POST", redirect: "manual", body: `DATA=${encodeURIComponent(xml)}`,
+            headers: { Cookie: cookieHeader, "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8", "User-Agent": "upsmflproduction-worker" }, cf: { cacheTtl: 0, cacheEverything: false } });
+          return { status: res.status, text: await res.text() };
+        };
+        const oxDeps = { db: oxDb, nowMs: () => Date.now(), readPlayer: oxReadPlayer };
+        oxDeps.recordHistory = async (terms, prior) => {
+          const run = await getRun(oxDb, { leagueId: oxLeague, season: oxSeason, playerId: oxPid }).catch(() => null);
+          const fid = padFranchiseId((run && run.franchise_id) || oxFid);
+          const nowIso = new Date().toISOString();
+          const ext = parseExtContractInfo(terms.contract_info).ext || null;
+          let playerName = "", position = "";
+          try {
+            const pr = await mflExportJson(oxSeason, oxLeague, "players", { PLAYERS: oxPid, DETAILS: "0" });
+            const pl = pr && pr.ok ? pr.data?.players?.player : null;
+            const p = Array.isArray(pl) ? pl[0] : pl;
+            playerName = safeStr(p && p.name); position = safeStr(p && p.position).toUpperCase();
+          } catch (_) { /* names are cosmetic */ }
+          // both history rows and the claim's mark in ONE transaction; each insert only while the mark is still 0 (owner_extension.js)
+          const g = [oxLeague, oxSeason, oxPid];
+          const histSub = oxDb.prepare(`INSERT INTO ups_extension_submissions
+              (league_id, season, franchise_id, player_id, player_name, position, prior_contract_status, prior_salary, prior_contract_year, prior_contract_info,
+               new_contract_status, new_salary, new_contract_year, new_contract_info, extension_term_years, new_tcv, new_aav, new_gtd, ext_token,
+               source, acting_user_id, raw_payload_json, submitted_at_utc, dry_run)
+             SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0 WHERE ${HISTORY_GUARD}`).bind(
+            oxLeague, oxSeason, fid, oxPid, playerName, position, prior.contractStatus || null, Number(prior.salary) || null, Number(prior.contractYear) || null, prior.contractInfo || null,
+            terms.status, terms.salary_year1, terms.contract_year, terms.contract_info, terms.extension_years, terms.tcv, terms.aav_future, terms.gtd, ext,
+            "owner-extension", null, JSON.stringify({ option: run && run.option_key, terms }), (run && run.requested_at_utc) || nowIso, ...g);
+          const histMaster = oxDb.prepare(`INSERT INTO ups_extension_master
+              (league_id, season, franchise_id, player_id, player_name, position, new_contract_status, new_salary, new_contract_year, new_contract_info,
+               extension_term_years, new_tcv, new_aav, new_gtd, ext_token, source, extended_at_utc, updated_at_utc, evidence_grade, evidence_source)
+             SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${HISTORY_GUARD}
+             ON CONFLICT(league_id, season, player_id) DO UPDATE SET franchise_id = excluded.franchise_id, player_name = excluded.player_name, position = excluded.position,
+               new_contract_status = excluded.new_contract_status, new_salary = excluded.new_salary, new_contract_year = excluded.new_contract_year,
+               new_contract_info = excluded.new_contract_info, extension_term_years = excluded.extension_term_years, new_tcv = excluded.new_tcv,
+               new_aav = excluded.new_aav, new_gtd = excluded.new_gtd, ext_token = excluded.ext_token, source = excluded.source,
+               updated_at_utc = excluded.updated_at_utc, evidence_grade = excluded.evidence_grade, evidence_source = excluded.evidence_source`).bind(
+            oxLeague, oxSeason, fid, oxPid, playerName, position, terms.status, terms.salary_year1, terms.contract_year, terms.contract_info,
+            terms.extension_years, terms.tcv, terms.aav_future, terms.gtd, ext, "owner-extension", (run && run.requested_at_utc) || nowIso, nowIso, "evidenced", "owner-extension", ...g);
+          const done = await oxDb.batch([histSub, histMaster, historyMark(oxDb, { leagueId: oxLeague, season: oxSeason, playerId: oxPid })]);
+          if (Number(done && done[2] && done[2].meta && done[2].meta.changes) !== 1) return;   // another finisher wrote them (or the claim moved): announce once
+          // the announcement, as for a commissioner-entered extension (a deployment without Discord skips it)
+          try {
+            await sendDiscordContractActivity({ activityType: "Extension", leagueId: oxLeague, franchiseId: fid, franchiseName: await _rdhFranchiseName(fid).catch(() => ""),
+              playerName, contractInfo: terms.contract_info, contractYear: String(terms.contract_year), contractStatus: terms.status, season: oxSeason,
+              salary: String(terms.salary_year1), submittedAtUtc: (run && run.requested_at_utc) || nowIso, forceTestOnly: false });
+          } catch (e) { console.warn("[owner-extension] announcement failed:", e?.message || String(e)); }
+        };
+        if (path === OWNER_EXT_PATHS.STATUS) {
+          const out = await ownerExtensionStatus(oxDeps, { leagueId: oxLeague, season: oxSeason, playerId: oxPid });
+          if (out.body && out.body.franchise_id && !oxIsCommish && padFranchiseId(out.body.franchise_id) !== oxFid) return oxOut(403, { ok: false, status: "refused", reason: "own_team_only", message: "You can only see your own team's extensions." });
+          return oxOut(out.http, { ...out.body, enabled: oxEnabled });
+        }
+        if (oxResolve) {
+          if (String(oxBody.action || "") !== "release") return oxOut(400, { ok: false, status: "refused", reason: "bad_action", message: "The only action is release." });
+          const out = await releaseOwnerExtension(oxDeps, { leagueId: oxLeague, season: oxSeason, playerId: oxPid });
+          return oxOut(out.http, out.body);
+        }
+        // the server's own review of the 1- and 2-year extensions: canonical price + eligibility, from one read of the authorities
+        const oxReview = async (terms = ["1YR", "2YR"]) => {
+          // one review per length: the review keys its rows by player, so the two lengths of one player are judged separately.
+          // A submit reviews only the length it needs (each review reads MFL several times; MFL rate-limits bursts).
+          const at = new Date().toISOString();
+          const rvs = await Promise.all(terms.map((term) => reviewExtensionRequests(oxSeason, oxLeague,
+            [{ player_id: oxPid, from_franchise_id: oxFid, extension_term: term, loaded_indicator: "NONE", league_id: oxLeague, season: oxSeason }], { offerCreatedAtUtc: at })));
+          if (rvs.some((rv) => !rv || !rv.ok || !rv.rows || rv.rows.length !== 1)) return { ok: false, http: 503, reason: "review_unavailable", detail: "MFL's contracts couldn't be read, so nothing was changed. Try again in a moment." };
+          const review = {};
+          for (const rv of rvs) {
+            const row = rv.rows[0];
+            const term = safeStr(row.req && row.req.extension_term);
+            const canonical = (row.applied && row.applied.canonical) || (row.pricing && row.pricing.canonical) || null;
+            review[term] = canonical && canonical.term === term ? { canonical, eligibility: row.eligibility } : { canonical: null, reason: (row.pricing && row.pricing.reason) || "extension_pricing_unavailable", detail: row.pricing && row.pricing.detail };
+          }
+          const owners = rvs.map((rv) => (rv.facts && rv.facts.owners ? rv.facts.owners.get(oxPid) : null));
+          if (owners.some((o) => o == null)) return { ok: false, http: 503, reason: "rosters_unavailable", detail: "MFL's rosters couldn't be read, so nothing was changed. Try again in a moment." };
+          if (owners.some((o) => o !== owners[0])) return { ok: false, http: 503, reason: "rosters_changed", detail: "The roster changed while this was being checked. Nothing was changed; try again." };
+          const liveRow = rvs[0].rows[0].live;
+          return { ok: true, review, ownerFid: owners[0] || "", live: liveRow || null };
+        };
+        const oxLoaded = async () => {
+          const r = await mflExportJson(oxSeason, oxLeague, "rosters", {}, { includeApiKey: true, useCookie: true }).catch(() => null);
+          return { others: r && r.ok ? countLoaded(r.data, oxFid, oxPid) : null };
+        };
+        if (path === OWNER_EXT_PATHS.OPTIONS) {
+          const rv = await oxReview();
+          if (!rv.ok) return oxOut(rv.http, { ok: false, enabled: true, status: "unavailable", reason: rv.reason, message: rv.detail });
+          if (padFranchiseId(rv.ownerFid) !== oxFid) return oxOut(403, { ok: false, enabled: true, status: "refused", reason: "not_your_player", message: "This player isn't on your team." });
+          const loaded = rv.review["2YR"] && rv.review["2YR"].canonical ? await oxLoaded() : null;
+          const opts = buildOptions(rv.review, loaded);
+          const st = await ownerExtensionStatus(oxDeps, { leagueId: oxLeague, season: oxSeason, playerId: oxPid }).catch(() => null);
+          return oxOut(200, { ok: true, enabled: true, season: oxSeason, player_id: oxPid, franchise_id: oxFid, ...opts,
+            current: rv.live ? { salary: rv.live.salary, contract_year: rv.live.contractYear, contract_status: rv.live.contractStatus, contract_info: rv.live.contractInfo } : null,
+            run: st && st.body && st.body.status !== "none" ? { status: st.body.status, terms: st.body.terms || null, requested_at_utc: st.body.requested_at_utc || "" } : null });
+        }
+        // SUBMIT
+        const oxFault = String(env.UPS_ENV || "") === "test" && String(env.OWNER_EXT_TEST_FAULTS || "") === "1" ? String(oxBody.test_fault || "") : "";
+        const out = await submitOwnerExtension({ ...oxDeps, review: () => oxReview([String(oxBody.option || "").toLowerCase() === "ext1" ? "1YR" : "2YR"]), loaded: oxLoaded, postImport: oxPostImport, fault: oxFault === "lose_mfl_answer" ? oxFault : "" },
+          { leagueId: oxLeague, season: oxSeason, franchiseId: oxFid, playerId: oxPid, option: oxBody.option, y2: oxBody.y2, expected: oxBody.expected_contract_info });
+        if (oxFault === "lose_reply") return new Response("", { status: 504, headers: { "Cache-Control": "no-store", ...corsHeaders } });   // test deployments only: the work above is done; the answer is dropped
+        return oxOut(out.http, { ...out.body, enabled: true });
       }
 
       // ---------- MYM contract submit ----------
