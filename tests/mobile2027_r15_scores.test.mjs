@@ -144,7 +144,7 @@ function boot(opts = {}) {
     return r;
   };
   ctx.matchMedia = () => ({ matches: false, addEventListener() {} });
-  ctx.addEventListener = () => {};
+  const winL = {}; ctx.addEventListener = (type, fn) => { (winL[type] = winL[type] || []).push(fn); };   // window listeners (popstate), fired by pop()
   vm.runInContext(INJURY_PURE, ctx);
   for (const f of ["config.js", "lib/format.js", "lib/contract.js", "lib/reviewed_names.js", "lib/adjust.js", "lib/model.js", "lib/roster.js", "lib/planner.js", "lib/coverage.js", "lib/data.js", "lib/recorded.js", "lib/photo.js", "lib/sample.js", "lib/clubhist.js", "lib/ranks.js", "lib/complete.js", "lib/boxlog.js", "lib/statranks.js", "lib/tabviews.js", "lib/breakdown.js", "lib/standings.js", "lib/standview.js", "lib/plcard.js", "lib/views.js", "lib/submit.js", "lib/tradeimpact.js", "lib/trades.js", "lib/market.js", "shared/live_scoring.pure.js", "lib/scores.js", "shared/standings_race.js", "shared/standings_clinch.js", "shared/odds_display.js", "lib/standings_sample.js", "lib/research.js", "lib/finder.js", "lib/calendar.js", "shared/rules_topics.pure.js", "lib/rules.js", "app.js"]) {
     if (f === "app.js" && opts.cx) {
@@ -163,7 +163,8 @@ function boot(opts = {}) {
   const click = async (attrs) => { const e = el(attrs); (listeners.click || []).forEach((fn) => fn({ target: { closest: () => e } })); await tick(); };
   const change = async (attrs, value) => { (listeners.change || []).forEach((fn) => fn({ target: el(attrs, value) })); await tick(); };
   const type = async (id, value) => { (listeners.input || []).forEach((fn) => fn({ target: { id, value } })); await new Promise((r) => setTimeout(r, 260)); await tick(4); };
-  return { W, calls, click, change, type, html: () => appEl.innerHTML, ctx };
+  const pop = async (hash) => { location.hash = hash; (winL.popstate || []).forEach((fn) => fn({})); await tick(); };   // Back/Forward to an address
+  return { W, calls, click, change, type, pop, html: () => appEl.innerHTML, ctx };
 }
 
 // MFL liveScoring for the fixture's week: Blake Bombers (0010, the signed-in team) plays Gride (0003) and CBP (0002).
@@ -684,6 +685,18 @@ test("Profile: under the photo it waits for the Actions box's reads, then draws 
   await new Promise((r) => setTimeout(r, 1650)); await tick(10);
   t.doesNotMatch(b.html(), /phold/); t.match(text(b.html()), /Actions .*Checking contract actions…/); t.match(b.html(), /class="ptabs/);
   t.equal(a.W.posts.length + b.W.posts.length, 0);
+});
+
+test("Profile by Back/Forward (Codex #1592 MAT-1): the same reads as a tap start, and the profile draws complete", async () => {
+  const a = await boot2({ cx: true, cal: CX_CAL, tx: CX_TX });
+  await a.click({ "data-act": "nav", "data-v": "team" });
+  await a.pop("#p=16896"); await tick(40);
+  t.match(a.html(), /aria-label="Player profile: Spencer Shrader"/);
+  t.doesNotMatch(a.html(), /phold/, "not left on the placeholder");
+  t.match(a.html(), /<div class="pact"><div class="lbl">Actions<\/div>/, "the Actions box is there");
+  const pop = read("app.js").split('window.addEventListener("popstate"')[1].split("});")[0];
+  t.match(pop, /ensureCx\(false\); ensurePlayerCard\(h\.p, S\.profile\.tab\);/, "the address path asks for the Actions box's and the injury line's reads on every tab, as openProfile does");
+  t.equal(a.W.posts.length, 0);
 });
 
 test("Contracts: an unreadable calendar shows Try again and no chips; a player's Contract tab names the open action or why none is", async () => {

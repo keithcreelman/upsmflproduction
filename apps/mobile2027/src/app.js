@@ -1521,7 +1521,7 @@
   }
   window.addEventListener("popstate", function () {
     var h = hashState();
-    if (h.p) { if (!S.profile || S.profile.pid !== h.p) { var hp = U.model.playerOf(S, h.p); S.profile = { pid: h.p, tab: profileTabFor(hp, h.pt) || (hp && hp.status === "fa" ? "perf" : "contract"), at: Date.now() }; holdRedraw(S.profile); S.flags = {}; render(); loadPenalty(false); if (S.profile.tab === "perf") ensurePerformance(); if (S.profile.tab === "news" && S.rs) rsProfile(false); if (S.profile.tab === "sched" || S.profile.tab === "more") ensurePlayerCard(h.p, S.profile.tab); } }
+    if (h.p) { if (!S.profile || S.profile.pid !== h.p) { var hp = U.model.playerOf(S, h.p); S.profile = { pid: h.p, tab: profileTabFor(hp, h.pt) || (hp && hp.status === "fa" ? "perf" : "contract"), at: Date.now() }; holdRedraw(S.profile); S.flags = {}; render(); loadPenalty(false); if (S.profile.tab === "perf") ensurePerformance(); if (S.profile.tab === "news" && S.rs) rsProfile(false); ensureCx(false); ensurePlayerCard(h.p, S.profile.tab); } }   // Codex #1592 MAT-1: Back/Forward starts the same reads as a tap (Actions box, injury line)
     else { var open = !!(S.profile || S.sheet), wasP = !!S.profile; S.profile = null; S.sheet = null; if (open) { if (wasP) returnFromProfile(); else render(); restoreFocus(); } }
   });
 

@@ -106,7 +106,7 @@
     M.rows.forEach(function (r, i) {
       var f = r.franchise_id, rs = r.regular_season, c = M.clinch[f] || {}, held = !!W.fids[f], pos = i + 1;
       var clinched = clinchText(M, f);
-      if (clinched) anyClinch = true;
+      if (clinched && clinched !== "Eliminated") anyClinch = true;
       var tag = held ? "" : r.playoff_status === "bye" ? "Bye" : r.playoff_status === "division_winner" ? "Division" : r.playoff_status === "wild_card" ? "Wild card" : "";
       var seed = held && W.seeds[pos] ? "—" : r.playoff_seed || "";
       if (c.lock) seed = String(c.lock);
@@ -210,7 +210,7 @@
     return out;
   }
   function divisions(S, M) {
-    var h = "", anyLine = false, anyClinch = false;
+    var h = "", anyLine = false, anyClinch = false, anyOut = false;
     // the viewed team's division first, as Scores puts it first and on the left (Keith 2026-11-28: "so you can see how your division is doing")
     var myDiv = (M.rows.filter(function (r) { return r.franchise_id === S.teamId; })[0] || {}).division;
     Object.keys(M.divisions).sort(function (a, b) { return (b === String(myDiv)) - (a === String(myDiv)) || (a < b ? -1 : 1); }).forEach(function (d) {
@@ -227,7 +227,7 @@
           if (dop) panel = '<tr class="lgsubrow"><td colspan="5"><div class="lgwhyx">' + divTieTable(M, va.franchise_id, r.franchise_id, va.step) + "</div></td></tr>";
         }
         // Keith 2026-12-03 ("Division tab should have a clinched indicator"): the same verified tag the Race shows
-        var cl = clinchText(M, r.franchise_id); if (cl && cl !== "Eliminated") anyClinch = true;
+        var cl = clinchText(M, r.franchise_id); if (cl === "Eliminated") anyOut = true; else if (cl) anyClinch = true;
         h += "<tr" + me(S, r.franchise_id) + '><td class="t">' + tn(M, r.franchise_id) + clinchTag(cl) + line + "</td><td>" + rec(rs.record) + "</td><td>" + rec(rs.division) + "</td><td>" + (r.division_games_back === 0 || r.division_games_back == null ? "—" : esc(String(r.division_games_back))) + "</td><td>" + t1(rs.points_for) + "</td></tr>" + panel;
       });
       h += "</tbody></table></div>";
@@ -246,7 +246,7 @@
       }
       h += "</div>";
     });
-    h += '<p class="lgn">Order: win %, division win %, head-to-head, Points For, All-Play %. ' + (anyLine ? "A line under a team names the step that separates it; tap it for the figures." : "Every division is decided on win % this week, so no tiebreak line shows.") + (anyClinch ? " Green: clinched. Red: out of the playoffs." : "") + "</p>";
+    h += '<p class="lgn">Order: win %, division win %, head-to-head, Points For, All-Play %. ' + (anyLine ? "A line under a team names the step that separates it; tap it for the figures." : "Every division is decided on win % this week, so no tiebreak line shows.") + (anyClinch ? " Green: clinched." : "") + (anyOut ? " Red: out of the playoffs." : "") + "</p>";
     return h;
   }
   // the figures behind a division tiebreak line: each step in the league's order, the two teams' values, which step decides
