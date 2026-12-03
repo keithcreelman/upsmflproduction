@@ -983,6 +983,32 @@ test("#1572 extension workflow: the exact deadline (ET), one send per player unt
   t.equal(ok("Vet-Ext1")("Vet-Ext1-FL"), false, "a 1-year extension is never loaded"); t.equal(ok("Vet-Ext2-BL")("Vet-Ext2-FL"), false, "a sent suffix must match");
 });
 
+test("#1572 Codex MAT-1: an unknown outcome is checked against MFL: nothing landed releases the hold; a landed write keeps it", async () => {
+  // the request never reached the worker (connection dropped before the POST)
+  let a = await extOpen();
+  a.W.mflContract = { "13299": { salary: "29000", contractYear: "1", contractStatus: "Vet-FAA", contractInfo: "CL 1| TCV 29K| AAV 29K" } };
+  a.W.dropWrite = 1;
+  await a.click({ "data-act": "cxext", "data-v": "13299" }); await a.click({ "data-act": "cxopt", "data-v": "0" }); await a.click({ "data-act": "cxextgo" }); await tick(40);
+  t.equal(a.W.posts.length, 0, "nothing reached the worker"); t.match(text(a.html()), /Check MFL before trying again|not confirmed/i);
+  await a.click({ "data-act": "resultok" }); await a.click({ "data-act": "card", "data-pid": "13299", "data-tab": "contract" }); await tick(30);
+  t.doesNotMatch(a.html(), /data-act="cxext" data-v="13299"/, "held while the outcome is unknown");
+  t.match(a.html(), /data-act="cxrecheck" data-v="13299">Check MFL</, "but the owner can check MFL");
+  await a.click({ "data-act": "cxrecheck", "data-v": "13299" }); await tick(40);
+  t.match(text(a.html()), /MFL shows no change, so nothing landed\. You can send it again\./);
+  t.match(a.html(), /data-act="cxext" data-v="13299"/, "released: Extend is back");
+  // the write landed but the answer was lost: MFL holds the sent contract, so the hold stays (a reload then ends it)
+  a = await extOpen();
+  a.W.mflContract = { "13299": { salary: "29000", contractYear: "1", contractStatus: "Vet-FAA", contractInfo: "CL 1| TCV 29K| AAV 29K" } };
+  a.W.applyExt = true; a.W.loseReply = 1;
+  await a.click({ "data-act": "cxext", "data-v": "13299" }); await a.click({ "data-act": "cxopt", "data-v": "0" }); await a.click({ "data-act": "cxextgo" }); await tick(40);
+  t.equal(a.W.posts.length, 1);
+  await a.click({ "data-act": "resultok" }); await a.click({ "data-act": "card", "data-pid": "13299", "data-tab": "contract" }); await tick(30);
+  await a.click({ "data-act": "cxrecheck", "data-v": "13299" }); await tick(60);
+  t.doesNotMatch(text(a.html()), /You can send it again/, "a landed write is never released for a second send");
+  await a.click({ "data-act": "cxext", "data-v": "13299" }); await a.click({ "data-act": "cxopt", "data-v": "0" }); await a.click({ "data-act": "cxextgo" }); await tick(40);
+  t.equal(a.W.posts.length, 1, "still one write");
+});
+
 test("#1572 review: Schedule opened from Team › Contracts asks for this week's matchup read itself", async () => {
   const a = await cxBoot();
   const before = a.calls.filter((c) => c.path === "/api/lineup-matchups").length;

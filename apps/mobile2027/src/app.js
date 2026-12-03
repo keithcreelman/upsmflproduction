@@ -1108,7 +1108,7 @@
     var LD = X.opt === "L" ? (S.cxUi.loadedCap(S, p).ok && !typedBad ? S.cxUi.loaded(S, p, X.y2) : null) : null;
     var opt = X.opt === "L" ? (LD && !LD.err ? LD.option : null) : S.cxUi.extOptions(p)[X.opt], payload = opt ? S.cxUi.extPayload(S, cfg, p, opt) : null;
     if (!payload || S.cxUi.sentHold(S, p)) return;   // #1572: one send per player until MFL shows his contract changed
-    X.busy = true; S.cxUi.markSent(S, p, "sending"); render(true);
+    X.busy = true; S.cxUi.markSent(S, p, "sending", "", payload.contract_info); render(true);
     // Keith 2026-11-29: "make sure you check the loaded contract counts before allowing a loaded extension". The worker enforces the 5-loaded cap
     // only for restructures, so before a loaded extension is sent the team's contracts are read from MFL again and counted; at the cap, or when
     // the count can't be read or trusted, nothing is sent.
@@ -1124,11 +1124,23 @@
       S.sheet = "result"; render();
     });
   }
+  // #1572 Codex (MAT-1): after no answer, read his contract on MFL. MFL does NOT hold the contract that was sent = nothing landed: release the
+  // hold so the request can be sent again. MFL holds it = it landed: reload, which ends the hold by itself (his contract changed).
+  function cxRecheck(pid) {
+    var p = S.model && S.model.byId[pid], x = p && S.cxUi ? S.cxUi.sentOf(S, p) : null;
+    if (!p || !x || !(x.state === "unconfirmed" || x.state === "sending") || !U.submit || !(S.me && S.me.signedIn && S.me.fid === p.franchiseId)) return;
+    S.cxRecheckNote = { pid: pid, text: "Checking MFL…" }; render(true);
+    U.submit.contractOnMfl(cfg, p.franchiseId, pid).then(function (c) {
+      var norm = function (v) { return String(v || "").replace(/\s+/g, ""); };
+      if (c && x.sent && norm(c.contractInfo) !== norm(x.sent)) { S.cxUi.clearSent(S, p); S.cxRecheckNote = { pid: pid, text: "MFL shows no change, so nothing landed. You can send it again." }; render(true); }
+      else { S.cxRecheckNote = { pid: pid, text: c ? "MFL shows the new contract. Reloading…" : "MFL doesn’t show him on your team." }; render(true); if (c) loadCore(); }
+    }, function () { S.cxRecheckNote = { pid: pid, text: "Couldn’t read MFL. Try again in a moment." }; render(true); });
+  }
   // Contracts R17c (Keith 2026-11-29 "Next"): one MYM, the payload from the phone app's MYM mirror, confirmed only from MFL's read-back
   function cxMym(X, p) {
     var payload = (X.opt === 2 || X.opt === 3) ? S.cxUi.mymPayload(S, cfg, p, X.opt) : null;
     if (!payload || S.cxUi.sentHold(S, p)) return;
-    X.busy = true; S.cxUi.markSent(S, p, "sending"); render(true);
+    X.busy = true; S.cxUi.markSent(S, p, "sending", "", payload.contract_info); render(true);
     U.submit.mym(cfg, p.franchiseId, payload).then(function (r) {
       S.cx.ext = null;
       if (r.state !== "refused") S.cxUi.markSent(S, p, r.state); else S.cxUi.clearSent(S, p);
@@ -1635,6 +1647,7 @@
     else if (act === "skin") { S.skin = v; setPref("skin", v); applySkin(); render(true); }
     else if (act === "vib") { S.vib = v; setPref("vib", v); applySkin(); render(true); }
     else if (act === "tog") { S.flags[v] = !S.flags[v]; render(true); }
+    else if (act === "cxrecheck") cxRecheck(v);   // #1572 Codex MAT-1: an unknown outcome, checked against MFL
     else if (act === "retrypss") ensureStatPools(true);   // #1572: a failed position-totals read (the Season stats Rank column), asked again
     else if (act === "ptab") { if (S.profile) { S.profile.tab = v; render(true); rememberProfileTab(); if (v === "perf") ensurePerformance(); if (v === "news" && S.rs) rsProfile(false); if (v === "contract") ensureCx(false); if (v === "sched" || v === "more") ensurePlayerCard(S.profile.pid, v); } }
     else if (act === "plschedretry") { if (S.profile) { ensurePlayerCard(S.profile.pid, "sched"); render(true); } }

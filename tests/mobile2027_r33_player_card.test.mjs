@@ -321,7 +321,7 @@ test("#1572 review 2: only exact held-for-approval statuses read as pending; a h
   t.match(sub, /var PENDING = \{ pending_commish_approval: true, pending_approval: true \};/); t.match(sub, /if \(r\.ok && PENDING\[st\] === true\) return \{ state: "pending"/);
   t.doesNotMatch(sub, /pending\|queued\|await\|approval/, "no loose pattern (offer_not_pending, approval_denied stay refusals)");
   const app = fs.readFileSync(path.join(SRC, "app.js"), "utf8");
-  t.equal((app.match(/X\.busy = true; S\.cxUi\.markSent\(S, p, "sending"\); render\(true\);/g) || []).length, 2, "extension and MYM both hold before the request");
+  t.equal((app.match(/X\.busy = true; S\.cxUi\.markSent\(S, p, "sending", "", payload\.contract_info\); render\(true\);/g) || []).length, 2, "extension and MYM both hold before the request, keeping the terms sent");
   t.equal((app.match(/else S\.cxUi\.clearSent\(S, p\);/g) || []).length, 2, "a refusal releases the hold");
   const H = require(path.join(SRC, "lib/contracts_hub.js")), St = { model: { leagueId: "74598" } }, p = { id: "10700", special: "CL 1| TCV 5K| AAV 5K", years: 1 };
   H.markSent(St, p, "sending"); t.equal(H.sentHold(St, p), true); t.equal(H.sentLine(St, p), "Sending…");

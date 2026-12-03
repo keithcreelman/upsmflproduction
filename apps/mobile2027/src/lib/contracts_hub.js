@@ -161,8 +161,10 @@
   // #1572 review 2: the hold starts BEFORE the request goes out ("sending"), so a sheet reopened mid-send can't send a second write; a refusal
   // releases it (clearSent), any other answer keeps it with its outcome
   function clearSent(S, p) { if (S.cxSent) delete S.cxSent[p.id]; try { root.sessionStorage && root.sessionStorage.removeItem(sentKey(p, S)); } catch (e) { /* ignore */ } }
-  function markSent(S, p, state) {
-    var x = { at: Date.now(), info: s(p.special), years: p.years, state: state };
+  function markSent(S, p, state, receivedAt, sentInfo) {
+    var srv = receivedAt ? Date.parse(receivedAt) : NaN;
+    var prev = sentOf(S, p);   // the contract text that was SENT stays with the hold (Check MFL compares MFL with it)
+    var x = { at: isFinite(srv) ? srv : prev && state !== "sending" ? prev.at : Date.now(), info: s(p.special), years: p.years, state: state, sent: s(sentInfo || (prev && prev.sent) || "") };
     S.cxSent = S.cxSent || {}; S.cxSent[p.id] = x;
     try { root.sessionStorage && root.sessionStorage.setItem(sentKey(p, S), JSON.stringify(x)); } catch (e) { /* ignore */ }
   }
@@ -235,7 +237,8 @@
       var go = own && S.contractWrites !== false && !held && (o.key === "mym" || (o.key === "extend" && extOptions(p).length));   // R33: never where contract writes are off
       // Keith 2026-11-29: "no reason ... to make the buttons that large and take up 2 rows": one compact button, the days left inline; the date is in its label
       var left = o.dl && o.dl.date && o.dl.daysUntil != null ? daysText(o.dl.daysUntil) : "";
-      if (go) return '<button class="btn pri cxpb" data-act="' + (o.key === "mym" ? "cxmym" : "cxext") + '" data-v="' + esc(p.id) + '" aria-label="' + esc(o.label + " " + p.name + (when ? ", " + when : "")) + '">' + esc(o.label) + (left ? " · " + esc(left) : "") + "</button>";
+      var note = S.cxRecheckNote && S.cxRecheckNote.pid === p.id ? "<small>" + esc(S.cxRecheckNote.text) + "</small>" : "";
+      if (go) return '<button class="btn pri cxpb" data-act="' + (o.key === "mym" ? "cxmym" : "cxext") + '" data-v="' + esc(p.id) + '" aria-label="' + esc(o.label + " " + p.name + (when ? ", " + when : "")) + '">' + esc(o.label) + (left ? " · " + esc(left) : "") + "</button>" + note;
       // #1572 (Keith's phone review, Kirk Cousins): three separate facts, never folded into one: WHY the action is open (the window rule that
       // applies to him, from the shared window module), whether a price exists for him (the worker's extension options; none is ever made up),
       // and what THIS copy can do (the review copy sends nothing; Beta sends no contract writes yet). The owner sees all three; others the first two.
@@ -243,9 +246,13 @@
       if ((o.key === "extend" || o.key === "mym") && o.dl && o.dl.basis) facts.push(basisWords(o.dl.basis));
       if (noPrice) facts.push("No extension price for him yet, so it can’t be sent from here.");
       if (held && (o.key === "extend" || o.key === "mym")) facts.push(sentLine(S, p));
+      // #1572 Codex (MAT-1): an outcome that is UNKNOWN (no answer, or a send cut off) can be checked against MFL; if MFL still shows the same
+      // contract, the hold is released and the same request may be sent again (an identical resend changes nothing more on the worker)
+      var hx = held ? sentOf(S, p) : null, recheck = own && hx && (hx.state === "unconfirmed" || hx.state === "sending") && (o.key === "extend" || o.key === "mym");
       if (S.writes === false) facts.push("This review copy can’t send anything.");
       else if (own && !noPrice) facts.push("Use Front Office for now.");
-      return '<div class="cxpi"><span><b>' + esc(o.label) + "</b> open" + (when ? " " + esc(when) : "") + "</span>" + facts.map(function (f) { return "<small>" + esc(f) + "</small>"; }).join("") + "</div>";
+      return '<div class="cxpi"><span><b>' + esc(o.label) + "</b> open" + (when ? " " + esc(when) : "") + "</span>" + facts.map(function (f) { return "<small>" + esc(f) + "</small>"; }).join("") +
+        (recheck ? '<button class="link" data-act="cxrecheck" data-v="' + esc(p.id) + '">Check MFL</button>' : "") + note + "</div>";
     }) };
   }
 
@@ -414,5 +421,5 @@
     if (!pid || !rows.some(function (r) { return String(r.id) === String(pid); })) return { ok: false, why: "He isn’t on your roster on MFL right now." };
     return resultingLoaded(M, rows, pid);
   }
-  return { mymPayload: mymPayload, parseK: parseK, loadedOut: loadedOut, capFromRows: capFromRows, loaded: loaded, loadedCap: loadedCap, extOptions: extOptions, extSheet: extSheet, extPayload: extPayload, fresh: fresh, teamActions: teamActions, openFor: openFor, profileActions: profileActions, inputs: inputs, ladderFrom: ladderFrom, eligible: eligible, deadlineFor: deadlineFor, install: install, rowOf: rowOf, fmtDate: fmtDate, fmtWhen: fmtWhen, markSent: markSent, clearSent: clearSent, sentHold: sentHold, sentLine: sentLine };
+  return { mymPayload: mymPayload, parseK: parseK, loadedOut: loadedOut, capFromRows: capFromRows, loaded: loaded, loadedCap: loadedCap, extOptions: extOptions, extSheet: extSheet, extPayload: extPayload, fresh: fresh, teamActions: teamActions, openFor: openFor, profileActions: profileActions, inputs: inputs, ladderFrom: ladderFrom, eligible: eligible, deadlineFor: deadlineFor, install: install, rowOf: rowOf, fmtDate: fmtDate, fmtWhen: fmtWhen, markSent: markSent, clearSent: clearSent, sentHold: sentHold, sentOf: sentOf, sentLine: sentLine };
 });
