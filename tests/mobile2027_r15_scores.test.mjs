@@ -100,7 +100,7 @@ function boot(opts = {}) {
       return answer(W.extHttp || 200, W.extAnswer || { status: "import_ok_log_dispatched", submission_id: "m1", details: {} });
     }
     // #1577: the worker's own Extend (the options read and the send); without opts/W.oxOptions the route is absent (an older worker: 404)
-    if (p === "/api/contracts/extension-options") { W.oxReads = (W.oxReads || 0) + 1; if (W.oxGate) await W.oxGate; const ox = W.oxOptions || opts.oxOptions; return ox ? answer(200, ox) : answer(404, { ok: false, error: "not_found" }); }
+    if (p === "/api/contracts/extension-options") { W.oxReads = (W.oxReads || 0) + 1; const ox = W.oxOptions || opts.oxOptions; if (W.oxGate) { const g = W.oxGate; W.oxGate = null; await g; } return ox ? answer(200, ox) : answer(404, { ok: false, error: "not_found" }); }
     if (p === "/api/contracts/extension" && m === "POST") return answer(200, W.oxSend || { ok: true, enabled: true, status: "applied", player_id: b.player_id });
     if (p === "/commish-contract-update") {
       // W.applyExt: MFL takes the contract that was sent (what a real import does), so the read-back sees it
@@ -896,22 +896,41 @@ test("#1577 the worker answers enabled:true: Extend opens the worker's options a
 test("#1577 Extend opens at once on the Actions box's answer; the worker is asked again and a run already under way takes over", async () => {
   const a = await extOpen({ cfg: { ownerExtension: true }, oxOptions: KITTLE_OX }); await tick(20);
   const n = a.W.oxReads; let release; a.W.oxGate = new Promise((r) => { release = r; });
+  a.W.oxOptions = { ...KITTLE_OX, run: { status: "applied" } };   // what the worker will say when asked again
   await a.click({ "data-act": "oxext", "data-v": "13299" });
   t.match(text(a.html()), /Extend George Kittle Close Now: Vet-FAA · 1 year left · \$29,000 this season Choose 1 more year/, "the choices show at once");
   t.doesNotMatch(text(a.html()), /Getting his extension price/);
   t.equal(a.W.oxReads, n + 1, "and the worker is asked again");
-  a.W.oxOptions = { ...KITTLE_OX, run: { status: "applied" } }; release(); await tick(30);
+  release(); await tick(30);
   t.match(text(a.html()), /His extension this season is in MFL\./, "its fresh answer (already extended) replaces the choices");
   t.equal(a.W.posts.length, 0);
   // a confirm whose terms changed in the fresh answer goes back to the choices, with a note; nothing is sent
   const b = await extOpen({ cfg: { ownerExtension: true }, oxOptions: KITTLE_OX }); await tick(20);
   let go; b.W.oxGate = new Promise((r) => { go = r; });
+  const o = JSON.parse(JSON.stringify(KITTLE_OX)); Object.assign(o.options[0].terms, { salary_year2: 41000, salary_by_year: { 1: 29000, 2: 41000 }, tcv: 70000, aav_future: 41000 }); o.options[0].terms.contract_info = "CL 2|TCV 70K|AAV 29K, 41K|Y1-29K, Y2-41K|Ext: Bomb|GTD: 51K";
+  b.W.oxOptions = o;
   await b.click({ "data-act": "oxext", "data-v": "13299" }); await b.click({ "data-act": "oxopt", "data-v": "ext1" }); await b.click({ "data-act": "oxnext" });
   t.match(text(b.html()), /Confirm Contract type Vet-Ext1/);
-  const o = JSON.parse(JSON.stringify(KITTLE_OX)); o.options[0].terms.salary_year2 = 41000; o.options[0].terms.contract_info = o.options[0].terms.contract_info.replace("39", "41");
-  b.W.oxOptions = o; go(); await tick(30);
+  go(); await tick(30);
   t.match(text(b.html()), /His price was just updated\. Check it again\./); t.doesNotMatch(b.html(), /data-act="oxgo"/);
   t.equal(b.W.posts.length, 0);
+  // Codex #1592 MAT-1: the owner sends before the refresh answers; the late answer is thrown away (the result stays, one send)
+  const c = await extOpen({ cfg: { ownerExtension: true }, oxOptions: KITTLE_OX }); await tick(20);
+  let late; c.W.oxGate = new Promise((r) => { late = r; });
+  await c.click({ "data-act": "oxext", "data-v": "13299" }); await c.click({ "data-act": "oxopt", "data-v": "ext1" }); await c.click({ "data-act": "oxnext" }); await c.click({ "data-act": "oxgo" }); await tick(40);
+  t.match(text(c.html()), /Extended MFL shows his new contract\./);
+  late(); await tick(30);
+  t.match(text(c.html()), /Extended MFL shows his new contract\./, "the late answer changes nothing"); t.doesNotMatch(c.html(), /data-act="oxopt"/);
+  t.equal(c.W.posts.length, 1, "one send");
+  // ... and a refresh overtaken by a terms-changed reload never replaces the reloaded terms with its older ones
+  const d = await extOpen({ cfg: { ownerExtension: true }, oxOptions: KITTLE_OX }); await tick(20);
+  let old; d.W.oxGate = new Promise((r) => { old = r; });
+  await d.click({ "data-act": "oxext", "data-v": "13299" });   // its refresh will answer with the OLD terms
+  d.W.oxOptions = o; d.W.oxSend = { ok: true, enabled: true, status: "refused", reason: "terms_changed" };
+  await d.click({ "data-act": "oxopt", "data-v": "ext1" }); await d.click({ "data-act": "oxnext" }); await d.click({ "data-act": "oxgo" }); await tick(40);
+  t.match(text(d.html()), /The price changed\. Nothing was changed; review the new terms\./); t.match(text(d.html()), /\$41,000/, "the reloaded (new) terms");
+  old(); await tick(30);
+  t.match(text(d.html()), /\$41,000/, "still the new terms after the old refresh answers"); t.doesNotMatch(text(d.html()), /2027 \$39,000/);
 });
 test("#1577 on the Beta (Stage D): ownerExtension true with contractWrites still false — the worker's flow runs, the page's own Extend/MYM sends stay off", async () => {
   // a Beta config without ownerExtension asks the worker nothing (the pre-activation state)

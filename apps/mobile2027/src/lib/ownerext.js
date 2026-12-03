@@ -194,7 +194,7 @@
     function open(pid, fallback) {
       var p = p0(pid); if (!on(S) || !p || !mine(S, p)) { if (fallback) fallback(); return Promise.resolve(); }
       if (S.ox.sending[pid] && current(pid)) { S.sheet = "oxext"; E.render(); return Promise.resolve(); }   // a send is out: show it, start nothing
-      var X = { pid: pid, step: "loading", opt: null, y2: null, y2txt: null, busy: false, note: "" };
+      var X = { pid: pid, step: "loading", opt: null, y2: null, y2txt: null, busy: false, note: "", gen: 1 };
       // Keith 2026-12-03 ("When I click on extend, it doesn't pop up immediately"): the worker's answer the Actions box already has (under
       // CACHE_MS old) opens the choices at once; the worker is asked again in the background and its fresh answer wins (refreshed)
       var pr = S.ox.probe[pid], held = pr && pr.state === "ok" && pr.res && pr.res.enabled === true && pr.at && Date.now() - pr.at < CACHE_MS ? pr.res : null;
@@ -202,6 +202,9 @@
       if (held) startStep(X, held);
       E.render();
       return E.submit.extensionOptions(E.cfg, p.franchiseId, pid).then(function (res) {
+        // Codex #1592 MAT-1: on the held path the owner can act before this answers; an answer for a closed sheet, or one overtaken by a send
+        // or a reload (gen moved on), is thrown away and never written back (it could bring back Extend after a send landed)
+        if (held && (S.ox.sheet !== X || X.gen !== 1 || X.busy || X.step === "sending" || X.step === "result")) return;
         S.ox.probe[pid] = { state: "ok", res: res, at: Date.now() };
         if (S.ox.sheet !== X) return;
         if (held) return refreshed(X, res, fallback);
@@ -238,7 +241,7 @@
       var X = S.ox.sheet, p = X && p0(X.pid);
       if (!X || X.busy || X.step !== "confirm" || !p || !mine(S, p) || S.ox.sending[X.pid]) return Promise.resolve(null);
       var c = chosen(X); if (!c) return Promise.resolve(null);
-      X.busy = true; X.step = "sending"; S.ox.sending[X.pid] = true; E.render(true);
+      X.busy = true; X.step = "sending"; X.gen = (X.gen || 0) + 1; S.ox.sending[X.pid] = true; E.render(true);   // gen: a pending refresh no longer applies
       return E.submit.extensionSend(E.cfg, p.franchiseId, X.pid, { option: c.option, y2: c.y2, expected: c.expected }).then(function (r) {
         S.ox.sending[X.pid] = false; X.busy = false;
         return answered(X, p, r);
@@ -262,9 +265,9 @@
     }
     // terms_changed: the worker's current options again; the owner chooses from them (nothing is re-sent)
     function reload(X, note) {
-      var p = p0(X.pid); X.step = "loading"; X.note = note || ""; E.render();
+      var p = p0(X.pid), g = X.gen = (X.gen || 0) + 1; X.step = "loading"; X.note = note || ""; E.render();
       return E.submit.extensionOptions(E.cfg, p.franchiseId, X.pid).then(function (res) {
-        if (S.ox.sheet !== X) return;
+        if (S.ox.sheet !== X || X.gen !== g) return;
         if (!res || res.enabled !== true) { finish(X, { kind: "refused", text: "Couldn’t load the new terms. Nothing was changed." }); E.render(); return; }
         S.ox.probe[X.pid] = { state: "ok", res: res };
         startStep(X, res); X.note = note || ""; E.render();
