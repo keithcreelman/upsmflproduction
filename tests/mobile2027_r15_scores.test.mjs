@@ -99,6 +99,9 @@ function boot(opts = {}) {
       if (W.applyExt && b && W.mflContract) W.mflContract[b.player_id] = Object.assign({}, W.mflContract[b.player_id] || {}, { salary: String(b.salary), contractYear: String(b.contract_year), contractStatus: W.mymStatus || "Vet-MYM", contractInfo: b.contract_info });
       return answer(W.extHttp || 200, W.extAnswer || { status: "import_ok_log_dispatched", submission_id: "m1", details: {} });
     }
+    // #1577: the worker's own Extend (the options read and the send); without opts/W.oxOptions the route is absent (an older worker: 404)
+    if (p === "/api/contracts/extension-options") { W.oxReads = (W.oxReads || 0) + 1; const ox = W.oxOptions || opts.oxOptions; return ox ? answer(200, ox) : answer(404, { ok: false, error: "not_found" }); }
+    if (p === "/api/contracts/extension" && m === "POST") return answer(200, W.oxSend || { ok: true, enabled: true, status: "applied", player_id: b.player_id });
     if (p === "/commish-contract-update") {
       // W.applyExt: MFL takes the contract that was sent (what a real import does), so the read-back sees it
       if (W.applyExt && b && W.mflContract) W.mflContract[b.player_id] = Object.assign({}, W.mflContract[b.player_id] || {}, { salary: String(b.salary), contractYear: String(b.contract_year), contractStatus: b.contract_status, contractInfo: b.contract_info });
@@ -151,7 +154,7 @@ function boot(opts = {}) {
       vm.runInContext(CX_FIX("loaded_contract_classification.js"), ctx, { filename: "shared/loaded_contract_classification.js" });
       vm.runInContext(BUILD.deriveMyacPure(CX_FIX("front_office_myac_submit.js")).text, ctx, { filename: "shared/front_office_myac.pure.js" });
       vm.runInContext(BUILD.deriveMymPure(CX_FIX("front_office_mym_submit.js")).text, ctx, { filename: "shared/front_office_mym.pure.js" });
-      for (const g of ["lib/transactions.js", "lib/contracts_hub.js"]) vm.runInContext(read(g), ctx, { filename: g });
+      for (const g of ["lib/transactions.js", "lib/contracts_hub.js", "lib/ownerext.js"]) vm.runInContext(read(g), ctx, { filename: g });
     }
     vm.runInContext(f === "shared/rules_topics.pure.js" ? RULES_PURE : f === "shared/live_scoring.pure.js" ? LIVE_PURE : f.startsWith("shared/") ? fs.readFileSync(path.join(HERE, "fixtures/mobile2027", f), "utf8") : read(f), ctx, { filename: f });
     if (f === "config.js") Object.assign(ctx.UPS2027_CONFIG, { data: "live", leagueId: "25625", workerBase: "https://ups-test.keith-creelman.workers.dev", projections: "mfl" }, opts.beta ? { mode: "beta", leagueId: "74598", workerBase: "https://upsmflproduction.keith-creelman.workers.dev", nflRoutes: false, idempotencyHeader: false } : {}, opts.cfg || {});   // as the Test build sets it (its Test-only reads); opts.beta: as the Beta build sets it
@@ -817,6 +820,42 @@ test("Extend R17b: the Beta sends the same payload to the production worker with
   const call = a.calls.find((c) => c.path === "/commish-contract-update");
   t.ok(call && call.url.startsWith("https://upsmflproduction.keith-creelman.workers.dev/commish-contract-update?L=74598"), "the production worker, the real league");
   t.equal(call.opts.headers["Idempotency-Key"], undefined); t.equal(call.body.dry_run, 0);
+});
+
+// #1577: the owner extension the worker applies, only where config.ownerExtension is true (the Test target). The worker's enabled:false, no
+// route (404) or no answer keeps everything above exactly as it is; only its explicit enabled:true switches Extend to the worker's own flow.
+const KITTLE_OX = { ok: true, enabled: true, eligible: true, run: null, options: [{ key: "ext1", terms: { status: "Vet-Ext1", salary_year1: 29000, salary_by_year: { 1: 29000, 2: 39000 },
+  contract_length: 2, contract_year: 2, tcv: 68000, gtd: 51000, aav_current: 29000, aav_future: 39000, contract_info: "CL 2|TCV 68K|AAV 29K, 39K|Y1-29K, Y2-39K|Ext: Bomb|GTD: 51K" } }] };
+test("#1577 ownerExtension on, a worker without the route (404): his Contract tab, his chip and the page's own Extend sheet are byte for byte as before; nothing sent", async () => {
+  const off = await extOpen(), on = await extOpen({ cfg: { ownerExtension: true } }); await tick(20);
+  t.equal(on.W.oxReads, 1, "one options read for him"); t.equal(off.W.oxReads, undefined, "flag off: never asked");
+  t.equal(on.html(), off.html(), "the same page");
+  await off.click({ "data-act": "cxext", "data-v": "13299" }); await on.click({ "data-act": "cxext", "data-v": "13299" }); await tick(20);
+  t.match(text(on.html()), /1 more year Vet-Ext1 2026 \$29K · 2027 \$39K/, "the page's own Extend sheet");
+  t.equal(on.html(), off.html(), "the same sheet");
+  t.equal(on.W.posts.length, 0); t.equal(off.W.posts.length, 0);
+});
+test("#1577 the worker answers enabled:true: Extend opens the worker's options and confirm; one send to the worker's route, never the page's own write", async () => {
+  const a = await extOpen({ cfg: { ownerExtension: true }, oxOptions: KITTLE_OX }); await tick(20);
+  t.match(a.html(), /class="btn pri cxpb" data-act="oxext" data-v="13299"[^>]*>Extend · \d+d left</, "his Actions box: the worker's Extend");
+  t.match(a.html(), /class="cxa[^"]*" data-act="oxext" data-v="13299"/, "his chip in the list too");
+  t.doesNotMatch(a.html(), /data-act="cxext" data-v="13299"/);
+  await a.click({ "data-act": "oxext", "data-v": "13299" }); await tick(20);
+  t.match(text(a.html()), /Extend George Kittle Close Now: Vet-FAA · 1 year left · \$29,000 this season Choose 1 more year Vet-Ext1 2026 \$29,000 · 2027 \$39,000 Total \$68,000 · Guaranteed \$51,000/);
+  await a.click({ "data-act": "oxopt", "data-v": "ext1" }); await a.click({ "data-act": "oxnext" });
+  t.match(text(a.html()), /Confirm Contract type Vet-Ext1 Years 2 2026 \(stays\) \$29,000 2027 \$39,000 Total value \$68,000 Guaranteed \$51,000/);
+  t.equal(a.W.posts.length, 0, "the review sends nothing");
+  await a.click({ "data-act": "oxgo" }); await a.click({ "data-act": "oxgo" }); await tick(40);
+  t.deepEqual(a.W.posts.map((x) => x.path), ["/api/contracts/extension"], "one send (a second tap does nothing), to the worker's route");
+  t.deepEqual(a.W.posts[0].body, { franchise_id: "0010", player_id: "13299", option: "ext1", expected_contract_info: KITTLE_OX.options[0].terms.contract_info });
+  t.match(a.W.posts[0].key, /^m27-/, "the Test target sends its Idempotency-Key");
+  t.match(text(a.html()), /Extended MFL shows his new contract\./);
+});
+test("#1577 never on the Beta: the Beta build's config has no ownerExtension, so it asks the worker nothing and its Extend stays view only", async () => {
+  const a = await extOpen({ beta: true, cfg: { contractWrites: false }, oxOptions: KITTLE_OX }); await tick(20);
+  t.equal(a.W.oxReads, undefined); t.doesNotMatch(a.html(), /data-act="oxext"/);
+  t.equal(BUILD.BETA_EDITS["config.js"].some((e) => /ownerExtension/.test(e[1])), false);
+  t.equal(BUILD.TEST_EDITS["config.js"].some((e) => /ownerExtension: true/.test(e[1])), true);
 });
 
 // MFL's roster as the fresh read before a loaded extension returns it: every player's contract, from the same roster the page read

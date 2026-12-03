@@ -21,6 +21,12 @@
       "reason": "Section 1 downloads eslint@9 from the npm registry at run time (npx --yes). deploy-worker.yml already runs that eslint gate on worker changes; the offline node --check half could be split out later."
     },
     {
+      "path": "tests/mobile2027_owner_extension.test.mjs",
+      "category": "needs-unavailable-input",
+      "reason": "Drives the Beta's owner-extension client against the real owner-extension worker (worker/src/owner_extension.js, PR #1577), which this branch does not carry yet; without it the file fails on purpose rather than pass having tested nothing. Remove this entry once #1577 is in the base. Proof on a combined checkout: 10/10 tests, 90 assertions.",
+      "issue": "#1577"
+    },
+    {
       "path": "tests/deployed_clients_compat.mjs",
       "category": "needs-unavailable-input",
       "reason": "Old-client compatibility check that needs copies of the deployed site bundles fetched beforehand into DEPLOYED_DIR / HISTORICAL_DIR. Without them it prints SKIPPED and exits 0, which would look like a pass while testing nothing. It is not a *.test.mjs file, so discovery never reaches it; listed so it is named."
