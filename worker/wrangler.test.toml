@@ -76,6 +76,11 @@ AUCTION_FAA_ENABLED = "0"
 AUCTION_FAA_FINALIZE_ENABLED = "0"
 AUCTION_FAA_PENALTIES_ENABLED = "0"
 AUCTION_NIGHTLY_NUDGE_ENABLED = "0"
+# Owner extensions (owner_extension.js): owners of 25625 extend their own players; the worker prices, checks and applies them.
+# Production (wrangler.toml) lists no league, so there an owner extension stays a receipt for the commissioner.
+OWNER_EXTENSION_LEAGUES = "25625"
+# Test-only faults (a lost MFL answer, a lost reply), honored only when UPS_ENV = "test" and this is "1".
+OWNER_EXT_TEST_FAULTS = "1"
 
 [triggers]
 crons = []
