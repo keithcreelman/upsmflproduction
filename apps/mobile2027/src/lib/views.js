@@ -1009,8 +1009,9 @@
     return '<div class="hlogo"><img alt="' + esc(c) + ' logo" data-chain="' + esc(JSON.stringify([url])) + '" referrerpolicy="no-referrer" decoding="async"></div>';
   }
   function hero(p, pills, logo) {
-    // the surname's longest word decides (a space or hyphen can still wrap): 8-9 letters one step smaller, 10-11 two, 12+ three
-    function nameSizeCls(last) { var w = String(last || "").split(/[\s-]+/).reduce(function (m, x) { return Math.max(m, x.length); }, 0); var n = String(last || "").length; var k = Math.max(w, n > 14 ? n - 4 : 0); return k >= 12 ? " hnm-xl" : k >= 10 ? " hnm-l" : k >= 8 ? " hnm-m" : ""; }
+    // the whole surname's length decides (so "Smith-Njigba" stays on one line where it can; a space or hyphen can still wrap):
+    // 8-9 characters one step smaller, 10-11 two, 12+ three
+    function nameSizeCls(last) { var k = String(last || "").trim().length; return k >= 12 ? " hnm-xl" : k >= 10 ? " hnm-l" : k >= 8 ? " hnm-m" : ""; }
     var np = nameParts(p.name), urls = require_photo(p);
     return '<div class="hero' + teamCls(p.nflTeam) + '"><div class="grab"></div>' +
       '<div class="top"><span class="hlb">Player profile</span><button class="hx" data-act="close" aria-label="Close player profile"><span>Close</span></button></div>' +
