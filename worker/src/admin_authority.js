@@ -37,8 +37,17 @@ export function presentedKeys(request, url) {
   return [q("APIKEY"), q("key"), h("X-COMMISH-APIKEY"), h("X-MFL-APIKEY"), h("X-Internal-Auth"), bearerKey(request)].filter(Boolean);
 }
 
+/** The MFL session value to hand back to MFL as the MFL_USER_ID cookie. A client may forward the bare value or the whole
+ *  "MFL_USER_ID=<value>" pair, and the value itself often ends in "=" (base64 padding): remove only the name prefix,
+ *  never everything up to the last "=". */
+export function mflSessionValue(token) {
+  let v = s(token).replace(/^MFL_USER_ID=/i, "");
+  try { v = decodeURIComponent(v); } catch (_) { /* as sent */ }
+  return v;
+}
+
 async function commishSession({ token, leagueId, year, env, fetchImpl }) {
-  const raw = token.includes("=") ? token.split("=").pop() : token;
+  const raw = mflSessionValue(token);
   let res;
   try {
     res = await fetchImpl(`https://api.myfantasyleague.com/${encodeURIComponent(year)}/export?TYPE=myleagues&JSON=1`,
