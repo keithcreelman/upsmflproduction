@@ -211,10 +211,12 @@ test("CREATE: body initiator must be the authenticated franchise; nonparticipant
 // ── the global guard is not a fail-open path ──
 test("GUARD: look-alike and sibling paths are still stopped by the global no-L guard (400 Missing L param) — the exemption is exact", async () => {
   const { env } = fresh();
-  for (const p of ["/api/trades/3way/", "/api/trades/3way/other", "/api/trades/3way/cancel/x", "/api/trades/3wayx"]) {
+  for (const p of ["/api/trades/3way/", "/api/trades/3way/other", "/api/trades/3way/cancel/x"]) {
     const r = await callWorker(env, "POST", `${p}?MFL_USER_ID=tok-A`, { body: { id: TRADE_ID } });
     t.equal(r.status, 400, p); t.equal(r.json.reason, "Missing L param");
   }
+  // outside every classified write path: refused by the write door before the L guard
+  t.equal((await callWorker(env, "POST", "/api/trades/3wayx?MFL_USER_ID=tok-A", { body: { id: TRADE_ID } })).status, 404);
   t.equal(status(env), "collecting");
 });
 

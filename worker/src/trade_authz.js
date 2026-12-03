@@ -15,6 +15,7 @@
 // cookie: an ordinary owner request that lacks proof is refused (401), never quietly
 // upgraded (Keith 2026-05-28: "trades are always owner-to-owner; the commissioner
 // cookie is never an acceptable substitute for an owner's session").
+import { isCommishLeague } from "./admin_authority.js";
 
 function safeStr(v) { return String(v == null ? "" : v).trim(); }
 export function padFid(v) { const s = safeStr(v).replace(/\D/g, ""); return s ? s.padStart(4, "0").slice(-4) : ""; }
@@ -107,8 +108,9 @@ export async function resolveTradeCaller(a) {
   }
   const sessionFid = padFid(det.franchise_id);
   if (scope && sessionFid !== padFid(scope.franchiseId)) return fail(403, "forbidden", "That sign-in no longer matches your team. Sign in again.");
-  // a token is NEVER the commissioner, whatever franchise MFL says its id holds (#1549 MAT-1)
-  const isCommish = scope ? false : (a.deps.commishFids() || []).map(padFid).includes(sessionFid);
+  // A token is NEVER the commissioner, whatever franchise MFL says its id holds (#1549 MAT-1). And a franchise id such as
+  // 0008 exists in every league: it is commissioner authority only in this deployment's own league.
+  const isCommish = scope ? false : isCommishLeague(a.env, leagueId) && (a.deps.commishFids() || []).map(padFid).includes(sessionFid);
   if (declared && declared !== sessionFid && !isCommish) return fail(403, "forbidden", "You can only act as your own team.");
   const fid = declared || sessionFid;
   return { ok: true, caller: { kind: "owner", via: scope ? "ups_session" : "session", sessionFid, fid, isCommish, actingAs: fid !== sessionFid, token, leagueId, season, ownerOnly: !!scope } };

@@ -64,6 +64,8 @@ function onMflAccept(fn) {
 }
 
 // ═══════════════════════════════ two-team: lock, evidence, ordering ═══════════════════════════════
+const isOff = (r) => r.status === 503 && r.json && r.json.code === "temporarily_disabled";   // R1-C: retries switched off for everyone
+
 test("LOCK: `executing` is written BEFORE MFL is called; MFL's success is then recorded permanently with evidence, and the trade completes", async () => {
   const { env, mfl } = fresh(); const id = await sendOffer(env, mfl, payloadOf({ capK: 2 }));
   let snap = null;
@@ -120,17 +122,21 @@ test("LOST RESPONSE (ambiguous): MFL cannot confirm either way → 503 execution
   // an administrator reconciles: still ambiguous → nothing changes
   const still = await admin(env, "POST", "/admin/trade/reconcile-execution", { id });
   t.equal(still.status, 409); t.equal(still.json.code, "still_ambiguous"); t.equal(led(env, id).state, "executing");
-  // MFL's ledger catches up → reconcile finds it, marks it executed and runs the post-processing once
+  // MFL's ledger catches up → reconcile finds it and records that it executed. It starts NO follow-up step (D-11): that is the explicit retry.
   tradeTx(mfl);
   const rec = await admin(env, "POST", "/admin/trade/reconcile-execution", { id });
-  t.equal(rec.status, 200, rec.text.slice(0, 200)); t.equal(rec.json.code, "reconciled_executed"); t.equal(rec.json.executed, true);
-  t.equal(led(env, id).state, "completed"); t.equal(mfl.writes("salaryAdj").length, 1); t.equal(acceptCount(mfl), 1, "still exactly one MFL accept");
-  const done = await accept(env, id); t.equal(done.status, 200); t.equal(done.json.already, true); t.equal(done.json.executed, true);
+  t.equal(rec.status, 200, rec.text.slice(0, 200)); t.equal(rec.json.code, "reconciled_executed"); t.equal(rec.json.executed, true); t.equal(rec.json.state, "mfl_executed");
+  t.equal(led(env, id).state, "mfl_executed"); t.equal(mfl.writes("salaryAdj").length, 0, "reconcile posted nothing");
+  // R1-C: the explicit retry is switched off; the cap money is entered by hand and the record stays as reconciled
+  const retry = await admin(env, "POST", "/admin/trade/postprocess-retry", { id });
+  t.ok(isOff(retry), retry.text.slice(0, 200));
+  t.equal(led(env, id).state, "mfl_executed"); t.equal(mfl.writes("salaryAdj").length, 0, "nothing posted by any retry"); t.equal(acceptCount(mfl), 1, "still exactly one MFL accept");
+  await accept(env, id); t.equal(mfl.writes("tradeResponse").length, 1, "a repeat accept sends nothing");
   const noop = await admin(env, "POST", "/admin/trade/reconcile-execution", { id }); t.equal(noop.json.code, "nothing_to_reconcile");
 });
-test("LOST RESPONSE (never executed): MFL still holds the offer as pending → proven NOT executed → the lock is released and a retry executes once", async () => {
+test("REFUSED BY MFL (never executed): MFL answers with its own explicit error → provably NOT executed → the lock is released and a retry executes once", async () => {
   const { env, mfl } = fresh(); const id = await sendOffer(env, mfl, payloadOf());
-  mfl.st.failNext = { type: "tradeResponse", status: 500 };                                // MFL refused before doing anything
+  mfl.st.failNext = { type: "tradeResponse", status: 200, message: "That trade is no longer valid." };   // MFL refused in its own words (D-12: only this counts as definitive)
   const r = await accept(env, id);
   t.ok(r.status >= 500); t.equal(mfl.st.done.length, 0); t.equal(led(env, id).state, "not_executed", "provably not executed → released");
   const ok = await accept(env, id); t.equal(ok.status, 200); t.equal(acceptCount(mfl), 1); t.equal(led(env, id).state, "completed");
@@ -146,10 +152,14 @@ test("D1 FAILURE after MFL success: the trade is reported EXECUTED (never 'faile
   t.equal(mfl.writes("salaryAdj").length, 1, "the cap money WAS posted");
   env.UPS_MFL_DB.opts.beforeRun = null;                                                     // D1 recovers
   const rec = await admin(env, "POST", "/admin/trade/reconcile-execution", { id });
-  t.equal(rec.status, 200, rec.text.slice(0, 200)); t.equal(rec.json.code, "reconciled_executed");
-  t.equal(led(env, id).state, "completed"); t.equal(mfl.writes("salaryAdj").length, 1, "the retried post-processing found its rows already posted — no double adjustment");
+  t.equal(rec.status, 200, rec.text.slice(0, 200)); t.equal(rec.json.code, "reconciled_executed"); t.equal(led(env, id).state, "mfl_executed", "reconcile records the state only (D-11)");
+  t.equal(mfl.writes("salaryAdj").length, 1, "reconcile posted nothing");
+  // R1-C: the retry that would finish the record is switched off; it stays as reconciled, and nothing is posted twice
+  const retry = await admin(env, "POST", "/admin/trade/postprocess-retry", { id });
+  t.ok(isOff(retry), retry.text.slice(0, 200));
+  t.equal(led(env, id).state, "mfl_executed"); t.equal(mfl.writes("salaryAdj").length, 1, "no double adjustment");
   t.equal(acceptCount(mfl), 1);
-  const again = await accept(env, id); t.equal(again.status, 200); t.equal(again.json.already, true); t.equal(again.json.executed, true);
+  await accept(env, id); t.equal(mfl.writes("tradeResponse").length, 1, "a repeat accept sends nothing");
 });
 
 // ═══════════════════════════════ post-processing (extension) failure ═══════════════════════════════
@@ -167,31 +177,29 @@ test("EXTENSION FAILURE: the trade stays EXECUTED (needs review, exact step kept
   const view = await admin(env, "GET", `/admin/trade/execution?id=${id}`);
   t.equal(view.status, 200); t.equal(view.json.execution.state, "executed_needs_review"); t.equal(view.json.execution.failed_step, "extensions");
   t.equal(view.json.execution.lock_token, undefined); t.equal(view.json.execution.payload, undefined);
-  // retry = post-processing ONLY
+  // R1-C: the post-processing retry is switched off; the extension is entered by hand. Nothing is sent and the record stays in review.
   const before = { accepts: mfl.writes("tradeResponse").length, adj: mfl.writes("salaryAdj").length, sal: mfl.writes("salaries").length };
-  const retry = await admin(env, "POST", "/admin/trade/postprocess-retry", { id });
-  t.equal(retry.status, 200, retry.text.slice(0, 200)); t.equal(retry.json.code, "completed"); t.equal(retry.json.state, "completed");
-  t.equal(mfl.writes("tradeResponse").length, before.accepts, "the trade itself was NOT re-sent"); t.equal(mfl.writes("salaryAdj").length, before.adj, "the step that already succeeded was NOT re-run");
-  t.equal(mfl.writes("salaries").length, before.sal + 1, "only the failed extension import ran");
-  t.equal(mfl.st.salaries[0].contractInfo, "CL 3|TCV 55K|AAV 5K, 25K|Y1-5K, Y2-25K, Y3-25K|Ext: L.A.|GTD: 41.3K"); t.equal(mfl.st.salaries[0].contractYear, "3"); t.equal(led(env, id).state, "completed");
-  const again = await admin(env, "POST", "/admin/trade/postprocess-retry", { id }); t.equal(again.status, 409); t.equal(again.json.code, "not_resumable", "nothing left to retry");
+  for (const force of [false, true]) { const retry = await admin(env, "POST", "/admin/trade/postprocess-retry", { id, force }); t.ok(isOff(retry), retry.text.slice(0, 200)); }
+  t.equal(mfl.writes("tradeResponse").length, before.accepts, "the trade itself was NOT re-sent"); t.equal(mfl.writes("salaryAdj").length, before.adj);
+  t.equal(mfl.writes("salaries").length, before.sal, "no import"); t.equal(led(env, id).state, "executed_needs_review");
 });
 test("EXTENSION UNVERIFIED: an import MFL acknowledged but that could not be verified may already have landed → blind retry is REFUSED (it could extend twice); `force` after a human check", async () => {
   const { env, mfl } = fresh(); mfl.st.salariesImportIgnored = true; const id = await sendOffer(env, mfl, payloadOf({ ext: EXT() }));
   const r = await accept(env, id); t.equal(r.json.needs_review, true); t.equal(JSON.parse(led(env, id).steps_json).extensions.request_ok, true);
   const n = mfl.writes("salaries").length;
+  // R1-C: neither a blind nor a forced retry runs (switched off for everyone); nothing can extend twice
   const blind = await admin(env, "POST", "/admin/trade/postprocess-retry", { id });
-  t.equal(blind.status, 409); t.equal(blind.json.code, "manual_verification_required"); t.equal(mfl.writes("salaries").length, n, "nothing was sent"); t.equal(led(env, id).state, "executed_needs_review");
+  t.ok(isOff(blind), blind.text.slice(0, 200)); t.equal(mfl.writes("salaries").length, n, "nothing was sent"); t.equal(led(env, id).state, "executed_needs_review");
   mfl.st.salariesImportIgnored = false;
   const forced = await admin(env, "POST", "/admin/trade/postprocess-retry", { id, force: true });
-  t.equal(forced.status, 200, forced.text.slice(0, 200)); t.equal(forced.json.code, "completed"); t.equal(acceptCount(mfl), 1);
+  t.ok(isOff(forced), forced.text.slice(0, 200)); t.equal(mfl.writes("salaries").length, n, "nothing was sent"); t.equal(acceptCount(mfl), 1);
 });
 test("ADMIN routes: exact, authenticated, and never able to send a trade — no key/wrong key is refused; unknown ids are 404; release-info is secret-free", async () => {
   const { env, mfl } = fresh(); const id = await sendOffer(env, mfl, payloadOf());
   for (const route of ["/admin/trade/execution?id=1", "/admin/trade/postprocess-retry", "/admin/trade/reconcile-execution", "/admin/release-info"]) {
     for (const q of ["", "&APIKEY=wrong"]) {
       const r = await callWorker(env, route.includes("execution?") || route.includes("release") ? "GET" : "POST", `${route}${route.includes("?") ? "&" : "?"}${Q}${q}`, route.includes("execution?") || route.includes("release") ? {} : { body: { id } });
-      t.ok([401, 403].includes(r.status), `${route}${q}: ${r.status}`); t.doesNotMatch(r.text, /executing|lock_token|admin-key/);
+      t.ok(route === "/admin/trade/postprocess-retry" ? isOff(r) : [401, 403].includes(r.status), `${route}${q}: ${r.status}`); t.doesNotMatch(r.text, /executing|lock_token|admin-key/);
     }
   }
   const nf = await admin(env, "GET", "/admin/trade/execution?id=nope"); t.equal(nf.status, 404);
@@ -272,11 +280,11 @@ test("3-WAY EXTENSION FAILURE: the trade is EXECUTED (needs review, step `extens
   t.match(detail.json.trade.state_view.message, /WAS executed in MFL/); t.equal(detail.json.trade.execution.failed_step, undefined, "an owner is not shown the internal step");
   { const cm = await callWorker(env, "GET", `/api/trades/3way?id=${F.TRADE_ID}&${Q}&MFL_USER_ID=tok-A`); t.equal(cm.json.trade.execution.failed_step, "extensions", "the commissioner IS shown the exact failed step"); }
   const legs = tradesDone(mfl), sal = mfl.writes("salaries").length;
+  // R1-C: the retry is switched off; the extension is entered by hand and the trade stays flagged
   const retry = await admin(env, "POST", "/admin/trade/postprocess-retry", { id: F.TRADE_ID, kind: "three_way" });
-  t.equal(retry.status, 200, retry.text.slice(0, 200)); t.equal(retry.json.code, "completed");
-  t.equal(tradesDone(mfl), legs, "no leg was re-sent"); t.equal(mfl.writes("salaries").length, sal + 1, "only the extension import ran");
-  t.equal(led(env, F.TRADE_ID).state, "completed"); t.equal(F.readRow(env).failure_reason, null);
-  t.equal((await admin(env, "POST", "/admin/trade/postprocess-retry", { id: F.TRADE_ID })).json.code, "already_completed");
+  t.ok(isOff(retry), retry.text.slice(0, 200));
+  t.equal(tradesDone(mfl), legs, "no leg was re-sent"); t.equal(mfl.writes("salaries").length, sal, "no import");
+  t.equal(led(env, F.TRADE_ID).state, "executed_needs_review"); t.match(F.readRow(env).failure_reason, /^executed_needs_review:extensions/);
 });
 test("3-WAY PARTIAL: a leg that fails after another landed is EXECUTED-NEEDS-REVIEW with the failed leg; it is never retried and never looks pending", async () => {
   const { env, mfl } = threeWay();
@@ -289,7 +297,7 @@ test("3-WAY PARTIAL: a leg that fails after another landed is EXECUTED-NEEDS-REV
   {
     t.equal(F.readRow(env).status, "failed", "legs partly executed → terminal, admin-reviewed");
     const retry = await admin(env, "POST", "/admin/trade/postprocess-retry", { id: F.TRADE_ID });
-    t.equal(retry.status, 409); t.equal(retry.json.code, "legs_need_manual_fix", "post-processing retry cannot repair missing legs");
+    t.ok(isOff(retry), "R1-C: the retry is switched off; missing legs are repaired by hand");
     const legs = tradesDone(mfl); await execute3Way(env, F.TRADE_ID); t.equal(tradesDone(mfl), legs, "no further MFL call, ever");
   }
 });

@@ -41,5 +41,11 @@ for raw_league in "${league_ids[@]}"; do
   fi
 
   reconcile_url="${WORKER_BASE%/}/acquisition-hub/rookie-draft/reconcile-contracts?L=${league_id}&YEAR=${CURRENT_SEASON}"
-  curl -fsS -X POST "$reconcile_url" >/dev/null || true
+  # The route writes contracts, so it needs the commissioner key. It goes in a header read from stdin: never in the URL
+  # or the process list.
+  if [[ -z "${UPS_COMMISH_API_KEY:-}" ]]; then
+    echo "UPS_COMMISH_API_KEY is not set; reconcile skipped for league ${league_id}."
+    continue
+  fi
+  printf 'X-COMMISH-APIKEY: %s\n' "$UPS_COMMISH_API_KEY" | curl -fsS -H @- -X POST "$reconcile_url" >/dev/null || true
 done

@@ -46,7 +46,7 @@ export function makeEnv(opts) {
     if (c && c.__status) return { ok: false, status: c.__status, json: async () => ({ ok: false }) };
     return { ok: true, status: 200, json: async () => ({ ok: true, compliance: c }) };
   } };
-  return { UPS_MFL_DB: db, DISCORD_BOT_TOKEN: "test-token", TRADE_3WAY_ENABLED: "1", COMMISH_API_KEY: "admin-key-secret", ...(self ? { SELF: self } : {}), __selfCalls: selfCalls, ...(opts.env || {}) };
+  return { UPS_MFL_DB: db, DISCORD_BOT_TOKEN: "test-token", TRADE_3WAY_ENABLED: "1", YEAR: "2026" /* the active season (the operator pin) */, COMMISH_API_KEY: "admin-key-secret", ...(self ? { SELF: self } : {}), __selfCalls: selfCalls, ...(opts.env || {}) };
 }
 
 export function seedTrade(env, over) {

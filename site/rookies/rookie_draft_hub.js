@@ -354,15 +354,26 @@
   // Local-dev override: ?api=http://localhost:8787 in the URL points the
   // hub at a local `wrangler dev` (no rebuild required). Persists for the
   // session so subsequent loads in the same tab keep using it.
+  // An address taken from the page URL may name only this project's own workers (or, from a local page, a local dev
+  // server): requests to it carry the viewer's MFL sign-in, and on commissioner pages the commissioner key.
+  function upsOwnWorker(raw) {
+    try {
+      var u = new URL(String(raw || ""));
+      var local = /^(localhost|127\.0\.0\.1|\[::1\]|10(\.\d{1,3}){3}|192\.168(\.\d{1,3}){2})$/;
+      var own = u.protocol === "https:" && /^([a-z0-9-]+\.)+keith-creelman\.workers\.dev$/.test(u.hostname);
+      var dev = local.test(window.location.hostname) && local.test(u.hostname);
+      return (own || dev) && !u.username && !u.password ? String(raw).replace(/\/+$/, "") : "";
+    } catch (e) { return ""; }
+  }
   (function _resolveApiBaseFromUrl() {
     try {
       const u = new URL(window.location.href);
-      const fromQs = u.searchParams.get("api");
+      const fromQs = upsOwnWorker(u.searchParams.get("api"));
       if (fromQs) {
         window.UPS_DRAFT_HUB_API_BASE = fromQs.replace(/\/$/, "");
         sessionStorage.setItem("rdh_api_base", window.UPS_DRAFT_HUB_API_BASE);
       } else if (!window.UPS_DRAFT_HUB_API_BASE) {
-        const cached = sessionStorage.getItem("rdh_api_base");
+        const cached = upsOwnWorker(sessionStorage.getItem("rdh_api_base"));
         if (cached) window.UPS_DRAFT_HUB_API_BASE = cached;
       }
     } catch (e) {}

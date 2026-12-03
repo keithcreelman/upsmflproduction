@@ -333,3 +333,44 @@ export function findExecutedTrade(txData, spec) {
   }
   return null;
 }
+
+/**
+ * D-13. Does MFL's answer to an import carry MFL's OWN top-level status OK?
+ * Exactly two shapes count, and nothing else does:
+ *   XML:  the whole body is one `<status>OK</status>` element (no attributes, exactly that name and that text; XML whitespace around the text is
+ *         allowed) that may follow one well-formed XML declaration (`<?xml version="1.0" encoding="UTF-8"?>`, matching quotes).
+ *   JSON: the whole body is one object whose own top-level "status" is exactly the string "OK", with no "error" key, and in which NO other key at any
+ *         depth decodes to "status" (so a repeated key, even one spelled with an escape such as \u0073tatus, cannot outvote the first).
+ * Whitespace means the XML/JSON set only (space, tab, CR, LF). A byte-order mark is not skipped (reading the response as text already removes the one a body may carry).
+ * Everything else is "may have reached MFL, not confirmed": an HTML page (even one that contains the marker), the marker inside another
+ * element, key or string, inside a comment or CDATA, nested under another element, a status with attributes, another letter case, padded
+ * text, a malformed declaration, a repeated status key, an empty, truncated or unparsable body.
+ */
+const WS = "[ \\t\\r\\n]";
+const XML_DECL = `<\\?xml${WS}+version${WS}*=${WS}*(["'])1\\.\\d+\\1(?:${WS}+encoding${WS}*=${WS}*(["'])[A-Za-z][A-Za-z0-9._-]*\\2)?(?:${WS}+standalone${WS}*=${WS}*(["'])(?:yes|no)\\3)?${WS}*\\?>`;
+const XML_OK = new RegExp(`^(?:${XML_DECL}${WS}*)?<status>${WS}*OK${WS}*<\\/status>$`);
+// how many object keys, at any depth, decode to `name` (the text is already known to be valid JSON, so a string followed by ":" is a key)
+function jsonKeyCount(text, name) {
+  let n = 0;
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] !== '"') continue;
+    let j = i + 1;
+    while (j < text.length && text[j] !== '"') j += text[j] === "\\" ? 2 : 1;
+    let k = j + 1;
+    while (k < text.length && " \t\r\n".includes(text[k])) k++;
+    if (text[k] === ":") { let d; try { d = JSON.parse(text.slice(i, j + 1)); } catch (_) { return Infinity; } if (d === name) n++; }
+    i = j;
+  }
+  return n;
+}
+export function mflImportAnswerIsOk(text) {
+  if (typeof text !== "string") return false;
+  const s = text.replace(/^[ \t\r\n]+/, "").replace(/[ \t\r\n]+$/, "");   // no byte-order mark is skipped here: reading a response as text already drops the one a body may carry
+  if (!s) return false;
+  if (s.charCodeAt(0) === 123 /* { */) {
+    let o;
+    try { o = JSON.parse(s); } catch (_) { return false; }
+    return !!o && typeof o === "object" && !Array.isArray(o) && o.status === "OK" && !Object.prototype.hasOwnProperty.call(o, "error") && jsonKeyCount(s, "status") === 1;
+  }
+  return XML_OK.test(s);
+}

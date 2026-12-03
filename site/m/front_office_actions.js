@@ -371,10 +371,10 @@
       return acquisitionDayMsFO(player);
     } catch (e) { return null; }
   }
-  // Noon ET of the acquisition DAY. The §C3/§C4 in-season clocks count whole
-  // days since the pickup, so they stay anchored to the day — deliberately not
-  // switched to the exact instant, which would make "Day N of 14" depend on
-  // what time of the morning MFL happened to process the run.
+  // Noon ET of the acquisition DAY — the fallback for a row that only knows
+  // its day (the static lookup's shape), used ONLY by the pre-season /
+  // in-season line above. The §C3/§C4 in-season clocks no longer use it: they
+  // run from the exact acquisition instant (#1533, Keith 2026-11-26).
   function acquisitionDayMsFO(player) {
     try {
       var raw = safeStr(player && player.acquisitionDate).slice(0, 10);
@@ -477,14 +477,19 @@
     // clocks are the in-season rule, and a pre-season pickup runs the ladder
     // instead. It also withholds the day-based path from a WW pickup we could
     // not place at all ("unknown").
-    var isInSeasonPickup = /\b(ww|fcfs|blind|waiver|free agent)\b/.test(acqLabel) &&
-                           acqLabel.indexOf("auction") === -1 && acqYr === currentSeasonFO() &&
-                           wwClass === "no";
-    // Day-anchored on purpose — see acquisitionDayMsFO.
-    var acqDateMs = acquisitionDayMsFO(player);
-    var mymDays = acqDateMs != null ? Math.floor((Date.now() - acqDateMs) / 86400000) : null;
-    var mymEligible = (isInSeasonPickup && mymDays != null && mymDays >= 0 && mymDays <= 14 &&
-                       years <= 1 && status.indexOf("tag") === -1 && !myacEligible &&
+    // #1533 (Keith 2026-11-26, "It should be from the time of acquisition"):
+    // the in-season clock runs from the EXACT acquisition instant through
+    // 14 × 24 hours, read off the shared acquisition index (a trade carries
+    // the rest of the clock; the reacquisition cooldown withholds it).
+    // `wwClass === "no"` keeps pre-season claims and unplaceable WW contracts
+    // on the ladder / off this path, exactly as before.
+    var CWm = window.UPS_CONTRACT_WINDOWS;
+    var mymWin = (wwClass === "no" && CWm && typeof CWm.inSeasonMymWindow === "function")
+      ? CWm.inSeasonMymWindow(player, { week1KickoffMs: contractLadderDatesFO().seasonStartMs, allowUnresolvedWeek1: true })
+      : null;
+    var mymDays = mymWin ? mymWin.daysSince : null;
+    var mymEligible = (!!mymWin && mymWin.open && years === 1 && isFreshOneYearDefaultFO(player) &&
+                       status.indexOf("tag") === -1 && !myacEligible &&
                        !rookieOptionActionEligible(player)) ||
                       // Ladder rung 2 — contract deadline → NFL Week 3 kickoff.
                       (!!ladder && ladder.stage === "mym" && !myacEligible &&
@@ -492,12 +497,19 @@
 
     // Extension is suppressed when MYAC OR MYM applies — desktop parity (Keith:
     // nobody extends when they can MYAC; MYM is the days-1-14 path). v2:1286/1455.
+    // A traded player can hold BOTH at once (#1533): the rest of his MYM clock
+    // (§C3) and the automatic four-week trade extension (§A6/§C4).
+    var tradedIn = safeStr(player && player.acquisitionKind) === "trade";
     var extensionEligible = !rookieOptionActionEligible(player) && (years === 1 || expiredRookie) &&
                             status.indexOf("tag") === -1 && !noFurtherExt &&
-                            !myacEligible && !mymEligible;
-    if (ladder) {
+                            !myacEligible && (!mymEligible || tradedIn);
+    if (ladder && !tradedIn) {
       // On the ladder, Extension is rung 3 — Week 3 kickoff → Week 5 kickoff —
-      // and nothing after that.
+      // and nothing after that. (A player who arrived by TRADE is judged on the
+      // trade's own four-week window below instead (#1533): a fresh auction
+      // win's 1-year Vet-FAA status says nothing about the new team's rights —
+      // Kirk Cousins, traded 2026-11-10, was being held to a ladder that closed
+      // at Week 5.)
       extensionEligible = extensionEligible && ladder.stage === "extension";
     } else if (extensionEligible) {
       // Off the ladder (held veterans, rookies, in-season trades, in-season
@@ -871,7 +883,12 @@
       // pre-season / in-season line is a kickoff INSTANT, so an exact
       // acquisition time settles a claim made on kickoff day; the static
       // lookup only knows the day and falls back to noon ET.
-      acquisitionUnix: acq ? acq.unix : 0
+      acquisitionUnix: acq ? acq.unix : 0,
+      // #1533 — the §C3 MYM clock (carried through a trade; withheld by the
+      // reacquisition cooldown), from the shared acquisition index.
+      acquisitionKind: acq && acq.kind ? acq.kind : "",
+      acquisitionMymStartUnix: acq ? safeInt(acq.mymStartUnix, 0) : 0,
+      acquisitionCooldown: acq && acq.cooldown ? acq.cooldown : null
     };
   }
 

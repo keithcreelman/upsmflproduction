@@ -21,6 +21,7 @@
 name = "ups-test"
 main = "src/entry_test_env.js"
 compatibility_date = "2026-02-02"
+preview_urls = false   # a version preview would keep serving old code with the same secrets
 # AsyncLocalStorage, so each request's outbound calls (including ctx.waitUntil work) are attributed to it.
 # Test deployment only; production (wrangler.toml / entry.js) does not use or need it.
 compatibility_flags = ["nodejs_als"]

@@ -9,6 +9,7 @@
 // name marks a fragment. The value is sent exactly as stored, never re-encoded:
 // that is what a signed-in browser sends.
 
+import { credentialSafeFetch as fetch } from "./mfl_session_guard.js";
 const _s = (v) => String(v == null ? "" : v);
 
 export function mflCookieHeader(raw) {

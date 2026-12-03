@@ -21,6 +21,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import * as G from "./ups_env_guard.js";
 import { mflCookieHeader } from "./mfl_cookie.js";
+import { credentialSafeFetch } from "./mfl_session_guard.js";
 
 const LEDGER_DDL = [
   `CREATE TABLE IF NOT EXISTS ups_test_write_ledger (
@@ -311,7 +312,7 @@ async function checkCredential(raw, cfg) {
   if (hit && hit.until > Date.now()) return hit.verdict;
   let leagues = null;
   try {
-    const r = await globalThis.fetch(`https://api.myfantasyleague.com/${cfg.season}/export?TYPE=myleagues&JSON=1`,
+    const r = await credentialSafeFetch(`https://api.myfantasyleague.com/${cfg.season}/export?TYPE=myleagues&JSON=1`,
       { headers: { Cookie: header, "User-Agent": "ups-test-env-guard" } });
     if (r && r.ok) leagues = G.leaguesFromMyleagues(await r.json());
   } catch (_) { leagues = null; }
@@ -453,7 +454,7 @@ async function ownerContacts(cfg, commishRaw) {
   const header = mflCookieHeader(commishRaw || "");
   if (!header) return { ok: false, reason: "no commissioner session" };
   try {
-    const r = await globalThis.fetch(`https://www48.myfantasyleague.com/${cfg.season}/export?TYPE=league&L=${cfg.league}&JSON=1`, { headers: { Cookie: header, "User-Agent": "ups-test-env-guard" } });
+    const r = await credentialSafeFetch(`https://www48.myfantasyleague.com/${cfg.season}/export?TYPE=league&L=${cfg.league}&JSON=1`, { headers: { Cookie: header, "User-Agent": "ups-test-env-guard" } });
     if (!r.ok) return { ok: false, reason: `HTTP ${r.status}` };
     const j = await r.json();
     let fr = j && j.league && j.league.franchises && j.league.franchises.franchise;

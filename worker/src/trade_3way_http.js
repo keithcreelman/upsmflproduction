@@ -121,7 +121,7 @@ export async function handle3WayHttp(a) {
     const me = padFid(viewer.fid);
     const x = await respond3Way(env, ctx, safeStr(body.id), action, (row) => {
       const here = safeStr(row.league_id) === safeStr(leagueId) && safeStr(row.season) === safeStr(season);
-      return { isB: here && padFid(row.team_b_fid) === me, isC: here && padFid(row.team_c_fid) === me };
+      return { isB: here && padFid(row.team_b_fid) === me, isC: here && padFid(row.team_c_fid) === me, season: safeStr(season) };
     });
     const http = x.ok ? 200 : x.code === "not_found" ? 404 : x.code === "not_partner" ? 403 : x.code === "unavailable" ? 503 : x.code === "bad_action" ? 400 : 409;
     return x.ok ? out(200, { ok: true, code: x.code, message: x.message, id: safeStr(body.id) }) : fail(http, x.code, x.message);

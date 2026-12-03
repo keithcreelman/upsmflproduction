@@ -32,7 +32,7 @@ test("the route: today's path without intent; the check after the identity check
   const at = SRC.indexOf('path === "/api/submit-lineup" && request.method === "POST"'), block = SRC.slice(at, SRC.indexOf("// ── OTB", at));
   t.ok(at > 0 && block.length > 1000);
   t.match(block, /let week = weekCurrent \|\| weekRequested;/, "the default is unchanged: MFL's current week, the page's only if MFL can't be asked");
-  const det = block.indexOf("_rdhDetectFranchise(mflUserId, year)"), chk = block.indexOf("futureLineupWeek({"), imp = block.indexOf("import?TYPE=lineup");
+  const det = block.indexOf("_rdhDetectFranchise(mflUserId)"), chk = block.indexOf("futureLineupWeek({"), imp = block.indexOf("import?TYPE=lineup");
   t.ok(det > 0 && chk > det && imp > chk, "identity check, then the future check, then the MFL import");
   t.match(block, /if \(!futureCheck\.ok\) return jsonOut\(futureCheck\.status, \{ ok: false, error: futureCheck\.error, \.\.\.weekDiag, week_used: null \}\);/, "refused before MFL, saying no week was used");
   t.match(block, /week = futureCheck\.week;\s*weekDiag\.week_used = week;\s*weekDiag\.week_source = futureCheck\.source;/);

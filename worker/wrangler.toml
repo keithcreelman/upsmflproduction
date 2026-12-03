@@ -1,6 +1,8 @@
 name = "upsmflproduction"
 main = "src/entry.js"   # #1475: entry.js passes straight to src/index.js when UPS_ENV = "production"
 compatibility_date = "2026-02-02"
+# No per-version preview addresses: each one keeps serving an OLD version of this code with the same secrets.
+preview_urls = false
 
 # NOTE 2026-07-26: attempted an explicit [limits] cpu_ms=30000 block here to
 # cover a recurring auction-poll CPU-time crash. Cloudflare REJECTS this on

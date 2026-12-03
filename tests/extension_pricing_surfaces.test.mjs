@@ -198,18 +198,19 @@ test("IMPORT GUARD: if the contract moves between the accept's check and the imp
   t.equal(mfl.st.salaries[0].contractInfo, "CL 1|TCV 9K|AAV 9K|Y1-9K", "MFL's contract is exactly as it was");
   const row = env.UPS_MFL_DB.raw.prepare("SELECT * FROM ups_trade_executions WHERE exec_key=?").get(String(id));
   t.equal(row.state, "executed_needs_review"); t.match(row.failure_detail, /extension_terms_stale/);
-  // the commissioner puts the contract back, and the post-processing-only retry imports the CANONICAL price (never the trade again)
+  // R1-C: the post-processing retry is switched off for everyone; the commissioner enters the canonical extension by hand
+  // (the read-only /admin/trade/extension-review shows it). Nothing is imported and the trade is never sent again.
   mfl.st.salaries = LIVE();
   const retry = await callWorker(env, "POST", `/admin/trade/postprocess-retry?${Q}&APIKEY=${ADMIN_KEY}`, { body: { id } });
-  t.equal(retry.status, 200, retry.text.slice(0, 200)); t.equal(retry.json.code, "completed"); t.equal(acceptCount(mfl), 1);
-  t.equal(mfl.st.salaries[0].contractInfo, "CL 3|TCV 56K|AAV 6K, 26K|Y1-4K, Y2-26K, Y3-26K|Ext: L.A.|GTD: 42K");
+  t.equal(retry.status, 503, retry.text.slice(0, 200)); t.equal(retry.json.code, "temporarily_disabled"); t.equal(acceptCount(mfl), 1);
+  t.equal(mfl.writes("salaries").length, 0, "nothing imported"); t.equal(row.state, "executed_needs_review");
 });
 
-test("REPLAY uses the canonical price too: the admin replay re-prices from the current contract and refuses a stale stored offer", async () => {
+test("REPLAY (R1-C): the admin replay is switched off for everyone, the key included; nothing is imported", async () => {
   const { env, mfl } = fresh(); const id = await sendOk(env, mfl, [optionOf(A56(), "2YR")]);
   mfl.st.salaries = [{ id: "14056", salary: "7000", contractYear: "1", contractStatus: "Vet-FAA", contractInfo: "CL 1|TCV 7K|AAV 7K|Y1-7K" }];
   const r = await callWorker(env, "POST", `/api/trades/outbox/replay?${Q}&APIKEY=${ADMIN_KEY}`, { body: { league_id: "74598", season: "2026", trade_id: id } });
-  t.equal(r.status, 409, r.text.slice(0, 200)); t.equal(r.json.code, "extension_terms_stale"); t.equal(mfl.writes("salaries").length, 0);
+  t.equal(r.status, 503, r.text.slice(0, 200)); t.equal(r.json.code, "temporarily_disabled"); t.equal(mfl.writes("salaries").length, 0);
 });
 
 test("REVIEW OUTPUT: the commissioner sees stored vs canonical, every diff and the verdict for each extension; it needs the key and never changes anything", async () => {

@@ -14,6 +14,10 @@ name = "upsmflproduction-standings-preview"
 main = "src/entry.js"   # #1475: no UPS_ENV here, so a redeploy of this preview refuses every request
                         # (it binds the PRODUCTION D1 and R2; it is not an isolated environment)
 compatibility_date = "2026-02-02"
+# No per-version preview addresses: each one keeps serving an OLD version of this code with the same secrets.
+preview_urls = false
+# This config binds the PRODUCTION database, so it gets no public address either. Turning one on is a deliberate act.
+workers_dev = false
 
 # Deliberately NO [triggers] block — preview worker doesn't run crons.
 
