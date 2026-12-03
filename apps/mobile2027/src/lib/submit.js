@@ -16,14 +16,20 @@
   (function capture() {
     try {
       var u = new URL(root.location.href);
-      var hp = /(^#|&)MFL_USER_ID=/.test(u.hash) ? new URLSearchParams(u.hash.replace(/^#/, "")) : null;
-      var t = u.searchParams.get(SESSION) || (hp && hp.get(SESSION)) || "";
+      // the fragment's parts are left exactly as written (a bare route like "home" stays "home"); only the sign-in pair goes
+      var parts = u.hash.replace(/^#/, "").split("&"), fromHash = "", kept = [];
+      for (var i = 0; i < parts.length; i++) {
+        if (parts[i].indexOf(SESSION + "=") === 0) {
+          if (!fromHash) { try { fromHash = decodeURIComponent(parts[i].slice(SESSION.length + 1).replace(/\+/g, " ")); } catch (e) { fromHash = ""; } }
+        } else if (parts[i]) kept.push(parts[i]);
+      }
+      var inHash = kept.length !== parts.filter(function (x) { return x; }).length;
+      var t = u.searchParams.get(SESSION) || fromHash;
       if (!t) return;
       captured = t;
       try { root.localStorage.setItem(KEY, t); } catch (e) { /* private window: this visit only */ }
       u.searchParams.delete(SESSION);
-      var hash = u.hash;
-      if (hp) { hp.delete(SESSION); var rest = hp.toString(); hash = rest ? "#" + rest : ""; }
+      var hash = inHash ? (kept.length ? "#" + kept.join("&") : "") : u.hash;
       root.history.replaceState(null, "", u.pathname + u.search + hash);
     } catch (e) { /* the address is left alone */ }
   })();

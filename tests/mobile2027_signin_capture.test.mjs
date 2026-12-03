@@ -47,4 +47,13 @@ test("no sign-in in the address: nothing stored, the address (including a plain 
   t.equal(b.store.ups_mfl_user_id, undefined, "an empty value is not a sign-in"); t.equal(b.out.replaced, null);
 });
 
+test("a bare route in the fragment stays exactly as written (Codex round 3: #home&MFL_USER_ID=… must not become #home=)", () => {
+  const a = load("https://ups-2027-beta.pages.dev/#home&MFL_USER_ID=" + encodeURIComponent(TOKEN));
+  t.equal(a.store.ups_mfl_user_id, TOKEN); t.equal(a.out.replaced, "/#home");
+  const b = load("https://ups-2027-beta.pages.dev/#MFL_USER_ID=" + encodeURIComponent(TOKEN) + "&home");
+  t.equal(b.out.replaced, "/#home");
+  const c = load("https://ups-2027-beta.pages.dev/#MFL_USER_ID=%E0%A4%A");
+  t.equal(c.store.ups_mfl_user_id, undefined, "a malformed encoding is not a sign-in"); t.equal(c.out.replaced, null);
+});
+
 await run("mobile2027_signin_capture");
