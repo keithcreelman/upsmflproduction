@@ -554,11 +554,11 @@ test("DESKTOP (deployed) the after-trade refresh it fires post-accept still work
   t.ok(a); t.equal(a.status, 200); t.equal(r.ok, true);
 });
 
-test("DESKTOP (deployed) replayOutbox is admin-only now: an owner gets a plain refusal; nothing replays; the deployed UI has no automatic call site", async () => {
+test("DESKTOP (deployed) replayOutbox is switched off for everyone (R1-C): an owner gets a plain refusal; nothing replays; the deployed UI has no automatic call site", async () => {
   const w = world();
   const d = await bootDesktop(w, { token: "tok-B", fid: "0001" });
   let err = null; try { await d.T.replayOutbox({ outbox_id: "1" }); } catch (e) { err = e; }
-  t.ok(err && err.status === 403, `status ${err && err.status}`);
+  t.ok(err && err.status === 503, `status ${err && err.status}`);
   t.doesNotMatch(String(err && err.message), /COMMISH|tok-|secret|stack/i);
   const calls = (rd("trades/trade_workbench.js").match(/replayOutbox\(/g) || []).length;
   t.equal(calls, 1, "replayOutbox( appears only at its definition — no UI path calls it");
