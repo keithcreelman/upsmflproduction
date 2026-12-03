@@ -30,6 +30,7 @@ test("beta target: production worker and league, live data, the write module; pr
   t.match(cfg, /\n  workerBase: "https:\/\/upsmflproduction\.keith-creelman\.workers\.dev",/);
   t.match(cfg, /\n  leagueId: "74598",/); t.match(cfg, /\n  data: "live",/); t.match(cfg, /\n  mode: "beta"/);
   t.match(cfg, /\n  nflRoutes: false,/, "test-only routes off until the production worker has them");
+  t.match(cfg, /\n  newsRoutes: true,/, "player news and depth on (Keith 2026-12-03; the production worker has those routes)");
   t.match(cfg, /\n  idempotencyHeader: false,/, "no header the production worker's browser rules would refuse");
   t.match(cfg, /\n  threeRespond: false,/, "3-team partners answer with the Discord buttons until production turns the app answer on");
   const html = fs.readFileSync(path.join(out, "index.html"), "utf8");
