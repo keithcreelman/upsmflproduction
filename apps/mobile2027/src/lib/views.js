@@ -1009,11 +1009,14 @@
     return '<div class="hlogo"><img alt="' + esc(c) + ' logo" data-chain="' + esc(JSON.stringify([url])) + '" referrerpolicy="no-referrer" decoding="async"></div>';
   }
   function hero(p, pills, logo) {
+    // the surname's longest word decides (a space or hyphen can still wrap): 8-9 letters one step smaller, 10-11 two, 12+ three
+    function nameSizeCls(last) { var w = String(last || "").split(/[\s-]+/).reduce(function (m, x) { return Math.max(m, x.length); }, 0); var n = String(last || "").length; var k = Math.max(w, n > 14 ? n - 4 : 0); return k >= 12 ? " hnm-xl" : k >= 10 ? " hnm-l" : k >= 8 ? " hnm-m" : ""; }
     var np = nameParts(p.name), urls = require_photo(p);
     return '<div class="hero' + teamCls(p.nflTeam) + '"><div class="grab"></div>' +
       '<div class="top"><span class="hlb">Player profile</span><button class="hx" data-act="close" aria-label="Close player profile"><span>Close</span></button></div>' +
       '<div class="hrow"><div class="pfw"><div class="av2" aria-hidden="false"><span class="avpos">' + esc(posText(p.pos)) + '</span><img alt="' + esc(p.name) + ' headshot" data-chain="' + esc(JSON.stringify(urls)) + '" referrerpolicy="no-referrer" decoding="async"></div>' + (logo ? "" : helmetPlaceholder()) + "</div>" +
-      '<div class="htx"><h3 class="hnm">' + (np[0] ? '<span class="hfn">' + esc(np[0]) + "</span> " : "") + '<span class="hln">' + esc(np[1]) + "</span></h3>" +
+      // Keith 2026-12-03 (Parker Washington read "Washingto / n"): a long surname steps down a size instead of breaking mid-word
+      '<div class="htx"><h3 class="hnm' + nameSizeCls(np[1]) + '">' + (np[0] ? '<span class="hfn">' + esc(np[0]) + "</span> " : "") + '<span class="hln">' + esc(np[1]) + "</span></h3>" +
       '<div class="hsub"><b>' + esc(commonCode(p.nflTeam) || "No NFL team") + "</b><span>" + esc(posText(p.pos)) + "</span><span>" + esc(heroType(p)) + "</span></div></div>" + (logo ? teamLogo(p) : "") + "</div>" +
       (pills ? '<div class="hpills">' + pills + "</div>" : "") + '<div class="hbar"></div></div>';
   }
