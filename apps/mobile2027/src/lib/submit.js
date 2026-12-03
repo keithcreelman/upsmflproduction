@@ -10,7 +10,7 @@
   "use strict";
   var KEY = "ups_mfl_user_id", SESSION = "MFL_USER_ID";
   var captured = "";
-  // The sign-in arrives in the address: in the query from MFL's home-page link, or in the fragment (#MFL_USER_ID=…) from
+  // The sign-in arrives in the address: in the query from MFL's home-page link, or as a pair in the fragment from
   // the 1.0 app's "Open UPS 2.0" (BL-M27). A fragment is never sent to any server, so it can't reach a log. Either way it
   // is kept on the phone and removed from the address bar at once; the rest of the address is kept as it was.
   (function capture() {
