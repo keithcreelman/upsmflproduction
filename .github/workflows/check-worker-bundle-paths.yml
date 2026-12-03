@@ -1,0 +1,35 @@
+name: Worker bundle paths
+
+# #1569: every file the Worker bundles must be covered by
+# .github/workflows/deploy-worker.yml on.push.paths, so a change to it alone
+# redeploys the Worker. A shared file does NOT need a worker/** edit.
+#
+# The dependency graph comes from the build itself (#1570 review): the same
+# wrangler the deploy installs (worker/package-lock.json) makes a LOCAL
+# dry-run build that writes esbuild's metafile, and the checker reads it.
+# No credential is given to this job; a dry run uploads nothing.
+# Runs on every pull request: a new import anywhere in worker/, a moved file,
+# or a filter edit can each open the gap.
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install the pinned wrangler (worker/package-lock.json)
+        working-directory: worker
+        run: npm ci --no-audit --no-fund
+      - name: Local dry-run build with a metafile (no credentials, nothing uploaded)
+        working-directory: worker
+        run: npx wrangler deploy --dry-run --outdir "$RUNNER_TEMP/worker-bundle" --metafile "$RUNNER_TEMP/worker-bundle.json"
+      - name: Every bundled file redeploys the Worker
+        run: node scripts/check_worker_bundle_paths.mjs --metafile "$RUNNER_TEMP/worker-bundle.json"
