@@ -39,15 +39,10 @@ export function presentedKeys(request, url) {
 
 /** The MFL session value to hand back to MFL as the MFL_USER_ID cookie. A client may forward the bare value or the whole
  *  "MFL_USER_ID=<value>" pair, and the value itself often ends in "=" (base64 padding): remove only the name prefix,
- *  never everything up to the last "=". */
+ *  never everything up to the last "=", and never decode it (query values arrive decoded already; the owner-identity
+ *  check in trade_authz sends the value exactly as received too). Callers encode it for the cookie header. */
 export function mflSessionValue(token) {
-  const v = s(token).replace(/^MFL_USER_ID=/i, "");
-  // Query values arrive decoded already. Decode once more only for a value still in its cookie encoding (it has "%",
-  // which MFL's own values never contain) whose decoded form is an MFL value; anything else is sent exactly as it came.
-  if (!v.includes("%")) return v;
-  let d;
-  try { d = decodeURIComponent(v); } catch (_) { return v; }
-  return /^[A-Za-z0-9+/=._-]+$/.test(d) ? d : v;
+  return s(token).replace(/^MFL_USER_ID=/i, "");
 }
 
 async function commishSession({ token, leagueId, year, env, fetchImpl }) {

@@ -35,12 +35,10 @@ test("the value is kept whole: trailing '=' padding survives, and only a 'MFL_US
   t.equal(mflSessionValue(ONE_PAD), ONE_PAD);
   t.equal(mflSessionValue(PLAIN), PLAIN);
   t.equal(mflSessionValue("MFL_USER_ID=" + PADDED), PADDED);
-  t.equal(mflSessionValue(encodeURIComponent(PADDED)), PADDED, "a still-encoded value is decoded once");
   t.equal(mflSessionValue(""), "");
-  t.equal(mflSessionValue("%E0%A4%A"), "%E0%A4%A", "a malformed encoding is sent as it came, never thrown");
+  t.equal(mflSessionValue("%E0%A4%A"), "%E0%A4%A", "a value with '%' is sent as it came, never thrown");
   t.equal(mflSessionValue("Ab+cd/ef=="), "Ab+cd/ef==", "a value already decoded is never decoded again");
-  t.equal(mflSessionValue("Ab%2Bcd%2Fef%3D%3D"), "Ab+cd/ef==", "a value still in cookie encoding is decoded once");
-  t.equal(mflSessionValue("Ab%252Bcd"), "Ab%252Bcd", "a decoded result that isn't an MFL value is sent as it came");
+  t.equal(mflSessionValue("%2B"), "%2B", "never decoded: a literal %2B stays %2B");
   t.equal(mflSessionValue("a%3Bb"), "a%3Bb", "a decoded ';' is never produced");
 });
 
@@ -53,6 +51,15 @@ test("write gate: an owner whose value ends in '==' is recognized as their own t
     t.equal(r.allow, true, `value ${JSON.stringify(tok)}: ${JSON.stringify(r.body)}`);
     t.equal(seen[0], tok, "MFL is asked about exactly the value the client sent");
   }
+});
+
+test("write gate: the value MFL is asked about is exactly the value the query carried (a literal %2B included)", async () => {
+  const LIT = "Ab%2BcdEfGh==";
+  const { fetchImpl, seen } = fakeMfl({ [LIT]: "0003" });
+  const url = new URL(`https://w.test/api/pick?L=${LG}&MFL_USER_ID=${encodeURIComponent(LIT)}`);
+  const request = new Request(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ L: LG, franchise_id: "0003" }) });
+  const r = await checkWrite({ request, url, env: { LEAGUE_ID: LG }, activeSeason: season, fetchImpl });
+  t.equal(seen[0], LIT); t.equal(r.allow, true, JSON.stringify(r.body));
 });
 
 test("write gate: the fix grants nothing new: another team, an unknown value, and no value are still refused", async () => {
