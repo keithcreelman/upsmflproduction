@@ -163,11 +163,15 @@
   // still waiting for the worker's answer about him (asked, or about to be): the Actions box says so instead of today's "no price" line
   function checking(S, p) { if (!on(S) || !p || !mine(S, p)) return false; var pr = S.ox.probe[p.id]; return !pr || pr.state === "loading"; }
 
+  var CACHE_MS = 2 * 60 * 1000;   // how old the Actions box's answer may be to open Extend at once (the worker is still asked again)
   var PROBE_WAIT_MS = 12000;   // the most "Getting his extension price…" may show before today's Extend comes back
   // ---- the flow (app.js passes { S, cfg, submit, render, reload }) ----
   function controller(E) {
     var S = E.S;
     function p0(pid) { return S.model && S.model.byId[pid]; }
+    function sends(pid) { return (S.ox.sent && S.ox.sent[pid]) || 0; }   // how many sends this player has had this visit
+    // the sheet is the one on screen (Back and other closes clear S.sheet and may leave S.ox.sheet behind: Codex #1592 round 4)
+    function live(X) { return S.ox.sheet === X && S.sheet === "oxext"; }
     function current(pid) { var X = S.ox.sheet; return X && X.pid === pid ? X : null; }
     function probe(pid) {
       var p = p0(pid); if (!on(S) || !p || !mine(S, p) || S.ox.probe[pid]) return Promise.resolve(null);
@@ -175,7 +179,7 @@
       S.ox.probe[pid] = mark;
       // An answer that never comes must not leave "Getting his extension price…" up for good (Codex focused review of a7ce1a63): after
       // PROBE_WAIT_MS, or on any failure, he gets today's Extend (enabled: false). A late answer after that changes nothing on screen.
-      function settle(res) { if (S.ox.probe[pid] !== mark) return res; S.ox.probe[pid] = { state: "ok", res: res }; E.render(true); return res; }
+      function settle(res) { if (S.ox.probe[pid] !== mark) return res; S.ox.probe[pid] = { state: "ok", res: res, at: Date.now() }; E.render(true); return res; }
       var wait = typeof E.setTimeout === "function" ? E.setTimeout : setTimeout;
       wait(function () { settle({ enabled: false, timedOut: true }); }, PROBE_WAIT_MS);
       return E.submit.extensionOptions(E.cfg, p.franchiseId, pid).then(settle, function () { return settle({ enabled: false }); });
@@ -193,14 +197,43 @@
     function open(pid, fallback) {
       var p = p0(pid); if (!on(S) || !p || !mine(S, p)) { if (fallback) fallback(); return Promise.resolve(); }
       if (S.ox.sending[pid] && current(pid)) { S.sheet = "oxext"; E.render(); return Promise.resolve(); }   // a send is out: show it, start nothing
-      var X = { pid: pid, step: "loading", opt: null, y2: null, y2txt: null, busy: false, note: "" };
-      S.ox.sheet = X; S.sheet = "oxext"; E.render();
+      var X = { pid: pid, step: "loading", opt: null, y2: null, y2txt: null, busy: false, note: "", gen: 1 };
+      // Keith 2026-12-03 ("When I click on extend, it doesn't pop up immediately"): the worker's answer the Actions box already has (under
+      // CACHE_MS old) opens the choices at once; the worker is asked again in the background and its fresh answer wins (refreshed)
+      var pr = S.ox.probe[pid], held = pr && pr.state === "ok" && pr.res && pr.res.enabled === true && pr.at && Date.now() - pr.at < CACHE_MS ? pr.res : null;
+      var ep = sends(pid);   // Codex #1592 MAT-2: an answer asked for before a later send is never stored (any sheet, held or not)
+      S.ox.sheet = X; S.sheet = "oxext";
+      if (held) startStep(X, held);
+      E.render();
+      // Codex #1592 round 5: an answer that never comes must not leave "Getting his extension price…" up for good (as probe() already does)
+      var later = typeof E.setTimeout === "function" ? E.setTimeout : typeof setTimeout === "function" ? setTimeout : null;
+      if (!held && later) later(function () {
+        if (!live(X) || X.step !== "loading") return;
+        S.ox.sheet = null; S.sheet = null; if (fallback) fallback(); else E.render();
+      }, PROBE_WAIT_MS);
       return E.submit.extensionOptions(E.cfg, p.franchiseId, pid).then(function (res) {
-        S.ox.probe[pid] = { state: "ok", res: res };
-        if (S.ox.sheet !== X) return;
+        // Codex #1592 MAT-1: on the held path the owner can act before this answers; an answer for a closed sheet, or one overtaken by a send
+        // or a reload (gen moved on), is thrown away and never written back (it could bring back Extend after a send landed)
+        if (sends(pid) !== ep || !live(X)) return;   // Codex #1592 MAT-3/round 4: only the sheet on screen stores its answer
+        if (held && ( X.gen !== 1 || X.busy || X.step === "sending" || X.step === "result")) return;
+        S.ox.probe[pid] = { state: "ok", res: res, at: Date.now() };
+        if (held) return refreshed(X, res, fallback);
         if (!res || res.enabled !== true) { S.ox.sheet = null; S.sheet = null; if (fallback) fallback(); else E.render(); return; }
         startStep(X, res); E.render();
       });
+    }
+    // the worker's fresh answer after the sheet opened on the one it already had: never mid-send; a run already under way, or Extend no longer
+    // offered, takes over as on a first open; new terms replace the old, and a confirm whose terms changed goes back to the choices
+    function refreshed(X, res, fallback) {
+      if (X.busy || X.step === "sending" || X.step === "result") return;
+      if (!res || res.enabled !== true) { S.ox.sheet = null; S.sheet = null; if (fallback) fallback(); else E.render(); return; }
+      var st = s(res.run && res.run.status);
+      if (st === "applied" || st === "unconfirmed" || st === "sending" || st === "claimed") { startStep(X, res); E.render(); return; }
+      var before = JSON.stringify(chosen(X));
+      X.res = res;
+      if (X.opt && !optionOf(res, X.opt)) X.opt = null;
+      if (X.step === "confirm" && JSON.stringify(chosen(X)) !== before) { X.step = "choose"; X.note = "His price was just updated. Check it again."; }
+      E.render();
     }
     function choose(key) {
       var X = S.ox.sheet; if (!X || X.busy || X.step !== "choose" && X.step !== "confirm") return;
@@ -218,7 +251,7 @@
       var X = S.ox.sheet, p = X && p0(X.pid);
       if (!X || X.busy || X.step !== "confirm" || !p || !mine(S, p) || S.ox.sending[X.pid]) return Promise.resolve(null);
       var c = chosen(X); if (!c) return Promise.resolve(null);
-      X.busy = true; X.step = "sending"; S.ox.sending[X.pid] = true; E.render(true);
+      X.busy = true; X.step = "sending"; X.gen = (X.gen || 0) + 1; S.ox.sent = S.ox.sent || {}; S.ox.sent[X.pid] = sends(X.pid) + 1; S.ox.sending[X.pid] = true; E.render(true);   // gen: a pending refresh no longer applies
       return E.submit.extensionSend(E.cfg, p.franchiseId, X.pid, { option: c.option, y2: c.y2, expected: c.expected }).then(function (r) {
         S.ox.sending[X.pid] = false; X.busy = false;
         return answered(X, p, r);
@@ -242,9 +275,9 @@
     }
     // terms_changed: the worker's current options again; the owner chooses from them (nothing is re-sent)
     function reload(X, note) {
-      var p = p0(X.pid); X.step = "loading"; X.note = note || ""; E.render();
+      var p = p0(X.pid), g = X.gen = (X.gen || 0) + 1; X.step = "loading"; X.note = note || ""; E.render();
       return E.submit.extensionOptions(E.cfg, p.franchiseId, X.pid).then(function (res) {
-        if (S.ox.sheet !== X) return;
+        if (!live(X) || X.gen !== g) return;
         if (!res || res.enabled !== true) { finish(X, { kind: "refused", text: "Couldn’t load the new terms. Nothing was changed." }); E.render(); return; }
         S.ox.probe[X.pid] = { state: "ok", res: res };
         startStep(X, res); X.note = note || ""; E.render();

@@ -1178,3 +1178,9 @@ mark{background:color-mix(in srgb,var(--ac) 22%,transparent);color:inherit;borde
 .plsch small.plrk{display:block;font-size:12px}
 .plinj{display:block;width:100%;min-height:44px;margin-top:6px;padding:8px 10px;border:1px solid var(--wn);border-radius:10px;background:var(--sf);color:var(--wn);font-size:13px;font-weight:600;text-align:left}
 .ptabs.p5{grid-template-columns:1fr 1.35fr 1fr .8fr .75fr}
+
+/* Keith 2026-12-03: Eliminated is not a clinch; a red outline, never the clinched green */
+.lgtag.el{color:var(--cr);border-color:var(--cr);background:transparent}
+
+/* Keith 2026-12-03: the live Beta has no environment bar, only the notch's room (0 in a browser tab) */
+.envbar.bare{min-height:env(safe-area-inset-top,0px);padding:env(safe-area-inset-top,0px) 0 0;border-bottom:0;background:transparent}

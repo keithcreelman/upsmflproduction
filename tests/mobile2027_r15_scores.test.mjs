@@ -100,7 +100,7 @@ function boot(opts = {}) {
       return answer(W.extHttp || 200, W.extAnswer || { status: "import_ok_log_dispatched", submission_id: "m1", details: {} });
     }
     // #1577: the worker's own Extend (the options read and the send); without opts/W.oxOptions the route is absent (an older worker: 404)
-    if (p === "/api/contracts/extension-options") { W.oxReads = (W.oxReads || 0) + 1; const ox = W.oxOptions || opts.oxOptions; return ox ? answer(200, ox) : answer(404, { ok: false, error: "not_found" }); }
+    if (p === "/api/contracts/extension-options") { W.oxReads = (W.oxReads || 0) + 1; const ox = W.oxOptions || opts.oxOptions; if (W.oxGate) { const g = W.oxGate; W.oxGate = null; await g; } return ox ? answer(200, ox) : answer(404, { ok: false, error: "not_found" }); }
     if (p === "/api/contracts/extension" && m === "POST") return answer(200, W.oxSend || { ok: true, enabled: true, status: "applied", player_id: b.player_id });
     if (p === "/commish-contract-update") {
       // W.applyExt: MFL takes the contract that was sent (what a real import does), so the read-back sees it
@@ -108,7 +108,7 @@ function boot(opts = {}) {
       return answer(W.extHttp || 200, W.extAnswer || { status: "import_ok_log_dispatched", submission_id: "s1", details: {} });
     }
     // Contracts R17a: the contract calendar and MFL's transactions (opts.cx)
-    if (p === "/api/league-events") { W.cxReads.push("cal:" + u.searchParams.get("season") + "|" + u.searchParams.get("from") + "|" + u.searchParams.get("kickoffs")); return W.calFail ? answer(503, { ok: false }) : answer(200, W.cal || { ok: true, events: [] }); }
+    if (p === "/api/league-events") { W.cxReads.push("cal:" + u.searchParams.get("season") + "|" + u.searchParams.get("from") + "|" + u.searchParams.get("kickoffs")); if (W.calGate) await W.calGate; return W.calFail ? answer(503, { ok: false }) : answer(200, W.cal || { ok: true, events: [] }); }
     if (p === "/api/mfl-export" && T === "futureDraftPicks") { W.fdpReads = (W.fdpReads || 0) + 1; return W.fdpFail ? answer(503, { ok: false }) : answer(200, { futureDraftPicks: { franchise: [
       { id: "0010", futureDraftPick: [{ year: "2027", round: "1", originalPickFor: "0010" }, { year: "2027", round: "2", originalPickFor: "0010" }, { year: "2027", round: "1", originalPickFor: "0003" }, { year: "2028", round: "1", originalPickFor: "0010" }] },
       { id: "0003", futureDraftPick: [{ year: "2027", round: "3", originalPickFor: "0003" }, { year: "2027", round: "3", originalPickFor: "0010" }] }] } }); }
@@ -144,7 +144,7 @@ function boot(opts = {}) {
     return r;
   };
   ctx.matchMedia = () => ({ matches: false, addEventListener() {} });
-  ctx.addEventListener = () => {};
+  const winL = {}; ctx.addEventListener = (type, fn) => { (winL[type] = winL[type] || []).push(fn); };   // window listeners (popstate), fired by pop()
   vm.runInContext(INJURY_PURE, ctx);
   for (const f of ["config.js", "lib/format.js", "lib/contract.js", "lib/reviewed_names.js", "lib/adjust.js", "lib/model.js", "lib/roster.js", "lib/planner.js", "lib/coverage.js", "lib/data.js", "lib/recorded.js", "lib/photo.js", "lib/sample.js", "lib/clubhist.js", "lib/ranks.js", "lib/complete.js", "lib/boxlog.js", "lib/statranks.js", "lib/tabviews.js", "lib/breakdown.js", "lib/standings.js", "lib/standview.js", "lib/plcard.js", "lib/views.js", "lib/submit.js", "lib/tradeimpact.js", "lib/trades.js", "lib/market.js", "shared/live_scoring.pure.js", "lib/scores.js", "shared/standings_race.js", "shared/standings_clinch.js", "shared/odds_display.js", "lib/standings_sample.js", "lib/research.js", "lib/finder.js", "lib/calendar.js", "shared/rules_topics.pure.js", "lib/rules.js", "app.js"]) {
     if (f === "app.js" && opts.cx) {
@@ -163,7 +163,8 @@ function boot(opts = {}) {
   const click = async (attrs) => { const e = el(attrs); (listeners.click || []).forEach((fn) => fn({ target: { closest: () => e } })); await tick(); };
   const change = async (attrs, value) => { (listeners.change || []).forEach((fn) => fn({ target: el(attrs, value) })); await tick(); };
   const type = async (id, value) => { (listeners.input || []).forEach((fn) => fn({ target: { id, value } })); await new Promise((r) => setTimeout(r, 260)); await tick(4); };
-  return { W, calls, click, change, type, html: () => appEl.innerHTML, ctx };
+  const pop = async (hash) => { location.hash = hash; (winL.popstate || []).forEach((fn) => fn({})); await tick(); };   // Back/Forward to an address
+  return { W, calls, click, change, type, pop, html: () => appEl.innerHTML, ctx };
 }
 
 // MFL liveScoring for the fixture's week: Blake Bombers (0010, the signed-in team) plays Gride (0003) and CBP (0002).
@@ -187,7 +188,8 @@ test("Home: a Live scoring card for the signed-in team, every opponent, the scor
   const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "home" }); await tick(60);
   const tx = text(a.html());
   t.match(tx, new RegExp("Live scoring Week " + FX.current_lineup_week.week + " Blake Bombers Proj 43\\.8 · this week 1-1 28\\.5"), "the shared core: 28.5 now, 43.8 projected (Shaheed 16 × 20/60 left + Judkins 10)");
-  t.match(tx, /vs Gride 28\.5–18\.0 Winning/); t.match(tx, /vs CBP 28\.5–30\.0 Losing/);
+  // Keith 2026-12-03 ("we should also see the projected as well"): each game row has both projections under the score
+  t.match(tx, /vs Gride 28\.5–18\.0 Proj 43\.8–22\.5 Winning/); t.match(tx, /vs CBP 28\.5–30\.0 Proj 43\.8–30\.0 Losing/);
   t.match(a.html(), /data-act="scopen"[^>]*>Open scores</);
   t.deepEqual(a.W.liveReads, [String(FX.current_lineup_week.week) + "|1"], "one read, this week, with details");
   t.equal(a.W.posts.length, 0);
@@ -195,7 +197,7 @@ test("Home: a Live scoring card for the signed-in team, every opponent, the scor
 
 test("Open scores: League › Scores (Standings beside it); the team's games, All matchups, the matchup header with the win bar, slot-by-slot rows (batch A)", async () => {
   const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "home" }); await tick(40); await a.click({ "data-act": "scopen" }); await tick(40);
-  const h = a.html(), tx = text(h);
+  let h = a.html(), tx = text(h);
   t.match(h, /data-act="lgtab" data-v="scores" aria-selected="true">Scores<\/button><button role="tab" data-act="lgtab" data-v="standings" aria-selected="false">Standings<\/button><\/div>/, "League = Scores | Standings (Keith 2026-11-28: Trades moved to Team)");
   t.match(h, /data-act="nav" data-v="league" aria-current="page"/, "the League tab is lit");
   // the team's own games as a fixed row (no sideways strip, Keith 11-28), the first one open; All matchups for the rest
@@ -206,6 +208,11 @@ test("Open scores: League › Scores (Standings beside it); the team's games, Al
   // the header: both teams, record, players and minutes left, score, projection, the win bar
   t.match(tx, /Blake Bombers 7-4 · 2 left · 80 min 28\.5 Proj 43\.8 Live Gride 4-7 · 1 left · 30 min 18\.0 Proj 22\.5 (\d+)% (\d+)%/, "records from MFL's standings; 2 starters left with 20 + 60 min");
   const m = tx.match(/Proj 22\.5 (\d+)% (\d+)%/); t.equal(Number(m[1]) + Number(m[2]), 100); t.match(h, /<span class="scbar" role="img" aria-label="Win chance: Blake Bombers \d+%, Gride \d+%"><span class="a w\d+"><\/span><\/span>/);
+  // Keith 2026-12-03: the players are closed when Scores opens (the score first, All-Play right under it); Details opens them
+  t.match(tx, /\d+% \d+% Details players and points ▸ All-Play/, "closed: the score, then All-Play"); t.doesNotMatch(tx, /B\. Purdy QB/);
+  t.match(h, /data-act="scmx" aria-expanded="false"/);
+  await a.click({ "data-act": "scmx" }); h = a.html(); tx = text(h);
+  t.match(h, /data-act="scmx" aria-expanded="true"/); t.match(tx, /Details players and points ▾ B\. Purdy QB/, "one tap opens them under the header");
   // slot by slot: the slot in the middle, points over projection, the NFL result
   t.match(tx, /B\. Purdy QB · SF Final \(W\) 27-20 20\.5 18\.0 QB 15\.0 – B\. Young QB · CAR Final/, "QB vs QB; a final game's result and his original projection");
   t.match(tx, /R\. Shaheed WR · SEA Live 20-27 · 20 min left 8\.0 13\.3 WR 3\.0 7\.5 D\. Moore WR · BUF Live 14-10 · 30 min left/, "live: the NFL score, minutes left, the live projection");
@@ -538,7 +545,8 @@ test("News: a story about two players counts for both (Keith 11-29: ESPN tagged 
 
 test("Beta target (Keith 11-29, read/write on the real league): the production worker's missing routes are never asked for; their screens stay off; writes carry no Idempotency-Key header", async () => {
   const a = await boot2({ beta: true }); await tick(40);
-  t.match(text(a.html()), /BETA · real league · moves are real/, "the bar says this is the real league");
+  // Keith 2026-12-03 ("Get rid of the real league nonsense up top"): no bar on the live Beta, only the notch's room
+  t.doesNotMatch(text(a.html()), /real league|moves are real/i, "no real-league bar"); t.match(a.html(), /<div class="envbar bare" aria-hidden="true"><\/div>/);
   await a.click({ "data-act": "nav", "data-v": "league" }); await tick(60);
   t.match(a.html(), /<div class="scbtns"><button class="btn" data-act="scnfl">NFL scores<\/button><\/div>/, "no Scoring settings (its route isn't on production yet)");
   await a.click({ "data-act": "scnfl" }); await tick(40);
@@ -554,7 +562,7 @@ test("Beta target (Keith 11-29, read/write on the real league): the production w
 });
 
 test("Bench folds away, All-Play by live and by projection, and the team picker", async () => {
-  const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "league" }); await tick(60);
+  const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "league" }); await tick(60); await a.click({ "data-act": "scmx" });
   t.doesNotMatch(text(a.html()), /W\. Anderson DL · HOU/, "the bench is folded by default");
   await a.click({ "data-act": "scbench" }); t.match(text(a.html()), /W\. Anderson DL · HOU/, "one tap opens it");
   await a.click({ "data-act": "scbench" }); t.doesNotMatch(text(a.html()), /W\. Anderson DL · HOU/, "and folds it again");
@@ -574,7 +582,7 @@ test("Refresh: every 30 s while a game is live and the screen is up; none on Tea
   const n = a.W.timers.length; await a.click({ "data-act": "nav", "data-v": "team" }); await tick(20); t.equal(a.W.timers.length, n, "Team is not a scores screen: no timer");
   const b = await boot2({ live: LIVE({ meFinal: true }) }); await b.click({ "data-act": "nav", "data-v": "home" }); await tick(40);
   t.equal(b.W.timers.filter((x) => x === 30000).length, 0, "every game final: no refresh");
-  t.match(text(b.html()), /vs Gride 40\.5–20\.0 Won/, "final words");
+  t.match(text(b.html()), /vs Gride 40\.5–20\.0 Proj [0-9.]+–[0-9.]+ Won/, "final words");
 });
 
 test("Trades live in Team (Keith 2026-11-28), not League; Scores errors say so with Try again", async () => {
@@ -592,7 +600,7 @@ test("Trades live in Team (Keith 2026-11-28), not League; Scores errors say so w
 });
 
 test("Tap a score: MFL's stat lines behind it, grouped as the current app shows them, the total and the projection verdict", async () => {
-  const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "league" }); await tick(40);
+  const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "league" }); await tick(40); await a.click({ "data-act": "scmx" });
   t.match(a.html(), /data-act="scbd" data-pid="15698" aria-label="Brock Purdy: 20\.5 points\. Show the stats">20\.5</, "the points are a button");
   await a.click({ "data-act": "scbd", "data-pid": "15698" }); await tick(30);
   t.deepEqual(a.W.detail, ["15698|" + FX.current_lineup_week.week + "|25625"], "one read: this player, this week, the test league");
@@ -601,7 +609,7 @@ test("Tap a score: MFL's stat lines behind it, grouped as the current app shows 
   t.doesNotMatch(tx, /Rushing Yards/, "zero-point lines dropped");
   await a.click({ "data-act": "scbdclose" }); await a.click({ "data-act": "scbd", "data-pid": "15698" }); await tick(20); t.equal(a.W.detail.length, 1, "a finished game's lines are read once");
   await a.click({ "data-act": "scprof", "data-pid": "15698" }); await tick(20); t.match(a.html(), /aria-label="Player profile: Brock Purdy"/, "Player profile opens the shared profile");
-  const b = await boot2({ detailFail: true }); await b.click({ "data-act": "nav", "data-v": "league" }); await tick(30); await b.click({ "data-act": "scbd", "data-pid": "16080" }); await tick(30);
+  const b = await boot2({ detailFail: true }); await b.click({ "data-act": "nav", "data-v": "league" }); await tick(30); await b.click({ "data-act": "scmx" }); await b.click({ "data-act": "scbd", "data-pid": "16080" }); await tick(30);
   t.match(text(b.html()), /Couldn’t load the stats\. MFL didn’t return his stats\./); t.match(b.html(), /data-act="scbdretry"/); t.equal(b.W.posts.length + a.W.posts.length, 0);
 });
 
@@ -660,9 +668,41 @@ test("Contracts: each player's row carries the actions open for him now (no sepa
   t.equal(a.W.posts.length, 0, "view only: nothing is ever sent");
 });
 
-test("Contracts: an unreadable calendar shows Try again and no chips; a player's Contract tab names the open action or why none is", async () => {
+// Keith 2026-12-03 ("Play[er] profile still jumps when I look at it"): the injury line and the Actions box above the tabs arrived one read at a
+// time, each pushing the tabs and the contract down. Below his photo the profile now waits for those reads (at most 1.5 s), then draws once.
+test("Profile: under the photo it waits for the Actions box's reads, then draws once; after 1.5 s it draws anyway; nothing sent", async () => {
+  let release; const a = boot({ cx: true, cal: CX_CAL, tx: CX_TX }); a.W.calGate = new Promise((r) => { release = r; }); await tick(80);
+  await a.click({ "data-act": "nav", "data-v": "team" }); await a.click({ "data-act": "card", "data-pid": "16896" }); await tick(20);
+  let h = a.html();
+  t.match(h, /aria-label="Player profile: Spencer Shrader"/, "the sheet opens at once"); t.match(h, /class="hero/, "with his photo and name");
+  t.match(h, /class="card rows phold" aria-busy="true"/); t.match(text(h), /Loading his profile…/);
+  t.doesNotMatch(h, /class="ptabs|class="pact"|Checking contract actions/, "no tabs or Actions box yet: nothing to push down later");
+  release(); await tick(40); h = a.html();
+  t.doesNotMatch(h, /phold/); t.match(h, /<div class="pact"><div class="lbl">Actions<\/div><button class="btn pri cxpb" data-act="cxmym"/, "then the Actions box, complete");
+  t.match(h, /class="ptabs/, "and the tabs under it");
+  // a read that never answers holds it at most 1.5 s; then the box says it is still checking, as before
+  const b = boot({ cx: true, cal: CX_CAL, tx: CX_TX }); b.W.calGate = new Promise(() => {}); await tick(80);
+  await b.click({ "data-act": "nav", "data-v": "team" }); await b.click({ "data-act": "card", "data-pid": "16896" }); await tick(20);
+  t.match(b.html(), /phold/);
+  await new Promise((r) => setTimeout(r, 1650)); await tick(10);
+  t.doesNotMatch(b.html(), /phold/); t.match(text(b.html()), /Actions .*Checking contract actions…/); t.match(b.html(), /class="ptabs/);
+  t.equal(a.W.posts.length + b.W.posts.length, 0);
+});
+
+test("Profile by Back/Forward (Codex #1592 MAT-1): the same reads as a tap start, and the profile draws complete", async () => {
   const a = await boot2({ cx: true, cal: CX_CAL, tx: CX_TX });
-  a.W.calFail = true;
+  await a.click({ "data-act": "nav", "data-v": "team" });
+  await a.pop("#p=16896"); await tick(40);
+  t.match(a.html(), /aria-label="Player profile: Spencer Shrader"/);
+  t.doesNotMatch(a.html(), /phold/, "not left on the placeholder");
+  t.match(a.html(), /<div class="pact"><div class="lbl">Actions<\/div>/, "the Actions box is there");
+  const pop = read("app.js").split('window.addEventListener("popstate"')[1].split("});")[0];
+  t.match(pop, /ensureCx\(false\); ensurePlayerCard\(h\.p, S\.profile\.tab\);/, "the address path asks for the Actions box's and the injury line's reads on every tab, as openProfile does");
+  t.equal(a.W.posts.length, 0);
+});
+
+test("Contracts: an unreadable calendar shows Try again and no chips; a player's Contract tab names the open action or why none is", async () => {
+  const a = boot({ cx: true, cal: CX_CAL, tx: CX_TX }); a.W.calFail = true; await tick(80);   // Home (the opening screen since 12-03) reads the calendar too
   await a.click({ "data-act": "nav", "data-v": "team" }); await a.click({ "data-act": "sub", "data-v": "contracts" }); await tick(40);
   t.match(text(a.html()), /Couldn’t check contract actions\. Try again/); t.doesNotMatch(text(a.html()), /Couldn’t read the contract calendar/);
   t.doesNotMatch(a.html(), /class="cxa/);
@@ -850,6 +890,82 @@ test("#1577 the worker answers enabled:true: Extend opens the worker's options a
   t.deepEqual(a.W.posts[0].body, { franchise_id: "0010", player_id: "13299", option: "ext1", expected_contract_info: KITTLE_OX.options[0].terms.contract_info });
   t.match(a.W.posts[0].key, /^m27-/, "the Test target sends its Idempotency-Key");
   t.match(text(a.html()), /Extended MFL shows his new contract\./);
+});
+// Keith 2026-12-03 ("When I click on extend, it doesn't pop up immediately"): the answer the Actions box already has opens the choices at once;
+// the worker is still asked again, and its fresh answer wins
+test("#1577 Extend opens at once on the Actions box's answer; the worker is asked again and a run already under way takes over", async () => {
+  const a = await extOpen({ cfg: { ownerExtension: true }, oxOptions: KITTLE_OX }); await tick(20);
+  const n = a.W.oxReads; let release; a.W.oxGate = new Promise((r) => { release = r; });
+  a.W.oxOptions = { ...KITTLE_OX, run: { status: "applied" } };   // what the worker will say when asked again
+  await a.click({ "data-act": "oxext", "data-v": "13299" });
+  t.match(text(a.html()), /Extend George Kittle Close Now: Vet-FAA · 1 year left · \$29,000 this season Choose 1 more year/, "the choices show at once");
+  t.doesNotMatch(text(a.html()), /Getting his extension price/);
+  t.equal(a.W.oxReads, n + 1, "and the worker is asked again");
+  release(); await tick(30);
+  t.match(text(a.html()), /His extension this season is in MFL\./, "its fresh answer (already extended) replaces the choices");
+  t.equal(a.W.posts.length, 0);
+  // a confirm whose terms changed in the fresh answer goes back to the choices, with a note; nothing is sent
+  const b = await extOpen({ cfg: { ownerExtension: true }, oxOptions: KITTLE_OX }); await tick(20);
+  let go; b.W.oxGate = new Promise((r) => { go = r; });
+  const o = JSON.parse(JSON.stringify(KITTLE_OX)); Object.assign(o.options[0].terms, { salary_year2: 41000, salary_by_year: { 1: 29000, 2: 41000 }, tcv: 70000, aav_future: 41000 }); o.options[0].terms.contract_info = "CL 2|TCV 70K|AAV 29K, 41K|Y1-29K, Y2-41K|Ext: Bomb|GTD: 51K";
+  b.W.oxOptions = o;
+  await b.click({ "data-act": "oxext", "data-v": "13299" }); await b.click({ "data-act": "oxopt", "data-v": "ext1" }); await b.click({ "data-act": "oxnext" });
+  t.match(text(b.html()), /Confirm Contract type Vet-Ext1/);
+  go(); await tick(30);
+  t.match(text(b.html()), /His price was just updated\. Check it again\./); t.doesNotMatch(b.html(), /data-act="oxgo"/);
+  t.equal(b.W.posts.length, 0);
+  // Codex #1592 MAT-1: the owner sends before the refresh answers; the late answer is thrown away (the result stays, one send)
+  const c = await extOpen({ cfg: { ownerExtension: true }, oxOptions: KITTLE_OX }); await tick(20);
+  let late; c.W.oxGate = new Promise((r) => { late = r; });
+  await c.click({ "data-act": "oxext", "data-v": "13299" }); await c.click({ "data-act": "oxopt", "data-v": "ext1" }); await c.click({ "data-act": "oxnext" }); await c.click({ "data-act": "oxgo" }); await tick(40);
+  t.match(text(c.html()), /Extended MFL shows his new contract\./);
+  late(); await tick(30);
+  t.match(text(c.html()), /Extended MFL shows his new contract\./, "the late answer changes nothing"); t.doesNotMatch(c.html(), /data-act="oxopt"/);
+  t.equal(c.W.posts.length, 1, "one send");
+  // ... and a refresh overtaken by a terms-changed reload never replaces the reloaded terms with its older ones
+  const d = await extOpen({ cfg: { ownerExtension: true }, oxOptions: KITTLE_OX }); await tick(20);
+  let old; d.W.oxGate = new Promise((r) => { old = r; });
+  await d.click({ "data-act": "oxext", "data-v": "13299" });   // its refresh will answer with the OLD terms
+  d.W.oxOptions = o; d.W.oxSend = { ok: true, enabled: true, status: "refused", reason: "terms_changed" };
+  await d.click({ "data-act": "oxopt", "data-v": "ext1" }); await d.click({ "data-act": "oxnext" }); await d.click({ "data-act": "oxgo" }); await tick(40);
+  t.match(text(d.html()), /The price changed\. Nothing was changed; review the new terms\./); t.match(text(d.html()), /\$41,000/, "the reloaded (new) terms");
+  old(); await tick(30);
+  t.match(text(d.html()), /\$41,000/, "still the new terms after the old refresh answers"); t.doesNotMatch(text(d.html()), /2027 \$39,000/);
+  // Codex #1592 MAT-2: an options answer from an earlier, closed sheet (no answer in hand, so not the held path) that lands after a send is not stored
+  const e = await cxBoot({ rw: rwWithKittle(), cfg: { ownerExtension: true }, oxOptions: KITTLE_OX });
+  let p1; e.W.oxGate = new Promise((r) => { p1 = r; });
+  await e.click({ "data-act": "card", "data-pid": "13299", "data-tab": "contract" }); await tick(30);   // the Actions box's read is held: nothing in hand
+  t.match(e.html(), /phold/, "his profile waits for it (the hold under the photo)");
+  let r1; e.W.oxGate = new Promise((r) => { r1 = r; });
+  await e.click({ "data-act": "cxext", "data-v": "13299" }); t.match(text(e.html()), /Extend George Kittle .*Getting his extension price…/, "first sheet: waiting");
+  await e.click({ "data-act": "oxno" });   // closed before it answered
+  await e.click({ "data-act": "cxext", "data-v": "13299" }); await tick(30);
+  await e.click({ "data-act": "oxopt", "data-v": "ext1" }); await e.click({ "data-act": "oxnext" }); await e.click({ "data-act": "oxgo" }); await tick(40);
+  t.match(text(e.html()), /Extended MFL shows his new contract\./); t.equal(e.W.posts.length, 1);
+  const before = e.W.oxReads; r1(); p1(); await tick(30);
+  await e.click({ "data-act": "oxno" }); await tick(40);
+  t.ok(e.W.oxReads > before, "after the send nothing old was kept: the worker is asked afresh");
+  t.equal(e.W.posts.length, 1, "one send");
+  // Codex #1592 MAT-3: a closed sheet's answer that lands after the open sheet's newer one is not stored (the next open shows the newer terms)
+  const f = await cxBoot({ rw: rwWithKittle(), cfg: { ownerExtension: true }, oxOptions: KITTLE_OX });
+  let q1; f.W.oxGate = new Promise((r) => { q1 = r; });
+  await f.click({ "data-act": "card", "data-pid": "13299", "data-tab": "contract" }); await tick(30);   // nothing in hand
+  let a1; f.W.oxGate = new Promise((r) => { a1 = r; });
+  await f.click({ "data-act": "cxext", "data-v": "13299" }); await f.click({ "data-act": "oxno" });   // sheet A asked with the OLD terms, then closed
+  f.W.oxOptions = o; await f.click({ "data-act": "cxext", "data-v": "13299" }); await tick(30);   // sheet B answers with the NEW terms
+  t.match(text(f.html()), /2027 \$41,000/); await f.click({ "data-act": "oxno" });
+  a1(); q1(); await tick(30);   // A's old answer lands last
+  f.W.oxGate = new Promise(() => {}); await f.click({ "data-act": "cxext", "data-v": "13299" });   // C opens on what is in hand
+  t.match(text(f.html()), /2027 \$41,000/, "the newer terms, never A's"); t.doesNotMatch(text(f.html()), /2027 \$39,000/);
+  t.equal(f.W.posts.length, 0);  // Codex #1592 round 4: Back closes the sheet (S.sheet) without clearing it in the extension state; its late answer is not stored either
+  const g = await extOpen({ cfg: { ownerExtension: true }, oxOptions: o }); await tick(20);   // the Actions box holds the NEW terms
+  let lateB; g.W.oxGate = new Promise((r) => { lateB = r; }); g.W.oxOptions = KITTLE_OX;   // its refresh will answer with OLD terms
+  await g.click({ "data-act": "oxext", "data-v": "13299" }); t.match(text(g.html()), /2027 \$41,000/);
+  await g.pop(""); t.doesNotMatch(text(g.html()), /Extend George Kittle Close/, "Back closed it");
+  lateB(); await tick(30);
+  g.W.oxGate = new Promise(() => {}); await g.click({ "data-act": "oxext", "data-v": "13299" });
+  t.match(text(g.html()), /2027 \$41,000/, "reopened on what was in hand, not the closed sheet's late answer"); t.doesNotMatch(text(g.html()), /2027 \$39,000/);
+  t.equal(g.W.posts.length, 0);
 });
 test("#1577 on the Beta (Stage D): ownerExtension true with contractWrites still false — the worker's flow runs, the page's own Extend/MYM sends stay off", async () => {
   // a Beta config without ownerExtension asks the worker nothing (the pre-activation state)
@@ -1166,6 +1282,8 @@ test("Extend R17b: the build takes the phone app's Extend file minus exactly its
 // ───────────────────────── Players (R22, Keith 2026-11-30 "go": search plus stat leaders) ─────────────────────────
 test("Players: the 🔍 in every heading opens the season's leaders (UPS points from MFL), each row naming its UPS team or FA; one read each, nothing sent", async () => {
   const a = await boot2(); a.W.rosteredScores = true;
+  t.match(a.html(), /data-act="nav" data-v="home" aria-current="page"/, "the app opens on Home (Keith 2026-12-03)");
+  await a.click({ "data-act": "nav", "data-v": "team" }); await tick(20);
   t.match(a.html(), /<h1>Team<\/h1><button class="ib" data-act="find" aria-label="Find a player"><svg class="gear"[^]*?<\/svg><\/button>/, "the Team heading carries the search button (players only since D2, 11-30)");
   await a.click({ "data-act": "nav", "data-v": "league" }); await tick(20);
   t.match(a.html(), /<h1>League<\/h1><button class="ib" data-act="find"/, "and League's");
@@ -1236,7 +1354,7 @@ test("Home: a League dates card with the next date and Calendar; the sheet lists
   t.equal(a.W.posts.length, 0);
   const b = await boot2({ cal: { ok: true, events: [{ event: "ups_rookie_draft", date: ymd(-5) }] } }); await b.click({ "data-act": "nav", "data-v": "home" }); await tick(40);
   t.match(text(b.html()), /League dates Calendar No more league dates this season\./);
-  const c = await boot2(); c.W.calFail = true; await c.click({ "data-act": "nav", "data-v": "home" }); await tick(40);
+  const c = boot(); c.W.calFail = true; await tick(80); await c.click({ "data-act": "nav", "data-v": "home" }); await tick(40);   // Home is the opening screen: its first read fails
   t.match(text(c.html()), /League dates Try again Couldn’t read the league’s dates\./);
   c.W.calFail = false; c.W.cal = cal; await c.click({ "data-act": "calretry" }); await tick(40);
   t.match(text(c.html()), /League dates Calendar Next/);

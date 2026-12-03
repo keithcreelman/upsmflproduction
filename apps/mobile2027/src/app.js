@@ -66,6 +66,7 @@
   // Scores R15 (Keith 2026-11-28): Home's Live scoring card and League › Scores (Test target only; the numbers are site/shared/live_scoring.js)
   S.scoresUi = S.submitMode && U.scores && window.UPSLive ? U.scores : null;
   S.sc = S.scoresUi ? U.scores.fresh() : null;
+  if (S.sc) S.tab = "home";   // Keith 2026-12-03 ("The app should open up to the homepage not to team"): where Home exists, the app opens on it
   S.scheduleUi = S.scoresUi && U.schedule ? U.schedule : null;   // League › Schedule (Keith 2026-11-28), Test target only
   S.sk = S.scheduleUi ? U.schedule.fresh() : null;
   S.txUi = S.scoresUi && U.transactions ? U.transactions : null;   // League › Transactions (Keith 2026-11-28), Test target only
@@ -683,11 +684,15 @@
   // R9: a profile opened from the page remembers where it was opened (the selected team and the scroll offset of #scroll); closing it puts both back.
   // A player from "Search other teams" (keepTeam) opens WITHOUT switching the selected team, so the search, position filter and sort under the
   // profile stay exactly as they were (they live in S.pf, which the profile never changes).
+  // Keith 2026-12-03 (the profile jumps): views.js holds the area under his photo until its reads are in, at most 1.5 s from opening; this
+  // redraw ends the wait even when a read is still out (that line then says it is loading, as before)
+  function holdRedraw(prof) { setTimeout(function () { if (S.profile === prof) render(true); }, 1550); }
   function openProfile(pid, fromAddress, keepTeam, tab) {
     var p = U.model.playerOf(S, pid), scr = document.getElementById("scroll");
     S.lastFocusPid = pid;
     S.ret = fromAddress ? null : { teamId: S.teamId, top: scr ? scr.scrollTop : 0 };
-    S.profile = { pid: String(pid), tab: p && p.status === "fa" ? "perf" : "contract" };   // Market R14: a free agent opens on Performance (he has no contract)
+    S.profile = { pid: String(pid), tab: p && p.status === "fa" ? "perf" : "contract", at: Date.now() };   // Market R14: a free agent opens on Performance (he has no contract)
+    holdRedraw(S.profile);
     if (tab === "news" && S.rs) S.profile.tab = "news";   // from News: straight to his news (Keith 2026-11-29 "make sure news goes to the individual player profile")
     else if (tab && profileTabFor(p, tab)) S.profile.tab = profileTabFor(p, tab);   // #1572: the tab kept in the address (a reload)
     S.flags = {};
@@ -1293,6 +1298,7 @@
     else if (act === "scpick") { c.mu = v || ""; S.sheet = null; render(); }
     else if (act === "scallclose") { S.sheet = null; render(); }
     else if (act === "scbench") { c.bench = !c.bench; render(true); }
+    else if (act === "scmx") { c.mx = !c.mx; render(true); }   // the chosen game's players (Keith 2026-12-03: closed by default)
     else if (act === "scps") { c.ps = !c.ps; if (c.ps) projBase(false); render(true); }   // Projected standings (Keith 2026-11-28): the standings are read only when opened
     else if (act === "scpsretry") { projBase(true); render(true); }
     else if (act === "scap") { if (v === "live" || v === "proj") { c.ap = v; render(true); } }
@@ -1515,7 +1521,7 @@
   }
   window.addEventListener("popstate", function () {
     var h = hashState();
-    if (h.p) { if (!S.profile || S.profile.pid !== h.p) { var hp = U.model.playerOf(S, h.p); S.profile = { pid: h.p, tab: profileTabFor(hp, h.pt) || (hp && hp.status === "fa" ? "perf" : "contract") }; S.flags = {}; render(); loadPenalty(false); if (S.profile.tab === "perf") ensurePerformance(); if (S.profile.tab === "news" && S.rs) rsProfile(false); if (S.profile.tab === "sched" || S.profile.tab === "more") ensurePlayerCard(h.p, S.profile.tab); } }
+    if (h.p) { if (!S.profile || S.profile.pid !== h.p) { var hp = U.model.playerOf(S, h.p); S.profile = { pid: h.p, tab: profileTabFor(hp, h.pt) || (hp && hp.status === "fa" ? "perf" : "contract"), at: Date.now() }; holdRedraw(S.profile); S.flags = {}; render(); loadPenalty(false); if (S.profile.tab === "perf") ensurePerformance(); if (S.profile.tab === "news" && S.rs) rsProfile(false); ensureCx(false); ensurePlayerCard(h.p, S.profile.tab); } }   // Codex #1592 MAT-1: Back/Forward starts the same reads as a tap (Actions box, injury line)
     else { var open = !!(S.profile || S.sheet), wasP = !!S.profile; S.profile = null; S.sheet = null; if (open) { if (wasP) returnFromProfile(); else render(); restoreFocus(); } }
   });
 

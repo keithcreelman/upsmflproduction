@@ -22,7 +22,7 @@
   function btn(a, cls, attrs, label) { return '<button class="' + cls + '" data-act="' + a + '"' + attrs + ">" + label + "</button>"; }
 
   // the bench is folded until tapped (Keith 2026-11-28: "need to see the bench", then "don't love the fact the bench isn't collapsible by default"); bd: the player whose stat lines are open; bdc: those reads by week|player
-  function fresh() { return { live: { state: "idle" }, nfl: { state: "idle" }, stand: { state: "idle" }, fid: "", mu: "", bench: false, ap: "live", bd: null, bdc: {}, ps: false, base: null }; }
+  function fresh() { return { live: { state: "idle" }, nfl: { state: "idle" }, stand: { state: "idle" }, fid: "", mu: "", bench: false, ap: "live", bd: null, bdc: {}, ps: false, base: null, mx: false }; }
 
   // ---- the week's reads ----
   // The week on screen (Keith 2026-11-28: "Scores week picker"): the current week, or a played week chosen in the week sheet (S.sc.wk).
@@ -104,7 +104,7 @@
     var fid = viewFid(S), me = c.team(fid), oppIds = opponents(c, fid), opps = oppIds.map(c.team), rec = c.LS.h2hRecord(c.source, me, opps);
     // A8 (Keith 2026-11-30 design review): each game row opens that game in League › Scores
     var rows = opps.map(function (o, i) {
-      return '<button class="scmini scminib" data-act="schome" data-v="' + esc(fid + "|" + oppIds[i]) + '" aria-label="' + esc("Open the game vs " + o.name) + '"><span class="in">vs ' + esc(o.name) + '</span><span class="scn">' + f1(me.live) + "–" + f1(o.live) + "</span>" + pill(c.LS.outcome(c.source, me, o)) + '<span class="lgchev" aria-hidden="true"></span></button>';
+      return '<button class="scmini scminib" data-act="schome" data-v="' + esc(fid + "|" + oppIds[i]) + '" aria-label="' + esc("Open the game vs " + o.name) + '"><span class="in">vs ' + esc(o.name) + '</span><span class="scn">' + f1(me.live) + "–" + f1(o.live) + "<small class=\"mu\">Proj " + f1(me.projFinal) + "–" + f1(o.projFinal) + "</small></span>" + pill(c.LS.outcome(c.source, me, o)) + '<span class="lgchev" aria-hidden="true"></span></button>';
     }).join("");
     return '<div class="card bandc sccard">' + head + '<div class="scme"><span class="in"><b>' + esc(me.name) + '</b><small class="mu">Proj ' + f1(me.projFinal) + (opps.length && (rec.w || rec.l || rec.t) ? " · this week " + rec.str : "") + '</small></span><span class="scbig">' + f1(me.live) + "</span></div>" +
       (rows || '<div class="ex">No opponent this week.</div>') + btn("scopen", "btn pri blk", "", "Open scores") + "</div>";
@@ -279,6 +279,12 @@
       if (S.sc.bench) for (var j = 0; j < nb; j++) out += '<div class="schr bn">' + cell(S, h, A.bench[j], "l") + '<span class="scslot">BN</span>' + cell(S, h, B.bench[j], "r") + "</div>";
     }
     return '<div class="scrows">' + out + "</div>";
+  }
+  // Keith 2026-12-03 ("allow the scores to be open and collapsible in default collapsed so that way you can see the score 1st, and then open with
+  // the details"): the chosen game shows its score, records and win bar; its players (slots, bench) open below on Details. Closed when the app opens.
+  function details(S, c, h, A, B) {
+    var o = !!S.sc.mx;
+    return btn("scmx", "lsh sct scmx", ' aria-expanded="' + o + '"', "<b>Details</b><span class=\"mu sm\">players and points</span><span class=\"chev\" aria-hidden=\"true\">" + (o ? "▾" : "▸") + "</span>") + (o ? rows(S, c, h, A, B) : "");
   }
   // The points are a button: tap for the stat lines behind them
   function ptsBtn(p, cls) { return btn("scbd", "scpb" + (cls ? " " + cls : ""), ' data-pid="' + esc(p.pid) + '" aria-label="' + esc(p.name + ": " + f1(p.live) + " points. Show the stats") + '"', f1(p.live)); }
@@ -494,7 +500,7 @@
     var fid = viewFid(S), P = pairs(c, fid), sel = pick(S, P.mine.concat(P.rest));
     if (!sel) return wb + picker(S, fid) + '<div class="ex pad">No games this week.</div>' + allPlay(S, c);
     var A = c.team(sel[0]), B = c.team(sel[1]);
-    return wb + picker(S, fid) + mine(S, c, P, sel) + '<div class="scbtns">' + btn("scnfl", "btn", "", "NFL scores") + (S.nflRoutes === false ? "" : btn("scrules", "btn", "", "Scoring settings")) + "</div>" + '<div class="card scmu">' + header(S, c, A, B) + rows(S, c, h, A, B) + "</div>" + allPlay(S, c) + projCard(S, c);
+    return wb + picker(S, fid) + mine(S, c, P, sel) + '<div class="scbtns">' + btn("scnfl", "btn", "", "NFL scores") + (S.nflRoutes === false ? "" : btn("scrules", "btn", "", "Scoring settings")) + "</div>" + '<div class="card scmu">' + header(S, c, A, B) + details(S, c, h, A, B) + "</div>" + allPlay(S, c) + projCard(S, c);
   }
   // MFL nflSchedule -> { week, clubs: { CLUB: { us, them, final, secs } } }, or null when it is not that shape
   function parseNfl(j) {
