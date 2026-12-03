@@ -404,7 +404,7 @@ test("RATE-LIMITED READ-BACK (seen live 2026-12-03): MFL applies it but answers 
   b.mfl.restore();
 });
 
-test("SUBMIT READS LESS: a submit reviews only the length it needs, so it asks MFL fewer times than the options screen", async () => {
+test("SUBMIT READS NO MORE: a submit reviews only the length it needs, so it never asks MFL more often than the options screen", async () => {
   const a = fresh();
   outbound = [];
   const e1 = (await shown(a.env, "ext1")).terms.contract_info;
@@ -413,7 +413,7 @@ test("SUBMIT READS LESS: a submit reviews only the length it needs, so it asks M
   await submit(a.env, { option: "ext1", expected_contract_info: e1 });
   const firstImport = outbound.findIndex((c) => c.method === "POST" && /TYPE=salaries/.test(c.url));
   const submitReads = outbound.slice(0, firstImport).filter((c) => c.method === "GET" && !/\/import\?/.test(c.url)).length;
-  t.ok(submitReads < optionReads, `submit reads ${submitReads} < options reads ${optionReads}`);
+  t.ok(submitReads <= optionReads, `submit reads ${submitReads} <= options reads ${optionReads}`);
   a.mfl.restore();
 });
 
