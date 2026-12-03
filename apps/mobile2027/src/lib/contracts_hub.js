@@ -191,6 +191,9 @@
     return x || null;
   }
   function sentHold(S, p) { return !!sentOf(S, p); }
+  // fail closed (#1572 retry re-review): a send goes out only if its hold is in storage every tab of this site reads; without that, another
+  // tab couldn't see it and could send a second write, so nothing is sent
+  function holdShared(S, p) { try { var st = store(), raw = st && st.getItem(sentKey(p, S)); return !!(raw && JSON.parse(raw)); } catch (e) { return false; } }
   function sentLine(S, p) {
     var x = sentOf(S, p); if (!x) return "";
     var t = ""; try { var m = {}; new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }).formatToParts(new Date(x.at)).forEach(function (q) { m[q.type] = q.value; }); t = m.hour + ":" + m.minute + " " + (m.dayPeriod || "") + " ET"; } catch (e) { t = ""; }
@@ -440,5 +443,5 @@
     if (!pid || !rows.some(function (r) { return String(r.id) === String(pid); })) return { ok: false, why: "He isn’t on your roster on MFL right now." };
     return resultingLoaded(M, rows, pid);
   }
-  return { mymPayload: mymPayload, parseK: parseK, loadedOut: loadedOut, capFromRows: capFromRows, loaded: loaded, loadedCap: loadedCap, extOptions: extOptions, extSheet: extSheet, extPayload: extPayload, fresh: fresh, teamActions: teamActions, openFor: openFor, profileActions: profileActions, inputs: inputs, ladderFrom: ladderFrom, eligible: eligible, deadlineFor: deadlineFor, install: install, rowOf: rowOf, fmtDate: fmtDate, fmtWhen: fmtWhen, markSent: markSent, clearSent: clearSent, sentHold: sentHold, sentOf: sentOf, sentLine: sentLine };
+  return { mymPayload: mymPayload, parseK: parseK, loadedOut: loadedOut, capFromRows: capFromRows, loaded: loaded, loadedCap: loadedCap, extOptions: extOptions, extSheet: extSheet, extPayload: extPayload, fresh: fresh, teamActions: teamActions, openFor: openFor, profileActions: profileActions, inputs: inputs, ladderFrom: ladderFrom, eligible: eligible, deadlineFor: deadlineFor, install: install, rowOf: rowOf, fmtDate: fmtDate, fmtWhen: fmtWhen, markSent: markSent, clearSent: clearSent, sentHold: sentHold, sentOf: sentOf, holdShared: holdShared, sentLine: sentLine };
 });

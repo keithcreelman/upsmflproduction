@@ -129,7 +129,7 @@ function boot(opts = {}) {
   const ctx = vm.createContext({
     console, setTimeout: (fn, ms) => { if (ms >= 30000) { W.timers.push(ms); return 0; } return setTimeout(fn, ms); }, clearTimeout, URL, URLSearchParams, Intl, JSON, Date, Math, Promise, Array, Object, String, Number, isFinite, parseInt, parseFloat, encodeURIComponent, Uint8Array, crypto: globalThis.crypto,
     document: { getElementById: (id) => (id === "app" ? appEl : null), documentElement: { setAttribute() {} }, activeElement: null, title: "" },
-    localStorage: { getItem: (k) => (k in storage ? storage[k] : null), setItem: (k, v) => { storage[k] = String(v); }, removeItem: (k) => { delete storage[k]; } },
+    localStorage: { getItem: (k) => (k in storage ? storage[k] : null), setItem: (k, v) => { if (opts.storageFails && /cxsent/.test(k)) throw new Error("QuotaExceededError"); storage[k] = String(v); }, removeItem: (k) => { delete storage[k]; } },
     history: opts.realHistory ? { state: null, pushState(st, t, u) { this.state = st; setUrl(u); }, replaceState(st, t, u) { this.state = st; setUrl(u); }, back() {} } : { state: null, pushState() {}, replaceState() {}, back() {} }, location,
   });
   ctx.window = ctx; ctx.self = ctx;
@@ -1021,6 +1021,13 @@ test("#1572 Codex MAT-1 (tightened): an unknown outcome never releases the hold;
   await a.click({ "data-act": "cxrecheck", "data-v": "13299" }); await tick(60);
   t.doesNotMatch(a.html(), /data-act="cxresend"/, "a landed write is never offered again");
   await pick(a); t.equal(a.W.posts.length, 1, "still one write");
+});
+
+test("#1572 retry re-review: if the send hold can't be saved where every tab sees it, nothing is sent (fail closed)", async () => {
+  const a = await extOpen({ storageFails: true });
+  await a.click({ "data-act": "cxext", "data-v": "13299" }); await a.click({ "data-act": "cxopt", "data-v": "0" }); await a.click({ "data-act": "cxextgo" }); await tick(40);
+  t.equal(a.W.posts.length, 0, "no write");
+  t.match(text(a.html()), /Not extended .*Why: This browser isn’t keeping site data, so a send can’t be tracked across tabs\. Nothing was sent\. Use Front Office\./);
 });
 
 test("#1572 review: Schedule opened from Team › Contracts asks for this week's matchup read itself", async () => {

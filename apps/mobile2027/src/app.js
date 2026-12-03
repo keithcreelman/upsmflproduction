@@ -1108,7 +1108,9 @@
     var LD = X.opt === "L" ? (S.cxUi.loadedCap(S, p).ok && !typedBad ? S.cxUi.loaded(S, p, X.y2) : null) : null;
     var opt = X.opt === "L" ? (LD && !LD.err ? LD.option : null) : S.cxUi.extOptions(p)[X.opt], payload = opt ? S.cxUi.extPayload(S, cfg, p, opt) : null;
     if (!payload || S.cxUi.sentHold(S, p)) return;   // #1572: one send per player until MFL shows his contract changed
-    X.busy = true; S.cxUi.markSent(S, p, "sending", "", payload.contract_info, { kind: "extend", payload: payload }); render(true);
+    X.busy = true; S.cxUi.markSent(S, p, "sending", "", payload.contract_info, { kind: "extend", payload: payload });
+    if (!S.cxUi.holdShared(S, p)) { S.cxUi.clearSent(S, p); X.busy = false; extendDone(p, { state: "refused", reason: "This browser isn’t keeping site data, so a send can’t be tracked across tabs. Nothing was sent. Use Front Office." }); return; }
+    render(true);
     // Keith 2026-11-29: "make sure you check the loaded contract counts before allowing a loaded extension". The worker enforces the 5-loaded cap
     // only for restructures, so before a loaded extension is sent the team's contracts are read from MFL again and counted; at the cap, or when
     // the count can't be read or trusted, nothing is sent.
@@ -1157,14 +1159,18 @@
     if (!p || !x || !(S.cxResendOk && S.cxResendOk[pid]) || x.kind !== "extend" || !x.payload || !U.submit || !S.submitMode || !(S.me && S.me.signedIn && S.me.fid === p.franchiseId)) return;
     if (String(x.payload.contract_info || "") !== String(x.sent || "")) return;
     delete S.cxResendOk[pid]; S.cxRecheckNote = null;
-    S.cxUi.markSent(S, p, "sending"); render(true);
+    S.cxUi.markSent(S, p, "sending");
+    if (!S.cxUi.holdShared(S, p)) { S.cxRecheckNote = { pid: pid, text: "This browser isn’t keeping site data, so nothing was sent. Use Front Office." }; render(true); return; }   // the hold stays in this tab
+    render(true);
     U.submit.extend(cfg, p.franchiseId, x.payload).then(function (r) { extendDone(p, r); });
   }
   // Contracts R17c (Keith 2026-11-29 "Next"): one MYM, the payload from the phone app's MYM mirror, confirmed only from MFL's read-back
   function cxMym(X, p) {
     var payload = (X.opt === 2 || X.opt === 3) ? S.cxUi.mymPayload(S, cfg, p, X.opt) : null;
     if (!payload || S.cxUi.sentHold(S, p)) return;
-    X.busy = true; S.cxUi.markSent(S, p, "sending", "", payload.contract_info); render(true);
+    X.busy = true; S.cxUi.markSent(S, p, "sending", "", payload.contract_info);
+    if (!S.cxUi.holdShared(S, p)) { S.cxUi.clearSent(S, p); X.busy = false; S.cx.ext = null; S.submit = { state: "refused", okTitle: "MYM done", noTitle: "No MYM", title: "", text: "His contract is unchanged.", reason: "This browser isn’t keeping site data, so a send can’t be tracked across tabs. Nothing was sent. Use Front Office.", fid: p.franchiseId }; S.sheet = "result"; render(); return; }
+    render(true);
     U.submit.mym(cfg, p.franchiseId, payload).then(function (r) {
       S.cx.ext = null;
       if (r.state !== "refused") S.cxUi.markSent(S, p, r.state); else S.cxUi.clearSent(S, p);
