@@ -20,7 +20,7 @@ globalThis.setTimeout = (fn, ms, ...args) => realTimeout(fn, Math.min(Number(ms)
 const LG = "74598";
 // Gride (0003) holds 15000, a WR in his final year: $30K, AAV $30K. Schedule 1: Ext1 → $40K, Ext2 → $50K.
 const ORIG = { id: "15000", salary: "30000", contractYear: "1", contractStatus: "Veteran", contractInfo: "CL 2| TCV 60K| AAV 30K| Y1-30K, Y2-30K| GTD: 45K" };
-let outbound = [], mode = "", modeOnce = false, salReads429 = 0;
+let outbound = [], mode = "", modeOnce = false, salReads429 = 0, salReadsStale = 0, staleSalaries = null;
 
 function fresh(over) {
   const env = makeWorkerEnv({ LEAGUE_ID: LG, YEAR: "2026", OWNER_EXTENSION_LEAGUES: LG, ...(over || {}) });
@@ -32,7 +32,7 @@ function fresh(over) {
   mfl.st.salaries = [{ ...ORIG }, { id: "14056", salary: "5000", contractYear: "1", contractStatus: "Veteran", contractInfo: "CL 1|TCV 5K|AAV 5K" }];
   mfl.install();
   const inner = globalThis.fetch;
-  mode = ""; modeOnce = false; outbound = []; salReads429 = 0;
+  mode = ""; modeOnce = false; outbound = []; salReads429 = 0; salReadsStale = 0; staleSalaries = null;
   // MFL's answer to the salaries import, per test: "" = the stub (applies; answers {"ok":true}); "ok" = applies, answers MFL's
   // <status>OK</status>; "lose_after" = applies, the answer is lost; "lose_before" = not (yet) applied, the answer is lost;
   // "error_4xx" = an explicit MFL error, nothing applied; "error_5xx" = a server error, nothing applied; "ok_late" = OK, not applied yet.
@@ -42,6 +42,8 @@ function fresh(over) {
     const isSalImport = /\/import\?/.test(url) && /TYPE=salaries/.test(url) && method === "POST";
     // MFL rate-limiting the read-back (seen live 2026-12-03): the next N salaries exports answer 429
     if (salReads429 > 0 && /\/export\?/.test(url) && /TYPE=salaries/.test(url)) { salReads429 -= 1; return new Response(JSON.stringify({ error: "Too Many Requests" }), { status: 429 }); }
+    // MFL's export lagging behind an applied import: the next N salaries exports still show the pre-send contracts
+    if (salReadsStale > 0 && staleSalaries && /\/export\?/.test(url) && /TYPE=salaries/.test(url)) { salReadsStale -= 1; return new Response(JSON.stringify({ salaries: { leagueUnit: { player: staleSalaries } } }), { status: 200, headers: { "content-type": "application/json" } }); }
     if (isSalImport && mode) {
       const m = mode; if (modeOnce) mode = "";
       if (m === "ok") { await inner(u, i); return new Response("<status>OK</status>", { status: 200 }); }
@@ -401,6 +403,32 @@ test("RATE-LIMITED READ-BACK (seen live 2026-12-03): MFL applies it but answers 
   t.equal((await statusOf(b.env)).json.status, "applied", "a status read re-reads MFL and confirms");
   t.equal(run_(b.env)[0].history_recorded, 1);
   t.equal(salImports().length, 1);
+  b.mfl.restore();
+});
+
+test("LAGGING READ-BACK: MFL says OK and applies it, but its export shows the old contract twice; the worker reads a third time and confirms it — one send", async () => {
+  const a = fresh(); mode = "ok";
+  const e1 = (await shown(a.env, "ext1")).terms.contract_info;
+  staleSalaries = JSON.parse(JSON.stringify(a.mfl.st.salaries));
+  const inner = globalThis.fetch;
+  globalThis.fetch = async (u, i) => { const r = await inner(u, i); if (String((i && i.method) || "GET").toUpperCase() === "POST" && /TYPE=salaries/.test(String(u)) && /\/import\?/.test(String(u))) salReadsStale = 2; return r; };
+  const r = await submit(a.env, { option: "ext1", expected_contract_info: e1 });
+  globalThis.fetch = inner;
+  t.equal(r.json.status, "applied", JSON.stringify(r.json)); t.equal(salImports().length, 1); t.equal(salReadsStale, 0, "both stale reads were consumed (two retries happened)");
+  a.mfl.restore();
+});
+
+test("2-YEAR SUBMITS use the 2-year review: flat 2-year and loaded 2-year are priced and applied from it", async () => {
+  const a = fresh();
+  const e2 = (await shown(a.env, "ext2")).terms;
+  const r = await submit(a.env, { option: "ext2", expected_contract_info: e2.contract_info });
+  t.equal(r.json.status, "applied", JSON.stringify(r.json)); t.equal(live(a.mfl).contractInfo, e2.contract_info); t.equal(String(live(a.mfl).contractYear), "3");
+  a.mfl.restore();
+  const b = fresh();
+  const flat2 = (await shown(b.env, "ext2")).terms;
+  const want = OX.loadedTerms({ ...flat2, version: flat2.pricing_version, extension_years: 2 }, 40000).terms.contract_info;
+  const s = await submit(b.env, { option: "ext2-loaded", y2: 40000, expected_contract_info: want });
+  t.equal(s.json.status, "applied", JSON.stringify(s.json)); t.equal(live(b.mfl).contractInfo, want);
   b.mfl.restore();
 });
 
