@@ -76,7 +76,7 @@
     if (!(rec.state === "ok" && rec.starters && rec.starters.length)) return { ok: true, draft: {}, why: "", from: "none" };
     var players = [], unknown = 0;
     rec.starters.forEach(function (sp) { var p = S.model.byId[String(sp.id)]; if (p && p.franchiseId === team.id) players.push(p); else unknown++; });
-    var ca = R.assignSlots(players);
+    var ca = R.assignSlots(players, R.kickoffFn(S, wk));
     if (unknown || (ca.extra && ca.extra.length)) return { ok: false, why: "Some of MFL’s Week " + wk + " starters fit no slot or are no longer on the roster" };
     var d = {};
     ca.slots.forEach(function (x) { if (x.player) d[x.slot.id] = String(x.player.id); });
@@ -92,7 +92,7 @@
       var st = startable(S, p, wk);
       if (st.ok) keep.push(p); else left.push({ name: p.name, why: st.why });
     });
-    var ca = R.assignSlots(keep), d = {};
+    var ca = R.assignSlots(keep, R.kickoffFn(S, wk)), d = {};
     ca.slots.forEach(function (x) { if (x.player) d[x.slot.id] = String(x.player.id); });
     (ca.extra || []).forEach(function (p) { left.push({ name: p.name, why: "No slot left" }); });
     return { draft: d, left: left };

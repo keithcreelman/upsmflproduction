@@ -574,7 +574,8 @@ test("the profile header is colored by the player's NFL team: every team and ski
   const html = V.app(state({ profile: { pid: p.id, tab: "contract" } }));
   const hero = html.match(/<div class="hero[^"]*">[\s\S]*?<div class="hbar"><\/div><\/div>/)[0];
   t.match(hero, new RegExp(`class="hero tm-${p.nfl_team}"`), "the hero carries the player's team class");
-  t.equal(hero.match(/<h3 class="hnm">([\s\S]*?)<\/h3>/)[1].replace(/<[^>]+>/g, ""), "Jaxon Smith-Njigba", "the heading still reads the full name");
+  t.equal(hero.match(/<h3 class="hnm(?: hnm-(?:m|l|xl))?">([\s\S]*?)<\/h3>/)[1].replace(/<[^>]+>/g, ""), "Jaxon Smith-Njigba", "the heading still reads the full name");
+  t.match(hero, /<h3 class="hnm hnm-xl">/, "a 12-character surname takes the smallest heading size (never a mid-word break)");
   t.match(hero, /data-chain="\[&quot;https:\/\/a\.espncdn\.com\/i\/headshots\/nfl\/players\/full\/\d+\.png&quot;,&quot;https:\/\/www48\.myfantasyleague\.com\/player_photos_2014\/\d+_thumb\.jpg&quot;\]"/, "ESPN, then MFL");
   t.match(hero, /class="avpos">WR</, "the position badge underneath the photo");
   t.equal((html.match(/class="hm ph"/g) || []).length, 1, "one helmet placeholder");
@@ -770,7 +771,7 @@ test("shared modules: taken byte for byte, pinned by SHA-256, loadable in the pa
   const B = await import(pathToFileURL(path.join(APP, "scripts/build.mjs")).href);
   const { createHash } = await import("node:crypto");
   const sha = (b) => createHash("sha256").update(b).digest("hex");
-  t.deepEqual(B.SHARED, ["contract_windows.js", "taxi_rule.js", "standings_race.js", "standings_clinch.js", "odds_display.js", "loaded_contract_classification.js"], "the two pure modules of the first intake, then Standings (#1503): the race module and #1521's clinch engine and odds display policy, then R17b: the loaded-contract classifier");
+  t.deepEqual(B.SHARED, ["contract_windows.js", "taxi_rule.js", "standings_race.js", "standings_clinch.js", "odds_display.js", "loaded_contract_classification.js", "lineup_flex.js"], "the two pure modules of the first intake, then Standings (#1503): the race module and #1521's clinch engine and odds display policy, then R17b: the loaded-contract classifier, then the phone app's slot arranger (Flex / SuperFlex on the latest kickoffs)");
   // the committed lock is well formed (whether it matches the LIVE classic files is check_shared.mjs's job, not the suite's)
   const committed = B.readLock(); t.ok(committed && committed.files);
   t.deepEqual(Object.keys(committed.files).sort(), B.SHARED.slice().sort(), "the committed lock pins exactly the shared list");
@@ -785,6 +786,7 @@ test("shared modules: taken byte for byte, pinned by SHA-256, loadable in the pa
   B.SHARED.forEach((n) => vm.runInContext(fs.readFileSync(path.join(FIXSH, n), "utf8"), sandbox, { filename: n }));
   t.ok(sandbox.UPS_CONTRACT_WINDOWS && typeof sandbox.UPS_CONTRACT_WINDOWS === "object", "contract windows attach UPS_CONTRACT_WINDOWS");
   t.ok(sandbox.UPS_TAXI_RULE && typeof sandbox.UPS_TAXI_RULE === "object", "the taxi rule attaches UPS_TAXI_RULE");
+  t.ok(sandbox.UPS_LINEUP_FLEX && typeof sandbox.UPS_LINEUP_FLEX.arrange === "function", "the slot arranger attaches UPS_LINEUP_FLEX");
   ["UPS_STANDINGS_RACE", "UPS_STANDINGS_CLINCH", "UPS_ODDS_DISPLAY"].forEach((g) => t.ok(sandbox[g] && typeof sandbox[g] === "object", "Standings: attaches " + g));
   t.equal(calls.length, 0, "loading them makes no request");
   // the page loads them, before the app's own files

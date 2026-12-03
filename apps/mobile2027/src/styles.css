@@ -189,7 +189,10 @@ button:focus-visible,.sheet:focus-visible{outline:3px solid var(--fc);outline-of
 .hm{position:absolute;right:-6px;bottom:-8px;width:clamp(46px,15vw,58px);aspect-ratio:1;border-radius:50%;background:#fff;border:2.5px solid var(--hr);display:grid;place-items:center;padding:6px}
 .hm.ph{width:clamp(52px,16vw,60px);padding:0;border-style:dashed;border-color:#0b0f18;color:#0b0f18;flex-direction:column;font-size:12px;font-weight:800;line-height:1.1;text-align:center;align-content:center}
 .htx{flex:1;min-width:0}
-.hero .hnm{margin:0;font-size:clamp(22px,7.4vw,30px);line-height:1.08;font-weight:800;overflow-wrap:anywhere;text-wrap:balance;color:var(--ht)}
+.hero .hnm{margin:0;font-size:clamp(22px,7.4vw,30px);line-height:1.08;font-weight:800;overflow-wrap:break-word;word-break:normal;hyphens:manual;text-wrap:balance;color:var(--ht)}
+.hero .hnm.hnm-m{font-size:clamp(20px,6.4vw,27px)}
+.hero .hnm.hnm-l{font-size:clamp(18px,5.6vw,24px)}
+.hero .hnm.hnm-xl{font-size:clamp(16px,4.8vw,21px)}
 .hero .hfn{display:block;font-size:14px;font-weight:600;line-height:1.35;color:var(--hm)}
 .hsub{display:flex;flex-wrap:wrap;gap:2px 8px;font-size:14px;margin-top:4px;color:var(--hm)}
 .hsub b{color:var(--ht);font-size:15px;letter-spacing:.02em}
