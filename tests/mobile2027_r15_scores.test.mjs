@@ -851,10 +851,14 @@ test("#1577 the worker answers enabled:true: Extend opens the worker's options a
   t.match(a.W.posts[0].key, /^m27-/, "the Test target sends its Idempotency-Key");
   t.match(text(a.html()), /Extended MFL shows his new contract\./);
 });
-test("#1577 never on the Beta: the Beta build's config has no ownerExtension, so it asks the worker nothing and its Extend stays view only", async () => {
-  const a = await extOpen({ beta: true, cfg: { contractWrites: false }, oxOptions: KITTLE_OX }); await tick(20);
-  t.equal(a.W.oxReads, undefined); t.doesNotMatch(a.html(), /data-act="oxext"/);
-  t.equal(BUILD.BETA_EDITS["config.js"].some((e) => /ownerExtension/.test(e[1])), false);
+test("#1577 on the Beta (Stage D): ownerExtension true with contractWrites still false — the worker's flow runs, the page's own Extend/MYM sends stay off", async () => {
+  // a Beta config without ownerExtension asks the worker nothing (the pre-activation state)
+  const off = await extOpen({ beta: true, cfg: { contractWrites: false }, oxOptions: KITTLE_OX }); await tick(20);
+  t.equal(off.W.oxReads, undefined); t.doesNotMatch(off.html(), /data-act="oxext"/);
+  // the activated Beta: the worker's enabled:true opens its flow even though contractWrites is false
+  const on = await extOpen({ beta: true, cfg: { contractWrites: false, ownerExtension: true }, oxOptions: KITTLE_OX }); await tick(20);
+  t.match(on.html(), /data-act="oxext"/);
+  t.equal(BUILD.BETA_EDITS["config.js"].some((e) => /ownerExtension: true/.test(e[1]) && /contractWrites: false/.test(e[1])), true);
   t.equal(BUILD.TEST_EDITS["config.js"].some((e) => /ownerExtension: true/.test(e[1])), true);
 });
 
