@@ -217,7 +217,9 @@ test("every route that writes on a read request is bound to the proven season to
       for (const q of ["L=74598&YEAR=2025", "L=74598&season=2025", "L=74598&YEAR=2026x"]) {
         const { env, mfl } = fresh(); const before = dbState(env); outbound = [];
         const r = await callWorker(env, method, `${path}?${q}&reconcile_extensions=1&MFL_USER_ID=tok-A`);
-        t.equal(r.status, 403, `${method} ${path} ${q}: ${r.status} ${r.text.slice(0, 150)}`); t.equal(r.json.code, "season_not_active");
+        // R1-C: reconcile is switched off for everyone, before any other check
+        const off = /reconcile/.test(path);
+        t.equal(r.status, off ? 503 : 403, `${method} ${path} ${q}: ${r.status} ${r.text.slice(0, 150)}`); t.equal(r.json.code, off ? "temporarily_disabled" : "season_not_active");
         t.equal(mfl.writes().length, 0); t.equal(sideEffects().length, 0); t.deepEqual(added(before, dbState(env)), []);
       }
     }
@@ -390,7 +392,8 @@ test("the admin and replay routes that write contracts refuse owners, other leag
     for (const [who, q, headers] of [["owner", "&MFL_USER_ID=tok-O"], ...NOBODY]) {
       outbound = [];
       const r = await send(env, path, q, payload, headers);
-      t.ok([401, 403, 404].includes(r.status), `${path} ${who}: ${r.status} ${r.text.slice(0, 160)}`);
+      const off = /^\/(trade-outbox\/replay|api\/trades\/outbox\/replay|reconcile\/extensions|api\/trades\/reconcile\/extensions|admin\/trade\/postprocess-retry|admin\/3way\/retry)$/.test(path);   // R1-C: switched off for everyone
+      t.ok(off ? r.status === 503 && r.json.code === "temporarily_disabled" : [401, 403, 404].includes(r.status), `${path} ${who}: ${r.status} ${r.text.slice(0, 160)}`);
       t.equal(sideEffects().length, 0, `${path} ${who}`);
     }
   }
@@ -467,7 +470,7 @@ test("the staged and three-team gate refuses the same thing", async () => {
   t.deepEqual(await ask(EXT("14056", "0001", "0002")), [], "control: a moved player is allowed");
   t.deepEqual(await ask(EXT("15000", "0003", "0001")), ["extension_player_not_in_trade"]);
 });
-test("a replay writes a contract only for a stored request on a player the trade moves", async () => {
+test("R1-C: a replay is switched off: whatever is stored, the commissioner key gets 503 and nothing is written", async () => {
   const teams = [{ role: "left", franchise_id: "0001", selected_assets: [player("14056")], traded_salary_adjustment_k: 0 }, { role: "right", franchise_id: "0002", selected_assets: [player("13100")], traded_salary_adjustment_k: 0 }];
   const XML = '<salaries><leagueUnit unit="LEAGUE"><player id="15000" salary="1000" contractYear="3" contractInfo="x" contractStatus="Vet-Ext2" /></leagueUnit></salaries>';
   for (const [name, ext, xml, code] of [["another team's player", [EXT("15000", "0003", "0001")], "", "extension_no_longer_eligible"], ["stored data with no request", [], XML, "unverified_extension_data"]]) {
@@ -476,8 +479,9 @@ test("a replay writes a contract only for a stored request on a player the trade
     env.UPS_MFL_DB.raw.prepare("INSERT INTO twb_trade_outbox (league_id, season, trade_id, action_type, status, from_franchise_id, to_franchise_id, payload_xml_extensions, payload_json, created_ts, updated_ts) VALUES ('74598','2026','9001','ACCEPT','FAILED','0001','0002',?,?,?,?)")
       .run(xml, JSON.stringify({ league_id: "74598", season: "2026", teams, extension_requests: ext }), new Date().toISOString(), new Date().toISOString());
     const r = await callWorker(env, "POST", `/api/trades/outbox/replay?L=74598&YEAR=2026&APIKEY=${ADMIN_KEY}`, { body: { league_id: "74598", season: "2026", trade_id: "9001" } });
-    t.equal(r.status, 409, `${name}: ${r.status} ${r.text.slice(0, 250)}`); t.equal(r.json.code, code, name);
-    t.equal(mfl.writes("salaries").length, 0, name);
+    void code;   // (the replay's own checks are not reached: the route is off)
+    t.equal(r.status, 503, `${name}: ${r.status} ${r.text.slice(0, 250)}`); t.equal(r.json.code, "temporarily_disabled", name);
+    t.equal(mfl.writes("salaries").length, 0, name); t.equal(mfl.writes("salaryAdj").length, 0, name);
   }
 });
 
@@ -814,7 +818,8 @@ test("a read re-runs no contract change, whoever asks", async () => {
     for (const q of [A, KEY]) {
       const { env, mfl } = fresh(); bindSelf(env); const before = dbState(env); outbound = [];
       const r = await callWorker(env, "GET", `${path}?L=74598&YEAR=2026&reconcile_extensions=1&trade_id=2001${q}`);
-      t.equal(r.status, 405, `${path} ${q}: ${r.status} ${r.text.slice(0, 200)}`); t.equal(r.json.code, "post_required");
+      const off = /reconcile/.test(path);   // R1-C: reconcile is switched off for everyone
+      t.equal(r.status, off ? 503 : 405, `${path} ${q}: ${r.status} ${r.text.slice(0, 200)}`); t.equal(r.json.code, off ? "temporarily_disabled" : "post_required");
       t.equal(env.__selfCalls.length, 0, path); t.equal(mfl.writes().length, 0); t.equal(sideEffects().length, 0); t.deepEqual(added(before, dbState(env)), []);
     }
   }
@@ -928,6 +933,89 @@ test("a hand-written change is on file before it reaches MFL", async () => {
   const r = await send(env, "/commish-contract-update", A, body({ submission_kind: "manual" }));
   t.equal(r.status, 200, r.text.slice(0, 300)); t.ok(mfl.writes("salaries").length >= 1);
   t.deepEqual(entries(env).flatMap((e) => e.waived.map((w) => w.rule)), ["hand_written_change"]);
+});
+
+// ---------- R1-C: ONE league per contract request, bound to the caller's proof ----------
+const sendQ = (env, path, query, payload) => callWorker(env, "POST", `${path}?${query}`, { body: payload });
+const CONFLICTS = [
+  ["address 74598, body leagueId 25625", "L=74598&YEAR=2026", { leagueId: "25625" }],
+  ["address 74598, body L 99999", "L=74598&YEAR=2026", { L: "99999" }],
+  ["address 74598, body league_id 25625", "L=74598&YEAR=2026", { league_id: "25625" }],
+  ["no address L, body L 74598 vs LEAGUEID 25625", "YEAR=2026", { L: "74598", leagueId: undefined, LEAGUEID: "25625" }],
+  ["no address L, body leagueId 74598 vs League_Id 25625", "YEAR=2026", { L: undefined, leagueId: "74598", League_Id: "25625" }],
+];
+const FOREIGN = [
+  ["no address L, body leagueId 25625 only", "YEAR=2026", { L: undefined, leagueId: "25625" }],
+  ["address and body all 25625", "L=25625&YEAR=2026", { L: "25625", leagueId: "25625" }],
+];
+const strip = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
+test("R1-C league binding: an owner's request names ONE league (any alias, any case) or is refused before a receipt", async () => {
+  for (const [name, [path, extra]] of Object.entries(KINDS)) {
+    for (const [label, q, over] of [...CONFLICTS, ...FOREIGN]) {
+      const { env, mfl } = fresh(); const before = dbState(env); outbound = [];
+      const r = await sendQ(env, path, `${q}&MFL_USER_ID=tok-O`, strip(body({ ...extra, ...over })));
+      t.ok([400, 403].includes(r.status), `${name} ${label}: ${r.status} ${r.text.slice(0, 160)}`);
+      t.ok(["league_mismatch", "league_not_served"].includes(r.json.code), `${name} ${label}: ${r.json.code}`);
+      t.deepEqual(added(before, dbState(env)), [], `${name} ${label}: no receipt, nothing saved`); t.equal(mfl.writes().length, 0); t.equal(sideEffects().length, 0);
+    }
+    // the same league under every alias, with or without the address L: one receipt, in that league
+    for (const [label, q, over] of [["all aliases 74598", "L=74598&YEAR=2026", { L: "74598", leagueId: "74598", league_id: "74598" }], ["no address L, body leagueId 74598", "YEAR=2026", { L: undefined, leagueId: "74598" }]]) {
+      const { env, mfl } = fresh();
+      const r = await sendQ(env, path, `${q}&MFL_USER_ID=tok-O`, strip(body({ ...extra, ...over })));
+      t.equal(r.status, 403, `${name} ${label}: ${r.text.slice(0, 160)}`); t.equal(r.json.code, "held_for_commissioner", `${name} ${label}`);
+      const saved = receipts(env); t.equal(saved.length, 1, `${name} ${label}`); t.ok(saved[0].key.startsWith("contract_receipt:74598:2026:0003:15000:"), saved[0].key);
+      t.equal(mfl.writes().length, 0);
+    }
+  }
+});
+test("R1-C league binding: the commissioner's session and the commissioner key are refused on conflicting leagues before any write", async () => {
+  const [path, extra] = KINDS.extension;
+  for (const [who, auth] of [["commissioner session", "&MFL_USER_ID=tok-A"], ["commissioner key", `&APIKEY=${ADMIN_KEY}`]]) {
+    for (const [label, q, over] of CONFLICTS) {
+      const { env, mfl } = fresh(); const before = dbState(env); outbound = [];
+      const r = await sendQ(env, path, `${q}${auth}`, strip(body({ ...extra, ...over })));
+      t.equal(r.status, 400, `${who} ${label}: ${r.status} ${r.text.slice(0, 160)}`); t.equal(r.json.code, "league_mismatch", `${who} ${label}`);
+      t.deepEqual(added(before, dbState(env)), [], `${who} ${label}: nothing saved`); t.equal(mfl.writes().length, 0, `${who} ${label}: nothing sent to MFL`); t.equal(sideEffects().length, 0);
+    }
+  }
+  // a session that isn't the key can't name another league at all; the key (the operator) may, but never with this league's stored credential
+  for (const [label, q, over] of FOREIGN) {
+    const { env, mfl } = fresh(); const before = dbState(env);
+    const r = await sendQ(env, path, `${q}&MFL_USER_ID=tok-A`, strip(body({ ...extra, ...over })));
+    t.equal(r.status, 403, `session ${label}: ${r.text.slice(0, 160)}`); t.equal(r.json.code, "league_not_served"); t.deepEqual(added(before, dbState(env)), []); t.equal(mfl.writes().length, 0);
+    const k = fresh();
+    await sendQ(k.env, path, `${q}&APIKEY=${ADMIN_KEY}`, strip(body({ ...extra, ...over })));
+    t.equal(k.mfl.commishCookieWrites().length, 0, `key ${label}: the stored commissioner credential is never used for another league`);
+  }
+});
+
+test("R1-C (round 32): a sign-in value is never stored, at any depth or inside a list", async () => {
+  const [path, extra] = KINDS.extension;
+  const { env, mfl } = fresh();
+  const secretBits = { meta: { token: "SECRET-TOKEN-1", note: "keep me" }, credentials: { cookie: "SECRET-COOKIE-2" }, list: [{ session: "SECRET-SESSION-3", x: 1 }, { MFL_USER_ID: "SECRET-UID-4" }],
+    deep: { a: { b: { apiKey: "SECRET-KEY-5", authorization: "Bearer SECRET-6" } } } };
+  const r = await send(env, path, "&MFL_USER_ID=tok-O", body({ ...extra, ...secretBits }));
+  t.equal(r.json.code, "held_for_commissioner", r.text.slice(0, 160));
+  const raw = env.UPS_MFL_DB.raw.prepare("SELECT value FROM ups_settings WHERE key LIKE 'contract_receipt:%'").all().map((x) => x.value).join("\n");
+  for (const bad of ["SECRET-TOKEN-1", "SECRET-COOKIE-2", "SECRET-SESSION-3", "SECRET-UID-4", "SECRET-KEY-5", "SECRET-6", "tok-O"]) t.ok(!raw.includes(bad), `${bad} is not stored`);
+  t.ok(raw.includes("keep me"), "the rest of the request is kept"); t.equal(mfl.writes().length, 0);
+});
+test("R1-C (round 32): a league named in a list or nested anywhere counts; another league is refused before a receipt or write", async () => {
+  const [path, extra] = KINDS.extension;
+  const SHAPES = [["league: [25625]", { league: ["25625"] }], ["leagueId: [74598, 25625]", { leagueId: ["74598", "25625"] }], ["nested meta.league_id 25625", { meta: { league_id: "25625" } }],
+    ["list of objects with L 25625", { items: [{ L: "25625" }] }]];
+  for (const [label, over] of SHAPES) {
+    for (const [who, auth, codes] of [["owner", "&MFL_USER_ID=tok-O", ["league_mismatch", "league_not_served"]], ["commissioner key", `&APIKEY=${ADMIN_KEY}`, ["league_mismatch"]]]) {
+      const { env, mfl } = fresh(); const before = dbState(env); outbound = [];
+      const r = await sendQ(env, path, `L=74598&YEAR=2026${auth}`, body({ ...extra, ...over }));
+      t.ok([400, 403].includes(r.status) && codes.includes(r.json.code), `${who} ${label}: ${r.status} ${r.text.slice(0, 160)}`);
+      t.deepEqual(added(before, dbState(env)), [], `${who} ${label}: nothing saved`); t.equal(mfl.writes().length, 0, `${who} ${label}`); t.equal(sideEffects().length, 0);
+    }
+  }
+  // the same league in a list is fine: one receipt
+  const { env } = fresh();
+  const ok = await sendQ(env, path, "L=74598&YEAR=2026&MFL_USER_ID=tok-O", body({ ...extra, league: ["74598"] }));
+  t.equal(ok.json.code, "held_for_commissioner", ok.text.slice(0, 160)); t.equal(receipts(env).length, 1);
 });
 
 await run("contract_containment");

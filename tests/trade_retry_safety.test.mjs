@@ -1,8 +1,10 @@
-// REPEATED AND SIMULTANEOUS RETRIES of an accepted trade's unfinished steps (the commissioner's repair path).
+// R1-C: REPLAYS AND RETRIES of an accepted trade's follow-up steps are SWITCHED OFF, server-side, for every caller.
 // The REAL worker on real SQLite, MFL stubbed at the edge.   node tests/trade_retry_safety.test.mjs
-// Claims: simultaneous or repeated retries never apply a step twice (no second cap adjustment, no second import); a retry can't change the
-// accepted terms; it never writes over a later correction (unless a human forces it after checking); a completed trade is never
-// re-applied by retry, replay or reconcile; and when MFL took the step but the completion record couldn't be saved nothing is doubled.
+// Claims: for a failed cap-money step, a failed extension step, a completed trade with a later correction, an attempt whose outcome is
+// unknown, and a three-team trade, every replay, reconcile and retry route is refused (503 temporarily_disabled) for the commissioner key,
+// the commissioner's session and an owner's session, alone, repeated, simultaneous and forced; nothing is sent to MFL (no second cap
+// adjustment, no second import), the trade's record is not changed, and a later correction stands. The after-trade refresh never
+// reconciles. The engine's own three-team apply still refuses a call that doesn't hold the trade's lock.
 import { t, test, run } from "./fixtures/mini_test.mjs";
 import { makeWorkerEnv, makeMfl, callWorker, bindSelf, quiet, ADMIN_KEY } from "./fixtures/worker_harness.mjs";
 import * as F from "./fixtures/trade_3way_fixture.mjs";
@@ -85,177 +87,112 @@ const tradesDone = (mfl) => mfl.st.done.filter((d) => d.response === "accept").l
 const DISCORD = F.DISCORD;
 const rows = (mfl) => mfl.st.salaryAdjustments.length;
 const ext = (mfl) => mfl.st.salaries.find((r) => r.id === "14056");
-const retryBody = (id, extra) => admin(globalThis.__env, "POST", "/admin/trade/postprocess-retry", { id, ...(extra || {}) });
+// Every route that re-runs a stored trade's follow-up steps, as each would be asked.
+const OFF = (id, kind) => [
+  ["/admin/trade/postprocess-retry", { id, ...(kind ? { kind } : {}) }],
+  ["/admin/trade/postprocess-retry", { id, force: true, ...(kind ? { kind } : {}) }],
+  ["/admin/3way/retry", { id, three_way_id: id }],
+  ["/trade-outbox/replay", { league_id: "74598", season: "2026", trade_id: id }],
+  ["/api/trades/outbox/replay", { league_id: "74598", season: "2026", trade_id: id }],
+  ["/reconcile/extensions", { league_id: "74598", season: "2026" }],
+  ["/api/trades/reconcile/extensions", { league_id: "74598", season: "2026" }],
+];
+const callers = [
+  ["the commissioner key", (env, route, b) => admin(env, "POST", route, b)],
+  ["the commissioner's session", (env, route, b) => callWorker(env, "POST", `${route}?${Q}&MFL_USER_ID=tok-A`, { body: b })],
+  ["an owner's session", (env, route, b) => callWorker(env, "POST", `${route}?${Q}&MFL_USER_ID=tok-C`, { body: b })],
+];
+const snap = (env, mfl, id) => ({ adj: mfl.writes("salaryAdj").length, sal: mfl.writes("salaries").length, accepts: acceptCount(mfl), rows: JSON.stringify(mfl.st.salaries), adjRows: rows(mfl),
+  ledger: JSON.stringify(id != null ? led(env, id) || null : null) });
+// alone, three times in a row, and three at once, for every caller and route: always refused, nothing changes
+async function allRefused(env, mfl, id, kind, label) {
+  const before = snap(env, mfl, id);
+  for (const [who, call] of callers) for (const [route, b] of OFF(id, kind)) {
+    const once = await call(env, route, b);
+    t.equal(once.status, 503, `${label}: ${who} ${route}: ${once.text.slice(0, 160)}`); t.equal(once.json && once.json.code, "temporarily_disabled", `${label}: ${who} ${route}`);
+    for (let k = 0; k < 3; k++) t.equal((await call(env, route, b)).status, 503, `${label}: ${who} ${route} repeated`);
+    const many = await Promise.all([1, 2, 3].map(() => call(env, route, b)));
+    t.ok(many.every((r) => r.status === 503 && r.json && r.json.code === "temporarily_disabled"), `${label}: ${who} ${route} simultaneous`);
+    const get = await call(env, route, undefined);   // a body-less (read-style) ask is refused the same way
+    t.equal(get.status, 503, `${label}: ${who} ${route} without a body`);
+  }
+  t.deepEqual(snap(env, mfl, id), before, `${label}: nothing was sent to MFL and the trade's record didn't change`);
+}
 
-test("simultaneous retries of a failed cap-money step post it once", async () => {
+test("a failed cap-money step: every replay, reconcile and retry is refused for everyone; no adjustment is posted", async () => {
   const { env, mfl } = fresh(); const id = await sendOffer(env, mfl, payloadOf({ capK: 2 }));
   mfl.st.failNext = { type: "salaryAdj", status: 500 };
   t.equal((await accept(env, id)).json.failed_step, "salary_adjustments"); t.equal(rows(mfl), 0, "the failed attempt posted nothing");
-  const rs = await Promise.all([1, 2, 3].map(() => admin(env, "POST", "/admin/trade/postprocess-retry", { id })));
-  t.equal(rs.filter((r) => r.json.code === "completed").length, 1, JSON.stringify(rs.map((r) => r.json.code)));
-  t.ok(rs.filter((r) => r.json.code !== "completed").every((r) => r.status === 409), "the others were refused");
-  t.equal(rows(mfl), 2, "one adjustment (two rows), not one per retry"); t.equal(led(env, id).state, "completed"); t.equal(acceptCount(mfl), 1);
+  await allRefused(env, mfl, id, "", "failed cap money");
+  t.equal(rows(mfl), 0, "still no adjustment: the commissioner enters it by hand");
 });
 
-test("simultaneous retries of a failed extension step apply it once", async () => {
+test("a failed extension step: refused for everyone; the extension is not applied by any route", async () => {
   const { env, mfl } = fresh(); const id = await sendOffer(env, mfl, payloadOf({ ext: EXT() }));
   mfl.st.failNext = { type: "salaries", status: 500 };
   t.equal((await accept(env, id)).json.failed_step, "extensions");
-  const n = mfl.writes("salaries").length;
-  const rs = await Promise.all([1, 2].map(() => admin(env, "POST", "/admin/trade/postprocess-retry", { id })));
-  t.equal(rs.filter((r) => r.json.code === "completed").length, 1);
-  t.equal(mfl.writes("salaries").length, n + 1, "one import"); t.equal(ext(mfl).contractYear, "3");
-  // repeated afterwards: nothing runs
-  for (let i = 0; i < 3; i++) { const again = await admin(env, "POST", "/admin/trade/postprocess-retry", { id }); t.equal(again.status, 409); t.equal(again.json.code, "not_resumable"); }
-  t.equal(mfl.writes("salaries").length, n + 1, "no further import");
+  await allRefused(env, mfl, id, "", "failed extension");
+  t.equal(ext(mfl).contractYear, "1", "his contract is as it was");
 });
 
-test("a retry can't change the accepted terms, and the saved trade is untouched by retrying", async () => {
-  const { env, mfl } = fresh(); const id = await sendOffer(env, mfl, payloadOf({ ext: EXT() }));
-  mfl.st.failNext = { type: "salaries", status: 500 };
-  await accept(env, id);
-  const stored = led(env, id).payload_json;
-  const other = EXT(); other[0].new_TCV = 99000; other[0].preview_contract_info_string = "CL 3| TCV 99K| AAV 5K, 47K| Y1-5K, Y2-47K, Y3-47K";
-  const r = await admin(env, "POST", "/admin/trade/postprocess-retry", { id, extension_requests: other, payload: payloadOf({ ext: other }), terms: other });
-  t.equal(r.json.code, "completed", r.text.slice(0, 200));
-  t.equal(ext(mfl).contractInfo, "CL 3|TCV 55K|AAV 5K, 25K|Y1-5K, Y2-25K, Y3-25K|Ext: L.A.|GTD: 41.3K", "the accepted terms, whatever the retry carried");
-  t.equal(led(env, id).payload_json, stored, "the saved trade is unchanged");
-});
-
-test("a correction made after a failed attempt is never written over; a human who checked can force", async () => {
-  for (const [label, fix] of [["a label", (row) => { row.contractStatus = "Vet-WW"; }], ["the salary", (row) => { row.salary = "7000"; row.contractInfo = "CL 1|TCV 7K|AAV 7K|Y1-7K"; }]]) {
-    const { env, mfl } = fresh(); const id = await sendOffer(env, mfl, payloadOf({ ext: EXT() }));
-    mfl.st.failNext = { type: "salaries", status: 500 };
-    await accept(env, id);
-    fix(ext(mfl)); const corrected = JSON.stringify(ext(mfl)); const n = mfl.writes("salaries").length;
-    for (let i = 0; i < 2; i++) {
-      const r = await admin(env, "POST", "/admin/trade/postprocess-retry", { id });
-      t.equal(r.json.code, "still_needs_review", `${label}: ${r.text.slice(0, 200)}`);
-      t.equal(mfl.writes("salaries").length, n, `${label}: nothing sent`); t.equal(JSON.stringify(ext(mfl)), corrected, `${label}: the correction stands`);
-      t.match(led(env, id).failure_detail, /contract_changed_since_attempt|stale|terms/i, label);
-    }
-  }
-  const { env, mfl } = fresh(); const id = await sendOffer(env, mfl, payloadOf({ ext: EXT() }));
-  mfl.st.failNext = { type: "salaries", status: 500 }; await accept(env, id);
-  ext(mfl).contractStatus = "Vet-WW";
-  t.equal((await admin(env, "POST", "/admin/trade/postprocess-retry", { id })).json.code, "still_needs_review");
-  const forced = await admin(env, "POST", "/admin/trade/postprocess-retry", { id, force: true });
-  t.equal(forced.json.code, "completed", forced.text.slice(0, 200)); t.equal(ext(mfl).contractYear, "3");
-  // the override is named and written to the ledger
-  const fr = JSON.parse(led(env, id).steps_json).forced_retry;
-  t.ok(fr && fr.forced === true && fr.by === "commissioner_key" && fr.bypassed.includes("contract_snapshot") && fr.at_utc, "the forced retry is recorded: " + JSON.stringify(fr));
-  // a retry that was not forced leaves no such record
-  const { env: e2, mfl: m2 } = fresh(); const id2 = await sendOffer(e2, m2, payloadOf({ ext: EXT() }));
-  m2.st.failNext = { type: "salaries", status: 500 }; await accept(e2, id2);
-  t.equal((await admin(e2, "POST", "/admin/trade/postprocess-retry", { id: id2 })).json.code, "completed");
-  t.equal(JSON.parse(led(e2, id2).steps_json).forced_retry, undefined, "no override, no record");
-});
-
-test("a forced retry whose record cannot be saved forces nothing", async () => {
-  const { env, mfl } = fresh(); const id = await sendOffer(env, mfl, payloadOf({ ext: EXT() }));
-  mfl.st.failNext = { type: "salaries", status: 500 }; await accept(env, id);
-  ext(mfl).contractStatus = "Vet-WW"; const corrected = JSON.stringify(ext(mfl)); const n = mfl.writes("salaries").length;
-  let writes = 0;
-  env.UPS_MFL_DB.opts.beforeRun = (sql) => { if (/UPDATE ups_trade_executions SET steps_json/i.test(sql)) { writes++; throw new Error("D1_ERROR: simulated write failure"); } };
-  const r = await admin(env, "POST", "/admin/trade/postprocess-retry", { id, force: true });
-  env.UPS_MFL_DB.opts.beforeRun = null;
-  t.equal(r.status, 409); t.equal(r.json.code, "force_not_recorded", r.text.slice(0, 200)); t.ok(writes >= 1);
-  t.equal(mfl.writes("salaries").length, n, "nothing was sent to MFL"); t.equal(JSON.stringify(ext(mfl)), corrected, "the correction stands");
-  t.equal(led(env, id).state, "executed_needs_review", "back in review, not left running");
-});
-
-test("after the trade completed, no replay, reconcile or retry overwrites a later correction", async () => {
+test("a completed trade: a later correction is never written over by replay, reconcile or retry", async () => {
   for (const [label, fix] of [["a label", (row) => { row.contractStatus = "Vet-WW"; }], ["the salary", (row) => { row.salary = "9000"; }]]) {
-    const { env, mfl } = fresh(); const id = await sendOffer(env, mfl, payloadOf({ ext: EXT() }));
+    const { env, mfl } = fresh(); const id = await sendOffer(env, mfl, payloadOf({ capK: 2, ext: EXT() }));
     t.equal((await accept(env, id)).json.executed, true); t.equal(led(env, id).state, "completed");
-    fix(ext(mfl)); const corrected = JSON.stringify(ext(mfl)); const n = mfl.writes("salaries").length;
-    t.equal((await admin(env, "POST", "/api/trades/outbox/replay", { league_id: "74598", season: "2026", trade_id: id })).status, 409, label);
-    const rec = await admin(env, "POST", "/api/trades/reconcile/extensions", { league_id: "74598", season: "2026" }); t.equal(rec.json.counts.replay_attempted, 0, label);
-    t.equal((await admin(env, "POST", "/admin/trade/postprocess-retry", { id })).json.code, "not_resumable", label);
-    t.equal(mfl.writes("salaries").length, n, `${label}: nothing sent`); t.equal(JSON.stringify(ext(mfl)), corrected, `${label}: the correction stands`);
+    fix(ext(mfl)); const corrected = JSON.stringify(ext(mfl));
+    await allRefused(env, mfl, id, "", `completed, corrected ${label}`);
+    t.equal(JSON.stringify(ext(mfl)), corrected, `${label}: the correction stands`); t.equal(rows(mfl), 2, `${label}: still one adjustment (two rows)`);
   }
 });
 
-test("extension step: MFL took it but the completion record could not be saved: nothing is applied twice", async () => {
-  const { env, mfl } = fresh(); const id = await sendOffer(env, mfl, payloadOf({ capK: 2, ext: EXT() }));
-  mfl.st.failNext = { type: "salaries", status: 500 };
-  t.equal((await accept(env, id)).json.failed_step, "extensions");
-  const n = mfl.writes("salaries").length, adj = rows(mfl);
-  // the moment MFL takes the extension, the database stops accepting ledger writes
-  // the retry's claim is saved; every later write of the ledger (its steps, its completion) fails
-  let claims = 0;
-  env.UPS_MFL_DB.opts.beforeRun = (sql) => { if (/UPDATE ups_trade_executions/i.test(sql) && ++claims > 1) throw new Error("D1_ERROR: simulated write failure"); };
-  const r = await admin(env, "POST", "/admin/trade/postprocess-retry", { id });
-  env.UPS_MFL_DB.opts.beforeRun = null;
-  t.equal(mfl.writes("salaries").length, n + 1, "MFL did get the extension: " + r.text.slice(0, 200)); t.equal(ext(mfl).contractYear, "3");
-  t.equal(led(env, id).state, "postprocessing", "the record still says the retry is running");
-  // a second retry right away can't take it over
-  const quick = await admin(env, "POST", "/admin/trade/postprocess-retry", { id });
-  t.equal(quick.status, 409); t.equal(mfl.writes("salaries").length, n + 1, "nothing more was sent");
-  // after the two-minute window a retry may run again: it finds the work already done and writes nothing
-  env.UPS_MFL_DB.raw.prepare("UPDATE ups_trade_executions SET updated_at_utc = ? WHERE exec_key = ?").run(new Date(Date.now() - 5 * 60000).toISOString(), String(id));
-  const late = await admin(env, "POST", "/admin/trade/postprocess-retry", { id });
-  process.stdout.write(`  [evidence] after the window: ${late.status} ${late.json && late.json.code} state=${late.json && late.json.state} failed=${late.json && late.json.failed_step} detail=${led(env, id).failure_detail}\n`);
-  t.equal(mfl.writes("salaries").length, n + 1, "no second import"); t.equal(rows(mfl), adj, "no second adjustment");
-});
-
-test("cap money: an import MFL took whose check failed is not posted again by a retry; an unreadable list never lets it post", async () => {
+test("an unknown outcome: MFL took the cap money but it can't be checked; nothing may post it again", async () => {
   const { env, mfl } = fresh(); const id = await sendOffer(env, mfl, payloadOf({ capK: 2 }));
-  // MFL takes the cap-money import, and from then on its adjustment list can't be read to check it
   const inner = globalThis.fetch;
-  // (decided by what the stand-in MFL recorded, not by the address, which differs between deployments' harnesses)
   globalThis.fetch = async (u, i) => { const res = await inner(u, i); if (mfl.writes("salaryAdj").length > 0) mfl.st.exportFail = { salaryAdjustments: 503 }; return res; };
   const r = await accept(env, id); globalThis.fetch = inner;
-  t.equal(r.json.failed_step, "salary_adjustments", r.text.slice(0, 300)); t.equal(JSON.parse(led(env, id).steps_json).salary_adjustments.request_ok, true);
+  t.equal(r.json.failed_step, "salary_adjustments", r.text.slice(0, 300));
   const posted = mfl.writes("salaryAdj").length;
-  const blind = await admin(env, "POST", "/admin/trade/postprocess-retry", { id });
-  t.equal(blind.status, 409); t.equal(blind.json.code, "manual_verification_required"); t.equal(mfl.writes("salaryAdj").length, posted, "nothing sent");
-  const forced = await admin(env, "POST", "/admin/trade/postprocess-retry", { id, force: true });          // a human says go, but the list still can't be read
-  t.equal(forced.json.code, "still_needs_review", forced.text.slice(0, 200)); t.equal(mfl.writes("salaryAdj").length, posted, "an unreadable list never lets it post");
-  t.match(led(env, id).failure_detail, /adjustments_unverifiable/);
-  mfl.st.exportFail = null;                                 // the list reads again: the rows are there, nothing is posted a second time
-  const again = await admin(env, "POST", "/admin/trade/postprocess-retry", { id, force: true });
-  t.equal(again.json.code, "completed", again.text.slice(0, 200)); t.equal(mfl.writes("salaryAdj").length, posted, "no second adjustment");
+  await allRefused(env, mfl, id, "", "unknown cap-money outcome (list unreadable)");
+  mfl.st.exportFail = null;
+  await allRefused(env, mfl, id, "", "unknown cap-money outcome (list readable again)");
+  t.equal(mfl.writes("salaryAdj").length, posted, "never a second adjustment");
 });
 
-test("three-team: only the run holding the trade's lock can apply its extensions: direct and simultaneous calls are refused", async () => {
+test("an unknown outcome: MFL took the extension but the completion record couldn't be saved; nothing applies it twice", async () => {
+  const { env, mfl } = fresh(); const id = await sendOffer(env, mfl, payloadOf({ capK: 2, ext: EXT() }));
+  let n = 0;
+  env.UPS_MFL_DB.opts.beforeRun = (sql) => { if (/UPDATE ups_trade_executions/i.test(sql) && mfl.writes("salaries").length > 0 && ++n > 0) throw new Error("D1_ERROR: simulated write failure"); };
+  await accept(env, id);
+  env.UPS_MFL_DB.opts.beforeRun = null;
+  await allRefused(env, mfl, id, "", "extension taken, record unsaved");
+});
+
+test("the after-trade refresh never reconciles, for the commissioner key, the commissioner's session or an owner, even when asked", async () => {
+  const { env, mfl } = fresh(); const id = await sendOffer(env, mfl, payloadOf({ capK: 2, ext: EXT() }));
+  mfl.st.failNext = { type: "salaries", status: 500 }; await accept(env, id);
+  const before = snap(env, mfl, id);
+  for (const [who, q] of [["key", `APIKEY=${ADMIN_KEY}`], ["commissioner session", "MFL_USER_ID=tok-A"], ["owner", "MFL_USER_ID=tok-C"]]) {
+    for (const route of ["/refresh/after-trade", "/api/trades/refresh-after-trade"]) {
+      const r = await callWorker(env, "POST", `${route}?${Q}&${q}`, { body: { league_id: "74598", season: "2026", trade_id: id, acting_franchise_id: who === "owner" ? "0002" : "0008", dispatch_refresh_mym_json: false, reconcile_extensions: true } });
+      t.ok(r.status < 500, `${who} ${route}: ${r.status} ${r.text.slice(0, 160)}`);
+      const rec = r.json && r.json.reconcile_extensions;
+      t.ok(!rec || rec.skipped === true, `${who} ${route}: reconcile did not run: ${JSON.stringify(rec)}`);
+    }
+  }
+  t.deepEqual(snap(env, mfl, id), before, "no replay, no import, no adjustment");
+});
+
+test("three-team: retry and replay are refused for everyone; the apply route still refuses any call without the trade's lock", async () => {
   const { env, mfl } = threeWay({ ext: true });
   mfl.st.failNext = { type: "salaries", status: 500 }; await execute3Way(env, F.TRADE_ID);
   const row = led(env, F.TRADE_ID); t.equal(row.state, "executed_needs_review");
+  const r16614 = mfl.st.salaries.find((x) => x.id === "16614"); r16614.contractStatus = "Vet-WW"; const corrected = JSON.stringify(r16614);
   const stored = JSON.parse(F.readRow(env).extension_requests_json); const n = mfl.writes("salaries").length;
   const direct = (extra) => callWorker(env, "POST", `/admin/3way/apply-extensions?L=74598&YEAR=2026&APIKEY=${ADMIN_KEY}`, { body: { league_id: "74598", season: "2026", three_way_id: F.TRADE_ID, extension_requests: stored, ...(extra || {}) } });
   for (const r of await Promise.all([direct(), direct(), direct({ lock_token: "guess" }), direct({ lock_token: row.lock_token })])) { t.equal(r.status, 409, r.text.slice(0, 200)); t.equal(r.json.code, "not_an_accepted_trade"); }
   t.equal(mfl.writes("salaries").length, n, "nothing was imported by a direct call");
-  const ok = await admin(env, "POST", "/admin/trade/postprocess-retry", { id: F.TRADE_ID, kind: "three_way" });
-  t.equal(ok.json.code, "completed", ok.text.slice(0, 200)); t.equal(mfl.writes("salaries").length, n + 1);
-});
-
-test("three-team: simultaneous retries apply once; a correction since the failed attempt is not written over", async () => {
-  const { env, mfl } = threeWay({ ext: true });
-  mfl.st.failNext = { type: "salaries", status: 500 }; await execute3Way(env, F.TRADE_ID);
-  const n = mfl.writes("salaries").length;
-  const rs = await Promise.all([1, 2].map(() => admin(env, "POST", "/admin/trade/postprocess-retry", { id: F.TRADE_ID, kind: "three_way" })));
-  t.equal(rs.filter((r) => r.json.code === "completed").length, 1, JSON.stringify(rs.map((r) => r.json.code))); t.equal(mfl.writes("salaries").length, n + 1);
-  const w = threeWay({ ext: true });
-  w.mfl.st.failNext = { type: "salaries", status: 500 }; await execute3Way(w.env, F.TRADE_ID);
-  const row = w.mfl.st.salaries.find((x) => x.id === "16614"); row.contractStatus = "Vet-WW"; const corrected = JSON.stringify(row); const m = w.mfl.writes("salaries").length;
-  const r1 = await admin(w.env, "POST", "/admin/trade/postprocess-retry", { id: F.TRADE_ID, kind: "three_way" });
-  t.equal(r1.json.code, "still_needs_review", r1.text.slice(0, 200)); t.equal(w.mfl.writes("salaries").length, m); t.equal(JSON.stringify(w.mfl.st.salaries.find((x) => x.id === "16614")), corrected);
-  const forced = await admin(w.env, "POST", "/admin/trade/postprocess-retry", { id: F.TRADE_ID, kind: "three_way", force: true });
-  t.equal(forced.json.code, "completed", forced.text.slice(0, 200));
-  t.equal(w.env.UPS_MFL_DB.raw.prepare("SELECT steps_json FROM ups_trade_executions WHERE steps_json LIKE '%forced_retry%'").all().length, 1, "the three-team forced retry is recorded too");
-});
-
-test("three-team: a forced retry whose record cannot be saved forces nothing", async () => {
-  const { env, mfl } = threeWay({ ext: true });
-  mfl.st.failNext = { type: "salaries", status: 500 }; await execute3Way(env, F.TRADE_ID);
-  const row = mfl.st.salaries.find((x) => x.id === "16614"); row.contractStatus = "Vet-WW"; const corrected = JSON.stringify(row); const n = mfl.writes("salaries").length;
-  env.UPS_MFL_DB.opts.beforeRun = (sql) => { if (/UPDATE ups_trade_executions SET steps_json/i.test(sql)) throw new Error("D1_ERROR: simulated write failure"); };
-  const r = await admin(env, "POST", "/admin/trade/postprocess-retry", { id: F.TRADE_ID, kind: "three_way", force: true });
-  env.UPS_MFL_DB.opts.beforeRun = null;
-  t.equal(r.status, 409); t.equal(r.json.code, "force_not_recorded", r.text.slice(0, 200));
-  t.equal(mfl.writes("salaries").length, n, "nothing was sent to MFL"); t.equal(JSON.stringify(mfl.st.salaries.find((x) => x.id === "16614")), corrected, "the correction stands");
-  t.equal(led(env, F.TRADE_ID).state, "executed_needs_review", "back in review, not left running");
+  await allRefused(env, mfl, F.TRADE_ID, "three_way", "three-team");
+  t.equal(JSON.stringify(mfl.st.salaries.find((x) => x.id === "16614")), corrected, "the correction stands");
 });
 
 await run("trade_retry_safety");

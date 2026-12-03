@@ -115,15 +115,16 @@ test("staged 2-team trade: outsiders can do nothing, only the recipient accepts,
   const ex = await staged(); refused(ex, await post(ex, "/api/trades/2way/execute", "&MFL_USER_ID=tok-B", { id: ex.id }), "an owner executing");
 });
 
-test("after-trade refresh: an owner's refresh re-runs no contracts and starts no workflow; the commissioner's can", async () => {
+test("after-trade refresh: nobody's refresh re-runs contracts (R1-C: reconcile is off); an owner's starts no workflow; the commissioner's can", async () => {
   const w = world(); const selfCalls = [];
   w.env.SELF = { fetch: async (u) => { selfCalls.push(new URL(String(u))); return Response.json({ ok: true }); } };
   const body = { trade_id: "2001", acting_franchise_id: "0001", reconcile_extensions: true, dispatch_refresh_mym_json: false, season: "2026" };
   const own = await post(w, "/refresh/after-trade", "&MFL_USER_ID=tok-B", body);
   allowed(own, "owner");
   t.equal(selfCalls.filter((u) => u.pathname === "/reconcile/extensions").length, 0, "no contract re-run for an owner");
-  await post(w, "/refresh/after-trade", "&MFL_USER_ID=tok-A", body);
-  t.equal(selfCalls.filter((u) => u.pathname === "/reconcile/extensions").length, 1, "the commissioner reconciles");
+  const com = await post(w, "/refresh/after-trade", "&MFL_USER_ID=tok-A", body);
+  t.equal(selfCalls.filter((u) => u.pathname === "/reconcile/extensions").length, 0, "R1-C: not the commissioner either, even when the page asks");
+  t.equal(com.json && com.json.reconcile_extensions && com.json.reconcile_extensions.reason, "temporarily_disabled", "and the answer says so");
   // the pages ask for the data workflow by default
   for (const [who, expected] of [["tok-B", 0], ["tok-A", 1]]) {
     const d = world(); d.env.SELF = { fetch: async () => Response.json({ ok: true }) };
@@ -151,7 +152,8 @@ test("every admin write route refuses an owner's session", async () => {
       if (classifyAdminRequest(p, m) !== "admin") continue;
       n += 1;
       const r = await callWorker(w.env, m, `${p}?${Q}&MFL_USER_ID=tok-O`, { body: { league_id: "74598", season: "2026", franchise_id: "0003" } });
-      t.ok([401, 403].includes(r.status), `${m} ${p}: ${r.status}`);
+      const off = p === "/admin/trade/postprocess-retry" || p === "/admin/3way/retry";   // R1-C: switched off for everyone
+      t.ok(off ? r.status === 503 : [401, 403].includes(r.status), `${m} ${p}: ${r.status}`);
     }
   }
   t.ok(n > 40, String(n)); t.deepEqual(w.writes().map((s) => s.url.pathname), []);

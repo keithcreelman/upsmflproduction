@@ -213,7 +213,7 @@ test("a lagging adjustment list cannot make an owner request post cap money agai
   t.equal(rows(mfl), 2, "still one adjustment"); t.equal(W(mfl, "salaryAdj"), base.adj);
 });
 
-test("reconcile no longer resumes by itself; the explicit retry still does, with its checks", async () => {
+test("reconcile no longer resumes by itself; R1-C: the explicit retry is switched off too, so the extension is entered by hand", async () => {
   // the trade executed at MFL, the extension never went through, and the record was left at "executing" (a lost response)
   const { env, mfl } = fresh(); const id = await sendOffer(env, mfl, payloadOf({ capK: 2, ext: EXT() }));
   mfl.st.failNext = { type: "salaries", status: 500 }; t.equal((await accept(env, id)).json.failed_step, "extensions");
@@ -226,10 +226,12 @@ test("reconcile no longer resumes by itself; the explicit retry still does, with
   // an owner repeating the accept still changes nothing
   for (const [a, f, k] of PARTNERS) await act(env, id, a, f, k);
   t.equal(W(mfl), n, "owner requests change nothing");
-  // the explicit retry is the only way forward, and it works
-  const r = await admin(env, "POST", "/admin/trade/postprocess-retry", { id });
-  t.equal(r.json.code, "completed", r.text.slice(0, 200)); t.equal(led(env, id).state, "completed");
-  t.equal(W(mfl, "salaries"), nSal + 1, "one extension import, from the retry"); t.equal(ext(mfl).contractYear, "3"); t.equal(rows(mfl), 2, "cap money not posted again");
+  // R1-C: the explicit retry is refused for the commissioner key too; nothing is sent; the trade stays as recorded for repair by hand
+  for (const force of [false, true]) {
+    const r = await admin(env, "POST", "/admin/trade/postprocess-retry", { id, force });
+    t.equal(r.status, 503, r.text.slice(0, 200)); t.equal(r.json.code, "temporarily_disabled");
+  }
+  t.equal(led(env, id).state, "mfl_executed", "the record is unchanged"); t.equal(W(mfl, "salaries"), nSal, "no extension import"); t.equal(ext(mfl).contractYear, "1"); t.equal(rows(mfl), 2, "cap money not posted again");
 });
 
 test("reconcile of a trade MFL does not show as executed never moves it forward", async () => {
@@ -243,7 +245,8 @@ test("three-team: the retry and apply routes stay commissioner-key only; an owne
   const { env, mfl } = threeWay({ ext: true }); const before = JSON.stringify(env.UPS_MFL_DB.raw.prepare("SELECT * FROM ups_trade_executions").all()); const n = W(mfl);
   for (const route of ["/admin/trade/postprocess-retry", "/admin/3way/apply-extensions", "/admin/trade/reconcile-execution"]) {
     const r = await callWorker(env, "POST", `${route}?${Q}&MFL_USER_ID=tok-B`, { body: { id: "x", trade_id: "x", three_way_id: "x" } });
-    t.ok(r.status === 401 || r.status === 403, `${route}: ${r.status} ${r.text.slice(0, 100)}`);
+    const off = route === "/admin/trade/postprocess-retry";   // R1-C: switched off for everyone
+    t.ok(off ? r.status === 503 : r.status === 401 || r.status === 403, `${route}: ${r.status} ${r.text.slice(0, 100)}`);
   }
   t.equal(W(mfl), n); t.equal(JSON.stringify(env.UPS_MFL_DB.raw.prepare("SELECT * FROM ups_trade_executions").all()), before);
 });
