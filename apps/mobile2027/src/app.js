@@ -74,6 +74,9 @@
   // the Beta target (Keith 2026-11-29) runs on the production worker, which doesn't have the NFL scores/stats, news, depth or scoring-settings
   // routes yet (cfg.nflRoutes false): those screens stay off until it does. The Test target has them.
   S.nflRoutes = cfg.nflRoutes !== false;
+  // Keith 2026-12-03 ("News"): player news and depth charts have their own switch, on where the worker has /api/nfl-news, /api/nfl-depth and
+  // /api/nfl-reported (the production worker since that release); NFL scores, game stats and scoring settings stay with nflRoutes
+  S.newsRoutes = S.nflRoutes || cfg.newsRoutes === true;
   S.beta = cfg.mode === "beta";
   // R33 (Keith 2026-12-02): Extend and MYM send nothing where the config turns contract writes off (the Beta, until the security release's final
   // permissions and submission behavior are known). Their chips stay view only and open the player's Contract tab, as before R17b.
@@ -83,7 +86,7 @@
   S.writes = cfg.writes !== false;
   if (!S.writes && U.format && U.format.setViewOnly) U.format.setViewOnly(true);
   S.threeRespond = cfg.threeRespond !== false;   // 3-team partners answer in the app only where the worker has the respond route on (production: off until Keith rules; Discord buttons answer)
-  S.rsUi = S.scoresUi && U.research && S.nflRoutes ? U.research : null;   // player news and depth charts (Keith 2026-11-29 "Player card + Market"), Test target only
+  S.rsUi = S.scoresUi && U.research && S.newsRoutes ? U.research : null;   // player news and depth charts (Keith 2026-11-29 "Player card + Market"; on the Beta since 12-03)
   S.rs = S.rsUi ? U.research.fresh() : null;
   // Contracts R17a (Keith 2026-11-29 "Contracts - Chips and Actions Chips"): the action chips on Team › Contracts and the open-action line on a
   // player's Contract tab, live targets only, view only. Needs MFL's transactions (acquisitions), so it rides on the Transactions read.

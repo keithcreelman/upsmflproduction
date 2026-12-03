@@ -157,7 +157,7 @@ function boot(opts = {}) {
       for (const g of ["lib/transactions.js", "lib/contracts_hub.js", "lib/ownerext.js"]) vm.runInContext(read(g), ctx, { filename: g });
     }
     vm.runInContext(f === "shared/rules_topics.pure.js" ? RULES_PURE : f === "shared/live_scoring.pure.js" ? LIVE_PURE : f.startsWith("shared/") ? fs.readFileSync(path.join(HERE, "fixtures/mobile2027", f), "utf8") : read(f), ctx, { filename: f });
-    if (f === "config.js") Object.assign(ctx.UPS2027_CONFIG, { data: "live", leagueId: "25625", workerBase: "https://ups-test.keith-creelman.workers.dev", projections: "mfl" }, opts.beta ? { mode: "beta", leagueId: "74598", workerBase: "https://upsmflproduction.keith-creelman.workers.dev", nflRoutes: false, idempotencyHeader: false } : {}, opts.cfg || {});   // as the Test build sets it (its Test-only reads); opts.beta: as the Beta build sets it
+    if (f === "config.js") Object.assign(ctx.UPS2027_CONFIG, { data: "live", leagueId: "25625", workerBase: "https://ups-test.keith-creelman.workers.dev", projections: "mfl" }, opts.beta ? { mode: "beta", leagueId: "74598", workerBase: "https://upsmflproduction.keith-creelman.workers.dev", nflRoutes: false, newsRoutes: opts.newsRoutes !== false, idempotencyHeader: false } : {}, opts.cfg || {});   // as the Test build sets it (its Test-only reads); opts.beta: as the Beta build sets it
   }
   const el = (attrs, value) => ({ value, classList: { contains: (c) => attrs.class === c }, getAttribute: (k) => (k in attrs ? attrs[k] : null) });
   const click = async (attrs) => { const e = el(attrs); (listeners.click || []).forEach((fn) => fn({ target: { closest: () => e } })); await tick(); };
@@ -553,12 +553,17 @@ test("Beta target (Keith 11-29, read/write on the real league): the production w
   t.equal(a.W.espnReads.length, 0, "ESPN's scoreboard route isn't asked for");
   t.match(text(a.html()), /Scores: MFL\./, "MFL's schedule, said plainly");
   await a.click({ "data-act": "scnflclose" }); await a.click({ "data-act": "nav", "data-v": "market" }); await tick(40);
-  t.doesNotMatch(a.html(), /data-act="mksub" data-v="news"|data-act="mksub" data-v="depth"/, "Market: no News or Depth tab yet");
-  t.equal(a.W.rsReads.length, 0, "no news or depth route asked for");
+  // Keith 2026-12-03 ("News"): player news and depth charts are on the Beta (the production worker has their routes); scores/stats/settings stay off
+  t.match(a.html(), /data-act="mksub" data-v="news"/, "Market: News"); t.match(a.html(), /data-act="mksub" data-v="depth"/, "and Depth");
   await a.click({ "data-act": "card", "data-pid": "15698", "data-x": "1" }); await tick(20);
   t.match(a.html(), /<div class="hlogo">/, "the team logo, as on the test site");
-  t.doesNotMatch(a.html(), /data-act="ptab" data-v="news"/, "no News tab on the card yet");
+  t.match(a.html(), /data-act="ptab" data-v="news"/, "the card's News tab");
+  t.equal(a.W.espnReads.length, 0, "still no ESPN scoreboard read");
   t.equal(a.W.posts.length, 0);
+  // a Beta built without the switch (a worker without the routes) shows none of it and asks for none
+  const b = await boot2({ beta: true, newsRoutes: false }); await tick(40);
+  await b.click({ "data-act": "nav", "data-v": "market" }); await tick(40);
+  t.doesNotMatch(b.html(), /data-act="mksub" data-v="news"|data-act="mksub" data-v="depth"/); t.equal(b.W.rsReads.length, 0, "no news or depth route asked for");
 });
 
 test("Bench folds away, All-Play by live and by projection, and the team picker", async () => {
