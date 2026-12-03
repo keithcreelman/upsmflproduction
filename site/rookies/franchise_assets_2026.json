@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated_at_utc": "2026-12-02T07:15:48.806553+00:00",
+    "generated_at_utc": "2026-12-03T12:02:15.005164+00:00",
     "league_id": "74598",
     "year": "2026",
     "n_franchises": 12
@@ -1899,18 +1899,6 @@
           "taxi": false
         },
         {
-          "asset_id": "P_16595",
-          "display": "Audric Estime",
-          "player_id": "16595",
-          "position": "RB",
-          "nfl_team": "NOS",
-          "salary": 1000,
-          "contract_year": 1,
-          "contract_status": "Vet-WW",
-          "roster_status": "ROSTER",
-          "taxi": false
-        },
-        {
           "asset_id": "P_15499",
           "display": "Blake Gillikin",
           "player_id": "15499",
@@ -1943,19 +1931,7 @@
           "salary": 1000,
           "contract_year": 3,
           "contract_status": "Vet-MYM",
-          "roster_status": "ROSTER",
-          "taxi": false
-        },
-        {
-          "asset_id": "P_14434",
-          "display": "Jeremy Reaves",
-          "player_id": "14434",
-          "position": "S",
-          "nfl_team": "WAS",
-          "salary": 1000,
-          "contract_year": 1,
-          "contract_status": "Vet-WW",
-          "roster_status": "ROSTER",
+          "roster_status": "INJURED_RESERVE",
           "taxi": false
         },
         {
@@ -3314,7 +3290,7 @@
           "salary": 23000,
           "contract_year": 1,
           "contract_status": "Vet-FAA",
-          "roster_status": "ROSTER",
+          "roster_status": "INJURED_RESERVE",
           "taxi": false
         },
         {
@@ -3443,18 +3419,6 @@
           "player_id": "13132",
           "position": "RB",
           "nfl_team": "NOS",
-          "salary": 4000,
-          "contract_year": 1,
-          "contract_status": "Vet-WW",
-          "roster_status": "ROSTER",
-          "taxi": false
-        },
-        {
-          "asset_id": "P_15727",
-          "display": "Bam Knight",
-          "player_id": "15727",
-          "position": "RB",
-          "nfl_team": "ARI",
           "salary": 4000,
           "contract_year": 1,
           "contract_status": "Vet-WW",
