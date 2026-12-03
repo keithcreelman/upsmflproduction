@@ -39,9 +39,41 @@
   ];
   function slotByTag(tag) { for (var i = 0; i < SLOTS.length; i++) if (SLOTS[i].tag === tag) return SLOTS[i]; return null; }
 
-  // Puts the week's starters (in MFL's order) into the slots: the fixed slots first, then the flex slots, each taking the first
-  // starter it accepts, the same way the current app does. A starter no slot takes is returned in `extra` (never dropped).
-  function assignSlots(players) {
+  // Puts the week's starters into the slots. Step 1 decides WHO is placed: the fixed slots first, then the flex slots, each taking the
+  // first starter (in MFL's order) it accepts. A starter no slot takes is returned in `extra` (never dropped).
+  // Step 2 decides WHICH slot shows him, the way the phone app does (Keith 2026-11-13): the shared site/shared/lineup_flex.js arrange()
+  // gives each position's fixed slots its EARLIEST kickoffs and OFX / SFX / DFX the LATEST, however the lineup was submitted on MFL.
+  // It only relabels: the starters (and anything sent to MFL) never change. A player whose game has started has the earliest kickoff, so he
+  // keeps a fixed slot. `kickoffOf(player)` -> Unix seconds, 0 when unknown (the phone app's rule). Without kickoffOf, or without the shared
+  // module, or if arrange() ever returned something that is not a relabeling of step 1, step 1's placement is shown (never a blank lineup).
+  var SIDE_DEF = ["DL", "LB", "DB"];
+  // The Beta's slots in lineup_flex's shape: { id, accepts, side "O"|"D", flex }. K and P are one-position slots on the offense side, as in
+  // site/m/front_office_lineup.js (lineup_flex keeps them where they are).
+  var FLEX_SLOTS = SLOTS.map(function (s) {
+    return { id: s.id, accepts: s.acc.slice(), side: s.acc.some(function (g) { return SIDE_DEF.indexOf(g) >= 0; }) ? "D" : "O", flex: !!s.flex };
+  });
+  function arrangeFlex(placed, kickoffOf) {
+    var FX = G.UPS_LINEUP_FLEX;
+    if (!kickoffOf || !FX || typeof FX.arrange !== "function") return placed;
+    var draft = {}, byPid = {}, n = 0;
+    SLOTS.forEach(function (s) { var p = placed[s.id]; if (p) { var pid = String(p.id); draft[s.id] = pid; byPid[pid] = p; n++; } });
+    var out;
+    try {
+      out = FX.arrange(draft, function (pid) { var p = byPid[pid]; return p ? { group: p.pos, player: p } : null; },
+        function (row) { var v = row && row.player ? Number(kickoffOf(row.player)) : 0; return isFinite(v) && v > 0 ? v : 0; }, FLEX_SLOTS);
+    } catch (e) { return placed; }
+    // Accept only a relabeling: the same players, each once, each in a slot that takes his position.
+    var next = {}, seen = {}, m = 0;
+    for (var i = 0; i < SLOTS.length; i++) {
+      var s = SLOTS[i], pid = out && out[s.id];
+      if (!pid) continue;
+      var p = byPid[pid];
+      if (!p || seen[pid] || s.acc.indexOf(p.pos) < 0) return placed;
+      seen[pid] = 1; next[s.id] = p; m++;
+    }
+    return m === n ? next : placed;
+  }
+  function assignSlots(players, kickoffOf) {
     var placed = {}, used = {};
     function fill(list) {
       list.forEach(function (s) {
@@ -54,10 +86,16 @@
     }
     fill(SLOTS.filter(function (s) { return !s.flex; }));
     fill(SLOTS.filter(function (s) { return s.flex; }));
+    placed = arrangeFlex(placed, kickoffOf);
     return {
       slots: SLOTS.map(function (s) { return { slot: s, player: placed[s.id] || null }; }),
       extra: players.filter(function (p) { return !used[p.id]; })
     };
+  }
+  // The kickoff (Unix seconds) of a player's CURRENT club's game in week `wk`, from the matchups read the Lineup view already has; 0 when the
+  // read is out or failed, he has no game, or its time is unknown (the phone app's rule: unknown = 0).
+  function kickoffFn(S, wk) {
+    return function (p) { var g = p ? gameOf(S, p.nflTeam, wk) : null, v = g ? Number(g.kickoff) : 0; return isFinite(v) && v > 0 ? v : 0; };
   }
 
   // MFL weeklyResults -> { fid: { starters: [ids in MFL's order], scores: { id: number|null }, total: number|null } }, or null.
@@ -130,7 +168,7 @@
       // (lineupCoherence) only decides whether the whole screen is withheld; it never decides whether a missing fact is a lineup error.
       var resolved = [], unresolved = [];
       team.lineup.ids.forEach(function (id) { var p = S.model.byId[id]; if (p) resolved.push(p); else unresolved.push(String(id)); });
-      var ca = assignSlots(resolved);
+      var ca = assignSlots(resolved, kickoffFn(S, wk));   // Flex / SuperFlex: the latest kickoffs of this week's games
       return { state: "ok", slots: ca.slots, extra: ca.extra, unresolved: unresolved, count: team.lineup.ids.length, filled: ca.slots.filter(function (x) { return x.player; }).length, scores: {}, total: null };
     }
     var rec = S.intel && S.intel.wk && S.intel.wk[wk];
@@ -316,7 +354,7 @@
   function capNote(p) { return p.status === "ir" ? " · cap hit 50%" : p.status === "taxi" ? " · taxi, $0 on cap" : ""; }
 
   return {
-    SLOTS: SLOTS, slotByTag: slotByTag, lineupCoherence: lineupCoherence, assignSlots: assignSlots, weeklyIndex: weeklyIndex, weekInfo: weekInfo, weekChoices: weekChoices, lineupFor: lineupFor,
+    SLOTS: SLOTS, slotByTag: slotByTag, lineupCoherence: lineupCoherence, assignSlots: assignSlots, kickoffFn: kickoffFn, FLEX_SLOTS: FLEX_SLOTS, weeklyIndex: weeklyIndex, weekInfo: weekInfo, weekChoices: weekChoices, lineupFor: lineupFor,
     gameState: gameState, oppText: oppText, kickoffText: kickoffText, injuryChip: injuryChip, irBadge: irBadge, injuryFresh: injuryFresh, injuryNote: injuryNote, onBye: onBye,
     scoreOf: scoreOf, scoreRead: scoreRead, teamScoreOf: teamScoreOf, scoreWeek: scoreWeek, avgOf: avgOf, pts: pts, attention: attention, groupReasons: groupReasons,
     endingAfterSeason: endingAfterSeason, byeGroups: byeGroups, relWeek: relWeek, capNote: capNote, viewWeek: viewWeek, kickoffInfo: kickoffInfo

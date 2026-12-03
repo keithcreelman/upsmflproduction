@@ -7,7 +7,8 @@
     "standings_race.js": "3e54992c97e394c981ffdb172fac1e9a5d6b066e49453e555b8d5b474334963a",
     "standings_clinch.js": "df9789bb900f4c900f79a5746308e00c2680b6ae4af4dcf6c54a3e54bfe4de4b",
     "odds_display.js": "67c75d683dda8efc6b603a4e205b9cb61d1e28a44ed06d86a3b95ab85b76bd93",
-    "loaded_contract_classification.js": "d95e96ec462f0a4b074a34163a7428be395059d8ddc21ab2e66a54b347449123"
+    "loaded_contract_classification.js": "d95e96ec462f0a4b074a34163a7428be395059d8ddc21ab2e66a54b347449123",
+    "lineup_flex.js": "e857f42918601ec10895c3a996cd32e2c0f5d5495626d65dffbf8a210912459d"
   },
   "derived": {
     "injury_status.js": {
