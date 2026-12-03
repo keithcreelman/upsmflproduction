@@ -163,6 +163,7 @@
   // still waiting for the worker's answer about him (asked, or about to be): the Actions box says so instead of today's "no price" line
   function checking(S, p) { if (!on(S) || !p || !mine(S, p)) return false; var pr = S.ox.probe[p.id]; return !pr || pr.state === "loading"; }
 
+  var CACHE_MS = 2 * 60 * 1000;   // how old the Actions box's answer may be to open Extend at once (the worker is still asked again)
   var PROBE_WAIT_MS = 12000;   // the most "Getting his extension price…" may show before today's Extend comes back
   // ---- the flow (app.js passes { S, cfg, submit, render, reload }) ----
   function controller(E) {
@@ -175,7 +176,7 @@
       S.ox.probe[pid] = mark;
       // An answer that never comes must not leave "Getting his extension price…" up for good (Codex focused review of a7ce1a63): after
       // PROBE_WAIT_MS, or on any failure, he gets today's Extend (enabled: false). A late answer after that changes nothing on screen.
-      function settle(res) { if (S.ox.probe[pid] !== mark) return res; S.ox.probe[pid] = { state: "ok", res: res }; E.render(true); return res; }
+      function settle(res) { if (S.ox.probe[pid] !== mark) return res; S.ox.probe[pid] = { state: "ok", res: res, at: Date.now() }; E.render(true); return res; }
       var wait = typeof E.setTimeout === "function" ? E.setTimeout : setTimeout;
       wait(function () { settle({ enabled: false, timedOut: true }); }, PROBE_WAIT_MS);
       return E.submit.extensionOptions(E.cfg, p.franchiseId, pid).then(settle, function () { return settle({ enabled: false }); });
@@ -194,13 +195,32 @@
       var p = p0(pid); if (!on(S) || !p || !mine(S, p)) { if (fallback) fallback(); return Promise.resolve(); }
       if (S.ox.sending[pid] && current(pid)) { S.sheet = "oxext"; E.render(); return Promise.resolve(); }   // a send is out: show it, start nothing
       var X = { pid: pid, step: "loading", opt: null, y2: null, y2txt: null, busy: false, note: "" };
-      S.ox.sheet = X; S.sheet = "oxext"; E.render();
+      // Keith 2026-12-03 ("When I click on extend, it doesn't pop up immediately"): the worker's answer the Actions box already has (under
+      // CACHE_MS old) opens the choices at once; the worker is asked again in the background and its fresh answer wins (refreshed)
+      var pr = S.ox.probe[pid], held = pr && pr.state === "ok" && pr.res && pr.res.enabled === true && pr.at && Date.now() - pr.at < CACHE_MS ? pr.res : null;
+      S.ox.sheet = X; S.sheet = "oxext";
+      if (held) startStep(X, held);
+      E.render();
       return E.submit.extensionOptions(E.cfg, p.franchiseId, pid).then(function (res) {
-        S.ox.probe[pid] = { state: "ok", res: res };
+        S.ox.probe[pid] = { state: "ok", res: res, at: Date.now() };
         if (S.ox.sheet !== X) return;
+        if (held) return refreshed(X, res, fallback);
         if (!res || res.enabled !== true) { S.ox.sheet = null; S.sheet = null; if (fallback) fallback(); else E.render(); return; }
         startStep(X, res); E.render();
       });
+    }
+    // the worker's fresh answer after the sheet opened on the one it already had: never mid-send; a run already under way, or Extend no longer
+    // offered, takes over as on a first open; new terms replace the old, and a confirm whose terms changed goes back to the choices
+    function refreshed(X, res, fallback) {
+      if (X.busy || X.step === "sending" || X.step === "result") return;
+      if (!res || res.enabled !== true) { S.ox.sheet = null; S.sheet = null; if (fallback) fallback(); else E.render(); return; }
+      var st = s(res.run && res.run.status);
+      if (st === "applied" || st === "unconfirmed" || st === "sending" || st === "claimed") { startStep(X, res); E.render(); return; }
+      var before = JSON.stringify(chosen(X));
+      X.res = res;
+      if (X.opt && !optionOf(res, X.opt)) X.opt = null;
+      if (X.step === "confirm" && JSON.stringify(chosen(X)) !== before) { X.step = "choose"; X.note = "His price was just updated. Check it again."; }
+      E.render();
     }
     function choose(key) {
       var X = S.ox.sheet; if (!X || X.busy || X.step !== "choose" && X.step !== "confirm") return;

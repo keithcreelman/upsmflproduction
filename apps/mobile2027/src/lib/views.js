@@ -1113,6 +1113,9 @@
   // R8: in recorded mode the marker is one short line, "Test · Recorded data", with the "Known issues" button; the two capture times are in About.
   function envBar(S) {
     var on = sampleOn(S), rec = !on && !!S.recorded;
+    // Keith 2026-12-03 ("Get rid of the real league nonsense up top"): the live Beta shows no bar, only the room the notch needs; the review copy,
+    // the Test target and Sample mode keep theirs (they are NOT the real league's working copy)
+    if (!on && S.submitMode && S.beta && S.writes !== false) return '<div class="envbar bare" aria-hidden="true"></div>';
     var txt = !on && S.submitMode ? (S.writes === false ? "Review copy · real league · view only" : S.beta ? "BETA · real league · moves are real" : "Test league · moves are real") : SM.envText(on, rec);   // the Test target writes to league 25625; the Beta target to the real league
     return '<div class="envbar' + (on ? " sample" : rec ? " rec" : "") + '"><span>' + esc(txt) + "</span>" + (rec ? ' <button class="link" data-act="about">Known issues</button>' : "") + "</div>";
   }

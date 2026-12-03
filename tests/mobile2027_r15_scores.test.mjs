@@ -100,7 +100,7 @@ function boot(opts = {}) {
       return answer(W.extHttp || 200, W.extAnswer || { status: "import_ok_log_dispatched", submission_id: "m1", details: {} });
     }
     // #1577: the worker's own Extend (the options read and the send); without opts/W.oxOptions the route is absent (an older worker: 404)
-    if (p === "/api/contracts/extension-options") { W.oxReads = (W.oxReads || 0) + 1; const ox = W.oxOptions || opts.oxOptions; return ox ? answer(200, ox) : answer(404, { ok: false, error: "not_found" }); }
+    if (p === "/api/contracts/extension-options") { W.oxReads = (W.oxReads || 0) + 1; if (W.oxGate) await W.oxGate; const ox = W.oxOptions || opts.oxOptions; return ox ? answer(200, ox) : answer(404, { ok: false, error: "not_found" }); }
     if (p === "/api/contracts/extension" && m === "POST") return answer(200, W.oxSend || { ok: true, enabled: true, status: "applied", player_id: b.player_id });
     if (p === "/commish-contract-update") {
       // W.applyExt: MFL takes the contract that was sent (what a real import does), so the read-back sees it
@@ -188,7 +188,8 @@ test("Home: a Live scoring card for the signed-in team, every opponent, the scor
   const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "home" }); await tick(60);
   const tx = text(a.html());
   t.match(tx, new RegExp("Live scoring Week " + FX.current_lineup_week.week + " Blake Bombers Proj 43\\.8 · this week 1-1 28\\.5"), "the shared core: 28.5 now, 43.8 projected (Shaheed 16 × 20/60 left + Judkins 10)");
-  t.match(tx, /vs Gride 28\.5–18\.0 Winning/); t.match(tx, /vs CBP 28\.5–30\.0 Losing/);
+  // Keith 2026-12-03 ("we should also see the projected as well"): each game row has both projections under the score
+  t.match(tx, /vs Gride 28\.5–18\.0 Proj 43\.8–22\.5 Winning/); t.match(tx, /vs CBP 28\.5–30\.0 Proj 43\.8–30\.0 Losing/);
   t.match(a.html(), /data-act="scopen"[^>]*>Open scores</);
   t.deepEqual(a.W.liveReads, [String(FX.current_lineup_week.week) + "|1"], "one read, this week, with details");
   t.equal(a.W.posts.length, 0);
@@ -544,7 +545,8 @@ test("News: a story about two players counts for both (Keith 11-29: ESPN tagged 
 
 test("Beta target (Keith 11-29, read/write on the real league): the production worker's missing routes are never asked for; their screens stay off; writes carry no Idempotency-Key header", async () => {
   const a = await boot2({ beta: true }); await tick(40);
-  t.match(text(a.html()), /BETA · real league · moves are real/, "the bar says this is the real league");
+  // Keith 2026-12-03 ("Get rid of the real league nonsense up top"): no bar on the live Beta, only the notch's room
+  t.doesNotMatch(text(a.html()), /real league|moves are real/i, "no real-league bar"); t.match(a.html(), /<div class="envbar bare" aria-hidden="true"><\/div>/);
   await a.click({ "data-act": "nav", "data-v": "league" }); await tick(60);
   t.match(a.html(), /<div class="scbtns"><button class="btn" data-act="scnfl">NFL scores<\/button><\/div>/, "no Scoring settings (its route isn't on production yet)");
   await a.click({ "data-act": "scnfl" }); await tick(40);
@@ -580,7 +582,7 @@ test("Refresh: every 30 s while a game is live and the screen is up; none on Tea
   const n = a.W.timers.length; await a.click({ "data-act": "nav", "data-v": "team" }); await tick(20); t.equal(a.W.timers.length, n, "Team is not a scores screen: no timer");
   const b = await boot2({ live: LIVE({ meFinal: true }) }); await b.click({ "data-act": "nav", "data-v": "home" }); await tick(40);
   t.equal(b.W.timers.filter((x) => x === 30000).length, 0, "every game final: no refresh");
-  t.match(text(b.html()), /vs Gride 40\.5–20\.0 Won/, "final words");
+  t.match(text(b.html()), /vs Gride 40\.5–20\.0 Proj [0-9.]+–[0-9.]+ Won/, "final words");
 });
 
 test("Trades live in Team (Keith 2026-11-28), not League; Scores errors say so with Try again", async () => {
@@ -888,6 +890,28 @@ test("#1577 the worker answers enabled:true: Extend opens the worker's options a
   t.deepEqual(a.W.posts[0].body, { franchise_id: "0010", player_id: "13299", option: "ext1", expected_contract_info: KITTLE_OX.options[0].terms.contract_info });
   t.match(a.W.posts[0].key, /^m27-/, "the Test target sends its Idempotency-Key");
   t.match(text(a.html()), /Extended MFL shows his new contract\./);
+});
+// Keith 2026-12-03 ("When I click on extend, it doesn't pop up immediately"): the answer the Actions box already has opens the choices at once;
+// the worker is still asked again, and its fresh answer wins
+test("#1577 Extend opens at once on the Actions box's answer; the worker is asked again and a run already under way takes over", async () => {
+  const a = await extOpen({ cfg: { ownerExtension: true }, oxOptions: KITTLE_OX }); await tick(20);
+  const n = a.W.oxReads; let release; a.W.oxGate = new Promise((r) => { release = r; });
+  await a.click({ "data-act": "oxext", "data-v": "13299" });
+  t.match(text(a.html()), /Extend George Kittle Close Now: Vet-FAA · 1 year left · \$29,000 this season Choose 1 more year/, "the choices show at once");
+  t.doesNotMatch(text(a.html()), /Getting his extension price/);
+  t.equal(a.W.oxReads, n + 1, "and the worker is asked again");
+  a.W.oxOptions = { ...KITTLE_OX, run: { status: "applied" } }; release(); await tick(30);
+  t.match(text(a.html()), /His extension this season is in MFL\./, "its fresh answer (already extended) replaces the choices");
+  t.equal(a.W.posts.length, 0);
+  // a confirm whose terms changed in the fresh answer goes back to the choices, with a note; nothing is sent
+  const b = await extOpen({ cfg: { ownerExtension: true }, oxOptions: KITTLE_OX }); await tick(20);
+  let go; b.W.oxGate = new Promise((r) => { go = r; });
+  await b.click({ "data-act": "oxext", "data-v": "13299" }); await b.click({ "data-act": "oxopt", "data-v": "ext1" }); await b.click({ "data-act": "oxnext" });
+  t.match(text(b.html()), /Confirm Contract type Vet-Ext1/);
+  const o = JSON.parse(JSON.stringify(KITTLE_OX)); o.options[0].terms.salary_year2 = 41000; o.options[0].terms.contract_info = o.options[0].terms.contract_info.replace("39", "41");
+  b.W.oxOptions = o; go(); await tick(30);
+  t.match(text(b.html()), /His price was just updated\. Check it again\./); t.doesNotMatch(b.html(), /data-act="oxgo"/);
+  t.equal(b.W.posts.length, 0);
 });
 test("#1577 on the Beta (Stage D): ownerExtension true with contractWrites still false — the worker's flow runs, the page's own Extend/MYM sends stay off", async () => {
   // a Beta config without ownerExtension asks the worker nothing (the pre-activation state)

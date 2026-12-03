@@ -104,7 +104,7 @@
     var fid = viewFid(S), me = c.team(fid), oppIds = opponents(c, fid), opps = oppIds.map(c.team), rec = c.LS.h2hRecord(c.source, me, opps);
     // A8 (Keith 2026-11-30 design review): each game row opens that game in League › Scores
     var rows = opps.map(function (o, i) {
-      return '<button class="scmini scminib" data-act="schome" data-v="' + esc(fid + "|" + oppIds[i]) + '" aria-label="' + esc("Open the game vs " + o.name) + '"><span class="in">vs ' + esc(o.name) + '</span><span class="scn">' + f1(me.live) + "–" + f1(o.live) + "</span>" + pill(c.LS.outcome(c.source, me, o)) + '<span class="lgchev" aria-hidden="true"></span></button>';
+      return '<button class="scmini scminib" data-act="schome" data-v="' + esc(fid + "|" + oppIds[i]) + '" aria-label="' + esc("Open the game vs " + o.name) + '"><span class="in">vs ' + esc(o.name) + '</span><span class="scn">' + f1(me.live) + "–" + f1(o.live) + "<small class=\"mu\">Proj " + f1(me.projFinal) + "–" + f1(o.projFinal) + "</small></span>" + pill(c.LS.outcome(c.source, me, o)) + '<span class="lgchev" aria-hidden="true"></span></button>';
     }).join("");
     return '<div class="card bandc sccard">' + head + '<div class="scme"><span class="in"><b>' + esc(me.name) + '</b><small class="mu">Proj ' + f1(me.projFinal) + (opps.length && (rec.w || rec.l || rec.t) ? " · this week " + rec.str : "") + '</small></span><span class="scbig">' + f1(me.live) + "</span></div>" +
       (rows || '<div class="ex">No opponent this week.</div>') + btn("scopen", "btn pri blk", "", "Open scores") + "</div>";

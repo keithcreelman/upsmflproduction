@@ -1181,3 +1181,6 @@ mark{background:color-mix(in srgb,var(--ac) 22%,transparent);color:inherit;borde
 
 /* Keith 2026-12-03: Eliminated is not a clinch; a red outline, never the clinched green */
 .lgtag.el{color:var(--cr);border-color:var(--cr);background:transparent}
+
+/* Keith 2026-12-03: the live Beta has no environment bar, only the notch's room (0 in a browser tab) */
+.envbar.bare{min-height:env(safe-area-inset-top,0px);padding:env(safe-area-inset-top,0px) 0 0;border-bottom:0;background:transparent}
