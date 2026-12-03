@@ -264,6 +264,8 @@
       if (o.key === "extend" && own && S.oxUi) {
         S.oxUi.want(S, p);
         if (S.oxUi.serverOn(S, p)) return '<button class="btn pri cxpb" data-act="oxext" data-v="' + esc(p.id) + '" aria-label="' + esc(o.label + " " + p.name + (when ? ", " + when : "")) + '">' + esc(o.label) + (left ? " · " + esc(left) : "") + "</button>";
+        // while the answer is on its way, say so (never the "no price" line, which is about today's flow)
+        if (S.oxUi.checking && S.oxUi.checking(S, p)) return '<div class="cxpi"><span><b>' + esc(o.label) + "</b> open" + (when ? " " + esc(when) : "") + "</span><small>Getting his extension price…</small></div>";
       }
       if (go) return '<button class="btn pri cxpb" data-act="' + (o.key === "mym" ? "cxmym" : "cxext") + '" data-v="' + esc(p.id) + '" aria-label="' + esc(o.label + " " + p.name + (when ? ", " + when : "")) + '">' + esc(o.label) + (left ? " · " + esc(left) : "") + "</button>" + note;
       // #1572 (Keith's phone review, Kirk Cousins): three separate facts, never folded into one: WHY the action is open (the window rule that

@@ -160,6 +160,8 @@
   // probe: { state: "loading" } | { state: "ok", res }. A player with no probe yet is asked for (app.js reads S.ox.want after drawing).
   function serverOn(S, p) { var pr = on(S) && p && S.ox.probe[p.id]; return !!(pr && pr.state === "ok" && pr.res && pr.res.enabled === true); }
   function want(S, p) { if (on(S) && p && mine(S, p) && !S.ox.probe[p.id]) S.ox.want = p.id; }
+  // still waiting for the worker's answer about him (asked, or about to be): the Actions box says so instead of today's "no price" line
+  function checking(S, p) { if (!on(S) || !p || !mine(S, p)) return false; var pr = S.ox.probe[p.id]; return !pr || pr.state === "loading"; }
 
   // ---- the flow (app.js passes { S, cfg, submit, render, reload }) ----
   function controller(E) {
@@ -264,6 +266,6 @@
     return { probe: probe, open: open, choose: choose, typed: typed, review: review, back: back, close: close, confirm: confirm, check: check, again: again };
   }
 
-  return { fresh: fresh, on: on, serverOn: serverOn, want: want, loadedPreview: loadedPreview, loadedContractInfo: loadedContractInfo, parseK: parseK, chosen: chosen,
+  return { fresh: fresh, on: on, serverOn: serverOn, want: want, checking: checking, loadedPreview: loadedPreview, loadedContractInfo: loadedContractInfo, parseK: parseK, chosen: chosen,
     sheet: sheet, loadedOut: loadedOut, controller: controller };
 });
