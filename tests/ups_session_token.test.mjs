@@ -317,6 +317,25 @@ test("round 3: the deny list (one list, case-insensitive) and every token route 
   for (const k of ["commishoverride", "commishoverrideflag", "iscommish", "admin", "dryrun", "silencediscord", "confirmstalesalary", "forcestalesalary", "overrideeraretention", "overrideireligibility", "overridetagdeadline"]) t.ok(DENIED_FLAG_KEYS.has(k), "flag: " + k);
 });
 
+test("a sign-in token is held to the active season: a request naming another season is refused and writes nothing", async () => {
+  const { env, mfl } = fresh();
+  const tok = (await signIn(env, "tok-B")).token;
+  const count = () => env.UPS_MFL_DB.raw.prepare("SELECT total_changes() AS n").get().n;
+  const old = (v) => JSON.parse(JSON.stringify(v).replace(/"2026"/g, '"2025"'));
+  for (const [k, q, body, why] of APP) {
+    const [m, p] = route(k);
+    if (m !== "POST") continue;
+    for (const [label, query, payload] of [["address", q.includes("YEAR=") ? q.replace("YEAR=2026", "YEAR=2025") : `${q}&YEAR=2025`, body ? old(body) : body], ["body", q.replace("&YEAR=2026", ""), { ...old(body || {}), season: "2025" }]]) {
+      const before = count();
+      const r = await callWorker(env, m, `${p}?L=74598${query}`, { ...H(tok), body: payload });
+      t.equal(r.status, 403, `${why} (${label}): ${r.status} ${r.text.slice(0, 200)}`);
+      t.equal(r.json && (r.json.code || r.json.error), "season_not_active", `${why} (${label}): ${r.text.slice(0, 200)}`);
+      t.equal(count(), before, `${why} (${label}): no database change`);
+    }
+  }
+  t.equal(mfl.writes().length, 0);
+});
+
 test("round 3: owner-legitimate 2.0 app bodies pass the binder (Extend and MYM with commish_override_flag:0 and dry_run:0 included)", async () => {
   const { env } = fresh();
   const tok = (await signIn(env, "tok-B")).token;

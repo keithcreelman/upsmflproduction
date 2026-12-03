@@ -54,6 +54,15 @@ test("decline calls it off; only the two partners, as themselves, may answer", a
   t.equal((await call(env, "tok-B", { id: TRADE_ID, action: "accept" })).status, 409, "a called-off trade can't be accepted");
 });
 
+test("naming another season doesn't make an old trade answerable", async () => {
+  const env = makeEnv({ env: { TRADE_3WAY_APP_RESPOND: "1", TRADE_3WAY_EXECUTE: "0" } }); seedTrade(env, { season: "2025" }); discord.reset();
+  for (const action of ["accept", "decline"]) {
+    const r = await call(env, "tok-B", { id: TRADE_ID, action }, "&YEAR=2025");
+    t.equal(r.status, 409, `${action}: ${JSON.stringify(r.json)}`); t.equal(r.json.code, "wrong_season");
+    t.equal(readRow(env).team_b_state, "pending"); t.equal(readRow(env).status, "collecting");
+  }
+});
+
 test("the Discord button still answers exactly as before (it now shares the same core)", async () => {
   const env = world();
   const press = (u, a) => ({ data: { custom_id: "tr3:" + a + ":" + TRADE_ID }, member: { user: { id: u } } });
