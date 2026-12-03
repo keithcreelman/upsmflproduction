@@ -11,7 +11,7 @@
   // and the ?v= cache-buster in index.html — bump all three together on each
   // ship. The boot-time checkForUpdate() compares this to the DEPLOYED
   // version.json and surfaces a reload banner when a stale cache is detected.
-  var BUILD = "2026.12.03.2";
+  var BUILD = "2026.12.03.3";
   var WORKER_BASE_DEFAULT = "https://upsmflproduction.keith-creelman.workers.dev";
   var LEAGUE_ID_DEFAULT = "74598";
 
@@ -466,6 +466,17 @@
       }, function () { fail("the worker couldn’t be reached"); });
   }
 
+  // BL-M27 (Keith 2026-12-03: "sign in and log on from MFL 1.0 ... hide it in the settings"): the address that opens
+  // UPS 2.0 signed in as this owner. The 2.0 app reads MFL_USER_ID from its address once, keeps it on the phone and
+  // removes it from the address bar (apps/mobile2027/src/lib/submit.js capture()) — the same hand-off MFL's own home-page
+  // link makes. The test site serves 2.0 at /m2/ on the same address, where the sign-in is already shared.
+  function ups2BetaUrl(token, host) {
+    var h = String(host || "");
+    var base = /(^|\.)ups-test-25625\.pages\.dev$/i.test(h) ? "/m2/" : "https://ups-2027-beta.pages.dev/";
+    var t = String(token || "").trim();
+    if (!t) return "";
+    return base + "?MFL_USER_ID=" + encodeURIComponent(t);
+  }
   function getStoredMflUserId() {
     try {
       var v = window.localStorage && window.localStorage.getItem("ups_mfl_user_id");
@@ -3647,6 +3658,8 @@
         switchTeamBtn +
       '</div>' +
       '<a class="ups-m-desktop-link" href="#more/rules">' + ic("book-open") + 'Rules</a>' +
+      // BL-M27: only when signed in; the link is built at the tap, so the sign-in never sits in the page
+      (getStoredMflUserId() ? '<button class="ups-m-desktop-link" id="ups-m-open-ups2" style="cursor:pointer;background:none;font-size:14px">' + ic("external-link") + 'Open UPS 2.0 (Beta)</button>' : '') +
       // Explicit refresh button (Keith MobileNotesV1: previously the only
       // refresh affordance was the pull-to-refresh gesture, which Keith
       // noted "doesn't do anything" — likely because it's only visible
@@ -3658,6 +3671,16 @@
     var soBtn = document.getElementById("ups-m-sign-out");
     if (soBtn) soBtn.addEventListener("click", function () {
       if (window.confirm("Sign out? You'll need to sign in via MFL again to make changes.")) signOut();
+    });
+    var u2Btn = document.getElementById("ups-m-open-ups2");
+    if (u2Btn) u2Btn.addEventListener("click", function () {
+      var url = ups2BetaUrl(getStoredMflUserId(), window.location && window.location.hostname);
+      if (!url) return;
+      // one new tab (the 1.0 app stays as it was). window.open(..., "noopener") always returns null, so a fallback on its
+      // return value would open 2.0 twice; a temporary link opens it exactly once.
+      var a = document.createElement("a");
+      a.href = url; a.target = "_blank"; a.rel = "noopener";
+      document.body.appendChild(a); a.click(); a.remove();
     });
     var stBtn = document.getElementById("ups-m-switch-team");
     if (stBtn) stBtn.addEventListener("click", switchTeam);
