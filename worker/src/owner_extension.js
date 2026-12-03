@@ -41,6 +41,9 @@ export const OWNER_EXT_PATHS = Object.freeze({
 });
 export const LOADED_CAP = 5;
 export const CLAIM_STALE_MS = 2 * 60 * 1000;
+// After a send, a read-back MFL won't answer (it rate-limits bursts with HTTP 429), or one that still shows the old contract
+// after MFL said OK, is tried again after these waits before the send is called unconfirmed. Reads only; never sends.
+export const READBACK_WAITS_MS = [1500, 4000];
 /** An unconfirmed send may be released only this long after it was sent (MFL answers an import within seconds). */
 export const RELEASE_QUIET_MS = 10 * 60 * 1000;
 export const RUNS_TABLE = "ups_owner_extension_runs";
@@ -285,6 +288,7 @@ export async function moveRun(db, k, from, to, fields, nowIso) {
  *   review()            → { ok, review: { "1YR": {canonical, eligibility, reason?, detail?}, "2YR": {...} }, live, playerName, position } | { ok:false, http, reason, detail }
  *   loaded()            → { others: number|null }
  *   readPlayer()        → { salary, contractYear, contractStatus, contractInfo } | null   (MFL salaries export, uncached)
+ *   sleep(ms), readbackWaitsMs   optional: the read-back's waits (default READBACK_WAITS_MS)
  *   postImport(xml)     → { status, text }   (throws when no answer arrives)
  *   recordHistory(terms, prior, k) → writes the audit + master rows with historyMark() in one batch, guarded by HISTORY_GUARD; then announces
  *   fault               "" | "lose_mfl_answer"   (test deployments only; the route decides)
@@ -353,10 +357,20 @@ export async function submitOwnerExtension(deps, input) {
 }
 
 /** After a send (or on a status read): read MFL and record what it shows. Never sends anything. */
+async function readBack(deps, terms, prior, verdict) {
+  const waits = Array.isArray(deps.readbackWaitsMs) ? deps.readbackWaitsMs : READBACK_WAITS_MS;
+  const sleep = typeof deps.sleep === "function" ? deps.sleep : (ms) => new Promise((r) => setTimeout(r, ms));
+  let seen = readbackState(await deps.readPlayer().catch(() => null), terms, prior);
+  for (const ms of waits) {
+    if (!(seen === "unreadable" || (verdict === "ok" && seen === "unchanged"))) break;
+    await sleep(ms);
+    seen = readbackState(await deps.readPlayer().catch(() => null), terms, prior);
+  }
+  return seen;
+}
 async function settle(deps, k, terms, prior, verdict, skipReadback) {
   const nowIso = () => new Date(deps.nowMs()).toISOString();
-  const live = skipReadback ? null : await deps.readPlayer().catch(() => null);
-  const seen = readbackState(live, terms, prior);
+  const seen = skipReadback ? readbackState(null, terms, prior) : await readBack(deps, terms, prior, verdict);
   if (seen === "applied") {
     await moveRun(deps.db, k, ["sending", "unconfirmed"], "applied", { settled_at_utc: nowIso(), detail: verdict }, nowIso()).catch(() => false);
     await finishHistory(deps, k, terms, prior);
