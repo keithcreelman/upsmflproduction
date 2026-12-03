@@ -17,10 +17,11 @@
     try {
       var u = new URL(root.location.href);
       // the fragment's parts are left exactly as written (a bare route like "home" stays "home"); only the sign-in pair goes
-      var parts = u.hash.replace(/^#/, "").split("&"), fromHash = "", kept = [];
+      // the FIRST sign-in pair decides: an empty or malformed first value is no sign-in, never a fall-through to a later one
+      var parts = u.hash.replace(/^#/, "").split("&"), fromHash = "", seen = false, kept = [];
       for (var i = 0; i < parts.length; i++) {
         if (parts[i].indexOf(SESSION + "=") === 0) {
-          if (!fromHash) { try { fromHash = decodeURIComponent(parts[i].slice(SESSION.length + 1).replace(/\+/g, " ")); } catch (e) { fromHash = ""; } }
+          if (!seen) { seen = true; try { fromHash = decodeURIComponent(parts[i].slice(SESSION.length + 1).replace(/\+/g, " ")).trim(); } catch (e) { fromHash = ""; } }
         } else if (parts[i]) kept.push(parts[i]);
       }
       var inHash = kept.length !== parts.filter(function (x) { return x; }).length;

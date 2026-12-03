@@ -56,4 +56,13 @@ test("a bare route in the fragment stays exactly as written (Codex round 3: #hom
   t.equal(c.store.ups_mfl_user_id, undefined, "a malformed encoding is not a sign-in"); t.equal(c.out.replaced, null);
 });
 
+test("duplicates: the first sign-in pair decides; an empty or malformed first value is no sign-in (Codex round 4)", () => {
+  const a = load("https://ups-2027-beta.pages.dev/#MFL_USER_ID=&MFL_USER_ID=" + encodeURIComponent(TOKEN));
+  t.equal(a.store.ups_mfl_user_id, undefined); t.equal(a.out.replaced, null);
+  const b = load("https://ups-2027-beta.pages.dev/#MFL_USER_ID=%E0%A4%A&MFL_USER_ID=" + encodeURIComponent(TOKEN));
+  t.equal(b.store.ups_mfl_user_id, undefined);
+  const c = load("https://ups-2027-beta.pages.dev/#MFL_USER_ID=" + encodeURIComponent(TOKEN) + "&MFL_USER_ID=other");
+  t.equal(c.store.ups_mfl_user_id, TOKEN, "the first value, not the second"); t.equal(c.out.replaced, "/");
+});
+
 await run("mobile2027_signin_capture");
