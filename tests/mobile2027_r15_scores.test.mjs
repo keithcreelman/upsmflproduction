@@ -957,7 +957,15 @@ test("#1577 Extend opens at once on the Actions box's answer; the worker is aske
   a1(); q1(); await tick(30);   // A's old answer lands last
   f.W.oxGate = new Promise(() => {}); await f.click({ "data-act": "cxext", "data-v": "13299" });   // C opens on what is in hand
   t.match(text(f.html()), /2027 \$41,000/, "the newer terms, never A's"); t.doesNotMatch(text(f.html()), /2027 \$39,000/);
-  t.equal(f.W.posts.length, 0);
+  t.equal(f.W.posts.length, 0);  // Codex #1592 round 4: Back closes the sheet (S.sheet) without clearing it in the extension state; its late answer is not stored either
+  const g = await extOpen({ cfg: { ownerExtension: true }, oxOptions: o }); await tick(20);   // the Actions box holds the NEW terms
+  let lateB; g.W.oxGate = new Promise((r) => { lateB = r; }); g.W.oxOptions = KITTLE_OX;   // its refresh will answer with OLD terms
+  await g.click({ "data-act": "oxext", "data-v": "13299" }); t.match(text(g.html()), /2027 \$41,000/);
+  await g.pop(""); t.doesNotMatch(text(g.html()), /Extend George Kittle Close/, "Back closed it");
+  lateB(); await tick(30);
+  g.W.oxGate = new Promise(() => {}); await g.click({ "data-act": "oxext", "data-v": "13299" });
+  t.match(text(g.html()), /2027 \$41,000/, "reopened on what was in hand, not the closed sheet's late answer"); t.doesNotMatch(text(g.html()), /2027 \$39,000/);
+  t.equal(g.W.posts.length, 0);
 });
 test("#1577 on the Beta (Stage D): ownerExtension true with contractWrites still false — the worker's flow runs, the page's own Extend/MYM sends stay off", async () => {
   // a Beta config without ownerExtension asks the worker nothing (the pre-activation state)

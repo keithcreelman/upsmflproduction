@@ -170,6 +170,8 @@
     var S = E.S;
     function p0(pid) { return S.model && S.model.byId[pid]; }
     function sends(pid) { return (S.ox.sent && S.ox.sent[pid]) || 0; }   // how many sends this player has had this visit
+    // the sheet is the one on screen (Back and other closes clear S.sheet and may leave S.ox.sheet behind: Codex #1592 round 4)
+    function live(X) { return S.ox.sheet === X && S.sheet === "oxext"; }
     function current(pid) { var X = S.ox.sheet; return X && X.pid === pid ? X : null; }
     function probe(pid) {
       var p = p0(pid); if (!on(S) || !p || !mine(S, p) || S.ox.probe[pid]) return Promise.resolve(null);
@@ -206,10 +208,9 @@
       return E.submit.extensionOptions(E.cfg, p.franchiseId, pid).then(function (res) {
         // Codex #1592 MAT-1: on the held path the owner can act before this answers; an answer for a closed sheet, or one overtaken by a send
         // or a reload (gen moved on), is thrown away and never written back (it could bring back Extend after a send landed)
-        if (sends(pid) !== ep || S.ox.sheet !== X) return;   // Codex #1592 MAT-3: only the open sheet's own answer is stored
+        if (sends(pid) !== ep || !live(X)) return;   // Codex #1592 MAT-3/round 4: only the sheet on screen stores its answer
         if (held && ( X.gen !== 1 || X.busy || X.step === "sending" || X.step === "result")) return;
         S.ox.probe[pid] = { state: "ok", res: res, at: Date.now() };
-        if (S.ox.sheet !== X) return;
         if (held) return refreshed(X, res, fallback);
         if (!res || res.enabled !== true) { S.ox.sheet = null; S.sheet = null; if (fallback) fallback(); else E.render(); return; }
         startStep(X, res); E.render();
@@ -270,7 +271,7 @@
     function reload(X, note) {
       var p = p0(X.pid), g = X.gen = (X.gen || 0) + 1; X.step = "loading"; X.note = note || ""; E.render();
       return E.submit.extensionOptions(E.cfg, p.franchiseId, X.pid).then(function (res) {
-        if (S.ox.sheet !== X || X.gen !== g) return;
+        if (!live(X) || X.gen !== g) return;
         if (!res || res.enabled !== true) { finish(X, { kind: "refused", text: "Couldn’t load the new terms. Nothing was changed." }); E.render(); return; }
         S.ox.probe[X.pid] = { state: "ok", res: res };
         startStep(X, res); X.note = note || ""; E.render();
