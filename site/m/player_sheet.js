@@ -1679,8 +1679,135 @@
     });
   }
 
-  // In-app Extend — fetch precomputed options, show picker, submit.
+  // In-app Extend. Where the worker applies owners' extensions (front_office_extend_owner.js), its own options and answer
+  // are used; otherwise (or with an older worker) the precomputed options and the commissioner-receipt flow below.
   function handleExtensionPick() {
+    var OX = window.UPS_OWNER_EXT;
+    var s = window.UPS_MOBILE.state;
+    showExtensionLoadingSheet();
+    if (!OX) return handleExtensionPickLegacy();
+    var a = ownerExtArgs();
+    OX.loadOptions(a).then(function (res) {
+      if (res && res.enabled) return renderOwnerExtensionSheet(res, a);
+      return handleExtensionPickLegacy();
+    });
+  }
+  function ownerExtArgs() {
+    var s = window.UPS_MOBILE.state;
+    return { workerBase: window.UPS_MOBILE.api.workerBase(), leagueId: s.ctx.leagueId, year: s.ctx.year, pid: footerState.pid, fid: s.viewerFranchiseId,
+      testFault: (function () { try { return new URLSearchParams(window.location.search).get("ext_test_fault") || ""; } catch (e) { return ""; } })() };
+  }
+  function fmtTerms(t) {
+    var by = t.salary_by_year || {};
+    var years = Object.keys(by).sort().map(function (k) { return "Y" + k + " " + U.fmtUsd(by[k]); }).join(" · ");
+    return years + " — TCV " + U.fmtUsd(t.tcv) + " · GTD " + U.fmtUsd(t.gtd);
+  }
+  function setExtBody(html, sub) {
+    ensureExtMount();
+    var subEl = document.getElementById("ups-m-ext-sub");
+    if (subEl && sub != null) subEl.textContent = sub;
+    var body = document.getElementById("ups-m-ext-body");
+    if (body) body.innerHTML = html;
+    return body;
+  }
+  function renderOwnerExtensionSheet(res, a) {
+    if (res.run && (res.run.status === "applied" || res.run.status === "unconfirmed" || res.run.status === "sending")) return ownerExtAnswer(res.run, a);
+    if (!res.eligible) {
+      return setExtBody('<div class="ups-m-sheet-empty">' + U.escapeHtml(res.detail || "This player can't be extended right now.") + '</div>', "Not available");
+    }
+    var rows = (res.options || []).filter(function (o) { return o.terms; }).map(function (o) {
+      return '<button class="ups-m-drop-row" data-ox-key="' + U.escapeHtml(o.key) + '"><div class="body">' +
+        '<div class="name">' + U.escapeHtml(o.label) + ' → ' + U.escapeHtml(o.terms.status) + '</div>' +
+        '<div class="sub">' + U.escapeHtml(fmtTerms(o.terms)) + '</div></div></button>';
+    }).join("");
+    var loaded = (res.options || []).filter(function (o) { return o.key === "ext2-loaded"; })[0];
+    if (loaded) {
+      rows += loaded.available
+        ? '<button class="ups-m-drop-row" data-ox-key="ext2-loaded" style="border-top:1px dashed var(--line);margin-top:6px"><div class="body"><div class="name" style="color:var(--accent)">Extend 2 years, loaded (FL/BL)…</div>' +
+          '<div class="sub">Year 1 stays at the current salary; split years 2 and 3 (each at least ' + U.fmtUsd(loaded.constraints.min_year) + ').</div></div></button>'
+        : '<div class="ups-m-sheet-empty">Loaded extension not available: ' + U.escapeHtml(loaded.reason === "loaded_cap" ? "your team is at the 5-loaded limit." : "your loaded contracts couldn't be counted right now.") + '</div>';
+    }
+    var body = setExtBody(rows, "Pick an option. The league checks it and writes it to MFL.");
+    if (!body) return;
+    var btns = body.querySelectorAll("[data-ox-key]");
+    for (var i = 0; i < btns.length; i++) btns[i].addEventListener("click", function () {
+      var key = this.getAttribute("data-ox-key");
+      var opt = (res.options || []).filter(function (o) { return o.key === key; })[0];
+      if (!opt) return;
+      if (key === "ext2-loaded") return renderOwnerLoadedSheet(res, opt, a);
+      confirmOwnerExtension(a, key, opt.terms.contract_info, opt.terms.status + "\n" + fmtTerms(opt.terms));
+    });
+  }
+  function renderOwnerLoadedSheet(res, opt, a) {
+    var OX = window.UPS_OWNER_EXT, c = opt.constraints;
+    var flat2 = ((res.options || []).filter(function (o) { return o.key === "ext2"; })[0] || {}).terms;
+    var y2 = c.future_aav;
+    var body = setExtBody(
+      '<div class="ups-m-rstr-summary"><div class="row"><span class="lbl">Year 1 (stays):</span> <span class="val">' + U.fmtUsd(c.current_salary) + '</span></div>' +
+      '<div class="row"><span class="lbl">Years 2 + 3:</span> <span class="val">' + U.fmtUsd(c.extension_total) + '</span></div>' +
+      '<div class="row"><span class="lbl">Each year at least</span> <span class="val">' + U.fmtUsd(c.min_year) + '</span></div></div>' +
+      '<div class="ups-m-rstr-field"><label>Year 2 salary ($1,000 steps)</label><input type="number" step="1000" id="ups-m-oxl-y2" inputmode="numeric" value="' + y2 + '" /></div>' +
+      '<div class="ups-m-rstr-derived"><div class="row"><span class="lbl">Year 3:</span> <span class="val" id="ups-m-oxl-y3">—</span></div>' +
+      '<div class="row"><span class="lbl">Status:</span> <span class="val" id="ups-m-oxl-st">—</span></div></div>' +
+      '<div id="ups-m-oxl-msg"></div><button class="btn-act ext" id="ups-m-oxl-go" style="width:100%;margin-top:12px">Extend (loaded)</button>',
+      "Loaded 2-year extension");
+    if (!body) return;
+    var inp = document.getElementById("ups-m-oxl-y2"), go = document.getElementById("ups-m-oxl-go");
+    function upd() {
+      var p = OX.loadedPreview(c, inp.value);
+      document.getElementById("ups-m-oxl-y3").textContent = U.fmtUsd(p.y3);
+      document.getElementById("ups-m-oxl-st").textContent = p.suffix ? "Vet-Ext2-" + p.suffix : "—";
+      document.getElementById("ups-m-oxl-msg").innerHTML = p.error ? '<div class="ups-m-rstr-err">' + U.escapeHtml(p.error) + '</div>' : "";
+      go.disabled = !!p.error;
+      return p;
+    }
+    inp.addEventListener("input", upd);
+    go.addEventListener("click", function () {
+      var p = upd(); if (p.error) return;
+      var info = OX.loadedContractInfo(flat2, p.y2);
+      a.y2 = p.y2;
+      confirmOwnerExtension(a, "ext2-loaded", info, "Vet-Ext2-" + p.suffix + "\nY1 " + U.fmtUsd(c.current_salary) + " · Y2 " + U.fmtUsd(p.y2) + " · Y3 " + U.fmtUsd(p.y3));
+    });
+    upd();
+  }
+  function confirmOwnerExtension(a, key, expected, summary) {
+    if (!window.confirm("Extend " + footerState.name + "?\n\n" + summary + "\n\nThis changes the contract in MFL.")) return;
+    setExtBody('<div class="ups-m-sheet-loading">Sending to MFL…</div>', "Working");
+    window.UPS_OWNER_EXT.submit({ workerBase: a.workerBase, leagueId: a.leagueId, year: a.year, pid: a.pid, fid: a.fid, option: key, expected: expected, y2: a.y2, testFault: a.testFault })
+      .then(function (r) { return ownerExtAnswer(r, a); });
+  }
+  // One place shows every answer. An answer that never arrived is never re-sent: the status is read instead.
+  function ownerExtAnswer(r, a) {
+    var st = r && r.status;
+    if (st === "no_answer") {
+      setExtBody('<div class="ups-m-sheet-loading">No answer came back. Checking what MFL shows…</div>', "Checking");
+      return window.UPS_OWNER_EXT.status(a).then(function (x) {
+        if (x.status === "none") return setExtBody('<div class="ups-m-sheet-empty">Nothing was recorded, so nothing was sent to MFL. You can try again.</div>', "Not sent");
+        return ownerExtAnswer(x.status === "no_answer" ? { status: "unconfirmed", message: "The league couldn't be reached. Don't send it again; check again in a minute." } : x, a);
+      });
+    }
+    if (st === "applied") {
+      window.UPS_MOBILE.ui.showToast("Extended ✓ " + ((r.terms && r.terms.status) || ""), "ok");
+      setExtBody('<div class="ups-m-sheet-empty">' + U.escapeHtml(r.message || "Extended. MFL shows the new contract.") + (r.terms ? '<br>' + U.escapeHtml(r.terms.status + " — " + fmtTerms(r.terms)) : "") + '</div>', "Done");
+      return window.UPS_MOBILE.actions.reloadData().then(function () { window.UPS_MOBILE.route.renderRoute(); });
+    }
+    if (st === "unconfirmed" || st === "sending") {
+      var body = setExtBody('<div class="ups-m-sheet-empty">' + U.escapeHtml(r.message || "Sent to MFL and not confirmed yet. Don't send it again.") + '</div>' +
+        '<button class="btn-act ext" id="ups-m-ox-check" style="width:100%;margin-top:12px">Check status</button>', "Not confirmed yet");
+      var b = document.getElementById("ups-m-ox-check");
+      if (b) b.addEventListener("click", function () { setExtBody('<div class="ups-m-sheet-loading">Checking MFL…</div>', "Checking"); window.UPS_OWNER_EXT.status(a).then(function (x) { ownerExtAnswer(x, a); }); });
+      return body;
+    }
+    if (r && r.reason === "terms_changed") {
+      return window.UPS_OWNER_EXT.loadOptions(a).then(function (res) {
+        renderOwnerExtensionSheet(res, a);
+        window.UPS_MOBILE.ui.showToast("The price changed. Review the new terms; nothing was changed.", "err");
+      });
+    }
+    return setExtBody('<div class="ups-m-sheet-empty" style="color:var(--danger)">' + U.escapeHtml((r && r.message) || "Not extended.") + '</div>', "Not extended");
+  }
+
+  function handleExtensionPickLegacy() {
     var FOX = window.UPS_FRONT_OFFICE_EXT;
     if (!FOX) return;
     var s = window.UPS_MOBILE.state;
