@@ -931,6 +931,21 @@ test("#1577 Extend opens at once on the Actions box's answer; the worker is aske
   t.match(text(d.html()), /The price changed\. Nothing was changed; review the new terms\./); t.match(text(d.html()), /\$41,000/, "the reloaded (new) terms");
   old(); await tick(30);
   t.match(text(d.html()), /\$41,000/, "still the new terms after the old refresh answers"); t.doesNotMatch(text(d.html()), /2027 \$39,000/);
+  // Codex #1592 MAT-2: an options answer from an earlier, closed sheet (no answer in hand, so not the held path) that lands after a send is not stored
+  const e = await cxBoot({ rw: rwWithKittle(), cfg: { ownerExtension: true }, oxOptions: KITTLE_OX });
+  let p1; e.W.oxGate = new Promise((r) => { p1 = r; });
+  await e.click({ "data-act": "card", "data-pid": "13299", "data-tab": "contract" }); await tick(30);   // the Actions box's read is held: nothing in hand
+  t.match(e.html(), /phold/, "his profile waits for it (the hold under the photo)");
+  let r1; e.W.oxGate = new Promise((r) => { r1 = r; });
+  await e.click({ "data-act": "cxext", "data-v": "13299" }); t.match(text(e.html()), /Extend George Kittle .*Getting his extension price…/, "first sheet: waiting");
+  await e.click({ "data-act": "oxno" });   // closed before it answered
+  await e.click({ "data-act": "cxext", "data-v": "13299" }); await tick(30);
+  await e.click({ "data-act": "oxopt", "data-v": "ext1" }); await e.click({ "data-act": "oxnext" }); await e.click({ "data-act": "oxgo" }); await tick(40);
+  t.match(text(e.html()), /Extended MFL shows his new contract\./); t.equal(e.W.posts.length, 1);
+  const before = e.W.oxReads; r1(); p1(); await tick(30);
+  await e.click({ "data-act": "oxno" }); await tick(40);
+  t.ok(e.W.oxReads > before, "after the send nothing old was kept: the worker is asked afresh");
+  t.equal(e.W.posts.length, 1, "one send");
 });
 test("#1577 on the Beta (Stage D): ownerExtension true with contractWrites still false — the worker's flow runs, the page's own Extend/MYM sends stay off", async () => {
   // a Beta config without ownerExtension asks the worker nothing (the pre-activation state)

@@ -169,6 +169,7 @@
   function controller(E) {
     var S = E.S;
     function p0(pid) { return S.model && S.model.byId[pid]; }
+    function sends(pid) { return (S.ox.sent && S.ox.sent[pid]) || 0; }   // how many sends this player has had this visit
     function current(pid) { var X = S.ox.sheet; return X && X.pid === pid ? X : null; }
     function probe(pid) {
       var p = p0(pid); if (!on(S) || !p || !mine(S, p) || S.ox.probe[pid]) return Promise.resolve(null);
@@ -198,12 +199,14 @@
       // Keith 2026-12-03 ("When I click on extend, it doesn't pop up immediately"): the worker's answer the Actions box already has (under
       // CACHE_MS old) opens the choices at once; the worker is asked again in the background and its fresh answer wins (refreshed)
       var pr = S.ox.probe[pid], held = pr && pr.state === "ok" && pr.res && pr.res.enabled === true && pr.at && Date.now() - pr.at < CACHE_MS ? pr.res : null;
+      var ep = sends(pid);   // Codex #1592 MAT-2: an answer asked for before a later send is never stored (any sheet, held or not)
       S.ox.sheet = X; S.sheet = "oxext";
       if (held) startStep(X, held);
       E.render();
       return E.submit.extensionOptions(E.cfg, p.franchiseId, pid).then(function (res) {
         // Codex #1592 MAT-1: on the held path the owner can act before this answers; an answer for a closed sheet, or one overtaken by a send
         // or a reload (gen moved on), is thrown away and never written back (it could bring back Extend after a send landed)
+        if (sends(pid) !== ep) return;
         if (held && (S.ox.sheet !== X || X.gen !== 1 || X.busy || X.step === "sending" || X.step === "result")) return;
         S.ox.probe[pid] = { state: "ok", res: res, at: Date.now() };
         if (S.ox.sheet !== X) return;
@@ -241,7 +244,7 @@
       var X = S.ox.sheet, p = X && p0(X.pid);
       if (!X || X.busy || X.step !== "confirm" || !p || !mine(S, p) || S.ox.sending[X.pid]) return Promise.resolve(null);
       var c = chosen(X); if (!c) return Promise.resolve(null);
-      X.busy = true; X.step = "sending"; X.gen = (X.gen || 0) + 1; S.ox.sending[X.pid] = true; E.render(true);   // gen: a pending refresh no longer applies
+      X.busy = true; X.step = "sending"; X.gen = (X.gen || 0) + 1; S.ox.sent = S.ox.sent || {}; S.ox.sent[X.pid] = sends(X.pid) + 1; S.ox.sending[X.pid] = true; E.render(true);   // gen: a pending refresh no longer applies
       return E.submit.extensionSend(E.cfg, p.franchiseId, X.pid, { option: c.option, y2: c.y2, expected: c.expected }).then(function (r) {
         S.ox.sending[X.pid] = false; X.busy = false;
         return answered(X, p, r);
