@@ -899,10 +899,25 @@
     // #1572 (Keith's phone review): Contract first, all the way left: Contract | Performance | Schedule | (News) | More.
     var tabs = [["contract", "Contract"], ["perf", "Performance"], ["sched", "Schedule"]].concat(RS ? [["news", "News"]] : []).concat([["more", "More"]]);
     var body = tab === "perf" ? performanceTab(S, p) : tab === "news" && RS ? RS.profileTab(S, M, p, S.mflPlayerUrl ? S.mflPlayerUrl(p.id) : "") : tab === "sched" ? scheduleTab(S, p) : tab === "more" ? moreTab(S, p) : fa ? freeAgentContract(S) : contractTab(S, p);   // contract actions are in the Actions box above (actionsBlock)
-    return '<div class="layer"><div class="scrim" data-act="close"></div><div class="sheet full phero" role="dialog" aria-modal="true" aria-label="Player profile: ' + esc(p.name) + '" tabindex="-1">' +
-      hero(p, pills, !!S.submitMode) + injuryLine(S, p, tab) + actionsBlock(S, p) +
+    var top = '<div class="layer"><div class="scrim" data-act="close"></div><div class="sheet full phero" role="dialog" aria-modal="true" aria-label="Player profile: ' + esc(p.name) + '" tabindex="-1">' + hero(p, pills, !!S.submitMode);
+    var head = injuryLine(S, p, tab) + actionsBlock(S, p);
+    // Keith 2026-12-03 ("Play[er] profile still jumps when I look at it"): the injury line and the Actions box sit above the tabs and each arrives
+    // with its own read, so drawing them as they came pushed the tabs and the contract down two or three times. Below the photo, the profile now
+    // waits (at most HEAD_WAIT_MS from opening) until those reads are in, then draws once.
+    if (S.profile && S.profile.at && Date.now() - S.profile.at < HEAD_WAIT_MS && headPending(S, p, head))
+      return top + '<div class="card rows phold" aria-busy="true">' + skeletonRows(4) + '</div><div class="mu ctr sm">Loading his profile…</div></div></div>';
+    return top + head +
       '<div class="ptabs' + (tabs.length > 4 ? " p5" : "") + '" role="tablist">' + tabs.map(function (t) { return '<button role="tab" data-act="ptab" data-v="' + t[0] + '" aria-selected="' + (tab === t[0]) + '">' + t[1] + "</button>"; }).join("") + "</div>" +
       '<div class="pbody">' + body + "</div></div></div>";
+  }
+  // What the area above the tabs still waits for: the injury read (the line under his name), and any Actions-box line marked busy (contract
+  // actions being checked, his cut price loading, his extension price on its way). A free agent's box is Market's and is drawn as it comes.
+  var HEAD_WAIT_MS = 1500;
+  function headPending(S, p, head) {
+    if (!p || p.status === "fa") return false;
+    var st = S.intel && S.intel.status;
+    if (PC && (!st || st.state === "loading")) return true;
+    return /aria-busy="true"/.test(head);
   }
   // R33: a current injury, in one line under his name; it opens More, where the detail and MFL's expected return are
   function injuryLine(S, p, tab) {
@@ -958,7 +973,7 @@
     if (!m.length && !cx.items.length && !cx.note && !noExt) return "";
     return '<div class="pact"><div class="lbl">Actions</div>' + cx.items.join("") + m.map(function (x) {
       return '<button class="btn" data-act="move" data-v="' + esc(x.act) + '"' + (x.ok ? "" : " disabled") + ">" + esc(MOVE_LABEL[x.act]) + "</button>";
-    }).join("") + m.filter(function (x) { return x.why; }).map(function (x) { return '<div class="ex">' + esc(MOVE_LABEL[x.act]) + ": " + esc(x.why) + "</div>"; }).join("") + cx.note + noExt + "</div>";
+    }).join("") + m.filter(function (x) { return x.why; }).map(function (x) { return '<div class="ex"' + (/^Loading/.test(x.why) ? ' aria-busy="true"' : "") + ">" + esc(MOVE_LABEL[x.act]) + ": " + esc(x.why) + "</div>"; }).join("") + cx.note + noExt + "</div>";
   }
   // The confirm step: what the move does, in a few words; Confirm sends it, Cancel goes back.
   function moveSheet(S) {

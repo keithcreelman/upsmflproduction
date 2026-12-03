@@ -97,11 +97,13 @@
     return h + '<div class="ex mt4">Compared on exact records and Points For to the tenth, as MFL scores them, not on the rounded percentages.</div>';
   }
   var TIEWORDS = { bye: "All-Play % for a first-round bye", seed_1_2_order: "All-Play % for seeds 1 and 2", wild_card: "All-Play %, total Points For and the games between them for the last wild card", seeds3to6: "All-Play % and total Points For inside seeds 3–6" };
+  // the clinch rules' verified outcome (site/shared/standings_clinch.js letters): bye, division, playoffs, or eliminated; "" while still open
+  function clinchText(M, f) { var c = (M.clinch && M.clinch[f]) || {}; return c.z ? "Clinched bye" : c.y ? "Clinched division" : c.x ? "Clinched playoffs" : c.e ? "Eliminated" : ""; }
   function race(S, M) {
     var TL = tiePairs(M), W = M.withheld, h = "", anyClinch = false;
     M.rows.forEach(function (r, i) {
       var f = r.franchise_id, rs = r.regular_season, c = M.clinch[f] || {}, held = !!W.fids[f], pos = i + 1;
-      var clinched = c.z ? "Clinched bye" : c.y ? "Clinched division" : c.x ? "Clinched playoffs" : c.e ? "Eliminated" : "";
+      var clinched = clinchText(M, f);
       if (clinched) anyClinch = true;
       var tag = held ? "" : r.playoff_status === "bye" ? "Bye" : r.playoff_status === "division_winner" ? "Division" : r.playoff_status === "wild_card" ? "Wild card" : "";
       var seed = held && W.seeds[pos] ? "—" : r.playoff_seed || "";
@@ -206,7 +208,7 @@
     return out;
   }
   function divisions(S, M) {
-    var h = "", anyLine = false;
+    var h = "", anyLine = false, anyClinch = false;
     // the viewed team's division first, as Scores puts it first and on the left (Keith 2026-11-28: "so you can see how your division is doing")
     var myDiv = (M.rows.filter(function (r) { return r.franchise_id === S.teamId; })[0] || {}).division;
     Object.keys(M.divisions).sort(function (a, b) { return (b === String(myDiv)) - (a === String(myDiv)) || (a < b ? -1 : 1); }).forEach(function (d) {
@@ -222,7 +224,9 @@
           line = '<button class="lgwhy" data-act="lgt" data-v="' + esc(dk) + '" aria-expanded="' + dop + '">Behind ' + nm(M, va.franchise_id) + " on " + DSTEP[va.step] + (dop ? " ▾" : " ›") + "</button>";
           if (dop) panel = '<tr class="lgsubrow"><td colspan="5"><div class="lgwhyx">' + divTieTable(M, va.franchise_id, r.franchise_id, va.step) + "</div></td></tr>";
         }
-        h += "<tr" + me(S, r.franchise_id) + '><td class="t">' + tn(M, r.franchise_id) + line + "</td><td>" + rec(rs.record) + "</td><td>" + rec(rs.division) + "</td><td>" + (r.division_games_back === 0 || r.division_games_back == null ? "—" : esc(String(r.division_games_back))) + "</td><td>" + t1(rs.points_for) + "</td></tr>" + panel;
+        // Keith 2026-12-03 ("Division tab should have a clinched indicator"): the same verified tag the Race shows
+        var cl = clinchText(M, r.franchise_id); if (cl) anyClinch = true;
+        h += "<tr" + me(S, r.franchise_id) + '><td class="t">' + tn(M, r.franchise_id) + (cl ? ' <span class="lgtag cl">' + cl + "</span>" : "") + line + "</td><td>" + rec(rs.record) + "</td><td>" + rec(rs.division) + "</td><td>" + (r.division_games_back === 0 || r.division_games_back == null ? "—" : esc(String(r.division_games_back))) + "</td><td>" + t1(rs.points_for) + "</td></tr>" + panel;
       });
       h += "</tbody></table></div>";
       if (dtie) h += '<div class="lgnote wn">' + dtie.fids.length + " teams are level on win % and division win %. The rules don’t say how the games between three or more teams settle the lead, so this division’s order and leader are not settled here.</div>";
@@ -240,7 +244,7 @@
       }
       h += "</div>";
     });
-    h += '<p class="lgn">Order: win %, division win %, head-to-head, Points For, All-Play %. ' + (anyLine ? "A line under a team names the step that separates it; tap it for the figures." : "Every division is decided on win % this week, so no tiebreak line shows.") + "</p>";
+    h += '<p class="lgn">Order: win %, division win %, head-to-head, Points For, All-Play %. ' + (anyLine ? "A line under a team names the step that separates it; tap it for the figures." : "Every division is decided on win % this week, so no tiebreak line shows.") + (anyClinch ? " A green tag is clinched." : "") + "</p>";
     return h;
   }
   // the figures behind a division tiebreak line: each step in the league's order, the two teams' values, which step decides
