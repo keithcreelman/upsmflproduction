@@ -89,45 +89,114 @@
   // The position pool is the Worker's /api/position-season-stats answer for (season, W*, group), kept by app.js in S.intel.pss under
   // statKey(...) ("2026|10|WR"); the panel names the key it needs in data-pss. -> function (item) -> { text, why } or null (no rank column values).
   function statKey(S, C, group) { return S.model.season + "|" + C.week + "|" + group; }
+  // #1572 (Keith's phone review: every Rank read "—"): the pool's own state is said ONCE, in a visible line under the table (ranker.pool), never only
+  // in a hover title. Traced 2026-12-02: the production worker has no /api/position-season-stats (draft #1515, held); asked without L its fall-through
+  // answered 400 "Missing L param", which read as a failed request. The loader now sends L, so the missing route answers 404 ("absent").
+  //   absent   the league server doesn't have the position totals (route not deployed, or not in the recording)
+  //   error    the request failed (Try again)
+  //   mismatch the totals are for other weeks than this table (cutoff)
+  //   bad      an answer of an unexpected shape
+  // A per-stat reason (an incomplete pool, his own missing games, the minimum to qualify) stays with its stat under Rank details.
+  var POOL_LINE = {
+    loading: "Stat ranks are loading…",
+    absent: "Stat ranks: not available yet. The league server doesn’t have the position-wide totals these ranks compare him against.",
+    error: "Stat ranks didn’t load.",
+    bad: "Stat ranks not shown: the position totals came back in an unexpected form."
+  };
   function statRanker(S, p, C, R) {
     var group = SR ? SR.groupOf(p.pos) : "";
     if (!group || !R || !R.to) return null;
     var rec = S.intel && S.intel.pss ? S.intel.pss[statKey(S, C, group)] : null;
-    if (!rec) return function () { return null; };
-    if (rec.state === "loading") return function () { return { text: "…", why: "Position ranks are loading." }; };
-    if (rec.state !== "ok") return function () { return { text: DASH, why: rec.state === "absent" ? "Position ranks not available." : "Position ranks did not load." }; };
-    var pool = SR.checkPool(rec.data, S.model.season, C.week, group);
-    if (pool.ok && pool.dataMaxWeek != null && Math.min(C.week, pool.dataMaxWeek) !== R.to) pool = { ok: false, why: "for other weeks" };
+    function withPool(fn, state, line) { fn.pool = { state: state, line: line || "" }; return fn; }
+    if (!rec) return withPool(function () { return null; }, "none", "");
+    if (rec.state === "loading") return withPool(function () { return { text: "…", why: "", pool: true }; }, "loading", POOL_LINE.loading);
+    if (rec.state !== "ok") { var st = rec.state === "absent" ? "absent" : "error"; return withPool(function () { return { text: DASH, why: POOL_LINE[st], pool: true }; }, st, POOL_LINE[st]); }
+    var pool = SR.checkPool(rec.data, S.model.season, C.week, group), line = "";
+    if (!pool.ok) line = /other weeks/.test(pool.why || "") ? "Stat ranks not shown: the position totals aren’t for Weeks 1" + ENDASH + C.week + "." : POOL_LINE.bad;
+    else if (pool.dataMaxWeek != null && Math.min(C.week, pool.dataMaxWeek) !== R.to) { pool = { ok: false, why: "for other weeks" }; line = "Stat ranks not shown: the position totals run through Week " + rec.data.data_max_week + ", these stats through Week " + R.to + "."; }
+    if (line) return withPool(function () { return { text: DASH, why: line, pool: true }; }, line === POOL_LINE.bad ? "bad" : "mismatch", line);
     var cal = S.intel.cal && S.intel.cal.state === "ok" ? S.intel.cal.data : null;
     var G = SR.teamGames(cal ? cal.days : null, cal ? cal.byeOf : null, C.week);
-    return function (it) { return it.key ? SR.rankOf(pool, p.id, it.key, { group: group, G: G, raw: it.raw }) : null; };
+    return withPool(function (it) { return it.key ? SR.rankOf(pool, p.id, it.key, { group: group, G: G, raw: it.raw }) : null; }, "ok", "");
   }
   function rankCell(rk) {
-    if (!rk || rk.text === DASH) return '<td class="n rk mu"' + (rk && rk.why ? ' title="' + esc(rk.why) + '"' : "") + ">" + DASH + "</td>";
-    return '<td class="n rk' + (rk.text === "…" ? " mu" : "") + '"' + (rk.why ? ' title="' + esc(rk.why) + '"' : "") + ">" + esc(rk.text) + "</td>";
+    if (!rk || rk.text === DASH) return '<td class="n rk mu">' + DASH + "</td>";
+    return '<td class="n rk' + (rk.text === "…" ? " mu" : "") + '">' + esc(rk.text) + "</td>";
   }
 
   // ---------- the season rollup ----------
   // R8: drawn under the Breakdown's "Season stats" tab, so its heading names only the weeks. A rate whose denominator is recorded and zero (no
   // attempts) reads "—" (no rate); a figure that is not recorded reads "Not available". Neither is ever shown as 0.
-  function rollupHtml(R, notes, ranker, pssKey) {
-    if (!R) return "";
-    if (!R.to) return '<div class="ex">No settled week has game stats yet.</div>';
-    var out = '<div class="sec2">' + (R.to > 1 ? "Weeks 1" + ENDASH + R.to : "Week 1") + '</div><div class="card bdr"' + (pssKey ? ' data-pss="' + esc(pssKey) + '"' : "") + '><table><tr><th>Stat</th><th class="n">Season</th><th class="n rk">Rank</th></tr>';
+  // #1572: lead = the Fantasy rows (fantasyLead below), drawn first in the same table, even when the game stats aren't there (then R is null and
+  // boxLine says why under the table). Every reason a rank is blank is on the screen, not in a hover title: the pool's own state in one line
+  // above the table (ranker.pool), and each per-stat reason once under Rank details, open by default.
+  function rollupHtml(R, notes, ranker, pssKey, lead, boxLine) {
+    lead = lead || null;
+    if (!R && !lead) return "";
+    if (R && !R.to && !lead) return '<div class="ex">No settled week has game stats yet.</div>';
+    var weeks = lead ? lead.to : R.to, sections = R && R.to ? R.sections : [];
+    var pl = ranker && ranker.pool && sections.length ? ranker.pool : null;
+    // the pool's state goes right above the table, where the dashes are (Keith's phone review: the reason must be seen, not found)
+    var out = '<div class="sec2">' + (weeks > 1 ? "Weeks 1" + ENDASH + weeks : "Week 1") + "</div>" +
+      (pl && pl.line ? '<div class="ex bdrk' + (pl.state === "error" ? " wn" : "") + '">' + esc(pl.line) + (pl.state === "error" ? ' <button class="link" data-act="retrypss">Try again</button>' : "") + "</div>" : "") + '<div class="card bdr"' + (pssKey ? ' data-pss="' + esc(pssKey) + '"' : "") + '><table><tr><th>Stat</th><th class="n">Season</th><th class="n rk">Rank</th></tr>';
     var why = {}, whyOrder = [];   // Rank details: each reason once, with the stats it applies to
-    R.sections.forEach(function (sec) {
+    function note(label, w) { if (!why[w]) { why[w] = []; whyOrder.push(w); } why[w].push(label); }
+    if (lead) {
+      out += '<tr class="bdh"><th colspan="3">Fantasy · UPS scoring</th></tr>';
+      lead.rows.forEach(function (r) {
+        if (r.why) note(r.label, r.why);   // a withheld rank or a range says why
+        out += "<tr><td>" + esc(r.label) + '</td><td class="n">' + r.valueHtml + "</td>" + rankCell({ text: r.rank }) + "</tr>";
+      });
+    }
+    sections.forEach(function (sec) {
       out += '<tr class="bdh"><th colspan="3">' + esc(sec.h) + "</th></tr>";
       sec.items.forEach(function (it) {
         var part = it.value != null && it.of != null && it.n != null && it.n < it.of ? "<small>" + it.n + " of " + it.of + " games</small>" : "";
         var rk = it.value == null || !ranker ? null : ranker(it);
-        if (rk && rk.text === DASH && rk.why) { if (!why[rk.why]) { why[rk.why] = []; whyOrder.push(rk.why); } why[rk.why].push(it.label); }
+        if (rk && rk.text === DASH && rk.why && !rk.pool) note(it.label, rk.why);   // the pool's own state is said once, below
         out += "<tr><td>" + esc(it.label) + '</td><td class="n">' + (it.value == null ? '<span class="mu">' + (it.nodiv ? DASH : "Not available") + "</span>" : "<b>" + esc(it.value) + "</b>" + part) + "</td>" + rankCell(rk) + "</tr>";
       });
     });
     out += "</table></div>";
-    if (whyOrder.length) out += '<details class="bdwhy"><summary>Rank details</summary><ul>' + whyOrder.map(function (w) { return "<li><b>" + esc(why[w].join(", ")) + ":</b> " + esc(w) + "</li>"; }).join("") + "</ul></details>";
-    out += '<div class="ex">' + (R.games === 1 ? "1 game" : R.games + " games") + " with a stat line." + (notes.length ? " " + notes.map(esc).join(" ") : "") + "</div>";
+    if (boxLine) out += boxLine;
+    else if (R && !R.to) out += '<div class="ex">No settled week has game stats yet.</div>';
+    if (whyOrder.length) out += '<details class="bdwhy" open><summary>Rank details</summary><ul>' + whyOrder.map(function (w) { return "<li><b>" + esc(why[w].join(", ")) + ":</b> " + esc(w) + "</li>"; }).join("") + "</ul></details>";
+    if (R && R.to) out += '<div class="ex">' + (R.games === 1 ? "1 game" : R.games + " games") + " with a stat line." + (notes.length ? " " + notes.map(esc).join(" ") : "") + "</div>";
     return out;
+  }
+
+  // #1572 (Keith 2026-12-02): Fantasy points and PPG as the first rows of Season stats, from the SAME weekly MFL score reads, cutoff W* and ranks
+  // as Team › Performance (tabviews.statFigures over rankData: league-wide, his position group, Weeks 1..W*, PPG over his scored games). Values
+  // are the panel's settled rows; a score that is missing, unreadable or still loading makes the value Not available, never 0. A rank is shown
+  // only when Performance's own figures for him agree with these values. -> { to, rows: [{ label, valueHtml, rank, why }] }
+  function fantasyLead(S, p, C, settled) {
+    var tot = 0, n = 0, bad = 0, load = 0;
+    settled.forEach(function (r) { if (r.ptsKind === "score") { tot += Math.round(r.pts * 100); n++; } else if (r.ptsKind === "loading") load++; else if (r.ptsKind === "error" || r.ptsKind === "unreadable") bad++; });
+    var rows = [["Fantasy points", "pts"], ["PPG", "ppg"]];
+    function na(t) { return '<span class="mu">' + esc(t) + "</span>"; }
+    if (load || bad) {
+      var t0 = load ? "Loading…" : "Not available", w0 = load ? "" : (bad === 1 ? "1 week’s score" : bad + " weeks’ scores") + " didn’t load, so there’s no season figure.";
+      return { to: C.week, rows: rows.map(function (x) { return { label: x[0], valueHtml: na(t0), rank: load ? "…" : DASH, why: w0 }; }) };
+    }
+    if (!n) return { to: C.week, rows: rows.map(function (x) { return { label: x[0], valueHtml: na(DASH), rank: DASH, why: "No scored games through Week " + C.week + "." }; }) };
+    var f = null, rd = null;
+    try { var ctx = TV && TV.perfCtx ? TV.perfCtx(S, [String(p.id)]) : null; rd = ctx && ctx.read === "ok" ? ctx.rank : null; if (rd && rd.state === "ok") f = TV.statFigures(S, String(p.id), rd, false); } catch (e) { f = null; }
+    var rk = { pts: DASH, ppg: DASH }, wy = { pts: "", ppg: "" };
+    if (!rd || rd.state === "loading") { rk.pts = rk.ppg = "…"; }
+    else if (!f) { wy.pts = wy.ppg = "Position ranks didn’t load."; }
+    else if (f.total == null || Math.round(f.total * 100) !== tot || f.n !== n) { wy.pts = wy.ppg = "Not ranked: the league-wide scores don’t match his game log yet."; }
+    else if (f.noPos) { wy.pts = wy.ppg = "Not ranked: his position isn’t confirmed."; }
+    else {
+      rk.pts = f.seasonRank; rk.ppg = f.gameRank;
+      f.detail.forEach(function (d) { if (d[2]) { if (/^Tot/.test(d[0])) wy.pts = d[2]; else if (/^PPG rank$/.test(d[0])) wy.ppg = d[2].replace(/^Not shown: /, ""); } });
+      if (rk.ppg === DASH && !wy.ppg) wy.ppg = f.gameWhy ? f.gameWhy + "." : "Not ranked yet.";
+      if (rk.pts === DASH && !wy.pts) wy.pts = "Not ranked yet.";
+    }
+    var ppg = tot / 100 / n;
+    return { to: C.week, rows: [
+      { label: "Fantasy points", valueHtml: "<b>" + esc(BL.f1(tot / 100)) + "</b><small>" + n + (n === 1 ? " scored game" : " scored games") + "</small>", rank: rk.pts, why: wy.pts },
+      { label: "PPG", valueHtml: "<b>" + esc(BL.f1(ppg)) + "</b>", rank: rk.ppg, why: wy.ppg }
+    ] };
   }
 
   // ---------- one game's detail ----------
@@ -194,23 +263,31 @@
     // game-log view (S.bd.t[pid], beside S.bd.v[pid]); switching replaces the content below the control.
     var tab = st.t && st.t[pid] === "log" ? "log" : "season";
     out += '<div class="seg bdtab" role="group" aria-label="Breakdown section">' + [["season", "Season stats"], ["log", "Game log"]].map(function (x) { return '<button data-act="bdt" data-v="' + x[0] + '" data-pid="' + esc(pid) + '" aria-pressed="' + (tab === x[0]) + '">' + x[1] + "</button>"; }).join("") + "</div>";
-    if (tab === "season") return out + seasonHtml(S, p, C, R, g, boxRec, opts) + "</div>";
+    if (tab === "season") return out + seasonHtml(S, p, C, R, g, boxRec, opts, settled) + "</div>";
     return out + logHtml(S, p, rs, inp, boxRec, views, v, st) + "</div>";
   }
 
   // The Season stats tab: the rank detail the card abbreviates (opts.rankLines: only lines that explain something), then the season table.
-  function seasonHtml(S, p, C, R, g, boxRec, opts) {
+  // #1572: on the player card (opts.summary !== false) the table starts with Fantasy points and PPG (fantasyLead), which need only MFL's weekly
+  // scores, so they show even when the game-stats read is missing or failed (its line then sits under the table). Team › Performance's Breakdown
+  // (summary false) keeps R8's rule: the card above it already shows points, PPG and their ranks, so they aren't repeated.
+  function seasonHtml(S, p, C, R, g, boxRec, opts, settled) {
     var pid = String(p.id), out = "", lines = opts.rankLines || [];
     if (lines.length) out += '<div class="kv">' + lines.map(function (d) { return "<b>" + esc(d[0]) + "</b><span>" + esc(d[1]) + (d[2] ? '<small class="mu">' + esc(d[2]) + "</small>" : "") + "</span>"; }).join("") + "</div>";
+    var lead = opts.summary !== false && settled ? fantasyLead(S, p, C, settled) : null;
     // the game-stats read: one line when it is not there
-    if (!boxRec || boxRec.state === "loading") return out + '<div class="ex">Loading game stats…</div>';
-    if (boxRec.state === "absent") return out + '<div class="ex">Game stats aren’t in this recording; the game log shows fantasy points only.</div>';
-    if (boxRec.state === "error") return out + '<div class="ex wn">Game stats didn’t load. <button class="link" data-act="retrybox" data-pid="' + esc(pid) + '">Try again</button></div>';
+    var boxLine = "";
+    if (!boxRec || boxRec.state === "loading") boxLine = '<div class="ex">Loading game stats…</div>';
+    else if (boxRec.state === "absent") boxLine = '<div class="ex">Game stats aren’t in this recording; the game log shows fantasy points only.</div>';
+    // R33: the Worker answered but has no NFL id for him (the Test league's database has no id map): Try again can't change that, so it isn't offered
+    else if (boxRec.state === "error" && boxRec.error === "player not matched to NFL records") boxLine = '<div class="ex">No NFL game stats for him: he isn’t matched to NFL records yet.</div>';
+    else if (boxRec.state === "error") boxLine = '<div class="ex wn">Game stats didn’t load. <button class="link" data-act="retrybox" data-pid="' + esc(pid) + '">Try again</button></div>';
+    if (boxLine) return out + (lead ? rollupHtml(null, [], null, "", lead, boxLine) : boxLine);
     var notes = [];
     if (boxRec.data.through != null && boxRec.data.through < C.week) notes.push("Game stats are in through Week " + boxRec.data.through + ".");
     if (g.kind === "k") notes.push("Missed-kick distances are not in the stats feed.");
     var sg = SR ? SR.groupOf(p.pos) : "";
-    return out + rollupHtml(R, notes, statRanker(S, p, C, R), sg ? statKey(S, C, sg) : "");
+    return out + rollupHtml(R, notes, statRanker(S, p, C, R), sg ? statKey(S, C, sg) : "", lead);
   }
 
   // The Fantasy view's columns after the pinned Game column, through ONE function so a column can be swapped in one place (R8 seam: the
@@ -270,8 +347,10 @@
     });
     out += "</tbody></table></div>";
     if (!drew) out += '<div class="ex">No games yet.</div>';
+    // #1572: the Opp column's metric and direction on the screen (it differs from the Schedule tab's, where 1st allows the most)
+    if (fan && S && S.intel && S.intel.opp && S.intel.opp.state === "ok" && OC && OC.group(p.pos)) out += '<div class="ex">Opp vs ' + esc(OC.label ? OC.label(OC.group(p.pos)) : OC.group(p.pos)) + ": the opponent’s rank in UPS points allowed per game to his position before that game; 1st allowed the fewest.</div>";
     return out;
   }
 
-  return { panel: panel, cutoffOf: cutoffOf, inputFor: inputFor, statKey: statKey, statRanker: statRanker, rollupHtml: rollupHtml, fantasyColumns: fantasyColumns, identityLine: identityLine };
+  return { panel: panel, cutoffOf: cutoffOf, inputFor: inputFor, statKey: statKey, statRanker: statRanker, rollupHtml: rollupHtml, fantasyLead: fantasyLead, POOL_LINE: POOL_LINE, fantasyColumns: fantasyColumns, identityLine: identityLine };
 });

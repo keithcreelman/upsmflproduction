@@ -13,11 +13,12 @@
     req ? require("./tabviews.js") : root.UPS2027.tabviews,
     req ? require("./coverage.js") : root.UPS2027.coverage,
     req ? require("./planner.js") : root.UPS2027.planner,
-    req ? require("./standview.js") : root.UPS2027.standview
+    req ? require("./standview.js") : root.UPS2027.standview,
+    req ? require("./plcard.js") : root.UPS2027.plcard
   );
   if (typeof module === "object" && module.exports) module.exports = api;
   else { root.UPS2027 = root.UPS2027 || {}; root.UPS2027.views = api; }
-})(typeof self !== "undefined" ? self : this, function (F, C, M, P, SM, R, TV, COV, PL, SV) {
+})(typeof self !== "undefined" ? self : this, function (F, C, M, P, SM, R, TV, COV, PL, SV, PC) {
   "use strict";
 
   var esc = F.esc, money = F.money, commonCode = F.commonCode;
@@ -327,7 +328,9 @@
     var items = a.items.map(function (it) {
       var p = it.player, k = R.kickoffInfo(S, p, cur), isBye = it.issues.some(function (x) { return x.kind === "bye"; });
       // a player on a bye has no opponent or kickoff to show: the issue already says "Bye week"
-      var rest = isBye ? [] : [nw(R.oppText(S, p, cur) || "Opponent unavailable"), k.state === "known" ? nw(k.text) : "Kickoff unavailable"];
+      // R33: while the games read is still out the line says nothing yet (it used to say "Opponent unavailable · Kickoff unavailable" until the read
+      // landed); a failed read says "Opponent unavailable" once; "Kickoff unavailable" only for a known game with no time
+      var o = isBye ? "" : R.oppText(S, p, cur), rest = !o ? [] : [nw(o)].concat(k.state === "known" ? [nw(k.text)] : k.state === "unknown" ? ["Kickoff unavailable"] : []);
       return '<div class="rx lw"><div class="in"><button class="nm" data-act="card" data-pid="' + esc(p.id) + '" aria-label="' + esc(p.name) + ', open player profile"><span class="n1">' + esc(it.slot.tag) + " · " + esc(p.name) + "</span><small><b class=\"wn\">" +
         esc(it.issues.map(function (x) { return x.text; }).join(" · ")) + "</b>" + (rest.length ? " · " + rest.join(" · ") : "") + "</small></button></div></div>";
     }).join("") + a.empties.map(function (sl) {
@@ -471,7 +474,7 @@
   }
   function resultSheet(S) {
     var r = S.submit || {}, k = r.state === "confirmed" ? "ok" : r.state === "refused" ? "err" : "wn";
-    var title = r.state === "confirmed" ? r.okTitle || "Lineup submitted" : r.state === "refused" ? r.noTitle || "Lineup NOT submitted" : r.title || "Submitted, not confirmed", hint = resultHint(r);
+    var title = r.state === "confirmed" ? r.okTitle || "Lineup submitted" : r.state === "refused" ? r.noTitle || "Lineup NOT submitted" : r.state === "pending" ? "Pending approval" : r.title || "Submitted, not confirmed", hint = resultHint(r);
     return '<div class="layer ctrl"><div class="scrim"></div><div class="rm ' + k + '" role="alertdialog" aria-modal="true" aria-labelledby="rm-t" aria-describedby="rm-b" tabindex="-1">' +
       '<div class="rm-ic" aria-hidden="true">' + (k === "ok" ? "✓" : k === "err" ? "✕" : "!") + "</div>" +
       '<h2 id="rm-t">' + esc(title) + '</h2><p id="rm-b">' + esc(r.text || "") + "</p>" +
@@ -862,7 +865,9 @@
   function performanceTab(S, p) {
     return '<div class="sec2 first">Breakdown</div>' + TV.gameLog(S, p);
   }
-  function scheduleTab() { return '<div class="ex">The schedule and matchup view is not in Preview 0.</div>'; }
+  // R33 (Keith 2026-12-02): this week's matchup and his NFL team's season (lib/plcard.js)
+  function scheduleTab(S, p) { return PC ? PC.scheduleTab(S, p, { now: nowMs(S) }) : ""; }
+  function nowMs(S) { return S.nowMs != null ? S.nowMs : Date.now(); }
   // Market R14: a free agent has no UPS contract; the tab says what a pickup signs (canon §A4 blind bid, §A5 first come, first served).
   function freeAgentContract() {
     return '<div class="sec2 first">Free agent</div><div class="ex">No UPS contract.</div>' + kv([
@@ -877,7 +882,7 @@
       ["Acquired", esc(p.acquisition || "Not recorded")]
     ]) +
       (p.status === "taxi" ? '<div class="sec2">Taxi</div>' + kv([["Call-ups used", p.taxi.used == null ? "Not available" : p.taxi.used + (p.taxi.max ? " of " + p.taxi.max : "")], ["Eligibility", esc(p.taxi.text || "Not available")]]) : "") +
-      (S.submitMode ? "" : '<div class="ex mt6">News and bio are not in Preview 0. Injury tags show on the roster rows; this profile shows no injury detail and no return date yet.</div>');   // A1 (11-30): Preview only
+      (PC ? PC.injuryInfo(S, p, { now: nowMs(S), fresh: R.injuryFresh(S) }).html + PC.bioBlock(S.intel && S.intel.bio ? S.intel.bio[p.id] : null, { now: nowMs(S) }) : "");   // R33: injury detail and bio
   }
 
   function profile(S) {
@@ -888,15 +893,23 @@
     }
     var fa = p.status === "fa", tab = S.profile.tab || (fa ? "perf" : "contract");
     var pills = (p.status === "ir" ? R.irBadge("IR", "hpb") : p.status === "taxi" ? pill("Taxi") : "") + (p.bye && p.bye === S.model.week ? pill("▲ Bye week") : "");
-    // the Test target's player card: News (his depth-chart spot and ESPN's news on him; Keith 2026-11-29 "Player card + Market") where
-    // Preview 0 has its empty Schedule placeholder
+    // the Test target's player card adds News (his depth-chart spot and ESPN's news on him; Keith 2026-11-29 "Player card + Market")
     var RS = S.rsUi && S.rs ? S.rsUi : null;
-    var tabs = [["perf", "Performance"], RS ? ["news", "News"] : ["sched", "Schedule"], ["contract", "Contract"], ["more", "More"]];
-    var body = tab === "perf" ? performanceTab(S, p) : tab === "news" && RS ? RS.profileTab(S, M, p, S.mflPlayerUrl ? S.mflPlayerUrl(p.id) : "") : tab === "sched" ? scheduleTab() : tab === "more" ? moreTab(S, p) : fa ? freeAgentContract(S) : contractTab(S, p);   // contract actions are in the Actions box above (actionsBlock)
+    // R33 (Keith 2026-12-02): Schedule is its own tab on every target; News joins it where the NFL routes exist (the Test target today).
+    // #1572 (Keith's phone review): Contract first, all the way left: Contract | Performance | Schedule | (News) | More.
+    var tabs = [["contract", "Contract"], ["perf", "Performance"], ["sched", "Schedule"]].concat(RS ? [["news", "News"]] : []).concat([["more", "More"]]);
+    var body = tab === "perf" ? performanceTab(S, p) : tab === "news" && RS ? RS.profileTab(S, M, p, S.mflPlayerUrl ? S.mflPlayerUrl(p.id) : "") : tab === "sched" ? scheduleTab(S, p) : tab === "more" ? moreTab(S, p) : fa ? freeAgentContract(S) : contractTab(S, p);   // contract actions are in the Actions box above (actionsBlock)
     return '<div class="layer"><div class="scrim" data-act="close"></div><div class="sheet full phero" role="dialog" aria-modal="true" aria-label="Player profile: ' + esc(p.name) + '" tabindex="-1">' +
-      hero(p, pills, !!S.submitMode) + actionsBlock(S, p) +
-      '<div class="ptabs" role="tablist">' + tabs.map(function (t) { return '<button role="tab" data-act="ptab" data-v="' + t[0] + '" aria-selected="' + (tab === t[0]) + '">' + t[1] + "</button>"; }).join("") + "</div>" +
+      hero(p, pills, !!S.submitMode) + injuryLine(S, p, tab) + actionsBlock(S, p) +
+      '<div class="ptabs' + (tabs.length > 4 ? " p5" : "") + '" role="tablist">' + tabs.map(function (t) { return '<button role="tab" data-act="ptab" data-v="' + t[0] + '" aria-selected="' + (tab === t[0]) + '">' + t[1] + "</button>"; }).join("") + "</div>" +
       '<div class="pbody">' + body + "</div></div></div>";
+  }
+  // R33: a current injury, in one line under his name; it opens More, where the detail and MFL's expected return are
+  function injuryLine(S, p, tab) {
+    if (!PC) return "";
+    var inf = PC.injuryInfo(S, p, { now: nowMs(S), fresh: R.injuryFresh(S) });
+    if (!inf.has) return "";
+    return '<button class="plinj" data-act="ptab" data-v="more" aria-label="Injury: ' + esc(inf.line) + (tab === "more" ? "" : ", open details") + '">▲ ' + esc(inf.line) + (tab === "more" ? "" : " ›") + "</button>";
   }
   // ---------- R13 F8 (Keith 2026-11-26): roster moves on the owner's own player (Test target only) ----------
   // Only the moves available now are listed (the approved profile rule). The worker owns the authoritative checks (IR eligibility from MFL's
@@ -1042,6 +1055,7 @@
   // Keith 2026-11-29 ("unnecessary verbiage"): on the live targets About is just the data time, Reload and Display; the preview's build notes stay on Preview 0
   function accountCard(S) {
     var me = S.me || {}, t = me.signedIn && S.model ? S.model.teams.filter(function (x) { return x.id === me.fid; })[0] : null;
+    if (S.writes === false) return '<div class="card"><h2>Account</h2><div class="ex"><b>View-only review copy.</b> Sign-in is off here and nothing can be sent.</div></div>';
     if (me.state === "loading") return '<div class="card"><h2>Account</h2><div class="ex">Checking your sign-in…</div></div>';
     if (me.signedIn) return '<div class="card"><h2>Account</h2><div class="ex">Signed in as <b>' + esc(t ? t.name : me.name || me.fid) + '</b>.</div><button class="btn blk" data-act="signout">Sign out</button></div>';
     return '<div class="card"><h2>Account</h2><div class="ex"><b>Not signed in.</b> ' + esc(F.SIGNIN_HOW) + "</div></div>";
@@ -1080,7 +1094,7 @@
   // R8: in recorded mode the marker is one short line, "Test · Recorded data", with the "Known issues" button; the two capture times are in About.
   function envBar(S) {
     var on = sampleOn(S), rec = !on && !!S.recorded;
-    var txt = !on && S.submitMode ? (S.beta ? "BETA · real league · moves are real" : "Test league · moves are real") : SM.envText(on, rec);   // the Test target writes to league 25625; the Beta target to the real league
+    var txt = !on && S.submitMode ? (S.writes === false ? "Review copy · real league · view only" : S.beta ? "BETA · real league · moves are real" : "Test league · moves are real") : SM.envText(on, rec);   // the Test target writes to league 25625; the Beta target to the real league
     return '<div class="envbar' + (on ? " sample" : rec ? " rec" : "") + '"><span>' + esc(txt) + "</span>" + (rec ? ' <button class="link" data-act="about">Known issues</button>' : "") + "</div>";
   }
   function sampleScreen() {

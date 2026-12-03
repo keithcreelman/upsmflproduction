@@ -414,8 +414,10 @@ test("the worker's own zero is shown as $0 (exempt cut), and the earned rules re
 test("other tabs and states: placeholders say what is not here; taxi details; unknown player", () => {
   const tx = findPlayer((p) => p.status === "TAXI_SQUAD");
   const html = V.app(state({ profile: { pid: tx.id, tab: "more" } }));
-  t.match(html, /Taxi squad/); t.match(html, /Call-ups used/); t.match(html, /not in Preview 0/i);
-  t.match(V.app(state({ profile: { pid: tx.id, tab: "sched" } })), /not in Preview 0/);
+  t.match(html, /Taxi squad/); t.match(html, /Call-ups used/);
+  // R33 (Keith 2026-12-02): More carries the injury detail and the bio; Schedule is this week's matchup and the NFL season (lib/plcard.js)
+  t.doesNotMatch(html, /not in Preview 0/i); t.match(html, /<div class="sec2">Injury<\/div>/);
+  t.match(V.app(state({ profile: { pid: tx.id, tab: "sched" } })), /Loading the NFL schedule|This week · Week/);
   t.match(V.app(state({ profile: { pid: tx.id, tab: "perf" } })), /Breakdown/);   // R6: the profile's Performance tab is the Breakdown
   const miss = V.app(state({ profile: { pid: "99999999", tab: "contract" } }));
   t.match(miss, /Player not found/);

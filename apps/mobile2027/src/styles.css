@@ -197,7 +197,7 @@ button:focus-visible,.sheet:focus-visible{outline:3px solid var(--fc);outline-of
 .hpills{display:flex;flex-wrap:wrap;gap:6px}
 .hp{display:inline-flex;align-items:center;gap:4px;min-height:26px;padding:2px 10px;border-radius:99px;background:var(--hp);color:var(--hpt);font-size:12.5px;font-weight:700;white-space:nowrap}
 .hbar{height:6px;background:var(--hs);margin:2px calc(-1*max(16px,env(safe-area-inset-right,0px))) 0 calc(-1*max(16px,env(safe-area-inset-left,0px)))}
-.ptabs{position:sticky;top:-8px;z-index:3;background:var(--sf);display:grid;grid-template-columns:1.35fr 1fr 1fr .75fr;border-bottom:1px solid var(--bd)}
+.ptabs{position:sticky;top:-8px;z-index:3;background:var(--sf);display:grid;grid-template-columns:1fr 1.35fr 1fr .75fr;border-bottom:1px solid var(--bd)}
 .ptabs button{min-height:44px;border:0;background:transparent;font-size:12.5px;color:var(--mu);padding:0 2px;white-space:nowrap}
 .ptabs button[aria-selected="true"]{color:var(--tx);font-weight:700;box-shadow:inset 0 -3px 0 var(--ac)}
 .pbody{padding-top:6px}
@@ -437,6 +437,7 @@ button.btnrow{cursor:pointer}
 .bdwhy summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;color:var(--tx);font-weight:600;list-style:none}
 .bdwhy summary::-webkit-details-marker{display:none}
 .bdwhy summary::after{content:"Show";font-weight:600;color:var(--ac)}.bdwhy[open] summary::after{content:"Hide"}
+.bdrk{margin:2px 0 8px}
 .bdwhy ul{margin:0 0 4px;padding-left:18px}.bdwhy li{margin:4px 0}.bdwhy b{color:var(--tx);font-weight:600}
 .bdw{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--bd);border-radius:12px;background:var(--sf);max-width:100%}
 .bdt{border-collapse:separate;border-spacing:0;font-size:13px;min-width:100%}
@@ -1168,3 +1169,9 @@ mark{background:color-mix(in srgb,var(--ac) 22%,transparent);color:inherit;borde
 .seg4.ctsort button{flex:1 1 auto;white-space:nowrap;font-size:12px;padding:0 6px;border-bottom:0}
 @media (max-width:359px){.seg4.ctsort button{flex:1 1 auto;font-size:12px;border-right:1px solid var(--bd)}.seg4.ctsort button:last-child{border-right:0}}
 .card .capfig{align-items:flex-start}   /* D3: the big figure stays at the top beside Total cap and Breakdown */
+/* R33 player card (Keith 2026-12-02): the Schedule tab's season table, and the injury line under the player's name */
+.plsch td.t{width:auto;white-space:normal}
+.plsch td:nth-child(2){white-space:nowrap}
+.plsch small.plrk{display:block;font-size:12px}
+.plinj{display:block;width:100%;min-height:44px;margin-top:6px;padding:8px 10px;border:1px solid var(--wn);border-radius:10px;background:var(--sf);color:var(--wn);font-size:13px;font-weight:600;text-align:left}
+.ptabs.p5{grid-template-columns:1fr 1.35fr 1fr .8fr .75fr}

@@ -129,6 +129,13 @@
     var w = CW.standardExtensionWindow(shaped, { season: seasonInt, contractDeadlineYmd: M.state.contractDeadline, isRookieLikeStatus: rookieLikeStatus, tagDeadlineDate: mayRookieDeadline });
     return { date: w.date, basis: w.basis, daysUntil: w.days_until, inWindow: !!w.in_window };
   }
+  // the shared window rule's basis, in owner words ("Trade-acquired — 4 weeks from the trade" -> "Traded for: 4 weeks from the trade to extend.")
+  function basisWords(b) {
+    var t = s(b);
+    if (/^Trade-acquired — 4 weeks/i.test(t)) return "Traded for: 4 weeks from the trade to extend.";
+    if (/time unknown/i.test(t)) return "The trade or pickup time isn’t known, so the window can’t be placed.";
+    return t ? t.replace(/\s+—\s+/g, ": ") + (/[.!]$/.test(t) ? "" : ".") : "";
+  }
   var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   function fmtDate(d) {
     if (!d) return "—";
@@ -136,6 +143,62 @@
       var m = {}; new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "numeric", day: "numeric" }).formatToParts(d).forEach(function (p) { m[p.type] = p.value; });
       return MONTHS[parseInt(m.month, 10) - 1] + " " + parseInt(m.day, 10) + ", " + m.year;
     } catch (e) { return MONTHS[d.getUTCMonth()] + " " + d.getUTCDate() + ", " + d.getUTCFullYear(); }
+  }
+  // #1572: a window measured from an exact moment (a trade, a pickup: whole 24-hour days from MFL's timestamp, the #1533 rule the worker also
+  // enforces) closes at a time of day, so the time is shown in Eastern Time: "Dec 8, 2026, 2:27 PM ET". A calendar deadline shows its date.
+  function exactWindow(dl) { return !!(dl && dl.date && /Trade-acquired|Waiver\/FCFS|14 days from|rest of his 14-day/i.test(s(dl.basis))); }
+  function fmtWhen(dl) {
+    if (!dl || !dl.date) return "—";
+    if (!exactWindow(dl)) return fmtDate(dl.date);
+    try {
+      var m = {}; new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }).formatToParts(dl.date).forEach(function (p) { m[p.type] = p.value; });
+      return fmtDate(dl.date) + ", " + m.hour + ":" + m.minute + " " + (m.dayPeriod || "") + " ET";
+    } catch (e) { return fmtDate(dl.date); }
+  }
+  // #1572 duplicate protection: the worker has no idempotency for contract writes, so the page sends at most ONE extension or MYM per player
+  // until MFL shows his contract changed (any answer but a refusal holds it; a reload keeps it for this browser tab's session).
+  // #1572 (Codex retry review): the hold is shared by every tab of this site (localStorage, not one tab's sessionStorage) and keyed by league,
+  // season, team and player, so another tab, another team or another season never sees or reuses it.
+  function store() { try { return root.localStorage || (typeof localStorage !== "undefined" ? localStorage : null); } catch (e) { return null; } }
+  function cfgOf(k) { return root.UPS2027_CONFIG ? s(root.UPS2027_CONFIG[k]) : ""; }
+  function sentKey(p, S) {
+    var lg = s(S && S.model && S.model.leagueId) || cfgOf("leagueId"), yr = s(S && S.model && S.model.season) || cfgOf("season");
+    return "ups2027_cxsent_" + lg + "_" + yr + "_" + s(p && p.franchiseId) + "_" + s(p && p.id);
+  }
+  // #1572 review 2: the hold starts BEFORE the request goes out ("sending"), so a sheet reopened mid-send can't send a second write; a refusal
+  // releases it (clearSent), any other answer keeps it with its outcome
+  function clearSent(S, p) { if (S.cxSent) delete S.cxSent[p.id]; try { var st = store(); if (st) st.removeItem(sentKey(p, S)); } catch (e) { /* ignore */ } }
+  // resend: { kind, payload } of the request as sent, kept so the SAME request can be sent again (an extension only; see app.js cxResend).
+  // prior: his whole contract when the first request went out (text, years, salary, status); ended: when the latest attempt finished
+  // (the quiet period before a resend runs from there, never from the start of the attempt).
+  function markSent(S, p, state, receivedAt, sentInfo, resend) {
+    var srv = receivedAt ? Date.parse(receivedAt) : NaN;
+    var prev = sentOf(S, p);   // the contract text that was SENT stays with the hold (Check MFL compares MFL with it)
+    var x = { at: isFinite(srv) ? srv : prev && state !== "sending" ? prev.at : Date.now(), info: s(p.special), years: p.years, state: state, sent: s(sentInfo || (prev && prev.sent) || ""),
+      kind: (resend && resend.kind) || (prev && prev.kind) || "", payload: (resend && resend.payload) || (prev && prev.payload) || null,
+      prior: (prev && prev.prior) || { info: s(p.special), years: Number(p.years), salary: Number(p.salary), type: s(p.type) },
+      ended: state === "sending" ? null : Date.now() };
+    S.cxSent = S.cxSent || {}; S.cxSent[p.id] = x;
+    try { var st = store(); if (st) st.setItem(sentKey(p, S), JSON.stringify(x)); } catch (e) { /* ignore */ }
+  }
+  function sentOf(S, p) {
+    // the shared record first (another tab may have moved it on); this tab's own copy when there is none (storage unreadable, or a save
+    // that failed): a hold is never lost because storage misbehaved
+    var x = null, st = store();
+    try { if (st) { var raw = st.getItem(sentKey(p, S)); x = raw ? JSON.parse(raw) : null; } } catch (e) { x = null; }
+    if (!x) x = S.cxSent && S.cxSent[p.id] || null;
+    if (x && !(x.info === s(p.special) && x.years === p.years)) { clearSent(S, p); return null; }   // his contract changed since: the hold is over (and forgotten)
+    return x || null;
+  }
+  function sentHold(S, p) { return !!sentOf(S, p); }
+  // fail closed (#1572 retry re-review): a send goes out only if its hold is in storage every tab of this site reads; without that, another
+  // tab couldn't see it and could send a second write, so nothing is sent
+  function holdShared(S, p) { try { var st = store(), raw = st && st.getItem(sentKey(p, S)); return !!(raw && JSON.parse(raw)); } catch (e) { return false; } }
+  function sentLine(S, p) {
+    var x = sentOf(S, p); if (!x) return "";
+    var t = ""; try { var m = {}; new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }).formatToParts(new Date(x.at)).forEach(function (q) { m[q.type] = q.value; }); t = m.hour + ":" + m.minute + " " + (m.dayPeriod || "") + " ET"; } catch (e) { t = ""; }
+    if (x.state === "sending") return "Sending…";
+    return (x.state === "pending" ? "Sent for approval" : "Sent") + (t ? " at " + t : "") + ". Check MFL before sending again.";
   }
   function daysText(n) { return n == null ? "" : n < 0 ? "passed" : n === 0 ? "today" : n + "d left"; }
 
@@ -169,10 +232,10 @@
       keys[p.id] = open.map(function (o) { return o.key; });
       byId[p.id] = '<div class="cxacts">' + open.map(function (o) {
         var n = o.dl ? o.dl.daysUntil : null, cls = n == null ? "" : n <= 14 ? " now" : n <= 45 ? " soon" : "";
-        var direct = S.submitMode && mine(S, p) && (o.key === "mym" || (o.key === "extend" && extOptions(p).length));
+        var direct = S.submitMode && S.contractWrites !== false && mine(S, p) && !sentHold(S, p) && (o.key === "mym" || (o.key === "extend" && extOptions(p).length));   // R33: never where contract writes are off
         var act = direct ? 'data-act="' + (o.key === "mym" ? "cxmym" : "cxext") + '" data-v="' + esc(p.id) + '"' : 'data-act="card" data-pid="' + esc(p.id) + '" data-tab="contract"';
         var when = o.dl && o.dl.date ? daysText(n) : "";
-        return '<button class="cxa' + cls + '" ' + act + ' aria-label="' + esc(o.label + " " + p.name + (o.dl && o.dl.date ? ", open until " + fmtDate(o.dl.date) : "")) + '">' + esc(o.label) + (when ? " · " + esc(when) : "") + "</button>";
+        return '<button class="cxa' + cls + '" ' + act + ' aria-label="' + esc(o.label + " " + p.name + (o.dl && o.dl.date ? ", open until " + fmtWhen(o.dl) : "")) + '">' + esc(o.label) + (when ? " · " + esc(when) : "") + "</button>";
       }).join("") + "</div>";
     });
     return { head: "", byId: byId, keys: keys };
@@ -189,13 +252,29 @@
     install(S, inp);
     var own = !!S.submitMode && mine(S, p);
     return { note: "", items: openFor(S, p, p.franchiseId).map(function (o) {
-      var when = o.dl && o.dl.date ? "until " + fmtDate(o.dl.date) + (o.dl.daysUntil != null ? " · " + daysText(o.dl.daysUntil) : "") : "";
-      var go = own && (o.key === "mym" || (o.key === "extend" && extOptions(p).length));
+      var when = o.dl && o.dl.date ? "until " + fmtWhen(o.dl) + (o.dl.daysUntil != null ? " · " + daysText(o.dl.daysUntil) : "") : "";
+      var held = sentHold(S, p);
+      var go = own && S.contractWrites !== false && !held && (o.key === "mym" || (o.key === "extend" && extOptions(p).length));   // R33: never where contract writes are off
       // Keith 2026-11-29: "no reason ... to make the buttons that large and take up 2 rows": one compact button, the days left inline; the date is in its label
       var left = o.dl && o.dl.date && o.dl.daysUntil != null ? daysText(o.dl.daysUntil) : "";
-      if (go) return '<button class="btn pri cxpb" data-act="' + (o.key === "mym" ? "cxmym" : "cxext") + '" data-v="' + esc(p.id) + '" aria-label="' + esc(o.label + " " + p.name + (when ? ", " + when : "")) + '">' + esc(o.label) + (left ? " · " + esc(left) : "") + "</button>";
-      var why = !own ? "" : o.key === "extend" ? "No extension price for him yet." : "Use Front Office for now.";
-      return '<div class="cxpi"><span><b>' + esc(o.label) + "</b> open" + (when ? " " + esc(when) : "") + "</span>" + (why ? "<small>" + esc(why) + "</small>" : "") + "</div>";
+      var note = S.cxRecheckNote && S.cxRecheckNote.pid === p.id ? "<small>" + esc(S.cxRecheckNote.text) + "</small>" : "";
+      if (go) return '<button class="btn pri cxpb" data-act="' + (o.key === "mym" ? "cxmym" : "cxext") + '" data-v="' + esc(p.id) + '" aria-label="' + esc(o.label + " " + p.name + (when ? ", " + when : "")) + '">' + esc(o.label) + (left ? " · " + esc(left) : "") + "</button>" + note;
+      // #1572 (Keith's phone review, Kirk Cousins): three separate facts, never folded into one: WHY the action is open (the window rule that
+      // applies to him, from the shared window module), whether a price exists for him (the worker's extension options; none is ever made up),
+      // and what THIS copy can do (the review copy sends nothing; Beta sends no contract writes yet). The owner sees all three; others the first two.
+      var facts = [], noPrice = o.key === "extend" && !extOptions(p).length;
+      if ((o.key === "extend" || o.key === "mym") && o.dl && o.dl.basis) facts.push(basisWords(o.dl.basis));
+      if (noPrice) facts.push("No extension price for him yet, so it can’t be sent from here.");
+      if (held && (o.key === "extend" || o.key === "mym")) facts.push(sentLine(S, p));
+      // #1572 Codex (MAT-1): an outcome that is UNKNOWN (no answer, or a send cut off) can be checked against MFL; if MFL still shows the same
+      // contract, the hold is released and the same request may be sent again (an identical resend changes nothing more on the worker)
+      var hx = held ? sentOf(S, p) : null, recheck = own && hx && (hx.state === "unconfirmed" || hx.state === "sending") && (o.key === "extend" || o.key === "mym");
+      var resend = recheck && o.key === "extend" && hx.kind === "extend" && hx.payload && S.cxResendOk && S.cxResendOk[p.id] === true;
+      if (S.writes === false) facts.push("This review copy can’t send anything.");
+      else if (own && !noPrice) facts.push("Use Front Office for now.");
+      return '<div class="cxpi"><span><b>' + esc(o.label) + "</b> open" + (when ? " " + esc(when) : "") + "</span>" + facts.map(function (f) { return "<small>" + esc(f) + "</small>"; }).join("") +
+        (recheck ? '<button class="link" data-act="cxrecheck" data-v="' + esc(p.id) + '">Check MFL</button>' : "") +
+        (resend ? '<button class="link" data-act="cxresend" data-v="' + esc(p.id) + '">Send the same request again</button>' : "") + note + "</div>";
     }) };
   }
 
@@ -301,7 +380,7 @@
     if (inp.state !== "ok") return out + '<div class="card"><b>The MYM window can’t be checked right now.</b></div></div></div>';
     install(S, inp);
     var dl = deadlineFor(S, rowOf(p), p.franchiseId, "mym");
-    out += '<div class="ex">' + (dl && dl.date ? "Open until " + esc(fmtDate(dl.date)) + (dl.daysUntil != null ? " · " + esc(daysText(dl.daysUntil)) : "") + ". " : "") + "Same salary each year. Up to 4 MYMs a season.</div>";
+    out += '<div class="ex">' + (dl && dl.date ? "Open until " + esc(fmtWhen(dl)) + (dl.daysUntil != null ? " · " + esc(daysText(dl.daysUntil)) : "") + ". " : "") + "Same salary each year. Up to 4 MYMs a season.</div>";
     out += '<div class="lbl">Choose</div><div class="cxopts" role="group" aria-label="MYM length">' + [2, 3].map(function (n) {
       var o = mymOption(S, p, n); if (!o) return "";
       return '<button class="cxopt" data-act="cxopt" data-v="' + n + '" aria-pressed="' + (X.opt === n) + '"><b>' + n + " years</b> " + esc(mymStatus(p)) +
@@ -364,5 +443,5 @@
     if (!pid || !rows.some(function (r) { return String(r.id) === String(pid); })) return { ok: false, why: "He isn’t on your roster on MFL right now." };
     return resultingLoaded(M, rows, pid);
   }
-  return { mymPayload: mymPayload, parseK: parseK, loadedOut: loadedOut, capFromRows: capFromRows, loaded: loaded, loadedCap: loadedCap, extOptions: extOptions, extSheet: extSheet, extPayload: extPayload, fresh: fresh, teamActions: teamActions, openFor: openFor, profileActions: profileActions, inputs: inputs, ladderFrom: ladderFrom, eligible: eligible, deadlineFor: deadlineFor, install: install, rowOf: rowOf, fmtDate: fmtDate };
+  return { mymPayload: mymPayload, parseK: parseK, loadedOut: loadedOut, capFromRows: capFromRows, loaded: loaded, loadedCap: loadedCap, extOptions: extOptions, extSheet: extSheet, extPayload: extPayload, fresh: fresh, teamActions: teamActions, openFor: openFor, profileActions: profileActions, inputs: inputs, ladderFrom: ladderFrom, eligible: eligible, deadlineFor: deadlineFor, install: install, rowOf: rowOf, fmtDate: fmtDate, fmtWhen: fmtWhen, markSent: markSent, clearSent: clearSent, sentHold: sentHold, sentOf: sentOf, holdShared: holdShared, sentLine: sentLine };
 });

@@ -152,7 +152,8 @@ test("R7b final: no qualifier minimum; WR/TE carries rank on totals, only yards 
 test("R7b: the Breakdown lists each withheld rank's reason once under Rank details", () => {
   const html = BD.rollupHtml({ to: 10, games: 9, sections: [{ h: "Receiving", items: [{ label: "Targets", value: "50", key: "targets" }, { label: "Targets inside 20", value: "8", key: "targets_i20" }, { label: "Rec. inside 20", value: "5", key: "rec_i20" }] }] }, [],
     (it) => it.key === "targets" ? { text: "WR3" } : { text: "—", why: "3 players' figures are incomplete, so he could rank anywhere from WR2 to WR5." }, "");
-  t.ok(/<details class="bdwhy"><summary>Rank details<\/summary>/.test(html), "a Details block");
+  t.ok(/<details class="bdwhy" open><summary>Rank details<\/summary>/.test(html), "a Details block, open: the reasons are on the screen, not behind a hover title (#1572)");
+  t.doesNotMatch(html, /\stitle="/, "#1572: no hover-only reason");
   t.ok(/<b>Targets inside 20, Rec\. inside 20:<\/b> 3 players/.test(html), "one reason, both stats");
   const none = BD.rollupHtml({ to: 10, games: 9, sections: [{ h: "Receiving", items: [{ label: "Targets", value: "50", key: "targets" }] }] }, [], () => ({ text: "WR3" }), "");
   t.ok(!/Rank details/.test(none), "no withheld rank, no Details block");

@@ -50,9 +50,9 @@ test("the two routes: exact path, exact query names, the worker only; anything e
   t.deepEqual(D.RULES.find((r) => r.path === "/api/standings").query, ["year"], "Standings: the year only");
   // R7 (Keith, 2026-11-23: the stored-projection read and the league-wide season totals): exactly these query names, nothing else
   t.deepEqual(D.RULES.find((r) => r.path === "/api/player-projections").query, ["season", "week", "ids"]);
-  t.deepEqual(D.RULES.find((r) => r.path === "/api/position-season-stats").query, ["season", "through", "group"]);
+  t.deepEqual(D.RULES.find((r) => r.path === "/api/position-season-stats").query, ["season", "through", "group", "L"], "#1572: L too, so a worker without the route answers 404 (not available) instead of its 400 fall-through");
   t.equal(u.projections("2026", 11, "10700,16185"), WORKER + "/api/player-projections?season=2026&week=11&ids=10700%2C16185");
-  t.equal(u.positionStats("2026", 10, "WR"), WORKER + "/api/position-season-stats?season=2026&through=10&group=WR");
+  t.equal(u.positionStats("2026", 10, "WR"), WORKER + "/api/position-season-stats?season=2026&through=10&group=WR&L=74598");
   [u.projections("2026", 11, "1"), u.positionStats("2026", 10, "QB")].forEach((x) => t.ok(D.check(x, WORKER).ok, "allowed: " + x));
   [[`${WORKER}/api/player-projections?season=2026&week=11&ids=1&L=74598`, "L is not a name the projection route takes"],
     [`${WORKER}/api/player-projections?season=2026&week=11&ids=1&apikey=x`, "a key"],
@@ -139,16 +139,19 @@ test("only what the screens use is kept: games and per-game averages from the ma
   try {
     st.rawMatchups = true;
     const mu = await L.loadMatchups(11); t.equal(mu.state, "ok");
-    t.deepEqual(Object.keys(mu.data).sort(), ["asOf", "avg", "games", "hist", "horizon", "horizonWeeks", "lastComplete", "latestFinal", "season", "week"], "no spreads, weather or defense ratings are kept");
+    t.deepEqual(Object.keys(mu.data).sort(), ["asOf", "avg", "defPpg", "defPrior", "defWeeks", "defYear", "games", "hist", "horizon", "horizonWeeks", "lastComplete", "latestFinal", "season", "week"], "no spreads or weather are kept; #1572: of the defense ratings, only each club's points-allowed rank per position group");
+    Object.values(mu.data.defPpg).forEach((row) => Object.values(row).forEach((c) => t.deepEqual(Object.keys(c).sort(), ["n", "of"], "rank and pool size only: no ratio, per-game figure or usual")));
     const g = Object.values(mu.data.games)[0]; t.deepEqual(Object.keys(g).sort(), ["isHome", "kickoff", "opp", "passDefRank", "rushDefRank", "status"]);   // Market R14 (2026-11-28): the defense ranks draw the opponent rank
     t.ok(Object.keys(mu.data.games).length >= 20 && Object.values(mu.data.avg).every((a) => typeof a.avg === "number" && !Number.isNaN(a.avg)));
     const ss = await L.loadStatus(); t.equal(ss.state, "ok");
-    t.doesNotMatch(JSON.stringify(ss.data), /exp_return|return_date/);
+    // R33 (Keith 2026-12-02): the return text is kept ONLY apart, in ss.data.returns (the player card shows it as MFL's estimate); no player row has it
+    t.doesNotMatch(JSON.stringify(ss.data.players), /exp_return|return_date/);
+    t.match(JSON.stringify(ss.data.returns), /exp_return/, "MFL's estimate is kept apart for the player card");
     t.match(JSON.stringify(FX2.player_status), /exp_return/, "(control: the recording does carry it)");
     const sample = Object.entries(FX2.player_status.players).find(([, v]) => v.mfl || v.roster);
     const kept = ss.data.players[sample[0]]; const src = sample[1].mfl || sample[1].roster, key = sample[1].mfl ? "mfl" : "roster";
     Object.keys(src).filter((k) => k !== "exp_return" && k !== "return_date").forEach((k) => t.equal(JSON.stringify(kept[key][k]), JSON.stringify(src[k]), "kept unchanged: " + k));
-    t.deepEqual(Object.keys(ss.data).sort(), Object.keys(FX2.player_status).sort(), "every feed field is still there");
+    t.deepEqual(Object.keys(ss.data).filter((k) => k !== "returns").sort(), Object.keys(FX2.player_status).sort(), "every feed field is still there (plus the separate returns)");
     // the source recording is not modified by the stripping
     t.match(JSON.stringify(FX2.player_status.players[sample[0]]), /exp_return/);
   } finally { done(); }

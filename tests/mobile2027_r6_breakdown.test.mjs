@@ -346,9 +346,58 @@ test("recorded preview: no game-stats answer in the recording, so the Breakdown 
   const { intel: I } = await intel([]); const S = state(I, { recorded: { at: "x", label: "x" } }); S.intel.box["16185"] = { state: "absent" };
   const h = BD.panel(S, P("16185")), tx = text(h);
   t.match(tx, /Game stats aren’t in this recording; the game log shows fantasy points only\./); t.equal((tx.match(/aren’t in this recording/g) || []).length, 1, "said once");
-  t.doesNotMatch(h, /class="card bdr"/, "no season table");
+  // #1572: the season table still starts with Fantasy points and PPG (MFL's scores need no game stats); no game-stat section is drawn
+  t.match(h, /<tr class="bdh"><th colspan="3">Fantasy · UPS scoring<\/th><\/tr>/, "the Fantasy rows"); t.equal((h.match(/<tr class="bdh">/g) || []).length, 1, "no game-stat section");
+  t.ok(h.indexOf("Fantasy · UPS scoring") < h.indexOf("aren’t in this recording"), "the missing-stats line sits under the table");
   const SL = logState(I, { recorded: { at: "x", label: "x" } }); SL.intel.box["16185"] = { state: "absent" }; const hL = BD.panel(SL, P("16185"));
   t.doesNotMatch(hL, /data-act="bdv"/); t.match(hL, /<td class="n"><b>36\.3<\/b><\/td>/);
+});
+
+test("#1572: Season stats starts with Fantasy points and PPG, from the same scores, cutoff and ranks as Team › Performance; a missing score is never 0", async () => {
+  const p = P("16185"), { intel: I } = await intel(["16185"]);
+  const tot = [...Array(10).keys()].map((i) => (FX4.scores[String(i + 1)].find((x) => x.id === "16185") || {}).score).filter((s) => s != null).map(Number);
+  const sum = tot.reduce((a, b) => a + b, 0), n = tot.length;
+  const S = state(I), h = BD.panel(S, p), rows = h.split('<tr class="bdh">');
+  t.match(rows[1], /^<th colspan="3">Fantasy · UPS scoring<\/th><\/tr>/, "the first section of the season table");
+  const ctx = TV.perfCtx(S, ["16185"]), f = TV.statFigures(S, "16185", ctx.rank, false);
+  t.equal(ctx.rank.state, "ok"); t.ok(f.seasonRank && f.seasonRank !== "—" && f.gameRank && f.gameRank !== "—", "Performance ranks him: " + f.seasonRank + " / " + f.gameRank);
+  t.match(rows[1], new RegExp("<td>Fantasy points</td><td class=\"n\"><b>" + sum.toFixed(1).replace(".", "\\.") + "</b><small>" + n + " scored games</small></td><td class=\"n rk\">" + f.seasonRank + "</td>"), "points over Weeks 1–10 and his rank, exactly Performance's");
+  t.match(rows[1], new RegExp("<td>PPG</td><td class=\"n\"><b>" + (sum / n).toFixed(1).replace(".", "\\.") + "</b></td><td class=\"n rk\">" + f.gameRank + "</td>"), "per SCORED game, and Performance's PPG rank");
+  t.ok(h.indexOf("Fantasy points") < h.indexOf("Receiving") && h.indexOf("Fantasy points") < h.indexOf("Rushing"), "above Passing/Rushing/Receiving");
+  t.equal(Math.round(f.total * 100), Math.round(sum * 100)); t.equal(f.n, n);
+  // Team › Performance's own Breakdown (summary false): its card already shows points, PPG and both ranks; R8 keeps them out of the Breakdown
+  t.doesNotMatch(BD.panel(S, p, { summary: false }), /Fantasy · UPS scoring/);
+  // an unreadable or failed week: Not available, never a smaller total or 0
+  const sc = clone(FX4.scores); sc["4"] = sc["4"].map((x) => (x.id === "16185" ? { id: x.id, score: "N/A" } : x));
+  const { intel: Ib } = await intel(["16185"], { scores: sc }), hb = BD.panel(state(Ib), p), fb = hb.split('<tr class="bdh">')[1];
+  t.match(fb, /<td>Fantasy points<\/td><td class="n"><span class="mu">Not available<\/span><\/td><td class="n rk mu">—<\/td>/); t.match(fb, /<td>PPG<\/td><td class="n"><span class="mu">Not available<\/span>/);
+  t.doesNotMatch(fb, /<b>0(\.0)?<\/b>/, "never 0"); t.match(text(hb), /Rank details Fantasy points, PPG: 1 week’s score didn’t load, so there’s no season figure\./, "said on the screen");
+  const I2 = clone(I); I2.scores["6"] = { state: "error", error: "HTTP 500" };
+  t.match(BD.panel(state(I2), p).split('<tr class="bdh">')[1], /<td>Fantasy points<\/td><td class="n"><span class="mu">Not available/);
+  const I3 = clone(I); I3.scores["6"] = { state: "loading" };
+  t.match(BD.panel(state(I3), p).split('<tr class="bdh">')[1], /<td>Fantasy points<\/td><td class="n"><span class="mu">Loading…/);
+  // no game stats for him (the Test league's unmatched player): the Fantasy rows still show, the missing-stats line sits under them
+  const I4 = clone(I); I4.box["16185"] = { state: "error", error: "player not matched to NFL records" };
+  const h4 = BD.panel(state(I4), p); t.match(h4, /Fantasy · UPS scoring/); t.match(text(h4), /No NFL game stats for him: he isn’t matched to NFL records yet\./); t.doesNotMatch(h4, /data-act="retrybox"/);
+});
+
+test("#1572: the Rank column's pool state is said once on the screen (absent, failed with Try again, other weeks, unexpected), never in a hover title", async () => {
+  const p = P("16185"), { intel: I } = await intel(["16185"]);
+  const C = BD.cutoffOf(state(I)), key = BD.statKey(state(I), C, "WR");
+  const draw = (rec) => { const I2 = clone(I); I2.pss = { [key]: rec }; return BD.panel(state(I2), p); };
+  const ha = draw({ state: "absent" });
+  t.match(text(ha), /Stat ranks: not available yet\. The league server doesn’t have the position-wide totals these ranks compare him against\./);
+  t.equal((text(ha).match(/Stat ranks: not available yet/g) || []).length, 1, "once, not per stat"); t.doesNotMatch(ha, /\stitle="/, "no hover-only reason");
+  t.doesNotMatch(ha, /data-act="retrypss"/, "not available: Try again can't help, so it isn't offered");
+  t.ok(ha.indexOf("Stat ranks: not available yet") < ha.indexOf('<div class="card bdr"'), "right above the table, where the dashes are");
+  t.match(ha, /<td>Fantasy points<\/td>[^]*?<td class="n rk">WR\d+<\/td>/, "the supported ranks (Fantasy points, PPG) still show");
+  const he = draw({ state: "error", error: "HTTP 500" });
+  t.match(he, /<div class="ex bdrk wn">Stat ranks didn’t load\. <button class="link" data-act="retrypss">Try again<\/button><\/div>/);
+  const hm = draw({ state: "ok", data: { ok: true, season: 2026, through: 9, group: "WR", players: [] } });
+  t.match(text(hm), /Stat ranks not shown: the position totals aren’t for Weeks 1–10\./, "a cutoff mismatch");
+  const hx = draw({ state: "ok", data: { ok: true, season: 2026, through: 10, group: "WR", players: [{ mfl_id: "1" }] } });
+  t.match(text(hx), /Stat ranks not shown: the position totals came back in an unexpected form\./);
+  t.match(text(draw({ state: "loading" })), /Stat ranks are loading…/);
 });
 
 test("the Breakdown draws no inline style, script, form field or write control, and every control is a known one", async () => {
@@ -358,7 +407,7 @@ test("the Breakdown draws no inline style, script, form field or write control, 
     for (const v of views) for (const tab of ["season", "log"]) {
       const h = BD.panel(state(I, { bd: { v: { [id]: v }, g: { [id]: 3 }, t: { [id]: tab } } }), P(id, pos, club));
       t.doesNotMatch(h, /<script|\sstyle=|<form|<input|<textarea|<select|\son[a-z]+\s*=|\shref=|\ssrc=/i);
-      [...h.matchAll(/data-act="([a-z]+)"/g)].forEach((m) => t.ok(["bdt", "bdv", "bdg", "retrybox", "retrylog", "retryperf"].includes(m[1]), "control " + m[1]));
+      [...h.matchAll(/data-act="([a-z]+)"/g)].forEach((m) => t.ok(["bdt", "bdv", "bdg", "retrybox", "retrylog", "retryperf", "retrypss"].includes(m[1]), "control " + m[1]));
       t.doesNotMatch(text(h), /fumbles lost|sack fumbles|\bFL\b|Tap a game|never a zero/i, "R8: no fumbles-lost display and no instructional copy");
     }
   }

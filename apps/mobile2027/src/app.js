@@ -74,6 +74,13 @@
   // routes yet (cfg.nflRoutes false): those screens stay off until it does. The Test target has them.
   S.nflRoutes = cfg.nflRoutes !== false;
   S.beta = cfg.mode === "beta";
+  // R33 (Keith 2026-12-02): Extend and MYM send nothing where the config turns contract writes off (the Beta, until the security release's final
+  // permissions and submission behavior are known). Their chips stay view only and open the player's Contract tab, as before R17b.
+  S.contractWrites = cfg.contractWrites !== false;
+  // #1572 review (Keith 2026-12-02): writes false makes the WHOLE page view only (the Beta review copy; never the live Beta): it never signs in,
+  // lib/submit.js refuses every write request, and the banner and sign-in prompts say so.
+  S.writes = cfg.writes !== false;
+  if (!S.writes && U.format && U.format.setViewOnly) U.format.setViewOnly(true);
   S.threeRespond = cfg.threeRespond !== false;   // 3-team partners answer in the app only where the worker has the respond route on (production: off until Keith rules; Discord buttons answer)
   S.rsUi = S.scoresUi && U.research && S.nflRoutes ? U.research : null;   // player news and depth charts (Keith 2026-11-29 "Player card + Market"), Test target only
   S.rs = S.rsUi ? U.research.fresh() : null;
@@ -145,7 +152,7 @@
       U.photo.attach(img, urls, function (src) { S.photoSource = S.photoSource || {}; S.photoSource[img.getAttribute("data-chain")] = src; }, known);
     });
     var tp = S.profile && U.model.playerOf(S, S.profile.pid);
-    var tname = S.beta ? "UPS 2.0 BETA" : S.submitMode ? "UPS 2027 Test" : "UPS 2027";   // the tab keeps the build's own name (Beta deploy 2026-11-29 showed "Preview 0")
+    var tname = S.beta ? (S.writes === false ? "UPS 2.0 BETA · REVIEW COPY" : "UPS 2.0 BETA") : S.submitMode ? "UPS 2027 Test" : "UPS 2027";   // the tab keeps the build's own name (Beta deploy 2026-11-29 showed "Preview 0")
     document.title = tp ? tp.name + " · " + tname : tname;
     ensureBreakdowns();
     ensureProjections(false);
@@ -258,6 +265,35 @@
     Array.prototype.forEach.call(appEl.querySelectorAll("[data-bdpid]") || [], function (el) { var v = el.getAttribute("data-bdpid"); if (v) ids[v] = true; });   // any other call site
     return ids;
   }
+  // R33: what the player card's Schedule tab, injury detail and bio read: MFL's season schedule (shared with the game log), the injury read
+  // (shared with the roster chips) and his MFL details (one small read, asked once per player and kept as long as the player list).
+  // Each read is asked only where it is shown: the injury read on opening (the line under his name), the schedule on Schedule, the details on More.
+  function ensurePlayerCard(pid, tab) {
+    if (S.sample.on || !S.model) return;
+    if (!S.intel.status || S.intel.status.state === "error" && tab === "more") ensureStatus(tab === "more");
+    if (tab === "sched") {
+      var rec = S.intel.cal; if (!rec || rec.state === "error") intelRead(S.intel, "cal", function (f) { return loader.loadCalendar(U.complete.parseCalendar, f); }, !!rec);   // no Performance follow-up
+      // #1572 review: the opponent ranks are in this week's matchup read; opened from Contracts, Trades or Home it may not have been asked yet
+      var cw = S.model.week, mr = cw ? S.intel.mu[cw] : null;
+      if (cw && (!mr || mr.state === "error")) intelRead(S.intel.mu, cw, function (f) { return loader.loadMatchups(cw, f); }, !!mr);
+    }
+    if (tab === "more") ensureBio(pid, false);
+  }
+  function ensureBio(pid, force) {
+    if (S.sample.on || !S.model || !pid || !U.plcard) return;
+    S.intel.bio = S.intel.bio || {};
+    if (cfg.data === "recorded") { S.intel.bio[pid] = { state: "absent" }; return; }   // the Preview's recording has no player details: the bio is left out, never asked
+    var rec = S.intel.bio[pid];
+    if (rec && !(force && rec.state === "error")) return;
+    S.intel.bio[pid] = { state: "loading" };
+    var mine = gen;
+    loader.loadBio(pid, !!force).then(function (r) {
+      if (mine !== gen || S.sample.on) return;
+      S.intel.bio = S.intel.bio || {};
+      S.intel.bio[pid] = r.state === "ok" ? { state: "ok", data: r.data, at: r.at || Date.now() } : r.state === "absent" ? { state: "absent" } : { state: "error", error: r.error || "" };
+      render(true);
+    });
+  }
   function ensureBox(pid, force) {
     if (S.sample.on || !S.model || !U.boxlog || !pid) return;
     S.intel.box = S.intel.box || {};
@@ -303,7 +339,7 @@
       // Keith 2026-11-28 ("A"): a future week can be set only when the worker says it checks one (an older worker writes the current week instead)
       S.futureOk = !!(S.submitMode && r.weekRead && r.weekRead.state === "ok" && r.weekRead.data && r.weekRead.data.future_lineups === true);
       S.load = { core: notes.length ? "partial" : "ok", coreNotes: notes, error: "" };
-      S.intel = { status: null, mu: {}, wk: {}, scores: {}, sched: {}, players: null, cal: null, reread: {} }; S.wk = null; S.ns = { state: "idle" }; S.live = null;
+      S.intel = { status: null, mu: {}, wk: {}, scores: {}, sched: {}, players: null, cal: null, reread: {}, bio: {} }; S.wk = null; S.ns = { state: "idle" }; S.live = null;
       S.lgd = { st: null, fs: null, model: null, sig: "", reread: {} };
       if (S.cx) S.cx.cal = null;
       S.fdp = null; S.fdpStale = true; S.fdpAsked = 0;   // draft picks: read again on the next look (Reload, a confirmed trade)
@@ -319,7 +355,7 @@
       var ids = S.model.teams.map(function (t) { return t.id; });
       if (h.t && ids.indexOf(h.t) >= 0) S.teamId = h.t;
       if (ids.indexOf(S.teamId) < 0) S.teamId = ids[0];
-      if (h.p) openProfile(h.p, true); else render();
+      if (h.p) openProfile(h.p, true, false, h.pt); else render();
       ensureIntel();
       ensureLeague();
     });
@@ -621,9 +657,21 @@
 
   // ---- routing: the address only records the open profile, so Back closes it ----
   function hashState() {
-    var o = { p: "", t: "" };
-    try { var sp = new URLSearchParams(location.hash.replace(/^#/, "")); o.p = (sp.get("p") || "").replace(/\D/g, ""); o.t = (sp.get("t") || "").replace(/\D/g, ""); } catch (e) { /* ignore */ }
+    var o = { p: "", t: "", pt: "" };
+    try { var sp = new URLSearchParams(location.hash.replace(/^#/, "")); o.p = (sp.get("p") || "").replace(/\D/g, ""); o.t = (sp.get("t") || "").replace(/\D/g, ""); o.pt = PTABS.indexOf(sp.get("pt") || "") >= 0 ? sp.get("pt") : ""; } catch (e) { /* ignore */ }
     return o;
+  }
+  // #1572 (Keith: "Preserve the selected tab during refreshes"): the open profile's tab is kept in the address (#p=<id>&pt=<tab>, replaced, not a new
+  // history step), so reloading the page reopens the same tab. Data refreshes never change S.profile.tab. News is honored only where it exists.
+  var PTABS = ["contract", "perf", "sched", "news", "more"];
+  function profileTabFor(p, want) {
+    if (want === "news") return S.rs ? "news" : "";
+    if (want === "contract" && p && p.status === "fa") return "perf";   // a free agent has no Contract tab content of his own; he opens on Performance
+    return PTABS.indexOf(want) >= 0 ? want : "";
+  }
+  function rememberProfileTab() {
+    if (!S.profile) return;
+    try { history.replaceState(history.state, "", "#p=" + encodeURIComponent(S.profile.pid) + (S.profile.tab ? "&pt=" + encodeURIComponent(S.profile.tab) : "")); } catch (e) { /* ignore */ }
   }
   // R9: a profile opened from the page remembers where it was opened (the selected team and the scroll offset of #scroll); closing it puts both back.
   // A player from "Search other teams" (keepTeam) opens WITHOUT switching the selected team, so the search, position filter and sort under the
@@ -634,6 +682,7 @@
     S.ret = fromAddress ? null : { teamId: S.teamId, top: scr ? scr.scrollTop : 0 };
     S.profile = { pid: String(pid), tab: p && p.status === "fa" ? "perf" : "contract" };   // Market R14: a free agent opens on Performance (he has no contract)
     if (tab === "news" && S.rs) S.profile.tab = "news";   // from News: straight to his news (Keith 2026-11-29 "make sure news goes to the individual player profile")
+    else if (tab && profileTabFor(p, tab)) S.profile.tab = profileTabFor(p, tab);   // #1572: the tab kept in the address (a reload)
     S.flags = {};
     if (p && p.franchiseId && !keepTeam) { S.teamId = p.franchiseId; }
     if (!fromAddress) { try { history.pushState({ p: pid }, "", "#p=" + encodeURIComponent(pid)); } catch (e) { /* ignore */ } }
@@ -641,7 +690,9 @@
     loadPenalty(false);
     if (S.profile.tab === "perf") ensurePerformance();
     if (S.profile.tab === "news") rsProfile(false);
+    if (S.profile.tab !== (p && p.status === "fa" ? "perf" : "contract")) rememberProfileTab();   // #1572 review: News (or any tab it opened on) survives Reload
     ensureCx(false);   // the profile's Actions box shows the open contract actions on every tab
+    ensurePlayerCard(String(pid), S.profile.tab);   // R33: the injury line under his name, and the Schedule and More tabs
   }
   function closeLayer() {
     var wasProfile = !!S.profile;
@@ -683,6 +734,7 @@
   // Whose team this device is signed in as (MFL's answer through the worker). Submit is offered only on that team.
   function checkMe() {
     if (!S.submitMode) return;
+    if (!S.writes) { S.me = { signedIn: false, why: "View-only review copy" }; return; }   // a stored sign-in is never used here
     S.me = { state: "loading" };
     U.submit.whoami(cfg).then(function (m) {
       S.me = m;
@@ -1055,8 +1107,10 @@
     var typedBad = X.y2txt != null && X.y2 === null;   // the box holds something that isn't a whole number (untouched: the flat split shown)
     var LD = X.opt === "L" ? (S.cxUi.loadedCap(S, p).ok && !typedBad ? S.cxUi.loaded(S, p, X.y2) : null) : null;
     var opt = X.opt === "L" ? (LD && !LD.err ? LD.option : null) : S.cxUi.extOptions(p)[X.opt], payload = opt ? S.cxUi.extPayload(S, cfg, p, opt) : null;
-    if (!payload) return;
-    X.busy = true; render(true);
+    if (!payload || S.cxUi.sentHold(S, p)) return;   // #1572: one send per player until MFL shows his contract changed
+    X.busy = true; S.cxUi.markSent(S, p, "sending", "", payload.contract_info, { kind: "extend", payload: payload });
+    if (!S.cxUi.holdShared(S, p)) { S.cxUi.clearSent(S, p); X.busy = false; extendDone(p, { state: "refused", reason: "This browser isn’t keeping site data, so a send can’t be tracked across tabs. Nothing was sent. Use Front Office." }); return; }
+    render(true);
     // Keith 2026-11-29: "make sure you check the loaded contract counts before allowing a loaded extension". The worker enforces the 5-loaded cap
     // only for restructures, so before a loaded extension is sent the team's contracts are read from MFL again and counted; at the cap, or when
     // the count can't be read or trusted, nothing is sent.
@@ -1064,20 +1118,62 @@
     gate.then(function (g) {
       if (!g.ok) return { state: "refused", reason: g.why };
       return U.submit.extend(cfg, p.franchiseId, payload);
-    }).then(function (r) {
-      S.cx.ext = null;
-      S.submit = { state: r.state, okTitle: "Extended", noTitle: "Not extended", title: r.state === "different" ? "Check MFL" : r.state === "unconfirmed" ? "Sent, not confirmed" : "", text: r.state === "refused" ? "His contract is unchanged." : r.text, reason: r.reason || "", key: r.key, fid: p.franchiseId };
-      if (r.state === "confirmed") { S.profile = null; S.penalty = { state: "idle" }; loadCore(); }
-      S.sheet = "result"; render();
-    });
+    }).then(function (r) { extendDone(p, r); });
+  }
+  function extendDone(p, r) {
+    S.cx.ext = null; if (S.cxResendOk) delete S.cxResendOk[p.id];
+    if (r.state !== "refused") S.cxUi.markSent(S, p, r.state); else S.cxUi.clearSent(S, p);   // sent (whatever MFL shows): no second send until his contract has changed; a refusal releases it
+    S.submit = { state: r.state, okTitle: "Extended", noTitle: "Not extended", title: r.state === "different" ? "Check MFL" : r.state === "unconfirmed" ? "Sent, not confirmed" : "", text: r.state === "refused" ? "His contract is unchanged." : r.text, reason: r.reason || "", key: r.key, fid: p.franchiseId };
+    if (r.state === "confirmed") { S.profile = null; S.penalty = { state: "idle" }; loadCore(); }
+    S.sheet = "result"; render();
+  }
+  // #1572 Codex (MAT-1), tightened (Keith 2026-12-02: "A timeout or an unchanged MFL read alone must not be treated as proof that the
+  // original request cannot still complete"). Check MFL never releases the hold. MFL holds the contract that was sent = it landed: reload
+  // (his contract changed, which ends the hold). MFL doesn't hold it (yet): the original may still complete, so the only thing offered,
+  // and only after a quiet period, is sending the IDENTICAL extension again: if both land, MFL ends up with the same contract, and a
+  // repeated request keeps its first receipt. Different terms stay blocked. An MYM is never resent from here (message the commissioner).
+  var RESEND_AFTER_MS = cfg.resendAfterMs != null ? Number(cfg.resendAfterMs) : 2 * 60 * 1000;
+  function cxRecheck(pid) {
+    var p = S.model && S.model.byId[pid], x = p && S.cxUi ? S.cxUi.sentOf(S, p) : null;
+    if (!p || !x || !(x.state === "unconfirmed" || x.state === "sending") || !U.submit || !(S.me && S.me.signedIn && S.me.fid === p.franchiseId)) return;
+    S.cxRecheckNote = { pid: pid, text: "Checking MFL…" }; render(true);
+    U.submit.contractOnMfl(cfg, p.franchiseId, pid).then(function (c) {
+      var norm = function (v) { return String(v || "").replace(/\s+/g, ""); };   // MFL holds the contract that was sent = it landed
+      if (c && x.sent && norm(c.contractInfo) === norm(x.sent)) { S.cxRecheckNote = { pid: pid, text: "MFL shows the new contract. Reloading…" }; render(true); loadCore(); return; }
+      if (!c) { S.cxRecheckNote = { pid: pid, text: "MFL doesn’t show him on your team. Message the commissioner." }; render(true); return; }
+      // a resend is only ever offered while MFL shows EXACTLY the contract he had when the request went out (text, years, salary, status);
+      // anything else (a correction, another change) is never written over from here
+      var pr = x.prior || {};
+      var unchanged = norm(c.contractInfo) === norm(pr.info) && Number(c.contractYear) === Number(pr.years) && Number(c.salary) === Number(pr.salary) && String(c.contractStatus || "") === String(pr.type || "");
+      if (!unchanged) { S.cxRecheckNote = { pid: pid, text: "MFL shows a different contract from before your request. It can’t be sent again from here; message the commissioner." }; render(true); return; }
+      if (x.state === "sending" && x.ended == null && S.cx && S.cx.ext && S.cx.ext.busy) { S.cxRecheckNote = { pid: pid, text: "Still sending. Wait for the answer." }; render(true); return; }
+      if (Date.now() - (x.ended != null ? x.ended : x.at) < RESEND_AFTER_MS) { S.cxRecheckNote = { pid: pid, text: "MFL doesn’t show it yet. It may still go through; check again in a couple of minutes." }; render(true); return; }
+      if (x.kind === "extend" && x.payload) { S.cxResendOk = S.cxResendOk || {}; S.cxResendOk[pid] = true; S.cxRecheckNote = { pid: pid, text: "MFL doesn’t show it. You can send the same request again; if the first one also goes through, MFL ends up with the same contract." }; }
+      else S.cxRecheckNote = { pid: pid, text: "MFL doesn’t show it. Message the commissioner with the player and the terms; it can’t be sent again from here." };
+      render(true);
+    }, function () { S.cxRecheckNote = { pid: pid, text: "Couldn’t read MFL. Try again in a moment." }; render(true); });
+  }
+  // the IDENTICAL extension request, as stored when it was first sent; nothing about it can be changed here
+  function cxResend(pid) {
+    var p = S.model && S.model.byId[pid], x = p && S.cxUi ? S.cxUi.sentOf(S, p) : null;
+    if (!p || !x || !(S.cxResendOk && S.cxResendOk[pid]) || x.kind !== "extend" || !x.payload || !U.submit || !S.submitMode || !(S.me && S.me.signedIn && S.me.fid === p.franchiseId)) return;
+    if (String(x.payload.contract_info || "") !== String(x.sent || "")) return;
+    delete S.cxResendOk[pid]; S.cxRecheckNote = null;
+    S.cxUi.markSent(S, p, "sending");
+    if (!S.cxUi.holdShared(S, p)) { S.cxRecheckNote = { pid: pid, text: "This browser isn’t keeping site data, so nothing was sent. Use Front Office." }; render(true); return; }   // the hold stays in this tab
+    render(true);
+    U.submit.extend(cfg, p.franchiseId, x.payload).then(function (r) { extendDone(p, r); });
   }
   // Contracts R17c (Keith 2026-11-29 "Next"): one MYM, the payload from the phone app's MYM mirror, confirmed only from MFL's read-back
   function cxMym(X, p) {
     var payload = (X.opt === 2 || X.opt === 3) ? S.cxUi.mymPayload(S, cfg, p, X.opt) : null;
-    if (!payload) return;
-    X.busy = true; render(true);
+    if (!payload || S.cxUi.sentHold(S, p)) return;
+    X.busy = true; S.cxUi.markSent(S, p, "sending", "", payload.contract_info);
+    if (!S.cxUi.holdShared(S, p)) { S.cxUi.clearSent(S, p); X.busy = false; S.cx.ext = null; S.submit = { state: "refused", okTitle: "MYM done", noTitle: "No MYM", title: "", text: "His contract is unchanged.", reason: "This browser isn’t keeping site data, so a send can’t be tracked across tabs. Nothing was sent. Use Front Office.", fid: p.franchiseId }; S.sheet = "result"; render(); return; }
+    render(true);
     U.submit.mym(cfg, p.franchiseId, payload).then(function (r) {
       S.cx.ext = null;
+      if (r.state !== "refused") S.cxUi.markSent(S, p, r.state); else S.cxUi.clearSent(S, p);
       S.submit = { state: r.state, okTitle: "MYM done", noTitle: "No MYM", title: r.state === "different" ? "Check MFL" : r.state === "unconfirmed" ? "Sent, not confirmed" : "", text: r.state === "refused" ? "His contract is unchanged." : r.text, reason: r.reason || "", key: r.key, fid: p.franchiseId };
       if (r.state === "confirmed") { S.profile = null; S.penalty = { state: "idle" }; loadCore(); }
       S.sheet = "result"; render();
@@ -1411,7 +1507,7 @@
   }
   window.addEventListener("popstate", function () {
     var h = hashState();
-    if (h.p) { if (!S.profile || S.profile.pid !== h.p) { var hp = U.model.playerOf(S, h.p); S.profile = { pid: h.p, tab: hp && hp.status === "fa" ? "perf" : "contract" }; S.flags = {}; render(); loadPenalty(false); if (S.profile.tab === "perf") ensurePerformance(); } }
+    if (h.p) { if (!S.profile || S.profile.pid !== h.p) { var hp = U.model.playerOf(S, h.p); S.profile = { pid: h.p, tab: profileTabFor(hp, h.pt) || (hp && hp.status === "fa" ? "perf" : "contract") }; S.flags = {}; render(); loadPenalty(false); if (S.profile.tab === "perf") ensurePerformance(); if (S.profile.tab === "news" && S.rs) rsProfile(false); if (S.profile.tab === "sched" || S.profile.tab === "more") ensurePlayerCard(h.p, S.profile.tab); } }
     else { var open = !!(S.profile || S.sheet), wasP = !!S.profile; S.profile = null; S.sheet = null; if (open) { if (wasP) returnFromProfile(); else render(); restoreFocus(); } }
   });
 
@@ -1508,8 +1604,8 @@
     else if (act === "sub") { S.sub = v; render(); ensureIntel(); if (v === "trades" && S.tr) loadTrades(false); if (v === "contracts") { ensureCx(false); ensureFdp(false); } }
     else if (act === "cxretry" && S.cx) { render(); ensureCx(true); }
     else if (act === "cxf" && S.cx) { S.cx.f = v || ""; render(); }   // Contracts: the Contract actions filter (narrows the contracts list)
-    else if (act === "cxext" && S.cx && S.submitMode) { S.cx.ext = { pid: v, kind: "ext", opt: null, busy: false }; S.sheet = "cxext"; render(); }
-    else if (act === "cxmym" && S.cx && S.submitMode) { S.cx.ext = { pid: v, kind: "mym", opt: null, busy: false }; S.sheet = "cxext"; render(); }
+    else if (act === "cxext" && S.cx && S.submitMode && S.contractWrites) { S.cx.ext = { pid: v, kind: "ext", opt: null, busy: false }; S.sheet = "cxext"; render(); }
+    else if (act === "cxmym" && S.cx && S.submitMode && S.contractWrites) { S.cx.ext = { pid: v, kind: "mym", opt: null, busy: false }; S.sheet = "cxext"; render(); }
     else if (act === "cxopt" && S.cx && S.cx.ext && !S.cx.ext.busy) { S.cx.ext.opt = v === "L" && S.cx.ext.kind !== "mym" ? "L" : parseInt(v, 10); S.cx.ext.y2 = null; S.cx.ext.y2txt = null; render(true); }
     else if (act === "cxextno" && S.cx && S.cx.ext && !S.cx.ext.busy) { S.cx.ext = null; S.sheet = null; render(); }
     else if (act === "cxextgo") cxExtend();   // Team › Trades (Keith 2026-11-28)
@@ -1581,7 +1677,12 @@
     else if (act === "skin") { S.skin = v; setPref("skin", v); applySkin(); render(true); }
     else if (act === "vib") { S.vib = v; setPref("vib", v); applySkin(); render(true); }
     else if (act === "tog") { S.flags[v] = !S.flags[v]; render(true); }
-    else if (act === "ptab") { if (S.profile) { S.profile.tab = v; render(true); if (v === "perf") ensurePerformance(); if (v === "news" && S.rs) rsProfile(false); if (v === "contract") ensureCx(false); } }
+    else if (act === "cxrecheck") cxRecheck(v);
+    else if (act === "cxresend") cxResend(v);   // the identical extension request, after Check MFL   // #1572 Codex MAT-1: an unknown outcome, checked against MFL
+    else if (act === "retrypss") ensureStatPools(true);   // #1572: a failed position-totals read (the Season stats Rank column), asked again
+    else if (act === "ptab") { if (S.profile) { S.profile.tab = v; render(true); rememberProfileTab(); if (v === "perf") ensurePerformance(); if (v === "news" && S.rs) rsProfile(false); if (v === "contract") ensureCx(false); if (v === "sched" || v === "more") ensurePlayerCard(S.profile.pid, v); } }
+    else if (act === "plschedretry") { if (S.profile) { ensurePlayerCard(S.profile.pid, "sched"); render(true); } }
+    else if (act === "plbioretry") { if (S.profile) { ensureBio(S.profile.pid, true); render(true); } }
     else if (act === "retry") { S.sheet = null; S.penalty = { state: "idle" }; loadCore(); }
     else if (act === "retrypen") loadPenalty(true);
   }

@@ -34,7 +34,13 @@
     return u.toString();
   }
   // the module's one network line
-  function send(url, opts) { return root.fetch(url, opts); }
+  // #1572 review (Keith 2026-12-02): a view-only copy (config writes: false, the Beta review build only) sends NO POST. Enforced here, the one place
+  // every request of this file goes through, and again in post() below; the screens say "view only" and never sign in (app.js checkMe).
+  function viewOnly(cfg) { var c = cfg || root.UPS2027_CONFIG; return !!(c && c.writes === false); }
+  function send(url, opts) {
+    if (viewOnly() && String((opts && opts.method) || "GET").toUpperCase() !== "GET") return Promise.reject(new Error("View-only copy: nothing was sent"));
+    return root.fetch(url, opts);
+  }
   function readJson(r) { return r.text().then(function (t) { var j = null; try { j = JSON.parse(t); } catch (e) { j = null; } return { status: r.status, ok: r.ok, body: j, ledger: r.headers.get("x-ups-ledger-state") || "" }; }); }
   function getJson(url) { return send(url, { method: "GET", mode: "cors", credentials: "omit", cache: "no-store", redirect: "error" }).then(readJson); }
 
@@ -79,6 +85,7 @@
     "/api/waivers/bbid-plan", "/api/waivers/fcfs",
     "/commish-contract-update", "/offer-mym"];   // Contracts R17b (Keith 2026-11-29): an extension, through the classic app's route with the owner's own sign-in   // Market R14 (Keith 2026-11-28): the classic app's blind-bid group and first-come add   // respond: a partner's answer (test worker only)   // Trades v2 (Keith 2026-11-26): the classic app's 3-team routes
   function post(cfg, route, bodyObj, key, params) {
+    if (viewOnly(cfg)) return Promise.reject(new Error("View-only copy: nothing was sent"));
     var t = token();
     if (WRITES.indexOf(route) < 0 || !t) return Promise.reject(new Error(!t ? "Not signed in" : "Unknown write"));
     var p = Object.assign({}, params || {}); p[SESSION] = t;
@@ -267,13 +274,21 @@
   }
   // One contract write, confirmed only from MFL's read-back. statusOk says which contractStatus counts as "what was sent": the payload's own for
   // an extension; for an MYM the worker chooses Vet-MYM or Rookie-MYM itself (the payload says "Veteran"), so any -MYM status counts there.
+  // #1572 review 2: ONLY these exact statuses mean "held for the commissioner". The worker returns none of them today (owner writes post to MFL
+  // at once); the final server permissions decide the real name, and this list is updated with them. Anything else that isn't an import_ status
+  // is a refusal (e.g. offer_not_pending, approval_denied), never shown as pending.
+  var PENDING = { pending_commish_approval: true, pending_approval: true };
   function contractWrite(cfg, fid, route, payload, statusOk) {
+    if (cfg && cfg.contractWrites === false) return Promise.resolve({ state: "refused", reason: "Use Front Office for now" });   // R33: the Beta sends no contract write
     if (!token()) return Promise.resolve({ state: "refused", reason: "Not signed in" });
     if (!payload || Number(payload.dry_run) !== 0 || pad4(payload.franchise_id) !== fid) return Promise.resolve({ state: "refused", reason: "Not your player" });
     var key = newKey();
     return post(cfg, route, payload, key, { YEAR: cfg.season }).then(function (r) {
       var b = r.body || {}, st = String(b.status || ""), d = b.details || {};
       var why = plain(d.reason || d.message || b.reason || b.error || b.message || st);
+      // #1572: a submission held for the commissioner is PENDING, never "done" and never "refused" (the worker has no such state today; if the
+      // final permissions add one, the owner sees it waiting, and nothing is read back as confirmed)
+      if (r.ok && PENDING[st] === true) return { state: "pending", text: "Sent for the commissioner’s approval. It isn’t on MFL yet.", key: key, status: st };
       if (!r.ok || !/^(import_ok|import_no_change|verify_unavailable)/.test(st)) return { state: "refused", reason: why, key: key, status: st };
       return contractOnMfl(cfg, fid, payload.player_id).then(function (c) {
         if (!c) return { state: "unconfirmed", text: "MFL doesn’t show him on your team.", key: key, status: st };
@@ -283,10 +298,12 @@
       }, function (e) { return { state: "unconfirmed", text: "Sent, but not confirmed. Check MFL.", key: key, status: st }; });
     }, function (e) { return { state: "unconfirmed", text: "Check MFL before trying again.", key: key }; });
   }
-  function extend(cfg, fid, payload) { return contractWrite(cfg, fid, "/commish-contract-update", payload, function (st) { return st === String(payload && payload.contract_status); }); }
+  // #1572: the worker adds -FL / -BL to a loaded 2-year extension sent with a plain Ext2 status; MFL holding that suffix is the contract that was sent
+  function extStatusOk(sent) { var x = String(sent || ""); return function (st) { return st === x || (/-Ext2$/i.test(x) && (st === x + "-FL" || st === x + "-BL")); }; }
+  function extend(cfg, fid, payload) { return contractWrite(cfg, fid, "/commish-contract-update", payload, extStatusOk(payload && payload.contract_status)); }
   // Contracts R17c (Keith 2026-11-29 "Next"): an MYM through the classic route (/offer-mym; the worker checks the 14-day window and the 4-per-season cap)
   function mym(cfg, fid, payload) { return contractWrite(cfg, fid, "/offer-mym", payload, function (st) { return /^(Vet|Rookie)-MYM$/.test(st); }); }
-  root.UPS2027.submit = { token: token, signOut: signOut, whoami: whoami, lineup: lineup, rosterMove: rosterMove, extend: extend, mym: mym, contractOnMfl: contractOnMfl, teamContracts: teamContracts, mflStarters: mflStarters,
+  root.UPS2027.submit = { extStatusOk: extStatusOk, token: token, signOut: signOut, whoami: whoami, lineup: lineup, rosterMove: rosterMove, extend: extend, mym: mym, contractOnMfl: contractOnMfl, teamContracts: teamContracts, mflStarters: mflStarters,
     trades: { offers: tradeOffers, assets: tradeAssets, lock: tradeLock, rosterIds: rosterIds, check: tradeCheck, action: tradeAction, create: tradeCreate,
       threeList: threeList, threeCreate: threeCreate, threeCancel: threeCancel, threeRecheck: threeRecheck, threeRespond: threeRespond, threeDetail: threeDetail, counter: tradeCounter, weekProj: weekProj, seasonScores: seasonScores, liveScoring: liveScoring, detailed: detailed, nflSchedule: nflSchedule, standings: standings },
     waivers: { state: waiverState, availability: waiverAvail, pending: waiverPending, hotCold: hotCold, freeAgents: freeAgents, bid: bidGroup, add: addNow } };

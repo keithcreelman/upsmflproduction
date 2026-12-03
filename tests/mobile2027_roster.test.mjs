@@ -157,13 +157,17 @@ test("Byes view (R2b P6): grouped by upcoming bye week in order; each group says
   t.match(h2, /Bye week unavailable/); t.doesNotMatch(h2, /Week 0\b/);
 });
 
-test("MFL's 'expected return' text is never kept or drawn (ruling 2026-11-20: Unavailable until its meaning is verified)", async () => {
+// R33 (Keith 2026-12-02) supersedes the display part of the 2026-11-20 ruling: the player card's More tab shows MFL's expected return, labeled
+// as MFL's estimate with its source. Everything else here still holds: no player row of the injury read carries it (so the resolver and the
+// lineup checks can't use it), and no roster screen, week or sheet draws it.
+test("MFL's 'expected return' text is kept apart from every player row and drawn only on the player card, as MFL's estimate", async () => {
   // the recorded read really carries it ...
   const raw = JSON.stringify(FX2.player_status);
   t.match(raw, /"exp_return":"[A-Z][a-z]{2} \d{1,2}, \d{4}"/, "the recording has expected-return text on its rows");
   // ... and the page drops it before anything else can hold it
   const { L } = loaderOf(); const st = await L.loadStatus();
-  t.equal(st.state, "ok"); t.doesNotMatch(JSON.stringify(st.data), /exp_return|return_date/, "the kept read has no expected-return field");
+  t.equal(st.state, "ok"); t.doesNotMatch(JSON.stringify(st.data.players), /exp_return|return_date/, "no kept player row has an expected-return field");
+  t.ok(st.data.returns && Object.keys(st.data.returns).length > 0, "MFL's estimate is kept apart, in returns");
   t.ok(Object.keys(st.data.players).length === Object.keys(FX2.player_status.players).length, "every player is still there");
   // so no screen can show it, in any view, week or state
   const intel = await intelFor();
@@ -174,9 +178,11 @@ test("MFL's 'expected return' text is never kept or drawn (ruling 2026-11-20: Un
   // R6 (changed deliberately): an IR row no longer repeats "Return: Unavailable"; no return information is drawn until a supported read gives it
   const irRows = V.rosterBody(state(intel, { open: { ir: true } }));
   t.doesNotMatch(text(irRows), /Return: Unavailable|Return:/); t.match(text(irRows), /Injured reserve · \d+/);
-  // the profile's More tab, which reads the same player, does not show it either
+  // the profile's More tab shows it, only as MFL's estimate; the other tabs don't
   const ir = model().teams.find((x) => x.id === TEAM).players.find((p) => p.status === "ir");
-  t.doesNotMatch(V.app(state(intel, { profile: { pid: ir.id, tab: "more" } })), /expected back|exp_return|return_date/i);
+  const more = V.app(state(intel, { profile: { pid: ir.id, tab: "more" } }));
+  t.doesNotMatch(more, /exp_return|return_date/i);
+  if (/Expected return/.test(more)) t.match(more, /MFL’s estimate/, "a return date is labeled as MFL's estimate");
 });
 
 test("a past week shows only that week's facts; every current fact is left out or labeled as of now", async () => {

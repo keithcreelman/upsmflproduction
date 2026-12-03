@@ -108,7 +108,7 @@ function boot({ hash = "", stored = {}, failRoster = 0, failPenalty = 0, hold = 
   ctx.addEventListener = (type, fn) => { winL[type] = fn; };
   vm.runInContext(INJURY_PURE, ctx, { filename: "shared/injury_status.pure.js" });
   // These tests run the page in LIVE mode against their own fake fetch (the committed default is recorded-data mode, which is tested in mobile2027_recorded.test.mjs).
-  for (const f of ["config.js", "lib/format.js", "lib/contract.js", "lib/reviewed_names.js", "lib/adjust.js", "lib/model.js", "lib/roster.js", "lib/planner.js", "lib/coverage.js", "lib/data.js", "lib/recorded.js", "lib/photo.js", "lib/sample.js", "lib/clubhist.js", "lib/ranks.js", "lib/complete.js", "lib/boxlog.js", "lib/statranks.js", "lib/tabviews.js", "lib/breakdown.js", "lib/views.js", "app.js"]) {
+  for (const f of ["config.js", "lib/format.js", "lib/contract.js", "lib/reviewed_names.js", "lib/adjust.js", "lib/model.js", "lib/roster.js", "lib/planner.js", "lib/coverage.js", "lib/data.js", "lib/recorded.js", "lib/photo.js", "lib/sample.js", "lib/clubhist.js", "lib/ranks.js", "lib/complete.js", "lib/boxlog.js", "lib/statranks.js", "lib/tabviews.js", "lib/breakdown.js", "lib/plcard.js", "lib/views.js", "app.js"]) {
     vm.runInContext(read(f), ctx, { filename: f });
     if (f === "config.js") ctx.UPS2027_CONFIG.data = "live";
   }
@@ -163,7 +163,7 @@ test("a profile: one read of the worker calculation, shared by every profile; Ba
   await a.click({ "data-act": "tog", "data-v": "cut" }); t.match(a.html(), /<b>Cut charge<\/b>/); t.doesNotMatch(a.html(), /Nothing can be cut from here/);
   await a.click({ "data-act": "tog", "data-v": "cut" }); t.doesNotMatch(a.html(), /<b>Cut charge<\/b>/);
   await a.click({ "data-act": "ptab", "data-v": "more" }); t.match(a.html(), /Roster spot/);
-  await a.click({ "data-act": "ptab", "data-v": "sched" }); t.match(a.html(), /not in Preview 0/);
+  await a.click({ "data-act": "ptab", "data-v": "sched" }); t.match(a.html(), /NFL schedule|This week · Week/);   // R33: the Schedule tab
   await a.click({ "data-act": "close" });
   t.doesNotMatch(a.html(), /role="dialog"/, "Back (history.back) closed the profile"); t.equal(a.location.hash, "");
   const other = FX.roster_workbench.teams.find((x) => x.franchise_id === "0010").players[1].id;
