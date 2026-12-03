@@ -57,6 +57,7 @@ export const WRITE_ROUTES = Object.freeze({
   "/api/auction/nominate": rule("owner"),
   "/api/pick": rule("owner", { needsTeam: true }),
   "/roster-workbench/action": rule("owner", { needsTeam: true }),
+  "/api/contracts/extension": rule("owner", { needsTeam: true }),   // owner_extension.js: the handler also proves the owner and checks its league switch
   // Open on purpose: the report widget sends no sign-in, so that no account identifier travels with a report.
   "/bug-report": rule("public"),
 
@@ -68,6 +69,7 @@ export const WRITE_ROUTES = Object.freeze({
   "/acquisition-hub/rookie-draft/reconcile-contracts": rule("commish"),
   "/acquisition-hub/admin/refresh": rule("commish"),
   "/refresh-mym-json": rule("commish"),
+  "/api/contracts/extension-resolve": rule("commish"),
 
   "/api/settings": rule("read"),
 
