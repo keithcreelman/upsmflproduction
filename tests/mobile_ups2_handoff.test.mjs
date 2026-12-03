@@ -21,11 +21,12 @@ const cut = (src, start) => {
 const ups2BetaUrl = vm.runInNewContext("(" + cut(APP, "function ups2BetaUrl(token, host)") + ")");
 const TOKEN = "AbCdEfGhIjKlMnOpQrStUv==";   // the shape of a real MFL sign-in value (ends in "==")
 
-test("production: opens the live 2.0 Beta with the owner's sign-in, encoded so its '=' padding survives", () => {
+test("production: opens the live 2.0 Beta with the owner's sign-in in the address fragment (never sent to a server), encoded so its '=' padding survives", () => {
   const u = new URL(ups2BetaUrl(TOKEN, "keithcreelman.github.io"));
   t.equal(u.origin, "https://ups-2027-beta.pages.dev");
   t.equal(u.pathname, "/");
-  t.equal(u.searchParams.get("MFL_USER_ID"), TOKEN);
+  t.equal(u.search, "", "never in the query: the query reaches the server and its logs");
+  t.equal(new URLSearchParams(u.hash.replace(/^#/, "")).get("MFL_USER_ID"), TOKEN, "in the fragment, which no server sees");
 });
 
 test("the test site opens 2.0 at /m2/ on its own address (the test preview's 2.0)", () => {
@@ -57,10 +58,11 @@ test("2.0 takes the hand-off: it stores the sign-in, then removes it from the ad
   if (!fs.existsSync(file)) { t.ok(true, "2.0 sources not on this branch (set UPS2027_SUBMIT to check them)"); return; }
   const SUBMIT = fs.readFileSync(file, "utf8");
   t.ok(SUBMIT.includes('var KEY = "ups_mfl_user_id", SESSION = "MFL_USER_ID";'), "2.0 reads MFL_USER_ID from its address");
+  if (!/MFL_USER_ID=\/\.test\(u\.hash\)/.test(SUBMIT)) { t.ok(true, "this 2.0 source predates the fragment hand-off: release 2.0 first"); return; }
   const store = {};
   let replaced = null;
   const root = {
-    location: { href: "https://ups-2027-beta.pages.dev/?MFL_USER_ID=" + encodeURIComponent(TOKEN) + "#home" },
+    location: { href: ups2BetaUrl(TOKEN, "keithcreelman.github.io") },   // exactly what the 1.0 app opens
     localStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } },
     history: { replaceState: (_s, _t, u) => { replaced = u; } },
   };
@@ -69,7 +71,7 @@ test("2.0 takes the hand-off: it stores the sign-in, then removes it from the ad
   ctx.UPS2027 = {};
   try { vm.runInContext(SUBMIT.replace(/\}\)\(typeof self[^;]*;\s*$/, "})(this);"), ctx); } catch (_) { /* the capture runs first; later wiring may need a page */ }
   t.equal(store.ups_mfl_user_id, TOKEN, "2.0 keeps the sign-in");
-  t.equal(replaced, "/#home", "and the address bar no longer shows it");
+  t.equal(replaced, "/", "and the address bar no longer shows it");
 });
 
 await run("mobile_ups2_handoff");

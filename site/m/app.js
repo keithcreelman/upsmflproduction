@@ -468,14 +468,15 @@
 
   // BL-M27 (Keith 2026-12-03: "sign in and log on from MFL 1.0 ... hide it in the settings"): the address that opens
   // UPS 2.0 signed in as this owner. The 2.0 app reads MFL_USER_ID from its address once, keeps it on the phone and
-  // removes it from the address bar (apps/mobile2027/src/lib/submit.js capture()) — the same hand-off MFL's own home-page
-  // link makes. The test site serves 2.0 at /m2/ on the same address, where the sign-in is already shared.
+  // removes it from the address bar (apps/mobile2027/src/lib/submit.js capture(), which reads the query from MFL's home-page
+  // link and the fragment from here). The test site serves 2.0 at /m2/ on the same address, where the sign-in is already shared.
   function ups2BetaUrl(token, host) {
     var t = String(token || "").trim();
     if (!t) return "";
     // the test site serves 2.0 at /m2/ on this same address, where the sign-in is already stored: nothing to carry
     if (/(^|\.)ups-test-25625\.pages\.dev$/i.test(String(host || ""))) return "/m2/";
-    return "https://ups-2027-beta.pages.dev/?MFL_USER_ID=" + encodeURIComponent(t);
+    // in the fragment, never the query: a fragment is not sent to any server, so the sign-in can't reach a log (Codex review)
+    return "https://ups-2027-beta.pages.dev/#MFL_USER_ID=" + encodeURIComponent(t);
   }
   function getStoredMflUserId() {
     try {
