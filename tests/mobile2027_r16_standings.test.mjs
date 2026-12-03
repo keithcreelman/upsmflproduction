@@ -172,7 +172,9 @@ test("Divisions stay (Keith 2026-11-28 \"Keep divisions\"); a played test league
   // Keith 2026-12-03 ("Division tab should have a clinched indicator"): the Race's verified tag, beside the team's name, and what green means
   t.match(a.html(), /data-fid="0009">C-Town Chivalry<\/button> <span class="lgtag cl">Clinched division<\/span>/, "the clinched team carries the tag");
   t.doesNotMatch(a.html(), /data-fid="0003">Gride<\/button> <span class="lgtag/, "a team that hasn't clinched has no tag");
-  t.match(text(a.html()), /A green tag is clinched\./);
+  t.match(text(a.html()), /Green: clinched\. Red: out of the playoffs\./);
+  const el = [...a.html().matchAll(/<span class="lgtag (cl|el)">([^<]+)<\/span>/g)].map((m) => m[1] + ":" + m[2]);
+  t.ok(el.length && el.every((x) => (x.startsWith("el:") ? x === "el:Eliminated" : x !== "cl:Eliminated")), "Eliminated is red, never the clinched green: " + el.join(", "));
   // one look with Scores (Keith 2026-11-28 "consistent throughout ... color contrast in scoring but not divisions"): a title band per division,
   // the viewed team's division first and tagged, names as words
   const hd = a.html(), bands = [...hd.matchAll(/<div class="card bandc"><h2 class="band"><span class="in">([^<]+)<\/span>/g)].map((m) => m[1]);
