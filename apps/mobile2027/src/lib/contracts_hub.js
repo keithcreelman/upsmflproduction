@@ -161,10 +161,12 @@
   // #1572 review 2: the hold starts BEFORE the request goes out ("sending"), so a sheet reopened mid-send can't send a second write; a refusal
   // releases it (clearSent), any other answer keeps it with its outcome
   function clearSent(S, p) { if (S.cxSent) delete S.cxSent[p.id]; try { root.sessionStorage && root.sessionStorage.removeItem(sentKey(p, S)); } catch (e) { /* ignore */ } }
-  function markSent(S, p, state, receivedAt, sentInfo) {
+  // resend: { kind, payload } of the request as sent, kept so the SAME request can be sent again (an extension only; see app.js cxResend)
+  function markSent(S, p, state, receivedAt, sentInfo, resend) {
     var srv = receivedAt ? Date.parse(receivedAt) : NaN;
     var prev = sentOf(S, p);   // the contract text that was SENT stays with the hold (Check MFL compares MFL with it)
-    var x = { at: isFinite(srv) ? srv : prev && state !== "sending" ? prev.at : Date.now(), info: s(p.special), years: p.years, state: state, sent: s(sentInfo || (prev && prev.sent) || "") };
+    var x = { at: isFinite(srv) ? srv : prev && state !== "sending" ? prev.at : Date.now(), info: s(p.special), years: p.years, state: state, sent: s(sentInfo || (prev && prev.sent) || ""),
+      kind: (resend && resend.kind) || (prev && prev.kind) || "", payload: (resend && resend.payload) || (prev && prev.payload) || null };
     S.cxSent = S.cxSent || {}; S.cxSent[p.id] = x;
     try { root.sessionStorage && root.sessionStorage.setItem(sentKey(p, S), JSON.stringify(x)); } catch (e) { /* ignore */ }
   }
@@ -249,10 +251,12 @@
       // #1572 Codex (MAT-1): an outcome that is UNKNOWN (no answer, or a send cut off) can be checked against MFL; if MFL still shows the same
       // contract, the hold is released and the same request may be sent again (an identical resend changes nothing more on the worker)
       var hx = held ? sentOf(S, p) : null, recheck = own && hx && (hx.state === "unconfirmed" || hx.state === "sending") && (o.key === "extend" || o.key === "mym");
+      var resend = recheck && o.key === "extend" && hx.kind === "extend" && hx.payload && S.cxResendOk && S.cxResendOk[p.id] === true;
       if (S.writes === false) facts.push("This review copy can’t send anything.");
       else if (own && !noPrice) facts.push("Use Front Office for now.");
       return '<div class="cxpi"><span><b>' + esc(o.label) + "</b> open" + (when ? " " + esc(when) : "") + "</span>" + facts.map(function (f) { return "<small>" + esc(f) + "</small>"; }).join("") +
-        (recheck ? '<button class="link" data-act="cxrecheck" data-v="' + esc(p.id) + '">Check MFL</button>' : "") + note + "</div>";
+        (recheck ? '<button class="link" data-act="cxrecheck" data-v="' + esc(p.id) + '">Check MFL</button>' : "") +
+        (resend ? '<button class="link" data-act="cxresend" data-v="' + esc(p.id) + '">Send the same request again</button>' : "") + note + "</div>";
     }) };
   }
 
