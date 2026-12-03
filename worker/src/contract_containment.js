@@ -49,12 +49,24 @@ export function isDryRun({ url, body }) {
 // switches an owner can't use, the league / season / team / player (already the receipt's own), and anything that looks
 // like a sign-in value, which is never stored. Values are strings, so a JSON send and its form-encoded resend match.
 const NOT_TERMS = /^(submitted_?at(_?utc)?|received_at_utc|submission_?id|dry_?run|silence_?discord|commish_?override(_?flag)?|override_?tag_?deadline|l|year|season|league_?id|franchise_?id|player_?id|player_?name)$|user_?id|api_?key|token|cookie|passw|session|secret/i;
+// A sign-in value is never stored at ANY depth: a nested object or array has every sign-in-like key removed before it is kept.
+const SIGN_IN_KEY = /user_?id|api_?key|token|cookie|passw|session|secret|auth|credential|bearer/i;
+function scrub(v, depth) {
+  if (depth > 8) return "[nested too deep]";
+  if (Array.isArray(v)) return v.map((x) => scrub(x, depth + 1));
+  if (v && typeof v === "object") {
+    const o = {};
+    for (const k of Object.keys(v).sort()) if (!SIGN_IN_KEY.test(k)) o[k] = scrub(v[k], depth + 1);
+    return o;
+  }
+  return v;
+}
 export function termsOf(body) {
   const b = body || {};
   const out = {};
   for (const k of Object.keys(b).sort()) {
     if (NOT_TERMS.test(k) || b[k] === undefined || b[k] === null) continue;
-    const v = typeof b[k] === "object" ? JSON.stringify(b[k]) : s(b[k]);
+    const v = typeof b[k] === "object" ? JSON.stringify(scrub(b[k], 0)) : s(b[k]);
     if (v !== "") out[k] = v;
   }
   return out;

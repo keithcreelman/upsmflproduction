@@ -107,6 +107,22 @@ const pad4 = (v) => { const d = s(v).replace(/\D/g, ""); return d ? d.padStart(4
  * ids count at any depth; season and team only at the top level (a nested "year" is a draft pick, a nested franchise a
  * trade partner).
  */
+/** Every league id a parsed body names, at any depth, in lists too, with the same key rule as namedTargets (for a handler's own check). */
+export function leagueIdsInBody(body) {
+  const out = new Set();
+  const add = (v) => { if (typeof v !== "string" && typeof v !== "number") return; for (const part of s(v).split(",")) { const d = part.replace(/\D/g, ""); if (d) out.add(d); } };
+  const walk = (node, depth) => {
+    if (depth > 8 || node === null || typeof node !== "object") return;
+    for (const [k, v] of Object.entries(node)) {
+      if (Array.isArray(node)) { walk(v, depth); continue; }
+      if (LEAGUE_KEY.test(k)) { if (Array.isArray(v)) v.forEach(add); else add(v); }
+      if (v && typeof v === "object") walk(v, depth + 1);
+    }
+  };
+  walk(body, 0);
+  return out;
+}
+
 export async function namedTargets(request, url) {
   const out = { leagues: new Set(), seasons: new Set(), teams: new Set() };
   const take = (key, value, depth) => {
@@ -126,6 +142,8 @@ export async function namedTargets(request, url) {
   const walk = (node, depth) => {
     if (depth > 8 || node === null || typeof node !== "object") return;
     for (const [k, v] of Object.entries(node)) {
+      // a league named as a list (league: ["25625"]) counts too: every plain value in it is a league id
+      if (!Array.isArray(node) && Array.isArray(v) && LEAGUE_KEY.test(k)) for (const el of v) if (typeof el === "string" || typeof el === "number") take(k, el, depth);
       if (Array.isArray(node)) walk(v, depth);
       else if (v && typeof v === "object") walk(v, depth + 1);
       else take(k, v, depth);

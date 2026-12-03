@@ -5,7 +5,7 @@ import { handleFpaRequest } from "./fpa_engine.js";
 import { handleLineupMatchups } from "./lineup_matchups.js";
 import { mflCookieHeader } from "./mfl_cookie.js";
 import { isMflUrl, fetchMflOnly, credentialSafeFetch as fetch, mflShardName, mayUseStoredSession, archivedParams, publicLeagueExport } from "./mfl_session_guard.js";
-import { checkWrite, envForRequest, namedTargets } from "./write_door.js";
+import { checkWrite, envForRequest, namedTargets, leagueIdsInBody } from "./write_door.js";
 // Trade follow-up replays and retries switched off for every caller (see the fetch handler; write_door.js marks the non-admin ones "off" too).
 export const REPLAY_ROUTES_OFF = new Set([
   "/trade-outbox/replay", "/api/trades/outbox/replay",
@@ -61163,10 +61163,8 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         // R1-C: ONE league for the request. Every league identifier it names (address L; body L, leagueId, league_id, any case) must be
         // the same; two different ones are refused here, before a receipt or a write. None named = this deployment's league. The caller
         // is then proven against exactly this league (tradeCaller below), and everything after uses only it.
-        const leagueNames = [L];
-        for (const [k, v] of Object.entries(body && typeof body === "object" ? body : {})) {
-          if (/^(l|league|league_?id)$/i.test(k) && (typeof v === "string" || typeof v === "number")) leagueNames.push(v);
-        }
+        // (every league the body names, at any depth and in lists too, by the same key rule as the write door)
+        const leagueNames = [String(L || "").replace(/\D/g, ""), ...leagueIdsInBody(body && typeof body === "object" ? body : {})];
         const leaguesNamed = [...new Set(leagueNames.map((v) => String(v == null ? "" : v).trim()).filter(Boolean))];
         if (leaguesNamed.length > 1) {
           return new Response(JSON.stringify(notRecordedBody({ status: "validation_fail", code: "league_mismatch", message: "That request named two different leagues.", submission_id: "" })),
