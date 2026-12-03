@@ -61429,10 +61429,11 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           return oxOut(out.http, out.body);
         }
         // the server's own review of the 1- and 2-year extensions: canonical price + eligibility, from one read of the authorities
-        const oxReview = async () => {
-          // one review per length: the review keys its rows by player, so the two lengths of one player are judged separately
+        const oxReview = async (terms = ["1YR", "2YR"]) => {
+          // one review per length: the review keys its rows by player, so the two lengths of one player are judged separately.
+          // A submit reviews only the length it needs (each review reads MFL several times; MFL rate-limits bursts).
           const at = new Date().toISOString();
-          const rvs = await Promise.all(["1YR", "2YR"].map((term) => reviewExtensionRequests(oxSeason, oxLeague,
+          const rvs = await Promise.all(terms.map((term) => reviewExtensionRequests(oxSeason, oxLeague,
             [{ player_id: oxPid, from_franchise_id: oxFid, extension_term: term, loaded_indicator: "NONE", league_id: oxLeague, season: oxSeason }], { offerCreatedAtUtc: at })));
           if (rvs.some((rv) => !rv || !rv.ok || !rv.rows || rv.rows.length !== 1)) return { ok: false, http: 503, reason: "review_unavailable", detail: "MFL's contracts couldn't be read, so nothing was changed. Try again in a moment." };
           const review = {};
@@ -61444,7 +61445,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           }
           const owners = rvs.map((rv) => (rv.facts && rv.facts.owners ? rv.facts.owners.get(oxPid) : null));
           if (owners.some((o) => o == null)) return { ok: false, http: 503, reason: "rosters_unavailable", detail: "MFL's rosters couldn't be read, so nothing was changed. Try again in a moment." };
-          if (owners[0] !== owners[1]) return { ok: false, http: 503, reason: "rosters_changed", detail: "The roster changed while this was being checked. Nothing was changed; try again." };
+          if (owners.some((o) => o !== owners[0])) return { ok: false, http: 503, reason: "rosters_changed", detail: "The roster changed while this was being checked. Nothing was changed; try again." };
           const liveRow = rvs[0].rows[0].live;
           return { ok: true, review, ownerFid: owners[0] || "", live: liveRow || null };
         };
@@ -61465,7 +61466,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         }
         // SUBMIT
         const oxFault = String(env.UPS_ENV || "") === "test" && String(env.OWNER_EXT_TEST_FAULTS || "") === "1" ? String(oxBody.test_fault || "") : "";
-        const out = await submitOwnerExtension({ ...oxDeps, review: oxReview, loaded: oxLoaded, postImport: oxPostImport, fault: oxFault === "lose_mfl_answer" ? oxFault : "" },
+        const out = await submitOwnerExtension({ ...oxDeps, review: () => oxReview([String(oxBody.option || "").toLowerCase() === "ext1" ? "1YR" : "2YR"]), loaded: oxLoaded, postImport: oxPostImport, fault: oxFault === "lose_mfl_answer" ? oxFault : "" },
           { leagueId: oxLeague, season: oxSeason, franchiseId: oxFid, playerId: oxPid, option: oxBody.option, y2: oxBody.y2, expected: oxBody.expected_contract_info });
         if (oxFault === "lose_reply") return new Response("", { status: 504, headers: { "Cache-Control": "no-store", ...corsHeaders } });   // test deployments only: the work above is done; the answer is dropped
         return oxOut(out.http, { ...out.body, enabled: true });
