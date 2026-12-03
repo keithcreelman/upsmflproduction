@@ -206,8 +206,8 @@
       return E.submit.extensionOptions(E.cfg, p.franchiseId, pid).then(function (res) {
         // Codex #1592 MAT-1: on the held path the owner can act before this answers; an answer for a closed sheet, or one overtaken by a send
         // or a reload (gen moved on), is thrown away and never written back (it could bring back Extend after a send landed)
-        if (sends(pid) !== ep) return;
-        if (held && (S.ox.sheet !== X || X.gen !== 1 || X.busy || X.step === "sending" || X.step === "result")) return;
+        if (sends(pid) !== ep || S.ox.sheet !== X) return;   // Codex #1592 MAT-3: only the open sheet's own answer is stored
+        if (held && ( X.gen !== 1 || X.busy || X.step === "sending" || X.step === "result")) return;
         S.ox.probe[pid] = { state: "ok", res: res, at: Date.now() };
         if (S.ox.sheet !== X) return;
         if (held) return refreshed(X, res, fallback);

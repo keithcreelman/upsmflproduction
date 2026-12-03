@@ -946,6 +946,18 @@ test("#1577 Extend opens at once on the Actions box's answer; the worker is aske
   await e.click({ "data-act": "oxno" }); await tick(40);
   t.ok(e.W.oxReads > before, "after the send nothing old was kept: the worker is asked afresh");
   t.equal(e.W.posts.length, 1, "one send");
+  // Codex #1592 MAT-3: a closed sheet's answer that lands after the open sheet's newer one is not stored (the next open shows the newer terms)
+  const f = await cxBoot({ rw: rwWithKittle(), cfg: { ownerExtension: true }, oxOptions: KITTLE_OX });
+  let q1; f.W.oxGate = new Promise((r) => { q1 = r; });
+  await f.click({ "data-act": "card", "data-pid": "13299", "data-tab": "contract" }); await tick(30);   // nothing in hand
+  let a1; f.W.oxGate = new Promise((r) => { a1 = r; });
+  await f.click({ "data-act": "cxext", "data-v": "13299" }); await f.click({ "data-act": "oxno" });   // sheet A asked with the OLD terms, then closed
+  f.W.oxOptions = o; await f.click({ "data-act": "cxext", "data-v": "13299" }); await tick(30);   // sheet B answers with the NEW terms
+  t.match(text(f.html()), /2027 \$41,000/); await f.click({ "data-act": "oxno" });
+  a1(); q1(); await tick(30);   // A's old answer lands last
+  f.W.oxGate = new Promise(() => {}); await f.click({ "data-act": "cxext", "data-v": "13299" });   // C opens on what is in hand
+  t.match(text(f.html()), /2027 \$41,000/, "the newer terms, never A's"); t.doesNotMatch(text(f.html()), /2027 \$39,000/);
+  t.equal(f.W.posts.length, 0);
 });
 test("#1577 on the Beta (Stage D): ownerExtension true with contractWrites still false — the worker's flow runs, the page's own Extend/MYM sends stay off", async () => {
   // a Beta config without ownerExtension asks the worker nothing (the pre-activation state)
