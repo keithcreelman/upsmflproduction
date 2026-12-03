@@ -58,7 +58,7 @@ test("2.0 takes the hand-off: it stores the sign-in, then removes it from the ad
   if (!fs.existsSync(file)) { t.ok(true, "2.0 sources not on this branch (set UPS2027_SUBMIT to check them)"); return; }
   const SUBMIT = fs.readFileSync(file, "utf8");
   t.ok(SUBMIT.includes('var KEY = "ups_mfl_user_id", SESSION = "MFL_USER_ID";'), "2.0 reads MFL_USER_ID from its address");
-  if (!/MFL_USER_ID=\/\.test\(u\.hash\)/.test(SUBMIT)) { t.ok(true, "this 2.0 source predates the fragment hand-off: release 2.0 first"); return; }
+  if (!SUBMIT.includes('u.hash.replace(/^#/, "").split("&")')) { t.ok(true, "this 2.0 source predates the fragment hand-off: release 2.0 first"); return; }
   const store = {};
   let replaced = null;
   const root = {
