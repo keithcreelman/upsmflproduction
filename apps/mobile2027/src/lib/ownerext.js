@@ -163,6 +163,7 @@
   // still waiting for the worker's answer about him (asked, or about to be): the Actions box says so instead of today's "no price" line
   function checking(S, p) { if (!on(S) || !p || !mine(S, p)) return false; var pr = S.ox.probe[p.id]; return !pr || pr.state === "loading"; }
 
+  var PROBE_WAIT_MS = 12000;   // the most "Getting his extension price…" may show before today's Extend comes back
   // ---- the flow (app.js passes { S, cfg, submit, render, reload }) ----
   function controller(E) {
     var S = E.S;
@@ -170,8 +171,14 @@
     function current(pid) { var X = S.ox.sheet; return X && X.pid === pid ? X : null; }
     function probe(pid) {
       var p = p0(pid); if (!on(S) || !p || !mine(S, p) || S.ox.probe[pid]) return Promise.resolve(null);
-      S.ox.probe[pid] = { state: "loading" };
-      return E.submit.extensionOptions(E.cfg, p.franchiseId, pid).then(function (res) { S.ox.probe[pid] = { state: "ok", res: res }; E.render(true); return res; });
+      var mark = { state: "loading" };
+      S.ox.probe[pid] = mark;
+      // An answer that never comes must not leave "Getting his extension price…" up for good (Codex focused review of a7ce1a63): after
+      // PROBE_WAIT_MS, or on any failure, he gets today's Extend (enabled: false). A late answer after that changes nothing on screen.
+      function settle(res) { if (S.ox.probe[pid] !== mark) return res; S.ox.probe[pid] = { state: "ok", res: res }; E.render(true); return res; }
+      var wait = typeof E.setTimeout === "function" ? E.setTimeout : setTimeout;
+      wait(function () { settle({ enabled: false, timedOut: true }); }, PROBE_WAIT_MS);
+      return E.submit.extensionOptions(E.cfg, p.franchiseId, pid).then(settle, function () { return settle({ enabled: false }); });
     }
     function startStep(X, res) {
       var run = res && res.run, st = s(run && run.status);
@@ -266,6 +273,6 @@
     return { probe: probe, open: open, choose: choose, typed: typed, review: review, back: back, close: close, confirm: confirm, check: check, again: again };
   }
 
-  return { fresh: fresh, on: on, serverOn: serverOn, want: want, checking: checking, loadedPreview: loadedPreview, loadedContractInfo: loadedContractInfo, parseK: parseK, chosen: chosen,
+  return { PROBE_WAIT_MS: PROBE_WAIT_MS, fresh: fresh, on: on, serverOn: serverOn, want: want, checking: checking, loadedPreview: loadedPreview, loadedContractInfo: loadedContractInfo, parseK: parseK, chosen: chosen,
     sheet: sheet, loadedOut: loadedOut, controller: controller };
 });

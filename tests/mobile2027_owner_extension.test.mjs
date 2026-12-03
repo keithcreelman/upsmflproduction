@@ -70,6 +70,29 @@ async function direct(a) {
   return JSON.parse(await r.text());
 }
 
+test("an options answer that never comes: \"Getting his extension price…\" shows only until the wait runs out, then today's Extend; a late answer changes nothing (Codex review of a7ce1a63)", async () => {
+  let release;
+  const a = setup({ net: (url, init, worker) => /extension-options/.test(String(url)) ? new Promise((res) => { release = () => res(worker(url, init)); }) : worker(url, init) });
+  const timers = [];
+  a.E.setTimeout = (fn, ms) => { timers.push({ fn, ms }); };
+  const p = a.S.model.byId[PID];
+  t.equal(a.OXU.checking(a.S, p), true, "before asking");
+  a.C.probe(PID);
+  t.equal(a.OXU.checking(a.S, p), true, "while waiting");
+  t.equal(timers.length, 1); t.equal(timers[0].ms, a.OXU.PROBE_WAIT_MS);
+  timers[0].fn();
+  t.equal(a.OXU.checking(a.S, p), false, "the wait ran out: no longer checking");
+  t.equal(a.OXU.serverOn(a.S, p), false, "today's Extend, not the worker's flow");
+  release(); await new Promise((r) => setTimeout(r, 30));
+  t.equal(a.OXU.serverOn(a.S, p), false, "a late enabled:true doesn't switch the screen under him");
+  const b = setup({ net: (url, init, worker) => /extension-options/.test(String(url)) ? Promise.reject(new Error("offline")) : worker(url, init) });
+  b.E.setTimeout = () => {};
+  await b.C.probe(PID);
+  t.equal(b.OXU.checking(b.S, b.S.model.byId[PID]), false, "a failed request settles at once");
+  t.equal(b.OXU.serverOn(b.S, b.S.model.byId[PID]), false);
+  a.mfl.restore(); b.mfl.restore();
+});
+
 test("the options on screen are the worker's: each option's years, total and guaranteed, from one read with the owner's own sign-in", async () => {
   const a = setup();
   const want = await direct(a);
