@@ -2628,7 +2628,38 @@ const _nflWeek1Iso = (year) => {
 // week's OPENING game is fixed far in advance, "far in advance" is not "never".
 const _nflWeekKickoffCache = new Map();
 const _NFL_KICKOFF_TTL_MS = 3600 * 1000;
-async function nflWeekFirstKickoffUnix(season, week) {
+
+// ── A bounded read of api.myfantasyleague.com (2026-12-03 outage) ────────────
+// The NFL-schedule and calendar readers below used a plain fetch() with no timeout. When api.* hung, /api/league-events
+// (the phone's Home and the desktop Front Office wait for it) never answered. This reads the WHOLE response — headers AND
+// body — under one deadline: a server that sends headers and then stalls the body is cut off too (fetchBounded clears
+// its timer once the headers arrive). On the deadline it throws, which each caller already treats as its failure
+// (kickoff 0 = unresolved; trade lock calendar_fetch_failed). Nothing about a failure is remembered here.
+// The bound applies ONLY when a caller passes timeoutMs: today just /api/league-events (MFL_SHARED_HOST_READ_MS). Every
+// other caller (the MYM guard's Week 1 kickoff, the injury poll, cron reminders) passes none and reads exactly as before
+// — a slow but successful answer must not turn into "unresolved" for a write path or a non-backfillable snapshot.
+// Returns { ok, status, text(), json() } — json() rejects on a body that is not JSON, like Response.json().
+const MFL_SHARED_HOST_READ_MS = 5000;
+async function mflSharedHostRead(url, init, timeoutMs) {
+  const ms = Number(timeoutMs) > 0 ? Number(timeoutMs) : 0;
+  if (!ms) {
+    const res = await fetch(url, init);
+    return { ok: res.ok, status: res.status, text: () => res.text(), json: () => res.json() };
+  }
+  const ctrl = new AbortController();
+  let timer = null;
+  const deadline = new Promise((_, reject) => {
+    timer = setTimeout(() => { try { ctrl.abort(); } catch (_) {} reject(new Error(`mfl_shared_host_timeout_${ms}ms`)); }, ms);
+  });
+  const work = (async () => {
+    const res = await fetch(url, { ...(init || {}), signal: ctrl.signal });
+    const body = await res.text();
+    return { ok: res.ok, status: res.status, text: async () => body, json: async () => JSON.parse(body) };
+  })();
+  work.catch(() => {});   // the loser of the race must not surface as an unhandled rejection
+  try { return await Promise.race([work, deadline]); } finally { clearTimeout(timer); }
+}
+async function nflWeekFirstKickoffUnix(season, week, timeoutMs) {
   const yr = String(season || "").replace(/\D/g, "");
   const w = parseInt(week, 10);
   if (!yr || !(w >= 1)) return 0;
@@ -2637,9 +2668,10 @@ async function nflWeekFirstKickoffUnix(season, week) {
   if (memo && Date.now() - memo.at < _NFL_KICKOFF_TTL_MS) return memo.unix;
   let earliest = 0;
   try {
-    const res = await fetch(
+    const res = await mflSharedHostRead(
       `https://api.myfantasyleague.com/${encodeURIComponent(yr)}/export?TYPE=nflSchedule&W=${encodeURIComponent(String(w))}&JSON=1`,
-      { headers: { "User-Agent": "upsmflproduction-worker" }, cf: { cacheTtl: 3600 } }
+      { headers: { "User-Agent": "upsmflproduction-worker" }, cf: { cacheTtl: 3600 } },
+      timeoutMs
     );
     const data = res.ok ? await res.json().catch(() => null) : null;
     const matchups = data && data.nflSchedule && data.nflSchedule.matchup;
@@ -2675,8 +2707,8 @@ async function readMflTradeLock(env, season, leagueId, opts = {}) {
       const headers = { "User-Agent": "upsmflproduction-worker", Accept: "application/json" };
       const ck = String(env && env.MFL_COOKIE || "").trim();
       if (ck) headers.Cookie = mflCookieHeader(ck);
-      const res = await fetch(`https://api.myfantasyleague.com/${yr}/export?TYPE=calendar&L=${lid}&JSON=1&_=${Date.now()}`,
-        { headers, cf: { cacheTtl: 0, cacheEverything: false } });
+      const res = await mflSharedHostRead(`https://api.myfantasyleague.com/${yr}/export?TYPE=calendar&L=${lid}&JSON=1&_=${Date.now()}`,
+        { headers, cf: { cacheTtl: 0, cacheEverything: false } }, opts.timeoutMs);
       if (!res.ok) return fail(`calendar_unreadable_http_${res.status}`, res.status);
       const data = await res.json().catch(() => null);
       if (!data || data.error) return fail("calendar_unreadable_" + (data && data.error ? "mfl_error" : "not_json"), res.status);
@@ -2684,8 +2716,8 @@ async function readMflTradeLock(env, season, leagueId, opts = {}) {
       let ics = {};
       if (tradeEventWeeks(events).length) {
         // MFL's own instant for each week-numbered event (it follows MFL if the NFL moves the week's first game).
-        const ir = await fetch(`https://api.myfantasyleague.com/${yr}/export?TYPE=ics&L=${lid}&_=${Date.now()}`,
-          { headers, cf: { cacheTtl: 0, cacheEverything: false } });
+        const ir = await mflSharedHostRead(`https://api.myfantasyleague.com/${yr}/export?TYPE=ics&L=${lid}&_=${Date.now()}`,
+          { headers, cf: { cacheTtl: 0, cacheEverything: false } }, opts.timeoutMs);
         ics = ir.ok ? parseMflIcsStarts(await ir.text()) : {};
       }
       read = { at: Date.now(), events, ics, status: res.status };
@@ -20698,14 +20730,32 @@ export default {
               WHERE nfl_season = ?
               ORDER BY date ASC`
           ).bind(season).all();
+          // Kickoffs for THIS request: read once each, at the same time as the trade lock, and reused by buildLeagueEvents,
+          // &kickoffs= and contract_ladder below. During an api.myfantasyleague.com outage each read waits its full
+          // timeout, so reading them after the lock, and again per block, made the route take 25 s+. A failed read is 0
+          // (unresolved) for this request only; nothing is remembered beyond it (nflWeekFirstKickoffUnix caches answers
+          // only, as before).
+          const reqKickoffs = new Map();
+          const kickoffOf = (yr, w) => {
+            const wk = parseInt(w, 10);
+            if (String(yr).replace(/\D/g, "") !== season || !(wk >= 1)) return nflWeekFirstKickoffUnix(yr, w, MFL_SHARED_HOST_READ_MS);
+            if (!reqKickoffs.has(wk)) reqKickoffs.set(wk, nflWeekFirstKickoffUnix(season, wk, MFL_SHARED_HOST_READ_MS).catch(() => 0));
+            return reqKickoffs.get(wk);
+          };
+          const warmWeeks = [3, 5];
+          for (const raw of safeStr(url.searchParams.get("kickoffs") || "").split(",")) {
+            const w = parseInt(String(raw).replace(/\D/g, ""), 10);
+            if (w >= 1 && w <= 18 && warmWeeks.indexOf(w) < 0) warmWeeks.push(w);
+          }
+          for (const w of warmWeeks) kickoffOf(season, w);
           // The trade deadline row is MFL's own trade lock, read with the worker's session (5-minute isolate memo).
-          const tradeLock = await readMflTradeLock(env, season, L || "74598", { cacheMs: 5 * 60 * 1000 });
+          const tradeLock = await readMflTradeLock(env, season, L || "74598", { cacheMs: 5 * 60 * 1000, timeoutMs: MFL_SHARED_HOST_READ_MS });
           const built = await buildLeagueEvents({
             rows: res.results || [],
             season,
             from: fromParam,
             limit: lim,
-            kickoffFor: nflWeekFirstKickoffUnix,
+            kickoffFor: kickoffOf,
             tradeLock,
           });
           const out = {
@@ -20760,7 +20810,7 @@ export default {
               const w = parseInt(String(raw).replace(/\D/g, ""), 10);
               if (w >= 1 && w <= 18 && weeks.indexOf(w) < 0) weeks.push(w);
             }
-            const unixes = await Promise.all(weeks.map((w) => nflWeekFirstKickoffUnix(season, w)));
+            const unixes = await Promise.all(weeks.map((w) => kickoffOf(season, w)));
             const map = {};
             weeks.forEach((w, i) => { map[String(w)] = unixes[i] > 0 ? unixes[i] : null; });
             out.week_kickoffs = map;
@@ -20795,8 +20845,8 @@ export default {
               if (Number.isFinite(ms)) cdUnix = Math.floor(ms / 1000);
             }
             const [lw3, lw5] = await Promise.all([
-              nflWeekFirstKickoffUnix(season, 3),
-              nflWeekFirstKickoffUnix(season, 5),
+              kickoffOf(season, 3),
+              kickoffOf(season, 5),
             ]);
             out.contract_ladder = contractLadderStage({
               contractDeadlineUnix: cdUnix,
