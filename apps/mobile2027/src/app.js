@@ -1139,7 +1139,13 @@
       var norm = function (v) { return String(v || "").replace(/\s+/g, ""); };   // MFL holds the contract that was sent = it landed
       if (c && x.sent && norm(c.contractInfo) === norm(x.sent)) { S.cxRecheckNote = { pid: pid, text: "MFL shows the new contract. Reloading…" }; render(true); loadCore(); return; }
       if (!c) { S.cxRecheckNote = { pid: pid, text: "MFL doesn’t show him on your team. Message the commissioner." }; render(true); return; }
-      if (Date.now() - x.at < RESEND_AFTER_MS) { S.cxRecheckNote = { pid: pid, text: "MFL doesn’t show it yet. It may still go through; check again in a couple of minutes." }; render(true); return; }
+      // a resend is only ever offered while MFL shows EXACTLY the contract he had when the request went out (text, years, salary, status);
+      // anything else (a correction, another change) is never written over from here
+      var pr = x.prior || {};
+      var unchanged = norm(c.contractInfo) === norm(pr.info) && Number(c.contractYear) === Number(pr.years) && Number(c.salary) === Number(pr.salary) && String(c.contractStatus || "") === String(pr.type || "");
+      if (!unchanged) { S.cxRecheckNote = { pid: pid, text: "MFL shows a different contract from before your request. It can’t be sent again from here; message the commissioner." }; render(true); return; }
+      if (x.state === "sending" && x.ended == null && S.cx && S.cx.ext && S.cx.ext.busy) { S.cxRecheckNote = { pid: pid, text: "Still sending. Wait for the answer." }; render(true); return; }
+      if (Date.now() - (x.ended != null ? x.ended : x.at) < RESEND_AFTER_MS) { S.cxRecheckNote = { pid: pid, text: "MFL doesn’t show it yet. It may still go through; check again in a couple of minutes." }; render(true); return; }
       if (x.kind === "extend" && x.payload) { S.cxResendOk = S.cxResendOk || {}; S.cxResendOk[pid] = true; S.cxRecheckNote = { pid: pid, text: "MFL doesn’t show it. You can send the same request again; if the first one also goes through, MFL ends up with the same contract." }; }
       else S.cxRecheckNote = { pid: pid, text: "MFL doesn’t show it. Message the commissioner with the player and the terms; it can’t be sent again from here." };
       render(true);

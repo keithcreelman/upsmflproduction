@@ -157,23 +157,38 @@
   }
   // #1572 duplicate protection: the worker has no idempotency for contract writes, so the page sends at most ONE extension or MYM per player
   // until MFL shows his contract changed (any answer but a refusal holds it; a reload keeps it for this browser tab's session).
-  function sentKey(p, S) { return "ups2027_cxsent_" + s(S && S.model && S.model.leagueId || (root.UPS2027_CONFIG && root.UPS2027_CONFIG.leagueId)) + "_" + s(p && p.id); }   // per league (#1572 review 2)
+  // #1572 (Codex retry review): the hold is shared by every tab of this site (localStorage, not one tab's sessionStorage) and keyed by league,
+  // season, team and player, so another tab, another team or another season never sees or reuses it.
+  function store() { try { return root.localStorage || (typeof localStorage !== "undefined" ? localStorage : null); } catch (e) { return null; } }
+  function cfgOf(k) { return root.UPS2027_CONFIG ? s(root.UPS2027_CONFIG[k]) : ""; }
+  function sentKey(p, S) {
+    var lg = s(S && S.model && S.model.leagueId) || cfgOf("leagueId"), yr = s(S && S.model && S.model.season) || cfgOf("season");
+    return "ups2027_cxsent_" + lg + "_" + yr + "_" + s(p && p.franchiseId) + "_" + s(p && p.id);
+  }
   // #1572 review 2: the hold starts BEFORE the request goes out ("sending"), so a sheet reopened mid-send can't send a second write; a refusal
   // releases it (clearSent), any other answer keeps it with its outcome
-  function clearSent(S, p) { if (S.cxSent) delete S.cxSent[p.id]; try { root.sessionStorage && root.sessionStorage.removeItem(sentKey(p, S)); } catch (e) { /* ignore */ } }
-  // resend: { kind, payload } of the request as sent, kept so the SAME request can be sent again (an extension only; see app.js cxResend)
+  function clearSent(S, p) { if (S.cxSent) delete S.cxSent[p.id]; try { var st = store(); if (st) st.removeItem(sentKey(p, S)); } catch (e) { /* ignore */ } }
+  // resend: { kind, payload } of the request as sent, kept so the SAME request can be sent again (an extension only; see app.js cxResend).
+  // prior: his whole contract when the first request went out (text, years, salary, status); ended: when the latest attempt finished
+  // (the quiet period before a resend runs from there, never from the start of the attempt).
   function markSent(S, p, state, receivedAt, sentInfo, resend) {
     var srv = receivedAt ? Date.parse(receivedAt) : NaN;
     var prev = sentOf(S, p);   // the contract text that was SENT stays with the hold (Check MFL compares MFL with it)
     var x = { at: isFinite(srv) ? srv : prev && state !== "sending" ? prev.at : Date.now(), info: s(p.special), years: p.years, state: state, sent: s(sentInfo || (prev && prev.sent) || ""),
-      kind: (resend && resend.kind) || (prev && prev.kind) || "", payload: (resend && resend.payload) || (prev && prev.payload) || null };
+      kind: (resend && resend.kind) || (prev && prev.kind) || "", payload: (resend && resend.payload) || (prev && prev.payload) || null,
+      prior: (prev && prev.prior) || { info: s(p.special), years: Number(p.years), salary: Number(p.salary), type: s(p.type) },
+      ended: state === "sending" ? null : Date.now() };
     S.cxSent = S.cxSent || {}; S.cxSent[p.id] = x;
-    try { root.sessionStorage && root.sessionStorage.setItem(sentKey(p, S), JSON.stringify(x)); } catch (e) { /* ignore */ }
+    try { var st = store(); if (st) st.setItem(sentKey(p, S), JSON.stringify(x)); } catch (e) { /* ignore */ }
   }
   function sentOf(S, p) {
-    var x = S.cxSent && S.cxSent[p.id];
-    if (!x) { try { var raw = root.sessionStorage && root.sessionStorage.getItem(sentKey(p, S)); x = raw ? JSON.parse(raw) : null; } catch (e) { x = null; } }
-    return x && x.info === s(p.special) && x.years === p.years ? x : null;   // his contract changed since: the hold is over
+    // the shared record first (another tab may have moved it on); this tab's own copy when there is none (storage unreadable, or a save
+    // that failed): a hold is never lost because storage misbehaved
+    var x = null, st = store();
+    try { if (st) { var raw = st.getItem(sentKey(p, S)); x = raw ? JSON.parse(raw) : null; } } catch (e) { x = null; }
+    if (!x) x = S.cxSent && S.cxSent[p.id] || null;
+    if (x && !(x.info === s(p.special) && x.years === p.years)) { clearSent(S, p); return null; }   // his contract changed since: the hold is over (and forgotten)
+    return x || null;
   }
   function sentHold(S, p) { return !!sentOf(S, p); }
   function sentLine(S, p) {

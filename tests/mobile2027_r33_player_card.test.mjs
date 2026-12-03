@@ -329,4 +329,23 @@ test("#1572 review 2: only exact held-for-approval statuses read as pending; a h
   H.markSent(St, p, "unconfirmed"); t.equal(H.sentHold(St, { id: "10700", special: "CL 2|TCV 20K|AAV 5K, 15K|Y1-5K, Y2-15K", years: 2 }), false, "MFL shows a changed contract: the hold is over");
 });
 
+test("#1572 Codex retry review: the send hold is shared across tabs, scoped to league, season and team, and a stale one is deleted", () => {
+  const mem = {}; const prev = globalThis.localStorage;
+  globalThis.localStorage = { getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: (k) => { delete mem[k]; } };
+  try {
+    const H = require(path.join(SRC, "lib/contracts_hub.js"));
+    const tabA = { model: { leagueId: "74598", season: "2026" } }, tabB = { model: { leagueId: "74598", season: "2026" } };
+    const p = { id: "10700", franchiseId: "0008", special: "CL 1| TCV 5K| AAV 5K", years: 1, salary: 5000, type: "Vet-FAA" };
+    H.markSent(tabA, p, "sending", "", "CL 2|TCV 20K|AAV 5K, 15K");
+    t.equal(H.sentHold(tabB, p), true, "another tab sees the hold");
+    t.deepEqual(Object.keys(mem), ["ups2027_cxsent_74598_2026_0008_10700"], "keyed by league, season, team and player");
+    t.equal(H.sentHold({ model: { leagueId: "74598", season: "2027" } }, p), false, "another season never sees it");
+    t.equal(H.sentHold(tabB, { ...p, franchiseId: "0003" }), false, "another team never sees it");
+    t.deepEqual(H.sentOf(tabB, p).prior, { info: "CL 1| TCV 5K| AAV 5K", years: 1, salary: 5000, type: "Vet-FAA" }, "his whole contract before the request is kept");
+    H.markSent(tabB, p, "unconfirmed"); t.ok(H.sentOf(tabA, p).ended != null, "the quiet period runs from the end of the latest attempt");
+    t.equal(H.sentHold(tabA, { ...p, special: "CL 2|TCV 20K|AAV 5K, 15K", years: 2 }), false, "his contract changed: the hold is over");
+    t.deepEqual(Object.keys(mem), [], "and the stale record is deleted");
+  } finally { globalThis.localStorage = prev; }
+});
+
 await run("mobile2027_r33_player_card");

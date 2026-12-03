@@ -984,7 +984,8 @@ test("#1572 extension workflow: the exact deadline (ET), one send per player unt
 });
 
 test("#1572 Codex MAT-1 (tightened): an unknown outcome never releases the hold; after a quiet period only the IDENTICAL request may be sent again", async () => {
-  const START = { "13299": { salary: "29000", contractYear: "1", contractStatus: "Vet-FAA", contractInfo: "CL 1| TCV 29K| AAV 29K" } };
+  // MFL's contract for him before the request: exactly his roster contract (the only state in which a resend is ever offered)
+  const START = { "13299": { salary: "29000", contractYear: "1", contractStatus: "Vet-FAA", contractInfo: "CL 2| TCV 58K| AAV 29K| Y1-29K, Y2-29K| GTD: 43.5K" } };
   const pick = async (a) => { await a.click({ "data-act": "cxext", "data-v": "13299" }); await a.click({ "data-act": "cxopt", "data-v": "0" }); await a.click({ "data-act": "cxextgo" }); await tick(40); };
   const card = async (a) => { await a.click({ "data-act": "resultok" }); await a.click({ "data-act": "card", "data-pid": "13299", "data-tab": "contract" }); await tick(30); };
   // 1) the connection dropped: MFL doesn't show it, but that is not proof it can't still land; inside the quiet period nothing is offered
@@ -1007,6 +1008,13 @@ test("#1572 Codex MAT-1 (tightened): an unknown outcome never releases the hold;
   t.equal(a.W.posts.length, 1, "the identical request went once"); t.equal(a.W.posts[0].body.contract_info, "CL 2|TCV 68K|AAV 29K, 39K|Y1-29K, Y2-39K|Ext: Bomb|GTD: 51K", "exactly the terms first chosen (option 0)");
   await card(a); await a.click({ "data-act": "cxresend", "data-v": "13299" }); await tick(40);
   t.equal(a.W.posts.length, 1, "a resend is offered once per Check MFL, not again");
+  // 2b) MFL shows ANOTHER contract (a correction since): never a resend, whatever the quiet period
+  a = await extOpen({ cfg: { resendAfterMs: 0 } }); a.W.mflContract = JSON.parse(JSON.stringify(START)); a.W.dropWrite = 1;
+  await pick(a); await card(a);
+  a.W.mflContract["13299"].contractStatus = "Vet-WW";
+  await a.click({ "data-act": "cxrecheck", "data-v": "13299" }); await tick(40);
+  t.match(text(a.html()), /MFL shows a different contract from before your request\. It can’t be sent again from here; message the commissioner\./);
+  t.doesNotMatch(a.html(), /data-act="cxresend"|data-act="cxext" data-v="13299"/, "nothing that could write over the correction");
   // 3) it landed but the answer was lost: Check MFL sees the sent contract and reloads; no resend is ever offered
   a = await extOpen({ cfg: { resendAfterMs: 0 } }); a.W.mflContract = JSON.parse(JSON.stringify(START)); a.W.applyExt = true; a.W.loseReply = 1;
   await pick(a); t.equal(a.W.posts.length, 1); await card(a);
