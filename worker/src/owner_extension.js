@@ -278,13 +278,6 @@ export async function moveRun(db, k, from, to, fields, nowIso) {
   return Number(res && res.meta && res.meta.changes) === 1;
 }
 
-/** Mark the history as recorded exactly once (the caller writes it only when this returns true). */
-export async function takeHistory(db, k) {
-  const res = await db.prepare(`UPDATE ${RUNS_TABLE} SET history_recorded = 1 WHERE league_id = ? AND season = ? AND player_id = ? AND state = 'applied' AND history_recorded = 0`)
-    .bind(k.leagueId, k.season, k.playerId).run();
-  return Number(res && res.meta && res.meta.changes) === 1;
-}
-
 // ── the submission ──────────────────────────────────────────────────────────────────────────────────────────────────
 /**
  * deps: {
@@ -293,7 +286,7 @@ export async function takeHistory(db, k) {
  *   loaded()            → { others: number|null }
  *   readPlayer()        → { salary, contractYear, contractStatus, contractInfo } | null   (MFL salaries export, uncached)
  *   postImport(xml)     → { status, text }   (throws when no answer arrives)
- *   recordHistory(terms, prior, run) → void (extension audit + master rows; announcements)
+ *   recordHistory(terms, prior, k) → writes the audit + master rows with historyMark() in one batch, guarded by HISTORY_GUARD; then announces
  *   fault               "" | "lose_mfl_answer"   (test deployments only; the route decides)
  * }
  * input: { leagueId, season, franchiseId, playerId, option, y2, expected }
@@ -377,17 +370,17 @@ async function settle(deps, k, terms, prior, verdict, skipReadback) {
   return { http: 202, body: { ok: false, status: "unconfirmed", player_id: k.playerId, message: "Your extension was sent to MFL but isn't confirmed yet. Don't send it again; check its status in a minute. The commissioner can see it." } };
 }
 
-// The history (extension audit + master rows, the announcement) is written once per applied claim. A write that fails puts
-// the mark back, so the next status read tries again; until then the claim itself blocks a second extension.
+// The history (extension audit + master rows) is written once per applied claim, in ONE transaction with the claim's
+// mark: each insert runs only while the mark is still 0, and the same batch sets it to 1 (historyGuard / historyMark).
+// A failure writes nothing and leaves the mark at 0, so the next status read tries again; two finishers at once write
+// the rows once. The announcement follows only the batch that wrote them.
+export const HISTORY_GUARD = `EXISTS (SELECT 1 FROM ${RUNS_TABLE} WHERE league_id = ? AND season = ? AND player_id = ? AND state = 'applied' AND history_recorded = 0)`;
+export function historyMark(db, k) {
+  return db.prepare(`UPDATE ${RUNS_TABLE} SET history_recorded = 1 WHERE league_id = ? AND season = ? AND player_id = ? AND state = 'applied' AND history_recorded = 0`).bind(k.leagueId, k.season, k.playerId);
+}
 async function finishHistory(deps, k, terms, prior) {
-  let took = false;
-  try {
-    took = await takeHistory(deps.db, k);
-    if (took) await deps.recordHistory(terms, prior);
-  } catch (e) {
-    if (took) await deps.db.prepare(`UPDATE ${RUNS_TABLE} SET history_recorded = 0 WHERE league_id = ? AND season = ? AND player_id = ?`).bind(k.leagueId, k.season, k.playerId).run().catch(() => {});
-    console.warn("[owner-extension] history not recorded:", e && e.message ? e.message : String(e));
-  }
+  try { await deps.recordHistory(terms, prior, k); }
+  catch (e) { console.warn("[owner-extension] history not recorded:", e && e.message ? e.message : String(e)); }
 }
 
 /**

@@ -71,7 +71,7 @@ import { sendLineupCorrectionDm } from "./lineup_correction.js";
 import { listLineupCases, recordLineupRuling, previewLineupNotice, postLineupNotice, verifyLineupSanction, verifyInjuryThread, runLineupAutoPublish, alertMassBooking, alertBookingSkips, previewStandingRule } from "./lineup_rulings.js";
 import { checkForfeitedPicks, reconcileForfeitedPicks, selectForfeitedPick, markForfeitedPicks } from "./lineup_forfeits.js";
 import { checkMymEligibility, MYM_MAX_PER_SEASON, MYM_WINDOW_DAYS, MYM_COUNT_UNREADABLE_DETAIL } from "./mym_guard.js";
-import { OWNER_EXT_PATHS, ownerExtensionEnabled, buildOptions, countLoaded, getRun, submitOwnerExtension, ownerExtensionStatus, releaseOwnerExtension } from "./owner_extension.js";
+import { OWNER_EXT_PATHS, ownerExtensionEnabled, buildOptions, countLoaded, getRun, submitOwnerExtension, ownerExtensionStatus, releaseOwnerExtension, HISTORY_GUARD, historyMark } from "./owner_extension.js";
 import { submissionKind, isDryRun, recordContractReceipt, listContractReceipts, heldResponseBody, extensionsOutsideTrade, notRecordedBody, termsOf, MESSAGE_THE_COMMISSIONER } from "./contract_containment.js";
 import { createCommishEntry, overrideHint, mymFindings, recordCommishEntry, listCommishEntries, HELD_FOR_HISTORY } from "./commish_entry.js";
 import { checkRestructureCap, checkRestructureWindow, RESTRUCTURE_MAX_PER_SEASON } from "./restructure_cap.js";
@@ -61388,27 +61388,29 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             const p = Array.isArray(pl) ? pl[0] : pl;
             playerName = safeStr(p && p.name); position = safeStr(p && p.position).toUpperCase();
           } catch (_) { /* names are cosmetic */ }
-          // both history rows, or neither (a retry after a failure writes them once)
+          // both history rows and the claim's mark in ONE transaction; each insert only while the mark is still 0 (owner_extension.js)
+          const g = [oxLeague, oxSeason, oxPid];
           const histSub = oxDb.prepare(`INSERT INTO ups_extension_submissions
               (league_id, season, franchise_id, player_id, player_name, position, prior_contract_status, prior_salary, prior_contract_year, prior_contract_info,
                new_contract_status, new_salary, new_contract_year, new_contract_info, extension_term_years, new_tcv, new_aav, new_gtd, ext_token,
                source, acting_user_id, raw_payload_json, submitted_at_utc, dry_run)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`).bind(
+             SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0 WHERE ${HISTORY_GUARD}`).bind(
             oxLeague, oxSeason, fid, oxPid, playerName, position, prior.contractStatus || null, Number(prior.salary) || null, Number(prior.contractYear) || null, prior.contractInfo || null,
             terms.status, terms.salary_year1, terms.contract_year, terms.contract_info, terms.extension_years, terms.tcv, terms.aav_future, terms.gtd, ext,
-            "owner-extension", null, JSON.stringify({ option: run && run.option_key, terms }), (run && run.requested_at_utc) || nowIso);
+            "owner-extension", null, JSON.stringify({ option: run && run.option_key, terms }), (run && run.requested_at_utc) || nowIso, ...g);
           const histMaster = oxDb.prepare(`INSERT INTO ups_extension_master
               (league_id, season, franchise_id, player_id, player_name, position, new_contract_status, new_salary, new_contract_year, new_contract_info,
                extension_term_years, new_tcv, new_aav, new_gtd, ext_token, source, extended_at_utc, updated_at_utc, evidence_grade, evidence_source)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${HISTORY_GUARD}
              ON CONFLICT(league_id, season, player_id) DO UPDATE SET franchise_id = excluded.franchise_id, player_name = excluded.player_name, position = excluded.position,
                new_contract_status = excluded.new_contract_status, new_salary = excluded.new_salary, new_contract_year = excluded.new_contract_year,
                new_contract_info = excluded.new_contract_info, extension_term_years = excluded.extension_term_years, new_tcv = excluded.new_tcv,
                new_aav = excluded.new_aav, new_gtd = excluded.new_gtd, ext_token = excluded.ext_token, source = excluded.source,
                updated_at_utc = excluded.updated_at_utc, evidence_grade = excluded.evidence_grade, evidence_source = excluded.evidence_source`).bind(
             oxLeague, oxSeason, fid, oxPid, playerName, position, terms.status, terms.salary_year1, terms.contract_year, terms.contract_info,
-            terms.extension_years, terms.tcv, terms.aav_future, terms.gtd, ext, "owner-extension", (run && run.requested_at_utc) || nowIso, nowIso, "evidenced", "owner-extension");
-          await oxDb.batch([histSub, histMaster]);
+            terms.extension_years, terms.tcv, terms.aav_future, terms.gtd, ext, "owner-extension", (run && run.requested_at_utc) || nowIso, nowIso, "evidenced", "owner-extension", ...g);
+          const done = await oxDb.batch([histSub, histMaster, historyMark(oxDb, { leagueId: oxLeague, season: oxSeason, playerId: oxPid })]);
+          if (Number(done && done[2] && done[2].meta && done[2].meta.changes) !== 1) return;   // another finisher wrote them (or the claim moved): announce once
           // the announcement, as for a commissioner-entered extension (a deployment without Discord skips it)
           try {
             await sendDiscordContractActivity({ activityType: "Extension", leagueId: oxLeague, franchiseId: fid, franchiseName: await _rdhFranchiseName(fid).catch(() => ""),

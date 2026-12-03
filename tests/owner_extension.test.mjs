@@ -387,6 +387,8 @@ test("HISTORY: the audit and master rows are written together or not at all; a f
     t.equal(other.length, 0, `${table} missing: the other row was rolled back too`);
     t.equal((await submit(env, { option: "ext2", expected_contract_info: "x" })).json.status, "already_extended");
     env.UPS_MFL_DB.raw.exec("DROP TRIGGER fail_hist");
+    const reads = await Promise.all([statusOf(env), statusOf(env), statusOf(env)]);   // three finishers at once
+    t.ok(reads.every((r) => r.json.status === "applied"));
     t.equal((await statusOf(env)).json.status, "applied");
     t.equal(subs(env).length, 1); t.equal(master(env).length, 1); t.equal(run_(env)[0].history_recorded, 1);
     await statusOf(env); t.equal(subs(env).length, 1, "once");
