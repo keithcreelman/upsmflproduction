@@ -574,7 +574,8 @@ test("the profile header is colored by the player's NFL team: every team and ski
   const html = V.app(state({ profile: { pid: p.id, tab: "contract" } }));
   const hero = html.match(/<div class="hero[^"]*">[\s\S]*?<div class="hbar"><\/div><\/div>/)[0];
   t.match(hero, new RegExp(`class="hero tm-${p.nfl_team}"`), "the hero carries the player's team class");
-  t.equal(hero.match(/<h3 class="hnm">([\s\S]*?)<\/h3>/)[1].replace(/<[^>]+>/g, ""), "Jaxon Smith-Njigba", "the heading still reads the full name");
+  t.equal(hero.match(/<h3 class="hnm(?: hnm-(?:m|l|xl))?">([\s\S]*?)<\/h3>/)[1].replace(/<[^>]+>/g, ""), "Jaxon Smith-Njigba", "the heading still reads the full name");
+  t.match(hero, /<h3 class="hnm hnm-xl">/, "a 12-character surname takes the smallest heading size (never a mid-word break)");
   t.match(hero, /data-chain="\[&quot;https:\/\/a\.espncdn\.com\/i\/headshots\/nfl\/players\/full\/\d+\.png&quot;,&quot;https:\/\/www48\.myfantasyleague\.com\/player_photos_2014\/\d+_thumb\.jpg&quot;\]"/, "ESPN, then MFL");
   t.match(hero, /class="avpos">WR</, "the position badge underneath the photo");
   t.equal((html.match(/class="hm ph"/g) || []).length, 1, "one helmet placeholder");
