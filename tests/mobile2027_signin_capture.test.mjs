@@ -65,4 +65,11 @@ test("duplicates: the first sign-in pair decides; an empty or malformed first va
   t.equal(c.store.ups_mfl_user_id, TOKEN, "the first value, not the second"); t.equal(c.out.replaced, "/");
 });
 
+test("query and fragment together: the query comes first and decides, even when empty (Codex round 5)", () => {
+  const a = load("https://ups-2027-beta.pages.dev/?MFL_USER_ID=#MFL_USER_ID=" + encodeURIComponent(TOKEN));
+  t.equal(a.store.ups_mfl_user_id, undefined, "an empty query sign-in never falls through to the fragment");
+  const b = load("https://ups-2027-beta.pages.dev/?MFL_USER_ID=" + encodeURIComponent(TOKEN) + "#MFL_USER_ID=other");
+  t.equal(b.store.ups_mfl_user_id, TOKEN); t.equal(b.out.replaced, "/", "both pairs leave the address");
+});
+
 await run("mobile2027_signin_capture");

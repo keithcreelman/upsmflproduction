@@ -25,7 +25,8 @@
         } else if (parts[i]) kept.push(parts[i]);
       }
       var inHash = kept.length !== parts.filter(function (x) { return x; }).length;
-      var t = u.searchParams.get(SESSION) || fromHash;
+      // the address's first sign-in decides: a query pair (it comes first) decides even when empty; only without one does the fragment's
+      var t = u.searchParams.has(SESSION) ? String(u.searchParams.get(SESSION) || "").trim() : fromHash;
       if (!t) return;
       captured = t;
       try { root.localStorage.setItem(KEY, t); } catch (e) { /* private window: this visit only */ }
