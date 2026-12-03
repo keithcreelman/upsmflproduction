@@ -19,6 +19,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ups_center_due as U  # noqa: E402
+HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def utc(s):
@@ -155,6 +156,40 @@ check("already has a ups_wire_threads row -> blocked", len(f) == 1, f)
 f = U.preflight_findings(2026, 4, live4, live4, 200, [], [{"id": "5", "content": "**UPS Center: Week 4** is up."}],
                          stage="announce")
 check("already posted in Discord -> blocked", len(f) == 1, f)
+
+print("5. weekly announcements go to #ups-wire ONLY (Week 10 and Week 12 went to #league-announcements; Keith 12-03)")
+UPS_WIRE, LEAGUE_ANN = "1563205145880174624", "1057657441011109898"
+check("the announce channel is #ups-wire", U.ANNOUNCE_CHANNEL == UPS_WIRE, U.ANNOUNCE_CHANNEL)
+check("#league-announcements is legacy (read for duplicates, never posted to)", LEAGUE_ANN in U.LEGACY_CHANNELS and UPS_WIRE not in U.LEGACY_CHANNELS)
+f = U.preflight_findings(2026, 4, live4, live4, 200, [], [], stage="announce", channel=LEAGUE_ANN)
+check("announcing to #league-announcements -> blocked, named as the wrong channel", len(f) == 1 and "WRONG CHANNEL" in f[0] and "#league-announcements" in f[0], f)
+f = U.preflight_findings(2026, 4, live4, live4, 200, [], [], stage="announce", channel="123")
+check("announcing to any other channel -> blocked", len(f) == 1 and "WRONG CHANNEL" in f[0], f)
+ok = U.preflight_findings(2026, 4, live4, live4, 200, [], [], stage="announce", channel=UPS_WIRE)
+check("announcing to #ups-wire -> safe", ok == [], ok)
+f = U.preflight_findings(2026, 4, live4, live4, 200, [], [{"id": "9", "content": "UPS Center: Week 4 is live", "_channel": UPS_WIRE}],
+                         stage="announce", channel=UPS_WIRE)
+check("an existing #ups-wire post blocks a second one, and says where", len(f) == 1 and "#ups-wire" in f[0], f)
+f = U.preflight_findings(2026, 4, live4, live4, 200, [], [{"id": "8", "content": "UPS Center: Week 4 is live", "_channel": LEAGUE_ANN}],
+                         stage="announce", channel=UPS_WIRE)
+check("an existing #league-announcements post also blocks", len(f) == 1 and "#league-announcements" in f[0], f)
+calls = []
+msgs = U.recent_announcements(lambda path: calls.append(path) or [{"id": path[-30:-27]}])
+check("the duplicate read covers #ups-wire and #league-announcements, tagged", sorted(c.split("/")[2] for c in calls) == sorted([UPS_WIRE, LEAGUE_ANN])
+      and {m["_channel"] for m in msgs} == {UPS_WIRE, LEAGUE_ANN}, calls)
+import subprocess as _sp  # noqa: E402
+r = _sp.run([sys.executable, os.path.join(HERE, "ups_center_due.py"), "preflight", "--season", "2026", "--week", "4", "--stage", "announce",
+             "--no-d1", "--no-discord"], capture_output=True, text=True, timeout=60)
+check("CLI: --stage announce without --channel refuses (an old template that never names a channel cannot pass)",
+      r.returncode == 1 and "--channel is required" in r.stdout, (r.returncode, r.stdout[-300:]))
+src = open(os.path.join(HERE, "announce_weekly.py"), encoding="utf-8").read()
+check("announce_weekly.py pins #ups-wire, has no channel option, and never names #league-announcements",
+      'UPS_WIRE = "%s"' % UPS_WIRE in src and "--channel\"" not in src.replace('"--channel", CHANNEL', "") and LEAGUE_ANN not in src
+      and "assert CHANNEL == UPS_WIRE" in src, "see announce_weekly.py")
+for other in ("ups_center_auto.py", "ups_center_check.py"):
+    t = open(os.path.join(HERE, other), encoding="utf-8").read()
+    check("%s reads duplicates through recent_announcements (both channels)" % other,
+          "recent_announcements(" in t and "% DUE.ANNOUNCE_CHANNEL)" not in t)
 
 print("\n" + ("ALL PASS" if not fails else "%d FAILURE(S)" % fails))
 sys.exit(1 if fails else 0)
