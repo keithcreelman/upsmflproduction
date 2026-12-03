@@ -38,6 +38,10 @@ test("the value is kept whole: trailing '=' padding survives, and only a 'MFL_US
   t.equal(mflSessionValue(encodeURIComponent(PADDED)), PADDED, "a still-encoded value is decoded once");
   t.equal(mflSessionValue(""), "");
   t.equal(mflSessionValue("%E0%A4%A"), "%E0%A4%A", "a malformed encoding is sent as it came, never thrown");
+  t.equal(mflSessionValue("Ab+cd/ef=="), "Ab+cd/ef==", "a value already decoded is never decoded again");
+  t.equal(mflSessionValue("Ab%2Bcd%2Fef%3D%3D"), "Ab+cd/ef==", "a value still in cookie encoding is decoded once");
+  t.equal(mflSessionValue("Ab%252Bcd"), "Ab%252Bcd", "a decoded result that isn't an MFL value is sent as it came");
+  t.equal(mflSessionValue("a%3Bb"), "a%3Bb", "a decoded ';' is never produced");
 });
 
 test("write gate: an owner whose value ends in '==' is recognized as their own team (owner route with a team)", async () => {

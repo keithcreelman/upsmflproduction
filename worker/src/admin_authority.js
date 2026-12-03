@@ -41,9 +41,13 @@ export function presentedKeys(request, url) {
  *  "MFL_USER_ID=<value>" pair, and the value itself often ends in "=" (base64 padding): remove only the name prefix,
  *  never everything up to the last "=". */
 export function mflSessionValue(token) {
-  let v = s(token).replace(/^MFL_USER_ID=/i, "");
-  try { v = decodeURIComponent(v); } catch (_) { /* as sent */ }
-  return v;
+  const v = s(token).replace(/^MFL_USER_ID=/i, "");
+  // Query values arrive decoded already. Decode once more only for a value still in its cookie encoding (it has "%",
+  // which MFL's own values never contain) whose decoded form is an MFL value; anything else is sent exactly as it came.
+  if (!v.includes("%")) return v;
+  let d;
+  try { d = decodeURIComponent(v); } catch (_) { return v; }
+  return /^[A-Za-z0-9+/=._-]+$/.test(d) ? d : v;
 }
 
 async function commishSession({ token, leagueId, year, env, fetchImpl }) {
