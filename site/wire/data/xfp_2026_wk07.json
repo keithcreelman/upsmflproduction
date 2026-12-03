@@ -1,9 +1,11 @@
 {
+ "componentsAtUtc": "2026-12-01T11:05:27Z",
  "fetchedAtUtc": "2026-10-27T14:03:11Z",
  "players": {
   "00-0023459": {
    "airYards": 0.0,
    "carries": 3.0,
+   "fpBase": 17.08,
    "game": "2026_07_PIT_NO",
    "gsis": "00-0023459",
    "matchedBy": "crosswalk",
@@ -19,12 +21,14 @@
    "tdsExp": 1.29,
    "team": "PIT",
    "xfp": 17.7,
+   "xfpBase": 18.05,
    "yards": 218.0,
    "yardsExp": 217.14
   },
   "00-0026498": {
    "airYards": 0.0,
    "carries": 3.0,
+   "fpBase": 26.1,
    "game": "2026_07_LA_LV",
    "gsis": "00-0026498",
    "matchedBy": "crosswalk",
@@ -40,12 +44,14 @@
    "tdsExp": 2.23,
    "team": "LA",
    "xfp": 23.48,
+   "xfpBase": 24.26,
    "yards": 192.0,
    "yardsExp": 220.05
   },
   "00-0029604": {
    "airYards": 0.0,
    "carries": 3.0,
+   "fpBase": 27.0,
    "game": "2026_07_LA_LV",
    "gsis": "00-0029604",
    "matchedBy": "crosswalk",
@@ -61,12 +67,14 @@
    "tdsExp": 2.4699999999999998,
    "team": "LV",
    "xfp": 33.76,
+   "xfpBase": 32.62,
    "yards": 301.0,
    "yardsExp": 339.45000000000005
   },
   "00-0029892": {
    "airYards": 3.0,
    "carries": 0.0,
+   "fpBase": 9.7,
    "game": "2026_07_SF_ATL",
    "gsis": "00-0029892",
    "matchedBy": "crosswalk",
@@ -82,12 +90,14 @@
    "tdsExp": 0.53,
    "team": "SF",
    "xfp": 6.49,
+   "xfpBase": 6.82,
    "yards": 11.0,
    "yardsExp": 15.02
   },
   "00-0030279": {
    "airYards": 25.0,
    "carries": 0.0,
+   "fpBase": 6.5,
    "game": "2026_07_IND_MIN",
    "gsis": "00-0030279",
    "matchedBy": "crosswalk",
@@ -103,12 +113,14 @@
    "tdsExp": 0.01,
    "team": "IND",
    "xfp": 4.67,
+   "xfpBase": 4.69,
    "yards": 31.0,
    "yardsExp": 24.1
   },
   "00-0030506": {
    "airYards": 53.0,
    "carries": 0.0,
+   "fpBase": 11.0,
    "game": "2026_07_KC_SEA",
    "gsis": "00-0030506",
    "matchedBy": "crosswalk",
@@ -124,12 +136,14 @@
    "tdsExp": 0.02,
    "team": "KC",
    "xfp": 14.9,
+   "xfpBase": 14.81,
    "yards": 44.0,
    "yardsExp": 58.9
   },
   "00-0030565": {
    "airYards": 0.0,
    "carries": 2.0,
+   "fpBase": 31.68,
    "game": "2026_07_MIA_NYJ",
    "gsis": "00-0030565",
    "matchedBy": "crosswalk",
@@ -145,12 +159,14 @@
    "tdsExp": 1.75,
    "team": "NYJ",
    "xfp": 19.47,
+   "xfpBase": 19.71,
    "yards": 287.0,
    "yardsExp": 174.45000000000002
   },
   "00-0031236": {
    "airYards": 38.0,
    "carries": 0.0,
+   "fpBase": 2.5,
    "game": "2026_07_SF_ATL",
    "gsis": "00-0031236",
    "matchedBy": "crosswalk",
@@ -166,12 +182,14 @@
    "tdsExp": 0.02,
    "team": "SF",
    "xfp": 5.69,
+   "xfpBase": 5.71,
    "yards": 13.0,
    "yardsExp": 32.48
   },
   "00-0031503": {
    "airYards": 0.0,
    "carries": 4.0,
+   "fpBase": 7.0,
    "game": "2026_07_NYG_HOU",
    "gsis": "00-0031503",
    "matchedBy": "crosswalk",
@@ -187,12 +205,14 @@
    "tdsExp": 1.2,
    "team": "NYG",
    "xfp": 8.2,
+   "xfpBase": 7.82,
    "yards": 4.0,
    "yardsExp": 3.73
   },
   "00-0031610": {
    "airYards": 45.0,
    "carries": 0.0,
+   "fpBase": 12.7,
    "game": "2026_07_TB_CAR",
    "gsis": "00-0031610",
    "matchedBy": "crosswalk",
@@ -208,12 +228,14 @@
    "tdsExp": 0.05,
    "team": "CAR",
    "xfp": 4.96,
+   "xfpBase": 5.04,
    "yards": 50.0,
    "yardsExp": 27.98
   },
   "00-0032392": {
    "airYards": 12.0,
    "carries": 0.0,
+   "fpBase": 5.3,
    "game": "2026_07_SF_ATL",
    "gsis": "00-0032392",
    "matchedBy": "crosswalk",
@@ -229,12 +251,14 @@
    "tdsExp": 0.01,
    "team": "ATL",
    "xfp": 4.01,
+   "xfpBase": 3.98,
    "yards": 21.0,
    "yardsExp": 15.69
   },
   "00-0032464": {
    "airYards": 15.0,
    "carries": 0.0,
+   "fpBase": 0.0,
    "game": "2026_07_NE_CHI",
    "gsis": "00-0032464",
    "matchedBy": "crosswalk",
@@ -250,12 +274,14 @@
    "tdsExp": 0.03,
    "team": "CHI",
    "xfp": 2.93,
+   "xfpBase": 2.91,
    "yards": 0.0,
    "yardsExp": 13.67
   },
   "00-0032764": {
    "airYards": 4.0,
    "carries": 17.0,
+   "fpBase": 6.1,
    "game": "2026_07_CIN_BAL",
    "gsis": "00-0032764",
    "matchedBy": "crosswalk",
@@ -271,12 +297,14 @@
    "tdsExp": 0.35000000000000003,
    "team": "BAL",
    "xfp": 13.23,
+   "xfpBase": 12.68,
    "yards": 49.0,
    "yardsExp": 86.04
   },
   "00-0032951": {
    "airYards": 19.0,
    "carries": 0.0,
+   "fpBase": 4.1,
    "game": "2026_07_IND_MIN",
    "gsis": "00-0032951",
    "matchedBy": "crosswalk",
@@ -292,12 +320,14 @@
    "tdsExp": 0.01,
    "team": "IND",
    "xfp": 3.3,
+   "xfpBase": 3.3,
    "yards": 19.0,
    "yardsExp": 17.18
   },
   "00-0033077": {
    "airYards": 0.0,
    "carries": 2.0,
+   "fpBase": 31.88,
    "game": "2026_07_DAL_PHI",
    "gsis": "00-0033077",
    "matchedBy": "crosswalk",
@@ -313,12 +343,14 @@
    "tdsExp": 2.63,
    "team": "DAL",
    "xfp": 27.27,
+   "xfpBase": 27.2,
    "yards": 220.0,
    "yardsExp": 228.28
   },
   "00-0033090": {
    "airYards": 37.0,
    "carries": 0.0,
+   "fpBase": 18.6,
    "game": "2026_07_NE_CHI",
    "gsis": "00-0033090",
    "matchedBy": "crosswalk",
@@ -334,12 +366,14 @@
    "tdsExp": 0.03,
    "team": "NE",
    "xfp": 14.15,
+   "xfpBase": 14.19,
    "yards": 71.0,
    "yardsExp": 54.76
   },
   "00-0033106": {
    "airYards": 0.0,
    "carries": 2.0,
+   "fpBase": 26.82,
    "game": "2026_07_GB_DET",
    "gsis": "00-0033106",
    "matchedBy": "crosswalk",
@@ -355,12 +389,14 @@
    "tdsExp": 2.3,
    "team": "DET",
    "xfp": 27.21,
+   "xfpBase": 27.44,
    "yards": 302.0,
    "yardsExp": 297.01
   },
   "00-0033110": {
    "airYards": 35.0,
    "carries": 0.0,
+   "fpBase": 4.6,
    "game": "2026_07_LA_LV",
    "gsis": "00-0033110",
    "matchedBy": "crosswalk",
@@ -376,12 +412,14 @@
    "tdsExp": 0.05,
    "team": "LA",
    "xfp": 7.5,
+   "xfpBase": 7.6,
    "yards": 14.0,
    "yardsExp": 36.89
   },
   "00-0033119": {
    "airYards": 0.0,
    "carries": 7.0,
+   "fpBase": 21.44,
    "game": "2026_07_DEN_ARI",
    "gsis": "00-0033119",
    "matchedBy": "crosswalk",
@@ -397,12 +435,14 @@
    "tdsExp": 4.14,
    "team": "ARI",
    "xfp": 42.12,
+   "xfpBase": 40.92,
    "yards": 282.0,
    "yardsExp": 327.52
   },
   "00-0033217": {
    "airYards": 7.0,
    "carries": 0.0,
+   "fpBase": 0.0,
    "game": "2026_07_IND_MIN",
    "gsis": "00-0033217",
    "matchedBy": "crosswalk",
@@ -418,12 +458,14 @@
    "tdsExp": 0.0,
    "team": "IND",
    "xfp": 3.66,
+   "xfpBase": 3.65,
    "yards": 0.0,
    "yardsExp": 12.1
   },
   "00-0033280": {
    "airYards": 39.0,
    "carries": 7.0,
+   "fpBase": 21.8,
    "game": "2026_07_SF_ATL",
    "gsis": "00-0033280",
    "matchedBy": "crosswalk",
@@ -439,12 +481,14 @@
    "tdsExp": 1.08,
    "team": "SF",
    "xfp": 18.79,
+   "xfpBase": 18.51,
    "yards": 100.0,
    "yardsExp": 75.82000000000001
   },
   "00-0033288": {
    "airYards": 64.0,
    "carries": 0.0,
+   "fpBase": 21.8,
    "game": "2026_07_SF_ATL",
    "gsis": "00-0033288",
    "matchedBy": "crosswalk",
@@ -460,12 +504,14 @@
    "tdsExp": 0.13,
    "team": "SF",
    "xfp": 20.47,
+   "xfpBase": 20.46,
    "yards": 88.0,
    "yardsExp": 78.1
   },
   "00-0033293": {
    "airYards": 0.0,
    "carries": 8.0,
+   "fpBase": 3.6,
    "game": "2026_07_IND_MIN",
    "gsis": "00-0033293",
    "matchedBy": "crosswalk",
@@ -481,12 +527,14 @@
    "tdsExp": 0.17,
    "team": "MIN",
    "xfp": 6.41,
+   "xfpBase": 6.38,
    "yards": 26.0,
    "yardsExp": 41.47
   },
   "00-0033307": {
    "airYards": 33.0,
    "carries": 0.0,
+   "fpBase": 3.9,
    "game": "2026_07_DEN_ARI",
    "gsis": "00-0033307",
    "matchedBy": "crosswalk",
@@ -502,12 +550,14 @@
    "tdsExp": 0.02,
    "team": "ARI",
    "xfp": 8.71,
+   "xfpBase": 8.74,
    "yards": 9.0,
    "yardsExp": 39.02
   },
   "00-0033526": {
    "airYards": 0.0,
    "carries": 4.0,
+   "fpBase": 8.2,
    "game": "2026_07_CIN_BAL",
    "gsis": "00-0033526",
    "matchedBy": "crosswalk",
@@ -523,12 +573,14 @@
    "tdsExp": 0.52,
    "team": "CIN",
    "xfp": 4.76,
+   "xfpBase": 4.7,
    "yards": 16.0,
    "yardsExp": 12.25
   },
   "00-0033537": {
    "airYards": 0.0,
    "carries": 3.0,
+   "fpBase": 21.42,
    "game": "2026_07_CLE_TEN",
    "gsis": "00-0033537",
    "matchedBy": "crosswalk",
@@ -544,12 +596,14 @@
    "tdsExp": 0.98,
    "team": "CLE",
    "xfp": 16.45,
+   "xfpBase": 16.16,
    "yards": 327.0,
    "yardsExp": 233.54
   },
   "00-0033576": {
    "airYards": 5.0,
    "carries": 0.0,
+   "fpBase": 3.4,
    "game": "2026_07_KC_SEA",
    "gsis": "00-0033576",
    "matchedBy": "crosswalk",
@@ -565,12 +619,14 @@
    "tdsExp": 0.0,
    "team": "SEA",
    "xfp": 2.14,
+   "xfpBase": 2.15,
    "yards": 17.0,
    "yardsExp": 8.64
   },
   "00-0033589": {
    "airYards": 14.0,
    "carries": 0.0,
+   "fpBase": 0.0,
    "game": "2026_07_TB_CAR",
    "gsis": "00-0033589",
    "matchedBy": "crosswalk",
@@ -586,12 +642,14 @@
    "tdsExp": 0.01,
    "team": "CAR",
    "xfp": 1.75,
+   "xfpBase": 1.73,
    "yards": 0.0,
    "yardsExp": 9.74
   },
   "00-0033858": {
    "airYards": 6.0,
    "carries": 0.0,
+   "fpBase": 2.6,
    "game": "2026_07_GB_DET",
    "gsis": "00-0033858",
    "matchedBy": "crosswalk",
@@ -607,12 +665,14 @@
    "tdsExp": 0.01,
    "team": "GB",
    "xfp": 2.14,
+   "xfpBase": 2.15,
    "yards": 9.0,
    "yardsExp": 7.91
   },
   "00-0033873": {
    "airYards": 0.0,
    "carries": 2.0,
+   "fpBase": 7.8,
    "game": "2026_07_KC_SEA",
    "gsis": "00-0033873",
    "matchedBy": "crosswalk",
@@ -628,12 +688,14 @@
    "tdsExp": 0.15000000000000002,
    "team": "KC",
    "xfp": 13.22,
+   "xfpBase": 13.32,
    "yards": 179.0,
    "yardsExp": 238.67000000000002
   },
   "00-0033881": {
    "airYards": 23.0,
    "carries": 0.0,
+   "fpBase": 1.7,
    "game": "2026_07_DEN_ARI",
    "gsis": "00-0033881",
    "matchedBy": "crosswalk",
@@ -649,12 +711,14 @@
    "tdsExp": 0.04,
    "team": "DEN",
    "xfp": 6.39,
+   "xfpBase": 6.35,
    "yards": 2.0,
    "yardsExp": 26.62
   },
   "00-0033906": {
    "airYards": 4.0,
    "carries": 6.0,
+   "fpBase": 12.4,
    "game": "2026_07_PIT_NO",
    "gsis": "00-0033906",
    "matchedBy": "crosswalk",
@@ -670,12 +734,14 @@
    "tdsExp": 0.15000000000000002,
    "team": "NO",
    "xfp": 11.96,
+   "xfpBase": 11.99,
    "yards": 62.0,
    "yardsExp": 62.32
   },
   "00-0033908": {
    "airYards": 11.0,
    "carries": 0.0,
+   "fpBase": 4.2,
    "game": "2026_07_KC_SEA",
    "gsis": "00-0033908",
    "matchedBy": "crosswalk",
@@ -691,12 +757,14 @@
    "tdsExp": 0.01,
    "team": "SEA",
    "xfp": 3.15,
+   "xfpBase": 3.19,
    "yards": 20.0,
    "yardsExp": 14.53
   },
   "00-0033921": {
    "airYards": -8.0,
    "carries": 0.0,
+   "fpBase": 6.9,
    "game": "2026_07_TB_CAR",
    "gsis": "00-0033921",
    "matchedBy": "crosswalk",
@@ -712,12 +780,14 @@
    "tdsExp": 0.17,
    "team": "TB",
    "xfp": 7.74,
+   "xfpBase": 7.88,
    "yards": 27.0,
    "yardsExp": 22.88
   },
   "00-0034270": {
    "airYards": 4.0,
    "carries": 0.0,
+   "fpBase": 1.9,
    "game": "2026_07_GB_DET",
    "gsis": "00-0034270",
    "matchedBy": "crosswalk",
@@ -733,12 +803,14 @@
    "tdsExp": 0.0,
    "team": "DET",
    "xfp": 2.05,
+   "xfpBase": 2.05,
    "yards": 4.0,
    "yardsExp": 7.57
   },
   "00-0034348": {
    "airYards": 59.0,
    "carries": 0.0,
+   "fpBase": 7.9,
    "game": "2026_07_DEN_ARI",
    "gsis": "00-0034348",
    "matchedBy": "crosswalk",
@@ -754,12 +826,14 @@
    "tdsExp": 0.48,
    "team": "DEN",
    "xfp": 10.42,
+   "xfpBase": 10.43,
    "yards": 45.0,
    "yardsExp": 41.43
   },
   "00-0034351": {
    "airYards": 25.0,
    "carries": 0.0,
+   "fpBase": 12.7,
    "game": "2026_07_DAL_PHI",
    "gsis": "00-0034351",
    "matchedBy": "crosswalk",
@@ -775,12 +849,14 @@
    "tdsExp": 0.04,
    "team": "PHI",
    "xfp": 12.98,
+   "xfpBase": 12.94,
    "yards": 48.0,
    "yardsExp": 43.37
   },
   "00-0034365": {
    "airYards": -5.0,
    "carries": 0.0,
+   "fpBase": 2.3,
    "game": "2026_07_LA_LV",
    "gsis": "00-0034365",
    "matchedBy": "crosswalk",
@@ -796,12 +872,14 @@
    "tdsExp": 0.0,
    "team": "LV",
    "xfp": 1.87,
+   "xfpBase": 1.88,
    "yards": 8.0,
    "yardsExp": 5.15
   },
   "00-0034383": {
    "airYards": 15.0,
    "carries": 0.0,
+   "fpBase": 12.2,
    "game": "2026_07_NYG_HOU",
    "gsis": "00-0034383",
    "matchedBy": "crosswalk",
@@ -817,12 +895,14 @@
    "tdsExp": 0.03,
    "team": "HOU",
    "xfp": 11.28,
+   "xfpBase": 11.35,
    "yards": 45.0,
    "yardsExp": 37.44
   },
   "00-0034386": {
    "airYards": 3.0,
    "carries": 0.0,
+   "fpBase": 1.9,
    "game": "2026_07_KC_SEA",
    "gsis": "00-0034386",
    "matchedBy": "crosswalk",
@@ -838,12 +918,14 @@
    "tdsExp": 0.0,
    "team": "KC",
    "xfp": 1.41,
+   "xfpBase": 1.42,
    "yards": 7.0,
    "yardsExp": 5.46
   },
   "00-0034753": {
    "airYards": 39.0,
    "carries": 0.0,
+   "fpBase": 6.8,
    "game": "2026_07_CIN_BAL",
    "gsis": "00-0034753",
    "matchedBy": "crosswalk",
@@ -859,12 +941,14 @@
    "tdsExp": 0.43,
    "team": "BAL",
    "xfp": 9.08,
+   "xfpBase": 8.72,
    "yards": 23.0,
    "yardsExp": 27.85
   },
   "00-0034829": {
    "airYards": 6.0,
    "carries": 0.0,
+   "fpBase": 8.3,
    "game": "2026_07_CIN_BAL",
    "gsis": "00-0034829",
    "matchedBy": "crosswalk",
@@ -880,12 +964,14 @@
    "tdsExp": 0.43,
    "team": "CIN",
    "xfp": 3.57,
+   "xfpBase": 3.75,
    "yards": 6.0,
    "yardsExp": 2.53
   },
   "00-0034844": {
    "airYards": -3.0,
    "carries": 7.0,
+   "fpBase": 15.5,
    "game": "2026_07_DAL_PHI",
    "gsis": "00-0034844",
    "matchedBy": "crosswalk",
@@ -901,12 +987,14 @@
    "tdsExp": 0.31,
    "team": "PHI",
    "xfp": 7.58,
+   "xfpBase": 7.28,
    "yards": 71.0,
    "yardsExp": 40.46
   },
   "00-0034855": {
    "airYards": 0.0,
    "carries": 1.0,
+   "fpBase": 9.26,
    "game": "2026_07_TB_CAR",
    "gsis": "00-0034855",
    "matchedBy": "crosswalk",
@@ -922,12 +1010,14 @@
    "tdsExp": 1.73,
    "team": "TB",
    "xfp": 13.03,
+   "xfpBase": 12.74,
    "yards": 65.0,
    "yardsExp": 52.81
   },
   "00-0034869": {
    "airYards": 0.0,
    "carries": 2.0,
+   "fpBase": 19.18,
    "game": "2026_07_KC_SEA",
    "gsis": "00-0034869",
    "matchedBy": "crosswalk",
@@ -943,12 +1033,14 @@
    "tdsExp": 1.52,
    "team": "SEA",
    "xfp": 19.87,
+   "xfpBase": 19.45,
    "yards": 274.0,
    "yardsExp": 214.46
   },
   "00-0034959": {
    "airYards": 0.0,
    "carries": 1.0,
+   "fpBase": -0.1,
    "game": "2026_07_MIA_NYJ",
    "gsis": "00-0034959",
    "matchedBy": "crosswalk",
@@ -964,12 +1056,14 @@
    "tdsExp": 0.61,
    "team": "NYJ",
    "xfp": 3.85,
+   "xfpBase": 3.2,
    "yards": -1.0,
    "yardsExp": 0.48
   },
   "00-0034975": {
    "airYards": -3.0,
    "carries": 3.0,
+   "fpBase": 5.9,
    "game": "2026_07_CIN_BAL",
    "gsis": "00-0034975",
    "matchedBy": "crosswalk",
@@ -985,12 +1079,14 @@
    "tdsExp": 0.04,
    "team": "BAL",
    "xfp": 6.79,
+   "xfpBase": 6.74,
    "yards": 33.0,
    "yardsExp": 36.35
   },
   "00-0035228": {
    "airYards": 0.0,
    "carries": 5.0,
+   "fpBase": 18.1,
    "game": "2026_07_IND_MIN",
    "gsis": "00-0035228",
    "matchedBy": "crosswalk",
@@ -1006,12 +1102,14 @@
    "tdsExp": 1.64,
    "team": "MIN",
    "xfp": 20.38,
+   "xfpBase": 20.43,
    "yards": 189.0,
    "yardsExp": 199.83
   },
   "00-0035229": {
    "airYards": 38.0,
    "carries": 0.0,
+   "fpBase": 15.9,
    "game": "2026_07_IND_MIN",
    "gsis": "00-0035229",
    "matchedBy": "crosswalk",
@@ -1027,12 +1125,14 @@
    "tdsExp": 0.91,
    "team": "MIN",
    "xfp": 14.04,
+   "xfpBase": 14.29,
    "yards": 35.0,
    "yardsExp": 33.2
   },
   "00-0035250": {
    "airYards": -3.0,
    "carries": 5.0,
+   "fpBase": 14.1,
    "game": "2026_07_NYG_HOU",
    "gsis": "00-0035250",
    "matchedBy": "crosswalk",
@@ -1048,12 +1148,14 @@
    "tdsExp": 0.07,
    "team": "NYG",
    "xfp": 5.79,
+   "xfpBase": 5.52,
    "yards": 55.0,
    "yardsExp": 35.16
   },
   "00-0035261": {
    "airYards": 3.0,
    "carries": 25.0,
+   "fpBase": 37.3,
    "game": "2026_07_CLE_TEN",
    "gsis": "00-0035261",
    "matchedBy": "crosswalk",
@@ -1069,12 +1171,14 @@
    "tdsExp": 1.99,
    "team": "TEN",
    "xfp": 28.18,
+   "xfpBase": 24.83,
    "yards": 155.0,
    "yardsExp": 116.87
   },
   "00-0035406": {
    "airYards": 3.0,
    "carries": 0.0,
+   "fpBase": 1.5,
    "game": "2026_07_DEN_ARI",
    "gsis": "00-0035406",
    "matchedBy": "crosswalk",
@@ -1090,12 +1194,14 @@
    "tdsExp": 0.0,
    "team": "DEN",
    "xfp": 1.46,
+   "xfpBase": 1.47,
    "yards": 5.0,
    "yardsExp": 5.91
   },
   "00-0035631": {
    "airYards": 1.0,
    "carries": 0.0,
+   "fpBase": 11.6,
    "game": "2026_07_CIN_BAL",
    "gsis": "00-0035631",
    "matchedBy": "crosswalk",
@@ -1111,12 +1217,14 @@
    "tdsExp": 0.06,
    "team": "CIN",
    "xfp": 4.01,
+   "xfpBase": 4.09,
    "yards": 24.0,
    "yardsExp": 10.71
   },
   "00-0035640": {
    "airYards": 110.0,
    "carries": 0.0,
+   "fpBase": 7.8,
    "game": "2026_07_PIT_NO",
    "gsis": "00-0035640",
    "matchedBy": "crosswalk",
@@ -1132,12 +1240,14 @@
    "tdsExp": 0.49,
    "team": "PIT",
    "xfp": 11.31,
+   "xfpBase": 11.44,
    "yards": 56.0,
    "yardsExp": 50.27
   },
   "00-0035644": {
    "airYards": 1.0,
    "carries": 0.0,
+   "fpBase": 4.1,
    "game": "2026_07_PIT_NO",
    "gsis": "00-0035644",
    "matchedBy": "crosswalk",
@@ -1153,12 +1263,14 @@
    "tdsExp": 0.03,
    "team": "NO",
    "xfp": 3.6,
+   "xfpBase": 3.61,
    "yards": 11.0,
    "yardsExp": 9.87
   },
   "00-0035662": {
    "airYards": 93.0,
    "carries": 0.0,
+   "fpBase": 5.4,
    "game": "2026_07_DAL_PHI",
    "gsis": "00-0035662",
    "matchedBy": "crosswalk",
@@ -1174,12 +1286,14 @@
    "tdsExp": 0.06,
    "team": "PHI",
    "xfp": 8.15,
+   "xfpBase": 8.22,
    "yards": 30.0,
    "yardsExp": 48.04
   },
   "00-0035676": {
    "airYards": 149.0,
    "carries": 0.0,
+   "fpBase": 8.4,
    "game": "2026_07_NE_CHI",
    "gsis": "00-0035676",
    "matchedBy": "crosswalk",
@@ -1195,12 +1309,14 @@
    "tdsExp": 0.2,
    "team": "NE",
    "xfp": 11.64,
+   "xfpBase": 11.59,
    "yards": 48.0,
    "yardsExp": 69.66
   },
   "00-0035700": {
    "airYards": 36.0,
    "carries": 11.0,
+   "fpBase": 20.3,
    "game": "2026_07_GB_DET",
    "gsis": "00-0035700",
    "matchedBy": "crosswalk",
@@ -1216,12 +1332,14 @@
    "tdsExp": 0.97,
    "team": "GB",
    "xfp": 20.02,
+   "xfpBase": 20.28,
    "yards": 91.0,
    "yardsExp": 92.28
   },
   "00-0035710": {
    "airYards": 0.0,
    "carries": 4.0,
+   "fpBase": 5.42,
    "game": "2026_07_IND_MIN",
    "gsis": "00-0035710",
    "matchedBy": "crosswalk",
@@ -1237,12 +1355,14 @@
    "tdsExp": 0.18,
    "team": "IND",
    "xfp": 9.45,
+   "xfpBase": 9.42,
    "yards": 121.0,
    "yardsExp": 158.10999999999999
   },
   "00-0035891": {
    "airYards": 20.0,
    "carries": 0.0,
+   "fpBase": 1.6,
    "game": "2026_07_LA_LV",
    "gsis": "00-0035891",
    "matchedBy": "crosswalk",
@@ -1258,12 +1378,14 @@
    "tdsExp": 0.38,
    "team": "LV",
    "xfp": 6.24,
+   "xfpBase": 6.24,
    "yards": 4.0,
    "yardsExp": 16.92
   },
   "00-0035993": {
    "airYards": 0.0,
    "carries": 3.0,
+   "fpBase": 19.72,
    "game": "2026_07_CIN_BAL",
    "gsis": "00-0035993",
    "matchedBy": "crosswalk",
@@ -1279,12 +1401,14 @@
    "tdsExp": 1.54,
    "team": "BAL",
    "xfp": 22.39,
+   "xfpBase": 22.23,
    "yards": 310.0,
    "yardsExp": 276.65000000000003
   },
   "00-0036040": {
    "airYards": -3.0,
    "carries": 0.0,
+   "fpBase": 2.4,
    "game": "2026_07_PIT_NO",
    "gsis": "00-0036040",
    "matchedBy": "crosswalk",
@@ -1300,12 +1424,14 @@
    "tdsExp": 0.03,
    "team": "NO",
    "xfp": 5.54,
+   "xfpBase": 5.6,
    "yards": 7.0,
    "yardsExp": 15.02
   },
   "00-0036139": {
    "airYards": -6.0,
    "carries": 9.0,
+   "fpBase": 14.4,
    "game": "2026_07_PIT_NO",
    "gsis": "00-0036139",
    "matchedBy": "crosswalk",
@@ -1321,12 +1447,14 @@
    "tdsExp": 0.26,
    "team": "PIT",
    "xfp": 13.29,
+   "xfpBase": 12.9,
    "yards": 86.0,
    "yardsExp": 71.71000000000001
   },
   "00-0036158": {
    "airYards": 0.0,
    "carries": 6.0,
+   "fpBase": 8.5,
    "game": "2026_07_DEN_ARI",
    "gsis": "00-0036158",
    "matchedBy": "crosswalk",
@@ -1342,12 +1470,14 @@
    "tdsExp": 0.58,
    "team": "DEN",
    "xfp": 5.95,
+   "xfpBase": 5.46,
    "yards": 23.0,
    "yardsExp": 22.09
   },
   "00-0036223": {
    "airYards": -8.0,
    "carries": 18.0,
+   "fpBase": 19.4,
    "game": "2026_07_IND_MIN",
    "gsis": "00-0036223",
    "matchedBy": "crosswalk",
@@ -1363,12 +1493,14 @@
    "tdsExp": 0.09000000000000001,
    "team": "IND",
    "xfp": 13.51,
+   "xfpBase": 13.01,
    "yards": 110.0,
    "yardsExp": 100.07000000000001
   },
   "00-0036244": {
    "airYards": 3.0,
    "carries": 0.0,
+   "fpBase": 13.1,
    "game": "2026_07_LA_LV",
    "gsis": "00-0036244",
    "matchedBy": "crosswalk",
@@ -1384,12 +1516,14 @@
    "tdsExp": 0.04,
    "team": "LA",
    "xfp": 12.5,
+   "xfpBase": 12.46,
    "yards": 48.0,
    "yardsExp": 41.24
   },
   "00-0036259": {
    "airYards": 36.0,
    "carries": 0.0,
+   "fpBase": 5.8,
    "game": "2026_07_IND_MIN",
    "gsis": "00-0036259",
    "matchedBy": "crosswalk",
@@ -1405,12 +1539,14 @@
    "tdsExp": 0.29,
    "team": "MIN",
    "xfp": 6.63,
+   "xfpBase": 6.39,
    "yards": 34.0,
    "yardsExp": 26.79
   },
   "00-0036264": {
    "airYards": 0.0,
    "carries": 0.0,
+   "fpBase": 23.16,
    "game": "2026_07_GB_DET",
    "gsis": "00-0036264",
    "matchedBy": "crosswalk",
@@ -1426,12 +1562,14 @@
    "tdsExp": 2.95,
    "team": "GB",
    "xfp": 35.79,
+   "xfpBase": 34.65,
    "yards": 269.0,
    "yardsExp": 377.08
   },
   "00-0036275": {
    "airYards": -10.0,
    "carries": 22.0,
+   "fpBase": 19.2,
    "game": "2026_07_NE_CHI",
    "gsis": "00-0036275",
    "matchedBy": "crosswalk",
@@ -1447,12 +1585,14 @@
    "tdsExp": 0.5700000000000001,
    "team": "CHI",
    "xfp": 19.77,
+   "xfpBase": 18.87,
    "yards": 90.0,
    "yardsExp": 123.14
   },
   "00-0036290": {
    "airYards": 18.0,
    "carries": 0.0,
+   "fpBase": 7.5,
    "game": "2026_07_NE_CHI",
    "gsis": "00-0036290",
    "matchedBy": "crosswalk",
@@ -1468,12 +1608,14 @@
    "tdsExp": 0.02,
    "team": "CHI",
    "xfp": 6.54,
+   "xfpBase": 6.5,
    "yards": 28.0,
    "yardsExp": 27.06
   },
   "00-0036309": {
    "airYards": 43.0,
    "carries": 1.0,
+   "fpBase": 1.9,
    "game": "2026_07_NYG_HOU",
    "gsis": "00-0036309",
    "matchedBy": "crosswalk",
@@ -1489,12 +1631,14 @@
    "tdsExp": 0.04,
    "team": "NYG",
    "xfp": 5.79,
+   "xfpBase": 5.76,
    "yards": 7.0,
    "yardsExp": 33.5
   },
   "00-0036322": {
    "airYards": 75.0,
    "carries": 0.0,
+   "fpBase": 9.0,
    "game": "2026_07_IND_MIN",
    "gsis": "00-0036322",
    "matchedBy": "crosswalk",
@@ -1510,12 +1654,14 @@
    "tdsExp": 0.06,
    "team": "MIN",
    "xfp": 10.99,
+   "xfpBase": 11.25,
    "yards": 44.0,
    "yardsExp": 56.98
   },
   "00-0036358": {
    "airYards": 176.0,
    "carries": 0.0,
+   "fpBase": 25.4,
    "game": "2026_07_DAL_PHI",
    "gsis": "00-0036358",
    "matchedBy": "crosswalk",
@@ -1531,12 +1677,14 @@
    "tdsExp": 1.36,
    "team": "DAL",
    "xfp": 28.05,
+   "xfpBase": 25.86,
    "yards": 74.0,
    "yardsExp": 102.1
   },
   "00-0036407": {
    "airYards": 18.0,
    "carries": 0.0,
+   "fpBase": 6.3,
    "game": "2026_07_CLE_TEN",
    "gsis": "00-0036407",
    "matchedBy": "crosswalk",
@@ -1552,12 +1700,14 @@
    "tdsExp": 0.03,
    "team": "CLE",
    "xfp": 5.01,
+   "xfpBase": 4.96,
    "yards": 21.0,
    "yardsExp": 19.78
   },
   "00-0036410": {
    "airYards": 137.0,
    "carries": 0.0,
+   "fpBase": 28.0,
    "game": "2026_07_CIN_BAL",
    "gsis": "00-0036410",
    "matchedBy": "crosswalk",
@@ -1573,12 +1723,14 @@
    "tdsExp": 0.72,
    "team": "CIN",
    "xfp": 16.73,
+   "xfpBase": 16.71,
    "yards": 148.0,
    "yardsExp": 79.1
   },
   "00-0036422": {
    "airYards": 13.0,
    "carries": 0.0,
+   "fpBase": 0.0,
    "game": "2026_07_DEN_ARI",
    "gsis": "00-0036422",
    "matchedBy": "crosswalk",
@@ -1594,12 +1746,14 @@
    "tdsExp": 0.52,
    "team": "DEN",
    "xfp": 4.75,
+   "xfpBase": 4.65,
    "yards": 0.0,
    "yardsExp": 7.49
   },
   "00-0036429": {
    "airYards": 3.0,
    "carries": 1.0,
+   "fpBase": 2.9,
    "game": "2026_07_SF_ATL",
    "gsis": "00-0036429",
    "matchedBy": "crosswalk",
@@ -1615,12 +1769,14 @@
    "tdsExp": 0.01,
    "team": "ATL",
    "xfp": 2.53,
+   "xfpBase": 2.53,
    "yards": 12.0,
    "yardsExp": 10.969999999999999
   },
   "00-0036442": {
    "airYards": 0.0,
    "carries": 2.0,
+   "fpBase": 39.48,
    "game": "2026_07_CIN_BAL",
    "gsis": "00-0036442",
    "matchedBy": "crosswalk",
@@ -1636,12 +1792,14 @@
    "tdsExp": 2.66,
    "team": "CIN",
    "xfp": 26.37,
+   "xfpBase": 26.7,
    "yards": 304.0,
    "yardsExp": 215.63
   },
   "00-0036463": {
    "airYards": 18.0,
    "carries": 0.0,
+   "fpBase": 0.0,
    "game": "2026_07_SF_ATL",
    "gsis": "00-0036463",
    "matchedBy": "crosswalk",
@@ -1657,12 +1815,14 @@
    "tdsExp": 0.0,
    "team": "ATL",
    "xfp": 2.08,
+   "xfpBase": 2.09,
    "yards": 0.0,
    "yardsExp": 13.82
   },
   "00-0036550": {
    "airYards": 91.0,
    "carries": 0.0,
+   "fpBase": 5.7,
    "game": "2026_07_CIN_BAL",
    "gsis": "00-0036550",
    "matchedBy": "crosswalk",
@@ -1678,12 +1838,14 @@
    "tdsExp": 0.24,
    "team": "BAL",
    "xfp": 9.45,
+   "xfpBase": 9.5,
    "yards": 33.0,
    "yardsExp": 53.27
   },
   "00-0036554": {
    "airYards": 49.0,
    "carries": 0.0,
+   "fpBase": 2.6,
    "game": "2026_07_NYG_HOU",
    "gsis": "00-0036554",
    "matchedBy": "crosswalk",
@@ -1699,12 +1861,14 @@
    "tdsExp": 0.02,
    "team": "HOU",
    "xfp": 8.15,
+   "xfpBase": 8.2,
    "yards": 6.0,
    "yardsExp": 42.08
   },
   "00-0036555": {
    "airYards": -5.0,
    "carries": 7.0,
+   "fpBase": 10.0,
    "game": "2026_07_TB_CAR",
    "gsis": "00-0036555",
    "matchedBy": "crosswalk",
@@ -1720,12 +1884,14 @@
    "tdsExp": 0.09000000000000001,
    "team": "CAR",
    "xfp": 10.49,
+   "xfpBase": 10.51,
    "yards": 60.0,
    "yardsExp": 59.650000000000006
   },
   "00-0036567": {
    "airYards": -16.0,
    "carries": 3.0,
+   "fpBase": 6.0,
    "game": "2026_07_DAL_PHI",
    "gsis": "00-0036567",
    "matchedBy": "crosswalk",
@@ -1741,12 +1907,14 @@
    "tdsExp": 0.02,
    "team": "PHI",
    "xfp": 6.72,
+   "xfpBase": 6.74,
    "yards": 34.0,
    "yardsExp": 37.29
   },
   "00-0036613": {
    "airYards": 104.0,
    "carries": 0.0,
+   "fpBase": 9.2,
    "game": "2026_07_DEN_ARI",
    "gsis": "00-0036613",
    "matchedBy": "crosswalk",
@@ -1762,12 +1930,14 @@
    "tdsExp": 0.52,
    "team": "DEN",
    "xfp": 14.65,
+   "xfpBase": 14.68,
    "yards": 48.0,
    "yardsExp": 68.24
   },
   "00-0036637": {
    "airYards": 29.0,
    "carries": 0.0,
+   "fpBase": 9.3,
    "game": "2026_07_KC_SEA",
    "gsis": "00-0036637",
    "matchedBy": "crosswalk",
@@ -1783,12 +1953,14 @@
    "tdsExp": 0.01,
    "team": "KC",
    "xfp": 6.73,
+   "xfpBase": 6.71,
    "yards": 44.0,
    "yardsExp": 31.13
   },
   "00-0036775": {
    "airYards": 18.0,
    "carries": 0.0,
+   "fpBase": 4.6,
    "game": "2026_07_PIT_NO",
    "gsis": "00-0036775",
    "matchedBy": "crosswalk",
@@ -1804,12 +1976,14 @@
    "tdsExp": 0.05,
    "team": "PIT",
    "xfp": 3.57,
+   "xfpBase": 3.59,
    "yards": 24.0,
    "yardsExp": 17.03
   },
   "00-0036875": {
    "airYards": 27.0,
    "carries": 6.0,
+   "fpBase": 22.1,
    "game": "2026_07_NE_CHI",
    "gsis": "00-0036875",
    "matchedBy": "crosswalk",
@@ -1825,12 +1999,14 @@
    "tdsExp": 0.2,
    "team": "NE",
    "xfp": 11.12,
+   "xfpBase": 11.02,
    "yards": 115.0,
    "yardsExp": 64.50999999999999
   },
   "00-0036887": {
    "airYards": 14.0,
    "carries": 0.0,
+   "fpBase": 3.1,
    "game": "2026_07_SF_ATL",
    "gsis": "00-0036887",
    "matchedBy": "crosswalk",
@@ -1846,12 +2022,14 @@
    "tdsExp": 0.02,
    "team": "SF",
    "xfp": 2.52,
+   "xfpBase": 2.52,
    "yards": 14.0,
    "yardsExp": 12.57
   },
   "00-0036894": {
    "airYards": 33.0,
    "carries": 0.0,
+   "fpBase": 5.2,
    "game": "2026_07_PIT_NO",
    "gsis": "00-0036894",
    "matchedBy": "crosswalk",
@@ -1867,12 +2045,14 @@
    "tdsExp": 0.09,
    "team": "PIT",
    "xfp": 8.4,
+   "xfpBase": 8.42,
    "yards": 20.0,
    "yardsExp": 32.71
   },
   "00-0036900": {
    "airYards": 67.0,
    "carries": 0.0,
+   "fpBase": 18.0,
    "game": "2026_07_CIN_BAL",
    "gsis": "00-0036900",
    "matchedBy": "crosswalk",
@@ -1888,12 +2068,14 @@
    "tdsExp": 0.86,
    "team": "CIN",
    "xfp": 14.61,
+   "xfpBase": 14.5,
    "yards": 62.0,
    "yardsExp": 47.13
   },
   "00-0036906": {
    "airYards": -5.0,
    "carries": 2.0,
+   "fpBase": 3.8,
    "game": "2026_07_SF_ATL",
    "gsis": "00-0036906",
    "matchedBy": "crosswalk",
@@ -1909,12 +2091,14 @@
    "tdsExp": 0.1,
    "team": "ATL",
    "xfp": 2.73,
+   "xfpBase": 2.63,
    "yards": 28.0,
    "yardsExp": 12.62
   },
   "00-0036919": {
    "airYards": 0.0,
    "carries": 14.0,
+   "fpBase": 9.8,
    "game": "2026_07_TB_CAR",
    "gsis": "00-0036919",
    "matchedBy": "crosswalk",
@@ -1930,12 +2114,14 @@
    "tdsExp": 0.08,
    "team": "TB",
    "xfp": 6.88,
+   "xfpBase": 6.92,
    "yards": 88.0,
    "yardsExp": 58.41
   },
   "00-0036924": {
    "airYards": 2.0,
    "carries": 3.0,
+   "fpBase": 2.4,
    "game": "2026_07_CLE_TEN",
    "gsis": "00-0036924",
    "matchedBy": "crosswalk",
@@ -1951,12 +2137,14 @@
    "tdsExp": 0.06,
    "team": "TEN",
    "xfp": 2.93,
+   "xfpBase": 2.96,
    "yards": 14.0,
    "yardsExp": 17.98
   },
   "00-0036963": {
    "airYards": 139.0,
    "carries": 1.0,
+   "fpBase": 25.8,
    "game": "2026_07_GB_DET",
    "gsis": "00-0036963",
    "matchedBy": "crosswalk",
@@ -1972,12 +2160,14 @@
    "tdsExp": 0.16,
    "team": "DET",
    "xfp": 25.12,
+   "xfpBase": 23.13,
    "yards": 152.0,
    "yardsExp": 132.75
   },
   "00-0036970": {
    "airYards": 3.0,
    "carries": 0.0,
+   "fpBase": 15.9,
    "game": "2026_07_SF_ATL",
    "gsis": "00-0036970",
    "matchedBy": "crosswalk",
@@ -1993,12 +2183,14 @@
    "tdsExp": 0.52,
    "team": "ATL",
    "xfp": 11.77,
+   "xfpBase": 12.07,
    "yards": 22.0,
    "yardsExp": 25.21
   },
   "00-0036980": {
    "airYards": 16.0,
    "carries": 0.0,
+   "fpBase": 3.8,
    "game": "2026_07_DAL_PHI",
    "gsis": "00-0036980",
    "matchedBy": "crosswalk",
@@ -2014,12 +2206,14 @@
    "tdsExp": 0.0,
    "team": "PHI",
    "xfp": 3.0,
+   "xfpBase": 3.07,
    "yards": 16.0,
    "yardsExp": 14.7
   },
   "00-0036997": {
    "airYards": 0.0,
    "carries": 25.0,
+   "fpBase": 23.1,
    "game": "2026_07_DAL_PHI",
    "gsis": "00-0036997",
    "matchedBy": "crosswalk",
@@ -2035,12 +2229,14 @@
    "tdsExp": 0.79,
    "team": "DAL",
    "xfp": 16.7,
+   "xfpBase": 15.45,
    "yards": 155.0,
    "yardsExp": 100.21
   },
   "00-0037005": {
    "airYards": -1.0,
    "carries": 0.0,
+   "fpBase": 2.5,
    "game": "2026_07_TB_CAR",
    "gsis": "00-0037005",
    "matchedBy": "crosswalk",
@@ -2056,12 +2252,14 @@
    "tdsExp": 0.0,
    "team": "CAR",
    "xfp": 3.79,
+   "xfpBase": 3.78,
    "yards": 8.0,
    "yardsExp": 11.67
   },
   "00-0037091": {
    "airYards": 46.0,
    "carries": 0.0,
+   "fpBase": 1.4,
    "game": "2026_07_GB_DET",
    "gsis": "00-0037091",
    "matchedBy": "crosswalk",
@@ -2077,12 +2275,14 @@
    "tdsExp": 0.02,
    "team": "GB",
    "xfp": 3.99,
+   "xfpBase": 3.85,
    "yards": 4.0,
    "yardsExp": 25.38
   },
   "00-0037120": {
    "airYards": 0.0,
    "carries": 10.0,
+   "fpBase": 4.2,
    "game": "2026_07_DAL_PHI",
    "gsis": "00-0037120",
    "matchedBy": "crosswalk",
@@ -2098,12 +2298,14 @@
    "tdsExp": 0.19,
    "team": "DAL",
    "xfp": 5.9,
+   "xfpBase": 5.31,
    "yards": 38.0,
    "yardsExp": 42.45
   },
   "00-0037157": {
    "airYards": 13.0,
    "carries": 7.0,
+   "fpBase": 8.5,
    "game": "2026_07_DEN_ARI",
    "gsis": "00-0037157",
    "matchedBy": "crosswalk",
@@ -2119,12 +2321,14 @@
    "tdsExp": 0.6699999999999999,
    "team": "ARI",
    "xfp": 12.39,
+   "xfpBase": 11.88,
    "yards": 57.0,
    "yardsExp": 52.980000000000004
   },
   "00-0037228": {
    "airYards": -7.0,
    "carries": 18.0,
+   "fpBase": 17.7,
    "game": "2026_07_PIT_NO",
    "gsis": "00-0037228",
    "matchedBy": "crosswalk",
@@ -2140,12 +2344,14 @@
    "tdsExp": 0.21,
    "team": "PIT",
    "xfp": 15.42,
+   "xfpBase": 14.71,
    "yards": 137.0,
    "yardsExp": 100.69
   },
   "00-0037238": {
    "airYards": 86.0,
    "carries": 0.0,
+   "fpBase": 20.4,
    "game": "2026_07_SF_ATL",
    "gsis": "00-0037238",
    "matchedBy": "crosswalk",
@@ -2161,12 +2367,14 @@
    "tdsExp": 1.17,
    "team": "ATL",
    "xfp": 22.81,
+   "xfpBase": 22.67,
    "yards": 66.0,
    "yardsExp": 80.34
   },
   "00-0037239": {
    "airYards": 89.0,
    "carries": 0.0,
+   "fpBase": 12.4,
    "game": "2026_07_PIT_NO",
    "gsis": "00-0037239",
    "matchedBy": "crosswalk",
@@ -2182,12 +2390,14 @@
    "tdsExp": 0.24,
    "team": "NO",
    "xfp": 16.42,
+   "xfpBase": 16.42,
    "yards": 56.0,
    "yardsExp": 73.85
   },
   "00-0037240": {
    "airYards": 89.0,
    "carries": 0.0,
+   "fpBase": 26.9,
    "game": "2026_07_GB_DET",
    "gsis": "00-0037240",
    "matchedBy": "crosswalk",
@@ -2203,12 +2413,14 @@
    "tdsExp": 1.38,
    "team": "DET",
    "xfp": 23.66,
+   "xfpBase": 23.8,
    "yards": 91.0,
    "yardsExp": 83.65
   },
   "00-0037247": {
    "airYards": 61.0,
    "carries": 0.0,
+   "fpBase": 16.3,
    "game": "2026_07_DAL_PHI",
    "gsis": "00-0037247",
    "matchedBy": "crosswalk",
@@ -2224,12 +2436,14 @@
    "tdsExp": 0.35,
    "team": "DAL",
    "xfp": 10.93,
+   "xfpBase": 10.98,
    "yards": 57.0,
    "yardsExp": 45.01
   },
   "00-0037252": {
    "airYards": 35.0,
    "carries": 0.0,
+   "fpBase": 17.1,
    "game": "2026_07_MIA_NYJ",
    "gsis": "00-0037252",
    "matchedBy": "crosswalk",
@@ -2245,12 +2459,14 @@
    "tdsExp": 0.08,
    "team": "MIA",
    "xfp": 9.56,
+   "xfpBase": 9.53,
    "yards": 86.0,
    "yardsExp": 35.01
   },
   "00-0037258": {
    "airYards": -6.0,
    "carries": 14.0,
+   "fpBase": 12.4,
    "game": "2026_07_DAL_PHI",
    "gsis": "00-0037258",
    "matchedBy": "crosswalk",
@@ -2266,12 +2482,14 @@
    "tdsExp": 1.04,
    "team": "PHI",
    "xfp": 12.96,
+   "xfpBase": 11.66,
    "yards": 48.0,
    "yardsExp": 53.97
   },
   "00-0037263": {
    "airYards": -6.0,
    "carries": 8.0,
+   "fpBase": 7.7,
    "game": "2026_07_DEN_ARI",
    "gsis": "00-0037263",
    "matchedBy": "crosswalk",
@@ -2287,12 +2505,14 @@
    "tdsExp": 0.12000000000000001,
    "team": "ARI",
    "xfp": 8.0,
+   "xfpBase": 7.96,
    "yards": 49.0,
    "yardsExp": 50.339999999999996
   },
   "00-0037291": {
    "airYards": 58.0,
    "carries": 0.0,
+   "fpBase": 3.4,
    "game": "2026_07_LA_LV",
    "gsis": "00-0037291",
    "matchedBy": "crosswalk",
@@ -2308,12 +2528,14 @@
    "tdsExp": 0.64,
    "team": "LV",
    "xfp": 11.16,
+   "xfpBase": 11.11,
    "yards": 14.0,
    "yardsExp": 32.73
   },
   "00-0037292": {
    "airYards": 5.0,
    "carries": 0.0,
+   "fpBase": 4.2,
    "game": "2026_07_IND_MIN",
    "gsis": "00-0037292",
    "matchedBy": "crosswalk",
@@ -2329,12 +2551,14 @@
    "tdsExp": 0.02,
    "team": "IND",
    "xfp": 3.07,
+   "xfpBase": 3.1,
    "yards": 12.0,
    "yardsExp": 9.29
   },
   "00-0037304": {
    "airYards": -3.0,
    "carries": 0.0,
+   "fpBase": 2.3,
    "game": "2026_07_LA_LV",
    "gsis": "00-0037304",
    "matchedBy": "crosswalk",
@@ -2350,12 +2574,14 @@
    "tdsExp": 0.0,
    "team": "LV",
    "xfp": 1.64,
+   "xfpBase": 1.59,
    "yards": 13.0,
    "yardsExp": 8.46
   },
   "00-0037317": {
    "airYards": 2.0,
    "carries": 0.0,
+   "fpBase": 9.4,
    "game": "2026_07_SF_ATL",
    "gsis": "00-0037317",
    "matchedBy": "crosswalk",
@@ -2371,12 +2597,14 @@
    "tdsExp": 0.59,
    "team": "ATL",
    "xfp": 6.48,
+   "xfpBase": 6.72,
    "yards": 2.0,
    "yardsExp": 6.77
   },
   "00-0037525": {
    "airYards": 0.0,
    "carries": 15.0,
+   "fpBase": 7.4,
    "game": "2026_07_IND_MIN",
    "gsis": "00-0037525",
    "matchedBy": "crosswalk",
@@ -2392,12 +2620,14 @@
    "tdsExp": 0.12,
    "team": "MIN",
    "xfp": 10.73,
+   "xfpBase": 10.59,
    "yards": 68.0,
    "yardsExp": 78.77000000000001
   },
   "00-0037545": {
    "airYards": -4.0,
    "carries": 0.0,
+   "fpBase": 2.1,
    "game": "2026_07_KC_SEA",
    "gsis": "00-0037545",
    "matchedBy": "crosswalk",
@@ -2413,12 +2643,14 @@
    "tdsExp": 0.38,
    "team": "SEA",
    "xfp": 5.61,
+   "xfpBase": 5.6,
    "yards": 1.0,
    "yardsExp": 10.61
   },
   "00-0037614": {
    "airYards": 21.0,
    "carries": 0.0,
+   "fpBase": 4.2,
    "game": "2026_07_TB_CAR",
    "gsis": "00-0037614",
    "matchedBy": "crosswalk",
@@ -2434,12 +2666,14 @@
    "tdsExp": 0.01,
    "team": "CAR",
    "xfp": 5.59,
+   "xfpBase": 5.6,
    "yards": 20.0,
    "yardsExp": 25.02
   },
   "00-0037740": {
    "airYards": 25.0,
    "carries": 0.0,
+   "fpBase": 4.8,
    "game": "2026_07_MIA_NYJ",
    "gsis": "00-0037740",
    "matchedBy": "crosswalk",
@@ -2455,12 +2689,14 @@
    "tdsExp": 0.01,
    "team": "NYJ",
    "xfp": 3.94,
+   "xfpBase": 3.98,
    "yards": 26.0,
    "yardsExp": 18.61
   },
   "00-0037741": {
    "airYards": 57.0,
    "carries": 0.0,
+   "fpBase": 1.8,
    "game": "2026_07_SF_ATL",
    "gsis": "00-0037741",
    "matchedBy": "crosswalk",
@@ -2476,12 +2712,14 @@
    "tdsExp": 0.15,
    "team": "ATL",
    "xfp": 6.24,
+   "xfpBase": 6.2,
    "yards": 6.0,
    "yardsExp": 31.26
   },
   "00-0037744": {
    "airYards": 106.0,
    "carries": 0.0,
+   "fpBase": 32.9,
    "game": "2026_07_DEN_ARI",
    "gsis": "00-0037744",
    "matchedBy": "crosswalk",
@@ -2497,12 +2735,14 @@
    "tdsExp": 0.78,
    "team": "ARI",
    "xfp": 31.99,
+   "xfpBase": 29.95,
    "yards": 111.0,
    "yardsExp": 104.13
   },
   "00-0037745": {
    "airYards": 0.0,
    "carries": 5.0,
+   "fpBase": 1.0,
    "game": "2026_07_KC_SEA",
    "gsis": "00-0037745",
    "matchedBy": "crosswalk",
@@ -2518,12 +2758,14 @@
    "tdsExp": 0.26,
    "team": "SEA",
    "xfp": 3.87,
+   "xfpBase": 3.65,
    "yards": 8.0,
    "yardsExp": 21.2
   },
   "00-0037755": {
    "airYards": -1.0,
    "carries": 0.0,
+   "fpBase": 1.4,
    "game": "2026_07_MIA_NYJ",
    "gsis": "00-0037755",
    "matchedBy": "crosswalk",
@@ -2539,12 +2781,14 @@
    "tdsExp": 0.07,
    "team": "NYJ",
    "xfp": 2.17,
+   "xfpBase": 2.15,
    "yards": -1.0,
    "yardsExp": 4.35
   },
   "00-0037834": {
    "airYards": 0.0,
    "carries": 2.0,
+   "fpBase": 17.82,
    "game": "2026_07_SF_ATL",
    "gsis": "00-0037834",
    "matchedBy": "crosswalk",
@@ -2560,12 +2804,14 @@
    "tdsExp": 1.74,
    "team": "SF",
    "xfp": 26.78,
+   "xfpBase": 25.94,
    "yards": 293.0,
    "yardsExp": 318.75
   },
   "00-0037838": {
    "airYards": 23.0,
    "carries": 0.0,
+   "fpBase": 4.4,
    "game": "2026_07_NYG_HOU",
    "gsis": "00-0037838",
    "matchedBy": "crosswalk",
@@ -2581,12 +2827,14 @@
    "tdsExp": 0.02,
    "team": "NYG",
    "xfp": 7.17,
+   "xfpBase": 7.08,
    "yards": 12.0,
    "yardsExp": 26.55
   },
   "00-0037840": {
    "airYards": -2.0,
    "carries": 16.0,
+   "fpBase": 20.9,
    "game": "2026_07_LA_LV",
    "gsis": "00-0037840",
    "matchedBy": "crosswalk",
@@ -2602,12 +2850,14 @@
    "tdsExp": 0.56,
    "team": "LA",
    "xfp": 14.09,
+   "xfpBase": 13.55,
    "yards": 121.0,
    "yardsExp": 83.47
   },
   "00-0038041": {
    "airYards": 9.0,
    "carries": 0.0,
+   "fpBase": 0.0,
    "game": "2026_07_DAL_PHI",
    "gsis": "00-0038041",
    "matchedBy": "crosswalk",
@@ -2623,12 +2873,14 @@
    "tdsExp": 0.43,
    "team": "DAL",
    "xfp": 3.69,
+   "xfpBase": 3.69,
    "yards": 0.0,
    "yardsExp": 3.88
   },
   "00-0038102": {
    "airYards": 0.0,
    "carries": 1.0,
+   "fpBase": 3.98,
    "game": "2026_07_TB_CAR",
    "gsis": "00-0038102",
    "matchedBy": "crosswalk",
@@ -2644,12 +2896,14 @@
    "tdsExp": 0.03,
    "team": "CAR",
    "xfp": 2.46,
+   "xfpBase": 2.48,
    "yards": 62.0,
    "yardsExp": 41.68
   },
   "00-0038115": {
    "airYards": 32.0,
    "carries": 0.0,
+   "fpBase": 1.9,
    "game": "2026_07_CLE_TEN",
    "gsis": "00-0038115",
    "matchedBy": "crosswalk",
@@ -2665,12 +2919,14 @@
    "tdsExp": 0.04,
    "team": "TEN",
    "xfp": 3.42,
+   "xfpBase": 3.51,
    "yards": 4.0,
    "yardsExp": 15.37
   },
   "00-0038117": {
    "airYards": 32.0,
    "carries": 0.0,
+   "fpBase": 4.7,
    "game": "2026_07_CLE_TEN",
    "gsis": "00-0038117",
    "matchedBy": "crosswalk",
@@ -2686,12 +2942,14 @@
    "tdsExp": 0.13,
    "team": "TEN",
    "xfp": 8.83,
+   "xfpBase": 8.89,
    "yards": 7.0,
    "yardsExp": 35.08
   },
   "00-0038124": {
    "airYards": 101.0,
    "carries": 0.0,
+   "fpBase": 11.3,
    "game": "2026_07_GB_DET",
    "gsis": "00-0038124",
    "matchedBy": "crosswalk",
@@ -2707,12 +2965,14 @@
    "tdsExp": 0.19,
    "team": "GB",
    "xfp": 14.98,
+   "xfpBase": 15.06,
    "yards": 57.0,
    "yardsExp": 78.37
   },
   "00-0038128": {
    "airYards": 0.0,
    "carries": 8.0,
+   "fpBase": 33.02,
    "game": "2026_07_MIA_NYJ",
    "gsis": "00-0038128",
    "matchedBy": "crosswalk",
@@ -2728,12 +2988,14 @@
    "tdsExp": 1.13,
    "team": "MIA",
    "xfp": 17.36,
+   "xfpBase": 17.27,
    "yards": 245.0,
    "yardsExp": 175.2
   },
   "00-0038129": {
    "airYards": 9.0,
    "carries": 0.0,
+   "fpBase": 0.0,
    "game": "2026_07_TB_CAR",
    "gsis": "00-0038129",
    "matchedBy": "crosswalk",
@@ -2749,12 +3011,14 @@
    "tdsExp": 0.35,
    "team": "TB",
    "xfp": 3.0,
+   "xfpBase": 3.0,
    "yards": 0.0,
    "yardsExp": 3.1
   },
   "00-0038134": {
    "airYards": -3.0,
    "carries": 14.0,
+   "fpBase": 9.3,
    "game": "2026_07_KC_SEA",
    "gsis": "00-0038134",
    "matchedBy": "crosswalk",
@@ -2770,12 +3034,14 @@
    "tdsExp": 0.05,
    "team": "KC",
    "xfp": 14.07,
+   "xfpBase": 14.09,
    "yards": 57.0,
    "yardsExp": 96.19999999999999
   },
   "00-0038394": {
    "airYards": 11.0,
    "carries": 0.0,
+   "fpBase": 0.0,
    "game": "2026_07_IND_MIN",
    "gsis": "00-0038394",
    "matchedBy": "crosswalk",
@@ -2791,12 +3057,14 @@
    "tdsExp": 0.01,
    "team": "IND",
    "xfp": 4.14,
+   "xfpBase": 4.12,
    "yards": 0.0,
    "yardsExp": 14.65
   },
   "00-0038400": {
    "airYards": 0.0,
    "carries": 1.0,
+   "fpBase": 14.94,
    "game": "2026_07_DAL_PHI",
    "gsis": "00-0038400",
    "matchedBy": "crosswalk",
@@ -2812,12 +3080,14 @@
    "tdsExp": 0.87,
    "team": "PHI",
    "xfp": 16.59,
+   "xfpBase": 16.93,
    "yards": 212.0,
    "yardsExp": 240.41000000000003
   },
   "00-0038542": {
    "airYards": 1.0,
    "carries": 20.0,
+   "fpBase": 16.2,
    "game": "2026_07_SF_ATL",
    "gsis": "00-0038542",
    "matchedBy": "crosswalk",
@@ -2833,12 +3103,14 @@
    "tdsExp": 0.26,
    "team": "ATL",
    "xfp": 17.76,
+   "xfpBase": 17.09,
    "yards": 108.0,
    "yardsExp": 115.78
   },
   "00-0038543": {
    "airYards": 117.0,
    "carries": 2.0,
+   "fpBase": 32.9,
    "game": "2026_07_KC_SEA",
    "gsis": "00-0038543",
    "matchedBy": "crosswalk",
@@ -2854,12 +3126,14 @@
    "tdsExp": 0.74,
    "team": "SEA",
    "xfp": 24.32,
+   "xfpBase": 24.25,
    "yards": 163.0,
    "yardsExp": 110.34
   },
   "00-0038551": {
    "airYards": -11.0,
    "carries": 8.0,
+   "fpBase": 5.8,
    "game": "2026_07_PIT_NO",
    "gsis": "00-0038551",
    "matchedBy": "crosswalk",
@@ -2875,12 +3149,14 @@
    "tdsExp": 0.62,
    "team": "NO",
    "xfp": 13.28,
+   "xfpBase": 12.76,
    "yards": 28.0,
    "yardsExp": 56.08
   },
   "00-0038558": {
    "airYards": 4.0,
    "carries": 0.0,
+   "fpBase": 8.1,
    "game": "2026_07_PIT_NO",
    "gsis": "00-0038558",
    "matchedBy": "crosswalk",
@@ -2896,12 +3172,14 @@
    "tdsExp": 0.48,
    "team": "PIT",
    "xfp": 3.89,
+   "xfpBase": 4.05,
    "yards": 4.0,
    "yardsExp": 1.8
   },
   "00-0038559": {
    "airYards": 76.0,
    "carries": 2.0,
+   "fpBase": 11.4,
    "game": "2026_07_DEN_ARI",
    "gsis": "00-0038559",
    "matchedBy": "crosswalk",
@@ -2917,12 +3195,14 @@
    "tdsExp": 1.31,
    "team": "ARI",
    "xfp": 19.17,
+   "xfpBase": 18.95,
    "yards": 66.0,
    "yardsExp": 61.42
   },
   "00-0038563": {
    "airYards": 99.0,
    "carries": 0.0,
+   "fpBase": 22.1,
    "game": "2026_07_LA_LV",
    "gsis": "00-0038563",
    "matchedBy": "crosswalk",
@@ -2938,12 +3218,14 @@
    "tdsExp": 0.16,
    "team": "LV",
    "xfp": 20.15,
+   "xfpBase": 20.48,
    "yards": 103.0,
    "yardsExp": 98.03
   },
   "00-0038597": {
    "airYards": -2.0,
    "carries": 11.0,
+   "fpBase": 9.6,
    "game": "2026_07_CIN_BAL",
    "gsis": "00-0038597",
    "matchedBy": "crosswalk",
@@ -2959,12 +3241,14 @@
    "tdsExp": 0.24000000000000002,
    "team": "CIN",
    "xfp": 12.56,
+   "xfpBase": 12.33,
    "yards": 58.0,
    "yardsExp": 74.95
   },
   "00-0038608": {
    "airYards": 31.0,
    "carries": 0.0,
+   "fpBase": 3.7,
    "game": "2026_07_NYG_HOU",
    "gsis": "00-0038608",
    "matchedBy": "crosswalk",
@@ -2980,12 +3264,14 @@
    "tdsExp": 0.02,
    "team": "HOU",
    "xfp": 3.75,
+   "xfpBase": 3.81,
    "yards": 25.0,
    "yardsExp": 22.21
   },
   "00-0038618": {
    "airYards": 39.0,
    "carries": 2.0,
+   "fpBase": 12.5,
    "game": "2026_07_NYG_HOU",
    "gsis": "00-0038618",
    "matchedBy": "crosswalk",
@@ -3001,12 +3287,14 @@
    "tdsExp": 0.99,
    "team": "HOU",
    "xfp": 15.83,
+   "xfpBase": 15.48,
    "yards": 29.0,
    "yardsExp": 50.449999999999996
   },
   "00-0038621": {
    "airYards": 23.0,
    "carries": 0.0,
+   "fpBase": 5.5,
    "game": "2026_07_NE_CHI",
    "gsis": "00-0038621",
    "matchedBy": "crosswalk",
@@ -3022,12 +3310,14 @@
    "tdsExp": 0.01,
    "team": "NE",
    "xfp": 5.9,
+   "xfpBase": 5.91,
    "yards": 23.0,
    "yardsExp": 27.9
   },
   "00-0038640": {
    "airYards": 104.0,
    "carries": 0.0,
+   "fpBase": 4.7,
    "game": "2026_07_DEN_ARI",
    "gsis": "00-0038640",
    "matchedBy": "crosswalk",
@@ -3043,12 +3333,14 @@
    "tdsExp": 0.84,
    "team": "ARI",
    "xfp": 12.19,
+   "xfpBase": 12.28,
    "yards": 35.0,
    "yardsExp": 42.82
   },
   "00-0038738": {
    "airYards": 0.0,
    "carries": 1.0,
+   "fpBase": 0.3,
    "game": "2026_07_DAL_PHI",
    "gsis": "00-0038738",
    "matchedBy": "crosswalk",
@@ -3064,12 +3356,14 @@
    "tdsExp": 0.13,
    "team": "DAL",
    "xfp": 1.21,
+   "xfpBase": 1.02,
    "yards": 3.0,
    "yardsExp": 3.93
   },
   "00-0038797": {
    "airYards": 7.0,
    "carries": 24.0,
+   "fpBase": 18.9,
    "game": "2026_07_KC_SEA",
    "gsis": "00-0038797",
    "matchedBy": "crosswalk",
@@ -3085,12 +3379,14 @@
    "tdsExp": 0.28,
    "team": "SEA",
    "xfp": 13.28,
+   "xfpBase": 12.41,
    "yards": 115.0,
    "yardsExp": 103.05
   },
   "00-0038839": {
    "airYards": 4.0,
    "carries": 0.0,
+   "fpBase": 1.7,
    "game": "2026_07_CIN_BAL",
    "gsis": "00-0038839",
    "matchedBy": "crosswalk",
@@ -3106,12 +3402,14 @@
    "tdsExp": 0.0,
    "team": "CIN",
    "xfp": 1.48,
+   "xfpBase": 1.49,
    "yards": 7.0,
    "yardsExp": 6.4
   },
   "00-0038840": {
    "airYards": 3.0,
    "carries": 0.0,
+   "fpBase": 0.0,
    "game": "2026_07_TB_CAR",
    "gsis": "00-0038840",
    "matchedBy": "crosswalk",
@@ -3127,12 +3425,14 @@
    "tdsExp": 0.23,
    "team": "CAR",
    "xfp": 2.32,
+   "xfpBase": 2.62,
    "yards": 0.0,
    "yardsExp": 2.18
   },
   "00-0038951": {
    "airYards": 0.0,
    "carries": 7.0,
+   "fpBase": 11.4,
    "game": "2026_07_TB_CAR",
    "gsis": "00-0038951",
    "matchedBy": "crosswalk",
@@ -3148,12 +3448,14 @@
    "tdsExp": 0.34,
    "team": "TB",
    "xfp": 4.75,
+   "xfpBase": 4.8,
    "yards": 52.0,
    "yardsExp": 23.25
   },
   "00-0038976": {
    "airYards": 18.0,
    "carries": 1.0,
+   "fpBase": 7.8,
    "game": "2026_07_DEN_ARI",
    "gsis": "00-0038976",
    "matchedBy": "crosswalk",
@@ -3169,12 +3471,14 @@
    "tdsExp": 0.03,
    "team": "DEN",
    "xfp": 4.17,
+   "xfpBase": 4.24,
    "yards": 56.0,
    "yardsExp": 23.8
   },
   "00-0038977": {
    "airYards": 17.0,
    "carries": 1.0,
+   "fpBase": 5.7,
    "game": "2026_07_NYG_HOU",
    "gsis": "00-0038977",
    "matchedBy": "crosswalk",
@@ -3190,12 +3494,14 @@
    "tdsExp": 0.01,
    "team": "HOU",
    "xfp": 3.02,
+   "xfpBase": 3.07,
    "yards": 45.0,
    "yardsExp": 21.03
   },
   "00-0038994": {
    "airYards": 57.0,
    "carries": 1.0,
+   "fpBase": 4.5,
    "game": "2026_07_IND_MIN",
    "gsis": "00-0038994",
    "matchedBy": "crosswalk",
@@ -3211,12 +3517,14 @@
    "tdsExp": 0.23,
    "team": "MIN",
    "xfp": 6.07,
+   "xfpBase": 6.18,
    "yards": 23.0,
    "yardsExp": 29.73
   },
   "00-0038996": {
    "airYards": 50.0,
    "carries": 0.0,
+   "fpBase": 17.2,
    "game": "2026_07_GB_DET",
    "gsis": "00-0038996",
    "matchedBy": "crosswalk",
@@ -3232,12 +3540,14 @@
    "tdsExp": 0.65,
    "team": "GB",
    "xfp": 14.48,
+   "xfpBase": 14.81,
    "yards": 48.0,
    "yardsExp": 42.55
   },
   "00-0038997": {
    "airYards": 39.0,
    "carries": 0.0,
+   "fpBase": 4.2,
    "game": "2026_07_IND_MIN",
    "gsis": "00-0038997",
    "matchedBy": "crosswalk",
@@ -3253,12 +3563,14 @@
    "tdsExp": 0.02,
    "team": "IND",
    "xfp": 5.7,
+   "xfpBase": 5.74,
    "yards": 18.0,
    "yardsExp": 27.94
   },
   "00-0039021": {
    "airYards": 0.0,
    "carries": 2.0,
+   "fpBase": 1.3,
    "game": "2026_07_NE_CHI",
    "gsis": "00-0039021",
    "matchedBy": "crosswalk",
@@ -3274,12 +3586,14 @@
    "tdsExp": 0.01,
    "team": "CHI",
    "xfp": 1.23,
+   "xfpBase": 1.21,
    "yards": 13.0,
    "yardsExp": 10.66
   },
   "00-0039041": {
    "airYards": 3.0,
    "carries": 0.0,
+   "fpBase": 6.4,
    "game": "2026_07_DEN_ARI",
    "gsis": "00-0039041",
    "matchedBy": "crosswalk",
@@ -3295,12 +3609,14 @@
    "tdsExp": 0.15,
    "team": "ARI",
    "xfp": 6.1,
+   "xfpBase": 6.26,
    "yards": 17.0,
    "yardsExp": 14.12
   },
   "00-0039062": {
    "airYards": 45.0,
    "carries": 0.0,
+   "fpBase": 0.0,
    "game": "2026_07_DAL_PHI",
    "gsis": "00-0039062",
    "matchedBy": "crosswalk",
@@ -3316,12 +3632,14 @@
    "tdsExp": 0.11,
    "team": "DAL",
    "xfp": 2.52,
+   "xfpBase": 2.58,
    "yards": 0.0,
    "yardsExp": 14.89
   },
   "00-0039064": {
    "airYards": 62.0,
    "carries": 0.0,
+   "fpBase": 28.7,
    "game": "2026_07_CIN_BAL",
    "gsis": "00-0039064",
    "matchedBy": "crosswalk",
@@ -3337,12 +3655,14 @@
    "tdsExp": 0.1,
    "team": "BAL",
    "xfp": 17.37,
+   "xfpBase": 17.54,
    "yards": 137.0,
    "yardsExp": 79.16
   },
   "00-0039065": {
    "airYards": 11.0,
    "carries": 0.0,
+   "fpBase": 3.5,
    "game": "2026_07_GB_DET",
    "gsis": "00-0039065",
    "matchedBy": "crosswalk",
@@ -3358,12 +3678,14 @@
    "tdsExp": 0.3,
    "team": "DET",
    "xfp": 6.14,
+   "xfpBase": 6.11,
    "yards": 18.0,
    "yardsExp": 17.02
   },
   "00-0039066": {
    "airYards": 28.0,
    "carries": 0.0,
+   "fpBase": 8.1,
    "game": "2026_07_LA_LV",
    "gsis": "00-0039066",
    "matchedBy": "crosswalk",
@@ -3379,12 +3701,14 @@
    "tdsExp": 0.01,
    "team": "LV",
    "xfp": 6.15,
+   "xfpBase": 6.14,
    "yards": 32.0,
    "yardsExp": 27.17
   },
   "00-0039074": {
    "airYards": 29.0,
    "carries": 0.0,
+   "fpBase": 20.4,
    "game": "2026_07_LA_LV",
    "gsis": "00-0039074",
    "matchedBy": "crosswalk",
@@ -3400,12 +3724,14 @@
    "tdsExp": 1.64,
    "team": "LA",
    "xfp": 18.34,
+   "xfpBase": 18.75,
    "yards": 20.0,
    "yardsExp": 29.44
   },
   "00-0039075": {
    "airYards": 57.0,
    "carries": 2.0,
+   "fpBase": 22.4,
    "game": "2026_07_LA_LV",
    "gsis": "00-0039075",
    "matchedBy": "crosswalk",
@@ -3421,12 +3747,14 @@
    "tdsExp": 0.6499999999999999,
    "team": "LA",
    "xfp": 20.44,
+   "xfpBase": 20.33,
    "yards": 78.0,
    "yardsExp": 83.56
   },
   "00-0039139": {
    "airYards": -12.0,
    "carries": 29.0,
+   "fpBase": 19.7,
    "game": "2026_07_GB_DET",
    "gsis": "00-0039139",
    "matchedBy": "crosswalk",
@@ -3442,12 +3770,14 @@
    "tdsExp": 0.75,
    "team": "DET",
    "xfp": 27.83,
+   "xfpBase": 25.18,
    "yards": 143.0,
    "yardsExp": 161.82999999999998
   },
   "00-0039150": {
    "airYards": 0.0,
    "carries": 1.0,
+   "fpBase": 10.82,
    "game": "2026_07_TB_CAR",
    "gsis": "00-0039150",
    "matchedBy": "crosswalk",
@@ -3463,12 +3793,14 @@
    "tdsExp": 1.06,
    "team": "CAR",
    "xfp": 15.32,
+   "xfpBase": 15.1,
    "yards": 172.0,
    "yardsExp": 195.26
   },
   "00-0039163": {
    "airYards": 0.0,
    "carries": 2.0,
+   "fpBase": 22.32,
    "game": "2026_07_NYG_HOU",
    "gsis": "00-0039163",
    "matchedBy": "crosswalk",
@@ -3484,12 +3816,14 @@
    "tdsExp": 1.44,
    "team": "HOU",
    "xfp": 19.71,
+   "xfpBase": 20.03,
    "yards": 157.0,
    "yardsExp": 218.96
   },
   "00-0039299": {
    "airYards": 1.0,
    "carries": 5.0,
+   "fpBase": 3.5,
    "game": "2026_07_KC_SEA",
    "gsis": "00-0039299",
    "matchedBy": "crosswalk",
@@ -3505,12 +3839,14 @@
    "tdsExp": 0.5900000000000001,
    "team": "SEA",
    "xfp": 8.47,
+   "xfpBase": 7.92,
    "yards": 23.0,
    "yardsExp": 32.54
   },
   "00-0039337": {
    "airYards": 123.0,
    "carries": 0.0,
+   "fpBase": 18.9,
    "game": "2026_07_NYG_HOU",
    "gsis": "00-0039337",
    "matchedBy": "crosswalk",
@@ -3526,12 +3862,14 @@
    "tdsExp": 0.16,
    "team": "NYG",
    "xfp": 14.37,
+   "xfpBase": 14.3,
    "yards": 111.0,
    "yardsExp": 73.57
   },
   "00-0039338": {
    "airYards": 81.0,
    "carries": 0.0,
+   "fpBase": 16.9,
    "game": "2026_07_LA_LV",
    "gsis": "00-0039338",
    "matchedBy": "crosswalk",
@@ -3547,12 +3885,14 @@
    "tdsExp": 0.07,
    "team": "LV",
    "xfp": 17.37,
+   "xfpBase": 17.33,
    "yards": 73.0,
    "yardsExp": 70.99
   },
   "00-0039359": {
    "airYards": 0.0,
    "carries": 1.0,
+   "fpBase": 3.4,
    "game": "2026_07_NYG_HOU",
    "gsis": "00-0039359",
    "matchedBy": "crosswalk",
@@ -3568,12 +3908,14 @@
    "tdsExp": 0.35,
    "team": "HOU",
    "xfp": 5.15,
+   "xfpBase": 5.24,
    "yards": -1.0,
    "yardsExp": 5.15
   },
   "00-0039361": {
    "airYards": -6.0,
    "carries": 24.0,
+   "fpBase": 25.8,
    "game": "2026_07_TB_CAR",
    "gsis": "00-0039361",
    "matchedBy": "crosswalk",
@@ -3589,12 +3931,14 @@
    "tdsExp": 1.31,
    "team": "TB",
    "xfp": 20.38,
+   "xfpBase": 19.5,
    "yards": 110.0,
    "yardsExp": 101.23
   },
   "00-0039364": {
    "airYards": 0.0,
    "carries": 1.0,
+   "fpBase": 0.5,
    "game": "2026_07_GB_DET",
    "gsis": "00-0039364",
    "matchedBy": "crosswalk",
@@ -3610,12 +3954,14 @@
    "tdsExp": 0.0,
    "team": "DET",
    "xfp": 0.49,
+   "xfpBase": 0.48,
    "yards": 5.0,
    "yardsExp": 4.61
   },
   "00-0039365": {
    "airYards": 54.0,
    "carries": 1.0,
+   "fpBase": 8.4,
    "game": "2026_07_SF_ATL",
    "gsis": "00-0039365",
    "matchedBy": "crosswalk",
@@ -3631,12 +3977,14 @@
    "tdsExp": 0.07,
    "team": "SF",
    "xfp": 9.46,
+   "xfpBase": 9.45,
    "yards": 48.0,
    "yardsExp": 51.17
   },
   "00-0039384": {
    "airYards": -6.0,
    "carries": 6.0,
+   "fpBase": 8.9,
    "game": "2026_07_NYG_HOU",
    "gsis": "00-0039384",
    "matchedBy": "crosswalk",
@@ -3652,12 +4000,14 @@
    "tdsExp": 0.46,
    "team": "NYG",
    "xfp": 6.24,
+   "xfpBase": 5.78,
    "yards": 17.0,
    "yardsExp": 25.68
   },
   "00-0039410": {
    "airYards": 46.0,
    "carries": 0.0,
+   "fpBase": 11.6,
    "game": "2026_07_DAL_PHI",
    "gsis": "00-0039410",
    "matchedBy": "crosswalk",
@@ -3673,12 +4023,14 @@
    "tdsExp": 0.03,
    "team": "DAL",
    "xfp": 7.05,
+   "xfpBase": 7.06,
    "yards": 70.0,
    "yardsExp": 38.9
   },
   "00-0039424": {
    "airYards": 33.0,
    "carries": 0.0,
+   "fpBase": 17.2,
    "game": "2026_07_PIT_NO",
    "gsis": "00-0039424",
    "matchedBy": "crosswalk",
@@ -3694,12 +4046,14 @@
    "tdsExp": 0.56,
    "team": "NO",
    "xfp": 9.53,
+   "xfpBase": 9.58,
    "yards": 54.0,
    "yardsExp": 26.24
   },
   "00-0039491": {
    "airYards": 56.0,
    "carries": 0.0,
+   "fpBase": 1.9,
    "game": "2026_07_TB_CAR",
    "gsis": "00-0039491",
    "matchedBy": "crosswalk",
@@ -3715,12 +4069,14 @@
    "tdsExp": 0.19,
    "team": "CAR",
    "xfp": 7.11,
+   "xfpBase": 6.93,
    "yards": 9.0,
    "yardsExp": 31.21
   },
   "00-0039530": {
    "airYards": 4.0,
    "carries": 0.0,
+   "fpBase": 4.3,
    "game": "2026_07_DAL_PHI",
    "gsis": "00-0039530",
    "matchedBy": "crosswalk",
@@ -3736,12 +4092,14 @@
    "tdsExp": 0.01,
    "team": "DAL",
    "xfp": 3.75,
+   "xfpBase": 3.74,
    "yards": 11.0,
    "yardsExp": 11.7
   },
   "00-0039732": {
    "airYards": 0.0,
    "carries": 7.0,
+   "fpBase": 30.38,
    "game": "2026_07_DEN_ARI",
    "gsis": "00-0039732",
    "matchedBy": "crosswalk",
@@ -3757,12 +4115,14 @@
    "tdsExp": 1.71,
    "team": "DEN",
    "xfp": 23.9,
+   "xfpBase": 23.73,
    "yards": 295.0,
    "yardsExp": 280.8
   },
   "00-0039738": {
    "airYards": 2.0,
    "carries": 17.0,
+   "fpBase": 18.3,
    "game": "2026_07_LA_LV",
    "gsis": "00-0039738",
    "matchedBy": "crosswalk",
@@ -3778,12 +4138,14 @@
    "tdsExp": 0.81,
    "team": "LA",
    "xfp": 14.21,
+   "xfpBase": 12.38,
    "yards": 101.0,
    "yardsExp": 77.0
   },
   "00-0039793": {
    "airYards": 3.0,
    "carries": 3.0,
+   "fpBase": 11.8,
    "game": "2026_07_KC_SEA",
    "gsis": "00-0039793",
    "matchedBy": "crosswalk",
@@ -3799,12 +4161,14 @@
    "tdsExp": 0.33,
    "team": "SEA",
    "xfp": 12.38,
+   "xfpBase": 12.16,
    "yards": 46.0,
    "yardsExp": 35.12
   },
   "00-0039794": {
    "airYards": 11.0,
    "carries": 17.0,
+   "fpBase": 19.4,
    "game": "2026_07_MIA_NYJ",
    "gsis": "00-0039794",
    "matchedBy": "crosswalk",
@@ -3820,12 +4184,14 @@
    "tdsExp": 0.61,
    "team": "NYJ",
    "xfp": 20.21,
+   "xfpBase": 19.65,
    "yards": 134.0,
    "yardsExp": 108.22999999999999
   },
   "00-0039796": {
    "airYards": 0.0,
    "carries": 4.0,
+   "fpBase": 2.1,
    "game": "2026_07_CIN_BAL",
    "gsis": "00-0039796",
    "matchedBy": "crosswalk",
@@ -3841,12 +4207,14 @@
    "tdsExp": 0.01,
    "team": "BAL",
    "xfp": 2.24,
+   "xfpBase": 2.22,
    "yards": 19.0,
    "yardsExp": 18.71
   },
   "00-0039798": {
    "airYards": -10.0,
    "carries": 1.0,
+   "fpBase": 8.0,
    "game": "2026_07_MIA_NYJ",
    "gsis": "00-0039798",
    "matchedBy": "crosswalk",
@@ -3862,12 +4230,14 @@
    "tdsExp": 0.05,
    "team": "NYJ",
    "xfp": 4.17,
+   "xfpBase": 4.16,
    "yards": 54.0,
    "yardsExp": 17.04
   },
   "00-0039811": {
    "airYards": -4.0,
    "carries": 6.0,
+   "fpBase": 4.8,
    "game": "2026_07_GB_DET",
    "gsis": "00-0039811",
    "matchedBy": "crosswalk",
@@ -3883,12 +4253,14 @@
    "tdsExp": 0.06999999999999999,
    "team": "GB",
    "xfp": 6.32,
+   "xfpBase": 6.03,
    "yards": 30.0,
    "yardsExp": 40.97
   },
   "00-0039814": {
    "airYards": 6.0,
    "carries": 0.0,
+   "fpBase": 7.1,
    "game": "2026_07_CIN_BAL",
    "gsis": "00-0039814",
    "matchedBy": "crosswalk",
@@ -3904,12 +4276,14 @@
    "tdsExp": 0.04,
    "team": "CIN",
    "xfp": 5.51,
+   "xfpBase": 5.5,
    "yards": 26.0,
    "yardsExp": 15.74
   },
   "00-0039849": {
    "airYards": 82.0,
    "carries": 0.0,
+   "fpBase": 7.8,
    "game": "2026_07_NYG_HOU",
    "gsis": "00-0039849",
    "matchedBy": "crosswalk",
@@ -3925,12 +4299,14 @@
    "tdsExp": 0.53,
    "team": "HOU",
    "xfp": 8.96,
+   "xfpBase": 9.02,
    "yards": 6.0,
    "yardsExp": 37.09
   },
   "00-0039851": {
    "airYards": 0.0,
    "carries": 4.0,
+   "fpBase": 34.84,
    "game": "2026_07_NE_CHI",
    "gsis": "00-0039851",
    "matchedBy": "crosswalk",
@@ -3946,12 +4322,14 @@
    "tdsExp": 0.97,
    "team": "NE",
    "xfp": 18.68,
+   "xfpBase": 18.46,
    "yards": 347.0,
    "yardsExp": 261.28
   },
   "00-0039868": {
    "airYards": 64.0,
    "carries": 0.0,
+   "fpBase": 0.0,
    "game": "2026_07_DEN_ARI",
    "gsis": "00-0039868",
    "matchedBy": "crosswalk",
@@ -3967,12 +4345,14 @@
    "tdsExp": 0.05,
    "team": "DEN",
    "xfp": 3.78,
+   "xfpBase": 3.77,
    "yards": 0.0,
    "yardsExp": 25.96
   },
   "00-0039874": {
    "airYards": 1.0,
    "carries": 6.0,
+   "fpBase": 0.8,
    "game": "2026_07_MIA_NYJ",
    "gsis": "00-0039874",
    "matchedBy": "crosswalk",
@@ -3988,12 +4368,14 @@
    "tdsExp": 0.11,
    "team": "MIA",
    "xfp": 4.39,
+   "xfpBase": 4.25,
    "yards": 8.0,
    "yardsExp": 29.09
   },
   "00-0039880": {
    "airYards": 14.0,
    "carries": 2.0,
+   "fpBase": 6.9,
    "game": "2026_07_MIA_NYJ",
    "gsis": "00-0039880",
    "matchedBy": "crosswalk",
@@ -4009,12 +4391,14 @@
    "tdsExp": 0.17,
    "team": "MIA",
    "xfp": 6.86,
+   "xfpBase": 6.35,
    "yards": 35.0,
    "yardsExp": 32.4
   },
   "00-0039890": {
    "airYards": 15.0,
    "carries": 0.0,
+   "fpBase": 0.0,
    "game": "2026_07_MIA_NYJ",
    "gsis": "00-0039890",
    "matchedBy": "crosswalk",
@@ -4030,12 +4414,14 @@
    "tdsExp": 0.21,
    "team": "NYJ",
    "xfp": 3.97,
+   "xfpBase": 3.98,
    "yards": 0.0,
    "yardsExp": 10.98
   },
   "00-0039894": {
    "airYards": 65.0,
    "carries": 0.0,
+   "fpBase": 4.3,
    "game": "2026_07_KC_SEA",
    "gsis": "00-0039894",
    "matchedBy": "crosswalk",
@@ -4051,12 +4437,14 @@
    "tdsExp": 0.06,
    "team": "KC",
    "xfp": 8.72,
+   "xfpBase": 8.81,
    "yards": 11.0,
    "yardsExp": 42.55
   },
   "00-0039917": {
    "airYards": 0.0,
    "carries": 5.0,
+   "fpBase": 28.06,
    "game": "2026_07_SF_ATL",
    "gsis": "00-0039917",
    "matchedBy": "crosswalk",
@@ -4072,12 +4460,14 @@
    "tdsExp": 2.66,
    "team": "ATL",
    "xfp": 27.22,
+   "xfpBase": 27.33,
    "yards": 198.0,
    "yardsExp": 240.81
   },
   "00-0039918": {
    "airYards": 0.0,
    "carries": 5.0,
+   "fpBase": 28.92,
    "game": "2026_07_NE_CHI",
    "gsis": "00-0039918",
    "matchedBy": "crosswalk",
@@ -4093,12 +4483,14 @@
    "tdsExp": 1.29,
    "team": "CHI",
    "xfp": 23.5,
+   "xfpBase": 23.51,
    "yards": 326.0,
    "yardsExp": 313.56
   },
   "00-0039919": {
    "airYards": 63.0,
    "carries": 0.0,
+   "fpBase": 11.5,
    "game": "2026_07_NE_CHI",
    "gsis": "00-0039919",
    "matchedBy": "crosswalk",
@@ -4114,12 +4506,14 @@
    "tdsExp": 0.38,
    "team": "CHI",
    "xfp": 9.75,
+   "xfpBase": 9.81,
    "yards": 69.0,
    "yardsExp": 42.58
   },
   "00-0039923": {
    "airYards": 0.0,
    "carries": 1.0,
+   "fpBase": 11.98,
    "game": "2026_07_NYG_HOU",
    "gsis": "00-0039923",
    "matchedBy": "crosswalk",
@@ -4135,12 +4529,14 @@
    "tdsExp": 0.58,
    "team": "NYG",
    "xfp": 12.58,
+   "xfpBase": 12.34,
    "yards": 253.0,
    "yardsExp": 209.23999999999998
   },
   "00-0040009": {
    "airYards": 35.0,
    "carries": 2.0,
+   "fpBase": 8.5,
    "game": "2026_07_GB_DET",
    "gsis": "00-0040009",
    "matchedBy": "crosswalk",
@@ -4156,12 +4552,14 @@
    "tdsExp": 0.09999999999999999,
    "team": "GB",
    "xfp": 6.91,
+   "xfpBase": 6.96,
    "yards": 51.0,
    "yardsExp": 41.19
   },
   "00-0040024": {
    "airYards": 15.0,
    "carries": 0.0,
+   "fpBase": 2.9,
    "game": "2026_07_DAL_PHI",
    "gsis": "00-0040024",
    "matchedBy": "crosswalk",
@@ -4177,12 +4575,14 @@
    "tdsExp": 0.02,
    "team": "PHI",
    "xfp": 4.75,
+   "xfpBase": 4.81,
    "yards": 17.0,
    "yardsExp": 21.24
   },
   "00-0040075": {
    "airYards": -5.0,
    "carries": 0.0,
+   "fpBase": 2.7,
    "game": "2026_07_CIN_BAL",
    "gsis": "00-0040075",
    "matchedBy": "crosswalk",
@@ -4198,12 +4598,14 @@
    "tdsExp": 0.0,
    "team": "BAL",
    "xfp": 1.3,
+   "xfpBase": 1.31,
    "yards": 15.0,
    "yardsExp": 3.88
   },
   "00-0040122": {
    "airYards": 28.0,
    "carries": 8.0,
+   "fpBase": 20.4,
    "game": "2026_07_LA_LV",
    "gsis": "00-0040122",
    "matchedBy": "crosswalk",
@@ -4219,12 +4621,14 @@
    "tdsExp": 0.59,
    "team": "LV",
    "xfp": 17.38,
+   "xfpBase": 17.0,
    "yards": 76.0,
    "yardsExp": 84.49000000000001
   },
   "00-0040124": {
    "airYards": 35.0,
    "carries": 0.0,
+   "fpBase": 8.6,
    "game": "2026_07_TB_CAR",
    "gsis": "00-0040124",
    "matchedBy": "crosswalk",
@@ -4240,12 +4644,14 @@
    "tdsExp": 0.01,
    "team": "CAR",
    "xfp": 9.58,
+   "xfpBase": 9.63,
    "yards": 40.0,
    "yardsExp": 45.71
   },
   "00-0040126": {
    "airYards": 112.0,
    "carries": 0.0,
+   "fpBase": 24.2,
    "game": "2026_07_NE_CHI",
    "gsis": "00-0040126",
    "matchedBy": "crosswalk",
@@ -4261,12 +4667,14 @@
    "tdsExp": 0.36,
    "team": "CHI",
    "xfp": 29.09,
+   "xfpBase": 27.05,
    "yards": 69.0,
    "yardsExp": 111.36
   },
   "00-0040131": {
    "airYards": 6.0,
    "carries": 0.0,
+   "fpBase": 0.0,
    "game": "2026_07_NE_CHI",
    "gsis": "00-0040131",
    "matchedBy": "crosswalk",
@@ -4282,12 +4690,14 @@
    "tdsExp": 0.0,
    "team": "NE",
    "xfp": 1.05,
+   "xfpBase": 1.04,
    "yards": 0.0,
    "yardsExp": 4.98
   },
   "00-0040138": {
    "airYards": -7.0,
    "carries": 0.0,
+   "fpBase": 1.7,
    "game": "2026_07_NYG_HOU",
    "gsis": "00-0040138",
    "matchedBy": "crosswalk",
@@ -4303,12 +4713,14 @@
    "tdsExp": 0.04,
    "team": "HOU",
    "xfp": 2.97,
+   "xfpBase": 3.04,
    "yards": -3.0,
    "yardsExp": 9.2
   },
   "00-0040154": {
    "airYards": 14.0,
    "carries": 0.0,
+   "fpBase": 0.0,
    "game": "2026_07_IND_MIN",
    "gsis": "00-0040154",
    "matchedBy": "crosswalk",
@@ -4324,12 +4736,14 @@
    "tdsExp": 0.01,
    "team": "MIN",
    "xfp": 1.91,
+   "xfpBase": 1.9,
    "yards": 0.0,
    "yardsExp": 11.35
   },
   "00-0040162": {
    "airYards": -10.0,
    "carries": 6.0,
+   "fpBase": 10.7,
    "game": "2026_07_CLE_TEN",
    "gsis": "00-0040162",
    "matchedBy": "crosswalk",
@@ -4345,12 +4759,14 @@
    "tdsExp": 0.03,
    "team": "CLE",
    "xfp": 6.87,
+   "xfpBase": 6.9,
    "yards": 77.0,
    "yardsExp": 43.6
   },
   "00-0040170": {
    "airYards": 70.0,
    "carries": 0.0,
+   "fpBase": 8.0,
    "game": "2026_07_CLE_TEN",
    "gsis": "00-0040170",
    "matchedBy": "crosswalk",
@@ -4366,12 +4782,14 @@
    "tdsExp": 0.26,
    "team": "TEN",
    "xfp": 9.84,
+   "xfpBase": 9.95,
    "yards": 44.0,
    "yardsExp": 42.43
   },
   "00-0040172": {
    "airYards": 95.0,
    "carries": 0.0,
+   "fpBase": 9.2,
    "game": "2026_07_SF_ATL",
    "gsis": "00-0040172",
    "matchedBy": "crosswalk",
@@ -4387,12 +4805,14 @@
    "tdsExp": 0.37,
    "team": "SF",
    "xfp": 11.98,
+   "xfpBase": 11.88,
    "yards": 56.0,
    "yardsExp": 57.66
   },
   "00-0040177": {
    "airYards": -4.0,
    "carries": 1.0,
+   "fpBase": 2.7,
    "game": "2026_07_SF_ATL",
    "gsis": "00-0040177",
    "matchedBy": "crosswalk",
@@ -4408,12 +4828,14 @@
    "tdsExp": 0.02,
    "team": "SF",
    "xfp": 1.69,
+   "xfpBase": 1.66,
    "yards": 17.0,
    "yardsExp": 9.68
   },
   "00-0040187": {
    "airYards": 18.0,
    "carries": 0.0,
+   "fpBase": 7.1,
    "game": "2026_07_TB_CAR",
    "gsis": "00-0040187",
    "matchedBy": "crosswalk",
@@ -4429,12 +4851,14 @@
    "tdsExp": 0.01,
    "team": "CAR",
    "xfp": 3.99,
+   "xfpBase": 4.04,
    "yards": 39.0,
    "yardsExp": 17.67
   },
   "00-0040198": {
    "airYards": -10.0,
    "carries": 25.0,
+   "fpBase": 18.5,
    "game": "2026_07_MIA_NYJ",
    "gsis": "00-0040198",
    "matchedBy": "crosswalk",
@@ -4450,12 +4874,14 @@
    "tdsExp": 2.23,
    "team": "MIA",
    "xfp": 27.74,
+   "xfpBase": 26.97,
    "yards": 103.0,
    "yardsExp": 108.69
   },
   "00-0040208": {
    "airYards": 0.0,
    "carries": 3.0,
+   "fpBase": 0.6,
    "game": "2026_07_CIN_BAL",
    "gsis": "00-0040208",
    "matchedBy": "crosswalk",
@@ -4471,12 +4897,14 @@
    "tdsExp": 0.01,
    "team": "CIN",
    "xfp": 1.38,
+   "xfpBase": 1.37,
    "yards": 6.0,
    "yardsExp": 12.61
   },
   "00-0040215": {
    "airYards": 2.0,
    "carries": 0.0,
+   "fpBase": 3.4,
    "game": "2026_07_IND_MIN",
    "gsis": "00-0040215",
    "matchedBy": "crosswalk",
@@ -4492,12 +4920,14 @@
    "tdsExp": 0.0,
    "team": "MIN",
    "xfp": 1.79,
+   "xfpBase": 1.79,
    "yards": 17.0,
    "yardsExp": 5.53
   },
   "00-0040225": {
    "airYards": 19.0,
    "carries": 0.0,
+   "fpBase": 4.6,
    "game": "2026_07_NYG_HOU",
    "gsis": "00-0040225",
    "matchedBy": "crosswalk",
@@ -4513,12 +4943,14 @@
    "tdsExp": 0.08,
    "team": "NYG",
    "xfp": 2.85,
+   "xfpBase": 2.71,
    "yards": 29.0,
    "yardsExp": 13.6
   },
   "00-0040237": {
    "airYards": 30.0,
    "carries": 1.0,
+   "fpBase": 13.3,
    "game": "2026_07_TB_CAR",
    "gsis": "00-0040237",
    "matchedBy": "crosswalk",
@@ -4534,12 +4966,14 @@
    "tdsExp": 0.43,
    "team": "TB",
    "xfp": 5.71,
+   "xfpBase": 5.45,
    "yards": 47.0,
    "yardsExp": 20.630000000000003
   },
   "00-0040298": {
    "airYards": 3.0,
    "carries": 0.0,
+   "fpBase": 1.3,
    "game": "2026_07_KC_SEA",
    "gsis": "00-0040298",
    "matchedBy": "crosswalk",
@@ -4555,12 +4989,14 @@
    "tdsExp": 0.01,
    "team": "KC",
    "xfp": 2.53,
+   "xfpBase": 2.54,
    "yards": 3.0,
    "yardsExp": 9.3
   },
   "00-0040394": {
    "airYards": 0.0,
    "carries": 3.0,
+   "fpBase": 8.5,
    "game": "2026_07_TB_CAR",
    "gsis": "00-0040394",
    "matchedBy": "name+position+team",
@@ -4576,12 +5012,14 @@
    "tdsExp": 0.07,
    "team": "CAR",
    "xfp": 1.96,
+   "xfpBase": 1.72,
    "yards": 23.0,
    "yardsExp": 14.81
   },
   "00-0040556": {
    "airYards": 0.0,
    "carries": 4.0,
+   "fpBase": 1.3,
    "game": "2026_07_NE_CHI",
    "gsis": "00-0040556",
    "matchedBy": "crosswalk",
@@ -4597,12 +5035,14 @@
    "tdsExp": 0.01,
    "team": "NE",
    "xfp": 1.84,
+   "xfpBase": 1.78,
    "yards": 13.0,
    "yardsExp": 16.92
   },
   "00-0040563": {
    "airYards": 3.0,
    "carries": 0.0,
+   "fpBase": 2.8,
    "game": "2026_07_NE_CHI",
    "gsis": "00-0040563",
    "matchedBy": "crosswalk",
@@ -4618,12 +5058,14 @@
    "tdsExp": 0.0,
    "team": "NE",
    "xfp": 1.38,
+   "xfpBase": 1.37,
    "yards": 16.0,
    "yardsExp": 5.45
   },
   "00-0040583": {
    "airYards": 4.0,
    "carries": 19.0,
+   "fpBase": 9.5,
    "game": "2026_07_NYG_HOU",
    "gsis": "00-0040583",
    "matchedBy": "crosswalk",
@@ -4639,12 +5081,14 @@
    "tdsExp": 0.58,
    "team": "HOU",
    "xfp": 14.13,
+   "xfpBase": 13.8,
    "yards": 81.0,
    "yardsExp": 90.9
   },
   "00-0040584": {
    "airYards": 31.0,
    "carries": 0.0,
+   "fpBase": 7.3,
    "game": "2026_07_CLE_TEN",
    "gsis": "00-0040584",
    "matchedBy": "crosswalk",
@@ -4660,12 +5104,14 @@
    "tdsExp": 0.05,
    "team": "TEN",
    "xfp": 7.52,
+   "xfpBase": 7.64,
    "yards": 24.0,
    "yardsExp": 29.12
   },
   "00-0040590": {
    "airYards": 40.0,
    "carries": 0.0,
+   "fpBase": 2.7,
    "game": "2026_07_LA_LV",
    "gsis": "00-0040590",
    "matchedBy": "crosswalk",
@@ -4681,12 +5127,14 @@
    "tdsExp": 0.07,
    "team": "LA",
    "xfp": 4.1,
+   "xfpBase": 4.21,
    "yards": 15.0,
    "yardsExp": 24.32
   },
   "00-0040598": {
    "airYards": 23.0,
    "carries": 0.0,
+   "fpBase": 0.0,
    "game": "2026_07_GB_DET",
    "gsis": "00-0040598",
    "matchedBy": "name+position+team",
@@ -4702,12 +5150,14 @@
    "tdsExp": 0.01,
    "team": "GB",
    "xfp": 2.26,
+   "xfpBase": 2.22,
    "yards": 0.0,
    "yardsExp": 13.55
   },
   "00-0040644": {
    "airYards": 1.0,
    "carries": 6.0,
+   "fpBase": 4.5,
    "game": "2026_07_TB_CAR",
    "gsis": "00-0040644",
    "matchedBy": "crosswalk",
@@ -4723,12 +5173,14 @@
    "tdsExp": 0.08,
    "team": "CAR",
    "xfp": 6.08,
+   "xfpBase": 5.94,
    "yards": 25.0,
    "yardsExp": 39.12
   },
   "00-0040646": {
    "airYards": 16.0,
    "carries": 0.0,
+   "fpBase": 0.0,
    "game": "2026_07_KC_SEA",
    "gsis": "00-0040646",
    "matchedBy": "crosswalk",
@@ -4744,12 +5196,14 @@
    "tdsExp": 0.01,
    "team": "KC",
    "xfp": 2.63,
+   "xfpBase": 2.65,
    "yards": 0.0,
    "yardsExp": 12.33
   },
   "00-0040648": {
    "airYards": 14.0,
    "carries": 0.0,
+   "fpBase": 0.0,
    "game": "2026_07_KC_SEA",
    "gsis": "00-0040648",
    "matchedBy": "crosswalk",
@@ -4765,12 +5219,14 @@
    "tdsExp": 0.01,
    "team": "SEA",
    "xfp": 2.03,
+   "xfpBase": 2.03,
    "yards": 0.0,
    "yardsExp": 11.97
   },
   "00-0040663": {
    "airYards": 38.0,
    "carries": 0.0,
+   "fpBase": 18.9,
    "game": "2026_07_CLE_TEN",
    "gsis": "00-0040663",
    "matchedBy": "crosswalk",
@@ -4786,12 +5242,14 @@
    "tdsExp": 0.04,
    "team": "CLE",
    "xfp": 14.0,
+   "xfpBase": 14.0,
    "yards": 91.0,
    "yardsExp": 45.94
   },
   "00-0040667": {
    "airYards": 165.0,
    "carries": 0.0,
+   "fpBase": 10.1,
    "game": "2026_07_GB_DET",
    "gsis": "00-0040667",
    "matchedBy": "crosswalk",
@@ -4807,12 +5265,14 @@
    "tdsExp": 0.94,
    "team": "GB",
    "xfp": 26.58,
+   "xfpBase": 24.82,
    "yards": 39.0,
    "yardsExp": 106.82
   },
   "00-0040669": {
    "airYards": 17.0,
    "carries": 0.0,
+   "fpBase": 2.2,
    "game": "2026_07_GB_DET",
    "gsis": "00-0040669",
    "matchedBy": "crosswalk",
@@ -4828,12 +5288,14 @@
    "tdsExp": 0.4,
    "team": "DET",
    "xfp": 4.96,
+   "xfpBase": 4.98,
    "yards": 10.0,
    "yardsExp": 12.22
   },
   "00-0040676": {
    "airYards": 0.0,
    "carries": 2.0,
+   "fpBase": 7.74,
    "game": "2026_07_CLE_TEN",
    "gsis": "00-0040676",
    "matchedBy": "crosswalk",
@@ -4849,12 +5311,14 @@
    "tdsExp": 1.95,
    "team": "TEN",
    "xfp": 20.47,
+   "xfpBase": 20.31,
    "yards": 186.0,
    "yardsExp": 198.97
   },
   "00-0040715": {
    "airYards": -5.0,
    "carries": 17.0,
+   "fpBase": 19.9,
    "game": "2026_07_NYG_HOU",
    "gsis": "00-0040715",
    "matchedBy": "crosswalk",
@@ -4870,12 +5334,14 @@
    "tdsExp": 0.08,
    "team": "NYG",
    "xfp": 9.69,
+   "xfpBase": 9.58,
    "yards": 121.0,
    "yardsExp": 78.28
   },
   "00-0040730": {
    "airYards": -14.0,
    "carries": 3.0,
+   "fpBase": 13.8,
    "game": "2026_07_DEN_ARI",
    "gsis": "00-0040730",
    "matchedBy": "crosswalk",
@@ -4891,12 +5357,14 @@
    "tdsExp": 0.03,
    "team": "DEN",
    "xfp": 4.32,
+   "xfpBase": 4.24,
    "yards": 60.0,
    "yardsExp": 25.3
   },
   "00-0040734": {
    "airYards": -3.0,
    "carries": 3.0,
+   "fpBase": 3.9,
    "game": "2026_07_NE_CHI",
    "gsis": "00-0040734",
    "matchedBy": "crosswalk",
@@ -4912,12 +5380,14 @@
    "tdsExp": 0.0,
    "team": "NE",
    "xfp": 3.78,
+   "xfpBase": 3.84,
    "yards": 23.0,
    "yardsExp": 23.79
   },
   "00-0040735": {
    "airYards": 38.0,
    "carries": 1.0,
+   "fpBase": 24.5,
    "game": "2026_07_NE_CHI",
    "gsis": "00-0040735",
    "matchedBy": "crosswalk",
@@ -4933,12 +5403,14 @@
    "tdsExp": 0.14,
    "team": "CHI",
    "xfp": 8.87,
+   "xfpBase": 8.7,
    "yards": 137.0,
    "yardsExp": 46.97
   },
   "00-0040736": {
    "airYards": 61.0,
    "carries": 0.0,
+   "fpBase": 28.5,
    "game": "2026_07_MIA_NYJ",
    "gsis": "00-0040736",
    "matchedBy": "crosswalk",
@@ -4954,12 +5426,14 @@
    "tdsExp": 0.81,
    "team": "NYJ",
    "xfp": 15.26,
+   "xfpBase": 15.43,
    "yards": 62.0,
    "yardsExp": 39.98
   },
   "00-0040743": {
    "airYards": 0.0,
    "carries": 3.0,
+   "fpBase": 19.02,
    "game": "2026_07_PIT_NO",
    "gsis": "00-0040743",
    "matchedBy": "crosswalk",
@@ -4975,12 +5449,14 @@
    "tdsExp": 2.24,
    "team": "NO",
    "xfp": 24.92,
+   "xfpBase": 24.08,
    "yards": 285.0,
    "yardsExp": 242.77
   },
   "00-0040784": {
    "airYards": 0.0,
    "carries": 17.0,
+   "fpBase": 24.6,
    "game": "2026_07_CLE_TEN",
    "gsis": "00-0040784",
    "matchedBy": "crosswalk",
@@ -4996,12 +5472,14 @@
    "tdsExp": 0.39,
    "team": "CLE",
    "xfp": 11.74,
+   "xfpBase": 11.35,
    "yards": 104.0,
    "yardsExp": 77.28999999999999
   },
   "00-0040785": {
    "airYards": 5.0,
    "carries": 0.0,
+   "fpBase": 0.0,
    "game": "2026_07_CIN_BAL",
    "gsis": "00-0040785",
    "matchedBy": "name+position+team",
@@ -5017,12 +5495,14 @@
    "tdsExp": 0.54,
    "team": "CIN",
    "xfp": 5.49,
+   "xfpBase": 5.66,
    "yards": 0.0,
    "yardsExp": 7.0
   },
   "00-0040867": {
    "airYards": 39.0,
    "carries": 0.0,
+   "fpBase": 20.5,
    "game": "2026_07_DAL_PHI",
    "gsis": "00-0040867",
    "matchedBy": "name+position+team",
@@ -5038,12 +5518,14 @@
    "tdsExp": 0.3,
    "team": "PHI",
    "xfp": 13.08,
+   "xfpBase": 13.14,
    "yards": 67.0,
    "yardsExp": 48.58
   },
   "00-0040870": {
    "airYards": 49.0,
    "carries": 0.0,
+   "fpBase": 5.9,
    "game": "2026_07_CIN_BAL",
    "gsis": "00-0040870",
    "matchedBy": "name+position+team",
@@ -5059,12 +5541,14 @@
    "tdsExp": 0.55,
    "team": "BAL",
    "xfp": 10.86,
+   "xfpBase": 10.95,
    "yards": 25.0,
    "yardsExp": 39.64
   },
   "00-0040878": {
    "airYards": -2.0,
    "carries": 6.0,
+   "fpBase": 2.9,
    "game": "2026_07_LA_LV",
    "gsis": "00-0040878",
    "matchedBy": "name+position+team",
@@ -5080,12 +5564,14 @@
    "tdsExp": 0.07,
    "team": "LV",
    "xfp": 4.73,
+   "xfpBase": 4.58,
    "yards": 27.0,
    "yardsExp": 32.230000000000004
   },
   "00-0040887": {
    "airYards": 2.0,
    "carries": 0.0,
+   "fpBase": 6.9,
    "game": "2026_07_CIN_BAL",
    "gsis": "00-0040887",
    "matchedBy": "name+position+team",
@@ -5101,12 +5587,14 @@
    "tdsExp": 0.17,
    "team": "BAL",
    "xfp": 6.86,
+   "xfpBase": 6.8,
    "yards": 35.0,
    "yardsExp": 18.1
   },
   "00-0040890": {
    "airYards": 8.0,
    "carries": 0.0,
+   "fpBase": 3.0,
    "game": "2026_07_KC_SEA",
    "gsis": "00-0040890",
    "matchedBy": "name+position+team",
@@ -5122,12 +5610,14 @@
    "tdsExp": 0.01,
    "team": "KC",
    "xfp": 2.98,
+   "xfpBase": 3.03,
    "yards": 18.0,
    "yardsExp": 12.47
   },
   "00-0040894": {
    "airYards": 18.0,
    "carries": 0.0,
+   "fpBase": 0.0,
    "game": "2026_07_LA_LV",
    "gsis": "00-0040894",
    "matchedBy": "name+position+team",
@@ -5143,12 +5633,14 @@
    "tdsExp": 0.33,
    "team": "LV",
    "xfp": 2.98,
+   "xfpBase": 2.99,
    "yards": 0.0,
    "yardsExp": 6.02
   },
   "00-0041013": {
    "airYards": -12.0,
    "carries": 0.0,
+   "fpBase": 3.3,
    "game": "2026_07_KC_SEA",
    "gsis": "00-0041013",
    "matchedBy": "name+position+team",
@@ -5164,12 +5656,14 @@
    "tdsExp": 0.0,
    "team": "KC",
    "xfp": 3.65,
+   "xfpBase": 3.76,
    "yards": 17.0,
    "yardsExp": 15.16
   },
   "00-0041032": {
    "airYards": -3.0,
    "carries": 0.0,
+   "fpBase": 2.1,
    "game": "2026_07_MIA_NYJ",
    "gsis": "00-0041032",
    "matchedBy": "name+position+team",
@@ -5185,12 +5679,14 @@
    "tdsExp": 0.0,
    "team": "NYJ",
    "xfp": 1.78,
+   "xfpBase": 1.79,
    "yards": 6.0,
    "yardsExp": 4.54
   },
   "00-0041037": {
    "airYards": 134.0,
    "carries": 0.0,
+   "fpBase": 6.1,
    "game": "2026_07_CLE_TEN",
    "gsis": "00-0041037",
    "matchedBy": "name+position+team",
@@ -5206,12 +5702,14 @@
    "tdsExp": 0.52,
    "team": "CLE",
    "xfp": 13.26,
+   "xfpBase": 13.3,
    "yards": 27.0,
    "yardsExp": 56.8
   },
   "00-0041041": {
    "airYards": 0.0,
    "carries": 0.0,
+   "fpBase": 1.7,
    "game": "2026_07_PIT_NO",
    "gsis": "00-0041041",
    "matchedBy": "name+position+team",
@@ -5227,12 +5725,14 @@
    "tdsExp": 0.0,
    "team": "NO",
    "xfp": 1.73,
+   "xfpBase": 1.74,
    "yards": 2.0,
    "yardsExp": 4.98
   },
   "00-0041042": {
    "airYards": 74.0,
    "carries": 0.0,
+   "fpBase": 12.9,
    "game": "2026_07_NYG_HOU",
    "gsis": "00-0041042",
    "matchedBy": "name+position+team",
@@ -5248,12 +5748,14 @@
    "tdsExp": 0.26,
    "team": "NYG",
    "xfp": 8.66,
+   "xfpBase": 8.52,
    "yards": 83.0,
    "yardsExp": 40.27
   },
   "00-0041044": {
    "airYards": 19.0,
    "carries": 1.0,
+   "fpBase": 2.7,
    "game": "2026_07_SF_ATL",
    "gsis": "00-0041044",
    "matchedBy": "name+position+team",
@@ -5269,12 +5771,14 @@
    "tdsExp": 0.16999999999999998,
    "team": "ATL",
    "xfp": 4.55,
+   "xfpBase": 4.38,
    "yards": 17.0,
    "yardsExp": 20.490000000000002
   },
   "00-0041048": {
    "airYards": 4.0,
    "carries": 0.0,
+   "fpBase": 0.0,
    "game": "2026_07_TB_CAR",
    "gsis": "00-0041048",
    "matchedBy": "name+position+team",
@@ -5290,12 +5794,14 @@
    "tdsExp": 0.46,
    "team": "TB",
    "xfp": 3.49,
+   "xfpBase": 3.5,
    "yards": 0.0,
    "yardsExp": 1.74
   },
   "00-0041052": {
    "airYards": -1.0,
    "carries": 12.0,
+   "fpBase": 13.1,
    "game": "2026_07_SF_ATL",
    "gsis": "00-0041052",
    "matchedBy": "name+position+team",
@@ -5311,12 +5817,14 @@
    "tdsExp": 1.76,
    "team": "SF",
    "xfp": 19.52,
+   "xfpBase": 18.15,
    "yards": 59.0,
    "yardsExp": 61.22
   },
   "00-0041067": {
    "airYards": 10.0,
    "carries": 0.0,
+   "fpBase": 3.4,
    "game": "2026_07_PIT_NO",
    "gsis": "00-0041067",
    "matchedBy": "name+position+team",
@@ -5332,12 +5840,14 @@
    "tdsExp": 0.02,
    "team": "NO",
    "xfp": 3.03,
+   "xfpBase": 3.09,
    "yards": 12.0,
    "yardsExp": 12.53
   },
   "00-0041081": {
    "airYards": 4.0,
    "carries": 0.0,
+   "fpBase": 0.0,
    "game": "2026_07_IND_MIN",
    "gsis": "00-0041081",
    "matchedBy": null,
@@ -5353,12 +5863,14 @@
    "tdsExp": 0.03,
    "team": "MIN",
    "xfp": 1.49,
+   "xfpBase": 1.49,
    "yards": 0.0,
    "yardsExp": 6.53
   },
   "00-0041099": {
    "airYards": 41.0,
    "carries": 0.0,
+   "fpBase": 8.9,
    "game": "2026_07_PIT_NO",
    "gsis": "00-0041099",
    "matchedBy": "name+position+team",
@@ -5374,12 +5886,14 @@
    "tdsExp": 0.05,
    "team": "NO",
    "xfp": 5.47,
+   "xfpBase": 5.52,
    "yards": 57.0,
    "yardsExp": 28.35
   },
   "00-0041125": {
    "airYards": 0.0,
    "carries": 11.0,
+   "fpBase": 6.0,
    "game": "2026_07_IND_MIN",
    "gsis": "00-0041125",
    "matchedBy": "name+position+team",
@@ -5395,12 +5909,14 @@
    "tdsExp": 0.08,
    "team": "IND",
    "xfp": 6.96,
+   "xfpBase": 6.85,
    "yards": 48.0,
    "yardsExp": 52.4
   },
   "00-0041132": {
    "airYards": 10.0,
    "carries": 0.0,
+   "fpBase": 2.3,
    "game": "2026_07_IND_MIN",
    "gsis": "00-0041132",
    "matchedBy": "name+position+team",
@@ -5416,12 +5932,14 @@
    "tdsExp": 0.0,
    "team": "IND",
    "xfp": 1.42,
+   "xfpBase": 1.44,
    "yards": 11.0,
    "yardsExp": 7.92
   },
   "00-0041251": {
    "airYards": 0.0,
    "carries": 2.0,
+   "fpBase": -0.3,
    "game": "2026_07_TB_CAR",
    "gsis": "00-0041251",
    "matchedBy": "name+position+team",
@@ -5437,12 +5955,14 @@
    "tdsExp": 0.0,
    "team": "TB",
    "xfp": -0.2,
+   "xfpBase": -0.2,
    "yards": -3.0,
    "yardsExp": -2.0
   },
   "00-0041395": {
    "airYards": 40.0,
    "carries": 0.0,
+   "fpBase": 16.7,
    "game": "2026_07_NE_CHI",
    "gsis": "00-0041395",
    "matchedBy": "name+position+team",
@@ -5458,12 +5978,14 @@
    "tdsExp": 0.44,
    "team": "NE",
    "xfp": 9.41,
+   "xfpBase": 9.33,
    "yards": 56.0,
    "yardsExp": 27.85
   },
   "00-0041438": {
    "airYards": 67.0,
    "carries": 0.0,
+   "fpBase": 12.5,
    "game": "2026_07_CLE_TEN",
    "gsis": "00-0041438",
    "matchedBy": "name+position+team",
@@ -5479,12 +6001,14 @@
    "tdsExp": 0.12,
    "team": "TEN",
    "xfp": 10.31,
+   "xfpBase": 10.31,
    "yards": 69.0,
    "yardsExp": 48.31
   },
   "00-0041483": {
    "airYards": 6.0,
    "carries": 0.0,
+   "fpBase": 0.0,
    "game": "2026_07_DAL_PHI",
    "gsis": "00-0041483",
    "matchedBy": "name+position+team",
@@ -5500,12 +6024,14 @@
    "tdsExp": 0.0,
    "team": "PHI",
    "xfp": 1.97,
+   "xfpBase": 1.95,
    "yards": 0.0,
    "yardsExp": 7.22
   },
   "00-0041489": {
    "airYards": 42.0,
    "carries": 0.0,
+   "fpBase": 5.9,
    "game": "2026_07_PIT_NO",
    "gsis": "00-0041489",
    "matchedBy": "name+position+team",
@@ -5521,12 +6047,14 @@
    "tdsExp": 0.05,
    "team": "PIT",
    "xfp": 8.39,
+   "xfpBase": 8.47,
    "yards": 27.0,
    "yardsExp": 41.63
   },
   "00-0041496": {
    "airYards": 3.0,
    "carries": 9.0,
+   "fpBase": 9.7,
    "game": "2026_07_DEN_ARI",
    "gsis": "00-0041496",
    "matchedBy": "name+position+team",
@@ -5542,12 +6070,14 @@
    "tdsExp": 0.05,
    "team": "DEN",
    "xfp": 7.14,
+   "xfpBase": 7.17,
    "yards": 69.0,
    "yardsExp": 51.39
   },
   "00-0041511": {
    "airYards": 51.0,
    "carries": 0.0,
+   "fpBase": 23.1,
    "game": "2026_07_MIA_NYJ",
    "gsis": "00-0041511",
    "matchedBy": "name+position+team",
@@ -5563,12 +6093,14 @@
    "tdsExp": 0.44,
    "team": "NYJ",
    "xfp": 9.46,
+   "xfpBase": 9.67,
    "yards": 115.0,
    "yardsExp": 33.67
   },
   "00-0041523": {
    "airYards": 23.0,
    "carries": 0.0,
+   "fpBase": 21.4,
    "game": "2026_07_MIA_NYJ",
    "gsis": "00-0041523",
    "matchedBy": "name+position+team",
@@ -5584,12 +6116,14 @@
    "tdsExp": 0.37,
    "team": "MIA",
    "xfp": 5.96,
+   "xfpBase": 5.94,
    "yards": 70.0,
    "yardsExp": 17.76
   },
   "00-0041525": {
    "airYards": 18.0,
    "carries": 0.0,
+   "fpBase": 5.7,
    "game": "2026_07_MIA_NYJ",
    "gsis": "00-0041525",
    "matchedBy": "name+position+team",
@@ -5605,12 +6139,14 @@
    "tdsExp": 0.01,
    "team": "MIA",
    "xfp": 5.66,
+   "xfpBase": 5.68,
    "yards": 25.0,
    "yardsExp": 25.19
   },
   "00-0041529": {
    "airYards": 10.0,
    "carries": 0.0,
+   "fpBase": 0.0,
    "game": "2026_07_MIA_NYJ",
    "gsis": "00-0041529",
    "matchedBy": "name+position+team",
@@ -5626,12 +6162,14 @@
    "tdsExp": 0.01,
    "team": "MIA",
    "xfp": 1.7,
+   "xfpBase": 1.69,
    "yards": 0.0,
    "yardsExp": 8.76
   },
   "00-0041547": {
    "airYards": 110.0,
    "carries": 3.0,
+   "fpBase": 24.6,
    "game": "2026_07_CLE_TEN",
    "gsis": "00-0041547",
    "matchedBy": "name+position+team",
@@ -5647,12 +6185,14 @@
    "tdsExp": 0.3,
    "team": "CLE",
    "xfp": 18.38,
+   "xfpBase": 18.19,
    "yards": 152.0,
    "yardsExp": 92.03
   },
   "00-0041579": {
    "airYards": 15.0,
    "carries": 0.0,
+   "fpBase": 0.0,
    "game": "2026_07_MIA_NYJ",
    "gsis": "00-0041579",
    "matchedBy": "name+position+team",
@@ -5668,6 +6208,7 @@
    "tdsExp": 0.0,
    "team": "MIA",
    "xfp": 2.2,
+   "xfpBase": 2.2,
    "yards": 0.0,
    "yardsExp": 11.67
   }

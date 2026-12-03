@@ -1,0 +1,68 @@
+{
+  "note": "SHA-256 of each shared module as reviewed, and, for each derived copy, of the classic source and of the derived result. If a classic-app change touches one, review whether the beta may take it, then run: node apps/mobile2027/scripts/build.mjs --write-lock",
+  "from": "site/shared",
+  "files": {
+    "contract_windows.js": "745a2e3da1af329817e673e6516d8a07bce226ba5955d426d54266d7fa31e4ee",
+    "taxi_rule.js": "17a5364feffd0280b154da9acadbc1b32cacdada456dbafa2022625a44a504a0",
+    "standings_race.js": "3e54992c97e394c981ffdb172fac1e9a5d6b066e49453e555b8d5b474334963a",
+    "standings_clinch.js": "df9789bb900f4c900f79a5746308e00c2680b6ae4af4dcf6c54a3e54bfe4de4b",
+    "odds_display.js": "67c75d683dda8efc6b603a4e205b9cb61d1e28a44ed06d86a3b95ab85b76bd93",
+    "loaded_contract_classification.js": "d95e96ec462f0a4b074a34163a7428be395059d8ddc21ab2e66a54b347449123"
+  },
+  "derived": {
+    "injury_status.js": {
+      "source": "b603856a7f347f5b7871667d88449fed32e4a9d6041ed11e964cb0c00dbe93ad",
+      "output": "f587ea6be815348bc8208d65ab5756d8cd3012f3abb70d8cb3de18b5390bfe61"
+    },
+    "live_scoring.js": {
+      "source": "502401d658f97498b0660d7a19a79d9d14f04a7869cef7e417e31fd351dcc7e2",
+      "output": "fa34c6eeac5078e5c87f67295b5d4e8d61e2a35dce527313d91c697fd1566df8"
+    },
+    "seeding.js": {
+      "source": "ff4ae4ed660c3a76c1b5aae51b616f4e8402a3ba2797d28e598342b1341da8c9",
+      "output": "c3c157fa77a908eb83191063453362cf1a6f517a847e6066fe45aac7a3b4bac0"
+    },
+    "standings_truth.js": {
+      "source": "f44333b5a9523c7c555a88be46e9345e3d1ae10a09dcb0e6f2b194f65c233e84",
+      "output": "766ba59bf81edcecb11ebba544dd03dc1c791bb896c5da50e839015cf3e3b911"
+    },
+    "front_office_actions.js": {
+      "source": "369d828ab95ab8f3434daa1c7403b614ed01e712a15a9bc33c6136a8a460240a",
+      "output": "64af0efcbf7113755346fab4c206e16454f05bb466d0b8b289c398a832c70655"
+    },
+    "front_office_extend_submit.js": {
+      "source": "7385c867d9353e47570afb37e11940df991f324ccdcbb777ee79f1c09df4a51c",
+      "output": "7bf33cfc9e5ea7b24d02c6d307b477ef17ecd3c0cd7a6985f0a61f1a6af82aad"
+    },
+    "front_office_myac_submit.js": {
+      "source": "a45ed65b0187fc135dc2a6dc978693d54890dbe57ddda7b9acdc1f4e48d942a8",
+      "output": "3204440de1b3b23e2d8990e4a6e93d0b0c9f238795228eccdf39660679450e35"
+    },
+    "front_office_mym_submit.js": {
+      "source": "717623b48eea908186651332a2b4b3de194a56ca590322a9b37b1181c04d81e6",
+      "output": "98a2d98c0805a9dbe07c7d30e8581420d2f3e9524311e7934d2538fdd8364954"
+    },
+    "rules_data.js": {
+      "source": "5dbf9360f4ffa26a69ae2d754acd462136d35b688a60a5c82c740ca55867bb37",
+      "output": "cf4746950ddd89b3bdc991e1975e55df613adb9259e341666c90b795f61466df"
+    }
+  },
+  "xfp": {
+    "from": "site/wire/data",
+    "season": 2026,
+    "sources": {
+      "xfp_2026_wk01.json": "7d9b3be4551abaf9be6bbdab6b022d454ac76c3539e61686c6b8b3dc0d284d16",
+      "xfp_2026_wk02.json": "9d206f2e5b4c7e9c6f30e9047a7a9c31138d34b6270db436da3c465b027e1f1c",
+      "xfp_2026_wk03.json": "c190470bd413586fe9ea78c6eddc4f5a4775f9b6761d79e1819a6bd1187ace8d",
+      "xfp_2026_wk04.json": "e1ec4412dd91b3e09fd92eccb388a18afeec9db8840df9c9eafc71d20357f46c",
+      "xfp_2026_wk05.json": "dd0818509ba64edeed6593f4f14e8a25c53804ce5b1aee1f2f909f1714792895",
+      "xfp_2026_wk06.json": "c4d94a55348a920fbf385e56650c1891536549d152dc9391a85ce238bb34814b",
+      "xfp_2026_wk07.json": "b49efe2057e7ad3c01ed36a714aaf95358dc13fb8c659e04ed077391f2f93cd4",
+      "xfp_2026_wk08.json": "22755bb6565e23943065b68154279c8f02dd8541d265ce1f79b2c77745f4e3d5",
+      "xfp_2026_wk09.json": "c2cb9905cfe9d2edb4891a6b5cffe9d66e42a08dff82d84aade97beb087b9d70",
+      "xfp_2026_wk10.json": "749fc6506dd788f656d0e31c42ef0fb75164067be835ee3b9f33b5f79c12aac4",
+      "xfp_2026_wk11.json": "eb84dd7f18bdceb388755fe2dc94d174d50231b304b66513f837c96f2520b3a0"
+    },
+    "output": "f324b3053c8e6d07e615967146a8b74c5123424afa225c01fac71994a7c8e70b"
+  }
+}

@@ -1,0 +1,1177 @@
+/* UPS 2027 Preview 0 styles. Contrast pass (Keith 2026-11-28, "the whole site needs better contrast"): in every skin, borders and dividers are at least
+   3:1 against a card, cards stand off the page (about 1.2-1.3:1 instead of 1.1), and all text stays at least 4.5:1. Colors come from the palette already reviewed in the Team roster and Player profile
+   prototypes (Light, Dark, High contrast, each with the Vibrant position colors). The system font stack is used so the page
+   makes no font requests. No inline styles are used anywhere, so the page's content policy can forbid them. */
+:root{
+  --bg:#dbe3f1;--sf:#ffffff;--s2:#eef3fb;--tx:#0f213f;--mu:#445f86;--ac:#1d4ed8;--on:#ffffff;
+  --ok:#0b6b49;--wn:#8a5600;--cr:#b4232d;--fc:#183c74;--bd:#7489b0;--bs:#6f86a8;--g2:#1d4ed8;
+  --pq:var(--s2);--pqt:var(--tx);--pr:var(--s2);--prt:var(--tx);--pw:var(--s2);--pwt:var(--tx);--pt:var(--s2);--ptt:var(--tx);--pd:var(--s2);--pdt:var(--tx);
+  --fb:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  color-scheme:light;
+}
+/* Only used if the script never ran: follow the phone's setting. Once the script runs, data-skin decides. */
+@media (prefers-color-scheme: dark){:root:not([data-skin]){--bg:#05080f;--sf:#182133;--s2:#243049;--tx:#e8edf5;--mu:#a9b5c9;--ac:#6b98ff;--on:#0a1222;--ok:#8be58b;--wn:#ffb86b;--cr:#ff6b6b;--fc:#ffffff;--bd:#66738f;--bs:#6b7a96;--g2:#6b98ff;color-scheme:dark}}
+:root[data-skin="dark"]{--bg:#05080f;--sf:#182133;--s2:#243049;--tx:#e8edf5;--mu:#a9b5c9;--ac:#6b98ff;--on:#0a1222;--ok:#8be58b;--wn:#ffb86b;--cr:#ff6b6b;--fc:#ffffff;--bd:#66738f;--bs:#6b7a96;--g2:#6b98ff;color-scheme:dark}
+:root[data-skin="light"]{--bg:#dbe3f1;--sf:#ffffff;--s2:#eef3fb;--tx:#0f213f;--mu:#445f86;--ac:#1d4ed8;--on:#ffffff;--ok:#0b6b49;--wn:#8a5600;--cr:#b4232d;--fc:#183c74;--bd:#7489b0;--bs:#6f86a8;--g2:#1d4ed8;color-scheme:light}
+:root[data-skin="hc"]{--bg:#000000;--sf:#161b26;--s2:#252c3a;--tx:#ffffff;--mu:#c9d3e3;--ac:#9dbcff;--on:#000000;--ok:#8be58b;--wn:#ffb86b;--cr:#ff9c9c;--fc:#ffe066;--bd:#8a97ad;--bs:#e8edf5;--g2:#9dbcff;color-scheme:dark}
+:root[data-skin="dark"][data-vib="1"]{--bg:#04061a;--sf:#152045;--s2:#22305f;--tx:#f4f7ff;--mu:#b4c1e0;--ac:#6d97ff;--on:#04112e;--ok:#3ee08a;--wn:#ffc247;--cr:#ff6f8a;--bd:#6070b8;--bs:#7d8fc9;--g2:#9a78ff;--pq:#ff7aa2;--pqt:#2a0614;--pr:#37e8a8;--prt:#03231a;--pw:#58c4ff;--pwt:#021b2e;--pt:#ffb347;--ptt:#2b1700;--pd:#b99aff;--pdt:#150a33}
+:root[data-skin="light"][data-vib="1"]{--bg:#dbe4fb;--sf:#ffffff;--s2:#e9effe;--tx:#0a1530;--mu:#3a5483;--ac:#1f4fe0;--on:#ffffff;--ok:#08683f;--wn:#8a4b00;--cr:#b3122f;--bd:#6f86c2;--bs:#5f7bb8;--g2:#6d28d9;--pq:#c2185b;--pqt:#ffffff;--pr:#00695c;--prt:#ffffff;--pw:#0b57d0;--pwt:#ffffff;--pt:#b34700;--ptt:#ffffff;--pd:#6a2fc9;--pdt:#ffffff}
+:root[data-skin="hc"][data-vib="1"]{--bg:#000000;--sf:#171717;--s2:#2a2a2a;--tx:#ffffff;--mu:#d6dff0;--ac:#7fb0ff;--on:#000000;--ok:#5cff9a;--wn:#ffd24d;--cr:#ff8fa3;--bd:#9aa7c4;--bs:#ffffff;--g2:#c9b3ff;--pq:#ff8fb3;--pqt:#000000;--pr:#5cffb8;--prt:#000000;--pw:#7fd4ff;--pwt:#000000;--pt:#ffc266;--ptt:#000000;--pd:#c9b3ff;--pdt:#000000}
+
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.35 var(--fb);-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;overflow:hidden}
+button{font:inherit;color:inherit;touch-action:manipulation;cursor:pointer}
+button:focus-visible,.sheet:focus-visible{outline:3px solid var(--fc);outline-offset:2px}
+.sheet:focus{outline:none}
+#app{position:relative;height:100%;height:100dvh;max-width:440px;margin:0 auto;display:flex;flex-direction:column;background:var(--bg);overflow:hidden}
+@media (min-width:600px){#app{border-left:1px solid var(--bd);border-right:1px solid var(--bd)}}
+.noscript{padding:16px}
+
+.envbar{flex:0 0 auto;display:flex;align-items:center;min-height:calc(26px + env(safe-area-inset-top,0px));padding:env(safe-area-inset-top,0px) max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));background:var(--s2);color:var(--mu);border-bottom:1px solid var(--bd);font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.envbar.sample{background:var(--wn);color:var(--on);border-bottom-color:var(--wn)}
+.envbar span{padding:4px 0;line-height:1.25}
+.envbar.rec{font-size:12px;letter-spacing:.02em;text-transform:none;white-space:nowrap}
+.envbar .link{margin-left:auto;padding:0 0 0 10px;min-height:44px;font-size:12px;font-weight:600;white-space:nowrap}
+/* R8: the heading and the freshness line are inside the scrolling area (#scroll) and scroll away; only the marker, the Team tabs (sticky) and the
+   bottom bar stay on screen */
+.hdw{padding:2px 0 0}
+.hd{display:flex;align-items:center;gap:8px;padding:0 max(8px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
+.hd h1{margin:0;flex:1;font-size:19px;letter-spacing:-.01em}
+.asof{margin-top:-6px;padding:0 max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));font-size:12px;color:var(--mu);min-height:16px}
+.ib{min-width:44px;min-height:44px;border:0;background:transparent;color:var(--ac);font-size:20px;line-height:1;padding:0}
+.tabs{flex:0 0 auto;display:flex;gap:2px;border-bottom:1px solid var(--bd);padding-inline:max(12px,env(safe-area-inset-left,0px));margin-top:4px}
+.tabs button{border:0;background:transparent;min-height:44px;padding:0 10px;font-size:13px;color:var(--mu)}
+.tabs button[aria-selected="true"]{color:var(--tx);font-weight:700;box-shadow:inset 0 -3px 0 var(--ac)}
+[data-vib="1"] .tabs button[aria-selected="true"]{box-shadow:inset 0 -3px 0 var(--g2)}
+/* R8: #scroll is the one scrolling area (heading, tabs, #screen). The Team tabs stick to its top, full width and opaque, above the rows; a focused
+   control scrolls into view below them (scroll-padding-top). */
+.scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;scroll-padding-top:52px}
+.tabs.stk{position:sticky;top:0;z-index:4;background:var(--bg)}
+#screen{min-height:0;padding:8px max(16px,env(safe-area-inset-right,0px)) 24px max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:8px}
+
+.card{background:var(--sf);border:1px solid var(--bd);border-radius:12px;padding:10px 12px;min-width:0}
+[data-vib="1"] .card{border-width:1.5px}
+.card h2,.sheet h2{margin:0 0 6px;font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:var(--mu);font-weight:600}
+.hl{border-color:var(--ac);box-shadow:0 0 0 1px var(--ac) inset}
+.warnc{border-color:var(--wn)}
+.mu{color:var(--mu)}.ok{color:var(--ok)}.wn{color:var(--wn)}.cr{color:var(--cr)}
+.sm{font-size:12px}.ctr{text-align:center}.m0{margin:0}.pad{padding:0 2px}
+.mt3{margin-top:3px}.mt4{margin-top:4px}.mt6{margin-top:6px}
+.big2{font-size:16px;margin-bottom:6px}
+.ex{font-size:12.5px;color:var(--mu)}
+.ex.wn{color:var(--wn)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 14px;border-radius:10px;border:1.5px solid var(--bs);background:transparent;font-weight:600;font-size:13px}
+.btn.pri{background:var(--ac);border-color:var(--ac);color:var(--on)}
+.btn.blk{display:flex;width:100%;margin-top:8px}
+.btn:disabled,.btn[aria-disabled="true"]{opacity:.5;cursor:not-allowed;border-style:dashed}
+[data-vib="1"] .btn.pri{background:linear-gradient(135deg,var(--ac),var(--g2));border-color:transparent}
+.link{border:0;background:transparent;color:var(--ac);min-height:44px;padding:0 4px;font-size:12px;font-weight:600;letter-spacing:0;text-transform:none}
+
+.tp{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:4px 12px;border:1.5px solid var(--bs);border-radius:12px;background:var(--sf);text-align:left}
+.tpi{flex:0 0 36px;width:36px;height:36px;border-radius:8px;background:var(--s2);border:1px solid var(--bd);overflow:hidden;display:grid;place-items:center}
+.tpi img{width:100%;height:100%;object-fit:contain}
+.tpt{flex:1;min-width:0}
+.tpt small{display:block;color:var(--mu);font-size:12px;line-height:1.1}
+.tpt b{display:block;overflow-wrap:anywhere}
+.go{flex:0 0 auto;color:var(--mu);font-size:18px;padding:0 4px}
+.cap{font-size:12.5px;color:var(--mu);padding:0 2px}
+.cap b{color:var(--tx)}
+.seg{display:flex;border:1px solid var(--bd);border-radius:10px;overflow:hidden}
+.seg button{flex:1;min-height:44px;border:0;border-right:1px solid var(--bd);background:transparent;font-size:13px;color:var(--mu);padding:0 6px}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--ac);color:var(--on);font-weight:700}
+.grp{display:flex;justify-content:space-between;align-items:center;font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:var(--mu);font-weight:600;padding:0 2px;min-height:24px}
+.gh{display:flex;align-items:center;gap:8px;width:100%;min-height:52px;padding:4px 10px;border:1px solid var(--bd);border-radius:10px;background:var(--sf);font-size:13px;text-align:left}
+.gh .chev{flex:0 0 14px;font-size:14px}
+.gh .t{flex:1;min-width:0}
+
+.pc{display:inline-grid;place-items:center;min-width:28px;height:20px;padding:0 5px;border-radius:6px;font-size:12px;font-weight:700;background:var(--s2);border:1px solid var(--bs);color:var(--tx)}
+[data-vib="1"] .pc.QB{background:var(--pq);color:var(--pqt);border-color:var(--pq)}
+[data-vib="1"] .pc.RB{background:var(--pr);color:var(--prt);border-color:var(--pr)}
+[data-vib="1"] .pc.WR{background:var(--pw);color:var(--pwt);border-color:var(--pw)}
+[data-vib="1"] .pc.TE{background:var(--pt);color:var(--ptt);border-color:var(--pt)}
+[data-vib="1"] .pc.DL,[data-vib="1"] .pc.LB,[data-vib="1"] .pc.DB{background:var(--pd);color:var(--pdt);border-color:var(--pd)}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;padding:1px 8px;border-radius:99px;border:1.5px solid var(--bs);white-space:nowrap;background:transparent}
+.chip.ok{color:var(--ok);border-color:var(--ok)}.chip.wn{color:var(--wn);border-color:var(--wn)}.chip.cr{color:var(--cr);border-color:var(--cr)}
+/* R9: the one IR badge (red, a small medical cross, the text "IR" kept) */
+.chip.irb{background:var(--cr);border-color:var(--cr);color:var(--on);gap:3px}
+.chip.irb .irx{flex:0 0 9px;width:9px;height:9px;fill:currentColor}
+.chip.irb.hpb{min-height:26px;padding:2px 10px;font-size:12.5px;font-weight:700;border-color:var(--on)}
+
+.rows{padding:2px 12px}
+.rx{display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--bd);min-height:56px;min-width:0}
+.rx:first-child{border-top:0}
+.rx .in{flex:1;min-width:0;font-size:13px;overflow-wrap:anywhere}
+.rx .in .nm{display:block;width:100%;min-height:44px;padding:2px 0;border:0;background:transparent;text-align:left;font-weight:400}
+.rx .in .nm .n1{display:block;font-weight:700;font-size:13px}
+.rx .in small{display:block;color:var(--mu);font-size:12px;line-height:1.3}
+.rx .rt{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-variant-numeric:tabular-nums;font-size:13px}
+.tag{flex:0 0 40px;height:40px;border-radius:9px;display:grid;place-items:center;font-size:12px;font-weight:700}
+.tag.pp{border:0;background:transparent}
+/* R2 (Team › Roster): the demo's slot tag, flag row, problem and empty rows, the four-way view switch, the week bar and the summary line */
+.tag.sl{border:1.5px solid var(--bs);background:var(--s2);align-self:flex-start;margin-top:4px}
+/* R12: the Lineup planner. A slot badge is the control (44 px target); "Planned" / "Was starting" chips; the plan card; the team-sheet mark */
+.tag.sl.pbt{flex-basis:44px;width:44px;height:44px;padding:0;font:inherit;font-size:12px;font-weight:700;color:inherit;cursor:pointer;margin-top:2px;box-shadow:inset 0 -3px 0 var(--ac)}
+.tag.sl.pbt:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+/* F4: a bench player's badge is the planner control while planning (same 44px target and underline as a slot badge) */
+.tag.pp.pbt{flex-basis:44px;width:44px;height:44px;padding:0;border:1.5px solid var(--bs);background:var(--s2);font:inherit;font-size:12px;font-weight:700;color:inherit;cursor:pointer;border-radius:9px;box-shadow:inset 0 -3px 0 var(--ac)}
+.tag.pp.pbt:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+.chip.pl{color:var(--ac);border-color:var(--ac)}
+.planc{border:1.5px solid var(--ac)}
+.planc .plt{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.planc .plt .btn{min-height:44px}
+/* R13 F3: the Submit Lineup bar (Test target): Undo and Submit side by side; a disabled Submit reads as disabled */
+.planc .plb{display:flex;gap:8px;flex-wrap:wrap}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.ex.plh{padding-top:2px}
+.sheet .so small.plm{color:var(--ac);font-weight:600}
+.sheet .so small.wn{color:var(--wn)}
+.rx.prob{box-shadow:inset 4px 0 0 var(--wn);padding-left:8px;margin-left:-4px}
+.rx.empty .in b{color:var(--wn)}
+.rx .fl{display:flex;gap:6px;flex-wrap:wrap;margin-top:3px}
+.rx .rt .chip{margin-top:2px}
+.rx .rt .sm{font-size:12px}
+#screen>*{flex-shrink:0}
+.seg4 button{font-size:12px;padding:0 2px;min-width:0}
+@media (max-width:359px){.seg4{flex-wrap:wrap}.seg4 button{flex:1 1 50%;font-size:13px}.seg4 button:nth-child(2){border-right:0}.seg4 button:nth-child(-n+2){border-bottom:1px solid var(--bd)}}
+.wsel{display:block;width:100%;border:2px solid var(--ac);border-radius:12px;background:var(--sf);padding:6px 12px;text-align:left}
+.wsel .r1{display:flex;align-items:baseline;gap:8px;min-height:32px}
+.wsel .r2{display:flex;gap:6px;flex-wrap:wrap;padding-bottom:2px}
+.wsel.past{border-style:dashed;border-color:var(--bs)}
+.wsel .w1{font-size:19px;font-weight:800}
+.wsel .w2{font-size:12px;color:var(--mu);font-weight:600}
+.wsel .go{margin-left:auto;font-size:16px}
+.sumc{padding:6px 12px;font-size:12.5px}
+.nw{white-space:nowrap}
+.okc{border-color:var(--ok)}
+.gh .t small{display:block;color:var(--mu);font-size:12px;font-weight:400;line-height:1.3}
+.sheet .so.off{opacity:.6}
+.sheet .so[aria-pressed="true"]{border-color:var(--ac);border-width:2px}
+.sk{height:12px;border-radius:6px;background:var(--s2);border:1px solid var(--bd)}
+.sk.w60{width:60%}.sk.w40{width:40%;margin-top:6px}.sk.w20{width:52px}
+
+.layer{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;justify-content:flex-end}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.72)}
+.sheet{position:relative;max-height:88%;overflow-y:auto;background:var(--sf);border:1.5px solid var(--bs);border-bottom:0;border-radius:18px 18px 0 0;box-shadow:0 -12px 32px rgba(0,0,0,.5);padding:8px max(16px,env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:8px}
+.sheet.full{height:92%;max-height:92%}
+.sheet .grab{flex:0 0 4px;width:38px;height:4px;border-radius:9px;background:var(--tx);opacity:.45;margin:0 auto}
+.sheet .top{display:flex;align-items:center;gap:8px}
+.sheet h3{margin:0;font-size:16px;flex:1;min-width:0;overflow-wrap:anywhere}
+.sheet .btn{border-color:var(--tx)}
+.sheet .so{display:flex;gap:10px;align-items:center;min-height:52px;padding:8px 12px;border:1px solid var(--bs);border-radius:10px;background:var(--s2);width:100%;text-align:left;font-size:13px}
+.sheet .so .in{flex:1;min-width:0}
+.sheet .so small{display:block;color:var(--mu);font-size:12px;line-height:1.3}
+@media (prefers-reduced-motion:no-preference){.layer .sheet{animation:up .18s ease-out}@keyframes up{from{transform:translateY(24px)}to{transform:none}}}
+
+/* Profile header: the player's NFL team colors (the --h1..--hr values come from team-colors.css, per team and skin).
+   Defaults here keep the header readable if that file ever failed to load. */
+.sheet.phero{padding-top:8px}
+.hero{--h1:#3b4a63;--h2:#2e3a4d;--ht:#ffffff;--hm:#dcdee3;--hav:#5a677c;--hp:#ffffff;--hpt:#0b0f18;--hs:#9fb2ce;--hr:#9fb2ce;
+  margin:-8px calc(-1*max(16px,env(safe-area-inset-right,0px))) 0 calc(-1*max(16px,env(safe-area-inset-left,0px)));
+  padding:8px max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));
+  background:linear-gradient(155deg,var(--h1),var(--h2));color:var(--ht);display:flex;flex-direction:column;gap:10px;flex:0 0 auto}
+.hero .grab{background:var(--ht);opacity:.55}
+.hero .top{display:flex;align-items:center;gap:8px}
+.hero .hlb{flex:1;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--hm)}
+/* Close: drawn as the small outlined tag the prototype has in this spot, so the header is the prototype's height; the button around it is
+   44 px tall (negative margins keep the row from growing), so it is still a full-size tap target. */
+.hero .hx{flex:0 0 auto;display:inline-flex;align-items:center;min-height:44px;margin:-12px -8px -12px 0;padding:0 8px;border:0;background:transparent;color:var(--ht)}
+.hero .hx span{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;line-height:1.35;border:1.5px solid var(--ht);border-radius:6px;padding:1px 6px}
+.hrow{display:flex;gap:14px;align-items:center;min-width:0}
+.av2{position:relative;flex:0 0 auto;width:clamp(76px,26vw,100px);aspect-ratio:1;border-radius:50%;background:var(--hav,var(--s2));border:3px solid var(--hr,var(--bs));overflow:hidden;display:grid;place-items:center}
+.avpos{font-weight:800;font-size:22px;letter-spacing:.02em;color:var(--ht,var(--mu))}
+.av2 img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 25%;background:var(--hav,var(--s2));max-width:none}
+.av2 img[hidden]{display:none}
+/* the labeled placeholder where a team helmet would sit: no helmet art exists, and none is drawn or implied */
+.pfw{position:relative;flex:0 0 auto;width:clamp(76px,26vw,100px)}
+.pfw .av2{width:100%}
+.hm{position:absolute;right:-6px;bottom:-8px;width:clamp(46px,15vw,58px);aspect-ratio:1;border-radius:50%;background:#fff;border:2.5px solid var(--hr);display:grid;place-items:center;padding:6px}
+.hm.ph{width:clamp(52px,16vw,60px);padding:0;border-style:dashed;border-color:#0b0f18;color:#0b0f18;flex-direction:column;font-size:12px;font-weight:800;line-height:1.1;text-align:center;align-content:center}
+.htx{flex:1;min-width:0}
+.hero .hnm{margin:0;font-size:clamp(22px,7.4vw,30px);line-height:1.08;font-weight:800;overflow-wrap:anywhere;text-wrap:balance;color:var(--ht)}
+.hero .hfn{display:block;font-size:14px;font-weight:600;line-height:1.35;color:var(--hm)}
+.hsub{display:flex;flex-wrap:wrap;gap:2px 8px;font-size:14px;margin-top:4px;color:var(--hm)}
+.hsub b{color:var(--ht);font-size:15px;letter-spacing:.02em}
+.hsub>*+*:before{content:"·";margin-right:8px}
+.hpills{display:flex;flex-wrap:wrap;gap:6px}
+.hp{display:inline-flex;align-items:center;gap:4px;min-height:26px;padding:2px 10px;border-radius:99px;background:var(--hp);color:var(--hpt);font-size:12.5px;font-weight:700;white-space:nowrap}
+.hbar{height:6px;background:var(--hs);margin:2px calc(-1*max(16px,env(safe-area-inset-right,0px))) 0 calc(-1*max(16px,env(safe-area-inset-left,0px)))}
+.ptabs{position:sticky;top:-8px;z-index:3;background:var(--sf);display:grid;grid-template-columns:1fr 1.35fr 1fr .75fr;border-bottom:1px solid var(--bd)}
+.ptabs button{min-height:44px;border:0;background:transparent;font-size:12.5px;color:var(--mu);padding:0 2px;white-space:nowrap}
+.ptabs button[aria-selected="true"]{color:var(--tx);font-weight:700;box-shadow:inset 0 -3px 0 var(--ac)}
+.pbody{padding-top:6px}
+.k2,.k3{display:grid;gap:6px;margin-top:4px}
+.k2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.k3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.k2 div,.k3 div{border:1px solid var(--bd);border-radius:10px;padding:6px 8px;min-width:0}
+.k2 b,.k3 b{display:block;font-size:15px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.k2 small,.k3 small{display:block;font-size:12px;color:var(--mu)}
+.sec2{margin:10px 0 2px;font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--mu)}
+.sec2.first{margin-top:0}
+.stat3{display:grid;grid-template-columns:1.2fr 1.3fr .8fr;gap:6px;margin:6px 0;font-size:13px}.stat3 span{display:block;color:var(--mu);font-size:12px}.stat3 b{font-size:18px;font-variant-numeric:tabular-nums}.stat3 em{display:block;font-style:normal;font-size:12px;color:var(--mu)}.stat3 em.no{color:var(--wn)}
+.live{display:inline-block;border:1.5px dashed var(--wn);color:var(--wn);border-radius:8px;padding:1px 8px;font-size:12.5px;font-weight:700}
+.tprow{display:flex;gap:8px;align-items:stretch}.tprow .tp{flex:1;min-width:0}.tprow .ib{flex:0 0 44px;min-height:44px}
+.helpb h4{margin:12px 0 2px;font-size:13px}.helpb p{margin:2px 0;font-size:13px}
+.cl{display:flex;justify-content:space-between;gap:8px;padding:3px 0;font-size:13px}.cl b{font-variant-numeric:tabular-nums;white-space:nowrap;flex:0 0 auto}.cl .link{text-align:left}
+.link.blk{display:block;width:100%;text-align:left;padding:6px 0}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13px}
+.kv b{font-weight:600;color:var(--mu)}
+.kv span{min-width:0;overflow-wrap:anywhere}
+.kv span b{color:inherit}
+.xt{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;border:1px solid var(--bd);border-radius:10px;background:var(--sf);padding:0 10px;font-size:13px;font-weight:600;text-align:left;margin-top:6px}
+.xt .go{margin-left:auto}
+.xb{border:1px solid var(--bd);border-top:0;border-radius:0 0 10px 10px;padding:8px 10px;font-size:13px;margin-top:-1px}
+.xb code{display:block;font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere;white-space:pre-wrap}
+.lbl{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mu);margin:6px 0 2px}
+.chs{display:flex;flex-wrap:wrap;gap:6px}
+/* R8: Team › Performance "Search players": 16px text so iOS does not zoom on focus, a 44px target */
+.pfs .lbl{display:block}
+.pfq{display:block;width:100%;min-height:44px;padding:0 12px;border:1.5px solid var(--bs);border-radius:10px;background:var(--sf);color:var(--tx);font:16px/1.2 var(--fb);-webkit-appearance:none;appearance:none}
+.pfq::placeholder{color:var(--mu);opacity:1}
+.pfq:focus-visible{outline:3px solid var(--fc);outline-offset:1px}
+.pflist{display:flex;flex-direction:column;gap:8px}
+/* R9: the position filter chips (All · QB … DB), 44px targets, two rows at most on a 320px phone; "Search other teams" and its rows */
+.pfpos{gap:6px 5px}
+.pfpos .ch{min-width:44px;padding:0 9px}
+.xtb{margin-top:8px}
+.xtp{margin:6px 0 8px}
+.xtr{padding:0 2px 6px}
+.xtr .xtt{color:var(--tx);font-weight:600}
+.ch{min-height:44px;padding:0 12px;border-radius:99px;border:1.5px solid var(--bs);background:transparent;font-size:13px;color:var(--tx)}
+.ch[aria-pressed="true"]{background:var(--ac);color:var(--on);border-color:var(--ac);font-weight:700}
+.lg{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--bd);padding:5px 0;font-size:12.5px}
+.lg small{display:block;color:var(--mu);font-size:12px;overflow-wrap:anywhere}
+.lgw{min-width:0;flex:1}.lgr{flex:0 0 auto;text-align:right;font-variant-numeric:tabular-nums}
+ul.pl{margin:4px 0;padding-left:18px;font-size:12.5px}
+
+nav.bar4{flex:0 0 auto;display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--bd);background:var(--sf);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav.bar4 button{min-height:56px;border:0;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;color:var(--mu);position:relative}
+nav.bar4 button[aria-current="page"]{color:var(--ac);font-weight:700}
+nav.bar4 button[aria-current="page"]:before{content:"";position:absolute;top:0;left:18%;right:18%;height:3px;border-radius:0 0 3px 3px;background:var(--ac)}
+nav.bar4 svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8}
+
+
+/* ---------- R3: Team › Contracts and Team › Performance ---------- */
+.tabs4{padding-inline:max(8px,env(safe-area-inset-left,0px))}
+.tabs4 button{flex:1 1 auto;min-width:0;padding:0 5px;font-size:12.5px;white-space:nowrap}
+.trow{display:grid;gap:6px;font-size:15px;margin-top:4px}
+.trow.mu{font-size:12px;margin-top:0}
+.t1{grid-template-columns:minmax(0,1fr)}.t2{grid-template-columns:repeat(2,minmax(0,1fr))}.t3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.t4{grid-template-columns:repeat(4,minmax(0,1fr))}.t5{grid-template-columns:repeat(5,minmax(0,1fr))}.t6{grid-template-columns:repeat(6,minmax(0,1fr))}
+.thead,.cells{display:grid;gap:4px;align-items:center}
+.thead{position:sticky;top:0;z-index:2;background:var(--bg);padding:6px 12px;font-size:12px;font-weight:700;color:var(--mu);border-bottom:1px solid var(--bd)}
+/* R8: under the sticky Team tabs (45px tall) the table head sticks just below them, not behind them */
+.stk~#screen .thead{top:45px}
+.g2{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}.g3{grid-template-columns:minmax(0,1.5fr) repeat(2,minmax(0,1fr))}
+.g4{grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr))}.g5{grid-template-columns:minmax(0,1.5fr) repeat(4,minmax(0,1fr))}
+.g6{grid-template-columns:minmax(0,1.5fr) repeat(5,minmax(0,1fr))}.g7{grid-template-columns:minmax(0,1.5fr) repeat(6,minmax(0,1fr))}
+.gh2{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:44px;padding:4px 10px;border:1px solid var(--bd);border-radius:10px;background:var(--sf);font-size:13px;text-align:left}
+.gh2 span:last-child{color:var(--mu);font-size:12px;white-space:nowrap}
+button.btnrow{cursor:pointer}
+.rw{border-bottom:1px solid var(--bd)}
+.rw:last-child{border-bottom:0}
+.rb{display:flex;flex-direction:column;gap:2px;width:100%;min-height:44px;border:0;background:transparent;text-align:left;padding:8px 2px;color:var(--tx)}
+/* PR A (Team › Contracts): the name opens the profile (its own 44 px control); the rest of the row opens the details */
+.nmb{display:block;width:100%;min-height:44px;border:0;background:transparent;text-align:left;padding:8px 2px 0;color:var(--tx)}
+.nmb .l1{font-weight:700;font-size:14px;overflow-wrap:anywhere;text-decoration:underline;text-decoration-color:var(--bs);text-underline-offset:3px}
+.rw .rb{padding-top:0}
+.rb .chv{white-space:nowrap;color:var(--ac);font-weight:600}
+.cells .g small{display:block;font-size:12px}
+.kv span small{display:block;color:var(--mu);font-size:12px;font-weight:400}
+.big{font-size:28px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.capfig{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.capa{min-width:0;flex:1 1 auto}
+.capt{flex:0 0 auto;text-align:right;font-variant-numeric:tabular-nums}
+.capt b{display:block;font-size:16px}
+.cl .who{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
+.seg button[aria-pressed="true"] span{font-size:12px}
+.rb .l1{font-weight:600;font-size:14px;overflow-wrap:anywhere}
+.rb .l2{font-size:12.5px;color:var(--mu);overflow-wrap:anywhere}
+.cells{font-size:13px;margin-top:2px}
+.cells .g{min-width:0;overflow-wrap:anywhere}
+.cells .wn,.cells .mu{font-size:12px}
+.det{padding:4px 2px 10px;display:flex;flex-direction:column;gap:6px}
+.yrl{display:grid;grid-template-columns:auto auto 1fr;gap:2px 12px;font-size:13px}
+.yrl span:nth-child(3n){text-align:right}
+.rb .in{min-width:0;display:flex;flex-direction:column;gap:3px}
+.rb .fl{display:flex;flex-wrap:wrap;gap:4px}
+.cells4{display:flex;gap:4px;margin-top:2px}
+.cell{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;border:1px solid var(--bd);border-radius:8px;padding:3px 2px;background:var(--s2)}
+/* A weekly cell is three lines: Week / Points / position rank (or a label such as live or newer). Every line has a fixed height and the third is always present
+   (empty when there is nothing to show), so every cell has the same height whatever it holds. */
+.cell i{font-style:normal;font-size:12px;line-height:16px;color:var(--mu)}
+.cell b{font-size:14px;line-height:18px}
+.cell.by b{color:var(--mu);font-weight:600}
+.cell.by{border-style:dashed}
+.cell.newer{border-style:dashed;border-color:var(--wn)}
+.cell u,.cell em.wr{display:block;max-width:100%;min-height:16px;line-height:16px;text-decoration:none;font-style:normal;font-size:12px;white-space:nowrap;overflow:hidden}
+.cell u{color:var(--wn)}
+.cell em.wr{color:var(--mu);font-variant-numeric:tabular-nums}
+.cmpl{font-size:12px;color:var(--mu);margin-top:4px}
+.rb .rcn{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.rb .rcn span{display:flex;flex-direction:column}
+.rb .rcn i{font-style:normal;font-size:12px;color:var(--mu)}
+.rb .rcn b{font-size:16px}
+.rb .rcn small{font-size:12px;font-weight:400;color:var(--mu)}
+.nx{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px}
+.nx span{display:flex;flex-direction:column}
+.nx i{font-style:normal;font-size:12px;color:var(--mu)}
+.note{font-size:12.5px;color:var(--mu);border-left:3px solid var(--bs);padding:2px 0 2px 8px}
+.tbl table{width:100%;border-collapse:collapse;font-size:14px}
+.tbl th{font-size:12px;text-align:left;color:var(--mu);padding:4px 6px;border-bottom:1px solid var(--bd)}
+.tbl td{padding:6px;border-bottom:1px solid var(--bd)}
+.tbl .n{text-align:right}
+.tbl th.n{text-align:right}
+.mt4{margin-top:4px}
+.mt6{margin-top:6px}
+
+/* ===== R6 LINEUP REVISIONS: lineup rules go between this line and the matching end line ===== */
+/* slot badges take the occupying player's position color (the existing .pc palette; K and P stay neutral); the label text always stays */
+[data-vib="1"] .tag.sl.ps.QB{background:var(--pq);color:var(--pqt);border-color:var(--pq)}
+[data-vib="1"] .tag.sl.ps.RB{background:var(--pr);color:var(--prt);border-color:var(--pr)}
+[data-vib="1"] .tag.sl.ps.WR{background:var(--pw);color:var(--pwt);border-color:var(--pw)}
+[data-vib="1"] .tag.sl.ps.TE{background:var(--pt);color:var(--ptt);border-color:var(--pt)}
+[data-vib="1"] .tag.sl.ps.DL,[data-vib="1"] .tag.sl.ps.LB,[data-vib="1"] .tag.sl.ps.DB{background:var(--pd);color:var(--pdt);border-color:var(--pd)}
+.tag.sl.fx{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1}
+.tag.sl.fx b{font-size:12px;font-weight:800}
+.tag.sl.fx i{font-style:normal;font-size:12px;font-weight:600;opacity:.9}
+/* one card per section: a heading row (a collapse button for Bench, IR and Taxi), the bench grouped by position under small labels */
+.lsec{padding-top:0;padding-bottom:0}
+.lsh{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:4px 0;border:0;background:transparent;text-align:left;font-size:13px;color:var(--tx)}
+.lsh .t{flex:1;min-width:0}
+.lsh .chev{flex:0 0 auto;color:var(--mu);font-size:14px;padding:0 2px}
+.lps{border-top:1px solid var(--bd);padding:6px 0 0;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mu)}
+.lps+.rx{border-top:0}
+/* R9: Byes lineup coverage (shortage lines, the collapsed taxi / IR option toggles, team-wide obstacles above the candidates) */
+.cvc{padding-top:4px}
+.cvs{padding:4px 0 2px}
+.cvl{font-size:13px;padding:2px 0}
+.cvl.cvd{color:var(--mu);line-height:1.35}
+.cvt{border-top:1px solid var(--bd)}
+.cvt .t small{display:block;color:var(--mu);font-size:12px;font-weight:400;line-height:1.3}
+.cvo{padding:0 0 6px}
+.cvc>.lps:first-child,.cvc>.cvs:first-child{border-top:0}
+.lsr{padding:0 0 8px}
+/* the lineup warning: only drawn for an actual issue; one short line per issue */
+.lwarn{padding:8px 12px 6px}
+.lwh{font-size:13px}
+.rx.lw{min-height:44px;padding:2px 0}
+/* ===== end R6 LINEUP ===== */
+/* (spacer 1: keeps the three R6 sections in separate merge hunks) */
+/* (spacer 2) */
+/* (spacer 3) */
+/* (spacer 4) */
+/* (spacer 5) */
+/* ===== R6 CONTRACTS REVISIONS: contracts rules go between this line and the matching end line ===== */
+.rwh{display:flex;align-items:flex-start;gap:6px;min-width:0}
+.rwh .nmb{flex:1 1 auto;min-width:0}
+.rwh .nmb .l1{text-decoration:none}
+.rwh .nmb .nmt{text-decoration:underline;text-decoration-color:var(--bs);text-underline-offset:3px}
+.rwh .nmb .l1 .pc{vertical-align:1px;margin-right:2px}
+.cl.pr{align-items:center;padding:0}
+.cl.pr .link{padding-left:0}
+.rw .det .kv{grid-template-columns:minmax(0,8.5em) minmax(0,1fr)}
+.rb.dtl{flex:0 0 auto;width:auto;display:inline-flex;flex-direction:row;align-items:center;gap:4px;padding:8px 2px 0 8px;color:var(--ac);font-size:12.5px;font-weight:600;white-space:nowrap}
+.rw>.l2{font-size:12.5px;color:var(--mu);padding:0 2px;overflow-wrap:anywhere}
+.rw>.cells{padding:2px 2px 8px}
+.det.adj{padding:0 0 4px 10px;gap:2px;border-left:2px solid var(--bd);margin-left:2px}
+.cl.fy{padding:6px 0;min-height:32px;align-items:center}
+.link.fy .cl{padding:0;font-size:13px;color:var(--tx);font-weight:400}
+.link.fy .dtw{color:var(--ac);font-weight:600;font-size:12.5px;margin-left:6px}
+.rw .det .ext{font-size:13px;color:var(--mu);margin:-2px 0 2px;overflow-wrap:anywhere}
+/* R9: ONE list container; the column heads and the group headings sit inside it on the rows' inset (12px card padding + the cells' 2px) */
+.ctl{padding-top:0}
+.ctl .thead{margin:0 -12px;padding:6px 14px;background:var(--sf);border-radius:11px 11px 0 0}
+.gh3{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:36px;margin:0 -12px;padding:4px 14px;background:var(--bg);border-top:1px solid var(--bd);border-bottom:1px solid var(--bd);font-size:13px}
+.ldc .ch{padding:0 10px}
+.gh3 span:last-child{color:var(--mu);font-size:12px;white-space:nowrap}
+.gh3 .pc{vertical-align:1px}
+/* R9: opened Details are a subtle inset band (one tint and a divider, no nested box) */
+.ctl .rw>.det{margin:0 -12px;padding:8px 14px 10px;background:var(--s2);border-top:1px solid var(--bd)}
+.det .rb.hsb{align-self:flex-start;min-height:44px;padding:6px 0 0}
+.hist{display:flex;flex-direction:column;gap:4px}
+.hil{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:13px}
+.hil li{display:flex;gap:12px;min-width:0}
+.hil b{flex:0 0 2.8em;color:var(--mu);font-weight:600;font-variant-numeric:tabular-nums}
+.hil span{min-width:0;overflow-wrap:anywhere}
+.hil small{display:block;color:var(--mu);font-size:12px}
+/* ===== end R6 CONTRACTS ===== */
+/* (spacer 6) */
+/* (spacer 7) */
+/* (spacer 8) */
+/* (spacer 9) */
+/* (spacer 10) */
+/* ===== R6 PERFORMANCE REVISIONS: performance rules go between this line and the matching end line ===== */
+/* r6p: the main player card (header line, primary pair, model pair, projection + quiet Breakdown). r6g appends breakdown rules at the bottom. */
+.pfh b{font-size:14px}
+.pfc{padding:0 2px 8px}
+.pfm{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;font-size:12px;color:var(--mu);margin:0 0 4px}
+.pfm .fl{display:inline-flex;flex-wrap:wrap;gap:4px}
+.pf1,.pf2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.pfv{min-width:0}
+.pfv span{display:block;color:var(--mu);font-size:12px;line-height:16px}
+.pfv b{display:inline;font-variant-numeric:tabular-nums}
+.pfv em{font-style:normal;font-variant-numeric:tabular-nums;color:var(--mu);font-size:13px;margin-left:6px;white-space:nowrap}
+.pf1 .pfv b{font-size:20px;line-height:26px}
+.pf2{margin-top:4px}
+.pf2 .pfv b{font-size:15px;line-height:20px}
+.pfv .na,.pf3 .na{color:var(--mu);font-weight:600;font-size:13px}
+.pf3{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px;font-size:12px;color:var(--mu)}
+.pfp{min-width:0}
+.pfb{min-height:44px;padding:0 2px;font-size:13px;white-space:nowrap}
+/* --- r6g: the Breakdown (season stats, game log, game detail); main-card rules are above this line --- */
+.bdx{display:flex;flex-direction:column;gap:6px}
+.bdsum{font-size:13px;color:var(--mu)}.bdsum b{color:var(--tx)}
+.bdtab button{font-size:14px}
+.bdid{font-size:13px;font-weight:600;color:var(--tx);overflow-wrap:anywhere}
+.bdr{padding:4px 10px}
+.bdr table{width:100%;border-collapse:collapse;font-size:13px}
+.bdr th{font-size:12px;text-align:left;color:var(--mu);font-weight:600;padding:4px 2px}
+.bdr td{padding:5px 2px;border-top:1px solid var(--bd);vertical-align:top}
+.bdr .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bdr td.n small{display:block;font-size:12px;color:var(--mu);font-weight:400}
+.bdr tr.bdh th{padding-top:10px;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+.bdr .rk{padding-left:12px;width:1%}
+.bdwhy{font-size:13px;color:var(--mu);margin:4px 0 2px}
+.bdwhy summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;color:var(--tx);font-weight:600;list-style:none}
+.bdwhy summary::-webkit-details-marker{display:none}
+.bdwhy summary::after{content:"Show";font-weight:600;color:var(--ac)}.bdwhy[open] summary::after{content:"Hide"}
+.bdrk{margin:2px 0 8px}
+.bdwhy ul{margin:0 0 4px;padding-left:18px}.bdwhy li{margin:4px 0}.bdwhy b{color:var(--tx);font-weight:600}
+.bdw{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--bd);border-radius:12px;background:var(--sf);max-width:100%}
+.bdt{border-collapse:separate;border-spacing:0;font-size:13px;min-width:100%}
+.bdt th,.bdt td{padding:4px 8px;border-bottom:1px solid var(--bd);white-space:nowrap;font-variant-numeric:tabular-nums;background:var(--sf)}
+.bdt thead th{font-size:12px;color:var(--mu);font-weight:700;text-align:right;position:sticky;top:0}
+.bdt thead th.pin{text-align:left}
+.bdt td.n{text-align:right;min-width:40px}
+.bdt td small{display:block;font-size:12px;color:var(--mu)}
+.bdt .pin{position:sticky;left:0;z-index:1;text-align:left;border-right:1px solid var(--bd);min-width:96px;max-width:112px;padding:0}
+.bdt thead .pin{z-index:2;padding:4px 8px}
+.bdt .pin button{display:block;width:100%;min-height:44px;border:0;background:transparent;text-align:left;padding:4px 8px;font-size:13px;font-weight:400;color:var(--tx)}
+.bdt .pin button b{font-weight:700}
+.bdt .pin .pinx{display:block;min-height:44px;padding:4px 8px;font-size:13px;font-weight:400;color:var(--tx)}.bdt .pin .pinx b{font-weight:700}
+.bdt .pin small{display:block;font-size:12px;color:var(--mu)}
+.bdt tr.newer td,.bdt tr.newer th{background:var(--s2)}
+.bdt tr.newer .pin{border-left:3px dashed var(--wn)}
+.bdt tr.open .pin button{box-shadow:inset 3px 0 0 var(--ac)}
+.bdt tr.bdd td{white-space:normal;padding:0;background:var(--s2)}
+.bdt .bdin{position:sticky;left:0;width:min(calc(100vw - 64px),376px);padding:8px 10px;font-size:13px}
+.bdt .bdin .kv{grid-template-columns:auto minmax(0,1fr)}
+.bdt .bdin .kv.bdk{grid-template-columns:minmax(0,1fr) auto;gap:2px 12px}
+.bdt .bdin .kv.bdk span{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+/* --- r6i: the Breakdown opened inside a main card: no card-in-a-card around the season stats (the card already frames it) --- */
+.pfbd .bdr{border:0;background:transparent;padding:0 0 2px;border-radius:0}
+/* ===== end R6 PERFORMANCE ===== */
+
+/* R13 F3: the lineup result pop-up, mirroring site/shared/lineup_result_modal.js in the skin's own colors (--ok green, --cr red, --wn amber) */
+.layer.ctrl{justify-content:center;align-items:center;padding:16px}
+.rm{position:relative;box-sizing:border-box;width:min(100%,480px);background:var(--sf);color:var(--tx);border:2px solid var(--ok);border-radius:18px;padding:28px 24px 22px;text-align:center;box-shadow:0 18px 60px rgba(0,0,0,.55)}
+.rm.err{border-color:var(--cr)}.rm.wn{border-color:var(--wn)}
+.rm-ic{width:76px;height:76px;margin:0 auto 12px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:46px;font-weight:800;line-height:1;background:var(--ok);color:var(--on)}
+.rm.err .rm-ic{background:var(--cr)}.rm.wn .rm-ic{background:var(--wn)}
+.rm h2{margin:0 0 8px;font-size:26px;line-height:1.2;font-weight:800}
+.rm p{margin:0 0 10px;font-size:17px;line-height:1.45}
+.rm .why{margin:6px 0 10px;padding:12px 14px;border-radius:10px;background:var(--s2);border:1px solid var(--cr);font-size:16px;font-weight:600;text-align:left;overflow-wrap:anywhere}
+.rm .hint{margin:0 0 14px;font-size:15px;color:var(--mu)}
+.rm .rmok{display:block;width:100%;min-height:54px;margin-top:8px;border:0;border-radius:12px;background:var(--ok);color:var(--on);font:inherit;font-size:20px;font-weight:800;cursor:pointer}
+.rm.err .rmok{background:var(--cr)}.rm.wn .rmok{background:var(--wn)}
+.rm .rmok:focus-visible{outline:3px solid var(--tx);outline-offset:2px}
+@media (prefers-reduced-motion:no-preference){.layer.ctrl .rm{animation:pop .16s ease-out}@keyframes pop{from{transform:scale(.96);opacity:.6}to{transform:none;opacity:1}}}
+
+/* R13 F8: the profile's Actions (own player, Test target) */
+.pact{padding:10px 16px 4px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.pact .lbl,.pact .ex,.pact .cxpi{flex-basis:100%}
+.pact .btn{min-height:44px;padding:0 16px}
+.rm .btn.blk{margin-top:8px;min-height:48px}
+/* Trades v1 (Keith 2026-11-26): League › Trades on the Test target */
+.tro{display:flex;flex-direction:column;gap:8px}
+.trh,.trh2{display:flex;align-items:center;gap:8px}.trh b{flex:1;min-width:0}.trh small{font-size:12px}
+.trh2 .in{flex:1;min-width:0}
+.trc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.trl{margin:2px 0 0;padding:0 0 0 16px;font-size:13px;overflow-wrap:anywhere}.trl li{margin:2px 0}
+.trm{font-style:italic;overflow-wrap:anywhere}
+.trb{display:flex;gap:8px}.trb .btn{flex:1}
+.tro .so,.card .so{display:flex;gap:10px;align-items:center;min-height:52px;padding:8px 12px;margin-top:6px;border:1px solid var(--bs);border-radius:10px;background:var(--s2);color:var(--tx);width:100%;text-align:left;font-size:13px}
+.card .so .in{flex:1;min-width:0}.card .so small{display:block;color:var(--mu);font-size:12px;line-height:1.3}
+.card .so[aria-pressed="true"]{border-color:var(--ac);border-width:2px}.card .so.off{opacity:.6}
+.trk{flex:0 0 auto;font-size:18px;font-weight:800;color:var(--ac)}
+.trcap{display:flex;align-items:center;gap:8px;margin-top:8px}.trcap .in{flex:1;min-width:0;font-size:13px}.trcap small{display:block;color:var(--mu);font-size:12px}.trcap .btn{min-width:44px;padding:0}.trcapbox{display:inline-flex;align-items:center;gap:2px;font-weight:700}.trcapin{width:3.6em;min-height:36px;padding:4px 6px;font:inherit;font-size:16px;font-weight:700;text-align:right;color:var(--tx);background:var(--sf);border:1px solid var(--bd);border-radius:8px}
+.plk{all:unset;cursor:pointer;font-weight:700;color:inherit;text-decoration:underline;text-decoration-color:var(--mu);text-underline-offset:3px;min-height:24px}.plk:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.trr{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px;font-size:13px}.trr span:first-child{min-width:0;overflow-wrap:anywhere}
+.trn{min-height:64px;padding:8px 12px;resize:vertical}
+/* Trades v2 (Keith 2026-11-26: concise) */
+.btn.sm{min-height:36px;padding:0 10px;font-size:12.5px}
+.trtop{display:flex;align-items:center;gap:8px;min-height:36px;padding:0 2px}.trtop .ex{flex:1;min-width:0}
+.trln{display:flex;gap:8px;font-size:13px;line-height:1.35}.trln>span:last-child{min-width:0;overflow-wrap:anywhere}
+.trk2{flex:0 0 auto;min-width:36px;color:var(--mu);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding-top:1px}
+.tro{gap:4px}.tro .trb{margin-top:4px}.tro .trb .btn{flex:0 0 auto;min-width:88px}
+.trm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trwith{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.trwith .lbl{margin:0}
+.trtm{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trsel{display:flex;align-items:center;gap:6px;min-height:40px;border-bottom:1px solid var(--bd);font-size:13px}.trsel .in{flex:1;min-width:0;overflow-wrap:anywhere}
+.trad{margin-top:6px}
+.trdst{color:var(--ac)}
+.trnote{padding:2px 2px 6px}
+.trcs{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.trmode{margin:8px 0 2px}
+.sheet .trso{min-height:48px}
+/* Trades v3 (Keith 2026-11-26: one list + Propose, Review, Counter) */
+.trtap{display:flex;flex-direction:column;align-items:stretch;gap:4px;width:100%;text-align:left;color:var(--tx);font:inherit;cursor:pointer}
+.trtap .trh{display:flex;align-items:center;gap:8px}.trtap .trh b{flex:1;min-width:0}
+.trnm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trst{font-size:12.5px;font-weight:600;color:var(--mu)}.trst.wn{color:var(--wn)}
+.trgo{align-self:flex-end;font-size:12.5px;font-weight:700;color:var(--ac)}
+.trprop{margin:4px 0 2px}
+.trback{display:flex;align-items:center;gap:10px;min-height:44px}.trbt{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mu)}
+.trtitle{display:flex;align-items:baseline;gap:8px;padding:2px 2px 0}.trtitle b{flex:1;min-width:0;font-size:17px;overflow-wrap:anywhere}
+.trd{display:flex;align-items:baseline;gap:8px;min-height:32px;border-bottom:1px solid var(--bd);font-size:13px}.trd:last-child{border-bottom:0}.trd .in{flex:1;min-width:0;overflow-wrap:anywhere}.trd .mu{flex:0 0 auto;font-size:12px}
+.trmsg{font-style:italic;overflow-wrap:anywhere}
+.trb3{display:flex;gap:8px;margin-top:6px}.trb3 .btn{flex:1;min-width:0}
+.trroom{float:right;text-transform:none;letter-spacing:0;font-weight:600}
+.trwith .trtm{display:flex;flex-direction:column;align-items:flex-start;gap:0;min-width:0;flex:1;text-align:left;padding:6px 10px;min-height:48px;justify-content:center}
+.trwith .trtm b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}.trwith .trtm small{font-size:11.5px;color:var(--mu);font-weight:600}
+.trwith span.trtm{border:1.5px dashed var(--bd);border-radius:10px}
+.trr .trnm{flex:1}
+/* Trades: lineup impact (Keith 2026-11-26: top of class) */
+.up{color:var(--ok)}.dn{color:var(--cr)}.eq{color:var(--mu)}
+.trimp .impl{display:flex;align-items:baseline;gap:8px;min-height:30px;border-bottom:1px solid var(--bd);font-size:13.5px}.trimp .impl:last-of-type{border-bottom:0}
+.trimp .impl .trnm{flex:1}.impv{font-weight:800;font-variant-numeric:tabular-nums;font-size:15px}.impt{min-width:92px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums}
+.imphero{display:flex;flex-direction:column;gap:4px;padding:14px 14px 12px}
+.impbig{font-size:40px;line-height:1;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.impbig small{font-size:15px;font-weight:700;letter-spacing:0;color:var(--mu)}
+.impsub{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mu);font-variant-numeric:tabular-nums}.impsub b{font-size:15px}
+.iwk{display:grid;grid-template-columns:44px 52px 52px minmax(0,1fr) 52px;align-items:center;gap:6px;min-height:34px;border-bottom:1px solid var(--bd);font-size:13px;font-variant-numeric:tabular-nums}
+.iwk:last-of-type{border-bottom:0}.iwk span:nth-child(2),.iwk span:nth-child(3),.iwk span:nth-child(5){text-align:right}.iwk span:nth-child(5){font-weight:800}.iwk small{color:var(--ac);font-size:10.5px;font-weight:700}
+.ihead{min-height:26px;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--mu)}
+.ibar{display:flex;height:12px;min-width:0}.ihalf{flex:1;display:flex;min-width:0}.ihalf.l{justify-content:flex-end;border-right:1.5px solid var(--bs)}
+.ifill{display:block;height:100%;border-radius:3px}.ifill.up{background:var(--ok)}.ifill.dn{background:var(--cr)}
+.ifill.w0{width:0}.ifill.w1{width:10%}.ifill.w2{width:20%}.ifill.w3{width:30%}.ifill.w4{width:40%}.ifill.w5{width:50%}.ifill.w6{width:60%}.ifill.w7{width:70%}.ifill.w8{width:80%}.ifill.w9{width:90%}.ifill.w10{width:100%}
+.itbl{display:flex;flex-direction:column}
+.irow{display:grid;grid-template-columns:minmax(0,1fr) 46px 40px 40px 46px;align-items:center;gap:6px;min-height:44px;border-bottom:1px solid var(--bd);font-size:12.5px;font-variant-numeric:tabular-nums}
+.irow:last-child{border-bottom:0}.irow span:not(.in){text-align:right}.irow .in{min-width:0;overflow-wrap:anywhere}.irow .in small{display:block;color:var(--mu);font-size:12px}
+.trcr{flex-wrap:wrap;padding:4px 0;border-bottom:1px solid var(--bd)}.trcr:last-of-type{border-bottom:0}.trcr .trnm{flex:1 1 100%;font-weight:600}.trcr .trcs{flex:1 1 100%;justify-content:flex-start;align-items:center;gap:6px}
+.irow.ihead span.in{text-align:left}
+
+/* Market R14 (Keith 2026-11-28): the Trending strip scrolls sideways; position chips scroll sideways with no bar; one action per row */
+.mkpad{padding:6px 0}
+.mkpad input[type="search"]{width:100%;box-sizing:border-box;min-height:44px;font-size:16px;padding:0 12px;border:1px solid var(--bd);border-radius:10px;background:var(--sf);color:var(--tx)}
+.mkstrip-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:8px 0 2px;white-space:nowrap}
+.mkstrip{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px;scroll-snap-type:x proximity;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.mkstrip::-webkit-scrollbar{display:none}
+.mkcard{flex:0 0 200px;scroll-snap-align:start;border:1px solid var(--bd);border-radius:12px;background:var(--sf);padding:8px 10px;display:flex;align-items:center;gap:8px;min-width:0}
+.mkcard .in{flex:1;min-width:0}
+.mkct{display:flex;align-items:center;gap:6px;min-width:0}
+.mkpct{flex:none;font-size:12px;font-weight:700;color:var(--on);background:var(--ok);border-radius:4px;padding:1px 4px}
+.mkcard .mkname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.mkrow2{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:4px}
+.mkup{color:var(--ok);font-weight:700;font-size:12px}
+/* D5 (Keith 2026-11-30 "wrap"): every position chip in view, two rows on a phone; supersedes the 11-18 sideways scroll */
+.mkchips{display:flex;flex-wrap:wrap;gap:6px;padding:4px 0 8px}
+.chipb{flex:0 0 auto;min-height:36px;min-width:44px;padding:0 12px;border-radius:999px;border:1px solid var(--bd);background:transparent;color:var(--tx);font-size:13px}
+.chipb[aria-pressed="true"]{background:var(--ac);border-color:var(--ac);color:var(--on);font-weight:700}
+.mkseg{margin:0 0 8px}
+.mkr{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--bd)}
+.card.rows.mkl{padding:0}
+.mkl .mkr{gap:6px;padding:8px}
+.mkl .mkr .in .sm{overflow-wrap:anywhere}   /* wraps instead of cutting a fact to "…" (Keith 2026-11-29) */
+.mkl .mkr .in .mkgl{white-space:normal}
+.mkl .mkname{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.mkplus{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid var(--ok);background:transparent;color:var(--ok);font-size:20px;line-height:1;font-weight:400;display:inline-flex;align-items:center;justify-content:center;padding:0}
+.mkplus.lk{border:2px dashed var(--mu);color:var(--mu)}
+.mkplus.held{background:var(--ok);color:var(--on);font-size:16px;font-weight:700}
+.mkn{flex:none;width:40px;text-align:right;font-variant-numeric:tabular-nums;font-size:14px}
+.mkn b{font-size:15px}
+.mkhd{display:flex;align-items:center;gap:6px;padding:4px 8px;border-bottom:1px solid var(--bd);font-size:12px;color:var(--mu)}
+.mkhp{flex:1;min-width:0;padding-left:78px;white-space:nowrap}
+.mkcol{all:unset;cursor:pointer;flex:none;width:40px;min-height:32px;text-align:right;font-size:12px;font-weight:700;color:var(--mu);text-decoration:underline;text-underline-offset:2px}
+.mkcol[aria-pressed="true"]{color:var(--tx)}
+.mkrk{color:var(--mu)}
+.mkrk.tough{color:var(--cr);font-weight:700}
+.mkrk.easy{color:var(--ok);font-weight:700}
+@media (max-width:359px){.mkhp{padding-left:0}}
+.mkr:last-child{border-bottom:0}
+.mkr .in{flex:1;min-width:0}
+.mkname{all:unset;cursor:pointer;font-weight:700;text-decoration:underline;text-underline-offset:2px;color:var(--tx)}
+.mkab{min-height:36px;min-width:56px;padding:0 12px;border-radius:10px;border:1.5px solid var(--ac);background:transparent;color:var(--ac);font-weight:700;font-size:13px}
+.mkab.sm{min-height:32px;min-width:48px;padding:0 10px}
+.mkbadge{display:inline-block;font-size:12px;color:var(--mu);border:1px dashed var(--bd);border-radius:8px;padding:3px 8px;white-space:nowrap}
+.mkh{display:block;font-weight:700;margin:10px 0 4px}
+.mkgh{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-bottom:1px solid var(--bd)}
+.mksel{width:100%;max-width:100%;box-sizing:border-box;min-height:44px;font-size:16px;border:1px solid var(--bd);border-radius:10px;background:var(--sf);color:var(--tx);padding:0 10px;margin:4px 0}
+.mkb{border:1px solid var(--bd);border-radius:12px;padding:8px 10px;margin:6px 0;display:flex;flex-direction:column;gap:4px}
+.mkbt{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.mkmv{margin-left:auto;display:flex;gap:4px}
+.mkbr{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.mkbr .mksel{flex:1 1 100%;width:100%;min-width:0;max-width:100%;margin:0}
+.mkamtin{width:3.6em;min-height:36px;font-size:16px;text-align:center;color:var(--tx);background:var(--sf);border:1px solid var(--bd);border-radius:8px}
+.mkb .warn,.mu.warn{color:var(--wn);font-weight:700}
+.mkb .pill{font-size:12px;border:1px solid var(--ac);color:var(--ac);border-radius:999px;padding:0 6px}
+/* Headshots in list rows (Keith 11-28): roster and lineup rows, trade players; the neutral circle shows until a photo loads; none below 360px */
+.face{flex:none;width:36px;height:36px;border-radius:50%;overflow:hidden;background:var(--bd);display:inline-block}
+.face.sm{width:28px;height:28px;align-self:center}
+.face img{width:100%;height:100%;object-fit:cover;display:block}
+.trd .face,.trsel .face{margin-right:2px}
+@media (max-width:359px){.face{display:none}}
+/* Market R14 (phone review 11-28): the roster check if every bid group wins */
+.mkchk{border:1px solid var(--bd);border-radius:12px;padding:8px 10px;margin:8px 0;display:flex;flex-direction:column;gap:2px}
+.mkchk.warn{border:1.5px solid var(--wn)}
+.mkchk.warn>b{color:var(--wn)}
+.kvs{display:flex;flex-direction:column;gap:4px;margin:6px 0}
+/* Scores R15 (Keith 11-28): Home's Live scoring card and League › Scores */
+.sccard,.scmecard{display:flex;flex-direction:column;gap:8px;margin:8px 0}
+.sch{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:6px 0}
+.scme{display:flex;align-items:center;gap:10px}
+.scme .in,.scopp .in,.scmini .in,.scr .in,.scs .in,.scap .in{flex:1;min-width:0}
+.scme .in b{display:block;font-size:16px}
+.scme small,.scopp small,.scr small,.scs small{display:block;font-size:12px}
+.scbig{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}
+.scn{flex:none;text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
+.scn small{display:block;font-weight:400;font-size:12px}
+.scmini{display:flex;align-items:center;gap:8px;min-height:32px;border-top:1px solid var(--bd);font-size:14px}
+.scpill{flex:none;font-size:12px;font-weight:700;border-radius:999px;padding:2px 8px;border:1.5px solid currentColor}
+.scpill.ok{color:var(--ok)}.scpill.cr{color:var(--cr)}.scpill.mu{color:var(--mu)}
+.scopp{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:8px;width:100%;min-height:48px;border-top:1px solid var(--bd);padding:4px 0}
+.scopp .in b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sch2{border:1px solid var(--bd);border-radius:10px;padding:6px 8px;margin:2px 0 8px}
+.schh{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:2px 0 6px}
+.schh b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.schh b+b{text-align:right}
+.schg{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;font-weight:700;color:var(--mu);padding:6px 0 2px;border-top:1px solid var(--bd)}
+.schr{display:flex;gap:8px;padding:3px 0}
+.scs{flex:1;min-width:0;display:flex;align-items:center;gap:6px;font-size:13px}
+.scs.r{text-align:right}.scs.r .in{text-align:right}
+.scs .plk,.scr .plk{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.scs small{white-space:normal;overflow-wrap:anywhere}
+.scp{flex:none;font-variant-numeric:tabular-nums;font-size:14px;min-width:34px}
+.scs.l .scp{text-align:right}
+.scs.on .scp,.scr.on .scn b{color:var(--ok)}
+.scl{margin:8px 0}
+.scr{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--bd)}
+.scr small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sct{width:100%}
+.scap{display:flex;align-items:center;gap:8px;min-height:36px;border-top:1px solid var(--bd);font-size:14px}
+.scap.me{font-weight:800}
+.scap .rk{flex:none;width:22px;color:var(--mu);font-variant-numeric:tabular-nums}
+.scap .rec{flex:none;width:44px;text-align:right}
+.scap .in{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scseg{margin:4px 0 6px}
+/* Scores R15 review (Keith 11-28): tap a score for its stats; the bench in head to head */
+.scpb{all:unset;cursor:pointer;font-weight:800;font-variant-numeric:tabular-nums;text-decoration:underline;text-decoration-color:var(--mu);text-underline-offset:3px;min-height:32px;min-width:36px;display:inline-flex;align-items:center;justify-content:flex-end}
+.scpb:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.scs.l .scpb{justify-content:flex-end}.scs.r .scpb{justify-content:flex-start}
+.schr.bn{opacity:.75}
+.scbdl{display:flex;flex-direction:column;margin:6px 0}
+.scbdr{display:flex;align-items:baseline;gap:8px;padding:5px 0;border-top:1px solid var(--bd);font-size:14px}
+.scbdr .in{flex:1;min-width:0}.scbdr b{flex:none;font-variant-numeric:tabular-nums}
+.scbdr.bn .in{color:var(--mu)}
+.scbdr.tot{border-top:2px solid var(--tx);font-weight:800}
+.scbdr b.ok,.ex.ok{color:var(--ok)}.scbdr b.cr,.ex.cr{color:var(--cr)}
+
+/* Scores batch A (Keith 11-28 "A"): the games strip, the matchup header with the win bar, slot-by-slot rows */
+.scstrip{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.scstrip::-webkit-scrollbar{display:none}
+.scchip{all:unset;box-sizing:border-box;cursor:pointer;flex:0 0 auto;min-width:118px;max-width:150px;border:1px solid var(--bd);border-radius:12px;background:var(--sf);padding:6px 10px;display:flex;flex-direction:column;gap:2px}
+.scchip.mine{border-color:var(--bs)}
+.scchip.on{border:2px solid var(--ac)}
+.scc{display:flex;gap:8px;font-size:13px;min-width:0}.scc .in{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.scc b{font-variant-numeric:tabular-nums}
+.scsep{flex:0 0 1px;background:var(--bd);margin:4px 2px}
+.scmu{padding:10px 10px 4px}
+.schead{display:flex;align-items:flex-start;gap:6px}
+.schd{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.schd.r{align-items:flex-end;text-align:right}
+.schd .scbig{font-size:28px;line-height:1.1}
+.schn{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.schd small{font-size:12px}
+.scic{width:36px;height:36px;border-radius:50%;overflow:hidden;background:var(--bd);display:inline-block}
+.scic img{width:100%;height:100%;object-fit:cover;display:block}
+.schmid{flex:none;align-self:center;padding:0 2px}
+.scwin{display:flex;align-items:center;gap:8px;margin:8px 0 4px;font-size:14px}
+.scwin b{flex:none;font-variant-numeric:tabular-nums}.scwin b.ok{color:var(--ok)}.scwin b.cr{color:var(--cr)}
+.scbar{flex:1;height:8px;border-radius:999px;background:var(--bd);overflow:hidden;display:flex}
+.scbar .a{display:block;height:100%;background:var(--ok);border-radius:999px}
+.scbar .w0{width:0%}.scbar .w5{width:5%}.scbar .w10{width:10%}.scbar .w15{width:15%}.scbar .w20{width:20%}.scbar .w25{width:25%}.scbar .w30{width:30%}.scbar .w35{width:35%}.scbar .w40{width:40%}.scbar .w45{width:45%}.scbar .w50{width:50%}.scbar .w55{width:55%}.scbar .w60{width:60%}.scbar .w65{width:65%}.scbar .w70{width:70%}.scbar .w75{width:75%}.scbar .w80{width:80%}.scbar .w85{width:85%}.scbar .w90{width:90%}.scbar .w95{width:95%}.scbar .w100{width:100%}
+.scrows{margin-top:6px}
+.scrows .schr{display:flex;align-items:center;gap:4px;padding:6px 0;border-top:1px solid var(--bd)}
+.scslot{flex:0 0 34px;text-align:center;font-size:12px;font-weight:800;color:var(--mu);background:var(--s2);border-radius:6px;padding:4px 0}
+.scrows .scs{flex:1;min-width:0;display:flex;align-items:center;gap:6px}
+.scrows .scs small{display:block;font-size:12px;white-space:normal;overflow-wrap:anywhere}
+.scrows .scs .plk{display:inline;font-size:13px}
+.scnum{flex:none;display:flex;flex-direction:column;align-items:flex-end;min-width:40px}
+.scs.r .scnum{align-items:flex-start}
+.scnum small{font-size:12px}
+.scs.empty .in{font-size:12px}
+.scinj{font-size:12px;font-weight:800;color:var(--cr)}
+.scs.on .scpb{color:var(--ok)}
+
+/* Scores (Keith 11-28 "don't love the scroll bar"): the team's games as a fixed row, All matchups in a sheet */
+.scgames{display:flex;gap:6px;margin:4px 0 8px}
+.scg{all:unset;box-sizing:border-box;cursor:pointer;flex:1 1 0;min-width:0;border:1px solid var(--bd);border-radius:10px;background:var(--sf);padding:6px 8px;display:flex;flex-direction:column;align-items:center;gap:1px;min-height:44px}
+.scg.on{border:2px solid var(--ac)}
+.scgn{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:700}
+.scgs{font-size:13px;font-variant-numeric:tabular-nums}
+.scallb{margin:0 0 8px}.scallb.on{border-color:var(--ac)}
+.scamr{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:6px;width:100%;min-height:44px;border-top:1px solid var(--bd);font-size:13px}
+.scamr .in{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.scamr .in.r{text-align:right}
+.scamr b{flex:none;font-variant-numeric:tabular-nums}.scamr.on{font-weight:800}
+/* League › Standings (#1503). Same tokens as every other screen; numbers are right-aligned tabular figures; nothing smaller than 12px. */
+.lghelp{display:flex;justify-content:flex-end;margin:-4px 0 -4px}
+.lglink{border:0;background:transparent;color:var(--ac);font-size:13px;min-height:44px;padding:0;text-align:left}
+.lgtw{overflow-x:auto;margin:0 -4px}
+.lgt{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.lgt th{font-size:12px;font-weight:600;color:var(--mu);text-align:right;padding:4px 4px 6px;border-bottom:1px solid var(--bd);white-space:nowrap}
+.lgt td{padding:6px 4px;min-height:44px;height:44px;text-align:right;border-bottom:1px solid var(--bd);white-space:nowrap;font-size:13px;vertical-align:middle}
+.lgt tbody tr:last-child td{border-bottom:0}
+.lgt th.t,.lgt td.t{text-align:left}
+.lgt td.t{white-space:normal;line-height:1.25;width:100%}
+.lgt td.rk{color:var(--mu);font-size:12px;text-align:left}
+.lgtn{border:0;background:transparent;color:var(--tx);font-weight:600;padding:0;text-align:left;min-height:32px;overflow-wrap:anywhere}
+.lgsub{display:block;font-weight:400;color:var(--mu);font-size:12px}
+.lgtag{display:inline-block;font-size:12px;border:1px solid var(--bd);border-radius:6px;padding:0 5px;color:var(--mu);font-weight:400}
+.lgtag.cl{background:var(--ok);border-color:var(--ok);color:var(--on)}
+.lgt tr.lgcut td{height:auto;min-height:0;padding:4px;border-bottom:2px dashed var(--ac);font-size:12px;color:var(--ac);text-align:left;font-weight:600}
+.lgwhy{display:block;border:0;background:transparent;color:var(--ac);font-size:12px;padding:2px 0;text-align:left;min-height:32px}
+.lgt tr.lgsubrow td{height:auto;min-height:0;padding:2px 4px 8px;text-align:left;white-space:normal;font-size:12px;color:var(--mu)}
+.lgt tr.lgsubrow b{color:var(--tx)}
+.lgwhyx{background:var(--s2);border-radius:8px;padding:6px 8px}
+.lgtie{width:100%;border-collapse:collapse;table-layout:fixed;font-variant-numeric:tabular-nums}
+.lgtie th,.lgtie td{font-size:12px;padding:3px 2px;border-bottom:1px solid var(--bd);white-space:normal;overflow-wrap:anywhere;text-align:right;color:var(--tx)}
+.lgtie th{color:var(--mu);font-weight:600}
+.lgtie th.t,.lgtie td.t{text-align:left;width:32%}
+.lgnote{font-size:12px;border-left:3px solid var(--wn);padding:4px 8px;background:var(--s2);border-radius:4px;margin-top:6px}
+.lgn{font-size:12px;color:var(--mu);margin:6px 0 0}
+.lgtg{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;min-height:44px;border:0;border-top:1px solid var(--bd);background:transparent;padding:0;font-weight:600;font-size:14px;text-align:left}
+.lgtg.sm{font-weight:400;font-size:13px;border-top:0;min-height:40px}
+.lgtg .go,.lgbrow .go{font-size:12px;color:var(--ac);font-weight:400;flex:0 0 auto}
+.lgxb{display:flex;flex-direction:column;gap:6px;font-size:13px;padding:2px 0 6px}
+.lgl{font-size:13px}
+.lgser{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--mu);padding-left:8px}
+.lgrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.lgseg{min-width:0}
+.lgseg button{min-width:72px}
+.lgseg button[aria-disabled="true"]{opacity:.5;cursor:default}
+.lgseg.sm button{min-width:0;font-size:12px;min-height:40px}
+.lgscope{font-size:12px;color:var(--mu);margin:6px 0 2px}
+.lgx{min-width:40px;min-height:40px;border:1px solid var(--bd);border-radius:8px;background:transparent;color:var(--ac);font-size:16px;line-height:1;padding:0}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.lgwkc{display:flex;gap:6px;overflow-x:auto;padding:6px 0 4px;align-items:center}
+.lgwkc button{flex:0 0 auto;min-width:40px;min-height:40px;border:1px solid var(--bd);background:var(--sf);border-radius:8px;font-size:13px}
+.lgwkc button[aria-pressed="true"]{background:var(--ac);color:var(--on);border-color:var(--ac);font-weight:700}
+.lgwkc button[aria-disabled="true"]{color:var(--mu);opacity:.5;cursor:default}
+.lglab{flex:0 0 auto;font-size:12px;color:var(--mu);padding:0 2px 0 6px;text-transform:uppercase;letter-spacing:.06em}
+.lgsum{font-size:13px;display:flex;flex-direction:column;gap:2px;margin:4px 0}
+.lgnarrow{display:none}
+@media (max-width:360px){.lgwt .lgwide{display:none}.lgnarrow{display:block}}
+.lgkv{display:grid;grid-template-columns:1fr auto auto;gap:0 12px;font-size:13px;font-variant-numeric:tabular-nums;align-items:center}
+.lgkv>div{min-height:36px;display:flex;align-items:center;border-bottom:1px solid var(--bd)}
+.lgkv>div.h{font-size:12px;color:var(--mu);font-weight:600;min-height:28px}
+.lgkv>div.n{justify-content:flex-end}
+.lgcounts{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:4px}
+.lgcounts div{flex:1 1 0;min-width:84px;background:var(--s2);border-radius:10px;padding:8px;text-align:center}
+.lgcounts b{display:block;font-size:20px}
+.lgcounts span{font-size:12px;color:var(--mu)}
+.lgbar{display:flex;align-items:center;gap:6px;font-size:12px;font-variant-numeric:tabular-nums;min-height:28px}
+.lgbw{flex:0 0 40px}
+.lgb{display:block;height:8px;border-radius:4px;background:var(--ac);flex:0 0 auto}
+.lgbv{margin-left:auto;text-align:right}
+.lgb.w1{width:2%}.lgb.w2{width:4%}.lgb.w3{width:6%}.lgb.w4{width:8%}.lgb.w5{width:10%}.lgb.w6{width:12%}.lgb.w7{width:14%}.lgb.w8{width:16%}.lgb.w9{width:18%}.lgb.w10{width:20%}
+.lgb.w11{width:22%}.lgb.w12{width:24%}.lgb.w13{width:26%}.lgb.w14{width:28%}.lgb.w15{width:30%}.lgb.w16{width:32%}.lgb.w17{width:34%}.lgb.w18{width:36%}.lgb.w19{width:38%}.lgb.w20{width:40%}
+.lgbrow{display:grid;grid-template-columns:1fr 64px 48px 40px;align-items:center;width:100%;min-height:44px;font-variant-numeric:tabular-nums;font-size:14px;border:0;border-bottom:1px solid var(--bd);background:transparent;padding:0;text-align:left}
+.lgbrow.h{font-size:12px;color:var(--mu);font-weight:600;min-height:28px}
+.lgbrow .n{text-align:right}
+.lgpl{display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:3px 0 3px 10px;color:var(--mu)}
+.lgpl b{color:var(--tx);font-weight:400}
+.lgnw{white-space:nowrap}
+
+/* Standings presentation pass (#1503, review of ff3dc709) */
+.lgtn{overflow-wrap:normal;word-break:normal}
+@media (max-width:360px){.lgwide{display:none}.lgnarrow{display:block}}
+/* the selected team (Team's chosen team) */
+.lgt tr.lgme td,.lgcr.lgme{background:var(--s2)}
+.lgt tr.lgme td:first-child,.lgcr.lgme{box-shadow:inset 3px 0 0 var(--ac)}
+/* the bye line after seed 2: same family as the playoff line, quieter */
+.lgt tr.lgcut.lgbye td{border-bottom:1px dashed var(--ac);font-weight:600}
+/* chevrons instead of Show/Hide: the whole row is the button; the chevron turns when open */
+.lgchev{flex:0 0 auto;width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;color:var(--ac);border-left:1px solid var(--bd);margin-left:8px;padding-left:6px;box-sizing:content-box}
+.lgchev::before{content:"";width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .15s}
+[aria-expanded="true"]>.lgchev::before{transform:rotate(45deg)}
+@media (prefers-reduced-motion:reduce){.lgchev::before{transition:none}}
+.lgbrow{grid-template-columns:1fr 64px 48px 36px}
+.lgbrow .lgchev{justify-self:end}
+/* Scoring controls: one full-width row each */
+.lgctl{display:flex;flex-direction:column;gap:8px;margin-bottom:4px}
+.seg.lgfull{width:100%}
+.seg.lgfull button{flex:1 1 auto;white-space:nowrap;padding:0 6px}
+.seg.lgsmseg button{min-height:40px;font-size:12px}
+.seg.lgfull button[aria-disabled="true"]{opacity:.5;cursor:default}
+@media (max-width:360px){.seg.lgviews button{font-size:12px;padding:0 4px}}
+/* Contributions rows: value leads, rank subordinate; at 320 px the name has its own line */
+.lgcg{display:flex;flex-direction:column;font-variant-numeric:tabular-nums}
+.lgcr{display:grid;grid-template-columns:minmax(0,1fr) 64px 56px 56px 44px;align-items:center;column-gap:4px;min-height:52px;border-bottom:1px solid var(--bd);padding:4px 2px}
+.lgcr.h{min-height:28px;font-size:12px;color:var(--mu);font-weight:600}
+.lgcr>span{text-align:right}
+.lgcr>span.t{text-align:left;min-width:0}
+.lgcr .lgv{display:block;font-size:14px;font-weight:600}
+.lgcr .lgrk{display:block;font-size:12px;color:var(--mu)}
+@media (max-width:360px){.lgcr{grid-template-columns:1fr 1fr 1fr 44px;row-gap:2px}.lgcr>span.t{grid-column:1/-1}.lgcr.h>span.t{display:none}.lgcr>span:not(.t){text-align:left}.lgcr>span:last-child{text-align:right}}
+/* Contributions: the last cell opens the team's points by position or lineup slot (a bordered 44 px target, not a bare "+") */
+.lgcgo{display:inline-flex;align-items:center;justify-content:center;width:40px;min-height:44px;padding:0;border:1px solid var(--bd);border-radius:8px;background:transparent;color:var(--ac)}
+.lgcgo .lgchev{border-left:0;margin-left:0;padding-left:0}
+.lggo{color:var(--ac)}
+/* Team detail: one subtle full-row divider per row, not a line under every cell */
+.lgkv{gap:0}
+.lgkv>div{border-bottom:1px solid var(--bd);border-bottom-color:color-mix(in srgb,var(--bd) 55%,transparent)}
+.lgkv>div.n{padding-left:12px}
+/* Divisions head-to-head: team | record | team | chevron, names wrap at spaces */
+.lgpair{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto;align-items:center;gap:8px;width:100%;min-height:44px;border:0;border-bottom:1px solid var(--bd);background:transparent;padding:4px 0;font-size:13px;text-align:left}
+.lgpair .lgpb{text-align:right}
+.lgpair .lgprec{font-variant-numeric:tabular-nums;font-size:14px;padding:0 4px}
+.lgser .lgsr{display:grid;grid-template-columns:1fr 56px 12px 56px;gap:4px;font-variant-numeric:tabular-nums}
+.lgser .lgsr .n,.lgser .lgsr span:last-child{text-align:right}
+.lgser .lgsr span:nth-child(3){text-align:center}
+/* sheets: sections keep their height (the breakdown switch was squeezed away) */
+.sheet.lgsh>*{flex-shrink:0}
+.sheet.lgsh .seg{margin:2px 0}
+/* League = Scores | Standings (Keith 2026-11-28): the Standings view's own Race | Divisions | Scoring row sits under the League row and scrolls (only one row is sticky) */
+.tabs.lgsubt{margin-top:0;border-bottom:1px solid var(--bd)}
+.tabs.lgsubt button{min-height:40px;font-size:12.5px}
+.lgsample{border-color:var(--wn);margin:8px 0}.lgsample b{color:var(--wn)}
+/* Standings R16 additions (Keith 2026-11-28): movement, the playoff picture, a team's schedule */
+.lgmv{font-size:12px;font-weight:700;white-space:nowrap}
+.lgpo{margin:8px 0;display:flex;flex-direction:column;gap:4px}.lgpo.hk{border-color:var(--cr)}
+.lgprd{font-size:12px;font-weight:700;margin-top:8px}
+.lgpg{display:flex;flex-direction:column;gap:2px;padding:6px 10px;border:1px solid var(--bd);border-radius:8px}
+.lgpg.lgme{border-color:var(--ac);border-width:2px}
+.lgpg>div{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.5}
+.lgps{display:inline-block;min-width:26px;font-weight:700;color:var(--mu);font-size:12px}
+.lgsw{display:flex;gap:8px;align-items:baseline;min-height:32px;padding:4px 0}.lgsw b{flex:none;min-width:62px;font-size:13px}.lgsw span{flex:1;min-width:0;font-size:13px}
+.lgpw{border-bottom:1px solid var(--bd);padding-bottom:4px}
+.lgsg{display:flex;gap:8px;align-items:center;min-height:28px;padding-left:12px;font-size:13px}.lgsg span:nth-child(2){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lgr{flex:none;width:16px;font-weight:700}
+/* Contrast pass (Keith 2026-11-28): a fold-out row (Head-to-head, Race details, Weekly points, By position ...) is a filled button, set apart from the table
+   above it, so it can't be read as another team's row; standings tables get a heavier header rule */
+.lgtg{background:var(--s2);border:1px solid var(--bd);border-radius:10px;padding:0 4px 0 12px;margin-top:10px;color:var(--tx)}
+.lgtg.sm{border-top:1px solid var(--bd);margin-top:6px}
+.lgt th{border-bottom:2px solid var(--bd)}
+
+/* All matchups in division blocks (Keith 11-28: "grouped based on the matchups ... divisional or not ... block it off", then "it needs some more
+   contrast"). Each block has a 2px outline in the text color and a solid title band in inverse colors: dark text color for Non-division, the
+   accent for Division (plus a 6px accent bar). Every other team's three games are shaded, with a heavier rule where the team changes. The tag is
+   words, never color alone. */
+.scblk{background:var(--sf);border:2px solid var(--tx);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;flex:none}
+.scblk.dv{border-color:var(--ac);border-left-width:6px}
+.scblk .scamr{padding:0 12px}
+.scblk .scamr.z{background:var(--bg)}   /* Light: the page tint (1.27:1 against the card) */
+[data-skin="dark"] .scblk .scamr.z,[data-skin="hc"] .scblk .scamr.z{background:var(--s2)}
+.scblk .scamr.nt{border-top:2px solid var(--tx)}   /* the next team's three games */
+.scbh{display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 12px;font-size:14px;background:var(--tx);color:var(--sf)}
+.scblk.dv .scbh{background:var(--ac);color:var(--on)}
+.scbh .in{flex:1;min-width:0}
+.scbh .sctl{display:block;font-size:13px;font-weight:700;margin-top:2px}   /* your division's record so far */
+.scbh .mu{color:inherit;font-weight:400}
+.scblk .scbh + .scamr{border-top:0}
+.sctag{flex:none;font-size:12px;font-weight:700;line-height:1;padding:5px 8px;border-radius:999px;border:1.5px solid var(--bd);color:var(--tx);white-space:nowrap}
+.sctag.dv{background:var(--ac);border-color:var(--ac);color:var(--on)}
+.scbh .sctag{border-color:currentColor;color:inherit;background:transparent}
+.scbh .sctag.dv{background:var(--on);border-color:var(--on);color:var(--ac)}
+.scgcap{display:flex;align-items:center;gap:8px;margin:2px 0 6px}
+
+/* ---- One look across the app (Keith 2026-11-28: "do a review of the site and ensure [it's] consistent throughout ... we have color contrast in
+   scoring but not divisions"). Four shared patterns, measured in every skin:
+   1. A boxed group has a 2px outline in the text color and a solid title band in inverse colors: Scores' All matchups blocks, Standings' division
+      cards and playoff brackets, Performance's position groups. (Accent band: a division block in Scores. Red band: the Hawk Tuah Bowl.)
+   2. A group inside a card is a shaded sub-header with a 2px rule in the text color: Roster's position groups, Contracts' year groups.
+   3. A fold-out is one filled button with a chevron: Race details, Head-to-head, Weekly points, Rules and totals, Bench.
+   4. Tags are pills; filter chips are 44px tall; table headers sit on a 2px rule. ---- */
+.card.bandc{border:2px solid var(--tx);padding-top:0;overflow:hidden}
+.card.bandc>h2.band{display:flex;align-items:center;gap:8px;min-height:44px;margin:0 -12px 8px;padding:6px 12px;background:var(--tx);color:var(--sf);font-size:14px;font-weight:700;letter-spacing:0;text-transform:none}
+.card.bandc>h2.band .in{flex:1;min-width:0}
+.card.bandc>h2.band .sctag{border-color:currentColor;color:inherit;background:transparent}
+.card.lgpo.hk.bandc{border-color:var(--cr)}
+.card.lgpo.hk.bandc>h2.band{background:var(--cr);color:var(--on)}
+/* Performance: the position band joined to its card */
+.gh2{min-height:44px;border:2px solid var(--tx);border-bottom:0;border-radius:12px 12px 0 0;background:var(--tx);color:var(--sf);font-weight:700;font-size:14px;padding:4px 12px}
+.gh2 span:last-child{color:inherit;font-weight:600;font-size:13px}
+.gh2 + .card{border:2px solid var(--tx);border-top:0;border-radius:0 0 12px 12px;margin-top:-8px}
+.gh2.xth{border-bottom:2px solid var(--tx);border-radius:12px}
+/* sub-headers inside a card */
+.lps,.gh3{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:36px;margin:0 -12px;padding:4px 12px;background:var(--bg);border-top:2px solid var(--tx);border-bottom:1px solid var(--bd);font-size:13px;font-weight:700;letter-spacing:0;text-transform:none;color:var(--tx)}
+[data-skin="dark"] .lps,[data-skin="hc"] .lps,[data-skin="dark"] .gh3,[data-skin="hc"] .gh3{background:var(--s2)}
+.gh3 span:last-child{color:var(--tx);font-weight:600}
+/* fold-outs */
+.xt,.lgtg,.lsh.sct{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;margin-top:8px;padding:0 12px;background:var(--s2);border:1px solid var(--bd);border-radius:10px;color:var(--tx);font-size:14px;font-weight:700;text-align:left}
+.lgtg.sm{font-size:14px;font-weight:700;margin-top:8px;border-top:1px solid var(--bd)}
+.xt .go,.lgtg .go,.lsh.sct .chev{margin-left:auto;color:var(--tx);font-size:13px;font-weight:600}
+/* tags, chips, table headers */
+.lgtag{border-radius:999px;border-width:1.5px;padding:1px 8px;color:var(--tx);font-weight:600}
+.chipb{min-height:44px;border:1.5px solid var(--bs)}
+.tbl th,.lgt th,.thead{border-bottom:2px solid var(--bd);font-weight:700}
+.lgtg .lgchev{border-left:0;padding-left:0;margin-left:auto;color:var(--tx)}   /* the same plain chevron as every other fold-out */
+/* every fold-out draws the same chevron (the ▸ / ▾ character stays in the page for readers that ignore aria-hidden, at zero size) */
+.xt .go,.lsh .chev{font-size:0;flex:0 0 auto;width:20px;height:20px;padding:0;margin-left:auto;display:inline-flex;align-items:center;justify-content:center;color:var(--tx)}
+.xt .go::before,.lsh .chev::before{content:"";width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform .15s}
+.xt[aria-expanded="false"] .go::before,.lsh[aria-expanded="false"] .chev::before{transform:rotate(-45deg)}
+@media (prefers-reduced-motion:reduce){.xt .go::before,.lsh .chev::before{transition:none}}
+.scps .scpsw{display:block;font-weight:400;margin-top:2px}   /* projected standings: this week's projected result under each name */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* Home › Needs you: rows that open the screen that fixes them; an item that needs you carries the warning bar (words say it too) */
+.hnr{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;min-height:52px;padding:6px 0;border-top:1px solid var(--bd);cursor:pointer;color:var(--tx)}
+.hneed .band + .hnr{border-top:0}
+.hnr .in{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.hnr .in b{font-size:14px}.hnr .in small{font-size:12.5px;color:var(--mu)}
+.hnr.wn{box-shadow:inset 4px 0 0 var(--wn);padding-left:12px}
+.hnr .lgchev{border-left:0;padding-left:0;margin-left:auto;color:var(--tx)}
+.hnr:focus-visible{outline:3px solid var(--fc);outline-offset:-3px}
+.card.bandc.sccard>h2.band{margin-bottom:0}
+.card.bandc.sccard{gap:8px}
+.sheet .lps.wklater{margin:8px -16px 0;padding-left:16px;padding-right:16px}   /* the week sheet's Later weeks heading spans the sheet */
+/* League › Schedule (Keith 2026-11-28): a team's weeks, one row each: the week, its opponents (with the score once played), the Division tag and the week's record */
+.skr{display:flex;align-items:flex-start;gap:8px;padding:8px 0;border-top:1px solid var(--bd);font-size:13px}
+.skcard .lps + .skr{border-top:0}
+.skr.now{box-shadow:inset 4px 0 0 var(--ac);padding-left:10px}
+.skw{flex:0 0 44px;font-weight:700;display:flex;flex-direction:column}.skw small{font-weight:600;color:var(--ac);font-size:12px}
+.skos{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.sko{display:flex;gap:6px;align-items:baseline}.sko .in{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sko b{flex:none;font-variant-numeric:tabular-nums}
+.skrt{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:4px}.skrec{font-variant-numeric:tabular-nums}
+/* League › Transactions (Keith 2026-11-28): filter chips wrap (never a sideways strip); each move a card: team, kind, time; + added, − dropped */
+.txf{display:flex;flex-wrap:wrap;gap:6px;padding:4px 0 8px}
+.lps.txday{background:none;border:0;margin:14px 0 6px;padding:0 2px;min-height:0;font-size:13px;font-weight:700;color:var(--tx)}   /* a day heading on the page, not a band */
+.txcard{display:flex;flex-direction:column;gap:4px;margin-bottom:8px}
+.txh{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.txh b{flex:1;min-width:0}
+.txl{display:flex;gap:8px;align-items:baseline;font-size:14px}.txl .in{flex:1;min-width:0}
+.txs{flex:0 0 14px;font-weight:800;text-align:center}.txs.ok{color:var(--ok)}.txs.cr{color:var(--cr)}
+.txside .lps{margin:4px -12px 2px}
+.txc{font-size:13px;color:var(--tx);border-left:3px solid var(--bd);padding:2px 0 2px 10px;margin-top:4px;white-space:pre-wrap;overflow-wrap:anywhere}
+/* NFL scores (Keith 2026-11-28): one card per game, the two teams stacked with records and scores, the clock or kickoff on the right */
+.scbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.scbtns .btn{width:100%;min-height:44px}.srv{text-align:right;max-width:60%}.srv>span{display:block}
+.nflg{display:grid;grid-template-columns:1fr auto;gap:4px 10px;margin-bottom:8px}
+.nflg.live{border-color:var(--ac);border-width:2px}
+.nflrows{display:flex;flex-direction:column;gap:4px;min-width:0}
+.nflt{display:flex;align-items:baseline;gap:8px;font-size:15px}.nflt .in{flex:1;min-width:0}.nflt.won b{font-weight:800}
+.nfls{flex:none;font-variant-numeric:tabular-nums;font-size:16px}
+.nflp{color:var(--ac);font-size:12px}
+.nflst{align-self:center;text-align:right;font-size:13px;border-left:1px solid var(--bd);padding-left:10px}
+.nflft{grid-column:1 / -1;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;flex-wrap:wrap}
+.nflt .nfllg{flex:0 0 22px;width:22px;height:22px;display:inline-block}.nflt .nfllg img{width:22px;height:22px;object-fit:contain;display:block}
+.nflst small{display:block;color:var(--mu);font-size:12px;margin-top:2px}
+.nfllead{grid-column:1 / -1;display:flex;flex-direction:column;gap:2px;font-size:12.5px;border-top:1px solid var(--bd);padding-top:6px}
+.nflgo{margin-top:2px}
+/* a card inside a sheet keeps its full height (the sheet scrolls); a clipped card hid Game stats rows (found 11-28) */
+.sheet > .card{flex:none}
+.nflpts{color:var(--ac)}.lgt th.nflptc,.lgt td.nflptc{border-left:1px solid var(--bd);padding-left:8px}
+
+/* player news and depth charts (Keith 2026-11-29, "Player card + Market") */
+.rsl{display:flex;flex-direction:column}
+.rsn{display:flex;flex-direction:column;gap:3px;padding:10px 0;border-bottom:1px solid var(--bd)}
+.rsn:last-child{border-bottom:0}
+.rsh{font-weight:700;color:var(--tx);text-decoration:none;line-height:1.3}
+a.rsh:after{content:" ↗";color:var(--mu);font-weight:400}
+.rsp{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.rstg{display:inline-block;margin-left:4px;padding:0 5px;border-radius:6px;font-size:12px;line-height:16px;background:var(--s2);color:var(--mu)}
+.rstg.me{background:var(--ac);color:var(--on)}
+.rstg.fa{border:1px solid var(--bd)}
+.rsdt{padding:8px 0;border-bottom:1px solid var(--bd);display:grid;grid-template-columns:auto 1fr;gap:2px 8px;align-items:baseline}
+.rsdt:last-child{border-bottom:0}
+.rsdt .link{justify-self:end}
+.rsdt .rsdl{grid-column:1/-1}
+.rsdc{font-size:15px}
+.rsdl{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;padding:4px 0}
+.rsdl>.mu.sm{min-width:62px}
+.rsds{min-width:44px;font-weight:700;font-size:12px;color:var(--mu)}
+.rsdp{white-space:nowrap}
+.rsinj{color:var(--cr);font-weight:700;font-size:12px}
+.rsrow{padding-left:0}
+.rsmfl{margin-top:12px;text-align:center;text-decoration:none}
+
+/* depth chart grid (Keith 2026-11-29: "Depth chart is clunky") */
+.rsgw{padding:4px 10px}
+.rsg{display:flex;flex-direction:column}
+.rsgh,.rsgr{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,1fr);gap:6px;align-items:center}
+.rsgh{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mu);padding:8px 0;border-bottom:2px solid var(--bd)}
+.rsgt{border-bottom:1px solid var(--bd);padding:4px 0}
+.rsgt:last-child{border-bottom:0}
+.rsgr{min-height:30px;align-items:start;padding:3px 0}
+.rsgc{font-weight:800;font-size:14px;text-align:left;background:none;border:0;padding:0;color:var(--tx);min-height:30px}
+.rsgs{font-size:12px;font-weight:700;color:var(--mu)}
+.rsc{display:flex;align-items:baseline;gap:4px;min-width:0}
+.rsn2{background:none;border:0;padding:0;font:inherit;font-size:14px;color:var(--tx);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.rsc.me .rsn2{color:var(--ac);font-weight:700}
+.rsm{font-size:12px;color:var(--mu);white-space:nowrap}
+.rsm.me{color:var(--ac);font-weight:700}
+.rsm.fa{color:var(--ok);font-weight:700}
+.rsb{display:flex;flex-direction:column;gap:2px;min-width:0}
+.rsbi{display:flex;align-items:baseline;gap:4px;min-width:0}
+.rso{font-size:12px;color:var(--mu);min-width:9px}
+.rsx{font-size:12px}
+
+/* reported layer (Keith 2026-11-29 "A"): reporters' posts and team-site headlines */
+.rsa{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline}
+.rst{line-height:1.35;white-space:pre-line;overflow-wrap:anywhere}
+.rsv{font-size:12px;color:var(--ac);text-decoration:none;align-self:flex-start}
+.rsp .mu.sm{margin-right:2px}
+
+/* News, one card per player (Keith 2026-11-29: "feels messy ... consolidate") */
+.rnsel{display:grid;grid-template-columns:1.25fr 1fr .8fr;gap:6px}
+.rnsel .mksel{min-width:0;width:100%}
+.rnsel label{display:flex;flex-direction:column;min-width:0}
+.rnlist{display:flex;flex-direction:column;gap:8px}
+.rnc{background:var(--sf);border:1px solid var(--bd);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:6px}
+.rnh{display:flex;align-items:center;gap:10px}
+.rnf{width:40px;height:40px;flex:none}
+.rnw{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;min-width:0}
+.rnw .plk{font-weight:700}
+.rnl{font-weight:700;color:var(--tx);text-decoration:none;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.rnl.post{font-weight:500;-webkit-line-clamp:3}
+.rnl.sm{font-size:14px;-webkit-line-clamp:2}
+.rnm{display:block}
+.rnx{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--bd);padding-top:8px}
+.rnxi{display:flex;flex-direction:column;gap:2px;padding:6px 0}
+.card.rnlist .rnxi+.rnxi{border-top:1px solid var(--bd)}
+.rnc>.link{align-self:flex-start;min-height:36px;padding:0;text-align:left}
+
+/* News › Hot right now (Keith 2026-11-29) */
+.rnhot{padding-bottom:4px}
+.rnhr{display:flex;flex-direction:column;gap:4px;padding:10px 0;border-bottom:1px solid var(--bd)}
+.rnhr:last-of-type{border-bottom:0}
+.rnbs{display:flex;flex-wrap:wrap;gap:6px}
+.rnb{font-size:12px;font-weight:700;padding:1px 7px;border-radius:999px;background:var(--s2);color:var(--tx)}
+.rnb.up{color:var(--ok)}
+.rnb.dn{color:var(--cr)}
+.rnhl{display:flex;flex-direction:column;gap:2px}
+
+/* Test target hero: his NFL team's logo at the right (Keith 2026-11-29), no helmet placeholder on the headshot */
+.hlogo{flex:0 0 auto;width:clamp(52px,16vw,68px);aspect-ratio:1;display:grid;place-items:center}
+.hlogo img{width:100%;height:100%;object-fit:contain}
+.hlogo img[hidden]{display:none}
+.scbtns .btn:only-child{grid-column:1/-1}
+/* Contracts R17a (Keith 2026-11-29 "Contracts - Chips and Actions Chips"): the action chips, each action's eligible players, the profile's open action */
+/* Team › Contracts: each player's open actions on his row (Keith 2026-11-29: no separate bucket) */
+.cxacts{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}
+.cxa{min-height:44px;padding:0 14px;border-radius:99px;border:1.5px solid var(--ac);background:transparent;color:var(--ac);font:inherit;font-size:14px;font-weight:700}
+.cxa.soon{border-color:var(--wn);color:var(--wn)}
+.cxa.now{border-color:var(--cr);color:var(--cr)}
+.cxwait{margin:0 2px 8px}
+.cxp{margin-bottom:10px}
+/* the profile's one Actions box: a contract action button carries its deadline on a second line */
+.cxpi{display:flex;flex-direction:column;gap:2px;padding:8px 2px;font-size:15px}
+.cxpi small{font-size:13px;color:var(--mu)}
+.cxo{display:flex;justify-content:space-between;gap:10px;min-height:32px;align-items:center;font-size:15px}
+.cxo span:last-child{color:var(--mu);font-size:13px;text-align:right}
+/* Contracts R17b: Extend sheet */
+.cxopts{display:grid;gap:8px;margin-bottom:10px}
+.cxopt{display:grid;gap:2px;min-height:56px;padding:10px 12px;border-radius:12px;border:1.5px solid var(--bs);background:transparent;color:var(--tx);text-align:left;font:inherit;font-size:14px}
+.cxopt[aria-pressed="true"]{border-color:var(--ac);box-shadow:inset 0 0 0 1px var(--ac)}
+.cxopt span{color:var(--mu);font-size:13px;overflow-wrap:anywhere}
+.cxba{display:grid;gap:0;margin-bottom:8px;border-top:1px solid var(--bd)}
+.cxba>div{display:grid;grid-template-columns:minmax(72px,0.8fr) minmax(0,1fr) minmax(0,1fr);gap:8px;padding:8px 0;border-bottom:1px solid var(--bd);font-size:13px}
+.cxba span{min-width:0;overflow-wrap:anywhere}
+.cxbh{color:var(--mu);font-weight:700}
+
+
+.cxerr{color:var(--cr);font-weight:700}
+.cxin{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;font-size:15px}
+.cxinw{display:inline-flex;align-items:center;gap:4px;font-weight:700}
+.cxinw input{width:5.5em;min-height:44px;padding:0 10px;border-radius:10px;border:1.5px solid var(--bs);background:var(--sf);color:var(--tx);font:inherit;font-size:16px;text-align:right}
+.cxopt:disabled{opacity:.6}
+
+/* R19 visual fixes (assessment C, 2026-11-29): every tap target reaches 44px. The small controls keep their look and their row height; an
+   invisible ::after widens what a finger can hit. */
+.mkplus,.scpb{position:relative;z-index:1}
+.mkl .mkname,.mkcard .mkname,.scs .plk,.scr .plk{position:relative;z-index:1}   /* above the line under them; never inside a sticky-header table */
+.mkplus::after{content:"";position:absolute;inset:-9px}   /* inset is from the padding box: 26px + 18px = 44px */
+.scpb::after{content:"";position:absolute;inset:-6px -4px}
+/* name links clip long names (overflow:hidden), so they grow by padding, with an equal negative margin so rows keep their height */
+.mkl .mkname,.mkcard .mkname,.scs .plk,.scr .plk{padding-block:12px;margin-block:-12px}
+
+/* Cap & picks (Keith 2026-11-29 "1"): the viewed team's picks by year; every team's room in one table */
+.pkrow{display:grid;grid-template-columns:3.2em minmax(0,1fr);gap:8px;padding:8px 0;border-bottom:1px solid var(--bd);font-size:15px}
+.pkrow:last-of-type{border-bottom:0}
+.pkrow small{display:block;color:var(--mu);font-size:13px;margin-top:2px}
+.capallb{margin-top:10px}
+.capall{display:grid;grid-template-columns:minmax(0,1.2fr) 1fr 1fr 0.9fr;gap:6px;align-items:center;width:100%;min-height:44px;padding:6px 2px;border:0;border-bottom:1px solid var(--bd);background:transparent;color:var(--tx);font:inherit;font-size:14px;text-align:right}
+.capall span:first-child{text-align:left;overflow-wrap:anywhere}
+.capallh{color:var(--mu);font-size:12px;font-weight:700;min-height:32px}
+
+/* Keith 2026-11-30: Contracts filters in one compact block (groups wrap as units; a wider gap between groups than inside one) */
+.ctfl{gap:6px 14px;margin:8px 0 6px}
+.ctfl .cg{display:inline-flex;flex-wrap:wrap;gap:6px}
+.ctsort{margin-bottom:4px}
+
+/* Players (R22, Keith 2026-11-30): search and the season's leaders */
+.fdtop{display:flex;gap:8px;align-items:center;padding:6px 0}
+.fdtop input[type="search"]{flex:1;min-width:0;box-sizing:border-box;min-height:44px;font-size:16px;padding:0 12px;border:1px solid var(--bd);border-radius:10px;background:var(--sf);color:var(--tx)}
+.fdtop .btn{flex:none}
+.fdnote{margin:2px 0 6px}
+.fdhp{flex:1;min-width:0;white-space:nowrap}
+.fdr .fdk{flex:none;width:24px;text-align:right;font-variant-numeric:tabular-nums;font-size:12px;color:var(--mu)}
+.fdr .in{flex:1;min-width:0}
+
+/* League calendar (R23, Keith 2026-11-30) */
+.calh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+.calr{display:flex;gap:10px;padding:6px 0;border-top:1px solid var(--bd)}
+.calr:first-of-type{border-top:0}
+.calr .cald{flex:0 0 92px;font-size:13px;color:var(--mu);font-variant-numeric:tabular-nums}
+.calr .call{flex:1;min-width:0;font-size:14px}
+.calr.past{opacity:.7}
+.calb{padding:0 16px 16px}
+
+/* Rules (R24, Keith 2026-11-30): 🔍 › Rules */
+.fdseg{margin:6px 0 2px}
+.rbrow{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:10px 12px;border-bottom:1px solid var(--bd);font-size:15px;color:var(--tx)}
+.rbrow:last-child{border-bottom:0}
+.rbrow>span:first-child{flex:1;min-width:0}
+.rbrow .go{flex:none;color:var(--mu);font-size:18px}
+.rbone{display:block;margin-top:2px;line-height:1.35}
+.card.rows.rbq .rbrow{font-weight:600}
+.rbback{min-height:44px;padding:0 2px;font-size:15px}
+.card.rbt h2{margin:0 0 6px;font-size:20px;text-transform:none;letter-spacing:0;color:var(--tx);font-weight:700}
+.rblead{margin:0 0 8px;font-size:16px;line-height:1.4;font-weight:600}
+.rbnums{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.rbnum{padding:4px 10px;border-radius:999px;background:var(--sf);border:1px solid var(--bd);font-size:13px}
+.rbnum b{font-size:15px}
+.rbl{margin:4px 0 8px;padding-left:20px;line-height:1.45;font-size:15px}
+.rbl li{margin:4px 0}
+.rbex{margin:6px 0;padding:8px 10px;border-radius:10px;background:var(--sf);font-size:14px}
+.rbex .rbl{font-size:14px}
+.rbtw{overflow-x:auto;margin:4px 0 8px}
+.rbtab{border-collapse:collapse;font-size:13px;min-width:100%}
+.rbtab th,.rbtab td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--bd);vertical-align:top}
+.rbtab th{font-size:12px;color:var(--mu)}
+mark{background:color-mix(in srgb,var(--ac) 22%,transparent);color:inherit;border-radius:3px;padding:0 1px}
+.rbfoot{margin:10px 0 4px}
+
+/* All teams › Adjustments (Keith 2026-11-30) */
+.capseg{margin:0 0 8px}
+
+/* Design review A8 (11-30): Home's game rows are buttons */
+.scminib{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:8px;width:100%;min-height:44px;border-top:1px solid var(--bd);font-size:14px;color:var(--tx)}
+.scminib .lgchev{flex:none;border-left:0;padding-left:0;margin-left:0;color:var(--tx)}   /* the plain chevron the Needs you rows use */
+.hnr .in.hsign{display:block}   /* A5: the sign-in line and its How on one line */
+
+/* Keith 2026-11-30: a sheet that is only being redrawn does not slide up again */
+.layer .sheet.still{animation:none}
+
+/* D1 (11-30): the Settings gear beside ⓘ */
+.ib .gear{display:block;margin:auto}
+
+/* D2 (11-30): the links to a Rules topic */
+.rblink{margin:4px 0 8px}
+.rblink .link{min-height:44px;font-size:14px}
+
+/* D3 (Keith 2026-11-30, "tighten"): All teams in the cap card's heading row; the action chips' own row */
+.cardh{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.cardh h2{margin-bottom:0}
+.cardh .capalll{flex:none;min-height:44px;font-size:14px;font-weight:600}
+.ctact{margin:8px 0 0}
+.ctact .ch{border-color:var(--ac);color:var(--ac);font-weight:600}
+.ctact .ch[aria-pressed="true"]{color:var(--on)}
+.ctact + .ctfl{margin-top:6px}
+/* D3: Breakdown under Total cap; the sort is one row at 320 px (each button as wide as its words) */
+.capt .link{min-height:44px;margin-right:-6px}
+.seg4.ctsort{flex-wrap:nowrap}
+.seg4.ctsort button{flex:1 1 auto;white-space:nowrap;font-size:12px;padding:0 6px;border-bottom:0}
+@media (max-width:359px){.seg4.ctsort button{flex:1 1 auto;font-size:12px;border-right:1px solid var(--bd)}.seg4.ctsort button:last-child{border-right:0}}
+.card .capfig{align-items:flex-start}   /* D3: the big figure stays at the top beside Total cap and Breakdown */
+/* R33 player card (Keith 2026-12-02): the Schedule tab's season table, and the injury line under the player's name */
+.plsch td.t{width:auto;white-space:normal}
+.plsch td:nth-child(2){white-space:nowrap}
+.plsch small.plrk{display:block;font-size:12px}
+.plinj{display:block;width:100%;min-height:44px;margin-top:6px;padding:8px 10px;border:1px solid var(--wn);border-radius:10px;background:var(--sf);color:var(--wn);font-size:13px;font-weight:600;text-align:left}
+.ptabs.p5{grid-template-columns:1fr 1.35fr 1fr .8fr .75fr}

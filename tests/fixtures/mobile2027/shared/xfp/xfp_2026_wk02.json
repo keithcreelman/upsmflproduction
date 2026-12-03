@@ -1,0 +1,262 @@
+{
+ "componentsAtUtc": "2026-12-01T11:05:25Z",
+ "fetchedAtUtc": "2026-09-23T14:33:24Z",
+ "players": {
+  "00-0032764": {
+   "fpBase": 18.3,
+   "gsis": "00-0032764",
+   "matchedBy": "crosswalk",
+   "mfl": "12626",
+   "name": "Derrick Henry",
+   "pos": "RB",
+   "team": "BAL",
+   "xfp": 17.84,
+   "xfpBase": 16.56
+  },
+  "00-0033288": {
+   "fpBase": 20.6,
+   "gsis": "00-0033288",
+   "matchedBy": "crosswalk",
+   "mfl": "13299",
+   "name": "George Kittle",
+   "pos": "TE",
+   "team": "SF",
+   "xfp": 12.23,
+   "xfpBase": 12.43
+  },
+  "00-0033555": {
+   "fpBase": 4.0,
+   "gsis": "00-0033555",
+   "matchedBy": "crosswalk",
+   "mfl": "13289",
+   "name": "Mack Hollins",
+   "pos": "WR",
+   "team": "NE",
+   "xfp": 3.23,
+   "xfpBase": 3.22
+  },
+  "00-0034857": {
+   "fpBase": 51.22,
+   "gsis": "00-0034857",
+   "matchedBy": "crosswalk",
+   "mfl": "13589",
+   "name": "Josh Allen",
+   "pos": "QB",
+   "team": "BUF",
+   "xfp": 37.81,
+   "xfpBase": 37.61
+  },
+  "00-0035659": {
+   "fpBase": 7.4,
+   "gsis": "00-0035659",
+   "matchedBy": "crosswalk",
+   "mfl": "14109",
+   "name": "Terry McLaurin",
+   "pos": "WR",
+   "team": "WAS",
+   "xfp": 21.01,
+   "xfpBase": 21.37
+  },
+  "00-0036139": {
+   "fpBase": 6.6,
+   "gsis": "00-0036139",
+   "matchedBy": "crosswalk",
+   "mfl": "14823",
+   "name": "Rico Dowdle",
+   "pos": "RB",
+   "team": "PIT",
+   "xfp": 6.0,
+   "xfpBase": 5.99
+  },
+  "00-0036912": {
+   "fpBase": 29.1,
+   "gsis": "00-0036912",
+   "matchedBy": "crosswalk",
+   "mfl": "15282",
+   "name": "DeVonta Smith",
+   "pos": "WR",
+   "team": "PHI",
+   "xfp": 24.12,
+   "xfpBase": 24.16
+  },
+  "00-0037238": {
+   "fpBase": 9.7,
+   "gsis": "00-0037238",
+   "matchedBy": "crosswalk",
+   "mfl": "15751",
+   "name": "Drake London",
+   "pos": "WR",
+   "team": "ATL",
+   "xfp": 8.9,
+   "xfpBase": 8.9
+  },
+  "00-0037545": {
+   "fpBase": 7.1,
+   "gsis": "00-0037545",
+   "matchedBy": "crosswalk",
+   "mfl": "16080",
+   "name": "Rashid Shaheed",
+   "pos": "WR",
+   "team": "SEA",
+   "xfp": 11.83,
+   "xfpBase": 11.56
+  },
+  "00-0037834": {
+   "fpBase": 36.28,
+   "gsis": "00-0037834",
+   "matchedBy": "crosswalk",
+   "mfl": "15698",
+   "name": "Brock Purdy",
+   "pos": "QB",
+   "team": "SF",
+   "xfp": 23.45,
+   "xfpBase": 23.41
+  },
+  "00-0038935": {
+   "fpBase": 4.9,
+   "gsis": "00-0038935",
+   "matchedBy": "crosswalk",
+   "mfl": "16269",
+   "name": "Brenton Strange",
+   "pos": "TE",
+   "team": "JAX",
+   "xfp": 4.25,
+   "xfpBase": 4.17
+  },
+  "00-0039424": {
+   "fpBase": 12.0,
+   "gsis": "00-0039424",
+   "matchedBy": "crosswalk",
+   "mfl": "16788",
+   "name": "Devaughn Vele",
+   "pos": "WR",
+   "team": "NO",
+   "xfp": 13.72,
+   "xfpBase": 13.58
+  },
+  "00-0039738": {
+   "fpBase": 11.2,
+   "gsis": "00-0039738",
+   "matchedBy": "crosswalk",
+   "mfl": "16593",
+   "name": "Blake Corum",
+   "pos": "RB",
+   "team": "LA",
+   "xfp": 8.18,
+   "xfpBase": 8.1
+  },
+  "00-0039793": {
+   "fpBase": 8.6,
+   "gsis": "00-0039793",
+   "matchedBy": "crosswalk",
+   "mfl": "16723",
+   "name": "AJ Barner",
+   "pos": "TE",
+   "team": "SEA",
+   "xfp": 5.23,
+   "xfpBase": 4.81
+  },
+  "00-0040134": {
+   "fpBase": 1.8,
+   "gsis": "00-0040134",
+   "matchedBy": "crosswalk",
+   "mfl": "17082",
+   "name": "Pat Bryant",
+   "pos": "WR",
+   "team": "DEN",
+   "xfp": 1.71,
+   "xfpBase": 1.71
+  },
+  "00-0040506": {
+   "fpBase": 0.0,
+   "gsis": "00-0040506",
+   "matchedBy": "crosswalk",
+   "mfl": "17360",
+   "name": "Myles Price",
+   "pos": "WR",
+   "team": "MIN",
+   "xfp": 1.32,
+   "xfpBase": 1.31
+  },
+  "00-0040719": {
+   "fpBase": 14.6,
+   "gsis": "00-0040719",
+   "matchedBy": "crosswalk",
+   "mfl": "17052",
+   "name": "Bhayshul Tuten",
+   "pos": "RB",
+   "team": "JAX",
+   "xfp": 14.99,
+   "xfpBase": 15.21
+  },
+  "00-0040737": {
+   "fpBase": 20.8,
+   "gsis": "00-0040737",
+   "matchedBy": "crosswalk",
+   "mfl": "17107",
+   "name": "Terrance Ferguson",
+   "pos": "TE",
+   "team": "LA",
+   "xfp": 20.61,
+   "xfpBase": 20.6
+  },
+  "00-0040784": {
+   "fpBase": 9.2,
+   "gsis": "00-0040784",
+   "matchedBy": "crosswalk",
+   "mfl": "17051",
+   "name": "Quinshon Judkins",
+   "pos": "RB",
+   "team": "CLE",
+   "xfp": 12.23,
+   "xfpBase": 12.18
+  },
+  "00-0041037": {
+   "fpBase": 21.1,
+   "gsis": "00-0041037",
+   "matchedBy": "name+position+team",
+   "mfl": "17500",
+   "name": "Denzel Boston",
+   "pos": "WR",
+   "team": "CLE",
+   "xfp": 11.35,
+   "xfpBase": 11.48
+  },
+  "00-0041096": {
+   "fpBase": 2.6,
+   "gsis": "00-0041096",
+   "matchedBy": "name+position+team",
+   "mfl": "17478",
+   "name": "Kaytron Allen",
+   "pos": "RB",
+   "team": "WAS",
+   "xfp": 3.13,
+   "xfpBase": 2.95
+  },
+  "00-0041436": {
+   "fpBase": 2.8,
+   "gsis": "00-0041436",
+   "matchedBy": null,
+   "mfl": null,
+   "name": "DJ Herman",
+   "pos": "RB",
+   "team": "MIA",
+   "xfp": 4.3,
+   "xfpBase": 4.24
+  },
+  "00-0041496": {
+   "fpBase": 14.8,
+   "gsis": "00-0041496",
+   "matchedBy": "name+position+team",
+   "mfl": "17477",
+   "name": "Jonah Coleman",
+   "pos": "RB",
+   "team": "DEN",
+   "xfp": 10.2,
+   "xfpBase": 9.54
+  }
+ },
+ "season": 2026,
+ "source": "FIXTURE: team 0010's offensive players (and any unmatched row) copied from site/wire/data/xfp_2026_wk02.json on 2026-11-30",
+ "week": 2
+}

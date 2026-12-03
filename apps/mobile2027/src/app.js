@@ -1,0 +1,1753 @@
+/* UPS 2027 Preview 0: the controller. Loads the public reads, draws the screens, handles taps.
+   The only things stored on the phone are two display choices (skin, position colors) and the last team viewed. */
+(function () {
+  "use strict";
+  var U = window.UPS2027, cfg = window.UPS2027_CONFIG;
+  var appEl = document.getElementById("app");
+  // Recorded-data mode (config.js: data "recorded", the committed default): every read is answered from the snapshot bundled with the page
+  // (recorded_data.js), by lib/recorded.js, and nothing is requested. `recordedInfo` carries the snapshot's time for the marker at the top.
+  var recordedFeed = null, recordedInfo = null;
+  if (cfg.data === "recorded") {
+    var bundle = window.UPS2027_RECORDED;
+    recordedFeed = U.recorded ? U.recorded.createFetch(bundle) : null;
+    var recAt = bundle && bundle.meta ? bundle.meta.recordedAt : "";
+    recordedInfo = { at: String(recAt || ""), label: U.format.etRecorded(recAt) || "at a time that could not be read", later: "", box: "" };
+    // R7: the parts recorded after the league data (game stats, season totals, projections) and their own capture window, from meta.parts
+    var parts = bundle && bundle.meta && Array.isArray(bundle.meta.parts) ? bundle.meta.parts.slice(1) : [];
+    var lo = null, hi = null;
+    parts.forEach(function (pt) {
+      if (pt && pt.from && (lo === null || Date.parse(pt.from) < Date.parse(lo))) lo = pt.from;
+      if (pt && pt.to && (hi === null || Date.parse(pt.to) > Date.parse(hi))) hi = pt.to;
+      if (pt && pt.label === "game stats") recordedInfo.box = U.format.etRange(pt.from, pt.to, true);
+    });
+    if (lo && hi) recordedInfo.later = U.format.etRange(lo, hi, false);
+  }
+  // The page's one fetch. It is the loader's only way out, and it refuses outright while Sample mode is on (a third guard,
+  // behind the two in loadCore/loadPenalty). In recorded mode it answers from the snapshot and NEVER reaches the network, even when the snapshot
+  // is missing (the read then fails like any other failed read). Any data mode but the two known ones is refused. The build scan allows exactly the one
+  // network line below and no other reference to fetch.
+  function guardedFetch(url, opts) {
+    if (S.sample.on) return Promise.reject(new Error("Sample mode: no requests are made"));
+    if (cfg.data === "recorded") return recordedFeed ? recordedFeed(url, opts) : Promise.reject(new Error("The recorded data did not load"));
+    if (cfg.data !== "live") return Promise.reject(new Error("Unknown data mode: no request is made"));
+    return window.fetch(url, opts);
+  }
+  var loader = U.data.createLoader(cfg, guardedFetch);
+  var known = {}; // photo addresses that already loaded this visit
+  var gen = 0; // bumped whenever Sample mode changes or a load starts, so a read that finishes late is dropped
+
+  function pref(k, d) { try { var v = localStorage.getItem("ups2027-p0-" + k); return v === null ? d : v; } catch (e) { return d; } }
+  function setPref(k, v) { try { localStorage.setItem("ups2027-p0-" + k, v); } catch (e) { /* private window or blocked storage: the choice just is not remembered */ } }
+
+  var S = {
+    model: null, load: { core: "loading", coreNotes: [], error: "" }, penalty: { state: "idle" },
+    teamId: pref("team", ""), tab: "team", sub: "roster", view: "lineup", open: {}, flags: {},
+    wk: null, // the week on screen; null means the current lineup week. Only a past week ever changes it (view-only)
+    intel: { status: null, mu: {}, wk: {}, scores: {}, sched: {}, players: null }, // reads added in R2/R3/PR B, by their own address: injury status, NFL games and team history, weekly lineups, weekly player scores, NFL schedules, MFL’s complete player list (positions, clubs and names)
+    live: null, // PR B: when every game of the lineup week was first seen final (starts the quiet period of the Final · updating chip)
+    ct: { f: "all", l: "all", s: "exp", y: 0, d: 1, open: {}, hist: {}, bd: false, cat: {}, ns: false }, // Team › Contracts: which group; the salary structure filter (R9); the sort (exp | sal | pos | name), which Contract histories are open (R9), its salary year (0 to 2) and direction (1 or -1); which rows are open; the cap Breakdown, an open adjustment category, the next-season row
+    ns: { state: "idle" }, // next season's recorded cut charges and fines (PR A): read only when the next-season row is opened
+    pf: { s: "pos", open: {}, res: {}, q: "", pos: "all", xt: false, xpos: "all", note: null }, // Team › Performance: the sort (pos | tot | ppg), which rows are open, which reserve groups are open, the name search (R8), the position filter and "Search other teams" (R9)
+    plans: {}, planPick: null, planFor: null, submitMode: !!(U.submit && cfg.data === "live"), me: null, submit: null, leave: null, // R13 F3: the Test target's lineup submit (lib/submit.js), the signed-in team, the last submit, a held navigation // R12: Lineup planner plans by team ({ week, base, draft }), in this page's memory only: never stored, never sent; the slot whose choices are open
+    profile: null, sheet: null, skin: pref("skin", "system"), vib: pref("vib", "1"), build: cfg.build,
+    requestLog: loader.log, requestSummary: loader.summary(), recorded: recordedInfo, // recorded: null in live mode, else { at, label } for the marker, Help and About
+    sample: U.sample.create(), // Sample mode: client-only, labeled, off at every start (it is never stored)
+    // League › Standings (#1503): what is on screen (sub-tab, Season | Week, the Season view, the week, which rows are open, the team of an open detail,
+    // the breakdown view) and its reads + model (S.lgd: the standings and the league schedule by holder, the model built from them, weeks re-read once)
+    lg: { sub: "race", per: "season", cset: "pts", wk: null, open: {}, team: null, brk: "pos" },
+    lgd: { st: null, fs: null, model: null, sig: "", reread: {} }
+  };
+  // Trades v1 (Keith 2026-11-26 "go trades v1"): League › Trades, Test target only (lib/trades.js draws it, lib/submit.js sends it)
+  S.tradesUi = S.submitMode && U.trades ? U.trades : null;
+  S.tr = S.tradesUi ? Object.assign(U.trades.fresh(), { league: String(cfg.leagueId), season: String(cfg.season) }) : null;
+  // Market R14 (Keith 2026-11-28): Market, Test target only (lib/market.js draws it, lib/submit.js reads and sends it)
+  S.marketUi = S.submitMode && U.market ? U.market : null;
+  S.mk = S.marketUi ? U.market.fresh() : null;
+  // Scores R15 (Keith 2026-11-28): Home's Live scoring card and League › Scores (Test target only; the numbers are site/shared/live_scoring.js)
+  S.scoresUi = S.submitMode && U.scores && window.UPSLive ? U.scores : null;
+  S.sc = S.scoresUi ? U.scores.fresh() : null;
+  S.scheduleUi = S.scoresUi && U.schedule ? U.schedule : null;   // League › Schedule (Keith 2026-11-28), Test target only
+  S.sk = S.scheduleUi ? U.schedule.fresh() : null;
+  S.txUi = S.scoresUi && U.transactions ? U.transactions : null;   // League › Transactions (Keith 2026-11-28), Test target only
+  S.tx = S.txUi ? U.transactions.fresh() : null;
+  // the Beta target (Keith 2026-11-29) runs on the production worker, which doesn't have the NFL scores/stats, news, depth or scoring-settings
+  // routes yet (cfg.nflRoutes false): those screens stay off until it does. The Test target has them.
+  S.nflRoutes = cfg.nflRoutes !== false;
+  S.beta = cfg.mode === "beta";
+  // R33 (Keith 2026-12-02): Extend and MYM send nothing where the config turns contract writes off (the Beta, until the security release's final
+  // permissions and submission behavior are known). Their chips stay view only and open the player's Contract tab, as before R17b.
+  S.contractWrites = cfg.contractWrites !== false;
+  // #1572 review (Keith 2026-12-02): writes false makes the WHOLE page view only (the Beta review copy; never the live Beta): it never signs in,
+  // lib/submit.js refuses every write request, and the banner and sign-in prompts say so.
+  S.writes = cfg.writes !== false;
+  if (!S.writes && U.format && U.format.setViewOnly) U.format.setViewOnly(true);
+  S.threeRespond = cfg.threeRespond !== false;   // 3-team partners answer in the app only where the worker has the respond route on (production: off until Keith rules; Discord buttons answer)
+  S.rsUi = S.scoresUi && U.research && S.nflRoutes ? U.research : null;   // player news and depth charts (Keith 2026-11-29 "Player card + Market"), Test target only
+  S.rs = S.rsUi ? U.research.fresh() : null;
+  // Contracts R17a (Keith 2026-11-29 "Contracts - Chips and Actions Chips"): the action chips on Team › Contracts and the open-action line on a
+  // player's Contract tab, live targets only, view only. Needs MFL's transactions (acquisitions), so it rides on the Transactions read.
+  S.cxUi = S.txUi && U.contractsHub && window.UPS_FRONT_OFFICE_ACTIONS ? U.contractsHub : null;
+  S.cx = S.cxUi ? U.contractsHub.fresh() : null;
+  // #1577: the owner's own extension through the worker (lib/ownerext.js), only where config.ownerExtension is true (the Test target) and never on
+  // a view-only copy. Extend asks the worker first; only its explicit enabled: true switches to the server's flow, anything else keeps Extend as it was.
+  S.oxUi = S.cxUi && S.writes && cfg.ownerExtension === true && U.ownerExt && U.submit && U.submit.extensionOptions ? U.ownerExt : null;
+  S.oxOn = !!S.oxUi;
+  S.ox = S.oxUi ? U.ownerExt.fresh() : null;
+  var OXC = S.oxUi ? U.ownerExt.controller({ S: S, cfg: cfg, submit: U.submit, render: function (k) { render(k); }, reload: function () { S.profile = null; S.penalty = { state: "idle" }; loadCore(); } }) : null;
+  // Players (R22, Keith 2026-11-30 "go"): search every player and the season's leaders, from the 🔍 in every heading; live targets only
+  S.fdUi = S.submitMode && U.finder ? U.finder : null;
+  S.fd = S.fdUi ? U.finder.fresh() : null;
+  S.rulesUi = S.fdUi && U.rules ? U.rules : null;   // Rules (R24, Keith 2026-11-30): 🔍 › Rules, the owner rulebook (no reads: it ships with the app)
+  // League calendar (R23, Keith 2026-11-30 "go"): Home's League dates card and the Calendar sheet, from the worker's league dates; live targets only
+  S.calUi = S.submitMode && U.calendar ? U.calendar : null;
+  S.mflPlayerUrl = function (pid) { return "https://www48.myfantasyleague.com/" + encodeURIComponent(String(cfg.season)) + "/player?L=" + encodeURIComponent(String(cfg.leagueId)) + "&P=" + encodeURIComponent(String(pid)); };
+  S.lgSub = "scores";
+
+  // ---- display choices ----
+  var mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+  function applySkin() {
+    var skin = S.skin;
+    if (skin === "system") skin = mq && mq.matches ? "dark" : "light";
+    document.documentElement.setAttribute("data-skin", skin);
+    document.documentElement.setAttribute("data-vib", S.vib === "0" ? "0" : "1");
+  }
+  if (mq && mq.addEventListener) mq.addEventListener("change", function () { if (S.skin === "system") applySkin(); });
+
+  // ---- drawing ----
+  function focusKey() {
+    var a = document.activeElement;
+    if (!a || !a.getAttribute || !appEl.contains(a)) return null;
+    var act = a.getAttribute("data-act");
+    if (!act) return null;
+    var sel = '[data-act="' + act + '"]';
+    ["data-v", "data-g", "data-pid", "data-fid"].forEach(function (k) { var v = a.getAttribute(k); if (v != null) sel += "[" + k + '="' + v + '"]'; });
+    return sel;
+  }
+  function searchCaret() {
+    var a = document.activeElement;
+    if (!a || (a.id !== "pfq" && a.id !== "mkq" && a.id !== "fdq" && a.id !== "fdrq") || !appEl.contains(a)) return null;   // Market R14: its search box too
+    var s = null, e = null; try { s = a.selectionStart; e = a.selectionEnd; } catch (x) { s = e = null; }
+    return { id: a.id, s: s, e: e };
+  }
+  function restoreCaret(c) {
+    var i = document.getElementById(c.id || "pfq"); if (!i || !i.focus) return;
+    i.focus({ preventScroll: true });
+    if (c.s != null) { try { i.setSelectionRange(c.s, c.e == null ? c.s : c.e); } catch (x) { /* type=search may refuse a range on some engines */ } }
+  }
+  function render(keepFocus) {
+    var scr = document.getElementById("scroll"), sheet = appEl.querySelector(".sheet");   // R8: #scroll is the scrolling area (heading, tabs, #screen)
+    var scrTop = scr ? scr.scrollTop : 0, sheetTop = sheet ? sheet.scrollTop : 0, hadSheet = !!sheet, sheetName = sheet ? sheet.getAttribute("aria-label") : null;
+    var again = keepFocus ? focusKey() : null; // a toggle or tab that was just tapped keeps keyboard focus after the redraw
+    var typing = searchCaret(); // R8: a redraw while the owner is in "Search players" (data arriving, a sort tapped) keeps the box focused, cursor in place
+    S.requestSummary = loader.summary();
+    appEl.innerHTML = U.views.app(S);
+    var scr2 = document.getElementById("scroll"); if (scr2) scr2.scrollTop = scrTop;
+    var sheet2 = appEl.querySelector(".sheet");
+    // Keith 2026-11-30 ("the image jumps very frequently at the onset"): a redraw of a sheet that was already open (data arriving) does not
+    // play its slide-up again; only a sheet that just opened (or a different one) slides up
+    if (sheet2 && hadSheet && sheet2.getAttribute("aria-label") === sheetName) sheet2.classList.add("still");
+    if (sheet2) { if (hadSheet) sheet2.scrollTop = sheetTop; if (!keepFocus || !hadSheet) sheet2.focus({ preventScroll: true }); }
+    if (again) { var f = appEl.querySelector(again); if (f && f.focus) f.focus({ preventScroll: true }); }
+    if (typing && !sheet2) restoreCaret(typing);
+    if (S.rev) revealAgain();
+    // Standings › Week: the selected week's chip is brought into view in its sideways strip (Week 10 is off-screen at 320 px otherwise)
+    var lwk = appEl.querySelector(".lgwkc [aria-pressed=\"true\"]");
+    if (lwk && lwk.parentNode && lwk.parentNode.scrollWidth > lwk.parentNode.clientWidth) lwk.parentNode.scrollLeft = Math.max(0, lwk.offsetLeft - lwk.parentNode.clientWidth / 2);
+    Array.prototype.forEach.call(appEl.querySelectorAll("img[data-chain]"), function (img) {
+      var urls = []; try { urls = JSON.parse(img.getAttribute("data-chain")) || []; } catch (e) { urls = []; }
+      U.photo.attach(img, urls, function (src) { S.photoSource = S.photoSource || {}; S.photoSource[img.getAttribute("data-chain")] = src; }, known);
+    });
+    var tp = S.profile && U.model.playerOf(S, S.profile.pid);
+    var tname = S.beta ? (S.writes === false ? "UPS 2.0 BETA · REVIEW COPY" : "UPS 2.0 BETA") : S.submitMode ? "UPS 2027 Test" : "UPS 2027";   // the tab keeps the build's own name (Beta deploy 2026-11-29 showed "Preview 0")
+    document.title = tp ? tp.name + " · " + tname : tname;
+    ensureBreakdowns();
+    ensureProjections(false);
+    ensureStatPools();
+    if (OXC && S.ox.want) { var oxw = S.ox.want; S.ox.want = null; OXC.probe(oxw); }   // #1577: the worker's answer for an Extend on screen (once per player)
+  }
+
+  // ---- R9: bring newly opened Breakdown content into view, keeping the player in view ----
+  // kind: "pfx" (a card's Breakdown), "bdt" (Season stats | Game log), "bdg" (one game's detail). After the redraw the opened content is scrolled
+  // up only as far as needed to show it, and never so far that its anchor (the player's card, else the tapped game row) passes under the sticky
+  // tabs. Works in #scroll (Team › Performance) and in the profile sheet. A read that lands within 2 s (the content grows) applies it again,
+  // unless the owner has scrolled since.
+  function idSel(v) { return /^[A-Za-z0-9_-]+$/.test(String(v == null ? "" : v)) ? String(v) : null; }
+  function revealTargets(r) {
+    var pid = idSel(r.pid); if (!pid) return null;
+    var root = appEl.querySelector(".sheet") || document.getElementById("scroll");
+    if (!root) return null;
+    if (r.kind === "pfx") { var b = root.querySelector('[data-act="pfx"][data-v="' + pid + '"]'), card = b && b.closest(".rw"); return card ? { box: root, anchors: [card], content: card.querySelector(".pfbd") } : null; }
+    var bdx = root.querySelector('.bdx[data-bdpid="' + pid + '"]'); if (!bdx) return null;
+    var card2 = bdx.closest(".rw"), anchors = [card2 || bdx];
+    if (r.kind === "bdt") return { box: root, anchors: anchors, content: bdx };
+    var w = idSel(r.v), gb = w && bdx.querySelector('[data-act="bdg"][data-v="' + w + '"]'), tr = gb && gb.closest("tr"), det = tr && tr.nextElementSibling;
+    if (!det || !/\bbdd\b/.test(det.className)) return null;
+    return { box: root, anchors: anchors.concat([tr]), content: det };
+  }
+  function revealNow(r) {
+    var t = revealTargets(r); if (!t || !t.content) return;
+    var box = t.box, br = box.getBoundingClientRect(), stick = box.querySelector(box.id === "scroll" ? ".tabs.stk" : ".ptabs");
+    var top = br.top + (stick ? stick.getBoundingClientRect().height : 0) + 8, bottom = Math.min(br.bottom, window.innerHeight || br.bottom) - 8;
+    var need = t.content.getBoundingClientRect().bottom - bottom, dy = 0;
+    if (need > 0) {
+      for (var i = 0; i < t.anchors.length; i++) { var room = t.anchors[i].getBoundingClientRect().top - top; dy = Math.max(0, Math.min(need, room)); if (room >= need) break; }
+      if (dy > 0) box.scrollTop += dy;
+    }
+    r.top = box.scrollTop;
+  }
+  function revealAgain() {
+    var r = S.rev;
+    if (!r || Date.now() - r.at > 2000) { S.rev = null; return; }
+    var t = revealTargets(r); if (!t) return;
+    if (r.top != null && Math.abs(t.box.scrollTop - r.top) > 2) { S.rev = null; return; }   // the owner scrolled: leave the page where it is
+    revealNow(r);
+  }
+  function openAndReveal(kind, pid, v) { S.rev = null; render(true); S.rev = { kind: kind, pid: pid, v: v, at: Date.now(), top: null }; revealNow(S.rev); }
+
+  // ---- R7: the position pool behind the Breakdown's season stat ranks (draft #1515 /api/position-season-stats) ----
+  // A drawn season rollup names the pool it needs in data-pss ("2026|10|WR": season, W*, the OPENED player's group). Each pool is asked for once and
+  // kept in S.intel.pss[key] = { state, data, at } (the loader keeps it an hour); competitors are never read one by one. A failed pool is asked again
+  // only on Try again (Retry). In recorded mode only the Week-10 pools exist; any other is "absent" and the Rank cells read "—".
+  function ensureStatPools(force) {
+    if (S.sample.on || !S.model || !U.statranks || !U.breakdown) return;
+    var keys = {}, C = U.breakdown.cutoffOf(S);
+    // the open Breakdowns whose game stats are in (only those draw a season rollup), by the same state ensureBreakdowns reads
+    if (C && C.state === "ok" && C.week >= 1) Object.keys(breakdownPids()).forEach(function (pid) {
+      var p = U.model.playerOf(S, pid), b = S.intel.box && S.intel.box[pid], g = p ? U.statranks.groupOf(p.pos) : "";
+      if (g && b && b.state === "ok") keys[U.breakdown.statKey(S, C, g)] = true;
+    });
+    Array.prototype.forEach.call(appEl.querySelectorAll("[data-pss]") || [], function (el) { var k = el.getAttribute("data-pss"); if (k) keys[k] = true; });   // any other call site
+    Object.keys(keys).forEach(function (k) { ensureStatPool(k, force); });
+  }
+  function ensureStatPool(key, force) {
+    var m = /^(\d{4})\|(\d{1,2})\|([A-Z]{2})$/.exec(key);
+    if (!m) return;
+    S.intel.pss = S.intel.pss || {};
+    var rec = S.intel.pss[key];
+    if (rec && !(force && rec.state === "error")) return;
+    S.intel.pss[key] = { state: "loading" };
+    var mine = gen;
+    loader.positionSeasonStats(m[1], parseInt(m[2], 10), m[3], !!force).then(function (r) {
+      if (mine !== gen || S.sample.on || !S.intel.pss) return;
+      S.intel.pss[key] = r.state === "ok" ? { state: "ok", data: r.data, at: r.at || Date.now() } : r.state === "absent" ? { state: "absent" } : { state: "error", error: r.error || "" };
+      render(true);
+    });
+  }
+
+  // ---- R7: the week-labeled projection (draft #1515 /api/player-projections) ----
+  // Asked once per team view: the lineup week and this team's ids (tabviews.projectionRequest; the loader splits them into groups of at most 80 and keeps
+  // each group's answer for its freshness window). Kept as S.intel.proj[week] = { state, data, at } for tabviews.projectionSlot, which alone decides the
+  // value (latest capture before HIS kickoff). Only Team › Performance and a profile's Performance tab draw it. In recorded mode the read is answered
+  // from the recording; a route that is not deployed or not recorded comes back "absent" and every card says Not Available.
+  function ensureProjections(force) {
+    if (S.sample.on || !S.model || !U.tabviews || !U.tabviews.projectionRequest) return;
+    // R11: the Lineup view's rows show the same selected-week projection ("Proj. 19.7"), from this same read.
+    if (!((S.tab === "team" && S.sub === "performance") || (S.tab === "team" && S.sub === "roster" && S.view === "lineup") || (S.profile && S.profile.tab === "perf"))) return;
+    var q = U.tabviews.projectionRequest(S);
+    if (!q || !q.ids.length) return;
+    S.intel.proj = S.intel.proj || {};
+    var tag = S.teamId + "|" + q.season + "|" + q.week, rec = S.intel.proj[q.week];
+    if (rec && S.intel.projTag === tag && !(force && rec.state === "error")) return;
+    S.intel.projTag = tag; S.intel.proj[q.week] = { state: "loading" };
+    var mine = gen;
+    loader.projections(q.season, q.week, q.ids, !!force).then(function (r) {
+      if (mine !== gen || S.sample.on || S.intel.projTag !== tag || !S.intel.proj) return;
+      S.intel.proj[q.week] = r.state === "ok" ? { state: "ok", data: { ok: true, season: r.data.season, week: r.data.week, provider: r.data.provider, live: !!r.data.live, projections: r.data.projections }, at: Date.now() }
+        : r.state === "absent" ? { state: "absent" } : { state: "error", error: r.error || "" };
+      render(true);
+    });
+  }
+
+  // ---- R6: the Breakdown's game-stats read (one per player and season) ----
+  // Every Breakdown on the screen carries data-bdpid; its player's read is asked for once, kept by the loader and in S.intel.box, and reused across views,
+  // tabs and reopening the profile. A failed read is asked again only on Try again. In recorded-data mode the loader answers "absent" with no request.
+  function ensureBreakdowns() {
+    if (S.sample.on || !S.model) return;
+    Object.keys(breakdownPids()).forEach(function (pid) { ensureBox(pid, false); });
+  }
+  function breakdownPids() {
+    var ids = {};
+    if (S.profile && S.profile.tab === "perf" && S.profile.pid) ids[S.profile.pid] = true;   // the profile's Performance tab is a Breakdown
+    if (S.tab === "team" && S.sub === "performance" && S.pf && S.pf.open) Object.keys(S.pf.open).forEach(function (pid) { if (S.pf.open[pid]) ids[pid] = true; });   // an open Breakdown on a Team › Performance card
+    Array.prototype.forEach.call(appEl.querySelectorAll("[data-bdpid]") || [], function (el) { var v = el.getAttribute("data-bdpid"); if (v) ids[v] = true; });   // any other call site
+    return ids;
+  }
+  // R33: what the player card's Schedule tab, injury detail and bio read: MFL's season schedule (shared with the game log), the injury read
+  // (shared with the roster chips) and his MFL details (one small read, asked once per player and kept as long as the player list).
+  // Each read is asked only where it is shown: the injury read on opening (the line under his name), the schedule on Schedule, the details on More.
+  function ensurePlayerCard(pid, tab) {
+    if (S.sample.on || !S.model) return;
+    if (!S.intel.status || S.intel.status.state === "error" && tab === "more") ensureStatus(tab === "more");
+    if (tab === "sched") {
+      var rec = S.intel.cal; if (!rec || rec.state === "error") intelRead(S.intel, "cal", function (f) { return loader.loadCalendar(U.complete.parseCalendar, f); }, !!rec);   // no Performance follow-up
+      // #1572 review: the opponent ranks are in this week's matchup read; opened from Contracts, Trades or Home it may not have been asked yet
+      var cw = S.model.week, mr = cw ? S.intel.mu[cw] : null;
+      if (cw && (!mr || mr.state === "error")) intelRead(S.intel.mu, cw, function (f) { return loader.loadMatchups(cw, f); }, !!mr);
+    }
+    if (tab === "more") ensureBio(pid, false);
+  }
+  function ensureBio(pid, force) {
+    if (S.sample.on || !S.model || !pid || !U.plcard) return;
+    S.intel.bio = S.intel.bio || {};
+    if (cfg.data === "recorded") { S.intel.bio[pid] = { state: "absent" }; return; }   // the Preview's recording has no player details: the bio is left out, never asked
+    var rec = S.intel.bio[pid];
+    if (rec && !(force && rec.state === "error")) return;
+    S.intel.bio[pid] = { state: "loading" };
+    var mine = gen;
+    loader.loadBio(pid, !!force).then(function (r) {
+      if (mine !== gen || S.sample.on) return;
+      S.intel.bio = S.intel.bio || {};
+      S.intel.bio[pid] = r.state === "ok" ? { state: "ok", data: r.data, at: r.at || Date.now() } : r.state === "absent" ? { state: "absent" } : { state: "error", error: r.error || "" };
+      render(true);
+    });
+  }
+  function ensureBox(pid, force) {
+    if (S.sample.on || !S.model || !U.boxlog || !pid) return;
+    S.intel.box = S.intel.box || {};
+    var rec = S.intel.box[pid];
+    if (rec && !(force && rec.state === "error")) return;
+    S.intel.box[pid] = { state: "loading" };
+    var mine = gen;
+    loader.loadWeeklyBox(pid, !!force).then(function (r) {
+      if (mine !== gen || S.sample.on) return;
+      var next;
+      if (r.state === "absent") next = { state: "absent" };
+      else if (r.state !== "ok") next = { state: "error", error: r.error || "" };
+      else {
+        var pb = U.boxlog.parseBox(r.data, pid, parseInt(cfg.season, 10));
+        next = pb.state === "ok" ? { state: "ok", data: pb, at: r.at || Date.now() } : { state: "error", error: pb.why || "" };
+      }
+      S.intel.box = S.intel.box || {};
+      S.intel.box[pid] = next;
+      render(true);
+    });
+  }
+
+  // ---- loading ----
+  // While Sample mode is on the page starts no new request: every read goes through these two guards (and Sample screens draw no image,
+  // so the browser fetches no photo). A read already out is not recalled; its answer is dropped by the generation check below.
+  function loadCore() {
+    if (S.sample.on) return Promise.resolve();
+    var mine = ++gen;
+    S.load = { core: "loading", coreNotes: [], error: "" };
+    render();
+    return loader.loadCore().then(function (r) {
+      if (mine !== gen || S.sample.on) return; // Sample mode was switched on (or a newer load started) while this read was out
+      var rw = r.roster.state === "ok" ? r.roster.data : null;
+      if (!rw || rw.ok !== true || !Array.isArray(rw.teams) || !rw.teams.length) {
+        S.load = { core: "error", coreNotes: [], error: r.roster.state === "ok" ? "Couldn’t load the league." : r.roster.error };
+        return render();
+      }
+      var notes = [];
+      if (r.league.state !== "ok") notes.push("Roster limits didn’t load, so counts show without them.");
+      if (!r.week) notes.push("Couldn’t find this week’s lineup, so starters aren’t shown.");
+      else if (r.weekly.state !== "ok") notes.push("Couldn’t load lineups from MFL.");
+      S.model = U.model.build(rw, r.league.state === "ok" ? r.league.data : null, r.weekly.state === "ok" ? r.weekly.data : null, r.week, parseInt(cfg.season, 10));
+      // Keith 2026-11-28 ("A"): a future week can be set only when the worker says it checks one (an older worker writes the current week instead)
+      S.futureOk = !!(S.submitMode && r.weekRead && r.weekRead.state === "ok" && r.weekRead.data && r.weekRead.data.future_lineups === true);
+      S.load = { core: notes.length ? "partial" : "ok", coreNotes: notes, error: "" };
+      S.intel = { status: null, mu: {}, wk: {}, scores: {}, sched: {}, players: null, cal: null, reread: {}, bio: {} }; S.wk = null; S.ns = { state: "idle" }; S.live = null;
+      S.lgd = { st: null, fs: null, model: null, sig: "", reread: {} };
+      if (S.cx) S.cx.cal = null;
+      S.fdp = null; S.fdpStale = true; S.fdpAsked = 0;   // draft picks: read again on the next look (Reload, a confirmed trade)
+      if (r.week && r.weekly.state === "ok") S.intel.wk[r.week] = { state: "ok", data: r.weekly.data, at: Date.now() };
+      if (S.submitMode && !S.me) checkMe();
+      var h = hashState();
+      // Market R14: the free agents' names, positions and clubs (also for a free agent's profile opened from the address); the week's projections
+      if ((S.tab === "market" && S.mk) || (h.p && !S.model.byId[h.p])) ensurePlayers(false, true);
+      if (S.tab === "market" && S.mk) { mkProj(false); mkGames(false); }
+      if (S.fd && S.fd.open) ensureFind(false);   // Players (R22) stays open across Reload: its reads are asked again
+      if (S.sc && (S.tab === "home" || S.tab === "league")) scLoad(false);
+      ensureHome();
+      var ids = S.model.teams.map(function (t) { return t.id; });
+      if (h.t && ids.indexOf(h.t) >= 0) S.teamId = h.t;
+      if (ids.indexOf(S.teamId) < 0) S.teamId = ids[0];
+      if (h.p) openProfile(h.p, true, false, h.pt); else render();
+      ensureIntel();
+      ensureLeague();
+    });
+  }
+
+  // ---- the reads Team › Roster adds (injury status, NFL games, other weeks' lineups and scores) ----
+  // Each is asked for by its exact address, once; the loader keeps the answer and gives it back when the view, the week or the
+  // team changes. It asks again only after Reload, or when its freshness limit has passed and the screen is used again.
+  function same(a, b) { return !!a && !!b && a.state === b.state && a.at === b.at; }
+  function intelRead(holder, key, ask, force, after) {
+    var mine = gen;
+    if (!holder[key]) holder[key] = { state: "loading" };
+    ask(force).then(function (r) {
+      if (mine !== gen || S.sample.on) return;
+      var next = r.state === "ok" ? { state: "ok", data: r.data, at: r.at || Date.now() } : { state: "error", error: r.error || "" };
+      // Two callers can share one memoized read: the first to resolve fills the holder, and the second finds nothing changed. The follow-up
+      // must still run for the second (the owner may have opened Performance while the boot read was in flight), so it is not skipped.
+      if (!same(holder[key], next)) { holder[key] = next; render(true); }
+      if (after) after(holder[key]);
+    });
+  }
+  // The injury read is shared by Roster and Performance (the chips on a row). Asked once and reused by the loader.
+  function ensureStatus(force) {
+    if (!S.intel.status) S.intel.status = { state: "loading" };
+    var mine = gen;
+    loader.loadStatus(force && S.intel.status.state === "error").then(function (r) {
+      if (mine !== gen || S.sample.on) return;
+      var next = r.state === "ok" ? { state: "ok", data: r.data, at: r.at } : { state: "error", error: r.error || "" };
+      if (same(S.intel.status, next)) return;
+      S.intel.status = next; render(true);
+    });
+  }
+  // Team › Performance (and a profile's game log): the current week's matchup read (season totals, latest final week, team history, next three
+  // weeks), then the weekly scores of the latest final week and the three before it, at most four reads.
+  function ensureScores(L, through, force) {
+    if (!(L >= 1) || !U.tabviews) return;
+    U.tabviews.weeksFor(L, through).forEach(function (w) {
+      intelRead(S.intel.scores, w, function (f) { return loader.loadScores(w, f); }, force && S.intel.scores[w] && S.intel.scores[w].state === "error");
+    });
+  }
+  // The full-season game log reads the weeks the screen did not need, on demand ("Show earlier weeks"), and reuses every read already in memory.
+  function ensureLog(force) {
+    if (S.sample.on || !S.model || !S.model.week || !U.tabviews) return;
+    var C0 = U.tabviews.completion(S); if (C0.state !== "ok") return;   // the log runs through the last all-final week, never the Worker's latestFinalWeek
+    var L = C0.week; if (!(L >= 1)) return;
+    U.tabviews.logWeeks(L).forEach(function (w) {
+      intelRead(S.intel.scores, w, function (f) { return loader.loadScores(w, f); }, force && S.intel.scores[w] && S.intel.scores[w].state === "error");
+    });
+  }
+  // PR B: Team › Performance needs, in order: the matchup read (the Worker's lastCompleteWeek and the team history), the NFL schedule of that week (and of the
+  // lineup week) to establish per game which week is complete, then the weekly scores Weeks 1..N for the season totals and the players read for the position
+  // pools. Each step asks for its read once (the loader reuses it), and the next step starts when the one before it has arrived. A failed read is asked again
+  // only on Retry.
+  // `next` (R10): Byes passes its own step, so a Byes visit never starts Performance's reads. If the owner has left Byes by the time the read
+  // arrives, Performance's step runs as before (a read is asked once, so its follow-up must not be lost).
+  function timingNext(next) { return function () { if (next && S.view === "byes" && S.sub === "roster" && !S.profile) next(false); else ensurePerformance(false); }; }
+  function ensureSched(w, force, next) {
+    var rec = S.intel.sched[w];
+    if (rec && !(force && rec.state === "error")) return; // asked once; the loader keeps the answer. Only Retry asks again after a failure
+    intelRead(S.intel.sched, w, function (f) { return loader.loadSchedule(w, U.complete.parseSchedule, f); }, force && rec && rec.state === "error", timingNext(next));
+  }
+  function ensureWeekScores(w, force) {
+    var rec = S.intel.scores[w], sc = S.intel.sched[w];
+    // scores read while the week was still being played (the lineup week, read for its Live chip) are read again once the schedule shows the week final
+    if (rec && rec.state === "ok" && sc && sc.state === "ok" && rec.at != null && sc.at != null && rec.at < sc.at && S.intel.reread[w] !== sc.at) {
+      S.intel.reread[w] = sc.at;
+      intelRead(S.intel.scores, w, function () { return loader.loadScores(w, true); }, true, function () { ensurePerformance(false); });
+      return;
+    }
+    if (rec && !(force && rec.state === "error")) return;
+    intelRead(S.intel.scores, w, function (f) { return loader.loadScores(w, f); }, force && rec && rec.state === "error", function () { ensurePerformance(false); });
+  }
+  function ensureCalendar(force, next) {
+    var rec = S.intel.cal;
+    if (rec && !(force && rec.state === "error")) return;
+    intelRead(S.intel, "cal", function (f) { return loader.loadCalendar(U.complete.parseCalendar, f); }, force && rec && rec.state === "error", timingNext(next));
+  }
+  // MFL's complete player list: names the player on a cap adjustment (Team › Contracts, PR A) and gives the position pools of the ranks (Team › Performance, PR B).
+  // One shared read, kept six hours. A failed read is asked again only on Retry (Performance) or, at most once a minute (the loader's own limit), the next time
+  // Contracts is opened (`again`).
+  function ensurePlayers(force, again) {
+    if (S.sample.on || !S.model) return;
+    var rec = S.intel.players;
+    if (rec && rec.state !== "error") return;
+    if (rec && !force && !again) return;
+    intelRead(S.intel, "players", function (f) { return loader.loadPlayers(f); }, !!force && !!rec, null);
+  }
+  // Players (R22): MFL's player list (shared with the profile and Market), this league's season points (W=YTD) and points per game (W=AVG).
+  // Each is one read, kept by the loader (player list 6 h, points 10 min); a failed read is asked again only on Try again.
+  function ensureFind(force) {
+    if (!S.fd || S.sample.on || !S.model) return;
+    if (force) { ["players", "ytd", "avg"].forEach(function (k) { if (S.intel[k] && S.intel[k].state === "error") S.intel[k] = { state: "loading" }; }); render(true); }
+    ensurePlayers(false, true);
+    ["ytd", "avg"].forEach(function (k) {
+      var rec = S.intel[k];
+      if (rec && !force) return;   // asked already (the loader keeps the answer); Try again forces a new read
+      intelRead(S.intel, k, function (f) { return loader.loadScores(k === "ytd" ? "YTD" : "AVG", f); }, !!force, null);
+    });
+  }
+  function fdTop() { var sc = document.getElementById("scroll"); if (sc) sc.scrollTop = 0; }
+  var fdTimer = null;
+  function fdTyped() { if (fdTimer) clearTimeout(fdTimer); fdTimer = setTimeout(function () { fdTimer = null; render(true); }, 200); }
+  function ensurePerformance(force) {
+    if (S.sample.on || !S.model || !S.model.week) return;
+    var cur = S.model.week, rec = S.intel.mu[cur];
+    if (!rec || rec.state !== "ok") {
+      // (a read another caller already started is joined, not repeated: the loader shares it, and this follow-up still runs when it arrives)
+      intelRead(S.intel.mu, cur, function (f) { return loader.loadMatchups(cur, f); }, force && rec && rec.state === "error", function (next) { if (next && next.state === "ok") ensurePerformance(false); });
+      return;
+    }
+    var lc = rec.data.lastComplete;
+    if (!(lc >= 1)) return;
+    ensureCalendar(force);   // MFL's club list, byes and the whole season's schedule: what every week is checked against
+    ensureSched(lc, force);
+    if (cur !== lc) ensureSched(cur, force);
+    var C0 = U.tabviews.completion(S);
+    if (C0.state === "loading" && C0.need) ensureSched(C0.need, force);   // the week before is read only when the cutoff has to step back (the schedule and the Worker's statuses together say so)
+    if (C0.state === "ok") {
+      for (var w = 1; w <= C0.week; w++) ensureWeekScores(w, force);
+      if (cur > C0.week) ensureWeekScores(cur, force);
+      ensurePlayers(force);
+      var sc = S.intel.sched[cur];
+      if (sc && sc.state === "ok" && U.complete.weekComplete(sc.data.games, null, U.tabviews.coverFor(S, cur)) && !(S.live && S.live.allFinalAt != null)) S.live = { allFinalAt: Date.now() }; // the first time every game of the lineup week is seen final (the quiet period starts here)
+    }
+  }
+  // Retry. When a read failed, only the reads that failed are asked again. When nothing failed (a "Final · not yet in season totals" chip has nothing to
+  // re-ask), the answers the display waits on (the matchup, the schedule of the lineup week and the calendar) are asked again; the lineup week's scores are then
+  // read again once, after the new schedule (ensureWeekScores), never in parallel with it.
+  function anyFailedRead() {
+    var any = false;
+    [S.intel.mu, S.intel.sched, S.intel.scores].forEach(function (h) { Object.keys(h || {}).forEach(function (k) { if (h[k] && h[k].state === "error") any = true; }); });
+    return any || !!(S.intel.players && S.intel.players.state === "error") || !!(S.intel.cal && S.intel.cal.state === "error");
+  }
+  function refreshPerformance() {
+    if (S.sample.on || !S.model || !S.model.week) return;
+    ensureProjections(true); ensureStatPools(true);   // only a failed projection read or pool is asked again
+    if (anyFailedRead()) { ensurePerformance(true); return; }
+    var cur = S.model.week, after = function () { ensurePerformance(false); };
+    intelRead(S.intel.mu, cur, function () { return loader.loadMatchups(cur, true); }, true, after);
+    intelRead(S.intel.sched, cur, function () { return loader.loadSchedule(cur, U.complete.parseSchedule, true); }, true, after);
+    intelRead(S.intel, "cal", function () { return loader.loadCalendar(U.complete.parseCalendar, true); }, true, after);   // an unfinished older game may have been played since
+    ensurePerformance(true);
+  }
+  function ensureIntel(force) {
+    if (S.sample.on || !S.model || S.tab !== "team") return;
+    if (S.sub === "contracts") { // the table paints first; the guarantee column loads second; a failed read is asked again only on Try again
+      if (S.ct && S.ct.ns && S.ns.state === "idle") loadNext(false); // the row is open and nothing is in flight (a reload or Sample mode dropped the answer)
+      if (S.penalty.state === "idle") loadPenalty(false); else if (force && S.penalty.state === "error") loadPenalty(true);
+      ensurePlayers(false, true);
+      ensureCx(false); ensureFdp(false);   // contract actions and draft picks (live targets only; each a no-op elsewhere)
+      return;
+    }
+    if (S.sub === "performance") { ensureStatus(force); ensurePerformance(force); return; }
+    if (S.sub !== "roster") return;
+    var wi = U.roster.weekInfo(S);
+    if (!wi.cur) return;
+    var historical = wi.past && S.view === "lineup";
+    if (S.view === "lineup" && wi.sel > wi.cur) {
+      // a future week (Keith 2026-11-28 "A"): MFL's lineup for that week (if it holds one) and that week's NFL games (opponents, byes, locks)
+      ensureStatus(force);
+      intelRead(S.intel.wk, wi.sel, function (f) { return loader.loadWeekly(wi.sel, f); }, force && S.intel.wk[wi.sel] && S.intel.wk[wi.sel].state === "error");
+      intelRead(S.intel.mu, wi.sel, function (f) { return loader.loadMatchups(wi.sel, f); }, force && S.intel.mu[wi.sel] && S.intel.mu[wi.sel].state === "error");
+      return;
+    }
+    if (historical) {
+      // a past week needs only its own lineups and scores; its NFL games are not asked for (see MAT-1 in views.js: no read says which club a player was with then)
+      intelRead(S.intel.wk, wi.sel, function (f) { return loader.loadWeekly(wi.sel, f); }, force && S.intel.wk[wi.sel] && S.intel.wk[wi.sel].state === "error");
+      return;
+    }
+    // current information: injury status and this week's games
+    ensureStatus(force);
+    intelRead(S.intel.mu, wi.cur, function (f) { return loader.loadMatchups(wi.cur, f); }, force && S.intel.mu[wi.cur] && S.intel.mu[wi.cur].state === "error", function () { ensureByeScores(force); });
+    ensureByeScores(force);
+  }
+  // R9: Byes lists taxi and IR options with their recent weekly points. R10 (Keith, 2026-11-23, decision 7): the weeks are the last three settled
+  // weeks through Performance's shared cutoff W* (tabviews.seasonCutoff), established from the same reads Performance uses (the matchup read, MFL's
+  // calendar and the schedule of the last complete week, and the week before it only when the cutoff must step back); then the same playerScores
+  // reads, each asked once and reused. No new route.
+  function ensureByeScores(force) {
+    if (S.sample.on || !S.model || !S.model.week || S.view !== "byes" || !U.coverage || !U.tabviews) return;
+    var mu = S.intel.mu[S.model.week];
+    if (!mu || mu.state !== "ok") return;   // ensureIntel asks for it and calls back here
+    var lc = mu.data.lastComplete;
+    if (!(lc >= 1)) return;
+    ensureCalendar(force, ensureByeScores);
+    ensureSched(lc, force, ensureByeScores);
+    var C0 = U.tabviews.completion(S);
+    if (C0.state === "loading" && C0.need) ensureSched(C0.need, force, ensureByeScores);
+    U.coverage.recentWeeks(U.tabviews.seasonCutoff(S)).forEach(function (w) {
+      var rec = S.intel.scores[w];
+      if (rec && !(force && rec.state === "error")) return;
+      intelRead(S.intel.scores, w, function (f) { return loader.loadScores(w, f); }, force && rec && rec.state === "error");
+    });
+  }
+
+  // ---- League › Standings (#1503) ----
+  // Reads, each asked once and reused (switching Race, Divisions, Scoring, Season | Week, weeks or teams asks nothing): the standings (kept 10 minutes),
+  // the league's schedule (6 hours), then that season's weekly lineups and scores, Weeks 1..through (the same per-week reads Team › Roster uses, S.intel.wk,
+  // kept an hour). Corrections: the standings answer carries every team's weekly score, so it is the change detector. When a completed week's lineups no
+  // longer add up to it, that week alone is read again, once per detected change; a week that still disagrees is shown as not reconciled, never forced.
+  // The forecast and the frozen position list exist only in the recorded preview (recorded_standings.js); live mode shows "—" and no contributions.
+  function leagueStatic() { var R = cfg.data === "recorded" ? window.UPS2027_RECORDED : null; return R && R.static ? R.static : null; }
+  function ensureLeague(force) {
+    if (S.sample.on || !S.model || S.tab !== "league" || !U.standings || (S.sc && S.lgSub !== "standings")) return;   // with Scores beside it, read only when Standings is open
+    var L = S.lgd;
+    if (!L.st || (force && L.st.state === "error")) intelRead(L, "st", function (f) { return loader.loadStandings(f); }, !!force, function () { buildLeague(); ensureLeague(false); });
+    if (!L.fs || (force && L.fs.state === "error")) intelRead(L, "fs", function (f) { return loader.loadFantasySchedule(f); }, !!force, function () { buildLeague(); });
+    var thr = L.st && L.st.state === "ok" && L.st.data.regular_season ? Number(L.st.data.regular_season.through_week) : 0;
+    for (var w = 1; w <= thr; w++) (function (wk) {
+      var rec = S.intel.wk[wk];
+      if (rec && !(force && rec.state === "error")) return;
+      intelRead(S.intel.wk, wk, function (f) { return loader.loadWeekly(wk, f); }, !!(force && rec), function () { buildLeague(); });
+    })(w);
+    if (S.sheet === "lbrk") ensurePlayers(false);
+  }
+  // Projected standings in Scores: the standings so far, from the same read (and cache) Standings uses; in the Test target, the labeled sample under
+  // the same rule as Standings (only after the test league answered with no scored game; a failed read says so and offers Try again).
+  function projBase(force) {
+    var L = S.lgd;
+    function set() {
+      var st = L.st, smp = st && st.state === "ok" ? leagueSample(st.data) : null;
+      S.sc.base = !st || st.state === "loading" ? { state: "loading" } : st.state !== "ok" ? { state: "error" } : smp ? { state: "ok", data: smp.standings, sample: smp.label, through: smp.through } : { state: "ok", data: st.data };
+    }
+    if (!L.st || (force && L.st.state === "error")) intelRead(L, "st", function (f) { return loader.loadStandings(f); }, !!force, function () { set(); render(true); });
+    set();
+  }
+  // The Test target's sample (lib/standings_sample.js): only after the test league ANSWERED with no scored game; a failed read shows Try again, never the sample
+  function leagueSample(stData) {
+    var smp = cfg.mode === "test" && window.UPS2027 && window.UPS2027.standingsSample;
+    if (!smp || !smp.standings || !stData) return null;
+    var played = (Array.isArray(stData.weekly) ? stData.weekly : []).some(function (g) { return Math.abs(Number(g && g.ts) || 0) > 0.001; });
+    return played ? null : smp;
+  }
+  // MFL's schedule export reduced as data.loadFantasySchedule reduces it ({ byWeek, raw })
+  function fantasySchedule(raw) {
+    var ws = raw && raw.schedule && raw.schedule.weeklySchedule; ws = Array.isArray(ws) ? ws : ws ? [ws] : [];
+    var byWeek = {};
+    ws.forEach(function (e) { var w = parseInt(e && e.week, 10); if (!(w >= 1)) return; var ms = Array.isArray(e.matchup) ? e.matchup : e.matchup ? [e.matchup] : [];
+      byWeek[w] = ms.map(function (m) { var f = m && Array.isArray(m.franchise) ? m.franchise : []; return f.length === 2 ? [String(f[0].id), String(f[1].id)] : null; }).filter(Boolean); });
+    return { byWeek: byWeek, raw: raw };
+  }
+  function buildLeague() {
+    var L = S.lgd;
+    if (!L.st || L.st.state === "loading" || !L.fs || L.fs.state === "loading") return;
+    if (L.st.state !== "ok") { L.model = null; render(true); return; }
+    var thr = Number(L.st.data.regular_season && L.st.data.regular_season.through_week) || 0, weeks = {}, wstate = "ok", sig = [L.st.at, L.fs.at];
+    for (var w = 1; w <= thr; w++) { var r = S.intel.wk[w]; if (!r || r.state === "loading") { wstate = wstate === "error" ? "error" : "loading"; } else if (r.state !== "ok") wstate = "error"; else weeks[w] = r.data; sig.push(r ? r.state + r.at : "-"); }
+    var key = sig.join("|"); if (key === L.sig && L.model) return; L.sig = key;
+    var st = leagueStatic(), smp = leagueSample(L.st.data);
+    L.sample = smp ? { label: smp.label, through: smp.through } : null;
+    if (smp) {   // Keith 2026-11-28 "Yes": the test league has no results, so the labeled saved copy of the real standings stands in (no weekly lineups: no contributions)
+      L.model = U.standings.build({ standings: smp.standings, schedule: fantasySchedule(smp.scheduleRaw), weeks: null, weeksState: "error", positions: null, forecast: null, season: parseInt(cfg.season, 10),
+        mods: { race: window.UPS_STANDINGS_RACE, clinch: window.UPS_STANDINGS_CLINCH, odds: window.UPS_ODDS_DISPLAY } });
+      if (L.model && L.model.contrib) L.model.contrib.why = "The sample has no weekly lineups, so contributions are not shown.";
+      render(true); return;
+    }
+    L.model = U.standings.build({ standings: L.st.data, schedule: L.fs.state === "ok" ? L.fs.data : null, weeks: wstate === "ok" ? weeks : null, weeksState: wstate,
+      positions: st ? st.positions : null, forecast: st ? st.forecast : null, season: parseInt(cfg.season, 10),
+      mods: { race: window.UPS_STANDINGS_RACE, clinch: window.UPS_STANDINGS_CLINCH, odds: window.UPS_ODDS_DISPLAY } });
+    // a completed week whose lineups no longer add up to the standings: read it again, once for this answer
+    var C = L.model && L.model.contrib;
+    if (C && C.problems) C.problems.forEach(function (p) {
+      var tag = p.w + "@" + L.st.at;
+      if (/vs standings/.test(p.why) && !L.reread[tag]) { L.reread[tag] = true; intelRead(S.intel.wk, p.w, function () { return loader.loadWeekly(p.w, true); }, true, function () { buildLeague(); }); }
+    });
+    render(true);
+  }
+
+  function loadPenalty(force) {
+    if (S.sample.on) return;
+    if (!force && (S.penalty.state === "loading" || S.penalty.state === "ok")) return;
+    S.penalty = { state: "loading" };
+    var mine = gen;
+    loader.loadPenalty().then(function (r) {
+      if (mine !== gen || S.sample.on) { if (S.penalty.state === "loading") S.penalty = { state: "idle" }; return; }
+      S.penalty = r; render(true);
+    });
+  }
+
+  // Next season's ledger: parsed the moment it arrives, for every team, keeping only the allowlisted fields (category, signed amount, season, and a
+  // player only when his id resolves). The answer itself is dropped; nothing from it is stored on the phone.
+  function loadNext(force) {
+    if (S.sample.on || !S.model) return;
+    if (!force && (S.ns.state === "loading" || S.ns.state === "ok")) return;
+    S.ns = { state: "loading" }; render(true);
+    var mine = gen;
+    loader.loadNextSeason(!!force).then(function (r) {
+      if (mine !== gen || S.sample.on) { if (S.ns.state === "loading") S.ns = { state: "idle" }; return; }
+      if (r.state !== "ok") { S.ns = { state: "error", why: "read" }; return render(true); }
+      var season = S.model.season + 1, resolveName = U.adjust.nameResolver(S.model, null), by = {}, bad = false;
+      S.model.teams.forEach(function (t) {
+        var p = U.adjust.parseNextSeason(r.data, { fid: t.id, season: season, resolveName: resolveName });
+        if (p.state !== "ok") bad = p.why || "unexpected"; else by[t.id] = p;
+      });
+      S.ns = bad ? { state: "error", why: bad } : { state: "ok", at: r.at, by: by };
+      render(true);
+    });
+  }
+
+  // ---- routing: the address only records the open profile, so Back closes it ----
+  function hashState() {
+    var o = { p: "", t: "", pt: "" };
+    try { var sp = new URLSearchParams(location.hash.replace(/^#/, "")); o.p = (sp.get("p") || "").replace(/\D/g, ""); o.t = (sp.get("t") || "").replace(/\D/g, ""); o.pt = PTABS.indexOf(sp.get("pt") || "") >= 0 ? sp.get("pt") : ""; } catch (e) { /* ignore */ }
+    return o;
+  }
+  // #1572 (Keith: "Preserve the selected tab during refreshes"): the open profile's tab is kept in the address (#p=<id>&pt=<tab>, replaced, not a new
+  // history step), so reloading the page reopens the same tab. Data refreshes never change S.profile.tab. News is honored only where it exists.
+  var PTABS = ["contract", "perf", "sched", "news", "more"];
+  function profileTabFor(p, want) {
+    if (want === "news") return S.rs ? "news" : "";
+    if (want === "contract" && p && p.status === "fa") return "perf";   // a free agent has no Contract tab content of his own; he opens on Performance
+    return PTABS.indexOf(want) >= 0 ? want : "";
+  }
+  function rememberProfileTab() {
+    if (!S.profile) return;
+    try { history.replaceState(history.state, "", "#p=" + encodeURIComponent(S.profile.pid) + (S.profile.tab ? "&pt=" + encodeURIComponent(S.profile.tab) : "")); } catch (e) { /* ignore */ }
+  }
+  // R9: a profile opened from the page remembers where it was opened (the selected team and the scroll offset of #scroll); closing it puts both back.
+  // A player from "Search other teams" (keepTeam) opens WITHOUT switching the selected team, so the search, position filter and sort under the
+  // profile stay exactly as they were (they live in S.pf, which the profile never changes).
+  function openProfile(pid, fromAddress, keepTeam, tab) {
+    var p = U.model.playerOf(S, pid), scr = document.getElementById("scroll");
+    S.lastFocusPid = pid;
+    S.ret = fromAddress ? null : { teamId: S.teamId, top: scr ? scr.scrollTop : 0 };
+    S.profile = { pid: String(pid), tab: p && p.status === "fa" ? "perf" : "contract" };   // Market R14: a free agent opens on Performance (he has no contract)
+    if (tab === "news" && S.rs) S.profile.tab = "news";   // from News: straight to his news (Keith 2026-11-29 "make sure news goes to the individual player profile")
+    else if (tab && profileTabFor(p, tab)) S.profile.tab = profileTabFor(p, tab);   // #1572: the tab kept in the address (a reload)
+    S.flags = {};
+    if (p && p.franchiseId && !keepTeam) { S.teamId = p.franchiseId; }
+    if (!fromAddress) { try { history.pushState({ p: pid }, "", "#p=" + encodeURIComponent(pid)); } catch (e) { /* ignore */ } }
+    render();
+    loadPenalty(false);
+    if (S.profile.tab === "perf") ensurePerformance();
+    if (S.profile.tab === "news") rsProfile(false);
+    if (S.profile.tab !== (p && p.status === "fa" ? "perf" : "contract")) rememberProfileTab();   // #1572 review: News (or any tab it opened on) survives Reload
+    ensureCx(false);   // the profile's Actions box shows the open contract actions on every tab
+    ensurePlayerCard(String(pid), S.profile.tab);   // R33: the injury line under his name, and the Schedule and More tabs
+  }
+  function closeLayer() {
+    var wasProfile = !!S.profile;
+    S.profile = null; S.sheet = null;
+    if (wasProfile) returnFromProfile(); else render(); // draw now; the popstate that history.back() causes only has to find nothing left to close
+    restoreFocus();
+    if (wasProfile && history.state && history.state.p) { history.back(); return; }
+    if (wasProfile) { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* ignore */ } }
+  }
+  // R10: after the owner picks another team, the Performance filter stays when that team has the position; otherwise it goes back to All and
+  // one line says so (S.pf.note, cleared by the next filter, sort, search or team action). Search, sort and cross-team state are kept.
+  function pfOnTeam() {
+    var t = S.model && S.model.teams.filter(function (x) { return x.id === S.teamId; })[0], r = U.tabviews.pfTeamSwitch(S, t);
+    S.pf.pos = r.pos; S.pf.note = r.note;
+  }
+  // ---- R12: the Lineup planner (plan only: nothing here reads, writes, stores or sends anything) ----
+  function curTeam() { return S.model ? S.model.teams.filter(function (x) { return x.id === S.teamId; })[0] || S.model.teams[0] : null; }
+  // F10: in the Test target only the signed-in owner's own team can be changed (views draw no control for any other; this refuses one anyway)
+  function mayPlan(t) { return !S.submitMode || !!(t && S.me && S.me.signedIn && S.me.fid === t.id); }
+  function planOpen(slotId) {
+    var t = curTeam(), P = U.planner;
+    if (!mayPlan(t)) return;
+    if (!t || !P || !P.slotById(slotId) || S.view !== "lineup" || (S.wk != null && !P.isFuture(S))) return;   // the current week, or a future week a checking worker accepts; Lineup view only
+    S.planPick = slotId; S.sheet = "plan"; render();
+  }
+  // F4 (Keith 2026-11-26): a bench player's badge opens the slots he can fill; choosing one is the same move as choosing him from that slot.
+  function planOpenFor(pid) {
+    var t = curTeam(), P = U.planner;
+    if (!mayPlan(t)) return;
+    if (!t || !P || S.view !== "lineup" || (S.wk != null && !P.isFuture(S)) || !S.model || !S.model.byId[String(pid)]) return;
+    S.planFor = String(pid); S.sheet = "planfor"; render();
+  }
+  function planForPick(slotId) {
+    var pid = S.planFor; S.planFor = null;
+    if (!pid || !U.planner || !U.planner.slotById(slotId)) return;
+    S.planPick = slotId; planPick(pid);
+  }
+  // ---- R13 F3 (Keith 2026-11-26): Submit Lineup (Test target only: lib/submit.js) ----
+  // Whose team this device is signed in as (MFL's answer through the worker). Submit is offered only on that team.
+  function checkMe() {
+    if (!S.submitMode) return;
+    if (!S.writes) { S.me = { signedIn: false, why: "View-only review copy" }; return; }   // a stored sign-in is never used here
+    S.me = { state: "loading" };
+    U.submit.whoami(cfg).then(function (m) {
+      S.me = m;
+      // F11 (Keith 2026-11-26): signed in, the app opens on the owner's own team first
+      if (m.signedIn && S.model && S.model.teams.some(function (x) { return x.id === m.fid; }) && S.teamId !== m.fid) { S.teamId = m.fid; setPref("team", m.fid); S.open = {}; pfOnTeam(); }
+      render(true);
+      if (S.tab === "team" && S.sub === "trades") loadTrades(false);
+      ensureHome();   // signed in now: Home can show your bids and the trades sent to you
+      if (S.tab === "market" && S.mk && m.signedIn) mkPending();
+    });
+  }
+  function ownPlan() {
+    var P = U.planner;
+    if (!S.submitMode || !S.me || !S.me.signedIn || !S.model || !P) return null;
+    var t = S.model.teams.filter(function (x) { return x.id === S.me.fid; })[0]; if (!t) return null;
+    var D = P.draftOf(S, t); return D.ok && D.planned ? { t: t, D: D } : null;
+  }
+  function doSubmit(then) {
+    var P = U.planner, t = curTeam(), own = ownPlan();
+    if (!own || !t || own.t.id !== t.id || (S.submit && S.submit.state === "sending")) return;
+    var v = P.validate(S, t, own.D.draft); if (v.problems) return;              // a broken lineup (two slots, wrong slot, bye, over a range) is never sent
+    var starters = P.SLOTS.map(function (sl) { return own.D.draft[sl.id]; }).filter(Boolean);
+    if (!starters.length) return;                                              // MFL refuses an empty lineup ("Missing Starters"); Keith 2026-11-26: "A"
+    var wk = P.planWeek(S), future = P.isFuture(S);
+    if (future && !S.futureOk) return;                                         // never a future week to a worker that would write the current one
+    S.submit = { state: "sending", fid: t.id }; render(true);
+    U.submit.lineup(cfg, t.id, wk, starters, future ? { future: true } : null).then(function (r) {
+      r.fid = t.id; S.submit = r;
+      if (future) {
+        // a future week: MFL's answer for that week becomes the starting point (re-read), never this week's lineup
+        if (r.state === "confirmed" || r.state === "different" || r.state === "unconfirmed") { delete S.plans[t.id]; S.intel.wk[wk] = null; intelRead(S.intel.wk, wk, function (f) { return loader.loadWeekly(wk, f); }, true); }
+      } else if (r.starters) { t.lineup = { state: "ok", count: r.starters.length, ids: r.starters.slice() }; delete S.plans[t.id]; }   // MFL's own answer is now the lineup shown
+      S.afterResult = then && r.state === "confirmed" ? then : null;
+      S.sheet = "result"; render();                                            // the big result pop-up; OK closes it
+    });
+  }
+  // "Any time you want to navigate off the page without saving have a warning": leaving the signed-in team's Lineup with changes not submitted
+  // is held, and a sheet asks to submit, discard or keep editing. Closing or reloading the page asks through the browser.
+  var LEAVES = { nav: function (v) { return v !== "team"; }, sub: function (v) { return v !== "roster"; }, view: function (v) { return v === "byes"; },
+    pickteam: function (v, fid) { return fid !== S.teamId; }, pickweek: function (v) { return !S.model || !U.planner || String(v) !== String(U.planner.planWeek(S)); } };   // leaving the week being planned
+  function leaveGuard(act, v, el) {
+    if (!LEAVES[act] || !ownPlan() || S.teamId !== S.me.fid || S.tab !== "team" || S.sub !== "roster" || S.view !== "lineup") return false;
+    var fid = el && el.getAttribute ? el.getAttribute("data-fid") : null;
+    if (!LEAVES[act](v, fid)) return false;
+    S.leave = { act: act, v: v, fid: fid }; S.sheet = "leave"; render(); return true;
+  }
+  function replayLeave(discard) {
+    var L = S.leave, own = ownPlan(); S.leave = null; S.sheet = null;
+    if (discard && own) delete S.plans[own.t.id];
+    if (!L) return render();
+    handle(L.act, L.v, { getAttribute: function (k) { return k === "data-fid" ? L.fid : k === "data-v" ? L.v : k === "data-act" ? L.act : null; } });
+  }
+  window.addEventListener("beforeunload", function (ev) { if (ownPlan()) { ev.preventDefault(); ev.returnValue = ""; } });
+
+  // F5 (Keith 2026-11-26): MFL Optimal Starters. The best legal lineup by projected points (planner.optimal: started games stay, only startable
+  // players, MFL's ranges by the slot model) becomes the plan; the owner reviews it and submits. Own team only, projections loaded.
+  function doOptimal() {
+    var t = curTeam(), P = U.planner, wk = S.model && S.model.week;
+    if (P && P.isFuture(S)) return;   // Optimal uses this week's projections only
+    if (!t || !P || !mayPlan(t) || !S.submitMode || !S.intel.proj || !S.intel.proj[wk] || S.intel.proj[wk].state !== "ok") return;
+    var D = P.draftOf(S, t); if (!D.ok) return;
+    var next = P.optimal(S, t, D.draft, function (p) { var g = U.tabviews.projectionSlot(S, p); return g ? g.value : null; });
+    if (P.sig(next) === P.sig(D.base)) { delete S.plans[t.id]; S.optNote = { fid: t.id, text: "Already your best lineup." }; }
+    else { S.plans[t.id] = { week: wk, base: P.sig(D.base), draft: next }; S.optNote = P.sig(next) === P.sig(D.draft) ? { fid: t.id, text: "Already your best lineup." } : null; }
+    render(true);
+  }
+  // F8 (Keith 2026-11-26): a roster move on the owner's own player. Only a move the profile offered (views.movesFor, own team, rule-checked) is sent;
+  // the result is the big pop-up; a confirmed move reloads the roster from the worker.
+  function doMove() {
+    var mv = S.move, p = mv && S.model && S.model.byId[mv.pid];
+    if (!p || !U.submit || !S.submitMode || (S.submit && S.submit.state === "sending")) return;
+    var offer = U.views.movesFor(S, p).filter(function (x) { return x.act === mv.act && x.ok; })[0];
+    if (!offer) return;
+    S.submit = { state: "sending", fid: p.franchiseId }; S.sheet = null; render(true);
+    U.submit.rosterMove(cfg, p.franchiseId, p.id, mv.act).then(function (r) {
+      r.fid = p.franchiseId; S.submit = r; S.move = null;
+      if (r.state === "confirmed") { S.profile = null; S.penalty = { state: "idle" }; loadCore(); }   // a drop changes the roster and the cut prices
+      S.sheet = "result"; render();
+    });
+  }
+  // F9 (Keith 2026-11-26): bench the slot's starter with no replacement. Only when the planner lists the slot as open to changes (not locked).
+  function planBench() {
+    var t = curTeam(), P = U.planner, slotId = S.planPick;
+    if (!t || !P || !slotId || !mayPlan(t)) return;
+    var D = P.draftOf(S, t); if (!D.ok || !D.draft[slotId]) return;
+    var O = P.options(S, t, D.draft, slotId); if (O.blocked) return;           // a locked starter can't be moved
+    var next = {}; Object.keys(D.draft).forEach(function (k) { if (k !== slotId && D.draft[k]) next[k] = D.draft[k]; });
+    if (P.sig(next) === P.sig(D.base)) delete S.plans[t.id];
+    else S.plans[t.id] = { week: P.planWeek(S), base: P.sig(D.base), draft: next };
+    S.planPick = null; S.sheet = null; render(true);
+  }
+  function planCopy() {
+    var t = curTeam(), P = U.planner;
+    if (!t || !P || !mayPlan(t) || !P.isFuture(S)) return;
+    var D = P.draftOf(S, t), wk = P.planWeek(S); if (!D.ok || D.from !== "none") return;
+    var c = P.copyDraft(S, t, wk); if (!c) return;
+    if (P.sig(c.draft) !== P.sig(D.base)) S.plans[t.id] = { week: wk, base: P.sig(D.base), draft: c.draft };
+    S.copyNote = { fid: t.id, week: wk, left: c.left }; render(true);
+  }
+  function planPick(pid) {
+    var t = curTeam(), P = U.planner, slotId = S.planPick;
+    if (!t || !P || !slotId || !mayPlan(t)) return;
+    var D = P.draftOf(S, t); if (!D.ok) return;
+    var O = P.options(S, t, D.draft, slotId), c = O.blocked ? null : O.choices.filter(function (x) { return String(x.p.id) === String(pid) && x.ok; })[0];
+    if (!c) return;                                                         // only a listed, allowed choice is ever applied
+    var next = P.apply(D.draft, slotId, String(pid));
+    if (P.sig(next) === P.sig(D.base)) delete S.plans[t.id];               // back to the recorded lineup: no plan left
+    else S.plans[t.id] = { week: P.planWeek(S), base: P.sig(D.base), draft: next };
+    S.planPick = null; S.sheet = null; S.optNote = null; render(true);
+  }
+  // ---- Trades v1 (Keith 2026-11-26): the classic app's trade flow on the test league. Every write is followed by a read-back from MFL. ----
+  var TT = function () { return U.submit && U.submit.trades; };
+  function trMe() { return S.tr && S.me && S.me.signedIn ? S.me.fid : ""; }
+  function loadTrades(force) {
+    var me = trMe(); if (!me || !TT()) { render(true); return; }
+    if (force || S.tr.offers.state !== "ok") readOffers(me);
+    if (force || S.tr.three.state !== "ok") readThree(me);
+    if (force || S.tr.lock.state !== "ok") {
+      S.tr.lock = { state: "loading" };
+      TT().lock(cfg).then(function (r) { S.tr.lock = r.ok && r.body && r.body.trade_lock ? { state: "ok", data: r.body.trade_lock } : { state: "error" }; render(true); },
+        function () { S.tr.lock = { state: "error" }; render(true); });
+    }
+    loadInv(me, false);
+    render(true);
+  }
+  function readOffers(me) {
+    S.tr.offers = { state: "loading" }; render(true);
+    return TT().offers(cfg, me).then(function (r) {
+      S.tr.offers = r.ok && r.body && r.body.ok !== false ? { state: "ok", inc: r.body.incoming || [], out: r.body.outgoing || [], at: Date.now() } : { state: "error", why: U.trades.why(r, "Couldn’t read your offers.") };
+      render(true); return S.tr.offers;
+    }, function () { S.tr.offers = { state: "error", why: "Couldn’t connect." }; render(true); return S.tr.offers; });
+  }
+  function readThree(me) {
+    S.tr.three = { state: "loading" };
+    return TT().threeList(cfg, me).then(function (r) {
+      S.tr.three = r.ok && r.body && r.body.ok !== false ? { state: "ok", list: r.body.trades || r.body.three_way || [] } : { state: "error", why: U.trades.why(r) };
+      render(true); return S.tr.three;
+    }, function () { S.tr.three = { state: "error" }; render(true); return S.tr.three; });
+  }
+  function loadInv(fid, force) {
+    if (!fid || (!force && S.tr.inv[fid] && S.tr.inv[fid].state !== "error")) return;
+    S.tr.inv[fid] = { state: "loading" };
+    TT().assets(cfg, fid).then(function (r) {
+      S.tr.inv[fid] = r.ok && r.body && Array.isArray(r.body.players) ? { state: "ok", players: r.body.players, future_picks: r.body.future_picks || [] } : { state: "error", why: U.trades.why(r, "Couldn’t read this team.") };
+      render(true);
+    }, function () { S.tr.inv[fid] = { state: "error", why: "Couldn’t connect." }; render(true); });
+  }
+  function trDraftChanged() {
+    var me = trMe();
+    if (S.tr.mode === 3) {   // cap money per movement, held to its maximum
+      var d3 = S.tr.d3;
+      Object.keys(d3.cap).forEach(function (g) { var inv = S.tr.inv[g]; Object.keys(d3.cap[g]).forEach(function (to) { d3.cap[g][to] = Math.min(d3.cap[g][to], U.trades.maxCapK(inv, d3.give[g] || {}, to)); }); });
+    } else { var d = S.tr.d, B = U.trades.build(S, me); d.capGive = B.capGive; d.capGet = B.capGet; }
+    render(true);
+  }
+  function trBuild(me) { return S.tr.mode === 3 ? U.trades.build3(S, me) : U.trades.build(S, me); }
+  function trCheck() {
+    var me = trMe(), B = me && trBuild(me);
+    if (!B || !B.ready) return;
+    S.tr.chk = { state: "loading", sig: B.sig }; render(true);
+    TT().check(cfg, me, B.movements).then(function (r) {
+      if (S.tr.chk.sig !== B.sig) return;   // the offer changed while it was being checked
+      S.tr.chk = r.ok && r.body && r.body.ok !== false && r.body.compliance ? { state: "ok", sig: B.sig, c: r.body.compliance } : { state: "error", sig: B.sig, why: U.trades.why(r, "Couldn’t check this trade.") };
+      render(true);
+    }, function () { if (S.tr.chk.sig === B.sig) { S.tr.chk = { state: "error", sig: B.sig, why: "Couldn’t connect." }; render(true); } });
+  }
+  function trResult(r) { r.kind = "trade"; S.submit = r; S.sheet = "result"; S.tr.busy = false; if (r.state === "confirmed" && S.tr.view !== "build") S.tr.view = "list"; render(); }
+  // Keith 2026-11-27: a counter went through on MFL but the phone showed "No answer" (the worker answered OK after 13 s; the reply never reached the
+  // phone). So a lost reply is never the last word: the app reads MFL (or the worker's Ménage list) back and reports what is actually there.
+  function pad4s(x) { var t = String(x == null ? "" : x).trim(); return t ? ("0000" + t).slice(-4) : ""; }
+  function lostText(e) { return String((e && e.message) || e || "no reply"); }
+  function trId(o) { return String((o && (o.trade_id || o.proposal_id)) || "").replace(/\D/g, ""); }
+  function trOutIds() { var O = S.tr.offers; return O && O.state === "ok" ? (O.out || []).map(trId) : []; }
+  function threeIds() { var T = S.tr.three; return T && T.state === "ok" ? (T.list || []).map(function (t) { return String(t.id); }) : []; }
+  // Ménage: saved by the worker (it asks both teams); confirmed only when the worker's Ménage list for this team shows it.
+  function tr3Send() {
+    var me = trMe(), B = me && U.trades.build3(S, me), G = U.trades.gate(S);
+    if (!B || !U.trades.canSend(S, B, G)) return;
+    var head = { okTitle: "Ménage sent", noTitle: "Ménage NOT sent" }, before = threeIds(), team = [pad4s(S.tr.d3.b), pad4s(S.tr.d3.c)].sort().join();
+    S.tr.busy = true; render(true);
+    var check = function (id, key, lost) {
+      return readThree(me).then(function (L) {
+        var found = L.state === "ok" && (L.list || []).some(function (t) {
+          if (id) return String(t.id) === id;
+          var fids = (t.participants || []).map(function (p) { return pad4s(p.fid); }).filter(function (f) { return f !== me; }).sort().join();
+          return before.indexOf(String(t.id)) < 0 && fids === team;   // a lost reply: a new one with these two teams
+        });
+        if (found) { S.tr.d3 = U.trades.blankDraft3(); S.tr.chk = { state: "idle", sig: "" }; S.tr.note = false; S.tr.view = "list"; }
+        trResult(Object.assign(head, found ? { state: "confirmed", text: "Waiting on both teams.", key: key } : lost ? { state: "unconfirmed", title: "No answer", text: "It isn’t on the Ménage list. Check before sending again." } : { state: "unconfirmed", title: "Sent, not confirmed", text: "Not on the trade list yet.", key: key }));
+      });
+    };
+    TT().threeCreate(cfg, me, B.body).then(function (r) {
+      var b = r.body || {}, id = String((b.trade && b.trade.id) || b.id || "");
+      if (!r.ok || b.ok === false) return trResult(Object.assign(head, { state: "refused", text: "Nothing was sent.", reason: U.trades.why(r), key: r.key }));
+      return check(id, r.key, "");
+    }, function (e) { return check("", "", lostText(e)); });
+  }
+  function tr3Act(kind, id) {
+    var me = trMe(); if (!me || S.tr.busy) return;
+    var head = kind === "cancel" ? { okTitle: "Ménage canceled", noTitle: "Not canceled" } : kind === "accept" ? { okTitle: "Accepted", noTitle: "NOT accepted" } :
+      kind === "decline" ? { okTitle: "Ménage declined", noTitle: "NOT declined" } : { okTitle: "Re-checked", noTitle: "Still held" };
+    S.tr.busy = true; S.sheet = null; render(true);
+    var check = function (b, key, lost) {
+      return readThree(me).then(function (L) {
+        var t = L.state === "ok" ? (L.list || []).filter(function (x) { return String(x.id) === String(id); })[0] : null;
+        var mineNow = t && (t.participants || []).filter(function (p) { return p.fid === me; })[0];
+        var done = kind === "cancel" || kind === "decline" ? L.state === "ok" && (!t || t.status === "cancelled") :
+          kind === "accept" ? L.state === "ok" && (!t || (mineNow && mineNow.state === "accepted") || t.status !== "collecting") : !lost;
+        var text = kind === "accept" ? (t && t.state_view && t.state_view.label ? String(t.state_view.label) + "." : "Confirmed.") : kind === "recheck" ? String(b.message || "Checked again.") : "Confirmed.";
+        trResult(Object.assign(head, done ? { state: "confirmed", text: text, key: key } : lost ? { state: "unconfirmed", title: "No answer", text: "The Ménage list doesn’t show the change." } : { state: "unconfirmed", title: "Not confirmed", text: "Not on the trade list yet.", key: key }));
+      });
+    };
+    (kind === "cancel" ? TT().threeCancel(cfg, me, id) : kind === "accept" || kind === "decline" ? TT().threeRespond(cfg, me, id, kind) : TT().threeRecheck(cfg, me, id)).then(function (r) {
+      var b = r.body || {};
+      if (!r.ok || b.ok === false) return trResult(Object.assign(head, { state: "refused", text: "Nothing changed.", reason: U.trades.why(r), key: r.key }));
+      return check(b, r.key, "");
+    }, function (e) { return check({}, "", lostText(e)); });
+  }
+  function trSend(capAck) {
+    if (S.tr.mode === 3 && !S.tr.counter) return tr3Send();
+    var me = trMe(), B = me && U.trades.build(S, me), G = U.trades.gate(S), ctr = S.tr.counter;
+    if (!B || !U.trades.canSend(S, B, G)) return;
+    var head = ctr ? { okTitle: "Counter sent", noTitle: "Counter NOT sent" } : { okTitle: "Offer sent", noTitle: "Offer NOT sent" }, before = trOutIds();
+    S.tr.busy = true; S.sheet = null; S.tr.ack = null; render(true);
+    var check = function (key, lost) {
+      return readOffers(me).then(function (O) {
+        var fresh = O.state === "ok" ? (O.out || []).filter(function (o) { return before.indexOf(trId(o)) < 0; }) : [];
+        var found = O.state === "ok" ? U.trades.findSent(fresh, B.body.to_franchise_id, B.expect) : null;
+        if (found && ctr && trOffer(ctr.tid)) found = null;   // a counter is done only when the original offer is gone too
+        if (found) { S.tr.d = U.trades.blankDraft(); S.tr.chk = { state: "idle", sig: "" }; S.tr.note = false; S.tr.counter = null; S.tr.view = "list"; }
+        trResult(Object.assign(head, found ? { state: "confirmed", text: "Confirmed on MFL.", key: key } : lost ? { state: "unconfirmed", title: "No answer", text: "It isn’t on MFL’s offer list. Check MFL before sending again." } : { state: "unconfirmed", title: "Sent, not confirmed", text: "Not on MFL’s offer list yet.", key: key }));
+      });
+    };
+    // A counter is the classic app's COUNTER: the worker declines the offer on MFL and sends this one back to the team that made it.
+    (ctr ? TT().counter(cfg, me, ctr.tid, B.body) : TT().create(cfg, B.body, capAck)).then(function (r) {
+      var b = r.body || {};
+      if (r.status === 409 && b.code === "cap_overage_ack_required" && b.cap_ack_needed && !capAck) { S.tr.busy = false; S.tr.ack = b.cap_ack_needed; S.sheet = "trackSend"; render(); return; }
+      if (!r.ok || b.ok === false) return trResult(Object.assign(head, { state: "refused", text: "Nothing was sent to MFL.", reason: U.trades.why(r), key: r.key }));
+      return check(r.key, "");
+    }, function (e) { return check("", lostText(e)); });
+  }
+  function trOffer(tid) { var O = S.tr.offers; return O.state === "ok" ? (O.inc || []).concat(O.out || []).filter(function (o) { return String(o.trade_id || o.proposal_id || "").replace(/\D/g, "") === String(tid); })[0] || null : null; }
+  function trReview(tid) {
+    var me = trMe(), o = trOffer(tid); if (!me || !o) return;
+    var keep = S.tr.rv && S.tr.rv.tid === tid ? S.tr.rv.ackMsg : "";
+    S.tr.rv = { tid: tid, offer: o, state: "loading", ackMsg: keep }; S.tr.view = "review"; S.sheet = null; render(); ensurePts(false);
+    var x = U.trades.offerSides(S, o, me);
+    // An offer to me: the worker's accept review (read-only). One I sent: the same cap / loaded-contract check, from its movements.
+    var ask = x.inc ? TT().action(cfg, me, "preview", tid, "") : TT().check(cfg, me, trMovements(me, x)).then(function (r) {
+      return r.ok && r.body && r.body.ok !== false && r.body.compliance ? { ok: true, status: 200, body: { ok: true, compliance: r.body.compliance } } : r; });
+    ask.then(function (r) { if (S.tr.rv && S.tr.rv.tid === tid) { Object.assign(S.tr.rv, U.trades.review(r)); render(true); } },
+      function () { if (S.tr.rv && S.tr.rv.tid === tid) { S.tr.rv.state = "error"; S.tr.rv.why = "Couldn’t connect."; render(true); } });
+  }
+  function trMovements(me, x) {
+    var mv = function (from, to, toks) { var cap = 0, at = []; toks.forEach(function (t) { var m = /^BB_(\d+(?:\.\d+)?)$/.exec(t); if (m) cap += Math.round(Number(m[1]) / 1000); else at.push(/^\d+$/.test(t) ? "P_" + t : t); }); return { from: from, to: to, asset_tokens: at, cap_k: cap }; };
+    return [mv(me, x.other, x.give), mv(x.other, me, x.get)].filter(function (m) { return m.asset_tokens.length || m.cap_k > 0; });
+  }
+  // Lineup impact: MFL's projections for the current week through Week 17, and this season's points, read once per visit (Keith 2026-11-26).
+  function ensurePts(force) {
+    if (!S.tr || !U.tradeimpact || !TT() || !TT().weekProj) return;
+    if (!force && S.tr.pts && S.tr.pts.state !== "error") return;
+    var W = U.tradeimpact.weeks(S); if (!W.length) return;
+    S.tr.pts = { state: "loading" };
+    var rows = function (r, key) { var o = {}, b = r && r.ok && r.body && r.body[key], a = b && b.playerScore; (a == null ? [] : Array.isArray(a) ? a : [a]).forEach(function (x) { if (x && x.id != null) o[String(x.id)] = x.score; }); return b ? o : null; };
+    Promise.all(W.map(function (w) { return TT().weekProj(cfg, w).then(function (r) { return rows(r, "projectedScores"); }, function () { return null; }); })
+      .concat([TT().seasonScores(cfg, "YTD").then(function (r) { return rows(r, "playerScores"); }, function () { return null; }), TT().seasonScores(cfg, "AVG").then(function (r) { return rows(r, "playerScores"); }, function () { return null; })]))
+      .then(function (res) {
+        var proj = {}, any = false; W.forEach(function (w, i) { if (res[i]) { proj[w] = res[i]; any = true; } });
+        S.tr.pts = any ? { state: "ok", proj: proj, ytd: res[W.length] || {}, avg: res[W.length + 1] || {} } : { state: "error" };
+        render(true);
+      });
+  }
+  function tr3Review(id) {
+    var me = trMe(), L = S.tr.three, t = L.state === "ok" ? (L.list || []).filter(function (x) { return String(x.id) === String(id); })[0] : null; if (!me || !t) return;
+    S.tr.rv3 = { id: id, trade: t }; S.tr.view = "review3"; S.sheet = null; render(); ensurePts(false);
+    TT().threeDetail(cfg, me, id).then(function (r) { if (S.tr.rv3 && S.tr.rv3.id === id && r.ok && r.body && r.body.trade) { S.tr.rv3.trade = r.body.trade; render(true); } }, function () { /* the list's copy stays */ });
+  }
+  function trAckCap() {
+    var me = trMe(), rv = S.tr.rv; if (!me || !rv || rv.ackBusy) return;
+    rv.ackBusy = true; render(true);
+    TT().action(cfg, me, "ack_cap", rv.tid, "").then(function (r) { rv.ackBusy = false; rv.ackMsg = r.ok && r.body && r.body.ok === true ? "Acknowledged." : U.trades.why(r, "Couldn’t acknowledge."); trReview(rv.tid); },
+      function () { rv.ackBusy = false; rv.ackMsg = "Couldn’t connect."; render(true); });
+  }
+  // accept | reject | revoke. A confirmed result needs MFL's own answer afterwards: the offer is gone from the pending list, and for an accept the players
+  // received are on the owner's MFL roster.
+  var TR_ACT = { accept: { ok: "Trade accepted", no: "Trade NOT accepted" }, reject: { ok: "Offer declined", no: "Offer NOT declined" }, revoke: { ok: "Offer canceled", no: "Offer NOT canceled" } };
+  function trAct(verb, tid, note) {
+    var me = trMe(), o = trOffer(tid), M = TR_ACT[verb]; if (!me || !o || !M || S.tr.busy) return;
+    if (verb === "accept" && !(S.tr.rv && S.tr.rv.data && S.tr.rv.data.canAccept && U.trades.gate(S).ok)) return;
+    var x = U.trades.offerSides(S, o, me), head = { okTitle: M.ok, noTitle: M.no };
+    S.tr.busy = true; S.sheet = null; render(true);
+    var check = function (key, lost, review) {
+      var players = verb === "accept" ? x.get.filter(function (t) { return /^\d+$/.test(t); }) : [];
+      var rosterCheck = players.length ? TT().rosterIds(cfg, me).then(function (ids) { return players.every(function (p) { return ids.indexOf(p) >= 0; }); }, function () { return false; }) : Promise.resolve(true);
+      return Promise.all([readOffers(me), rosterCheck]).then(function (res) {
+        var gone = res[0].state === "ok" && !trOffer(tid), done = gone && res[1];
+        if (verb === "accept" && done) { S.profile = null; S.tr.inv = {}; S.penalty = { state: "idle" }; loadCore(); }
+        trResult(Object.assign(head, done ? { state: "confirmed", text: "Confirmed on MFL." + (review || ""), key: key } : lost ? { state: "unconfirmed", title: "No answer", text: "MFL " + (verb === "accept" ? "doesn’t show the trade yet." : "still lists the offer.") + " Check MFL before trying again." } : { state: "unconfirmed", title: "Sent, not confirmed", text: verb === "accept" ? "Not on your MFL roster yet." : "MFL still lists the offer.", key: key }));
+      });
+    };
+    TT().action(cfg, me, verb, tid, note || "").then(function (r) {
+      var b = r.body || {};
+      if (b.code === "execution_unconfirmed" || b.code === "execution_in_progress") return trResult(Object.assign(head, { state: "unconfirmed", title: "Not confirmed", text: "Not confirmed on MFL. It wasn’t sent again.", key: r.key }));
+      if ((!r.ok || b.ok === false) && b.code !== "already_executed") return trResult(Object.assign(head, { state: "refused", text: "Nothing changed on MFL.", reason: U.trades.why(r), key: r.key }));
+      return check(r.key, "", b.needs_review || b.execution_state === "executed_needs_review" ? " The commissioner finishes the contract step." : "");
+    }, function (e) { return check("", lostText(e), ""); });
+  }
+  // ---- Market R14 (Keith 2026-11-28) ----
+  var WV = function () { return U.submit && U.submit.waivers; };
+  var MK = function () { return U.market; };
+  function mkMe() { return S.mk && S.me && S.me.signedIn ? S.me.fid : ""; }
+  function mkRead(key, ask, parse) {
+    var m = S.mk; m[key] = { state: "loading" }; render(true);
+    return ask().then(function (r) {
+      var d = r && r.ok && r.body && r.body.ok !== false ? parse(r.body) : null;
+      m[key] = d != null ? { state: "ok", data: d, at: Date.now() } : { state: "error", why: MK().why(r, "Couldn’t reach MFL.") };
+      render(true); return m[key];
+    }, function (e) { m[key] = { state: "error", why: String((e && e.message) || e) }; render(true); return m[key]; });
+  }
+  // Keith 2026-11-28 phone review ("espn, yahoo, cbs they all show projected points"): MFL's projections for the lineup week, one read per week
+  function mkProj(force) {
+    var m = S.mk, wk = S.model && S.model.week, TTs = TT();
+    if (!m || !wk || !TTs || !TTs.weekProj) return;
+    if (!force && m.projWeek === wk && (m.proj.state === "ok" || m.proj.state === "loading")) return;
+    m.projWeek = wk;
+    mkRead("proj", function () { return TTs.weekProj(cfg, wk); }, function (b) { return MK().projMap(b, wk); });
+  }
+  // Keith 2026-11-28 ("Like this"): each row's game line, from the same lineup-week matchups read Team › Performance uses
+  function mkGames(force) {
+    var wk = S.model && S.model.week; if (!wk || !S.mk) return;
+    var mu = S.intel.mu[wk];
+    if (!mu || (force && mu.state === "error")) intelRead(S.intel.mu, wk, function (f) { return loader.loadMatchups(wk, f); }, !!force);
+  }
+  // ---- Scores R15: one live-scoring read per week, refreshed while Home or League › Scores is on screen: every 30 s while a game is live (the
+  // current phone app's SB_POLL_MS), every 5 min while a starter is yet to play, never once the week is final or the screen is left. ----
+  var scTimer = null;
+  function scVisible() { return !!S.sc && (S.tab === "home" || (S.tab === "league" && S.lgSub !== "standings" && S.lgSub !== "schedule" && S.lgSub !== "transactions")) && !S.sample.on && !(document && document.hidden); }
+  // League › Transactions: MFL's transactions for the season (kept two minutes), and the player list so a dropped or free-agent player has his name
+  function ensureTx(force) {
+    if (!S.tx || S.sample.on || !S.model) return;
+    var L = S.lgd;
+    if (!L.tx || force) intelRead(L, "tx", function (f) { return loader.loadTransactions(f); }, !!force, function () { render(true); });
+    ensurePlayers(false, true);
+  }
+  // Contracts R17a: the contract calendar (kept ten minutes) and MFL's transactions (shared with League › Transactions, kept two minutes)
+  // Cap & picks (Keith 2026-11-29 "1"): every team's future draft picks, one public read kept five minutes; live targets only (S.fdp)
+  // Draft picks stay current (Codex #1551 MAT-1): a core reload (Reload, a confirmed trade) marks them stale and the next look reads MFL again past
+  // the loader's cache; an answer older than the loader's 5 minutes is read again in the background (the old picks stay on screen meanwhile);
+  // one read at a time.
+  var FDP_TTL = 5 * 60 * 1000;
+  function ensureFdp(force) {
+    if (!S.cxUi || S.sample.on || !S.model) return;
+    var stale = !!S.fdpStale, old = S.fdp && S.fdp.state === "ok" && Date.now() - (S.fdp.at || 0) > FDP_TTL;
+    if (S.fdp && !force && !stale && !old) return;
+    if (!force && S.fdpAsked && Date.now() - S.fdpAsked < 15000) return;   // a read is already out
+    S.fdpStale = false; S.fdpAsked = Date.now();
+    if (force) { S.fdp = { state: "loading" }; render(true); }
+    intelRead(S, "fdp", function (f) { return loader.loadFuturePicks(f); }, !!(force || stale || old), function () { S.fdpAsked = 0; });
+  }
+  function ensureCx(force) {
+    if (!S.cx || S.sample.on || !S.model) return;
+    if (!S.cx.cal || force) intelRead(S.cx, "cal", function (f) { return loader.loadContractCalendar(f); }, !!force);
+    if (!S.lgd.tx || force) intelRead(S.lgd, "tx", function (f) { return loader.loadTransactions(f); }, !!force);
+  }
+  function cxExtOpen(pid) { S.cx.ext = { pid: pid, kind: "ext", opt: null, busy: false }; S.sheet = "cxext"; render(); }
+  // Contracts R17b (Keith 2026-11-29 "Yes": Extend first): one extension, the payload from the Front Office mirror, confirmed only from MFL's read-back
+  function cxExtend() {
+    var X = S.cx && S.cx.ext, p = X && S.model && S.model.byId[X.pid];
+    if (!X || X.busy || !p || !U.submit || !S.submitMode || !(S.me && S.me.signedIn && S.me.fid === p.franchiseId)) return;
+    if (X.kind === "mym") return cxMym(X, p);
+    var typedBad = X.y2txt != null && X.y2 === null;   // the box holds something that isn't a whole number (untouched: the flat split shown)
+    var LD = X.opt === "L" ? (S.cxUi.loadedCap(S, p).ok && !typedBad ? S.cxUi.loaded(S, p, X.y2) : null) : null;
+    var opt = X.opt === "L" ? (LD && !LD.err ? LD.option : null) : S.cxUi.extOptions(p)[X.opt], payload = opt ? S.cxUi.extPayload(S, cfg, p, opt) : null;
+    if (!payload || S.cxUi.sentHold(S, p)) return;   // #1572: one send per player until MFL shows his contract changed
+    X.busy = true; S.cxUi.markSent(S, p, "sending", "", payload.contract_info, { kind: "extend", payload: payload });
+    if (!S.cxUi.holdShared(S, p)) { S.cxUi.clearSent(S, p); X.busy = false; extendDone(p, { state: "refused", reason: "This browser isn’t keeping site data, so a send can’t be tracked across tabs. Nothing was sent. Use Front Office." }); return; }
+    render(true);
+    // Keith 2026-11-29: "make sure you check the loaded contract counts before allowing a loaded extension". The worker enforces the 5-loaded cap
+    // only for restructures, so before a loaded extension is sent the team's contracts are read from MFL again and counted; at the cap, or when
+    // the count can't be read or trusted, nothing is sent.
+    var gate = X.opt === "L" ? U.submit.teamContracts(cfg, p.franchiseId).then(function (rows) { return S.cxUi.capFromRows(rows, p.id); }, function (e) { return { ok: false, why: "Couldn’t check your loaded contracts on MFL." }; }) : Promise.resolve({ ok: true });
+    gate.then(function (g) {
+      if (!g.ok) return { state: "refused", reason: g.why };
+      return U.submit.extend(cfg, p.franchiseId, payload);
+    }).then(function (r) { extendDone(p, r); });
+  }
+  function extendDone(p, r) {
+    S.cx.ext = null; if (S.cxResendOk) delete S.cxResendOk[p.id];
+    if (r.state !== "refused") S.cxUi.markSent(S, p, r.state); else S.cxUi.clearSent(S, p);   // sent (whatever MFL shows): no second send until his contract has changed; a refusal releases it
+    S.submit = { state: r.state, okTitle: "Extended", noTitle: "Not extended", title: r.state === "different" ? "Check MFL" : r.state === "unconfirmed" ? "Sent, not confirmed" : "", text: r.state === "refused" ? "His contract is unchanged." : r.text, reason: r.reason || "", key: r.key, fid: p.franchiseId };
+    if (r.state === "confirmed") { S.profile = null; S.penalty = { state: "idle" }; loadCore(); }
+    S.sheet = "result"; render();
+  }
+  // #1572 Codex (MAT-1), tightened (Keith 2026-12-02: "A timeout or an unchanged MFL read alone must not be treated as proof that the
+  // original request cannot still complete"). Check MFL never releases the hold. MFL holds the contract that was sent = it landed: reload
+  // (his contract changed, which ends the hold). MFL doesn't hold it (yet): the original may still complete, so the only thing offered,
+  // and only after a quiet period, is sending the IDENTICAL extension again: if both land, MFL ends up with the same contract, and a
+  // repeated request keeps its first receipt. Different terms stay blocked. An MYM is never resent from here (message the commissioner).
+  var RESEND_AFTER_MS = cfg.resendAfterMs != null ? Number(cfg.resendAfterMs) : 2 * 60 * 1000;
+  function cxRecheck(pid) {
+    var p = S.model && S.model.byId[pid], x = p && S.cxUi ? S.cxUi.sentOf(S, p) : null;
+    if (!p || !x || !(x.state === "unconfirmed" || x.state === "sending") || !U.submit || !(S.me && S.me.signedIn && S.me.fid === p.franchiseId)) return;
+    S.cxRecheckNote = { pid: pid, text: "Checking MFL…" }; render(true);
+    U.submit.contractOnMfl(cfg, p.franchiseId, pid).then(function (c) {
+      var norm = function (v) { return String(v || "").replace(/\s+/g, ""); };   // MFL holds the contract that was sent = it landed
+      if (c && x.sent && norm(c.contractInfo) === norm(x.sent)) { S.cxRecheckNote = { pid: pid, text: "MFL shows the new contract. Reloading…" }; render(true); loadCore(); return; }
+      if (!c) { S.cxRecheckNote = { pid: pid, text: "MFL doesn’t show him on your team. Message the commissioner." }; render(true); return; }
+      // a resend is only ever offered while MFL shows EXACTLY the contract he had when the request went out (text, years, salary, status);
+      // anything else (a correction, another change) is never written over from here
+      var pr = x.prior || {};
+      var unchanged = norm(c.contractInfo) === norm(pr.info) && Number(c.contractYear) === Number(pr.years) && Number(c.salary) === Number(pr.salary) && String(c.contractStatus || "") === String(pr.type || "");
+      if (!unchanged) { S.cxRecheckNote = { pid: pid, text: "MFL shows a different contract from before your request. It can’t be sent again from here; message the commissioner." }; render(true); return; }
+      if (x.state === "sending" && x.ended == null && S.cx && S.cx.ext && S.cx.ext.busy) { S.cxRecheckNote = { pid: pid, text: "Still sending. Wait for the answer." }; render(true); return; }
+      if (Date.now() - (x.ended != null ? x.ended : x.at) < RESEND_AFTER_MS) { S.cxRecheckNote = { pid: pid, text: "MFL doesn’t show it yet. It may still go through; check again in a couple of minutes." }; render(true); return; }
+      if (x.kind === "extend" && x.payload) { S.cxResendOk = S.cxResendOk || {}; S.cxResendOk[pid] = true; S.cxRecheckNote = { pid: pid, text: "MFL doesn’t show it. You can send the same request again; if the first one also goes through, MFL ends up with the same contract." }; }
+      else S.cxRecheckNote = { pid: pid, text: "MFL doesn’t show it. Message the commissioner with the player and the terms; it can’t be sent again from here." };
+      render(true);
+    }, function () { S.cxRecheckNote = { pid: pid, text: "Couldn’t read MFL. Try again in a moment." }; render(true); });
+  }
+  // the IDENTICAL extension request, as stored when it was first sent; nothing about it can be changed here
+  function cxResend(pid) {
+    var p = S.model && S.model.byId[pid], x = p && S.cxUi ? S.cxUi.sentOf(S, p) : null;
+    if (!p || !x || !(S.cxResendOk && S.cxResendOk[pid]) || x.kind !== "extend" || !x.payload || !U.submit || !S.submitMode || !(S.me && S.me.signedIn && S.me.fid === p.franchiseId)) return;
+    if (String(x.payload.contract_info || "") !== String(x.sent || "")) return;
+    delete S.cxResendOk[pid]; S.cxRecheckNote = null;
+    S.cxUi.markSent(S, p, "sending");
+    if (!S.cxUi.holdShared(S, p)) { S.cxRecheckNote = { pid: pid, text: "This browser isn’t keeping site data, so nothing was sent. Use Front Office." }; render(true); return; }   // the hold stays in this tab
+    render(true);
+    U.submit.extend(cfg, p.franchiseId, x.payload).then(function (r) { extendDone(p, r); });
+  }
+  // Contracts R17c (Keith 2026-11-29 "Next"): one MYM, the payload from the phone app's MYM mirror, confirmed only from MFL's read-back
+  function cxMym(X, p) {
+    var payload = (X.opt === 2 || X.opt === 3) ? S.cxUi.mymPayload(S, cfg, p, X.opt) : null;
+    if (!payload || S.cxUi.sentHold(S, p)) return;
+    X.busy = true; S.cxUi.markSent(S, p, "sending", "", payload.contract_info);
+    if (!S.cxUi.holdShared(S, p)) { S.cxUi.clearSent(S, p); X.busy = false; S.cx.ext = null; S.submit = { state: "refused", okTitle: "MYM done", noTitle: "No MYM", title: "", text: "His contract is unchanged.", reason: "This browser isn’t keeping site data, so a send can’t be tracked across tabs. Nothing was sent. Use Front Office.", fid: p.franchiseId }; S.sheet = "result"; render(); return; }
+    render(true);
+    U.submit.mym(cfg, p.franchiseId, payload).then(function (r) {
+      S.cx.ext = null;
+      if (r.state !== "refused") S.cxUi.markSent(S, p, r.state); else S.cxUi.clearSent(S, p);
+      S.submit = { state: r.state, okTitle: "MYM done", noTitle: "No MYM", title: r.state === "different" ? "Check MFL" : r.state === "unconfirmed" ? "Sent, not confirmed" : "", text: r.state === "refused" ? "His contract is unchanged." : r.text, reason: r.reason || "", key: r.key, fid: p.franchiseId };
+      if (r.state === "confirmed") { S.profile = null; S.penalty = { state: "idle" }; loadCore(); }
+      S.sheet = "result"; render();
+    });
+  }
+  // League › Schedule: the league schedule read Standings shares (kept six hours); a failed read is asked again only on Try again
+  function ensureSchedule(force) {
+    if (!S.sk || S.sample.on || !S.model) return;
+    var L = S.lgd;
+    if (!L.fs || (force && L.fs.state === "error")) intelRead(L, "fs", function (f) { return loader.loadFantasySchedule(f); }, !!force, function () { render(true); });
+  }
+  function scSchedule() {
+    if (scTimer) { clearTimeout(scTimer); scTimer = null; }
+    if (!scVisible()) return;
+    var d = U.scores.anyLive(S) ? 30000 : U.scores.anyYet(S) ? 300000 : 0;
+    if (d) scTimer = setTimeout(function () { scTimer = null; if (scVisible()) scLoad(true); }, d);
+  }
+  function scLoad(force) {
+    var wk = S.model && S.model.week, TTs = TT(), r = S.sc && S.sc.live;
+    if (!S.sc || !wk || !TTs || !TTs.liveScoring) return;
+    if (S.tab === "league" && U.scores.pastWeek(S)) {
+      // a played week (Keith 2026-11-28 "Scores week picker"): MFL's weekly results for it (the read Standings uses), its NFL games and scores;
+      // no live-scoring read and no refresh timer
+      var pw = U.scores.week(S), rec = S.intel.wk[pw];
+      if (!rec || (force && rec.state === "error")) intelRead(S.intel.wk, pw, function (f) { return loader.loadWeekly(pw, f); }, !!(force && rec));
+      if (!S.intel.mu[pw]) intelRead(S.intel.mu, pw, function (f) { return loader.loadMatchups(pw, f); }, false);
+      if (TTs.nflSchedule && !(S.sc.nfl && S.sc.nfl.state === "ok" && Number(S.sc.nfl.data.week) === Number(pw))) TTs.nflSchedule(cfg, pw).then(function (res) { var d = res && res.ok ? U.scores.parseNfl(res.body) : null; if (d) { S.sc.nfl = { state: "ok", data: d, at: Date.now() }; render(true); } }, function () {});
+      if (TTs.standings && S.sc.stand.state === "idle") { S.sc.stand = { state: "loading" }; TTs.standings(cfg).then(function (res) { var d = res && res.ok ? U.scores.parseStand(res.body) : null; S.sc.stand = d ? { state: "ok", data: d } : { state: "error" }; render(true); }, function () { S.sc.stand = { state: "error" }; }); }
+      render(true); return;   // the refresh timer is left as it is: it follows the current week (Home still refreshes)
+    }
+    mkProj(false); mkGames(false);
+    if (r.state === "loading" || r.busy) return;
+    if (!force && r.state === "ok" && r.data && r.data.week === wk && Date.now() - r.at < 30000) { scSchedule(); return; }
+    if (r.state === "ok") r.busy = true; else S.sc.live = { state: "loading" };
+    render(true);
+    if (TTs.nflSchedule) TTs.nflSchedule(cfg, wk).then(function (res) { var d = res && res.ok ? U.scores.parseNfl(res.body) : null; if (d) { S.sc.nfl = { state: "ok", data: d, at: Date.now() }; render(true); } }, function () {});   // NFL scores, refreshed with live scoring
+    if (TTs.standings && S.sc.stand.state === "idle") { S.sc.stand = { state: "loading" }; TTs.standings(cfg).then(function (res) { var d = res && res.ok ? U.scores.parseStand(res.body) : null; S.sc.stand = d ? { state: "ok", data: d } : { state: "error" }; render(true); }, function () { S.sc.stand = { state: "error" }; }); }   // records, once
+    if (S.sheet === "scnfl") scEspn(true);   // the NFL scores sheet is open: ESPN with the same refresh
+    if (S.sheet === "scgame" && !(S.sc.gameRec && S.sc.gameRec.data && S.sc.gameRec.data.completed)) scGame(true);   // a game being played: its stats with the same refresh
+    TTs.liveScoring(cfg, wk).then(function (res) {
+      var b = res && res.ok && res.body && res.body.liveScoring ? res.body : null;
+      S.sc.live = b ? { state: "ok", data: { week: wk, body: b }, at: Date.now() } : (S.sc.live.state === "ok" ? Object.assign(S.sc.live, { busy: false }) : { state: "error", why: (res && res.body && (res.body.error || res.body.message)) || ("HTTP " + (res && res.status)) });
+      render(true); scSchedule();
+    }, function (e) { S.sc.live = S.sc.live.state === "ok" ? Object.assign(S.sc.live, { busy: false }) : { state: "error", why: String((e && e.message) || e) }; render(true); scSchedule(); });
+  }
+  // NFL scores from ESPN (Keith 2026-11-28 "Yes"): read when the sheet opens, again with each live refresh while it is open
+  function scEspn(force) {
+    var w = U.scores.week(S); if (!S.sc || !w || S.sample.on || !S.nflRoutes) return;
+    loader.loadNflBoard(w, force).then(function (r) { S.sc.espn = r.state === "ok" ? { state: "ok", data: r.data, week: w, at: r.at } : { state: "error", week: w, why: r.error || "" }; if (S.sheet === "scnfl") render(true); });
+  }
+  // ESPN news and depth charts (Keith 2026-11-29): each read once per freshness window; the screen redraws when it lands
+  function rsRead(kind, key, ask, force) {
+    if (!S.rs || S.sample.on) return;
+    var h = S.rs[kind]; if (!h[key] || h[key].state !== "ok") h[key] = { state: "loading" };
+    ask(force).then(function (r) { h[key] = r.state === "ok" ? { state: "ok", data: r.data } : { state: "error", why: r.error || "" }; render(true); });
+  }
+  function rsRep(force) { ["social", "teams"].forEach(function (part) { rsRead("rep", part, function (f) { return loader.loadNflReported(part, f); }, force); }); }   // reporters and team sites (Keith 11-29 "A")
+  function rsNews(force) { var k = S.rs.nteam || "all"; rsRead("news", k, function (f) { return loader.loadNflNews(S.rs.nteam || "", f); }, force); rsRep(force); }
+  function rsDepth(team, force) { rsRead("depth", team, function (f) { return loader.loadNflDepth(team, f); }, force); }
+  function rsDepthView(force) { rsDepth(S.rs.dview === "team" ? S.rs.dteam || S.rsUi.TEAMS[0] : "ALL", force); }
+  function rsProfile(force) {
+    var p = S.profile && U.model.playerOf(S, S.profile.pid), team = p ? U.format.commonCode(p.nflTeam || "") : "";
+    if (!team) { render(true); return; }
+    rsDepth(team, force); rsRead("news", team, function (f) { return loader.loadNflNews(team, f); }, force); rsRep(force);
+  }
+  function rsHandle(act, v) {
+    var X = S.rs;
+    if (act === "rsnf") { X.nf = v || "all"; X.nmore = false; render(true); }
+    else if (act === "rsnwin") { X.nwin = v === "14" || v === "28" ? v : "7"; X.nmore = false; render(true); }   // the time window (Keith 11-29)
+    else if (act === "rsnsrc" || act === "rsnsrcsel") { X.nsrc = v || "all"; X.nmore = false; render(true); }
+    else if (act === "rsnmore") { X.nmore = true; render(true); }
+    else if (act === "rnfold") { X.nopen = X.nopen || {}; X.nopen[v] = !X.nopen[v]; render(true); }   // a player's other updates (Keith 11-29 "consolidate")
+    else if (act === "rnleague") { X.nleague = !X.nleague; render(true); }
+    else if (act === "rsnteam") { X.nteam = v || ""; render(true); rsNews(false); }
+    else if (act === "rsnretry") { if (S.profile) rsProfile(true); else rsNews(true); }
+    else if (act === "rsdview") { X.dview = v === "team" ? "team" : "pos"; render(true); rsDepthView(false); }
+    else if (act === "rsdpos") { X.dpos = v; render(true); }
+    else if (act === "rsdteam" || act === "rsdteamsel") { X.dteam = v; X.dview = "team"; render(true); rsDepthView(false); }
+    else if (act === "rsdside") { X.dside = v; render(true); }
+    else if (act === "rsdretry") { if (S.profile) rsProfile(true); else rsDepthView(true); }
+  }
+  function scRules(force) {
+    if (!S.sc || S.sample.on) return;
+    if (!S.sc.rules || S.sc.rules.state !== "ok") S.sc.rules = { state: "loading" };
+    loader.loadScoringRules(force).then(function (r) { S.sc.rules = r.state === "ok" ? { state: "ok", data: r.data } : { state: "error", why: r.error || "" }; if (S.sheet === "scrules") render(true); });
+  }
+  function scGame(force) {
+    var ev = S.sc && S.sc.game; if (!ev || S.sample.on || !S.nflRoutes) return;
+    // every player's UPS points for the week (MFL playerScores, free agents included), beside live scoring; refreshed with the game while it is played
+    var sw = U.scores.week(S); if (sw) intelRead(S.intel.scores, sw, function (f) { return loader.loadScores(sw, f); }, !!force, function () { if (S.sheet === "scgame") render(true); });
+    if (!S.sc.gameRec || S.sc.gameRec.ev !== ev) S.sc.gameRec = { state: "loading", ev: ev };
+    loader.loadNflGame(ev, force).then(function (r) { if (S.sc.game !== ev) return; S.sc.gameRec = r.state === "ok" ? { state: "ok", ev: ev, data: r.data } : { state: "error", ev: ev, why: r.error || "" }; if (S.sheet === "scgame") render(true); });
+  }
+  if (document && document.addEventListener) document.addEventListener("visibilitychange", function () { if (!document.hidden && scVisible()) scLoad(false); });   // back on the page: catch up, then the timer resumes
+  function scHandle(act, v, el) {
+    var c = S.sc, pid = el && el.getAttribute ? el.getAttribute("data-pid") : null;
+    if (act === "scopen") { S.tab = "league"; S.lgSub = "scores"; S.profile = null; S.sheet = null; render(); scLoad(false); }
+    else if (act === "scmu") { c.mu = v || ""; render(true); }   // one of the viewed team's games
+    else if (act === "schome") { S.tab = "league"; S.lgSub = "scores"; S.profile = null; S.sheet = null; c.wk = null; c.mu = v || ""; render(); scLoad(false); }   // A8 (11-30): a Home matchup row opens that game
+    else if (act === "scall") { S.sheet = "scall"; render(); }   // All matchups (Keith 11-28: no sideways strip)
+    else if (act === "scweeks") { S.sheet = "scweeks"; render(); }   // the week picker (Keith 2026-11-28)
+    else if (act === "scnfl") { S.sheet = "scnfl"; render(); ensureCalendar(false); scEspn(false); }   // NFL scores (Keith 2026-11-28): ESPN through the Worker; MFL's schedule (and records) the fallback
+    else if (act === "scnflclose") { S.sheet = null; render(); }
+    else if (act === "scgame" && v) { c.game = v; S.sheet = "scgame"; render(); scGame(false); }   // one game's box score (Keith 2026-11-28)
+    else if (act === "scgameretry") scGame(true);
+    else if (act === "scrules") { S.sheet = "scrules"; render(); scRules(false); }   // Scoring settings (Keith 2026-11-28)
+    else if (act === "scrulesretry") scRules(true);
+    else if (act === "scweek") { var sw = parseInt(v, 10), scw = S.model && S.model.week; if (sw >= 1 && scw && sw <= scw) { c.wk = sw === scw ? null : sw; c.mu = ""; c.bd = null; S.sheet = null; render(); scLoad(false); } }
+    else if (act === "scpick") { c.mu = v || ""; S.sheet = null; render(); }
+    else if (act === "scallclose") { S.sheet = null; render(); }
+    else if (act === "scbench") { c.bench = !c.bench; render(true); }
+    else if (act === "scps") { c.ps = !c.ps; if (c.ps) projBase(false); render(true); }   // Projected standings (Keith 2026-11-28): the standings are read only when opened
+    else if (act === "scpsretry") { projBase(true); render(true); }
+    else if (act === "scap") { if (v === "live" || v === "proj") { c.ap = v; render(true); } }
+    else if (act === "scretry") scLoad(true);
+    else if (act === "scbd" && pid) { c.bd = pid; S.sheet = "scbd"; render(); scDetail(pid, false); }   // Keith 2026-11-28: tap a score for its stats
+    else if (act === "scbdretry" && c.bd) scDetail(c.bd, true);
+    else if (act === "scbdclose") { c.bd = null; S.sheet = null; render(); }
+    else if (act === "scprof" && pid) { var scBack = { sheet: S.sheet, scbd: c.bd }; c.bd = null; S.sheet = null; openProfile(pid, false, true); if (S.ret) { S.ret.sheet = scBack.sheet; S.ret.scbd = scBack.scbd; } }   // A7: Close returns to the stat sheet
+  }
+  // One player's MFL Detailed Results for the lineup week: read once per week and player (a live game's lines are read again after 60 s)
+  function scDetail(pid, force) {
+    var wk = U.scores.week(S), key = wk + "|" + pid, rec = S.sc.bdc[key], TTs = TT();   // the week on screen
+    if (!wk || !TTs || !TTs.detailed) return;
+    if (rec && rec.state === "loading") return;
+    if (!force && rec && rec.state === "ok" && (!rec.live || Date.now() - rec.at < 60000)) return;
+    S.sc.bdc[key] = { state: "loading" }; render(true);
+    TTs.detailed(cfg, pid, wk).then(function (r) {
+      var b = r && r.body, ok = b && Array.isArray(b.lines) && b.ok !== false;   // the lines array is the proof (an unknown route answers a bare ok)
+      S.sc.bdc[key] = ok ? { state: "ok", data: b, at: Date.now(), live: U.scores.anyLive(S) } : { state: "error", why: b && b.found === false ? "MFL didn’t return his stats." : (b && b.error) || ("HTTP " + (r && r.status)) };
+      render(true);
+    }, function (e) { S.sc.bdc[key] = { state: "error", why: String((e && e.message) || e) }; render(true); });
+  }
+  // Home › Needs you: the injury report (for the lineup check), the waiver window, and, signed in, the bids held and the trades sent to you; each
+  // asked once and reused by Team, Market and Trades.
+  function ensureHome() {
+    if (S.tab !== "home" || !S.model || S.sample.on) return;
+    if (!S.intel.status) ensureStatus(false);
+    if (S.mk && WV()) {
+      if (S.mk.st.state === "idle") mkRead("st", function () { return WV().state(cfg); }, function (b) { return b; });
+      if (mkMe() && S.mk.pend.state === "idle") mkPending();
+    }
+    if (trMe() && TT() && S.tr.offers.state === "idle") readOffers(trMe());
+    ensureLeagueCal(false);
+  }
+  // the league's dates (the worker's /api/league-events; the loader shares the read Team › Contracts makes and keeps it 10 minutes)
+  function ensureLeagueCal(force) {
+    if (!S.calUi || S.sample.on || !S.model) return;
+    if (S.intel.lcal && !force) return;
+    if (force) { S.intel.lcal = { state: "loading" }; render(true); }
+    intelRead(S.intel, "lcal", function (f) { return loader.loadContractCalendar(f); }, !!force, null);
+  }
+  function mkPending() { return mkMe() ? mkRead("pend", function () { return WV().pending(cfg); }, MK().pendRounds) : Promise.resolve(null); }
+  function loadMarket(force) {
+    if (!S.mk || !WV()) return;
+    ensurePlayers(false, true);
+    var m = S.mk, M = MK(), TTs = TT();
+    if (force || m.st.state !== "ok") mkRead("st", function () { return WV().state(cfg); }, function (b) { return b; });
+    if (force || m.av.state !== "ok") mkRead("av", function () { return WV().availability(cfg); }, function (b) { return b; });
+    if (force || m.fa.state !== "ok") mkRead("fa", function () { return WV().freeAgents(cfg); }, function (b) { var ids = M.faIds(b); return Object.keys(ids).length ? ids : null; });
+    if (force || m.hot.state !== "ok") mkRead("hot", function () { return WV().hotCold(cfg); }, function (b) { var c = M.coldList(b); m.cold = c ? { state: "ok", data: c } : { state: "error" }; return M.hotList(b) || []; });   // drops kept for News › Hot right now (Keith 11-29)
+    if (force || m.pts.state !== "ok") mkRead("pts", function () { return TTs.seasonScores(cfg, "YTD"); }, M.scoreMap);
+    if (force || m.ppg.state !== "ok") mkRead("ppg", function () { return TTs.seasonScores(cfg, "AVG"); }, M.scoreMap);
+    mkProj(force); mkGames(force);
+    if (force || m.pend.state !== "ok") mkPending();
+  }
+  function mkResult(r, after) { S.mk.busy = false; r.kind = "market"; S.submit = r; S.sheet = "result"; S.afterResult = after || null; render(); }
+  function mkBack(sheet) { return function () { if ((sheet === "mkbid" && S.mk.bs) || (sheet === "mkadd" && S.mk.ad)) { S.sheet = sheet; render(); } }; }
+  function mkName(pid) { var x = MK().info(S, pid); return x ? x.name : "Player " + pid; }
+  // One group, sent only after a fresh read shows MFL still holds what the sheet started from. A lost reply is settled by reading MFL back.
+  function mkSendBid() {
+    var bs = S.mk.bs, me = mkMe(), M = MK();
+    if (!bs || !me || S.mk.busy || !bs.where || !bs.round || !M.changed(bs)) return;
+    S.mk.busy = true; render(true);
+    var want = M.wire(bs.work), round = bs.round, head = { okTitle: want.length ? "Bids saved on MFL" : "Group withdrawn", noTitle: want.length ? "Bids NOT saved" : "Group NOT withdrawn" };
+    WV().pending(cfg).then(function (r) {
+      var now = r && r.ok ? M.pendRounds(r.body) : null;
+      if (!now) return mkResult(Object.assign(head, { state: "refused", text: "Nothing was sent.", reason: "Couldn’t check your bids on MFL." }), mkBack("mkbid"));
+      if (!M.samePicks(M.picksOf(now, round), bs.base)) { S.mk.busy = false; S.mk.pend = { state: "ok", data: now, at: Date.now() }; bs.stale = true; render(true); return null; }
+      return WV().bid(cfg, me, round, want).then(function (res) {
+        var o = M.bidOutcome(res, round, want);
+        if (o.state === "confirmed") { S.mk.bs = null; return mkPending().then(function () { mkResult(Object.assign(head, { state: "confirmed", text: want.length ? "Group " + round + " · confirmed on MFL." : "Confirmed on MFL.", key: res.key })); }); }
+        if (o.state === "refused") return mkResult(Object.assign(head, { state: "refused", text: "Nothing changed on MFL.", reason: o.reason, key: res.key }), mkBack("mkbid"));   // back to the sheet: Try again is safe only after a refusal
+        S.mk.bs = null;
+        return mkPending().then(function () { mkResult(Object.assign(head, { state: "unconfirmed", title: o.state === "different" ? "MFL shows different bids" : "Sent, not confirmed", text: o.state === "different" ? "The Bids tab shows what’s on MFL." : "MFL took it, but it isn’t confirmed. Check the Bids tab before sending again.", key: res.key })); });
+      }, function (e) {
+        var lost = String((e && e.message) || e);
+        return WV().pending(cfg).then(function (r2) {
+          var after = r2 && r2.ok ? M.pendRounds(r2.body) : null;
+          if (after) S.mk.pend = { state: "ok", data: after, at: Date.now() };
+          if (after && M.samePicks(M.picksOf(after, round), want)) { S.mk.bs = null; return mkResult(Object.assign(head, { state: "confirmed", text: "Group " + round + " · confirmed on MFL." })); }
+          S.mk.bs = null;
+          mkResult(Object.assign(head, { state: "unconfirmed", title: "No answer", text: (after ? "Your bids on MFL show no change. " : "") + "Check the Bids tab before sending again." }));
+        }, function () { S.mk.bs = null; mkResult(Object.assign(head, { state: "unconfirmed", title: "No answer", text: "Check MFL before sending again." })); });
+      });
+    }, function (e) { mkResult(Object.assign(head, { state: "refused", text: "Nothing was sent.", reason: "Couldn’t check your bids on MFL." })); });
+  }
+  function mkSendAdd() {
+    var ad = S.mk.ad, me = mkMe(), M = MK();
+    if (!ad || !me || S.mk.busy) return;
+    S.mk.busy = true; render(true);
+    var name = mkName(ad.pid), head = { okTitle: name + " added", noTitle: name + " NOT added" };
+    function done() { S.mk.ad = null; S.profile = null; S.penalty = { state: "idle" }; loadCore(); loadMarket(true); }
+    WV().add(cfg, me, ad.pid, ad.drop ? [ad.drop] : []).then(function (res) {
+      var o = M.addOutcome(res);
+      if (o.state === "refused") return mkResult(Object.assign(head, { state: "refused", text: "Nothing changed on MFL.", reason: o.reason, key: res.key }), mkBack("mkadd"));
+      if (o.state === "confirmed") return mkResult(Object.assign(head, { state: "confirmed", text: "On your roster · confirmed on MFL.", key: res.key }), done);
+      mkResult(Object.assign(head, { state: "unconfirmed", title: o.state === "different" ? "MFL shows something different" : "Sent, not confirmed", text: "Check your roster before trying again.", key: res.key }), done);
+    }, function (e) {
+      var lost = String((e && e.message) || e);
+      TT().rosterIds(cfg, me).then(function (ids) {
+        if (ids.indexOf(String(ad.pid)) >= 0) return mkResult(Object.assign(head, { state: "confirmed", text: "On your roster · confirmed on MFL." }), done);
+        mkResult(Object.assign(head, { state: "unconfirmed", title: "No answer", text: "He isn’t on your MFL roster. Check MFL before trying again." }));
+      }, function () { mkResult(Object.assign(head, { state: "unconfirmed", title: "No answer", text: "Check MFL before trying again." })); });
+    });
+  }
+  function mkGo(pid) {
+    var a = MK().action(S, pid);
+    if (!mkMe()) { openProfile(pid, false, true); return; }   // the shared profile says how to sign in
+    if (a.kind === "bid") { S.mk.bs = MK().openBid(S, pid, a.held || 0); S.sheet = "mkbid"; render(); }
+    else if (a.kind === "add") { S.mk.ad = { pid: String(pid), drop: "" }; S.sheet = "mkadd"; render(); }
+  }
+  function mkHandle(act, v, el) {
+    var m = S.mk, M = MK(), bs = m.bs, i = el && el.getAttribute ? parseInt(el.getAttribute("data-i"), 10) : NaN, pid = el && el.getAttribute ? el.getAttribute("data-pid") : null;
+    if (act === "mksub") { if (v === "find" || v === "bids" || (S.rs && (v === "news" || v === "depth"))) { m.sub = v; render(true); if (v === "bids" && m.pend.state !== "ok") mkPending(); if (v === "news") rsNews(false); if (v === "depth") rsDepthView(false); } }
+    else if (act === "mkpos") { m.pos = v; m.more = 0; render(true); }
+    else if (act === "mksort") { m.sort = v; m.more = 0; render(true); }
+    else if (act === "mkmore") { m.more++; render(true); }
+    else if (act === "mkretry") loadMarket(true);
+    else if (act === "mkhotinfo") { S.sheet = "mkhot"; render(); }
+    else if (act === "mkcols") { S.sheet = "mkcols"; render(); }
+    else if (act === "mkp" && pid) { var mkBackSheet = S.sheet; S.sheet = null; openProfile(pid, false, true); if (S.ret) S.ret.sheet = mkBackSheet; }   // the same player profile as everywhere else; A7 (11-30): Close returns to the bid sheet, the draft kept
+    else if (act === "mkgo" && pid) mkGo(pid);
+    else if (act === "mkedit" && v) { if (!mkMe()) return; m.bs = M.openBid(S, null, parseInt(v, 10)); S.sheet = "mkbid"; render(); }
+    else if (act === "mkmv" && bs) { M.move(bs, i, v === "1" ? 1 : -1); render(true); }
+    else if (act === "mkamt" && bs) { M.amount(bs, i, v === "1" ? 1 : -1); render(true); }
+    else if (act === "mkrm" && bs && bs.work[i]) { bs.work.splice(i, 1); render(true); }
+    else if (act === "mkreload" && bs) { mkPending().then(function () { if (S.mk.bs) { M.chooseWhere(S, S.mk.bs, S.mk.bs.where); render(true); } }); }
+    else if (act === "mksend") mkSendBid();
+    else if (act === "mkaddsend") mkSendAdd();
+    else if (act === "mkclose") { if (m.busy) return; m.bs = null; m.ad = null; S.sheet = null; render(); }
+  }
+  var mkTimer = null;
+  function mkTyped() { if (mkTimer) clearTimeout(mkTimer); mkTimer = setTimeout(function () { mkTimer = null; render(true); }, 200); }
+  function mkChanged(el) {   // the sheet's dropdowns and the typed bid amount
+    var m = S.mk, act = el.getAttribute && el.getAttribute("data-act"), i = parseInt(el.getAttribute && el.getAttribute("data-i"), 10), val = String(el.value == null ? "" : el.value);
+    if (act === "mkwhere" && m.bs) { MK().chooseWhere(S, m.bs, val); render(true); return true; }
+    if (act === "mkdrop" && m.bs && m.bs.work[i]) { m.bs.work[i].drop_pid = val; render(true); return true; }
+    if (act === "mkadddrop" && m.ad) { m.ad.drop = val; render(true); return true; }
+    if (el.classList && el.classList.contains("mkamtin") && m.bs) { MK().typed(m.bs, i, val); render(true); return true; }
+    return false;
+  }
+
+  function trHandle(act, v, el) {
+    var d = S.tr.d, d3 = S.tr.d3, me = trMe(), at = function (k) { return el && el.getAttribute ? el.getAttribute(k) : null; };
+    var fidOk = function (f) { return /^\d{4}$/.test(f || ""); };
+    if (act === "trimpact") { if (S.tr.view === "review" || S.tr.view === "review3") { S.tr.impFrom = S.tr.view; S.tr.impTeam = v || me; S.tr.view = "impact"; render(); } }
+    else if (act === "trimpteam") { S.tr.impTeam = v; render(true); }
+    else if (act === "trimpback") { S.tr.view = S.tr.impFrom || "list"; render(); }
+    else if (act === "trpts") ensurePts(true);
+    else if (act === "trpropose") { S.tr.view = "build"; S.tr.counter = null; S.tr.chk = { state: "idle", sig: "" }; loadInv(me, false); render(); }
+    else if (act === "trback") { if (S.tr.counter) { S.tr.counter = null; S.tr.d = U.trades.blankDraft(); S.tr.chk = { state: "idle", sig: "" }; } S.tr.view = "list"; S.sheet = null; S.tr.rv = null; S.tr.rv3 = null; render(); }
+    else if (act === "tr3review") tr3Review(v);
+    else if (act === "trcounter") {
+      var co = trOffer(v); if (!co || !me) return;
+      S.tr.d = U.trades.counterDraft(S, co, me); S.tr.counter = { tid: v }; S.tr.mode = 2; S.tr.chk = { state: "idle", sig: "" }; S.tr.note = false; S.tr.view = "build";
+      loadInv(me, false); loadInv(S.tr.d.to, false); render();
+    }
+    else if (act === "trload") loadTrades(true);
+    else if (act === "trinv") { Object.keys(S.tr.inv).forEach(function (f) { if (S.tr.inv[f].state === "error") loadInv(f, true); }); }
+    else if (act === "trmode") { var m = v === "3" ? 3 : 2; if (S.tr.mode !== m) { S.tr.mode = m; S.tr.chk = { state: "idle", sig: "" }; } loadInv(me, false); render(true); }
+    else if (act === "trteams") { if (v === "to" || v === "b" || v === "c") { S.tr.tp = v; S.sheet = "trteams"; render(); } }
+    else if (act === "trteampick") {
+      var slot = S.tr.tp; if (!fidOk(v) || v === me || !slot) return;
+      if (slot === "to") { d.to = v; d.get = {}; d.capGet = 0; }
+      else {
+        var old = d3[slot]; d3[slot] = v;
+        if (old && old !== v) { delete d3.give[old]; delete d3.cap[old]; Object.keys(d3.give).forEach(function (g) { Object.keys(d3.give[g]).forEach(function (t) { if (d3.give[g][t] === old) d3.give[g][t] = U.trades.ringNext(S, me, g); }); if (d3.cap[g]) delete d3.cap[g][old]; }); }
+      }
+      S.tr.tp = null; S.sheet = null; S.tr.chk = { state: "idle", sig: "" }; loadInv(me, false); loadInv(v, false); render(true);
+    }
+    else if (act === "trpick") { var pf = at("data-fid"); if (fidOk(pf)) { S.tr.pk = { fid: pf }; loadInv(pf, false); S.sheet = "trpick"; render(); } }
+    else if (act === "trtoggle" || act === "trrm") {
+      var f = act === "trtoggle" ? S.tr.pk && S.tr.pk.fid : at("data-fid"); if (!fidOk(f) || !v) return;
+      if (S.tr.mode === 3) { var g = d3.give[f] = d3.give[f] || {}; if (g[v] || act === "trrm") delete g[v]; else g[v] = U.trades.ringNext(S, me, f); }
+      else { var ids = f === me ? d.give : f === d.to ? d.get : null; if (!ids) return; if (ids[v] || act === "trrm") delete ids[v]; else ids[v] = true; }
+      trDraftChanged();
+    }
+    else if (act === "trdest") {
+      var gf = at("data-fid"), gm = fidOk(gf) && d3.give[gf]; if (!gm || !gm[v]) return;
+      var two = U.trades.ring(S, me).filter(function (x) { return x !== gf; }); gm[v] = gm[v] === two[0] ? two[1] : two[0]; trDraftChanged();
+    }
+    else if (act === "trcapg" || act === "trcapt") { var k = act === "trcapg" ? "capGive" : "capGet"; d[k] = Math.max(0, (parseInt(d[k], 10) || 0) + (v === "1" ? 1 : -1)); trDraftChanged(); }
+    else if (act === "trcap3") {
+      var cg = at("data-fid"), ct = at("data-to"); if (!fidOk(cg) || !fidOk(ct)) return;
+      var c = d3.cap[cg] = d3.cap[cg] || {}; c[ct] = Math.max(0, Math.min((parseInt(c[ct], 10) || 0) + (v === "1" ? 1 : -1), U.trades.maxCapK(S.tr.inv[cg], d3.give[cg] || {}, ct))); trDraftChanged();
+    }
+    else if (act === "trnote") { S.tr.note = true; render(true); }
+    else if (act === "trcheck") trCheck();
+    else if (act === "trsend") trSend(null);
+    else if (act === "trsendack") { var sig = S.tr.ack && S.tr.ack.signature; if (sig) trSend(sig); }
+    else if (act === "trreview") trReview(v);
+    else if (act === "trretry") { if (S.tr.rv) trReview(S.tr.rv.tid); }
+    else if (act === "trackcap") trAckCap();
+    else if (act === "traccept") { if (S.tr.rv && S.tr.rv.data && S.tr.rv.data.canAccept && U.trades.gate(S).ok && !S.tr.busy) { S.sheet = "traccept"; render(); } }   // D6: asks first
+    else if (act === "tracceptgo") { if (S.sheet === "traccept" && S.tr.rv) trAct("accept", S.tr.rv.tid, ""); }
+    else if (act === "trconfback") { S.sheet = null; render(true); }   // back to the same review
+    else if (act === "trdecline") { if (trOffer(v)) { S.tr.dec = { tid: v, note: "" }; S.sheet = "trdecline"; render(); } }
+    else if (act === "trdeclinego") { if (S.tr.dec) trAct("reject", S.tr.dec.tid, S.tr.dec.note); }
+    else if (act === "trcancel") { if (trOffer(v)) { S.tr.can = { tid: v }; S.sheet = "trcancel"; render(); } }
+    else if (act === "trcancelgo") { if (S.tr.can) trAct("revoke", S.tr.can.tid, ""); }
+    else if (act === "tr3cancel") { S.tr.can3 = { id: v }; S.sheet = "tr3cancel"; render(); }
+    else if (act === "tr3cancelgo") { if (S.tr.can3) tr3Act("cancel", S.tr.can3.id); }
+    else if (act === "tr3recheck") tr3Act("recheck", v);
+    else if (act === "tr3accept" || act === "tr3decline") { S.tr.can3 = { id: v }; S.sheet = act; render(); }
+    else if (act === "tr3acceptgo" || act === "tr3declinego") { if (S.tr.can3) tr3Act(act === "tr3acceptgo" ? "accept" : "decline", S.tr.can3.id); }
+    else if (act === "trclose") { S.sheet = null; S.tr.rv = null; S.tr.dec = null; S.tr.can = null; S.tr.can3 = null; S.tr.ack = null; S.tr.pk = null; S.tr.tp = null; render(true); }
+  }
+  function returnFromProfile() {
+    var r = S.ret; S.ret = null;
+    if (r && r.teamId && S.model && S.model.teams.some(function (t) { return t.id === r.teamId; })) S.teamId = r.teamId;
+    // A7 (Keith 2026-11-30 design review): a profile opened from a sheet (a bid being built, a player's stat lines) closes back to that sheet
+    if (r && r.sheet) { S.sheet = r.sheet; if (r.scbd !== undefined && S.sc) S.sc.bd = r.scbd; }
+    render();
+    var scr = document.getElementById("scroll"); if (r && scr) scr.scrollTop = r.top;
+  }
+  function restoreFocus() {
+    if (!S.lastFocusPid) return;
+    var b = appEl.querySelector('[data-act="card"][data-pid="' + S.lastFocusPid + '"]');
+    if (b) b.focus({ preventScroll: true });
+  }
+  window.addEventListener("popstate", function () {
+    var h = hashState();
+    if (h.p) { if (!S.profile || S.profile.pid !== h.p) { var hp = U.model.playerOf(S, h.p); S.profile = { pid: h.p, tab: profileTabFor(hp, h.pt) || (hp && hp.status === "fa" ? "perf" : "contract") }; S.flags = {}; render(); loadPenalty(false); if (S.profile.tab === "perf") ensurePerformance(); if (S.profile.tab === "news" && S.rs) rsProfile(false); if (S.profile.tab === "sched" || S.profile.tab === "more") ensurePlayerCard(h.p, S.profile.tab); } }
+    else { var open = !!(S.profile || S.sheet), wasP = !!S.profile; S.profile = null; S.sheet = null; if (open) { if (wasP) returnFromProfile(); else render(); restoreFocus(); } }
+  });
+
+  // ---- taps ----
+  // R6: the Lineup view's three section cards (Bench, Injured reserve, Taxi squad), each collapsed or expanded by its own heading
+  function groupKeys() {
+    var t = S.model && S.model.teams.filter(function (x) { return x.id === S.teamId; })[0];
+    return t ? ["bench", "ir", "taxi"] : [];
+  }
+  // Sample mode: turning it on drops anything in flight and closes an open profile (no league data is drawn);
+  // turning it off reloads whatever the real screens still need, so nothing is left loading or empty.
+  // A read that Sample mode dropped leaves its holder at "loading" with nothing in flight: forget those records so the screen asks again.
+  function dropLoading() {
+    Object.keys(S.intel || {}).forEach(function (k) {
+      var v = S.intel[k];
+      if (v && v.state === "loading") S.intel[k] = null;
+      else if (v && typeof v === "object" && !v.state) Object.keys(v).forEach(function (w) { if (v[w] && v[w].state === "loading") delete v[w]; });
+    });
+    if (S.ns && S.ns.state === "loading") S.ns = { state: "idle" };
+  }
+  function toggleSample() {
+    gen++;
+    dropLoading();
+    S.sample.toggle();
+    if (S.sample.on) {
+      S.profile = null;
+      if (S.penalty.state === "loading") S.penalty = { state: "idle" };
+      if (S.load.core === "loading") S.load = { core: "loading", coreNotes: [], error: "" };
+      render(true);
+      return;
+    }
+    loader.clearErrors();
+    if (!S.model || S.load.core === "loading" || S.load.core === "error") { loadCore(); return; }
+    if (S.lgd.st && S.lgd.st.state === "loading") S.lgd.st = null;
+    if (S.lgd.fs && S.lgd.fs.state === "loading") S.lgd.fs = null;
+    render(true);
+    ensureIntel();
+    ensureLeague();
+  }
+  appEl.addEventListener("click", function (ev) {
+    var el = ev.target.closest ? ev.target.closest("[data-act]") : null;
+    if (!el || !appEl.contains(el)) return;
+    var act = el.getAttribute("data-act"), v = el.getAttribute("data-v");
+    if (leaveGuard(act, v, el)) return;   // R13 F3: a navigation that would leave unsubmitted lineup changes is held first
+    handle(act, v, el);
+  });
+  function handle(act, v, el) {
+    if (/^tr[a-z0-9]+$/.test(act || "")) { if (S.tr) trHandle(act, v, el); return; }   // Trades v1 (every trade tap starts "tr")
+    if (/^sc[a-z]+$/.test(act || "") && S.sc && act !== "scteam") { scHandle(act, v, el); return; }
+    if (/^(rs|rn)[a-z]+$/.test(act || "") && S.rs && act !== "rsnteam" && act !== "rsdteamsel" && act !== "rsnsrcsel" && act !== "rsnwin") { rsHandle(act, v); return; }   // news and depth charts (Keith 2026-11-29); the two team selects answer on change   // Scores R15 (every Scores tap starts "sc"; the team select answers on change)
+    if (/^mk[a-z0-9]+$/.test(act || "")) { if (S.mk && act !== "mkwhere" && act !== "mkdrop" && act !== "mkadddrop") mkHandle(act, v, el); return; }   // Market R14 (every Market tap starts "mk"; dropdowns answer on change)
+    if (act === "submit") doSubmit();
+    else if (act === "optimal") doOptimal();
+    else if (act === "move") { if (S.profile && S.submitMode) { S.move = { pid: S.profile.pid, act: v }; S.sheet = "move"; render(); } }
+    else if (act === "movecancel") { S.move = null; S.sheet = null; render(true); }
+    else if (act === "moveconfirm") doMove();
+    else if (act === "resultok") { var nx = S.afterResult; S.afterResult = null; S.sheet = null; render(true); if (nx) nx(); }
+    else if (act === "leavesubmit") { var L0 = S.leave; S.leave = null; S.sheet = null; render(); doSubmit(function () { S.leave = L0; replayLeave(false); }); }
+    else if (act === "leavediscard") replayLeave(true);
+    else if (act === "leavestay") { S.leave = null; S.sheet = null; render(); }
+    else if (act === "signout") { if (U.submit) U.submit.signOut(); S.me = { signedIn: false, why: "Signed out" }; render(true); }
+    else if (act === "hgo") {   // Home › Needs you: each row opens the screen that fixes it
+      if (v === "lineup" || v === "roster") { S.tab = "team"; S.sub = "roster"; if (v === "lineup") { S.view = "lineup"; S.wk = null; } }
+      else if (v === "trades" && S.tr) { S.tab = "team"; S.sub = "trades"; }
+      else if ((v === "market" || v === "bids") && S.mk) { S.tab = "market"; S.mk.sub = v === "bids" ? "bids" : "find"; }
+      else return;
+      S.profile = null; S.sheet = null; render(); ensureIntel();
+      if (S.tab === "team" && S.sub === "trades") loadTrades(false);
+      if (S.tab === "market") loadMarket(false);
+    }
+    else if (act === "nav") { S.tab = v; S.profile = null; S.sheet = null; if (S.fd) S.fd.open = false; render(); ensureIntel(); ensureLeague(); ensureHome(); if (v === "league" && S.lgSub === "schedule") ensureSchedule(false); if (v === "league" && S.lgSub === "transactions") ensureTx(false); if (v === "team" && S.tr && S.sub === "trades") loadTrades(false); if (v === "market" && S.mk) loadMarket(false); if ((v === "home" || v === "league") && S.sc) scLoad(false); }
+    else if (act === "lgtab") { if (S.sc && (v === "scores" || v === "standings" || (v === "schedule" && S.sk) || (v === "transactions" && S.tx))) { S.lgSub = v; render(); if (v === "standings") ensureLeague(); else if (v === "schedule") ensureSchedule(false); else if (v === "transactions") ensureTx(false); else scLoad(false); } }
+    else if (act === "txf" && S.tx) { S.tx.f = v || "all"; S.tx.more = false; render(true); }
+    else if (act === "txmore" && S.tx) { S.tx.more = true; render(true); }
+    else if (act === "txretry") ensureTx(true);
+    else if (act === "skview" && S.sk) { if (v === "team" || v === "week") { S.sk.view = v; render(true); } }
+    else if (act === "skweeks" && S.sk) { S.sheet = "skweeks"; render(); }
+    else if (act === "skweek" && S.sk) { var kw = parseInt(v, 10); if (kw >= 1 && kw <= 17) { S.sk.wk = kw === (S.model && S.model.week) ? null : kw; S.sheet = null; render(); } }
+    else if (act === "skretry") ensureSchedule(true);
+    else if (act === "skgo" && S.sc) {   // a game from the schedule opens in Scores (that week, that game)
+      var gp = String(v || "").split("|"), gw = parseInt(gp[0], 10), cw = S.model && S.model.week;
+      if (gw >= 1 && cw && gw <= cw && gp.length === 3) { S.lgSub = "scores"; S.sc.wk = gw === cw ? null : gw; S.sc.mu = gp[1] + "|" + gp[2]; S.sc.fid = gp[1]; render(); scLoad(false); }
+    }   // League = Scores | Standings (R15; Keith 2026-11-28: Trades moved to Team)
+    // League › Standings (#1503): taps change only what is drawn; none asks for data except Try again
+    else if (act === "lgsub") { if (v === "race" || v === "div" || v === "po" || v === "scoring") { S.lg.sub = v; render(true); } }
+    else if (act === "lgper") { if (v === "season" || v === "week") { S.lg.per = v; render(true); } }
+    else if (act === "lgset") { if (v === "pts" || v === "fin" || v === "grp") { S.lg.cset = v; render(true); } }
+    else if (act === "lgwk") { var lw = parseInt(v, 10), LM = S.lgd.model; if (el.getAttribute("aria-disabled") !== "true" && LM && lw >= 1 && lw <= LM.through) { S.lg.wk = lw; render(true); } }
+    else if (act === "lgt") { if (v && /^[a-z0-9:]+$/i.test(v)) { S.lg.open[v] = !S.lg.open[v]; render(true); } }
+    else if (act === "lgteam") { var tf = el.getAttribute("data-fid"); if (tf && /^\d{4}$/.test(tf)) { S.lg.team = tf; S.sheet = "lteam"; render(); } }
+    else if (act === "lgbrk") { var bf = el.getAttribute("data-fid"); if (bf && /^\d{4}$/.test(bf)) { if (v === "pos" || v === "slot") S.lg.brk = v; S.lg.team = bf; S.sheet = "lbrk"; render(); ensurePlayers(false); } }
+    else if (act === "lgbv") { if (v === "pos" || v === "slot") { S.lg.brk = v; render(true); } }
+    else if (act === "lgretry") { ensureLeague(true); }
+    else if (act === "sub") { S.sub = v; render(); ensureIntel(); if (v === "trades" && S.tr) loadTrades(false); if (v === "contracts") { ensureCx(false); ensureFdp(false); } }
+    else if (act === "cxretry" && S.cx) { render(); ensureCx(true); }
+    else if (act === "cxf" && S.cx) { S.cx.f = v || ""; render(); }   // Contracts: the Contract actions filter (narrows the contracts list)
+    else if (act === "cxext" && S.cx && S.submitMode && S.contractWrites) { if (OXC) OXC.open(v, function () { cxExtOpen(v); }); else cxExtOpen(v); }   // #1577: the worker first; its enabled: false keeps this sheet
+    else if (act === "oxext" && OXC) OXC.open(v, null);   // #1577: the worker's own Extend (shown only after it answered enabled: true)
+    else if (act === "oxopt" && OXC) OXC.choose(v);
+    else if (act === "oxnext" && OXC) OXC.review();
+    else if (act === "oxback" && OXC) OXC.back();
+    else if (act === "oxgo" && OXC) OXC.confirm();
+    else if (act === "oxchk" && OXC) OXC.check();
+    else if (act === "oxagain" && OXC) OXC.again();
+    else if (act === "oxno" && OXC) OXC.close();
+    else if (act === "cxmym" && S.cx && S.submitMode && S.contractWrites) { S.cx.ext = { pid: v, kind: "mym", opt: null, busy: false }; S.sheet = "cxext"; render(); }
+    else if (act === "cxopt" && S.cx && S.cx.ext && !S.cx.ext.busy) { S.cx.ext.opt = v === "L" && S.cx.ext.kind !== "mym" ? "L" : parseInt(v, 10); S.cx.ext.y2 = null; S.cx.ext.y2txt = null; render(true); }
+    else if (act === "cxextno" && S.cx && S.cx.ext && !S.cx.ext.busy) { S.cx.ext = null; S.sheet = null; render(); }
+    else if (act === "cxextgo") cxExtend();   // Team › Trades (Keith 2026-11-28)
+    else if (act === "view") { if (v === "lineup" || v === "byes") { S.view = v; S.sheet = null; render(); ensureIntel(); } }
+    else if (act === "weeks") { S.sheet = "weeks"; render(); }
+    else if (act === "ctf") { S.ct.f = v; render(true); }
+    else if (act === "cts") { var nx = U.tabviews.ctNextSort(S.ct, v); S.ct.s = nx.s; S.ct.d = nx.d; render(true); }   // a new sort starts in its own direction; the same sort again reverses it
+    else if (act === "cty") { var yy = parseInt(v, 10); if (yy >= 0 && yy <= 2) { S.ct.y = yy; render(true); } }
+    else if (act === "ctx") { S.ct.open[v] = !S.ct.open[v]; render(true); }
+    else if (act === "ctl") { if (v === "all" || v === "flat" || v === "ld") { S.ct.l = v; render(true); } }   // R9: Salary structure filter
+    else if (act === "cth") { S.ct.hist = S.ct.hist || {}; S.ct.hist[v] = !S.ct.hist[v]; render(true); }   // R9: a player's Contract history (collapsed by default)
+    else if (act === "ctbd") { S.ct.bd = !S.ct.bd; render(true); }
+    else if (act === "ctcat") { S.ct.cat[v] = !S.ct.cat[v]; render(true); }
+    else if (act === "capalltab") { if (v === "cap" || v === "adj") { S.ct.allTab = v; render(true); } }   // All teams: Cap & picks | Adjustments (Keith 2026-11-30)
+    else if (act === "nsx") { S.ct.ns = !S.ct.ns; render(true); if (S.ct.ns) loadNext(false); }
+    else if (act === "retryns") { loadNext(true); }
+    else if (act === "help") { S.sheet = "help"; render(); }
+    else if (act === "pfs") { S.pf.s = v; S.pf.note = null; render(true); }
+    else if (act === "pfx") { S.pf.open[v] = !S.pf.open[v]; if (S.pf.open[v]) openAndReveal("pfx", v); else render(true); }
+    else if (act === "pfpos") { if (U.tabviews.pfPosOk(v)) { S.pf.pos = v; S.pf.note = null; render(true); } }   // R9: the position filter (All or one position)
+    else if (act === "pfxt") { if (S.pf.q && S.pf.q.trim()) { S.pf.xt = true; S.pf.xpos = S.pf.pos; S.pf.note = null; render(true); } }   // R9: "Search other teams", only on this tap; R10: its own position control starts at this team's filter
+    else if (act === "pfxpos") { if (U.tabviews.pfPosOk(v)) { S.pf.xpos = v; render(true); } }   // R10: the other-teams position control (every position among the matches)
+    else if (act === "pfres") { S.pf.res[v] = !S.pf.res[v]; render(true); }
+    else if (act === "retryperf") { refreshPerformance(); }
+    else if (act === "logmore") { if (S.profile) { S.profile.all = true; render(true); ensurePerformance(); ensureLog(); } }
+    else if (act === "logless") { if (S.profile) { S.profile.all = false; render(true); } }
+    else if (act === "retrylog") { ensureLog(true); }
+    else if (act === "bdv") { var bp = el.getAttribute("data-pid"); S.bd = S.bd || { v: {}, g: {} }; if (bp && /^[a-z]+$/.test(v || "")) { if (S.bd.v[bp] !== v) S.bd.g[bp] = null; S.bd.v[bp] = v; render(true); } }   // R6: a Breakdown view; R9: changing the view closes an open game's detail, so the weeks line up for comparison
+    else if (act === "bdt") { var tp = el.getAttribute("data-pid"); S.bd = S.bd || { v: {}, g: {} }; S.bd.t = S.bd.t || {}; if (tp && (v === "season" || v === "log")) { var was = S.bd.t[tp] || "season"; S.bd.t[tp] = v; if (was !== v) openAndReveal("bdt", tp); else render(true); } }   // R8: Breakdown section (Season stats | Game log)
+    else if (act === "bdg") { var gp = el.getAttribute("data-pid"), gw = parseInt(v, 10); S.bd = S.bd || { v: {}, g: {} }; if (gp && gw >= 1) { S.bd.g[gp] = S.bd.g[gp] === gw ? null : gw; if (S.bd.g[gp]) openAndReveal("bdg", gp, gw); else render(true); } }   // R6: one game's detail opens or closes
+    else if (act === "retrybox") { ensureBox(el.getAttribute("data-pid"), true); }
+    else if (act === "pickweek") {
+      var n = parseInt(v, 10), wi0 = U.roster.weekInfo(S);
+      var lastWk = 17;   // the sheet's range (roster.weekChoices); the worker checks the season's real last week before anything is written
+      if (isFinite(n) && wi0.cur && n >= 1 && (n <= wi0.cur || (S.futureOk && n <= lastWk))) { var again = n === wi0.sel; S.wk = n === wi0.cur ? null : n; S.sheet = null; render(); ensureIntel(again); }
+    }
+    else if (act === "grp") { var g = el.getAttribute("data-g"); S.open[g] = !U.views.isOpen(S, g); render(true); }
+    else if (act === "expall") { var keys = groupKeys(), all = keys.every(function (k) { return U.views.isOpen(S, k); }); keys.forEach(function (k) { S.open[k] = !all; }); render(true); }
+    else if (act === "card") openProfile(el.getAttribute("data-pid"), false, el.getAttribute("data-x") === "1", el.getAttribute("data-tab") || "");
+    else if (act === "close") closeLayer();
+    else if (act === "plan") planOpen(v);
+    else if (act === "plancopy") planCopy();   // a future week: copy this week's lineup, as an option (Keith 2026-11-28), leaving out who can't start then
+    else if (act === "planpick") planPick(v);
+    else if (act === "planfor") planOpenFor(v);
+    else if (act === "planbench") planBench();
+    else if (act === "planforpick") planForPick(v);
+    else if (act === "planreset") { var tr = curTeam(); if (tr && S.plans) delete S.plans[tr.id]; S.optNote = null; render(true); }
+    else if (act === "teams") { S.sheet = "teams"; render(); }
+    else if (act === "capall") { S.sheet = "capall"; render(); ensureFdp(false); }
+    else if (act === "calopen" && S.calUi) { S.sheet = "cal"; render(); ensureLeagueCal(false); }   // League calendar (R23)
+    else if (act === "calretry" && S.calUi) ensureLeagueCal(true);
+    else if (act === "find" && S.fd) { S.fd.open = true; S.fd.mode = "players"; S.sheet = null; render(); ensureFind(false); var sc = document.getElementById("scroll"); if (sc) sc.scrollTop = 0; }   // Players (R22)
+    else if (act === "fdclose" && S.fd) { S.fd.open = false; var fb = S.fd.back; S.fd.back = null; if (fb) { openProfile(fb.pid, false, true); if (S.profile && fb.tab) { S.profile.tab = fb.tab; render(); } } else render(); }
+    else if (act === "rulesopen" && S.fd && S.rulesUi) {
+      // from a player's profile, Done comes back to him (the profile's address is cleared so Back doesn't reopen it underneath Rules)
+      S.fd.back = S.profile ? { pid: S.profile.pid, tab: S.profile.tab } : null;
+      if (S.profile) { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* ignore */ } }
+      S.sheet = null; S.profile = null; S.fd.open = true; S.fd.mode = "rules"; S.fd.rq = ""; S.fd.topic = v || ""; render(); fdTop(); }   // D2 (Keith 2026-11-30): League rules from Settings and the links
+    else if (act === "fdmode" && S.fd) { if (v === "rules" && S.rulesUi) S.fd.mode = "rules"; else if (v === "players") { S.fd.mode = "players"; ensureFind(false); } render(); fdTop(); }
+    else if (act === "rbtopic" && S.fd) { S.fd.topic = v || ""; render(); fdTop(); }   // a Rules topic ("" = back to the list or the results)
+    else if (act === "fdpos" && S.fd) { S.fd.pos = v; S.fd.more = 0; render(true); }
+    else if (act === "fdsort" && S.fd) { if (v === "pts" || v === "ppg") { S.fd.sort = v; S.fd.more = 0; render(true); } }
+    else if (act === "fdmore" && S.fd) { S.fd.more++; render(true); }
+    else if (act === "fdretry" && S.fd) ensureFind(true);
+    else if (act === "retryfdp") { ensureFdp(true); }
+    else if (act === "pickteam") { S.teamId = el.getAttribute("data-fid"); setPref("team", S.teamId); S.open = {}; S.sheet = null; pfOnTeam(); render(); }
+    else if (act === "about") { S.sheet = "about"; render(); }
+    else if (act === "sample") { toggleSample(); }
+    else if (act === "skin") { S.skin = v; setPref("skin", v); applySkin(); render(true); }
+    else if (act === "vib") { S.vib = v; setPref("vib", v); applySkin(); render(true); }
+    else if (act === "tog") { S.flags[v] = !S.flags[v]; render(true); }
+    else if (act === "cxrecheck") cxRecheck(v);
+    else if (act === "cxresend") cxResend(v);   // the identical extension request, after Check MFL   // #1572 Codex MAT-1: an unknown outcome, checked against MFL
+    else if (act === "retrypss") ensureStatPools(true);   // #1572: a failed position-totals read (the Season stats Rank column), asked again
+    else if (act === "ptab") { if (S.profile) { S.profile.tab = v; render(true); rememberProfileTab(); if (v === "perf") ensurePerformance(); if (v === "news" && S.rs) rsProfile(false); if (v === "contract") ensureCx(false); if (v === "sched" || v === "more") ensurePlayerCard(S.profile.pid, v); } }
+    else if (act === "plschedretry") { if (S.profile) { ensurePlayerCard(S.profile.pid, "sched"); render(true); } }
+    else if (act === "plbioretry") { if (S.profile) { ensureBio(S.profile.pid, true); render(true); } }
+    else if (act === "retry") { S.sheet = null; S.penalty = { state: "idle" }; loadCore(); }
+    else if (act === "retrypen") loadPenalty(true);
+  }
+  // R8: Team › Performance "Search players". Only the list under the box is redrawn while typing, so the box itself (focus, cursor, the phone's
+  // keyboard) is never replaced; anything else falls back to a full redraw, which keeps focus and cursor too (render). No request is made.
+  // Cap money typed into its box ($K): held to 0..max as it's typed, redrawn when the box is left (a short delay lets a tap on Check trade land first).
+  function trCapTyped(el, done) {
+    var act = el.getAttribute("data-cap"), g = el.getAttribute("data-fid"), t = el.getAttribute("data-to"), me = trMe();
+    var n = Math.max(0, parseInt(String(el.value || "").replace(/\D/g, ""), 10) || 0);
+    if (act === "trcapg" || act === "trcapt") {
+      var inv = act === "trcapg" ? S.tr.inv[me] : S.tr.inv[pad4s(S.tr.d.to)], ids = act === "trcapg" ? S.tr.d.give : S.tr.d.get;
+      S.tr.d[act === "trcapg" ? "capGive" : "capGet"] = Math.min(n, U.trades.maxCapK(inv, ids, null));
+    } else if (act === "trcap3" && /^\d{4}$/.test(g || "") && /^\d{4}$/.test(t || "")) {
+      var c = S.tr.d3.cap[g] = S.tr.d3.cap[g] || {}; c[t] = Math.min(n, U.trades.maxCapK(S.tr.inv[g], S.tr.d3.give[g] || {}, t));
+    } else return;
+    if (done) setTimeout(trDraftChanged, 250);
+  }
+  appEl.addEventListener("change", function (ev) { var el = ev.target; if (el && S.sc && el.getAttribute && el.getAttribute("data-act") === "scteam") { S.sc.fid = String(el.value || ""); S.sc.mu = ""; render(true); return; } if (el && S.sk && el.getAttribute && el.getAttribute("data-act") === "skteam") { S.sk.fid = String(el.value || ""); render(true); return; } if (el && S.tx && el.getAttribute && el.getAttribute("data-act") === "txteam") { S.tx.fid = String(el.value || ""); S.tx.more = false; render(true); return; } if (el && S.rs && el.getAttribute && (el.getAttribute("data-act") === "rsnteam" || el.getAttribute("data-act") === "rsdteamsel" || el.getAttribute("data-act") === "rsnsrcsel" || el.getAttribute("data-act") === "rsnwin")) { rsHandle(el.getAttribute("data-act"), String(el.value || "")); return; } if (el && S.mk && mkChanged(el)) return; if (el && S.tr && el.classList && el.classList.contains("trcapin")) trCapTyped(el, true); });
+  appEl.addEventListener("input", function (ev) {
+    var el = ev.target;
+    if (el && S.tr && el.id === "trnote") { S.tr.d.note = String(el.value || "").slice(0, 2000); return; }                       // Trades v1: the offer's note (no redraw while typing)
+    if (el && S.tr && el.id === "trnote3") { S.tr.d3.note = String(el.value || "").slice(0, 2000); return; }
+    if (el && S.tr && el.id === "trdeclnote" && S.tr.dec) { S.tr.dec.note = String(el.value || "").slice(0, 2000); return; }    // and a decline's note
+    if (el && S.tr && el.classList && el.classList.contains("trcapin")) { trCapTyped(el, false); return; }                    // cap money typed in (no redraw while typing)
+    if (el && S.cx && S.cx.ext && el.id === "cxy2") {   // Contracts R17b: the loaded extension's typed 2027 salary (only the part below the box redraws)
+      S.cx.ext.y2txt = String(el.value || "").slice(0, 7); S.cx.ext.y2 = S.cxUi.parseK(S.cx.ext.y2txt);
+      var lp = S.model && S.model.byId[S.cx.ext.pid], ob = document.getElementById("cxldout");
+      if (ob && lp) ob.innerHTML = S.cxUi.loadedOut(S, lp); else render(true);
+      return;
+    }
+    if (el && OXC && S.ox.sheet && el.id === "oxy2") {   // #1577: the loaded extension's typed next-season salary (only the part below the box redraws)
+      OXC.typed(el.value);
+      var oxo = document.getElementById("oxldout");
+      if (oxo) oxo.innerHTML = S.oxUi.loadedOut(S, S.ox.sheet); else render(true);
+      return;
+    }
+    if (el && S.fd && el.id === "fdrq") { S.fd.rq = String(el.value || "").slice(0, 60); S.fd.topic = ""; fdTyped(); return; }   // Rules search
+    if (el && S.fd && el.id === "fdq") { S.fd.q = String(el.value || "").slice(0, 40); S.fd.more = 0; fdTyped(); return; }   // Players search (redraws after a short pause)
+    if (el && S.mk && el.id === "mkq") { S.mk.q = String(el.value || "").slice(0, 40); S.mk.more = 0; mkTyped(); return; }   // Market search (redraws after a short pause)
+    if (!el || el.id !== "pfq") return;
+    S.pf.q = String(el.value || "").slice(0, 40); S.pf.note = null;
+    if (!S.pf.q.trim()) S.pf.xt = false;   // R9: clearing the search ends "Search other teams"; a new search starts on this team again
+    var box = document.getElementById("pflist"), html = box ? U.tabviews.performanceList(S) : null;
+    if (box && html != null) box.innerHTML = html; else render(true);
+  });
+  appEl.addEventListener("keydown", function (ev) {
+    if (ev.key === "Escape" && (S.profile || S.sheet)) closeLayer();
+  });
+
+  applySkin();
+  loadCore();
+})();
