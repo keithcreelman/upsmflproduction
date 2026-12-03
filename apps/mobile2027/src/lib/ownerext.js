@@ -205,6 +205,12 @@
       S.ox.sheet = X; S.sheet = "oxext";
       if (held) startStep(X, held);
       E.render();
+      // Codex #1592 round 5: an answer that never comes must not leave "Getting his extension price…" up for good (as probe() already does)
+      var later = typeof E.setTimeout === "function" ? E.setTimeout : typeof setTimeout === "function" ? setTimeout : null;
+      if (!held && later) later(function () {
+        if (!live(X) || X.step !== "loading") return;
+        S.ox.sheet = null; S.sheet = null; if (fallback) fallback(); else E.render();
+      }, PROBE_WAIT_MS);
       return E.submit.extensionOptions(E.cfg, p.franchiseId, pid).then(function (res) {
         // Codex #1592 MAT-1: on the held path the owner can act before this answers; an answer for a closed sheet, or one overtaken by a send
         // or a reload (gen moved on), is thrown away and never written back (it could bring back Extend after a send landed)

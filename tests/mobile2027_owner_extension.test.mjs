@@ -93,6 +93,21 @@ test("an options answer that never comes: \"Getting his extension price…\" sho
   a.mfl.restore(); b.mfl.restore();
 });
 
+// Codex #1592 round 5: a first-time Extend sheet whose options never come closes after the same wait as the probe, to today's Extend
+test("Extend with nothing in hand and no answer: \"Getting his extension price…\" closes after PROBE_WAIT_MS and today's Extend opens; a late answer changes nothing", async () => {
+  let release;
+  const a = setup({ net: (url, init, worker) => /extension-options/.test(String(url)) ? new Promise((res) => { release = () => res(worker(url, init)); }) : worker(url, init) });
+  const timers = []; a.E.setTimeout = (fn, ms) => { timers.push({ fn, ms }); };
+  let fell = 0; a.C.open(PID, () => { fell++; });
+  t.match(a.html(), /Getting his extension price…/);
+  t.equal(timers.length, 1); t.equal(timers[0].ms, a.OXU.PROBE_WAIT_MS);
+  timers[0].fn();
+  t.equal(a.S.ox.sheet, null); t.equal(a.S.sheet, null); t.equal(fell, 1, "today's Extend");
+  release(); await new Promise((r) => setTimeout(r, 30));
+  t.equal(a.S.ox.sheet, null, "the late answer opens nothing"); t.equal(fell, 1); t.equal(a.posts().length, 0);
+  a.mfl.restore();
+});
+
 test("the options on screen are the worker's: each option's years, total and guaranteed, from one read with the owner's own sign-in", async () => {
   const a = setup();
   const want = await direct(a);
