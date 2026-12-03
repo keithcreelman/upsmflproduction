@@ -29,15 +29,16 @@ test("production: opens the live 2.0 Beta with the owner's sign-in, encoded so i
 });
 
 test("the test site opens 2.0 at /m2/ on its own address (the test preview's 2.0)", () => {
-  t.equal(ups2BetaUrl(TOKEN, "ups-test-25625.pages.dev"), "/m2/?MFL_USER_ID=" + encodeURIComponent(TOKEN));
-  t.equal(ups2BetaUrl(TOKEN, "owner-ext.ups-test-25625.pages.dev"), "/m2/?MFL_USER_ID=" + encodeURIComponent(TOKEN));
+  // same address as the test 1.0 app: the sign-in is already stored there, so the link carries none (Codex review)
+  t.equal(ups2BetaUrl(TOKEN, "ups-test-25625.pages.dev"), "/m2/");
+  t.equal(ups2BetaUrl(TOKEN, "owner-ext.ups-test-25625.pages.dev"), "/m2/");
   t.ok(ups2BetaUrl(TOKEN, "evil-ups-test-25625.pages.dev").startsWith("https://ups-2027-beta.pages.dev/"), "a look-alike host is not the test site");
 });
 
 test("signed out: no address at all (the More screen shows no 2.0 row)", () => {
   t.equal(ups2BetaUrl("", "keithcreelman.github.io"), "");
   t.equal(ups2BetaUrl("   ", "keithcreelman.github.io"), "");
-  t.match(APP, /\(getStoredMflUserId\(\) \? '<button class="ups-m-desktop-link" id="ups-m-open-ups2"/, "the row is drawn only when a sign-in is stored");
+  t.match(APP, /\(getStoredMflUserId\(\)\.trim\(\) \? '<button class="ups-m-desktop-link" id="ups-m-open-ups2"/, "the row is drawn only when a real (non-blank) sign-in is stored");
 });
 
 test("the tap builds the address then, and opens it once in a new tab (never twice)", () => {

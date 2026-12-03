@@ -471,11 +471,11 @@
   // removes it from the address bar (apps/mobile2027/src/lib/submit.js capture()) — the same hand-off MFL's own home-page
   // link makes. The test site serves 2.0 at /m2/ on the same address, where the sign-in is already shared.
   function ups2BetaUrl(token, host) {
-    var h = String(host || "");
-    var base = /(^|\.)ups-test-25625\.pages\.dev$/i.test(h) ? "/m2/" : "https://ups-2027-beta.pages.dev/";
     var t = String(token || "").trim();
     if (!t) return "";
-    return base + "?MFL_USER_ID=" + encodeURIComponent(t);
+    // the test site serves 2.0 at /m2/ on this same address, where the sign-in is already stored: nothing to carry
+    if (/(^|\.)ups-test-25625\.pages\.dev$/i.test(String(host || ""))) return "/m2/";
+    return "https://ups-2027-beta.pages.dev/?MFL_USER_ID=" + encodeURIComponent(t);
   }
   function getStoredMflUserId() {
     try {
@@ -3659,7 +3659,7 @@
       '</div>' +
       '<a class="ups-m-desktop-link" href="#more/rules">' + ic("book-open") + 'Rules</a>' +
       // BL-M27: only when signed in; the link is built at the tap, so the sign-in never sits in the page
-      (getStoredMflUserId() ? '<button class="ups-m-desktop-link" id="ups-m-open-ups2" style="cursor:pointer;background:none;font-size:14px">' + ic("external-link") + 'Open UPS 2.0 (Beta)</button>' : '') +
+      (getStoredMflUserId().trim() ? '<button class="ups-m-desktop-link" id="ups-m-open-ups2" style="cursor:pointer;background:none;font-size:14px">' + ic("external-link") + 'Open UPS 2.0 (Beta)</button>' : '') +
       // Explicit refresh button (Keith MobileNotesV1: previously the only
       // refresh affordance was the pull-to-refresh gesture, which Keith
       // noted "doesn't do anything" — likely because it's only visible
