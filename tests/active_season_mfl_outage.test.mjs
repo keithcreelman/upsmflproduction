@@ -134,20 +134,78 @@ function readersWith(answers) {
 }
 const OK = { status: 200, text: leagueText("74598", 2026) }, NF = { status: 404, text: "<H1>Not Found</H1>" };
 
-test("readLeague: www48's answer is used when it is a 200 or a 404; api.* is not asked", async () => {
-  for (const a of [OK, NF]) {
+const INVALID = { status: 200, text: JSON.stringify({ version: "1.0", error: { $t: "Invalid league ID 74598" } }) };
+
+test("readLeague: a DEFINITIVE www48 answer is used and api.* is not asked (this league's export; 404; 'Invalid league ID')", async () => {
+  for (const [name, a, state] of [["exists", OK, "exists"], ["http_404", NF, "absent"], ["invalid_league_id", INVALID, "absent"]]) {
     const { seen, R } = readersWith({ "www48.myfantasyleague.com": a, "api.myfantasyleague.com": new Error("must not be called") });
     const r = await R.readLeague(2026);
-    t.equal(r.status, a.status); t.deepEqual(seen, ["www48.myfantasyleague.com"]);
+    t.equal(r.status, a.status, name); t.equal(r.text, a.text, name);
+    t.equal(LY.classifyLeagueExport(r, "74598").state, state, name);
+    t.deepEqual(seen, ["www48.myfantasyleague.com"], name);
   }
 });
 
-test("readLeague: a www48 error status or failure falls through to api.*", async () => {
-  for (const a of [{ status: 500, text: "x" }, { status: 302, text: "" }, new Error("The operation was aborted")]) {
+test("readLeague: an HTTP 200 alone is not enough — every non-definitive www48 answer falls through to api.*", async () => {
+  const cases = {
+    malformed_json: { status: 200, text: '{"league": {"id": "74598", ' },
+    html_on_200: { status: 200, text: "<html><body>MFL is down for maintenance</body></html>" },
+    empty_200: { status: 200, text: "" },
+    json_not_object: { status: 200, text: "null" },
+    unexpected_mfl_error: { status: 200, text: JSON.stringify({ error: { $t: "This API request must go to api.myfantasyleague.com" } }) },
+    another_league: { status: 200, text: leagueText("25625", 2026) },
+    no_league_id: { status: 200, text: JSON.stringify({ league: { endWeek: "17", history: { league: hist(2026) } } }) },
+    no_league_object: { status: 200, text: JSON.stringify({ version: "1.0" }) },
+    http_500: { status: 500, text: "x" },
+    http_302: { status: 302, text: "" },
+    http_403: { status: 403, text: "Forbidden" },
+    timeout: new Error("The operation was aborted"),
+  };
+  for (const [name, a] of Object.entries(cases)) {
     const { seen, R } = readersWith({ "www48.myfantasyleague.com": a, "api.myfantasyleague.com": OK });
     const r = await R.readLeague(2026);
-    t.equal(r.status, 200); t.deepEqual(seen, ["www48.myfantasyleague.com", "api.myfantasyleague.com"]);
+    t.equal(r.text, OK.text, name);
+    t.deepEqual(seen, ["www48.myfantasyleague.com", "api.myfantasyleague.com"], name);
   }
+});
+
+test("readLeague: when both hosts are unusable, api.*'s answer (or its failure) reaches the resolver unchanged", async () => {
+  const html = { status: 200, text: "<html></html>" };
+  let x = readersWith({ "www48.myfantasyleague.com": html, "api.myfantasyleague.com": { status: 500, text: "MFL error" } });
+  t.equal((await x.R.readLeague(2026)).status, 500);
+  x = readersWith({ "www48.myfantasyleague.com": html, "api.myfantasyleague.com": new Error("The operation was aborted") });
+  let threw = null; try { await x.R.readLeague(2026); } catch (e) { threw = e; }
+  t.ok(threw && /aborted/.test(threw.message));
+});
+
+test("resolver over the real readers: www48 garbage + api.* down → fails visibly (no guess); www48 'absent' for 2027 → 2026", async () => {
+  const run1 = async (www48For) => {
+    const fetchImpl = async (u) => {
+      const url = new URL(u), y = Number(url.pathname.split("/")[1]);
+      if (url.host === "api.myfantasyleague.com") throw new Error("The operation was aborted");
+      const a = www48For(y);
+      return { status: a.status, text: async () => a.text };
+    };
+    const R = LY.mflSeasonReaders({ leagueId: "74598", fetchImpl });
+    R.readRecordedSeason = async (y) => (y === 2025 ? STORED_2025 : null);
+    return LY.resolveActiveSeason(Object.assign({ leagueId: "74598", nowMs: Date.UTC(2027, 0, 20) }, R));
+  };
+  const garbage = await run1(() => ({ status: 200, text: "<html>oops</html>" }));
+  t.equal(garbage.ok, false); t.match(garbage.reason, /^league_2027_unreadable:fetch_failed:/);
+  const good = await run1((y) => (y >= 2027 ? NF : { status: 200, text: leagueText("74598", 2026) }));
+  t.equal(good.ok, true); t.equal(good.season, "2026");
+  const contradiction = await run1((y) => (y >= 2027 ? NF : { status: 200, text: leagueText("74598", 2027) }));
+  t.equal(contradiction.ok, false); t.match(contradiction.reason, /^contradiction:league_2026_history_lists_2027_but_league_2027_http_404$/);
+});
+
+test("test league 25625: www48 is asked for 25625 itself, another league's export is never accepted, and the 74598 copy is never used", async () => {
+  const seen = [];
+  const fetchImpl = async (u) => { seen.push(u); return { status: 200, text: async () => leagueText("74598", 2026) }; };
+  const R = LY.mflSeasonReaders({ leagueId: "25625", fetchImpl });
+  await R.readLeague(2026);
+  t.deepEqual(seen, ["https://www48.myfantasyleague.com/2026/export?TYPE=league&L=25625&JSON=1",
+                     "https://api.myfantasyleague.com/2026/export?TYPE=league&L=25625&JSON=1"]);
+  t.equal(LY.recordedSeasonComplete({ stored: STORED_2025, year: 2025, leagueId: "25625", endWeek: 17, nowMs: NOW }).state, "unknown");
 });
 
 test("both league reads classify the same: 2027 absent on either host is http_404", () => {

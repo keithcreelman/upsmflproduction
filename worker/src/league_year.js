@@ -155,14 +155,17 @@ export function mflSeasonReaders({ leagueId, fetchImpl, store }) {
   return {
     // The league's own server first (www48: the host every other league read uses), then api.myfantasyleague.com.
     // 2026-12-03 ~10:50 UTC api.* timed out for 25 s+ while www48 answered the same league exports in under a second,
-    // and every phone showed "Couldn't tell which season is active". Both hosts answer a league year that does not
-    // exist with HTTP 404 (checked 12-03 for 2027 and 2028), so classifyLeagueExport reads them the same way; any
-    // other www48 answer (an error status, a redirect it cannot finish, a timeout) falls through to api.* as before.
+    // and every phone showed "Couldn't tell which season is active". www48's answer is used only when
+    // classifyLeagueExport reads it as DEFINITIVE: this league's own export ("exists") or one of MFL's two shapes for a
+    // league year that does not exist ("absent": HTTP 404, or 200 "Invalid league ID"; both hosts answer 2027/2028 with
+    // 404, checked 12-03). Anything "unknown" — an error status, a redirect, HTML or malformed JSON on a 200, another
+    // MFL error, another league's export, a timeout — falls through to api.*, whose answer the resolver classifies as
+    // before. The resolver's own contradiction checks (history vs. absence) are unchanged.
     readLeague: async (y) => {
       const p = `/${encodeURIComponent(y)}/export?TYPE=league&L=${lid}&JSON=1`;
       let r = null;
       try { r = await body(`https://www48.myfantasyleague.com${p}`, 300); } catch (_) { r = null; }
-      if (r && (r.status === 200 || r.status === 404)) return r;
+      if (r && classifyLeagueExport(r, lid).state !== "unknown") return r;
       return body(`https://api.myfantasyleague.com${p}`, 300);
     },
     readSchedule: (y, w) => json(fpaUrls(y, lid).sched(w), 120),
