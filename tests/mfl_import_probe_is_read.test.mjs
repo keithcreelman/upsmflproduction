@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { t, test, run } from "./fixtures/mini_test.mjs";
+import { isMflUrl } from "../worker/src/mfl_session_guard.js";   // the real host check the worker uses (main, R1-C)
 
 const SRC = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "worker", "src", "index.js"), "utf8");
 const cut = (name) => { const a = SRC.indexOf("const " + name + " = async "); return SRC.slice(a, SRC.indexOf("\n      };", a) + 9); };
@@ -13,7 +14,7 @@ const safeStr = (v) => (v == null ? "" : String(v).trim());
 function resolver(answer) {
   const calls = [];
   const fakeFetch = async (url, opts) => { calls.push({ url, opts }); const a = answer(url); return { status: a.status, headers: { get: (k) => (/location/i.test(k) ? a.location || null : null) } }; };
-  const fn = new Function("fetch", "safeStr", "YEAR", body + "\nreturn resolveMflImportTargetUrlForCookie;")(fakeFetch, safeStr, "2026");
+  const fn = new Function("fetch", "safeStr", "YEAR", "isMflUrl", body + "\nreturn resolveMflImportTargetUrlForCookie;")(fakeFetch, safeStr, "2026", isMflUrl);
   return { fn, calls };
 }
 
@@ -46,12 +47,18 @@ test("no league in the fields, or no redirect: the api.* import address as befor
 test("the commissioner-session twin (resolveMflImportTargetUrl) probes with the same read", async () => {
   const calls = [];
   const fakeFetch = async (url) => { calls.push(url); return { status: 302, headers: { get: () => url.replace("https://api.", "https://www48.") } }; };
-  const fn = new Function("fetch", "safeStr", "YEAR", "cookieHeader", twin + "\nreturn resolveMflImportTargetUrl;")(fakeFetch, safeStr, "2026", "c");
+  const fn = new Function("fetch", "safeStr", "YEAR", "cookieHeader", "isMflUrl", twin + "\nreturn resolveMflImportTargetUrl;")(fakeFetch, safeStr, "2026", "c", isMflUrl);
   const target = await fn("2026", { TYPE: "salaryAdj", L: "25625", DATA: "<x/>" });
   t.equal(calls.length, 1); t.match(calls[0], /^https:\/\/api\.myfantasyleague\.com\/2026\/export\?TYPE=league&L=25625&JSON=1$/);
   t.equal(new URL(target).origin + new URL(target).pathname, "https://www48.myfantasyleague.com/2026/import");
   t.equal(new URL(target).searchParams.get("DATA"), "<x/>");
   t.doesNotMatch(twin, /fetch\(probeUrl/);
+});
+
+test("a redirect that does not point at an MFL server is never trusted: the import stays on api.myfantasyleague.com (main's R1-C rule)", async () => {
+  const { fn } = resolver(() => ({ status: 302, location: "https://evil.example.com/2026/export?TYPE=league&L=25625" }));
+  const target = await fn("c", "2026", { TYPE: "ir", L: "25625", DEACTIVATE: "1" });
+  t.equal(new URL(target).origin, "https://api.myfantasyleague.com");
 });
 
 await run("mfl_import_probe_is_read");
