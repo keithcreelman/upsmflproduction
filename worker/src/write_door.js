@@ -19,7 +19,7 @@
 // named anywhere in the request must be THIS deployment's league (env.LEAGUE_ID), and every season named must be the
 // active one.
 import { safeEqual } from "./trade_authz.js";
-import { homeLeagueId, commishFranchiseIds, presentedKeys } from "./admin_authority.js";
+import { homeLeagueId, commishFranchiseIds, presentedKeys, mflSessionValue } from "./admin_authority.js";
 
 const POST = ["POST"];
 const rule = (authority, extra) => ({ methods: POST, authority, ...(extra || {}) });
@@ -179,8 +179,7 @@ export function commishKeyPresented(request, url, env) {
 
 // Whose session is it? MFL's own answer (myleagues), for this deployment's league and the active season.
 async function sessionTeam({ token, env, season, fetchImpl }) {
-  let raw = token.includes("=") ? token.split("=").pop() : token;
-  try { raw = decodeURIComponent(raw); } catch (_) { /* as sent */ }
+  const raw = mflSessionValue(token);
   let res, data;
   try {
     res = await fetchImpl(`https://api.myfantasyleague.com/${encodeURIComponent(season)}/export?TYPE=myleagues&JSON=1`,

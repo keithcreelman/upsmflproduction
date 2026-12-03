@@ -82,7 +82,7 @@ import { makeLedger, EXEC, isMflExecuted, findExecutedTrade, mflImportAnswerIsOk
 import { evaluateExtensionEligibility, latestAcquisition } from "./extension_eligibility.js";
 import { buildAcquisitionIndex, acquisitionFor } from "./acquisition_index.js";
 import { priceExtension, checkExtensionRequest, canonicalizePreviewRows, storedTerms as storedExtensionTerms, compareTerms as compareExtensionTerms, parseContractInfo as parseExtContractInfo, lineageWithExtender, PRICING_VERSION } from "./extension_pricing.js";
-import { adminAuthority, adminDenial, bearerKey, homeLeagueId, commishFranchiseIds } from "./admin_authority.js";
+import { adminAuthority, adminDenial, bearerKey, homeLeagueId, commishFranchiseIds, mflSessionValue } from "./admin_authority.js";
 import { loadStarterRates, fetchMflByeWeeks } from "./starter_rates.js";
 import { loadPlayerStatus } from "./player_status.js";
 import { seasonTeamSnaps, coversPlayer } from "./team_snaps_season.js";
@@ -9624,7 +9624,7 @@ export default {
         const yearArg = String(proofSeason.season);
         try {
           const commishSet = new Set(commishFranchiseIds(env));
-          const ckv = token.includes("=") ? token.split("=").pop() : token;
+          const ckv = encodeURIComponent(mflSessionValue(token));
           const r = await fetch(
             `https://api.myfantasyleague.com/${encodeURIComponent(yearArg)}/export?TYPE=myleagues&JSON=1`,
             { headers: { Cookie: `MFL_USER_ID=${ckv}`, "User-Agent": "upsmflproduction-worker" } }
@@ -11191,7 +11191,7 @@ export default {
           if (proofSeason && proofSeason.ok) {
             try {
               const commishSet = new Set(commishFranchiseIds(env));
-              const _ckv = browserMflUserId.includes("=") ? browserMflUserId.split("=").pop() : browserMflUserId;
+              const _ckv = encodeURIComponent(mflSessionValue(browserMflUserId));
               const mlr = await fetch(
                 `https://api.myfantasyleague.com/${encodeURIComponent(proofSeason.season)}/export?TYPE=myleagues&JSON=1`,
                 { headers: { Cookie: `MFL_USER_ID=${_ckv}`, "User-Agent": "upsmflproduction-worker" } }
