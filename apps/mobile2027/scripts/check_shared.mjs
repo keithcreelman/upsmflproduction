@@ -27,7 +27,8 @@ import { compareLive } from "./live_equivalence.mjs";
 const require = createRequire(import.meta.url);
 const GLOBALS = { "contract_windows.js": "UPS_CONTRACT_WINDOWS", "taxi_rule.js": "UPS_TAXI_RULE",
   // Standings (#1503); standings_clinch.js and odds_display.js are #1521's reviewed head (b5b02799)
-  "standings_race.js": "UPS_STANDINGS_RACE", "standings_clinch.js": "UPS_STANDINGS_CLINCH", "odds_display.js": "UPS_ODDS_DISPLAY", "loaded_contract_classification.js": "UPS_LOADED_CONTRACT_CLASSIFICATION" };
+  "standings_race.js": "UPS_STANDINGS_RACE", "standings_clinch.js": "UPS_STANDINGS_CLINCH", "odds_display.js": "UPS_ODDS_DISPLAY", "loaded_contract_classification.js": "UPS_LOADED_CONTRACT_CLASSIFICATION",
+  "lineup_flex.js": "UPS_LINEUP_FLEX" };
 
 // `opts` ({ sharedDir, lockPath, capMath, recording }) is only passed by tests, to stand in for the repository.
 export function checkShared(opts = {}) {

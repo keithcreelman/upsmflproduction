@@ -116,7 +116,7 @@ export const FILES = [
 export const SHARED_DIR = path.join(REPO, "site", "shared");
 // Standings (#1503): the race module, the clinch engine and the odds display policy, byte for byte. standings_clinch.js and odds_display.js are the
 // reviewed #1521 head (b5b02799), merged into this draft branch as an explicit dependency: this build cannot reach main before #1521 does.
-export const SHARED = ["contract_windows.js", "taxi_rule.js", "standings_race.js", "standings_clinch.js", "odds_display.js", "loaded_contract_classification.js"];   // loaded_contract_classification: R17b, the loaded-contract cap (Keith 2026-11-29: "I should be able to Load the 2 yr extension")
+export const SHARED = ["contract_windows.js", "taxi_rule.js", "standings_race.js", "standings_clinch.js", "odds_display.js", "loaded_contract_classification.js", "lineup_flex.js"];   // loaded_contract_classification: R17b, the loaded-contract cap (Keith 2026-11-29: "I should be able to Load the 2 yr extension"); lineup_flex: the phone app's slot arranger (Keith 2026-11-13: Flex / SuperFlex hold the LATEST kickoffs)
 export const sharedOut = (name) => "shared/" + name;
 
 // DERIVED copies (stage R2). The injury resolver is one classic file that mixes ~200 lines of pure rules with a small loader that calls

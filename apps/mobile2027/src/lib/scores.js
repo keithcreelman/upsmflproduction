@@ -258,13 +258,15 @@
     var info = '<span class="in">' + nm + '<small class="mu">' + esc(posText(p.pos) + " · " + F.commonCode(p.nfl || "FA")) + '</small><small class="mu">' + esc(nflLine(S, p)) + "</small></span>";
     return '<div class="scs ' + lr + (p.playing ? " on" : "") + '">' + (lr === "l" ? info + num : num + info) + "</div>";
   }
-  function slots(h, t) {
+  // Which slot shows which starter: roster.js assignSlots, with Flex / SuperFlex on the latest kickoffs of the shown week (as Game Day does).
+  function slots(S, h, t) {
     var list = t.starters.map(function (p) { return { id: p.pid, pos: p.pos, row: p }; });
-    var r = h && h.assignSlots ? h.assignSlots(list) : { slots: [], extra: list };
+    var ko = function (x) { var g = x && x.row ? gameOf(S, x.row.nfl) : null, v = g ? Number(g.kickoff) : 0; return isFinite(v) && v > 0 ? v : 0; };
+    var r = h && h.assignSlots ? h.assignSlots(list, ko) : { slots: [], extra: list };
     return { slots: r.slots.map(function (x) { return { slot: x.slot, p: x.player ? x.player.row : null }; }), extra: r.extra.map(function (x) { return x.row; }) };
   }
   function rows(S, c, h, A, B) {
-    var a = slots(h, A), b = slots(h, B), out = "";
+    var a = slots(S, h, A), b = slots(S, h, B), out = "";
     a.slots.forEach(function (x, i) {
       var y = b.slots[i] || { p: null };
       out += '<div class="schr">' + cell(S, h, x.p, "l") + '<span class="scslot">' + esc(SLOT_TAG[x.slot.tag] || x.slot.tag) + "</span>" + cell(S, h, y.p, "r") + "</div>";
