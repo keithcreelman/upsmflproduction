@@ -53,6 +53,10 @@ function fresh(over) {
   };
   return { env, mfl };
 }
+// move the worker's clock forward (the release quiet period)
+const realNow = Date.now;
+const later = (ms) => { const base = realNow(); Date.now = () => base + ms; };
+const clockBack = () => { Date.now = realNow; };
 const salImports = () => outbound.filter((c) => c.method === "POST" && /\/import\?/.test(c.url) && /TYPE=salaries/.test(c.url));
 const live = (mfl, id = "15000") => mfl.st.salaries.find((r) => String(r.id) === id);
 const run_ = (env) => env.UPS_MFL_DB.raw.prepare("SELECT * FROM ups_owner_extension_runs").all();
@@ -106,7 +110,8 @@ test("claims: an identical repeat is answered from the claim; a different reques
   t.equal(OX.decideExisting(row("claimed", 1000), "h", now).body.status, "in_progress");
   t.equal(OX.decideExisting(row("claimed", OX.CLAIM_STALE_MS + 1), "h", now).action, "reclaim");
   t.equal(OX.decideExisting(row("mfl_refused", 0), "x", now).action, "reclaim");
-  t.equal(OX.decideExisting(row("released", 0), "x", now).action, "reclaim");
+  t.equal(OX.decideExisting(row("released", 0), "h", now).action, "reclaim", "after a release, only the identical request");
+  t.equal(OX.decideExisting(row("released", 0), "x", now).body.status, "released_same_terms_only");
 });
 
 test("loaded count: -FL/-BL contracts on the team besides this player; taxi doesn't count; unknown team = unreadable", () => {
@@ -125,6 +130,8 @@ test("SWITCH OFF (no league listed, as in production): options say 'not enabled'
   t.equal(o.status, 200); t.equal(o.json.enabled, false); t.equal((o.json.options || []).length, 0);
   const s = await submit(env, { option: "ext1", expected_contract_info: "x" });
   t.equal(s.status, 403); t.equal(s.json.status, "not_enabled");
+  t.equal((await statusOf(env)).status, 403, "status too");
+  t.equal((await callWorker(env, "POST", `${OX.OWNER_EXT_PATHS.RESOLVE}?L=${LG}&YEAR=2026&APIKEY=${ADMIN_KEY}`, { body: { player_id: "15000", action: "release" } })).status, 403, "release too");
   t.equal(salImports().length, 0); t.deepEqual(live(mfl), ORIG);
   const other = fresh({ OWNER_EXTENSION_LEAGUES: "25625" });   // another league listed: this one is still off
   t.equal((await submit(other.env, { option: "ext1", expected_contract_info: "x" })).status, 403);
@@ -296,19 +303,46 @@ test("LOST ANSWER, NOT IN MFL YET: unconfirmed; repeats and status reads NEVER r
   mfl.restore();
 });
 
-test("LOST ANSWER, NEVER LANDS: only the commissioner releases it (after reading MFL); then the owner may send again; an owner can't release", async () => {
+test("LOST ANSWER, NEVER LANDS: the commissioner may release it only after the quiet period and after reading MFL; then only the SAME extension may be sent again; an owner can't release", async () => {
   const { env, mfl } = fresh();
   mode = "lose_before";
   const e1 = (await shown(env, "ext1")).terms.contract_info;
   t.equal((await submit(env, { option: "ext1", expected_contract_info: e1 })).json.status, "unconfirmed");
   const rel = (tok, q = "") => callWorker(env, "POST", `${OX.OWNER_EXT_PATHS.RESOLVE}?L=${LG}&YEAR=2026${tok ? `&MFL_USER_ID=${tok}` : ""}${q}`, { body: { player_id: "15000", action: "release" } });
   t.equal((await rel("tok-O")).status, 403, "an owner can't release");
-  const ok = await rel("", `&APIKEY=${ADMIN_KEY}`);
-  t.equal(ok.status, 200, JSON.stringify(ok.json)); t.equal(ok.json.status, "released"); t.equal(ok.json.mfl_shows, "unchanged");
-  mode = "ok";
-  const s2 = await submit(env, { option: "ext1", expected_contract_info: e1 });
-  t.equal(s2.json.status, "applied"); t.equal(salImports().length, 2);
-  t.equal(run_(env)[0].attempt, 2);
+  const early = await rel("", `&APIKEY=${ADMIN_KEY}`);
+  t.equal(early.status, 409, "too soon: MFL may still apply it"); t.equal(run_(env)[0].state, "unconfirmed");
+  later(OX.RELEASE_QUIET_MS + 1000);
+  try {
+    const ok = await rel("", `&APIKEY=${ADMIN_KEY}`);
+    t.equal(ok.status, 200, JSON.stringify(ok.json)); t.equal(ok.json.status, "released"); t.equal(ok.json.mfl_shows, "unchanged");
+    mode = "ok";
+    const other = await submit(env, { option: "ext2", expected_contract_info: (await shown(env, "ext2")).terms.contract_info });
+    t.equal(other.status, 409); t.equal(other.json.status, "released_same_terms_only");
+    t.equal(salImports().length, 1, "a different extension is not sent");
+    const s2 = await submit(env, { option: "ext1", expected_contract_info: e1 });
+    t.equal(s2.json.status, "applied"); t.equal(salImports().length, 2);
+    t.equal(run_(env)[0].attempt, 2);
+  } finally { clockBack(); }
+  mfl.restore();
+});
+
+test("RELEASE RACE: the lost original lands AFTER the release and the identical resend — MFL ends with the one contract the owner chose", async () => {
+  const { env, mfl } = fresh();
+  mode = "lose_before";
+  const e1 = (await shown(env, "ext1")).terms.contract_info;
+  await submit(env, { option: "ext1", expected_contract_info: e1 });
+  later(OX.RELEASE_QUIET_MS + 1000);
+  try {
+    t.equal((await callWorker(env, "POST", `${OX.OWNER_EXT_PATHS.RESOLVE}?L=${LG}&YEAR=2026&APIKEY=${ADMIN_KEY}`, { body: { player_id: "15000", action: "release" } })).json.status, "released");
+    mode = "ok";
+    t.equal((await submit(env, { option: "ext1", expected_contract_info: e1 })).json.status, "applied");
+    // the original arrives now: it carries the same contract
+    const want = { ...live(mfl) };
+    Object.assign(live(mfl), { salary: "30000", contractYear: "2", contractStatus: "Vet-Ext1", contractInfo: e1 });
+    t.deepEqual(live(mfl), want, "same contract either way");
+    t.equal(subs(env).length, 1); t.equal((await statusOf(env)).json.status, "applied"); t.equal(subs(env).length, 1);
+  } finally { clockBack(); }
   mfl.restore();
 });
 
@@ -342,19 +376,23 @@ test("MFL ERRORS: an explicit refusal (nothing applied) may be tried again; a se
   }
 });
 
-test("HISTORY: if the history rows can't be written, the extension is still applied and blocks a second one; the next status read writes them once", async () => {
-  const { env, mfl } = fresh(); mode = "ok";
-  env.UPS_MFL_DB.raw.exec("ALTER TABLE ups_extension_submissions RENAME TO ups_extension_submissions_away");
-  const e1 = (await shown(env, "ext1")).terms.contract_info;
-  t.equal((await submit(env, { option: "ext1", expected_contract_info: e1 })).json.status, "applied");
-  t.equal(run_(env)[0].history_recorded, 0, "the mark is put back");
-  t.equal((await submit(env, { option: "ext2", expected_contract_info: "x" })).json.status, "already_extended");
-  env.UPS_MFL_DB.raw.exec("ALTER TABLE ups_extension_submissions_away RENAME TO ups_extension_submissions");
-  t.equal((await statusOf(env)).json.status, "applied");
-  t.equal(subs(env).length, 1); t.equal(run_(env)[0].history_recorded, 1);
-  await statusOf(env); t.equal(subs(env).length, 1, "once");
-  t.equal(salImports().length, 1);
-  mfl.restore();
+test("HISTORY: the audit and master rows are written together or not at all; a failed write is retried by the next status read, once", async () => {
+  for (const table of ["ups_extension_submissions", "ups_extension_master"]) {
+    const { env, mfl } = fresh(); mode = "ok";
+    env.UPS_MFL_DB.raw.exec(`CREATE TRIGGER fail_hist BEFORE INSERT ON ${table} BEGIN SELECT RAISE(ABORT, 'disk full'); END;`);
+    const e1 = (await shown(env, "ext1")).terms.contract_info;
+    t.equal((await submit(env, { option: "ext1", expected_contract_info: e1 })).json.status, "applied", table);
+    t.equal(run_(env)[0].history_recorded, 0, `${table}: the mark is put back`);
+    const other = table === "ups_extension_submissions" ? master(env) : subs(env);
+    t.equal(other.length, 0, `${table} missing: the other row was rolled back too`);
+    t.equal((await submit(env, { option: "ext2", expected_contract_info: "x" })).json.status, "already_extended");
+    env.UPS_MFL_DB.raw.exec("DROP TRIGGER fail_hist");
+    t.equal((await statusOf(env)).json.status, "applied");
+    t.equal(subs(env).length, 1); t.equal(master(env).length, 1); t.equal(run_(env)[0].history_recorded, 1);
+    await statusOf(env); t.equal(subs(env).length, 1, "once");
+    t.equal(salImports().length, 1);
+    mfl.restore();
+  }
 });
 
 test("STATUS: the owner sees their own; another owner is refused; the commissioner sees any; a reply lost on the way back is recovered by reading status", async () => {

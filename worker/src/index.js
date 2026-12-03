@@ -61342,7 +61342,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         }
         if (path === OWNER_EXT_PATHS.STATUS && !oxIsCommish && (!oxFid || oxCaller.sessionFid !== oxFid)) return oxOut(403, { ok: false, status: "refused", reason: "own_team_only", message: "You can only see your own team's extensions." });
         const oxEnabled = ownerExtensionEnabled(env, oxLeague);
-        if (!oxEnabled && path !== OWNER_EXT_PATHS.STATUS && !oxResolve) {
+        if (!oxEnabled) {
           return oxOut(path === OWNER_EXT_PATHS.OPTIONS ? 200 : 403, { ok: path === OWNER_EXT_PATHS.OPTIONS, enabled: false, status: "not_enabled", reason: "owner_extensions_off",
             message: "Extensions go to the commissioner for now: send your request and its time is kept." });
         }
@@ -61388,15 +61388,16 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             const p = Array.isArray(pl) ? pl[0] : pl;
             playerName = safeStr(p && p.name); position = safeStr(p && p.position).toUpperCase();
           } catch (_) { /* names are cosmetic */ }
-          await oxDb.prepare(`INSERT INTO ups_extension_submissions
+          // both history rows, or neither (a retry after a failure writes them once)
+          const histSub = oxDb.prepare(`INSERT INTO ups_extension_submissions
               (league_id, season, franchise_id, player_id, player_name, position, prior_contract_status, prior_salary, prior_contract_year, prior_contract_info,
                new_contract_status, new_salary, new_contract_year, new_contract_info, extension_term_years, new_tcv, new_aav, new_gtd, ext_token,
                source, acting_user_id, raw_payload_json, submitted_at_utc, dry_run)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`).bind(
             oxLeague, oxSeason, fid, oxPid, playerName, position, prior.contractStatus || null, Number(prior.salary) || null, Number(prior.contractYear) || null, prior.contractInfo || null,
             terms.status, terms.salary_year1, terms.contract_year, terms.contract_info, terms.extension_years, terms.tcv, terms.aav_future, terms.gtd, ext,
-            "owner-extension", null, JSON.stringify({ option: run && run.option_key, terms }), (run && run.requested_at_utc) || nowIso).run();
-          await oxDb.prepare(`INSERT INTO ups_extension_master
+            "owner-extension", null, JSON.stringify({ option: run && run.option_key, terms }), (run && run.requested_at_utc) || nowIso);
+          const histMaster = oxDb.prepare(`INSERT INTO ups_extension_master
               (league_id, season, franchise_id, player_id, player_name, position, new_contract_status, new_salary, new_contract_year, new_contract_info,
                extension_term_years, new_tcv, new_aav, new_gtd, ext_token, source, extended_at_utc, updated_at_utc, evidence_grade, evidence_source)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -61406,7 +61407,8 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
                new_aav = excluded.new_aav, new_gtd = excluded.new_gtd, ext_token = excluded.ext_token, source = excluded.source,
                updated_at_utc = excluded.updated_at_utc, evidence_grade = excluded.evidence_grade, evidence_source = excluded.evidence_source`).bind(
             oxLeague, oxSeason, fid, oxPid, playerName, position, terms.status, terms.salary_year1, terms.contract_year, terms.contract_info,
-            terms.extension_years, terms.tcv, terms.aav_future, terms.gtd, ext, "owner-extension", (run && run.requested_at_utc) || nowIso, nowIso, "evidenced", "owner-extension").run();
+            terms.extension_years, terms.tcv, terms.aav_future, terms.gtd, ext, "owner-extension", (run && run.requested_at_utc) || nowIso, nowIso, "evidenced", "owner-extension");
+          await oxDb.batch([histSub, histMaster]);
           // the announcement, as for a commissioner-entered extension (a deployment without Discord skips it)
           try {
             await sendDiscordContractActivity({ activityType: "Extension", leagueId: oxLeague, franchiseId: fid, franchiseName: await _rdhFranchiseName(fid).catch(() => ""),

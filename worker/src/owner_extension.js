@@ -22,7 +22,9 @@
 //               automatically: an unchanged read does not prove the original cannot still land. The status read and the
 //               owner's identical repeat re-read MFL; the commissioner may release it (then the owner may try again).
 //   mfl_refused MFL answered with an explicit error and still shows the old contract: nothing applied; may be tried again
-//   released    the commissioner released an unconfirmed claim after checking MFL; may be tried again
+//   released    the commissioner released an unconfirmed claim after checking MFL (at least RELEASE_QUIET_MS after it was
+//               sent). Only the IDENTICAL request may then be sent again: if the lost original lands late after all, it
+//               writes the same contract, so MFL ends the same either way. A different extension is the commissioner's.
 // An identical repeat of an applied or unconfirmed request is answered from the claim (no second send). A different
 // request for the same player while one is open or applied is refused.
 //
@@ -39,6 +41,8 @@ export const OWNER_EXT_PATHS = Object.freeze({
 });
 export const LOADED_CAP = 5;
 export const CLAIM_STALE_MS = 2 * 60 * 1000;
+/** An unconfirmed send may be released only this long after it was sent (MFL answers an import within seconds). */
+export const RELEASE_QUIET_MS = 10 * 60 * 1000;
 export const RUNS_TABLE = "ups_owner_extension_runs";
 export const OPTION_KEYS = Object.freeze(["ext1", "ext2", "ext2-loaded"]);
 const TERM_OF = { ext1: "1YR", ext2: "2YR", "ext2-loaded": "2YR" };
@@ -230,7 +234,11 @@ export function decideExisting(row, hash, nowMs) {
     if (Number.isFinite(age) && age >= 0 && age < CLAIM_STALE_MS) return { action: "reply", http: 409, body: { ok: false, status: "in_progress", ...base, message: "An extension for this player is already being processed." } };
     return { action: "reclaim" };   // validated but never sent, and long enough ago that its request is over
   }
-  if (RETRYABLE_STATES.includes(st)) return { action: "reclaim" };
+  if (st === "mfl_refused") return { action: "reclaim" };   // MFL refused it outright: nothing was applied
+  if (st === "released") {
+    return same ? { action: "reclaim" }
+      : { action: "reply", http: 409, body: { ok: false, status: "released_same_terms_only", ...base, message: "Your earlier extension for this player was sent but never confirmed. Only the same extension can be sent again; for different terms, ask the commissioner." } };
+  }
   return { action: "reply", http: 409, body: { ok: false, status: "in_progress", ...base, message: "An extension for this player is already being processed." } };
 }
 
@@ -428,6 +436,10 @@ export async function releaseOwnerExtension(deps, key) {
     return { http: 409, body: { ok: false, status: "applied", message: "MFL shows the new contract, so it is applied, not released." } };
   }
   if (seen === "unreadable") return { http: 503, body: { ok: false, status: s(row.state), message: "MFL couldn't be read; nothing was released." } };
+  const sentAt = Date.parse(s(row.sent_at_utc || row.updated_at_utc));
+  if (row.state !== "claimed" && (!Number.isFinite(sentAt) || deps.nowMs() - sentAt < RELEASE_QUIET_MS)) {
+    return { http: 409, body: { ok: false, status: s(row.state), message: `It was sent less than ${RELEASE_QUIET_MS / 60000} minutes ago; MFL may still apply it. Check again later.` } };
+  }
   const moved = await moveRun(deps.db, k, [row.state], "released", { settled_at_utc: nowIso, detail: `released:${seen}` }, nowIso).catch(() => false);
   return moved ? { http: 200, body: { ok: true, status: "released", mfl_shows: seen } } : { http: 409, body: { ok: false, status: "changed", message: "It changed while you were looking; check it again." } };
 }
