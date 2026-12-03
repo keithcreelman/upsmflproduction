@@ -82,13 +82,16 @@ test("nor load a player onto another team", async () => {
   t.equal(loadRost.posts.length, 0);
 });
 
-test("an owner's proven session still works on their OWN team (the tag / untag flows)", async () => {
-  const { env, mfl, loadRost } = fresh();
-  const r = await unloadGride(env, "&MFL_USER_ID=tok-O");            // tok-O is Gride (0003)
-  t.equal(r.status, 200, r.text.slice(0, 300));
-  t.equal(loadRost.posts.length, 1);
-  t.equal(loadRost.posts[0].fid, "0003");
-  t.equal(JSON.stringify(mfl.st.rosters["0003"]), JSON.stringify(["15001"]));
+// Switched off for owners (these write the commissioner's Load Rosters form for any player). Restore with a server check
+// of which players a team may load (the tag flow), then restore the owner success case here.
+test("load / unload is commissioner-only for now, even on the owner's OWN team", async () => {
+  for (const action of ["load_player", "unload_player"]) {
+    const { env, mfl, loadRost } = fresh();
+    const r = await act(env, "&MFL_USER_ID=tok-O", { action, franchise_id: "0003", player_id: action === "load_player" ? "14056" : "15000" });   // tok-O is Gride (0003)
+    t.equal(r.status, 403, r.text.slice(0, 300)); t.equal(r.json.code, "commissioner_only");
+    t.equal(loadRost.posts.length, 0); t.equal(loadRost.becomes, 0);
+    t.equal(JSON.stringify(mfl.st.rosters["0003"]), JSON.stringify(["15000", "15001"]));
+  }
 });
 
 test("the commissioner key and a proven commissioner session may act on any team", async () => {

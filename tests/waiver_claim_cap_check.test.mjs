@@ -47,7 +47,7 @@ globalThis.fetch = async (input) => {
 };
 // FA_AUCTION_START_AT: a drop after the FA Auction opened books its dead money to NEXT season (canon §6), so this season's room
 // is checkable; without it the check says "unverified" (see B4).
-const env = { UPS_MFL_DB: makeD1({}), COMMISH_API_KEY: "admin", MFL_COOKIE: "COMMISH", MFL_APIKEY: "k",
+const env = { UPS_MFL_DB: makeD1({}), COMMISH_API_KEY: "admin", MFL_COOKIE: "COMMISH", MFL_APIKEY: "k", LEAGUE_ID: LEAGUE, YEAR: "2026" /* a deployment serving the rehearsal league (write_door.js) */,
   FA_AUCTION_START_AT: String(Math.floor(Date.parse("2026-07-25T12:00:00-04:00") / 1000)) };
 const realNow = Date.now;
 async function submit(rounds) {

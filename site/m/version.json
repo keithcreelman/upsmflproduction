@@ -1,4 +1,4 @@
 {
-  "build": "2026.11.28.1",
-  "label": "Contracts: extension and MYM windows run from the exact time of acquisition, and trades open the 4-week extension window (#1533)."
+  "build": "2026.12.03.1",
+  "label": "Contract requests go to the commissioner for now. The app tells you when yours was received."
 }

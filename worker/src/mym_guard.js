@@ -14,11 +14,18 @@
 //
 // Keith 2026-08-17: build them.
 //
-// WHY THIS FAILS CLOSED IN THE OWNER'S FAVOUR. A guard that cannot read its own
-// inputs must not block a legal submission — an owner locked out of a contract
-// window they are entitled to is a worse failure than one extra MYM the commish
-// can unwind. So every unreadable input returns `allowed: true` with a stated
-// reason, and the reason is surfaced rather than swallowed.
+// THE 4-PER-SEASON CAP FAILS CLOSED (#1547 MAT-1, 2026-11-30). It used to
+// return `allowed: true` when it could not read the MYMs already used, on the
+// theory that locking an owner out was worse than one extra MYM the commish could
+// unwind. Codex's review of the 2.0 MYM sender showed what that means: an owner
+// who has used four MYMs gets a fifth through whenever the D1 count blips. An
+// unreadable count is not a count. The cap now REFUSES with a plain message
+// (nothing changed, try again); the commissioner's recorded override still
+// applies, as it does to every other refusal here.
+//
+// The 14-day window below is unchanged by that fix: it still stands aside when
+// its D1 fallback is unreadable (`no_db` / `add_events_unreadable`). That is a
+// separate decision, named in the PR rather than folded into it.
 
 const _s = (v) => String(v == null ? "" : v).trim();
 const _fid = (v) => { const d = _s(v).replace(/\D/g, ""); return d ? d.padStart(4, "0") : ""; };
@@ -27,18 +34,26 @@ const _fid = (v) => { const d = _s(v).replace(/\D/g, ""); return d ? d.padStart(
 export const MYM_MAX_PER_SEASON = 4;
 // §C3: an in-season WW/FCFS pickup carries a 14-day MYM window from acquisition.
 export const MYM_WINDOW_DAYS = 14;
+// What an owner reads when the used-MYM count can't be checked. Nothing was written, so it says so.
+export const MYM_WINDOW_UNREADABLE_DETAIL =
+  "We couldn't check when your team picked up this player, so nothing was changed. Please try again in a few minutes.";
+export const MYM_COUNT_UNREADABLE_DETAIL =
+  "We couldn't check how many Mid-Year Multis your team has used this season, so nothing was changed. Please try again in a few minutes.";
 
-// How many MYMs this franchise has already used this season.
+// How many MYMs this franchise has already used this season, or null when it
+// can't be read (no database, the query failed, or no readable count came back).
 // dry_run rows are excluded — a simulated submission is not a used slot.
 export async function mymSeasonCount(env, { season, leagueId, fid }) {
   const db = env && env.UPS_MFL_DB;
-  if (!db) return null;                       // unreadable -> caller must not block
+  if (!db) return null;                       // unreadable -> the cap refuses
   try {
     const r = await db.prepare(
       `SELECT COUNT(*) AS n FROM ups_mym_submissions
         WHERE league_id = ? AND season = ? AND franchise_id = ? AND COALESCE(dry_run, 0) = 0`
     ).bind(String(leagueId), String(season), _fid(fid)).first();
-    return Number(r && r.n) || 0;
+    // COUNT(*) always returns one row with a number; anything else is not a count (it used to read as 0 — "none used")
+    const n = r && r.n != null ? Number(r.n) : NaN;
+    return Number.isInteger(n) && n >= 0 ? n : null;
   } catch (_) { return null; }
 }
 
@@ -46,7 +61,7 @@ export async function mymSeasonCount(env, { season, leagueId, fid }) {
 export async function checkMymSeasonCap(env, { season, leagueId, fid }) {
   const used = await mymSeasonCount(env, { season, leagueId, fid });
   if (used == null) {
-    return { allowed: true, reason: "mym_count_unreadable", used: null, max: MYM_MAX_PER_SEASON };
+    return { allowed: false, reason: "mym_count_unreadable", used: null, max: MYM_MAX_PER_SEASON, detail: MYM_COUNT_UNREADABLE_DETAIL };
   }
   return {
     allowed: used < MYM_MAX_PER_SEASON,
@@ -81,6 +96,11 @@ export async function checkMymWindow(env, { season, leagueId, fid, playerId, now
   if (acquisition !== undefined) {
     const a = acquisition;
     const wk1 = Number(week1KickoffUnix) || 0;
+    // Codex #1567 round 3: MFL's log names this player in a row whose time can't be read (or a kind this guard doesn't know): his history
+    // is unknown, so the window can't be checked. Refuse; never read it as "no in-season pickup".
+    if (a && !["pickup", "trade", "auction"].includes(a.kind)) {
+      return { allowed: false, reason: "mym_window_unreadable", detail: MYM_WINDOW_UNREADABLE_DETAIL };
+    }
     if (!a || a.kind === "auction") return { allowed: true, reason: "no_in_season_add" };
     if (a.kind === "pickup" && a.cooldown === "blocked") {
       return {
@@ -103,8 +123,12 @@ export async function checkMymWindow(env, { season, leagueId, fid, playerId, now
         .toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} ET (§C3). It runs from acquisition and does not reset on trade.`,
     };
   }
+  // Fallback (MFL's log couldn't be read). It FAILS CLOSED (Codex #1567 round 2; never-fail-open rule): no database, a lookup that errors, or a
+  // record whose time can't be read REFUSES — the 14-day window can't be checked, so nothing is changed. Only a lookup that ran and found no
+  // in-season add stands aside (a different rule governs that player).
+  const unreadable = () => ({ allowed: false, reason: "mym_window_unreadable", detail: MYM_WINDOW_UNREADABLE_DETAIL });
   const db = env && env.UPS_MFL_DB;
-  if (!db) return { allowed: true, reason: "no_db" };
+  if (!db) return unreadable();
   let row = null;
   try {
     row = await db.prepare(
@@ -113,13 +137,14 @@ export async function checkMymWindow(env, { season, leagueId, fid, playerId, now
         ORDER BY acquired_at_unix DESC LIMIT 1`
     ).bind(String(season), String(leagueId), _s(playerId), _fid(fid)).first();
   } catch (_) {
-    return { allowed: true, reason: "add_events_unreadable" };
+    return unreadable();
   }
-  const at = Number(row && row.acquired_at_unix) || 0;
-  if (!at) {
-    // No in-season add on record. Not a violation — a different window governs.
+  if (!row) {
+    // The lookup ran and found no in-season add. Not a violation — a different window governs.
     return { allowed: true, reason: "no_in_season_add" };
   }
+  const at = Number(row.acquired_at_unix) || 0;
+  if (!(at > 0)) return unreadable();   // a record without a readable time is unknown history, not "no add"
   const closes = at + MYM_WINDOW_DAYS * 86400;
   return {
     allowed: now <= closes,

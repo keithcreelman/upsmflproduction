@@ -106,7 +106,7 @@ test("failure notification: the commissioner AND the receiving team's owner get 
   t.ok(recipients.includes(COMMISH) && recipients.includes(OWNER_0001), recipients.join(","));
   t.match(first[0].body.content, new RegExp(`Trade #${id}`));
   const again = await retry(env, id);
-  t.ok(again.status === 200 || again.status === 409, again.text.slice(0, 200));
+  t.ok(again.status === 503 && again.json.code === "temporarily_disabled", again.text.slice(0, 200));   // R1-C: retries are switched off
   t.equal(led(env, id).state, "executed_needs_review", "still unconfirmed → still needs review");
   t.equal(alerts(mfl).length, 2, "no second alert");
   t.ok(JSON.parse(led(env, id).steps_json).taxi.notified_at);
@@ -129,15 +129,15 @@ test("when the move really lands, the trade completes and nobody is alerted", as
   t.equal(alerts(mfl).length, 0);
 });
 
-test("the owner moves him himself → a retry confirms it FROM MFL without sending anything → completed", async () => {
+test("the owner moves him himself → R1-C: the retry is switched off, so nothing is sent and the trade stays flagged for the commissioner", async () => {
   const { env, mfl, taxiImports } = fresh("lockout");
   const { id } = await sendAndAccept(env, mfl);
   const sent = taxiImports.length;
   mfl.st.rosters["0001"].find((x) => x.id === "13100").status = "TAXI_SQUAD";      // Gride's 10-07 fix, by the owner
   const r = await retry(env, id);
-  t.equal(r.status, 200, r.text.slice(0, 200)); t.equal(r.json.state, "completed");
-  t.equal(taxiImports.length, sent, "nothing re-sent: he was already on the taxi squad");
-  t.equal(led(env, id).state, "completed");
+  t.equal(r.status, 503, r.text.slice(0, 200)); t.equal(r.json.code, "temporarily_disabled");
+  t.equal(taxiImports.length, sent, "nothing re-sent");
+  t.equal(led(env, id).state, "executed_needs_review", "left flagged for the commissioner to close by hand");
 });
 
 test("the accept-time numbers count him as ACTIVE and at full salary — never assumed onto taxi", async () => {

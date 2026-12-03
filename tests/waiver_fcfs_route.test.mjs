@@ -58,7 +58,7 @@ globalThis.fetch = async (input) => {
   return json({ error: { $t: "test: no such call" } }, 503);   // rosters, imports, everything else
 };
 
-const env = { UPS_MFL_DB: makeD1({}), COMMISH_API_KEY: "admin", MFL_COOKIE: "COMMISH", MFL_APIKEY: "k" };
+const env = { UPS_MFL_DB: makeD1({}), COMMISH_API_KEY: "admin", MFL_COOKIE: "COMMISH", MFL_APIKEY: "k", LEAGUE_ID: LEAGUE, YEAR: "2026" /* a deployment serving the rehearsal league (write_door.js) */ };
 async function addAt(iso, pid) {
   NOW = et(iso);
   Date.now = () => NOW;

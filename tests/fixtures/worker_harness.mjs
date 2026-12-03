@@ -194,7 +194,8 @@ export function makeMfl(opts) {
         st.done.push({ trade_id: t.trade_id, response: resp, by: fid, cookie, asCommish: !!who.asCommish });
         // a LOST RESPONSE: MFL executed the trade, but the answer never reached the worker (st.loseResponseNext = "timeout" throws, or an HTTP status)
         if (st.loseResponseNext && resp === "accept") { const m = st.loseResponseNext; st.loseResponseNext = null; if (m === "timeout") throw new Error("network reset (response lost)"); return json({ error: "gateway timeout" }, Number(m) || 504); }
-        return json({ tradeResponse: { status: "OK", response: resp } });
+        // MFL's own answer to an import that applied: the repository's recorded real shape is a bare <status>OK</status> element (D-13 parses exactly that, or a top-level JSON status)
+        return new Response('<?xml version="1.0" encoding="UTF-8"?>\n<status>OK</status>', { status: 200, headers: { "content-type": "text/xml" } });
       }
       return json({ ok: true });
     }
