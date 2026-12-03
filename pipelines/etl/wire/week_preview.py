@@ -159,8 +159,14 @@ def run_state(prep, actual, k, runs, seed, week=None):
                 c["a_po_l"] += a in po; c["b_po_w"] += b in po
                 c["a_div_l"] += a in dw; c["b_div_w"] += b in dw
 
+    # Same random streams as season_sim's published run, including the open-tie stream: with a different tie stream the
+    # two files settle exact seeding ties differently and the Week N+1 scenario cells stop adding up to the odds
+    # (Week 12, 2026-12-03: Eric Martel's and Shawn Blake's bye counts differed by 3 of 10,000 seasons -> odds:inconsistent).
     agg, _ = S.simulate(teams, sched, wp, prep["reg_end"], prep["end"], runs, sigma_w, sigma_s,
-                        random.Random(seed), collect=True, hook=hook, actual=actual, posterior=None)
+                        random.Random(seed), collect=True, hook=hook, actual=actual, posterior=None,
+                        rng_hawk=random.Random(seed + S.HAWK_SEED_OFFSET),
+                        rng_cons=random.Random(seed + S.CONS_SEED_OFFSET),
+                        rng_tie=random.Random(seed + S.TIE_SEED_OFFSET))
     odds = dict((f, {"playoff": agg[f]["po"] / runs, "division": agg[f]["div"] / runs,
                      "bye": agg[f]["bye"] / runs, "title": agg[f]["title"] / runs,
                      "endingAp": agg[f]["ap_pct"] / runs}) for f in teams)
