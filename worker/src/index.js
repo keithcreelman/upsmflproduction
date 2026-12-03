@@ -6,6 +6,12 @@ import { handleLineupMatchups } from "./lineup_matchups.js";
 import { mflCookieHeader } from "./mfl_cookie.js";
 import { isMflUrl, fetchMflOnly, credentialSafeFetch as fetch, mflShardName, mayUseStoredSession, archivedParams, publicLeagueExport } from "./mfl_session_guard.js";
 import { checkWrite, envForRequest, namedTargets } from "./write_door.js";
+// Trade follow-up replays and retries switched off for every caller (see the fetch handler; write_door.js marks the non-admin ones "off" too).
+export const REPLAY_ROUTES_OFF = new Set([
+  "/trade-outbox/replay", "/api/trades/outbox/replay",
+  "/reconcile/extensions", "/api/trades/reconcile/extensions",
+  "/admin/trade/postprocess-retry", "/admin/3way/retry",
+]);
 import { playoffLadders, playoffField, modernField, legacyStandingsTiebreak } from "./seeding.js";
 import { seedCurrentSeason } from "./standings_truth.js";
 import { blankOfferText, scrubBugLabel, withoutAccountIds, storableBugRow, outboxFileRow } from "./public_data_hygiene.js";
@@ -9056,6 +9062,21 @@ export default {
       };
       if (request.method === "OPTIONS") {
         return new Response("", { headers: corsHeaders });
+      }
+
+      // ---------- Replay and retry routes: switched off (server-side, every caller) ----------
+      // These re-run a stored trade's follow-up steps (cap adjustments, extensions). MFL's adjustment import appends and a replay
+      // has no "already applied" gate, so a repeat, a concurrent run or an earlier attempt whose outcome is unknown can duplicate
+      // a cap adjustment or overwrite a later correction. Until that is proven safe they are refused for everyone, the
+      // commissioner key and the worker's own self-calls included, before any other check, read or write. A failed follow-up
+      // is repaired by hand in MFL and the trade stays flagged.
+      {
+        const offPath = new URL(request.url).pathname;
+        if (REPLAY_ROUTES_OFF.has(offPath)) {
+          return new Response(JSON.stringify({ ok: false, code: "temporarily_disabled", error: "temporarily_disabled",
+            message: "This replay or retry is switched off for now. Nothing was changed. Repair the trade by hand in MFL; it stays flagged." }),
+            { status: 503, headers: { "content-type": "application/json", "Cache-Control": "no-store", ...corsHeaders } });
+        }
       }
 
       // ---------- Write door (write_door.js) ----------
@@ -60864,11 +60885,14 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             url.searchParams.get("dispatch_refresh_mym_json") ??
             "1"
         );
-        const shouldRunReconcile = parseBoolFlag(
+        // The after-trade refresh never re-runs stored extensions (reconcile -> outbox replay, which is switched off): a page that
+        // asks for it is told so. Kept as a value so the answer still says what happened.
+        const reconcileAsked = parseBoolFlag(
           body?.reconcile_extensions ??
             url.searchParams.get("reconcile_extensions") ??
             "0"
         );
+        const shouldRunReconcile = false;
         const sinceDays = Math.max(
           1,
           Math.min(90, safeInt(body?.since_days || url.searchParams.get("since_days"), 30))
@@ -60954,8 +60978,8 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           }
         }
 
-        let reconcileOut = null;
-        // The reconcile step imports stored extension contracts without checking eligibility again: commissioner only.
+        let reconcileOut = reconcileAsked ? { ok: false, skipped: true, reason: "temporarily_disabled" } : null;
+        // The reconcile step imports stored extension contracts without checking eligibility again: commissioner only (and off for now).
         if (shouldRunReconcile && !isAdminCaller(refreshAuth.caller)) {
           reconcileOut = { ok: false, skipped: true, reason: "commissioner_only" };
         } else if (shouldRunReconcile) {
@@ -61136,7 +61160,19 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           });
         }
 
-        const leagueId = String(L || body.L || body.leagueId || "").trim();
+        // R1-C: ONE league for the request. Every league identifier it names (address L; body L, leagueId, league_id, any case) must be
+        // the same; two different ones are refused here, before a receipt or a write. None named = this deployment's league. The caller
+        // is then proven against exactly this league (tradeCaller below), and everything after uses only it.
+        const leagueNames = [L];
+        for (const [k, v] of Object.entries(body && typeof body === "object" ? body : {})) {
+          if (/^(l|league|league_?id)$/i.test(k) && (typeof v === "string" || typeof v === "number")) leagueNames.push(v);
+        }
+        const leaguesNamed = [...new Set(leagueNames.map((v) => String(v == null ? "" : v).trim()).filter(Boolean))];
+        if (leaguesNamed.length > 1) {
+          return new Response(JSON.stringify(notRecordedBody({ status: "validation_fail", code: "league_mismatch", message: "That request named two different leagues.", submission_id: "" })),
+            { status: 400, headers: { "content-type": "application/json", ...corsHeaders } });
+        }
+        const leagueId = leaguesNamed[0] || String(homeLeagueId(env) || "").trim();   // none named: this deployment's own league
         // #1237: the season named (?YEAR=, /YYYY/, then the body's YEAR/year); none → the ACTIVE season once the caller is
         // proven below; never the calendar (it used to outrank the body's season).
         let year = String(namedSeason || body.YEAR || body.year || "").trim();
@@ -61169,13 +61205,18 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             { status: http, headers: { "content-type": "application/json", ...corsHeaders } }
           );
           if (!franchiseId) return authFail(400, "bad_request", "That request didn't name a team.");
-          const contractCallerRes = await tradeCaller(body, franchiseId, { allowAdminKey: false });
+          const contractCallerRes = await tradeCaller(body, franchiseId, { allowAdminKey: false, defaultLeagueId: leagueId });
           // No session at all is almost always a page or app opened before the clients started sending it
           // (2026-10-07): say so plainly instead of "sign in".
           if (!contractCallerRes.ok) return authFail(contractCallerRes.http, contractCallerRes.code, contractCallerRes.code === "unauthenticated"
             ? "This page didn't send your MFL sign-in. Reload it (on the app: tap Reload when it offers the new version) and try again — nothing was changed."
             : contractCallerRes.message);
           contractCaller = contractCallerRes.caller;
+          // bound: the league the caller was proven in is the league this request acts in
+          if (String(contractCaller.leagueId || "") !== leagueId) {
+            return new Response(JSON.stringify(notRecordedBody({ status: "validation_fail", code: "league_mismatch", message: "That request named two different leagues.", submission_id: "" })),
+              { status: 400, headers: { "content-type": "application/json", ...corsHeaders } });
+          }
         }
         const contractCallerIsCommish = sessionByApiKey || !!(contractCaller && contractCaller.isCommish);
         if (!/^20\d\d$/.test(year)) {   // #1237: none (or not a season) named → the ACTIVE season, read only now; never the calendar

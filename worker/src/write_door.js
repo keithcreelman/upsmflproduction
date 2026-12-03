@@ -38,16 +38,18 @@ export const WRITE_ROUTES = Object.freeze({
   "/api/trades/proposals": rule("handler"),
   "/trade-offers/action": rule("handler"),
   "/api/trades/proposals/action": rule("handler"),
-  "/trade-outbox/replay": rule("handler"),
-  "/api/trades/outbox/replay": rule("handler"),
+  // Replays of stored trade follow-up steps are switched off for everyone, the commissioner key included: a replay re-posts stored cap
+  // adjustments and extensions and is not proven safe against a repeat, a concurrent run or an unknown earlier outcome (index.js also refuses).
+  "/trade-outbox/replay": rule("off"),
+  "/api/trades/outbox/replay": rule("off"),
   "/api/waivers/bbid-plan": rule("handler"),
   "/api/waivers/fcfs": rule("handler"),
   "/offer-mym": rule("handler"),
   "/offer-restructure": rule("handler"),
   "/commish-contract-update": rule("handler"),
   // A GET here is judged like a write (identity, league, season); the handler then refuses it: a read changes nothing.
-  "/reconcile/extensions": { methods: ["GET", "POST"], authority: "handler" },
-  "/api/trades/reconcile/extensions": { methods: ["GET", "POST"], authority: "handler" },
+  "/reconcile/extensions": { methods: ["GET", "POST"], authority: "off" },
+  "/api/trades/reconcile/extensions": { methods: ["GET", "POST"], authority: "off" },
   "/refresh/after-trade": { methods: ["GET", "POST"], authority: "handler" },
   "/api/trades/refresh-after-trade": { methods: ["GET", "POST"], authority: "handler" },
 
