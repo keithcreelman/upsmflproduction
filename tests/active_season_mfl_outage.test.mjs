@@ -198,13 +198,19 @@ test("resolver over the real readers: www48 garbage + api.* down → fails visib
   t.equal(contradiction.ok, false); t.match(contradiction.reason, /^contradiction:league_2026_history_lists_2027_but_league_2027_http_404$/);
 });
 
-test("test league 25625: www48 is asked for 25625 itself, another league's export is never accepted, and the 74598 copy is never used", async () => {
-  const seen = [];
-  const fetchImpl = async (u) => { seen.push(u); return { status: 200, text: async () => leagueText("74598", 2026) }; };
-  const R = LY.mflSeasonReaders({ leagueId: "25625", fetchImpl });
-  await R.readLeague(2026);
-  t.deepEqual(seen, ["https://www48.myfantasyleague.com/2026/export?TYPE=league&L=25625&JSON=1",
-                     "https://api.myfantasyleague.com/2026/export?TYPE=league&L=25625&JSON=1"]);
+test("test league 25625 (and any non-74598 league): api.* only, exactly as before — www48 is never asked", async () => {
+  for (const lid of ["25625", "11111"]) {
+    for (const www48 of [NF, INVALID, OK]) {      // even a definitive-looking www48 answer must not be consulted
+      const seen = [];
+      const fetchImpl = async (u) => { seen.push(u);
+        if (new URL(u).host === "www48.myfantasyleague.com") return { status: www48.status, text: async () => www48.text };
+        return { status: 200, text: async () => leagueText(lid, 2026) }; };
+      const R = LY.mflSeasonReaders({ leagueId: lid, fetchImpl });
+      const r = await R.readLeague(2026);
+      t.deepEqual(seen, [`https://api.myfantasyleague.com/2026/export?TYPE=league&L=${lid}&JSON=1`], lid);
+      t.equal(LY.classifyLeagueExport(r, lid).state, "exists", lid);
+    }
+  }
   t.equal(LY.recordedSeasonComplete({ stored: STORED_2025, year: 2025, leagueId: "25625", endWeek: 17, nowMs: NOW }).state, "unknown");
 });
 

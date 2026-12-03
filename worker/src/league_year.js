@@ -143,6 +143,7 @@ export function seasonGameFinal(m, nowMs, scored) {
   return { final: true, why: clock === "0" ? "clock_0+both_scored" : "no_clock+5h+both_scored" };
 }
 
+const UPS_HOME_SHARD_LEAGUE = "74598";   // the league www48.myfantasyleague.com hosts
 // Readers over MFL's exports. fetchImpl(url, ttlSeconds) → a fetch Response. Same URLs as the Pts Agst engine.
 export function mflSeasonReaders({ leagueId, fetchImpl, store }) {
   const lid = digits(leagueId) || "74598";
@@ -161,8 +162,11 @@ export function mflSeasonReaders({ leagueId, fetchImpl, store }) {
     // 404, checked 12-03). Anything "unknown" — an error status, a redirect, HTML or malformed JSON on a 200, another
     // MFL error, another league's export, a timeout — falls through to api.*, whose answer the resolver classifies as
     // before. The resolver's own contradiction checks (history vs. absence) are unchanged.
+    // www48 is UPS 74598's home shard only. Any other league (the 25625 test league included) reads api.* alone, exactly
+    // as before: on a shard that does not host it, a 404 would be misread as "this league year does not exist".
     readLeague: async (y) => {
       const p = `/${encodeURIComponent(y)}/export?TYPE=league&L=${lid}&JSON=1`;
+      if (lid !== UPS_HOME_SHARD_LEAGUE) return body(`https://api.myfantasyleague.com${p}`, 300);
       let r = null;
       try { r = await body(`https://www48.myfantasyleague.com${p}`, 300); } catch (_) { r = null; }
       if (r && classifyLeagueExport(r, lid).state !== "unknown") return r;
