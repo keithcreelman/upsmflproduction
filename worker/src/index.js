@@ -2635,10 +2635,17 @@ const _NFL_KICKOFF_TTL_MS = 3600 * 1000;
 // body — under one deadline: a server that sends headers and then stalls the body is cut off too (fetchBounded clears
 // its timer once the headers arrive). On the deadline it throws, which each caller already treats as its failure
 // (kickoff 0 = unresolved; trade lock calendar_fetch_failed). Nothing about a failure is remembered here.
+// The bound applies ONLY when a caller passes timeoutMs: today just /api/league-events (MFL_SHARED_HOST_READ_MS). Every
+// other caller (the MYM guard's Week 1 kickoff, the injury poll, cron reminders) passes none and reads exactly as before
+// — a slow but successful answer must not turn into "unresolved" for a write path or a non-backfillable snapshot.
 // Returns { ok, status, text(), json() } — json() rejects on a body that is not JSON, like Response.json().
 const MFL_SHARED_HOST_READ_MS = 5000;
 async function mflSharedHostRead(url, init, timeoutMs) {
-  const ms = Number(timeoutMs) > 0 ? Number(timeoutMs) : MFL_SHARED_HOST_READ_MS;
+  const ms = Number(timeoutMs) > 0 ? Number(timeoutMs) : 0;
+  if (!ms) {
+    const res = await fetch(url, init);
+    return { ok: res.ok, status: res.status, text: () => res.text(), json: () => res.json() };
+  }
   const ctrl = new AbortController();
   let timer = null;
   const deadline = new Promise((_, reject) => {
@@ -2652,7 +2659,7 @@ async function mflSharedHostRead(url, init, timeoutMs) {
   work.catch(() => {});   // the loser of the race must not surface as an unhandled rejection
   try { return await Promise.race([work, deadline]); } finally { clearTimeout(timer); }
 }
-async function nflWeekFirstKickoffUnix(season, week) {
+async function nflWeekFirstKickoffUnix(season, week, timeoutMs) {
   const yr = String(season || "").replace(/\D/g, "");
   const w = parseInt(week, 10);
   if (!yr || !(w >= 1)) return 0;
@@ -2663,7 +2670,8 @@ async function nflWeekFirstKickoffUnix(season, week) {
   try {
     const res = await mflSharedHostRead(
       `https://api.myfantasyleague.com/${encodeURIComponent(yr)}/export?TYPE=nflSchedule&W=${encodeURIComponent(String(w))}&JSON=1`,
-      { headers: { "User-Agent": "upsmflproduction-worker" }, cf: { cacheTtl: 3600 } }
+      { headers: { "User-Agent": "upsmflproduction-worker" }, cf: { cacheTtl: 3600 } },
+      timeoutMs
     );
     const data = res.ok ? await res.json().catch(() => null) : null;
     const matchups = data && data.nflSchedule && data.nflSchedule.matchup;
@@ -2700,7 +2708,7 @@ async function readMflTradeLock(env, season, leagueId, opts = {}) {
       const ck = String(env && env.MFL_COOKIE || "").trim();
       if (ck) headers.Cookie = mflCookieHeader(ck);
       const res = await mflSharedHostRead(`https://api.myfantasyleague.com/${yr}/export?TYPE=calendar&L=${lid}&JSON=1&_=${Date.now()}`,
-        { headers, cf: { cacheTtl: 0, cacheEverything: false } });
+        { headers, cf: { cacheTtl: 0, cacheEverything: false } }, opts.timeoutMs);
       if (!res.ok) return fail(`calendar_unreadable_http_${res.status}`, res.status);
       const data = await res.json().catch(() => null);
       if (!data || data.error) return fail("calendar_unreadable_" + (data && data.error ? "mfl_error" : "not_json"), res.status);
@@ -2709,7 +2717,7 @@ async function readMflTradeLock(env, season, leagueId, opts = {}) {
       if (tradeEventWeeks(events).length) {
         // MFL's own instant for each week-numbered event (it follows MFL if the NFL moves the week's first game).
         const ir = await mflSharedHostRead(`https://api.myfantasyleague.com/${yr}/export?TYPE=ics&L=${lid}&_=${Date.now()}`,
-          { headers, cf: { cacheTtl: 0, cacheEverything: false } });
+          { headers, cf: { cacheTtl: 0, cacheEverything: false } }, opts.timeoutMs);
         ics = ir.ok ? parseMflIcsStarts(await ir.text()) : {};
       }
       read = { at: Date.now(), events, ics, status: res.status };
@@ -2738,7 +2746,7 @@ async function nflWeekLastKickoffUnix(season, week) {
   if (memo && Date.now() - memo.at < _NFL_KICKOFF_TTL_MS) return memo.unix;
   let latest = 0;
   try {
-    const res = await mflSharedHostRead(
+    const res = await fetch(
       `https://api.myfantasyleague.com/${encodeURIComponent(yr)}/export?TYPE=nflSchedule&W=${encodeURIComponent(String(w))}&JSON=1`,
       { headers: { "User-Agent": "upsmflproduction-worker" }, cf: { cacheTtl: 3600 } }
     );
@@ -2769,7 +2777,7 @@ async function nflWeekKickoffsByTeam(season, week) {
   if (memo && Date.now() - memo.at < _NFL_KICKOFF_TTL_MS) return memo.map;
   const map = {};
   try {
-    const res = await mflSharedHostRead(
+    const res = await fetch(
       `https://api.myfantasyleague.com/${encodeURIComponent(yr)}/export?TYPE=nflSchedule&W=${encodeURIComponent(String(w))}&JSON=1`,
       { headers: { "User-Agent": "upsmflproduction-worker" }, cf: { cacheTtl: 3600 } }
     );
@@ -20730,8 +20738,8 @@ export default {
           const reqKickoffs = new Map();
           const kickoffOf = (yr, w) => {
             const wk = parseInt(w, 10);
-            if (String(yr).replace(/\D/g, "") !== season || !(wk >= 1)) return nflWeekFirstKickoffUnix(yr, w);
-            if (!reqKickoffs.has(wk)) reqKickoffs.set(wk, nflWeekFirstKickoffUnix(season, wk).catch(() => 0));
+            if (String(yr).replace(/\D/g, "") !== season || !(wk >= 1)) return nflWeekFirstKickoffUnix(yr, w, MFL_SHARED_HOST_READ_MS);
+            if (!reqKickoffs.has(wk)) reqKickoffs.set(wk, nflWeekFirstKickoffUnix(season, wk, MFL_SHARED_HOST_READ_MS).catch(() => 0));
             return reqKickoffs.get(wk);
           };
           const warmWeeks = [3, 5];
@@ -20741,7 +20749,7 @@ export default {
           }
           for (const w of warmWeeks) kickoffOf(season, w);
           // The trade deadline row is MFL's own trade lock, read with the worker's session (5-minute isolate memo).
-          const tradeLock = await readMflTradeLock(env, season, L || "74598", { cacheMs: 5 * 60 * 1000 });
+          const tradeLock = await readMflTradeLock(env, season, L || "74598", { cacheMs: 5 * 60 * 1000, timeoutMs: MFL_SHARED_HOST_READ_MS });
           const built = await buildLeagueEvents({
             rows: res.results || [],
             season,

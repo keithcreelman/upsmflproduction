@@ -24,7 +24,7 @@ function loadRead(fakeFetch) {
   const make = new Function("fetch", "MFL_SHARED_HOST_READ_MS", fnBody("mflSharedHostRead") + "\nreturn mflSharedHostRead;");
   return make(fakeFetch, 5000);
 }
-const response = (status, bodyPromiseFn) => ({ ok: status >= 200 && status < 300, status, text: bodyPromiseFn });
+const response = (status, bodyPromiseFn) => ({ ok: status >= 200 && status < 300, status, text: bodyPromiseFn, json: async () => JSON.parse(await bodyPromiseFn()) });
 const timed = async (p) => { const t0 = Date.now(); try { return { v: await p, ms: Date.now() - t0 }; } catch (e) { return { e, ms: Date.now() - t0 }; } };
 
 test("a server that sends headers and then stalls the body is cut off at the deadline", async () => {
@@ -63,14 +63,46 @@ test("a network error surfaces as a rejection (each caller's existing failure pa
   t.equal(unhandled.length, 0);
 });
 
-test("every api.myfantasyleague.com read behind /api/league-events and the kickoff helpers uses the bounded read", () => {
-  for (const name of ["nflWeekFirstKickoffUnix", "readMflTradeLock", "nflWeekLastKickoffUnix", "nflWeekKickoffsByTeam"]) {
-    const body = fnBody(name);
-    t.doesNotMatch(body, /await fetch\(/, name + " has an unbounded fetch");
-    t.match(body, /await mflSharedHostRead\(/, name);
-  }
-  t.equal((fnBody("readMflTradeLock").match(/mflSharedHostRead\(/g) || []).length, 2, "calendar + ics");
+test("the reads behind /api/league-events go through mflSharedHostRead with a caller-supplied bound", () => {
+  const k = fnBody("nflWeekFirstKickoffUnix");
+  t.match(k, /^async function nflWeekFirstKickoffUnix\(season, week, timeoutMs\)/);
+  t.match(k, /await mflSharedHostRead\([\s\S]*?cacheTtl: 3600 \} \},\s*timeoutMs\s*\)/);
+  t.doesNotMatch(k, /await fetch\(/);
+  const lock = fnBody("readMflTradeLock");
+  t.equal((lock.match(/await mflSharedHostRead\([\s\S]*?, opts\.timeoutMs\)/g) || []).length, 2, "calendar + ics");
+  t.doesNotMatch(lock, /await fetch\(/);
   t.match(SRC, /const MFL_SHARED_HOST_READ_MS = 5000;/);
+});
+
+test("ONLY /api/league-events passes the bound; every other caller reads exactly as on main (Codex: MYM guard, injury poll)", () => {
+  const route = SRC.slice(SRC.indexOf('if (path === "/api/league-events" && request.method === "GET")'));
+  const routeEnd = route.indexOf("const out = {");
+  const bounded = [...SRC.matchAll(/nflWeekFirstKickoffUnix\([^()]*,[^()]*,\s*MFL_SHARED_HOST_READ_MS\)/g)].map((m) => m.index);
+  t.equal(bounded.length, 2);
+  const routeStart = SRC.indexOf('if (path === "/api/league-events" && request.method === "GET")');
+  for (const at of bounded) t.ok(at > routeStart && at < routeStart + routeEnd, "bounded kickoff read outside league-events");
+  t.equal([...SRC.matchAll(/readMflTradeLock\(env[^;]*timeoutMs: MFL_SHARED_HOST_READ_MS/g)].length, 1);
+  // no other call passes a third argument (or a function reference that could receive one)
+  const others = [...SRC.matchAll(/nflWeekFirstKickoffUnix\(([^()]*)\)/g)].filter((m) => !/MFL_SHARED_HOST_READ_MS|timeoutMs\)$/.test(m[0]) && !/^season, week, timeoutMs$/.test(m[1]));
+  for (const m of others) t.ok(m[1].split(",").length <= 2, "extra argument: " + m[0]);
+  t.doesNotMatch(SRC, /kickoffFor: nflWeekFirstKickoffUnix|\.map\(nflWeekFirstKickoffUnix\)/);
+});
+
+test("the last-kickoff and per-team kickoff helpers are unchanged from main", async () => {
+  const { execFileSync } = await import("node:child_process");
+  let MAIN = "";
+  try { MAIN = execFileSync("git", ["show", "origin/main:worker/src/index.js"], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 << 20 }); } catch (_) { MAIN = ""; }
+  if (!MAIN) { t.ok(true, "origin/main not available here"); return; }
+  const body = (src, name) => { const i = src.indexOf(`async function ${name}(`); return src.slice(i, src.indexOf("\n}\n", i)); };
+  for (const name of ["nflWeekLastKickoffUnix", "nflWeekKickoffsByTeam"]) t.equal(body(SRC, name), body(MAIN, name), name);
+});
+
+test("without a bound, mflSharedHostRead is a plain fetch (no abort signal, no deadline)", async () => {
+  let initSeen = null;
+  const read = loadRead(async (_u, init) => { initSeen = init; return response(200, async () => '{"a":1}'); });
+  const r = await read("u", { headers: { x: "1" } });
+  t.equal(initSeen.signal, undefined); t.deepEqual(initSeen.headers, { x: "1" });
+  t.deepEqual(await r.json(), { a: 1 });
 });
 
 test("nothing about a failure is remembered: the kickoff cache still keeps real answers only", () => {
@@ -96,14 +128,14 @@ test("kickoffOf: one read per week per request; another season goes to the share
   const i = SRC.indexOf("const reqKickoffs = new Map();");
   const block = SRC.slice(i, SRC.indexOf("const warmWeeks", i));
   const calls = [];
-  const make = new Function("nflWeekFirstKickoffUnix", "season", block + "\nreturn kickoffOf;");
-  const kickoffOf = make(async (yr, w) => { calls.push(`${yr}|${w}`); if (w === 5) throw new Error("boom"); return w === 3 ? 1789000000 : 0; }, "2026");
+  const make = new Function("nflWeekFirstKickoffUnix", "season", "MFL_SHARED_HOST_READ_MS", block + "\nreturn kickoffOf;");
+  const kickoffOf = make(async (yr, w, ms) => { calls.push(`${yr}|${w}|${ms}`); if (w === 5) throw new Error("boom"); return w === 3 ? 1789000000 : 0; }, "2026", 5000);
   t.equal(await kickoffOf("2026", 3), 1789000000);
   t.equal(await kickoffOf("2026", 3), 1789000000);
   t.equal(await kickoffOf("2026", 5), 0);
   t.equal(await kickoffOf("2026", 5), 0);
   await kickoffOf("2025", 3);
-  t.deepEqual(calls, ["2026|3", "2026|5", "2025|3"]);
+  t.deepEqual(calls, ["2026|3|5000", "2026|5|5000", "2025|3|5000"]);
 });
 
 await run("league_events_mfl_timeouts");
