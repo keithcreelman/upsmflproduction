@@ -10,14 +10,21 @@
   "use strict";
   var KEY = "ups_mfl_user_id", SESSION = "MFL_USER_ID";
   var captured = "";
+  // The sign-in arrives in the address: in the query from MFL's home-page link, or in the fragment (#MFL_USER_ID=…) from
+  // the 1.0 app's "Open UPS 2.0" (BL-M27). A fragment is never sent to any server, so it can't reach a log. Either way it
+  // is kept on the phone and removed from the address bar at once; the rest of the address is kept as it was.
   (function capture() {
     try {
-      var u = new URL(root.location.href), t = u.searchParams.get(SESSION);
+      var u = new URL(root.location.href);
+      var hp = /(^#|&)MFL_USER_ID=/.test(u.hash) ? new URLSearchParams(u.hash.replace(/^#/, "")) : null;
+      var t = u.searchParams.get(SESSION) || (hp && hp.get(SESSION)) || "";
       if (!t) return;
       captured = t;
       try { root.localStorage.setItem(KEY, t); } catch (e) { /* private window: this visit only */ }
       u.searchParams.delete(SESSION);
-      root.history.replaceState(null, "", u.pathname + u.search + u.hash);
+      var hash = u.hash;
+      if (hp) { hp.delete(SESSION); var rest = hp.toString(); hash = rest ? "#" + rest : ""; }
+      root.history.replaceState(null, "", u.pathname + u.search + hash);
     } catch (e) { /* the address is left alone */ }
   })();
   function token() { try { return root.localStorage.getItem(KEY) || captured; } catch (e) { return captured; } }
