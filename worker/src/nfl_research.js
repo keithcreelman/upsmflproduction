@@ -10,6 +10,13 @@ const arr = (x) => (Array.isArray(x) ? x : x == null ? [] : [x]);
 const TO_ESPN = { WAS: "WSH" }, FROM_ESPN = { WSH: "WAS" };   // the app's common codes (MFL's WAS) vs ESPN's
 const common = (c) => FROM_ESPN[s(c).toUpperCase()] || s(c).toUpperCase();
 
+// The news routes' edge cache, namespaced by this worker's host: workers.dev's caches.default is shared by every worker in the account and its
+// keys ignore the host, so the test worker (same modules, same keys) must never answer for production (Codex review 2026-12-03).
+export function newsCache(host, base = typeof caches !== "undefined" && caches ? caches.default : null) {
+  if (!base) return null;
+  const ns = (k) => String(k).replace(/^https:\/\/ups-cache\.internal\//, "https://ups-cache.internal/" + encodeURIComponent(String(host || "unknown").toLowerCase()) + "/");
+  return { match: (k) => base.match(ns(k)), put: (k, r) => base.put(ns(k), r) };
+}
 async function cached(cache, key, ttl, make) {
   if (cache) { const hit = await cache.match(key).catch(() => null); if (hit) return hit.json(); }
   const out = await make();

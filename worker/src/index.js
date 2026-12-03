@@ -1,5 +1,5 @@
 import { futureLineupWeek } from "./lineup_week.js";
-import { depthParams, readDepth, readDepthAll, newsParams, readNews } from "./nfl_research.js";
+import { depthParams, readDepth, readDepthAll, newsParams, readNews, newsCache } from "./nfl_research.js";
 import { reportedParams, readReported } from "./nfl_reported.js";
 import { handleHallRequest } from "./hall.js";
 import { taxiEligibility, taxiPermanent, taxiCutVerdict, TAXI_LEGACY_SEASON, TAXI_TRACKED_FROM_SEASON } from "./taxi_rule.js";
@@ -9496,6 +9496,10 @@ export default {
         // The pre-send compliance preview (2026-09-29) reads league_id from its own body first,
         // exactly like the routes just above -- same exemption, same reason.
         path !== "/api/trades/compliance-preview" &&
+        // Player news and depth charts (Keith 2026-12-03 "News"): NFL-wide public data, no league in them (Codex review: without this they 400'd)
+        path !== "/api/nfl-news" &&
+        path !== "/api/nfl-depth" &&
+        path !== "/api/nfl-reported" &&
         !path.startsWith("/api/trades/outbox") &&
         !path.startsWith("/api/trades/reconcile") &&
         !path.startsWith("/api/trades/refresh-after-trade")
@@ -17298,15 +17302,14 @@ export default {
       if (path === "/api/nfl-reported" && request.method === "GET") {
         const p = reportedParams(url.searchParams);
         if (!p.ok) return jsonOut(400, { ok: false, error: p.error });
-        const cache = typeof caches !== "undefined" && caches && caches.default ? caches.default : null;
-        const out = await readReported(p, { cache, fetchImpl: fetch });
+        const out = await readReported(p, { cache: newsCache(url.host), fetchImpl: fetch });
         return jsonOut(out.ok ? 200 : 502, out);
       }
       // GET /api/nfl-depth?team=DEN|ALL&season= and /api/nfl-news?season=[&team=]: ESPN depth charts and ESPN's own news
       if ((path === "/api/nfl-depth" || path === "/api/nfl-news") && request.method === "GET") {
         const depth = path === "/api/nfl-depth", p = depth ? depthParams(url.searchParams) : newsParams(url.searchParams);
         if (!p.ok) return jsonOut(400, { ok: false, error: p.error });
-        const cache = typeof caches !== "undefined" && caches && caches.default ? caches.default : null;
+        const cache = newsCache(url.host);
         const out = depth ? await (p.team === "ALL" ? readDepthAll(p, { cache, fetchImpl: fetch }) : readDepth(p, { cache, fetchImpl: fetch })) : await readNews(p, { cache, fetchImpl: fetch });
         return jsonOut(out.ok ? 200 : 502, out);
       }
