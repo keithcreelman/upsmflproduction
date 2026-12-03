@@ -28,7 +28,7 @@
 // resolveLiveLeagueYear is kept (exported, unchanged) but the drop pipeline now runs on resolveActiveSeason (below,
 // #1237): it also waits for the old season's last week to be PROVABLY final before moving to the new league.
 
-import { fpaScoredTeams, fpaUrls } from "./fpa_engine.js";
+import { fpaScoredTeams, fpaUrls, fpaStoreOpen, fpaStorePath } from "./fpa_engine.js";
 
 function digits(v) { return String(v == null ? "" : v).replace(/\D/g, ""); }
 
@@ -143,8 +143,9 @@ export function seasonGameFinal(m, nowMs, scored) {
   return { final: true, why: clock === "0" ? "clock_0+both_scored" : "no_clock+5h+both_scored" };
 }
 
+const UPS_HOME_SHARD_LEAGUE = "74598";   // the league www48.myfantasyleague.com hosts
 // Readers over MFL's exports. fetchImpl(url, ttlSeconds) → a fetch Response. Same URLs as the Pts Agst engine.
-export function mflSeasonReaders({ leagueId, fetchImpl }) {
+export function mflSeasonReaders({ leagueId, fetchImpl, store }) {
   const lid = digits(leagueId) || "74598";
   const body = async (url, ttl) => { const res = await fetchImpl(url, ttl); return { status: res.status, text: await res.text() }; };
   const json = async (url, ttl) => {
@@ -153,12 +154,61 @@ export function mflSeasonReaders({ leagueId, fetchImpl }) {
     return JSON.parse(r.text);
   };
   return {
-    readLeague: (y) => body(`https://api.myfantasyleague.com/${encodeURIComponent(y)}/export?TYPE=league&L=${lid}&JSON=1`, 300),
+    // The league's own server first (www48: the host every other league read uses), then api.myfantasyleague.com.
+    // 2026-12-03 ~10:50 UTC api.* timed out for 25 s+ while www48 answered the same league exports in under a second,
+    // and every phone showed "Couldn't tell which season is active". www48's answer is used only when
+    // classifyLeagueExport reads it as DEFINITIVE: this league's own export ("exists") or one of MFL's two shapes for a
+    // league year that does not exist ("absent": HTTP 404, or 200 "Invalid league ID"; both hosts answer 2027/2028 with
+    // 404, checked 12-03). Anything "unknown" — an error status, a redirect, HTML or malformed JSON on a 200, another
+    // MFL error, another league's export, a timeout — falls through to api.*, whose answer the resolver classifies as
+    // before. The resolver's own contradiction checks (history vs. absence) are unchanged.
+    // www48 is UPS 74598's home shard only. Any other league (the 25625 test league included) reads api.* alone, exactly
+    // as before: on a shard that does not host it, a 404 would be misread as "this league year does not exist".
+    readLeague: async (y) => {
+      const p = `/${encodeURIComponent(y)}/export?TYPE=league&L=${lid}&JSON=1`;
+      if (lid !== UPS_HOME_SHARD_LEAGUE) return body(`https://api.myfantasyleague.com${p}`, 300);
+      let r = null;
+      try { r = await body(`https://www48.myfantasyleague.com${p}`, 300); } catch (_) { r = null; }
+      if (r && classifyLeagueExport(r, lid).state !== "unknown") return r;
+      return body(`https://api.myfantasyleague.com${p}`, 300);
+    },
     readSchedule: (y, w) => json(fpaUrls(y, lid).sched(w), 120),
     readScores: (y, w) => json(fpaUrls(y, lid).scores(w), 120),
     readPlayers: (y) => json(fpaUrls(y, lid).players, 21600),
     readLive: (y, w) => json(`https://www48.myfantasyleague.com/${encodeURIComponent(y)}/export?TYPE=liveScoring&L=${lid}&W=${encodeURIComponent(w)}&JSON=1`, 60),
+    // The recorded copy of a finished season that ships with the worker (env.FPA_STORE; fpa_engine.js "Finished-season
+    // store"), or null. Read only; no network.
+    readRecordedSeason: store && typeof store.fetch === "function"
+      ? async (y) => { const r = await store.fetch(new Request("https://fpa-store.local" + fpaStorePath(y))); return r && r.ok ? r.json() : null; }
+      : undefined,
   };
+}
+
+// Is season `year` complete by the recorded copy of MFL's own exports that ships with the worker? → { state:
+// "complete" | "unknown", detail }. The live proof needs MFL's nflSchedule, which only api.myfantasyleague.com serves
+// (www48 answers "This API request must go to api.myfantasyleague.com"), so when api.* is down a new isolate could not
+// prove a season that ended a year ago and every phone stopped. A season never un-completes (see completeMemo), and
+// build_fpa_season_store.mjs recorded that season's league, schedule and scores from MFL after it ended. The copy
+// counts only when the store's own checks pass (format, engine version, this season and league, every week 1..endWeek
+// final with posted points: fpaStoreOpen), its endWeek is the league export's endWeek, and the SAME settled rule as
+// the live path holds at the moment MFL served it: every last-week clock reads 0 and the last kickoff was 4+ days
+// before. Anything else → "unknown" and the live path decides, exactly as before. It never says "incomplete".
+export function recordedSeasonComplete({ stored, year, leagueId, endWeek, nowMs }) {
+  const no = (detail) => ({ state: "unknown", detail });
+  if (!stored || typeof stored !== "object") return no("no_recorded_copy");
+  let open = null;
+  try { open = fpaStoreOpen(stored, year, digits(leagueId), nowMs); } catch (_) { open = null; }
+  if (!open) return no("recorded_copy_unusable");
+  if (stored.endWeek !== Number(endWeek)) return no(`recorded_copy_endWeek_${stored.endWeek}_not_${endWeek}`);
+  const readAt = Number(stored.readAtMs);
+  if (!(readAt > 0 && readAt <= nowMs)) return no("recorded_copy_read_time_unreadable");
+  const games = Array.isArray(stored.sched && stored.sched[endWeek]) ? stored.sched[endWeek] : [];
+  if (!games.length) return no("recorded_copy_no_games");
+  const lastKo = Math.max(...games.map((m) => (Number(m && m[0]) || 0) * 1000));
+  if (!games.every((m) => String(m && m[1]).trim() === "0") || !(lastKo > 0 && lastKo <= readAt - SETTLED_MS)) {
+    return no(`recorded_copy_w${endWeek}_not_settled`);
+  }
+  return { state: "complete", detail: `recorded_mfl_copy_${new Date(readAt).toISOString().slice(0, 10)}:w${endWeek}:all_${games.length}_games_final_settled` };
 }
 
 // Is season `year` complete? → { state: "complete" | "incomplete" | "unknown", detail }.
@@ -200,7 +250,7 @@ export async function seasonComplete({ year, endWeek, nowMs, readSchedule, readS
 // → parsed JSON (they may throw). completeMemo: an optional Map remembering when each season was proven complete (a
 // season never un-completes). Returns { ok: true, season, source } or { ok: false, season: null, reason } (reasons in
 // resolveLiveLeagueYear's format).
-export async function resolveActiveSeason({ leagueId, nowMs, pinnedYear, readLeague, readSchedule, readScores, readPlayers, readLive, completeMemo }) {
+export async function resolveActiveSeason({ leagueId, nowMs, pinnedYear, readLeague, readSchedule, readScores, readPlayers, readLive, readRecordedSeason, completeMemo }) {
   const pin = digits(pinnedYear);
   if (pin) return { ok: true, season: pin, source: "env.YEAR" };
   const now = Number(nowMs), cal = new Date(now).getUTCFullYear();
@@ -241,6 +291,14 @@ export async function resolveActiveSeason({ leagueId, nowMs, pinnedYear, readLea
   const key = `${lid}:${P}`;
   const provenAt = completeMemo && completeMemo.get(key);
   let fin = provenAt && provenAt <= now ? { state: "complete", detail: "remembered" } : null;
+  // The recorded copy of P that ships with the worker, when it proves P complete (recordedSeasonComplete above), stands
+  // in for the live reads, like completeMemo does: no network, so an api.myfantasyleague.com outage can't stop the app.
+  if (!fin && typeof readRecordedSeason === "function") {
+    let stored = null;
+    try { stored = await readRecordedSeason(P); } catch (_) { stored = null; }
+    const rec = recordedSeasonComplete({ stored, year: P, leagueId: lid, endWeek: p.end_week, nowMs: now });
+    if (rec.state === "complete") fin = rec;
+  }
   if (!fin) fin = await seasonComplete({ year: P, endWeek: p.end_week, nowMs: now, readSchedule, readScores, readPlayers, readLive });
   if (fin.state === "unknown") return fail(`season_${P}_completion_unreadable:${fin.detail}`);
   if (fin.state === "incomplete") return done(P, `season_${P}_not_complete:${fin.detail}`);
