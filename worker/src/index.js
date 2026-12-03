@@ -61463,7 +61463,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         const oxFault = String(env.UPS_ENV || "") === "test" && String(env.OWNER_EXT_TEST_FAULTS || "") === "1" ? String(oxBody.test_fault || "") : "";
         const out = await submitOwnerExtension({ ...oxDeps, review: oxReview, loaded: oxLoaded, postImport: oxPostImport, fault: oxFault === "lose_mfl_answer" ? oxFault : "" },
           { leagueId: oxLeague, season: oxSeason, franchiseId: oxFid, playerId: oxPid, option: oxBody.option, y2: oxBody.y2, expected: oxBody.expected_contract_info });
-        if (oxFault === "lose_reply") return oxOut(504, { ok: false, status: "test_reply_lost" });   // test deployments only: the work above is done; the answer is dropped
+        if (oxFault === "lose_reply") return new Response("", { status: 504, headers: { "Cache-Control": "no-store", ...corsHeaders } });   // test deployments only: the work above is done; the answer is dropped
         return oxOut(out.http, { ...out.body, enabled: true });
       }
 
