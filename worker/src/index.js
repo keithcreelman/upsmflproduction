@@ -4140,7 +4140,7 @@ async function activeSeason(leagueId, env) {
   if (memo && now >= memo.at && now < memo.until) return memo.r;
   const fetchImpl = (u, ttl) => fetchBounded(u, { headers: { "User-Agent": "upsmflproduction-worker" }, cf: { cacheTtl: ttl } }, 8000);
   const r = await resolveActiveSeason({ leagueId: lid, nowMs: now, completeMemo: _seasonCompleteMemo,
-    ...mflSeasonReaders({ leagueId: lid, fetchImpl }) });
+    ...mflSeasonReaders({ leagueId: lid, fetchImpl, store: env && env.FPA_STORE }) });
   _activeSeasonMemo.set(lid, { r, at: now, until: now + (r.ok ? 600e3 : 60e3) });
   return r;
 }
