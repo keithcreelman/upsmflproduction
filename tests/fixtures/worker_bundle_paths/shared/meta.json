@@ -1,0 +1,80 @@
+{
+ "inputs": {
+  "../site/shared/helper.js": {
+   "bytes": 20,
+   "format": "esm",
+   "imports": []
+  },
+  "../site/shared/rules.js": {
+   "bytes": 42,
+   "format": "esm",
+   "imports": [
+    {
+     "kind": "import-statement",
+     "original": "./helper.js",
+     "path": "../site/shared/helper.js"
+    }
+   ]
+  },
+  "src/index.js": {
+   "bytes": 139,
+   "format": "esm",
+   "imports": [
+    {
+     "kind": "import-statement",
+     "original": "./lib.js",
+     "path": "src/lib.js"
+    },
+    {
+     "external": true,
+     "kind": "import-statement",
+     "path": "./ceb81691491fb7c4d86c02ae727f5af1250fdee3-ctx.md"
+    }
+   ]
+  },
+  "src/lib.js": {
+   "bytes": 44,
+   "format": "esm",
+   "imports": [
+    {
+     "kind": "import-statement",
+     "original": "../../site/shared/rules.js",
+     "path": "../site/shared/rules.js"
+    }
+   ]
+  }
+ },
+ "outputs": {
+  "out/index.js": {
+   "bytes": 276,
+   "entryPoint": "src/index.js",
+   "exports": [
+    "default"
+   ],
+   "imports": [
+    {
+     "external": true,
+     "kind": "import-statement",
+     "path": "./ceb81691491fb7c4d86c02ae727f5af1250fdee3-ctx.md"
+    }
+   ],
+   "inputs": {
+    "../site/shared/rules.js": {
+     "bytesInOutput": 11
+    },
+    "src/index.js": {
+     "bytesInOutput": 148
+    },
+    "src/lib.js": {
+     "bytesInOutput": 0
+    }
+   }
+  },
+  "out/index.js.map": {
+   "bytes": 647,
+   "exports": [],
+   "imports": [],
+   "inputs": {}
+  }
+ }
+}
