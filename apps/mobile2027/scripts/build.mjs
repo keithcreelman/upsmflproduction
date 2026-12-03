@@ -52,7 +52,7 @@ export const BETA_MODE = "beta";
 export const BETA_EDITS = {
   "config.js": [
     // R33 (Keith 2026-12-02): contractWrites false: Extend and MYM stay view only on the Beta (they are group 2: later, after the security release)
-    ['\n  data: "recorded",', '\n  data: "live",\n  projections: "mfl",\n  nflRoutes: false,\n  idempotencyHeader: false,\n  threeRespond: false,\n  contractWrites: false,'],
+    ['\n  data: "recorded",', '\n  data: "live",\n  projections: "mfl",\n  nflRoutes: false,\n  idempotencyHeader: false,\n  threeRespond: false,\n  contractWrites: false,\n  ownerExtension: true,'],   // Stage D (Keith's go pending): the server-applied owner extension (#1577); contractWrites stays false (the page's own sends stay off)
     ['mode: "preview"', 'mode: "' + BETA_MODE + '"'],
   ],
   "index.html": [
