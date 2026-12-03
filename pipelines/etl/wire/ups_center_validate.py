@@ -727,6 +727,10 @@ def validate(res, ctx, pack):
             elif what == "runs":
                 if v != sim.get("runs"):
                     bad(key, "forecast runs %s, page %s" % (sim.get("runs"), v))
+            elif what == "pendingTieSeasons":
+                # Seasons with a tie no league rule settles (equal-chances forecast assumption): a count, not a team row.
+                if v != int(sim.get("pendingTieSeasons") or 0):
+                    bad(key, "forecast open-tie seasons %s, page %s" % (sim.get("pendingTieSeasons"), v))
             elif what not in ("pre", "prevpo", "prepo") and fid not in teams:
                 bad(key, "no forecast row for %s" % fid)
             elif what == "pre":
