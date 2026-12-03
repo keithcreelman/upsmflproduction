@@ -228,7 +228,7 @@ def run_week(season, week, workdir, now, pr_mode="live", ingest=True, chat_since
     sys.path.insert(0, os.path.join(DUE.REPO, "pipelines", "etl", "scripts"))
     import ingest_discord_chat as ING          # noqa: E402  (Keychain token, 429-aware GET; reads only)
     ING.TOKEN = ING.keychain_token()
-    msgs = ING.api("/channels/%s/messages?limit=100" % DUE.ANNOUNCE_CHANNEL)
+    msgs = DUE.recent_announcements(ING.api)
     dup = DUE.preflight_findings(season, week, json.loads(idx), live_index, page, threads, msgs, stage="publish",
                                  aid=aid if sandbox else None, path=article_rel if sandbox else None,
                                  title=("UPS Center sandbox %s" % aid) if sandbox else None)
@@ -427,6 +427,11 @@ def replay_week(season, week, workdir, out_dir, inputs=None, now=None, log=print
         res_out["reasons"].append("pack build failed: " + out.strip()[-400:])
         return done("blocked")
     pack = json.load(open(os.path.join(workdir, "site/wire/packs/%d/%d-wk%02d-recap.pack.json" % (season, season, week))))
+    # The hand-sourced tracker notes (the QB bet's sides, injury captions) live with the site data, not in the replay's forecast
+    # folder; without them the tracker sees no bet and the QB bet drops to an EDITOR REVIEW box (Week 12 replay, 2026-12-03).
+    notes = os.path.join(workdir, "site/wire/data/tracker_notes_%d.json" % season)
+    if os.path.exists(notes):
+        shutil.copy(notes, data_out)
     ctx = SRC.gather(season, week, now=now, pack=pack, data_dir=data_out, history=True)
     rep_path = os.path.join(workdir, "site/wire/data/elias_%d_wk%02d.json" % (season, week))
     ctx["eliasReport"] = json.load(open(rep_path)) if os.path.exists(rep_path) else None

@@ -10,14 +10,29 @@
   "use strict";
   var KEY = "ups_mfl_user_id", SESSION = "MFL_USER_ID";
   var captured = "";
+  // The sign-in arrives in the address: in the query from MFL's home-page link, or as a pair in the fragment from
+  // the 1.0 app's "Open UPS 2.0" (BL-M27). A fragment is never sent to any server, so it can't reach a log. Either way it
+  // is kept on the phone and removed from the address bar at once; the rest of the address is kept as it was.
   (function capture() {
     try {
-      var u = new URL(root.location.href), t = u.searchParams.get(SESSION);
+      var u = new URL(root.location.href);
+      // the fragment's parts are left exactly as written (a bare route like "home" stays "home"); only the sign-in pair goes
+      // the FIRST sign-in pair decides: an empty or malformed first value is no sign-in, never a fall-through to a later one
+      var parts = u.hash.replace(/^#/, "").split("&"), fromHash = "", seen = false, kept = [];
+      for (var i = 0; i < parts.length; i++) {
+        if (parts[i].indexOf(SESSION + "=") === 0) {
+          if (!seen) { seen = true; try { fromHash = decodeURIComponent(parts[i].slice(SESSION.length + 1).replace(/\+/g, " ")).trim(); } catch (e) { fromHash = ""; } }
+        } else if (parts[i]) kept.push(parts[i]);
+      }
+      var inHash = kept.length !== parts.filter(function (x) { return x; }).length;
+      // the address's first sign-in decides: a query pair (it comes first) decides even when empty; only without one does the fragment's
+      var t = u.searchParams.has(SESSION) ? String(u.searchParams.get(SESSION) || "").trim() : fromHash;
       if (!t) return;
       captured = t;
       try { root.localStorage.setItem(KEY, t); } catch (e) { /* private window: this visit only */ }
       u.searchParams.delete(SESSION);
-      root.history.replaceState(null, "", u.pathname + u.search + u.hash);
+      var hash = inHash ? (kept.length ? "#" + kept.join("&") : "") : u.hash;
+      root.history.replaceState(null, "", u.pathname + u.search + hash);
     } catch (e) { /* the address is left alone */ }
   })();
   function token() { try { return root.localStorage.getItem(KEY) || captured; } catch (e) { return captured; } }
