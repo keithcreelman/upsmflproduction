@@ -88,6 +88,12 @@
   // player's Contract tab, live targets only, view only. Needs MFL's transactions (acquisitions), so it rides on the Transactions read.
   S.cxUi = S.txUi && U.contractsHub && window.UPS_FRONT_OFFICE_ACTIONS ? U.contractsHub : null;
   S.cx = S.cxUi ? U.contractsHub.fresh() : null;
+  // #1577: the owner's own extension through the worker (lib/ownerext.js), only where config.ownerExtension is true (the Test target) and never on
+  // a view-only copy. Extend asks the worker first; only its explicit enabled: true switches to the server's flow, anything else keeps Extend as it was.
+  S.oxUi = S.cxUi && S.writes && cfg.ownerExtension === true && U.ownerExt && U.submit && U.submit.extensionOptions ? U.ownerExt : null;
+  S.oxOn = !!S.oxUi;
+  S.ox = S.oxUi ? U.ownerExt.fresh() : null;
+  var OXC = S.oxUi ? U.ownerExt.controller({ S: S, cfg: cfg, submit: U.submit, render: function (k) { render(k); }, reload: function () { S.profile = null; S.penalty = { state: "idle" }; loadCore(); } }) : null;
   // Players (R22, Keith 2026-11-30 "go"): search every player and the season's leaders, from the 🔍 in every heading; live targets only
   S.fdUi = S.submitMode && U.finder ? U.finder : null;
   S.fd = S.fdUi ? U.finder.fresh() : null;
@@ -157,6 +163,7 @@
     ensureBreakdowns();
     ensureProjections(false);
     ensureStatPools();
+    if (OXC && S.ox.want) { var oxw = S.ox.want; S.ox.want = null; OXC.probe(oxw); }   // #1577: the worker's answer for an Extend on screen (once per player)
   }
 
   // ---- R9: bring newly opened Breakdown content into view, keeping the player in view ----
@@ -1099,6 +1106,7 @@
     if (!S.cx.cal || force) intelRead(S.cx, "cal", function (f) { return loader.loadContractCalendar(f); }, !!force);
     if (!S.lgd.tx || force) intelRead(S.lgd, "tx", function (f) { return loader.loadTransactions(f); }, !!force);
   }
+  function cxExtOpen(pid) { S.cx.ext = { pid: pid, kind: "ext", opt: null, busy: false }; S.sheet = "cxext"; render(); }
   // Contracts R17b (Keith 2026-11-29 "Yes": Extend first): one extension, the payload from the Front Office mirror, confirmed only from MFL's read-back
   function cxExtend() {
     var X = S.cx && S.cx.ext, p = X && S.model && S.model.byId[X.pid];
@@ -1604,7 +1612,15 @@
     else if (act === "sub") { S.sub = v; render(); ensureIntel(); if (v === "trades" && S.tr) loadTrades(false); if (v === "contracts") { ensureCx(false); ensureFdp(false); } }
     else if (act === "cxretry" && S.cx) { render(); ensureCx(true); }
     else if (act === "cxf" && S.cx) { S.cx.f = v || ""; render(); }   // Contracts: the Contract actions filter (narrows the contracts list)
-    else if (act === "cxext" && S.cx && S.submitMode && S.contractWrites) { S.cx.ext = { pid: v, kind: "ext", opt: null, busy: false }; S.sheet = "cxext"; render(); }
+    else if (act === "cxext" && S.cx && S.submitMode && S.contractWrites) { if (OXC) OXC.open(v, function () { cxExtOpen(v); }); else cxExtOpen(v); }   // #1577: the worker first; its enabled: false keeps this sheet
+    else if (act === "oxext" && OXC) OXC.open(v, null);   // #1577: the worker's own Extend (shown only after it answered enabled: true)
+    else if (act === "oxopt" && OXC) OXC.choose(v);
+    else if (act === "oxnext" && OXC) OXC.review();
+    else if (act === "oxback" && OXC) OXC.back();
+    else if (act === "oxgo" && OXC) OXC.confirm();
+    else if (act === "oxchk" && OXC) OXC.check();
+    else if (act === "oxagain" && OXC) OXC.again();
+    else if (act === "oxno" && OXC) OXC.close();
     else if (act === "cxmym" && S.cx && S.submitMode && S.contractWrites) { S.cx.ext = { pid: v, kind: "mym", opt: null, busy: false }; S.sheet = "cxext"; render(); }
     else if (act === "cxopt" && S.cx && S.cx.ext && !S.cx.ext.busy) { S.cx.ext.opt = v === "L" && S.cx.ext.kind !== "mym" ? "L" : parseInt(v, 10); S.cx.ext.y2 = null; S.cx.ext.y2txt = null; render(true); }
     else if (act === "cxextno" && S.cx && S.cx.ext && !S.cx.ext.busy) { S.cx.ext = null; S.sheet = null; render(); }
@@ -1711,6 +1727,12 @@
       S.cx.ext.y2txt = String(el.value || "").slice(0, 7); S.cx.ext.y2 = S.cxUi.parseK(S.cx.ext.y2txt);
       var lp = S.model && S.model.byId[S.cx.ext.pid], ob = document.getElementById("cxldout");
       if (ob && lp) ob.innerHTML = S.cxUi.loadedOut(S, lp); else render(true);
+      return;
+    }
+    if (el && OXC && S.ox.sheet && el.id === "oxy2") {   // #1577: the loaded extension's typed next-season salary (only the part below the box redraws)
+      OXC.typed(el.value);
+      var oxo = document.getElementById("oxldout");
+      if (oxo) oxo.innerHTML = S.oxUi.loadedOut(S, S.ox.sheet); else render(true);
       return;
     }
     if (el && S.fd && el.id === "fdrq") { S.fd.rq = String(el.value || "").slice(0, 60); S.fd.topic = ""; fdTyped(); return; }   // Rules search

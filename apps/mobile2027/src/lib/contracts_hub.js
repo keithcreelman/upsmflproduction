@@ -233,7 +233,9 @@
       byId[p.id] = '<div class="cxacts">' + open.map(function (o) {
         var n = o.dl ? o.dl.daysUntil : null, cls = n == null ? "" : n <= 14 ? " now" : n <= 45 ? " soon" : "";
         var direct = S.submitMode && S.contractWrites !== false && mine(S, p) && !sentHold(S, p) && (o.key === "mym" || (o.key === "extend" && extOptions(p).length));   // R33: never where contract writes are off
-        var act = direct ? 'data-act="' + (o.key === "mym" ? "cxmym" : "cxext") + '" data-v="' + esc(p.id) + '"' : 'data-act="card" data-pid="' + esc(p.id) + '" data-tab="contract"';
+        // #1577: once the worker answered enabled: true for him, his Extend chip opens the worker's own flow; otherwise nothing here changes
+        var ox = o.key === "extend" && S.submitMode && S.oxUi && mine(S, p) && S.oxUi.serverOn(S, p);
+        var act = ox ? 'data-act="oxext" data-v="' + esc(p.id) + '"' : direct ? 'data-act="' + (o.key === "mym" ? "cxmym" : "cxext") + '" data-v="' + esc(p.id) + '"' : 'data-act="card" data-pid="' + esc(p.id) + '" data-tab="contract"';
         var when = o.dl && o.dl.date ? daysText(n) : "";
         return '<button class="cxa' + cls + '" ' + act + ' aria-label="' + esc(o.label + " " + p.name + (o.dl && o.dl.date ? ", open until " + fmtWhen(o.dl) : "")) + '">' + esc(o.label) + (when ? " · " + esc(when) : "") + "</button>";
       }).join("") + "</div>";
@@ -258,6 +260,13 @@
       // Keith 2026-11-29: "no reason ... to make the buttons that large and take up 2 rows": one compact button, the days left inline; the date is in its label
       var left = o.dl && o.dl.date && o.dl.daysUntil != null ? daysText(o.dl.daysUntil) : "";
       var note = S.cxRecheckNote && S.cxRecheckNote.pid === p.id ? "<small>" + esc(S.cxRecheckNote.text) + "</small>" : "";
+      // #1577: his owner's Extend asks the worker once (lib/ownerext.js); only its enabled: true replaces what follows with the worker's own flow
+      if (o.key === "extend" && own && S.oxUi) {
+        S.oxUi.want(S, p);
+        if (S.oxUi.serverOn(S, p)) return '<button class="btn pri cxpb" data-act="oxext" data-v="' + esc(p.id) + '" aria-label="' + esc(o.label + " " + p.name + (when ? ", " + when : "")) + '">' + esc(o.label) + (left ? " · " + esc(left) : "") + "</button>";
+        // while the answer is on its way, say so (never the "no price" line, which is about today's flow)
+        if (S.oxUi.checking && S.oxUi.checking(S, p)) return '<div class="cxpi"><span><b>' + esc(o.label) + "</b> open" + (when ? " " + esc(when) : "") + "</span><small>Getting his extension price…</small></div>";
+      }
       if (go) return '<button class="btn pri cxpb" data-act="' + (o.key === "mym" ? "cxmym" : "cxext") + '" data-v="' + esc(p.id) + '" aria-label="' + esc(o.label + " " + p.name + (when ? ", " + when : "")) + '">' + esc(o.label) + (left ? " · " + esc(left) : "") + "</button>" + note;
       // #1572 (Keith's phone review, Kirk Cousins): three separate facts, never folded into one: WHY the action is open (the window rule that
       // applies to him, from the shared window module), whether a price exists for him (the worker's extension options; none is ever made up),

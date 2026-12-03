@@ -1135,6 +1135,7 @@
     if (!on && S.sheet === "move" && S.model && S.move) layer = moveSheet(S);
     else if (!on && S.sheet === "result" && S.model && S.submit && S.submit.okTitle) layer = resultSheet(S);
     else if (!on && S.sheet === "cxext" && S.model && S.cxUi) layer = S.cxUi.extSheet(S);   // Contracts R17b: Extend
+    else if (!on && S.sheet === "oxext" && S.model && S.oxUi) layer = S.oxUi.sheet(S);   // #1577: Extend through the worker
     else if (!on && TRUI && /^tr/.test(S.sheet || "") && S.model) layer = TRUI.layer(S);
     else if (!on && MKUI && /^mk/.test(S.sheet || "")) layer = MKUI.layer(S);
     else if (!on && SCUI && /^sc/.test(S.sheet || "")) layer = SCUI.layer(S, hh);

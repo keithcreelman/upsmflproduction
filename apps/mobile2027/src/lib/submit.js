@@ -83,7 +83,8 @@
   var WRITES = ["/api/submit-lineup", "/roster-workbench/action", "/api/trades/proposals", "/api/trades/proposals/action", "/api/trades/compliance-preview",
     "/api/trades/3way", "/api/trades/3way/cancel", "/api/trades/3way/recheck", "/api/trades/3way/respond",
     "/api/waivers/bbid-plan", "/api/waivers/fcfs",
-    "/commish-contract-update", "/offer-mym"];   // Contracts R17b (Keith 2026-11-29): an extension, through the classic app's route with the owner's own sign-in   // Market R14 (Keith 2026-11-28): the classic app's blind-bid group and first-come add   // respond: a partner's answer (test worker only)   // Trades v2 (Keith 2026-11-26): the classic app's 3-team routes
+    "/commish-contract-update", "/offer-mym",
+    "/api/contracts/extension"];   // the owner's own extension where the worker applies it (#1577; config ownerExtension)   // Contracts R17b (Keith 2026-11-29): an extension, through the classic app's route with the owner's own sign-in   // Market R14 (Keith 2026-11-28): the classic app's blind-bid group and first-come add   // respond: a partner's answer (test worker only)   // Trades v2 (Keith 2026-11-26): the classic app's 3-team routes
   function post(cfg, route, bodyObj, key, params) {
     if (viewOnly(cfg)) return Promise.reject(new Error("View-only copy: nothing was sent"));
     var t = token();
@@ -303,7 +304,39 @@
   function extend(cfg, fid, payload) { return contractWrite(cfg, fid, "/commish-contract-update", payload, extStatusOk(payload && payload.contract_status)); }
   // Contracts R17c (Keith 2026-11-29 "Next"): an MYM through the classic route (/offer-mym; the worker checks the 14-day window and the 4-per-season cap)
   function mym(cfg, fid, payload) { return contractWrite(cfg, fid, "/offer-mym", payload, function (st) { return /^(Vet|Rookie)-MYM$/.test(st); }); }
-  root.UPS2027.submit = { extStatusOk: extStatusOk, token: token, signOut: signOut, whoami: whoami, lineup: lineup, rosterMove: rosterMove, extend: extend, mym: mym, contractOnMfl: contractOnMfl, teamContracts: teamContracts, mflStarters: mflStarters,
+  // ---- Owner extension (#1577; only where config.ownerExtension is true): the WORKER prices, checks and applies an owner's own extension where
+  // it is switched on for the league. The page shows the worker's terms only and echoes back the exact contract the owner was shown (the worker
+  // refuses any other: terms_changed). The worker owns idempotency here: one claim per player and season, an identical repeat is answered from
+  // the claim. So this path has no page hold and no MFL read-back of its own. A reply that never arrives is { status: "no_answer" }: the page
+  // then reads extensionStatus, never sends again.
+  // options -> { enabled: false } (switched off, an older worker without the route, no sign-in, offline: the page keeps its own Extend)
+  //         -> { enabled: true, eligible, options, reason, detail, run } (only on the worker's explicit enabled: true)
+  function oxParams(cfg, fid, pid) { return signed({ YEAR: cfg.season, franchise_id: pad4(fid), player_id: String(pid == null ? "" : pid) }); }
+  function oxReply(r) { var b = r && r.body; return b && typeof b === "object" && b.status ? Object.assign({}, b, { http: r.status }) : { status: "no_answer", http: r ? r.status : 0 }; }
+  function extensionOptions(cfg, fid, pid) {
+    if (viewOnly(cfg) || !token()) return Promise.resolve({ enabled: false });
+    return getJson(address(cfg, "/api/contracts/extension-options", oxParams(cfg, fid, pid))).then(function (r) {
+      var b = r.body && typeof r.body === "object" ? r.body : {};
+      if (b.enabled !== true) return { enabled: false };
+      if (r.status !== 200 || !b.ok) return { enabled: true, eligible: false, options: [], reason: String(b.reason || "unavailable"), detail: plain(b.message) || "Couldn’t load the options. Nothing was changed." };
+      return b;
+    }, function () { return { enabled: false, offline: true }; });
+  }
+  // req: { option: "ext1" | "ext2" | "ext2-loaded", y2 (loaded only), expected: the contract text the owner confirmed }
+  function extensionSend(cfg, fid, pid, req) {
+    if (viewOnly(cfg)) return Promise.resolve({ status: "refused", reason: "view_only", message: "This review copy can’t send anything." });
+    if (!token()) return Promise.resolve({ status: "refused", reason: "unauthenticated", message: "Not signed in." });
+    var o = String((req && req.option) || ""), body = { franchise_id: pad4(fid), player_id: String(pid), option: o, expected_contract_info: String((req && req.expected) || "") };
+    if (o === "ext2-loaded") body.y2 = Number(req.y2) || 0;
+    var key = newKey();
+    return post(cfg, "/api/contracts/extension", body, key, { YEAR: cfg.season }).then(function (r) { return keyed(oxReply(r), key); }, function () { return { status: "no_answer", key: key }; });
+  }
+  // the worker's record for this player this season; it reads MFL again for an unconfirmed one and never sends anything
+  function extensionStatus(cfg, fid, pid) {
+    if (!token()) return Promise.resolve({ status: "no_answer" });
+    return getJson(address(cfg, "/api/contracts/extension-status", oxParams(cfg, fid, pid))).then(oxReply, function () { return { status: "no_answer" }; });
+  }
+  root.UPS2027.submit = { extensionOptions: extensionOptions, extensionSend: extensionSend, extensionStatus: extensionStatus, extStatusOk: extStatusOk, token: token, signOut: signOut, whoami: whoami, lineup: lineup, rosterMove: rosterMove, extend: extend, mym: mym, contractOnMfl: contractOnMfl, teamContracts: teamContracts, mflStarters: mflStarters,
     trades: { offers: tradeOffers, assets: tradeAssets, lock: tradeLock, rosterIds: rosterIds, check: tradeCheck, action: tradeAction, create: tradeCreate,
       threeList: threeList, threeCreate: threeCreate, threeCancel: threeCancel, threeRecheck: threeRecheck, threeRespond: threeRespond, threeDetail: threeDetail, counter: tradeCounter, weekProj: weekProj, seasonScores: seasonScores, liveScoring: liveScoring, detailed: detailed, nflSchedule: nflSchedule, standings: standings },
     waivers: { state: waiverState, availability: waiverAvail, pending: waiverPending, hotCold: hotCold, freeAgents: freeAgents, bid: bidGroup, add: addNow } };
