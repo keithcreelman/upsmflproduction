@@ -164,7 +164,9 @@
     if (!w) return chip("", "Checking the bidding window…");
     if (w.mode === "bbid") return chip("on", "Blind bids", w.next_bbid_run_label ? "next run " + w.next_bbid_run_label : "");
     if (w.mode === "fcfs") return chip("on", "First come, first served", w.fcfs_closes_label ? "until " + w.fcfs_closes_label : "");
-    return chip("off", "No adds or drops right now");
+    // Keith 2026-12-04 (off-season): when adds are closed, the next league date says what comes next (this season's, else next season's)
+    var nx = S.calUi && S.intel ? S.calUi.nextUp(S.intel.lcal, S.intel.lcalNext, Date.now()) : null;
+    return chip("off", "No adds or drops right now", nx ? "next: " + nx.label + ", " + S.calUi.dayText(nx.date) : "");
   }
 
   // ---- drawing ----

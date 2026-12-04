@@ -101,6 +101,8 @@
     var c = S.model ? ctx(S, h) : null, w = week(S), r = S.sc && S.sc.live;
     var head = '<h2 class="band"><span class="in">Live scoring</span>' + (w ? '<span class="sctag">Week ' + w + "</span>" : "") + "</h2>";   // the title band every boxed group uses
     if (!c && S.load && S.load.core === "error") return F.noLeague(S);   // site review C-24: the league didn't load, so say so (with Try again)
+    // site review A-07: with no game week (the season is over, or MFL names none) there is nothing to load: say so instead of a spinner that never ends
+    if (!c && S.model && !S.model.week) return '<div class="card bandc sccard">' + head + '<div class="ex">No games this week.</div>' + btn("scopen", "btn blk", "", "Open scores") + "</div>";
     if (!c) return '<div class="card bandc sccard">' + head + '<div class="ex">' + (r && r.state === "error" ? "Couldn’t read live scoring." : "Loading…") + "</div>" + btn("scopen", "btn blk", "", "Open scores") + "</div>";
     var fid = viewFid(S), me = c.team(fid), oppIds = opponents(c, fid), opps = oppIds.map(c.team), rec = c.LS.h2hRecord(c.source, me, opps);
     // A8 (Keith 2026-11-30 design review): each game row opens that game in League › Scores
