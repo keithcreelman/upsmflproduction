@@ -293,9 +293,6 @@
     if (S.mk) {
       var st = S.mk.st.state === "ok" ? S.mk.st.data : null, w = st && st.window, pend = me && S.mk.pend.state === "ok" ? S.mk.pend.data : null;
       var groups = pend ? pend.length : 0, held = pend ? (groups ? "You hold " + groups + (groups === 1 ? " bid group" : " bid groups") + "." : "No bids held.") : "";
-      // Keith 2026-12-04 ruling: bids built but not submitted are the owner's to finish, so they come first
-      var unsent = me && S.mk.cart && S.mk.cart.rounds ? Object.keys(S.mk.cart.rounds).length : 0;
-      if (unsent) now.push(hrow("wn", unsent + (unsent === 1 ? " bid group" : " bid groups") + " not sent", "Nothing goes to MFL until you submit.", "bids"));
       if (w && w.mode === "bbid") soon.push(hrow("", "Blind bids · next run " + (w.next_bbid_run_label || "not set"), held, groups ? "bids" : "market"));
       else if (w && w.mode === "fcfs") soon.push(hrow("", "Free agents: first come, first served", held, groups ? "bids" : "market"));
     }

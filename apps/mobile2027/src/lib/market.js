@@ -34,7 +34,7 @@
 
   function fresh() {
     return { sub: "find", q: "", pos: "all", sort: "proj", more: 0, st: { state: "idle" }, av: { state: "idle" }, fa: { state: "idle" }, hot: { state: "idle" },
-      pts: { state: "idle" }, ppg: { state: "idle" }, proj: { state: "idle" }, pend: { state: "idle" }, bs: null, ad: null, busy: false, cart: null, cartNote: "", cartDiscard: false };
+      pts: { state: "idle" }, ppg: { state: "idle" }, proj: { state: "idle" }, pend: { state: "idle" }, bs: null, ad: null, busy: false, cart: null, cartNote: "", aq: null, leave: null, restored: false };
   }
 
   // ---- reading the worker's answers ----
@@ -243,16 +243,14 @@
     if (m.pend.state === "loading" || m.pend.state === "idle") return '<div class="mu ctr sm">Reading your bids on MFL…</div>';
     if (m.pend.state === "error") return '<div class="card hl"><b>Couldn’t read your bids on MFL.</b><div class="ex">' + esc(m.pend.why || "") + "</div>" + btn("mkretry", "btn blk", "", "Try again") + "</div>";
     var w = windowOf(S), runs = w && w.next_bbid_run_label ? '<div class="mu sm mkpad">Next run ' + esc(w.next_bbid_run_label) + "</div>" : "";
-    var plan = planGroups(S), shown = plan.filter(function (g) { return g.picks.length || g.draft; });
+    var shown = heldGroups(S);
     if (!shown.length) return runs + '<div class="card"><b>No bids on MFL.</b><div class="ex">Tap Bid on a free agent to start a group.</div></div>';
-    return runs + rosterCheck(S, groupsWith(S, null)) + shown.map(function (g) {
-      var tag = g.draft ? ' <span class="pill mknotsent">Not sent</span>' : "";
-      var body = g.picks.length ? g.picks.map(function (p) { return pickLine(S, p); }).join("") : '<div class="mu sm mkpad">This group will be withdrawn when you submit.</div>';
-      return '<div class="card rows' + (g.draft ? " mkdraft" : "") + '"><div class="mkgh"><b>Group ' + g.round + "</b>" + tag + btn("mkedit", "link", ' data-v="' + g.round + '"', "Edit group") + "</div>" + body + "</div>";
+    return runs + rosterCheck(S, shown) + shown.map(function (g) {
+      return '<div class="card rows"><div class="mkgh"><b>Group ' + g.round + "</b>" + btn("mkedit", "link", ' data-v="' + g.round + '"', "Edit group") + "</div>" + g.picks.map(function (p) { return pickLine(S, p); }).join("") + "</div>";
     }).join("") + '<div class="mu sm mkpad">Only one bid in each group can win; MFL tries them in the order shown. Each group is a separate pickup.</div>';
   }
   function screen(S, h) {
-    var m = S.mk, n = planGroups(S).reduce(function (s, g) { return s + g.picks.length; }, 0);
+    var m = S.mk, n = heldGroups(S).reduce(function (s, g) { return s + g.picks.length; }, 0);
     var extra = h.more || [], tabs = '<div class="tabs stk' + (extra.length ? " tabs4" : "") + '" role="tablist">' + [["find", "Find"], ["bids", "Bids" + (n ? " · " + n : "")]].concat(extra).map(function (t) {
       return '<button role="tab" data-act="mksub" data-v="' + t[0] + '" aria-selected="' + (m.sub === t[0]) + '">' + esc(t[1]) + "</button>";
     }).join("") + "</div>";
@@ -307,32 +305,21 @@
       return out;
     });
   }
-  function cartBar(S) {
-    var m = S.mk, n = cartRounds(S).length;
-    if (!n) return m.cartNote ? '<div class="card"><div class="ex">' + esc(m.cartNote) + "</div></div>" : "";
-    var stale = cartRounds(S).some(function (r) { return draftOf(S, r).stale; });
-    return '<div class="card hl mkcart"><b>' + n + (n === 1 ? " group" : " groups") + " not sent</b><div class=\"ex\">" + (stale ? "A group changed on MFL. Review before you submit." : "Nothing goes to MFL until you submit.") + "</div>" +
-      btn("mkreview", "btn pri blk", "", "Review and submit") + "</div>";
+  // a note the bid sheet left (drafts cleared at a waiver run, a kept set that couldn't be read); nothing unsent is ever listed outside the sheet
+  function cartBar(S) { var m = S.mk; return m.cartNote ? '<div class="card hl mkcart"><div class="ex">' + esc(m.cartNote) + "</div></div>" : ""; }
+  // what the screen holds that MFL doesn't: the kept groups, plus the group being edited when it differs (saved to the phone as it changes)
+  function cartSnapshot(S) {
+    var c = S.mk.cart, out = {};
+    if (c && c.rounds) Object.keys(c.rounds).forEach(function (k) { out[k] = c.rounds[k]; });
+    var bs = S.mk.bs;
+    if (bs && bs.where && bs.round > 0 && changed(bs)) {
+      var old = out[String(bs.round)];
+      if (samePicks(bs.work, bs.mfl)) delete out[String(bs.round)];
+      else out[String(bs.round)] = { base: copyPicks(old ? old.base : bs.mfl), work: copyPicks(bs.work), stale: false };
+    }
+    return out;
   }
-  // the review: every draft group, the roster and cap check for the whole plan, then one Submit all
-  function cartSheet(S) {
-    var m = S.mk, rs = cartRounds(S), out = "";
-    if (!rs.length) return sheet("Submit your bids", '<div class="ex">' + esc(m.cartNote || "Nothing to send.") + "</div>" + btn("mkclose", "btn blk", "", "Close"));
-    out += rs.map(function (r) {
-      var d = draftOf(S, r), body = d.work.length ? d.work.map(function (p, i) { var x = info(S, p.add_pid), dp = p.drop_pid && S.model ? S.model.byId[p.drop_pid] : null;
-        return '<div class="mu sm">' + (i + 1) + ". " + esc((x ? x.name : "Player " + p.add_pid) + " " + k$(p.bid_dollars) + " · " + (dp ? "drop " + dp.name : "no drop")) + "</div>"; }).join("") : '<div class="mu sm">Withdraw this group.</div>';
-      var was = d.base.length ? "On MFL now: " + d.base.map(function (p) { var x = info(S, p.add_pid); return (x ? x.name : p.add_pid) + " " + k$(p.bid_dollars); }).join(" · ") : "New group";
-      var flag = d.stale ? '<div class="sm warn"><b>Changed on MFL since you started this group.</b> ' + esc("On MFL now: " + (d.mflNow && d.mflNow.length ? d.mflNow.map(function (p) { var x = info(S, p.add_pid); return (x ? x.name : p.add_pid) + " " + k$(p.bid_dollars); }).join(" · ") : "no bids")) + "</div>" + btn("mkcartfix", "btn blk", ' data-v="' + r + '"', "Review group " + r) : "";
-      return '<div class="mkb"><div class="mkbt"><b>Group ' + r + "</b>" + btn("mkedit", "link", ' data-v="' + r + '"', "Edit") + "</div>" + body + (d.stale ? "" : '<div class="mu sm">' + esc(was) + "</div>") + flag + "</div>";
-    }).join("");
-    out += rosterCheck(S, groupsWith(S, null));
-    var stale = rs.some(function (r) { return draftOf(S, r).stale; }), can = !stale && !m.busy;
-    out += btn("mkcartsend", "btn pri blk", can ? "" : " disabled", esc(m.busy ? "Sending…" : "Submit all (" + rs.length + (rs.length === 1 ? " group)" : " groups)")));
-    out += m.cartDiscard ? '<div class="card hl"><b>Discard every unsent change?</b>' + btn("mkcartdrop", "btn blk", "", "Yes, discard") + btn("mkcartkeep", "btn blk", "", "Keep them") + "</div>"
-      : btn("mkcartask", "btn blk", m.busy ? " disabled" : "", "Discard unsent changes");
-    out += btn("mkclose", "btn blk", "", "Keep editing");
-    return sheet("Submit your bids", out);
-  }
+  function unsent(S) { return Object.keys(cartSnapshot(S)).length > 0; }
   function usedRounds(S) { return heldGroups(S).map(function (g) { return g.round; }).concat(cartRounds(S)); }
   function newRound(S) { var L = limits(S), max = L && L.max_rounds ? int(L.max_rounds) : 8, used = usedRounds(S); for (var r = 1; r <= max; r++) if (used.indexOf(r) < 0) return r; return 0; }
   // A new bid sheet for `pid` (null = edit group `round`). The group's picks as MFL holds them are `base`; `work` is what the owner shapes.
@@ -466,36 +453,65 @@
     }).join("");
     return '<select class="mksel" data-act="' + act + '"' + (i == null ? "" : ' data-i="' + i + '"') + ' aria-label="Who to drop">' + opts + "</select>";
   }
+  // Keith 2026-12-04 ruling (#1503, one screen): build every bid here and finish here. Submit to MFL sends every changed group in ONE request;
+  // + Add another player searches free agents in place. Leaving with unsent changes asks first (app.js). Nothing unsent is listed anywhere else.
+  function nameBid(S, p) { var y = info(S, p.add_pid); return (y ? y.name : p.add_pid) + " " + k$(p.bid_dollars); }
   function bidSheet(S) {
-    var bs = S.mk.bs, x = bs.pid ? info(S, bs.pid) : null, groups = planGroups(S).filter(function (g) { return g.picks.length; });
-    var title = x ? "Bid · " + x.name : "Edit group " + bs.round, out = "";
-    if (groups.length) out += '<div class="mkh">Your groups</div>' + groups.map(function (g) {
-      return '<div class="mu sm">Group ' + g.round + (g.draft ? " (not sent)" : "") + ": " + esc(g.picks.map(function (p) { var y = info(S, p.add_pid); return (y ? y.name : p.add_pid) + " " + k$(p.bid_dollars); }).join(" · ")) + "</div>";
+    var m = S.mk, bs = m.bs, x = bs && bs.pid ? info(S, bs.pid) : null, snap = cartSnapshot(S), n = Object.keys(snap).length;
+    var groups = planGroups(S).map(function (g) { var d = snap[String(g.round)]; return d ? { round: g.round, picks: d.work, draft: true, stale: !!(m.cart && m.cart.rounds && m.cart.rounds[String(g.round)] && m.cart.rounds[String(g.round)].stale) } : g; });
+    if (bs && bs.where === "new" && snap[String(bs.round)] && !groups.some(function (g) { return g.round === bs.round; })) groups.push({ round: bs.round, picks: snap[String(bs.round)].work, draft: true });
+    groups.sort(function (a, b) { return a.round - b.round; });
+    var title = x ? "Bid · " + x.name : bs && bs.round ? "Edit group " + bs.round : "Your bids", out = "";
+    if (m.leave) out += '<div class="card hl mkleave"><b>You have bids that aren’t on MFL yet.</b><div class="ex">Submit them now, or discard them. Nothing is kept once you leave.</div>' +
+      btn("mkleavesubmit", "btn pri blk", m.busy ? " disabled" : "", "Submit to MFL") + btn("mkleavediscard", "btn blk", "", "Discard") + btn("mkleavestay", "btn blk", "", "Keep editing") + "</div>";
+    if (m.restored && n) out += '<div class="card hl"><b>These bids were never sent to MFL.</b><div class="ex">You started them earlier and didn’t submit. Submit them now or discard them.</div></div>';
+    var shownGroups = groups.filter(function (g) { return g.picks.length || g.draft; });
+    if (shownGroups.length) out += '<div class="mkh">Your bids</div>' + shownGroups.map(function (g) {
+      var editing = bs && bs.round === g.round && bs.where;
+      return '<div class="mkgrow' + (g.draft ? " mkdraft" : "") + '"><span class="in"><b>Group ' + g.round + "</b>" + (g.draft ? ' <span class="mknotsent">Not sent yet</span>' : "") +
+        '<span class="mu sm">' + esc(g.picks.length ? g.picks.map(function (p) { return nameBid(S, p); }).join(" · ") : "Withdraw this group") + "</span>" +
+        (g.stale ? '<span class="sm warn">Changed on MFL since you started it. Review before you submit.</span>' : "") + "</span>" +
+        (g.stale ? btn("mkcartfix", "link", ' data-v="' + g.round + '"', "Review") : editing ? '<span class="mu sm">Editing</span>' : btn("mkedit", "link", ' data-v="' + g.round + '"', "Edit")) + "</div>";
     }).join("");
-    if (bs.pid) {
-      var nr = newRound(S), opts = '<option value=""' + (bs.where ? "" : " selected") + ">Choose a group…</option>" + groups.map(function (g) {
+    if (bs && bs.pid) {
+      var choose = groups.filter(function (g) { return g.picks.length && !(bs.where === "new" && g.round === bs.round); }), nr = newRound(S), opts = '<option value=""' + (bs.where ? "" : " selected") + ">Choose a group…</option>" + choose.map(function (g) {
         return '<option value="' + g.round + '"' + (bs.where === String(g.round) ? " selected" : "") + ">Group " + g.round + " - Add conditional</option>";
       }).join("") + (nr ? '<option value="new"' + (bs.where === "new" ? " selected" : "") + ">Group " + nr + " - New Bid</option>" : "");
-      out += groups.length ? '<label class="mkh" for="mkwhere">Where does this bid go?</label><select id="mkwhere" class="mksel" data-act="mkwhere">' + opts + "</select>" : '<div class="mu sm">Your first bid: its own group.</div>';
+      out += choose.length ? '<label class="mkh" for="mkwhere">Where does this bid go?</label><select id="mkwhere" class="mksel" data-act="mkwhere">' + opts + "</select>" : '<div class="mu sm">Your first bid: its own group.</div>';
       if (!nr && !bs.where) out += '<div class="mu sm">All ' + (limits(S) ? limits(S).max_rounds : 8) + " groups are in use, so it can only join one.</div>";
     }
-    if (bs.where) {
+    if (bs && bs.where) {
       out += '<div class="mkh">Group ' + bs.round + (bs.where === "new" ? " (new)" : "") + "</div>";
       out += bs.work.length ? bs.work.map(function (p, i) {
         var y = info(S, p.add_pid);
         return '<div class="mkb"><div class="mkbt"><b>' + (i + 1) + ". " + esc(y ? y.name : "Player " + p.add_pid) + "</b> " + esc(y ? posText(y.pos) : "") + (p.isNew ? ' <span class="pill">New</span>' : "") +
           '<span class="mkmv">' + btn("mkmv", "ib", ' data-i="' + i + '" data-v="-1" aria-label="Move up"' + (i ? "" : " disabled"), "▲") + btn("mkmv", "ib", ' data-i="' + i + '" data-v="1" aria-label="Move down"' + (i < bs.work.length - 1 ? "" : " disabled"), "▼") +
           btn("mkrm", "ib", ' data-i="' + i + '" aria-label="Withdraw this bid"', "✕") + "</span></div>" +
-          '<div class="mkbr">' + btn("mkamt", "ib", ' data-i="' + i + '" data-v="-1" aria-label="Lower bid"', "−") + '<span class="trcapbox">$<input class="mkamtin" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="' + Math.round(p.bid_dollars / 1000) + '" data-i="' + i + '" aria-label="Bid, in thousands">K</span>' +
+          '<div class="mkbr">' + btn("mkamt", "ib", ' data-i="' + i + '" data-v="-1" aria-label="Lower bid"', "−") + '<span class="trcapbox">$<input class="mkamtin" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="' + Math.round(p.bid_dollars / 1000) + '" data-i="' + i + '" aria-label="Bid in thousands">K</span>' +
           btn("mkamt", "ib", ' data-i="' + i + '" data-v="1" aria-label="Raise bid"', "+") + dropSelect(S, "mkdrop", i, p.drop_pid) + "</div>" + capLine(S, p.bid_dollars, p.drop_pid) + dropLine(S, p.drop_pid) + "</div>";
       }).join("") : '<div class="mu sm">Every bid in this group is withdrawn.</div>';
-      if (bs.where !== "new" && !samePicks(bs.base, bs.mfl)) out += '<div class="mu sm">' + esc(bs.mfl.length ? "On MFL now: " + bs.mfl.map(function (p) { var y = info(S, p.add_pid); return (y ? y.name : p.add_pid) + " " + k$(p.bid_dollars); }).join(" · ") : "Not on MFL yet: this group is new.") + "</div>";
-      out += '<div class="ex">' + (bs.where === "new" ? "A separate pickup: it can win along with your other groups." : "Only one bid in this group can win. MFL tries them in this order.") + "</div>" + rosterCheck(S, groupsWith(S, bs));
+      if (bs.where !== "new" && !samePicks(bs.base, bs.mfl)) out += '<div class="mu sm">' + esc(bs.mfl.length ? "On MFL now: " + bs.mfl.map(function (p) { return nameBid(S, p); }).join(" · ") : "Not on MFL yet: this group is new.") + "</div>";
+      out += '<div class="ex">' + (bs.where === "new" ? "A separate pickup: it can win along with your other groups." : "Only one bid in this group can win. MFL tries them in this order.") + "</div>";
     }
-    var can = bs.where && changed(bs) && !S.mk.busy && bs.round > 0;
-    var label = !bs.work.length && bs.base.length ? "Withdraw group " + bs.round : bs.pid ? "Add to my bids" : "Save group " + (bs.round || "");
-    if (bs.noRun) out += '<div class="sm warn">The next waiver run isn’t known yet, so this can’t be kept. Try again in a moment.</div>';
-    out += btn("mksave", "btn pri blk", can ? "" : " disabled", esc(label)) + '<div class="mu sm ctr">Nothing goes to MFL until you tap Submit all.</div>' + btn("mkclose", "btn blk", "", "Cancel");
+    // the whole plan's roster and cap check (every group on MFL with the screen's changes in place)
+    var plan = groups.filter(function (g) { return g.picks.length; }).map(function (g) { return { round: g.round, picks: g.picks }; });
+    if (plan.length) out += rosterCheck(S, plan);
+    // + Add another player: a free-agent search right here
+    if (m.aq != null) {
+      var q = String(m.aq || "").trim().toLowerCase(), by = names(S), list = [];
+      if (q.length >= 2 && m.fa.state === "ok") Object.keys(m.fa.data).forEach(function (id) { var y = info(S, id); if (y && UPS_POS[y.pos] && (y.name.toLowerCase().indexOf(q) >= 0 || String((by && by[id] || {}).name || "").toLowerCase().indexOf(q) >= 0)) list.push(y); });
+      list.sort(function (a, b) { return (b.proj == null ? -1 : b.proj) - (a.proj == null ? -1 : a.proj) || a.name.localeCompare(b.name); });
+      out += '<div class="mkh">Add another player</div><input id="mkaq" type="search" placeholder="Search free agents" autocomplete="off" value="' + esc(m.aq) + '" aria-label="Search free agents to add">' +
+        (q.length < 2 ? '<div class="mu sm">Type at least 2 letters.</div>' : !list.length ? '<div class="mu sm">No free agents match.</div>' : '<div class="card rows">' + list.slice(0, 8).map(function (y) {
+          var a = action(S, y.id);
+          return '<div class="mkr"><div class="in"><b>' + esc(y.name) + "</b> " + esc(posText(y.pos) + " · " + F.commonCode(y.club || "FA")) + "</div>" + (a.kind === "bid" ? btn("mkaddpick", "mkab sm", ' data-pid="' + esc(y.id) + '"', "Add") : '<span class="mkbadge">' + esc(a.badge || "") + "</span>") + "</div>";
+        }).join("") + "</div>") + btn("mkaddcancel", "btn blk", "", "Close search");
+    }
+    if (bs && bs.noRun) out += '<div class="sm warn">The next waiver run isn’t known yet, so bids can’t be sent right now. Try again in a moment.</div>';
+    var stale = groups.some(function (g) { return g.stale; }), can = n > 0 && !stale && !m.busy && !(bs && bs.pid && !bs.where);
+    out += btn("mksubmit", "btn pri blk", can ? "" : " disabled", esc(m.busy ? "Sending…" : n ? "Submit to MFL (" + n + (n === 1 ? " group)" : " groups)") : "Submit to MFL"));
+    if (m.aq == null) out += btn("mkaddmore", "btn blk", m.busy || (bs && bs.pid && !bs.where) ? " disabled" : "", "+ Add another player");
+    out += '<div class="mu sm ctr">' + (n ? "Not on MFL until you tap Submit to MFL." : "Nothing changed yet.") + "</div>" + btn("mkclose", "btn blk", "", n ? "Close" : "Cancel");
     return sheet(title, out);
   }
   function addSheet(S) {
@@ -532,8 +548,7 @@
     return '<div class="layer"><div class="scrim" data-act="mkclose"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="' + esc(title) + '" tabindex="-1"><div class="grab"></div><div class="top"><h3>' + esc(title) + "</h3></div>" + body + "</div></div>";
   }
   function layer(S) {
-    if (S.sheet === "mkbid" && S.mk.bs) return bidSheet(S);
-    if (S.sheet === "mkcart") return cartSheet(S);
+    if (S.sheet === "mkbid" && (S.mk.bs || unsent(S) || S.mk.restored)) return bidSheet(S);
     if (S.sheet === "mkadd" && S.mk.ad) return addSheet(S);
     if (S.sheet === "mkhot") return hotInfo();
     if (S.sheet === "mkcols") return colsInfo(S);
@@ -583,5 +598,5 @@
   return { fresh: fresh, screen: screen, layer: layer, scoreMap: scoreMap, faIds: faIds, hotList: hotList, coldList: coldList, pendRounds: pendRounds, picksOf: picksOf, samePicks: samePicks,
     gameLine: gameLine, short: short, projMap: projMap, profileBlock: profileBlock, worstCase: worstCase, groupsWith: groupsWith, rosterCheck: rosterCheck, pool: pool, trending: trending, action: action, availability: availability, windowLine: windowLine, openBid: openBid, chooseWhere: chooseWhere, changed: changed,
     move: move, amount: amount, typed: typed, wire: wire, why: why, bidOutcome: bidOutcome, addOutcome: addOutcome, info: info, UPS_POS: UPS_POS, GROUPS: GROUPS, pad4: pad4,
-    cartRounds: cartRounds, draftOf: draftOf, planGroups: planGroups, cartPut: cartPut, cartStale: cartStale, cartRebase: cartRebase, cartGrade: cartGrade };
+    cartRounds: cartRounds, draftOf: draftOf, planGroups: planGroups, cartPut: cartPut, cartStale: cartStale, cartRebase: cartRebase, cartGrade: cartGrade, cartSnapshot: cartSnapshot, unsent: unsent };
 });
