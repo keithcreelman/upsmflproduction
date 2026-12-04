@@ -52,8 +52,15 @@
   // #1572 review (Keith 2026-12-02): a view-only copy (config writes: false, the Beta review build only) sends NO POST. Enforced here, the one place
   // every request of this file goes through, and again in post() below; the screens say "view only" and never sign in (app.js checkMe).
   function viewOnly(cfg) { var c = cfg || root.UPS2027_CONFIG; return !!(c && c.writes === false); }
+  // Saved copy (Keith 2026-12-03, site review decision 3): while the page shows the phone's saved copy of the league data instead of a fresh
+  // read, NOTHING is sent. The page registers its check (setHold); a check that throws or answers anything but false counts as held (fail closed).
+  // The screens stop every send first with a plain "Not sent" sheet (app.js copyHeld); this is the net under them.
+  var holdFn = null;
+  function setHold(fn) { holdFn = typeof fn === "function" ? fn : null; }
+  function held() { if (!holdFn) return false; try { return holdFn() !== false; } catch (e) { return true; } }
   function send(url, opts) {
     if (viewOnly() && String((opts && opts.method) || "GET").toUpperCase() !== "GET") return Promise.reject(new Error("View-only copy: nothing was sent"));
+    if (held() && String((opts && opts.method) || "GET").toUpperCase() !== "GET") return Promise.reject(new Error("Saved copy on screen: nothing was sent"));
     return root.fetch(url, opts);
   }
   function readJson(r) { return r.text().then(function (t) { var j = null; try { j = JSON.parse(t); } catch (e) { j = null; } return { status: r.status, ok: r.ok, body: j, ledger: r.headers.get("x-ups-ledger-state") || "" }; }); }
@@ -102,6 +109,7 @@
     "/api/contracts/extension"];   // the owner's own extension where the worker applies it (#1577; config ownerExtension)   // Contracts R17b (Keith 2026-11-29): an extension, through the classic app's route with the owner's own sign-in   // Market R14 (Keith 2026-11-28): the classic app's blind-bid group and first-come add   // respond: a partner's answer (test worker only)   // Trades v2 (Keith 2026-11-26): the classic app's 3-team routes
   function post(cfg, route, bodyObj, key, params) {
     if (viewOnly(cfg)) return Promise.reject(new Error("View-only copy: nothing was sent"));
+    if (held()) return Promise.reject(new Error("Saved copy on screen: nothing was sent"));
     var t = token();
     if (WRITES.indexOf(route) < 0 || !t) return Promise.reject(new Error(!t ? "Not signed in" : "Unknown write"));
     var p = Object.assign({}, params || {}); p[SESSION] = t;
@@ -351,7 +359,7 @@
     if (!token()) return Promise.resolve({ status: "no_answer" });
     return getJson(address(cfg, "/api/contracts/extension-status", oxParams(cfg, fid, pid))).then(oxReply, function () { return { status: "no_answer" }; });
   }
-  root.UPS2027.submit = { extensionOptions: extensionOptions, extensionSend: extensionSend, extensionStatus: extensionStatus, extStatusOk: extStatusOk, token: token, signOut: signOut, whoami: whoami, lineup: lineup, rosterMove: rosterMove, extend: extend, mym: mym, contractOnMfl: contractOnMfl, teamContracts: teamContracts, mflStarters: mflStarters,
+  root.UPS2027.submit = { setHold: setHold, held: held, extensionOptions: extensionOptions, extensionSend: extensionSend, extensionStatus: extensionStatus, extStatusOk: extStatusOk, token: token, signOut: signOut, whoami: whoami, lineup: lineup, rosterMove: rosterMove, extend: extend, mym: mym, contractOnMfl: contractOnMfl, teamContracts: teamContracts, mflStarters: mflStarters,
     trades: { offers: tradeOffers, assets: tradeAssets, lock: tradeLock, rosterIds: rosterIds, check: tradeCheck, action: tradeAction, create: tradeCreate,
       threeList: threeList, threeCreate: threeCreate, threeCancel: threeCancel, threeRecheck: threeRecheck, threeRespond: threeRespond, threeDetail: threeDetail, counter: tradeCounter, weekProj: weekProj, seasonScores: seasonScores, liveScoring: liveScoring, detailed: detailed, nflSchedule: nflSchedule, standings: standings },
     waivers: { state: waiverState, availability: waiverAvail, pending: waiverPending, hotCold: hotCold, freeAgents: freeAgents, bid: bidGroup, add: addNow } };

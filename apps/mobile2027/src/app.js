@@ -97,7 +97,7 @@
   S.oxUi = S.cxUi && S.writes && cfg.ownerExtension === true && U.ownerExt && U.submit && U.submit.extensionOptions ? U.ownerExt : null;
   S.oxOn = !!S.oxUi;
   S.ox = S.oxUi ? U.ownerExt.fresh() : null;
-  var OXC = S.oxUi ? U.ownerExt.controller({ S: S, cfg: cfg, submit: U.submit, render: function (k) { render(k); }, reload: function () { S.profile = null; S.penalty = { state: "idle" }; loadCore(); } }) : null;
+  var OXC = S.oxUi ? U.ownerExt.controller({ S: S, cfg: cfg, submit: U.submit, held: function () { return copyHeld(); }, render: function (k) { render(k); }, reload: function () { S.profile = null; S.penalty = { state: "idle" }; loadCore(); } }) : null;
   // Players (R22, Keith 2026-11-30 "go"): search every player and the season's leaders, from the 🔍 in every heading; live targets only
   S.fdUi = S.submitMode && U.finder ? U.finder : null;
   S.fd = S.fdUi ? U.finder.fresh() : null;
@@ -330,15 +330,72 @@
   // ---- loading ----
   // While Sample mode is on the page starts no new request: every read goes through these two guards (and Sample screens draw no image,
   // so the browser fetches no photo). A read already out is not recalled; its answer is dropped by the generation check below.
+  // ---- Saved copy (Keith 2026-12-03, site review decision 3: "Yes as u suggest") ----
+  // The last complete core read (roster, league settings, this week's lineups, the week: all public league data, never the sign-in) is kept on
+  // this phone. On the next open it is drawn at once, labeled "Saved copy … updating", while the fresh read runs; the fresh read replaces it.
+  // While it is on screen NOTHING can be sent (copyHeld below, and the hold in lib/submit.js), and the sign-in is not checked until the fresh read
+  // lands. Only the Beta turns it on (config savedCopy). A copy older than COPY_MAX_MS, for another league or season, or that fails to build, is
+  // dropped. Storage that is full, blocked or private just means no copy.
+  var COPY_MAX_MS = 7 * 24 * 3600 * 1000;
+  function copyKey() { return "ups2027-copy-v1-" + cfg.leagueId + "-" + cfg.season; }
+  function copyOn() { return cfg.savedCopy === true && !S.sample.on; }
+  function saveCopy(rw, league, weekly, week) {
+    if (!copyOn()) return;
+    setTimeout(function () {
+      var body = ""; try { body = JSON.stringify({ rw: rw, league: league, weekly: weekly }); } catch (e) { return; }
+      // public league data only: a read that ever carries an email address or a sign-in-like field is not kept (fails closed: no copy)
+      if (/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/.test(body) || /"[A-Za-z_]*(mail|password|token|session|cookie)[A-Za-z_]*"\s*:/i.test(body)) { try { localStorage.removeItem(copyKey()); } catch (e) { /* ignore */ } return; }
+      try { localStorage.setItem(copyKey(), JSON.stringify({ v: 1, at: Date.now(), league_id: String(cfg.leagueId), season: String(cfg.season), rw: rw, league: league, weekly: weekly, week: week })); }
+      catch (e) { try { localStorage.removeItem(copyKey()); } catch (e2) { /* nothing kept */ } }
+    }, 0);
+  }
+  function readCopy() {
+    var c = null, raw = null;
+    try { raw = localStorage.getItem(copyKey()); } catch (e) { raw = null; }
+    try { c = JSON.parse(raw || "null"); } catch (e) { c = null; }
+    var now = Date.now();
+    var ok = c && c.v === 1 && typeof c.at === "number" && c.at <= now + 60000 && now - c.at <= COPY_MAX_MS &&
+      c.league_id === String(cfg.leagueId) && c.season === String(cfg.season) &&
+      c.rw && c.rw.ok === true && Array.isArray(c.rw.teams) && c.rw.teams.length > 0 &&
+      c.rw.teams.every(function (t) { return t && typeof t.franchise_id === "string" && /^\d{4}$/.test(t.franchise_id) && Array.isArray(t.players); }) &&
+      c.league && typeof c.league === "object" && c.league.league && typeof c.league.league === "object" &&
+      c.weekly && typeof c.weekly === "object" && c.weekly.weeklyResults && typeof c.weekly.weeklyResults === "object" &&   // the two MFL answers themselves (Codex MAT-5)
+      typeof c.week === "number" && Math.floor(c.week) === c.week && c.week >= 1 && c.week <= 22;   // exact shapes (Codex MAT-4)
+    if (!ok) { if (raw != null) { try { localStorage.removeItem(copyKey()); } catch (e) { /* ignore */ } } return null; }   // anything kept that fails a check is dropped
+    return c;
+  }
+  function showCopy() {
+    if (!copyOn() || S.model) return;
+    var c = readCopy(); if (!c) return;
+    var m = null;
+    try { m = U.model.build(c.rw, c.league, c.weekly, c.week, parseInt(cfg.season, 10)); } catch (e) { m = null; }
+    if (!m || !m.teams || !m.teams.length) { try { localStorage.removeItem(copyKey()); } catch (e) { /* ignore */ } return; }   // a copy that won't build is dropped (MAT-5)
+    S.model = m; S.copy = { at: c.at, state: "updating" };
+    S.load = { core: "ok", coreNotes: [], error: "" };
+    var h = hashState(), ids = m.teams.map(function (t) { return t.id; });
+    if (h.t && ids.indexOf(h.t) >= 0) S.teamId = h.t;
+    if (ids.indexOf(S.teamId) < 0) S.teamId = ids[0];
+    render();
+  }
+  // Every send starts here while a saved copy is on screen: a plain "Not sent" sheet, and nothing goes out.
+  function copyHeld() {
+    if (!S.copy) return false;
+    S.submit = { kind: "copy", state: "refused", okTitle: "", noTitle: "Not sent", text: "Nothing was sent.",
+      reason: S.copy.state === "failed" ? "The app couldn’t reach the latest league data. Try again when you have a connection." : "The app is still loading the latest league data. Try again in a moment." };
+    S.sheet = "result"; render(true);
+    return true;
+  }
+
   function loadCore() {
     if (S.sample.on) return Promise.resolve();
     var mine = ++gen;
-    S.load = { core: "loading", coreNotes: [], error: "" };
-    render();
+    if (S.copy) { S.copy.state = "updating"; render(); }   // the saved copy stays on screen (labeled) while the fresh read is out
+    else { S.load = { core: "loading", coreNotes: [], error: "" }; render(); }
     return loader.loadCore().then(function (r) {
       if (mine !== gen || S.sample.on) return; // Sample mode was switched on (or a newer load started) while this read was out
       var rw = r.roster.state === "ok" ? r.roster.data : null;
       if (!rw || rw.ok !== true || !Array.isArray(rw.teams) || !rw.teams.length) {
+        if (S.copy) { S.copy.state = "failed"; return render(); }   // offline: the saved copy stays, marked, with Try again; still nothing can be sent
         S.load = { core: "error", coreNotes: [], error: r.roster.state === "ok" ? "Couldn’t load the league." : r.roster.error };
         return render();
       }
@@ -347,6 +404,8 @@
       if (!r.week) notes.push("Couldn’t find this week’s lineup, so starters aren’t shown.");
       else if (r.weekly.state !== "ok") notes.push("Couldn’t load lineups from MFL.");
       S.model = U.model.build(rw, r.league.state === "ok" ? r.league.data : null, r.weekly.state === "ok" ? r.weekly.data : null, r.week, parseInt(cfg.season, 10));
+      S.copy = null;   // fresh data on screen: sends are allowed again (the hold in lib/submit.js reads this)
+      if (!notes.length) saveCopy(rw, r.league.data, r.weekly.data, r.week);   // only a complete read becomes the next saved copy
       // Keith 2026-11-28 ("A"): a future week can be set only when the worker says it checks one (an older worker writes the current week instead)
       S.futureOk = !!(S.submitMode && r.weekRead && r.weekRead.state === "ok" && r.weekRead.data && r.weekRead.data.future_lineups === true);
       S.load = { core: notes.length ? "partial" : "ok", coreNotes: notes, error: "" };
@@ -768,6 +827,7 @@
     var D = P.draftOf(S, t); return D.ok && D.planned ? { t: t, D: D } : null;
   }
   function doSubmit(then) {
+    if (copyHeld()) return;   // a saved copy is on screen: nothing is sent
     var P = U.planner, t = curTeam(), own = ownPlan();
     if (!own || !t || own.t.id !== t.id || (S.submit && S.submit.state === "sending")) return;
     var v = P.validate(S, t, own.D.draft); if (v.problems) return;              // a broken lineup (two slots, wrong slot, bye, over a range) is never sent
@@ -819,6 +879,7 @@
   // F8 (Keith 2026-11-26): a roster move on the owner's own player. Only a move the profile offered (views.movesFor, own team, rule-checked) is sent;
   // the result is the big pop-up; a confirmed move reloads the roster from the worker.
   function doMove() {
+    if (copyHeld()) return;   // a saved copy is on screen: nothing is sent
     var mv = S.move, p = mv && S.model && S.model.byId[mv.pid];
     if (!p || !U.submit || !S.submitMode || (S.submit && S.submit.state === "sending")) return;
     var offer = U.views.movesFor(S, p).filter(function (x) { return x.act === mv.act && x.ok; })[0];
@@ -907,6 +968,7 @@
   }
   function trBuild(me) { return S.tr.mode === 3 ? U.trades.build3(S, me) : U.trades.build(S, me); }
   function trCheck() {
+    if (copyHeld()) return;   // a saved copy is on screen: nothing is sent
     var me = trMe(), B = me && trBuild(me);
     if (!B || !B.ready) return;
     S.tr.chk = { state: "loading", sig: B.sig }; render(true);
@@ -926,6 +988,7 @@
   function threeIds() { var T = S.tr.three; return T && T.state === "ok" ? (T.list || []).map(function (t) { return String(t.id); }) : []; }
   // Ménage: saved by the worker (it asks both teams); confirmed only when the worker's Ménage list for this team shows it.
   function tr3Send() {
+    if (copyHeld()) return;   // a saved copy is on screen: nothing is sent
     var me = trMe(), B = me && U.trades.build3(S, me), G = U.trades.gate(S);
     if (!B || !U.trades.canSend(S, B, G)) return;
     var head = { okTitle: "Ménage sent", noTitle: "Ménage NOT sent" }, before = threeIds(), team = [pad4s(S.tr.d3.b), pad4s(S.tr.d3.c)].sort().join();
@@ -948,6 +1011,7 @@
     }, function (e) { return check("", "", lostText(e)); });
   }
   function tr3Act(kind, id) {
+    if (copyHeld()) return;   // a saved copy is on screen: nothing is sent
     var me = trMe(); if (!me || S.tr.busy) return;
     var head = kind === "cancel" ? { okTitle: "Ménage canceled", noTitle: "Not canceled" } : kind === "accept" ? { okTitle: "Accepted", noTitle: "NOT accepted" } :
       kind === "decline" ? { okTitle: "Ménage declined", noTitle: "NOT declined" } : { okTitle: "Re-checked", noTitle: "Still held" };
@@ -969,6 +1033,7 @@
     }, function (e) { return check({}, "", lostText(e)); });
   }
   function trSend(capAck) {
+    if (copyHeld()) return;   // a saved copy is on screen: nothing is sent
     if (S.tr.mode === 3 && !S.tr.counter) return tr3Send();
     var me = trMe(), B = me && U.trades.build(S, me), G = U.trades.gate(S), ctr = S.tr.counter;
     if (!B || !U.trades.canSend(S, B, G)) return;
@@ -993,6 +1058,7 @@
   }
   function trOffer(tid) { var O = S.tr.offers; return O.state === "ok" ? (O.inc || []).concat(O.out || []).filter(function (o) { return String(o.trade_id || o.proposal_id || "").replace(/\D/g, "") === String(tid); })[0] || null : null; }
   function trReview(tid) {
+    if (copyHeld()) return;   // a saved copy is on screen: nothing is sent
     var me = trMe(), o = trOffer(tid); if (!me || !o) return;
     var keep = S.tr.rv && S.tr.rv.tid === tid ? S.tr.rv.ackMsg : "";
     S.tr.rv = { tid: tid, offer: o, state: "loading", ackMsg: keep }; S.tr.view = "review"; S.sheet = null; render(); ensurePts(false);
@@ -1028,6 +1094,7 @@
     TT().threeDetail(cfg, me, id).then(function (r) { if (S.tr.rv3 && S.tr.rv3.id === id && r.ok && r.body && r.body.trade) { S.tr.rv3.trade = r.body.trade; render(true); } }, function () { /* the list's copy stays */ });
   }
   function trAckCap() {
+    if (copyHeld()) return;   // a saved copy is on screen: nothing is sent
     var me = trMe(), rv = S.tr.rv; if (!me || !rv || rv.ackBusy) return;
     rv.ackBusy = true; render(true);
     TT().action(cfg, me, "ack_cap", rv.tid, "").then(function (r) { rv.ackBusy = false; rv.ackMsg = r.ok && r.body && r.body.ok === true ? "Acknowledged." : U.trades.why(r, "Couldn’t acknowledge."); trReview(rv.tid); },
@@ -1037,6 +1104,7 @@
   // received are on the owner's MFL roster.
   var TR_ACT = { accept: { ok: "Trade accepted", no: "Trade NOT accepted" }, reject: { ok: "Offer declined", no: "Offer NOT declined" }, revoke: { ok: "Offer canceled", no: "Offer NOT canceled" } };
   function trAct(verb, tid, note) {
+    if (copyHeld()) return;   // a saved copy is on screen: nothing is sent
     var me = trMe(), o = trOffer(tid), M = TR_ACT[verb]; if (!me || !o || !M || S.tr.busy) return;
     if (verb === "accept" && !(S.tr.rv && S.tr.rv.data && S.tr.rv.data.canAccept && U.trades.gate(S).ok)) return;
     var x = U.trades.offerSides(S, o, me), head = { okTitle: M.ok, noTitle: M.no };
@@ -1117,6 +1185,7 @@
   function cxExtOpen(pid) { S.cx.ext = { pid: pid, kind: "ext", opt: null, busy: false }; S.sheet = "cxext"; render(); }
   // Contracts R17b (Keith 2026-11-29 "Yes": Extend first): one extension, the payload from the Front Office mirror, confirmed only from MFL's read-back
   function cxExtend() {
+    if (copyHeld()) return;   // a saved copy is on screen: nothing is sent
     var X = S.cx && S.cx.ext, p = X && S.model && S.model.byId[X.pid];
     if (!X || X.busy || !p || !U.submit || !S.submitMode || !(S.me && S.me.signedIn && S.me.fid === p.franchiseId)) return;
     if (X.kind === "mym") return cxMym(X, p);
@@ -1171,6 +1240,7 @@
   }
   // the IDENTICAL extension request, as stored when it was first sent; nothing about it can be changed here
   function cxResend(pid) {
+    if (copyHeld()) return;   // a saved copy is on screen: nothing is sent
     var p = S.model && S.model.byId[pid], x = p && S.cxUi ? S.cxUi.sentOf(S, p) : null;
     if (!p || !x || !(S.cxResendOk && S.cxResendOk[pid]) || x.kind !== "extend" || !x.payload || !U.submit || !S.submitMode || !(S.me && S.me.signedIn && S.me.fid === p.franchiseId)) return;
     if (String(x.payload.contract_info || "") !== String(x.sent || "")) return;
@@ -1182,6 +1252,7 @@
   }
   // Contracts R17c (Keith 2026-11-29 "Next"): one MYM, the payload from the phone app's MYM mirror, confirmed only from MFL's read-back
   function cxMym(X, p) {
+    if (copyHeld()) return;   // a saved copy is on screen: nothing is sent
     var payload = (X.opt === 2 || X.opt === 3) ? S.cxUi.mymPayload(S, cfg, p, X.opt) : null;
     if (!payload || S.cxUi.sentHold(S, p)) return;
     X.busy = true; S.cxUi.markSent(S, p, "sending", "", payload.contract_info);
@@ -1362,6 +1433,7 @@
   function mkName(pid) { var x = MK().info(S, pid); return x ? x.name : "Player " + pid; }
   // One group, sent only after a fresh read shows MFL still holds what the sheet started from. A lost reply is settled by reading MFL back.
   function mkSendBid() {
+    if (copyHeld()) return;   // a saved copy is on screen: nothing is sent
     var bs = S.mk.bs, me = mkMe(), M = MK();
     if (!bs || !me || S.mk.busy || !bs.where || !bs.round || !M.changed(bs)) return;
     S.mk.busy = true; render(true);
@@ -1389,6 +1461,7 @@
     }, function (e) { mkResult(Object.assign(head, { state: "refused", text: "Nothing was sent.", reason: "Couldn’t check your bids on MFL." })); });
   }
   function mkSendAdd() {
+    if (copyHeld()) return;   // a saved copy is on screen: nothing is sent
     var ad = S.mk.ad, me = mkMe(), M = MK();
     if (!ad || !me || S.mk.busy) return;
     S.mk.busy = true; render(true);
@@ -1557,7 +1630,7 @@
       return;
     }
     loader.clearErrors();
-    if (!S.model || S.load.core === "loading" || S.load.core === "error") { loadCore(); return; }
+    if (!S.model || S.copy || S.load.core === "loading" || S.load.core === "error") { loadCore(); return; }   // a saved copy on screen: read fresh (Codex MAT-2)
     if (S.lgd.st && S.lgd.st.state === "loading") S.lgd.st = null;
     if (S.lgd.fs && S.lgd.fs.state === "loading") S.lgd.fs = null;
     render(true);
@@ -1758,5 +1831,7 @@
   });
 
   applySkin();
+  if (U.submit && U.submit.setHold) U.submit.setHold(function () { return !!S.copy; });   // the net under copyHeld: nothing is sent while a saved copy is on screen
+  showCopy();
   loadCore();
 })();

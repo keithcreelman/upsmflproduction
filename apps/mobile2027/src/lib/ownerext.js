@@ -248,6 +248,7 @@
     function close() { var X = S.ox.sheet; if (X && X.busy) return; S.ox.sheet = null; S.sheet = null; E.render(); if (X && X.reloadOnClose && E.reload) E.reload(); }
     // ONE send per confirmation. The flag is set before anything else happens, so a second tap (or a sheet reopened meanwhile) sends nothing.
     function confirm() {
+      if (E.held && E.held()) return Promise.resolve(null);   // a saved copy is on screen (app.js copyHeld shows "Not sent"): nothing is sent
       var X = S.ox.sheet, p = X && p0(X.pid);
       if (!X || X.busy || X.step !== "confirm" || !p || !mine(S, p) || S.ox.sending[X.pid]) return Promise.resolve(null);
       var c = chosen(X); if (!c) return Promise.resolve(null);
