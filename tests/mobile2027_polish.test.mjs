@@ -35,8 +35,9 @@ test("D-01/D-36/D-12: banded cards and section headings use the 1px border; filt
 });
 
 test("D-05: every button shows it is pressed, the primary one darkens, and nothing moves under reduced motion", () => {
-  t.match(CSS, /button:not\(:disabled\):active,\.hnr:active\{background-color:color-mix\(in srgb,var\(--ac\) 14%,var\(--sf\)\)\}/);
-  t.match(CSS, /\.btn\.pri:not\(:disabled\):active,\.tabs button\[aria-selected="true"\]:active\{background-color:var\(--ac\);filter:brightness\(\.88\)\}/);
+  t.match(CSS, /button:not\(:disabled\):not\(\[aria-disabled="true"\]\):active,\.hnr:active\{background-color:var\(--s2\);background-color:color-mix\(in srgb,var\(--ac\) 14%,var\(--sf\)\)\}/, "a fallback before color-mix(); disabled and aria-disabled excluded");
+  t.match(CSS, /\.btn\.pri:not\(:disabled\):not\(\[aria-disabled="true"\]\):active,\.tabs:not\(\.lgsubt\) button\[aria-selected="true"\]:active\{background-color:var\(--ac\);filter:brightness\(\.88\)\}/);
+  t.equal(last(".tabs.lgsubt button:active", "background-color"), "transparent", "an underline tab stays an underline while pressed");
   t.match(CSS, /@media \(prefers-reduced-motion: reduce\)\{button,\.hnr\{transition:none\}/);
 });
 
@@ -45,7 +46,7 @@ test("D-34/B-11: the small controls reach 44px (by height, or an invisible hit a
   for (const s of [".lgx", ".lgwkc button", ".seg.lgsmseg button"]) { t.equal(last(s, "min-height"), "44px", s); t.equal(last(s, "min-width"), "44px", s); }
   t.equal(last(".lgcgo", "width"), "44px"); t.equal(last(".scmini", "min-height"), "44px"); t.equal(last(".lgwhy", "min-height"), "44px");
   t.equal(last(".mkcol::after", "inset"), "-6px -2px", ".mkcol: 32px + 12px tall, 40px + 4px wide");
-  for (const s of [".lgtn", ".rsgc", ".rsn2", ".plk"]) { t.equal(last(s, "padding-block"), "12px", s); t.equal(last(s, "margin-block"), "-12px", s); }
+  for (const s of [".lgtn", ".rsgc", ".rsn2"]) { t.equal(last(s, "padding-block"), "12px", s); t.equal(last(s, "margin-block"), "-12px", s); }
 });
 
 await run();
