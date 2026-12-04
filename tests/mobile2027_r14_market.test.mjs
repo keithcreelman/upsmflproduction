@@ -317,8 +317,27 @@ test("Codex round 1: no draft without a known waiver run; another team's drafts 
   // MAT-1: the cart is never sent under another team's sign-in
   const src = read("app.js");
   t.match(src, /if \(S\.mk\.cart && S\.mk\.cart\.fid !== me\) S\.mk\.cart = null;/);
-  t.match(src, /if \(!me \|\| S\.mk\.busy \|\| !S\.mk\.cart \|\| S\.mk\.cart\.fid !== me \|\| cartExpire\(\)\) \{ render\(\); return; \}/);
+  t.match(src, /if \(!me \|\| S\.mk\.busy \|\| !S\.mk\.cart \|\| S\.mk\.cart\.fid !== me \|\| cartExpire\(S\.mk\.cart\.runAt && Date\.now\(\) >= S\.mk\.cart\.runAt\)\)/);
+  // MAT-4: drafts whose run has started are cleared on the next save, not moved to the next run
+  t.match(src, /if \(S\.mk\.cart && S\.mk\.cart\.runAt && Date\.now\(\) >= S\.mk\.cart\.runAt\) cartExpire\(true\);\n    if \(S\.mk\.cart\) S\.mk\.cart\.runAt = mkRunAt\(\);/);
   t.match(src, /if \(S\.mk\) cartLoad\(\);   \/\/ Home/);
+});
+
+test("Codex round 2 (MAT-4): drafts for a run that has started are cleared when another bid is saved, never moved to the next run", async () => {
+  const next = Math.floor(Date.now() / 1000) + 5 * 3600;
+  const storage = { ups_mfl_user_id: "owner-token", "ups2027-p0-bidcart": JSON.stringify({ v: 1, L: "25625", Y: "2026", fid: ME, runAt: Date.now() - 5000,
+    rounds: { 1: { base: [], work: [{ add_pid: "90001", bid_dollars: 2000, drop_pid: "" }] } } }) };
+  const a = boot({ storage, runUnix: next }); await tick(60);
+  // the kept cart is inside the 15 s settle: still listed until a save or a send touches it
+  await a.click({ "data-act": "nav", "data-v": "market" }); await tick(60);
+  await a.click({ "data-act": "mkgo", "data-pid": "90004" });
+  const where = a.html().includes('data-act="mkwhere"'); if (where) await a.change({ "data-act": "mkwhere" }, "new");
+  await a.click({ "data-act": "mksave" });
+  const kept = JSON.parse(storage["ups2027-p0-bidcart"]);
+  t.deepEqual(Object.values(kept.rounds).map((d) => d.work.map((p) => p.add_pid)), [["90004"]], "only the new bid is kept");
+  t.ok(Object.values(kept.rounds).every((d) => d.work.every((p) => p.add_pid !== "90001")), "the old run's bid is gone");
+  t.equal(kept.runAt, next * 1000, "the new draft is for the next run");
+  t.equal(a.W.posts.length, 0);
 });
 
 test("Unsent bids hold the background refresh, like a trade being built; Home lists them first (Needs you), opening Market › Bids", () => {

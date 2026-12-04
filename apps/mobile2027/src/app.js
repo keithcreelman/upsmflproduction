@@ -1548,8 +1548,11 @@
     // Codex MAT-2: a draft is kept only for a known waiver run (so it can never drift into a later one)
     if (!(mkRunAt() > Date.now())) { bs.noRun = true; render(true); return; }
     cartLoad();   // (expires drafts whose run has passed, with its note)
-    if (S.mk.cart) S.mk.cart.runAt = mkRunAt();   // the run moved (MFL's calendar) but hasn't passed: the drafts are for the next run either way
-    else S.mk.cartNote = "";
+    // Codex MAT-4: drafts whose run has STARTED (even inside the 15 s settle) are cleared, never carried into the next run; a run that moved
+    // but hasn't happened yet keeps its drafts (they are for the next run either way)
+    if (S.mk.cart && S.mk.cart.runAt && Date.now() >= S.mk.cart.runAt) cartExpire(true);
+    if (S.mk.cart) S.mk.cart.runAt = mkRunAt();
+    else if (!S.mk.cartNote || !/cleared/.test(S.mk.cartNote)) S.mk.cartNote = "";
     M.cartPut(S, bs, mkRunAt(), me); cartSave();
     var back = S.mk.fromCart && M.cartRounds(S).length;
     S.mk.bs = null; S.mk.fromCart = false; S.sheet = back ? "mkcart" : null; render();
@@ -1591,7 +1594,7 @@
     if (copyHeld()) return;   // a saved copy is on screen: nothing is sent
     var me = mkMe(), M = MK();
     cartLoad();   // drops another team's drafts first
-    if (!me || S.mk.busy || !S.mk.cart || S.mk.cart.fid !== me || cartExpire()) { render(); return; }
+    if (!me || S.mk.busy || !S.mk.cart || S.mk.cart.fid !== me || cartExpire(S.mk.cart.runAt && Date.now() >= S.mk.cart.runAt)) { S.sheet = S.mk.cart ? S.sheet : null; render(); return; }   // MAT-4: never into a run that has started
     var rounds = M.cartRounds(S); if (!rounds.length) return;
     S.mk.busy = true; render(true);
     var head = { okTitle: "Bids saved on MFL", noTitle: "Bids NOT saved" };
