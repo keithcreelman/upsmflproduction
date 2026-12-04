@@ -99,8 +99,13 @@
   // a view-only copy. Extend asks the worker first; only its explicit enabled: true switches to the server's flow, anything else keeps Extend as it was.
   S.oxUi = S.cxUi && S.writes && cfg.ownerExtension === true && U.ownerExt && U.submit && U.submit.extensionOptions ? U.ownerExt : null;
   S.oxOn = !!S.oxUi;
+  // off-season plan item 2 (#1503): the owner's own MYM through the worker (#1607), like Extend above (config ownerMym)
+  S.omUi = S.cxUi && S.writes && cfg.ownerMym === true && U.ownerMym && U.submit && U.submit.mymOptions ? U.ownerMym : null;
+  S.omOn = !!S.omUi;
+  S.om = S.omUi ? U.ownerMym.fresh() : null;
   S.ox = S.oxUi ? U.ownerExt.fresh() : null;
   var OXC = S.oxUi ? U.ownerExt.controller({ S: S, cfg: cfg, submit: U.submit, held: function () { return copyHeld(); }, render: function (k) { render(k); }, reload: function () { S.profile = null; S.penalty = { state: "idle" }; loadCore(); } }) : null;
+  var OMC = S.omUi ? U.ownerMym.controller({ S: S, cfg: cfg, submit: U.submit, held: function () { return copyHeld(); }, render: function (k) { render(k); }, reload: function () { S.profile = null; S.penalty = { state: "idle" }; loadCore(); } }) : null;
   // Players (R22, Keith 2026-11-30 "go"): search every player and the season's leaders, from the 🔍 in every heading; live targets only
   S.fdUi = S.submitMode && U.finder ? U.finder : null;
   S.fd = S.fdUi ? U.finder.fresh() : null;
@@ -188,7 +193,8 @@
     ensureBreakdowns();
     ensureProjections(false);
     ensureStatPools();
-    if (OXC && S.ox.want) { var oxw = S.ox.want; S.ox.want = null; OXC.probe(oxw); }   // #1577: the worker's answer for an Extend on screen (once per player)
+    if (OXC && S.ox.want) { var oxw = S.ox.want; S.ox.want = null; OXC.probe(oxw); }
+    if (OMC && S.om.want) { var omw = S.om.want; S.om.want = null; OMC.probe(omw); }   // #1607: the worker's answer for a MYM on screen (once per player)   // #1577: the worker's answer for an Extend on screen (once per player)
   }
 
   // ---- R9: bring newly opened Breakdown content into view, keeping the player in view ----
@@ -863,7 +869,8 @@
   function canRefresh() {
     return !!S.model && !S.copy && !S.sample.on && S.load.core !== "loading" && !S.sheet && !S.profile && !(S.fd && S.fd.open) &&
       !(S.submit && S.submit.state === "sending") && !(S.mk && S.mk.busy) && !(S.tr && S.tr.busy) && !(S.cx && S.cx.ext && S.cx.ext.busy) &&
-      !(S.ox && S.ox.sending && Object.keys(S.ox.sending).some(function (k) { return S.ox.sending[k]; })) && !ownPlan() && !trDraftOpen() && !mkCartOpen();
+      !(S.ox && S.ox.sending && Object.keys(S.ox.sending).some(function (k) { return S.ox.sending[k]; })) &&
+      !(S.om && S.om.sending && Object.keys(S.om.sending).some(function (k) { return S.om.sending[k]; })) && !ownPlan() && !trDraftOpen() && !mkCartOpen();
   }
   // round 5 MAT-1: a trade being built (or countered) is the owner's work: the refresh waits rather than swap the league under it or drop it
   function trDraftOpen() {
@@ -880,6 +887,7 @@
     if (S.mk && !S.mk.busy) { S.mk.bs = null; S.mk.ad = null; }
     if (S.cx && S.cx.ext && !S.cx.ext.busy) S.cx.ext = null;
     if (S.ox && S.ox.sheet && !S.ox.sheet.busy) S.ox.sheet = null;
+    if (S.om && S.om.sheet && !S.om.sheet.busy) S.om.sheet = null;
   }
   function maybeRefresh() {
     var now = Date.now();
@@ -1940,6 +1948,14 @@
     else if (act === "oxchk" && OXC) OXC.check();
     else if (act === "oxagain" && OXC) OXC.again();
     else if (act === "oxno" && OXC) OXC.close();
+    else if (act === "ommym" && OMC) OMC.open(v, null);   // #1607: the worker's own MYM (shown only after it answered enabled: true)
+    else if (act === "omopt" && OMC) OMC.choose(v);
+    else if (act === "omnext" && OMC) OMC.review();
+    else if (act === "omback" && OMC) OMC.back();
+    else if (act === "omgo" && OMC) OMC.confirm();
+    else if (act === "omchk" && OMC) OMC.check();
+    else if (act === "omagain" && OMC) OMC.again();
+    else if (act === "omno" && OMC) OMC.close();
     else if (act === "cxmym" && S.cx && S.submitMode && S.contractWrites) { S.cx.ext = { pid: v, kind: "mym", opt: null, busy: false }; S.sheet = "cxext"; render(); }
     else if (act === "cxopt" && S.cx && S.cx.ext && !S.cx.ext.busy) { S.cx.ext.opt = v === "L" && S.cx.ext.kind !== "mym" ? "L" : parseInt(v, 10); S.cx.ext.y2 = null; S.cx.ext.y2txt = null; render(true); }
     else if (act === "cxextno" && S.cx && S.cx.ext && !S.cx.ext.busy) { S.cx.ext = null; S.sheet = null; render(); }

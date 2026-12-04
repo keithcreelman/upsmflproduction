@@ -106,7 +106,7 @@
     "/api/trades/3way", "/api/trades/3way/cancel", "/api/trades/3way/recheck", "/api/trades/3way/respond",
     "/api/waivers/bbid-plan", "/api/waivers/fcfs",
     "/commish-contract-update", "/offer-mym",
-    "/api/contracts/extension"];   // the owner's own extension where the worker applies it (#1577; config ownerExtension)   // Contracts R17b (Keith 2026-11-29): an extension, through the classic app's route with the owner's own sign-in   // Market R14 (Keith 2026-11-28): the classic app's blind-bid group and first-come add   // respond: a partner's answer (test worker only)   // Trades v2 (Keith 2026-11-26): the classic app's 3-team routes
+    "/api/contracts/extension", "/api/contracts/mym"];   // + the owner's own MYM where the worker applies it (#1607; config ownerMym)   // the owner's own extension where the worker applies it (#1577; config ownerExtension)   // Contracts R17b (Keith 2026-11-29): an extension, through the classic app's route with the owner's own sign-in   // Market R14 (Keith 2026-11-28): the classic app's blind-bid group and first-come add   // respond: a partner's answer (test worker only)   // Trades v2 (Keith 2026-11-26): the classic app's 3-team routes
   function post(cfg, route, bodyObj, key, params) {
     if (viewOnly(cfg)) return Promise.reject(new Error("View-only copy: nothing was sent"));
     if (held()) return Promise.reject(new Error("Saved copy on screen: nothing was sent"));
@@ -365,7 +365,30 @@
     if (!token()) return Promise.resolve({ status: "no_answer" });
     return getJson(address(cfg, "/api/contracts/extension-status", oxParams(cfg, fid, pid))).then(oxReply, function () { return { status: "no_answer" }; });
   }
-  root.UPS2027.submit = { setHold: setHold, held: held, extensionOptions: extensionOptions, extensionSend: extensionSend, extensionStatus: extensionStatus, extStatusOk: extStatusOk, token: token, signOut: signOut, whoami: whoami, lineup: lineup, rosterMove: rosterMove, extend: extend, mym: mym, contractOnMfl: contractOnMfl, teamContracts: teamContracts, mflStarters: mflStarters,
+  // ---- Owner MYM (#1607; only where config.ownerMym is true): the same contract as the owner extension above. The worker decides eligibility
+  // and the 2- and 3-year terms, claims the player once per season and applies the MYM to MFL; the page echoes the exact contract it showed.
+  function mymOptions(cfg, fid, pid) {
+    if (viewOnly(cfg) || !token()) return Promise.resolve({ enabled: false });
+    return getJson(address(cfg, "/api/contracts/mym-options", oxParams(cfg, fid, pid))).then(function (r) {
+      var b = r.body && typeof r.body === "object" ? r.body : {};
+      if (b.enabled !== true) return { enabled: false };
+      if (r.status !== 200 || !b.ok) return { enabled: true, eligible: false, options: [], reason: String(b.reason || "unavailable"), detail: plain(b.message) || "Couldn’t load the options. Nothing was changed." };
+      return b;
+    }, function () { return { enabled: false, offline: true }; });
+  }
+  // req: { option: "mym2" | "mym3", expected: the contract text the owner confirmed }
+  function mymSend(cfg, fid, pid, req) {
+    if (viewOnly(cfg)) return Promise.resolve({ status: "refused", reason: "view_only", message: "This review copy can’t send anything." });
+    if (!token()) return Promise.resolve({ status: "refused", reason: "unauthenticated", message: "Not signed in." });
+    var body = { franchise_id: pad4(fid), player_id: String(pid), option: String((req && req.option) || ""), expected_contract_info: String((req && req.expected) || "") };
+    var key = newKey();
+    return post(cfg, "/api/contracts/mym", body, key, { YEAR: cfg.season }).then(function (r) { return keyed(oxReply(r), key); }, function () { return { status: "no_answer", key: key }; });
+  }
+  function mymStatus(cfg, fid, pid) {
+    if (!token()) return Promise.resolve({ status: "no_answer" });
+    return getJson(address(cfg, "/api/contracts/mym-status", oxParams(cfg, fid, pid))).then(oxReply, function () { return { status: "no_answer" }; });
+  }
+  root.UPS2027.submit = { setHold: setHold, held: held, extensionOptions: extensionOptions, extensionSend: extensionSend, extensionStatus: extensionStatus, mymOptions: mymOptions, mymSend: mymSend, mymStatus: mymStatus, extStatusOk: extStatusOk, token: token, signOut: signOut, whoami: whoami, lineup: lineup, rosterMove: rosterMove, extend: extend, mym: mym, contractOnMfl: contractOnMfl, teamContracts: teamContracts, mflStarters: mflStarters,
     trades: { offers: tradeOffers, assets: tradeAssets, lock: tradeLock, rosterIds: rosterIds, check: tradeCheck, action: tradeAction, create: tradeCreate,
       threeList: threeList, threeCreate: threeCreate, threeCancel: threeCancel, threeRecheck: threeRecheck, threeRespond: threeRespond, threeDetail: threeDetail, counter: tradeCounter, weekProj: weekProj, seasonScores: seasonScores, liveScoring: liveScoring, detailed: detailed, nflSchedule: nflSchedule, standings: standings },
     waivers: { state: waiverState, availability: waiverAvail, pending: waiverPending, hotCold: hotCold, freeAgents: freeAgents, bid: bidGroup, bidPlan: bidPlan, add: addNow } };

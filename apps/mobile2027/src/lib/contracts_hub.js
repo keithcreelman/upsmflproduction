@@ -235,7 +235,9 @@
         var direct = S.submitMode && S.contractWrites !== false && mine(S, p) && !sentHold(S, p) && (o.key === "mym" || (o.key === "extend" && extOptions(p).length));   // R33: never where contract writes are off
         // #1577: once the worker answered enabled: true for him, his Extend chip opens the worker's own flow; otherwise nothing here changes
         var ox = o.key === "extend" && S.submitMode && S.oxUi && mine(S, p) && S.oxUi.serverOn(S, p);
-        var act = ox ? 'data-act="oxext" data-v="' + esc(p.id) + '"' : direct ? 'data-act="' + (o.key === "mym" ? "cxmym" : "cxext") + '" data-v="' + esc(p.id) + '"' : 'data-act="card" data-pid="' + esc(p.id) + '" data-tab="contract"';
+        // #1607: the same for MYM once the worker answered enabled: true for him (his owner only)
+        var om = o.key === "mym" && S.submitMode && S.omUi && mine(S, p) && (S.omUi.want(S, p), S.omUi.serverOn(S, p));
+        var act = ox ? 'data-act="oxext" data-v="' + esc(p.id) + '"' : om ? 'data-act="ommym" data-v="' + esc(p.id) + '"' : direct ? 'data-act="' + (o.key === "mym" ? "cxmym" : "cxext") + '" data-v="' + esc(p.id) + '"' : 'data-act="card" data-pid="' + esc(p.id) + '" data-tab="contract"';
         var when = o.dl && o.dl.date ? daysText(n) : "";
         return '<button class="cxa' + cls + '" ' + act + ' aria-label="' + esc(o.label + " " + p.name + (o.dl && o.dl.date ? ", open until " + fmtWhen(o.dl) : "")) + '">' + esc(o.label) + (when ? " · " + esc(when) : "") + "</button>";
       }).join("") + "</div>";
@@ -266,6 +268,12 @@
         if (S.oxUi.serverOn(S, p)) return '<button class="btn pri cxpb" data-act="oxext" data-v="' + esc(p.id) + '" aria-label="' + esc(o.label + " " + p.name + (when ? ", " + when : "")) + '">' + esc(o.label) + (left ? " · " + esc(left) : "") + "</button>";
         // while the answer is on its way, say so (never the "no price" line, which is about today's flow)
         if (S.oxUi.checking && S.oxUi.checking(S, p)) return '<div class="cxpi" aria-busy="true"><span><b>' + esc(o.label) + "</b> open" + (when ? " " + esc(when) : "") + "</span><small>Getting his extension price…</small></div>";
+      }
+      // #1607: his owner's MYM asks the worker once (lib/ownermym.js); only its enabled: true replaces what follows with the worker's own flow
+      if (o.key === "mym" && own && S.omUi) {
+        S.omUi.want(S, p);
+        if (S.omUi.serverOn(S, p)) return '<button class="btn pri cxpb" data-act="ommym" data-v="' + esc(p.id) + '" aria-label="' + esc(o.label + " " + p.name + (when ? ", " + when : "")) + '">' + esc(o.label) + (left ? " · " + esc(left) : "") + "</button>";
+        if (S.omUi.checking && S.omUi.checking(S, p)) return '<div class="cxpi" aria-busy="true"><span><b>' + esc(o.label) + "</b> open" + (when ? " " + esc(when) : "") + "</span><small>Checking his Mid-Year Multi…</small></div>";
       }
       if (go) return '<button class="btn pri cxpb" data-act="' + (o.key === "mym" ? "cxmym" : "cxext") + '" data-v="' + esc(p.id) + '" aria-label="' + esc(o.label + " " + p.name + (when ? ", " + when : "")) + '">' + esc(o.label) + (left ? " · " + esc(left) : "") + "</button>" + note;
       // #1572 (Keith's phone review, Kirk Cousins): three separate facts, never folded into one: WHY the action is open (the window rule that
