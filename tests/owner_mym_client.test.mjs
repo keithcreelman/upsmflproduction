@@ -22,7 +22,7 @@ function setup(envOver) {
   mfl.st.rosters = { "0003": [{ id: "15000", salary: 1000, status: "ROSTER" }] };
   mfl.st.salaries = [{ ...ORIG }];
   mfl.st.transactions = [{ type: "BBID_WAIVER", franchise: "0003", transaction: "15000,|1000|", timestamp: String(Math.floor(Date.now() / 1000) - 3 * 86400) }];
-  mfl.st.exportBody = { players: { players: { player: [{ id: "15000", name: "Rookie, Test", position: "WR", status: "R" }] } } };
+  mfl.st.exportBody = { nflSchedule: { nflSchedule: { matchup: [{ kickoff: String(Math.floor(Date.parse("2026-09-11T00:20:00Z") / 1000)) }] } }, players: { players: { player: [{ id: "15000", name: "Rookie, Test", position: "WR", status: "R" }] } } };
   mfl.install();
   const log = [];
   const wf = workerFetch(env, log);

@@ -29,8 +29,8 @@
 //                the status read re-reads MFL; the commissioner may release it (then only the same MYM may be sent again)
 //   mfl_refused  MFL answered with an explicit error and still shows the old contract: may be tried again
 //   released     the commissioner released an unconfirmed claim after checking MFL. The owner can't send it again (the
-//                lost original may still land); the commissioner enters the MYM by hand if it should stand
-//   withdrawn    refused after the claim (the count re-read), never sent: may be tried again
+//                lost original may still land, and if MFL later shows it, a status read records it as applied); it
+//                still counts toward the four; the commissioner enters the MYM by hand if it should stand
 //   expired      a claim that never reached "sending" and is older than CLAIM_STALE_MS: never sent
 //
 // Pure decisions are exported for tests; every read and write is injected (deps) so the route in index.js stays thin.
@@ -137,12 +137,17 @@ export function evaluateOwnerMym(rv, fid) {
     const unreadable = f.final || /unreadable|guard_error/.test(s(f.rule));
     return refuse(unreadable ? 503 : 422, s(f.rule) || "mym_not_allowed", f.detail || "A Mid-Year Multi isn't allowed for this player now (§C3).");
   }
+  // the four, counting owner MYMs that may be in MFL without a history row yet (the claim re-checks it atomically)
+  if (rv.teamCount == null || !Number.isInteger(Number(rv.teamCount))) return refuse(503, "mym_count_unreadable", "We couldn't check how many Mid-Year Multis your team has used this season, so nothing was changed. Please try again in a few minutes.");
+  if (Number(rv.teamCount) >= MYM_MAX_PER_SEASON) return refuse(422, "mym_season_cap", `Your team has already used ${rv.teamCount} of ${MYM_MAX_PER_SEASON} Mid-Year Multis this season, counting any still being confirmed (§C3).`);
+  // the Week 1 kickoff separates a pre-season pickup (the commissioner's) from an in-season one: unknown = refuse
+  if (!(Number(rv.week1KickoffUnix) > 0)) return refuse(503, "schedule_unreadable", "MFL's NFL schedule couldn't be read, so this Mid-Year Multi can't be checked. Nothing was changed; try again in a moment.");
   const win = rv.guard && rv.guard.window;
   // only an in-season pickup clock (or one a trade carried) is decided here; any other origin is the commissioner's
   if (!win || !win.allowed || !(Number(win.closes_unix) > 0)) {
     return refuse(422, "needs_commissioner", `This player wasn't picked up in-season, so his Mid-Year Multi deadline is the commissioner's to confirm. ${ASK}`);
   }
-  return { ok: true, salary, isRookie: rv.isRookie, closes_unix: Number(win.closes_unix), used: rv.guard.cap ? rv.guard.cap.used : null };
+  return { ok: true, salary, isRookie: rv.isRookie, closes_unix: Number(win.closes_unix), used: Number(rv.teamCount) };
 }
 
 /** What the owner may choose. */
@@ -171,9 +176,6 @@ export const MYM_RUNS_DDL = [
   attempt INTEGER NOT NULL DEFAULT 1, history_recorded INTEGER NOT NULL DEFAULT 0,
   requested_at_utc TEXT NOT NULL, sent_at_utc TEXT, settled_at_utc TEXT, updated_at_utc TEXT NOT NULL,
   PRIMARY KEY (league_id, season, player_id))`,
-  // one MYM per team in flight, from the claim until its history row is written: the count read after a claim holds every earlier one
-  `CREATE UNIQUE INDEX IF NOT EXISTS ux_owner_mym_team_in_flight ON ${MYM_RUNS_TABLE} (league_id, season, franchise_id)
-     WHERE state IN ('claimed', 'sending', 'unconfirmed') OR (state = 'applied' AND history_recorded = 0)`,
   `CREATE INDEX IF NOT EXISTS ix_owner_mym_team_state ON ${MYM_RUNS_TABLE} (league_id, season, franchise_id, state)`,
 ];
 export const OPEN_STATES = Object.freeze(["claimed", "sending", "unconfirmed"]);
@@ -203,7 +205,7 @@ export function decideExistingMym(row, hash, nowMs) {
     if (Number.isFinite(age) && age >= 0 && age < CLAIM_STALE_MS) return { action: "reply", http: 409, body: { ok: false, status: "in_progress", ...base, message: "A Mid-Year Multi for this player is already being processed." } };
     return { action: "reclaim" };
   }
-  if (st === "mfl_refused" || st === "withdrawn" || st === "expired") return { action: "reclaim" };
+  if (st === "mfl_refused" || st === "expired") return { action: "reclaim" };
   if (st === "released") {
     // the lost original may still land in MFL: it is never sent again from here; the commissioner decides
     return { action: "reply", http: 409, body: { ok: false, status: "released_to_commissioner", ...base, message: "Your earlier Mid-Year Multi for this player was sent but never confirmed, and the commissioner is handling it. Ask the commissioner; nothing was sent again." } };
@@ -223,10 +225,18 @@ export async function getMymRun(db, k) {
   return await db.prepare(`SELECT * FROM ${MYM_RUNS_TABLE} WHERE league_id = ? AND season = ? AND player_id = ?`).bind(k.leagueId, k.season, k.playerId).first();
 }
 
-/** The team's MYM in flight on ANOTHER player (claimed, sent, or applied with its history not yet written). */
-export async function openTeamRun(db, k, fid) {
-  return await db.prepare(`SELECT player_id, state FROM ${MYM_RUNS_TABLE} WHERE league_id = ? AND season = ? AND franchise_id = ? AND (state IN ('claimed', 'sending', 'unconfirmed') OR (state = 'applied' AND history_recorded = 0)) AND player_id <> ? LIMIT 1`)
-    .bind(k.leagueId, k.season, fid, k.playerId).first();
+// The MYMs that count against a team's four, besides this player: its recorded ones, and its owner MYMs that may be in
+// MFL without a history row yet. Binds: league, season, team, player (×1 each, in this order, via capBinds).
+const CAP_COUNT = `((SELECT COUNT(*) FROM ups_mym_submissions WHERE season = ? AND franchise_id = ? AND league_id = ? AND COALESCE(dry_run, 0) = 0)
+  + (SELECT COUNT(*) FROM ${MYM_RUNS_TABLE} WHERE league_id = ? AND season = ? AND franchise_id = ? AND player_id <> ?
+       AND (state IN ('claimed', 'sending', 'unconfirmed', 'released') OR (state = 'applied' AND history_recorded = 0))))`;
+const capBinds = (k, fid) => [k.season, fid, k.leagueId, k.leagueId, k.season, fid, k.playerId];
+
+/** The team's count, for the refusal message. null = unreadable. */
+export async function teamMymCount(db, k, fid) {
+  const r = await db.prepare(`SELECT ${CAP_COUNT} AS n`).bind(...capBinds(k, fid)).first();
+  const n = r && r.n != null ? Number(r.n) : NaN;
+  return Number.isInteger(n) && n >= 0 ? n : null;
 }
 
 /** A team's claims that were validated but never sent and are old enough that their request is over. */
@@ -237,20 +247,21 @@ export async function expireStaleTeamClaims(db, k, fid, nowMs) {
     WHERE league_id = ? AND season = ? AND franchise_id = ? AND state = 'claimed' AND updated_at_utc < ? AND player_id <> ?`).bind(nowIso, nowIso, k.leagueId, k.season, fid, cutoff, k.playerId).run();
 }
 
-/** Insert the claim if none exists. { won, row }. A conflict on the player OR an open claim of the team's means not won. */
+/** Insert the claim if none exists for the player AND the team is under four. { won }. */
 export async function claimMymRun(db, k, f, nowIso) {
-  const res = await db.prepare(`INSERT OR IGNORE INTO ${MYM_RUNS_TABLE} (league_id, season, player_id, franchise_id, option_key, request_hash, terms_json, prior_json, sub_type, state, requested_at_utc, updated_at_utc)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'claimed', ?, ?)`)
-    .bind(k.leagueId, k.season, k.playerId, f.franchiseId, f.option, f.hash, JSON.stringify(f.terms), JSON.stringify(f.prior), f.subType || null, nowIso, nowIso).run();
-  return { won: Number(res && res.meta && res.meta.changes) === 1, row: await getMymRun(db, k) };
+  const res = await db.prepare(`INSERT INTO ${MYM_RUNS_TABLE} (league_id, season, player_id, franchise_id, option_key, request_hash, terms_json, prior_json, sub_type, state, requested_at_utc, updated_at_utc)
+    SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, 'claimed', ?, ? WHERE ${CAP_COUNT} < ${MYM_MAX_PER_SEASON}
+    ON CONFLICT(league_id, season, player_id) DO NOTHING`)
+    .bind(k.leagueId, k.season, k.playerId, f.franchiseId, f.option, f.hash, JSON.stringify(f.terms), JSON.stringify(f.prior), f.subType || null, nowIso, nowIso, ...capBinds(k, f.franchiseId)).run();
+  return { won: Number(res && res.meta && res.meta.changes) === 1 };
 }
 
-/** Take over a finished or never-sent claim — only if it is still exactly the row we judged (compare-and-set). */
+/** Take over a finished or never-sent claim — only if it is still exactly the row we judged and the team is under four. */
 export async function reclaimMymRun(db, k, old, f, nowIso) {
-  const res = await db.prepare(`UPDATE OR IGNORE ${MYM_RUNS_TABLE} SET franchise_id = ?, option_key = ?, request_hash = ?, terms_json = ?, prior_json = ?, sub_type = ?, state = 'claimed', detail = NULL,
+  const res = await db.prepare(`UPDATE ${MYM_RUNS_TABLE} SET franchise_id = ?, option_key = ?, request_hash = ?, terms_json = ?, prior_json = ?, sub_type = ?, state = 'claimed', detail = NULL,
       attempt = attempt + 1, history_recorded = 0, requested_at_utc = ?, sent_at_utc = NULL, settled_at_utc = NULL, updated_at_utc = ?
-    WHERE league_id = ? AND season = ? AND player_id = ? AND state = ? AND updated_at_utc = ?`)
-    .bind(f.franchiseId, f.option, f.hash, JSON.stringify(f.terms), JSON.stringify(f.prior), f.subType || null, nowIso, nowIso, k.leagueId, k.season, k.playerId, s(old.state), s(old.updated_at_utc)).run();
+    WHERE league_id = ? AND season = ? AND player_id = ? AND state = ? AND updated_at_utc = ? AND ${CAP_COUNT} < ${MYM_MAX_PER_SEASON}`)
+    .bind(f.franchiseId, f.option, f.hash, JSON.stringify(f.terms), JSON.stringify(f.prior), f.subType || null, nowIso, nowIso, k.leagueId, k.season, k.playerId, s(old.state), s(old.updated_at_utc), ...capBinds(k, f.franchiseId)).run();
   return Number(res && res.meta && res.meta.changes) === 1;
 }
 
@@ -261,14 +272,6 @@ export async function moveMymRun(db, k, from, to, fields, nowIso) {
   const res = await db.prepare(`UPDATE ${MYM_RUNS_TABLE} SET ${sets.join(", ")} WHERE league_id = ? AND season = ? AND player_id = ? AND state IN (${marks})`)
     .bind(...vals, k.leagueId, k.season, k.playerId, ...from).run();
   return Number(res && res.meta && res.meta.changes) === 1;
-}
-
-/** The team's applied MYMs whose history row isn't written yet (they count toward the 4 like a written one). */
-export async function pendingAppliedCount(db, k, fid) {
-  const r = await db.prepare(`SELECT COUNT(*) AS n FROM ${MYM_RUNS_TABLE} WHERE league_id = ? AND season = ? AND franchise_id = ? AND state = 'applied' AND history_recorded = 0 AND player_id <> ?`)
-    .bind(k.leagueId, k.season, fid, k.playerId).first();
-  const n = r && r.n != null ? Number(r.n) : NaN;
-  return Number.isInteger(n) && n >= 0 ? n : null;
 }
 
 // History: one ups_mym_submissions row per applied claim, in ONE transaction with the claim's mark (as owner_extension.js).
@@ -284,7 +287,6 @@ const STORE_DOWN = "The Mid-Year Multi couldn't be recorded, so nothing was chan
  * deps: {
  *   db, nowMs(),
  *   review()            → { ownerFid, rosterStatus, live, isRookie, guard, acquisition, priorStatus } | null   (MFL + D1, now)
- *   seasonCount()       → number|null   MYMs this team used this season (ups_mym_submissions, dry runs excluded)
  *   readPlayer()        → { salary, contractYear, contractStatus, contractInfo } | null   (MFL salaries export, uncached)
  *   sleep(ms), readbackWaitsMs   optional
  *   postImport(xml)     → { status, text }   (throws when no answer arrives)
@@ -325,7 +327,7 @@ export async function submitOwnerMym(deps, input) {
   const prior = { salary: s(live.salary), contractYear: s(live.contractYear), contractStatus: s(live.contractStatus), contractInfo: s(live.contractInfo) };
   const subType = mymSubType({ isRookie: rv.isRookie, priorStatus: prior.contractStatus, acquisitionKind: rv.acquisition && rv.acquisition.kind });
 
-  // claim the player for this season, once; and the team, one at a time
+  // claim the player for this season, once — only while the team is under four
   const nowIso = new Date(deps.nowMs()).toISOString();
   const f = { franchiseId: fid, option, hash, terms, prior, subType };
   let claimed = false;
@@ -335,25 +337,17 @@ export async function submitOwnerMym(deps, input) {
     else claimed = (await claimMymRun(deps.db, k, f, nowIso)).won;
   } catch (_) { return refused(503, "store_unavailable", STORE_DOWN); }
   if (!claimed) {
-    const mine = await getMymRun(deps.db, k).catch(() => null);
+    // someone else's claim for this player won, or the team is at four
+    const mine = await getMymRun(deps.db, k).catch(() => undefined);
     if (mine && s(mine.updated_at_utc) !== s(existing && existing.updated_at_utc)) {
       const d = decideExistingMym(mine, hash, deps.nowMs());
-      if (d.action === "reply") return { http: d.http, body: d.body };
+      return d.action === "reply" ? { http: d.http, body: d.body } : reply(409, { ok: false, status: "in_progress", message: "A Mid-Year Multi for this player is already being processed." });
     }
-    const other = await openTeamRun(deps.db, k, fid).catch(() => null);
-    if (other) return reply(409, { ok: false, status: "team_busy", message: "Another Mid-Year Multi for your team is being processed. Try again in a minute; nothing was changed." });
+    const n = mine === undefined ? null : await teamMymCount(deps.db, k, fid).catch(() => null);
+    if (n == null) return refused(503, "mym_count_unreadable", "We couldn't check how many Mid-Year Multis your team has used this season, so nothing was changed. Please try again in a few minutes.");
+    if (n >= MYM_MAX_PER_SEASON) return refused(409, "mym_season_cap", `Your team has already used ${n} of ${MYM_MAX_PER_SEASON} Mid-Year Multis this season, counting any still being confirmed (§C3).`);
     return reply(409, { ok: false, status: "in_progress", message: "A Mid-Year Multi for this player is already being processed." });
   }
-
-  // the 4-per-season count, re-read now that nothing else of the team's is in flight
-  const withdraw = async (http, reason, message) => {
-    await moveMymRun(deps.db, k, ["claimed"], "withdrawn", { detail: reason, settled_at_utc: nowIso }, nowIso).catch(() => false);
-    return refused(http, reason, message);
-  };
-  const written = await Promise.resolve().then(() => deps.seasonCount()).catch(() => null);
-  const pending = await pendingAppliedCount(deps.db, k, fid).catch(() => null);
-  if (written == null || pending == null) return withdraw(503, "mym_count_unreadable", "We couldn't check how many Mid-Year Multis your team has used this season, so nothing was changed. Please try again in a few minutes.");
-  if (written + pending >= MYM_MAX_PER_SEASON) return withdraw(409, "mym_season_cap", `Your team has already used ${written + pending} of ${MYM_MAX_PER_SEASON} Mid-Year Multis this season (§C3).`);
 
   // from here the import may reach MFL: mark it before sending
   if (!(await moveMymRun(deps.db, k, ["claimed"], "sending", { sent_at_utc: nowIso }, nowIso).catch(() => false))) {
@@ -382,9 +376,8 @@ async function settle(deps, k, terms, prior, verdict, skipReadback) {
   const nowIso = () => new Date(deps.nowMs()).toISOString();
   const seen = skipReadback ? readbackState(null, terms, prior) : await readBack(deps, terms, prior, verdict);
   if (seen === "applied") {
-    await moveMymRun(deps.db, k, ["sending", "unconfirmed"], "applied", { settled_at_utc: nowIso(), detail: verdict }, nowIso()).catch(() => false);
-    await finishHistory(deps, k, terms, prior);
-    return { http: 200, body: { ok: true, status: "applied", player_id: k.playerId, terms: publicTerms(terms), message: "Done. MFL shows the new contract." } };
+    const st = await confirmApplied(deps, k, terms, prior, verdict);
+    if (st === "applied") return { http: 200, body: { ok: true, status: "applied", player_id: k.playerId, terms: publicTerms(terms), message: "Done. MFL shows the new contract." } };
   }
   if (verdict === "refused" && seen === "unchanged") {
     await moveMymRun(deps.db, k, ["sending"], "mfl_refused", { settled_at_utc: nowIso(), detail: "mfl_error" }, nowIso()).catch(() => false);
@@ -392,6 +385,15 @@ async function settle(deps, k, terms, prior, verdict, skipReadback) {
   }
   await moveMymRun(deps.db, k, ["sending"], "unconfirmed", { detail: `${verdict}:${seen}` }, nowIso()).catch(() => false);
   return { http: 202, body: { ok: false, status: "unconfirmed", player_id: k.playerId, message: "Your Mid-Year Multi was sent to MFL but isn't confirmed yet. Don't send it again; check its status in a minute. The commissioner can see it." } };
+}
+// MFL shows exactly this run's contract: record the run as applied (from any state a send could have left it in, a
+// release included — the lost original landed) and write its history once. Returns the run's state afterwards.
+async function confirmApplied(deps, k, terms, prior, detail) {
+  const nowIso = new Date(deps.nowMs()).toISOString();
+  await moveMymRun(deps.db, k, ["sending", "unconfirmed", "released"], "applied", { settled_at_utc: nowIso, detail: s(detail) || "confirmed" }, nowIso).catch(() => false);
+  const row = await getMymRun(deps.db, k).catch(() => null);
+  if (row && row.state === "applied") { if (Number(row.history_recorded) === 0) await finishHistory(deps, k, terms, prior); return "applied"; }
+  return row ? s(row.state) : "unknown";
 }
 async function finishHistory(deps, k, terms, prior) {
   try { await deps.recordHistory(terms, prior, k); }
@@ -406,14 +408,14 @@ export async function ownerMymStatus(deps, key) {
   if (!row) return { http: 200, body: { ok: true, status: "none", player_id: k.playerId } };
   const terms = safeJson(row.terms_json), prior = safeJson(row.prior_json);
   const base = { player_id: k.playerId, franchise_id: s(row.franchise_id), option: s(row.option_key), requested_at_utc: s(row.requested_at_utc), terms: publicTerms(terms) };
-  if (row.state === "sending" || row.state === "unconfirmed") {
+  if (row.state === "sending" || row.state === "unconfirmed" || row.state === "released") {
     const seen = readbackState(await Promise.resolve().then(() => deps.readPlayer()).catch(() => null), terms, prior);
     if (seen === "applied") {
-      const nowIso = new Date(deps.nowMs()).toISOString();
-      await moveMymRun(deps.db, k, ["sending", "unconfirmed"], "applied", { settled_at_utc: nowIso, detail: "confirmed_on_read" }, nowIso).catch(() => false);
-      await finishHistory(deps, k, terms, prior);
-      return { http: 200, body: { ok: true, status: "applied", ...base, message: "Done. MFL shows the new contract." } };
+      const st = await confirmApplied(deps, k, terms, prior, "confirmed_on_read");
+      if (st === "applied") return { http: 200, body: { ok: true, status: "applied", ...base, message: "Done. MFL shows the new contract." } };
+      return { http: 200, body: { ok: true, status: st, mfl_shows: seen, ...base } };
     }
+    if (row.state === "released") return { http: 200, body: { ok: true, status: "released", mfl_shows: seen, ...base, message: "The commissioner is handling this one." } };
     return { http: 200, body: { ok: true, status: "unconfirmed", mfl_shows: seen, ...base, message: "Sent to MFL and not confirmed yet. Don't send it again; the commissioner can see it." } };
   }
   if (row.state === "applied" && Number(row.history_recorded) === 0) await finishHistory(deps, k, terms, prior);
@@ -429,10 +431,9 @@ export async function releaseOwnerMym(deps, key) {
   const terms = safeJson(row.terms_json), prior = safeJson(row.prior_json);
   const seen = readbackState(await Promise.resolve().then(() => deps.readPlayer()).catch(() => null), terms, prior);
   const nowIso = new Date(deps.nowMs()).toISOString();
-  if (seen === "applied") {
-    await moveMymRun(deps.db, k, OPEN_STATES, "applied", { settled_at_utc: nowIso, detail: "confirmed_on_release" }, nowIso).catch(() => false);
-    await finishHistory(deps, k, terms, prior);
-    return { http: 409, body: { ok: false, status: "applied", message: "MFL shows the new contract, so it is applied, not released." } };
+  if (seen === "applied" && row.state !== "claimed") {
+    const st = await confirmApplied(deps, k, terms, prior, "confirmed_on_release");
+    return { http: 409, body: { ok: false, status: st, message: "MFL shows the new contract, so it is applied, not released." } };
   }
   if (seen === "unreadable") return { http: 503, body: { ok: false, status: s(row.state), message: "MFL couldn't be read; nothing was released." } };
   const sentAt = Date.parse(s(row.sent_at_utc || row.updated_at_utc));

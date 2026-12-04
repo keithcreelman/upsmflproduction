@@ -70,9 +70,9 @@ import { runLineupDmSweep, runLineupBooking, runLineupBookingFastPath, runLineup
 import { sendLineupCorrectionDm } from "./lineup_correction.js";
 import { listLineupCases, recordLineupRuling, previewLineupNotice, postLineupNotice, verifyLineupSanction, verifyInjuryThread, runLineupAutoPublish, alertMassBooking, alertBookingSkips, previewStandingRule } from "./lineup_rulings.js";
 import { checkForfeitedPicks, reconcileForfeitedPicks, selectForfeitedPick, markForfeitedPicks } from "./lineup_forfeits.js";
-import { checkMymEligibility, mymSeasonCount, MYM_MAX_PER_SEASON, MYM_WINDOW_DAYS, MYM_COUNT_UNREADABLE_DETAIL } from "./mym_guard.js";
+import { checkMymEligibility, MYM_MAX_PER_SEASON, MYM_WINDOW_DAYS, MYM_COUNT_UNREADABLE_DETAIL } from "./mym_guard.js";
 import { OWNER_EXT_PATHS, ownerExtensionEnabled, buildOptions, countLoaded, getRun, submitOwnerExtension, ownerExtensionStatus, releaseOwnerExtension, HISTORY_GUARD, historyMark } from "./owner_extension.js";
-import { OWNER_MYM_PATHS, ownerMymEnabled, buildMymOptions, getMymRun, readMymRun, submitOwnerMym, ownerMymStatus, releaseOwnerMym, MYM_HISTORY_GUARD, mymHistoryMark } from "./owner_mym.js";
+import { OWNER_MYM_PATHS, ownerMymEnabled, buildMymOptions, getMymRun, readMymRun, teamMymCount, submitOwnerMym, ownerMymStatus, releaseOwnerMym, MYM_HISTORY_GUARD, mymHistoryMark } from "./owner_mym.js";
 import { submissionKind, isDryRun, recordContractReceipt, listContractReceipts, heldResponseBody, extensionsOutsideTrade, notRecordedBody, termsOf, MESSAGE_THE_COMMISSIONER } from "./contract_containment.js";
 import { createCommishEntry, overrideHint, mymFindings, recordCommishEntry, listCommishEntries, HELD_FOR_HISTORY } from "./commish_entry.js";
 import { checkRestructureCap, checkRestructureWindow, RESTRUCTURE_MAX_PER_SEASON } from "./restructure_cap.js";
@@ -61536,8 +61536,10 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         };
         const omDeps = { db: omDb, nowMs: () => Date.now(), readPlayer: omReadPlayer };
         omDeps.recordHistory = async (terms, prior) => {
-          const run = await getMymRun(omDb, omKey).catch(() => null);
-          const fid = padFranchiseId((run && run.franchise_id) || omFid);
+          // the run's own team, sub-type and time: without the row nothing is written (the mark stays 0; a later status read retries)
+          const run = await getMymRun(omDb, omKey);
+          if (!run || !run.franchise_id) throw new Error("run_unreadable");
+          const fid = padFranchiseId(run.franchise_id);
           const nowIso = new Date().toISOString();
           let playerName = "", position = "";
           try {
@@ -61590,7 +61592,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             omReadPlayer().catch(() => null),
             mflExportJson(omSeason, omLeague, "players", { PLAYERS: omPid, DETAILS: "1" }).catch(() => null),
             mflExportJson(omSeason, omLeague, "transactions", { DAYS: "40" }, { includeApiKey: true, useCookie: true }).catch(() => null),
-            Promise.resolve().then(() => nflWeekFirstKickoffUnix(omSeason, 1)).then((v) => Number(v) || 0, () => 0),
+            Promise.resolve().then(() => nflWeekFirstKickoffUnix(omSeason, 1)).then((v) => Number(v) || 0, () => 0),   // 0 = unreadable: the evaluation refuses
           ]);
           // "" = the rosters couldn't be read; "none" = read, and no team has him
           let ownerFid = "", rosterStatus = "";
@@ -61615,7 +61617,9 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             .bind(omSeason, omPid, omLeague).first().then((r) => !!r, () => null);
           const guard = await checkMymEligibility(env, { season: omSeason, leagueId: omLeague, fid: omFid, playerId: omPid, acquisition, week1KickoffUnix: wk1 })
             .catch((e) => { console.error(`[owner-mym] guard error: ${String(e && e.message || e)}`); return { allowed: false, reason: "guard_error" }; });
-          return { ownerFid, rosterStatus, live, isRookie, guard, acquisition, tagged };
+          // the team's four, counting its owner MYMs still being confirmed (no runs table yet = none of those)
+          const teamCount = await teamMymCount(omDb, omKey, omFid).catch((e) => (/no such table/i.test(String(e && e.message)) && guard && guard.cap && Number.isInteger(guard.cap.used) ? guard.cap.used : null));
+          return { ownerFid, rosterStatus, live, isRookie, guard, acquisition, tagged, week1KickoffUnix: wk1, teamCount };
         };
         if (path === OWNER_MYM_PATHS.OPTIONS) {
           const rv = await omReview();
@@ -61625,10 +61629,11 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             current: rv.live ? { salary: rv.live.salary, contract_year: rv.live.contractYear, contract_status: rv.live.contractStatus, contract_info: rv.live.contractInfo } : null,
             run: st && st.body && st.body.status !== "none" ? { status: st.body.status, terms: st.body.terms || null, requested_at_utc: st.body.requested_at_utc || "" } : null });
         }
-        // SUBMIT
+        // SUBMIT: another team's run for this player is neither answered nor touched
+        if (omRun === undefined) return omOut(503, { ok: false, status: "refused", reason: "store_unavailable", message: "The Mid-Year Multi couldn't be checked, so nothing was changed. Try again in a moment.", enabled: true });
+        if (omRunIsOthers) return omOut(403, { ok: false, status: "refused", reason: "not_your_player", message: "This player isn't on your team.", enabled: true });
         const omFault = String(env.UPS_ENV || "") === "test" && String(env.OWNER_EXT_TEST_FAULTS || "") === "1" ? String(omBody.test_fault || "") : "";
-        const out = await submitOwnerMym({ ...omDeps, review: omReview, seasonCount: () => mymSeasonCount(env, { season: omSeason, leagueId: omLeague, fid: omFid }),
-          postImport: omPostImport, fault: omFault === "lose_mfl_answer" ? omFault : "" },
+        const out = await submitOwnerMym({ ...omDeps, review: omReview, postImport: omPostImport, fault: omFault === "lose_mfl_answer" ? omFault : "" },
           { leagueId: omLeague, season: omSeason, franchiseId: omFid, playerId: omPid, option: omBody.option, expected: omBody.expected_contract_info });
         if (omFault === "lose_reply") return new Response("", { status: 504, headers: { "Cache-Control": "no-store", ...corsHeaders } });   // test deployments only
         return omOut(out.http, { ...out.body, enabled: true });
