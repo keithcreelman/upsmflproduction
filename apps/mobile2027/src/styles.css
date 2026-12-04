@@ -1198,4 +1198,7 @@ mark{background:color-mix(in srgb,var(--ac) 22%,transparent);color:inherit;borde
 .lgtag.el{color:var(--cr);border-color:var(--cr);background:transparent}
 
 /* Keith 2026-12-03: the live Beta has no environment bar, only the notch's room (0 in a browser tab) */
+/* Saved copy (Keith 2026-12-03): the bar that says the screen is the phone's saved copy, and how old it is */
+.envbar.copy{background:var(--s2);color:var(--tx);font-size:12.5px;font-weight:600;text-transform:none;letter-spacing:0}
+.envbar.copy.off{color:var(--wn)}
 .envbar.bare{min-height:env(safe-area-inset-top,0px);padding:env(safe-area-inset-top,0px) 0 0;border-bottom:0;background:transparent}
