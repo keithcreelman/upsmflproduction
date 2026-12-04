@@ -39,6 +39,9 @@ async function fresh(me) {
 }
 const NOW = Date.UTC(2026, 10, 26, 20, 0, 0);
 const LOCK_UP = { state: "upcoming", start_unix: Date.UTC(2026, 11, 4, 1, 15) / 1000, end_unix: Date.UTC(2027, 0, 6) / 1000, label: "Thu, Dec 3, 8:15 PM ET" };
+// The screens below read the real clock (T.gate with no "now"), so they get a lock that is always 30 days ahead of it. LOCK_UP's fixed
+// date (the 2026 deadline) is kept for the tests that pass NOW themselves; on the deadline it locked every rendered review (12-04).
+const LOCK_OPEN = { state: "upcoming", start_unix: Math.floor(Date.now() / 1000) + 30 * 86400, end_unix: Math.floor(Date.now() / 1000) + 60 * 86400, label: "in 30 days" };
 const ids = (S, fid, n) => S.model.teams.find((x) => x.id === fid).players.slice(0, n).map((p) => String(p.id));
 function inv(S, fid) {
   const tm = S.model.teams.find((x) => x.id === fid);
@@ -133,7 +136,7 @@ test("the builder: the classic app's offer body; cap money held to half the non-
   t.deepEqual(X.expect.receive, ["FP_" + to + "_2027_1", theirs[1].player_id].sort());
   t.ok(T.findSent([{ to_franchise_id: to, will_give_up: X.expect.giveUp.slice().reverse().join(","), will_receive: X.expect.receive.join(", ") }], to, X.expect), "the read-back finds the offer");
   t.equal(T.findSent([{ to_franchise_id: to, will_give_up: mine[0].player_id, will_receive: X.expect.receive.join(",") }], to, X.expect), null, "a different offer isn't it");
-  S.tr.lock = { state: "ok", data: LOCK_UP }; S.tr.view = "build";
+  S.tr.lock = { state: "ok", data: LOCK_OPEN }; S.tr.view = "build";
   const html = V.app(S), give = html.split("<h2>You give</h2>")[1].split("<h2>You get</h2>")[0];
   t.equal((give.match(/class="trsel"/g) || []).length, 2, "the page lists only what is picked");
   t.doesNotMatch(html, /Round 6/, "the full lists live in the sheet, not on the page");
@@ -172,7 +175,7 @@ test("Send: only after a check of THIS offer with the loaded-contract limit met,
 test("one list + Propose (Keith 2026-11-26): every pending trade opens its Review; Review has Accept / Counter / Decline, or Cancel for one I sent", async () => {
   const S = await fresh("0006");
   const a = ids(S, "0002", 1)[0], b = ids(S, "0006", 2);
-  S.tr.lock = { state: "ok", data: LOCK_UP };
+  S.tr.lock = { state: "ok", data: LOCK_OPEN };
   S.tr.offers = { state: "ok", inc: [{ trade_id: "501", from_franchise_id: "0002", to_franchise_id: "0006", will_give_up: a + ",BB_2000", will_receive: b[0], message: "fair?" }],
     out: [{ trade_id: "502", from_franchise_id: "0006", to_franchise_id: "0003", will_give_up: b[1], will_receive: "FP_0003_2027_1" }] };
   const h = V.app(S), tx = text(h);
@@ -202,7 +205,7 @@ test("the accept review: the worker decides; Accept only when the cap is fine (o
   lc.body.compliance.loaded_contracts.status = "blocked"; t.equal(T.review(lc).data.message, "Over the loaded-contract limit.");
   t.deepEqual(T.review({ ok: false, status: 409, body: { ok: false, error: "That trade is no longer pending." } }), { state: "error", why: "That trade is no longer pending." });
   const S = await fresh("0006");
-  S.tr.lock = { state: "ok", data: LOCK_UP };
+  S.tr.lock = { state: "ok", data: LOCK_OPEN };
   S.tr.offers = { state: "ok", inc: [{ trade_id: "501", from_franchise_id: "0002", to_franchise_id: "0006", will_give_up: ids(S, "0002", 1)[0], will_receive: ids(S, "0006", 1)[0] }], out: [] };
   S.tr.view = "review"; S.tr.rv = Object.assign({ tid: "501", offer: S.tr.offers.inc[0] }, T.review(over));
   over.body.cap_ack.satisfied = false; S.tr.rv = Object.assign({ tid: "501", offer: S.tr.offers.inc[0] }, T.review(over));
@@ -259,7 +262,7 @@ test("3 teams (the classic 3-way): each asset goes to one of the other two (ring
     [me, b, [P(me, 0)], 10], [me, c, [P(me, 1)], 4], [b, c, [P(b, 2)], 0], [c, me, ["FP_" + c + "_2027_1"], 0]]);
   t.equal(X.body.initiator.fid, me); t.equal(X.body.team_b.fid, b); t.equal(X.body.team_c.fid, c); t.deepEqual(X.body.extension_requests, []);
   t.deepEqual(X.movements[0], { from: me, to: b, asset_tokens: [P(me, 0)], cap_k: 10 }, "the check gets the same movements");
-  S.tr.lock = { state: "ok", data: LOCK_UP }; S.tr.view = "build";
+  S.tr.lock = { state: "ok", data: LOCK_OPEN }; S.tr.view = "build";
   const h = V.app(S), tx = text(h);
   t.match(h, /data-act="trmode" data-v="3" aria-pressed="true"/); t.match(tx, /You send/); t.match(tx, /sends/);
   t.match(h, /data-act="trdest" data-v="P_[0-9]+" data-fid="0006">→ /); t.match(tx, /Cap to .* \$ ?K max \$10K/); t.match(h, /class="trcapin"[^>]*value="10" data-cap="trcap3"/);
