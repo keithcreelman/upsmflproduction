@@ -287,10 +287,13 @@
     if (bs && bs.where && bs.round) out.push({ round: bs.round, picks: bs.work });
     return out.filter(function (g) { return g.picks.length; }).sort(function (a, b) { return a.round - b.round; });
   }
+  // Codex (2026-12-04): the added player goes to the active roster, so a drop keeps the active count only when the dropped player is active;
+  // dropping someone on IR or taxi frees no active spot
+  function freesActive(S, pid) { var p = pid && S.model ? S.model.byId[pid] : null; return !!(p && p.status === "active"); }
   function rosterMax(S) { var L = limits(S); return L && L.roster_size ? int(L.roster_size) : (S.model && S.model.limits.roster) || 0; }
   function worstCase(S, groups) {
     var t = myTeam(S); if (!t) return null;
-    var adds = groups.filter(function (g) { return g.picks.some(function (p) { return !p.drop_pid; }); }).map(function (g) { return g.round; });
+    var adds = groups.filter(function (g) { return g.picks.some(function (p) { return !freesActive(S, p.drop_pid); }); }).map(function (g) { return g.round; });
     var seen = {}, twice = [];
     groups.forEach(function (g) { var d = {}; g.picks.forEach(function (p) { if (p.drop_pid) d[p.drop_pid] = 1; }); Object.keys(d).forEach(function (id) { seen[id] = (seen[id] || 0) + 1; if (seen[id] === 2) twice.push(id); }); });
     return { now: t.counts.active, adds: adds, total: t.counts.active + adds.length, max: rosterMax(S), twice: twice };
@@ -328,9 +331,9 @@
   function rosterLine(S, p) {
     var t = myTeam(S), L = limits(S), max = L && L.roster_size ? int(L.roster_size) : (S.model && S.model.limits.roster) || 0;
     if (!t) return "";
-    var n = t.counts.active + (p.drop_pid ? 0 : 1);
-    var txt = p.drop_pid ? "Roster stays at " + t.counts.active : "Roster goes to " + n;
-    return '<div class="mu sm' + (!p.drop_pid && max && n > max ? " warn" : "") + '">' + esc(txt) + (!p.drop_pid && max && n > max ? " · over the " + max + "-player limit without a drop" : "") + "</div>";
+    var frees = freesActive(S, p.drop_pid), n = t.counts.active + (frees ? 0 : 1), over = !frees && max && n > max;
+    var txt = frees ? "Roster stays at " + t.counts.active : "Roster goes to " + n + (p.drop_pid ? " (his IR or taxi spot isn’t an active one)" : "");
+    return '<div class="mu sm' + (over ? " warn" : "") + '">' + esc(txt) + (over ? " · over the " + max + "-player limit" + (p.drop_pid ? "" : " without a drop") : "") + "</div>";
   }
   // Site review B-02: the same check as the profile's Drop button (cut price, charge season, locked by kickoff), each choice with its cut price;
   // one the check refuses can't be chosen and says why. The 27-player minimum is not a reason here: a drop with a bid or an add is a swap.

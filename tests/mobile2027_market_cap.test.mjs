@@ -169,6 +169,20 @@ test("B-02: the drop picker shows each player's cut price, sorted by position th
   t.match(text(a.html()), new RegExp("Dropping " + pick.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ": " + pick.tail.replace(/[$.]/g, "\\$&") + " on the 2027 cap"), "Dropping " + pick.name + ": " + pick.tail + " on the 2027 cap");
 });
 
+test("Codex: dropping an IR or taxi player frees no active spot, so the add still raises the active count", async () => {
+  const tm = team(ME), irP = tm.players.find((p) => p.is_ir) || tm.players.find((p) => p.is_taxi), actP = tm.players.find((p) => !p.is_ir && !p.is_taxi);
+  t.ok(irP && actP, "the fixture has an IR or taxi player and an active one");
+  const a = boot({ mode: "fcfs", rw: capRead(null, myHits() + 10000), pen: penRead() });
+  await market(a);
+  await a.click({ "data-act": "mkgo", "data-pid": "90004" }); await tick(20);
+  const n = (a.html().match(/Roster goes to (\d+)/) || [])[1];
+  t.ok(n, "without a drop the roster goes up by one");
+  await a.change({ "data-act": "mkadddrop" }, irP.id); await tick(20);
+  t.match(text(a.html()), new RegExp("Roster goes to " + n + " \\(his IR or taxi spot isn’t an active one\\)"), "an IR/taxi drop: still +1 active");
+  await a.change({ "data-act": "mkadddrop" }, actP.id); await tick(20);
+  t.match(text(a.html()), /Roster stays at \d+/, "an active drop: the count stays");
+});
+
 test("B-02: at the 27-player minimum a drop with a bid is still allowed (a swap keeps the count); the profile's own Drop still refuses it", () => {
   const src = read("lib/views.js");
   t.match(src, /function dropCheck\(S, p, swap\) \{/); t.match(src, /if \(!swap && p\.status === "active" && tm && tm\.counts\.active <= ROSTER_MIN\) return/);
