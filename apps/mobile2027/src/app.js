@@ -1595,6 +1595,37 @@
     if (!mkCartOpen()) { S.mk.building = false; render(true); return; }
     mkSendCart();
   }
+  // Keith 2026-12-04 ("add a button to clear all waiver claims"): every group MFL holds for the owner, withdrawn in ONE bbid-plan request (each sent
+  // empty; the worker writes them with REPLACE and reads MFL back). Read fresh first, so it withdraws what MFL holds now, not what the screen last saw.
+  // Bids being built and not submitted are discarded too (they were never on MFL). The answer is judged from MFL's read-back.
+  function mkClearAll() {
+    if (copyHeld()) return;
+    var me = mkMe(), M = MK(); if (!me || S.mk.busy) return;
+    S.mk.busy = true; render(true);
+    var head = { okTitle: "All bids withdrawn", noTitle: "Bids NOT withdrawn" };
+    function done(r, after) { S.mk.clearAsk = false; mkResult(r, after || null); }
+    WV().pending(cfg).then(function (r) {
+      var now = r && r.ok ? M.pendRounds(r.body) : null;
+      if (!now) return done(Object.assign(head, { state: "refused", text: "Nothing was sent.", reason: "Couldn’t check your bids on MFL." }));
+      mkSetPend(now);
+      // Codex MAT-1: MFL's bids changed since the owner confirmed (another device): nothing is sent; the question comes back with the new count
+      if (JSON.stringify(now) !== S.mk.clearSeen) { S.mk.busy = false; S.mk.clearSeen = JSON.stringify(now); S.mk.clearNote = "Your bids on MFL changed. Check the new count and confirm again."; S.mk.clearAsk = now.length > 0; render(true); return null; }
+      if (!now.length) { S.mk.cart = null; S.mk.building = false; cartSave(); return done(Object.assign(head, { state: "confirmed", text: "You have no bids on MFL." })); }
+      var plan = now.map(function (g) { return { round: g.round, picks: [] }; }), targets = plan.map(function (g) { return g.round; });
+      function settle(res) {
+        return WV().pending(cfg).then(function (r2) { return r2 && r2.ok ? M.pendRounds(r2.body) : null; }, function () { return null; }).then(function (after) {
+          if (after) mkSetPend(after);
+          // Codex MAT-2: judged by the groups it targeted (a group added meanwhile isn't one of them)
+          var left = after ? after.filter(function (g) { return targets.indexOf(g.round) >= 0; }) : null;
+          if (left && !left.length) { S.mk.cart = null; S.mk.building = false; cartSave(); return done(Object.assign(head, { state: "confirmed", text: after.length ? "Withdrawn. MFL now shows " + after.length + (after.length === 1 ? " group" : " groups") + " added since." : "MFL shows no bids for you." })); }
+          if (left) return done(Object.assign(head, { state: left.length === targets.length ? "refused" : "unconfirmed", title: left.length === targets.length ? undefined : "Some bids NOT withdrawn",
+            text: "MFL still shows " + (left.length === 1 ? "group " + left[0].round : "groups " + left.map(function (g) { return g.round; }).join(", ")) + ". The Bids tab shows what’s on MFL.", reason: res && !(res.ok && res.body && res.body.ok) ? M.why(res) : "" }));
+          done(Object.assign(head, { state: "unconfirmed", title: "Sent, not confirmed", text: "Check the Bids tab before trying again." }));
+        });
+      }
+      return WV().bidPlan(cfg, me, plan).then(settle, function () { return settle(null); });
+    }, function () { done(Object.assign(head, { state: "refused", text: "Nothing was sent.", reason: "Couldn’t check your bids on MFL." })); });
+  }
   // Leaving the bid sheet with bids not on MFL (a tab, Home's rows, Back, closing the sheet): held, and the sheet asks Submit / Discard / Keep editing
   function mkBuilding() { return !!(S.mk && MK() && (S.sheet === "mkbid" || S.mk.building || (S.profile && S.ret && S.ret.sheet === "mkbid")) && MK().unsent(S)); }
   function mkLeaveGuard(act, v) {
@@ -1733,6 +1764,9 @@
     else if (act === "mkaddmore") { if (m.busy || !mkCommit()) return; m.building = M.unsent(S); m.leave = null; m.restored = false; S.sheet = null; m.sub = "find"; render(); fdTop(); }
     else if (act === "mkreview") { if (m.busy) return; m.bs = null; m.leave = null; S.sheet = "mkbid"; render(); }
     else if (act === "mksubmit") mkSubmitAll();
+    else if (act === "mkclearall") { if (!mkMe() || m.busy) return; m.clearAsk = true; m.clearSeen = m.pend.state === "ok" ? JSON.stringify(m.pend.data) : ""; m.clearNote = ""; render(true); }   // the groups the owner saw counted   // Keith 2026-12-04: clear every waiver claim (asked once)
+    else if (act === "mkclearno") { if (m.busy) return; m.clearAsk = false; render(true); }
+    else if (act === "mkclearyes") mkClearAll();
     else if (act === "mkcapyes") { m.capOk = true; m.capAsk = false; mkSubmitAll(); }
     else if (act === "mkcapno") { m.capAsk = false; m.capOk = false; render(true); }
     else if (act === "mkcartfix" && v) { if (m.busy) return; mkCommit(); M.cartRebase(S, parseInt(v, 10)); m.bs = M.openBid(S, null, parseInt(v, 10)); m.bs.run = mkRunAt(); mkKeep(); render(); }
