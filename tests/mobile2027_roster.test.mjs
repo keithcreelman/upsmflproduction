@@ -190,7 +190,7 @@ test("a past week shows only that week's facts; every current fact is left out o
   const S = state(intel, { wk: 10 }), html = V.rosterBody(S), tx = text(html);
   t.match(tx, /Week 10 · played · That week’s lineup and scores\. Opponents, byes and injuries aren’t shown for past weeks\./);
   t.match(tx, /Go to Week 11 \(current\)/);
-  t.match(html, /class="wsel past"/); t.match(tx, /Week 10 past ▾ Played Lineup/); t.doesNotMatch(tx, /as MFL recorded it/);
+  t.match(html, /class="wsel past"/); t.match(tx, /Week 10 ▾ Played ⓘ Lineup/, "the week sits in the context bar (D-02): Week 10, Played, then help and the switch"); t.doesNotMatch(tx, /as MFL recorded it/);
   t.match(tx, /Recorded starters · Week 10 · \d+ of 18/);
   t.match(html, /<b[^>]*>[\d.]+<\/b><span class="mu sm">Wk 10<\/span>/, "each starter shows that week's points, labeled with the week");
   // current facts are absent: injury chips, cap notes, the bench, injured reserve and taxi blocks
@@ -384,6 +384,18 @@ test("MAT-2 (Codex, 4951dfce): a past week lists the recorded starters in the re
   t.match(curBase, /class="tag sl ps QB pbt" data-act="plan" data-v="QB1"[^>]*>QB1</); t.match(text(curBase), /Starting lineup · 18\/18/);
   const dbNow = cur.slots.map((x) => x.player).find((p) => p.pos === "DB");
   t.notEqual(V.rosterBody(state(intel, { model: mv(dbNow.id, "LB") })), curBase, "the current week still follows today's positions");
+});
+
+test("site review D-02: one context bar (team, week, help) above the switch; the roster counts sit in the Starting lineup card's header", async () => {
+  const intel = await intelFor();
+  const html = V.rosterBody(state(intel, { view: "lineup" }));
+  const bar = html.slice(html.indexOf('<div class="tprow ctxbar">'), html.indexOf('<div class="seg"'));
+  t.ok(bar.length > 0, "the bar comes before the Lineup/Byes switch");
+  t.match(bar, /data-act="teams"/); t.match(bar, /class="wsel" data-act="weeks"/); t.match(bar, /data-act="help"/);
+  t.ok(html.indexOf('class="cap lcap"') > html.indexOf('class="lsh"'), "the counts are inside the lineup card's header");
+  t.doesNotMatch(html.slice(0, html.indexOf('<div class="seg"')), /class="cap"/, "no counts line above the controls");
+  const byes = V.rosterBody(state(intel, { view: "byes" }));
+  t.doesNotMatch(byes, /class="wsel/, "Byes has no week button"); t.match(byes, /class="cap">/, "Byes keeps its counts under the switch");
 });
 
 await run("mobile2027_roster");

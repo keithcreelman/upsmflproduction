@@ -352,7 +352,7 @@ test("Scores week picker (Keith 2026-11-28): current week, played weeks folded; 
 
 test("NFL scores (Keith 2026-11-28, from ESPN's sheet): the week's NFL games, live first, then to come, then final; the clock, the winner, your starters per game; records from finals", async () => {
   const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "league" }); await tick(60);
-  t.match(a.html(), /<button class="btn" data-act="scnfl">NFL scores<\/button>/);
+  t.match(a.html(), /<button class="link" data-act="scnfl">NFL scores<\/button>/);   // D-03: a link on the Scores links line
   await a.click({ "data-act": "scnfl" }); await tick(40);
   const sh = a.html().split('aria-label="NFL scores"')[1] || "", tx = text(sh);
   t.match(tx, /NFL scores · Week \d+ Close Live Bills 14 Chiefs 10 Live · 20 min left Still to play Steelers Browns 1 starter of yours Final Seahawks 20 49ers 27 Final 2 starters of yours/, "live, then to come, then final; away team first; your starters per game (Judkins CLE; Purdy SF and Shaheed SEA)");
@@ -426,7 +426,7 @@ test("Scoring settings (Keith 2026-11-28: \"a scoring settings page accessible f
     P("CC", "Receptions", "RB", R(0, 99, "0–99"), { kind: "each", value: 0.8 }), P("CC", "Receptions", "TE", R(0, 99, "0–99"), { kind: "each", value: 1.5 }), P("CC", "Receptions", "QB|WR|DT|CB", R(0, 99, "0–99"), { kind: "each", value: 1 }),
     P("TK", "Tackles", "DT", R(0, 99, "0–99"), { kind: "each", value: 1.5 }), P("TK", "Tackles", "CB", R(0, 99, "0–99"), { kind: "each", value: 1.3 })] };
   const a = await boot2({ rules }); await a.click({ "data-act": "nav", "data-v": "league" }); await tick(60);
-  t.match(a.html(), /<div class="scbtns"><button class="btn" data-act="scnfl">NFL scores<\/button><button class="btn" data-act="scrules">Scoring settings<\/button><\/div>/, "beside NFL scores on Scores");
+  t.match(a.html(), /<button class="link" data-act="scnfl">NFL scores<\/button><button class="link" data-act="scrules">Scoring settings<\/button><\/div>/, "beside NFL scores on Scores (the links line, D-03)");
   t.equal(a.W.rulesReads.length, 0, "not read until opened");
   await a.click({ "data-act": "scrules" }); await tick(40);
   const sh = a.html().split('aria-label="Scoring settings"')[1] || "", tx = text(sh);
@@ -548,7 +548,7 @@ test("Beta target (Keith 11-29, read/write on the real league): the production w
   // Keith 2026-12-03 ("Get rid of the real league nonsense up top"): no bar on the live Beta, only the notch's room
   t.doesNotMatch(text(a.html()), /real league|moves are real/i, "no real-league bar"); t.match(a.html(), /<div class="envbar bare" aria-hidden="true"><\/div>/);
   await a.click({ "data-act": "nav", "data-v": "league" }); await tick(60);
-  t.match(a.html(), /<div class="scbtns"><button class="btn" data-act="scnfl">NFL scores<\/button><\/div>/, "no Scoring settings (its route isn't on production yet)");
+  t.match(a.html(), /<button class="link" data-act="scnfl">NFL scores<\/button><\/div>/, "no Scoring settings (its route isn't on production yet)"); t.doesNotMatch(a.html(), /data-act="scrules"/);
   await a.click({ "data-act": "scnfl" }); await tick(40);
   t.equal(a.W.espnReads.length, 0, "ESPN's scoreboard route isn't asked for");
   t.match(text(a.html()), /Scores: MFL\./, "MFL's schedule, said plainly");
@@ -1483,6 +1483,15 @@ test("D5: the position chips wrap (no sideways scroll) on Market and Players", (
   t.match(rule[0], /flex-wrap:wrap/); t.doesNotMatch(rule[0], /overflow-x:auto/, "no sideways scroll");
   t.doesNotMatch(css, /\.mkchips[^{,]*\{[^}]*(nowrap|overflow-x:\s*auto)/, "nothing later turns the scroll back on");
   for (const f of ["market.js", "finder.js"]) t.match(fs.readFileSync(path.join(SRC, "lib", f), "utf8"), /<div class="mkchips" role="group" aria-label="Position">/, f + " uses the shared chips");
+});
+
+test("site review D-03: Scores puts one context row (team, week), the team's games and one line of links above the matchup", async () => {
+  const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "home" }); await tick(40); await a.click({ "data-act": "scopen" }); await tick(40);
+  const h = a.html(), at = (re) => h.search(re);
+  const ctx = at(/<div class="ctxbar scctx"><select id="scteam" class="mksel" data-act="scteam" aria-label="Team">/), games = at(/class="scgames"/), links = at(/<div class="sclinks">/), mu = at(/class="card scmu"/);
+  t.ok(ctx >= 0 && ctx < games && games < links && links < mu, "context row, games, links, then the matchup (" + [ctx, games, links, mu].join(" < ") + ")");
+  t.match(h, /<div class="sclinks"><button class="link scallb" data-act="scall">All matchups<\/button><button class="link" data-act="scnfl">NFL scores<\/button>/);
+  t.doesNotMatch(h, /class="scbtns"|<label class="mkh" for="scteam">/, "no full-width buttons or separate Team label above the score");
 });
 
 await run("mobile2027_r15_scores");
