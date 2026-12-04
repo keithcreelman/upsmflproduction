@@ -68,8 +68,9 @@ import { runLineupDmSweep, runLineupBooking, runLineupBookingFastPath, runLineup
 import { sendLineupCorrectionDm } from "./lineup_correction.js";
 import { listLineupCases, recordLineupRuling, previewLineupNotice, postLineupNotice, verifyLineupSanction, verifyInjuryThread, runLineupAutoPublish, alertMassBooking, alertBookingSkips, previewStandingRule } from "./lineup_rulings.js";
 import { checkForfeitedPicks, reconcileForfeitedPicks, selectForfeitedPick, markForfeitedPicks } from "./lineup_forfeits.js";
-import { checkMymEligibility, MYM_MAX_PER_SEASON, MYM_WINDOW_DAYS, MYM_COUNT_UNREADABLE_DETAIL } from "./mym_guard.js";
+import { checkMymEligibility, mymSeasonCount, MYM_MAX_PER_SEASON, MYM_WINDOW_DAYS, MYM_COUNT_UNREADABLE_DETAIL } from "./mym_guard.js";
 import { OWNER_EXT_PATHS, ownerExtensionEnabled, buildOptions, countLoaded, getRun, submitOwnerExtension, ownerExtensionStatus, releaseOwnerExtension, HISTORY_GUARD, historyMark } from "./owner_extension.js";
+import { OWNER_MYM_PATHS, ownerMymEnabled, buildMymOptions, getMymRun, submitOwnerMym, ownerMymStatus, releaseOwnerMym, MYM_HISTORY_GUARD, mymHistoryMark } from "./owner_mym.js";
 import { submissionKind, isDryRun, recordContractReceipt, listContractReceipts, heldResponseBody, extensionsOutsideTrade, notRecordedBody, termsOf, MESSAGE_THE_COMMISSIONER } from "./contract_containment.js";
 import { createCommishEntry, overrideHint, mymFindings, recordCommishEntry, listCommishEntries, HELD_FOR_HISTORY } from "./commish_entry.js";
 import { checkRestructureCap, checkRestructureWindow, RESTRUCTURE_MAX_PER_SEASON } from "./restructure_cap.js";
@@ -61449,6 +61450,160 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           { leagueId: oxLeague, season: oxSeason, franchiseId: oxFid, playerId: oxPid, option: oxBody.option, y2: oxBody.y2, expected: oxBody.expected_contract_info });
         if (oxFault === "lose_reply") return new Response("", { status: 504, headers: { "Cache-Control": "no-store", ...corsHeaders } });   // test deployments only: the work above is done; the answer is dropped
         return oxOut(out.http, { ...out.body, enabled: true });
+      }
+
+      // ---------- Owner MYMs: the server prices, checks and applies an owner's own Mid-Year Multi (owner_mym.js) ----------
+      // Only where switched on (env.OWNER_MYM_LEAGUES; production lists none, so there every owner MYM stays a receipt for
+      // the commissioner). OPTIONS and STATUS are reads; SUBMIT writes one player's contract to MFL with this deployment's
+      // commissioner session after the checks; RESOLVE is the commissioner's release of an unconfirmed claim.
+      if (path === OWNER_MYM_PATHS.OPTIONS || path === OWNER_MYM_PATHS.SUBMIT || path === OWNER_MYM_PATHS.STATUS || path === OWNER_MYM_PATHS.RESOLVE) {
+        const omOut = (http, obj) => new Response(JSON.stringify(obj), { status: http, headers: { "content-type": "application/json", "Cache-Control": "no-store", ...corsHeaders } });
+        const omPost = path === OWNER_MYM_PATHS.SUBMIT || path === OWNER_MYM_PATHS.RESOLVE;
+        if (request.method !== (omPost ? "POST" : "GET")) return omOut(405, { ok: false, status: "refused", reason: "method_not_allowed", message: "Method not allowed." });
+        let omBody = {};
+        if (omPost) {
+          try { omBody = await request.json(); } catch (_) { return omOut(400, { ok: false, status: "refused", reason: "bad_request", message: "That request couldn't be read. Nothing was changed." }); }
+          if (!omBody || typeof omBody !== "object" || Array.isArray(omBody)) omBody = {};
+        } else {
+          for (const [k, v] of url.searchParams.entries()) if (!/^(MFL_USER_ID|APIKEY)$/i.test(k)) omBody[k] = v;
+        }
+        const omNamed = [...new Set([String(L || "").replace(/\D/g, ""), ...leagueIdsInBody(omBody)].map((v) => String(v == null ? "" : v).trim()).filter(Boolean))];
+        if (omNamed.length > 1) return omOut(400, { ok: false, status: "refused", reason: "league_mismatch", message: "That request named two different leagues. Nothing was changed." });
+        const omLeague = omNamed[0] || String(homeLeagueId(env) || "").trim();
+        const omFid = padFranchiseId(omBody.franchise_id || omBody.franchiseId || "");
+        const omPid = String(omBody.player_id || omBody.playerId || "").replace(/\D/g, "");
+        if (!omPid) return omOut(400, { ok: false, status: "refused", reason: "bad_request", message: "That request didn't name a player." });
+        const omResolve = path === OWNER_MYM_PATHS.RESOLVE;
+        const omCallerRes = await tradeCaller(omBody, omResolve ? "" : omFid, { allowAdminKey: omResolve || path === OWNER_MYM_PATHS.STATUS, defaultLeagueId: omLeague });
+        if (!omCallerRes.ok) return omOut(omCallerRes.http, { ok: false, status: "refused", reason: omCallerRes.code, message: omCallerRes.code === "unauthenticated" ? "This page didn't send your MFL sign-in. Reload it and try again; nothing was changed." : omCallerRes.message });
+        const omCaller = omCallerRes.caller;
+        if (String(omCaller.leagueId || "") !== omLeague) return omOut(400, { ok: false, status: "refused", reason: "league_mismatch", message: "That request named two different leagues. Nothing was changed." });
+        const omIsCommish = isAdminCaller(omCaller);
+        if (omResolve && !omIsCommish) return omOut(403, { ok: false, status: "refused", reason: "commissioner_only", message: "Only the commissioner can release a Mid-Year Multi." });
+        if ((path === OWNER_MYM_PATHS.OPTIONS || path === OWNER_MYM_PATHS.SUBMIT) && (omCaller.kind !== "owner" || omCaller.actingAs || !omFid || omCaller.sessionFid !== omFid)) {
+          return omOut(403, { ok: false, status: "refused", reason: "own_team_only", message: "You can only give a Mid-Year Multi to players on your own team." });
+        }
+        if (path === OWNER_MYM_PATHS.STATUS && !omIsCommish && (!omFid || omCaller.sessionFid !== omFid)) return omOut(403, { ok: false, status: "refused", reason: "own_team_only", message: "You can only see your own team's Mid-Year Multis." });
+        if (!ownerMymEnabled(env, omLeague)) {
+          return omOut(path === OWNER_MYM_PATHS.OPTIONS ? 200 : 403, { ok: path === OWNER_MYM_PATHS.OPTIONS, enabled: false, status: "not_enabled", reason: "owner_mym_off",
+            message: "Mid-Year Multis go to the commissioner for now: send your request and its time is kept." });
+        }
+        const omAct = await activeSeason(omLeague, env);
+        if (!omAct.ok) return omOut(503, { ok: false, status: "refused", reason: "season_unresolved", message: "Couldn't tell which season is active from MFL, so nothing was changed. Try again in a moment." });
+        const omSeason = String(omAct.season);
+        const omSeasonNamed = String(namedSeason || omBody.YEAR || omBody.year || omBody.season || "").replace(/\D/g, "");
+        if ((omSeasonNamed && omSeasonNamed !== omSeason) || String(YEAR) !== omSeason) return omOut(400, { ok: false, status: "refused", reason: "wrong_season", message: `Mid-Year Multis are for the ${omSeason} season. Reload and try again; nothing was changed.` });
+        const omDb = env.UPS_MFL_DB;
+        if (!omDb) return omOut(503, { ok: false, status: "refused", reason: "store_unavailable", message: "The Mid-Year Multi couldn't be recorded, so nothing was changed." });
+        const omKey = { leagueId: omLeague, season: omSeason, playerId: omPid };
+        const omReadPlayer = async () => {
+          const r = await fetch(`https://api.myfantasyleague.com/${encodeURIComponent(omSeason)}/export?TYPE=salaries&L=${encodeURIComponent(omLeague)}&JSON=1&_=${Date.now()}`,
+            { headers: { Cookie: cookieHeader, "User-Agent": "upsmflproduction-worker" }, cf: { cacheTtl: 0, cacheEverything: false } });
+          if (!r.ok) return null;
+          const p = parseSalariesExportByPlayer(await r.json())[omPid];
+          return p ? { salary: p.salary, contractYear: p.contractYear, contractStatus: p.contractStatus, contractInfo: p.contractInfo } : null;
+        };
+        const omPostImport = async (xml) => {
+          const importUrl = `https://api.myfantasyleague.com/${encodeURIComponent(omSeason)}/import?TYPE=salaries&L=${encodeURIComponent(omLeague)}&APPEND=1`;
+          let target = importUrl;
+          const probe = await fetch(importUrl, { method: "GET", redirect: "manual", headers: { Cookie: cookieHeader, "User-Agent": "upsmflproduction-worker" }, cf: { cacheTtl: 0, cacheEverything: false } });
+          const loc = probe.headers.get("Location") || probe.headers.get("location");
+          if (probe.status >= 300 && probe.status < 400 && loc && /^https:\/\/[a-z0-9]+\.myfantasyleague\.com\//i.test(loc)) target = loc;
+          const res = await fetch(target, { method: "POST", redirect: "manual", body: `DATA=${encodeURIComponent(xml)}`,
+            headers: { Cookie: cookieHeader, "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8", "User-Agent": "upsmflproduction-worker" }, cf: { cacheTtl: 0, cacheEverything: false } });
+          return { status: res.status, text: await res.text() };
+        };
+        const omDeps = { db: omDb, nowMs: () => Date.now(), readPlayer: omReadPlayer };
+        omDeps.recordHistory = async (terms, prior) => {
+          const run = await getMymRun(omDb, omKey).catch(() => null);
+          const fid = padFranchiseId((run && run.franchise_id) || omFid);
+          const nowIso = new Date().toISOString();
+          let playerName = "", position = "";
+          try {
+            const pr = await mflExportJson(omSeason, omLeague, "players", { PLAYERS: omPid, DETAILS: "0" });
+            const pl = pr && pr.ok ? pr.data?.players?.player : null;
+            const p = Array.isArray(pl) ? pl[0] : pl;
+            playerName = safeStr(p && p.name); position = safeStr(p && p.position).toUpperCase();
+          } catch (_) { /* names are cosmetic */ }
+          // the history row and the claim's mark in ONE transaction; the insert runs only while the mark is still 0 (owner_mym.js)
+          const g = [omLeague, omSeason, omPid];
+          const hist = omDb.prepare(`INSERT INTO ups_mym_submissions
+              (league_id, season, franchise_id, player_id, player_name, position, prior_contract_status, prior_salary, prior_contract_year, prior_contract_info,
+               new_contract_status, new_salary, new_contract_year, new_contract_info, new_year_salaries_json, mym_length, mym_option, sub_type,
+               tcv_usd, aav_usd, gtd_usd, per_year_usd, source, acting_user_id, raw_payload_json, submitted_at_utc, dry_run)
+             SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0 WHERE ${MYM_HISTORY_GUARD}`).bind(
+            omLeague, omSeason, fid, omPid, playerName, position, prior.contractStatus || null, Number(prior.salary) || null, Number(prior.contractYear) || null, prior.contractInfo || null,
+            terms.status, terms.salary_year1, terms.contract_year, terms.contract_info, JSON.stringify(Object.keys(terms.salary_by_year || {}).sort().map((y) => terms.salary_by_year[y])),
+            terms.years, run && run.option_key ? String(run.option_key) : `mym${terms.years}`, (run && run.sub_type) || null,
+            terms.tcv, terms.aav, terms.gtd, terms.salary_year1, "owner-mym", null, JSON.stringify({ option: run && run.option_key, terms }), (run && run.requested_at_utc) || nowIso, ...g);
+          const done = await omDb.batch([hist, mymHistoryMark(omDb, omKey)]);
+          if (Number(done && done[1] && done[1].meta && done[1].meta.changes) !== 1) return;   // another finisher wrote it (or the claim moved): announce once
+          // the announcement, as for a commissioner-entered MYM (its channel follows the commissioner's MYM routing)
+          try {
+            const routing = await getDiscordRoutingConfig(env).catch(() => ({}));
+            await sendDiscordContractActivity({ activityType: "MYM", leagueId: omLeague, franchiseId: fid, franchiseName: await _rdhFranchiseName(fid).catch(() => ""),
+              playerName, contractInfo: terms.contract_info, contractYear: String(terms.contract_year), contractStatus: terms.status, season: omSeason,
+              salary: String(terms.salary_year1), submittedAtUtc: (run && run.requested_at_utc) || nowIso,
+              forceTestOnly: String((routing && routing.mym) || "prod").toLowerCase() === "test" });
+          } catch (e) { console.warn("[owner-mym] announcement failed:", e?.message || String(e)); }
+        };
+        if (path === OWNER_MYM_PATHS.STATUS) {
+          const out = await ownerMymStatus(omDeps, omKey);
+          if (out.body && out.body.franchise_id && !omIsCommish && padFranchiseId(out.body.franchise_id) !== omFid) return omOut(403, { ok: false, status: "refused", reason: "own_team_only", message: "You can only see your own team's Mid-Year Multis." });
+          return omOut(out.http, { ...out.body, enabled: true });
+        }
+        if (omResolve) {
+          if (String(omBody.action || "") !== "release") return omOut(400, { ok: false, status: "refused", reason: "bad_action", message: "The only action is release." });
+          const out = await releaseOwnerMym(omDeps, omKey);
+          return omOut(out.http, out.body);
+        }
+        // the server's own review: MFL's rosters, the contract, the rookie flag and the transaction log, and the §C3 limits, now
+        const omReview = async () => {
+          const rookieLikeStatus = (raw) => { const v = safeStr(raw).toLowerCase(); return v === "r" || v.startsWith("r-") || v.includes("rookie"); };
+          const [rosR, live, plR, txR, wk1] = await Promise.all([
+            mflExportJson(omSeason, omLeague, "rosters", {}, { includeApiKey: true, useCookie: true }).catch(() => null),
+            omReadPlayer().catch(() => null),
+            mflExportJson(omSeason, omLeague, "players", { PLAYERS: omPid, DETAILS: "1" }).catch(() => null),
+            mflExportJson(omSeason, omLeague, "transactions", { DAYS: "40" }, { includeApiKey: true, useCookie: true }).catch(() => null),
+            Promise.resolve().then(() => nflWeekFirstKickoffUnix(omSeason, 1)).then((v) => Number(v) || 0, () => 0),
+          ]);
+          // "" = the rosters couldn't be read; "none" = read, and no team has him
+          let ownerFid = "", rosterStatus = "";
+          const frs = rosR && rosR.ok ? rosR.data?.rosters?.franchise : null;
+          if (frs) {
+            ownerFid = "none";
+            for (const fr of (Array.isArray(frs) ? frs : [frs]).filter(Boolean)) {
+              const pl = Array.isArray(fr.player) ? fr.player : fr.player ? [fr.player] : [];
+              const hit = pl.find((p) => String(p && p.id) === omPid);
+              if (hit) { ownerFid = padFranchiseId(fr.id); rosterStatus = safeStr(hit.status); break; }
+            }
+          }
+          let isRookie = null;   // null = MFL's player record couldn't be read
+          if (plR && plR.ok) {
+            const pl = plR.data?.players?.player;
+            const p = (Array.isArray(pl) ? pl : pl ? [pl] : []).find((x) => String(x && x.id) === omPid);
+            if (p) isRookie = rookieLikeStatus(p.status);
+          }
+          const acquisition = txR && txR.ok ? acquisitionFor(buildAcquisitionIndex(txR.data || {}), omFid, omPid) : undefined;
+          const guard = await checkMymEligibility(env, { season: omSeason, leagueId: omLeague, fid: omFid, playerId: omPid, acquisition, week1KickoffUnix: wk1 })
+            .catch((e) => { console.error(`[owner-mym] guard error: ${String(e && e.message || e)}`); return { allowed: false, reason: "guard_error" }; });
+          return { ownerFid, rosterStatus, live, isRookie, guard, acquisition };
+        };
+        if (path === OWNER_MYM_PATHS.OPTIONS) {
+          const rv = await omReview();
+          const opts = buildMymOptions(rv, omFid);
+          const st = await ownerMymStatus(omDeps, omKey).catch(() => null);
+          return omOut(200, { ok: true, enabled: true, season: omSeason, player_id: omPid, franchise_id: omFid, ...opts,
+            current: rv.live ? { salary: rv.live.salary, contract_year: rv.live.contractYear, contract_status: rv.live.contractStatus, contract_info: rv.live.contractInfo } : null,
+            run: st && st.body && st.body.status !== "none" ? { status: st.body.status, terms: st.body.terms || null, requested_at_utc: st.body.requested_at_utc || "" } : null });
+        }
+        // SUBMIT
+        const omFault = String(env.UPS_ENV || "") === "test" && String(env.OWNER_EXT_TEST_FAULTS || "") === "1" ? String(omBody.test_fault || "") : "";
+        const out = await submitOwnerMym({ ...omDeps, review: omReview, seasonCount: () => mymSeasonCount(env, { season: omSeason, leagueId: omLeague, fid: omFid }),
+          postImport: omPostImport, fault: omFault === "lose_mfl_answer" ? omFault : "" },
+          { leagueId: omLeague, season: omSeason, franchiseId: omFid, playerId: omPid, option: omBody.option, expected: omBody.expected_contract_info });
+        if (omFault === "lose_reply") return new Response("", { status: 504, headers: { "Cache-Control": "no-store", ...corsHeaders } });   // test deployments only
+        return omOut(out.http, { ...out.body, enabled: true });
       }
 
       // ---------- MYM contract submit ----------
