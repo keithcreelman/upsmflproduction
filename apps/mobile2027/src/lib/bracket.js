@@ -50,7 +50,7 @@
 
   // brackets (from parse), done(week) -> true once every game of that week is final. -> { brackets: [view], reseedDiff: [{ bracket, mfl, rule }] }
   // A view game: { id, week, a, b, state: "final" | "played" | "set" | "open", winner: fid | null, tie: bool, rule: bool }
-  //   a / b: { fid | null, seed | null, pts | null, link: "Winner of …" text when the team isn't known yet }
+  //   a / b: { fid | null, seed | null, pts | null, link: "Winner of …" text when the team isn't known yet, src: the bracket its seed is from }
   function resolve(brackets, done) {
     var byId = {}, games = {}, seeds = {};
     (brackets || []).forEach(function (B) { byId[B.id] = B; games[B.id] = {}; seeds[B.id] = {}; B.rounds.forEach(function (r) { r.games.forEach(function (g) {
@@ -75,7 +75,7 @@
       return v;
     }
     function fill(bid, s) {
-      var src = s.from || bid, t = { fid: s.fid, seed: s.seed, pts: s.pts, link: "" };
+      var src = s.from || bid, t = { fid: s.fid, seed: s.seed, pts: s.pts, link: "", src: src };   // src: the bracket the seed belongs to
       if (!t.fid && (s.win || s.lose)) {
         var ref = view(src, s.win || s.lose);
         if (ref && ref.state === "final" && ref.winner) t.fid = s.win ? ref.winner : (ref.winner === ref.a.fid ? ref.b.fid : ref.a.fid);
@@ -105,7 +105,7 @@
           if (!mflNamedByMfl) {   // MFL hasn't named Round 2 yet: show the rule's pairing, labeled (the links are placeholders until then)
             rounds[1] = { week: rounds[1].week, games: rule.map(function (p, i) {
               var hi = p[0] === top.fid ? top : two, lo = p[1] === low.fid ? low : other;
-              return { id: r2[i].id, week: rounds[1].week, a: { fid: hi.fid, seed: hi.seed, pts: null, link: "" }, b: { fid: lo.fid, seed: lo.seed, pts: null, link: "" }, state: "set", winner: null, tie: false, rule: true };
+              return { id: r2[i].id, week: rounds[1].week, a: { fid: hi.fid, seed: hi.seed, pts: null, link: "", src: B.id }, b: { fid: lo.fid, seed: lo.seed, pts: null, link: "", src: B.id }, state: "set", winner: null, tie: false, rule: true };
             }) };
           }
         }

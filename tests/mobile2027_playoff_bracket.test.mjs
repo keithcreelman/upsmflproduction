@@ -97,6 +97,8 @@ test("2025's bracket: the real bracket, both sides and the placement games, each
   t.match(h, /data-act="skgo" data-v="15\|0007\|0010"/, "Round 1 opens in Scores"); t.match(h, /data-act="skgo" data-v="17\|0004\|0007"/, "the Championship too");
   t.equal((h.match(/data-act="skgo"/g) || []).length, 14, "every game: 5 + 5 + 4");
   t.match(h, /<span class="lgps">H1<\/span>/, "the Hawk Tuah side shows H seeds"); t.match(x, /Final/);
+  t.match(x, /Hawks Bowl · Week 16 · 5th Pick in Rookie Draft H5 [^·]+? 150\.4 H6 [^·]+? 202\.2/, "a placement game fed by the Hawk Tuah side keeps its H seeds");
+  t.match(x, /7\/8 Game · Week 16 · 7th Pick in Rookie Draft 4 [^·]+? 239\.7 6 [^·]+? 275\.6/, "and one fed by the UPS side its plain seeds");
   t.match(h, /<div class="lgbl won"><span class="lgps">1<\/span><span class="in">[^<]+ <span class="ok" aria-label="advances">✓<\/span>/, "the winner is marked");
   t.doesNotMatch(h, /doesn’t follow the re-seed rule/);
   // a game whose week hasn't come is not a link

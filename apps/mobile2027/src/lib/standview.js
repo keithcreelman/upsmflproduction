@@ -202,7 +202,7 @@
     var R = BR.resolve(P, function (w) { return w < cur || (lcw != null && w <= lcw); });
     function line(g, s, hk) {
       var won = g.winner && s.fid === g.winner, lost = g.winner && s.fid && s.fid !== g.winner;
-      var seed = s.seed != null ? (hk ? "H" + s.seed : String(s.seed)) : "";
+      var seed = s.seed != null ? (hk || s.src === "2" ? "H" + s.seed : String(s.seed)) : "";   // a team from the Hawk Tuah side keeps its H seed in a placement game
       var name = s.fid ? esc(M.names[s.fid] || s.fid) : '<span class="mu">' + esc(s.link || "To be set") + "</span>";
       var pts = s.pts != null && (g.state === "final" || g.state === "played") ? t1(s.pts) : "";
       return '<div class="lgbl' + (won ? " won" : lost ? " lost" : "") + '"><span class="lgps">' + esc(seed) + '</span><span class="in">' + name + (won ? ' <span class="ok" aria-label="advances">✓</span>' : "") + '</span><span class="n">' + pts + "</span></div>";
