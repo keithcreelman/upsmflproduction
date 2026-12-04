@@ -102,7 +102,8 @@
   function clinchTag(t) { return t ? ' <span class="lgtag ' + (t === "Eliminated" ? "el" : "cl") + '">' + t + "</span>" : ""; }
   function clinchText(M, f) { var c = (M.clinch && M.clinch[f]) || {}; return c.z ? "Clinched bye" : c.y ? "Clinched division" : c.x ? "Clinched playoffs" : c.e ? "Eliminated" : ""; }
   function race(S, M) {
-    var TL = tiePairs(M), W = M.withheld, h = "", anyClinch = false;
+    // site review B-27: a target with no forecast at all (the live Beta) has no Playoff % column, rather than a column of "—"
+    var TL = tiePairs(M), W = M.withheld, h = "", anyClinch = false, pctCol = !(M.forecast && M.forecast.absent), span = pctCol ? 5 : 4;
     M.rows.forEach(function (r, i) {
       var f = r.franchise_id, rs = r.regular_season, c = M.clinch[f] || {}, held = !!W.fids[f], pos = i + 1;
       var clinched = clinchText(M, f);
@@ -111,24 +112,24 @@
       var seed = held && W.seeds[pos] ? "—" : r.playoff_seed || "";
       if (c.lock) seed = String(c.lock);
       // the two approved cutoff lines: byes after seed 2, the playoff field after seed 6 (a line an unresolved tie spans is not drawn)
-      if (i === 2 && !W.byeHidden) h += '<tr class="lgcut lgbye"><td colspan="5">Bye line</td></tr>';
-      if (i === 6 && !W.cutHidden) h += '<tr class="lgcut"><td colspan="5">Playoff line</td></tr>';
+      if (i === 2 && !W.byeHidden) h += '<tr class="lgcut lgbye"><td colspan="' + span + '">Bye line</td></tr>';
+      if (i === 6 && !W.cutHidden) h += '<tr class="lgcut"><td colspan="' + span + '">Playoff line</td></tr>';
       var lines = "", panels = "";
       if (!held) Object.keys(TL[f] || {}).forEach(function (o) {
         var t = TL[f][o], k = "tie:" + f + ":" + o, op = on(S, k);
         lines += '<button class="lgwhy" data-act="lgt" data-v="' + esc(k) + '" aria-expanded="' + op + '">' + (t.ahead ? "Ahead of " : "Behind ") + nm(M, o) + " on " + LBL[t.step] + (op ? " ▾" : " ›") + "</button>";
-        if (op) panels += '<tr class="lgsubrow"><td colspan="5"><div class="lgwhyx">' + tieTable(M, f, o, t.step, t.pool) + "</div></td></tr>";
+        if (op) panels += '<tr class="lgsubrow"><td colspan="' + span + '"><div class="lgwhyx">' + tieTable(M, f, o, t.step, t.pool) + "</div></td></tr>";
       });
       // at 320 px AP% and W–L move to a second line under the name (no mid-word wrapping, no smaller text)
       h += "<tr" + me(S, f) + '><td class="rk">' + esc(String(seed)) + '</td><td class="t">' + tn(M, f) + (held ? "" : move(r)) + (clinched ? clinchTag(clinched) : tag ? ' <span class="lgtag">' + tag + "</span>" : "") +
         '<span class="lgsub lgnarrow"><span class="lgnw">AP ' + appct(rs.all_play) + '%</span> · <span class="lgnw">' + rec(rs.record) + "</span></span>" + lines +
-        '</td><td class="lgwide">' + appct(rs.all_play) + '</td><td class="lgwide">' + rec(rs.record) + "</td><td>" + (W.pctHeld[f] ? esc(M.forecast.by[f].verified || "—") : esc(M.forecast.by[f].playoffs)) + "</td></tr>" + panels;
+        '</td><td class="lgwide">' + appct(rs.all_play) + '</td><td class="lgwide">' + rec(rs.record) + "</td>" + (pctCol ? "<td>" + (W.pctHeld[f] ? esc(M.forecast.by[f].verified || "—") : esc(M.forecast.by[f].playoffs)) + "</td>" : "") + "</tr>" + panels;
     });
-    var out = '<div class="card"><div class="lgtw"><table class="lgt"><thead><tr><th class="t">Seed</th><th class="t">Team</th><th class="lgwide">AP%</th><th class="lgwide">W–L</th><th>Playoff %</th></tr></thead><tbody>' + h + "</tbody></table></div>";
+    var out = '<div class="card"><div class="lgtw"><table class="lgt"><thead><tr><th class="t">Seed</th><th class="t">Team</th><th class="lgwide">AP%</th><th class="lgwide">W–L</th>' + (pctCol ? "<th>Playoff %</th>" : "") + '</tr></thead><tbody>' + h + "</tbody></table></div>";
     if (W.noReport) out += '<div class="lgnote wn">This standings answer doesn’t list the ties no settled tiebreak decides, so no seeds, tags, cutoff lines, magic numbers or simulated Playoff % are shown for any team. Records and verified clinches and eliminations still show.</div>';
     else if (W.divisionTies.length) out += '<div class="lgnote wn">' + W.divisionTies.map(function (g) { return g.fids.length + " teams lead " + esc(F.divName(M.divisions[g.division]) || "a division") + " on win % and division win % (" + g.fids.map(function (f) { return nm(M, f); }).join(", ") + ")"; }).join("; ") + ". The rules don’t say how the games between three or more teams settle it, so no seeds, tags, cutoff lines, magic numbers or simulated Playoff % are shown for any team. Records, verified clinches and eliminations, and locked seeds still show.</div>";
     else if (W.any) out += '<div class="lgnote wn">' + W.groups.map(function (g) { return g.fids.map(function (x) { return nm(M, x.fid); }).join(" and ") + " are level on " + (TIEWORDS[g.pool] || "every settled tiebreak"); }).join("; ") + ". No settled tiebreak orders them yet, so the seeds that depend on it, and their tags, Playoff % and magic numbers, are not shown until they separate. Records and verified clinches still show.</div>";
-    out += '<p class="lgn">Through Week ' + M.through + " of " + M.lastReg + ". " + (M.forecast.fresh ? "Playoff % from the forecast run after Week " + M.forecast.throughWeek + "." : esc(M.forecast.why || "")) + (anyClinch ? "" : " No team has clinched yet, so every tag is a current position.") + "</p>";
+    out += '<p class="lgn">Through Week ' + M.through + " of " + M.lastReg + ". " + (M.forecast.fresh ? "Playoff % from the forecast run after Week " + M.forecast.throughWeek + "." : pctCol ? esc(M.forecast.why || "") : "") + (anyClinch ? "" : " No team has clinched yet, so every tag is a current position.") + "</p>";
     out += tog(S, "rd", "Race details") + (on(S, "rd") ? '<div class="lgxb">' + raceDetails(M) + "</div>" : "") + "</div>";
     return out;
   }
@@ -269,8 +270,8 @@
     return h + (per === "week" ? "</div>" + week(S, M) : season(S, M)) + "</div>";
   }
   function season(S, M) {
-    var cset = S.lg.cset || "pts", B = M.sf.byFranchise, h = "";
-    h += '<div class="seg lgfull lgviews" role="group" aria-label="View">' + [["pts", "Points"], ["fin", "Weekly finishes"], ["grp", "Contributions"]].map(function (o) { return '<button data-act="lgset" data-v="' + o[0] + '" aria-pressed="' + (cset === o[0]) + '">' + o[1] + "</button>"; }).join("") + "</div></div>";
+    var noGrp = !!(M.contrib && M.contrib.absent), cset = S.lg.cset === "grp" && noGrp ? "pts" : S.lg.cset || "pts", B = M.sf.byFranchise, h = "";   // B-27
+    h += '<div class="seg lgfull lgviews" role="group" aria-label="View">' + [["pts", "Points"], ["fin", "Weekly finishes"]].concat(noGrp ? [] : [["grp", "Contributions"]]).map(function (o) { return '<button data-act="lgset" data-v="' + o[0] + '" aria-pressed="' + (cset === o[0]) + '">' + o[1] + "</button>"; }).join("") + "</div></div>";
     var ids = M.fids.slice().sort(function (a, b) { return B[a].scored.pfRank - B[b].scored.pfRank || String(M.names[a]).localeCompare(String(M.names[b])); });
     if (cset === "pts") {
       var pr = {}; ids.forEach(function (f) { pr[f] = B[f].scored.pfRank; });
@@ -344,13 +345,14 @@
       '<div>W–L</div><div class="n">' + rec(rs.record) + '</div><div class="n"></div>' +
       '<div>Wins expected from All-Play</div><div class="n">' + t1(Sf.overall.expectedWins) + '</div><div class="n"></div>' +
       '<div>Luck (wins above expected)</div><div class="n">' + signed(Sf.overall.luck) + '</div><div class="n"></div></div><p class="lgn">Opponents’ rank: 1 = faced the most points.</p></div>';
-    h += '<div class="card"><h2>Contributions</h2>';
-    if (C && (C.state === "ok" || C.state === "partial")) {
+    if (!(C && C.absent)) h += '<div class="card"><h2>Contributions</h2>';   // B-27: no card at all on a target with no position list
+    if (C && C.absent) { /* nothing */ }
+    else if (C && (C.state === "ok" || C.state === "partial")) {
       h += '<div class="lgkv"><div class="h">Group</div><div class="h n">Pts/Wk</div><div class="h n">Rank</div>' + CG.map(function (g) { var x = C.groups[g[0]][f]; return "<div>" + g[1] + '</div><div class="n">' + t1(x.pw) + '</div><div class="n">' + rk(x.rank, x.tie) + "</div>"; }).join("") + "</div>";
       // straight to the breakdown, by position or by lineup slot, in Pts/Wk (no season-total rows; Total Pts above stays: it is the playoff tiebreak)
       h += [["pos", "By position"], ["slot", "By lineup slot"]].map(function (o) { return '<button class="lgtg lggo" data-act="lgbrk" data-fid="' + esc(f) + '" data-v="' + o[0] + '"><span>' + o[1] + '</span><span class="lgchev" aria-hidden="true"></span></button>'; }).join("");
     } else h += '<div class="ex">' + esc(C && C.why || "Not available.") + "</div>";
-    h += "</div>";
+    if (!(C && C.absent)) h += "</div>";
     h += '<div class="card"><h2>Weekly scoring</h2><div class="lgcounts"><div><b>' + L.topWeeks + "</b><span>Top-score weeks</span></div><div><b>" + L.top3 + "</b><span>Top 3</span></div><div><b>" + L.bottom3 + "</b><span>Bottom 3</span></div></div>";
     h += tog(S, "twk", "Weekly points");
     if (on(S, "twk")) {
@@ -427,16 +429,16 @@
       h("Seeding order", "Seeds 1–2 (byes): the two division winners with the best All-Play %. Wild cards: the best other teams by All-Play %, then Points For, then head-to-head. Seeds 3–6: the other division winners and the wild cards, by All-Play %, then Points For. Tap the line under a team to see what separated it.") +
       h("Seeds not shown", "“—” means teams are still tied on every settled tiebreak for that spot. Records and clinches still show.") +
       h("Division order", "Win %, division win %, head-to-head, Points For, then All-Play %. When three or more teams are tied on win % and division win %, the division lead shows as unsettled.") +
-      h("Playoff %", "Share of " + (fc && fc.runs ? Number(fc.runs).toLocaleString("en-US") : "the") + " simulated seasons that reach the playoffs. 100% and 0% only when clinched or eliminated.") +
-      h("Open ties in the forecast", "When a simulated season ends in a tie the rules don’t settle, each tied team gets an equal chance.") +
+      (fc && fc.absent ? "" : h("Playoff %", "Share of " + (fc && fc.runs ? Number(fc.runs).toLocaleString("en-US") : "the") + " simulated seasons that reach the playoffs. 100% and 0% only when clinched or eliminated.") +
+      h("Open ties in the forecast", "When a simulated season ends in a tie the rules don’t settle, each tied team gets an equal chance.")) +
       h("Total Pts, Pts/Wk", "Points in completed regular-season weeks. Each week counts once.") +
       h("Top / Top 3 / Bot 3, Avg rk", "Weeks with the top score, a top-3 or a bottom-3 score. Avg rk is the average weekly rank (1 = highest).") +
       h("All-Play and H2H", "All-Play: each week’s score against every other team (11 results). H2H: that week’s scheduled games.") +
-      h("Offense, IDP, Kicking & Punting", "Points from each team’s starters, by position, per week. The three add up to Pts/Wk. Tap › for each position’s players.") +
-      h("By lineup slot", "MFL doesn’t say which slot each starter filled, so slots are estimated from each week’s scores. A ×2 row is two slots together.") +
+      (C && C.absent ? "" : h("Offense, IDP, Kicking & Punting", "Points from each team’s starters, by position, per week. The three add up to Pts/Wk. Tap › for each position’s players.")) +
+      (C && C.absent ? "" : h("By lineup slot", "MFL doesn’t say which slot each starter filled, so slots are estimated from each week’s scores. A ×2 row is two slots together.")) +
       h("Bye line and Playoff line", "The Bye line is after seed 2; the Playoff line after seed 6. Your team is highlighted.") +
       h("—", "MFL lists him as a starter with no score. A real 0.0 shows as 0.0.") +
-      h("Positions", "Each player’s position from a fixed list, so past weeks don’t change.") +
+      (C && C.absent ? "" : h("Positions", "Each player’s position from a fixed list, so past weeks don’t change.")) +
       (C && C.problems && C.problems.length ? h("Contributions not shown", "A week’s starters’ points don’t add up to the team score, so contributions aren’t shown. Team scores are unaffected.<br>" + C.problems.map(function (p) { return "Week " + p.w + ", " + esc(M.names[p.fid] || p.fid); }).join("<br>")) : "") +
       h("Best / worst week", "Observed scores, not a forecast of a ceiling or floor.") + h("T", "Shared rank.");
   }

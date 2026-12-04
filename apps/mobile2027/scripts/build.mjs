@@ -727,6 +727,10 @@ export function unbundle(js) {
   return out.map((x) => ({ path: x.path, sha256: x.sha256, text: x.text }));
 }
 // The host may keep a versioned bundle for a year; the page itself is always asked again.
+// Pages applies every matching rule, so the folder also gets the page's "/*" no-cache: the header reads "no-cache, public, max-age=31536000,
+// immutable" and the phone re-checks the bundle on each open (site review C-01). Do NOT detach that no-cache ("! Cache-Control"): tried 12-04
+// on a preview, a missing v/ file is answered with index.html (200, text/html) under the same rule, and a phone that asks during a deploy keeps
+// that page as its app.js for a year (seen: the preview stayed blank after reload). no-cache makes the phone check again, so it recovers.
 export const BUNDLE_HEADERS = "/" + BUNDLE_DIR + "/*\n  Cache-Control: public, max-age=31536000, immutable\n";
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -181,6 +181,7 @@
       // season_sim.py model.pendingTieSeasons: simulated seasons that ended level on every settled tiebreak, given equal chances (a forecast
       // assumption Keith approved 2026-11-25, option A; not a league tiebreak, which stays pending). null = the run doesn't count them.
       openTies: fcx && fcx.model && Number(fcx.model.pendingTieSeasons) >= 0 ? Number(fcx.model.pendingTieSeasons) : null,
+      absent: !fcx,   // no forecast on this target at all: views hide the Playoff % column (site review B-27)
       why: !fcx ? "No forecast yet." : !sameWeek ? "The forecast is from Week " + fcx.throughWeek + ", so it isn’t shown."
         : !ruleOk ? "Playoff % isn’t shown yet. Clinches still show."
         : !fresh ? "Playoff % isn’t shown: the forecast is out of date. Clinches still show."
@@ -233,7 +234,7 @@
     var rule = RULES[I.season];
     if (!rule) { C.why = "Contributions aren’t available for this season."; return C; }
     var P = I.positions;
-    if (!P || !P.positions || !P.version) { C.why = "Contributions aren’t available."; return C; }
+    if (!P || !P.positions || !P.version) { C.why = "Contributions aren’t available."; C.absent = true; return C; }   // no position list on this target: views hide it (B-27)
     C.version = P.version; C.sha = P.sha256_16 || null;
     if (!I.weeks) { C.state = I.weeksState === "error" ? "unavailable" : "loading"; C.why = I.weeksState === "error" ? "Some lineups didn’t load, so contributions aren’t shown." : "Loading the weekly lineups…"; return C; }
     var through = M.through, FIDS = M.fids, team = {};

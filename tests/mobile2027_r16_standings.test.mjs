@@ -164,7 +164,7 @@ test("Tap a team: Total Pts with a thousands comma, then its schedule: games sti
   t.match(sh, /Total Pts 2,029\.0/, "commas for points (Keith 2026-11-28)");
   t.match(sh, /Schedule Still to play Week 12 C-Town Chivalry · Hawks · Cleon Ca\$h Week 13 Real Deal Creel · Sex Manther · L\.A\. Looks Week 14 CBP · Blake Bombers Played Week 11 169\.3 · #9 · AP 3–8 W CBP 155\.2 L Blake Bombers 252\.3/);
   t.match(sh, /Week 1 230\.1 · #5 · AP 7–4 L CBP 251\.4 W Blake Bombers 180\.8/);
-  t.match(sh, /The sample has no weekly lineups, so contributions are not shown\./);
+  t.doesNotMatch(sh, /<h2>Contributions<\/h2>/, "site review B-27: the sample has no position list, so no Contributions card at all");
 });
 
 test("Divisions stay (Keith 2026-11-28 \"Keep divisions\"); a played test league is shown as itself; a failed read says so and never shows the sample", async () => {

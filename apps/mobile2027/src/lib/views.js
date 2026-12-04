@@ -1040,9 +1040,9 @@
   // ---------- sheets ----------
   function teamSheet(S) {
     return '<div class="layer"><div class="scrim" data-act="close"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="Choose a team" tabindex="-1"><div class="grab"></div><div class="top"><h3>Choose a team</h3><button class="btn" data-act="close">Close</button></div>' +
-      '<div class="ex">Preview 0 shows any team’s public roster. Choosing a team does not sign you in and cannot change anything.</div>' +
+      (!S.beta && !S.submitMode ? '<div class="ex">Preview 0 shows any team’s public roster. Choosing a team does not sign you in and cannot change anything.</div>' : "") +   // site review A-02
       S.model.teams.map(function (t) {
-        return '<button class="so" data-act="pickteam" data-fid="' + esc(t.id) + '" aria-pressed="' + (t.id === S.teamId) + '"><span class="tpi"><img alt="" data-chain="' + esc(JSON.stringify(t.icon ? [t.icon] : [])) + '" referrerpolicy="no-referrer"></span><span class="in"><b>' + esc(t.name) + "</b><small>" + t.counts.active + " active · " + t.counts.taxi + " taxi · " + t.counts.ir + " IR</small>" + (function () { var d = PL.draftOf(S, t); return d.planned ? '<small class="plm">Lineup plan · ' + plural(d.changed.length, "change", "changes") + " · not submitted</small>" : ""; })() + "</span>" + (t.id === S.teamId ? '<span class="ok">✓</span>' : "") + "</button>";
+        return '<button class="so" data-act="pickteam" data-fid="' + esc(t.id) + '" aria-pressed="' + (t.id === S.teamId) + '"><span class="tpi"><img alt="" data-chain="' + esc(JSON.stringify(t.icon ? [t.icon] : [])) + '" referrerpolicy="no-referrer"></span><span class="in"><b>' + esc(t.name) + (S.me && S.me.signedIn && S.me.fid === t.id ? " (you)" : "") + "</b><small>" + t.counts.active + " active · " + t.counts.taxi + " taxi · " + t.counts.ir + " IR</small>" + (function () { var d = PL.draftOf(S, t); return d.planned ? '<small class="plm">Lineup plan · ' + plural(d.changed.length, "change", "changes") + " · not submitted</small>" : ""; })() + "</span>" + (t.id === S.teamId ? '<span class="ok">✓</span>' : "") + "</button>";
       }).join("") + "</div></div>";
   }
 
