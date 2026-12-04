@@ -408,7 +408,7 @@
         return render();
       }
       // C-25: a background answer is applied only if nothing was started meanwhile (a sheet, a send, an unsaved lineup); else it waits for the next turn
-      if (quiet) { if (!canRefresh()) { S.bg = null; return render(true); } mine = ++gen; }
+      if (quiet) { if (!canRefresh()) { S.bg = null; return render(true); } mine = ++gen; dropDrafts(); }
       var notes = [];
       if (r.league.state !== "ok") notes.push("Roster limits didn’t load, so counts show without them.");
       if (!r.week) notes.push("Couldn’t find this week’s lineup, so starters aren’t shown.");
@@ -835,7 +835,15 @@
   // unsubmitted lineup plan. It waits for the next return or tab change instead.
   function canRefresh() {
     return !!S.model && !S.copy && !S.sample.on && S.load.core !== "loading" && !S.sheet && !S.profile && !(S.fd && S.fd.open) &&
-      !(S.submit && S.submit.state === "sending") && !(S.mk && S.mk.busy) && !(S.tr && S.tr.busy) && !(S.cx && S.cx.ext && S.cx.ext.busy) && !ownPlan();
+      !(S.submit && S.submit.state === "sending") && !(S.mk && S.mk.busy) && !(S.tr && S.tr.busy) && !(S.cx && S.cx.ext && S.cx.ext.busy) &&
+      !(S.ox && S.ox.sending && Object.keys(S.ox.sending).some(function (k) { return S.ox.sending[k]; })) && !ownPlan();
+  }
+  // Codex MAT-1: when a background refresh lands, a bid, add or extension that was started and then closed without sending is dropped: it was
+  // built from the old data, so the owner starts it again from the new (nothing in a sheet that is open is ever touched: canRefresh waits)
+  function dropDrafts() {
+    if (S.mk && !S.mk.busy) { S.mk.bs = null; S.mk.ad = null; }
+    if (S.cx && S.cx.ext && !S.cx.ext.busy) S.cx.ext = null;
+    if (S.ox && S.ox.sheet && !S.ox.sheet.busy) S.ox.sheet = null;
   }
   function maybeRefresh() {
     var now = Date.now();
@@ -1154,21 +1162,24 @@
   var WV = function () { return U.submit && U.submit.waivers; };
   var MK = function () { return U.market; };
   function mkMe() { return S.mk && S.me && S.me.signedIn ? S.me.fid : ""; }
+  var mkSeq = 0;
   function mkRead(key, ask, parse) {
-    // B-01: a read asked again because it is past its limit keeps its rows on screen until the new answer arrives (busy), then replaces them
-    var m = S.mk, had = m[key] && m[key].state === "ok" ? m[key] : null;
-    m[key] = had ? Object.assign({}, had, { busy: true }) : { state: "loading" }; render(true);
+    // B-01: a read asked again because it is past its limit keeps its rows on screen until the new answer arrives (busy), then replaces them.
+    // Codex MAT-2: each read has a number; only the newest one for its key (and not one from before Reload) may write its answer.
+    var m = S.mk, had = m[key] && m[key].state === "ok" ? m[key] : null, tok = ++mkSeq, now = Date.now();
+    m.tok = m.tok || {}; m.tok[key] = tok;
+    m[key] = had ? Object.assign({}, had, { busy: true, since: now }) : { state: "loading", since: now }; render(true);
+    function land(v) { if (S.mk !== m || m.tok[key] !== tok) return m[key]; m[key] = v; render(true); return v; }
     return ask().then(function (r) {
       var d = r && r.ok && r.body && r.body.ok !== false ? parse(r.body) : null;
-      m[key] = d != null ? { state: "ok", data: d, at: Date.now() } : { state: "error", why: MK().why(r, "Couldn’t reach MFL.") };
-      render(true); return m[key];
-    }, function (e) { m[key] = { state: "error", why: String((e && e.message) || e) }; render(true); return m[key]; });
+      return land(d != null ? { state: "ok", data: d, at: Date.now() } : { state: "error", why: MK().why(r, "Couldn’t reach MFL."), failedAt: Date.now() });
+    }, function (e) { return land({ state: "error", why: String((e && e.message) || e), failedAt: Date.now() }); });
   }
   // Keith 2026-11-28 phone review ("espn, yahoo, cbs they all show projected points"): MFL's projections for the lineup week, one read per week
   function mkProj(force) {
     var m = S.mk, wk = S.model && S.model.week, TTs = TT();
     if (!m || !wk || !TTs || !TTs.weekProj) return;
-    if (!force && m.projWeek === wk && (m.proj.state === "ok" || m.proj.state === "loading")) return;
+    if (!force && m.projWeek === wk && (m.proj.state === "ok" || m.proj.state === "loading" || (m.proj.state === "error" && Date.now() - (m.proj.failedAt || 0) < 30000))) return;
     m.projWeek = wk;
     mkRead("proj", function () { return TTs.weekProj(cfg, wk); }, function (b) { return MK().projMap(b, wk); });
   }
@@ -1452,9 +1463,11 @@
   var MK_FRESH = { st: 2, av: 2, fa: 2, pend: 2, hot: 10, pts: 10, ppg: 10 }, MK_RUN = { st: 1, av: 1, fa: 1, pend: 1 }, mkTimer = null;
   function mkRunAt() { var a = S.mk && S.mk.av.state === "ok" ? S.mk.av.data : null, t = a && Number(a.next_run_unix); return t > 0 ? t * 1000 : 0; }
   function mkStale(k) {
-    var x = S.mk[k]; if (!x || x.state !== "ok") return true;
-    if (x.busy) return false;
-    var now = Date.now(), run = MK_RUN[k] ? mkRunAt() : 0;
+    var x = S.mk[k], now = Date.now();
+    if (!x || x.state === "idle") return true;
+    if (x.state === "loading" || x.busy) return now - (x.since || 0) > 60000;   // MAT-2: one read at a time (one stuck for a minute is asked again)
+    if (x.state === "error") return now - (x.failedAt || 0) > 30000;             // MAT-3: after a failure, wait 30 s (Try again and Reload don't wait)
+    var run = MK_RUN[k] ? mkRunAt() : 0;
     return now - (x.at || 0) > MK_FRESH[k] * 60000 || (run > 0 && x.at < run && now >= run);
   }
   // Market on screen when the next waiver run passes: read once, 15 s after it (the rows say "Updating…" until then)
@@ -1466,7 +1479,7 @@
   }
   // Reload: Market's answers are read again (the owner's choices on the screen stay)
   function mkForget() {
-    var m = S.mk; ["st", "av", "fa", "hot", "pts", "ppg", "proj", "pend"].forEach(function (k) { m[k] = { state: "idle" }; }); m.cold = null; m.projWeek = null;
+    var m = S.mk; ["st", "av", "fa", "hot", "pts", "ppg", "proj", "pend"].forEach(function (k) { m[k] = { state: "idle" }; }); m.cold = null; m.projWeek = null; m.tok = {};
     if (mkTimer) { clearTimeout(mkTimer); mkTimer = null; }
   }
   function loadMarket(force) {
@@ -1543,7 +1556,7 @@
   }
   function mkHandle(act, v, el) {
     var m = S.mk, M = MK(), bs = m.bs, i = el && el.getAttribute ? parseInt(el.getAttribute("data-i"), 10) : NaN, pid = el && el.getAttribute ? el.getAttribute("data-pid") : null;
-    if (act === "mksub") { if (v === "find" || v === "bids" || (S.rs && (v === "news" || v === "depth"))) { m.sub = v; render(true); fdTop(); if (v === "bids" && m.pend.state !== "ok") mkPending(); if (v === "news") rsNews(false); if (v === "depth") rsDepthView(false); } }
+    if (act === "mksub") { if (v === "find" || v === "bids" || (S.rs && (v === "news" || v === "depth"))) { m.sub = v; render(true); fdTop(); if (v === "bids" && mkStale("pend")) mkPending(); if (v === "news") rsNews(false); if (v === "depth") rsDepthView(false); } }
     else if (act === "mkpos") { m.pos = v; m.more = 0; render(true); }
     else if (act === "mksort") { m.sort = v; m.more = 0; render(true); }
     else if (act === "mkmore") { m.more++; render(true); }
