@@ -54,7 +54,8 @@ button:focus-visible,.sheet:focus-visible{outline:3px solid var(--fc);outline-of
 .tabs button:first-child{border-left-width:1px;border-radius:10px 0 0 10px}
 .tabs button:last-child{border-radius:0 10px 10px 0}
 .tabs button[aria-selected="true"]{background:var(--ac);border-color:var(--ac);color:var(--on)}
-/* one selection color on every skin, Vibrant included, so the tab row matches Lineup/Byes and the filter chips below it (look-and-feel review D-04) */
+/* one selection color on every skin, Vibrant included, so the tab row matches Lineup/Byes and the filter chips below it (look-and-feel review D-04).
+   Vibrant changes the position colors only (Keith 2026-12-04): no gradient buttons, no heavier card borders, no second underline color. */
 @media (min-width:360px){.tabs,.tabs.tabs4{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}}   /* line up with the 16px content gutter; a 320px phone keeps the narrower inset so four tabs fit */
 /* R8: #scroll is the one scrolling area (heading, tabs, #screen). The Team tabs stick to its top, full width and opaque, above the rows; a focused
    control scrolls into view below them (scroll-padding-top). */
@@ -63,7 +64,6 @@ button:focus-visible,.sheet:focus-visible{outline:3px solid var(--fc);outline-of
 #screen{min-height:0;padding:8px max(16px,env(safe-area-inset-right,0px)) 24px max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:8px}
 
 .card{background:var(--sf);border:1px solid var(--bd);border-radius:12px;padding:10px 12px;min-width:0}
-[data-vib="1"] .card{border-width:1.5px}
 .card h2,.sheet h2{margin:0 0 6px;font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:var(--mu);font-weight:600}
 .hl{border-color:var(--ac);box-shadow:0 0 0 1px var(--ac) inset}
 .warnc{border-color:var(--wn)}
@@ -77,7 +77,6 @@ button:focus-visible,.sheet:focus-visible{outline:3px solid var(--fc);outline-of
 .btn.pri{background:var(--ac);border-color:var(--ac);color:var(--on)}
 .btn.blk{display:flex;width:100%;margin-top:8px}
 .btn:disabled,.btn[aria-disabled="true"]{opacity:.5;cursor:not-allowed;border-style:dashed}
-[data-vib="1"] .btn.pri{background:linear-gradient(135deg,var(--ac),var(--g2));border-color:transparent}
 .link{border:0;background:transparent;color:var(--ac);min-height:44px;padding:0 4px;font-size:12px;font-weight:600;letter-spacing:0;text-transform:none}
 
 .tp{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:4px 12px;border:1.5px solid var(--bs);border-radius:12px;background:var(--sf);text-align:left}
@@ -849,8 +848,7 @@ button.btnrow{cursor:pointer}
 .tabs.lgsubt{margin-top:0;border-bottom:1px solid var(--bd);padding:0 max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px));gap:2px}
 /* the second row stays an underline, so the screen's own segmented row reads as the first level */
 .tabs.lgsubt button,.tabs.lgsubt button:first-child,.tabs.lgsubt button:last-child{flex:0 1 auto;min-height:40px;font-size:12.5px;font-weight:600;border:0;border-radius:0;background:transparent;color:var(--mu)}
-.tabs.lgsubt button[aria-selected="true"],[data-vib="1"] .tabs.lgsubt button[aria-selected="true"]{background:transparent;border:0;color:var(--tx);font-weight:700;box-shadow:inset 0 -3px 0 var(--ac)}
-[data-vib="1"] .tabs.lgsubt button[aria-selected="true"]{box-shadow:inset 0 -3px 0 var(--g2)}
+.tabs.lgsubt button[aria-selected="true"]{background:transparent;border:0;color:var(--tx);font-weight:700;box-shadow:inset 0 -3px 0 var(--ac)}
 .lgsample{border-color:var(--wn);margin:8px 0}.lgsample b{color:var(--wn)}
 /* Standings R16 additions (Keith 2026-11-28): movement, the playoff picture, a team's schedule */
 .lgmv{font-size:12px;font-weight:700;white-space:nowrap}
