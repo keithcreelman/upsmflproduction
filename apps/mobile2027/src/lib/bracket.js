@@ -97,13 +97,14 @@
           var low = advancers[0].seed != null && advancers[1].seed != null && advancers[0].seed > advancers[1].seed ? advancers[0] : advancers[1];
           var other = low === advancers[0] ? advancers[1] : advancers[0];
           var rule = [[top.fid, low.fid], [two.fid, other.fid]];
-          var sameAsRule = function (p) { return rule.some(function (q) { return (q[0] === p[0] && q[1] === p[1]) || (q[0] === p[1] && q[1] === p[0]); }); };
           // Codex MAT-1: game by game. A game MFL has named (both teams) stays as MFL lists it and is checked against the rule; only a game
           // MFL hasn't named yet is drawn from the rule (labeled): the rule's pairing MFL hasn't used, else the two teams left.
           var namedByMfl = r2.map(function (g) { var raw = games[B.id][g.id].g; return !!(raw.home.fid && raw.away.fid); });
           var mfl = [], used = {};
           r2.forEach(function (g, i) { if (namedByMfl[i]) { mfl.push([g.a.fid, g.b.fid]); used[g.a.fid] = 1; used[g.b.fid] = 1; } });
-          if (mfl.length && !mfl.every(sameAsRule)) diffs.push({ bracket: B.id, mfl: mfl, rule: rule });
+          // round 2 MAT-2: each of MFL's games must be one of the rule's pairings, and no pairing may be used twice
+          var hit = {}, fits = mfl.every(function (p) { for (var k = 0; k < rule.length; k++) { var q = rule[k]; if (!hit[k] && ((q[0] === p[0] && q[1] === p[1]) || (q[0] === p[1] && q[1] === p[0]))) { hit[k] = 1; return true; } } return false; });
+          if (mfl.length && !fits) diffs.push({ bracket: B.id, mfl: mfl, rule: rule });
           if (mfl.length < r2.length) {
             var free = rule.filter(function (q) { return !used[q[0]] && !used[q[1]]; });
             var left = [top, two, low, other].filter(function (x) { return !used[x.fid]; });

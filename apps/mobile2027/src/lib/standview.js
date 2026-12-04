@@ -197,7 +197,7 @@
     var r = S.lgd && S.lgd.br;
     if (!BR || !r || r.state !== "ok" || !r.data) return "";
     var P = BR.parse(r.data.list, r.data.byId);
-    if (!P || !BR.seeded(P[0])) return "";
+    if (!P || !P.some(BR.seeded)) return "";   // round 2 MAT-3: any bracket MFL has placed teams in, whatever MFL's list order
     var cur = (S.model && S.model.week) || 0, lcw = lastComplete(S), mine = S.teamId || "";
     var R = BR.resolve(P, function (w) { return w < cur || (lcw != null && w <= lcw); });
     function line(g, s, hk) {
@@ -225,7 +225,8 @@
       B.rounds.forEach(function (rd, i) { h += '<div class="lgprd">' + esc(roundName(B, i, n)) + " · Week " + rd.week + "</div>" + rd.games.map(function (g) { return game(g, hk); }).join(""); });
       return h + "</div>";
     }
-    var main = R.brackets.filter(function (B) { return MAIN[B.id]; }), rest = R.brackets.filter(function (B) { return !MAIN[B.id]; });
+    var byNum = function (a, b) { return Number(a.id) - Number(b.id); };   // UPS Playoffs first, then the Hawk Tuah Bowl, then the placement games in MFL's numbering
+    var main = R.brackets.filter(function (B) { return MAIN[B.id]; }).sort(byNum), rest = R.brackets.filter(function (B) { return !MAIN[B.id]; }).sort(byNum);
     var out = '<p class="lgn">MFL’s bracket. Tap a game for its scores.</p>';
     if (R.reseedDiff.length) out += '<div class="card warnc" role="note"><b>MFL’s Round 2 doesn’t follow the re-seed rule.</b><div class="ex">The rule: the top seed plays the lowest seed left. The commissioner sets the bracket on MFL; the games MFL lists are the ones that count.</div></div>';
     out += main.map(function (B) { return card(B, B.id === "2"); }).join("");

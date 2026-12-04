@@ -140,6 +140,13 @@ test("Round 2 follows the re-seed rule (labeled) until MFL lists it; a Round 2 o
   const bad = filled(B26, "1", SEEDS, pts, { 4: "0001" });   // game 4: seed 1 v seed 4
   const R4 = BR.resolve(BR.parse(bad.list, bad.byId), (w) => w <= 15), g4 = R4.brackets[0].rounds[1].games;
   t.equal(R4.reseedDiff.length, 1, "flagged"); t.deepEqual(g4.map((g) => [g.a.seed, g.b.seed, g.rule]), [[2, 6, true], [1, 4, false]], "MFL's game kept, the two teams left meet");
+  // round 2 MAT-2: the same rule pairing twice is not the rule (flagged)
+  const twice = filled(B26, "1", SEEDS, pts, { 3: "0010", 4: "0010" });
+  t.equal(BR.resolve(BR.parse(twice.list, twice.byId), (w) => w <= 15).reseedDiff.length, 1, "a pairing used twice is flagged");
+  // round 2 MAT-3: the real bracket shows whatever order MFL lists the brackets in
+  const rev = JSON.parse(JSON.stringify(B25)); rev.list.playoffBrackets.playoffBracket.reverse();
+  const xr = text(SV.body(st(rev, 18)));
+  t.match(xr, /MFL’s bracket\./, "the list reversed: still the real bracket"); t.ok(xr.indexOf("UPS Playoffs") < xr.indexOf("Hawk Tuah Bowl Winner") && xr.indexOf("7/8 Game") < xr.indexOf("Hawks Bowl"), "and in the same order");
   // MFL lists the rule's pairing: no flag
   const ok = filled(B26, "1", SEEDS, pts, { 3: "0001", 4: "0010" });
   t.deepEqual(BR.resolve(BR.parse(ok.list, ok.byId), (w) => w <= 15).reseedDiff, []);
