@@ -201,13 +201,13 @@ test("Codex MAT-2: Sample mode on and off while a saved copy is on screen reads 
   t.equal(a.ctx.UPS2027.submit.held(), false, "the hold cleared");
 });
 
-test("Codex MAT-4: a copy with a bad week or a malformed team is dropped", async () => {
+test("Codex MAT-4/MAT-5: a copy with a bad week, a malformed team or an empty MFL answer is dropped", async () => {
   const s0 = boot(); const S = s0.season();
   const team0 = FX.roster_workbench.teams[0];
   const bad = { "week as text": copyOf(S, { week: "bad" }), "week 0": copyOf(S, { week: 0 }), "fractional week": copyOf(S, { week: 2.5 }),
     "team without an id": copyOf(S, { rw: { ok: true, teams: [Object.assign({}, team0, { franchise_id: undefined })] } }),
     "team without players": copyOf(S, { rw: { ok: true, teams: [Object.assign({}, team0, { players: null })] } }),
-    "league as text": copyOf(S, { league: "x" }) };
+    "league as text": copyOf(S, { league: "x" }), "empty league answer": copyOf(S, { league: {} }), "empty weekly answer": copyOf(S, { weekly: {} }) };
   for (const [why, val] of Object.entries(bad)) {
     const storage = { ups_mfl_user_id: "owner-token", [KEY + S]: val };
     const a = boot({ storage, hang: true }); await tick(30);

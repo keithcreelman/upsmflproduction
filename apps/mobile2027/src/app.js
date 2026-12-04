@@ -358,7 +358,8 @@
       c.league_id === String(cfg.leagueId) && c.season === String(cfg.season) &&
       c.rw && c.rw.ok === true && Array.isArray(c.rw.teams) && c.rw.teams.length > 0 &&
       c.rw.teams.every(function (t) { return t && typeof t.franchise_id === "string" && /^\d{4}$/.test(t.franchise_id) && Array.isArray(t.players); }) &&
-      c.league && typeof c.league === "object" && c.weekly && typeof c.weekly === "object" &&
+      c.league && typeof c.league === "object" && c.league.league && typeof c.league.league === "object" &&
+      c.weekly && typeof c.weekly === "object" && c.weekly.weeklyResults && typeof c.weekly.weeklyResults === "object" &&   // the two MFL answers themselves (Codex MAT-5)
       typeof c.week === "number" && Math.floor(c.week) === c.week && c.week >= 1 && c.week <= 22;   // exact shapes (Codex MAT-4)
     if (!ok) { if (raw != null) { try { localStorage.removeItem(copyKey()); } catch (e) { /* ignore */ } } return null; }   // anything kept that fails a check is dropped
     return c;
@@ -368,7 +369,7 @@
     var c = readCopy(); if (!c) return;
     var m = null;
     try { m = U.model.build(c.rw, c.league, c.weekly, c.week, parseInt(cfg.season, 10)); } catch (e) { m = null; }
-    if (!m || !m.teams || !m.teams.length) return;
+    if (!m || !m.teams || !m.teams.length) { try { localStorage.removeItem(copyKey()); } catch (e) { /* ignore */ } return; }   // a copy that won't build is dropped (MAT-5)
     S.model = m; S.copy = { at: c.at, state: "updating" };
     S.load = { core: "ok", coreNotes: [], error: "" };
     var h = hashState(), ids = m.teams.map(function (t) { return t.id; });
