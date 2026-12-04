@@ -110,7 +110,7 @@ const drop = () => team(ME).players[3].id;
 test("Market loads its reads, shows the window and the free agents, and POSTs nothing until a tap", async () => {
   const a = boot(); await market(a);
   const tx = text(a.html());
-  t.match(tx, /Blind bids · next run Sat Nov 28, 9:00 AM ET/);
+  t.match(tx, /Blind bids next run Sat Nov 28, 9:00 AM ET/);
   for (const r of ["/api/waivers/state", "/api/waivers/availability", "/api/waivers/pending", "/api/hot-cold"]) t.ok(a.calls.some((c) => c.path === r), r + " read");
   t.ok(a.calls.some((c) => c.path === "/api/mfl-export" && new URL(c.url).searchParams.get("TYPE") === "freeAgents"), "MFL's free agents read");
   t.equal(new URL(a.calls.find((c) => c.path === "/api/waivers/pending").url).searchParams.get("MFL_USER_ID"), "owner-token", "the owner's own sign-in reads the bids");
@@ -136,9 +136,9 @@ test("Market loads its reads, shows the window and the free agents, and POSTs no
 
 test("The bidding window is a chip under the heading (green dot when open); the server's label is escaped; the tab row is a segmented control", async () => {
   let a = boot(); await market(a);
-  t.match(a.html(), /<div class="asof"><span class="wchip on"><b>Blind bids<\/b><span> · next run Sat Nov 28, 9:00 AM ET<\/span><\/span><\/div>/);
+  t.match(a.html(), /<div class="asof"><span class="wchip on"><b>Blind bids<\/b><span>next run Sat Nov 28, 9:00 AM ET<\/span><\/span><\/div>/);
   a = boot({ mode: "fcfs", label: "Sun 1 PM <img src=x onerror=alert(1)>" }); await market(a);
-  t.match(a.html(), /<span class="wchip on"><b>First come, first served<\/b><span> · until Sun 1 PM &lt;img src=x onerror=alert\(1\)&gt;<\/span><\/span>/);
+  t.match(a.html(), /<span class="wchip on"><b>First come, first served<\/b><span>until Sun 1 PM &lt;img src=x onerror=alert\(1\)&gt;<\/span><\/span>/);
   t.doesNotMatch(a.html(), /<img src=x/, "the label never becomes markup");
   const css = read("styles.css");
   t.match(css, /\.tabs button\{[^}]*background:var\(--sf\)[^}]*min-height:44px[^}]*font-weight:700/, "each tab is a 44px button on the card surface, one weight");
