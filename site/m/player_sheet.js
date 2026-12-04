@@ -1209,8 +1209,8 @@
       // from ladderStage — the SAME field the eligibility gate itself used —
       // and mymDaysSinceAcq is null for ladder players, so the two cannot part
       // company.
-      // Not again for a player whose MYM this sheet just applied (the sheet's roster row is from before it).
-      if (elig.mymEligible && String(footerState.mymDonePid || "") !== String(pid)) {
+      // Not again for a player whose MYM this app just applied (a roster row read before it would still offer one).
+      if (elig.mymEligible && !mymAppliedPids[String(pid)]) {
         var mymBlurb, mymNote;
         if (elig.ladderStage === "mym") {
           mymBlurb = 'Lock this pre-season pickup into a flat 2- or 3-year deal at the same salary — no raise, can\'t be loaded. Max 4 per team a season.';
@@ -1288,7 +1288,10 @@
   }
 
   // Cached per-sheet state. Cleared each time `open` is called.
-  var footerState = { pid: null, name: "", rosterRow: null, editingOtb: false, mymDonePid: "" };
+  var footerState = { pid: null, name: "", rosterRow: null, editingOtb: false };
+  // Players whose MYM this app applied, for as long as the page is open: reopening the player before the data reload
+  // lands must not offer the MYM again (once the reload lands, the new contract itself rules it out).
+  var mymAppliedPids = {};
 
   function rerenderFooter() {
     var foot = document.getElementById("ups-m-sheet-foot");
@@ -1688,11 +1691,13 @@
       window.UPS_MOBILE.ui.showToast("MYM done ✓ " + ((r.terms && r.terms.status) || ""), "ok");
       setExtBody('<div class="ups-m-sheet-empty">' + U.escapeHtml(r.message || "Done. MFL shows the new contract.") + (r.terms ? '<br>' + U.escapeHtml(r.terms.status + " — " + fmtMymTerms(r.terms)) : "") + '</div>', "Done");
       // The player sheet behind this one stops offering the MYM at once, then shows the new contract once the data reloads.
-      if (String(footerState.pid) === String(a.pid)) { footerState.mymDonePid = String(a.pid); rerenderFooter(); }
+      // A Block note being typed is never repainted (its editor already hides the MYM).
+      mymAppliedPids[String(a.pid)] = true;
+      if (String(footerState.pid) === String(a.pid) && !footerState.editingOtb) rerenderFooter();
       return window.UPS_MOBILE.actions.reloadData().then(function () {
         if (String(footerState.pid) === String(a.pid)) {
           footerState.rosterRow = (findRosterRowAcrossLeague(footerState.pid) || {}).row || footerState.rosterRow;
-          rerenderFooter();
+          if (!footerState.editingOtb) rerenderFooter();
         }
         window.UPS_MOBILE.route.renderRoute();
       });
@@ -3195,7 +3200,6 @@
     footerState.name = name || ("Player " + pid);
     footerState.rosterRow = rosterRow;
     footerState.editingOtb = false;
-    footerState.mymDonePid = "";
     // Used by renderStatsBlock to look up leaderboard stats for THIS player.
     window.UPS_MOBILE.state._sheetPid = pid;
 
