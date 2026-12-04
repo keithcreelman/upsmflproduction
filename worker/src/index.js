@@ -9,7 +9,7 @@ import { handleLineupMatchups } from "./lineup_matchups.js";
 import { mflCookieHeader } from "./mfl_cookie.js";
 import { isMflUrl, fetchMflOnly, credentialSafeFetch as fetch, mflShardName, mayUseStoredSession, archivedParams, publicLeagueExport } from "./mfl_session_guard.js";
 import { checkWrite, envForRequest, namedTargets, leagueIdsInBody } from "./write_door.js";
-import { RW_BUILT_AT, rosterCacheUrl, rosterCacheState, lastPurge, claimRefresh, releaseRefresh, purgeAfterWrite } from "./roster_cache.js";
+import { RW_BUILT_AT, rosterCacheUrl, rosterCacheState, lastPurge, claimRefresh, releaseRefresh, isRosterWrite, purgeAfterWrite } from "./roster_cache.js";
 // Trade follow-up replays and retries switched off for every caller (see the fetch handler; write_door.js marks the non-admin ones "off" too).
 export const REPLAY_ROUTES_OFF = new Set([
   "/trade-outbox/replay", "/api/trades/outbox/replay",
@@ -9112,9 +9112,12 @@ const upsWorker = {
   // Every request runs through handleFetch. A write also clears the stored /roster-workbench copies for its league
   // (roster_cache.js) BEFORE its answer goes back, so the writer's next read is rebuilt rather than served from the copy.
   async fetch(request, env, ctx) {
+    // the leagues and seasons a write names, read before the handler uses the body (the same reader the write door uses)
+    let named = null;
+    try { if (isRosterWrite(request.method, new URL(request.url).pathname)) named = await namedTargets(request, new URL(request.url)); } catch (_) { named = null; }
     const res = await upsWorker.handleFetch(request, env, ctx);
     try {
-      await purgeAfterWrite(request, env, Date.now(), typeof caches !== "undefined" ? caches.default : null);
+      await purgeAfterWrite(request, env, Date.now(), typeof caches !== "undefined" ? caches.default : null, named);
     } catch (_) {}
     return res;
   },
@@ -48732,7 +48735,7 @@ const mflToSleeper = {};
           try {
             const cached = await caches.default.match(cacheKey);
             const builtAt = cached ? Number(cached.headers.get(RW_BUILT_AT)) : NaN;
-            const state = cached ? rosterCacheState(builtAt, Date.now(), lastPurge(cacheKey.url)) : "miss";
+            const state = cached ? rosterCacheState(builtAt, Date.now(), await lastPurge(caches.default, leagueId, season)) : "miss";
             if (state !== "miss") {
               const out = new Response(cached.body, cached);
               const ageS = Math.max(0, Math.floor((Date.now() - builtAt) / 1000));
@@ -49600,8 +49603,10 @@ const mflToSleeper = {};
         const response = jsonOut(200, payload);
         response.headers.set("Cache-Control", "public, max-age=60");
         // Stored for the full ten minutes, stamped with when this build STARTED; a write during the build makes it a miss.
-        if (!disableCache && buildStartedAt > lastPurge(cacheKey.url)) {
+        if (!disableCache) {
           try {
+            // a write (in any isolate here) since this build started: answer the caller, store nothing
+            if (buildStartedAt <= await lastPurge(caches.default, leagueId, season)) throw new Error("purged during build");
             const stored = new Response(response.clone().body, response);
             stored.headers.set("Cache-Control", "public, max-age=600");
             stored.headers.set(RW_BUILT_AT, String(buildStartedAt));

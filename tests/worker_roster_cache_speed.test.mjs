@@ -9,7 +9,8 @@ import { t, test, run } from "./fixtures/mini_test.mjs";
 import { makeWorkerEnv, makeMfl, callWorker, bindSelf, quiet } from "./fixtures/worker_harness.mjs";
 import { makeEnv as standingsEnv } from "./fixtures/standings_d1.mjs";
 import {
-  RW_FRESH_MS, RW_STALE_MS, RW_BUILT_AT, rosterCacheState, isRosterWrite, purgeTargets, rosterCacheUrl, _resetRosterCacheMemory,
+  RW_FRESH_MS, RW_STALE_MS, RW_BUILT_AT, RW_PURGED_AT, RW_REFRESH_LEASE_MS, rosterCacheState, isRosterWrite, purgeTargets, rosterCacheUrl, rosterPurgeUrl,
+  claimRefresh, releaseRefresh, _resetRosterCacheMemory,
 } from "../worker/src/roster_cache.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -54,8 +55,12 @@ test("which requests throw the copy away: the writes, never a read, a preview or
   for (const [m, p] of [["GET", "/api/waivers/fcfs"], ["GET", "/roster-workbench"], ["POST", "/api/trades/compliance-preview"], ["POST", "/api/app-view"],
                         ["POST", "/bug-report"], ["POST", "/api/roast-heartbeat"], ["POST", "/api/settings"], ["POST", "/mcm/vote"], ["OPTIONS", "/offer-mym"]])
     t.ok(!isRosterWrite(m, p), m + " " + p);
-  const keys = purgeTargets(new URL("https://w.test/api/waivers/fcfs?L=74598&YEAR=2026"), { LEAGUE_ID: "74598" }, Date.parse("2026-12-04T15:00:00Z"));
-  t.ok(keys.includes(rosterCacheUrl("74598", "2026")) && keys.includes(rosterCacheUrl("74598", "2027")), "this season and the next (offseason roll-over)");
+  const keys = purgeTargets(new URL("https://w.test/api/waivers/fcfs?L=74598&YEAR=2026"), { LEAGUE_ID: "74598" }, Date.parse("2026-12-04T15:00:00Z")).map((p) => p.join("/"));
+  t.ok(keys.includes("74598/2026") && keys.includes("74598/2027"), "this season and the next (offseason roll-over)");
+  // Codex MAT-2: a league and season named only in the body are cleared too
+  const body = purgeTargets(new URL("https://w.test/commish-contract-update"), { LEAGUE_ID: "74598" }, Date.parse("2026-12-04T15:00:00Z"),
+    { leagues: new Set(["25625"]), seasons: new Set(["2031"]) }).map((p) => p.join("/"));
+  t.ok(body.includes("25625/2026") && body.includes("25625/2031") && body.includes("74598/2031"), body.join(" "));
 });
 
 test("the REAL worker: built once, answered from the copy, rebuilt in the background when stale, rebuilt in line when old", async () => {
@@ -147,6 +152,50 @@ test("a background rebuild that started before a write is not stored over it", a
       t.ok(!cache.m.has(K), "its result went to the caller but was not stored");
       globalThis.fetch = realFetch;
     } finally { mfl.restore(); }
+  });
+});
+
+test("Codex MAT-3: a background rebuild holds its slot until it finishes, not just 30 s", () => {
+  _resetRosterCacheMemory();
+  const k = rosterCacheUrl("74598", "2026");
+  t.ok(claimRefresh(k, 0)); t.ok(!claimRefresh(k, 60_000), "a minute in, still running: no second rebuild");
+  t.ok(!claimRefresh(k, RW_REFRESH_LEASE_MS - 1)); t.ok(claimRefresh(k, RW_REFRESH_LEASE_MS), "a rebuild that never reported back frees the slot");
+  releaseRefresh(k); t.ok(claimRefresh(k, RW_REFRESH_LEASE_MS + 1), "a finished one frees it at once");
+  t.ok(RW_REFRESH_LEASE_MS >= 60_000);
+  _resetRosterCacheMemory();
+});
+
+test("Codex MAT-1, the REAL worker: a write in ANOTHER isolate (only its marker in the edge cache) stops an older copy being served or stored", async () => {
+  await withWorld(async (cache, clock) => {
+    const env = makeWorkerEnv({}); const mfl = makeMfl(); mfl.install();
+    const realFetch = globalThis.fetch;
+    try {
+      const Q = "/roster-workbench?L=74598&YEAR=2026", K = rosterCacheUrl("74598", "2026");
+      // 1. serving: a copy exists; a write lands in another isolate (this one never saw it: memory reset); the copy is not served
+      await callWorker(env, "GET", Q); t.ok(cache.m.has(K));
+      clock.now += 1000;
+      await callWorker(env, "POST", "/api/waivers/fcfs?L=74598&YEAR=2026", { body: {} });
+      t.ok(cache.m.has(rosterPurgeUrl("74598", "2026")), "the write left its marker");
+      t.equal(new Headers(cache.m.get(rosterPurgeUrl("74598", "2026")).headers).get(RW_PURGED_AT), String(clock.now));
+      const old = { body: "{}", status: 200, headers: [["content-type", "application/json"], [RW_BUILT_AT, String(clock.now - 500)]] };
+      cache.m.set(K, old);   // another isolate's rebuild, started before the write, stored its copy anyway
+      _resetRosterCacheMemory();
+      clock.now += 1000;
+      const r = await callWorker(env, "GET", Q);
+      t.equal(r.headers.get("x-ups-cache"), null, "the marker makes it a miss"); t.ok(r.json && r.json.ok && r.json.teams, "rebuilt");
+      // 2. storing: a rebuild here started before a write another isolate made: it answers its caller and stores nothing
+      cache.m.delete(K);
+      let release; const gate = new Promise((x) => { release = x; }); let held = false;
+      globalThis.fetch = async (u, i) => { if (!held && /TYPE=league\b/.test(String(u))) { held = true; await gate; } return realFetch(u, i); };
+      const build = callWorker(env, "GET", Q + "&REFRESH=1");
+      await new Promise((x) => setTimeout(x, 20));
+      clock.now += 500;
+      await callWorker(env, "POST", "/offer-mym?L=74598&YEAR=2026", { body: {} });
+      _resetRosterCacheMemory();   // the write happened elsewhere: only the marker says so
+      release();
+      t.equal((await build).status, 200); t.ok(held);
+      t.ok(!cache.m.has(K), "not stored over the write");
+    } finally { globalThis.fetch = realFetch; mfl.restore(); }
   });
 });
 

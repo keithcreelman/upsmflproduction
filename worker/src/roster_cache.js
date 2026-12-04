@@ -10,7 +10,8 @@
 // The answer's own generated_at is unchanged, so the phone app's "Data as of … · N min ago" line shows the copy's true age.
 //
 // A write through this worker clears the copies for its league before its answer goes back (purgeAfterWrite), so the
-// writer's next read is rebuilt. Moves made directly on MFL, or by a scheduled job, show up within RW_STALE_MS at most,
+// writer's next read is rebuilt. It also leaves a purge marker in the same edge cache, which every isolate in that data
+// center reads: a copy whose build started at or before the marker is neither served nor stored (Codex MAT-1, 12-04). Moves made directly on MFL, or by a scheduled job, show up within RW_STALE_MS at most,
 // and usually on the next open after that.
 import { writeRuleFor } from "./write_door.js";
 import { homeLeagueId } from "./admin_authority.js";
@@ -18,6 +19,10 @@ import { homeLeagueId } from "./admin_authority.js";
 export const RW_FRESH_MS = 60 * 1000;
 export const RW_STALE_MS = 10 * 60 * 1000;
 export const RW_BUILT_AT = "x-ups-built-at";
+export const RW_PURGED_AT = "x-ups-purged-at";
+// A background rebuild holds its slot until it finishes, or for this long if it never reports back (waitUntil work is cut
+// off about 30 s after the answer, so a rebuild can't legitimately run longer).
+export const RW_REFRESH_LEASE_MS = 90 * 1000;
 
 // This isolate's memory: the last purge of each copy, and a background rebuild in progress (one at a time per copy).
 const purgedAt = new Map();
@@ -25,6 +30,9 @@ const refreshing = new Map();
 
 export function rosterCacheUrl(leagueId, season) {
   return `https://upsmfl-roster-workbench.local/cache?L=${encodeURIComponent(leagueId)}&YEAR=${encodeURIComponent(season)}`;
+}
+export function rosterPurgeUrl(leagueId, season) {
+  return `https://upsmfl-roster-workbench.local/purged?L=${encodeURIComponent(leagueId)}&YEAR=${encodeURIComponent(season)}`;
 }
 
 // builtAt: when the stored copy's build STARTED (ms). A copy whose build started at or before the last purge this isolate
@@ -37,12 +45,22 @@ export function rosterCacheState(builtAt, now, lastPurge) {
   return age <= RW_FRESH_MS ? "fresh" : "stale";
 }
 
-export function lastPurge(key) { return purgedAt.get(key) || 0; }
+// The latest purge of this copy: this isolate's memory, or the marker any isolate in this data center left.
+export async function lastPurge(cache, leagueId, season) {
+  let at = purgedAt.get(rosterCacheUrl(leagueId, season)) || 0;
+  if (cache) {
+    try {
+      const m = await cache.match(new Request(rosterPurgeUrl(leagueId, season), { method: "GET" }));
+      const v = m ? Number(m.headers.get(RW_PURGED_AT)) : 0;
+      if (Number.isFinite(v) && v > at) at = v;
+    } catch (_) {}
+  }
+  return at;
+}
 
-// One background rebuild per copy per isolate; a rebuild that hangs frees the slot after 30 s.
+// One background rebuild per copy per isolate, held until it finishes (or the lease runs out).
 export function claimRefresh(key, now) {
-  const at = refreshing.get(key) || 0;
-  if (at && now - at < 30 * 1000) return false;
+  if (refreshing.has(key) && now - refreshing.get(key) < RW_REFRESH_LEASE_MS) return false;
   refreshing.set(key, now);
   return true;
 }
@@ -59,26 +77,32 @@ export function isRosterWrite(method, path) {
   return !!(rule && WRITE_AUTHORITIES.has(rule.authority));
 }
 
-// The copies a write may have changed: its named league and this deployment's league, for the seasons it names and the
-// calendar years around now (the offseason roll-over makes next year's league live in the old calendar year).
-export function purgeTargets(url, env, now) {
-  const leagues = new Set([String(url.searchParams.get("L") || "").replace(/\D/g, ""), String(homeLeagueId(env) || "").replace(/\D/g, "")].filter(Boolean));
+// The copies a write may have changed: every league it names (query or body: `named`, write_door.js namedTargets, read
+// before the handler used the body) and this deployment's league, for the seasons it names and the calendar years around
+// now (the offseason roll-over makes next year's league live in the old calendar year). Returns [league, season] pairs.
+export function purgeTargets(url, env, now, named) {
+  const digits = (v) => String(v == null ? "" : v).replace(/\D/g, "");
+  const leagues = new Set([url.searchParams.get("L"), homeLeagueId(env), ...((named && named.leagues) || [])].map(digits).filter(Boolean));
   const y = new Date(now).getUTCFullYear();
-  const seasons = new Set([url.searchParams.get("YEAR"), url.searchParams.get("season"), url.searchParams.get("year"), env && env.YEAR, y - 1, y, y + 1]
-    .map((v) => String(v == null ? "" : v).replace(/\D/g, "").slice(0, 4)).filter((v) => v.length === 4));
+  const seasons = new Set([url.searchParams.get("YEAR"), url.searchParams.get("season"), url.searchParams.get("year"), env && env.YEAR, y - 1, y, y + 1,
+    ...((named && named.seasons) || [])].map((v) => digits(v).slice(0, 4)).filter((v) => v.length === 4));
   const out = [];
-  for (const l of leagues) for (const s of seasons) out.push(rosterCacheUrl(l, s));
+  for (const l of leagues) for (const s of seasons) out.push([l, s]);
   return out;
 }
 
-export async function purgeAfterWrite(request, env, now, cache) {
+export async function purgeAfterWrite(request, env, now, cache, named) {
   const url = new URL(request.url);
   if (!isRosterWrite(request.method, url.pathname)) return 0;
-  const keys = purgeTargets(url, env, now);
-  for (const k of keys) purgedAt.set(k, now);
-  if (!cache) return keys.length;
-  await Promise.all(keys.map((k) => cache.delete(new Request(k, { method: "GET" })).catch(() => false)));
-  return keys.length;
+  const pairs = purgeTargets(url, env, now, named);
+  for (const [l, s] of pairs) purgedAt.set(rosterCacheUrl(l, s), now);
+  if (!cache) return pairs.length;
+  await Promise.all(pairs.map(([l, s]) => Promise.all([
+    cache.delete(new Request(rosterCacheUrl(l, s), { method: "GET" })).catch(() => false),
+    cache.put(new Request(rosterPurgeUrl(l, s), { method: "GET" }),
+      new Response("", { status: 200, headers: { "Cache-Control": "public, max-age=660", [RW_PURGED_AT]: String(now) } })).catch(() => false),
+  ])));
+  return pairs.length;
 }
 
 // Tests only.
