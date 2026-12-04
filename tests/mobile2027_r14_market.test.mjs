@@ -346,6 +346,15 @@ test("Codex fixes: no send without a known run (MAT-2); a corrupt kept set is cl
   t.match(src, /if \(S\.mk\.cart && S\.mk\.cart\.runAt && Date\.now\(\) >= S\.mk\.cart\.runAt\) \{ S\.mk\.busy = false; mkCommit\(\); return null; \}/, "MAT-7: re-checked after the read, right before posting");
   t.match(src, /if \(S\.mk\.cart && S\.mk\.cart\.fid !== me\) S\.mk\.cart = null;/, "MAT-1");
   t.match(src, /if \(Object\.keys\(snap\)\.length && !\(run > 0\)\) return;/, "MAT-8: with the run not known yet, what the phone keeps is never erased");
+  t.match(src, /if \(h\.p && !S\.profile && mkBuilding\(\)\) \{ try \{ history\.replaceState/, "MAT-10: Back into a player card while bids aren't on MFL asks");
+  t.match(src, /S\.profile = null; S\.ret = null; try \{ history\.replaceState\(null, "", location\.pathname \+ location\.search\);/, "MAT-10: the card's address leaves history");
+  // MAT-9: a kept group edited back to MFL's version doesn't come back later in the session
+  const r9 = boot({ rounds: [{ round: 1, picks: [{ add_pid: "90001", bid_dollars: 2000, drop_pid: "" }] }] }); await market(r9);
+  await r9.click({ "data-act": "mkgo", "data-pid": "90004" }); await r9.change({ "data-act": "mkwhere" }, "1"); await r9.click({ "data-act": "mkaddmore" });   // group 1 kept, not on MFL
+  await r9.click({ "data-act": "mkreview" }); await r9.click({ "data-act": "mkedit", "data-v": "1" }); await r9.click({ "data-act": "mkrm", "data-i": "1" });   // back to MFL's version
+  t.doesNotMatch(text(r9.html()), /Not sent yet/); await r9.click({ "data-act": "mkclose" }); t.doesNotMatch(r9.html(), /aria-label="Edit group 1"/, "nothing unsent: closes at once");
+  await r9.click({ "data-act": "mkgo", "data-pid": "90003" });
+  t.doesNotMatch(text(r9.html()), /Ronnie Quiet \$1K/, "the reverted bid doesn't come back"); t.match(text(r9.html()), /Group 1 Mason Rudolph \$2K/);
   // MAT-8 behavior: a kept set survives a sheet edited while the run isn't known
   const later = Math.floor(Date.now() / 1000) + 5 * 3600, storage = { ups_mfl_user_id: "owner-token" };
   const k1 = boot({ storage, runUnix: later }); await market(k1); await k1.click({ "data-act": "mkgo", "data-pid": "90004" });

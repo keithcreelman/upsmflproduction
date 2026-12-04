@@ -1564,6 +1564,8 @@
   // saved to the phone as it changes (the kept groups plus the one being edited), so a page the phone closes comes back as "never sent"
   function mkKeep(saveOnly) {
     var me = mkMe(), M = MK(); if (!S.mk || !me) return;
+    var bs0 = S.mk.bs, c0 = S.mk.cart;   // Codex MAT-9: a group edited back to exactly MFL's version is no longer kept, in memory as on the phone
+    if (bs0 && bs0.where && bs0.round > 0 && c0 && c0.rounds && c0.rounds[String(bs0.round)] && M.samePicks(bs0.work, bs0.mfl)) { delete c0.rounds[String(bs0.round)]; if (!Object.keys(c0.rounds).length) S.mk.cart = null; }
     if (!saveOnly) { S.mk.capAsk = false; S.mk.capOk = false; }   // an edit after "Submit anyway" asks again (a plain save keeps the answer)
     var snap = M.cartSnapshot(S), run = (S.mk.cart && S.mk.cart.runAt) || (S.mk.bs && S.mk.bs.run) || mkRunAt();
     if (Object.keys(snap).length && !(run > 0)) return;   // Codex MAT-8: the run isn't known yet; what the phone already keeps is left as it is (never erased)
@@ -1588,7 +1590,7 @@
     if (!mkBuilding()) return false;
     if (act !== "nav" && act !== "hgo" && act !== "back") return false;
     if (act === "nav" && v === "market" && S.sheet !== "mkbid" && !S.profile) return false;   // still in Market, the bar on screen
-    if (S.profile) { S.profile = null; S.ret = null; }   // Codex MAT-2: a player card opened from the sheet; the question is asked on the sheet
+    if (S.profile) { S.profile = null; S.ret = null; try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* the card is closed either way */ } }   // Codex MAT-2/MAT-10: a card opened from the sheet; asked on the sheet, the card's address gone
     S.mk.leave = { act: act, v: v }; S.sheet = "mkbid"; render(); return true;
   }
   // The drafts are kept on this phone (this league, season and team only) until sent or discarded, and dropped once the waiver run they were
@@ -1821,6 +1823,7 @@
   }
   window.addEventListener("popstate", function () {
     var h = hashState();
+    if (h.p && !S.profile && mkBuilding()) { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* stays */ } S.mk.leave = { act: "back", v: "" }; S.sheet = "mkbid"; render(); return; }   // Codex MAT-10
     if (h.p) { if (!S.profile || S.profile.pid !== h.p) { var hp = U.model.playerOf(S, h.p); S.profile = { pid: h.p, tab: profileTabFor(hp, h.pt) || (hp && hp.status === "fa" ? "perf" : "contract"), at: Date.now() }; holdRedraw(S.profile); S.flags = {}; render(); loadPenalty(false); if (S.profile.tab === "perf") ensurePerformance(); if (S.profile.tab === "news" && S.rs) rsProfile(false); ensureCx(false); ensurePlayerCard(h.p, S.profile.tab); } }   // Codex #1592 MAT-1: Back/Forward starts the same reads as a tap (Actions box, injury line)
     else if (!S.profile && mkLeaveGuard("back", "")) { try { history.pushState(history.state, "", location.href); } catch (e) { /* the sheet stays and asks */ } }
     else { var open = !!(S.profile || S.sheet), wasP = !!S.profile; S.profile = null; S.sheet = null; if (open) { if (wasP) returnFromProfile(); else render(); restoreFocus(); } }
