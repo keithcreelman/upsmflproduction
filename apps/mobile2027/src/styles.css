@@ -1280,3 +1280,5 @@ button:not(:disabled):not([aria-disabled="true"]):active{background-color:var(--
 .sclinks{display:flex;flex-wrap:wrap;align-items:center;gap:0 16px;margin:0 0 4px}
 .sclinks .link{padding:0;font-size:13px}
 .sclinks .scallb.on{text-decoration:underline}
+/* D-02 / D-06: MFL's franchise logos are wide banners squeezed into a small square; in the context bar the team's name needs the room more */
+.ctxbar .tpi{display:none}
