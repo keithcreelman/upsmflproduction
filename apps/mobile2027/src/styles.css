@@ -611,6 +611,9 @@ button.btnrow{cursor:pointer}
 .mkbadge{display:inline-block;font-size:12px;color:var(--mu);border:1px dashed var(--bd);border-radius:10px;padding:3px 8px;white-space:nowrap}
 .mkh{display:block;font-weight:700;margin:10px 0 4px}
 .mkgh{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-bottom:1px solid var(--bd)}
+.mkgh b{white-space:nowrap}.mkgacts{display:flex;gap:14px;flex-shrink:0}.mkgacts .link{min-height:44px;white-space:nowrap}
+@media (max-width:360px){.mkgh{padding:6px 10px}.mkgacts{gap:10px}}
+.mkdel{padding:10px 12px;border-bottom:1px solid var(--bd);background:var(--s2)}.mkdel .btn{margin-top:8px}
 /* Keith 2026-12-04 ruling: unsent bid groups are unmistakable (dashed edge, a "Not sent" tag in the warning color) */
 .mknotsent{display:inline-block;margin-left:6px;color:var(--wn);border:1px solid var(--wn);border-radius:999px;padding:1px 8px;font-size:12px;font-weight:700}
 .mkgrow{display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--bd)}

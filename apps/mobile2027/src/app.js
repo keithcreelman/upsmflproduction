@@ -1506,7 +1506,8 @@
     intelRead(S.intel, "lcal", function (f) { return loader.loadContractCalendar(f); }, !!force, null);
   }
   // round 2 MAT-4: the send flow's own fresh read of your bids wins over any bids read still out (its number is the newest)
-  function mkSetPend(d) { var m = S.mk; m.tok = m.tok || {}; m.tok.pend = ++mkSeq; m.pend = { state: "ok", data: d, at: Date.now() }; }
+  function mkSetPend(d) { if (S.mk && S.mk.delAsk && !S.mk.busy && JSON.stringify(MK().picksOf(d, S.mk.delAsk)) !== S.mk.delSeen) S.mk.delAsk = 0; mkSetPend0(d); }
+  function mkSetPend0(d) { var m = S.mk; m.tok = m.tok || {}; m.tok.pend = ++mkSeq; m.pend = { state: "ok", data: d, at: Date.now() }; }
   function mkPending() { return mkMe() ? mkRead("pend", function () { return WV().pending(cfg); }, MK().pendRounds) : Promise.resolve(null); }
   // Site review B-01: how long each Market read is trusted (minutes). The waiver state, availability, free agents and the owner's bids also go
   // stale the moment a waiver run passes; hot/cold and season scores change slowly.
@@ -1624,6 +1625,32 @@
         });
       }
       return WV().bidPlan(cfg, me, plan).then(settle, function () { return settle(null); });
+    }, function () { done(Object.assign(head, { state: "refused", text: "Nothing was sent.", reason: "Couldn’t check your bids on MFL." })); });
+  }
+  // Keith 2026-12-04 ("delete group"): one group withdrawn on MFL (sent empty, REPLACE), after a fresh read shows it as the owner saw it; a group that changed
+  // meanwhile is not touched (the question comes back with what MFL holds now). Judged from MFL's read-back.
+  function mkDeleteGroup(round) {
+    if (copyHeld()) return;
+    var me = mkMe(), M = MK(); if (!me || S.mk.busy || S.mk.delAsk !== round) return;
+    S.mk.busy = true; render(true);
+    var head = { okTitle: "Group " + round + " deleted", noTitle: "Group " + round + " NOT deleted" };
+    function done(r) { S.mk.delAsk = 0; S.mk.delNote = ""; mkResult(r, null); }
+    WV().pending(cfg).then(function (r) {
+      var now = r && r.ok ? M.pendRounds(r.body) : null;
+      if (!now) return done(Object.assign(head, { state: "refused", text: "Nothing was sent.", reason: "Couldn’t check your bids on MFL." }));
+      mkSetPend(now);
+      var cur = M.picksOf(now, round);
+      if (!cur.length) return done(Object.assign(head, { state: "confirmed", text: "MFL shows no group " + round + "." }));
+      if (JSON.stringify(cur) !== S.mk.delSeen) { S.mk.busy = false; S.mk.delSeen = JSON.stringify(cur); S.mk.delNote = "Group " + round + " changed on MFL. Check it and confirm again."; render(true); return null; }
+      function settle(res) {
+        return WV().pending(cfg).then(function (r2) { return r2 && r2.ok ? M.pendRounds(r2.body) : null; }, function () { return null; }).then(function (after) {
+          if (after) mkSetPend(after);
+          if (after && !M.picksOf(after, round).length) return done(Object.assign(head, { state: "confirmed", text: "MFL no longer shows group " + round + "." }));
+          if (after) return done(Object.assign(head, { state: "refused", text: "MFL still shows group " + round + ".", reason: res && !(res.ok && res.body && res.body.ok) ? M.why(res) : "" }));
+          done(Object.assign(head, { state: "unconfirmed", title: "Sent, not confirmed", text: "Check the Bids tab before trying again." }));
+        });
+      }
+      return WV().bidPlan(cfg, me, [{ round: round, picks: [] }]).then(settle, function () { return settle(null); });
     }, function () { done(Object.assign(head, { state: "refused", text: "Nothing was sent.", reason: "Couldn’t check your bids on MFL." })); });
   }
   // Leaving the bid sheet with bids not on MFL (a tab, Home's rows, Back, closing the sheet): held, and the sheet asks Submit / Discard / Keep editing
@@ -1746,7 +1773,7 @@
   }
   function mkHandle(act, v, el) {
     var m = S.mk, M = MK(), bs = m.bs, i = el && el.getAttribute ? parseInt(el.getAttribute("data-i"), 10) : NaN, pid = el && el.getAttribute ? el.getAttribute("data-pid") : null;
-    if (act === "mksub") { if (v === "find" || v === "bids" || (S.rs && (v === "news" || v === "depth"))) { m.sub = v; render(true); fdTop(); if (v === "bids" && mkStale("pend")) mkPending(); if (v === "news") rsNews(false); if (v === "depth") rsDepthView(false); } }
+    if (act === "mksub") { if (v === "find" || v === "bids" || (S.rs && (v === "news" || v === "depth"))) { if (!m.busy) { m.delAsk = 0; m.clearAsk = false; } m.sub = v; render(true); fdTop(); if (v === "bids" && mkStale("pend")) mkPending(); if (v === "news") rsNews(false); if (v === "depth") rsDepthView(false); } }
     else if (act === "mkpos") { m.pos = v; m.more = 0; render(true); }
     else if (act === "mksort") { m.sort = v; m.more = 0; render(true); }
     else if (act === "mkmore") { m.more++; render(true); }
@@ -1755,7 +1782,7 @@
     else if (act === "mkcols") { S.sheet = "mkcols"; render(); }
     else if (act === "mkp" && pid) { var mkBackSheet = S.sheet; S.sheet = null; openProfile(pid, false, true); if (S.ret) S.ret.sheet = mkBackSheet; }   // the same player profile as everywhere else; A7 (11-30): Close returns to the bid sheet, the draft kept
     else if (act === "mkgo" && pid) mkGo(pid);
-    else if (act === "mkedit" && v) { if (!mkMe() || m.busy) return; if (S.penalty.state === "idle") loadPenalty(false); if (!mkCommit()) return; m.bs = M.openBid(S, null, parseInt(v, 10)); m.bs.run = mkRunAt(); S.sheet = "mkbid"; mkKeep(); render(); }
+    else if (act === "mkedit" && v) { if (!mkMe() || m.busy) return; m.delAsk = 0; if (S.penalty.state === "idle") loadPenalty(false); if (!mkCommit()) return; m.bs = M.openBid(S, null, parseInt(v, 10)); m.bs.run = mkRunAt(); S.sheet = "mkbid"; mkKeep(); render(); }
     else if (act === "mkmv" && bs) { M.move(bs, i, v === "1" ? 1 : -1); mkKeep(); render(true); }
     else if (act === "mkamt" && bs) { M.amount(bs, i, v === "1" ? 1 : -1); mkKeep(); render(true); }
     else if (act === "mkrm" && bs && bs.work[i]) { bs.work.splice(i, 1); mkKeep(); render(true); }
@@ -1764,6 +1791,10 @@
     else if (act === "mkaddmore") { if (m.busy || !mkCommit()) return; m.building = M.unsent(S); m.leave = null; m.restored = false; S.sheet = null; m.sub = "find"; render(); fdTop(); }
     else if (act === "mkreview") { if (m.busy) return; m.bs = null; m.leave = null; S.sheet = "mkbid"; render(); }
     else if (act === "mksubmit") mkSubmitAll();
+    else if (act === "mkcopy" && v) { if (!mkMe() || m.busy || !mkCommit()) return; m.delAsk = 0; if (S.penalty.state === "idle") loadPenalty(false); var cb = M.copyBid(S, parseInt(v, 10)); if (!cb) return render(true); m.bs = cb; m.bs.run = mkRunAt(); S.sheet = "mkbid"; mkKeep(); render(); }   // Keith 2026-12-04
+    else if (act === "mkdelask" && v) { if (!mkMe() || m.busy) return; m.delAsk = parseInt(v, 10); m.delNote = ""; m.delSeen = JSON.stringify(M.picksOf(m.pend.state === "ok" ? m.pend.data : [], m.delAsk)); render(true); }
+    else if (act === "mkdelno") { if (m.busy) return; m.delAsk = 0; m.delNote = ""; render(true); }
+    else if (act === "mkdelyes" && v) mkDeleteGroup(parseInt(v, 10));
     else if (act === "mkclearall") { if (!mkMe() || m.busy) return; m.clearAsk = true; m.clearSeen = m.pend.state === "ok" ? JSON.stringify(m.pend.data) : ""; m.clearNote = ""; render(true); }   // the groups the owner saw counted   // Keith 2026-12-04: clear every waiver claim (asked once)
     else if (act === "mkclearno") { if (m.busy) return; m.clearAsk = false; render(true); }
     else if (act === "mkclearyes") mkClearAll();
@@ -1946,7 +1977,8 @@
       if (S.tab === "team" && S.sub === "trades") loadTrades(false);
       if (S.tab === "market") loadMarket(false);
     }
-    else if (act === "nav") { if (v === "league" && S.model && !S.model.week && S.lgSub === "scores" && S.sc) S.lgSub = "standings";   // no live week (off-season): League opens on Standings
+    else if (act === "nav") { if (S.mk && !S.mk.busy && v !== "market") { S.mk.delAsk = 0; S.mk.clearAsk = false; }   // Codex (group actions) MAT-1: an open delete/clear question doesn't survive leaving Market
+      if (v === "league" && S.model && !S.model.week && S.lgSub === "scores" && S.sc) S.lgSub = "standings";   // no live week (off-season): League opens on Standings
       S.tab = v; S.profile = null; S.sheet = null; if (S.fd) S.fd.open = false; render(); fdTop(); maybeRefresh(); ensureIntel(); ensureLeague(); ensureHome(); if (v === "league" && S.lgSub === "schedule") ensureSchedule(false); if (v === "league" && S.lgSub === "transactions") ensureTx(false); if (v === "team" && S.tr && S.sub === "trades") loadTrades(false); if (v === "market" && S.mk) loadMarket(false); if ((v === "home" || v === "league") && S.sc) scLoad(false); }
     else if (act === "lgtab") { if (S.sc && (v === "scores" || v === "standings" || (v === "schedule" && S.sk) || (v === "transactions" && S.tx))) { S.lgSub = v; render(); fdTop(); if (v === "standings") ensureLeague(); else if (v === "schedule") ensureSchedule(false); else if (v === "transactions") ensureTx(false); else scLoad(false); } }
     else if (act === "txf" && S.tx) { S.tx.f = v || "all"; S.tx.more = false; render(true); }

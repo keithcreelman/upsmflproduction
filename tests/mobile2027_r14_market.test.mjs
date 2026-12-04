@@ -401,6 +401,41 @@ test("Keith 2026-12-04: Withdraw all bids asks once, then withdraws every group 
   t.match(text(b.html()), /Bids NOT withdrawn MFL still shows group 1\. The Bids tab shows what’s on MFL\..*Waivers are locked/);
 });
 
+test("Keith 2026-12-04: Copy group opens a new group with the same bids to adjust (nothing sent until Submit); Delete group asks, then withdraws only that group", async () => {
+  const G1 = [{ add_pid: "90001", bid_dollars: 2000, drop_pid: "" }, { add_pid: "90002", bid_dollars: 1000, drop_pid: "" }];
+  const a = boot({ rounds: [{ round: 1, picks: G1.map((p) => ({ ...p })) }, { round: 2, picks: [{ add_pid: "90003", bid_dollars: 1000, drop_pid: "" }] }] });
+  await market(a); await a.click({ "data-act": "mksub", "data-v": "bids" });
+  t.match(text(a.html()), /Group 1 Edit Copy Delete group/);
+  await a.click({ "data-act": "mkcopy", "data-v": "1" });
+  t.match(a.html(), /aria-label="Copy of group 1"/); t.match(text(a.html()), /Group 3 \(new, a copy of group 1\) 1\. Mason Rudolph .* 2\. Brandon Aiyuk/);
+  t.equal(a.W.posts.length, 0, "a copy sends nothing by itself");
+  await a.click({ "data-act": "mkamt", "data-i": "0", "data-v": "1" });   // adjust the copy: Rudolph $3K
+  await a.click({ "data-act": "mksubmit" }); await tick(40);
+  const sent = a.W.posts.filter((p) => p.path === "/api/waivers/bbid-plan");
+  t.equal(sent.length, 1); t.deepEqual(sent[0].body.rounds, [{ round: 3, picks: [{ add_pid: "90001", bid_dollars: 3000, drop_pid: "" }, { add_pid: "90002", bid_dollars: 1000, drop_pid: "" }] }], "only the new group");
+  t.deepEqual(a.W.rounds.find((r) => r.round === 1).picks, G1, "group 1 unchanged");
+  await a.click({ "data-act": "resultok" }); await a.click({ "data-act": "mksub", "data-v": "bids" });
+  // Delete group 2: asked once; Keep it sends nothing
+  await a.click({ "data-act": "mkdelask", "data-v": "2" });
+  t.match(text(a.html()), /Delete group 2 \(1 bid\) from MFL\? Delete group 2 Keep it/);
+  await a.click({ "data-act": "mksub", "data-v": "find" }); await a.click({ "data-act": "mksub", "data-v": "bids" });
+  t.doesNotMatch(text(a.html()), /from MFL\?/, "Codex MAT-1: leaving Bids clears the question");
+  await a.click({ "data-act": "mkdelask", "data-v": "2" });
+  await a.click({ "data-act": "mkdelno" }); t.doesNotMatch(text(a.html()), /from MFL\?/); t.equal(a.W.posts.length, 1);
+  await a.click({ "data-act": "mkdelask", "data-v": "2" });
+  await a.click({ "data-act": "mkdelyes", "data-v": "2" }); await tick(40);
+  t.deepEqual(a.W.posts.at(-1).body.rounds, [{ round: 2, picks: [] }], "only group 2, sent empty");
+  t.match(text(a.html()), /Group 2 deleted MFL no longer shows group 2\./);
+  t.deepEqual(a.W.rounds.map((r) => r.round), [1, 3], "the others stay");
+  // a group that changed on MFL since the question: nothing sent, asked again
+  await a.click({ "data-act": "resultok" }); await a.click({ "data-act": "mksub", "data-v": "bids" });
+  await a.click({ "data-act": "mkdelask", "data-v": "1" });
+  a.W.sneak = [{ round: 1, picks: [{ add_pid: "90004", bid_dollars: 5000, drop_pid: "" }] }, { round: 3, picks: a.W.rounds.find((r) => r.round === 3).picks }];
+  const n = a.W.posts.length;
+  await a.click({ "data-act": "mkdelyes", "data-v": "1" }); await tick(40);
+  t.equal(a.W.posts.length, n, "nothing sent"); t.match(text(a.html()), /Group 1 changed on MFL\. Check it and confirm again\. Delete group 1 \(1 bid\) from MFL\?/);
+});
+
 test("First come, first served: Add now with a drop, confirmed by the worker's roster check; the roster reloads", async () => {
   const a = boot({ mode: "fcfs" }); await market(a);
   t.match(text(a.html()), /First come, first served/); t.match(a.html(), /data-act="mkgo" data-pid="90004" aria-label="Add Ronnie Quiet">\+/);
