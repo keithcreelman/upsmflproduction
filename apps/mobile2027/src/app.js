@@ -128,6 +128,9 @@
   function focusKey() {
     var a = document.activeElement;
     if (!a || !a.getAttribute || !appEl.contains(a)) return null;
+    // Keith 2026-12-04 (phone): a dropdown is never focused again after the redraw its own choice causes. On iPhone, focusing the redrawn
+    // <select> opens its picker again, so a choice looked like it hadn't taken. Buttons and tabs keep their focus as before.
+    if (String(a.tagName || "").toUpperCase() === "SELECT") return null;
     var act = a.getAttribute("data-act");
     if (!act) return null;
     var sel = '[data-act="' + act + '"]';
