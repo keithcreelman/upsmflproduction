@@ -66,6 +66,8 @@
     var m = S.model;
     if (!m) return S.load.core === "error" ? '<span class="wn">▲</span> Couldn’t reach the league data' : "Loading…";
     var t = F.etStamp(m.asOf), at = Date.parse(m.asOf), bg = S.bg || {};
+    // the recorded copy (Preview 0) is a dated snapshot by design and says so elsewhere: no age, no warning mark
+    if (S.recorded) return '<span class="ok">✓</span> Data as of ' + esc(t || "just now") + (m.week ? " · Week " + m.week : "");
     var warn = !isFinite(at) || Date.now() - at > STALE_MS || bg.state === "failed";
     return (warn ? '<span class="wn">▲</span>' : '<span class="ok">✓</span>') + " Data as of " + esc(t || "just now") +
       (isFinite(at) ? ' · ' + esc(F.ageText(at)) : "") + (m.week ? " · Week " + m.week : "") +
