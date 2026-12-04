@@ -104,6 +104,8 @@
   S.rulesUi = S.fdUi && U.rules ? U.rules : null;   // Rules (R24, Keith 2026-11-30): 🔍 › Rules, the owner rulebook (no reads: it ships with the app)
   // League calendar (R23, Keith 2026-11-30 "go"): Home's League dates card and the Calendar sheet, from the worker's league dates; live targets only
   S.calUi = S.submitMode && U.calendar ? U.calendar : null;
+  // Front Office (MFL home message 7, as site/team_operations links it): where contract actions the phone can't send yet are done (site review A-03)
+  S.foUrl = "https://www48.myfantasyleague.com/" + encodeURIComponent(String(cfg.season)) + "/home/" + encodeURIComponent(String(cfg.leagueId)) + "?MODULE=MESSAGE7";
   S.mflPlayerUrl = function (pid) { return "https://www48.myfantasyleague.com/" + encodeURIComponent(String(cfg.season)) + "/player?L=" + encodeURIComponent(String(cfg.leagueId)) + "&P=" + encodeURIComponent(String(pid)); };
   S.lgSub = "scores";
 
@@ -633,7 +635,7 @@
     var L = S.lgd;
     if (!L.st || (force && L.st.state === "error")) intelRead(L, "st", function (f) { return loader.loadStandings(f); }, !!force, function () { buildLeague(); ensureLeague(false); });
     if (!L.fs || (force && L.fs.state === "error")) intelRead(L, "fs", function (f) { return loader.loadFantasySchedule(f); }, !!force, function () { buildLeague(); });
-    var thr = L.st && L.st.state === "ok" && L.st.data.regular_season ? Number(L.st.data.regular_season.through_week) : 0;
+    var pst = leagueStatic(), thr = pst && pst.positions && L.st && L.st.state === "ok" && L.st.data.regular_season ? Number(L.st.data.regular_season.through_week) : 0;   // site review B-28
     for (var w = 1; w <= thr; w++) (function (wk) {
       var rec = S.intel.wk[wk];
       if (rec && !(force && rec.state === "error")) return;
@@ -671,7 +673,7 @@
     var L = S.lgd;
     if (!L.st || L.st.state === "loading" || !L.fs || L.fs.state === "loading") return;
     if (L.st.state !== "ok") { L.model = null; render(true); return; }
-    var thr = Number(L.st.data.regular_season && L.st.data.regular_season.through_week) || 0, weeks = {}, wstate = "ok", sig = [L.st.at, L.fs.at];
+    var st0 = leagueStatic(), thr = st0 && st0.positions ? Number(L.st.data.regular_season && L.st.data.regular_season.through_week) || 0 : 0, weeks = {}, wstate = "ok", sig = [L.st.at, L.fs.at];
     for (var w = 1; w <= thr; w++) { var r = S.intel.wk[w]; if (!r || r.state === "loading") { wstate = wstate === "error" ? "error" : "loading"; } else if (r.state !== "ok") wstate = "error"; else weeks[w] = r.data; sig.push(r ? r.state + r.at : "-"); }
     var key = sig.join("|"); if (key === L.sig && L.model) return; L.sig = key;
     var st = leagueStatic(), smp = leagueSample(L.st.data);
@@ -1488,7 +1490,7 @@
   }
   function mkHandle(act, v, el) {
     var m = S.mk, M = MK(), bs = m.bs, i = el && el.getAttribute ? parseInt(el.getAttribute("data-i"), 10) : NaN, pid = el && el.getAttribute ? el.getAttribute("data-pid") : null;
-    if (act === "mksub") { if (v === "find" || v === "bids" || (S.rs && (v === "news" || v === "depth"))) { m.sub = v; render(true); if (v === "bids" && m.pend.state !== "ok") mkPending(); if (v === "news") rsNews(false); if (v === "depth") rsDepthView(false); } }
+    if (act === "mksub") { if (v === "find" || v === "bids" || (S.rs && (v === "news" || v === "depth"))) { m.sub = v; render(true); fdTop(); if (v === "bids" && m.pend.state !== "ok") mkPending(); if (v === "news") rsNews(false); if (v === "depth") rsDepthView(false); } }
     else if (act === "mkpos") { m.pos = v; m.more = 0; render(true); }
     else if (act === "mksort") { m.sort = v; m.more = 0; render(true); }
     else if (act === "mkmore") { m.more++; render(true); }
@@ -1660,16 +1662,20 @@
     else if (act === "leavestay") { S.leave = null; S.sheet = null; render(); }
     else if (act === "signout") { if (U.submit) U.submit.signOut(); S.me = { signedIn: false, why: "Signed out" }; render(true); }
     else if (act === "hgo") {   // Home › Needs you: each row opens the screen that fixes it
+      // site review A-01: the card describes the signed-in owner's team, so its rows open THAT team, not the last team browsed in Team
+      if ((v === "lineup" || v === "roster") && S.me && S.me.signedIn && S.model && S.teamId !== S.me.fid && S.model.teams.some(function (x) { return x.id === S.me.fid; })) {
+        S.teamId = S.me.fid; setPref("team", S.teamId); S.open = {}; pfOnTeam();
+      }
       if (v === "lineup" || v === "roster") { S.tab = "team"; S.sub = "roster"; if (v === "lineup") { S.view = "lineup"; S.wk = null; } }
       else if (v === "trades" && S.tr) { S.tab = "team"; S.sub = "trades"; }
       else if ((v === "market" || v === "bids") && S.mk) { S.tab = "market"; S.mk.sub = v === "bids" ? "bids" : "find"; }
       else return;
-      S.profile = null; S.sheet = null; render(); ensureIntel();
+      S.profile = null; S.sheet = null; render(); fdTop(); ensureIntel();
       if (S.tab === "team" && S.sub === "trades") loadTrades(false);
       if (S.tab === "market") loadMarket(false);
     }
-    else if (act === "nav") { S.tab = v; S.profile = null; S.sheet = null; if (S.fd) S.fd.open = false; render(); ensureIntel(); ensureLeague(); ensureHome(); if (v === "league" && S.lgSub === "schedule") ensureSchedule(false); if (v === "league" && S.lgSub === "transactions") ensureTx(false); if (v === "team" && S.tr && S.sub === "trades") loadTrades(false); if (v === "market" && S.mk) loadMarket(false); if ((v === "home" || v === "league") && S.sc) scLoad(false); }
-    else if (act === "lgtab") { if (S.sc && (v === "scores" || v === "standings" || (v === "schedule" && S.sk) || (v === "transactions" && S.tx))) { S.lgSub = v; render(); if (v === "standings") ensureLeague(); else if (v === "schedule") ensureSchedule(false); else if (v === "transactions") ensureTx(false); else scLoad(false); } }
+    else if (act === "nav") { S.tab = v; S.profile = null; S.sheet = null; if (S.fd) S.fd.open = false; render(); fdTop(); ensureIntel(); ensureLeague(); ensureHome(); if (v === "league" && S.lgSub === "schedule") ensureSchedule(false); if (v === "league" && S.lgSub === "transactions") ensureTx(false); if (v === "team" && S.tr && S.sub === "trades") loadTrades(false); if (v === "market" && S.mk) loadMarket(false); if ((v === "home" || v === "league") && S.sc) scLoad(false); }
+    else if (act === "lgtab") { if (S.sc && (v === "scores" || v === "standings" || (v === "schedule" && S.sk) || (v === "transactions" && S.tx))) { S.lgSub = v; render(); fdTop(); if (v === "standings") ensureLeague(); else if (v === "schedule") ensureSchedule(false); else if (v === "transactions") ensureTx(false); else scLoad(false); } }
     else if (act === "txf" && S.tx) { S.tx.f = v || "all"; S.tx.more = false; render(true); }
     else if (act === "txmore" && S.tx) { S.tx.more = true; render(true); }
     else if (act === "txretry") ensureTx(true);
@@ -1682,7 +1688,7 @@
       if (gw >= 1 && cw && gw <= cw && gp.length === 3) { S.lgSub = "scores"; S.sc.wk = gw === cw ? null : gw; S.sc.mu = gp[1] + "|" + gp[2]; S.sc.fid = gp[1]; render(); scLoad(false); }
     }   // League = Scores | Standings (R15; Keith 2026-11-28: Trades moved to Team)
     // League › Standings (#1503): taps change only what is drawn; none asks for data except Try again
-    else if (act === "lgsub") { if (v === "race" || v === "div" || v === "po" || v === "scoring") { S.lg.sub = v; render(true); } }
+    else if (act === "lgsub") { if (v === "race" || v === "div" || v === "po" || v === "scoring") { S.lg.sub = v; render(true); fdTop(); } }
     else if (act === "lgper") { if (v === "season" || v === "week") { S.lg.per = v; render(true); } }
     else if (act === "lgset") { if (v === "pts" || v === "fin" || v === "grp") { S.lg.cset = v; render(true); } }
     else if (act === "lgwk") { var lw = parseInt(v, 10), LM = S.lgd.model; if (el.getAttribute("aria-disabled") !== "true" && LM && lw >= 1 && lw <= LM.through) { S.lg.wk = lw; render(true); } }
@@ -1691,7 +1697,7 @@
     else if (act === "lgbrk") { var bf = el.getAttribute("data-fid"); if (bf && /^\d{4}$/.test(bf)) { if (v === "pos" || v === "slot") S.lg.brk = v; S.lg.team = bf; S.sheet = "lbrk"; render(); ensurePlayers(false); } }
     else if (act === "lgbv") { if (v === "pos" || v === "slot") { S.lg.brk = v; render(true); } }
     else if (act === "lgretry") { ensureLeague(true); }
-    else if (act === "sub") { S.sub = v; render(); ensureIntel(); if (v === "trades" && S.tr) loadTrades(false); if (v === "contracts") { ensureCx(false); ensureFdp(false); } }
+    else if (act === "sub") { S.sub = v; render(); fdTop(); ensureIntel(); if (v === "trades" && S.tr) loadTrades(false); if (v === "contracts") { ensureCx(false); ensureFdp(false); } }
     else if (act === "cxretry" && S.cx) { render(); ensureCx(true); }
     else if (act === "cxf" && S.cx) { S.cx.f = v || ""; render(); }   // Contracts: the Contract actions filter (narrows the contracts list)
     else if (act === "cxext" && S.cx && S.submitMode && S.contractWrites) { if (OXC) OXC.open(v, function () { cxExtOpen(v); }); else cxExtOpen(v); }   // #1577: the worker first; its enabled: false keeps this sheet

@@ -282,6 +282,7 @@
       if (S.writes === false) facts.push("This review copy can’t send anything.");
       else if (own && !noPrice) facts.push("Use Front Office for now.");
       return '<div class="cxpi"><span><b>' + esc(o.label) + "</b> open" + (when ? " " + esc(when) : "") + "</span>" + facts.map(function (f) { return "<small>" + esc(f) + "</small>"; }).join("") +
+        (S.writes !== false && own && !noPrice && S.foUrl ? '<a class="link cxfo" href="' + esc(S.foUrl) + '" target="_blank" rel="noopener noreferrer">Open Front Office ↗</a>' : "") +   // site review A-03
         (recheck ? '<button class="link" data-act="cxrecheck" data-v="' + esc(p.id) + '">Check MFL</button>' : "") +
         (resend ? '<button class="link" data-act="cxresend" data-v="' + esc(p.id) + '">Send the same request again</button>' : "") + note + "</div>";
     }) };

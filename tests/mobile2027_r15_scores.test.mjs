@@ -1074,6 +1074,8 @@ test("R33 contractWrites false: the MYM and Extend chips open his Contract tab, 
   await a.click({ "data-act": "card", "data-pid": "16896", "data-tab": "contract" }); await tick(30);
   html = a.html();
   t.doesNotMatch(html, /data-act="cxmym"|data-act="cxext"/); t.match(text(html), /MYM open until [A-Z][a-z]{2} \d{1,2}, 2026, \d{1,2}:\d{2} [AP]M ET · \d+d left 14 days from his pickup\. Use Front Office for now\./, "#1572: why it is open (his window), then what this target can do");
+  // site review A-03: the line names Front Office and links to it (MFL home message 7, opened in a new tab)
+  t.match(html, /<a class="link cxfo" href="https:\/\/www48\.myfantasyleague\.com\/2026\/home\/\d+\?MODULE=MESSAGE7" target="_blank" rel="noopener noreferrer">Open Front Office ↗<\/a>/);
   await a.click({ "data-act": "cxmym", "data-v": "16896" }); await a.click({ "data-act": "cxext", "data-v": "13299" }); await tick(40);
   t.doesNotMatch(a.html(), /aria-label="Extend a contract"|<h3>MYM /, "a forged tap opens no sheet"); t.equal(a.W.posts.length, 0, "nothing is sent");
 });

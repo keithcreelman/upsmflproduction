@@ -431,4 +431,33 @@ test("ZERO NETWORK: League › Standings tapped through every view; nothing unre
   await a.click({ "data-act": "close" }); await a.click({ "data-act": "nav", "data-v": "team" }); t.match(a.html(), /Starting lineup · /, "back on Team, nothing lost"); ok("team again");
 });
 
+// ───────────── site review B-27 (Keith 2026-12-04 "Do it"): a target with no forecast and no position list (the live Beta) ─────────────
+test("B-27: with no forecast and no position list, Playoff % and Contributions are not drawn at all; with them, everything is unchanged", () => {
+  const M = ST.build(input({ positions: null, forecast: null })), f = M.fids[0];
+  t.equal(M.forecast.absent, true); t.equal(M.contrib.absent, true);
+  const race = SV.body({ lg: { sub: "race", open: {} }, lgd: { model: M } });
+  t.doesNotMatch(race, /Playoff %/, "no Playoff % column"); t.doesNotMatch(race, /No forecast yet/, "no 'No forecast yet.' note");
+  t.ok(!/colspan="5"/.test(race) && /colspan="4"/.test(race), "the cutoff lines span the four columns left");
+  const rows = race.split("<tr").filter((x) => /class="rk"/.test(x)); t.equal(rows.length, M.fids.length);
+  rows.forEach((r) => t.equal((r.match(/<td/g) || []).length, 4, "four cells per team row"));
+  const sc = SV.body({ lg: { sub: "scoring", per: "season", cset: "grp", open: {}, team: f }, lgd: { model: M }, intel: { players: null } });
+  t.doesNotMatch(sc, /data-v="grp"/, "no Contributions view to choose"); t.doesNotMatch(sc, /Contributions aren/, "a remembered Contributions choice falls back to Points");
+  t.match(sc, /data-v="pts" aria-pressed="true"/);
+  const ts = SV.teamSheet({ lg: { team: f, open: {} }, lgd: { model: M } });
+  t.doesNotMatch(ts, /<h2>Contributions<\/h2>/, "no Contributions card on the team sheet"); t.match(ts, /<h2>Weekly scoring<\/h2>/);
+  t.equal((ts.match(/<div/g) || []).length, (ts.match(/<\/div>/g) || []).length, "the sheet's markup still balances");
+  const hp = SV.helpSheet({ lg: { open: {} }, lgd: { model: M } });
+  t.doesNotMatch(hp, /<h4>Playoff %<\/h4>|<h4>Open ties in the forecast<\/h4>|<h4>Offense, IDP|<h4>By lineup slot<\/h4>|<h4>Positions<\/h4>/, "Help explains only what is shown");
+  // the recorded target keeps all of it
+  const R = ST.build(input());
+  t.ok(!R.forecast.absent && !R.contrib.absent);
+  t.match(SV.body({ lg: { sub: "race", open: {} }, lgd: { model: R } }), /<th>Playoff %<\/th>/);
+  t.match(SV.body({ lg: { sub: "scoring", per: "season", cset: "grp", open: {}, team: f }, lgd: { model: R }, intel: { players: null } }), /data-v="grp" aria-pressed="true"/);
+  t.match(SV.teamSheet({ lg: { team: f, open: {} }, lgd: { model: R } }), /<h2>Contributions<\/h2>/);
+  t.match(SV.helpSheet({ lg: { open: {} }, lgd: { model: R } }), /<h4>Playoff %<\/h4>/);
+  // a forecast that exists but is stale still says why (that is not "absent")
+  const stale = ST.build(input({ forecast: Object.assign(clone(RECD.static.forecast), { throughWeek: 9 }) }));
+  t.match(SV.body({ lg: { sub: "race", open: {} }, lgd: { model: stale } }), /<th>Playoff %<\/th>[\s\S]*The forecast is from Week 9/);
+});
+
 await run();
