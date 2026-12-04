@@ -145,7 +145,18 @@
     i.focus({ preventScroll: true });
     if (c.s != null) { try { i.setSelectionRange(c.s, c.e == null ? c.s : c.e); } catch (x) { /* type=search may refuse a range on some engines */ } }
   }
+  // Site review C-04 (step 6): a Home open sends about 15 reads, and each one that landed redrew the whole app (photos, focus and scroll
+  // restored each time). A read that lands now asks for ONE redraw in the next frame; reads landing together share it. A redraw for a tap
+  // stays immediate, and also does the waiting one's work. Without requestAnimationFrame (a test harness), the next macrotask.
+  var soon = false;
+  function renderSoon() {
+    if (soon) return;
+    soon = true;
+    var next = typeof window.requestAnimationFrame === "function" ? function (f) { window.requestAnimationFrame(f); } : function (f) { setTimeout(f, 0); };
+    next(function () { if (soon) render(true); });
+  }
   function render(keepFocus) {
+    soon = false;
     var scr = document.getElementById("scroll"), sheet = appEl.querySelector(".sheet");   // R8: #scroll is the scrolling area (heading, tabs, #screen)
     var scrTop = scr ? scr.scrollTop : 0, sheetTop = sheet ? sheet.scrollTop : 0, hadSheet = !!sheet, sheetName = sheet ? sheet.getAttribute("aria-label") : null;
     var again = keepFocus ? focusKey() : null; // a toggle or tab that was just tapped keeps keyboard focus after the redraw
@@ -457,7 +468,7 @@
       var next = r.state === "ok" ? { state: "ok", data: r.data, at: r.at || Date.now() } : { state: "error", error: r.error || "" };
       // Two callers can share one memoized read: the first to resolve fills the holder, and the second finds nothing changed. The follow-up
       // must still run for the second (the owner may have opened Performance while the boot read was in flight), so it is not skipped.
-      if (!same(holder[key], next)) { holder[key] = next; render(true); }
+      if (!same(holder[key], next)) { holder[key] = next; renderSoon(); }
       if (after) after(holder[key]);
     });
   }
@@ -469,7 +480,7 @@
       if (mine !== gen || S.sample.on) return;
       var next = r.state === "ok" ? { state: "ok", data: r.data, at: r.at } : { state: "error", error: r.error || "" };
       if (same(S.intel.status, next)) return;
-      S.intel.status = next; render(true);
+      S.intel.status = next; renderSoon();
     });
   }
   // Team › Performance (and a profile's game log): the current week's matchup read (season totals, latest final week, team history, next three
@@ -694,7 +705,7 @@
   function buildLeague() {
     var L = S.lgd;
     if (!L.st || L.st.state === "loading" || !L.fs || L.fs.state === "loading") return;
-    if (L.st.state !== "ok") { L.model = null; render(true); return; }
+    if (L.st.state !== "ok") { L.model = null; renderSoon(); return; }
     var st0 = leagueStatic(), thr = st0 && st0.positions ? Number(L.st.data.regular_season && L.st.data.regular_season.through_week) || 0 : 0, weeks = {}, wstate = "ok", sig = [L.st.at, L.fs.at];
     for (var w = 1; w <= thr; w++) { var r = S.intel.wk[w]; if (!r || r.state === "loading") { wstate = wstate === "error" ? "error" : "loading"; } else if (r.state !== "ok") wstate = "error"; else weeks[w] = r.data; sig.push(r ? r.state + r.at : "-"); }
     var key = sig.join("|"); if (key === L.sig && L.model) return; L.sig = key;
@@ -703,7 +714,7 @@
     if (smp) {   // Keith 2026-11-28 "Yes": the test league has no results, so the labeled saved copy of the real standings stands in (no weekly lineups: no contributions)
       L.model = U.standings.build({ standings: smp.standings, schedule: fantasySchedule(smp.scheduleRaw), weeks: null, weeksState: "error", positions: null, forecast: null, season: parseInt(cfg.season, 10),
         mods: { race: window.UPS_STANDINGS_RACE, clinch: window.UPS_STANDINGS_CLINCH, odds: window.UPS_ODDS_DISPLAY } });
-      render(true); return;
+      renderSoon(); return;
     }
     L.model = U.standings.build({ standings: L.st.data, schedule: L.fs.state === "ok" ? L.fs.data : null, weeks: wstate === "ok" ? weeks : null, weeksState: wstate,
       positions: st ? st.positions : null, forecast: st ? st.forecast : null, season: parseInt(cfg.season, 10),
@@ -714,7 +725,7 @@
       var tag = p.w + "@" + L.st.at;
       if (/vs standings/.test(p.why) && !L.reread[tag]) { L.reread[tag] = true; intelRead(S.intel.wk, p.w, function () { return loader.loadWeekly(p.w, true); }, true, function () { buildLeague(); }); }
     });
-    render(true);
+    renderSoon();
   }
 
   function loadPenalty(force) {
@@ -724,7 +735,7 @@
     var mine = gen;
     loader.loadPenalty().then(function (r) {
       if (mine !== gen || S.sample.on) { if (S.penalty.state === "loading") S.penalty = { state: "idle" }; return; }
-      S.penalty = r; render(true);
+      S.penalty = r; renderSoon();
     });
   }
 
@@ -991,18 +1002,18 @@
     render(true);
   }
   function readOffers(me) {
-    S.tr.offers = { state: "loading" }; render(true);
+    S.tr.offers = { state: "loading" }; renderSoon();
     return TT().offers(cfg, me).then(function (r) {
       S.tr.offers = r.ok && r.body && r.body.ok !== false ? { state: "ok", inc: r.body.incoming || [], out: r.body.outgoing || [], at: Date.now() } : { state: "error", why: U.trades.why(r, "Couldn’t read your offers.") };
-      render(true); return S.tr.offers;
-    }, function () { S.tr.offers = { state: "error", why: "Couldn’t connect." }; render(true); return S.tr.offers; });
+      renderSoon(); return S.tr.offers;
+    }, function () { S.tr.offers = { state: "error", why: "Couldn’t connect." }; renderSoon(); return S.tr.offers; });
   }
   function readThree(me) {
     S.tr.three = { state: "loading" };
     return TT().threeList(cfg, me).then(function (r) {
       S.tr.three = r.ok && r.body && r.body.ok !== false ? { state: "ok", list: r.body.trades || r.body.three_way || [] } : { state: "error", why: U.trades.why(r) };
-      render(true); return S.tr.three;
-    }, function () { S.tr.three = { state: "error" }; render(true); return S.tr.three; });
+      renderSoon(); return S.tr.three;
+    }, function () { S.tr.three = { state: "error" }; renderSoon(); return S.tr.three; });
   }
   function loadInv(fid, force) {
     if (!fid || (!force && S.tr.inv[fid] && S.tr.inv[fid].state !== "error")) return;
@@ -1189,8 +1200,8 @@
     // Codex MAT-2: each read has a number; only the newest one for its key (and not one from before Reload) may write its answer.
     var m = S.mk, had = m[key] && m[key].state === "ok" ? m[key] : null, tok = ++mkSeq, now = Date.now();
     m.tok = m.tok || {}; m.tok[key] = tok;
-    m[key] = had ? Object.assign({}, had, { busy: true, since: now }) : { state: "loading", since: now }; render(true);
-    function land(v, body) { if (S.mk !== m || m.tok[key] !== tok) return m[key]; m[key] = v; if (also && body) { try { also(body); } catch (e) { /* each side list records its own error (hot/cold's does); nothing else may throw here */ } } render(true); return v; }   // also: a side list from the same answer (round 2 MAT-2)
+    m[key] = had ? Object.assign({}, had, { busy: true, since: now }) : { state: "loading", since: now }; renderSoon();   // C-04: Market's eight reads start in one frame
+    function land(v, body) { if (S.mk !== m || m.tok[key] !== tok) return m[key]; m[key] = v; if (also && body) { try { also(body); } catch (e) { /* each side list records its own error (hot/cold's does); nothing else may throw here */ } } renderSoon(); return v; }   // also: a side list from the same answer (round 2 MAT-2)
     return ask().then(function (r) {
       var d = null;
       try { d = r && r.ok && r.body && r.body.ok !== false ? parse(r.body) : null; } catch (e) { d = null; }   // round 3: an answer that can't be read is an error, never a stuck "loading"
@@ -1376,7 +1387,7 @@
   function rsRead(kind, key, ask, force) {
     if (!S.rs || S.sample.on) return;
     var h = S.rs[kind]; if (!h[key] || h[key].state !== "ok") h[key] = { state: "loading" };
-    ask(force).then(function (r) { h[key] = r.state === "ok" ? { state: "ok", data: r.data } : { state: "error", why: r.error || "" }; render(true); });
+    ask(force).then(function (r) { h[key] = r.state === "ok" ? { state: "ok", data: r.data } : { state: "error", why: r.error || "" }; renderSoon(); });
   }
   function rsRep(force) { ["social", "teams"].forEach(function (part) { rsRead("rep", part, function (f) { return loader.loadNflReported(part, f); }, force); }); }   // reporters and team sites (Keith 11-29 "A")
   function rsNews(force) { var k = S.rs.nteam || "all"; rsRead("news", k, function (f) { return loader.loadNflNews(S.rs.nteam || "", f); }, force); rsRep(force); }
