@@ -52,7 +52,7 @@ const cards = (html) => [...html.matchAll(/data-act="card" data-pid="(\d+)" aria
 test("header: the heading and freshness line scroll inside #scroll; the Team tabs stick; the body stays in #screen", () => {
   ["roster", "contracts", "performance", "cap"].forEach((sub) => {
     const h = V.app(state({ sub }));
-    t.match(h, /^<div class="envbar[^"]*">[\s\S]*?<\/div><div id="scroll" class="scroll"><div class="hdw"><div class="hd"><h1>Team<\/h1><button class="ib" data-act="about" aria-label="Settings"><svg class="gear"[^]*?<\/svg><\/button><\/div><div class="asof">[^<]*<span class="ok">✓<\/span> Data as of [^<]+<\/div><\/div><div class="tabs tabs4 stk" role="tablist">/, sub + ": marker, then the scrolling area: heading, freshness, sticky tabs");
+    t.match(h, /^<div class="envbar[^"]*">[\s\S]*?<\/div><div id="scroll" class="scroll"><div class="hdw"><div class="hd"><h1>Team<\/h1><button class="ib" data-act="about" aria-label="Settings"><svg class="gear"[^]*?<\/svg><\/button><\/div><div class="asof">[^<]*<span class="(?:ok|wn)">[✓▲]<\/span> Data as of [^<]+<\/div><\/div><div class="tabs tabs4 stk" role="tablist">/, sub + ": marker, then the scrolling area: heading, freshness, sticky tabs");
     t.match(h, /<\/button><\/div><div id="screen">/, sub + ": the tabs close before the body");
     t.equal((h.match(/id="scroll"/g) || []).length, 1); t.equal((h.match(/id="screen"/g) || []).length, 1);
     t.doesNotMatch(body(h).split("<nav")[0], /role="tablist"|class="hdw"/, sub + ": the body is the body only");

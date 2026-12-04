@@ -63,6 +63,21 @@
     } catch (e) { return ""; }
   }
 
+  // Site review C-18: how old the data on screen is, in words: "just now", "4 min ago", "2 hr ago", "3 days ago" ("" if the time can't be read)
+  function ageText(ms, now) {
+    var d = (now == null ? Date.now() : now) - Number(ms);
+    if (!isFinite(d)) return "";
+    if (d < 60000) return "just now";
+    var m = Math.floor(d / 60000); if (m < 60) return m + " min ago";
+    var h = Math.floor(m / 60); return h < 48 ? h + " hr ago" : Math.floor(h / 24) + " days ago";
+  }
+  // Site review C-24: what a screen that needs the league shows without it: Loading, or, once the read has failed, the error with Try again
+  // (never an endless "Loading…" after MFL or the worker didn't answer)
+  function noLeague(S) {
+    return S && S.load && S.load.core === "error" ? '<div class="card hl"><div class="big2"><b>Couldn’t load the league.</b></div><button class="btn pri blk" data-act="retry">Try again</button></div>'
+      : '<div class="ex pad">Loading the league…</div>';
+  }
+
   // "Sun Nov 22, 2026, 10:22 AM ET" in the league's time zone: when the recorded snapshot was taken. "" if the time cannot be read.
   function etRecorded(iso) {
     var t = Date.parse(iso);
@@ -134,5 +149,5 @@
   var VIEW_ONLY = false;
   function setViewOnly(v) { VIEW_ONLY = !!v; }
   function signIn(what) { return VIEW_ONLY ? "<b>View only: this review copy can’t change anything.</b>" : "<b>Sign in to " + esc(what) + '.</b> <button class="link" data-act="about">How</button>'; }
-  return { signIn: signIn, setViewOnly: setViewOnly, SIGNIN_HOW: SIGNIN_HOW, SIGNIN_EXPIRED: SIGNIN_EXPIRED, divName: divName, str: str, money: money, esc: esc, plain: plain, flipName: flipName, posGroup: posGroup, POS_ORDER: POS_ORDER, etStamp: etStamp, etRecorded: etRecorded, etRange: etRange, etKickoff: etKickoff, dateLabel: dateLabel, commonCode: commonCode };
+  return { signIn: signIn, setViewOnly: setViewOnly, SIGNIN_HOW: SIGNIN_HOW, SIGNIN_EXPIRED: SIGNIN_EXPIRED, divName: divName, str: str, money: money, esc: esc, plain: plain, flipName: flipName, posGroup: posGroup, POS_ORDER: POS_ORDER, etStamp: etStamp, ageText: ageText, noLeague: noLeague, etRecorded: etRecorded, etRange: etRange, etKickoff: etKickoff, dateLabel: dateLabel, commonCode: commonCode };
 });

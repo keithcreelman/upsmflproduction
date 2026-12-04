@@ -59,11 +59,19 @@
     return '<div class="hdw"><div class="hd"><h1>' + esc(title) + "</h1>" + (FIND_ON ? '<button class="ib" data-act="find" aria-label="' + FIND_LABEL + '">' + FIND_ICON + "</button>" : "") + (help ? '<button class="ib" data-act="help" aria-label="Help for this screen">ⓘ</button>' : "") + SETTINGS_BTN + "</div>" + (asof ? '<div class="asof">' + asof + "</div>" : "") + "</div>";
   }
 
+  // Site review C-18: one freshness line (Home and Team) with the data's age; ▲ in the warning color once it is older than 15 minutes, or when
+  // the background refresh (C-25) couldn't update it. The age is worked out on each redraw (a tap, data arriving, coming back to the app).
+  var STALE_MS = 15 * 60 * 1000;
   function asOfLine(S) {
     var m = S.model;
     if (!m) return S.load.core === "error" ? '<span class="wn">▲</span> Couldn’t reach the league data' : "Loading…";
-    var t = F.etStamp(m.asOf);
-    return '<span class="ok">✓</span> Data as of ' + esc(t || "just now") + (m.week ? " · Week " + m.week : "");
+    var t = F.etStamp(m.asOf), at = Date.parse(m.asOf), bg = S.bg || {};
+    // the recorded copy (Preview 0) is a dated snapshot by design and says so elsewhere: no age, no warning mark
+    if (S.recorded) return '<span class="ok">✓</span> Data as of ' + esc(t || "just now") + (m.week ? " · Week " + m.week : "");
+    var warn = !isFinite(at) || Date.now() - at > STALE_MS || bg.state === "failed";
+    return (warn ? '<span class="wn">▲</span>' : '<span class="ok">✓</span>') + " Data as of " + esc(t || "just now") +
+      (isFinite(at) ? ' · ' + esc(F.ageText(at)) : "") + (m.week ? " · Week " + m.week : "") +
+      (bg.state === "loading" ? " · updating…" : bg.state === "failed" ? " · couldn’t update" : "");
   }
 
   // ---------- Team screen ----------
@@ -745,12 +753,12 @@
 
   // League › Standings (#1503): Race, Divisions and Scoring (lib/standview.js draws them from the model in S.lgd.model)
   function leagueScreen(S) {
-    if (S.load.core === "error" || (!S.model && S.load.core !== "loading")) return placeholderScreen("league");
+    if (S.load.core === "error" || (!S.model && S.load.core !== "loading")) return scroller(header("Standings", ""), F.noLeague(S));   // C-24
     return scroller(header("Standings", SV.asOf(S), true) + SV.tabs(S), SV.body(S));
   }
 
   function leagueStandings(S, top) {
-    if (S.load.core === "error" || (!S.model && S.load.core !== "loading")) return placeholderScreen("league");
+    if (S.load.core === "error" || (!S.model && S.load.core !== "loading")) return scroller(top("", false), F.noLeague(S));   // C-24: not "Not in Preview 0"
     var smp = S.lgd && S.lgd.sample, note = smp && S.lgd.model ? '<div class="card lgsample" role="note"><b>Sample: real UPS standings, ' + esc(smp.label) + '</b><div class="ex">Through Week ' + esc(String(smp.through)) + ". The test league has no results yet, so this saved copy stands in. It never updates.</div></div>" : "";
     return scroller(top(SV.asOf(S) + (note ? " · sample" : ""), true) + SV.tabs(S).replace('class="tabs stk"', 'class="tabs lgsubt"'), note + SV.body(S));
   }
@@ -1142,7 +1150,7 @@
     // Scores R15 (Keith 2026-11-28): Home's Live scoring card, and League = Scores | Standings (Test target only, lib/scores.js; Standings is #1503's lib/standview.js)
     var SCUI = S.scoresUi && S.sc ? S.scoresUi : null;
     var CALUI = S.calUi || null;   // League calendar (R23): Home's League dates card
-    var hh = { header: header, scroller: scroller, injuryChip: R.injuryChip, assignSlots: R.assignSlots, needs: needsCard, dates: CALUI ? function (S2) { return CALUI.card(S2, S2.intel && S2.intel.lcal, Date.now()); } : null };
+    var hh = { header: header, scroller: scroller, asOf: asOfLine, injuryChip: R.injuryChip, assignSlots: R.assignSlots, needs: needsCard, dates: CALUI ? function (S2) { return CALUI.card(S2, S2.intel && S2.intel.lcal, Date.now()); } : null };
     var SKUI = S.scheduleUi && S.sk ? S.scheduleUi : null;   // League › Schedule (Keith 2026-11-28 "League fantasy schedule"), Test target only
     var TXUI = S.txUi && S.tx ? S.txUi : null;   // League › Transactions (Keith 2026-11-28 "Transactions next"), Test target only
     var lgCur = S.lgSub === "standings" && SV ? "standings" : S.lgSub === "schedule" && SKUI ? "schedule" : S.lgSub === "transactions" && TXUI ? "transactions" : "scores";

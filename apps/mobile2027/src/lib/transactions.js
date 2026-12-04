@@ -73,7 +73,7 @@
 
   var FILTERS = [["all", "All"], ["trade", "Trades"], ["waiver", "Adds & drops"], ["irtaxi", "IR & taxi"], ["auction", "Auctions"]];
   function body(S, M, TR) {
-    if (!S.model) return '<div class="ex pad">Loading the league…</div>';
+    if (!S.model) return F.noLeague(S);   // site review C-24
     var r = S.lgd && S.lgd.tx;
     if (r && r.state === "error") return '<div class="card hl"><b>Transactions couldn’t be read.</b>' + btn("txretry", "btn blk", "", "Try again") + "</div>";
     if (!r || r.state !== "ok") return '<div class="ex pad">Loading transactions…</div>';
