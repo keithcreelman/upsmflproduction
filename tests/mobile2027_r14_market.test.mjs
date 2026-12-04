@@ -165,6 +165,7 @@ test("Trending strip: free agents at UPS positions only, MFL's order, and it fol
 
 // Keith 2026-12-04 ruling (#1503): "Add to my bids" keeps the group on the phone; one Submit all sends every unsent group in ONE request.
 const bbids = (a) => a.W.posts.filter((p) => p.path === "/api/waivers/bbid-plan");
+const KEY = "ups2027-p0-bidcart-25625-2026-" + ME;   // Codex MAT-6: one key per league, season and team
 
 test("Add to my bids, first group: nothing is sent; Submit all sends it after a fresh read, confirmed from MFL's read-back", async () => {
   const now = team(ME).players.filter((p) => p.status === "ROSTER").length;
@@ -190,7 +191,7 @@ test("Add to my bids, first group: nothing is sent; Submit all sends it after a 
   t.equal(bbids(a).length, 1); t.deepEqual(bbids(a)[0].body.rounds, [{ round: 1, picks: [{ add_pid: "90004", bid_dollars: 3000, drop_pid: drop() }] }]); t.equal(bbids(a)[0].body.franchise_id, ME);
   t.match(text(a.html()), /Bids saved on MFL Group 1 · confirmed on MFL\./);
   await a.click({ "data-act": "resultok" });
-  t.doesNotMatch(text(a.html()), /not sent/, "sent: no drafts left"); t.equal(a.storage["ups2027-p0-bidcart"], "", "and none kept on the phone");
+  t.doesNotMatch(text(a.html()), /not sent/, "sent: no drafts left"); t.equal(a.storage[KEY], "", "and none kept on the phone");
   t.match(text(a.html()), /Group 1 .*Ronnie Quiet.*\$3K/); t.doesNotMatch(a.html(), /mkdraft/);
 });
 
@@ -283,23 +284,26 @@ test("Unsent bids are kept on the phone (this league and team) until sent or dis
   const storage = { ups_mfl_user_id: "owner-token" }, later = Math.floor(Date.now() / 1000) + 5 * 3600;   // past mkWatchRun's 3-hour horizon, so no timer keeps the test alive
   const a = boot({ storage, runUnix: later }); await market(a);
   await a.click({ "data-act": "mkgo", "data-pid": "90004" }); await a.click({ "data-act": "mksave" });
-  const kept = JSON.parse(storage["ups2027-p0-bidcart"]);
+  const kept = JSON.parse(storage[KEY]);
   t.equal(kept.fid, ME); t.equal(kept.L, "25625"); t.equal(kept.runAt, later * 1000); t.deepEqual(Object.keys(kept.rounds), ["1"]);
   const b = boot({ storage, runUnix: later }); await market(b);   // the app opened again on this phone
   t.match(text(b.html()), /1 group not sent/);
   await b.click({ "data-act": "mkreview" }); await b.click({ "data-act": "mkcartask" });
   t.match(text(b.html()), /Discard every unsent change\?/); await b.click({ "data-act": "mkcartdrop" });
-  t.doesNotMatch(text(b.html()), /not sent/i); t.equal(storage["ups2027-p0-bidcart"], ""); t.equal(b.W.posts.length, 0, "discarding sends nothing");
+  t.doesNotMatch(text(b.html()), /not sent/i); t.equal(storage[KEY], ""); t.equal(b.W.posts.length, 0, "discarding sends nothing");
   // drafts built before a run, the app opened again after it: cleared with a note, never sent
   const c0 = boot({ storage, runUnix: later }); await market(c0);
   await c0.click({ "data-act": "mkgo", "data-pid": "90004" }); await c0.click({ "data-act": "mksave" });
-  const k2 = JSON.parse(storage["ups2027-p0-bidcart"]); k2.runAt = Date.now() - 60000; storage["ups2027-p0-bidcart"] = JSON.stringify(k2);   // the run passed a minute ago
+  const k2 = JSON.parse(storage[KEY]); k2.runAt = Date.now() - 60000; storage[KEY] = JSON.stringify(k2);   // the run passed a minute ago
   const c = boot({ storage, runUnix: later + 7 * 86400 }); await market(c);
   t.match(text(c.html()), /Your unsent bids were cleared: the waiver run they were for has passed\. Nothing was sent\./);
-  t.equal(c.W.posts.length + c0.W.posts.length, 0); t.equal(storage["ups2027-p0-bidcart"], "");
+  t.equal(c.W.posts.length + c0.W.posts.length, 0); t.equal(storage[KEY], "");
   // another team's kept drafts are never shown
-  storage["ups2027-p0-bidcart"] = JSON.stringify({ v: 1, L: "25625", Y: String(kept.Y), fid: "0001", runAt: later * 1000, rounds: { 1: { base: [], work: [{ add_pid: "90004", bid_dollars: 1000, drop_pid: "" }] } } });
+  const other = JSON.stringify({ v: 1, L: "25625", Y: String(kept.Y), fid: "0001", runAt: later * 1000, rounds: { 1: { base: [], work: [{ add_pid: "90004", bid_dollars: 1000, drop_pid: "" }] } } });
+  storage["ups2027-p0-bidcart-25625-2026-0001"] = other;
   const d = boot({ storage, runUnix: later }); await market(d); t.doesNotMatch(text(d.html()), /not sent/i);
+  await d.click({ "data-act": "mkgo", "data-pid": "90002" }); await d.click({ "data-act": "mksave" });
+  t.equal(storage["ups2027-p0-bidcart-25625-2026-0001"], other, "MAT-6: another team's kept drafts are never overwritten");
 });
 
 test("Codex round 1: no draft without a known waiver run; another team's drafts are dropped at sign-in and never sent; a corrupt kept cart is cleared with a note", async () => {
@@ -309,35 +313,44 @@ test("Codex round 1: no draft without a known waiver run; another team's drafts 
   // MAT-3: unreadable or malformed kept carts
   for (const bad of ["{not json", JSON.stringify({ v: 1, L: "25625", Y: "2026", fid: ME, runAt: Date.now() + 9e6, rounds: { 1: { base: [], work: [{ add_pid: "x", bid_dollars: 1000 }] } } }),
                      JSON.stringify({ v: 1, L: "25625", Y: "2026", fid: ME, runAt: 0, rounds: { 1: { base: [], work: [] } } })]) {
-    const storage = { ups_mfl_user_id: "owner-token", "ups2027-p0-bidcart": bad };
+    const storage = { ups_mfl_user_id: "owner-token", [KEY]: bad };
     const b = boot({ storage }); await market(b);
     t.match(text(b.html()), /Your unsent bids on this phone couldn’t be read, so they were cleared\. Nothing was sent\./, bad.slice(0, 30));
-    t.equal(storage["ups2027-p0-bidcart"], ""); t.equal(b.W.posts.length, 0);
+    t.equal(storage[KEY], ""); t.equal(b.W.posts.length, 0);
   }
   // MAT-1: the cart is never sent under another team's sign-in
   const src = read("app.js");
   t.match(src, /if \(S\.mk\.cart && S\.mk\.cart\.fid !== me\) S\.mk\.cart = null;/);
   t.match(src, /if \(!me \|\| S\.mk\.busy \|\| !S\.mk\.cart \|\| S\.mk\.cart\.fid !== me \|\| cartExpire\(S\.mk\.cart\.runAt && Date\.now\(\) >= S\.mk\.cart\.runAt\)\)/);
   // MAT-4: drafts whose run has started are cleared on the next save, not moved to the next run
-  t.match(src, /if \(S\.mk\.cart && S\.mk\.cart\.runAt && Date\.now\(\) >= S\.mk\.cart\.runAt\) cartExpire\(true\);\n    if \(S\.mk\.cart\) S\.mk\.cart\.runAt = mkRunAt\(\);/);
+  t.match(src, /var started = !!\(bs\.run && Date\.now\(\) >= bs\.run\) \|\| !!\(S\.mk\.cart && S\.mk\.cart\.runAt && Date\.now\(\) >= S\.mk\.cart\.runAt\);/);
   t.match(src, /if \(S\.mk\) cartLoad\(\);   \/\/ Home/);
 });
 
-test("Codex round 2 (MAT-4): drafts for a run that has started are cleared when another bid is saved, never moved to the next run", async () => {
+test("Codex round 2 (MAT-4): drafts for a run that has started are cleared on the next save, never moved to the next run; that save isn't kept either", async () => {
   const next = Math.floor(Date.now() / 1000) + 5 * 3600;
-  const storage = { ups_mfl_user_id: "owner-token", "ups2027-p0-bidcart": JSON.stringify({ v: 1, L: "25625", Y: "2026", fid: ME, runAt: Date.now() - 5000,
+  const storage = { ups_mfl_user_id: "owner-token", [KEY]: JSON.stringify({ v: 1, L: "25625", Y: "2026", fid: ME, runAt: Date.now() - 5000,
     rounds: { 1: { base: [], work: [{ add_pid: "90001", bid_dollars: 2000, drop_pid: "" }] } } }) };
-  const a = boot({ storage, runUnix: next }); await tick(60);
-  // the kept cart is inside the 15 s settle: still listed until a save or a send touches it
-  await a.click({ "data-act": "nav", "data-v": "market" }); await tick(60);
+  const a = boot({ storage, runUnix: next }); await market(a);   // inside the 15 s settle: still listed
+  t.match(text(a.html()), /1 group not sent/);
   await a.click({ "data-act": "mkgo", "data-pid": "90004" });
-  const where = a.html().includes('data-act="mkwhere"'); if (where) await a.change({ "data-act": "mkwhere" }, "new");
+  if (a.html().includes('data-act="mkwhere"')) await a.change({ "data-act": "mkwhere" }, "new");
   await a.click({ "data-act": "mksave" });
-  const kept = JSON.parse(storage["ups2027-p0-bidcart"]);
-  t.deepEqual(Object.values(kept.rounds).map((d) => d.work.map((p) => p.add_pid)), [["90004"]], "only the new bid is kept");
-  t.ok(Object.values(kept.rounds).every((d) => d.work.every((p) => p.add_pid !== "90001")), "the old run's bid is gone");
-  t.equal(kept.runAt, next * 1000, "the new draft is for the next run");
+  t.ok(!storage[KEY], "the old run's drafts are gone, and nothing was carried into the next run");
+  t.match(text(a.html()), /The waiver run happened while this was open, so it wasn’t kept and your unsent bids for that run were cleared\. Nothing was sent\./);
   t.equal(a.W.posts.length, 0);
+  await a.click({ "data-act": "mkgo", "data-pid": "90004" }); await a.click({ "data-act": "mksave" });
+  t.equal(JSON.parse(storage[KEY]).runAt, next * 1000, "a bid started again is kept for the next run");
+});
+
+test("Codex round 3 (MAT-5): a bid sheet opened before a run is never saved after the run starts; nothing is kept or sent", async () => {
+  const soon = Math.floor(Date.now() / 1000) + 2;
+  const a = boot({ runUnix: soon }); await market(a);
+  await a.click({ "data-act": "mkgo", "data-pid": "90004" });
+  await new Promise((r) => setTimeout(r, 2300));   // the run starts while the sheet is open
+  await a.click({ "data-act": "mksave" });
+  t.match(text(a.html()), /The waiver run happened while this was open, so it wasn’t kept\. Nothing was sent\. Start the bid again for the next run\./);
+  t.ok(!a.storage[KEY], "nothing kept"); t.equal(a.W.posts.length, 0);
 });
 
 test("Unsent bids hold the background refresh, like a trade being built; Home lists them first (Needs you), opening Market › Bids", () => {

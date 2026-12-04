@@ -1545,24 +1545,31 @@
   function mkSaveBid() {
     var bs = S.mk.bs, me = mkMe(), M = MK();
     if (!bs || !me || S.mk.busy || !bs.where || !bs.round || !M.changed(bs)) return;
+    cartLoad();   // (expires drafts whose run has passed, with its note)
+    // Codex MAT-4/MAT-5: a sheet opened before a run, or drafts for a run that has STARTED (even inside the 15 s settle), are never saved or
+    // carried into the next run: the drafts are cleared and the sheet closes, saying so
+    var started = !!(bs.run && Date.now() >= bs.run) || !!(S.mk.cart && S.mk.cart.runAt && Date.now() >= S.mk.cart.runAt);
+    if (started) {
+      var had = !!S.mk.cart; if (had) cartExpire(true);
+      S.mk.bs = null; S.mk.fromCart = false; S.sheet = null;
+      S.mk.cartNote = "The waiver run happened while this was open, so it wasn’t kept" + (had ? " and your unsent bids for that run were cleared" : "") + ". Nothing was sent. Start the bid again for the next run.";
+      render(); return;
+    }
     // Codex MAT-2: a draft is kept only for a known waiver run (so it can never drift into a later one)
     if (!(mkRunAt() > Date.now())) { bs.noRun = true; render(true); return; }
-    cartLoad();   // (expires drafts whose run has passed, with its note)
-    // Codex MAT-4: drafts whose run has STARTED (even inside the 15 s settle) are cleared, never carried into the next run; a run that moved
-    // but hasn't happened yet keeps its drafts (they are for the next run either way)
-    if (S.mk.cart && S.mk.cart.runAt && Date.now() >= S.mk.cart.runAt) cartExpire(true);
-    if (S.mk.cart) S.mk.cart.runAt = mkRunAt();
-    else if (!S.mk.cartNote || !/cleared/.test(S.mk.cartNote)) S.mk.cartNote = "";
+    if (S.mk.cart) S.mk.cart.runAt = mkRunAt();   // the run moved on MFL's calendar but hasn't happened: the drafts are for the next run either way
+    else S.mk.cartNote = "";
     M.cartPut(S, bs, mkRunAt(), me); cartSave();
     var back = S.mk.fromCart && M.cartRounds(S).length;
     S.mk.bs = null; S.mk.fromCart = false; S.sheet = back ? "mkcart" : null; render();
   }
   // The drafts are kept on this phone (this league, season and team only) until sent or discarded, and dropped once the waiver run they were
   // built for has passed (15 s settle, as mkWatchRun): MFL ran without them, so they are not quietly sent into the next run.
-  var CART_KEY = "bidcart";
+  // Codex MAT-6: one key per league, season and team, so another team's drafts on this phone are never overwritten or cleared
+  function cartKey(fid) { return "bidcart-" + cfg.leagueId + "-" + cfg.season + "-" + fid; }
   function cartSave() {
-    var c = S.mk && S.mk.cart;
-    setPref(CART_KEY, c && Object.keys(c.rounds || {}).length ? JSON.stringify({ v: 1, L: cfg.leagueId, Y: String(cfg.season), fid: c.fid, runAt: c.runAt || 0, rounds: c.rounds }) : "");
+    var c = S.mk && S.mk.cart, fid = c ? c.fid : mkMe(); if (!fid) return;
+    setPref(cartKey(fid), c && Object.keys(c.rounds || {}).length ? JSON.stringify({ v: 1, L: cfg.leagueId, Y: String(cfg.season), fid: c.fid, runAt: c.runAt || 0, rounds: c.rounds }) : "");
   }
   // Codex MAT-3: a kept cart is used only when every part of it reads as a cart; anything else is cleared with a note (never silently)
   function cartValid(o) {
@@ -1575,10 +1582,10 @@
     var me = mkMe(); if (!S.mk) return;
     if (S.mk.cart && S.mk.cart.fid !== me) S.mk.cart = null;   // Codex MAT-1: another team signed in on this phone: its drafts are never shown or sent
     if (!me || S.mk.cart) return;
-    var raw = pref(CART_KEY, ""), o = null; if (!raw) return;
+    var raw = pref(cartKey(me), ""), o = null; if (!raw) return;
     try { o = JSON.parse(raw); } catch (e) { o = null; }
     if (o && (o.L !== cfg.leagueId || o.Y !== String(cfg.season) || o.fid !== me)) return;   // another league, season or team: left as it is, not shown
-    if (!cartValid(o)) { setPref(CART_KEY, ""); S.mk.cartNote = "Your unsent bids on this phone couldn’t be read, so they were cleared. Nothing was sent."; return; }
+    if (!cartValid(o)) { setPref(cartKey(me), ""); S.mk.cartNote = "Your unsent bids on this phone couldn’t be read, so they were cleared. Nothing was sent."; return; }
     S.mk.cart = { fid: o.fid, runAt: Number(o.runAt), rounds: o.rounds };
     cartExpire();
   }
@@ -1653,7 +1660,7 @@
     var a = MK().action(S, pid);
     if (!mkMe()) { openProfile(pid, false, true); return; }   // the shared profile says how to sign in
     if ((a.kind === "bid" || a.kind === "add") && S.penalty.state === "idle") loadPenalty(false);   // B-02: the drop picker's cut prices
-    if (a.kind === "bid") { S.mk.bs = MK().openBid(S, pid, a.held || 0); S.sheet = "mkbid"; render(); }
+    if (a.kind === "bid") { S.mk.bs = MK().openBid(S, pid, a.held || 0); S.mk.bs.run = mkRunAt(); S.sheet = "mkbid"; render(); }
     else if (a.kind === "add") { S.mk.ad = { pid: String(pid), drop: "" }; S.sheet = "mkadd"; render(); }
   }
   function mkHandle(act, v, el) {
@@ -1667,14 +1674,14 @@
     else if (act === "mkcols") { S.sheet = "mkcols"; render(); }
     else if (act === "mkp" && pid) { var mkBackSheet = S.sheet; S.sheet = null; openProfile(pid, false, true); if (S.ret) S.ret.sheet = mkBackSheet; }   // the same player profile as everywhere else; A7 (11-30): Close returns to the bid sheet, the draft kept
     else if (act === "mkgo" && pid) mkGo(pid);
-    else if (act === "mkedit" && v) { if (!mkMe()) return; if (S.penalty.state === "idle") loadPenalty(false); m.fromCart = S.sheet === "mkcart"; m.bs = M.openBid(S, null, parseInt(v, 10)); S.sheet = "mkbid"; render(); }
+    else if (act === "mkedit" && v) { if (!mkMe()) return; if (S.penalty.state === "idle") loadPenalty(false); m.fromCart = S.sheet === "mkcart"; m.bs = M.openBid(S, null, parseInt(v, 10)); m.bs.run = mkRunAt(); S.sheet = "mkbid"; render(); }
     else if (act === "mkmv" && bs) { M.move(bs, i, v === "1" ? 1 : -1); render(true); }
     else if (act === "mkamt" && bs) { M.amount(bs, i, v === "1" ? 1 : -1); render(true); }
     else if (act === "mkrm" && bs && bs.work[i]) { bs.work.splice(i, 1); render(true); }
     else if (act === "mksave") mkSaveBid();
     else if (act === "mkreview") { if (!mkMe()) return; m.cartDiscard = false; S.sheet = cartExpire() ? null : "mkcart"; render(); }   // run passed: the bar says the drafts were cleared
     else if (act === "mkcartsend") mkSendCart();
-    else if (act === "mkcartfix" && v) { M.cartRebase(S, parseInt(v, 10)); cartSave(); m.fromCart = true; m.bs = M.openBid(S, null, parseInt(v, 10)); S.sheet = "mkbid"; render(); }
+    else if (act === "mkcartfix" && v) { M.cartRebase(S, parseInt(v, 10)); cartSave(); m.fromCart = true; m.bs = M.openBid(S, null, parseInt(v, 10)); m.bs.run = mkRunAt(); S.sheet = "mkbid"; render(); }
     else if (act === "mkcartask") { m.cartDiscard = true; render(true); }
     else if (act === "mkcartkeep") { m.cartDiscard = false; render(true); }
     else if (act === "mkcartdrop") { if (m.busy) return; m.cart = null; m.cartDiscard = false; m.cartNote = ""; cartSave(); S.sheet = null; render(); }
