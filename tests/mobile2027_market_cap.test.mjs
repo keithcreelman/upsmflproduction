@@ -183,6 +183,18 @@ test("Codex: dropping an IR or taxi player frees no active spot, so the add stil
   t.match(text(a.html()), /Roster stays at \d+/, "an active drop: the count stays");
 });
 
+test("Codex round 2: the same active drop in two groups frees one spot, not two", async () => {
+  const act = team(ME).players.filter((p) => !p.is_ir && !p.is_taxi)[0].id;
+  const a = boot({ rw: capRead(null, myHits() + 10000), pen: penRead(), rounds: [{ round: 1, picks: [{ add_pid: "90001", bid_dollars: 1000, drop_pid: act }] }, { round: 2, picks: [{ add_pid: "90002", bid_dollars: 1000, drop_pid: act }] }] });
+  await market(a);
+  await a.click({ "data-act": "mkgo", "data-pid": "90004" }); await a.change({ "data-act": "mkwhere" }, "new"); await tick(20);
+  await a.change({ "data-act": "mkdrop", "data-i": "0" }, team(ME).players.filter((p) => !p.is_ir && !p.is_taxi)[1].id); await tick(20);
+  const x = text(a.html()), m = x.match(/If every group wins: (\d+) (?:of \d+ )?players/), now = Number((x.match(/(\d+) now/) || [])[1]);
+  t.ok(m && now, "the worst case is drawn");
+  t.equal(Number(m[1]), now + 1, "groups 1 and 2 share one drop: one of them adds a player");
+  t.match(x, /is the drop in more than one group; he can only be dropped once\./, "and the warning stays");
+});
+
 test("B-02: at the 27-player minimum a drop with a bid is still allowed (a swap keeps the count); the profile's own Drop still refuses it", () => {
   const src = read("lib/views.js");
   t.match(src, /function dropCheck\(S, p, swap\) \{/); t.match(src, /if \(!swap && p\.status === "active" && tm && tm\.counts\.active <= ROSTER_MIN\) return/);

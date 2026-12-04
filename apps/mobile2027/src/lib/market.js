@@ -293,7 +293,13 @@
   function rosterMax(S) { var L = limits(S); return L && L.roster_size ? int(L.roster_size) : (S.model && S.model.limits.roster) || 0; }
   function worstCase(S, groups) {
     var t = myTeam(S); if (!t) return null;
-    var adds = groups.filter(function (g) { return g.picks.some(function (p) { return !freesActive(S, p.drop_pid); }); }).map(function (g) { return g.round; });
+    // Codex round 2: a player can be dropped once, so a drop another group already counted frees no spot here (counted cautiously: every drop
+    // a neutral group names is taken as used)
+    var usedDrop = {}, adds = groups.filter(function (g) {
+      var neutral = g.picks.every(function (p) { return freesActive(S, p.drop_pid) && !usedDrop[p.drop_pid]; });
+      if (neutral) g.picks.forEach(function (p) { usedDrop[p.drop_pid] = 1; });
+      return !neutral;
+    }).map(function (g) { return g.round; });
     var seen = {}, twice = [];
     groups.forEach(function (g) { var d = {}; g.picks.forEach(function (p) { if (p.drop_pid) d[p.drop_pid] = 1; }); Object.keys(d).forEach(function (id) { seen[id] = (seen[id] || 0) + 1; if (seen[id] === 2) twice.push(id); }); });
     return { now: t.counts.active, adds: adds, total: t.counts.active + adds.length, max: rosterMax(S), twice: twice };
