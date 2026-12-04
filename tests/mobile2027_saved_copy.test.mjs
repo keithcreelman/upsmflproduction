@@ -30,7 +30,7 @@ const FILES = ["config.js", "lib/format.js", "lib/contract.js", "lib/reviewed_na
 const CORE = (p, T) => p === "/roster-workbench" || p === "/api/current-lineup-week" || T === "league" || T === "weeklyResults";
 const KEY = "ups2027-copy-v1-25625-";
 
-// opts: storage (shared between opens), hang (core reads wait for release()), fail (the roster read answers 502), savedCopy (config switch)
+// opts: storage (shared between opens), hang (core reads wait for release()), fail (the roster read answers 502), savedCopy (config switch), roster (its answer)
 function boot(opts = {}) {
   const calls = [], storage = opts.storage || { ups_mfl_user_id: "owner-token" };
   let release = null; const gate = new Promise((r) => { release = r; });
@@ -42,7 +42,7 @@ function boot(opts = {}) {
     if (CORE(p, T) && opts.hang) await gate;
     if (p === "/roster-workbench" && opts.fail) return answer(502, { ok: false });
     if (p === "/api/me") return answer(200, { configured: true, franchise_id: ME, franchise_name: "Blake Bombers" });
-    if (p === "/roster-workbench") return answer(200, FX.roster_workbench);
+    if (p === "/roster-workbench") return answer(200, opts.roster || FX.roster_workbench);
     if (p === "/api/current-lineup-week") return answer(200, FX.current_lineup_week);
     if (p === "/api/cap-penalty/preview") return answer(200, FX.cap_penalty);
     if (T === "league") return answer(200, FX.league);
@@ -188,6 +188,41 @@ test("a copy that is too old, for another league or season, from the future, or 
     t.equal(KEY + S in storage, false, why + ": dropped");
     t.equal(a.ctx.UPS2027.submit.held(), false, why + ": nothing held (no copy on screen)");
   }
+});
+
+test("Codex MAT-2: Sample mode on and off while a saved copy is on screen reads fresh again (the copy and the hold never stay forever)", async () => {
+  const storage = { ups_mfl_user_id: "owner-token" };
+  const s0 = boot({ storage }); storage[KEY + s0.season()] = copyOf(s0.season());
+  const a = boot({ storage, hang: true }); await tick(40);
+  t.match(text(a.html()), /Saved copy from/);
+  await a.click({ "data-act": "sample" }, 10); await a.click({ "data-act": "sample" }, 10);
+  a.release(); await tick(80);
+  t.doesNotMatch(text(a.html()), /Saved copy from|Offline · saved copy/, "fresh data on screen after Sample mode");
+  t.equal(a.ctx.UPS2027.submit.held(), false, "the hold cleared");
+});
+
+test("Codex MAT-4: a copy with a bad week or a malformed team is dropped", async () => {
+  const s0 = boot(); const S = s0.season();
+  const team0 = FX.roster_workbench.teams[0];
+  const bad = { "week as text": copyOf(S, { week: "bad" }), "week 0": copyOf(S, { week: 0 }), "fractional week": copyOf(S, { week: 2.5 }),
+    "team without an id": copyOf(S, { rw: { ok: true, teams: [Object.assign({}, team0, { franchise_id: undefined })] } }),
+    "team without players": copyOf(S, { rw: { ok: true, teams: [Object.assign({}, team0, { players: null })] } }),
+    "league as text": copyOf(S, { league: "x" }) };
+  for (const [why, val] of Object.entries(bad)) {
+    const storage = { ups_mfl_user_id: "owner-token", [KEY + S]: val };
+    const a = boot({ storage, hang: true }); await tick(30);
+    t.doesNotMatch(text(a.html()), /Saved copy from/, why + ": not drawn"); t.equal(KEY + S in storage, false, why + ": dropped");
+  }
+});
+
+test("Codex MAT-3 (defense in depth): a read that carries an email address or a sign-in-like field is never kept", async () => {
+  const leaky = JSON.parse(JSON.stringify(FX.roster_workbench)); leaky.teams[0].owner_email = "someone@example.com";
+  const a = boot({ storage: { ups_mfl_user_id: "owner-token" } });
+  // the fake worker's roster answer is swapped for the leaky one before the first read lands
+  const store = a.storage; await tick(80);
+  t.ok(store[KEY + a.season()], "a clean read is kept");
+  const b = boot({ storage: { ups_mfl_user_id: "owner-token" }, roster: leaky }); await tick(80);
+  t.equal(KEY + b.season() in b.storage, false, "a read with an email is not kept");
 });
 
 test("the hold in lib/submit.js fails closed", async () => {

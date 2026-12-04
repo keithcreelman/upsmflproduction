@@ -342,6 +342,9 @@
   function saveCopy(rw, league, weekly, week) {
     if (!copyOn()) return;
     setTimeout(function () {
+      var body = ""; try { body = JSON.stringify({ rw: rw, league: league, weekly: weekly }); } catch (e) { return; }
+      // public league data only: a read that ever carries an email address or a sign-in-like field is not kept (fails closed: no copy)
+      if (/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/.test(body) || /"[A-Za-z_]*(mail|password|token|session|cookie)[A-Za-z_]*"\s*:/i.test(body)) { try { localStorage.removeItem(copyKey()); } catch (e) { /* ignore */ } return; }
       try { localStorage.setItem(copyKey(), JSON.stringify({ v: 1, at: Date.now(), league_id: String(cfg.leagueId), season: String(cfg.season), rw: rw, league: league, weekly: weekly, week: week })); }
       catch (e) { try { localStorage.removeItem(copyKey()); } catch (e2) { /* nothing kept */ } }
     }, 0);
@@ -353,7 +356,10 @@
     var now = Date.now();
     var ok = c && c.v === 1 && typeof c.at === "number" && c.at <= now + 60000 && now - c.at <= COPY_MAX_MS &&
       c.league_id === String(cfg.leagueId) && c.season === String(cfg.season) &&
-      c.rw && c.rw.ok === true && Array.isArray(c.rw.teams) && c.rw.teams.length > 0 && c.league && c.weekly && c.week;
+      c.rw && c.rw.ok === true && Array.isArray(c.rw.teams) && c.rw.teams.length > 0 &&
+      c.rw.teams.every(function (t) { return t && typeof t.franchise_id === "string" && /^\d{4}$/.test(t.franchise_id) && Array.isArray(t.players); }) &&
+      c.league && typeof c.league === "object" && c.weekly && typeof c.weekly === "object" &&
+      typeof c.week === "number" && Math.floor(c.week) === c.week && c.week >= 1 && c.week <= 22;   // exact shapes (Codex MAT-4)
     if (!ok) { if (raw != null) { try { localStorage.removeItem(copyKey()); } catch (e) { /* ignore */ } } return null; }   // anything kept that fails a check is dropped
     return c;
   }
@@ -1623,7 +1629,7 @@
       return;
     }
     loader.clearErrors();
-    if (!S.model || S.load.core === "loading" || S.load.core === "error") { loadCore(); return; }
+    if (!S.model || S.copy || S.load.core === "loading" || S.load.core === "error") { loadCore(); return; }   // a saved copy on screen: read fresh (Codex MAT-2)
     if (S.lgd.st && S.lgd.st.state === "loading") S.lgd.st = null;
     if (S.lgd.fs && S.lgd.fs.state === "loading") S.lgd.fs = null;
     render(true);
