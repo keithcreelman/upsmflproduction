@@ -163,6 +163,8 @@ test("player status and standings are kept at the edge; errors never are", () =>
 
 test("the REAL worker: a second /api/standings read is answered from the edge copy; an error is never stored", async () => {
   await withWorld(async (cache) => {
+    const mfl = makeMfl(); mfl.install();   // the current season's standings also read MFL: the stub, never the network
+    try {
     const env = standingsEnv({ 1: 0, 2: 0 });
     const db = env.UPS_MFL_DB, from = db.log.length;
     const a = await callWorker(env, "GET", "/api/standings?year=2026");
@@ -179,6 +181,7 @@ test("the REAL worker: a second /api/standings read is answered from the edge co
     const bad = await callWorker(makeWorkerEnv({}), "GET", "/api/standings?year=2024");
     t.equal(bad.status, 500, "no standings tables: an error");
     t.equal(cache.puts.filter((u) => u.includes("year=2024")).length, 0, "and it is not stored");
+    } finally { mfl.restore(); }
   });
 });
 
