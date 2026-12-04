@@ -45,8 +45,8 @@ function boot(opts = {}) {
     if (p === "/api/me") return answer(200, { configured: true, franchise_id: ME, franchise_name: "Blake Bombers" });
     if (p === "/api/waivers/state") return answer(200, { ok: true, write_enabled: true, window: { mode: W.mode, next_bbid_run_label: W.label, fcfs_closes_label: W.mode === "fcfs" ? W.label : "" },
       limits: { known: true, bbid_minimum: 1000, bbid_increment: 1000, max_rounds: 8, roster_size: W.size } });
-    if (p === "/api/waivers/availability") return answer(200, { ok: true, players: {}, by_team: {}, no_game: { code: W.mode === "fcfs" ? "available_now" : "waivers", badge: "", headline: "Waivers — next run: Saturday" } });
-    if (p === "/api/waivers/pending") { if (W.sneak) { W.rounds = W.sneak; W.sneak = null; } return answer(200, { ok: true, franchise_id: ME, known: true, rounds: W.rounds }); }
+    if (p === "/api/waivers/availability") return answer(200, { ok: true, next_run_unix: Math.floor(Date.now() / 1000) + 5 * 3600, players: {}, by_team: {}, no_game: { code: W.mode === "fcfs" ? "available_now" : "waivers", badge: "", headline: "Waivers — next run: Saturday" } });
+    if (p === "/api/waivers/pending") { if (W.pendDown) return answer(502, { ok: false }); if (W.sneak) { W.rounds = W.sneak; W.sneak = null; } return answer(200, { ok: true, franchise_id: ME, known: true, rounds: W.rounds }); }
     if (p === "/api/hot-cold") return answer(200, { ok: true, hot: { known: true, players: HOT }, cold: { known: true, players: [] } });
     if (p === "/api/waivers/bbid-plan") {
       if (W.refuse) return answer(502, { ok: false, error: "mfl_reject", mfl_response: W.refuse });
@@ -231,6 +231,68 @@ test("B-02: at the 27-player minimum a drop with a bid is still allowed (a swap 
   t.match(src, /function dropCheck\(S, p, swap\) \{/); t.match(src, /if \(!swap && p\.status === "active" && tm && tm\.counts\.active <= ROSTER_MIN\) return/);
   t.match(read("lib/market.js"), /dc = chk \? chk\(S, p, true\) : null;/, "Market asks as a swap");
   t.match(src, /var dc = dropCheck\(S, p\); out\.push\(\{ act: "drop_player"/, "the profile's Drop asks without it (the minimum applies)");
+});
+
+// Keith 2026-12-04 ruling (#1503): a bid that can never fit blocks Submit; bids over the cap only if every group wins need one confirmation.
+test("Cap: a bid that can never fit is blocked (red, by how much); a plan over the cap only if every group wins asks once, then sends", async () => {
+  const limit = myHits() + 10000;   // $10K of room
+  const a = boot({ rw: capRead(null, limit), pen: penRead(), rounds: [{ round: 1, picks: [{ add_pid: "90001", bid_dollars: 4000, drop_pid: "" }, { add_pid: "90002", bid_dollars: 7000, drop_pid: "" }] }] });
+  await market(a);
+  await a.click({ "data-act": "mkgo", "data-pid": "90004" }); await a.change({ "data-act": "mkwhere" }, "new"); await tick(20);
+  await a.change({ "data-act": "mkamtin", class: "mkamtin", "data-i": "0" }, "12"); await tick(20);
+  const x = text(a.html());
+  t.match(x, /Can’t fit: \$2K over your cap room\. MFL wouldn’t award it\./, "the bid's own red line");
+  t.match(x, /1 bid can never fit your cap\. Ronnie Quiet \(group 2\): \$2K over your \$10K cap room with no drop\. Lower the bid or choose a bigger drop\. MFL wouldn’t award it\./);
+  t.match(a.html(), /data-act="mksubmit" disabled/, "Submit is off");
+  await a.click({ "data-act": "mksubmit" }); await tick(20); t.equal(a.W.posts.length, 0, "nothing sent");
+  t.match(a.html(), /class="mkamtin"[^>]*value="12"/, "the bid to fix stays open on the sheet");
+  // lowered to $9K: fits alone; with group 1's $7K the worst case is $16K, over the $10K: asks once
+  await a.change({ "data-act": "mkamtin", class: "mkamtin", "data-i": "0" }, "9"); await tick(20);
+  t.doesNotMatch(text(a.html()), /can never fit/); t.doesNotMatch(a.html(), /data-act="mksubmit" disabled/);
+  await a.click({ "data-act": "mksubmit" }); await tick(20);
+  t.match(text(a.html()), /If more than one group wins, MFL will skip any win that no longer fits your cap\. Worst case, if every group wins: cap space −\$6K\. Submit anyway Go back/);
+  t.equal(a.W.posts.length, 0, "asked before anything is sent");
+  await a.click({ "data-act": "mkcapno" }); t.doesNotMatch(text(a.html()), /Submit anyway/);
+  await a.click({ "data-act": "mksubmit" }); await tick(20); t.match(text(a.html()), /Submit anyway/, "asked again");
+  await a.change({ "data-act": "mkamtin", class: "mkamtin", "data-i": "0" }, "8"); await tick(20);
+  t.doesNotMatch(text(a.html()), /Submit anyway/, "a change clears the answer");
+  await a.click({ "data-act": "mksubmit" }); await tick(20); await a.click({ "data-act": "mkcapyes" }); await tick(40);
+  const sent = a.W.posts.filter((p) => p.path === "/api/waivers/bbid-plan");
+  t.equal(sent.length, 1); t.deepEqual(sent[0].body.rounds, [{ round: 2, picks: [{ add_pid: "90004", bid_dollars: 8000, drop_pid: "" }] }]);
+});
+
+test("Cap: a bid is judged after its own drop; within the cap there is no question; an unknown cap blocks nothing and says so", async () => {
+  const tm = team(ME), act = tm.players.filter((p) => !p.is_ir && !p.is_taxi && p.salary >= 5000).sort((a, b) => b.salary - a.salary)[0];
+  const a = boot({ rw: capRead(null, myHits() + 1000), pen: penRead() });   // $1K of room
+  await market(a);
+  await a.click({ "data-act": "mkgo", "data-pid": "90004" }); await a.change({ "data-act": "mkwhere" }, "new"); await tick(20);
+  await a.change({ "data-act": "mkamtin", class: "mkamtin", "data-i": "0" }, "4"); await tick(20);
+  t.match(text(a.html()), /Can’t fit: \$3K over your cap room\./, "$4K with $1K of room and no drop");
+  await a.change({ "data-act": "mkdrop", "data-i": "0" }, act.id); await tick(20);
+  t.doesNotMatch(text(a.html()), /Can’t fit/, "his salary comes off this season (cut charged to 2027): it fits");
+  await a.click({ "data-act": "mksubmit" }); await tick(40);
+  t.doesNotMatch(text(a.html()), /Submit anyway/, "one group within the cap: no question");
+  t.equal(a.W.posts.filter((p) => p.path === "/api/waivers/bbid-plan").length, 1);
+  const b = boot({ pen: penRead() }); await market(b);   // no cap summary: cap room unknown
+  await b.click({ "data-act": "mkgo", "data-pid": "90004" }); await b.change({ "data-act": "mkwhere" }, "new");
+  await b.change({ "data-act": "mkamtin", class: "mkamtin", "data-i": "0" }, "99"); await tick(20);
+  t.match(text(b.html()), /Your cap room couldn’t be checked here, so nothing is blocked\. MFL applies its hard cap when waivers run\./);
+  t.doesNotMatch(b.html(), /data-act="mksubmit" disabled/);
+});
+
+test("Codex (cap) MAT-1: the cap is checked again with MFL's groups as read right before sending; a group number MFL already holds is flagged, nothing sent", async () => {
+  const src = fs.readFileSync(path.join(SRC, "app.js"), "utf8");
+  t.match(src, /var sent0 = rounds\.map\(function \(rd\) \{ return \{ round: rd, picks: M\.draftOf\(S, rd\)\.work \}; \}\), cc = M\.capCheck\(S, sent0, M\.planWithSheet\(S\)\);\n      if \(cc\.blocked\.length \|\| \(cc\.worstAfter != null && cc\.worstAfter < 0 && !S\.mk\.capOk\)\)/);
+  const limit = myHits() + 10000;
+  const a = boot({ rw: capRead(null, limit), pen: penRead(), rounds: [{ round: 1, picks: [{ add_pid: "90001", bid_dollars: 7000, drop_pid: "" }] }] });
+  a.W.pendDown = true;   // MFL's bids can't be read while the sheet is built: the sheet doesn't know group 1
+  await market(a);
+  await a.click({ "data-act": "mkgo", "data-pid": "90004" }); await tick(20);
+  await a.change({ "data-act": "mkamtin", class: "mkamtin", "data-i": "0" }, "9"); await tick(20);
+  a.W.pendDown = false;   // the read right before sending works and shows group 1
+  await a.click({ "data-act": "mksubmit" }); await tick(40);
+  t.equal(a.W.posts.filter((p) => p.path === "/api/waivers/bbid-plan").length, 0, "nothing sent");
+  t.match(text(a.html()), /Changed on MFL since you started it\. Review before you submit\./, "the group number MFL already holds is flagged");
 });
 
 await run();
