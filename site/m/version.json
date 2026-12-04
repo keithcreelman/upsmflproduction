@@ -1,4 +1,4 @@
 {
-  "build": "2026.12.03.2",
-  "label": "Contract requests go to the commissioner for now. The app tells you when yours was received."
+  "build": "2026.12.04.1",
+  "label": "Small update. Contract requests other than extensions still go to the commissioner."
 }
