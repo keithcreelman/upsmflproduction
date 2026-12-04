@@ -418,6 +418,9 @@ test("Keith 2026-12-04: Copy group opens a new group with the same bids to adjus
   // Delete group 2: asked once; Keep it sends nothing
   await a.click({ "data-act": "mkdelask", "data-v": "2" });
   t.match(text(a.html()), /Delete group 2 \(1 bid\) from MFL\? Delete group 2 Keep it/);
+  await a.click({ "data-act": "mksub", "data-v": "find" }); await a.click({ "data-act": "mksub", "data-v": "bids" });
+  t.doesNotMatch(text(a.html()), /from MFL\?/, "Codex MAT-1: leaving Bids clears the question");
+  await a.click({ "data-act": "mkdelask", "data-v": "2" });
   await a.click({ "data-act": "mkdelno" }); t.doesNotMatch(text(a.html()), /from MFL\?/); t.equal(a.W.posts.length, 1);
   await a.click({ "data-act": "mkdelask", "data-v": "2" });
   await a.click({ "data-act": "mkdelyes", "data-v": "2" }); await tick(40);
