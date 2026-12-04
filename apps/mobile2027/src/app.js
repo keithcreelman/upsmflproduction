@@ -836,8 +836,17 @@
   function canRefresh() {
     return !!S.model && !S.copy && !S.sample.on && S.load.core !== "loading" && !S.sheet && !S.profile && !(S.fd && S.fd.open) &&
       !(S.submit && S.submit.state === "sending") && !(S.mk && S.mk.busy) && !(S.tr && S.tr.busy) && !(S.cx && S.cx.ext && S.cx.ext.busy) &&
-      !(S.ox && S.ox.sending && Object.keys(S.ox.sending).some(function (k) { return S.ox.sending[k]; })) && !ownPlan();
+      !(S.ox && S.ox.sending && Object.keys(S.ox.sending).some(function (k) { return S.ox.sending[k]; })) && !ownPlan() && !trDraftOpen();
   }
+  // round 5 MAT-1: a trade being built (or countered) is the owner's work: the refresh waits rather than swap the league under it or drop it
+  function trDraftOpen() {
+    var T = S.tr; if (!T) return false;
+    var any = function (o) { return !!o && Object.keys(o).some(function (k) { var v = o[k]; return v && (typeof v !== "object" || Object.keys(v).length); }); };
+    var d = T.d || {}, d3 = T.d3 || {};
+    return !!(T.counter || d.to || any(d.give) || any(d.get) || d.capGive || d.capGet || d3.b || d3.c || any(d3.give) || any(d3.cap));
+  }
+  // round 5 MAT-2: Market's automatic re-reads (coming back, the run timer) wait while a bid or add sheet is open
+  function mkAuto() { if (S.tab === "market" && S.mk && S.sheet !== "mkbid" && S.sheet !== "mkadd" && !S.mk.busy) loadMarket(false); }
   // Codex MAT-1: when a background refresh lands, a bid, add or extension that was started and then closed without sending is dropped: it was
   // built from the old data, so the owner starts it again from the new (nothing in a sheet that is open is ever touched: canRefresh waits)
   function dropDrafts() {
@@ -1398,7 +1407,7 @@
     if (document.hidden) return;
     if (scVisible()) scLoad(false);   // back on the page: catch up, then the timer resumes
     maybeRefresh();                    // C-25: the league data, if it is older than five minutes
-    if (S.tab === "market" && S.mk) loadMarket(false);   // B-01: Market's reads past their limits
+    mkAuto();   // B-01: Market's reads past their limits (not under an open bid or add sheet)
   });   // back on the page: catch up, then the timer resumes
   function scHandle(act, v, el) {
     var c = S.sc, pid = el && el.getAttribute ? el.getAttribute("data-pid") : null;
@@ -1479,7 +1488,7 @@
     if (mkTimer) { clearTimeout(mkTimer); mkTimer = null; }
     var run = mkRunAt(), wait = run - Date.now() + 15000;
     if (!run || wait <= 0 || wait > 3 * 3600 * 1000) return;
-    mkTimer = setTimeout(function () { mkTimer = null; if (S.tab === "market" && S.mk && !(document && document.hidden)) loadMarket(false); }, wait);
+    mkTimer = setTimeout(function () { mkTimer = null; if (!(document && document.hidden)) mkAuto(); }, wait);
   }
   // Reload: Market's answers are read again (the owner's choices on the screen stay)
   function mkForget() {

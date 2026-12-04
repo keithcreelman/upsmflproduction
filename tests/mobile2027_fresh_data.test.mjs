@@ -196,4 +196,16 @@ test("Codex round 3: a Market answer that can't be read ends as an error with Tr
   t.match(src, /if \(also && body\) \{ try \{ also\(body\); \} catch \(e\)/, "and so do side lists");
 });
 
+test("Codex round 5: no background refresh while a trade is being built; Market's automatic re-reads wait for an open bid or add sheet", async () => {
+  const src = fs.readFileSync(path.join(SRC, "app.js"), "utf8");
+  t.match(src, /&& !ownPlan\(\) && !trDraftOpen\(\);/, "canRefresh waits for a trade draft");
+  t.match(src, /return !!\(T\.counter \|\| d\.to \|\| any\(d\.give\) \|\| any\(d\.get\) \|\| d\.capGive \|\| d\.capGet \|\| d3\.b \|\| d3\.c \|\| any\(d3\.give\) \|\| any\(d3\.cap\)\);/, "any part of a two- or three-team draft counts");
+  t.match(src, /function mkAuto\(\) \{ if \(S\.tab === "market" && S\.mk && S\.sheet !== "mkbid" && S\.sheet !== "mkadd" && !S\.mk\.busy\) loadMarket\(false\); \}/);
+  t.match(src, /mkTimer = null; if \(!\(document && document\.hidden\)\) mkAuto\(\);/, "the run timer uses it"); t.match(src, /\n    mkAuto\(\);   \/\/ B-01/, "and so does coming back");
+  // behavior: a blank trade state does not block the refresh
+  const a = boot({ savedCopy: false }); await tick(80);
+  await a.click({ "data-act": "nav", "data-v": "team" }); await a.away(6); await tick(60);
+  t.equal(a.count(RW), 2, "with no trade being built, the refresh still runs");
+});
+
 await run();
