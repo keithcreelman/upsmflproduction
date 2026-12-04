@@ -1247,3 +1247,16 @@ button:not(:disabled):not([aria-disabled="true"]):active{background-color:var(--
 .mkcol{position:relative;z-index:1}
 .mkcol::after{content:"";position:absolute;inset:-6px -2px}
 .lgtn,.rsgc,.rsn2{padding-block:12px;margin-block:-12px}   /* not .plk: inline inside score rows, it would paint into the next row */
+/* Keith 2026-12-04 phone review: the in-card switches (Lineup/Byes, Season/Week, ...) match the tabs above them: same text color, weight and card
+   background; only the selected one is filled */
+.seg button{color:var(--tx);font-weight:700;background:var(--sf)}
+/* the Contract tab: If cut now and Earned to date are tiles you tap to see how they're worked out */
+.k1{display:grid;gap:6px;margin-top:4px;grid-template-columns:minmax(0,1fr)}
+.k1 div{border:1px solid var(--bd);border-radius:10px;padding:6px 8px;min-width:0}
+.k1 b{display:block;font-size:15px;font-variant-numeric:tabular-nums}
+.k1 small{display:block;font-size:12px;color:var(--mu)}
+.k2 .k2t{display:block;width:100%;min-width:0;min-height:44px;border:1px solid var(--bd);border-radius:10px;padding:6px 8px;background:var(--sf);text-align:left}
+.k2 .k2t b{display:block;font-size:15px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.k2 .k2t small{display:block;font-size:12px;color:var(--mu)}
+.k2 .k2t[aria-expanded="true"]{border-color:var(--ac)}
+.kyr b{font-size:15px;white-space:nowrap}

@@ -149,8 +149,8 @@ test("Contract history: collapsed by default, below the current contract; chrono
   t.equal(hig.events.filter((e) => e.kind === "extension" && e.words === "Extended by C-Town Chivalry (current contract, 1 year added)" && e.year === 2025 && e.why === "reviewed").length, 1);
   t.deepEqual(hig.extTeams.map((x) => x.name), ["The Long Haulers", "C-Town Chivalry"], "Mafia is not a current team");
   // profile toggle
-  const p = player("Rico Dowdle"); t.match(V.app(state({ profile: { pid: p.id, tab: "contract" } })), /data-act="tog" data-v="hist" aria-expanded="false"/);
-  t.match(text(V.app(state({ profile: { pid: p.id, tab: "contract" }, flags: { hist: true } }))), /Contract history .*2025 Extended by Blake Bombers/);
+  const p = player("Rico Dowdle"); t.match(V.app(state({ profile: { pid: p.id, tab: "contract" } })), /data-act="tog" data-v="rules" aria-expanded="false"><span>Contract details<\/span>/);   // Keith 2026-12-04: one Contract details row
+  t.match(text(V.app(state({ profile: { pid: p.id, tab: "contract" }, flags: { rules: true } }))), /Contract history .*2025 Extended by Blake Bombers/);
 });
 
 // ───────────────────────── evidence check: restructure-bound attributions ─────────────────────────
@@ -226,6 +226,20 @@ test("Loading filter reads the rule classification only; 'Loading classification
   t.match(text(details("Terry McLaurin")), /Loading classification Back-loaded AAV/);
   t.match(text(details("Drake London")), /Loading classification Front-loaded AAV/);
   t.match(text(V.app(state({ profile: { pid: player("Rico Dowdle").id, tab: "contract" }, flags: { rules: true } }))), /Loading classification Flat \(one-year extension\)/);
+});
+
+test("Keith 2026-12-04 phone review: the Contract tab says each thing once", () => {
+  const p = player("Rico Dowdle"), html = V.app(state({ profile: { pid: p.id, tab: "contract" } })), x = text(html);
+  for (const gone of ["How earned is counted", "Rules and totals", "Earned counts through"]) t.doesNotMatch(x, new RegExp(gone), "no " + gone);
+  t.ok(html.indexOf('<div class="k2">') > 0); const card = text(html.slice(html.indexOf('<div class="k2">')));   // from the card's figures on (the Contracts list behind it has its own column)
+  t.equal((card.match(/If cut now/g) || []).length, 1, "If cut now once in the card: its tile");
+  t.match(html, /<button class="k2t" data-act="tog" data-v="cut" aria-expanded="false">/, "the cut tile opens its explanation");
+  t.match(html, /<button class="k2t" data-act="tog" data-v="earned" aria-expanded="false">/, "so does the earned tile");
+  t.equal((html.match(/data-act="tog" data-v="rules"/g) || []).length, 1, "one Contract details row");
+  const open = V.app(state({ profile: { pid: p.id, tab: "contract" }, flags: { cut: true, earned: true } }));
+  t.match(text(open), /Cut charge/, "the cut explanation under the tiles"); t.match(text(open), /Counted through Week \d+\./, "the earned one says through which week");
+  const yrs = (html.match(/class="k(\d) kyr"/) || [])[1];
+  t.equal(Number(yrs), Math.max(1, Math.min(3, p.years || 1)), "salary by year: only the years he is under contract (" + p.years + ")");
 });
 
 run("mobile2027_r9_contracts");

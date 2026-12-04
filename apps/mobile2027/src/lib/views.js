@@ -810,13 +810,33 @@
       cutCell = g.kind === "amount" ? "<b>" + esc(g.text) + "</b>" : g.kind === "review" ? '<b class="wn">Under review</b>' : '<b class="wn">Not available</b>';
     }
     var blank = p.salaryUnresolved ? '<div class="ex wn mt4">No salary on MFL for this player.</div>' : "";
-    out += blank + '<div class="k2"><div>' + salary + "<small>Salary " + season + "</small></div><div><b>" + esc(left) + "</b><small>Years left</small></div><div>" + cutCell + "<small>If cut now" + (g.tag ? " · " + esc(g.tag) : "") + "</small></div><div>" + earnedCell + "<small>Earned to date</small></div></div>";
-    if (ok && wk != null) out += '<div class="ex mt4">Earned counts through Week ' + wk + ".</div>";
+    // Keith 2026-12-04 phone review ("there is some duplicative stuff in here"): the four figures stay; If cut now and Earned to date open their
+    // own explanation right under them (they were also separate rows), and How cuts work sits inside the cut one
+    var cutOpen = !!(S.flags && S.flags.cut), earnOpen = !!(S.flags && S.flags.earned);
+    var tile = function (k, inner, label, open) { return '<button class="k2t" data-act="tog" data-v="' + k + '" aria-expanded="' + open + '">' + inner + "<small>" + label + ' <span class="go" aria-hidden="true">' + (open ? "▾" : "▸") + "</span></small></button>"; };
+    out += blank + '<div class="k2"><div>' + salary + "<small>Salary " + season + "</small></div><div><b>" + esc(left) + "</b><small>Years left</small></div>" +
+      tile("cut", cutCell, "If cut now" + (g.tag ? " · " + esc(g.tag) : ""), cutOpen) + tile("earned", earnedCell, "Earned to date", earnOpen) + "</div>";
+    if (cutOpen) {
+      // R8: the amount and the rule in one sentence (no arithmetic); the guarantee and what is earned of it only under the guarantee rule
+      out += '<div class="xb">' + (!ok ? "<b>Not available yet.</b>" : '<div class="kv"><b>Cut charge</b><span>' + TV.cutWords(g) + "</span>" + TV.guaranteeFacts(S, g) + "</div>") +
+        (S.rulesUi ? '<div class="rblink"><button class="link" data-act="rulesopen" data-v="cutting">How cuts work ›</button></div>' : "") + "</div>";   // D2 (11-30)
+    }
+    if (earnOpen) {
+      var eb;
+      if (!ok || !row) eb = "Not available yet.";
+      else if (e.kind === "amount") eb = "<b>" + money(e.amount) + "</b> = " + money(row.prior_earned) + " from played years + " + money(row.current_year_earned) + " this season (" + (row.acquisition_week ? "picked up Week " + esc(row.acquisition_week) + ", " : "") + esc(row.eligible_weeks) + " eligible weeks).";
+      else if (e.kind === "rule") eb = "<b>Full-year rule.</b> A contract paying the minimum every year has no weekly earned amount.";
+      else if (e.kind === "na") eb = "<b>Not applicable.</b> A one-year waiver pickup of $4K or less has no earned amount.";
+      else eb = "<b>Not available.</b> " + esc(e.why);
+      out += '<div class="xb">' + eb + (ok && wk != null ? " Counted through Week " + wk + "." : "") + "</div>";
+    }
     if (pstate === "error") out += TV.failCard("retrypen");
     if (ok && e.kind === "unavailable") out += '<div class="ex mt4 wn">' + esc(e.why) + ".</div>";
 
     // salary by year
-    out += '<div class="sec2">Salary by year</div><div class="k3">' + [0, 1, 2].map(function (i) {
+    // Keith 2026-12-04: only the years he is under contract (no "—" box for a year he isn't), sized so the amounts don't clip
+    var yrsN = Math.max(1, Math.min(3, sched.rows.length));
+    out += '<div class="sec2">Salary by year</div><div class="k' + yrsN + ' kyr">' + [0, 1, 2].slice(0, yrsN).map(function (i) {
       var r = sched.rows[i];
       var v = !r ? "<b>—</b>" : r.amount == null ? '<b class="wn">Not recorded</b>' : "<b>" + money(r.amount) + "</b>";
       return "<div>" + v + "<small>" + (season + i) + "</small></div>";
@@ -832,33 +852,11 @@
     // the totals. The raw contract type code is not shown.
     // R9: the AAV is one of the facts, labeled by the years it applies to (lib/contract.js aavYears); the Contract history follows, collapsed
     var tcv = sched.parsed.tcv;
-    out += tog(S, "rules", "Rules and totals");
+    // Keith 2026-12-04: one Contract details row (the facts, the total value, then the history) instead of two
+    out += tog(S, "rules", "Contract details");
     if (S.flags && S.flags.rules) {
       out += '<div class="xb"><div class="kv">' + TV.contractFactsFor(S, p) +
-        "<b>Total value</b><span>" + (tcv == null ? "Not recorded" : money(tcv)) + "</span></div></div>";
-    }
-    out += tog(S, "hist", "Contract history");
-    if (S.flags && S.flags.hist) out += '<div class="xb">' + TV.historyHtml(S, p) + "</div>";
-    // earned breakdown
-    out += tog(S, "earned", "How earned is counted");
-    if (S.flags && S.flags.earned) {
-      var eb;
-      if (!ok || !row) eb = "Not available yet.";
-      else if (e.kind === "amount") eb = "<b>" + money(e.amount) + "</b> = " + money(row.prior_earned) + " from played years + " + money(row.current_year_earned) + " this season (" + (row.acquisition_week ? "picked up Week " + esc(row.acquisition_week) + ", " : "") + esc(row.eligible_weeks) + " eligible weeks).";
-      else if (e.kind === "rule") eb = "<b>Full-year rule.</b> A contract paying the minimum every year has no weekly earned amount.";
-      else if (e.kind === "na") eb = "<b>Not applicable.</b> A one-year waiver pickup of $4K or less has no earned amount.";
-      else eb = "<b>Not available.</b> " + esc(e.why);
-      out += '<div class="xb">' + eb + "</div>";
-    }
-    // cut cost
-    out += tog(S, "cut", "If cut now");
-    if (S.rulesUi) out += '<div class="rblink"><button class="link" data-act="rulesopen" data-v="cutting">How cuts work ›</button></div>';   // D2 (11-30)
-    if (S.flags && S.flags.cut) {
-      // R8: the amount and the rule in one sentence (no arithmetic); the guarantee and what is earned of it only under the guarantee rule
-      var cb;
-      if (!ok) cb = "<b>Not available yet.</b>";
-      else cb = '<div class="kv"><b>Cut charge</b><span>' + TV.cutWords(g) + "</span>" + TV.guaranteeFacts(S, g) + "</div>";
-      out += '<div class="xb">' + cb + '</div>';
+        "<b>Total value</b><span>" + (tcv == null ? "Not recorded" : money(tcv)) + "</span></div>" + '<div class="sec2">Contract history</div>' + TV.historyHtml(S, p) + "</div>";
     }
     // (the raw contract text is not shown on any owner screen: its diagnostic destination is deferred, #1496 D6)
 

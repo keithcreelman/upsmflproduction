@@ -52,4 +52,9 @@ test("D-34/B-11: the small controls reach 44px (by height, or an invisible hit a
   for (const s of [".lgtn", ".rsgc", ".rsn2"]) { t.equal(last(s, "padding-block"), "12px", s); t.equal(last(s, "margin-block"), "-12px", s); }
 });
 
+test("Keith 2026-12-04 phone review: the in-card switches match the tabs above them", () => {
+  t.equal(last(".seg button", "color"), "var(--tx)"); t.equal(last(".seg button", "font-weight"), "700"); t.equal(last(".seg button", "background"), "var(--sf)");
+  t.equal(last(".tabs button", "color"), "var(--tx)"); t.equal(last(".tabs button", "font-weight"), "700");
+});
+
 await run();
