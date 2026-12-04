@@ -386,8 +386,11 @@ test("Keith 2026-12-04: Withdraw all bids asks once, then withdraws every group 
   t.match(text(a.html()), /Bids you haven’t submitted are discarded too\./);
   a.W.sneak = [{ round: 1, picks: [{ add_pid: "90001", bid_dollars: 2000, drop_pid: "" }] }, { round: 3, picks: [{ add_pid: "90003", bid_dollars: 1000, drop_pid: "" }] }, { round: 5, picks: [{ add_pid: "90002", bid_dollars: 4000, drop_pid: "" }] }];   // MFL changed meanwhile
   await a.click({ "data-act": "mkclearyes" }); await tick(40);
+  t.equal(a.W.posts.length, 0, "Codex MAT-1: MFL changed since the confirm: nothing sent");
+  t.match(text(a.html()), /Your bids on MFL changed\. Check the new count and confirm again\. Withdraw all 3 bids in 3 groups from MFL\?/);
+  await a.click({ "data-act": "mkclearyes" }); await tick(40);
   const sent = a.W.posts.filter((p) => p.path === "/api/waivers/bbid-plan");
-  t.equal(sent.length, 1, "ONE request"); t.deepEqual(sent[0].body.rounds, [{ round: 1, picks: [] }, { round: 3, picks: [] }, { round: 5, picks: [] }], "every group MFL holds now, each sent empty");
+  t.equal(sent.length, 1, "ONE request"); t.deepEqual(sent[0].body.rounds, [{ round: 1, picks: [] }, { round: 3, picks: [] }, { round: 5, picks: [] }], "every group the owner confirmed, each sent empty");
   t.match(text(a.html()), /All bids withdrawn MFL shows no bids for you\./); t.deepEqual(a.W.rounds, []);
   await a.click({ "data-act": "resultok" });
   t.doesNotMatch(text(a.html()), /aren’t on MFL yet/, "the unsent bid is gone too"); t.match(text(a.html()), /No bids on MFL\./);
@@ -395,7 +398,7 @@ test("Keith 2026-12-04: Withdraw all bids asks once, then withdraws every group 
   const b = boot({ rounds: [{ round: 1, picks: [{ add_pid: "90001", bid_dollars: 2000, drop_pid: "" }] }] }); await market(b);
   await b.click({ "data-act": "mksub", "data-v": "bids" }); await b.click({ "data-act": "mkclearall" });
   b.W.refuse = "Waivers are locked"; await b.click({ "data-act": "mkclearyes" }); await tick(40);
-  t.match(text(b.html()), /Bids NOT withdrawn MFL still shows 1 group\. The Bids tab shows what’s on MFL\..*Waivers are locked/);
+  t.match(text(b.html()), /Bids NOT withdrawn MFL still shows group 1\. The Bids tab shows what’s on MFL\..*Waivers are locked/);
 });
 
 test("First come, first served: Add now with a drop, confirmed by the worker's roster check; the roster reloads", async () => {

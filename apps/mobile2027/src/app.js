@@ -1608,14 +1608,18 @@
       var now = r && r.ok ? M.pendRounds(r.body) : null;
       if (!now) return done(Object.assign(head, { state: "refused", text: "Nothing was sent.", reason: "Couldn’t check your bids on MFL." }));
       mkSetPend(now);
+      // Codex MAT-1: MFL's bids changed since the owner confirmed (another device): nothing is sent; the question comes back with the new count
+      if (JSON.stringify(now) !== S.mk.clearSeen) { S.mk.busy = false; S.mk.clearSeen = JSON.stringify(now); S.mk.clearNote = "Your bids on MFL changed. Check the new count and confirm again."; S.mk.clearAsk = now.length > 0; render(true); return null; }
       if (!now.length) { S.mk.cart = null; S.mk.building = false; cartSave(); return done(Object.assign(head, { state: "confirmed", text: "You have no bids on MFL." })); }
-      var plan = now.map(function (g) { return { round: g.round, picks: [] }; });
+      var plan = now.map(function (g) { return { round: g.round, picks: [] }; }), targets = plan.map(function (g) { return g.round; });
       function settle(res) {
         return WV().pending(cfg).then(function (r2) { return r2 && r2.ok ? M.pendRounds(r2.body) : null; }, function () { return null; }).then(function (after) {
           if (after) mkSetPend(after);
-          if (after && !after.length) { S.mk.cart = null; S.mk.building = false; cartSave(); return done(Object.assign(head, { state: "confirmed", text: "MFL shows no bids for you." })); }
-          if (after) return done(Object.assign(head, { state: after.length === now.length ? "refused" : "unconfirmed", title: after.length === now.length ? undefined : "Some bids NOT withdrawn",
-            text: "MFL still shows " + after.length + (after.length === 1 ? " group" : " groups") + ". The Bids tab shows what’s on MFL.", reason: res && !(res.ok && res.body && res.body.ok) ? M.why(res) : "" }));
+          // Codex MAT-2: judged by the groups it targeted (a group added meanwhile isn't one of them)
+          var left = after ? after.filter(function (g) { return targets.indexOf(g.round) >= 0; }) : null;
+          if (left && !left.length) { S.mk.cart = null; S.mk.building = false; cartSave(); return done(Object.assign(head, { state: "confirmed", text: after.length ? "Withdrawn. MFL now shows " + after.length + (after.length === 1 ? " group" : " groups") + " added since." : "MFL shows no bids for you." })); }
+          if (left) return done(Object.assign(head, { state: left.length === targets.length ? "refused" : "unconfirmed", title: left.length === targets.length ? undefined : "Some bids NOT withdrawn",
+            text: "MFL still shows " + (left.length === 1 ? "group " + left[0].round : "groups " + left.map(function (g) { return g.round; }).join(", ")) + ". The Bids tab shows what’s on MFL.", reason: res && !(res.ok && res.body && res.body.ok) ? M.why(res) : "" }));
           done(Object.assign(head, { state: "unconfirmed", title: "Sent, not confirmed", text: "Check the Bids tab before trying again." }));
         });
       }
@@ -1760,7 +1764,7 @@
     else if (act === "mkaddmore") { if (m.busy || !mkCommit()) return; m.building = M.unsent(S); m.leave = null; m.restored = false; S.sheet = null; m.sub = "find"; render(); fdTop(); }
     else if (act === "mkreview") { if (m.busy) return; m.bs = null; m.leave = null; S.sheet = "mkbid"; render(); }
     else if (act === "mksubmit") mkSubmitAll();
-    else if (act === "mkclearall") { if (!mkMe() || m.busy) return; m.clearAsk = true; render(true); }   // Keith 2026-12-04: clear every waiver claim (asked once)
+    else if (act === "mkclearall") { if (!mkMe() || m.busy) return; m.clearAsk = true; m.clearSeen = m.pend.state === "ok" ? JSON.stringify(m.pend.data) : ""; m.clearNote = ""; render(true); }   // the groups the owner saw counted   // Keith 2026-12-04: clear every waiver claim (asked once)
     else if (act === "mkclearno") { if (m.busy) return; m.clearAsk = false; render(true); }
     else if (act === "mkclearyes") mkClearAll();
     else if (act === "mkcapyes") { m.capOk = true; m.capAsk = false; mkSubmitAll(); }
