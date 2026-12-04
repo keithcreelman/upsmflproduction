@@ -379,7 +379,7 @@
     var back = v === "impact" ? '<div class="trback"><button class="link" data-act="trimpback">‹ Review</button><span class="trbt">Lineup impact</span></div>' :
       v !== "list" ? '<div class="trback"><button class="link" data-act="trback">‹ Trades</button><span class="trbt">' + esc(v === "build" ? (S.tr.counter ? "Counter offer" : "Propose trade") : "Review") + "</span></div>" : "";
     var body;
-    if (!S.model) body = '<div class="ex pad">Loading the league…</div>';
+    if (!S.model) body = F.noLeague(S);   // site review C-24
     else if (!me) body = '<div class="card warnc"><div class="ex">' + (S.me && S.me.state === "loading" ? "Checking your sign-in…" : F.signIn("trade")) + "</div></div>";
     else { var G = gate(S); body = v === "impact" ? impactBody(S, me) : v === "build" ? buildBody(S, me, G) : v === "review" ? review2Body(S, me, G) : v === "review3" ? review3Body(S, me, G) : listBody(S, me, G); }
     return H.scroller(H.header("Trades", ""), back + body);

@@ -100,6 +100,7 @@
     if (S.sc && S.sc.wk) S = Object.assign({}, S, { sc: Object.assign({}, S.sc, { wk: null }) });   // Home always shows the current week
     var c = S.model ? ctx(S, h) : null, w = week(S), r = S.sc && S.sc.live;
     var head = '<h2 class="band"><span class="in">Live scoring</span>' + (w ? '<span class="sctag">Week ' + w + "</span>" : "") + "</h2>";   // the title band every boxed group uses
+    if (!c && S.load && S.load.core === "error") return F.noLeague(S);   // site review C-24: the league didn't load, so say so (with Try again)
     if (!c) return '<div class="card bandc sccard">' + head + '<div class="ex">' + (r && r.state === "error" ? "Couldn’t read live scoring." : "Loading…") + "</div>" + btn("scopen", "btn blk", "", "Open scores") + "</div>";
     var fid = viewFid(S), me = c.team(fid), oppIds = opponents(c, fid), opps = oppIds.map(c.team), rec = c.LS.h2hRecord(c.source, me, opps);
     // A8 (Keith 2026-11-30 design review): each game row opens that game in League › Scores
@@ -110,7 +111,7 @@
       (rows || '<div class="ex">No opponent this week.</div>') + btn("scopen", "btn pri blk", "", "Open scores") + "</div>";
   }
   function home(S, h) {
-    return h.scroller(h.header("Home", ""), (h.needs ? h.needs(S) : "") + card(S, h) + (h.dates ? h.dates(S) : ""));   // R23: League dates under Live scoring
+    return h.scroller(h.header("Home", h.asOf ? h.asOf(S) : ""), (h.needs ? h.needs(S) : "") + card(S, h) + (h.dates ? h.dates(S) : ""));   // R23: League dates under Live scoring
   }
 
   // ---- the Scores screen. Batch A (Keith 2026-11-28 "A", from his Yahoo / Sleeper / ESPN screenshots): a strip of this week's games (the viewed
@@ -489,7 +490,7 @@
     return head + '<div class="card bandc scps"><h2 class="band"><span class="in">Projected standings</span><span class="sctag">After Week ' + esc(String(w)) + "</span></h2>" + inner + "</div>";
   }
   function body(S, h) {
-    if (!S.model) return '<div class="ex pad">Loading the league…</div>';
+    if (!S.model) return F.noLeague(S);   // site review C-24
     var r = S.sc.live, c = ctx(S, h), wb = weekBtn(S);
     if (!c && pastWeek(S)) {
       var rec = S.intel && S.intel.wk ? S.intel.wk[week(S)] : null;

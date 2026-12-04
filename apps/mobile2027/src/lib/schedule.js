@@ -123,7 +123,7 @@
   }
 
   function body(S, SC) {
-    if (!S.model) return '<div class="ex pad">Loading the league…</div>';
+    if (!S.model) return F.noLeague(S);   // site review C-24
     var r = S.lgd && S.lgd.fs;
     if (r && r.state === "error") return '<div class="card hl"><b>The league schedule couldn’t be read.</b>' + btn("skretry", "btn blk", "", "Try again") + "</div>";
     var G = sched(S);

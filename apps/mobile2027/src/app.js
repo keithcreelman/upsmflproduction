@@ -35,6 +35,9 @@
   var loader = U.data.createLoader(cfg, guardedFetch);
   var known = {}; // photo addresses that already loaded this visit
   var gen = 0; // bumped whenever Sample mode changes or a load starts, so a read that finishes late is dropped
+  // Site review C-25: the league read is refreshed in the background when the owner comes back after REFRESH_MS. coreGen numbers each league
+  // read; a background one bumps gen only when its answer is applied, so a background read that fails cancels nothing already on its way.
+  var coreGen = 0, REFRESH_MS = 5 * 60 * 1000;
 
   function pref(k, d) { try { var v = localStorage.getItem("ups2027-p0-" + k); return v === null ? d : v; } catch (e) { return d; } }
   function setPref(k, v) { try { localStorage.setItem("ups2027-p0-" + k, v); } catch (e) { /* private window or blocked storage: the choice just is not remembered */ } }
@@ -388,25 +391,32 @@
     return true;
   }
 
-  function loadCore() {
+  function loadCore(quiet) {
     if (S.sample.on) return Promise.resolve();
-    var mine = ++gen;
-    if (S.copy) { S.copy.state = "updating"; render(); }   // the saved copy stays on screen (labeled) while the fresh read is out
-    else { S.load = { core: "loading", coreNotes: [], error: "" }; render(); }
+    var mine = quiet ? gen : ++gen, mc = ++coreGen;
+    S.coreTried = Date.now();
+    if (quiet) { S.bg = { state: "loading" }; render(true); }   // C-25: the screen stays as it is; the freshness line says "updating…"
+    else if (S.copy) { S.bg = null; S.copy.state = "updating"; render(); }   // the saved copy stays on screen (labeled) while the fresh read is out
+    else { S.bg = null; S.load = { core: "loading", coreNotes: [], error: "" }; render(); }
     return loader.loadCore().then(function (r) {
-      if (mine !== gen || S.sample.on) return; // Sample mode was switched on (or a newer load started) while this read was out
+      if (mine !== gen || mc !== coreGen || S.sample.on) { if (quiet && mc === coreGen) S.bg = null; return; } // Sample mode, or a newer load
       var rw = r.roster.state === "ok" ? r.roster.data : null;
       if (!rw || rw.ok !== true || !Array.isArray(rw.teams) || !rw.teams.length) {
+        if (quiet) { S.bg = { state: "failed", at: Date.now() }; return render(true); }   // C-25: what was on screen stays; the line says it couldn't update
         if (S.copy) { S.copy.state = "failed"; return render(); }   // offline: the saved copy stays, marked, with Try again; still nothing can be sent
         S.load = { core: "error", coreNotes: [], error: r.roster.state === "ok" ? "Couldn’t load the league." : r.roster.error };
         return render();
       }
+      // C-25: a background answer is applied only if nothing was started meanwhile (a sheet, a send, an unsaved lineup); else it waits for the next turn
+      if (quiet) { if (!canRefresh()) { S.bg = null; return render(true); } mine = ++gen; }
       var notes = [];
       if (r.league.state !== "ok") notes.push("Roster limits didn’t load, so counts show without them.");
       if (!r.week) notes.push("Couldn’t find this week’s lineup, so starters aren’t shown.");
       else if (r.weekly.state !== "ok") notes.push("Couldn’t load lineups from MFL.");
       S.model = U.model.build(rw, r.league.state === "ok" ? r.league.data : null, r.weekly.state === "ok" ? r.weekly.data : null, r.week, parseInt(cfg.season, 10));
       S.copy = null;   // fresh data on screen: sends are allowed again (the hold in lib/submit.js reads this)
+      S.bg = null; S.coreAt = Date.now();
+      if (!quiet && S.mk) mkForget();   // B-01: Reload (and a first load) also reads Market again; a background refresh leaves it to Market's own limits
       if (!notes.length) saveCopy(rw, r.league.data, r.weekly.data, r.week);   // only a complete read becomes the next saved copy
       // Keith 2026-11-28 ("A"): a future week can be set only when the worker says it checks one (an older worker writes the current week instead)
       S.futureOk = !!(S.submitMode && r.weekRead && r.weekRead.state === "ok" && r.weekRead.data && r.weekRead.data.future_lineups === true);
@@ -420,14 +430,14 @@
       var h = hashState();
       // Market R14: the free agents' names, positions and clubs (also for a free agent's profile opened from the address); the week's projections
       if ((S.tab === "market" && S.mk) || (h.p && !S.model.byId[h.p])) ensurePlayers(false, true);
-      if (S.tab === "market" && S.mk) { mkProj(false); mkGames(false); }
+      if (S.tab === "market" && S.mk) { mkProj(false); mkGames(false); loadMarket(false); }
       if (S.fd && S.fd.open) ensureFind(false);   // Players (R22) stays open across Reload: its reads are asked again
       if (S.sc && (S.tab === "home" || S.tab === "league")) scLoad(false);
       ensureHome();
       var ids = S.model.teams.map(function (t) { return t.id; });
       if (h.t && ids.indexOf(h.t) >= 0) S.teamId = h.t;
       if (ids.indexOf(S.teamId) < 0) S.teamId = ids[0];
-      if (h.p) openProfile(h.p, true, false, h.pt); else render();
+      if (h.p && !quiet) openProfile(h.p, true, false, h.pt); else render(quiet);
       ensureIntel();
       ensureLeague();
     });
@@ -821,6 +831,20 @@
       if (S.tab === "market" && S.mk && m.signedIn) mkPending();
     });
   }
+  // C-25: a background refresh never lands under something the owner is doing: an open sheet or profile, Players, a send on its way, or an
+  // unsubmitted lineup plan. It waits for the next return or tab change instead.
+  function canRefresh() {
+    return !!S.model && !S.copy && !S.sample.on && S.load.core !== "loading" && !S.sheet && !S.profile && !(S.fd && S.fd.open) &&
+      !(S.submit && S.submit.state === "sending") && !(S.mk && S.mk.busy) && !(S.tr && S.tr.busy) && !(S.cx && S.cx.ext && S.cx.ext.busy) && !ownPlan();
+  }
+  function maybeRefresh() {
+    var now = Date.now();
+    // C-24: back after a league read that failed (no data on screen, or an offline saved copy): try again by itself, at most every 30 s
+    if ((!S.model && S.load.core === "error") || (S.copy && S.copy.state === "failed")) { if (now - (S.coreTried || 0) > 30000 && !S.sample.on) loadCore(); return; }
+    if (S.bg && (S.bg.state === "loading" || (S.bg.state === "failed" && now - S.bg.at < 60000))) return;
+    if (!S.coreAt || now - S.coreAt < REFRESH_MS || !canRefresh()) return;
+    loadCore(true);
+  }
   function ownPlan() {
     var P = U.planner;
     if (!S.submitMode || !S.me || !S.me.signedIn || !S.model || !P) return null;
@@ -1131,7 +1155,9 @@
   var MK = function () { return U.market; };
   function mkMe() { return S.mk && S.me && S.me.signedIn ? S.me.fid : ""; }
   function mkRead(key, ask, parse) {
-    var m = S.mk; m[key] = { state: "loading" }; render(true);
+    // B-01: a read asked again because it is past its limit keeps its rows on screen until the new answer arrives (busy), then replaces them
+    var m = S.mk, had = m[key] && m[key].state === "ok" ? m[key] : null;
+    m[key] = had ? Object.assign({}, had, { busy: true }) : { state: "loading" }; render(true);
     return ask().then(function (r) {
       var d = r && r.ok && r.body && r.body.ok !== false ? parse(r.body) : null;
       m[key] = d != null ? { state: "ok", data: d, at: Date.now() } : { state: "error", why: MK().why(r, "Couldn’t reach MFL.") };
@@ -1355,7 +1381,12 @@
     if (!S.sc.gameRec || S.sc.gameRec.ev !== ev) S.sc.gameRec = { state: "loading", ev: ev };
     loader.loadNflGame(ev, force).then(function (r) { if (S.sc.game !== ev) return; S.sc.gameRec = r.state === "ok" ? { state: "ok", ev: ev, data: r.data } : { state: "error", ev: ev, why: r.error || "" }; if (S.sheet === "scgame") render(true); });
   }
-  if (document && document.addEventListener) document.addEventListener("visibilitychange", function () { if (!document.hidden && scVisible()) scLoad(false); });   // back on the page: catch up, then the timer resumes
+  if (document && document.addEventListener) document.addEventListener("visibilitychange", function () {
+    if (document.hidden) return;
+    if (scVisible()) scLoad(false);   // back on the page: catch up, then the timer resumes
+    maybeRefresh();                    // C-25: the league data, if it is older than five minutes
+    if (S.tab === "market" && S.mk) loadMarket(false);   // B-01: Market's reads past their limits
+  });   // back on the page: catch up, then the timer resumes
   function scHandle(act, v, el) {
     var c = S.sc, pid = el && el.getAttribute ? el.getAttribute("data-pid") : null;
     if (act === "scopen") { S.tab = "league"; S.lgSub = "scores"; S.profile = null; S.sheet = null; render(); scLoad(false); }
@@ -1416,18 +1447,41 @@
     intelRead(S.intel, "lcal", function (f) { return loader.loadContractCalendar(f); }, !!force, null);
   }
   function mkPending() { return mkMe() ? mkRead("pend", function () { return WV().pending(cfg); }, MK().pendRounds) : Promise.resolve(null); }
+  // Site review B-01: how long each Market read is trusted (minutes). The waiver state, availability, free agents and the owner's bids also go
+  // stale the moment a waiver run passes; hot/cold and season scores change slowly.
+  var MK_FRESH = { st: 2, av: 2, fa: 2, pend: 2, hot: 10, pts: 10, ppg: 10 }, MK_RUN = { st: 1, av: 1, fa: 1, pend: 1 }, mkTimer = null;
+  function mkRunAt() { var a = S.mk && S.mk.av.state === "ok" ? S.mk.av.data : null, t = a && Number(a.next_run_unix); return t > 0 ? t * 1000 : 0; }
+  function mkStale(k) {
+    var x = S.mk[k]; if (!x || x.state !== "ok") return true;
+    if (x.busy) return false;
+    var now = Date.now(), run = MK_RUN[k] ? mkRunAt() : 0;
+    return now - (x.at || 0) > MK_FRESH[k] * 60000 || (run > 0 && x.at < run && now >= run);
+  }
+  // Market on screen when the next waiver run passes: read once, 15 s after it (the rows say "Updating…" until then)
+  function mkWatchRun() {
+    if (mkTimer) { clearTimeout(mkTimer); mkTimer = null; }
+    var run = mkRunAt(), wait = run - Date.now() + 15000;
+    if (!run || wait <= 0 || wait > 3 * 3600 * 1000) return;
+    mkTimer = setTimeout(function () { mkTimer = null; if (S.tab === "market" && S.mk && !(document && document.hidden)) loadMarket(false); }, wait);
+  }
+  // Reload: Market's answers are read again (the owner's choices on the screen stay)
+  function mkForget() {
+    var m = S.mk; ["st", "av", "fa", "hot", "pts", "ppg", "proj", "pend"].forEach(function (k) { m[k] = { state: "idle" }; }); m.cold = null; m.projWeek = null;
+    if (mkTimer) { clearTimeout(mkTimer); mkTimer = null; }
+  }
   function loadMarket(force) {
     if (!S.mk || !WV()) return;
     ensurePlayers(false, true);
     var m = S.mk, M = MK(), TTs = TT();
-    if (force || m.st.state !== "ok") mkRead("st", function () { return WV().state(cfg); }, function (b) { return b; });
-    if (force || m.av.state !== "ok") mkRead("av", function () { return WV().availability(cfg); }, function (b) { return b; });
-    if (force || m.fa.state !== "ok") mkRead("fa", function () { return WV().freeAgents(cfg); }, function (b) { var ids = M.faIds(b); return Object.keys(ids).length ? ids : null; });
-    if (force || m.hot.state !== "ok") mkRead("hot", function () { return WV().hotCold(cfg); }, function (b) { var c = M.coldList(b); m.cold = c ? { state: "ok", data: c } : { state: "error" }; return M.hotList(b) || []; });   // drops kept for News › Hot right now (Keith 11-29)
-    if (force || m.pts.state !== "ok") mkRead("pts", function () { return TTs.seasonScores(cfg, "YTD"); }, M.scoreMap);
-    if (force || m.ppg.state !== "ok") mkRead("ppg", function () { return TTs.seasonScores(cfg, "AVG"); }, M.scoreMap);
+    if (force || mkStale("st")) mkRead("st", function () { return WV().state(cfg); }, function (b) { return b; });
+    if (force || mkStale("av")) mkRead("av", function () { return WV().availability(cfg); }, function (b) { return b; }).then(mkWatchRun);
+    if (force || mkStale("fa")) mkRead("fa", function () { return WV().freeAgents(cfg); }, function (b) { var ids = M.faIds(b); return Object.keys(ids).length ? ids : null; });
+    if (force || mkStale("hot")) mkRead("hot", function () { return WV().hotCold(cfg); }, function (b) { var c = M.coldList(b); m.cold = c ? { state: "ok", data: c } : { state: "error" }; return M.hotList(b) || []; });   // drops kept for News › Hot right now (Keith 11-29)
+    if (force || mkStale("pts")) mkRead("pts", function () { return TTs.seasonScores(cfg, "YTD"); }, M.scoreMap);
+    if (force || mkStale("ppg")) mkRead("ppg", function () { return TTs.seasonScores(cfg, "AVG"); }, M.scoreMap);
     mkProj(force); mkGames(force);
-    if (force || m.pend.state !== "ok") mkPending();
+    if (force || mkStale("pend")) mkPending();
+    mkWatchRun();
   }
   function mkResult(r, after) { S.mk.busy = false; r.kind = "market"; S.submit = r; S.sheet = "result"; S.afterResult = after || null; render(); }
   function mkBack(sheet) { return function () { if ((sheet === "mkbid" && S.mk.bs) || (sheet === "mkadd" && S.mk.ad)) { S.sheet = sheet; render(); } }; }
@@ -1673,7 +1727,7 @@
       if (S.tab === "team" && S.sub === "trades") loadTrades(false);
       if (S.tab === "market") loadMarket(false);
     }
-    else if (act === "nav") { S.tab = v; S.profile = null; S.sheet = null; if (S.fd) S.fd.open = false; render(); fdTop(); ensureIntel(); ensureLeague(); ensureHome(); if (v === "league" && S.lgSub === "schedule") ensureSchedule(false); if (v === "league" && S.lgSub === "transactions") ensureTx(false); if (v === "team" && S.tr && S.sub === "trades") loadTrades(false); if (v === "market" && S.mk) loadMarket(false); if ((v === "home" || v === "league") && S.sc) scLoad(false); }
+    else if (act === "nav") { S.tab = v; S.profile = null; S.sheet = null; if (S.fd) S.fd.open = false; render(); fdTop(); maybeRefresh(); ensureIntel(); ensureLeague(); ensureHome(); if (v === "league" && S.lgSub === "schedule") ensureSchedule(false); if (v === "league" && S.lgSub === "transactions") ensureTx(false); if (v === "team" && S.tr && S.sub === "trades") loadTrades(false); if (v === "market" && S.mk) loadMarket(false); if ((v === "home" || v === "league") && S.sc) scLoad(false); }
     else if (act === "lgtab") { if (S.sc && (v === "scores" || v === "standings" || (v === "schedule" && S.sk) || (v === "transactions" && S.tx))) { S.lgSub = v; render(); fdTop(); if (v === "standings") ensureLeague(); else if (v === "schedule") ensureSchedule(false); else if (v === "transactions") ensureTx(false); else scLoad(false); } }
     else if (act === "txf" && S.tx) { S.tx.f = v || "all"; S.tx.more = false; render(true); }
     else if (act === "txmore" && S.tx) { S.tx.more = true; render(true); }
