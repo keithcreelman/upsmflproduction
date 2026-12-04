@@ -661,7 +661,7 @@
     var weekAware = S.view === "lineup";
     out += teamPicker(t, weekAware ? weekBar(S, sel) : "");
     var coh = R.lineupCoherence(S, t);
-    if (!coh.ok) return out + dataUnavailableCard(S, t, coh);
+    if (!coh.ok) return out + countsLine(t, m.limits) + dataUnavailableCard(S, t, coh);   // the counts are part of what doesn't add up: kept here
     if (S.load.core !== "ok" && S.load.coreNotes && S.load.coreNotes.length) {
       out += '<div class="card warnc"><h2>Not everything loaded</h2>' + S.load.coreNotes.map(function (n) { return '<div class="ex">' + esc(n) + "</div>"; }).join("") + "</div>";
     }
