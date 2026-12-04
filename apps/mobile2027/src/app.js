@@ -843,7 +843,7 @@
     var T = S.tr; if (!T) return false;
     var any = function (o) { return !!o && Object.keys(o).some(function (k) { var v = o[k]; return v && (typeof v !== "object" || Object.keys(v).length); }); };
     var d = T.d || {}, d3 = T.d3 || {};
-    return !!(T.counter || d.to || any(d.give) || any(d.get) || d.capGive || d.capGet || d3.b || d3.c || any(d3.give) || any(d3.cap));
+    return !!(T.counter || d.to || any(d.give) || any(d.get) || d.capGive || d.capGet || String(d.note || "").trim() || d3.b || d3.c || any(d3.give) || any(d3.cap) || String(d3.note || "").trim());
   }
   // round 5 MAT-2: Market's automatic re-reads (coming back, the run timer) wait while a bid or add sheet is open
   function mkAuto() { if (S.tab === "market" && S.mk && S.sheet !== "mkbid" && S.sheet !== "mkadd" && !S.mk.busy) loadMarket(false); }
