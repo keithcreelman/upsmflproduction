@@ -1282,3 +1282,5 @@ button:not(:disabled):not([aria-disabled="true"]):active{background-color:var(--
 .sclinks .scallb.on{text-decoration:underline}
 /* D-02 / D-06: MFL's franchise logos are wide banners squeezed into a small square; in the context bar the team's name needs the room more */
 .ctxbar .tpi{display:none}
+/* on the smallest phones the week button drops "current" so the team's name fits ("Played" stays: it changes what is drawn) */
+@media (max-width:360px){.ctxbar .wsel:not(.past) .w2{display:none}}
