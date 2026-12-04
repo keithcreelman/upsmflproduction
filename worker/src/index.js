@@ -19764,6 +19764,10 @@ export default {
           // leagueStandings — keyless season standings; the Standings matchup sheet reads each team's offensive-player
           // ("op") and IDP ("dp") points from it (#1329). Public and read-only, like weeklyResults.
           "leagueStandings",
+          // playoffBrackets / playoffBracket — MFL's own playoff brackets (the list, then one bracket by BRACKET_ID): seeds, games,
+          // "winner_of_game"/"loser_of_game" links and each side's points. Public and read-only, like leagueStandings. The 2.0 Beta's
+          // Standings › Playoffs draws the real bracket from them (site review B-29; canon §F.1.6: read MFL's bracket, never recompute it).
+          "playoffBrackets", "playoffBracket",
           // User-specific endpoints: MUST go to api.myfantasyleague.com
           // (MFL rejects them on shards). Authenticate with the per-user
           // APIKEY param read from window._apiKey_ in the browser. See
