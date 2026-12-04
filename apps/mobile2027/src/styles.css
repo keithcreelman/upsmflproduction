@@ -1236,7 +1236,7 @@ button,.hnr{transition:background-color 80ms ease-out,transform 80ms ease-out,fi
 button:not(:disabled):not([aria-disabled="true"]):active,.hnr:active{background-color:var(--s2);background-color:color-mix(in srgb,var(--ac) 14%,var(--sf))}
 .btn.pri:not(:disabled):not([aria-disabled="true"]):active,.tabs:not(.lgsubt) button[aria-selected="true"]:active{background-color:var(--ac);filter:brightness(.88)}
 .tabs.lgsubt button:active{background-color:transparent}   /* the underline tabs stay underlines while pressed */
-.btn:not(:disabled):not([aria-disabled="true"]):active,.ch:active,.tabs button:active,.seg button:active{transform:scale(.97)}
+.btn:not(:disabled):not([aria-disabled="true"]):active,.ch:not(:disabled):not([aria-disabled="true"]):active,.tabs button:not(:disabled):not([aria-disabled="true"]):active,.seg button:not(:disabled):not([aria-disabled="true"]):active{transform:scale(.97)}
 @media (prefers-reduced-motion: reduce){button,.hnr{transition:none}.btn:active,.ch:active,.tabs button:active,.seg button:active{transform:none}}
 /* D-34 / B-11: 44px tap targets. Buttons get the height; links and column headers keep their look and grow an invisible hit area. */
 .tabs.lgsubt button,.tabs.lgsubt button:first-child,.tabs.lgsubt button:last-child{min-height:44px}

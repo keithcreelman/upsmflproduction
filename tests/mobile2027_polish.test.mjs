@@ -38,6 +38,8 @@ test("D-05: every button shows it is pressed, the primary one darkens, and nothi
   t.match(CSS, /button:not\(:disabled\):not\(\[aria-disabled="true"\]\):active,\.hnr:active\{background-color:var\(--s2\);background-color:color-mix\(in srgb,var\(--ac\) 14%,var\(--sf\)\)\}/, "a fallback before color-mix(); disabled and aria-disabled excluded");
   t.match(CSS, /\.btn\.pri:not\(:disabled\):not\(\[aria-disabled="true"\]\):active,\.tabs:not\(\.lgsubt\) button\[aria-selected="true"\]:active\{background-color:var\(--ac\);filter:brightness\(\.88\)\}/);
   t.equal(last(".tabs.lgsubt button:active", "background-color"), "transparent", "an underline tab stays an underline while pressed");
+  const scale = R.filter((r) => /transform:scale\(\.97\)/.test(r.body)).flatMap((r) => r.sel.split(",").map((x) => x.trim()));
+  t.ok(scale.length >= 4 && scale.every((x) => /:not\(:disabled\):not\(\[aria-disabled="true"\]\):active$/.test(x)), "no disabled control presses in: " + scale.join(" | "));
   t.match(CSS, /@media \(prefers-reduced-motion: reduce\)\{button,\.hnr\{transition:none\}/);
 });
 
