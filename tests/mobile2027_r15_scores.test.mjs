@@ -1445,7 +1445,8 @@ test("D1: every heading has the Settings gear; ⓘ only where the screen has hel
 test("D2: the links beside a cut, a missing extension and the trade lock open their Rules topic; from a profile, Done comes back to the player", async () => {
   const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "team" }); await tick(20);
   await a.click({ "data-act": "card", "data-pid": "15698" }); await tick(20); await a.click({ "data-act": "ptab", "data-v": "contract" });
-  t.match(a.html(), /<div class="rblink"><button class="link" data-act="rulesopen" data-v="cutting">How cuts work ›<\/button><\/div>/, "under If cut now");
+  await a.click({ "data-act": "tog", "data-v": "cut" });   // Keith 2026-12-04: How cuts work sits inside the If cut now tile's explanation
+  t.match(a.html(), /<div class="rblink"><button class="link" data-act="rulesopen" data-v="cutting">How cuts work ›<\/button><\/div>/, "inside If cut now");
   await a.click({ "data-act": "rulesopen", "data-v": "cutting" });
   t.match(text(a.html()), /Rules .*‹ All rules Cutting a Player /, "the cutting topic");
   t.doesNotMatch(a.html(), /aria-label="Player profile/, "the profile is closed under Rules");

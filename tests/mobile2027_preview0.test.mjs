@@ -359,7 +359,7 @@ test("the Player profile Contract tab: salary, years left, earned, remaining gua
   t.match(html, /Jaxon Smith-Njigba/); t.match(html, /\$1,000/); t.match(html, /Salary 2026/); t.match(html, /Years left/);
   t.match(html, /\$14,588/, "earned = the worker's earned"); t.match(html, /\$37,912/, "remaining guarantee = guarantee - earned");
   t.match(html, /\$55,000/, "next year from the recorded token");
-  t.match(html, /Earned counts through Week 10/);
+  t.match(html, /<button class="k2t" data-act="tog" data-v="earned" aria-expanded="false">/, "Earned to date opens its own explanation (Keith 2026-12-04: no separate row)");
   t.match(html, /Where these numbers come from/);
   t.match(html, /data-chain="\[&quot;https:\/\/a\.espncdn\.com\/i\/headshots\/nfl\/players\/full\/\d+\.png&quot;,&quot;https:\/\/www48\.myfantasyleague\.com\/player_photos_2014\/\d+_thumb\.jpg&quot;\]"/);
   const opened = V.app(state({ profile: { pid: p.id, tab: "contract" }, flags: { rules: true, earned: true, cut: true, raw: true } }));
@@ -373,7 +373,7 @@ test("a rookie option year is shown separately and labeled, not as an obligation
   const p = findPlayer((x) => /Option/.test(x.special) && x.years === 3);
   const html = V.app(state({ profile: { pid: String(p.id), tab: "contract" } }));
   t.match(html, /Option 2029/); t.match(html, /not an obligation/);
-  t.equal((html.match(/class="k3"/g) || []).length, 1);
+  t.equal((html.match(/class="k3 kyr"/g) || []).length, 1, "three salary years, in one row (only his years: Keith 2026-12-04)");
 });
 
 test("nothing is drawn as $0 when the worker's answer is missing, loading, failed or flagged", () => {
@@ -581,7 +581,7 @@ test("the profile header is colored by the player's NFL team: every team and ski
   t.equal((html.match(/class="hm ph"/g) || []).length, 1, "one helmet placeholder");
   t.match(hero, /<div class="pfw"><div class="av2"[\s\S]*?<\/div><div class="hm ph" role="img" aria-label="Team helmet placeholder: verified team art is not available"><span>Helmet<\/span><span>TBD<\/span><\/div><\/div>/, "the labeled placeholder sits on the photo, as the demo draws it");
   t.doesNotMatch(hero, /helmet[^"'<>]*\.(png|jpe?g|svg|webp|gif)|<svg|<canvas|url\(/i, "no helmet art is drawn or implied");
-  ["\\$14,588", "\\$37,912", "\\$55,000", "Salary 2026", "Years left", "Earned counts through Week 10", "Where these numbers come from"].forEach((s) => t.match(html, new RegExp(s)));
+  ["\\$14,588", "\\$37,912", "\\$55,000", "Salary 2026", "Years left", "Earned to date", "Where these numbers come from"].forEach((s) => t.match(html, new RegExp(s)));
   t.match(html, /data-act="close"/); t.equal((html.match(/data-act="close"/g) || []).length, 2, "the scrim and one Close button");
   // a free agent, a blank team and hostile text never produce a color class that is not a team, and never leave the attribute
   const mk = (nfl) => { const m = model(); const pl = m.byId[p.id]; pl.nflTeam = nfl; return V.app(state({ model: m, profile: { pid: p.id, tab: "contract" } })).match(/<div class="hero([^"]*)">/)[1]; };

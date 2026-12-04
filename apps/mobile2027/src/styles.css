@@ -1209,3 +1209,54 @@ mark{background:color-mix(in srgb,var(--ac) 22%,transparent);color:inherit;borde
 .envbar.copy{background:var(--s2);color:var(--tx);font-size:12.5px;font-weight:600;text-transform:none;letter-spacing:0}
 .envbar.copy.off{color:var(--wn)}
 .envbar.bare{min-height:env(safe-area-inset-top,0px);padding:env(safe-area-inset-top,0px) 0 0;border-bottom:0;background:transparent}
+
+/* ---------- Look-and-feel pass, part 1 (site review step 5, Keith 2026-12-04 "Start"): dark-mode card headers, tap feedback, lighter borders,
+   the Home band gap, and 44px tap targets. Type scale, radii and the Roster/Scores layouts come in their own passes. ---------- */
+/* D-01: the banded card header has its own token. Light keeps the dark navy band; dark and high contrast get a deep band instead of a glaring
+   near-white bar (it used --tx, which is light in the dark skins). Band text stays at least 4.5:1 on it in every skin. */
+:root{--band:#0f213f;--onband:#ffffff}
+@media (prefers-color-scheme: dark){:root:not([data-skin]){--band:#24345a;--onband:#f4f7ff}}
+:root[data-skin="dark"]{--band:#24345a;--onband:#f4f7ff}
+:root[data-skin="hc"]{--band:#000000;--onband:#ffffff}
+.card.bandc>h2.band{background:var(--band);color:var(--onband)}
+/* D-01 / D-36: a banded card's edge is the ordinary 1px card border (the band already marks it); the dark skins never use a light outline */
+.card.bandc{border:1px solid var(--bd)}
+:root[data-skin="hc"] .card.bandc{border:2px solid var(--bs)}
+/* D-36: a section heading's top rule is 1px, like every other divider, not a 2px dark line */
+.lps,.gh3{border-top:1px solid var(--bd)}
+/* D-13: no white gap between a band and the section heading right under it */
+.card.bandc>h2.band + .lps{margin-top:-8px;border-top:0}
+/* D-12 / D-36: 1px borders; 2px stays only for focus and the "you" highlight. A filter is not a call to action, so the week box is plain. */
+.ch{border-width:1px}
+.wsel{border:1px solid var(--bd)}
+/* D-05: tap feedback. Every button shows it is pressed (a light tint; the primary button darkens); buttons and chips also give a little.
+   Nothing moves for owners who ask for reduced motion. */
+button{transition:background-color 80ms ease-out,transform 80ms ease-out,filter 80ms ease-out}   /* a tappable Home row is a button; a plain one never reacts */
+/* Codex: neither a disabled nor an aria-disabled control reacts; the plain --s2 tint is the fallback where color-mix() isn't supported (older iOS) */
+button:not(:disabled):not([aria-disabled="true"]):active{background-color:var(--s2);background-color:color-mix(in srgb,var(--ac) 14%,var(--sf))}
+.btn.pri:not(:disabled):not([aria-disabled="true"]):active,.tabs:not(.lgsubt) button[aria-selected="true"]:not(:disabled):not([aria-disabled="true"]):active{background-color:var(--ac);filter:brightness(.88)}
+.tabs.lgsubt button:active{background-color:transparent}   /* the underline tabs stay underlines while pressed */
+.btn:not(:disabled):not([aria-disabled="true"]):active,.ch:not(:disabled):not([aria-disabled="true"]):active,.tabs button:not(:disabled):not([aria-disabled="true"]):active,.seg button:not(:disabled):not([aria-disabled="true"]):active{transform:scale(.97)}
+@media (prefers-reduced-motion: reduce){button{transition:none}.btn:active,.ch:active,.tabs button:active,.seg button:active{transform:none}}
+/* D-34 / B-11: 44px tap targets. Buttons get the height; links and column headers keep their look and grow an invisible hit area. */
+.tabs.lgsubt button,.tabs.lgsubt button:first-child,.tabs.lgsubt button:last-child{min-height:44px}
+.lgx,.lgwkc button,.seg.lgsmseg button{min-width:44px;min-height:44px}
+.lgcgo{width:44px}
+.scmini{min-height:44px}
+.lgwhy{min-height:44px}
+.mkcol{position:relative;z-index:1}
+.mkcol::after{content:"";position:absolute;inset:-6px -2px}
+.lgtn,.rsgc,.rsn2{padding-block:12px;margin-block:-12px}   /* not .plk: inline inside score rows, it would paint into the next row */
+/* Keith 2026-12-04 phone review: the in-card switches (Lineup/Byes, Season/Week, ...) match the tabs above them: same text color, weight and card
+   background; only the selected one is filled */
+.seg button{color:var(--tx);font-weight:700;background:var(--sf)}
+/* the Contract tab: If cut now and Earned to date are tiles you tap to see how they're worked out */
+.k1{display:grid;gap:6px;margin-top:4px;grid-template-columns:minmax(0,1fr)}
+.k1 div{border:1px solid var(--bd);border-radius:10px;padding:6px 8px;min-width:0}
+.k1 b{display:block;font-size:15px;font-variant-numeric:tabular-nums}
+.k1 small{display:block;font-size:12px;color:var(--mu)}
+.k2 .k2t{display:block;width:100%;min-width:0;min-height:44px;border:1px solid var(--bd);border-radius:10px;padding:6px 8px;background:var(--sf);text-align:left}
+.k2 .k2t b{display:block;font-size:15px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.k2 .k2t small{display:block;font-size:12px;color:var(--mu)}
+.k2 .k2t[aria-expanded="true"]{border-color:var(--ac)}
+.kyr b{font-size:15px;white-space:nowrap}
