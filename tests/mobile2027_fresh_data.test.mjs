@@ -47,6 +47,7 @@ function boot(opts = {}) {
     if (p === "/roster-workbench" && sw.fail) return answer(502, { ok: false });
     if (p === "/roster-workbench") return answer(200, Object.assign({}, FX.roster_workbench, { generated_at: new FakeDate().toISOString() }));
     if (p === "/api/waivers/availability" && sw.failAv) return answer(502, { ok: false });
+    if (p === "/api/waivers/availability" && sw.runAt) return answer(200, { ok: true, players: {}, next_run_unix: sw.runAt });
     if (p === "/api/waivers/state" || p === "/api/waivers/availability" || p === "/api/waivers/pending" || p === "/api/hot-cold") return answer(200, { ok: true, players: {}, rounds: [], hot: [], cold: [] });
     if (T === "freeAgents") return answer(200, { freeAgents: { leagueUnit: { player: [{ id: "15000" }] } } });
     if (p === "/api/me") return answer(200, { configured: true, franchise_id: ME, franchise_name: "Blake Bombers" });
@@ -176,7 +177,17 @@ test("Codex MAT-2/MAT-3: a Market read that fails is not asked again on every ta
   a.sw.failAv = false; later(0.6); await a.click({ "data-act": "nav", "data-v": "market" }); await a.away(0); t.equal(av(), 2, "after 30 s it is asked again");
   a.sw.failAv = true; await a.away(3); const n = av(); await a.click({ "data-act": "mkretry" }); await tick(40);
   t.equal(av(), n + 1, "Try again right after a failure is never held back");
-  t.match(fs.readFileSync(path.join(SRC, "app.js"), "utf8"), /function land\(v\) \{ if \(S\.mk !== m \|\| m\.tok\[key\] !== tok\) return m\[key\];/, "MAT-2: only the newest read for a key writes its answer");
+  t.match(fs.readFileSync(path.join(SRC, "app.js"), "utf8"), /function land\(v, body\) \{ if \(S\.mk !== m \|\| m\.tok\[key\] !== tok\) return m\[key\]; m\[key\] = v; if \(also && body\) also\(body\);/, "MAT-2: only the newest read for a key writes its answer");
+});
+
+test("Codex round 2 MAT-5: once a waiver run passes, Market reads again only after the run has had 15 s to settle", async () => {
+  const a = boot({ savedCopy: false }); await tick(80);
+  a.sw.runAt = Math.floor((Date.now() + clock.off) / 1000) + 30;   // the next run, 30 s from now
+  await a.click({ "data-act": "nav", "data-v": "market" }); await tick(40);
+  const av = () => a.count("/api/waivers/availability");
+  t.equal(av(), 1);
+  await a.away(35 / 60); t.equal(av(), 1, "5 s after the run: not yet");
+  await a.away(15 / 60); t.equal(av(), 2, "20 s after the run: read again");
 });
 
 await run();

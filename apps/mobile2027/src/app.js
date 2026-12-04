@@ -1163,16 +1163,17 @@
   var MK = function () { return U.market; };
   function mkMe() { return S.mk && S.me && S.me.signedIn ? S.me.fid : ""; }
   var mkSeq = 0;
-  function mkRead(key, ask, parse) {
+  function mkRead(key, ask, parse, also) {
     // B-01: a read asked again because it is past its limit keeps its rows on screen until the new answer arrives (busy), then replaces them.
     // Codex MAT-2: each read has a number; only the newest one for its key (and not one from before Reload) may write its answer.
     var m = S.mk, had = m[key] && m[key].state === "ok" ? m[key] : null, tok = ++mkSeq, now = Date.now();
     m.tok = m.tok || {}; m.tok[key] = tok;
     m[key] = had ? Object.assign({}, had, { busy: true, since: now }) : { state: "loading", since: now }; render(true);
-    function land(v) { if (S.mk !== m || m.tok[key] !== tok) return m[key]; m[key] = v; render(true); return v; }
+    function land(v, body) { if (S.mk !== m || m.tok[key] !== tok) return m[key]; m[key] = v; if (also && body) also(body); render(true); return v; }   // also: a side list from the same answer (round 2 MAT-2)
     return ask().then(function (r) {
       var d = r && r.ok && r.body && r.body.ok !== false ? parse(r.body) : null;
-      return land(d != null ? { state: "ok", data: d, at: Date.now() } : { state: "error", why: MK().why(r, "Couldn’t reach MFL."), failedAt: Date.now() });
+      if (d != null) return land({ state: "ok", data: d, at: Date.now() }, r.body);
+      return land({ state: "error", why: MK().why(r, "Couldn’t reach MFL."), failedAt: Date.now() });
     }, function (e) { return land({ state: "error", why: String((e && e.message) || e), failedAt: Date.now() }); });
   }
   // Keith 2026-11-28 phone review ("espn, yahoo, cbs they all show projected points"): MFL's projections for the lineup week, one read per week
@@ -1457,6 +1458,8 @@
     if (force) { S.intel.lcal = { state: "loading" }; render(true); }
     intelRead(S.intel, "lcal", function (f) { return loader.loadContractCalendar(f); }, !!force, null);
   }
+  // round 2 MAT-4: the send flow's own fresh read of your bids wins over any bids read still out (its number is the newest)
+  function mkSetPend(d) { var m = S.mk; m.tok = m.tok || {}; m.tok.pend = ++mkSeq; m.pend = { state: "ok", data: d, at: Date.now() }; }
   function mkPending() { return mkMe() ? mkRead("pend", function () { return WV().pending(cfg); }, MK().pendRounds) : Promise.resolve(null); }
   // Site review B-01: how long each Market read is trusted (minutes). The waiver state, availability, free agents and the owner's bids also go
   // stale the moment a waiver run passes; hot/cold and season scores change slowly.
@@ -1468,7 +1471,7 @@
     if (x.state === "loading" || x.busy) return now - (x.since || 0) > 60000;   // MAT-2: one read at a time (one stuck for a minute is asked again)
     if (x.state === "error") return now - (x.failedAt || 0) > 30000;             // MAT-3: after a failure, wait 30 s (Try again and Reload don't wait)
     var run = MK_RUN[k] ? mkRunAt() : 0;
-    return now - (x.at || 0) > MK_FRESH[k] * 60000 || (run > 0 && x.at < run && now >= run);
+    return now - (x.at || 0) > MK_FRESH[k] * 60000 || (run > 0 && x.at < run + 15000 && now >= run + 15000);   // the run settles 15 s, as mkWatchRun waits
   }
   // Market on screen when the next waiver run passes: read once, 15 s after it (the rows say "Updating…" until then)
   function mkWatchRun() {
@@ -1489,7 +1492,7 @@
     if (force || mkStale("st")) mkRead("st", function () { return WV().state(cfg); }, function (b) { return b; });
     if (force || mkStale("av")) mkRead("av", function () { return WV().availability(cfg); }, function (b) { return b; }).then(mkWatchRun);
     if (force || mkStale("fa")) mkRead("fa", function () { return WV().freeAgents(cfg); }, function (b) { var ids = M.faIds(b); return Object.keys(ids).length ? ids : null; });
-    if (force || mkStale("hot")) mkRead("hot", function () { return WV().hotCold(cfg); }, function (b) { var c = M.coldList(b); m.cold = c ? { state: "ok", data: c } : { state: "error" }; return M.hotList(b) || []; });   // drops kept for News › Hot right now (Keith 11-29)
+    if (force || mkStale("hot")) mkRead("hot", function () { return WV().hotCold(cfg); }, function (b) { return M.hotList(b) || []; }, function (b) { var c = M.coldList(b); m.cold = c ? { state: "ok", data: c } : { state: "error" }; });   // drops kept for News › Hot right now (Keith 11-29)
     if (force || mkStale("pts")) mkRead("pts", function () { return TTs.seasonScores(cfg, "YTD"); }, M.scoreMap);
     if (force || mkStale("ppg")) mkRead("ppg", function () { return TTs.seasonScores(cfg, "AVG"); }, M.scoreMap);
     mkProj(force); mkGames(force);
@@ -1509,7 +1512,7 @@
     WV().pending(cfg).then(function (r) {
       var now = r && r.ok ? M.pendRounds(r.body) : null;
       if (!now) return mkResult(Object.assign(head, { state: "refused", text: "Nothing was sent.", reason: "Couldn’t check your bids on MFL." }), mkBack("mkbid"));
-      if (!M.samePicks(M.picksOf(now, round), bs.base)) { S.mk.busy = false; S.mk.pend = { state: "ok", data: now, at: Date.now() }; bs.stale = true; render(true); return null; }
+      if (!M.samePicks(M.picksOf(now, round), bs.base)) { S.mk.busy = false; mkSetPend(now); bs.stale = true; render(true); return null; }
       return WV().bid(cfg, me, round, want).then(function (res) {
         var o = M.bidOutcome(res, round, want);
         if (o.state === "confirmed") { S.mk.bs = null; return mkPending().then(function () { mkResult(Object.assign(head, { state: "confirmed", text: want.length ? "Group " + round + " · confirmed on MFL." : "Confirmed on MFL.", key: res.key })); }); }
@@ -1520,7 +1523,7 @@
         var lost = String((e && e.message) || e);
         return WV().pending(cfg).then(function (r2) {
           var after = r2 && r2.ok ? M.pendRounds(r2.body) : null;
-          if (after) S.mk.pend = { state: "ok", data: after, at: Date.now() };
+          if (after) mkSetPend(after);
           if (after && M.samePicks(M.picksOf(after, round), want)) { S.mk.bs = null; return mkResult(Object.assign(head, { state: "confirmed", text: "Group " + round + " · confirmed on MFL." })); }
           S.mk.bs = null;
           mkResult(Object.assign(head, { state: "unconfirmed", title: "No answer", text: (after ? "Your bids on MFL show no change. " : "") + "Check the Bids tab before sending again." }));
