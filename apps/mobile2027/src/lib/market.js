@@ -306,12 +306,33 @@
   }
   function listRounds(r) { return r.length === 1 ? "group " + r[0] : "groups " + r.slice(0, -1).join(", ") + " and " + r[r.length - 1]; }
   // Site review B-04: cap space now (the Contracts screen's figure: the league cap minus the team's cap charge, lib/trades.js capRoom) and after a
-  // bid wins (canon §A4: the bid amount becomes his salary this season). A drop's effect is not netted in here: its cut price is shown on its own.
+  // bid wins (canon §A4: the bid amount becomes his salary this season). Keith 2026-12-04 ("Dropping Josh Allen would clear up 88K of space"):
+  // the drop comes off this season's cap: his cap hit this season (the Contracts rule, lib/adjust.js capBreakdown: active full, IR half, taxi $0)
+  // is freed, and his cut price counts against this season only when the worker charges it to this season (today it goes to the next one).
   function capNow(S) { var t = myTeam(S); return t && TR && TR.capRoom ? TR.capRoom(S, t.id) : null; }
-  function capLine(S, dollars) {
+  // -> { freed, cut, name } for a drop with this season's figures known; null for no drop; { unknown: name } when his salary or cut isn't known
+  function dropRelief(S, pid) {
+    if (!pid || !S.model) return null;
+    var p = S.model.byId[pid]; if (!p) return null;
+    // the cap figures only (a lock by kickoff doesn't change them): his salary, and his cut price when the worker charges it to this season
+    var sal = Number(p.salary), pen = S.penalty || {}, ch = pen.meta && pen.meta.charge;
+    if (p.salary == null || !isFinite(sal) || pen.state !== "ok" || !ch || !ch.ok) return { unknown: p.name };
+    var freed = p.status === "taxi" ? 0 : p.status === "ir" ? sal / 2 : sal, cut = 0;
+    if (String(ch.season) === String(S.model.season)) {
+      var row = pen.data && pen.data[p.id], amt = row ? Number(row.penalty) : NaN;
+      if (!row || row.needs_review || row.penalty == null || !isFinite(amt) || amt < 0) return { unknown: p.name };
+      cut = row.exempt ? 0 : amt;
+    }
+    return { freed: freed, cut: cut, name: p.name };
+  }
+  function money$(n) { return n < 0 ? "−" + k$(-n) : k$(n); }
+  function capLine(S, dollars, dropPid) {
     var c = capNow(S); if (c == null || !(dollars >= 0)) return "";
-    var after = c - dollars, over = after < 0;
-    return '<div class="mu sm' + (over ? " warn" : "") + '">' + esc("Cap space " + (c < 0 ? "−" + k$(-c) : k$(c)) + " → " + (over ? "−" + k$(-after) : k$(after)) + " if this wins" + (over ? " · over the cap" : "")) + "</div>";
+    var r = dropRelief(S, dropPid);
+    if (r && r.unknown) return '<div class="mu sm warn">' + esc("Cap space " + money$(c) + " · " + r.unknown + "’s cap figures aren’t known, so the change isn’t shown") + "</div>";
+    var after = c - dollars + (r ? r.freed - r.cut : 0), over = after < 0;
+    var why = r ? " (" + r.name + "’s " + k$(r.freed) + " off" + (r.cut ? ", his " + k$(r.cut) + " cut on" : "") + ")" : "";
+    return '<div class="mu sm' + (over ? " warn" : "") + '">' + esc("Cap space " + money$(c) + " → " + money$(after) + " if this wins" + why + (over ? " · over the cap" : "")) + "</div>";
   }
   // the chosen drop's cut price and the season it is charged to (the profile's drop check); why not, when the check refuses him
   function dropLine(S, pid) {
@@ -320,10 +341,20 @@
     var dc = S.dropCheck(S, p, true);
     return '<div class="mu sm' + (dc.ok ? "" : " warn") + '">' + esc(dc.ok ? "Dropping " + p.name + ": cut " + (dc.exempt ? "$0" : k$(dc.penalty)) + (dc.season ? " on the " + dc.season + " cap" : "") : "Dropping " + p.name + ": " + dc.why) + "</div>";
   }
+  // the worst case: each group's costliest win (its bid less what its drop frees), every group winning; a drop named in two groups is freed once
   function capWorst(S, groups) {
     var c = capNow(S); if (c == null || !groups.length) return "";
-    var top = groups.reduce(function (s, g) { return s + g.picks.reduce(function (m, p) { return Math.max(m, Number(p.bid_dollars) || 0); }, 0); }, 0), after = c - top, over = after < 0;
-    return '<div class="sm' + (over ? " warn" : "") + '">' + esc("If every group wins its biggest bid: " + k$(top) + " of salary · cap space " + (over ? "−" + k$(-after) : k$(after)) + (over ? ", over the cap" : "")) + "</div>";
+    var freedOnce = {}, unknown = false, net = groups.reduce(function (s, g) {
+      var worst = null;
+      g.picks.forEach(function (p) {
+        var r = dropRelief(S, p.drop_pid); if (r && r.unknown) { unknown = true; r = null; }
+        var cost = (Number(p.bid_dollars) || 0) - (r && !freedOnce[p.drop_pid] ? r.freed - r.cut : 0);
+        if (worst == null || cost > worst.cost) worst = { cost: cost, drop: r ? p.drop_pid : null };
+      });
+      if (worst && worst.drop) freedOnce[worst.drop] = 1;
+      return s + (worst ? worst.cost : 0);
+    }, 0), after = c - net, over = after < 0;
+    return '<div class="sm' + (over ? " warn" : "") + '">' + esc("If every group wins its costliest bid: cap space " + money$(after) + (over ? ", over the cap" : "") + (unknown ? " (a drop’s cap figures aren’t known, so it isn’t counted)" : "")) + "</div>";
   }
   function rosterCheck(S, groups) {
     var w = worstCase(S, groups); if (!w || !groups.length) return "";
@@ -376,7 +407,7 @@
           '<span class="mkmv">' + btn("mkmv", "ib", ' data-i="' + i + '" data-v="-1" aria-label="Move up"' + (i ? "" : " disabled"), "▲") + btn("mkmv", "ib", ' data-i="' + i + '" data-v="1" aria-label="Move down"' + (i < bs.work.length - 1 ? "" : " disabled"), "▼") +
           btn("mkrm", "ib", ' data-i="' + i + '" aria-label="Withdraw this bid"', "✕") + "</span></div>" +
           '<div class="mkbr">' + btn("mkamt", "ib", ' data-i="' + i + '" data-v="-1" aria-label="Lower bid"', "−") + '<span class="trcapbox">$<input class="mkamtin" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="' + Math.round(p.bid_dollars / 1000) + '" data-i="' + i + '" aria-label="Bid, in thousands">K</span>' +
-          btn("mkamt", "ib", ' data-i="' + i + '" data-v="1" aria-label="Raise bid"', "+") + dropSelect(S, "mkdrop", i, p.drop_pid) + "</div>" + capLine(S, p.bid_dollars) + dropLine(S, p.drop_pid) + "</div>";
+          btn("mkamt", "ib", ' data-i="' + i + '" data-v="1" aria-label="Raise bid"', "+") + dropSelect(S, "mkdrop", i, p.drop_pid) + "</div>" + capLine(S, p.bid_dollars, p.drop_pid) + dropLine(S, p.drop_pid) + "</div>";
       }).join("") : '<div class="mu sm">Every bid in this group is withdrawn.</div>';
       out += '<div class="ex">' + (bs.where === "new" ? "A separate pickup: it can win along with your other groups." : "Only one bid in this group can win. MFL tries them in this order.") + "</div>" + rosterCheck(S, groupsWith(S, bs));
     }
@@ -389,7 +420,7 @@
   function addSheet(S) {
     var ad = S.mk.ad, x = info(S, ad.pid);
     var out = '<div class="ex">' + esc((x ? posText(x.pos) + " · " + (x.club || "FA") + " · " : "") + "$1K · 1 year · first come, first served") + "</div>" +
-      dropSelect(S, "mkadddrop", null, ad.drop) + rosterLine(S, { drop_pid: ad.drop }) + capLine(S, 1000) + dropLine(S, ad.drop) +
+      dropSelect(S, "mkadddrop", null, ad.drop) + rosterLine(S, { drop_pid: ad.drop }) + capLine(S, 1000, ad.drop) + dropLine(S, ad.drop) +
       btn("mkaddsend", "btn pri blk", S.mk.busy ? " disabled" : "", S.mk.busy ? "Adding…" : "Add now") + btn("mkclose", "btn blk", "", "Cancel");
     return sheet("Add · " + (x ? x.name : "Player " + ad.pid), out);
   }

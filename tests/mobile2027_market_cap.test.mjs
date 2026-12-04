@@ -124,12 +124,34 @@ test("B-04: the bid sheet shows cap space now and if each bid wins, and the wors
   await a.click({ "data-act": "mkgo", "data-pid": "90004" }); await a.change({ "data-act": "mkwhere" }, "new"); await tick(20);
   const x = text(a.html());
   t.match(x, new RegExp("Cap space \\$10K → \\$9K if this wins"), "the new $1K bid: $10K → $9K");
-  t.match(x, /If every group wins its biggest bid: \$8K of salary · cap space \$2K/, "group 1's biggest ($7K) + the new $1K = $8K; $10K - $8K = $2K");
+  t.match(x, /If every group wins its costliest bid: cap space \$2K/, "group 1's costliest ($7K) + the new $1K = $8K; $10K - $8K = $2K");
   // over the cap: raise the new bid to $12K
   await a.change({ "data-act": "mkamtin", class: "mkamtin", "data-i": "0" }, "12"); await tick(20);
   const y = a.html();
   t.match(text(y), /Cap space \$10K → −\$2K if this wins · over the cap/, "over the cap is said");
   t.match(y, /<div class="mu sm warn">Cap space \$10K → −\$2K if this wins · over the cap<\/div>/, "in the warning style");
+});
+
+test("Keith 2026-12-04: the drop comes off this season's cap: his cap hit is freed, and his cut counts only when it is charged to this season", async () => {
+  const tm = team(ME), act = tm.players.filter((p) => !p.is_ir && !p.is_taxi && p.salary >= 5000).sort((a, b) => b.salary - a.salary)[0];
+  const ir = tm.players.find((p) => p.is_ir && p.salary >= 2000), pen = penRead();
+  [act, ir].forEach((p) => { pen.players[p.id] = Object.assign({}, pen.players[p.id] || { franchise_id: ME }, { penalty: 3000, exempt: false, needs_review: false }); });
+  const a = boot({ rw: capRead(null, myHits() + 1000), pen });   // $1K of room
+  await market(a);
+  await a.click({ "data-act": "mkgo", "data-pid": "90004" }); await a.change({ "data-act": "mkwhere" }, "new"); await tick(20);
+  await a.change({ "data-act": "mkdrop", "data-i": "0" }, act.id); await tick(20);
+  const name = (p) => p.name.split(", ").reverse().join(" "), K = (n) => k(n).replace(/[$.]/g, "\\$&");
+  // charged to 2027 (the worker today): $1K - $1K bid + his full salary
+  t.match(text(a.html()), new RegExp("Cap space \\$1K → " + K(act.salary) + " if this wins \\(" + name(act) + "’s " + K(act.salary) + " off\\)"), "active: his whole salary comes off this season");
+  await a.change({ "data-act": "mkdrop", "data-i": "0" }, ir.id); await tick(20);
+  t.match(text(a.html()), new RegExp("Cap space \\$1K → " + K(ir.salary / 2) + " if this wins \\(" + name(ir) + "’s " + K(ir.salary / 2) + " off\\)"), "IR: half his salary (his cap hit) comes off");
+  // charged to this season: the cut counts against it
+  const pen26 = JSON.parse(JSON.stringify(pen)); pen26.charge.applies_to_season = 2026;
+  const b = boot({ rw: capRead(null, myHits() + 1000), pen: pen26 });
+  await market(b);
+  await b.click({ "data-act": "mkgo", "data-pid": "90004" }); await b.change({ "data-act": "mkwhere" }, "new"); await tick(20);
+  await b.change({ "data-act": "mkdrop", "data-i": "0" }, act.id); await tick(20);
+  t.match(text(b.html()), new RegExp("Cap space \\$1K → " + K(act.salary - 3000) + " if this wins \\(" + name(act) + "’s " + K(act.salary) + " off, his \\$3K cut on\\)"), "a cut charged this season counts");
 });
 
 test("B-04: the add sheet (first come, first served) shows the same line for its $1K", async () => {
