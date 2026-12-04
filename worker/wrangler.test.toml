@@ -33,7 +33,7 @@ LEAGUE_ID = "25625"
 WRITE_LEAGUES = "25625"
 # The test website (Pages project ups-test-25625). Only this origin may send the Idempotency-Key header the write
 # ledger requires (CORS preflight, test_env_runtime.js preflight()).
-TEST_SITE_ORIGINS = "https://ups-test-25625.pages.dev,https://owner-ext.ups-test-25625.pages.dev"
+TEST_SITE_ORIGINS = "https://ups-test-25625.pages.dev,https://owner-ext.ups-test-25625.pages.dev,https://owner-mym.ups-test-25625.pages.dev"
 YEAR = "2026"
 TEST_DISCORD_CHANNEL_ID = "1089538054236160010"
 # Every automation switch off. Flags read from the TEST database's ups_settings override these, and
@@ -79,6 +79,8 @@ AUCTION_NIGHTLY_NUDGE_ENABLED = "0"
 # Owner extensions (owner_extension.js): owners of 25625 extend their own players; the worker prices, checks and applies them.
 # Production (wrangler.toml) lists no league, so there an owner extension stays a receipt for the commissioner.
 OWNER_EXTENSION_LEAGUES = "25625"
+# Owner MYMs (owner_mym.js, PR #1607): on for the test league only.
+OWNER_MYM_LEAGUES = "25625"
 # Test-only faults (a lost MFL answer, a lost reply), honored only when UPS_ENV = "test" and this is "1".
 OWNER_EXT_TEST_FAULTS = "1"
 
