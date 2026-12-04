@@ -34,7 +34,7 @@
 
   function fresh() {
     return { sub: "find", q: "", pos: "all", sort: "proj", more: 0, st: { state: "idle" }, av: { state: "idle" }, fa: { state: "idle" }, hot: { state: "idle" },
-      pts: { state: "idle" }, ppg: { state: "idle" }, proj: { state: "idle" }, pend: { state: "idle" }, bs: null, ad: null, busy: false, cart: null, cartNote: "", leave: null, restored: false, building: false };
+      pts: { state: "idle" }, ppg: { state: "idle" }, proj: { state: "idle" }, pend: { state: "idle" }, bs: null, ad: null, busy: false, cart: null, cartNote: "", leave: null, restored: false, building: false, clearAsk: false };
   }
 
   // ---- reading the worker's answers ----
@@ -247,7 +247,13 @@
     var w = windowOf(S), runs = w && w.next_bbid_run_label ? '<div class="mu sm mkpad">Next run ' + esc(w.next_bbid_run_label) + "</div>" : "";
     var shown = heldGroups(S);
     if (!shown.length) return runs + '<div class="card"><b>No bids on MFL.</b><div class="ex">Tap Bid on a free agent to start a group.</div></div>';
-    return runs + rosterCheck(S, shown) + shown.map(function (g) {
+    // Keith 2026-12-04: one button clears every waiver claim (asked once; ONE request with every group sent empty)
+    var nb = shown.reduce(function (a, g) { return a + g.picks.length; }, 0), unsentN = Object.keys(cartSnapshot(S)).length;
+    var clear = m.clearAsk ? '<div class="card hl mkclear"><b>' + esc("Withdraw all " + nb + (nb === 1 ? " bid" : " bids") + " in " + shown.length + (shown.length === 1 ? " group" : " groups") + " from MFL?") + "</b>" +
+      '<div class="ex">' + esc("None of them will run" + (w && w.next_bbid_run_label ? " " + w.next_bbid_run_label : "") + "." + (unsentN ? " Bids you haven’t submitted are discarded too." : "")) + "</div>" +
+      btn("mkclearyes", "btn pri blk", m.busy ? " disabled" : "", esc(m.busy ? "Withdrawing…" : "Withdraw all")) + btn("mkclearno", "btn blk", m.busy ? " disabled" : "", "Keep them") + "</div>"
+      : btn("mkclearall", "btn blk mkclearbtn", m.busy ? " disabled" : "", "Withdraw all bids");
+    return runs + clear + rosterCheck(S, shown) + shown.map(function (g) {
       return '<div class="card rows"><div class="mkgh"><b>Group ' + g.round + "</b>" + btn("mkedit", "link", ' data-v="' + g.round + '"', "Edit group") + "</div>" + g.picks.map(function (p) { return pickLine(S, p); }).join("") + "</div>";
     }).join("") + '<div class="mu sm mkpad">Only one bid in each group can win; MFL tries them in the order shown. Each group is a separate pickup.</div>';
   }
