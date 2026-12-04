@@ -345,6 +345,14 @@ test("Codex fixes: no send without a known run (MAT-2); a corrupt kept set is cl
   const src = read("app.js");
   t.match(src, /if \(S\.mk\.cart && S\.mk\.cart\.runAt && Date\.now\(\) >= S\.mk\.cart\.runAt\) \{ S\.mk\.busy = false; mkCommit\(\); return null; \}/, "MAT-7: re-checked after the read, right before posting");
   t.match(src, /if \(S\.mk\.cart && S\.mk\.cart\.fid !== me\) S\.mk\.cart = null;/, "MAT-1");
+  t.match(src, /if \(Object\.keys\(snap\)\.length && !\(run > 0\)\) return;/, "MAT-8: with the run not known yet, what the phone keeps is never erased");
+  // MAT-8 behavior: a kept set survives a sheet edited while the run isn't known
+  const later = Math.floor(Date.now() / 1000) + 5 * 3600, storage = { ups_mfl_user_id: "owner-token" };
+  const k1 = boot({ storage, runUnix: later }); await market(k1); await k1.click({ "data-act": "mkgo", "data-pid": "90004" });
+  const kept = storage[KEY]; t.ok(kept && JSON.parse(kept).rounds[1]);
+  const k2 = boot({ storage, runUnix: 0 }); await tick(80);   // reopened; this time the run can't be read
+  await k2.click({ "data-act": "mkamt", "data-i": "0", "data-v": "1" });
+  t.ok(storage[KEY] && JSON.parse(storage[KEY]).rounds[1], "still kept");
 });
 
 test("Bids not on MFL hold refreshes; Back and closing the page ask too; Home and Bids list only what MFL holds", () => {

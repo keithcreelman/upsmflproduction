@@ -1564,13 +1564,21 @@
   // saved to the phone as it changes (the kept groups plus the one being edited), so a page the phone closes comes back as "never sent"
   function mkKeep() {
     var me = mkMe(), M = MK(); if (!S.mk || !me) return;
+    S.mk.capAsk = false; S.mk.capOk = false;   // a change after "Submit anyway" asks again
     var snap = M.cartSnapshot(S), run = (S.mk.cart && S.mk.cart.runAt) || (S.mk.bs && S.mk.bs.run) || mkRunAt();
-    setPref(cartKey(me), Object.keys(snap).length && run > 0 ? JSON.stringify({ v: 1, L: cfg.leagueId, Y: String(cfg.season), fid: me, runAt: run, rounds: snap }) : "");
+    if (Object.keys(snap).length && !(run > 0)) return;   // Codex MAT-8: the run isn't known yet; what the phone already keeps is left as it is (never erased)
+    setPref(cartKey(me), Object.keys(snap).length ? JSON.stringify({ v: 1, L: cfg.leagueId, Y: String(cfg.season), fid: me, runAt: run, rounds: snap }) : "");
   }
   function mkDiscard() { var m = S.mk; m.cart = null; m.bs = null; m.leave = null; m.restored = false; m.building = false; m.cartNote = ""; S.sheet = null; cartSave(); render(); }
   function mkSubmitAll() {
     if (S.mk.busy) return;
+    // Keith 2026-12-04 ruling: a bid that can never fit blocks Submit; a plan over the cap only if every group wins asks once. Checked BEFORE the
+    // open group is put away, so the bid to fix stays open on the sheet.
+    var M = MK(), snap = M.cartSnapshot(S), sent = Object.keys(snap).map(function (k) { return { round: parseInt(k, 10), picks: snap[k].work }; }), cc = M.capCheck(S, sent, M.planWithSheet(S));
+    if (cc.blocked.length) { S.sheet = "mkbid"; S.mk.leave = null; render(); return; }
+    if (cc.worstAfter != null && cc.worstAfter < 0 && !S.mk.capOk) { S.mk.capAsk = true; S.mk.leave = null; S.sheet = "mkbid"; render(); return; }
     if (!mkCommit()) return;
+    S.mk.capAsk = false; S.mk.capOk = false;
     if (!mkCartOpen()) { S.mk.building = false; render(true); return; }
     mkSendCart();
   }
@@ -1708,6 +1716,8 @@
     else if (act === "mkaddmore") { if (m.busy || !mkCommit()) return; m.building = M.unsent(S); m.leave = null; m.restored = false; S.sheet = null; m.sub = "find"; render(); fdTop(); }
     else if (act === "mkreview") { if (m.busy) return; m.bs = null; m.leave = null; S.sheet = "mkbid"; render(); }
     else if (act === "mksubmit") mkSubmitAll();
+    else if (act === "mkcapyes") { m.capOk = true; m.capAsk = false; mkSubmitAll(); }
+    else if (act === "mkcapno") { m.capAsk = false; m.capOk = false; render(true); }
     else if (act === "mkcartfix" && v) { if (m.busy) return; mkCommit(); M.cartRebase(S, parseInt(v, 10)); m.bs = M.openBid(S, null, parseInt(v, 10)); m.bs.run = mkRunAt(); mkKeep(); render(); }
     // leaving with unsent bids: asked first (mkLeaveGuard); these are the prompt's three answers
     else if (act === "mkleavesubmit") { m.leave = null; mkSubmitAll(); }
