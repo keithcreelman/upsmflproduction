@@ -36,7 +36,7 @@ const HOT = [{ id: "90001", percent: 27.4 }, { id: "0517", percent: 26.3 }, { id
 
 function boot(opts = {}) {
   const W = { size: opts.rosterSize || 30, mode: opts.mode || "bbid", label: opts.label != null ? opts.label : "Sat Nov 28, 9:00 AM ET", rounds: (opts.rounds || []).map((r) => ({ round: r.round, picks: r.picks.map((p) => ({ ...p })) })), posts: [], roster: team(ME).players.map((p) => p.id),
-    loseReply: 0, dropWrite: 0, sneak: null, refuse: null };
+    loseReply: 0, dropWrite: 0, sneak: null, refuse: null, runUnix: opts.runUnix || 0 };
   const calls = [];
   const answer = (status, body) => ({ ok: status < 400, status, text: async () => JSON.stringify(body), headers: { get: () => "" } });
   const players = FX.roster_workbench.teams.flatMap((tm) => tm.players.map((p) => ({ id: p.id, name: p.name, position: p.position, team: p.nfl_team }))).concat(FA);
@@ -47,7 +47,7 @@ function boot(opts = {}) {
     if (p === "/api/me") return answer(200, { configured: true, franchise_id: ME, franchise_name: "Blake Bombers" });
     if (p === "/api/waivers/state") return answer(200, { ok: true, write_enabled: true, window: { mode: W.mode, next_bbid_run_label: W.label, fcfs_closes_label: W.mode === "fcfs" ? W.label : "" },
       limits: { known: true, bbid_minimum: 1000, bbid_increment: 1000, max_rounds: 8, roster_size: W.size } });
-    if (p === "/api/waivers/availability") return answer(200, { ok: true, players: {}, by_team: {}, no_game: { code: W.mode === "fcfs" ? "available_now" : "waivers", badge: "", headline: "Waivers — next run: Saturday" } });
+    if (p === "/api/waivers/availability") return answer(200, { ok: true, next_run_unix: W.runUnix || 0, players: {}, by_team: {}, no_game: { code: W.mode === "fcfs" ? "available_now" : "waivers", badge: "", headline: "Waivers — next run: Saturday" } });
     if (p === "/api/waivers/pending") { if (W.sneak) { W.rounds = W.sneak; W.sneak = null; } return answer(200, { ok: true, franchise_id: ME, known: true, rounds: W.rounds }); }
     if (p === "/api/hot-cold") return answer(200, { ok: true, hot: { known: true, players: HOT }, cold: { known: true, players: [] } });
     if (p === "/api/waivers/bbid-plan") {
@@ -74,7 +74,7 @@ function boot(opts = {}) {
     if (T === "weeklyResults") return answer(200, FX.weekly_results);
     return answer(404, {});
   };
-  const listeners = {}, storage = opts.signedOut ? {} : { ups_mfl_user_id: "owner-token" };
+  const listeners = {}, storage = opts.storage || (opts.signedOut ? {} : { ups_mfl_user_id: "owner-token" });
   const appEl = { innerHTML: "", addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); }, contains: () => true, querySelector: () => null, querySelectorAll: () => [] };
   const location = { hash: "", pathname: "/m2/", search: "", href: "https://ups-test-25625.pages.dev/m2/" };
   const ctx = vm.createContext({
@@ -102,7 +102,7 @@ function boot(opts = {}) {
   const click = async (attrs) => { const e = el(attrs); (listeners.click || []).forEach((fn) => fn({ target: { closest: () => e } })); await tick(); };
   const change = async (attrs, value) => { (listeners.change || []).forEach((fn) => fn({ target: el(attrs, value) })); await tick(); };
   const type = async (id, value) => { (listeners.input || []).forEach((fn) => fn({ target: { id, value } })); await new Promise((r) => setTimeout(r, 260)); await tick(4); };
-  return { W, calls, click, change, type, html: () => appEl.innerHTML };
+  return { W, calls, click, change, type, storage, html: () => appEl.innerHTML };
 }
 async function market(a) { await tick(60); await a.click({ "data-act": "nav", "data-v": "market" }); await tick(60); }
 const drop = () => team(ME).players[3].id;
@@ -163,86 +163,151 @@ test("Trending strip: free agents at UPS positions only, MFL's order, and it fol
   t.ok(strip !== null);
 });
 
-test("Bid, first group: one group sent after a fresh read, confirmed from MFL's read-back; nothing else touched", async () => {
+// Keith 2026-12-04 ruling (#1503): "Add to my bids" keeps the group on the phone; one Submit all sends every unsent group in ONE request.
+const bbids = (a) => a.W.posts.filter((p) => p.path === "/api/waivers/bbid-plan");
+
+test("Add to my bids, first group: nothing is sent; Submit all sends it after a fresh read, confirmed from MFL's read-back", async () => {
   const now = team(ME).players.filter((p) => p.status === "ROSTER").length;
   const a = boot({ rosterSize: now + 2 }); await market(a);
   await a.click({ "data-act": "mkgo", "data-pid": "90004" });
   t.match(text(a.html()), /Your first bid: its own group\./);
   t.match(text(a.html()), new RegExp("If every group wins: " + (now + 1) + " of " + (now + 2) + " players\\. " + now + " now · \\+1 each from group 1"));
+  t.match(text(a.html()), /Add to my bids Nothing goes to MFL until you tap Submit all\./);
   await a.click({ "data-act": "mkamt", "data-i": "0", "data-v": "1" }); await a.click({ "data-act": "mkamt", "data-i": "0", "data-v": "1" });
   await a.change({ "data-act": "mkdrop", "data-i": "0" }, drop());
   t.match(text(a.html()), /every bid has a drop/);
+  await a.click({ "data-act": "mksave" }); await tick(20);
+  t.equal(a.W.posts.length, 0, "Add to my bids sends nothing");
+  t.match(text(a.html()), /1 group not sent Nothing goes to MFL until you submit\. Review and submit/);
+  await a.click({ "data-act": "mksub", "data-v": "bids" });
+  t.match(text(a.html()), /Group 1 Not sent .*Ronnie Quiet.*\$3K/); t.match(a.html(), /card rows mkdraft/);
+  t.match(a.html(), /data-act="mksub" data-v="bids" aria-selected="true">Bids · 1</, "the tab counts the plan");
+  await a.click({ "data-act": "mkreview" });
+  t.match(text(a.html()), /Submit your bids Group 1 Edit 1\. Ronnie Quiet \$3K · drop .* New group/); t.match(text(a.html()), /Submit all \(1 group\)/);
   const before = a.calls.filter((c) => c.path === "/api/waivers/pending").length;
-  await a.click({ "data-act": "mksend" }); await tick(40);
-  t.ok(a.calls.filter((c) => c.path === "/api/waivers/pending").length > before, "read MFL just before sending");
-  const bids = a.W.posts.filter((p) => p.path === "/api/waivers/bbid-plan");
-  t.equal(bids.length, 1); t.deepEqual(bids[0].body.rounds, [{ round: 1, picks: [{ add_pid: "90004", bid_dollars: 3000, drop_pid: drop() }] }]); t.equal(bids[0].body.franchise_id, ME);
+  await a.click({ "data-act": "mkcartsend" }); await tick(40);
+  t.ok(a.calls.filter((c) => c.path === "/api/waivers/pending").length >= before + 2, "read MFL just before sending, and again after");
+  t.equal(bbids(a).length, 1); t.deepEqual(bbids(a)[0].body.rounds, [{ round: 1, picks: [{ add_pid: "90004", bid_dollars: 3000, drop_pid: drop() }] }]); t.equal(bbids(a)[0].body.franchise_id, ME);
   t.match(text(a.html()), /Bids saved on MFL Group 1 · confirmed on MFL\./);
-  await a.click({ "data-act": "resultok" }); await a.click({ "data-act": "mksub", "data-v": "bids" });
-  t.match(text(a.html()), /Group 1 .*Ronnie Quiet.*\$3K/);
+  await a.click({ "data-act": "resultok" });
+  t.doesNotMatch(text(a.html()), /not sent/, "sent: no drafts left"); t.equal(a.storage["ups2027-p0-bidcart"], "", "and none kept on the phone");
+  t.match(text(a.html()), /Group 1 .*Ronnie Quiet.*\$3K/); t.doesNotMatch(a.html(), /mkdraft/);
 });
 
-test("Bid with groups on MFL: the dropdown must be chosen; an alternative goes last in that group; the other group is not sent", async () => {
+test("Several bids, one submit: a conditional in group 1 and a new group 3 go in ONE request; group 2 is not sent", async () => {
   const a = boot({ rounds: [{ round: 1, picks: [{ add_pid: "90001", bid_dollars: 2000, drop_pid: "" }] }, { round: 2, picks: [{ add_pid: "90002", bid_dollars: 1000, drop_pid: "" }] }] });
   await market(a);
   await a.click({ "data-act": "mkgo", "data-pid": "90004" });
-  t.match(a.html(), /data-act="mksend" disabled/, "no Submit until a group is chosen"); t.match(text(a.html()), /Group 1 - Add conditional/); t.match(text(a.html()), /Group 3 - New Bid/);
-  await a.click({ "data-act": "mksend" }); t.equal(a.W.posts.length, 0);
+  t.match(a.html(), /data-act="mksave" disabled/, "nothing to add until a group is chosen"); t.match(text(a.html()), /Group 1 - Add conditional/); t.match(text(a.html()), /Group 3 - New Bid/);
   await a.change({ "data-act": "mkwhere" }, "1");
-  t.match(text(a.html()), /1\. Mason Rudolph.*2\. Ronnie Quiet/, "the new bid goes last"); t.match(text(a.html()), /Only one bid in this group can win\. MFL tries them in this order\./);
-  t.match(text(a.html()), /\+1 each from groups 1 and 2/, "the roster check counts both groups");
+  t.match(text(a.html()), /1\. Mason Rudolph.*2\. Ronnie Quiet/, "the new bid goes last"); t.match(text(a.html()), /\+1 each from groups 1 and 2/);
   await a.click({ "data-act": "mkmv", "data-i": "1", "data-v": "-1" });
-  t.match(text(a.html()), /1\. Ronnie Quiet.*2\. Mason Rudolph/, "and can be moved up");
-  await a.click({ "data-act": "mksend" }); await tick(40);
-  const b = a.W.posts.find((p) => p.path === "/api/waivers/bbid-plan").body;
-  t.deepEqual(b.rounds.map((r) => r.round), [1], "only the chosen group");
-  t.deepEqual(b.rounds[0].picks.map((p) => p.add_pid), ["90004", "90001"]);
+  await a.click({ "data-act": "mksave" });
+  await a.click({ "data-act": "mkgo", "data-pid": "90003" });
+  t.match(text(a.html()), /Group 1 \(not sent\): Ronnie Quiet \$1K · Mason Rudolph \$2K/, "the sheet lists the plan, drafts marked");
+  t.match(text(a.html()), /Group 3 - New Bid/);
+  await a.change({ "data-act": "mkwhere" }, "new");
+  t.match(text(a.html()), /\+1 each from groups 1, 2 and 3/, "the roster check counts the whole plan");
+  await a.click({ "data-act": "mksave" });
+  t.equal(a.W.posts.length, 0); t.match(text(a.html()), /2 groups not sent/);
+  // a player already in a draft group opens that group
+  await a.click({ "data-act": "mkgo", "data-pid": "90004" }); t.match(text(a.html()), /Group 1 1\. Ronnie Quiet/); await a.click({ "data-act": "mkclose" });
+  await a.click({ "data-act": "mkreview" }); t.match(text(a.html()), /Submit all \(2 groups\)/);
+  await a.click({ "data-act": "mkcartsend" }); await tick(40);
+  t.equal(bbids(a).length, 1, "ONE request");
+  t.deepEqual(bbids(a)[0].body.rounds.map((r) => [r.round, r.picks.map((p) => p.add_pid)]), [[1, ["90004", "90001"]], [3, ["90003"]]]);
   t.deepEqual(a.W.rounds.find((r) => r.round === 2).picks.map((p) => p.add_pid), ["90002"], "group 2 untouched");
-  t.match(text(a.html()), /confirmed on MFL/);
+  t.match(text(a.html()), /Bids saved on MFL Group 1 · confirmed on MFL\. Group 3 · confirmed on MFL\./);
 });
 
-test("A group that changed on MFL since the sheet opened sends nothing and offers a reload", async () => {
+test("A group that changed on MFL since its draft began: nothing is sent; the review flags it; reviewing keeps the owner's version", async () => {
   const a = boot({ rounds: [{ round: 1, picks: [{ add_pid: "90001", bid_dollars: 2000, drop_pid: "" }] }] });
   await market(a);
-  await a.click({ "data-act": "mkgo", "data-pid": "90004" }); await a.change({ "data-act": "mkwhere" }, "1");
+  await a.click({ "data-act": "mkgo", "data-pid": "90004" }); await a.change({ "data-act": "mkwhere" }, "1"); await a.click({ "data-act": "mksave" });
   a.W.sneak = [{ round: 1, picks: [{ add_pid: "90002", bid_dollars: 5000, drop_pid: "" }] }];   // another session changed group 1
-  await a.click({ "data-act": "mksend" }); await tick(30);
-  t.equal(a.W.posts.length, 0, "nothing was sent"); t.match(text(a.html()), /This group changed on MFL\. Nothing was sent\./);
-  await a.click({ "data-act": "mkreload" }); await tick(20);
-  t.match(text(a.html()), /1\. Brandon Aiyuk.*2\. Ronnie Quiet/, "reloaded from MFL, the new bid still last");
+  await a.click({ "data-act": "mkreview" }); await a.click({ "data-act": "mkcartsend" }); await tick(30);
+  t.equal(a.W.posts.length, 0, "nothing was sent");
+  t.match(text(a.html()), /Changed on MFL since you started this group\. On MFL now: Brandon Aiyuk \$5K/); t.match(a.html(), /data-act="mkcartsend" disabled/);
+  await a.click({ "data-act": "mkcartfix", "data-v": "1" });
+  t.match(text(a.html()), /1\. Mason Rudolph.*2\. Ronnie Quiet/, "the owner's version, kept"); t.match(text(a.html()), /On MFL now: Brandon Aiyuk \$5K/);
+  await a.click({ "data-act": "mkclose" });
+  t.match(a.html(), /aria-label="Submit your bids"/, "back to the review"); t.doesNotMatch(a.html(), /data-act="mkcartsend" disabled/);
+  await a.click({ "data-act": "mkcartsend" }); await tick(40);
+  t.deepEqual(bbids(a)[0].body.rounds, [{ round: 1, picks: [{ add_pid: "90001", bid_dollars: 2000, drop_pid: "" }, { add_pid: "90004", bid_dollars: 1000, drop_pid: "" }] }], "sent after the owner saw MFL's group");
+  t.match(text(a.html()), /Group 1 · confirmed on MFL\./);
 });
 
-test("Edit a held group: raise, typed amount, withdraw one, then withdraw the whole group (an explicit empty group)", async () => {
+test("Edit a held group into a draft: raise, typed amount, withdraw one, then withdraw the whole group (an explicit empty group on Submit all)", async () => {
   const a = boot({ rounds: [{ round: 1, picks: [{ add_pid: "90001", bid_dollars: 2000, drop_pid: "" }, { add_pid: "90002", bid_dollars: 1000, drop_pid: "" }] }] });
   await market(a); await a.click({ "data-act": "mksub", "data-v": "bids" });
   await a.click({ "data-act": "mkedit", "data-v": "1" });
-  t.match(a.html(), /data-act="mksend" disabled/, "no change, no Submit");
+  t.match(a.html(), /data-act="mksave" disabled/, "no change, nothing to save");
   await a.change({ "data-act": "mkamtin", class: "mkamtin", "data-i": "1" }, "7");
   await a.click({ "data-act": "mkrm", "data-i": "0" });
-  await a.click({ "data-act": "mksend" }); await tick(40);
-  let b = a.W.posts.at(-1).body; t.deepEqual(b.rounds, [{ round: 1, picks: [{ add_pid: "90002", bid_dollars: 7000, drop_pid: "" }] }]);
-  await a.click({ "data-act": "resultok" }); await a.click({ "data-act": "mkedit", "data-v": "1" }); await a.click({ "data-act": "mkrm", "data-i": "0" });
+  await a.click({ "data-act": "mksave" });
+  t.match(text(a.html()), /Group 1 Not sent .*Brandon Aiyuk.*\$7K/);
+  await a.click({ "data-act": "mkedit", "data-v": "1" }); await a.click({ "data-act": "mkrm", "data-i": "0" });
   t.match(text(a.html()), /Withdraw group 1/);
-  await a.click({ "data-act": "mksend" }); await tick(40);
-  b = a.W.posts.at(-1).body; t.deepEqual(b.rounds, [{ round: 1, picks: [] }], "withdraw = the group sent empty");
-  t.match(text(a.html()), /Group withdrawn Confirmed on MFL\./);
+  await a.click({ "data-act": "mksave" });
+  t.match(text(a.html()), /Group 1 Not sent .*This group will be withdrawn when you submit\./);
+  await a.click({ "data-act": "mkreview" }); t.match(text(a.html()), /Withdraw this group\./);
+  await a.click({ "data-act": "mkcartsend" }); await tick(40);
+  t.deepEqual(bbids(a)[0].body.rounds, [{ round: 1, picks: [] }], "withdraw = the group sent empty");
+  t.match(text(a.html()), /Bids saved on MFL Group 1 · withdrawn on MFL\./);
+  // editing a draft back to MFL's version leaves no draft
+  const b = boot({ rounds: [{ round: 1, picks: [{ add_pid: "90001", bid_dollars: 2000, drop_pid: "" }] }] }); await market(b);
+  await b.click({ "data-act": "mkgo", "data-pid": "90004" }); await b.change({ "data-act": "mkwhere" }, "1"); await b.click({ "data-act": "mksave" });
+  await b.click({ "data-act": "mksub", "data-v": "bids" }); await b.click({ "data-act": "mkedit", "data-v": "1" }); await b.click({ "data-act": "mkrm", "data-i": "1" }); await b.click({ "data-act": "mksave" });
+  t.doesNotMatch(text(b.html()), /not sent/i, "back to what MFL holds: nothing to send");
+});
+
+test("MFL refuses: says why, the drafts stay for another try; a lost reply is settled by MFL's bids; no reply at all says so; every POST has its own key", async () => {
+  const a = boot(); await market(a);
+  await a.click({ "data-act": "mkgo", "data-pid": "90004" }); await a.click({ "data-act": "mksave" });
+  a.W.refuse = "Player is locked";
+  await a.click({ "data-act": "mkreview" }); await a.click({ "data-act": "mkcartsend" }); await tick(30);
+  t.match(text(a.html()), /Bids NOT saved Group 1 · NOT saved: Player is locked/);
+  a.W.refuse = null; await a.click({ "data-act": "resultok" });
+  t.match(a.html(), /aria-label="Submit your bids"/, "back to the review after a refusal, the draft kept");
+  a.W.loseReply = 1; await a.click({ "data-act": "mkcartsend" }); await tick(40);
+  t.match(text(a.html()), /Bids saved on MFL Group 1 · confirmed on MFL\./, "the write landed: confirmed from MFL");
+  await a.click({ "data-act": "resultok" });
+  await a.click({ "data-act": "mkgo", "data-pid": "90001" }); await a.change({ "data-act": "mkwhere" }, "new"); await a.click({ "data-act": "mksave" });
+  a.W.dropWrite = 1; await a.click({ "data-act": "mkreview" }); await a.click({ "data-act": "mkcartsend" }); await tick(40);
+  t.match(text(a.html()), /Bids NOT saved Group 2 · NOT saved: No answer from the worker\./);
+  t.equal(bbids(a).length, 2, "nothing was resent on its own");
   t.equal(new Set(a.W.posts.map((p) => p.key)).size, a.W.posts.length, "every POST had its own key");
 });
 
-test("MFL refuses: says why, nothing changed; a lost reply is settled by MFL's bids (confirmed) or says No answer", async () => {
-  const a = boot(); await market(a);
-  a.W.refuse = "Player is locked";
-  await a.click({ "data-act": "mkgo", "data-pid": "90004" }); await a.click({ "data-act": "mksend" }); await tick(30);
-  t.match(text(a.html()), /Bids NOT saved Nothing changed on MFL\..*Player is locked/);
-  a.W.refuse = null; await a.click({ "data-act": "resultok" });
-  t.match(a.html(), /data-act="mksend"/, "back on the bid sheet after a refusal");
-  a.W.loseReply = 1; await a.click({ "data-act": "mksend" }); await tick(40);
-  t.match(text(a.html()), /Bids saved on MFL Group 1 · confirmed on MFL\./, "the write landed: confirmed from MFL");
-  await a.click({ "data-act": "resultok" });
-  await a.click({ "data-act": "mkgo", "data-pid": "90001" }); await a.change({ "data-act": "mkwhere" }, "new");
-  a.W.dropWrite = 1; await a.click({ "data-act": "mksend" }); await tick(40);
-  t.match(text(a.html()), /No answer Your bids on MFL show no change\. Check the Bids tab before sending again\./);
-  t.equal(a.W.posts.filter((p) => p.path === "/api/waivers/bbid-plan").length, 2, "nothing was resent");
+test("Unsent bids are kept on the phone (this league and team) until sent or discarded; once their waiver run passes they are cleared, never sent", async () => {
+  const storage = { ups_mfl_user_id: "owner-token" }, later = Math.floor(Date.now() / 1000) + 5 * 3600;   // past mkWatchRun's 3-hour horizon, so no timer keeps the test alive
+  const a = boot({ storage, runUnix: later }); await market(a);
+  await a.click({ "data-act": "mkgo", "data-pid": "90004" }); await a.click({ "data-act": "mksave" });
+  const kept = JSON.parse(storage["ups2027-p0-bidcart"]);
+  t.equal(kept.fid, ME); t.equal(kept.L, "25625"); t.equal(kept.runAt, later * 1000); t.deepEqual(Object.keys(kept.rounds), ["1"]);
+  const b = boot({ storage, runUnix: later }); await market(b);   // the app opened again on this phone
+  t.match(text(b.html()), /1 group not sent/);
+  await b.click({ "data-act": "mkreview" }); await b.click({ "data-act": "mkcartask" });
+  t.match(text(b.html()), /Discard every unsent change\?/); await b.click({ "data-act": "mkcartdrop" });
+  t.doesNotMatch(text(b.html()), /not sent/i); t.equal(storage["ups2027-p0-bidcart"], ""); t.equal(b.W.posts.length, 0, "discarding sends nothing");
+  // drafts built before a run, the app opened again after it: cleared with a note, never sent
+  const c0 = boot({ storage, runUnix: later }); await market(c0);
+  await c0.click({ "data-act": "mkgo", "data-pid": "90004" }); await c0.click({ "data-act": "mksave" });
+  const k2 = JSON.parse(storage["ups2027-p0-bidcart"]); k2.runAt = Date.now() - 60000; storage["ups2027-p0-bidcart"] = JSON.stringify(k2);   // the run passed a minute ago
+  const c = boot({ storage, runUnix: later + 7 * 86400 }); await market(c);
+  t.match(text(c.html()), /Your unsent bids were cleared: the waiver run they were for has passed\. Nothing was sent\./);
+  t.equal(c.W.posts.length + c0.W.posts.length, 0); t.equal(storage["ups2027-p0-bidcart"], "");
+  // another team's kept drafts are never shown
+  storage["ups2027-p0-bidcart"] = JSON.stringify({ v: 1, L: "25625", Y: String(kept.Y), fid: "0001", runAt: later * 1000, rounds: { 1: { base: [], work: [{ add_pid: "90004", bid_dollars: 1000, drop_pid: "" }] } } });
+  const d = boot({ storage, runUnix: later }); await market(d); t.doesNotMatch(text(d.html()), /not sent/i);
+});
+
+test("Unsent bids hold the background refresh, like a trade being built; Home lists them first (Needs you), opening Market › Bids", () => {
+  const app = read("app.js"), views = read("lib/views.js");
+  t.match(views, /if \(unsent\) now\.push\(hrow\("wn", unsent \+ \(unsent === 1 \? " bid group" : " bid groups"\) \+ " not sent", "Nothing goes to MFL until you submit\.", "bids"\)\);/);
+  t.match(app, /if \(m\.signedIn && S\.mk\) cartLoad\(\);/, "the kept drafts are read at sign-in, so Home can show them");
+  t.match(app, /!trDraftOpen\(\) && !mkCartOpen\(\);/);
+  t.match(app, /S\.sheet !== "mkcart" && !S\.mk\.busy\) loadMarket\(false\)/, "Market's own refresh waits while the review is open");
 });
 
 test("First come, first served: Add now with a drop, confirmed by the worker's roster check; the roster reloads", async () => {

@@ -265,6 +265,12 @@
     var key = newKey();
     return post(cfg, "/api/waivers/bbid-plan", { franchise_id: fid, rounds: [{ round: round, picks: picks }] }, key, { YEAR: cfg.season }).then(function (r) { return keyed(r, key); });
   }
+  // Several groups in ONE request (Keith 2026-12-04, "Submit all"): each round written with REPLACE=1 for that group only, in round order; groups not
+  // listed are left alone. The worker reads MFL back afterwards; re-sending the same plan is safe (REPLACE makes it idempotent).
+  function bidPlan(cfg, fid, rounds) {
+    var key = newKey();
+    return post(cfg, "/api/waivers/bbid-plan", { franchise_id: fid, rounds: rounds.map(function (r) { return { round: r.round, picks: r.picks }; }) }, key, { YEAR: cfg.season }).then(function (r) { return keyed(r, key); });
+  }
   // A first-come add, with an optional drop. The salary is MFL's league default ($1K, one year); nothing here sets it.
   function addNow(cfg, fid, addPid, dropPids) {
     var key = newKey();
@@ -362,5 +368,5 @@
   root.UPS2027.submit = { setHold: setHold, held: held, extensionOptions: extensionOptions, extensionSend: extensionSend, extensionStatus: extensionStatus, extStatusOk: extStatusOk, token: token, signOut: signOut, whoami: whoami, lineup: lineup, rosterMove: rosterMove, extend: extend, mym: mym, contractOnMfl: contractOnMfl, teamContracts: teamContracts, mflStarters: mflStarters,
     trades: { offers: tradeOffers, assets: tradeAssets, lock: tradeLock, rosterIds: rosterIds, check: tradeCheck, action: tradeAction, create: tradeCreate,
       threeList: threeList, threeCreate: threeCreate, threeCancel: threeCancel, threeRecheck: threeRecheck, threeRespond: threeRespond, threeDetail: threeDetail, counter: tradeCounter, weekProj: weekProj, seasonScores: seasonScores, liveScoring: liveScoring, detailed: detailed, nflSchedule: nflSchedule, standings: standings },
-    waivers: { state: waiverState, availability: waiverAvail, pending: waiverPending, hotCold: hotCold, freeAgents: freeAgents, bid: bidGroup, add: addNow } };
+    waivers: { state: waiverState, availability: waiverAvail, pending: waiverPending, hotCold: hotCold, freeAgents: freeAgents, bid: bidGroup, bidPlan: bidPlan, add: addNow } };
 })(window);

@@ -34,7 +34,7 @@
 
   function fresh() {
     return { sub: "find", q: "", pos: "all", sort: "proj", more: 0, st: { state: "idle" }, av: { state: "idle" }, fa: { state: "idle" }, hot: { state: "idle" },
-      pts: { state: "idle" }, ppg: { state: "idle" }, proj: { state: "idle" }, pend: { state: "idle" }, bs: null, ad: null, busy: false };
+      pts: { state: "idle" }, ppg: { state: "idle" }, proj: { state: "idle" }, pend: { state: "idle" }, bs: null, ad: null, busy: false, cart: null, cartNote: "", cartDiscard: false };
   }
 
   // ---- reading the worker's answers ----
@@ -140,9 +140,9 @@
     return (a.players && a.players[x.id]) || (t && a.by_team && a.by_team[t]) || a.no_game || null;
   }
   function windowOf(S) { var s = S.mk.st.state === "ok" ? S.mk.st.data : null; return s && s.window ? s.window : null; }
-  function heldRound(S, pid) {
-    var r = S.mk.pend.state === "ok" ? S.mk.pend.data : null, hit = 0;
-    (r || []).some(function (g) { return g.picks.some(function (p) { if (p.add_pid === String(pid)) { hit = g.round; return true; } return false; }); });
+  function heldRound(S, pid) {   // the group the player is in, as the owner's plan stands (his unsent drafts included)
+    var hit = 0;
+    planGroups(S).some(function (g) { return g.picks.some(function (p) { if (p.add_pid === String(pid)) { hit = g.round; return true; } return false; }); });
     return hit;
   }
   function action(S, pid) {
@@ -243,39 +243,114 @@
     if (m.pend.state === "loading" || m.pend.state === "idle") return '<div class="mu ctr sm">Reading your bids on MFL…</div>';
     if (m.pend.state === "error") return '<div class="card hl"><b>Couldn’t read your bids on MFL.</b><div class="ex">' + esc(m.pend.why || "") + "</div>" + btn("mkretry", "btn blk", "", "Try again") + "</div>";
     var w = windowOf(S), runs = w && w.next_bbid_run_label ? '<div class="mu sm mkpad">Next run ' + esc(w.next_bbid_run_label) + "</div>" : "";
-    if (!m.pend.data.length) return runs + '<div class="card"><b>No bids on MFL.</b><div class="ex">Tap Bid on a free agent to start a group.</div></div>';
-    return runs + rosterCheck(S, groupsWith(S, null)) + m.pend.data.map(function (g) {
-      return '<div class="card rows"><div class="mkgh"><b>Group ' + g.round + "</b>" + btn("mkedit", "link", ' data-v="' + g.round + '"', "Edit group") + "</div>" + g.picks.map(function (p) { return pickLine(S, p); }).join("") + "</div>";
+    var plan = planGroups(S), shown = plan.filter(function (g) { return g.picks.length || g.draft; });
+    if (!shown.length) return runs + '<div class="card"><b>No bids on MFL.</b><div class="ex">Tap Bid on a free agent to start a group.</div></div>';
+    return runs + rosterCheck(S, groupsWith(S, null)) + shown.map(function (g) {
+      var tag = g.draft ? ' <span class="pill mknotsent">Not sent</span>' : "";
+      var body = g.picks.length ? g.picks.map(function (p) { return pickLine(S, p); }).join("") : '<div class="mu sm mkpad">This group will be withdrawn when you submit.</div>';
+      return '<div class="card rows' + (g.draft ? " mkdraft" : "") + '"><div class="mkgh"><b>Group ' + g.round + "</b>" + tag + btn("mkedit", "link", ' data-v="' + g.round + '"', "Edit group") + "</div>" + body + "</div>";
     }).join("") + '<div class="mu sm mkpad">Only one bid in each group can win; MFL tries them in the order shown. Each group is a separate pickup.</div>';
   }
   function screen(S, h) {
-    var m = S.mk, n = m.pend.state === "ok" ? m.pend.data.reduce(function (s, g) { return s + g.picks.length; }, 0) : 0;
+    var m = S.mk, n = planGroups(S).reduce(function (s, g) { return s + g.picks.length; }, 0);
     var extra = h.more || [], tabs = '<div class="tabs stk' + (extra.length ? " tabs4" : "") + '" role="tablist">' + [["find", "Find"], ["bids", "Bids" + (n ? " · " + n : "")]].concat(extra).map(function (t) {
       return '<button role="tab" data-act="mksub" data-v="' + t[0] + '" aria-selected="' + (m.sub === t[0]) + '">' + esc(t[1]) + "</button>";
     }).join("") + "</div>";
     // Market › News and Market › Depth (Keith 2026-11-29, "Player card + Market"), drawn by lib/research.js when the Test target has it
     var other = extra.some(function (t) { return t[0] === m.sub; }) && h.moreBody ? h.moreBody(m.sub) : null;
-    return h.scroller(h.header("Market", windowLine(S)) + tabs, other != null ? other : m.sub === "bids" ? bidsBody(S) : findBody(S));
+    return h.scroller(h.header("Market", windowLine(S)) + tabs, other != null ? other : cartBar(S) + (m.sub === "bids" ? bidsBody(S) : findBody(S)));
   }
 
   // ---- the bid sheet: groups first, one dropdown, then the chosen group ----
   function myTeam(S) { return S.me && S.me.signedIn && S.model ? S.model.teams.filter(function (t) { return t.id === S.me.fid; })[0] || null : null; }
   function limits(S) { var s = S.mk.st.state === "ok" ? S.mk.st.data : null; return s && s.limits && s.limits.known ? s.limits : null; }
-  function usedRounds(S) { return S.mk.pend.state === "ok" ? S.mk.pend.data.map(function (g) { return g.round; }) : []; }
+  // ---- Keith 2026-12-04 ruling (#1503, "Yes"): bids are built here as drafts and sent together with Submit all ----
+  // S.mk.cart = { fid, runAt, rounds: { "<round>": { base, work, stale, mflNow } }: `base` is the group as MFL held it when the draft began (what is
+  // checked again before sending), `work` the owner's version (picks [] = withdraw the group). A draft equal to MFL's group is no draft.
+  function cartRounds(S) { var c = S.mk.cart; return c && c.rounds ? Object.keys(c.rounds).map(int).filter(function (r) { return r > 0; }).sort(function (a, b) { return a - b; }) : []; }
+  function draftOf(S, round) { var c = S.mk.cart; return c && c.rounds ? c.rounds[String(round)] || null : null; }
+  function heldGroups(S) { return S.mk.pend.state === "ok" ? S.mk.pend.data : []; }
+  // the owner's plan: MFL's groups with each draft in place of its group (a withdrawn draft stays listed, with no picks)
+  function planGroups(S) {
+    var out = {};
+    heldGroups(S).forEach(function (g) { out[g.round] = { round: g.round, picks: g.picks, draft: false }; });
+    cartRounds(S).forEach(function (r) { var d = draftOf(S, r); out[r] = { round: r, picks: d.work, draft: true, stale: !!d.stale }; });
+    return Object.keys(out).map(function (k) { return out[k]; }).sort(function (a, b) { return a.round - b.round; });
+  }
+  function copyPicks(a) { return (a || []).map(function (p) { return { add_pid: String(p.add_pid), bid_dollars: int(p.bid_dollars), drop_pid: p.drop_pid ? String(p.drop_pid) : "" }; }); }
+  // the sheet's group goes into the drafts (or out of them, when it is back to MFL's version); runAt: the waiver run the drafts are for
+  function cartPut(S, bs, runAt, fid) {
+    var c = S.mk.cart || (S.mk.cart = { fid: fid, runAt: runAt || 0, rounds: {} });
+    if (!c.runAt && runAt) c.runAt = runAt;
+    var k = String(bs.round), old = c.rounds[k];
+    if (samePicks(bs.work, bs.mfl)) delete c.rounds[k];
+    else c.rounds[k] = { base: copyPicks(old ? old.base : bs.mfl), work: copyPicks(bs.work), stale: false };
+    if (!cartRounds(S).length) S.mk.cart = null;
+  }
+  // Before sending: every draft's group on MFL must still be what it was when the draft began. Returns the rounds that changed (marked).
+  function cartStale(S, now) {
+    var out = [];
+    cartRounds(S).forEach(function (r) { var d = draftOf(S, r), cur = picksOf(now, r); if (!samePicks(cur, d.base)) { d.stale = true; d.mflNow = copyPicks(cur); out.push(r); } });
+    return out;
+  }
+  // "Review" on a group that changed on MFL: the draft starts again from MFL's group as it is now (the owner's version is kept to edit)
+  function cartRebase(S, round) { var d = draftOf(S, round); if (d && d.stale) { d.base = copyPicks(d.mflNow); d.stale = false; d.mflNow = null; } }
+  // After Submit all: each group judged by what MFL holds now (`after`, null when it couldn't be read) against what was sent and what it held before.
+  function cartGrade(r, plan, after) {
+    var b = (r && r.body) || {};
+    return plan.map(function (g) {
+      var out = { round: g.round, want: g.picks, withdraw: !g.picks.length };
+      if (after) { var got = picksOf(after, g.round); out.state = samePicks(got, g.picks) ? "saved" : samePicks(got, g.base) ? "not" : "different"; }
+      else if (r && r.ok && b.ok && b.verify_known && b.verified && Array.isArray(b.verified.rounds)) out.state = samePicks(picksOf(pendRounds({ known: true, rounds: b.verified.rounds }), g.round), g.picks) ? "saved" : "different";
+      else out.state = "unknown";
+      if (out.state === "not") out.reason = r ? why(r) : "No answer from the worker.";
+      return out;
+    });
+  }
+  function cartBar(S) {
+    var m = S.mk, n = cartRounds(S).length;
+    if (!n) return m.cartNote ? '<div class="card"><div class="ex">' + esc(m.cartNote) + "</div></div>" : "";
+    var stale = cartRounds(S).some(function (r) { return draftOf(S, r).stale; });
+    return '<div class="card hl mkcart"><b>' + n + (n === 1 ? " group" : " groups") + " not sent</b><div class=\"ex\">" + (stale ? "A group changed on MFL. Review before you submit." : "Nothing goes to MFL until you submit.") + "</div>" +
+      btn("mkreview", "btn pri blk", "", "Review and submit") + "</div>";
+  }
+  // the review: every draft group, the roster and cap check for the whole plan, then one Submit all
+  function cartSheet(S) {
+    var m = S.mk, rs = cartRounds(S), out = "";
+    if (!rs.length) return sheet("Submit your bids", '<div class="ex">' + esc(m.cartNote || "Nothing to send.") + "</div>" + btn("mkclose", "btn blk", "", "Close"));
+    out += rs.map(function (r) {
+      var d = draftOf(S, r), body = d.work.length ? d.work.map(function (p, i) { var x = info(S, p.add_pid), dp = p.drop_pid && S.model ? S.model.byId[p.drop_pid] : null;
+        return '<div class="mu sm">' + (i + 1) + ". " + esc((x ? x.name : "Player " + p.add_pid) + " " + k$(p.bid_dollars) + " · " + (dp ? "drop " + dp.name : "no drop")) + "</div>"; }).join("") : '<div class="mu sm">Withdraw this group.</div>';
+      var was = d.base.length ? "On MFL now: " + d.base.map(function (p) { var x = info(S, p.add_pid); return (x ? x.name : p.add_pid) + " " + k$(p.bid_dollars); }).join(" · ") : "New group";
+      var flag = d.stale ? '<div class="sm warn"><b>Changed on MFL since you started this group.</b> ' + esc("On MFL now: " + (d.mflNow && d.mflNow.length ? d.mflNow.map(function (p) { var x = info(S, p.add_pid); return (x ? x.name : p.add_pid) + " " + k$(p.bid_dollars); }).join(" · ") : "no bids")) + "</div>" + btn("mkcartfix", "btn blk", ' data-v="' + r + '"', "Review group " + r) : "";
+      return '<div class="mkb"><div class="mkbt"><b>Group ' + r + "</b>" + btn("mkedit", "link", ' data-v="' + r + '"', "Edit") + "</div>" + body + (d.stale ? "" : '<div class="mu sm">' + esc(was) + "</div>") + flag + "</div>";
+    }).join("");
+    out += rosterCheck(S, groupsWith(S, null));
+    var stale = rs.some(function (r) { return draftOf(S, r).stale; }), can = !stale && !m.busy;
+    out += btn("mkcartsend", "btn pri blk", can ? "" : " disabled", esc(m.busy ? "Sending…" : "Submit all (" + rs.length + (rs.length === 1 ? " group)" : " groups)")));
+    out += m.cartDiscard ? '<div class="card hl"><b>Discard every unsent change?</b>' + btn("mkcartdrop", "btn blk", "", "Yes, discard") + btn("mkcartkeep", "btn blk", "", "Keep them") + "</div>"
+      : btn("mkcartask", "btn blk", m.busy ? " disabled" : "", "Discard unsent changes");
+    out += btn("mkclose", "btn blk", "", "Keep editing");
+    return sheet("Submit your bids", out);
+  }
+  function usedRounds(S) { return heldGroups(S).map(function (g) { return g.round; }).concat(cartRounds(S)); }
   function newRound(S) { var L = limits(S), max = L && L.max_rounds ? int(L.max_rounds) : 8, used = usedRounds(S); for (var r = 1; r <= max; r++) if (used.indexOf(r) < 0) return r; return 0; }
   // A new bid sheet for `pid` (null = edit group `round`). The group's picks as MFL holds them are `base`; `work` is what the owner shapes.
   function openBid(S, pid, round) {
     var L = limits(S), min = L && L.bbid_minimum ? int(L.bbid_minimum) : 1000;
-    var bs = { pid: pid ? String(pid) : null, round: round || 0, where: round ? String(round) : "", base: [], work: [], min: min, step: L && L.bbid_increment ? int(L.bbid_increment) : 1000, stale: false };
+    var bs = { pid: pid ? String(pid) : null, round: round || 0, where: round ? String(round) : "", base: [], mfl: [], work: [], min: min, step: L && L.bbid_increment ? int(L.bbid_increment) : 1000, stale: false };
     if (!round && !usedRounds(S).length) { bs.where = "new"; bs.round = newRound(S); }
     chooseWhere(S, bs, bs.where);
     return bs;
   }
   function chooseWhere(S, bs, where) {
     bs.where = where; bs.stale = false;
-    if (!where) { bs.round = 0; bs.base = []; bs.work = []; return; }
+    if (!where) { bs.round = 0; bs.base = []; bs.mfl = []; bs.work = []; return; }
     bs.round = where === "new" ? newRound(S) : int(where);
-    bs.base = where === "new" ? [] : picksOf(S.mk.pend.data, bs.round).map(function (p) { return Object.assign({}, p); });
+    // bs.mfl: the group as MFL holds it; bs.base: the group as the owner's plan has it (his draft, if any): what "changed" is measured against
+    var d = where === "new" ? null : draftOf(S, bs.round);
+    bs.mfl = where === "new" ? [] : copyPicks(picksOf(heldGroups(S), bs.round));
+    bs.base = d ? copyPicks(d.work) : bs.mfl.map(function (p) { return Object.assign({}, p); });
     bs.work = bs.base.map(function (p) { return Object.assign({}, p); });
     if (bs.pid && !bs.work.some(function (p) { return p.add_pid === bs.pid; })) bs.work.push({ add_pid: bs.pid, bid_dollars: bs.min, drop_pid: "", isNew: true });
   }
@@ -283,7 +358,7 @@
   // Keith 2026-11-28 phone review: "If we have 3 groups are we really going to 29???" Each group can award one player, so the worst case is every
   // group winning: a group adds one unless EVERY bid in it names a drop. The sheet's version of its group replaces MFL's (a new group is added).
   function groupsWith(S, bs) {
-    var held = S.mk.pend.state === "ok" ? S.mk.pend.data : [], out = held.filter(function (g) { return !bs || !bs.where || g.round !== bs.round; }).map(function (g) { return { round: g.round, picks: g.picks }; });
+    var held = planGroups(S), out = held.filter(function (g) { return !bs || !bs.where || g.round !== bs.round; }).map(function (g) { return { round: g.round, picks: g.picks }; });
     if (bs && bs.where && bs.round) out.push({ round: bs.round, picks: bs.work });
     return out.filter(function (g) { return g.picks.length; }).sort(function (a, b) { return a.round - b.round; });
   }
@@ -392,10 +467,10 @@
     return '<select class="mksel" data-act="' + act + '"' + (i == null ? "" : ' data-i="' + i + '"') + ' aria-label="Who to drop">' + opts + "</select>";
   }
   function bidSheet(S) {
-    var bs = S.mk.bs, x = bs.pid ? info(S, bs.pid) : null, groups = S.mk.pend.state === "ok" ? S.mk.pend.data : [];
+    var bs = S.mk.bs, x = bs.pid ? info(S, bs.pid) : null, groups = planGroups(S).filter(function (g) { return g.picks.length; });
     var title = x ? "Bid · " + x.name : "Edit group " + bs.round, out = "";
-    if (groups.length) out += '<div class="mkh">Your groups on MFL</div>' + groups.map(function (g) {
-      return '<div class="mu sm">Group ' + g.round + ": " + esc(g.picks.map(function (p) { var y = info(S, p.add_pid); return (y ? y.name : p.add_pid) + " " + k$(p.bid_dollars); }).join(" · ")) + "</div>";
+    if (groups.length) out += '<div class="mkh">Your groups</div>' + groups.map(function (g) {
+      return '<div class="mu sm">Group ' + g.round + (g.draft ? " (not sent)" : "") + ": " + esc(g.picks.map(function (p) { var y = info(S, p.add_pid); return (y ? y.name : p.add_pid) + " " + k$(p.bid_dollars); }).join(" · ")) + "</div>";
     }).join("");
     if (bs.pid) {
       var nr = newRound(S), opts = '<option value=""' + (bs.where ? "" : " selected") + ">Choose a group…</option>" + groups.map(function (g) {
@@ -414,12 +489,12 @@
           '<div class="mkbr">' + btn("mkamt", "ib", ' data-i="' + i + '" data-v="-1" aria-label="Lower bid"', "−") + '<span class="trcapbox">$<input class="mkamtin" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="' + Math.round(p.bid_dollars / 1000) + '" data-i="' + i + '" aria-label="Bid, in thousands">K</span>' +
           btn("mkamt", "ib", ' data-i="' + i + '" data-v="1" aria-label="Raise bid"', "+") + dropSelect(S, "mkdrop", i, p.drop_pid) + "</div>" + capLine(S, p.bid_dollars, p.drop_pid) + dropLine(S, p.drop_pid) + "</div>";
       }).join("") : '<div class="mu sm">Every bid in this group is withdrawn.</div>';
+      if (bs.where !== "new" && !samePicks(bs.base, bs.mfl)) out += '<div class="mu sm">' + esc(bs.mfl.length ? "On MFL now: " + bs.mfl.map(function (p) { var y = info(S, p.add_pid); return (y ? y.name : p.add_pid) + " " + k$(p.bid_dollars); }).join(" · ") : "Not on MFL yet: this group is new.") + "</div>";
       out += '<div class="ex">' + (bs.where === "new" ? "A separate pickup: it can win along with your other groups." : "Only one bid in this group can win. MFL tries them in this order.") + "</div>" + rosterCheck(S, groupsWith(S, bs));
     }
-    if (bs.stale) out += '<div class="card hl"><b>This group changed on MFL. Nothing was sent.</b>' + btn("mkreload", "btn blk", "", "Reload group and review") + "</div>";
-    var can = bs.where && changed(bs) && !bs.stale && !S.mk.busy && bs.round > 0;
-    var label = S.mk.busy ? "Sending…" : !bs.work.length && bs.base.length ? "Withdraw group " + bs.round : "Submit group " + (bs.round || "");
-    out += btn("mksend", "btn pri blk", can ? "" : " disabled", esc(label)) + btn("mkclose", "btn blk", "", "Cancel");
+    var can = bs.where && changed(bs) && !S.mk.busy && bs.round > 0;
+    var label = !bs.work.length && bs.base.length ? "Withdraw group " + bs.round : bs.pid ? "Add to my bids" : "Save group " + (bs.round || "");
+    out += btn("mksave", "btn pri blk", can ? "" : " disabled", esc(label)) + '<div class="mu sm ctr">Nothing goes to MFL until you tap Submit all.</div>' + btn("mkclose", "btn blk", "", "Cancel");
     return sheet(title, out);
   }
   function addSheet(S) {
@@ -457,6 +532,7 @@
   }
   function layer(S) {
     if (S.sheet === "mkbid" && S.mk.bs) return bidSheet(S);
+    if (S.sheet === "mkcart") return cartSheet(S);
     if (S.sheet === "mkadd" && S.mk.ad) return addSheet(S);
     if (S.sheet === "mkhot") return hotInfo();
     if (S.sheet === "mkcols") return colsInfo(S);
@@ -505,5 +581,6 @@
 
   return { fresh: fresh, screen: screen, layer: layer, scoreMap: scoreMap, faIds: faIds, hotList: hotList, coldList: coldList, pendRounds: pendRounds, picksOf: picksOf, samePicks: samePicks,
     gameLine: gameLine, short: short, projMap: projMap, profileBlock: profileBlock, worstCase: worstCase, groupsWith: groupsWith, rosterCheck: rosterCheck, pool: pool, trending: trending, action: action, availability: availability, windowLine: windowLine, openBid: openBid, chooseWhere: chooseWhere, changed: changed,
-    move: move, amount: amount, typed: typed, wire: wire, why: why, bidOutcome: bidOutcome, addOutcome: addOutcome, info: info, UPS_POS: UPS_POS, GROUPS: GROUPS, pad4: pad4 };
+    move: move, amount: amount, typed: typed, wire: wire, why: why, bidOutcome: bidOutcome, addOutcome: addOutcome, info: info, UPS_POS: UPS_POS, GROUPS: GROUPS, pad4: pad4,
+    cartRounds: cartRounds, draftOf: draftOf, planGroups: planGroups, cartPut: cartPut, cartStale: cartStale, cartRebase: cartRebase, cartGrade: cartGrade };
 });

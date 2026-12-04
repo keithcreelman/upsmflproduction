@@ -611,6 +611,11 @@ button.btnrow{cursor:pointer}
 .mkbadge{display:inline-block;font-size:12px;color:var(--mu);border:1px dashed var(--bd);border-radius:10px;padding:3px 8px;white-space:nowrap}
 .mkh{display:block;font-weight:700;margin:10px 0 4px}
 .mkgh{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-bottom:1px solid var(--bd)}
+/* Keith 2026-12-04 ruling: unsent bid groups are unmistakable (dashed edge, a "Not sent" tag in the warning color) */
+.mkgh .mknotsent{margin-left:8px;margin-right:auto;color:var(--wn);border:1px solid var(--wn);border-radius:999px;padding:1px 8px;font-size:12px;font-weight:700}
+.card.mkdraft{border-style:dashed;border-color:var(--wn)}
+.mkcart{margin-bottom:12px}
+.mkcart .btn{margin-top:8px}
 .mksel{width:100%;max-width:100%;box-sizing:border-box;min-height:44px;font-size:16px;border:1px solid var(--bd);border-radius:10px;background:var(--sf);color:var(--tx);padding:0 10px;margin:4px 0}
 .mkb{border:1px solid var(--bd);border-radius:10px;padding:8px 10px;margin:6px 0;display:flex;flex-direction:column;gap:4px}
 .mkbt{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
