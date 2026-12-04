@@ -109,6 +109,8 @@
   S.calUi = S.submitMode && U.calendar ? U.calendar : null;
   // Front Office (MFL home message 7, as site/team_operations links it): where contract actions the phone can't send yet are done (site review A-03)
   S.foUrl = "https://www48.myfantasyleague.com/" + encodeURIComponent(String(cfg.season)) + "/home/" + encodeURIComponent(String(cfg.leagueId)) + "?MODULE=MESSAGE7";
+  // site review B-02: Market's drop picker uses the profile's own drop check (cut price, charge season, locked by kickoff)
+  S.dropCheck = U.views && U.views.dropCheck ? U.views.dropCheck : null;
   S.mflPlayerUrl = function (pid) { return "https://www48.myfantasyleague.com/" + encodeURIComponent(String(cfg.season)) + "/player?L=" + encodeURIComponent(String(cfg.leagueId)) + "&P=" + encodeURIComponent(String(pid)); };
   S.lgSub = "scores";
 
@@ -1574,6 +1576,7 @@
   function mkGo(pid) {
     var a = MK().action(S, pid);
     if (!mkMe()) { openProfile(pid, false, true); return; }   // the shared profile says how to sign in
+    if ((a.kind === "bid" || a.kind === "add") && S.penalty.state === "idle") loadPenalty(false);   // B-02: the drop picker's cut prices
     if (a.kind === "bid") { S.mk.bs = MK().openBid(S, pid, a.held || 0); S.sheet = "mkbid"; render(); }
     else if (a.kind === "add") { S.mk.ad = { pid: String(pid), drop: "" }; S.sheet = "mkadd"; render(); }
   }
@@ -1588,7 +1591,7 @@
     else if (act === "mkcols") { S.sheet = "mkcols"; render(); }
     else if (act === "mkp" && pid) { var mkBackSheet = S.sheet; S.sheet = null; openProfile(pid, false, true); if (S.ret) S.ret.sheet = mkBackSheet; }   // the same player profile as everywhere else; A7 (11-30): Close returns to the bid sheet, the draft kept
     else if (act === "mkgo" && pid) mkGo(pid);
-    else if (act === "mkedit" && v) { if (!mkMe()) return; m.bs = M.openBid(S, null, parseInt(v, 10)); S.sheet = "mkbid"; render(); }
+    else if (act === "mkedit" && v) { if (!mkMe()) return; if (S.penalty.state === "idle") loadPenalty(false); m.bs = M.openBid(S, null, parseInt(v, 10)); S.sheet = "mkbid"; render(); }
     else if (act === "mkmv" && bs) { M.move(bs, i, v === "1" ? 1 : -1); render(true); }
     else if (act === "mkamt" && bs) { M.amount(bs, i, v === "1" ? 1 : -1); render(true); }
     else if (act === "mkrm" && bs && bs.work[i]) { bs.work.splice(i, 1); render(true); }
