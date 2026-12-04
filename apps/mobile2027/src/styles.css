@@ -1260,3 +1260,40 @@ button:not(:disabled):not([aria-disabled="true"]):active{background-color:var(--
 .k2 .k2t small{display:block;font-size:12px;color:var(--mu)}
 .k2 .k2t[aria-expanded="true"]{border-color:var(--ac)}
 .kyr b{font-size:15px;white-space:nowrap}
+/* ---------- Look and feel, part 3 (site review D-02 / D-03, Keith 2026-12-04 "Merge and deploy then next"): content above controls ---------- */
+/* D-02: one 44px context bar: [logo] Team ▾ · Week ▾ · ⓘ (the team card and the full-width week box were two big blocks) */
+.ctxbar .tp{min-height:44px;padding:2px 10px;gap:8px;border:1px solid var(--bd)}
+.ctxbar .tpi{flex:0 0 28px;width:28px;height:28px;border-radius:6px}
+.ctxbar .tpt small{font-size:12px}
+.ctxbar .tpt b{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctxbar .wsel{flex:0 0 auto;display:flex;flex-direction:column;justify-content:center;width:auto;min-height:44px;padding:2px 10px;border:1px solid var(--bd)}
+.ctxbar .wsel .r1{min-height:0;gap:4px;align-items:center}
+.ctxbar .wsel .w1{font-size:15px;font-weight:600;white-space:nowrap}
+.ctxbar .wsel .w2{font-size:12px}
+.ctxbar .wsel .go{margin-left:2px;font-size:12px}
+/* the roster counts sit under the Starting lineup title in its card */
+.lsh{flex-wrap:wrap}
+.lsh .lcap{flex-basis:100%;padding:0;margin-top:-2px}
+/* D-03: Scores' context row (team picker, week), and its links on one line */
+.scctx{display:flex;gap:8px;align-items:stretch}
+.scctx .mksel{flex:1 1 auto;min-width:0;width:auto}
+/* Keith 2026-12-04 ("these look off center and likely could use their own box"): the links are one bordered strip of equal, centered cells,
+   like the switches; "All matchups" no longer carries the old button's bottom margin (that set it higher than its neighbor) */
+.sclinks{display:flex;align-items:stretch;margin:0 0 8px;border:1px solid var(--bd);border-radius:10px;overflow:hidden;background:var(--sf)}
+.sclinks .link,.sclinks .scallb{flex:1 1 0;min-width:0;min-height:44px;margin:0;padding:4px 6px;border:0;border-right:1px solid var(--bd);border-radius:0;background:transparent;display:flex;align-items:center;justify-content:center;text-align:center;font-size:13px;font-weight:600;line-height:1.2;color:var(--ac)}
+.sclinks .link:last-child{border-right:0}
+.sclinks .scallb.on{background:var(--s2);color:var(--tx)}
+/* D-02 / D-06: MFL's franchise logos are wide banners squeezed into a small square; in the context bar the team's name needs the room more */
+.ctxbar .tpi{display:none}
+/* on the smallest phones the week button drops "current" so the team's name fits ("Played" stays: it changes what is drawn) */
+/* on the smallest phones the team's whole name shows: the "Viewing" label goes and the name may take two lines in the same 44px bar; the week
+   drops "current" ("Played" stays: it changes what is drawn) */
+@media (max-width:360px){.ctxbar .wsel:not(.past) .w2{display:none}.ctxbar .tpt small{display:none}.ctxbar .tpt b{white-space:normal;overflow:visible;line-height:1.15}}
+/* Keith 2026-12-04 ("this should center"): on a screen wider than the app column (a tablet or a computer), a sheet opens as a centered dialog,
+   not docked to the bottom; on a phone it still slides up from the bottom. The grab handle only means something on a phone. */
+@media (min-width:480px){
+  .layer{justify-content:center;align-items:center;padding:16px}
+  .layer .sheet{width:100%;max-height:85%;border-bottom:1.5px solid var(--bs);border-radius:20px;box-shadow:0 12px 32px rgba(0,0,0,.5);padding-bottom:14px}
+  .layer .sheet.full{height:85%;max-height:85%}
+  .layer .sheet .grab{display:none}
+}

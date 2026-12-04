@@ -76,10 +76,11 @@
 
   // ---------- Team screen ----------
   // The team picker row carries the Team screen's ONE help control (ⓘ). Its text depends on the tab (tabviews.helpHtml).
-  function teamPicker(t) {
-    return '<div class="tprow"><button class="tp" data-act="teams" aria-label="Viewing ' + esc(t.name) + '. Change team">' +
+  // site review D-02: the team and the week are one context bar (team, week, help), so the roster starts higher; weekBtn is "" where no week applies
+  function teamPicker(t, weekBtn) {
+    return '<div class="tprow ctxbar"><button class="tp" data-act="teams" aria-label="Viewing ' + esc(t.name) + '. Change team">' +
       '<span class="tpi"><img alt="" data-chain="' + esc(JSON.stringify(t.icon ? [t.icon] : [])) + '" referrerpolicy="no-referrer"></span>' +
-      '<span class="tpt"><small>Viewing</small><b>' + esc(t.name) + "</b></span><span class=\"go\" aria-hidden=\"true\">▾</span></button>" +
+      '<span class="tpt"><small>Viewing</small><b>' + esc(t.name) + "</b></span><span class=\"go\" aria-hidden=\"true\">▾</span></button>" + (weekBtn || "") +
       '<button class="ib" data-act="help" aria-label="Help for this screen">ⓘ</button></div>';
   }
   function helpSheet(S) {
@@ -101,10 +102,9 @@
   function weekBar(S, wi) {
     if (!wi.cur) return "";
     var past = wi.past, ahead = !past && wi.sel > wi.cur;
+    // site review D-02 (Keith 2026-12-04 "next"): a compact week button that sits in the context bar beside the team; a past week says Played
     return '<button class="wsel' + (past ? " past" : "") + '" data-act="weeks" aria-label="Week ' + wi.sel + (past ? ", past" : ahead ? ", ahead" : ", current") + '. Change week"><span class="r1"><span class="w1">Week ' + wi.sel +
-      '</span><span class="w2">' + (past ? "past" : ahead ? "ahead" : "current") + '</span><span class="go" aria-hidden="true">▾</span></span>' +
-      // R6: the current week carries no "As MFL has it" provenance chip; a past week keeps its "Played" label (it changes what is drawn)
-      (past ? '<span class="r2">' + chip("", "Played") + "</span>" : "") + "</button>";
+      '</span><span class="go" aria-hidden="true">▾</span></span><span class="w2">' + (past ? "Played" : ahead ? "ahead" : "current") + "</span></button>";
   }
   // The week sheet (Keith 2026-11-28: "Show current week as an option, prior weeks as a dropdown then future weeks. Not one list"): the current week,
   // then the played weeks folded away (open while one of them is on screen), then the later weeks (set ahead, when the worker checks a future week).
@@ -376,7 +376,9 @@
       var pl = !!plan && !past, ch = pl && plan.changed.indexOf(x.slot.id) >= 0;
       return x.player ? row(x.player, S, { tag: x.slot.tag, wk: wk, past: past, plan: pl, planned: ch && !S.submitMode ? "Planned" : "", problem: !past && (R.onBye(x.player, wk) || (function () { var c = R.injuryChip(S, x.player); return !!(c && (c.kind === "out" || c.kind === "res")); })()) }) : emptyRow(x.slot, !past, pl);
     }).concat(lineup.extra.map(function (p) { return row(p, S, { wk: wk, past: past }); }), (lineup.unresolved || []).map(unresolvedRow)).join("");
-    return '<div class="card rows lsec"><div class="lsh"><span class="t"><b>' + esc(lineupCount(lineup)) + "</b>" + (past ? "" : esc(projTotal(S, lineup))) + "</span></div>" + rows + "</div>";
+    // D-02: the roster counts are a small second line of this card's header (they were their own line above the controls)
+    return '<div class="card rows lsec"><div class="lsh"><span class="t"><b>' + esc(lineupCount(lineup)) + "</b>" + (past ? "" : esc(projTotal(S, lineup))) + "</span>" +
+      (past ? "" : countsLine(t, S.model.limits).replace('<div class="cap">', '<div class="cap lcap">')) + "</div>" + rows + "</div>";
   }
 
   // ---------- R12: the Lineup planner (plan only, never submitted) ----------
@@ -657,13 +659,13 @@
   function rosterBody(S) {
     var t = team(S), m = S.model, sel = R.weekInfo(S), wi = R.viewWeek(S), out = "";
     var weekAware = S.view === "lineup";
-    out += teamPicker(t) + countsLine(t, m.limits);
+    out += teamPicker(t, weekAware ? weekBar(S, sel) : "");
     var coh = R.lineupCoherence(S, t);
-    if (!coh.ok) return out + dataUnavailableCard(S, t, coh);
+    if (!coh.ok) return out + countsLine(t, m.limits) + dataUnavailableCard(S, t, coh);   // the counts are part of what doesn't add up: kept here
     if (S.load.core !== "ok" && S.load.coreNotes && S.load.coreNotes.length) {
       out += '<div class="card warnc"><h2>Not everything loaded</h2>' + S.load.coreNotes.map(function (n) { return '<div class="ex">' + esc(n) + "</div>"; }).join("") + "</div>";
     }
-    out += (weekAware ? weekBar(S, sel) : nowLine(wi)) + seg(S.view);
+    out += seg(S.view) + (weekAware ? "" : nowLine(wi) + countsLine(t, m.limits));   // D-02: Lineup carries the counts in its card's header
 
     // A past week (Lineup and Performance only): only what MFL recorded for that week.
     if (weekAware && sel.past) {

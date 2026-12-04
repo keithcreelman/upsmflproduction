@@ -118,8 +118,9 @@
   // team's three first, then the league), the chosen game's header (both teams, scores, projections, a win bar, records, players and minutes left),
   // slot-by-slot rows with the slot in the middle (flex slots included), each player's points over his projection, his NFL result and injury tag,
   // then the bench and the All-Play board. ----
+  // site review D-03: the team picker sits in one context row with the week (no separate "Team" label line); the picker still names itself
   function picker(S, fid) {
-    return '<label class="mkh" for="scteam">Team</label><select id="scteam" class="mksel" data-act="scteam">' + teamsOf(S).map(function (t) {
+    return '<select id="scteam" class="mksel" data-act="scteam" aria-label="Team">' + teamsOf(S).map(function (t) {
       return '<option value="' + esc(t.id) + '"' + (t.id === fid ? " selected" : "") + ">" + esc(t.name) + (S.me && S.me.signedIn && S.me.fid === t.id ? " (you)" : "") + "</option>";
     }).join("") + "</select>";
   }
@@ -164,8 +165,12 @@
         cap = '<div class="scgcap"><span class="sctag">Non-division</span><span class="sm">' + (T ? "<b>" + esc(divName(me)) + " " + T.rec + "</b> " : esc(divName(me)) + " ") + '<span class="mu">vs</span> ' + esc(divName(od[0])) + "</span></div>";
       }
     }
-    return cap + (row ? '<div class="scgames" role="group" aria-label="Your games this week">' + row + "</div>" : "") +
-      (P.rest.length ? btn("scall", "btn blk scallb" + (other ? " on" : ""), "", other ? "All matchups · viewing " + esc(abbr(S, sel[0]) + " vs " + abbr(S, sel[1])) : "All matchups") : "");
+    return cap + (row ? '<div class="scgames" role="group" aria-label="Your games this week">' + row + "</div>" : "") + links(S, P, sel, other);
+  }
+  // D-03: All matchups, NFL scores and Scoring settings are three small links on one line (they were three full-width buttons above the score)
+  function links(S, P, sel, other) {
+    return '<div class="sclinks">' + (P.rest.length ? btn("scall", "link scallb" + (other ? " on" : ""), "", other ? "All matchups · viewing " + esc(abbr(S, sel[0]) + " vs " + abbr(S, sel[1])) : "All matchups") : "") +
+      btn("scnfl", "link", "", "NFL scores") + (S.nflRoutes === false ? "" : btn("scrules", "link", "", "Scoring settings")) + "</div>";
   }
   // ---- divisions (Keith 2026-11-28: "This should be grouped based on the matchups. Either we're playing divisional or [not]. Highlight this... block
   // it off"). Each team's division comes from MFL's league settings (model.divisions). UPS plays a week either inside the divisions (each division's
@@ -499,9 +504,11 @@
     }
     if (!c) return wb + (r.state === "error" ? '<div class="card hl"><b>Couldn’t read live scoring.</b><div class="ex">' + esc(r.why || "") + "</div>" + btn("scretry", "btn blk", "", "Try again") + "</div>" : '<div class="ex pad">Loading live scoring…</div>');
     var fid = viewFid(S), P = pairs(c, fid), sel = pick(S, P.mine.concat(P.rest));
-    if (!sel) return wb + picker(S, fid) + '<div class="ex pad">No games this week.</div>' + allPlay(S, c);
+    // D-03: one context row (team, week), the team's games, one line of links, then the matchup: the score is on screen without scrolling
+    var top = '<div class="ctxbar scctx">' + picker(S, fid) + wb + "</div>";
+    if (!sel) return top + '<div class="ex pad">No games this week.</div>' + allPlay(S, c);
     var A = c.team(sel[0]), B = c.team(sel[1]);
-    return wb + picker(S, fid) + mine(S, c, P, sel) + '<div class="scbtns">' + btn("scnfl", "btn", "", "NFL scores") + (S.nflRoutes === false ? "" : btn("scrules", "btn", "", "Scoring settings")) + "</div>" + '<div class="card scmu">' + header(S, c, A, B) + details(S, c, h, A, B) + "</div>" + allPlay(S, c) + projCard(S, c);
+    return top + mine(S, c, P, sel) + '<div class="card scmu">' + header(S, c, A, B) + details(S, c, h, A, B) + "</div>" + allPlay(S, c) + projCard(S, c);
   }
   // MFL nflSchedule -> { week, clubs: { CLUB: { us, them, final, secs } } }, or null when it is not that shape
   function parseNfl(j) {
