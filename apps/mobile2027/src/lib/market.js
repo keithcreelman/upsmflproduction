@@ -8,10 +8,10 @@
    answer (/api/waivers/availability), never re-derived here. This file only draws and builds; it has no network code. */
 (function (root, factory) {
   var req = typeof require === "function";
-  var api = factory(req ? require("./format.js") : root.UPS2027.format, req ? require("./photo.js") : root.UPS2027.photo);
+  var api = factory(req ? require("./format.js") : root.UPS2027.format, req ? require("./photo.js") : root.UPS2027.photo, req ? require("./trades.js") : root.UPS2027.trades);
   if (typeof module === "object" && module.exports) module.exports = api;
   else { root.UPS2027 = root.UPS2027 || {}; root.UPS2027.market = api; }
-})(typeof self !== "undefined" ? self : this, function (F, PH) {
+})(typeof self !== "undefined" ? self : this, function (F, PH, TR) {
   "use strict";
   var esc = F.esc;
   function pad4(x) { var s = String(x == null ? "" : x).trim(); return s ? ("0000" + s).slice(-4) : ""; }
@@ -296,13 +296,34 @@
     return { now: t.counts.active, adds: adds, total: t.counts.active + adds.length, max: rosterMax(S), twice: twice };
   }
   function listRounds(r) { return r.length === 1 ? "group " + r[0] : "groups " + r.slice(0, -1).join(", ") + " and " + r[r.length - 1]; }
+  // Site review B-04: cap space now (the Contracts screen's figure: the league cap minus the team's cap charge, lib/trades.js capRoom) and after a
+  // bid wins (canon §A4: the bid amount becomes his salary this season). A drop's effect is not netted in here: its cut price is shown on its own.
+  function capNow(S) { var t = myTeam(S); return t && TR && TR.capRoom ? TR.capRoom(S, t.id) : null; }
+  function capLine(S, dollars) {
+    var c = capNow(S); if (c == null || !(dollars >= 0)) return "";
+    var after = c - dollars, over = after < 0;
+    return '<div class="mu sm' + (over ? " warn" : "") + '">' + esc("Cap space " + (c < 0 ? "−" + k$(-c) : k$(c)) + " → " + (over ? "−" + k$(-after) : k$(after)) + " if this wins" + (over ? " · over the cap" : "")) + "</div>";
+  }
+  // the chosen drop's cut price and the season it is charged to (the profile's drop check); why not, when the check refuses him
+  function dropLine(S, pid) {
+    if (!pid || !S.dropCheck || !S.model) return "";
+    var p = S.model.byId[pid]; if (!p) return "";
+    var dc = S.dropCheck(S, p, true);
+    return '<div class="mu sm' + (dc.ok ? "" : " warn") + '">' + esc(dc.ok ? "Dropping " + p.name + ": cut " + (dc.exempt ? "$0" : k$(dc.penalty)) + (dc.season ? " on the " + dc.season + " cap" : "") : "Dropping " + p.name + ": " + dc.why) + "</div>";
+  }
+  function capWorst(S, groups) {
+    var c = capNow(S); if (c == null || !groups.length) return "";
+    var top = groups.reduce(function (s, g) { return s + g.picks.reduce(function (m, p) { return Math.max(m, Number(p.bid_dollars) || 0); }, 0); }, 0), after = c - top, over = after < 0;
+    return '<div class="sm' + (over ? " warn" : "") + '">' + esc("If every group wins its biggest bid: " + k$(top) + " of salary · cap space " + (over ? "−" + k$(-after) : k$(after)) + (over ? ", over the cap" : "")) + "</div>";
+  }
   function rosterCheck(S, groups) {
     var w = worstCase(S, groups); if (!w || !groups.length) return "";
     var over = w.max && w.total > w.max;
     var head = over ? "If every group wins: " + w.total + " players, over the " + w.max + " max by " + (w.total - w.max) + ". Add a drop to a bid." : "If every group wins: " + w.total + " of " + w.max + " players.";
     var sub = w.now + " now" + (w.adds.length ? " · +1 each from " + listRounds(w.adds) : " · every bid has a drop");
     var dup = w.twice.map(function (id) { var d = S.model && S.model.byId[id]; return (d ? d.name : "Player " + id) + " is the drop in more than one group; he can only be dropped once."; });
-    return '<div class="mkchk' + (over || dup.length ? " warn" : "") + '"><b>' + esc(head) + '</b><div class="mu sm">' + esc(sub) + "</div>" + dup.map(function (x) { return '<div class="sm">' + esc(x) + "</div>"; }).join("") + "</div>";
+    var cw = capWorst(S, groups);
+    return '<div class="mkchk' + (over || dup.length || / warn"/.test(cw) ? " warn" : "") + '"><b>' + esc(head) + '</b><div class="mu sm">' + esc(sub) + "</div>" + cw + dup.map(function (x) { return '<div class="sm">' + esc(x) + "</div>"; }).join("") + "</div>";
   }
   function rosterLine(S, p) {
     var t = myTeam(S), L = limits(S), max = L && L.roster_size ? int(L.roster_size) : (S.model && S.model.limits.roster) || 0;
@@ -311,11 +332,18 @@
     var txt = p.drop_pid ? "Roster stays at " + t.counts.active : "Roster goes to " + n;
     return '<div class="mu sm' + (!p.drop_pid && max && n > max ? " warn" : "") + '">' + esc(txt) + (!p.drop_pid && max && n > max ? " · over the " + max + "-player limit without a drop" : "") + "</div>";
   }
+  // Site review B-02: the same check as the profile's Drop button (cut price, charge season, locked by kickoff), each choice with its cut price;
+  // one the check refuses can't be chosen and says why. The 27-player minimum is not a reason here: a drop with a bid or an add is a swap.
+  // Sorted by position, then salary (highest first). A drop already in a bid stays selectable as it is, so nothing changes without the owner.
+  var POS_SORT = { QB: 1, RB: 2, WR: 3, TE: 4, PK: 5, PN: 6, DL: 7, LB: 8, DB: 9 };
   function dropSelect(S, act, i, cur) {
-    var t = myTeam(S);
-    var opts = '<option value="">No drop</option>' + (t ? t.players.slice().sort(function (a, b) { return a.name.localeCompare(b.name); }).map(function (p) {
-      return '<option value="' + esc(p.id) + '"' + (String(cur) === String(p.id) ? " selected" : "") + ">" + esc("Drop " + p.name + " " + p.pos + (p.status !== "active" ? " (" + p.status.toUpperCase() + ")" : "")) + "</option>";
-    }).join("") : "");
+    var t = myTeam(S), chk = S.dropCheck;
+    var mine = t ? t.players.filter(function (p) { return p.status === "active" || p.status === "ir" || p.status === "taxi"; }) : [];
+    var opts = '<option value="">No drop</option>' + mine.sort(function (a, b) { return (POS_SORT[a.pos] || 99) - (POS_SORT[b.pos] || 99) || (Number(b.salary) || 0) - (Number(a.salary) || 0) || a.name.localeCompare(b.name); }).map(function (p) {
+      var sel = String(cur) === String(p.id), dc = chk ? chk(S, p, true) : null;
+      var tail = dc && dc.ok ? " · cut " + (dc.exempt ? "$0" : k$(dc.penalty)) : dc ? " · " + dc.why.replace(/\.$/, "") : "";
+      return '<option value="' + esc(p.id) + '"' + (sel ? " selected" : "") + (dc && !dc.ok && !sel ? " disabled" : "") + ">" + esc("Drop " + p.name + " " + posText(p.pos) + (p.status !== "active" ? " (" + p.status.toUpperCase() + ")" : "") + tail) + "</option>";
+    }).join("");
     return '<select class="mksel" data-act="' + act + '"' + (i == null ? "" : ' data-i="' + i + '"') + ' aria-label="Who to drop">' + opts + "</select>";
   }
   function bidSheet(S) {
@@ -339,7 +367,7 @@
           '<span class="mkmv">' + btn("mkmv", "ib", ' data-i="' + i + '" data-v="-1" aria-label="Move up"' + (i ? "" : " disabled"), "▲") + btn("mkmv", "ib", ' data-i="' + i + '" data-v="1" aria-label="Move down"' + (i < bs.work.length - 1 ? "" : " disabled"), "▼") +
           btn("mkrm", "ib", ' data-i="' + i + '" aria-label="Withdraw this bid"', "✕") + "</span></div>" +
           '<div class="mkbr">' + btn("mkamt", "ib", ' data-i="' + i + '" data-v="-1" aria-label="Lower bid"', "−") + '<span class="trcapbox">$<input class="mkamtin" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="' + Math.round(p.bid_dollars / 1000) + '" data-i="' + i + '" aria-label="Bid, in thousands">K</span>' +
-          btn("mkamt", "ib", ' data-i="' + i + '" data-v="1" aria-label="Raise bid"', "+") + dropSelect(S, "mkdrop", i, p.drop_pid) + "</div></div>";
+          btn("mkamt", "ib", ' data-i="' + i + '" data-v="1" aria-label="Raise bid"', "+") + dropSelect(S, "mkdrop", i, p.drop_pid) + "</div>" + capLine(S, p.bid_dollars) + dropLine(S, p.drop_pid) + "</div>";
       }).join("") : '<div class="mu sm">Every bid in this group is withdrawn.</div>';
       out += '<div class="ex">' + (bs.where === "new" ? "A separate pickup: it can win along with your other groups." : "Only one bid in this group can win. MFL tries them in this order.") + "</div>" + rosterCheck(S, groupsWith(S, bs));
     }
@@ -352,7 +380,7 @@
   function addSheet(S) {
     var ad = S.mk.ad, x = info(S, ad.pid);
     var out = '<div class="ex">' + esc((x ? posText(x.pos) + " · " + (x.club || "FA") + " · " : "") + "$1K · 1 year · first come, first served") + "</div>" +
-      dropSelect(S, "mkadddrop", null, ad.drop) + rosterLine(S, { drop_pid: ad.drop }) +
+      dropSelect(S, "mkadddrop", null, ad.drop) + rosterLine(S, { drop_pid: ad.drop }) + capLine(S, 1000) + dropLine(S, ad.drop) +
       btn("mkaddsend", "btn pri blk", S.mk.busy ? " disabled" : "", S.mk.busy ? "Adding…" : "Add now") + btn("mkclose", "btn blk", "", "Cancel");
     return sheet("Add · " + (x ? x.name : "Player " + ad.pid), out);
   }

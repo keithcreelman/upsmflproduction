@@ -1,0 +1,179 @@
+// UPS 2.0 Beta: cap in every money decision in Market (site review B-04 and B-02, Keith 2026-12-04 "Go"), in the real app against a fake worker.
+//   B-04  the bid sheet shows cap space now and after each bid wins (canon §A4: the bid becomes his salary this season), and the worst case
+//         if every group wins its biggest bid; the add sheet the same for its $1K. The cap figure is the Contracts screen's own (lib/trades.js
+//         capRoom); a drop is never netted in: its cut price is its own line, with the season it is charged to (the worker's answer)
+//   B-02  the drop picker uses the profile's drop check: each choice with its cut price, a refused one (locked, cut price not confirmed) can't
+//         be chosen and says why, sorted by position then salary; the 27-player minimum is not a reason (a drop with an add is a swap)
+//   node tests/mobile2027_market_cap.test.mjs
+import fs from "node:fs";
+import path from "node:path";
+import { createRequire } from "node:module";
+import vm from "node:vm";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { t, test, run } from "./fixtures/mini_test.mjs";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const SRC = path.join(HERE, "..", "apps", "mobile2027", "src");
+const FX = JSON.parse(fs.readFileSync(path.join(HERE, "fixtures/mobile2027/public_reads.json"), "utf8"));
+const BUILD = await import(pathToFileURL(path.join(HERE, "..", "apps", "mobile2027", "scripts", "build.mjs")).href);
+const INJURY_PURE = BUILD.derivedBytes(BUILD.DERIVED[0], path.join(HERE, "fixtures/mobile2027/shared")).toString("utf8");
+const MK = (await import(pathToFileURL(path.join(SRC, "lib", "market.js")).href)).default;
+const read = (rel) => fs.readFileSync(path.join(SRC, rel), "utf8");
+const tick = async (n = 30) => { for (let i = 0; i < n; i++) await new Promise((r) => setTimeout(r, 0)); };
+const text = (h) => h.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
+
+const ME = "0010";
+const team = (fid) => FX.roster_workbench.teams.find((x) => x.franchise_id === fid);
+// Free agents: three trending (a QB, a WR, an LB), one team defense (never shown), and a quiet RB.
+const FA = [
+  { id: "90001", name: "Rudolph, Mason", position: "QB", team: "PIT" }, { id: "90002", name: "Aiyuk, Brandon", position: "WR", team: "WAS" },
+  { id: "90003", name: "Linebacker, Larry", position: "LB", team: "BAL" }, { id: "0517", name: "Giants, New York", position: "Def", team: "NYG" },
+  { id: "90004", name: "Quiet, Ronnie", position: "RB", team: "CIN" },
+];
+const HOT = [{ id: "90001", percent: 27.4 }, { id: "0517", percent: 26.3 }, { id: "90002", percent: 14.6 }, { id: "90003", percent: 3.1 }];
+
+function boot(opts = {}) {
+  const W = { size: opts.rosterSize || 30, mode: opts.mode || "bbid", label: opts.label != null ? opts.label : "Sat Nov 28, 9:00 AM ET", rounds: (opts.rounds || []).map((r) => ({ round: r.round, picks: r.picks.map((p) => ({ ...p })) })), posts: [], roster: team(ME).players.map((p) => p.id),
+    loseReply: 0, dropWrite: 0, sneak: null, refuse: null };
+  const calls = [];
+  const answer = (status, body) => ({ ok: status < 400, status, text: async () => JSON.stringify(body), headers: { get: () => "" } });
+  const players = FX.roster_workbench.teams.flatMap((tm) => tm.players.map((p) => ({ id: p.id, name: p.name, position: p.position, team: p.nfl_team }))).concat(FA);
+  const fetchFake = async (url, o) => {
+    const u = new URL(url), p = u.pathname, m = (o && o.method) || "GET", b = o && o.body ? JSON.parse(o.body) : null, T = u.searchParams.get("TYPE");
+    calls.push({ url, path: p, method: m, body: b });
+    if (m === "POST") W.posts.push({ path: p, key: o.headers["Idempotency-Key"], body: b });
+    if (p === "/api/me") return answer(200, { configured: true, franchise_id: ME, franchise_name: "Blake Bombers" });
+    if (p === "/api/waivers/state") return answer(200, { ok: true, write_enabled: true, window: { mode: W.mode, next_bbid_run_label: W.label, fcfs_closes_label: W.mode === "fcfs" ? W.label : "" },
+      limits: { known: true, bbid_minimum: 1000, bbid_increment: 1000, max_rounds: 8, roster_size: W.size } });
+    if (p === "/api/waivers/availability") return answer(200, { ok: true, players: {}, by_team: {}, no_game: { code: W.mode === "fcfs" ? "available_now" : "waivers", badge: "", headline: "Waivers — next run: Saturday" } });
+    if (p === "/api/waivers/pending") { if (W.sneak) { W.rounds = W.sneak; W.sneak = null; } return answer(200, { ok: true, franchise_id: ME, known: true, rounds: W.rounds }); }
+    if (p === "/api/hot-cold") return answer(200, { ok: true, hot: { known: true, players: HOT }, cold: { known: true, players: [] } });
+    if (p === "/api/waivers/bbid-plan") {
+      if (W.refuse) return answer(502, { ok: false, error: "mfl_reject", mfl_response: W.refuse });
+      for (const r of b.rounds) { W.rounds = W.rounds.filter((x) => x.round !== r.round); if (r.picks.length) W.rounds.push({ round: r.round, picks: r.picks.map((x) => ({ ...x })) }); }
+      W.rounds.sort((a, c) => a.round - c.round);
+      return answer(200, { ok: true, rounds_written: b.rounds.map((r) => r.round), verify_known: true, verified: { known: true, rounds: W.rounds.filter((x) => b.rounds.some((r) => r.round === x.round)) } });
+    }
+    if (p === "/api/waivers/fcfs") { W.roster.push(b.add_pid); (b.drop_pids || []).forEach((d) => { W.roster = W.roster.filter((x) => x !== d); }); return answer(200, { ok: true, verified: true, verify_known: true }); }
+    if (p === "/api/mfl-export" && T === "freeAgents") return answer(200, { freeAgents: { leagueUnit: { player: FA.map((x) => ({ id: x.id, status: "locked" })) } } });
+    if (p === "/api/mfl-export" && T === "players") return answer(200, { players: { player: players } });
+    if (p === "/api/mfl-export" && T === "playerScores") { const w = u.searchParams.get("W"); if (/^\d+$/.test(w || "")) return answer(200, { playerScores: { week: w, playerScore: [{ id: "90001", score: "11.25" }, { id: "90004", score: "3" }] } });
+      return answer(200, { playerScores: { playerScore: [{ id: "90004", score: w === "AVG" ? "9.5" : "95" }, { id: "90001", score: w === "AVG" ? "4" : "40" }] } }); }
+    if (p === "/api/lineup-matchups") return answer(200, { week: u.searchParams.get("W"), matchups: {
+      PIT: { opp: "DEN", isHome: true, kickoff: 1795650000, rushDefRank: 9, passDefRank: 12, status: "final" }, DEN: { opp: "PIT", isHome: false, kickoff: 1795650000, rushDefRank: 4, passDefRank: 21, status: "final" },
+      WAS: { opp: "NYG", isHome: false, kickoff: 1795716000, rushDefRank: 15, passDefRank: 30, status: "scheduled" }, NYG: { opp: "WAS", isHome: true, kickoff: 1795716000, rushDefRank: 25, passDefRank: 3, status: "scheduled" },
+      CIN: { opp: "BAL", isHome: true, kickoff: 1795716000, rushDefRank: 2, passDefRank: 17, status: "scheduled" }, BAL: { opp: "CIN", isHome: false, kickoff: 1795716000, rushDefRank: 28, passDefRank: 26, status: "scheduled" } } });
+    if (p === "/api/mfl-export" && T === "projectedScores") return answer(200, { projectedScores: { week: u.searchParams.get("W"), playerScore: [{ id: "90001", score: "13.6" }, { id: "90002", score: "9" }, { id: "90003", score: "" }] } });
+    if (p === "/api/mfl-export" && T === "rosters") return answer(200, { rosters: { franchise: { id: ME, player: W.roster.map((id) => ({ id })) } } });
+    if (p === "/roster-workbench") return answer(200, opts.rw || FX.roster_workbench);
+    if (p === "/api/current-lineup-week") return answer(200, FX.current_lineup_week);
+    if (p === "/api/cap-penalty/preview") return answer(200, opts.pen || FX.cap_penalty);
+    if (T === "league") return answer(200, FX.league);
+    if (T === "weeklyResults") return answer(200, FX.weekly_results);
+    return answer(404, {});
+  };
+  const listeners = {}, storage = opts.signedOut ? {} : { ups_mfl_user_id: "owner-token" };
+  const appEl = { innerHTML: "", addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); }, contains: () => true, querySelector: () => null, querySelectorAll: () => [] };
+  const location = { hash: "", pathname: "/m2/", search: "", href: "https://ups-test-25625.pages.dev/m2/" };
+  const ctx = vm.createContext({
+    console, setTimeout, clearTimeout, URL, URLSearchParams, Intl, JSON, Date, Math, Promise, Array, Object, String, Number, isFinite, parseInt, parseFloat, encodeURIComponent, Uint8Array, crypto: globalThis.crypto,
+    document: { getElementById: (id) => (id === "app" ? appEl : null), documentElement: { setAttribute() {} }, activeElement: null, title: "" },
+    localStorage: { getItem: (k) => (k in storage ? storage[k] : null), setItem: (k, v) => { storage[k] = String(v); }, removeItem: (k) => { delete storage[k]; } },
+    history: { state: null, pushState() {}, replaceState() {}, back() {} }, location,
+  });
+  ctx.window = ctx; ctx.self = ctx;
+  ctx.fetch = async (url, o) => {
+    const post = o && o.method === "POST";
+    if (post && W.dropWrite) { W.dropWrite--; throw new TypeError("Load failed"); }
+    const r = await fetchFake(url, o);
+    if (post && W.loseReply) { W.loseReply--; throw new TypeError("Load failed"); }
+    return r;
+  };
+  ctx.matchMedia = () => ({ matches: false, addEventListener() {} });
+  ctx.addEventListener = () => {};
+  vm.runInContext(INJURY_PURE, ctx);
+  for (const f of ["config.js", "lib/format.js", "lib/contract.js", "lib/reviewed_names.js", "lib/adjust.js", "lib/model.js", "lib/roster.js", "lib/planner.js", "lib/coverage.js", "lib/data.js", "lib/recorded.js", "lib/photo.js", "lib/sample.js", "lib/clubhist.js", "lib/ranks.js", "lib/complete.js", "lib/boxlog.js", "lib/statranks.js", "lib/tabviews.js", "lib/breakdown.js", "lib/plcard.js", "lib/views.js", "lib/submit.js", "lib/tradeimpact.js", "lib/trades.js", "lib/market.js", "app.js"]) {
+    vm.runInContext(read(f), ctx, { filename: f });
+    if (f === "config.js") Object.assign(ctx.UPS2027_CONFIG, { data: "live", leagueId: "25625", workerBase: "https://ups-test.keith-creelman.workers.dev" });
+  }
+  const el = (attrs, value) => ({ value, classList: { contains: (c) => attrs.class === c }, getAttribute: (k) => (k in attrs ? attrs[k] : null) });
+  const click = async (attrs) => { const e = el(attrs); (listeners.click || []).forEach((fn) => fn({ target: { closest: () => e } })); await tick(); };
+  const change = async (attrs, value) => { (listeners.change || []).forEach((fn) => fn({ target: el(attrs, value) })); await tick(); };
+  const type = async (id, value) => { (listeners.input || []).forEach((fn) => fn({ target: { id, value } })); await new Promise((r) => setTimeout(r, 260)); await tick(4); };
+  return { W, calls, click, change, type, html: () => appEl.innerHTML };
+}
+async function market(a) { await tick(60); await a.click({ "data-act": "nav", "data-v": "market" }); await tick(60); }
+
+// the roster read with the cap summary the live worker sends (salary_cap_dollars; each team's cap_total_dollars and adjustments)
+function capRead(capTotalMe, capLimit) {
+  const rw = JSON.parse(JSON.stringify(FX.roster_workbench));
+  rw.salary_cap_dollars = capLimit;
+  rw.teams.forEach((tm) => { const hits = tm.players.reduce((s, p) => s + (p.is_taxi ? 0 : p.is_ir ? (p.salary || 0) / 2 : p.salary || 0), 0);
+    tm.summary = { cap_total_dollars: tm.franchise_id === ME && capTotalMe != null ? capTotalMe : hits, salary_adjustment_total_dollars: 0, cap_unresolved: [] }; });
+  return rw;
+}
+const myHits = () => { const tm = team(ME); return tm.players.reduce((s, p) => s + (p.is_taxi ? 0 : p.is_ir ? (p.salary || 0) / 2 : p.salary || 0), 0); };
+// the cut-price answer as the live worker sends it (2026-12-04: drops now are charged to the 2027 cap)
+function penRead() { const p = JSON.parse(JSON.stringify(FX.cap_penalty)); p.charge = { ok: true, applies_to_season: 2027, bucket: "post_auction_next_season", reason: "" }; return p; }
+const k = (n) => { const v = Math.round(Number(n) || 0); return v < 1000 ? "$" + v : "$" + String(Math.round(v / 100) / 10).replace(/\.0$/, "") + "K"; };   // market.js k$
+
+test("B-04: the bid sheet shows cap space now and if each bid wins, and the worst case over every group", async () => {
+  const hits = myHits(), limit = hits + 10000;   // $10K of room
+  const a = boot({ rw: capRead(null, limit), pen: penRead(), rounds: [{ round: 1, picks: [{ add_pid: "90001", bid_dollars: 4000, drop_pid: "" }, { add_pid: "90002", bid_dollars: 7000, drop_pid: "" }] }] });
+  await market(a);
+  await a.click({ "data-act": "mkgo", "data-pid": "90004" }); await a.change({ "data-act": "mkwhere" }, "new"); await tick(20);
+  const x = text(a.html());
+  t.match(x, new RegExp("Cap space \\$10K → \\$9K if this wins"), "the new $1K bid: $10K → $9K");
+  t.match(x, /If every group wins its biggest bid: \$8K of salary · cap space \$2K/, "group 1's biggest ($7K) + the new $1K = $8K; $10K - $8K = $2K");
+  // over the cap: raise the new bid to $12K
+  await a.change({ "data-act": "mkamtin", class: "mkamtin", "data-i": "0" }, "12"); await tick(20);
+  const y = a.html();
+  t.match(text(y), /Cap space \$10K → −\$2K if this wins · over the cap/, "over the cap is said");
+  t.match(y, /<div class="mu sm warn">Cap space \$10K → −\$2K if this wins · over the cap<\/div>/, "in the warning style");
+});
+
+test("B-04: the add sheet (first come, first served) shows the same line for its $1K", async () => {
+  const a = boot({ mode: "fcfs", rw: capRead(null, myHits() + 10000), pen: penRead() });
+  await market(a);
+  await a.click({ "data-act": "mkgo", "data-pid": "90004" }); await tick(20);
+  t.match(text(a.html()), /Add · Ronnie Quiet/); t.match(text(a.html()), /Cap space \$10K → \$9K if this wins/);
+});
+
+test("B-04: no cap figure is drawn when the league's cap or the team's cap total isn't known", async () => {
+  const a = boot({ pen: penRead() });   // the plain roster read: no cap summary
+  await market(a);
+  await a.click({ "data-act": "mkgo", "data-pid": "90004" }); await a.change({ "data-act": "mkwhere" }, "new"); await tick(20);
+  t.doesNotMatch(text(a.html()), /Cap space/, "never a guessed cap");
+});
+
+test("B-02: the drop picker shows each player's cut price, sorted by position then salary; a refused one can't be chosen and says why", async () => {
+  const pen = penRead(), tm = team(ME);
+  const rev = tm.players.find((p) => !p.is_taxi && !p.is_ir && pen.players[p.id] && !pen.players[p.id].needs_review).id;
+  pen.players[rev] = Object.assign({}, pen.players[rev], { needs_review: true });   // one cut price not confirmed yet
+  const a = boot({ rw: capRead(null, myHits() + 10000), pen });
+  await market(a);
+  await a.click({ "data-act": "mkgo", "data-pid": "90004" }); await a.change({ "data-act": "mkwhere" }, "new"); await tick(40);
+  const h = a.html(), sel = h.slice(h.indexOf('data-act="mkdrop"'), h.indexOf("</select>", h.indexOf('data-act="mkdrop"')));
+  const opts = [...sel.matchAll(/<option value="(\d+)"( disabled)?>Drop ([^<]+?) (QB|RB|WR|TE|K|P|DL|LB|DB|DE|DT|CB|S)( \((?:IR|TAXI)\))? · ([^<]+)<\/option>/g)].map((m) => ({ id: m[1], off: !!m[2], name: m[3], pos: m[4], tail: m[6] }));
+  t.ok(opts.length >= tm.players.length - 2, "every player on the roster is a choice (" + opts.length + ")");
+  const on = opts.filter((o) => !o.off), off = opts.filter((o) => o.off);
+  t.ok(on.length > 3 && off.length >= 1, "some can be chosen, some can't");
+  for (const o of on) { const r = pen.players[o.id]; t.equal(o.tail, "cut " + (r.exempt ? "$0" : k(Number(r.penalty))), o.name + ": its cut price from the worker"); }
+  const revO = opts.find((o) => o.id === rev); t.equal(revO.off, true); t.equal(revO.tail, "Cut price not confirmed yet", "a refused one is disabled and says why");
+  t.ok(off.every((o) => /^(Locked: his game has started|Cut price not confirmed yet|No cut price yet)$/.test(o.tail)), "every refusal says why");
+  const ORDER = { QB: 1, RB: 2, WR: 3, TE: 4, K: 5, P: 6, DL: 7, DE: 7, DT: 7, LB: 8, DB: 9, CB: 9, S: 9 };
+  for (let n = 1; n < opts.length; n++) t.ok((ORDER[opts[n - 1].pos] || 99) <= (ORDER[opts[n].pos] || 99), "by position: " + opts[n - 1].pos + " then " + opts[n].pos);
+  // the chosen drop: its cut price and the season it is charged to
+  const pick = on.find((o) => /\$[1-9]/.test(o.tail)) || on[0];
+  await a.change({ "data-act": "mkdrop", "data-i": "0" }, pick.id); await tick(20);
+  t.match(text(a.html()), new RegExp("Dropping " + pick.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ": " + pick.tail.replace(/[$.]/g, "\\$&") + " on the 2027 cap"), "Dropping " + pick.name + ": " + pick.tail + " on the 2027 cap");
+});
+
+test("B-02: at the 27-player minimum a drop with a bid is still allowed (a swap keeps the count); the profile's own Drop still refuses it", () => {
+  const src = read("lib/views.js");
+  t.match(src, /function dropCheck\(S, p, swap\) \{/); t.match(src, /if \(!swap && p\.status === "active" && tm && tm\.counts\.active <= ROSTER_MIN\) return/);
+  t.match(read("lib/market.js"), /dc = chk \? chk\(S, p, true\) : null;/, "Market asks as a swap");
+  t.match(src, /var dc = dropCheck\(S, p\); out\.push\(\{ act: "drop_player"/, "the profile's Drop asks without it (the minimum applies)");
+});
+
+await run();

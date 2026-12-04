@@ -942,7 +942,8 @@
   var MOVE_LABEL = { deactivate_ir: "Move to IR", activate_ir: "Activate from IR", demote_taxi: "Move to taxi", promote_taxi: "Promote from taxi", drop_player: "Drop" };
   // Drop (Keith 2026-11-26 "Drop"; rulings 2026-11-18): held ONLY when the worker's cut price is missing, unresolved or flagged for review, when the
   // season it's charged to isn't confirmed, or when his game has kicked off this week (canon line 1489: no move after kickoff until the week ends).
-  function dropCheck(S, p) {
+  // swap: the drop goes with an add (a bid or an add in Market), so the active count doesn't fall and the minimum is not a reason (site review B-02)
+  function dropCheck(S, p, swap) {
     var pen = S.penalty || {}, row = pen.state === "ok" && pen.data ? pen.data[p.id] : null, ch = pen.meta && pen.meta.charge;
     // Keith 2026-11-26: "WAYYYYY too much additional verbiage" (standing rule: one short line on screen); never the worker's review text
     if (pen.state !== "ok") return { ok: false, why: pen.state === "loading" ? "Loading cut price…" : "Cut price not loaded." };
@@ -954,7 +955,7 @@
     if (p.status === "active" && PL.lockOf(S, p, S.model.week).locked) return { ok: false, why: "Locked: his game has started." };
     // the 27-player active minimum (canon §B3; MFL refuses a drop below it: "Less Than Lower Limit of 27", 25625, 2026-10-07)
     var tm = S.model.teams.filter(function (x) { return x.id === p.franchiseId; })[0];
-    if (p.status === "active" && tm && tm.counts.active <= ROSTER_MIN) return { ok: false, why: "At the " + ROSTER_MIN + "-player minimum." };
+    if (!swap && p.status === "active" && tm && tm.counts.active <= ROSTER_MIN) return { ok: false, why: "At the " + ROSTER_MIN + "-player minimum." };
     return { ok: true, why: "", penalty: amt, season: ch.season, exempt: !!row.exempt, exemptWhy: String(row.exempt_reason || "") };
   }
   function movesFor(S, p) {
@@ -1193,5 +1194,5 @@
     return envBar(S) + screen + nav(S) + layer;
   }
 
-  return { app: app, teamScreen: teamScreen, profile: profile, contractTab: contractTab, aboutSheet: aboutSheet, KNOWN_ISSUES: KNOWN_ISSUES, teamSheet: teamSheet, weekSheet: weekSheet, rosterBody: rosterBody, isOpen: isOpen, NAVS: NAVS, planSheet: planSheet, planForSheet: planForSheet, leaveSheet: leaveSheet, submitBar: submitBar, resultSheet: resultSheet, movesFor: movesFor, moveSheet: moveSheet, PLAN_LABEL: PLAN_LABEL };
+  return { app: app, dropCheck: dropCheck, teamScreen: teamScreen, profile: profile, contractTab: contractTab, aboutSheet: aboutSheet, KNOWN_ISSUES: KNOWN_ISSUES, teamSheet: teamSheet, weekSheet: weekSheet, rosterBody: rosterBody, isOpen: isOpen, NAVS: NAVS, planSheet: planSheet, planForSheet: planForSheet, leaveSheet: leaveSheet, submitBar: submitBar, resultSheet: resultSheet, movesFor: movesFor, moveSheet: moveSheet, PLAN_LABEL: PLAN_LABEL };
 });
