@@ -858,6 +858,14 @@ button.btnrow{cursor:pointer}
 .lgpg.lgme{border-color:var(--ac);border-width:2px}
 .lgpg>div{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.5}
 .lgps{display:inline-block;min-width:26px;font-weight:700;color:var(--mu);font-size:12px}
+/* B-29: MFL's real bracket: one line per team (seed, name, points), the result under it; a game with both teams opens in Scores */
+.lgpgb{width:100%;text-align:left;font:inherit;color:inherit;background:var(--sf);cursor:pointer;min-height:44px}
+.lgbl{display:flex;align-items:center;gap:6px;min-width:0}
+.lgbl .in{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lgbl .n{flex:0 0 auto;font-variant-numeric:tabular-nums}
+.lgbl.won .in,.lgbl.won .n{font-weight:700}
+.lgbl.lost{color:var(--mu)}
+.lgbs{font-size:12px;color:var(--mu)}
 .lgsw{display:flex;gap:8px;align-items:baseline;min-height:32px;padding:4px 0}.lgsw b{flex:none;min-width:62px;font-size:13px}.lgsw span{flex:1;min-width:0;font-size:13px}
 .lgpw{border-bottom:1px solid var(--bd);padding-bottom:4px}
 .lgsg{display:flex;gap:8px;align-items:center;min-height:28px;padding-left:12px;font-size:13px}.lgsg span:nth-child(2){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -901,8 +909,9 @@ button.btnrow{cursor:pointer}
 .card.bandc>h2.band{display:flex;align-items:center;gap:8px;min-height:44px;margin:0 -12px 8px;padding:6px 12px;background:var(--tx);color:var(--sf);font-size:14px;font-weight:700;letter-spacing:0;text-transform:none}
 .card.bandc>h2.band .in{flex:1;min-width:0}
 .card.bandc>h2.band .sctag{border-color:currentColor;color:inherit;background:transparent}
-.card.lgpo.hk.bandc{border-color:var(--cr)}
-.card.lgpo.hk.bandc>h2.band{background:var(--cr);color:var(--on)}
+/* site review D-18: the consolation side is not an error: a neutral band, not the alarm red */
+.card.lgpo.hk.bandc{border-color:var(--bd)}
+.card.lgpo.hk.bandc>h2.band{background:var(--s2);color:var(--tx)}
 /* Performance: the position band joined to its card */
 .gh2{min-height:44px;border:2px solid var(--tx);border-bottom:0;border-radius:12px 12px 0 0;background:var(--tx);color:var(--sf);font-weight:700;font-size:14px;padding:4px 12px}
 .gh2 span:last-child{color:inherit;font-weight:600;font-size:13px}
