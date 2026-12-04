@@ -312,8 +312,8 @@
   function capNow(S) { var t = myTeam(S); return t && TR && TR.capRoom ? TR.capRoom(S, t.id) : null; }
   // -> { freed, cut, name } for a drop with this season's figures known; null for no drop; { unknown: name } when his salary or cut isn't known
   function dropRelief(S, pid) {
-    if (!pid || !S.model) return null;
-    var p = S.model.byId[pid]; if (!p) return null;
+    if (!pid) return null;
+    var p = S.model && S.model.byId[pid]; if (!p) return { unknown: "Player " + pid };   // Codex: a drop that isn't on the roster any more
     // the cap figures only (a lock by kickoff doesn't change them): his salary, and his cut price when the worker charges it to this season
     var sal = Number(p.salary), pen = S.penalty || {}, ch = pen.meta && pen.meta.charge;
     if (p.salary == null || !isFinite(sal) || pen.state !== "ok" || !ch || !ch.ok) return { unknown: p.name };
@@ -331,7 +331,7 @@
     var r = dropRelief(S, dropPid);
     if (r && r.unknown) return '<div class="mu sm warn">' + esc("Cap space " + money$(c) + " · " + r.unknown + "’s cap figures aren’t known, so the change isn’t shown") + "</div>";
     var after = c - dollars + (r ? r.freed - r.cut : 0), over = after < 0;
-    var why = r ? " (" + r.name + "’s " + k$(r.freed) + " off" + (r.cut ? ", his " + k$(r.cut) + " cut on" : "") + ")" : "";
+    var why = r ? " (" + r.name + "’s " + k$(r.freed) + " off" + (r.cut ? ", plus a " + k$(r.cut) + " cap adjustment" : "") + ")" : "";
     return '<div class="mu sm' + (over ? " warn" : "") + '">' + esc("Cap space " + money$(c) + " → " + money$(after) + " if this wins" + why + (over ? " · over the cap" : "")) + "</div>";
   }
   // the chosen drop's cut price and the season it is charged to (the profile's drop check); why not, when the check refuses him
@@ -339,22 +339,27 @@
     if (!pid || !S.dropCheck || !S.model) return "";
     var p = S.model.byId[pid]; if (!p) return "";
     var dc = S.dropCheck(S, p, true);
-    return '<div class="mu sm' + (dc.ok ? "" : " warn") + '">' + esc(dc.ok ? "Dropping " + p.name + ": cut " + (dc.exempt ? "$0" : k$(dc.penalty)) + (dc.season ? " on the " + dc.season + " cap" : "") : "Dropping " + p.name + ": " + dc.why) + "</div>";
+    // Keith 2026-12-04: "should be results in 7.5 cap adjustment to 2027 or something like that"
+    var adj = dc.exempt || !dc.penalty ? "no cap adjustment" : "a " + k$(dc.penalty) + " cap adjustment" + (dc.season ? " to " + dc.season : "");
+    return '<div class="mu sm' + (dc.ok ? "" : " warn") + '">' + esc(dc.ok ? "Dropping " + p.name + " results in " + adj : "Dropping " + p.name + ": " + dc.why) + "</div>";
   }
-  // the worst case: each group's costliest win (its bid less what its drop frees), every group winning; a drop named in two groups is freed once
+  // the worst case: every group wins, in the way that leaves the least cap space (one bid per group; a drop's effect counted once, since a
+  // player can be dropped once). Exact over every combination up to 20,000; past that, each group's costliest bid with no drop netted (cautious).
   function capWorst(S, groups) {
     var c = capNow(S); if (c == null || !groups.length) return "";
-    var freedOnce = {}, unknown = false, net = groups.reduce(function (s, g) {
-      var worst = null;
-      g.picks.forEach(function (p) {
-        var r = dropRelief(S, p.drop_pid); if (r && r.unknown) { unknown = true; r = null; }
-        var cost = (Number(p.bid_dollars) || 0) - (r && !freedOnce[p.drop_pid] ? r.freed - r.cut : 0);
-        if (worst == null || cost > worst.cost) worst = { cost: cost, drop: r ? p.drop_pid : null };
-      });
-      if (worst && worst.drop) freedOnce[worst.drop] = 1;
-      return s + (worst ? worst.cost : 0);
-    }, 0), after = c - net, over = after < 0;
-    return '<div class="sm' + (over ? " warn" : "") + '">' + esc("If every group wins its costliest bid: cap space " + money$(after) + (over ? ", over the cap" : "") + (unknown ? " (a drop’s cap figures aren’t known, so it isn’t counted)" : "")) + "</div>";
+    var unknown = false, opts = groups.map(function (g) { return g.picks.map(function (p) {
+      var r = dropRelief(S, p.drop_pid); if (r && r.unknown) { unknown = true; r = null; }
+      return { bid: Number(p.bid_dollars) || 0, drop: r ? String(p.drop_pid) : "", rel: r ? r.freed - r.cut : 0 };
+    }); }).filter(function (o) { return o.length; });
+    var combos = opts.reduce(function (n, o) { return n * o.length; }, 1), worst = null;
+    if (combos <= 20000) {
+      (function walk(i, bid, drops) {
+        if (i === opts.length) { var rel = 0; Object.keys(drops).forEach(function (d) { rel += drops[d]; }); var cost = bid - rel; if (worst == null || cost > worst) worst = cost; return; }
+        opts[i].forEach(function (o) { var d = drops; if (o.drop && !(o.drop in drops)) { d = Object.assign({}, drops); d[o.drop] = o.rel; } walk(i + 1, bid + o.bid, d); });
+      })(0, 0, {});
+    } else worst = opts.reduce(function (s, o) { return s + Math.max.apply(null, o.map(function (x) { return x.bid; })); }, 0);
+    var after = c - worst, over = after < 0;
+    return '<div class="sm' + (over ? " warn" : "") + '">' + esc("Worst case, if every group wins: cap space " + money$(after) + (over ? ", over the cap" : "") + (unknown ? " (a drop’s cap figures aren’t known, so it isn’t counted)" : "")) + "</div>";
   }
   function rosterCheck(S, groups) {
     var w = worstCase(S, groups); if (!w || !groups.length) return "";

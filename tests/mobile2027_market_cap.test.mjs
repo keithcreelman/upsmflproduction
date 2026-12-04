@@ -124,7 +124,7 @@ test("B-04: the bid sheet shows cap space now and if each bid wins, and the wors
   await a.click({ "data-act": "mkgo", "data-pid": "90004" }); await a.change({ "data-act": "mkwhere" }, "new"); await tick(20);
   const x = text(a.html());
   t.match(x, new RegExp("Cap space \\$10K → \\$9K if this wins"), "the new $1K bid: $10K → $9K");
-  t.match(x, /If every group wins its costliest bid: cap space \$2K/, "group 1's costliest ($7K) + the new $1K = $8K; $10K - $8K = $2K");
+  t.match(x, /Worst case, if every group wins: cap space \$2K/, "group 1's costliest ($7K) + the new $1K = $8K; $10K - $8K = $2K");
   // over the cap: raise the new bid to $12K
   await a.change({ "data-act": "mkamtin", class: "mkamtin", "data-i": "0" }, "12"); await tick(20);
   const y = a.html();
@@ -151,7 +151,16 @@ test("Keith 2026-12-04: the drop comes off this season's cap: his cap hit is fre
   await market(b);
   await b.click({ "data-act": "mkgo", "data-pid": "90004" }); await b.change({ "data-act": "mkwhere" }, "new"); await tick(20);
   await b.change({ "data-act": "mkdrop", "data-i": "0" }, act.id); await tick(20);
-  t.match(text(b.html()), new RegExp("Cap space \\$1K → " + K(act.salary - 3000) + " if this wins \\(" + name(act) + "’s " + K(act.salary) + " off, his \\$3K cut on\\)"), "a cut charged this season counts");
+  t.match(text(b.html()), new RegExp("Cap space \\$1K → " + K(act.salary - 3000) + " if this wins \\(" + name(act) + "’s " + K(act.salary) + " off, plus a \\$3K cap adjustment\\)"), "a cut charged this season counts");
+});
+
+test("Codex round 4: a drop that isn't on the roster any more is never treated as no drop: the line says its figures aren't known", async () => {
+  const a = boot({ rw: capRead(null, myHits() + 10000), pen: penRead(), rounds: [{ round: 1, picks: [{ add_pid: "90001", bid_dollars: 2000, drop_pid: "99999" }] }] });
+  await market(a);
+  await a.click({ "data-act": "mkedit", "data-v": "1" }); await tick(20);
+  const x = text(a.html());
+  t.match(x, /Cap space \$10K · Player 99999’s cap figures aren’t known, so the change isn’t shown/, "the bid's own line");
+  t.match(x, /Worst case, if every group wins: cap space \$8K \(a drop’s cap figures aren’t known, so it isn’t counted\)/, "and the worst case says so");
 });
 
 test("B-04: the add sheet (first come, first served) shows the same line for its $1K", async () => {
@@ -188,7 +197,7 @@ test("B-02: the drop picker shows each player's cut price, sorted by position th
   // the chosen drop: its cut price and the season it is charged to
   const pick = on.find((o) => /\$[1-9]/.test(o.tail)) || on[0];
   await a.change({ "data-act": "mkdrop", "data-i": "0" }, pick.id); await tick(20);
-  t.match(text(a.html()), new RegExp("Dropping " + pick.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ": " + pick.tail.replace(/[$.]/g, "\\$&") + " on the 2027 cap"), "Dropping " + pick.name + ": " + pick.tail + " on the 2027 cap");
+  t.match(text(a.html()), new RegExp("Dropping " + pick.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + " results in a " + pick.tail.replace(/^cut /, "").replace(/[$.]/g, "\\$&") + " cap adjustment to 2027"), "Dropping " + pick.name + " results in a " + pick.tail.replace(/^cut /, "") + " cap adjustment to 2027");
 });
 
 test("Codex: dropping an IR or taxi player frees no active spot, so the add still raises the active count", async () => {
