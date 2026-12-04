@@ -97,15 +97,24 @@
           var low = advancers[0].seed != null && advancers[1].seed != null && advancers[0].seed > advancers[1].seed ? advancers[0] : advancers[1];
           var other = low === advancers[0] ? advancers[1] : advancers[0];
           var rule = [[top.fid, low.fid], [two.fid, other.fid]];
-          var named = r2.every(function (g) { return g.a.fid && g.b.fid && !g.a.link && !g.b.link && (g.a.seed === 1 || g.a.seed === 2 || g.b.seed === 1 || g.b.seed === 2); });
-          var mfl = r2.map(function (g) { return [g.a.fid, g.b.fid]; });
           var sameAsRule = function (p) { return rule.some(function (q) { return (q[0] === p[0] && q[1] === p[1]) || (q[0] === p[1] && q[1] === p[0]); }); };
-          var mflNamedByMfl = r2.every(function (g) { var raw = games[B.id][g.id].g; return raw.home.fid && raw.away.fid; });
-          if (mflNamedByMfl && named && !mfl.every(sameAsRule)) diffs.push({ bracket: B.id, mfl: mfl, rule: rule });
-          if (!mflNamedByMfl) {   // MFL hasn't named Round 2 yet: show the rule's pairing, labeled (the links are placeholders until then)
-            rounds[1] = { week: rounds[1].week, games: rule.map(function (p, i) {
-              var hi = p[0] === top.fid ? top : two, lo = p[1] === low.fid ? low : other;
-              return { id: r2[i].id, week: rounds[1].week, a: { fid: hi.fid, seed: hi.seed, pts: null, link: "", src: B.id }, b: { fid: lo.fid, seed: lo.seed, pts: null, link: "", src: B.id }, state: "set", winner: null, tie: false, rule: true };
+          // Codex MAT-1: game by game. A game MFL has named (both teams) stays as MFL lists it and is checked against the rule; only a game
+          // MFL hasn't named yet is drawn from the rule (labeled): the rule's pairing MFL hasn't used, else the two teams left.
+          var namedByMfl = r2.map(function (g) { var raw = games[B.id][g.id].g; return !!(raw.home.fid && raw.away.fid); });
+          var mfl = [], used = {};
+          r2.forEach(function (g, i) { if (namedByMfl[i]) { mfl.push([g.a.fid, g.b.fid]); used[g.a.fid] = 1; used[g.b.fid] = 1; } });
+          if (mfl.length && !mfl.every(sameAsRule)) diffs.push({ bracket: B.id, mfl: mfl, rule: rule });
+          if (mfl.length < r2.length) {
+            var free = rule.filter(function (q) { return !used[q[0]] && !used[q[1]]; });
+            var left = [top, two, low, other].filter(function (x) { return !used[x.fid]; });
+            var bySeed = function (x, y) { return (x.seed == null ? 99 : x.seed) - (y.seed == null ? 99 : y.seed); };
+            var pick = function (fid) { return [top, two, low, other].filter(function (x) { return x.fid === fid; })[0]; };
+            rounds[1] = { week: rounds[1].week, games: r2.map(function (g, i) {
+              if (namedByMfl[i]) return g;
+              var q = free.shift(), pair = q ? [pick(q[0]), pick(q[1])] : left.length === 2 ? left.slice().sort(bySeed) : null;
+              if (!pair) return g;
+              left = left.filter(function (x) { return x !== pair[0] && x !== pair[1]; });
+              return { id: g.id, week: rounds[1].week, a: { fid: pair[0].fid, seed: pair[0].seed, pts: null, link: "", src: B.id }, b: { fid: pair[1].fid, seed: pair[1].seed, pts: null, link: "", src: B.id }, state: "set", winner: null, tie: false, rule: true };
             }) };
           }
         }

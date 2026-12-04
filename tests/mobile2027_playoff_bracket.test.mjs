@@ -132,6 +132,14 @@ test("Round 2 follows the re-seed rule (labeled) until MFL lists it; a Round 2 o
   const R2 = BR.resolve(BR.parse(named.list, named.byId), (w) => w <= 15);
   t.equal(R2.reseedDiff.length, 1, "MFL's Round 2 differs from the rule");
   t.match(text(SV.body(st(named, 16))), /MFL’s Round 2 doesn’t follow the re-seed rule\./);
+  // Codex MAT-1: MFL names one Round 2 game only. Named the rule's way: kept, and the other game is the rule's other pairing
+  const one = filled(B26, "1", SEEDS, pts, { 4: "0010" });   // game 4: seed 1 v seed 6 (the rule's)
+  const R3 = BR.resolve(BR.parse(one.list, one.byId), (w) => w <= 15), g3 = R3.brackets[0].rounds[1].games;
+  t.deepEqual(R3.reseedDiff, []); t.deepEqual(g3.map((g) => [g.a.seed, g.b.seed, g.rule]), [[2, 4, true], [1, 6, false]], "MFL's game kept, the other from the rule");
+  // named against the rule: kept as MFL lists it, flagged, and the other game is the two teams left
+  const bad = filled(B26, "1", SEEDS, pts, { 4: "0001" });   // game 4: seed 1 v seed 4
+  const R4 = BR.resolve(BR.parse(bad.list, bad.byId), (w) => w <= 15), g4 = R4.brackets[0].rounds[1].games;
+  t.equal(R4.reseedDiff.length, 1, "flagged"); t.deepEqual(g4.map((g) => [g.a.seed, g.b.seed, g.rule]), [[2, 6, true], [1, 4, false]], "MFL's game kept, the two teams left meet");
   // MFL lists the rule's pairing: no flag
   const ok = filled(B26, "1", SEEDS, pts, { 3: "0001", 4: "0010" });
   t.deepEqual(BR.resolve(BR.parse(ok.list, ok.byId), (w) => w <= 15).reseedDiff, []);
