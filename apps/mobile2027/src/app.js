@@ -1562,9 +1562,9 @@
     return true;
   }
   // saved to the phone as it changes (the kept groups plus the one being edited), so a page the phone closes comes back as "never sent"
-  function mkKeep() {
+  function mkKeep(saveOnly) {
     var me = mkMe(), M = MK(); if (!S.mk || !me) return;
-    S.mk.capAsk = false; S.mk.capOk = false;   // a change after "Submit anyway" asks again
+    if (!saveOnly) { S.mk.capAsk = false; S.mk.capOk = false; }   // an edit after "Submit anyway" asks again (a plain save keeps the answer)
     var snap = M.cartSnapshot(S), run = (S.mk.cart && S.mk.cart.runAt) || (S.mk.bs && S.mk.bs.run) || mkRunAt();
     if (Object.keys(snap).length && !(run > 0)) return;   // Codex MAT-8: the run isn't known yet; what the phone already keeps is left as it is (never erased)
     setPref(cartKey(me), Object.keys(snap).length ? JSON.stringify({ v: 1, L: cfg.leagueId, Y: String(cfg.season), fid: me, runAt: run, rounds: snap }) : "");
@@ -1578,7 +1578,7 @@
     if (cc.blocked.length) { S.sheet = "mkbid"; S.mk.leave = null; render(); return; }
     if (cc.worstAfter != null && cc.worstAfter < 0 && !S.mk.capOk) { S.mk.capAsk = true; S.mk.leave = null; S.sheet = "mkbid"; render(); return; }
     if (!mkCommit()) return;
-    S.mk.capAsk = false; S.mk.capOk = false;
+    S.mk.capAsk = false;   // capOk (the owner's "Submit anyway") holds through this send; any change (mkKeep) or the send's end clears it
     if (!mkCartOpen()) { S.mk.building = false; render(true); return; }
     mkSendCart();
   }
@@ -1597,7 +1597,7 @@
   function cartKey(fid) { return "bidcart-" + cfg.leagueId + "-" + cfg.season + "-" + fid; }
   function cartSave() {
     var c = S.mk && S.mk.cart, fid = c ? c.fid : mkMe(); if (!fid) return;
-    if (fid === mkMe()) return mkKeep();
+    if (fid === mkMe()) return mkKeep(true);
     setPref(cartKey(fid), c && Object.keys(c.rounds || {}).length ? JSON.stringify({ v: 1, L: cfg.leagueId, Y: String(cfg.season), fid: c.fid, runAt: c.runAt || 0, rounds: c.rounds }) : "");
   }
   // Codex MAT-3: a kept cart is used only when every part of it reads as a cart; anything else is cleared with a note (never silently)
@@ -1643,6 +1643,9 @@
       if (M.cartStale(S, now).length) { S.mk.busy = false; cartSave(); S.sheet = "mkbid"; render(true); return null; }
       // Codex MAT-7: the check above took time; a run that started meanwhile gets nothing (the drafts are cleared, with a note)
       if (S.mk.cart && S.mk.cart.runAt && Date.now() >= S.mk.cart.runAt) { S.mk.busy = false; mkCommit(); return null; }
+      // Codex (cap) MAT-1: the cap is checked again with MFL's groups as just read (Submit may have come before Bids had loaded)
+      var sent0 = rounds.map(function (rd) { return { round: rd, picks: M.draftOf(S, rd).work }; }), cc = M.capCheck(S, sent0, M.planWithSheet(S));
+      if (cc.blocked.length || (cc.worstAfter != null && cc.worstAfter < 0 && !S.mk.capOk)) { S.mk.busy = false; S.mk.capAsk = !cc.blocked.length; S.sheet = "mkbid"; render(true); return null; }
       var plan = rounds.map(function (rd) { var d = M.draftOf(S, rd); return { round: rd, picks: M.wire(d.work), base: d.base }; });
       function settle(res) {
         return WV().pending(cfg).then(function (r2) { return r2 && r2.ok ? M.pendRounds(r2.body) : null; }, function () { return null; }).then(function (after) {
@@ -1655,6 +1658,7 @@
           });
           if (c && !Object.keys(c.rounds).length) S.mk.cart = null;
           if (!mkCartOpen()) S.mk.building = false;   // all on MFL: the bar goes away
+          S.mk.capOk = false;
           cartSave();
           var saved = g.filter(function (x) { return x.state === "saved"; }).length, all = saved === g.length, none = !saved && g.every(function (x) { return x.state === "not"; });
           var text = g.map(function (x) {

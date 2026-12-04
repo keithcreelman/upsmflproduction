@@ -46,7 +46,7 @@ function boot(opts = {}) {
     if (p === "/api/waivers/state") return answer(200, { ok: true, write_enabled: true, window: { mode: W.mode, next_bbid_run_label: W.label, fcfs_closes_label: W.mode === "fcfs" ? W.label : "" },
       limits: { known: true, bbid_minimum: 1000, bbid_increment: 1000, max_rounds: 8, roster_size: W.size } });
     if (p === "/api/waivers/availability") return answer(200, { ok: true, next_run_unix: Math.floor(Date.now() / 1000) + 5 * 3600, players: {}, by_team: {}, no_game: { code: W.mode === "fcfs" ? "available_now" : "waivers", badge: "", headline: "Waivers — next run: Saturday" } });
-    if (p === "/api/waivers/pending") { if (W.sneak) { W.rounds = W.sneak; W.sneak = null; } return answer(200, { ok: true, franchise_id: ME, known: true, rounds: W.rounds }); }
+    if (p === "/api/waivers/pending") { if (W.pendDown) return answer(502, { ok: false }); if (W.sneak) { W.rounds = W.sneak; W.sneak = null; } return answer(200, { ok: true, franchise_id: ME, known: true, rounds: W.rounds }); }
     if (p === "/api/hot-cold") return answer(200, { ok: true, hot: { known: true, players: HOT }, cold: { known: true, players: [] } });
     if (p === "/api/waivers/bbid-plan") {
       if (W.refuse) return answer(502, { ok: false, error: "mfl_reject", mfl_response: W.refuse });
@@ -278,6 +278,21 @@ test("Cap: a bid is judged after its own drop; within the cap there is no questi
   await b.change({ "data-act": "mkamtin", class: "mkamtin", "data-i": "0" }, "99"); await tick(20);
   t.match(text(b.html()), /Your cap room couldn’t be checked here, so nothing is blocked\. MFL applies its hard cap when waivers run\./);
   t.doesNotMatch(b.html(), /data-act="mksubmit" disabled/);
+});
+
+test("Codex (cap) MAT-1: the cap is checked again with MFL's groups as read right before sending; a group number MFL already holds is flagged, nothing sent", async () => {
+  const src = fs.readFileSync(path.join(SRC, "app.js"), "utf8");
+  t.match(src, /var sent0 = rounds\.map\(function \(rd\) \{ return \{ round: rd, picks: M\.draftOf\(S, rd\)\.work \}; \}\), cc = M\.capCheck\(S, sent0, M\.planWithSheet\(S\)\);\n      if \(cc\.blocked\.length \|\| \(cc\.worstAfter != null && cc\.worstAfter < 0 && !S\.mk\.capOk\)\)/);
+  const limit = myHits() + 10000;
+  const a = boot({ rw: capRead(null, limit), pen: penRead(), rounds: [{ round: 1, picks: [{ add_pid: "90001", bid_dollars: 7000, drop_pid: "" }] }] });
+  a.W.pendDown = true;   // MFL's bids can't be read while the sheet is built: the sheet doesn't know group 1
+  await market(a);
+  await a.click({ "data-act": "mkgo", "data-pid": "90004" }); await tick(20);
+  await a.change({ "data-act": "mkamtin", class: "mkamtin", "data-i": "0" }, "9"); await tick(20);
+  a.W.pendDown = false;   // the read right before sending works and shows group 1
+  await a.click({ "data-act": "mksubmit" }); await tick(40);
+  t.equal(a.W.posts.filter((p) => p.path === "/api/waivers/bbid-plan").length, 0, "nothing sent");
+  t.match(text(a.html()), /Changed on MFL since you started it\. Review before you submit\./, "the group number MFL already holds is flagged");
 });
 
 await run();
