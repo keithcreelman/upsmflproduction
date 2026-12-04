@@ -1283,4 +1283,6 @@ button:not(:disabled):not([aria-disabled="true"]):active{background-color:var(--
 /* D-02 / D-06: MFL's franchise logos are wide banners squeezed into a small square; in the context bar the team's name needs the room more */
 .ctxbar .tpi{display:none}
 /* on the smallest phones the week button drops "current" so the team's name fits ("Played" stays: it changes what is drawn) */
-@media (max-width:360px){.ctxbar .wsel:not(.past) .w2{display:none}}
+/* on the smallest phones the team's whole name shows: the "Viewing" label goes and the name may take two lines in the same 44px bar; the week
+   drops "current" ("Played" stays: it changes what is drawn) */
+@media (max-width:360px){.ctxbar .wsel:not(.past) .w2{display:none}.ctxbar .tpt small{display:none}.ctxbar .tpt b{white-space:normal;overflow:visible;line-height:1.15}}
