@@ -61,9 +61,9 @@ test("header: the heading and freshness line scroll inside #scroll; the Team tab
   ["home", "market", "league"].forEach((tab) => t.match(V.app(state({ tab })), /<div id="scroll" class="scroll"><div class="hdw">[\s\S]*<div id="screen">/, tab));
   t.match(V.app(state({ sample: { on: true } })), /<div id="scroll" class="scroll"><div class="hdw">[\s\S]*<div id="screen"><div class="card hl">/);
   // CSS: one scrolling area, sticky opaque tabs over the rows, the Contracts table head sticks BELOW the tabs, focus scrolls clear of them
-  t.match(css, /\.scroll\{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;[^}]*scroll-padding-top:52px\}/);
+  t.match(css, /\.scroll\{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;[^}]*scroll-padding-top:64px\}/);
   t.match(css, /\.tabs\.stk\{position:sticky;top:0;z-index:4;background:var\(--bg\)\}/);
-  t.match(css, /\.stk~#screen \.thead\{top:45px\}/);
+  t.match(css, /\.stk~#screen \.thead\{top:57px\}/);
   t.doesNotMatch(css.match(/#screen\{[^}]*\}/)[0], /overflow/, "#screen no longer scrolls itself");
   t.match(appJs, /getElementById\("scroll"\)[\s\S]*scr2\.scrollTop = scrTop/, "a redraw keeps the scroll position of #scroll");
 });
