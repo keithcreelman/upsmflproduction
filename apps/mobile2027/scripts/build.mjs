@@ -727,7 +727,9 @@ export function unbundle(js) {
   return out.map((x) => ({ path: x.path, sha256: x.sha256, text: x.text }));
 }
 // The host may keep a versioned bundle for a year; the page itself is always asked again.
-export const BUNDLE_HEADERS = "/" + BUNDLE_DIR + "/*\n  Cache-Control: public, max-age=31536000, immutable\n";
+// "! Cache-Control" first: Pages applies every matching rule, so without it the folder also got the page's "/*" no-cache and the header
+// came out "no-cache, public, max-age=31536000, immutable": the phone re-checked the bundle on every open (site review C-01, measured 12-03).
+export const BUNDLE_HEADERS = "/" + BUNDLE_DIR + "/*\n  ! Cache-Control\n  Cache-Control: public, max-age=31536000, immutable\n";
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (process.argv.includes("--write-lock")) {
