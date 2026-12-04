@@ -652,6 +652,16 @@
       intelRead(S.intel.wk, wk, function (f) { return loader.loadWeekly(wk, f); }, !!(force && rec), function () { buildLeague(); });
     })(w);
     if (S.sheet === "lbrk") ensurePlayers(false);
+    if (S.lg && S.lg.sub === "po") ensureBrackets(false);
+  }
+  // B-29: MFL's playoff brackets, read when Standings › Playoffs is open (the loader keeps them five minutes), and this week's lineup matchups,
+  // whose "last complete week" decides when a playoff game is final. A failed read leaves the projection on screen.
+  function ensureBrackets(force) {
+    if (!U.bracket || !loader.loadBrackets || S.sample.on) return;
+    var L = S.lgd, stale = L.br && L.br.state === "ok" && Date.now() - (L.br.at || 0) > 5 * 60 * 1000;
+    if (!L.br || stale || (force && L.br.state === "error")) { if (stale) L.br = null; intelRead(L, "br", function (f) { return loader.loadBrackets(f); }, !!force); }
+    var wk = S.model && S.model.week;
+    if (wk && !S.intel.mu[wk]) intelRead(S.intel.mu, wk, function (f) { return loader.loadMatchups(wk, f); }, false);
   }
   // Projected standings in Scores: the standings so far, from the same read (and cache) Standings uses; in the Test target, the labeled sample under
   // the same rule as Standings (only after the test league answered with no scored game; a failed read says so and offers Try again).
@@ -1767,7 +1777,7 @@
       if (gw >= 1 && cw && gw <= cw && gp.length === 3) { S.lgSub = "scores"; S.sc.wk = gw === cw ? null : gw; S.sc.mu = gp[1] + "|" + gp[2]; S.sc.fid = gp[1]; render(); scLoad(false); }
     }   // League = Scores | Standings (R15; Keith 2026-11-28: Trades moved to Team)
     // League › Standings (#1503): taps change only what is drawn; none asks for data except Try again
-    else if (act === "lgsub") { if (v === "race" || v === "div" || v === "po" || v === "scoring") { S.lg.sub = v; render(true); fdTop(); } }
+    else if (act === "lgsub") { if (v === "race" || v === "div" || v === "po" || v === "scoring") { S.lg.sub = v; render(true); fdTop(); if (v === "po") ensureBrackets(false); } }
     else if (act === "lgper") { if (v === "season" || v === "week") { S.lg.per = v; render(true); } }
     else if (act === "lgset") { if (v === "pts" || v === "fin" || v === "grp") { S.lg.cset = v; render(true); } }
     else if (act === "lgwk") { var lw = parseInt(v, 10), LM = S.lgd.model; if (el.getAttribute("aria-disabled") !== "true" && LM && lw >= 1 && lw <= LM.through) { S.lg.wk = lw; render(true); } }

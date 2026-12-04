@@ -3,10 +3,10 @@
    The model is lib/standings.js (built once by the controller when its reads land, kept in S.lgd.model). */
 (function (root, factory) {
   var req = typeof require === "function";
-  var api = factory(req ? require("./format.js") : root.UPS2027.format, req ? require("./standings.js") : root.UPS2027.standings);
+  var api = factory(req ? require("./format.js") : root.UPS2027.format, req ? require("./standings.js") : root.UPS2027.standings, req ? require("./bracket.js") : root.UPS2027.bracket);
   if (typeof module === "object" && module.exports) module.exports = api;
   else { root.UPS2027 = root.UPS2027 || {}; root.UPS2027.standview = api; }
-})(typeof self !== "undefined" ? self : this, function (F, ST) {
+})(typeof self !== "undefined" ? self : this, function (F, ST, BR) {
   "use strict";
   var esc = F.esc;
 
@@ -163,6 +163,8 @@
   // The shared calculator's chalk bracket (standings_race.js projectChalkBracket: the seeds' Round 1 games and the re-seed rule; the higher seed is never
   // claimed to win). No draft pick is drawn from standings (Keith 2026-11-20: pick slots come only from MFL's draft results).
   function playoffs(S, M) {
+    var real = mflBracket(S, M);   // B-29: MFL's own bracket once MFL has placed the teams; the projection below until then
+    if (real) return real;
     var W = M.withheld;
     if (W.noReport || W.any || W.divisionTies.length || W.byeHidden || W.cutHidden) return '<div class="card warnc"><h2>Playoffs</h2><div class="ex">A tie no settled rule decides is still open, so the bracket is not drawn. Race shows which teams it involves.</div></div>';
     var seeds = M.rows.slice(0, 12).map(function (r, i) { return { seed: r.playoff_seed != null ? Number(r.playoff_seed) : i + 1, franchise_id: r.franchise_id, franchise_name: M.names[r.franchise_id] || r.franchise_id }; });
@@ -180,6 +182,60 @@
     var final = M.through >= M.lastReg;
     return '<p class="lgn">' + (final ? "Final seeds." : "If the season ended today: the games these seeds would set. Nothing is decided until it’s played.") + "</p>" +
       side("UPS Playoffs", B.champ, [seeds[0], seeds[1]], false) + side("Hawk Tuah Bowl", B.hawk, [seeds[6], seeds[7]], true);
+  }
+
+  // ---------- B-29 (Keith 2026-12-04 "Yes"): MFL's real bracket ----------
+  // lib/bracket.js reads MFL's brackets as MFL keeps them (canon §F.1.6). A game is decided only when its week is complete (the lineup week has
+  // moved past it, or the worker's lineup matchups say it is complete); a tie goes to the higher seed (§F.1.5). Each game opens in Scores.
+  var MAIN = { "1": "UPS Playoffs", "2": "Hawk Tuah Bowl" };   // the league's names (canon: Toilet Bowl = Hawk Tuah Bowl); MFL's own for the rest
+  function lastComplete(S) {
+    var mu = S.intel && S.intel.mu, best = null;
+    if (mu) Object.keys(mu).forEach(function (k) { var d = mu[k] && mu[k].state === "ok" && mu[k].data, n = d && d.season ? Number(d.season.lastCompleteWeek) : NaN; if (isFinite(n) && (best == null || n > best)) best = n; });
+    return best;
+  }
+  function mflBracket(S, M) {
+    var r = S.lgd && S.lgd.br;
+    if (!BR || !r || r.state !== "ok" || !r.data) return "";
+    var P = BR.parse(r.data.list, r.data.byId);
+    if (!P || !P.some(BR.seeded)) return "";   // round 2 MAT-3: any bracket MFL has placed teams in, whatever MFL's list order
+    var cur = (S.model && S.model.week) || 0, lcw = lastComplete(S), mine = S.teamId || "";
+    var R = BR.resolve(P, function (w) { return w < cur || (lcw != null && w <= lcw); });
+    function line(g, s, hk) {
+      var won = g.winner && s.fid === g.winner, lost = g.winner && s.fid && s.fid !== g.winner;
+      var seed = s.seed != null ? (hk || s.src === "2" ? "H" + s.seed : String(s.seed)) : "";   // a team from the Hawk Tuah side keeps its H seed in a placement game
+      var name = s.fid ? esc(M.names[s.fid] || s.fid) : '<span class="mu">' + esc(s.link || "To be set") + "</span>";
+      var pts = s.pts != null && (g.state === "final" || g.state === "played") ? t1(s.pts) : "";
+      return '<div class="lgbl' + (won ? " won" : lost ? " lost" : "") + '"><span class="lgps">' + esc(seed) + '</span><span class="in">' + name + (won ? ' <span class="ok" aria-label="advances">✓</span>' : "") + '</span><span class="n">' + pts + "</span></div>";
+    }
+    function game(g, hk) {
+      var y = (g.a.fid && g.a.fid === mine) || (g.b.fid && g.b.fid === mine);
+      var st = g.state === "final" ? (g.tie ? "Final · tied: the higher seed advances" : "Final") : g.state === "played" ? "Scores so far" : g.rule ? "Set by the re-seed rule; MFL lists it after Round 1" : "";
+      var inner = line(g, g.a, hk) + line(g, g.b, hk) + (st ? '<div class="lgbs">' + esc(st) + "</div>" : "");
+      var go = g.a.fid && g.b.fid && g.week <= cur && S.sc;
+      return go ? '<button class="lgpg lgpgb' + (y ? " lgme" : "") + '" data-act="skgo" data-v="' + esc(g.week + "|" + g.a.fid + "|" + g.b.fid) + '" aria-label="' + esc("Open " + (M.names[g.a.fid] || g.a.fid) + " vs " + (M.names[g.b.fid] || g.b.fid) + " in Scores") + '">' + inner + "</button>"
+        : '<div class="lgpg' + (y ? " lgme" : "") + '">' + inner + "</div>";
+    }
+    function roundName(B, i, n) {
+      if (n === 1) return B.name || "Game";
+      if (i === n - 1) return B.id === "1" ? "Championship" : B.id === "2" ? "Hawk Tuah Bowl" : "Final";
+      return "Round " + (i + 1);
+    }
+    function card(B, hk) {
+      var n = B.rounds.length, h = '<div class="card lgpo bandc' + (hk ? " hk" : "") + '"><h2 class="band"><span class="in">' + esc(MAIN[B.id] || B.name) + "</span></h2>" + (B.title ? '<div class="ex">Winner: ' + esc(B.title) + "</div>" : "");
+      B.rounds.forEach(function (rd, i) { h += '<div class="lgprd">' + esc(roundName(B, i, n)) + " · Week " + rd.week + "</div>" + rd.games.map(function (g) { return game(g, hk); }).join(""); });
+      return h + "</div>";
+    }
+    var byNum = function (a, b) { return Number(a.id) - Number(b.id); };   // UPS Playoffs first, then the Hawk Tuah Bowl, then the placement games in MFL's numbering
+    var main = R.brackets.filter(function (B) { return MAIN[B.id]; }).sort(byNum), rest = R.brackets.filter(function (B) { return !MAIN[B.id]; }).sort(byNum);
+    var out = '<p class="lgn">MFL’s bracket. Tap a game for its scores.</p>';
+    if (R.reseedDiff.length) out += '<div class="card warnc" role="note"><b>MFL’s Round 2 doesn’t follow the re-seed rule.</b><div class="ex">The rule: the top seed plays the lowest seed left. The commissioner sets the bracket on MFL; the games MFL lists are the ones that count.</div></div>';
+    out += main.map(function (B) { return card(B, B.id === "2"); }).join("");
+    if (rest.length) out += '<div class="card lgpo"><h2>Placement games</h2>' + rest.map(function (B) {
+      var g = B.rounds[0] && B.rounds[0].games[0];
+      return '<div class="lgprd">' + esc(B.name || "Game") + " · Week " + (B.rounds[0] ? B.rounds[0].week : "") + (B.title ? ' · <span class="mu">' + esc(B.title) + "</span>" : "") + "</div>" + (g ? game(g, false) : "");
+    }).join("") + "</div>";
+    if (P.missing && P.missing.length) out += '<p class="lgn">Some of MFL’s bracket games didn’t load.</p>';
+    return out;
   }
 
   // A team's schedule (R16, Keith 2026-11-28: "tap a team for its schedule"): games still to play from the league schedule, then every played week
