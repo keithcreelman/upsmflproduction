@@ -177,7 +177,7 @@ test("Codex MAT-2/MAT-3: a Market read that fails is not asked again on every ta
   a.sw.failAv = false; later(0.6); await a.click({ "data-act": "nav", "data-v": "market" }); await a.away(0); t.equal(av(), 2, "after 30 s it is asked again");
   a.sw.failAv = true; await a.away(3); const n = av(); await a.click({ "data-act": "mkretry" }); await tick(40);
   t.equal(av(), n + 1, "Try again right after a failure is never held back");
-  t.match(fs.readFileSync(path.join(SRC, "app.js"), "utf8"), /function land\(v, body\) \{ if \(S\.mk !== m \|\| m\.tok\[key\] !== tok\) return m\[key\]; m\[key\] = v; if \(also && body\) also\(body\);/, "MAT-2: only the newest read for a key writes its answer");
+  t.match(fs.readFileSync(path.join(SRC, "app.js"), "utf8"), /function land\(v, body\) \{ if \(S\.mk !== m \|\| m\.tok\[key\] !== tok\) return m\[key\]; m\[key\] = v;/, "MAT-2: only the newest read for a key writes its answer");
 });
 
 test("Codex round 2 MAT-5: once a waiver run passes, Market reads again only after the run has had 15 s to settle", async () => {
@@ -188,6 +188,12 @@ test("Codex round 2 MAT-5: once a waiver run passes, Market reads again only aft
   t.equal(av(), 1);
   await a.away(35 / 60); t.equal(av(), 1, "5 s after the run: not yet");
   await a.away(15 / 60); t.equal(av(), 2, "20 s after the run: read again");
+});
+
+test("Codex round 3: a Market answer that can't be read ends as an error with Try again, never a stuck Loading", async () => {
+  const src = fs.readFileSync(path.join(SRC, "app.js"), "utf8");
+  t.match(src, /try \{ d = r && r\.ok && r\.body && r\.body\.ok !== false \? parse\(r\.body\) : null; \} catch \(e\) \{ d = null; \}/, "parse errors become an error record");
+  t.match(src, /if \(also && body\) \{ try \{ also\(body\); \} catch \(e\)/, "and so do side lists");
 });
 
 await run();

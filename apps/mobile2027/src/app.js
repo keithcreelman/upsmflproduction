@@ -1169,9 +1169,10 @@
     var m = S.mk, had = m[key] && m[key].state === "ok" ? m[key] : null, tok = ++mkSeq, now = Date.now();
     m.tok = m.tok || {}; m.tok[key] = tok;
     m[key] = had ? Object.assign({}, had, { busy: true, since: now }) : { state: "loading", since: now }; render(true);
-    function land(v, body) { if (S.mk !== m || m.tok[key] !== tok) return m[key]; m[key] = v; if (also && body) also(body); render(true); return v; }   // also: a side list from the same answer (round 2 MAT-2)
+    function land(v, body) { if (S.mk !== m || m.tok[key] !== tok) return m[key]; m[key] = v; if (also && body) { try { also(body); } catch (e) { /* the side list stays as it was */ } } render(true); return v; }   // also: a side list from the same answer (round 2 MAT-2)
     return ask().then(function (r) {
-      var d = r && r.ok && r.body && r.body.ok !== false ? parse(r.body) : null;
+      var d = null;
+      try { d = r && r.ok && r.body && r.body.ok !== false ? parse(r.body) : null; } catch (e) { d = null; }   // round 3: an answer that can't be read is an error, never a stuck "loading"
       if (d != null) return land({ state: "ok", data: d, at: Date.now() }, r.body);
       return land({ state: "error", why: MK().why(r, "Couldn’t reach MFL."), failedAt: Date.now() });
     }, function (e) { return land({ state: "error", why: String((e && e.message) || e), failedAt: Date.now() }); });
