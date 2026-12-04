@@ -1,3 +1,6 @@
+import { futureLineupWeek } from "./lineup_week.js";
+import { depthParams, readDepth, readDepthAll, newsParams, readNews, newsCache } from "./nfl_research.js";
+import { reportedParams, readReported } from "./nfl_reported.js";
 import { handleHallRequest } from "./hall.js";
 import { taxiEligibility, taxiPermanent, taxiCutVerdict, TAXI_LEGACY_SEASON, TAXI_TRACKED_FROM_SEASON } from "./taxi_rule.js";
 import { applyRankPending } from "./rank_pending.js";
@@ -36,7 +39,7 @@ import { checkAgingDropFirstSequences } from "./trade_2way.js";
 import { resolveTradeCaller, isAdminCaller, callerFailureBody, safeEqual } from "./trade_authz.js";
 import { getAllFeatureFlags, getFeatureFlag, setFeatureFlags } from "./feature_flags.js";
 import { parseDropLockSetting, dropsFromTransactions, resolveWaiverAvailability } from "./waiver_availability.js";
-import { AUCTION_CAL_FIELDS, getAuctionCalendar, setAuctionCalendar, buildCalendarEvents, buildLeagueEventRows, normalizeMflCalendar, etWallClockToUnix, deadlineOverridesFromCalendar } from "./auction_calendar.js";
+import { AUCTION_CAL_FIELDS, getAuctionCalendar, setAuctionCalendar, buildCalendarEvents, buildLeagueEventRows, normalizeMflCalendar, etWallClockToUnix, deadlineOverridesFromCalendar, productionLeagueId } from "./auction_calendar.js";
 import { resolveActiveSeason, mflSeasonReaders } from "./league_year.js";
 import { FAA_NOMS_REQUIRED, FAA_NOMS_MAX, etDayKey, etDayBounds, faaWindowAt, faaWindowStateFromCount, faaNomSchedule } from "./auction_windows.js";
 import { buildLeagueEvents, contractLadderStage } from "./league_events_ladder.js";
@@ -3102,6 +3105,19 @@ function saladjMatchTrade(fidA, fidB, unix, absAmount, ref, trades) {
 // -- degrading toward the old (occasionally-stale but never wrong-direction)
 // behavior rather than guessing a bump with no data behind it.
 const _LINEUP_WEEK_GRACE_SEC = 7 * 3600; // OT / late-running MNF games; better a week lingers too long than flips too early
+// MFL's last week of the season for this league (league export endWeek), for the future-week lineup check (lineup_week.js). 0 when unreadable:
+// the check then refuses, it never guesses a season length.
+async function leagueEndWeek(season, leagueId) {
+  const yr = String(season || "").replace(/\D/g, ""), lid = String(leagueId || "");
+  try {
+    const r = await fetch(`https://www48.myfantasyleague.com/${encodeURIComponent(yr)}/export?TYPE=league&L=${encodeURIComponent(lid)}&JSON=1`,
+      { headers: { "User-Agent": "upsmflproduction-worker" }, cf: { cacheTtl: 300 } });
+    if (!r.ok) return 0;
+    const j = await r.json().catch(() => null);
+    return parseInt(j && j.league && j.league.endWeek, 10) || 0;
+  } catch (_) { return 0; }
+}
+
 async function resolveCurrentLineupWeek(season, leagueId) {
   const yr = String(season || "").replace(/\D/g, "");
   const lid = String(leagueId || "");
@@ -4120,13 +4136,19 @@ const _dropPenaltyCapSeason = ({ season, dropUnix, auctionStartUnix }) => {
 // cap year a penalty belongs to — before this move, only the charge path
 // could see it, so a real dollar penalty could post to Discord with no
 // indication it lands on next season's cap rather than this one's.
-const _faaAuctionStartUnix = async (env, season) => {
+// leagueId (optional, 2026-11-30 Codex review of #1544): the league whose calendar to read. Omitted or the production league ⇒ the production
+// calendar, byte-for-byte the old behavior (every existing caller is about the real league). Any other league reads ITS OWN namespaced
+// calendar ('auction_calendar:<id>'); a league with none configured is unresolved ({ unix: null }), never production's dates. The
+// env.FA_AUCTION_START_AT break-glass is production's and is not applied to another league.
+const _faaAuctionStartUnix = async (env, season, leagueId) => {
   const seasonNum = Number(season) || 0;
+  const lg = String(leagueId == null ? "" : leagueId).replace(/\D/g, "");
+  const otherLeague = !!lg && lg !== productionLeagueId(env);
   const inSeason = (unix) => {
     if (!seasonNum) return false;   // no season context ⇒ cannot validate ⇒ unresolved
     return new Date(unix * 1000).getUTCFullYear() === seasonNum;
   };
-  const ovRaw = String((env && env.FA_AUCTION_START_AT) || "").trim();
+  const ovRaw = otherLeague ? "" : String((env && env.FA_AUCTION_START_AT) || "").trim();
   if (ovRaw) {
     const ov = /^\d+$/.test(ovRaw)
       ? Number(ovRaw)
@@ -4138,7 +4160,7 @@ const _faaAuctionStartUnix = async (env, season) => {
     }
   }
   try {
-    const cal = await getAuctionCalendar(env);
+    const cal = await getAuctionCalendar(env, otherLeague ? lg : undefined);
     if (cal && cal.read_error) {
       console.warn(`[drop-cap-year] auction calendar UNREADABLE (${cal.read_error}) — refusing to bucket any penalty.`);
       return { unix: null, source: "auction_calendar_read_failed", read_error: cal.read_error };
@@ -9474,6 +9496,10 @@ export default {
         // The pre-send compliance preview (2026-09-29) reads league_id from its own body first,
         // exactly like the routes just above -- same exemption, same reason.
         path !== "/api/trades/compliance-preview" &&
+        // Player news and depth charts (Keith 2026-12-03 "News"): NFL-wide public data, no league in them (Codex review: without this they 400'd)
+        path !== "/api/nfl-news" &&
+        path !== "/api/nfl-depth" &&
+        path !== "/api/nfl-reported" &&
         !path.startsWith("/api/trades/outbox") &&
         !path.startsWith("/api/trades/reconcile") &&
         !path.startsWith("/api/trades/refresh-after-trade")
@@ -17268,6 +17294,26 @@ export default {
         return jsonOut(200, det);
       }
 
+      // ── Player news and NFL depth charts for the 2.0 app (Keith 2026-12-03 "News": the Beta's News tab on the real league). Ported as-is
+      // from the test worker (#1522: d5f280d9, 5c8759cf, 4f8c3dd7, 0014c5b6). Public sources only (ESPN, reporters' Bluesky posts, the 32
+      // team sites' RSS, MFL's public player list); no D1, nothing stored beyond the edge cache; no cookie is ever sent (fetch is the
+      // credential-safe one). ──
+      // GET /api/nfl-reported?part=social|teams&season=: reporters' Bluesky posts and team-site headlines, players as labeled mentions
+      if (path === "/api/nfl-reported" && request.method === "GET") {
+        const p = reportedParams(url.searchParams);
+        if (!p.ok) return jsonOut(400, { ok: false, error: p.error });
+        const out = await readReported(p, { cache: newsCache(url.host), fetchImpl: fetch });
+        return jsonOut(out.ok ? 200 : 502, out);
+      }
+      // GET /api/nfl-depth?team=DEN|ALL&season= and /api/nfl-news?season=[&team=]: ESPN depth charts and ESPN's own news
+      if ((path === "/api/nfl-depth" || path === "/api/nfl-news") && request.method === "GET") {
+        const depth = path === "/api/nfl-depth", p = depth ? depthParams(url.searchParams) : newsParams(url.searchParams);
+        if (!p.ok) return jsonOut(400, { ok: false, error: p.error });
+        const cache = newsCache(url.host);
+        const out = depth ? await (p.team === "ALL" ? readDepthAll(p, { cache, fetchImpl: fetch }) : readDepth(p, { cache, fetchImpl: fetch })) : await readNews(p, { cache, fetchImpl: fetch });
+        return jsonOut(out.ok ? 200 : 502, out);
+      }
+
       // ── GET /api/current-lineup-week — the single source of truth for
       // "which week should the lineup screens show/write right now" ──
       // (Keith 2026-09-15.) Both site/m/views/lineup.js and
@@ -17290,6 +17336,9 @@ export default {
             ok: resolved.week > 0,
             week: resolved.week || null,
             source: resolved.source,
+            // Keith 2026-11-28 ("A"): this Worker accepts a checked future-week lineup (POST /api/submit-lineup with intent "future"). A page offers
+            // future-week Submit ONLY when it sees this; an older Worker would write the current week instead.
+            future_lineups: true,
           });
         } catch (e) {
           return jsonOut(500, { ok: false, error: String(e?.message || e) });
@@ -17377,7 +17426,7 @@ export default {
           if (weekResolveError) {
             console.warn("[submit-lineup] live week unresolved, falling back to client week:", weekResolveError);
           }
-          const week = weekCurrent || weekRequested;
+          let week = weekCurrent || weekRequested;   // reassigned only by a checked future week (below)
           // Carried on EVERY response from this route, rejections included, so
           // "which week would this have written?" is answerable without a
           // successful write -- and so an override or fallback is never silent.
@@ -17391,7 +17440,9 @@ export default {
             ? body.starters.map((s) => String(s).trim()).filter(Boolean)
             : [];
           if (!fidReq) return jsonOut(400, { ok: false, error: "franchiseId required", ...weekDiag });
-          if (!starters.length) return jsonOut(400, { ok: false, error: "starters[] required", ...weekDiag });
+          // Keith 2026-11-26 (#1475/#1537): an EMPTY lineup is allowed (not against the rules; an owner may sit everyone, e.g. to make room for a
+          // pickup). The list itself must be sent; an empty one is posted to MFL as STARTERS= (MFL's own answer decides).
+          if (!Array.isArray(body.starters)) return jsonOut(400, { ok: false, error: "starters[] required", ...weekDiag });
           // Caller-franchise identity check via MFL_USER_ID cookie.
           const cookieHeader = request.headers.get("Cookie") || "";
           const cookieMatch = cookieHeader.match(/MFL_USER_ID=([^;]+)/i);
@@ -17408,6 +17459,17 @@ export default {
                 ", cannot submit lineup for " + fidReq,
               ...weekDiag,
             });
+          }
+          // Keith 2026-11-28 ("A"): a future week, only when asked for explicitly AND confirmed here (lineup_week.js). The normal path above is
+          // unchanged; this replaces `week` only after the check passes, and every answer says which week was used.
+          const futureCheck = futureLineupWeek({ intent: body.intent, requested: weekRequested, current: weekCurrent,
+            endWeek: safeStr(body.intent || "") === "future" && weekCurrent ? await leagueEndWeek(year, leagueId) : 0 });
+          if (futureCheck) {
+            weekDiag.intent = safeStr(body.intent || "");
+            if (!futureCheck.ok) return jsonOut(futureCheck.status, { ok: false, error: futureCheck.error, ...weekDiag, week_used: null });
+            week = futureCheck.week;
+            weekDiag.week_used = week;
+            weekDiag.week_source = futureCheck.source;
           }
           // MFL import?TYPE=lineup — owner cookie auth. Target league's home
           // server (www48) directly — api. subdomain 302-redirects league-
@@ -30076,20 +30138,30 @@ const mflToSleeper = {};
           : baseImportUrl;
 
         let targetImportUrl = probeUrl;
+        // Keith 2026-11-26 ("Go fix probe"): found with a READ (TYPE=league&L=…), never with the write itself; see
+        // resolveMflImportTargetUrlForCookie. The import then goes to the league's server once, with the same query as before.
+        const probeL = safeStr(probeQs.get("L"));
         try {
-          const probeRes = await fetch(probeUrl, {
-            method: "GET",
-            redirect: "manual",
-            headers: {
-              Cookie: cookieHeader,
-              "User-Agent": "upsmflproduction-worker",
-            },
-            cf: { cacheTtl: 0, cacheEverything: false },
-          });
-          const loc = probeRes.headers.get("Location") || probeRes.headers.get("location");
-          if (probeRes.status >= 300 && probeRes.status < 400 && loc) {
-            const next = new URL(loc, probeUrl).toString();
-            if (isMflUrl(next)) targetImportUrl = next;
+          if (probeL) {
+            const readUrl = `https://api.myfantasyleague.com/${encodeURIComponent(String(season || YEAR || new Date().getUTCFullYear()))}/export?TYPE=league&L=${encodeURIComponent(probeL)}&JSON=1`;
+            const probeRes = await fetch(readUrl, {
+              method: "GET",
+              redirect: "manual",
+              headers: {
+                Cookie: cookieHeader,
+                "User-Agent": "upsmflproduction-worker",
+              },
+              cf: { cacheTtl: 0, cacheEverything: false },
+            });
+            const loc = probeRes.headers.get("Location") || probeRes.headers.get("location");
+            if (probeRes.status >= 300 && probeRes.status < 400 && loc) {
+              const host = new URL(loc, readUrl);
+              const t = new URL(baseImportUrl);
+              t.protocol = host.protocol; t.host = host.host;
+              t.search = probeQs.toString();
+              // main's rule (R1-C): a redirect is trusted only when it points at an MFL server
+              if (isMflUrl(t.toString())) targetImportUrl = t.toString();
+            }
           }
         } catch (_) {
           // Fall back to default API shard URL.
@@ -30217,20 +30289,33 @@ const mflToSleeper = {};
         }
         const probeUrl = probeQs.toString() ? `${baseImportUrl}?${probeQs.toString()}` : baseImportUrl;
         let targetImportUrl = probeUrl;
+        // Keith 2026-11-26 ("Go fix probe"; #1475/#1537): the league's home server is found with a READ, never with the write itself.
+        // This probe used to be the full import as a GET (e.g. TYPE=ir&DEACTIVATE=…), so every owner write reached MFL twice: once at
+        // api.* (answered with a 302 today, so nothing happened) and once at the league's server. Had api.* ever processed it, the write
+        // would have been applied twice. Now: a league read on api.* (TYPE=league&L=…), whose 302 names the same server; the import goes
+        // there once, with the same query it always carried. No L, or no redirect: the api.* import URL, as before.
+        const probeL = safeStr(probeQs.get("L"));
         try {
-          const probeRes = await fetch(probeUrl, {
-            method: "GET",
-            redirect: "manual",
-            headers: {
-              Cookie: cookieHeaderOverride,
-              "User-Agent": "upsmflproduction-worker",
-            },
-            cf: { cacheTtl: 0, cacheEverything: false },
-          });
-          const loc = probeRes.headers.get("Location") || probeRes.headers.get("location");
-          if (probeRes.status >= 300 && probeRes.status < 400 && loc) {
-            const next = new URL(loc, probeUrl).toString();
-            if (isMflUrl(next)) targetImportUrl = next;
+          if (probeL) {
+            const readUrl = `https://api.myfantasyleague.com/${encodeURIComponent(String(season || YEAR || new Date().getUTCFullYear()))}/export?TYPE=league&L=${encodeURIComponent(probeL)}&JSON=1`;
+            const probeRes = await fetch(readUrl, {
+              method: "GET",
+              redirect: "manual",
+              headers: {
+                Cookie: cookieHeaderOverride,
+                "User-Agent": "upsmflproduction-worker",
+              },
+              cf: { cacheTtl: 0, cacheEverything: false },
+            });
+            const loc = probeRes.headers.get("Location") || probeRes.headers.get("location");
+            if (probeRes.status >= 300 && probeRes.status < 400 && loc) {
+              const host = new URL(loc, readUrl);
+              const t = new URL(baseImportUrl);
+              t.protocol = host.protocol; t.host = host.host;
+              t.search = probeQs.toString();
+              // main's rule (R1-C): a redirect is trusted only when it points at an MFL server
+              if (isMflUrl(t.toString())) targetImportUrl = t.toString();
+            }
           }
         } catch (_) {}
         return targetImportUrl;
@@ -55885,6 +55970,15 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           // ?drop_date=YYYY-MM-DD and ?acquisition_week=W drive the per-week math.
           const pvDropIso = url.searchParams.get("drop_date") || new Date().toISOString();
           const pvAcqWhatIf = url.searchParams.get("acquisition_week");
+          // Keith 2026-11-18 (release dependency for any real Drop in the 2027 app, #1537): the preview names the cap season a drop's
+          // penalty is charged to, from the SAME rule and inputs the drop tracker posts with (_dropPenaltyCapSeason fed by
+          // _faaAuctionStartUnix(env, season), the scan's capYear). Fail-closed like the rule: ok:false (with its reason) when the season,
+          // the drop time or the auction start can't be resolved; the app then holds the drop rather than guess a year.
+          const pvAuctionStart = await _faaAuctionStartUnix(env, pvSeason, pvLeague);
+          const pvCharge = _dropPenaltyCapSeason({
+            season: Number(pvSeason) || 0, dropUnix: Math.floor(Date.parse(pvDropIso) / 1000) || 0, auctionStartUnix: pvAuctionStart && pvAuctionStart.unix,
+          });
+          const pvChargeOut = { ok: !!pvCharge.ok, applies_to_season: pvCharge.ok ? pvCharge.applies_to_season : null, bucket: pvCharge.bucket || "", reason: pvCharge.reason || "" };
           // Real Week-1 boundary from MFL's schedule (2026 opens Wednesday, so
           // the "Thursday after Labor Day" derivation is a day late). null →
           // _parseContractData falls back to that derivation.
@@ -55985,7 +56079,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
               current_lineup_week: pvCurrentLineupWeek, earned_through_week: pvWeekAuthority.weeks,
               week_authority_source: pvWeekAuthority.source, acquisition_week_source: pvAcqSource,
               ...(pvAcqError ? { acquisition_week_error: pvAcqError } : {}), calculated_at: new Date().toISOString(),
-              ...penaltyFor(wf) });
+              charge: pvChargeOut, ...penaltyFor(wf) });
           }
 
           // BATCH
@@ -56003,7 +56097,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             current_lineup_week: pvCurrentLineupWeek, earned_through_week: pvWeekAuthority.weeks,
             week_authority_source: pvWeekAuthority.source, acquisition_week_source: pvAcqSource,
             ...(pvAcqError ? { acquisition_week_error: pvAcqError } : {}), calculated_at: new Date().toISOString(),
-            count: Object.keys(players).length, players });
+            charge: pvChargeOut, count: Object.keys(players).length, players });
         } catch (pvErr) {
           return jsonOut(500, { ok: false, error: safeStr(pvErr && pvErr.message ? pvErr.message : String(pvErr)) });
         }
