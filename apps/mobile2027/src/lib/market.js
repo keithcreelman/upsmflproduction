@@ -156,13 +156,15 @@
     if (w.mode === "fcfs" && av.code === "available_now") return { kind: "add", label: "Add", why: av.headline || "" };
     return { kind: "no", badge: av.badge || "Locked", why: av.headline || "No adds or drops right now." };
   }
+  // The bidding window as a status chip under the heading (Keith 2026-12-03, "make this stand out more"): green dot when adds are open. No middle dot: on a narrow phone the gray part wraps to its own line.
   function windowLine(S) {
     var w = windowOf(S);
-    if (S.mk.st.state === "error") return "Couldn’t read the bidding window.";
-    if (!w) return "Checking the bidding window…";
-    if (w.mode === "bbid") return "Blind bids" + (w.next_bbid_run_label ? " · next run " + w.next_bbid_run_label : "");
-    if (w.mode === "fcfs") return "First come, first served" + (w.fcfs_closes_label ? " · until " + w.fcfs_closes_label : "");
-    return "No adds or drops right now";
+    function chip(cls, lead, rest) { return '<span class="wchip' + (cls ? " " + cls : "") + '"><b>' + lead + "</b>" + (rest ? "<span>" + esc(rest) + "</span>" : "") + "</span>"; }
+    if (S.mk.st.state === "error") return chip("bad", "Couldn’t read the bidding window.");
+    if (!w) return chip("", "Checking the bidding window…");
+    if (w.mode === "bbid") return chip("on", "Blind bids", w.next_bbid_run_label ? "next run " + w.next_bbid_run_label : "");
+    if (w.mode === "fcfs") return chip("on", "First come, first served", w.fcfs_closes_label ? "until " + w.fcfs_closes_label : "");
+    return chip("off", "No adds or drops right now");
   }
 
   // ---- drawing ----

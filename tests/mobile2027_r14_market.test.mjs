@@ -35,7 +35,7 @@ const FA = [
 const HOT = [{ id: "90001", percent: 27.4 }, { id: "0517", percent: 26.3 }, { id: "90002", percent: 14.6 }, { id: "90003", percent: 3.1 }];
 
 function boot(opts = {}) {
-  const W = { size: opts.rosterSize || 30, mode: opts.mode || "bbid", rounds: (opts.rounds || []).map((r) => ({ round: r.round, picks: r.picks.map((p) => ({ ...p })) })), posts: [], roster: team(ME).players.map((p) => p.id),
+  const W = { size: opts.rosterSize || 30, mode: opts.mode || "bbid", label: opts.label != null ? opts.label : "Sat Nov 28, 9:00 AM ET", rounds: (opts.rounds || []).map((r) => ({ round: r.round, picks: r.picks.map((p) => ({ ...p })) })), posts: [], roster: team(ME).players.map((p) => p.id),
     loseReply: 0, dropWrite: 0, sneak: null, refuse: null };
   const calls = [];
   const answer = (status, body) => ({ ok: status < 400, status, text: async () => JSON.stringify(body), headers: { get: () => "" } });
@@ -45,7 +45,7 @@ function boot(opts = {}) {
     calls.push({ url, path: p, method: m, body: b });
     if (m === "POST") W.posts.push({ path: p, key: o.headers["Idempotency-Key"], body: b });
     if (p === "/api/me") return answer(200, { configured: true, franchise_id: ME, franchise_name: "Blake Bombers" });
-    if (p === "/api/waivers/state") return answer(200, { ok: true, write_enabled: true, window: { mode: W.mode, next_bbid_run_label: "Sat Nov 28, 9:00 AM ET", fcfs_closes_label: "" },
+    if (p === "/api/waivers/state") return answer(200, { ok: true, write_enabled: true, window: { mode: W.mode, next_bbid_run_label: W.label, fcfs_closes_label: W.mode === "fcfs" ? W.label : "" },
       limits: { known: true, bbid_minimum: 1000, bbid_increment: 1000, max_rounds: 8, roster_size: W.size } });
     if (p === "/api/waivers/availability") return answer(200, { ok: true, players: {}, by_team: {}, no_game: { code: W.mode === "fcfs" ? "available_now" : "waivers", badge: "", headline: "Waivers — next run: Saturday" } });
     if (p === "/api/waivers/pending") { if (W.sneak) { W.rounds = W.sneak; W.sneak = null; } return answer(200, { ok: true, franchise_id: ME, known: true, rounds: W.rounds }); }
@@ -110,7 +110,7 @@ const drop = () => team(ME).players[3].id;
 test("Market loads its reads, shows the window and the free agents, and POSTs nothing until a tap", async () => {
   const a = boot(); await market(a);
   const tx = text(a.html());
-  t.match(tx, /Blind bids · next run Sat Nov 28, 9:00 AM ET/);
+  t.match(tx, /Blind bids next run Sat Nov 28, 9:00 AM ET/);
   for (const r of ["/api/waivers/state", "/api/waivers/availability", "/api/waivers/pending", "/api/hot-cold"]) t.ok(a.calls.some((c) => c.path === r), r + " read");
   t.ok(a.calls.some((c) => c.path === "/api/mfl-export" && new URL(c.url).searchParams.get("TYPE") === "freeAgents"), "MFL's free agents read");
   t.equal(new URL(a.calls.find((c) => c.path === "/api/waivers/pending").url).searchParams.get("MFL_USER_ID"), "owner-token", "the owner's own sign-in reads the bids");
@@ -132,6 +132,21 @@ test("Market loads its reads, shows the window and the free agents, and POSTs no
   const byPts = text(a.html()).split("Player ⓘ")[1];
   t.match(byPts, /^ Proj ▾Season /); t.ok(byPts.indexOf("R. Quiet") < byPts.indexOf("M. Rudolph"), "Season sort: Quiet (95) first");
   await a.click({ "data-act": "mkcols" }); t.match(text(a.html()), /1st is MFL’s best defense, the hardest matchup: red is hard, green is easy\. MFL doesn’t say how it ranks\. The player card’s Schedule uses a different measure: UPS points allowed per game, where 1st allows the most\./); t.doesNotMatch(text(a.html()), /toughest/, "#1572: each label names its metric and direction");
+});
+
+test("The bidding window is a chip under the heading (green dot when open); the server's label is escaped; the tab row is a segmented control", async () => {
+  let a = boot(); await market(a);
+  t.match(a.html(), /<div class="asof"><span class="wchip on"><b>Blind bids<\/b><span>next run Sat Nov 28, 9:00 AM ET<\/span><\/span><\/div>/);
+  a = boot({ mode: "fcfs", label: "Sun 1 PM <img src=x onerror=alert(1)>" }); await market(a);
+  t.match(a.html(), /<span class="wchip on"><b>First come, first served<\/b><span>until Sun 1 PM &lt;img src=x onerror=alert\(1\)&gt;<\/span><\/span>/);
+  t.doesNotMatch(a.html(), /<img src=x/, "the label never becomes markup");
+  const css = read("styles.css");
+  t.match(css, /\.tabs button\{[^}]*background:var\(--sf\)[^}]*min-height:44px[^}]*font-weight:700/, "each tab is a 44px button on the card surface, one weight");
+  t.match(css, /\.tabs button\[aria-selected="true"\]\{background:var\(--ac\);border-color:var\(--ac\);color:var\(--on\)\}/, "the open tab is filled");
+  t.match(css, /\.tabs\.lgsubt button\[aria-selected="true"\][^{]*\{background:transparent;border:0;[^}]*box-shadow:inset 0 -3px 0 var\(--ac\)\}/, "League's second row stays an underline");
+  t.doesNotMatch(css, /\[data-vib="1"\] \.tabs button\[aria-selected="true"\]\{background/, "one selection color: Vibrant does not repaint the open tab");
+  t.match(css, /@media \(min-width:360px\)\{\.tabs,\.tabs\.tabs4\{padding-left:max\(16px/, "the row lines up with the 16px content gutter on 360px+ phones");
+  t.match(css, /\.wchip\.on::before\{[^}]*background:var\(--ok\)/);
 });
 
 test("Trending strip: free agents at UPS positions only, MFL's order, and it follows the position chip", async () => {
