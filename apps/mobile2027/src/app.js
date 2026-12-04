@@ -1169,7 +1169,7 @@
     var m = S.mk, had = m[key] && m[key].state === "ok" ? m[key] : null, tok = ++mkSeq, now = Date.now();
     m.tok = m.tok || {}; m.tok[key] = tok;
     m[key] = had ? Object.assign({}, had, { busy: true, since: now }) : { state: "loading", since: now }; render(true);
-    function land(v, body) { if (S.mk !== m || m.tok[key] !== tok) return m[key]; m[key] = v; if (also && body) { try { also(body); } catch (e) { /* the side list stays as it was */ } } render(true); return v; }   // also: a side list from the same answer (round 2 MAT-2)
+    function land(v, body) { if (S.mk !== m || m.tok[key] !== tok) return m[key]; m[key] = v; if (also && body) { try { also(body); } catch (e) { /* each side list records its own error (hot/cold's does); nothing else may throw here */ } } render(true); return v; }   // also: a side list from the same answer (round 2 MAT-2)
     return ask().then(function (r) {
       var d = null;
       try { d = r && r.ok && r.body && r.body.ok !== false ? parse(r.body) : null; } catch (e) { d = null; }   // round 3: an answer that can't be read is an error, never a stuck "loading"
@@ -1493,7 +1493,7 @@
     if (force || mkStale("st")) mkRead("st", function () { return WV().state(cfg); }, function (b) { return b; });
     if (force || mkStale("av")) mkRead("av", function () { return WV().availability(cfg); }, function (b) { return b; }).then(mkWatchRun);
     if (force || mkStale("fa")) mkRead("fa", function () { return WV().freeAgents(cfg); }, function (b) { var ids = M.faIds(b); return Object.keys(ids).length ? ids : null; });
-    if (force || mkStale("hot")) mkRead("hot", function () { return WV().hotCold(cfg); }, function (b) { return M.hotList(b) || []; }, function (b) { var c = M.coldList(b); m.cold = c ? { state: "ok", data: c } : { state: "error" }; });   // drops kept for News › Hot right now (Keith 11-29)
+    if (force || mkStale("hot")) mkRead("hot", function () { return WV().hotCold(cfg); }, function (b) { return M.hotList(b) || []; }, function (b) { var c = null; try { c = M.coldList(b); } catch (e) { c = null; } m.cold = c ? { state: "ok", data: c } : { state: "error" }; });   // round 4: an unreadable cold list is an error   // drops kept for News › Hot right now (Keith 11-29)
     if (force || mkStale("pts")) mkRead("pts", function () { return TTs.seasonScores(cfg, "YTD"); }, M.scoreMap);
     if (force || mkStale("ppg")) mkRead("ppg", function () { return TTs.seasonScores(cfg, "AVG"); }, M.scoreMap);
     mkProj(force); mkGames(force);
