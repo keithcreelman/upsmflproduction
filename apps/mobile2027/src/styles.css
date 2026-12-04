@@ -1286,3 +1286,11 @@ button:not(:disabled):not([aria-disabled="true"]):active{background-color:var(--
 /* on the smallest phones the team's whole name shows: the "Viewing" label goes and the name may take two lines in the same 44px bar; the week
    drops "current" ("Played" stays: it changes what is drawn) */
 @media (max-width:360px){.ctxbar .wsel:not(.past) .w2{display:none}.ctxbar .tpt small{display:none}.ctxbar .tpt b{white-space:normal;overflow:visible;line-height:1.15}}
+/* Keith 2026-12-04 ("this should center"): on a screen wider than the app column (a tablet or a computer), a sheet opens as a centered dialog,
+   not docked to the bottom; on a phone it still slides up from the bottom. The grab handle only means something on a phone. */
+@media (min-width:480px){
+  .layer{justify-content:center;align-items:center;padding:16px}
+  .layer .sheet{width:100%;max-height:85%;border-bottom:1.5px solid var(--bs);border-radius:20px;box-shadow:0 12px 32px rgba(0,0,0,.5);padding-bottom:14px}
+  .layer .sheet.full{height:85%;max-height:85%}
+  .layer .sheet .grab{display:none}
+}
