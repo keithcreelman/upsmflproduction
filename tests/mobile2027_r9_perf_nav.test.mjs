@@ -232,8 +232,8 @@ test("Help: compact, week-labeled projection; the position filter, search and Se
   t.match(text(h), /Search and sort Search finds this team’s players\. If no one matches, you can search the other teams\. Free agents aren’t searched\./);
   const p = body(V.app(state({ intel: I })));
   t.match(p, /Week 11 Proj\./);
-  const xf = [...p.matchAll(/<span>xFP PPG<\/span><b><span class="na">([^<]+)<\/span>/g)].map((m) => m[1]);
-  t.ok(xf.length > 10 && xf.every((x) => x === "Not Available"), "xFP PPG Not Available on every card");
+  t.ok((p.match(/data-act="pfx"/g) || []).length > 10, "cards drawn"); t.doesNotMatch(p, /xFP PPG|Over Expectations/, "no xFP line on any card without the copy (A-05)");
+  t.match(text(h), /xFP PPG and Over Expectations Not shown yet\./, "Help says why they are missing");
   t.doesNotMatch(text(p), /[Ff]umbles? lost/);
 });
 

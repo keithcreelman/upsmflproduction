@@ -277,7 +277,7 @@ test("xFP gate: only lib/tabviews.js reads a modeled value, and only from the Te
   S.pf = { s: "pos", open: Object.fromEntries(actives(S).map((p) => [p.id, true])), res: {} };
   const html = body(V.app(S));
   t.doesNotMatch(html, /987|876|765/, "no injected model value reaches the screen, opened Breakdowns included");
-  actives(S).forEach((p) => { const c = card(html, p.id); t.match(c, /<span>xFP PPG<\/span><b><span class="na">Not Available<\/span><\/b>/, p.name); t.match(c, /<span>Over Expectations<\/span><b><span class="na">Not Available<\/span><\/b>/, p.name); });
+  actives(S).forEach((p) => { const c = card(html, p.id); t.doesNotMatch(c, /xFP PPG|Over Expectations/, p.name + ": no xFP line without the copy (A-05)"); });
   t.deepEqual(TV.modelSlots(), { state: "off", ppg: null, overExpectations: null, text: "Not Available" });
   t.deepEqual(TV.modelSlots(S, S.model.byId[ID.purdy], null), { state: "off", ppg: null, overExpectations: null, text: "Not Available" }, "a player and state change nothing without the copy");
   const f = TV.perfFigures(S, ID.purdy); t.equal(f.model.ppg, null); t.equal(f.model.overExpectations, null); t.doesNotMatch(JSON.stringify(f), /987|876|765/, "the export the Breakdown reads carries none either");
@@ -288,7 +288,8 @@ test("xFP gate: only lib/tabviews.js reads a modeled value, and only from the Te
 test("projection slot: 'Week 11 Proj.' (the lineup week), smaller and after the main figures, 'Not Available' with no projection read in the state", async () => {
   const S = state({ intel: await intel() }), html = body(V.app(S)), c = card(html, ID.purdy);
   t.match(c, /<span class="pfp">Week 11 Proj\. <b class="na">Not Available<\/b><\/span>/);
-  t.ok(c.indexOf("Week 11 Proj.") > c.indexOf("Over Expectations") && c.indexOf("Over Expectations") > c.indexOf("PPG") && c.indexOf("PPG") > c.indexOf("Tot. Pts."), "hierarchy: Tot. Pts., PPG; then xFP PPG, Over Expectations; then the projection");
+  t.ok(c.indexOf("Week 11 Proj.") > c.indexOf("PPG") && c.indexOf("PPG") > c.indexOf("Tot. Pts."), "hierarchy: Tot. Pts., PPG; then the projection");
+  t.doesNotMatch(c, /Over Expectations/, "no xFP line without the copy (A-05)");
   const g = TV.projectionSlot(S, S.model.byId[ID.purdy]); t.deepEqual([g.label, g.value, g.text, g.why], ["Week 11 Proj.", null, "Not Available", "no_read"]);
 });
 
