@@ -15,17 +15,21 @@
 //     string is byte-identical to the one the phone and desktop have always built (front_office_mym_submit.js);
 //   • the terms the owner saw: the request carries the contract string the owner was shown; anything else is refused
 //     (`terms_changed`) and nothing is written.
+//   • tags: MFL's contract status AND the league's tag record (ups_tag_master, this season): a tagged player is never
+//     MYM'd, even after a drop and re-add (§Tag); an unreadable tag record refuses.
 //
 // ONE MYM per player per season, claimed in D1 before MFL is touched (ups_owner_mym_runs, primary key league+season+
-// player), and ONE open MYM per team at a time (a partial unique index), so the 4-per-season count is re-read after the
-// claim with nothing else of the team's in flight. States (as owner_extension.js):
+// player), and ONE MYM per team in flight at a time — from the claim until its history row is written (a partial unique
+// index) — so the 4-per-season count read after the claim already holds every earlier MYM of the team's. The table is
+// created by migration 0174; only the submit creates it if missing (a read never writes). States:
 //   claimed      validated, not yet sent
 //   sending      the import is being sent; from here the outcome is unknown until MFL is read back
 //   applied      MFL's salaries export shows exactly the new contract
 //   unconfirmed  the answer was lost or unreadable, or MFL said OK but doesn't show it yet. NEVER re-sent automatically;
 //                the status read re-reads MFL; the commissioner may release it (then only the same MYM may be sent again)
 //   mfl_refused  MFL answered with an explicit error and still shows the old contract: may be tried again
-//   released     the commissioner released an unconfirmed claim after checking MFL
+//   released     the commissioner released an unconfirmed claim after checking MFL. The owner can't send it again (the
+//                lost original may still land); the commissioner enters the MYM by hand if it should stand
 //   withdrawn    refused after the claim (the count re-read), never sent: may be tried again
 //   expired      a claim that never reached "sending" and is older than CLAIM_STALE_MS: never sent
 //
@@ -118,7 +122,8 @@ export function evaluateOwnerMym(rv, fid) {
   if (/taxi/i.test(s(rv.rosterStatus))) return refuse(422, "needs_commissioner", `This player is on your taxi squad. ${ASK}`);
   const live = rv.live;
   if (!live) return refuse(503, "live_contract_unreadable", "The player's contract couldn't be read from MFL, so nothing was changed.");
-  if (/\btag\b|franchise tag/i.test(s(live.contractStatus))) return refuse(422, "tagged", "A tagged player can't be given a Mid-Year Multi (§C3).");
+  if (/\btag\b|franchise tag/i.test(s(live.contractStatus)) || rv.tagged === true) return refuse(422, "tagged", "A tagged player can't be given a Mid-Year Multi (§C3).");
+  if (typeof rv.tagged !== "boolean") return refuse(503, "tags_unreadable", "The league's tag record couldn't be read, so nothing was changed. Try again in a moment.");
   if (/mym/i.test(s(live.contractStatus))) return refuse(422, "already_mym", "This player already has a Mid-Year Multi.");
   const cl = /(?:^|\|)\s*CL\s*(\d+)/i.exec(s(live.contractInfo));
   if (s(live.contractYear) !== "1" || (cl && Number(cl[1]) !== 1)) return refuse(422, "not_one_year", "Only a player on a 1-year contract can be given a Mid-Year Multi (§C3).");
@@ -166,9 +171,9 @@ export const MYM_RUNS_DDL = [
   attempt INTEGER NOT NULL DEFAULT 1, history_recorded INTEGER NOT NULL DEFAULT 0,
   requested_at_utc TEXT NOT NULL, sent_at_utc TEXT, settled_at_utc TEXT, updated_at_utc TEXT NOT NULL,
   PRIMARY KEY (league_id, season, player_id))`,
-  // one open MYM per team at a time: the 4-per-season count is re-read after the claim with nothing else in flight
-  `CREATE UNIQUE INDEX IF NOT EXISTS ux_owner_mym_open_team ON ${MYM_RUNS_TABLE} (league_id, season, franchise_id)
-     WHERE state IN ('claimed', 'sending', 'unconfirmed')`,
+  // one MYM per team in flight, from the claim until its history row is written: the count read after a claim holds every earlier one
+  `CREATE UNIQUE INDEX IF NOT EXISTS ux_owner_mym_team_in_flight ON ${MYM_RUNS_TABLE} (league_id, season, franchise_id)
+     WHERE state IN ('claimed', 'sending', 'unconfirmed') OR (state = 'applied' AND history_recorded = 0)`,
   `CREATE INDEX IF NOT EXISTS ix_owner_mym_team_state ON ${MYM_RUNS_TABLE} (league_id, season, franchise_id, state)`,
 ];
 export const OPEN_STATES = Object.freeze(["claimed", "sending", "unconfirmed"]);
@@ -200,21 +205,27 @@ export function decideExistingMym(row, hash, nowMs) {
   }
   if (st === "mfl_refused" || st === "withdrawn" || st === "expired") return { action: "reclaim" };
   if (st === "released") {
-    return same ? { action: "reclaim" }
-      : { action: "reply", http: 409, body: { ok: false, status: "released_same_terms_only", ...base, message: "Your earlier Mid-Year Multi for this player was sent but never confirmed. Only the same one can be sent again; for different terms, ask the commissioner." } };
+    // the lost original may still land in MFL: it is never sent again from here; the commissioner decides
+    return { action: "reply", http: 409, body: { ok: false, status: "released_to_commissioner", ...base, message: "Your earlier Mid-Year Multi for this player was sent but never confirmed, and the commissioner is handling it. Ask the commissioner; nothing was sent again." } };
   }
   return { action: "reply", http: 409, body: { ok: false, status: "in_progress", ...base, message: "A Mid-Year Multi for this player is already being processed." } };
 }
 
 export async function ensureMymRunsTable(db) { for (const sql of MYM_RUNS_DDL) await db.prepare(sql).run(); }
 
+/** For reads: the run, null when there is none (a table never created = nothing recorded), undefined when unreadable. */
+export async function readMymRun(db, k) {
+  try { return (await getMymRun(db, k)) || null; }
+  catch (e) { return /no such table/i.test(s(e && e.message)) ? null : undefined; }
+}
+
 export async function getMymRun(db, k) {
   return await db.prepare(`SELECT * FROM ${MYM_RUNS_TABLE} WHERE league_id = ? AND season = ? AND player_id = ?`).bind(k.leagueId, k.season, k.playerId).first();
 }
 
-/** A claim of the team's that is open on ANOTHER player (an open claim blocks the team's other MYMs). */
+/** The team's MYM in flight on ANOTHER player (claimed, sent, or applied with its history not yet written). */
 export async function openTeamRun(db, k, fid) {
-  return await db.prepare(`SELECT player_id, state FROM ${MYM_RUNS_TABLE} WHERE league_id = ? AND season = ? AND franchise_id = ? AND state IN ('claimed', 'sending', 'unconfirmed') AND player_id <> ? LIMIT 1`)
+  return await db.prepare(`SELECT player_id, state FROM ${MYM_RUNS_TABLE} WHERE league_id = ? AND season = ? AND franchise_id = ? AND (state IN ('claimed', 'sending', 'unconfirmed') OR (state = 'applied' AND history_recorded = 0)) AND player_id <> ? LIMIT 1`)
     .bind(k.leagueId, k.season, fid, k.playerId).first();
 }
 
@@ -390,8 +401,7 @@ async function finishHistory(deps, k, terms, prior) {
 /** The status of a player's MYM this season. An open claim is checked against MFL (read only); nothing is sent. */
 export async function ownerMymStatus(deps, key) {
   const k = { leagueId: digits(key.leagueId), season: s(key.season), playerId: digits(key.playerId) };
-  try { await ensureMymRunsTable(deps.db); } catch (_) { return { http: 503, body: { ok: false, status: "unavailable" } }; }
-  const row = await getMymRun(deps.db, k).catch(() => undefined);
+  const row = await readMymRun(deps.db, k);
   if (row === undefined) return { http: 503, body: { ok: false, status: "unavailable" } };
   if (!row) return { http: 200, body: { ok: true, status: "none", player_id: k.playerId } };
   const terms = safeJson(row.terms_json), prior = safeJson(row.prior_json);

@@ -119,8 +119,8 @@ test("claims: an identical repeat is answered from the claim; a different reques
   t.equal(OM.decideExistingMym(row("claimed", 1000), "h", now).body.status, "in_progress");
   t.equal(OM.decideExistingMym(row("claimed", 10 * 60000), "h", now).action, "reclaim");
   for (const st of ["mfl_refused", "withdrawn", "expired"]) t.equal(OM.decideExistingMym(row(st, 0), "x", now).action, "reclaim", st);
-  t.equal(OM.decideExistingMym(row("released", 0), "h", now).action, "reclaim");
-  t.equal(OM.decideExistingMym(row("released", 0), "x", now).body.status, "released_same_terms_only");
+  t.equal(OM.decideExistingMym(row("released", 0), "h", now).body.status, "released_to_commissioner", "a released send is never sent again by the owner");
+  t.equal(OM.decideExistingMym(row("released", 0), "x", now).body.status, "released_to_commissioner");
 });
 
 // ── the switch ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -222,7 +222,11 @@ test("NOT ELIGIBLE, nothing written: window closed, cap reached, count unreadabl
   { const { env, mfl } = fresh(); addUsed(env, 4); await expectRefused(env, 422, "mym_season_cap", "cap reached"); t.equal(salImports().length, 0); mfl.restore(); }
   { const { env, mfl } = fresh(); env.UPS_MFL_DB.raw.exec("ALTER TABLE ups_mym_submissions RENAME COLUMN franchise_id TO fid_gone");
     const r = await submit(env, { option: "mym3", expected_contract_info: info3 }); t.equal(r.status, 503); t.equal(r.json.reason, "mym_count_unreadable", "count unreadable"); t.equal(salImports().length, 0); mfl.restore(); }
-  { const { env, mfl } = fresh(); live(mfl).contractStatus = "Tag"; await expectRefused(env, 422, "tagged", "tagged"); t.equal(salImports().length, 0); mfl.restore(); }
+  { const { env, mfl } = fresh(); live(mfl).contractStatus = "Tag"; await expectRefused(env, 422, "tagged", "tagged (MFL status)"); t.equal(salImports().length, 0); mfl.restore(); }
+  { const { env, mfl } = fresh();   // tagged this season, dropped and re-added: MFL shows a waiver contract, the league's tag record still says tagged
+    env.UPS_MFL_DB.raw.prepare("INSERT INTO ups_tag_master (league_id, season, franchise_id, tag_side, player_id) VALUES (?, '2026', '0005', 'OFFENSE', '15000')").run(LG);
+    await expectRefused(env, 422, "tagged", "tagged (league tag record)"); t.equal(salImports().length, 0); mfl.restore(); }
+  { const { env, mfl } = fresh(); env.UPS_MFL_DB.raw.exec("ALTER TABLE ups_tag_master RENAME TO tag_gone"); await expectRefused(env, 503, "tags_unreadable", "tag record unreadable"); t.equal(salImports().length, 0); mfl.restore(); }
   { const { env, mfl } = fresh(); Object.assign(live(mfl), { contractYear: "2", contractInfo: "CL 2| TCV 2K| AAV 1K| Y1-1K, Y2-1K" }); await expectRefused(env, 422, "not_one_year", "already a 2-year deal"); mfl.restore(); }
   { const { env, mfl } = fresh(); live(mfl).contractStatus = "Rookie-MYM"; await expectRefused(env, 422, "already_mym", "already a MYM"); mfl.restore(); }
   { const { env, mfl } = fresh(); mfl.st.rosters["0003"][0].status = "TAXI_SQUAD"; await expectRefused(env, 422, "needs_commissioner", "taxi squad"); mfl.restore(); }
@@ -327,7 +331,7 @@ test("LOST MFL ANSWER (not applied yet): unconfirmed; a repeat sends nothing; th
   mfl.restore();
 });
 
-test("MFL REFUSES: nothing applied; the owner may try again; the commissioner's release needs the quiet period", async () => {
+test("MFL REFUSES: nothing applied; the owner may try again. An unconfirmed send released by the commissioner is never sent again", async () => {
   const { env, mfl } = fresh();
   mode = "error_4xx"; modeOnce = true;
   const m3 = (await shown(env, "mym3")).terms.contract_info;
@@ -349,12 +353,70 @@ test("MFL REFUSES: nothing applied; the owner may try again; the commissioner's 
   try {
     const ok = await rel(`APIKEY=${ADMIN_KEY}`);
     t.equal(ok.status, 200); t.equal(ok.json.status, "released");
-    const diff = await submit(b.env, { option: "mym2", expected_contract_info: "CL 2| TCV 2K| AAV 1K| Y1-1K, Y2-1K| GTD: 1K" });
-    t.equal(diff.json.status, "released_same_terms_only");
     mode = "ok";
-    t.equal((await submit(b.env, { option: "mym3", expected_contract_info: mb })).json.status, "applied", "the same MYM may be sent again");
+    t.equal((await submit(b.env, { option: "mym3", expected_contract_info: mb })).json.status, "released_to_commissioner", "the same MYM is not sent again");
+    t.equal((await submit(b.env, { option: "mym2", expected_contract_info: "CL 2| TCV 2K| AAV 1K| Y1-1K, Y2-1K| GTD: 1K" })).json.status, "released_to_commissioner");
+    t.equal(salImports().length, 1, "still only the one lost send");
+    // the team is free again for another player
+    const other = await submit(b.env, { player_id: "16000", option: "mym2", expected_contract_info: (await shown(b.env, "mym2", "16000")).terms.contract_info });
+    t.equal(other.json.status, "applied");
   } finally { clockBack(); }
   b.mfl.restore();
+});
+
+test("ANOTHER TEAM'S RUN: an owner naming their own team with another team's player can't read or touch that team's MYM", async () => {
+  const { env, mfl } = fresh();
+  mode = "lose_before";
+  const m3 = (await shown(env, "mym3")).terms.contract_info;
+  t.equal((await submit(env, { option: "mym3", expected_contract_info: m3 })).json.status, "unconfirmed");
+  const before = runs(env)[0];
+  // the lost send lands; then owner B (0001) asks about Gride's player under B's own team
+  Object.assign(live(mfl), { contractYear: "3", contractStatus: "Rookie-MYM", contractInfo: m3 });
+  const st = await callWorker(env, "GET", `${OM.OWNER_MYM_PATHS.STATUS}?L=${LG}&YEAR=2026&franchise_id=0001&player_id=15000&MFL_USER_ID=tok-B`);
+  t.equal(st.status, 403);
+  const o = await callWorker(env, "GET", `${OM.OWNER_MYM_PATHS.OPTIONS}?L=${LG}&YEAR=2026&franchise_id=0001&player_id=15000&MFL_USER_ID=tok-B`);
+  t.equal(o.json.run, null, "no run shown"); t.equal(o.json.eligible, false);
+  const after = runs(env)[0];
+  t.equal(after.state, before.state, "B's reads changed nothing"); t.equal(after.updated_at_utc, before.updated_at_utc); t.equal(hist(env).length, 0);
+  t.equal(mfl.st.discord.length, 0, "nothing announced");
+  // Gride's own status read confirms it
+  t.equal((await statusOf(env)).json.status, "applied"); t.equal(hist(env).length, 1);
+  mfl.restore();
+});
+
+test("COUNT HOLDS while a team's MYM is applied but its history isn't written: the team's next MYM waits (one in flight per team)", async () => {
+  const { env, mfl } = fresh();
+  addUsed(env, 3);
+  mode = "ok";
+  const a = (await shown(env, "mym3", "15000")).terms.contract_info;
+  t.equal((await submit(env, { option: "mym3", expected_contract_info: a })).json.status, "applied");
+  // as if the history batch had not landed yet
+  env.UPS_MFL_DB.raw.prepare("UPDATE ups_owner_mym_runs SET history_recorded = 0 WHERE player_id = '15000'").run();
+  env.UPS_MFL_DB.raw.prepare("DELETE FROM ups_mym_submissions WHERE player_id = '15000'").run();
+  const b = (await shown(env, "mym2", "16000")).terms.contract_info;
+  const r = await submit(env, { player_id: "16000", option: "mym2", expected_contract_info: b });
+  t.equal(r.json.status, "team_busy"); t.equal(salImports().length, 1);
+  // the history is written (status read), then the count says 4
+  t.equal((await statusOf(env)).json.status, "applied"); t.equal(hist(env).filter((h) => h.player_id === "15000").length, 1);
+  const r2 = await submit(env, { player_id: "16000", option: "mym2", expected_contract_info: b });
+  t.equal(r2.json.reason, "mym_season_cap"); t.equal(salImports().length, 1);
+  mfl.restore();
+});
+
+test("MIGRATION 0174 creates exactly what the submit route would create (MYM_RUNS_DDL)", () => {
+  const norm = (x) => x.replace(/\s+/g, " ").replace(/\s*;\s*$/, "").trim();
+  const mig = fs.readFileSync(new URL("../worker/migrations/0174_owner_mym_runs.sql", import.meta.url), "utf8")
+    .split("\n").filter((l) => !/^\s*--/.test(l)).join("\n").split(";").map(norm).filter(Boolean);
+  t.deepEqual(mig, OM.MYM_RUNS_DDL.map(norm));
+});
+
+test("READS NEVER WRITE THE SCHEMA: options and status before any submit leave the database without the runs table", async () => {
+  const { env, mfl } = fresh();
+  t.equal((await optionsFor(env)).json.eligible, true);
+  t.equal((await statusOf(env)).json.status, "none");
+  const has = env.UPS_MFL_DB.raw.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name = 'ups_owner_mym_runs'").get().n;
+  t.equal(has, 0);
+  mfl.restore();
 });
 
 await run("owner_mym");

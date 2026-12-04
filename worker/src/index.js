@@ -70,7 +70,7 @@ import { listLineupCases, recordLineupRuling, previewLineupNotice, postLineupNot
 import { checkForfeitedPicks, reconcileForfeitedPicks, selectForfeitedPick, markForfeitedPicks } from "./lineup_forfeits.js";
 import { checkMymEligibility, mymSeasonCount, MYM_MAX_PER_SEASON, MYM_WINDOW_DAYS, MYM_COUNT_UNREADABLE_DETAIL } from "./mym_guard.js";
 import { OWNER_EXT_PATHS, ownerExtensionEnabled, buildOptions, countLoaded, getRun, submitOwnerExtension, ownerExtensionStatus, releaseOwnerExtension, HISTORY_GUARD, historyMark } from "./owner_extension.js";
-import { OWNER_MYM_PATHS, ownerMymEnabled, buildMymOptions, getMymRun, submitOwnerMym, ownerMymStatus, releaseOwnerMym, MYM_HISTORY_GUARD, mymHistoryMark } from "./owner_mym.js";
+import { OWNER_MYM_PATHS, ownerMymEnabled, buildMymOptions, getMymRun, readMymRun, submitOwnerMym, ownerMymStatus, releaseOwnerMym, MYM_HISTORY_GUARD, mymHistoryMark } from "./owner_mym.js";
 import { submissionKind, isDryRun, recordContractReceipt, listContractReceipts, heldResponseBody, extensionsOutsideTrade, notRecordedBody, termsOf, MESSAGE_THE_COMMISSIONER } from "./contract_containment.js";
 import { createCommishEntry, overrideHint, mymFindings, recordCommishEntry, listCommishEntries, HELD_FOR_HISTORY } from "./commish_entry.js";
 import { checkRestructureCap, checkRestructureWindow, RESTRUCTURE_MAX_PER_SEASON } from "./restructure_cap.js";
@@ -61547,9 +61547,13 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
               forceTestOnly: String((routing && routing.mym) || "prod").toLowerCase() === "test" });
           } catch (e) { console.warn("[owner-mym] announcement failed:", e?.message || String(e)); }
         };
+        // a run belongs to the team that made it: another team's run is neither shown nor touched (checked before any status work)
+        const omRun = await readMymRun(omDb, omKey);
+        const omRunIsOthers = !!(omRun && padFranchiseId(omRun.franchise_id) !== omFid);
         if (path === OWNER_MYM_PATHS.STATUS) {
+          if (omRun === undefined) return omOut(503, { ok: false, status: "unavailable", enabled: true });
+          if (omRunIsOthers && !omIsCommish) return omOut(403, { ok: false, status: "refused", reason: "own_team_only", message: "You can only see your own team's Mid-Year Multis." });
           const out = await ownerMymStatus(omDeps, omKey);
-          if (out.body && out.body.franchise_id && !omIsCommish && padFranchiseId(out.body.franchise_id) !== omFid) return omOut(403, { ok: false, status: "refused", reason: "own_team_only", message: "You can only see your own team's Mid-Year Multis." });
           return omOut(out.http, { ...out.body, enabled: true });
         }
         if (omResolve) {
@@ -61585,14 +61589,17 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             if (p) isRookie = rookieLikeStatus(p.status);
           }
           const acquisition = txR && txR.ok ? acquisitionFor(buildAcquisitionIndex(txR.data || {}), omFid, omPid) : undefined;
+          // the league's tag record for this season (a tagged player stays tagged after a drop and re-add); unreadable = null
+          const tagged = await omDb.prepare("SELECT 1 AS t FROM ups_tag_master WHERE season = ? AND player_id = ? AND league_id = ? LIMIT 1")
+            .bind(omSeason, omPid, omLeague).first().then((r) => !!r, () => null);
           const guard = await checkMymEligibility(env, { season: omSeason, leagueId: omLeague, fid: omFid, playerId: omPid, acquisition, week1KickoffUnix: wk1 })
             .catch((e) => { console.error(`[owner-mym] guard error: ${String(e && e.message || e)}`); return { allowed: false, reason: "guard_error" }; });
-          return { ownerFid, rosterStatus, live, isRookie, guard, acquisition };
+          return { ownerFid, rosterStatus, live, isRookie, guard, acquisition, tagged };
         };
         if (path === OWNER_MYM_PATHS.OPTIONS) {
           const rv = await omReview();
           const opts = buildMymOptions(rv, omFid);
-          const st = await ownerMymStatus(omDeps, omKey).catch(() => null);
+          const st = omRun && !omRunIsOthers ? await ownerMymStatus(omDeps, omKey).catch(() => null) : null;
           return omOut(200, { ok: true, enabled: true, season: omSeason, player_id: omPid, franchise_id: omFid, ...opts,
             current: rv.live ? { salary: rv.live.salary, contract_year: rv.live.contractYear, contract_status: rv.live.contractStatus, contract_info: rv.live.contractInfo } : null,
             run: st && st.body && st.body.status !== "none" ? { status: st.body.status, terms: st.body.terms || null, requested_at_utc: st.body.requested_at_utc || "" } : null });
