@@ -34,7 +34,7 @@
 
   function fresh() {
     return { sub: "find", q: "", pos: "all", sort: "proj", more: 0, st: { state: "idle" }, av: { state: "idle" }, fa: { state: "idle" }, hot: { state: "idle" },
-      pts: { state: "idle" }, ppg: { state: "idle" }, proj: { state: "idle" }, pend: { state: "idle" }, bs: null, ad: null, busy: false, cart: null, cartNote: "", aq: null, leave: null, restored: false };
+      pts: { state: "idle" }, ppg: { state: "idle" }, proj: { state: "idle" }, pend: { state: "idle" }, bs: null, ad: null, busy: false, cart: null, cartNote: "", leave: null, restored: false, building: false };
   }
 
   // ---- reading the worker's answers ----
@@ -305,8 +305,14 @@
       return out;
     });
   }
-  // a note the bid sheet left (drafts cleared at a waiver run, a kept set that couldn't be read); nothing unsent is ever listed outside the sheet
-  function cartBar(S) { var m = S.mk; return m.cartNote ? '<div class="card hl mkcart"><div class="ex">' + esc(m.cartNote) + "</div></div>" : ""; }
+  // Keith 2026-12-04: "+ Add another player" goes back to the player list with the bids kept. While they are, this bar stays on Market (Find,
+  // Bids) with the way back and Submit; leaving Market asks first (app.js mkLeaveGuard). Otherwise only a note the sheet left.
+  function cartBar(S) {
+    var m = S.mk, n = m.building ? Object.keys(cartSnapshot(S)).length : 0;
+    if (n) return '<div class="card hl mkcart"><b>Your bids aren’t on MFL yet · ' + n + (n === 1 ? " group" : " groups") + '</b><div class="ex">Tap + on a player to add another bid.</div>' +
+      btn("mksubmit", "btn pri blk", m.busy ? " disabled" : "", "Submit to MFL") + btn("mkreview", "btn blk", "", "Back to my bids") + "</div>";
+    return m.cartNote ? '<div class="card hl mkcart"><div class="ex">' + esc(m.cartNote) + "</div></div>" : "";
+  }
   // what the screen holds that MFL doesn't: the kept groups, plus the group being edited when it differs (saved to the phone as it changes)
   function cartSnapshot(S) {
     var c = S.mk.cart, out = {};
@@ -496,21 +502,10 @@
     // the whole plan's roster and cap check (every group on MFL with the screen's changes in place)
     var plan = groups.filter(function (g) { return g.picks.length; }).map(function (g) { return { round: g.round, picks: g.picks }; });
     if (plan.length) out += rosterCheck(S, plan);
-    // + Add another player: a free-agent search right here
-    if (m.aq != null) {
-      var q = String(m.aq || "").trim().toLowerCase(), by = names(S), list = [];
-      if (q.length >= 2 && m.fa.state === "ok") Object.keys(m.fa.data).forEach(function (id) { var y = info(S, id); if (y && UPS_POS[y.pos] && (y.name.toLowerCase().indexOf(q) >= 0 || String((by && by[id] || {}).name || "").toLowerCase().indexOf(q) >= 0)) list.push(y); });
-      list.sort(function (a, b) { return (b.proj == null ? -1 : b.proj) - (a.proj == null ? -1 : a.proj) || a.name.localeCompare(b.name); });
-      out += '<div class="mkh">Add another player</div><input id="mkaq" type="search" placeholder="Search free agents" autocomplete="off" value="' + esc(m.aq) + '" aria-label="Search free agents to add">' +
-        (q.length < 2 ? '<div class="mu sm">Type at least 2 letters.</div>' : !list.length ? '<div class="mu sm">No free agents match.</div>' : '<div class="card rows">' + list.slice(0, 8).map(function (y) {
-          var a = action(S, y.id);
-          return '<div class="mkr"><div class="in"><b>' + esc(y.name) + "</b> " + esc(posText(y.pos) + " · " + F.commonCode(y.club || "FA")) + "</div>" + (a.kind === "bid" ? btn("mkaddpick", "mkab sm", ' data-pid="' + esc(y.id) + '"', "Add") : '<span class="mkbadge">' + esc(a.badge || "") + "</span>") + "</div>";
-        }).join("") + "</div>") + btn("mkaddcancel", "btn blk", "", "Close search");
-    }
     if (bs && bs.noRun) out += '<div class="sm warn">The next waiver run isn’t known yet, so bids can’t be sent right now. Try again in a moment.</div>';
     var stale = groups.some(function (g) { return g.stale; }), can = n > 0 && !stale && !m.busy && !(bs && bs.pid && !bs.where);
     out += btn("mksubmit", "btn pri blk", can ? "" : " disabled", esc(m.busy ? "Sending…" : n ? "Submit to MFL (" + n + (n === 1 ? " group)" : " groups)") : "Submit to MFL"));
-    if (m.aq == null) out += btn("mkaddmore", "btn blk", m.busy || (bs && bs.pid && !bs.where) ? " disabled" : "", "+ Add another player");
+    out += btn("mkaddmore", "btn blk", m.busy || (bs && bs.pid && !bs.where) ? " disabled" : "", "+ Add another player");
     out += '<div class="mu sm ctr">' + (n ? "Not on MFL until you tap Submit to MFL." : "Nothing changed yet.") + "</div>" + btn("mkclose", "btn blk", "", n ? "Close" : "Cancel");
     return sheet(title, out);
   }

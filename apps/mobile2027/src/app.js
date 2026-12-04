@@ -139,7 +139,7 @@
   }
   function searchCaret() {
     var a = document.activeElement;
-    if (!a || (a.id !== "pfq" && a.id !== "mkq" && a.id !== "mkaq" && a.id !== "fdq" && a.id !== "fdrq") || !appEl.contains(a)) return null;   // Market R14: its search box too
+    if (!a || (a.id !== "pfq" && a.id !== "mkq" && a.id !== "fdq" && a.id !== "fdrq") || !appEl.contains(a)) return null;   // Market R14: its search box too
     var s = null, e = null; try { s = a.selectionStart; e = a.selectionEnd; } catch (x) { s = e = null; }
     return { id: a.id, s: s, e: e };
   }
@@ -931,7 +931,7 @@
     if (!L) return render();
     handle(L.act, L.v, { getAttribute: function (k) { return k === "data-fid" ? L.fid : k === "data-v" ? L.v : k === "data-act" ? L.act : null; } });
   }
-  window.addEventListener("beforeunload", function (ev) { if (ownPlan() || (S.mk && S.sheet === "mkbid" && MK() && MK().unsent(S))) { ev.preventDefault(); ev.returnValue = ""; } });
+  window.addEventListener("beforeunload", function (ev) { if (ownPlan() || mkBuilding()) { ev.preventDefault(); ev.returnValue = ""; } });
 
   // F5 (Keith 2026-11-26): MFL Optimal Starters. The best legal lineup by projected points (planner.optimal: started games stay, only startable
   // players, MFL's ranges by the slot model) becomes the plan; the owner reviews it and submits. Own team only, projections loaded.
@@ -1551,7 +1551,7 @@
     var started = !!(bs && bs.run && Date.now() >= bs.run) || !!(S.mk.cart && S.mk.cart.runAt && Date.now() >= S.mk.cart.runAt);
     if (started) {
       var had = !!S.mk.cart || !!(bs && bs.where && M.changed(bs)); if (S.mk.cart) cartExpire(true);
-      S.mk.bs = null; S.mk.aq = null; S.mk.leave = null; S.mk.restored = false; S.sheet = null;
+      S.mk.bs = null; S.mk.leave = null; S.mk.restored = false; S.mk.building = false; S.sheet = null;
       S.mk.cartNote = "The waiver run happened while your bids were open" + (had ? ", so the ones you hadn’t submitted were cleared" : "") + ". Nothing was sent. Start again for the next run.";
       cartSave(); render(); return false;
     }
@@ -1567,19 +1567,21 @@
     var snap = M.cartSnapshot(S), run = (S.mk.cart && S.mk.cart.runAt) || (S.mk.bs && S.mk.bs.run) || mkRunAt();
     setPref(cartKey(me), Object.keys(snap).length && run > 0 ? JSON.stringify({ v: 1, L: cfg.leagueId, Y: String(cfg.season), fid: me, runAt: run, rounds: snap }) : "");
   }
-  function mkDiscard() { var m = S.mk; m.cart = null; m.bs = null; m.aq = null; m.leave = null; m.restored = false; m.cartNote = ""; S.sheet = null; cartSave(); render(); }
+  function mkDiscard() { var m = S.mk; m.cart = null; m.bs = null; m.leave = null; m.restored = false; m.building = false; m.cartNote = ""; S.sheet = null; cartSave(); render(); }
   function mkSubmitAll() {
     if (S.mk.busy) return;
     if (!mkCommit()) return;
-    S.mk.aq = null;
-    if (!mkCartOpen()) { render(true); return; }
+    if (!mkCartOpen()) { S.mk.building = false; render(true); return; }
     mkSendCart();
   }
   // Leaving the bid sheet with bids not on MFL (a tab, Home's rows, Back, closing the sheet): held, and the sheet asks Submit / Discard / Keep editing
+  function mkBuilding() { return !!(S.mk && MK() && (S.sheet === "mkbid" || S.mk.building || (S.profile && S.ret && S.ret.sheet === "mkbid")) && MK().unsent(S)); }
   function mkLeaveGuard(act, v) {
-    if (S.sheet !== "mkbid" || !S.mk || !MK() || !MK().unsent(S)) return false;
+    if (!mkBuilding()) return false;
     if (act !== "nav" && act !== "hgo" && act !== "back") return false;
-    S.mk.leave = { act: act, v: v }; render(true); return true;
+    if (act === "nav" && v === "market" && S.sheet !== "mkbid" && !S.profile) return false;   // still in Market, the bar on screen
+    if (S.profile) { S.profile = null; S.ret = null; }   // Codex MAT-2: a player card opened from the sheet; the question is asked on the sheet
+    S.mk.leave = { act: act, v: v }; S.sheet = "mkbid"; render(); return true;
   }
   // The drafts are kept on this phone (this league, season and team only) until sent or discarded, and dropped once the waiver run they were
   // built for has passed (15 s settle, as mkWatchRun): MFL ran without them, so they are not quietly sent into the next run.
@@ -1644,6 +1646,7 @@
             else if (x.state === "different" && after) { var d = c.rounds[String(x.round)]; d.stale = true; d.mflNow = M.picksOf(after, x.round).map(function (p) { return Object.assign({}, p); }); }
           });
           if (c && !Object.keys(c.rounds).length) S.mk.cart = null;
+          if (!mkCartOpen()) S.mk.building = false;   // all on MFL: the bar goes away
           cartSave();
           var saved = g.filter(function (x) { return x.state === "saved"; }).length, all = saved === g.length, none = !saved && g.every(function (x) { return x.state === "not"; });
           var text = g.map(function (x) {
@@ -1696,14 +1699,14 @@
     else if (act === "mkcols") { S.sheet = "mkcols"; render(); }
     else if (act === "mkp" && pid) { var mkBackSheet = S.sheet; S.sheet = null; openProfile(pid, false, true); if (S.ret) S.ret.sheet = mkBackSheet; }   // the same player profile as everywhere else; A7 (11-30): Close returns to the bid sheet, the draft kept
     else if (act === "mkgo" && pid) mkGo(pid);
-    else if (act === "mkedit" && v) { if (!mkMe() || m.busy) return; if (S.penalty.state === "idle") loadPenalty(false); mkCommit(); m.aq = null; m.bs = M.openBid(S, null, parseInt(v, 10)); m.bs.run = mkRunAt(); S.sheet = "mkbid"; mkKeep(); render(); }
+    else if (act === "mkedit" && v) { if (!mkMe() || m.busy) return; if (S.penalty.state === "idle") loadPenalty(false); if (!mkCommit()) return; m.bs = M.openBid(S, null, parseInt(v, 10)); m.bs.run = mkRunAt(); S.sheet = "mkbid"; mkKeep(); render(); }
     else if (act === "mkmv" && bs) { M.move(bs, i, v === "1" ? 1 : -1); mkKeep(); render(true); }
     else if (act === "mkamt" && bs) { M.amount(bs, i, v === "1" ? 1 : -1); mkKeep(); render(true); }
     else if (act === "mkrm" && bs && bs.work[i]) { bs.work.splice(i, 1); mkKeep(); render(true); }
-    // Keith 2026-12-04 ruling (one screen): + Add another player searches here; picking one keeps what was built and opens his bid on the same sheet
-    else if (act === "mkaddmore") { if (m.busy) return; if (!mkCommit()) return; m.aq = ""; render(true); }
-    else if (act === "mkaddcancel") { m.aq = null; render(true); }
-    else if (act === "mkaddpick" && pid) { if (m.busy || !mkCommit()) return; m.aq = null; var ka = M.action(S, pid); if (ka.kind !== "bid") return render(true); m.bs = M.openBid(S, pid, ka.held || 0); m.bs.run = mkRunAt(); mkKeep(); render(); }
+    // Keith 2026-12-04: + Add another player keeps what was built and goes back to the player list (Find); the bar there leads back or submits,
+    // and + on a player reopens the sheet with everything. Leaving Market with bids not on MFL asks first (mkLeaveGuard).
+    else if (act === "mkaddmore") { if (m.busy || !mkCommit()) return; m.building = M.unsent(S); m.leave = null; m.restored = false; S.sheet = null; m.sub = "find"; render(); fdTop(); }
+    else if (act === "mkreview") { if (m.busy) return; m.bs = null; m.leave = null; S.sheet = "mkbid"; render(); }
     else if (act === "mksubmit") mkSubmitAll();
     else if (act === "mkcartfix" && v) { if (m.busy) return; mkCommit(); M.cartRebase(S, parseInt(v, 10)); m.bs = M.openBid(S, null, parseInt(v, 10)); m.bs.run = mkRunAt(); mkKeep(); render(); }
     // leaving with unsent bids: asked first (mkLeaveGuard); these are the prompt's three answers
@@ -1711,7 +1714,7 @@
     else if (act === "mkleavediscard") { var L = m.leave; mkDiscard(); if (L && L.act && L.act !== "mkclose" && L.act !== "back") handle(L.act, L.v, { getAttribute: function (k) { return k === "data-v" ? L.v : k === "data-act" ? L.act : null; } }); }
     else if (act === "mkleavestay") { m.leave = null; render(true); }
     else if (act === "mkaddsend") mkSendAdd();
-    else if (act === "mkclose") { if (m.busy) return; if (S.sheet === "mkbid" && M.unsent(S)) { m.leave = { act: "mkclose" }; render(true); return; } m.bs = null; m.ad = null; m.aq = null; m.restored = false; S.sheet = null; render(); }
+    else if (act === "mkclose") { if (m.busy) return; if (S.sheet === "mkbid" && M.unsent(S)) { m.leave = { act: "mkclose" }; render(true); return; } m.bs = null; m.ad = null; m.restored = false; S.sheet = null; render(); }
   }
   var mkTimer = null;
   function mkTyped() { if (mkTimer) clearTimeout(mkTimer); mkTimer = setTimeout(function () { mkTimer = null; render(true); }, 200); }
@@ -2032,7 +2035,6 @@
     }
     if (el && S.fd && el.id === "fdrq") { S.fd.rq = String(el.value || "").slice(0, 60); S.fd.topic = ""; fdTyped(); return; }   // Rules search
     if (el && S.fd && el.id === "fdq") { S.fd.q = String(el.value || "").slice(0, 40); S.fd.more = 0; fdTyped(); return; }   // Players search (redraws after a short pause)
-    if (el && S.mk && el.id === "mkaq") { S.mk.aq = String(el.value || "").slice(0, 40); mkTyped(); return; }   // the bid sheet's "Add another player" search
     if (el && S.mk && el.id === "mkq") { S.mk.q = String(el.value || "").slice(0, 40); S.mk.more = 0; mkTyped(); return; }   // Market search (redraws after a short pause)
     if (!el || el.id !== "pfq") return;
     S.pf.q = String(el.value || "").slice(0, 40); S.pf.note = null;

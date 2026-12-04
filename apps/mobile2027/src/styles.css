@@ -615,10 +615,11 @@ button.btnrow{cursor:pointer}
 .mknotsent{display:inline-block;margin-left:6px;color:var(--wn);border:1px solid var(--wn);border-radius:999px;padding:1px 8px;font-size:12px;font-weight:700}
 .mkgrow{display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--bd)}
 .mkgrow .in{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.mkgrow .mknotsent{align-self:flex-start;margin-left:0}
 .mkgrow.mkdraft{border-left:3px dashed var(--wn);padding-left:8px}
 .mkcart{margin-bottom:12px}
 .mkleave{margin-bottom:12px}.mkleave .btn{margin-top:8px}
-#mkaq{width:100%;margin:4px 0 8px}
+
 .mksel{width:100%;max-width:100%;box-sizing:border-box;min-height:44px;font-size:16px;border:1px solid var(--bd);border-radius:10px;background:var(--sf);color:var(--tx);padding:0 10px;margin:4px 0}
 .mkb{border:1px solid var(--bd);border-radius:10px;padding:8px 10px;margin:6px 0;display:flex;flex-direction:column;gap:4px}
 .mkbt{display:flex;align-items:center;gap:6px;flex-wrap:wrap}

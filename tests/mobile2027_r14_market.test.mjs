@@ -189,7 +189,7 @@ test("One sheet: a first bid, Submit to MFL sends it after a fresh read, confirm
   await a.click({ "data-act": "mksub", "data-v": "bids" }); t.match(text(a.html()), /Group 1 .*Ronnie Quiet.*\$3K/); t.doesNotMatch(text(a.html()), /not sent/i);
 });
 
-test("Several bids on one sheet: a conditional in group 1, + Add another player into a new group 3, ONE request; group 2 is not sent", async () => {
+test("Several bids: a conditional in group 1, + Add another player (back to the list) into a new group 3, ONE request; group 2 is not sent", async () => {
   const a = boot({ rounds: [{ round: 1, picks: [{ add_pid: "90001", bid_dollars: 2000, drop_pid: "" }] }, { round: 2, picks: [{ add_pid: "90002", bid_dollars: 1000, drop_pid: "" }] }] });
   await market(a);
   await a.click({ "data-act": "mkgo", "data-pid": "90004" });
@@ -199,10 +199,11 @@ test("Several bids on one sheet: a conditional in group 1, + Add another player 
   t.match(text(a.html()), /1\. Mason Rudolph.*2\. Ronnie Quiet/, "the new bid goes last"); t.match(text(a.html()), /\+1 each from groups 1 and 2/);
   await a.click({ "data-act": "mkmv", "data-i": "1", "data-v": "-1" });
   await a.click({ "data-act": "mkaddmore" });
-  t.match(a.html(), /id="mkaq"/); t.match(text(a.html()), /Type at least 2 letters\./);
-  await a.type("mkaq", "line");
-  t.match(a.html(), /data-act="mkaddpick" data-pid="90003"/);
-  await a.click({ "data-act": "mkaddpick", "data-pid": "90003" });
+  t.doesNotMatch(a.html(), /aria-label="Bid · /, "Keith: + Add another player goes back to the player list");
+  t.match(text(a.html()), /Your bids aren’t on MFL yet · 1 group Tap \+ on a player to add another bid\. Submit to MFL Back to my bids/);
+  t.match(a.html(), /data-act="mkgo" data-pid="90003"/, "the free agents are on screen");
+  await a.click({ "data-act": "mksub", "data-v": "bids" }); t.match(text(a.html()), /Your bids aren’t on MFL yet/, "Market's own tabs keep the bar"); await a.click({ "data-act": "mksub", "data-v": "find" });
+  await a.click({ "data-act": "mkgo", "data-pid": "90003" });
   t.match(text(a.html()), /Bid · Larry Linebacker/); t.match(text(a.html()), /Group 1 Not sent yet Ronnie Quiet \$1K · Mason Rudolph \$2K/, "what was built stays on the sheet, marked");
   await a.change({ "data-act": "mkwhere" }, "new");
   t.match(text(a.html()), /\+1 each from groups 1, 2 and 3/, "the roster check counts the whole sheet"); t.match(text(a.html()), /Submit to MFL \(2 groups\)/);
@@ -228,6 +229,17 @@ test("Leaving with bids not on MFL asks first: Close, a tab or Home; Keep editin
   const b = boot({ rounds: [{ round: 1, picks: [{ add_pid: "90001", bid_dollars: 2000, drop_pid: "" }] }] }); await market(b);
   await b.click({ "data-act": "mksub", "data-v": "bids" }); await b.click({ "data-act": "mkedit", "data-v": "1" });
   t.match(text(b.html()), /Nothing changed yet\./); await b.click({ "data-act": "mkclose" }); t.doesNotMatch(b.html(), /aria-label="Edit group 1"/, "nothing changed: closes at once");
+  // back on the player list with bids kept: Market's tabs are fine, another tab asks (the question comes up on the sheet)
+  const c = boot(); await market(c);
+  await c.click({ "data-act": "mkgo", "data-pid": "90004" }); await c.click({ "data-act": "mkaddmore" });
+  await c.click({ "data-act": "nav", "data-v": "market" }); t.doesNotMatch(text(c.html()), /You have bids that aren’t on MFL yet/);
+  await c.click({ "data-act": "nav", "data-v": "league" });
+  t.match(text(c.html()), /You have bids that aren’t on MFL yet/); t.match(c.html(), /aria-label="Your bids"/);
+  await c.click({ "data-act": "mkleavestay" }); await c.click({ "data-act": "mkaddmore" }); t.match(text(c.html()), /Your bids aren’t on MFL yet · 1 group/);
+  // Codex MAT-2: a player card opened from the sheet, then a tab: still asked
+  await c.click({ "data-act": "mkreview" }); await c.click({ "data-act": "mkp", "data-pid": "90004" }); t.match(c.html(), /aria-label="Player profile: Ronnie Quiet"/);
+  await c.click({ "data-act": "nav", "data-v": "team" });
+  t.match(text(c.html()), /You have bids that aren’t on MFL yet/, "asked from the player card too"); t.equal(c.W.posts.length, 0);
   // the prompt's Submit sends
   await b.click({ "data-act": "mkgo", "data-pid": "90004" }); await b.change({ "data-act": "mkwhere" }, "new"); await b.click({ "data-act": "mkclose" });
   await b.click({ "data-act": "mkleavesubmit" }); await tick(40);
@@ -339,7 +351,7 @@ test("Bids not on MFL hold refreshes; Back and closing the page ask too; Home an
   const app = read("app.js"), views = read("lib/views.js"), mk = read("lib/market.js");
   t.match(app, /!trDraftOpen\(\) && !mkCartOpen\(\);/);
   t.match(app, /else if \(!S\.profile && mkLeaveGuard\("back", ""\)\)/, "Back asks");
-  t.match(app, /\(S\.mk && S\.sheet === "mkbid" && MK\(\) && MK\(\)\.unsent\(S\)\)\) \{ ev\.preventDefault\(\);/, "closing or reloading the page asks through the browser");
+  t.match(app, /if \(ownPlan\(\) \|\| mkBuilding\(\)\) \{ ev\.preventDefault\(\);/, "closing or reloading the page asks through the browser (the sheet, the list while building, a card opened from the sheet)");
   t.doesNotMatch(views, /bid groups?"?\)? \+ " not sent|unsent/, "Home lists nothing unsent");
   t.match(mk, /var shown = heldGroups\(S\);/, "Bids lists MFL's groups only");
 });
