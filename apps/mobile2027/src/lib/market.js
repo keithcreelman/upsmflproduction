@@ -34,7 +34,7 @@
 
   function fresh() {
     return { sub: "find", q: "", pos: "all", sort: "proj", more: 0, st: { state: "idle" }, av: { state: "idle" }, fa: { state: "idle" }, hot: { state: "idle" },
-      pts: { state: "idle" }, ppg: { state: "idle" }, proj: { state: "idle" }, pend: { state: "idle" }, bs: null, ad: null, busy: false, cart: null, cartNote: "", leave: null, restored: false, building: false, clearAsk: false };
+      pts: { state: "idle" }, ppg: { state: "idle" }, proj: { state: "idle" }, pend: { state: "idle" }, bs: null, ad: null, busy: false, cart: null, cartNote: "", leave: null, restored: false, building: false, clearAsk: false, delAsk: 0 };
   }
 
   // ---- reading the worker's answers ----
@@ -254,7 +254,12 @@
       btn("mkclearyes", "btn pri blk", m.busy ? " disabled" : "", esc(m.busy ? "Withdrawing…" : "Withdraw all")) + btn("mkclearno", "btn blk", m.busy ? " disabled" : "", "Keep them") + "</div>"
       : btn("mkclearall", "btn blk mkclearbtn", m.busy ? " disabled" : "", "Withdraw all bids");
     return runs + clear + rosterCheck(S, shown) + shown.map(function (g) {
-      return '<div class="card rows"><div class="mkgh"><b>Group ' + g.round + "</b>" + btn("mkedit", "link", ' data-v="' + g.round + '"', "Edit group") + "</div>" + g.picks.map(function (p) { return pickLine(S, p); }).join("") + "</div>";
+      // Keith 2026-12-04: each group can be copied (a new group with the same bids, opened on the bid sheet to adjust) or deleted (asked once)
+      var acts = '<span class="mkgacts">' + btn("mkedit", "link", ' data-v="' + g.round + '"', "Edit") + btn("mkcopy", "link", ' data-v="' + g.round + '"' + (newRound(S) ? "" : " disabled"), "Copy") +
+        btn("mkdelask", "link", ' data-v="' + g.round + '"' + (m.busy ? " disabled" : ""), "Delete group") + "</span>";
+      var ask = m.delAsk === g.round ? '<div class="mkdel">' + (m.delNote ? '<div class="sm warn">' + esc(m.delNote) + "</div>" : "") + "<b>" + esc("Delete group " + g.round + " (" + g.picks.length + (g.picks.length === 1 ? " bid" : " bids") + ") from MFL?") + "</b>" +
+        btn("mkdelyes", "btn pri blk", ' data-v="' + g.round + '"' + (m.busy ? " disabled" : ""), esc(m.busy ? "Deleting…" : "Delete group " + g.round)) + btn("mkdelno", "btn blk", m.busy ? " disabled" : "", "Keep it") + "</div>" : "";
+      return '<div class="card rows"><div class="mkgh"><b>Group ' + g.round + "</b>" + acts + "</div>" + ask + g.picks.map(function (p) { return pickLine(S, p); }).join("") + "</div>";
     }).join("") + '<div class="mu sm mkpad">Only one bid in each group can win; MFL tries them in the order shown. Each group is a separate pickup.</div>';
   }
   function screen(S, h) {
@@ -342,6 +347,16 @@
     var bs = { pid: pid ? String(pid) : null, round: round || 0, where: round ? String(round) : "", base: [], mfl: [], work: [], min: min, step: L && L.bbid_increment ? int(L.bbid_increment) : 1000, stale: false };
     if (!round && !usedRounds(S).length) { bs.where = "new"; bs.round = newRound(S); }
     chooseWhere(S, bs, bs.where);
+    return bs;
+  }
+  // Copy group: a new group with the same bids (same order, amounts and drops), ready to adjust on the bid sheet; nothing is sent until Submit
+  function copyBid(S, round) {
+    var src = picksOf(heldGroups(S), round), nr = newRound(S);
+    if (!src.length || !nr) return null;
+    var bs = openBid(S, null, 0);
+    chooseWhere(S, bs, "new");
+    bs.work = copyPicks(src).map(function (p) { return Object.assign(p, { isNew: true }); });
+    bs.copiedFrom = round;
     return bs;
   }
   function chooseWhere(S, bs, where) {
@@ -520,7 +535,7 @@
     var groups = planGroups(S).map(function (g) { var d = snap[String(g.round)]; return d ? { round: g.round, picks: d.work, draft: true, stale: !!(m.cart && m.cart.rounds && m.cart.rounds[String(g.round)] && m.cart.rounds[String(g.round)].stale) } : g; });
     if (bs && bs.where === "new" && snap[String(bs.round)] && !groups.some(function (g) { return g.round === bs.round; })) groups.push({ round: bs.round, picks: snap[String(bs.round)].work, draft: true });
     groups.sort(function (a, b) { return a.round - b.round; });
-    var title = x ? "Bid · " + x.name : bs && bs.round ? "Edit group " + bs.round : "Your bids", out = "";
+    var title = x ? "Bid · " + x.name : bs && bs.copiedFrom ? "Copy of group " + bs.copiedFrom : bs && bs.round ? "Edit group " + bs.round : "Your bids", out = "";
     if (m.leave) out += '<div class="card hl mkleave"><b>You have bids that aren’t on MFL yet.</b><div class="ex">Submit them now, or discard them. Nothing is kept once you leave.</div>' +
       btn("mkleavesubmit", "btn pri blk", m.busy ? " disabled" : "", "Submit to MFL") + btn("mkleavediscard", "btn blk", "", "Discard") + btn("mkleavestay", "btn blk", "", "Keep editing") + "</div>";
     if (m.restored && n) out += '<div class="card hl"><b>These bids were never sent to MFL.</b><div class="ex">You started them earlier and didn’t submit. Submit them now or discard them.</div></div>';
@@ -540,7 +555,7 @@
       if (!nr && !bs.where) out += '<div class="mu sm">All ' + (limits(S) ? limits(S).max_rounds : 8) + " groups are in use, so it can only join one.</div>";
     }
     if (bs && bs.where) {
-      out += '<div class="mkh">Group ' + bs.round + (bs.where === "new" ? " (new)" : "") + "</div>";
+      out += '<div class="mkh">Group ' + bs.round + (bs.where === "new" ? " (new" + (bs.copiedFrom ? ", a copy of group " + bs.copiedFrom : "") + ")" : "") + "</div>";
       out += bs.work.length ? bs.work.map(function (p, i) {
         var y = info(S, p.add_pid);
         return '<div class="mkb"><div class="mkbt"><b>' + (i + 1) + ". " + esc(y ? y.name : "Player " + p.add_pid) + "</b> " + esc(y ? posText(y.pos) : "") + (p.isNew ? ' <span class="pill">New</span>' : "") +
@@ -653,5 +668,5 @@
   return { fresh: fresh, screen: screen, layer: layer, scoreMap: scoreMap, faIds: faIds, hotList: hotList, coldList: coldList, pendRounds: pendRounds, picksOf: picksOf, samePicks: samePicks,
     gameLine: gameLine, short: short, projMap: projMap, profileBlock: profileBlock, worstCase: worstCase, groupsWith: groupsWith, rosterCheck: rosterCheck, pool: pool, trending: trending, action: action, availability: availability, windowLine: windowLine, openBid: openBid, chooseWhere: chooseWhere, changed: changed,
     move: move, amount: amount, typed: typed, wire: wire, why: why, bidOutcome: bidOutcome, addOutcome: addOutcome, info: info, UPS_POS: UPS_POS, GROUPS: GROUPS, pad4: pad4,
-    cartRounds: cartRounds, draftOf: draftOf, planGroups: planGroups, cartPut: cartPut, cartStale: cartStale, cartRebase: cartRebase, cartGrade: cartGrade, cartSnapshot: cartSnapshot, unsent: unsent, capCheck: capCheck, planWithSheet: planWithSheet };
+    cartRounds: cartRounds, draftOf: draftOf, planGroups: planGroups, cartPut: cartPut, cartStale: cartStale, cartRebase: cartRebase, cartGrade: cartGrade, cartSnapshot: cartSnapshot, unsent: unsent, capCheck: capCheck, planWithSheet: planWithSheet, copyBid: copyBid };
 });

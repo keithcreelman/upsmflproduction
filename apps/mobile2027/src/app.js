@@ -1626,6 +1626,32 @@
       return WV().bidPlan(cfg, me, plan).then(settle, function () { return settle(null); });
     }, function () { done(Object.assign(head, { state: "refused", text: "Nothing was sent.", reason: "Couldn’t check your bids on MFL." })); });
   }
+  // Keith 2026-12-04 ("delete group"): one group withdrawn on MFL (sent empty, REPLACE), after a fresh read shows it as the owner saw it; a group that changed
+  // meanwhile is not touched (the question comes back with what MFL holds now). Judged from MFL's read-back.
+  function mkDeleteGroup(round) {
+    if (copyHeld()) return;
+    var me = mkMe(), M = MK(); if (!me || S.mk.busy || S.mk.delAsk !== round) return;
+    S.mk.busy = true; render(true);
+    var head = { okTitle: "Group " + round + " deleted", noTitle: "Group " + round + " NOT deleted" };
+    function done(r) { S.mk.delAsk = 0; S.mk.delNote = ""; mkResult(r, null); }
+    WV().pending(cfg).then(function (r) {
+      var now = r && r.ok ? M.pendRounds(r.body) : null;
+      if (!now) return done(Object.assign(head, { state: "refused", text: "Nothing was sent.", reason: "Couldn’t check your bids on MFL." }));
+      mkSetPend(now);
+      var cur = M.picksOf(now, round);
+      if (!cur.length) return done(Object.assign(head, { state: "confirmed", text: "MFL shows no group " + round + "." }));
+      if (JSON.stringify(cur) !== S.mk.delSeen) { S.mk.busy = false; S.mk.delSeen = JSON.stringify(cur); S.mk.delNote = "Group " + round + " changed on MFL. Check it and confirm again."; render(true); return null; }
+      function settle(res) {
+        return WV().pending(cfg).then(function (r2) { return r2 && r2.ok ? M.pendRounds(r2.body) : null; }, function () { return null; }).then(function (after) {
+          if (after) mkSetPend(after);
+          if (after && !M.picksOf(after, round).length) return done(Object.assign(head, { state: "confirmed", text: "MFL no longer shows group " + round + "." }));
+          if (after) return done(Object.assign(head, { state: "refused", text: "MFL still shows group " + round + ".", reason: res && !(res.ok && res.body && res.body.ok) ? M.why(res) : "" }));
+          done(Object.assign(head, { state: "unconfirmed", title: "Sent, not confirmed", text: "Check the Bids tab before trying again." }));
+        });
+      }
+      return WV().bidPlan(cfg, me, [{ round: round, picks: [] }]).then(settle, function () { return settle(null); });
+    }, function () { done(Object.assign(head, { state: "refused", text: "Nothing was sent.", reason: "Couldn’t check your bids on MFL." })); });
+  }
   // Leaving the bid sheet with bids not on MFL (a tab, Home's rows, Back, closing the sheet): held, and the sheet asks Submit / Discard / Keep editing
   function mkBuilding() { return !!(S.mk && MK() && (S.sheet === "mkbid" || S.mk.building || (S.profile && S.ret && S.ret.sheet === "mkbid")) && MK().unsent(S)); }
   function mkLeaveGuard(act, v) {
@@ -1764,6 +1790,10 @@
     else if (act === "mkaddmore") { if (m.busy || !mkCommit()) return; m.building = M.unsent(S); m.leave = null; m.restored = false; S.sheet = null; m.sub = "find"; render(); fdTop(); }
     else if (act === "mkreview") { if (m.busy) return; m.bs = null; m.leave = null; S.sheet = "mkbid"; render(); }
     else if (act === "mksubmit") mkSubmitAll();
+    else if (act === "mkcopy" && v) { if (!mkMe() || m.busy || !mkCommit()) return; if (S.penalty.state === "idle") loadPenalty(false); var cb = M.copyBid(S, parseInt(v, 10)); if (!cb) return render(true); m.bs = cb; m.bs.run = mkRunAt(); S.sheet = "mkbid"; mkKeep(); render(); }   // Keith 2026-12-04
+    else if (act === "mkdelask" && v) { if (!mkMe() || m.busy) return; m.delAsk = parseInt(v, 10); m.delNote = ""; m.delSeen = JSON.stringify(M.picksOf(m.pend.state === "ok" ? m.pend.data : [], m.delAsk)); render(true); }
+    else if (act === "mkdelno") { if (m.busy) return; m.delAsk = 0; m.delNote = ""; render(true); }
+    else if (act === "mkdelyes" && v) mkDeleteGroup(parseInt(v, 10));
     else if (act === "mkclearall") { if (!mkMe() || m.busy) return; m.clearAsk = true; m.clearSeen = m.pend.state === "ok" ? JSON.stringify(m.pend.data) : ""; m.clearNote = ""; render(true); }   // the groups the owner saw counted   // Keith 2026-12-04: clear every waiver claim (asked once)
     else if (act === "mkclearno") { if (m.busy) return; m.clearAsk = false; render(true); }
     else if (act === "mkclearyes") mkClearAll();
