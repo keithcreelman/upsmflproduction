@@ -236,7 +236,7 @@
         // #1577: once the worker answered enabled: true for him, his Extend chip opens the worker's own flow; otherwise nothing here changes
         var ox = o.key === "extend" && S.submitMode && S.oxUi && mine(S, p) && S.oxUi.serverOn(S, p);
         // #1607: the same for MYM once the worker answered enabled: true for him (his owner only)
-        var om = o.key === "mym" && S.submitMode && S.omUi && mine(S, p) && (S.omUi.want(S, p), S.omUi.serverOn(S, p));
+        var om = o.key === "mym" && S.submitMode && S.omUi && mine(S, p) && !sentHold(S, p) && (S.omUi.want(S, p), S.omUi.serverOn(S, p));   // Codex MAT-1: never past a classic MYM still on its way
         var act = ox ? 'data-act="oxext" data-v="' + esc(p.id) + '"' : om ? 'data-act="ommym" data-v="' + esc(p.id) + '"' : direct ? 'data-act="' + (o.key === "mym" ? "cxmym" : "cxext") + '" data-v="' + esc(p.id) + '"' : 'data-act="card" data-pid="' + esc(p.id) + '" data-tab="contract"';
         var when = o.dl && o.dl.date ? daysText(n) : "";
         return '<button class="cxa' + cls + '" ' + act + ' aria-label="' + esc(o.label + " " + p.name + (o.dl && o.dl.date ? ", open until " + fmtWhen(o.dl) : "")) + '">' + esc(o.label) + (when ? " · " + esc(when) : "") + "</button>";
@@ -270,7 +270,7 @@
         if (S.oxUi.checking && S.oxUi.checking(S, p)) return '<div class="cxpi" aria-busy="true"><span><b>' + esc(o.label) + "</b> open" + (when ? " " + esc(when) : "") + "</span><small>Getting his extension price…</small></div>";
       }
       // #1607: his owner's MYM asks the worker once (lib/ownermym.js); only its enabled: true replaces what follows with the worker's own flow
-      if (o.key === "mym" && own && S.omUi) {
+      if (o.key === "mym" && own && S.omUi && !held) {   // Codex MAT-1: a classic MYM still on its way keeps today's flow (its Check status)
         S.omUi.want(S, p);
         if (S.omUi.serverOn(S, p)) return '<button class="btn pri cxpb" data-act="ommym" data-v="' + esc(p.id) + '" aria-label="' + esc(o.label + " " + p.name + (when ? ", " + when : "")) + '">' + esc(o.label) + (left ? " · " + esc(left) : "") + "</button>";
         if (S.omUi.checking && S.omUi.checking(S, p)) return '<div class="cxpi" aria-busy="true"><span><b>' + esc(o.label) + "</b> open" + (when ? " " + esc(when) : "") + "</span><small>Checking his Mid-Year Multi…</small></div>";

@@ -165,7 +165,8 @@ test("the app wires it like Extend: config ownerMym (Test and Beta), the chips a
   t.match(app, /S\.omUi = S\.cxUi && S\.writes && cfg\.ownerMym === true && U\.ownerMym && U\.submit && U\.submit\.mymOptions \? U\.ownerMym : null;/);
   t.match(app, /else if \(act === "omgo" && OMC\) OMC\.confirm\(\);/);
   t.match(app, /!\(S\.om && S\.om\.sending && Object\.keys\(S\.om\.sending\)\.some/);
-  t.match(hub, /var om = o\.key === "mym" && S\.submitMode && S\.omUi && mine\(S, p\)/);
+  t.match(hub, /var om = o\.key === "mym" && S\.submitMode && S\.omUi && mine\(S, p\) && !sentHold\(S, p\)/, "Codex MAT-1: never past a classic MYM still on its way (chips)");
+  t.match(hub, /if \(o\.key === "mym" && own && S\.omUi && !held\)/, "Codex MAT-1: nor in the Actions box");
   t.match(hub, /if \(S\.omUi\.serverOn\(S, p\)\) return '<button class="btn pri cxpb" data-act="ommym"/);
   t.match(views, /S\.sheet === "ommym" && S\.model && S\.omUi\) layer = S\.omUi\.sheet\(S\)/);
   t.equal((build.match(/ownerMym: true,/g) || []).length, 2, "the Test and Beta targets");
