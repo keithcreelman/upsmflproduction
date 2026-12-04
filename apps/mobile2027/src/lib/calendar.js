@@ -70,7 +70,8 @@
     if (rec.state !== "ok") return '<div class="card calc"><div class="calh"><b>League dates</b><button class="btn" data-act="calretry">Try again</button></div><div class="mu sm">Couldn’t read the league’s dates.</div></div>';
     var next = upcoming(rec, nowMs), label = "Next";
     if (!next.length && nx && nx.state === "ok") { next = upcoming(nx, nowMs); label = "Next · " + nxSeason + " season"; }
-    if (!next.length && nx && nx.state === "loading") return "";
+    // Codex MAT-1: next season's read still out: the card stays (no pop-in), saying so
+    if (!next.length && nx && nx.state === "loading") return '<div class="card calc"><div class="calh"><b>League dates</b><button class="btn" data-act="calopen">Calendar</button></div><div class="mu sm">Loading next season’s dates…</div></div>';
     var show = next.length ? next.filter(function (r) { return r.date === next[0].date; }) : [];
     return '<div class="card calc"><div class="calh"><b>League dates</b><button class="btn" data-act="calopen">Calendar</button></div>' +
       (show.length ? '<div class="lps">' + esc(label) + "</div>" + show.map(line).join("") : '<div class="mu sm">No more league dates this season.</div>') + "</div>";

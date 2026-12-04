@@ -36,7 +36,7 @@ test("Home's League dates: with this season's dates all passed, next season's fi
   const mid = text(CAL.card({}, ok(Y2026), Date.parse("2026-11-01T12:00:00Z"), ok(Y2027), 2027));
   t.match(mid, /Next Wed, Nov 25 Trade deadline/); t.doesNotMatch(mid, /2027 season/);
   // next season not read yet: the card waits rather than saying "no more"; can't be read: the old line
-  t.equal(CAL.card({}, ok(Y2026), NOW, { state: "loading" }, 2027), "");
+  t.match(text(CAL.card({}, ok(Y2026), NOW, { state: "loading" }, 2027)), /League dates Calendar Loading next season’s dates…/, "the card stays while next season loads (Codex MAT-1)");
   t.match(text(CAL.card({}, ok(Y2026), NOW, { state: "error" }, 2027)), /No more league dates this season\./);
   t.match(text(CAL.card({}, ok(Y2026), NOW, null, 2027)), /No more league dates this season\./);
 });
