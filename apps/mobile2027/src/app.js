@@ -681,7 +681,6 @@
     if (smp) {   // Keith 2026-11-28 "Yes": the test league has no results, so the labeled saved copy of the real standings stands in (no weekly lineups: no contributions)
       L.model = U.standings.build({ standings: smp.standings, schedule: fantasySchedule(smp.scheduleRaw), weeks: null, weeksState: "error", positions: null, forecast: null, season: parseInt(cfg.season, 10),
         mods: { race: window.UPS_STANDINGS_RACE, clinch: window.UPS_STANDINGS_CLINCH, odds: window.UPS_ODDS_DISPLAY } });
-      if (L.model && L.model.contrib) L.model.contrib.why = "The sample has no weekly lineups, so contributions are not shown.";
       render(true); return;
     }
     L.model = U.standings.build({ standings: L.st.data, schedule: L.fs.state === "ok" ? L.fs.data : null, weeks: wstate === "ok" ? weeks : null, weeksState: wstate,

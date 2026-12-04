@@ -36,7 +36,8 @@ test("--bundle: one versioned script, byte for byte in the page's order; style s
   t.deepEqual(q.manifest.bundle.of.map((x) => x.path), order);
   for (const c of ["styles.css", "team-colors.css"]) t.equal(sha(fs.readFileSync(path.join(bun, "v", v, c))), sha(fs.readFileSync(path.join(plain, c))));
   for (const f of order) t.ok(!fs.existsSync(path.join(bun, f)), f + " is only inside the bundle");
-  t.match(fs.readFileSync(path.join(bun, "_headers"), "utf8"), /\n\/v\/\*\n  ! Cache-Control\n  Cache-Control: public, max-age=31536000, immutable\n$/, "site review C-01: the folder drops the page's no-cache first");
+  t.match(fs.readFileSync(path.join(bun, "_headers"), "utf8"), /\n\/v\/\*\n  Cache-Control: public, max-age=31536000, immutable\n$/);
+  t.doesNotMatch(fs.readFileSync(path.join(bun, "_headers"), "utf8"), /^\s*!\s*Cache-Control/m, "the page's no-cache is kept on the folder: a missing file answered with the page must never be kept for a year (C-01, 12-04)");
   t.equal(q.digest, p.digest, "the reviewed files (and so the artifact digest) are the same with or without the bundle");
   t.doesNotMatch(fs.readFileSync(path.join(plain, "index.html"), "utf8"), /v\/[0-9a-f]{12}\//, "without --bundle nothing changes");
 });
