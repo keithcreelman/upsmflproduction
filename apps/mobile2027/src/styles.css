@@ -1277,9 +1277,12 @@ button:not(:disabled):not([aria-disabled="true"]):active{background-color:var(--
 /* D-03: Scores' context row (team picker, week), and its links on one line */
 .scctx{display:flex;gap:8px;align-items:stretch}
 .scctx .mksel{flex:1 1 auto;min-width:0;width:auto}
-.sclinks{display:flex;flex-wrap:wrap;align-items:center;gap:0 16px;margin:0 0 4px}
-.sclinks .link{padding:0;font-size:13px}
-.sclinks .scallb.on{text-decoration:underline}
+/* Keith 2026-12-04 ("these look off center and likely could use their own box"): the links are one bordered strip of equal, centered cells,
+   like the switches; "All matchups" no longer carries the old button's bottom margin (that set it higher than its neighbor) */
+.sclinks{display:flex;align-items:stretch;margin:0 0 8px;border:1px solid var(--bd);border-radius:10px;overflow:hidden;background:var(--sf)}
+.sclinks .link,.sclinks .scallb{flex:1 1 0;min-width:0;min-height:44px;margin:0;padding:4px 6px;border:0;border-right:1px solid var(--bd);border-radius:0;background:transparent;display:flex;align-items:center;justify-content:center;text-align:center;font-size:13px;font-weight:600;line-height:1.2;color:var(--ac)}
+.sclinks .link:last-child{border-right:0}
+.sclinks .scallb.on{background:var(--s2);color:var(--tx)}
 /* D-02 / D-06: MFL's franchise logos are wide banners squeezed into a small square; in the context bar the team's name needs the room more */
 .ctxbar .tpi{display:none}
 /* on the smallest phones the week button drops "current" so the team's name fits ("Played" stays: it changes what is drawn) */
