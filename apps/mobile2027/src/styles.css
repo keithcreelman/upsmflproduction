@@ -54,7 +54,8 @@ button:focus-visible,.sheet:focus-visible{outline:3px solid var(--fc);outline-of
 .tabs button:first-child{border-left-width:1px;border-radius:10px 0 0 10px}
 .tabs button:last-child{border-radius:0 10px 10px 0}
 .tabs button[aria-selected="true"]{background:var(--ac);border-color:var(--ac);color:var(--on)}
-[data-vib="1"] .tabs button[aria-selected="true"]{background:var(--g2);border-color:var(--g2)}
+/* one selection color on every skin, Vibrant included, so the tab row matches Lineup/Byes and the filter chips below it (look-and-feel review D-04) */
+@media (min-width:360px){.tabs,.tabs.tabs4{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}}   /* line up with the 16px content gutter; a 320px phone keeps the narrower inset so four tabs fit */
 /* R8: #scroll is the one scrolling area (heading, tabs, #screen). The Team tabs stick to its top, full width and opaque, above the rows; a focused
    control scrolls into view below them (scroll-padding-top). */
 .scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;scroll-padding-top:64px}

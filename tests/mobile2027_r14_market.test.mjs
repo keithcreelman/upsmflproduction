@@ -144,6 +144,8 @@ test("The bidding window is a chip under the heading (green dot when open); the 
   t.match(css, /\.tabs button\{[^}]*background:var\(--sf\)[^}]*min-height:44px[^}]*font-weight:700/, "each tab is a 44px button on the card surface, one weight");
   t.match(css, /\.tabs button\[aria-selected="true"\]\{background:var\(--ac\);border-color:var\(--ac\);color:var\(--on\)\}/, "the open tab is filled");
   t.match(css, /\.tabs\.lgsubt button\[aria-selected="true"\][^{]*\{background:transparent;border:0;[^}]*box-shadow:inset 0 -3px 0 var\(--ac\)\}/, "League's second row stays an underline");
+  t.doesNotMatch(css, /\[data-vib="1"\] \.tabs button\[aria-selected="true"\]\{background/, "one selection color: Vibrant does not repaint the open tab");
+  t.match(css, /@media \(min-width:360px\)\{\.tabs,\.tabs\.tabs4\{padding-left:max\(16px/, "the row lines up with the 16px content gutter on 360px+ phones");
   t.match(css, /\.wchip\.on::before\{[^}]*background:var\(--ok\)/);
 });
 
