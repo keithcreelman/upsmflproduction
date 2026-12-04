@@ -1151,7 +1151,7 @@
     // Scores R15 (Keith 2026-11-28): Home's Live scoring card, and League = Scores | Standings (Test target only, lib/scores.js; Standings is #1503's lib/standview.js)
     var SCUI = S.scoresUi && S.sc ? S.scoresUi : null;
     var CALUI = S.calUi || null;   // League calendar (R23): Home's League dates card
-    var hh = { header: header, scroller: scroller, asOf: asOfLine, injuryChip: R.injuryChip, assignSlots: R.assignSlots, needs: needsCard, dates: CALUI ? function (S2) { return CALUI.card(S2, S2.intel && S2.intel.lcal, Date.now()); } : null };
+    var hh = { header: header, scroller: scroller, asOf: asOfLine, injuryChip: R.injuryChip, assignSlots: R.assignSlots, needs: needsCard, dates: CALUI ? function (S2) { return CALUI.card(S2, S2.intel && S2.intel.lcal, Date.now(), S2.intel && S2.intel.lcalNext, S2.model ? S2.model.season + 1 : ""); } : null };
     var SKUI = S.scheduleUi && S.sk ? S.scheduleUi : null;   // League › Schedule (Keith 2026-11-28 "League fantasy schedule"), Test target only
     var TXUI = S.txUi && S.tx ? S.txUi : null;   // League › Transactions (Keith 2026-11-28 "Transactions next"), Test target only
     var lgCur = S.lgSub === "standings" && SV ? "standings" : S.lgSub === "schedule" && SKUI ? "schedule" : S.lgSub === "transactions" && TXUI ? "transactions" : "scores";
@@ -1178,7 +1178,7 @@
     else if (!on && SCUI && /^sc/.test(S.sheet || "")) layer = SCUI.layer(S, hh);
     else if (!on && SKUI && /^sk/.test(S.sheet || "")) layer = SKUI.layer(S);   // League › Schedule's week sheet   // Scores R15: a player's stat lines
     else if (S.sheet === "about") layer = aboutSheet(S);
-    else if (!on && CALUI && S.sheet === "cal" && S.model) layer = CALUI.sheet(S, S.intel && S.intel.lcal, Date.now(), S.model.season);
+    else if (!on && CALUI && S.sheet === "cal" && S.model) layer = CALUI.sheet(S, S.intel && S.intel.lcal, Date.now(), S.model.season, S.intel && S.intel.lcalNext, S.model.season + 1);
     else if (!on && S.profile && S.model) layer = profile(S);
     else if (!on && S.tab === "league" && SV && S.sheet === "lteam") layer = SV.teamSheet(S);
     else if (!on && S.tab === "league" && SV && S.sheet === "lbrk") layer = SV.brkSheet(S);

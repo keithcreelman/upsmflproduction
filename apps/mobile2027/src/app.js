@@ -1491,6 +1491,8 @@
   // the league's dates (the worker's /api/league-events; the loader shares the read Team › Contracts makes and keeps it 10 minutes)
   function ensureLeagueCal(force) {
     if (!S.calUi || S.sample.on || !S.model) return;
+    var ny = S.model.season + 1;   // Keith 2026-12-04 (off-season Home): next season's stored dates, for when this season's have all passed
+    if (loader.loadLeagueDates && (!S.intel.lcalNext || force)) intelRead(S.intel, "lcalNext", function (f) { return loader.loadLeagueDates(ny, f); }, !!force, null);
     if (S.intel.lcal && !force) return;
     if (force) { S.intel.lcal = { state: "loading" }; render(true); }
     intelRead(S.intel, "lcal", function (f) { return loader.loadContractCalendar(f); }, !!force, null);
@@ -1524,6 +1526,7 @@
   }
   function loadMarket(force) {
     if (!S.mk || !WV()) return;
+    ensureLeagueCal(false);   // the closed-window chip names the next league date
     cartLoad(); cartExpire();   // the owner's unsent bids, kept on this phone; gone once their waiver run has passed
     ensurePlayers(false, true);
     var m = S.mk, M = MK(), TTs = TT();
@@ -1901,7 +1904,8 @@
       if (S.tab === "team" && S.sub === "trades") loadTrades(false);
       if (S.tab === "market") loadMarket(false);
     }
-    else if (act === "nav") { S.tab = v; S.profile = null; S.sheet = null; if (S.fd) S.fd.open = false; render(); fdTop(); maybeRefresh(); ensureIntel(); ensureLeague(); ensureHome(); if (v === "league" && S.lgSub === "schedule") ensureSchedule(false); if (v === "league" && S.lgSub === "transactions") ensureTx(false); if (v === "team" && S.tr && S.sub === "trades") loadTrades(false); if (v === "market" && S.mk) loadMarket(false); if ((v === "home" || v === "league") && S.sc) scLoad(false); }
+    else if (act === "nav") { if (v === "league" && S.model && !S.model.week && S.lgSub === "scores" && S.sc) S.lgSub = "standings";   // no live week (off-season): League opens on Standings
+      S.tab = v; S.profile = null; S.sheet = null; if (S.fd) S.fd.open = false; render(); fdTop(); maybeRefresh(); ensureIntel(); ensureLeague(); ensureHome(); if (v === "league" && S.lgSub === "schedule") ensureSchedule(false); if (v === "league" && S.lgSub === "transactions") ensureTx(false); if (v === "team" && S.tr && S.sub === "trades") loadTrades(false); if (v === "market" && S.mk) loadMarket(false); if ((v === "home" || v === "league") && S.sc) scLoad(false); }
     else if (act === "lgtab") { if (S.sc && (v === "scores" || v === "standings" || (v === "schedule" && S.sk) || (v === "transactions" && S.tx))) { S.lgSub = v; render(); fdTop(); if (v === "standings") ensureLeague(); else if (v === "schedule") ensureSchedule(false); else if (v === "transactions") ensureTx(false); else scLoad(false); } }
     else if (act === "txf" && S.tx) { S.tx.f = v || "all"; S.tx.more = false; render(true); }
     else if (act === "txmore" && S.tx) { S.tx.more = true; render(true); }

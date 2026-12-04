@@ -60,25 +60,34 @@
     return '<div class="calr' + (r.past ? " past" : "") + '"><span class="cald">' + esc(dayText(r.date)) + (r.today ? " <b>Today</b>" : "") + '</span><span class="call"><b>' + esc(r.label) + "</b>" +
       (r.time ? '<span class="mu sm"> · ' + esc(r.time) + "</span>" : "") + "</span></div>";
   }
+  // Keith 2026-12-04 (off-season Home, site review A-08): once this season has no dates left, the card shows next season's (the stored 2027 dates), so
+  // it is never empty from the final until the draft. `nx` is next season's read (null while not asked); `nxSeason` its year.
+  function upcoming(rec, nowMs) { return rec && rec.state === "ok" ? rows(rec.data, nowMs).filter(function (r) { return !r.past; }) : []; }
+  function nextUp(rec, nx, nowMs) { var a = upcoming(rec, nowMs); return a.length ? a[0] : upcoming(nx, nowMs)[0] || null; }
   // Home: the next date (two when they share a day), or that none is left; one button to the whole calendar
-  function card(S, rec, nowMs) {
+  function card(S, rec, nowMs, nx, nxSeason) {
     if (!rec || rec.state === "loading") return "";
     if (rec.state !== "ok") return '<div class="card calc"><div class="calh"><b>League dates</b><button class="btn" data-act="calretry">Try again</button></div><div class="mu sm">Couldn’t read the league’s dates.</div></div>';
-    var all = rows(rec.data, nowMs), next = all.filter(function (r) { return !r.past; }), show = next.length ? next.filter(function (r) { return r.date === next[0].date; }) : [];
+    var next = upcoming(rec, nowMs), label = "Next";
+    if (!next.length && nx && nx.state === "ok") { next = upcoming(nx, nowMs); label = "Next · " + nxSeason + " season"; }
+    if (!next.length && nx && nx.state === "loading") return "";
+    var show = next.length ? next.filter(function (r) { return r.date === next[0].date; }) : [];
     return '<div class="card calc"><div class="calh"><b>League dates</b><button class="btn" data-act="calopen">Calendar</button></div>' +
-      (show.length ? '<div class="lps">Next</div>' + show.map(line).join("") : '<div class="mu sm">No more league dates this season.</div>') + "</div>";
+      (show.length ? '<div class="lps">' + esc(label) + "</div>" + show.map(line).join("") : '<div class="mu sm">No more league dates this season.</div>') + "</div>";
   }
-  function sheet(S, rec, nowMs, season) {
+  function sheet(S, rec, nowMs, season, nx, nxSeason) {
     var body;
     if (!rec || rec.state === "loading") body = '<div class="mu ctr sm">Loading…</div>';
     else if (rec.state !== "ok") body = '<div class="mu sm">Couldn’t read the league’s dates.</div><button class="btn blk" data-act="calretry">Try again</button>';
     else {
       var all = rows(rec.data, nowMs), up = all.filter(function (r) { return !r.past; }), back = all.filter(function (r) { return r.past; }).reverse();
+      var nup = upcoming(nx, nowMs);
       body = (up.length ? '<div class="lps">Coming up</div>' + up.map(line).join("") : '<div class="mu sm">No more league dates this season.</div>') +
+        (nup.length ? '<div class="lps">' + esc(nxSeason + " season") + "</div>" + nup.map(line).join("") : "") +
         (back.length ? '<div class="lps">Passed</div>' + back.map(line).join("") : "");
     }
     return '<div class="layer"><div class="scrim" data-act="close"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="League calendar" tabindex="-1"><div class="grab"></div>' +
       '<div class="top"><h3>Calendar' + (season ? " · " + esc(String(season)) : "") + '</h3><button class="btn" data-act="close">Close</button></div><div class="calb">' + body + "</div></div></div>";
   }
-  return { rows: rows, card: card, sheet: sheet, LABEL: LABEL, dayText: dayText, todayEt: todayEt };
+  return { rows: rows, card: card, sheet: sheet, LABEL: LABEL, dayText: dayText, todayEt: todayEt, nextUp: nextUp };
 });
