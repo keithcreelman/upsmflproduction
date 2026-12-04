@@ -494,6 +494,7 @@
     }
     var can = bs.where && changed(bs) && !S.mk.busy && bs.round > 0;
     var label = !bs.work.length && bs.base.length ? "Withdraw group " + bs.round : bs.pid ? "Add to my bids" : "Save group " + (bs.round || "");
+    if (bs.noRun) out += '<div class="sm warn">The next waiver run isn’t known yet, so this can’t be kept. Try again in a moment.</div>';
     out += btn("mksave", "btn pri blk", can ? "" : " disabled", esc(label)) + '<div class="mu sm ctr">Nothing goes to MFL until you tap Submit all.</div>' + btn("mkclose", "btn blk", "", "Cancel");
     return sheet(title, out);
   }

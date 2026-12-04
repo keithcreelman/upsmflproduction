@@ -849,7 +849,7 @@
     S.me = { state: "loading" };
     U.submit.whoami(cfg).then(function (m) {
       S.me = m;
-      if (m.signedIn && S.mk) cartLoad();   // Home's "not sent" line needs the owner's kept drafts
+      if (S.mk) cartLoad();   // Home's "not sent" line needs the owner's kept drafts; signed out or another team: drafts in memory are dropped
       // F11 (Keith 2026-11-26): signed in, the app opens on the owner's own team first
       if (m.signedIn && S.model && S.model.teams.some(function (x) { return x.id === m.fid; }) && S.teamId !== m.fid) { S.teamId = m.fid; setPref("team", m.fid); S.open = {}; pfOnTeam(); }
       render(true);
@@ -1545,9 +1545,14 @@
   function mkSaveBid() {
     var bs = S.mk.bs, me = mkMe(), M = MK();
     if (!bs || !me || S.mk.busy || !bs.where || !bs.round || !M.changed(bs)) return;
-    cartLoad(); M.cartPut(S, bs, mkRunAt(), me); cartSave();
+    // Codex MAT-2: a draft is kept only for a known waiver run (so it can never drift into a later one)
+    if (!(mkRunAt() > Date.now())) { bs.noRun = true; render(true); return; }
+    cartLoad();   // (expires drafts whose run has passed, with its note)
+    if (S.mk.cart) S.mk.cart.runAt = mkRunAt();   // the run moved (MFL's calendar) but hasn't passed: the drafts are for the next run either way
+    else S.mk.cartNote = "";
+    M.cartPut(S, bs, mkRunAt(), me); cartSave();
     var back = S.mk.fromCart && M.cartRounds(S).length;
-    S.mk.bs = null; S.mk.fromCart = false; S.mk.cartNote = ""; S.sheet = back ? "mkcart" : null; render();
+    S.mk.bs = null; S.mk.fromCart = false; S.sheet = back ? "mkcart" : null; render();
   }
   // The drafts are kept on this phone (this league, season and team only) until sent or discarded, and dropped once the waiver run they were
   // built for has passed (15 s settle, as mkWatchRun): MFL ran without them, so they are not quietly sent into the next run.
@@ -1556,15 +1561,27 @@
     var c = S.mk && S.mk.cart;
     setPref(CART_KEY, c && Object.keys(c.rounds || {}).length ? JSON.stringify({ v: 1, L: cfg.leagueId, Y: String(cfg.season), fid: c.fid, runAt: c.runAt || 0, rounds: c.rounds }) : "");
   }
+  // Codex MAT-3: a kept cart is used only when every part of it reads as a cart; anything else is cleared with a note (never silently)
+  function cartValid(o) {
+    var pick = function (p) { return p && /^\d+$/.test(String(p.add_pid)) && Number(p.bid_dollars) > 0 && (p.drop_pid === "" || /^\d+$/.test(String(p.drop_pid))); };
+    if (!o || o.v !== 1 || !(Number(o.runAt) > 0) || !o.rounds || typeof o.rounds !== "object") return false;
+    var ks = Object.keys(o.rounds); if (!ks.length) return false;
+    return ks.every(function (k) { var d = o.rounds[k]; return /^[1-9]\d*$/.test(k) && d && Array.isArray(d.base) && Array.isArray(d.work) && d.base.every(pick) && d.work.every(pick); });
+  }
   function cartLoad() {
-    var me = mkMe(); if (!S.mk || !me || S.mk.cart) return;
-    var o = null; try { o = JSON.parse(pref(CART_KEY, "") || "null"); } catch (e) { o = null; }
-    if (o && o.v === 1 && o.L === cfg.leagueId && o.Y === String(cfg.season) && o.fid === me && o.rounds && typeof o.rounds === "object" && Object.keys(o.rounds).length) S.mk.cart = { fid: o.fid, runAt: Number(o.runAt) || 0, rounds: o.rounds };
+    var me = mkMe(); if (!S.mk) return;
+    if (S.mk.cart && S.mk.cart.fid !== me) S.mk.cart = null;   // Codex MAT-1: another team signed in on this phone: its drafts are never shown or sent
+    if (!me || S.mk.cart) return;
+    var raw = pref(CART_KEY, ""), o = null; if (!raw) return;
+    try { o = JSON.parse(raw); } catch (e) { o = null; }
+    if (o && (o.L !== cfg.leagueId || o.Y !== String(cfg.season) || o.fid !== me)) return;   // another league, season or team: left as it is, not shown
+    if (!cartValid(o)) { setPref(CART_KEY, ""); S.mk.cartNote = "Your unsent bids on this phone couldn’t be read, so they were cleared. Nothing was sent."; return; }
+    S.mk.cart = { fid: o.fid, runAt: Number(o.runAt), rounds: o.rounds };
     cartExpire();
   }
-  function cartExpire() {
-    var c = S.mk && S.mk.cart; if (!c || !c.runAt) return false;
-    if (Date.now() < c.runAt + 15000) return false;
+  function cartExpire(now) {
+    var c = S.mk && S.mk.cart; if (!c) return false;
+    if (!now && c.runAt && Date.now() < c.runAt + 15000) return false;   // (a cart always has its run: cartValid, mkSaveBid)
     S.mk.cart = null; S.mk.cartNote = "Your unsent bids were cleared: the waiver run they were for has passed. Nothing was sent."; cartSave();
     if (S.sheet === "mkcart") S.sheet = null;
     return true;
@@ -1573,7 +1590,8 @@
   function mkSendCart() {
     if (copyHeld()) return;   // a saved copy is on screen: nothing is sent
     var me = mkMe(), M = MK();
-    if (!me || S.mk.busy || cartExpire()) { render(); return; }
+    cartLoad();   // drops another team's drafts first
+    if (!me || S.mk.busy || !S.mk.cart || S.mk.cart.fid !== me || cartExpire()) { render(); return; }
     var rounds = M.cartRounds(S); if (!rounds.length) return;
     S.mk.busy = true; render(true);
     var head = { okTitle: "Bids saved on MFL", noTitle: "Bids NOT saved" };

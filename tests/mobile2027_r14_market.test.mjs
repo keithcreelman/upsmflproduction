@@ -36,7 +36,7 @@ const HOT = [{ id: "90001", percent: 27.4 }, { id: "0517", percent: 26.3 }, { id
 
 function boot(opts = {}) {
   const W = { size: opts.rosterSize || 30, mode: opts.mode || "bbid", label: opts.label != null ? opts.label : "Sat Nov 28, 9:00 AM ET", rounds: (opts.rounds || []).map((r) => ({ round: r.round, picks: r.picks.map((p) => ({ ...p })) })), posts: [], roster: team(ME).players.map((p) => p.id),
-    loseReply: 0, dropWrite: 0, sneak: null, refuse: null, runUnix: opts.runUnix || 0 };
+    loseReply: 0, dropWrite: 0, sneak: null, refuse: null, runUnix: opts.runUnix != null ? opts.runUnix : Math.floor(Date.now() / 1000) + 5 * 3600 };   // a known next run, past mkWatchRun's 3-hour timer horizon
   const calls = [];
   const answer = (status, body) => ({ ok: status < 400, status, text: async () => JSON.stringify(body), headers: { get: () => "" } });
   const players = FX.roster_workbench.teams.flatMap((tm) => tm.players.map((p) => ({ id: p.id, name: p.name, position: p.position, team: p.nfl_team }))).concat(FA);
@@ -302,10 +302,29 @@ test("Unsent bids are kept on the phone (this league and team) until sent or dis
   const d = boot({ storage, runUnix: later }); await market(d); t.doesNotMatch(text(d.html()), /not sent/i);
 });
 
+test("Codex round 1: no draft without a known waiver run; another team's drafts are dropped at sign-in and never sent; a corrupt kept cart is cleared with a note", async () => {
+  const a = boot({ runUnix: 0 }); await market(a);
+  await a.click({ "data-act": "mkgo", "data-pid": "90004" }); await a.click({ "data-act": "mksave" });
+  t.match(text(a.html()), /The next waiver run isn’t known yet, so this can’t be kept\. Try again in a moment\./); t.doesNotMatch(text(a.html()), /not sent/i);
+  // MAT-3: unreadable or malformed kept carts
+  for (const bad of ["{not json", JSON.stringify({ v: 1, L: "25625", Y: "2026", fid: ME, runAt: Date.now() + 9e6, rounds: { 1: { base: [], work: [{ add_pid: "x", bid_dollars: 1000 }] } } }),
+                     JSON.stringify({ v: 1, L: "25625", Y: "2026", fid: ME, runAt: 0, rounds: { 1: { base: [], work: [] } } })]) {
+    const storage = { ups_mfl_user_id: "owner-token", "ups2027-p0-bidcart": bad };
+    const b = boot({ storage }); await market(b);
+    t.match(text(b.html()), /Your unsent bids on this phone couldn’t be read, so they were cleared\. Nothing was sent\./, bad.slice(0, 30));
+    t.equal(storage["ups2027-p0-bidcart"], ""); t.equal(b.W.posts.length, 0);
+  }
+  // MAT-1: the cart is never sent under another team's sign-in
+  const src = read("app.js");
+  t.match(src, /if \(S\.mk\.cart && S\.mk\.cart\.fid !== me\) S\.mk\.cart = null;/);
+  t.match(src, /if \(!me \|\| S\.mk\.busy \|\| !S\.mk\.cart \|\| S\.mk\.cart\.fid !== me \|\| cartExpire\(\)\) \{ render\(\); return; \}/);
+  t.match(src, /if \(S\.mk\) cartLoad\(\);   \/\/ Home/);
+});
+
 test("Unsent bids hold the background refresh, like a trade being built; Home lists them first (Needs you), opening Market › Bids", () => {
   const app = read("app.js"), views = read("lib/views.js");
   t.match(views, /if \(unsent\) now\.push\(hrow\("wn", unsent \+ \(unsent === 1 \? " bid group" : " bid groups"\) \+ " not sent", "Nothing goes to MFL until you submit\.", "bids"\)\);/);
-  t.match(app, /if \(m\.signedIn && S\.mk\) cartLoad\(\);/, "the kept drafts are read at sign-in, so Home can show them");
+  t.match(app, /if \(S\.mk\) cartLoad\(\);   \/\/ Home/, "the kept drafts are read at sign-in, so Home can show them");
   t.match(app, /!trDraftOpen\(\) && !mkCartOpen\(\);/);
   t.match(app, /S\.sheet !== "mkcart" && !S\.mk\.busy\) loadMarket\(false\)/, "Market's own refresh waits while the review is open");
 });
