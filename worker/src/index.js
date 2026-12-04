@@ -9,6 +9,7 @@ import { handleLineupMatchups } from "./lineup_matchups.js";
 import { mflCookieHeader } from "./mfl_cookie.js";
 import { isMflUrl, fetchMflOnly, credentialSafeFetch as fetch, mflShardName, mayUseStoredSession, archivedParams, publicLeagueExport } from "./mfl_session_guard.js";
 import { checkWrite, envForRequest, namedTargets, leagueIdsInBody } from "./write_door.js";
+import { RW_BUILT_AT, rosterCacheUrl, rosterCacheState, lastPurge, claimRefresh, releaseRefresh, purgeAfterWrite } from "./roster_cache.js";
 // Trade follow-up replays and retries switched off for every caller (see the fetch handler; write_door.js marks the non-admin ones "off" too).
 export const REPLAY_ROUTES_OFF = new Set([
   "/trade-outbox/replay", "/api/trades/outbox/replay",
@@ -7714,7 +7715,7 @@ async function narrateAuctionEvents(env, season, leagueId, queue, channelOverrid
   }
 }
 
-export default {
+const upsWorker = {
   // Cloudflare cron trigger — fires every hour at :05 past per wrangler.toml.
   // RULE-WORKFLOW-004: scan MFL add/drop transactions for new drop penalties,
   // post them as salaryAdjustments to MFL, and fire a Discord Cap Penalty
@@ -9108,7 +9109,17 @@ export default {
     }
   },
 
+  // Every request runs through handleFetch. A write also clears the stored /roster-workbench copies for its league
+  // (roster_cache.js) BEFORE its answer goes back, so the writer's next read is rebuilt rather than served from the copy.
   async fetch(request, env, ctx) {
+    const res = await upsWorker.handleFetch(request, env, ctx);
+    try {
+      await purgeAfterWrite(request, env, Date.now(), typeof caches !== "undefined" ? caches.default : null);
+    } catch (_) {}
+    return res;
+  },
+
+  async handleFetch(request, env, ctx) {
     try {
       // ---------- CORS ----------
       const corsHeaders = {
@@ -20089,11 +20100,25 @@ export default {
       // success returns rather than one, and it's the most live data in the
       // group (ownership / adds / drops). It also wasn't part of the problem —
       // it answers in ~66ms.
-      const STAT_CACHE_PATHS = new Set([
-        "/api/sos-adjusted-points", "/api/player-consistency", "/api/player-epa",
-        "/api/player-routes", "/api/player-ngs", "/api/player-ftn",
-        "/api/player-splits", "/api/team-pace", "/api/nfl-current-teams",
+      //
+      // 2.0 site review step 6 (C-09, C-11) added two routes the phone app
+      // calls on every open, each with its own lifetime:
+      //   /api/player-status: read the whole player_id_map (~2.3k D1 rows)
+      //     on every Home open; injury designations change a few times a day.
+      //   /api/standings: 6-8 D1 queries per Standings open; changes only
+      //     when games go final. Two minutes, so a final shows up quickly.
+      // (/api/player-weekly-box, C-10, is not here: its team snaps already
+      // come from a stored season table and each view reads a few rows; see
+      // tests/player_weekly_box_cost.test.mjs.)
+      // Values are seconds, and the same number goes to the edge copy and the
+      // response's max-age.
+      const STAT_CACHE_TTL = new Map([
+        ["/api/sos-adjusted-points", 300], ["/api/player-consistency", 300], ["/api/player-epa", 300],
+        ["/api/player-routes", 300], ["/api/player-ngs", 300], ["/api/player-ftn", 300],
+        ["/api/player-splits", 300], ["/api/team-pace", 300], ["/api/nfl-current-teams", 300],
+        ["/api/player-status", 300], ["/api/standings", 120],
       ]);
+      const STAT_CACHE_PATHS = new Set(STAT_CACHE_TTL.keys());
       let statCacheKey = null;
       if (request.method === "GET" && STAT_CACHE_PATHS.has(path)) {
         const sp = new URLSearchParams(url.searchParams);
@@ -20114,7 +20139,7 @@ export default {
         const r = jsonOut(200, payload);
         if (statCacheKey) {
           try {
-            r.headers.set("Cache-Control", "public, max-age=300");
+            r.headers.set("Cache-Control", "public, max-age=" + (STAT_CACHE_TTL.get(path) || 300));
             ctx.waitUntil(caches.default.put(statCacheKey, r.clone()));
           } catch (_) {}
         }
@@ -20374,9 +20399,7 @@ export default {
           if (!db) return jsonOut(503, { ok: false, reason: "D1 not bound" });
           const season = parseInt(safeStr(url.searchParams.get("season")) || String(YEAR || ""), 10) || new Date().getUTCFullYear();
           const out = await loadPlayerStatus(db, { season });
-          const r = jsonOut(200, { ok: true, season, generated_utc: new Date().toISOString(), ...out });
-          try { r.headers.set("Cache-Control", "public, max-age=120"); } catch (_) {}
-          return r;
+          return statOk({ ok: true, season, generated_utc: new Date().toISOString(), ...out });
         } catch (e) {
           return jsonOut(500, { ok: false, error: String(e && e.message || e) });
         }
@@ -21348,7 +21371,7 @@ export default {
           const finalWeek = lastRegWeek && seasonMeta && Number(seasonMeta.playoff_weeks) > 0
             ? lastRegWeek + Number(seasonMeta.playoff_weeks) : 17;
           const seasonComplete = !!(weeklyRaw && weeklyRaw.some((r) => poFlag(r.is_playoff) === 1 && Number(r.week) === finalWeek));
-          return new Response(JSON.stringify({
+          return statOk({
             ok: true,
             year: yr,
             meta: (metaRs.results && metaRs.results[0]) || null,
@@ -21370,7 +21393,7 @@ export default {
             weeklyScores,
             ...(Object.keys(weeklyErrors).length ? { weekly_errors: weeklyErrors } : {}),
             takeovers: takeoversForYear,
-          }), { status: 200, headers: { "content-type": "application/json", "Cache-Control": "public, max-age=60", ...corsHeaders } });
+          });
         } catch (e) {
           return jsonOut(500, { ok: false, error: String(e && e.message || e) });
         }
@@ -48699,15 +48722,28 @@ const mflToSleeper = {};
         if (!leagueId) return jsonOut(400, { ok: false, error: "Missing L param" });
         if (!season) return jsonOut(400, { ok: false, error: "Missing YEAR param" });
 
-        const cacheKey = new Request(
-          `https://upsmfl-roster-workbench.local/cache?L=${encodeURIComponent(leagueId)}&YEAR=${encodeURIComponent(season)}`,
-          { method: "GET" }
-        );
+        // The stored copy (roster_cache.js): fresh for a minute, then answered at once for up to ten while a new copy is
+        // built in the background. NO_CACHE=1 skips it both ways; REFRESH=1 (the background rebuild) skips reading it only.
+        const cacheKey = new Request(rosterCacheUrl(leagueId, season), { method: "GET" });
         const disableCache = safeStr(url.searchParams.get("NO_CACHE")) === "1";
-        if (!disableCache) {
+        const refreshOnly = safeStr(url.searchParams.get("REFRESH")) === "1";
+        const buildStartedAt = Date.now();
+        if (!disableCache && !refreshOnly) {
           try {
             const cached = await caches.default.match(cacheKey);
-            if (cached) return cached;
+            const builtAt = cached ? Number(cached.headers.get(RW_BUILT_AT)) : NaN;
+            const state = cached ? rosterCacheState(builtAt, Date.now(), lastPurge(cacheKey.url)) : "miss";
+            if (state !== "miss") {
+              const out = new Response(cached.body, cached);
+              const ageS = Math.max(0, Math.floor((Date.now() - builtAt) / 1000));
+              out.headers.set("Cache-Control", `public, max-age=${Math.max(0, 60 - ageS)}`);
+              out.headers.set("x-ups-cache", state);
+              if (state === "stale" && env.SELF && ctx && claimRefresh(cacheKey.url, Date.now())) {
+                const again = `${url.origin}/roster-workbench?L=${encodeURIComponent(leagueId)}&YEAR=${encodeURIComponent(season)}&REFRESH=1`;
+                ctx.waitUntil(env.SELF.fetch(again).then((r) => r.arrayBuffer()).catch(() => null).finally(() => releaseRefresh(cacheKey.url)));
+              }
+              return out;
+            }
           } catch (_) {}
         }
 
@@ -49563,8 +49599,14 @@ const mflToSleeper = {};
 
         const response = jsonOut(200, payload);
         response.headers.set("Cache-Control", "public, max-age=60");
-        if (!disableCache) {
-          try { await caches.default.put(cacheKey, response.clone()); } catch (_) {}
+        // Stored for the full ten minutes, stamped with when this build STARTED; a write during the build makes it a miss.
+        if (!disableCache && buildStartedAt > lastPurge(cacheKey.url)) {
+          try {
+            const stored = new Response(response.clone().body, response);
+            stored.headers.set("Cache-Control", "public, max-age=600");
+            stored.headers.set(RW_BUILT_AT, String(buildStartedAt));
+            await caches.default.put(cacheKey, stored);
+          } catch (_) {}
         }
         return response;
       }
@@ -63488,3 +63530,5 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
     }
   },
 };
+
+export default upsWorker;
