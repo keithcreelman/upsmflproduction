@@ -1209,7 +1209,8 @@
       // from ladderStage — the SAME field the eligibility gate itself used —
       // and mymDaysSinceAcq is null for ladder players, so the two cannot part
       // company.
-      if (elig.mymEligible) {
+      // Not again for a player whose MYM this app just applied (a roster row read before it would still offer one).
+      if (elig.mymEligible && !mymAppliedPids[String(pid)]) {
         var mymBlurb, mymNote;
         if (elig.ladderStage === "mym") {
           mymBlurb = 'Lock this pre-season pickup into a flat 2- or 3-year deal at the same salary — no raise, can\'t be loaded. Max 4 per team a season.';
@@ -1288,6 +1289,9 @@
 
   // Cached per-sheet state. Cleared each time `open` is called.
   var footerState = { pid: null, name: "", rosterRow: null, editingOtb: false };
+  // Players whose MYM this app applied, for as long as the page is open: reopening the player before the data reload
+  // lands must not offer the MYM again (once the reload lands, the new contract itself rules it out).
+  var mymAppliedPids = {};
 
   function rerenderFooter() {
     var foot = document.getElementById("ups-m-sheet-foot");
@@ -1623,9 +1627,100 @@
     window.UPS_MOBILE.ui.showToast("Action not yet available on mobile.", "err");
   }
 
-  // §C3 MYM — flat 2-/3-year deal at the current base salary. Math + payload in
-  // front_office_mym_submit.js (UPS_M_FO_MYM); mirrors handleMyacPick.
+  // §C3 MYM. Where the worker applies owners' MYMs (front_office_mym_owner.js), its own terms and answer are used;
+  // otherwise (or with an older worker, or a player whose MYM is the commissioner's to judge) today's flow below.
   function handleMymPick(btn) {
+    var OM = window.UPS_OWNER_MYM;
+    if (!OM) return handleMymPickLegacy(btn);
+    var years = U.safeInt(btn && btn.getAttribute("data-mym-total"), 2) || 2;
+    var a = ownerMymArgs();
+    extSheetTitle = "Mid-Year Multi · " + footerState.name;
+    showExtensionLoadingSheet();
+    OM.loadOptions(a).then(function (res) {
+      if (!res || !res.enabled || (!res.eligible && res.reason === "needs_commissioner" && !res.run)) {
+        closeExtSheet(); extSheetTitle = "";
+        return handleMymPickLegacy(btn);
+      }
+      renderOwnerMymSheet(res, a, years);
+    });
+  }
+  function ownerMymArgs() {
+    var s = window.UPS_MOBILE.state;
+    return { workerBase: window.UPS_MOBILE.api.workerBase(), leagueId: s.ctx.leagueId, year: s.ctx.year, pid: footerState.pid, fid: s.viewerFranchiseId,
+      testFault: (function () { try { return new URLSearchParams(window.location.search).get("mym_test_fault") || ""; } catch (e) { return ""; } })() };
+  }
+  function fmtMymTerms(t) {
+    return "Per year " + U.fmtUsd(t.salary_year1) + " (flat) · TCV " + U.fmtUsd(t.tcv) + " · GTD " + U.fmtUsd(t.gtd);
+  }
+  function renderOwnerMymSheet(res, a, years) {
+    if (res.run && (res.run.status === "applied" || res.run.status === "unconfirmed" || res.run.status === "sending")) return ownerMymAnswer(res.run, a, years);
+    if (!res.eligible) {
+      return setExtBody('<div class="ups-m-sheet-empty">' + U.escapeHtml(res.detail || "This player can't get a Mid-Year Multi right now.") + '</div>', "Not available");
+    }
+    var opt = (res.options || []).filter(function (o) { return o.key === "mym" + years && o.terms; })[0];
+    if (!opt) return setExtBody('<div class="ups-m-sheet-empty">That option isn\'t available for this player.</div>', "Not available");
+    var t = opt.terms;
+    var left = (res.mym_used != null && res.mym_max) ? (res.mym_max - res.mym_used) + " of " + res.mym_max + " left this season" : "";
+    var closes = res.window_closes_unix ? new Date(res.window_closes_unix * 1000).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " ET" : "";
+    var body = setExtBody(
+      '<div class="ups-m-rstr-summary"><div class="row"><span class="lbl">New contract:</span> <span class="val">' + U.escapeHtml(t.years + " years · " + t.status) + '</span></div>' +
+      '<div class="row"><span class="lbl">Terms:</span> <span class="val">' + U.escapeHtml(fmtMymTerms(t)) + '</span></div>' +
+      (closes ? '<div class="row"><span class="lbl">Window closes:</span> <span class="val">' + U.escapeHtml(closes) + '</span></div>' : "") +
+      (left ? '<div class="row"><span class="lbl">MYMs:</span> <span class="val">' + U.escapeHtml(left) + '</span></div>' : "") + '</div>' +
+      '<button class="btn-act mym" id="ups-m-om-go" style="width:100%;margin-top:12px">Lock in ' + t.years + '-year MYM</button>',
+      "The league checks it and writes it to MFL.");
+    if (!body) return;
+    document.getElementById("ups-m-om-go").addEventListener("click", function () {
+      if (!window.confirm("Give " + footerState.name + " a " + t.years + "-year Mid-Year Multi?\n\n" + t.status + "\n" + fmtMymTerms(t) + "\n\nThis changes the contract in MFL.")) return;
+      setExtBody('<div class="ups-m-sheet-loading">Sending to MFL…</div>', "Working");
+      window.UPS_OWNER_MYM.submit({ workerBase: a.workerBase, leagueId: a.leagueId, year: a.year, pid: a.pid, fid: a.fid, option: opt.key, expected: t.contract_info, testFault: a.testFault })
+        .then(function (r) { return ownerMymAnswer(r, a, years); });
+    });
+  }
+  // One place shows every answer. An answer that never arrived is never re-sent: the status is read instead.
+  function ownerMymAnswer(r, a, years) {
+    var st = r && r.status;
+    if (st === "no_answer") {
+      setExtBody('<div class="ups-m-sheet-loading">No answer came back. Checking what MFL shows…</div>', "Checking");
+      return window.UPS_OWNER_MYM.status(a).then(function (x) {
+        if (x.status === "none") return setExtBody('<div class="ups-m-sheet-empty">Nothing was recorded, so nothing was sent to MFL. You can try again.</div>', "Not sent");
+        return ownerMymAnswer(x.status === "no_answer" ? { status: "unconfirmed", message: "The league couldn't be reached. Don't send it again; check again in a minute." } : x, a, years);
+      });
+    }
+    if (st === "applied") {
+      window.UPS_MOBILE.ui.showToast("MYM done ✓ " + ((r.terms && r.terms.status) || ""), "ok");
+      setExtBody('<div class="ups-m-sheet-empty">' + U.escapeHtml(r.message || "Done. MFL shows the new contract.") + (r.terms ? '<br>' + U.escapeHtml(r.terms.status + " — " + fmtMymTerms(r.terms)) : "") + '</div>', "Done");
+      // The player sheet behind this one stops offering the MYM at once, then shows the new contract once the data reloads.
+      // A Block note being typed is never repainted (its editor already hides the MYM).
+      mymAppliedPids[String(a.pid)] = true;
+      if (String(footerState.pid) === String(a.pid) && !footerState.editingOtb) rerenderFooter();
+      return window.UPS_MOBILE.actions.reloadData().then(function () {
+        if (String(footerState.pid) === String(a.pid)) {
+          footerState.rosterRow = (findRosterRowAcrossLeague(footerState.pid) || {}).row || footerState.rosterRow;
+          if (!footerState.editingOtb) rerenderFooter();
+        }
+        window.UPS_MOBILE.route.renderRoute();
+      });
+    }
+    if (st === "unconfirmed" || st === "sending") {
+      var body = setExtBody('<div class="ups-m-sheet-empty">' + U.escapeHtml(r.message || "Sent to MFL and not confirmed yet. Don't send it again.") + '</div>' +
+        '<button class="btn-act mym" id="ups-m-om-check" style="width:100%;margin-top:12px">Check status</button>', "Not confirmed yet");
+      var b = document.getElementById("ups-m-om-check");
+      if (b) b.addEventListener("click", function () { setExtBody('<div class="ups-m-sheet-loading">Checking MFL…</div>', "Checking"); window.UPS_OWNER_MYM.status(a).then(function (x) { ownerMymAnswer(x, a, years); }); });
+      return body;
+    }
+    if (r && r.reason === "terms_changed") {
+      return window.UPS_OWNER_MYM.loadOptions(a).then(function (res) {
+        renderOwnerMymSheet(res, a, years);
+        window.UPS_MOBILE.ui.showToast("The terms changed. Review them; nothing was changed.", "err");
+      });
+    }
+    return setExtBody('<div class="ups-m-sheet-empty" style="color:var(--danger)">' + U.escapeHtml((r && r.message) || "Not changed.") + '</div>', "Not done");
+  }
+
+  // Today's flow: the page builds the terms and sends them to /offer-mym (where owners' requests are kept for the commissioner).
+  // Math + payload in front_office_mym_submit.js (UPS_M_FO_MYM); mirrors handleMyacPick.
+  function handleMymPickLegacy(btn) {
     var MM = window.UPS_M_FO_MYM;
     if (!MM) return;
     var totalYears = U.safeInt(btn && btn.getAttribute("data-mym-total"), 2) || 2;
@@ -1684,6 +1779,7 @@
   function handleExtensionPick() {
     var OX = window.UPS_OWNER_EXT;
     var s = window.UPS_MOBILE.state;
+    extSheetTitle = "";
     showExtensionLoadingSheet();
     if (!OX) return handleExtensionPickLegacy();
     var a = ownerExtArgs();
@@ -1827,6 +1923,7 @@
     });
   }
 
+  var extSheetTitle = "";   // "" = "Extend <player>"; the MYM flow names its own
   function ensureExtMount() {
     var existing = document.getElementById("ups-m-ext-overlay");
     if (existing) existing.remove();
@@ -1836,7 +1933,7 @@
           '<div class="ups-m-drop-head">' +
             '<button class="ups-m-drop-close" id="ups-m-ext-close" aria-label="Close">×</button>' +
             '<div class="grip"></div>' +
-            '<div class="title">Extend ' + U.escapeHtml(footerState.name) + '</div>' +
+            '<div class="title">' + U.escapeHtml(extSheetTitle || ("Extend " + footerState.name)) + '</div>' +
             '<div class="sub" id="ups-m-ext-sub">Loading available options…</div>' +
           '</div>' +
           '<div class="ups-m-drop-body" id="ups-m-ext-body"></div>' +
@@ -1854,6 +1951,7 @@
   function closeExtSheet() {
     var ov = document.getElementById("ups-m-ext-overlay");
     if (ov) ov.remove();
+    extSheetTitle = "";
     document.body.style.overflow = "";
   }
   function showExtensionLoadingSheet() {

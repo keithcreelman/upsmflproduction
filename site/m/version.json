@@ -1,4 +1,4 @@
 {
-  "build": "2026.12.03.3",
-  "label": "Extend your own players in the app. Other contract requests still go to the commissioner."
+  "build": "2026.12.04.2",
+  "label": "Small update. Contract requests other than extensions still go to the commissioner."
 }
