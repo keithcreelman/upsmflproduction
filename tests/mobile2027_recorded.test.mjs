@@ -331,8 +331,7 @@ test("ZERO NETWORK: every screen of the real app is tapped through with fetch, X
   await a.click({ "data-act": "bdt", "data-v": "log", "data-pid": pf[1] }, 20); t.match(a.html(), /data-act="bdv"/, "the Breakdown's views (Game log tab, R8)");
   // xFP and Over Expectations stay Not Available on every card (the lock), and the projection slot is week-labeled
   const cards = a.html().split('data-act="pfx"').length - 1;
-  t.equal((a.html().match(/<span>xFP PPG<\/span><b><span class="na">Not Available<\/span><\/b>/g) || []).length >= 1, true, "xFP PPG Not Available");
-  t.doesNotMatch(a.html(), /<span>xFP PPG<\/span><b>(?!<span class="na">Not Available)/, "no xFP value anywhere"); t.doesNotMatch(a.html(), /<span>Over Expectations<\/span><b>(?!<span class="na">Not Available)/, "no Over Expectations value anywhere");
+  t.doesNotMatch(a.html(), /xFP PPG|Over Expectations/, "no xFP line and no value anywhere without the copy (A-05)");
   t.ok(cards > 5, "performance cards drawn (" + cards + ")");
   ok("performance sorts and rows");
   // R8: Search players narrows THIS team's cards by name, with no request; a miss says "No players match"; clearing it restores every card

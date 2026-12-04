@@ -168,9 +168,9 @@ test("build: a weekly file added, changed or removed since the pin refuses the T
 });
 
 // ---------------- the screen ----------------
-test("without the copy (Preview, Beta): every card still reads Not Available, as before", async () => {
+test("without the copy (Preview, Beta): no card carries an xFP line (Keith 2026-12-03, A-05: hidden, not a Not Available row)", async () => {
   const S = state({ intel: await intel() }), html = body(V.app(S));
-  team(S).players.filter((p) => p.status === "active").forEach((p) => t.match(card(html, p.id), /<span>xFP PPG<\/span><b><span class="na">Not Available<\/span><\/b>/, p.name));
+  team(S).players.filter((p) => p.status === "active").forEach((p) => { const c = card(html, p.id); t.ok(c.length > 0, p.name + " card drawn"); t.doesNotMatch(c, /xFP PPG|Over Expectations/, p.name); });
   t.doesNotMatch(html, /xFP through Week/); t.doesNotMatch(text(TV.screenHelp(S)), /usage/);
 });
 test("with the copy: xFP PPG = expected / games and Over Expectations = (actual - expected) / games, same scoring pieces, Weeks 1..10, for every offensive card", withCopy(XD10, async () => {

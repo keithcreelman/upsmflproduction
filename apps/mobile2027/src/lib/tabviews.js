@@ -365,8 +365,8 @@
         h("Ranks", "QB2 is his place at his position. A range like QB2–4 means it isn’t final yet. The PPG rank needs scores in at least half his team’s games.") +
         (xfpData() ? h("xFP PPG", "Expected points per game from his usage: what his targets, carries and throws usually score in UPS scoring, without yardage bonuses. It isn’t a forecast. QB, RB, WR and TE only.") +
           h("Over Expectations", "His points per game from catches, yards, touchdowns, first downs, two-point plays and interceptions, minus his xFP PPG, over the same games. Yardage bonuses, sacks and fumbles count on neither side, so it can differ from his PPG minus his xFP PPG. Above zero, he scored more than his usage usually gives.") :
-          // R33 (Keith 2026-12-02): where the page carries no xFP copy (the Beta), say why the two slots read Not Available
-          h("xFP PPG and Over Expectations", "Not Available yet. These expected-points figures are still being checked against UPS scoring for this league. They’ll appear once that check is signed off.")) +
+          // R33 (Keith 2026-12-02), A-05 (Keith 2026-12-03): where the page carries no xFP copy (the Beta), the cards leave the two figures out; say why here
+          h("xFP PPG and Over Expectations", "Not shown yet. These expected-points figures are still being checked against UPS scoring for this league. They’ll appear on each card once that check is signed off.")) +
         h("Projection", "MFL’s last projection before his game. None on a bye.") +
         h("Search and sort", "Search finds this team’s players. If no one matches, you can search the other teams. Free agents aren’t searched.") +
         (SR && SR.helpText ? h("Season stat ranks", esc(SR.helpText())) : "");
@@ -955,9 +955,10 @@
   }
   // The one line at the top when the copy stops before W* ("" otherwise, and always "" without the copy).
   function xfpThroughNote(W) { var d = xfpData(); return d && W && d.through < W ? "xFP through Week " + d.through + "." : ""; }
-  // The card's second line: the two figures (Not Available without the copy, exactly as before); none for a position the model does not cover.
+  // The card's second line: the two figures; none for a position the model does not cover. Without the copy (the Beta) there is no line at all
+  // (Keith 2026-12-03, site review A-05: "Hide for now"; it was a "Not Available" row on every QB/RB/WR/TE card). Help still says why.
   function modelLine(mx) {
-    if (mx.state === "nopos") return "";
+    if (mx.state === "nopos" || mx.state === "off") return "";
     if (mx.state === "ok") return '<div class="pf2">' + metric("xFP PPG", esc(mx.text), null, "pfv") + metric("Over Expectations", esc(mx.overText), null, "pfv") + "</div>";
     var na = mx.state === "none" ? '<span class="na" aria-label="not available">' + DASH + "</span>" : '<span class="na">' + esc(mx.text) + "</span>";
     return '<div class="pf2">' + metric("xFP PPG", na, null, "pfv") + metric("Over Expectations", na, null, "pfv") + "</div>";
