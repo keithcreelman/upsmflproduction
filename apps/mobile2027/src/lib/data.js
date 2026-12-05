@@ -60,7 +60,9 @@
     { path: "/api/nfl-reported", query: ["part", "season"] },
     // Contracts R17 (Keith 2026-11-29): the league's contract calendar (every row, plus NFL Week 1/3/5 kickoffs and the contract-ladder rung the Worker
     // resolves), the same read the current phone app's Contracts uses (site/m/app.js fetchContractCalendar)
-    { path: "/api/league-events", query: ["season", "from", "limit", "kickoffs"] }];   // nfl-game: one game's box score; scoring-rules: the league's MFL scoring settings (Keith 2026-11-28)
+    { path: "/api/league-events", query: ["season", "from", "limit", "kickoffs"] },
+    // Reports › Lineup check (Keith 2026-12-04): the Saturday Injury Report on demand (#1622)
+    { path: "/api/lineup-check", query: ["L", "YEAR"] }];   // nfl-game: one game's box score; scoring-rules: the league's MFL scoring settings (Keith 2026-11-28)
   function rulesFor(cfg) {
     if (!cfg || cfg.projections !== "mfl") return RULES;
     return RULES.map(function (r) { return r.types ? { path: r.path, query: r.query, types: MFL_PROJ_TYPES } : r; }).concat(TEST_RULES);

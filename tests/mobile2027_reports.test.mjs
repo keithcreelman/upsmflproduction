@@ -97,6 +97,13 @@ test("Wiring: four tabs stay; Reports opens only from an icon in every heading, 
   t.match(data, /lineupCheck: base \+ "\/api\/lineup-check\?" \+ q\(\{ L: L, YEAR: Y \}\)/);
   t.doesNotMatch(css, /bar5/);
   t.doesNotMatch(read("lib/reports.js"), /fetch\(|XMLHttpRequest|localStorage/, "no network or storage code");
+  // the page's own request rules must allow the read (a live review found it refused before the network: "Couldn't load the lineup check")
+  t.match(data, /\{ path: "\/api\/lineup-check", query: \["L", "YEAR"\] \}/);
+  const D = require(path.join(SRC, "lib/data.js"));
+  const cfgL = { workerBase: "https://w.example", leagueId: "74598", season: 2026, projections: "mfl" };
+  const u = D.createLoader(cfgL, async () => { throw new Error("no network in this test"); }).urls.lineupCheck;
+  t.equal(u, "https://w.example/api/lineup-check?L=74598&YEAR=2026");
+  t.equal(D.check(u, cfgL.workerBase, D.rulesFor(cfgL)).ok, true, "the live targets' request rules allow it");
 });
 
 await run("mobile2027_reports");
