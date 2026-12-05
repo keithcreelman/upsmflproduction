@@ -577,8 +577,12 @@
   // bench apart, in finalized weeks only (Team › Performance's own cutoff, lib/tabviews.js completion). Attribution is MFL's finalized weekly roster
   // and lineup (weeklyResults): each player-week counted once even when a team plays more than one matchup. A blank score in a finalized week is
   // resolved against MFL's finalized player scores (playerScores): a score there is used; no row there is 0, "no points recorded"; that week's scores
-  // unreadable is Unknown, never 0. A player-week on two teams' rosters is flagged for review and not counted. IR and taxi aren't on the weekly
-  // roster, so those weeks aren't counted. Picks and cap money are listed apart and never scored.
+  // unreadable is Unknown, never 0. A player-week on two teams' rosters is flagged for review and not counted. Picks and cap money are listed apart
+  // and never scored.
+  // #1636 review (Keith 2026-12-05): the stint is the trade's own: it ends at the receiving team's first drop or trade of that player after the
+  // trade, so weeks after a later waiver or free-agent re-add are not counted (the drop and re-add themselves stay in Roster activity). IR and taxi
+  // weeks (MFL's weekly roster status, TYPE=rosters&W=; weeklyResults lists the active roster only) are shown as their own IR/Taxi figure, never
+  // added to Starts or Bench. A side with an Unknown or review week is marked incomplete.
   function etDay(unix) { try { return new Date(unix * 1000).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric" }); } catch (e) { return ""; } }
   function lastKick(days, w) { var g = days && days[String(w)] || [], m = 0; g.forEach(function (x) { var k2 = parseInt(x.kickoff, 10); if (k2 > m) m = k2; }); return m; }
   function arr(x) { return x == null ? [] : Array.isArray(x) ? x : [x]; }
@@ -599,22 +603,50 @@
     });
     return { by: by, dup: dup };
   }
-  // a received player's points while on team fid, in finalized weeks 1..wk that weren't over when the trade was made
-  function whileRostered(S, pid, fid, at, wk, W, days) {
-    var o = { s: 0, sw: 0, b: 0, bw: 0, none: 0, unk: [], dup: [] }, sc = (S.intel && S.intel.scores) || {};
+  function firstKick(days, w) { var g = days && days[String(w)] || [], m = 0; g.forEach(function (x) { var k2 = parseInt(x.kickoff, 10); if (k2 && (!m || k2 < m)) m = k2; }); return m; }
+  // one week of MFL's weekly rosters (TYPE=rosters&W=) -> { by: { fid: { pid: "IR" | "TAXI" } }, dup: { pid: true } }: the reserve players only
+  // (the active roster comes from weeklyResults); a player listed by two teams that week is marked
+  function reserveWeek(raw) {
+    var by = {}, seen = {}, dup = {};
+    arr(raw && raw.rosters && raw.rosters.franchise).forEach(function (f) {
+      var fid = String(f && f.id || ""); if (!fid) return;
+      var r = by[fid] = by[fid] || {};
+      arr(f.player).forEach(function (p) {
+        var pid = String(p && p.id || ""), st = String(p && p.status || "").toUpperCase(); if (!/^\d+$/.test(pid)) return;
+        if (seen[pid] && seen[pid] !== fid) dup[pid] = true; else seen[pid] = fid;
+        if (st === "INJURED_RESERVE") r[pid] = "IR"; else if (st === "TAXI_SQUAD") r[pid] = "TAXI";
+      });
+    });
+    return { by: by, dup: dup };
+  }
+  // when team fid next let the player go after the trade (dropped him, or traded him away), from every move MFL lists; 0 = still there
+  function leftAt(all, pid, fid, at) {
+    var out = 0, has = function (a) { return (a || []).some(function (t) { return String(t).replace(/^P_/, "") === pid; }); };
+    (all || []).forEach(function (m) {
+      if (!(m.at > at) || (out && m.at >= out)) return;
+      var gone = m.kind === "trade" ? (m.fid === fid && has(m.gave1)) || (m.fid2 === fid && has(m.gave2)) : m.fid === fid && has(m.drop);
+      if (gone) out = m.at;
+    });
+    return out;
+  }
+  // a received player's points while on team fid, in finalized weeks 1..wk that weren't over when the trade was made and that started before the
+  // team let him go (weeks after a later re-add aren't this trade's)
+  function whileRostered(S, pid, fid, at, wk, W, days, RS, left) {
+    var o = { s: 0, sw: 0, b: 0, bw: 0, r: 0, rw: 0, none: 0, unk: [], dup: [] }, sc = (S.intel && S.intel.scores) || {};
     for (var w = 1; w <= wk; w++) {
       var end = lastKick(days, w); if (end && at >= end) continue;
-      var R = W[w], row = R.by[fid] && R.by[fid][pid];
-      if (!row) continue;
-      if (R.dup[pid]) { o.dup.push(w); continue; }
-      var v = row.score;
+      var beg = firstKick(days, w); if (left && beg && left < beg) break;
+      var R = W[w], row = R.by[fid] && R.by[fid][pid], Q = RS && RS[w], res = !row && Q && Q.by[fid] && Q.by[fid][pid];
+      if (!row && !res) continue;
+      if (R.dup[pid] || (Q && Q.dup[pid])) { o.dup.push(w); continue; }
+      var v = row ? row.score : null;
       if (v == null) {
         var ps = sc[w];
         if (!ps || ps.state !== "ok") { o.unk.push(w); continue; }
         var x = ps.data.scores[pid];
         if (typeof x === "number") v = x; else if (typeof x === "string") { o.unk.push(w); continue; } else { v = 0; o.none++; }
       }
-      if (row.start) { o.s += v; o.sw++; } else { o.b += v; o.bw++; }
+      if (res) { o.r += v; o.rw++; } else if (row.start) { o.s += v; o.sw++; } else { o.b += v; o.bw++; }
     }
     return o;
   }
@@ -625,25 +657,27 @@
       var T = tvLib(), cal = S.intel && S.intel.cal, C0 = T && T.completion ? T.completion(S) : { state: "error" };
       if (!T) return '<div class="card"><div class="ex">Trade results aren’t available in this build.</div></div>';
       if (C0.state === "none") return '<div class="card"><div class="ex">No week is finalized yet.</div></div>';
-      var wk = C0.state === "ok" ? C0.week : 0, wr = (S.intel && S.intel.wk) || {}, bad = (cal && cal.state === "error") || C0.state === "error" || C0.state === "unavailable", wait = !cal || cal.state !== "ok" || C0.state !== "ok";
-      for (var w = 1; w <= wk; w++) { var r1 = wr[w]; if (!r1 || r1.state === "loading") wait = true; else if (r1.state !== "ok") bad = true; }
+      var wk = C0.state === "ok" ? C0.week : 0, wr = (S.intel && S.intel.wk) || {}, rs = (S.intel && S.intel.ros) || {}, bad = (cal && cal.state === "error") || C0.state === "error" || C0.state === "unavailable", wait = !cal || cal.state !== "ok" || C0.state !== "ok";
+      for (var w = 1; w <= wk; w++) [wr[w], rs[w]].forEach(function (r1) { if (!r1 || r1.state === "loading") wait = true; else if (r1.state !== "ok") bad = true; });
       if (bad) return '<div class="card hl"><b>Trade results couldn’t be read.</b>' + btn("rpretry", "btn blk", "", "Try again") + "</div>";
       if (wait) return '<div class="mu ctr sm">Adding up points while rostered…</div>';
-      var W = {}; for (var w2 = 1; w2 <= wk; w2++) W[w2] = rosterWeek(wr[w2].data);
+      var W = {}, RS = {}; for (var w2 = 1; w2 <= wk; w2++) { W[w2] = rosterWeek(wr[w2].data); RS[w2] = reserveWeek(rs[w2].data); }
+      var all = moves(S) || [];
       var days = cal.data.days || {}, me = mine(S), thruKick = lastKick(days, wk);
       var trades = list.filter(function (x) { return x.kind === "trade" && (S.rp.who !== "mine" || x.fid === me || x.fid2 === me); });
       var thru = "Points through Week " + wk + (thruKick ? " · " + etDay(thruKick) : "");
       var side = function (x, fid, got) {
-        var tot = { s: 0, b: 0 }, extra = [], lines = "";
+        var tot = { s: 0, b: 0, r: 0, rw: 0, inc: false }, extra = [], lines = "";
         got.forEach(function (tok) {
           var t = String(tok).toUpperCase();
           if (!isP(t)) { var TR = trLib(); extra.push(TR && TR.tokenLabel ? TR.tokenLabel(S, t) : t); return; }
-          var pid = t.replace(/^P_/, ""), p = who(S, pid), o = whileRostered(S, pid, fid, x.at, wk, W, days);
-          tot.s += o.s; tot.b += o.b;
+          var pid = t.replace(/^P_/, ""), p = who(S, pid), o = whileRostered(S, pid, fid, x.at, wk, W, days, RS, leftAt(all, pid, fid, x.at));
+          tot.s += o.s; tot.b += o.b; tot.r += o.r; tot.rw += o.rw; if (o.unk.length || o.dup.length) tot.inc = true;
           var bits = [];
           if (o.sw) bits.push("Starts " + p1(o.s) + " (" + wks(o.sw) + ")");
           if (o.bw) bits.push("Bench " + p1(o.b) + " (" + wks(o.bw) + ")");
-          if (!o.sw && !o.bw && !o.unk.length && !o.dup.length) bits.push("No finalized week on this roster");
+          if (o.rw) bits.push("IR/Taxi " + p1(o.r) + " (" + wks(o.rw) + ")");
+          if (!o.sw && !o.bw && !o.rw && !o.unk.length && !o.dup.length) bits.push("No finalized week on this roster");
           if (o.none) bits.push(o.none + " no points recorded");
           if (o.unk.length) bits.push("Unknown: Week " + o.unk.join(", "));
           if (o.dup.length) bits.push("Review: on two rosters in Week " + o.dup.join(", "));
@@ -651,7 +685,7 @@
             '<div class="rpwhy' + (o.unk.length || o.dup.length ? " wn" : " mu") + '">' + esc(bits.join(" · ")) + "</div></div>";
         });
         return '<div class="rptrs"><div class="rptrh"><b>' + esc(nameOf(S, fid)) + "</b>" + (fid === me ? ' <span class="sctag">Yours</span>' : "") +
-          '<span class="rptrt">Starts <b>' + p1(tot.s) + "</b> · Bench " + p1(tot.b) + "</span></div>" + lines +
+          '<span class="rptrt">Starts <b>' + p1(tot.s) + "</b> · Bench " + p1(tot.b) + (tot.rw ? " · IR/Taxi " + p1(tot.r) : "") + (tot.inc ? ' · <span class="wn">incomplete</span>' : "") + "</span></div>" + lines +
           (extra.length ? '<div class="rpwhy mu">Not scored: ' + esc(extra.join(" · ")) + "</div>" : "") + "</div>";
       };
       return '<div class="rpcsum">' + chip("", esc(plural(trades.length, "trade", "trades"))) + " " + chip("", esc(thru)) + "</div>" + filters(S) +
@@ -659,7 +693,7 @@
           return '<div class="card rpt"><div class="lps"><span>' + esc(dfmt(etDate(x.at), true)) + "</span></div>" + side(x, x.fid, x.gave2 || []) + side(x, x.fid2, x.gave1 || []) + "</div>";
         }).join("") +
         (trades.length ? "" : '<div class="card"><div class="ex">No trades' + (S.rp.who === "mine" ? " for your team" : "") + " in this selection.</div></div>") +
-        '<div class="mu sm rpnote">Points while on that team’s roster, finalized weeks only. Starts = in the lineup; Bench = on the roster, not started (IR and taxi not counted).</div>';
+        '<div class="mu sm rpnote">Points from the trade until that team let the player go, finalized weeks only. Starts = in the lineup; Bench = active, not started; IR/Taxi = on IR or taxi, kept apart. Incomplete = a week couldn’t be read.</div>';
     });
   }
 

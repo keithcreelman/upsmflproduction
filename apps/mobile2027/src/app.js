@@ -46,7 +46,7 @@
     model: null, load: { core: "loading", coreNotes: [], error: "" }, penalty: { state: "idle" },
     teamId: pref("team", ""), tab: "team", sub: "roster", view: "lineup", open: {}, flags: {},
     wk: null, // the week on screen; null means the current lineup week. Only a past week ever changes it (view-only)
-    intel: { status: null, mu: {}, wk: {}, scores: {}, sched: {}, players: null }, // reads added in R2/R3/PR B, by their own address: injury status, NFL games and team history, weekly lineups, weekly player scores, NFL schedules, MFL’s complete player list (positions, clubs and names)
+    intel: { status: null, mu: {}, wk: {}, scores: {}, sched: {}, players: null, ros: {} }, // reads added in R2/R3/PR B, by their own address: injury status, NFL games and team history, weekly lineups, weekly player scores, NFL schedules, MFL’s complete player list (positions, clubs and names)
     live: null, // PR B: when every game of the lineup week was first seen final (starts the quiet period of the Final · updating chip)
     ct: { f: "all", l: "all", s: "exp", y: 0, d: 1, open: {}, hist: {}, bd: false, cat: {}, ns: false }, // Team › Contracts: which group; the salary structure filter (R9); the sort (exp | sal | pos | name), which Contract histories are open (R9), its salary year (0 to 2) and direction (1 or -1); which rows are open; the cap Breakdown, an open adjustment category, the next-season row
     ns: { state: "idle" }, // next season's recorded cut charges and fines (PR A): read only when the next-season row is opened
@@ -446,7 +446,7 @@
       // Keith 2026-11-28 ("A"): a future week can be set only when the worker says it checks one (an older worker writes the current week instead)
       S.futureOk = !!(S.submitMode && r.weekRead && r.weekRead.state === "ok" && r.weekRead.data && r.weekRead.data.future_lineups === true);
       S.load = { core: notes.length ? "partial" : "ok", coreNotes: notes, error: "" };
-      S.intel = { status: null, mu: {}, wk: {}, scores: {}, sched: {}, players: null, cal: null, reread: {}, bio: {} }; S.wk = null; S.ns = { state: "idle" }; S.live = null;
+      S.intel = { status: null, mu: {}, wk: {}, scores: {}, sched: {}, players: null, cal: null, reread: {}, bio: {}, ros: {} }; S.wk = null; S.ns = { state: "idle" }; S.live = null;
       S.lgd = { st: null, fs: null, model: null, sig: "", reread: {} };
       if (S.cx) S.cx.cal = null;
       S.fdp = null; S.fdpStale = true; S.fdpAsked = 0;   // draft picks: read again on the next look (Reload, a confirmed trade)
@@ -568,6 +568,9 @@
   // Reports › Trade results (points while rostered): MFL's weekly rosters and lineups for every finalized week, the same read Scores and Standings make
   function ensureResultWeeks(wk, force) {
     for (var w = 1; w <= wk; w++) (function (x) { var rec = S.intel.wk[x]; if (!rec || (force && rec.state === "error")) intelRead(S.intel.wk, x, function (f) { return loader.loadWeekly(x, f); }, !!(force && rec)); })(w);
+    // #1636 review: each finalized week's MFL roster status too (IR and taxi aren't in weeklyResults)
+    S.intel.ros = S.intel.ros || {};
+    for (var v = 1; v <= wk; v++) (function (x) { var rec = S.intel.ros[x]; if (!rec || (force && rec.state === "error")) intelRead(S.intel.ros, x, function (f) { return loader.loadRosterWeek(x, f); }, !!(force && rec)); })(v);
   }
   function ensurePerformance(force) {
     if (S.sample.on || !S.model || !S.model.week) return;
