@@ -26,7 +26,7 @@
     { id: "lineups", name: "Lineups & injuries", ask: "Is my lineup legal? Who's hurt?", reports: [{ id: "lineup", name: "Lineup check", sub: "Is my lineup legal? Who’s hurt?" }] },
     { id: "cap", name: "Cap & contracts", ask: "How is each team set up?", reports: [{ id: "cap", name: "Cap room", sub: "Who has space? Who’s at a roster limit?" }, { id: "limits", name: "Contract limits", sub: "Loaded and 3-year contracts against the limits" }] },
     { id: "trades", name: "Trades & moves", ask: "Who's dealing, and how did it go?", reports: [{ id: "trades", name: "Trade activity", sub: "Who’s dealing, with whom, and what moved" }, { id: "results", name: "Trade results", sub: "Points each side has scored since the trade" }] },
-    { id: "draft", name: "Draft & auction", ask: "Who drafted and bought well?", reports: [] },
+    { id: "draft", name: "Draft & auction", ask: "Who drafted and bought well?", reports: [{ id: "auction", name: "Auction value", sub: "What each team spent and what it’s scored" }] },
     { id: "records", name: "Champions & records", ask: "Who's been best, and who's been lucky?", reports: [] },
     { id: "eras", name: "Eras", ask: "How has the league changed?", reports: [] }
   ];
@@ -451,7 +451,54 @@
     return h.scroller(top, body);
   }
 
-  function screen(S, h) { return S.rp.view === "lineup" ? lineupCheck(S, h) : S.rp.view === "cap" ? capRoom(S, h) : S.rp.view === "limits" ? contractLimits(S, h) : S.rp.view === "trades" ? tradeActivity(S, h) : S.rp.view === "results" ? tradeResults(S, h) : hub(S, h); }
+  // ---------- Auction value (Keith 2026-12-05 "yes let's create the next one": Draft & auction, "who bought well?") ----------
+  // Every auction win this season, with its winning price (MFL's AUCTION_WON rows), and the MFL points each player has scored this season (W=YTD, every
+  // game, started or not). Keith 2026-12-05: "any auction that occurred before July is the ERA and anything after July or during July into August is the
+  // free agent auction"; "Those results from July were test results". So a win dated (ET) before July is the Expired Rookie Auction, counted as MFL has
+  // it; a July-or-later win is the FA Auction and counts only when the worker finalized that player for that team (/api/auction-results), which leaves
+  // out the July 15-17 test run still in MFL's log. Per team: spent, buys, their points, points per $1K; a tap lists its buys, best first.
+  function etMonth(unix) { try { return parseInt(new Date(unix * 1000).toLocaleString("en-US", { timeZone: "America/New_York", month: "numeric" }), 10) || 0; } catch (e) { return 0; } }
+  function auctionRows(S, moves, ytd, faa) {
+    var by = {}, ok = {};
+    (faa || []).forEach(function (f) { ok[f.pid + "|" + f.fid] = true; });
+    S.model.teams.forEach(function (t) { by[t.id] = { t: t, spent: 0, n: 0, era: 0, pts: 0, buys: [] }; });
+    // the FA Auction's own win for a player is his LAST July-or-later win (a team that won him in the test run and again for real is counted once)
+    var last = {};
+    moves.forEach(function (m) { if (m.type === "AUCTION_WON" && (m.add || []).length && etMonth(m.at) >= 7 && !(last[m.add[0]] >= m.at)) last[m.add[0]] = m.at; });
+    moves.forEach(function (m) {
+      if (m.type !== "AUCTION_WON" || !by[m.fid] || !(m.add || []).length || !(m.bid > 0)) return;
+      var pid = m.add[0], era = etMonth(m.at) < 7;
+      if (!era && (!ok[pid + "|" + m.fid] || m.at !== last[pid])) return;   // an FA Auction win the worker never finalized, or not his last (the July test run)
+      var v = ytd[pid], p = typeof v === "number" ? v : 0, r = by[m.fid];
+      r.spent += m.bid; r.n++; if (era) r.era++; r.pts += p; r.buys.push({ pid: pid, price: m.bid, pts: p, era: era });
+    });
+    return Object.keys(by).map(function (k) { var r = by[k]; r.per = r.spent ? r.pts / (r.spent / 1000) : 0; r.buys.sort(function (a, b) { return b.pts - a.pts; }); return r; })
+      .sort(function (a, b) { return b.per - a.per || b.pts - a.pts; });
+  }
+  function auctionValue(S, h) {
+    var m = S.model, r = S.lgd && S.lgd.tx, X = txLib(), Y = S.intel && S.intel.ytd, A = S.rp.auc;
+    var top = '<div class="hdw"><div class="hd">' + btn("rpback", "ib rpbk", ' aria-label="Back to Reports"', "‹") + "<h1>Auction value</h1></div>" + (m ? '<div class="asof">' + esc(m.season + " season · points to date") + "</div>" : "") + "</div>";
+    if (!m || !m.teams || !m.teams.length) return h.scroller(top, '<div class="card"><div class="ex">Teams aren’t loaded yet.</div></div>');
+    if (!X || !S.tx || !S.fd) return h.scroller(top, '<div class="card"><div class="ex">Auction value isn’t available in this build.</div></div>');
+    if ((r && r.state === "error") || (Y && Y.state === "error") || (A && A.state === "error")) return h.scroller(top, '<div class="card hl"><b>Auction value couldn’t be read.</b>' + btn("rpretry", "btn blk", "", "Try again") + "</div>");
+    if (!r || r.state !== "ok" || !Y || Y.state !== "ok" || !A || A.state !== "ok") return h.scroller(top, '<div class="mu ctr sm">Loading auction results…</div>');
+    var rows = auctionRows(S, X.parse(r.data), (Y.data && Y.data.scores) || {}, A.data.faa), me = mine(S);
+    var spent = rows.reduce(function (a, x) { return a + x.spent; }, 0), n = rows.reduce(function (a, x) { return a + x.n; }, 0), ne = rows.reduce(function (a, x) { return a + x.era; }, 0);
+    var body = '<div class="card rpcap"><div class="rpcsum">' + chip("", esc((n - ne) + " FA Auction")) + " " + chip("", esc(ne + " Expired Rookie Auction")) + " " + chip("", esc(k(spent) + " spent")) + "</div>" +
+      '<div class="capall capallh rptrow"><span>Team</span><span>Spent</span><span>Points</span><span>Per $1K</span></div>' +
+      rows.map(function (x) {
+        var key = "rpauc" + x.t.id, open = !!(S.flags && S.flags[key]), best = x.buys[0];
+        var sub = best ? "Best: " + who(S, best.pid, null).name + " " + k(best.price) : "No auction wins";
+        var out = '<button class="capall rptrow" data-act="tog" data-v="' + key + '" aria-expanded="' + open + '"><span><b>' + esc(x.t.name) + "</b>" + (x.t.id === me ? ' <span class="sctag">Yours</span>' : "") +
+          '<small class="mu rptsub">' + esc((x.n - x.era) + " FA · " + x.era + " ERA · " + sub) + "</small></span><span>" + (x.n ? k(x.spent) : "—") + "</span><span>" + (x.n ? esc(x.pts.toFixed(1)) : "—") + "</span><span>" + (x.n ? esc(x.per.toFixed(1)) : "—") + "</span></button>";
+        if (open && x.buys.length) out += '<div class="rplist2">' + x.buys.map(function (b) { return '<div class="rpmym">' + esc(who(S, b.pid, null).name + (b.era ? " (ERA)" : "") + " · " + k(b.price) + " · " + b.pts.toFixed(1) + " pts") + "</div>"; }).join("") + "</div>";
+        return out;
+      }).join("") + "</div>" +
+      '<div class="mu sm rpnote">ERA = wins before July; FA Auction = July and August. Points this season, started or not, whoever holds him now. Tap a team for its buys.</div>';
+    return h.scroller(top, body);
+  }
+
+  function screen(S, h) { return S.rp.view === "lineup" ? lineupCheck(S, h) : S.rp.view === "cap" ? capRoom(S, h) : S.rp.view === "limits" ? contractLimits(S, h) : S.rp.view === "trades" ? tradeActivity(S, h) : S.rp.view === "results" ? tradeResults(S, h) : S.rp.view === "auction" ? auctionValue(S, h) : hub(S, h); }
 
   return { fresh: fresh, screen: screen, SECTIONS: SECTIONS, etTime: etTime };
 });
