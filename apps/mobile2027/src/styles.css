@@ -1164,6 +1164,37 @@ a.rsh:after{content:" ↗";color:var(--mu);font-weight:400}
 .rptx .rptxa{padding:3px 0}
 .rptx .rptxa .rpname{min-height:0;padding:0;text-align:left}
 .rpcap button.rplrow{border-bottom:0}
+/* Trade results (Keith 2026-12-05): a compact card per trade (date, each side's Starter points and vs median); tap for players, tap a player for weeks */
+.rtlist{padding:4px 12px 2px}
+.rttr{border-top:1px solid var(--bd);padding:2px 0 4px}
+.rttr:first-child{border-top:0}
+.rtsel{margin:0}
+.rttop{display:block;width:100%;min-height:44px;padding:2px 0;background:none;border:0;font:inherit;color:var(--tx);text-align:left;cursor:pointer}
+.rtdt{display:flex;justify-content:space-between;align-items:center;min-height:26px;font-size:13px;color:var(--mu)}
+.rtrow{display:grid;grid-template-columns:minmax(0,1fr) 46px 78px 12px;gap:6px;align-items:baseline;padding:3px 0;font-size:15px;line-height:1.35}
+.rtrow .rtn{min-width:0;overflow-wrap:anywhere}
+.rtsd{display:block;padding:3px 0}
+.rtctl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.rtctl .rpdr{margin-bottom:6px}
+.rtsent{display:block;font-size:13px;color:var(--mu);line-height:1.35}
+.rtkey{color:var(--ac)}
+.rtgot{display:block;font-size:15px;line-height:1.35;overflow-wrap:anywhere}
+.rtnum{display:block;font-size:13px;color:var(--mu);line-height:1.35}
+.rtnum b{color:var(--tx)}
+.rtv,.rtm{text-align:right;white-space:nowrap}
+.rtm{font-size:13px}
+.rtc{color:var(--mu);font-size:12px;text-align:right}
+.rthd{font-size:12px;padding:2px 0 4px;border-bottom:1px solid var(--bd)}
+.rthd .rtm,.rthd .rtv{font-size:12px}
+.rtp{width:100%;min-height:44px;padding:6px 0;background:none;border:0;border-top:1px solid var(--bd);font:inherit;color:inherit;text-align:left;cursor:pointer}
+.rpts{padding:2px 0 6px}
+.rtsh{padding:8px 0 4px;font-size:15px;border-top:1px solid var(--bd)}
+.rtd{margin:0 0 6px 2px;padding:2px 0 6px 8px;border-left:2px solid var(--bd)}
+.rtd .rpwhy{margin:0;padding:0 0 4px}
+.rtw{display:grid;grid-template-columns:38px 50px 40px minmax(0,1fr);gap:6px;align-items:baseline;padding:2px 0;font-size:13px}
+.rtwv{text-align:right}
+.rtwm{min-width:0;color:var(--mu)}
+.rth{padding:0 0 4px 44px;font-size:13px;color:var(--mu)}
 .rpcapl{display:flex;flex-wrap:wrap;gap:2px 14px;padding:0 2px 8px;margin-top:-4px;font-size:13px;color:var(--mu);border-bottom:1px solid var(--bd)}
 .rpcapl b{color:var(--tx)}
 .rptsub{display:block;font-size:12px;margin-top:2px}

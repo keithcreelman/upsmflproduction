@@ -46,7 +46,7 @@
     model: null, load: { core: "loading", coreNotes: [], error: "" }, penalty: { state: "idle" },
     teamId: pref("team", ""), tab: "team", sub: "roster", view: "lineup", open: {}, flags: {},
     wk: null, // the week on screen; null means the current lineup week. Only a past week ever changes it (view-only)
-    intel: { status: null, mu: {}, wk: {}, scores: {}, sched: {}, players: null }, // reads added in R2/R3/PR B, by their own address: injury status, NFL games and team history, weekly lineups, weekly player scores, NFL schedules, MFL’s complete player list (positions, clubs and names)
+    intel: { status: null, mu: {}, wk: {}, scores: {}, sched: {}, players: null, ros: {} }, // reads added in R2/R3/PR B, by their own address: injury status, NFL games and team history, weekly lineups, weekly player scores, NFL schedules, MFL’s complete player list (positions, clubs and names)
     live: null, // PR B: when every game of the lineup week was first seen final (starts the quiet period of the Final · updating chip)
     ct: { f: "all", l: "all", s: "exp", y: 0, d: 1, open: {}, hist: {}, bd: false, cat: {}, ns: false }, // Team › Contracts: which group; the salary structure filter (R9); the sort (exp | sal | pos | name), which Contract histories are open (R9), its salary year (0 to 2) and direction (1 or -1); which rows are open; the cap Breakdown, an open adjustment category, the next-season row
     ns: { state: "idle" }, // next season's recorded cut charges and fines (PR A): read only when the next-season row is opened
@@ -173,6 +173,7 @@
     var again = keepFocus ? focusKey() : null; // a toggle or tab that was just tapped keeps keyboard focus after the redraw
     var typing = searchCaret(); // R8: a redraw while the owner is in "Search players" (data arriving, a sort tapped) keeps the box focused, cursor in place
     S.requestSummary = loader.summary();
+    if (S.rp) S.rp.boxNeed = [];   // Trade results lists the players whose NFL club in a week it needs (lib/reports.js); asked below
     appEl.innerHTML = U.views.app(S);
     var scr2 = document.getElementById("scroll"); if (scr2) scr2.scrollTop = scrTop;
     var sheet2 = appEl.querySelector(".sheet");
@@ -194,6 +195,7 @@
     var tname = S.beta ? (S.writes === false ? "UPS 2.0 BETA · REVIEW COPY" : "UPS 2.0 BETA") : S.submitMode ? "UPS 2027 Test" : "UPS 2027";   // the tab keeps the build's own name (Beta deploy 2026-11-29 showed "Preview 0")
     document.title = tp ? tp.name + " · " + tname : tname;
     ensureBreakdowns();
+    if (S.rp && S.rp.open && S.rp.boxNeed && S.rp.boxNeed.length) S.rp.boxNeed.forEach(function (pid) { ensureBox(pid, false); });   // the same per-player game read as the Breakdown, asked once
     ensureProjections(false);
     ensureStatPools();
     if (OXC && S.ox.want) { var oxw = S.ox.want; S.ox.want = null; OXC.probe(oxw); }
@@ -446,7 +448,7 @@
       // Keith 2026-11-28 ("A"): a future week can be set only when the worker says it checks one (an older worker writes the current week instead)
       S.futureOk = !!(S.submitMode && r.weekRead && r.weekRead.state === "ok" && r.weekRead.data && r.weekRead.data.future_lineups === true);
       S.load = { core: notes.length ? "partial" : "ok", coreNotes: notes, error: "" };
-      S.intel = { status: null, mu: {}, wk: {}, scores: {}, sched: {}, players: null, cal: null, reread: {}, bio: {} }; S.wk = null; S.ns = { state: "idle" }; S.live = null;
+      S.intel = { status: null, mu: {}, wk: {}, scores: {}, sched: {}, players: null, cal: null, reread: {}, bio: {}, ros: {} }; S.wk = null; S.ns = { state: "idle" }; S.live = null;
       S.lgd = { st: null, fs: null, model: null, sig: "", reread: {} };
       if (S.cx) S.cx.cal = null;
       S.fdp = null; S.fdpStale = true; S.fdpAsked = 0;   // draft picks: read again on the next look (Reload, a confirmed trade)
@@ -465,7 +467,16 @@
       if (h.p && !quiet) openProfile(h.p, true, false, h.pt); else render(quiet);
       ensureIntel();
       ensureLeague();
+      if (S.rp && S.rp.open) ensureRpOpen();   // the fresh data replaced the reads an open report was waiting on (S.lgd, S.intel): ask them again
     });
+  }
+  // the reads the open report needs (also after a data load: a read asked before it lands on the replaced holder, and the report would wait forever)
+  function ensureRpOpen() {
+    var v = S.rp.view;
+    if (v === "hub" || v === "lineup") ensureReports(false);
+    else if (v === "limits") ensureMymUsed(false);
+    if (v === "trades" || v === "tradeteam" || v === "roster" || v === "results") ensureTx(false);
+    if (v === "results") ensurePerformance(false);
   }
 
   // ---- the reads Team › Roster adds (injury status, NFL games, other weeks' lineups and scores) ----
@@ -565,6 +576,13 @@
   function fdTop() { var sc = document.getElementById("scroll"); if (sc) sc.scrollTop = 0; }
   var fdTimer = null;
   function fdTyped() { if (fdTimer) clearTimeout(fdTimer); fdTimer = setTimeout(function () { fdTimer = null; render(true); }, 200); }
+  // Reports › Trade results (points while rostered): MFL's weekly rosters and lineups for every finalized week, the same read Scores and Standings make
+  function ensureResultWeeks(wk, force) {
+    for (var w = 1; w <= wk; w++) (function (x) { var rec = S.intel.wk[x]; if (!rec || (force && rec.state === "error")) intelRead(S.intel.wk, x, function (f) { return loader.loadWeekly(x, f); }, !!(force && rec)); })(w);
+    // #1636 review: each finalized week's MFL roster status too (IR and taxi aren't in weeklyResults)
+    S.intel.ros = S.intel.ros || {};
+    for (var v = 1; v <= wk; v++) (function (x) { var rec = S.intel.ros[x]; if (!rec || (force && rec.state === "error")) intelRead(S.intel.ros, x, function (f) { return loader.loadRosterWeek(x, f); }, !!(force && rec)); })(v);
+  }
   function ensurePerformance(force) {
     if (S.sample.on || !S.model || !S.model.week) return;
     var cur = S.model.week, rec = S.intel.mu[cur];
@@ -582,6 +600,7 @@
     if (C0.state === "loading" && C0.need) ensureSched(C0.need, force);   // the week before is read only when the cutoff has to step back (the schedule and the Worker's statuses together say so)
     if (C0.state === "ok") {
       for (var w = 1; w <= C0.week; w++) ensureWeekScores(w, force);
+      if (S.rp && S.rp.open && S.rp.view === "results") ensureResultWeeks(C0.week, force);   // Reports › Trade results: every finalized week's rosters and lineups
       if (cur > C0.week) ensureWeekScores(cur, force);
       ensurePlayers(force);
       var sc = S.intel.sched[cur];
@@ -2106,7 +2125,7 @@
     else if (act === "capall") { S.sheet = "capall"; render(); ensureFdp(false); }
     else if (act === "rpshow" && S.rp) { S.rp.open = true; S.rp.view = "hub"; S.sheet = null; S.profile = null; if (S.fd) S.fd.open = false; render(); fdTop(); ensureReports(false); }   // Reports, from the icon in every heading
     else if (act === "rpclose" && S.rp) { S.rp.open = false; S.rp.drOpen = ""; render(); fdTop(); }
-    else if (act === "rpopen" && S.rp) { if (v === "lineup") { S.rp.view = "lineup"; render(); fdTop(); ensureReports(false); } else if (v === "cap" || v === "limits") { S.rp.view = v; render(); fdTop(); if (v === "limits") ensureMymUsed(false); } else if (v === "trades" || v === "roster") { S.rp.view = v; render(); fdTop(); ensureTx(false); } }   // Reports
+    else if (act === "rpopen" && S.rp) { if (v === "lineup") { S.rp.view = "lineup"; render(); fdTop(); ensureReports(false); } else if (v === "cap" || v === "limits") { S.rp.view = v; render(); fdTop(); if (v === "limits") ensureMymUsed(false); } else if (v === "trades" || v === "roster") { S.rp.view = v; render(); fdTop(); ensureTx(false); } else if (v === "results") { S.rp.view = v; render(); fdTop(); ensureTx(false); ensurePerformance(false); } }   // Reports
     // Reports › Trade activity › a team's trades, inside Reports; Back returns to Trade activity where it was (Keith 2026-12-05)
     else if (act === "rptt" && S.rp) { var sc0 = document.getElementById("scroll"); S.rp.taScroll = sc0 ? sc0.scrollTop : 0; S.rp.ttFid = el.getAttribute("data-fid") || ""; S.rp.drOpen = ""; S.rp.view = "tradeteam"; render(); fdTop(); }
     else if (act === "rpttback" && S.rp) { S.rp.drOpen = ""; S.rp.view = "trades"; render(); var sc1 = document.getElementById("scroll"); if (sc1) sc1.scrollTop = S.rp.taScroll || 0; }
@@ -2121,8 +2140,9 @@
     else if (act === "rpcapback" && S.rp) { S.rp.view = "cap"; render(); var sc3 = document.getElementById("scroll"); if (sc3) sc3.scrollTop = S.rp.capScroll || 0; }
     else if (act === "rpteam" && S.rp) { S.rp.open = false; S.teamId = el.getAttribute("data-fid"); setPref("team", S.teamId); S.tab = "team"; S.open = {}; S.sheet = null; S.profile = null; pfOnTeam(); render(); fdTop(); }   // Reports › Cap room: open that team
     else if (act === "rpback" && S.rp) { S.rp.drOpen = ""; S.rp.view = "hub"; render(); fdTop(); }
-    else if (act === "rpretry" && S.rp) { if (S.rp.view === "limits") ensureMymUsed(true); else if (S.rp.view === "trades" || S.rp.view === "tradeteam" || S.rp.view === "roster") ensureTx(true); else ensureReports(true); }
+    else if (act === "rpretry" && S.rp) { if (S.rp.view === "limits") ensureMymUsed(true); else if (S.rp.view === "trades" || S.rp.view === "tradeteam" || S.rp.view === "roster") ensureTx(true); else if (S.rp.view === "results") { ensureTx(true); ensurePerformance(true); } else ensureReports(true); }
     else if (act === "rpwho" && S.rp && (v === "all" || v === "mine")) { S.rp.who = v; render(); }
+    else if (act === "rpex" && S.rp && v) { S.rp.ex = S.rp.ex || {}; S.rp.ex[v] = !S.rp.ex[v]; render(true); }   // Trade results: a trade or a player's detail opens and closes in place (Keith 2026-12-05)
     else if (act === "calopen" && S.calUi) { S.sheet = "cal"; render(); ensureLeagueCal(false); }   // League calendar (R23)
     else if (act === "calretry" && S.calUi) ensureLeagueCal(true);
     else if (act === "find" && S.fd) { if (S.rp) S.rp.open = false; S.fd.open = true; S.fd.mode = "players"; S.sheet = null; render(); ensureFind(false); var sc = document.getElementById("scroll"); if (sc) sc.scrollTop = 0; }   // Players (R22)
@@ -2168,7 +2188,7 @@
     } else return;
     if (done) setTimeout(trDraftChanged, 250);
   }
-  appEl.addEventListener("change", function (ev) { var el = ev.target; if (el && S.sc && el.getAttribute && el.getAttribute("data-act") === "scteam") { S.sc.fid = String(el.value || ""); S.sc.mu = ""; render(true); return; } if (el && S.sk && el.getAttribute && el.getAttribute("data-act") === "skteam") { S.sk.fid = String(el.value || ""); render(true); return; } if (el && S.tx && el.getAttribute && el.getAttribute("data-act") === "txteam") { S.tx.fid = String(el.value || ""); S.tx.more = false; render(true); return; } if (el && S.rs && el.getAttribute && (el.getAttribute("data-act") === "rsnteam" || el.getAttribute("data-act") === "rsdteamsel" || el.getAttribute("data-act") === "rsnsrcsel" || el.getAttribute("data-act") === "rsnwin")) { rsHandle(el.getAttribute("data-act"), String(el.value || "")); return; } if (el && S.mk && mkChanged(el)) return; if (el && S.tr && el.classList && el.classList.contains("trcapin")) trCapTyped(el, true); });
+  appEl.addEventListener("change", function (ev) { var el = ev.target; if (el && S.sc && el.getAttribute && el.getAttribute("data-act") === "scteam") { S.sc.fid = String(el.value || ""); S.sc.mu = ""; render(true); return; } if (el && S.sk && el.getAttribute && el.getAttribute("data-act") === "skteam") { S.sk.fid = String(el.value || ""); render(true); return; } if (el && S.rp && el.getAttribute && el.getAttribute("data-act") === "rptfid") { S.rp.rtFid = String(el.value || ""); render(true); return; } if (el && S.rp && el.getAttribute && el.getAttribute("data-act") === "rptsort") { S.rp.rtSort = String(el.value || "new"); render(true); return; } if (el && S.tx && el.getAttribute && el.getAttribute("data-act") === "txteam") { S.tx.fid = String(el.value || ""); S.tx.more = false; render(true); return; } if (el && S.rs && el.getAttribute && (el.getAttribute("data-act") === "rsnteam" || el.getAttribute("data-act") === "rsdteamsel" || el.getAttribute("data-act") === "rsnsrcsel" || el.getAttribute("data-act") === "rsnwin")) { rsHandle(el.getAttribute("data-act"), String(el.value || "")); return; } if (el && S.mk && mkChanged(el)) return; if (el && S.tr && el.classList && el.classList.contains("trcapin")) trCapTyped(el, true); });
   appEl.addEventListener("input", function (ev) {
     var el = ev.target;
     if (el && S.tr && el.id === "trnote") { S.tr.d.note = String(el.value || "").slice(0, 2000); return; }                       // Trades v1: the offer's note (no redraw while typing)
