@@ -69,7 +69,7 @@ import { runLineupDmSweep, runLineupBooking, runLineupBookingFastPath, runLineup
 import { sendLineupCorrectionDm } from "./lineup_correction.js";
 import { listLineupCases, recordLineupRuling, previewLineupNotice, postLineupNotice, verifyLineupSanction, verifyInjuryThread, runLineupAutoPublish, alertMassBooking, alertBookingSkips, previewStandingRule } from "./lineup_rulings.js";
 import { checkForfeitedPicks, reconcileForfeitedPicks, selectForfeitedPick, markForfeitedPicks } from "./lineup_forfeits.js";
-import { checkMymEligibility, MYM_MAX_PER_SEASON, MYM_WINDOW_DAYS, MYM_COUNT_UNREADABLE_DETAIL } from "./mym_guard.js";
+import { checkMymEligibility, mymSeasonCounts, MYM_MAX_PER_SEASON, MYM_WINDOW_DAYS, MYM_COUNT_UNREADABLE_DETAIL } from "./mym_guard.js";
 import { OWNER_EXT_PATHS, ownerExtensionEnabled, buildOptions, countLoaded, getRun, submitOwnerExtension, ownerExtensionStatus, releaseOwnerExtension, HISTORY_GUARD, historyMark } from "./owner_extension.js";
 import { OWNER_MYM_PATHS, ownerMymEnabled, buildMymOptions, getMymRun, readMymRun, teamMymCount, submitOwnerMym, ownerMymStatus, releaseOwnerMym, MYM_HISTORY_GUARD, mymHistoryMark } from "./owner_mym.js";
 import { submissionKind, isDryRun, recordContractReceipt, listContractReceipts, heldResponseBody, extensionsOutsideTrade, notRecordedBody, termsOf, MESSAGE_THE_COMMISSIONER } from "./contract_containment.js";
@@ -20122,6 +20122,7 @@ const upsWorker = {
         ["/api/player-status", 300], ["/api/standings", 120],
         // Reports › Lineup check (Keith 2026-12-04): 12 MFL lineup reads + a few small D1 reads per miss, so one copy per 5 minutes.
         ["/api/lineup-check", 300],
+        ["/api/mym-used", 300],
       ]);
       const STAT_CACHE_PATHS = new Set(STAT_CACHE_TTL.keys());
       let statCacheKey = null;
@@ -20428,6 +20429,24 @@ const upsWorker = {
           const r = await buildLineupCheck(env, { season: lcSeason, leagueId: lcLeague, week: lcWeek });
           if (!r || !r.ok) return jsonOut(503, { ok: false, error: (r && r.error) || "unreadable", note: "The lineup check couldn't be built right now; nothing was guessed." });
           return statOk(r);
+        } catch (e) {
+          return jsonOut(500, { ok: false, error: String(e && e.message || e) });
+        }
+      }
+
+      // ── GET /api/mym-used?L=&YEAR= ── (Reports › Contract limits, Keith 2026-12-05 "Yes add MYMs used next")
+      // Every team's Mid-Year Multis used this season: the same count the 4-per-season guard enforces (mym_guard.js), one indexed read.
+      // Read-only. Unreadable -> 503, never a "none used".
+      if (path === "/api/mym-used" && request.method === "GET") {
+        try {
+          if (!env.UPS_MFL_DB) return jsonOut(503, { ok: false, reason: "D1 not bound" });
+          const muLeague = safeStr(L).replace(/\D/g, "");
+          if (!muLeague) return jsonOut(400, { ok: false, error: "L required" });
+          const muSeason = parseInt(String(YEAR || ""), 10);
+          if (!(muSeason > 2000)) return jsonOut(400, { ok: false, error: "YEAR required" });
+          const used = await mymSeasonCounts(env, { season: muSeason, leagueId: muLeague });
+          if (!used) return jsonOut(503, { ok: false, error: "unreadable", note: "The MYM count couldn't be read right now; nothing was guessed." });
+          return statOk({ ok: true, season: muSeason, max: MYM_MAX_PER_SEASON, used });
         } catch (e) {
           return jsonOut(500, { ok: false, error: String(e && e.message || e) });
         }
