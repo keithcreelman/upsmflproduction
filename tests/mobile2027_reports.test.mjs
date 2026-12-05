@@ -349,7 +349,7 @@ test("Roster activity: pickups since the real auction, average cost ($1K free ag
   t.match(text(RP.screen(S, H)), /5 pickups · avg cost \$3\.9K .* 4 at \$4K or less \+ 1 over \$4K = 5/, "the whole season adds the March pickup");
 }));
 
-test("Trade results: compact trades (Starter and vs median per side); a tap opens players, a tap on a player his weeks, medians and hindsight; team and date filters together; the week's club decides in-week timing; incomplete and Unknown said", () => {
+test("Trade results: each trade leads with what each side got, then Total, Starter and vs median; a tap opens players, a tap on a player his weeks, medians and hindsight; team and date filters together; the week's club decides in-week timing; incomplete and Unknown said", () => {
   const TX = require(path.join(SRC, "lib/transactions.js")), ST = require(path.join(SRC, "lib/standings.js"));
   const day = (mo, d, hr) => Date.UTC(2026, mo - 1, d, hr || 17) / 1000;
   const T1 = { type: "TRADE", timestamp: String(day(9, 16)), franchise: "0001", franchise2: "0002", franchise1_gave_up: "13001,FP_0001_2027_1,BB_5000,", franchise2_gave_up: "13002,13006,", comments: "owner remark" };
@@ -383,11 +383,11 @@ test("Trade results: compact trades (Starter and vs median per side); a tap open
   try {
     // collapsed by default: the date, both teams, each side's Starter points and the sum of its starts against the median; no player names
     let S = mk(), h = RP.screen(S, H), tx = text(h);
-    t.match(tx, /^‹ Trade results Season 2026 Trades made Season 2026 · default › Team All teams Dealer Partner \(you\) Picker Quiet Third 2 trades Points through Week 3 · Mon, Sep 28 Tap a trade for players Starter vs median /);
-    t.match(tx, /Sep 22, 2026 Players ▸ Picker incomplete 0\.0 no starts Dealer 0\.0 no starts Sep 16, 2026 Players ▸ Dealer 10\.5 −4\.8 Partner Yours −1\.4 −4\.5 Starter = /);
-    t.doesNotMatch(tx, /Ray Two|Al One|2027 R1|owner remark/, "players, picks and cap money wait for a tap");
+    t.match(tx, /^‹ Trade results Season 2026 Trades made Season 2026 · default › Team All teams Dealer Partner \(you\) Picker Quiet Third 2 trades Points through Week 3 · Mon, Sep 28 Tap a trade for details Total Starter vs median /);
+    t.match(tx, /Sep 22, 2026 Details ▸ Picker incomplete gets F\. Guy WR 0\.0 0\.0 — Dealer gets 2027 R2 0\.0 0\.0 — Sep 16, 2026 Details ▸ Dealer gets R\. Two WR · S\. Kay TE 20\.1 10\.5 −4\.8 Partner Yours gets A\. One RB · 2027 R1 · \$5K cap −1\.4 −1\.4 −4\.5 Total = /);
+    t.doesNotMatch(tx, /Ray Two|Al One|Per start|Bench \d|Wk \d|Hindsight [+−]|owner remark/, "the trade first; each player's weeks wait for a tap");
     t.equal((h.match(/data-act="rpex"/g) || []).length, 2, "one tap per trade");
-    t.match(tx, /Starter = points that counted\. vs median = each start minus that week’s median UPS starter at his position; 4\/5 = one start couldn’t be checked\. Hindsight \(tap a player\) isn’t in the totals\.$/);
+    t.match(tx, /Total = all points while rostered; Starter = points that counted\. vs median = each start minus that week’s median UPS starter at his position; 4\/5 = one start couldn’t be checked\. Hindsight \(tap a player\) isn’t in the totals\.$/);
     // a trade opened: both sides (Starter, vs median, Bench / IR/Taxi / Rostered), one compact row per player, picks and cap money listed but not scored
     tx = text(RP.screen(open(mk(), K1), H));
     t.match(tx, /Sep 16, 2026 ▾ Close Dealer · Starter 10\.5 · −4\.8 vs median Bench 3\.2 · IR\/Taxi 6\.4 · Rostered 20\.1 Ray Two WR 1 start 10\.5 −4\.8 ▸ Six Kay TE No starts ▸ Partner · Starter −1\.4 · −4\.5 vs median Bench 0\.0 · Rostered −1\.4 Al One RB 2 starts −1\.4 −4\.5 ▸ Also: 2027 R1 · \$5K cap \(not scored\)/);
@@ -418,22 +418,22 @@ test("Trade results: compact trades (Starter and vs median per side); a tap open
     t.equal(RP.fits(R, { QB: 1, RB: 2, WR: 2, TE: 4, DL: 3, LB: 2, DB: 2, PK: 1, PN: 1 }), true, "TEs fill SFX and both OFX");
     // a trade inside a week: his club THAT week decides (NFL box score). Traded Fri Sep 18: KCC played Thu, so Week 2 stays with Partner
     const mid = () => mk({ transactions: { transaction: [Object.assign({}, T1, { timestamp: String(day(9, 18)) }), T2] } });
-    t.match(text(RP.screen(mid(), H)), /Sep 18, 2026 Players ▸ Dealer 0\.0 no starts Partner/);
+    t.match(text(RP.screen(mid(), H)), /Sep 18, 2026 Details ▸ Dealer gets R\. Two WR · S\. Kay TE 9\.6 0\.0 — Partner/);
     // the same trade when he played for NYJ that week (Sun Sep 21): Week 2 is Dealer's
     S = mid(); S.intel.box["13002"] = box({ 1: "KCC", 2: "NYJ", 3: "KCC" });
-    t.match(text(RP.screen(S, H)), /Sep 18, 2026 Players ▸ Dealer 10\.5 −4\.8 Partner/);
+    t.match(text(RP.screen(S, H)), /Sep 18, 2026 Details ▸ Dealer gets R\. Two WR · S\. Kay TE 20\.1 10\.5 −4\.8 Partner/);
     // no box that week: the weeks either side decide when they agree; disagreeing or unreadable = Unknown and incomplete; not read yet = checking…
     S = mid(); S.intel.box["13002"] = box({ 1: "KCC", 3: "KCC" });
-    t.match(text(RP.screen(S, H)), /Sep 18, 2026 Players ▸ Dealer 0\.0 no starts Partner/);
+    t.match(text(RP.screen(S, H)), /Sep 18, 2026 Details ▸ Dealer gets R\. Two WR · S\. Kay TE 9\.6 0\.0 — Partner/);
     S = mid(); S.intel.box["13002"] = box({ 1: "KCC", 3: "NYJ" });
     t.match(text(RP.screen(open(S, day(9, 18) + ":0001:0002", day(9, 18) + ":0001:0002:0001:13002"), H)), /Dealer · Starter 0\.0 Bench 3\.2 · IR\/Taxi 6\.4 · Rostered 9\.6 · incomplete Ray Two WR No starts ▾ Bench 3\.2 \(1 wk\) · Rostered 3\.2 · Unknown: Week 2/);
     S = mid(); S.intel.box["13002"] = { state: "error" };
-    t.match(text(RP.screen(S, H)), /Sep 18, 2026 Players ▸ Dealer incomplete 0\.0 no starts/);
+    t.match(text(RP.screen(S, H)), /Sep 18, 2026 Details ▸ Dealer incomplete gets R\. Two WR · S\. Kay TE 9\.6 0\.0 —/);
     S = mid(); delete S.intel.box["13002"];
-    t.match(text(RP.screen(S, H)), /Sep 18, 2026 Players ▸ Dealer checking… 0\.0/); t.equal(S.rp.boxNeed.join(), "13002");
+    t.match(text(RP.screen(S, H)), /Sep 18, 2026 Details ▸ Dealer checking… gets R\. Two WR · S\. Kay TE 9\.6 0\.0 —/); t.equal(S.rp.boxNeed.join(), "13002");
     // no points recorded that week (a blank on MFL's results, none in its scores): no stint can gain any, so an unreadable club doesn't make it Unknown
     S = mid(); S.intel.box["13001"] = { state: "error" };
-    t.match(text(RP.screen(S, H)), /Partner Yours −1\.4 −4\.5 Starter =/);
+    t.match(text(RP.screen(S, H)), /Partner Yours gets A\. One RB · 2027 R1 · \$5K cap −1\.4 −1\.4 −4\.5 Total =/);
     // let go after the week's last game: MFL's week-end roster no longer lists him, but his Week 3 points stay in this stint (Bench: not counted)
     S = mk(raw({ type: "FREE_AGENT", timestamp: String(day(9, 28, 23)), franchise: "0001", transaction: "|13002," }), [["13005", "0"]]);
     t.match(text(RP.screen(open(S, K1), H)), /Dealer · Starter 10\.5 · −4\.8 vs median Bench 3\.2 · IR\/Taxi 6\.4 · Rostered 20\.1/);
@@ -451,8 +451,8 @@ test("Trade results: compact trades (Starter and vs median per side); a tap open
     t.match(text(RP.screen(open(mk(), day(9, 22) + ":0003:0001", day(9, 22) + ":0003:0001:0003:13005"), H)), /Picker · Starter 0\.0 Bench 0\.0 · Rostered 0\.0 · incomplete Five Guy WR — ▾ Review: on two rosters in Week 3/);
     // the team filter: only that team's trades, both sides shown; with the date filter; the count follows both
     S = mk(); S.rp.rtFid = "0003"; h = RP.screen(S, H);
-    t.match(text(h), /› Team All teams .* 1 trade Points through Week 3 .* Sep 22, 2026 Players ▸ Picker incomplete 0\.0 no starts Dealer 0\.0 no starts Starter =/); t.match(h, /<option value="0003" selected>Picker<\/option>/);
-    S = mk(); S.rp.rtFid = "0002"; t.match(text(RP.screen(S, H)), /1 trade .* Sep 16, 2026 Players ▸ Dealer 10\.5 −4\.8 Partner Yours −1\.4 −4\.5 Starter =/);
+    t.match(text(h), /› Team All teams .* 1 trade Points through Week 3 .* Sep 22, 2026 Details ▸ Picker incomplete gets F\. Guy WR 0\.0 0\.0 — Dealer gets 2027 R2 0\.0 0\.0 — Total =/); t.match(h, /<option value="0003" selected>Picker<\/option>/);
+    S = mk(); S.rp.rtFid = "0002"; t.match(text(RP.screen(S, H)), /1 trade .* Sep 16, 2026 Details ▸ Dealer gets R\. Two WR · S\. Kay TE 20\.1 10\.5 −4\.8 Partner Yours gets A\. One RB · 2027 R1 · \$5K cap −1\.4 −1\.4 −4\.5 Total =/);
     S = mk(); S.rp.rtFid = "0001"; t.match(text(RP.screen(S, H)), /› Team .* 2 trades/);
     S.rp.flt = { results: { mode: "dates", from: "2026-09-20", to: "2026-12-05" } }; t.match(text(RP.screen(S, H)), /Sep 20 – Dec 5, 2026 › Team .* 1 trade Points through Week 3 .* Sep 22, 2026/);
     S.rp.rtFid = "0002"; t.match(text(RP.screen(S, H)), /0 trades .* No trades for Partner in this selection\./);

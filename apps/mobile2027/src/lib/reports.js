@@ -840,10 +840,12 @@
         return { fid: fid, tot: tot, extra: extra, rows: rows };
       };
       var vsMed = function (md, mc, sw) { return sw ? (mc ? sg(md) : "—") + (mc < sw ? ' <span class="wn">' + mc + "/" + sw + "</span>" : "") : ""; };
+      // Keith 2026-12-05 ("lead with the trade"): each side first says what it got, then Total (rostered), Starter and vs median
       var sumRow = function (sd) {
-        var t2 = sd.tot;
-        return '<span class="rtrow"><span class="rtn">' + esc(nameOf(S, sd.fid)) + (sd.fid === me ? ' <span class="sctag">Yours</span>' : "") + (t2.inc ? ' <span class="wn sm">incomplete</span>' : "") + (t2.wait ? ' <span class="mu sm">checking…</span>' : "") + "</span>" +
-          '<span class="rtv"><b>' + p1(t2.s) + '</b></span><span class="rtm ' + (t2.mc ? (t2.md >= 0 ? "ok" : "cr") : "mu") + '">' + (vsMed(t2.md, t2.mc, t2.sw) || '<span class="mu">no starts</span>') + "</span></span>";
+        var t2 = sd.tot, got = sd.rows.map(function (r) { var p = who(S, r.pid); return shortName(S, r.pid) + (p.pos ? " " + posText(p.pos) : ""); }).concat(sd.extra);
+        return '<span class="rtrow"><span class="rtn"><b>' + esc(nameOf(S, sd.fid)) + "</b>" + (sd.fid === me ? ' <span class="sctag">Yours</span>' : "") + (t2.inc ? ' <span class="wn sm">incomplete</span>' : "") + (t2.wait ? ' <span class="mu sm">checking…</span>' : "") +
+          '<span class="rtgot">gets ' + esc(got.join(" · ") || "nothing listed") + "</span></span>" +
+          '<span class="rtv">' + p1(t2.s + t2.b + t2.r) + '</span><span class="rtv"><b>' + p1(t2.s) + '</b></span><span class="rtm ' + (t2.mc ? (t2.md >= 0 ? "ok" : "cr") : "mu") + '">' + (vsMed(t2.md, t2.mc, t2.sw) || "—") + "</span></span>";
       };
       var playerDetail = function (x, fid, r) {
         var o = r.o, bits = [];
@@ -878,7 +880,7 @@
       };
       var cards = trades.map(function (x) {
         var key = String(x.at) + ":" + x.fid + ":" + x.fid2, open = !!ex[key], A1 = side(x, x.fid, x.gave2 || []), A2 = side(x, x.fid2, x.gave1 || []);
-        return '<div class="rttr' + (open ? " on" : "") + '"><button class="rttop" data-act="rpex" data-v="' + esc(key) + '" aria-expanded="' + open + '"><span class="rtdt"><span>' + esc(dfmt(etDate(x.at), true)) + '</span><span class="rtc" aria-hidden="true">' + (open ? "▾ Close" : "Players ▸") + "</span></span>" +
+        return '<div class="rttr' + (open ? " on" : "") + '"><button class="rttop" data-act="rpex" data-v="' + esc(key) + '" aria-expanded="' + open + '"><span class="rtdt"><span>' + esc(dfmt(etDate(x.at), true)) + '</span><span class="rtc" aria-hidden="true">' + (open ? "▾ Close" : "Details ▸") + "</span></span>" +
           (open ? "" : sumRow(A1) + sumRow(A2)) + "</button>" + (open ? sideFull(x, A1, key) + sideFull(x, A2, key) : "") + "</div>";
       }).join("");
       S.rp.boxNeed = Object.keys(need);
@@ -886,9 +888,9 @@
         return '<option value="' + esc(t2.id) + '"' + (t2.id === ft ? " selected" : "") + ">" + esc(t2.name) + (t2.id === me ? " (you)" : "") + "</option>";
       }).join("") + "</select></div>";
       return pick + '<div class="rpcsum">' + chip("", esc(plural(trades.length, "trade", "trades"))) + " " + chip("", esc(thru)) + "</div>" +
-        (trades.length ? '<div class="card rtlist"><div class="rtrow rthd mu sm"><span class="rtn">Tap a trade for players</span><span class="rtv">Starter</span><span class="rtm">vs median</span></div>' + cards + "</div>" : "") +
+        (trades.length ? '<div class="card rtlist"><div class="rtrow rthd mu sm"><span class="rtn">Tap a trade for details</span><span class="rtv">Total</span><span class="rtv">Starter</span><span class="rtm">vs median</span></div>' + cards + "</div>" : "") +
         (trades.length ? "" : '<div class="card"><div class="ex">No trades' + (ft ? " for " + esc(nameOf(S, ft)) : "") + " in this selection.</div></div>") +
-        '<div class="mu sm rpnote">Starter = points that counted. vs median = each start minus that week’s median UPS starter at his position; 4/5 = one start couldn’t be checked. Hindsight (tap a player) isn’t in the totals.</div>';
+        '<div class="mu sm rpnote">Total = all points while rostered; Starter = points that counted. vs median = each start minus that week’s median UPS starter at his position; 4/5 = one start couldn’t be checked. Hindsight (tap a player) isn’t in the totals.</div>';
     });
   }
   function screen(S, h) { return S.rp.view === "lineup" ? lineupCheck(S, h) : S.rp.view === "cap" ? capRoom(S, h) : S.rp.view === "limits" ? contractLimits(S, h) : S.rp.view === "trades" ? tradeActivity(S, h) : S.rp.view === "tradeteam" ? tradeTeam(S, h) : S.rp.view === "roster" ? rosterActivity(S, h) : S.rp.view === "capteam" ? capTeam(S, h) : S.rp.view === "results" ? tradeResults(S, h) : hub(S, h); }
