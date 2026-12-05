@@ -642,18 +642,19 @@
     });
     return out;
   }
-  // ---------- Trade results v3 (Keith 2026-12-05): Starter points and how they compare with a typical UPS starter; hindsight in the detail;
-  // a compact list; a team filter ----------
+  // ---------- Trade results v4 (Keith 2026-12-05): what each team received, then Total, Starter and Points vs median; a tap for players;
+  // Newest or a points sort; team and date filters; a three-team deal is one card ----------
   // vs median: each start's score minus the median score of every UPS starter at his position group that week (QB, RB, WR, TE, PK, PN, DL =
   // DT+DE, LB, DB = CB+S), whatever slot he filled: a QB in the superflex slot is in the QB pool, an RB or WR in an offensive flex slot is in his
   // own pool. Even pools take the mean of the two middle scores. A week's pool is verified only when every starter's position and score is known
   // (blanks resolved as above); a start without a verified pool is shown as missing coverage, never as 0.
-  // Hindsight: for each start, the best legal one-for-one swap the owner had: a player on that team's active roster at the earlier of the two
-  // kickoffs (the swap deadline), not in the lineup, whose position keeps the rest of the lineup legal (the season's starter limits,
-  // lib/standings.js RULES). Roster status at the deadline is MFL's week-end roster with the week's later moves undone. "No eligible alternative"
-  // when there is none; "Unavailable" when the records can't establish it. Never added to totals.
   // Kickoffs follow the player's NFL team THAT week (the NFL box score, lib/boxlog.js; a week without a box takes the club of the weeks on either
-  // side when they agree). Where a move falls inside a week and his club that week can't be verified, the week is Unknown and the total incomplete.
+  // side when they agree). Where a move falls inside a week and his club that week can't be verified (and he scored), the week is Unknown and the
+  // total incomplete.
+  // Three-team deals: MFL records one as three pairwise TRADE rows. Rows are one deal only when all three land within DEAL_SECS of each other and
+  // cover every pair of the same three teams (2026-07-22: three rows within one second). Anything less (two legs, or legs further apart) stays
+  // separate cards: the records don't link them.
+  var DEAL_SECS = 5;
   function stLib() { var g = typeof globalThis !== "undefined" ? globalThis : null; return (g && g.UPS2027 && g.UPS2027.standings) || null; }
   function gOf(S, pid) { var ST = stLib(), p = String(who(S, pid).pos || "").toUpperCase(); return (ST && ST.GROUP && ST.GROUP[p]) || ""; }
   // the player's NFL club in week w: { club } (verified), { pending: true } (box not read yet), {} (can't be established); need[] collects box reads
@@ -701,64 +702,6 @@
     if (all) Object.keys(bad).forEach(function (g) { out[g] = null; });
     return out;
   }
-  // a player's status on team fid at time T in week w: "A" active, "IR", "TAXI", "OFF", or "" (can't be established). From MFL's week-end
-  // roster with the week's moves after T undone; a drop or trade after T is resolved from the week before.
-  function statusAt(C, fid, pid, w, T) {
-    var end = function (k) { var R = C.W[k], Q = C.RS[k]; if (!R || !Q) return ""; if (R.by[fid] && R.by[fid][pid]) return "A"; var q = Q.by[fid] && Q.by[fid][pid]; return q === "IR" ? "IR" : q === "TAXI" ? "TAXI" : "OFF"; };
-    var evs = C.ev(fid, pid), last = lastKick(C.days, w), s = end(w); if (!s) return "";
-    var later = evs.filter(function (e) { return e.at > T && e.at <= last; }).sort(function (a, b) { return b.at - a.at; });
-    for (var i = 0; i < later.length; i++) { var k = later[i].k; s = k === "add" ? "OFF" : k === "gone" ? "?" : k === "irOn" || k === "down" ? "A" : k === "irOff" ? "IR" : "TAXI"; }
-    if (s !== "?") return s;
-    if (w < 2) return "";
-    var s0 = end(w - 1), from = lastKick(C.days, w - 1); if (!s0) return "";
-    evs.filter(function (e) { return e.at > from && e.at <= T; }).sort(function (a, b) { return a.at - b.at; }).forEach(function (e) { s0 = { add: "A", gone: "OFF", irOn: "IR", irOff: "A", down: "TAXI", up: "A" }[e.k]; });
-    return s0;
-  }
-  // the lineup's slots (lib/standings.js RULES: QB, RB1, RB2, WR1, WR2, TE, SFX = QB/RB/WR/TE, OFX = RB/WR/TE, DL1, DL2, LB1, LB2, DB1, DB2,
-  // DFX = DL/LB/DB, PK, PN): do these starters (a count per position group) each take a different slot they're eligible for, within the limits?
-  var SLOT_OK = { SFX: ["QB", "RB", "WR", "TE"], OFX: ["RB", "WR", "TE"], DFX: ["DL", "LB", "DB"] };
-  function fits(rule, cnt) {
-    var ST = stLib(), ok = ST.POS.every(function (k) { return (cnt[k] || 0) <= rule.max[k]; }); if (!ok) return false;
-    var slots = rule.slots.map(function (x) { var b = x.replace(/\d+$/, ""); return SLOT_OK[b] || [b]; }), who2 = [], at = slots.map(function () { return -1; });
-    Object.keys(cnt).forEach(function (k) { for (var i = 0; i < cnt[k]; i++) who2.push(k); });
-    if (who2.length > slots.length) return false;
-    var aug = function (pi, seen) {
-      for (var j = 0; j < slots.length; j++) if (!seen[j] && slots[j].indexOf(who2[pi]) >= 0) { seen[j] = 1; if (at[j] < 0 || aug(at[j], seen)) { at[j] = pi; return true; } }
-      return false;
-    };
-    for (var p = 0; p < who2.length; p++) if (!aug(p, {})) return false;
-    return true;
-  }
-  // the best legal one-for-one swap for a start: { st: "ok", d, alt: { pid, v }, by } | { st: "none" } | { st: "unav" } | { st: "wait" }
-  function hindsight(S, C, A, fid, w, vA, need) {
-    var ST = stLib(), rule = ST && ST.RULES && ST.RULES[S.model.season]; if (!rule) return { st: "unav" };
-    var cA = clubIn(S, A, w, need); if (cA.pending) return { st: "wait" }; if (!cA.club) return { st: "unav" };
-    var kA = clubKick(C.days, w, cA.club), R = C.W[w], mine2 = R.by[fid] || {}, n = {}, gA = gOf(S, A); if (!gA) return { st: "unav" };
-    var starters = Object.keys(mine2).filter(function (p) { return mine2[p].start; });
-    for (var i = 0; i < starters.length; i++) { var g0 = gOf(S, starters[i]); if (!g0) return { st: "unav" }; n[g0] = (n[g0] || 0) + 1; }
-    if (!fits(rule, n)) return { st: "unav" };   // the lineup as played doesn't fit the slots: nothing to compare against
-    var f0 = firstKick(C.days, w), l0 = lastKick(C.days, w), seen = {}, cands = [];
-    var add = function (p) { if (seen[p] || p === A || (mine2[p] && mine2[p].start)) return; seen[p] = 1; cands.push(p); };
-    Object.keys(mine2).forEach(add);
-    C.all.forEach(function (m) { if (m.at >= f0 && m.at <= l0) C.ids(m, fid).forEach(add); });
-    var legal = cands.map(function (p) {
-      var g = gOf(S, p); if (!g) return { p: p, unk: true };
-      var c = {}; Object.keys(n).forEach(function (k) { c[k] = n[k]; }); c[gA] -= 1; c[g] = (c[g] || 0) + 1;
-      if (!fits(rule, c)) return null;
-      var sc = scoreRow(S, w, p, mine2[p], C.cov);
-      return sc.unk ? { p: p, unk: true } : { p: p, v: sc.v };
-    }).filter(Boolean);
-    if (legal.some(function (x) { return x.unk; })) return { st: "unav" };
-    legal.sort(function (a, b) { return b.v - a.v || Number(a.p) - Number(b.p); });
-    for (var j = 0; j < legal.length; j++) {
-      var B = legal[j].p, cB = clubIn(S, B, w, need); if (cB.pending) return { st: "wait" }; if (!cB.club) return { st: "unav" };
-      var kB = clubKick(C.days, w, cB.club), by = kA && kB ? Math.min(kA, kB) : kA || kB; if (!by) return { st: "unav" };
-      var s = statusAt(C, fid, B, w, by - 1);
-      if (!s) return { st: "unav" };
-      if (s === "A") return { st: "ok", d: vA - legal[j].v, alt: { pid: B, v: legal[j].v }, by: by };
-    }
-    return { st: "none" };
-  }
   function anyRow(R, pid) { return Object.keys(R.by).some(function (f) { var r = R.by[f][pid]; return r && r.score != null; }); }
   // a received player's weeks in this trade's stint on team fid (finalized weeks 1..wk): totals and each week { w, r: "S"|"B"|"R", v, med }
   function whileRostered(S, C, pid, fid, at, wk, left, need) {
@@ -792,7 +735,6 @@
   function p1(n) { var t = (Math.round(n * 10) / 10).toFixed(1); return t === "-0.0" ? "0.0" : t.charAt(0) === "-" ? "−" + t.slice(1) : t; }
   function sg(n) { var t = p1(n); return t === "0.0" ? "±0.0" : t.charAt(0) === "−" ? t : "+" + t; }
   function wks(n) { return n + (n === 1 ? " wk" : " wks"); }
-  function kickText(unix) { try { return new Date(unix * 1000).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " ET"; } catch (e) { return ""; } }
   function shortName(S, pid) { var n = who(S, pid).name || ""; var i = n.indexOf(" "); return i > 0 ? n.charAt(0) + ". " + n.slice(i + 1) : n; }
   function tradeResults(S, h) {
     return actFrame(S, h, "results", "Trade results", function (list) {
@@ -803,98 +745,127 @@
       for (var w = 1; w <= wk; w++) [wr[w], rs[w]].forEach(function (r1) { if (!r1 || r1.state === "loading") wait = true; else if (r1.state !== "ok") bad = true; });
       if (bad) return '<div class="card hl"><b>Trade results couldn’t be read.</b>' + btn("rpretry", "btn blk", "", "Try again") + "</div>";
       if (wait) return '<div class="mu ctr sm">Adding up points while rostered…</div>';
-      var all = moves(S) || [], sc0 = (S.intel && S.intel.scores) || {}, cov = {}, need = {}, medC = {}, evC = {};
+      var all = moves(S) || [], sc0 = (S.intel && S.intel.scores) || {}, cov = {}, need = {}, medC = {};
       for (var w3 = 1; w3 <= wk; w3++) { var q3 = sc0[w3]; cov[w3] = !!(q3 && q3.state === "ok" && q3.data && q3.data.scores && Object.keys(q3.data.scores).length); }
       var C = { W: {}, RS: {}, cov: cov, days: cal.data.days || {}, all: all };
       for (var w2 = 1; w2 <= wk; w2++) { C.W[w2] = rosterWeek(wr[w2].data); C.RS[w2] = reserveWeek(rs[w2].data); }
       C.med = function (k) { return medC[k] || (medC[k] = medWeek(S, k, C.W[k], cov)); };
       var tid = function (t) { return String(t).replace(/^P_/, ""); };
-      C.ids = function (m, fid) {   // the players team fid moved in m
-        if (m.kind === "trade") return (m.fid === fid ? m.gave1.concat(m.gave2) : m.fid2 === fid ? m.gave2.concat(m.gave1) : []).map(tid).filter(function (x) { return /^\d+$/.test(x); });
-        return m.fid === fid ? [].concat(m.add || [], m.drop || [], m.irOn || [], m.irOff || [], m.up || [], m.down || []) : [];
-      };
-      C.ev = function (fid, pid) {   // team fid's moves of one player: add, gone, irOn, irOff, up, down
-        var key = fid + ":" + pid; if (evC[key]) return evC[key];
-        var out = [], has = function (a) { return (a || []).some(function (t) { return tid(t) === pid; }); };
-        all.forEach(function (m) {
-          if (m.kind === "trade") { if ((m.fid === fid && has(m.gave1)) || (m.fid2 === fid && has(m.gave2))) out.push({ at: m.at, k: "gone" }); if ((m.fid === fid && has(m.gave2)) || (m.fid2 === fid && has(m.gave1))) out.push({ at: m.at, k: "add" }); return; }
-          if (m.fid !== fid) return;
-          [["add", m.add], ["gone", m.drop], ["irOn", m.irOn], ["irOff", m.irOff], ["up", m.up], ["down", m.down]].forEach(function (kv) { if (has(kv[1])) out.push({ at: m.at, k: kv[0] }); });
-        });
-        return (evC[key] = out);
-      };
-      var days = C.days, me = mine(S), thruKick = lastKick(days, wk), ft = S.rp.rtFid || "";
-      var trades = list.filter(function (x) { return x.kind === "trade" && (!ft || x.fid === ft || x.fid2 === ft); });
+      var days = C.days, me = mine(S), thruKick = lastKick(days, wk), ft = S.rp.rtFid || "", sortBy = S.rp.rtSort || "new";
       var thru = "Points through Week " + wk + (thruKick ? " · " + etDay(thruKick) : "");
       var ex = S.rp.ex || {};
-      var side = function (x, fid, got) {
+      // one side's production: items = [{ tok, at, from }] received by team fid
+      var side = function (fid, items, sent) {
         var tot = { s: 0, b: 0, r: 0, rw: 0, md: 0, mc: 0, sw: 0, inc: false, wait: false }, extra = [], rows = [];
-        got.forEach(function (tok) {
-          var t = String(tok).toUpperCase();
-          if (!isP(t)) { var TR = trLib(); extra.push(TR && TR.tokenLabel ? TR.tokenLabel(S, t) : t); return; }
-          var pid = tid(t), o = whileRostered(S, C, pid, fid, x.at, wk, leftAt(all, pid, fid, x.at), need);
+        items.forEach(function (it) {
+          var t = String(it.tok).toUpperCase();
+          if (!isP(t)) { var TR = trLib(); extra.push({ label: TR && TR.tokenLabel ? TR.tokenLabel(S, t) : t, from: it.from }); return; }
+          var pid = tid(t), o = whileRostered(S, C, pid, fid, it.at, wk, leftAt(all, pid, fid, it.at), need);
           tot.s += o.s; tot.b += o.b; tot.r += o.r; tot.rw += o.rw; tot.md += o.md; tot.mc += o.mc; tot.sw += o.sw;
           if (o.unk.length || o.dup.length) tot.inc = true; if (o.wait) tot.wait = true;
-          rows.push({ pid: pid, o: o });
+          rows.push({ pid: pid, o: o, from: it.from });
         });
-        return { fid: fid, tot: tot, extra: extra, rows: rows };
+        return { fid: fid, tot: tot, extra: extra, rows: rows, sent: sent || [] };
       };
+      // trades -> deals (a linked three-team deal is one), each with its teams and every side
+      var tr = list.filter(function (x) { return x.kind === "trade"; }).sort(function (a, b) { return a.at - b.at; }), deals = [], used = {};
+      tr.forEach(function (x, i) {
+        if (used[i]) return;
+        var g = [i];
+        for (var j = i + 1; j < tr.length && tr[j].at - x.at <= DEAL_SECS; j++) if (!used[j]) g.push(j);
+        var legs = g.map(function (k) { return tr[k]; }), teams = {}, pairs = {};
+        legs.forEach(function (m) { teams[m.fid] = 1; teams[m.fid2] = 1; pairs[[m.fid, m.fid2].sort().join("-")] = 1; });
+        if (!(legs.length === 3 && Object.keys(teams).length === 3 && Object.keys(pairs).length === 3)) { legs = [x]; g = [i]; }
+        g.forEach(function (k) { used[k] = true; });
+        var ids = legs.length === 3 ? Object.keys(teams).sort() : [x.fid, x.fid2];
+        var sides = ids.map(function (fid) {
+          var got = [], sent = [];
+          legs.forEach(function (m) {
+            if (m.fid === fid) { (m.gave2 || []).forEach(function (t) { got.push({ tok: t, at: m.at, from: m.fid2 }); }); (m.gave1 || []).forEach(function (t) { sent.push({ tok: t, to: m.fid2 }); }); }
+            else if (m.fid2 === fid) { (m.gave1 || []).forEach(function (t) { got.push({ tok: t, at: m.at, from: m.fid }); }); (m.gave2 || []).forEach(function (t) { sent.push({ tok: t, to: m.fid }); }); }
+          });
+          return side(fid, got, sent);
+        });
+        deals.push({ at: x.at, key: String(x.at) + ":" + ids.join(":"), three: legs.length === 3, teams: ids, sides: sides });
+      });
+      deals = deals.filter(function (d) { return !ft || d.teams.indexOf(ft) >= 0; });
+      // order: Newest (default), or a points sort by the selected team's side, else by the highest side (which side set it is marked)
+      var metric = function (sd) { var t2 = sd.tot; return sortBy === "total" ? t2.s + t2.b + t2.r : sortBy === "starter" ? t2.s : t2.mc ? t2.md : null; };
+      deals.forEach(function (d) {
+        if (sortBy === "new") { d.val = d.at; return; }
+        var best = null;
+        d.sides.forEach(function (sd) { if (ft && sd.fid !== ft) return; var v = metric(sd); if (v != null && (best == null || v > best.v)) best = { v: v, fid: sd.fid }; });
+        d.val = best ? best.v : null; d.by = best && !ft ? best.fid : "";
+      });
+      deals.sort(function (a, b) { return (a.val == null) - (b.val == null) || (b.val == null ? 0 : b.val - a.val) || b.at - a.at; });
       var vsMed = function (md, mc, sw) { return sw ? (mc ? sg(md) : "—") + (mc < sw ? ' <span class="wn">' + mc + "/" + sw + "</span>" : "") : ""; };
-      // Keith 2026-12-05 ("lead with the trade"): each side first says what it got, then Total (rostered), Starter and vs median
-      var sumRow = function (sd) {
-        var t2 = sd.tot, got = sd.rows.map(function (r) { var p = who(S, r.pid); return shortName(S, r.pid) + (p.pos ? " " + posText(p.pos) : ""); }).concat(sd.extra);
+      var tokText = function (r) { var p = who(S, r.pid); return shortName(S, r.pid) + (p.pos ? " " + posText(p.pos) : ""); };
+      var sentText = function (it) { var t = String(it.tok).toUpperCase(); if (isP(t)) { var p = who(S, tid(t)); return shortName(S, tid(t)) + (p.pos ? " " + posText(p.pos) : ""); } var TR = trLib(); return TR && TR.tokenLabel ? TR.tokenLabel(S, t) : t; };
+      // what a side received; in a three-team deal, grouped by the team it came from, and what it sent
+      var gotText = function (d, sd) {
+        var items = sd.rows.map(function (r) { return { t: tokText(r), from: r.from }; }).concat(sd.extra.map(function (e) { return { t: e.label, from: e.from }; }));
+        if (!d.three) return esc(items.map(function (i) { return i.t; }).join(" · ") || "nothing listed");
+        var by = {}; items.forEach(function (i) { (by[i.from] = by[i.from] || []).push(i.t); });
+        return Object.keys(by).map(function (f) { return esc(by[f].join(" · ")) + ' <span class="mu">from ' + esc(nameOf(S, f)) + "</span>"; }).join("; ") || "nothing";
+      };
+      var sendText = function (d, sd) {
+        if (!d.three) return "";
+        var by = {}; sd.sent.forEach(function (it) { (by[it.to] = by[it.to] || []).push(sentText(it)); });
+        return '<span class="rtsent">sends ' + (Object.keys(by).map(function (f) { return esc(by[f].join(" · ")) + " to " + esc(nameOf(S, f)); }).join("; ") || "nothing") + "</span>";
+      };
+      // Keith 2026-12-05 ("lead with the trade"): each side first says what it received, then Total, Starter and Points vs median
+      var sumRow = function (d, sd) {
+        var t2 = sd.tot, mark = d.by === sd.fid ? '<span class="rtkey" title="Sets the order">▲ </span>' : "";
         var vm = t2.sw ? ' · <span class="' + (t2.mc ? (t2.md >= 0 ? "ok" : "cr") : "wn") + '">' + vsMed(t2.md, t2.mc, t2.sw) + "</span> vs median" : " · no starts";
-        return '<span class="rtsd"><span class="rtgot"><b>' + esc(nameOf(S, sd.fid)) + "</b>" + (sd.fid === me ? ' <span class="sctag">Yours</span>' : "") + " gets " + esc(got.join(" · ") || "nothing listed") +
-          (t2.inc ? ' <span class="wn sm">incomplete</span>' : "") + (t2.wait ? ' <span class="mu sm">checking…</span>' : "") + "</span>" +
+        return '<span class="rtsd"><span class="rtgot">' + mark + "<b>" + esc(nameOf(S, sd.fid)) + "</b>" + (sd.fid === me ? ' <span class="sctag">Yours</span>' : "") + " gets " + gotText(d, sd) +
+          (t2.inc ? ' <span class="wn sm">incomplete</span>' : "") + (t2.wait ? ' <span class="mu sm">checking…</span>' : "") + "</span>" + sendText(d, sd) +
           '<span class="rtnum">Total <b>' + p1(t2.s + t2.b + t2.r) + "</b> · Starter <b>" + p1(t2.s) + "</b>" + vm + "</span></span>";
       };
-      var playerDetail = function (x, fid, r) {
+      var playerDetail = function (r) {
         var o = r.o, bits = [];
         if (o.sw) bits.push("Per start " + p1(o.s / o.sw));
         if (o.bw) bits.push("Bench " + p1(o.b) + " (" + wks(o.bw) + ")");
         if (o.rw) bits.push("IR/Taxi " + p1(o.r) + " (" + wks(o.rw) + ")");
-        if (o.sw || o.bw || o.rw) bits.push("Rostered " + p1(o.s + o.b + o.r));
+        if (o.sw || o.bw || o.rw) bits.push("Total " + p1(o.s + o.b + o.r));
         if (o.none) bits.push(o.none + " no points recorded");
         if (o.unk.length) bits.push("Unknown: Week " + o.unk.join(", "));
         if (o.dup.length) bits.push("Review: on two rosters in Week " + o.dup.join(", "));
         var lines = o.wks.map(function (e) {
-          var l = '<div class="rtw"><span class="rtwk">Wk ' + e.w + '</span><span class="rtwr">' + (e.r === "S" ? "Start" : e.r === "B" ? "Bench" : "IR/Taxi") + '</span><span class="rtwv">' + p1(e.v) + "</span>";
-          if (e.r === "S") {
-            l += '<span class="rtwm">' + (e.med ? "median " + p1(e.med.v) + " (" + e.med.n + " " + esc(gOf(S, r.pid)) + ") · " + sg(e.v - e.med.v) : '<span class="wn">median not verified</span>') + "</span></div>";
-            var H = hindsight(S, C, r.pid, fid, e.w, e.v, need);
-            l += '<div class="rth">' + (H.st === "ok" ? "Hindsight " + sg(H.d) + " vs " + esc(shortName(S, H.alt.pid)) + " " + esc(posText(gOf(S, H.alt.pid))) + " " + p1(H.alt.v) + " · swap by " + esc(kickText(H.by)) : H.st === "none" ? "Hindsight: No eligible alternative" : H.st === "wait" ? "Hindsight: checking…" : "Hindsight: Unavailable") + "</div>";
-          } else l += "</div>";
-          return l;
+          return '<div class="rtw"><span class="rtwk">Wk ' + e.w + '</span><span class="rtwr">' + (e.r === "S" ? "Start" : e.r === "B" ? "Bench" : "IR/Taxi") + '</span><span class="rtwv">' + p1(e.v) + "</span>" +
+            (e.r === "S" ? '<span class="rtwm">' + (e.med ? "median " + p1(e.med.v) + " (" + e.med.n + " " + esc(gOf(S, r.pid)) + ") · " + sg(e.v - e.med.v) : '<span class="wn">median not verified</span>') + "</span>" : "") + "</div>";
         }).join("");
         return '<div class="rtd">' + (bits.length ? '<div class="rpwhy' + (o.unk.length || o.dup.length ? " wn" : " mu") + '">' + esc(bits.join(" · ")) + "</div>" : "") + lines +
           '<button class="link sm" data-act="card" data-pid="' + esc(r.pid) + '" data-x="1">Player card ›</button></div>';
       };
-      var sideFull = function (x, sd, key) {
+      var sideFull = function (d, sd) {
         var t2 = sd.tot, head = '<div class="rtsh"><b>' + esc(nameOf(S, sd.fid)) + "</b> · Total <b>" + p1(t2.s + t2.b + t2.r) + "</b> · Starter <b>" + p1(t2.s) + "</b>" + (t2.sw ? " · " + vsMed(t2.md, t2.mc, t2.sw) + " vs median" : "") +
-          '<div class="mu sm">Bench ' + p1(t2.b) + (t2.rw ? " · IR/Taxi " + p1(t2.r) : "") + (t2.inc ? ' · <span class="wn">incomplete</span>' : "") + "</div></div>";
+          '<div class="mu sm">Bench ' + p1(t2.b) + (t2.rw ? " · IR/Taxi " + p1(t2.r) : "") + (t2.inc ? ' · <span class="wn">incomplete</span>' : "") + "</div>" + (d.three ? '<div class="mu sm">' + sendText(d, sd) + "</div>" : "") + "</div>";
         var rows = sd.rows.map(function (r) {
-          var o = r.o, p = who(S, r.pid), k2 = key + ":" + sd.fid + ":" + r.pid, open = !!ex[k2], any = o.sw || o.bw || o.rw;
+          var o = r.o, p = who(S, r.pid), k2 = d.key + ":" + sd.fid + ":" + r.pid, open = !!ex[k2], any = o.sw || o.bw || o.rw;
           var val = o.sw ? '<span class="rtv"><b>' + p1(o.s) + '</b></span><span class="rtm ' + (o.mc ? (o.md >= 0 ? "ok" : "cr") : "mu") + '">' + vsMed(o.md, o.mc, o.sw) + "</span>" : '<span class="rtv mu">' + (any ? "No starts" : "—") + '</span><span class="rtm"></span>';
-          return '<button class="rtrow rtp" data-act="rpex" data-v="' + esc(k2) + '" aria-expanded="' + open + '"><span class="rtn">' + esc(p.name) + (p.pos ? ' <span class="mu sm">' + esc(posText(p.pos)) + "</span>" : "") + (o.sw ? ' <span class="mu sm">' + o.sw + (o.sw === 1 ? " start" : " starts") + "</span>" : "") + "</span>" + val + '<span class="rtc" aria-hidden="true">' + (open ? "▾" : "▸") + "</span></button>" + (open ? playerDetail(x, sd.fid, r) : "");
+          return '<button class="rtrow rtp" data-act="rpex" data-v="' + esc(k2) + '" aria-expanded="' + open + '"><span class="rtn">' + esc(p.name) + (p.pos ? ' <span class="mu sm">' + esc(posText(p.pos)) + "</span>" : "") + (o.sw ? ' <span class="mu sm">' + o.sw + (o.sw === 1 ? " start" : " starts") + "</span>" : "") + (d.three ? ' <span class="mu sm">from ' + esc(nameOf(S, r.from)) + "</span>" : "") + "</span>" + val + '<span class="rtc" aria-hidden="true">' + (open ? "▾" : "▸") + "</span></button>" + (open ? playerDetail(r) : "");
         }).join("");
-        return '<div class="rpts">' + head + rows + (sd.extra.length ? '<div class="rpwhy mu">Also: ' + esc(sd.extra.join(" · ")) + " (not scored)</div>" : "") + "</div>";
+        return '<div class="rpts">' + head + rows + (sd.extra.length ? '<div class="rpwhy mu">Also: ' + esc(sd.extra.map(function (e) { return e.label + (d.three ? " from " + nameOf(S, e.from) : ""); }).join(" · ")) + " (not scored)</div>" : "") + "</div>";
       };
-      var cards = trades.map(function (x) {
-        var key = String(x.at) + ":" + x.fid + ":" + x.fid2, open = !!ex[key], A1 = side(x, x.fid, x.gave2 || []), A2 = side(x, x.fid2, x.gave1 || []);
-        return '<div class="rttr' + (open ? " on" : "") + '"><button class="rttop" data-act="rpex" data-v="' + esc(key) + '" aria-expanded="' + open + '"><span class="rtdt"><span>' + esc(dfmt(etDate(x.at), true)) + '</span><span class="rtc" aria-hidden="true">' + (open ? "▾ Close" : "Details ▸") + "</span></span>" +
-          (open ? "" : sumRow(A1) + sumRow(A2)) + "</button>" + (open ? sideFull(x, A1, key) + sideFull(x, A2, key) : "") + "</div>";
+      var cards = deals.map(function (d) {
+        var open = !!ex[d.key];
+        return '<div class="rttr' + (open ? " on" : "") + '"><button class="rttop" data-act="rpex" data-v="' + esc(d.key) + '" aria-expanded="' + open + '"><span class="rtdt"><span>' + esc(dfmt(etDate(d.at), true)) + (d.three ? " · three-team" : "") + '</span><span class="rtc" aria-hidden="true">' + (open ? "▾ Close" : "Details ▸") + "</span></span>" +
+          (open ? "" : d.sides.map(function (sd) { return sumRow(d, sd); }).join("")) + "</button>" + (open ? d.sides.map(function (sd) { return sideFull(d, sd); }).join("") : "") + "</div>";
       }).join("");
       S.rp.boxNeed = Object.keys(need);
-      var pick = '<div class="rpdr"><label class="mkh" for="rptfid">Team</label><select id="rptfid" class="mksel rtsel" data-act="rptfid"><option value="">All teams</option>' + S.model.teams.map(function (t2) {
+      var pick = '<div class="rtctl"><div class="rpdr"><label class="mkh" for="rptfid">Team</label><select id="rptfid" class="mksel rtsel" data-act="rptfid"><option value="">All teams</option>' + S.model.teams.map(function (t2) {
         return '<option value="' + esc(t2.id) + '"' + (t2.id === ft ? " selected" : "") + ">" + esc(t2.name) + (t2.id === me ? " (you)" : "") + "</option>";
-      }).join("") + "</select></div>";
-      return pick + '<div class="rpcsum">' + chip("", esc(plural(trades.length, "trade", "trades"))) + " " + chip("", esc(thru)) + "</div>" +
-        (trades.length ? '<div class="card rtlist">' + cards + "</div>" : "") +
-        (trades.length ? "" : '<div class="card"><div class="ex">No trades' + (ft ? " for " + esc(nameOf(S, ft)) : "") + " in this selection.</div></div>") +
-        '<div class="mu sm rpnote">Total = all points while rostered; Starter = points that counted. vs median = each start minus that week’s median UPS starter at his position; 4/5 = one start couldn’t be checked. Hindsight (tap a player) isn’t in the totals.</div>';
+      }).join("") + "</select></div>" +
+        '<div class="rpdr"><label class="mkh" for="rptsort">Sort</label><select id="rptsort" class="mksel rtsel" data-act="rptsort">' + [["new", "Newest"], ["total", "Total points"], ["starter", "Starter points"], ["vsmed", "Points vs median"]].map(function (o2) {
+          return '<option value="' + o2[0] + '"' + (o2[0] === sortBy ? " selected" : "") + ">" + o2[1] + "</option>";
+        }).join("") + "</select></div></div>";
+      var how = sortBy === "new" ? "" : '<div class="mu sm rpnote">Points so far: older trades have had more weeks to add up. ' + (ft ? "Sorted by " + esc(nameOf(S, ft)) + "’s side." : "Sorted by each trade’s highest side; ▲ marks it.") + (sortBy === "vsmed" ? " Trades with no benchmarked starts are last." : "") + "</div>";
+      return pick + '<div class="rpcsum">' + chip("", esc(plural(deals.length, "trade", "trades"))) + " " + chip("", esc(thru)) + "</div>" + how +
+        (deals.length ? '<div class="card rtlist">' + cards + "</div>" : '<div class="card"><div class="ex">No trades' + (ft ? " for " + esc(nameOf(S, ft)) : "") + " in this selection.</div></div>") +
+        '<div class="mu sm rpnote">Total = all points while rostered; Starter = points that counted. vs median = each start minus that week’s median UPS starter at his position; 4/5 = one start couldn’t be checked.</div>';
     });
   }
   function screen(S, h) { return S.rp.view === "lineup" ? lineupCheck(S, h) : S.rp.view === "cap" ? capRoom(S, h) : S.rp.view === "limits" ? contractLimits(S, h) : S.rp.view === "trades" ? tradeActivity(S, h) : S.rp.view === "tradeteam" ? tradeTeam(S, h) : S.rp.view === "roster" ? rosterActivity(S, h) : S.rp.view === "capteam" ? capTeam(S, h) : S.rp.view === "results" ? tradeResults(S, h) : hub(S, h); }
 
-  return { fresh: fresh, screen: screen, fits: fits, GROUPS: GROUPS, etTime: etTime, AUCTION_START: AUCTION_START, KNOWN_GAPS: KNOWN_GAPS };
+  return { fresh: fresh, screen: screen, GROUPS: GROUPS, etTime: etTime, AUCTION_START: AUCTION_START, KNOWN_GAPS: KNOWN_GAPS };
 });

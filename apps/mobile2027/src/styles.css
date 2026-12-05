@@ -1174,6 +1174,10 @@ a.rsh:after{content:" ↗";color:var(--mu);font-weight:400}
 .rtrow{display:grid;grid-template-columns:minmax(0,1fr) 46px 78px 12px;gap:6px;align-items:baseline;padding:3px 0;font-size:15px;line-height:1.35}
 .rtrow .rtn{min-width:0;overflow-wrap:anywhere}
 .rtsd{display:block;padding:3px 0}
+.rtctl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.rtctl .rpdr{margin-bottom:6px}
+.rtsent{display:block;font-size:13px;color:var(--mu);line-height:1.35}
+.rtkey{color:var(--ac)}
 .rtgot{display:block;font-size:15px;line-height:1.35;overflow-wrap:anywhere}
 .rtnum{display:block;font-size:13px;color:var(--mu);line-height:1.35}
 .rtnum b{color:var(--tx)}
