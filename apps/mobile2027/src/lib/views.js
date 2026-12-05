@@ -770,8 +770,11 @@
     return scroller(header(name, ""), later(name, LATER[id]));
   }
 
+  // Reports (Keith 2026-12-04, #1619 D-1): the 5th tab, only where the Reports screen ships (the live targets)
+  var REPORTS_NAV = ["reports", "Reports", "M5 4h14v16H5zM8 15v2M12 11v6M16 8v9"];
   function nav(S) {
-    return '<nav class="bar4" aria-label="Main">' + NAVS.map(function (n) {
+    var navs = S.rpUi ? NAVS.concat([REPORTS_NAV]) : NAVS;
+    return '<nav class="bar4' + (navs.length === 5 ? " bar5" : "") + '" aria-label="Main">' + navs.map(function (n) {
       return '<button data-act="nav" data-v="' + n[0] + '"' + (S.tab === n[0] ? ' aria-current="page"' : "") + '><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + n[2] + '"/></svg>' + n[1] + "</button>";
     }).join("") + "</nav>";
   }
@@ -1163,7 +1166,7 @@
     };
     var lh = { header: function (title, asof) { return lgTop(asof, false); }, scroller: scroller, injuryChip: R.injuryChip, assignSlots: R.assignSlots };
     var league = !SCUI ? (SV ? leagueScreen(S) : null) : lgCur === "standings" ? leagueStandings(S, lgTop) : lgCur === "schedule" ? SKUI.screen(S, lh, SCUI) : lgCur === "transactions" ? TXUI.screen(S, lh, M, S.tradesUi) : SCUI.screen(S, lh);
-    var screen = on ? sampleScreen() : S.tab === "team" ? teamScreen(S, TRUI) : S.tab === "home" && SCUI ? SCUI.home(S, hh) : S.tab === "league" && league ? league : S.tab === "market" && MKUI ? MKUI.screen(S, { header: header, scroller: scroller, more: S.rsUi && S.rs ? [["news", "News"], ["depth", "Depth"]] : [], moreBody: function (sub) { return sub === "news" ? S.rsUi.newsBody(S, M) : sub === "depth" ? S.rsUi.depthBody(S, M) : null; } }) : placeholderScreen(S.tab);
+    var screen = on ? sampleScreen() : S.tab === "team" ? teamScreen(S, TRUI) : S.tab === "home" && SCUI ? SCUI.home(S, hh) : S.tab === "league" && league ? league : S.tab === "reports" && S.rpUi && S.rp ? S.rpUi.screen(S, { header: header, scroller: scroller, irBadge: R.irBadge }) : S.tab === "market" && MKUI ? MKUI.screen(S, { header: header, scroller: scroller, more: S.rsUi && S.rs ? [["news", "News"], ["depth", "Depth"]] : [], moreBody: function (sub) { return sub === "news" ? S.rsUi.newsBody(S, M) : sub === "depth" ? S.rsUi.depthBody(S, M) : null; } }) : placeholderScreen(S.tab);
     if (!on && FDUI && S.fd.open && S.model) {   // Players (R22) | Rules (R24)
       var fdMode = RBUI && S.fd.mode === "rules" ? "rules" : "players", fdSeg = "";
       screen = fdMode === "rules" ? RBUI.screen(S, { header: header, scroller: scroller }, fdSeg) : FDUI.screen(S, { header: header, scroller: scroller }, fdSeg);
