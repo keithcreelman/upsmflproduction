@@ -651,10 +651,12 @@
   // Kickoffs follow the player's NFL team THAT week (the NFL box score, lib/boxlog.js; a week without a box takes the club of the weeks on either
   // side when they agree). Where a move falls inside a week and his club that week can't be verified (and he scored), the week is Unknown and the
   // total incomplete.
-  // Three-team deals: MFL records one as three pairwise TRADE rows. Rows are one deal only when all three land within DEAL_SECS of each other and
-  // cover every pair of the same three teams (2026-07-22: three rows within one second). Anything less (two legs, or legs further apart) stays
-  // separate cards: the records don't link them.
-  var DEAL_SECS = 5;
+  // Three-team deals: MFL stores only two-party trades, so the app's three-team engine (worker/src/trade_3way.js) runs one deal as two or three
+  // MFL trades and stamps each leg's comment "[Commish-processed: 3-way] 3-way <deal id> …" (the id of its ups_3way_trades row). Legs are one
+  // deal only when they carry the same deal id; timing and a team triangle never link legs (unrelated trades can share a second). Older
+  // multi-team legs have no such record and stay separate cards (2026-07-22 = deal 72cea017…, three legs).
+  var DEAL_RE = /\[Commish-processed: 3-way\]\s*3-way ([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\b/i;
+  function dealId(m) { var r = DEAL_RE.exec(String((m && m.comments) || "")); return r ? r[1].toLowerCase() : ""; }
   function stLib() { var g = typeof globalThis !== "undefined" ? globalThis : null; return (g && g.UPS2027 && g.UPS2027.standings) || null; }
   function gOf(S, pid) { var ST = stLib(), p = String(who(S, pid).pos || "").toUpperCase(); return (ST && ST.GROUP && ST.GROUP[p]) || ""; }
   // the player's NFL club in week w: { club } (verified), { pending: true } (box not read yet), {} (can't be established); need[] collects box reads
@@ -771,13 +773,12 @@
       var tr = list.filter(function (x) { return x.kind === "trade"; }).sort(function (a, b) { return a.at - b.at; }), deals = [], used = {};
       tr.forEach(function (x, i) {
         if (used[i]) return;
-        var g = [i];
-        for (var j = i + 1; j < tr.length && tr[j].at - x.at <= DEAL_SECS; j++) if (!used[j]) g.push(j);
-        var legs = g.map(function (k) { return tr[k]; }), teams = {}, pairs = {};
-        legs.forEach(function (m) { teams[m.fid] = 1; teams[m.fid2] = 1; pairs[[m.fid, m.fid2].sort().join("-")] = 1; });
-        if (!(legs.length === 3 && Object.keys(teams).length === 3 && Object.keys(pairs).length === 3)) { legs = [x]; g = [i]; }
+        var g = [i], did = dealId(x);
+        if (did) for (var j = i + 1; j < tr.length; j++) if (!used[j] && dealId(tr[j]) === did) g.push(j);
         g.forEach(function (k) { used[k] = true; });
-        var ids = legs.length === 3 ? Object.keys(teams).sort() : [x.fid, x.fid2];
+        var legs = g.map(function (k) { return tr[k]; }), teams = {};
+        legs.forEach(function (m) { teams[m.fid] = 1; teams[m.fid2] = 1; });
+        var ids = legs.length > 1 ? Object.keys(teams).sort() : [x.fid, x.fid2];
         var sides = ids.map(function (fid) {
           var got = [], sent = [];
           legs.forEach(function (m) {
@@ -786,7 +787,7 @@
           });
           return side(fid, got, sent);
         });
-        deals.push({ at: x.at, key: String(x.at) + ":" + ids.join(":"), three: legs.length === 3, teams: ids, sides: sides });
+        deals.push({ at: x.at, key: String(x.at) + ":" + ids.join(":"), three: legs.length > 1 && ids.length === 3, teams: ids, sides: sides });
       });
       deals = deals.filter(function (d) { return !ft || d.teams.indexOf(ft) >= 0; });
       // order: Newest (default), or a points sort by the selected team's side, else by the highest side (which side set it is marked)

@@ -417,10 +417,11 @@ test("Trade results: each trade leads with what each side got, then Total, Start
     t.equal(order(S), [day(9, 16), day(9, 22)].join()); t.match(text(h), /Dealer gets R\. Two WR .* ▲ Partner Yours gets A\. One RB/, "Partner's −4.5 beats Dealer's −4.8"); t.match(text(h), /Trades with no benchmarked starts are last\./);
     S = mk(); S.rp.rtSort = "starter"; S.rp.rtFid = "0001"; h = RP.screen(S, H);
     t.equal(order(S), [day(9, 16), day(9, 22)].join()); t.match(text(h), /Sorted by Dealer’s side\./); t.doesNotMatch(text(h), /▲/);
-    // a three-team deal: three TRADE rows within a second covering every pair of the same three teams = one card, counted once, under each team
-    const L3 = [{ type: "TRADE", timestamp: String(day(9, 23, 12)), franchise: "0003", franchise2: "0004", franchise1_gave_up: "13201,", franchise2_gave_up: "" },
-      { type: "TRADE", timestamp: String(day(9, 23, 12) + 1), franchise: "0004", franchise2: "0005", franchise1_gave_up: "13202,", franchise2_gave_up: "" },
-      { type: "TRADE", timestamp: String(day(9, 23, 12) + 1), franchise: "0005", franchise2: "0003", franchise1_gave_up: "FP_0005_2027_1,", franchise2_gave_up: "" }];
+    // a three-team deal: the engine stamps every leg "[Commish-processed: 3-way] 3-way <deal id> …" = one card, counted once, under each team
+    const DID = "72cea017-d8ca-485b-8089-4122e5dc117a", tag = (id, rest) => "[Commish-processed: 3-way] 3-way " + id + " " + rest;
+    const L3 = [{ type: "TRADE", timestamp: String(day(9, 23, 12)), franchise: "0003", franchise2: "0004", franchise1_gave_up: "13201,", franchise2_gave_up: "", comments: tag(DID, "A->B (pairwise)") },
+      { type: "TRADE", timestamp: String(day(9, 23, 12) + 1), franchise: "0004", franchise2: "0005", franchise1_gave_up: "13202,", franchise2_gave_up: "", comments: tag(DID, "B->C (pairwise)") },
+      { type: "TRADE", timestamp: String(day(9, 23, 12) + 1), franchise: "0005", franchise2: "0003", franchise1_gave_up: "FP_0005_2027_1,", franchise2_gave_up: "", comments: tag(DID.toUpperCase(), "C->A (pairwise)") }];
     const three = (legs) => { const S = mk(raw(...legs)); S.model.byId["13201"] = P("13201", "Kay Pick", "PK", "MIA"); S.model.byId["13202"] = P("13202", "Pun Ter", "PN", "MIA");
       S.intel.wk[3] = wr([{ franchise: [team("0001", [], [["13002", ""]]), team("0002", [["13001", "-1.4"]], [])] }, { franchise: [team("0003", [["13005", "4"]], []), team("0005", [["13005", "4"], ["13202", "6"]], [])] }, { franchise: [team("0004", [["13201", "8"]], [])] }]); return S; };
     S = three(L3); tx = text(RP.screen(S, H));
@@ -434,6 +435,14 @@ test("Trade results: each trade leads with what each side got, then Total, Start
       { type: "TRADE", timestamp: String(day(9, 23, 12) + 40), franchise: "0004", franchise2: "0005", franchise1_gave_up: "", franchise2_gave_up: "FP_0005_2028_4," }];
     tx = text(RP.screen(mk(raw(...gap)), H));
     t.match(tx, / 4 trades /); t.doesNotMatch(tx, /three-team/);
+    // timing and a triangle never link legs on their own: the same three rows with no deal id, an owner's own comment, or a staged 2-way stamp
+    const strip = (c) => L3.map((x) => Object.assign({}, x, { comments: c }));
+    [strip(""), strip("3-way with " + DID), strip("[Commish-processed: 3-way] staged 2-way " + DID)].forEach((legs, k) => {
+      tx = text(RP.screen(three(legs), H)); t.match(tx, / 5 trades /, "unlinked " + k); t.doesNotMatch(tx, /three-team/, "unlinked " + k); });
+    // two legs with different deal ids stay apart; the engine's two-trade ring (hub A: A<->B, A<->C) with one id is one three-team card
+    tx = text(RP.screen(three([L3[0], Object.assign({}, L3[1], { comments: tag("00000000-0000-4000-8000-000000000000", "B->C") })]), H)); t.match(tx, / 4 trades /); t.doesNotMatch(tx, /three-team/);
+    const hub = [L3[0], { type: "TRADE", timestamp: String(day(9, 23, 12) + 2), franchise: "0003", franchise2: "0005", franchise1_gave_up: "", franchise2_gave_up: "13202,", comments: tag(DID, "A<->C (hub)") }];
+    tx = text(RP.screen(three(hub), H)); t.match(tx, / 3 trades .* Sep 23, 2026 · three-team Details ▸ Picker gets P\. Ter P from Third sends K\. Pick K to Quiet .* Quiet gets K\. Pick K from Picker .* Third gets nothing sends P\. Ter P to Picker/);
     // a trade inside a week: his club THAT week decides (NFL box score). Traded Fri Sep 18: KCC played Thu, so Week 2 stays with Partner
     const mid = () => mk({ transactions: { transaction: [Object.assign({}, T1, { timestamp: String(day(9, 18)) }), T2] } });
     t.match(text(RP.screen(mid(), H)), /Sep 18, 2026 Details ▸ Dealer gets R\. Two WR · S\. Kay TE Total 9\.6 · Starter 0\.0 · no starts Partner/);
