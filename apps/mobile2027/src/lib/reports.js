@@ -14,17 +14,17 @@
    Pure: no network, no storage, no DOM. */
 (function (root, factory) {
   var req = typeof require === "function";
-  var api = factory(req ? require("./format.js") : root.UPS2027.format);
+  var api = factory(req ? require("./format.js") : root.UPS2027.format, req ? require("./adjust.js") : root.UPS2027.adjust);
   if (typeof module === "object" && module.exports) module.exports = api;
   else { root.UPS2027 = root.UPS2027 || {}; root.UPS2027.reports = api; }
-})(typeof self !== "undefined" ? self : this, function (F) {
+})(typeof self !== "undefined" ? self : this, function (F, A) {
   "use strict";
   var esc = F.esc;
 
   // The approved sections (Keith 2026-12-04, "Fine for now"). A section shows on the hub once it has a report; the rest are named as coming.
   var SECTIONS = [
     { id: "lineups", name: "Lineups & injuries", ask: "Is my lineup legal? Who's hurt?", reports: [{ id: "lineup", name: "Lineup check", sub: "Is my lineup legal? Who’s hurt?" }] },
-    { id: "cap", name: "Cap & contracts", ask: "How is each team set up?", reports: [] },
+    { id: "cap", name: "Cap & contracts", ask: "How is each team set up?", reports: [{ id: "cap", name: "Cap room", sub: "Who has space? Who’s at a roster limit?" }] },
     { id: "trades", name: "Trades & moves", ask: "Who's dealing, and how did it go?", reports: [] },
     { id: "draft", name: "Draft & auction", ask: "Who drafted and bought well?", reports: [] },
     { id: "records", name: "Champions & records", ask: "Who's been best, and who's been lucky?", reports: [] },
@@ -223,7 +223,55 @@
     return h.scroller(top, body);
   }
 
-  function screen(S, h) { return S.rp.view === "lineup" ? lineupCheck(S, h) : hub(S, h); }
+  // ---------- Cap room (Keith 2026-12-05 "mock up cap room next") ----------
+  // Every team's cap space now and where it sits against the roster limits. All from the league read the app already holds (no new request):
+  // cap space = the league cap minus the team's cap charge (lib/adjust.js capBreakdown, the Contracts screen's own figure; IR at half, taxi $0);
+  // active / IR / taxi counts from MFL's roster read; the active maximum and the IR and taxi limits from MFL's league settings. The 27-player active
+  // minimum is canon (IR and taxi don't count as active, so a team at 27 can't drop, use IR or demote without adding first).
+  var ACTIVE_MIN = 27;
+  function k(n) { return (n < 0 ? "−" : "") + "$" + Math.round(Math.abs(n) / 1000) + "K"; }
+  function capRows(S) {
+    var m = S.model, lim = m.limits || {};
+    return m.teams.map(function (t) {
+      var b = t.cap && A && A.capBreakdown ? A.capBreakdown(t, t.cap) : null, charge = b && b.capCharge != null ? b.capCharge : null;
+      var room = m.capLimit != null && charge != null ? m.capLimit - charge : null, c = t.counts || { active: 0, ir: 0, taxi: 0 }, flags = [];
+      if (room != null && room < 0) flags.push(["cr", "Over the cap"]);
+      if (lim.roster && c.active > lim.roster) flags.push(["cr", "Over " + lim.roster + " active"]);
+      if (c.active < ACTIVE_MIN) flags.push(["cr", "Under " + ACTIVE_MIN + " active"]);
+      else if (c.active === ACTIVE_MIN) flags.push(["wn", "At " + ACTIVE_MIN + " · add before a drop"]);
+      if (lim.ir && c.ir > lim.ir) flags.push(["cr", "Over the IR limit"]);
+      if (lim.taxi && c.taxi > lim.taxi) flags.push(["cr", "Over the taxi limit"]);
+      return { t: t, room: room, c: c, flags: flags };
+    }).sort(function (a, b) { return (b.room == null ? -1e12 : b.room) - (a.room == null ? -1e12 : a.room) || String(a.t.name).localeCompare(String(b.t.name)); });
+  }
+  function capRoom(S, h) {
+    var m = S.model, lim = (m && m.limits) || {};
+    var top = '<div class="hdw"><div class="hd">' + btn("rpback", "ib rpbk", ' aria-label="Back to Reports"', "‹") + "<h1>Cap room</h1></div>" +
+      (m ? '<div class="asof">' + esc(m.season + " season" + (m.capLimit != null ? " · " + k(m.capLimit) + " cap" : "") + (lim.roster ? " · " + ACTIVE_MIN + "–" + lim.roster + " active" : "")) + "</div>" : "") + "</div>";
+    if (!m || !m.teams || !m.teams.length) return h.scroller(top, '<div class="card"><div class="ex">Teams aren’t loaded yet.</div></div>');
+    var rows = capRows(S), me = mine(S);
+    var nOver = rows.filter(function (r) { return r.room != null && r.room < 0; }).length, nFull = rows.filter(function (r) { return lim.roster && r.c.active >= lim.roster; }).length, nMin = rows.filter(function (r) { return r.c.active <= ACTIVE_MIN; }).length;
+    // the summary: what's unusual, plus how many rosters are full (most are, in season: a full team drops to add, so it's said once, not per row)
+    var sum = [[nOver, "over the cap", "cr"], [nMin, "at the " + ACTIVE_MIN + " minimum", "wn"]].filter(function (x) { return x[0]; })
+      .map(function (x) { return chip(x[2], esc(x[0] + " " + x[1])); }).join(" ");
+    var fullTxt = lim.roster ? nFull + " of " + rows.length + " rosters full (" + lim.roster + " active) · a full team drops to add" : "";
+    var body = '<div class="card rpcap">' + (sum ? '<div class="rpcsum">' + sum + "</div>" : "") + (fullTxt ? '<div class="mu sm rpcfull">' + esc(fullTxt) + "</div>" : "") +
+      (m.capLimit == null ? '<div class="ex wn">The salary cap isn’t available, so cap space can’t be shown.</div>' : "") +
+      '<div class="capall capallh rpcrow"><span>Team</span><span>Cap space</span><span>Active</span><span>IR · Taxi</span></div>' +
+      rows.map(function (r) {
+        var you = r.t.id === me;
+        return '<button class="capall rpcrow" data-act="rpteam" data-fid="' + esc(r.t.id) + '" aria-label="' + esc(r.t.name + ", open team") + '"><span><b>' + esc(r.t.name) + "</b>" + (you ? ' <span class="sctag">Yours</span>' : "") +
+          (r.flags.length ? '<small class="rpflags">' + r.flags.map(function (f) { return chip(f[0], esc(f[1])); }).join(" ") + "</small>" : "") + "</span>" +
+          '<span class="' + (r.room != null && r.room < 0 ? "wn" : "") + '">' + (r.room == null ? "—" : k(r.room)) + "</span>" +
+          "<span>" + r.c.active + (lim.roster ? '<small class="mu">/' + lim.roster + "</small>" : "") + "</span>" +
+          "<span>" + r.c.ir + " · " + r.c.taxi + "</span></button>";
+      }).join("") + "</div>" +
+      '<div class="mu sm rpnote">Cap space counts IR at half and taxi at $0. Tap a team to open it.</div>' +
+      (S.rulesUi ? '<div class="rblink"><button class="link" data-act="rulesopen" data-v="salary-cap">Cap &amp; roster rules ›</button></div>' : "");
+    return h.scroller(top, body);
+  }
+
+  function screen(S, h) { return S.rp.view === "lineup" ? lineupCheck(S, h) : S.rp.view === "cap" ? capRoom(S, h) : hub(S, h); }
 
   return { fresh: fresh, screen: screen, SECTIONS: SECTIONS, etTime: etTime };
 });

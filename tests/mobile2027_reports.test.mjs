@@ -53,14 +53,15 @@ const WK = { ok: true, season: 2026, week: 13, injury_as_of: SUN1 - 90000, part1
 const BYID = { "17045": { id: "17045", name: "Cam Skattebo", pos: "RB", nflTeam: "NYG" } };
 const S0 = (lc, who, signed, extra) => Object.assign({ model: { week: 13, season: 2026, byId: BYID }, me: signed ? { signedIn: true, fid: "0010" } : { signedIn: false }, flags: {}, rp: { view: "lineup", who: who || "all", lc } }, extra || {});
 
-test("The hub: Reports with the approved sections; Lineup check is the one tappable report; the rest are named as coming", () => {
+test("The hub: Reports with the approved sections; Lineup check and Cap room are tappable; the rest are named as coming", () => {
   const S = S0({ state: "ok", data: WK }); S.rp.view = "hub";
   const h = RP.screen(S, H), tx = text(h);
   t.deepEqual(RP.SECTIONS.map((s) => s.name), ["Lineups & injuries", "Cap & contracts", "Trades & moves", "Draft & auction", "Champions & records", "Eras"]);
   t.match(tx, /^‹ Reports Week 13 · 2026 season This week 3 lineups at risk Lineups & injuries Lineup check Is my lineup legal\? Who’s hurt\? ›/);
   t.match(h, /data-act="rpclose" aria-label="Close Reports"/, "the hub closes back to the screen it was opened from");
-  t.equal((h.match(/data-act="rpopen"/g) || []).length, 2, "the This week tile and the Lineup check row");
-  t.match(tx, /Coming next Cap & contracts · Trades & moves · Draft & auction · Champions & records · Eras$/, "coming sections by name only");
+  t.equal((h.match(/data-act="rpopen"/g) || []).length, 3, "the This week tile, the Lineup check row and the Cap room row");
+  t.match(tx, /Cap & contracts Cap room Who has space\? Who’s at a roster limit\? ›/);
+  t.match(tx, /Coming next Trades & moves · Draft & auction · Champions & records · Eras$/, "coming sections by name only");
 });
 
 test("Lineup check: one list by team; problem teams first, violations before advisories; short lines from reason codes, never the worker's sentence", () => {
@@ -129,6 +130,31 @@ test("Failures and empty weeks say so; nothing reads as clean", () => {
   const nop1 = text(RP.screen(S0({ state: "ok", data: { ...WK, part1: { state: "unknown" } } }), H));
   t.match(nop1, /Lineups couldn’t be checked right now\. Gride Out or Doubtful Deebo Samuel WR · SFO ■ OUT/, "still shows who is Out or Doubtful");
   t.doesNotMatch(nop1, /clean|Possible violation/);
+});
+
+// Cap room (Keith 2026-12-05 "mock up cap room next"): every team's cap space (the Contracts screen's figure: cap minus cap charge, IR at half,
+// taxi $0) and its active / IR / taxi counts against MFL's limits; the 27 active minimum is canon. Most room first; tags only for what's unusual.
+test("Cap room: cap space and roster limits for every team, most room first; tags only for exceptions; a tap opens the team", () => {
+  const pl = (st, sal, n) => Array.from({ length: n }, () => ({ status: st, salary: sal }));
+  const team = (id, name, act, ir, taxi, capTotal, adj) => {
+    const players = pl("active", 9000, act).concat(pl("ir", 4000, ir), pl("taxi", 1000, taxi));
+    const hits = act * 9000 + ir * 2000;
+    return { id, name, players, counts: { active: act, ir, taxi }, cap: { capTotal: capTotal == null ? hits : capTotal, adjTotal: adj || 0, unresolved: false } };
+  };
+  const teams = [team("0001", "Full Team", 30, 2, 5), team("0002", "Roomy", 29, 0, 3), team("0003", "Over Cap", 30, 4, 2, null, 50000), team("0010", "Thin", 27, 1, 1), team("0011", "No Cap Read", 30, 0, 0)];
+  teams[4].cap = null;
+  const S = { model: { season: 2026, week: 13, capLimit: 300000, limits: { roster: 30, ir: 10, taxi: 10 }, teams }, me: { signedIn: true, fid: "0010" }, flags: {}, rulesUi: {}, rp: { view: "cap", who: "all", lc: { state: "idle" } } };
+  const h = RP.screen(S, H), tx = text(h);
+  t.match(tx, /^‹ Cap room 2026 season · \$300K cap · 27–30 active/);
+  t.match(tx, /27–30 active 1 over the cap 1 at the 27 minimum 3 of 5 rosters full \(30 active\) · a full team drops to add Team Cap space Active IR · Taxi/);
+  // most room first: Thin 300-243-2 = $55K, Roomy 300-261 = $39K, Full 300-270-4 = $26K, Over Cap 300-(270+8)-50 = −$28K; no cap read last
+  t.match(tx, /Thin Yours At 27 · add before a drop \$55K 27 \/30 1 · 1 Roomy \$39K 29 \/30 0 · 3 Full Team \$26K 30 \/30 2 · 5 Over Cap Over the cap −\$28K 30 \/30 4 · 2 No Cap Read — 30 \/30 0 · 0/);
+  t.doesNotMatch(tx, /Full · drop to add/, "a full roster is said once at the top, not on every row");
+  t.match(h, /data-act="rpteam" data-fid="0003"/, "a row opens that team");
+  t.match(h, /data-act="rulesopen" data-v="salary-cap"/, "rules behind a link, not paragraphs");
+  t.equal((tx.match(/§/g) || []).length, 0);
+  const app = read("app.js");
+  t.match(app, /act === "rpteam" && S\.rp\) \{ S\.rp\.open = false; S\.teamId = el\.getAttribute\("data-fid"\);[^\n]*S\.tab = "team"/, "a tap closes Reports and opens the team");
 });
 
 test("Wiring: four tabs stay; Reports opens only from an icon in every heading, only where it ships; one read of /api/lineup-check", () => {
