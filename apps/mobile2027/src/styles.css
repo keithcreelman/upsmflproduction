@@ -1149,14 +1149,14 @@ a.rsh:after{content:" ↗";color:var(--mu);font-weight:400}
 .rpyr span{display:grid}
 .rpdrbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:6px 0 4px}
 .rpnum span:not(:first-child){font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
-.rpcap .rptarow{grid-template-columns:minmax(0,1fr) 34px 24px 30px 24px 30px;column-gap:4px;align-items:baseline}
+.rpcap .rptarow{grid-template-columns:minmax(0,1fr) 30px 22px 28px 22px 28px;column-gap:3px;align-items:baseline}
 .rpcap .rptarow>span:first-child,.rpcap .rprarow>span:first-child{overflow-wrap:break-word}
 .rpcap .rptarow.capallh>span{overflow:visible}
 .rpcap .rpwide{grid-column:1/-1;margin-top:0;text-align:left}
 .rpcap .rptarow.rpth1{min-height:20px;padding-bottom:0;border-bottom:0}
 .rpcap .rptarow .rpspan{grid-column:span 2;text-align:center;border-bottom:1px solid var(--bd)}
 .rpcap .rprarow{grid-template-columns:minmax(0,1fr) 34px 48px 34px 34px;column-gap:4px;align-items:baseline}
-.rprk{display:inline-block;min-width:1.6em;color:var(--mu);font-weight:700;font-size:13px}
+.rprk{display:inline-block;min-width:1.4em;color:var(--mu);font-weight:700;font-size:13px}
 .rptx .rptxs{display:grid;grid-template-columns:40px minmax(0,1fr);gap:8px;padding:4px 0;font-size:15px}
 .rptx .rptxs .rplab{padding-top:2px}
 .rptx .rptxa{display:block;overflow-wrap:break-word}
