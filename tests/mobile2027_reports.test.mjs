@@ -60,10 +60,10 @@ test("The hub (Keith 2026-12-05): Current Status and Activity & Records; the Thi
   t.deepEqual(RP.GROUPS.map((g) => g.name), ["Current Status", "Activity & Records"]);
   t.match(tx, /^‹ Reports Week 13 · 2026 season This week 3 lineups at risk Current Status Lineup check Is my lineup legal\? Who’s hurt\? ›/);
   t.match(h, /data-act="rpclose" aria-label="Close Reports"/, "the hub closes back to the screen it was opened from");
-  t.equal((h.match(/data-act="rpopen"/g) || []).length, 7, "the This week tile and Lineup check, Cap room, Contract limits, Roster activity, Trade activity, Trade results");
+  t.equal((h.match(/data-act="rpopen"/g) || []).length, 8, "the This week tile and Lineup check, Cap room, Contract limits, Roster activity, Trade activity, Trade results, Auction value");
   t.match(tx, /Cap room Who has space\? Who’s at a roster limit\? › Contract limits Loaded, 3-year and MYMs against the limits › Activity & Records · seasons or dates Roster activity Pickups, blind-bid wins and what they cost › Trade activity Who’s dealing, with whom, and what moved ›/);
-  t.match(tx, /Trade results Points while rostered, each side › Auction value What each team spent and what it’s scored Planned Champions & records Titles, finishes and records Planned Eras How the league has changed Planned$/);
-  t.equal((h.match(/rpplan" aria-disabled="true"/g) || []).length, 3, "planned rows are not buttons");
+  t.match(tx, /Trade results Points while rostered, each side › Auction value What each buy scored for the team that won it › Champions & records Titles, finishes and records Planned Eras How the league has changed Planned$/);
+  t.equal((h.match(/rpplan" aria-disabled="true"/g) || []).length, 2, "planned rows are not buttons (Champions & records, Eras)");
 });
 
 test("Lineup check: one list by team; problem teams first, violations before advisories; short lines from reason codes, never the worker's sentence", () => {
@@ -501,7 +501,7 @@ test("Trade results: each trade leads with what each side got, then Total, Start
   t.match(app, /else if \(S\.rp\.view === "results"\) \{ ensureTx\(true\); ensurePerformance\(true\); \}/);
   t.match(app, /intelRead\(S\.intel\.ros, x, function \(f\) \{ return loader\.loadRosterWeek\(x, f\); \}/, "each finalized week's roster status");
   t.match(app, /ensureLeague\(\);\n      if \(S\.rp && S\.rp\.open\) ensureRpOpen\(\);/);
-  t.match(app, /if \(v === "trades" \|\| v === "tradeteam" \|\| v === "roster" \|\| v === "results"\) ensureTx\(false\);\n    if \(v === "results"\) ensurePerformance\(false\);/);
+  t.match(app, /if \(v === "trades" \|\| v === "tradeteam" \|\| v === "roster" \|\| v === "results" \|\| v === "auction"\) ensureTx\(false\);\n    if \(v === "results" \|\| v === "auction"\) ensurePerformance\(false\);\n    if \(v === "auction"\) ensureAuction\(false\);/);
   const data = read("lib/data.js");
   t.match(data, /rosterWeek: function \(w\) \{ return base \+ "\/api\/mfl-export\?" \+ q\(\{ TYPE: "rosters", L: L, YEAR: Y, JSON: 1, W: w \}\); \}/);
   t.match(data, /\.concat\(\["projectedScores", "transactions", "futureDraftPicks", "rosters"\]\)/, "allowed only where transactions are");

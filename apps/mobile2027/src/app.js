@@ -475,8 +475,9 @@
     var v = S.rp.view;
     if (v === "hub" || v === "lineup") ensureReports(false);
     else if (v === "limits") ensureMymUsed(false);
-    if (v === "trades" || v === "tradeteam" || v === "roster" || v === "results") ensureTx(false);
-    if (v === "results") ensurePerformance(false);
+    if (v === "trades" || v === "tradeteam" || v === "roster" || v === "results" || v === "auction") ensureTx(false);
+    if (v === "results" || v === "auction") ensurePerformance(false);
+    if (v === "auction") ensureAuction(false);
   }
 
   // ---- the reads Team › Roster adds (injury status, NFL games, other weeks' lineups and scores) ----
@@ -1539,6 +1540,17 @@
     else if (id && mode === "dates" && d.from && d.to) S.rp.flt[id] = d.from <= d.to ? { mode: "dates", from: d.from, to: d.to } : { mode: "dates", from: d.to, to: d.from };
     S.rp.drOpen = ""; S.rp.fdraft = {};
   }
+  // Reports › Auction value: the verified auction wins (the worker's /api/auction-results, #1632, not released). The Beta REVIEW copy carries a
+  // reviewed snapshot of the same records instead (lib/auction_review.js, only in build.mjs --review) and makes no request.
+  function ensureAuction(force) {
+    if (!S.rp || S.sample.on) return;
+    var RV = U.auctionReview;
+    if (RV && Array.isArray(RV.wins)) { S.rp.auc = { state: "ok", data: RV, at: 0 }; return; }
+    if (!loader.loadAuctionResults) return;
+    if (S.rp.auc && S.rp.auc.state !== "idle" && !force) return;
+    S.rp.auc = { state: "loading" }; if (force) render(true);
+    intelRead(S.rp, "auc", function (f) { return loader.loadAuctionResults(f); }, !!force, null);
+  }
   // Reports › Contract limits: each team's MYMs used this season (one worker read, kept 5 minutes)
   function ensureMymUsed(force) {
     if (!S.rp || S.sample.on || !loader.loadMymUsed) return;
@@ -2125,7 +2137,7 @@
     else if (act === "capall") { S.sheet = "capall"; render(); ensureFdp(false); }
     else if (act === "rpshow" && S.rp) { S.rp.open = true; S.rp.view = "hub"; S.sheet = null; S.profile = null; if (S.fd) S.fd.open = false; render(); fdTop(); ensureReports(false); }   // Reports, from the icon in every heading
     else if (act === "rpclose" && S.rp) { S.rp.open = false; S.rp.drOpen = ""; render(); fdTop(); }
-    else if (act === "rpopen" && S.rp) { if (v === "lineup") { S.rp.view = "lineup"; render(); fdTop(); ensureReports(false); } else if (v === "cap" || v === "limits") { S.rp.view = v; render(); fdTop(); if (v === "limits") ensureMymUsed(false); } else if (v === "trades" || v === "roster") { S.rp.view = v; render(); fdTop(); ensureTx(false); } else if (v === "results") { S.rp.view = v; render(); fdTop(); ensureTx(false); ensurePerformance(false); } }   // Reports
+    else if (act === "rpopen" && S.rp) { if (v === "lineup") { S.rp.view = "lineup"; render(); fdTop(); ensureReports(false); } else if (v === "cap" || v === "limits") { S.rp.view = v; render(); fdTop(); if (v === "limits") ensureMymUsed(false); } else if (v === "trades" || v === "roster") { S.rp.view = v; render(); fdTop(); ensureTx(false); } else if (v === "results") { S.rp.view = v; render(); fdTop(); ensureTx(false); ensurePerformance(false); } else if (v === "auction") { S.rp.view = v; render(); fdTop(); ensureTx(false); ensurePerformance(false); ensureAuction(false); } }   // Reports
     // Reports › Trade activity › a team's trades, inside Reports; Back returns to Trade activity where it was (Keith 2026-12-05)
     else if (act === "rptt" && S.rp) { var sc0 = document.getElementById("scroll"); S.rp.taScroll = sc0 ? sc0.scrollTop : 0; S.rp.ttFid = el.getAttribute("data-fid") || ""; S.rp.drOpen = ""; S.rp.view = "tradeteam"; render(); fdTop(); }
     else if (act === "rpttback" && S.rp) { S.rp.drOpen = ""; S.rp.view = "trades"; render(); var sc1 = document.getElementById("scroll"); if (sc1) sc1.scrollTop = S.rp.taScroll || 0; }
@@ -2140,7 +2152,7 @@
     else if (act === "rpcapback" && S.rp) { S.rp.view = "cap"; render(); var sc3 = document.getElementById("scroll"); if (sc3) sc3.scrollTop = S.rp.capScroll || 0; }
     else if (act === "rpteam" && S.rp) { S.rp.open = false; S.teamId = el.getAttribute("data-fid"); setPref("team", S.teamId); S.tab = "team"; S.open = {}; S.sheet = null; S.profile = null; pfOnTeam(); render(); fdTop(); }   // Reports › Cap room: open that team
     else if (act === "rpback" && S.rp) { S.rp.drOpen = ""; S.rp.view = "hub"; render(); fdTop(); }
-    else if (act === "rpretry" && S.rp) { if (S.rp.view === "limits") ensureMymUsed(true); else if (S.rp.view === "trades" || S.rp.view === "tradeteam" || S.rp.view === "roster") ensureTx(true); else if (S.rp.view === "results") { ensureTx(true); ensurePerformance(true); } else ensureReports(true); }
+    else if (act === "rpretry" && S.rp) { if (S.rp.view === "limits") ensureMymUsed(true); else if (S.rp.view === "trades" || S.rp.view === "tradeteam" || S.rp.view === "roster") ensureTx(true); else if (S.rp.view === "results") { ensureTx(true); ensurePerformance(true); } else if (S.rp.view === "auction") { ensureTx(true); ensurePerformance(true); ensureAuction(true); } else ensureReports(true); }
     else if (act === "rpwho" && S.rp && (v === "all" || v === "mine")) { S.rp.who = v; render(); }
     else if (act === "rpex" && S.rp && v) { S.rp.ex = S.rp.ex || {}; S.rp.ex[v] = !S.rp.ex[v]; render(true); }   // Trade results: a trade or a player's detail opens and closes in place (Keith 2026-12-05)
     else if (act === "calopen" && S.calUi) { S.sheet = "cal"; render(); ensureLeagueCal(false); }   // League calendar (R23)
