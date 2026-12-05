@@ -354,7 +354,10 @@ export function evaluateStarter(player, ctx) {
 export function evaluateLineup(starters, ctxFor, opts) {
   const required = Number((opts && opts.requiredStarters) || REQUIRED_STARTERS);
   // `final` = the week is over and this is the booking pass. Before that, a
-  // short lineup is still fixable and must not read as a violation.
+  // short lineup is still fixable, so it reads as AT RISK: a possible
+  // violation (Keith 2026-12-05: "Cleon also at risk he has no lineup set"),
+  // the same standing as an Out starter before his kickoff. Nothing is booked
+  // until the final pass either way.
   const final = !(opts && opts.final === false);
   const list = Array.isArray(starters) ? starters : [];
   const lines = list.map((p) => evaluateStarter(p, ctxFor(p) || {}));
@@ -372,11 +375,13 @@ export function evaluateLineup(starters, ctxFor, opts) {
   if (short) {
     lines.unshift({
       player_id: "", name: "",
-      verdict: final ? "violation" : "advisory",
+      verdict: "violation",
       reason: "missing_starter",
+      // the two counts as fields, so a reader never has to parse the sentence
+      starters: list.length, required,
       detail: final
         ? `Only ${list.length} of ${required} starting slots filled.`
-        : `Only ${list.length} of ${required} starting slots filled — still fixable off waivers.`,
+        : `Only ${list.length} of ${required} starting slots filled — it counts unless filled by the week's last kickoff.`,
     });
   }
 
@@ -646,6 +651,7 @@ export function composeLineupDm({ franchiseName, week, result, windowLabel, inju
     for (const v of result.violations) L.push(`• ${v.detail}`);
     L.push("");
     L.push("_You can still fix this if the game hasn't kicked off._");
+    if (result.violations.some((v) => v.reason === "missing_starter")) L.push("_An empty starting slot can be filled until the week's last kickoff._");
     L.push("_A player ruled out **inside** 24 hours of his kickoff is never a violation — this is flagging the ones you had a day's notice on (§G3)._");
   } else if (result.verdict === "advisory") {
     L.push(`⚠️ **Heads up — ${wk}** (not a violation)`);
