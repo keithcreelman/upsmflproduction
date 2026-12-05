@@ -49,6 +49,7 @@ function boot(opts = {}) {
       limits: { known: true, bbid_minimum: 1000, bbid_increment: 1000, max_rounds: 8, roster_size: W.size } });
     if (p === "/api/waivers/availability") return answer(200, { ok: true, next_run_unix: W.runUnix || 0, players: {}, by_team: {}, no_game: { code: W.mode === "fcfs" ? "available_now" : "waivers", badge: "", headline: "Waivers — next run: Saturday" } });
     if (p === "/api/waivers/pending") { if (W.sneak) { W.rounds = W.sneak; W.sneak = null; } return answer(200, { ok: true, franchise_id: ME, known: true, rounds: W.rounds }); }
+    if (p === "/api/player-status") return opts.status ? answer(200, opts.status) : answer(404, {});
     if (p === "/api/hot-cold") return answer(200, { ok: true, hot: { known: true, players: HOT }, cold: { known: true, players: [] } });
     if (p === "/api/waivers/bbid-plan") {
       if (W.refuse) return answer(502, { ok: false, error: "mfl_reject", mfl_response: W.refuse });
@@ -527,6 +528,25 @@ test("A7: a player opened from the bid sheet closes back to the bid sheet, the d
   t.equal(M.why({ body: { mfl_response: "<error>Player is locked</error>" } }), "Player is locked", "MFL's plain refusal is kept");
   t.equal(M.why({ body: { error: "validation", details: [{ code: "bid_too_low", message: "Bids start at $1K." }] } }), "Bids start at $1K.", "a plain worker sentence is kept");
   t.equal(a.W.posts.length, 0);
+});
+
+// Keith 2026-12-04 ("Market should also show the MFL injury status"): the same chip the Team roster draws, on Find rows, Trending cards and
+// the Bids list; none while the injury read is missing (the default harness answers 404, as before).
+const INJ_READ = { ok: true, season: 2026, report_feed: { ok: true, current: false }, roster_feed: { ok: true }, mfl_feed: { ok: true },
+  players: { "90001": { mfl: { status: "Out", week: 11, details: "Ankle" } }, "90002": { mfl: { status: "Questionable", week: 11, details: "Hip" } },
+    "90004": { roster: { status: "IR", label: "Injured reserve", chip: "IR", detail: "Knee" } } } };
+test("Market shows MFL's injury status on each free agent (Find, Trending, Bids), and nothing when the injury read is missing", async () => {
+  const a = boot({ status: INJ_READ, rounds: [{ round: 1, picks: [{ add_pid: "90002", drop_pid: "", bid_dollars: 3000 }] }] }); await market(a);
+  t.ok(a.calls.some((c) => c.path === "/api/player-status"), "the injury read is asked for");
+  const h = a.html(), list = h.split("Player ")[1] || h;
+  t.match(text(h.split('class="mkstrip"')[1].split("Player ")[0]), /M\. Rudolph ▲27% ■ OUT/, "the Trending card says Out");
+  t.match(text(list), /M\. Rudolph ■ OUT QB/); t.match(text(list), /B\. Aiyuk ▲ Questionable WR/);
+  t.match(list, /R\. Quiet<\/button> <span class="chip irb">/, "an MFL IR designation is the one IR badge");
+  t.doesNotMatch(text(list), /L\. Linebacker ■|L\. Linebacker ▲/, "a player with no designation has no chip");
+  await a.click({ "data-act": "mksub", "data-v": "bids" });
+  t.match(text(a.html()), /Brandon Aiyuk WR ▲ Questionable \$3K/, "a held bid shows it too");
+  const b = boot(); await market(b);
+  t.doesNotMatch(b.html(), /mkinj|chip irb/, "no read, no chips");
 });
 
 run("mobile2027_r14_market");

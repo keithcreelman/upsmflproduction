@@ -29,6 +29,16 @@
   var SORTS = [["proj", "Proj"], ["pts", "Season"]];
   var PAGE = 40, STRIP = 15;
   function posText(p) { return p === "PK" ? "K" : p === "PN" ? "P" : p; }
+  // Keith 2026-12-04 ("Market should also show the MFL injury status"): the same injury chip the Team roster draws (roster.js injuryChip, from
+  // MFL's injury report through the shared resolver), handed in by the screen as h.injuryChip / h.irBadge. Nothing is drawn while the injury
+  // read is loading, failed or expired: the resolver gives no chip then, so a player is never shown as healthy or hurt on a read we can't use.
+  var INJ = null;
+  function injTag(S, x) {
+    if (!INJ || !INJ.chip || !x) return "";
+    var c = INJ.chip(S, { id: String(x.id), nflTeam: x.club, status: "fa" });
+    if (!c) return "";
+    return " " + (c.code === "IR" && INJ.ir ? INJ.ir() : '<span class="chip ' + esc(c.cls) + ' mkinj">' + esc(c.text) + "</span>");
+  }
   function inGroup(pos, g) { var G = GROUPS.filter(function (x) { return x[0] === g; })[0]; return !G || !G[2] || G[2].indexOf(pos) >= 0; }
   function first(name) { var n = String(name || ""), i = n.indexOf(", "); return i > 0 ? n.slice(i + 2) + " " + n.slice(0, i) : n; }
 
@@ -199,7 +209,7 @@
     if (!list.length) return head + '<div class="mu sm mkpad">No trending free agents' + (m.pos !== "all" ? " at " + esc(g ? g[1] : m.pos) : "") + " this week.</div>";
     return head + '<div class="mkstrip" role="list" aria-label="Trending adds">' + list.map(function (x) {
       return '<div class="mkcard" role="listitem">' + plus(S, x) + '<div class="in"><div class="mkct">' + btn("mkp", "mkname", ' data-pid="' + esc(x.id) + '"', esc(short(x.name))) +
-        ' <span class="mkpct">▲' + Math.round(x.hot) + "%</span></div>" + '<div class="mu sm">' + esc(posText(x.pos) + " · " + F.commonCode(x.club || "FA") + " · " + projText(S, x)) + "</div></div></div>";
+        ' <span class="mkpct">▲' + Math.round(x.hot) + "%</span>" + injTag(S, x) + "</div>" + '<div class="mu sm">' + esc(posText(x.pos) + " · " + F.commonCode(x.club || "FA") + " · " + projText(S, x)) + "</div></div></div>";
     }).join("") + "</div>";
   }
   function chips(S) {
@@ -221,7 +231,7 @@
     else if ((a.kind === "no" || a.kind === "wait") && !(gl && /lock/i.test(a.badge || ""))) flags.push(esc(a.badge));
     if (x.hot != null) flags.push('<span class="mkup">▲' + Math.round(x.hot) + "% added</span>");
     var pr = S.mk.proj.state === "ok" ? num(x.proj) : S.mk.proj.state === "error" ? "n/a" : "…";
-    return '<div class="mkr">' + plus(S, x) + photo(x) + '<div class="in">' + btn("mkp", "mkname", ' data-pid="' + esc(x.id) + '"', esc(short(x.name))) +
+    return '<div class="mkr">' + plus(S, x) + photo(x) + '<div class="in">' + btn("mkp", "mkname", ' data-pid="' + esc(x.id) + '"', esc(short(x.name))) + injTag(S, x) +
       '<div class="mu sm">' + esc(posText(x.pos) + " · " + F.commonCode(x.club || "FA")) + (flags.length ? " · " + flags.join(" · ") : "") + "</div>" + (gl ? '<div class="mu sm mkgl">' + gl + "</div>" : "") + "</div>" +
       '<span class="mkn"><b>' + pr + '</b></span><span class="mkn">' + num(x.pts) + "</span></div>";
   }
@@ -237,7 +247,7 @@
   }
   function pickLine(S, p) {
     var x = info(S, p.add_pid), d = p.drop_pid ? (S.model && S.model.byId[p.drop_pid]) : null;
-    return '<div class="mkr"><div class="in">' + btn("mkp", "mkname", ' data-pid="' + esc(p.add_pid) + '"', esc(x ? x.name : "Player " + p.add_pid)) + " " + esc(x ? posText(x.pos) : "") + '<div class="mu sm">' + esc(k$(p.bid_dollars)) + " · " + esc(d ? "drop " + d.name : "no drop") + "</div></div></div>";
+    return '<div class="mkr"><div class="in">' + btn("mkp", "mkname", ' data-pid="' + esc(p.add_pid) + '"', esc(x ? x.name : "Player " + p.add_pid)) + " " + esc(x ? posText(x.pos) : "") + injTag(S, x) + '<div class="mu sm">' + esc(k$(p.bid_dollars)) + " · " + esc(d ? "drop " + d.name : "no drop") + "</div></div></div>";
   }
   function bidsBody(S) {
     var m = S.mk;
@@ -263,6 +273,7 @@
     }).join("") + '<div class="mu sm mkpad">Only one bid in each group can win; MFL tries them in the order shown. Each group is a separate pickup.</div>';
   }
   function screen(S, h) {
+    INJ = h && h.injuryChip ? { chip: h.injuryChip, ir: h.irBadge || null } : null;
     var m = S.mk, n = heldGroups(S).reduce(function (s, g) { return s + g.picks.length; }, 0);
     var extra = h.more || [], tabs = '<div class="tabs stk' + (extra.length ? " tabs4" : "") + '" role="tablist">' + [["find", "Find"], ["bids", "Bids" + (n ? " · " + n : "")]].concat(extra).map(function (t) {
       return '<button role="tab" data-act="mksub" data-v="' + t[0] + '" aria-selected="' + (m.sub === t[0]) + '">' + esc(t[1]) + "</button>";

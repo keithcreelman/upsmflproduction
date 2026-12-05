@@ -1310,3 +1310,5 @@ button:not(:disabled):not([aria-disabled="true"]):active{background-color:var(--
   .layer .sheet.full{height:85%;max-height:85%}
   .layer .sheet .grab{display:none}
 }
+.mkct .chip,.mkct .irb{flex:none}
+.mkinj{margin-left:2px;vertical-align:1px}
