@@ -431,6 +431,9 @@ test("Trade results: Starter (counted) points first, starts and points per start
   t.match(app, /if \(S\.rp && S\.rp\.open && S\.rp\.view === "results"\) ensureResultWeeks\(C0\.week, force\);/, "every finalized week's rosters once the cutoff is known");
   t.match(app, /else if \(S\.rp\.view === "results"\) \{ ensureTx\(true\); ensurePerformance\(true\); \}/);
   t.match(app, /intelRead\(S\.intel\.ros, x, function \(f\) \{ return loader\.loadRosterWeek\(x, f\); \}/, "each finalized week's roster status");
+  // a report opened on the saved copy: when the fresh data replaces S.lgd and S.intel, the open report's reads are asked again (it waited forever before)
+  t.match(app, /ensureLeague\(\);\n      if \(S\.rp && S\.rp\.open\) ensureRpOpen\(\);/);
+  t.match(app, /if \(v === "trades" \|\| v === "tradeteam" \|\| v === "roster" \|\| v === "results"\) ensureTx\(false\);\n    if \(v === "results"\) ensurePerformance\(false\);/);
   const data = read("lib/data.js");
   t.match(data, /rosterWeek: function \(w\) \{ return base \+ "\/api\/mfl-export\?" \+ q\(\{ TYPE: "rosters", L: L, YEAR: Y, JSON: 1, W: w \}\); \}/);
   t.match(data, /\.concat\(\["projectedScores", "transactions", "futureDraftPicks", "rosters"\]\)/, "allowed only where transactions are");

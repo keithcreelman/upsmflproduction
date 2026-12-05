@@ -465,7 +465,16 @@
       if (h.p && !quiet) openProfile(h.p, true, false, h.pt); else render(quiet);
       ensureIntel();
       ensureLeague();
+      if (S.rp && S.rp.open) ensureRpOpen();   // the fresh data replaced the reads an open report was waiting on (S.lgd, S.intel): ask them again
     });
+  }
+  // the reads the open report needs (also after a data load: a read asked before it lands on the replaced holder, and the report would wait forever)
+  function ensureRpOpen() {
+    var v = S.rp.view;
+    if (v === "hub" || v === "lineup") ensureReports(false);
+    else if (v === "limits") ensureMymUsed(false);
+    if (v === "trades" || v === "tradeteam" || v === "roster" || v === "results") ensureTx(false);
+    if (v === "results") ensurePerformance(false);
   }
 
   // ---- the reads Team › Roster adds (injury status, NFL games, other weeks' lineups and scores) ----
