@@ -111,10 +111,11 @@
       default: return l.verdict === "violation" ? "Possible violation" : "Advisory";
     }
   }
-  // "17 of 18 starters set": the count is the worker's own (its line carries no separate number field)
+  // "17 of 18 starters set": the worker's own counts (fields when sent, else its sentence). The Lineup check is always the week-in-progress view
+  // (the worker's final:false pass, which since #1624 also says "violation" for a short lineup), so the slot can always still be filled.
   function shortText(l) {
-    var m = /(\d+) of (\d+)/.exec(l.detail || "");
-    return (m ? m[1] + " of " + m[2] + " starters set" : "Starting slots empty") + (l.verdict === "violation" ? "" : " · counts unless filled by week’s end");
+    var m = l.starters != null && l.required ? [0, l.starters, l.required] : /(\d+) of (\d+)/.exec(l.detail || "");
+    return (m ? m[1] + " of " + m[2] + " starters set" : "Starting slots empty") + " · counts unless filled by week’s end";
   }
   // the season ladder, from the worker's canon label ("2nd violation — 4th-round pick + $5K next season")
   function ladder(x) {

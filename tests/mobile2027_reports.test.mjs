@@ -28,8 +28,8 @@ const SUN425 = SUN1 + 12300;                     // Sun 4:25 PM ET
 // The worker's own sentences: none of them may reach the screen
 const D_SKAT = "Skattebo, Cam was listed OUT before your notice deadline (24 hours before his kickoff) — bench him before kickoff or it counts.";
 const D_HOLL = "Hollins, Sam was listed DOUBTFUL before your notice deadline (24 hours before his kickoff) — bench him before kickoff or it counts.";
-const D_SHORT = "Only 17 of 18 starting slots filled — still fixable off waivers.";
-const D_ZERO = "Only 0 of 18 starting slots filled — still fixable off waivers.";
+const D_SHORT = "Only 17 of 18 starting slots filled — it counts unless filled by the week's last kickoff.";
+const D_ZERO = "Only 0 of 18 starting slots filled — it counts unless filled by the week's last kickoff.";
 const P2 = { state: "ok", teams: [
   { fid: "0003", name: "Gride", rows: [{ player_id: "14136", name: "Samuel, Deebo", pos: "WR", team: "SFO", status: "OUT", kickoff: SUN1 }, { player_id: "17045", name: "Skattebo, Cam", pos: "RB", team: "NYG", status: "OUT", kickoff: SUN1 }] },
   { fid: "0002", name: "CBP", rows: [{ player_id: "17039", name: "Shough, Tyler", pos: "QB", team: "NOS", status: "OUT", kickoff: SUN1 }] },
@@ -41,11 +41,11 @@ const P3 = { state: "ok",
   off: [{ fid: "0005", name: "North Shore", player_id: "15003", player: "Lind, Tom", pos: "WR", team: "SEA", designation: "" }] };
 const CLEAN = [{ fid: "0001", name: "L.A. Looks" }, { fid: "0002", name: "CBP" }].concat(Array.from({ length: 7 }, (_, i) => ({ fid: "00" + (20 + i), name: "T" + i })));
 const P1 = { state: "ok", clean: CLEAN, teams: [
-  { fid: "0011", name: "Cleon Ca$h", verdict: "advisory", counted: 0, next: "1st violation — warning, no penalty",
-    lines: [{ player_id: "", verdict: "advisory", reason: "missing_starter", detail: D_ZERO, kickoff: 0, notice: 0 }] },
+  { fid: "0011", name: "Cleon Ca$h", verdict: "violation", counted: 0, next: "1st violation — warning, no penalty",
+    lines: [{ player_id: "", verdict: "violation", reason: "missing_starter", detail: D_ZERO, kickoff: 0, notice: 0 }] },
   { fid: "0003", name: "Gride", verdict: "violation", counted: 1, next: "2nd violation — 4th-round pick + $5K next season",
     lines: [{ player_id: "17045", verdict: "violation", reason: "out_at_risk", detail: D_SKAT, kickoff: SUN1, notice: SUN1 - 86400 },
-            { player_id: "", verdict: "advisory", reason: "missing_starter", detail: D_SHORT, kickoff: 0, notice: 0 }] },
+            { player_id: "", verdict: "violation", reason: "missing_starter", detail: D_SHORT, kickoff: 0, notice: 0 }] },
   { fid: "0010", name: "Blake Bombers", verdict: "violation", counted: 0, next: "1st violation — warning, no penalty",
     lines: [{ player_id: "15500", verdict: "violation", reason: "doubtful_at_risk", detail: D_HOLL, kickoff: SUN425, notice: SUN1 - 61200 }] }] };
 const WK = { ok: true, season: 2026, week: 13, injury_as_of: SUN1 - 90000, part1: P1, part2: P2, part3: P3 };
