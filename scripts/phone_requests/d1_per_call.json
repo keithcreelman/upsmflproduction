@@ -56,6 +56,10 @@
   "/api/player-starter-rates": [
    25000,
    40000
+  ],
+  "/api/lineup-check": [
+   0,
+   614
   ]
  }
 }
