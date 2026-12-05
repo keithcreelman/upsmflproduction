@@ -64,6 +64,10 @@
   "/api/mym-used": [
    0,
    24
+  ],
+  "/api/auction-results": [
+   0,
+   183
   ]
  }
 }
