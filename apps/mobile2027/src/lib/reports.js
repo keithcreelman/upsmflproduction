@@ -643,7 +643,7 @@
           var bits = [];
           if (o.sw) bits.push("Starts " + p1(o.s) + " (" + wks(o.sw) + ")");
           if (o.bw) bits.push("Bench " + p1(o.b) + " (" + wks(o.bw) + ")");
-          else if (!o.unk.length && !o.dup.length) bits.push("No finalized week on this roster");
+          if (!o.sw && !o.bw && !o.unk.length && !o.dup.length) bits.push("No finalized week on this roster");
           if (o.none) bits.push(o.none + " no points recorded");
           if (o.unk.length) bits.push("Unknown: Week " + o.unk.join(", "));
           if (o.dup.length) bits.push("Review: on two rosters in Week " + o.dup.join(", "));
