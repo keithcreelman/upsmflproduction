@@ -112,7 +112,7 @@
   S.rulesUi = S.fdUi && U.rules ? U.rules : null;   // Rules (R24, Keith 2026-11-30): 🔍 › Rules, the owner rulebook (no reads: it ships with the app)
   // League calendar (R23, Keith 2026-11-30 "go"): Home's League dates card and the Calendar sheet, from the worker's league dates; live targets only
   S.calUi = S.submitMode && U.calendar ? U.calendar : null;
-  // Reports (Keith 2026-12-04, #1619; then "Let's keep it 4 ... pinned up top"): opened from a heading icon or Settings; live targets only
+  // Reports (Keith 2026-12-04, #1619; then "Let's keep it 4 ... pinned up top"): opened from the icon in every heading (Keith: header only, no Settings row); live targets only
   S.rpUi = S.submitMode && U.reports ? U.reports : null;
   S.rp = S.rpUi ? U.reports.fresh() : null;
   // Front Office (MFL home message 7, as site/team_operations links it): where contract actions the phone can't send yet are done (site review A-03)
@@ -2082,7 +2082,7 @@
     else if (act === "planreset") { var tr = curTeam(); if (tr && S.plans) delete S.plans[tr.id]; S.optNote = null; render(true); }
     else if (act === "teams") { S.sheet = "teams"; render(); }
     else if (act === "capall") { S.sheet = "capall"; render(); ensureFdp(false); }
-    else if (act === "rpshow" && S.rp) { S.rp.open = true; S.rp.view = "hub"; S.sheet = null; S.profile = null; if (S.fd) S.fd.open = false; render(); fdTop(); ensureReports(false); }   // Reports, from a heading or Settings
+    else if (act === "rpshow" && S.rp) { S.rp.open = true; S.rp.view = "hub"; S.sheet = null; S.profile = null; if (S.fd) S.fd.open = false; render(); fdTop(); ensureReports(false); }   // Reports, from the icon in every heading
     else if (act === "rpclose" && S.rp) { S.rp.open = false; render(); fdTop(); }
     else if (act === "rpopen" && S.rp) { if (v === "lineup") { S.rp.view = "lineup"; render(); fdTop(); ensureReports(false); } }   // Reports
     else if (act === "rpback" && S.rp) { S.rp.view = "hub"; render(); fdTop(); }

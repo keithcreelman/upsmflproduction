@@ -52,7 +52,8 @@
   // R22 (Keith 2026-11-30): on the live targets every heading carries 🔍, which opens Players (search and leaders, lib/finder.js)
   var FIND_ON = false, FIND_LABEL = "Find a player";
   // Reports (Keith 2026-12-04, after seeing a 5th tab: "It makes it so small. Let's keep it 4 ... embedded within the settings or have it pinned
-  // up top"): a Reports icon beside 🔍 in every heading, and a row in Settings; the four tabs stay as they were
+  // up top"; then "I like it in the header no need to put in settings I don't like duplicating"): a Reports icon beside 🔍 in every heading, the one
+  // way in; the four tabs stay as they were
   var RP_ON = false;
   var RP_ICON = '<svg class="gear" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"/></svg>';
   // D1 (Keith 2026-11-30, "Split them"): ⓘ always means help for this screen; the gear always opens Settings (account and sign-in, display, reload)
@@ -1096,7 +1097,6 @@
     return '<div class="layer"><div class="scrim" data-act="close"></div><div class="sheet full" role="dialog" aria-modal="true" aria-label="Settings" tabindex="-1"><div class="grab"></div><div class="top"><h3>Settings</h3><button class="btn" data-act="close">Close</button></div>' +
       // D2 (Keith 2026-11-30, "League rules in Settings with the links"): the league's rules are the first row, as ESPN and Sleeper put rules with settings
       (S.rulesUi ? '<div class="card rows"><button class="rbrow" data-act="rulesopen" data-v=""><span><b>League rules</b><span class="mu sm rbone">Common questions, contracts, cuts, trades and more</span></span><span class="go" aria-hidden="true">›</span></button></div>' : "") +
-      (S.rpUi && S.rp ? '<div class="card rows"><button class="rbrow" data-act="rpshow" data-v=""><span><b>Reports</b><span class="mu sm rbone">Lineup check: the injury report, lineups and injured reserve</span></span><span class="go" aria-hidden="true">›</span></button></div>' : "") +
       accountCard(S) + '<div class="card"><h2>Data</h2><div class="ex">As of ' + esc(S.model ? F.etStamp(S.model.asOf) || "just now" : "just now") + '.</div><button class="btn blk" data-act="retry">Reload</button></div>' +
       '<div class="card"><h2>Display</h2>' + chipRow("skin", [["system", "Match my phone"], ["light", "Light"], ["dark", "Dark"], ["hc", "High contrast"]], S.skin, "Skin") + chipRow("vib", [["1", "Vibrant"], ["0", "Plain"]], S.vib, "Position colors") + "</div>" +
       '<div class="ex">Build ' + esc(S.build || "") + "</div></div></div>";
@@ -1174,7 +1174,7 @@
       var fdMode = RBUI && S.fd.mode === "rules" ? "rules" : "players", fdSeg = "";
       screen = fdMode === "rules" ? RBUI.screen(S, { header: header, scroller: scroller }, fdSeg) : FDUI.screen(S, { header: header, scroller: scroller }, fdSeg);
     }
-    if (RP_ON && S.rp.open) screen = S.rpUi.screen(S, { header: header, scroller: scroller, irBadge: R.irBadge });   // Reports, opened from a heading or Settings
+    if (RP_ON && S.rp.open) screen = S.rpUi.screen(S, { header: header, scroller: scroller, irBadge: R.irBadge });   // Reports, opened from the heading icon
     var layer = "";
     if (!on && S.sheet === "move" && S.model && S.move) layer = moveSheet(S);
     else if (!on && S.sheet === "result" && S.model && S.submit && S.submit.okTitle) layer = resultSheet(S);

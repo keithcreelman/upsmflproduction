@@ -1,5 +1,5 @@
 /* UPS 2027 Reports (Keith 2026-12-04, #1619: sections "Fine for now let's build the injury report"; then, after seeing a 5th tab, "Let's keep it 4
-   ... embedded within the settings or have it pinned up top": Reports opens from an icon beside 🔍 in every heading and from Settings).
+   ... embedded within the settings or have it pinned up top": Reports opens from an icon beside 🔍 in every heading; "no need to put in settings").
    Reports: a hub with the approved owner-question sections (Lineups & injuries, Cap & contracts, Trades & moves, Draft & auction,
    Champions & records, Eras) and the first report, Lineups & injuries › Lineup check.
    Lineup check is the Saturday Injury Report on demand (Keith: "the injury report should follow the same structure and guidelines as our rules

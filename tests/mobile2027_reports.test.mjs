@@ -1,5 +1,6 @@
 // Reports (Keith 2026-12-04, #1619): sections "Fine for now let's build the injury report"; after seeing a 5th tab, "Let's keep it 4 ... embedded
-// within the settings or have it pinned up top" (so Reports opens from an icon beside 🔍 in every heading and from Settings); the injury report
+// within the settings or have it pinned up top", then "I like it in the header no need to put in settings" (so Reports opens only from an icon
+// beside 🔍 in every heading); the injury report
 // "should follow the same structure and guidelines as our rules in canon for violations". lib/reports.js draws the worker's /api/lineup-check
 // answer (the Saturday Injury Report's engine). Proven: the hub shows the approved sections (only those with a report are tappable); Part 1 is
 // "Opens when ... posts" before the Saturday post and never names a starter then; after it, the worker's own sentences, "Possible violation"
@@ -84,14 +85,15 @@ test("Failures and empty weeks say so; nothing reads as clean", () => {
   t.match(text(RP.screen(S0({ state: "ok", data: un }), H)), /Gride Not checked The lineup couldn’t be read, so it wasn’t judged\./);
 });
 
-test("Wiring: four tabs stay; Reports opens from an icon in every heading and from Settings, only where it ships; one read of /api/lineup-check", () => {
+test("Wiring: four tabs stay; Reports opens only from an icon in every heading, only where it ships; one read of /api/lineup-check", () => {
   const views = read("lib/views.js"), app = read("app.js"), data = read("lib/data.js"), css = read("styles.css");
   t.doesNotMatch(views, /REPORTS_NAV|bar5|"reports", "Reports"/, "no 5th tab (Keith: 'Let's keep it 4')");
   t.equal((views.match(/^    \["(home|team|market|league)", /gm) || []).length, 4, "the four tabs");
   t.match(views, /\(RP_ON \? '<button class="ib" data-act="rpshow" aria-label="Reports">' \+ RP_ICON \+ "<\/button>" : ""\)/, "an icon in every heading");
   t.match(views, /RP_ON = !!S\.rpUi && !!S\.rp && !on && !!S\.model;/);
   t.match(views, /if \(RP_ON && S\.rp\.open\) screen = S\.rpUi\.screen\(S, \{ header: header, scroller: scroller, irBadge: R\.irBadge \}\);/);
-  t.match(views, /data-act="rpshow" data-v=""><span><b>Reports<\/b>/, "a Reports row in Settings");
+  t.doesNotMatch(views, /rbrow" data-act="rpshow"/, "no Reports row in Settings (Keith: 'I don't like duplicating')");
+  t.equal((views.match(/data-act="rpshow"/g) || []).length, 1, "one way in: the heading icon");
   t.match(app, /else if \(act === "rpshow" && S\.rp\) \{ S\.rp\.open = true; S\.rp\.view = "hub";.*ensureReports\(false\); \}/);
   t.match(app, /if \(S\.fd\) S\.fd\.open = false; if \(S\.rp\) S\.rp\.open = false; render\(\);/, "a tab tap closes Reports");
   t.match(app, /S\.rpUi = S\.submitMode && U\.reports \? U\.reports : null;/);
