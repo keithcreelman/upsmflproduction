@@ -601,7 +601,7 @@
     if (C0.state === "loading" && C0.need) ensureSched(C0.need, force);   // the week before is read only when the cutoff has to step back (the schedule and the Worker's statuses together say so)
     if (C0.state === "ok") {
       for (var w = 1; w <= C0.week; w++) ensureWeekScores(w, force);
-      if (S.rp && S.rp.open && S.rp.view === "results") ensureResultWeeks(C0.week, force);   // Reports › Trade results: every finalized week's rosters and lineups
+      if (S.rp && S.rp.open && (S.rp.view === "results" || S.rp.view === "auction")) ensureResultWeeks(C0.week, force);   // Reports › Trade results and Auction value: every finalized week's rosters and lineups
       if (cur > C0.week) ensureWeekScores(cur, force);
       ensurePlayers(force);
       var sc = S.intel.sched[cur];
