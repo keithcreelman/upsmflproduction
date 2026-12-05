@@ -144,10 +144,11 @@
         "Benching a player does not undo a call-up or protect him from anything. Only the roster move counts.",
         "Roster size limits, the QB caps and IR relief all live under Cap & Roster Limits, not here.",
         "Lineup violations reset every season. Whatever you racked up last year does not follow you, and the count starts at zero each September.",
+        "Penalties climb within a season: the 1st is a warning, the 2nd costs a 4th-round pick and $5K, the 3rd a 2nd-round pick and another $5K, the 4th goes to a league vote on keeping you (plus $10K if you stay), and the 5th is automatic expulsion. It counts once a week, however many starters were wrong.",
         "The clock that matters is 24 hours before that player's kickoff. Ruled out Friday for a Sunday game and you start him anyway, that is a violation. Ruled out Saturday night, it is not - you had no real chance to react.",
-        "Monday night is different: your deadline is Saturday 8pm, not 24 hours before kickoff. By Sunday evening the rest of your roster has already played and locked, so there is nothing left to reassess.",
-        "If you had nobody eligible to put in his place, it is not a violation. You cannot be penalized for a move you could not make.",
-        "A short lineup is judged at the end of the week, not at kickoff, because you can still pick someone up. A player who is out locks that slot the second his game starts.",
+        "Sunday night and Monday night games are different: your deadline is Saturday 8pm, not 24 hours before kickoff. By Sunday evening the rest of your roster has already played and locked, so there is nothing left to reassess.",
+        "Having nobody eligible to put in his place does not excuse it. It still counts: the rule measures the notice you had, not your bench.",
+        "A short lineup is judged at the end of the week, not at kickoff, because you can still pick someone up. Until then it shows as at risk. A player who is out locks that slot the second his game starts.",
         "This applies every week of the season, playoffs included, whether or not you have anything to play for. It is a league mandate not to throw in the towel and it feeds the all-time records."
       ],
       "open_questions": [
