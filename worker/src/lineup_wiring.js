@@ -38,7 +38,7 @@
 import {
   evaluateLineup, composeLineupDm, bookLineupViolation,
   injuryHistoryForWeek, injuryObservedFrom, statusAsOf, lastInjuryPollUnix,
-  lineupLadderRung, REQUIRED_STARTERS,
+  lineupLadderRung, lineupLadderLabel, noticeMarkUnix, REQUIRED_STARTERS,
 } from "./lineup_compliance.js";
 import { credentialSafeFetch as fetch } from "./mfl_session_guard.js";
 // Discord helpers are imported LAZILY, inside the send path only. Statically
@@ -570,7 +570,7 @@ function rosteredOutDoubtfulByTeam({ rosters, players, history, sched, names, no
       if (status !== "OUT" && status !== "DOUBTFUL") continue;
       if (!byFid.has(fid)) byFid.set(fid, { fid, name: (names && names[fid]) || `Team ${fid}`, rows: [] });
       byFid.get(fid).rows.push({
-        name: info.name || r.id, pos: info.position || "", team: info.team,
+        player_id: r.id, name: info.name || r.id, pos: info.position || "", team: info.team,
         status, kickoff: (sched && sched.kickoffByTeam || {})[info.team] || 0,
       });
     }
@@ -773,3 +773,134 @@ export async function runLineupSaturdayAnnounce(env, { season, leagueId, week, n
     body: part1, part2_chunks: part2Chunks, preview: skipLog,
   };
 }
+
+// ── 4. the in-app Lineup check (Reports tab, Keith 2026-12-04) ─────────────
+//
+// The 2.0 Beta's Reports › Lineups & injuries › Lineup check. Keith: "the
+// injury report should follow the same structure and guidelines as our rules
+// in canon for violations." So it is the Saturday Injury Report, computed the
+// same way (evaluateFranchiseWeek, final:false, rosteredOutDoubtfulByTeam),
+// plus the §B3 IR view. Nothing here decides a rule; nothing here writes.
+//
+// LINEUPS STAY PRIVATE UNTIL THE SATURDAY POST. Part 1 names starters, and an
+// opponent's lineup is not public before the league's own Saturday thread
+// says it is. So Part 1 is returned only once that week's Saturday post has
+// gone out (ups_lineup_sat_announce_log), exactly the moment the same lines
+// become public in Discord. Before then: { part1: { state: "before_post" } }.
+// Parts 2 and 3 come from rosters and MFL's injury report only (no lineups),
+// so they are always returned.
+//
+// FAIL CLOSED like the rest of this module: an unreadable input is reported
+// as unknown for that part, never as "nobody hurt" or "everyone clean".
+
+// §B3 / T2.1 IR-type designations: byte-for-byte the predicate the worker's
+// deactivate_ir gate uses (index.js, "§B3 IR eligibility, enforced
+// SERVER-SIDE"); tests/lineup_check_report.test.mjs holds the two together.
+// RETIRED is not eligible (canon D2 is a different mechanic).
+// §B3: IR players don't count toward the 27-active minimum, so a team at 27
+// active cannot use IR at all.
+export const ACTIVE_ROSTER_MINIMUM = 27;
+
+export function irDesignationEligible(desig) {
+  const d = _s(desig).toUpperCase();
+  return d.indexOf("IR") === 0        // IR, IR-PUP, IR-NFI
+      || d.indexOf("SUSPEND") === 0   // Suspended
+      || d.indexOf("HOLDOUT") === 0   // canon T2.1
+      || d.indexOf("COVID") >= 0;     // legacy §B3
+}
+
+// player_id -> MFL designation, from MFL's league-agnostic injuries export.
+// No L= (sending it makes MFL answer with an empty list; see the deactivate_ir
+// gate). null when unreadable.
+export async function mflInjuryDesignations(season) {
+  const d = await _json(`${MFL_API}/${season}/export?TYPE=injuries&JSON=1`);
+  const block = d && d.injuries;
+  if (!block) return null;
+  const out = {};
+  for (const r of _arr(block.injury)) { const id = _s(r && r.id); if (id) out[id] = _s(r && r.status); }
+  return out;
+}
+
+export async function buildLineupCheck(env, { season, leagueId, week, nowUnix }) {
+  const db = env && env.UPS_MFL_DB;
+  if (!db) return { ok: false, error: "no_db" };
+  const now = Number(nowUnix) || Math.floor(Date.now() / 1000);
+  const [players, rosters, byes, sched, names, desig] = await Promise.all([
+    playerIndex(season, leagueId),
+    leagueRosters(season, leagueId, env.MFL_COOKIE),
+    byeTeams(season, week),
+    weekSchedule(season, week),
+    franchiseNames(season, leagueId),
+    mflInjuryDesignations(season),
+  ]);
+  if (!players || !rosters || !sched) return { ok: false, error: "inputs_unreadable" };
+  const nameOf = (fid) => (names && names[fid]) || `Team ${fid}`;
+  const history = await injuryHistoryForWeek(env, { season, week });
+  const asOf = lastInjuryPollUnix(history) || 0;
+
+  // Counted violations this season: rulings the commissioner CONFIRMED and that
+  // were POSTED to the league (a booked candidate is never an offense; a ruling
+  // not yet posted is not yet public). One indexed read (PK season, league_id,
+  // fid, week).
+  const counted = {};
+  const { results: cr } = await db.prepare(
+    `SELECT fid, COUNT(*) AS n FROM ups_lineup_rulings
+      WHERE season=? AND league_id=? AND ruling='confirmed' AND status='posted' GROUP BY fid`
+  ).bind(Number(season), String(leagueId)).all();
+  for (const r of (cr || [])) counted[_fid(r.fid)] = Number(r.n) || 0;
+  const ladder = (fid) => { const n = counted[fid] || 0; return { counted: n, next: lineupLadderLabel(n + 1) }; };
+
+  // Part 1: only once this week's Saturday post is out (see the header).
+  const posted = await db.prepare(
+    `SELECT posted_unix FROM ups_lineup_sat_announce_log WHERE season=? AND league_id=? AND week=?`
+  ).bind(Number(season), String(leagueId), Number(week)).first();
+  let part1;
+  if (!posted) {
+    part1 = { state: "before_post" };
+  } else {
+    const observedFrom = await injuryObservedFrom(env, { season, week });
+    const clean = [], teams = [];
+    for (const fid of Object.keys(rosters).sort()) {
+      const ev = await evaluateFranchiseWeek(env, {
+        season, leagueId, fid, week, roster: rosters[fid], players, sched, byes, history, observedFrom, final: false, nowUnix: now,
+      });
+      if (ev.skipped) { teams.push({ fid, name: nameOf(fid), verdict: "unchecked", reason: ev.reason, lines: [], ...ladder(fid) }); continue; }
+      if (ev.result.verdict === "clean") { clean.push({ fid, name: nameOf(fid) }); continue; }
+      const lines = [...ev.result.violations, ...ev.result.advisories].map((l) => {
+        const team = l.player_id && players[l.player_id] ? players[l.player_id].team : "";
+        const kickoff = team ? ((sched.kickoffByTeam || {})[team] || 0) : 0;
+        return { player_id: l.player_id || "", verdict: l.verdict, reason: l.reason, detail: l.detail, kickoff, notice: kickoff ? noticeMarkUnix(kickoff) : 0 };
+      });
+      teams.push({ fid, name: nameOf(fid), verdict: ev.result.verdict, lines, ...ladder(fid) });
+    }
+    part1 = { state: "ok", posted_unix: Number(posted.posted_unix) || 0, clean, teams };
+  }
+
+  // Part 2: the Saturday thread's Part 2, active rosters only.
+  const part2 = { state: "ok", teams: rosteredOutDoubtfulByTeam({ rosters, players, history, sched, names, nowUnix: now }) };
+
+  // Part 3: §B3. Active players MFL lists with an IR-type designation (may
+  // move to IR; not a team at 27 active, §B3), and IR players MFL no longer
+  // lists with one.
+  let part3;
+  if (!desig) {
+    part3 = { state: "unknown" };
+  } else {
+    const can = [], off = [];
+    for (const fid of Object.keys(rosters).sort()) {
+      const rows = rosters[fid] || [];
+      const active = rows.filter((r) => r.status === "ROSTER").length;
+      for (const r of rows) {
+        const info = players[r.id] || {};
+        const d = desig[r.id] || "";
+        const row = { fid, name: nameOf(fid), player_id: r.id, player: info.name || r.id, pos: info.position || "", team: info.team || "", designation: d };
+        if (r.status === "ROSTER" && irDesignationEligible(d)) can.push({ ...row, at_floor: active <= ACTIVE_ROSTER_MINIMUM });
+        else if (/^INJURED/.test(r.status) && !irDesignationEligible(d)) off.push(row);
+      }
+    }
+    part3 = { state: "ok", can, off };
+  }
+
+  return { ok: true, season: Number(season), week: Number(week), generated_unix: now, injury_as_of: asOf, part1, part2, part3 };
+}
+

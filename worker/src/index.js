@@ -65,7 +65,7 @@ import {
   evaluateLineup, bookLineupViolation, lineupStandings, voidLineupViolation,
   composeLineupDm, lineupLadderLabel, normalizeInjuryStatus,
 } from "./lineup_compliance.js";
-import { runLineupDmSweep, runLineupBooking, runLineupBookingFastPath, runLineupSaturdayAnnounce } from "./lineup_wiring.js";
+import { runLineupDmSweep, runLineupBooking, runLineupBookingFastPath, runLineupSaturdayAnnounce, buildLineupCheck } from "./lineup_wiring.js";
 import { sendLineupCorrectionDm } from "./lineup_correction.js";
 import { listLineupCases, recordLineupRuling, previewLineupNotice, postLineupNotice, verifyLineupSanction, verifyInjuryThread, runLineupAutoPublish, alertMassBooking, alertBookingSkips, previewStandingRule } from "./lineup_rulings.js";
 import { checkForfeitedPicks, reconcileForfeitedPicks, selectForfeitedPick, markForfeitedPicks } from "./lineup_forfeits.js";
@@ -20120,6 +20120,8 @@ const upsWorker = {
         ["/api/player-routes", 300], ["/api/player-ngs", 300], ["/api/player-ftn", 300],
         ["/api/player-splits", 300], ["/api/team-pace", 300], ["/api/nfl-current-teams", 300],
         ["/api/player-status", 300], ["/api/standings", 120],
+        // Reports › Lineup check (Keith 2026-12-04): 12 MFL lineup reads + a few small D1 reads per miss, so one copy per 5 minutes.
+        ["/api/lineup-check", 300],
       ]);
       const STAT_CACHE_PATHS = new Set(STAT_CACHE_TTL.keys());
       let statCacheKey = null;
@@ -20403,6 +20405,29 @@ const upsWorker = {
           const season = parseInt(safeStr(url.searchParams.get("season")) || String(YEAR || ""), 10) || new Date().getUTCFullYear();
           const out = await loadPlayerStatus(db, { season });
           return statOk({ ok: true, season, generated_utc: new Date().toISOString(), ...out });
+        } catch (e) {
+          return jsonOut(500, { ok: false, error: String(e && e.message || e) });
+        }
+      }
+
+      // ── GET /api/lineup-check?L=&YEAR=[&W=] ── (Reports › Lineup check, Keith 2026-12-04)
+      // The Saturday Injury Report, on demand, by the same §G3 engine (lineup_wiring.js buildLineupCheck), plus the
+      // §B3 IR view. Read-only: nothing is booked, ruled, posted or written. Part 1 (which names starters) is empty
+      // until that week's Saturday post has gone out; Parts 2 and 3 use rosters and MFL's injury report only.
+      // W defaults to the injury-poll week the hourly lineup jobs use (_injuryPollWeek); 0 = no game week.
+      if (path === "/api/lineup-check" && request.method === "GET") {
+        try {
+          if (!env.UPS_MFL_DB) return jsonOut(503, { ok: false, reason: "D1 not bound" });
+          const lcLeague = safeStr(L).replace(/\D/g, "");
+          if (!lcLeague) return jsonOut(400, { ok: false, error: "L required" });
+          const lcSeason = parseInt(String(YEAR || ""), 10);
+          if (!(lcSeason > 2000)) return jsonOut(400, { ok: false, error: "YEAR required" });
+          const wq = parseInt(safeStr(url.searchParams.get("W")), 10);
+          const lcWeek = wq >= 1 && wq <= 17 ? wq : await _injuryPollWeek(lcSeason);
+          if (!lcWeek) return statOk({ ok: true, season: lcSeason, week: 0, no_week: true });
+          const r = await buildLineupCheck(env, { season: lcSeason, leagueId: lcLeague, week: lcWeek });
+          if (!r || !r.ok) return jsonOut(503, { ok: false, error: (r && r.error) || "unreadable", note: "The lineup check couldn't be built right now; nothing was guessed." });
+          return statOk(r);
         } catch (e) {
           return jsonOut(500, { ok: false, error: String(e && e.message || e) });
         }
