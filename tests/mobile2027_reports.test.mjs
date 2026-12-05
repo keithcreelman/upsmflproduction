@@ -60,10 +60,10 @@ test("The hub (Keith 2026-12-05): Current Status and Activity & Records; the Thi
   t.deepEqual(RP.GROUPS.map((g) => g.name), ["Current Status", "Activity & Records"]);
   t.match(tx, /^‹ Reports Week 13 · 2026 season This week 3 lineups at risk Current Status Lineup check Is my lineup legal\? Who’s hurt\? ›/);
   t.match(h, /data-act="rpclose" aria-label="Close Reports"/, "the hub closes back to the screen it was opened from");
-  t.equal((h.match(/data-act="rpopen"/g) || []).length, 7, "the This week tile and Lineup check, Cap room, Contract limits, Roster activity, Trade activity, Trade results");
+  t.equal((h.match(/data-act="rpopen"/g) || []).length, 8, "the This week tile and Lineup check, Cap room, Contract limits, Roster activity, Trade activity, Trade results, Auction value");
   t.match(tx, /Cap room Who has space\? Who’s at a roster limit\? › Contract limits Loaded, 3-year and MYMs against the limits › Activity & Records · seasons or dates Roster activity Pickups, blind-bid wins and what they cost › Trade activity Who’s dealing, with whom, and what moved ›/);
-  t.match(tx, /Trade results Points while rostered, each side › Auction value What each team spent and what it’s scored Planned Champions & records Titles, finishes and records Planned Eras How the league has changed Planned$/);
-  t.equal((h.match(/rpplan" aria-disabled="true"/g) || []).length, 3, "planned rows are not buttons");
+  t.match(tx, /Trade results Points while rostered, each side › Auction value What each buy scored for the team that won it › Champions & records Titles, finishes and records Planned Eras How the league has changed Planned$/);
+  t.equal((h.match(/rpplan" aria-disabled="true"/g) || []).length, 2, "planned rows are not buttons (Champions & records, Eras)");
 });
 
 test("Lineup check: one list by team; problem teams first, violations before advisories; short lines from reason codes, never the worker's sentence", () => {
@@ -497,16 +497,82 @@ test("Trade results: each trade leads with what each side got, then Total, Start
   t.match(app, /if \(S\.rp\) S\.rp\.boxNeed = \[\];[^\n]*\n    appEl\.innerHTML = U\.views\.app\(S\);/);
   t.match(app, /if \(S\.rp && S\.rp\.open && S\.rp\.boxNeed && S\.rp\.boxNeed\.length\) S\.rp\.boxNeed\.forEach\(function \(pid\) \{ ensureBox\(pid, false\); \}\);/, "the same per-player game read as the Breakdown");
   t.match(app, /else if \(v === "results"\) \{ S\.rp\.view = v; render\(\); fdTop\(\); ensureTx\(false\); ensurePerformance\(false\); \}/);
-  t.match(app, /if \(S\.rp && S\.rp\.open && S\.rp\.view === "results"\) ensureResultWeeks\(C0\.week, force\);/, "every finalized week's rosters once the cutoff is known");
+  t.match(app, /if \(S\.rp && S\.rp\.open && \(S\.rp\.view === "results" \|\| S\.rp\.view === "auction"\)\) ensureResultWeeks\(C0\.week, force\);/, "every finalized week's rosters once the cutoff is known (Trade results and Auction value)");
+  t.match(app, /else if \(v === "auction"\) \{ S\.rp\.view = v; render\(\); fdTop\(\); ensureTx\(false\); ensurePerformance\(false\); ensureAuction\(false\); \}/);
+  t.match(app, /var RV = U\.auctionReview;\n    if \(RV && Array\.isArray\(RV\.wins\)\) \{ S\.rp\.auc = \{ state: "ok", data: RV, at: 0 \}; return; \}/, "the review copy's snapshot, no request");
+  t.match(app, /else if \(S\.rp\.view === "auction"\) \{ ensureTx\(true\); ensurePerformance\(true\); ensureAuction\(true\); \}/);
+
   t.match(app, /else if \(S\.rp\.view === "results"\) \{ ensureTx\(true\); ensurePerformance\(true\); \}/);
   t.match(app, /intelRead\(S\.intel\.ros, x, function \(f\) \{ return loader\.loadRosterWeek\(x, f\); \}/, "each finalized week's roster status");
   t.match(app, /ensureLeague\(\);\n      if \(S\.rp && S\.rp\.open\) ensureRpOpen\(\);/);
-  t.match(app, /if \(v === "trades" \|\| v === "tradeteam" \|\| v === "roster" \|\| v === "results"\) ensureTx\(false\);\n    if \(v === "results"\) ensurePerformance\(false\);/);
+  t.match(app, /if \(v === "trades" \|\| v === "tradeteam" \|\| v === "roster" \|\| v === "results" \|\| v === "auction"\) ensureTx\(false\);\n    if \(v === "results" \|\| v === "auction"\) ensurePerformance\(false\);\n    if \(v === "auction"\) ensureAuction\(false\);/);
   const data = read("lib/data.js");
   t.match(data, /rosterWeek: function \(w\) \{ return base \+ "\/api\/mfl-export\?" \+ q\(\{ TYPE: "rosters", L: L, YEAR: Y, JSON: 1, W: w \}\); \}/);
   t.match(data, /\.concat\(\["projectedScores", "transactions", "futureDraftPicks", "rosters"\]\)/, "allowed only where transactions are");
   const DATA = require(path.join(SRC, "lib/data.js"));
   t.equal(DATA.check("https://w.example/api/mfl-export?TYPE=rosters&L=74598&YEAR=2026&JSON=1&W=3", "https://w.example").ok, false, "the Preview build still refuses it");
+  t.match(data, /\{ path: "\/api\/auction-results", query: \["L", "YEAR"\] \}/);
+  t.match(data, /if \(!d \|\| d\.ok !== true \|\| !Array\.isArray\(d\.wins\)\) return \{ state: "error"/, "fails closed without the wins list");
+});
+
+test("Auction value: only verified wins count; credit to the buyer until its first trade or drop; the VERIFIED applied contract (or unverified); sorts; team + auction filters", () => {
+  const TX = require(path.join(SRC, "lib/transactions.js")), ST = require(path.join(SRC, "lib/standings.js"));
+  const day = (mo, d, hr) => Date.UTC(2026, mo - 1, d, hr || 17) / 1000;
+  const AW = (pid, fid, dollars, at) => ({ type: "AUCTION_WON", timestamp: String(at), franchise: fid, transaction: pid + "|" + dollars + "|" });
+  const rows = [AW("13001", "0001", 20000, day(7, 27)), AW("13001", "0002", 4000, day(7, 15)), AW("13002", "0002", 10000, day(5, 27)), AW("13006", "0003", 40000, day(7, 28)),
+    { type: "FREE_AGENT", timestamp: String(day(9, 15)), franchise: "0002", transaction: "|13002," },
+    { type: "BBID_WAIVER", timestamp: String(day(9, 19)), franchise: "0002", transaction: "13002,|3000|" },
+    { type: "TRADE", timestamp: String(day(9, 22)), franchise: "0001", franchise2: "0003", franchise1_gave_up: "13001,", franchise2_gave_up: "" }];
+  const team = (id, starters, bench) => ({ id, player: starters.map(([pid, sc]) => ({ id: pid, status: "starter", score: sc })).concat((bench || []).map(([pid, sc]) => ({ id: pid, status: "nonstarter", score: sc }))) });
+  const wr = (fr) => ({ state: "ok", data: { weeklyResults: { matchup: fr } } });
+  const W = { 1: wr([{ franchise: [team("0001", [["13001", "15"]]), team("0002", [["13002", "8"]])] }, { franchise: [team("0003", [], [["13006", "50"]])] }]),
+    2: wr([{ franchise: [team("0001", [["13001", "12"]]), team("0002", [])] }, { franchise: [team("0003", [["13006", "5"]])] }]),
+    3: wr([{ franchise: [team("0003", [["13001", "30"]]), team("0002", [["13002", "9"]])] }]) };
+  const g = (mo, d, ...clubs) => ({ kickoff: String(day(mo, d, 21)), teams: clubs.map((id) => ({ id })) });
+  const cal = { state: "ok", data: { days: { "1": [g(9, 10), g(9, 14)], "2": [g(9, 17), g(9, 21)], "3": [g(9, 24), g(9, 28)] } } };
+  const sc = { state: "ok", data: { scores: { "99999": 1 } } }, rw = { state: "ok", data: { rosters: { franchise: [] } } };
+  const P = (id, name, pos) => ({ id, name, pos, nflTeam: "MIA" });
+  const wins = [{ pid: "13001", fid: "0001", src: "faa", bid: 20, at: day(7, 27), ver: "multi", cl: 3, tcv: 60, ys: [12, 24, 24], proof: { on: "2026-09-20", how: "roster" } },
+    { pid: "13002", fid: "0002", src: "era", bid: 10, at: day(5, 27), ver: "default", cl: 1, tcv: 10, ys: [10], proof: { on: "2026-09-14", how: "roster" }, fix: true, later: { kind: "mym", at: day(9, 10) } },
+    { pid: "13005", fid: "0004", src: "faa", bid: 1, at: day(8, 1), ver: "unverified", cl: null, tcv: null, ys: null, proof: null, why: "no MFL roster record after the Aug 2 submission" },
+    { pid: "13006", fid: "0003", src: "faa", bid: 40, at: day(7, 28), ver: "default", cl: 1, tcv: 40, ys: [40], proof: { on: "2026-12-05", how: "roster" } }];
+  const mk = (auc) => ({ model: { season: 2026, week: 4, teams: ACT_TEAMS, byId: { "13001": P("13001", "Al One", "RB"), "13002": P("13002", "Ray Two", "WR"), "13005": P("13005", "Five Guy", "WR"), "13006": P("13006", "Six Guy", "TE") } }, nowMs: NOW, me: { signedIn: true, fid: "0002" }, flags: {}, tx: { f: "all", fid: "" },
+    lgd: { tx: { state: "ok", data: { transactions: { transaction: rows } } } }, intel: { cal, players: { state: "ok" }, wk: W, scores: { 1: sc, 2: sc, 3: sc }, ros: { 1: rw, 2: rw, 3: rw }, box: {} },
+    rp: { view: "auction", who: "all", lc: { state: "idle" }, auc: auc === undefined ? { state: "ok", data: { ok: true, wins } } : auc } });
+  globalThis.UPS2027 = { format: require(path.join(SRC, "lib/format.js")), transactions: TX, standings: ST, tabviews: { completion: () => ({ state: "ok", week: 3 }) }, trades: { tokenLabel: (S2, x) => x } };
+  const order = (tx) => (tx.match(/(Dealer|Partner(?: Yours)?|Picker|Quiet) Buys ▸/g) || []).map((x) => x.split(" ")[0]).join(",");
+  let S = mk(), tx = text(RP.screen(S, H));
+  t.match(tx, /Team All teams .* Auction All auctions FA Auction ERA Sort Starter points Total points Starter per \$1K bids Total winning bids/, "team, auction-type and sort controls");
+  t.match(tx, /3 FA Auction 1 ERA \$71K bids Points through Week 3/);
+  t.match(tx, /1 MFL auction row not counted: not a verified win/, "the Jul 15 test-run row");
+  t.match(tx, /1 verified win missing from MFL’s log/, "a listed win MFL doesn't show is flagged, still listed");
+  t.match(tx, /1 contract unverified/);
+  t.match(tx, /Sorted by Starter points\./, "Starter points is the default sort");
+  t.equal(order(tx), "Dealer,Partner,Picker,Quiet");
+  t.match(tx, /Dealer Buys ▸ 1 buy · \$20K bids Starter 27\.0 · Total 27\.0 · 1\.4 per \$1K bids/, "efficiency = credited Starter ÷ winning bids in $1K (27 ÷ 20)");
+  t.match(tx, /Picker Buys ▸ 1 buy · \$40K bids Starter 5\.0 · Total 55\.0 · 0\.1 per \$1K bids/, "Week 3's traded-in Al One is never Picker's auction credit");
+  S.rp.aSort = "total"; t.equal(order(text(RP.screen(S, H))), "Picker,Dealer,Partner,Quiet");
+  S.rp.aSort = "per"; tx = text(RP.screen(S, H)); t.equal(order(tx), "Dealer,Partner,Picker,Quiet"); t.match(tx, /Sorted by Starter points per \$1K of winning bids\./);
+  S.rp.aSort = "bids"; t.equal(order(text(RP.screen(S, H))), "Picker,Dealer,Partner,Quiet");
+  S.rp.aSort = ""; S.rp.aType = "era"; tx = text(RP.screen(S, H));
+  t.match(tx, /1 ERA \$10K bids/); t.doesNotMatch(tx, /FA Auction \$|Dealer Buys/, "ERA on its own: teams with no ERA buy show none");
+  t.match(tx, /Partner Yours Buys ▸ 1 buy · \$10K bids Starter 8\.0/);
+  S.rp.aType = "faa"; tx = text(RP.screen(S, H)); t.match(tx, /3 FA Auction \$61K bids/); t.match(tx, /Partner Yours No auction wins/);
+  S.rp.aType = ""; S.rp.aFid = "0001"; tx = text(RP.screen(S, H)); t.equal(order(tx), "Dealer", "one team"); t.match(tx, /1 FA Auction 0 ERA \$20K bids/);
+  S.rp.aFid = "0002"; S.rp.aType = "faa"; t.match(text(RP.screen(S, H)), /No auction wins for Partner in this selection\./);
+  S.rp.aFid = ""; S.rp.aType = "";
+  S.rp.ex = { "auc:0001": true, "auc:0001:13001": true, "auc:0002": true, "auc:0002:13002": true, "auc:0004": true, "auc:0004:13005": true }; tx = text(RP.screen(S, H));
+  t.match(tx, /FA Auction · won Jul 27 · bid \$20K Year 1 cap hit \$12K Applied: 3 yrs · TCV \$60K · 2026 \$12K · 2027 \$24K · 2028 \$24K Verified on MFL Sep 20\. Credited to Dealer until traded to Picker on Sep 22\./, "Year 1 cap hit + the applied schedule; the bid stays the bid");
+  t.match(tx, /Expired Rookie Auction · won May 27 · bid \$10K Year 1 cap hit \$10K Applied: 1 yr \(default\) · 2026 \$10K Verified on MFL Sep 14\. A reverted submission isn’t counted\. Later MYM \(Sep 10\) isn’t the auction contract\. Credited to Partner until dropped on Sep 15\./, "a correction and a later change");
+  t.match(tx, /Five Guy WR \$1K · unverified .* Contract unverified: no MFL roster record after the Aug 2 submission\./, "no terms shown without proof");
+  t.doesNotMatch(tx, /no multi-year contract submitted|Year 1 cap hit \$1K/);
+  t.match(tx, /Wk 1 Start 15\.0 .* Wk 2 Start 12\.0/); t.doesNotMatch(tx, /Wk 3 Start 30\.0|Wk 3 Start 9\.0/, "after the first trade or drop nothing is credited");
+  t.match(tx, /Bids = winning bids\. Per \$1K bids = Starter points ÷ winning bids in \$1K\. Points count only while the winning team held him, until its first trade or drop; a later re-add is a waiver pickup\./);
+  t.match(text(RP.screen(mk({ state: "loading" }), H)), /Loading auction results…/);
+  t.match(text(RP.screen(mk({ state: "error" }), H)), /Auction value couldn’t be read\. Try again/, "fails closed");
+  S = mk({ state: "ok", data: { ok: true, wins, review: { note: "Review copy: verified auction records as of Dec 5" } } }); t.match(text(RP.screen(S, H)), /Review copy: verified auction records as of Dec 5/);
+  // the app's change handler keeps the three selects in S.rp
+  t.match(read("app.js"), /\/\^rpa\(fid\|type\|sort\)\$\/\.test\(el\.getAttribute\("data-act"\) \|\| ""\)\) \{ var aa = el\.getAttribute\("data-act"\); S\.rp\[aa === "rpafid" \? "aFid" : aa === "rpatype" \? "aType" : "aSort"\] = String\(el\.value \|\| ""\); render\(true\); return; \}/);
 });
 
 test("Wiring: four tabs stay; Reports opens only from an icon in every heading, only where it ships; one read of /api/lineup-check", () => {

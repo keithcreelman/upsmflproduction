@@ -90,8 +90,12 @@ TEST_EDITS["index.html"].push(['<script src="lib/reports.js"></script>\n<script 
 // #1572 review: the Beta REVIEW copy (build.mjs --beta --review): view only, labeled as a review copy. Never part of the live Beta (BETA_EDITS).
 export const REVIEW_EDITS = {
   "config.js": [['\n  contractWrites: false,', '\n  contractWrites: false,\n  writes: false,']],
-  "index.html": [["<title>UPS 2.0 BETA</title>", "<title>UPS 2.0 BETA · REVIEW COPY</title>"]],
+  "index.html": [["<title>UPS 2.0 BETA</title>", "<title>UPS 2.0 BETA · REVIEW COPY</title>"],
+    // Reports › Auction value (Keith 2026-12-05): the review copy reads a reviewed snapshot of the verified auction wins until #1632 is released
+    ['<script src="lib/reports.js"></script>', '<script src="lib/reports.js"></script>\n<script src="lib/auction_review.js"></script>']],
 };
+// Files ONLY the Beta review copy carries (never the live Beta, the Test target or the Preview): data snapshots that stand in for an unreleased read.
+export const REVIEW_FILES = ["lib/auction_review.js"];
 export function applyTestEdits(name, text, map = TEST_EDITS) {
   const edits = map[name] || [];
   let out = text; const problems = [];
@@ -585,7 +589,7 @@ export function build(outDir, srcDir = SRC, git = gitState, sharedDir = SHARED_D
   if (opts.target && !live) problems.push(`unknown build target "${opts.target}"`);
   const present = listSrc(srcDir);
   for (const f of FILES) if (!present.includes(f)) problems.push(`missing from src/: ${f}`);
-  for (const f of present) if (!FILES.includes(f) && !TEST_FILES.includes(f)) problems.push(`not on the allowlist (add it to FILES on purpose, or remove it): ${f}`);
+  for (const f of present) if (!FILES.includes(f) && !TEST_FILES.includes(f) && !REVIEW_FILES.includes(f)) problems.push(`not on the allowlist (add it to FILES on purpose, or remove it): ${f}`);
   for (const f of TEST_FILES) if (!present.includes(f)) problems.push(`missing from src/: ${f}`);
   const files = [];
   for (const f of FILES) {
@@ -617,6 +621,13 @@ export function build(outDir, srcDir = SRC, git = gitState, sharedDir = SHARED_D
     if (test && (text.includes("74598") || text.includes(PROD_WORKER))) problems.push(`${f}: the test build still names the production league or worker`);
     if (beta && text.includes(TEST_WORKER)) problems.push(`${f}: the beta build names the test worker`);
     problems.push(...scan(f, text), ...(f === SUBMIT_FILE ? scanSubmit(f, text) : scanWriteCode(f, text, test ? TEST_CSP : EXPECTED_CSP)));
+    files.push({ path: f, bytes: buf.length, sha256: sha(buf), buf });
+  }
+  if (review) for (const f of REVIEW_FILES) {
+    if (!present.includes(f)) { problems.push(`missing from src/: ${f}`); continue; }
+    const buf = fs.readFileSync(path.join(srcDir, f)), text = buf.toString("utf8");
+    if (text.includes(TEST_WORKER)) problems.push(`${f}: the review copy names the test worker`);
+    problems.push(...scan(f, text), ...scanWriteCode(f, text, EXPECTED_CSP));
     files.push({ path: f, bytes: buf.length, sha256: sha(buf), buf });
   }
   const lock = readLock(lockPath);
