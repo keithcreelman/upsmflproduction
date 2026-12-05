@@ -565,6 +565,10 @@
   function fdTop() { var sc = document.getElementById("scroll"); if (sc) sc.scrollTop = 0; }
   var fdTimer = null;
   function fdTyped() { if (fdTimer) clearTimeout(fdTimer); fdTimer = setTimeout(function () { fdTimer = null; render(true); }, 200); }
+  // Reports › Trade results (points while rostered): MFL's weekly rosters and lineups for every finalized week, the same read Scores and Standings make
+  function ensureResultWeeks(wk, force) {
+    for (var w = 1; w <= wk; w++) (function (x) { var rec = S.intel.wk[x]; if (!rec || (force && rec.state === "error")) intelRead(S.intel.wk, x, function (f) { return loader.loadWeekly(x, f); }, !!(force && rec)); })(w);
+  }
   function ensurePerformance(force) {
     if (S.sample.on || !S.model || !S.model.week) return;
     var cur = S.model.week, rec = S.intel.mu[cur];
@@ -582,6 +586,7 @@
     if (C0.state === "loading" && C0.need) ensureSched(C0.need, force);   // the week before is read only when the cutoff has to step back (the schedule and the Worker's statuses together say so)
     if (C0.state === "ok") {
       for (var w = 1; w <= C0.week; w++) ensureWeekScores(w, force);
+      if (S.rp && S.rp.open && S.rp.view === "results") ensureResultWeeks(C0.week, force);   // Reports › Trade results: every finalized week's rosters and lineups
       if (cur > C0.week) ensureWeekScores(cur, force);
       ensurePlayers(force);
       var sc = S.intel.sched[cur];
@@ -2106,7 +2111,7 @@
     else if (act === "capall") { S.sheet = "capall"; render(); ensureFdp(false); }
     else if (act === "rpshow" && S.rp) { S.rp.open = true; S.rp.view = "hub"; S.sheet = null; S.profile = null; if (S.fd) S.fd.open = false; render(); fdTop(); ensureReports(false); }   // Reports, from the icon in every heading
     else if (act === "rpclose" && S.rp) { S.rp.open = false; S.rp.drOpen = ""; render(); fdTop(); }
-    else if (act === "rpopen" && S.rp) { if (v === "lineup") { S.rp.view = "lineup"; render(); fdTop(); ensureReports(false); } else if (v === "cap" || v === "limits") { S.rp.view = v; render(); fdTop(); if (v === "limits") ensureMymUsed(false); } else if (v === "trades" || v === "roster") { S.rp.view = v; render(); fdTop(); ensureTx(false); } }   // Reports
+    else if (act === "rpopen" && S.rp) { if (v === "lineup") { S.rp.view = "lineup"; render(); fdTop(); ensureReports(false); } else if (v === "cap" || v === "limits") { S.rp.view = v; render(); fdTop(); if (v === "limits") ensureMymUsed(false); } else if (v === "trades" || v === "roster") { S.rp.view = v; render(); fdTop(); ensureTx(false); } else if (v === "results") { S.rp.view = v; render(); fdTop(); ensureTx(false); ensurePerformance(false); } }   // Reports
     // Reports › Trade activity › a team's trades, inside Reports; Back returns to Trade activity where it was (Keith 2026-12-05)
     else if (act === "rptt" && S.rp) { var sc0 = document.getElementById("scroll"); S.rp.taScroll = sc0 ? sc0.scrollTop : 0; S.rp.ttFid = el.getAttribute("data-fid") || ""; S.rp.drOpen = ""; S.rp.view = "tradeteam"; render(); fdTop(); }
     else if (act === "rpttback" && S.rp) { S.rp.drOpen = ""; S.rp.view = "trades"; render(); var sc1 = document.getElementById("scroll"); if (sc1) sc1.scrollTop = S.rp.taScroll || 0; }
@@ -2121,7 +2126,7 @@
     else if (act === "rpcapback" && S.rp) { S.rp.view = "cap"; render(); var sc3 = document.getElementById("scroll"); if (sc3) sc3.scrollTop = S.rp.capScroll || 0; }
     else if (act === "rpteam" && S.rp) { S.rp.open = false; S.teamId = el.getAttribute("data-fid"); setPref("team", S.teamId); S.tab = "team"; S.open = {}; S.sheet = null; S.profile = null; pfOnTeam(); render(); fdTop(); }   // Reports › Cap room: open that team
     else if (act === "rpback" && S.rp) { S.rp.drOpen = ""; S.rp.view = "hub"; render(); fdTop(); }
-    else if (act === "rpretry" && S.rp) { if (S.rp.view === "limits") ensureMymUsed(true); else if (S.rp.view === "trades" || S.rp.view === "tradeteam" || S.rp.view === "roster") ensureTx(true); else ensureReports(true); }
+    else if (act === "rpretry" && S.rp) { if (S.rp.view === "limits") ensureMymUsed(true); else if (S.rp.view === "trades" || S.rp.view === "tradeteam" || S.rp.view === "roster") ensureTx(true); else if (S.rp.view === "results") { ensureTx(true); ensurePerformance(true); } else ensureReports(true); }
     else if (act === "rpwho" && S.rp && (v === "all" || v === "mine")) { S.rp.who = v; render(); }
     else if (act === "calopen" && S.calUi) { S.sheet = "cal"; render(); ensureLeagueCal(false); }   // League calendar (R23)
     else if (act === "calretry" && S.calUi) ensureLeagueCal(true);

@@ -1164,6 +1164,13 @@ a.rsh:after{content:" ↗";color:var(--mu);font-weight:400}
 .rptx .rptxa{padding:3px 0}
 .rptx .rptxa .rpname{min-height:0;padding:0;text-align:left}
 .rpcap button.rplrow{border-bottom:0}
+.rptrs{padding:6px 0 8px;border-top:1px solid var(--bd)}
+.rptrh{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;font-size:15px}
+.rptrt{margin-left:auto;font-size:13px;color:var(--mu);white-space:nowrap}
+.rptrt b{color:var(--tx);font-size:15px}
+.rptrp{padding:4px 0 0 2px;font-size:15px}
+.rptrp .rpname{min-height:0;padding:0;text-align:left}
+.rptrs>.rpwhy{padding-top:4px}
 .rpcapl{display:flex;flex-wrap:wrap;gap:2px 14px;padding:0 2px 8px;margin-top:-4px;font-size:13px;color:var(--mu);border-bottom:1px solid var(--bd)}
 .rpcapl b{color:var(--tx)}
 .rptsub{display:block;font-size:12px;margin-top:2px}

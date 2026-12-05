@@ -23,11 +23,11 @@
   var esc = F.esc;
 
   // The hub (Keith 2026-12-05, approving the revised design: "Keep the hub split into Current Status and Activity & Records. Keep the This Week
-  // lineup alert at the top."). A planned report is a row that can't be opened, tagged Planned. Trade results and Auction value stay planned here
-  // while they are rebuilt on points while rostered (#1619 rulings); #1632 stays unmerged.
+  // lineup alert at the top."). A planned report is a row that can't be opened, tagged Planned. Trade results is rebuilt on points while rostered
+  // (#1619 rulings); Auction value stays planned until the auction reconciliation (#1632 stays unmerged).
   var GROUPS = [
     { name: "Current Status", note: "", rows: [["lineup", "Lineup check", "Is my lineup legal? Who’s hurt?"], ["cap", "Cap room", "Who has space? Who’s at a roster limit?"], ["limits", "Contract limits", "Loaded, 3-year and MYMs against the limits"]] },
-    { name: "Activity & Records", note: "seasons or dates", rows: [["roster", "Roster activity", "Pickups, blind-bid wins and what they cost"], ["trades", "Trade activity", "Who’s dealing, with whom, and what moved"], ["", "Trade results", "Points while rostered, each side"], ["", "Auction value", "What each team spent and what it’s scored"], ["", "Champions & records", "Titles, finishes and records"], ["", "Eras", "How the league has changed"]] }];
+    { name: "Activity & Records", note: "seasons or dates", rows: [["roster", "Roster activity", "Pickups, blind-bid wins and what they cost"], ["trades", "Trade activity", "Who’s dealing, with whom, and what moved"], ["results", "Trade results", "Points while rostered, each side"], ["", "Auction value", "What each team spent and what it’s scored"], ["", "Champions & records", "Titles, finishes and records"], ["", "Eras", "How the league has changed"]] }];
 
   function fresh() { return { open: false, view: "hub", who: "all", lc: { state: "idle" } }; }
 
@@ -409,7 +409,7 @@
     cv.forEach(function (c) { (c.gaps || []).forEach(function (g) { if (!from || (g[0] <= to && g[1] >= from)) out.push(rfmt(g[0], g[1])); }); });
     return out;
   }
-  var FL_LABEL = { roster: "Pickups", trades: "Trades" };
+  var FL_LABEL = { roster: "Pickups", trades: "Trades", results: "Trades made" };
   function flButton(S, id, F) {
     return '<div class="rpdr"><span class="mkh">' + esc(FL_LABEL[id]) + "</span>" + btn("rpdr", "rpdrb", ' data-v="' + id + '" aria-haspopup="dialog"', "<span>" + esc(F.label) + (F.isDef ? ' <small class="mu">· default</small>' : "") + '</span><span class="chev" aria-hidden="true">›</span>') + "</div>" +
       (F.partial.length ? '<div class="rpcsum">' + chip("wn", esc("Partial · no MFL data " + F.partial.join(", "))) + "</div>" : "");
@@ -571,7 +571,98 @@
     return h.scroller(top, body);
   }
 
-  function screen(S, h) { return S.rp.view === "lineup" ? lineupCheck(S, h) : S.rp.view === "cap" ? capRoom(S, h) : S.rp.view === "limits" ? contractLimits(S, h) : S.rp.view === "trades" ? tradeActivity(S, h) : S.rp.view === "tradeteam" ? tradeTeam(S, h) : S.rp.view === "roster" ? rosterActivity(S, h) : S.rp.view === "capteam" ? capTeam(S, h) : hub(S, h); }
+  // ---------- Trade results (Keith 2026-12-05: "Keep Trade Results and Auction Value on their agreed rebuilds, using points while rostered through
+  // the latest finalized week"; the scoring rulings on #1619) ----------
+  // Each trade in the selection, newest first: what each side received and the points those players scored WHILE ON THAT TEAM'S ROSTER, starts and
+  // bench apart, in finalized weeks only (Team › Performance's own cutoff, lib/tabviews.js completion). Attribution is MFL's finalized weekly roster
+  // and lineup (weeklyResults): each player-week counted once even when a team plays more than one matchup. A blank score in a finalized week is
+  // resolved against MFL's finalized player scores (playerScores): a score there is used; no row there is 0, "no points recorded"; that week's scores
+  // unreadable is Unknown, never 0. A player-week on two teams' rosters is flagged for review and not counted. IR and taxi aren't on the weekly
+  // roster, so those weeks aren't counted. Picks and cap money are listed apart and never scored.
+  function etDay(unix) { try { return new Date(unix * 1000).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric" }); } catch (e) { return ""; } }
+  function lastKick(days, w) { var g = days && days[String(w)] || [], m = 0; g.forEach(function (x) { var k2 = parseInt(x.kickoff, 10); if (k2 > m) m = k2; }); return m; }
+  function arr(x) { return x == null ? [] : Array.isArray(x) ? x : [x]; }
+  function num(s) { if (typeof s === "number") return isFinite(s) ? s : null; var t = String(s == null ? "" : s).trim(); return /^-?\d+(?:\.\d+)?$/.test(t) ? Number(t) : null; }
+  // one week of MFL's weeklyResults -> { fid: { pid: { start: bool, score: number|null (blank) } } } (each team once) and the players on two rosters
+  function rosterWeek(raw) {
+    var wr = raw && raw.weeklyResults, by = {}, seen = {}, dup = {};
+    var teams = [];
+    arr(wr && wr.matchup).forEach(function (m) { teams = teams.concat(arr(m && m.franchise)); });
+    teams = teams.concat(arr(wr && wr.franchise));
+    teams.forEach(function (f) {
+      var fid = String(f && f.id || ""); if (!fid || by[fid]) return;
+      var r = by[fid] = {};
+      var put = function (pid, start, score) { pid = String(pid || ""); if (!/^\d+$/.test(pid) || r[pid]) return; r[pid] = { start: start, score: score }; if (seen[pid] && seen[pid] !== fid) dup[pid] = true; else seen[pid] = fid; };
+      var ps = arr(f.player);
+      if (ps.length) ps.forEach(function (p) { put(p && p.id, String(p && p.status) === "starter", num(p && p.score)); });
+      else { String(f.starters || "").split(",").forEach(function (p) { put(p.trim(), true, null); }); String(f.nonstarters || "").split(",").forEach(function (p) { put(p.trim(), false, null); }); }
+    });
+    return { by: by, dup: dup };
+  }
+  // a received player's points while on team fid, in finalized weeks 1..wk that weren't over when the trade was made
+  function whileRostered(S, pid, fid, at, wk, W, days) {
+    var o = { s: 0, sw: 0, b: 0, bw: 0, none: 0, unk: [], dup: [] }, sc = (S.intel && S.intel.scores) || {};
+    for (var w = 1; w <= wk; w++) {
+      var end = lastKick(days, w); if (end && at >= end) continue;
+      var R = W[w], row = R.by[fid] && R.by[fid][pid];
+      if (!row) continue;
+      if (R.dup[pid]) { o.dup.push(w); continue; }
+      var v = row.score;
+      if (v == null) {
+        var ps = sc[w];
+        if (!ps || ps.state !== "ok") { o.unk.push(w); continue; }
+        var x = ps.data.scores[pid];
+        if (typeof x === "number") v = x; else if (typeof x === "string") { o.unk.push(w); continue; } else { v = 0; o.none++; }
+      }
+      if (row.start) { o.s += v; o.sw++; } else { o.b += v; o.bw++; }
+    }
+    return o;
+  }
+  function p1(n) { return (Math.round(n * 10) / 10).toFixed(1); }
+  function wks(n) { return n + (n === 1 ? " wk" : " wks"); }
+  function tradeResults(S, h) {
+    return actFrame(S, h, "results", "Trade results", function (list) {
+      var T = tvLib(), cal = S.intel && S.intel.cal, C0 = T && T.completion ? T.completion(S) : { state: "error" };
+      if (!T) return '<div class="card"><div class="ex">Trade results aren’t available in this build.</div></div>';
+      if (C0.state === "none") return '<div class="card"><div class="ex">No week is finalized yet.</div></div>';
+      var wk = C0.state === "ok" ? C0.week : 0, wr = (S.intel && S.intel.wk) || {}, bad = (cal && cal.state === "error") || C0.state === "error" || C0.state === "unavailable", wait = !cal || cal.state !== "ok" || C0.state !== "ok";
+      for (var w = 1; w <= wk; w++) { var r1 = wr[w]; if (!r1 || r1.state === "loading") wait = true; else if (r1.state !== "ok") bad = true; }
+      if (bad) return '<div class="card hl"><b>Trade results couldn’t be read.</b>' + btn("rpretry", "btn blk", "", "Try again") + "</div>";
+      if (wait) return '<div class="mu ctr sm">Adding up points while rostered…</div>';
+      var W = {}; for (var w2 = 1; w2 <= wk; w2++) W[w2] = rosterWeek(wr[w2].data);
+      var days = cal.data.days || {}, me = mine(S), thruKick = lastKick(days, wk);
+      var trades = list.filter(function (x) { return x.kind === "trade" && (S.rp.who !== "mine" || x.fid === me || x.fid2 === me); });
+      var thru = "Points through Week " + wk + (thruKick ? " · " + etDay(thruKick) : "");
+      var side = function (x, fid, got) {
+        var tot = { s: 0, b: 0 }, extra = [], lines = "";
+        got.forEach(function (tok) {
+          var t = String(tok).toUpperCase();
+          if (!isP(t)) { var TR = trLib(); extra.push(TR && TR.tokenLabel ? TR.tokenLabel(S, t) : t); return; }
+          var pid = t.replace(/^P_/, ""), p = who(S, pid), o = whileRostered(S, pid, fid, x.at, wk, W, days);
+          tot.s += o.s; tot.b += o.b;
+          var bits = [];
+          if (o.sw || o.bw) bits.push("Starts " + p1(o.s) + " (" + wks(o.sw) + ") · Bench " + p1(o.b) + " (" + wks(o.bw) + ")");
+          else if (!o.unk.length && !o.dup.length) bits.push("No finalized week on this roster");
+          if (o.none) bits.push(o.none + " no points recorded");
+          if (o.unk.length) bits.push("Unknown: Week " + o.unk.join(", "));
+          if (o.dup.length) bits.push("Review: on two rosters in Week " + o.dup.join(", "));
+          lines += '<div class="rptrp"><button class="link rpname" data-act="card" data-pid="' + esc(pid) + '" data-x="1">' + esc(p.name) + "</button>" + (p.pos ? ' <span class="mu sm">' + esc(posText(p.pos)) + "</span>" : "") +
+            '<div class="rpwhy' + (o.unk.length || o.dup.length ? " wn" : " mu") + '">' + esc(bits.join(" · ")) + "</div></div>";
+        });
+        return '<div class="rptrs"><div class="rptrh"><b>' + esc(nameOf(S, fid)) + "</b>" + (fid === me ? ' <span class="sctag">Yours</span>' : "") +
+          '<span class="rptrt">Starts <b>' + p1(tot.s) + "</b> · Bench " + p1(tot.b) + "</span></div>" + lines +
+          (extra.length ? '<div class="rpwhy mu">Not scored: ' + esc(extra.join(" · ")) + "</div>" : "") + "</div>";
+      };
+      return '<div class="rpcsum">' + chip("", esc(plural(trades.length, "trade", "trades"))) + " " + chip("", esc(thru)) + "</div>" + filters(S) +
+        trades.map(function (x) {
+          return '<div class="card rpt"><div class="lps"><span>' + esc(dfmt(etDate(x.at), true)) + "</span></div>" + side(x, x.fid, x.gave2 || []) + side(x, x.fid2, x.gave1 || []) + "</div>";
+        }).join("") +
+        (trades.length ? "" : '<div class="card"><div class="ex">No trades' + (S.rp.who === "mine" ? " for your team" : "") + " in this selection.</div></div>") +
+        '<div class="mu sm rpnote">Points while on that team’s roster, finalized weeks only. Starts = in the lineup; Bench = on the roster, not started (IR and taxi not counted).</div>';
+    });
+  }
+
+  function screen(S, h) { return S.rp.view === "lineup" ? lineupCheck(S, h) : S.rp.view === "cap" ? capRoom(S, h) : S.rp.view === "limits" ? contractLimits(S, h) : S.rp.view === "trades" ? tradeActivity(S, h) : S.rp.view === "tradeteam" ? tradeTeam(S, h) : S.rp.view === "roster" ? rosterActivity(S, h) : S.rp.view === "capteam" ? capTeam(S, h) : S.rp.view === "results" ? tradeResults(S, h) : hub(S, h); }
 
   return { fresh: fresh, screen: screen, GROUPS: GROUPS, etTime: etTime, AUCTION_START: AUCTION_START, KNOWN_GAPS: KNOWN_GAPS };
 });

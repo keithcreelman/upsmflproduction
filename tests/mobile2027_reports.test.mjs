@@ -60,10 +60,10 @@ test("The hub (Keith 2026-12-05): Current Status and Activity & Records; the Thi
   t.deepEqual(RP.GROUPS.map((g) => g.name), ["Current Status", "Activity & Records"]);
   t.match(tx, /^‹ Reports Week 13 · 2026 season This week 3 lineups at risk Current Status Lineup check Is my lineup legal\? Who’s hurt\? ›/);
   t.match(h, /data-act="rpclose" aria-label="Close Reports"/, "the hub closes back to the screen it was opened from");
-  t.equal((h.match(/data-act="rpopen"/g) || []).length, 6, "the This week tile and Lineup check, Cap room, Contract limits, Roster activity, Trade activity");
+  t.equal((h.match(/data-act="rpopen"/g) || []).length, 7, "the This week tile and Lineup check, Cap room, Contract limits, Roster activity, Trade activity, Trade results");
   t.match(tx, /Cap room Who has space\? Who’s at a roster limit\? › Contract limits Loaded, 3-year and MYMs against the limits › Activity & Records · seasons or dates Roster activity Pickups, blind-bid wins and what they cost › Trade activity Who’s dealing, with whom, and what moved ›/);
-  t.match(tx, /Trade results Points while rostered, each side Planned Auction value What each team spent and what it’s scored Planned Champions & records Titles, finishes and records Planned Eras How the league has changed Planned$/);
-  t.equal((h.match(/rpplan" aria-disabled="true"/g) || []).length, 4, "planned rows are not buttons");
+  t.match(tx, /Trade results Points while rostered, each side › Auction value What each team spent and what it’s scored Planned Champions & records Titles, finishes and records Planned Eras How the league has changed Planned$/);
+  t.equal((h.match(/rpplan" aria-disabled="true"/g) || []).length, 3, "planned rows are not buttons");
 });
 
 test("Lineup check: one list by team; problem teams first, violations before advisories; short lines from reason codes, never the worker's sentence", () => {
@@ -349,6 +349,58 @@ test("Roster activity: pickups since the real auction, average cost ($1K free ag
   t.match(text(RP.screen(S, H)), /5 pickups · avg cost \$3\.9K .* 4 at \$4K or less \+ 1 over \$4K = 5/, "the whole season adds the March pickup");
 }));
 
+test("Trade results: points while rostered (#1619), starts and bench apart, finalized weeks only, each player-week once; blanks resolved, Unknown, two-roster flag", () => {
+  const TX = require(path.join(SRC, "lib/transactions.js"));
+  const day = (mo, d, hr) => Date.UTC(2026, mo - 1, d, hr || 17) / 1000;
+  const raw = { transactions: { transaction: [
+    { type: "TRADE", timestamp: String(day(9, 16)), franchise: "0001", franchise2: "0002", franchise1_gave_up: "13001,FP_0001_2027_1,BB_5000,", franchise2_gave_up: "13002,", comments: "owner remark" },
+    { type: "TRADE", timestamp: String(day(9, 22)), franchise: "0003", franchise2: "0001", franchise1_gave_up: "FP_0003_2027_2,", franchise2_gave_up: "13005," }] } };
+  const team = (id, starters, bench) => ({ id, player: starters.map(([pid, sc]) => ({ id: pid, status: "starter", score: sc })).concat(bench.map(([pid, sc]) => ({ id: pid, status: "nonstarter", score: sc }))) });
+  const wr = (fr) => ({ state: "ok", data: { weeklyResults: { matchup: fr } } });
+  // week 1 (before the trade): 13002 on Partner; week 2: Dealer plays two matchups (counted once); week 3: 13005 on two rosters
+  const W1 = wr([{ franchise: [team("0001", [["13001", "7"]], [["13005", "1"]]), team("0002", [["13002", "20"]], [])] }]);
+  const W2 = wr([{ franchise: [team("0001", [["13002", "10.5"]], [["13005", "2"]]), team("0002", [["13001", ""]], [])] }, { franchise: [team("0001", [["13002", "10.5"]], [["13005", "2"]]), team("0003", [], [])] }]);
+  const W3 = wr([{ franchise: [team("0001", [], [["13002", ""]]), team("0002", [["13001", "-1.5"]], [])] }, { franchise: [team("0003", [["13005", "4"]], []), team("0005", [["13005", "4"]], [])] }]);
+  const kick = (mo, d) => ({ kickoff: String(day(mo, d, 21)) });
+  const cal = { state: "ok", data: { days: { "1": [kick(9, 10), kick(9, 14)], "2": [kick(9, 17), kick(9, 21)], "3": [kick(9, 24), kick(9, 28)] } } };
+  const scores = { 1: { state: "ok", data: { scores: {} } }, 2: { state: "ok", data: { scores: {} } }, 3: { state: "ok", data: { scores: { "13002": 3.2 } } } };
+  const mk = () => ({ model: { season: 2026, week: 4, teams: ACT_TEAMS, byId: { "13002": { id: "13002", name: "Ray Two", pos: "WR", nflTeam: "KCC" } } }, nowMs: NOW, me: { signedIn: true, fid: "0002" }, flags: {}, tx: { f: "all", fid: "" },
+    lgd: { tx: { state: "ok", data: raw } }, intel: { cal, wk: { 1: W1, 2: W2, 3: W3 }, scores }, rp: { view: "results", who: "all", lc: { state: "idle" } } });
+  globalThis.UPS2027 = { transactions: TX, tabviews: { completion: () => ({ state: "ok", week: 3 }) }, trades: { tokenLabel: (S, tok) => /^BB_/.test(tok) ? "$5K cap" : "2027 R" + tok.slice(-1) } };
+  try {
+    let S = mk(), tx = text(RP.screen(S, H));
+    t.match(tx, /^‹ Trade results Season 2026 Trades made Season 2026 · default › 2 trades Points through Week 3 · Mon, Sep 28/);
+    // Sep 22 (newest first): Picker got 13005, on Picker's AND Third's roster in Week 3: flagged, not counted; Dealer got a pick (not scored)
+    t.match(tx, /Sep 22, 2026 Picker Starts 0\.0 · Bench 0\.0 Player 13005 Review: on two rosters in Week 3 Dealer Starts 0\.0 · Bench 0\.0 Not scored: 2027 R2/);
+    // Sep 16: Dealer got Ray Two: Week 1 (before) not counted; Week 2 start 10.5 once though Dealer played two matchups; Week 3 bench blank = playerScores 3.2
+    t.match(tx, /Sep 16, 2026 Dealer Starts 10\.5 · Bench 3\.2 Ray Two WR Starts 10\.5 \(1 wk\) · Bench 3\.2 \(1 wk\)/);
+    // Partner got 13001: Week 2 blank with no finalized score = 0, "no points recorded"; Week 3 −1.5 kept; the pick and cap money listed, not scored
+    t.match(tx, /Partner Yours Starts -1\.5 · Bench 0\.0 Player 13001 Starts -1\.5 \(2 wks\) · Bench 0\.0 \(0 wks\) · 1 no points recorded Not scored: 2027 R1 · \$5K cap/);
+    t.doesNotMatch(tx, /owner remark/);
+    t.match(tx, /Points while on that team’s roster, finalized weeks only\. Starts = in the lineup; Bench = on the roster, not started \(IR and taxi not counted\)\.$/);
+    // that week's finalized scores unreadable: Unknown, never 0
+    S = mk(); S.intel.scores[3] = { state: "error" };
+    t.match(text(RP.screen(S, H)), /Ray Two WR Starts 10\.5 \(1 wk\) · Bench 0\.0 \(0 wks\) · Unknown: Week 3/);
+    // a range: only the trades made in it; the points-through week stays the same
+    S = mk(); S.rp.flt = { results: { mode: "dates", from: "2026-09-20", to: "2026-12-05" } };
+    t.match(text(RP.screen(S, H)), /Sep 20 – Dec 5, 2026 › 1 trade Points through Week 3/);
+    // My team
+    S = mk(); S.rp.who = "mine";
+    t.match(text(RP.screen(S, H)), /› 1 trade Points through Week 3 · Mon, Sep 28 All teams My team Sep 16, 2026/);
+    // loading and failure
+    S = mk(); S.intel.wk[2] = { state: "loading" };
+    t.match(text(RP.screen(S, H)), /Adding up points while rostered…/);
+    S = mk(); S.intel.wk[2] = { state: "error" };
+    t.match(text(RP.screen(S, H)), /Trade results couldn’t be read\. Try again/);
+    S = mk(); globalThis.UPS2027.tabviews.completion = () => ({ state: "none" });
+    t.match(text(RP.screen(S, H)), /No week is finalized yet\./);
+  } finally { delete globalThis.UPS2027; }
+  const app = read("app.js");
+  t.match(app, /else if \(v === "results"\) \{ S\.rp\.view = v; render\(\); fdTop\(\); ensureTx\(false\); ensurePerformance\(false\); \}/);
+  t.match(app, /if \(S\.rp && S\.rp\.open && S\.rp\.view === "results"\) ensureResultWeeks\(C0\.week, force\);/, "every finalized week's rosters once the cutoff is known");
+  t.match(app, /else if \(S\.rp\.view === "results"\) \{ ensureTx\(true\); ensurePerformance\(true\); \}/);
+});
+
 test("Wiring: four tabs stay; Reports opens only from an icon in every heading, only where it ships; one read of /api/lineup-check", () => {
   const views = read("lib/views.js"), app = read("app.js"), data = read("lib/data.js"), css = read("styles.css");
   t.doesNotMatch(views, /REPORTS_NAV|bar5|"reports", "Reports"/, "no 5th tab (Keith: 'Let's keep it 4')");
@@ -376,7 +428,7 @@ test("Wiring: four tabs stay; Reports opens only from an icon in every heading, 
   t.equal(um, "https://w.example/api/mym-used?L=74598&YEAR=2026");
   t.equal(D.check(um, cfgL.workerBase, D.rulesFor(cfgL)).ok, true, "the request rules allow the MYM read");
   t.match(app, /else if \(v === "cap" \|\| v === "limits"\) \{ S\.rp\.view = v; render\(\); fdTop\(\); if \(v === "limits"\) ensureMymUsed\(false\); \}/);
-  t.match(app, /act === "rpretry" && S\.rp\) \{ if \(S\.rp\.view === "limits"\) ensureMymUsed\(true\); else if \(S\.rp\.view === "trades" \|\| S\.rp\.view === "tradeteam" \|\| S\.rp\.view === "roster"\) ensureTx\(true\); else ensureReports\(true\); \}/);
+  t.match(app, /act === "rpretry" && S\.rp\) \{ if \(S\.rp\.view === "limits"\) ensureMymUsed\(true\); else if \(S\.rp\.view === "trades" \|\| S\.rp\.view === "tradeteam" \|\| S\.rp\.view === "roster"\) ensureTx\(true\); else if \(S\.rp\.view === "results"\)/);
   t.match(app, /else if \(v === "trades" \|\| v === "roster"\) \{ S\.rp\.view = v; render\(\); fdTop\(\); ensureTx\(false\); \}/, "both read transactions (the same read League › Transactions makes)");
 });
 
