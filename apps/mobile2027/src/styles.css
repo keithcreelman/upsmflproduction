@@ -1172,7 +1172,7 @@ a.rsh:after{content:" ↗";color:var(--mu);font-weight:400}
 .rptrp .rpname{display:inline;min-height:0;height:auto;padding:0;line-height:1.35;text-align:left}
 .rptrp .rpwhy{margin-top:1px;line-height:1.35}
 .rptrb{padding:1px 0 2px}
-.rptrl{margin-top:1px;font-size:14px;line-height:1.35}
+.rptrl{margin-top:1px;font-size:13px;line-height:1.35}
 .rptrl b{font-size:15px}
 .rptrs>.rpwhy{padding-top:4px}
 .rpcapl{display:flex;flex-wrap:wrap;gap:2px 14px;padding:0 2px 8px;margin-top:-4px;font-size:13px;color:var(--mu);border-bottom:1px solid var(--bd)}
