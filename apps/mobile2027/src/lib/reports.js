@@ -306,8 +306,22 @@
       return { t: t, loaded: loaded, unknown: unknown, three: three, mym: mym, mmax: mmax, flags: flags, use: Math.max(loaded.length / LOADED_MAX, three.length / THREE_MAX, mym == null ? 0 : mym / mmax) };
     }).sort(function (a, b) { return b.use - a.use || b.loaded.length - a.loaded.length || String(a.t.name).localeCompare(String(b.t.name)); });
   }
-  function nameList(S, list, h) {
-    return list.map(function (x) { var p = x.p || x; return '<button class="link rpname" data-act="card" data-pid="' + esc(p.id) + '" data-x="1">' + esc(p.name) + "</button>" + (x.how ? ' <span class="mu sm">' + x.how + "</span>" : ""); }).join(", ");
+  // the names behind a count, small and plain (Keith 2026-12-05: "Names are unnecessarily big"): "Bijan Robinson (Back), Chig Okonkwo (Front)"
+  function nameList(S, list) {
+    return list.map(function (x) { var p = x.p || x; return esc(p.name) + (x.how ? ' <span class="mu">(' + x.how + ")</span>" : ""); }).join(", ");
+  }
+  // each MYM this season, from the worker's own rows (Keith 2026-12-05: "you don't capture the MYM details"): "Cam Little · 3 yrs · $1K · Sep 26".
+  // The name is the app's (roster read, then MFL's player list), else the worker's; a MYM'd player since traded or dropped is still listed.
+  var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  function mymLines(S, fid) {
+    var mu = mymUsed(S), list = mu && mu.players ? mu.players[fid] || [] : null;
+    if (!list) return "";
+    if (!list.length) return '<div><span class="rplab">MYM</span><span class="mu">none this season</span></div>';
+    return '<div><span class="rplab">MYM</span>' + list.map(function (u) {
+      var p = who(S, u.pid, { name: u.name, pos: u.pos }), d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(u.at || "");
+      var bits = [p.name, u.years ? u.years + (u.years === 1 ? " yr" : " yrs") : "", u.salary != null ? k(u.salary) : "", d ? MON[parseInt(d[2], 10) - 1] + " " + parseInt(d[3], 10) : ""].filter(Boolean);
+      return '<div class="rpmym">' + esc(bits.join(" · ")) + "</div>";
+    }).join("") + "</div>";
   }
   function contractLimits(S, h) {
     var m = S.model;
@@ -330,9 +344,9 @@
           cell(r.loaded.length, LOADED_MAX).replace("</span>", (r.unknown.length ? "+?" : "") + "</span>") + cell(r.three.length, THREE_MAX) +
           (r.mym == null ? '<span class="mu">' + (mst === "error" ? "—" : "…") + "</span>" : cell(r.mym, r.mmax)) + "</button>";
         if (open) out += '<div class="rplist2">' +
-          '<div><b>Loaded</b> ' + (r.loaded.length ? nameList(S, r.loaded, h) : '<span class="mu">none</span>') + "</div>" +
-          (r.unknown.length ? '<div><b>Can’t tell</b> ' + nameList(S, r.unknown, h) + "</div>" : "") +
-          '<div><b>3-year</b> ' + (r.three.length ? nameList(S, r.three, h) : '<span class="mu">none</span>') + "</div></div>";
+          '<div><span class="rplab">Loaded</span>' + (r.loaded.length ? nameList(S, r.loaded) : '<span class="mu">none</span>') + "</div>" +
+          (r.unknown.length ? '<div><span class="rplab">Can’t tell</span>' + nameList(S, r.unknown) + "</div>" : "") +
+          '<div><span class="rplab">3-year</span>' + (r.three.length ? nameList(S, r.three) : '<span class="mu">none</span>') + "</div>" + mymLines(S, r.t.id) + "</div>";
         return out;
       }).join("") + "</div>" +
       '<div class="mu sm rpnote">3-year = 3 years left; rookie deals don’t count. IR counts toward loaded. MYM = used this season. Tap a team for names.</div>' +

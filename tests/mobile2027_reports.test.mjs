@@ -161,7 +161,8 @@ test("Cap room: cap space and roster limits for every team, most room first; tag
 
 // Contract limits (Keith 2026-12-05 "Yes build contract limits, loaded and 3 yr first"): canon's 5 loaded per roster (front + back, IR counts, taxi
 // never loaded) and 6 three-year (3 years LEFT, Keith 2026-05-16; rookie deals excluded), counted with the shared classifier exactly as the classic
-// Front Office counts them; a contract the classifier can't read is said, never counted as flat.
+// Front Office counts them; a contract the classifier can't read is said, never counted as flat. Names on a tap are small plain text, and each
+// MYM this season is listed (Keith 2026-12-05: "Names are unnecessarily big and you don't capture the MYM details").
 test("Contract limits: loaded (shared classifier) and 3-year (3 left, not rookie) per team; at-limit tags; names on a tap; unreadable said", () => {
   const ctx = {}; vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(path.join(ROOT, "site/shared/loaded_contract_classification.js"), "utf8"), ctx);
@@ -183,7 +184,7 @@ test("Contract limits: loaded (shared classifier) and 3-year (3 left, not rookie
     // MYMs used not read yet: the column says "…" and no MYM tag is drawn
     t.match(tx, /^‹ Contract limits 2026 season · max 5 loaded · 6 three-year · 4 MYMs 1 at the loaded limit 1 at the three-year limit Team Loaded 3-year MYM/);
     // Five Loaded: 2 back (one on IR, which counts) + 3 front = 5; its two BL deals have 3 left (counted), rookie 3-year deals are not
-    t.match(tx, /Five Loaded At 5 loaded · no more 5 \/5 2 \/6 … Loaded P1 Back , P2 Back , P3 Front , P4 Front , P5 Front 3-year P1 , P2 Six/);
+    t.match(tx, /Five Loaded At 5 loaded · no more 5 \/5 2 \/6 … Loaded P1 \(Back\) , P2 \(Back\) , P3 \(Front\) , P4 \(Front\) , P5 \(Front\) 3-year P1, P2 Six/);
     t.match(tx, /Six Three At 6 three-year · no more 1 \/5 6 \/6 …/);
     t.match(tx, /Unreadable 1 contract unreadable 1 \/5 \+\? 0 \/6 …/, "a contract the classifier can't read is said, never counted");
     t.match(tx, /Quiet Yours 0 \/5 1 \/6 …/);
@@ -194,6 +195,17 @@ test("Contract limits: loaded (shared classifier) and 3-year (3 left, not rookie
     t.match(tm, /Quiet Yours At 4 MYMs · no more this season 0 \/5 1 \/6 4 \/4/);
     t.match(tm, /Five Loaded At 5 loaded · no more 5 \/5 2 \/6 1 \/4/);
     t.match(tm, /Six Three At 6 three-year · no more 1 \/5 6 \/6 0 \/4/);
+    // the MYM details on a tap (Keith 2026-12-05 "you don't capture the MYM details"): player · length · new salary · date, oldest first;
+    // a player not on any roster any more keeps the worker's name, flipped to "First Last"
+    S.rp.mym.data.players = { "0001": [{ pid: "20000", name: "Zed, Old", pos: "RB", years: 3, salary: 1000, at: "2026-09-26" }],
+      "0003": [{ pid: "99001", name: "Gone, Gary", pos: "WR", years: 2, salary: 26000, at: "2026-10-18" }, { pid: "99002", name: "", pos: "", years: null, salary: null, at: "2026-11-02" }] };
+    S.flags.rplim0003 = true; S.model.byId = { "20000": { name: "P1", pos: "RB", nflTeam: "NYG" } };
+    const td = text(RP.screen(S, H));
+    t.match(td, /Five Loaded .*MYM P1 · 3 yrs · \$1K · Sep 26/, "the app's own name for a rostered player");
+    t.match(td, /Quiet Yours .*MYM Gary Gone · 2 yrs · \$26K · Oct 18 Player 99002 · Nov 2/, "worker's name when he's gone; unknown length and salary left out, never $0");
+    S.rp.mym.data.players = {}; 
+    t.match(text(RP.screen(S, H)), /MYM none this season/);
+    delete S.flags.rplim0003;
     // unreadable: says so with a retry, shows no MYM numbers, never "0 used"
     S.rp.mym = { state: "error", error: "x" };
     const te = RP.screen(S, H);
@@ -202,7 +214,7 @@ test("Contract limits: loaded (shared classifier) and 3-year (3 left, not rookie
     t.doesNotMatch(text(te), /\/4/);
     delete S.rp.mym;
     t.match(h, /data-act="tog" data-v="rplim0002" aria-expanded="false"/, "a tap opens the names");
-    t.match(h, /data-act="card" data-pid="20000" data-x="1">P1<\/button>/, "a name opens the player card");
+    t.doesNotMatch(h, /rplist2[\s\S]*<button class="link rpname"/, "names behind a count are small plain text (Keith: \"Names are unnecessarily big\")");
     t.match(h, /data-act="rulesopen" data-v="extending-restructuring"/);
     t.equal((tx.match(/§/g) || []).length, 0);
     delete globalThis.UPS_LOADED_CONTRACT_CLASSIFICATION;
