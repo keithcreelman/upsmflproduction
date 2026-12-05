@@ -24,7 +24,7 @@
   // The approved sections (Keith 2026-12-04, "Fine for now"). A section shows on the hub once it has a report; the rest are named as coming.
   var SECTIONS = [
     { id: "lineups", name: "Lineups & injuries", ask: "Is my lineup legal? Who's hurt?", reports: [{ id: "lineup", name: "Lineup check", sub: "Is my lineup legal? Who’s hurt?" }] },
-    { id: "cap", name: "Cap & contracts", ask: "How is each team set up?", reports: [{ id: "cap", name: "Cap room", sub: "Who has space? Who’s at a roster limit?" }] },
+    { id: "cap", name: "Cap & contracts", ask: "How is each team set up?", reports: [{ id: "cap", name: "Cap room", sub: "Who has space? Who’s at a roster limit?" }, { id: "limits", name: "Contract limits", sub: "Loaded and 3-year contracts against the limits" }] },
     { id: "trades", name: "Trades & moves", ask: "Who's dealing, and how did it go?", reports: [] },
     { id: "draft", name: "Draft & auction", ask: "Who drafted and bought well?", reports: [] },
     { id: "records", name: "Champions & records", ask: "Who's been best, and who's been lucky?", reports: [] },
@@ -271,7 +271,67 @@
     return h.scroller(top, body);
   }
 
-  function screen(S, h) { return S.rp.view === "lineup" ? lineupCheck(S, h) : S.rp.view === "cap" ? capRoom(S, h) : hub(S, h); }
+  // ---------- Contract limits (Keith 2026-12-05 "Yes build contract limits, loaded and 3 yr first") ----------
+  // Canon: at most 5 LOADED contracts per roster (front + back combined; IR counts; taxi is never loaded; a plain extension doesn't count) and at most
+  // 6 THREE-YEAR contracts, meaning 3 years remaining (Keith 2026-05-16), rookie deals excluded. Counted exactly as the classic Front Office counts them
+  // (site/rosters/roster_workbench.js contractLimitSummaryForPlayers): the shared loaded-contract classifier (the worker's enforcement logic, ported and
+  // parity-tested), tri-state, so a contract it can't classify is said, never counted as flat. From the league read the app already holds.
+  var LOADED_MAX = 5, THREE_MAX = 6;
+  function lcls() { var g = typeof globalThis !== "undefined" ? globalThis : null; return (g && g.UPS_LOADED_CONTRACT_CLASSIFICATION) || null; }
+  function loadedOf(p) {   // true / false / null (can't tell)
+    var c = lcls(); if (!c || typeof c.resolveLoadedStatus !== "function") return null;
+    var r = c.resolveLoadedStatus(p.type, p.special); if (!r || !r.resolved) return null;
+    return r.loaded !== "" ? r.loaded : false;
+  }
+  function bucketRookie(p, ld) { var t = String(p.type || "").toLowerCase(); return !(t === "tag" || t.indexOf("tag") >= 0) && ld === false && t.indexOf("rookie") >= 0; }
+  function limitRows(S) {
+    return S.model.teams.map(function (t) {
+      var loaded = [], unknown = [], three = [];
+      (t.players || []).forEach(function (p) {
+        if (p.status === "gone") return;
+        var ld = loadedOf(p);
+        if (ld === null) unknown.push(p); else if (ld) loaded.push({ p: p, how: /BL|back/i.test(String(ld)) ? "Back" : "Front" });
+        if ((p.years | 0) === 3 && !bucketRookie(p, ld)) three.push(p);
+      });
+      var flags = [];
+      if (loaded.length > LOADED_MAX) flags.push(["cr", "Over " + LOADED_MAX + " loaded"]); else if (loaded.length === LOADED_MAX && !unknown.length) flags.push(["wn", "At " + LOADED_MAX + " loaded · no more"]);
+      if (unknown.length) flags.push(["wn", plural(unknown.length, "contract", "contracts") + " unreadable"]);
+      if (three.length > THREE_MAX) flags.push(["cr", "Over " + THREE_MAX + " three-year"]); else if (three.length === THREE_MAX) flags.push(["wn", "At " + THREE_MAX + " three-year · no more"]);
+      return { t: t, loaded: loaded, unknown: unknown, three: three, flags: flags, use: Math.max(loaded.length / LOADED_MAX, three.length / THREE_MAX) };
+    }).sort(function (a, b) { return b.use - a.use || b.loaded.length - a.loaded.length || String(a.t.name).localeCompare(String(b.t.name)); });
+  }
+  function nameList(S, list, h) {
+    return list.map(function (x) { var p = x.p || x; return '<button class="link rpname" data-act="card" data-pid="' + esc(p.id) + '" data-x="1">' + esc(p.name) + "</button>" + (x.how ? ' <span class="mu sm">' + x.how + "</span>" : ""); }).join(", ");
+  }
+  function contractLimits(S, h) {
+    var m = S.model;
+    var top = '<div class="hdw"><div class="hd">' + btn("rpback", "ib rpbk", ' aria-label="Back to Reports"', "‹") + "<h1>Contract limits</h1></div>" +
+      '<div class="asof">' + esc((m ? m.season + " season · " : "") + "max " + LOADED_MAX + " loaded · max " + THREE_MAX + " three-year") + "</div></div>";
+    if (!m || !m.teams || !m.teams.length) return h.scroller(top, '<div class="card"><div class="ex">Teams aren’t loaded yet.</div></div>');
+    if (!lcls()) return h.scroller(top, '<div class="card hl"><b>Loaded contracts can’t be counted right now.</b><div class="ex">The contract classifier didn’t load.</div></div>');
+    var rows = limitRows(S), me = mine(S);
+    var atL = rows.filter(function (r) { return r.loaded.length >= LOADED_MAX; }).length, at3 = rows.filter(function (r) { return r.three.length >= THREE_MAX; }).length;
+    var sum = [[atL, "at the loaded limit"], [at3, "at the three-year limit"]].filter(function (x) { return x[0]; }).map(function (x) { return chip("wn", esc(x[0] + " " + x[1])); }).join(" ");
+    var body = '<div class="card rpcap">' + (sum ? '<div class="rpcsum">' + sum + "</div>" : '<div class="rpclean">✓ Every team under both limits</div>') +
+      '<div class="capall capallh rplrow"><span>Team</span><span>Loaded</span><span>3-year</span></div>' +
+      rows.map(function (r) {
+        var key = "rplim" + r.t.id, open = !!(S.flags && S.flags[key]), you = r.t.id === me;
+        var cell = function (n, max) { return '<span class="' + (n > max ? "wn" : "") + '">' + n + '<small class="mu">/' + max + "</small></span>"; };
+        var out = '<button class="capall rplrow" data-act="tog" data-v="' + key + '" aria-expanded="' + open + '"><span><b>' + esc(r.t.name) + "</b>" + (you ? ' <span class="sctag">Yours</span>' : "") +
+          (r.flags.length ? '<small class="rpflags">' + r.flags.map(function (f) { return chip(f[0], esc(f[1])); }).join(" ") + "</small>" : "") + "</span>" +
+          cell(r.loaded.length, LOADED_MAX).replace("</span>", (r.unknown.length ? "+?" : "") + "</span>") + cell(r.three.length, THREE_MAX) + "</button>";
+        if (open) out += '<div class="rplist2">' +
+          '<div><b>Loaded</b> ' + (r.loaded.length ? nameList(S, r.loaded, h) : '<span class="mu">none</span>') + "</div>" +
+          (r.unknown.length ? '<div><b>Can’t tell</b> ' + nameList(S, r.unknown, h) + "</div>" : "") +
+          '<div><b>3-year</b> ' + (r.three.length ? nameList(S, r.three, h) : '<span class="mu">none</span>') + "</div></div>";
+        return out;
+      }).join("") + "</div>" +
+      '<div class="mu sm rpnote">3-year = 3 years left; rookie deals don’t count. IR counts toward loaded. Tap a team for names.</div>' +
+      (S.rulesUi ? '<div class="rblink"><button class="link" data-act="rulesopen" data-v="extending-restructuring">Contract rules ›</button></div>' : "");
+    return h.scroller(top, body);
+  }
+
+  function screen(S, h) { return S.rp.view === "lineup" ? lineupCheck(S, h) : S.rp.view === "cap" ? capRoom(S, h) : S.rp.view === "limits" ? contractLimits(S, h) : hub(S, h); }
 
   return { fresh: fresh, screen: screen, SECTIONS: SECTIONS, etTime: etTime };
 });

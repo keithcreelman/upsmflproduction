@@ -14,6 +14,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { t, test, run } from "./fixtures/mini_test.mjs";
+import vm from "node:vm";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SRC = path.join(ROOT, "apps/mobile2027/src");
@@ -59,8 +60,8 @@ test("The hub: Reports with the approved sections; Lineup check and Cap room are
   t.deepEqual(RP.SECTIONS.map((s) => s.name), ["Lineups & injuries", "Cap & contracts", "Trades & moves", "Draft & auction", "Champions & records", "Eras"]);
   t.match(tx, /^‹ Reports Week 13 · 2026 season This week 3 lineups at risk Lineups & injuries Lineup check Is my lineup legal\? Who’s hurt\? ›/);
   t.match(h, /data-act="rpclose" aria-label="Close Reports"/, "the hub closes back to the screen it was opened from");
-  t.equal((h.match(/data-act="rpopen"/g) || []).length, 3, "the This week tile, the Lineup check row and the Cap room row");
-  t.match(tx, /Cap & contracts Cap room Who has space\? Who’s at a roster limit\? ›/);
+  t.equal((h.match(/data-act="rpopen"/g) || []).length, 4, "the This week tile and the Lineup check, Cap room and Contract limits rows");
+  t.match(tx, /Cap & contracts Cap room Who has space\? Who’s at a roster limit\? › Contract limits Loaded and 3-year contracts against the limits ›/);
   t.match(tx, /Coming next Trades & moves · Draft & auction · Champions & records · Eras$/, "coming sections by name only");
 });
 
@@ -155,6 +156,42 @@ test("Cap room: cap space and roster limits for every team, most room first; tag
   t.equal((tx.match(/§/g) || []).length, 0);
   const app = read("app.js");
   t.match(app, /act === "rpteam" && S\.rp\) \{ S\.rp\.open = false; S\.teamId = el\.getAttribute\("data-fid"\);[^\n]*S\.tab = "team"/, "a tap closes Reports and opens the team");
+});
+
+// Contract limits (Keith 2026-12-05 "Yes build contract limits, loaded and 3 yr first"): canon's 5 loaded per roster (front + back, IR counts, taxi
+// never loaded) and 6 three-year (3 years LEFT, Keith 2026-05-16; rookie deals excluded), counted with the shared classifier exactly as the classic
+// Front Office counts them; a contract the classifier can't read is said, never counted as flat.
+test("Contract limits: loaded (shared classifier) and 3-year (3 left, not rookie) per team; at-limit tags; names on a tap; unreadable said", () => {
+  const ctx = {}; vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, "site/shared/loaded_contract_classification.js"), "utf8"), ctx);
+  globalThis.UPS_LOADED_CONTRACT_CLASSIFICATION = ctx.UPS_LOADED_CONTRACT_CLASSIFICATION;
+  try {
+    let n = 0;
+    const P = (status, type, special, years) => ({ id: String(20000 + n++), name: "P" + n, status, type, special, years });
+    const BL = (st) => P(st || "active", "Vet-FAA-BL", "CL 3| TCV 60K| AAV 20K| Y1-12K, Y2-24K, Y3-24K", 3);
+    const FL = () => P("active", "Vet-FAA-FL", "CL 2| TCV 40K| AAV 20K| Y1-30K, Y2-10K", 2);
+    const flat3 = () => P("active", "Vet-FAA", "CL 3| TCV 30K| AAV 10K| Y1-10K, Y2-10K, Y3-10K", 3);
+    const rook3 = () => P("taxi", "Rookie", "CL 3| TCV 3K| AAV 1K| Y1-1K, Y2-1K, Y3-1K", 3);
+    const teams = [
+      { id: "0001", name: "Five Loaded", players: [BL(), BL("ir"), FL(), FL(), FL(), rook3(), rook3()] },
+      { id: "0002", name: "Six Three", players: [flat3(), flat3(), flat3(), flat3(), flat3(), flat3(), FL()] },
+      { id: "0003", name: "Quiet", players: [flat3(), P("active", "Vet-FAA", "", 1)] },
+      { id: "0004", name: "Unreadable", players: [P("active", "Vet-FAA", "CL 3| TCV 60K| AAV 20K| Y1-10K, Y2-10K, Y3-10K", 2), FL()] }];   // its years don't add up to its TCV
+    const S = { model: { season: 2026, week: 13, teams }, me: { signedIn: true, fid: "0003" }, flags: { rplim0001: true }, rulesUi: {}, rp: { view: "limits", who: "all", lc: { state: "idle" } } };
+    const h = RP.screen(S, H), tx = text(h);
+    t.match(tx, /^‹ Contract limits 2026 season · max 5 loaded · max 6 three-year 1 at the loaded limit 1 at the three-year limit Team Loaded 3-year/);
+    // Five Loaded: 2 back (one on IR, which counts) + 3 front = 5; its two BL deals have 3 left (counted), rookie 3-year deals are not
+    t.match(tx, /Five Loaded At 5 loaded · no more 5 \/5 2 \/6 Loaded P1 Back , P2 Back , P3 Front , P4 Front , P5 Front 3-year P1 , P2 Six/);
+    t.match(tx, /Six Three At 6 three-year · no more 1 \/5 6 \/6/);
+    t.match(tx, /Unreadable 1 contract unreadable 1 \/5 \+\? 0 \/6/, "a contract the classifier can't read is said, never counted");
+    t.match(tx, /Quiet Yours 0 \/5 1 \/6/);
+    t.match(h, /data-act="tog" data-v="rplim0002" aria-expanded="false"/, "a tap opens the names");
+    t.match(h, /data-act="card" data-pid="20000" data-x="1">P1<\/button>/, "a name opens the player card");
+    t.match(h, /data-act="rulesopen" data-v="extending-restructuring"/);
+    t.equal((tx.match(/§/g) || []).length, 0);
+    delete globalThis.UPS_LOADED_CONTRACT_CLASSIFICATION;
+    t.match(text(RP.screen(S, H)), /Loaded contracts can’t be counted right now\./, "no classifier: says so, shows no counts");
+  } finally { delete globalThis.UPS_LOADED_CONTRACT_CLASSIFICATION; }
 });
 
 test("Wiring: four tabs stay; Reports opens only from an icon in every heading, only where it ships; one read of /api/lineup-check", () => {
