@@ -51,12 +51,16 @@
   // `help` (Standings): the heading's ⓘ opens that screen's Help, which links on to About
   // R22 (Keith 2026-11-30): on the live targets every heading carries 🔍, which opens Players (search and leaders, lib/finder.js)
   var FIND_ON = false, FIND_LABEL = "Find a player";
+  // Reports (Keith 2026-12-04, after seeing a 5th tab: "It makes it so small. Let's keep it 4 ... embedded within the settings or have it pinned
+  // up top"): a Reports icon beside 🔍 in every heading, and a row in Settings; the four tabs stay as they were
+  var RP_ON = false;
+  var RP_ICON = '<svg class="gear" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"/></svg>';
   // D1 (Keith 2026-11-30, "Split them"): ⓘ always means help for this screen; the gear always opens Settings (account and sign-in, display, reload)
   // Keith 2026-11-30 ("that settings gear is wonky"): a standard, symmetric gear; the search button uses the matching line icon (the 🔍 emoji was gray)
   var SETTINGS_BTN = '<button class="ib" data-act="about" aria-label="Settings"><svg class="gear" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>';
   var FIND_ICON = '<svg class="gear" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-4.2-4.2"/></svg>';
   function header(title, asof, help) {
-    return '<div class="hdw"><div class="hd"><h1>' + esc(title) + "</h1>" + (FIND_ON ? '<button class="ib" data-act="find" aria-label="' + FIND_LABEL + '">' + FIND_ICON + "</button>" : "") + (help ? '<button class="ib" data-act="help" aria-label="Help for this screen">ⓘ</button>' : "") + SETTINGS_BTN + "</div>" + (asof ? '<div class="asof">' + asof + "</div>" : "") + "</div>";
+    return '<div class="hdw"><div class="hd"><h1>' + esc(title) + "</h1>" + (FIND_ON ? '<button class="ib" data-act="find" aria-label="' + FIND_LABEL + '">' + FIND_ICON + "</button>" : "") + (RP_ON ? '<button class="ib" data-act="rpshow" aria-label="Reports">' + RP_ICON + "</button>" : "") + (help ? '<button class="ib" data-act="help" aria-label="Help for this screen">ⓘ</button>' : "") + SETTINGS_BTN + "</div>" + (asof ? '<div class="asof">' + asof + "</div>" : "") + "</div>";
   }
 
   // Site review C-18: one freshness line (Home and Team) with the data's age; ▲ in the warning color once it is older than 15 minutes, or when
@@ -770,11 +774,8 @@
     return scroller(header(name, ""), later(name, LATER[id]));
   }
 
-  // Reports (Keith 2026-12-04, #1619 D-1): the 5th tab, only where the Reports screen ships (the live targets)
-  var REPORTS_NAV = ["reports", "Reports", "M5 4h14v16H5zM8 15v2M12 11v6M16 8v9"];
   function nav(S) {
-    var navs = S.rpUi ? NAVS.concat([REPORTS_NAV]) : NAVS;
-    return '<nav class="bar4' + (navs.length === 5 ? " bar5" : "") + '" aria-label="Main">' + navs.map(function (n) {
+    return '<nav class="bar4" aria-label="Main">' + NAVS.map(function (n) {
       return '<button data-act="nav" data-v="' + n[0] + '"' + (S.tab === n[0] ? ' aria-current="page"' : "") + '><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + n[2] + '"/></svg>' + n[1] + "</button>";
     }).join("") + "</nav>";
   }
@@ -1095,6 +1096,7 @@
     return '<div class="layer"><div class="scrim" data-act="close"></div><div class="sheet full" role="dialog" aria-modal="true" aria-label="Settings" tabindex="-1"><div class="grab"></div><div class="top"><h3>Settings</h3><button class="btn" data-act="close">Close</button></div>' +
       // D2 (Keith 2026-11-30, "League rules in Settings with the links"): the league's rules are the first row, as ESPN and Sleeper put rules with settings
       (S.rulesUi ? '<div class="card rows"><button class="rbrow" data-act="rulesopen" data-v=""><span><b>League rules</b><span class="mu sm rbone">Common questions, contracts, cuts, trades and more</span></span><span class="go" aria-hidden="true">›</span></button></div>' : "") +
+      (S.rpUi && S.rp ? '<div class="card rows"><button class="rbrow" data-act="rpshow" data-v=""><span><b>Reports</b><span class="mu sm rbone">Lineup check: the injury report, lineups and injured reserve</span></span><span class="go" aria-hidden="true">›</span></button></div>' : "") +
       accountCard(S) + '<div class="card"><h2>Data</h2><div class="ex">As of ' + esc(S.model ? F.etStamp(S.model.asOf) || "just now" : "just now") + '.</div><button class="btn blk" data-act="retry">Reload</button></div>' +
       '<div class="card"><h2>Display</h2>' + chipRow("skin", [["system", "Match my phone"], ["light", "Light"], ["dark", "Dark"], ["hc", "High contrast"]], S.skin, "Skin") + chipRow("vib", [["1", "Vibrant"], ["0", "Plain"]], S.vib, "Position colors") + "</div>" +
       '<div class="ex">Build ' + esc(S.build || "") + "</div></div></div>";
@@ -1147,6 +1149,7 @@
     var on = sampleOn(S);
     var FDUI = S.fdUi && S.fd ? S.fdUi : null;
     FIND_ON = !!FDUI && !on && !!S.model;
+    RP_ON = !!S.rpUi && !!S.rp && !on && !!S.model;
     var RBUI = FDUI && S.rulesUi ? S.rulesUi : null;   // Rules (R24): the second tab of 🔍
     FIND_LABEL = "Find a player";   // D2 (11-30): 🔍 is player search only; Rules opens from Settings and the links beside cuts, extensions and trades
     var TRUI = S.tradesUi && S.tr ? S.tradesUi : null;   // Trades v1: Test target only (lib/trades.js); Keith 2026-11-28: it lives in Team (Team › Trades), not League
@@ -1166,11 +1169,12 @@
     };
     var lh = { header: function (title, asof) { return lgTop(asof, false); }, scroller: scroller, injuryChip: R.injuryChip, assignSlots: R.assignSlots };
     var league = !SCUI ? (SV ? leagueScreen(S) : null) : lgCur === "standings" ? leagueStandings(S, lgTop) : lgCur === "schedule" ? SKUI.screen(S, lh, SCUI) : lgCur === "transactions" ? TXUI.screen(S, lh, M, S.tradesUi) : SCUI.screen(S, lh);
-    var screen = on ? sampleScreen() : S.tab === "team" ? teamScreen(S, TRUI) : S.tab === "home" && SCUI ? SCUI.home(S, hh) : S.tab === "league" && league ? league : S.tab === "reports" && S.rpUi && S.rp ? S.rpUi.screen(S, { header: header, scroller: scroller, irBadge: R.irBadge }) : S.tab === "market" && MKUI ? MKUI.screen(S, { header: header, scroller: scroller, more: S.rsUi && S.rs ? [["news", "News"], ["depth", "Depth"]] : [], moreBody: function (sub) { return sub === "news" ? S.rsUi.newsBody(S, M) : sub === "depth" ? S.rsUi.depthBody(S, M) : null; } }) : placeholderScreen(S.tab);
+    var screen = on ? sampleScreen() : S.tab === "team" ? teamScreen(S, TRUI) : S.tab === "home" && SCUI ? SCUI.home(S, hh) : S.tab === "league" && league ? league : S.tab === "market" && MKUI ? MKUI.screen(S, { header: header, scroller: scroller, more: S.rsUi && S.rs ? [["news", "News"], ["depth", "Depth"]] : [], moreBody: function (sub) { return sub === "news" ? S.rsUi.newsBody(S, M) : sub === "depth" ? S.rsUi.depthBody(S, M) : null; } }) : placeholderScreen(S.tab);
     if (!on && FDUI && S.fd.open && S.model) {   // Players (R22) | Rules (R24)
       var fdMode = RBUI && S.fd.mode === "rules" ? "rules" : "players", fdSeg = "";
       screen = fdMode === "rules" ? RBUI.screen(S, { header: header, scroller: scroller }, fdSeg) : FDUI.screen(S, { header: header, scroller: scroller }, fdSeg);
     }
+    if (RP_ON && S.rp.open) screen = S.rpUi.screen(S, { header: header, scroller: scroller, irBadge: R.irBadge });   // Reports, opened from a heading or Settings
     var layer = "";
     if (!on && S.sheet === "move" && S.model && S.move) layer = moveSheet(S);
     else if (!on && S.sheet === "result" && S.model && S.submit && S.submit.okTitle) layer = resultSheet(S);

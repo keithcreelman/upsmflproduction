@@ -1,4 +1,5 @@
-// Reports (Keith 2026-12-04, #1619): D-1 "Sign off on the 5th tab"; sections "Fine for now let's build the injury report"; the injury report
+// Reports (Keith 2026-12-04, #1619): sections "Fine for now let's build the injury report"; after seeing a 5th tab, "Let's keep it 4 ... embedded
+// within the settings or have it pinned up top" (so Reports opens from an icon beside 🔍 in every heading and from Settings); the injury report
 // "should follow the same structure and guidelines as our rules in canon for violations". lib/reports.js draws the worker's /api/lineup-check
 // answer (the Saturday Injury Report's engine). Proven: the hub shows the approved sections (only those with a report are tappable); Part 1 is
 // "Opens when ... posts" before the Saturday post and never names a starter then; after it, the worker's own sentences, "Possible violation"
@@ -36,7 +37,8 @@ test("The hub: Reports with the approved sections; Lineup check is the one tappa
   const S = S0({ state: "ok", data: AFTER }); S.rp.view = "hub";
   const h = RP.screen(S, H), tx = text(h);
   t.deepEqual(RP.SECTIONS.map((s) => s.name), ["Lineups & injuries", "Cap & contracts", "Trades & moves", "Draft & auction", "Champions & records", "Eras"]);
-  t.match(tx, /^Reports Week 13 · 2026 season This week 1 lineup at risk \(Week 13\)/);
+  t.match(tx, /^‹ Reports Week 13 · 2026 season This week 1 lineup at risk \(Week 13\)/);
+  t.match(h, /data-act="rpclose" aria-label="Close Reports"/, "the hub closes back to the screen it was opened from");
   t.match(tx, /Lineups & injuries Is my lineup legal\? Who's hurt\? Lineup check/);
   t.equal((h.match(/data-act="rpopen"/g) || []).length, 2, "the This week tile and the Lineup check row");
   t.match(tx, /Coming next Cap & contracts · How is each team set up\? Trades & moves .* Eras · How has the league changed\?/);
@@ -82,14 +84,19 @@ test("Failures and empty weeks say so; nothing reads as clean", () => {
   t.match(text(RP.screen(S0({ state: "ok", data: un }), H)), /Gride Not checked The lineup couldn’t be read, so it wasn’t judged\./);
 });
 
-test("Wiring: the 5th tab only where Reports ships; one read of /api/lineup-check; the build carries lib/reports.js", () => {
+test("Wiring: four tabs stay; Reports opens from an icon in every heading and from Settings, only where it ships; one read of /api/lineup-check", () => {
   const views = read("lib/views.js"), app = read("app.js"), data = read("lib/data.js"), css = read("styles.css");
-  t.match(views, /var navs = S\.rpUi \? NAVS\.concat\(\[REPORTS_NAV\]\) : NAVS;/);
-  t.match(views, /S\.tab === "reports" && S\.rpUi && S\.rp \? S\.rpUi\.screen\(S, \{ header: header, scroller: scroller, irBadge: R\.irBadge \}\)/);
+  t.doesNotMatch(views, /REPORTS_NAV|bar5|"reports", "Reports"/, "no 5th tab (Keith: 'Let's keep it 4')");
+  t.equal((views.match(/^    \["(home|team|market|league)", /gm) || []).length, 4, "the four tabs");
+  t.match(views, /\(RP_ON \? '<button class="ib" data-act="rpshow" aria-label="Reports">' \+ RP_ICON \+ "<\/button>" : ""\)/, "an icon in every heading");
+  t.match(views, /RP_ON = !!S\.rpUi && !!S\.rp && !on && !!S\.model;/);
+  t.match(views, /if \(RP_ON && S\.rp\.open\) screen = S\.rpUi\.screen\(S, \{ header: header, scroller: scroller, irBadge: R\.irBadge \}\);/);
+  t.match(views, /data-act="rpshow" data-v=""><span><b>Reports<\/b>/, "a Reports row in Settings");
+  t.match(app, /else if \(act === "rpshow" && S\.rp\) \{ S\.rp\.open = true; S\.rp\.view = "hub";.*ensureReports\(false\); \}/);
+  t.match(app, /if \(S\.fd\) S\.fd\.open = false; if \(S\.rp\) S\.rp\.open = false; render\(\);/, "a tab tap closes Reports");
   t.match(app, /S\.rpUi = S\.submitMode && U\.reports \? U\.reports : null;/);
-  t.match(app, /if \(v === "reports" && S\.rp\) ensureReports\(false\);/);
   t.match(data, /lineupCheck: base \+ "\/api\/lineup-check\?" \+ q\(\{ L: L, YEAR: Y \}\)/);
-  t.match(css, /nav\.bar4\.bar5\{grid-template-columns:repeat\(5,1fr\)\}/);
+  t.doesNotMatch(css, /bar5/);
   t.doesNotMatch(read("lib/reports.js"), /fetch\(|XMLHttpRequest|localStorage/, "no network or storage code");
 });
 

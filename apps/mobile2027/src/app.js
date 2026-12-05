@@ -112,7 +112,7 @@
   S.rulesUi = S.fdUi && U.rules ? U.rules : null;   // Rules (R24, Keith 2026-11-30): 🔍 › Rules, the owner rulebook (no reads: it ships with the app)
   // League calendar (R23, Keith 2026-11-30 "go"): Home's League dates card and the Calendar sheet, from the worker's league dates; live targets only
   S.calUi = S.submitMode && U.calendar ? U.calendar : null;
-  // Reports (Keith 2026-12-04, #1619 D-1 "Sign off on the 5th tab"): the 5th tab, and its first report, Lineup check; live targets only
+  // Reports (Keith 2026-12-04, #1619; then "Let's keep it 4 ... pinned up top"): opened from a heading icon or Settings; live targets only
   S.rpUi = S.submitMode && U.reports ? U.reports : null;
   S.rp = S.rpUi ? U.reports.fresh() : null;
   // Front Office (MFL home message 7, as site/team_operations links it): where contract actions the phone can't send yet are done (site review A-03)
@@ -1989,7 +1989,7 @@
     }
     else if (act === "nav") { if (S.mk && !S.mk.busy && v !== "market") { S.mk.delAsk = 0; S.mk.clearAsk = false; }   // Codex (group actions) MAT-1: an open delete/clear question doesn't survive leaving Market
       if (v === "league" && S.model && !S.model.week && S.lgSub === "scores" && S.sc) S.lgSub = "standings";   // no live week (off-season): League opens on Standings
-      S.tab = v; S.profile = null; S.sheet = null; if (S.fd) S.fd.open = false; render(); fdTop(); maybeRefresh(); ensureIntel(); ensureLeague(); ensureHome(); if (v === "league" && S.lgSub === "schedule") ensureSchedule(false); if (v === "league" && S.lgSub === "transactions") ensureTx(false); if (v === "team" && S.tr && S.sub === "trades") loadTrades(false); if (v === "market" && S.mk) loadMarket(false); if ((v === "home" || v === "league") && S.sc) scLoad(false); if (v === "reports" && S.rp) ensureReports(false); }
+      S.tab = v; S.profile = null; S.sheet = null; if (S.fd) S.fd.open = false; if (S.rp) S.rp.open = false; render(); fdTop(); maybeRefresh(); ensureIntel(); ensureLeague(); ensureHome(); if (v === "league" && S.lgSub === "schedule") ensureSchedule(false); if (v === "league" && S.lgSub === "transactions") ensureTx(false); if (v === "team" && S.tr && S.sub === "trades") loadTrades(false); if (v === "market" && S.mk) loadMarket(false); if ((v === "home" || v === "league") && S.sc) scLoad(false); }
     else if (act === "lgtab") { if (S.sc && (v === "scores" || v === "standings" || (v === "schedule" && S.sk) || (v === "transactions" && S.tx))) { S.lgSub = v; render(); fdTop(); if (v === "standings") ensureLeague(); else if (v === "schedule") ensureSchedule(false); else if (v === "transactions") ensureTx(false); else scLoad(false); } }
     else if (act === "txf" && S.tx) { S.tx.f = v || "all"; S.tx.more = false; render(true); }
     else if (act === "txmore" && S.tx) { S.tx.more = true; render(true); }
@@ -2082,19 +2082,21 @@
     else if (act === "planreset") { var tr = curTeam(); if (tr && S.plans) delete S.plans[tr.id]; S.optNote = null; render(true); }
     else if (act === "teams") { S.sheet = "teams"; render(); }
     else if (act === "capall") { S.sheet = "capall"; render(); ensureFdp(false); }
+    else if (act === "rpshow" && S.rp) { S.rp.open = true; S.rp.view = "hub"; S.sheet = null; S.profile = null; if (S.fd) S.fd.open = false; render(); fdTop(); ensureReports(false); }   // Reports, from a heading or Settings
+    else if (act === "rpclose" && S.rp) { S.rp.open = false; render(); fdTop(); }
     else if (act === "rpopen" && S.rp) { if (v === "lineup") { S.rp.view = "lineup"; render(); fdTop(); ensureReports(false); } }   // Reports
     else if (act === "rpback" && S.rp) { S.rp.view = "hub"; render(); fdTop(); }
     else if (act === "rpretry" && S.rp) ensureReports(true);
     else if (act === "rpwho" && S.rp && (v === "all" || v === "mine")) { S.rp.who = v; render(); }
     else if (act === "calopen" && S.calUi) { S.sheet = "cal"; render(); ensureLeagueCal(false); }   // League calendar (R23)
     else if (act === "calretry" && S.calUi) ensureLeagueCal(true);
-    else if (act === "find" && S.fd) { S.fd.open = true; S.fd.mode = "players"; S.sheet = null; render(); ensureFind(false); var sc = document.getElementById("scroll"); if (sc) sc.scrollTop = 0; }   // Players (R22)
+    else if (act === "find" && S.fd) { if (S.rp) S.rp.open = false; S.fd.open = true; S.fd.mode = "players"; S.sheet = null; render(); ensureFind(false); var sc = document.getElementById("scroll"); if (sc) sc.scrollTop = 0; }   // Players (R22)
     else if (act === "fdclose" && S.fd) { S.fd.open = false; var fb = S.fd.back; S.fd.back = null; if (fb) { openProfile(fb.pid, false, true); if (S.profile && fb.tab) { S.profile.tab = fb.tab; render(); } } else render(); }
     else if (act === "rulesopen" && S.fd && S.rulesUi) {
       // from a player's profile, Done comes back to him (the profile's address is cleared so Back doesn't reopen it underneath Rules)
       S.fd.back = S.profile ? { pid: S.profile.pid, tab: S.profile.tab } : null;
       if (S.profile) { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* ignore */ } }
-      S.sheet = null; S.profile = null; S.fd.open = true; S.fd.mode = "rules"; S.fd.rq = ""; S.fd.topic = v || ""; render(); fdTop(); }   // D2 (Keith 2026-11-30): League rules from Settings and the links
+      S.sheet = null; S.profile = null; if (S.rp) S.rp.open = false; S.fd.open = true; S.fd.mode = "rules"; S.fd.rq = ""; S.fd.topic = v || ""; render(); fdTop(); }   // D2 (Keith 2026-11-30): League rules from Settings and the links
     else if (act === "fdmode" && S.fd) { if (v === "rules" && S.rulesUi) S.fd.mode = "rules"; else if (v === "players") { S.fd.mode = "players"; ensureFind(false); } render(); fdTop(); }
     else if (act === "rbtopic" && S.fd) { S.fd.topic = v || ""; render(); fdTop(); }   // a Rules topic ("" = back to the list or the results)
     else if (act === "fdpos" && S.fd) { S.fd.pos = v; S.fd.more = 0; render(true); }

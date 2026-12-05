@@ -1,5 +1,6 @@
-/* UPS 2027 Reports (Keith 2026-12-04, #1619: D-1 "Sign off on the 5th tab"; sections "Fine for now let's build the injury report").
-   The Reports tab: a hub with the approved owner-question sections (Lineups & injuries, Cap & contracts, Trades & moves, Draft & auction,
+/* UPS 2027 Reports (Keith 2026-12-04, #1619: sections "Fine for now let's build the injury report"; then, after seeing a 5th tab, "Let's keep it 4
+   ... embedded within the settings or have it pinned up top": Reports opens from an icon beside 🔍 in every heading and from Settings).
+   Reports: a hub with the approved owner-question sections (Lineups & injuries, Cap & contracts, Trades & moves, Draft & auction,
    Champions & records, Eras) and the first report, Lineups & injuries › Lineup check.
    Lineup check is the Saturday Injury Report on demand (Keith: "the injury report should follow the same structure and guidelines as our rules
    in canon for violations"): the worker's /api/lineup-check runs the same §G3 engine the Saturday thread uses and the §B3 IR check. Its three
@@ -28,7 +29,7 @@
   // Owner text carries no rulebook section numbers (format.js plain() strips them everywhere in the app)
   var IR_NOTE = "IR-eligible designations: IR, IR-PUP, IR-NFI, Suspended, Holdout. Out and Doubtful are not. A team at 27 active players can’t use IR.";
 
-  function fresh() { return { view: "hub", who: "all", lc: { state: "idle" } }; }
+  function fresh() { return { open: false, view: "hub", who: "all", lc: { state: "idle" } }; }
 
   function chip(cls, text) { return '<span class="chip ' + cls + '">' + text + "</span>"; }
   function btn(act, cls, extra, label) { return '<button class="' + cls + '" data-act="' + act + '"' + (extra || "") + ">" + label + "</button>"; }
@@ -67,7 +68,9 @@
       }).join("") + "</div>";
     }).join("") +
       '<div class="card rpsoon"><h2>Coming next</h2><div class="mu sm">' + soon.map(function (s) { return "<b>" + esc(s.name) + "</b> · " + esc(s.ask); }).join("<br>") + "</div></div>";
-    return h.scroller(h.header("Reports", S.model ? "Week " + (S.model.week || "—") + " · " + S.model.season + " season" : ""), body);
+    var asof = S.model ? "Week " + (S.model.week || "—") + " · " + S.model.season + " season" : "";
+    var top = '<div class="hdw"><div class="hd">' + btn("rpclose", "ib rpbk", ' aria-label="Close Reports"', "‹") + "<h1>Reports</h1></div>" + (asof ? '<div class="asof">' + esc(asof) + "</div>" : "") + "</div>";
+    return h.scroller(top, body);
   }
 
   // ---------- Lineup check ----------
