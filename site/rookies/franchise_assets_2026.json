@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated_at_utc": "2026-12-04T18:21:44.399192+00:00",
+    "generated_at_utc": "2026-12-05T18:24:36.740380+00:00",
     "league_id": "74598",
     "year": "2026",
     "n_franchises": 12
@@ -49,7 +49,7 @@
           "display": "Daniel Jones",
           "player_id": "14059",
           "position": "QB",
-          "nfl_team": "FA",
+          "nfl_team": "ATL",
           "salary": 24000,
           "contract_year": 1,
           "contract_status": "Vet-FAA",
@@ -405,11 +405,11 @@
           "taxi": false
         },
         {
-          "asset_id": "P_14472",
-          "display": "Tyrel Dodson",
-          "player_id": "14472",
+          "asset_id": "P_16710",
+          "display": "Ty'Ron Hopper",
+          "player_id": "16710",
           "position": "LB",
-          "nfl_team": "CAR",
+          "nfl_team": "GBP",
           "salary": 1000,
           "contract_year": 1,
           "contract_status": "Vet-WW",
@@ -2891,6 +2891,18 @@
           "taxi": false
         },
         {
+          "asset_id": "P_14080",
+          "display": "Devin Singletary",
+          "player_id": "14080",
+          "position": "RB",
+          "nfl_team": "NYG",
+          "salary": 4000,
+          "contract_year": 1,
+          "contract_status": "Vet-WW",
+          "roster_status": "ROSTER",
+          "taxi": false
+        },
+        {
           "asset_id": "P_16245",
           "display": "Jordan Battle",
           "player_id": "16245",
@@ -2951,18 +2963,6 @@
           "taxi": false
         },
         {
-          "asset_id": "P_16291",
-          "display": "Adetomiwa Adebawore",
-          "player_id": "16291",
-          "position": "DT",
-          "nfl_team": "IND",
-          "salary": 2000,
-          "contract_year": 1,
-          "contract_status": "Vet-WW",
-          "roster_status": "ROSTER",
-          "taxi": false
-        },
-        {
           "asset_id": "P_13848",
           "display": "Cam Johnston",
           "player_id": "13848",
@@ -3011,6 +3011,18 @@
           "taxi": false
         },
         {
+          "asset_id": "P_15393",
+          "display": "Osa Odighizuwa",
+          "player_id": "15393",
+          "position": "DT",
+          "nfl_team": "SFO",
+          "salary": 2000,
+          "contract_year": 1,
+          "contract_status": "Vet-WW",
+          "roster_status": "ROSTER",
+          "taxi": false
+        },
+        {
           "asset_id": "P_17053",
           "display": "Woody Marks",
           "player_id": "17053",
@@ -3055,18 +3067,6 @@
           "salary": 1000,
           "contract_year": 1,
           "contract_status": "Vet-WW",
-          "roster_status": "ROSTER",
-          "taxi": false
-        },
-        {
-          "asset_id": "P_17545",
-          "display": "Jack Endries",
-          "player_id": "17545",
-          "position": "TE",
-          "nfl_team": "CIN",
-          "salary": 1000,
-          "contract_year": 1,
-          "contract_status": "Rookie-WW",
           "roster_status": "ROSTER",
           "taxi": false
         },
@@ -4174,6 +4174,18 @@
           "taxi": false
         },
         {
+          "asset_id": "P_16383",
+          "display": "Ivan Pace",
+          "player_id": "16383",
+          "position": "LB",
+          "nfl_team": "MIN",
+          "salary": 2000,
+          "contract_year": 1,
+          "contract_status": "Vet-WW",
+          "roster_status": "ROSTER",
+          "taxi": false
+        },
+        {
           "asset_id": "P_16212",
           "display": "Michael Mayer",
           "player_id": "16212",
@@ -4194,18 +4206,6 @@
           "salary": 2000,
           "contract_year": 3,
           "contract_status": "Rookie-Draft",
-          "roster_status": "ROSTER",
-          "taxi": false
-        },
-        {
-          "asset_id": "P_16207",
-          "display": "Andrei Iosivas",
-          "player_id": "16207",
-          "position": "WR",
-          "nfl_team": "CIN",
-          "salary": 1000,
-          "contract_year": 1,
-          "contract_status": "Vet-WW",
           "roster_status": "ROSTER",
           "taxi": false
         },
