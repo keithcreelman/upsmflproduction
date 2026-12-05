@@ -2085,7 +2085,8 @@
     else if (act === "capall") { S.sheet = "capall"; render(); ensureFdp(false); }
     else if (act === "rpshow" && S.rp) { S.rp.open = true; S.rp.view = "hub"; S.sheet = null; S.profile = null; if (S.fd) S.fd.open = false; render(); fdTop(); ensureReports(false); }   // Reports, from the icon in every heading
     else if (act === "rpclose" && S.rp) { S.rp.open = false; render(); fdTop(); }
-    else if (act === "rpopen" && S.rp) { if (v === "lineup") { S.rp.view = "lineup"; render(); fdTop(); ensureReports(false); } }   // Reports
+    else if (act === "rpopen" && S.rp) { if (v === "lineup") { S.rp.view = "lineup"; render(); fdTop(); ensureReports(false); } else if (v === "cap") { S.rp.view = "cap"; render(); fdTop(); } }   // Reports
+    else if (act === "rpteam" && S.rp) { S.rp.open = false; S.teamId = el.getAttribute("data-fid"); setPref("team", S.teamId); S.tab = "team"; S.open = {}; S.sheet = null; S.profile = null; pfOnTeam(); render(); fdTop(); }   // Reports › Cap room: open that team
     else if (act === "rpback" && S.rp) { S.rp.view = "hub"; render(); fdTop(); }
     else if (act === "rpretry" && S.rp) ensureReports(true);
     else if (act === "rpwho" && S.rp && (v === "all" || v === "mine")) { S.rp.who = v; render(); }
