@@ -324,7 +324,7 @@ export async function evaluateFranchiseWeek(env, {
     // At booking time ZERO starters is not a short lineup, it is no lineup —
     // the same separate process as above. Booking it as "Only 0 of 18" is how
     // weeks 1-4 of 2026 produced 44 of 48 false violations (the read was a week
-    // ahead). Pre-kickoff passes keep the "still fixable" advisory.
+    // ahead). Pre-kickoff passes keep the "still fixable" at-risk line.
     return { skipped: true, reason: "no_record", detail: "zero starters recorded for this week" };
   }
   const starters = st.starters.map((id) => ({
