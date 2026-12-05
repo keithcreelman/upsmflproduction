@@ -25,7 +25,7 @@
   var SECTIONS = [
     { id: "lineups", name: "Lineups & injuries", ask: "Is my lineup legal? Who's hurt?", reports: [{ id: "lineup", name: "Lineup check", sub: "Is my lineup legal? Who’s hurt?" }] },
     { id: "cap", name: "Cap & contracts", ask: "How is each team set up?", reports: [{ id: "cap", name: "Cap room", sub: "Who has space? Who’s at a roster limit?" }, { id: "limits", name: "Contract limits", sub: "Loaded and 3-year contracts against the limits" }] },
-    { id: "trades", name: "Trades & moves", ask: "Who's dealing, and how did it go?", reports: [] },
+    { id: "trades", name: "Trades & moves", ask: "Who's dealing, and how did it go?", reports: [{ id: "trades", name: "Trade activity", sub: "Who’s dealing, with whom, and what moved" }] },
     { id: "draft", name: "Draft & auction", ask: "Who drafted and bought well?", reports: [] },
     { id: "records", name: "Champions & records", ask: "Who's been best, and who's been lucky?", reports: [] },
     { id: "eras", name: "Eras", ask: "How has the league changed?", reports: [] }
@@ -340,7 +340,50 @@
     return h.scroller(top, body);
   }
 
-  function screen(S, h) { return S.rp.view === "lineup" ? lineupCheck(S, h) : S.rp.view === "cap" ? capRoom(S, h) : S.rp.view === "limits" ? contractLimits(S, h) : hub(S, h); }
+  // ---------- Trade activity (Keith 2026-12-05 "Merge and next": Trades & moves) ----------
+  // Who's dealing this season, from MFL's transactions read the app already holds for League › Transactions (no new request), parsed by that
+  // screen's own lib (lib/transactions.js parse). Per team: trades, the partner it dealt with most, players and picks in (received) and out (sent),
+  // and its adds (free-agent, waiver and blind-bid wins). The trades themselves are not repeated here: a tap opens League › Transactions filtered to
+  // that team's trades.
+  function txLib() { var g = typeof globalThis !== "undefined" ? globalThis : null; return (g && g.UPS2027 && g.UPS2027.transactions) || null; }
+  function tradeRows(S, moves) {
+    var by = {};
+    S.model.teams.forEach(function (t) { by[t.id] = { t: t, trades: 0, partners: {}, pIn: 0, pOut: 0, kIn: 0, kOut: 0, adds: 0 }; });
+    var isP = function (x) { return /^(P_)?\d+$/.test(x); }, isK = function (x) { return /^(FP|DP)_/.test(x); };
+    var side = function (r, got, gave, other) {
+      if (!r) return; r.trades++; r.partners[other] = (r.partners[other] || 0) + 1;
+      r.pIn += got.filter(isP).length; r.pOut += gave.filter(isP).length; r.kIn += got.filter(isK).length; r.kOut += gave.filter(isK).length;
+    };
+    moves.forEach(function (m) {
+      if (m.kind === "trade") { side(by[m.fid], m.gave2 || [], m.gave1 || [], m.fid2); side(by[m.fid2], m.gave1 || [], m.gave2 || [], m.fid); }
+      else if (m.kind === "waiver" && by[m.fid]) by[m.fid].adds += (m.add || []).length;
+    });
+    return Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return b.trades - a.trades || b.adds - a.adds || String(a.t.name).localeCompare(String(b.t.name)); });
+  }
+  function nameOf(S, fid) { var t = S.model.teams.filter(function (x) { return x.id === fid; })[0]; return t ? t.name : "Team " + fid; }
+  function tradeActivity(S, h) {
+    var m = S.model, r = S.lgd && S.lgd.tx, X = txLib();
+    var top = '<div class="hdw"><div class="hd">' + btn("rpback", "ib rpbk", ' aria-label="Back to Reports"', "‹") + "<h1>Trade activity</h1></div>" + (m ? '<div class="asof">' + esc(m.season + " season") + "</div>" : "") + "</div>";
+    if (!m || !m.teams || !m.teams.length) return h.scroller(top, '<div class="card"><div class="ex">Teams aren’t loaded yet.</div></div>');
+    if (!X || !S.tx) return h.scroller(top, '<div class="card"><div class="ex">Transactions aren’t available in this build.</div></div>');
+    if (r && r.state === "error") return h.scroller(top, '<div class="card hl"><b>Transactions couldn’t be read.</b>' + btn("rpretry", "btn blk", "", "Try again") + "</div>");
+    if (!r || r.state !== "ok") return h.scroller(top, '<div class="mu ctr sm">Loading transactions…</div>');
+    var moves = X.parse(r.data), rows = tradeRows(S, moves), me = mine(S);
+    var n = moves.filter(function (x) { return x.kind === "trade"; }).length, none = rows.filter(function (x) { return !x.trades; }).length;
+    var pm = function (a, b) { return a || b ? '<span class="ok">+' + a + '</span> <span class="cr">−' + b + "</span>" : '<span class="mu">—</span>'; };
+    var body = '<div class="card rpcap"><div class="rpcsum">' + chip("", esc(plural(n, "trade", "trades") + " this season")) + (none ? " " + chip("", esc(none + " " + (none === 1 ? "team hasn’t" : "teams haven’t") + " traded")) : "") + "</div>" +
+      '<div class="capall capallh rptrow"><span>Team</span><span>Trades</span><span>Players</span><span>Picks</span></div>' +
+      rows.map(function (x) {
+        var best = Object.keys(x.partners).sort(function (a, b) { return x.partners[b] - x.partners[a]; })[0];
+        var sub = [best ? "Most with " + nameOf(S, best) + (x.partners[best] > 1 ? " (" + x.partners[best] + ")" : "") : "", plural(x.adds, "add", "adds")].filter(Boolean).join(" · ");
+        return '<button class="capall rptrow" data-act="rptx" data-fid="' + esc(x.t.id) + '" aria-label="' + esc(x.t.name + ", its trades") + '"><span><b>' + esc(x.t.name) + "</b>" + (x.t.id === me ? ' <span class="sctag">Yours</span>' : "") +
+          '<small class="mu rptsub">' + esc(sub) + "</small></span><span>" + x.trades + "</span><span>" + pm(x.pIn, x.pOut) + "</span><span>" + pm(x.kIn, x.kOut) + "</span></button>";
+      }).join("") + "</div>" +
+      '<div class="mu sm rpnote">+ received, − sent. Adds = free-agent, waiver and blind-bid pickups. Tap a team for its trades.</div>';
+    return h.scroller(top, body);
+  }
+
+  function screen(S, h) { return S.rp.view === "lineup" ? lineupCheck(S, h) : S.rp.view === "cap" ? capRoom(S, h) : S.rp.view === "limits" ? contractLimits(S, h) : S.rp.view === "trades" ? tradeActivity(S, h) : hub(S, h); }
 
   return { fresh: fresh, screen: screen, SECTIONS: SECTIONS, etTime: etTime };
 });

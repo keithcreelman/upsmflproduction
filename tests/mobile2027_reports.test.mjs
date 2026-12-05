@@ -60,9 +60,10 @@ test("The hub: Reports with the approved sections; Lineup check and Cap room are
   t.deepEqual(RP.SECTIONS.map((s) => s.name), ["Lineups & injuries", "Cap & contracts", "Trades & moves", "Draft & auction", "Champions & records", "Eras"]);
   t.match(tx, /^‹ Reports Week 13 · 2026 season This week 3 lineups at risk Lineups & injuries Lineup check Is my lineup legal\? Who’s hurt\? ›/);
   t.match(h, /data-act="rpclose" aria-label="Close Reports"/, "the hub closes back to the screen it was opened from");
-  t.equal((h.match(/data-act="rpopen"/g) || []).length, 4, "the This week tile and the Lineup check, Cap room and Contract limits rows");
+  t.equal((h.match(/data-act="rpopen"/g) || []).length, 5, "the This week tile and the Lineup check, Cap room, Contract limits and Trade activity rows");
+  t.match(tx, /Trades & moves Trade activity Who’s dealing, with whom, and what moved ›/);
   t.match(tx, /Cap & contracts Cap room Who has space\? Who’s at a roster limit\? › Contract limits Loaded and 3-year contracts against the limits ›/);
-  t.match(tx, /Coming next Trades & moves · Draft & auction · Champions & records · Eras$/, "coming sections by name only");
+  t.match(tx, /Coming next Draft & auction · Champions & records · Eras$/, "coming sections by name only");
 });
 
 test("Lineup check: one list by team; problem teams first, violations before advisories; short lines from reason codes, never the worker's sentence", () => {
@@ -209,6 +210,44 @@ test("Contract limits: loaded (shared classifier) and 3-year (3 left, not rookie
   } finally { delete globalThis.UPS_LOADED_CONTRACT_CLASSIFICATION; }
 });
 
+// Trade activity (Keith 2026-12-05 "Merge and next"): who's dealing, from MFL's transactions read League › Transactions already makes, parsed by
+// that screen's own lib; per team trades, top partner, players and picks in/out, adds; a tap opens League › Transactions on that team's trades.
+test("Trade activity: per-team trades, partners, players and picks in and out, adds; busiest first; a tap opens that team's trades", () => {
+  const TX = require(path.join(SRC, "lib/transactions.js"));
+  globalThis.UPS2027 = { transactions: TX };
+  try {
+    const tr = (f1, f2, g1, g2) => ({ type: "TRADE", timestamp: "1790000000", franchise: f1, franchise2: f2, franchise1_gave_up: g1, franchise2_gave_up: g2 });
+    const raw = { transactions: { transaction: [
+      tr("0001", "0002", "13001,FP_0001_2027_1,", "13002,13003,BB_5000,"),
+      tr("0001", "0002", "13004,", "FP_0002_2027_3,"),
+      tr("0003", "0001", "DP_0_3,", "13005,"),
+      { type: "BBID_WAIVER", timestamp: "1790000001", franchise: "0003", transaction: "14001,|12.5|14002," },
+      { type: "FREE_AGENT", timestamp: "1790000002", franchise: "0004", transaction: "14003,|" },
+      { type: "IR", timestamp: "1790000003", franchise: "0004", deactivated: "14003," }] } };
+    const teams = [{ id: "0001", name: "Dealer" }, { id: "0002", name: "Partner" }, { id: "0003", name: "Picker" }, { id: "0004", name: "Quiet" }];
+    const S = { model: { season: 2026, week: 13, teams }, me: { signedIn: true, fid: "0002" }, flags: {}, tx: TX.fresh(), lgd: { tx: { state: "ok", data: raw } }, rp: { view: "trades", who: "all", lc: { state: "idle" } } };
+    const h = RP.screen(S, H), tx = text(h);
+    t.match(tx, /^‹ Trade activity 2026 season 3 trades this season 1 team hasn’t traded Team Trades Players Picks/);
+    // Dealer: 3 trades; got 13002, 13003 (+2) and the 3rd-rounder and Picker's draft pick (+2); sent 13001, 13004, 13005 (−3) and its 1st (−1);
+    // cap money is neither a player nor a pick
+    t.match(tx, /Dealer Most with Partner \(2\) · 0 adds 3 \+2 −3 \+2 −1/);
+    t.match(tx, /Partner Yours Most with Dealer \(2\) · 0 adds 2 \+2 −2 \+1 −1/);
+    t.match(tx, /Picker Most with Dealer · 1 add 1 \+1 −0 \+0 −1/);
+    t.match(tx, /Quiet 1 add 0 — —/, "a team that hasn't traded: dashes, its adds still counted");
+    t.ok(tx.indexOf("Dealer") < tx.indexOf("Partner Yours") && tx.indexOf("Picker") < tx.indexOf("Quiet"), "busiest first");
+    t.match(h, /data-act="rptx" data-fid="0001"/, "a row opens that team's trades");
+    t.equal((tx.match(/§/g) || []).length, 0);
+    S.lgd.tx = { state: "error" };
+    t.match(text(RP.screen(S, H)), /Transactions couldn’t be read\. Try again/);
+    S.lgd.tx = null;
+    t.match(text(RP.screen(S, H)), /Loading transactions…/);
+  } finally { delete globalThis.UPS2027; }
+  const app = read("app.js");
+  t.match(app, /else if \(v === "trades"\) \{ S\.rp\.view = v; render\(\); fdTop\(\); ensureTx\(false\); \}/, "opening it reads transactions (the same read League › Transactions makes)");
+  t.match(app, /act === "rptx" && S\.rp && S\.tx\) \{ S\.rp\.open = false; S\.tab = "league"; S\.lgSub = "transactions"; S\.tx\.f = "trade"; S\.tx\.fid = el\.getAttribute\("data-fid"\)/);
+  t.match(app, /else if \(S\.rp\.view === "trades"\) ensureTx\(true\);/);
+});
+
 test("Wiring: four tabs stay; Reports opens only from an icon in every heading, only where it ships; one read of /api/lineup-check", () => {
   const views = read("lib/views.js"), app = read("app.js"), data = read("lib/data.js"), css = read("styles.css");
   t.doesNotMatch(views, /REPORTS_NAV|bar5|"reports", "Reports"/, "no 5th tab (Keith: 'Let's keep it 4')");
@@ -236,7 +275,7 @@ test("Wiring: four tabs stay; Reports opens only from an icon in every heading, 
   t.equal(um, "https://w.example/api/mym-used?L=74598&YEAR=2026");
   t.equal(D.check(um, cfgL.workerBase, D.rulesFor(cfgL)).ok, true, "the request rules allow the MYM read");
   t.match(app, /else if \(v === "cap" \|\| v === "limits"\) \{ S\.rp\.view = v; render\(\); fdTop\(\); if \(v === "limits"\) ensureMymUsed\(false\); \}/);
-  t.match(app, /act === "rpretry" && S\.rp\) \{ if \(S\.rp\.view === "limits"\) ensureMymUsed\(true\); else ensureReports\(true\); \}/);
+  t.match(app, /act === "rpretry" && S\.rp\) \{ if \(S\.rp\.view === "limits"\) ensureMymUsed\(true\); else if \(S\.rp\.view === "trades"\) ensureTx\(true\); else ensureReports\(true\); \}/);
 });
 
 await run("mobile2027_reports");

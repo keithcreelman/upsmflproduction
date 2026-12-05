@@ -2092,10 +2092,11 @@
     else if (act === "capall") { S.sheet = "capall"; render(); ensureFdp(false); }
     else if (act === "rpshow" && S.rp) { S.rp.open = true; S.rp.view = "hub"; S.sheet = null; S.profile = null; if (S.fd) S.fd.open = false; render(); fdTop(); ensureReports(false); }   // Reports, from the icon in every heading
     else if (act === "rpclose" && S.rp) { S.rp.open = false; render(); fdTop(); }
-    else if (act === "rpopen" && S.rp) { if (v === "lineup") { S.rp.view = "lineup"; render(); fdTop(); ensureReports(false); } else if (v === "cap" || v === "limits") { S.rp.view = v; render(); fdTop(); if (v === "limits") ensureMymUsed(false); } }   // Reports
+    else if (act === "rpopen" && S.rp) { if (v === "lineup") { S.rp.view = "lineup"; render(); fdTop(); ensureReports(false); } else if (v === "cap" || v === "limits") { S.rp.view = v; render(); fdTop(); if (v === "limits") ensureMymUsed(false); } else if (v === "trades") { S.rp.view = v; render(); fdTop(); ensureTx(false); } }   // Reports
+    else if (act === "rptx" && S.rp && S.tx) { S.rp.open = false; S.tab = "league"; S.lgSub = "transactions"; S.tx.f = "trade"; S.tx.fid = el.getAttribute("data-fid") || ""; S.tx.more = false; S.profile = null; S.sheet = null; render(); fdTop(); ensureTx(false); }   // Reports › Trade activity: that team's trades
     else if (act === "rpteam" && S.rp) { S.rp.open = false; S.teamId = el.getAttribute("data-fid"); setPref("team", S.teamId); S.tab = "team"; S.open = {}; S.sheet = null; S.profile = null; pfOnTeam(); render(); fdTop(); }   // Reports › Cap room: open that team
     else if (act === "rpback" && S.rp) { S.rp.view = "hub"; render(); fdTop(); }
-    else if (act === "rpretry" && S.rp) { if (S.rp.view === "limits") ensureMymUsed(true); else ensureReports(true); }
+    else if (act === "rpretry" && S.rp) { if (S.rp.view === "limits") ensureMymUsed(true); else if (S.rp.view === "trades") ensureTx(true); else ensureReports(true); }
     else if (act === "rpwho" && S.rp && (v === "all" || v === "mine")) { S.rp.who = v; render(); }
     else if (act === "calopen" && S.calUi) { S.sheet = "cal"; render(); ensureLeagueCal(false); }   // League calendar (R23)
     else if (act === "calretry" && S.calUi) ensureLeagueCal(true);
