@@ -1,7 +1,7 @@
 // Reports › Lineup check (Keith 2026-12-04: "build the injury report"; "the injury report should follow the same structure
 // and guidelines as our rules in canon for violations"). GET /api/lineup-check = the Saturday Injury Report on demand, by
 // the same §G3 engine, plus the §B3 IR view. Proven here:
-//   - Part 1 (names starters) is withheld until that week's Saturday post has gone out, then matches the evaluator;
+//   - Part 1 is returned all week (Keith 2026-12-04: "no lineup privacy") and matches the evaluator;
 //   - Part 2 is the Saturday thread's Out/Doubtful-by-team list (active rosters only) and now carries player ids;
 //   - Part 3 uses the deactivate_ir gate's own IR-type predicate; a team at 27 active is flagged; IR without a designation is listed;
 //   - the season ladder counts only CONFIRMED rulings that were POSTED (a candidate is never an offense);
@@ -76,13 +76,13 @@ function env(opts = {}) {
 }
 const NOW = SAT8AM + 600;
 
-test("Before the Saturday post: no starters named (Part 1 withheld); Parts 2 and 3 are there; nothing is written", async () => {
+test("Any time in the week (no Saturday post yet): Part 1 is there (no lineup privacy); Parts 2 and 3 are there; nothing is written", async () => {
   install(); const e = env();
   const before = e.UPS_MFL_DB.raw.prepare("SELECT (SELECT COUNT(*) FROM ups_lineup_violations) + (SELECT COUNT(*) FROM ups_lineup_sat_announce_log) AS n").get().n;
   const r = await wiring.buildLineupCheck(e, { season: SEASON, leagueId: L, week: WEEK, nowUnix: NOW });
   t.equal(r.ok, true); t.equal(r.week, WEEK);
-  t.deepEqual(r.part1, { state: "before_post" }, "an opponent's lineup isn't public before the league's own post");
-  t.equal(JSON.stringify(r).includes("bench him"), false, "no Part 1 sentence leaks into the payload");
+  t.equal(r.part1.state, "ok", "Keith: 'no lineup privacy': Part 1 doesn't wait for the Saturday post");
+  t.deepEqual(r.part1.teams.map((x) => [x.fid, x.verdict]), [["0002", "violation"]]);
   // Part 2: active rosters only; the taxi player who is also Out is not listed
   t.equal(r.part2.state, "ok");
   t.deepEqual(r.part2.teams.map((x) => [x.fid, x.rows.map((y) => [y.player_id, y.status])]), [["0002", [["14303", "OUT"]]]]);
@@ -96,10 +96,10 @@ test("Before the Saturday post: no starters named (Part 1 withheld); Parts 2 and
   t.equal(after, before, "read-only: nothing booked, nothing logged");
 });
 
-test("After the Saturday post: Part 1 is the same engine's verdicts, with notice deadlines and the season ladder", async () => {
+test("Part 1 is the same engine's verdicts, with notice deadlines and the season ladder (the same after the Saturday post)", async () => {
   install(); const e = env({ posted: true });
   const r = await wiring.buildLineupCheck(e, { season: SEASON, leagueId: L, week: WEEK, nowUnix: NOW });
-  t.equal(r.part1.state, "ok"); t.equal(r.part1.posted_unix, SAT8AM);
+  t.equal(r.part1.state, "ok");
   t.equal(r.part1.clean.length, 11, "11 teams clean");
   t.equal(r.part1.teams.length, 1);
   const tm = r.part1.teams[0];

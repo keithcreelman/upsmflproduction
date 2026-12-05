@@ -782,13 +782,9 @@ export async function runLineupSaturdayAnnounce(env, { season, leagueId, week, n
 // same way (evaluateFranchiseWeek, final:false, rosteredOutDoubtfulByTeam),
 // plus the §B3 IR view. Nothing here decides a rule; nothing here writes.
 //
-// LINEUPS STAY PRIVATE UNTIL THE SATURDAY POST. Part 1 names starters, and an
-// opponent's lineup is not public before the league's own Saturday thread
-// says it is. So Part 1 is returned only once that week's Saturday post has
-// gone out (ups_lineup_sat_announce_log), exactly the moment the same lines
-// become public in Discord. Before then: { part1: { state: "before_post" } }.
-// Parts 2 and 3 come from rosters and MFL's injury report only (no lineups),
-// so they are always returned.
+// NO LINEUP PRIVACY (Keith 2026-12-04, asked whether Part 1 should wait for the
+// Saturday post: "no lineup privacy"). Part 1 is returned all week, the same
+// evaluation the Saturday post and the owner DMs use.
 //
 // FAIL CLOSED like the rest of this module: an unreadable input is reported
 // as unknown for that part, never as "nobody hurt" or "everyone clean".
@@ -850,14 +846,9 @@ export async function buildLineupCheck(env, { season, leagueId, week, nowUnix })
   for (const r of (cr || [])) counted[_fid(r.fid)] = Number(r.n) || 0;
   const ladder = (fid) => { const n = counted[fid] || 0; return { counted: n, next: lineupLadderLabel(n + 1) }; };
 
-  // Part 1: only once this week's Saturday post is out (see the header).
-  const posted = await db.prepare(
-    `SELECT posted_unix FROM ups_lineup_sat_announce_log WHERE season=? AND league_id=? AND week=?`
-  ).bind(Number(season), String(leagueId), Number(week)).first();
+  // Part 1: every franchise's lineup, all week (see the header).
   let part1;
-  if (!posted) {
-    part1 = { state: "before_post" };
-  } else {
+  {
     const observedFrom = await injuryObservedFrom(env, { season, week });
     const clean = [], teams = [];
     for (const fid of Object.keys(rosters).sort()) {
@@ -873,7 +864,7 @@ export async function buildLineupCheck(env, { season, leagueId, week, nowUnix })
       });
       teams.push({ fid, name: nameOf(fid), verdict: ev.result.verdict, lines, ...ladder(fid) });
     }
-    part1 = { state: "ok", posted_unix: Number(posted.posted_unix) || 0, clean, teams };
+    part1 = { state: "ok", clean, teams };
   }
 
   // Part 2: the Saturday thread's Part 2, active rosters only.

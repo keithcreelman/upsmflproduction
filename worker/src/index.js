@@ -20412,8 +20412,8 @@ const upsWorker = {
 
       // ── GET /api/lineup-check?L=&YEAR=[&W=] ── (Reports › Lineup check, Keith 2026-12-04)
       // The Saturday Injury Report, on demand, by the same §G3 engine (lineup_wiring.js buildLineupCheck), plus the
-      // §B3 IR view. Read-only: nothing is booked, ruled, posted or written. Part 1 (which names starters) is empty
-      // until that week's Saturday post has gone out; Parts 2 and 3 use rosters and MFL's injury report only.
+      // §B3 IR view. Read-only: nothing is booked, ruled, posted or written. Part 1 is returned all week (Keith
+      // 2026-12-04: "no lineup privacy").
       // W defaults to the injury-poll week the hourly lineup jobs use (_injuryPollWeek); 0 = no game week.
       if (path === "/api/lineup-check" && request.method === "GET") {
         try {
