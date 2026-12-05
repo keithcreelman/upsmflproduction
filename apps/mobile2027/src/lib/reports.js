@@ -641,7 +641,8 @@
           var pid = t.replace(/^P_/, ""), p = who(S, pid), o = whileRostered(S, pid, fid, x.at, wk, W, days);
           tot.s += o.s; tot.b += o.b;
           var bits = [];
-          if (o.sw || o.bw) bits.push("Starts " + p1(o.s) + " (" + wks(o.sw) + ") · Bench " + p1(o.b) + " (" + wks(o.bw) + ")");
+          if (o.sw) bits.push("Starts " + p1(o.s) + " (" + wks(o.sw) + ")");
+          if (o.bw) bits.push("Bench " + p1(o.b) + " (" + wks(o.bw) + ")");
           else if (!o.unk.length && !o.dup.length) bits.push("No finalized week on this roster");
           if (o.none) bits.push(o.none + " no points recorded");
           if (o.unk.length) bits.push("Unknown: Week " + o.unk.join(", "));

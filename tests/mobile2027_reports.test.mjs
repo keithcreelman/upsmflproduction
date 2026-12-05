@@ -375,12 +375,12 @@ test("Trade results: points while rostered (#1619), starts and bench apart, fina
     // Sep 16: Dealer got Ray Two: Week 1 (before) not counted; Week 2 start 10.5 once though Dealer played two matchups; Week 3 bench blank = playerScores 3.2
     t.match(tx, /Sep 16, 2026 Dealer Starts 10\.5 · Bench 3\.2 Ray Two WR Starts 10\.5 \(1 wk\) · Bench 3\.2 \(1 wk\)/);
     // Partner got 13001: Week 2 blank with no finalized score = 0, "no points recorded"; Week 3 −1.5 kept; the pick and cap money listed, not scored
-    t.match(tx, /Partner Yours Starts -1\.5 · Bench 0\.0 Player 13001 Starts -1\.5 \(2 wks\) · Bench 0\.0 \(0 wks\) · 1 no points recorded Not scored: 2027 R1 · \$5K cap/);
+    t.match(tx, /Partner Yours Starts -1\.5 · Bench 0\.0 Player 13001 Starts -1\.5 \(2 wks\) · 1 no points recorded Not scored: 2027 R1 · \$5K cap/);
     t.doesNotMatch(tx, /owner remark/);
     t.match(tx, /Points while on that team’s roster, finalized weeks only\. Starts = in the lineup; Bench = on the roster, not started \(IR and taxi not counted\)\.$/);
     // that week's finalized scores unreadable: Unknown, never 0
     S = mk(); S.intel.scores[3] = { state: "error" };
-    t.match(text(RP.screen(S, H)), /Ray Two WR Starts 10\.5 \(1 wk\) · Bench 0\.0 \(0 wks\) · Unknown: Week 3/);
+    t.match(text(RP.screen(S, H)), /Ray Two WR Starts 10\.5 \(1 wk\) · Unknown: Week 3/);
     // a range: only the trades made in it; the points-through week stays the same
     S = mk(); S.rp.flt = { results: { mode: "dates", from: "2026-09-20", to: "2026-12-05" } };
     t.match(text(RP.screen(S, H)), /Sep 20 – Dec 5, 2026 › 1 trade Points through Week 3/);

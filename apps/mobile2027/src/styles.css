@@ -1169,7 +1169,8 @@ a.rsh:after{content:" ↗";color:var(--mu);font-weight:400}
 .rptrt{margin-left:auto;font-size:13px;color:var(--mu);white-space:nowrap}
 .rptrt b{color:var(--tx);font-size:15px}
 .rptrp{padding:4px 0 0 2px;font-size:15px}
-.rptrp .rpname{min-height:0;padding:0;text-align:left}
+.rptrp .rpname{display:inline;min-height:0;height:auto;padding:0;line-height:1.35;text-align:left}
+.rptrp .rpwhy{margin-top:1px;line-height:1.35}
 .rptrs>.rpwhy{padding-top:4px}
 .rpcapl{display:flex;flex-wrap:wrap;gap:2px 14px;padding:0 2px 8px;margin-top:-4px;font-size:13px;color:var(--mu);border-bottom:1px solid var(--bd)}
 .rpcapl b{color:var(--tx)}
