@@ -906,14 +906,17 @@
       if (P.none) return '<div class="card"><div class="ex">No week is finalized yet.</div></div>';
       if (!A || A.state !== "ok" || !A.data || !Array.isArray(A.data.wins)) return '<div class="mu ctr sm">Loading auction results…</div>';
       if (P.wait) return '<div class="mu ctr sm">Adding up points while rostered…</div>';
-      var me = mine(S), ex = S.rp.ex || {}, RV = A.data.review, sel = A.data.wins.filter(function (x) { return F.test(x.at); });
+      var me = mine(S), ex = S.rp.ex || {}, RV = A.data.review, inSel = A.data.wins.filter(function (x) { return F.test(x.at); });
       // the verified list against MFL's own rows in the same selection: rows not on the list aren't counted; a listed win MFL doesn't show is flagged
       var keyOf = function (pid, fid, d) { return pid + ":" + fid + ":" + Math.round(d); }, onList = {}, inMfl = {};
-      sel.forEach(function (x) { onList[keyOf(x.pid, x.fid, x.bid * 1000)] = 1; });
+      inSel.forEach(function (x) { onList[keyOf(x.pid, x.fid, x.bid * 1000)] = 1; });
       var off = 0; list.forEach(function (m) { if (m.type !== "AUCTION_WON") return; var kk = keyOf((m.add || [])[0] || "", m.fid, m.bid); inMfl[kk] = 1; if (!onList[kk]) off++; });
-      var missing = sel.filter(function (x) { return !inMfl[keyOf(x.pid, x.fid, x.bid * 1000)]; }).length;
+      var missing = inSel.filter(function (x) { return !inMfl[keyOf(x.pid, x.fid, x.bid * 1000)]; }).length;
+      // Keith 12-05: team + auction-type filters; sorts Starter (default) / Total / Starter per $1K bids / Total winning bids
+      var ft = S.rp.aFid || "", ty = S.rp.aType || "", sortBy = S.rp.aSort || "starter";
+      var sel = inSel.filter(function (x) { return (!ty || (ty === "era" ? x.src === "era" : x.src !== "era")) && (!ft || x.fid === ft); });
       var by = {};
-      S.model.teams.forEach(function (t) { by[t.id] = { t: t, buys: [], fa: 0, era: 0, bid: 0, s: 0, tot: 0, sw: 0, inc: false, wait: false }; });
+      S.model.teams.forEach(function (t) { if (!ft || t.id === ft) by[t.id] = { t: t, buys: [], fa: 0, era: 0, bid: 0, s: 0, tot: 0, sw: 0, inc: false, wait: false }; });
       sel.forEach(function (x) {
         var b = by[x.fid]; if (!b) return;
         var lv = leftHow(P.all, x.pid, x.fid, x.at), o = whileRostered(S, P.C, x.pid, x.fid, x.at, P.wk, lv ? lv.at : 0, P.need);
@@ -922,14 +925,24 @@
         if (o.unk.length || o.dup.length) b.inc = true; if (o.wait) b.wait = true;
       });
       S.rp.boxNeed = Object.keys(P.need);
+      // efficiency = the team's credited Starter points ÷ its total winning bids in $1K units
       var rows = Object.keys(by).map(function (f) { var b = by[f]; b.per = b.bid ? b.s / b.bid : null; b.buys.sort(function (p, q) { return q.o.s - p.o.s || q.x.bid - p.x.bid; }); return b; });
-      rows.sort(function (a, b) { return (a.per == null) - (b.per == null) || (b.per || 0) - (a.per || 0) || b.bid - a.bid; });
+      var val = function (b) { return sortBy === "total" ? b.tot : sortBy === "per" ? b.per : sortBy === "bids" ? b.bid : b.s; };
+      rows.sort(function (a, b) { var va = val(a), vb = val(b); return (!a.buys.length) - (!b.buys.length) || (va == null) - (vb == null) || (vb || 0) - (va || 0) || b.s - a.s || (a.t.name < b.t.name ? -1 : 1); });
       var nFa = sel.filter(function (x) { return x.src !== "era"; }).length, nEra = sel.length - nFa, spent = sel.reduce(function (a, x) { return a + x.bid; }, 0);
-      var money = function (kk) { return k(kk * 1000); };
+      var nUnv = sel.filter(function (x) { return x.ver === "unverified"; }).length;
+      var money = function (kk) { return k(kk * 1000); }, season = Number(S.model.season) || 0;
+      // the APPLIED contract (verified on MFL for the buyer), never the last submission; "Contract unverified" when no record shows it
       var contract = function (x) {
-        var ys = x.ys || [], loaded = ys.some(function (v) { return v !== ys[0]; });
-        if (!(x.cl > 1)) return "Contract: 1 yr · " + money(ys[0] != null ? ys[0] : x.bid) + " (no multi-year contract submitted)";
-        return "Contract: " + x.cl + " yrs · TCV " + money(x.tcv) + (loaded ? " · " + S.model.season + " " + money(ys[0]) + " (loaded: " + ys.map(money).join(" / ") + ")" : " · " + money(ys[0]) + " a year");
+        if (x.ver === "unverified" || !(x.cl >= 1) || !x.ys || !x.ys.length) return ['<div class="rpwhy wn">' + esc("Contract unverified" + (x.why ? ": " + x.why + "." : ".")) + "</div>"];
+        var out = ['<div class="rpwhy">' + esc("Year 1 cap hit " + money(x.ys[0])) + "</div>",
+          '<div class="rpwhy">' + esc("Applied: " + (x.cl === 1 ? "1 yr (default)" : x.cl + " yrs · TCV " + money(x.tcv)) + " · " + x.ys.map(function (v, i) { return (season ? season + i + " " : "") + money(v); }).join(" · ")) + "</div>"];
+        var notes = [];
+        if (x.proof) notes.push("Verified on MFL " + (x.proof.how === "restructure" ? "via the restructure record, " : "") + dfmt(x.proof.on) + ".");
+        if (x.fix) notes.push("A reverted submission isn’t counted.");
+        if (x.later) notes.push("Later " + (x.later.kind === "mym" ? "MYM" : x.later.kind) + " (" + dfmt(etDate(x.later.at)) + ") isn’t the auction contract.");
+        if (notes.length) out.push('<div class="rpwhy mu">' + esc(notes.join(" ")) + "</div>");
+        return out;
       };
       var credit = function (b, z) {
         var who2 = nameOf(S, b.t.id), when = z.lv ? dfmt(etDate(z.lv.at)) : "";
@@ -938,28 +951,38 @@
       };
       var buyRow = function (b, z) {
         var x = z.x, o = z.o, p = who(S, x.pid), k2 = "auc:" + b.t.id + ":" + x.pid, open = !!ex[k2], any = o.sw || o.bw || o.rw;
-        var val = o.sw ? '<span class="rtv"><b>' + p1(o.s) + '</b></span><span class="rtm ' + (o.mc ? (o.md >= 0 ? "ok" : "cr") : "mu") + '">' + vsMed(o.md, o.mc, o.sw) + "</span>" : '<span class="rtv mu">' + (any ? "No starts" : "—") + '</span><span class="rtm"></span>';
+        var v2 = o.sw ? '<span class="rtv"><b>' + p1(o.s) + '</b></span><span class="rtm ' + (o.mc ? (o.md >= 0 ? "ok" : "cr") : "mu") + '">' + vsMed(o.md, o.mc, o.sw) + "</span>" : '<span class="rtv mu">' + (any ? "No starts" : "—") + '</span><span class="rtm"></span>';
         var foot = '<div class="rpwhy">' + esc((x.src === "era" ? "Expired Rookie Auction" : "FA Auction") + " · won " + dfmt(etDate(x.at)) + " · bid " + money(x.bid)) + "</div>" +
-          '<div class="rpwhy">' + esc(contract(x)) + "</div>" + '<div class="rpwhy ' + (z.lv ? "wn" : "mu") + '">' + esc(credit(b, z)) + "</div>";
+          contract(x).join("") + '<div class="rpwhy ' + (z.lv ? "wn" : "mu") + '">' + esc(credit(b, z)) + "</div>";
         return '<button class="rtrow rtp" data-act="rpex" data-v="' + esc(k2) + '" aria-expanded="' + open + '"><span class="rtn">' + esc(p.name) + (p.pos ? ' <span class="mu sm">' + esc(posText(p.pos)) + "</span>" : "") +
-          ' <span class="mu sm">' + esc((x.src === "era" ? "ERA " : "") + money(x.bid) + (z.lv ? " · " + (z.lv.kind === "traded" ? "traded" : "dropped") : "")) + "</span></span>" + val + '<span class="rtc" aria-hidden="true">' + (open ? "▾" : "▸") + "</span></button>" + (open ? weekDetail(S, x.pid, o, foot) : "");
+          ' <span class="mu sm">' + esc((x.src === "era" ? "ERA " : "") + money(x.bid) + (z.lv ? " · " + (z.lv.kind === "traded" ? "traded" : "dropped") : "") + (x.ver === "unverified" ? " · unverified" : "")) + "</span></span>" + v2 + '<span class="rtc" aria-hidden="true">' + (open ? "▾" : "▸") + "</span></button>" + (open ? weekDetail(S, x.pid, o, foot) : "");
       };
       var cards = rows.map(function (b) {
         var key = "auc:" + b.t.id, open = !!ex[key], n = b.buys.length, best = b.buys[0];
-        var line = n ? plural(n, "buy", "buys") + " · " + money(b.bid) + " bid" : "No auction wins";
-        var num = n ? '<span class="rtnum">Starter <b>' + p1(b.s) + "</b> · <b>" + (b.per == null ? "—" : p1(b.per)) + "</b> per $1K · Total " + p1(b.tot) + "</span>" : "";
+        var line = n ? plural(n, "buy", "buys") + " · " + money(b.bid) + " bids" : "No auction wins";
+        var num = n ? '<span class="rtnum">Starter <b>' + p1(b.s) + "</b> · Total " + p1(b.tot) + " · <b>" + (b.per == null ? "—" : p1(b.per)) + "</b> per $1K bids</span>" : "";
         var sub = n && best && best.o.s ? '<span class="mu sm">Best: ' + esc(shortName(S, best.x.pid) + " " + money(best.x.bid) + " · " + p1(best.o.s)) + "</span>" : "";
         return '<div class="rttr' + (open ? " on" : "") + '"><button class="rttop" data-act="rpex" data-v="' + esc(key) + '" aria-expanded="' + open + '"' + (n ? "" : " disabled") + '><span class="rtdt"><span><b>' + esc(b.t.name) + "</b>" + (b.t.id === me ? ' <span class="sctag">Yours</span>' : "") +
           (b.inc ? ' <span class="wn sm">incomplete</span>' : "") + (b.wait ? ' <span class="mu sm">checking…</span>' : "") + "</span>" + (n ? '<span class="rtc" aria-hidden="true">' + (open ? "▾ Close" : "Buys ▸") + "</span>" : "") + "</span>" +
-          '<span class="rtgot">' + esc(line + (b.era ? " · " + b.era + " ERA" : "")) + "</span>" + num + (open ? "" : sub) + "</button>" + (open ? '<div class="rpts">' + b.buys.map(function (z) { return buyRow(b, z); }).join("") + "</div>" : "") + "</div>";
+          '<span class="rtgot">' + esc(line + (!ty && b.era ? " · " + b.era + " ERA" : "")) + "</span>" + num + (open ? "" : sub) + "</button>" + (open ? '<div class="rpts">' + b.buys.map(function (z) { return buyRow(b, z); }).join("") + "</div>" : "") + "</div>";
       }).join("");
-      return '<div class="rpcsum">' + chip("", esc(nFa + " FA Auction")) + " " + chip("", esc(nEra + " ERA")) + " " + chip("", esc(money(spent) + " bid")) + " " + chip("", esc(P.thru)) + "</div>" +
+      var opt = function (id, act, label, opts, cur) {
+        return '<div class="rpdr"><label class="mkh" for="' + id + '">' + label + '</label><select id="' + id + '" class="mksel rtsel" data-act="' + act + '">' + opts.map(function (o2) {
+          return '<option value="' + esc(o2[0]) + '"' + (o2[0] === cur ? " selected" : "") + ">" + esc(o2[1]) + "</option>";
+        }).join("") + "</select></div>";
+      };
+      var pick = '<div class="rtctl">' + opt("rpafid", "rpafid", "Team", [["", "All teams"]].concat(S.model.teams.map(function (t2) { return [t2.id, t2.name + (t2.id === me ? " (you)" : "")]; })), ft) +
+        opt("rpatype", "rpatype", "Auction", [["", "FA Auction + ERA"], ["faa", "FA Auction"], ["era", "ERA"]], ty) +
+        opt("rpasort", "rpasort", "Sort", [["starter", "Starter points"], ["total", "Total points"], ["per", "Starter per $1K bids"], ["bids", "Total winning bids"]], sortBy) + "</div>";
+      var sorted = { starter: "Starter points", total: "Total points", per: "Starter points per $1K of winning bids", bids: "total winning bids" }[sortBy] || "Starter points";
+      return pick + '<div class="rpcsum">' + (ty !== "era" ? chip("", esc(nFa + " FA Auction")) + " " : "") + (ty !== "faa" ? chip("", esc(nEra + " ERA")) + " " : "") + chip("", esc(money(spent) + " bids")) + " " + chip("", esc(P.thru)) + "</div>" +
         (off ? '<div class="rpcsum">' + chip("wn", esc(plural(off, "MFL auction row", "MFL auction rows") + " not counted (not a verified win)")) + "</div>" : "") +
         (missing ? '<div class="rpcsum">' + chip("cr", esc(plural(missing, "verified win", "verified wins") + " missing from MFL’s log")) + "</div>" : "") +
+        (nUnv ? '<div class="rpcsum">' + chip("wn", esc(plural(nUnv, "contract", "contracts") + " unverified")) + "</div>" : "") +
         (RV && RV.note ? '<div class="rpcsum">' + chip("", esc(RV.note)) + "</div>" : "") +
-        '<div class="mu sm rpnote">Sorted by Starter points per $1K of winning bid.</div>' +
-        (sel.length ? '<div class="card rtlist">' + cards + "</div>" : '<div class="card"><div class="ex">No auction wins in this selection.</div></div>') +
-        '<div class="mu sm rpnote">Bid = the winning bid, also the contract’s AAV. Points count only while the winning team held him, until its first trade or drop. A later re-add is a waiver pickup, not an auction buy.</div>';
+        '<div class="mu sm rpnote">Sorted by ' + esc(sorted) + ".</div>" +
+        (sel.length ? '<div class="card rtlist">' + cards + "</div>" : '<div class="card"><div class="ex">No auction wins' + (ft ? " for " + esc(nameOf(S, ft)) : "") + " in this selection.</div></div>") +
+        '<div class="mu sm rpnote">Bids = winning bids. Per $1K bids = Starter points ÷ winning bids in $1K. Points count only while the winning team held him, until its first trade or drop; a later re-add is a waiver pickup.</div>';
     });
   }
   function screen(S, h) { return S.rp.view === "lineup" ? lineupCheck(S, h) : S.rp.view === "cap" ? capRoom(S, h) : S.rp.view === "limits" ? contractLimits(S, h) : S.rp.view === "trades" ? tradeActivity(S, h) : S.rp.view === "tradeteam" ? tradeTeam(S, h) : S.rp.view === "roster" ? rosterActivity(S, h) : S.rp.view === "capteam" ? capTeam(S, h) : S.rp.view === "results" ? tradeResults(S, h) : S.rp.view === "auction" ? auctionValue(S, h) : hub(S, h); }
