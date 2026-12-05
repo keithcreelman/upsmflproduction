@@ -173,6 +173,7 @@
     var again = keepFocus ? focusKey() : null; // a toggle or tab that was just tapped keeps keyboard focus after the redraw
     var typing = searchCaret(); // R8: a redraw while the owner is in "Search players" (data arriving, a sort tapped) keeps the box focused, cursor in place
     S.requestSummary = loader.summary();
+    if (S.rp) S.rp.boxNeed = [];   // Trade results lists the players whose NFL club in a week it needs (lib/reports.js); asked below
     appEl.innerHTML = U.views.app(S);
     var scr2 = document.getElementById("scroll"); if (scr2) scr2.scrollTop = scrTop;
     var sheet2 = appEl.querySelector(".sheet");
@@ -194,6 +195,7 @@
     var tname = S.beta ? (S.writes === false ? "UPS 2.0 BETA · REVIEW COPY" : "UPS 2.0 BETA") : S.submitMode ? "UPS 2027 Test" : "UPS 2027";   // the tab keeps the build's own name (Beta deploy 2026-11-29 showed "Preview 0")
     document.title = tp ? tp.name + " · " + tname : tname;
     ensureBreakdowns();
+    if (S.rp && S.rp.open && S.rp.boxNeed && S.rp.boxNeed.length) S.rp.boxNeed.forEach(function (pid) { ensureBox(pid, false); });   // the same per-player game read as the Breakdown, asked once
     ensureProjections(false);
     ensureStatPools();
     if (OXC && S.ox.want) { var oxw = S.ox.want; S.ox.want = null; OXC.probe(oxw); }
@@ -2140,6 +2142,7 @@
     else if (act === "rpback" && S.rp) { S.rp.drOpen = ""; S.rp.view = "hub"; render(); fdTop(); }
     else if (act === "rpretry" && S.rp) { if (S.rp.view === "limits") ensureMymUsed(true); else if (S.rp.view === "trades" || S.rp.view === "tradeteam" || S.rp.view === "roster") ensureTx(true); else if (S.rp.view === "results") { ensureTx(true); ensurePerformance(true); } else ensureReports(true); }
     else if (act === "rpwho" && S.rp && (v === "all" || v === "mine")) { S.rp.who = v; render(); }
+    else if (act === "rpex" && S.rp && v) { S.rp.ex = S.rp.ex || {}; S.rp.ex[v] = !S.rp.ex[v]; render(true); }   // Trade results: a trade or a player's detail opens and closes in place (Keith 2026-12-05)
     else if (act === "calopen" && S.calUi) { S.sheet = "cal"; render(); ensureLeagueCal(false); }   // League calendar (R23)
     else if (act === "calretry" && S.calUi) ensureLeagueCal(true);
     else if (act === "find" && S.fd) { if (S.rp) S.rp.open = false; S.fd.open = true; S.fd.mode = "players"; S.sheet = null; render(); ensureFind(false); var sc = document.getElementById("scroll"); if (sc) sc.scrollTop = 0; }   // Players (R22)
@@ -2185,7 +2188,7 @@
     } else return;
     if (done) setTimeout(trDraftChanged, 250);
   }
-  appEl.addEventListener("change", function (ev) { var el = ev.target; if (el && S.sc && el.getAttribute && el.getAttribute("data-act") === "scteam") { S.sc.fid = String(el.value || ""); S.sc.mu = ""; render(true); return; } if (el && S.sk && el.getAttribute && el.getAttribute("data-act") === "skteam") { S.sk.fid = String(el.value || ""); render(true); return; } if (el && S.tx && el.getAttribute && el.getAttribute("data-act") === "txteam") { S.tx.fid = String(el.value || ""); S.tx.more = false; render(true); return; } if (el && S.rs && el.getAttribute && (el.getAttribute("data-act") === "rsnteam" || el.getAttribute("data-act") === "rsdteamsel" || el.getAttribute("data-act") === "rsnsrcsel" || el.getAttribute("data-act") === "rsnwin")) { rsHandle(el.getAttribute("data-act"), String(el.value || "")); return; } if (el && S.mk && mkChanged(el)) return; if (el && S.tr && el.classList && el.classList.contains("trcapin")) trCapTyped(el, true); });
+  appEl.addEventListener("change", function (ev) { var el = ev.target; if (el && S.sc && el.getAttribute && el.getAttribute("data-act") === "scteam") { S.sc.fid = String(el.value || ""); S.sc.mu = ""; render(true); return; } if (el && S.sk && el.getAttribute && el.getAttribute("data-act") === "skteam") { S.sk.fid = String(el.value || ""); render(true); return; } if (el && S.rp && el.getAttribute && el.getAttribute("data-act") === "rptfid") { S.rp.rtFid = String(el.value || ""); render(true); return; } if (el && S.tx && el.getAttribute && el.getAttribute("data-act") === "txteam") { S.tx.fid = String(el.value || ""); S.tx.more = false; render(true); return; } if (el && S.rs && el.getAttribute && (el.getAttribute("data-act") === "rsnteam" || el.getAttribute("data-act") === "rsdteamsel" || el.getAttribute("data-act") === "rsnsrcsel" || el.getAttribute("data-act") === "rsnwin")) { rsHandle(el.getAttribute("data-act"), String(el.value || "")); return; } if (el && S.mk && mkChanged(el)) return; if (el && S.tr && el.classList && el.classList.contains("trcapin")) trCapTyped(el, true); });
   appEl.addEventListener("input", function (ev) {
     var el = ev.target;
     if (el && S.tr && el.id === "trnote") { S.tr.d.note = String(el.value || "").slice(0, 2000); return; }                       // Trades v1: the offer's note (no redraw while typing)
