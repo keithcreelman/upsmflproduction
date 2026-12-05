@@ -5,7 +5,7 @@
    Lineup check is the Saturday Injury Report on demand (Keith: "the injury report should follow the same structure and guidelines as our rules
    in canon for violations"): the worker's /api/lineup-check runs the same §G3 engine the Saturday thread uses and the §B3 IR check. Its three
    parts follow that thread: 1 Lineup check by team, 2 Out or Doubtful by team, 3 Injured reserve. Nothing here judges a rule: every verdict and
-   sentence is the worker's. Part 1 names starters, so the worker withholds it until that week's Saturday post is out, and this says so.
+   sentence is the worker's. Part 1 shows all week (Keith 2026-12-04: "no lineup privacy").
    A violation is never shown as counted: canon books it at end of week and the commissioner rules on it, so it reads "Possible violation".
    Pure: no network, no storage, no DOM. */
 (function (root, factory) {
@@ -57,7 +57,7 @@
     else if (!d || lc.state !== "ok") { b = "—"; t = "Lineup check couldn’t be read"; }
     else if (d.no_week) { b = "0"; t = "No games this week"; }
     else if (d.part1 && d.part1.state === "ok") { var n = d.part1.teams.filter(function (x) { return x.verdict === "violation"; }).length; b = String(n); t = n === 1 ? "lineup at risk (Week " + d.week + ")" : "lineups at risk (Week " + d.week + ")"; }
-    else { var o = (d.part2 && d.part2.teams || []).reduce(function (s, x) { return s + x.rows.length; }, 0); b = String(o); t = "rostered players Out or Doubtful (Week " + d.week + ")"; }
+    else { b = "—"; t = "Lineup check"; }
     return '<p class="rplbl">This week</p><div class="rpstrip">' + btn("rpopen", "rptile" + (b !== "0" && b !== "…" && b !== "—" ? " hot" : ""), ' data-v="lineup"', "<b>" + esc(b) + "</b><span>" + esc(t) + "</span>") + "</div>";
   }
   function hub(S, h) {
@@ -83,10 +83,6 @@
   function yours(S, fid) { return fid && fid === mine(S) ? " " + chip("pl", "Yours") : ""; }
   function part1(S, d) {
     var p = d.part1 || {}, h = '<div class="card rpcard"><h2>1 · Lineup check <small>by team</small></h2>';
-    if (p.state === "before_post") {
-      return h + '<div class="ex">Opens when the league’s Week ' + esc(d.week) + " Saturday Injury Report posts (Saturday morning). Until then other teams’ lineups stay private" +
-        (mine(S) ? ", and your own starters are checked on Team › Lineup." : ".") + "</div></div>";
-    }
     if (p.state !== "ok") return h + '<div class="ex">Not available.</div></div>';
     var teams = p.teams.filter(function (x) { return keep(S, x.fid); });
     var cleanMine = S.rp.who === "mine" && p.clean.some(function (c) { return c.fid === mine(S); });
