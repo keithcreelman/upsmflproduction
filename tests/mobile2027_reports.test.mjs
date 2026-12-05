@@ -54,16 +54,16 @@ const WK = { ok: true, season: 2026, week: 13, injury_as_of: SUN1 - 90000, part1
 const BYID = { "17045": { id: "17045", name: "Cam Skattebo", pos: "RB", nflTeam: "NYG" } };
 const S0 = (lc, who, signed, extra) => Object.assign({ model: { week: 13, season: 2026, byId: BYID }, me: signed ? { signedIn: true, fid: "0010" } : { signedIn: false }, flags: {}, rp: { view: "lineup", who: who || "all", lc } }, extra || {});
 
-test("The hub: Reports with the approved sections; Lineup check and Cap room are tappable; the rest are named as coming", () => {
+test("The hub (Keith 2026-12-05): Current Status and Activity & Records; the This week alert on top; planned reports can't be opened", () => {
   const S = S0({ state: "ok", data: WK }); S.rp.view = "hub";
   const h = RP.screen(S, H), tx = text(h);
-  t.deepEqual(RP.SECTIONS.map((s) => s.name), ["Lineups & injuries", "Cap & contracts", "Trades & moves", "Draft & auction", "Champions & records", "Eras"]);
-  t.match(tx, /^‹ Reports Week 13 · 2026 season This week 3 lineups at risk Lineups & injuries Lineup check Is my lineup legal\? Who’s hurt\? ›/);
+  t.deepEqual(RP.GROUPS.map((g) => g.name), ["Current Status", "Activity & Records"]);
+  t.match(tx, /^‹ Reports Week 13 · 2026 season This week 3 lineups at risk Current Status Lineup check Is my lineup legal\? Who’s hurt\? ›/);
   t.match(h, /data-act="rpclose" aria-label="Close Reports"/, "the hub closes back to the screen it was opened from");
-  t.equal((h.match(/data-act="rpopen"/g) || []).length, 5, "the This week tile and the Lineup check, Cap room, Contract limits and Trade activity rows");
-  t.match(tx, /Trades & moves Trade activity Who’s dealing, with whom, and what moved ›/);
-  t.match(tx, /Cap & contracts Cap room Who has space\? Who’s at a roster limit\? › Contract limits Loaded and 3-year contracts against the limits ›/);
-  t.match(tx, /Coming next Draft & auction · Champions & records · Eras$/, "coming sections by name only");
+  t.equal((h.match(/data-act="rpopen"/g) || []).length, 6, "the This week tile and Lineup check, Cap room, Contract limits, Roster activity, Trade activity");
+  t.match(tx, /Cap room Who has space\? Who’s at a roster limit\? › Contract limits Loaded, 3-year and MYMs against the limits › Activity & Records · seasons or dates Roster activity Pickups, blind-bid wins and what they cost › Trade activity Who’s dealing, with whom, and what moved ›/);
+  t.match(tx, /Trade results Points while rostered, each side Planned Auction value What each team spent and what it’s scored Planned Champions & records Titles, finishes and records Planned Eras How the league has changed Planned$/);
+  t.equal((h.match(/rpplan" aria-disabled="true"/g) || []).length, 4, "planned rows are not buttons");
 });
 
 test("Lineup check: one list by team; problem teams first, violations before advisories; short lines from reason codes, never the worker's sentence", () => {
@@ -224,41 +224,115 @@ test("Contract limits: loaded (shared classifier) and 3-year (3 left, not rookie
 
 // Trade activity (Keith 2026-12-05 "Merge and next"): who's dealing, from MFL's transactions read League › Transactions already makes, parsed by
 // that screen's own lib; per team trades, top partner, players and picks in/out, adds; a tap opens League › Transactions on that team's trades.
-test("Trade activity: per-team trades, partners, players and picks in and out, adds; busiest first; a tap opens that team's trades", () => {
-  const TX = require(path.join(SRC, "lib/transactions.js"));
-  globalThis.UPS2027 = { transactions: TX };
-  try {
-    const tr = (f1, f2, g1, g2) => ({ type: "TRADE", timestamp: "1790000000", franchise: f1, franchise2: f2, franchise1_gave_up: g1, franchise2_gave_up: g2 });
-    const raw = { transactions: { transaction: [
-      tr("0001", "0002", "13001,FP_0001_2027_1,", "13002,13003,BB_5000,"),
-      tr("0001", "0002", "13004,", "FP_0002_2027_3,"),
-      tr("0003", "0001", "DP_0_3,", "13005,"),
-      { type: "BBID_WAIVER", timestamp: "1790000001", franchise: "0003", transaction: "14001,|12.5|14002," },
-      { type: "FREE_AGENT", timestamp: "1790000002", franchise: "0004", transaction: "14003,|" },
-      { type: "IR", timestamp: "1790000003", franchise: "0004", deactivated: "14003," }] } };
-    const teams = [{ id: "0001", name: "Dealer" }, { id: "0002", name: "Partner" }, { id: "0003", name: "Picker" }, { id: "0004", name: "Quiet" }];
-    const S = { model: { season: 2026, week: 13, teams }, me: { signedIn: true, fid: "0002" }, flags: {}, tx: TX.fresh(), lgd: { tx: { state: "ok", data: raw } }, rp: { view: "trades", who: "all", lc: { state: "idle" } } };
-    const h = RP.screen(S, H), tx = text(h);
-    t.match(tx, /^‹ Trade activity 2026 season 3 trades this season 1 team hasn’t traded Team Trades Players Picks/);
-    // Dealer: 3 trades; got 13002, 13003 (+2) and the 3rd-rounder and Picker's draft pick (+2); sent 13001, 13004, 13005 (−3) and its 1st (−1);
-    // cap money is neither a player nor a pick
-    t.match(tx, /Dealer Most with Partner \(2\) · 0 adds 3 \+2 −3 \+2 −1/);
-    t.match(tx, /Partner Yours Most with Dealer \(2\) · 0 adds 2 \+2 −2 \+1 −1/);
-    t.match(tx, /Picker Most with Dealer · 1 add 1 \+1 −0 \+0 −1/);
-    t.match(tx, /Quiet 1 add 0 — —/, "a team that hasn't traded: dashes, its adds still counted");
-    t.ok(tx.indexOf("Dealer") < tx.indexOf("Partner Yours") && tx.indexOf("Picker") < tx.indexOf("Quiet"), "busiest first");
-    t.match(h, /data-act="rptx" data-fid="0001"/, "a row opens that team's trades");
-    t.equal((tx.match(/§/g) || []).length, 0);
-    S.lgd.tx = { state: "error" };
-    t.match(text(RP.screen(S, H)), /Transactions couldn’t be read\. Try again/);
-    S.lgd.tx = null;
-    t.match(text(RP.screen(S, H)), /Loading transactions…/);
-  } finally { delete globalThis.UPS2027; }
+// Activity & Records fixtures: MFL's transactions export as sent; the clock fixed at Sat Dec 5 2026 noon ET
+const NOW = Date.UTC(2026, 11, 5, 17) * 1;
+const ts = (y, mo, d) => String(Date.UTC(y, mo - 1, d, 17) / 1000);   // noon ET that day
+const ACT_TEAMS = [{ id: "0001", name: "Dealer" }, { id: "0002", name: "Partner" }, { id: "0003", name: "Picker" }, { id: "0004", name: "Quiet" }, { id: "0005", name: "Third" }];
+const tr = (at, f1, f2, g1, g2, c) => ({ type: "TRADE", timestamp: at, franchise: f1, franchise2: f2, franchise1_gave_up: g1, franchise2_gave_up: g2, comments: c || "" });
+const ACT_RAW = { transactions: { transaction: [
+  { type: "FREE_AGENT", timestamp: ts(2026, 3, 7), franchise: "0004", transaction: "13999,|" },               // before the real auction
+  tr(ts(2026, 3, 27), "0001", "0002", "13001,FP_0001_2027_1,", "13002,13003,BB_5000,", "owner remark"),
+  tr(ts(2026, 9, 2), "0001", "0002", "13004,", "FP_0002_2027_3,"),
+  tr(ts(2026, 10, 14), "0003", "0001", "DP_0_3,", "13005,"),
+  tr(ts(2026, 11, 2), "0001", "0005", "13006,", "13007,"),
+  tr(ts(2026, 11, 3), "0005", "0001", "13008,", "13009,"),
+  { type: "AUCTION_WON", timestamp: ts(2026, 7, 16), franchise: "0003", transaction: "14100|4000|" },       // test run: never a pickup
+  { type: "AUCTION_WON", timestamp: ts(2026, 7, 27), franchise: "0003", transaction: "14101|9000|" },
+  { type: "BBID_WAIVER", timestamp: ts(2026, 8, 20), franchise: "0003", transaction: "14001,|12500|14002," },
+  { type: "BBID_WAIVER", timestamp: ts(2026, 9, 9), franchise: "0003", transaction: "14004,|4000|" },
+  { type: "BBID_WAIVER", timestamp: ts(2026, 9, 9), franchise: "0001", transaction: "14005,|1000|14006," },
+  { type: "FREE_AGENT", timestamp: ts(2026, 10, 1), franchise: "0004", transaction: "14003,|14007," },
+  { type: "FREE_AGENT", timestamp: ts(2026, 10, 2), franchise: "0004", transaction: "|14003," },                // a drop alone
+  { type: "IR", timestamp: ts(2026, 10, 3), franchise: "0004", deactivated: "14003," }] } };
+const actS = (view, extra) => Object.assign({ model: { season: 2026, week: 13, teams: ACT_TEAMS, byId: { "13002": { id: "13002", name: "Ray Two", pos: "WR", nflTeam: "KCC" } } }, nowMs: NOW, me: { signedIn: true, fid: "0002" }, flags: {}, tx: { f: "all", fid: "" }, lgd: { tx: { state: "ok", data: ACT_RAW } }, rp: { view, who: "all", lc: { state: "idle" } } }, extra || {});
+const withLibs = (fn) => { globalThis.UPS2027 = { transactions: require(path.join(SRC, "lib/transactions.js")), trades: { tokenLabel: (S, tok) => /^BB_(\d+)/.test(tok) ? "$" + (Number(/^BB_(\d+)/.exec(tok)[1]) / 1000) + "K cap" : /^FP_/.test(tok) ? "2027 R" + tok.slice(-1) : tok } }; try { fn(); } finally { delete globalThis.UPS2027; } };
+
+test("Report filter: Seasons (checkboxes) or Custom dates (From / To), limited to the read's coverage; defaults; exact selection shown", () => withLibs(() => {
+  const S = actS("trades");
+  let tx = text(RP.screen(S, H));
+  t.match(tx, /^‹ Trade activity Season 2026 Trades Season 2026 · default ›/, "Trade activity defaults to the league season, said exactly");
+  S.rp.view = "roster";
+  tx = text(RP.screen(S, H));
+  t.equal(RP.AUCTION_START["2026"], "2026-07-25", "the real FA Auction's first nomination, after the Jul 14-17 test run");
+  t.match(tx, /^‹ Roster activity Jul 25 – Dec 5, 2026 Pickups Jul 25 – Dec 5, 2026 · default ›/, "Roster activity defaults to the real auction's start through today");
+  // the sheet: both modes, coverage from the read's first row (Mar 7) through today; only 2026 offered until older seasons are wired in
+  S.rp.drOpen = "roster";
+  let h = RP.screen(S, H);
+  t.match(h, /<div class="rpyrs" hidden>/, "opens on the report's own mode (Custom dates)");
+  t.match(h, /<input id="rpfrom" class="mksel" type="date" value="2026-07-25" min="2026-03-07" max="2026-12-05">/);
+  t.match(h, /<input id="rpto" class="mksel" type="date" value="2026-12-05" min="2026-03-07" max="2026-12-05">/);
+  t.match(text(h), /Covered: Mar 7 – Dec 5, 2026\./);
+  t.equal((h.match(/name="rpyr"/g) || []).length, 1, "one season offered: 2026");
+  t.match(text(h), /Earlier seasons come with the history data\./);
+  t.match(h, /data-act="rpdrok"/); t.match(h, /data-act="rpdrx"/); t.match(h, /data-act="rpdrreset" data-v="roster"/);
+  S.rp.fdraft = { mode: "seasons" };
+  h = RP.screen(S, H);
+  t.match(h, /<div class="rpdrf" hidden>/, "switching to Seasons hides the dates");
+  t.match(h, /<input type="checkbox" name="rpyr" value="2026"><span><b>2026<\/b><small class="mu">Mar 7 – Dec 5, 2026<\/small>/);
+  // a saved custom range: exact dates, clamped to coverage; the default tag goes away
+  S.rp.drOpen = ""; S.rp.fdraft = {}; S.rp.flt = { roster: { mode: "dates", from: "2026-01-01", to: "2026-09-09" } };
+  tx = text(RP.screen(S, H));
+  t.match(tx, /^‹ Roster activity Mar 7 – Sep 9, 2026 Pickups Mar 7 – Sep 9, 2026 ›/);
+  S.rp.flt = { roster: { mode: "dates", from: "2026-09-09", to: "2026-09-09" } };
+  t.match(text(RP.screen(S, H)), /^‹ Roster activity Sep 9, 2026 /, "a one-day range");
+  S.rp.flt = { roster: { mode: "seasons", years: ["2026"] } };
+  t.match(text(RP.screen(S, H)), /^‹ Roster activity Season 2026 Pickups Season 2026 ›/);
+  // a known gap the selection touches is flagged as partial (none inside 2026 today)
+  RP.KNOWN_GAPS["2026"] = [["2026-03-01", "2026-03-06"]];
+  try { t.match(text(RP.screen(S, H)), /Partial · no MFL data Mar 1 – Mar 6, 2026/); } finally { delete RP.KNOWN_GAPS["2026"]; }
+  t.doesNotMatch(text(RP.screen(S, H)), /Partial/);
   const app = read("app.js");
-  t.match(app, /else if \(v === "trades"\) \{ S\.rp\.view = v; render\(\); fdTop\(\); ensureTx\(false\); \}/, "opening it reads transactions (the same read League › Transactions makes)");
-  t.match(app, /act === "rptx" && S\.rp && S\.tx\) \{ S\.rp\.open = false; S\.tab = "league"; S\.lgSub = "transactions"; S\.tx\.f = "trade"; S\.tx\.fid = el\.getAttribute\("data-fid"\)/);
-  t.match(app, /else if \(S\.rp\.view === "trades"\) ensureTx\(true\);/);
-});
+  t.match(app, /if \(id && mode === "seasons" && d\.years\.length\) S\.rp\.flt\[id\] = \{ mode: "seasons", years: d\.years \};/, "Seasons needs a year ticked");
+  t.match(app, /d\.from <= d\.to \? \{ mode: "dates", from: d\.from, to: d\.to \} : \{ mode: "dates", from: d\.to, to: d\.from \}/, "a reversed pair is swapped");
+  t.match(app, /else if \(act === "rpdrreset" && S\.rp\) \{ S\.rp\.flt = S\.rp\.flt \|\| \{\}; delete S\.rp\.flt\[v\];/);
+}));
+
+test("Trade activity: trades, shared ranks, every tied partner, players and picks In / Out, cap money; no adds anywhere; a tap opens that team's trades", () => withLibs(() => {
+  const S = actS("trades"), h = RP.screen(S, H), tx = text(h);
+  t.match(tx, /Season 2026 · default › 5 trades 1 team hasn’t traded Players Picks Team Trades In Out In Out/);
+  // Dealer: 5 trades (2 with Partner, 2 with Third, 1 with Picker): partners tied at 2 are both named with the common count
+  t.match(tx, /1 Dealer 5 4 5 2 1 Most with Partner, Third \(2 each\) Cap money in \$5K/);
+  t.match(tx, /T2 Partner Yours 2 2 2 1 1 Most with Dealer \(2\) Cap money out \$5K/);
+  t.match(tx, /T2 Third 2 2 2 0 0 Most with Dealer \(2\)/);
+  t.match(tx, /4 Picker 1 1 0 0 1 Most with Dealer/);
+  t.match(tx, /5 Quiet 0 0 0 0 0 In = received · Out = sent · T = tied\. Tap a team for its trades\.$/, "a team that hasn't traded: zeros, no tap");
+  t.doesNotMatch(tx, /\badds?\b|free-agent|waiver|blind/i, "no adds counts, adds footnote or other moves");
+  t.doesNotMatch(tx, /owner remark/, "no comments");
+  t.match(h, /data-act="rptt" data-fid="0001"/); t.doesNotMatch(h, /data-act="rptt" data-fid="0004"/);
+  // a custom range: only the trades inside it
+  S.rp.flt = { trades: { mode: "dates", from: "2026-11-01", to: "2026-11-30" } };
+  t.match(text(RP.screen(S, H)), /Nov 1 – Nov 30, 2026 › 2 trades 3 teams haven’t traded .* T1 Dealer 2 2 2 0 0 Most with Third \(2\) T1 Third 2 2 2 0 0 Most with Dealer \(2\) T3 Partner Yours 0 0 0 0 0 T3 Picker/, "ranks recomputed for the range");
+  S.lgd.tx = { state: "error" };
+  t.match(text(RP.screen(S, H)), /Transactions couldn’t be read\. Try again/);
+  S.lgd.tx = null;
+  t.match(text(RP.screen(S, H)), /Loading transactions…/);
+}));
+
+test("Trade activity › a team's trades: inside Reports, the same selection, In and Out per trade (players, picks, cap money); Back returns to the same spot", () => withLibs(() => {
+  const S = actS("tradeteam"); S.rp.ttFid = "0002";
+  const h = RP.screen(S, H), tx = text(h);
+  t.match(h, /data-act="rpttback" aria-label="Back to Trade activity"/);
+  t.match(tx, /^‹ Partner Season 2026 Trades Season 2026 · default › 2 trades Sep 2, 2026 · with Dealer In Player 13004 Out 2027 R3 Mar 27, 2026 · with Dealer In Player 13001 2027 R1 Out Ray Two WR Player 13003 \$5K cap$/);
+  t.doesNotMatch(tx, /owner remark|\badds?\b/i);
+  S.rp.flt = { trades: { mode: "dates", from: "2026-10-01", to: "2026-12-05" } };
+  t.match(text(RP.screen(S, H)), /No trades in this selection\./);
+  const app = read("app.js");
+  t.match(app, /act === "rptt" && S\.rp\) \{ var sc0 = document\.getElementById\("scroll"\); S\.rp\.taScroll = sc0 \? sc0\.scrollTop : 0;/);
+  t.match(app, /act === "rpttback" && S\.rp\) \{ S\.rp\.drOpen = ""; S\.rp\.view = "trades"; render\(\); var sc1 = document\.getElementById\("scroll"\); if \(sc1\) sc1\.scrollTop = S\.rp\.taScroll \|\| 0; \}/);
+  t.doesNotMatch(app, /act === "rptx"/, "no jump out to League › Transactions");
+}));
+
+test("Roster activity: pickups since the real auction, average cost ($1K free agent, winning bid for a blind bid), $4K buckets that add up, drops", () => withLibs(() => {
+  const S = actS("roster"), tx = text(RP.screen(S, H));
+  // since Jul 25: Picker 2 blind bids ($12.5K, $4K), Dealer 1 blind bid ($1K), Quiet 1 free agent; auction wins and the March add are not counted
+  t.match(tx, /4 pickups · avg cost \$4\.6K \$18K winning bids 3 at \$4K or less \+ 1 over \$4K = 4 4 drops Team Adds Avg ≤\$4K &gt;\$4K/);
+  t.match(tx, /Picker 2 \$8\.3K 1 1 2 blind bid · \$17K winning bids · avg winning bid \$8\.3K · 1 drop Dealer/);
+  t.match(tx, /Quiet 1 \$1K 1 0 1 free agent · 2 drops Partner Yours 0 — 0 0 Third 0 — 0 0 Avg/, "zero parts are left out");
+  t.match(tx, /Dealer 1 \$1K 1 0 1 blind bid · \$1K winning bids · avg winning bid \$1K · 1 drop Quiet/);
+  t.match(tx, /Avg = average pickup cost: \$1K for a free agent, the winning bid for a blind bid\.$/);
+  S.rp.flt = { roster: { mode: "seasons", years: ["2026"] } };
+  t.match(text(RP.screen(S, H)), /5 pickups · avg cost \$3\.9K .* 4 at \$4K or less \+ 1 over \$4K = 5/, "the whole season adds the March pickup");
+}));
 
 test("Wiring: four tabs stay; Reports opens only from an icon in every heading, only where it ships; one read of /api/lineup-check", () => {
   const views = read("lib/views.js"), app = read("app.js"), data = read("lib/data.js"), css = read("styles.css");
@@ -287,7 +361,8 @@ test("Wiring: four tabs stay; Reports opens only from an icon in every heading, 
   t.equal(um, "https://w.example/api/mym-used?L=74598&YEAR=2026");
   t.equal(D.check(um, cfgL.workerBase, D.rulesFor(cfgL)).ok, true, "the request rules allow the MYM read");
   t.match(app, /else if \(v === "cap" \|\| v === "limits"\) \{ S\.rp\.view = v; render\(\); fdTop\(\); if \(v === "limits"\) ensureMymUsed\(false\); \}/);
-  t.match(app, /act === "rpretry" && S\.rp\) \{ if \(S\.rp\.view === "limits"\) ensureMymUsed\(true\); else if \(S\.rp\.view === "trades"\) ensureTx\(true\); else ensureReports\(true\); \}/);
+  t.match(app, /act === "rpretry" && S\.rp\) \{ if \(S\.rp\.view === "limits"\) ensureMymUsed\(true\); else if \(S\.rp\.view === "trades" \|\| S\.rp\.view === "tradeteam" \|\| S\.rp\.view === "roster"\) ensureTx\(true\); else ensureReports\(true\); \}/);
+  t.match(app, /else if \(v === "trades" \|\| v === "roster"\) \{ S\.rp\.view = v; render\(\); fdTop\(\); ensureTx\(false\); \}/, "both read transactions (the same read League › Transactions makes)");
 });
 
 await run("mobile2027_reports");
