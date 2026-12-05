@@ -179,12 +179,27 @@ test("Contract limits: loaded (shared classifier) and 3-year (3 left, not rookie
       { id: "0004", name: "Unreadable", players: [P("active", "Vet-FAA", "CL 3| TCV 60K| AAV 20K| Y1-10K, Y2-10K, Y3-10K", 2), FL()] }];   // its years don't add up to its TCV
     const S = { model: { season: 2026, week: 13, teams }, me: { signedIn: true, fid: "0003" }, flags: { rplim0001: true }, rulesUi: {}, rp: { view: "limits", who: "all", lc: { state: "idle" } } };
     const h = RP.screen(S, H), tx = text(h);
-    t.match(tx, /^‹ Contract limits 2026 season · max 5 loaded · max 6 three-year 1 at the loaded limit 1 at the three-year limit Team Loaded 3-year/);
+    // MYMs used not read yet: the column says "…" and no MYM tag is drawn
+    t.match(tx, /^‹ Contract limits 2026 season · max 5 loaded · 6 three-year · 4 MYMs 1 at the loaded limit 1 at the three-year limit Team Loaded 3-year MYM/);
     // Five Loaded: 2 back (one on IR, which counts) + 3 front = 5; its two BL deals have 3 left (counted), rookie 3-year deals are not
-    t.match(tx, /Five Loaded At 5 loaded · no more 5 \/5 2 \/6 Loaded P1 Back , P2 Back , P3 Front , P4 Front , P5 Front 3-year P1 , P2 Six/);
-    t.match(tx, /Six Three At 6 three-year · no more 1 \/5 6 \/6/);
-    t.match(tx, /Unreadable 1 contract unreadable 1 \/5 \+\? 0 \/6/, "a contract the classifier can't read is said, never counted");
-    t.match(tx, /Quiet Yours 0 \/5 1 \/6/);
+    t.match(tx, /Five Loaded At 5 loaded · no more 5 \/5 2 \/6 … Loaded P1 Back , P2 Back , P3 Front , P4 Front , P5 Front 3-year P1 , P2 Six/);
+    t.match(tx, /Six Three At 6 three-year · no more 1 \/5 6 \/6 …/);
+    t.match(tx, /Unreadable 1 contract unreadable 1 \/5 \+\? 0 \/6 …/, "a contract the classifier can't read is said, never counted");
+    t.match(tx, /Quiet Yours 0 \/5 1 \/6 …/);
+    // MYMs used (the worker's 4-per-season count): a team with none reads 0, at 4 it is tagged and sorts first
+    S.rp.mym = { state: "ok", data: { ok: true, season: 2026, max: 4, used: { "0003": 4, "0001": 1 } } };
+    const tm = text(RP.screen(S, H));
+    t.match(tm, /1 at the loaded limit 1 at the three-year limit 1 out of MYMs Team Loaded 3-year MYM/);
+    t.match(tm, /Quiet Yours At 4 MYMs · no more this season 0 \/5 1 \/6 4 \/4/);
+    t.match(tm, /Five Loaded At 5 loaded · no more 5 \/5 2 \/6 1 \/4/);
+    t.match(tm, /Six Three At 6 three-year · no more 1 \/5 6 \/6 0 \/4/);
+    // unreadable: says so with a retry, shows no MYM numbers, never "0 used"
+    S.rp.mym = { state: "error", error: "x" };
+    const te = RP.screen(S, H);
+    t.match(text(te), /MYMs used couldn’t be read\. Try again/);
+    t.match(te, /data-act="rpretry"/);
+    t.doesNotMatch(text(te), /\/4/);
+    delete S.rp.mym;
     t.match(h, /data-act="tog" data-v="rplim0002" aria-expanded="false"/, "a tap opens the names");
     t.match(h, /data-act="card" data-pid="20000" data-x="1">P1<\/button>/, "a name opens the player card");
     t.match(h, /data-act="rulesopen" data-v="extending-restructuring"/);
@@ -216,6 +231,12 @@ test("Wiring: four tabs stay; Reports opens only from an icon in every heading, 
   const u = D.createLoader(cfgL, async () => { throw new Error("no network in this test"); }).urls.lineupCheck;
   t.equal(u, "https://w.example/api/lineup-check?L=74598&YEAR=2026");
   t.equal(D.check(u, cfgL.workerBase, D.rulesFor(cfgL)).ok, true, "the live targets' request rules allow it");
+  // Contract limits' MYMs used: one read, allowed by the same rules, fetched only when Contract limits opens (and on its retry)
+  const um = D.createLoader(cfgL, async () => { throw new Error("no network in this test"); }).urls.mymUsed;
+  t.equal(um, "https://w.example/api/mym-used?L=74598&YEAR=2026");
+  t.equal(D.check(um, cfgL.workerBase, D.rulesFor(cfgL)).ok, true, "the request rules allow the MYM read");
+  t.match(app, /else if \(v === "cap" \|\| v === "limits"\) \{ S\.rp\.view = v; render\(\); fdTop\(\); if \(v === "limits"\) ensureMymUsed\(false\); \}/);
+  t.match(app, /act === "rpretry" && S\.rp\) \{ if \(S\.rp\.view === "limits"\) ensureMymUsed\(true\); else ensureReports\(true\); \}/);
 });
 
 await run("mobile2027_reports");
