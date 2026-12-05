@@ -152,11 +152,26 @@ test("Cap room: cap space and roster limits for every team, most room first; tag
   // most room first: Thin 300-243-2 = $55K, Roomy 300-261 = $39K, Full 300-270-4 = $26K, Over Cap 300-(270+8)-50 = −$28K; no cap read last
   t.match(tx, /Thin Yours At 27 · add before a drop \$55K 27 \/30 1 · 1 Roomy \$39K 29 \/30 0 · 3 Full Team \$26K 30 \/30 2 · 5 Over Cap Over the cap −\$28K 30 \/30 4 · 2 No Cap Read — 30 \/30 0 · 0/);
   t.doesNotMatch(tx, /Full · drop to add/, "a full roster is said once at the top, not on every row");
-  t.match(h, /data-act="rpteam" data-fid="0003"/, "a row opens that team");
+  t.match(h, /data-act="rpcapt" data-fid="0003"/, "a row opens that team's cap breakdown, inside Reports");
+  t.match(tx, /Tap a team for its cap breakdown\./);
+  // the breakdown: the Contracts screen's own cap card with Breakdown open, roster counts, View team; Back returns to Cap room where it was
+  globalThis.UPS2027 = { tabviews: { capCard: (S2, t2) => "<div>CAPCARD " + t2.name + " bd=" + (S2.ct && S2.ct.bd) + " allteams=" + !!S2.cxUi + " season=" + S2.model.season + "</div>" } };
+  try {
+    S.rp.view = "capteam"; S.rp.capFid = "0010"; S.cxUi = {};
+    const h2 = RP.screen(S, H), tx2 = text(h2);
+    t.match(tx2, /^‹ Thin 2026 · cap breakdown CAPCARD Thin bd=true allteams=false season=2026 Active 27 \/ 30 IR 1 Taxi 1 View team ›$/, "Breakdown open, no All teams link inside Reports");
+    t.match(h2, /data-act="rpcapback" aria-label="Back to Cap room"/);
+    t.match(h2, /data-act="rpteam" data-fid="0010">View team ›/, "View team goes to the regular team page");
+    t.equal(S.cxUi && typeof S.cxUi, "object", "the app's own state is untouched");
+    S.rp.capFid = "9999";
+    t.match(text(RP.screen(S, H)), /The cap breakdown isn’t available\./);
+  } finally { delete globalThis.UPS2027; }
   t.match(h, /data-act="rulesopen" data-v="salary-cap"/, "rules behind a link, not paragraphs");
   t.equal((tx.match(/§/g) || []).length, 0);
   const app = read("app.js");
   t.match(app, /act === "rpteam" && S\.rp\) \{ S\.rp\.open = false; S\.teamId = el\.getAttribute\("data-fid"\);[^\n]*S\.tab = "team"/, "a tap closes Reports and opens the team");
+  t.match(app, /act === "rpcapt" && S\.rp\) \{ var sc2 = document\.getElementById\("scroll"\); S\.rp\.capScroll = sc2 \? sc2\.scrollTop : 0;/);
+  t.match(app, /act === "rpcapback" && S\.rp\) \{ S\.rp\.view = "cap"; render\(\); var sc3 = document\.getElementById\("scroll"\); if \(sc3\) sc3\.scrollTop = S\.rp\.capScroll \|\| 0; \}/, "Back restores Cap room's scroll");
 });
 
 // Contract limits (Keith 2026-12-05 "Yes build contract limits, loaded and 3 yr first"): canon's 5 loaded per roster (front + back, IR counts, taxi
@@ -184,7 +199,7 @@ test("Contract limits: loaded (shared classifier) and 3-year (3 left, not rookie
     // MYMs used not read yet: the column says "…" and no MYM tag is drawn
     t.match(tx, /^‹ Contract limits 2026 season · max 5 loaded · 6 three-year · 4 MYMs 1 at the loaded limit 1 at the three-year limit Team Loaded 3-year MYM/);
     // Five Loaded: 2 back (one on IR, which counts) + 3 front = 5; its two BL deals have 3 left (counted), rookie 3-year deals are not
-    t.match(tx, /Five Loaded At 5 loaded · no more 5 \/5 2 \/6 … Loaded P1 \(Back\) , P2 \(Back\) , P3 \(Front\) , P4 \(Front\) , P5 \(Front\) 3-year P1, P2 Six/);
+    t.match(tx, /Five Loaded At 5 loaded · no more 5 \/5 2 \/6 … 2026 cap space — 2027 committed \$78K Loaded P1 \(Back\) , P2 \(Back\) , P3 \(Front\) , P4 \(Front\) , P5 \(Front\) 3-year P1, P2 Six/);
     t.match(tx, /Six Three At 6 three-year · no more 1 \/5 6 \/6 …/);
     t.match(tx, /Unreadable 1 contract unreadable 1 \/5 \+\? 0 \/6 …/, "a contract the classifier can't read is said, never counted");
     t.match(tx, /Quiet Yours 0 \/5 1 \/6 …/);

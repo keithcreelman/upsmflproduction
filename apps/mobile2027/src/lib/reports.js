@@ -257,13 +257,13 @@
       '<div class="capall capallh rpcrow"><span>Team</span><span>Cap space</span><span>Active</span><span>IR · Taxi</span></div>' +
       rows.map(function (r) {
         var you = r.t.id === me;
-        return '<button class="capall rpcrow" data-act="rpteam" data-fid="' + esc(r.t.id) + '" aria-label="' + esc(r.t.name + ", open team") + '"><span><b>' + esc(r.t.name) + "</b>" + (you ? ' <span class="sctag">Yours</span>' : "") +
+        return '<button class="capall rpcrow" data-act="rpcapt" data-fid="' + esc(r.t.id) + '" aria-label="' + esc(r.t.name + ", cap breakdown") + '"><span><b>' + esc(r.t.name) + "</b>" + (you ? ' <span class="sctag">Yours</span>' : "") +
           (r.flags.length ? '<small class="rpflags">' + r.flags.map(function (f) { return chip(f[0], esc(f[1])); }).join(" ") + "</small>" : "") + "</span>" +
           '<span class="' + (r.room != null && r.room < 0 ? "wn" : "") + '">' + (r.room == null ? "—" : k(r.room)) + "</span>" +
           "<span>" + r.c.active + (lim.roster ? '<small class="mu">/' + lim.roster + "</small>" : "") + "</span>" +
           "<span>" + r.c.ir + " · " + r.c.taxi + "</span></button>";
       }).join("") + "</div>" +
-      '<div class="mu sm rpnote">Cap space counts IR at half and taxi at $0. Tap a team to open it.</div>' +
+      '<div class="mu sm rpnote">Cap space counts IR at half and taxi at $0. Tap a team for its cap breakdown.</div>' +
       (S.rulesUi ? '<div class="rblink"><button class="link" data-act="rulesopen" data-v="salary-cap">Cap &amp; roster rules ›</button></div>' : "");
     return h.scroller(top, body);
   }
@@ -320,6 +320,15 @@
       return '<div class="rpmym">' + esc(bits.join(" · ")) + "</div>";
     }).join("") + "</div>";
   }
+  // the cap figures on their own labeled line under each team, apart from the limit counts (Keith 2026-12-05: "put the current-year cap space and
+  // next-year committed salary on their own clearly labeled line"): this season's cap space (the Cap room figure) and next season's committed
+  // salary (the All teams sheet's own figure, lib/adjust.js commitments, no adjustments); "—" when a contract amount is unknown, never a guess
+  function capLine(S, t) {
+    var m = S.model, season = m.season, b = t.cap && A && A.capBreakdown ? A.capBreakdown(t, t.cap) : null;
+    var room = m.capLimit != null && b && b.capCharge != null ? m.capLimit - b.capCharge : null;
+    var unk = { known: false, total: null, state: "unavailable" }, ys = A && A.commitments ? A.commitments(t, season, unk, unk, 2) : [], nx = ys[1], next = nx && !nx.hitsIncomplete ? nx.hits : null;
+    return '<div class="rpcapl"><span>' + season + " cap space <b>" + (room == null ? "—" : k(room)) + "</b></span><span>" + (season + 1) + " committed <b>" + (next == null ? "—" : k(next)) + "</b></span></div>";
+  }
   function contractLimits(S, h) {
     var m = S.model;
     var top = '<div class="hdw"><div class="hd">' + btn("rpback", "ib rpbk", ' aria-label="Back to Reports"', "‹") + "<h1>Contract limits</h1></div>" +
@@ -339,7 +348,7 @@
         var out = '<button class="capall rplrow" data-act="tog" data-v="' + key + '" aria-expanded="' + open + '"><span><b>' + esc(r.t.name) + "</b>" + (you ? ' <span class="sctag">Yours</span>' : "") +
           (r.flags.length ? '<small class="rpflags">' + r.flags.map(function (f) { return chip(f[0], esc(f[1])); }).join(" ") + "</small>" : "") + "</span>" +
           cell(r.loaded.length, LOADED_MAX).replace("</span>", (r.unknown.length ? "+?" : "") + "</span>") + cell(r.three.length, THREE_MAX) +
-          (r.mym == null ? '<span class="mu">' + (mst === "error" ? "—" : "…") + "</span>" : cell(r.mym, r.mmax)) + "</button>";
+          (r.mym == null ? '<span class="mu">' + (mst === "error" ? "—" : "…") + "</span>" : cell(r.mym, r.mmax)) + "</button>" + capLine(S, r.t);
         if (open) out += '<div class="rplist2">' +
           '<div><span class="rplab">Loaded</span>' + (r.loaded.length ? nameList(S, r.loaded) : '<span class="mu">none</span>') + "</div>" +
           (r.unknown.length ? '<div><span class="rplab">Can’t tell</span>' + nameList(S, r.unknown) + "</div>" : "") +
@@ -547,7 +556,22 @@
     return out.replace('data-act="rpback" aria-label="Back to Reports"', 'data-act="rpttback" aria-label="Back to Trade activity"');
   }
 
-  function screen(S, h) { return S.rp.view === "lineup" ? lineupCheck(S, h) : S.rp.view === "cap" ? capRoom(S, h) : S.rp.view === "limits" ? contractLimits(S, h) : S.rp.view === "trades" ? tradeActivity(S, h) : S.rp.view === "tradeteam" ? tradeTeam(S, h) : S.rp.view === "roster" ? rosterActivity(S, h) : hub(S, h); }
+  // ---------- Cap room › a team's cap breakdown, inside Reports (Keith 2026-12-05: "Keep the Cap Room team breakdown inside Reports. Back should
+  // return me to the same spot in Cap Room. Keep 'View team' as the link to the regular team page.") ----------
+  // The Contracts screen's own cap card with its Breakdown open (lib/tabviews.js capCard: no second cap formula), then the roster counts.
+  function tvLib() { var g = typeof globalThis !== "undefined" ? globalThis : null; return (g && g.UPS2027 && g.UPS2027.tabviews) || null; }
+  function capTeam(S, h) {
+    var m = S.model, t = m && m.teams ? m.teams.filter(function (x) { return x.id === S.rp.capFid; })[0] : null, T = tvLib();
+    var top = '<div class="hdw"><div class="hd">' + btn("rpcapback", "ib rpbk", ' aria-label="Back to Cap room"', "‹") + "<h1>" + esc(t ? t.name : "Team") + "</h1></div>" + '<div class="asof">' + esc((m ? m.season + " · " : "") + "cap breakdown") + "</div></div>";
+    if (!t || !T || !T.capCard) return h.scroller(top, '<div class="card"><div class="ex">The cap breakdown isn’t available.</div></div>');
+    var S2 = Object.create(S); S2.ct = { bd: true }; S2.cxUi = null;
+    var c = t.counts || { active: 0, ir: 0, taxi: 0 }, lim = m.limits || {};
+    var body = T.capCard(S2, t) + '<div class="card"><div class="cl"><span>Active</span><b>' + c.active + (lim.roster ? " / " + lim.roster : "") + '</b></div><div class="cl"><span>IR</span><b>' + c.ir + '</b></div><div class="cl"><span>Taxi</span><b>' + c.taxi + "</b></div></div>" +
+      '<div class="rblink"><button class="link" data-act="rpteam" data-fid="' + esc(t.id) + '">View team ›</button></div>';
+    return h.scroller(top, body);
+  }
+
+  function screen(S, h) { return S.rp.view === "lineup" ? lineupCheck(S, h) : S.rp.view === "cap" ? capRoom(S, h) : S.rp.view === "limits" ? contractLimits(S, h) : S.rp.view === "trades" ? tradeActivity(S, h) : S.rp.view === "tradeteam" ? tradeTeam(S, h) : S.rp.view === "roster" ? rosterActivity(S, h) : S.rp.view === "capteam" ? capTeam(S, h) : hub(S, h); }
 
   return { fresh: fresh, screen: screen, GROUPS: GROUPS, etTime: etTime, AUCTION_START: AUCTION_START, KNOWN_GAPS: KNOWN_GAPS };
 });
