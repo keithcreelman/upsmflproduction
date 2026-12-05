@@ -60,8 +60,8 @@ test("The hub: Reports with the approved sections; Lineup check and Cap room are
   t.deepEqual(RP.SECTIONS.map((s) => s.name), ["Lineups & injuries", "Cap & contracts", "Trades & moves", "Draft & auction", "Champions & records", "Eras"]);
   t.match(tx, /^‹ Reports Week 13 · 2026 season This week 3 lineups at risk Lineups & injuries Lineup check Is my lineup legal\? Who’s hurt\? ›/);
   t.match(h, /data-act="rpclose" aria-label="Close Reports"/, "the hub closes back to the screen it was opened from");
-  t.equal((h.match(/data-act="rpopen"/g) || []).length, 5, "the This week tile and the Lineup check, Cap room, Contract limits and Trade activity rows");
-  t.match(tx, /Trades & moves Trade activity Who’s dealing, with whom, and what moved ›/);
+  t.equal((h.match(/data-act="rpopen"/g) || []).length, 6, "the This week tile and the Lineup check, Cap room, Contract limits, Trade activity and Trade results rows");
+  t.match(tx, /Trades & moves Trade activity Who’s dealing, with whom, and what moved › Trade results Points each side has scored since the trade ›/);
   t.match(tx, /Cap & contracts Cap room Who has space\? Who’s at a roster limit\? › Contract limits Loaded and 3-year contracts against the limits ›/);
   t.match(tx, /Coming next Draft & auction · Champions & records · Eras$/, "coming sections by name only");
 });
@@ -260,6 +260,43 @@ test("Trade activity: per-team trades, partners, players and picks in and out, a
   t.match(app, /else if \(S\.rp\.view === "trades"\) ensureTx\(true\);/);
 });
 
+// Trade results (Keith 2026-12-05 "Merge 1630 and next"; the section asks "how did it go?"): each trade, newest first, each side's received players and
+// the MFL points they've scored since, every game started or not, through the last all-final week (Performance's own cutoff); a week counts only when
+// its first kickoff came after the trade; picks and cap money aren't scored.
+test("Trade results: points since each trade per side, from the week after it, through the last all-final week; the side ahead in green", () => {
+  const TX = require(path.join(SRC, "lib/transactions.js"));
+  const K1 = 1790000000, K2 = K1 + 7 * 86400, K3 = K2 + 7 * 86400;   // the first kickoff of Weeks 1-3
+  globalThis.UPS2027 = { transactions: TX, tabviews: { completion: () => ({ state: "ok", week: 3 }) } };
+  try {
+    const tr = (at, f1, f2, g1, g2) => ({ type: "TRADE", timestamp: String(at), franchise: f1, franchise2: f2, franchise1_gave_up: g1, franchise2_gave_up: g2 });
+    const raw = { transactions: { transaction: [tr(K1 - 3600, "0001", "0002", "101,FP_0001_2027_1,", "102,BB_5000,"), tr(K2 + 3600, "0002", "0003", "103,", "104,DP_0_2,"), tr(K3 + 60, "0001", "0003", "105,", "106,")] } };
+    const days = { "1": [{ kickoff: String(K1) }], "2": [{ kickoff: String(K2 + 7200) }, { kickoff: String(K2) }], "3": [{ kickoff: String(K3) }] };
+    const wk = (w, m) => ({ state: "ok", data: { week: w, scores: m } });
+    const scores = { 1: wk(1, { "101": 10, "102": 5, "103": 7 }), 2: wk(2, { "101": 12, "102": 6, "103": 3, "104": 8 }), 3: wk(3, { "101": 1.5, "102": 20, "103": "unreadable", "104": 2, "105": 30 }) };
+    const teams = [{ id: "0001", name: "Ace" }, { id: "0002", name: "Bee" }, { id: "0003", name: "Cee" }];
+    const byId = { "101": { name: "Pat One" }, "102": { name: "Pat Two" }, "103": { name: "Pat Three" }, "104": { name: "Pat Four" }, "105": { name: "Pat Five" }, "106": { name: "Pat Six" } };
+    const S = { model: { season: 2026, week: 4, teams, byId }, me: { signedIn: true, fid: "0002" }, flags: {}, tx: TX.fresh(), lgd: { tx: { state: "ok", data: raw } },
+      intel: { cal: { state: "ok", data: { days } }, scores }, rp: { view: "results", who: "all", lc: { state: "idle" } } };
+    const h = RP.screen(S, H), tx = text(h);
+    t.match(tx, /^‹ Trade results 2026 season · through Week 3 All teams My team/);
+    // newest first. Trade 3 came after Week 3's first kickoff: no week since yet, no points shown
+    t.match(tx, /no games since yet Ace Pat Six — Cee Pat Five —/);
+    // trade 2 came an hour after Week 2's first kickoff: only Week 3 counts. Bee got 104 + a pick (2 pts); Cee got 103, whose Week 3 is unreadable (0 counted)
+    t.match(tx, /1 week since Bee Yours Pat Four, 1 pick 2\.0 Cee Pat Three 0\.0/);
+    // trade 1, before Week 1: Weeks 1-3. Ace got 102 + $5K cap (31.0); Bee got 101 + a pick (23.5); cap money and picks aren't scored
+    t.match(tx, /3 weeks since Ace Pat Two, \$5K cap 31\.0 Bee Yours Pat One, 1 pick 23\.5/);
+    t.match(h, /class="rprow2 rpwin"><div class="in"><b>Ace<\/b>/, "the side ahead is drawn green");
+    t.equal((h.match(/rpwin/g) || []).length, 2, "one leader per trade with games since, none for the trade with no games yet");
+    // My team keeps only that team's trades
+    S.rp.who = "mine"; t.equal((text(RP.screen(S, H)).match(/weeks? since|no games since/g) || []).length, 2, "Bee is in two of the three trades"); S.rp.who = "all";
+    // a week's scores still loading: says it's adding up, shows no partial totals; a failed read: Try again
+    S.intel.scores[2] = { state: "loading" }; t.match(text(RP.screen(S, H)), /Adding up points since each trade…/);
+    S.intel.scores[2] = { state: "error" }; t.match(text(RP.screen(S, H)), /Trade results couldn’t be read\. Try again/);
+  } finally { delete globalThis.UPS2027; }
+  const app = read("app.js");
+  t.match(app, /else if \(v === "results"\) \{ S\.rp\.view = v; render\(\); fdTop\(\); ensureTx\(false\); ensurePerformance\(false\); \}/, "the same reads Transactions and Performance make");
+});
+
 test("Wiring: four tabs stay; Reports opens only from an icon in every heading, only where it ships; one read of /api/lineup-check", () => {
   const views = read("lib/views.js"), app = read("app.js"), data = read("lib/data.js"), css = read("styles.css");
   t.doesNotMatch(views, /REPORTS_NAV|bar5|"reports", "Reports"/, "no 5th tab (Keith: 'Let's keep it 4')");
@@ -287,7 +324,7 @@ test("Wiring: four tabs stay; Reports opens only from an icon in every heading, 
   t.equal(um, "https://w.example/api/mym-used?L=74598&YEAR=2026");
   t.equal(D.check(um, cfgL.workerBase, D.rulesFor(cfgL)).ok, true, "the request rules allow the MYM read");
   t.match(app, /else if \(v === "cap" \|\| v === "limits"\) \{ S\.rp\.view = v; render\(\); fdTop\(\); if \(v === "limits"\) ensureMymUsed\(false\); \}/);
-  t.match(app, /act === "rpretry" && S\.rp\) \{ if \(S\.rp\.view === "limits"\) ensureMymUsed\(true\); else if \(S\.rp\.view === "trades"\) ensureTx\(true\); else ensureReports\(true\); \}/);
+  t.match(app, /act === "rpretry" && S\.rp\) \{ if \(S\.rp\.view === "limits"\) ensureMymUsed\(true\); else if \(S\.rp\.view === "trades"\) ensureTx\(true\); else if \(S\.rp\.view === "results"\) \{ ensureTx\(true\); ensurePerformance\(true\); \} else ensureReports\(true\); \}/);
 });
 
 await run("mobile2027_reports");

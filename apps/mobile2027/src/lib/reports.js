@@ -25,7 +25,7 @@
   var SECTIONS = [
     { id: "lineups", name: "Lineups & injuries", ask: "Is my lineup legal? Who's hurt?", reports: [{ id: "lineup", name: "Lineup check", sub: "Is my lineup legal? Who’s hurt?" }] },
     { id: "cap", name: "Cap & contracts", ask: "How is each team set up?", reports: [{ id: "cap", name: "Cap room", sub: "Who has space? Who’s at a roster limit?" }, { id: "limits", name: "Contract limits", sub: "Loaded and 3-year contracts against the limits" }] },
-    { id: "trades", name: "Trades & moves", ask: "Who's dealing, and how did it go?", reports: [{ id: "trades", name: "Trade activity", sub: "Who’s dealing, with whom, and what moved" }] },
+    { id: "trades", name: "Trades & moves", ask: "Who's dealing, and how did it go?", reports: [{ id: "trades", name: "Trade activity", sub: "Who’s dealing, with whom, and what moved" }, { id: "results", name: "Trade results", sub: "Points each side has scored since the trade" }] },
     { id: "draft", name: "Draft & auction", ask: "Who drafted and bought well?", reports: [] },
     { id: "records", name: "Champions & records", ask: "Who's been best, and who's been lucky?", reports: [] },
     { id: "eras", name: "Eras", ask: "How has the league changed?", reports: [] }
@@ -397,7 +397,61 @@
     return h.scroller(top, body);
   }
 
-  function screen(S, h) { return S.rp.view === "lineup" ? lineupCheck(S, h) : S.rp.view === "cap" ? capRoom(S, h) : S.rp.view === "limits" ? contractLimits(S, h) : S.rp.view === "trades" ? tradeActivity(S, h) : hub(S, h); }
+  // ---------- Trade results (Keith 2026-12-05 "Merge 1630 and next"; the section's own question: "how did it go?") ----------
+  // Each trade this season, newest first: what each side received, and the MFL points those players have scored since, every game whether started or
+  // not, through the last week every game is final (Team › Performance's own cutoff, lib/tabviews.js completion). A week counts only when its first
+  // kickoff came after the trade. Picks and cap money aren't scored. All from reads the app already makes (transactions, the season schedule, each
+  // week's player scores); no new request.
+  function tvLib() { var g = typeof globalThis !== "undefined" ? globalThis : null; return (g && g.UPS2027 && g.UPS2027.tabviews) || null; }
+  // "Oct 29", the trade's date in the league's own time zone
+  function etDay(unix) { try { return new Date(unix * 1000).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric" }); } catch (e) { return ""; } }
+  function firstKick(days, w) { var g = days && days[String(w)] || [], m = 0; g.forEach(function (x) { var k = parseInt(x.kickoff, 10); if (k > 0 && (!m || k < m)) m = k; }); return m; }
+  function pidOf(tok) { var m = /^(?:P_)?(\d+)$/.exec(tok); return m ? m[1] : ""; }
+  function short(S, toks) {
+    var ps = [], picks = 0, cap = 0;
+    toks.forEach(function (x) { var p = pidOf(x); if (p) ps.push(who(S, p, null).name); else if (/^(FP|DP)_/.test(x)) picks++; else { var m = /^BB_(\d+(?:\.\d+)?)$/.exec(x); if (m) cap += Number(m[1]); } });
+    if (picks) ps.push(plural(picks, "pick", "picks"));
+    if (cap) ps.push(k(cap) + " cap");
+    return ps.join(", ") || "nothing";
+  }
+  function tradeResults(S, h) {
+    var m = S.model, r = S.lgd && S.lgd.tx, X = txLib(), T = tvLib(), cal = S.intel && S.intel.cal;
+    var C0 = m && T && T.completion ? T.completion(S) : { state: "error" };
+    var top = '<div class="hdw"><div class="hd">' + btn("rpback", "ib rpbk", ' aria-label="Back to Reports"', "‹") + "<h1>Trade results</h1></div>" +
+      (m ? '<div class="asof">' + esc(m.season + " season" + (C0.state === "ok" ? " · through Week " + C0.week : "")) + "</div>" : "") + "</div>";
+    if (!m || !m.teams || !m.teams.length) return h.scroller(top, '<div class="card"><div class="ex">Teams aren’t loaded yet.</div></div>');
+    if (!X || !S.tx || !T) return h.scroller(top, '<div class="card"><div class="ex">Trade results aren’t available in this build.</div></div>');
+    var failed = (r && r.state === "error") || (cal && cal.state === "error") || C0.state === "error";
+    var sc = S.intel && S.intel.scores || {}, wk = C0.state === "ok" ? C0.week : 0, missing = false, bad = false;
+    for (var w = 1; w <= wk; w++) { var s1 = sc[w]; if (!s1 || s1.state === "loading") missing = true; else if (s1.state !== "ok") bad = true; }
+    if (failed || bad) return h.scroller(top, '<div class="card hl"><b>Trade results couldn’t be read.</b>' + btn("rpretry", "btn blk", "", "Try again") + "</div>");
+    if (!r || r.state !== "ok" || !cal || cal.state !== "ok" || C0.state !== "ok" || missing) return h.scroller(top, '<div class="mu ctr sm">Adding up points since each trade…</div>');
+    var days = cal.data.days || {}, kick = {}; for (var w2 = 1; w2 <= wk; w2++) kick[w2] = firstKick(days, w2);
+    var pts = function (toks, from) {
+      var tot = 0;
+      toks.forEach(function (x) { var p = pidOf(x); if (!p) return; for (var w3 = from; w3 <= wk; w3++) { var v = sc[w3].data.scores[p]; if (typeof v === "number") tot += v; } });
+      return Math.round(tot * 10) / 10;
+    };
+    var me = mine(S), trades = X.parse(r.data).filter(function (x) { return x.kind === "trade" && keep2(S, x); });
+    function keep2(S2, x) { return S2.rp.who !== "mine" || x.fid === mine(S2) || x.fid2 === mine(S2); }
+    var body = filters(S) + trades.map(function (x) {
+      var from = 1; while (from <= wk && !(kick[from] > x.at)) from++;   // the first week whose first kickoff came after the trade
+      var n = Math.max(0, wk - from + 1), dt = etDay(x.at);
+      var a = { fid: x.fid, got: x.gave2 || [] }, b = { fid: x.fid2, got: x.gave1 || [] };
+      a.pts = pts(a.got, from); b.pts = pts(b.got, from);
+      var lead = n && a.pts !== b.pts ? (a.pts > b.pts ? a.fid : b.fid) : "";
+      var side = function (sd) {
+        return '<div class="rprow2' + (sd.fid === lead ? " rpwin" : "") + '"><div class="in"><b>' + esc(nameOf(S, sd.fid)) + "</b>" + (sd.fid === me ? ' <span class="sctag">Yours</span>' : "") +
+          '<div class="rpwhy mu">' + esc(short(S, sd.got)) + "</div></div><b class=\"rppts\">" + (n ? esc(sd.pts.toFixed(1)) : "—") + "</b></div>";
+      };
+      var when = dt + " · " + (n ? plural(n, "week", "weeks") + " since" : "no games since yet");
+      return '<div class="card rpt"><div class="lps"><span>' + esc(when) + "</span></div>" + side(a) + side(b) + "</div>";
+    }).join("") + (trades.length ? "" : '<div class="card"><div class="ex">No trades' + (S.rp.who === "mine" ? " for your team" : "") + " this season.</div></div>") +
+      '<div class="mu sm rpnote">Points the players received have scored since the trade, started or not. Picks and cap money aren’t scored.</div>';
+    return h.scroller(top, body);
+  }
+
+  function screen(S, h) { return S.rp.view === "lineup" ? lineupCheck(S, h) : S.rp.view === "cap" ? capRoom(S, h) : S.rp.view === "limits" ? contractLimits(S, h) : S.rp.view === "trades" ? tradeActivity(S, h) : S.rp.view === "results" ? tradeResults(S, h) : hub(S, h); }
 
   return { fresh: fresh, screen: screen, SECTIONS: SECTIONS, etTime: etTime };
 });
