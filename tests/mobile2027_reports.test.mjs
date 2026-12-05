@@ -1,0 +1,158 @@
+// Reports (Keith 2026-12-04, #1619): sections "Fine for now let's build the injury report"; after seeing a 5th tab, "Let's keep it 4 ... embedded
+// within the settings or have it pinned up top", then "I like it in the header no need to put in settings" (so Reports opens only from an icon
+// beside 🔍 in every heading); the injury report
+// "should follow the same structure and guidelines as our rules in canon for violations". lib/reports.js draws the worker's /api/lineup-check
+// answer (the Saturday Injury Report's engine). Rebuilt 2026-12-05 (Keith, on real Week 13 data: "Way too much words ... rebuild this report to
+// match the current theme"). Proven: the hub shows the approved sections (only those with a report are tappable); Lineup check is ONE list by
+// team: teams with a problem first (banded card, "Possible violation" never counted, a short lineup at risk too, or "Advisory"), one short line per problem built from the
+// reason code and kickoff (never the worker's Discord sentence), the ladder as one "If it counts" line, the team's other Out or Doubtful players;
+// clean teams fold into one line; IR only when there is something; a link to the Rules screen instead of rule paragraphs; My team filters every
+// part; failures say so, never "clean".
+//   node tests/mobile2027_reports.test.mjs
+import fs from "node:fs";
+import path from "node:path";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import { t, test, run } from "./fixtures/mini_test.mjs";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const SRC = path.join(ROOT, "apps/mobile2027/src");
+const require = createRequire(import.meta.url);
+const RP = require(path.join(SRC, "lib/reports.js"));
+const read = (f) => fs.readFileSync(path.join(SRC, f), "utf8");
+const text = (h) => h.replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/\s+/g, " ").trim();
+const H = { header: (t1, a) => "<h1>" + t1 + "</h1><div>" + a + "</div>", scroller: (top, body) => top + body, irBadge: () => '<span class="chip irb">IR</span>' };
+
+const SUN1 = Date.UTC(2026, 11, 6, 18) / 1000;   // Sun Dec 6 2026 1:00 PM ET
+const SUN425 = SUN1 + 12300;                     // Sun 4:25 PM ET
+// The worker's own sentences: none of them may reach the screen
+const D_SKAT = "Skattebo, Cam was listed OUT before your notice deadline (24 hours before his kickoff) — bench him before kickoff or it counts.";
+const D_HOLL = "Hollins, Sam was listed DOUBTFUL before your notice deadline (24 hours before his kickoff) — bench him before kickoff or it counts.";
+const D_SHORT = "Only 17 of 18 starting slots filled — it counts unless filled by the week's last kickoff.";
+const D_ZERO = "Only 0 of 18 starting slots filled — it counts unless filled by the week's last kickoff.";
+const P2 = { state: "ok", teams: [
+  { fid: "0003", name: "Gride", rows: [{ player_id: "14136", name: "Samuel, Deebo", pos: "WR", team: "SFO", status: "OUT", kickoff: SUN1 }, { player_id: "17045", name: "Skattebo, Cam", pos: "RB", team: "NYG", status: "OUT", kickoff: SUN1 }] },
+  { fid: "0002", name: "CBP", rows: [{ player_id: "17039", name: "Shough, Tyler", pos: "QB", team: "NOS", status: "OUT", kickoff: SUN1 }] },
+  { fid: "0010", name: "Blake Bombers", rows: [{ player_id: "15500", name: "Hollins, Sam", pos: "RB", team: "DET", status: "DOUBTFUL", kickoff: SUN425 }, { player_id: "16269", name: "Strange, Brenton", pos: "TE", team: "JAC", status: "OUT", kickoff: SUN1 }] },
+  { fid: "0011", name: "Cleon Ca$h", rows: [{ player_id: "14909", name: "Winfield, Antoine", pos: "S", team: "TBB", status: "OUT", kickoff: SUN1 }] }] };
+const P3 = { state: "ok",
+  can: [{ fid: "0004", name: "Mesa", player_id: "15001", player: "Okafor, Dee", pos: "LB", team: "MIA", designation: "IR-PUP", at_floor: true },
+        { fid: "0010", name: "Blake Bombers", player_id: "15002", player: "Varga, Eli", pos: "LB", team: "PHI", designation: "IR", at_floor: false }],
+  off: [{ fid: "0005", name: "North Shore", player_id: "15003", player: "Lind, Tom", pos: "WR", team: "SEA", designation: "" }] };
+const CLEAN = [{ fid: "0001", name: "L.A. Looks" }, { fid: "0002", name: "CBP" }].concat(Array.from({ length: 7 }, (_, i) => ({ fid: "00" + (20 + i), name: "T" + i })));
+const P1 = { state: "ok", clean: CLEAN, teams: [
+  { fid: "0011", name: "Cleon Ca$h", verdict: "violation", counted: 0, next: "1st violation — warning, no penalty",
+    lines: [{ player_id: "", verdict: "violation", reason: "missing_starter", detail: D_ZERO, kickoff: 0, notice: 0 }] },
+  { fid: "0003", name: "Gride", verdict: "violation", counted: 1, next: "2nd violation — 4th-round pick + $5K next season",
+    lines: [{ player_id: "17045", verdict: "violation", reason: "out_at_risk", detail: D_SKAT, kickoff: SUN1, notice: SUN1 - 86400 },
+            { player_id: "", verdict: "violation", reason: "missing_starter", detail: D_SHORT, kickoff: 0, notice: 0 }] },
+  { fid: "0010", name: "Blake Bombers", verdict: "violation", counted: 0, next: "1st violation — warning, no penalty",
+    lines: [{ player_id: "15500", verdict: "violation", reason: "doubtful_at_risk", detail: D_HOLL, kickoff: SUN425, notice: SUN1 - 61200 }] }] };
+const WK = { ok: true, season: 2026, week: 13, injury_as_of: SUN1 - 90000, part1: P1, part2: P2, part3: P3 };
+// the app's own player lookup (the roster read): "First Last", position group, NFL club
+const BYID = { "17045": { id: "17045", name: "Cam Skattebo", pos: "RB", nflTeam: "NYG" } };
+const S0 = (lc, who, signed, extra) => Object.assign({ model: { week: 13, season: 2026, byId: BYID }, me: signed ? { signedIn: true, fid: "0010" } : { signedIn: false }, flags: {}, rp: { view: "lineup", who: who || "all", lc } }, extra || {});
+
+test("The hub: Reports with the approved sections; Lineup check is the one tappable report; the rest are named as coming", () => {
+  const S = S0({ state: "ok", data: WK }); S.rp.view = "hub";
+  const h = RP.screen(S, H), tx = text(h);
+  t.deepEqual(RP.SECTIONS.map((s) => s.name), ["Lineups & injuries", "Cap & contracts", "Trades & moves", "Draft & auction", "Champions & records", "Eras"]);
+  t.match(tx, /^‹ Reports Week 13 · 2026 season This week 3 lineups at risk Lineups & injuries Lineup check Is my lineup legal\? Who’s hurt\? ›/);
+  t.match(h, /data-act="rpclose" aria-label="Close Reports"/, "the hub closes back to the screen it was opened from");
+  t.equal((h.match(/data-act="rpopen"/g) || []).length, 2, "the This week tile and the Lineup check row");
+  t.match(tx, /Coming next Cap & contracts · Trades & moves · Draft & auction · Champions & records · Eras$/, "coming sections by name only");
+});
+
+test("Lineup check: one list by team; problem teams first, violations before advisories; short lines from reason codes, never the worker's sentence", () => {
+  const h = RP.screen(S0({ state: "ok", data: WK }, "all", true), H), tx = text(h);
+  t.match(tx, /^‹ Lineup check Week 13 · injuries as of Sat 12:00 PM All teams My team Cleon Ca\$h Possible violation/);
+  // Gride: the starting problem (the app's name lookup, POS · NFL team, the roster's OUT chip, "bench by" his kickoff), the short lineup, the ladder,
+  // then the team's other Out or Doubtful player (the worker's row, "First Last")
+  t.match(tx, /Gride Possible violation Cam Skattebo RB · NYG ■ OUT Starting · bench by Sun 1:00 PM Lineup short 17 of 18 starters set · counts unless filled by week’s end If it counts: 2nd this season → 4th-round pick \+ \$5K next season Also Out or Doubtful Deebo Samuel WR · SFO ■ OUT Blake Bombers/);
+  t.match(tx, /Blake Bombers Yours Possible violation Sam Hollins RB · DET ▲ Doubtful Starting · counts if he sits · bench by Sun 4:25 PM If it counts: 1st this season → warning, no penalty Also Out or Doubtful Brenton Strange TE · JAC ■ OUT/);
+  // Keith 2026-12-05 "Cleon also at risk he has no lineup set": a short lineup before the week ends is at risk (the worker says advisory)
+  t.match(tx, /Cleon Ca\$h Possible violation Lineup short 0 of 18 starters set · counts unless filled by week’s end If it counts: 1st this season → warning, no penalty Also Out or Doubtful Antoine Winfield DB · TBB ■ OUT/);
+  t.match(h, /class="rprow2 v"><div class="in"><b>Lineup short<\/b>/, "a short lineup is drawn in the at-risk tone");
+  t.doesNotMatch(tx, /Advisory/, "no short lineup reads Advisory");
+  t.match(h, /class="card bandc rpt"><h2 class="band"><span class="in">Gride<\/span><span class="chip rpvio">Possible violation<\/span>/);
+  t.match(h, /class="rprow2 v">.*data-act="card" data-pid="17045" data-x="1">Cam Skattebo<\/button>/, "the name opens the player card");
+  t.equal((tx.match(/Cam Skattebo/g) || []).length, 1, "a starting problem isn't listed again under Also Out or Doubtful");
+  for (const d of [D_SKAT, D_HOLL, D_SHORT, D_ZERO]) t.ok(tx.indexOf(d) < 0 && tx.indexOf(d.slice(0, 30)) < 0, "no worker sentence: " + d.slice(0, 30));
+  t.doesNotMatch(tx, /Kickoff|kickoff|Notice deadline|Nothing counts until|Questionable never counts|IR-eligible designations/, "no repeated kickoffs, no rule paragraphs");
+  t.doesNotMatch(tx, /§/, "no rulebook section numbers on screen");
+  t.doesNotMatch(tx, /1 · Lineup check|2 · Out or Doubtful|3 · Injured reserve/, "the three Discord parts are one list now");
+});
+
+test("Clean teams fold into one line; their Out or Doubtful players open under it", () => {
+  const shut = RP.screen(S0({ state: "ok", data: WK }), H), tx = text(shut);
+  t.match(tx, /✓ 9 teams clean 1 player Out or Doubtful/);
+  t.match(shut, /data-act="tog" data-v="rpclean" aria-expanded="false"/, "the app's own fold-out toggle");
+  t.doesNotMatch(tx, /Tyler Shough|L\.A\. Looks/, "folded");
+  const open = text(RP.screen(S0({ state: "ok", data: WK }, "all", false, { flags: { rpclean: true } }), H));
+  t.match(open, /✓ 9 teams clean 1 player Out or Doubtful ▾ CBP Tyler Shough QB · NOS ■ OUT/);
+  const none = { ...WK, part2: { state: "ok", teams: [] } };
+  const tn = RP.screen(S0({ state: "ok", data: none }), H);
+  t.match(text(tn), /✓ 9 teams clean/); t.doesNotMatch(tn, /data-v="rpclean"/, "nothing to fold out: a plain line");
+});
+
+test("Injured reserve only when there is something; a Rules link instead of rule paragraphs", () => {
+  const tx = text(RP.screen(S0({ state: "ok", data: WK }, "all", false, { rulesUi: {} }), H));
+  t.match(tx, /Injured reserve Dee Okafor LB · MIA IR-PUP Mesa · at 27 active, can’t use IR Eli Varga LB · PHI IR Blake Bombers · can go on IR · 50% cap relief Tom Lind WR · SEA Check North Shore · on IR, no MFL designation/);
+  const h = RP.screen(S0({ state: "ok", data: WK }, "all", false, { rulesUi: {} }), H);
+  t.match(h, /<div class="rblink"><button class="link" data-act="rulesopen" data-v="lineups">Lineup rules ›<\/button><\/div>/, "the Rules screen's Setting Your Lineup topic");
+  t.doesNotMatch(RP.screen(S0({ state: "ok", data: WK }), H), /rulesopen/, "no link when the build has no Rules screen");
+  const empty = text(RP.screen(S0({ state: "ok", data: { ...WK, part3: { state: "ok", can: [], off: [] } } }), H));
+  t.doesNotMatch(empty, /Injured reserve|IR check/, "an empty IR check takes no space");
+  t.match(text(RP.screen(S0({ state: "ok", data: { ...WK, part3: { state: "unknown" } } }), H)), /IR check unavailable: MFL’s injury report wasn’t read\./);
+});
+
+test("My team filters every part (signed in only); a clean team says so", () => {
+  const signedOut = RP.screen(S0({ state: "ok", data: WK }), H);
+  t.doesNotMatch(signedOut, /data-act="rpwho"/, "no My team without a team");
+  const tx = text(RP.screen(S0({ state: "ok", data: WK }, "mine", true), H));
+  t.match(tx, /All teams My team Blake Bombers Yours Possible violation Sam Hollins/);
+  t.doesNotMatch(tx, /Gride|Cleon|CBP|Mesa|North Shore|teams clean/);
+  t.match(tx, /Eli Varga/);
+  const clean = { ...WK, part1: { ...P1, clean: CLEAN.concat([{ fid: "0010", name: "Blake Bombers" }]), teams: P1.teams.filter((x) => x.fid !== "0010") } };
+  t.match(text(RP.screen(S0({ state: "ok", data: clean }, "mine", true), H)), /My team ✓ Your lineup is clean Out or Doubtful Sam Hollins RB · DET ▲ Doubtful Brenton Strange/);
+  const gone = { ...WK, part1: { ...P1, teams: [] } };
+  t.match(text(RP.screen(S0({ state: "ok", data: gone }, "mine", true), H)), /Your team isn’t in this week’s check\./);
+});
+
+test("Failures and empty weeks say so; nothing reads as clean", () => {
+  t.match(text(RP.screen(S0({ state: "loading" }), H)), /Loading the lineup check…/);
+  const err = RP.screen(S0({ state: "error" }), H);
+  t.match(text(err), /Couldn’t load the lineup check\. Try again/); t.match(err, /data-act="rpretry"/);
+  t.match(text(RP.screen(S0({ state: "ok", data: { ok: true, season: 2026, week: 0, no_week: true } }), H)), /No games this week\./);
+  const un = { ...WK, part1: { ...P1, teams: [{ fid: "0005", name: "North Shore", verdict: "unchecked", reason: "unknown", lines: [], counted: 0, next: "" }] } };
+  t.match(text(RP.screen(S0({ state: "ok", data: un }), H)), /North Shore Not checked Lineup couldn’t be read · not judged/);
+  const nop1 = text(RP.screen(S0({ state: "ok", data: { ...WK, part1: { state: "unknown" } } }), H));
+  t.match(nop1, /Lineups couldn’t be checked right now\. Gride Out or Doubtful Deebo Samuel WR · SFO ■ OUT/, "still shows who is Out or Doubtful");
+  t.doesNotMatch(nop1, /clean|Possible violation/);
+});
+
+test("Wiring: four tabs stay; Reports opens only from an icon in every heading, only where it ships; one read of /api/lineup-check", () => {
+  const views = read("lib/views.js"), app = read("app.js"), data = read("lib/data.js"), css = read("styles.css");
+  t.doesNotMatch(views, /REPORTS_NAV|bar5|"reports", "Reports"/, "no 5th tab (Keith: 'Let's keep it 4')");
+  t.equal((views.match(/^    \["(home|team|market|league)", /gm) || []).length, 4, "the four tabs");
+  t.match(views, /\(RP_ON \? '<button class="ib" data-act="rpshow" aria-label="Reports">' \+ RP_ICON \+ "<\/button>" : ""\)/, "an icon in every heading");
+  t.match(views, /RP_ON = !!S\.rpUi && !!S\.rp && !on && !!S\.model;/);
+  t.match(views, /if \(RP_ON && S\.rp\.open\) screen = S\.rpUi\.screen\(S, \{ header: header, scroller: scroller, irBadge: R\.irBadge \}\);/);
+  t.doesNotMatch(views, /rbrow" data-act="rpshow"/, "no Reports row in Settings (Keith: 'I don't like duplicating')");
+  t.equal((views.match(/data-act="rpshow"/g) || []).length, 1, "one way in: the heading icon");
+  t.match(app, /else if \(act === "rpshow" && S\.rp\) \{ S\.rp\.open = true; S\.rp\.view = "hub";.*ensureReports\(false\); \}/);
+  t.match(app, /if \(S\.fd\) S\.fd\.open = false; if \(S\.rp\) S\.rp\.open = false; render\(\);/, "a tab tap closes Reports");
+  t.match(app, /S\.rpUi = S\.submitMode && U\.reports \? U\.reports : null;/);
+  t.match(data, /lineupCheck: base \+ "\/api\/lineup-check\?" \+ q\(\{ L: L, YEAR: Y \}\)/);
+  t.doesNotMatch(css, /bar5/);
+  t.doesNotMatch(read("lib/reports.js"), /fetch\(|XMLHttpRequest|localStorage/, "no network or storage code");
+  // the page's own request rules must allow the read (a live review found it refused before the network: "Couldn't load the lineup check")
+  t.match(data, /\{ path: "\/api\/lineup-check", query: \["L", "YEAR"\] \}/);
+  const D = require(path.join(SRC, "lib/data.js"));
+  const cfgL = { workerBase: "https://w.example", leagueId: "74598", season: 2026, projections: "mfl" };
+  const u = D.createLoader(cfgL, async () => { throw new Error("no network in this test"); }).urls.lineupCheck;
+  t.equal(u, "https://w.example/api/lineup-check?L=74598&YEAR=2026");
+  t.equal(D.check(u, cfgL.workerBase, D.rulesFor(cfgL)).ok, true, "the live targets' request rules allow it");
+});
+
+await run("mobile2027_reports");

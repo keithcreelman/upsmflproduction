@@ -136,7 +136,7 @@ test("build: only the Test target carries shared/xfp_season.pure.js, loaded righ
   t.ok(r.ok, JSON.stringify(r.problems));
   t.ok(r.manifest.files.some((f) => f.path === "shared/xfp_season.pure.js"), "in the Test manifest");
   t.equal(fs.readFileSync(path.join(tt, "shared/xfp_season.pure.js"), "utf8"), B.deriveXfpSeason(DOCS).text, "the derived bytes");
-  t.match(fs.readFileSync(path.join(tt, "index.html"), "utf8"), /<script src="lib\/rules\.js"><\/script>\n<script src="shared\/xfp_season\.pure\.js"><\/script>\n<script src="app\.js"><\/script>/);
+  t.match(fs.readFileSync(path.join(tt, "index.html"), "utf8"), /<script src="lib\/rules\.js"><\/script>\n<script src="lib\/reports\.js"><\/script>\n<script src="shared\/xfp_season\.pure\.js"><\/script>\n<script src="app\.js"><\/script>/);
   const bb = tmp(), rb = B.build(bb, SRC, git, FIXSH, FIXLOCK, { target: "beta" }), pv = tmp(), rp = B.build(pv, SRC, git, FIXSH, FIXLOCK, {});
   t.ok(rb.ok, JSON.stringify(rb.problems)); t.ok(rp.ok, JSON.stringify(rp.problems));
   for (const [out, nm] of [[bb, "beta"], [pv, "preview"]]) {
