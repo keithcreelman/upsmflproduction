@@ -870,8 +870,8 @@
           '<button class="link sm" data-act="card" data-pid="' + esc(r.pid) + '" data-x="1">Player card ›</button></div>';
       };
       var sideFull = function (x, sd, key) {
-        var t2 = sd.tot, head = '<div class="rtsh"><b>' + esc(nameOf(S, sd.fid)) + "</b> · Starter <b>" + p1(t2.s) + "</b>" + (t2.sw ? " · " + vsMed(t2.md, t2.mc, t2.sw) + " vs median" : "") +
-          '<div class="mu sm">Bench ' + p1(t2.b) + (t2.rw ? " · IR/Taxi " + p1(t2.r) : "") + " · Rostered " + p1(t2.s + t2.b + t2.r) + (t2.inc ? ' · <span class="wn">incomplete</span>' : "") + "</div></div>";
+        var t2 = sd.tot, head = '<div class="rtsh"><b>' + esc(nameOf(S, sd.fid)) + "</b> · Total <b>" + p1(t2.s + t2.b + t2.r) + "</b> · Starter <b>" + p1(t2.s) + "</b>" + (t2.sw ? " · " + vsMed(t2.md, t2.mc, t2.sw) + " vs median" : "") +
+          '<div class="mu sm">Bench ' + p1(t2.b) + (t2.rw ? " · IR/Taxi " + p1(t2.r) : "") + (t2.inc ? ' · <span class="wn">incomplete</span>' : "") + "</div></div>";
         var rows = sd.rows.map(function (r) {
           var o = r.o, p = who(S, r.pid), k2 = key + ":" + sd.fid + ":" + r.pid, open = !!ex[k2], any = o.sw || o.bw || o.rw;
           var val = o.sw ? '<span class="rtv"><b>' + p1(o.s) + '</b></span><span class="rtm ' + (o.mc ? (o.md >= 0 ? "ok" : "cr") : "mu") + '">' + vsMed(o.md, o.mc, o.sw) + "</span>" : '<span class="rtv mu">' + (any ? "No starts" : "—") + '</span><span class="rtm"></span>';

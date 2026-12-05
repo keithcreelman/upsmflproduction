@@ -390,7 +390,7 @@ test("Trade results: each trade leads with what each side got, then Total, Start
     t.match(tx, /Total = all points while rostered; Starter = points that counted\. vs median = each start minus that week’s median UPS starter at his position; 4\/5 = one start couldn’t be checked\. Hindsight \(tap a player\) isn’t in the totals\.$/);
     // a trade opened: both sides (Starter, vs median, Bench / IR/Taxi / Rostered), one compact row per player, picks and cap money listed but not scored
     tx = text(RP.screen(open(mk(), K1), H));
-    t.match(tx, /Sep 16, 2026 ▾ Close Dealer · Starter 10\.5 · −4\.8 vs median Bench 3\.2 · IR\/Taxi 6\.4 · Rostered 20\.1 Ray Two WR 1 start 10\.5 −4\.8 ▸ Six Kay TE No starts ▸ Partner · Starter −1\.4 · −4\.5 vs median Bench 0\.0 · Rostered −1\.4 Al One RB 2 starts −1\.4 −4\.5 ▸ Also: 2027 R1 · \$5K cap \(not scored\)/);
+    t.match(tx, /Sep 16, 2026 ▾ Close Dealer · Total 20\.1 · Starter 10\.5 · −4\.8 vs median Bench 3\.2 · IR\/Taxi 6\.4 Ray Two WR 1 start 10\.5 −4\.8 ▸ Six Kay TE No starts ▸ Partner · Total −1\.4 · Starter −1\.4 · −4\.5 vs median Bench 0\.0 Al One RB 2 starts −1\.4 −4\.5 ▸ Also: 2027 R1 · \$5K cap \(not scored\)/);
     t.doesNotMatch(tx, /owner remark|\badds?\b|waiver|free agent|blind bid|dropped/i, "only what changed hands");
     // a player opened: per start, Bench, IR/Taxi, Rostered; each week; each start against that week's median (pool size shown) and the best legal swap with its deadline
     // Week 2 WR pool = 4, 10.5, 20.1, 30 → median (10.5 + 20.1) / 2 = 15.3; Ray's 10.5 → −4.8. Dealer's bench WR Five Guy scored 2.0: +8.5, by KCC's Thu kickoff
@@ -398,12 +398,12 @@ test("Trade results: each trade leads with what each side got, then Total, Start
     t.match(tx, /Ray Two WR 1 start 10\.5 −4\.8 ▾ Per start 10\.5 · Bench 3\.2 \(1 wk\) · Rostered 13\.7 Wk 2 Start 10\.5 median 15\.3 \(4 WR\) · −4\.8 Hindsight \+8\.5 vs F\. Guy WR 2\.0 · swap by Thu, Sep 17, 5:00 PM ET Wk 3 Bench 3\.2 Player card ›/);
     // zeros and negatives count; a blank with verified scoring is 0; Partner had no one else to start: No eligible alternative
     t.match(tx, /Al One RB 2 starts −1\.4 −4\.5 ▾ Per start −0\.7 · Rostered −1\.4 · 1 no points recorded Wk 2 Start 0\.0 median 4\.5 \(2 RB\) · −4\.5 Hindsight: No eligible alternative Wk 3 Start −1\.4 median −1\.4 \(1 RB\) · ±0\.0 Hindsight: No eligible alternative/);
-    t.match(tx, /Dealer · Starter 10\.5 · −4\.8 vs median/, "hindsight never changes the totals");
+    t.match(tx, /Dealer · Total 20\.1 · Starter 10\.5 · −4\.8 vs median/, "hindsight never changes the totals");
     // a week whose pool has a starter with no known position: not benchmarked, shown as coverage (0/1, 1/2), never as 0
     S = mk(); delete S.model.byId["13105"];
     tx = text(RP.screen(open(S, K1, RAY), H));
-    t.match(tx, /Dealer · Starter 10\.5 · — 0\/1 vs median .* Ray Two WR 1 start 10\.5 — 0\/1 ▾ .* Wk 2 Start 10\.5 median not verified Hindsight/);
-    t.match(tx, /Partner · Starter −1\.4 · ±0\.0 1\/2 vs median/);
+    t.match(tx, /Dealer · Total 20\.1 · Starter 10\.5 · — 0\/1 vs median .* Ray Two WR 1 start 10\.5 — 0\/1 ▾ .* Wk 2 Start 10\.5 median not verified Hindsight/);
+    t.match(tx, /Partner · Total −1\.4 · Starter −1\.4 · ±0\.0 1\/2 vs median/);
     // hindsight Unavailable when a candidate's club that week can't be read; checking… while it's being read (and the read is asked for)
     S = mk(); S.intel.box["13005"] = { state: "error" };
     t.match(text(RP.screen(open(S, K1, RAY), H)), /Wk 2 Start 10\.5 median 15\.3 \(4 WR\) · −4\.8 Hindsight: Unavailable/);
@@ -426,7 +426,7 @@ test("Trade results: each trade leads with what each side got, then Total, Start
     S = mid(); S.intel.box["13002"] = box({ 1: "KCC", 3: "KCC" });
     t.match(text(RP.screen(S, H)), /Sep 18, 2026 Details ▸ Dealer gets R\. Two WR · S\. Kay TE Total 9\.6 · Starter 0\.0 · no starts Partner/);
     S = mid(); S.intel.box["13002"] = box({ 1: "KCC", 3: "NYJ" });
-    t.match(text(RP.screen(open(S, day(9, 18) + ":0001:0002", day(9, 18) + ":0001:0002:0001:13002"), H)), /Dealer · Starter 0\.0 Bench 3\.2 · IR\/Taxi 6\.4 · Rostered 9\.6 · incomplete Ray Two WR No starts ▾ Bench 3\.2 \(1 wk\) · Rostered 3\.2 · Unknown: Week 2/);
+    t.match(text(RP.screen(open(S, day(9, 18) + ":0001:0002", day(9, 18) + ":0001:0002:0001:13002"), H)), /Dealer · Total 9\.6 · Starter 0\.0 Bench 3\.2 · IR\/Taxi 6\.4 · incomplete Ray Two WR No starts ▾ Bench 3\.2 \(1 wk\) · Rostered 3\.2 · Unknown: Week 2/);
     S = mid(); S.intel.box["13002"] = { state: "error" };
     t.match(text(RP.screen(S, H)), /Sep 18, 2026 Details ▸ Dealer gets R\. Two WR · S\. Kay TE incomplete Total 9\.6 · Starter 0\.0 · no starts/);
     S = mid(); delete S.intel.box["13002"];
@@ -436,19 +436,19 @@ test("Trade results: each trade leads with what each side got, then Total, Start
     t.match(text(RP.screen(S, H)), /Partner Yours gets A\. One RB · 2027 R1 · \$5K cap Total −1\.4 · Starter −1\.4 · −4\.5 vs median Total =/);
     // let go after the week's last game: MFL's week-end roster no longer lists him, but his Week 3 points stay in this stint (Bench: not counted)
     S = mk(raw({ type: "FREE_AGENT", timestamp: String(day(9, 28, 23)), franchise: "0001", transaction: "|13002," }), [["13005", "0"]]);
-    t.match(text(RP.screen(open(S, K1), H)), /Dealer · Starter 10\.5 · −4\.8 vs median Bench 3\.2 · IR\/Taxi 6\.4 · Rostered 20\.1/);
+    t.match(text(RP.screen(open(S, K1), H)), /Dealer · Total 20\.1 · Starter 10\.5 · −4\.8 vs median Bench 3\.2 · IR\/Taxi 6\.4/);
     // let go before his game (Fri Sep 25; KCC plays Mon Sep 28), reclaimed Sat: his Week 3 points are the reclaim's
     S = mk(raw({ type: "BBID_WAIVER", timestamp: String(day(9, 25, 12)), franchise: "0001", transaction: "13999,|4000|13002," }, { type: "BBID_WAIVER", timestamp: String(day(9, 26, 12)), franchise: "0001", transaction: "13002,|1000|13999," }));
     tx = text(RP.screen(open(S, K1), H));
-    t.match(tx, /Dealer · Starter 10\.5 · −4\.8 vs median Bench 0\.0 · IR\/Taxi 6\.4 · Rostered 16\.9/); t.match(tx, / 2 trades Points/, "the drop and reclaim are not trades");
+    t.match(tx, /Dealer · Total 16\.9 · Starter 10\.5 · −4\.8 vs median Bench 0\.0 · IR\/Taxi 6\.4/); t.match(tx, / 2 trades Points/, "the drop and reclaim are not trades");
     // a trade away ends it too
     S = mk(raw({ type: "TRADE", timestamp: String(day(9, 23, 12)), franchise: "0001", franchise2: "0003", franchise1_gave_up: "13002,", franchise2_gave_up: "FP_0003_2028_3," }));
-    t.match(text(RP.screen(open(S, K1), H)), /Sep 16, 2026 ▾ Close Dealer · Starter 10\.5 · −4\.8 vs median Bench 0\.0 · IR\/Taxi 6\.4 · Rostered 16\.9/);
+    t.match(text(RP.screen(open(S, K1), H)), /Sep 16, 2026 ▾ Close Dealer · Total 16\.9 · Starter 10\.5 · −4\.8 vs median Bench 0\.0 · IR\/Taxi 6\.4/);
     // unreadable or empty scoring for a week: Unknown, never 0
     S = mk(); S.intel.scores[3] = { state: "error" };
-    t.match(text(RP.screen(open(S, K1, RAY), H)), /Dealer · Starter 10\.5 · −4\.8 vs median Bench 0\.0 · IR\/Taxi 6\.4 · Rostered 16\.9 · incomplete Ray Two WR .* Unknown: Week 3/);
+    t.match(text(RP.screen(open(S, K1, RAY), H)), /Dealer · Total 16\.9 · Starter 10\.5 · −4\.8 vs median Bench 0\.0 · IR\/Taxi 6\.4 · incomplete Ray Two WR .* Unknown: Week 3/);
     // two rosters: flagged for review, not counted
-    t.match(text(RP.screen(open(mk(), day(9, 22) + ":0003:0001", day(9, 22) + ":0003:0001:0003:13005"), H)), /Picker · Starter 0\.0 Bench 0\.0 · Rostered 0\.0 · incomplete Five Guy WR — ▾ Review: on two rosters in Week 3/);
+    t.match(text(RP.screen(open(mk(), day(9, 22) + ":0003:0001", day(9, 22) + ":0003:0001:0003:13005"), H)), /Picker · Total 0\.0 · Starter 0\.0 Bench 0\.0 · incomplete Five Guy WR — ▾ Review: on two rosters in Week 3/);
     // the team filter: only that team's trades, both sides shown; with the date filter; the count follows both
     S = mk(); S.rp.rtFid = "0003"; h = RP.screen(S, H);
     t.match(text(h), /› Team All teams .* 1 trade Points through Week 3 .* Sep 22, 2026 Details ▸ Picker gets F\. Guy WR incomplete Total 0\.0 · Starter 0\.0 · no starts Dealer gets 2027 R2 Total 0\.0 · Starter 0\.0 · no starts Total =/); t.match(h, /<option value="0003" selected>Picker<\/option>/);
