@@ -1,7 +1,8 @@
 /* UPS 2027 Reports (Keith 2026-12-04, #1619: sections "Fine for now let's build the injury report"; then, after seeing a 5th tab, "Let's keep it 4
    ... embedded within the settings or have it pinned up top": Reports opens from an icon beside 🔍 in every heading; "no need to put in settings").
-   Reports: a hub with the approved owner-question sections (Lineups & injuries, Cap & contracts, Trades & moves, Draft & auction,
-   Champions & records, Eras) and the first report, Lineups & injuries › Lineup check.
+   Reports: a hub in two groups (Keith 2026-12-05, approving the revised design): Current Status (Lineup check, Cap room, Contract limits) and
+   Activity & Records (Roster activity, Trade activity; Trade results, Auction value, Champions & records and Eras planned), each Activity &
+   Records report filtered by Seasons or Custom dates.
    Lineup check is the Saturday Injury Report on demand (Keith: "the injury report should follow the same structure and guidelines as our rules
    in canon for violations"): the worker's /api/lineup-check runs the same lineup-violation engine the Saturday thread uses, plus the IR check.
    Rebuilt 2026-12-05 (Keith, on real Week 13 data: "Way too much words ... rebuild this report to match the current theme"): ONE list by team.
@@ -21,15 +22,12 @@
   "use strict";
   var esc = F.esc;
 
-  // The approved sections (Keith 2026-12-04, "Fine for now"). A section shows on the hub once it has a report; the rest are named as coming.
-  var SECTIONS = [
-    { id: "lineups", name: "Lineups & injuries", ask: "Is my lineup legal? Who's hurt?", reports: [{ id: "lineup", name: "Lineup check", sub: "Is my lineup legal? Who’s hurt?" }] },
-    { id: "cap", name: "Cap & contracts", ask: "How is each team set up?", reports: [{ id: "cap", name: "Cap room", sub: "Who has space? Who’s at a roster limit?" }, { id: "limits", name: "Contract limits", sub: "Loaded and 3-year contracts against the limits" }] },
-    { id: "trades", name: "Trades & moves", ask: "Who's dealing, and how did it go?", reports: [{ id: "trades", name: "Trade activity", sub: "Who’s dealing, with whom, and what moved" }] },
-    { id: "draft", name: "Draft & auction", ask: "Who drafted and bought well?", reports: [] },
-    { id: "records", name: "Champions & records", ask: "Who's been best, and who's been lucky?", reports: [] },
-    { id: "eras", name: "Eras", ask: "How has the league changed?", reports: [] }
-  ];
+  // The hub (Keith 2026-12-05, approving the revised design: "Keep the hub split into Current Status and Activity & Records. Keep the This Week
+  // lineup alert at the top."). A planned report is a row that can't be opened, tagged Planned. Trade results and Auction value stay planned here
+  // while they are rebuilt on points while rostered (#1619 rulings); #1632 stays unmerged.
+  var GROUPS = [
+    { name: "Current Status", note: "", rows: [["lineup", "Lineup check", "Is my lineup legal? Who’s hurt?"], ["cap", "Cap room", "Who has space? Who’s at a roster limit?"], ["limits", "Contract limits", "Loaded, 3-year and MYMs against the limits"]] },
+    { name: "Activity & Records", note: "seasons or dates", rows: [["roster", "Roster activity", "Pickups, blind-bid wins and what they cost"], ["trades", "Trade activity", "Who’s dealing, with whom, and what moved"], ["", "Trade results", "Points while rostered, each side"], ["", "Auction value", "What each team spent and what it’s scored"], ["", "Champions & records", "Titles, finishes and records"], ["", "Eras", "How the league has changed"]] }];
 
   function fresh() { return { open: false, view: "hub", who: "all", lc: { state: "idle" } }; }
 
@@ -57,13 +55,12 @@
     return '<p class="rplbl">This week</p><div class="rpstrip">' + btn("rpopen", "rptile" + (b !== "0" && b !== "…" && b !== "—" ? " hot" : ""), ' data-v="lineup"', "<b>" + esc(b) + "</b><span>" + esc(t) + "</span>") + "</div>";
   }
   function hub(S, h) {
-    var live = SECTIONS.filter(function (s) { return s.reports.length; }), soon = SECTIONS.filter(function (s) { return !s.reports.length; });
-    var body = strip(S) + live.map(function (s) {
-      return '<div class="card rpsec"><h2>' + esc(s.name) + "</h2>" + s.reports.map(function (r) {
-        return btn("rpopen", "rprow", ' data-v="' + esc(r.id) + '"', '<span class="in"><b>' + esc(r.name) + "</b><small>" + esc(r.sub) + '</small></span><span class="chev" aria-hidden="true">›</span>');
+    var body = strip(S) + GROUPS.map(function (g) {
+      return '<p class="rplbl">' + esc(g.name) + (g.note ? ' <span class="rpgn">· ' + esc(g.note) + "</span>" : "") + '</p><div class="card rpsec">' + g.rows.map(function (r) {
+        if (!r[0]) return '<div class="rprow rpplan" aria-disabled="true"><span class="in"><b>' + esc(r[1]) + "</b><small>" + esc(r[2]) + "</small></span>" + chip("", "Planned") + "</div>";
+        return btn("rpopen", "rprow", ' data-v="' + esc(r[0]) + '"', '<span class="in"><b>' + esc(r[1]) + "</b><small>" + esc(r[2]) + '</small></span><span class="chev" aria-hidden="true">›</span>');
       }).join("") + "</div>";
-    }).join("") +
-      '<div class="card rpsoon"><h2>Coming next</h2><div class="mu sm">' + soon.map(function (s) { return esc(s.name); }).join(" · ") + "</div></div>";
+    }).join("");
     var asof = S.model ? "Week " + (S.model.week || "—") + " · " + S.model.season + " season" : "";
     var top = '<div class="hdw"><div class="hd">' + btn("rpclose", "ib rpbk", ' aria-label="Close Reports"', "‹") + "<h1>Reports</h1></div>" + (asof ? '<div class="asof">' + esc(asof) + "</div>" : "") + "</div>";
     return h.scroller(top, body);
@@ -354,50 +351,203 @@
     return h.scroller(top, body);
   }
 
-  // ---------- Trade activity (Keith 2026-12-05 "Merge and next": Trades & moves) ----------
-  // Who's dealing this season, from MFL's transactions read the app already holds for League › Transactions (no new request), parsed by that
-  // screen's own lib (lib/transactions.js parse). Per team: trades, the partner it dealt with most, players and picks in (received) and out (sent),
-  // and its adds (free-agent, waiver and blind-bid wins). The trades themselves are not repeated here: a tap opens League › Transactions filtered to
-  // that team's trades.
+  // ---------- Activity & Records: the report filter (Keith 2026-12-05, approving the revised design) ----------
+  // "Keep both filter modes. Seasons should let me select one year or several, including nonconsecutive years. Custom dates should use From and
+  // To. Start with verified 2026 coverage. Default Trade Activity to the start of the league season and Roster Activity to the start of the real
+  // auction. Show the exact selected years or dates. As older seasons are added, flag any known gaps so partial results are clear."
+  // Coverage is what the read itself holds: MFL's transactions export for the league season (the read League › Transactions makes), from its first
+  // row through today. Only that season is offered until older seasons are wired in; each season carries its known gaps (none inside 2026), and a
+  // selection that touches a gap says "Partial" with the missing dates.
   function txLib() { var g = typeof globalThis !== "undefined" ? globalThis : null; return (g && g.UPS2027 && g.UPS2027.transactions) || null; }
-  function tradeRows(S, moves) {
-    var by = {};
-    S.model.teams.forEach(function (t) { by[t.id] = { t: t, trades: 0, partners: {}, pIn: 0, pOut: 0, kIn: 0, kOut: 0, adds: 0 }; });
-    var isP = function (x) { return /^(P_)?\d+$/.test(x); }, isK = function (x) { return /^(FP|DP)_/.test(x); };
-    var side = function (r, got, gave, other) {
-      if (!r) return; r.trades++; r.partners[other] = (r.partners[other] || 0) + 1;
-      r.pIn += got.filter(isP).length; r.pOut += gave.filter(isP).length; r.kIn += got.filter(isK).length; r.kOut += gave.filter(isK).length;
-    };
-    moves.forEach(function (m) {
-      if (m.kind === "trade") { side(by[m.fid], m.gave2 || [], m.gave1 || [], m.fid2); side(by[m.fid2], m.gave1 || [], m.gave2 || [], m.fid); }
-      else if (m.kind === "waiver" && by[m.fid]) by[m.fid].adds += (m.add || []).length;
-    });
-    return Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return b.trades - a.trades || b.adds - a.adds || String(a.t.name).localeCompare(String(b.t.name)); });
+  function trLib() { var g = typeof globalThis !== "undefined" ? globalThis : null; return (g && g.UPS2027 && g.UPS2027.trades) || null; }
+  var MON3 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  function etDate(unix) { try { return new Date(unix * 1000).toLocaleString("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).slice(0, 10); } catch (e) { return new Date(unix * 1000).toISOString().slice(0, 10); } }
+  function todayEt(S) { return etDate(Math.floor((S && S.nowMs != null ? S.nowMs : Date.now()) / 1000)); }
+  function dfmt(d, yr) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ""); return m ? MON3[parseInt(m[2], 10) - 1] + " " + parseInt(m[3], 10) + (yr ? ", " + m[1] : "") : String(d || ""); }
+  function rfmt(f, t) { return f === t ? dfmt(f, true) : dfmt(f, f.slice(0, 4) !== t.slice(0, 4)) + " – " + dfmt(t, true); }
+  // the real FA Auction's first nomination, after the Jul 14-17 test run (Keith 2026-12-05: "Those results from July were test results"; #1619)
+  var AUCTION_START = { "2026": "2026-07-25" };
+  // known gaps in MFL's transactions, by season: none inside 2026. When older seasons are added, their gaps go here (#1619: 2025-11-28 → 2026-03-07).
+  var KNOWN_GAPS = {};
+  function moves(S) { var r = S.lgd && S.lgd.tx, X = txLib(); return r && r.state === "ok" && X ? X.parse(r.data) : null; }
+  function coverOf(S, mv) {
+    var y = String(S.model.season), first = 0;
+    (mv || []).forEach(function (x) { if (x.at && (!first || x.at < first)) first = x.at; });
+    var to = todayEt(S);
+    return first ? [{ y: y, from: etDate(first), to: to, gaps: KNOWN_GAPS[y] || [] }] : [];
+  }
+  function fdef(S, id) {
+    var y = String(S.model.season);
+    return id === "roster" && AUCTION_START[y] ? { mode: "dates", from: AUCTION_START[y], to: todayEt(S) } : { mode: "seasons", years: [y] };
+  }
+  // the filter in force: { label, isDef, test(unix), partial } (partial: the known gaps the selection touches, as "Mar 1 – Mar 6, 2026")
+  function filt(S, id, cv) {
+    var saved = (S.rp.flt || {})[id], f = saved || fdef(S, id), ys = cv.map(function (c) { return c.y; });
+    if (f.mode === "seasons") {
+      var sel = f.years.filter(function (y) { return ys.indexOf(y) >= 0; }).sort().reverse();
+      if (!sel.length) sel = ys.slice(0, 1);
+      var span = cv.filter(function (c) { return sel.indexOf(c.y) >= 0; });
+      return { mode: "seasons", years: sel, label: (sel.length > 1 ? "Seasons " : "Season ") + sel.join(", "), isDef: !saved,
+        test: function () { return true; }, partial: gapsIn(span, "", "") };
+    }
+    var lo = cv.length ? cv[cv.length - 1].from : f.from, hi = cv.length ? cv[0].to : f.to;
+    var from = f.from < lo ? lo : f.from, to = f.to > hi ? hi : f.to;
+    return { mode: "dates", from: from, to: to, label: rfmt(from, to), isDef: !saved,
+      test: function (at) { var d = etDate(at); return d >= from && d <= to; }, partial: gapsIn(cv, from, to) };
+  }
+  function gapsIn(cv, from, to) {
+    var out = [];
+    cv.forEach(function (c) { (c.gaps || []).forEach(function (g) { if (!from || (g[0] <= to && g[1] >= from)) out.push(rfmt(g[0], g[1])); }); });
+    return out;
+  }
+  var FL_LABEL = { roster: "Pickups", trades: "Trades" };
+  function flButton(S, id, F) {
+    return '<div class="rpdr"><span class="mkh">' + esc(FL_LABEL[id]) + "</span>" + btn("rpdr", "rpdrb", ' data-v="' + id + '" aria-haspopup="dialog"', "<span>" + esc(F.label) + (F.isDef ? ' <small class="mu">· default</small>' : "") + '</span><span class="chev" aria-hidden="true">›</span>') + "</div>" +
+      (F.partial.length ? '<div class="rpcsum">' + chip("wn", esc("Partial · no MFL data " + F.partial.join(", "))) + "</div>" : "");
+  }
+  // the sheet: Seasons (checkboxes, any combination) or Custom dates (From / To), both limited to the coverage; Cancel / Apply; Reset to default
+  function flSheet(S, cv) {
+    var id = S.rp.drOpen; if (!id || !cv.length) return "";
+    var F = filt(S, id, cv), dr = S.rp.fdraft || {}, mode = dr.mode || F.mode;
+    var years = dr.years || (F.mode === "seasons" ? F.years : []), lo = cv[cv.length - 1].from, hi = cv[0].to;
+    var from = dr.from || (F.mode === "dates" ? F.from : lo), to = dr.to || (F.mode === "dates" ? F.to : hi);
+    var tabs = '<div class="seg rpfm" role="group" aria-label="Filter by">' + [["seasons", "Seasons"], ["dates", "Custom dates"]].map(function (x) { return '<button type="button" data-act="rpfm" data-v="' + x[0] + '" aria-pressed="' + (mode === x[0]) + '">' + x[1] + "</button>"; }).join("") + "</div>";
+    var seasons = '<div class="rpyrs"' + (mode === "seasons" ? "" : " hidden") + ">" + cv.map(function (c) {
+      return '<label class="rpyr"><input type="checkbox" name="rpyr" value="' + esc(c.y) + '"' + (years.indexOf(c.y) >= 0 ? " checked" : "") + '><span><b>' + esc(c.y) + '</b><small class="mu">' + esc(rfmt(c.from, c.to) + (c.gaps.length ? " · gaps" : "")) + "</small></span></label>";
+    }).join("") + '<div class="mu sm">Pick one or more; they don’t have to be next to each other.' + (cv.length < 2 ? " Earlier seasons come with the history data." : "") + "</div></div>";
+    var dates = '<div class="rpdrf"' + (mode === "dates" ? "" : " hidden") + '><label class="mkh" for="rpfrom">From</label><input id="rpfrom" class="mksel" type="date" value="' + esc(from) + '" min="' + esc(lo) + '" max="' + esc(hi) + '">' +
+      '<label class="mkh" for="rpto">To</label><input id="rpto" class="mksel" type="date" value="' + esc(to) + '" min="' + esc(lo) + '" max="' + esc(hi) + '">' +
+      '<div class="mu sm">Covered: ' + cv.slice().reverse().map(function (c) { return esc(rfmt(c.from, c.to)); }).join(" · ") + ".</div></div>";
+    return '<div class="layer"><div class="scrim" data-act="rpdrx"></div><div class="sheet still" role="dialog" aria-modal="true" aria-label="Choose seasons or dates"><div class="grab"></div>' +
+      '<div class="top"><h3>' + esc(FL_LABEL[id]) + "</h3></div>" + tabs + seasons + dates +
+      '<div class="rpdrbtns">' + btn("rpdrx", "btn", "", "Cancel") + btn("rpdrok", "btn pri", "", "Apply") + "</div>" +
+      '<div class="ctr">' + btn("rpdrreset", "link", ' data-v="' + id + '"', "Reset to default") + "</div></div></div>";
+  }
+  // the shared frame of an Activity & Records report: header with the exact selection, then the load / error states, else the body
+  function actFrame(S, h, id, title, draw) {
+    var m = S.model, r = S.lgd && S.lgd.tx, X = txLib();
+    var head = function (label) { return '<div class="hdw"><div class="hd">' + btn("rpback", "ib rpbk", ' aria-label="Back to Reports"', "‹") + "<h1>" + esc(title) + "</h1></div>" + (label ? '<div class="asof">' + esc(label) + "</div>" : "") + "</div>"; };
+    if (!m || !m.teams || !m.teams.length) return h.scroller(head(""), '<div class="card"><div class="ex">Teams aren’t loaded yet.</div></div>');
+    if (!X || !S.tx) return h.scroller(head(""), '<div class="card"><div class="ex">Transactions aren’t available in this build.</div></div>');
+    if (r && r.state === "error") return h.scroller(head(""), '<div class="card hl"><b>Transactions couldn’t be read.</b>' + btn("rpretry", "btn blk", "", "Try again") + "</div>");
+    var mv = moves(S);
+    if (!mv) return h.scroller(head(""), '<div class="mu ctr sm">Loading transactions…</div>');
+    var cv = coverOf(S, mv);
+    if (!cv.length) return h.scroller(head(m.season + " season"), '<div class="card"><div class="ex">No transactions yet this season.</div></div>');
+    var F = filt(S, id, cv);
+    return h.scroller(head(F.label), flButton(S, id, F) + draw(mv.filter(function (x) { return F.test(x.at); }), F)) + flSheet(S, cv);
   }
   function nameOf(S, fid) { var t = S.model.teams.filter(function (x) { return x.id === fid; })[0]; return t ? t.name : "Team " + fid; }
-  function tradeActivity(S, h) {
-    var m = S.model, r = S.lgd && S.lgd.tx, X = txLib();
-    var top = '<div class="hdw"><div class="hd">' + btn("rpback", "ib rpbk", ' aria-label="Back to Reports"', "‹") + "<h1>Trade activity</h1></div>" + (m ? '<div class="asof">' + esc(m.season + " season") + "</div>" : "") + "</div>";
-    if (!m || !m.teams || !m.teams.length) return h.scroller(top, '<div class="card"><div class="ex">Teams aren’t loaded yet.</div></div>');
-    if (!X || !S.tx) return h.scroller(top, '<div class="card"><div class="ex">Transactions aren’t available in this build.</div></div>');
-    if (r && r.state === "error") return h.scroller(top, '<div class="card hl"><b>Transactions couldn’t be read.</b>' + btn("rpretry", "btn blk", "", "Try again") + "</div>");
-    if (!r || r.state !== "ok") return h.scroller(top, '<div class="mu ctr sm">Loading transactions…</div>');
-    var moves = X.parse(r.data), rows = tradeRows(S, moves), me = mine(S);
-    var n = moves.filter(function (x) { return x.kind === "trade"; }).length, none = rows.filter(function (x) { return !x.trades; }).length;
-    var pm = function (a, b) { return a || b ? '<span class="ok">+' + a + '</span> <span class="cr">−' + b + "</span>" : '<span class="mu">—</span>'; };
-    var body = '<div class="card rpcap"><div class="rpcsum">' + chip("", esc(plural(n, "trade", "trades") + " this season")) + (none ? " " + chip("", esc(none + " " + (none === 1 ? "team hasn’t" : "teams haven’t") + " traded")) : "") + "</div>" +
-      '<div class="capall capallh rptrow"><span>Team</span><span>Trades</span><span>Players</span><span>Picks</span></div>' +
-      rows.map(function (x) {
-        var best = Object.keys(x.partners).sort(function (a, b) { return x.partners[b] - x.partners[a]; })[0];
-        var sub = [best ? "Most with " + nameOf(S, best) + (x.partners[best] > 1 ? " (" + x.partners[best] + ")" : "") : "", plural(x.adds, "add", "adds")].filter(Boolean).join(" · ");
-        return '<button class="capall rptrow" data-act="rptx" data-fid="' + esc(x.t.id) + '" aria-label="' + esc(x.t.name + ", its trades") + '"><span><b>' + esc(x.t.name) + "</b>" + (x.t.id === me ? ' <span class="sctag">Yours</span>' : "") +
-          '<small class="mu rptsub">' + esc(sub) + "</small></span><span>" + x.trades + "</span><span>" + pm(x.pIn, x.pOut) + "</span><span>" + pm(x.kIn, x.kOut) + "</span></button>";
-      }).join("") + "</div>" +
-      '<div class="mu sm rpnote">+ received, − sent. Adds = free-agent, waiver and blind-bid pickups. Tap a team for its trades.</div>';
-    return h.scroller(top, body);
+  function k1(v) { return "$" + (Math.round(v / 100) / 10) + "K"; }
+
+  // ---------- Roster activity (Keith 2026-12-05: "keep total winning-bid dollars and show average pickup cost across all adds. Count each
+  // free-agent pickup at $1K and each blind-bid pickup at its winning price. Show pickup counts at $4K or less and above $4K. Label average winning
+  // bid separately if displayed."; "Waivers, free agents, blind bids and drops belong in Roster Activity") ----------
+  // From the same transactions read: FREE_AGENT adds ($1K each) and BBID_WAIVER wins (the winning bid), and the drops on those moves. Auction wins
+  // are not pickups (Auction value covers them). A waiver win with no bid would be counted with its price unknown, never as $0.
+  function rosterRows(S, list) {
+    var by = {};
+    S.model.teams.forEach(function (t) { by[t.id] = { t: t, fa: 0, bb: 0, unk: 0, bid: 0, lo: 0, hi: 0, drop: 0 }; });
+    list.forEach(function (x) {
+      var b = by[x.fid]; if (!b || x.kind !== "waiver") return;
+      b.drop += (x.drop || []).length;
+      (x.add || []).forEach(function () {
+        var c = x.type === "FREE_AGENT" ? 1000 : x.bid != null && isFinite(x.bid) ? x.bid : null;
+        if (c == null) { b.unk++; return; }
+        if (x.type === "FREE_AGENT") b.fa++; else { b.bb++; b.bid += c; }
+        if (c <= 4000) b.lo++; else b.hi++;
+      });
+    });
+    return Object.keys(by).map(function (id) { var b = by[id]; b.n = b.fa + b.bb + b.unk; b.cost = b.fa * 1000 + b.bid; b.priced = b.fa + b.bb; return b; })
+      .sort(function (a, b) { return b.n - a.n || String(a.t.name).localeCompare(String(b.t.name)); });
+  }
+  function rosterActivity(S, h) {
+    return actFrame(S, h, "roster", "Roster activity", function (list) {
+      var rows = rosterRows(S, list), me = mine(S);
+      var T = rows.reduce(function (a, x) { ["n", "lo", "hi", "unk", "cost", "bid", "bb", "fa", "drop", "priced"].forEach(function (f) { a[f] += x[f]; }); return a; }, { n: 0, lo: 0, hi: 0, unk: 0, cost: 0, bid: 0, bb: 0, fa: 0, drop: 0, priced: 0 });
+      var ok = T.lo + T.hi + T.unk === T.n;
+      var sum = chip("", esc(plural(T.n, "pickup", "pickups") + " · avg cost " + (T.priced ? k1(T.cost / T.priced) : "—"))) + " " + chip("", esc(k(T.bid) + " winning bids")) + " " +
+        chip(ok ? "" : "cr", esc(T.lo + " at $4K or less + " + T.hi + " over $4K" + (T.unk ? " + " + T.unk + " price unknown" : "") + " = " + (T.lo + T.hi + T.unk))) + " " + chip("", esc(plural(T.drop, "drop", "drops")));
+      return '<div class="card rpcap"><div class="rpcsum">' + sum + "</div>" +
+        '<div class="capall capallh rpnum rprarow"><span>Team</span><span>Adds</span><span>Avg</span><span>≤$4K</span><span>&gt;$4K</span></div>' +
+        rows.map(function (x) {
+          var sub = [x.fa ? x.fa + " free agent" : "", x.bb ? x.bb + " blind bid · " + k(x.bid) + " winning bids · avg winning bid " + k1(x.bid / x.bb) : "", x.drop ? plural(x.drop, "drop", "drops") : "", x.unk ? x.unk + " price unknown" : ""].filter(Boolean).join(" · ");
+          return '<div class="capall rpnum rprarow"><span><b>' + esc(x.t.name) + "</b>" + (x.t.id === me ? ' <span class="sctag">Yours</span>' : "") + "</span><span>" + x.n + "</span><span>" + (x.priced ? k1(x.cost / x.priced) : "—") + "</span><span>" + x.lo + "</span><span>" + x.hi + "</span>" +
+            (sub ? '<small class="mu rptsub rpwide">' + esc(sub) + "</small>" : "") + "</div>";
+        }).join("") + "</div>" +
+        '<div class="mu sm rpnote">Avg = average pickup cost: $1K for a free agent, the winning bid for a blind bid.</div>';
+    });
   }
 
-  function screen(S, h) { return S.rp.view === "lineup" ? lineupCheck(S, h) : S.rp.view === "cap" ? capRoom(S, h) : S.rp.view === "limits" ? contractLimits(S, h) : S.rp.view === "trades" ? tradeActivity(S, h) : hub(S, h); }
+  // ---------- Trade activity (Keith 2026-12-05: "Remove adds counts everywhere ... Keep trade counts, shared ranks, every tied 'Most with' partner,
+  // and the players, picks and any cap money exchanged. Align the Trades, Players In/Out and Picks In/Out columns on narrow screens. Give the
+  // partner list its own line so it can wrap. Remove redundant labels and fields unrelated to trades.") ----------
+  // Per team in the selection: trades, a shared league rank (T = tied), players and picks In (received) and Out (sent), every partner tied for
+  // "Most with" and the common count, and cap money when any moved. A tap opens that team's trades here in Reports; Back returns to the same spot.
+  function isP(x) { return /^(P_)?\d+$/.test(x); }
+  function isK(x) { return /^(FP|DP)_/.test(x); }
+  function capOf(list) { return list.reduce(function (a, x) { var m = /^BB_(\d+(?:\.\d+)?)$/.exec(x); return a + (m ? Number(m[1]) : 0); }, 0); }
+  function tradeRows(S, list) {
+    var by = {};
+    S.model.teams.forEach(function (t) { by[t.id] = { t: t, n: 0, partners: {}, pIn: 0, pOut: 0, kIn: 0, kOut: 0, cIn: 0, cOut: 0 }; });
+    var side = function (r, got, gave, other) {
+      if (!r) return; r.n++; r.partners[other] = (r.partners[other] || 0) + 1;
+      r.pIn += got.filter(isP).length; r.pOut += gave.filter(isP).length; r.kIn += got.filter(isK).length; r.kOut += gave.filter(isK).length; r.cIn += capOf(got); r.cOut += capOf(gave);
+    };
+    list.forEach(function (m) { if (m.kind === "trade") { side(by[m.fid], m.gave2 || [], m.gave1 || [], m.fid2); side(by[m.fid2], m.gave1 || [], m.gave2 || [], m.fid); } });
+    var rows = Object.keys(by).map(function (id) { return by[id]; }).sort(function (a, b) { return b.n - a.n || String(a.t.name).localeCompare(String(b.t.name)); });
+    rows.forEach(function (x) {
+      var above = rows.filter(function (y) { return y.n > x.n; }).length, same = rows.filter(function (y) { return y.n === x.n; }).length;
+      x.rank = (same > 1 ? "T" : "") + (above + 1);
+    });
+    return rows;
+  }
+  function mostWith(S, x) {
+    var ks = Object.keys(x.partners); if (!ks.length) return "";
+    var top = Math.max.apply(null, ks.map(function (id) { return x.partners[id]; }));
+    var tied = ks.filter(function (id) { return x.partners[id] === top; }).map(function (id) { return nameOf(S, id); }).sort(function (a, b) { return a.localeCompare(b); });
+    return "Most with " + tied.join(", ") + (tied.length > 1 ? " (" + top + " each)" : top > 1 ? " (" + top + ")" : "");
+  }
+  function tradeActivity(S, h) {
+    return actFrame(S, h, "trades", "Trade activity", function (list) {
+      var rows = tradeRows(S, list), me = mine(S), n = list.filter(function (x) { return x.kind === "trade"; }).length, none = rows.filter(function (x) { return !x.n; }).length;
+      return '<div class="card rpcap"><div class="rpcsum">' + chip("", esc(plural(n, "trade", "trades"))) + (none ? " " + chip("", esc(none + " " + (none === 1 ? "team hasn’t" : "teams haven’t") + " traded")) : "") + "</div>" +
+        '<div class="capall capallh rpnum rptarow rpth1" aria-hidden="true"><span></span><span></span><span class="rpspan">Players</span><span class="rpspan">Picks</span></div>' +
+        '<div class="capall capallh rpnum rptarow"><span>Team</span><span>Trades</span><span>In</span><span>Out</span><span>In</span><span>Out</span></div>' +
+        rows.map(function (x) {
+          var cap = x.cIn || x.cOut ? "Cap money " + (x.cIn ? "in " + k(x.cIn) : "") + (x.cIn && x.cOut ? " · " : "") + (x.cOut ? "out " + k(x.cOut) : "") : "";
+          var sub = [mostWith(S, x), cap].filter(Boolean);
+          var cells = "<span><b>" + x.n + '</b></span><span class="ok">' + x.pIn + '</span><span class="cr">' + x.pOut + '</span><span class="ok">' + x.kIn + '</span><span class="cr">' + x.kOut + "</span>";
+          var name = '<span><b><span class="rprk">' + esc(x.rank) + "</span> " + esc(x.t.name) + "</b>" + (x.t.id === me ? ' <span class="sctag">Yours</span>' : "") + "</span>";
+          var subs = sub.map(function (s) { return '<small class="mu rptsub rpwide">' + esc(s) + "</small>"; }).join("");
+          if (!x.n) return '<div class="capall rpnum rptarow">' + name + cells + "</div>";
+          return '<button class="capall rpnum rptarow" data-act="rptt" data-fid="' + esc(x.t.id) + '" aria-label="' + esc(x.t.name + ", rank " + x.rank + ", " + plural(x.n, "trade", "trades")) + '">' + name + cells + subs + "</button>";
+        }).join("") + "</div>" +
+        '<div class="mu sm rpnote">In = received · Out = sent · T = tied. Tap a team for its trades.</div>';
+    });
+  }
+  // a team's trades in the selection, newest first: the date and partner, then what it received and what it sent (players, picks, cap money)
+  function asset(S, tok) {
+    var t = String(tok || "").toUpperCase(), TR = trLib();
+    if (isP(t)) { var p = who(S, t.replace(/^P_/, "")); return '<button class="link rpname" data-act="card" data-pid="' + esc(p.id) + '" data-x="1">' + esc(p.name) + "</button>" + (p.pos ? ' <span class="mu sm">' + esc(posText(p.pos)) + "</span>" : ""); }
+    return esc(TR && TR.tokenLabel ? TR.tokenLabel(S, t) : t);
+  }
+  function tradeTeam(S, h) {
+    var fid = S.rp.ttFid, label = nameOf(S, fid);
+    var out = actFrame(S, h, "trades", label, function (list) {
+      var mine2 = list.filter(function (x) { return x.kind === "trade" && (x.fid === fid || x.fid2 === fid); });
+      if (!mine2.length) return '<div class="card"><div class="ex">No trades in this selection.</div></div>';
+      return '<div class="rpcsum">' + chip("", esc(plural(mine2.length, "trade", "trades"))) + "</div>" + mine2.map(function (x) {
+        var a = x.fid === fid, other = a ? x.fid2 : x.fid, got = (a ? x.gave2 : x.gave1) || [], gave = (a ? x.gave1 : x.gave2) || [];
+        var part = function (lbl, toks, cls) { return '<div class="rptxs"><span class="rplab ' + cls + '">' + lbl + "</span><span>" + (toks.length ? toks.map(function (t) { return '<span class="rptxa">' + asset(S, t) + "</span>"; }).join("") : '<span class="mu">Nothing</span>') + "</span></div>"; };
+        return '<div class="card rptx"><div class="lps"><span>' + esc(dfmt(etDate(x.at), true)) + " · with " + esc(nameOf(S, other)) + "</span></div>" + part("In", got, "ok") + part("Out", gave, "cr") + "</div>";
+      }).join("");
+    });
+    // Back returns to Trade activity where it was (not to the hub)
+    return out.replace('data-act="rpback" aria-label="Back to Reports"', 'data-act="rpttback" aria-label="Back to Trade activity"');
+  }
 
-  return { fresh: fresh, screen: screen, SECTIONS: SECTIONS, etTime: etTime };
+  function screen(S, h) { return S.rp.view === "lineup" ? lineupCheck(S, h) : S.rp.view === "cap" ? capRoom(S, h) : S.rp.view === "limits" ? contractLimits(S, h) : S.rp.view === "trades" ? tradeActivity(S, h) : S.rp.view === "tradeteam" ? tradeTeam(S, h) : S.rp.view === "roster" ? rosterActivity(S, h) : hub(S, h); }
+
+  return { fresh: fresh, screen: screen, GROUPS: GROUPS, etTime: etTime, AUCTION_START: AUCTION_START, KNOWN_GAPS: KNOWN_GAPS };
 });

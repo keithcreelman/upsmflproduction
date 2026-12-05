@@ -1506,6 +1506,20 @@
     if (force) { S.rp.lc = { state: "loading" }; render(true); }
     intelRead(S.rp, "lc", function (f) { return loader.loadLineupCheck(f); }, !!force, null);
   }
+  // Reports' filter sheet: what it holds right now (kept across a Seasons / Custom dates switch), and Apply. Seasons needs at least one year ticked;
+  // Custom dates needs both dates (a reversed pair is swapped). Anything else leaves the report's filter as it was.
+  function rpDraft() {
+    var ys = Array.prototype.slice.call(document.querySelectorAll('input[name="rpyr"]:checked')).map(function (x) { return x.value; });
+    var f = document.getElementById("rpfrom"), t = document.getElementById("rpto");
+    return { years: ys, from: f ? f.value : "", to: t ? t.value : "" };
+  }
+  function rpApply() {
+    var d = rpDraft(), id = S.rp.drOpen, mode = (S.rp.fdraft && S.rp.fdraft.mode) || (document.querySelector(".rpyrs:not([hidden])") ? "seasons" : "dates");
+    S.rp.flt = S.rp.flt || {};
+    if (id && mode === "seasons" && d.years.length) S.rp.flt[id] = { mode: "seasons", years: d.years };
+    else if (id && mode === "dates" && d.from && d.to) S.rp.flt[id] = d.from <= d.to ? { mode: "dates", from: d.from, to: d.to } : { mode: "dates", from: d.to, to: d.from };
+    S.rp.drOpen = ""; S.rp.fdraft = {};
+  }
   // Reports › Contract limits: each team's MYMs used this season (one worker read, kept 5 minutes)
   function ensureMymUsed(force) {
     if (!S.rp || S.sample.on || !loader.loadMymUsed) return;
@@ -2091,12 +2105,20 @@
     else if (act === "teams") { S.sheet = "teams"; render(); }
     else if (act === "capall") { S.sheet = "capall"; render(); ensureFdp(false); }
     else if (act === "rpshow" && S.rp) { S.rp.open = true; S.rp.view = "hub"; S.sheet = null; S.profile = null; if (S.fd) S.fd.open = false; render(); fdTop(); ensureReports(false); }   // Reports, from the icon in every heading
-    else if (act === "rpclose" && S.rp) { S.rp.open = false; render(); fdTop(); }
-    else if (act === "rpopen" && S.rp) { if (v === "lineup") { S.rp.view = "lineup"; render(); fdTop(); ensureReports(false); } else if (v === "cap" || v === "limits") { S.rp.view = v; render(); fdTop(); if (v === "limits") ensureMymUsed(false); } else if (v === "trades") { S.rp.view = v; render(); fdTop(); ensureTx(false); } }   // Reports
-    else if (act === "rptx" && S.rp && S.tx) { S.rp.open = false; S.tab = "league"; S.lgSub = "transactions"; S.tx.f = "trade"; S.tx.fid = el.getAttribute("data-fid") || ""; S.tx.more = false; S.profile = null; S.sheet = null; render(); fdTop(); ensureTx(false); }   // Reports › Trade activity: that team's trades
+    else if (act === "rpclose" && S.rp) { S.rp.open = false; S.rp.drOpen = ""; render(); fdTop(); }
+    else if (act === "rpopen" && S.rp) { if (v === "lineup") { S.rp.view = "lineup"; render(); fdTop(); ensureReports(false); } else if (v === "cap" || v === "limits") { S.rp.view = v; render(); fdTop(); if (v === "limits") ensureMymUsed(false); } else if (v === "trades" || v === "roster") { S.rp.view = v; render(); fdTop(); ensureTx(false); } }   // Reports
+    // Reports › Trade activity › a team's trades, inside Reports; Back returns to Trade activity where it was (Keith 2026-12-05)
+    else if (act === "rptt" && S.rp) { var sc0 = document.getElementById("scroll"); S.rp.taScroll = sc0 ? sc0.scrollTop : 0; S.rp.ttFid = el.getAttribute("data-fid") || ""; S.rp.drOpen = ""; S.rp.view = "tradeteam"; render(); fdTop(); }
+    else if (act === "rpttback" && S.rp) { S.rp.drOpen = ""; S.rp.view = "trades"; render(); var sc1 = document.getElementById("scroll"); if (sc1) sc1.scrollTop = S.rp.taScroll || 0; }
+    // Reports' filter sheet (Keith 2026-12-05): Seasons (checkboxes, any combination) or Custom dates (From / To); Apply keeps it for that report
+    else if (act === "rpdr" && S.rp) { S.rp.drOpen = v; S.rp.fdraft = {}; render(); }
+    else if (act === "rpdrx" && S.rp) { S.rp.drOpen = ""; S.rp.fdraft = {}; render(); }
+    else if (act === "rpfm" && S.rp) { S.rp.fdraft = rpDraft(); S.rp.fdraft.mode = v; render(); }
+    else if (act === "rpdrreset" && S.rp) { S.rp.flt = S.rp.flt || {}; delete S.rp.flt[v]; S.rp.drOpen = ""; S.rp.fdraft = {}; render(); }
+    else if (act === "rpdrok" && S.rp) { rpApply(); render(); }
     else if (act === "rpteam" && S.rp) { S.rp.open = false; S.teamId = el.getAttribute("data-fid"); setPref("team", S.teamId); S.tab = "team"; S.open = {}; S.sheet = null; S.profile = null; pfOnTeam(); render(); fdTop(); }   // Reports › Cap room: open that team
-    else if (act === "rpback" && S.rp) { S.rp.view = "hub"; render(); fdTop(); }
-    else if (act === "rpretry" && S.rp) { if (S.rp.view === "limits") ensureMymUsed(true); else if (S.rp.view === "trades") ensureTx(true); else ensureReports(true); }
+    else if (act === "rpback" && S.rp) { S.rp.drOpen = ""; S.rp.view = "hub"; render(); fdTop(); }
+    else if (act === "rpretry" && S.rp) { if (S.rp.view === "limits") ensureMymUsed(true); else if (S.rp.view === "trades" || S.rp.view === "tradeteam" || S.rp.view === "roster") ensureTx(true); else ensureReports(true); }
     else if (act === "rpwho" && S.rp && (v === "all" || v === "mine")) { S.rp.who = v; render(); }
     else if (act === "calopen" && S.calUi) { S.sheet = "cal"; render(); ensureLeagueCal(false); }   // League calendar (R23)
     else if (act === "calretry" && S.calUi) ensureLeagueCal(true);
