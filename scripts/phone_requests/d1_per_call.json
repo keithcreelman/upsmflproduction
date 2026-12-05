@@ -60,6 +60,10 @@
   "/api/lineup-check": [
    0,
    614
+  ],
+  "/api/mym-used": [
+   0,
+   12
   ]
  }
 }
