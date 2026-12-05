@@ -842,8 +842,8 @@
       var vsMed = function (md, mc, sw) { return sw ? (mc ? sg(md) : "—") + (mc < sw ? ' <span class="wn">' + mc + "/" + sw + "</span>" : "") : ""; };
       var sumRow = function (sd) {
         var t2 = sd.tot;
-        return '<div class="rtrow"><span class="rtn">' + esc(nameOf(S, sd.fid)) + (sd.fid === me ? ' <span class="sctag">Yours</span>' : "") + (t2.inc ? ' <span class="wn sm">incomplete</span>' : "") + (t2.wait ? ' <span class="mu sm">checking…</span>' : "") + "</span>" +
-          '<span class="rtv"><b>' + p1(t2.s) + '</b></span><span class="rtm ' + (t2.mc ? (t2.md >= 0 ? "ok" : "cr") : "mu") + '">' + (vsMed(t2.md, t2.mc, t2.sw) || '<span class="mu">no starts</span>') + "</span></div>";
+        return '<span class="rtrow"><span class="rtn">' + esc(nameOf(S, sd.fid)) + (sd.fid === me ? ' <span class="sctag">Yours</span>' : "") + (t2.inc ? ' <span class="wn sm">incomplete</span>' : "") + (t2.wait ? ' <span class="mu sm">checking…</span>' : "") + "</span>" +
+          '<span class="rtv"><b>' + p1(t2.s) + '</b></span><span class="rtm ' + (t2.mc ? (t2.md >= 0 ? "ok" : "cr") : "mu") + '">' + (vsMed(t2.md, t2.mc, t2.sw) || '<span class="mu">no starts</span>') + "</span></span>";
       };
       var playerDetail = function (x, fid, r) {
         var o = r.o, bits = [];
@@ -878,15 +878,15 @@
       };
       var cards = trades.map(function (x) {
         var key = String(x.at) + ":" + x.fid + ":" + x.fid2, open = !!ex[key], A1 = side(x, x.fid, x.gave2 || []), A2 = side(x, x.fid2, x.gave1 || []);
-        return '<div class="card rpt rtcard' + (open ? " on" : "") + '"><button class="rttop" data-act="rpex" data-v="' + esc(key) + '" aria-expanded="' + open + '"><span>' + esc(dfmt(etDate(x.at), true)) + '</span><span class="rtc" aria-hidden="true">' + (open ? "▾" : "▸") + "</span></button>" +
-          (open ? sideFull(x, A1, key) + sideFull(x, A2, key) : sumRow(A1) + sumRow(A2)) + "</div>";
+        return '<div class="rttr' + (open ? " on" : "") + '"><button class="rttop" data-act="rpex" data-v="' + esc(key) + '" aria-expanded="' + open + '"><span class="rtdt"><span>' + esc(dfmt(etDate(x.at), true)) + '</span><span class="rtc" aria-hidden="true">' + (open ? "▾ Close" : "Players ▸") + "</span></span>" +
+          (open ? "" : sumRow(A1) + sumRow(A2)) + "</button>" + (open ? sideFull(x, A1, key) + sideFull(x, A2, key) : "") + "</div>";
       }).join("");
       S.rp.boxNeed = Object.keys(need);
-      var pick = '<label class="mkh" for="rptfid">Team</label><select id="rptfid" class="mksel" data-act="rptfid"><option value="">All teams</option>' + S.model.teams.map(function (t2) {
+      var pick = '<div class="rpdr"><label class="mkh" for="rptfid">Team</label><select id="rptfid" class="mksel rtsel" data-act="rptfid"><option value="">All teams</option>' + S.model.teams.map(function (t2) {
         return '<option value="' + esc(t2.id) + '"' + (t2.id === ft ? " selected" : "") + ">" + esc(t2.name) + (t2.id === me ? " (you)" : "") + "</option>";
-      }).join("") + "</select>";
+      }).join("") + "</select></div>";
       return pick + '<div class="rpcsum">' + chip("", esc(plural(trades.length, "trade", "trades"))) + " " + chip("", esc(thru)) + "</div>" +
-        (trades.length ? '<div class="rtrow rthd mu sm"><span class="rtn">Team · tap a trade for players</span><span class="rtv">Starter</span><span class="rtm">vs median</span></div>' : "") + cards +
+        (trades.length ? '<div class="card rtlist"><div class="rtrow rthd mu sm"><span class="rtn">Team · tap a trade for players</span><span class="rtv">Starter</span><span class="rtm">vs median</span></div>' + cards + "</div>" : "") +
         (trades.length ? "" : '<div class="card"><div class="ex">No trades' + (ft ? " for " + esc(nameOf(S, ft)) : "") + " in this selection.</div></div>") +
         '<div class="mu sm rpnote">Starter = points that counted. vs median = each start minus that week’s median UPS starter at his position; 4/5 = one start couldn’t be checked. Hindsight (tap a player) isn’t in the totals.</div>';
     });

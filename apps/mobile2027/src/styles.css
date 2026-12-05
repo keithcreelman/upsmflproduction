@@ -1165,13 +1165,18 @@ a.rsh:after{content:" ↗";color:var(--mu);font-weight:400}
 .rptx .rptxa .rpname{min-height:0;padding:0;text-align:left}
 .rpcap button.rplrow{border-bottom:0}
 /* Trade results (Keith 2026-12-05): a compact card per trade (date, each side's Starter points and vs median); tap for players, tap a player for weeks */
-.rttop{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:32px;padding:0 0 2px;background:none;border:0;font:inherit;font-size:13px;color:var(--mu);text-align:left;cursor:pointer}
+.rtlist{padding:4px 12px 2px}
+.rttr{border-top:1px solid var(--bd);padding:2px 0 4px}
+.rthd+.rttr{border-top:0}
+.rtsel{margin:0}
+.rttop{display:block;width:100%;min-height:44px;padding:2px 0;background:none;border:0;font:inherit;color:var(--tx);text-align:left;cursor:pointer}
+.rtdt{display:flex;justify-content:space-between;align-items:center;min-height:26px;font-size:13px;color:var(--mu)}
 .rtrow{display:grid;grid-template-columns:minmax(0,1fr) 46px 78px 12px;gap:6px;align-items:baseline;padding:3px 0;font-size:15px;line-height:1.35}
 .rtrow .rtn{min-width:0;overflow-wrap:anywhere}
 .rtv,.rtm{text-align:right;white-space:nowrap}
 .rtm{font-size:13px}
 .rtc{color:var(--mu);font-size:12px;text-align:right}
-.rthd{font-size:12px;padding:0 0 2px}
+.rthd{font-size:12px;padding:2px 0 4px;border-bottom:1px solid var(--bd)}
 .rthd .rtm,.rthd .rtv{font-size:12px}
 .rtp{width:100%;min-height:44px;padding:6px 0;background:none;border:0;border-top:1px solid var(--bd);font:inherit;color:inherit;text-align:left;cursor:pointer}
 .rpts{padding:2px 0 6px}
