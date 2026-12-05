@@ -79,6 +79,33 @@ export async function mymSeasonCounts(env, { season, leagueId }) {
   } catch (_) { return null; }
 }
 
+// Each team's MYMs this season, one row per MYM (Keith 2026-12-05, on Reports › Contract limits: "you don't capture the MYM details"): the same
+// rows as mymSeasonCounts (dry runs excluded). Owner-visible fields only: the player, his position, the MYM length, the new salary and the date;
+// never the acting user or the raw payload. One indexed read (24 rows read for 74598 in 2026, idx_mym_subs_franchise). null when unreadable.
+export async function mymSeasonUses(env, { season, leagueId }) {
+  const db = env && env.UPS_MFL_DB;
+  if (!db) return null;
+  try {
+    const r = await db.prepare(
+      `SELECT franchise_id AS fid, player_id AS pid, player_name AS name, position AS pos, mym_length AS years, new_salary AS salary,
+              submitted_at_utc AS at
+         FROM ups_mym_submissions
+        WHERE league_id = ? AND season = ? AND COALESCE(dry_run, 0) = 0`
+    ).bind(String(leagueId), String(season)).all();
+    if (!r || !Array.isArray(r.results)) return null;
+    const out = {};
+    for (const row of r.results) {
+      const fid = _fid(row && row.fid), pid = _s(row && row.pid);
+      if (!fid || !pid) return null;   // a row without a team or a player makes the whole answer unreadable
+      const yrs = Number(row.years), sal = Number(row.salary);
+      (out[fid] = out[fid] || []).push({ pid, name: _s(row.name), pos: _s(row.pos), years: Number.isInteger(yrs) && yrs > 0 ? yrs : null,
+        salary: Number.isFinite(sal) && sal > 0 ? sal : null, at: _s(row.at).slice(0, 10) });
+    }
+    for (const fid of Object.keys(out)) out[fid].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+    return out;
+  } catch (_) { return null; }
+}
+
 // The 4-per-season cap.
 export async function checkMymSeasonCap(env, { season, leagueId, fid }) {
   const used = await mymSeasonCount(env, { season, leagueId, fid });

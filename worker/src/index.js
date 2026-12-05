@@ -69,7 +69,7 @@ import { runLineupDmSweep, runLineupBooking, runLineupBookingFastPath, runLineup
 import { sendLineupCorrectionDm } from "./lineup_correction.js";
 import { listLineupCases, recordLineupRuling, previewLineupNotice, postLineupNotice, verifyLineupSanction, verifyInjuryThread, runLineupAutoPublish, alertMassBooking, alertBookingSkips, previewStandingRule } from "./lineup_rulings.js";
 import { checkForfeitedPicks, reconcileForfeitedPicks, selectForfeitedPick, markForfeitedPicks } from "./lineup_forfeits.js";
-import { checkMymEligibility, mymSeasonCounts, MYM_MAX_PER_SEASON, MYM_WINDOW_DAYS, MYM_COUNT_UNREADABLE_DETAIL } from "./mym_guard.js";
+import { checkMymEligibility, mymSeasonUses, MYM_MAX_PER_SEASON, MYM_WINDOW_DAYS, MYM_COUNT_UNREADABLE_DETAIL } from "./mym_guard.js";
 import { OWNER_EXT_PATHS, ownerExtensionEnabled, buildOptions, countLoaded, getRun, submitOwnerExtension, ownerExtensionStatus, releaseOwnerExtension, HISTORY_GUARD, historyMark } from "./owner_extension.js";
 import { OWNER_MYM_PATHS, ownerMymEnabled, buildMymOptions, getMymRun, readMymRun, teamMymCount, submitOwnerMym, ownerMymStatus, releaseOwnerMym, MYM_HISTORY_GUARD, mymHistoryMark } from "./owner_mym.js";
 import { submissionKind, isDryRun, recordContractReceipt, listContractReceipts, heldResponseBody, extensionsOutsideTrade, notRecordedBody, termsOf, MESSAGE_THE_COMMISSIONER } from "./contract_containment.js";
@@ -20444,9 +20444,12 @@ const upsWorker = {
           if (!muLeague) return jsonOut(400, { ok: false, error: "L required" });
           const muSeason = parseInt(String(YEAR || ""), 10);
           if (!(muSeason > 2000)) return jsonOut(400, { ok: false, error: "YEAR required" });
-          const used = await mymSeasonCounts(env, { season: muSeason, leagueId: muLeague });
-          if (!used) return jsonOut(503, { ok: false, error: "unreadable", note: "The MYM count couldn't be read right now; nothing was guessed." });
-          return statOk({ ok: true, season: muSeason, max: MYM_MAX_PER_SEASON, used });
+          // each MYM (player, length, new salary, date) and the count per team, from the same read (Keith 2026-12-05: "you don't capture the MYM details")
+          const players = await mymSeasonUses(env, { season: muSeason, leagueId: muLeague });
+          if (!players) return jsonOut(503, { ok: false, error: "unreadable", note: "The MYM count couldn't be read right now; nothing was guessed." });
+          const used = {};
+          for (const fid of Object.keys(players)) used[fid] = players[fid].length;
+          return statOk({ ok: true, season: muSeason, max: MYM_MAX_PER_SEASON, used, players });
         } catch (e) {
           return jsonOut(500, { ok: false, error: String(e && e.message || e) });
         }
