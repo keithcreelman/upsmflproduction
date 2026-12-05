@@ -60,10 +60,11 @@ test("The hub: Reports with the approved sections; Lineup check and Cap room are
   t.deepEqual(RP.SECTIONS.map((s) => s.name), ["Lineups & injuries", "Cap & contracts", "Trades & moves", "Draft & auction", "Champions & records", "Eras"]);
   t.match(tx, /^‹ Reports Week 13 · 2026 season This week 3 lineups at risk Lineups & injuries Lineup check Is my lineup legal\? Who’s hurt\? ›/);
   t.match(h, /data-act="rpclose" aria-label="Close Reports"/, "the hub closes back to the screen it was opened from");
-  t.equal((h.match(/data-act="rpopen"/g) || []).length, 6, "the This week tile and the Lineup check, Cap room, Contract limits, Trade activity and Trade results rows");
+  t.equal((h.match(/data-act="rpopen"/g) || []).length, 7, "the This week tile and the Lineup check, Cap room, Contract limits, Trade activity, Trade results and Auction value rows");
+  t.match(tx, /Draft & auction Auction value What each team spent and what it’s scored ›/);
   t.match(tx, /Trades & moves Trade activity Who’s dealing, with whom, and what moved › Trade results Points each side has scored since the trade ›/);
   t.match(tx, /Cap & contracts Cap room Who has space\? Who’s at a roster limit\? › Contract limits Loaded and 3-year contracts against the limits ›/);
-  t.match(tx, /Coming next Draft & auction · Champions & records · Eras$/, "coming sections by name only");
+  t.match(tx, /Coming next Champions & records · Eras$/, "coming sections by name only");
 });
 
 test("Lineup check: one list by team; problem teams first, violations before advisories; short lines from reason codes, never the worker's sentence", () => {
@@ -297,6 +298,43 @@ test("Trade results: points since each trade per side, from the week after it, t
   t.match(app, /else if \(v === "results"\) \{ S\.rp\.view = v; render\(\); fdTop\(\); ensureTx\(false\); ensurePerformance\(false\); \}/, "the same reads Transactions and Performance make");
 });
 
+// Auction value (Keith 2026-12-05): "any auction that occurred before July is the ERA and anything after July or during July into August is the free
+// agent auction"; "Those results from July were test results". An ERA win (before July, ET) counts as MFL has it; a July-or-later win counts only when the
+// worker finalized that player for that team, and only his last July-or-later win (the test run may have given him to the same team first).
+test("Auction value: ERA before July; FA Auction only when finalized and the player's last win; spent, points, per $1K; best first", () => {
+  const TX = require(path.join(SRC, "lib/transactions.js"));
+  globalThis.UPS2027 = { transactions: TX };
+  try {
+    const et = (s) => String(Date.parse(s) / 1000);
+    const won = (at, fid, pid, price) => ({ type: "AUCTION_WON", timestamp: et(at), franchise: fid, transaction: pid + "|" + price + "|" });
+    const raw = { transactions: { transaction: [
+      won("2026-05-27T20:00:00-04:00", "0001", "201", 3000),     // ERA: counted as MFL has it
+      won("2026-06-30T23:30:00-04:00", "0001", "202", 1000),     // still June in ET: ERA
+      won("2026-07-16T13:47:00-04:00", "0002", "301", 4000),     // test run, re-won by another team: not counted
+      won("2026-07-17T16:19:00-04:00", "0001", "302", 12000),    // test run, then won for real by the same team: counted once, the real price
+      won("2026-07-16T12:38:00-04:00", "0002", "303", 1000),     // test run, never finalized: not counted
+      won("2026-07-27T21:00:00-04:00", "0002", "301", 88000),
+      won("2026-07-28T21:00:00-04:00", "0001", "302", 13000),
+      won("2026-08-02T21:00:00-04:00", "0003", "304", 5000)] } };
+    const faa = [{ pid: "301", fid: "0002", k: 88 }, { pid: "302", fid: "0001", k: 13 }, { pid: "304", fid: "0003", k: 5 }];
+    const ytd = { "201": 40, "202": 0, "301": 280, "302": 50.5, "303": 99, "304": 100 };
+    const teams = [{ id: "0001", name: "Ace" }, { id: "0002", name: "Bee" }, { id: "0003", name: "Cee" }];
+    const byId = { "201": { name: "Era One" }, "202": { name: "Era Two" }, "301": { name: "Big Star" }, "302": { name: "Mid Guy" }, "303": { name: "Test Only" }, "304": { name: "Value Buy" } };
+    const S = { model: { season: 2026, week: 13, teams, byId }, me: { signedIn: true, fid: "0003" }, flags: { rpauc0001: true }, tx: TX.fresh(), fd: {},
+      lgd: { tx: { state: "ok", data: raw } }, intel: { ytd: { state: "ok", data: { scores: ytd } } }, rp: { view: "auction", who: "all", lc: { state: "idle" }, auc: { state: "ok", data: { ok: true, faa } } } };
+    const h = RP.screen(S, H), tx = text(h);
+    t.match(tx, /^‹ Auction value 2026 season · points to date 3 FA Auction 2 Expired Rookie Auction \$110K spent Team Spent Points Per \$1K/);
+    // per $1K: Cee 100/5 = 20.0; Ace (3+1+13 = $17K, 90.5 pts) = 5.3; Bee 280/88 = 3.2
+    t.match(tx, /Cee Yours 1 FA · 0 ERA · Best: Value Buy \$5K \$5K 100\.0 20\.0 Ace 1 FA · 2 ERA · Best: Mid Guy \$13K \$17K 90\.5 5\.3/);
+    t.match(tx, /Mid Guy · \$13K · 50\.5 pts Era One \(ERA\) · \$3K · 40\.0 pts Era Two \(ERA\) · \$1K · 0\.0 pts Bee 1 FA · 0 ERA · Best: Big Star \$88K \$88K 280\.0 3\.2/);
+    t.doesNotMatch(tx, /Test Only|\$4K|\$12K/, "the July test run never counts");
+    S.rp.auc = { state: "error" }; t.match(text(RP.screen(S, H)), /Auction value couldn’t be read\. Try again/, "no finalized list: nothing counted, never every MFL row");
+    S.rp.auc = { state: "loading" }; t.match(text(RP.screen(S, H)), /Loading auction results…/);
+  } finally { delete globalThis.UPS2027; }
+  const data = read("lib/data.js");
+  t.match(data, /\{ path: "\/api\/auction-results", query: \["L", "YEAR"\] \}/, "the request rules allow the read");
+});
+
 test("Wiring: four tabs stay; Reports opens only from an icon in every heading, only where it ships; one read of /api/lineup-check", () => {
   const views = read("lib/views.js"), app = read("app.js"), data = read("lib/data.js"), css = read("styles.css");
   t.doesNotMatch(views, /REPORTS_NAV|bar5|"reports", "Reports"/, "no 5th tab (Keith: 'Let's keep it 4')");
@@ -324,7 +362,7 @@ test("Wiring: four tabs stay; Reports opens only from an icon in every heading, 
   t.equal(um, "https://w.example/api/mym-used?L=74598&YEAR=2026");
   t.equal(D.check(um, cfgL.workerBase, D.rulesFor(cfgL)).ok, true, "the request rules allow the MYM read");
   t.match(app, /else if \(v === "cap" \|\| v === "limits"\) \{ S\.rp\.view = v; render\(\); fdTop\(\); if \(v === "limits"\) ensureMymUsed\(false\); \}/);
-  t.match(app, /act === "rpretry" && S\.rp\) \{ if \(S\.rp\.view === "limits"\) ensureMymUsed\(true\); else if \(S\.rp\.view === "trades"\) ensureTx\(true\); else if \(S\.rp\.view === "results"\) \{ ensureTx\(true\); ensurePerformance\(true\); \} else ensureReports\(true\); \}/);
+  t.match(app, /act === "rpretry" && S\.rp\) \{ if \(S\.rp\.view === "limits"\) ensureMymUsed\(true\); else if \(S\.rp\.view === "trades"\) ensureTx\(true\); else if \(S\.rp\.view === "results"\) \{ ensureTx\(true\); ensurePerformance\(true\); \} else if \(S\.rp\.view === "auction"\) \{ ensureTx\(true\); ensureFind\(true\); ensureAuction\(true\); \} else ensureReports\(true\); \}/);
 });
 
 await run("mobile2027_reports");
