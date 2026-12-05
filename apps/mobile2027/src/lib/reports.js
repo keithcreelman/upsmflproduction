@@ -7,7 +7,9 @@
    Rebuilt 2026-12-05 (Keith, on real Week 13 data: "Way too much words ... rebuild this report to match the current theme"): ONE list by team.
    Teams with a problem come first, each a banded card (the Home "Needs you" look) with its starting problems (red) and its other Out or
    Doubtful players; clean teams fold into one line. Every line is built here from the worker's structured fields (player id, reason code,
-   kickoff), never the worker's Discord sentence (`detail`). Nothing here judges a rule: every verdict is the worker's.
+   kickoff), never the worker's Discord sentence (`detail`). Nothing here judges a rule: every verdict is the worker's, with one reading on top:
+   a short lineup before the week ends is AT RISK (Keith 2026-12-05: "Cleon also at risk he has no lineup set"; canon: fewer than 18 starters is a
+   violation, judged at end of week, still fixable until then), so it reads "Possible violation" like an Out starter, never "Advisory".
    A violation is never shown as counted: canon books it at end of week and the commissioner rules on it, so it reads "Possible violation".
    Pure: no network, no storage, no DOM. */
 (function (root, factory) {
@@ -39,6 +41,9 @@
   function data(S) { var lc = S.rp && S.rp.lc; return lc && lc.state === "ok" ? lc.data : null; }
   function keep(S, fid) { return S.rp.who !== "mine" || fid === mine(S); }
   function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
+  // at risk: a violation line, or a short lineup the week hasn't judged yet (it counts unless filled by week's end)
+  function atRisk(l) { return l.verdict === "violation" || l.reason === "missing_starter"; }
+  function tv(x) { return (x.lines || []).some(atRisk) ? "violation" : x.verdict; }
 
   // ---------- the hub ----------
   // "This week": the one live report's own number
@@ -47,7 +52,7 @@
     if (lc.state === "loading" || lc.state === "idle") { b = "…"; t = "Lineup check"; }
     else if (!d || lc.state !== "ok") { b = "—"; t = "Lineup check couldn’t be read"; }
     else if (d.no_week) { b = "0"; t = "No games this week"; }
-    else if (d.part1 && d.part1.state === "ok") { var n = d.part1.teams.filter(function (x) { return x.verdict === "violation"; }).length; b = String(n); t = n === 1 ? "lineup at risk" : "lineups at risk"; }
+    else if (d.part1 && d.part1.state === "ok") { var n = d.part1.teams.filter(function (x) { return tv(x) === "violation"; }).length; b = String(n); t = n === 1 ? "lineup at risk" : "lineups at risk"; }
     else { b = "—"; t = "Lineup check"; }
     return '<p class="rplbl">This week</p><div class="rpstrip">' + btn("rpopen", "rptile" + (b !== "0" && b !== "…" && b !== "—" ? " hot" : ""), ' data-v="lineup"', "<b>" + esc(b) + "</b><span>" + esc(t) + "</span>") + "</div>";
   }
@@ -109,7 +114,7 @@
   // "17 of 18 starters set": the count is the worker's own (its line carries no separate number field)
   function shortText(l) {
     var m = /(\d+) of (\d+)/.exec(l.detail || "");
-    return (m ? m[1] + " of " + m[2] + " starters set" : "Starting slots empty") + (l.verdict === "violation" ? "" : " · fill by week’s end");
+    return (m ? m[1] + " of " + m[2] + " starters set" : "Starting slots empty") + (l.verdict === "violation" ? "" : " · counts unless filled by week’s end");
   }
   // the season ladder, from the worker's canon label ("2nd violation — 4th-round pick + $5K next season")
   function ladder(x) {
@@ -129,18 +134,18 @@
   function yoursTag(S, fid) { return fid && fid === mine(S) ? '<span class="sctag">Yours</span>' : ""; }
   // a team with something to look at: band = name + verdict; its starting problems; the ladder if it counts; its other Out or Doubtful players
   function teamCard(S, x, hurt, h) {
-    var tag = x.verdict === "violation" ? chip("rpvio", "Possible violation") : x.verdict === "advisory" ? chip("rpadv", "Advisory") : x.verdict === "unchecked" ? chip("", "Not checked") : "";
+    var v = tv(x), tag = v === "violation" ? chip("rpvio", "Possible violation") : v === "advisory" ? chip("rpadv", "Advisory") : x.verdict === "unchecked" ? chip("", "Not checked") : "";
     var out = '<div class="card bandc rpt"><h2 class="band"><span class="in">' + esc(x.name) + "</span>" + yoursTag(S, x.fid) + tag + "</h2>";
     var byPid = {}; (hurt || []).forEach(function (r) { byPid[String(r.player_id)] = r; });
     var shown = {};
     if (x.verdict === "unchecked") out += '<div class="rprow2 q"><div class="in rpwhy">Lineup couldn’t be read · not judged</div></div>';
     (x.lines || []).forEach(function (l) {
-      var tone = l.verdict === "violation" ? "v" : "a";
+      var tone = atRisk(l) ? "v" : "a";
       if (!l.player_id) { out += '<div class="rprow2 ' + tone + '"><div class="in"><b>Lineup short</b><div class="rpwhy">' + esc(l.reason === "missing_starter" ? shortText(l) : why(l)) + "</div></div></div>"; return; }
       var row = byPid[String(l.player_id)]; shown[String(l.player_id)] = true;
       out += prow(who(S, l.player_id, row), statusChip(lineStatus(l, row), h), why(l), tone);
     });
-    if (x.verdict === "violation" && ladder(x)) out += '<div class="mu sm rplad">' + esc(ladder(x)) + "</div>";
+    if (v === "violation" && ladder(x)) out += '<div class="mu sm rplad">' + esc(ladder(x)) + "</div>";
     var rest = (hurt || []).filter(function (r) { return !shown[String(r.player_id)]; });
     if (rest.length) out += '<div class="lps">' + ((x.lines || []).length || x.verdict === "unchecked" ? "Also Out or Doubtful" : "Out or Doubtful") + "</div>" + hurtRows(S, rest, h);
     return out + "</div>";
@@ -185,7 +190,7 @@
     var out = "";
     if (p1.state === "ok") {
       var rank = { violation: 0, advisory: 1, unchecked: 2 };
-      var teams = (p1.teams || []).filter(function (x) { return keep(S, x.fid); }).slice().sort(function (a, b) { return (rank[a.verdict] != null ? rank[a.verdict] : 3) - (rank[b.verdict] != null ? rank[b.verdict] : 3); });
+      var teams = (p1.teams || []).filter(function (x) { return keep(S, x.fid); }).slice().sort(function (a, b) { return (rank[tv(a)] != null ? rank[tv(a)] : 3) - (rank[tv(b)] != null ? rank[tv(b)] : 3); });
       out += teams.map(function (x) { return teamCard(S, x, hurtBy[x.fid], h); }).join("");
       var clean = (p1.clean || []).filter(function (c) { return keep(S, c.fid); });
       out += cleanBlock(S, clean, hurtBy, h);

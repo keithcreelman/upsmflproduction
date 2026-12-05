@@ -4,7 +4,7 @@
 // "should follow the same structure and guidelines as our rules in canon for violations". lib/reports.js draws the worker's /api/lineup-check
 // answer (the Saturday Injury Report's engine). Rebuilt 2026-12-05 (Keith, on real Week 13 data: "Way too much words ... rebuild this report to
 // match the current theme"). Proven: the hub shows the approved sections (only those with a report are tappable); Lineup check is ONE list by
-// team: teams with a problem first (banded card, "Possible violation" never counted, or "Advisory"), one short line per problem built from the
+// team: teams with a problem first (banded card, "Possible violation" never counted, a short lineup at risk too, or "Advisory"), one short line per problem built from the
 // reason code and kickoff (never the worker's Discord sentence), the ladder as one "If it counts" line, the team's other Out or Doubtful players;
 // clean teams fold into one line; IR only when there is something; a link to the Rules screen instead of rule paragraphs; My team filters every
 // part; failures say so, never "clean".
@@ -57,7 +57,7 @@ test("The hub: Reports with the approved sections; Lineup check is the one tappa
   const S = S0({ state: "ok", data: WK }); S.rp.view = "hub";
   const h = RP.screen(S, H), tx = text(h);
   t.deepEqual(RP.SECTIONS.map((s) => s.name), ["Lineups & injuries", "Cap & contracts", "Trades & moves", "Draft & auction", "Champions & records", "Eras"]);
-  t.match(tx, /^‹ Reports Week 13 · 2026 season This week 2 lineups at risk Lineups & injuries Lineup check Is my lineup legal\? Who’s hurt\? ›/);
+  t.match(tx, /^‹ Reports Week 13 · 2026 season This week 3 lineups at risk Lineups & injuries Lineup check Is my lineup legal\? Who’s hurt\? ›/);
   t.match(h, /data-act="rpclose" aria-label="Close Reports"/, "the hub closes back to the screen it was opened from");
   t.equal((h.match(/data-act="rpopen"/g) || []).length, 2, "the This week tile and the Lineup check row");
   t.match(tx, /Coming next Cap & contracts · Trades & moves · Draft & auction · Champions & records · Eras$/, "coming sections by name only");
@@ -65,14 +65,15 @@ test("The hub: Reports with the approved sections; Lineup check is the one tappa
 
 test("Lineup check: one list by team; problem teams first, violations before advisories; short lines from reason codes, never the worker's sentence", () => {
   const h = RP.screen(S0({ state: "ok", data: WK }, "all", true), H), tx = text(h);
-  t.match(tx, /^‹ Lineup check Week 13 · injuries as of Sat 12:00 PM All teams My team Gride Possible violation/);
+  t.match(tx, /^‹ Lineup check Week 13 · injuries as of Sat 12:00 PM All teams My team Cleon Ca\$h Possible violation/);
   // Gride: the starting problem (the app's name lookup, POS · NFL team, the roster's OUT chip, "bench by" his kickoff), the short lineup, the ladder,
   // then the team's other Out or Doubtful player (the worker's row, "First Last")
-  t.match(tx, /Gride Possible violation Cam Skattebo RB · NYG ■ OUT Starting · bench by Sun 1:00 PM Lineup short 17 of 18 starters set · fill by week’s end If it counts: 2nd this season → 4th-round pick \+ \$5K next season Also Out or Doubtful Deebo Samuel WR · SFO ■ OUT Blake Bombers/);
+  t.match(tx, /Gride Possible violation Cam Skattebo RB · NYG ■ OUT Starting · bench by Sun 1:00 PM Lineup short 17 of 18 starters set · counts unless filled by week’s end If it counts: 2nd this season → 4th-round pick \+ \$5K next season Also Out or Doubtful Deebo Samuel WR · SFO ■ OUT Blake Bombers/);
   t.match(tx, /Blake Bombers Yours Possible violation Sam Hollins RB · DET ▲ Doubtful Starting · counts if he sits · bench by Sun 4:25 PM If it counts: 1st this season → warning, no penalty Also Out or Doubtful Brenton Strange TE · JAC ■ OUT/);
-  t.match(tx, /Cleon Ca\$h Advisory Lineup short 0 of 18 starters set · fill by week’s end Also Out or Doubtful Antoine Winfield DB · TBB ■ OUT/);
-  t.ok(tx.indexOf("Blake Bombers Yours Possible") < tx.indexOf("Cleon Ca$h Advisory"), "violations before advisories");
-  t.doesNotMatch(tx, /If it counts: 1st this season → warning, no penalty Also Out or Doubtful Antoine/, "no ladder on an advisory");
+  // Keith 2026-12-05 "Cleon also at risk he has no lineup set": a short lineup before the week ends is at risk (the worker says advisory)
+  t.match(tx, /Cleon Ca\$h Possible violation Lineup short 0 of 18 starters set · counts unless filled by week’s end If it counts: 1st this season → warning, no penalty Also Out or Doubtful Antoine Winfield DB · TBB ■ OUT/);
+  t.match(h, /class="rprow2 v"><div class="in"><b>Lineup short<\/b>/, "a short lineup is drawn in the at-risk tone");
+  t.doesNotMatch(tx, /Advisory/, "no short lineup reads Advisory");
   t.match(h, /class="card bandc rpt"><h2 class="band"><span class="in">Gride<\/span><span class="chip rpvio">Possible violation<\/span>/);
   t.match(h, /class="rprow2 v">.*data-act="card" data-pid="17045" data-x="1">Cam Skattebo<\/button>/, "the name opens the player card");
   t.equal((tx.match(/Cam Skattebo/g) || []).length, 1, "a starting problem isn't listed again under Also Out or Doubtful");
