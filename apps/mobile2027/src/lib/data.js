@@ -62,7 +62,7 @@
     // resolves), the same read the current phone app's Contracts uses (site/m/app.js fetchContractCalendar)
     { path: "/api/league-events", query: ["season", "from", "limit", "kickoffs"] },
     // Reports › Lineup check (Keith 2026-12-04): the Saturday Injury Report on demand (#1622)
-    { path: "/api/lineup-check", query: ["L", "YEAR"] }];   // nfl-game: one game's box score; scoring-rules: the league's MFL scoring settings (Keith 2026-11-28)
+    { path: "/api/lineup-check", query: ["L", "YEAR"] }, { path: "/api/mym-used", query: ["L", "YEAR"] }];   // nfl-game: one game's box score; scoring-rules: the league's MFL scoring settings (Keith 2026-11-28)
   function rulesFor(cfg) {
     if (!cfg || cfg.projections !== "mfl") return RULES;
     return RULES.map(function (r) { return r.types ? { path: r.path, query: r.query, types: MFL_PROJ_TYPES } : r; }).concat(TEST_RULES);
@@ -143,7 +143,8 @@
       nflDepth: function (team) { return base + "/api/nfl-depth?" + q({ team: team, season: Y }); },
       fullSchedule: base + "/api/mfl-export?" + q({ TYPE: "nflSchedule", L: L, YEAR: Y, JSON: 1, W: "ALL" }),
       contractCalendar: base + "/api/league-events?" + q({ season: Y, from: "all", limit: 50, kickoffs: "1,3,5" }),
-      lineupCheck: base + "/api/lineup-check?" + q({ L: L, YEAR: Y }),   // Reports › Lineup check (Keith 2026-12-04): the Saturday Injury Report on demand
+      lineupCheck: base + "/api/lineup-check?" + q({ L: L, YEAR: Y }),
+      mymUsed: base + "/api/mym-used?" + q({ L: L, YEAR: Y }),   // Reports › Contract limits (Keith 2026-12-05): each team's MYMs used this season   // Reports › Lineup check (Keith 2026-12-04): the Saturday Injury Report on demand
       leagueDates: function (season) { return base + "/api/league-events?" + q({ season: season, from: "all", limit: 50 }); },   // another season's dates (Home's off-season card)
       box: function (id) { return base + "/api/player-weekly-box?" + q({ season: Y, mfl_id: id, L: L }); },
       // ids: a comma-separated list, already unique, ascending and at most PROJECTION_IDS long (projections() makes it)
@@ -641,6 +642,17 @@
         });
       }, force);
     }
+    // Reports › Contract limits: each team's Mid-Year Multis used this season (the worker's own 4-per-season count); 5 minutes, like the worker
+    function loadMymUsed(force) {
+      return cached("mymused", 5 * 60 * 1000, function () {
+        return settle(get(urls.mymUsed, "MYMs used")).then(function (r) {
+          if (r.state !== "ok") return r;
+          var d = r.data;
+          if (!d || d.ok !== true || !d.used || typeof d.used !== "object" || !(d.max > 0)) return { state: "error", data: null, error: "Unexpected answer" };
+          return { state: "ok", data: d, at: Date.now() };
+        });
+      }, force);
+    }
     function loadLeagueDates(season, force) {
       return cached("ldates:" + season, 10 * 60 * 1000, function () {
         return settle(get(urls.leagueDates(season), "league dates " + season)).then(function (r) {
@@ -698,7 +710,7 @@
       return by;
     }
 
-    return { urls: urls, log: log, get: get, loadCore: loadCore, loadPenalty: loadPenalty, loadNextSeason: loadNextSeason, loadPlayers: loadPlayers, loadCalendar: loadCalendar, loadSchedule: loadSchedule, loadStatus: loadStatus, loadMatchups: loadMatchups, loadScores: loadScores, loadWeekly: loadWeekly, loadStandings: loadStandings, loadBrackets: loadBrackets, loadFantasySchedule: loadFantasySchedule, loadTransactions: loadTransactions, loadFuturePicks: loadFuturePicks, loadNflBoard: loadNflBoard, loadNflGame: loadNflGame, loadScoringRules: loadScoringRules, loadContractCalendar: loadContractCalendar, loadLeagueDates: loadLeagueDates, loadLineupCheck: loadLineupCheck, loadNflNews: loadNflNews, loadNflDepth: loadNflDepth, loadNflReported: loadNflReported, loadWeeklyBox: loadWeeklyBox, loadBio: loadBio, projections: projections, positionSeasonStats: positionSeasonStats, clearErrors: clearErrors, summary: summary };
+    return { urls: urls, log: log, get: get, loadCore: loadCore, loadMymUsed: loadMymUsed, loadPenalty: loadPenalty, loadNextSeason: loadNextSeason, loadPlayers: loadPlayers, loadCalendar: loadCalendar, loadSchedule: loadSchedule, loadStatus: loadStatus, loadMatchups: loadMatchups, loadScores: loadScores, loadWeekly: loadWeekly, loadStandings: loadStandings, loadBrackets: loadBrackets, loadFantasySchedule: loadFantasySchedule, loadTransactions: loadTransactions, loadFuturePicks: loadFuturePicks, loadNflBoard: loadNflBoard, loadNflGame: loadNflGame, loadScoringRules: loadScoringRules, loadContractCalendar: loadContractCalendar, loadLeagueDates: loadLeagueDates, loadLineupCheck: loadLineupCheck, loadNflNews: loadNflNews, loadNflDepth: loadNflDepth, loadNflReported: loadNflReported, loadWeeklyBox: loadWeeklyBox, loadBio: loadBio, projections: projections, positionSeasonStats: positionSeasonStats, clearErrors: clearErrors, summary: summary };
   }
 
   return { RULES: RULES, rulesFor: rulesFor, check: check, createLoader: createLoader, PROJECTION_IDS: PROJECTION_IDS, POSITION_GROUPS: POSITION_GROUPS, normIds: normIds };

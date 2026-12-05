@@ -1506,6 +1506,13 @@
     if (force) { S.rp.lc = { state: "loading" }; render(true); }
     intelRead(S.rp, "lc", function (f) { return loader.loadLineupCheck(f); }, !!force, null);
   }
+  // Reports › Contract limits: each team's MYMs used this season (one worker read, kept 5 minutes)
+  function ensureMymUsed(force) {
+    if (!S.rp || S.sample.on || !loader.loadMymUsed) return;
+    if (S.rp.mym && S.rp.mym.state !== "idle" && !force) return;
+    S.rp.mym = { state: "loading" }; if (force) render(true);
+    intelRead(S.rp, "mym", function (f) { return loader.loadMymUsed(f); }, !!force, null);
+  }
   // the league's dates (the worker's /api/league-events; the loader shares the read Team › Contracts makes and keeps it 10 minutes)
   function ensureLeagueCal(force) {
     if (!S.calUi || S.sample.on || !S.model) return;
@@ -2085,10 +2092,10 @@
     else if (act === "capall") { S.sheet = "capall"; render(); ensureFdp(false); }
     else if (act === "rpshow" && S.rp) { S.rp.open = true; S.rp.view = "hub"; S.sheet = null; S.profile = null; if (S.fd) S.fd.open = false; render(); fdTop(); ensureReports(false); }   // Reports, from the icon in every heading
     else if (act === "rpclose" && S.rp) { S.rp.open = false; render(); fdTop(); }
-    else if (act === "rpopen" && S.rp) { if (v === "lineup") { S.rp.view = "lineup"; render(); fdTop(); ensureReports(false); } else if (v === "cap") { S.rp.view = "cap"; render(); fdTop(); } }   // Reports
+    else if (act === "rpopen" && S.rp) { if (v === "lineup") { S.rp.view = "lineup"; render(); fdTop(); ensureReports(false); } else if (v === "cap" || v === "limits") { S.rp.view = v; render(); fdTop(); if (v === "limits") ensureMymUsed(false); } }   // Reports
     else if (act === "rpteam" && S.rp) { S.rp.open = false; S.teamId = el.getAttribute("data-fid"); setPref("team", S.teamId); S.tab = "team"; S.open = {}; S.sheet = null; S.profile = null; pfOnTeam(); render(); fdTop(); }   // Reports › Cap room: open that team
     else if (act === "rpback" && S.rp) { S.rp.view = "hub"; render(); fdTop(); }
-    else if (act === "rpretry" && S.rp) ensureReports(true);
+    else if (act === "rpretry" && S.rp) { if (S.rp.view === "limits") ensureMymUsed(true); else ensureReports(true); }
     else if (act === "rpwho" && S.rp && (v === "all" || v === "mine")) { S.rp.who = v; render(); }
     else if (act === "calopen" && S.calUi) { S.sheet = "cal"; render(); ensureLeagueCal(false); }   // League calendar (R23)
     else if (act === "calretry" && S.calUi) ensureLeagueCal(true);

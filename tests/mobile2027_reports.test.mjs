@@ -14,6 +14,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { t, test, run } from "./fixtures/mini_test.mjs";
+import vm from "node:vm";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SRC = path.join(ROOT, "apps/mobile2027/src");
@@ -59,8 +60,8 @@ test("The hub: Reports with the approved sections; Lineup check and Cap room are
   t.deepEqual(RP.SECTIONS.map((s) => s.name), ["Lineups & injuries", "Cap & contracts", "Trades & moves", "Draft & auction", "Champions & records", "Eras"]);
   t.match(tx, /^‹ Reports Week 13 · 2026 season This week 3 lineups at risk Lineups & injuries Lineup check Is my lineup legal\? Who’s hurt\? ›/);
   t.match(h, /data-act="rpclose" aria-label="Close Reports"/, "the hub closes back to the screen it was opened from");
-  t.equal((h.match(/data-act="rpopen"/g) || []).length, 3, "the This week tile, the Lineup check row and the Cap room row");
-  t.match(tx, /Cap & contracts Cap room Who has space\? Who’s at a roster limit\? ›/);
+  t.equal((h.match(/data-act="rpopen"/g) || []).length, 4, "the This week tile and the Lineup check, Cap room and Contract limits rows");
+  t.match(tx, /Cap & contracts Cap room Who has space\? Who’s at a roster limit\? › Contract limits Loaded and 3-year contracts against the limits ›/);
   t.match(tx, /Coming next Trades & moves · Draft & auction · Champions & records · Eras$/, "coming sections by name only");
 });
 
@@ -157,6 +158,69 @@ test("Cap room: cap space and roster limits for every team, most room first; tag
   t.match(app, /act === "rpteam" && S\.rp\) \{ S\.rp\.open = false; S\.teamId = el\.getAttribute\("data-fid"\);[^\n]*S\.tab = "team"/, "a tap closes Reports and opens the team");
 });
 
+// Contract limits (Keith 2026-12-05 "Yes build contract limits, loaded and 3 yr first"): canon's 5 loaded per roster (front + back, IR counts, taxi
+// never loaded) and 6 three-year (3 years LEFT, Keith 2026-05-16; rookie deals excluded), counted with the shared classifier exactly as the classic
+// Front Office counts them; a contract the classifier can't read is said, never counted as flat. Names on a tap are small plain text, and each
+// MYM this season is listed (Keith 2026-12-05: "Names are unnecessarily big and you don't capture the MYM details").
+test("Contract limits: loaded (shared classifier) and 3-year (3 left, not rookie) per team; at-limit tags; names on a tap; unreadable said", () => {
+  const ctx = {}; vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, "site/shared/loaded_contract_classification.js"), "utf8"), ctx);
+  globalThis.UPS_LOADED_CONTRACT_CLASSIFICATION = ctx.UPS_LOADED_CONTRACT_CLASSIFICATION;
+  try {
+    let n = 0;
+    const P = (status, type, special, years) => ({ id: String(20000 + n++), name: "P" + n, status, type, special, years });
+    const BL = (st) => P(st || "active", "Vet-FAA-BL", "CL 3| TCV 60K| AAV 20K| Y1-12K, Y2-24K, Y3-24K", 3);
+    const FL = () => P("active", "Vet-FAA-FL", "CL 2| TCV 40K| AAV 20K| Y1-30K, Y2-10K", 2);
+    const flat3 = () => P("active", "Vet-FAA", "CL 3| TCV 30K| AAV 10K| Y1-10K, Y2-10K, Y3-10K", 3);
+    const rook3 = () => P("taxi", "Rookie", "CL 3| TCV 3K| AAV 1K| Y1-1K, Y2-1K, Y3-1K", 3);
+    const teams = [
+      { id: "0001", name: "Five Loaded", players: [BL(), BL("ir"), FL(), FL(), FL(), rook3(), rook3()] },
+      { id: "0002", name: "Six Three", players: [flat3(), flat3(), flat3(), flat3(), flat3(), flat3(), FL()] },
+      { id: "0003", name: "Quiet", players: [flat3(), P("active", "Vet-FAA", "", 1)] },
+      { id: "0004", name: "Unreadable", players: [P("active", "Vet-FAA", "CL 3| TCV 60K| AAV 20K| Y1-10K, Y2-10K, Y3-10K", 2), FL()] }];   // its years don't add up to its TCV
+    const S = { model: { season: 2026, week: 13, teams }, me: { signedIn: true, fid: "0003" }, flags: { rplim0001: true }, rulesUi: {}, rp: { view: "limits", who: "all", lc: { state: "idle" } } };
+    const h = RP.screen(S, H), tx = text(h);
+    // MYMs used not read yet: the column says "…" and no MYM tag is drawn
+    t.match(tx, /^‹ Contract limits 2026 season · max 5 loaded · 6 three-year · 4 MYMs 1 at the loaded limit 1 at the three-year limit Team Loaded 3-year MYM/);
+    // Five Loaded: 2 back (one on IR, which counts) + 3 front = 5; its two BL deals have 3 left (counted), rookie 3-year deals are not
+    t.match(tx, /Five Loaded At 5 loaded · no more 5 \/5 2 \/6 … Loaded P1 \(Back\) , P2 \(Back\) , P3 \(Front\) , P4 \(Front\) , P5 \(Front\) 3-year P1, P2 Six/);
+    t.match(tx, /Six Three At 6 three-year · no more 1 \/5 6 \/6 …/);
+    t.match(tx, /Unreadable 1 contract unreadable 1 \/5 \+\? 0 \/6 …/, "a contract the classifier can't read is said, never counted");
+    t.match(tx, /Quiet Yours 0 \/5 1 \/6 …/);
+    // MYMs used (the worker's 4-per-season count): a team with none reads 0, at 4 it is tagged and sorts first
+    S.rp.mym = { state: "ok", data: { ok: true, season: 2026, max: 4, used: { "0003": 4, "0001": 1 } } };
+    const tm = text(RP.screen(S, H));
+    t.match(tm, /1 at the loaded limit 1 at the three-year limit 1 out of MYMs Team Loaded 3-year MYM/);
+    t.match(tm, /Quiet Yours At 4 MYMs · no more this season 0 \/5 1 \/6 4 \/4/);
+    t.match(tm, /Five Loaded At 5 loaded · no more 5 \/5 2 \/6 1 \/4/);
+    t.match(tm, /Six Three At 6 three-year · no more 1 \/5 6 \/6 0 \/4/);
+    // the MYM details on a tap (Keith 2026-12-05 "you don't capture the MYM details"): player · length · new salary · date, oldest first;
+    // a player not on any roster any more keeps the worker's name, flipped to "First Last"
+    S.rp.mym.data.players = { "0001": [{ pid: "20000", name: "Zed, Old", pos: "RB", years: 3, salary: 1000, at: "2026-09-26" }],
+      "0003": [{ pid: "99001", name: "Gone, Gary", pos: "WR", years: 2, salary: 26000, at: "2026-10-18" }, { pid: "99002", name: "", pos: "", years: null, salary: null, at: "2026-11-02" }] };
+    S.flags.rplim0003 = true; S.model.byId = { "20000": { name: "P1", pos: "RB", nflTeam: "NYG" } };
+    const td = text(RP.screen(S, H));
+    t.match(td, /Five Loaded .*MYM P1 · 3 yrs · \$1K · Sep 26/, "the app's own name for a rostered player");
+    t.match(td, /Quiet Yours .*MYM Gary Gone · 2 yrs · \$26K · Oct 18 Player 99002 · Nov 2/, "worker's name when he's gone; unknown length and salary left out, never $0");
+    S.rp.mym.data.players = {}; 
+    t.match(text(RP.screen(S, H)), /MYM none this season/);
+    delete S.flags.rplim0003;
+    // unreadable: says so with a retry, shows no MYM numbers, never "0 used"
+    S.rp.mym = { state: "error", error: "x" };
+    const te = RP.screen(S, H);
+    t.match(text(te), /MYMs used couldn’t be read\. Try again/);
+    t.match(te, /data-act="rpretry"/);
+    t.doesNotMatch(text(te), /\/4/);
+    delete S.rp.mym;
+    t.match(h, /data-act="tog" data-v="rplim0002" aria-expanded="false"/, "a tap opens the names");
+    t.doesNotMatch(h, /rplist2[\s\S]*<button class="link rpname"/, "names behind a count are small plain text (Keith: \"Names are unnecessarily big\")");
+    t.match(h, /data-act="rulesopen" data-v="extending-restructuring"/);
+    t.equal((tx.match(/§/g) || []).length, 0);
+    delete globalThis.UPS_LOADED_CONTRACT_CLASSIFICATION;
+    t.match(text(RP.screen(S, H)), /Loaded contracts can’t be counted right now\./, "no classifier: says so, shows no counts");
+  } finally { delete globalThis.UPS_LOADED_CONTRACT_CLASSIFICATION; }
+});
+
 test("Wiring: four tabs stay; Reports opens only from an icon in every heading, only where it ships; one read of /api/lineup-check", () => {
   const views = read("lib/views.js"), app = read("app.js"), data = read("lib/data.js"), css = read("styles.css");
   t.doesNotMatch(views, /REPORTS_NAV|bar5|"reports", "Reports"/, "no 5th tab (Keith: 'Let's keep it 4')");
@@ -179,6 +243,12 @@ test("Wiring: four tabs stay; Reports opens only from an icon in every heading, 
   const u = D.createLoader(cfgL, async () => { throw new Error("no network in this test"); }).urls.lineupCheck;
   t.equal(u, "https://w.example/api/lineup-check?L=74598&YEAR=2026");
   t.equal(D.check(u, cfgL.workerBase, D.rulesFor(cfgL)).ok, true, "the live targets' request rules allow it");
+  // Contract limits' MYMs used: one read, allowed by the same rules, fetched only when Contract limits opens (and on its retry)
+  const um = D.createLoader(cfgL, async () => { throw new Error("no network in this test"); }).urls.mymUsed;
+  t.equal(um, "https://w.example/api/mym-used?L=74598&YEAR=2026");
+  t.equal(D.check(um, cfgL.workerBase, D.rulesFor(cfgL)).ok, true, "the request rules allow the MYM read");
+  t.match(app, /else if \(v === "cap" \|\| v === "limits"\) \{ S\.rp\.view = v; render\(\); fdTop\(\); if \(v === "limits"\) ensureMymUsed\(false\); \}/);
+  t.match(app, /act === "rpretry" && S\.rp\) \{ if \(S\.rp\.view === "limits"\) ensureMymUsed\(true\); else ensureReports\(true\); \}/);
 });
 
 await run("mobile2027_reports");
