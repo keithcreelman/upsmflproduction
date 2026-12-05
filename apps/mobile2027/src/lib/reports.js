@@ -886,7 +886,7 @@
         return '<option value="' + esc(t2.id) + '"' + (t2.id === ft ? " selected" : "") + ">" + esc(t2.name) + (t2.id === me ? " (you)" : "") + "</option>";
       }).join("") + "</select></div>";
       return pick + '<div class="rpcsum">' + chip("", esc(plural(trades.length, "trade", "trades"))) + " " + chip("", esc(thru)) + "</div>" +
-        (trades.length ? '<div class="card rtlist"><div class="rtrow rthd mu sm"><span class="rtn">Team · tap a trade for players</span><span class="rtv">Starter</span><span class="rtm">vs median</span></div>' + cards + "</div>" : "") +
+        (trades.length ? '<div class="card rtlist"><div class="rtrow rthd mu sm"><span class="rtn">Tap a trade for players</span><span class="rtv">Starter</span><span class="rtm">vs median</span></div>' + cards + "</div>" : "") +
         (trades.length ? "" : '<div class="card"><div class="ex">No trades' + (ft ? " for " + esc(nameOf(S, ft)) : "") + " in this selection.</div></div>") +
         '<div class="mu sm rpnote">Starter = points that counted. vs median = each start minus that week’s median UPS starter at his position; 4/5 = one start couldn’t be checked. Hindsight (tap a player) isn’t in the totals.</div>';
     });

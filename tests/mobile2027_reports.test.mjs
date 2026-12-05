@@ -383,7 +383,7 @@ test("Trade results: compact trades (Starter and vs median per side); a tap open
   try {
     // collapsed by default: the date, both teams, each side's Starter points and the sum of its starts against the median; no player names
     let S = mk(), h = RP.screen(S, H), tx = text(h);
-    t.match(tx, /^‹ Trade results Season 2026 Trades made Season 2026 · default › Team All teams Dealer Partner \(you\) Picker Quiet Third 2 trades Points through Week 3 · Mon, Sep 28 Team · tap a trade for players Starter vs median /);
+    t.match(tx, /^‹ Trade results Season 2026 Trades made Season 2026 · default › Team All teams Dealer Partner \(you\) Picker Quiet Third 2 trades Points through Week 3 · Mon, Sep 28 Tap a trade for players Starter vs median /);
     t.match(tx, /Sep 22, 2026 Players ▸ Picker incomplete 0\.0 no starts Dealer 0\.0 no starts Sep 16, 2026 Players ▸ Dealer 10\.5 −4\.8 Partner Yours −1\.4 −4\.5 Starter = /);
     t.doesNotMatch(tx, /Ray Two|Al One|2027 R1|owner remark/, "players, picks and cap money wait for a tap");
     t.equal((h.match(/data-act="rpex"/g) || []).length, 2, "one tap per trade");
