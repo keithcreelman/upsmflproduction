@@ -1131,6 +1131,7 @@ a.rsh:after{content:" ↗";color:var(--mu);font-weight:400}
 .rpflags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
 .rpflags .chip{font-size:12px}
 .rpcsum{display:flex;flex-wrap:wrap;gap:6px;padding:4px 0 8px}
+.rpcsum .chip{white-space:normal;max-width:100%}
 .rpcap .rplrow{grid-template-columns:minmax(0,2fr) 0.8fr 0.8fr 0.8fr}
 .rpgn{font-weight:400;letter-spacing:0;text-transform:none}
 .rpsec .rpplan{opacity:.62}

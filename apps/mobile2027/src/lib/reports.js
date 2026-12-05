@@ -972,11 +972,11 @@
         }).join("") + "</select></div>";
       };
       var pick = '<div class="rtctl">' + opt("rpafid", "rpafid", "Team", [["", "All teams"]].concat(S.model.teams.map(function (t2) { return [t2.id, t2.name + (t2.id === me ? " (you)" : "")]; })), ft) +
-        opt("rpatype", "rpatype", "Auction", [["", "FA Auction + ERA"], ["faa", "FA Auction"], ["era", "ERA"]], ty) +
+        opt("rpatype", "rpatype", "Auction", [["", "All auctions"], ["faa", "FA Auction"], ["era", "ERA"]], ty) +
         opt("rpasort", "rpasort", "Sort", [["starter", "Starter points"], ["total", "Total points"], ["per", "Starter per $1K bids"], ["bids", "Total winning bids"]], sortBy) + "</div>";
       var sorted = { starter: "Starter points", total: "Total points", per: "Starter points per $1K of winning bids", bids: "total winning bids" }[sortBy] || "Starter points";
       return pick + '<div class="rpcsum">' + (ty !== "era" ? chip("", esc(nFa + " FA Auction")) + " " : "") + (ty !== "faa" ? chip("", esc(nEra + " ERA")) + " " : "") + chip("", esc(money(spent) + " bids")) + " " + chip("", esc(P.thru)) + "</div>" +
-        (off ? '<div class="rpcsum">' + chip("wn", esc(plural(off, "MFL auction row", "MFL auction rows") + " not counted (not a verified win)")) + "</div>" : "") +
+        (off ? '<div class="rpcsum">' + chip("wn", esc(plural(off, "MFL auction row", "MFL auction rows") + " not counted: not a verified win")) + "</div>" : "") +
         (missing ? '<div class="rpcsum">' + chip("cr", esc(plural(missing, "verified win", "verified wins") + " missing from MFL’s log")) + "</div>" : "") +
         (nUnv ? '<div class="rpcsum">' + chip("wn", esc(plural(nUnv, "contract", "contracts") + " unverified")) + "</div>" : "") +
         (RV && RV.note ? '<div class="rpcsum">' + chip("", esc(RV.note)) + "</div>" : "") +

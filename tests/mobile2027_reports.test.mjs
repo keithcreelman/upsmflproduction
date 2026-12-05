@@ -542,9 +542,9 @@ test("Auction value: only verified wins count; credit to the buyer until its fir
   globalThis.UPS2027 = { format: require(path.join(SRC, "lib/format.js")), transactions: TX, standings: ST, tabviews: { completion: () => ({ state: "ok", week: 3 }) }, trades: { tokenLabel: (S2, x) => x } };
   const order = (tx) => (tx.match(/(Dealer|Partner(?: Yours)?|Picker|Quiet) Buys ▸/g) || []).map((x) => x.split(" ")[0]).join(",");
   let S = mk(), tx = text(RP.screen(S, H));
-  t.match(tx, /Team All teams .* Auction FA Auction \+ ERA FA Auction ERA Sort Starter points Total points Starter per \$1K bids Total winning bids/, "team, auction-type and sort controls");
+  t.match(tx, /Team All teams .* Auction All auctions FA Auction ERA Sort Starter points Total points Starter per \$1K bids Total winning bids/, "team, auction-type and sort controls");
   t.match(tx, /3 FA Auction 1 ERA \$71K bids Points through Week 3/);
-  t.match(tx, /1 MFL auction row not counted \(not a verified win\)/, "the Jul 15 test-run row");
+  t.match(tx, /1 MFL auction row not counted: not a verified win/, "the Jul 15 test-run row");
   t.match(tx, /1 verified win missing from MFL’s log/, "a listed win MFL doesn't show is flagged, still listed");
   t.match(tx, /1 contract unverified/);
   t.match(tx, /Sorted by Starter points\./, "Starter points is the default sort");
