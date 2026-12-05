@@ -1548,6 +1548,7 @@
     ensureLeagueCal(false);   // the closed-window chip names the next league date
     cartLoad(); cartExpire();   // the owner's unsent bids, kept on this phone; gone once their waiver run has passed
     ensurePlayers(false, true);
+    if (!S.intel.status || (force && S.intel.status.state === "error")) ensureStatus(force);   // MFL injury status on every Market row (Keith 2026-12-04)
     var m = S.mk, M = MK(), TTs = TT();
     if (force || mkStale("st")) mkRead("st", function () { return WV().state(cfg); }, function (b) { return b; });
     if (force || mkStale("av")) mkRead("av", function () { return WV().availability(cfg); }, function (b) { return b; }).then(mkWatchRun);

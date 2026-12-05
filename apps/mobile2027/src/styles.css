@@ -1310,6 +1310,8 @@ button:not(:disabled):not([aria-disabled="true"]):active{background-color:var(--
   .layer .sheet.full{height:85%;max-height:85%}
   .layer .sheet .grab{display:none}
 }
+.mkct .chip,.mkct .irb{flex:none}
+.mkinj{margin-left:2px;vertical-align:1px}
 /* Reports (Keith 2026-12-04, #1619): the hub and Lineup check, opened from the icon in every heading */
 .rplbl{margin:4px 0 6px;font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--mu)}
 .rpstrip{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
