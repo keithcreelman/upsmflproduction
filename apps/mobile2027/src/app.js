@@ -2116,6 +2116,9 @@
     else if (act === "rpfm" && S.rp) { S.rp.fdraft = rpDraft(); S.rp.fdraft.mode = v; render(); }
     else if (act === "rpdrreset" && S.rp) { S.rp.flt = S.rp.flt || {}; delete S.rp.flt[v]; S.rp.drOpen = ""; S.rp.fdraft = {}; render(); }
     else if (act === "rpdrok" && S.rp) { rpApply(); render(); }
+    // Reports › Cap room › a team's cap breakdown, inside Reports; Back returns to Cap room where it was (Keith 2026-12-05)
+    else if (act === "rpcapt" && S.rp) { var sc2 = document.getElementById("scroll"); S.rp.capScroll = sc2 ? sc2.scrollTop : 0; S.rp.capFid = el.getAttribute("data-fid") || ""; S.rp.view = "capteam"; render(); fdTop(); }
+    else if (act === "rpcapback" && S.rp) { S.rp.view = "cap"; render(); var sc3 = document.getElementById("scroll"); if (sc3) sc3.scrollTop = S.rp.capScroll || 0; }
     else if (act === "rpteam" && S.rp) { S.rp.open = false; S.teamId = el.getAttribute("data-fid"); setPref("team", S.teamId); S.tab = "team"; S.open = {}; S.sheet = null; S.profile = null; pfOnTeam(); render(); fdTop(); }   // Reports › Cap room: open that team
     else if (act === "rpback" && S.rp) { S.rp.drOpen = ""; S.rp.view = "hub"; render(); fdTop(); }
     else if (act === "rpretry" && S.rp) { if (S.rp.view === "limits") ensureMymUsed(true); else if (S.rp.view === "trades" || S.rp.view === "tradeteam" || S.rp.view === "roster") ensureTx(true); else ensureReports(true); }
