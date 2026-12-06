@@ -12,6 +12,9 @@ import { _resetOwnerTimelineCache, buildOwnerTimeline, ruledOwnerAt, overlayCont
 
 const TENURE_SQL = fs.readFileSync("worker/migrations/manual/2026-12-06_ups_owner_tenure.sql", "utf8");
 const PID = "99001";
+// The route's MFL fallback is the only network edge; answer it with an empty export so nothing leaves the process.
+const realFetch = globalThis.fetch;
+globalThis.fetch = async () => new Response("{}", { status: 200, headers: { "content-type": "application/json" } });
 
 function setup({ tenure = true } = {}) {
   _resetOwnerTimelineCache();
@@ -128,4 +131,4 @@ test("window rules on the pure functions", () => {
   t.equal(out.stints[0].owner_name_source, undefined, "no change when the stored name already equals the ruling");
 });
 
-await run("contract_history_owner_overlay");
+try { await run("contract_history_owner_overlay"); } finally { globalThis.fetch = realFetch; }
