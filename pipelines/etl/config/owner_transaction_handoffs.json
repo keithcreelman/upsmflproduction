@@ -104,14 +104,13 @@
       "window_start_basis": "Last 2024 FA Auction win, league-wide (MFL log). Lima ran the 2024 auction-of-record (canon §D.2).",
       "window_end": "2024-09-06T00:20:00Z",
       "window_end_basis": "Canon §D.2 says Cross took over pre-season. The 2024 Week 1 kickoff (Thu 2024-09-05 8:20 PM ET) is an upper evidence bound only, not a takeover date (Keith 12-05 R2).",
-      "status": "bounds_only",
-      "effective_at": null,
-      "effective_at_ruling": null,
-      "unsourced_candidates": [
-        "local league database franchises.replacement_dt = 2024-09-01 (source not recorded)",
+      "status": "confirmed",
+      "effective_at": "2024-08-31T11:29:43Z",
+      "effective_at_ruling": "Keith 2026-12-05 (#1329 7e; decision record issuecomment-7450071600): Cross took over franchise 0006 at Keith's league Discord welcome post, Sat 2024-08-31 7:29 AM ET. Corroborated by Cross's first 0006 transaction (2024-08-31 13:18:47Z) and no 0006 transactions between 2024-08-09 and 2024-08-31.",
+      "superseded_candidates": [
+        "local league database franchises.replacement_dt = 2024-09-01 (source not recorded; not used)",
         "Keith's earlier lead: August"
-      ],
-      "open_item": "#1329 7e: effective takeover date; Discord evidence under review."
+      ]
     }
   ]
 }

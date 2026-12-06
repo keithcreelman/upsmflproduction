@@ -41,8 +41,11 @@ def is_or_has(name, owner):
     return name == owner or owner in JOINT.get(name, ())
 
 
-# ---- R2: no takeover date is confirmed until Keith rules on it --------------
-check(all(h["_eff"] is None for h in H.values()), "no effective_at yet: every boundary is an evidence bound (R2)")
+# ---- R2: a takeover date is confirmed only by a Keith ruling ----------------
+RULED = {k for k, h in H.items() if h["_eff"] is not None}
+check(RULED == {(2024, "0006")}, f"only Keith-ruled takeover dates are confirmed; ruled so far: {sorted(RULED)}")
+check(all(H[k]["effective_at_ruling"] and H[k]["status"] == "confirmed" for k in RULED), "every effective_at carries its ruling")
+check(all(h["status"] == "bounds_only" for k, h in H.items() if k not in RULED), "every other boundary is an evidence bound (R2)")
 
 # ---- config bounds equal the MFL log they cite ---------------------------
 B = TXN["bounds"]
@@ -85,18 +88,21 @@ res = [(r, *oa.transaction_owner(2024, "0006", r["ts"])) for r in rows]
 by = collections.Counter(st for _, _, st, _ in res)
 auction = [x for x in res if x[0]["type"] == "AUCTION_WON"]
 check(auction and all(o == "Josh Lima" for _, o, _, _ in auction), "2024 auction purchases (ERA + FA) are Lima's")
-check(not any(is_confirmed(st) for _, _, st, _ in res), "2024/0006: no row is confirmed attribution until #1329 7e is ruled")
-before = [x for x in res if x[2] == "outgoing_unconfirmed"]
-after = [x for x in res if x[2] == "incoming_unconfirmed"]
+# #1329 7e ruled (Keith 12-05): Cross from his welcome post, 2024-08-31 11:29:43Z (7:29 AM ET)
+check(H[(2024, "0006")]["effective_at"] == "2024-08-31T11:29:43Z", "2024/0006 effective_at = Keith's ruling (7e)")
+check(all(is_confirmed(st) for _, _, st, _ in res), "2024/0006: every row is confirmed attribution after the 7e ruling")
+before = [x for x in res if x[2] == "outgoing"]
+after = [x for x in res if x[2] == "incoming"]
 window = [x for x in res if x[2] == "unresolved"]
-check(all(o == "Josh Lima" for _, o, _, _ in before), "before the window: Lima")
-check(all(o == "Brian Cross" for _, o, _, _ in after), "from Week 1 kickoff: Cross")
-check(all(o == UNRESOLVED for _, o, _, _ in window), "inside the window: flagged, not guessed")
+check(all(o == "Josh Lima" for _, o, _, _ in before), "before the takeover: Lima")
+check(all(o == "Brian Cross" for _, o, _, _ in after), "from the takeover: Cross")
+check(not window, "no 2024/0006 row is flagged once the date is ruled")
 trades_after = [x for x in after if x[0]["type"] == "TRADE"]
 check(len(trades_after) >= 3, "Cross's in-season 2024 trades are Cross's")
-check(all(x[0]["et"] >= "2024-09-05 20:20" for x in after), "incoming only from kickoff")
+check(all(x[0]["et"] >= "2024-08-31 07:29" for x in after), "incoming only from the ruled takeover time")
+check(all(x[0]["et"] < "2024-08-31 07:29" for x in before), "outgoing only before the ruled takeover time")
 # exact counts pin the classification so a change is deliberate
-check((len(before), len(window), len(after)) == (by["outgoing_unconfirmed"], by["unresolved"], by["incoming_unconfirmed"]), "counts consistent")
+check((len(before), len(window), len(after)) == (by["outgoing"], by["unresolved"], by["incoming"]) and sum(by.values()) == len(res), "counts consistent")
 EXPECT_2024 = (len(before), len(window), len(after))
 
 # a control franchise with no handoff is always its season owner
@@ -111,10 +117,10 @@ for (s, fid), h in sorted(H.items()):
     for r in (r for r in TXN["rows"] if r["season"] == s and r["fid"] == fid):
         o, st, _ = oa.transaction_owner(s, fid, r["ts"])
         c[st] += 1
-        check(not is_confirmed(st), f"{s}/{fid}: nothing confirmed before Keith rules on the date (R2)")
-        if st == "outgoing_unconfirmed":
+        check(is_confirmed(st) == ((s, fid) in RULED), f"{s}/{fid}: confirmed only when Keith ruled on the date (R2)")
+        if st in ("outgoing", "outgoing_unconfirmed"):
             check(o == oa.person(h["outgoing"]), f"{s}/{fid} before window -> outgoing (unconfirmed)")
-        elif st == "incoming_unconfirmed":
+        elif st in ("incoming", "incoming_unconfirmed"):
             check(o == oa.person(h["incoming"]), f"{s}/{fid} after window -> incoming (unconfirmed)")
         else:
             check(o == UNRESOLVED, f"{s}/{fid} window -> flagged")
@@ -122,29 +128,33 @@ for (s, fid), h in sorted(H.items()):
             if o == name:
                 check(o not in JOINT[name], "joint identity never resolves to a member")
         if r["type"] == "AUCTION_WON" and not h["kind"].startswith("offseason"):
-            check(st == "outgoing_unconfirmed", f"{s}/{fid} auction-of-record purchases belong to the outgoing owner who ran the auction")
+            check(st in ("outgoing", "outgoing_unconfirmed"), f"{s}/{fid} auction-of-record purchases belong to the outgoing owner who ran the auction")
     summary[f"{s}/{fid}"] = dict(c)
     # the season record never moves
     check(oa.season_record_owner(s, fid) == season_owners[(s, fid)], f"{s}/{fid} season record unchanged")
 
-# ---- a Keith-confirmed effective_at (synthetic: none is confirmed yet) -------
+# ---- an effective_at must carry a ruling (synthetic, on an unruled handoff) --
 import copy  # noqa: E402
 h2 = copy.deepcopy(H)
-h2[(2024, "0006")]["_eff"] = h2[(2024, "0006")]["_start"] + 86400
+h2[(2023, "0006")]["_eff"] = h2[(2023, "0006")]["_start"] or h2[(2023, "0006")]["_end"] - 86400
 try:
     OwnerAttribution(season_owners, handoffs=h2)
     check(False, "effective_at without a ruling must be refused")
 except ValueError:
     check(True, "effective_at without a ruling is refused")
-h2[(2024, "0006")]["effective_at_ruling"] = "synthetic test ruling"
+h2[(2023, "0006")]["effective_at_ruling"] = "synthetic test ruling"
 oa2 = OwnerAttribution(season_owners, handoffs=h2)
-e = h2[(2024, "0006")]["_eff"]
-check(oa2.transaction_owner(2024, "0006", e - 1)[:2] == ("Josh Lima", "outgoing"), "confirmed: before effective_at -> outgoing")
-check(oa2.transaction_owner(2024, "0006", e)[:2] == ("Brian Cross", "incoming"), "confirmed: from effective_at -> incoming")
-check(oa2.season_record_owner(2024, "0006") == "Josh Lima", "confirmed date never moves the season record")
+e = h2[(2023, "0006")]["_eff"]
+h23 = H[(2023, "0006")]
+check(oa2.transaction_owner(2023, "0006", e - 1)[:2] == (oa.person(h23["outgoing"]), "outgoing"), "confirmed: before effective_at -> outgoing")
+check(oa2.transaction_owner(2023, "0006", e)[:2] == (oa.person(h23["incoming"]), "incoming"), "confirmed: from effective_at -> incoming")
+e24 = H[(2024, "0006")]["_eff"]
+check(oa.transaction_owner(2024, "0006", e24 - 1)[:2] == ("Josh Lima", "outgoing"), "2024 ruled: one second before -> Lima")
+check(oa.transaction_owner(2024, "0006", e24)[:2] == ("Brian Cross", "incoming"), "2024 ruled: at the welcome post -> Cross")
+check(oa.season_record_owner(2024, "0006") == "Josh Lima", "a confirmed date never moves the season record")
 
-# Pinned 2026-12-05 from the MFL log fixture. Every count is unconfirmed (R2).
-# A Keith-confirmed effective_at moves rows to "outgoing"/"incoming" here, on purpose.
+# Pinned 2026-12-05 from the MFL log fixture. Only 2024/0006 is ruled (#1329 7e);
+# every other count is unconfirmed (R2). A new ruling changes its row here, on purpose.
 EXPECTED = {
     "2017/0002": {"outgoing_unconfirmed": 42, "unresolved": 42},
     "2019/0002": {"incoming_unconfirmed": 131, "unresolved": 22},
@@ -152,8 +162,8 @@ EXPECTED = {
     "2022/0002": {"outgoing_unconfirmed": 117, "unresolved": 77},
     "2022/0005": {"outgoing_unconfirmed": 81, "unresolved": 88},
     "2023/0006": {"incoming_unconfirmed": 120, "unresolved": 41},
-    "2024/0006": {"outgoing_unconfirmed": 94, "unresolved": 10, "incoming_unconfirmed": 140},
+    "2024/0006": {"outgoing": 98, "incoming": 146},
 }
 check(summary == EXPECTED, f"classification counts changed: {summary}")
 print("transaction-time classification:", json.dumps(summary, sort_keys=True))
-print(f"test_owner_attribution: {n} checks passed; 2024/0006 (all unconfirmed) Lima {EXPECT_2024[0]} / flagged {EXPECT_2024[1]} / Cross {EXPECT_2024[2]}")
+print(f"test_owner_attribution: {n} checks passed; 2024/0006 (ruled 7e) Lima {EXPECT_2024[0]} / flagged {EXPECT_2024[1]} / Cross {EXPECT_2024[2]}")
