@@ -214,12 +214,12 @@ test("Open scores: League › Scores (Standings beside it); the team's games, Al
   await a.click({ "data-act": "scmx" }); h = a.html(); tx = text(h);
   t.match(h, /data-act="scmx" aria-expanded="true"/); t.match(tx, /Details players and points ▾ B\. Purdy QB/, "one tap opens them under the header");
   // slot by slot: the slot in the middle, points over projection, the NFL result
-  t.match(tx, /B\. Purdy QB · SF Final \(W\) 27-20 20\.5 18\.0 QB 15\.0 – B\. Young QB · CAR Final/, "QB vs QB; a final game's result and his original projection");
-  t.match(tx, /R\. Shaheed WR · SEA Live 20-27 · 20 min left 8\.0 13\.3 WR 3\.0 7\.5 D\. Moore WR · BUF Live 14-10 · 30 min left/, "live: the NFL score, minutes left, the live projection");
-  t.match(tx, /Q\. Judkins RB · CLE Thu 1 PM v PIT 0\.0 10\.0 RB Empty/, "yet to play: kickoff; an empty slot says Empty");
+  t.match(tx, /B\. Purdy QB · SF Final \(W\) 27-20 20\.5 Pregame 18\.0 QB 15\.0 Proj – B\. Young QB · CAR Final/, "QB vs QB; a final game's result and his original projection");
+  t.match(tx, /R\. Shaheed WR · SEA Live 20-27 · 20 min left 8\.0 Proj 13\.3 WR 3\.0 Proj 7\.5 D\. Moore WR · BUF Live 14-10 · 30 min left/, "live: the NFL score, minutes left, the live projection");
+  t.match(tx, /Q\. Judkins RB · CLE Thu 1 PM v PIT 0\.0 Proj 10\.0 RB Empty/, "yet to play: kickoff; an empty slot says Empty");
   for (const sl of ["FLX", "SFX", "DFX", "K", "P"]) t.match(h, new RegExp('<span class="scslot">' + sl + "</span>"), "the " + sl + " slot has its own row");
   t.match(tx, /Bench not counted ▸ All-Play/, "the bench is folded until tapped (Keith 11-28)"); t.doesNotMatch(tx, /W\. Anderson/);
-  await a.click({ "data-act": "scbench" }); t.match(text(a.html()), /Bench not counted ▾ W\. Anderson DL · HOU Final 12\.0 – BN Empty/, "one tap shows it under the starters");
+  await a.click({ "data-act": "scbench" }); t.match(text(a.html()), /Bench not counted ▾ W\. Anderson DL · HOU Final 12\.0 Proj – BN Empty/, "one tap shows it under the starters");
   t.match(h, /data-act="card" data-pid="15698" data-x="1"/, "a name opens the shared player profile");
   // another league game from All matchups
   await a.click({ "data-act": "scall" });
@@ -227,7 +227,7 @@ test("Open scores: League › Scores (Standings beside it); the team's games, Al
   t.match(sh, /All matchups · Week \d+ Blake Bombers 28\.5 – 18\.0 Gride Blake Bombers 28\.5 – 30\.0 CBP Gride 18\.0 – 30\.0 CBP/, "every game, the team's first");
   await a.click({ "data-act": "scpick", "data-v": "0003|0002" });
   t.match(text(a.html()), /All matchups · viewing GRID vs DBCA/, "the button says which league game is open");
-  t.match(text(a.html()), /Gride 4-7 · 1 left · 30 min 18\.0 Proj 22\.5 Live CBP 6-5-1 · All played 30\.0 Proj 30\.0/, "any league game opens the same way");
+  t.match(text(a.html()), /Gride 4-7 · 1 left · 30 min 18\.0 Proj 22\.5 Live CBP 6-5-1 · All played 30\.0 Proj –/, "any league game opens the same way");
   t.equal(a.W.posts.length, 0);
 });
 
@@ -610,12 +610,30 @@ test("Tap a score: MFL's stat lines behind it, grouped as the current app shows 
   await a.click({ "data-act": "scbd", "data-pid": "15698" }); await tick(30);
   t.deepEqual(a.W.detail, ["15698|" + FX.current_lineup_week.week + "|25625"], "one read: this player, this week, the test league");
   const tx = text(a.html());
-  t.match(tx, /Brock Purdy · 20\.5 QB · SF · Week \d+ · Final SFO 27, SEA 20 300 Passing Yards \+12\.0 Bonus 300\+ Passing Yards \+3\.0 2 Passing TD \(1-49 yd\) \+8\.0 1 Interceptions Thrown -2\.5 Total 20\.5 vs proj 18\.0 · \+2\.5 above expectation Stat lines/);
+  t.match(tx, /Brock Purdy · 20\.5 QB · SF · Week \d+ · Final SFO 27, SEA 20 300 Passing Yards \+12\.0 Bonus 300\+ Passing Yards \+3\.0 2 Passing TD \(1-49 yd\) \+8\.0 1 Interceptions Thrown -2\.5 Total 20\.5 Pregame proj 18\.0 · \+2\.5 above Stat lines: MFL Detailed Results/);
   t.doesNotMatch(tx, /Rushing Yards/, "zero-point lines dropped");
   await a.click({ "data-act": "scbdclose" }); await a.click({ "data-act": "scbd", "data-pid": "15698" }); await tick(20); t.equal(a.W.detail.length, 1, "a finished game's lines are read once");
   await a.click({ "data-act": "scprof", "data-pid": "15698" }); await tick(20); t.match(a.html(), /aria-label="Player profile: Brock Purdy"/, "Player profile opens the shared profile");
   const b = await boot2({ detailFail: true }); await b.click({ "data-act": "nav", "data-v": "league" }); await tick(30); await b.click({ "data-act": "scmx" }); await b.click({ "data-act": "scbd", "data-pid": "16080" }); await tick(30);
   t.match(text(b.html()), /Couldn’t load the stats\. MFL didn’t return his stats\./); t.match(b.html(), /data-act="scbdretry"/); t.equal(b.W.posts.length + a.W.posts.length, 0);
+});
+
+test("Keith 2026-12-06 (Sonny Styles, Week 13): the row and the stat sheet give ONE projected finish, built on the live score; a freshness line when the stat lines differ; the open sheet re-reads its lines", async () => {
+  const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "league" }); await tick(40); await a.click({ "data-act": "scmx" });
+  // Shaheed: live 8.0, pregame projection 16.0, 20 of 60 minutes left -> 8.0 + 16 x 20/60 = 13.3, on the row, labeled
+  t.match(text(a.html()), /R\. Shaheed WR · SEA Live 20-27 · 20 min left 8\.0 Proj 13\.3/);
+  await a.click({ "data-act": "scbd", "data-pid": "16080" }); await tick(30);
+  const tx = text(a.html());
+  // the fixture's stat lines total 20.5 while the live score says 8.0: the two MFL reads disagree, as Styles's 10.5 and 10.0 did
+  t.match(tx, /Total 20\.5 Stat lines show 20\.5; the live score shows 8\.0\. They are two MFL reads .*and catch up within a minute or two\./, "the gap is named, not hidden");
+  t.match(tx, /Projected finish 13\.3 · Pregame proj 16\.0 · -2\.7 since kickoff/, "the sheet's projected finish is the row's 13.3, not 20.5 + what is left");
+  t.doesNotMatch(tx, /started at|with \d+' left|vs proj/, "the old unlabeled words are gone");
+  t.match(a.html(), /<h3>Rashid Shaheed · 8\.0<\/h3>|<h3>[^<]*Shaheed · 8\.0<\/h3>/, "the title is the live score, the same as the row");
+  // the live refresh re-reads the open sheet's lines (a game is live), keeping them on screen
+  const n = a.W.detail.length; await a.click({ "data-act": "scretry" }).catch(() => {}); a.W.timers.forEach((f) => { try { f(); } catch (e) { /* not every timer is the refresh */ } }); await tick(60);
+  t.ok(a.W.detail.length > n, "the open sheet's stat lines are read again with the live refresh");
+  t.doesNotMatch(text(a.html()), /Loading the stats…/, "no Loading flash: the last lines stay while the new ones are read");
+  t.equal(a.W.posts.length, 0);
 });
 
 test("Build: Scores is Test-only; the shared scoring core ships as a pinned derived copy that answers exactly like the original", async () => {
