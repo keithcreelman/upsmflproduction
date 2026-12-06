@@ -1,0 +1,2217 @@
+{
+ "_README": "The 2012 inaugural new-owner dispersal (Keith rulings 2026-12-06, #1329 decisions 7a and 7b). Four owners left and four entered; the new owners drafted the departing owners' players and picks in a snake draft on the forum before the 2012 season. Built read-only from (1) the forum thread 'New owners draft' as loaded into D1 ups_dispersal_draft_picks (63 posts, structured fields only; free text is deliberately not copied), (2) the MFL transaction log: the commissioner's LOAD_ROSTERS rows of 2012-05-17..05-27 that executed the draft (65 rows), and (3) the MFL players table. Nothing in MFL or the database was changed. 'mfl_log' ties a pick to the load row that added (or, for a cap-exemption cut, dropped) that player on the drafting franchise; 'same_franchise_no_move' = the owner re-drafted a player from the pool of the franchise he took over (origin_franchise equals his own), so no load row is expected (a 'later_drop_txn_index' marks a cap-exemption cut of that player); 'match: null' means the log shows no such load and the reason is NOT guessed. The departing owners' rosters before the draft are not reconstructed here. Pick slot or origin is never inferred from standings.",
+ "event": "2012 inaugural new-owner dispersal draft",
+ "log_season": 2012,
+ "ruling": "Keith 2026-12-06 (#1329 decision 7a): each new owner took over at the order post that named them; tag the commissioner dispersal loads as dispersal mechanics (the new owner keeps the roster; the loads are not their own moves).",
+ "window": {
+  "draft_start": "2012-05-12",
+  "draft_end": "2012-05-27",
+  "first_load_et": "2012-05-17 23:23:28",
+  "last_load_et": "2012-05-27 23:01:50"
+ },
+ "snake_order": [
+  "Derrick Whitman",
+  "Kevin Bousquet",
+  "Josh Martel",
+  "Steve Bousquet"
+ ],
+ "participants": [
+  {
+   "franchise_id": "0002",
+   "outgoing": "Jeff LaChapelle",
+   "incoming": "Derrick Whitman",
+   "effective_at": "2012-05-12T20:29:00Z",
+   "basis": "order post 2012-05-12 4:29 PM ET"
+  },
+  {
+   "franchise_id": "0006",
+   "outgoing": "David Murray",
+   "incoming": "Steve Bousquet",
+   "effective_at": "2012-05-12T20:29:00Z",
+   "basis": "order post 2012-05-12 4:29 PM ET"
+  },
+  {
+   "franchise_id": "0007",
+   "outgoing": "Tom Roussin",
+   "incoming": "Josh Martel",
+   "effective_at": "2012-05-17T20:28:00Z",
+   "basis": "order post edited 2012-05-17 4:28 PM ET ('Martel replaced Gray')"
+  },
+  {
+   "franchise_id": "0003",
+   "outgoing": "Jon Jacques",
+   "incoming": "Kevin Bousquet",
+   "effective_at": "2012-05-12T20:29:00Z",
+   "basis": "order post 2012-05-12 4:29 PM ET (dispersal owner; Jon Jacques has no 2012 log row). Kevin was removed during the 2012 FA Auction; Kris Lake owns the 0003 moves from 2012-08-18 (handoff 2012/0003, txn 618 is Kevin's last)."
+  }
+ ],
+ "cap_exemption": "Each new owner could cut one inherited contract cap-free. Posted: Whitman Felix Jones, Steve Bousquet Michael Turner, Josh Martel Rashard Mendenhall. None was posted for Kevin Bousquet.",
+ "counts": {
+  "picks": 63,
+  "players": 42,
+  "rookie_picks": 18,
+  "cut_exemptions": 2,
+  "invalid_posts": 1,
+  "loads": 65
+ },
+ "picks": [
+  {
+   "seq": 1,
+   "forum_post": 2,
+   "picked_at": "2012-05-17T20:26:00Z",
+   "drafter": "Derrick Whitman",
+   "franchise_id": "0002",
+   "asset": "player",
+   "player_id": "10273",
+   "player": "Cam Newton",
+   "pick_label": null,
+   "carryover_salary": 5000,
+   "origin_franchise": "0006",
+   "position": "QB",
+   "mfl_log": {
+    "match": "load_add",
+    "txn_index": 886
+   }
+  },
+  {
+   "seq": 2,
+   "forum_post": 4,
+   "picked_at": "2012-05-18T01:51:00Z",
+   "drafter": "Kevin Bousquet",
+   "franchise_id": "0003",
+   "asset": "player",
+   "player_id": "8657",
+   "player": "Calvin Johnson",
+   "pick_label": null,
+   "carryover_salary": 60000,
+   "origin_franchise": "0006",
+   "position": "WR",
+   "mfl_log": {
+    "match": "load_add",
+    "txn_index": 884
+   }
+  },
+  {
+   "seq": 3,
+   "forum_post": 5,
+   "picked_at": "2012-05-18T02:29:00Z",
+   "drafter": "Josh Martel",
+   "franchise_id": "0007",
+   "asset": "player",
+   "player_id": "9851",
+   "player": "Ryan Mathews",
+   "pick_label": null,
+   "carryover_salary": 32000,
+   "origin_franchise": "0006",
+   "position": "RB",
+   "mfl_log": {
+    "match": "load_add",
+    "txn_index": 885
+   }
+  },
+  {
+   "seq": 4,
+   "forum_post": 6,
+   "picked_at": "2012-05-18T23:15:00Z",
+   "drafter": "Steve Bousquet",
+   "franchise_id": "0006",
+   "asset": "player",
+   "player_id": "7836",
+   "player": "Aaron Rodgers",
+   "pick_label": null,
+   "carryover_salary": 55000,
+   "origin_franchise": "0002",
+   "position": "QB",
+   "mfl_log": {
+    "match": "load_add",
+    "txn_index": 880
+   }
+  },
+  {
+   "seq": 5,
+   "forum_post": 8,
+   "picked_at": "2012-05-19T01:25:00Z",
+   "drafter": "Steve Bousquet",
+   "franchise_id": "0006",
+   "asset": "player",
+   "player_id": "9925",
+   "player": "Jimmy Graham",
+   "pick_label": null,
+   "carryover_salary": 21000,
+   "origin_franchise": "0006",
+   "position": "TE",
+   "mfl_log": {
+    "match": "same_franchise_no_move"
+   }
+  },
+  {
+   "seq": 6,
+   "forum_post": 9,
+   "picked_at": "2012-05-19T02:05:00Z",
+   "drafter": "Josh Martel",
+   "franchise_id": "0007",
+   "asset": "player",
+   "player_id": "10261",
+   "player": "AJ Green",
+   "pick_label": null,
+   "carryover_salary": 20000,
+   "origin_franchise": "0006",
+   "position": "WR",
+   "mfl_log": {
+    "match": "load_add",
+    "txn_index": 879
+   }
+  },
+  {
+   "seq": 7,
+   "forum_post": 10,
+   "picked_at": "2012-05-19T17:33:00Z",
+   "drafter": "Kevin Bousquet",
+   "franchise_id": "0003",
+   "asset": "player",
+   "player_id": "8670",
+   "player": "Marshawn Lynch",
+   "pick_label": null,
+   "carryover_salary": 3000,
+   "origin_franchise": "0002",
+   "position": "RB",
+   "mfl_log": {
+    "match": "load_add",
+    "txn_index": 878
+   }
+  },
+  {
+   "seq": 8,
+   "forum_post": 11,
+   "picked_at": "2012-05-19T17:41:00Z",
+   "drafter": "Derrick Whitman",
+   "franchise_id": "0002",
+   "asset": "rookie_pick",
+   "player_id": null,
+   "player": null,
+   "pick_label": "1.1",
+   "carryover_salary": null,
+   "origin_franchise": null,
+   "mfl_log": {
+    "match": "not_a_roster_move"
+   }
+  },
+  {
+   "seq": 9,
+   "forum_post": 12,
+   "picked_at": "2012-05-19T18:46:00Z",
+   "drafter": "Derrick Whitman",
+   "franchise_id": "0002",
+   "asset": "player",
+   "player_id": "8301",
+   "player": "Maurice Jones-Drew",
+   "pick_label": null,
+   "carryover_salary": 35000,
+   "origin_franchise": "0003",
+   "position": "RB",
+   "mfl_log": {
+    "match": "load_add",
+    "txn_index": 876
+   }
+  },
+  {
+   "seq": 10,
+   "forum_post": 13,
+   "picked_at": "2012-05-20T00:18:00Z",
+   "drafter": "Kevin Bousquet",
+   "franchise_id": "0003",
+   "asset": "player",
+   "player_id": "9823",
+   "player": "Dez Bryant",
+   "pick_label": null,
+   "carryover_salary": 34000,
+   "origin_franchise": "0003",
+   "position": "WR",
+   "mfl_log": {
+    "match": "same_franchise_no_move"
+   }
+  },
+  {
+   "seq": 11,
+   "forum_post": 14,
+   "picked_at": "2012-05-20T02:41:00Z",
+   "drafter": "Josh Martel",
+   "franchise_id": "0007",
+   "asset": "rookie_pick",
+   "player_id": null,
+   "player": null,
+   "pick_label": "1.2",
+   "carryover_salary": null,
+   "origin_franchise": null,
+   "mfl_log": {
+    "match": "not_a_roster_move"
+   }
+  },
+  {
+   "seq": 12,
+   "forum_post": 15,
+   "picked_at": "2012-05-20T02:53:00Z",
+   "drafter": "Steve Bousquet",
+   "franchise_id": "0006",
+   "asset": "player",
+   "player_id": "10271",
+   "player": "Julio Jones",
+   "pick_label": null,
+   "carryover_salary": 25000,
+   "origin_franchise": "0007",
+   "position": "WR",
+   "mfl_log": {
+    "match": "load_add",
+    "txn_index": 870
+   }
+  },
+  {
+   "seq": 13,
+   "forum_post": 16,
+   "picked_at": "2012-05-20T02:57:00Z",
+   "drafter": "Steve Bousquet",
+   "franchise_id": "0006",
+   "asset": "player",
+   "player_id": "9988",
+   "player": "Antonio Brown",
+   "pick_label": null,
+   "carryover_salary": 11000,
+   "origin_franchise": "0002",
+   "position": "WR",
+   "mfl_log": {
+    "match": "load_add",
+    "txn_index": 874
+   }
+  },
+  {
+   "seq": 14,
+   "forum_post": 17,
+   "picked_at": "2012-05-20T11:45:00Z",
+   "drafter": "Josh Martel",
+   "franchise_id": "0007",
+   "asset": "player",
+   "player_id": "9902",
+   "player": "Rob Gronkowski",
+   "pick_label": null,
+   "carryover_salary": 40000,
+   "origin_franchise": "0003",
+   "position": "TE",
+   "mfl_log": {
+    "match": "load_add",
+    "txn_index": 871
+   }
+  },
+  {
+   "seq": 15,
+   "forum_post": 18,
+   "picked_at": "2012-05-20T23:35:00Z",
+   "drafter": "Kevin Bousquet",
+   "franchise_id": "0003",
+   "asset": "player",
+   "player_id": "9441",
+   "player": "Percy Harvin",
+   "pick_label": null,
+   "carryover_salary": 32000,
+   "origin_franchise": "0002",
+   "position": "WR",
+   "mfl_log": {
+    "match": "load_add",
+    "txn_index": 866
+   }
+  },
+  {
+   "seq": 16,
+   "forum_post": 19,
+   "picked_at": "2012-05-21T00:34:00Z",
+   "drafter": "Derrick Whitman",
+   "franchise_id": "0002",
+   "asset": "player",
+   "player_id": "8510",
+   "player": "Miles Austin",
+   "pick_label": null,
+   "carryover_salary": 40000,
+   "origin_franchise": "0003",
+   "position": "WR",
+   "mfl_log": {
+    "match": "load_add",
+    "txn_index": 865
+   }
+  },
+  {
+   "seq": 17,
+   "forum_post": 20,
+   "picked_at": "2012-05-21T01:59:00Z",
+   "drafter": "Derrick Whitman",
+   "franchise_id": "0002",
+   "asset": "player",
+   "player_id": "6997",
+   "player": "Jason Witten",
+   "pick_label": null,
+   "carryover_salary": 22000,
+   "origin_franchise": "0006",
+   "position": "TE",
+   "mfl_log": {
+    "match": "load_add",
+    "txn_index": 865
+   }
+  },
+  {
+   "seq": 18,
+   "forum_post": 21,
+   "picked_at": "2012-05-21T16:53:00Z",
+   "drafter": "Kevin Bousquet",
+   "franchise_id": "0003",
+   "asset": "player",
+   "player_id": "9099",
+   "player": "Matt Ryan",
+   "pick_label": null,
+   "carryover_salary": 31000,
+   "origin_franchise": "0006",
+   "position": "QB",
+   "mfl_log": {
+    "match": "load_add",
+    "txn_index": 842
+   }
+  },
+  {
+   "seq": 19,
+   "forum_post": 22,
+   "picked_at": "2012-05-22T00:51:00Z",
+   "drafter": "Josh Martel",
+   "franchise_id": "0007",
+   "asset": "rookie_pick",
+   "player_id": null,
+   "player": null,
+   "pick_label": "1.8",
+   "carryover_salary": null,
+   "origin_franchise": null,
+   "mfl_log": {
+    "match": "not_a_roster_move"
+   }
+  },
+  {
+   "seq": 20,
+   "forum_post": 23,
+   "picked_at": "2012-05-22T01:17:00Z",
+   "drafter": "Steve Bousquet",
+   "franchise_id": "0006",
+   "asset": "player",
+   "player_id": "7516",
+   "player": "Jared Allen",
+   "pick_label": null,
+   "carryover_salary": null,
+   "origin_franchise": "0002",
+   "position": "DE",
+   "mfl_log": {
+    "match": "load_add",
+    "txn_index": 863
+   }
+  },
+  {
+   "seq": 21,
+   "forum_post": 24,
+   "picked_at": "2012-05-22T01:24:00Z",
+   "drafter": "Steve Bousquet",
+   "franchise_id": "0006",
+   "asset": "rookie_pick",
+   "player_id": null,
+   "player": null,
+   "pick_label": "2.1",
+   "carryover_salary": null,
+   "origin_franchise": null,
+   "mfl_log": {
+    "match": "not_a_roster_move"
+   }
+  },
+  {
+   "seq": 22,
+   "forum_post": 25,
+   "picked_at": "2012-05-22T02:16:00Z",
+   "drafter": "Josh Martel",
+   "franchise_id": "0007",
+   "asset": "rookie_pick",
+   "player_id": null,
+   "player": null,
+   "pick_label": "1.10",
+   "carryover_salary": null,
+   "origin_franchise": null,
+   "mfl_log": {
+    "match": "not_a_roster_move"
+   }
+  },
+  {
+   "seq": 23,
+   "forum_post": 26,
+   "picked_at": "2012-05-22T14:42:00Z",
+   "drafter": "Kevin Bousquet",
+   "franchise_id": "0003",
+   "asset": "rookie_pick",
+   "player_id": null,
+   "player": null,
+   "pick_label": "2.2",
+   "carryover_salary": null,
+   "origin_franchise": null,
+   "mfl_log": {
+    "match": "not_a_roster_move"
+   }
+  },
+  {
+   "seq": 24,
+   "forum_post": 27,
+   "picked_at": "2012-05-22T16:30:00Z",
+   "drafter": "Derrick Whitman",
+   "franchise_id": "0002",
+   "asset": "rookie_pick",
+   "player_id": null,
+   "player": null,
+   "pick_label": "2.10",
+   "carryover_salary": null,
+   "origin_franchise": null,
+   "mfl_log": {
+    "match": "not_a_roster_move"
+   }
+  },
+  {
+   "seq": 25,
+   "forum_post": 28,
+   "picked_at": "2012-05-22T18:02:00Z",
+   "drafter": "Kevin Bousquet",
+   "franchise_id": null,
+   "asset": "invalid",
+   "player_id": null,
+   "player": "Chad Greenway",
+   "pick_label": null,
+   "carryover_salary": null,
+   "origin_franchise": null,
+   "mfl_log": {
+    "match": "not_a_roster_move"
+   }
+  },
+  {
+   "seq": 26,
+   "forum_post": 35,
+   "picked_at": "2012-05-22T21:49:00Z",
+   "drafter": "Kevin Bousquet",
+   "franchise_id": "0003",
+   "asset": "player",
+   "player_id": "8664",
+   "player": "LaRon Landry",
+   "pick_label": null,
+   "carryover_salary": 0,
+   "origin_franchise": "0007",
+   "position": "S",
+   "mfl_log": {
+    "match": "load_add",
+    "txn_index": 859
+   }
+  },
+  {
+   "seq": 27,
+   "forum_post": 36,
+   "picked_at": "2012-05-22T22:53:00Z",
+   "drafter": "Josh Martel",
+   "franchise_id": "0007",
+   "asset": "player",
+   "player_id": "7886",
+   "player": "Justin Tuck",
+   "pick_label": null,
+   "carryover_salary": null,
+   "origin_franchise": "0006",
+   "position": "DE",
+   "mfl_log": {
+    "match": "load_add",
+    "txn_index": 857
+   }
+  },
+  {
+   "seq": 28,
+   "forum_post": 37,
+   "picked_at": "2012-05-23T02:01:00Z",
+   "drafter": "Steve Bousquet",
+   "franchise_id": "0006",
+   "asset": "player",
+   "player_id": "3549",
+   "player": "London Fletcher",
+   "pick_label": null,
+   "carryover_salary": null,
+   "origin_franchise": "0007",
+   "position": "LB",
+   "mfl_log": {
+    "match": "load_add",
+    "txn_index": 831
+   }
+  },
+  {
+   "seq": 29,
+   "forum_post": 38,
+   "picked_at": "2012-05-23T02:03:00Z",
+   "drafter": "Steve Bousquet",
+   "franchise_id": "0006",
+   "asset": "player",
+   "player_id": "7414",
+   "player": "Steven Jackson",
+   "pick_label": null,
+   "carryover_salary": 0,
+   "origin_franchise": "0003",
+   "position": "RB",
+   "mfl_log": {
+    "match": "load_add",
+    "txn_index": 854
+   }
+  },
+  {
+   "seq": 30,
+   "forum_post": 39,
+   "picked_at": "2012-05-23T09:41:00Z",
+   "drafter": "Josh Martel",
+   "franchise_id": "0007",
+   "asset": "player",
+   "player_id": "9154",
+   "player": "Tyvon Branch",
+   "pick_label": null,
+   "carryover_salary": null,
+   "origin_franchise": "0006",
+   "position": "S",
+   "mfl_log": {
+    "match": "load_add",
+    "txn_index": 828
+   }
+  },
+  {
+   "seq": 31,
+   "forum_post": 41,
+   "picked_at": "2012-05-23T19:46:00Z",
+   "drafter": "Kevin Bousquet",
+   "franchise_id": "0003",
+   "asset": "player",
+   "player_id": "8284",
+   "player": "Roman Harper",
+   "pick_label": null,
+   "carryover_salary": 0,
+   "origin_franchise": "0007",
+   "position": "S",
+   "mfl_log": {
+    "match": "load_add",
+    "txn_index": 851
+   }
+  },
+  {
+   "seq": 32,
+   "forum_post": 42,
+   "picked_at": "2012-05-23T21:00:00Z",
+   "drafter": "Derrick Whitman",
+   "franchise_id": "0002",
+   "asset": "rookie_pick",
+   "player_id": null,
+   "player": null,
+   "pick_label": "3.1",
+   "carryover_salary": null,
+   "origin_franchise": null,
+   "mfl_log": {
+    "match": "not_a_roster_move"
+   }
+  },
+  {
+   "seq": 33,
+   "forum_post": 43,
+   "picked_at": "2012-05-23T21:00:00Z",
+   "drafter": "Derrick Whitman",
+   "franchise_id": "0002",
+   "asset": "rookie_pick",
+   "player_id": null,
+   "player": null,
+   "pick_label": "3.2",
+   "carryover_salary": null,
+   "origin_franchise": null,
+   "mfl_log": {
+    "match": "not_a_roster_move"
+   }
+  },
+  {
+   "seq": 34,
+   "forum_post": 46,
+   "picked_at": "2012-05-23T23:33:00Z",
+   "drafter": "Kevin Bousquet",
+   "franchise_id": "0003",
+   "asset": "rookie_pick",
+   "player_id": null,
+   "player": null,
+   "pick_label": "3.7",
+   "carryover_salary": null,
+   "origin_franchise": null,
+   "mfl_log": {
+    "match": "not_a_roster_move"
+   }
+  },
+  {
+   "seq": 35,
+   "forum_post": 48,
+   "picked_at": "2012-05-24T00:08:00Z",
+   "drafter": "Josh Martel",
+   "franchise_id": "0007",
+   "asset": "rookie_pick",
+   "player_id": null,
+   "player": null,
+   "pick_label": "3.10",
+   "carryover_salary": null,
+   "origin_franchise": null,
+   "mfl_log": {
+    "match": "not_a_roster_move"
+   }
+  },
+  {
+   "seq": 36,
+   "forum_post": 49,
+   "picked_at": "2012-05-24T00:28:00Z",
+   "drafter": "Steve Bousquet",
+   "franchise_id": "0006",
+   "asset": "rookie_pick",
+   "player_id": null,
+   "player": null,
+   "pick_label": "4.1",
+   "carryover_salary": null,
+   "origin_franchise": null,
+   "mfl_log": {
+    "match": "not_a_roster_move"
+   }
+  },
+  {
+   "seq": 37,
+   "forum_post": 50,
+   "picked_at": "2012-05-24T00:28:00Z",
+   "drafter": "Steve Bousquet",
+   "franchise_id": "0006",
+   "asset": "rookie_pick",
+   "player_id": null,
+   "player": null,
+   "pick_label": "4.2",
+   "carryover_salary": null,
+   "origin_franchise": null,
+   "mfl_log": {
+    "match": "not_a_roster_move"
+   }
+  },
+  {
+   "seq": 38,
+   "forum_post": 51,
+   "picked_at": "2012-05-24T01:04:00Z",
+   "drafter": "Josh Martel",
+   "franchise_id": "0007",
+   "asset": "rookie_pick",
+   "player_id": null,
+   "player": null,
+   "pick_label": "4.7",
+   "carryover_salary": null,
+   "origin_franchise": null,
+   "mfl_log": {
+    "match": "not_a_roster_move"
+   }
+  },
+  {
+   "seq": 39,
+   "forum_post": 52,
+   "picked_at": "2012-05-24T02:26:00Z",
+   "drafter": "Derrick Whitman",
+   "franchise_id": "0002",
+   "asset": "rookie_pick",
+   "player_id": null,
+   "player": null,
+   "pick_label": "5.1",
+   "carryover_salary": null,
+   "origin_franchise": null,
+   "mfl_log": {
+    "match": "not_a_roster_move"
+   }
+  },
+  {
+   "seq": 40,
+   "forum_post": 53,
+   "picked_at": "2012-05-24T02:27:00Z",
+   "drafter": "Derrick Whitman",
+   "franchise_id": "0002",
+   "asset": "rookie_pick",
+   "player_id": null,
+   "player": null,
+   "pick_label": "5.2",
+   "carryover_salary": null,
+   "origin_franchise": null,
+   "mfl_log": {
+    "match": "not_a_roster_move"
+   }
+  },
+  {
+   "seq": 41,
+   "forum_post": 55,
+   "picked_at": "2012-05-24T02:49:00Z",
+   "drafter": "Kevin Bousquet",
+   "franchise_id": "0003",
+   "asset": "player",
+   "player_id": "10296",
+   "player": "Christian Ponder",
+   "pick_label": null,
+   "carryover_salary": 0,
+   "origin_franchise": "0007",
+   "position": "QB",
+   "mfl_log": {
+    "match": "load_add",
+    "txn_index": 825
+   }
+  },
+  {
+   "seq": 42,
+   "forum_post": 56,
+   "picked_at": "2012-05-24T09:40:00Z",
+   "drafter": "Josh Martel",
+   "franchise_id": "0007",
+   "asset": "rookie_pick",
+   "player_id": null,
+   "player": null,
+   "pick_label": "5.7",
+   "carryover_salary": null,
+   "origin_franchise": null,
+   "mfl_log": {
+    "match": "not_a_roster_move"
+   }
+  },
+  {
+   "seq": 43,
+   "forum_post": 57,
+   "picked_at": "2012-05-24T09:59:00Z",
+   "drafter": "Steve Bousquet",
+   "franchise_id": "0006",
+   "asset": "player",
+   "player_id": "7231",
+   "player": "James Harrison",
+   "pick_label": null,
+   "carryover_salary": null,
+   "origin_franchise": "0003",
+   "position": "LB",
+   "mfl_log": {
+    "match": "load_add",
+    "txn_index": 848
+   }
+  },
+  {
+   "seq": 44,
+   "forum_post": 60,
+   "picked_at": "2012-05-24T14:06:00Z",
+   "drafter": "Steve Bousquet",
+   "franchise_id": "0006",
+   "asset": "player",
+   "player_id": "9918",
+   "player": "Emmanuel Sanders",
+   "pick_label": null,
+   "carryover_salary": 5000,
+   "origin_franchise": "0007",
+   "position": "WR",
+   "mfl_log": {
+    "match": "load_add",
+    "txn_index": 848
+   }
+  },
+  {
+   "seq": 45,
+   "forum_post": 61,
+   "picked_at": "2012-05-24T14:14:00Z",
+   "drafter": "Josh Martel",
+   "franchise_id": "0007",
+   "asset": "rookie_pick",
+   "player_id": null,
+   "player": null,
+   "pick_label": "5.10",
+   "carryover_salary": null,
+   "origin_franchise": null,
+   "mfl_log": {
+    "match": "not_a_roster_move"
+   }
+  },
+  {
+   "seq": 46,
+   "forum_post": 65,
+   "picked_at": "2012-05-25T02:10:00Z",
+   "drafter": "Kevin Bousquet",
+   "franchise_id": "0003",
+   "asset": "player",
+   "player_id": "9877",
+   "player": "T.J. Ward",
+   "pick_label": null,
+   "carryover_salary": null,
+   "origin_franchise": "0006",
+   "position": "S",
+   "mfl_log": {
+    "match": "load_add",
+    "txn_index": 826
+   }
+  },
+  {
+   "seq": 47,
+   "forum_post": 66,
+   "picked_at": "2012-05-25T03:02:00Z",
+   "drafter": "Derrick Whitman",
+   "franchise_id": "0002",
+   "asset": "player",
+   "player_id": "8357",
+   "player": "Stephen Tulloch",
+   "pick_label": null,
+   "carryover_salary": null,
+   "origin_franchise": "0007",
+   "position": "LB",
+   "mfl_log": {
+    "match": "load_add",
+    "txn_index": 844
+   }
+  },
+  {
+   "seq": 48,
+   "forum_post": 66,
+   "picked_at": "2012-05-25T03:02:00Z",
+   "drafter": "Derrick Whitman",
+   "franchise_id": "0002",
+   "asset": "player",
+   "player_id": "6938",
+   "player": "Terrell Suggs",
+   "pick_label": null,
+   "carryover_salary": 4000,
+   "origin_franchise": "0002",
+   "position": "DE",
+   "mfl_log": {
+    "match": "same_franchise_no_move"
+   }
+  },
+  {
+   "seq": 49,
+   "forum_post": 76,
+   "picked_at": "2012-05-25T19:01:00Z",
+   "drafter": "Steve Bousquet",
+   "franchise_id": "0006",
+   "asset": "player",
+   "player_id": "3291",
+   "player": "Peyton Manning",
+   "pick_label": null,
+   "carryover_salary": null,
+   "origin_franchise": "0003",
+   "position": "QB",
+   "mfl_log": {
+    "match": null
+   }
+  },
+  {
+   "seq": 50,
+   "forum_post": 80,
+   "picked_at": "2012-05-25T20:18:00Z",
+   "drafter": "Josh Martel",
+   "franchise_id": "0007",
+   "asset": "player",
+   "player_id": "10299",
+   "player": "Daniel Thomas",
+   "pick_label": null,
+   "carryover_salary": 0,
+   "origin_franchise": "0007",
+   "position": "RB",
+   "mfl_log": {
+    "match": "same_franchise_no_move"
+   }
+  },
+  {
+   "seq": 51,
+   "forum_post": 82,
+   "picked_at": "2012-05-25T20:47:00Z",
+   "drafter": "Steve Bousquet",
+   "franchise_id": "0006",
+   "asset": "player",
+   "player_id": "9085",
+   "player": "Mario Manningham",
+   "pick_label": null,
+   "carryover_salary": 0,
+   "origin_franchise": "0007",
+   "position": "WR",
+   "mfl_log": {
+    "match": "load_add",
+    "txn_index": 835
+   }
+  },
+  {
+   "seq": 52,
+   "forum_post": 83,
+   "picked_at": "2012-05-25T20:47:00Z",
+   "drafter": "Steve Bousquet",
+   "franchise_id": "0006",
+   "asset": "player",
+   "player_id": "8359",
+   "player": "Stephen Gostkowski",
+   "pick_label": null,
+   "carryover_salary": 0,
+   "origin_franchise": "0007",
+   "position": "PK",
+   "mfl_log": {
+    "match": "load_add",
+    "txn_index": 835
+   }
+  },
+  {
+   "seq": 53,
+   "forum_post": 84,
+   "picked_at": "2012-05-25T21:40:00Z",
+   "drafter": "Josh Martel",
+   "franchise_id": "0007",
+   "asset": "player",
+   "player_id": "4891",
+   "player": "Michael Vick",
+   "pick_label": null,
+   "carryover_salary": null,
+   "origin_franchise": "0007",
+   "position": "QB",
+   "mfl_log": {
+    "match": "same_franchise_no_move"
+   }
+  },
+  {
+   "seq": 54,
+   "forum_post": 85,
+   "picked_at": "2012-05-26T04:14:00Z",
+   "drafter": "Kevin Bousquet",
+   "franchise_id": "0003",
+   "asset": "player",
+   "player_id": "6982",
+   "player": "Anquan Boldin",
+   "pick_label": null,
+   "carryover_salary": 0,
+   "origin_franchise": "0007",
+   "position": "WR",
+   "mfl_log": {
+    "match": "load_add",
+    "txn_index": 832
+   }
+  },
+  {
+   "seq": 55,
+   "forum_post": 86,
+   "picked_at": "2012-05-26T11:30:00Z",
+   "drafter": "Derrick Whitman",
+   "franchise_id": "0002",
+   "asset": "player",
+   "player_id": "9079",
+   "player": "Felix Jones",
+   "pick_label": null,
+   "carryover_salary": 0,
+   "origin_franchise": "0002",
+   "position": "RB",
+   "mfl_log": {
+    "match": "same_franchise_no_move",
+    "later_drop_txn_index": 841
+   }
+  },
+  {
+   "seq": 56,
+   "forum_post": 86,
+   "picked_at": "2012-05-26T11:30:00Z",
+   "drafter": "Derrick Whitman",
+   "franchise_id": "0002",
+   "asset": "player",
+   "player_id": "10365",
+   "player": "Alex Henery",
+   "pick_label": null,
+   "carryover_salary": null,
+   "origin_franchise": "0006",
+   "position": "PK",
+   "mfl_log": {
+    "match": "load_add",
+    "txn_index": 837
+   }
+  },
+  {
+   "seq": 57,
+   "forum_post": 90,
+   "picked_at": "2012-05-26T14:44:00Z",
+   "drafter": "Kevin Bousquet",
+   "franchise_id": "0003",
+   "asset": "player",
+   "player_id": "8894",
+   "player": "Brandon Fields",
+   "pick_label": null,
+   "carryover_salary": 0,
+   "origin_franchise": "0006",
+   "position": "PN",
+   "mfl_log": {
+    "match": "load_add",
+    "txn_index": 827
+   }
+  },
+  {
+   "seq": 58,
+   "forum_post": 91,
+   "picked_at": "2012-05-26T15:27:00Z",
+   "drafter": "Josh Martel",
+   "franchise_id": "0007",
+   "asset": "player",
+   "player_id": "8144",
+   "player": "Nick Novak",
+   "pick_label": null,
+   "carryover_salary": null,
+   "origin_franchise": "0002",
+   "position": "PK",
+   "mfl_log": {
+    "match": "load_add",
+    "txn_index": 834
+   }
+  },
+  {
+   "seq": 59,
+   "forum_post": 92,
+   "picked_at": "2012-05-26T20:01:00Z",
+   "drafter": "Steve Bousquet",
+   "franchise_id": "0006",
+   "asset": "player",
+   "player_id": "7544",
+   "player": "Michael Turner",
+   "pick_label": null,
+   "carryover_salary": 0,
+   "origin_franchise": "0006",
+   "position": "RB",
+   "mfl_log": {
+    "match": "same_franchise_no_move",
+    "later_drop_txn_index": 824
+   }
+  },
+  {
+   "seq": 60,
+   "forum_post": 92,
+   "picked_at": "2012-05-26T20:01:00Z",
+   "drafter": "Steve Bousquet",
+   "franchise_id": "0006",
+   "asset": "player",
+   "player_id": "7614",
+   "player": "Donnie Jones",
+   "pick_label": null,
+   "carryover_salary": null,
+   "origin_franchise": "0002",
+   "position": "PN",
+   "mfl_log": {
+    "match": "load_add",
+    "txn_index": 824
+   }
+  },
+  {
+   "seq": 61,
+   "forum_post": 93,
+   "picked_at": "2012-05-26T22:33:00Z",
+   "drafter": "Josh Martel",
+   "franchise_id": "0007",
+   "asset": "player",
+   "player_id": "9089",
+   "player": "Rashard Mendenhall",
+   "pick_label": null,
+   "carryover_salary": 6000,
+   "origin_franchise": "0002",
+   "position": "RB",
+   "mfl_log": {
+    "match": "load_add",
+    "txn_index": 834
+   }
+  },
+  {
+   "seq": 62,
+   "forum_post": 100,
+   "picked_at": "2012-05-27T14:29:00Z",
+   "drafter": "Steve Bousquet",
+   "franchise_id": "0006",
+   "asset": "cut_exemption",
+   "player_id": "7544",
+   "player": "Michael Turner",
+   "pick_label": null,
+   "carryover_salary": null,
+   "origin_franchise": null,
+   "position": "RB",
+   "mfl_log": {
+    "match": "load_drop",
+    "txn_index": 824
+   }
+  },
+  {
+   "seq": 63,
+   "forum_post": 102,
+   "picked_at": "2012-05-28T02:42:00Z",
+   "drafter": "Josh Martel",
+   "franchise_id": "0007",
+   "asset": "cut_exemption",
+   "player_id": "9089",
+   "player": "Rashard Mendenhall",
+   "pick_label": null,
+   "carryover_salary": null,
+   "origin_franchise": null,
+   "position": "RB",
+   "mfl_log": {
+    "match": "load_drop",
+    "txn_index": 823
+   }
+  }
+ ],
+ "commissioner_loads": [
+  {
+   "txn_index": 887,
+   "et": "2012-05-17 23:23:28",
+   "ts": 1337311408,
+   "franchise_id": "0006",
+   "added": [],
+   "dropped": [
+    {
+     "player_id": "10273",
+     "name": "Newton, Cam"
+    },
+    {
+     "player_id": "9851",
+     "name": "Mathews, Ryan"
+    },
+    {
+     "player_id": "8657",
+     "name": "Johnson, Calvin"
+    }
+   ]
+  },
+  {
+   "txn_index": 886,
+   "et": "2012-05-17 23:24:08",
+   "ts": 1337311448,
+   "franchise_id": "0002",
+   "added": [
+    {
+     "player_id": "10273",
+     "name": "Newton, Cam"
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "txn_index": 885,
+   "et": "2012-05-17 23:24:38",
+   "ts": 1337311478,
+   "franchise_id": "0007",
+   "added": [
+    {
+     "player_id": "9851",
+     "name": "Mathews, Ryan"
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "txn_index": 884,
+   "et": "2012-05-17 23:25:00",
+   "ts": 1337311500,
+   "franchise_id": "0003",
+   "added": [
+    {
+     "player_id": "8657",
+     "name": "Johnson, Calvin"
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "txn_index": 883,
+   "et": "2012-05-19 14:08:25",
+   "ts": 1337450905,
+   "franchise_id": "0002",
+   "added": [],
+   "dropped": [
+    {
+     "player_id": "7836",
+     "name": "Rodgers, Aaron"
+    }
+   ]
+  },
+  {
+   "txn_index": 882,
+   "et": "2012-05-19 14:08:39",
+   "ts": 1337450919,
+   "franchise_id": "0002",
+   "added": [
+    {
+     "player_id": "7836",
+     "name": "Rodgers, Aaron"
+    }
+   ],
+   "dropped": [
+    {
+     "player_id": "8670",
+     "name": "Lynch, Marshawn"
+    }
+   ]
+  },
+  {
+   "txn_index": 881,
+   "et": "2012-05-19 14:09:03",
+   "ts": 1337450943,
+   "franchise_id": "0002",
+   "added": [],
+   "dropped": [
+    {
+     "player_id": "7836",
+     "name": "Rodgers, Aaron"
+    }
+   ]
+  },
+  {
+   "txn_index": 880,
+   "et": "2012-05-19 14:09:46",
+   "ts": 1337450986,
+   "franchise_id": "0006",
+   "added": [
+    {
+     "player_id": "7836",
+     "name": "Rodgers, Aaron"
+    }
+   ],
+   "dropped": [
+    {
+     "player_id": "10261",
+     "name": "Green, A.J."
+    }
+   ]
+  },
+  {
+   "txn_index": 879,
+   "et": "2012-05-19 14:10:30",
+   "ts": 1337451030,
+   "franchise_id": "0007",
+   "added": [
+    {
+     "player_id": "10261",
+     "name": "Green, A.J."
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "txn_index": 878,
+   "et": "2012-05-19 14:10:55",
+   "ts": 1337451055,
+   "franchise_id": "0003",
+   "added": [
+    {
+     "player_id": "8670",
+     "name": "Lynch, Marshawn"
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "txn_index": 877,
+   "et": "2012-05-19 15:04:28",
+   "ts": 1337454268,
+   "franchise_id": "0003",
+   "added": [],
+   "dropped": [
+    {
+     "player_id": "8301",
+     "name": "Jones-Drew, Maurice"
+    }
+   ]
+  },
+  {
+   "txn_index": 876,
+   "et": "2012-05-19 15:05:52",
+   "ts": 1337454352,
+   "franchise_id": "0002",
+   "added": [
+    {
+     "player_id": "8301",
+     "name": "Jones-Drew, Maurice"
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "txn_index": 875,
+   "et": "2012-05-20 08:06:18",
+   "ts": 1337515578,
+   "franchise_id": "0002",
+   "added": [],
+   "dropped": [
+    {
+     "player_id": "9988",
+     "name": "Brown, Antonio"
+    }
+   ]
+  },
+  {
+   "txn_index": 874,
+   "et": "2012-05-20 08:07:32",
+   "ts": 1337515652,
+   "franchise_id": "0006",
+   "added": [
+    {
+     "player_id": "9988",
+     "name": "Brown, Antonio"
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "txn_index": 873,
+   "et": "2012-05-20 08:08:18",
+   "ts": 1337515698,
+   "franchise_id": "0007",
+   "added": [],
+   "dropped": [
+    {
+     "player_id": "10271",
+     "name": "Jones, Julio"
+    }
+   ]
+  },
+  {
+   "txn_index": 872,
+   "et": "2012-05-20 08:08:51",
+   "ts": 1337515731,
+   "franchise_id": "0003",
+   "added": [],
+   "dropped": [
+    {
+     "player_id": "9902",
+     "name": "Gronkowski, Rob"
+    }
+   ]
+  },
+  {
+   "txn_index": 871,
+   "et": "2012-05-20 08:09:23",
+   "ts": 1337515763,
+   "franchise_id": "0007",
+   "added": [
+    {
+     "player_id": "9902",
+     "name": "Gronkowski, Rob"
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "txn_index": 870,
+   "et": "2012-05-20 08:10:07",
+   "ts": 1337515807,
+   "franchise_id": "0006",
+   "added": [
+    {
+     "player_id": "10271",
+     "name": "Jones, Julio"
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "txn_index": 869,
+   "et": "2012-05-21 06:56:40",
+   "ts": 1337597800,
+   "franchise_id": "0003",
+   "added": [],
+   "dropped": [
+    {
+     "player_id": "8510",
+     "name": "Austin, Miles"
+    }
+   ]
+  },
+  {
+   "txn_index": 868,
+   "et": "2012-05-21 06:59:06",
+   "ts": 1337597946,
+   "franchise_id": "0006",
+   "added": [],
+   "dropped": [
+    {
+     "player_id": "6997",
+     "name": "Witten, Jason"
+    }
+   ]
+  },
+  {
+   "txn_index": 867,
+   "et": "2012-05-21 07:01:14",
+   "ts": 1337598074,
+   "franchise_id": "0002",
+   "added": [],
+   "dropped": [
+    {
+     "player_id": "9441",
+     "name": "Harvin, Percy"
+    }
+   ]
+  },
+  {
+   "txn_index": 866,
+   "et": "2012-05-21 07:01:47",
+   "ts": 1337598107,
+   "franchise_id": "0003",
+   "added": [
+    {
+     "player_id": "9441",
+     "name": "Harvin, Percy"
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "txn_index": 865,
+   "et": "2012-05-21 07:02:25",
+   "ts": 1337598145,
+   "franchise_id": "0002",
+   "added": [
+    {
+     "player_id": "8510",
+     "name": "Austin, Miles"
+    },
+    {
+     "player_id": "6997",
+     "name": "Witten, Jason"
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "txn_index": 864,
+   "et": "2012-05-22 11:25:11",
+   "ts": 1337700311,
+   "franchise_id": "0002",
+   "added": [],
+   "dropped": [
+    {
+     "player_id": "7516",
+     "name": "Allen, Jared"
+    }
+   ]
+  },
+  {
+   "txn_index": 863,
+   "et": "2012-05-22 11:25:37",
+   "ts": 1337700337,
+   "franchise_id": "0006",
+   "added": [
+    {
+     "player_id": "7516",
+     "name": "Allen, Jared"
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "txn_index": 862,
+   "et": "2012-05-22 12:38:23",
+   "ts": 1337704703,
+   "franchise_id": "0007",
+   "added": [],
+   "dropped": [
+    {
+     "player_id": "8258",
+     "name": "Greenway, Chad"
+    }
+   ]
+  },
+  {
+   "txn_index": 861,
+   "et": "2012-05-22 12:38:44",
+   "ts": 1337704724,
+   "franchise_id": "0002",
+   "added": [
+    {
+     "player_id": "8258",
+     "name": "Greenway, Chad"
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "txn_index": 860,
+   "et": "2012-05-24 11:36:59",
+   "ts": 1337873819,
+   "franchise_id": "0007",
+   "added": [],
+   "dropped": [
+    {
+     "player_id": "8664",
+     "name": "Landry, LaRon"
+    }
+   ]
+  },
+  {
+   "txn_index": 859,
+   "et": "2012-05-24 11:37:24",
+   "ts": 1337873844,
+   "franchise_id": "0003",
+   "added": [
+    {
+     "player_id": "8664",
+     "name": "Landry, LaRon"
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "txn_index": 858,
+   "et": "2012-05-24 11:38:20",
+   "ts": 1337873900,
+   "franchise_id": "0006",
+   "added": [],
+   "dropped": [
+    {
+     "player_id": "7886",
+     "name": "Tuck, Justin"
+    }
+   ]
+  },
+  {
+   "txn_index": 857,
+   "et": "2012-05-24 11:39:00",
+   "ts": 1337873940,
+   "franchise_id": "0007",
+   "added": [
+    {
+     "player_id": "7886",
+     "name": "Tuck, Justin"
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "txn_index": 856,
+   "et": "2012-05-24 11:44:19",
+   "ts": 1337874259,
+   "franchise_id": "0007",
+   "added": [],
+   "dropped": [
+    {
+     "player_id": "3549",
+     "name": "Fletcher, London"
+    }
+   ]
+  },
+  {
+   "txn_index": 855,
+   "et": "2012-05-24 11:45:11",
+   "ts": 1337874311,
+   "franchise_id": "0003",
+   "added": [],
+   "dropped": [
+    {
+     "player_id": "7414",
+     "name": "Jackson, Steven"
+    }
+   ]
+  },
+  {
+   "txn_index": 854,
+   "et": "2012-05-24 11:45:40",
+   "ts": 1337874340,
+   "franchise_id": "0006",
+   "added": [
+    {
+     "player_id": "7414",
+     "name": "Jackson, Steven"
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "txn_index": 853,
+   "et": "2012-05-24 11:46:44",
+   "ts": 1337874404,
+   "franchise_id": "0006",
+   "added": [],
+   "dropped": [
+    {
+     "player_id": "9154",
+     "name": "Branch, Tyvon"
+    }
+   ]
+  },
+  {
+   "txn_index": 852,
+   "et": "2012-05-24 11:48:12",
+   "ts": 1337874492,
+   "franchise_id": "0007",
+   "added": [],
+   "dropped": [
+    {
+     "player_id": "8284",
+     "name": "Harper, Roman"
+    }
+   ]
+  },
+  {
+   "txn_index": 851,
+   "et": "2012-05-24 11:48:37",
+   "ts": 1337874517,
+   "franchise_id": "0003",
+   "added": [
+    {
+     "player_id": "8284",
+     "name": "Harper, Roman"
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "txn_index": 850,
+   "et": "2012-05-24 11:49:53",
+   "ts": 1337874593,
+   "franchise_id": "0007",
+   "added": [],
+   "dropped": [
+    {
+     "player_id": "9918",
+     "name": "Sanders, Emmanuel"
+    }
+   ]
+  },
+  {
+   "txn_index": 849,
+   "et": "2012-05-24 11:50:29",
+   "ts": 1337874629,
+   "franchise_id": "0003",
+   "added": [],
+   "dropped": [
+    {
+     "player_id": "7231",
+     "name": "Harrison, James"
+    }
+   ]
+  },
+  {
+   "txn_index": 848,
+   "et": "2012-05-24 11:52:23",
+   "ts": 1337874743,
+   "franchise_id": "0006",
+   "added": [
+    {
+     "player_id": "9918",
+     "name": "Sanders, Emmanuel"
+    },
+    {
+     "player_id": "7231",
+     "name": "Harrison, James"
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "txn_index": 847,
+   "et": "2012-05-25 14:16:21",
+   "ts": 1337969781,
+   "franchise_id": "0007",
+   "added": [],
+   "dropped": [
+    {
+     "player_id": "10296",
+     "name": "Ponder, Christian"
+    }
+   ]
+  },
+  {
+   "txn_index": 846,
+   "et": "2012-05-25 14:19:21",
+   "ts": 1337969961,
+   "franchise_id": "0006",
+   "added": [],
+   "dropped": [
+    {
+     "player_id": "9877",
+     "name": "Ward, T.J."
+    }
+   ]
+  },
+  {
+   "txn_index": 845,
+   "et": "2012-05-25 14:20:59",
+   "ts": 1337970059,
+   "franchise_id": "0007",
+   "added": [],
+   "dropped": [
+    {
+     "player_id": "8357",
+     "name": "Tulloch, Stephen"
+    }
+   ]
+  },
+  {
+   "txn_index": 844,
+   "et": "2012-05-25 14:22:20",
+   "ts": 1337970140,
+   "franchise_id": "0002",
+   "added": [
+    {
+     "player_id": "8357",
+     "name": "Tulloch, Stephen"
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "txn_index": 843,
+   "et": "2012-05-25 14:23:22",
+   "ts": 1337970202,
+   "franchise_id": "0006",
+   "added": [],
+   "dropped": [
+    {
+     "player_id": "9099",
+     "name": "Ryan, Matt"
+    }
+   ]
+  },
+  {
+   "txn_index": 842,
+   "et": "2012-05-25 14:24:28",
+   "ts": 1337970268,
+   "franchise_id": "0003",
+   "added": [
+    {
+     "player_id": "9099",
+     "name": "Ryan, Matt"
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "txn_index": 841,
+   "et": "2012-05-27 08:02:15",
+   "ts": 1338120135,
+   "franchise_id": "0002",
+   "added": [],
+   "dropped": [
+    {
+     "player_id": "9079",
+     "name": "Jones, Felix"
+    },
+    {
+     "player_id": "9089",
+     "name": "Mendenhall, Rashard"
+    },
+    {
+     "player_id": "9822",
+     "name": "Spiller, C.J."
+    },
+    {
+     "player_id": "9269",
+     "name": "Johnson, Stevie"
+    },
+    {
+     "player_id": "10072",
+     "name": "Nelson, David"
+    },
+    {
+     "player_id": "9118",
+     "name": "Nelson, Jordy"
+    },
+    {
+     "player_id": "10205",
+     "name": "Ballard, Jake"
+    },
+    {
+     "player_id": "9058",
+     "name": "Davis, Fred"
+    },
+    {
+     "player_id": "9080",
+     "name": "Keller, Dustin"
+    },
+    {
+     "player_id": "8144",
+     "name": "Novak, Nick"
+    },
+    {
+     "player_id": "7614",
+     "name": "Jones, Donnie"
+    },
+    {
+     "player_id": "7141",
+     "name": "Bell, Yeremiah"
+    }
+   ]
+  },
+  {
+   "txn_index": 840,
+   "et": "2012-05-27 08:09:59",
+   "ts": 1338120599,
+   "franchise_id": "0006",
+   "added": [],
+   "dropped": [
+    {
+     "player_id": "7922",
+     "name": "Jacobs, Brandon"
+    },
+    {
+     "player_id": "10369",
+     "name": "Powell, Bilal"
+    },
+    {
+     "player_id": "9101",
+     "name": "Stewart, Jonathan"
+    },
+    {
+     "player_id": "10376",
+     "name": "White, Johnny"
+    },
+    {
+     "player_id": "9874",
+     "name": "Ford, Jacoby"
+    },
+    {
+     "player_id": "8776",
+     "name": "Jones, James"
+    },
+    {
+     "player_id": "10365",
+     "name": "Henery, Alex"
+    },
+    {
+     "player_id": "8894",
+     "name": "Fields, Brandon"
+    },
+    {
+     "player_id": "7066",
+     "name": "Mathis, Robert"
+    },
+    {
+     "player_id": "9517",
+     "name": "Levy, DeAndre"
+    },
+    {
+     "player_id": "9330",
+     "name": "Woodyard, Wesley"
+    }
+   ]
+  },
+  {
+   "txn_index": 839,
+   "et": "2012-05-27 08:11:09",
+   "ts": 1338120669,
+   "franchise_id": "0007",
+   "added": [],
+   "dropped": [
+    {
+     "player_id": "8252",
+     "name": "Cutler, Jay"
+    },
+    {
+     "player_id": "10355",
+     "name": "Helu, Roy"
+    },
+    {
+     "player_id": "5656",
+     "name": "Jones, Thomas"
+    },
+    {
+     "player_id": "3367",
+     "name": "Ward, Hines"
+    },
+    {
+     "player_id": "7236",
+     "name": "Gates, Antonio"
+    },
+    {
+     "player_id": "9787",
+     "name": "Moore, Evan"
+    },
+    {
+     "player_id": "8359",
+     "name": "Gostkowski, Stephen"
+    },
+    {
+     "player_id": "10523",
+     "name": "Conley, T.J."
+    },
+    {
+     "player_id": "7958",
+     "name": "Cole, Trent"
+    },
+    {
+     "player_id": "10272",
+     "name": "Watt, J.J."
+    }
+   ]
+  },
+  {
+   "txn_index": 838,
+   "et": "2012-05-27 08:12:07",
+   "ts": 1338120727,
+   "franchise_id": "0003",
+   "added": [],
+   "dropped": [
+    {
+     "player_id": "3445",
+     "name": "Hasselbeck, Matt"
+    },
+    {
+     "player_id": "7813",
+     "name": "Smith, Alex"
+    },
+    {
+     "player_id": "6541",
+     "name": "Gaffney, Jabar"
+    },
+    {
+     "player_id": "9452",
+     "name": "Heyward-Bey, Darrius"
+    },
+    {
+     "player_id": "10109",
+     "name": "Parker, Preston"
+    },
+    {
+     "player_id": "8687",
+     "name": "Olsen, Greg"
+    },
+    {
+     "player_id": "8074",
+     "name": "Bironas, Rob"
+    },
+    {
+     "player_id": "4890",
+     "name": "Baker, Jason"
+    },
+    {
+     "player_id": "9236",
+     "name": "Rubin, Ahtyba"
+    },
+    {
+     "player_id": "7972",
+     "name": "Boley, Michael"
+    },
+    {
+     "player_id": "10280",
+     "name": "Kerrigan, Ryan"
+    },
+    {
+     "player_id": "8689",
+     "name": "Woodley, LaMarr"
+    },
+    {
+     "player_id": "8693",
+     "name": "Houston, Chris"
+    },
+    {
+     "player_id": "8387",
+     "name": "Landry, Dawan"
+    },
+    {
+     "player_id": "8121",
+     "name": "Wilson, George"
+    }
+   ]
+  },
+  {
+   "txn_index": 837,
+   "et": "2012-05-27 08:13:28",
+   "ts": 1338120808,
+   "franchise_id": "0002",
+   "added": [
+    {
+     "player_id": "10365",
+     "name": "Henery, Alex"
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "txn_index": 836,
+   "et": "2012-05-27 08:17:55",
+   "ts": 1338121075,
+   "franchise_id": "0007",
+   "added": [],
+   "dropped": [
+    {
+     "player_id": "9085",
+     "name": "Manningham, Mario"
+    }
+   ]
+  },
+  {
+   "txn_index": 835,
+   "et": "2012-05-27 08:18:21",
+   "ts": 1338121101,
+   "franchise_id": "0006",
+   "added": [
+    {
+     "player_id": "8359",
+     "name": "Gostkowski, Stephen"
+    },
+    {
+     "player_id": "9085",
+     "name": "Manningham, Mario"
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "txn_index": 834,
+   "et": "2012-05-27 08:22:24",
+   "ts": 1338121344,
+   "franchise_id": "0007",
+   "added": [
+    {
+     "player_id": "8144",
+     "name": "Novak, Nick"
+    },
+    {
+     "player_id": "9089",
+     "name": "Mendenhall, Rashard"
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "txn_index": 833,
+   "et": "2012-05-27 08:25:51",
+   "ts": 1338121551,
+   "franchise_id": "0007",
+   "added": [],
+   "dropped": [
+    {
+     "player_id": "6982",
+     "name": "Boldin, Anquan"
+    }
+   ]
+  },
+  {
+   "txn_index": 832,
+   "et": "2012-05-27 08:30:10",
+   "ts": 1338121810,
+   "franchise_id": "0003",
+   "added": [
+    {
+     "player_id": "6982",
+     "name": "Boldin, Anquan"
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "txn_index": 831,
+   "et": "2012-05-27 09:27:37",
+   "ts": 1338125257,
+   "franchise_id": "0006",
+   "added": [
+    {
+     "player_id": "3549",
+     "name": "Fletcher, London"
+    }
+   ],
+   "dropped": [
+    {
+     "player_id": "8662",
+     "name": "Revis, Darrelle"
+    }
+   ]
+  },
+  {
+   "txn_index": 830,
+   "et": "2012-05-27 09:28:19",
+   "ts": 1338125299,
+   "franchise_id": "0002",
+   "added": [],
+   "dropped": [
+    {
+     "player_id": "10313",
+     "name": "Dalton, Andy"
+    }
+   ]
+  },
+  {
+   "txn_index": 829,
+   "et": "2012-05-27 09:29:18",
+   "ts": 1338125358,
+   "franchise_id": "0007",
+   "added": [],
+   "dropped": [
+    {
+     "player_id": "4895",
+     "name": "Tomlinson, LaDainian"
+    }
+   ]
+  },
+  {
+   "txn_index": 828,
+   "et": "2012-05-27 09:30:05",
+   "ts": 1338125405,
+   "franchise_id": "0007",
+   "added": [
+    {
+     "player_id": "9154",
+     "name": "Branch, Tyvon"
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "txn_index": 827,
+   "et": "2012-05-27 09:31:05",
+   "ts": 1338125465,
+   "franchise_id": "0003",
+   "added": [
+    {
+     "player_id": "8894",
+     "name": "Fields, Brandon"
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "txn_index": 826,
+   "et": "2012-05-27 09:32:08",
+   "ts": 1338125528,
+   "franchise_id": "0003",
+   "added": [
+    {
+     "player_id": "9877",
+     "name": "Ward, T.J."
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "txn_index": 825,
+   "et": "2012-05-27 09:32:48",
+   "ts": 1338125568,
+   "franchise_id": "0003",
+   "added": [
+    {
+     "player_id": "10296",
+     "name": "Ponder, Christian"
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "txn_index": 824,
+   "et": "2012-05-27 12:04:42",
+   "ts": 1338134682,
+   "franchise_id": "0006",
+   "added": [
+    {
+     "player_id": "7614",
+     "name": "Jones, Donnie"
+    }
+   ],
+   "dropped": [
+    {
+     "player_id": "7544",
+     "name": "Turner, Michael"
+    }
+   ]
+  },
+  {
+   "txn_index": 823,
+   "et": "2012-05-27 23:01:50",
+   "ts": 1338174110,
+   "franchise_id": "0007",
+   "added": [],
+   "dropped": [
+    {
+     "player_id": "9089",
+     "name": "Mendenhall, Rashard"
+    }
+   ]
+  }
+ ],
+ "roster_snapshot_note": "The local MFL copy has no 2012 weekly roster snapshots, so this record cannot be checked against a later roster; the MFL load rows are the log evidence."
+}

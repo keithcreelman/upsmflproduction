@@ -1,0 +1,1211 @@
+{
+ "_README": "The 2022 mid-season takeovers of 0002 (AJ Balderelli out, Derrick Whitman in) and 0005 (Rico Balderelli out, Eric Martel in) were implemented through a two-owner SNAKE DRAFT of the departing owners' players and picks. The draft ran in the league Slack on 2022-08-16 (evening) and 2022-08-17 (to about 9:45 PM ET); Whitman held the first pick and Martel chose his division (dice roll, 08-14). The commissioner then moved the drafted assets to the right franchises on the morning of 2022-08-18 as ONE commissioner trade between the two franchises (txn 1117, 07:31:19 ET), after which trade restrictions were lifted. The 'trades' below are therefore the NET cross-franchise moves of that draft, not a pure roster swap: a player an owner drafted from the roster he already held did not move. Keith ruling 2026-12-06 (#1329 decision 2): both takeovers effective 2022-08-18T11:31:19Z, the trade's own time (unchanged). Evidence: MFL transaction log txn 1117 and the players table; the draft chronology comes from Keith's private Slack export (restricted; content not reproduced here). The pick-by-pick order is not yet recorded in this repository. No MFL data was changed.",
+ "event": "2022 mid-season replacement swap (0002 and 0005)",
+ "log_season": 2022,
+ "ruling": "Keith 2026-12-06 (#1329 decision 2); tag the trade as dispersal mechanics (decision 'tag', 2026-12-06).",
+ "effective_at": "2022-08-18T11:31:19Z",
+ "participants": [
+  {
+   "franchise_id": "0002",
+   "outgoing": "AJ Balderelli",
+   "incoming": "Derrick Whitman"
+  },
+  {
+   "franchise_id": "0005",
+   "outgoing": "Rico Balderelli",
+   "incoming": "Eric Martel"
+  }
+ ],
+ "trades": [
+  {
+   "txn_index": 1117,
+   "et": "2022-08-18 07:31:19",
+   "ts": 1660822279,
+   "by_commish": true,
+   "franchise_a": "0002",
+   "franchise_a_gave_up": [
+    {
+     "kind": "player",
+     "player_id": "15252",
+     "name": "Mills, Davis",
+     "position": "QB"
+    },
+    {
+     "kind": "player",
+     "player_id": "15692",
+     "name": "Pickett, Kenny",
+     "position": "QB"
+    },
+    {
+     "kind": "player",
+     "player_id": "12140",
+     "name": "Winston, Jameis",
+     "position": "QB"
+    },
+    {
+     "kind": "player",
+     "player_id": "15715",
+     "name": "Cook, James",
+     "position": "RB"
+    },
+    {
+     "kind": "player",
+     "player_id": "14075",
+     "name": "Harris, Damien",
+     "position": "RB"
+    },
+    {
+     "kind": "player",
+     "player_id": "15271",
+     "name": "Herbert, Khalil",
+     "position": "RB"
+    },
+    {
+     "kind": "player",
+     "player_id": "15717",
+     "name": "Pierce, Dameon",
+     "position": "RB"
+    },
+    {
+     "kind": "player",
+     "player_id": "13814",
+     "name": "Scott, Boston",
+     "position": "RB"
+    },
+    {
+     "kind": "player",
+     "player_id": "14840",
+     "name": "Aiyuk, Brandon",
+     "position": "WR"
+    },
+    {
+     "kind": "player",
+     "player_id": "11679",
+     "name": "Beckham, Odell",
+     "position": "WR"
+    },
+    {
+     "kind": "player",
+     "player_id": "11680",
+     "name": "Landry, Jarvis",
+     "position": "WR"
+    },
+    {
+     "kind": "player",
+     "player_id": "13377",
+     "name": "Patrick, Tim",
+     "position": "WR"
+    },
+    {
+     "kind": "player",
+     "player_id": "15761",
+     "name": "Shakir, Khalil",
+     "position": "WR"
+    },
+    {
+     "kind": "player",
+     "player_id": "13192",
+     "name": "Njoku, David",
+     "position": "TE"
+    },
+    {
+     "kind": "player",
+     "player_id": "11647",
+     "name": "Thomas, Logan",
+     "position": "TE"
+    },
+    {
+     "kind": "player",
+     "player_id": "9310",
+     "name": "Kern, Brett",
+     "position": "PN"
+    },
+    {
+     "kind": "player",
+     "player_id": "13284",
+     "name": "Hendrickson, Trey",
+     "position": "DE"
+    },
+    {
+     "kind": "player",
+     "player_id": "15853",
+     "name": "Mafe, Boye",
+     "position": "DE"
+    },
+    {
+     "kind": "player",
+     "player_id": "15815",
+     "name": "Walker, Travon",
+     "position": "DE"
+    },
+    {
+     "kind": "player",
+     "player_id": "14167",
+     "name": "Allen, Josh",
+     "position": "LB"
+    },
+    {
+     "kind": "player",
+     "player_id": "11721",
+     "name": "Mack, Khalil",
+     "position": "LB"
+    },
+    {
+     "kind": "player",
+     "player_id": "15378",
+     "name": "Oweh, Jayson",
+     "position": "LB"
+    },
+    {
+     "kind": "player",
+     "player_id": "15806",
+     "name": "Thibodeaux, Kayvon",
+     "position": "LB"
+    },
+    {
+     "kind": "player",
+     "player_id": "15834",
+     "name": "Hamilton, Kyle",
+     "position": "S"
+    },
+    {
+     "kind": "player",
+     "player_id": "11317",
+     "name": "Poyer, Jordan",
+     "position": "S"
+    },
+    {
+     "kind": "player",
+     "player_id": "14518",
+     "name": "Thompson, Jalen",
+     "position": "S"
+    }
+   ],
+   "franchise_b": "0005",
+   "franchise_b_gave_up": [
+    {
+     "kind": "player",
+     "player_id": "9099",
+     "name": "Ryan, Matt",
+     "position": "QB"
+    },
+    {
+     "kind": "player",
+     "player_id": "14778",
+     "name": "Tagovailoa, Tua",
+     "position": "QB"
+    },
+    {
+     "kind": "player",
+     "player_id": "15239",
+     "name": "Wilson, Zach",
+     "position": "QB"
+    },
+    {
+     "kind": "player",
+     "player_id": "15258",
+     "name": "Carter, Michael",
+     "position": "RB"
+    },
+    {
+     "kind": "player",
+     "player_id": "14810",
+     "name": "Vaughn, Ke'Shawn",
+     "position": "RB"
+    },
+    {
+     "kind": "player",
+     "player_id": "15752",
+     "name": "Burks, Treylon",
+     "position": "WR"
+    },
+    {
+     "kind": "player",
+     "player_id": "10308",
+     "name": "Cobb, Randall",
+     "position": "WR"
+    },
+    {
+     "kind": "player",
+     "player_id": "12175",
+     "name": "Cooper, Amari",
+     "position": "WR"
+    },
+    {
+     "kind": "player",
+     "player_id": "13153",
+     "name": "Davis, Corey",
+     "position": "WR"
+    },
+    {
+     "kind": "player",
+     "player_id": "10738",
+     "name": "Jones, Marvin",
+     "position": "WR"
+    },
+    {
+     "kind": "player",
+     "player_id": "15759",
+     "name": "Metchie, John",
+     "position": "WR"
+    },
+    {
+     "kind": "player",
+     "player_id": "13629",
+     "name": "Ridley, Calvin",
+     "position": "WR"
+    },
+    {
+     "kind": "player",
+     "player_id": "15763",
+     "name": "Ross, Justyn",
+     "position": "WR"
+    },
+    {
+     "kind": "player",
+     "player_id": "15873",
+     "name": "Bellinger, Daniel",
+     "position": "TE"
+    },
+    {
+     "kind": "player",
+     "player_id": "14137",
+     "name": "Fant, Noah",
+     "position": "TE"
+    },
+    {
+     "kind": "player",
+     "player_id": "12678",
+     "name": "Higbee, Tyler",
+     "position": "TE"
+    },
+    {
+     "kind": "player",
+     "player_id": "14489",
+     "name": "Gillan, Jamie",
+     "position": "PN"
+    },
+    {
+     "kind": "player",
+     "player_id": "15817",
+     "name": "Davis, Jordan",
+     "position": "DT"
+    },
+    {
+     "kind": "player",
+     "player_id": "13230",
+     "name": "Adams, Jamal",
+     "position": "S"
+    },
+    {
+     "kind": "player",
+     "player_id": "13737",
+     "name": "Bates, Jessie",
+     "position": "S"
+    },
+    {
+     "kind": "player",
+     "player_id": "13747",
+     "name": "Walker, Tracy",
+     "position": "S"
+    },
+    {
+     "token": "FP_0005_2023_1",
+     "kind": "future_pick",
+     "original_franchise": "0005",
+     "year": 2023,
+     "round": 1
+    },
+    {
+     "token": "FP_0005_2023_2",
+     "kind": "future_pick",
+     "original_franchise": "0005",
+     "year": 2023,
+     "round": 2
+    },
+    {
+     "token": "FP_0005_2023_3",
+     "kind": "future_pick",
+     "original_franchise": "0005",
+     "year": 2023,
+     "round": 3
+    },
+    {
+     "token": "FP_0006_2023_3",
+     "kind": "future_pick",
+     "original_franchise": "0006",
+     "year": 2023,
+     "round": 3
+    },
+    {
+     "token": "FP_0005_2023_4",
+     "kind": "future_pick",
+     "original_franchise": "0005",
+     "year": 2023,
+     "round": 4
+    },
+    {
+     "token": "FP_0005_2023_5",
+     "kind": "future_pick",
+     "original_franchise": "0005",
+     "year": 2023,
+     "round": 5
+    }
+   ],
+   "moves": [
+    {
+     "kind": "player",
+     "player_id": "15252",
+     "name": "Mills, Davis",
+     "position": "QB",
+     "from_franchise": "0002",
+     "to_franchise": "0005",
+     "to_owner_after": "Eric Martel",
+     "from_owner_before": "AJ Balderelli",
+     "week1_roster": {
+      "franchise_id": "0005",
+      "salary": 2000,
+      "contract_info": "CL 3| TCV 6K",
+      "contract_status": "Rookie"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "kind": "player",
+     "player_id": "15692",
+     "name": "Pickett, Kenny",
+     "position": "QB",
+     "from_franchise": "0002",
+     "to_franchise": "0005",
+     "to_owner_after": "Eric Martel",
+     "from_owner_before": "AJ Balderelli",
+     "week1_roster": {
+      "franchise_id": "0005",
+      "salary": 5000,
+      "contract_info": "CL 3| TCV 15K| AAV 5K",
+      "contract_status": "Rookie"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "kind": "player",
+     "player_id": "12140",
+     "name": "Winston, Jameis",
+     "position": "QB",
+     "from_franchise": "0002",
+     "to_franchise": "0005",
+     "to_owner_after": "Eric Martel",
+     "from_owner_before": "AJ Balderelli",
+     "week1_roster": {
+      "franchise_id": "0005",
+      "salary": 33000,
+      "contract_info": "CL 3| TCV 36K| AAV 12K| Y1-33 Y2-1 Y3-2 ",
+      "contract_status": "FL"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "kind": "player",
+     "player_id": "15715",
+     "name": "Cook, James",
+     "position": "RB",
+     "from_franchise": "0002",
+     "to_franchise": "0005",
+     "to_owner_after": "Eric Martel",
+     "from_owner_before": "AJ Balderelli",
+     "week1_roster": {
+      "franchise_id": "0007",
+      "salary": 7000,
+      "contract_info": "CL 3| TCV 21K| AAV 7K",
+      "contract_status": "Rookie"
+     },
+     "week1_check": "elsewhere"
+    },
+    {
+     "kind": "player",
+     "player_id": "14075",
+     "name": "Harris, Damien",
+     "position": "RB",
+     "from_franchise": "0002",
+     "to_franchise": "0005",
+     "to_owner_after": "Eric Martel",
+     "from_owner_before": "AJ Balderelli",
+     "week1_roster": {
+      "franchise_id": "0004",
+      "salary": 15000,
+      "contract_info": "CL 2| TCV 40K| AAV 15K/25K| Y1-15 Y2-25",
+      "contract_status": "Veteran"
+     },
+     "week1_check": "elsewhere"
+    },
+    {
+     "kind": "player",
+     "player_id": "15271",
+     "name": "Herbert, Khalil",
+     "position": "RB",
+     "from_franchise": "0002",
+     "to_franchise": "0005",
+     "to_owner_after": "Eric Martel",
+     "from_owner_before": "AJ Balderelli",
+     "week1_roster": {
+      "franchise_id": "0005",
+      "salary": 2000,
+      "contract_info": "CL 3| TCV 6K",
+      "contract_status": "Rookie"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "kind": "player",
+     "player_id": "15717",
+     "name": "Pierce, Dameon",
+     "position": "RB",
+     "from_franchise": "0002",
+     "to_franchise": "0005",
+     "to_owner_after": "Eric Martel",
+     "from_owner_before": "AJ Balderelli",
+     "week1_roster": {
+      "franchise_id": "0003",
+      "salary": 5000,
+      "contract_info": "CL 3| TCV 15K| AAV 5K",
+      "contract_status": "Rookie"
+     },
+     "week1_check": "elsewhere"
+    },
+    {
+     "kind": "player",
+     "player_id": "13814",
+     "name": "Scott, Boston",
+     "position": "RB",
+     "from_franchise": "0002",
+     "to_franchise": "0005",
+     "to_owner_after": "Eric Martel",
+     "from_owner_before": "AJ Balderelli",
+     "week1_roster": {
+      "franchise_id": "0001",
+      "salary": 1000,
+      "contract_info": "CL 1",
+      "contract_status": "WW"
+     },
+     "week1_check": "elsewhere"
+    },
+    {
+     "kind": "player",
+     "player_id": "14840",
+     "name": "Aiyuk, Brandon",
+     "position": "WR",
+     "from_franchise": "0002",
+     "to_franchise": "0005",
+     "to_owner_after": "Eric Martel",
+     "from_owner_before": "AJ Balderelli",
+     "week1_roster": {
+      "franchise_id": "0005",
+      "salary": 5000,
+      "contract_info": "CL 3| TCV 15K",
+      "contract_status": "Rookie"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "kind": "player",
+     "player_id": "11679",
+     "name": "Beckham, Odell",
+     "position": "WR",
+     "from_franchise": "0002",
+     "to_franchise": "0005",
+     "to_owner_after": "Eric Martel",
+     "from_owner_before": "AJ Balderelli",
+     "week1_roster": {
+      "franchise_id": "0005",
+      "salary": 5000,
+      "contract_info": "CL 3| TCV 15K| AAV 5K",
+      "contract_status": "Veteran"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "kind": "player",
+     "player_id": "11680",
+     "name": "Landry, Jarvis",
+     "position": "WR",
+     "from_franchise": "0002",
+     "to_franchise": "0005",
+     "to_owner_after": "Eric Martel",
+     "from_owner_before": "AJ Balderelli",
+     "week1_roster": {
+      "franchise_id": "0005",
+      "salary": 1000,
+      "contract_info": "CL 1",
+      "contract_status": "WW"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "kind": "player",
+     "player_id": "13377",
+     "name": "Patrick, Tim",
+     "position": "WR",
+     "from_franchise": "0002",
+     "to_franchise": "0005",
+     "to_owner_after": "Eric Martel",
+     "from_owner_before": "AJ Balderelli",
+     "week1_roster": {
+      "franchise_id": "0005",
+      "salary": 1000,
+      "contract_info": "CL 1",
+      "contract_status": "WW"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "kind": "player",
+     "player_id": "15761",
+     "name": "Shakir, Khalil",
+     "position": "WR",
+     "from_franchise": "0002",
+     "to_franchise": "0005",
+     "to_owner_after": "Eric Martel",
+     "from_owner_before": "AJ Balderelli",
+     "week1_roster": {
+      "franchise_id": "0005",
+      "salary": 2000,
+      "contract_info": "CL 3| TCV 6K| AAV 2K",
+      "contract_status": "Rookie"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "kind": "player",
+     "player_id": "13192",
+     "name": "Njoku, David",
+     "position": "TE",
+     "from_franchise": "0002",
+     "to_franchise": "0005",
+     "to_owner_after": "Eric Martel",
+     "from_owner_before": "AJ Balderelli",
+     "week1_roster": {
+      "franchise_id": "0005",
+      "salary": 3000,
+      "contract_info": "CL 3| TCV 9K| AAV 3K",
+      "contract_status": "Veteran"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "kind": "player",
+     "player_id": "11647",
+     "name": "Thomas, Logan",
+     "position": "TE",
+     "from_franchise": "0002",
+     "to_franchise": "0005",
+     "to_owner_after": "Eric Martel",
+     "from_owner_before": "AJ Balderelli",
+     "week1_roster": {
+      "franchise_id": "0005",
+      "salary": 11000,
+      "contract_info": "CL 2| TCV 16K| AAV 11K| Y1-5 Y2-11",
+      "contract_status": "Veteran"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "kind": "player",
+     "player_id": "9310",
+     "name": "Kern, Brett",
+     "position": "PN",
+     "from_franchise": "0002",
+     "to_franchise": "0005",
+     "to_owner_after": "Eric Martel",
+     "from_owner_before": "AJ Balderelli",
+     "week1_roster": null,
+     "week1_check": "not_on_any_week1_roster"
+    },
+    {
+     "kind": "player",
+     "player_id": "13284",
+     "name": "Hendrickson, Trey",
+     "position": "DE",
+     "from_franchise": "0002",
+     "to_franchise": "0005",
+     "to_owner_after": "Eric Martel",
+     "from_owner_before": "AJ Balderelli",
+     "week1_roster": {
+      "franchise_id": "0005",
+      "salary": 1000,
+      "contract_info": "CL 1",
+      "contract_status": "WW"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "kind": "player",
+     "player_id": "15853",
+     "name": "Mafe, Boye",
+     "position": "DE",
+     "from_franchise": "0002",
+     "to_franchise": "0005",
+     "to_owner_after": "Eric Martel",
+     "from_owner_before": "AJ Balderelli",
+     "week1_roster": {
+      "franchise_id": "0005",
+      "salary": 1000,
+      "contract_info": "CL 3| TCV 3K| AAV 1K",
+      "contract_status": "Rookie"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "kind": "player",
+     "player_id": "15815",
+     "name": "Walker, Travon",
+     "position": "DE",
+     "from_franchise": "0002",
+     "to_franchise": "0005",
+     "to_owner_after": "Eric Martel",
+     "from_owner_before": "AJ Balderelli",
+     "week1_roster": {
+      "franchise_id": "0004",
+      "salary": 2000,
+      "contract_info": "CL 3| TCV 6K| AAV 2K",
+      "contract_status": "Rookie"
+     },
+     "week1_check": "elsewhere"
+    },
+    {
+     "kind": "player",
+     "player_id": "14167",
+     "name": "Allen, Josh",
+     "position": "LB",
+     "from_franchise": "0002",
+     "to_franchise": "0005",
+     "to_owner_after": "Eric Martel",
+     "from_owner_before": "AJ Balderelli",
+     "week1_roster": {
+      "franchise_id": "0005",
+      "salary": 1000,
+      "contract_info": "CL 1",
+      "contract_status": "WW"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "kind": "player",
+     "player_id": "11721",
+     "name": "Mack, Khalil",
+     "position": "LB",
+     "from_franchise": "0002",
+     "to_franchise": "0005",
+     "to_owner_after": "Eric Martel",
+     "from_owner_before": "AJ Balderelli",
+     "week1_roster": null,
+     "week1_check": "not_on_any_week1_roster"
+    },
+    {
+     "kind": "player",
+     "player_id": "15378",
+     "name": "Oweh, Jayson",
+     "position": "LB",
+     "from_franchise": "0002",
+     "to_franchise": "0005",
+     "to_owner_after": "Eric Martel",
+     "from_owner_before": "AJ Balderelli",
+     "week1_roster": {
+      "franchise_id": "0005",
+      "salary": 1000,
+      "contract_info": "CL 3| TCV 3K",
+      "contract_status": "Rookie"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "kind": "player",
+     "player_id": "15806",
+     "name": "Thibodeaux, Kayvon",
+     "position": "LB",
+     "from_franchise": "0002",
+     "to_franchise": "0005",
+     "to_owner_after": "Eric Martel",
+     "from_owner_before": "AJ Balderelli",
+     "week1_roster": {
+      "franchise_id": "0007",
+      "salary": 2000,
+      "contract_info": "CL 3| TCV 6K| AAV 2K",
+      "contract_status": "Rookie"
+     },
+     "week1_check": "elsewhere"
+    },
+    {
+     "kind": "player",
+     "player_id": "15834",
+     "name": "Hamilton, Kyle",
+     "position": "S",
+     "from_franchise": "0002",
+     "to_franchise": "0005",
+     "to_owner_after": "Eric Martel",
+     "from_owner_before": "AJ Balderelli",
+     "week1_roster": {
+      "franchise_id": "0007",
+      "salary": 2000,
+      "contract_info": "CL 3| TCV 6K| AAV 2K",
+      "contract_status": "Rookie"
+     },
+     "week1_check": "elsewhere"
+    },
+    {
+     "kind": "player",
+     "player_id": "11317",
+     "name": "Poyer, Jordan",
+     "position": "S",
+     "from_franchise": "0002",
+     "to_franchise": "0005",
+     "to_owner_after": "Eric Martel",
+     "from_owner_before": "AJ Balderelli",
+     "week1_roster": {
+      "franchise_id": "0005",
+      "salary": 1000,
+      "contract_info": "CL 1",
+      "contract_status": "WW"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "kind": "player",
+     "player_id": "14518",
+     "name": "Thompson, Jalen",
+     "position": "S",
+     "from_franchise": "0002",
+     "to_franchise": "0005",
+     "to_owner_after": "Eric Martel",
+     "from_owner_before": "AJ Balderelli",
+     "week1_roster": {
+      "franchise_id": "0005",
+      "salary": 2000,
+      "contract_info": "CL 3| TCV 6K| AAV 2K",
+      "contract_status": "Veteran"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "kind": "player",
+     "player_id": "9099",
+     "name": "Ryan, Matt",
+     "position": "QB",
+     "from_franchise": "0005",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Rico Balderelli",
+     "week1_roster": {
+      "franchise_id": "0002",
+      "salary": 28000,
+      "contract_info": "CL 1",
+      "contract_status": "Veteran"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "kind": "player",
+     "player_id": "14778",
+     "name": "Tagovailoa, Tua",
+     "position": "QB",
+     "from_franchise": "0005",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Rico Balderelli",
+     "week1_roster": {
+      "franchise_id": "0002",
+      "salary": 40000,
+      "contract_info": "CL 3| TCV 87K| AAV 29K| Y1-40 Y2-29 Y3-18",
+      "contract_status": "FL"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "kind": "player",
+     "player_id": "15239",
+     "name": "Wilson, Zach",
+     "position": "QB",
+     "from_franchise": "0005",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Rico Balderelli",
+     "week1_roster": {
+      "franchise_id": "0002",
+      "salary": 5000,
+      "contract_info": "CL 3| TCV 15K",
+      "contract_status": "Rookie"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "kind": "player",
+     "player_id": "15258",
+     "name": "Carter, Michael",
+     "position": "RB",
+     "from_franchise": "0005",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Rico Balderelli",
+     "week1_roster": {
+      "franchise_id": "0002",
+      "salary": 5000,
+      "contract_info": "CL 3| TCV 15K",
+      "contract_status": "Rookie"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "kind": "player",
+     "player_id": "14810",
+     "name": "Vaughn, Ke'Shawn",
+     "position": "RB",
+     "from_franchise": "0005",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Rico Balderelli",
+     "week1_roster": {
+      "franchise_id": "0002",
+      "salary": 5000,
+      "contract_info": "CL 3| TCV 15K",
+      "contract_status": "Rookie"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "kind": "player",
+     "player_id": "15752",
+     "name": "Burks, Treylon",
+     "position": "WR",
+     "from_franchise": "0005",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Rico Balderelli",
+     "week1_roster": {
+      "franchise_id": "0002",
+      "salary": 5000,
+      "contract_info": "CL 3| TCV 15K| AAV 5K",
+      "contract_status": "Rookie"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "kind": "player",
+     "player_id": "10308",
+     "name": "Cobb, Randall",
+     "position": "WR",
+     "from_franchise": "0005",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Rico Balderelli",
+     "week1_roster": null,
+     "week1_check": "not_on_any_week1_roster"
+    },
+    {
+     "kind": "player",
+     "player_id": "12175",
+     "name": "Cooper, Amari",
+     "position": "WR",
+     "from_franchise": "0005",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Rico Balderelli",
+     "week1_roster": {
+      "franchise_id": "0002",
+      "salary": 40000,
+      "contract_info": "CL 2| TCV 54K| AAV 27K| Y1-40 Y2-14",
+      "contract_status": "FL"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "kind": "player",
+     "player_id": "13153",
+     "name": "Davis, Corey",
+     "position": "WR",
+     "from_franchise": "0005",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Rico Balderelli",
+     "week1_roster": {
+      "franchise_id": "0002",
+      "salary": 4000,
+      "contract_info": "CL 2| TCV 8K| AAV 4K",
+      "contract_status": "Veteran"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "kind": "player",
+     "player_id": "10738",
+     "name": "Jones, Marvin",
+     "position": "WR",
+     "from_franchise": "0005",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Rico Balderelli",
+     "week1_roster": {
+      "franchise_id": "0002",
+      "salary": 1000,
+      "contract_info": "CL 1",
+      "contract_status": "WW"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "kind": "player",
+     "player_id": "15759",
+     "name": "Metchie, John",
+     "position": "WR",
+     "from_franchise": "0005",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Rico Balderelli",
+     "week1_roster": {
+      "franchise_id": "0002",
+      "salary": 5000,
+      "contract_info": "CL 3| TCV 15K| AAV 5K",
+      "contract_status": "Rookie"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "kind": "player",
+     "player_id": "13629",
+     "name": "Ridley, Calvin",
+     "position": "WR",
+     "from_franchise": "0005",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Rico Balderelli",
+     "week1_roster": {
+      "franchise_id": "0002",
+      "salary": 12000,
+      "contract_info": "CL 3| TCV 54K| AAV 18K| Y1-12 Y2-18 Y3-24",
+      "contract_status": "BL"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "kind": "player",
+     "player_id": "15763",
+     "name": "Ross, Justyn",
+     "position": "WR",
+     "from_franchise": "0005",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Rico Balderelli",
+     "week1_roster": {
+      "franchise_id": "0002",
+      "salary": 2000,
+      "contract_info": "CL 3| TCV 6K| AAV 2K",
+      "contract_status": "Rookie"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "kind": "player",
+     "player_id": "15873",
+     "name": "Bellinger, Daniel",
+     "position": "TE",
+     "from_franchise": "0005",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Rico Balderelli",
+     "week1_roster": {
+      "franchise_id": "0002",
+      "salary": 2000,
+      "contract_info": "CL 3| TCV 6K| AAV 2K",
+      "contract_status": "Rookie"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "kind": "player",
+     "player_id": "14137",
+     "name": "Fant, Noah",
+     "position": "TE",
+     "from_franchise": "0005",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Rico Balderelli",
+     "week1_roster": {
+      "franchise_id": "0008",
+      "salary": 4000,
+      "contract_info": "CL 1",
+      "contract_status": "WW"
+     },
+     "week1_check": "elsewhere"
+    },
+    {
+     "kind": "player",
+     "player_id": "12678",
+     "name": "Higbee, Tyler",
+     "position": "TE",
+     "from_franchise": "0005",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Rico Balderelli",
+     "week1_roster": {
+      "franchise_id": "0002",
+      "salary": 1000,
+      "contract_info": "CL 3| TCV 3K",
+      "contract_status": "Veteran"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "kind": "player",
+     "player_id": "14489",
+     "name": "Gillan, Jamie",
+     "position": "PN",
+     "from_franchise": "0005",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Rico Balderelli",
+     "week1_roster": {
+      "franchise_id": "0002",
+      "salary": 1000,
+      "contract_info": "CL 1",
+      "contract_status": "WW"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "kind": "player",
+     "player_id": "15817",
+     "name": "Davis, Jordan",
+     "position": "DT",
+     "from_franchise": "0005",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Rico Balderelli",
+     "week1_roster": {
+      "franchise_id": "0002",
+      "salary": 1000,
+      "contract_info": "CL 3| TCV 3K| AAV 1K",
+      "contract_status": "Rookie"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "kind": "player",
+     "player_id": "13230",
+     "name": "Adams, Jamal",
+     "position": "S",
+     "from_franchise": "0005",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Rico Balderelli",
+     "week1_roster": {
+      "franchise_id": "0008",
+      "salary": 2000,
+      "contract_info": "CL 2| TCV 4K| AAV 2K",
+      "contract_status": "Veteran"
+     },
+     "week1_check": "elsewhere"
+    },
+    {
+     "kind": "player",
+     "player_id": "13737",
+     "name": "Bates, Jessie",
+     "position": "S",
+     "from_franchise": "0005",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Rico Balderelli",
+     "week1_roster": {
+      "franchise_id": "0008",
+      "salary": 1000,
+      "contract_info": "CL 1",
+      "contract_status": "WW"
+     },
+     "week1_check": "elsewhere"
+    },
+    {
+     "kind": "player",
+     "player_id": "13747",
+     "name": "Walker, Tracy",
+     "position": "S",
+     "from_franchise": "0005",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Rico Balderelli",
+     "week1_roster": {
+      "franchise_id": "0002",
+      "salary": 1000,
+      "contract_info": "CL 1",
+      "contract_status": "WW"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "token": "FP_0005_2023_1",
+     "kind": "future_pick",
+     "original_franchise": "0005",
+     "year": 2023,
+     "round": 1,
+     "from_franchise": "0005",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Rico Balderelli"
+    },
+    {
+     "token": "FP_0005_2023_2",
+     "kind": "future_pick",
+     "original_franchise": "0005",
+     "year": 2023,
+     "round": 2,
+     "from_franchise": "0005",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Rico Balderelli"
+    },
+    {
+     "token": "FP_0005_2023_3",
+     "kind": "future_pick",
+     "original_franchise": "0005",
+     "year": 2023,
+     "round": 3,
+     "from_franchise": "0005",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Rico Balderelli"
+    },
+    {
+     "token": "FP_0006_2023_3",
+     "kind": "future_pick",
+     "original_franchise": "0006",
+     "year": 2023,
+     "round": 3,
+     "from_franchise": "0005",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Rico Balderelli"
+    },
+    {
+     "token": "FP_0005_2023_4",
+     "kind": "future_pick",
+     "original_franchise": "0005",
+     "year": 2023,
+     "round": 4,
+     "from_franchise": "0005",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Rico Balderelli"
+    },
+    {
+     "token": "FP_0005_2023_5",
+     "kind": "future_pick",
+     "original_franchise": "0005",
+     "year": 2023,
+     "round": 5,
+     "from_franchise": "0005",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Rico Balderelli"
+    }
+   ]
+  }
+ ],
+ "week1_note": "week1_check compares each moved player with the 2022 week-1 roster snapshot (the first league roster after the event); later adds, drops, trades and contract expirations can move a player afterwards, so 'elsewhere' or 'not_on_any_week1_roster' is a fact about week 1, not an error in the trade.",
+ "mechanism": "two_owner_snake_draft_processed_as_one_commissioner_trade"
+}

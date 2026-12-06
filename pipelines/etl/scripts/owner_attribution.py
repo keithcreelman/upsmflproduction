@@ -97,6 +97,19 @@ def load_joint_owners(path=None):
     return {name: list(d["members"]) for name, d in data.get("joint_owners", {}).items()}
 
 
+def load_dispersal_events(path=None):
+    """{event id: event} dispersal events (dispersal_events.json). Each must carry its ruling and a record file."""
+    p = pathlib.Path(path or _CONFIG / "dispersal_events.json")
+    out = {}
+    for e in json.loads(p.read_text())["events"]:
+        if not e.get("ruling") or not e.get("record"):
+            raise ValueError(f"dispersal event {e.get('id')} needs its ruling and record")
+        if e["tag"]["match"] not in ("load_window", "txn_ts", "off_log"):
+            raise ValueError(f"dispersal event {e['id']}: unknown tag rule {e['tag']['match']!r}")
+        out[e["id"]] = e
+    return out
+
+
 CONFIRMED = ("outgoing", "incoming", "season_owner", "tenure_ruling")
 
 
@@ -108,8 +121,9 @@ def is_confirmed(status):
 class OwnerAttribution:
     """season_owners: {(season, fid): owner_name} from src_franchises."""
 
-    def __init__(self, season_owners, handoffs=None, aliases=None, joint_owners=None, overrides=None, season_record_overrides=None):
+    def __init__(self, season_owners, handoffs=None, aliases=None, joint_owners=None, overrides=None, season_record_overrides=None, dispersal_events=None):
         self.season_owners = dict(season_owners)
+        self.dispersal_events = load_dispersal_events() if dispersal_events is None else dispersal_events
         self.season_record_overrides = load_season_record_overrides() if season_record_overrides is None else season_record_overrides
         self.handoffs = load_handoffs() if handoffs is None else handoffs
         self.overrides = load_transaction_owner_overrides() if overrides is None else overrides
@@ -128,6 +142,21 @@ class OwnerAttribution:
 
     def person(self, name):
         return self.aliases.get(name, name)
+
+    def dispersal_event(self, log_season, fid, ts, txn_type=None):
+        """Id of the dispersal event this transaction is MECHANICS of, else None (Keith 2026-12-06: tag as
+        dispersal mechanics). A label only: it never changes transaction_owner(); the new owner keeps the roster."""
+        for e in self.dispersal_events.values():
+            if int(e["log_season"]) != int(log_season):
+                continue
+            t = e["tag"]
+            if t["match"] == "load_window":
+                if fid in e["franchise_ids"] and txn_type in t["types"] and t["from_ts"] <= ts <= t["to_ts"]:
+                    return e["id"]
+            elif t["match"] == "txn_ts":
+                if ts in t["ts"] and (fid in e["franchise_ids"]):
+                    return e["id"]
+        return None
 
     def season_record_owner(self, season, fid):
         """Owner credited with (season, fid)'s record. Never moves for a handoff."""

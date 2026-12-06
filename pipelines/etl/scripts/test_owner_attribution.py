@@ -252,6 +252,42 @@ check(oa.transaction_owner(2024, "0006", e24 - 1)[:2] == ("Josh Lima", "outgoing
 check(oa.transaction_owner(2024, "0006", e24)[:2] == ("Brian Cross", "incoming"), "2024 ruled: at the welcome post -> Cross")
 check(oa.season_record_owner(2024, "0006") == "Josh Lima", "a confirmed date never moves the season record")
 
+
+# ---- dispersal mechanics: a TAG, never a re-attribution (Keith 2026-12-06: "tag as dispersal mechanics") ----
+EV = oa.dispersal_events
+check(set(EV) == {"2012_inaugural", "2019_split", "2022_swap", "2023_lima"}, "four dispersal events, each ruled")
+for e in EV.values():
+    rec = json.loads((ROOT / e["record"]).read_text())
+    check(rec.get("_README") and (rec.get("ruling") or rec.get("event")), f"{e['id']}: record file exists and is described")
+tagged = collections.Counter()
+for r in TXN["rows"]:
+    ev = oa.dispersal_event(r["season"], r["fid"], r["ts"], r["type"])
+    if ev:
+        tagged[(ev, r["fid"])] += 1
+        # the tag never moves ownership: the transaction still belongs to whoever owned the franchise at that moment
+        check(oa.transaction_owner(r["season"], r["fid"], r["ts"])[0] == oa.person((H[(r["season"], r["fid"])]["outgoing"] if r["ts"] < H[(r["season"], r["fid"])]["_eff"] else H[(r["season"], r["fid"])]["incoming"])), f"{ev}: tag leaves the owner as the handoff says")
+check(dict(tagged) == {("2012_inaugural", "0002"): 14, ("2012_inaugural", "0003"): 16, ("2012_inaugural", "0006"): 16, ("2012_inaugural", "0007"): 19,
+                       ("2022_swap", "0002"): 1, ("2022_swap", "0005"): 1, ("2023_lima", "0006"): 4}, f"tagged rows: {dict(tagged)}")
+check(oa.dispersal_event(2012, "0003", 1339777634, "LOAD_ROSTERS") is None, "the 2012-06-15 sweep load on 0003 is outside the draft window: untagged")
+check(oa.dispersal_event(2019, "0002", H[(2019, "0002")]["_eff"] + 1, "TRADE") is None, "2019 dispersal is off-log: nothing is tagged")
+check(oa.dispersal_event(2012, "0004", 1337311448, "LOAD_ROSTERS") is None, "another franchise's load in the window is not dispersal")
+d12 = json.loads((ROOT / "pipelines/etl/config/dispersal_2012_inaugural.json").read_text())
+check(d12["counts"] == {"picks": 63, "players": 42, "rookie_picks": 18, "cut_exemptions": 2, "invalid_posts": 1, "loads": 65}, "2012 record counts")
+fx = {(r["fid"], r["ts"]) for r in TXN["rows"] if r["season"] == 2012 and r["type"] == "LOAD_ROSTERS"}
+check(all((l["franchise_id"], l["ts"]) in fx for l in d12["commissioner_loads"]), "every load in the 2012 record is a row of the pinned MFL log fixture")
+check(sum(1 for l in d12["commissioner_loads"] if oa.dispersal_event(2012, l["franchise_id"], l["ts"], "LOAD_ROSTERS")) == 65, "all 65 recorded loads are tagged")
+m = collections.Counter(p["mfl_log"]["match"] for p in d12["picks"])
+check(dict(m) == {"load_add": 34, "not_a_roster_move": 19, "same_franchise_no_move": 7, "load_drop": 2, None: 1}, f"pick-to-log matches: {dict(m)}")
+check([p["player"] for p in d12["picks"] if p["asset"] == "player" and p["mfl_log"]["match"] is None] == ["Peyton Manning"], "the one player pick with no explanation in the log is flagged, not guessed")
+check(all("raw_text" not in p for p in d12["picks"]), "forum free text is not copied into the public record")
+check(EV["2023_lima"]["tag"]["ts"] == [1680064722, 1680065077, 1680065231, 1680065695, 1680066075, 1680142779], "2023 tags: txns 1894, 1893, 1892, 1891, 1890, 1873")
+check(oa.dispersal_event(2023, "0002", 1680064722, "TRADE") == "2023_lima" and oa.dispersal_event(2023, "0005", 1680065077, "TRADE") == "2023_lima", "2023 Whitman-Martel trades 1894 and 1893 are tagged")
+check(oa.dispersal_event(2023, "0005", 1680142739, "TRADE") is None, "2023 txn 1874 stays untagged")
+for key, ts_list in (("dispersal_2022_whitman_martel", [1660822279]), ("dispersal_2023_lima", EV["2023_lima"]["tag"]["ts"])):
+    rec = json.loads((ROOT / f"pipelines/etl/config/{key}.json").read_text())
+    check(sorted(t["ts"] for t in rec["trades"]) == sorted(ts_list), f"{key}: recorded trades are exactly the tagged transactions")
+    check(all(t["franchise_a_gave_up"] or t["franchise_b_gave_up"] for t in rec["trades"]), f"{key}: every trade lists its assets")
+
 # Pinned 2026-12-05 from the MFL log fixture. Ruled: 2024/0006 (#1329 7e), 2022/0002 and 2022/0005 (decision 2), 2023/0006 (decision 3), 2017/0002 (decision 4), 2019/0002 and 2019/0005 (decision 5), 2012/0002, 0003, 0006, 0007 (decisions 7a, 7b);
 # every other count is unconfirmed (R2). A new ruling changes its row here, on purpose.
 EXPECTED = {
