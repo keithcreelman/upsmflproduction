@@ -1,0 +1,349 @@
+{
+ "_README": "The 2023 off-season dispersal for the new owner of 0006 (Steve Bousquet out, Josh Lima in; Keith 2026-12-06, #1329 decision 3: Lima took over at his league welcome post, 2023-03-25T23:48:36Z). Existing owners could enter the dispersal: 0002 (Derrick Whitman) and 0005 (Eric Martel) did. Four commissioner trades implementing it touch 0006 (txns 1873, 1890, 1891, 1892, 2023-03-29). Txn 1874 (0005 and 0002, one future pick) falls between them but is not one of the four Keith named and is left untagged. Built read-only from the MFL transaction log and the players table; no MFL data was changed.",
+ "event": "2023 new-owner dispersal for 0006",
+ "log_season": 2023,
+ "ruling": "Keith 2026-12-06 (#1329 decision 3 and R7); tag the four trades as dispersal mechanics (decision 'tag', 2026-12-06).",
+ "effective_at": "2023-03-25T23:48:36Z",
+ "participants": [
+  {
+   "franchise_id": "0006",
+   "outgoing": "Steve Bousquet",
+   "incoming": "Josh Lima"
+  },
+  {
+   "franchise_id": "0002",
+   "role": "existing owner who entered the dispersal",
+   "owner": "Derrick Whitman"
+  },
+  {
+   "franchise_id": "0005",
+   "role": "existing owner who entered the dispersal",
+   "owner": "Eric Martel"
+  }
+ ],
+ "trades": [
+  {
+   "txn_index": 1892,
+   "et": "2023-03-29 00:47:11",
+   "ts": 1680065231,
+   "by_commish": true,
+   "franchise_a": "0005",
+   "franchise_a_gave_up": [],
+   "franchise_b": "0006",
+   "franchise_b_gave_up": [
+    {
+     "kind": "player",
+     "player_id": "15237",
+     "name": "Lawrence, Trevor",
+     "position": "QB"
+    },
+    {
+     "kind": "player",
+     "player_id": "13130",
+     "name": "McCaffrey, Christian",
+     "position": "RB"
+    },
+    {
+     "kind": "player",
+     "player_id": "12186",
+     "name": "Diggs, Stefon",
+     "position": "WR"
+    },
+    {
+     "kind": "player",
+     "player_id": "15331",
+     "name": "Freiermuth, Pat",
+     "position": "TE"
+    },
+    {
+     "kind": "player",
+     "player_id": "15396",
+     "name": "Deablo, Divine",
+     "position": "LB"
+    },
+    {
+     "token": "DP_1_8",
+     "kind": "draft_pick",
+     "round": 2,
+     "slot": 9,
+     "note": "MFL DP token is zero-indexed; the original franchise is NOT inferred"
+    },
+    {
+     "token": "FP_0006_2024_1",
+     "kind": "future_pick",
+     "original_franchise": "0006",
+     "year": 2024,
+     "round": 1
+    },
+    {
+     "token": "FP_0006_2024_2",
+     "kind": "future_pick",
+     "original_franchise": "0006",
+     "year": 2024,
+     "round": 2
+    }
+   ]
+  },
+  {
+   "txn_index": 1891,
+   "et": "2023-03-29 00:54:55",
+   "ts": 1680065695,
+   "by_commish": true,
+   "franchise_a": "0005",
+   "franchise_a_gave_up": [
+    {
+     "kind": "player",
+     "player_id": "12476",
+     "name": "Heinicke, Taylor",
+     "position": "QB"
+    },
+    {
+     "kind": "player",
+     "player_id": "15692",
+     "name": "Pickett, Kenny",
+     "position": "QB"
+    },
+    {
+     "kind": "player",
+     "player_id": "12140",
+     "name": "Winston, Jameis",
+     "position": "QB"
+    },
+    {
+     "kind": "player",
+     "player_id": "12625",
+     "name": "Elliott, Ezekiel",
+     "position": "RB"
+    },
+    {
+     "kind": "player",
+     "player_id": "15259",
+     "name": "Stevenson, Rhamondre",
+     "position": "RB"
+    },
+    {
+     "kind": "player",
+     "player_id": "13646",
+     "name": "Gallup, Michael",
+     "position": "WR"
+    },
+    {
+     "kind": "player",
+     "player_id": "14137",
+     "name": "Fant, Noah",
+     "position": "TE"
+    },
+    {
+     "token": "DP_2_1",
+     "kind": "draft_pick",
+     "round": 3,
+     "slot": 2,
+     "note": "MFL DP token is zero-indexed; the original franchise is NOT inferred"
+    },
+    {
+     "token": "DP_3_10",
+     "kind": "draft_pick",
+     "round": 4,
+     "slot": 11,
+     "note": "MFL DP token is zero-indexed; the original franchise is NOT inferred"
+    },
+    {
+     "token": "FP_0005_2024_4",
+     "kind": "future_pick",
+     "original_franchise": "0005",
+     "year": 2024,
+     "round": 4
+    },
+    {
+     "token": "FP_0005_2024_5",
+     "kind": "future_pick",
+     "original_franchise": "0005",
+     "year": 2024,
+     "round": 5
+    }
+   ],
+   "franchise_b": "0006",
+   "franchise_b_gave_up": []
+  },
+  {
+   "txn_index": 1890,
+   "et": "2023-03-29 01:01:15",
+   "ts": 1680066075,
+   "by_commish": true,
+   "franchise_a": "0006",
+   "franchise_a_gave_up": [
+    {
+     "kind": "player",
+     "player_id": "14779",
+     "name": "Herbert, Justin",
+     "position": "QB"
+    },
+    {
+     "kind": "player",
+     "player_id": "14807",
+     "name": "Kelley, Joshua",
+     "position": "RB"
+    },
+    {
+     "kind": "player",
+     "player_id": "14804",
+     "name": "McFarland, Anthony",
+     "position": "RB"
+    },
+    {
+     "kind": "player",
+     "player_id": "14802",
+     "name": "Taylor, Jonathan",
+     "position": "RB"
+    },
+    {
+     "kind": "player",
+     "player_id": "15321",
+     "name": "Darden, Jaelon",
+     "position": "WR"
+    },
+    {
+     "kind": "player",
+     "player_id": "12801",
+     "name": "Hill, Tyreek",
+     "position": "WR"
+    },
+    {
+     "kind": "player",
+     "player_id": "15297",
+     "name": "Rodgers, Amari",
+     "position": "WR"
+    },
+    {
+     "kind": "player",
+     "player_id": "13232",
+     "name": "King, Desmond",
+     "position": "CB"
+    },
+    {
+     "token": "FP_0006_2024_3",
+     "kind": "future_pick",
+     "original_franchise": "0006",
+     "year": 2024,
+     "round": 3
+    },
+    {
+     "token": "FP_0006_2024_4",
+     "kind": "future_pick",
+     "original_franchise": "0006",
+     "year": 2024,
+     "round": 4
+    },
+    {
+     "token": "FP_0006_2024_5",
+     "kind": "future_pick",
+     "original_franchise": "0006",
+     "year": 2024,
+     "round": 5
+    }
+   ],
+   "franchise_b": "0002",
+   "franchise_b_gave_up": [
+    {
+     "kind": "player",
+     "player_id": "15239",
+     "name": "Wilson, Zach",
+     "position": "QB"
+    },
+    {
+     "kind": "player",
+     "player_id": "15258",
+     "name": "Carter, Michael",
+     "position": "RB"
+    },
+    {
+     "kind": "player",
+     "player_id": "14086",
+     "name": "Hill, Justice",
+     "position": "RB"
+    },
+    {
+     "kind": "player",
+     "player_id": "15716",
+     "name": "Robinson, Brian",
+     "position": "RB"
+    },
+    {
+     "kind": "player",
+     "player_id": "14113",
+     "name": "Hardman, Mecole",
+     "position": "WR"
+    },
+    {
+     "kind": "player",
+     "player_id": "13176",
+     "name": "Jones, Zay",
+     "position": "WR"
+    },
+    {
+     "kind": "player",
+     "player_id": "15753",
+     "name": "Wilson, Garrett",
+     "position": "WR"
+    },
+    {
+     "kind": "player",
+     "player_id": "14143",
+     "name": "Knox, Dawson",
+     "position": "TE"
+    },
+    {
+     "kind": "player",
+     "player_id": "15817",
+     "name": "Davis, Jordan",
+     "position": "DT"
+    },
+    {
+     "token": "DP_2_8",
+     "kind": "draft_pick",
+     "round": 3,
+     "slot": 9,
+     "note": "MFL DP token is zero-indexed; the original franchise is NOT inferred"
+    },
+    {
+     "token": "FP_0002_2024_4",
+     "kind": "future_pick",
+     "original_franchise": "0002",
+     "year": 2024,
+     "round": 4
+    },
+    {
+     "token": "FP_0002_2024_5",
+     "kind": "future_pick",
+     "original_franchise": "0002",
+     "year": 2024,
+     "round": 5
+    }
+   ]
+  },
+  {
+   "txn_index": 1873,
+   "et": "2023-03-29 22:19:39",
+   "ts": 1680142779,
+   "by_commish": true,
+   "franchise_a": "0005",
+   "franchise_a_gave_up": [],
+   "franchise_b": "0006",
+   "franchise_b_gave_up": [
+    {
+     "token": "DP_3_8",
+     "kind": "draft_pick",
+     "round": 4,
+     "slot": 9,
+     "note": "MFL DP token is zero-indexed; the original franchise is NOT inferred"
+    }
+   ]
+  }
+ ],
+ "not_tagged": [
+  {
+   "txn_index": 1874,
+   "reason": "not one of the four trades Keith named; an anomaly kept for review"
+  }
+ ]
+}
