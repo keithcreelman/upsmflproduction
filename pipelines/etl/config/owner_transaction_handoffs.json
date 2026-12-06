@@ -69,7 +69,7 @@
       "status": "confirmed",
       "effective_at": "2012-08-12T15:01:48Z",
       "effective_at_ruling": "Keith 2026-12-06 (#1329 decision 7b): Kevin Bousquet owned 0003 through his last logged move before 2012-08-18, MFL log txn 618 (FA Auction win, Adam Podlesh, 2012-08-12 11:01:47 AM ET); Kris Lake owned the 0003 moves from 2012-08-18 (txn 541, 5:30 PM ET) on. Keith: the 08-18 moves are Lake's, and 'whatever was the last move before 8/18 goes to Kevin, that's his end'. effective_at is the second after Kevin's last row; it is not a clock time of the removal. Keith's recollection: Kevin was removed during the first auction; his last transaction, a trade for Ray Rice that put him far over the cap, was reversed by Keith before the auction and is not in the log.",
-      "note": "0003's 2012 dispersal owner was Kevin Bousquet (replacing Jon Jacques, who has no 2012 log row, so one handoff covers the log). Kris Lake is the 2012 season-record owner. Keith: Kevin 'didn't make it through the 1st auction before getting the boot'. The 2012 season record, 'Kris Lake' in src_franchises vs 'TAKEOVER' in franchise_data.xlsx, is a separate open item."
+      "note": "0003's 2012 dispersal owner was Kevin Bousquet (replacing Jon Jacques, who has no 2012 log row, so one handoff covers the log). The 2012 season record is ruled to Kevin Bousquet (owner_aliases.json season_record_rulings; src_franchises still reads 'Kris Lake'); this handoff covers transactions only. Keith: Kevin 'didn't make it through the 1st auction before getting the boot'."
     },
     {
       "franchise_id": "0002",

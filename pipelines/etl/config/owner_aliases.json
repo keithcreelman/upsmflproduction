@@ -1,5 +1,5 @@
 {
-  "_README": "Owner identity aliases. Source tables (src_franchises, src_standings, the legacy league database, MFL) keep the name text exactly as recorded; this file maps that source text to one owner for owner-level reports. Apply it after season attribution (canon docs/league_context_v1.md §D.2), never instead of it. Franchise identity is separate: an alias never moves a season to another franchise or owner. joint_owners: a joint ownership is its own identity, not an alias of a member. joint_owners[...].season_records: season records Keith ruled to the joint identity, overriding the source table's solo name (source_text kept).",
+  "_README": "Owner identity aliases. Source tables (src_franchises, src_standings, the legacy league database, MFL) keep the name text exactly as recorded; this file maps that source text to one owner for owner-level reports. Apply it after season attribution (canon docs/league_context_v1.md §D.2), never instead of it. Franchise identity is separate: an alias never moves a season to another franchise or owner. joint_owners: a joint ownership is its own identity, not an alias of a member. joint_owners[...].season_records: season records Keith ruled to the joint identity, overriding the source table's solo name (source_text kept). season_record_rulings: season records Keith ruled to a named owner other than the source table's (source_text kept); each carries its ruling.",
   "_last_updated": "2026-12-06",
   "owners": {
     "David Murray": {
@@ -39,5 +39,14 @@
         }
       ]
     }
-  }
+  },
+  "season_record_rulings": [
+    {
+      "season": 2012,
+      "franchise_id": "0003",
+      "owner": "Kevin Bousquet",
+      "source_text": "Kris Lake",
+      "ruling": "Keith 2026-12-06 (#1329 decision 7b, follow-up): the 2012 season record for 0003 belongs to Kevin Bousquet, who built the team (dispersal draft and the first part of the FA Auction), not to Kris Lake, who took over mid-auction and played the season out. 'Lake won the championship for all-play records etc.; those belong to Kevin.' src_franchises/src_standings read 'Kris Lake' (franchise_data.xlsx reads 'TAKEOVER'); source text kept. Transaction-time owners are separate (handoff 2012/0003: Kevin through txn 618, Kris Lake from txn 541)."
+    }
+  ]
 }

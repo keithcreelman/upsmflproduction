@@ -71,8 +71,9 @@ def load_transaction_owner_overrides(path=None):
 
 
 def load_season_record_overrides(path=None):
-    """{(season, fid): owner} season records Keith ruled to a joint identity (owner_aliases.json
-    joint_owners[...].season_records). Each must carry its ruling."""
+    """{(season, fid): owner} season records Keith ruled away from the source table's owner:
+    to a joint identity (owner_aliases.json joint_owners[...].season_records) or to a named
+    owner (season_record_rulings). Each must carry its ruling."""
     data = json.loads(pathlib.Path(path or _CONFIG / "owner_aliases.json").read_text())
     out = {}
     for name, d in data.get("joint_owners", {}).items():
@@ -80,6 +81,13 @@ def load_season_record_overrides(path=None):
             if not r.get("ruling"):
                 raise ValueError(f"season record {r.get('season')}/{r.get('franchise_id')} -> {name} needs its ruling")
             out[(int(r["season"]), r["franchise_id"])] = name
+    for r in data.get("season_record_rulings", []):
+        if not r.get("ruling") or not r.get("owner"):
+            raise ValueError(f"season record ruling {r.get('season')}/{r.get('franchise_id')} needs its owner and ruling")
+        key = (int(r["season"]), r["franchise_id"])
+        if key in out:
+            raise ValueError(f"season record {key} is ruled twice")
+        out[key] = r["owner"]
     return out
 
 

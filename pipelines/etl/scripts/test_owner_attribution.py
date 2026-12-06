@@ -164,7 +164,10 @@ check(h["_eff"] == last_kevin["ts"] + 1, "2012/0003: effective_at = the second a
 check(oa.transaction_owner(2012, "0003", last_kevin["ts"])[:2] == ("Kevin Bousquet", "outgoing"), "2012/0003: Kevin's last move stays Kevin's")
 check(oa.transaction_owner(2012, "0003", first_kris["ts"])[:2] == ("Kris Lake", "incoming"), "2012/0003: the 08-18 moves are Kris Lake's")
 check(sum(1 for r in r03 if r["ts"] < h["_eff"]) == 30, "2012/0003: Kevin 30 rows (17 through the 06-15 sweep, 13 auction-period rows)")
-check(oa.season_record_owner(2012, "0003") == "Kris Lake", "2012/0003: season record unchanged (Kris Lake)")
+check(season_owners[(2012, "0003")] == "Kris Lake", "2012/0003: src_franchises keeps its text, Kris Lake")
+check(oa.season_record_owner(2012, "0003") == "Kevin Bousquet", "2012/0003: season record RULED to Kevin Bousquet, who built the team (Keith 12-06)")
+check(oa.person("Kris Lake") == "Kris Lake" and oa.season_record_owner(2013, "0003") == "Kris Lake", "2013 season record stays Kris Lake's")
+check(oa.transaction_owner(2012, "0003", first_kris["ts"])[0] == "Kris Lake", "the season record never moves a transaction-time owner")
 
 # ---- 2023: Bousquet -> Lima, ruled 12-06 (decision 3) -----------------------
 h = H[(2023, "0006")]
@@ -225,7 +228,7 @@ for (s, fid), h in sorted(H.items()):
             check(st in ("outgoing", "outgoing_unconfirmed"), f"{s}/{fid} auction-of-record purchases belong to the outgoing owner who ran the auction")
     summary[f"{s}/{fid}"] = dict(c)
     # the season record never moves
-    check(oa.season_record_owner(s, fid) == season_owners[(s, fid)], f"{s}/{fid} season record unchanged")
+    check(oa.season_record_owner(s, fid) == oa.person(oa.season_record_overrides.get((s, fid)) or season_owners[(s, fid)]), f"{s}/{fid} season record unchanged except by ruling")
 
 # ---- an effective_at must carry a ruling (synthetic, on an unruled handoff) --
 import copy  # noqa: E402
