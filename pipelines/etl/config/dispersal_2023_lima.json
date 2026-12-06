@@ -82,6 +82,126 @@
      "year": 2024,
      "round": 2
     }
+   ],
+   "moves": [
+    {
+     "kind": "player",
+     "player_id": "15237",
+     "name": "Lawrence, Trevor",
+     "position": "QB",
+     "from_franchise": "0006",
+     "to_franchise": "0005",
+     "to_owner_after": "Eric Martel",
+     "from_owner_before": "Steve Bousquet",
+     "week1_roster": {
+      "franchise_id": "0005",
+      "salary": 9000,
+      "contract_info": "CL 3| TCV 27K",
+      "contract_status": "Rookie"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "kind": "player",
+     "player_id": "13130",
+     "name": "McCaffrey, Christian",
+     "position": "RB",
+     "from_franchise": "0006",
+     "to_franchise": "0005",
+     "to_owner_after": "Eric Martel",
+     "from_owner_before": "Steve Bousquet",
+     "week1_roster": {
+      "franchise_id": "0005",
+      "salary": 44000,
+      "contract_info": "CL 2| TCV 109K| AAV 55K, 65K| Y1-44 Y2-65| Ext: Creel, Hood, Hammer",
+      "contract_status": "FL"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "kind": "player",
+     "player_id": "12186",
+     "name": "Diggs, Stefon",
+     "position": "WR",
+     "from_franchise": "0006",
+     "to_franchise": "0005",
+     "to_owner_after": "Eric Martel",
+     "from_owner_before": "Steve Bousquet",
+     "week1_roster": {
+      "franchise_id": "0005",
+      "salary": 58000,
+      "contract_info": "CL 1|Returns to FA in '24",
+      "contract_status": "Tag"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "kind": "player",
+     "player_id": "15331",
+     "name": "Freiermuth, Pat",
+     "position": "TE",
+     "from_franchise": "0006",
+     "to_franchise": "0005",
+     "to_owner_after": "Eric Martel",
+     "from_owner_before": "Steve Bousquet",
+     "week1_roster": {
+      "franchise_id": "0005",
+      "salary": 2000,
+      "contract_info": "CL 3| TCV 6K",
+      "contract_status": "Rookie"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "kind": "player",
+     "player_id": "15396",
+     "name": "Deablo, Divine",
+     "position": "LB",
+     "from_franchise": "0006",
+     "to_franchise": "0005",
+     "to_owner_after": "Eric Martel",
+     "from_owner_before": "Steve Bousquet",
+     "week1_roster": {
+      "franchise_id": "0005",
+      "salary": 1000,
+      "contract_info": "CL 3| TCV 3K",
+      "contract_status": "Rookie"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "token": "DP_1_8",
+     "kind": "draft_pick",
+     "round": 2,
+     "slot": 9,
+     "note": "MFL DP token is zero-indexed; the original franchise is NOT inferred",
+     "from_franchise": "0006",
+     "to_franchise": "0005",
+     "to_owner_after": "Eric Martel",
+     "from_owner_before": "Steve Bousquet"
+    },
+    {
+     "token": "FP_0006_2024_1",
+     "kind": "future_pick",
+     "original_franchise": "0006",
+     "year": 2024,
+     "round": 1,
+     "from_franchise": "0006",
+     "to_franchise": "0005",
+     "to_owner_after": "Eric Martel",
+     "from_owner_before": "Steve Bousquet"
+    },
+    {
+     "token": "FP_0006_2024_2",
+     "kind": "future_pick",
+     "original_franchise": "0006",
+     "year": 2024,
+     "round": 2,
+     "from_franchise": "0006",
+     "to_franchise": "0005",
+     "to_owner_after": "Eric Martel",
+     "from_owner_before": "Steve Bousquet"
+    }
    ]
   },
   {
@@ -163,7 +283,167 @@
     }
    ],
    "franchise_b": "0006",
-   "franchise_b_gave_up": []
+   "franchise_b_gave_up": [],
+   "moves": [
+    {
+     "kind": "player",
+     "player_id": "12476",
+     "name": "Heinicke, Taylor",
+     "position": "QB",
+     "from_franchise": "0005",
+     "to_franchise": "0006",
+     "to_owner_after": "Josh Lima",
+     "from_owner_before": "Eric Martel",
+     "week1_roster": null,
+     "week1_check": "not_on_any_week1_roster"
+    },
+    {
+     "kind": "player",
+     "player_id": "15692",
+     "name": "Pickett, Kenny",
+     "position": "QB",
+     "from_franchise": "0005",
+     "to_franchise": "0006",
+     "to_owner_after": "Josh Lima",
+     "from_owner_before": "Eric Martel",
+     "week1_roster": {
+      "franchise_id": "0006",
+      "salary": 5000,
+      "contract_info": "CL 3| TCV 15K| AAV 5K",
+      "contract_status": "Rookie"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "kind": "player",
+     "player_id": "12140",
+     "name": "Winston, Jameis",
+     "position": "QB",
+     "from_franchise": "0005",
+     "to_franchise": "0006",
+     "to_owner_after": "Josh Lima",
+     "from_owner_before": "Eric Martel",
+     "week1_roster": {
+      "franchise_id": "0001",
+      "salary": 1000,
+      "contract_info": null,
+      "contract_status": "WW"
+     },
+     "week1_check": "elsewhere"
+    },
+    {
+     "kind": "player",
+     "player_id": "12625",
+     "name": "Elliott, Ezekiel",
+     "position": "RB",
+     "from_franchise": "0005",
+     "to_franchise": "0006",
+     "to_owner_after": "Josh Lima",
+     "from_owner_before": "Eric Martel",
+     "week1_roster": {
+      "franchise_id": "0004",
+      "salary": 4000,
+      "contract_info": "CL 1| TCV K| AAV K",
+      "contract_status": "Veteran"
+     },
+     "week1_check": "elsewhere"
+    },
+    {
+     "kind": "player",
+     "player_id": "15259",
+     "name": "Stevenson, Rhamondre",
+     "position": "RB",
+     "from_franchise": "0005",
+     "to_franchise": "0006",
+     "to_owner_after": "Josh Lima",
+     "from_owner_before": "Eric Martel",
+     "week1_roster": {
+      "franchise_id": "0005",
+      "salary": 5000,
+      "contract_info": "CL 2| TCV 20K| AAV 5K, 15K| Y1-5K, Y2-15K| Ext: Mafia",
+      "contract_status": "Rookie|Veteran"
+     },
+     "week1_check": "elsewhere"
+    },
+    {
+     "kind": "player",
+     "player_id": "13646",
+     "name": "Gallup, Michael",
+     "position": "WR",
+     "from_franchise": "0005",
+     "to_franchise": "0006",
+     "to_owner_after": "Josh Lima",
+     "from_owner_before": "Eric Martel",
+     "week1_roster": {
+      "franchise_id": "0001",
+      "salary": 1000,
+      "contract_info": null,
+      "contract_status": "WW"
+     },
+     "week1_check": "elsewhere"
+    },
+    {
+     "kind": "player",
+     "player_id": "14137",
+     "name": "Fant, Noah",
+     "position": "TE",
+     "from_franchise": "0005",
+     "to_franchise": "0006",
+     "to_owner_after": "Josh Lima",
+     "from_owner_before": "Eric Martel",
+     "week1_roster": {
+      "franchise_id": "0002",
+      "salary": 1000,
+      "contract_info": null,
+      "contract_status": "WW"
+     },
+     "week1_check": "elsewhere"
+    },
+    {
+     "token": "DP_2_1",
+     "kind": "draft_pick",
+     "round": 3,
+     "slot": 2,
+     "note": "MFL DP token is zero-indexed; the original franchise is NOT inferred",
+     "from_franchise": "0005",
+     "to_franchise": "0006",
+     "to_owner_after": "Josh Lima",
+     "from_owner_before": "Eric Martel"
+    },
+    {
+     "token": "DP_3_10",
+     "kind": "draft_pick",
+     "round": 4,
+     "slot": 11,
+     "note": "MFL DP token is zero-indexed; the original franchise is NOT inferred",
+     "from_franchise": "0005",
+     "to_franchise": "0006",
+     "to_owner_after": "Josh Lima",
+     "from_owner_before": "Eric Martel"
+    },
+    {
+     "token": "FP_0005_2024_4",
+     "kind": "future_pick",
+     "original_franchise": "0005",
+     "year": 2024,
+     "round": 4,
+     "from_franchise": "0005",
+     "to_franchise": "0006",
+     "to_owner_after": "Josh Lima",
+     "from_owner_before": "Eric Martel"
+    },
+    {
+     "token": "FP_0005_2024_5",
+     "kind": "future_pick",
+     "original_franchise": "0005",
+     "year": 2024,
+     "round": 5,
+     "from_franchise": "0005",
+     "to_franchise": "0006",
+     "to_owner_after": "Josh Lima",
+     "from_owner_before": "Eric Martel"
+    }
+   ]
   },
   {
    "txn_index": 1890,
@@ -319,6 +599,338 @@
      "year": 2024,
      "round": 5
     }
+   ],
+   "moves": [
+    {
+     "kind": "player",
+     "player_id": "14779",
+     "name": "Herbert, Justin",
+     "position": "QB",
+     "from_franchise": "0006",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Steve Bousquet",
+     "week1_roster": {
+      "franchise_id": "0006",
+      "salary": 22000,
+      "contract_info": "CL 2| TCV 44K| AAV 22K| No Further Extension Allowed",
+      "contract_status": "Veteran"
+     },
+     "week1_check": "elsewhere"
+    },
+    {
+     "kind": "player",
+     "player_id": "14807",
+     "name": "Kelley, Joshua",
+     "position": "RB",
+     "from_franchise": "0006",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Steve Bousquet",
+     "week1_roster": {
+      "franchise_id": "0009",
+      "salary": 1000,
+      "contract_info": null,
+      "contract_status": "WW"
+     },
+     "week1_check": "elsewhere"
+    },
+    {
+     "kind": "player",
+     "player_id": "14804",
+     "name": "McFarland, Anthony",
+     "position": "RB",
+     "from_franchise": "0006",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Steve Bousquet",
+     "week1_roster": null,
+     "week1_check": "not_on_any_week1_roster"
+    },
+    {
+     "kind": "player",
+     "player_id": "14802",
+     "name": "Taylor, Jonathan",
+     "position": "RB",
+     "from_franchise": "0006",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Steve Bousquet",
+     "week1_roster": {
+      "franchise_id": "0002",
+      "salary": 44000,
+      "contract_info": "CL 2| TCV 68K| AAV 34K| Y1-44 Y2-24 Ext: CBP",
+      "contract_status": "Veteran"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "kind": "player",
+     "player_id": "15321",
+     "name": "Darden, Jaelon",
+     "position": "WR",
+     "from_franchise": "0006",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Steve Bousquet",
+     "week1_roster": null,
+     "week1_check": "not_on_any_week1_roster"
+    },
+    {
+     "kind": "player",
+     "player_id": "12801",
+     "name": "Hill, Tyreek",
+     "position": "WR",
+     "from_franchise": "0006",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Steve Bousquet",
+     "week1_roster": {
+      "franchise_id": "0002",
+      "salary": 51000,
+      "contract_info": "CL 1|Returns to FA in '24",
+      "contract_status": "Tag"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "kind": "player",
+     "player_id": "15297",
+     "name": "Rodgers, Amari",
+     "position": "WR",
+     "from_franchise": "0006",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Steve Bousquet",
+     "week1_roster": null,
+     "week1_check": "not_on_any_week1_roster"
+    },
+    {
+     "kind": "player",
+     "player_id": "13232",
+     "name": "King, Desmond",
+     "position": "CB",
+     "from_franchise": "0006",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Steve Bousquet",
+     "week1_roster": null,
+     "week1_check": "not_on_any_week1_roster"
+    },
+    {
+     "token": "FP_0006_2024_3",
+     "kind": "future_pick",
+     "original_franchise": "0006",
+     "year": 2024,
+     "round": 3,
+     "from_franchise": "0006",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Steve Bousquet"
+    },
+    {
+     "token": "FP_0006_2024_4",
+     "kind": "future_pick",
+     "original_franchise": "0006",
+     "year": 2024,
+     "round": 4,
+     "from_franchise": "0006",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Steve Bousquet"
+    },
+    {
+     "token": "FP_0006_2024_5",
+     "kind": "future_pick",
+     "original_franchise": "0006",
+     "year": 2024,
+     "round": 5,
+     "from_franchise": "0006",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Steve Bousquet"
+    },
+    {
+     "kind": "player",
+     "player_id": "15239",
+     "name": "Wilson, Zach",
+     "position": "QB",
+     "from_franchise": "0002",
+     "to_franchise": "0006",
+     "to_owner_after": "Josh Lima",
+     "from_owner_before": "Derrick Whitman",
+     "week1_roster": {
+      "franchise_id": "0006",
+      "salary": 1000,
+      "contract_info": null,
+      "contract_status": "WW"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "kind": "player",
+     "player_id": "15258",
+     "name": "Carter, Michael",
+     "position": "RB",
+     "from_franchise": "0002",
+     "to_franchise": "0006",
+     "to_owner_after": "Josh Lima",
+     "from_owner_before": "Derrick Whitman",
+     "week1_roster": {
+      "franchise_id": "0006",
+      "salary": 1000,
+      "contract_info": null,
+      "contract_status": "WW"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "kind": "player",
+     "player_id": "14086",
+     "name": "Hill, Justice",
+     "position": "RB",
+     "from_franchise": "0002",
+     "to_franchise": "0006",
+     "to_owner_after": "Josh Lima",
+     "from_owner_before": "Derrick Whitman",
+     "week1_roster": null,
+     "week1_check": "not_on_any_week1_roster"
+    },
+    {
+     "kind": "player",
+     "player_id": "15716",
+     "name": "Robinson, Brian",
+     "position": "RB",
+     "from_franchise": "0002",
+     "to_franchise": "0006",
+     "to_owner_after": "Josh Lima",
+     "from_owner_before": "Derrick Whitman",
+     "week1_roster": {
+      "franchise_id": "0001",
+      "salary": 5000,
+      "contract_info": "CL 3| TCV 15K| AAV 5K",
+      "contract_status": "Rookie"
+     },
+     "week1_check": "elsewhere"
+    },
+    {
+     "kind": "player",
+     "player_id": "14113",
+     "name": "Hardman, Mecole",
+     "position": "WR",
+     "from_franchise": "0002",
+     "to_franchise": "0006",
+     "to_owner_after": "Josh Lima",
+     "from_owner_before": "Derrick Whitman",
+     "week1_roster": {
+      "franchise_id": "0004",
+      "salary": 1000,
+      "contract_info": null,
+      "contract_status": "WW"
+     },
+     "week1_check": "elsewhere"
+    },
+    {
+     "kind": "player",
+     "player_id": "13176",
+     "name": "Jones, Zay",
+     "position": "WR",
+     "from_franchise": "0002",
+     "to_franchise": "0006",
+     "to_owner_after": "Josh Lima",
+     "from_owner_before": "Derrick Whitman",
+     "week1_roster": {
+      "franchise_id": "0002",
+      "salary": 1000,
+      "contract_info": null,
+      "contract_status": "WW"
+     },
+     "week1_check": "elsewhere"
+    },
+    {
+     "kind": "player",
+     "player_id": "15753",
+     "name": "Wilson, Garrett",
+     "position": "WR",
+     "from_franchise": "0002",
+     "to_franchise": "0006",
+     "to_owner_after": "Josh Lima",
+     "from_owner_before": "Derrick Whitman",
+     "week1_roster": {
+      "franchise_id": "0002",
+      "salary": 14000,
+      "contract_info": "CL 3| TCV 42K| AAV 14K",
+      "contract_status": "Rookie"
+     },
+     "week1_check": "elsewhere"
+    },
+    {
+     "kind": "player",
+     "player_id": "14143",
+     "name": "Knox, Dawson",
+     "position": "TE",
+     "from_franchise": "0002",
+     "to_franchise": "0006",
+     "to_owner_after": "Josh Lima",
+     "from_owner_before": "Derrick Whitman",
+     "week1_roster": {
+      "franchise_id": "0006",
+      "salary": 9000,
+      "contract_info": "CL 3| TCV 27K| AAV 9K",
+      "contract_status": "Veteran"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "kind": "player",
+     "player_id": "15817",
+     "name": "Davis, Jordan",
+     "position": "DT",
+     "from_franchise": "0002",
+     "to_franchise": "0006",
+     "to_owner_after": "Josh Lima",
+     "from_owner_before": "Derrick Whitman",
+     "week1_roster": {
+      "franchise_id": "0006",
+      "salary": 1000,
+      "contract_info": null,
+      "contract_status": "WW"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "token": "DP_2_8",
+     "kind": "draft_pick",
+     "round": 3,
+     "slot": 9,
+     "note": "MFL DP token is zero-indexed; the original franchise is NOT inferred",
+     "from_franchise": "0002",
+     "to_franchise": "0006",
+     "to_owner_after": "Josh Lima",
+     "from_owner_before": "Derrick Whitman"
+    },
+    {
+     "token": "FP_0002_2024_4",
+     "kind": "future_pick",
+     "original_franchise": "0002",
+     "year": 2024,
+     "round": 4,
+     "from_franchise": "0002",
+     "to_franchise": "0006",
+     "to_owner_after": "Josh Lima",
+     "from_owner_before": "Derrick Whitman"
+    },
+    {
+     "token": "FP_0002_2024_5",
+     "kind": "future_pick",
+     "original_franchise": "0002",
+     "year": 2024,
+     "round": 5,
+     "from_franchise": "0002",
+     "to_franchise": "0006",
+     "to_owner_after": "Josh Lima",
+     "from_owner_before": "Derrick Whitman"
+    }
    ]
   },
   {
@@ -337,6 +949,19 @@
      "slot": 9,
      "note": "MFL DP token is zero-indexed; the original franchise is NOT inferred"
     }
+   ],
+   "moves": [
+    {
+     "token": "DP_3_8",
+     "kind": "draft_pick",
+     "round": 4,
+     "slot": 9,
+     "note": "MFL DP token is zero-indexed; the original franchise is NOT inferred",
+     "from_franchise": "0006",
+     "to_franchise": "0005",
+     "to_owner_after": "Eric Martel",
+     "from_owner_before": "Steve Bousquet"
+    }
    ]
   }
  ],
@@ -345,5 +970,6 @@
    "txn_index": 1874,
    "reason": "not one of the four trades Keith named; an anomaly kept for review"
   }
- ]
+ ],
+ "week1_note": "week1_check compares each moved player with the 2023 week-1 roster snapshot (the first league roster after the event); later adds, drops, trades and contract expirations can move a player afterwards, so 'elsewhere' or 'not_on_any_week1_roster' is a fact about week 1, not an error in the trade."
 }

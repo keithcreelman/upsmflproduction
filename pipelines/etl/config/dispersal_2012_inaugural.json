@@ -2212,5 +2212,6 @@
     }
    ]
   }
- ]
+ ],
+ "roster_snapshot_note": "The local MFL copy has no 2012 weekly roster snapshots, so this record cannot be checked against a later roster; the MFL load rows are the log evidence."
 }
