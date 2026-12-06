@@ -1472,7 +1472,7 @@
   S.upd = { ready: false, at: 0 };
   function checkUpdate() {
     if (!OWN_VER || S.upd.ready || S.sample.on || cfg.data !== "live" || (document && document.hidden)) return;
-    var now = Date.now(); if (now - S.upd.at < UPD_MS) return; S.upd.at = now;
+    var now = Date.now(); if (now - S.upd.at < UPD_MS / 2) return; S.upd.at = now;   // half the timer's period, so the timer never skips a turn
     guardedFetch(location.pathname, { cache: "no-store", credentials: "omit" }).then(function (r) { return r && r.ok ? r.text() : ""; }).then(function (t) {
       var m = /["\/]v\/([0-9a-f]{12})\/app\.js/.exec(t || "");
       if (m && m[1] !== OWN_VER) { S.upd.ready = true; render(true); }
