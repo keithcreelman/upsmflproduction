@@ -106,7 +106,15 @@ def _owners_match(a: str, b: str) -> bool:
     return al in bl or bl in al
 
 
-def build_effective_ownership(mfl_ownership: dict, overrides: dict) -> tuple[dict, dict]:
+def load_season_record_rulings() -> dict:
+    """{(season, fid): owner} season records Keith ruled away from MFL's end-of-season owner
+    (owner_aliases.json: joint-owner season_records and season_record_rulings). Each carries its ruling."""
+    sys.path.insert(0, str(SCRIPT_DIR))
+    from owner_attribution import load_season_record_overrides
+    return load_season_record_overrides()
+
+
+def build_effective_ownership(mfl_ownership: dict, overrides: dict, season_rulings: dict | None = None) -> tuple[dict, dict]:
     """Resolve (fid, season) → effective season-start owner.
 
     Starts from MFL truth, then applies overrides: when an override declares
@@ -176,6 +184,13 @@ def build_effective_ownership(mfl_ownership: dict, overrides: dict) -> tuple[dic
                 effective[(fid, season)] = prior_owner
             else:
                 effective.pop((fid, season), None)
+
+    # Keith's explicit season-record rulings win over both MFL and the tenure ranges above:
+    # 2012/0003 -> Kevin Bousquet (who built the team), 2018/0002 -> "AJ & Rico Balderelli" (#1329).
+    rulings = load_season_record_rulings() if season_rulings is None else season_rulings
+    for (season, fid), owner in rulings.items():
+        if fid in mfl_ownership.get(season, {}):
+            effective[(fid, season)] = owner
 
     return effective, dict(override_meta_by_fid)
 
