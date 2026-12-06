@@ -133,4 +133,26 @@ for (const s of seasons) {
   if (s <= lastComplete) eq(g.titles, 1, `${s} has exactly one champion`);
 }
 
-console.log(`owner_attribution_transitions: ${n} assertions passed (${FIX.length} franchise-seasons, ${Object.keys(owners).length} owner names, seasons ${seasons[0]}-${seasons.at(-1)}, last complete ${lastComplete})`);
+// ---- owner aliases (pipelines/etl/config/owner_aliases.json) --------------
+// Source text stays as recorded; the alias map joins names for owner reports.
+const ALIAS = JSON.parse(read("pipelines/etl/config/owner_aliases.json")).owners;
+const canonicalOf = new Map();
+for (const [owner, def] of Object.entries(ALIAS)) {
+  for (const a of def.aliases) {
+    eq(ownerOf(a.season, a.franchise_id), a.source_text, `alias ${a.source_text}: source text preserved at ${a.season}/${a.franchise_id}`);
+    ok(!canonicalOf.has(a.source_text) || canonicalOf.get(a.source_text) === owner, `alias ${a.source_text} maps to one owner`);
+    canonicalOf.set(a.source_text, owner);
+  }
+}
+const personOf = (name) => canonicalOf.get(name) || name;
+eq(personOf("Dave Murray"), "David Murray", "Dave Murray (2010) is David Murray (Keith 2026-12-05, #1329 7b)");
+const murray = FIX.filter((r) => personOf(r.franchises_owner) === "David Murray").map((r) => `${r.season}/${r.fid}`);
+eq(murray, ["2010/0009", "2011/0006"], "David Murray = 2010/0009 + 2011/0006");
+// An alias joins names; it never re-attributes a season.
+for (const t of canon) eq(personOf(ownerOf(t.season, t.fid)), t.owner, `${t.season}/${t.fid} unchanged by aliases`);
+const people = {};
+for (const r of FIX) add(people[personOf(r.franchises_owner)] ||= {}, r);
+eq(sum(Object.values(people)), sum(Object.values(league)), "person totals (aliases applied) = league totals");
+eq(Object.keys(people).length, Object.keys(owners).length - 1, "aliases merge exactly one name pair");
+
+console.log(`owner_attribution_transitions: ${n} assertions passed (${FIX.length} franchise-seasons, ${Object.keys(owners).length} source names = ${Object.keys(people).length} owners, seasons ${seasons[0]}-${seasons.at(-1)}, last complete ${lastComplete})`);
