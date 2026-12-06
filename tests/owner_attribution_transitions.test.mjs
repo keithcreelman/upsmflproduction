@@ -1,0 +1,136 @@
+// Owner attribution regression check (offline).
+//
+// Canon docs/league_context_v1.md §D.2: a season belongs to the owner who ran
+// that season's auction/draft (the auction-of-record owner). A replacement who
+// takes over during, or even before, a season he didn't auction gets no credit
+// for it; his career starts the first season he auctioned as owner of record.
+//
+// The rule is written down in four places. This test proves they agree with
+// each other and with a read-only copy of the canonical D1 tables
+// (src_franchises / src_standings / src_final_standings), and that owner totals
+// reconcile to league totals with nothing unassigned.
+//
+//   1. Canon §D.2 "Known transitions" table
+//   2. worker /api/standings TAKEOVERS_ALL
+//   3. pipelines/etl/wire/wire_data.py ATTRIBUTION_FIXTURES
+//   4. pipelines/etl/config/owner_tenure_overrides.json
+
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const read = (p) => fs.readFileSync(path.join(ROOT, p), "utf8");
+const FIX = JSON.parse(read("tests/fixtures/owner_attribution_2026_12_05.json")).rows;
+
+let n = 0;
+const ok = (cond, msg) => { assert.ok(cond, msg); n++; };
+const eq = (a, b, msg) => { assert.deepEqual(a, b, msg); n++; };
+
+// ---- the four written sources -------------------------------------------
+const canonText = read("docs/league_context_v1.md");
+const sec = canonText.slice(canonText.indexOf("### Known transitions"), canonText.indexOf("### Implementation note"));
+ok(sec.length > 50, "canon §D.2 Known transitions table found");
+const canon = [...sec.matchAll(/^\|\s*(\d{4})\s*\|\s*(\d{4})\s*\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|/gm)]
+  .map((m) => ({ season: +m[1], fid: m[2], owner: m[3], replacement: m[4] }));
+
+const worker = read("worker/src/index.js");
+const tk = worker.slice(worker.indexOf("const TAKEOVERS_ALL = ["), worker.indexOf("];", worker.indexOf("const TAKEOVERS_ALL = [")));
+const takeovers = [...tk.matchAll(/season:\s*(\d{4}),\s*fid:\s*"(\d{4})",\s*credited_owner:\s*"([^"]+)",\s*replacement:\s*"([^"]+)"/g)]
+  .map((m) => ({ season: +m[1], fid: m[2], owner: m[3], replacement: m[4] }));
+
+const wire = read("pipelines/etl/wire/wire_data.py");
+const af = wire.slice(wire.indexOf("ATTRIBUTION_FIXTURES = ["), wire.indexOf("]", wire.indexOf("ATTRIBUTION_FIXTURES = [")));
+const fixtures = [...af.matchAll(/\((\d{4}),\s*"(\d{4})",\s*"([^"]+)"\)/g)].map((m) => ({ season: +m[1], fid: m[2], owner: m[3] }));
+
+const overrides = JSON.parse(read("pipelines/etl/config/owner_tenure_overrides.json"));
+
+const key = (r) => `${r.season}/${r.fid}=${r.owner}`;
+const canonKeys = canon.map(key).sort();
+eq(canonKeys, [
+  "2017/0002=Derrick Whitman",
+  "2022/0002=AJ Balderelli",
+  "2022/0005=Rico Balderelli",
+  "2024/0006=Josh Lima",
+], "canon §D.2 lists the four documented transitions");
+eq(takeovers.map(key).sort(), canonKeys, "worker TAKEOVERS_ALL matches canon §D.2");
+eq(fixtures.map(key).sort(), canonKeys, "wire ATTRIBUTION_FIXTURES matches canon §D.2");
+eq(takeovers.map((t) => `${t.season}/${t.fid}:${t.replacement}`).sort(),
+  canon.map((t) => `${t.season}/${t.fid}:${t.replacement}`).sort(), "worker replacement labels match canon");
+
+// ---- fixture integrity: every franchise-season assigned exactly once -----
+const cell = new Map();
+for (const r of FIX) {
+  const k = `${r.season}/${r.fid}`;
+  ok(!cell.has(k), `${k} appears once`);
+  ok(typeof r.franchises_owner === "string" && r.franchises_owner.trim() !== "", `${k} has an owner of record`);
+  eq(r.standings_owner, r.franchises_owner, `${k} src_standings owner = src_franchises owner`);
+  cell.set(k, r);
+}
+const seasons = [...new Set(FIX.map((r) => r.season))].sort();
+eq(seasons[0], 2010, "history starts 2010 (UPS_FOUNDING_SEASON)");
+for (const s of seasons) eq(FIX.filter((r) => r.season === s).length, 12, `${s} has 12 franchises`);
+const ownerOf = (s, fid) => cell.get(`${s}/${fid}`)?.franchises_owner;
+const seasonsOf = (o) => FIX.filter((r) => r.franchises_owner === o).map((r) => r.season).sort();
+
+// ---- each documented transition, in the canonical tables ----------------
+for (const t of canon) eq(ownerOf(t.season, t.fid), t.owner, `${t.season}/${t.fid} credited to ${t.owner}`);
+
+// Lima -> Cross: Lima keeps 2024; Cross has nothing before 2025.
+eq(ownerOf(2023, "0006"), "Josh Lima", "2023/0006 Lima (clean preseason handoff from Steve Bousquet, Keith 2026-05-23)");
+eq(ownerOf(2024, "0006"), "Josh Lima", "2024/0006 stays with Josh Lima");
+eq(ownerOf(2025, "0006"), "Brian Cross", "2025/0006 is Brian Cross's first season");
+eq(seasonsOf("Brian Cross")[0], 2025, "Brian Cross's career starts 2025, no 2024 record");
+eq(seasonsOf("Josh Lima"), [2023, 2024], "Josh Lima = 2023-2024 only");
+// 0005: Rico keeps 2022; Martel starts 2023.
+eq(ownerOf(2022, "0005"), "Rico Balderelli", "2022/0005 stays with Rico Balderelli");
+eq(seasonsOf("Eric Martel")[0], 2023, "Eric Martel's career starts 2023");
+// 0002: Whitman 2012-2017, AJ 2018-2022, Whitman again 2023+.
+for (let s = 2012; s <= 2017; s++) eq(ownerOf(s, "0002"), "Derrick Whitman", `${s}/0002 Whitman`);
+for (let s = 2018; s <= 2022; s++) eq(ownerOf(s, "0002"), "AJ Balderelli", `${s}/0002 AJ Balderelli`);
+for (const s of seasons.filter((x) => x >= 2023)) eq(ownerOf(s, "0002"), "Derrick Whitman", `${s}/0002 Whitman`);
+eq(seasonsOf("AJ Balderelli")[0], 2018, "AJ Balderelli gets no 2017 record");
+
+// ---- overrides JSON agrees with the canonical tables ----------------------
+// Each override says: on this fid, this owner holds [start, end]; the season
+// before a start (the takeover year) belongs to someone else.
+for (const [fid, entries] of Object.entries(overrides).filter(([k]) => !k.startsWith("_"))) {
+  for (const e of entries) {
+    const end = e.tenure_end_season ?? seasons[seasons.length - 1];
+    for (let s = e.tenure_start_season; s <= end; s++) eq(ownerOf(s, fid), e.owner_name, `override ${fid} ${e.owner_name} holds ${s}`);
+    const before = ownerOf(e.tenure_start_season - 1, fid);
+    ok(before && before !== e.owner_name, `override ${fid}: ${e.tenure_start_season - 1} is not ${e.owner_name}'s`);
+  }
+}
+
+// ---- reconciliation: owner totals = league totals ------------------------
+const METRICS = ["h2h", "ap_reg", "ap_playoff", "ap_full", "ap_hist"];
+const league = {}, owners = {};
+const add = (acc, r) => {
+  acc.seasons = (acc.seasons || 0) + 1;
+  for (const m of METRICS) acc[m] = (acc[m] || [0, 0, 0]).map((v, i) => v + Number(r[m][i] || 0));
+  acc.pf = Math.round(((acc.pf || 0) + Number(r.pf || 0)) * 100) / 100;
+  acc.titles = (acc.titles || 0) + (r.final_finish === 1 ? 1 : 0);
+};
+for (const r of FIX) { add(league[r.season] ||= {}, r); add(owners[r.franchises_owner] ||= {}, r); }
+const sum = (objs) => { const t = {}; for (const o of objs) { t.seasons = (t.seasons || 0) + o.seasons; t.pf = Math.round(((t.pf || 0) + o.pf) * 100) / 100; t.titles = (t.titles || 0) + o.titles; for (const m of METRICS) t[m] = (t[m] || [0, 0, 0]).map((v, i) => v + o[m][i]); } return t; };
+eq(sum(Object.values(owners)), sum(Object.values(league)), "owner totals = league totals for every metric (nothing excluded or unassigned)");
+
+const lastComplete = Math.max(...FIX.filter((r) => r.final_finish != null).map((r) => r.season));
+for (const s of seasons) {
+  const g = league[s];
+  for (const m of ["ap_reg", "ap_playoff", "ap_full", "ap_hist"]) eq(g[m][0], g[m][1], `${s} ${m}: all-play wins = losses`);
+  if (s === 2010) {
+    // KNOWN DATA DISCREPANCY (reported 2026-12-05, not corrected): 2010
+    // head-to-head sums to 105 wins vs 106 losses, one game out of balance.
+    // 2010 weekly scores are a known weak spot (MFL O=101 scrape). Kept visible
+    // here so a fix, or a new imbalance, changes this line on purpose.
+    eq([g.h2h[0], g.h2h[1]], [105, 106], "2010 h2h is the known 105-106 imbalance");
+  } else {
+    eq(g.h2h[0], g.h2h[1], `${s} h2h wins = losses`);
+  }
+  if (s <= lastComplete) eq(g.titles, 1, `${s} has exactly one champion`);
+}
+
+console.log(`owner_attribution_transitions: ${n} assertions passed (${FIX.length} franchise-seasons, ${Object.keys(owners).length} owner names, seasons ${seasons[0]}-${seasons.at(-1)}, last complete ${lastComplete})`);
