@@ -1,6 +1,6 @@
 {
-  "_README": "Owner identity aliases. Source tables (src_franchises, src_standings, the legacy league database, MFL) keep the name text exactly as recorded; this file maps that source text to one owner for owner-level reports. Apply it after season attribution (canon docs/league_context_v1.md §D.2), never instead of it. Franchise identity is separate: an alias never moves a season to another franchise or owner. joint_owners: a joint ownership is its own identity, not an alias of a member.",
-  "_last_updated": "2026-12-05",
+  "_README": "Owner identity aliases. Source tables (src_franchises, src_standings, the legacy league database, MFL) keep the name text exactly as recorded; this file maps that source text to one owner for owner-level reports. Apply it after season attribution (canon docs/league_context_v1.md §D.2), never instead of it. Franchise identity is separate: an alias never moves a season to another franchise or owner. joint_owners: a joint ownership is its own identity, not an alias of a member. joint_owners[...].season_records: season records Keith ruled to the joint identity, overriding the source table's solo name (source_text kept).",
+  "_last_updated": "2026-12-06",
   "owners": {
     "David Murray": {
       "aliases": [
@@ -29,7 +29,15 @@
       ],
       "source_text": "AJ & Rico Balderelli (canon §D.2 Known transitions; production src_schedule 2018/0002 owner stamp)",
       "ruling": "Keith (commissioner), 2026-12-05 (#1329 R4): AJ and Rico jointly replaced Whitman in 2017; transactions after the takeover belong jointly to 'AJ & Rico' until they split in 2019. The joint identity is distinct from either person's solo tenure; never credit it to one member.",
-      "tenure": "2017 takeover (date open) to the 2019 split (date open)."
+      "tenure": "2017-10-31 (Keith 12-06, #1329 decision 4) to the start of the 2019 league year (recorded 2019-02-20T02:21:43Z; Keith 12-06, decision 5).",
+      "season_records": [
+        {
+          "season": 2018,
+          "franchise_id": "0002",
+          "source_text": "AJ Balderelli",
+          "ruling": "Keith 2026-12-06 (#1329 7c, decision 6; record issuecomment-7455919753): the 2018 season record for 0002 belongs to the joint 'AJ & Rico Balderelli' identity, not AJ alone. src_franchises/src_standings read 'AJ Balderelli'; MFL's own 2018 owner field read 'AJ & Rico Balderelli'. Applies wherever season records are credited; the 2018 auction-of-record was run by the joint owners."
+        }
+      ]
     }
   }
 }

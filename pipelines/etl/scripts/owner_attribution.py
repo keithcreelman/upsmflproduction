@@ -70,6 +70,19 @@ def load_transaction_owner_overrides(path=None):
     return out
 
 
+def load_season_record_overrides(path=None):
+    """{(season, fid): owner} season records Keith ruled to a joint identity (owner_aliases.json
+    joint_owners[...].season_records). Each must carry its ruling."""
+    data = json.loads(pathlib.Path(path or _CONFIG / "owner_aliases.json").read_text())
+    out = {}
+    for name, d in data.get("joint_owners", {}).items():
+        for r in d.get("season_records", []):
+            if not r.get("ruling"):
+                raise ValueError(f"season record {r.get('season')}/{r.get('franchise_id')} -> {name} needs its ruling")
+            out[(int(r["season"]), r["franchise_id"])] = name
+    return out
+
+
 def load_joint_owners(path=None):
     """{joint identity: [members]}. A joint owner is not an alias of any member."""
     data = json.loads(pathlib.Path(path or _CONFIG / "owner_aliases.json").read_text())
@@ -87,8 +100,9 @@ def is_confirmed(status):
 class OwnerAttribution:
     """season_owners: {(season, fid): owner_name} from src_franchises."""
 
-    def __init__(self, season_owners, handoffs=None, aliases=None, joint_owners=None, overrides=None):
+    def __init__(self, season_owners, handoffs=None, aliases=None, joint_owners=None, overrides=None, season_record_overrides=None):
         self.season_owners = dict(season_owners)
+        self.season_record_overrides = load_season_record_overrides() if season_record_overrides is None else season_record_overrides
         self.handoffs = load_handoffs() if handoffs is None else handoffs
         self.overrides = load_transaction_owner_overrides() if overrides is None else overrides
         for k in self.overrides:
@@ -109,7 +123,7 @@ class OwnerAttribution:
 
     def season_record_owner(self, season, fid):
         """Owner credited with (season, fid)'s record. Never moves for a handoff."""
-        name = self.season_owners.get((int(season), fid))
+        name = self.season_record_overrides.get((int(season), fid)) or self.season_owners.get((int(season), fid))
         if not name:
             raise KeyError(f"no season-record owner for {season}/{fid}")
         return self.person(name)

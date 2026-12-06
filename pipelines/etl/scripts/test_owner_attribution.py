@@ -77,13 +77,17 @@ check(JOINT.get("AJ & Rico Balderelli") == ["AJ Balderelli", "Rico Balderelli"],
 check(H[(2017, "0002")]["incoming"] == "AJ & Rico Balderelli", "2017: Whitman's replacement is the joint identity")
 check(H[(2019, "0002")]["outgoing"] == "AJ & Rico Balderelli" and H[(2019, "0002")]["incoming"] == "AJ Balderelli", "2019 split: joint -> AJ solo")
 check(oa.person("AJ & Rico Balderelli") == "AJ & Rico Balderelli", "a joint identity is never folded into a member")
-# Pinned open item #1329 7c: src_franchises names AJ alone for 2018/0002, inside the joint tenure.
-check(season_owners[(2018, "0002")] == "AJ Balderelli", "7c open: 2018/0002 season record still reads AJ Balderelli (joint vs solo not ruled)")
+# #1329 7c RULED (Keith 12-06, decision 6): the 2018/0002 season record is the joint identity's.
+# src_franchises keeps the source text "AJ Balderelli"; owner_aliases.json season_records overrides it.
+check(season_owners[(2018, "0002")] == "AJ Balderelli", "source table keeps its text: src_franchises 2018/0002 = AJ Balderelli")
+check(oa.season_record_owner(2018, "0002") == "AJ & Rico Balderelli", "7c ruled: 2018/0002 season record = joint AJ & Rico")
+check(oa.season_record_owner(2019, "0002") == "AJ Balderelli" and oa.season_record_owner(2019, "0005") == "Rico Balderelli", "2019 season records stay solo after the split")
+check(oa.season_record_owner(2017, "0002") == "Derrick Whitman", "2017 season record stays Whitman's (auction of record)")
 # R4 (settled): 2018/0002 TRANSACTIONS are the joint identity's, whatever 7c decides for the season record.
 ts18 = 1530000000  # 2018-06-26, inside the 2018 log
 o18, st18, why18 = oa.transaction_owner(2018, "0002", ts18)
 check((o18, st18) == ("AJ & Rico Balderelli", "tenure_ruling") and is_confirmed(st18) and "R4" in why18, "2018/0002 transactions: joint AJ & Rico (R4), confirmed")
-check(oa.season_record_owner(2018, "0002") == "AJ Balderelli", "2018/0002 season record unchanged by the transaction override (7c open)")
+check(oa.season_record_owner(2018, "0002") == o18, "2018/0002: season record and transactions both joint (7c + R4)")
 check(oa.transaction_owner(2018, "0005", ts18)[1] == "season_owner", "2018/0005: no override; season owner (Richard/Nieber)")
 # the joint tenure is continuous: 2017 incoming = 2018 override = 2019 outgoing
 check(H[(2017, "0002")]["incoming"] == o18 == H[(2019, "0002")]["outgoing"], "joint tenure continuous 2017 -> 2018 -> 2019 split")
