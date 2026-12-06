@@ -931,6 +931,17 @@ test("Sample mode: client-only, labeled, off at every start, and it keeps the pa
   const src = read("lib/sample.js"); t.doesNotMatch(src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, ""), /\bfetch\b|XMLHttpRequest|localStorage|sessionStorage|indexedDB|document\.cookie|sendBeacon/);
 });
 
+test("B2 update notice (Keith 2026-12-06): a bar when a new version is ready, Reload is a plain link the owner taps; nothing reloads by itself", () => {
+  const ready = V.app(state({ upd: { ready: true, at: 1 } }));
+  t.match(ready, /<div class="envbar upd" role="status"><span>New version of UPS 2.0 ready<\/span> <a class="link" href="[^"]+">Reload<\/a><\/div>/);
+  t.doesNotMatch(V.app(state({ upd: { ready: false, at: 1 } })), /New version/, "no bar until a different version is seen");
+  t.doesNotMatch(V.app(state({ upd: { ready: true, at: 1 }, sample: { on: true } })), /New version/, "Sample mode keeps its own label");
+  const app = read("app.js");
+  t.match(app, /guardedFetch\(location\.pathname, \{ cache: "no-store", credentials: "omit" \}\)/, "the check reads this page's own address through the one sanctioned fetch, uncached, without credentials");
+  t.match(app, /if \(OWN_VER\) \{ setTimeout\(checkUpdate, 60 \* 1000\); setInterval\(checkUpdate, UPD_MS\); \}/, "an unbundled build never checks");
+  t.doesNotMatch(app.replace(/\/\/[^\n]*/g, ""), /location\.reload|location\.assign|location\.replace/, "no script reload");
+});
+
 test("the Preview marker and the Sample banner: colors that read in every skin, and the helmet placeholder styled as the demo styles it", () => {
   const css = read("styles.css");
   t.match(css, /\.envbar\{[^}]*min-height:calc\(26px \+ env\(safe-area-inset-top/, "the marker clears the phone's top inset itself");
