@@ -55,3 +55,81 @@ export async function ownersForFranchiseSeason(db, season, franchiseId, ts, opts
   const person = (opts && opts.person) || ((x) => x);
   return { season_record_owner: person(s(rec && rec.owner_name)), transaction_owner: tx.owner, status: tx.status };
 }
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// Contract history overlay (player-bundle). Stored owner names on player_contracts / player_contract_stints are written once,
+// at season-record granularity (Lima still names 25 contract stints dated 2024-09-01, after Cross's 2024-08-31 handoff).
+// Contract and stint rows carry a DATE, not a log season, so the ruled owner is applied by time window, never by guessing a season:
+//
+//   a ruled handoff row holds from its instant until the next ruled instant for that franchise, or the end of that calendar year
+//   a whole-season row holds from Jan 1 of its log season until the next ruled instant, or the end of that calendar year
+//   outside every window the STORED owner stands (this overlay never writes, never blanks a name, never touches the season record)
+//
+// Where two windows overlap the later start wins. The OUTGOING side is deliberately not applied: a handoff says who owned from its
+// instant on; who owned earlier in the calendar year (e.g. the pre-dispersal owners of 2012) is not in the rulings, so stored names stand.
+// ---------------------------------------------------------------------------------------------------------------------------
+
+const yearStartMs = (y) => Date.UTC(Number(y), 0, 1);
+
+/** Pure. rows = ups_owner_tenure rows. Returns Map franchise_id -> [{ startMs, endMs, owner, ruling }] sorted by start. */
+export function buildOwnerTimeline(rows) {
+  const byFid = new Map();
+  for (const r of rows || []) {
+    if (!s(r.ruling)) continue; // no ruling, no row (the table forbids it; belt and braces)
+    const startMs = r.kind === "whole_season" ? yearStartMs(r.season) : (r.effective_at_unix == null ? NaN : Number(r.effective_at_unix) * 1000);
+    if (!Number.isFinite(startMs)) continue;
+    const fid = s(r.franchise_id);
+    if (!byFid.has(fid)) byFid.set(fid, []);
+    byFid.get(fid).push({ startMs, owner: r.incoming_owner, ruling: r.ruling, endMs: 0 });
+  }
+  for (const list of byFid.values()) {
+    list.sort((a, b) => a.startMs - b.startMs);
+    list.forEach((w, i) => {
+      const calendarEnd = yearStartMs(new Date(w.startMs).getUTCFullYear() + 1);
+      const next = list.slice(i + 1).find((x) => x.startMs > w.startMs);
+      w.endMs = Math.min(calendarEnd, next ? next.startMs : Infinity);
+    });
+  }
+  return byFid;
+}
+
+/** Pure. The ruled owner at a moment, or null when no ruling covers it (the stored owner stands). */
+export function ruledOwnerAt(timeline, franchiseId, dateIso) {
+  const ms = Date.parse(dateIso);
+  const list = timeline && timeline.get(s(franchiseId));
+  if (!list || !Number.isFinite(ms)) return null;
+  let hit = null;
+  for (const w of list) if (ms >= w.startMs && ms < w.endMs) hit = w; // later start wins
+  return hit;
+}
+
+/** Pure. Returns NEW arrays; a row changes only when a ruling covers it and names a different owner. */
+export function overlayContractOwners(timeline, { contracts = [], stints = [] } = {}) {
+  const swap = (row, fidKey, dateKey, ownerKey) => {
+    const w = ruledOwnerAt(timeline, row[fidKey], row[dateKey]);
+    if (!w || w.owner === row[ownerKey]) return {};
+    return { [ownerKey]: w.owner, [ownerKey + "_stored"]: row[ownerKey] ?? null, [ownerKey + "_source"]: "ruled_handoff" };
+  };
+  return {
+    contracts: contracts.map((c) => ({ ...c, ...swap(c, "origin_franchise_id", "origin_date_iso", "origin_owner_name"), ...swap(c, "termination_franchise_id", "termination_date_iso", "termination_owner_name") })),
+    stints: stints.map((x) => ({ ...x, ...swap(x, "franchise_id", "start_date_iso", "owner_name") })),
+  };
+}
+
+// 12 rows; cached per isolate for 10 minutes so the bundle route adds no per-request read in steady state.
+let _timelineCache = { at: 0, value: null };
+const TIMELINE_TTL_MS = 10 * 60 * 1000;
+export const OWNER_TENURE_ALL_SQL = "SELECT season, franchise_id, kind, incoming_owner, effective_at_unix, ruling FROM ups_owner_tenure";
+
+/** D1 reader. Returns the timeline, or null when the table is absent or empty (not applied yet): stored names stand. */
+export async function loadOwnerTimeline(db, nowMs = Date.now()) {
+  if (_timelineCache.value !== null && nowMs - _timelineCache.at < TIMELINE_TTL_MS) return _timelineCache.value || null;
+  let value = false;
+  try {
+    const { results } = await db.prepare(OWNER_TENURE_ALL_SQL).all();
+    if (results && results.length) value = buildOwnerTimeline(results);
+  } catch (_e) { value = false; }
+  _timelineCache = { at: nowMs, value };
+  return value || null;
+}
+export function _resetOwnerTimelineCache() { _timelineCache = { at: 0, value: null }; }
