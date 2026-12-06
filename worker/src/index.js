@@ -1,4 +1,5 @@
 import { futureLineupWeek } from "./lineup_week.js";
+import { loadOwnerTimeline, overlayContractOwners } from "./owner_at_time.js";
 import { depthParams, readDepth, readDepthAll, newsParams, readNews, newsCache } from "./nfl_research.js";
 import { reportedParams, readReported } from "./nfl_reported.js";
 import { handleHallRequest } from "./hall.js";
@@ -15708,12 +15709,20 @@ const upsWorker = {
             // Event-chain contract view (per-contract + per-stint).
             // Master modal prefers these when present; falls back to
             // bundle.contract_history when empty (very old players).
-            const contractsRows = contractsRes.results || [];
+            let contractsRows = contractsRes.results || [];
+            let stintsRows = stintsRes.results || [];
+            // Keith's ruled handoffs (#1329): the owner of a contract event is the owner AT THAT TIME, not the season-record owner.
+            // Read-only overlay from ups_owner_tenure (12 rows, cached); absent/empty table or no covering ruling = stored names stand.
+            const ownerTimeline = await loadOwnerTimeline(db);
+            if (ownerTimeline) {
+              const ov = overlayContractOwners(ownerTimeline, { contracts: contractsRows, stints: stintsRows });
+              contractsRows = ov.contracts;
+              stintsRows = ov.stints;
+            }
             if (contractsRows.length) {
               bundle.contracts = contractsRows;
               d1Satisfied = true;
             }
-            const stintsRows = stintsRes.results || [];
             if (stintsRows.length) {
               bundle.contract_stints = stintsRows;
               d1Satisfied = true;
