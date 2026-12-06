@@ -105,17 +105,20 @@
     if (left <= 0) return q === 2 ? "Half" : "End Q" + q;
     return "Q" + q + " " + Math.floor(left / 60) + ":" + ("0" + (left % 60)).slice(-2);
   }
-  // Keith 2026-12-06: "Team has ball" only when confirmed. MFL's nflSchedule says which club has the ball, but its copies lag and disagree read to
-  // read (12-06: three reads 25 s apart gave game clocks 1809, 1795, 1232 and flipped possession). So it counts only when BOTH reads are fresh
-  // (90 s) and the schedule's game clock is within 60 s of live scoring's for this player's game: the two MFL reads describe the same moment.
-  // Otherwise nothing is shown (never a guess, never a leftover). Individual involvement: no feed reports it, so never shown.
-  var BALL_FRESH_MS = 90 * 1000, BALL_CLOCK_S = 60;
+  // Keith 2026-12-06: "Team has ball" only when confirmed; never guessed, never left over. MFL can't confirm it: on 12-06 its nflSchedule copies
+  // lagged live play by 4-8 minutes through the Worker and disagreed read to read (game clocks 1809, 1795, 1232 within 50 s; possession flipped),
+  // and at 23:39Z its MIA-DEN flag named the other team from ESPN's. So possession comes only from ESPN's scoreboard (the Worker's /api/nfl-scoreboard,
+  // #1543; the Test target today), only for a game ESPN reports in progress, and only while that read is under 90 s old (the Worker's fetched_at).
+  // Without it (the Beta target), nothing shows. Individual involvement: no feed reports it, so never shown.
+  var BALL_FRESH_MS = 90 * 1000;
   function hasBall(S, p, now) {
     if (!p || !p.playing) return false;
-    var r = S.sc && S.sc.nfl, lv = S.sc && S.sc.live, t = now || Date.now();
-    if (!r || r.state !== "ok" || !lv || lv.state !== "ok" || !(t - r.at <= BALL_FRESH_MS) || !(t - lv.at <= BALL_FRESH_MS)) return false;
-    var sc = nfl(S, p.nfl);
-    return !!(sc && sc.poss === true && sc.secs > 0 && sc.secs < 3600 && Math.abs(sc.secs - Number(p.gsr)) <= BALL_CLOCK_S);
+    var e = S.sc && S.sc.espn, t = now || Date.now();
+    if (!e || e.state !== "ok" || Number(e.week) !== Number(week(S)) || !e.data || !Array.isArray(e.data.games)) return false;
+    var f = Date.parse(e.data.fetched_at || ""), at = isFinite(f) ? Math.min(f, e.at || f) : e.at;
+    if (!(t - at <= BALL_FRESH_MS)) return false;
+    var club = F.commonCode(p.nfl);
+    return e.data.games.some(function (g) { return g && g.state === "in" && (g.teams || []).some(function (x) { return x && F.commonCode(x.code) === club && x.possession === true; }); });
   }
 
   // ---- Home: the Live scoring card ----
@@ -561,8 +564,8 @@
       var secs = m.gameSecondsRemaining == null || String(m.gameSecondsRemaining).trim() === "" ? null : Number(m.gameSecondsRemaining);
       var sa = String(t[0].score == null ? "" : t[0].score).trim(), sb = String(t[1].score == null ? "" : t[1].score).trim();
       var na = sa === "" ? null : Number(sa), nb = sb === "" ? null : Number(sb), both = na != null && nb != null && isFinite(na) && isFinite(nb);
-      clubs[String(t[0].id || "").toUpperCase()] = { us: both ? na : null, them: both ? nb : null, secs: secs, final: both && secs === 0, poss: String(t[0].hasPossession) === "1" };
-      clubs[String(t[1].id || "").toUpperCase()] = { us: both ? nb : null, them: both ? na : null, secs: secs, final: both && secs === 0, poss: String(t[1].hasPossession) === "1" };
+      clubs[String(t[0].id || "").toUpperCase()] = { us: both ? na : null, them: both ? nb : null, secs: secs, final: both && secs === 0 };
+      clubs[String(t[1].id || "").toUpperCase()] = { us: both ? nb : null, them: both ? na : null, secs: secs, final: both && secs === 0 };
       // the game itself, for NFL scores (Keith 2026-11-28): away first, then home; MFL's spread, possession and red zone as sent
       var side = function (x, n) { return { id: String(x.id || "").toUpperCase(), score: both ? n : null, home: String(x.isHome) === "1", spread: x.spread == null || String(x.spread).trim() === "" ? null : Number(x.spread), poss: String(x.hasPossession) === "1", rz: String(x.inRedZone) === "1" }; };
       var g = [side(t[0], na), side(t[1], nb)]; if (g[0].home && !g[1].home) g.reverse();
