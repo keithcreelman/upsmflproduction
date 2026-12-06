@@ -120,6 +120,24 @@
     }).then(readJson);
   }
 
+  // Keith 2026-12-06: "Verify the lineup week before saving in both apps ... Have 2.0 check before submission as well ... Never show
+  // 'Confirmed · Week X' without verification." The page reads the worker's week again right before sending (data.js loadWeekNow). Returns null
+  // when the lineup may be sent, else the refused result (nothing is sent). An older worker without `verified` counts only its liveScoring
+  // answers; its projections fallback is never trusted. The worker refuses the same cases itself (lineup_week.js currentLineupWeekCheck).
+  var NOT_SENT = { state: "refused", noTitle: "Lineup NOT sent", text: "Nothing was sent to MFL, so your lineup there is unchanged." };
+  function weekCheck(read, wk, future) {
+    var d = read && read.state === "ok" && read.data && read.data.ok !== false ? read.data : null;
+    var cur = d ? parseInt(d.week, 10) : NaN, want = parseInt(wk, 10);
+    var verified = !!d && (d.verified === true || (d.verified === undefined && /^live_scoring/.test(String(d.source || ""))));
+    if (!(cur > 0) || !verified) return Object.assign({ code: "week_unverified", reason: "MFL’s current lineup week couldn’t be confirmed. Try again in a few minutes, or set it on MFL." }, NOT_SENT);
+    if (future ? !(want > cur) : want !== cur) {
+      return Object.assign({ code: "week_changed", week: String(cur), reason: future ? "Week " + want + " is no longer a future week: MFL is on Week " + cur + ". Reload to plan again."
+        : want < cur ? "Week " + want + " is over; MFL is now on Week " + cur + ". Reload to set your Week " + cur + " lineup."
+        : "This lineup was for Week " + want + ", but MFL’s lineup week is Week " + cur + ". Reload to set your Week " + cur + " lineup." }, NOT_SENT);
+    }
+    return null;
+  }
+
   // The lineup write. Resolves to { state, title, text, key, week, starters } where state is "confirmed", "different", "unconfirmed" or "refused".
   // opts.future (Keith 2026-11-28 ruling "A"): a lineup for a LATER week. The worker checks it itself (later than the current week, within the
   // season) and says which week it wrote; an answer naming any other week is never shown as this lineup.
@@ -132,9 +150,12 @@
       var b = r.body || {};
       if (!r.ok || !b.ok) {
         var why = b.error || (b.mfl_response && b.mfl_response.error && (b.mfl_response.error.$t || b.mfl_response.error)) || ("HTTP " + r.status);
+        // the worker's own week refusal (Keith 2026-12-06): nothing reached MFL
+        if (/^week_(unverified|changed)$/.test(String(b.code || ""))) return Object.assign({ code: b.code, reason: plain(why), key: key }, NOT_SENT);
         return { state: "refused", title: "Lineup NOT submitted", text: "Your lineup on MFL is unchanged.", reason: plain(why), key: key };
       }
-      if (future && String(b.week_used) !== String(week)) {
+      // any week other than the one asked for is never shown as this lineup (Keith 2026-12-06; was future weeks only)
+      if (String(b.week_used || "") !== String(week)) {
         return { state: "different", title: "Check MFL: a different week was written", text: "You set Week " + week + ", but Week " + (b.week_used || "?") + " was saved. Check that week on MFL.", key: key, week: String(b.week_used || ""), starters: null };
       }
       var wk = String(b.week_used || week);
@@ -388,7 +409,7 @@
     if (!token()) return Promise.resolve({ status: "no_answer" });
     return getJson(address(cfg, "/api/contracts/mym-status", oxParams(cfg, fid, pid))).then(oxReply, function () { return { status: "no_answer" }; });
   }
-  root.UPS2027.submit = { setHold: setHold, held: held, extensionOptions: extensionOptions, extensionSend: extensionSend, extensionStatus: extensionStatus, mymOptions: mymOptions, mymSend: mymSend, mymStatus: mymStatus, extStatusOk: extStatusOk, token: token, signOut: signOut, whoami: whoami, lineup: lineup, rosterMove: rosterMove, extend: extend, mym: mym, contractOnMfl: contractOnMfl, teamContracts: teamContracts, mflStarters: mflStarters,
+  root.UPS2027.submit = { setHold: setHold, held: held, extensionOptions: extensionOptions, extensionSend: extensionSend, extensionStatus: extensionStatus, mymOptions: mymOptions, mymSend: mymSend, mymStatus: mymStatus, extStatusOk: extStatusOk, token: token, signOut: signOut, whoami: whoami, lineup: lineup, weekCheck: weekCheck, rosterMove: rosterMove, extend: extend, mym: mym, contractOnMfl: contractOnMfl, teamContracts: teamContracts, mflStarters: mflStarters,
     trades: { offers: tradeOffers, assets: tradeAssets, lock: tradeLock, rosterIds: rosterIds, check: tradeCheck, action: tradeAction, create: tradeCreate,
       threeList: threeList, threeCreate: threeCreate, threeCancel: threeCancel, threeRecheck: threeRecheck, threeRespond: threeRespond, threeDetail: threeDetail, counter: tradeCounter, weekProj: weekProj, seasonScores: seasonScores, liveScoring: liveScoring, detailed: detailed, nflSchedule: nflSchedule, standings: standings },
     waivers: { state: waiverState, availability: waiverAvail, pending: waiverPending, hotCold: hotCold, freeAgents: freeAgents, bid: bidGroup, bidPlan: bidPlan, add: addNow } };
