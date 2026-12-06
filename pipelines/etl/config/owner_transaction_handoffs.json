@@ -59,10 +59,11 @@
       "window_start_basis": "Last 2022 FA Auction win, league-wide (MFL log). AJ ran the 2022 auction (canon §D.2). Evidence bound only: Keith 12-05, the new owners took over at the end of the auction; exact time open.",
       "window_end": null,
       "window_end_basis": "No documented takeover date. Whitman is the 2023 owner of record.",
-      "status": "bounds_only",
-      "effective_at": null,
-      "effective_at_ruling": null,
-      "mapping_status": "tentative: canon §D.2 lists this mapping, but Keith 12-05 (R6) recalls it only tentatively and a dispersal may have occurred; do not finalize without evidence."
+      "status": "confirmed",
+      "effective_at": "2022-08-18T11:31:19Z",
+      "effective_at_ruling": "Keith 2026-12-06 (#1329 decision 2; record issuecomment-7451598171): Whitman took over 0002 and Eric Martel took over 0005, both effective 2022-08-18 7:31 AM ET, when the commissioner entered the 0002<->0005 trade implementing their joint dispersal draft (txn 1117). No 0002 or 0005 transaction exists between the last FA Auction win (2022-08-08 11:47:37Z) and that trade.",
+      "mapping_status": "confirmed: Keith 2026-12-06 (#1329 decision 2). Evidence: Slack transaction bot team names, Keith's Week 16 and all-play posts matched to the MFL schedule, and the New Owner Asset Guide dispersal sheet (88 of 88 players consistent with txn 1117).",
+      "dispersal": "Joint dispersal draft of both vacated rosters between Whitman and Eric (New Owner Asset Guide); implemented by commissioner txns 1117 and 1116-1112 on 2022-08-18. Post-dispersal rosters are not inherited from the outgoing owners."
     },
     {
       "franchise_id": "0005",
@@ -74,10 +75,11 @@
       "window_start_basis": "Last 2022 FA Auction win, league-wide (MFL log). Rico ran the 2022 auction (canon §D.2). Evidence bound only: Keith 12-05, the new owners took over at the end of the auction; exact time open.",
       "window_end": null,
       "window_end_basis": "No documented takeover date. Martel is the 2023 owner of record.",
-      "status": "bounds_only",
-      "effective_at": null,
-      "effective_at_ruling": null,
-      "mapping_status": "tentative: canon §D.2 lists this mapping, but Keith 12-05 (R6) recalls it only tentatively and a dispersal may have occurred; do not finalize without evidence."
+      "status": "confirmed",
+      "effective_at": "2022-08-18T11:31:19Z",
+      "effective_at_ruling": "Keith 2026-12-06 (#1329 decision 2; record issuecomment-7451598171): Whitman took over 0002 and Eric Martel took over 0005, both effective 2022-08-18 7:31 AM ET, when the commissioner entered the 0002<->0005 trade implementing their joint dispersal draft (txn 1117). No 0002 or 0005 transaction exists between the last FA Auction win (2022-08-08 11:47:37Z) and that trade.",
+      "mapping_status": "confirmed: Keith 2026-12-06 (#1329 decision 2). Evidence: Slack transaction bot team names, Keith's Week 16 and all-play posts matched to the MFL schedule, and the New Owner Asset Guide dispersal sheet (88 of 88 players consistent with txn 1117).",
+      "dispersal": "Joint dispersal draft of both vacated rosters between Whitman and Eric (New Owner Asset Guide); implemented by commissioner txns 1117 and 1116-1112 on 2022-08-18. Post-dispersal rosters are not inherited from the outgoing owners."
     },
     {
       "franchise_id": "0006",

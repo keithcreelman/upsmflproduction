@@ -43,7 +43,7 @@ def is_or_has(name, owner):
 
 # ---- R2: a takeover date is confirmed only by a Keith ruling ----------------
 RULED = {k for k, h in H.items() if h["_eff"] is not None}
-check(RULED == {(2024, "0006")}, f"only Keith-ruled takeover dates are confirmed; ruled so far: {sorted(RULED)}")
+check(RULED == {(2024, "0006"), (2022, "0002"), (2022, "0005")}, f"only Keith-ruled takeover dates are confirmed; ruled so far: {sorted(RULED)}")
 check(all(H[k]["effective_at_ruling"] and H[k]["status"] == "confirmed" for k in RULED), "every effective_at carries its ruling")
 check(all(h["status"] == "bounds_only" for k, h in H.items() if k not in RULED), "every other boundary is an evidence bound (R2)")
 
@@ -79,6 +79,18 @@ check(H[(2019, "0002")]["outgoing"] == "AJ & Rico Balderelli" and H[(2019, "0002
 check(oa.person("AJ & Rico Balderelli") == "AJ & Rico Balderelli", "a joint identity is never folded into a member")
 # Pinned open item #1329 7c: src_franchises names AJ alone for 2018/0002, inside the joint tenure.
 check(season_owners[(2018, "0002")] == "AJ Balderelli", "7c open: 2018/0002 season record still reads AJ Balderelli (joint vs solo not ruled)")
+
+# ---- 2022: AJ -> Whitman (0002), Rico -> Eric (0005); ruled 12-06 (decision 2) --
+for fid, out_o, in_o in (("0002", "AJ Balderelli", "Derrick Whitman"), ("0005", "Rico Balderelli", "Eric Martel")):
+    h = H[(2022, fid)]
+    check(h["effective_at"] == "2022-08-18T11:31:19Z" and h["mapping_status"].startswith("confirmed"), f"2022/{fid} ruled mapping + date")
+    check((h["outgoing"], h["incoming"]) == (out_o, in_o), f"2022/{fid}: {out_o} -> {in_o}")
+    check(oa.season_record_owner(2022, fid) == out_o, f"2022/{fid} season record stays {out_o}")
+    r22 = [r for r in TXN["rows"] if r["season"] == 2022 and r["fid"] == fid]
+    # nothing on either franchise between the auction close and the dispersal trade
+    check(not [r for r in r22 if h["_start"] <= r["ts"] < h["_eff"]], f"2022/{fid}: no rows between auction close and dispersal trade")
+    disp = [r for r in r22 if r["ts"] == h["_eff"]]
+    check(disp and all(oa.transaction_owner(2022, fid, r["ts"])[:2] == (in_o, "incoming") for r in disp), f"2022/{fid}: the dispersal trade belongs to {in_o}")
 
 # ---- Lima -> Cross (the cases Keith named) ---------------------------------
 check(oa.season_record_owner(2024, "0006") == "Josh Lima", "2024 season record: Josh Lima")
@@ -153,14 +165,14 @@ check(oa.transaction_owner(2024, "0006", e24 - 1)[:2] == ("Josh Lima", "outgoing
 check(oa.transaction_owner(2024, "0006", e24)[:2] == ("Brian Cross", "incoming"), "2024 ruled: at the welcome post -> Cross")
 check(oa.season_record_owner(2024, "0006") == "Josh Lima", "a confirmed date never moves the season record")
 
-# Pinned 2026-12-05 from the MFL log fixture. Only 2024/0006 is ruled (#1329 7e);
+# Pinned 2026-12-05 from the MFL log fixture. Ruled: 2024/0006 (#1329 7e), 2022/0002 and 2022/0005 (decision 2);
 # every other count is unconfirmed (R2). A new ruling changes its row here, on purpose.
 EXPECTED = {
     "2017/0002": {"outgoing_unconfirmed": 42, "unresolved": 42},
     "2019/0002": {"incoming_unconfirmed": 131, "unresolved": 22},
     "2019/0005": {"incoming_unconfirmed": 104, "unresolved": 29},
-    "2022/0002": {"outgoing_unconfirmed": 117, "unresolved": 77},
-    "2022/0005": {"outgoing_unconfirmed": 81, "unresolved": 88},
+    "2022/0002": {"outgoing": 117, "incoming": 77},
+    "2022/0005": {"outgoing": 81, "incoming": 88},
     "2023/0006": {"incoming_unconfirmed": 120, "unresolved": 41},
     "2024/0006": {"outgoing": 98, "incoming": 146},
 }
