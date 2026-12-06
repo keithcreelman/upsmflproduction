@@ -30,7 +30,7 @@ test("test target: test worker, league 25625, live data, mode test; content poli
   t.match(cfg, /\n  leagueId: "25625",/); t.match(cfg, /\n  data: "live",/); t.match(cfg, /\n  mode: "test"/);
   const html = fs.readFileSync(path.join(out, "index.html"), "utf8");
   t.ok(html.includes('content="' + B.TEST_CSP + '"'), "the reviewed policy with the test worker as the only connect-src");
-  t.match(B.TEST_CSP, /connect-src https:\/\/ups-test\.keith-creelman\.workers\.dev;/);
+  t.match(B.TEST_CSP, /connect-src https:\/\/ups-test\.keith-creelman\.workers\.dev 'self';/);
   t.doesNotMatch(html, /recorded_data/); t.ok(!fs.existsSync(path.join(out, "recorded_data.js")), "the production snapshot is not published");
   t.match(html, /<title>UPS TEST · UPS 2027<\/title>/);
   const all = [];

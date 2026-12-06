@@ -1135,6 +1135,12 @@
       return '<div class="envbar copy' + (S.copy.state === "failed" ? " off" : "") + '" role="status"><span>' + (S.copy.state === "failed" ? "Offline · saved copy from " + esc(when) : "Saved copy from " + esc(when) + " · updating…") + "</span>" +
         (S.copy.state === "failed" ? ' <button class="link" data-act="retry">Try again</button>' : "") + "</div>";
     }
+    // B2 (Keith 2026-12-06): a new version is ready; the owner chooses when to reload (a plain link to this page; nothing reloads by itself)
+    if (!on && S.upd && S.upd.ready) {
+      var go = '<a class="link" href="' + esc(typeof location !== "undefined" && location.pathname ? location.pathname : "./") + '">' + (S.upd.ask ? "Reload anyway" : "Reload") + "</a>";
+      if (S.upd.ask) return '<div class="envbar upd" role="status"><span>Reloading loses your unsent lineup changes or bids.</span> ' + go + ' <button class="link" data-act="updno">Not now</button></div>';
+      return '<div class="envbar upd" role="status"><span>New version of UPS 2.0 ready</span> ' + (S.upd.unsent ? '<button class="link" data-act="updask">Reload</button>' : go) + "</div>";
+    }
     if (!on && S.submitMode && S.beta && S.writes !== false) return '<div class="envbar bare" aria-hidden="true"></div>';
     var txt = !on && S.submitMode ? (S.writes === false ? "Review copy · real league · view only" : S.beta ? "BETA · real league · moves are real" : "Test league · moves are real") : SM.envText(on, rec);   // the Test target writes to league 25625; the Beta target to the real league
     return '<div class="envbar' + (on ? " sample" : rec ? " rec" : "") + '"><span>' + esc(txt) + "</span>" + (rec ? ' <button class="link" data-act="about">Known issues</button>' : "") + "</div>";

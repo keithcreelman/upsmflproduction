@@ -1295,6 +1295,10 @@ mark{background:color-mix(in srgb,var(--ac) 22%,transparent);color:inherit;borde
 /* Saved copy (Keith 2026-12-03): the bar that says the screen is the phone's saved copy, and how old it is */
 .envbar.copy{background:var(--s2);color:var(--tx);font-size:13px;font-weight:600;text-transform:none;letter-spacing:0}
 .envbar.copy.off{color:var(--wn)}
+.envbar.upd{background:var(--s2);color:var(--tx);font-size:13px;font-weight:600;text-transform:none;letter-spacing:0;gap:4px}
+.envbar.upd .link{margin-left:auto}
+.envbar.upd a.link{display:inline-flex;align-items:center;text-decoration:none}
+.envbar.upd .link+.link{margin-left:0}
 .envbar.bare{min-height:env(safe-area-inset-top,0px);padding:env(safe-area-inset-top,0px) 0 0;border-bottom:0;background:transparent}
 
 /* ---------- Look-and-feel pass, part 1 (site review step 5, Keith 2026-12-04 "Start"): dark-mode card headers, tap feedback, lighter borders,

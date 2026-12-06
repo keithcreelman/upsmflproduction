@@ -507,7 +507,7 @@ test("the page: content policy names only the worker and the photo hosts; zoom a
   const html = read("index.html");
   const csp = html.match(/Content-Security-Policy" content="([^"]+)"/)[1];
   t.match(csp, /default-src 'none'/); t.match(csp, /script-src 'self'/); t.match(csp, /style-src 'self'/);
-  t.match(csp, /connect-src https:\/\/upsmflproduction\.keith-creelman\.workers\.dev(;|$)/);
+  t.match(csp, /connect-src https:\/\/upsmflproduction\.keith-creelman\.workers\.dev 'self'(;|$)/);   // B2 (Keith 2026-12-06): 'self' only so the page can read its own index.html for the update notice
   t.match(csp, /img-src https:\/\/a\.espncdn\.com https:\/\/\*\.myfantasyleague\.com data:/);
   t.doesNotMatch(csp, /unsafe-inline|unsafe-eval/); t.match(csp, /form-action 'none'/); t.match(csp, /base-uri 'none'/);
   t.doesNotMatch(html, /maximum-scale|user-scalable/i);

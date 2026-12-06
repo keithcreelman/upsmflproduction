@@ -174,6 +174,7 @@
     var typing = searchCaret(); // R8: a redraw while the owner is in "Search players" (data arriving, a sort tapped) keeps the box focused, cursor in place
     S.requestSummary = loader.summary();
     if (S.rp) S.rp.boxNeed = [];   // Trade results lists the players whose NFL club in a week it needs (lib/reports.js); asked below
+    if (S.upd && S.upd.ready) { var mk0 = S.mk && MK(); S.upd.unsent = !!ownPlan() || !!(mk0 && mk0.unsent && mk0.unsent(S)); }   // B2: a reload loses an unsent lineup plan or bids
     appEl.innerHTML = U.views.app(S);
     var scr2 = document.getElementById("scroll"); if (scr2) scr2.scrollTop = scrTop;
     var sheet2 = appEl.querySelector(".sheet");
@@ -1460,8 +1461,27 @@
     if (!S.sc.gameRec || S.sc.gameRec.ev !== ev) S.sc.gameRec = { state: "loading", ev: ev };
     loader.loadNflGame(ev, force).then(function (r) { if (S.sc.game !== ev) return; S.sc.gameRec = r.state === "ok" ? { state: "ok", ev: ev, data: r.data } : { state: "error", ev: ev, why: r.error || "" }; if (S.sheet === "scgame") render(true); });
   }
+  // B2 (Keith 2026-12-06 "Update notice now ... let them choose when to reload"): the bundled page loads v/<version>/app.js; now and then it reads its
+  // own index.html (same host, never cached: _headers) and, when that names a different version, a bar says a new version is ready. Nothing reloads
+  // by itself: the bar's Reload is a plain link to this page that the owner taps. An unbundled build (no version in its address) never checks.
+  var OWN_VER = (function () {
+    var s = document.querySelector('script[src$="/app.js"]'), m = s && /(?:^|\/)v\/([0-9a-f]{12})\/app\.js$/.exec(s.getAttribute("src") || "");
+    return m ? m[1] : null;
+  })(), UPD_MS = 10 * 60 * 1000;
+  S.upd = { ready: false, ask: false, at: 0 };
+  function checkUpdate() {
+    if (!OWN_VER || S.upd.ready || S.sample.on || cfg.data !== "live" || (document && document.hidden)) return;
+    var now = Date.now(); if (now - S.upd.at < UPD_MS) return; S.upd.at = now;
+    guardedFetch(location.pathname, { cache: "no-store", credentials: "omit" }).then(function (r) { return r && r.ok ? r.text() : ""; }).then(function (t) {
+      var m = /["\/]v\/([0-9a-f]{12})\/app\.js/.exec(t || "");
+      if (m && m[1] !== OWN_VER) { S.upd.ready = true; render(true); }
+    }).catch(function () { /* offline or a failed read: try again on the next check */ });
+  }
+  setTimeout(checkUpdate, 60 * 1000);
+  setInterval(checkUpdate, UPD_MS);
   if (document && document.addEventListener) document.addEventListener("visibilitychange", function () {
     if (document.hidden) return;
+    checkUpdate();
     if (scVisible()) scLoad(false);   // back on the page: catch up, then the timer resumes
     maybeRefresh();                    // C-25: the league data, if it is older than five minutes
     mkAuto();   // B-01: Market's reads past their limits (not under an open bid or add sheet)
@@ -2171,6 +2191,8 @@
     else if (act === "ptab") { if (S.profile) { S.profile.tab = v; render(true); rememberProfileTab(); if (v === "perf") ensurePerformance(); if (v === "news" && S.rs) rsProfile(false); if (v === "contract") ensureCx(false); if (v === "sched" || v === "more") ensurePlayerCard(S.profile.pid, v); } }
     else if (act === "plschedretry") { if (S.profile) { ensurePlayerCard(S.profile.pid, "sched"); render(true); } }
     else if (act === "plbioretry") { if (S.profile) { ensureBio(S.profile.pid, true); render(true); } }
+    else if (act === "updask") { S.upd.ask = true; render(true); }   // B2: unsent work on screen: say what a reload loses first
+    else if (act === "updno") { S.upd.ask = false; render(true); }
     else if (act === "retry") { S.sheet = null; S.penalty = { state: "idle" }; loadCore(); }
     else if (act === "retrypen") loadPenalty(true);
   }
