@@ -32,6 +32,9 @@
   function liveData(S) { var r = S.sc && S.sc.live; return r && r.state === "ok" && r.data && Number(r.data.week) === Number(week(S)) ? r.data.body : null; }
   function weeklyData(S) { var w = week(S), r = w && S.intel && S.intel.wk ? S.intel.wk[w] : null; return r && r.state === "ok" ? r.data : null; }
   function projOf(S) { var m = S.mk, p = m && m.proj && m.proj.state === "ok" && m.projWeek === week(S) ? m.proj.data : null; return function (pid) { return p && p[pid] != null ? p[pid] : 0; }; }
+  // Keith 2026-12-06 (Sonny Styles, Week 13): a projection that MFL didn't give (or that hasn't been read) is said as such, never shown as a
+  // "Proj" equal to the points already scored
+  function hasProj(S, pid) { var m = S.mk, p = m && m.proj && m.proj.state === "ok" && m.projWeek === week(S) ? m.proj.data : null; return !!(p && p[pid] != null && Number(p[pid]) > 0); }
   function teamsOf(S) { return S.model ? S.model.teams : []; }
   function teamName(S, fid) { var t = teamsOf(S).filter(function (x) { return x.id === fid; })[0]; return t ? t.name : "Team " + fid; }
   // The team on screen: the signed-in owner's, else the team picked on Team, else the first.
@@ -109,7 +112,7 @@
     var rows = opps.map(function (o, i) {
       return '<button class="scmini scminib" data-act="schome" data-v="' + esc(fid + "|" + oppIds[i]) + '" aria-label="' + esc("Open the game vs " + o.name) + '"><span class="in">vs ' + esc(o.name) + '</span><span class="scn">' + f1(me.live) + "–" + f1(o.live) + "<small class=\"mu\">Proj " + f1(me.projFinal) + "–" + f1(o.projFinal) + "</small></span>" + pill(c.LS.outcome(c.source, me, o)) + '<span class="lgchev" aria-hidden="true"></span></button>';
     }).join("");
-    return '<div class="card bandc sccard">' + head + '<div class="scme"><span class="in"><b>' + esc(me.name) + '</b><small class="mu">Proj ' + f1(me.projFinal) + (opps.length && (rec.w || rec.l || rec.t) ? " · this week " + rec.str : "") + '</small></span><span class="scbig">' + f1(me.live) + "</span></div>" +
+    return '<div class="card bandc sccard">' + head + '<div class="scme"><span class="in"><b>' + esc(me.name) + '</b><small class="mu">' + teamProj(S, me) + (opps.length && (rec.w || rec.l || rec.t) ? " · this week " + rec.str : "") + '</small></span><span class="scbig">' + f1(me.live) + "</span></div>" +
       (rows || '<div class="ex">No opponent this week.</div>') + btn("scopen", "btn pri blk", "", "Open scores") + "</div>";
   }
   function home(S, h) {
@@ -231,12 +234,20 @@
   function recOf(S, fid) { var r = S.sc.stand && S.sc.stand.state === "ok" ? S.sc.stand.data[fid] : null; return r ? r.w + "-" + r.l + (r.t ? "-" + r.t : "") : ""; }
   function left(t) { var n = t.starters.filter(function (p) { return !p.done; }).length, m = Math.round(t.secRem / 60); return n ? n + " left · " + m + " min" : "All played"; }
   function icon(S, fid) { var t = teamsOf(S).filter(function (x) { return x.id === fid; })[0], u = t && t.icon ? [t.icon] : []; return '<span class="scic" aria-hidden="true"><img alt="" data-chain="' + esc(JSON.stringify(u)) + '" referrerpolicy="no-referrer"></span>'; }
+  // Keith 2026-12-06: the team's projection, labeled. While any starter is yet to finish: "Proj" (score + what is left). Once all have played:
+  // "Pregame proj" (the starters' projections before kickoff), as the current app's "orig proj". No projections read: "Proj –".
+  function teamProj(S, t) {
+    var m = S.mk, loaded = m && m.proj && m.proj.state === "ok" && m.projWeek === week(S);
+    if (!loaded) return "Proj –";
+    var all = t.starters.length && t.starters.every(function (p) { return p.done; });
+    return all ? (t.origProj > 0 ? "Pregame proj " + f1(t.origProj) : "Proj –") : "Proj " + f1(t.projFinal);
+  }
   function header(S, c, A, B) {
     var st = c.LS.matchupState(c.source, A, B), wp = st === "final" ? (A.live > B.live ? 1 : A.live < B.live ? 0 : 0.5) : c.LS.winProb(A, B, SIGMA);
     var pa = Math.round(wp * 100), pb = 100 - pa, step = Math.round(pa / 5) * 5;
     function team(t, lr) {
       var rec = recOf(S, t.fid);
-      return '<div class="schd ' + lr + '">' + icon(S, t.fid) + '<b class="schn">' + esc(t.name) + '</b><small class="mu">' + esc((rec ? rec + " · " : "") + left(t)) + '</small><span class="scbig">' + f1(t.live) + '</span><small class="mu">Proj ' + f1(t.projFinal) + "</small></div>";
+      return '<div class="schd ' + lr + '">' + icon(S, t.fid) + '<b class="schn">' + esc(t.name) + '</b><small class="mu">' + esc((rec ? rec + " · " : "") + left(t)) + '</small><span class="scbig">' + f1(t.live) + '</span><small class="mu">' + teamProj(S, t) + "</small></div>";
     }
     var mid = st === "final" ? pill(c.LS.outcome(c.source, A, B)) : '<span class="mu sm">' + (st === "live" ? "Live" : "vs") + "</span>";
     return '<div class="schead">' + team(A, "l") + '<div class="schmid">' + mid + "</div>" + team(B, "r") + "</div>" +
@@ -261,8 +272,10 @@
   function cell(S, h, p, lr) {
     if (!p) return '<div class="scs ' + lr + ' empty"><span class="in"><span class="mu">Empty</span></span></div>';
     var nm = btn("card", "plk", ' data-pid="' + esc(p.pid) + '" data-x="1"', esc(short(p.name))) + tag(S, h, p);
-    var pj = p.done ? (p.origProj > 0 ? p.origProj : null) : p.projFinal;
-    var num = '<span class="scnum">' + ptsBtn(p, "") + '<small class="mu">' + (pj == null ? "–" : f1(pj)) + "</small></span>";
+    // Keith 2026-12-06: every projection is labeled. Before and during his game: "Proj" = his projected finish (the same number the stat sheet
+    // gives). Once his game is over: "Pregame" = MFL's projection before kickoff. No projection from MFL: "Proj –".
+    var known = hasProj(S, p.pid), pj = !known ? "Proj –" : p.done ? "Pregame " + f1(p.origProj) : "Proj " + f1(p.projFinal);
+    var num = '<span class="scnum">' + ptsBtn(p, "") + '<small class="mu">' + pj + "</small></span>";
     var info = '<span class="in">' + nm + '<small class="mu">' + esc(posText(p.pos) + " · " + F.commonCode(p.nfl || "FA")) + '</small><small class="mu">' + esc(nflLine(S, p)) + "</small></span>";
     return '<div class="scs ' + lr + (p.playing ? " on" : "") + '">' + (lr === "l" ? info + num : num + info) + "</div>";
   }
@@ -572,6 +585,14 @@
     teamsOf(S).some(function (t) { var tm = c.team(t.id); return tm.starters.concat(tm.bench).some(function (p) { if (p.pid === pid) { hit = p; return true; } return false; }); });
     return { c: c, p: hit };
   }
+  // Keith 2026-12-06: the stat sheet's projection words, every number labeled and built on the live score (the row's own number)
+  function projNote(S, p) {
+    if (!hasProj(S, p.pid)) return null;
+    var op = p.origProj;
+    if (p.done) { var d = p.live - op, up = d >= 0; return { good: up, text: "Pregame proj " + f1(op) + " · " + (up ? "+" : "") + f1(d) + (up ? " above" : " below") }; }
+    if (p.playing) { var mv = p.projFinal - op, g = mv >= 0; return { good: g, text: "Projected finish " + f1(p.projFinal) + " · Pregame proj " + f1(op) + " · " + (g ? "+" : "") + f1(mv) + " since kickoff" }; }
+    return { good: true, text: (f1(p.projFinal) !== f1(op) ? "Projected finish " + f1(p.projFinal) + " · " : "") + "Pregame proj " + f1(op) + " · not played yet" };
+  }
   function bdSheet(S, h) {
     var pid = S.sc.bd, w = week(S), f = findPlayer(S, h, pid), p = f && f.p, m = S.model && S.model.byId[pid];
     var name = p ? p.name : m ? m.name : "Player " + pid, rec = S.sc.bdc[w + "|" + pid], out = "";
@@ -586,9 +607,17 @@
       else out += '<div class="scbdl">' + ls.map(function (l) { var pos = (Number(l.points) || 0) >= 0; return '<div class="scbdr' + (l.bonus ? " bn" : "") + '"><span class="in">' + esc(l.stat) + '</span><b class="' + (pos ? "ok" : "cr") + '">' + (pos ? "+" : "") + f1(l.points) + "</b></div>"; }).join("") + "</div>";
       var subtotal = d.subtotal != null ? Number(d.subtotal) : (d.lines || []).reduce(function (a, l) { return a + (Number(l.points) || 0); }, 0);
       if (ls.length) out += '<div class="scbdr tot"><span class="in">Total</span><b>' + f1(subtotal) + "</b></div>";
-      var note = p && f.c.LS.projectionNote ? f.c.LS.projectionNote(p, subtotal, f1) : null;   // the shared core's words: vs projection / projected now / not played
+      // Keith 2026-12-06 (Sonny Styles, Week 13: title 10.0, Total 10.5, projected 12.1 while the row said 11.6): the stat lines are a second MFL
+      // read (Detailed Results) that can be a play ahead of or behind the live score. The projection is built on the LIVE score, so the row and
+      // this sheet always give the same projected finish; when the two reads differ, one line says so and when each was read.
+      if (p && f1(subtotal) !== f1(p.live)) {
+        var lt = S.sc.live && S.sc.live.at, bt = rec.at, clk = function (ms) { return String(F.etStamp(new Date(ms).toISOString()) || ""); };
+        out += '<div class="ex wn scfresh">Stat lines show ' + f1(subtotal) + "; the live score shows " + f1(p.live) + ". They are two MFL reads" +
+          (lt && bt ? " (stat lines " + esc(clk(bt)) + ", live score " + esc(clk(lt)) + ")" : "") + " and catch up within a minute or two.</div>";
+      }
+      var note = p ? projNote(S, p) : null;
       if (note) out += '<div class="ex ' + (note.good ? "ok" : "cr") + '">' + esc(note.text) + "</div>";
-      out += '<div class="mu sm">Stat lines</div>';
+      out += '<div class="mu sm">Stat lines: MFL Detailed Results' + (rec.busy ? " · updating…" : "") + "</div>";
     }
     return '<div class="layer"><div class="scrim" data-act="scbdclose"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="' + esc(name) + ' stats" tabindex="-1"><div class="grab"></div><div class="top"><h3>' + esc(name) + " · " + f1(p ? p.live : 0) + "</h3></div>" + out +
       btn("scprof", "btn blk", ' data-pid="' + esc(pid) + '"', "Player profile") + btn("scbdclose", "btn blk", "", "Close") + "</div></div>";
