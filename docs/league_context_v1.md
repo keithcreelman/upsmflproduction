@@ -1700,6 +1700,12 @@ The **local `mfl_database.db` already encodes our rule** — the `franchises.own
 | 2022 | 0005 | Rico Balderelli | Eric Martel (entering) | Rico ousted mid-season for collusion |
 | 2024 | 0006 | Josh Lima | Brian Cross (entering) | Lima ousted; Cross took over pre-season but did not auction |
 
+**2012 F0003 (Keith 2026-12-06, #1329 decision 7b):** the season record belongs to **Kevin Bousquet**, who built the team (dispersal draft and the first part of the FA Auction) and was removed mid-auction. Kris Lake finished the year, but the 2012 championship and the all-play record are Kevin's. `src_franchises` read "Kris Lake" until the rulings were applied. (Kept out of the table above on purpose: the table is mirrored by the worker `TAKEOVERS_ALL` list and the wire fixtures, which this change does not touch.)
+
+**2018 F0002 (Keith 2026-12-06, #1329 decision 6):** the season record belongs to the joint identity **AJ & Rico Balderelli**, who ran the 2018 auction together after replacing Whitman in 2017. The joint identity is its own owner: never credit it to either member alone. `src_franchises` read "AJ Balderelli" until the rulings were applied.
+
+**Transaction-time owner is a separate fact from the season-record owner.** For 2012 F0003 the transactions belong to Kevin Bousquet through 2012-08-12 11:01:47 ET (MFL log txn 618) and to Kris Lake from 2012-08-18; the season record stays Kevin's. The rulings live in `pipelines/etl/config/owner_aliases.json` (`season_record_rulings`, joint-owner `season_records`) and `owner_transaction_handoffs.json`.
+
 ### Implementation note
 
 **No exclusion list is needed when querying `src_standings` for owner career aggregates.** The data is pre-rolled to the auction-of-record owner. A simple `GROUP BY owner_name` produces the correct record:

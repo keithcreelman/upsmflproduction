@@ -156,9 +156,25 @@ eq(sum(Object.values(people)), sum(Object.values(league)), "person totals (alias
 eq(Object.keys(people).length, Object.keys(owners).length - 1, "aliases merge exactly one name pair");
 
 // ---- other committed owner-attributed files use the same attribution -------
+// Season-record rulings (Keith 2026-12-06, #1329): the committed SEASON-RECORD files already carry them, while
+// the D1 fixture above is the pre-apply snapshot. Per-pick attributions (rookie_draft_history) and the sealed
+// valuation input follow the fixture until their pipelines regenerate / reseal after the D1 update is applied.
+const AJSON = JSON.parse(read("pipelines/etl/config/owner_aliases.json"));
+const RULINGS = new Map([
+  ...(AJSON.season_record_rulings || []).map((r) => [`${r.season}/${r.franchise_id}`, r.owner]),
+  ...Object.entries(AJSON.joint_owners || {}).flatMap(([name, d]) => (d.season_records || []).map((r) => [`${r.season}/${r.franchise_id}`, name])),
+]);
+eq([...RULINGS.entries()].sort(), [["2012/0003", "Kevin Bousquet"], ["2018/0002", "AJ & Rico Balderelli"]], "the two ruled season records");
+const recordOf = (s, fid) => RULINGS.get(`${s}/${fid}`) ?? ownerOf(s, fid);
 const allplay = JSON.parse(read("site/standings/allplay_history.json")).seasons;
 for (const [s, v] of Object.entries(allplay)) for (const [fid, f] of Object.entries(v.franchises))
-  eq(f.owner, ownerOf(+s, fid), `allplay_history ${s}/${fid} owner`);
+  eq(f.owner, recordOf(+s, fid), `allplay_history ${s}/${fid} owner`);
+const h2hOwners = JSON.parse(read("site/standings/h2h_history.json")).owners;
+for (const [s, m] of Object.entries(h2hOwners)) for (const [fid, o] of Object.entries(m))
+  eq(o, recordOf(+s, fid), `h2h_history ${s}/${fid} owner`);
+const titles = JSON.parse(read("site/champions_panels.json")).title_leaders;
+ok(!titles.some((t) => t.franchise === "Kris Lake" && t.years.includes("2012")), "champions_panels: Kris Lake holds no 2012 title");
+ok(titles.some((t) => t.franchise === "Kevin Bousquet" && t.years === "2012"), "champions_panels: Kevin Bousquet holds the 2012 title");
 const valuation = JSON.parse(read("pipelines/etl/inputs/valuation/franchise_history_2010_2025.json")).owners;
 for (const [s, m] of Object.entries(valuation)) for (const [fid, o] of Object.entries(m))
   eq(o, ownerOf(+s, fid), `valuation franchise_history ${s}/${fid} owner`);
