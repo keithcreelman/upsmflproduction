@@ -53,7 +53,8 @@
      1660822279
     ]
    },
-   "ruling": "Keith 2026-12-06: tag as dispersal mechanics (decision 2 sets the handoff at this trade's time)."
+   "ruling": "Keith 2026-12-06: tag as dispersal mechanics (decision 2 sets the handoff at this trade's time).",
+   "draft_record": "pipelines/etl/config/dispersal_2022_draft_picks.json"
   },
   {
    "id": "2023_lima",
@@ -76,7 +77,8 @@
      1680142779
     ]
    },
-   "ruling": "Keith 2026-12-06: tag the four commissioner dispersal trades as dispersal mechanics, and (same day, after the Discord and Slack evidence) txns 1893 and 1894; txn 1874 is not tagged."
+   "ruling": "Keith 2026-12-06: tag the four commissioner dispersal trades as dispersal mechanics, and (same day, after the Discord and Slack evidence) txns 1893 and 1894; txn 1874 is not tagged.",
+   "draft_record": "pipelines/etl/config/dispersal_2023_draft_picks.json"
   }
  ]
 }

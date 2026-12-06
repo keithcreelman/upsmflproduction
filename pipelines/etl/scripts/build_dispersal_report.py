@@ -63,6 +63,30 @@ def trade_section(rec, owners):
     return "\n".join(lines)
 
 
+def draft_section(file, heading):
+    d = load(file)
+    rows = []
+    for c in d["calls"]:
+        a = c.get("name") or c.get("as_called")
+        kind = c.get("asset_kind")
+        if kind in ("draft_pick", "future_pick", "draft_pick_called"):
+            a = f"{c['as_called']} ({kind.replace('_', ' ')})"
+        res = c.get("txn_1117") or c.get("trade") or ""
+        res = {"in_trade_expected_direction": "moved to the drafter in the trade", "not_in_trade": "did not change franchise",
+               "invalid_call_pick_already_taken": "invalid: already taken", "unresolved": "unresolved"}.get(res, res)
+        rows.append((c["call"], c["at_et"], c["drafter"], a, res))
+    gaps = "\n".join(f"- {g}" for g in d["gaps"])
+    return f"""## {heading}
+
+Calls in the order posted (not official pick numbers; the commissioner's pick sheet is not available). Names and times only.
+
+{table(["Call", "Posted (ET)", "Drafter", "Called", "Result"], rows)}
+
+Known gaps:
+{gaps}
+"""
+
+
 def doc_2022():
     r = load("dispersal_2022_whitman_martel.json")
     t = trade_section(r, {"0002": "Franchise 0002 (AJ Balderelli → Derrick Whitman)", "0005": "Franchise 0005 (Rico Balderelli → Eric Martel)"})
@@ -75,7 +99,8 @@ The draft ran in the league Slack on 2022-08-16 (evening) and 2022-08-17 (until 
 
 {t}
 Cautions: the week-1 column compares each moved player with the first 2022 roster snapshot; later adds, drops, trades and contract expirations can move a player afterwards, so "elsewhere" or "not on any week-1 roster" is not by itself an error. Transactions at or after {r['effective_at']} belong to the incoming owner (rule R2).
-"""
+
+{draft_section("dispersal_2022_draft_picks.json", "The draft, as called")}"""
 
 
 def doc_2023():
@@ -94,7 +119,8 @@ Josh Lima, Eric Martel and Derrick Whitman drafted from three rosters: the depar
 Not tagged: txn {nt['txn_index']} ({nt['reason']}).
 
 Cautions: week-1 results are facts about the first 2023 roster after the event; later moves and contract expirations can change them. Several players on these trades are not on any week-1 roster (released or expired before week 1); that is reported, not explained. Transactions at or after {r['effective_at']} on 0006 belong to Josh Lima (rule R2).
-"""
+
+{draft_section("dispersal_2023_draft_picks.json", "The draft, as called")}"""
 
 
 def doc_2012():
