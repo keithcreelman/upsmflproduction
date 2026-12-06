@@ -91,10 +91,10 @@
       "window_start_basis": "Start of the 2023 MFL log. Steve Bousquet's last season was 2022.",
       "window_end": "2023-07-29T18:01:12Z",
       "window_end_basis": "First 2023 FA Auction nomination (MFL log). Keith 2026-05-23: a clean preseason transfer, date not given.",
-      "status": "bounds_only",
-      "effective_at": null,
-      "effective_at_ruling": null,
-      "note": "Keith 12-05 (R7): a new-owner dispersal took place (existing owners could enter). Lima did not simply inherit Bousquet's roster. Dispersal moves need their own attribution."
+      "status": "confirmed",
+      "effective_at": "2023-03-25T23:48:36Z",
+      "effective_at_ruling": "Keith 2026-12-06 (#1329 decision 3; record issuecomment-7455275334): Lima took over franchise 0006 at Keith's league welcome post, Sat 2023-03-25 7:48 PM ET. Bousquet's last 0006 transaction is in the 2022 log (2023-01-01); the 2023 log has no 0006 row before the dispersal trades of 2023-03-29.",
+      "note": "Keith 12-05 (R7): a new-owner dispersal took place (existing owners could enter: 0002 Whitman and 0005 Martel did). Lima did not simply inherit Bousquet's roster. The 4 commissioner trades implementing the dispersal on 0006 (txns 1892, 1891, 1890, 1873) fall after effective_at and count as Lima's; whether dispersal-implementation trades get a separate tag is an open follow-up, not decided here."
     },
     {
       "franchise_id": "0006",

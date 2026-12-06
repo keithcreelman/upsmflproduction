@@ -43,7 +43,7 @@ def is_or_has(name, owner):
 
 # ---- R2: a takeover date is confirmed only by a Keith ruling ----------------
 RULED = {k for k, h in H.items() if h["_eff"] is not None}
-check(RULED == {(2024, "0006"), (2022, "0002"), (2022, "0005")}, f"only Keith-ruled takeover dates are confirmed; ruled so far: {sorted(RULED)}")
+check(RULED == {(2024, "0006"), (2022, "0002"), (2022, "0005"), (2023, "0006")}, f"only Keith-ruled takeover dates are confirmed; ruled so far: {sorted(RULED)}")
 check(all(H[k]["effective_at_ruling"] and H[k]["status"] == "confirmed" for k in RULED), "every effective_at carries its ruling")
 check(all(h["status"] == "bounds_only" for k, h in H.items() if k not in RULED), "every other boundary is an evidence bound (R2)")
 
@@ -91,6 +91,14 @@ for fid, out_o, in_o in (("0002", "AJ Balderelli", "Derrick Whitman"), ("0005", 
     check(not [r for r in r22 if h["_start"] <= r["ts"] < h["_eff"]], f"2022/{fid}: no rows between auction close and dispersal trade")
     disp = [r for r in r22 if r["ts"] == h["_eff"]]
     check(disp and all(oa.transaction_owner(2022, fid, r["ts"])[:2] == (in_o, "incoming") for r in disp), f"2022/{fid}: the dispersal trade belongs to {in_o}")
+
+# ---- 2023: Bousquet -> Lima, ruled 12-06 (decision 3) -----------------------
+h = H[(2023, "0006")]
+check(h["effective_at"] == "2023-03-25T23:48:36Z", "2023/0006 effective_at = Keith's welcome post (decision 3)")
+r23 = [r for r in TXN["rows"] if r["season"] == 2023 and r["fid"] == "0006"]
+check(not [r for r in r23 if r["ts"] < h["_eff"]], "2023/0006: no 2023-log row before Lima's takeover (Bousquet's last move is in the 2022 log)")
+check(all(oa.transaction_owner(2023, "0006", r["ts"])[:2] == ("Josh Lima", "incoming") for r in r23), "2023/0006: every 2023-log row, dispersal trades included, is Lima's")
+check(oa.season_record_owner(2023, "0006") == "Josh Lima", "2023 season record: Josh Lima")
 
 # ---- Lima -> Cross (the cases Keith named) ---------------------------------
 check(oa.season_record_owner(2024, "0006") == "Josh Lima", "2024 season record: Josh Lima")
@@ -148,24 +156,25 @@ for (s, fid), h in sorted(H.items()):
 # ---- an effective_at must carry a ruling (synthetic, on an unruled handoff) --
 import copy  # noqa: E402
 h2 = copy.deepcopy(H)
-h2[(2023, "0006")]["_eff"] = h2[(2023, "0006")]["_start"] or h2[(2023, "0006")]["_end"] - 86400
+SYN = (2017, "0002")
+h2[SYN]["_eff"] = h2[SYN]["_start"] + 86400
 try:
     OwnerAttribution(season_owners, handoffs=h2)
     check(False, "effective_at without a ruling must be refused")
 except ValueError:
     check(True, "effective_at without a ruling is refused")
-h2[(2023, "0006")]["effective_at_ruling"] = "synthetic test ruling"
+h2[SYN]["effective_at_ruling"] = "synthetic test ruling"
 oa2 = OwnerAttribution(season_owners, handoffs=h2)
-e = h2[(2023, "0006")]["_eff"]
-h23 = H[(2023, "0006")]
-check(oa2.transaction_owner(2023, "0006", e - 1)[:2] == (oa.person(h23["outgoing"]), "outgoing"), "confirmed: before effective_at -> outgoing")
-check(oa2.transaction_owner(2023, "0006", e)[:2] == (oa.person(h23["incoming"]), "incoming"), "confirmed: from effective_at -> incoming")
+e = h2[SYN]["_eff"]
+hs = H[SYN]
+check(oa2.transaction_owner(*SYN, e - 1)[:2] == (oa.person(hs["outgoing"]), "outgoing"), "confirmed: before effective_at -> outgoing")
+check(oa2.transaction_owner(*SYN, e)[:2] == (oa.person(hs["incoming"]), "incoming"), "confirmed: from effective_at -> incoming")
 e24 = H[(2024, "0006")]["_eff"]
 check(oa.transaction_owner(2024, "0006", e24 - 1)[:2] == ("Josh Lima", "outgoing"), "2024 ruled: one second before -> Lima")
 check(oa.transaction_owner(2024, "0006", e24)[:2] == ("Brian Cross", "incoming"), "2024 ruled: at the welcome post -> Cross")
 check(oa.season_record_owner(2024, "0006") == "Josh Lima", "a confirmed date never moves the season record")
 
-# Pinned 2026-12-05 from the MFL log fixture. Ruled: 2024/0006 (#1329 7e), 2022/0002 and 2022/0005 (decision 2);
+# Pinned 2026-12-05 from the MFL log fixture. Ruled: 2024/0006 (#1329 7e), 2022/0002 and 2022/0005 (decision 2), 2023/0006 (decision 3);
 # every other count is unconfirmed (R2). A new ruling changes its row here, on purpose.
 EXPECTED = {
     "2017/0002": {"outgoing_unconfirmed": 42, "unresolved": 42},
@@ -173,7 +182,7 @@ EXPECTED = {
     "2019/0005": {"incoming_unconfirmed": 104, "unresolved": 29},
     "2022/0002": {"outgoing": 117, "incoming": 77},
     "2022/0005": {"outgoing": 81, "incoming": 88},
-    "2023/0006": {"incoming_unconfirmed": 120, "unresolved": 41},
+    "2023/0006": {"incoming": 161},
     "2024/0006": {"outgoing": 98, "incoming": 146},
 }
 check(summary == EXPECTED, f"classification counts changed: {summary}")
