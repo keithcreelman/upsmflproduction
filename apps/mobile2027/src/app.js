@@ -174,7 +174,6 @@
     var typing = searchCaret(); // R8: a redraw while the owner is in "Search players" (data arriving, a sort tapped) keeps the box focused, cursor in place
     S.requestSummary = loader.summary();
     if (S.rp) S.rp.boxNeed = [];   // Trade results lists the players whose NFL club in a week it needs (lib/reports.js); asked below
-    if (S.upd && S.upd.ready) { var mk0 = S.mk && MK(); S.upd.unsent = !!ownPlan() || !!(mk0 && mk0.unsent && mk0.unsent(S)); }   // B2: a reload loses an unsent lineup plan or bids
     appEl.innerHTML = U.views.app(S);
     var scr2 = document.getElementById("scroll"); if (scr2) scr2.scrollTop = scrTop;
     var sheet2 = appEl.querySelector(".sheet");
@@ -1463,13 +1462,14 @@
   }
   // B2 (Keith 2026-12-06 "Update notice now ... let them choose when to reload"): the bundled page loads v/<version>/app.js; now and then it reads its
   // own index.html (same host, never cached: _headers) and, when that names a different version, a bar says a new version is ready. Nothing reloads
-  // by itself: the bar's Reload is a plain link to this page that the owner taps. An unbundled build (no version in its address) never checks.
+  // by itself: the bar's Reload is a plain link to this page that the owner taps; a lineup plan or bids not yet sent still ask first through
+  // the page's own beforeunload guard. An unbundled build (no version in its address) never checks.
   var OWN_VER = (function () {
     if (!document || typeof document.querySelector !== "function") return null;
     var s = document.querySelector('script[src$="/app.js"]'), m = s && /(?:^|\/)v\/([0-9a-f]{12})\/app\.js$/.exec(s.getAttribute("src") || "");
     return m ? m[1] : null;
   })(), UPD_MS = 10 * 60 * 1000;
-  S.upd = { ready: false, ask: false, at: 0 };
+  S.upd = { ready: false, at: 0 };
   function checkUpdate() {
     if (!OWN_VER || S.upd.ready || S.sample.on || cfg.data !== "live" || (document && document.hidden)) return;
     var now = Date.now(); if (now - S.upd.at < UPD_MS) return; S.upd.at = now;
@@ -2191,8 +2191,6 @@
     else if (act === "ptab") { if (S.profile) { S.profile.tab = v; render(true); rememberProfileTab(); if (v === "perf") ensurePerformance(); if (v === "news" && S.rs) rsProfile(false); if (v === "contract") ensureCx(false); if (v === "sched" || v === "more") ensurePlayerCard(S.profile.pid, v); } }
     else if (act === "plschedretry") { if (S.profile) { ensurePlayerCard(S.profile.pid, "sched"); render(true); } }
     else if (act === "plbioretry") { if (S.profile) { ensureBio(S.profile.pid, true); render(true); } }
-    else if (act === "updask") { S.upd.ask = true; render(true); }   // B2: unsent work on screen: say what a reload loses first
-    else if (act === "updno") { S.upd.ask = false; render(true); }
     else if (act === "retry") { S.sheet = null; S.penalty = { state: "idle" }; loadCore(); }
     else if (act === "retrypen") loadPenalty(true);
   }
