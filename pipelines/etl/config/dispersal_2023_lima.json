@@ -1,8 +1,8 @@
 {
- "_README": "The 2023 off-season dispersal for the new owner of 0006 (Steve Bousquet out, Josh Lima in; Keith 2026-12-06, #1329 decision 3: Lima took over at his league welcome post, 2023-03-25T23:48:36Z). Existing owners could enter the dispersal: 0002 (Derrick Whitman) and 0005 (Eric Martel) did. It was a three-owner SNAKE DRAFT (Lima, Eric Martel, Derrick Whitman; discussion thread in the league Discord, 2023-03-27 to 03-28, order by dice roll, picks called out by name) over three rosters: 0006's departing roster plus the existing rosters of 0002 and 0005. The commissioner processed the results on 2023-03-29 as commissioner trades. Four of those trades touch 0006 (txns 1873, 1890, 1891, 1892, 2023-03-29). Txn 1874 (0005 and 0002, one future pick) falls between them but is not one of the four Keith named and is left untagged. Built read-only from the MFL transaction log and the players table; no MFL data was changed.",
+ "_README": "The 2023 off-season dispersal for the new owner of 0006 (Steve Bousquet out, Josh Lima in; Keith 2026-12-06, #1329 decision 3: Lima took over at his league welcome post, 2023-03-25T23:48:36Z). Existing owners could enter the dispersal: 0002 (Derrick Whitman) and 0005 (Eric Martel) did. It was a three-owner SNAKE DRAFT (Lima, Eric Martel, Derrick Whitman; discussion thread in the league Discord, 2023-03-27 to 03-28, order by dice roll, picks called out by name) over three rosters: 0006's departing roster plus the existing rosters of 0002 and 0005. The commissioner processed the results on 2023-03-29 as commissioner trades. Six trades are tagged: four touch 0006 (txns 1873, 1890, 1891, 1892) and two are between 0002 and 0005 (txns 1894 and 1893, the same hour of 2023-03-29). Txn 1874 (0005 and 0002, one future pick) falls between them but is not one of the four Keith named and is left untagged. Built read-only from the MFL transaction log and the players table; no MFL data was changed.",
  "event": "2023 new-owner dispersal for 0006",
  "log_season": 2023,
- "ruling": "Keith 2026-12-06 (#1329 decision 3 and R7); tag the four trades as dispersal mechanics (decision 'tag', 2026-12-06).",
+ "ruling": "Keith 2026-12-06 (#1329 decision 3 and R7): tag the four trades as dispersal mechanics; 2026-12-06 later: also tag txns 1893 and 1894 (Whitman and Martel entering the draft), same hour (yes to the Slack/Discord evidence follow-up).",
  "effective_at": "2023-03-25T23:48:36Z",
  "participants": [
   {
@@ -22,6 +22,482 @@
   }
  ],
  "trades": [
+  {
+   "txn_index": 1894,
+   "et": "2023-03-29 00:38:42",
+   "ts": 1680064722,
+   "by_commish": true,
+   "franchise_a": "0002",
+   "franchise_a_gave_up": [
+    {
+     "kind": "player",
+     "player_id": "12175",
+     "name": "Cooper, Amari",
+     "position": "WR"
+    },
+    {
+     "kind": "player",
+     "player_id": "13153",
+     "name": "Davis, Corey",
+     "position": "WR"
+    },
+    {
+     "kind": "player",
+     "player_id": "15759",
+     "name": "Metchie, John",
+     "position": "WR"
+    },
+    {
+     "token": "DP_0_3",
+     "kind": "draft_pick",
+     "round": 1,
+     "slot": 4,
+     "note": "MFL DP token is zero-indexed; the original franchise is NOT inferred"
+    },
+    {
+     "token": "DP_2_4",
+     "kind": "draft_pick",
+     "round": 3,
+     "slot": 5,
+     "note": "MFL DP token is zero-indexed; the original franchise is NOT inferred"
+    },
+    {
+     "token": "DP_4_2",
+     "kind": "draft_pick",
+     "round": 5,
+     "slot": 3,
+     "note": "MFL DP token is zero-indexed; the original franchise is NOT inferred"
+    },
+    {
+     "token": "FP_0002_2024_1",
+     "kind": "future_pick",
+     "original_franchise": "0002",
+     "year": 2024,
+     "round": 1
+    },
+    {
+     "token": "FP_0002_2024_2",
+     "kind": "future_pick",
+     "original_franchise": "0002",
+     "year": 2024,
+     "round": 2
+    },
+    {
+     "token": "FP_0002_2024_3",
+     "kind": "future_pick",
+     "original_franchise": "0002",
+     "year": 2024,
+     "round": 3
+    }
+   ],
+   "franchise_b": "0005",
+   "franchise_b_gave_up": [
+    {
+     "kind": "player",
+     "player_id": "13192",
+     "name": "Njoku, David",
+     "position": "TE"
+    },
+    {
+     "token": "FP_0005_2024_1",
+     "kind": "future_pick",
+     "original_franchise": "0005",
+     "year": 2024,
+     "round": 1
+    }
+   ],
+   "moves": [
+    {
+     "kind": "player",
+     "player_id": "12175",
+     "name": "Cooper, Amari",
+     "position": "WR",
+     "from_franchise": "0002",
+     "to_franchise": "0005",
+     "to_owner_after": "Eric Martel",
+     "from_owner_before": "Derrick Whitman",
+     "week1_roster": {
+      "franchise_id": "0003",
+      "salary": 14000,
+      "contract_info": "CL 2| TCV 51K| AAV 15K/37K |Y1-14 Y2-37",
+      "contract_status": "FL"
+     },
+     "week1_check": "elsewhere"
+    },
+    {
+     "kind": "player",
+     "player_id": "13153",
+     "name": "Davis, Corey",
+     "position": "WR",
+     "from_franchise": "0002",
+     "to_franchise": "0005",
+     "to_owner_after": "Eric Martel",
+     "from_owner_before": "Derrick Whitman",
+     "week1_roster": null,
+     "week1_check": "not_on_any_week1_roster"
+    },
+    {
+     "kind": "player",
+     "player_id": "15759",
+     "name": "Metchie, John",
+     "position": "WR",
+     "from_franchise": "0002",
+     "to_franchise": "0005",
+     "to_owner_after": "Eric Martel",
+     "from_owner_before": "Derrick Whitman",
+     "week1_roster": {
+      "franchise_id": "0005",
+      "salary": 5000,
+      "contract_info": "CL 3| TCV 15K| AAV 5K",
+      "contract_status": "Rookie"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "token": "DP_0_3",
+     "kind": "draft_pick",
+     "round": 1,
+     "slot": 4,
+     "note": "MFL DP token is zero-indexed; the original franchise is NOT inferred",
+     "from_franchise": "0002",
+     "to_franchise": "0005",
+     "to_owner_after": "Eric Martel",
+     "from_owner_before": "Derrick Whitman"
+    },
+    {
+     "token": "DP_2_4",
+     "kind": "draft_pick",
+     "round": 3,
+     "slot": 5,
+     "note": "MFL DP token is zero-indexed; the original franchise is NOT inferred",
+     "from_franchise": "0002",
+     "to_franchise": "0005",
+     "to_owner_after": "Eric Martel",
+     "from_owner_before": "Derrick Whitman"
+    },
+    {
+     "token": "DP_4_2",
+     "kind": "draft_pick",
+     "round": 5,
+     "slot": 3,
+     "note": "MFL DP token is zero-indexed; the original franchise is NOT inferred",
+     "from_franchise": "0002",
+     "to_franchise": "0005",
+     "to_owner_after": "Eric Martel",
+     "from_owner_before": "Derrick Whitman"
+    },
+    {
+     "token": "FP_0002_2024_1",
+     "kind": "future_pick",
+     "original_franchise": "0002",
+     "year": 2024,
+     "round": 1,
+     "from_franchise": "0002",
+     "to_franchise": "0005",
+     "to_owner_after": "Eric Martel",
+     "from_owner_before": "Derrick Whitman"
+    },
+    {
+     "token": "FP_0002_2024_2",
+     "kind": "future_pick",
+     "original_franchise": "0002",
+     "year": 2024,
+     "round": 2,
+     "from_franchise": "0002",
+     "to_franchise": "0005",
+     "to_owner_after": "Eric Martel",
+     "from_owner_before": "Derrick Whitman"
+    },
+    {
+     "token": "FP_0002_2024_3",
+     "kind": "future_pick",
+     "original_franchise": "0002",
+     "year": 2024,
+     "round": 3,
+     "from_franchise": "0002",
+     "to_franchise": "0005",
+     "to_owner_after": "Eric Martel",
+     "from_owner_before": "Derrick Whitman"
+    },
+    {
+     "kind": "player",
+     "player_id": "13192",
+     "name": "Njoku, David",
+     "position": "TE",
+     "from_franchise": "0005",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Eric Martel",
+     "week1_roster": {
+      "franchise_id": "0002",
+      "salary": 3000,
+      "contract_info": "CL 3| TCV 9K| AAV 3K",
+      "contract_status": "Veteran"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "token": "FP_0005_2024_1",
+     "kind": "future_pick",
+     "original_franchise": "0005",
+     "year": 2024,
+     "round": 1,
+     "from_franchise": "0005",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Eric Martel"
+    }
+   ]
+  },
+  {
+   "txn_index": 1893,
+   "et": "2023-03-29 00:44:37",
+   "ts": 1680065077,
+   "by_commish": true,
+   "franchise_a": "0002",
+   "franchise_a_gave_up": [],
+   "franchise_b": "0005",
+   "franchise_b_gave_up": [
+    {
+     "kind": "player",
+     "player_id": "14840",
+     "name": "Aiyuk, Brandon",
+     "position": "WR"
+    },
+    {
+     "kind": "player",
+     "player_id": "14974",
+     "name": "Mooney, Darnell",
+     "position": "WR"
+    },
+    {
+     "kind": "player",
+     "player_id": "15319",
+     "name": "Palmer, Josh",
+     "position": "WR"
+    },
+    {
+     "kind": "player",
+     "player_id": "16011",
+     "name": "Stonehouse, Ryan",
+     "position": "PN"
+    },
+    {
+     "kind": "player",
+     "player_id": "13298",
+     "name": "Stewart, Grover",
+     "position": "DT"
+    },
+    {
+     "token": "DP_1_0",
+     "kind": "draft_pick",
+     "round": 2,
+     "slot": 1,
+     "note": "MFL DP token is zero-indexed; the original franchise is NOT inferred"
+    },
+    {
+     "token": "DP_1_2",
+     "kind": "draft_pick",
+     "round": 2,
+     "slot": 3,
+     "note": "MFL DP token is zero-indexed; the original franchise is NOT inferred"
+    },
+    {
+     "token": "DP_1_4",
+     "kind": "draft_pick",
+     "round": 2,
+     "slot": 5,
+     "note": "MFL DP token is zero-indexed; the original franchise is NOT inferred"
+    },
+    {
+     "token": "DP_2_11",
+     "kind": "draft_pick",
+     "round": 3,
+     "slot": 12,
+     "note": "MFL DP token is zero-indexed; the original franchise is NOT inferred"
+    },
+    {
+     "token": "DP_3_2",
+     "kind": "draft_pick",
+     "round": 4,
+     "slot": 3,
+     "note": "MFL DP token is zero-indexed; the original franchise is NOT inferred"
+    },
+    {
+     "token": "FP_0005_2024_2",
+     "kind": "future_pick",
+     "original_franchise": "0005",
+     "year": 2024,
+     "round": 2
+    },
+    {
+     "token": "FP_0005_2024_3",
+     "kind": "future_pick",
+     "original_franchise": "0005",
+     "year": 2024,
+     "round": 3
+    }
+   ],
+   "moves": [
+    {
+     "kind": "player",
+     "player_id": "14840",
+     "name": "Aiyuk, Brandon",
+     "position": "WR",
+     "from_franchise": "0005",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Eric Martel",
+     "week1_roster": {
+      "franchise_id": "0002",
+      "salary": 15000,
+      "contract_info": "CL 2| TCV 40K| AAV 15K |Y1-15 Y2-25| Ext: CBP",
+      "contract_status": "Veteran"
+     },
+     "week1_check": "on_receiving_franchise"
+    },
+    {
+     "kind": "player",
+     "player_id": "14974",
+     "name": "Mooney, Darnell",
+     "position": "WR",
+     "from_franchise": "0005",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Eric Martel",
+     "week1_roster": {
+      "franchise_id": "0001",
+      "salary": 1000,
+      "contract_info": null,
+      "contract_status": "WW"
+     },
+     "week1_check": "elsewhere"
+    },
+    {
+     "kind": "player",
+     "player_id": "15319",
+     "name": "Palmer, Josh",
+     "position": "WR",
+     "from_franchise": "0005",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Eric Martel",
+     "week1_roster": {
+      "franchise_id": "0006",
+      "salary": 2000,
+      "contract_info": "CL 3| TCV 6K",
+      "contract_status": "Rookie"
+     },
+     "week1_check": "elsewhere"
+    },
+    {
+     "kind": "player",
+     "player_id": "16011",
+     "name": "Stonehouse, Ryan",
+     "position": "PN",
+     "from_franchise": "0005",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Eric Martel",
+     "week1_roster": {
+      "franchise_id": "0005",
+      "salary": 1000,
+      "contract_info": null,
+      "contract_status": "WW"
+     },
+     "week1_check": "elsewhere"
+    },
+    {
+     "kind": "player",
+     "player_id": "13298",
+     "name": "Stewart, Grover",
+     "position": "DT",
+     "from_franchise": "0005",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Eric Martel",
+     "week1_roster": null,
+     "week1_check": "not_on_any_week1_roster"
+    },
+    {
+     "token": "DP_1_0",
+     "kind": "draft_pick",
+     "round": 2,
+     "slot": 1,
+     "note": "MFL DP token is zero-indexed; the original franchise is NOT inferred",
+     "from_franchise": "0005",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Eric Martel"
+    },
+    {
+     "token": "DP_1_2",
+     "kind": "draft_pick",
+     "round": 2,
+     "slot": 3,
+     "note": "MFL DP token is zero-indexed; the original franchise is NOT inferred",
+     "from_franchise": "0005",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Eric Martel"
+    },
+    {
+     "token": "DP_1_4",
+     "kind": "draft_pick",
+     "round": 2,
+     "slot": 5,
+     "note": "MFL DP token is zero-indexed; the original franchise is NOT inferred",
+     "from_franchise": "0005",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Eric Martel"
+    },
+    {
+     "token": "DP_2_11",
+     "kind": "draft_pick",
+     "round": 3,
+     "slot": 12,
+     "note": "MFL DP token is zero-indexed; the original franchise is NOT inferred",
+     "from_franchise": "0005",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Eric Martel"
+    },
+    {
+     "token": "DP_3_2",
+     "kind": "draft_pick",
+     "round": 4,
+     "slot": 3,
+     "note": "MFL DP token is zero-indexed; the original franchise is NOT inferred",
+     "from_franchise": "0005",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Eric Martel"
+    },
+    {
+     "token": "FP_0005_2024_2",
+     "kind": "future_pick",
+     "original_franchise": "0005",
+     "year": 2024,
+     "round": 2,
+     "from_franchise": "0005",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Eric Martel"
+    },
+    {
+     "token": "FP_0005_2024_3",
+     "kind": "future_pick",
+     "original_franchise": "0005",
+     "year": 2024,
+     "round": 3,
+     "from_franchise": "0005",
+     "to_franchise": "0002",
+     "to_owner_after": "Derrick Whitman",
+     "from_owner_before": "Eric Martel"
+    }
+   ]
+  },
   {
    "txn_index": 1892,
    "et": "2023-03-29 00:47:11",
@@ -972,23 +1448,5 @@
   }
  ],
  "week1_note": "week1_check compares each moved player with the 2023 week-1 roster snapshot (the first league roster after the event); later adds, drops, trades and contract expirations can move a player afterwards, so 'elsewhere' or 'not_on_any_week1_roster' is a fact about week 1, not an error in the trade.",
- "mechanism": "three_owner_snake_draft_processed_as_commissioner_trades",
- "also_in_log_not_tagged_pending_ruling": [
-  {
-   "txn_index": 1893,
-   "et": "2023-03-29 00:44:37",
-   "franchises": [
-    "0002",
-    "0005"
-   ]
-  },
-  {
-   "txn_index": 1894,
-   "et": "2023-03-29 00:38:42",
-   "franchises": [
-    "0002",
-    "0005"
-   ]
-  }
- ]
+ "mechanism": "three_owner_snake_draft_processed_as_commissioner_trades"
 }

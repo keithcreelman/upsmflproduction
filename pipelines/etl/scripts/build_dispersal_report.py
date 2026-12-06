@@ -85,10 +85,10 @@ def doc_2023():
     nt = r["not_tagged"][0]
     return f"""# 2023 Lima dispersal
 
-**Basis: a three-owner snake draft (Discord thread, 2023-03-27 to 03-28), processed by the commissioner as trades in the MFL log (txns 1873, 1890, 1891, 1892 touch 0006, all 2023-03-29).**
+**Basis: a three-owner snake draft (Discord thread, 2023-03-27 to 03-28), processed by the commissioner as trades in the MFL log (txns 1873, 1890, 1891, 1892 touch 0006; txns 1893 and 1894 are between 0002 and 0005; all 2023-03-29).**
 Josh Lima, Eric Martel and Derrick Whitman drafted from three rosters: the departing roster of 0006 and the existing rosters of 0002 and 0005, which their owners entered into the pool. The draft was about 100 picks, called out by name in the thread with draft order set by dice roll; the commissioner then processed the results as trades, so the trades below are the NET cross-franchise moves (a player an owner picked from his own roster did not move). The week-1 column is a cross-check against the first 2023 roster snapshot. The pick-by-pick order is not yet recorded in this repository.
 
-**What happened.** Josh Lima took over franchise 0006 from Steve Bousquet at his league welcome post ({r['effective_at']}; Keith ruling 2026-12-06, #1329 decision 3). Direction is shown as "from → to" below. Txns 1893 and 1894 (also 0002 and 0005, 00:44 and 00:38 ET on 2023-03-29) look like part of the same processing; they are not tagged until Keith rules.
+**What happened.** Josh Lima took over franchise 0006 from Steve Bousquet at his league welcome post ({r['effective_at']}; Keith ruling 2026-12-06, #1329 decision 3). Direction is shown as "from → to" below. Txns 1894 and 1893 (0002 and 0005, 00:38 and 00:44 ET) are Whitman and Martel's own re-sorting in the same draft; Keith ruled them tagged too. Txn 1874 is not.
 
 {t}
 Not tagged: txn {nt['txn_index']} ({nt['reason']}).

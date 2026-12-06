@@ -1,80 +1,82 @@
 {
-  "_README": "Dispersal events (Keith 2026-12-06, #1329): when new owners took over, the roster and assets moved by a commissioner process rather than by the owner's own choices. Each event has a RECORD file (the historical account: who got what, tied to the MFL log) and a TAG rule. A tagged transaction is dispersal MECHANICS: the new owner keeps the roster and the ownership attribution does not change; the tag only lets reports separate 'what the dispersal handed an owner' from 'what the owner chose to do'. Keith 2026-12-06: tag as dispersal mechanics, and keep the records so a historical dispersal report can be built from them. Tag rules: load_window = commissioner LOAD_ROSTERS rows of the listed franchises between two instants; txn_ts = exact MFL transactions by unix timestamp (every franchise in them); off_log = the dispersal is not in the MFL log, so nothing is tagged. Records are built read-only; no MFL data was changed.",
-  "_last_updated": "2026-12-06",
-  "events": [
-    {
-      "id": "2012_inaugural",
-      "log_season": 2012,
-      "label": "2012 inaugural new-owner dispersal draft (four new owners)",
-      "record": "pipelines/etl/config/dispersal_2012_inaugural.json",
-      "franchise_ids": [
-        "0002",
-        "0003",
-        "0006",
-        "0007"
-      ],
-      "tag": {
-        "match": "load_window",
-        "types": [
-          "LOAD_ROSTERS"
-        ],
-        "from_ts": 1337311408,
-        "to_ts": 1338174110
-      },
-      "ruling": "Keith 2026-12-06: tag as dispersal mechanics; the 06-15 sweep load on 0003 is outside the draft window and stays untagged."
-    },
-    {
-      "id": "2019_split",
-      "log_season": 2019,
-      "label": "2019 AJ / Rico split of the joint 0002 roster and the 0005 roster",
-      "record": "pipelines/etl/config/dispersal_2019_aj_rico_split.json",
-      "franchise_ids": [
-        "0002",
-        "0005"
-      ],
-      "tag": {
-        "match": "off_log",
-        "note": "The 2018 log ends 2018-12-29 and the 2019 log opens 2019-02-20T02:21:43Z with the split already in place; no logged row is a dispersal move."
-      },
-      "ruling": "Keith 2026-12-06 (#1329 decision 5): log the roster and asset changes as a dispersal."
-    },
-    {
-      "id": "2022_swap",
-      "log_season": 2022,
-      "label": "2022 mid-season replacement swap (0002 and 0005)",
-      "record": "pipelines/etl/config/dispersal_2022_whitman_martel.json",
-      "franchise_ids": [
-        "0002",
-        "0005"
-      ],
-      "tag": {
-        "match": "txn_ts",
-        "ts": [
-          1660822279
-        ]
-      },
-      "ruling": "Keith 2026-12-06: tag as dispersal mechanics (decision 2 sets the handoff at this trade's time)."
-    },
-    {
-      "id": "2023_lima",
-      "log_season": 2023,
-      "label": "2023 new-owner dispersal for 0006 (with 0002 and 0005 entering)",
-      "record": "pipelines/etl/config/dispersal_2023_lima.json",
-      "franchise_ids": [
-        "0002",
-        "0005",
-        "0006"
-      ],
-      "tag": {
-        "match": "txn_ts",
-        "ts": [
-          1680065231,
-          1680065695,
-          1680066075,
-          1680142779
-        ]
-      },
-      "ruling": "Keith 2026-12-06: tag the four commissioner dispersal trades as dispersal mechanics; txn 1874 is not tagged."
-    }
-  ]
+ "_README": "Dispersal events (Keith 2026-12-06, #1329): when new owners took over, the roster and assets moved by a commissioner process rather than by the owner's own choices. Each event has a RECORD file (the historical account: who got what, tied to the MFL log) and a TAG rule. A tagged transaction is dispersal MECHANICS: the new owner keeps the roster and the ownership attribution does not change; the tag only lets reports separate 'what the dispersal handed an owner' from 'what the owner chose to do'. Keith 2026-12-06: tag as dispersal mechanics, and keep the records so a historical dispersal report can be built from them. Tag rules: load_window = commissioner LOAD_ROSTERS rows of the listed franchises between two instants; txn_ts = exact MFL transactions by unix timestamp (every franchise in them); off_log = the dispersal is not in the MFL log, so nothing is tagged. Records are built read-only; no MFL data was changed.",
+ "_last_updated": "2026-12-06",
+ "events": [
+  {
+   "id": "2012_inaugural",
+   "log_season": 2012,
+   "label": "2012 inaugural new-owner dispersal draft (four new owners)",
+   "record": "pipelines/etl/config/dispersal_2012_inaugural.json",
+   "franchise_ids": [
+    "0002",
+    "0003",
+    "0006",
+    "0007"
+   ],
+   "tag": {
+    "match": "load_window",
+    "types": [
+     "LOAD_ROSTERS"
+    ],
+    "from_ts": 1337311408,
+    "to_ts": 1338174110
+   },
+   "ruling": "Keith 2026-12-06: tag as dispersal mechanics; the 06-15 sweep load on 0003 is outside the draft window and stays untagged."
+  },
+  {
+   "id": "2019_split",
+   "log_season": 2019,
+   "label": "2019 AJ / Rico split of the joint 0002 roster and the 0005 roster",
+   "record": "pipelines/etl/config/dispersal_2019_aj_rico_split.json",
+   "franchise_ids": [
+    "0002",
+    "0005"
+   ],
+   "tag": {
+    "match": "off_log",
+    "note": "The 2018 log ends 2018-12-29 and the 2019 log opens 2019-02-20T02:21:43Z with the split already in place; no logged row is a dispersal move."
+   },
+   "ruling": "Keith 2026-12-06 (#1329 decision 5): log the roster and asset changes as a dispersal."
+  },
+  {
+   "id": "2022_swap",
+   "log_season": 2022,
+   "label": "2022 mid-season replacement swap (0002 and 0005)",
+   "record": "pipelines/etl/config/dispersal_2022_whitman_martel.json",
+   "franchise_ids": [
+    "0002",
+    "0005"
+   ],
+   "tag": {
+    "match": "txn_ts",
+    "ts": [
+     1660822279
+    ]
+   },
+   "ruling": "Keith 2026-12-06: tag as dispersal mechanics (decision 2 sets the handoff at this trade's time)."
+  },
+  {
+   "id": "2023_lima",
+   "log_season": 2023,
+   "label": "2023 new-owner dispersal for 0006 (with 0002 and 0005 entering)",
+   "record": "pipelines/etl/config/dispersal_2023_lima.json",
+   "franchise_ids": [
+    "0002",
+    "0005",
+    "0006"
+   ],
+   "tag": {
+    "match": "txn_ts",
+    "ts": [
+     1680064722,
+     1680065077,
+     1680065231,
+     1680065695,
+     1680066075,
+     1680142779
+    ]
+   },
+   "ruling": "Keith 2026-12-06: tag the four commissioner dispersal trades as dispersal mechanics, and (same day, after the Discord and Slack evidence) txns 1893 and 1894; txn 1874 is not tagged."
+  }
+ ]
 }
