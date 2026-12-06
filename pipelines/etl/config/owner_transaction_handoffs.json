@@ -37,10 +37,11 @@
       "window_start_basis": "Start of the 2019 MFL log. Joint AJ & Rico ownership since the 2017 takeover (Keith 12-05 R4).",
       "window_end": "2019-08-18T04:02:17Z",
       "window_end_basis": "First 2019 FA Auction nomination (MFL log). Evidence bound only: AJ is the 2019 auction-of-record owner. Not a split date (Keith 12-05 R2).",
-      "note": "Keith 12-05 (R5): the split included a dispersal between AJ and Rico (Lead: an offseason day of several back-and-forth trades between 0002 and 0005). Not an unchanged-roster inheritance.",
-      "status": "bounds_only",
-      "effective_at": null,
-      "effective_at_ruling": null
+      "note": "Keith 12-05 (R5): the split included a dispersal between AJ and Rico (Lead: an offseason day of several back-and-forth trades between 0002 and 0005; no such trades are in the 2018 or 2019 MFL log). Not an unchanged-roster inheritance. Keith 12-06: the roster/asset changes are logged as the dispersal (dispersal_record).",
+      "status": "confirmed",
+      "effective_at": "2019-02-20T02:21:43Z",
+      "effective_at_ruling": "Keith 2026-12-06 (#1329 decision 5; record issuecomment-7455699273): the AJ / Rico split took effect at the start of the 2019 league year, before the first 2019 MFL log entry (2019-02-19 9:21 PM ET), recorded at that entry. The roster/asset changes are logged as the dispersal in dispersal_2019_aj_rico_split.json; none is in the MFL transaction log.",
+      "dispersal_record": "pipelines/etl/config/dispersal_2019_aj_rico_split.json"
     },
     {
       "franchise_id": "0005",
@@ -52,9 +53,10 @@
       "window_start_basis": "Start of the 2019 MFL log. The outgoing owners' last season was 2018.",
       "window_end": "2019-08-18T04:02:17Z",
       "window_end_basis": "First 2019 FA Auction nomination (MFL log). Rico is the 2019 auction-of-record owner.",
-      "status": "bounds_only",
-      "effective_at": null,
-      "effective_at_ruling": null,
+      "status": "confirmed",
+      "effective_at": "2019-02-20T02:21:43Z",
+      "effective_at_ruling": "Keith 2026-12-06 (#1329 decision 5; record issuecomment-7455699273): the AJ / Rico split took effect at the start of the 2019 league year, before the first 2019 MFL log entry (2019-02-19 9:21 PM ET), recorded at that entry. The roster/asset changes are logged as the dispersal in dispersal_2019_aj_rico_split.json; none is in the MFL transaction log.",
+      "dispersal_record": "pipelines/etl/config/dispersal_2019_aj_rico_split.json",
       "note": "Keith 12-05 (R5): Rico split from the joint 0002 ownership to this franchise; AJ and Rico ran their own dispersal of the Richard/Nieber roster and their shared roster. Not an unchanged-roster inheritance."
     },
     {

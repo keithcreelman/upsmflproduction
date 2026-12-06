@@ -43,7 +43,7 @@ def is_or_has(name, owner):
 
 # ---- R2: a takeover date is confirmed only by a Keith ruling ----------------
 RULED = {k for k, h in H.items() if h["_eff"] is not None}
-check(RULED == {(2024, "0006"), (2022, "0002"), (2022, "0005"), (2023, "0006"), (2017, "0002")}, f"only Keith-ruled takeover dates are confirmed; ruled so far: {sorted(RULED)}")
+check(RULED == {(2024, "0006"), (2022, "0002"), (2022, "0005"), (2023, "0006"), (2017, "0002"), (2019, "0002"), (2019, "0005")}, f"only Keith-ruled takeover dates are confirmed; ruled so far: {sorted(RULED)}")
 check(all(H[k]["effective_at_ruling"] and H[k]["status"] == "confirmed" for k in RULED), "every effective_at carries its ruling")
 check(all(h["status"] == "bounds_only" for k, h in H.items() if k not in RULED), "every other boundary is an evidence bound (R2)")
 
@@ -99,6 +99,38 @@ for fid, out_o, in_o in (("0002", "AJ Balderelli", "Derrick Whitman"), ("0005", 
     check(not [r for r in r22 if h["_start"] <= r["ts"] < h["_eff"]], f"2022/{fid}: no rows between auction close and dispersal trade")
     disp = [r for r in r22 if r["ts"] == h["_eff"]]
     check(disp and all(oa.transaction_owner(2022, fid, r["ts"])[:2] == (in_o, "incoming") for r in disp), f"2022/{fid}: the dispersal trade belongs to {in_o}")
+
+# ---- 2019 split, ruled 12-06 (decision 5): start of the 2019 league year; dispersal record --
+D19 = json.loads((ROOT / "pipelines/etl/config/dispersal_2019_aj_rico_split.json").read_text())
+for fid in ("0002", "0005"):
+    h = H[(2019, fid)]
+    check(h["effective_at"] == D19["effective_at"] == "2019-02-20T02:21:43Z", f"2019/{fid} effective_at = start of the 2019 league year (decision 5)")
+    check(h["dispersal_record"].endswith("dispersal_2019_aj_rico_split.json"), f"2019/{fid} points at the dispersal record")
+    r19 = [r for r in TXN["rows"] if r["season"] == 2019 and r["fid"] == fid]
+    check(r19 and all(oa.transaction_owner(2019, fid, r["ts"])[:2] == (h["incoming"], "incoming") for r in r19), f"2019/{fid}: every 2019-log row is {h['incoming']}'s")
+P19 = D19["players"]
+check(len(P19) == 75 and len({p["player_id"] for p in P19}) == 75, "2019 dispersal: 75 distinct players pooled")
+fr = collections.Counter(p["from_franchise"] for p in P19)
+to = collections.Counter(p["to_franchise"] for p in P19)
+check(fr == {"0002": 39, "0005": 36}, f"pool = joint 0002 39 + Richard/Nieber 0005 36: {fr}")
+check(to == {"0002": 36, "0005": 39}, f"after the split: AJ 36, Rico 39: {to}")
+check(all(p["to_owner"] == {"0002": "AJ Balderelli", "0005": "Rico Balderelli"}[p["to_franchise"]] for p in P19), "every pooled asset goes to AJ or Rico; no other franchise")
+check(all(p["from_owner"] == {"0002": "AJ & Rico Balderelli", "0005": "John Richard, Jarrade Nieber"}[p["from_franchise"]] for p in P19), "pooled from the joint roster or Richard/Nieber's")
+check(season_owners[(2018, "0005")] == "John Richard, Jarrade Nieber", "2018/0005 season owner = Richard/Nieber")
+check(sum(1 for p in P19 if p["asset"] == "tag_rights") == 4, "4 expiring players moved as tag rights (re-signed in the May 2019 tag auction)")
+pk = D19["picks"]
+
+
+def by_round(d):
+    c = collections.Counter()
+    for k, v in d.items():
+        c[k.split("_R")[1]] += v
+    return c
+
+
+check(by_round(pk["end_2018_by_round"]) == by_round(pk["start_2019_by_round"]), "2019 picks: per-round totals conserved through the split")
+check(sum(pk["end_2018_by_round"].values()) == sum(pk["start_2019_by_round"].values()) == 13, "13 picks in the pool")
+check(sorted(pk["start_2019_slots"]["0005"])[:2] == ["1.04", "1.05"] and "1.12" in pk["start_2019_slots"]["0002"], "2019 1sts: Rico 1.04 + 1.05, AJ 1.12")
 
 # ---- 2017: Whitman -> AJ & Rico (joint), ruled 12-06 (decision 4) -----------
 h = H[(2017, "0002")]
@@ -176,6 +208,7 @@ import copy  # noqa: E402
 h2 = copy.deepcopy(H)
 SYN = (2019, "0005")
 h2[SYN]["_eff"] = h2[SYN]["_end"] - 86400
+h2[SYN]["effective_at_ruling"] = None
 try:
     OwnerAttribution(season_owners, handoffs=h2)
     check(False, "effective_at without a ruling must be refused")
@@ -192,12 +225,12 @@ check(oa.transaction_owner(2024, "0006", e24 - 1)[:2] == ("Josh Lima", "outgoing
 check(oa.transaction_owner(2024, "0006", e24)[:2] == ("Brian Cross", "incoming"), "2024 ruled: at the welcome post -> Cross")
 check(oa.season_record_owner(2024, "0006") == "Josh Lima", "a confirmed date never moves the season record")
 
-# Pinned 2026-12-05 from the MFL log fixture. Ruled: 2024/0006 (#1329 7e), 2022/0002 and 2022/0005 (decision 2), 2023/0006 (decision 3), 2017/0002 (decision 4);
+# Pinned 2026-12-05 from the MFL log fixture. Ruled: 2024/0006 (#1329 7e), 2022/0002 and 2022/0005 (decision 2), 2023/0006 (decision 3), 2017/0002 (decision 4), 2019/0002 and 2019/0005 (decision 5);
 # every other count is unconfirmed (R2). A new ruling changes its row here, on purpose.
 EXPECTED = {
     "2017/0002": {"outgoing": 51, "incoming": 33},
-    "2019/0002": {"incoming_unconfirmed": 131, "unresolved": 22},
-    "2019/0005": {"incoming_unconfirmed": 104, "unresolved": 29},
+    "2019/0002": {"incoming": 153},
+    "2019/0005": {"incoming": 133},
     "2022/0002": {"outgoing": 117, "incoming": 77},
     "2022/0005": {"outgoing": 81, "incoming": 88},
     "2023/0006": {"incoming": 161},
