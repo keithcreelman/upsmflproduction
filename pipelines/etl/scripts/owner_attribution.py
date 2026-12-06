@@ -10,8 +10,16 @@ season-level owner lookup for both purposes.
   takes the takeover season's record (Lima keeps 2024; Cross starts 2025).
 * transaction_owner(log_season, fid, ts): who was responsible when a trade,
   add/drop, bid, auction purchase, draft selection or contract action happened.
-  From the effective takeover time it is the incoming owner. Where that time is
-  undocumented the result is UNRESOLVED (flagged), never a guess.
+  From the effective takeover time it is the incoming owner.
+
+Confirmed vs bounds (Keith 2026-12-05, #1329 R2): only a handoff's effective_at,
+set from a Keith ruling, is a confirmed takeover time. Auction close/nomination
+times and kickoff are evidence bounds: rows outside the window get the
+bound-implied owner with status "outgoing_unconfirmed"/"incoming_unconfirmed",
+rows inside it are UNRESOLVED. Reports must show unconfirmed rows flagged.
+
+A joint ownership (owner_aliases.json joint_owners, e.g. "AJ & Rico Balderelli")
+is its own identity: never credit it to one member.
 
 Inputs are plain data, so callers bring their own copy of src_franchises (no D1
 read here):
@@ -41,7 +49,7 @@ def load_handoffs(path=None):
         key = (int(h["log_season"]), h["franchise_id"])
         if key in out:
             raise ValueError(f"two handoffs for {key}")
-        out[key] = dict(h, _start=_ts(h["window_start"]), _end=_ts(h["window_end"]))
+        out[key] = dict(h, _start=_ts(h["window_start"]), _end=_ts(h["window_end"]), _eff=_ts(h.get("effective_at")))
     return out
 
 
@@ -50,13 +58,31 @@ def load_aliases(path=None):
     return {a["source_text"]: owner for owner, d in data["owners"].items() for a in d["aliases"]}
 
 
+def load_joint_owners(path=None):
+    """{joint identity: [members]}. A joint owner is not an alias of any member."""
+    data = json.loads(pathlib.Path(path or _CONFIG / "owner_aliases.json").read_text())
+    return {name: list(d["members"]) for name, d in data.get("joint_owners", {}).items()}
+
+
+CONFIRMED = ("outgoing", "incoming", "season_owner")
+
+
+def is_confirmed(status):
+    """True only for attribution that rests on no unconfirmed boundary."""
+    return status in CONFIRMED
+
+
 class OwnerAttribution:
     """season_owners: {(season, fid): owner_name} from src_franchises."""
 
-    def __init__(self, season_owners, handoffs=None, aliases=None):
+    def __init__(self, season_owners, handoffs=None, aliases=None, joint_owners=None):
         self.season_owners = dict(season_owners)
         self.handoffs = load_handoffs() if handoffs is None else handoffs
         self.aliases = load_aliases() if aliases is None else aliases
+        self.joint_owners = load_joint_owners() if joint_owners is None else joint_owners
+        for (s, fid), h in self.handoffs.items():
+            if h.get("_eff") is not None and not h.get("effective_at_ruling"):
+                raise ValueError(f"handoff {s}/{fid}: effective_at needs the Keith ruling that confirmed it")
         for (s, fid), h in self.handoffs.items():
             rec = self.season_owners.get((s, fid))
             if rec is not None and rec != h["outgoing"] and rec != h["incoming"]:
@@ -75,16 +101,21 @@ class OwnerAttribution:
     def transaction_owner(self, log_season, fid, ts):
         """(owner, status, note) for a transaction at unix time ts in MFL season log log_season.
 
-        status is "season_owner", "outgoing", "incoming" or "unresolved"; owner is
-        UNRESOLVED when status is "unresolved".
+        status: "season_owner" (no handoff), "outgoing"/"incoming" (Keith-confirmed
+        effective_at), "outgoing_unconfirmed"/"incoming_unconfirmed" (outside an
+        evidence window; not confirmed attribution) or "unresolved" (owner UNRESOLVED).
         """
         season = int(log_season)
         h = self.handoffs.get((season, fid))
         if h is None:
             return self.season_record_owner(season, fid), "season_owner", None
+        if h.get("_eff") is not None:
+            if ts < h["_eff"]:
+                return self.person(h["outgoing"]), "outgoing", h["effective_at_ruling"]
+            return self.person(h["incoming"]), "incoming", h["effective_at_ruling"]
         start, end = h["_start"], h["_end"]
         if start is not None and ts < start:
-            return self.person(h["outgoing"]), "outgoing", h["window_start_basis"]
+            return self.person(h["outgoing"]), "outgoing_unconfirmed", h["window_start_basis"]
         if end is not None and ts >= end:
-            return self.person(h["incoming"]), "incoming", h["window_end_basis"]
+            return self.person(h["incoming"]), "incoming_unconfirmed", h["window_end_basis"]
         return UNRESOLVED, "unresolved", f"{h['outgoing']} -> {h['incoming']}: takeover time not documented ({h['status']})"
