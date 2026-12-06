@@ -43,7 +43,7 @@ def is_or_has(name, owner):
 
 # ---- R2: a takeover date is confirmed only by a Keith ruling ----------------
 RULED = {k for k, h in H.items() if h["_eff"] is not None}
-check(RULED == {(2024, "0006"), (2022, "0002"), (2022, "0005"), (2023, "0006")}, f"only Keith-ruled takeover dates are confirmed; ruled so far: {sorted(RULED)}")
+check(RULED == {(2024, "0006"), (2022, "0002"), (2022, "0005"), (2023, "0006"), (2017, "0002")}, f"only Keith-ruled takeover dates are confirmed; ruled so far: {sorted(RULED)}")
 check(all(H[k]["effective_at_ruling"] and H[k]["status"] == "confirmed" for k in RULED), "every effective_at carries its ruling")
 check(all(h["status"] == "bounds_only" for k, h in H.items() if k not in RULED), "every other boundary is an evidence bound (R2)")
 
@@ -91,6 +91,16 @@ for fid, out_o, in_o in (("0002", "AJ Balderelli", "Derrick Whitman"), ("0005", 
     check(not [r for r in r22 if h["_start"] <= r["ts"] < h["_eff"]], f"2022/{fid}: no rows between auction close and dispersal trade")
     disp = [r for r in r22 if r["ts"] == h["_eff"]]
     check(disp and all(oa.transaction_owner(2022, fid, r["ts"])[:2] == (in_o, "incoming") for r in disp), f"2022/{fid}: the dispersal trade belongs to {in_o}")
+
+# ---- 2017: Whitman -> AJ & Rico (joint), ruled 12-06 (decision 4) -----------
+h = H[(2017, "0002")]
+check(h["effective_at"] == "2017-10-31T04:00:00Z", "2017/0002 effective_at = Tue 2017-10-31 (decision 4)")
+r17 = sorted((r for r in TXN["rows"] if r["season"] == 2017 and r["fid"] == "0002"), key=lambda r: r["ts"])
+after17 = [r for r in r17 if r["ts"] >= h["_eff"]]
+check(after17 and after17[0]["type"] == "TRADE" and after17[0]["et"].startswith("2017-11-01 17:30"), "2017/0002: the first joint-owner row is the joining trade (txn 296, Ajayi in / A.J. Green out)")
+check(oa.transaction_owner(2017, "0002", after17[0]["ts"])[:2] == ("AJ & Rico Balderelli", "incoming"), "2017/0002: the joining trade belongs to the joint identity, not a member")
+check(all(oa.transaction_owner(2017, "0002", r["ts"])[0] == "Derrick Whitman" for r in r17 if r["ts"] < h["_eff"]), "2017/0002: everything before the takeover is Whitman's")
+check(oa.season_record_owner(2017, "0002") == "Derrick Whitman", "2017 season record stays Whitman's")
 
 # ---- 2023: Bousquet -> Lima, ruled 12-06 (decision 3) -----------------------
 h = H[(2023, "0006")]
@@ -156,8 +166,8 @@ for (s, fid), h in sorted(H.items()):
 # ---- an effective_at must carry a ruling (synthetic, on an unruled handoff) --
 import copy  # noqa: E402
 h2 = copy.deepcopy(H)
-SYN = (2017, "0002")
-h2[SYN]["_eff"] = h2[SYN]["_start"] + 86400
+SYN = (2019, "0005")
+h2[SYN]["_eff"] = h2[SYN]["_end"] - 86400
 try:
     OwnerAttribution(season_owners, handoffs=h2)
     check(False, "effective_at without a ruling must be refused")
@@ -174,10 +184,10 @@ check(oa.transaction_owner(2024, "0006", e24 - 1)[:2] == ("Josh Lima", "outgoing
 check(oa.transaction_owner(2024, "0006", e24)[:2] == ("Brian Cross", "incoming"), "2024 ruled: at the welcome post -> Cross")
 check(oa.season_record_owner(2024, "0006") == "Josh Lima", "a confirmed date never moves the season record")
 
-# Pinned 2026-12-05 from the MFL log fixture. Ruled: 2024/0006 (#1329 7e), 2022/0002 and 2022/0005 (decision 2), 2023/0006 (decision 3);
+# Pinned 2026-12-05 from the MFL log fixture. Ruled: 2024/0006 (#1329 7e), 2022/0002 and 2022/0005 (decision 2), 2023/0006 (decision 3), 2017/0002 (decision 4);
 # every other count is unconfirmed (R2). A new ruling changes its row here, on purpose.
 EXPECTED = {
-    "2017/0002": {"outgoing_unconfirmed": 42, "unresolved": 42},
+    "2017/0002": {"outgoing": 51, "incoming": 33},
     "2019/0002": {"incoming_unconfirmed": 131, "unresolved": 22},
     "2019/0005": {"incoming_unconfirmed": 104, "unresolved": 29},
     "2022/0002": {"outgoing": 117, "incoming": 77},

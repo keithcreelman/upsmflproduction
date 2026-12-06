@@ -14,10 +14,10 @@
       "window_end": null,
       "window_end_basis": "No documented takeover date. Lead (Keith's recollection, needs evidence): a trade with Ryan for Jay Ajayi within about an hour of joining.",
       "incoming_source_text": "Canon §D.2: 'AJ & Rico Balderelli'. Keith 12-05 (R4): AJ and Rico jointly replaced Whitman; transactions after takeover belong jointly to 'AJ & Rico' until the 2019 split.",
-      "status": "bounds_only",
-      "effective_at": null,
-      "effective_at_ruling": null,
-      "open_item": "Takeover date; 2018 season record joint vs 'AJ Balderelli' (#1329 7c)."
+      "status": "confirmed",
+      "effective_at": "2017-10-31T04:00:00Z",
+      "effective_at_ruling": "Keith 2026-12-06 (#1329 decision 4; record issuecomment-7455478657): the joint AJ & Rico ownership began Tue 2017-10-31 (start of day ET). Basis: AJ's December 2018 league email (took over on a Tuesday); Whitman's last 0002 move is 2017-10-22 14:10:26Z; no 0002 row until the joining trade. Keith adds (recollection): the A.J. Green / Jay Ajayi trade with Ryan Bousquet (txn 296) was made immediately on joining; its log time, 2017-11-01 21:30:46Z, is the commissioner's processing time.",
+      "open_item": "2018 season record joint vs 'AJ Balderelli' (#1329 7c)."
     },
     {
       "franchise_id": "0002",
