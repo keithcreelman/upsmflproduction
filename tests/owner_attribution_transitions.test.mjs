@@ -155,4 +155,21 @@ for (const r of FIX) add(people[personOf(r.franchises_owner)] ||= {}, r);
 eq(sum(Object.values(people)), sum(Object.values(league)), "person totals (aliases applied) = league totals");
 eq(Object.keys(people).length, Object.keys(owners).length - 1, "aliases merge exactly one name pair");
 
+// ---- other committed owner-attributed files use the same attribution -------
+const allplay = JSON.parse(read("site/standings/allplay_history.json")).seasons;
+for (const [s, v] of Object.entries(allplay)) for (const [fid, f] of Object.entries(v.franchises))
+  eq(f.owner, ownerOf(+s, fid), `allplay_history ${s}/${fid} owner`);
+const valuation = JSON.parse(read("pipelines/etl/inputs/valuation/franchise_history_2010_2025.json")).owners;
+for (const [s, m] of Object.entries(valuation)) for (const [fid, o] of Object.entries(m))
+  eq(o, ownerOf(+s, fid), `valuation franchise_history ${s}/${fid} owner`);
+const picks = JSON.parse(read("site/rookies/rookie_draft_history.json")).picks;
+let noFid = 0;
+for (const p of picks) {
+  if (p.franchise_id == null) { noFid++; continue; }
+  eq(p.owner_name, ownerOf(p.season, p.franchise_id), `rookie pick ${p.season} ${p.pick_label} owner`);
+}
+// KNOWN GAP (reported 2026-12-05, not corrected): 20 rookie picks (2012 x9,
+// 2014 x2, 2016, 2017 x8) carry owner and team names but no franchise_id.
+eq(noFid, 20, "rookie_draft_history: the known 20 picks without franchise_id");
+
 console.log(`owner_attribution_transitions: ${n} assertions passed (${FIX.length} franchise-seasons, ${Object.keys(owners).length} source names = ${Object.keys(people).length} owners, seasons ${seasons[0]}-${seasons.at(-1)}, last complete ${lastComplete})`);
