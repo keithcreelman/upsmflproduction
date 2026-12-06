@@ -91,12 +91,32 @@
   // A starter's state: Final / Live with minutes left / his kickoff and opponent
   function stateLine(S, p) {
     if (p.done && p.gsr <= 0) return "Final";
-    if (p.playing) return "Live · " + Math.max(1, Math.ceil(p.gsr / 60)) + " min left";
+    if (p.playing) return "Live · " + (clock(p.gsr) || Math.max(1, Math.ceil(p.gsr / 60)) + " min left");
     var g = gameOf(S, p.nfl);
     if (g && g.kickoff) return String(F.etKickoff(g.kickoff) || "").replace(":00 ", " ") + " " + (g.isHome ? "v " : "@ ") + F.commonCode(g.opp);
     return "Yet to play";
   }
   function posText(p) { return p === "PK" ? "K" : p === "PN" ? "P" : p; }
+  // Keith 2026-12-06 (Live Scores): the game clock from MFL live scoring's seconds left, the same read as the points (so the clock and the points
+  // never disagree). Regulation only: 3600 = not started, 0 = over. "Q3 5:32"; a quarter's last second "End Q1" / "Half" / "End Q3"; "" outside a game.
+  function clock(gsr) {
+    var s = Number(gsr); if (!(s > 0 && s < 3600)) return "";
+    var el = 3600 - Math.round(s), q = Math.floor((el - 1) / 900) + 1, left = q * 900 - el;
+    if (left <= 0) return q === 2 ? "Half" : "End Q" + q;
+    return "Q" + q + " " + Math.floor(left / 60) + ":" + ("0" + (left % 60)).slice(-2);
+  }
+  // Keith 2026-12-06: "Team has ball" only when confirmed. MFL's nflSchedule says which club has the ball, but its copies lag and disagree read to
+  // read (12-06: three reads 25 s apart gave game clocks 1809, 1795, 1232 and flipped possession). So it counts only when BOTH reads are fresh
+  // (90 s) and the schedule's game clock is within 60 s of live scoring's for this player's game: the two MFL reads describe the same moment.
+  // Otherwise nothing is shown (never a guess, never a leftover). Individual involvement: no feed reports it, so never shown.
+  var BALL_FRESH_MS = 90 * 1000, BALL_CLOCK_S = 60;
+  function hasBall(S, p, now) {
+    if (!p || !p.playing) return false;
+    var r = S.sc && S.sc.nfl, lv = S.sc && S.sc.live, t = now || Date.now();
+    if (!r || r.state !== "ok" || !lv || lv.state !== "ok" || !(t - r.at <= BALL_FRESH_MS) || !(t - lv.at <= BALL_FRESH_MS)) return false;
+    var sc = nfl(S, p.nfl);
+    return !!(sc && sc.poss === true && sc.secs > 0 && sc.secs < 3600 && Math.abs(sc.secs - Number(p.gsr)) <= BALL_CLOCK_S);
+  }
 
   // ---- Home: the Live scoring card ----
   function card(S, h) {
@@ -260,12 +280,14 @@
     return r.data.clubs[String(club || "").toUpperCase()] || null;
   }
   var SLOT_TAG = { QB1: "QB", RB1: "RB", RB2: "RB", WR1: "WR", WR2: "WR", TE1: "TE", OFX1: "FLX", OFX2: "FLX", SFX: "SFX", K: "K", P: "P", DL1: "DL", DL2: "DL", LB1: "LB", LB2: "LB", DB1: "DB", DB2: "DB", DFX: "DFX" };
-  // His NFL game: "Final (W) 27-5 v DEN", "Live 14-10 @ DEN · 20 min left", or the kickoff and opponent
+  // His NFL game (Keith 2026-12-06 Live Scores: "Live" / "Final" now sit beside his points, as labels): "W 27-5 v DEN", "Q3 5:32 · 14-10 @ DEN"
+  // (clock from live scoring), or the kickoff and opponent
+  function gameState(p) { return p.done && p.gsr <= 0 ? "final" : p.playing ? "live" : "pre"; }
   function nflLine(S, p) {
-    var g = gameOf(S, p.nfl), sc = nfl(S, p.nfl), vs = g ? (g.isHome ? "v " : "@ ") + F.commonCode(g.opp) : "";
+    var g = gameOf(S, p.nfl), sc = nfl(S, p.nfl), vs = g ? (g.isHome ? "v " : "@ ") + F.commonCode(g.opp) : "", st = gameState(p);
     var score = sc && sc.us != null && sc.them != null ? sc.us + "-" + sc.them : "";
-    if (p.done && p.gsr <= 0) return "Final" + (score ? " (" + (sc.us > sc.them ? "W" : sc.us < sc.them ? "L" : "T") + ") " + score : "") + (vs ? " " + vs : "");
-    if (p.playing) return "Live " + (score ? score + " " : "") + vs + " · " + Math.max(1, Math.ceil(p.gsr / 60)) + " min left";
+    if (st === "final") return ((score ? (sc.us > sc.them ? "W" : sc.us < sc.them ? "L" : "T") + " " + score : "") + (vs ? " " + vs : "")).trim();
+    if (st === "live") return [clock(p.gsr) || Math.max(1, Math.ceil(p.gsr / 60)) + " min left", ((score ? score + " " : "") + vs).trim()].filter(Boolean).join(" · ");
     return stateLine(S, p);
   }
   function tag(S, h, p) { var m = S.model && S.model.byId[p.pid], ch = m && h && h.injuryChip ? h.injuryChip(S, m) : null; return ch && ch.code ? ' <span class="scinj">' + esc(ch.code === "OUT" ? "OUT" : ch.code) + "</span>" : ""; }
@@ -275,9 +297,14 @@
     // Keith 2026-12-06: every projection is labeled. Before and during his game: "Proj" = his projected finish (the same number the stat sheet
     // gives). Once his game is over: "Pregame" = MFL's projection before kickoff. No projection from MFL: "Proj –".
     var known = hasProj(S, p.pid), pj = !known ? "Proj –" : p.done ? "Pregame " + f1(p.origProj) : "Proj " + f1(p.projFinal);
-    var num = '<span class="scnum">' + ptsBtn(p, "") + '<small class="mu">' + pj + "</small></span>";
-    var info = '<span class="in">' + nm + '<small class="mu">' + esc(posText(p.pos) + " · " + F.commonCode(p.nfl || "FA")) + '</small><small class="mu">' + esc(nflLine(S, p)) + "</small></span>";
-    return '<div class="scs ' + lr + (p.playing ? " on" : "") + '">' + (lr === "l" ? info + num : num + info) + "</div>";
+    // Keith 2026-12-06 (Live Scores): a label as well as color. Live: "LIVE" beside the points and a subtle highlight; Final: "FINAL" beside the
+    // points, no highlight; before kickoff: neutral, "–" instead of 0.0 (an unplayed game is not a real zero). "has ball" only when confirmed.
+    var st = gameState(p), club = F.commonCode(p.nfl || "FA");
+    var tagH = st === "live" ? '<small class="scst lv">Live</small>' : st === "final" ? '<small class="scst fn">Final</small>' : "";
+    var num = '<span class="scnum">' + ptsBtn(p, st === "pre" && !(Number(p.live) > 0) ? "scpre" : "", st === "pre" && !(Number(p.live) > 0)) + tagH + '<small class="mu">' + pj + "</small></span>";
+    var ball = hasBall(S, p) ? ' <span class="scball" aria-label="' + esc(club + " has the ball") + '">has ball</span>' : "";
+    var info = '<span class="in">' + nm + '<small class="mu">' + esc(posText(p.pos) + " · " + club) + ball + '</small><small class="mu">' + esc(nflLine(S, p)) + "</small></span>";
+    return '<div class="scs ' + lr + (st === "live" ? " on lv" : "") + '">' + (lr === "l" ? info + num : num + info) + "</div>";
   }
   // Which slot shows which starter: roster.js assignSlots, with Flex / SuperFlex on the latest kickoffs of the shown week (as Game Day does).
   function slots(S, h, t) {
@@ -308,7 +335,7 @@
     return btn("scmx", "lsh sct scmx", ' aria-expanded="' + o + '"', "<b>Details</b><span class=\"mu sm\">players and points</span><span class=\"chev\" aria-hidden=\"true\">" + (o ? "▾" : "▸") + "</span>") + (o ? rows(S, c, h, A, B) : "");
   }
   // The points are a button: tap for the stat lines behind them
-  function ptsBtn(p, cls) { return btn("scbd", "scpb" + (cls ? " " + cls : ""), ' data-pid="' + esc(p.pid) + '" aria-label="' + esc(p.name + ": " + f1(p.live) + " points. Show the stats") + '"', f1(p.live)); }
+  function ptsBtn(p, cls, pre) { return btn("scbd", "scpb" + (cls ? " " + cls : ""), ' data-pid="' + esc(p.pid) + '" aria-label="' + esc(p.name + (pre ? ": not played yet" : ": " + f1(p.live) + " points") + ". Show the stats") + '"', pre ? "–" : f1(p.live)); }
   function allPlay(S, c) {
     var all = teamsOf(S).map(function (t) { return c.team(t.id); }).filter(function (x) { return x.hasData; }), proj = S.sc.ap === "proj";
     var m = function (x) { return proj ? x.projFinal : x.live; };
@@ -534,8 +561,8 @@
       var secs = m.gameSecondsRemaining == null || String(m.gameSecondsRemaining).trim() === "" ? null : Number(m.gameSecondsRemaining);
       var sa = String(t[0].score == null ? "" : t[0].score).trim(), sb = String(t[1].score == null ? "" : t[1].score).trim();
       var na = sa === "" ? null : Number(sa), nb = sb === "" ? null : Number(sb), both = na != null && nb != null && isFinite(na) && isFinite(nb);
-      clubs[String(t[0].id || "").toUpperCase()] = { us: both ? na : null, them: both ? nb : null, secs: secs, final: both && secs === 0 };
-      clubs[String(t[1].id || "").toUpperCase()] = { us: both ? nb : null, them: both ? na : null, secs: secs, final: both && secs === 0 };
+      clubs[String(t[0].id || "").toUpperCase()] = { us: both ? na : null, them: both ? nb : null, secs: secs, final: both && secs === 0, poss: String(t[0].hasPossession) === "1" };
+      clubs[String(t[1].id || "").toUpperCase()] = { us: both ? nb : null, them: both ? na : null, secs: secs, final: both && secs === 0, poss: String(t[1].hasPossession) === "1" };
       // the game itself, for NFL scores (Keith 2026-11-28): away first, then home; MFL's spread, possession and red zone as sent
       var side = function (x, n) { return { id: String(x.id || "").toUpperCase(), score: both ? n : null, home: String(x.isHome) === "1", spread: x.spread == null || String(x.spread).trim() === "" ? null : Number(x.spread), poss: String(x.hasPossession) === "1", rz: String(x.inRedZone) === "1" }; };
       var g = [side(t[0], na), side(t[1], nb)]; if (g[0].home && !g[1].home) g.reverse();
@@ -669,5 +696,5 @@
   }
   function screen(S, h) { return h.scroller(h.header("League", asOf(S)), body(S, h)); }
 
-  return { week: week, pastWeek: pastWeek, ptsMap: ptsMap, ptsText: ptsText, tierText: tierText, nflRecords: records, parseNfl: parseNfl, parseStand: parseStand, pairs: pairs, nflLine: nflLine, statLines: statLines, layer: layer, fresh: fresh, home: home, card: card, screen: screen, body: body, viewFid: viewFid, opponents: opponents, ctx: ctx, blocks: blocks, tally: tally, divName: divName, anyLive: anyLive, anyYet: anyYet, stateLine: stateLine, short: short };
+  return { week: week, pastWeek: pastWeek, ptsMap: ptsMap, ptsText: ptsText, tierText: tierText, nflRecords: records, parseNfl: parseNfl, parseStand: parseStand, pairs: pairs, nflLine: nflLine, clock: clock, hasBall: hasBall, gameState: gameState, statLines: statLines, layer: layer, fresh: fresh, home: home, card: card, screen: screen, body: body, viewFid: viewFid, opponents: opponents, ctx: ctx, blocks: blocks, tally: tally, divName: divName, anyLive: anyLive, anyYet: anyYet, stateLine: stateLine, short: short };
 });

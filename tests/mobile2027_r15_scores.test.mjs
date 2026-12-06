@@ -214,12 +214,12 @@ test("Open scores: League › Scores (Standings beside it); the team's games, Al
   await a.click({ "data-act": "scmx" }); h = a.html(); tx = text(h);
   t.match(h, /data-act="scmx" aria-expanded="true"/); t.match(tx, /Details players and points ▾ B\. Purdy QB/, "one tap opens them under the header");
   // slot by slot: the slot in the middle, points over projection, the NFL result
-  t.match(tx, /B\. Purdy QB · SF Final \(W\) 27-20 20\.5 Pregame 18\.0 QB 15\.0 Proj – B\. Young QB · CAR Final/, "QB vs QB; a final game's result and his original projection");
-  t.match(tx, /R\. Shaheed WR · SEA Live 20-27 · 20 min left 8\.0 Proj 13\.3 WR 3\.0 Proj 7\.5 D\. Moore WR · BUF Live 14-10 · 30 min left/, "live: the NFL score, minutes left, the live projection");
-  t.match(tx, /Q\. Judkins RB · CLE Thu 1 PM v PIT 0\.0 Proj 10\.0 RB Empty/, "yet to play: kickoff; an empty slot says Empty");
+  t.match(tx, /B\. Purdy QB · SF W 27-20 20\.5 Final Pregame 18\.0 QB 15\.0 Final Proj – B\. Young QB · CAR Q\. Judkins/, "QB vs QB; a final game's result, FINAL beside the points, his original projection (Keith 12-06 Live Scores)");
+  t.match(tx, /R\. Shaheed WR · SEA Q3 5:00 · 20-27 8\.0 Live Proj 13\.3 WR 3\.0 Live Proj 7\.5 D\. Moore WR · BUF Half · 14-10/, "live: the game clock, the NFL score, LIVE beside the points, the live projection (Keith 12-06 Live Scores)");
+  t.match(tx, /Q\. Judkins RB · CLE Thu 1 PM v PIT – Proj 10\.0 RB Empty/, "yet to play: kickoff, a dash (not 0.0); an empty slot says Empty");
   for (const sl of ["FLX", "SFX", "DFX", "K", "P"]) t.match(h, new RegExp('<span class="scslot">' + sl + "</span>"), "the " + sl + " slot has its own row");
   t.match(tx, /Bench not counted ▸ All-Play/, "the bench is folded until tapped (Keith 11-28)"); t.doesNotMatch(tx, /W\. Anderson/);
-  await a.click({ "data-act": "scbench" }); t.match(text(a.html()), /Bench not counted ▾ W\. Anderson DL · HOU Final 12\.0 Proj – BN Empty/, "one tap shows it under the starters");
+  await a.click({ "data-act": "scbench" }); t.match(text(a.html()), /Bench not counted ▾ W\. Anderson DL · HOU 12\.0 Final Proj – BN Empty/, "one tap shows it under the starters");
   t.match(h, /data-act="card" data-pid="15698" data-x="1"/, "a name opens the shared player profile");
   // another league game from All matchups
   await a.click({ "data-act": "scall" });
@@ -621,7 +621,7 @@ test("Tap a score: MFL's stat lines behind it, grouped as the current app shows 
 test("Keith 2026-12-06 (Sonny Styles, Week 13): the row and the stat sheet give ONE projected finish, built on the live score; a freshness line when the stat lines differ; the open sheet re-reads its lines", async () => {
   const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "league" }); await tick(40); await a.click({ "data-act": "scmx" });
   // Shaheed: live 8.0, pregame projection 16.0, 20 of 60 minutes left -> 8.0 + 16 x 20/60 = 13.3, on the row, labeled
-  t.match(text(a.html()), /R\. Shaheed WR · SEA Live 20-27 · 20 min left 8\.0 Proj 13\.3/);
+  t.match(text(a.html()), /R\. Shaheed WR · SEA Q3 5:00 · 20-27 8\.0 Live Proj 13\.3/);
   await a.click({ "data-act": "scbd", "data-pid": "16080" }); await tick(30);
   const tx = text(a.html());
   // the fixture's stat lines total 20.5 while the live score says 8.0: the two MFL reads disagree, as Styles's 10.5 and 10.0 did
