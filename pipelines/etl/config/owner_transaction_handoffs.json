@@ -1,0 +1,52 @@
+{
+  "_README": "Transaction-time owner, kept separate from season-record owner and franchise identity (Keith, commissioner, 2026-12-05). SEASON RECORD: src_franchises/src_standings owner for (season, franchise_id), the auction-of-record owner under canon docs/league_context_v1.md §D.2; a replacement never takes the takeover season's record. TRANSACTIONS (trades, adds/drops, bids, auction purchases, draft selections, contract actions): the owner responsible at the transaction time. Before a handoff they stay with the outgoing owner; from the effective takeover time they belong to the incoming owner. Where the takeover time is not documented, transactions inside the evidence window are UNRESOLVED and flagged, never guessed. Owner names here are season-record names from src_franchises; apply owner_aliases.json after.",
+  "_rule": "For a transaction on franchise F at time T recorded in MFL season log S: start from the season-record owner of (S, F). If a handoff below matches (S, F): T < window_start -> outgoing; window_start <= T < window_end -> UNRESOLVED; T >= window_end -> incoming. window_start null = the start of season log S; window_end null = the end of season log S. Pre-2017 seasons are separate MFL leagues, one per season, with no documented in-season change, so a transaction belongs to that season's owner.",
+  "_last_updated": "2026-12-05",
+  "handoffs": [
+    {
+      "franchise_id": "0002", "log_season": 2017, "kind": "mid_season",
+      "outgoing": "Derrick Whitman", "incoming": "AJ Balderelli",
+      "window_start": "2017-08-18T12:18:56Z", "window_start_basis": "Last 2017 FA Auction win, league-wide (MFL log). Whitman ran the 2017 auction (canon §D.2).",
+      "window_end": null, "window_end_basis": "No documented takeover date. Canon §D.2: the replacement finished 2017, and AJ is the 2018 owner of record.",
+      "incoming_source_text": "AJ & Rico Balderelli (canon §D.2 replacement); 2018+ owner of record AJ Balderelli. Sole vs co-owner credit is the open #1329 item 7c.",
+      "status": "date_unknown"
+    },
+    {
+      "franchise_id": "0005", "log_season": 2019, "kind": "offseason",
+      "outgoing": "John Richard, Jarrade Nieber", "incoming": "Rico Balderelli",
+      "window_start": null, "window_start_basis": "Start of the 2019 MFL log. The outgoing owners' last season was 2018.",
+      "window_end": "2019-08-18T04:02:17Z", "window_end_basis": "First 2019 FA Auction nomination (MFL log). Rico is the 2019 auction-of-record owner.",
+      "status": "date_unknown"
+    },
+    {
+      "franchise_id": "0002", "log_season": 2022, "kind": "mid_season",
+      "outgoing": "AJ Balderelli", "incoming": "Derrick Whitman",
+      "window_start": "2022-08-08T11:47:37Z", "window_start_basis": "Last 2022 FA Auction win, league-wide (MFL log). AJ ran the 2022 auction (canon §D.2).",
+      "window_end": null, "window_end_basis": "No documented takeover date. Whitman is the 2023 owner of record.",
+      "status": "date_unknown"
+    },
+    {
+      "franchise_id": "0005", "log_season": 2022, "kind": "mid_season",
+      "outgoing": "Rico Balderelli", "incoming": "Eric Martel",
+      "window_start": "2022-08-08T11:47:37Z", "window_start_basis": "Last 2022 FA Auction win, league-wide (MFL log). Rico ran the 2022 auction (canon §D.2).",
+      "window_end": null, "window_end_basis": "No documented takeover date. Martel is the 2023 owner of record.",
+      "status": "date_unknown"
+    },
+    {
+      "franchise_id": "0006", "log_season": 2023, "kind": "offseason",
+      "outgoing": "Steve Bousquet", "incoming": "Josh Lima",
+      "window_start": null, "window_start_basis": "Start of the 2023 MFL log. Steve Bousquet's last season was 2022.",
+      "window_end": "2023-07-29T18:01:12Z", "window_end_basis": "First 2023 FA Auction nomination (MFL log). Keith 2026-05-23: a clean preseason transfer, date not given.",
+      "status": "date_unknown"
+    },
+    {
+      "franchise_id": "0006", "log_season": 2024, "kind": "preseason_after_auction",
+      "outgoing": "Josh Lima", "incoming": "Brian Cross",
+      "window_start": "2024-08-07T08:55:50Z", "window_start_basis": "Last 2024 FA Auction win, league-wide (MFL log). Lima ran the 2024 auction-of-record (canon §D.2).",
+      "window_end": "2024-09-06T00:20:00Z", "window_end_basis": "Canon §D.2: Cross took over pre-season, so no later than the 2024 Week 1 kickoff (Thu 2024-09-05, 8:20 PM ET).",
+      "candidates": ["local league database franchises.replacement_dt = 2024-09-01 (source not recorded)", "Keith's earlier lead: August"],
+      "decision": "#1329 item 7e (exact date) is open. #1386 GAP-04: post-handoff transactions to Cross, season record with Lima.",
+      "status": "window_bounded"
+    }
+  ]
+}
