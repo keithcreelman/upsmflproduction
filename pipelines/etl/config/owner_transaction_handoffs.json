@@ -2,6 +2,14 @@
   "_README": "Transaction-time owner, kept separate from season-record owner and franchise identity (Keith, commissioner, 2026-12-05; GitHub #1329). SEASON RECORD: src_franchises/src_standings owner for (season, franchise_id), the auction-of-record owner under canon docs/league_context_v1.md §D.2; a replacement never takes the takeover season's record. TRANSACTIONS (trades, adds/drops, bids, auction purchases, draft selections, contract actions): the owner responsible at the transaction time; from the effective takeover time they belong to the incoming owner. CONFIRMED vs BOUNDS (Keith 12-05, ruling R2): only effective_at, set from a Keith ruling, is a confirmed takeover time. window_start/window_end are evidence bounds (auction close or nomination times, kickoff), never takeover dates. Owner names are season-record names from src_franchises, or a joint identity from owner_aliases.json joint_owners; apply owner_aliases.json after.",
   "_rule": "For a transaction on franchise F at time T in MFL season log S, start from the season-record owner of (S, F). If a handoff matches (S, F): (1) effective_at set (Keith-confirmed): T < effective_at -> outgoing, else incoming (status 'outgoing'/'incoming'). (2) otherwise: T < window_start -> 'outgoing_unconfirmed'; T >= window_end -> 'incoming_unconfirmed'; between -> 'unresolved' (owner UNRESOLVED). window_start null = start of log S; window_end null = end of log S. *_unconfirmed rows carry the bound-implied owner but are NOT confirmed attribution: every report shows them flagged. Pre-2017 seasons are separate MFL leagues; their season-boundary changes (e.g. the 2012 new-owner dispersal) are not listed here yet and are open research.",
   "_last_updated": "2026-12-05",
+  "transaction_owner_overrides": [
+    {
+      "log_season": 2018,
+      "franchise_id": "0002",
+      "owner": "AJ & Rico Balderelli",
+      "ruling": "Keith 2026-12-05 R4 (#1329 issuecomment-7449930883): transactions after the 2017 takeover belong jointly to 'AJ & Rico' until the 2019 split. The whole 2018 log for 0002 falls inside that tenure (joint from 2017-10-31, decision 4; split before the 2019 log, see the 2019 handoffs). Transaction-time owner only: the 2018 season record ('AJ Balderelli' in src_franchises) is a separate open item (#1329 7c)."
+    }
+  ],
   "handoffs": [
     {
       "franchise_id": "0002",

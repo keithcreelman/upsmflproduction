@@ -79,6 +79,14 @@ check(H[(2019, "0002")]["outgoing"] == "AJ & Rico Balderelli" and H[(2019, "0002
 check(oa.person("AJ & Rico Balderelli") == "AJ & Rico Balderelli", "a joint identity is never folded into a member")
 # Pinned open item #1329 7c: src_franchises names AJ alone for 2018/0002, inside the joint tenure.
 check(season_owners[(2018, "0002")] == "AJ Balderelli", "7c open: 2018/0002 season record still reads AJ Balderelli (joint vs solo not ruled)")
+# R4 (settled): 2018/0002 TRANSACTIONS are the joint identity's, whatever 7c decides for the season record.
+ts18 = 1530000000  # 2018-06-26, inside the 2018 log
+o18, st18, why18 = oa.transaction_owner(2018, "0002", ts18)
+check((o18, st18) == ("AJ & Rico Balderelli", "tenure_ruling") and is_confirmed(st18) and "R4" in why18, "2018/0002 transactions: joint AJ & Rico (R4), confirmed")
+check(oa.season_record_owner(2018, "0002") == "AJ Balderelli", "2018/0002 season record unchanged by the transaction override (7c open)")
+check(oa.transaction_owner(2018, "0005", ts18)[1] == "season_owner", "2018/0005: no override; season owner (Richard/Nieber)")
+# the joint tenure is continuous: 2017 incoming = 2018 override = 2019 outgoing
+check(H[(2017, "0002")]["incoming"] == o18 == H[(2019, "0002")]["outgoing"], "joint tenure continuous 2017 -> 2018 -> 2019 split")
 
 # ---- 2022: AJ -> Whitman (0002), Rico -> Eric (0005); ruled 12-06 (decision 2) --
 for fid, out_o, in_o in (("0002", "AJ Balderelli", "Derrick Whitman"), ("0005", "Rico Balderelli", "Eric Martel")):

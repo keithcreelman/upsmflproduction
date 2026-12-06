@@ -58,13 +58,25 @@ def load_aliases(path=None):
     return {a["source_text"]: owner for owner, d in data["owners"].items() for a in d["aliases"]}
 
 
+def load_transaction_owner_overrides(path=None):
+    """{(log_season, fid): override} for whole-season transaction owners that differ from the
+    season-record owner by a Keith ruling (e.g. a joint tenure). Each must carry its ruling."""
+    data = json.loads(pathlib.Path(path or _CONFIG / "owner_transaction_handoffs.json").read_text())
+    out = {}
+    for o in data.get("transaction_owner_overrides", []):
+        if not o.get("ruling"):
+            raise ValueError(f"transaction owner override {o.get('log_season')}/{o.get('franchise_id')} needs its ruling")
+        out[(int(o["log_season"]), o["franchise_id"])] = o
+    return out
+
+
 def load_joint_owners(path=None):
     """{joint identity: [members]}. A joint owner is not an alias of any member."""
     data = json.loads(pathlib.Path(path or _CONFIG / "owner_aliases.json").read_text())
     return {name: list(d["members"]) for name, d in data.get("joint_owners", {}).items()}
 
 
-CONFIRMED = ("outgoing", "incoming", "season_owner")
+CONFIRMED = ("outgoing", "incoming", "season_owner", "tenure_ruling")
 
 
 def is_confirmed(status):
@@ -75,9 +87,13 @@ def is_confirmed(status):
 class OwnerAttribution:
     """season_owners: {(season, fid): owner_name} from src_franchises."""
 
-    def __init__(self, season_owners, handoffs=None, aliases=None, joint_owners=None):
+    def __init__(self, season_owners, handoffs=None, aliases=None, joint_owners=None, overrides=None):
         self.season_owners = dict(season_owners)
         self.handoffs = load_handoffs() if handoffs is None else handoffs
+        self.overrides = load_transaction_owner_overrides() if overrides is None else overrides
+        for k in self.overrides:
+            if k in self.handoffs:
+                raise ValueError(f"{k}: a season has either a handoff or a whole-season override, never both")
         self.aliases = load_aliases() if aliases is None else aliases
         self.joint_owners = load_joint_owners() if joint_owners is None else joint_owners
         for (s, fid), h in self.handoffs.items():
@@ -101,13 +117,17 @@ class OwnerAttribution:
     def transaction_owner(self, log_season, fid, ts):
         """(owner, status, note) for a transaction at unix time ts in MFL season log log_season.
 
-        status: "season_owner" (no handoff), "outgoing"/"incoming" (Keith-confirmed
+        status: "season_owner" (no handoff), "tenure_ruling" (a ruled whole-season transaction
+        owner, e.g. the joint AJ & Rico tenure), "outgoing"/"incoming" (Keith-confirmed
         effective_at), "outgoing_unconfirmed"/"incoming_unconfirmed" (outside an
         evidence window; not confirmed attribution) or "unresolved" (owner UNRESOLVED).
         """
         season = int(log_season)
         h = self.handoffs.get((season, fid))
         if h is None:
+            o = self.overrides.get((season, fid))
+            if o is not None:
+                return self.person(o["owner"]), "tenure_ruling", o["ruling"]
             return self.season_record_owner(season, fid), "season_owner", None
         if h.get("_eff") is not None:
             if ts < h["_eff"]:
