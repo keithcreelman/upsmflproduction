@@ -1465,6 +1465,7 @@
   // own index.html (same host, never cached: _headers) and, when that names a different version, a bar says a new version is ready. Nothing reloads
   // by itself: the bar's Reload is a plain link to this page that the owner taps. An unbundled build (no version in its address) never checks.
   var OWN_VER = (function () {
+    if (!document || typeof document.querySelector !== "function") return null;
     var s = document.querySelector('script[src$="/app.js"]'), m = s && /(?:^|\/)v\/([0-9a-f]{12})\/app\.js$/.exec(s.getAttribute("src") || "");
     return m ? m[1] : null;
   })(), UPD_MS = 10 * 60 * 1000;
@@ -1477,8 +1478,7 @@
       if (m && m[1] !== OWN_VER) { S.upd.ready = true; render(true); }
     }).catch(function () { /* offline or a failed read: try again on the next check */ });
   }
-  setTimeout(checkUpdate, 60 * 1000);
-  setInterval(checkUpdate, UPD_MS);
+  if (OWN_VER) { setTimeout(checkUpdate, 60 * 1000); setInterval(checkUpdate, UPD_MS); }   // timers only where there is a version to compare
   if (document && document.addEventListener) document.addEventListener("visibilitychange", function () {
     if (document.hidden) return;
     checkUpdate();
