@@ -1023,7 +1023,12 @@
                  || ("HTTP " + resp.status);
         M.state.lineupMessage = { kind: "err", text: String(err) };
         var why = RM ? RM.explain(err) : { reason: String(err), hint: "" };
-        outcome = { ok: false, title: "Lineup NOT submitted", body: "MFL did not accept this lineup.", reason: why.reason, hint: why.hint };
+        // Keith 2026-12-06: the worker refuses BEFORE MFL when it can't verify the week (or this screen's week isn't MFL's week).
+        if (/^week_(unverified|changed)$/.test(String(resp.body && resp.body.code || ""))) {
+          outcome = { ok: false, title: "Lineup NOT sent", body: "Nothing was sent to MFL, so your lineup there is unchanged.", reason: String(err), hint: "" };
+        } else {
+          outcome = { ok: false, title: "Lineup NOT submitted", body: "MFL did not accept this lineup.", reason: why.reason, hint: why.hint };
+        }
       }
     }).catch(function (e) {
       M.state.lineupMessage = { kind: "err", text: "Submit failed: " + (e && e.message || e) };

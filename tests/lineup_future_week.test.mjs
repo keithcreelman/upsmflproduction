@@ -31,14 +31,15 @@ test("the check: only an explicit future week the Worker can confirm", () => {
 test("the route: today's path without intent; the check after the identity check and before MFL; the week used is always said", () => {
   const at = SRC.indexOf('path === "/api/submit-lineup" && request.method === "POST"'), block = SRC.slice(at, SRC.indexOf("// ── OTB", at));
   t.ok(at > 0 && block.length > 1000);
-  t.match(block, /let week = weekCurrent \|\| weekRequested;/, "the default is unchanged: MFL's current week, the page's only if MFL can't be asked");
+  t.match(block, /let week = weekCurrent;/, "the default is MFL's verified current week; the page's week is never a fallback (Keith 2026-12-06)");
   const det = block.indexOf("_rdhDetectFranchise(mflUserId"), chk = block.indexOf("futureLineupWeek({"), imp = block.indexOf("import?TYPE=lineup");
   t.ok(det > 0 && chk > det && imp > chk, "identity check, then the future check, then the MFL import");
   t.match(block, /if \(!futureCheck\.ok\) return jsonOut\(futureCheck\.status, \{ ok: false, error: futureCheck\.error, \.\.\.weekDiag, week_used: null \}\);/, "refused before MFL, saying no week was used");
   t.match(block, /week = futureCheck\.week;\s*weekDiag\.week_used = week;\s*weekDiag\.week_source = futureCheck\.source;/);
   t.equal((block.match(/\n\s*week = /g) || []).length, 1, "the future check is the only place the week is replaced");
-  t.match(block, /if \(week\) form\.set\("W", String\(week\)\);/, "MFL gets that week");
-  t.match(SRC, /^import \{ futureLineupWeek \} from "\.\/lineup_week\.js";/m);
+  t.match(block, /form\.set\("W", String\(week\)\);/, "MFL gets that week");
+  t.doesNotMatch(block, /if \(week\) form\.set/, "never MFL's default week");
+  t.match(SRC, /^import \{ futureLineupWeek, [^}]*\} from "\.\/lineup_week\.js";/m);
   t.match(SRC, /async function leagueEndWeek\(season, leagueId\)[\s\S]{0,600}j\.league\.endWeek, 10\) \|\| 0;/, "the season length comes from MFL; unreadable is 0, which refuses");
 });
 

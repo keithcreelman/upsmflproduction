@@ -1506,9 +1506,15 @@
           STATE.message = { kind: "err", text: String(err) };
           // A failed submit is MORE important to notice than a successful one —
           // silently leaving a stale lineup in for kickoff is the costly case.
-          outcome = { kind: "err", title: "Lineup NOT submitted",
-                      body: "MFL rejected it — your lineup is unchanged. Fix the issue below and submit again.",
-                      detail: String(err) };
+          // Keith 2026-12-06: the worker refuses BEFORE MFL when it can't verify the week (or the page's week isn't MFL's week), so
+          // "MFL rejected it" would be wrong: nothing reached MFL.
+          var weekRefused = /^week_(unverified|changed)$/.test(String(resp.body && resp.body.code || ""));
+          outcome = weekRefused
+            ? { kind: "err", title: "Lineup NOT sent",
+                body: "Nothing was sent to MFL, so your lineup there is unchanged.", detail: String(err) }
+            : { kind: "err", title: "Lineup NOT submitted",
+                body: "MFL rejected it — your lineup is unchanged. Fix the issue below and submit again.",
+                detail: String(err) };
         }
       })
       .catch(function (e) {

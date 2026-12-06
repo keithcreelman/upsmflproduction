@@ -1,4 +1,4 @@
-import { futureLineupWeek } from "./lineup_week.js";
+import { futureLineupWeek, lineupWeekFromReads, liveScoringHasGamesLeft, currentLineupWeekCheck, mflLineupPageUrl } from "./lineup_week.js";
 import { depthParams, readDepth, readDepthAll, newsParams, readNews, newsCache } from "./nfl_research.js";
 import { reportedParams, readReported } from "./nfl_reported.js";
 import { handleHallRequest } from "./hall.js";
@@ -3123,7 +3123,7 @@ async function leagueEndWeek(season, leagueId) {
 async function resolveCurrentLineupWeek(season, leagueId) {
   const yr = String(season || "").replace(/\D/g, "");
   const lid = String(leagueId || "");
-  let liveWeek = 0;
+  let liveWeek = 0, gamesLeft = false;
   try {
     const r = await fetch(
       `https://www48.myfantasyleague.com/${encodeURIComponent(yr)}/export?TYPE=liveScoring&L=${encodeURIComponent(lid)}&JSON=1`,
@@ -3132,14 +3132,14 @@ async function resolveCurrentLineupWeek(season, leagueId) {
     if (r.ok) {
       const j = await r.json().catch(() => null);
       liveWeek = parseInt(j && j.liveScoring && j.liveScoring.week, 10) || 0;
+      gamesLeft = liveScoringHasGamesLeft(j && j.liveScoring);
     }
   } catch (_) { /* liveWeek stays 0 */ }
+  // Keith 2026-12-06: every answer says whether MFL verified it (lineup_week.js lineupWeekFromReads); a lineup write refuses an
+  // unverified week (currentLineupWeekCheck). The week and source are unchanged from before.
   if (liveWeek > 0) {
     const lastKo = await nflWeekLastKickoffUnix(yr, liveWeek);
-    if (lastKo > 0 && Math.floor(Date.now() / 1000) >= lastKo + _LINEUP_WEEK_GRACE_SEC) {
-      return { week: liveWeek + 1, source: "live_scoring_week_complete" };
-    }
-    return { week: liveWeek, source: "live_scoring" };
+    return lineupWeekFromReads({ liveWeek, lastKickoffUnix: lastKo, nowUnix: Math.floor(Date.now() / 1000), graceSec: _LINEUP_WEEK_GRACE_SEC, gamesLeft });
   }
   try {
     const r = await fetch(
@@ -3149,10 +3149,10 @@ async function resolveCurrentLineupWeek(season, leagueId) {
     if (r.ok) {
       const j = await r.json().catch(() => null);
       const pw = parseInt(j && j.projectedScores && j.projectedScores.week, 10) || 0;
-      if (pw > 0) return { week: pw, source: "projected_scores_fallback" };
+      if (pw > 0) return lineupWeekFromReads({ projectedWeek: pw });
     }
   } catch (_) { /* fall through to unresolved */ }
-  return { week: 0, source: "unresolved" };
+  return lineupWeekFromReads({});
 }
 
 // Derives the latest COMPLETED league week from a resolveCurrentLineupWeek()
@@ -17351,6 +17351,9 @@ const upsWorker = {
             ok: resolved.week > 0,
             week: resolved.week || null,
             source: resolved.source,
+            // Keith 2026-12-06: false when MFL couldn't confirm the week. POST /api/submit-lineup then refuses, so a page should hold Submit.
+            verified: resolved.verified === true,
+            schedule_read: resolved.schedule_read == null ? null : !!resolved.schedule_read,
             // Keith 2026-11-28 ("A"): this Worker accepts a checked future-week lineup (POST /api/submit-lineup with intent "future"). A page offers
             // future-week Submit ONLY when it sees this; an older Worker would write the current week instead.
             future_lineups: true,
@@ -17370,7 +17373,9 @@ const upsWorker = {
       // routes Submit Lineup form posts.
       //
       // Body: { franchiseId, week, starters: [pid, ...] }
-      //   - week is optional; defaults to MFL's current scoring week.
+      //   - week: the week the page shows. It must equal the verified current
+      //     week (or be a checked future week with intent "future"); otherwise
+      //     409 week_unverified / week_changed and nothing is sent to MFL.
       //   - starters is the EXACT list of 14 starting player IDs.
       //
       // MFL response is forwarded through. On success: { ok:true,
@@ -17407,8 +17412,8 @@ const upsWorker = {
           //
           // Resolve it from liveScoring, which reports the week actually being
           // played (verified 2026-09-09: liveScoring.week=1 while
-          // projectedScores.week=2). Fall back to the client's value only if MFL
-          // cannot be asked -- an unknown week is not a reason to guess a wrong one.
+          // projectedScores.week=2). If MFL can't verify the week, nothing is
+          // written (Keith 2026-12-06; lineup_week.js currentLineupWeekCheck).
           const weekRequested = safeStr(body.week || "");
           // resolveCurrentLineupWeek (top-level function, defined well before
           // this handler -- NOT one of the thousands-of-lines-later `const`s
@@ -17422,9 +17427,11 @@ const upsWorker = {
           let weekCurrent = "";
           let weekResolveError = "";
           let weekSourceDetail = "";
+          let weekResolved = null;
           try {
             if (!year) throw new Error("no credentials, so no season was resolved");
             const resolved = await resolveCurrentLineupWeek(year, leagueId);
+            weekResolved = resolved;
             if (resolved.week > 0) {
               weekCurrent = String(resolved.week);
               weekSourceDetail = resolved.source;
@@ -17432,23 +17439,23 @@ const upsWorker = {
               weekResolveError = "resolveCurrentLineupWeek returned no week (source=" + resolved.source + ")";
             }
           } catch (e) {
-            // NOT silent. Falling back to the client's week is deliberate -- an
-            // unreadable MFL is no reason to refuse a submit -- but the owner
-            // and the logs must both be able to SEE that the fallback happened.
-            // A swallowed error here is precisely how this broke before.
+            // NOT silent: logged below, and the write is refused (currentLineupWeekCheck) instead of falling back to the client's week.
             weekResolveError = String(e?.message || e);
           }
           if (weekResolveError) {
-            console.warn("[submit-lineup] live week unresolved, falling back to client week:", weekResolveError);
+            console.warn("[submit-lineup] live week unresolved; the write will be refused:", weekResolveError);
           }
-          let week = weekCurrent || weekRequested;   // reassigned only by a checked future week (below)
+          // Keith 2026-12-06 reversed the old fallback ("an unreadable MFL is no reason to refuse a submit"): "The shared server must refuse
+          // the save before any MFL write if it cannot verify the target week." `week` is used only after currentLineupWeekCheck passes.
+          let week = weekCurrent;   // reassigned only by a checked future week (below)
           // Carried on EVERY response from this route, rejections included, so
           // "which week would this have written?" is answerable without a
           // successful write -- and so an override or fallback is never silent.
           const weekDiag = {
             week_requested: weekRequested || null,
             week_used: week || null,
-            week_source: weekCurrent ? weekSourceDetail : (weekRequested ? "client" : "mfl_default"),
+            week_source: weekCurrent ? weekSourceDetail : "unresolved",
+            week_verified: !!(weekResolved && weekResolved.verified === true),
             ...(weekResolveError ? { week_resolve_error: weekResolveError } : {}),
           };
           const starters = Array.isArray(body.starters)
@@ -17475,6 +17482,12 @@ const upsWorker = {
               ...weekDiag,
             });
           }
+          // Keith 2026-12-06: refuse before any MFL write when the week isn't verified, or when the page's week isn't the verified week.
+          const weekCheck = currentLineupWeekCheck({ resolved: weekResolveError ? null : weekResolved, intent: body.intent, requested: weekRequested });
+          if (weekCheck) {
+            return jsonOut(weekCheck.status, { ok: false, code: weekCheck.code, error: weekCheck.error,
+              native_link: mflLineupPageUrl(year, leagueId), ...weekDiag, week_used: null });
+          }
           // Keith 2026-11-28 ("A"): a future week, only when asked for explicitly AND confirmed here (lineup_week.js). The normal path above is
           // unchanged; this replaces `week` only after the check passes, and every answer says which week was used.
           const futureCheck = futureLineupWeek({ intent: body.intent, requested: weekRequested, current: weekCurrent,
@@ -17496,7 +17509,8 @@ const upsWorker = {
           const importUrl = `https://www48.myfantasyleague.com/${encodeURIComponent(year)}/import?TYPE=lineup&L=${encodeURIComponent(leagueId)}&JSON=1`;
           const form = new URLSearchParams();
           form.set("STARTERS", starters.join(","));
-          if (week) form.set("W", String(week));
+          if (!week) return jsonOut(409, { ok: false, code: "week_unverified", error: "MFL's current lineup week couldn't be confirmed, so nothing was sent to MFL.", ...weekDiag, week_used: null });
+          form.set("W", String(week));   // never MFL's default week (Keith 2026-12-06)
           let mflResp = "";
           let mflStatus = 0;
           try {
