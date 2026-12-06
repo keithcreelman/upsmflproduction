@@ -43,7 +43,7 @@ def is_or_has(name, owner):
 
 # ---- R2: a takeover date is confirmed only by a Keith ruling ----------------
 RULED = {k for k, h in H.items() if h["_eff"] is not None}
-check(RULED == {(2024, "0006"), (2022, "0002"), (2022, "0005"), (2023, "0006"), (2017, "0002"), (2019, "0002"), (2019, "0005")}, f"only Keith-ruled takeover dates are confirmed; ruled so far: {sorted(RULED)}")
+check(RULED == {(2012, "0002"), (2012, "0003"), (2012, "0006"), (2012, "0007"), (2024, "0006"), (2022, "0002"), (2022, "0005"), (2023, "0006"), (2017, "0002"), (2019, "0002"), (2019, "0005")}, f"only Keith-ruled takeover dates are confirmed; ruled so far: {sorted(RULED)}")
 check(all(H[k]["effective_at_ruling"] and H[k]["status"] == "confirmed" for k in RULED), "every effective_at carries its ruling")
 check(all(h["status"] == "bounds_only" for k, h in H.items() if k not in RULED), "every other boundary is an evidence bound (R2)")
 
@@ -146,6 +146,26 @@ check(oa.transaction_owner(2017, "0002", after17[0]["ts"])[:2] == ("AJ & Rico Ba
 check(all(oa.transaction_owner(2017, "0002", r["ts"])[0] == "Derrick Whitman" for r in r17 if r["ts"] < h["_eff"]), "2017/0002: everything before the takeover is Whitman's")
 check(oa.season_record_owner(2017, "0002") == "Derrick Whitman", "2017 season record stays Whitman's")
 
+# ---- 2012: inaugural dispersal, ruled 12-06 (decisions 7a and 7b) -------------
+for fid, owner, eff in (("0002", "Derrick Whitman", "2012-05-12T20:29:00Z"), ("0006", "Steve Bousquet", "2012-05-12T20:29:00Z"), ("0007", "Josh Martel", "2012-05-17T20:28:00Z")):
+    h = H[(2012, fid)]
+    r12 = [r for r in TXN["rows"] if r["season"] == 2012 and r["fid"] == fid]
+    check(h["effective_at"] == eff and h["incoming"] == owner, f"2012/{fid}: effective_at = the dispersal order post naming {owner} (decision 7a)")
+    check(not [r for r in r12 if r["ts"] < h["_eff"]], f"2012/{fid}: no 2012-log row before the takeover (the outgoing owner has none)")
+    check(all(oa.transaction_owner(2012, fid, r["ts"])[:2] == (owner, "incoming") for r in r12), f"2012/{fid}: every 2012-log row is {owner}'s")
+    check(oa.season_record_owner(2012, fid) == owner, f"2012/{fid}: season record {owner}")
+h = H[(2012, "0003")]
+r03 = sorted((r for r in TXN["rows"] if r["season"] == 2012 and r["fid"] == "0003"), key=lambda r: r["ts"])
+check(len(r03) == 52, "2012/0003: 52 log rows (franchise or franchise2)")
+last_kevin = [r for r in r03 if r["et"] < "2012-08-18"][-1]
+first_kris = [r for r in r03 if r["et"] >= "2012-08-18"][0]
+check(last_kevin["et"] == "2012-08-12 11:01:47" and first_kris["et"] == "2012-08-18 17:30:20", "2012/0003: Kevin's last row is txn 618 (08-12 11:01:47 ET); Kris's first confirmed row is txn 541 (08-18 17:30:20 ET)")
+check(h["_eff"] == last_kevin["ts"] + 1, "2012/0003: effective_at = the second after Kevin's last row (decision 7b)")
+check(oa.transaction_owner(2012, "0003", last_kevin["ts"])[:2] == ("Kevin Bousquet", "outgoing"), "2012/0003: Kevin's last move stays Kevin's")
+check(oa.transaction_owner(2012, "0003", first_kris["ts"])[:2] == ("Kris Lake", "incoming"), "2012/0003: the 08-18 moves are Kris Lake's")
+check(sum(1 for r in r03 if r["ts"] < h["_eff"]) == 30, "2012/0003: Kevin 30 rows (17 through the 06-15 sweep, 13 auction-period rows)")
+check(oa.season_record_owner(2012, "0003") == "Kris Lake", "2012/0003: season record unchanged (Kris Lake)")
+
 # ---- 2023: Bousquet -> Lima, ruled 12-06 (decision 3) -----------------------
 h = H[(2023, "0006")]
 check(h["effective_at"] == "2023-03-25T23:48:36Z", "2023/0006 effective_at = Keith's welcome post (decision 3)")
@@ -229,9 +249,13 @@ check(oa.transaction_owner(2024, "0006", e24 - 1)[:2] == ("Josh Lima", "outgoing
 check(oa.transaction_owner(2024, "0006", e24)[:2] == ("Brian Cross", "incoming"), "2024 ruled: at the welcome post -> Cross")
 check(oa.season_record_owner(2024, "0006") == "Josh Lima", "a confirmed date never moves the season record")
 
-# Pinned 2026-12-05 from the MFL log fixture. Ruled: 2024/0006 (#1329 7e), 2022/0002 and 2022/0005 (decision 2), 2023/0006 (decision 3), 2017/0002 (decision 4), 2019/0002 and 2019/0005 (decision 5);
+# Pinned 2026-12-05 from the MFL log fixture. Ruled: 2024/0006 (#1329 7e), 2022/0002 and 2022/0005 (decision 2), 2023/0006 (decision 3), 2017/0002 (decision 4), 2019/0002 and 2019/0005 (decision 5), 2012/0002, 0003, 0006, 0007 (decisions 7a, 7b);
 # every other count is unconfirmed (R2). A new ruling changes its row here, on purpose.
 EXPECTED = {
+    "2012/0002": {"incoming": 87},
+    "2012/0003": {"outgoing": 30, "incoming": 22},
+    "2012/0006": {"incoming": 85},
+    "2012/0007": {"incoming": 72},
     "2017/0002": {"outgoing": 51, "incoming": 33},
     "2019/0002": {"incoming": 153},
     "2019/0005": {"incoming": 133},

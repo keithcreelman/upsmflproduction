@@ -1,7 +1,7 @@
 {
   "_README": "Transaction-time owner, kept separate from season-record owner and franchise identity (Keith, commissioner, 2026-12-05; GitHub #1329). SEASON RECORD: src_franchises/src_standings owner for (season, franchise_id), the auction-of-record owner under canon docs/league_context_v1.md §D.2; a replacement never takes the takeover season's record. TRANSACTIONS (trades, adds/drops, bids, auction purchases, draft selections, contract actions): the owner responsible at the transaction time; from the effective takeover time they belong to the incoming owner. CONFIRMED vs BOUNDS (Keith 12-05, ruling R2): only effective_at, set from a Keith ruling, is a confirmed takeover time. window_start/window_end are evidence bounds (auction close or nomination times, kickoff), never takeover dates. Owner names are season-record names from src_franchises, or a joint identity from owner_aliases.json joint_owners; apply owner_aliases.json after.",
   "_rule": "For a transaction on franchise F at time T in MFL season log S, start from the season-record owner of (S, F). If a handoff matches (S, F): (1) effective_at set (Keith-confirmed): T < effective_at -> outgoing, else incoming (status 'outgoing'/'incoming'). (2) otherwise: T < window_start -> 'outgoing_unconfirmed'; T >= window_end -> 'incoming_unconfirmed'; between -> 'unresolved' (owner UNRESOLVED). window_start null = start of log S; window_end null = end of log S. *_unconfirmed rows carry the bound-implied owner but are NOT confirmed attribution: every report shows them flagged. Pre-2017 seasons are separate MFL leagues; their season-boundary changes (e.g. the 2012 new-owner dispersal) are not listed here yet and are open research.",
-  "_last_updated": "2026-12-05",
+  "_last_updated": "2026-12-06",
   "transaction_owner_overrides": [
     {
       "log_season": 2018,
@@ -11,6 +11,66 @@
     }
   ],
   "handoffs": [
+    {
+      "franchise_id": "0002",
+      "log_season": 2012,
+      "kind": "offseason_dispersal",
+      "outgoing": "Jeff LaChapelle",
+      "incoming": "Derrick Whitman",
+      "window_start": null,
+      "window_start_basis": "Start of the 2012 MFL log.",
+      "window_end": null,
+      "window_end_basis": "See effective_at_ruling.",
+      "status": "confirmed",
+      "effective_at": "2012-05-12T20:29:00Z",
+      "effective_at_ruling": "Keith 2026-12-06 (#1329 decision 7a): the new owner took over at the dispersal-draft order post that named them. The draft data (forum thread t3 'new owners draft', table ups_dispersal_draft_picks, 63 picks) and the MFL log agree: no 2012 log row precedes the commissioner's first dispersal load, 2012-05-17 23:23:28 ET, and the outgoing owner has no 2012 row. Whitman: named in the order post of Sat 2012-05-12 4:29 PM ET; first pick 2012-05-17 4:26 PM ET (Cam Newton).",
+      "note": "Commissioner dispersal loads (2012-05-17 to 05-27) are counted as the new owner's; a separate dispersal tag is an open follow-up, not decided here."
+    },
+    {
+      "franchise_id": "0006",
+      "log_season": 2012,
+      "kind": "offseason_dispersal",
+      "outgoing": "David Murray",
+      "incoming": "Steve Bousquet",
+      "window_start": null,
+      "window_start_basis": "Start of the 2012 MFL log.",
+      "window_end": null,
+      "window_end_basis": "See effective_at_ruling.",
+      "status": "confirmed",
+      "effective_at": "2012-05-12T20:29:00Z",
+      "effective_at_ruling": "Keith 2026-12-06 (#1329 decision 7a): the new owner took over at the dispersal-draft order post that named them. The draft data (forum thread t3 'new owners draft', table ups_dispersal_draft_picks, 63 picks) and the MFL log agree: no 2012 log row precedes the commissioner's first dispersal load, 2012-05-17 23:23:28 ET, and the outgoing owner has no 2012 row. Steve Bousquet: named in the same order post, 2012-05-12 4:29 PM ET; first pick 2012-05-18 7:15 PM ET (Aaron Rodgers).",
+      "note": "Same dispersal-load note as 0002."
+    },
+    {
+      "franchise_id": "0007",
+      "log_season": 2012,
+      "kind": "offseason_dispersal",
+      "outgoing": "Tom Roussin",
+      "incoming": "Josh Martel",
+      "window_start": null,
+      "window_start_basis": "Start of the 2012 MFL log.",
+      "window_end": null,
+      "window_end_basis": "See effective_at_ruling.",
+      "status": "confirmed",
+      "effective_at": "2012-05-17T20:28:00Z",
+      "effective_at_ruling": "Keith 2026-12-06 (#1329 decision 7a): the new owner took over at the dispersal-draft order post that named them. The draft data (forum thread t3 'new owners draft', table ups_dispersal_draft_picks, 63 picks) and the MFL log agree: no 2012 log row precedes the commissioner's first dispersal load, 2012-05-17 23:23:28 ET, and the outgoing owner has no 2012 row. Martel: the order post was edited 2012-05-17 4:28 PM ET ('Martel replaced Gray'); his first pick followed at 10:29 PM ET the same day.",
+      "note": "Keith 12-06: ignore 'Gray', the earlier first choice for this slot. Same dispersal-load note as 0002."
+    },
+    {
+      "franchise_id": "0003",
+      "log_season": 2012,
+      "kind": "mid_season",
+      "outgoing": "Kevin Bousquet",
+      "incoming": "Kris Lake",
+      "window_start": "2012-06-15T16:27:14Z",
+      "window_start_basis": "Kevin's last row before the auction: commissioner load 2012-06-15 12:27:14 ET.",
+      "window_end": "2012-08-18T21:30:20Z",
+      "window_end_basis": "First 0003 move Keith confirmed as Kris Lake's: txn 541, 2012-08-18 5:30:20 PM ET.",
+      "status": "confirmed",
+      "effective_at": "2012-08-12T15:01:48Z",
+      "effective_at_ruling": "Keith 2026-12-06 (#1329 decision 7b): Kevin Bousquet owned 0003 through his last logged move before 2012-08-18, MFL log txn 618 (FA Auction win, Adam Podlesh, 2012-08-12 11:01:47 AM ET); Kris Lake owned the 0003 moves from 2012-08-18 (txn 541, 5:30 PM ET) on. Keith: the 08-18 moves are Lake's, and 'whatever was the last move before 8/18 goes to Kevin, that's his end'. effective_at is the second after Kevin's last row; it is not a clock time of the removal. Keith's recollection: Kevin was removed during the first auction; his last transaction, a trade for Ray Rice that put him far over the cap, was reversed by Keith before the auction and is not in the log.",
+      "note": "0003's 2012 dispersal owner was Kevin Bousquet (replacing Jon Jacques, who has no 2012 log row, so one handoff covers the log). Kris Lake is the 2012 season-record owner. Keith: Kevin 'didn't make it through the 1st auction before getting the boot'. The 2012 season record, 'Kris Lake' in src_franchises vs 'TAKEOVER' in franchise_data.xlsx, is a separate open item."
+    },
     {
       "franchise_id": "0002",
       "log_season": 2017,
