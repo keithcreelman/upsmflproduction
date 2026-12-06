@@ -1,5 +1,5 @@
 {
- "_README": "The 2023 off-season dispersal for the new owner of 0006 (Steve Bousquet out, Josh Lima in; Keith 2026-12-06, #1329 decision 3: Lima took over at his league welcome post, 2023-03-25T23:48:36Z). Existing owners could enter the dispersal: 0002 (Derrick Whitman) and 0005 (Eric Martel) did. Four commissioner trades implementing it touch 0006 (txns 1873, 1890, 1891, 1892, 2023-03-29). Txn 1874 (0005 and 0002, one future pick) falls between them but is not one of the four Keith named and is left untagged. Built read-only from the MFL transaction log and the players table; no MFL data was changed.",
+ "_README": "The 2023 off-season dispersal for the new owner of 0006 (Steve Bousquet out, Josh Lima in; Keith 2026-12-06, #1329 decision 3: Lima took over at his league welcome post, 2023-03-25T23:48:36Z). Existing owners could enter the dispersal: 0002 (Derrick Whitman) and 0005 (Eric Martel) did. It was a three-owner SNAKE DRAFT (Lima, Eric Martel, Derrick Whitman; discussion thread in the league Discord, 2023-03-27 to 03-28, order by dice roll, picks called out by name) over three rosters: 0006's departing roster plus the existing rosters of 0002 and 0005. The commissioner processed the results on 2023-03-29 as commissioner trades. Four of those trades touch 0006 (txns 1873, 1890, 1891, 1892, 2023-03-29). Txn 1874 (0005 and 0002, one future pick) falls between them but is not one of the four Keith named and is left untagged. Built read-only from the MFL transaction log and the players table; no MFL data was changed.",
  "event": "2023 new-owner dispersal for 0006",
  "log_season": 2023,
  "ruling": "Keith 2026-12-06 (#1329 decision 3 and R7); tag the four trades as dispersal mechanics (decision 'tag', 2026-12-06).",
@@ -971,5 +971,24 @@
    "reason": "not one of the four trades Keith named; an anomaly kept for review"
   }
  ],
- "week1_note": "week1_check compares each moved player with the 2023 week-1 roster snapshot (the first league roster after the event); later adds, drops, trades and contract expirations can move a player afterwards, so 'elsewhere' or 'not_on_any_week1_roster' is a fact about week 1, not an error in the trade."
+ "week1_note": "week1_check compares each moved player with the 2023 week-1 roster snapshot (the first league roster after the event); later adds, drops, trades and contract expirations can move a player afterwards, so 'elsewhere' or 'not_on_any_week1_roster' is a fact about week 1, not an error in the trade.",
+ "mechanism": "three_owner_snake_draft_processed_as_commissioner_trades",
+ "also_in_log_not_tagged_pending_ruling": [
+  {
+   "txn_index": 1893,
+   "et": "2023-03-29 00:44:37",
+   "franchises": [
+    "0002",
+    "0005"
+   ]
+  },
+  {
+   "txn_index": 1894,
+   "et": "2023-03-29 00:38:42",
+   "franchises": [
+    "0002",
+    "0005"
+   ]
+  }
+ ]
 }

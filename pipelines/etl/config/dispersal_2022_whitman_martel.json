@@ -1,5 +1,5 @@
 {
- "_README": "The 2022 mid-season takeovers of 0002 (AJ Balderelli out, Derrick Whitman in) and 0005 (Rico Balderelli out, Eric Martel in) were implemented by ONE commissioner trade between the two franchises: each franchise's roster and picks moved to the other, so each entering owner received the other departing owner's assets (Keith 2026-12-06, #1329 decision 2: both effective 2022-08-18T11:31:19Z, the trade's own time). Built read-only from MFL transaction log txn 1117 (2022) and the players table. No MFL data was changed.",
+ "_README": "The 2022 mid-season takeovers of 0002 (AJ Balderelli out, Derrick Whitman in) and 0005 (Rico Balderelli out, Eric Martel in) were implemented through a two-owner SNAKE DRAFT of the departing owners' players and picks. The draft ran in the league Slack on 2022-08-16 (evening) and 2022-08-17 (to about 9:45 PM ET); Whitman held the first pick and Martel chose his division (dice roll, 08-14). The commissioner then moved the drafted assets to the right franchises on the morning of 2022-08-18 as ONE commissioner trade between the two franchises (txn 1117, 07:31:19 ET), after which trade restrictions were lifted. The 'trades' below are therefore the NET cross-franchise moves of that draft, not a pure roster swap: a player an owner drafted from the roster he already held did not move. Keith ruling 2026-12-06 (#1329 decision 2): both takeovers effective 2022-08-18T11:31:19Z, the trade's own time (unchanged). Evidence: MFL transaction log txn 1117 and the players table; the draft chronology comes from Keith's private Slack export (restricted; content not reproduced here). The pick-by-pick order is not yet recorded in this repository. No MFL data was changed.",
  "event": "2022 mid-season replacement swap (0002 and 0005)",
  "log_season": 2022,
  "ruling": "Keith 2026-12-06 (#1329 decision 2); tag the trade as dispersal mechanics (decision 'tag', 2026-12-06).",
@@ -1206,5 +1206,6 @@
    ]
   }
  ],
- "week1_note": "week1_check compares each moved player with the 2022 week-1 roster snapshot (the first league roster after the event); later adds, drops, trades and contract expirations can move a player afterwards, so 'elsewhere' or 'not_on_any_week1_roster' is a fact about week 1, not an error in the trade."
+ "week1_note": "week1_check compares each moved player with the 2022 week-1 roster snapshot (the first league roster after the event); later adds, drops, trades and contract expirations can move a player afterwards, so 'elsewhere' or 'not_on_any_week1_roster' is a fact about week 1, not an error in the trade.",
+ "mechanism": "two_owner_snake_draft_processed_as_one_commissioner_trade"
 }

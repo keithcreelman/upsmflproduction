@@ -65,22 +65,16 @@ def trade_section(rec, owners):
 
 def doc_2022():
     r = load("dispersal_2022_whitman_martel.json")
-    owners = {"0002": "AJ Balderelli → Derrick Whitman", "0005": "Rico Balderelli → Eric Martel"}
-    # each side's assets go to the other franchise; the entering owner receives the OTHER departing owner's assets
-    names = {"0002": "Derrick Whitman", "0005": "Eric Martel"}
     t = trade_section(r, {"0002": "Franchise 0002 (AJ Balderelli → Derrick Whitman)", "0005": "Franchise 0005 (Rico Balderelli → Eric Martel)"})
-    return f"""# 2022 Whitman and Martel swap
+    return f"""# 2022 Whitman and Martel dispersal
 
-**Basis: the commissioner trade in the MFL transaction log (txn {r['trades'][0]['txn_index']}), nothing else.**
-Evidence in this record is that one logged trade plus the MFL players table; the week-1 column is a cross-check against the first 2022 roster snapshot, not a second source of truth.
+**Basis: a two-owner snake draft, processed as ONE commissioner trade in the MFL log (txn {r['trades'][0]['txn_index']}).**
+The draft ran in the league Slack on 2022-08-16 (evening) and 2022-08-17 (until about 9:45 PM ET): Derrick Whitman and Eric Martel took turns picking players and picks from the departing owners' rosters (Whitman had the first pick; Martel chose his division). On the morning of 2022-08-18 the commissioner moved the drafted assets to the right franchises in one trade (07:31:19 ET) and lifted the trade restrictions. The Slack export is private and its content is not reproduced here; the pick-by-pick order is not yet recorded in this repository.
 
-**What happened.** Franchise 0002 changed hands from AJ Balderelli to Derrick Whitman, and franchise 0005 from Rico Balderelli to Eric Martel, both effective {r['effective_at']} (Keith ruling 2026-12-06, #1329 decision 2: the trade's own time). The commissioner moved each franchise's whole roster and picks to the other franchise in one trade, so each entering owner received the other departing owner's assets:
-
-- Derrick Whitman (franchise 0002) received what Rico Balderelli's franchise 0005 held.
-- Eric Martel (franchise 0005) received what AJ Balderelli's franchise 0002 held.
+**What the trade shows.** Franchise 0002 changed hands from AJ Balderelli to Derrick Whitman, and franchise 0005 from Rico Balderelli to Eric Martel, both effective {r['effective_at']} (Keith ruling 2026-12-06, #1329 decision 2: the trade's own time). The trade lists only the assets that had to CROSS between the two franchises to match the draft. A player an owner drafted from the roster he already held did not move, so he does not appear below. Read the tables as "assets that changed franchise", not "everything each owner drafted".
 
 {t}
-Counts and cautions: week-1 results are facts about the first 2022 roster after the swap; later adds, drops, trades and contract expirations can move a player afterwards, so "elsewhere" or "not on any week-1 roster" is not by itself an error. Ownership attribution: transactions at or after {r['effective_at']} belong to the incoming owner (rule R2).
+Cautions: the week-1 column compares each moved player with the first 2022 roster snapshot; later adds, drops, trades and contract expirations can move a player afterwards, so "elsewhere" or "not on any week-1 roster" is not by itself an error. Transactions at or after {r['effective_at']} belong to the incoming owner (rule R2).
 """
 
 
@@ -91,10 +85,10 @@ def doc_2023():
     nt = r["not_tagged"][0]
     return f"""# 2023 Lima dispersal
 
-**Basis: four commissioner trades in the MFL transaction log (txns 1873, 1890, 1891, 1892, all 2023-03-29), nothing else.**
-There is no separate draft record for 2023; the trades are the only evidence, and the week-1 column is a cross-check against the first 2023 roster snapshot.
+**Basis: a three-owner snake draft (Discord thread, 2023-03-27 to 03-28), processed by the commissioner as trades in the MFL log (txns 1873, 1890, 1891, 1892 touch 0006, all 2023-03-29).**
+Josh Lima, Eric Martel and Derrick Whitman drafted from three rosters: the departing roster of 0006 and the existing rosters of 0002 and 0005, which their owners entered into the pool. The draft was about 100 picks, called out by name in the thread with draft order set by dice roll; the commissioner then processed the results as trades, so the trades below are the NET cross-franchise moves (a player an owner picked from his own roster did not move). The week-1 column is a cross-check against the first 2023 roster snapshot. The pick-by-pick order is not yet recorded in this repository.
 
-**What happened.** Josh Lima took over franchise 0006 from Steve Bousquet at his league welcome post ({r['effective_at']}; Keith ruling 2026-12-06, #1329 decision 3). Existing owners could enter the dispersal: Derrick Whitman (0002) and Eric Martel (0005) did. The commissioner then executed it as four trades between 0006 and those two franchises. Direction is shown as "from → to" below.
+**What happened.** Josh Lima took over franchise 0006 from Steve Bousquet at his league welcome post ({r['effective_at']}; Keith ruling 2026-12-06, #1329 decision 3). Direction is shown as "from → to" below. Txns 1893 and 1894 (also 0002 and 0005, 00:44 and 00:38 ET on 2023-03-29) look like part of the same processing; they are not tagged until Keith rules.
 
 {t}
 Not tagged: txn {nt['txn_index']} ({nt['reason']}).
