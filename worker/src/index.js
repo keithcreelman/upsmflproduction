@@ -21489,13 +21489,20 @@ const upsWorker = {
               WHERE s.season = ?`
           ).bind(yr).all();
           const matchupsRs = await db.prepare(
-            `SELECT season, week, franchise_id, opponent_franchise_id,
-                    franchise_name, opponent_franchise_name,
-                    franchise_owner, opponent_owner,
-                    team_score, opponent_score, result
-               FROM src_schedule
-              WHERE season = ? AND is_playoff = 1
-              ORDER BY week ASC, franchise_id ASC`
+            // Owner names come from src_franchises (the auction-of-record owner, canon
+            // §D.2), never src_schedule's pull-time stamps: those credit a replacement
+            // with a season he didn't auction (2024/0006 stamped Brian Cross; the
+            // season is Josh Lima's). Team names stay as stamped for that week.
+            `SELECT s.season, s.week, s.franchise_id, s.opponent_franchise_id,
+                    s.franchise_name, s.opponent_franchise_name,
+                    COALESCE(NULLIF(fa.owner_name, ''), s.franchise_owner) AS franchise_owner,
+                    COALESCE(NULLIF(fb.owner_name, ''), s.opponent_owner) AS opponent_owner,
+                    s.team_score, s.opponent_score, s.result
+               FROM src_schedule s
+               LEFT JOIN src_franchises fa ON fa.season = s.season AND fa.franchise_id = s.franchise_id
+               LEFT JOIN src_franchises fb ON fb.season = s.season AND fb.franchise_id = s.opponent_franchise_id
+              WHERE s.season = ? AND s.is_playoff = 1
+              ORDER BY s.week ASC, s.franchise_id ASC`
           ).bind(yr).all();
           // Enrich seeds with division names + conferences + final_finish.
           const leagueMeta = await leagueMetaForSeason(db, yr);
@@ -22304,25 +22311,31 @@ const upsWorker = {
             let titleGame = null;
             if (runnerFid) {
               titleGame = await db.prepare(
-                `SELECT week, franchise_id, opponent_franchise_id,
-                        franchise_name, opponent_franchise_name,
-                        franchise_owner, opponent_owner,
-                        team_score, opponent_score
-                   FROM src_schedule
-                  WHERE season = ? AND is_playoff = 1 AND week = ?
-                    AND franchise_id = ? AND opponent_franchise_id = ?
+                `SELECT s.week, s.franchise_id, s.opponent_franchise_id,
+                        s.franchise_name, s.opponent_franchise_name,
+                        COALESCE(NULLIF(fa.owner_name, ''), s.franchise_owner) AS franchise_owner,
+                        COALESCE(NULLIF(fb.owner_name, ''), s.opponent_owner) AS opponent_owner,
+                        s.team_score, s.opponent_score
+                   FROM src_schedule s
+                   LEFT JOIN src_franchises fa ON fa.season = s.season AND fa.franchise_id = s.franchise_id
+                   LEFT JOIN src_franchises fb ON fb.season = s.season AND fb.franchise_id = s.opponent_franchise_id
+                  WHERE s.season = ? AND s.is_playoff = 1 AND s.week = ?
+                    AND s.franchise_id = ? AND s.opponent_franchise_id = ?
                   LIMIT 1`
               ).bind(yr, finalWk, fid, runnerFid).first();
             }
             if (!titleGame) {
               titleGame = await db.prepare(
-                `SELECT week, franchise_id, opponent_franchise_id,
-                        franchise_name, opponent_franchise_name,
-                        franchise_owner, opponent_owner,
-                        team_score, opponent_score
-                   FROM src_schedule
-                  WHERE season = ? AND is_playoff = 1 AND week = ?
-                    AND franchise_id = ?
+                `SELECT s.week, s.franchise_id, s.opponent_franchise_id,
+                        s.franchise_name, s.opponent_franchise_name,
+                        COALESCE(NULLIF(fa.owner_name, ''), s.franchise_owner) AS franchise_owner,
+                        COALESCE(NULLIF(fb.owner_name, ''), s.opponent_owner) AS opponent_owner,
+                        s.team_score, s.opponent_score
+                   FROM src_schedule s
+                   LEFT JOIN src_franchises fa ON fa.season = s.season AND fa.franchise_id = s.franchise_id
+                   LEFT JOIN src_franchises fb ON fb.season = s.season AND fb.franchise_id = s.opponent_franchise_id
+                  WHERE s.season = ? AND s.is_playoff = 1 AND s.week = ?
+                    AND s.franchise_id = ?
                   LIMIT 1`
               ).bind(yr, finalWk, fid).first();
             }
