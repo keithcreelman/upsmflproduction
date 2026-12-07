@@ -105,9 +105,8 @@ check('mobile: the off-ladder ("plain held veteran") branch now checks the share
   assert.match(body, /UPS_CONTRACT_WINDOWS/);
   assert.match(body, /standardExtensionWindow\(/);
 });
-check("mobile gained its own May rookie-extension deadline calculator (was previously entirely absent)", () => {
-  assert.match(MOB, /function tagDeadlineDateFOMobile\(year\)/,
-    "without this, standardExtensionWindow's rookie branch would fail closed for every expired-rookie contract on mobile");
+check("mobile carries no May-deadline calculator of its own: the shared module owns the rule", () => {
+  assert.doesNotMatch(MOB, /tagDeadlineDateFOMobile|function mayRookieDeadline/);
 });
 
 // ───────────────────── Cross-surface: no independent shape-only bypass ─────────────────────

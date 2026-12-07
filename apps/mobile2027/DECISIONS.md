@@ -75,6 +75,7 @@ Status words: **In force** (built or to be built as stated), **Proposed** (a num
   - If cut now names the cap season the Worker charges, when it resolves one.
   - $0 is still said only when the cap calculation returns it.
   - *Adjusts R8:* what is left of the guarantee shows again inside Details (not as a column).
+- **Rookie extension deadline (Keith 2026-12-06, parity decision record, contracts item 4).** The Thursday before Memorial Day is the last day to submit; it locks 12:00 a.m. ET Friday (2027: Thursday May 27, locked from Friday May 28). 2.0 reads `mayDeadline` in `site/shared/contract_windows.js`, the same rule the server enforces, and keeps no date math of its own.
 - **Details (R8, in force).** Show the original guarantee and earned-through-week amount only where applicable. Contract dates and years remaining appear on one line. The full salary schedule and the extending-team attribution are kept.
 - **Contract labels (R8, in force).**
   - **Contract Type:** Veteran / Rookie.
