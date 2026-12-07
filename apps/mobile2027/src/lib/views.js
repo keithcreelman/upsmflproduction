@@ -485,9 +485,11 @@
     var why = String(r.reason || "");
     if (why === F.SIGNIN_EXPIRED) return F.SIGNIN_HOW;   // item 6: say what to do next
     if (/cookie|sign in|signed in|another team|MFL_USER_ID|401|403/i.test(why)) return "Sign in with your own team.";
-    if (/bye/i.test(why)) return "Bench the bye-week player.";
-    if (/lock|kick/i.test(why)) return "His game has started.";
-    return r.state === "unconfirmed" ? "Check MFL before trying again." : "";
+    if (!r.kind && !r.action) {   // lineup results only: on a roster move or add, "locked" says nothing about a game (item 6)
+      if (/bye/i.test(why)) return "Bench the bye-week player.";
+      if (/lock|kick/i.test(why)) return "His game has started.";
+    }
+    return r.state === "unconfirmed" && !/check mfl/i.test(String(r.text || "")) ? "Check MFL before trying again." : "";   // never said twice
   }
   function resultSheet(S) {
     var r = S.submit || {}, k = r.state === "confirmed" ? "ok" : r.state === "refused" ? "err" : "wn";

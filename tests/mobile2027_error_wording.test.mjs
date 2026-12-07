@@ -87,4 +87,14 @@ test("a success status that says neither ok nor not ok proves nothing", () => {
   t.equal(kind(200, {}), "unsure"); t.equal(kind(200, { ok: false, error: "That player is locked." }), "refused");
 });
 
+test("result screen: the lineup hints stay on lineups, and \"check MFL\" is never said twice", () => {
+  const V = read("lib/views.js"), i = V.indexOf("function resultHint("), j = V.indexOf("function resultSheet(");
+  const hint = vm.runInNewContext("(" + V.slice(i, j).trim() + ")", { F, String });
+  t.equal(hint({ state: "refused", reason: "His kickoff has passed." }), "His game has started.");
+  t.equal(hint({ state: "refused", action: "drop_player", reason: "Rosters are locked right now." }), "");
+  t.equal(hint({ state: "refused", kind: "market", reason: "Rosters are locked right now." }), "");
+  t.equal(hint({ state: "unconfirmed", action: "drop_player", text: F.UNSURE }), "");
+  t.equal(hint({ state: "unconfirmed", action: "drop_player", text: "Not confirmed." }), "Check MFL before trying again.");
+});
+
 run("mobile2027_error_wording");
