@@ -1586,6 +1586,8 @@
   function loadMarket(force) {
     if (!S.mk || !WV()) return;
     ensureLeagueCal(false);   // the closed-window chip names the next league date
+    // N5: the bid limit goes by the contract deadline, so the calendar is read here even where Home's calendar isn't on
+    if (!S.intel.lcal && !S.sample.on && loader.loadContractCalendar) intelRead(S.intel, "lcal", function (f) { return loader.loadContractCalendar(f); }, false, null);
     cartLoad(); cartExpire();   // the owner's unsent bids, kept on this phone; gone once their waiver run has passed
     ensurePlayers(false, true);
     if (!S.intel.status || (force && S.intel.status.state === "error")) ensureStatus(force);   // MFL injury status on every Market row (Keith 2026-12-04)
@@ -1640,7 +1642,7 @@
     // Keith 2026-12-04 ruling: a bid that can never fit blocks Submit; a plan over the cap only if every group wins asks once. Checked BEFORE the
     // open group is put away, so the bid to fix stays open on the sheet.
     var M = MK(), snap = M.cartSnapshot(S), sent = Object.keys(snap).map(function (k) { return { round: parseInt(k, 10), picks: snap[k].work }; }), cc = M.capCheck(S, sent, M.planWithSheet(S));
-    if (cc.blocked.length) { S.sheet = "mkbid"; S.mk.leave = null; render(); return; }
+    if (cc.blocked.length || M.bidsMissingDrop(S, sent).length) { S.sheet = "mkbid"; S.mk.leave = null; render(); return; }   // the sheet says why (cap; N5 drop)
     if (cc.worstAfter != null && cc.worstAfter < 0 && !S.mk.capOk) { S.mk.capAsk = true; S.mk.leave = null; S.sheet = "mkbid"; render(); return; }
     if (!mkCommit()) return;
     S.mk.capAsk = false;   // capOk (the owner's "Submit anyway") holds through this send; any change (mkKeep) or the send's end clears it
@@ -1768,6 +1770,7 @@
       // Codex (cap) MAT-1: the cap is checked again with MFL's groups as just read (Submit may have come before Bids had loaded)
       var sent0 = rounds.map(function (rd) { return { round: rd, picks: M.draftOf(S, rd).work }; }), cc = M.capCheck(S, sent0, M.planWithSheet(S));
       if (cc.blocked.length || (cc.worstAfter != null && cc.worstAfter < 0 && !S.mk.capOk)) { S.mk.busy = false; S.mk.capAsk = !cc.blocked.length; S.sheet = "mkbid"; render(true); return null; }
+      if (M.bidsMissingDrop(S, sent0).length) { S.mk.busy = false; S.sheet = "mkbid"; render(true); return null; }   // N5, with the roster and MFL's groups as now read
       var plan = rounds.map(function (rd) { var d = M.draftOf(S, rd); return { round: rd, picks: M.wire(d.work), base: d.base }; });
       function settle(res) {
         return WV().pending(cfg).then(function (r2) { return r2 && r2.ok ? M.pendRounds(r2.body) : null; }, function () { return null; }).then(function (after) {
@@ -1798,14 +1801,14 @@
   function mkSendAdd() {
     if (copyHeld()) return;   // a saved copy is on screen: nothing is sent
     var ad = S.mk.ad, me = mkMe(), M = MK();
-    if (!ad || !me || S.mk.busy) return;
+    if (!ad || !me || S.mk.busy || M.addBlock(S, ad.drop)) return;   // item 3: never send an add that would leave an illegal roster
     S.mk.busy = true; render(true);
     var name = mkName(ad.pid), head = { okTitle: name + " added", noTitle: name + " NOT added" };
     function done() { S.mk.ad = null; S.profile = null; S.penalty = { state: "idle" }; loadCore(); loadMarket(true); }
     WV().add(cfg, me, ad.pid, ad.drop ? [ad.drop] : []).then(function (res) {
       var o = M.addOutcome(res);
       if (o.state === "refused") return mkResult(Object.assign(head, { state: "refused", text: "Nothing changed on MFL.", reason: o.reason, key: res.key }), mkBack("mkadd"));
-      if (o.state === "confirmed") return mkResult(Object.assign(head, { state: "confirmed", text: "On your roster · confirmed on MFL.", key: res.key }), done);
+      if (o.state === "confirmed") return mkResult(Object.assign(head, { state: "confirmed", text: "On your roster · confirmed on MFL." + U.submit.balanceText(res.body), key: res.key }), done);
       mkResult(Object.assign(head, { state: "unconfirmed", title: o.state === "different" ? "MFL shows something different" : "Sent, not confirmed", text: "Check your roster before trying again.", key: res.key }), done);
     }, function (e) {
       var lost = String((e && e.message) || e);
