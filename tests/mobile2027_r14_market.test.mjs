@@ -13,6 +13,7 @@ import { createRequire } from "node:module";
 import vm from "node:vm";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { t, test, run } from "./fixtures/mini_test.mjs";
+import { finishedWeeks, LAST_COMPLETE } from "./fixtures/mobile2027/finished_weeks.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SRC = path.join(HERE, "..", "apps", "mobile2027", "src");
@@ -60,9 +61,10 @@ function boot(opts = {}) {
     if (p === "/api/waivers/fcfs") { W.roster.push(b.add_pid); (b.drop_pids || []).forEach((d) => { W.roster = W.roster.filter((x) => x !== d); }); return answer(200, { ok: true, verified: true, verify_known: true }); }
     if (p === "/api/mfl-export" && T === "freeAgents") return answer(200, { freeAgents: { leagueUnit: { player: FA.map((x) => ({ id: x.id, status: "locked" })) } } });
     if (p === "/api/mfl-export" && T === "players") return answer(200, { players: { player: players } });
-    if (p === "/api/mfl-export" && T === "playerScores") { const w = u.searchParams.get("W"); if (/^\d+$/.test(w || "")) return answer(200, { playerScores: { week: w, playerScore: [{ id: "90001", score: "11.25" }, { id: "90004", score: "3" }] } });
-      return answer(200, { playerScores: { playerScore: [{ id: "90004", score: w === "AVG" ? "9.5" : "95" }, { id: "90001", score: w === "AVG" ? "4" : "40" }] } }); }
-    if (p === "/api/lineup-matchups") return answer(200, { week: u.searchParams.get("W"), matchups: {
+    // Weeks 1-10 are finished (95 and 40 points); Week 11 is being played and must not reach a season figure
+    const fw = p === "/api/mfl-export" ? finishedWeeks(url, { "90004": [9.5, 10], "90001": [4, 10] }, { "90001": 11.25, "90004": 3 }) : null;
+    if (fw) return answer(200, fw);
+    if (p === "/api/lineup-matchups") return answer(200, { week: u.searchParams.get("W"), season: { lastCompleteWeek: LAST_COMPLETE }, matchups: {
       PIT: { opp: "DEN", isHome: true, kickoff: 1795650000, rushDefRank: 9, passDefRank: 12, status: "final" }, DEN: { opp: "PIT", isHome: false, kickoff: 1795650000, rushDefRank: 4, passDefRank: 21, status: "final" },
       WAS: { opp: "NYG", isHome: false, kickoff: 1795716000, rushDefRank: 15, passDefRank: 30, status: "scheduled" }, NYG: { opp: "WAS", isHome: true, kickoff: 1795716000, rushDefRank: 25, passDefRank: 3, status: "scheduled" },
       CIN: { opp: "BAL", isHome: true, kickoff: 1795716000, rushDefRank: 2, passDefRank: 17, status: "scheduled" }, BAL: { opp: "CIN", isHome: false, kickoff: 1795716000, rushDefRank: 28, passDefRank: 26, status: "scheduled" } } });
@@ -108,6 +110,14 @@ function boot(opts = {}) {
 async function market(a) { await tick(60); await a.click({ "data-act": "nav", "data-v": "market" }); await tick(60); }
 const drop = () => team(ME).players[3].id;
 
+test("Market's season figures are the finished weeks only, and say which week they run through (parity item 5)", async () => {
+  const a = boot(); await market(a);
+  t.match(text(a.html()), /Season: through Week 10, finished weeks only\./);
+  t.doesNotMatch(text(a.html()), /106\.3|98\.0|51\.3/, "Week 11, still being played, is in no total (95 + 3 and 40 + 11.25)");
+  const weeks = a.calls.filter((c) => new URL(c.url).searchParams.get("TYPE") === "playerScores").map((c) => new URL(c.url).searchParams.get("W"));
+  t.deepEqual([...new Set(weeks)].filter((w) => !/^\d+$/.test(w)), [], "MFL's own YTD and AVG, which count a week in progress, are not read");
+});
+
 test("Market loads its reads, shows the window and the free agents, and POSTs nothing until a tap", async () => {
   const a = boot(); await market(a);
   const tx = text(a.html());
@@ -120,11 +130,11 @@ test("Market loads its reads, shows the window and the free agents, and POSTs no
   t.ok(proj, "MFL's projections read"); t.equal(new URL(proj.url).searchParams.get("W"), String(FX.current_lineup_week.week), "for the lineup week");
   const list = tx.split("Player ⓘ")[1];
   t.match(list, /^ ▾Proj Season /, "columns: Proj (sorted) and Season; no weekly score"); t.doesNotMatch(a.html(), /data-v="wk"|>Score</);
-  t.match(list, /\+ M\. Rudolph QB · PIT · ▲27% added Final · v DEN 13\.6 40 /, "a final game: no weekly score; the trending percent says what it counts (Keith 2026-11-29)");
+  t.match(list, /\+ M\. Rudolph QB · PIT · ▲27% added Final · v DEN 13\.6 40\.0 /, "a final game: no weekly score; the trending percent says what it counts (Keith 2026-11-29)");
   t.doesNotMatch(list, /Game locked/, "the lock is said once, by the game line (Final) and the dashed +");
   t.match(list, /\+ B\. Aiyuk WR · WAS · ▲15% added Thu 1 PM @ NYG \(MFL D 3rd\) 9 – /, "the opponent's pass defense rank, named as MFL's (#1572)");
   t.match(a.html(), /<span class="mkrk tough" aria-label="MFL pass defense rank 3rd, 1st is the best defense">\(MFL D 3rd\)<\/span>/, "a top-10 defense is marked tough");
-  t.match(list, /R\. Quiet RB · CIN Thu 1 PM v BAL \(MFL D 28th\) – 95 /, "an RB gets the opponent's run defense rank");
+  t.match(list, /R\. Quiet RB · CIN Thu 1 PM v BAL \(MFL D 28th\) – 95\.0 /, "an RB gets the opponent's run defense rank");
   t.match(a.html(), /<span class="mkrk easy" aria-label="MFL run defense rank 28th, 1st is the best defense">\(MFL D 28th\)<\/span>/);
   t.match(list, /L\. Linebacker LB · BAL · ▲3% added Thu 1 PM @ CIN – – /, "no rank for a defender; a blank projection is none, never 0");
   t.ok(list.indexOf("M. Rudolph") < list.indexOf("B. Aiyuk") && list.indexOf("B. Aiyuk") < list.indexOf("R. Quiet"), "sorted by projection by default");
@@ -474,7 +484,7 @@ test("A free agent's name opens the shared player profile: projection, Bid, a no
   await a.click({ "data-act": "mkp", "data-pid": "90001" }); await tick(30);
   let h = a.html(), tx = text(h);
   t.match(h, /aria-label="Player profile: Mason Rudolph"/, "the same profile sheet as a rostered player"); t.match(h, /data-act="ptab" data-v="perf" aria-selected="true"/, "opens on Performance");
-  t.match(tx, /Free agent Week \d+ projection 13\.6 · 40 pts · 4\/g this season/); t.match(tx, /▲ 27% of MFL leagues added him this week/);
+  t.match(tx, /Free agent Week \d+ projection 13\.6 · 40\.0 pts · 4\.0\/g through Week 10/); t.match(tx, /▲ 27% of MFL leagues added him this week/);
   t.match(h, /data-act="mkgo" data-pid="90001">Bid</);
   await a.click({ "data-act": "ptab", "data-v": "contract" });
   t.match(text(a.html()), /No UPS contract\. Blind bid 1 year · the winning bid is his salary this season First come, first served 1 year · \$1K/);

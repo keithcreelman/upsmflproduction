@@ -225,7 +225,7 @@
   }
   function threeCreate(cfg, fid, body) { return threePost(cfg, fid, "/api/trades/3way", body); }
   function threeCancel(cfg, fid, id) { return threePost(cfg, fid, "/api/trades/3way/cancel", { id: String(id), acting_franchise_id: fid }); }
-  // Lineup impact reads (no sign-in): MFL's projections for one week, and this season's points (W "YTD") or points per game (W "AVG").
+  // Lineup impact reads (no sign-in): MFL's projections for one week. (Season points come from the finished weeks, lib/tabviews.js seasonTable.)
   function weekProj(cfg, w) { return getJson(address(cfg, "/api/mfl-export", { TYPE: "projectedScores", YEAR: cfg.season, W: w, JSON: 1 })); }
   // Scores R15 (Keith 2026-11-28): MFL's live scoring for one week (every team's starters, points and game clock), the read the current phone app's scoreboard makes
   function liveScoring(cfg, w) { return getJson(address(cfg, "/api/mfl-export", { TYPE: "liveScoring", YEAR: cfg.season, W: w, DETAILS: 1, JSON: 1 })); }
@@ -234,7 +234,6 @@
   // Scores batch A (Keith 2026-11-28 "A"): each NFL game's score for the week, and the league's head-to-head records
   function nflSchedule(cfg, w) { return getJson(address(cfg, "/api/mfl-export", { TYPE: "nflSchedule", YEAR: cfg.season, W: w, JSON: 1 })); }
   function standings(cfg) { return getJson(address(cfg, "/api/mfl-export", { TYPE: "leagueStandings", YEAR: cfg.season, JSON: 1 })); }
-  function seasonScores(cfg, w) { return getJson(address(cfg, "/api/mfl-export", { TYPE: "playerScores", YEAR: cfg.season, W: w === "AVG" ? "AVG" : "YTD", JSON: 1 })); }
   function threeDetail(cfg, fid, id) { if (!token()) return Promise.resolve({ ok: false, status: 401, body: null }); return getJson(address(cfg, "/api/trades/3way", threeParams(cfg, fid, { id: String(id), _: Date.now() }))); }
   // A counter (the classic app's COUNTER): the worker declines offer `tradeId` on MFL and sends `body` (the builder's offer) back to the team that made it.
   function tradeCounter(cfg, fid, tradeId, body) {
@@ -390,6 +389,6 @@
   }
   root.UPS2027.submit = { setHold: setHold, held: held, extensionOptions: extensionOptions, extensionSend: extensionSend, extensionStatus: extensionStatus, mymOptions: mymOptions, mymSend: mymSend, mymStatus: mymStatus, extStatusOk: extStatusOk, token: token, signOut: signOut, whoami: whoami, lineup: lineup, rosterMove: rosterMove, extend: extend, mym: mym, contractOnMfl: contractOnMfl, teamContracts: teamContracts, mflStarters: mflStarters,
     trades: { offers: tradeOffers, assets: tradeAssets, lock: tradeLock, rosterIds: rosterIds, check: tradeCheck, action: tradeAction, create: tradeCreate,
-      threeList: threeList, threeCreate: threeCreate, threeCancel: threeCancel, threeRecheck: threeRecheck, threeRespond: threeRespond, threeDetail: threeDetail, counter: tradeCounter, weekProj: weekProj, seasonScores: seasonScores, liveScoring: liveScoring, detailed: detailed, nflSchedule: nflSchedule, standings: standings },
+      threeList: threeList, threeCreate: threeCreate, threeCancel: threeCancel, threeRecheck: threeRecheck, threeRespond: threeRespond, threeDetail: threeDetail, counter: tradeCounter, weekProj: weekProj, liveScoring: liveScoring, detailed: detailed, nflSchedule: nflSchedule, standings: standings },
     waivers: { state: waiverState, availability: waiverAvail, pending: waiverPending, hotCold: hotCold, freeAgents: freeAgents, bid: bidGroup, bidPlan: bidPlan, add: addNow } };
 })(window);

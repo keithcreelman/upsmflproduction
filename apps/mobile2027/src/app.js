@@ -607,17 +607,13 @@
     if (rec && !force && !again) return;
     intelRead(S.intel, "players", function (f) { return loader.loadPlayers(f); }, !!force && !!rec, null);
   }
-  // Players (R22): MFL's player list (shared with the profile and Market), this league's season points (W=YTD) and points per game (W=AVG).
-  // Each is one read, kept by the loader (player list 6 h, points 10 min); a failed read is asked again only on Try again.
+  // Players (R22): MFL's player list (shared with the profile and Market) and the season table. Parity item 5: that table is Performance's (the
+  // weekly scores of the finished weeks), so its reads are Performance's reads; a failed read is asked again only on Try again.
   function ensureFind(force) {
     if (!S.fd || S.sample.on || !S.model) return;
-    if (force) { ["players", "ytd", "avg"].forEach(function (k) { if (S.intel[k] && S.intel[k].state === "error") S.intel[k] = { state: "loading" }; }); render(true); }
+    if (force) { if (S.intel.players && S.intel.players.state === "error") S.intel.players = { state: "loading" }; render(true); }
     ensurePlayers(false, true);
-    ["ytd", "avg"].forEach(function (k) {
-      var rec = S.intel[k];
-      if (rec && !force) return;   // asked already (the loader keeps the answer); Try again forces a new read
-      intelRead(S.intel, k, function (f) { return loader.loadScores(k === "ytd" ? "YTD" : "AVG", f); }, !!force, null);
-    });
+    ensurePerformance(!!force);
   }
   function fdTop() { var sc = document.getElementById("scroll"); if (sc) sc.scrollTop = 0; }
   var fdTimer = null;
@@ -1223,6 +1219,7 @@
   // Lineup impact: MFL's projections for the current week through Week 17, and this season's points, read once per visit (Keith 2026-11-26).
   function ensurePts(force) {
     if (!S.tr || !U.tradeimpact || !TT() || !TT().weekProj) return;
+    ensurePerformance(!!force);   // season points and PPG of the players moving: the finished weeks (parity item 5)
     if (!force && S.tr.pts && S.tr.pts.state !== "error") return;
     var W = U.tradeimpact.weeks(S); if (!W.length) return;
     S.tr.pts = { state: "loading" };
@@ -1231,11 +1228,10 @@
       if (projShared()) return loader.weekProjections(w, !!force).then(function (r) { return r.state === "ok" ? r.data.all : null; });
       return TT().weekProj(cfg, w).then(function (r) { return rows(r, "projectedScores"); }, function () { return null; });
     };
-    Promise.all(W.map(weekRows)
-      .concat([TT().seasonScores(cfg, "YTD").then(function (r) { return rows(r, "playerScores"); }, function () { return null; }), TT().seasonScores(cfg, "AVG").then(function (r) { return rows(r, "playerScores"); }, function () { return null; })]))
+    Promise.all(W.map(weekRows))
       .then(function (res) {
         var proj = {}, any = false; W.forEach(function (w, i) { if (res[i]) { proj[w] = res[i]; any = true; } });
-        S.tr.pts = any ? { state: "ok", proj: proj, ytd: res[W.length] || {}, avg: res[W.length + 1] || {} } : { state: "error" };
+        S.tr.pts = any ? { state: "ok", proj: proj } : { state: "error" };
         render(true);
       });
   }
@@ -1641,7 +1637,7 @@
   }
   // Reload: Market's answers are read again (the owner's choices on the screen stay)
   function mkForget() {
-    var m = S.mk; ["st", "av", "fa", "hot", "pts", "ppg", "proj", "pend"].forEach(function (k) { m[k] = { state: "idle" }; }); m.cold = null; m.projWeek = null; m.tok = {};
+    var m = S.mk; ["st", "av", "fa", "hot", "proj", "pend"].forEach(function (k) { m[k] = { state: "idle" }; }); m.cold = null; m.projWeek = null; m.tok = {};
     if (mkTimer) { clearTimeout(mkTimer); mkTimer = null; }
   }
   function loadMarket(force) {
@@ -1655,8 +1651,7 @@
     if (force || mkStale("av")) mkRead("av", function () { return WV().availability(cfg); }, function (b) { return b; }).then(mkWatchRun);
     if (force || mkStale("fa")) mkRead("fa", function () { return WV().freeAgents(cfg); }, function (b) { var ids = M.faIds(b); return Object.keys(ids).length ? ids : null; });
     if (force || mkStale("hot")) mkRead("hot", function () { return WV().hotCold(cfg); }, function (b) { return M.hotList(b) || []; }, function (b) { var c = null; try { c = M.coldList(b); } catch (e) { c = null; } m.cold = c ? { state: "ok", data: c } : { state: "error" }; });   // round 4: an unreadable cold list is an error   // drops kept for News › Hot right now (Keith 11-29)
-    if (force || mkStale("pts")) mkRead("pts", function () { return TTs.seasonScores(cfg, "YTD"); }, M.scoreMap);
-    if (force || mkStale("ppg")) mkRead("ppg", function () { return TTs.seasonScores(cfg, "AVG"); }, M.scoreMap);
+    ensurePerformance(!!force);   // season totals and PPG: the finished weeks, as Team › Performance reads them (parity item 5)
     mkProj(force); mkGames(force);
     if (force || mkStale("pend")) mkPending();
     mkWatchRun();

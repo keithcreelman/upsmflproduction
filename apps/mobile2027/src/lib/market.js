@@ -44,15 +44,10 @@
 
   function fresh() {
     return { sub: "find", q: "", pos: "all", sort: "proj", more: 0, st: { state: "idle" }, av: { state: "idle" }, fa: { state: "idle" }, hot: { state: "idle" },
-      pts: { state: "idle" }, ppg: { state: "idle" }, proj: { state: "idle" }, pend: { state: "idle" }, bs: null, ad: null, busy: false, cart: null, cartNote: "", leave: null, restored: false, building: false, clearAsk: false, delAsk: 0 };
+      proj: { state: "idle" }, pend: { state: "idle" }, bs: null, ad: null, busy: false, cart: null, cartNote: "", leave: null, restored: false, building: false, clearAsk: false, delAsk: 0 };
   }
 
   // ---- reading the worker's answers ----
-  function scoreMap(body) {
-    var out = {}, ps = body && body.playerScores;
-    arr(ps && ps.playerScore).forEach(function (x) { var s = parseFloat(x && x.score); if (x && x.id != null && isFinite(s)) out[String(x.id)] = s; });
-    return out;
-  }
   // MFL's projectedScores for one week: { projectedScores: { week, playerScore: [{ id, score }] } }. A blank score is no projection (never 0).
   // null when the answer is not that week's list.
   function projMap(body, week) {
@@ -91,11 +86,14 @@
   }
 
   // ---- who is a free agent here ----
+  // loaded after this file in the page, so it is found when first needed (require in tests, the page's UPS2027 namespace otherwise)
+  function TV() { return typeof require === "function" ? require("./tabviews.js") : UPS2027.tabviews; }
   function names(S) { var r = S.intel && S.intel.players; return r && r.state === "ok" && r.data && r.data.byId ? r.data.byId : null; }
   function info(S, pid) {
     var by = names(S), p = by && by[String(pid)], m = S.mk;
     if (!p) return null;
-    var pts = m.pts.state === "ok" ? m.pts.data[pid] : null, ppg = m.ppg.state === "ok" ? m.ppg.data[pid] : null, proj = m.proj.state === "ok" ? m.proj.data[pid] : null, hot = null;
+    var T = TV().seasonTable(S), rec = T.state === "ok" ? T.of(pid) : null, pts = rec && !rec.bad ? rec.total : null, ppg = rec && !rec.bad ? rec.ppg : null;
+    var proj = m.proj.state === "ok" ? m.proj.data[pid] : null, hot = null;
     if (m.hot.state === "ok" && m.hot.data) m.hot.data.some(function (x) { if (x.id === String(pid)) { hot = x.pct; return true; } return false; });
     return { id: String(pid), name: first(p.name), pos: p.pos, club: p.club, pts: pts == null ? null : pts, ppg: ppg == null ? null : ppg, proj: proj == null ? null : proj, hot: hot };
   }
@@ -197,7 +195,20 @@
   }
   function f1(v) { return String(Math.round(v * 10) / 10); }
   function projText(S, x) { return S.mk.proj.state === "ok" ? "Proj " + (x.proj != null ? f1(x.proj) : "—") : S.mk.proj.state === "error" ? "Proj n/a" : "Proj …"; }
-  function stat(x) { return x.pts != null ? f1(x.pts) + " pts" + (x.ppg != null ? " · " + f1(x.ppg) + "/g" : "") : "No points yet"; }
+  // parity item 5: season figures are Performance's (finished weeks), written with its rounding
+  function seasonCell(S, x) { var T = TV().seasonTable(S); return T.state === "loading" ? "…" : T.state === "error" ? "n/a" : x.pts != null ? TV().seasonF1(x.pts) : "–"; }
+  function stat(S, x) {
+    var T = TV().seasonTable(S);
+    if (T.state === "loading") return "season points …";
+    if (T.state === "error") return "season points n/a";
+    if (T.state === "none") return "no week has finished yet";
+    return (x.pts != null ? TV().seasonF1(x.pts) + " pts · " + TV().seasonF1(x.ppg) + "/g" : "no points") + " through Week " + T.week;
+  }
+  function seasonNote(S) {
+    var T = TV().seasonTable(S);
+    if (T.state === "error") return '<div class="mu sm mkpad">Season points couldn’t be read. ' + btn("mkretry", "link sm", "", "Try again") + "</div>";
+    return T.state === "ok" ? '<div class="mu sm mkpad">Season: through Week ' + T.week + ", finished weeks only.</div>" : "";
+  }
   function strip(S) {
     var m = S.mk;
     if (m.hot.state === "loading" || m.hot.state === "idle") return '<div class="mkstrip-h"><b>Trending adds</b></div><div class="mu sm mkpad">Loading…</div>';
@@ -233,7 +244,7 @@
     var pr = S.mk.proj.state === "ok" ? num(x.proj) : S.mk.proj.state === "error" ? "n/a" : "…";
     return '<div class="mkr">' + plus(S, x) + photo(x) + '<div class="in">' + btn("mkp", "mkname", ' data-pid="' + esc(x.id) + '"', esc(short(x.name))) + injTag(S, x) +
       '<div class="mu sm">' + esc(posText(x.pos) + " · " + F.commonCode(x.club || "FA")) + (flags.length ? " · " + flags.join(" · ") : "") + "</div>" + (gl ? '<div class="mu sm mkgl">' + gl + "</div>" : "") + "</div>" +
-      '<span class="mkn"><b>' + pr + '</b></span><span class="mkn">' + num(x.pts) + "</span></div>";
+      '<span class="mkn"><b>' + pr + '</b></span><span class="mkn">' + seasonCell(S, x) + "</span></div>";
   }
   function findBody(S) {
     var m = S.mk, list = pool(S), out = strip(S);
@@ -242,7 +253,7 @@
     if (!list) return out + '<div class="mu ctr sm">Loading free agents…</div>';
     if (!list.length) return out + '<div class="mu ctr sm">No free agents match.</div>';
     var n = PAGE * (m.more + 1);
-    return out + '<div class="card rows mkl">' + sorts(S) + list.slice(0, n).map(function (x) { return row(S, x); }).join("") + "</div>" +
+    return out + seasonNote(S) + '<div class="card rows mkl">' + sorts(S) + list.slice(0, n).map(function (x) { return row(S, x); }).join("") + "</div>" +
       (list.length > n ? btn("mkmore", "btn blk", "", "Show " + Math.min(PAGE, list.length - n) + " more") : "") + '<div class="mu ctr sm">' + list.length + " free agents</div>";
   }
   function pickLine(S, p) {
@@ -607,7 +618,7 @@
   function profileBlock(S, p) {
     var pid = String(p.id), x = info(S, pid), a = action(S, pid), av = availability(S, x), wk = S.model && S.model.week;
     var facts = [];
-    if (x) facts.push((wk ? "Week " + wk + " " : "") + (S.mk.proj.state === "ok" ? "projection " + (x.proj != null ? f1(x.proj) : "—") : "projection " + (S.mk.proj.state === "error" ? "n/a" : "…")) + " · " + stat(x) + " this season");
+    if (x) facts.push((wk ? "Week " + wk + " " : "") + (S.mk.proj.state === "ok" ? "projection " + (x.proj != null ? f1(x.proj) : "—") : "projection " + (S.mk.proj.state === "error" ? "n/a" : "…")) + " · " + stat(S, x));
     if (x && x.hot != null) facts.push("▲ " + Math.round(x.hot) + "% of MFL leagues added him this week");
     if (a.held) facts.push("Your bid is in group " + a.held + ".");
     var line = av && av.headline ? av.headline : a.why || "";
@@ -618,7 +629,7 @@
   }
   function colsInfo(S) {
     var wk = S.model && S.model.week;
-    return sheet("Columns", kvs([["Proj", "MFL’s projection for " + (wk ? "Week " + wk : "this week") + "."], ["Season", "His points this season."],
+    return sheet("Columns", kvs([["Proj", "MFL’s projection for " + (wk ? "Week " + wk : "this week") + "."], ["Season", "His points in finished weeks, the same total Team › Performance shows. A week still being played isn’t in it."],
       ["(MFL D 3rd)", "MFL’s own rank of the opponent’s defense against the pass (QB, WR, TE) or the run (RB) this week. 1st is MFL’s best defense, the hardest matchup: red is hard, green is easy. MFL doesn’t say how it ranks. The player card’s Schedule uses a different measure: UPS points allowed per game, where 1st allows the most."], ["✓", "Your bid on him is in a group."], ["▲6% added", "The share of all MFL leagues, not just UPS, that added him this week."], ["Dashed +", "Can’t be claimed now. Tap for why."]]) + btn("mkclose", "btn blk", "", "Close"));
   }
   function kvs(rows) { return '<div class="kv">' + rows.map(function (r) { return "<b>" + esc(r[0]) + "</b><span>" + esc(r[1]) + "</span>"; }).join("") + "</div>"; }
@@ -676,7 +687,7 @@
     return { state: "refused", reason: why(r) };
   }
 
-  return { fresh: fresh, screen: screen, layer: layer, scoreMap: scoreMap, faIds: faIds, hotList: hotList, coldList: coldList, pendRounds: pendRounds, picksOf: picksOf, samePicks: samePicks,
+  return { fresh: fresh, screen: screen, layer: layer, faIds: faIds, hotList: hotList, coldList: coldList, pendRounds: pendRounds, picksOf: picksOf, samePicks: samePicks,
     gameLine: gameLine, short: short, projMap: projMap, profileBlock: profileBlock, worstCase: worstCase, groupsWith: groupsWith, rosterCheck: rosterCheck, pool: pool, trending: trending, action: action, availability: availability, windowLine: windowLine, openBid: openBid, chooseWhere: chooseWhere, changed: changed,
     move: move, amount: amount, typed: typed, wire: wire, why: why, bidOutcome: bidOutcome, addOutcome: addOutcome, info: info, UPS_POS: UPS_POS, GROUPS: GROUPS, pad4: pad4,
     cartRounds: cartRounds, draftOf: draftOf, planGroups: planGroups, cartPut: cartPut, cartStale: cartStale, cartRebase: cartRebase, cartGrade: cartGrade, cartSnapshot: cartSnapshot, unsent: unsent, capCheck: capCheck, planWithSheet: planWithSheet, copyBid: copyBid };
