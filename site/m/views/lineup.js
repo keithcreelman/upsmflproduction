@@ -1027,7 +1027,7 @@
         // Keith 2026-12-06 (item 2): MFL didn't clearly answer the write, so it may have saved. Check on MFL before retrying.
         if (String(resp.body && resp.body.code || "") === "write_uncertain") {
           M.state.lineupMessage = { kind: "err", text: "Couldn't confirm your lineup. Check on MFL before you try again." };
-          outcome = { uncertain: true, reason: String(resp.body && resp.body.why || ("HTTP " + resp.status)), href: (resp.body && resp.body.native_link) || mflLineupHref(),
+          outcome = { uncertain: true, reason: String(resp.body && resp.body.why || ("HTTP " + resp.status)), href: (resp.body && resp.body.native_link) || mflLineupHref(fid, luWeek),
             alerted: !!(resp.body && resp.body.commish_alerted) };
         // Keith 2026-12-06: the worker refuses BEFORE MFL when it can't verify the week (or this screen's week isn't MFL's week).
         } else if (/^week_(unverified|changed)$/.test(String(resp.body && resp.body.code || ""))) {
@@ -1040,7 +1040,7 @@
       M.state.lineupMessage = { kind: "err", text: "Couldn't confirm your lineup. Check on MFL before you try again." };
       // No answer at all: it may have reached MFL, so we cannot say it did or did not save (Keith 2026-12-06, item 2). The page can't alert the
       // commissioner from here; the worker alerts when IT saw MFL fail to answer.
-      outcome = { uncertain: true, reason: "No answer from the UPS server (" + String(e && e.message || e || "no response") + ")", href: mflLineupHref(), alerted: false };
+      outcome = { uncertain: true, reason: "No answer from the UPS server (" + String(e && e.message || e || "no response") + ")", href: mflLineupHref(fid, luWeek), alerted: false };
     }).then(function () {
       M.state.lineupSubmitting = false;
       renderRoute();
@@ -1051,10 +1051,12 @@
     });
   }
 
-  // MFL's lineup page for this league (the same address the worker gives as native_link).
-  function mflLineupHref() {
+  // MFL's Lineup Details for this team and week: every save attempt with its time, no sign-in needed (the address the worker gives as
+  // native_link; worker/src/lineup_week.js mflLineupDetailsUrl, Keith 2026-12-07 link review).
+  function mflLineupHref(fid, week) {
     var c = (M.state && M.state.ctx) || {};
-    return "https://www48.myfantasyleague.com/" + encodeURIComponent(String(c.year || "")) + "/lineup?L=" + encodeURIComponent(String(c.leagueId || "74598"));
+    return "https://www48.myfantasyleague.com/" + encodeURIComponent(String(c.year || "")) + "/options?L=" + encodeURIComponent(String(c.leagueId || "74598")) +
+      "&O=210&FRANCHISE=" + encodeURIComponent(String(fid || "")) + "&W=" + encodeURIComponent(String(week || ""));
   }
 
   function renderRoute() { M.route.renderRoute(); }

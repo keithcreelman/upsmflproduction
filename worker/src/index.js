@@ -1,4 +1,4 @@
-import { futureLineupWeek, lineupWeekFromReads, liveScoringHasGamesLeft, currentLineupWeekCheck, mflLineupPageUrl,
+import { futureLineupWeek, lineupWeekFromReads, liveScoringHasGamesLeft, currentLineupWeekCheck, mflLineupPageUrl, mflLineupDetailsUrl,
   lineupWriteOutcome, lineupUncertainAlert, lineupUncertainIncident, LINEUP_UNCERTAIN_ERROR } from "./lineup_week.js";
 import { depthParams, readDepth, readDepthAll, newsParams, readNews, newsCache } from "./nfl_research.js";
 import { reportedParams, readReported } from "./nfl_reported.js";
@@ -17553,7 +17553,7 @@ const upsWorker = {
             } catch (e) { console.warn("[submit-lineup] uncertain-write alert failed:", e?.message || String(e)); }
             console.warn("[submit-lineup] write uncertain:", fidReq, "week", week, outcome.why, mflThrew ? "(" + mflThrew.slice(0, 120) + ")" : "");
             return jsonOut(502, { ok: false, code: "write_uncertain", error: LINEUP_UNCERTAIN_ERROR, why: outcome.why,
-              native_link: mflLineupPageUrl(year, leagueId), commish_alerted: alerted > 0, mfl_status: mflStatus, ...weekDiag });
+              native_link: mflLineupDetailsUrl(year, leagueId, fidReq, week), commish_alerted: alerted > 0, mfl_status: mflStatus, ...weekDiag });
           }
           const mflOk = outcome.kind === "saved";
           let parsed = null;

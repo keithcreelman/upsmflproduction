@@ -69,6 +69,16 @@ export function mflLineupPageUrl(season, leagueId) {
   return "https://www48.myfantasyleague.com/" + encodeURIComponent(String(season || "")) + "/lineup?L=" + encodeURIComponent(String(leagueId || ""));
 }
 
+// MFL's "Lineup Details" for one team and one week (Keith 2026-12-07 link review): every save attempt that week, newest data from MFL itself:
+// the starters, the time, whether the commissioner set it, and "Lineup submitted via API call" or MFL's "Lineup Submission Failed" reason.
+// The page is the "Lineup Details" link under each team on MFL's Starting Lineups report (options O=06), and it opens without signing in
+// (checked 2026-12-07). MFL's own lineup-entry page (options O=02, or /lineup, which goes to O=47) needs a sign-in, and MFL's login
+// keeps only L and O: the week and team are lost. So this is where "Check on MFL" and the commissioner's alert point.
+export function mflLineupDetailsUrl(season, leagueId, franchiseId, week) {
+  return "https://www48.myfantasyleague.com/" + encodeURIComponent(String(season || "")) + "/options?L=" + encodeURIComponent(String(leagueId || "")) +
+    "&O=210&FRANCHISE=" + encodeURIComponent(String(franchiseId || "")) + "&W=" + encodeURIComponent(String(week || ""));
+}
+
 // currentLineupWeekCheck: the refusal itself, run before any MFL write. Returns null when the write may go ahead, else
 // { ok:false, status:409, code, error }.
 //   resolved   resolveCurrentLineupWeek's answer (null when it threw)
@@ -126,8 +136,8 @@ export function lineupUncertainAlert({ franchiseId, franchiseName, season, week,
     "The lineup was sent to MFL, but " + String(why || "MFL didn't answer") + ", so it may or may not have saved.",
     "Sent from " + String(page || "a UPS page") + ": " + n + " starter" + (n === 1 ? "" : "s") + ".",
     "The owner was told: \"Couldn't confirm your lineup. Check on MFL before you try again.\"",
-    "Check this team's Week " + String(week || "?") + " lineup on MFL: https://www48.myfantasyleague.com/" + encodeURIComponent(String(season || "")) +
-      "/home/" + encodeURIComponent(String(leagueId || "")),
+    "Did it land? MFL's Lineup Details for this team, Week " + String(week || "?") + " (every save attempt with its time): " +
+      mflLineupDetailsUrl(season, leagueId, franchiseId, week),
   ].join("\n");
 }
 

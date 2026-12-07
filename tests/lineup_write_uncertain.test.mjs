@@ -30,6 +30,10 @@ test("what MFL's answer means: saved, rejected (fix it), or uncertain (check MFL
   t.match(L.LINEUP_UNCERTAIN_ERROR, /may or may not have saved\. Check on MFL before you try again\./);
 });
 
+test("MFL's Lineup Details address: this team, this week", () => {
+  t.equal(L.mflLineupDetailsUrl("2026", "74598", "0003", "14"), "https://www48.myfantasyleague.com/2026/options?L=74598&O=210&FRANCHISE=0003&W=14");
+});
+
 test("the alert text: who, which week, what happened, where to look; no cookie or MFL reply", () => {
   const a = L.lineupUncertainAlert({ franchiseId: "0003", franchiseName: "Team Three", season: "2026", week: "13", leagueId: "74598",
     why: "MFL answered HTTP 503", starterCount: 18, page: "Game Day" });
@@ -37,7 +41,9 @@ test("the alert text: who, which week, what happened, where to look; no cookie o
   t.match(a, /The lineup was sent to MFL, but MFL answered HTTP 503, so it may or may not have saved\./);
   t.match(a, /Sent from Game Day: 18 starters\./);
   t.match(a, /The owner was told: "Couldn't confirm your lineup\. Check on MFL before you try again\."/);
-  t.match(a, /https:\/\/www48\.myfantasyleague\.com\/2026\/home\/74598$/);
+  // Keith 2026-12-07 link review: the affected team's Lineup Details for that week, not the league home page
+  t.match(a, /Did it land\? MFL's Lineup Details for this team, Week 13 \(every save attempt with its time\): https:\/\/www48\.myfantasyleague\.com\/2026\/options\?L=74598&O=210&FRANCHISE=0003&W=13$/);
+  t.doesNotMatch(a, /\/home\//);
   t.doesNotMatch(a, /MFL_USER_ID|cookie|tok-/i);
   t.deepEqual(L.lineupUncertainIncident({ franchiseId: "0003", season: "2026", week: "13", starters: ["1", "2"] }),
     { alertKey: "lineup_uncertain_0003", batch: ["wk:2026-13", "1", "2"] });
@@ -98,7 +104,7 @@ test("worker: MFL never answers -> write_uncertain, Check-on-MFL link, one DM to
   t.equal(r.status, 502);
   t.equal(r.body.code, "write_uncertain");
   t.equal(r.body.error, L.LINEUP_UNCERTAIN_ERROR);
-  t.equal(r.body.native_link, "https://www48.myfantasyleague.com/2026/lineup?L=74598");
+  t.equal(r.body.native_link, "https://www48.myfantasyleague.com/2026/options?L=74598&O=210&FRANCHISE=0003&W=13", "the owner's Lineup Details for the attempted week");
   t.equal(r.body.commish_alerted, true);
   t.equal(r.dms.length, 2, "both configured commissioner accounts");
   t.match(r.dms[0], /Lineup save not confirmed\*\* · Team Three \(0003\) · Week 13, 2026/);
@@ -149,6 +155,9 @@ test("Classic and Game Day: write_uncertain and no answer show the shared dialog
     t.doesNotMatch(src, /Couldn't reach MFL/, name + ": the old wording is gone");
   }
   t.match(m, /client: "classic"/); t.match(gd, /client: "gameday"/);
+  // a dropped connection (no worker answer) builds the same address the worker gives: this team, the week that was sent
+  t.match(m, /href: mflLineupHref\(fid, luWeek\), alerted: false \}/); t.match(gd, /href: mflLineupHref\(fid, wk\), alerted: false \}/);
+  for (const src of [m, gd]) t.match(src, /"&O=210&FRANCHISE=" \+ encodeURIComponent\(String\(fid \|\| ""\)\) \+ "&W=" \+ encodeURIComponent\(String\(week \|\| ""\)\)/);
 });
 
 await run("lineup_write_uncertain");

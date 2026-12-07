@@ -1459,9 +1459,11 @@
     catch (e) { try { dlg.scrollIntoView(); } catch (e2) {} }
   }
 
-  // MFL's lineup page for this league (the same address the worker gives as native_link).
-  function mflLineupHref() {
-    return "https://www48.myfantasyleague.com/" + encodeURIComponent(CTX.year) + "/lineup?L=" + encodeURIComponent(CTX.leagueId);
+  // MFL's Lineup Details for this team and week: every save attempt with its time, no sign-in needed (the address the worker gives as
+  // native_link; worker/src/lineup_week.js mflLineupDetailsUrl, Keith 2026-12-07 link review).
+  function mflLineupHref(fid, week) {
+    return "https://www48.myfantasyleague.com/" + encodeURIComponent(CTX.year) + "/options?L=" + encodeURIComponent(CTX.leagueId) +
+      "&O=210&FRANCHISE=" + encodeURIComponent(String(fid || "")) + "&W=" + encodeURIComponent(String(week || ""));
   }
   // A save MFL may or may not have taken: the shared amber dialog with "Check on MFL" (site/shared/lineup_result_modal.js uncertain()).
   function showUncertainModal(o) {
@@ -1527,7 +1529,7 @@
           // Keith 2026-12-06 (item 2): MFL didn't clearly answer the write, so it may have saved. Check on MFL before retrying.
           if (weekCode === "write_uncertain") {
             STATE.message = { kind: "err", text: "Couldn't confirm your lineup. Check on MFL before you try again." };
-            outcome = { kind: "uncertain", detail: String(resp.body.why || ""), href: resp.body.native_link || mflLineupHref(), alerted: !!resp.body.commish_alerted };
+            outcome = { kind: "uncertain", detail: String(resp.body.why || ""), href: resp.body.native_link || mflLineupHref(fid, wk), alerted: !!resp.body.commish_alerted };
             return;
           }
           // Keith 2026-12-06 (#1648 review): a week rollover shows what Classic shows: nothing was sent, and the worker's reason with the real
@@ -1546,7 +1548,7 @@
         STATE.message = { kind: "err", text: "Couldn't confirm your lineup. Check on MFL before you try again." };
         // Network/CORS failure: we never got an answer, so we cannot claim the lineup did or did not save (Keith 2026-12-06, item 2: the
         // same dialog as Classic and 2.0). The page can't alert the commissioner; the worker alerts when IT saw MFL fail to answer.
-        outcome = { kind: "uncertain", detail: "No answer from the UPS server (" + String(e && e.message || e || "no response") + ")", href: mflLineupHref(), alerted: false };
+        outcome = { kind: "uncertain", detail: "No answer from the UPS server (" + String(e && e.message || e || "no response") + ")", href: mflLineupHref(fid, wk), alerted: false };
       })
       .then(function () {
         STATE.submitting = false;
