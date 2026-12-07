@@ -50,7 +50,7 @@
       int_rate: { den: "pass attempts", perGame: { QB: 15 }, own: true },
       sacks_taken: { den: "pass attempts + sacks (dropbacks without scrambles; scrambles are not stored)", perGame: { QB: 17 } },
       sack_yds: { den: "pass attempts + sacks", perGame: { QB: 17 } },
-      ypc: { den: "carries", perGame: { RB: 5 }, notRanked: { WR: "Yards per carry isn’t ranked for wide receivers.", TE: "Yards per carry isn’t ranked for tight ends." } },
+      ypc: { den: "carries", perGame: { RB: 5 }, notRanked: { WR: "Ranked for running backs only.", TE: "Ranked for running backs only." } },
       catch_rate: { den: "targets", perGame: { RB: 1.5, WR: 3, TE: 2 } },
       y_rec: { den: "receptions", perGame: { RB: 1, WR: 2, TE: 1.5 } },
       y_tgt: { den: "targets", perGame: { RB: 1.5, WR: 3, TE: 2 } },

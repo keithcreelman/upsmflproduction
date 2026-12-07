@@ -149,8 +149,8 @@ test("Keith 2026-12-07: yards per carry is ranked for running backs only, and sa
   t.equal(rank(pool("RB", players), 1, "ypc").text, "RB1"); t.equal(rank(pool("RB", players), 2, "ypc").text, "RB2");
   const u = rank(pool("RB", players), 3, "ypc"); t.equal(u.text, "—"); t.ok(/Ranked at 45 carries or more; he has 44/.test(u.why), u.why);
   // the same carries as a receiver or a tight end: never ranked, whatever the volume, and it needs no team games to say why
-  const wr = rank(pool("WR", players), 1, "ypc"); t.equal(wr.text, "—"); t.equal(wr.why, "Yards per carry isn’t ranked for wide receivers.");
-  const te = rank(pool("TE", players), 1, "ypc", { G: null }); t.equal(te.text, "—"); t.equal(te.why, "Yards per carry isn’t ranked for tight ends.");
+  const wr = rank(pool("WR", players), 1, "ypc"); t.equal(wr.text, "—"); t.equal(wr.why, "Ranked for running backs only.");
+  const te = rank(pool("TE", players), 1, "ypc", { G: null }); t.equal(te.text, "—"); t.equal(te.why, "Ranked for running backs only.");
   t.equal(rank(pool("WR", players), 1, "rush_yds").text, "WR1", "the totals still rank");
   t.match(SR.helpText(), /yards per carry is ranked for running backs only/);
 });
