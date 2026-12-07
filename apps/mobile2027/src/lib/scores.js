@@ -307,11 +307,27 @@
     var f = Date.parse(e.data.fetched_at || ""), at = isFinite(f) ? Math.min(f, e.at || f) : e.at;
     return (now || Date.now()) - at <= BALL_FRESH_MS;
   }
+  // MFL's NFL schedule through api.* answers from caches of different ages (12-06 capture: one read 0:00, the next 7:04 left, for minutes
+  // after the game), so a game confirmed over is remembered for the week: once FINAL, an older copy never flips the row back.
+  function schedFinal(g) { return !!g && g.secs === 0 && g.us != null && g.them != null && g.us !== g.them && !g.ball; }
+  function noteFinals(S, now) {
+    var w = week(S), sc = S.sc; if (!sc || !w) return;
+    var L = sc.fin && sc.fin.w === w ? sc.fin : (sc.fin = { w: w, clubs: {} });
+    var e = sc.espn, eOk = e && e.state === "ok" && Number(e.week) === Number(w) && e.data && Array.isArray(e.data.games), fresh = eOk && espnFresh(S, now);
+    if (eOk) e.data.games.forEach(function (g) { if (g && g.completed === true) (g.teams || []).forEach(function (x) { if (x) L.clubs[F.commonCode(x.code)] = 1; }); });
+    var r = sc.nfl;
+    if (r && r.state === "ok" && Number(r.data.week) === Number(w)) Object.keys(r.data.clubs).forEach(function (k) {
+      var c = F.commonCode(k), eg = eOk ? espnGame(S, c) : null;
+      if (schedFinal(r.data.clubs[k]) && !(eg && eg.state === "in" && fresh)) L.clubs[c] = 1;   // a fresh ESPN "in progress" outranks MFL's copy
+    });
+  }
   function gameState(S, p, now) {
     if (!p) return "pre";
     if (p.playing) return "live";
     if (!(p.done && p.gsr <= 0)) return "pre";
     if (pastWeek(S)) return "final";
+    var fin = S.sc && S.sc.fin;
+    if (fin && Number(fin.w) === Number(week(S)) && fin.clubs[F.commonCode(p.nfl)]) return "final";
     var eg = espnGame(S, p.nfl);
     if (eg && eg.completed === true) return "final";
     if (eg && eg.state === "in" && espnFresh(S, now)) return Number(eg.period) >= 5 ? "ot" : "end";
@@ -321,7 +337,7 @@
     if (!g) return gameOf(S, p.nfl) || Number(p.live) ? "end" : "none";   // "No game" only with no points (a club with points but no game is a data gap)
     if (g.secs !== 0 || g.us == null || g.them == null) return "end";
     if (g.us === g.them) return "ot";
-    return g.ball ? "end" : "final";
+    return schedFinal(g) ? "final" : "end";
   }
   // The OT clock comes only from a fresh ESPN read ("OT 7:12"); MFL's clock does not run in overtime
   function otClock(S, p, now) {
@@ -631,6 +647,19 @@
     });
     return { week: Number(root.week) || null, clubs: clubs, games: games };
   }
+  // Keith 2026-12-06 (live capture): api.*'s NFL schedule answers from caches of different ages, so back-to-back reads go 0:00 39-38, then
+  // 7:04 27-38, then 0:00 39-38. A game's clock never runs backwards, so each game keeps the furthest-along copy seen this week (a tie in
+  // progress keeps the newer). Without this, a finished game's row flips between W 39-38 and L 27-38.
+  function mergeNfl(prev, next) {
+    if (!next || !prev || Number(prev.week) !== Number(next.week)) return next;
+    var gone = function (x) { return x && x.secs != null && isFinite(x.secs) ? 3600 - Math.min(3600, Math.max(0, x.secs)) : -1; };
+    var clubs = {}, key = function (g) { return (g.teams || []).map(function (t) { return t.id; }).sort().join("|"); };
+    Object.keys(prev.clubs || {}).forEach(function (k) { clubs[k] = prev.clubs[k]; });
+    Object.keys(next.clubs || {}).forEach(function (k) { var a = prev.clubs ? prev.clubs[k] : null, b = next.clubs[k]; clubs[k] = a && gone(a) > gone(b) ? a : b; });
+    var pg = {}; (prev.games || []).forEach(function (g) { pg[key(g)] = g; });
+    var games = (next.games || []).map(function (g) { var a = pg[key(g)]; return a && gone(a) > gone(g) ? a : g; });
+    return { week: next.week, clubs: clubs, games: games };
+  }
   // MFL leagueStandings -> { fid: { w, l, t } } (head-to-head), or null
   function parseStand(j) {
     var fr = j && j.leagueStandings && j.leagueStandings.franchise; if (!fr) return null;
@@ -757,5 +786,5 @@
   }
   function screen(S, h) { return h.scroller(h.header("League", asOf(S)), body(S, h)); }
 
-  return { week: week, pastWeek: pastWeek, ptsMap: ptsMap, ptsText: ptsText, tierText: tierText, nflRecords: records, parseNfl: parseNfl, parseStand: parseStand, pairs: pairs, nflLine: nflLine, clock: clock, hasBall: hasBall, gameState: gameState, muState: muState, muOutcome: muOutcome, statLines: statLines, layer: layer, fresh: fresh, home: home, card: card, screen: screen, body: body, viewFid: viewFid, opponents: opponents, ctx: ctx, blocks: blocks, tally: tally, divName: divName, anyLive: anyLive, anyYet: anyYet, stateLine: stateLine, short: short };
+  return { week: week, pastWeek: pastWeek, ptsMap: ptsMap, ptsText: ptsText, tierText: tierText, nflRecords: records, parseNfl: parseNfl, mergeNfl: mergeNfl, parseStand: parseStand, pairs: pairs, nflLine: nflLine, clock: clock, hasBall: hasBall, gameState: gameState, noteFinals: noteFinals, muState: muState, muOutcome: muOutcome, statLines: statLines, layer: layer, fresh: fresh, home: home, card: card, screen: screen, body: body, viewFid: viewFid, opponents: opponents, ctx: ctx, blocks: blocks, tally: tally, divName: divName, anyLive: anyLive, anyYet: anyYet, stateLine: stateLine, short: short };
 });

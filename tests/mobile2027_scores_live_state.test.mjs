@@ -83,12 +83,30 @@ test("overtime: a clock at 0 is FINAL only when a second signal confirms the gam
   t.equal(SC.nflLine(X({ sched: { us: 20, them: 20 }, espn: { state: "in", period: 5, clock: "7:12", age: 95000 } }), P(DONE), NOW), "OT · 20-20", "a stale ESPN read: no OT clock, MFL's tie still says OT");
   t.equal(st(X({ past: true, sched: { us: 20, them: 20 } })), "final", "a past week's posted results are final");
   t.equal(SC.stateLine(X({ sched: { us: 20, them: 20 } }), P(DONE)), "Live · OT");
+  // api.*'s NFL schedule answers from caches of different ages (12-06 capture: 0:00, then 7:04 left on the next read): once confirmed, FINAL stays
+  const x = X(); SC.noteFinals(x, NOW); x.sc.nfl.data.clubs.DEN = { us: 27, them: 20, secs: 424, final: false, ball: true };
+  t.equal(SC.gameState(x, P(DONE), NOW), "final", "an older copy after the confirming read does not flip the row back");
+  const y = X({ sched: { us: 20, them: 20 } }); SC.noteFinals(y, NOW); t.equal(SC.gameState(y, P(DONE), NOW), "ot", "a tie is never remembered as final");
+  const z = X({ espn: { state: "in", period: 5, clock: "3:00" } }); SC.noteFinals(z, NOW);
+  t.equal(SC.gameState(z, P(DONE), NOW), "ot", "ESPN (fresh) says overtime: MFL's untied 0:00 copy is not remembered as final");
+  t.equal(!!(z.sc.fin && z.sc.fin.clubs.DEN), false);
+  const e = X({ sched: { us: 20, them: 20 }, espn: { state: "post" } }); SC.noteFinals(e, NOW); e.sc.espn = null;
+  t.equal(SC.gameState(e, P(DONE), NOW), "final", "ESPN's completed is remembered when its next read fails");
   // the matchup and Home's verdicts follow: all starters "done" by MFL's clock is not a final matchup while one is in overtime
   const c = { source: "live", LS: { matchupState: () => "final", outcome: () => "won" } };
   const A = { starters: [P(Object.assign({ nfl: "DEN" }, DONE))] }, B = { starters: [] };
   t.equal(SC.muState(X({ sched: { us: 20, them: 20 } }), c, A, B), "live", "a starter in overtime: the matchup is still live");
   t.equal(SC.muOutcome(X({ sched: { us: 20, them: 20 } }), c, A, B), "winning", "\"won\" waits for the overtime to end");
   t.equal(SC.muState(X(), c, A, B), "final"); t.equal(SC.muOutcome(X(), c, A, B), "won");
+});
+
+test("NFL schedule reads never move a game backwards (12-06 capture: api.* answered 0:00 39-38, then 7:04 27-38, then 0:00 39-38)", () => {
+  const rd = (secs, a, b) => SC.parseNfl({ nflSchedule: { week: "13", matchup: [{ gameSecondsRemaining: String(secs), team: [{ id: "PHI", score: String(a), isHome: "0", hasPossession: secs ? "1" : "0" }, { id: "ARI", score: String(b), isHome: "1", hasPossession: "0" }] }] } });
+  let m = SC.mergeNfl(null, rd(41, 38, 39)); m = SC.mergeNfl(m, rd(0, 38, 39)); m = SC.mergeNfl(m, rd(424, 38, 27)); m = SC.mergeNfl(m, rd(71, 38, 39));
+  t.equal(m.clubs.ARI.secs, 0); t.equal(m.clubs.ARI.us + "-" + m.clubs.ARI.them, "39-38", "the final copy stays; the older 27-38 copy is ignored");
+  t.equal(m.games[0].teams.map((x) => x.score).join("-"), "38-39", "the NFL scores sheet gets the same copy");
+  const n = SC.mergeNfl(SC.mergeNfl(null, rd(900, 10, 7)), rd(900, 10, 10)); t.equal(n.clubs.ARI.us, 10, "same clock: the newer read wins");
+  const w = SC.mergeNfl(m, Object.assign(rd(3600, "", ""), { week: 14 })); t.equal(w.clubs.ARI.secs, 3600, "a new week starts fresh");
 });
 
 await run("mobile2027_scores_live_state");
