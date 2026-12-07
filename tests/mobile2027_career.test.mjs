@@ -64,7 +64,7 @@ test("the loader: one bare read of the player's past seasons, kept; a 404 is 'no
   await L.loadSeasons(ID);
   t.deepEqual(seen, ["/api/player-seasons?mfl_id=16185&L=74598"]);
   t.ok(D.check(L.urls.seasons(ID), WORKER).ok); t.equal(a.state, "ok"); t.equal(a.data.through, 2025);
-  t.deepEqual(a.data.seasons.map((s) => [s.season, s.group, s.games, s.points, s.ppgRank, s.pending]), [[2025, "WR", 16, 250.4, 4, false], [2024, "WR", 17, 180.3, null, true]]);
+  t.deepEqual(a.data.seasons.map((s) => [s.season, s.group, s.games, s.points, s.seasonRank, s.pending]), [[2025, "WR", 16, 250.4, 4, false], [2024, "WR", 17, 180.3, null, true]]);
   t.equal((await loaderWith(404).loadSeasons(ID)).state, "absent");
   t.equal((await loaderWith(500).loadSeasons(ID)).state, "error");
 });
@@ -73,7 +73,7 @@ test("the loader refuses an answer that is not this player's seasons; a missing 
   for (const bad of [{ ...SEASONS, mfl_id: "999" }, { ...SEASONS, ok: false }, { ok: true, mfl_id: ID }, { ...SEASONS, seasons: [SEASONS.seasons[0], SEASONS.seasons[0]] }, { ...SEASONS, seasons: [{ games_played: 3 }] }])
     t.equal((await loaderWith(bad).loadSeasons(ID)).state, "error", JSON.stringify(bad).slice(0, 60));
   const holes = (await loaderWith({ ...SEASONS, seasons: [{ season: 2025, pos_group: "<b>", games_played: null, points_total: "12", pos_ppg_rank: 0 }] }).loadSeasons(ID)).data.seasons[0];
-  t.deepEqual([holes.group, holes.games, holes.points, holes.ppgRank], ["", null, null, null]);
+  t.deepEqual([holes.group, holes.games, holes.points, holes.seasonRank], ["", null, null, null]);
 });
 
 test("Career: this season's row is the figure Season stats shows, and the total is every season added up", async () => {

@@ -429,7 +429,7 @@
         });
       }, force);
     }
-    // Parity item 7: -> { state: "ok", data: { through, seasons: [{ season, group, games, points, ppgRank, pending }] } } | "absent" (404) | "error".
+    // Parity item 7: -> { state: "ok", data: { through, seasons: [{ season, group, games, points, seasonRank, pending }] } } | "absent" (404) | "error".
     // `through` is the latest season the Worker's summary table has been loaded with. A figure the answer lacks or mangles is null, never 0.
     function loadSeasons(id, force) {
       var pid = String(id == null ? "" : id).trim();
@@ -449,7 +449,7 @@
             var g = numOrNull(x.games_played), pts = numOrNull(x.points_total), rk = numOrNull(x.pos_ppg_rank);
             var held = x.rank_pending && Array.isArray(x.rank_pending.fields) && x.rank_pending.fields.indexOf("pos_ppg_rank") >= 0;
             out.push({ season: y, group: /^[A-Z]{1,3}$/.test(String(x.pos_group || "")) ? String(x.pos_group) : "",
-              games: g != null && g >= 0 && Math.floor(g) === g ? g : null, points: pts, ppgRank: !held && rk != null && rk >= 1 ? rk : null, pending: !!held });
+              games: g != null && g >= 0 && Math.floor(g) === g ? g : null, points: pts, seasonRank: !held && rk != null && rk >= 1 ? rk : null, pending: !!held });
           }
           out.sort(function (a, b) { return b.season - a.season; });
           return { state: "ok", data: { through: numOrNull(j.loaded_through), seasons: out }, at: Date.now() };

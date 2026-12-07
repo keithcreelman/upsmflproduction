@@ -319,7 +319,7 @@
     var rows = "";
     if (now) rows += "<tr><td>" + esc(cur) + '<small>to Wk ' + esc(now.week == null ? "?" : now.week) + '</small></td><td class="n">' + num(now.games) + '</td><td class="n">' + pts(now.points) + '</td><td class="n">' + ppg(now.points, now.games) + '</td><td class="n mu">' + DASH + "</td></tr>";
     past.forEach(function (s) {
-      rows += "<tr><td>" + esc(s.season) + '</td><td class="n">' + num(s.games) + '</td><td class="n">' + pts(s.points) + '</td><td class="n">' + ppg(s.points, s.games) + '</td><td class="n">' + (s.ppgRank == null ? '<span class="mu">' + DASH + "</span>" : esc(s.group + s.ppgRank)) + "</td></tr>";
+      rows += "<tr><td>" + esc(s.season) + '</td><td class="n">' + num(s.games) + '</td><td class="n">' + pts(s.points) + '</td><td class="n">' + ppg(s.points, s.games) + '</td><td class="n">' + (s.seasonRank == null ? '<span class="mu">' + DASH + "</span>" : esc(s.group + s.seasonRank)) + "</td></tr>";
     });
     if (!rows) return out;
     out += '<div class="sec2">By season</div><div class="card bdr bdcar"><table><tr><th>Season</th><th class="n">Wks</th><th class="n">Pts</th><th class="n">PPG</th><th class="n">PPG rank</th></tr>' + rows + "</table></div>";
