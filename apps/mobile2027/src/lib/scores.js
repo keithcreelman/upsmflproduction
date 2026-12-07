@@ -47,14 +47,52 @@
     for (var i = 0; i < c.length; i++) if (c[i] && ids.indexOf(pad4(c[i])) >= 0) return pad4(c[i]);
     return ids[0] || "";
   }
-  // MFL's injury designation, in the words injuryFactor reads (Out, Doubtful, Questionable, IR...). Only for the live projection.
-  var INJ = { OUT: "Out", D: "Doubtful", Q: "Questionable" };
-  function injuryOf(S, h) { return function (pid) { var p = S.model && S.model.byId[pid], c = p && h && h.injuryChip ? h.injuryChip(S, p) : null; return c && c.code ? INJ[c.code] || c.code : ""; }; }
+  // Which injury status moves a Scores tag and projection (parity batch, Keith 2026-12-06: "Use MFL injury status outside live games. During a
+  // game, if the official NFL report rules a player Out, stop projecting further points for that player on Scores. Projected finish should
+  // equal actual points to date, while MFL can still update credited points or stat corrections."). The same rule as UPS 1.0
+  // (site/shared/score_note.js): keep the two in step.
+  //   • Before kickoff and after the game: MFL's game status for the week.
+  //   • While the player's own game is on: this week's official report, from a read under 5 minutes old.
+  //   • MFL's Out stays through the game, whatever the report says (Keith 2026-12-07, "A").
+  //   • MFL's roster designations (IR, PUP, NFI, Suspended, Holdout, Retired) count either way.
+  // All from the one /api/player-status answer the app already keeps (S.intel.status). Words are the ones injuryFactor reads.
+  var ROSTER_WORD = { IR: "IR", "IR-R": "IR", PUP: "PUP", NFI: "NFI", SUSP: "Suspended", HOLD: "Holdout", RET: "Retired" };
+  var TAG = { Out: "OUT", Doubtful: "D", Questionable: "Q", IR: "IR", PUP: "PUP", NFI: "NFI", Suspended: "SUSP", Holdout: "HOLD", Retired: "RET" };
+  function statusData(S) { var st = S.intel && S.intel.status; return st && st.state === "ok" && st.data ? st.data : null; }
+  function sameWeek(w, wk) { return !w || Number(w) === Number(wk); }
+  function reportUsable(S) {
+    var d = statusData(S); if (!d) return false;
+    var g = typeof self !== "undefined" ? self : this, IS = g && g.UPSInjuryStatus, now = S.nowMs != null ? S.nowMs : Date.now();
+    var f = d.report_feed || {};
+    return now - (S.intel.status.at || 0) <= ((IS && IS.TTL) || 300000) && !!f.current && sameWeek(f.week, week(S));
+  }
+  function boardStatus(S, pid, on) {
+    var d = statusData(S), p = d && d.players && d.players[pid]; if (!p) return "";
+    if (p.roster && sameWeek((d.roster_feed || {}).week, week(S))) return ROSTER_WORD[p.roster.chip] || "";
+    var m = p.mfl && sameWeek(p.mfl.week, week(S)) ? p.mfl.status || "" : "";
+    if (!on || m === "Out") return m;
+    return reportUsable(S) && p.report ? p.report.status || "" : "";
+  }
+  function onNow(live) {   // players whose own game is on
+    var out = {}, ls = live && live.liveScoring;
+    function scan(fr) { arr(fr).forEach(function (x) { arr(x && x.players && x.players.player).forEach(function (p) { var g = parseInt(p && p.gameSecondsRemaining, 10) || 0; if (g > 0 && g < 3600) out[String(p.id)] = true; }); }); }
+    if (ls) { scan(ls.franchise); arr(ls.matchup).forEach(function (m) { scan(m && m.franchise); }); }
+    return out;
+  }
+  // One line, only when a status the board needs can't be read: nothing at all, or the report while a game is on.
+  function injuryLine(S) {
+    var st = S.intel && S.intel.status, d = statusData(S);
+    if ((st && st.state === "error") || (d && d.mfl_feed && d.mfl_feed.ok === false)) return "Injury status couldn’t be loaded, so Scores has no injury tags or discounts. No tag doesn’t mean healthy.";
+    if (!anyLive(S)) return "";
+    if (!d) return "Checking this week’s injury report.";
+    return reportUsable(S) ? "" : "Injury report unavailable. Players in a game get only MFL’s Out, IR and suspensions. No tag doesn’t mean healthy.";
+  }
   function ctx(S, h) {
     var LS = LSmod(), live = liveData(S), weekly = weeklyData(S);
     // Without MFL's live scoring, only a SCORED weekly result may stand in (an unscored week reads 0.0 for everyone, which would look like real scores)
     if (!LS || (!live && !(weekly && LS.pickSource(null, weekly) === "weekly" && scored(weekly)))) return null;
-    var source = LS.pickSource(live, weekly), projF = projOf(S), inj = injuryOf(S, h), memo = {};
+    var source = LS.pickSource(live, weekly), projF = projOf(S), on = source === "live" ? onNow(live) : {}, memo = {};
+    function inj(pid) { return boardStatus(S, pid, !!on[pid]); }
     var opts = { source: source, live: live, weekly: weekly, projOf: projF, injuryOf: inj,
       metaOf: function (pid) { var p = S.model && S.model.byId[pid]; return p ? { name: p.name, pos: p.pos, nfl: p.nflTeam } : { name: "Player " + pid, pos: "", nfl: "" }; } };
     return { LS: LS, source: source, live: live, weekly: weekly,
@@ -380,10 +418,10 @@
     if (st === "none") return "No game this week";
     return stateLine(S, p);
   }
-  function tag(S, h, p) { var m = S.model && S.model.byId[p.pid], ch = m && h && h.injuryChip ? h.injuryChip(S, m) : null; return ch && ch.code ? ' <span class="scinj">' + esc(ch.code === "OUT" ? "OUT" : ch.code) + "</span>" : ""; }
+  function tag(p) { var t = TAG[p.status]; return t ? ' <span class="scinj">' + t + "</span>" : ""; }   // the status the projection used
   function cell(S, h, p, lr) {
     if (!p) return '<div class="scs ' + lr + ' empty"><span class="in"><span class="mu">Empty</span></span></div>';
-    var nm = btn("card", "plk", ' data-pid="' + esc(p.pid) + '" data-x="1"', esc(short(p.name))) + tag(S, h, p);
+    var nm = btn("card", "plk", ' data-pid="' + esc(p.pid) + '" data-x="1"', esc(short(p.name))) + tag(p);
     // Keith 2026-12-06: every projection is labeled. Before and during his game: "Proj" = his projected finish (the same number the stat sheet
     // gives). Once his game is over: "Pregame" = MFL's projection before kickoff. No projection from MFL: "Proj –".
     var known = hasProj(S, p.pid), pj = !known ? "Proj –" : confirmedDone(S, p) ? "Pregame " + f1(p.origProj) : "Proj " + f1(p.projFinal);
@@ -637,7 +675,8 @@
     // D-03: one context row (team, week), the team's games, one line of links, then the matchup: the score is on screen without scrolling
     if (!sel) return '<div class="ex pad">No games this week.</div>' + allPlay(S, c);
     var A = c.team(sel[0]), B = c.team(sel[1]);
-    return mine(S, c, P, sel) + '<div class="card scmu">' + header(S, c, A, B) + details(S, c, h, A, B) + "</div>" + projCard(S, c);
+    var il = pastWeek(S) ? "" : injuryLine(S);
+    return mine(S, c, P, sel) + (il ? '<div class="ex pad">' + il + "</div>" : "") + '<div class="card scmu">' + header(S, c, A, B) + details(S, c, h, A, B) + "</div>" + projCard(S, c);
   }
   // MFL nflSchedule -> { week, clubs: { CLUB: { us, them, final, secs } } }, or null when it is not that shape
   function parseNfl(j) {
