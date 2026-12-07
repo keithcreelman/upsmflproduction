@@ -825,11 +825,11 @@
       ids.forEach(function (pid) {
         var p = by[pid];
         // not in MFL's live scoring (just added, say): the same two lines, nothing claimed about a game
-        if (!p) { out.players[pid] = { pre: true, pts: "–", on: false, proj: hasProj(S, pid) ? "Proj " + f1(proj(pid)) : "Proj –", tag: "", cls: "", line: "" }; return; }
+        if (!p) { out.players[pid] = { pre: true, pts: "–", on: false, proj: hasProj(S, pid) ? "Proj " + f1(proj(pid)) : "Proj –", value: hasProj(S, pid) ? proj(pid) : null, tag: "", cls: "", line: "" }; return; }
         var st = gameState(S, p), pre = unplayed(S, p), tg = LU_TAG[st];
         out.players[pid] = { pre: pre, pts: pre ? "–" : f1(p.live), on: st === "live" || st === "ot",
           proj: !hasProj(S, pid) ? "Proj –" : confirmedDone(S, p) ? "Pregame " + f1(p.origProj) : "Proj " + f1(p.projFinal),
-          tag: tg ? tg[0] : "", cls: tg ? tg[1] : "", line: tg ? nflLine(S, p) : "" };
+          value: hasProj(S, pid) ? p.projFinal : null, tag: tg ? tg[0] : "", cls: tg ? tg[1] : "", line: tg ? nflLine(S, p) : "" };   // value: what Optimal ranks by
       });
       // the total is MFL's own for the lineup it holds; "–" until one of those starters has played
       out.total = t.starters.every(function (p) { return unplayed(S, p); }) ? "–" : f1(t.live);
