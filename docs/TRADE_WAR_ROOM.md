@@ -1,6 +1,8 @@
 # Trade War Room
 
 **Status:** describes the integration branch `integration/trade-war-room-authz-2026-09-25`, built on a freshly fetched `origin/main` `912d4750a548dcca525d0f1ea58ae8c9b23f4244` — **committed locally only; not pushed, not merged, not deployed.** See §24 for the exact state. Migration `0159` must be applied before the commissioner administrative cancel works (§22).
+> **Release note: retry paths are not used in this release.** The commissioner does not use the trade retry routes (`/admin/trade/postprocess-retry`, `/admin/3way/retry`) or call `/admin/3way/apply-extensions` directly; where this document describes a retry, read it as "not used in this release". When a follow-up step of an executed trade fails or its outcome is unclear: (1) do not use a retry; (2) check the trade and the player's contract in MFL; (3) enter the missing extension or other follow-up by hand as the commissioner; (4) leave the trade flagged for review. The three-team engine's own first-run call to `/admin/3way/apply-extensions` is unchanged.
+
 **Evidence vocabulary (used throughout):** **[verified]** = executed in this session against the real worker code (`worker/src/index.js`), real SQLite/migrations, and either the real client bundles or real production-bundle copies; **[inferred]** = read from code but never exercised; **[unverified in production]** = behavior that depends on live MFL/Discord/D1 state this session did not (and must not) touch. Nothing that is only inferred is described as verified. §25 lists exactly what was and was not proven.
 **Authority reminder:** for trades, MFL is authoritative (`pendingTrades`, transactions, rosters, picks); UPS owns only what MFL cannot model — cap-money/extension rules, the 3-way tracker, audit rows (`docs/DATA_AUTHORITY_MAP.md`).
 
@@ -196,7 +198,7 @@ stateDiagram-v2
   collecting --> executing: re-check / commissioner retry finds the cap now allows it
   executing --> completed: all MFL legs landed (or dry-run)
   executing --> failed: a leg failed (before anything landed = safe; after one landed = ledger `executed_needs_review`)
-  failed --> executing: commish /admin/3way/retry (only if no leg landed)
+  failed --> executing: (commissioner retry: not used in this release)
   completed --> [*]
   cancelled --> [*]
 ```
@@ -208,7 +210,7 @@ Every transition out of `collecting` is a **conditional `UPDATE … WHERE status
 | `collecting` | initiator, both partners, commissioner | **initiator only** (the commissioner cancels through the separate administrative action, `POST /admin/3way/cancel`) | partners, via Discord DM only | yes / yes | no |
 | `executing` | same | **nobody** (409 `cannot_cancel_executing`) | — | yes / yes | no |
 | `completed` (incl. dry-run) | same | nobody (409) | — | yes / yes (view-only) | yes |
-| `failed` | same (raw reason: commissioner only) | nobody (409); commissioner may retry | — | yes / yes (view-only) | yes |
+| `failed` | same (raw reason: commissioner only) | nobody (409); commissioner follows the release note (no retry in this release) | — | yes / yes (view-only) | yes |
 | `cancelled` | same | already cancelled → idempotent 200 | — | yes / yes (view-only) | yes |
 
 "Draft" and "Superseded" do not exist server-side for 3-ways: the builder state is in-memory in the client, and a 3-way cannot be countered or edited — cancel and start a new one.
@@ -229,7 +231,7 @@ stateDiagram-v2
   mfl_executed --> postprocessing
   postprocessing --> completed: every step proven done
   postprocessing --> executed_needs_review: a step failed — the exact step is kept
-  executed_needs_review --> postprocessing: admin retry (ONLY the steps not yet proven done)
+  executed_needs_review --> postprocessing: (admin retry: not used in this release; the follow-up is entered by hand)
   completed --> [*]
 ```
 | Guarantee | How |
@@ -238,18 +240,18 @@ stateDiagram-v2
 | MFL success is **permanent** | `mfl_executed` and everything after it are MFL-done states; the transition table has **no** edge back to `executing`, `not_executed` or `blocked_cap`. Evidence (`mfl_evidence_json`) and the time are kept. An executed trade never re-enters a normal pending state (`tests/trade_execution_state`). |
 | Post-processing only after MFL executed | cap-money adjustments, pre-trade extensions, taxi sync run after `mfl_executed`; each step's result is recorded in `steps_json`. A taxi move MFL does not **confirm in its rosters export** is a failed step (`executed_needs_review`, `failed_step: taxi`), never `completed`; the commissioner and the receiving owner get one DM (2026-10-07, #1249). |
 | A failed extension is **not** "not executed" | the accept answers `200 executed:true, needs_review:true, failed_step`, the offer is never reported as failed, MFL is never retried, and only that step can be re-run. |
-| Retry = post-processing **only** | `POST /admin/trade/postprocess-retry` re-runs the steps not yet proven done; the cap-money step first checks MFL for its rows so it can never post twice. An earlier extension whose import **reached MFL but could not be verified** is refused (`manual_verification_required`) — re-applying blind could extend twice; `force` after a human check. A three-way whose *legs* partly failed (`legs_need_manual_fix`) cannot be retried. |
+| Retry = post-processing **only** (**not used in this release**: see the release note at the top) | `POST /admin/trade/postprocess-retry` re-runs the steps not yet proven done; the cap-money step first checks MFL for its rows so it can never post twice. An earlier extension whose import **reached MFL but could not be verified** is refused (`manual_verification_required`) — re-applying blind could extend twice; `force` after a human check. A three-way whose *legs* partly failed (`legs_need_manual_fix`) cannot be retried. |
 | A lost response is settled by **asking MFL**, never by calling it again | on a failed/timed-out accept the worker reads MFL's `transactions` (the trade is listed only if it executed — proof) and then `pendingTrades` (still pending — proof it did not). Neither ⇒ `503 execution_unconfirmed`, the lock stays, nothing is re-sent. A repeat accept and `POST /admin/trade/reconcile-execution` reuse the same check. |
 | D1 failing **after** MFL succeeded is recoverable | the accept still reports `executed:true, execution_persisted:false`; the ledger row stays `executing` (never `not_executed`); reconciliation finds the trade in MFL's ledger and completes the record. |
 | The owner is told the truth | three different messages: *executed* · *executed, but its contract/extension processing needs commissioner review (nothing for you to redo)* · *not confirmed — and never sent twice*; shared reading `interpretAction` (mobile toast, desktop modal). |
 
-Admin routes (all behind the door in §10a **and** an explicit commissioner key; none can send a trade to MFL): `GET /admin/trade/execution?id=` (row; never the lock token or payload) · `POST /admin/trade/postprocess-retry {id, kind?, force?}` · `POST /admin/trade/reconcile-execution {id}` · `GET /admin/release-info` (exact release marker; the deployment discriminator).
+Admin routes (all behind the door in §10a **and** an explicit commissioner key; none can send a trade to MFL): `GET /admin/trade/execution?id=` (row; never the lock token or payload) · `POST /admin/trade/postprocess-retry {id, kind?, force?}` (not used in this release) · `POST /admin/trade/reconcile-execution {id}` · `GET /admin/release-info` (exact release marker; the deployment discriminator).
 
 ### 8b. Three-team cap blocks are recoverable (`blocked_cap`) **[verified — `tests/trade_cap_gate.test.mjs` 3-WAY cases, 37 tests / 524 assertions]**
 A trade both partners accepted whose post-trade cap is over (or cannot be verified — `cap_check_unavailable`) is **never** marked `failed`:
 - a partner's accept is **recorded regardless** of the cap verdict (the cap is reported, not used to discard consent) — except a *stale pre-trade extension*, which is refused at the accept because it can never run as built;
 - when the last accept arrives and the execute-time gate blocks, the row goes back to `collecting`, both approvals are preserved, the ledger says `blocked_cap` with the blocking franchise(s) and amount(s), **zero** MFL writes and **zero** completed-state writes occur, and all three owners are told **once** per distinct block;
-- the cap is recomputed **from scratch on every retry** (`POST /api/trades/3way/recheck`, or the commissioner retry); the moment it is legitimately fine the trade runs;
+- the cap is recomputed **from scratch on every retry** (`POST /api/trades/3way/recheck`); the moment it is legitimately fine the trade runs;
 - owners cannot cancel it (canon A6: nobody can cancel once all three accepted); the commissioner's administrative cancel is the exit;
 - `failed` is reserved for terminal, admin-reviewed failures (MFL refused a leg with nothing landed, a lockout, partial legs).
 
@@ -296,7 +298,7 @@ Required cases **[verified]**: missing `L` (falls back to the worker league — 
 **Global-guard exemption cannot fail open [verified]:** the exemption is two exact-path comparisons (`/api/trades/3way`, `/api/trades/3way/cancel`); look-alikes (`/api/trades/3way/`, `/…/other`, `/…/cancel/x`, `/api/trades/3wayx`) still get `400 Missing L param`; and every route exempted from the guard (3-way, proposals, outbox, reconcile, refresh-after-trade) refuses an unauthenticated call with 400/401/403/503 and changes nothing.
 
 ### 3-way admin routes (commissioner `APIKEY`, unchanged)
-`GET /admin/3way/inspect` (any status + `failure_reason`; `&pending=1` adds live MFL pending) · `POST /admin/3way/retry` (only `failed` rows with no landed leg) · `POST /admin/3way/apply-extensions` and `POST /admin/3way/compliance` (internal, via `env.SELF`; compliance is read-only) · **new:** `GET /admin/trade/execution` · `POST /admin/trade/postprocess-retry` · `POST /admin/trade/reconcile-execution` · `GET /admin/release-info` (§8a). Owner route added: `POST /api/trades/3way/recheck {id}` (re-check a cap-held trade; participants or commissioner; the server re-verifies everything).
+`GET /admin/3way/inspect` (any status + `failure_reason`; `&pending=1` adds live MFL pending) · `POST /admin/3way/retry` (only `failed` rows with no landed leg; not used in this release) · `POST /admin/3way/apply-extensions` (the engine's own first-run call only in this release) and `POST /admin/3way/compliance` (internal, via `env.SELF`; compliance is read-only) · **new:** `GET /admin/trade/execution` · `POST /admin/trade/postprocess-retry` · `POST /admin/trade/reconcile-execution` · `GET /admin/release-info` (§8a). Owner route added: `POST /api/trades/3way/recheck {id}` (re-check a cap-held trade; participants or commissioner; the server re-verifies everything).
 
 ### 2-way and shared routes (`index.js`) — **authorization changed 2026-09-25 (§10)**
 Legacy aliases share one handler with their `/api/trades/*` twin (`/trade-offers` = `/api/trades/proposals`, `/trade-offers/action` = `…/proposals/action`, `/trade-outbox[/replay]` = `/api/trades/outbox[/replay]`, `/reconcile/extensions`, `/refresh/after-trade`); both spellings are gated identically **[verified]**.
@@ -602,7 +604,7 @@ Fixtures: `tests/fixtures/{mini_test,d1_sqlite,worker_harness,trade_3way_fixture
 | Cancel says "hasn't ruled that the commissioner can call off another team's 3-way" | commissioner cancel is fail-closed pending Keith's ruling (§10); act as the initiator (`acting_franchise_id`) or have the initiator cancel |
 | 2-way action/submit says "Sign in to MFL" (401) | the request carried no valid `MFL_USER_ID` — re-open from inside MFL. Rookie hub: the **loader** must be the new one (it forwards the session) |
 | List shows "Couldn't load your 3-way trades" | read the message: sign-in expired (re-open from MFL), or MFL/D1 unavailable (retry) |
-| `failed` with `lockout_…` | MFL commissioner lockout is on: toggle it off, `POST /admin/3way/retry`, toggle on |
+| `failed` with `lockout_…` | MFL commissioner lockout is on and nothing has moved. No retry in this release: check the trade in MFL and, if the owners still want it, process it by hand there |
 | `failed` with `PARTIAL_…` | a leg landed: **manual reconciliation**, never auto-retried (`mfl_trade_ids` shows what landed) |
 | Old mobile behavior after deploy | version banner / reload; confirm `version.json` build = `app.js` BUILD = `index.html` `?v=` |
 | Discord buttons "no longer exists" | row deleted or wrong environment; buttons key on `ups_3way_trades.id` |

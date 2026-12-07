@@ -168,7 +168,8 @@ test("EVERY real admin route: no credential / bad key / bad session → 401 or 4
       const r = await callWorker(env, m, `${p}?${Q}${qs}`, { body: m === "POST" ? {} : undefined, headers });
       const isPublic = classifyAdminRequest(p, m) === "public";
       if (isPublic) { t.equal(r.status, 200, `${m} ${p} [${vn}] is the documented public read`); continue; }
-      t.ok(r.status === 401 || r.status === 403, `${m} ${p} [${vn}] → ${r.status} ${r.text.slice(0, 80)}`);
+      const off = p === "/admin/trade/postprocess-retry" || p === "/admin/3way/retry";   // R1-C: switched off for every caller
+      t.ok(off ? r.status === 503 && /temporarily_disabled/.test(r.text) : r.status === 401 || r.status === 403, `${m} ${p} [${vn}] → ${r.status} ${r.text.slice(0, 80)}`);
       t.doesNotMatch(r.text, FORBIDDEN, `${m} ${p} [${vn}]`); checked++;
     }
   }

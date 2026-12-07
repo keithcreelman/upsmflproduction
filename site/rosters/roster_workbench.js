@@ -11437,7 +11437,9 @@
           json = {};
         }
         if (!res.ok || !json || json.ok !== true) {
-          throw new Error(safeStr((json && (json.error || json.reason)) || text || ("HTTP " + res.status)));
+          var failure = new Error(safeStr((json && (json.error || json.reason)) || text || ("HTTP " + res.status)));
+          failure.code = safeStr(json && json.code);
+          throw failure;
         }
         return json;
       });
@@ -11483,6 +11485,12 @@
     function readResult(res) {
       return res.text().then(function (text) {
         var parsed = parseMutationResult(text);
+        // Commissioner-only for now: the worker saved the request and when it arrived. Tell the owner (stays until dismissed).
+        var unsaved = parsed.raw.recorded === false;
+        if (parsed.status === "held_for_commissioner" || unsaved) {
+          window.alert(contractMutationErrorMessage(parsed.status, parsed.details, text, res.status));
+          throw new Error(unsaved ? "not saved, message the commissioner" : "held for the commissioner, not applied");
+        }
         if (!res.ok || !isContractMutationSuccessStatus(parsed.status)) {
           throw new Error(contractMutationErrorMessage(parsed.status, parsed.details, text, res.status));
         }
@@ -12150,7 +12158,12 @@
       // unconditionally. Skip it during dry-run so simulated tags
       // don't drop real players onto the target franchise's roster.
       if (IS_DRY_RUN_MODE) return { ok: true, skipped: true, dry_run: true, message: "Dry-run — load_player skipped." };
-      return submitWorkerRosterAction("load_player", row.franchise_id, row.player_id);
+      // Loading a roster is commissioner-only for now: an owner's tag request still goes on to the contract step, where
+      // the worker records it and when it arrived.
+      return submitWorkerRosterAction("load_player", row.franchise_id, row.player_id).catch(function (e) {
+        if (e && e.code === "commissioner_only") return null;
+        throw e;
+      });
     }).then(function (membershipPayload) {
       membershipResult = membershipPayload || null;
       return postContractUpdate(

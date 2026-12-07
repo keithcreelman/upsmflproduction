@@ -155,27 +155,49 @@
     var acqLabel = safeStr(player && player.acquisitionTypeLabel).toLowerCase();
     var acqYr = safeStr(player && player.acquisitionDate).slice(0, 4);
     var acquiredThisSeason = acqYr === String(season);
-    var acqDate = null;
-    try {
-      if (player && player.acquisitionDate) {
-        var d = new Date(safeStr(player.acquisitionDate).slice(0, 10) + "T12:00:00-04:00");
-        if (!isNaN(d.getTime())) acqDate = d;
-      }
-    } catch (_) { acqDate = null; }
+    // #1533 (Keith 2026-11-26): "It should be from the time of acquisition."
+    // The in-season clocks run from the EXACT instant MFL recorded the claim,
+    // add or trade (acquisitionUnix, from buildAcquisitionIndex below) in whole
+    // 24-hour days — never from noon of the pickup day. No instant = the window
+    // cannot be placed, so it is not open (fails closed).
+    var acqUnix = safeInt(player && player.acquisitionUnix, 0);
+    var acqMs = acqUnix > 0 ? acqUnix * 1000 : null;
 
-    var isWW = acquiredThisSeason && acqDate &&
+    var isWW = acquiredThisSeason &&
       /\b(ww|fcfs|blind|waiver|free agent)\b/.test(acqLabel) && acqLabel.indexOf("auction") === -1;
-    var isTradeAcq = acquiredThisSeason && acqDate && acqLabel.indexOf("trade") !== -1;
+    var isTradeAcq = acquiredThisSeason && acqLabel.indexOf("trade") !== -1;
+    // A rookie contract (not a Rookie-WW waiver deal) keeps its May
+    // rookie-extension window even after a trade (Keith 2026-11-26: final-year
+    // rookies "can be extended"); that window always outlasts the 4-week trade
+    // window, so the rookie branch governs.
+    var isWwStatus = /(^|-)ww(-|$)/.test(statusLc);
+    var tradeIsRookieDeal = isTradeAcq && isRookieContract && !isWwStatus;
 
     var date = null, start = null, basis = "", resolved = true;
     if (isWW) {
-      start = new Date(acqDate.getTime() + 15 * DAY);  // days 1-14 = MYM
-      date  = new Date(acqDate.getTime() + 28 * DAY);  // days 15-28 = extension
-      basis = "WW/FCFS pickup — days 15-28";
-    } else if (isTradeAcq) {
-      date  = new Date(acqDate.getTime() + 28 * DAY);  // 4 weeks from acquisition
-      basis = "Trade-acquired — 4 weeks";
-    } else if (isRookieContract) {
+      if (acqMs == null) { resolved = false; basis = "WW/FCFS pickup — acquisition time unknown"; }
+      else {
+        start = new Date(acqMs + 14 * DAY);  // first 14 days = MYM
+        date  = new Date(acqMs + 28 * DAY);  // days 15-28 = extension
+        basis = "Waiver/FCFS pickup — 14 to 28 days after the add";
+      }
+    } else if (isTradeAcq && !tradeIsRookieDeal) {
+      // 4 weeks from the trade, but never EARLIER than the September deadline
+      // every final-year player already has: a veteran traded in July still
+      // extends through September. The trade window only ever adds time.
+      var vetMs = (ctx.contractDeadlineDate instanceof Date && !isNaN(ctx.contractDeadlineDate.getTime()))
+        ? ctx.contractDeadlineDate.getTime() : extensionVeteranDeadlineUnixMs(ctx.contractDeadlineYmd);
+      if (acqMs == null) { resolved = false; basis = "Trade-acquired — trade time unknown"; }
+      else if (vetMs != null && vetMs > acqMs + 28 * DAY) {
+        date  = new Date(vetMs);
+        basis = "Veteran — September contract deadline";
+      } else {
+        date  = new Date(acqMs + 28 * DAY);
+        basis = "Trade-acquired — 4 weeks from the trade";
+      }
+    } else if (isRookieContract && !isWwStatus) {
+      // (A Rookie-WW is a one-year WAIVER contract — its window is the pickup
+      // clock above, never the rookie-draft May deadline.)
       var deadlineYear = season + cy;
       date = typeof ctx.tagDeadlineDate === "function" ? ctx.tagDeadlineDate(deadlineYear) : null;
       basis = "Rookie — May " + deadlineYear + " (rookie-extension deadline)";
@@ -197,11 +219,176 @@
              in_window: in_window, resolved: resolved };
   }
 
+
+  // ── Acquisition index from MFL's live transaction log (#1533) ───────────
+  // One builder for every browser surface (desktop Front Office, mobile,
+  // Roster Workbench) so they cannot disagree. Input: MFL's
+  // TYPE=transactions export for the season. Output, keyed "fid:pid" (the
+  // CURRENT holder's latest acquisition — an add by a previous owner is never
+  // read as this owner's):
+  //   { fid, pid, kind: "pickup"|"trade"|"auction", source: "BBID"|"FCFS"|
+  //     "TRADE"|"AUCTION", unix, date (ET day), label,
+  //     clockUnix, mymStartUnix, cooldown: null|"cleared"|"blocked" }
+  //
+  // clockUnix — when the player's current §C3 clock started (the latest waiver
+  //   claim / FCFS add, carried through any trades), whether or not this
+  //   holder may use it.
+  //
+  // mymStartUnix — when this player's §C3 MYM clock started, or null:
+  //   * a waiver claim / FCFS add starts it at the add instant;
+  //   * a TRADE carries the clock the player already had ("The 14-day clock
+  //     does NOT reset on trade" — the new team gets the rest of it), and the
+  //     cooldown never follows a trade;
+  //   * the reacquisition cooldown (§C3, UPDATED 2026-07-21) withholds it:
+  //     a team that dropped him and re-adds him before he has cleared a full
+  //     waiver run open to the league (a run starting more than 24 hours after
+  //     the drop — the Section 3 dropped-player lock — and before the re-add)
+  //     gets the player but no MYM. Keith 2026-11-26: a trade is not a re-add,
+  //     so a trade never triggers the cooldown.
+  //   * an auction win has none (the pre-season ladder governs it).
+  // Waiver runs are canon's fixed cadence (Thu/Fri/Sat/Sun 9:00 AM ET):
+  // MFL's own log omits runs that processed nothing, so it cannot prove a
+  // run did not happen.
+  //
+  // Unreadable input → { ok:false } so callers can fail closed rather than
+  // read "no acquisitions".
+  var DAY_S = 86400;
+  function pad4(v) { var d = safeStr(v).replace(/\D/g, ""); return d ? ("0000" + d).slice(-4) : ""; }
+  function playerIdsOf(csv) {
+    return safeStr(csv).split(",").map(function (x) { return safeStr(x); })
+      .filter(function (x) { return /^\d+$/.test(x); });
+  }
+  function etParts(ms) {
+    try {
+      var parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hourCycle: "h23",
+        year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", weekday: "short" }).formatToParts(new Date(ms));
+      var m = {}; parts.forEach(function (p) { m[p.type] = p.value; });
+      return m;
+    } catch (e) { return null; }
+  }
+  function etDayFromUnix(unix) {
+    var m = etParts(unix * 1000);
+    return m ? (m.year + "-" + m.month + "-" + m.day) : "";
+  }
+  // Is there a scheduled waiver run strictly inside (afterUnix, beforeUnix)?
+  function waiverRunBetween(afterUnix, beforeUnix) {
+    if (!(beforeUnix > afterUnix)) return false;
+    // 9:00 AM ET is 13:00 or 14:00 UTC depending on daylight time.
+    var firstDay = Math.floor(afterUnix / DAY_S) * DAY_S;
+    for (var day = firstDay; day <= beforeUnix; day += DAY_S) {
+      for (var h = 13; h <= 14; h += 1) {
+        var r = day + h * 3600;
+        if (r <= afterUnix || r >= beforeUnix) continue;
+        var m = etParts(r * 1000);
+        if (!m || m.hour !== "09" || m.minute !== "00") continue;
+        if (m.weekday === "Thu" || m.weekday === "Fri" || m.weekday === "Sat" || m.weekday === "Sun") return true;
+      }
+    }
+    return false;
+  }
+  // Malformed history fails closed (Codex #1567 round 3): an acquisition row (waiver/FCFS add or drop, auction win, trade) whose timestamp
+  // can't be read is never silently dropped. Every player it names is listed in `unreadable`, so a caller can tell "his history can't be
+  // read" from "no in-season pickup" (which would otherwise let an MYM through). A row that isn't an object at all can't be attributed to
+  // anyone, so the whole index is unreadable ({ ok:false }).
+  var ACQ_TYPES = { BBID_WAIVER: 1, FREE_AGENT: 1, AUCTION_WON: 1, TRADE: 1 };
+  function playersNamedBy(t) {
+    var type = safeStr(t.type).toUpperCase(), out = [];
+    if (type === "BBID_WAIVER" || type === "FREE_AGENT") safeStr(t.transaction).split("|").forEach(function (part) { out = out.concat(playerIdsOf(part)); });
+    else if (type === "AUCTION_WON") { var a = safeStr(safeStr(t.transaction).split("|")[0]).replace(/\D/g, ""); if (a) out.push(a); }
+    else if (type === "TRADE") out = playerIdsOf(t.franchise1_gave_up).concat(playerIdsOf(t.franchise2_gave_up));
+    return out;
+  }
+  function buildAcquisitionIndex(txJson) {
+    if (!txJson || !txJson.transactions) return { ok: false, byKey: {} };
+    var raw = txJson.transactions.transaction;
+    var all = Array.isArray(raw) ? raw : (raw ? [raw] : []);
+    if (all.some(function (t) { return !t || typeof t !== "object"; })) return { ok: false, byKey: {} };
+    var unreadable = {};
+    var rows = all.filter(function (t) {
+      if (safeInt(t.timestamp, 0) > 0) return true;
+      if (ACQ_TYPES[safeStr(t.type).toUpperCase()]) playersNamedBy(t).forEach(function (pid) { unreadable[pid] = true; });
+      return false;
+    });
+    rows = rows.map(function (t, i) { return { t: t, i: i }; })
+      .sort(function (a, b) { return (safeInt(a.t.timestamp, 0) - safeInt(b.t.timestamp, 0)) || (a.i - b.i); })
+      .map(function (x) { return x.t; });
+    var byKey = {}, holder = {}, lastDrop = {};
+    function put(rec) { byKey[rec.fid + ":" + rec.pid] = rec; holder[rec.pid] = rec; }
+    rows.forEach(function (t) {
+      var type = safeStr(t.type).toUpperCase();
+      var ts = safeInt(t.timestamp, 0);
+      var fid = pad4(t.franchise);
+      if (type === "BBID_WAIVER" || type === "FREE_AGENT") {
+        if (!fid) return;
+        var parts = safeStr(t.transaction).split("|");
+        var drops = parts.length > 1 ? playerIdsOf(parts[parts.length - 1]) : [];
+        drops.forEach(function (pid) {
+          lastDrop[fid + ":" + pid] = ts;
+          if (holder[pid] && holder[pid].fid === fid) delete holder[pid];
+        });
+        playerIdsOf(parts[0]).forEach(function (pid) {
+          var d = lastDrop[fid + ":" + pid];
+          var cooldown = null;
+          if (d != null) cooldown = waiverRunBetween(d + DAY_S, ts) ? "cleared" : "blocked";
+          put({ fid: fid, pid: pid, kind: "pickup", source: type === "BBID_WAIVER" ? "BBID" : "FCFS", unix: ts,
+                date: etDayFromUnix(ts),
+                label: type === "BBID_WAIVER" ? "WW blind-bid waiver claim" : "WW free-agent add (FCFS)",
+                clockUnix: ts, mymStartUnix: cooldown === "blocked" ? null : ts, cooldown: cooldown });
+        });
+      } else if (type === "AUCTION_WON") {
+        var apid = safeStr(safeStr(t.transaction).split("|")[0]).replace(/\D/g, "");
+        if (!fid || !apid) return;
+        put({ fid: fid, pid: apid, kind: "auction", source: "AUCTION", unix: ts, date: etDayFromUnix(ts),
+              label: "FA Auction", clockUnix: null, mymStartUnix: null, cooldown: null });
+      } else if (type === "TRADE") {
+        var f1 = pad4(t.franchise), f2 = pad4(t.franchise2);
+        if (!f1 || !f2) return;
+        var moves = playerIdsOf(t.franchise1_gave_up).map(function (pid) { return [pid, f2]; })
+          .concat(playerIdsOf(t.franchise2_gave_up).map(function (pid) { return [pid, f1]; }));
+        moves.forEach(function (mv) {
+          var prev = holder[mv[0]] || null;
+          // The clock carries; the cooldown does not — it restricts the team
+          // that re-added its own drop, and the receiving team acquired him by
+          // trade (Keith 2026-11-26, Marvin Harrison Jr.).
+          var clock = prev ? prev.clockUnix : null;
+          put({ fid: mv[1], pid: mv[0], kind: "trade", source: "TRADE", unix: ts, date: etDayFromUnix(ts),
+                label: "Trade", clockUnix: clock, mymStartUnix: clock, cooldown: null });
+        });
+      }
+    });
+    return { ok: true, byKey: byKey, unreadable: unreadable };
+  }
+
+  // §C3 in-season MYM clock for a player carrying buildAcquisitionIndex
+  // fields (acquisitionMymStartUnix). Open from the clock start through
+  // exactly 14 × 24 hours later, inclusive — the same edge the worker's MYM
+  // guard uses. The clock is the IN-SEASON rule: a clock that started before
+  // NFL Week 1's first kickoff belongs to the pre-season ladder instead.
+  // ctx.week1KickoffMs unknown → not open (fails closed), unless the caller
+  // passes allowUnresolvedWeek1 (desktop/mobile keep their long-standing
+  // behaviour of evaluating the clock when only the kickoff fetch failed).
+  function inSeasonMymWindow(player, ctx) {
+    ctx = ctx || {};
+    var start = safeInt(player && player.acquisitionMymStartUnix, 0);
+    var wk1 = typeof ctx.week1KickoffMs === "number" && isFinite(ctx.week1KickoffMs) && ctx.week1KickoffMs > 0 ? ctx.week1KickoffMs : null;
+    var now = typeof ctx.nowMs === "number" ? ctx.nowMs : Date.now();
+    if (!start) return { open: false, reason: player && player.acquisitionCooldown === "blocked" ? "reacquisition_cooldown" : "no_clock", closesMs: null, daysSince: null };
+    if (wk1 == null && !ctx.allowUnresolvedWeek1) return { open: false, reason: "week1_unresolved", closesMs: null, daysSince: null };
+    var startMs = start * 1000;
+    if (wk1 != null && startMs < wk1) return { open: false, reason: "preseason_ladder", closesMs: null, daysSince: null };
+    var closesMs = startMs + 14 * DAY_S * 1000;
+    return { open: now >= startMs && now <= closesMs, reason: now > closesMs ? "window_closed" : "", closesMs: closesMs,
+             daysSince: Math.floor((now - startMs) / (DAY_S * 1000)) };
+  }
+
   global.UPS_CONTRACT_WINDOWS = {
     irDesignationEligible: irDesignationEligible,
     contractDeadlineUnixMs: contractDeadlineUnixMs,
     extensionVeteranDeadlineUnixMs: extensionVeteranDeadlineUnixMs,
     restructureWindowOpen: restructureWindowOpen,
-    standardExtensionWindow: standardExtensionWindow
+    standardExtensionWindow: standardExtensionWindow,
+    buildAcquisitionIndex: buildAcquisitionIndex,
+    inSeasonMymWindow: inSeasonMymWindow,
+    waiverRunBetween: waiverRunBetween
   };
-})(typeof window !== "undefined" ? window : this);
+})(typeof window !== "undefined" ? window : (typeof globalThis !== "undefined" ? globalThis : this));

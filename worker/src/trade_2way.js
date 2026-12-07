@@ -851,7 +851,7 @@ export async function execute2Way(env, id) {
     if (r.step === "lockout") {
       await finish("failed", { failure_reason: `lockout: MFL commissioner lockout on` });
       await ledger.move(key, { from: EXEC.EXECUTING, to: EXEC.NOT_EXECUTED, token }).catch(() => {});
-      await dmBoth(`⏸️ Both sides agreed and every check cleared, but MFL's commissioner lockout is on, so the bot can't process it yet. **Commish: toggle lockout off and re-run** — nothing has moved.`);
+      await dmBoth(`⏸️ Both sides agreed and every check cleared, but MFL's commissioner lockout is on, so the bot can't process it yet. **Commish: do not use a retry in this release.** Nothing has moved. Check the trade in MFL and, if the owners still want it, process it by hand there; leave this record as it is.`);
     } else {
       await finish("failed", { failure_reason: `${r.step}: ${safeStr(r.error).slice(0, 200)}` });
       await ledger.move(key, { from: EXEC.EXECUTING, to: EXEC.NOT_EXECUTED, token }).catch(() => {});

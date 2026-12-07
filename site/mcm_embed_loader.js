@@ -77,8 +77,19 @@
   const FRANCHISE_ID = detectFranchiseId(u);
   const THEME = getHostMode();
 
+  // An address taken from the page URL may name only this project's own workers (or, from a local page, a local dev
+  // server): requests to it carry the viewer's MFL sign-in, and on commissioner pages the commissioner key.
+  function upsOwnWorker(raw) {
+    try {
+      var u = new URL(String(raw || ""));
+      var local = /^(localhost|127\.0\.0\.1|\[::1\]|10(\.\d{1,3}){3}|192\.168(\.\d{1,3}){2})$/;
+      var own = u.protocol === "https:" && /^([a-z0-9-]+\.)+keith-creelman\.workers\.dev$/.test(u.hostname);
+      var dev = local.test(window.location.hostname) && local.test(u.hostname);
+      return (own || dev) && !u.username && !u.password ? String(raw).replace(/\/+$/, "") : "";
+    } catch (e) { return ""; }
+  }
   const DEFAULT_API = "https://upsmflproduction.keith-creelman.workers.dev";
-  const apiBase = u && u.searchParams.get("MCM_API") ? safeStr(u.searchParams.get("MCM_API")) : DEFAULT_API;
+  const apiBase = (u && upsOwnWorker(u.searchParams.get("MCM_API"))) || DEFAULT_API;
 
   // Hosted frame served from GitHub Pages (#88 — 2026-05-14 jsDelivr cutover).
   // Was previously @dev branch on jsDelivr; Pages reflects main. If a

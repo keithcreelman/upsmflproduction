@@ -370,7 +370,7 @@ def gather(season, week, ref=None):
         sys.path.insert(0, os.path.join(REPO, "pipelines", "etl", "scripts"))
         import ingest_discord_chat as I                          # GET only here; token from DISCORD_BOT_TOKEN or the Keychain
         I.TOKEN = I.keychain_token()
-        live["messages"] = I.api("/channels/%s/messages?limit=100" % DUE.ANNOUNCE_CHANNEL)
+        live["messages"] = DUE.recent_announcements(I.api)
     except BaseException as e:                                   # noqa: BLE001
         print("#league-announcements not readable: %s" % str(e)[:200])
     return files, pr, bool(trailer.strip()), live, ref, (sha.strip() if rc == 0 else None)

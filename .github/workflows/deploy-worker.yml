@@ -5,6 +5,16 @@ name: Deploy worker
 #   - docs/league_context_v1.md (bundled into the worker as
 #     LEAGUE_CONTEXT_TEXT for the AI explainer + impact analysis;
 #     editing this requires a redeploy for the bot to see the update)
+#   - site/shared/contract_windows.js (imported by
+#     worker/src/acquisition_index.js, so it is built into the worker;
+#     the public site serves the same file. #1569: a change to it alone
+#     must redeploy the worker too, or the two copies drift)
+#
+# Every file the worker bundles must be covered by `paths` below. On every
+# pull request .github/workflows/check-worker-bundle-paths.yml builds the
+# worker locally (no credentials) and scripts/check_worker_bundle_paths.mjs
+# checks each bundled file against this list; a new import outside worker/
+# that is not listed fails that check.
 #
 # This is the auto-deploy half of the rule-integration workflow:
 # when a passed rule is merged into league_context_v1.md, the bot
@@ -22,6 +32,7 @@ on:
     paths:
       - "worker/**"
       - "docs/league_context_v1.md"
+      - "site/shared/contract_windows.js"
   workflow_dispatch: {}
 
 concurrency:

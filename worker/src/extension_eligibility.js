@@ -15,6 +15,7 @@
 //   R4 final year  — years remaining = 1 (or an expired ROOKIE, 0, while the rookie-extension window is open)              [MFL salaries export; tag/rookie deadline]
 //   R5 type/lock   — not tagged (tag overrides extension, §Tag), and not a Vet-ERA winner inside its MYAC window (§E3)    [D1 ups_tag_master + MFL contractStatus; Sept deadline]
 //   R6 deadline    — on/before the September contract deadline; after it ONLY inside the four-week acquisition window     [contract deadline (calendar → hardcoded, fail-closed); MFL transactions]
+//                    (a final-year ROOKIE contract runs to the May rookie-extension deadline of the year it expires — #1533)
 //   R7 history     — nobody extended him this season, and this franchise's earlier extension is not still running          [D1 ups_extension_master]
 //   R8 restructure — his contract was not restructured after the offer was made (it moved on)                             [D1 ups_restructure_submissions]
 //   R9 amount      — the live salary/AAV still anchors year 1 of the offer; the offer is internally consistent           [MFL salaries export vs the stored offer]
@@ -53,7 +54,8 @@ export const EXT_RULES = Object.freeze({
  * Latest acquisition of `pid` by franchise `fid` from MFL's `transactions` export (all types).
  *   FREE_AGENT / BBID_WAIVER / AUCTION_WON: `transaction` = "<added ids>|<dropped ids>", franchise = the acquirer  → kind "pickup"
  *   TRADE: franchise1_gave_up / franchise2_gave_up are the asset lists each side sent → the OTHER side acquired   → kind "trade"
- * Returns { kind, ts } | null (no acquisition found). Throws nothing; a malformed export yields null (the caller distinguishes "unreadable").
+ * Returns { kind, ts } | null (no acquisition found) | undefined (this player's history can't be read). Throws nothing; an
+ * export without a transaction list yields null (the caller distinguishes an export it could not fetch).
  */
 export function latestAcquisition(txData, pid, fid) {
   const p = digits(pid), f = pad4(fid);
@@ -62,10 +64,19 @@ export function latestAcquisition(txData, pid, fid) {
   let best = null;
   const has = (csv) => s(csv).split(",").map((x) => digits(x.split("_")[0])).includes(p);
   for (const t of list) {
-    if (!t || typeof t !== "object") continue;
+    // UNREADABLE HISTORY IS NOT "NO HISTORY" (2026-12-01, as #1567 does for the contract routes): a row that can't be
+    // read, or an acquisition row naming this player without a readable time, makes the answer unknown (undefined).
+    if (!t || typeof t !== "object") return undefined;
     const ts = Number(t.timestamp) || 0;
-    if (!ts) continue;
     const type = s(t.type).toUpperCase();
+    if (!(ts > 0)) {
+      const parts = s(t.transaction).split("|");
+      const named = type === "TRADE" ? has(t.franchise1_gave_up) || has(t.franchise2_gave_up)
+        : type === "FREE_AGENT" || type === "BBID_WAIVER" ? has(parts[0]) || (parts.length > 1 && has(parts[parts.length - 1]))
+          : type === "AUCTION_WON" && has(parts[0]);
+      if (named) return undefined;
+      continue;
+    }
     let hit = null;
     if (type === "FREE_AGENT" || type === "BBID_WAIVER" || type === "AUCTION_WON") {
       if (pad4(t.franchise) === f && has(s(t.transaction).split("|")[0])) hit = "pickup";
@@ -143,7 +154,16 @@ export function evaluateExtensionEligibility({ request, facts, nowUnix }) {
 
   // R6 — the deadline / four-week window
   let window = "standard";
-  if (now > deadline) {
+  // A rookie contract in its final year (not a Rookie-WW waiver deal) stays
+  // extendable through the May rookie-extension deadline of the year it
+  // expires (Keith 2026-11-26, #1533: final-year rookies "can be extended") —
+  // the September deadline does not close it.
+  const finalYearRookie = cy === 1 && /^rookie/i.test(status) && !/(^|-)ww(-|$)/i.test(status);
+  if (now > deadline && finalYearRookie) {
+    if (f.rookieFinalYearWindowOpen === null || f.rookieFinalYearWindowOpen === undefined) return missing("rookie_deadline");
+    if (!f.rookieFinalYearWindowOpen) return no("window", "rookie_window_closed", "The rookie-extension deadline has passed.");
+    window = "rookie_window";
+  } else if (now > deadline) {
     if (f.acquisition === undefined) return missing("transactions");
     if (f.acquisition === null) return no("window", "deadline_passed", "The September contract deadline has passed and no recent acquisition opens a window.");
     const age = now - Number(f.acquisition.ts);

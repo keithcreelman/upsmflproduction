@@ -1,6 +1,6 @@
-// GET /api/position-season-stats?season=YYYY&through=W&group=QB|RB|WR|TE|PK|PN|DL|LB|DB  (r6 draft, read-only)
+// GET /api/position-season-stats?season=YYYY&through=W&group=QB|RB|WR|TE|PK|PN|DL|LB|DB  (read-only)
 //
-// One shared, edge-cached, league-wide season aggregate per MFL position group, so the phone can rank a
+// One shared, stored, league-wide season aggregate per MFL position group, so the phone can rank a
 // player's season stats against his position without reading every competitor's game log. Per player:
 // the SUM of each additive count over REG weeks 1..through (rates and shares are left to the caller and
 // come from these aggregate numerators and denominators, never from weekly rates), the team denominators
@@ -39,18 +39,18 @@
 // week stays missing (partial cov). `rz_proven_team_weeks` = marked (week, team) pairs; null when that
 // read failed (then nothing is zero-filled).
 //
-// Cost per cache fill (all nine groups at once; each group is stored under its own key):
-//   nfl_player_weekly, nfl_player_weekly_ext, nfl_player_redzone, nfl_player_snaps: one primary-key
-//   range search each, (season, week 1..through): about one row per player-week of the season
-//   (10,589 box rows for 2026 Weeks 1-10, measured 2026-11-23), plus a scan of player_id_map (2,295 rows).
-//   Roughly 30-45k rows per fill at Week 10 (ext / red-zone / snap row counts not measured).
-//   nfl_team_weekly (rz marker): primary-key range (season, week 1..through), about 32 rows per week
-//   (~300 at Week 10; estimated, unmeasured).
-//   A cache hit reads 4 rows (etl_runs stamps). Fills: one per data center per (season, through)
-//   per stamp change, at most one per POSITION_STATS_TTL_S otherwise.
+// Stored copy (table nfl_position_season_stats, migration 0183): per (season, through_week) one '_meta' row and each
+// group's JSON in parts. The route answers only when the copy was built from the CURRENT refresh stamps and the current
+// BUILD_VERSION and every part is present; otherwise 404, which the app shows as "not available yet". It never computes
+// on request.
+//
+// Cost: the build reads about 44k rows per refresh run (measured 2026-12-07, 2026 Weeks 1-12: box 12,616, ext 8,167,
+// red zone 3,489, snaps 16,710, player_id_map 2,313, markers 359). A view reads the group's few stored rows plus the
+// 4 etl_runs stamps.
 
-export const POSITION_STATS_TTL_S = 21600;
-const QUERY_VERSION = "3";
+// Bump when buildGroups or SQL changes what a stored copy means: older copies then answer 404 until rebuilt.
+export const BUILD_VERSION = "1";
+export const STORE_TABLE = "nfl_position_season_stats";
 
 export const POSITION_GROUPS = ["QB", "RB", "WR", "TE", "PK", "PN", "DL", "LB", "DB"];
 const GROUP_OF = { QB: "QB", RB: "RB", WR: "WR", TE: "TE", PK: "PK", PN: "PN", DE: "DL", DT: "DL", LB: "LB", CB: "DB", S: "DB" };
@@ -227,42 +227,39 @@ export function buildGroups({ box, ext, rz, snaps, map, rzMarks = null }, season
   return groups;
 }
 
-async function stampKey(db) {
-  try {
-    const rows = ((await db.prepare(SQL.stamps).all()) || {}).results || [];
-    const by = {};
-    for (const r of rows) if (r && r.last_run_utc) by[r.source] = String(r.last_run_utc);
-    return ["nflverse_weekly", "nflverse_snaps", "nflverse_pbp", "pfr_advstats"].map((s) => by[s] || "none").join("~");
-  } catch (_) {
-    return "none";
-  }
+// The four refresh stamps a copy was built from, in a fixed order. Any refresh run changes them.
+export const STAMP_SOURCES = ["nflverse_weekly", "nflverse_snaps", "nflverse_pbp", "pfr_advstats"];
+export function stampString(rows) {
+  const by = {};
+  for (const r of rows || []) if (r && r.last_run_utc) by[r.source] = String(r.last_run_utc);
+  return STAMP_SOURCES.map((s) => by[s] || "none").join("~");
 }
 
-// { status, body } for the route. cache = caches.default or null (then computed, not stored).
-export async function positionSeasonStats(db, { season, through, group }, ctx, cache) {
-  const v = await stampKey(db);
-  const keyOf = (g) => new Request("https://upsmfl-stats.local/position-season-stats?" + new URLSearchParams({
-    season: String(season), through: String(through), group: g, v, q: QUERY_VERSION }).toString(), { method: "GET" });
-  if (cache) {
-    try { const hit = await cache.match(keyOf(group)); if (hit) return { status: 200, body: await hit.json() }; } catch (_) { /* recompute */ }
+export const STORE_SQL =
+  "SELECT pos_group, part, payload FROM " + STORE_TABLE + " WHERE season = ? AND through_week = ? AND pos_group IN ('_meta', ?)";
+
+const no = (error) => ({ status: 404, body: { ok: false, error } });
+
+// { status, body } for the route. 404 not_built | stale | unreadable; a failed read throws (the route answers 500).
+export async function readStoredPositionStats(db, { season, through, group }) {
+  let rows;
+  try {
+    rows = ((await db.prepare(STORE_SQL).bind(season, through, group).all()) || {}).results || [];
+  } catch (e) {
+    if (/no such table/i.test(String(e && e.message || e))) return no("not_built");   // migration not applied yet
+    throw e;
   }
-  const all = async (sql, ...args) => (((await db.prepare(sql).bind(...args).all()) || {}).results || []);
-  // A failed red-zone read must not become zeros: then the markers are dropped too (all red-zone missing).
-  let rzOk = true;
-  const [box, ext, rz, snaps, map, marks] = await Promise.all([
-    all(SQL.box, season, through),
-    all(SQL.ext, season, through).catch(() => []),
-    all(SQL.rz, season, through).catch(() => { rzOk = false; return []; }),
-    all(SQL.snaps, season, through).catch(() => []),
-    all(SQL.map),
-    all(SQL.rzMarks, season, through).catch(() => null),
-  ]);
-  const groups = buildGroups({ box, ext, rz, snaps, map, rzMarks: rzOk ? marks : null }, season, through);
-  if (cache) {
-    const puts = POSITION_GROUPS.map((g) => cache.put(keyOf(g), new Response(JSON.stringify(groups[g]), {
-      headers: { "content-type": "application/json", "Cache-Control": `public, max-age=${POSITION_STATS_TTL_S}` } })));
-    const all2 = Promise.all(puts).catch(() => {});
-    if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(all2); else await all2;
-  }
-  return { status: 200, body: groups[group] };
+  const metaRow = rows.find((r) => r.pos_group === "_meta");
+  if (!metaRow) return no("not_built");
+  let meta;
+  try { meta = JSON.parse(metaRow.payload); } catch (_) { return no("unreadable"); }
+  if (!meta || meta.v !== BUILD_VERSION) return no("stale");
+  const now = stampString(((await db.prepare(SQL.stamps).all()) || {}).results);
+  if (meta.stamps !== now) return no("stale");   // a refresh ran since this copy was built
+  const parts = rows.filter((r) => r.pos_group === group).sort((x, y) => x.part - y.part);
+  if (!parts.length || !meta.parts || parts.length !== meta.parts[group] || parts.some((p, i) => p.part !== i)) return no("unreadable");
+  let body;
+  try { body = JSON.parse(parts.map((p) => p.payload).join("")); } catch (_) { return no("unreadable"); }
+  if (!body || body.season !== season || body.through !== through || body.group !== group) return no("unreadable");
+  return { status: 200, body: { ...body, built_utc: meta.built_utc } };
 }

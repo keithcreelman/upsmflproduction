@@ -1,0 +1,58 @@
+{
+ "inputs": {
+  "../site/shared/rules.js": {
+   "bytes": 15,
+   "format": "cjs",
+   "imports": []
+  },
+  "src/index.js": {
+   "bytes": 96,
+   "format": "esm",
+   "imports": [
+    {
+     "kind": "import-statement",
+     "original": "./loader.cjs",
+     "path": "src/loader.cjs"
+    }
+   ]
+  },
+  "src/loader.cjs": {
+   "bytes": 69,
+   "format": "cjs",
+   "imports": [
+    {
+     "kind": "require-call",
+     "original": "../../site/shared/rules.js",
+     "path": "../site/shared/rules.js"
+    }
+   ]
+  }
+ },
+ "outputs": {
+  "out/index.js": {
+   "bytes": 1831,
+   "entryPoint": "src/index.js",
+   "exports": [
+    "default"
+   ],
+   "imports": [],
+   "inputs": {
+    "../site/shared/rules.js": {
+     "bytesInOutput": 99
+    },
+    "src/index.js": {
+     "bytesInOutput": 140
+    },
+    "src/loader.cjs": {
+     "bytesInOutput": 135
+    }
+   }
+  },
+  "out/index.js.map": {
+   "bytes": 782,
+   "exports": [],
+   "imports": [],
+   "inputs": {}
+  }
+ }
+}
