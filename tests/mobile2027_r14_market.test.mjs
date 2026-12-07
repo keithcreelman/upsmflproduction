@@ -57,6 +57,7 @@ function boot(opts = {}) {
       W.rounds.sort((a, c) => a.round - c.round);
       return answer(200, { ok: true, rounds_written: b.rounds.map((r) => r.round), verify_known: true, verified: { known: true, rounds: W.rounds.filter((x) => b.rounds.some((r) => r.round === x.round)) } });
     }
+    if (p === "/api/waivers/fcfs" && W.addAnswer) { if (W.addLanded) W.roster.push(b.add_pid); return answer(W.addAnswer.status, W.addAnswer.body); }
     if (p === "/api/waivers/fcfs") { W.roster.push(b.add_pid); (b.drop_pids || []).forEach((d) => { W.roster = W.roster.filter((x) => x !== d); }); return answer(200, { ok: true, verified: true, verify_known: true }); }
     if (p === "/api/mfl-export" && T === "freeAgents") return answer(200, { freeAgents: { leagueUnit: { player: FA.map((x) => ({ id: x.id, status: "locked" })) } } });
     if (p === "/api/mfl-export" && T === "players") return answer(200, { players: { player: players } });
@@ -298,7 +299,7 @@ test("MFL refuses: says why and the sheet keeps the bids for another try; a lost
   await a.click({ "data-act": "resultok" });
   await a.click({ "data-act": "mkgo", "data-pid": "90001" }); await a.change({ "data-act": "mkwhere" }, "new");
   a.W.dropWrite = 1; await a.click({ "data-act": "mksubmit" }); await tick(40);
-  t.match(text(a.html()), /Bids NOT saved Group 2 · NOT saved: No answer from the worker\./);
+  t.match(text(a.html()), /Bids NOT saved Group 2 · NOT saved: The UPS server didn’t answer\./);
   t.equal(bbids(a).length, 2, "nothing was resent on its own");
   t.equal(new Set(a.W.posts.map((p) => p.key)).size, a.W.posts.length, "every POST had its own key");
 });
@@ -524,8 +525,8 @@ test("A7: a player opened from the bid sheet closes back to the bid sheet, the d
   await a.click({ "data-act": "close" }); await tick(10);
   t.match(text(a.html()), /Bid · Mason Rudolph/, "Close goes back to the bid being built");
   const M = createRequire(import.meta.url)(path.join(SRC, "lib", "market.js"));
-  t.equal(M.why({ body: { error: "verify_mismatch" } }), "Couldn’t send that. Nothing changed. Try again.", "a code is never shown");
-  t.equal(M.why({ body: { message: '{"status":"bad"}' } }), "Couldn’t send that. Nothing changed. Try again.", "nor JSON");
+  t.equal(M.why({ status: 400, body: { error: "verify_mismatch" } }), "No reason was given. Check MFL before you try again.", "a code is never shown");
+  t.equal(M.why({ status: 400, body: { message: '{"status":"bad"}' } }), "No reason was given. Check MFL before you try again.", "nor JSON");
   t.equal(M.why({ body: { mfl_response: "<html><body>Internal error</body></html>" } }, "Couldn’t reach MFL."), "Couldn’t reach MFL.", "nor an MFL error page");
   t.equal(M.why({ body: { mfl_response: "<error>Player is locked</error>" } }), "Player is locked", "MFL's plain refusal is kept");
   t.equal(M.why({ body: { error: "validation", details: [{ code: "bid_too_low", message: "Bids start at $1K." }] } }), "Bids start at $1K.", "a plain worker sentence is kept");
@@ -577,6 +578,24 @@ test("Decision N5: the bid limit is by the contract deadline (35 until it, 30 fr
   const at = (d) => Date.parse(d + "T12:00:00Z");
   t.equal(MK.bidMax(S("2026-09-06"), at("2026-09-05")), 35); t.equal(MK.bidMax(S("2026-09-06"), at("2026-09-06")), 30);
   t.equal(MK.bidMax(S(""), at("2026-08-20")), 35); t.equal(MK.bidMax(S(""), at("2026-12-07")), 30);
+});
+
+test("Item 6: an add the server can't answer for is unknown, never 'Nothing changed'; a rule refusal and a not-sent say so", async () => {
+  const crash = { status: 500, body: { ok: false, error: "Worker error: Cannot read properties of undefined", reason: "x" } };
+  const go = async (addAnswer, landed) => {
+    const a = boot({ mode: "fcfs" }); await market(a); a.W.addAnswer = addAnswer; a.W.addLanded = landed;
+    await a.click({ "data-act": "mkgo", "data-pid": "90004" }); await a.change({ "data-act": "mkadddrop" }, drop());
+    await a.click({ "data-act": "mkaddsend" }); await tick(40);
+    return text(a.html());
+  };
+  let tx = await go(crash, false);
+  t.match(tx, /Couldn’t confirm the add He isn’t on your MFL roster yet\. Check MFL before you try again\./);
+  t.doesNotMatch(tx, /Nothing changed|NOT added|Worker error|undefined/);
+  t.match(await go(crash, true), /Ronnie Quiet added On your roster · confirmed on MFL\./, "MFL's roster settles it");
+  tx = await go({ status: 409, body: { ok: false, error: "player_locked", message: "His game has started, so he can’t be added." } }, false);
+  t.match(tx, /Ronnie Quiet NOT added Nothing changed on MFL\. Why: His game has started/);
+  tx = await go({ status: 503, body: { ok: false, error: "identity_unavailable" } }, false);
+  t.match(tx, /Ronnie Quiet NOT added Nothing was sent to MFL\. Why: Couldn’t check your sign-in with MFL\./);
 });
 
 run("mobile2027_r14_market");

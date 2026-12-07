@@ -91,7 +91,7 @@ function browser(href, stored, answers) {
     localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } },
     fetch: (url, opts) => { calls.push({ url, opts }); const a = answers(url, opts); return Promise.resolve({ ok: a.status < 400, status: a.status, text: () => Promise.resolve(JSON.stringify(a.body)), headers: { get: () => a.ledger || "" } }); } };
   win.window = win;
-  vm.runInNewContext(SUBMIT, win);
+  vm.runInNewContext(fs.readFileSync(new URL("../apps/mobile2027/src/lib/format.js", import.meta.url), "utf8") + "\n;" + SUBMIT, win); /* format.js first, as the app loads them */
   return { win, calls, store, api: win.UPS2027.submit };
 }
 const CFGT = { workerBase: "https://ups-test.keith-creelman.workers.dev", leagueId: "25625", season: "2026" };
@@ -123,7 +123,7 @@ test("submit.js: MFL showing something else is 'different'; a refusal says why a
   t.equal(r2.state, "different"); t.deepEqual(r2.starters, ["16148"], "MFL's own lineup is what gets shown");
   const B3 = browser("https://x/m2/", { ups_mfl_user_id: "tok" }, () => ({ status: 403, body: { ok: false, error: "Cookie belongs to franchise 0001, cannot submit lineup for 0003" } }));
   const r3 = await B3.api.lineup(CFGT, "0003", 12, ["1"]);
-  t.equal(r3.state, "refused"); t.match(r3.reason, /Cookie belongs to franchise 0001/); t.equal(r3.text, "Your lineup on MFL is unchanged.");
+  t.equal(r3.state, "refused"); t.equal(r3.reason, "That sign-in is for another team."); t.equal(r3.text, "Your lineup on MFL is unchanged.");
   t.equal(B3.calls.filter((c) => c.url && c.url.includes("weeklyResults")).length, 0, "no read-back after a refusal");
   const B4 = browser("https://x/m2/", {}, () => { throw new Error("must not be called"); });
   const r4 = await B4.api.lineup(CFGT, "0003", 12, ["1"]);

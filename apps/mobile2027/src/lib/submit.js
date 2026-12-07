@@ -163,8 +163,10 @@
         // the worker's own week refusal (Keith 2026-12-06): nothing reached MFL
         if (/^week_(unverified|changed)$/.test(String(b.code || ""))) return Object.assign({ code: b.code, reason: plain(why), key: key }, NOT_SENT);
         // MFL didn't clearly answer the write (worker code write_uncertain), or the server failed without a readable answer: it may have saved
-        if (b.code === "write_uncertain" || (!r.body && r.status >= 500)) return unsure(key, week, b.why || ("HTTP " + r.status), b.commish_alerted);
-        return { state: "refused", title: "Lineup NOT submitted", text: "Your lineup on MFL is unchanged.", reason: plain(why), key: key };
+        var o = root.UPS2027.format.writeOutcome(r);
+        if (b.code === "write_uncertain" || o.kind === "unsure") return unsure(key, week, b.why || "The UPS server didn’t give a clear answer.", b.commish_alerted);
+        // item 6: sign-in and team problems say what to do; a league or MFL refusal keeps its own sentence
+        return { state: "refused", title: "Lineup NOT submitted", text: "Your lineup on MFL is unchanged.", reason: (o.kind === "failed" ? o.reason : root.UPS2027.format.ownerSentence(why)) || "No reason was given. Check MFL before you try again.", key: key };
       }
       // any week other than the one asked for is never shown as this lineup (Keith 2026-12-06; was future weeks only)
       if (String(b.week_used || "") !== String(week)) {
@@ -201,14 +203,20 @@
   function rosterMove(cfg, fid, pid, action) {
     var M = MOVES[action];
     if (!M) return Promise.resolve({ state: "refused", noTitle: "Not moved", text: "Nothing changed on MFL.", reason: "That move isn’t available" });
-    if (!token()) return Promise.resolve({ state: "refused", noTitle: M.no, text: "Nothing changed on MFL.", reason: "Not signed in" });
+    if (!token()) return Promise.resolve({ state: "refused", noTitle: M.no, text: "Nothing was sent to MFL.", reason: "Not signed in" });
     var key = newKey();
     return post(cfg, "/roster-workbench/action", { action: action, league_id: String(cfg.leagueId), season: String(cfg.season), franchise_id: fid, player_id: String(pid) }, key).then(function (r) {
       var b = r.body || {}, base = { key: key, okTitle: M.ok, noTitle: M.no, action: action };
       if (r.ok && b.ok && b.verification && b.verification.ok) return Object.assign(base, { state: "confirmed", text: "Confirmed on MFL." + balanceText(b) });   // Keith 2026-11-26: short; not the worker's message
       if (r.ok && (b.error_code === "MFL_WRITE_UNCONFIRMED" || (b.ok && !(b.verification && b.verification.ok)))) return Object.assign(base, { state: "unconfirmed", title: "Sent, not confirmed", text: "Not confirmed. Check MFL." });
-      return Object.assign(base, { state: "refused", text: "Nothing changed on MFL.", reason: plain(b.error || b.message || b.code || b.error_code) });
-    }, function (e) { return { state: "unconfirmed", title: "No answer", text: "Check MFL before trying again.", key: key, okTitle: M.ok, noTitle: M.no }; });
+      var o = root.UPS2027.format.writeOutcome(r);
+      if (o.kind === "unsure") return Object.assign(base, unsureMove());
+      return Object.assign(base, { state: "refused", text: o.kind === "failed" ? "Nothing was sent to MFL." : "Nothing changed on MFL.", reason: o.reason });
+    }, function (e) {
+      if (e && e.local) return { state: "refused", text: "Nothing was sent to MFL.", reason: String(e.message || e), key: key, okTitle: M.ok, noTitle: M.no };
+      return Object.assign(unsureMove(), { key: key, okTitle: M.ok, noTitle: M.no });
+    });
+    function unsureMove() { return { state: "unconfirmed", title: "Couldn’t confirm the move", text: root.UPS2027.format.UNSURE }; }
   }
 
   // ---- Trades v1 (Keith 2026-11-26): the classic app's routes (site/m/views/trade.js), two-team offers only ----

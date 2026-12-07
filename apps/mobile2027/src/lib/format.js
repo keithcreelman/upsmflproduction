@@ -147,9 +147,52 @@
   // league pages, and the one in 1.0's settings (the gear on Home). MFL's home page has no 2.0 link of its own.
   var SIGNIN_HOW = "On this phone, open your league on MFL while logged in and tap “Switch to App View.” In the app that opens, tap the gear on Home, then “Open UPS 2.0 (Beta).” This phone then stays signed in.";
   var SIGNIN_EXPIRED = "Your sign-in expired. Sign in again.";
+  // Item 6 (Keith 2026-12-06): "Say what happened and what the owner can do next. Keep rule refusals, operational errors, and uncertain results
+  // distinct." A change the server did not accept is one of three things, and they are never worded alike:
+  //   refused  a league or MFL rule said no. Nothing changed.
+  //   failed   it couldn't be checked or attempted. Nothing was sent to MFL.
+  //   unsure   it may or may not have happened. Never "nothing changed", never "try again" without looking first.
+  var UNSURE = "It may or may not have gone through. Check MFL before you try again.";
+  var NOT_SENT_WHY = {
+    waivers_inapp_disabled: "This is switched off in the app right now. Use MFL.",
+    temporarily_disabled: "This is switched off for now. Use MFL.",
+    identity_unavailable: "Couldn’t check your sign-in with MFL. Try again in a few minutes.",
+    season_unresolved: "Couldn’t read the season from MFL. Try again in a few minutes.",
+    roster_unverified: "Couldn’t read your roster from MFL. Try again in a few minutes.",
+    IR_ELIGIBILITY_UNKNOWN: "Couldn’t read MFL’s injury report, so IR couldn’t be checked. Try again in a few minutes.",
+    TAXI_HISTORY_UNREADABLE: "Couldn’t read his call-up history. Try again in a few minutes."
+  };
+  // the only server failures that say for certain what happened on MFL
+  var KNOWN_NO = { mfl_reject: 1, mfl_rejected: 1, MFL_WRITE_REJECTED: 1, MFL_WRITE_NOT_VERIFIED: 1, verify_mismatch: 1 };
+  // a server or MFL sentence an owner can read: no codes, file names, field names, markup or program errors
+  function ownerSentence(v) {
+    var t = String(v == null || typeof v === "object" ? "" : v).replace(/<\/?error>/gi, "").replace(/\s*\([^()]*league_context[^()]*\)/gi, "").trim();
+    if (!t || t.length > 400 || t.indexOf(" ") < 0 || t === t.toUpperCase()) return "";
+    return /[{}<>_|\\]|https?:|\bHTTP\b|cookie|worker|exception|\bfailed:|\[\]|[a-z]Id\b|undefined|\bnull\b|payload|\bD1\b|league_context|\w+Error\b/i.test(t) ? "" : t;
+  }
+  // r: { status, body } of an answer that was not a success. Returns { kind: "refused" | "failed" | "unsure", reason }.
+  function writeOutcome(r) {
+    var st = (r && Number(r.status)) || 0, b = r && r.body && typeof r.body === "object" ? r.body : null;
+    var codes = b ? [b.error_code, b.code, b.error].filter(function (x) { return typeof x === "string" && x; }) : [];
+    function has(list) { return codes.some(function (c) { return Object.prototype.hasOwnProperty.call(list, c); }); }
+    function failed(reason) { return { kind: "failed", reason: reason }; }
+    if (st === 401 || has({ MISSING_VIEWER_COOKIE: 1, unauthenticated: 1, session_expired: 1 })) return failed(SIGNIN_EXPIRED);
+    if (has({ FRANCHISE_MISMATCH: 1, not_your_team: 1 }) || (st === 403 && b && /belongs to franchise/i.test(String(b.error || "")))) return failed("That sign-in is for another team.");
+    for (var i = 0; i < codes.length; i++) if (Object.prototype.hasOwnProperty.call(NOT_SENT_WHY, codes[i])) return failed(NOT_SENT_WHY[codes[i]]);
+    if (!b) return st >= 400 && st < 500 ? failed("") : { kind: "unsure", reason: "" };
+    // "MFL rejected it" without any answer from MFL is a dropped connection, not a rejection
+    if (has({ mfl_reject: 1 }) && b.mfl_status !== undefined && !(Number(b.mfl_status) > 0)) return { kind: "unsure", reason: "" };
+    if (st >= 500 && !has(KNOWN_NO)) return { kind: "unsure", reason: "" };
+    if (has({ MFL_WRITE_NOT_VERIFIED: 1 })) return { kind: "refused", reason: /off-season/i.test(String(b.error || "")) ? "MFL didn’t make the change. MFL may be blocking taxi moves right now." : "MFL didn’t make the change." };
+    var details = b.error === "validation" && Array.isArray(b.details) ? b.details.map(function (x) { return ownerSentence(x && x.message); }).filter(Boolean).join(" ") : "";
+    var mfl = typeof b.mfl_response === "string" ? b.mfl_response : "";
+    var said = details || ownerSentence(b.message) || ownerSentence(b.error) || ownerSentence(mfl);
+    if (has({ MFL_WRITE_REJECTED: 1 })) said = ownerSentence(String(b.error || "").replace(/^MFL refused the \w+ action:\s*/i, "")) || ownerSentence(b.message) || "MFL refused it.";
+    return { kind: "refused", reason: said };
+  }
   // #1572 review: on a view-only copy (config writes: false) every sign-in prompt says the copy can't change anything (app.js sets it once at start)
   var VIEW_ONLY = false;
   function setViewOnly(v) { VIEW_ONLY = !!v; }
   function signIn(what) { return VIEW_ONLY ? "<b>View only: this review copy can’t change anything.</b>" : "<b>Sign in to " + esc(what) + '.</b> <button class="link" data-act="about">How</button>'; }
-  return { signIn: signIn, setViewOnly: setViewOnly, SIGNIN_HOW: SIGNIN_HOW, SIGNIN_EXPIRED: SIGNIN_EXPIRED, divName: divName, str: str, money: money, esc: esc, plain: plain, flipName: flipName, posGroup: posGroup, POS_ORDER: POS_ORDER, etStamp: etStamp, ageText: ageText, noLeague: noLeague, etRecorded: etRecorded, etRange: etRange, etKickoff: etKickoff, dateLabel: dateLabel, commonCode: commonCode };
+  return { signIn: signIn, setViewOnly: setViewOnly, SIGNIN_HOW: SIGNIN_HOW, SIGNIN_EXPIRED: SIGNIN_EXPIRED, UNSURE: UNSURE, ownerSentence: ownerSentence, writeOutcome: writeOutcome, divName: divName, str: str, money: money, esc: esc, plain: plain, flipName: flipName, posGroup: posGroup, POS_ORDER: POS_ORDER, etStamp: etStamp, ageText: ageText, noLeague: noLeague, etRecorded: etRecorded, etRange: etRange, etKickoff: etKickoff, dateLabel: dateLabel, commonCode: commonCode };
 });

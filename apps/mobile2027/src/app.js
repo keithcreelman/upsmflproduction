@@ -1822,17 +1822,22 @@
     S.mk.busy = true; render(true);
     var name = mkName(ad.pid), head = { okTitle: name + " added", noTitle: name + " NOT added" };
     function done() { S.mk.ad = null; S.profile = null; S.penalty = { state: "idle" }; loadCore(); loadMarket(true); }
+    // item 6: no clear answer. MFL's roster is read; if he isn't there it may still be on its way, so the answer stays unknown
+    function look(key) {
+      TT().rosterIds(cfg, me).then(function (ids) {
+        if (ids.indexOf(String(ad.pid)) >= 0) return mkResult(Object.assign(head, { state: "confirmed", text: "On your roster · confirmed on MFL.", key: key }), done);
+        mkResult(Object.assign(head, { state: "unconfirmed", title: "Couldn’t confirm the add", text: "He isn’t on your MFL roster yet. Check MFL before you try again.", key: key }));
+      }, function () { mkResult(Object.assign(head, { state: "unconfirmed", title: "Couldn’t confirm the add", text: U.format.UNSURE, key: key })); });
+    }
     WV().add(cfg, me, ad.pid, ad.drop ? [ad.drop] : []).then(function (res) {
       var o = M.addOutcome(res);
-      if (o.state === "refused") return mkResult(Object.assign(head, { state: "refused", text: "Nothing changed on MFL.", reason: o.reason, key: res.key }), mkBack("mkadd"));
+      if (o.unsure) return look(res.key);
+      if (o.state === "refused") return mkResult(Object.assign(head, { state: "refused", text: o.sent === false ? "Nothing was sent to MFL." : "Nothing changed on MFL.", reason: o.reason, key: res.key }), mkBack("mkadd"));
       if (o.state === "confirmed") return mkResult(Object.assign(head, { state: "confirmed", text: "On your roster · confirmed on MFL." + U.submit.balanceText(res.body), key: res.key }), done);
       mkResult(Object.assign(head, { state: "unconfirmed", title: o.state === "different" ? "MFL shows something different" : "Sent, not confirmed", text: "Check your roster before trying again.", key: res.key }), done);
     }, function (e) {
-      var lost = String((e && e.message) || e);
-      TT().rosterIds(cfg, me).then(function (ids) {
-        if (ids.indexOf(String(ad.pid)) >= 0) return mkResult(Object.assign(head, { state: "confirmed", text: "On your roster · confirmed on MFL." }), done);
-        mkResult(Object.assign(head, { state: "unconfirmed", title: "No answer", text: "He isn’t on your MFL roster. Check MFL before trying again." }));
-      }, function () { mkResult(Object.assign(head, { state: "unconfirmed", title: "No answer", text: "Check MFL before trying again." })); });
+      if (e && e.local) return mkResult(Object.assign(head, { state: "refused", text: "Nothing was sent to MFL.", reason: String(e.message || e) }), mkBack("mkadd"));
+      look();
     });
   }
   function mkGo(pid) {

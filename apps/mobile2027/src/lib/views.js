@@ -483,7 +483,8 @@
     if (r.kind === "trade") return r.state === "unconfirmed" ? "Check MFL before trying again." : "";   // Trades v1: the lineup hints don't apply
     if (r.uncertain) return r.alerted ? "The commissioner has been told." : "";   // item 2: the message already says to check MFL first
     var why = String(r.reason || "");
-    if (/cookie|sign in|signed in|MFL_USER_ID|401|403/i.test(why)) return "Sign in with your own team.";
+    if (why === F.SIGNIN_EXPIRED) return F.SIGNIN_HOW;   // item 6: say what to do next
+    if (/cookie|sign in|signed in|another team|MFL_USER_ID|401|403/i.test(why)) return "Sign in with your own team.";
     if (/bye/i.test(why)) return "Bench the bye-week player.";
     if (/lock|kick/i.test(why)) return "His game has started.";
     return r.state === "unconfirmed" ? "Check MFL before trying again." : "";
