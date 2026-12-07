@@ -949,7 +949,9 @@
       return held ? held : U.submit.lineup(cfg, t.id, wk, starters, future ? { future: true } : null);
     }).then(function (r) {
       r.fid = t.id; S.submit = r;
-      // Keith 2026-12-07 (#1649 review): a week refusal shows no MFL button ("Set it on MFL" removed); Classic and Game Day show none either.
+      // Keith 2026-12-07: a rollover refusal shows no MFL button (#1649 review). A week that couldn't be confirmed says "set it on MFL", so it
+      // keeps the button (decision N6), as on 1.0 and Game Day.
+      if (r.code === "week_unverified") { r.link = S.mflLineupUrl; r.linkText = "Set it on MFL"; }
       // Item 2 (Keith 2026-12-06/07): it may have saved, so look first: MFL's Lineup Details for this team and the week that was sent
       if (r.uncertain) { r.link = mflLineupDetailsUrl(t.id, r.week || wk); r.linkText = "Check on MFL"; }
       if (future) {
