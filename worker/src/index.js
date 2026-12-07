@@ -4,6 +4,7 @@ import { reportedParams, readReported } from "./nfl_reported.js";
 import { handleHallRequest } from "./hall.js";
 import { taxiEligibility, taxiPermanent, taxiCutVerdict, TAXI_LEGACY_SEASON, TAXI_TRACKED_FROM_SEASON } from "./taxi_rule.js";
 import { applyRankPending } from "./rank_pending.js";
+import { playerSeasonsId, readPlayerSeasons } from "./player_seasons.js";
 import { handleFpaRequest } from "./fpa_engine.js";
 import { handleLineupMatchups } from "./lineup_matchups.js";
 import { mflCookieHeader } from "./mfl_cookie.js";
@@ -20123,6 +20124,7 @@ const upsWorker = {
         // Reports › Lineup check (Keith 2026-12-04): 12 MFL lineup reads + a few small D1 reads per miss, so one copy per 5 minutes.
         ["/api/lineup-check", 300],
         ["/api/mym-used", 300],
+        ["/api/player-seasons", 300],
       ]);
       const STAT_CACHE_PATHS = new Set(STAT_CACHE_TTL.keys());
       let statCacheKey = null;
@@ -20523,6 +20525,21 @@ const upsWorker = {
                                  team_off: tt.team_off != null ? tt.team_off : null, team_def: tt.team_def != null ? tt.team_def : null };
           }
           return statOk({ ...base, weeks: Object.values(weeks).sort((a, b) => a.week - b.week) });
+        } catch (e) {
+          return jsonOut(500, { ok: false, error: String(e && e.message || e) });
+        }
+      }
+
+      // ── GET /api/player-seasons?mfl_id=N ──
+      // The player card's finished seasons (weeks, points, position ranks) from
+      // the season summary table; ./player_seasons.js says why that table.
+      if (path === "/api/player-seasons" && request.method === "GET") {
+        try {
+          const db = env.UPS_MFL_DB;
+          if (!db) return jsonOut(503, { ok: false, reason: "D1 not bound" });
+          const pid = playerSeasonsId(url.searchParams.get("mfl_id"));
+          if (pid == null) return jsonOut(400, { ok: false, error: "mfl_id required" });
+          return statOk(await readPlayerSeasons(db, pid));
         } catch (e) {
           return jsonOut(500, { ok: false, error: String(e && e.message || e) });
         }
