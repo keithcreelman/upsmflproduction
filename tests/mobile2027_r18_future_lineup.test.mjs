@@ -69,7 +69,7 @@ const weeklyOf = (w, fid, ids) => ({ weeklyResults: { week: String(w), matchup: 
 test("submit.js: a future week is sent with intent \"future\", confirmed only from MFL's read-back of THAT week; any other week used is never shown as it", async () => {
   const B1 = browser((url, o) => o.method === "POST" ? { status: 200, body: { ok: true, week_used: "13", week_source: "client_future_checked" } } : { status: 200, body: weeklyOf(13, "0003", ["16148"]) });
   const r = await B1.api.lineup(CFGT, "0003", 13, ["16148"], { future: true });
-  t.deepEqual(JSON.parse(B1.calls.find((c) => c.opts && c.opts.method === "POST").opts.body), { franchiseId: "0003", week: "13", starters: ["16148"], intent: "future" });
+  t.deepEqual(JSON.parse(B1.calls.find((c) => c.opts && c.opts.method === "POST").opts.body), { franchiseId: "0003", week: "13", starters: ["16148"], intent: "future", client: "ups2" });
   t.equal(new URL(B1.calls.find((c) => c.url.includes("weeklyResults")).url).searchParams.get("W"), "13", "the read-back is that week");
   t.equal(r.state, "confirmed"); t.equal(r.title, "Week 13 lineup set"); t.equal(r.text, "Confirmed on MFL · week 13.");
   const B2 = browser((url, o) => o.method === "POST" ? { status: 200, body: { ok: true, week_used: "12" } } : { status: 200, body: weeklyOf(12, "0003", ["16148"]) });
