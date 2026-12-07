@@ -987,8 +987,9 @@
     if (!hit.length && byeOf && byeOf[c] === week) return { ko: null, why: "bye" };
     return { ko: null, why: "no_kickoff" };   // not listed, or listed twice: not trusted
   }
-  function projectionSlot(S, p) {
-    var wk = S.model && S.model.week, season = S.model && Number(S.model.season), label = (wk ? "Week " + wk + " " : "") + "Proj.";
+  // `week`: a later week being set on Team › Lineup; without it, the current week
+  function projectionSlot(S, p, week) {
+    var wk = week || (S.model && S.model.week), season = S.model && Number(S.model.season), label = (wk ? "Week " + wk + " " : "") + "Proj.";
     var none = function (why) { return { label: label, value: null, text: NOT_AVAILABLE, why: why, provider: null, capturedAt: null, kickoff: null }; };
     var rec = S.intel && S.intel.proj && wk ? S.intel.proj[wk] : null;
     if (!rec) return none("no_read");
