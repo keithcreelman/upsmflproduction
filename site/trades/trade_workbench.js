@@ -1918,6 +1918,94 @@
     }
   }
 
+  // ── Trading closed ──────────────────────────────────────────────────────
+  // The worker's reading of MFL's own trade lock (GET /api/league-events `trade_lock`). MFL refuses offers while it is on,
+  // so the controls that send a new offer, a counter or a 3-way are off and say so. A lock that could not be read is NOT
+  // treated as closed. Accept, Revoke and Decline are not changed here.
+  var tradeLock = null;
+
+  function resolveLeagueEventsApiUrl() {
+    var u = new URL(resolveTradeOffersApiUrl(), window.location.href);
+    u.search = "";
+    u.hash = "";
+    u.pathname = String(u.pathname || "").replace(/\/trade-offers\/?$/i, "/api/league-events");
+    var ctx = getLeagueContext();
+    if (ctx.leagueId) u.searchParams.set("L", ctx.leagueId);
+    u.searchParams.set("season", ctx.season || String(new Date().getFullYear()));
+    u.searchParams.set("from", "today");
+    u.searchParams.set("limit", "1");
+    return u.toString();
+  }
+
+  async function loadTradeLock() {
+    try {
+      var res = await fetch(resolveLeagueEventsApiUrl(), { credentials: "omit", cache: "no-store" });
+      if (!res.ok) return;
+      var data = await res.json();
+      tradeLock = (data && data.trade_lock) || null;
+    } catch (e) {
+      return;
+    }
+    applyTradeClosedUi();
+  }
+
+  function reopensAt(lk) {
+    var end = Number(lk.end_unix) || 0;
+    if (!end) return 0;
+    var blocks = (lk.events || []).filter(function (e) { return e && !e.inert && Number(e.start_unix) > 0; });
+    for (var more = true; more;) {
+      more = false;
+      for (var i = 0; i < blocks.length; i++) {
+        var from = Number(blocks[i].start_unix), to = Number(blocks[i].end_unix) || 0;
+        if (from > end || (to && to <= end)) continue;
+        if (!to) return 0;   // another block with no end takes over: there is no date to state
+        end = to; more = true;
+      }
+    }
+    return end;
+  }
+
+  function tradeClosedNotice(nowMs) {
+    var lk = tradeLock;
+    if (!lk) return "";
+    var now = (nowMs || Date.now()) / 1000, start = Number(lk.start_unix) || 0;
+    if (!(lk.state === "closed" || (lk.state === "upcoming" && start && now >= start))) return "";
+    var until = reopensAt(lk);
+    if (!until) return "Trading is closed until the offseason.";
+    if (now >= until) return "";
+    var p = {};
+    new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+      .formatToParts(new Date(until * 1000)).forEach(function (x) { p[x.type] = x.value; });
+    return "Trading is closed. It reopens " + p.weekday + ", " + p.month + " " + p.day + ", " + p.hour + ":" + p.minute + " " + p.dayPeriod + " ET.";
+  }
+
+  function renderTradeClosedNotes(notice) {
+    ["twbTradeClosedBanner", "twbTradeClosedNote"].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      el.textContent = notice;
+      el.hidden = !notice;
+    });
+    var open3 = document.getElementById("twb3wOpenBtn");
+    if (open3) open3.disabled = !!notice;
+  }
+
+  function applyTradeClosedUi() {
+    renderTradeClosedNotes(tradeClosedNotice());
+    if (state.uiReady) renderSummary();
+    if (tw3) render3WayPanel();
+  }
+
+  // The last check before anything is sent: a page left open across the deadline still has its buttons on.
+  function refuseWhileTradingClosed() {
+    var notice = tradeClosedNotice();
+    if (!notice) return false;
+    renderTradeClosedNotes(notice);
+    setSubmitStatus(notice, "warn");
+    renderSummary();
+    return true;
+  }
+
   function normalizeOfferStatus(v) {
     var s = safeStr(v).toUpperCase();
     return s || "PENDING";
@@ -4313,6 +4401,7 @@
 
   async function submitOfferToQueue() {
     if (state.submit.busy) return;
+    if (refuseWhileTradingClosed()) return;
     setAcceptDebug(null);
     var payload = buildTradePayload();
     var leftTeam = getTeamById(state.leftTeamId);
@@ -4459,6 +4548,7 @@
 
   async function retryLastSubmitRequest() {
     if (state.submit.busy) return;
+    if (refuseWhileTradingClosed()) return;
     setAcceptDebug(null);
     if (!state.submit.lastRequestBody || !state.submit.lastRequestUrl) {
       submitOfferToQueue();
@@ -6796,7 +6886,9 @@
     var intent = getPrimarySubmitIntent(payload);
     var secondaryActions = getSecondarySubmitActions();
     var isBusy = !!state.submit.busy || !!state.offers.actionBusy;
-    els.submitOfferBtn.disabled = isBusy || !!intent.disabled;
+    var closed = tradeClosedNotice();
+    renderTradeClosedNotes(closed);
+    els.submitOfferBtn.disabled = isBusy || !!intent.disabled || (!!closed && intent.mode === "submit");
     els.submitOfferBtn.textContent = isBusy ? intent.busyLabel : intent.label;
     els.submitOfferBtn.setAttribute("data-submit-intent", intent.mode);
     if (els.submitSecondaryRow && els.submitCounterBtn && els.submitRejectBtn) {
@@ -6809,7 +6901,7 @@
       var counterAction = actionMap.counter || null;
       var rejectAction = actionMap.reject || null;
       els.submitCounterBtn.hidden = !counterAction;
-      els.submitCounterBtn.disabled = isBusy || !!(counterAction && counterAction.disabled);
+      els.submitCounterBtn.disabled = isBusy || !!closed || !!(counterAction && counterAction.disabled);
       if (counterAction) els.submitCounterBtn.textContent = counterAction.label;
       els.submitRejectBtn.hidden = !rejectAction;
       els.submitRejectBtn.disabled = isBusy || !!(rejectAction && rejectAction.disabled);
@@ -6818,7 +6910,7 @@
     if (els.submitRetryBtn) {
       var showRetry = !!state.submit.canRetry;
       els.submitRetryBtn.hidden = !showRetry;
-      els.submitRetryBtn.disabled = isBusy;
+      els.submitRetryBtn.disabled = isBusy || !!closed;
     }
     els.submitOfferStatus.textContent = state.submit.message || "No offer submitted yet.";
     els.submitOfferStatus.className = "twb-summary-note";
@@ -7689,6 +7781,7 @@
   }
   function open3WayBuilder() {
     if (!state.data || !((state.data.teams || []).length)) return;
+    if (refuseWhileTradingClosed()) return;
     tw3 = tw3Fresh();
     tw3.aFid = pad4(state.leftTeamId || getActiveFranchiseId() || (state.data.teams[0] && state.data.teams[0].franchise_id) || "");
     render3WayPanel();
@@ -7851,10 +7944,10 @@
         '<textarea class="twb-3w-notes" id="twb3wNotes" rows="2" maxlength="500" placeholder="Add a note for the other two teams…">' + escapeHtml(tw3.notes) + "</textarea></label>" +
       (tw3.status ? '<div class="twb-3w-status is-' + escapeHtml(tw3.statusTone || "info") + '">' + escapeHtml(tw3.status) + "</div>" : "") +
       '<div class="twb-3w-foot">' +
-        '<div class="twb-3w-foot-note">When you send, the other two teams get a Discord DM to Accept or Decline. Once both accept, the commish runs it as linked MFL trades.</div>' +
+        '<div class="twb-3w-foot-note">' + escapeHtml(tradeClosedNotice() || "When you send, the other two teams get a Discord DM to Accept or Decline. Once both accept, the commish runs it as linked MFL trades.") + "</div>" +
         '<div class="twb-3w-foot-btns">' +
           '<button type="button" class="twb-btn twb-btn-ghost" id="twb3wCancelBtn">Cancel</button>' +
-          '<button type="button" class="twb-btn twb-btn-primary" id="twb3wSubmitBtn"' + (st.canSubmit ? "" : " disabled") + ">" + (tw3.submitting ? "Sending…" : "Send 3-way") + "</button>" +
+          '<button type="button" class="twb-btn twb-btn-primary" id="twb3wSubmitBtn"' + (st.canSubmit && !tradeClosedNotice() ? "" : " disabled") + ">" + (tw3.submitting ? "Sending…" : "Send 3-way") + "</button>" +
         "</div>" +
       "</div>";
     tw3WireBody(body);
@@ -7884,7 +7977,7 @@
       warn.parentNode.removeChild(warn);
     }
     var submit = document.getElementById("twb3wSubmitBtn");
-    if (submit) submit.disabled = !st.canSubmit;
+    if (submit) submit.disabled = !st.canSubmit || !!tradeClosedNotice();
     tw3Reflow();
   }
   function tw3WireDestPills(scope) {
@@ -7914,7 +8007,7 @@
         tw3.cap[giver] = tw3.cap[giver] || {};
         tw3.cap[giver][dest] = v;
         var submit = document.getElementById("twb3wSubmitBtn");
-        if (submit) submit.disabled = !tw3State().canSubmit; // cap doesn't gate, but stay fresh
+        if (submit) submit.disabled = !tw3State().canSubmit || !!tradeClosedNotice(); // cap doesn't gate, but stay fresh
       });
     }
   }
@@ -8027,6 +8120,8 @@
   }
   async function tw3Submit() {
     if (!tw3 || tw3.submitting) return;
+    var closed = tradeClosedNotice();
+    if (closed) { tw3SetStatus(closed, "warn"); render3WayPanel(); return; }
     var st = tw3State();
     if (!st.canSubmit) { tw3SetStatus("All three teams need to be in the deal (at least two movements).", "warn"); render3WayPanel(); return; }
     var ctx = getLeagueContext();
@@ -8728,6 +8823,7 @@
   // submitOfferToQueue (the existing direct-MFL path) is completely unmodified by this addition.
   async function submitStagedOfferToQueue() {
     if (state.submit.busy) return;
+    if (refuseWhileTradingClosed()) return;
     var payload = buildTradePayload();
     var leftTeam = getTeamById(state.leftTeamId);
     var rightTeam = getTeamById(state.rightTeamId);
@@ -8815,6 +8911,7 @@
       init3WayTrade();
       state.uiReady = true;
       rerender();
+      loadTradeLock();
       await refreshBannerOffers(true);
       await hydrateOfferFromUrlIfNeeded();
 
