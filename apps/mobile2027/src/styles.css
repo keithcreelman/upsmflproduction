@@ -1370,9 +1370,12 @@ button:not(:disabled):not([aria-disabled="true"]):active{background-color:var(--
 /* Keith 2026-12-04 ("these look off center and likely could use their own box"): the links are one bordered strip of equal, centered cells,
    like the switches; "All matchups" no longer carries the old button's bottom margin (that set it higher than its neighbor) */
 /* Keith 2026-12-06 (layout D): one quiet row of text links (no box, no heading), set apart from the game cards by spacing and weight */
-.sclinks{display:flex;flex-wrap:wrap;align-items:center;column-gap:12px;margin:2px 0 6px}
-.sclinks .link{min-height:44px;margin:0;padding:0;border:0;background:transparent;display:inline-flex;align-items:center;font-size:13px;font-weight:500;line-height:1.2;color:var(--ac);white-space:nowrap}
-.sclinks .link.on{color:var(--tx)}
+.sclinks{display:flex;gap:6px;margin:2px 0 12px}
+.scl{all:unset;box-sizing:border-box;cursor:pointer;flex:1 1 0;min-width:0;min-height:44px;padding:4px 6px;border:1px solid var(--bd);border-radius:10px;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;text-align:center;line-height:1.2;color:var(--ac)}
+.scl b{font-size:13px;font-weight:700}
+.scl small{font-size:12px;color:var(--mu);font-variant-numeric:tabular-nums;white-space:nowrap}
+.scl.on{color:var(--tx);border-color:var(--ac)}
+.scl:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
 /* the header's Week label is the week picker */
 .scwk{display:inline-flex;align-items:center;gap:2px;min-height:44px;margin:-14px 0;padding:0 2px 0 0;border:0;background:transparent;font-size:13px;font-weight:700;color:var(--ac);vertical-align:middle}
 .scwk .go{font-size:12px}

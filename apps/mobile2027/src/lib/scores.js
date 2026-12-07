@@ -203,11 +203,12 @@
     return { rank: 1 + all.filter(function (y) { return m(y) > m(me); }).length, of: all.length, rec: beat + "-" + (all.length - 1 - beat - tie) + (tie ? "-" + tie : ""), proj: proj };
   }
   function ord(n) { var s = ["th", "st", "nd", "rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
+  // Keith 2026-12-06: the links row as boxes (equal width, one row); a box with a second line shows the rank or the game being viewed
   function links(S, c, P, sel, other) {
-    var r = apRank(S, c);
-    var ap = r ? btn("scapfull", "link", ' aria-label="' + esc("All-Play: " + ord(r.rank) + " of " + r.of + ", " + r.rec + (r.proj ? " projected" : "") + ". Open the full table") + '"', "All-Play " + ord(r.rank) + " · " + r.rec) : "";
-    return '<div class="sclinks">' + ap + (P.rest.length ? btn("scall", "link" + (other ? " on" : ""), "", other ? "All matchups · " + esc(abbr(S, sel[0]) + "–" + abbr(S, sel[1])) : "All matchups") : "") +
-      btn("scnfl", "link", "", "NFL scores") + (S.nflRoutes === false ? "" : btn("scrules", "link", "", "Scoring")) + "</div>";
+    var r = apRank(S, c), box = function (a, cls, attrs, label, sub) { return btn(a, "scl" + (cls ? " " + cls : ""), attrs, "<b>" + label + "</b>" + (sub ? "<small>" + sub + "</small>" : "")); };
+    var ap = r ? box("scapfull", "", ' aria-label="' + esc("All-Play: " + ord(r.rank) + " of " + r.of + ", " + r.rec + (r.proj ? " projected" : "") + ". Open the full table") + '"', "All-Play", ord(r.rank) + " · " + r.rec) : "";
+    return '<div class="sclinks">' + ap + (P.rest.length ? box("scall", other ? "on" : "", "", "All matchups", other ? esc(abbr(S, sel[0]) + "–" + abbr(S, sel[1])) : "") : "") +
+      box("scnfl", "", "", "NFL scores") + (S.nflRoutes === false ? "" : box("scrules", "", "", "Scoring")) + "</div>";
   }
   // The full All-Play table, as a sheet from the links row
   function apSheet(S, h) {

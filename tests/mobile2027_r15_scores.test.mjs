@@ -227,7 +227,7 @@ test("Open scores: League › Scores (Standings beside it); the team's games, Al
   const sh = text(a.html().split('aria-label="All matchups"')[1] || "");
   t.match(sh, /All matchups · Week \d+ Show games for Blake Bombers \(you\)[^]*? The Long Haulers Blake Bombers 28\.5 – 18\.0 Gride Blake Bombers 28\.5 – 30\.0 CBP Gride 18\.0 – 30\.0 CBP/, "every game, the team's first");
   await a.click({ "data-act": "scpick", "data-v": "0003|0002" });
-  t.match(text(a.html()), /All matchups · GRID–DBCA NFL scores/, "the link says which league game is open");
+  t.match(text(a.html()), /All matchups ?GRID–DBCA ?NFL scores/, "the box says which league game is open");
   t.match(text(a.html()), /Gride 4-7 · 1 left · 30 min 18\.0 Proj 22\.5 Live CBP 6-5-1 · All played 30\.0 Proj –/, "any league game opens the same way");
   t.equal(a.W.posts.length, 0);
 });
@@ -353,7 +353,7 @@ test("Scores week picker (Keith 2026-11-28): current week, played weeks folded; 
 
 test("NFL scores (Keith 2026-11-28, from ESPN's sheet): the week's NFL games, live first, then to come, then final; the clock, the winner, your starters per game; records from finals", async () => {
   const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "league" }); await tick(60);
-  t.match(a.html(), /<button class="link" data-act="scnfl">NFL scores<\/button>/);   // D-03: a link on the Scores links line
+  t.match(a.html(), /<button class="scl" data-act="scnfl"><b>NFL scores<\/b><\/button>/);   // D-03: a link on the Scores links line
   await a.click({ "data-act": "scnfl" }); await tick(40);
   const sh = a.html().split('aria-label="NFL scores"')[1] || "", tx = text(sh);
   t.match(tx, /NFL scores · Week \d+ Close Live Bills 14 Chiefs 10 Live · 20 min left Still to play Steelers Browns 1 starter of yours Final Seahawks 20 49ers 27 Final 2 starters of yours/, "live, then to come, then final; away team first; your starters per game (Judkins CLE; Purdy SF and Shaheed SEA)");
@@ -427,7 +427,7 @@ test("Scoring settings (Keith 2026-11-28: \"a scoring settings page accessible f
     P("CC", "Receptions", "RB", R(0, 99, "0–99"), { kind: "each", value: 0.8 }), P("CC", "Receptions", "TE", R(0, 99, "0–99"), { kind: "each", value: 1.5 }), P("CC", "Receptions", "QB|WR|DT|CB", R(0, 99, "0–99"), { kind: "each", value: 1 }),
     P("TK", "Tackles", "DT", R(0, 99, "0–99"), { kind: "each", value: 1.5 }), P("TK", "Tackles", "CB", R(0, 99, "0–99"), { kind: "each", value: 1.3 })] };
   const a = await boot2({ rules }); await a.click({ "data-act": "nav", "data-v": "league" }); await tick(60);
-  t.match(a.html(), /<button class="link" data-act="scnfl">NFL scores<\/button><button class="link" data-act="scrules">Scoring<\/button><\/div>/, "beside NFL scores on Scores (the links line, D-03)");
+  t.match(a.html(), /<button class="scl" data-act="scnfl"><b>NFL scores<\/b><\/button><button class="scl" data-act="scrules"><b>Scoring<\/b><\/button><\/div>/, "beside NFL scores on Scores (the links line, D-03)");
   t.equal(a.W.rulesReads.length, 0, "not read until opened");
   await a.click({ "data-act": "scrules" }); await tick(40);
   const sh = a.html().split('aria-label="Scoring settings"')[1] || "", tx = text(sh);
@@ -549,7 +549,7 @@ test("Beta target (Keith 11-29, read/write on the real league): the production w
   // Keith 2026-12-03 ("Get rid of the real league nonsense up top"): no bar on the live Beta, only the notch's room
   t.doesNotMatch(text(a.html()), /real league|moves are real/i, "no real-league bar"); t.match(a.html(), /<div class="envbar bare" aria-hidden="true"><\/div>/);
   await a.click({ "data-act": "nav", "data-v": "league" }); await tick(60);
-  t.match(a.html(), /<button class="link" data-act="scnfl">NFL scores<\/button><\/div>/, "no Scoring settings (its route isn't on production yet)"); t.doesNotMatch(a.html(), /data-act="scrules"/);
+  t.match(a.html(), /<button class="scl" data-act="scnfl"><b>NFL scores<\/b><\/button><\/div>/, "no Scoring settings (its route isn't on production yet)"); t.doesNotMatch(a.html(), /data-act="scrules"/);
   await a.click({ "data-act": "scnfl" }); await tick(40);
   t.equal(a.W.espnReads.length, 0, "ESPN's scoreboard route isn't asked for");
   t.match(text(a.html()), /Scores: MFL\./, "MFL's schedule, said plainly");
@@ -572,7 +572,7 @@ test("Bench folds away, All-Play by live and by projection, and the team picker"
   t.doesNotMatch(text(a.html()), /W\. Anderson DL · HOU/, "the bench is folded by default");
   await a.click({ "data-act": "scbench" }); t.match(text(a.html()), /W\. Anderson DL · HOU/, "one tap opens it");
   await a.click({ "data-act": "scbench" }); t.doesNotMatch(text(a.html()), /W\. Anderson DL · HOU/, "and folds it again");
-  t.match(a.html(), /<button class="link" data-act="scapfull" aria-label="All-Play: 2nd of 3, 1-1\. Open the full table">All-Play 2nd · 1-1<\/button>/, "layout D: All-Play is the first link, with the rank and record");
+  t.match(a.html(), /<button class="scl" data-act="scapfull" aria-label="All-Play: 2nd of 3, 1-1\. Open the full table"><b>All-Play<\/b><small>2nd · 1-1<\/small><\/button>/, "layout D: All-Play is the first link, with the rank and record");
   await a.click({ "data-act": "scapfull" }); t.match(a.html(), /role="dialog" aria-modal="true" aria-label="All-Play"/, "one tap opens the full table");
   const ap = sec(a.html(), "All-Play record vs every team");
   t.match(ap, /1 CBP 30\.0 2-0 2 Blake Bombers 28\.5 1-1 3 Gride 18\.0 0-2/, "by live points");
@@ -1517,12 +1517,12 @@ test("site review D-03 + Keith 12-06 layout D: one quiet line of links, the team
   const h = a.html(), at = (re) => h.search(re);
   const links = at(/<div class="sclinks">/), games = at(/class="scgames"/), mu = at(/class="card scmu"/);
   t.ok(links >= 0 && links < games && games < mu, "links, games, then the matchup (" + [links, games, mu].join(" < ") + ")");
-  t.match(h, /<div class="sclinks"><button class="link" data-act="scapfull"[^>]*>All-Play [^<]+<\/button><button class="link" data-act="scall">All matchups<\/button><button class="link" data-act="scnfl">NFL scores<\/button>/, "All-Play, All matchups, NFL scores");
+  t.match(h, /<div class="sclinks"><button class="scl" data-act="scapfull"[^>]*><b>All-Play<\/b><small>[^<]+<\/small><\/button><button class="scl" data-act="scall"><b>All matchups<\/b><\/button><button class="scl" data-act="scnfl"><b>NFL scores<\/b><\/button>/, "All-Play, All matchups, NFL scores as boxes (Keith 12-06)");
   t.doesNotMatch(h, /ctxbar scctx|data-act="scteam"|class="scbtns"|class="scgcap"|class="scic"|data-act="scmx"/, "no picker row, caption, team icons or Details bar");
   t.match(h, /<button class="scwk" data-act="scweeks" aria-label="Week \d+, current\. Change week">Week \d+<span class="go" aria-hidden="true">▾<\/span><\/button>/, "the header's Week is the week picker");
   await a.click({ "data-act": "scweeks" }); t.match(a.html(), /aria-label="Choose a week"/, "and opens the week sheet");
   const css = fs.readFileSync(path.join(SRC, "styles.css"), "utf8");
-  t.match(css, /\.scg\.on\{border:2px solid var\(--ac\)/, "the open game has a blue outline");
+  t.match(css, /\.scg\.on\{border:2px solid var\(--ac\)/, "the open game has a blue outline"); t.match(css, /\.scl\{[^}]*border:1px solid var\(--bd\);border-radius:10px/, "the links are boxes");
 });
 
 await run("mobile2027_r15_scores");
