@@ -192,9 +192,10 @@
         '<span class="mu sm">' + esc(lv.proj) + "</span></div>";
     }
     if (o.live && !past && S.view === "lineup" && p.status === "active") {
-      // the lock sits on the status line (no extra row line); "game times not loaded" or "game not known" is not a lock to announce
+      // two questions, two lines: the lineup lock beside his club, the game's state with its score below. "Game times not loaded" or "game not
+      // known" is not a lock to announce
       var lk = PL.lockOf(S, p, wk), lock = lk.locked && (/started|final/i.test(lk.why) || (lv && lv.tag)) ? ' · <span class="llock">🔒 Locked</span>' : "";
-      if (lv && lv.tag) small = nw(team) + ' · <b class="lst ' + lv.cls + '">' + lv.tag + "</b>" + lock + (lv.line ? ' <span class="lln">' + esc(lv.line) + "</span>" : "");
+      if (lv && lv.tag) small = nw(team) + lock + ' <span class="lln"><b class="lst ' + lv.cls + '">' + lv.tag + "</b>" + (lv.line ? " " + esc(lv.line) : "") + "</span>";
       else small += lock;
     }
     if (o.planned) chips.push(chip("pl", esc(o.planned)));   // R12: a slot the plan changed ("Planned"), or a recorded starter the plan benched ("Was starting")
