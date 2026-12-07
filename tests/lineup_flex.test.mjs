@@ -249,11 +249,13 @@ test("failure reasons are explained in words; the raw reason is always kept; hos
   RM.show({ ok: false, title: "<b>x</b>", body: "<img src=x onerror=1>", reason: "<script>1</script>" });
   t.ok(!/<script>|<img|<b>/.test(mounted[0].innerHTML), "no raw markup from a server message");
 });
+// Keith 2026-12-06 (item 2): "no answer at all" is now the shared "Couldn't confirm your lineup" dialog (tests/lineup_write_uncertain.test.mjs)
 test("both surfaces show the pop-up after every submit outcome (success, MFL says no, no answer at all)", () => {
   const mobile = read("site/m/views/lineup.js"), gd = read("site/gameday/gameday.html");
-  t.match(mobile, /outcome = \{ ok: true, title: "Lineup submitted"/); t.match(mobile, /title: "Lineup NOT submitted"/); t.match(mobile, /title: "Couldn't reach MFL"/);
-  t.match(mobile, /if \(outcome && RM\) RM\.show\(outcome\);/);
-  t.match(gd, /RM\.show\(\{ ok: ok, title: title/); t.match(gd, /title: "Lineup NOT submitted"/); t.match(gd, /title: "Couldn't reach MFL"/);
+  t.match(mobile, /outcome = \{ ok: true, title: "Lineup submitted"/); t.match(mobile, /title: "Lineup NOT submitted"/); t.match(mobile, /outcome = \{ uncertain: true, reason: "No answer from the UPS server/);
+  t.match(mobile, /if \(outcome\.uncertain\) RM\.uncertain\(\{ reason: outcome\.reason, href: outcome\.href, alerted: outcome\.alerted \}\);\s*else RM\.show\(outcome\);/);
+  t.match(gd, /RM\.show\(\{ ok: ok, title: title/); t.match(gd, /title: "Lineup NOT submitted"/); t.match(gd, /outcome = \{ kind: "uncertain", detail: "No answer from the UPS server/);
+  t.match(gd, /if \(outcome && outcome\.kind === "uncertain"\) showUncertainModal\(outcome\);/);
   for (const src of [read("site/m/index.html"), gd]) { t.match(src, /lineup_flex\.js/); t.match(src, /lineup_result_modal\.js/); }
 });
 
