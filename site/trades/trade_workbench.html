@@ -1785,6 +1785,21 @@ summary:focus-visible {
   color: #b91c1c;
 }
 
+/* Trading closed: sits on the dark header, so it carries its own light background */
+.twb-trade-closed-banner {
+  display: inline-block;
+  margin: 0.6rem 0 0;
+  padding: 0.45rem 0.7rem;
+  border-radius: 10px;
+  background: #fef3c7;
+  color: #7c2d12;
+  font-weight: 700;
+}
+
+.twb-trade-closed-banner[hidden] {
+  display: none;
+}
+
 .twb-submit-status-warn {
   color: #a16207;
 }
@@ -2438,7 +2453,7 @@ summary:focus-visible {
         <p class="twb-subtitle">
           Build and submit trade offers with players, picks, traded salary, and pre-trade extensions.
         </p>
-        <p id="twbTradeClosedBanner" class="twb-submit-status-warn" role="status" hidden></p>
+        <p id="twbTradeClosedBanner" class="twb-trade-closed-banner" role="status" hidden></p>
       </div>
       <div class="twb-hero-actions">
         <button type="button" id="twb3wOpenBtn" class="twb-btn twb-btn-primary twb-3w-open-btn">3-Way Trade</button>
