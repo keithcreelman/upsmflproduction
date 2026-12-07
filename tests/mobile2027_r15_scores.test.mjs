@@ -1595,6 +1595,7 @@ test("Team › Lineup: the starters' total over the projected finish, and each r
   t.match(lineupRow(a.html(), "Rashid Shaheed"), /Live(?: · 🔒 Locked)? Q3 5:00 · 20-27 .*8\.0 Proj 13\.3/);
   t.match(lineupRow(a.html(), "Quinshon Judkins"), /vs PIT.*– Proj 10\.0/, "not played: a dash, not 0.0");
   t.doesNotMatch(lineupRow(a.html(), "Quinshon Judkins"), /Live|Final|Locked/);
+  t.doesNotMatch(a.html(), /&lt;span|&lt;b /, "no markup printed as text");
   t.equal(a.W.liveReads.length, 1, "one live-scoring read, shared with Home and Scores");
   await a.click({ "data-act": "scbd", "data-cur": "1", "data-pid": "16080" }); await tick(60);
   t.match(text(a.html()), /Rashid Shaheed · 8\.0 WR · SEA · Week 11 · Live[^]*Projected finish 13\.3 · Pregame proj 16\.0/, "tapping the points opens Scores' stat sheet with the row's numbers");

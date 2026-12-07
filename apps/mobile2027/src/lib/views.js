@@ -193,7 +193,7 @@
     }
     if (o.live && !past && S.view === "lineup" && p.status === "active") {
       // the lock sits on the status line (no extra row line); "game times not loaded" or "game not known" is not a lock to announce
-      var lk = PL.lockOf(S, p, wk), lock = lk.locked && /started|final/i.test(lk.why) ? " · " + nw('<span class="llock">🔒 Locked</span>') : "";
+      var lk = PL.lockOf(S, p, wk), lock = lk.locked && (/started|final/i.test(lk.why) || (lv && lv.tag)) ? ' · <span class="llock">🔒 Locked</span>' : "";
       if (lv && lv.tag) small = nw(team) + ' · <b class="lst ' + lv.cls + '">' + lv.tag + "</b>" + lock + (lv.line ? ' <span class="lln">' + esc(lv.line) + "</span>" : "");
       else small += lock;
     }
