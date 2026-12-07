@@ -5,6 +5,7 @@
 // and before the MFL import, with no fallback to the page's week and never MFL's default week. The classic phone app and Game Day say
 // "Nothing was sent" for these refusals. Live behavior is checked on the TEST worker, with Keith's go.
 import fs from "node:fs";
+import vm from "node:vm";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { t, test, run } from "./fixtures/mini_test.mjs";
@@ -75,9 +76,36 @@ test("1.0 pages: a week refusal says nothing was sent (classic phone app and Gam
     t.match(src, /Nothing was sent to MFL, so your lineup there is unchanged\./, name + " body");
   }
   // Keith 2026-12-06 (#1648 review): on Game Day a week rollover carries no generic "Fix the issue and submit again" hint, as on Classic
-  t.match(gd, /hint: weekCode === "week_changed" \? "" : undefined \}/, "gameday: no generic hint for a rollover");
+  t.match(gd, /\? \{ kind: "err", title: "Lineup NOT sent",[\s\S]{0,200}hint: "",/, "gameday: no generic hint on either week refusal");
   t.match(gd, /if \(typeof hint === "string"\) why\.hint = hint;/, "gameday: the caller's hint replaces RM.explain's");
-  t.match(gd, /showLineupModal\(outcome\.kind, outcome\.title, outcome\.body, outcome\.detail, outcome\.hint\)/);
+  t.match(gd, /showLineupModal\(outcome\.kind, outcome\.title, outcome\.body, outcome\.detail, outcome\.hint, outcome\.link\)/);
+});
+
+test("N6: only a week that couldn't be confirmed carries Set it on MFL (Classic and Game Day, run through each page's own handler)", async () => {
+  const C = fs.readFileSync(path.join(HERE, "..", "site", "m", "views", "lineup.js"), "utf8");
+  const G = fs.readFileSync(path.join(HERE, "..", "site", "gameday", "gameday.html"), "utf8");
+  const cut = (src, a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); if (i < 0 || j < 0) throw new Error("missing " + a); return src.slice(i, j); };
+  const run = async (page, body) => {
+    const shown = [], rm = { show: (o) => shown.push(o), explain: (x) => ({ reason: String(x), hint: "" }), uncertain: (o) => shown.push(o) };
+    const ctx = vm.createContext({ console, setTimeout, encodeURIComponent });
+    ctx.RM = rm; ctx.document = { getElementById: () => null };
+    ctx.fetch = async () => ({ status: 409, json: async () => body });
+    const head = page === "classic"
+      ? 'var M = { state: { ctx: { year: "2026", leagueId: "74598" }, lineupWeek: "13" } }; function renderRoute() {} function go() { var fid = "0003", luUrl = "https://worker.invalid/x", luWeek = "13", starters = ["1"], outcome = null;\n' + cut(C, "    fetch(luUrl, {", "\n  function renderRoute()")
+      : 'var CTX = { year: "2026", leagueId: "74598" }, STATE = {}; function esc(s) { return String(s); } function rerender() {}\n' + cut(G, "  var lineupModalKeyHandler = null;", "\n  function submitLineup() {") +
+        '\nfunction go() { var url = "https://worker.invalid/x", fid = "0003", wk = "13", starters = ["1"], outcome = null;\n' + cut(G, '    fetch(url, { method: "POST"', "\n  // ---- Taxi tab ----");
+    vm.runInContext(head, ctx); vm.runInContext("go()", ctx);
+    await new Promise((r) => setTimeout(r, 10));
+    return shown[0];
+  };
+  const mfl = "https://www48.myfantasyleague.com/2026/lineup?L=74598";
+  for (const page of ["classic", "gameday"]) {
+    const given = await run(page, { ok: false, code: "week_unverified", error: "x", native_link: mfl });
+    t.deepEqual({ ...given.link }, { href: mfl, label: "Set it on MFL" }, page);
+    t.equal((await run(page, { ok: false, code: "week_unverified", error: "x" })).link.href, mfl, page + ": the page builds the same address");
+    t.equal((await run(page, { ok: false, code: "week_changed", error: "x", native_link: mfl })).link, null, page + ": a rollover has no button");
+    t.ok(!(await run(page, { ok: false, error: "bye week" })).link, page + ": an MFL rejection is unchanged");
+  }
 });
 
 await run("lineup_week_verified");

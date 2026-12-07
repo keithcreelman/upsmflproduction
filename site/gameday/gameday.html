@@ -323,7 +323,7 @@
 <script src="../shared/injury_overrides.js"></script>
 <script src="../shared/injury_status.js?v=2026.10.17.2"></script>
 <script src="../shared/lineup_flex.js?v=2026.11.13.1"></script>
-<script src="../shared/lineup_result_modal.js?v=2026.11.13.1"></script>
+<script src="../shared/lineup_result_modal.js?v=2026.12.07.7"></script>
 <script>
 (function () {
   "use strict";
@@ -1196,13 +1196,14 @@
         } else {
           STATE.lineupRead = "unknown";
           STATE.lineupSource = "";
-          STATE.lineupReadErr = (j && j.error) || "Couldn't read your saved lineup.";
+          STATE.lineupReadErr = RM && RM.readProblem ? RM.readProblem(j) : "";
         }
         rerender();
       })
       .catch(function (e) {
         STATE.lineupRead = "unknown";
-        STATE.lineupReadErr = String((e && e.message) || e);
+        console.warn("[gameday] lineup read failed:", e && e.message || e);
+        STATE.lineupReadErr = "No answer from the UPS server.";
         rerender();
       });
   }
@@ -1408,14 +1409,14 @@
     if (b && b.parentNode) b.parentNode.removeChild(b);
     if (lineupModalKeyHandler) { document.removeEventListener("keydown", lineupModalKeyHandler); lineupModalKeyHandler = null; }
   }
-  function showLineupModal(kind, title, body, detail, hint) {
+  function showLineupModal(kind, title, body, detail, hint, link) {
     closeLineupModal();
     if (RM) {
       // The shared big dialog (site/shared/lineup_result_modal.js): success or failure, the reason, one OK that must be pressed.
       var ok = kind === "ok", why = ok ? { reason: detail || "", hint: "" } : RM.explain(detail);
       // A caller that knows the right next step passes its own hint ("" = none) instead of RM.explain's generic one.
       if (typeof hint === "string") why.hint = hint;
-      RM.show({ ok: ok, title: title, body: body, reason: why.reason, hint: why.hint, anchor: document.getElementById("gd-submit") || document.getElementById("gd-content") });
+      RM.show({ ok: ok, title: title, body: body, reason: why.reason, hint: why.hint, link: link || null, anchor: document.getElementById("gd-submit") || document.getElementById("gd-content") });
       return;
     }
     var back = document.createElement("div");
@@ -1429,6 +1430,7 @@
         '<h3 id="gd-modal-title">' + esc(title) + '</h3>' +
         '<p>' + esc(body) + '</p>' +
         (detail ? '<div class="detail">' + esc(detail) + '</div>' : "") +
+        (link ? '<p><a href="' + esc(link.href) + '" target="_blank" rel="noopener">' + esc(link.label) + '</a></p>' : "") +
         '<button type="button" class="gd-modal-ok" id="gd-modal-ok">' + (kind === "ok" ? "Done" : "Close") + '</button>' +
       '</div>';
     document.body.appendChild(back);
@@ -1459,6 +1461,25 @@
     catch (e) { try { dlg.scrollIntoView(); } catch (e2) {} }
   }
 
+  // MFL's Lineup Details for this team and week: every save attempt with its time, no sign-in needed (the address the worker gives as
+  // native_link; worker/src/lineup_week.js mflLineupDetailsUrl, Keith 2026-12-07 link review).
+  function mflLineupHref(fid, week) {
+    return "https://www48.myfantasyleague.com/" + encodeURIComponent(CTX.year) + "/options?L=" + encodeURIComponent(CTX.leagueId) +
+      "&O=210&FRANCHISE=" + encodeURIComponent(String(fid || "")) + "&W=" + encodeURIComponent(String(week || ""));
+  }
+  // MFL's own lineup page (sign-in on MFL may be asked), for a save the server never sent (N6)
+  function mflSetLineupHref() {
+    return "https://www48.myfantasyleague.com/" + encodeURIComponent(CTX.year) + "/lineup?L=" + encodeURIComponent(CTX.leagueId);
+  }
+  // A save MFL may or may not have taken: the shared amber dialog with "Check on MFL" (site/shared/lineup_result_modal.js uncertain()).
+  function showUncertainModal(o) {
+    closeLineupModal();
+    var anchor = document.getElementById("gd-submit") || document.getElementById("gd-content");
+    if (RM && RM.uncertain) { RM.uncertain({ reason: o.detail, href: o.href, alerted: o.alerted, anchor: anchor }); return; }
+    showLineupModal("err", "Couldn't confirm your lineup", "It may or may not have saved on MFL. Check on MFL before you try again.", o.detail,
+      "Open your lineup on MFL (" + o.href + ") before you try again.");
+  }
+
   function submitLineup() {
     if (STATE.submitting) return;
     var fid = STATE.viewerFranchiseId; if (!fid) return;
@@ -1479,7 +1500,7 @@
     // computed `wk` and then dropped it until 2026-08-10; mobile
     // (site/m/views/lineup.js) has always sent it.
     fetch(url, { method: "POST", mode: "cors", credentials: "omit",
-      headers: { "Content-Type": "application/json" }, body: JSON.stringify({ franchiseId: fid, week: wk, starters: starters }) })
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify({ franchiseId: fid, week: wk, starters: starters, client: "gameday" }) })
       .then(function (r) { return r.json().then(function (j) { return { status: r.status, body: j }; }); })
       .then(function (resp) {
         if (resp.body && resp.body.ok) {
@@ -1505,37 +1526,56 @@
           var err = (resp.body && resp.body.error)
             || (resp.body && resp.body.mfl_response && resp.body.mfl_response.error && resp.body.mfl_response.error.$t)
             || (resp.body && resp.body.mfl_response && resp.body.mfl_response.error) || ("HTTP " + resp.status);
-          STATE.message = { kind: "err", text: String(err) };
+          // Item 6: never sent, unknown, or refused (site/shared/lineup_result_modal.js)
+          var f = RM && RM.failure ? RM.failure(resp.status, resp.body) : null;
+          STATE.message = { kind: "err", text: f && f.kind === "notsent" ? f.reason : String(err) };
           // A failed submit is MORE important to notice than a successful one —
           // silently leaving a stale lineup in for kickoff is the costly case.
           // Keith 2026-12-06: the worker refuses BEFORE MFL when it can't verify the week (or the page's week isn't MFL's week), so
           // "MFL rejected it" would be wrong: nothing reached MFL.
           var weekRefused = /^week_(unverified|changed)$/.test(String(resp.body && resp.body.code || "")), weekCode = String(resp.body && resp.body.code || "");
+          // Keith 2026-12-06 (item 2): MFL didn't clearly answer the write, so it may have saved. Check on MFL before retrying.
+          if (weekCode === "write_uncertain") {
+            STATE.message = { kind: "err", text: "Couldn't confirm your lineup. Check on MFL before you try again." };
+            outcome = { kind: "uncertain", detail: String(resp.body.why || "The UPS server didn’t give a clear answer."), href: resp.body.native_link || mflLineupHref(fid, wk), alerted: !!resp.body.commish_alerted };
+            return;
+          }
+          if (!weekRefused && f && f.kind === "unsure") {
+            STATE.message = { kind: "err", text: "Couldn't confirm your lineup. Check on MFL before you try again." };
+            outcome = { kind: "uncertain", detail: "The UPS server didn’t give a clear answer.", href: mflLineupHref(fid, wk), alerted: false };
+            return;
+          }
+          if (!weekRefused && f && f.kind === "notsent") {
+            outcome = { kind: "err", title: "Lineup NOT sent", body: "Nothing was sent to MFL, so your lineup there is unchanged.", detail: f.reason, hint: f.hint };
+            return;
+          }
           // Keith 2026-12-06 (#1648 review): a week rollover shows what Classic shows: nothing was sent, and the worker's reason with the real
           // weeks ("Week 13 is over; MFL is now on Week 14. ... Reload to set your Week 14 lineup."). No generic "Fix the issue and submit
-          // again": submitting again before a reload is refused again. This error only; week_unverified keeps the generic hint.
+          // again": submitting again before a reload is refused again. Item 6 (ruling A, 2026-12-07): a week that couldn't be confirmed
+          // drops that hint too; the reason already says what to do and nothing on the page needs fixing.
           outcome = weekRefused
             ? { kind: "err", title: "Lineup NOT sent",
                 body: "Nothing was sent to MFL, so your lineup there is unchanged.", detail: String(err),
-                hint: weekCode === "week_changed" ? "" : undefined }
+                hint: "",
+                // Decision N6 (Keith 2026-12-07): "set it on MFL" gets its button; a rollover doesn't
+                link: weekCode === "week_unverified" ? { href: resp.body.native_link || mflSetLineupHref(), label: "Set it on MFL" } : null }
             : { kind: "err", title: "Lineup NOT submitted",
                 body: "MFL rejected it — your lineup is unchanged. Fix the issue below and submit again.",
                 detail: String(err) };
         }
       })
       .catch(function (e) {
-        var m = "Submit failed: " + (e && e.message || e);
-        STATE.message = { kind: "err", text: m };
-        // Network/CORS failure: we never got an answer, so we cannot claim the
-        // lineup did or did not save. Say exactly that rather than guessing.
-        outcome = { kind: "err", title: "Couldn't reach MFL",
-                    body: "The lineup may or may not have saved. Reload Game Day and check your starters before kickoff.",
-                    detail: m };
+        STATE.message = { kind: "err", text: "Couldn't confirm your lineup. Check on MFL before you try again." };
+        // Network/CORS failure: we never got an answer, so we cannot claim the lineup did or did not save (Keith 2026-12-06, item 2: the
+        // same dialog as Classic and 2.0). The page can't alert the commissioner; the worker alerts when IT saw MFL fail to answer.
+        console.warn("[gameday] lineup submit got no answer:", e && e.message || e);
+        outcome = { kind: "uncertain", detail: "No answer from the UPS server.", href: mflLineupHref(fid, wk), alerted: false };
       })
       .then(function () {
         STATE.submitting = false;
         rerender();
-        if (outcome) showLineupModal(outcome.kind, outcome.title, outcome.body, outcome.detail, outcome.hint);
+        if (outcome && outcome.kind === "uncertain") showUncertainModal(outcome);
+        else if (outcome) showLineupModal(outcome.kind, outcome.title, outcome.body, outcome.detail, outcome.hint, outcome.link);
       });
   }
 
