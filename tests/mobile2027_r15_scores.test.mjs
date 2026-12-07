@@ -588,10 +588,13 @@ test("Bench folds away, All-Play by live and by projection, and the team picker"
   t.match(text(h), /Gride 4-7 · 1 left · 30 min 18\.0 Proj 22\.5 Live CBP 6-5-1/);
 });
 
-test("Refresh: every 30 s while a game is live and the screen is up; none on Team, none once every game is final", async () => {
+test("Refresh: every 30 s while a game is live and a screen with points is up (Team › Lineup included); none elsewhere on Team, none once every game is final", async () => {
   const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "home" }); await tick(40);
   t.ok(a.W.timers.includes(30000), "a live game: check again in 30 s");
-  const n = a.W.timers.length; await a.click({ "data-act": "nav", "data-v": "team" }); await tick(20); t.equal(a.W.timers.length, n, "Team is not a scores screen: no timer");
+  const n = a.W.timers.filter((x) => x === 30000).length; await a.click({ "data-act": "nav", "data-v": "team" }); await tick(40);
+  t.ok(a.W.timers.filter((x) => x === 30000).length > n, "Team › Lineup shows live points (parity item 2): the same 30 s refresh");
+  const m = a.W.timers.filter((x) => x === 30000).length; await a.click({ "data-act": "sub", "data-v": "contracts" }); await tick(40);
+  t.equal(a.W.timers.filter((x) => x === 30000).length, m, "Contracts shows no points: no new timer");
   const b = await boot2({ live: LIVE({ meFinal: true }), schedFinal: true }); await b.click({ "data-act": "nav", "data-v": "home" }); await tick(40);
   t.equal(b.W.timers.filter((x) => x === 30000).length, 0, "every game final: no refresh");
   // Keith 12-06 (overtime): MFL's clock at 0 alone is not final; with the NFL schedule still showing a game to play, the verdict waits
