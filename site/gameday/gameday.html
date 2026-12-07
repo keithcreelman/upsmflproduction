@@ -1831,7 +1831,12 @@
   }
   function anyGameLive() {
     if (sbSource() !== "live") return false;
-    var ls = sbLive(); return ls ? asArray(ls.franchise).some(function (f) { return parseInt(f.playersCurrentlyPlaying, 10) > 0; }) : false;
+    var ls = sbLive(); if (!ls) return false;
+    // A normal week nests its teams under matchup[].franchise[] and sends no top-level franchise[]: without reading both, a game in progress
+    // looked like none, so the 30-second refresh (and the LIVE tag) never ran.
+    var teams = asArray(ls.franchise);
+    asArray(ls.matchup).forEach(function (m) { teams = teams.concat(asArray(m && m.franchise)); });
+    return teams.some(function (f) { return f && parseInt(f.playersCurrentlyPlaying, 10) > 0; });
   }
   // Find a franchise's raw row from the active source. liveScoring keeps teams
   // in franchise[] (playoff weeks also split into matchup[].franchise[]);

@@ -283,7 +283,12 @@
   }
   function anyGameLive() {
     if (sbSource() !== "live") return false;
-    var ls = sbLive(); return ls ? asArray(ls.franchise).some(function (f) { return parseInt(f.playersCurrentlyPlaying, 10) > 0; }) : false;
+    var ls = sbLive(); if (!ls) return false;
+    // A normal week nests its teams under matchup[].franchise[] and sends no top-level franchise[]: without reading both, a game in progress
+    // looked like none, so the 30-second refresh (and the LIVE tag) never ran.
+    var teams = asArray(ls.franchise);
+    asArray(ls.matchup).forEach(function (m) { teams = teams.concat(asArray(m && m.franchise)); });
+    return teams.some(function (f) { return f && parseInt(f.playersCurrentlyPlaying, 10) > 0; });
   }
   // Per-franchise computed line. Live → projection blend; weekly → final.
   // Game state: "pre" (none started) | "live" | "final". Weekly is always final.

@@ -44,7 +44,9 @@ const STATUS = (feed = {}, players) => Object.assign({}, FX.playerStatus, {
 const deferred = () => { let resolve; const p = new Promise((r) => { resolve = r; }); return { p, resolve }; };
 
 function boot(opt = {}) {
-  const ctx = vm.createContext({ console, setTimeout, clearTimeout, Promise, URL, Date, Math, JSON });
+  // the board re-arms its 30-second refresh while a game is live; that long timer must not keep the test process open
+  const later = (fn, ms) => { const h = setTimeout(fn, ms); if (ms >= 1000) h.unref(); return h; };
+  const ctx = vm.createContext({ console, setTimeout: later, clearTimeout, Promise, URL, Date, Math, JSON });
   ctx.window = ctx;
   ctx.addEventListener = () => {};
   vm.runInContext(UTIL_SRC + "\nthis.__util = { safeStr, safeInt, pad4, escapeHtml, asArray };", ctx);

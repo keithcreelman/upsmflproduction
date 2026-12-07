@@ -99,4 +99,19 @@ test("each page: the refresh timer path re-reads the open breakdown; totals, mar
   for (const f of ["site/m/index.html", "site/gameday/gameday.html"]) t.match(fs.readFileSync(path.join(ROOT, f), "utf8"), /shared\/score_note\.js\?v=/, f + " loads the wording");
 });
 
+test("each page: a game in progress is seen in MFL's normal-week shape (teams under matchup[]), so the refresh runs", () => {
+  const nested = (n) => ({ week: "13", matchup: [{ franchise: [{ id: "0001", playersCurrentlyPlaying: "0" }, { id: "0002", playersCurrentlyPlaying: String(n) }] }] });
+  for (const [name, src] of [["classic", C], ["gameday", G]]) {
+    const ctx = vm.createContext({});
+    vm.runInContext('var LIVE = null, SRC = "live"; function sbSource() { return SRC; } function sbLive() { return LIVE; } function asArray(v) { return v == null ? [] : Array.isArray(v) ? v : [v]; }\n' +
+      cut(src, "  function anyGameLive() {", "  }\n") + "  }", ctx);
+    const live = (v, source) => { ctx.LIVE = v; ctx.SRC = source || "live"; return vm.runInContext("anyGameLive()", ctx); };
+    t.equal(live(nested(3)), true, name + ": nested under matchup");
+    t.equal(live({ franchise: [{ playersCurrentlyPlaying: "1" }] }), true, name + ": top level, as before");
+    t.equal(live(nested(0)), false, name + ": nobody playing");
+    t.equal(live(nested(3), "weekly"), false, name + ": a finished week never polls");
+    t.equal(live(null), false);
+  }
+});
+
 await run("score_projections");
