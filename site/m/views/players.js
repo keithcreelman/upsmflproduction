@@ -1670,6 +1670,8 @@
         title: "Conditional drop",
         sub: 'Dropped only if the claim on <strong>' + U.escapeHtml(nameForPid(bidView.addPid)) + '</strong> wins.',
         allowNone: !hr.full,
+        // An IR or taxi player opens no active spot, so at a full roster it isn't the drop either (N5, 2026-12-07)
+        activeOnly: hr.full,
         // Exactly one of these two ever renders: noneSub labels the "No drop"
         // row, noneBlockedNote replaces it. Neither is built on the branch
         // where it can't be read — the alternative is a string that contradicts
@@ -1732,9 +1734,13 @@
     var lim = waiverLimits();
     if (!lim || !bidView) return;
     var needDrop = dropRequired();
-    if (needDrop && !bidView.dropPid) {
+    // A drop carried in from before (a saved claim being edited) counts only if it opens an active spot (N5)
+    var opensSpot = !!(needDrop && bidView.dropPid) && dropCandidateRows().some(function (r) {
+      return String(r.id) === String(bidView.dropPid) && r.activeSlot;
+    });
+    if (needDrop && !opensSpot) {
       M.ui.showToast("Your active roster is full (" + needDrop.active + "/" + needDrop.max +
-        ") — choose the player this claim replaces.", "err");
+        (bidView.dropPid ? ") — choose an active player. That drop opens no spot." : ") — choose the player this claim replaces."), "err");
       // The drop control sits below the fold on a small phone — bring it up.
       var ovl = document.getElementById("ups-m-bid-overlay");
       var dp = ovl && ovl.querySelector ? ovl.querySelector('[data-act="pick-drop"]') : null;

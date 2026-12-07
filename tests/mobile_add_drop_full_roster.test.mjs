@@ -75,6 +75,33 @@ test("at a full roster, IR and taxi players are listed but can't be the drop", (
   t.match(room, /data-drop-pid="2"/);
 });
 
+test("decision N5: at a full roster a blind claim needs an active player as its drop; below the limit nothing changes", () => {
+  t.equal(P.match(/activeOnly: hr\.full,/g).length, 2, "both the add and the claim picker refuse IR and taxi at a full roster");
+  const confirm = (full, dropPid) => {
+    const toasts = [];
+    const ctx = vm.createContext({ console });
+    ctx.M = { ui: { showToast: (m) => toasts.push(m) } };
+    ctx.U = { safeInt: (v, d) => d };
+    ctx.document = { getElementById: () => null };
+    ctx.waiverLimits = () => ({ min: 1000, step: 1000 });
+    ctx.dropRequired = () => (full ? { active: 30, max: 30 } : null);
+    ctx.dropCandidateRows = () => [{ id: "1", activeSlot: true }, { id: "2", activeSlot: false }];
+    ctx.bidView = { addPid: "9", dropPid, amount: 1000 };
+    let passed = false;
+    ctx.parseBidK = () => null; ctx.legalBid = () => { passed = true; return 1000; };
+    ctx.clonePlan = () => { throw new Error("past the check"); };
+    vm.runInContext(sliceFn(P, "function confirmBid("), ctx);
+    try { vm.runInContext("confirmBid()", ctx); } catch (e) { if (e.message !== "past the check") throw e; }
+    return { passed, toasts };
+  };
+  t.match(confirm(true, "").toasts[0], /choose the player this claim replaces/);
+  t.match(confirm(true, "2").toasts[0], /choose an active player\. That drop opens no spot/);
+  t.match(confirm(true, "77").toasts[0], /opens no spot/, "a drop no longer on the roster");
+  t.equal(confirm(true, "1").passed, true);
+  t.equal(confirm(false, "").passed, true);
+  t.equal(confirm(false, "2").passed, true);
+});
+
 test("decision N4: at a full active roster Activate and Promote are off and say why; with a spot, or an unread count, they're on", () => {
   const SH = fs.readFileSync(path.join(ROOT, "site/m/player_sheet.js"), "utf8");
   const button = (cap, max) => {
