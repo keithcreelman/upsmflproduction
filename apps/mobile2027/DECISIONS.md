@@ -65,6 +65,12 @@ Status words: **In force** (built or to be built as stated), **Proposed** (a num
 
 ## Team › Contracts and player Contract tab
 - **One primary amount: If cut now (R8, in force).** It is calculated under the applicable rule: guarantee-based charge, no-guarantee rule, or the $1K-drop rule. The rule comes from the existing Worker cut-charge answer, never a new formula. *Supersedes:* the separate Remaining guarantee column and paragraph, and the arithmetic shown under If cut now.
+- **Weekly earnings and guarantee timing (Keith 2026-12-06, parity decision record, contracts item 1).** In Details and in the Contract tab's If cut now and Earned to date panels, not as list columns:
+  - **Earns each week**, 1.0's "Per Wk" figure (this season's salary over the weeks the contract covers; "$1K a year" or "$nK a year" where 1.0 says so).
+  - Under the guarantee rule, the amount earned and **left to earn**, and **Fully earned: Expected after Week N, YYYY** from the Worker's `full_earn`, with "No cut penalty from then. Other charges can still apply." No date is worked out in the app.
+  - If cut now names the cap season the Worker charges, when it resolves one.
+  - $0 is still said only when the cap calculation returns it.
+  - *Adjusts R8:* what is left of the guarantee shows again inside Details (not as a column).
 - **Details (R8, in force).** Show the original guarantee and earned-through-week amount only where applicable. Contract dates and years remaining appear on one line. The full salary schedule and the extending-team attribution are kept.
 - **Contract labels (R8, in force).**
   - **Contract Type:** Veteran / Rookie.

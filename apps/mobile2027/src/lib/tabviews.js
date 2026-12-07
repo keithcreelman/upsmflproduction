@@ -140,13 +140,35 @@
     if (g.kind !== "amount") return g.noFigure ? "Unavailable" : "Unavailable";
     return "<b>" + esc(g.text) + "</b><small>" + esc(g.rule.words) + "</small>";
   }
-  // The original guarantee and what is earned of it, only under the guarantee rule and only when the Worker gave both figures.
+  // The original guarantee, what is earned of it and what is left, only under the guarantee rule and only when the Worker gave both figures.
+  // Keith 2026-12-06: with the week it is expected to be fully earned (the Worker's full_earn) and what that does to the cut penalty.
   function guaranteeFacts(S, g) {
     if (g.kind !== "amount" || g.rule.rule !== "guarantee") return "";
     var row = g.row, wk = S.penalty && S.penalty.meta ? S.penalty.meta.earnedThroughWeek : null;
     if (!(typeof row.guaranteed === "number" && isFinite(row.guaranteed))) return "";
-    var e = C.earned(row);
-    return "<b>Guarantee</b><span>" + money(row.guaranteed) + (e.kind === "amount" ? "<small>" + esc(money(e.amount) + " earned" + (wk != null ? " through Week " + wk : "")) + "</small>" : "") + "</span>";
+    var e = C.earned(row), left = C.remainingGuarantee(row), when = C.fullEarn(row), facts = "";
+    if (e.kind === "amount") {
+      facts = "<small>" + esc(money(e.amount) + " earned" + (wk != null ? " through Week " + wk : "")) + "</small>" +
+        (left > 0 ? "<small>" + esc(money(left) + " left to earn") + "</small>" : "");
+    }
+    return "<b>Guarantee</b><span>" + money(row.guaranteed) + facts + "</span>" +
+      (when ? "<b>Fully earned</b><span>" + esc("Expected after Week " + when.week + ", " + when.season) + "<small>No cut penalty from then. Other charges can still apply.</small></span>" : "");
+  }
+
+  // Keith 2026-12-06: this season's weekly earnings, for every contract that has one (not only under the guarantee rule)
+  function weeklyFacts(S, p) {
+    var w = C.weekly(penaltyOf(S, p.id), p.salary);
+    if (w.kind === "none") return "";
+    var season = S.penalty && S.penalty.meta && S.penalty.meta.season ? S.penalty.meta.season : S.model.season;
+    var body = w.kind === "class" ? esc(w.label) + "<small>No weekly amount under this rule.</small>" : w.kind === "unknown" ? '<span class="wn">Not available</span>' :
+      "About " + esc(money(w.amount)) + "<small>" + esc("Weeks " + w.from + "–17, " + season) + "</small>";
+    return "<b>Earns each week</b><span>" + body + "</span>";
+  }
+
+  // The cut amount, its rule, and the cap season the Worker charges it to (only when it says which, and only for an amount owed)
+  function cutLine(S, g) {
+    var ch = S.penalty && S.penalty.meta ? S.penalty.meta.charge : null;
+    return cutWords(g) + (g.kind === "amount" && g.amount > 0 && ch && ch.ok ? "<small>" + esc("Counts against the " + ch.season + " cap.") + "</small>" : "");
   }
 
   // R8: "2025–2027 (3 years) · 2 years left", the contract's dates and years remaining on one line
@@ -174,7 +196,7 @@
     var hopen = !!ctState(S).hist[p.id];
     // R9: the current contract's schedule and facts come first; the Contract history is below them, collapsed by default
     return '<div class="det"><div class="sec2 first">Salary schedule</div>' + (extLine ? '<div class="ext">' + esc(extLine) + "</div>" : "") + '<div class="yrl">' + (rows || '<span class="mu">No years recorded</span>') + "</div>" + (note ? '<div class="ex">' + esc(note) + "</div>" : "") +
-      taxiLine(S, p) + '<div class="kv">' + contractFactsFor(S, p, h, true) + "<b>If cut now</b><span>" + cutWords(g) + "</span>" + guaranteeFacts(S, g) + "</div>" +
+      taxiLine(S, p) + '<div class="kv">' + contractFactsFor(S, p, h, true) + "<b>If cut now</b><span>" + cutLine(S, g) + "</span>" + guaranteeFacts(S, g) + weeklyFacts(S, p) + "</div>" +
       '<button class="rb dtl hsb" data-act="cth" data-v="' + esc(p.id) + '" aria-expanded="' + hopen + '" aria-label="' + (hopen ? "Hide" : "Show") + " contract history for " + esc(p.name) + '">Contract history <span aria-hidden="true">' + (hopen ? "▾" : "▸") + "</span></button>" +
       (hopen ? historyHtml(S, p) : "") + "</div>";
   }
@@ -354,6 +376,8 @@
         h("Salary schedule", "Every year of his current contract. “Not recorded” means MFL has no amount for that year.") +
         h("Extensions", "An extension keeps this season’s salary and adds one or two years. “Extended by” is the team that extended him. After a restructure, earlier years may not show.") +
         h("If cut now", "What cutting him today costs your cap. Most contracts: the unearned part of the guarantee (75% of total value); “Fully earned” means $0. Under $5K: $1K with two or more years left, free in the final year. Some one-year deals and taxi-eligible players are free.") +
+        h("Earns each week", "This season’s salary spread over the weeks the contract covers: Weeks 1–17, or from the week it began. Earning continues on IR and goes with him in a trade.") +
+        h("Fully earned", "The week the earned amount is expected to reach the guarantee if the contract doesn’t change. An extension, restructure or new multi-year deal changes it.") +
         h("Contract type and source", "Type is Veteran or Rookie. Source is how the contract began; Acquired is how his team got him. Loading is Flat, Front-loaded or Back-loaded.") +
         h("AAV", "Average annual value. After an extension, this season keeps its old AAV and the added years carry the new one.") +
         h("Symbols", esc(DASH) + " contract ended · n/r no amount on MFL.") +
@@ -1217,6 +1241,6 @@
   }
 
   function mixApi(a, b) { for (var key in b) if (Object.prototype.hasOwnProperty.call(b, key) && !Object.prototype.hasOwnProperty.call(a, key)) a[key] = b[key]; return a; }
-  var API = mixApi({ capAllSheet: capAllSheet, picksBy: picksBy, rankData: rankData, completion: completion, contractsBody: contractsBody, performanceBody: performanceBody, performanceList: performanceList, pfMatcher: pfMatcher, pfPosOk: pfPosOk, PF_POS: PF_POS, crossHits: crossHits, pfTeamSwitch: pfTeamSwitch, posOf: posOf, gameLog: gameLog, screenHelp: screenHelp, failCard: failCard, capCard: capCard, ctNextSort: ctNextSort, cutCharge: cutCharge, cutWords: cutWords, guaranteeFacts: guaranteeFacts, contractFacts: contractFacts, contractFactsFor: contractFactsFor, historyHtml: historyHtml, nameParts: nameParts, byName: byName, termWords: termWords, perfInput: perfInput, weeksFor: weeksFor, logWeeks: logWeeks, throughOf: throughOf, kmoney: kmoney, coverFor: coverFor, verification: verification, staleScores: staleScores }, PERF_API);
+  var API = mixApi({ capAllSheet: capAllSheet, picksBy: picksBy, rankData: rankData, completion: completion, contractsBody: contractsBody, performanceBody: performanceBody, performanceList: performanceList, pfMatcher: pfMatcher, pfPosOk: pfPosOk, PF_POS: PF_POS, crossHits: crossHits, pfTeamSwitch: pfTeamSwitch, posOf: posOf, gameLog: gameLog, screenHelp: screenHelp, failCard: failCard, capCard: capCard, ctNextSort: ctNextSort, cutCharge: cutCharge, cutWords: cutWords, cutLine: cutLine, weeklyFacts: weeklyFacts, guaranteeFacts: guaranteeFacts, contractFacts: contractFacts, contractFactsFor: contractFactsFor, historyHtml: historyHtml, nameParts: nameParts, byName: byName, termWords: termWords, perfInput: perfInput, weeksFor: weeksFor, logWeeks: logWeeks, throughOf: throughOf, kmoney: kmoney, coverFor: coverFor, verification: verification, staleScores: staleScores }, PERF_API);
   return API;
 });
