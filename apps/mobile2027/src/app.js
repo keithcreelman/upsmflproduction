@@ -962,6 +962,15 @@
     handle(L.act, L.v, { getAttribute: function (k) { return k === "data-fid" ? L.fid : k === "data-v" ? L.v : k === "data-act" ? L.act : null; } });
   }
   window.addEventListener("beforeunload", function (ev) { if (ownPlan() || mkBuilding()) { ev.preventDefault(); ev.returnValue = ""; } });
+  // Keith 2026-12-06 "keep the manual Reload action and protect unsaved lineup edits": iPhone Safari does not ask before a page is left, so the
+  // update bar's Reload asks here, with the same Submit / Discard / Keep editing sheet, on the lineup that has the changes. No script reloads the
+  // page (the build scan refuses it): after Submit or Discard the owner taps Reload again.
+  function holdReload() {
+    var own = ownPlan(); if (!own) return false;
+    if (S.profile) { S.profile = null; S.ret = null; try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* the card is closed either way */ } }
+    if (S.teamId !== own.t.id) { S.teamId = own.t.id; setPref("team", own.t.id); S.open = {}; pfOnTeam(); }
+    S.tab = "team"; S.sub = "roster"; S.view = "lineup"; S.leave = { act: "updreload" }; S.sheet = "leave"; render(); return true;
+  }
 
   // F5 (Keith 2026-11-26): MFL Optimal Starters. The best legal lineup by projected points (planner.optimal: started games stay, only startable
   // players, MFL's ranges by the slot model) becomes the plan; the owner reviews it and submits. Own team only, projections loaded.
@@ -1462,8 +1471,8 @@
   }
   // B2 (Keith 2026-12-06 "Update notice now ... let them choose when to reload"): the bundled page loads v/<version>/app.js; now and then it reads its
   // own index.html (same host, never cached: _headers) and, when that names a different version, a bar says a new version is ready. Nothing reloads
-  // by itself: the bar's Reload is a plain link to this page that the owner taps; a lineup plan or bids not yet sent still ask first through
-  // the page's own beforeunload guard. An unbundled build (no version in its address) never checks.
+  // by itself: the bar's Reload is a plain link to this page that the owner taps; with a lineup plan not yet sent it asks first (holdReload), and the
+  // browser's own leave-page question still covers desktop. Bids not yet sent are already kept on the phone. An unbundled build (no version in its address) never checks.
   var OWN_VER = (function () {
     if (!document || typeof document.querySelector !== "function") return null;
     var s = document.querySelector('script[src$="/app.js"]'), m = s && /(?:^|\/)v\/([0-9a-f]{12})\/app\.js$/.exec(s.getAttribute("src") || "");
@@ -2016,6 +2025,7 @@
     var el = ev.target.closest ? ev.target.closest("[data-act]") : null;
     if (!el || !appEl.contains(el)) return;
     var act = el.getAttribute("data-act"), v = el.getAttribute("data-v");
+    if (act === "updreload") { if (holdReload()) ev.preventDefault(); return; }   // nothing unsent: the link itself reloads
     if (mkLeaveGuard(act, v)) return;   // Keith 2026-12-04 ruling: leaving the bid sheet with bids not on MFL asks first
     if (leaveGuard(act, v, el)) return;   // R13 F3: a navigation that would leave unsubmitted lineup changes is held first
     handle(act, v, el);
@@ -2025,7 +2035,8 @@
     if (/^sc[a-z]+$/.test(act || "") && S.sc && act !== "scteam") { scHandle(act, v, el); return; }
     if (/^(rs|rn)[a-z]+$/.test(act || "") && S.rs && act !== "rsnteam" && act !== "rsdteamsel" && act !== "rsnsrcsel" && act !== "rsnwin") { rsHandle(act, v); return; }   // news and depth charts (Keith 2026-11-29); the two team selects answer on change   // Scores R15 (every Scores tap starts "sc"; the team select answers on change)
     if (/^mk[a-z0-9]+$/.test(act || "")) { if (S.mk && act !== "mkwhere" && act !== "mkdrop" && act !== "mkadddrop") mkHandle(act, v, el); return; }   // Market R14 (every Market tap starts "mk"; dropdowns answer on change)
-    if (act === "submit") doSubmit();
+    if (act === "updreload") render(true);   // the sheet is answered (replayLeave): the bar stays, and its link now reloads with nothing unsent
+    else if (act === "submit") doSubmit();
     else if (act === "optimal") doOptimal();
     else if (act === "move") { if (S.profile && S.submitMode) { S.move = { pid: S.profile.pid, act: v }; S.sheet = "move"; render(); } }
     else if (act === "movecancel") { S.move = null; S.sheet = null; render(true); }

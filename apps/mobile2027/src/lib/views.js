@@ -1125,6 +1125,11 @@
   // The marker at the top of every screen: "Preview: view only", or the Sample label while Sample mode is on.
   function sampleOn(S) { return !!(S.sample && S.sample.on); }
   // R8: in recorded mode the marker is one short line, "Test · Recorded data", with the "Known issues" button; the two capture times are in About.
+  function sendOut(S) {
+    var any = function (o) { return !!o && Object.keys(o).some(function (k) { return o[k]; }); };
+    return !!((S.submit && S.submit.state === "sending") || (S.mk && S.mk.busy) || (S.tr && S.tr.busy) || (S.cx && S.cx.ext && S.cx.ext.busy) ||
+      any(S.ox && S.ox.sending) || any(S.om && S.om.sending));
+  }
   function envBar(S) {
     var on = sampleOn(S), rec = !on && !!S.recorded;
     // Keith 2026-12-03 ("Get rid of the real league nonsense up top"): the live Beta shows no bar, only the room the notch needs; the review copy,
@@ -1136,8 +1141,8 @@
         (S.copy.state === "failed" ? ' <button class="link" data-act="retry">Try again</button>' : "") + "</div>";
     }
     // B2 (Keith 2026-12-06): a new version is ready; the owner chooses when to reload (a plain link to this page; nothing reloads by itself)
-    if (!on && S.upd && S.upd.ready) {
-      return '<div class="envbar upd" role="status"><span>New version of UPS 2.0 ready</span> <a class="link" href="' +
+    if (!on && S.upd && S.upd.ready && !sendOut(S)) {   // not while something is on its way to MFL: a reload would lose the answer
+      return '<div class="envbar upd" role="status"><span>New version of UPS 2.0 ready</span> <a class="link" data-act="updreload" href="' +
         esc(typeof location !== "undefined" && location.pathname ? location.pathname : "./") + '">Reload</a></div>';
     }
     if (!on && S.submitMode && S.beta && S.writes !== false) return '<div class="envbar bare" aria-hidden="true"></div>';
