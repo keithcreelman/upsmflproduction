@@ -143,7 +143,9 @@
   }
   // Keith 2026-11-29 ("Fix #1"): ONE sign-in prompt everywhere: "Sign in to <what>." and How, which opens About › Account (the one place
   // that says how to sign in, who is signed in, and Sign out). `what` is plain text.
-  var SIGNIN_HOW = "Open your league’s MFL home page on this phone, signed in to MFL, and tap the UPS 2.0 link. This phone then stays signed in.";
+  // Keith 2026-12-06 (roadmap item 4): the sign-in path stays 1.0 -> its link. These names are the ones on screen: the button 1.0's footer puts on MFL's
+  // league pages, and the one in 1.0's settings (the gear on Home). MFL's home page has no 2.0 link of its own.
+  var SIGNIN_HOW = "On this phone, open your league on MFL while logged in and tap “Switch to App View.” In the app that opens, tap the gear on Home, then “Open UPS 2.0 (Beta).” This phone then stays signed in.";
   var SIGNIN_EXPIRED = "Your sign-in expired. Sign in again.";
   // #1572 review: on a view-only copy (config writes: false) every sign-in prompt says the copy can't change anything (app.js sets it once at start)
   var VIEW_ONLY = false;
