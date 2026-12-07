@@ -336,7 +336,7 @@ A rostered player is always in exactly one of three states.
 - **Enforcement model (CORRECTED 2026-08-16, Keith):**
   - **27-active minimum applies ALL SEASON**, not only at auction close. At auction close the team must additionally be able to **start a complete lineup** at that moment (per the lineup spec in §B4). Dropping below 27 mid-season is a compliance violation, not a permitted state.
   - **Supersedes the 2026-05-16 review-session note**, which recorded the floor as auction-close-only and explicitly permitted dropping below 27 mid-season. That was wrong; Keith corrected it on 2026-08-16 while reviewing the member rulebook, which had faithfully repeated the error.
-  - **30-active maximum (post-contract-deadline) is enforced via MFL settings** (Keith maintains in MFL config). No UPS worker-side enforcement — MFL blocks adds that would push a team over 30 once the deadline passes.
+  - **30-active maximum (post-contract-deadline) is enforced via MFL settings** (Keith maintains in MFL config). MFL blocks adds that would push a team over 30 once the deadline passes. **Also checked by UPS before sending (Keith 2026-12-06):** the first-come add route (`worker/src/add_drop_check.js`) refuses an add that would take the active roster past 30 or past the hard cap, and sends nothing. IR and taxi drops open no active spot.
   - **UPS-side safeguarding** (auction-close compliance cron, complete-lineup pre-flight at auction close, 30-max display chips) is **parked** for the broader auction tooling discussion — see `CROSS_CODEBASE_ALIGNMENT.md §4.1` (Auction Room scope).
 
 ### B2. Taxi Squad (UPDATED 2026-05-08)

@@ -1,4 +1,5 @@
 import { futureLineupWeek } from "./lineup_week.js";
+import { activeRosterMax, rosterRefusal, capRefusal } from "./add_drop_check.js";
 import { depthParams, readDepth, readDepthAll, newsParams, readNews, newsCache } from "./nfl_research.js";
 import { reportedParams, readReported } from "./nfl_reported.js";
 import { handleHallRequest } from "./hall.js";
@@ -44821,6 +44822,32 @@ const mflToSleeper = {};
         return out;
       };
 
+      // The team's cap space as MFL counts it now (_waiverCapCheck with no claims), from MFL's own league and salary-adjustment exports.
+      // { known:false } when any input can't be read: no number is ever invented. `roster` is a _wvLoadFranchiseRoster read.
+      const _wvCapNow = async (season, leagueId, franchiseId, roster, leagueRes) => {
+        const [lg, adj] = await Promise.all([
+          leagueRes || mflExportJson(season, leagueId, "league", {}, { useCookie: true }),
+          mflExportJson(season, leagueId, "salaryAdjustments", {}, { useCookie: true }),
+        ]);
+        const root = (lg && lg.ok && lg.data && lg.data.league) || {};
+        const irPercent = root.includeIRWithSalary == null || root.includeIRWithSalary === "" ? null : Number(root.includeIRWithSalary);
+        const check = _waiverCapCheck({
+          plan: [], roster,
+          capDollars: safeMoneyInt(firstTruthy(root.auctionStartAmount, root.salaryCapAmount, root.salary_cap_amount), 0) || 0,
+          irPercent,
+          adjustmentsTotal: _mflSalaryAdjustmentsTotal(adj && adj.ok ? adj.data : null, franchiseId),
+          conditional: true, anyDrop: false, dropPenaltyHitsThisSeason: false,
+        });
+        return check.verified
+          ? { known: true, cap: check.cap_dollars, used: check.used_now, room: check.room_now, ir_percent: irPercent }
+          : { known: false, reason: check.reason, ir_percent: irPercent };
+      };
+      // True only when a drop made now is KNOWN to be charged to a later season, so this season's cap space is complete without it.
+      const _wvDropChargedLater = async (season) => {
+        const y = _dropPenaltyCapSeason({ season, dropUnix: Math.floor(Date.now() / 1000), auctionStartUnix: (await _faaAuctionStartUnix(env, season)).unix });
+        return !!y.ok && String(y.applies_to_season) !== String(season);
+      };
+
       // The active-roster ceiling, read from MFL's own league setup rather than
       // hardcoded.
       //
@@ -46612,6 +46639,18 @@ const mflToSleeper = {};
         // roster read PROVE the add landed. Without it, "he's on the roster now"
         // is ambiguous with "he was already there".
         const fcfsPreKnown = !!fcfsRoster.ok;
+        // Item 3 (Keith 2026-12-06): the resulting roster is checked before anything is sent. A roster MFL won't let us read can't be checked,
+        // so nothing is sent (the same rule as the lineup week check).
+        if (!fcfsPreKnown && !fcfsDryRun && addPid) {
+          return jsonNoStore(503, {
+            ok: false,
+            error: "roster_unverified",
+            message: "Couldn't check your roster on MFL, so nothing was sent. Try again, or add him on MFL.",
+            verified: false,
+            retry_safe: true,
+            native_link: _wvNativeAddDropLink(wvSeason, wvLeagueId),
+          });
+        }
         if (addPid && fcfsPreKnown && fcfsRoster.by_pid.has(addPid)) {
           fcfsDetails.push({
             code: "ADD_ALREADY_ON_ROSTER",
@@ -46643,6 +46682,21 @@ const mflToSleeper = {};
         }
         // Same note as bbid-plan: there is NO in-season cut-then-rebid ban in
         // this league. The prohibition is FA-AUCTION-scoped only. Do not add it.
+        // The roster the add would leave (add_drop_check.js): the 30-player active maximum and the hard cap.
+        let fcfsRosterMax = activeRosterMax(null);
+        let fcfsCapNow = { known: false };
+        let fcfsDropsChargedLater = true;
+        if (addPid && fcfsPreKnown && !fcfsDetails.length) {
+          const fcfsLeagueRes = await mflExportJson(wvSeason, wvLeagueId, "league", {}, { useCookie: true });
+          fcfsRosterMax = activeRosterMax(_wvRosterLimit(fcfsLeagueRes && fcfsLeagueRes.ok ? fcfsLeagueRes.data : null));
+          const full = rosterRefusal({ roster: fcfsRoster, dropPids, max: fcfsRosterMax });
+          if (full) fcfsDetails.push(full);
+          fcfsCapNow = await _wvCapNow(wvSeason, wvLeagueId, fcfsFid, fcfsRoster, fcfsLeagueRes);
+          if (dropPids.length) fcfsDropsChargedLater = await _wvDropChargedLater(wvSeason);
+          // a drop whose cut price would land on THIS season's cap isn't priced here, so no over-cap conclusion is drawn from it
+          const over = fcfsDropsChargedLater ? capRefusal({ capNow: fcfsCapNow, roster: fcfsRoster, dropPids, addSalary: FCFS_SALARY }) : null;
+          if (over) fcfsDetails.push(over);
+        }
         if (fcfsDetails.length) {
           return jsonNoStore(400, { ok: false, error: "validation", details: fcfsDetails });
         }
@@ -46720,6 +46774,13 @@ const mflToSleeper = {};
         // succeeded — that is what rules out "he was already on the roster", and
         // validation above has already rejected that case outright.
         if (verifyKnown && landed && !stillThere.length && (fcfsRes.ok || fcfsPreKnown)) {
+          // The confirmed balance, from MFL's roster read after the move. Not stated until MFL shows the new player's salary, or when a drop's
+          // cut price would still have to be added to this season.
+          const capAfter = !(Number(vRoster.by_pid.get(addPid)?.salary) > 0)
+            ? { known: false, reason: "MFL hasn't posted his salary yet" }
+            : !fcfsDropsChargedLater
+              ? { known: false, reason: "the cut price for this season isn't posted yet" }
+              : await _wvCapNow(wvSeason, wvLeagueId, fcfsFid, vRoster);
           return jsonNoStore(200, {
             ok: true,
             dry_run: false,
@@ -46730,6 +46791,8 @@ const mflToSleeper = {};
             verify_known: true,
             roster_verified: true,      // retained alias of `verified`
             contract_note: fcfsContractNote,
+            roster_after: { active: vRoster.slot_count, max: fcfsRosterMax },
+            cap_after: capAfter,
             ...(fcfsRes.ok ? {} : {
               // MFL's body did not read as success but the roster says otherwise.
               // Report the truth and log the body so the heuristic can be fixed.
@@ -60596,8 +60659,22 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           }
         }
 
+        // The confirmed balance after a verified move (item 3): MFL's roster read now, with MFL's salary adjustments. A drop whose cut price
+        // would land on this season's cap isn't posted yet, so no number is given for it. Never turns a confirmed move into an error.
+        let capAfter = { known: false };
+        try {
+          const capFid = padFranchiseId(verification.franchise_id || franchiseId);
+          if (action === "drop_player" && !(await _wvDropChargedLater(season))) {
+            capAfter = { known: false, reason: "the cut price for this season isn't posted yet" };
+          } else if (capFid) {
+            capAfter = await _wvCapNow(season, leagueId, capFid, await _wvLoadFranchiseRoster(season, leagueId, capFid));
+          }
+        } catch (e) {
+          console.warn("[roster-action] cap read after the move failed:", (e && e.message) || String(e));
+        }
         return jsonOut(200, {
           ok: true,
+          cap_after: capAfter,
           // True when MFL's response body tripped the "error" substring sniff
           // but the ROSTER proved the write landed anyway. Surfaced rather than
           // hidden so a genuine upstream change shows up in logs instead of

@@ -5,8 +5,9 @@
 // window and (2) whether the player's own game has kicked off. Every network
 // edge is faked here: a fake MFL answers ONLY the reads this route makes before
 // its gates (owner sign-in, the league calendar with its real 2026 recurring
-// rows, liveScoring, nflSchedule, the player's team). Every other call — the
-// roster read, MFL's add import — is recorded and answered 503 by the FAKE MFL,
+// rows, liveScoring, nflSchedule, the player's team, and a short roster with
+// room to add — an add is never sent on a roster that couldn't be read). Every
+// other call — MFL's add import — is recorded and answered 503 by the FAKE MFL,
 // so nothing is ever acquired: an allowed add is proved by the route reaching
 // the (fake) MFL add, a refused one by it never getting there. The rehearsal
 // league (25625) is used because its write gate is armed without a production
@@ -55,7 +56,8 @@ globalThis.fetch = async (input) => {
     const ids = String(u.searchParams.get("P") || "").split(",");
     return json({ players: { player: ids.filter((id) => TEAMS[id]).map((id) => ({ id, name: "Test, " + id, position: "WR", team: TEAMS[id] })) } });
   }
-  return json({ error: { $t: "test: no such call" } }, 503);   // rosters, imports, everything else
+  if (type === "rosters") return json({ rosters: { franchise: [{ id: "0008", player: [{ id: "1111", status: "ROSTER", salary: "1000" }] }] } });
+  return json({ error: { $t: "test: no such call" } }, 503);   // imports, everything else
 };
 
 const env = { UPS_MFL_DB: makeD1({}), COMMISH_API_KEY: "admin", MFL_COOKIE: "COMMISH", MFL_APIKEY: "k", LEAGUE_ID: LEAGUE, YEAR: "2026" /* a deployment serving the rehearsal league (write_door.js) */ };
