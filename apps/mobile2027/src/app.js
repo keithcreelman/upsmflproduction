@@ -119,6 +119,8 @@
   S.foUrl = "https://www48.myfantasyleague.com/" + encodeURIComponent(String(cfg.season)) + "/home/" + encodeURIComponent(String(cfg.leagueId)) + "?MODULE=MESSAGE7";
   // site review B-02: Market's drop picker uses the profile's own drop check (cut price, charge season, locked by kickoff)
   S.dropCheck = U.views && U.views.dropCheck ? U.views.dropCheck : null;
+  // Keith 2026-12-06: where an owner sets a lineup by hand on MFL (the link on a lineup the app refused to send). Built here, never taken from an answer.
+  S.mflLineupUrl = "https://www48.myfantasyleague.com/" + encodeURIComponent(String(cfg.season)) + "/lineup?L=" + encodeURIComponent(String(cfg.leagueId));
   S.mflPlayerUrl = function (pid) { return "https://www48.myfantasyleague.com/" + encodeURIComponent(String(cfg.season)) + "/player?L=" + encodeURIComponent(String(cfg.leagueId)) + "&P=" + encodeURIComponent(String(pid)); };
   S.lgSub = "scores";
 
@@ -935,12 +937,19 @@
     var wk = P.planWeek(S), future = P.isFuture(S);
     if (future && !S.futureOk) return;                                         // never a future week to a worker that would write the current one
     S.submit = { state: "sending", fid: t.id }; render(true);
-    U.submit.lineup(cfg, t.id, wk, starters, future ? { future: true } : null).then(function (r) {
+    // Keith 2026-12-06: read MFL's week again right before sending; a week that can't be verified, or that moved on, is never sent
+    loader.loadWeekNow().then(function (read) {
+      var held = U.submit.weekCheck(read, wk, future);
+      return held ? held : U.submit.lineup(cfg, t.id, wk, starters, future ? { future: true } : null);
+    }).then(function (r) {
       r.fid = t.id; S.submit = r;
+      // Keith 2026-12-07: a rollover refusal shows no MFL button (#1649 review). A week that couldn't be confirmed says "set it on MFL", so it
+      // keeps the button (decision N6), as on 1.0 and Game Day.
+      if (r.code === "week_unverified") { r.link = S.mflLineupUrl; r.linkText = "Set it on MFL"; }
       if (future) {
         // a future week: MFL's answer for that week becomes the starting point (re-read), never this week's lineup
         if (r.state === "confirmed" || r.state === "different" || r.state === "unconfirmed") { delete S.plans[t.id]; S.intel.wk[wk] = null; intelRead(S.intel.wk, wk, function (f) { return loader.loadWeekly(wk, f); }, true); }
-      } else if (r.starters) { t.lineup = { state: "ok", count: r.starters.length, ids: r.starters.slice() }; delete S.plans[t.id]; }   // MFL's own answer is now the lineup shown
+      } else if (r.starters && r.week === String(wk)) { t.lineup = { state: "ok", count: r.starters.length, ids: r.starters.slice() }; delete S.plans[t.id]; }   // MFL's own answer is now the lineup shown (only for the week on screen)
       S.afterResult = then && r.state === "confirmed" ? then : null;
       S.sheet = "result"; render();                                            // the big result pop-up; OK closes it
     });
