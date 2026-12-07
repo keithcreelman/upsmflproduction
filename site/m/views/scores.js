@@ -233,7 +233,7 @@
   // UPS_SCORE_NOTE.injury, shared with desktop Game Day): MFL's status before kickoff and after
   // the game; while the player's game is on, this week's OFFICIAL NFL injury report
   // (/api/player-status via UPS_MOBILE_PLAYER_STATUS.currentReport), so a lapsed or preliminary
-  // MFL tag can't move a game in progress. MFL's roster designations count either way.
+  // MFL Q or D can't move a game in progress. MFL's Out and roster designations count either way.
   // "ok" (with statusOf) only when the report is for the season+week shown;
   // it is read for the current season only.
   function officialReport() {

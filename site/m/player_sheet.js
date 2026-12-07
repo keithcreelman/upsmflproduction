@@ -809,8 +809,8 @@
     }
     // For Live Scoring ONLY (views/scores.js): while a player's game is on, the Q / D / OUT tag
     // and injury discount come from the OFFICIAL NFL report, so a preliminary or lapsed MFL
-    // designation never moves a game in progress. Before kickoff and after the game, Live
-    // Scoring uses MFL's status (UPS_SCORE_NOTE.injury; Keith 2026-12-06).
+    // Q or D never moves a game in progress; MFL's Out stays. Before kickoff and after the game,
+    // Live Scoring uses MFL's status (UPS_SCORE_NOTE.injury; Keith 2026-12-06 and 12-07).
     // "ok" only for a fresh, current report.
     function currentReport() {
       if (st.state !== "ok" || !st.data || (Date.now() - st.at) > TTL) return { state: st.state === "error" ? "unavailable" : "loading" };

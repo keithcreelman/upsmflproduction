@@ -4,7 +4,8 @@
 // corrections." (Supersedes the 2026-10-12 official-only rule for before kickoff and after the game.)
 //   node tests/mobile_live_scoring_official_injury.test.mjs
 //   1. before kickoff / after the game → MFL's status for the week shown;
-//   2. while the player's game is on → the official report only: Out → no remaining projection; Q / D → 0.75 / 0.40;
+//   2. while the player's game is on → the official report (Out → no remaining projection; Q / D → 0.75 / 0.40), and MFL's Out stays
+//      (Keith 2026-12-07, "A"); MFL's Q and D do not;
 //   3. report loading / stale / unavailable / another week → players in a game get no tag or discount, and one line says so;
 //   4. MFL's roster designations (IR, IR-PUP, Suspended …) tag and zero the remainder either way.
 // The real modules run in one vm context (live_scoring.js, score_note.js, player_sheet.js, views/scores.js) against
@@ -114,8 +115,8 @@ function inGame(ids = ["90001", "90002", "90005", "90008"], points = {}) {
   return live;
 }
 const IN_GAME = () => ({ liveScoring: inGame() });
-const UNAVAILABLE = /^Injury report unavailable, so players in a game get no Q\/D\/OUT tag or discount\. No tag doesn’t mean healthy\.$/;
-const CHECKING = /^Checking this week’s injury report\. Players in a game get no Q\/D\/OUT tag or discount until it’s read\.$/;
+const UNAVAILABLE = /^Injury report unavailable\. Players in a game get only MFL’s Out, IR and suspensions\. No tag doesn’t mean healthy\.$/;
+const CHECKING = /^Checking this week’s injury report\. Until it’s read, players in a game get only MFL’s Out, IR and suspensions\.$/;
 // MFL's roster designations, the same with or without the report (injuryShort: IR-PUP → IR, SUSPENDED → SUS).
 function rosterKindsStand(rows, proj) {
   t.equal(rows["90003"].tag, "IR", "MFL IR still tagged"); t.equal(rows["90003"].proj, "0.0", "and still projects nothing more");
@@ -152,16 +153,16 @@ test("before kickoff, MFL's status applies: MFL's Out and Doubtful tag and disco
   t.equal(new URL(statusReads(v)[0].url).searchParams.get("season"), "2026");
 });
 
-test("in a game, the official report decides: Out → nothing more; Q and D discount; MFL's lapsed Out is dropped", async () => {
+test("in a game, the official report decides Q and D, and Out from either source stops the projection", async () => {
   const v = await open({ exports: IN_GAME() });
   const html = v.mount.innerHTML, rows = rowsOf(html), proj = teamProj(html);
   t.equal(rows["90001"].tag, "OUT", "official Out"); t.equal(rows["90001"].proj, "0.0", "20.0 projected, ruled out → nothing more");
-  t.equal(rows["90002"].tag, "", "MFL's Out is not on the report"); t.equal(rows["90002"].proj, "6.0", "12 × half a game");
+  t.equal(rows["90002"].tag, "OUT", "MFL's Out stays though the report doesn't list him"); t.equal(rows["90002"].proj, "0.0");
   t.equal(rows["90004"].tag, "Q"); t.equal(rows["90004"].proj, "8.5");
   t.equal(rows["90005"].tag, "D"); t.equal(rows["90005"].proj, "2.0", "10 × 0.40 × half a game");
-  t.equal(proj["0001"], "23.5", "11.0 so far + 6 + 4.5 + 2");
+  t.equal(proj["0001"], "17.5", "11.0 so far + 4.5 + 2");
   t.equal(benchRows(v)["90008"].tag, "", "MFL's Doubtful drops once his game is on"); t.equal(benchRows(v)["90008"].proj, "3.0");
-  t.match(html, /<span class="ups-m-sb-num">11\.0<small>proj 23\.5<\/small>/, "my row's projection");
+  t.match(html, /<span class="ups-m-sb-num">11\.0<small>proj 17\.5<\/small>/, "my row's projection");
   rosterKindsStand(rows, proj);
 });
 
@@ -181,24 +182,25 @@ test("after the game, MFL's status applies again; a finished row keeps its prega
   t.equal(row.tag, "OUT"); t.equal(row.proj, "12.0", "Pregame 12.0");
 });
 
-test("MFL's status in the report read itself never reaches a game in progress; the other screens still show it", async () => {
-  const players = Object.assign({}, FX.playerStatus.players, { "90002": { mfl: { status: "Out", week: 6, updated_utc: FX.playerStatus.generated_utc, details: "Ankle", exp_return: null, return_date: null } } });
+test("MFL's status inside the report read is not the source here: Scores takes MFL's from its own injuries export", async () => {
+  const players = Object.assign({}, FX.playerStatus.players, { "90006": { mfl: { status: "Out", week: 6, updated_utc: FX.playerStatus.generated_utc, details: "Ankle", exp_return: null, return_date: null } } });
   const st = Object.assign(STATUS({}, players), { mfl_feed: { ok: true, week: 6, read_utc: FX.playerStatus.generated_utc, updated_utc: FX.playerStatus.generated_utc, count: 1, reason: null } });
   const v = await open({ status: () => st, exports: IN_GAME() });
-  t.equal(rowsOf(v.mount.innerHTML)["90002"].tag, "");
-  t.deepEqual(JSON.parse(JSON.stringify(v.PS.resolve("90002", "BUF", 6))).chips.map((c) => c.t), ["OUT"]);
+  t.equal(rowsOf(v.mount.innerHTML)["90006"].tag, "");
+  t.deepEqual(JSON.parse(JSON.stringify(v.PS.resolve("90006", "BUF", 6))).chips.map((c) => c.t), ["OUT"]);
 });
 
 // ═══ 2. no current report → players in a game get no Q/D/OUT and no discount, said in one line ═══
 function noReport(html, label) {
   const rows = rowsOf(html);
-  for (const pid of ["90001", "90002", "90004", "90005"]) t.equal(rows[pid].tag, "", label + " " + pid);
+  for (const pid of ["90001", "90004", "90005"]) t.equal(rows[pid].tag, "", label + " " + pid);
+  t.equal(rows["90002"].tag, "OUT", label + ": MFL's Out needs no report"); t.equal(rows["90002"].proj, "0.0", label);
   t.equal(rows["90001"].proj, "10.0", label); t.equal(rows["90004"].proj, "10.0", label);
-  t.equal(teamProj(html)["0001"], "38.0", label + ": 11.0 + 10 + 6 + 6 + 5");
+  t.equal(teamProj(html)["0001"], "32.0", label + ": 11.0 + 10 + 6 + 5");
   rosterKindsStand(rows, teamProj(html));
 }
 
-test("report unavailable (the route fails) → no tag or discount for players in a game, and the line", async () => {
+test("report unavailable (the route fails) → in a game only MFL's Out and roster designations, and the line", async () => {
   const v = await open({ status: 500, exports: IN_GAME() });
   noReport(v.mount.innerHTML, "failed read");
   t.match(noteOf(v.mount.innerHTML), UNAVAILABLE);

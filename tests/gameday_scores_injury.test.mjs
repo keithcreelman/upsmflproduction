@@ -26,9 +26,10 @@ function fn(name) {
   throw new Error("unbalanced " + name);
 }
 
-test("the rule: MFL outside the game, the official report while it's on, roster designations either way", () => {
+test("the rule: MFL outside the game, the official report while it's on, MFL's Out and roster designations either way", () => {
   for (const [mfl, official, on, want] of [
-    ["OUT", "", false, "OUT"], ["OUT", "", true, ""], ["", "OUT", false, ""], ["", "OUT", true, "OUT"],
+    ["OUT", "", false, "OUT"], ["OUT", "", true, "OUT"], ["OUT", "QUESTIONABLE", true, "OUT"], ["", "OUT", false, ""], ["", "OUT", true, "OUT"],
+    ["DOUBTFUL", "", true, ""],
     ["QUESTIONABLE", "DOUBTFUL", false, "QUESTIONABLE"], ["QUESTIONABLE", "DOUBTFUL", true, "DOUBTFUL"],
     ["IR", "", true, "IR"], ["SUSPENDED", "QUESTIONABLE", true, "SUSPENDED"], ["", "", true, ""], ["", "", false, ""],
   ]) t.equal(SN.injury(mfl, official, on), want, [mfl, official, on].join(" / "));
@@ -83,19 +84,19 @@ test("in a game Game Day follows the official report: Out stops at the points to
   for (const pts of [5.2, 4.4]) {
     const v = page({ live: inGame(["90001", "90002", "90005"], { "90001": pts }) }); await v.load();
     t.equal(v.row("90001").status, "OUT"); t.equal(v.row("90001").projFinal, pts); t.equal(v.row("90001").live, pts);
-    t.equal(v.row("90002").status, "", "MFL's Out is not on the report"); t.equal(v.row("90002").projFinal, 6);
+    t.equal(v.row("90002").status, "OUT", "MFL's Out stays through the game"); t.equal(v.row("90002").projFinal, 0);
     t.equal(v.row("90005").status, "DOUBTFUL"); t.equal(v.row("90003").status, "IR", "roster designation, not started");
     t.equal(v.note(), "");
   }
 });
 
-test("without a usable report, players in a game get no tag or discount and the board says so; MFL still covers the rest", async () => {
+test("without a usable report, players in a game get only MFL's Out and the board says so; MFL still covers the rest", async () => {
   for (const status of [500, { ...FX.playerStatus, report_feed: { ...FX.playerStatus.report_feed, current: false } },
                         { ...FX.playerStatus, report_feed: { ...FX.playerStatus.report_feed, week: 5 } }]) {
     const v = page({ live: inGame(["90001"]), status }); await v.load();
     t.equal(v.row("90001").status, ""); t.equal(v.row("90001").projFinal, 10);
     t.equal(v.row("90002").status, "OUT", "yet to play: MFL");
-    t.equal(v.note(), "Injury report unavailable, so players in a game get no Q/D/OUT tag or discount. No tag doesn’t mean healthy.");
+    t.equal(v.note(), "Injury report unavailable. Players in a game get only MFL’s Out, IR and suspensions. No tag doesn’t mean healthy.");
   }
   const loading = page({ live: inGame(["90001"]) });
   t.match(loading.note(), /^Checking this week’s injury report\./);

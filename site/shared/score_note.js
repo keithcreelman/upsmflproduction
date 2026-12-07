@@ -47,7 +47,8 @@
   // game, if the official NFL report rules a player Out, stop projecting further points for that player on Scores. Projected finish should
   // equal actual points to date, while MFL can still update credited points or stat corrections."
   //   • Before kickoff and after the game: MFL's status for the week shown.
-  //   • While the player's own game is on: this week's official report only (its Q and D keep the 2026-10-14 discounts).
+  //   • While the player's own game is on: this week's official report (its Q and D keep the 2026-10-14 discounts).
+  //   • MFL's Out stays through the game, whatever the report says (Keith 2026-12-07, "A").
   //   • MFL's roster designations (IR, PUP, NFI, Suspended, Holdout, Retired) count either way.
   var ROSTER_KINDS = { "IR": 1, "IR-R": 1, "IR-PUP": 1, "IR-NFI": 1, "SUSPENDED": 1, "HOLDOUT": 1, "RETIRED": 1 };
   function gameOn(gsr) { var g = parseInt(gsr, 10) || 0; return g > 0 && g < 3600; }
@@ -56,13 +57,13 @@
     (players || []).forEach(function (p) { if (p && gameOn(p.gameSecondsRemaining)) out[String(p.id)] = true; });
     return out;
   }
-  function injury(mfl, official, on) { return ROSTER_KINDS[mfl] ? mfl : (on ? official || "" : mfl || ""); }
+  function injury(mfl, official, on) { return ROSTER_KINDS[mfl] || mfl === "OUT" ? mfl : (on ? official || "" : mfl || ""); }
   // The one line a live board shows when it can't read the report for players mid-game. report: "ok" | "loading" | "unavailable".
   function injuryNote(report) {
     if (report === "ok") return "";
     return report === "loading"
-      ? "Checking this week’s injury report. Players in a game get no Q/D/OUT tag or discount until it’s read."
-      : "Injury report unavailable, so players in a game get no Q/D/OUT tag or discount. No tag doesn’t mean healthy.";
+      ? "Checking this week’s injury report. Until it’s read, players in a game get only MFL’s Out, IR and suspensions."
+      : "Injury report unavailable. Players in a game get only MFL’s Out, IR and suspensions. No tag doesn’t mean healthy.";
   }
 
   var api = { known: known, ready: ready, row: row, sheet: sheet, gap: gap, gameLine: gameLine, staleAt: staleAt,
