@@ -944,6 +944,7 @@
     }).then(function (r) {
       r.fid = t.id; S.submit = r;
       if (r.code === "week_unverified" || r.code === "week_changed") r.link = S.mflLineupUrl;   // nothing was sent: offer MFL's own page
+      if (r.uncertain) { r.link = S.mflLineupUrl; r.linkText = "Check on MFL"; }                // item 2 (Keith 2026-12-06): it may have saved; look first
       if (future) {
         // a future week: MFL's answer for that week becomes the starting point (re-read), never this week's lineup
         if (r.state === "confirmed" || r.state === "different" || r.state === "unconfirmed") { delete S.plans[t.id]; S.intel.wk[wk] = null; intelRead(S.intel.wk, wk, function (f) { return loader.loadWeekly(wk, f); }, true); }

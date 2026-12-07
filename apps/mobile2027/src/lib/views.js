@@ -481,6 +481,7 @@
   // Like the classic one, only OK (or Escape) closes it; a tap on the dimmed background does not.
   function resultHint(r) {
     if (r.kind === "trade") return r.state === "unconfirmed" ? "Check MFL before trying again." : "";   // Trades v1: the lineup hints don't apply
+    if (r.uncertain) return r.alerted ? "The commissioner has been told." : "";   // item 2: the message already says to check MFL first
     var why = String(r.reason || "");
     if (/cookie|sign in|signed in|MFL_USER_ID|401|403/i.test(why)) return "Sign in with your own team.";
     if (/bye/i.test(why)) return "Bench the bye-week player.";
@@ -490,10 +491,10 @@
   function resultSheet(S) {
     var r = S.submit || {}, k = r.state === "confirmed" ? "ok" : r.state === "refused" ? "err" : "wn";
     var title = r.state === "confirmed" ? r.okTitle || "Lineup submitted" : r.state === "refused" ? r.noTitle || "Lineup NOT submitted" : r.state === "pending" ? "Pending approval" : r.title || "Submitted, not confirmed", hint = resultHint(r);
-    return '<div class="layer ctrl"><div class="scrim"></div><div class="rm ' + k + '" role="alertdialog" aria-modal="true" aria-labelledby="rm-t" aria-describedby="rm-b" tabindex="-1">' +
-      '<div class="rm-ic" aria-hidden="true">' + (k === "ok" ? "✓" : k === "err" ? "✕" : "!") + "</div>" +
+    return '<div class="layer ctrl"><div class="scrim"></div><div class="rm ' + k + (r.uncertain ? " unsure" : "") + '" role="alertdialog" aria-modal="true" aria-labelledby="rm-t" aria-describedby="rm-b" tabindex="-1">' +
+      '<div class="rm-ic" aria-hidden="true">' + (k === "ok" ? "✓" : k === "err" ? "✕" : r.uncertain ? "?" : "!") + "</div>" +
       '<h2 id="rm-t">' + esc(title) + '</h2><p id="rm-b">' + esc(r.text || "") + "</p>" +
-      (r.reason ? '<div class="why"><b>Why:</b> ' + esc(r.reason) + "</div>" : "") + (hint ? '<div class="hint">' + esc(hint) + "</div>" : "") +
+      (r.reason ? '<div class="why">' + (r.uncertain ? "" : "<b>Why:</b> ") + esc(r.reason) + "</div>" : "") + (hint ? '<div class="hint">' + esc(hint) + "</div>" : "") +
       // Keith 2026-12-06: a direct MFL link in the error state (no permanent menu). Only MFL's own pages; the address is built by the app.
       (r.link && /^https:\/\/www48\.myfantasyleague\.com\//.test(r.link) ? '<a class="btn blk rmmfl" href="' + esc(r.link) + '" target="_blank" rel="noopener noreferrer">' + esc(r.linkText || "Set it on MFL ↗") + "</a>" : "") +
       '<button class="rmok" data-act="resultok">OK</button></div></div>';

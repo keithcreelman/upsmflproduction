@@ -59,8 +59,9 @@
   function setHold(fn) { holdFn = typeof fn === "function" ? fn : null; }
   function held() { if (!holdFn) return false; try { return holdFn() !== false; } catch (e) { return true; } }
   function send(url, opts) {
-    if (viewOnly() && String((opts && opts.method) || "GET").toUpperCase() !== "GET") return Promise.reject(new Error("View-only copy: nothing was sent"));
-    if (held() && String((opts && opts.method) || "GET").toUpperCase() !== "GET") return Promise.reject(new Error("Saved copy on screen: nothing was sent"));
+    function no(m) { var e = new Error(m); e.local = true; return Promise.reject(e); }   // refused here, nothing sent (never "no answer")
+    if (viewOnly() && String((opts && opts.method) || "GET").toUpperCase() !== "GET") return no("View-only copy: nothing was sent");
+    if (held() && String((opts && opts.method) || "GET").toUpperCase() !== "GET") return no("Saved copy on screen: nothing was sent");
     return root.fetch(url, opts);
   }
   function readJson(r) { return r.text().then(function (t) { var j = null; try { j = JSON.parse(t); } catch (e) { j = null; } return { status: r.status, ok: r.ok, body: j, ledger: r.headers.get("x-ups-ledger-state") || "" }; }); }
@@ -108,10 +109,12 @@
     "/commish-contract-update", "/offer-mym",
     "/api/contracts/extension", "/api/contracts/mym"];   // + the owner's own MYM where the worker applies it (#1607; config ownerMym)   // the owner's own extension where the worker applies it (#1577; config ownerExtension)   // Contracts R17b (Keith 2026-11-29): an extension, through the classic app's route with the owner's own sign-in   // Market R14 (Keith 2026-11-28): the classic app's blind-bid group and first-come add   // respond: a partner's answer (test worker only)   // Trades v2 (Keith 2026-11-26): the classic app's 3-team routes
   function post(cfg, route, bodyObj, key, params) {
-    if (viewOnly(cfg)) return Promise.reject(new Error("View-only copy: nothing was sent"));
-    if (held()) return Promise.reject(new Error("Saved copy on screen: nothing was sent"));
+    // a refusal made here, before anything is sent, is marked `local` so a caller never reads it as "no answer" (item 2, Keith 2026-12-06)
+    function no(m) { var e = new Error(m); e.local = true; return Promise.reject(e); }
+    if (viewOnly(cfg)) return no("View-only copy: nothing was sent");
+    if (held()) return no("Saved copy on screen: nothing was sent");
     var t = token();
-    if (WRITES.indexOf(route) < 0 || !t) return Promise.reject(new Error(!t ? "Not signed in" : "Unknown write"));
+    if (WRITES.indexOf(route) < 0 || !t) return no(!t ? "Not signed in" : "Unknown write");
     var p = Object.assign({}, params || {}); p[SESSION] = t;
     // the Beta target (cfg.idempotencyHeader false): the production worker's browser rules allow only Content-Type, so the key stays in the page
     return send(address(cfg, route, p), {
@@ -141,10 +144,17 @@
   // The lineup write. Resolves to { state, title, text, key, week, starters } where state is "confirmed", "different", "unconfirmed" or "refused".
   // opts.future (Keith 2026-11-28 ruling "A"): a lineup for a LATER week. The worker checks it itself (later than the current week, within the
   // season) and says which week it wrote; an answer naming any other week is never shown as this lineup.
+  // Keith 2026-12-06 (item 2): "if a lineup save may have reached MFL but we can't confirm it, show 'Couldn't confirm your lineup' and a 'Check on
+  // MFL' button. Tell the owner to check before retrying." The same words as the classic app and Game Day (site/shared/lineup_result_modal.js
+  // uncertain()). `alerted`: the worker DM'd the commissioner (it does, once per incident, when IT saw MFL fail to answer).
+  function unsure(key, week, reason, alerted) {
+    return { state: "unconfirmed", uncertain: true, title: "Couldn’t confirm your lineup", text: "It may or may not have saved on MFL. Check on MFL before you try again.",
+      reason: reason, alerted: !!alerted, key: key, week: String(week || ""), starters: null };
+  }
   function lineup(cfg, fid, week, starters, opts) {
     var t = token(), future = !!(opts && opts.future);
     if (!t) return Promise.resolve({ state: "refused", title: "Lineup NOT submitted", text: "Your lineup on MFL is unchanged.", reason: "Not signed in" });
-    var key = newKey(), body = { franchiseId: fid, week: String(week), starters: starters.map(String) };
+    var key = newKey(), body = { franchiseId: fid, week: String(week), starters: starters.map(String), client: "ups2" };
     if (future) body.intent = "future";
     return post(cfg, "/api/submit-lineup", body, key).then(function (r) {
       var b = r.body || {};
@@ -152,6 +162,8 @@
         var why = b.error || (b.mfl_response && b.mfl_response.error && (b.mfl_response.error.$t || b.mfl_response.error)) || ("HTTP " + r.status);
         // the worker's own week refusal (Keith 2026-12-06): nothing reached MFL
         if (/^week_(unverified|changed)$/.test(String(b.code || ""))) return Object.assign({ code: b.code, reason: plain(why), key: key }, NOT_SENT);
+        // MFL didn't clearly answer the write (worker code write_uncertain), or the server failed without a readable answer: it may have saved
+        if (b.code === "write_uncertain" || (!r.body && r.status >= 500)) return unsure(key, week, b.why || ("HTTP " + r.status), b.commish_alerted);
         return { state: "refused", title: "Lineup NOT submitted", text: "Your lineup on MFL is unchanged.", reason: plain(why), key: key };
       }
       // any week other than the one asked for is never shown as this lineup (Keith 2026-12-06; was future weeks only)
@@ -160,16 +172,17 @@
       }
       var wk = String(b.week_used || week);
       return mflStarters(cfg, wk, fid).then(function (onMfl) {
-        if (!onMfl) return { state: "unconfirmed", title: "Submitted, not confirmed", text: "MFL took it, but doesn’t show your Week " + wk + " lineup yet.", key: key, week: wk, starters: null };
+        if (!onMfl) return unsure(key, wk, "MFL took it, but didn’t show your Week " + wk + " lineup when we checked.", false);
         var want = {}, miss = [], extra = [];
         starters.forEach(function (x) { want[String(x)] = 1; });
         starters.forEach(function (x) { if (onMfl.indexOf(String(x)) < 0) miss.push(String(x)); });
         onMfl.forEach(function (x) { if (!want[x]) extra.push(x); });
         if (!miss.length && !extra.length) return { state: "confirmed", title: future ? "Week " + wk + " lineup set" : "Lineup submitted", text: "Confirmed on MFL · week " + wk + ".", key: key, week: wk, starters: onMfl };
         return { state: "different", title: "MFL shows a different lineup", text: "MFL’s lineup is shown.", key: key, week: wk, starters: onMfl };
-      }, function (e) { return { state: "unconfirmed", title: "Submitted, not confirmed", text: "MFL took it, but it isn’t confirmed. Check MFL.", key: key, week: wk, starters: null }; });
+      }, function (e) { return unsure(key, wk, "MFL took it, but its lineup couldn’t be read back.", false); });
     }, function (e) {
-      return { state: "unconfirmed", title: "No answer", text: "Check MFL before submitting again.", key: key };
+      if (e && e.local) return { state: "refused", title: "Lineup NOT submitted", text: "Nothing was sent to MFL.", reason: String(e.message || e), key: key };
+      return unsure(key, week, "No answer from the UPS server", false);
     });
   }
 
