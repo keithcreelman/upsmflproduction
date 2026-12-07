@@ -282,6 +282,12 @@
   .gd-sb-st { font-size: 11px; font-weight: 700; }
   .gd-sb-pre { display: block; font-size: 9px; font-weight: 600; color: var(--muted); }
   .gd-bd-exp.warn { color: var(--warn); text-align: left; }
+  /* On a phone the six roster columns were wider than the card, which clips, so the Proj column was cut off. */
+  @media (max-width: 480px) {
+    .gd-sb-oppros { padding-left: 2px; padding-right: 2px; }
+    .gd-sb-oppros .gd-taxi-table th, .gd-sb-oppros .gd-taxi-table td { padding-left: 4px; padding-right: 4px; letter-spacing: 0; }
+    .gd-sb-oppros .gd-bd { padding-left: 8px; padding-right: 8px; }
+  }
   .gd-sb-st.done { color: var(--muted); }
   .gd-sb-st.now { color: var(--ok); }
   .gd-sb-st.yet { color: var(--fg-muted, var(--muted)); opacity: 0.8; }
