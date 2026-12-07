@@ -825,7 +825,7 @@
       tile("cut", cutCell, "If cut now" + (g.tag ? " · " + esc(g.tag) : ""), cutOpen) + tile("earned", earnedCell, "Earned to date", earnOpen) + "</div>";
     if (cutOpen) {
       // R8: the amount and the rule in one sentence (no arithmetic); the guarantee and what is earned of it only under the guarantee rule
-      out += '<div class="xb">' + (!ok ? "<b>Not available yet.</b>" : '<div class="kv"><b>Cut charge</b><span>' + TV.cutWords(g) + "</span>" + TV.guaranteeFacts(S, g) + "</div>") +
+      out += '<div class="xb">' + (!ok ? "<b>Not available yet.</b>" : '<div class="kv"><b>Cut charge</b><span>' + TV.cutLine(S, g) + "</span>" + TV.guaranteeFacts(S, g) + "</div>") +
         (S.rulesUi ? '<div class="rblink"><button class="link" data-act="rulesopen" data-v="cutting">How cuts work ›</button></div>' : "") + "</div>";   // D2 (11-30)
     }
     if (earnOpen) {
@@ -835,7 +835,8 @@
       else if (e.kind === "rule") eb = "<b>Full-year rule.</b> A contract paying the minimum every year has no weekly earned amount.";
       else if (e.kind === "na") eb = "<b>Not applicable.</b> A one-year waiver pickup of $4K or less has no earned amount.";
       else eb = "<b>Not available.</b> " + esc(e.why);
-      out += '<div class="xb">' + eb + (ok && wk != null ? " Counted through Week " + wk + "." : "") + "</div>";
+      var wf = ok && row ? TV.weeklyFacts(S, p) : "";
+      out += '<div class="xb">' + eb + (ok && wk != null ? " Counted through Week " + wk + "." : "") + (wf ? '<div class="kv mt6">' + wf + "</div>" : "") + "</div>";
     }
     if (pstate === "error") out += TV.failCard("retrypen");
     if (ok && e.kind === "unavailable") out += '<div class="ex mt4 wn">' + esc(e.why) + ".</div>";

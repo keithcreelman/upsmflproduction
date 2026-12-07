@@ -371,6 +371,30 @@
     return { kind: "unavailable", why: "No earned amount in the calculation" };
   }
 
+  // ---- Weekly earnings (Keith 2026-12-06): the Front Office "Per Wk" figure, this season's salary over THIS contract's own window (canon §D1:
+  // Weeks W through 17, so 17 or fewer; the Worker's eligible_weeks, never an assumed 17). -> { kind: amount | class | unknown | none }
+  //   class: the contracts with no weekly amount (every year exactly $1,000; a one-year waiver pickup of $4K or less), as 1.0 labels them
+  //   unknown: the window could not be resolved. none: no calculation, held for review, or nothing left on the contract.
+  function weekly(row, salary) {
+    if (!row || row.needs_review || !(row.years_remaining >= 1)) return { kind: "none" };
+    var pay = finite(row.current_year_salary) && row.current_year_salary > 0 ? row.current_year_salary : salary;
+    if (!(finite(pay) && pay > 0)) return { kind: "none" };
+    // (a taxi row carries no earned_rule, so the $1,000-every-year class is also read from the row's own totals, as 1.0 does)
+    if (row.earned_rule === "full_year_sub_5k" || (pay === 1000 && row.cl >= 1 && row.cl <= 4 && row.tcv === 1000 * row.cl)) return { kind: "class", label: "$1K a year" };
+    if (row.earned_rule === "ww_earned_na") return { kind: "class", label: "$" + (pay / 1000) + "K a year" };
+    if (row.earned_rule) return { kind: "none" };
+    var weeks = row.eligible_weeks;
+    if (!(finite(weeks) && weeks >= 1 && weeks <= 17)) return { kind: "unknown" };
+    return { kind: "amount", amount: Math.round(pay / weeks), from: 18 - weeks, weeks: weeks };
+  }
+
+  // The week the Worker says the guarantee will be fully earned: only beside a guarantee-rule charge that is still owed. -> { season, week } | null
+  function fullEarn(row) {
+    var f = row && row.full_earn;
+    if (!f || row.needs_review || row.basis !== "guarantee_minus_earned" || !(row.penalty > 0)) return null;
+    return finite(f.season) && finite(f.week) && f.week >= 1 && f.week <= 17 && f.season > 2000 ? { season: f.season, week: f.week } : null;
+  }
+
   function remainingGuarantee(row) {
     var e = earned(row);
     if (e.kind !== "amount" || !finite(row.guaranteed)) return null;
@@ -462,6 +486,6 @@
   }
 
   return { moneyToken: moneyToken, parseSpecial: parseSpecial, schedule: schedule, history: history, restructureYear: restructureYear, extYears: extYears,
-    extLineage: extLineage, teamForName: teamForName, extension: extension, extensionLine: extensionLine, aavYears: aavYears, acquisitionOf: acquisitionOf, contractHistory: contractHistory, LEGACY_EXT_NAMES: LEGACY_EXT_NAMES, earned: earned, remainingGuarantee: remainingGuarantee, cutNow: cutNow,
+    extLineage: extLineage, teamForName: teamForName, extension: extension, extensionLine: extensionLine, aavYears: aavYears, acquisitionOf: acquisitionOf, contractHistory: contractHistory, LEGACY_EXT_NAMES: LEGACY_EXT_NAMES, earned: earned, remainingGuarantee: remainingGuarantee, weekly: weekly, fullEarn: fullEarn, cutNow: cutNow,
     cutRule: cutRule, CUT_RULES: CUT_RULES, describe: describe };
 });
