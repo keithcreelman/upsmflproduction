@@ -75,4 +75,25 @@ test("at a full roster, IR and taxi players are listed but can't be the drop", (
   t.match(room, /data-drop-pid="2"/);
 });
 
+test("decision N4: at a full active roster Activate and Promote are off and say why; with a spot, or an unread count, they're on", () => {
+  const SH = fs.readFileSync(path.join(ROOT, "site/m/player_sheet.js"), "utf8");
+  const button = (cap, max) => {
+    const ctx = vm.createContext({ console });
+    ctx.window = { UPS_MOBILE: { state: { viewerFranchiseId: "0010" } } };
+    ctx.U = { safeInt: (v, d) => (Number.isFinite(parseInt(v, 10)) ? parseInt(v, 10) : d) };
+    ctx.DATA = { computeCap: () => cap, rosterCapMax: () => max };
+    vm.runInContext([sliceFn(SH, "function activeRosterFull("), sliceFn(SH, "function backToActiveHtml(")].join("\n"), ctx);
+    return vm.runInContext('backToActiveHtml("activate-ir", "Activate from IR")', ctx);
+  };
+  const full = button({ rosterCount: 38, activeCount: 30 }, 30);
+  t.match(full, /data-act="activate-ir" disabled>Activate from IR<\/button>/);
+  t.match(full, /Active roster full\./);
+  for (const [cap, max, why] of [[{ rosterCount: 37, activeCount: 29 }, 30, "a spot is open"], [{ rosterCount: 38, activeCount: 30 }, 35, "before the contract deadline"], [null, 30, "the roster isn't read"], [{ rosterCount: 0, activeCount: 0 }, 30, "an empty read"]]) {
+    const h = button(cap, max);
+    t.doesNotMatch(h, /disabled|Active roster full/, why);
+  }
+  t.match(SH, /backToActiveHtml\("promote-taxi", "Promote from Taxi"\)/);
+  t.match(SH, /backToActiveHtml\("activate-ir", "Activate from IR"\)/);
+});
+
 await run("mobile_add_drop_full_roster");
