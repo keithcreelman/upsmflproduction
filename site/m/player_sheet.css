@@ -583,6 +583,8 @@
 .ups-m-sheet-mflnote { margin-top: 8px; font-size: 11px; color: var(--fg-muted); overflow-wrap: anywhere; }
 .ups-m-sheet-actions.one { grid-template-columns: 1fr; }
 .btn-act.trade { background: var(--accent); border-color: var(--accent); color: #0a1222; font-weight: 700; }
+/* switched off while trading is closed: .btn-act.trade would otherwise out-rank .btn-act[disabled] and stay bright */
+.btn-act.trade[disabled] { background: transparent; border-color: var(--line); color: var(--fg-muted); }
 
 /* ----- Contract money: remaining guarantee by year (Keith 2026-10-10) ----- */
 .ups-m-sheet-kv .val small { display: block; font-size: 11px; font-weight: 500; color: var(--fg-muted); line-height: 1.35; white-space: normal; }
