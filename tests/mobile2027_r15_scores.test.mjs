@@ -1749,7 +1749,7 @@ const tagged = (h) => [...h.matchAll(/data-pid="(\d+)"[^>]*>[^<]*<\/button> <spa
 
 test("Injury status on Scores: MFL before kickoff, the official report in the game, and Out in a game stops at the points to date", async () => {
   const a = await boot2({ status: INJ4() }); await openScores(a);
-  t.deepEqual(tagged(a.html()), ["16080 OUT", "17051 OUT"], "Shaheed from the report (MFL had him Questionable), Judkins from MFL; MFL's lapsed Out on a player mid-game is dropped");
+  t.deepEqual(tagged(a.html()), ["13635 OUT", "16080 OUT", "17051 OUT"], "Shaheed from the report (MFL had him Questionable), Judkins from MFL, and MFL's Out stays on the other player mid-game");
   await openLineup(a);
   t.match(lineupRow(a.html(), "Rashid Shaheed"), /8\.0 Proj 8\.0/, "projected finish = points to date");
   t.match(a.html(), /<div class="lsn"><b aria-label="28\.5 points">28\.5<\/b><small class="mu">Proj 28\.5[^<]*<\/small><\/div>/, "was Proj 43.8: nothing more from either");
@@ -1769,11 +1769,11 @@ test("Injury status on Scores: a report-only Out waits for kickoff; Retired and 
   t.match(b.html(), /<small class="mu">Proj 28\.5/);
 });
 
-test("Injury status on Scores: without a current report, players in a game get no tag or discount and one line says so", async () => {
+test("Injury status on Scores: without a current report, players in a game get only MFL's Out and one line says so", async () => {
   for (const feed of [{ current: false }, { week: WK - 1 }]) {
     const a = await boot2({ status: STAT(INJ4().players, feed) }); await openScores(a);
-    t.deepEqual(tagged(a.html()), ["17051 OUT"], JSON.stringify(feed) + ": still MFL for the one yet to play");
-    t.match(text(a.html()), /Injury report unavailable, so players in a game get no Q\/D\/OUT tag or discount\./);
+    t.deepEqual(tagged(a.html()), ["13635 OUT", "17051 OUT"], JSON.stringify(feed) + ": MFL's Out needs no report; Shaheed's report Out can't be used");
+    t.match(text(a.html()), /Injury report unavailable\. Players in a game get only MFL’s Out, IR and suspensions\./);
     await openLineup(a); t.match(a.html(), /<small class="mu">Proj 33\.8/, "28.5 + Shaheed's 5.3 left");
   }
   const ok = await boot2({ status: INJ4() }); await openScores(ok);
@@ -1785,6 +1785,7 @@ test("Injury status on Scores: without a current report, players in a game get n
 test("Injury status on Scores: the refresh re-reads it once the kept answer is old, and a report past five minutes is not used in a game", async () => {
   const a = await boot2({ status: INJ4() }); await openScores(a);
   const first = statusReads(a);
+  t.deepEqual(tagged(a.html()), ["13635 OUT", "16080 OUT", "17051 OUT"]);
   a.W.skew = 31000; await openLineup(a); await openScores(a);
   t.equal(statusReads(a), first, "kept: no second read half a minute later");
   a.W.status = STAT({ "16080": {} }); a.W.skew = 6 * 60 * 1000;

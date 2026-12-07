@@ -52,7 +52,8 @@
   // equal actual points to date, while MFL can still update credited points or stat corrections."). The same rule as UPS 1.0
   // (site/shared/score_note.js): keep the two in step.
   //   • Before kickoff and after the game: MFL's game status for the week.
-  //   • While the player's own game is on: this week's official report only, from a read under 5 minutes old.
+  //   • While the player's own game is on: this week's official report, from a read under 5 minutes old.
+  //   • MFL's Out stays through the game, whatever the report says (Keith 2026-12-07, "A").
   //   • MFL's roster designations (IR, PUP, NFI, Suspended, Holdout, Retired) count either way.
   // All from the one /api/player-status answer the app already keeps (S.intel.status). Words are the ones injuryFactor reads.
   var ROSTER_WORD = { IR: "IR", "IR-R": "IR", PUP: "PUP", NFI: "NFI", SUSP: "Suspended", HOLD: "Holdout", RET: "Retired" };
@@ -68,8 +69,9 @@
   function boardStatus(S, pid, on) {
     var d = statusData(S), p = d && d.players && d.players[pid]; if (!p) return "";
     if (p.roster && sameWeek((d.roster_feed || {}).week, week(S))) return ROSTER_WORD[p.roster.chip] || "";
-    if (on) return reportUsable(S) && p.report ? p.report.status || "" : "";
-    return p.mfl && sameWeek(p.mfl.week, week(S)) ? p.mfl.status || "" : "";
+    var m = p.mfl && sameWeek(p.mfl.week, week(S)) ? p.mfl.status || "" : "";
+    if (!on || m === "Out") return m;
+    return reportUsable(S) && p.report ? p.report.status || "" : "";
   }
   function onNow(live) {   // players whose own game is on
     var out = {}, ls = live && live.liveScoring;
@@ -82,8 +84,8 @@
     var st = S.intel && S.intel.status, d = statusData(S);
     if ((st && st.state === "error") || (d && d.mfl_feed && d.mfl_feed.ok === false)) return "Injury status couldn’t be loaded, so Scores has no injury tags or discounts. No tag doesn’t mean healthy.";
     if (!anyLive(S)) return "";
-    if (!d) return "Checking this week’s injury report. Players in a game get no Q/D/OUT tag or discount until it’s read.";
-    return reportUsable(S) ? "" : "Injury report unavailable, so players in a game get no Q/D/OUT tag or discount. No tag doesn’t mean healthy.";
+    if (!d) return "Checking this week’s injury report.";
+    return reportUsable(S) ? "" : "Injury report unavailable. Players in a game get only MFL’s Out, IR and suspensions. No tag doesn’t mean healthy.";
   }
   function ctx(S, h) {
     var LS = LSmod(), live = liveData(S), weekly = weeklyData(S);
