@@ -2926,6 +2926,13 @@
       M.ui.showToast(warn.length ? warn.join(" · ") : "Claims submitted ✓", warn.length ? "err" : "ok");
     }).catch(function (err) {
       claimsBusy = false;
+      var kind = (err && err.outcome && err.outcome.kind) || "unsure";
+      // A preview sends nothing to MFL, whatever went wrong with it.
+      if (opts.dryRun) {
+        claimsNotice = { tone: "warn", text: "The preview didn’t load. Nothing was sent to MFL. Try again." };
+        renderClaimsScreen();
+        return;
+      }
       // P2 — "not submitted" is a claim about MFL's state, so it may only be
       // made when nothing landed. Two ways that is false even on an error:
       //   - verify_mismatch: MFL ACCEPTED the writes; its read-back disagrees.
@@ -2943,28 +2950,32 @@
           " already went through at MFL" +
           (eb.failed_round ? " before round " + eb.failed_round + " was refused" : "") + ". "
         : "";
+      // Item 6: unknown, never sent and refused are three different sentences.
+      var lead = { unsure: "Couldn’t confirm your claims. ", failed: "Not sent to MFL. ", refused: "Refused. Nothing changed on MFL. " }[kind];
       claimsNotice = { tone: "warn",
         text: (partial ? "Partly submitted. " + partialTxt
-                       : (wasSent ? "Sent, but MFL's copy doesn't match what was submitted: " : "Not submitted: ")) +
+                       : (wasSent ? "Sent, but MFL's copy doesn't match what was submitted: " : lead)) +
               ((err && err.message) || String(err)) +
               (partial ? " Check MFL before resubmitting — the rounds above are already live."
                        : " Your staged claims are still here.") };
       renderClaimsScreen();
-      showWaiverError(partial ? "Claims partly submitted"
-                              : (wasSent ? "Claims sent but not verified" : "Claims not submitted"), err);
+      var title = { unsure: "Couldn’t confirm your claims", failed: "Claims not sent", refused: "Claims refused" }[kind];
+      showWaiverError(partial ? "Claims partly submitted" : (wasSent ? "Claims sent but not verified" : title), err);
     });
   }
 
-  // MFL's own reject text is surfaced verbatim (app.js waiverErrorMessage
-  // already unwraps it); a 503 hands back native_link so the owner can still
-  // do it on MFL's site.
+  // app.js words the reason (refused / not sent / unknown); a 503 hands back
+  // native_link so the owner can still do it on MFL's site.
   function showWaiverError(prefix, err) {
     var msg = (err && err.message) || String(err);
     M.ui.showToast(prefix + ": " + msg, "err");
     // The 503 envelope carries native_link; fall back to the same URL we
     // already know from /api/waivers/state so the owner is never stranded.
     var link = (err && err.nativeLink) || nativeLink();
-    if (link && window.confirm(prefix + ".\n\n" + msg + "\n\nOpen MFL's own waiver page instead?")) {
+    // After an unknown result the next step is to look, not to send it again.
+    var unsure = !!(err && err.outcome && err.outcome.kind === "unsure");
+    var ask = unsure ? "Open MFL to check?" : "Open MFL's own waiver page instead?";
+    if (link && window.confirm(prefix + ".\n\n" + msg + "\n\n" + ask)) {
       window.open(link, "_blank");
     }
   }
@@ -3044,7 +3055,8 @@
     if (!window.confirm(lines.join("\n"))) return;
     M.ui.showToast("Adding " + nameForPid(addPid) + "…", "ok");
     M.waivers.submitFcfs({ addPid: addPid, dropPids: dropPids }).then(function (resp) {
-      return M.actions.reloadData().then(function () {
+      // A reload that fails after the add went through is not a failed add.
+      return M.actions.reloadData().catch(function () {}).then(function () {
         // P2 — "submitted" and "confirmed" are different facts, and this route
         // now tells us which one we have. A 200 with `verified:false` means MFL
         // ACCEPTED the write and the roster read-back that confirms it failed
@@ -3068,12 +3080,12 @@
         renderRoute();
       });
     }).catch(function (err) {
-      // "Failed" is only honest when nothing landed — i.e. MFL itself rejected
-      // the import (`mfl_reject`, retry_safe:true). On a `verify_mismatch` MFL
-      // took the request and part of it may have applied, so the prefix must not
-      // read as "nothing happened, do it again".
+      // "Refused" is only honest when MFL or a rule said no. On a
+      // `verify_mismatch` MFL took the request and part of it may have applied.
       var eb = (err && err.body) || {};
-      showWaiverError(eb.error === "verify_mismatch" ? "Add not confirmed" : "Add failed", err);
+      var kind = (err && err.outcome && err.outcome.kind) || "unsure";
+      var title = { unsure: "Couldn’t confirm the add", failed: "Add not sent to MFL", refused: "Add refused, nothing changed" }[kind];
+      showWaiverError(eb.error === "verify_mismatch" ? "Add not confirmed" : title, err);
     });
   }
 

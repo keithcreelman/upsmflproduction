@@ -8881,10 +8881,13 @@
         body: JSON.stringify(body)
       });
     } catch (e) {
-      throw new Error("Network: " + (e.message || String(e)));
+      const lost = new Error("Network: " + (e.message || String(e)));
+      lost.outcome = { kind: "unsure", why: "", reason: "" };
+      throw lost;
     }
-    const data = await r.json().catch(function () { return {}; });
-    if (!r.ok || (data && data.ok === false)) {
+    const parsed = await r.json().catch(function () { return null; });
+    const data = parsed || {};
+    if (!r.ok || !parsed || data.ok === false) {
       const err = new Error((data && data.error) || ("HTTP " + r.status));
       // Carry the worker's machine-readable code (and the rest of the body)
       // through the throw. Flattening a typed refusal like IR_NOT_ELIGIBLE /
@@ -8894,6 +8897,10 @@
       err.code = safeStr(data && data.code);
       err.payload = data || {};
       err.httpStatus = r.status;
+      // Item 6: refused, never sent, or unknown (site/shared/write_result.js).
+      const reader = window.UPS_WRITE_RESULT;
+      err.outcome = reader ? reader.read({ status: r.status, body: parsed }) : { kind: "unsure", why: "", reason: "" };
+      if (err.outcome.why === "signin") err.outcome.reason = "Your MFL sign-in expired. Reload this page, sign in to MFL, and try again.";
       throw err;
     }
     return data;
@@ -8947,23 +8954,30 @@
     if (!window.confirm("Confirm " + verb + " for " + p.name + "?" + extra)) return;
 
     flashToast((IS_DRY_RUN ? "[DRY-RUN] " : "") + "Submitting " + verb + " for " + p.name + "…", "ok");
+    const noun = action === "drop_player" ? "drop"
+               : action === "activate_ir" || action === "deactivate_ir" ? "IR move"
+               : "taxi move";
+    const reader = window.UPS_WRITE_RESULT;
+    // An alert as well as the toast: a toast is gone in four seconds.
+    const tell = function (outcome) {
+      const text = reader ? reader.say(noun, outcome) : "Couldn’t confirm the " + noun + ". Check MFL before you try again.";
+      flashToast(text, "err");
+      window.alert(text);
+    };
+    let answer;
     try {
-      await postRosterAction(action, p.fid, p.id);
-      flashToast((IS_DRY_RUN ? "[DRY-RUN] " : "") + p.name + " " + verb + " submitted.", "ok");
-      await loadRosterData(); renderRosterTable(); closeSlideover();
+      answer = await postRosterAction(action, p.fid, p.id);
     } catch (e) {
       console.error("[fo] roster-move failed:", e);
-      // Surface the worker's own `error` prose verbatim — it is written for the
-      // owner and already names the offending designation. The typed §B3 codes
-      // get a short prefix so "MFL says this player doesn't qualify" and "we
-      // could not read MFL's report at all" are not read as the same failure.
-      // Both are refusals: nothing was written either way.
-      const code = safeStr(e && e.code);
-      const prefix = code === "IR_NOT_ELIGIBLE" ? "Not IR-eligible (§B3): "
-                   : code === "IR_ELIGIBILITY_UNKNOWN" ? "IR eligibility could not be verified — nothing was written: "
-                   : "Roster move failed: ";
-      flashToast(prefix + (e.message || String(e)), "err");
+      tell(e && e.outcome);
+      return;
     }
+    // Sent but not read back from MFL is not a success.
+    if (reader ? reader.unconfirmed(answer) : answer.verify_known === false) tell({ kind: "unsure" });
+    else flashToast((IS_DRY_RUN ? "[DRY-RUN] " : "") + p.name + " " + verb + " submitted.", "ok");
+    // A reload that fails after the move went through is not a failed move.
+    try { await loadRosterData(); renderRosterTable(); closeSlideover(); }
+    catch (e) { console.error("[fo] reload after roster move failed:", e); }
   }
 
   // ── Rookie Option ──────────────────────────────────────────────────
