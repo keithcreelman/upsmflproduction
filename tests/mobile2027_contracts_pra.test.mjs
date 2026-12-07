@@ -291,9 +291,9 @@ test("labels: 'Expires 2026 · N players' replaces 'Ends after'; '2026 salary' (
   const s27 = state({ model: M.build(rosterRead(), null, null, 10, 2027) }), h27 = body(V.app({ ...s27, ct: { ...CT0(), s: "sal" } })); t.deepEqual(chipsOf(h27).map((c) => c.text), ["2027", "2028", "2029"], "the years follow the season");
 });
 
-test("sort control (R9): one four-segment control Contract exp. | Salary | Position | Name; defaults Expiration ascending (▲), Salary descending (▼), Name ascending (▲); year chips only under Salary", () => {
+test("sort control (R9, plus If cut now 2026-12-06): one control Contract exp. | Salary | Position | Name | If cut now; defaults Expiration ascending (▲), Salary descending (▼), Name ascending (▲); year chips only under Salary", () => {
   const s = state(), exp = sorted(s, {}), sal = sorted(s, { s: "sal", d: -1 }), nm = sorted(s, { s: "name" });
-  [exp, sal, nm].forEach((h) => { t.deepEqual(segOf(h).map((x) => x.text), ["Contract exp.", "Salary", "Position", "Name"], "one control, four segments"); t.equal((h.match(/data-act="cts"/g) || []).length, 4); t.doesNotMatch(h, /data-v="end"|data-v="y[01]"/, "the old row of sort buttons is gone"); });
+  [exp, sal, nm].forEach((h) => { t.deepEqual(segOf(h).map((x) => x.text), ["Contract exp.", "Salary", "Position", "Name", "If cut now"], "one control, five segments"); t.equal((h.match(/data-act="cts"/g) || []).length, 5); t.doesNotMatch(h, /data-v="end"|data-v="y[01]"/, "the old row of sort buttons is gone"); });
   t.deepEqual(segOf(exp).filter((x) => x.on).map((x) => [x.v, x.arrow]), [["exp", "▲"]]); t.equal(chipsOf(exp).length, 0, "no year chips unless Salary is the sort"); t.doesNotMatch(exp, /data-act="cty"/);
   t.deepEqual(segOf(sal).filter((x) => x.on).map((x) => [x.v, x.arrow]), [["sal", "▼"]]); t.deepEqual(chipsOf(sal).map((c) => c.text), ["2026", "2027", "2028"], "2026 | 2027 | 2028, from the season");
   t.deepEqual(segOf(nm).filter((x) => x.on).map((x) => [x.v, x.arrow]), [["name", "▲"]]); t.equal(chipsOf(nm).length, 0);

@@ -859,12 +859,10 @@
     // R8: the contract's facts in owner words (Term, Contract Type, Contract Source, Later changes, Salary structure; shared with Team › Contracts), then
     // the totals. The raw contract type code is not shown.
     // R9: the AAV is one of the facts, labeled by the years it applies to (lib/contract.js aavYears); the Contract history follows, collapsed
-    var tcv = sched.parsed.tcv;
     // Keith 2026-12-04: one Contract details row (the facts, the total value, then the history) instead of two
     out += tog(S, "rules", "Contract details");
     if (S.flags && S.flags.rules) {
-      out += '<div class="xb"><div class="kv">' + TV.contractFactsFor(S, p) +
-        "<b>Total value</b><span>" + (tcv == null ? "Not recorded" : money(tcv)) + "</span></div>" + '<div class="sec2">Contract history</div>' + TV.historyHtml(S, p) + "</div>";
+      out += '<div class="xb"><div class="kv">' + TV.contractFactsFor(S, p) + TV.tcvFact(S, p) + "</div>" + '<div class="sec2">Contract history</div>' + TV.historyHtml(S, p) + "</div>";
     }
     // (the raw contract text is not shown on any owner screen: its diagnostic destination is deferred, #1496 D6)
 

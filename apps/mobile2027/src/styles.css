@@ -1275,11 +1275,11 @@ mark{background:color-mix(in srgb,var(--ac) 22%,transparent);color:inherit;borde
 .ctact .ch{border-color:var(--ac);color:var(--ac);font-weight:600}
 .ctact .ch[aria-pressed="true"]{color:var(--on)}
 .ctact + .ctfl{margin-top:6px}
-/* D3: Breakdown under Total cap; the sort is one row at 320 px (each button as wide as its words) */
+/* D3: Breakdown under Total cap; the sort is one row (each button as wide as its words). With five sorts (Keith 2026-12-06) narrow phones get two rows. */
 .capt .link{min-height:44px;margin-right:-6px}
-.seg4.ctsort{flex-wrap:nowrap}
-.seg4.ctsort button{flex:1 1 auto;white-space:nowrap;font-size:12px;padding:0 6px;border-bottom:0}
-@media (max-width:359px){.seg4.ctsort button{flex:1 1 auto;font-size:12px;border-right:1px solid var(--bd)}.seg4.ctsort button:last-child{border-right:0}}
+.seg5.ctsort{flex-wrap:nowrap}
+.seg5.ctsort button{flex:1 1 auto;white-space:nowrap;font-size:12px;padding:0 5px;min-width:0}
+@media (max-width:359px){.seg5.ctsort{flex-wrap:wrap}.seg5.ctsort button{flex:1 1 30%}.seg5.ctsort button:nth-child(3){border-right:0}.seg5.ctsort button:nth-child(-n+3){border-bottom:1px solid var(--bd)}}
 .card .capfig{align-items:flex-start}   /* D3: the big figure stays at the top beside Total cap and Breakdown */
 /* R33 player card (Keith 2026-12-02): the Schedule tab's season table, and the injury line under the player's name */
 .plsch td.t{width:auto;white-space:normal}
