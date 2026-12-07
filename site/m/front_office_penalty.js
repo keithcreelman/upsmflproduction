@@ -338,7 +338,7 @@
   // __mCapCache is a self-heal for the case where this file is used without
   // app.js having populated state yet; it dispatches "ups-cap-penalty-ready"
   // so the router repaints once the real numbers land.
-  var __mCapCache = null, __mCapKey = "", __mCapLoading = false;
+  var __mCapCache = null, __mCapKey = "", __mCapLoading = false, __mCapCharge = null;
   function mobileCtx() {
     var s = window.UPS_MOBILE && window.UPS_MOBILE.state;
     return (s && s.ctx) || null;
@@ -377,12 +377,21 @@
       .then(function (r) { return r.json(); })
       .then(function (payload) {
         if (payload && payload.ok && payload.players) {
-          __mCapCache = payload.players; __mCapKey = seasonStr;
+          __mCapCache = payload.players; __mCapKey = seasonStr; __mCapCharge = payload.charge || null;
           try { window.dispatchEvent(new Event("ups-cap-penalty-ready")); } catch (_) {}
         }
       })
       .catch(function () {})
       .then(function () { __mCapLoading = false; });
+  }
+
+  // The cap season a drop made now is charged to: the worker's own answer, from the same preview as the prices, never a date guess.
+  // null = not confirmed. Same exact-shape rule as UPS 2.0 (roadmap contracts item 5).
+  function chargeSeason() {
+    var s = window.UPS_MOBILE && window.UPS_MOBILE.state;
+    var c = (s && s.capPenaltyMeta && s.capPenaltyMeta.charge) || __mCapCharge;
+    var y = c && c.ok === true ? Number(c.applies_to_season) : NaN;
+    return Math.floor(y) === y && y > 2000 ? y : null;
   }
 
   // The "$1K Per Yr" class (canon §A5 / §D1, Keith's 2026-09-26 ruling — worker/src/fcfs_contract.js `classifyFullYearRule`): a contract that pays exactly
@@ -572,6 +581,7 @@
   window.UPS_FRONT_OFFICE = {
     adaptRosterRow: adaptRosterRow,
     dropPenaltyEstimate: dropPenaltyEstimate,
+    chargeSeason: chargeSeason,
     dropPenaltyFor: function (rosterRow, season) {
       return dropPenaltyEstimate(adaptRosterRow(rosterRow), season);
     }

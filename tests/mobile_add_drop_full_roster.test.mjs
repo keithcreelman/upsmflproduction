@@ -27,6 +27,7 @@ function app(over) {
     waivers: { submitFcfs: (p) => { sent.push(p); return Promise.resolve(over.answer); } },
   };
   ctx.nameForPid = (p) => "Player " + p; ctx.dropPenalty = () => 0; ctx.renderRoute = () => {}; ctx.showWaiverError = () => {};
+  ctx.dropYear = () => 2027;
   vm.runInContext([sliceFn(P, "function fcfsDropPenaltySuffix("), sliceFn(P, "function confirmFcfsAdd(")].join("\n"), ctx);
   return { ctx, confirms, toasts, sent, run: (c) => vm.runInContext(c, ctx) };
 }

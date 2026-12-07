@@ -287,6 +287,7 @@
     // Season the cache above was fetched for, so a ?YEAR= change doesn't
     // reuse a stale batch.
     capPenaltySeason: null,
+    capPenaltyCharge: null,
     // Both sourced from the SAME /api/cap-penalty/preview response as
     // capPenaltyByPid above (payload.current_lineup_week /
     // payload.earned_through_week / payload.week_authority_source) — no
@@ -3628,6 +3629,7 @@
       }
       STATE.capPenaltyByPid = payload.players;
       STATE.capPenaltySeason = SEASON;
+      STATE.capPenaltyCharge = payload.charge || null;
       STATE.capPenaltyFeed = "ok";
       STATE.earnedThroughWeek = (payload.earned_through_week != null) ? safeInt(payload.earned_through_week, null) : null;
       STATE.currentLineupWeek = (payload.current_lineup_week != null) ? safeInt(payload.current_lineup_week, null) : null;
@@ -3637,6 +3639,7 @@
       // first load) and mark the feed "error" so dropPenaltyEstimate()
       // fails closed instead of falling back to a local reproduction.
       STATE.capPenaltyFeed = "error";
+      STATE.capPenaltyCharge = null;
       STATE.earnedThroughWeek = null;
       console.error("[FO] /api/cap-penalty/preview failed — EARNED/Drop Pen will show unavailable, not a guess.", e);
     }
@@ -8910,7 +8913,12 @@
     let extra = "";
     if (action === "drop_player") {
       const pen = dropPenaltyEstimate(p);
-      extra = "\n\nEstimated cap penalty: " + fmtUSD(pen.amount) + "\n" + safeStr(pen.note);
+      // the cap season the worker charges, from the same preview as the prices; a penalty with no confirmed year is not sent
+      const ch = STATE.capPenaltyCharge;
+      const year = ch && ch.ok === true && Number(ch.applies_to_season) > 2000 ? Number(ch.applies_to_season) : 0;
+      if (pen.amount > 0 && !year) { flashToast("Not sent. The cap year for this penalty isn’t confirmed yet. Reload and try again.", "err"); return; }
+      extra = "\n\nEstimated cap penalty: " + fmtUSD(pen.amount) + (year && pen.amount > 0 ? " · counts against the " + year + " cap" : "") +
+        "\n" + safeStr(pen.note);
     }
     // §B3 IR — spell out what the owner is buying and what it costs, including
     // the honest state of the eligibility check. IR is REVERSIBLE (IR Activate

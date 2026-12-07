@@ -49,7 +49,7 @@
     "https://upsmflproduction.keith-creelman.workers.dev";
   var GH_BASE = "https://keithcreelman.github.io/upsmflproduction";
   // Version stamp for the lazy-loaded FO modules. Bump when the mirrors change.
-  var MOD_V = "2026-07-26-myac-faa";
+  var MOD_V = "2026-12-07-drop-year";
 
   // ── small helpers ──────────────────────────────────────────────────────
   function safeStr(v) { return v == null ? "" : String(v).trim(); }
@@ -688,7 +688,12 @@
       // ── one-shot roster moves ──
       case "drop": {
         var pen = dropPenaltyEstimate(row, ctx.year);
-        var penLine = pen == null ? "" : (pen > 0 ? "\n\nEstimated cap penalty: " + fmtUsd(pen) : "\n\nNo cap penalty.");
+        var FO = root.UPS_FRONT_OFFICE;
+        var year = FO && FO.chargeSeason ? FO.chargeSeason() : null;
+        // a penalty with no confirmed cap year is not sent
+        if (pen > 0 && !year) { root.alert("Not sent. The cap year for this penalty isn’t confirmed yet. Reload and try again."); return; }
+        var penLine = pen == null ? "\n\nCap penalty: not priced yet. It may not be $0." :
+          (pen > 0 ? "\n\nEstimated cap penalty: " + fmtUsd(pen) + " · counts against the " + year + " cap" : "\n\nNo cap penalty.");
         if (!root.confirm("Drop " + nm + "?" + penLine + "\n\nThis writes to MFL and cannot be undone.")) return;
         run(btn, postRosterAction("drop_player", row, ctx), "Dropped " + nm + " ✓");
         return;

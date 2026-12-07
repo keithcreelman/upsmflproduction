@@ -276,7 +276,7 @@ function bidHarness({ full = false, players = PLAYERS_JS, fx = FX } = {}) {
       getAdvancedStatsMap: () => ({}), getAdvancedStatsLatestYear: () => 2026, getYtdScoresMap: () => ({}),
       playerById: (pid) => byId[String(pid)] || null,
       computeCap: () => ({ capAmount: 300000, capRoom: 18000, rosterCount: 36, activeCount: full ? 30 : 28, irCount: 1, taxiCount: 5 }),
-      rosterCapMax: () => 30, getRosterFor: () => myRoster, dropPenaltyFor: () => ({ amount: 0, authoritative: true }),
+      rosterCapMax: () => 30, getRosterFor: () => myRoster, dropPenaltyFor: () => ({ amount: 0, authoritative: true }), capAfterDrop: () => ({ known: true, after: 18000, chargeSeason: "2027" }),
     },
     ui: { showToast: (m) => rec.toasts.push(m) },
     route: { registerView: (n, fn) => { if (n === "players") ctx.__render = fn; }, renderRoute: () => ctx.__render(mount, []), navigate() {} },

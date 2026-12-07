@@ -1151,11 +1151,11 @@
         '<div class="after">Cap room after: unknown until it is priced</div>';
     }
     var c = DATA.capAfterDrop(r.id);
+    var year = dropYear();
     // Not yet the worker's own number (its batch hasn't landed): the local estimate says so.
     var est = r.authoritative ? "" : "est. ";
-    var later = c.known && c.chargeSeason && c.chargeSeason !== String(M.state.ctx.year) ? " (" + c.chargeSeason + ")" : "";
     return (r.penaltyAmt > 0
-        ? '<span class="penalty">' + est + U.fmtUsd(r.penaltyAmt) + ' penalty' + later + '</span>'
+        ? '<span class="penalty">' + est + U.fmtUsd(r.penaltyAmt) + ' penalty' + (year ? ' (' + year + ' cap)' : ' (cap year not confirmed)') + '</span>'
         : '<span class="penalty ok">' + est + 'no penalty</span>') +
       '<div class="after">Cap room after: ' + (c.known ? (c.est ? "est. " : "") + U.fmtUsd(c.after) : "not known yet") + '</div>';
   }
@@ -1449,15 +1449,21 @@
     // time; we never block a bid on our own arithmetic.
     var advisory = "";
     var dropPen = bidView.dropPid ? dropPenalty(bidView.dropPid) : 0;
+    // what the drop does to THIS season: the penalty comes off it only when the worker charges it to this season
+    var afterDrop = bidView.dropPid ? DATA.capAfterDrop(bidView.dropPid) : null;
     if (cap && cap.capAmount && dropPen === null) {
       advisory = '<div class="ups-m-bid-advisory warn">Cap room after that drop: <strong>unknown</strong> — its cap penalty is under review ' +
         '(not yet priced). MFL enforces the cap when the claim is awarded.</div>';
+    } else if (cap && cap.capAmount && afterDrop && !afterDrop.known) {
+      advisory = '<div class="ups-m-bid-advisory warn">Cap room after that drop: <strong>not known yet</strong>. MFL enforces the cap when the claim is awarded.</div>';
     } else if (cap && cap.capAmount) {
-      var roomAfterDrop = cap.capRoom + (bidView.dropPid ? Math.max(0, dropSalary(bidView.dropPid)) - dropPen : 0);
+      var roomAfterDrop = afterDrop ? afterDrop.after : cap.capRoom;
+      var later = afterDrop && dropPen > 0 && afterDrop.chargeSeason !== String(M.state.ctx.year)
+        ? ' The ' + U.fmtUsd(dropPen) + ' penalty goes on your ' + afterDrop.chargeSeason + ' cap.' : '';
       var over = bidView.amount > roomAfterDrop;
       advisory = '<div class="ups-m-bid-advisory' + (over ? " warn" : "") + '">' +
         'Cap room ' + (bidView.dropPid ? "after that drop" : "today") + ': <strong>' + U.fmtUsd(roomAfterDrop) + '</strong>' +
-        (over ? ' — this bid is above it. MFL enforces the cap when the claim is awarded.' : '') +
+        (over ? ' — this bid is above it. MFL enforces the cap when the claim is awarded.' : '') + later +
       '</div>';
     }
     // Roster headroom on THIS line stays advisory (§6) and quotes no ceiling —
@@ -1556,12 +1562,6 @@
     '</div>';
   }
 
-  function dropSalary(pid) {
-    var fid = M.state.viewerFranchiseId;
-    if (!fid || !pid) return 0;
-    var row = DATA.getRosterFor(fid).filter(function (r) { return String(r.id) === String(pid); })[0];
-    return row ? (Number(row.salary) || 0) : 0;
-  }
   function dropPenalty(pid) {
     var fid = M.state.viewerFranchiseId;
     if (!fid || !pid) return 0;
@@ -1572,9 +1572,14 @@
     if (!p || p.unpriced || typeof p.amount !== "number") return null;
     return p.amount;
   }
+  // the cap season the worker charges a cut made now (null = not confirmed)
+  function dropYear() {
+    var FO = window.UPS_FRONT_OFFICE;
+    return FO && FO.chargeSeason ? FO.chargeSeason() : null;
+  }
   function dropPenaltyShortText(pid) {
-    var pen = dropPenalty(pid);
-    return pen === null ? "penalty under review" : U.fmtUsd(pen) + " penalty";
+    var pen = dropPenalty(pid), year = dropYear();
+    return pen === null ? "penalty under review" : U.fmtUsd(pen) + " penalty" + (pen > 0 ? (year ? ", " + year + " cap" : ", cap year not confirmed") : "");
   }
 
   function renderBidSheet() {
@@ -2846,7 +2851,8 @@
         plan.forEach(function (g) {
           (g.picks || []).forEach(function (pk, i) {
             lines.push("Group " + g.round + " #" + (i + 1) + ": " + nameForPid(pk.add_pid) + " — " +
-              U.fmtUsd(pk.bid_dollars) + (pk.drop_pid ? " — drop " + nameForPid(pk.drop_pid) : " — no drop"));
+              U.fmtUsd(pk.bid_dollars) + (pk.drop_pid ? " — drop " + nameForPid(pk.drop_pid) +
+                fcfsDropPenaltySuffix(dropPenalty(pk.drop_pid), dropYear()) : " — no drop"));
           });
         });
       }
@@ -3045,16 +3051,21 @@
     });
   }
 
-  function fcfsDropPenaltySuffix(pen) {
+  function fcfsDropPenaltySuffix(pen, year) {
     if (pen === null) return " — cap penalty under review (not yet priced; it is not $0)";
-    return pen > 0 ? " — " + U.fmtUsd(pen) + " cap penalty" : " — no cap penalty";
+    return pen > 0 ? " — " + U.fmtUsd(pen) + " cap penalty" + (year ? " (" + year + " cap)" : "") : " — no cap penalty";
   }
   function confirmFcfsAdd(addPid, dropPids) {
+    // an immediate drop with a penalty and no confirmed cap year is not sent
+    if (dropPids.some(function (d) { return dropPenalty(d) > 0; }) && !dropYear()) {
+      M.ui.showToast("Not sent. The cap year for this penalty isn’t confirmed yet. Reload and try again.", "err");
+      return;
+    }
     var lines = ["Add " + nameForPid(addPid) + " now?", "", "$1,000 · 1-year WW contract."];
     var capNow = DATA.capAfterDrop(dropPids[0] || "");
     if (dropPids.length) {
       dropPids.forEach(function (d) {
-        lines.push("Drop " + nameForPid(d) + fcfsDropPenaltySuffix(dropPenalty(d)));
+        lines.push("Drop " + nameForPid(d) + fcfsDropPenaltySuffix(dropPenalty(d), dropYear()));
       });
     }
     lines.push("", capNow.known

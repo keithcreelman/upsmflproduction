@@ -2873,11 +2873,12 @@
     }
     return ' <span class="pn">(penalty TBD)</span>';
   }
-  function dropConfirmPenaltyLine(penalty) {
-    if (penalty && penalty.unpriced) return "\nCap penalty: under review — not yet priced. It is NOT $0.";
+  // season: the cap season the worker charges (null = not confirmed, and nothing is claimed)
+  function dropConfirmPenaltyLine(penalty, season) {
+    if (penalty && penalty.unpriced) return "\nCap penalty: under review — not yet priced. It is NOT $0." + (season ? " It will count against the " + season + " cap." : "");
     if (penalty && typeof penalty.amount === "number") {
       return penalty.amount > 0
-        ? "\nEstimated cap penalty: " + U.fmtUsdPrecise(penalty.amount)
+        ? "\nEstimated cap penalty: " + U.fmtUsdPrecise(penalty.amount) + (season ? " · counts against the " + season + " cap" : "")
         : "\nNo dead-cap penalty.";
     }
     return "\nCap penalty: unknown (pre-2019 or unparseable contract).";
@@ -2885,7 +2886,14 @@
 
   function handleDrop(pid, name, rosterRow, btn) {
     var penalty = DATA.dropPenaltyFor(rosterRow, window.UPS_MOBILE.state.ctx.year);
-    var penaltyLine = dropConfirmPenaltyLine(penalty);
+    var FO = window.UPS_FRONT_OFFICE;
+    var season = FO && FO.chargeSeason ? FO.chargeSeason() : null;
+    // A penalty with no confirmed cap year is not sent: the owner must see the year before confirming (UPS 2.0 holds it the same way).
+    if (penalty && !penalty.unpriced && penalty.amount > 0 && !season) {
+      window.UPS_MOBILE.ui.showToast("Not sent. The cap year for this penalty isn’t confirmed yet. Reload and try again.", "err");
+      return;
+    }
+    var penaltyLine = dropConfirmPenaltyLine(penalty, season);
     // U6 — cap impact preview: show user the post-drop cap state before
     // they commit. What comes off this season is the player's cap charge today
     // (active in full, IR half, taxi and expired nothing); the penalty comes off
@@ -2893,11 +2901,9 @@
     // An UNPRICED drop's cost is unknown — never previewed as if it were free. Nor is one with no penalty at all.
     var priced = !!penalty && !penalty.unpriced && typeof penalty.amount === "number";
     var after = DATA.capAfterDrop(pid);
-    var later = after.known && after.chargeSeason !== String(window.UPS_MOBILE.state.ctx.year) && priced && penalty.amount > 0
-      ? "\nThe penalty goes on your " + after.chargeSeason + " cap." : "";
     var capLine = !priced ? "\nCap room after the drop: unknown until the penalty is priced."
       : !after.known ? "\nCap room after the drop: not known yet."
-      : later + capPreviewLine(after.cut - after.freed);
+      : capPreviewLine(after.cut - after.freed);
     if (!window.confirm("Drop " + name + "?" + penaltyLine + capLine + "\n\nThis writes to MFL and cannot be undone from the app.")) return;
     setBusy(btn, true, "Dropping…");
     ACT.submitDrop(pid, name).then(function (resp) {

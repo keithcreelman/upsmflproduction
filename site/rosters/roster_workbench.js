@@ -2130,6 +2130,12 @@
   // repaints with the real numbers.
   var __capPenaltyCache = null;
   var __capPenaltyCacheKey = "";
+  var __capPenaltyCharge = null;
+  // the cap season the worker charges a cut made now, from the same preview as the prices (0 = not confirmed)
+  function capPenaltyChargeSeason() {
+    var c = __capPenaltyCharge;
+    return c && c.ok === true && Number(c.applies_to_season) > 2000 ? Number(c.applies_to_season) : 0;
+  }
   var __capPenaltyLoading = false;
   function loadCapPenaltyCache() {
     var seasonStr;
@@ -2145,6 +2151,7 @@
       if (payload && payload.ok && payload.players) {
         __capPenaltyCache = payload.players;
         __capPenaltyCacheKey = seasonStr;
+        __capPenaltyCharge = payload.charge || null;
         try { renderTeams(); } catch (_) {}
       }
     }).catch(function () {}).then(function () { __capPenaltyLoading = false; });
@@ -3947,10 +3954,10 @@
   function capPenaltyMetricText(penalty) {
     return penalty && penalty.unpriced ? "Under review" : money(penalty && penalty.amount);
   }
-  function dropConfirmPenaltyText(penalty) {
+  function dropConfirmPenaltyText(penalty, year) {
     return penalty && penalty.unpriced
-      ? "\n\nCap penalty: under review — not yet priced. It is NOT $0.\n" + safeStr(penalty.note)
-      : "\n\nEstimated cap penalty: " + money(penalty && penalty.amount) + "\n" + safeStr(penalty && penalty.note);
+      ? "\n\nCap penalty: under review — not yet priced. It is NOT $0." + (year ? " It will count against the " + year + " cap." : "") + "\n" + safeStr(penalty.note)
+      : "\n\nEstimated cap penalty: " + money(penalty && penalty.amount) + (year && penalty && penalty.amount > 0 ? " · counts against the " + year + " cap" : "") + "\n" + safeStr(penalty && penalty.note);
   }
   // A penalty cell's text: compact amount, or "under review" for an unpriced drop.
   function capPenaltyCellText(amount) {
@@ -11605,7 +11612,13 @@
         : (move === "demote_taxi" ? "demote to taxi" : "promote from taxi"));
     var penaltyText = "";
     if (move === "drop_player" && options.dropPenalty) {
-      penaltyText = dropConfirmPenaltyText(options.dropPenalty);
+      var chargeYear = capPenaltyChargeSeason();
+      // a penalty with no confirmed cap year is not sent
+      if (!options.dropPenalty.unpriced && options.dropPenalty.amount > 0 && !chargeYear) {
+        window.alert("Not sent. The cap year for this penalty isn’t confirmed yet. Reload and try again.");
+        return;
+      }
+      penaltyText = dropConfirmPenaltyText(options.dropPenalty, chargeYear);
     }
     // Canon §B2 context for taxi promote/demote so owners know the rule
     // before they burn a call-up. Counter values come from the worker
