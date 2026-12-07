@@ -529,10 +529,32 @@
   // Sorted by position, then salary (highest first). A drop already in a bid stays selectable as it is, so nothing changes without the owner.
   // Roadmap item 3 (Keith 2026-12-06, "at roster capacity, require an eligible drop"): the first-come add is held when the roster it would leave
   // isn't legal. The worker checks the same before sending (worker/src/add_drop_check.js). Canon §B1: 30 active at most in season; IR and taxi
-  // players hold no active spot. Blind bids are unchanged: they warn.
+  // players hold no active spot. Blind bids follow below (N5).
   var ACTIVE_MAX_IN_SEASON = 30, ADD_SALARY = 1000;
   function addMax(S) { var m = rosterMax(S); return m ? Math.min(m, ACTIVE_MAX_IN_SEASON) : ACTIVE_MAX_IN_SEASON; }
   function addNeedsSpot(S) { var t = myTeam(S); return !!t && t.counts.active >= addMax(S); }
+  // Decision N5 (Keith 2026-12-07, applying his 2026-08-08 "no 'No drop' when full" rule): at a full roster a new or changed blind bid needs an active
+  // player as its drop. A bid MFL already holds as it is (same player, amount and drop, wherever it now sits) stays as it is. Blind bids also run
+  // before the contract deadline (canon §B1: 35 until it, 30 from it), so the limit is by date, as Classic's rosterCapMax() has it.
+  function bidMax(S, nowMs) {
+    var rec = S.intel && S.intel.lcal, today = new Date(nowMs || Date.now()).toISOString().slice(0, 10), dl = "";
+    (rec && rec.state === "ok" && rec.data && rec.data.events || []).some(function (e) { if (e && /contract_deadline/i.test(e.event) && /^\d{4}-\d{2}-\d{2}/.test(e.date)) dl = String(e.date).slice(0, 10); return !!dl; });
+    return today >= (dl || today.slice(0, 4) + "-09-06") ? 30 : 35;
+  }
+  function bidNeedsSpot(S) { var t = myTeam(S); return !!t && t.counts.active >= bidMax(S); }
+  function onMfl(S, p) {
+    var c = S.mk.cart, lists = heldGroups(S).map(function (g) { return g.picks; });
+    if (c && c.rounds) Object.keys(c.rounds).forEach(function (k) { lists.push(c.rounds[k].base || []); });
+    if (S.mk.bs && S.mk.bs.mfl) lists.push(S.mk.bs.mfl);
+    return lists.some(function (l) { return l.some(function (q) { return String(q.add_pid) === String(p.add_pid) && int(q.bid_dollars) === int(p.bid_dollars) && String(q.drop_pid || "") === String(p.drop_pid || ""); }); });
+  }
+  function bidNeedsDrop(S, p) { return bidNeedsSpot(S) && !freesActive(S, p.drop_pid) && !onMfl(S, p); }
+  // every bid being sent that still needs a drop: [{ round, pid }]
+  function bidsMissingDrop(S, groups) {
+    var out = [];
+    groups.forEach(function (g) { g.picks.forEach(function (p) { if (bidNeedsDrop(S, p)) out.push({ round: g.round, pid: String(p.add_pid) }); }); });
+    return out;
+  }
   // "" when the add can be sent; otherwise the one line that says why not
   function addBlock(S, drop) {
     if (addNeedsSpot(S) && !freesActive(S, drop)) return "Pick an active player to drop.";
@@ -600,7 +622,8 @@
           '<span class="mkmv">' + btn("mkmv", "ib", ' data-i="' + i + '" data-v="-1" aria-label="Move up"' + (i ? "" : " disabled"), "▲") + btn("mkmv", "ib", ' data-i="' + i + '" data-v="1" aria-label="Move down"' + (i < bs.work.length - 1 ? "" : " disabled"), "▼") +
           btn("mkrm", "ib", ' data-i="' + i + '" aria-label="Withdraw this bid"', "✕") + "</span></div>" +
           '<div class="mkbr">' + btn("mkamt", "ib", ' data-i="' + i + '" data-v="-1" aria-label="Lower bid"', "−") + '<span class="trcapbox">$<input class="mkamtin" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="' + Math.round(p.bid_dollars / 1000) + '" data-i="' + i + '" aria-label="Bid in thousands">K</span>' +
-          btn("mkamt", "ib", ' data-i="' + i + '" data-v="1" aria-label="Raise bid"', "+") + dropSelect(S, "mkdrop", i, p.drop_pid) + "</div>" + capLine(S, p.bid_dollars, p.drop_pid) + dropLine(S, p.drop_pid) + capBlockLine(S, p) + "</div>";
+          btn("mkamt", "ib", ' data-i="' + i + '" data-v="1" aria-label="Raise bid"', "+") + dropSelect(S, "mkdrop", i, p.drop_pid, bidNeedsSpot(S) && !onMfl(S, p)) + "</div>" + capLine(S, p.bid_dollars, p.drop_pid) + dropLine(S, p.drop_pid) + capBlockLine(S, p) +
+          (bidNeedsDrop(S, p) ? '<div class="sm warn mkneed"><b>Pick an active player to drop.</b></div>' : "") + "</div>";
       }).join("") : '<div class="mu sm">Every bid in this group is withdrawn.</div>';
       if (bs.where !== "new" && !samePicks(bs.base, bs.mfl)) out += '<div class="mu sm">' + esc(bs.mfl.length ? "On MFL now: " + bs.mfl.map(function (p) { return nameBid(S, p); }).join(" · ") : "Not on MFL yet: this group is new.") + "</div>";
       out += '<div class="ex">' + (bs.where === "new" ? "A separate pickup: it can win along with your other groups." : "Only one bid in this group can win. MFL tries them in this order.") + "</div>";
@@ -616,7 +639,10 @@
     else if (cc.unknown && n) out += '<div class="mu sm">Your cap room couldn’t be checked here, so nothing is blocked. MFL applies its hard cap when waivers run.</div>';
     if (m.capAsk && !cc.blocked.length) out += '<div class="card hl mkcapask"><b>If more than one group wins, MFL will skip any win that no longer fits your cap.</b><div class="ex">Worst case, if every group wins: cap space ' + esc(money$(cc.worstAfter)) + ".</div>" +
       btn("mkcapyes", "btn pri blk", m.busy ? " disabled" : "", "Submit anyway") + btn("mkcapno", "btn blk", "", "Go back") + "</div>";
-    var stale = groups.some(function (g) { return g.stale; }), can = n > 0 && !stale && !m.busy && !(bs && bs.pid && !bs.where) && !cc.blocked.length;
+    // N5: a bid without the drop it needs holds Submit; the group being edited says so beside the bid, any other group is named here
+    var need = bidsMissingDrop(S, sent), other = need.map(function (x) { return x.round; }).filter(function (r, i, a) { return a.indexOf(r) === i && !(bs && bs.where && bs.round === r); });
+    if (other.length) out += '<div class="sm warn mkneed"><b>' + esc((other.length === 1 ? "Group " : "Groups ") + other.join(", ") + (other.length === 1 ? " needs" : " need") + " an active player to drop. Tap Edit.") + "</b></div>";
+    var stale = groups.some(function (g) { return g.stale; }), can = n > 0 && !stale && !m.busy && !(bs && bs.pid && !bs.where) && !cc.blocked.length && !need.length;
     out += btn("mksubmit", "btn pri blk", can ? "" : " disabled", esc(m.busy ? "Sending…" : n ? "Submit to MFL (" + n + (n === 1 ? " group)" : " groups)") : "Submit to MFL"));
     out += btn("mkaddmore", "btn blk", m.busy || (bs && bs.pid && !bs.where) ? " disabled" : "", "+ Add another player");
     out += '<div class="mu sm ctr">' + (n ? "Not on MFL until you tap Submit to MFL." : "Nothing changed yet.") + "</div>" + btn("mkclose", "btn blk", "", n ? "Close" : "Cancel");
@@ -705,7 +731,7 @@
   }
 
   return { fresh: fresh, screen: screen, layer: layer, scoreMap: scoreMap, faIds: faIds, hotList: hotList, coldList: coldList, pendRounds: pendRounds, picksOf: picksOf, samePicks: samePicks,
-    gameLine: gameLine, addBlock: addBlock, moveCap: moveCap, moveCapText: moveCapText, short: short, projMap: projMap, profileBlock: profileBlock, worstCase: worstCase, groupsWith: groupsWith, rosterCheck: rosterCheck, pool: pool, trending: trending, action: action, availability: availability, windowLine: windowLine, openBid: openBid, chooseWhere: chooseWhere, changed: changed,
+    gameLine: gameLine, addBlock: addBlock, bidsMissingDrop: bidsMissingDrop, bidMax: bidMax, moveCap: moveCap, moveCapText: moveCapText, short: short, projMap: projMap, profileBlock: profileBlock, worstCase: worstCase, groupsWith: groupsWith, rosterCheck: rosterCheck, pool: pool, trending: trending, action: action, availability: availability, windowLine: windowLine, openBid: openBid, chooseWhere: chooseWhere, changed: changed,
     move: move, amount: amount, typed: typed, wire: wire, why: why, bidOutcome: bidOutcome, addOutcome: addOutcome, info: info, UPS_POS: UPS_POS, GROUPS: GROUPS, pad4: pad4,
     cartRounds: cartRounds, draftOf: draftOf, planGroups: planGroups, cartPut: cartPut, cartStale: cartStale, cartRebase: cartRebase, cartGrade: cartGrade, cartSnapshot: cartSnapshot, unsent: unsent, capCheck: capCheck, planWithSheet: planWithSheet, copyBid: copyBid };
 });
