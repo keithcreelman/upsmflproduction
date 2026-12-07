@@ -1432,3 +1432,10 @@ button:not(:disabled):not([aria-disabled="true"]):active{background-color:var(--
 .rprow2 .in .rpwhy{margin-top:0}.rprow2.q .in.rpwhy{padding:8px 0}
 .rplad{padding:6px 0;border-top:1px solid var(--bd)}
 .rpnote{margin:4px 2px}
+/* Team › Lineup live points (parity item 2) */
+.lscore{display:flex;align-items:center;gap:12px}
+.lscore .in{flex:1;min-width:0;font-size:13px}.lscore .in small{display:block;font-size:12px}
+.lsn{flex:0 0 auto;text-align:right;font-variant-numeric:tabular-nums}
+.lsn b{display:block;font-size:28px;line-height:1.15}.lsn small{display:block;font-size:12px}
+.rx .rt.lpt{min-width:52px}.rx .rt.lpt .scpb{justify-content:flex-end;font-size:15px}.rx .rt.lpt.on .scpb{color:var(--ok)}
+.lst{font-size:11px;letter-spacing:.04em;text-transform:uppercase}.lst.lv{color:var(--ok)}.lst.fn{color:var(--mu)}.lst.en{color:var(--wn,var(--mu))}

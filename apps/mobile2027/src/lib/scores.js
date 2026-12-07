@@ -804,5 +804,39 @@
   }
   function screen(S, h) { return h.scroller(h.header("League", asOf(S)), body(S, h)); }
 
-  return { week: week, pastWeek: pastWeek, ptsMap: ptsMap, ptsText: ptsText, tierText: tierText, nflRecords: records, parseNfl: parseNfl, mergeNfl: mergeNfl, parseStand: parseStand, pairs: pairs, nflLine: nflLine, clock: clock, hasBall: hasBall, gameState: gameState, noteFinals: noteFinals, muState: muState, muOutcome: muOutcome, statLines: statLines, layer: layer, fresh: fresh, home: home, card: card, screen: screen, body: body, viewFid: viewFid, opponents: opponents, ctx: ctx, blocks: blocks, tally: tally, divName: divName, anyLive: anyLive, anyYet: anyYet, stateLine: stateLine, short: short };
+  // ---- Team › Lineup (parity batch "Team, Lineup, Scores, and player stats" item 2, Keith 2026-12-06: "Use the same player/week data and
+  // refresh path as Scores"). One team's points, projections and game states from this file's own reads, math and words, always for the
+  // CURRENT week, whatever week League › Scores is showing.
+  function atCurrent(S, fn) { var w = S.sc.wk; S.sc.wk = null; try { return fn(); } finally { S.sc.wk = w; } }
+  function noteFinalsNow(S) { if (S.sc) atCurrent(S, function () { noteFinals(S); }); }
+  var LU_TAG = { live: ["Live", "lv"], ot: ["Live", "lv"], end: ["End Q4", "en"], final: ["Final", "fn"] };
+  // ids: the players drawn. planned: the starter ids of a change not yet submitted, else null.
+  function lineupLive(S, h, fid, ids, planned) {
+    if (!S.sc || !curWeek(S)) return null;
+    return atCurrent(S, function () {
+      var r = S.sc.live, c = ctx(S, h), t = c ? c.team(fid) : null;
+      var out = { state: t && t.hasData ? "ok" : r.state === "error" ? "error" : r.state === "ok" ? "none" : "loading", players: {}, asOf: asOf(S) };
+      if (out.state !== "ok") return out;
+      var by = {};
+      t.starters.concat(t.bench).forEach(function (p) { by[p.pid] = p; });
+      ids.forEach(function (pid) {
+        var p = by[pid];
+        if (!p) return;
+        var st = gameState(S, p), pre = unplayed(S, p), tg = LU_TAG[st];
+        out.players[pid] = { pre: pre, pts: pre ? "–" : f1(p.live), on: st === "live" || st === "ot",
+          proj: !hasProj(S, pid) ? "Proj –" : confirmedDone(S, p) ? "Pregame " + f1(p.origProj) : "Proj " + f1(p.projFinal),
+          tag: tg ? tg[0] : "", cls: tg ? tg[1] : "", line: tg ? nflLine(S, p) : "" };
+      });
+      // the total is MFL's own for the lineup it holds; "–" until one of those starters has played
+      out.total = t.starters.every(function (p) { return unplayed(S, p); }) ? "–" : f1(t.live);
+      var starters = planned ? planned.map(function (id) { return by[id] || null; }) : t.starters;
+      out.without = projReady(S) ? starters.filter(function (p) { return !p || !hasProj(S, p.pid); }).length : 0;
+      if (!projReady(S)) out.proj = "Proj –";
+      else if (!planned) out.proj = teamProj(S, t);   // the Scores header's own words and number
+      else out.proj = "Proj " + f1(starters.reduce(function (n, p) { return n + (p ? p.projFinal - p.live : 0); }, t.live)) + " with your changes";
+      return out;
+    });
+  }
+
+  return { lineupLive: lineupLive, noteFinalsNow: noteFinalsNow, week: week, pastWeek: pastWeek, ptsMap: ptsMap, ptsText: ptsText, tierText: tierText, nflRecords: records, parseNfl: parseNfl, mergeNfl: mergeNfl, parseStand: parseStand, pairs: pairs, nflLine: nflLine, clock: clock, hasBall: hasBall, gameState: gameState, noteFinals: noteFinals, muState: muState, muOutcome: muOutcome, statLines: statLines, layer: layer, fresh: fresh, home: home, card: card, screen: screen, body: body, viewFid: viewFid, opponents: opponents, ctx: ctx, blocks: blocks, tally: tally, divName: divName, anyLive: anyLive, anyYet: anyYet, stateLine: stateLine, short: short };
 });
