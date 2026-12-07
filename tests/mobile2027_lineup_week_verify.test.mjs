@@ -58,23 +58,26 @@ test("the worker's own refusal reads the same; any other week used is never show
   t.equal(r3.title, "Lineup NOT submitted", "an MFL refusal keeps its wording"); t.equal(r3.noTitle, undefined);
 });
 
-test("app.js: Submit reads the week again first; a refusal gets MFL's lineup page; the read-back applies only to the week on screen", () => {
+test("app.js: Submit reads the week again first; a refusal has no MFL button; the read-back applies only to the week on screen", () => {
   const ds = appJs.slice(appJs.indexOf("function doSubmit("), appJs.indexOf("var LEAVES ="));
   const rd = ds.indexOf("loader.loadWeekNow()"), ck = ds.indexOf("U.submit.weekCheck(read, wk, future)"), send = ds.indexOf("U.submit.lineup(cfg, t.id, wk, starters");
   t.ok(rd > 0 && ck > rd && send > ck, "read, check, then send");
   t.match(ds, /return held \? held : U\.submit\.lineup\(/, "a held week sends nothing");
-  t.match(ds, /if \(r\.code === "week_unverified" \|\| r\.code === "week_changed"\) r\.link = S\.mflLineupUrl;/);
+  // Keith 2026-12-07 (#1649 review): "Set it on MFL" removed from the week refusal
+  t.doesNotMatch(ds, /r\.code === "week_unverified" \|\| r\.code === "week_changed"\) r\.link/, "no MFL button on a week refusal");
   t.match(ds, /else if \(r\.starters && r\.week === String\(wk\)\) \{ t\.lineup = /);
   t.match(appJs, /S\.mflLineupUrl = "https:\/\/www48\.myfantasyleague\.com\/" \+ encodeURIComponent\(String\(cfg\.season\)\) \+ "\/lineup\?L=" \+ encodeURIComponent\(String\(cfg\.leagueId\)\);/);
   t.match(dataJs, /function loadWeekNow\(\) \{ return settle\(get\(urls\.week, "lineup week check"\)\); \}/, "never cached (get is no-store)");
 });
 
-test("the result sheet: the title, the body, and MFL's own page only", () => {
-  const S = { submit: { state: "refused", noTitle: "Lineup NOT sent", text: "Nothing was sent to MFL, so your lineup there is unchanged.", reason: "MFL’s current lineup week couldn’t be confirmed.", link: "https://www48.myfantasyleague.com/2026/lineup?L=74598" } };
+test("the result sheet: the title, the body, no MFL button for a refusal; a link (when one is given) is MFL's own page only", () => {
+  const S = { submit: { state: "refused", noTitle: "Lineup NOT sent", text: "Nothing was sent to MFL, so your lineup there is unchanged.", reason: "MFL’s current lineup week couldn’t be confirmed." } };
   const RS = V.resultSheet || null;
   const h = RS ? RS(S) : V.app(Object.assign({ sheet: "result" }, S));
   t.match(h, /<h2 id="rm-t">Lineup NOT sent<\/h2><p id="rm-b">Nothing was sent to MFL, so your lineup there is unchanged\.<\/p>/);
-  t.match(h, /<a class="btn blk rmmfl" href="https:\/\/www48\.myfantasyleague\.com\/2026\/lineup\?L=74598" target="_blank" rel="noopener noreferrer">Set it on MFL ↗<\/a>/);
+  t.doesNotMatch(h, /rmmfl|Set it on MFL/, "no MFL button on a refusal (Keith 2026-12-07)");
+  S.submit.link = "https://www48.myfantasyleague.com/2026/options?L=74598&O=210&FRANCHISE=0003&W=13";
+  t.match(RS ? RS(S) : V.app(Object.assign({ sheet: "result" }, S)), /class="btn blk rmmfl"/, "the renderer itself still allows MFL's own pages");
   S.submit.link = "https://evil.example/x";
   t.doesNotMatch(RS ? RS(S) : V.app(Object.assign({ sheet: "result" }, S)), /rmmfl/, "never another site");
 });

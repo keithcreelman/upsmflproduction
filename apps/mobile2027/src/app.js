@@ -943,7 +943,7 @@
       return held ? held : U.submit.lineup(cfg, t.id, wk, starters, future ? { future: true } : null);
     }).then(function (r) {
       r.fid = t.id; S.submit = r;
-      if (r.code === "week_unverified" || r.code === "week_changed") r.link = S.mflLineupUrl;   // nothing was sent: offer MFL's own page
+      // Keith 2026-12-07 (#1649 review): a week refusal shows no MFL button ("Set it on MFL" removed); Classic and Game Day show none either.
       if (future) {
         // a future week: MFL's answer for that week becomes the starting point (re-read), never this week's lineup
         if (r.state === "confirmed" || r.state === "different" || r.state === "unconfirmed") { delete S.plans[t.id]; S.intel.wk[wk] = null; intelRead(S.intel.wk, wk, function (f) { return loader.loadWeekly(wk, f); }, true); }
