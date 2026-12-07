@@ -457,16 +457,6 @@
     s = U.safeStr(s).toLowerCase();
     return s === "r" || s.indexOf("r-") === 0 || s.indexOf("rookie") !== -1;
   }
-  function mayRookieDeadline(year) {
-    var yr = parseInt(year, 10);
-    if (!yr) return null;
-    var may31 = new Date(Date.UTC(yr, 4, 31));
-    var lastMon = 31 - ((may31.getUTCDay() + 6) % 7);
-    var dl = new Date(Date.UTC(yr, 4, lastMon));
-    dl.setUTCDate(dl.getUTCDate() - 3);
-    dl.setUTCHours(4, 0, 0, 0);
-    return dl;
-  }
   // Noon UTC of an ISO calendar date — keeps the DISPLAYED date stable (Sep 6,
   // not the UTC-rolled Sep 7 you get from the real 9pm-ET deadline moment),
   // which matches the desktop EXTENSION WINDOW table. Returns null — never a
@@ -555,8 +545,7 @@
     var w = CW.standardExtensionWindow(shaped, {
       season: seasonInt,
       contractDeadlineYmd: M.state.contractDeadline,
-      isRookieLikeStatus: rookieLikeStatus,
-      tagDeadlineDate: mayRookieDeadline
+      isRookieLikeStatus: rookieLikeStatus
     });
     return { date: w.date, basis: w.basis, daysUntil: w.days_until, inWindow: !!w.in_window };
   }
