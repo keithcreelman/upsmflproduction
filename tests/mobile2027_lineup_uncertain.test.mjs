@@ -27,7 +27,7 @@ function browser(stored, answers) {
       if (a === "throw") return Promise.reject(new TypeError("Load failed"));
       return Promise.resolve({ ok: a.status < 400, status: a.status, text: () => Promise.resolve(a.raw != null ? a.raw : JSON.stringify(a.body)), headers: { get: () => "" } }); } };
   win.window = win;
-  vm.runInNewContext(SUBMIT, win);
+  vm.runInNewContext(fs.readFileSync(new URL("../apps/mobile2027/src/lib/format.js", import.meta.url), "utf8") + "\n;" + SUBMIT, win); /* format.js first, as the app loads them */
   return { calls, api: win.UPS2027.submit };
 }
 const posts = (b) => b.calls.filter((c) => c.opts && c.opts.method === "POST").length;
@@ -50,7 +50,7 @@ test("no answer at all, a 5xx without a readable answer, and a failed read-back 
   t.equal(r1.uncertain, true); t.equal(r1.title, TITLE); t.equal(r1.reason, "No answer from the UPS server"); t.equal(r1.alerted, false);
   const B2 = browser({ ups_mfl_user_id: "tok" }, (u, o) => o.method === "POST" ? { status: 503, raw: "<html>Service Unavailable</html>" } : { status: 404, body: {} });
   const r2 = await B2.api.lineup(CFGT, "0003", 13, ["1"]);
-  t.equal(r2.uncertain, true); t.equal(r2.reason, "HTTP 503");
+  t.equal(r2.uncertain, true); t.equal(r2.reason, "The UPS server didn’t give a clear answer.");
   const B3 = browser({ ups_mfl_user_id: "tok" }, (u, o) => o.method === "POST" ? { status: 200, body: { ok: true, week_used: "13" } } : { status: 500, body: {} });
   const r3 = await B3.api.lineup(CFGT, "0003", 13, ["1"]);
   t.equal(r3.uncertain, true); t.equal(r3.title, TITLE); t.match(r3.reason, /MFL took it, but its lineup couldn’t be read back/);

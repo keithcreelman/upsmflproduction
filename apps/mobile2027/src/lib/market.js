@@ -325,7 +325,7 @@
       if (after) { var got = picksOf(after, g.round); out.state = samePicks(got, g.picks) ? "saved" : samePicks(got, g.base) ? "not" : "different"; }
       else if (r && r.ok && b.ok && b.verify_known && b.verified && Array.isArray(b.verified.rounds)) out.state = samePicks(picksOf(pendRounds({ known: true, rounds: b.verified.rounds }), g.round), g.picks) ? "saved" : "different";
       else out.state = "unknown";
-      if (out.state === "not") out.reason = r ? why(r) : "No answer from the worker.";
+      if (out.state === "not") out.reason = r ? why(r) : "The UPS server didn’t answer.";
       return out;
     });
   }
@@ -698,16 +698,19 @@
 
   // ---- what came back ----
   // A3 (Keith 2026-11-30 design review): an answer the app knows gets a fixed sentence; anything else gets the plain default, never MFL's or the
-  // worker's raw text (codes, JSON, an MFL error page). A worker message is shown only when it is already a short plain sentence.
-  function plainMsg(m) { var t = String(m == null ? "" : m).trim(); return t && t.length <= 160 && / /.test(t) && !/[{}<>_|\\]|https?:/i.test(t) && t !== t.toUpperCase() ? t : ""; }
+  // worker's raw text (codes, JSON, an MFL error page). A worker message is shown only when it is already a plain sentence (format.js ownerSentence).
+  // why a send was not accepted, in words (item 6: format.js writeOutcome decides what kind of failure it was)
   function why(r, dflt) {
     var b = (r && r.body) || {};
-    if (b.error === "MISSING_VIEWER_COOKIE") return F.SIGNIN_EXPIRED;
     if (b.error === "waivers_inapp_disabled") return "Bids are off right now.";
-    if (b.error === "FRANCHISE_MISMATCH") return "That sign-in is for another team.";
-    var d = b.error === "validation" && Array.isArray(b.details) ? b.details.map(function (x) { return plainMsg(x && x.message); }).filter(Boolean).join(" ") : "";
-    var mfl = b.mfl_response == null ? "" : typeof b.mfl_response === "string" ? b.mfl_response.replace(/<\/?error>/gi, "") : "";   // MFL's own refusal, when it is a plain sentence ("Player is locked")
-    return d || plainMsg(b.message) || plainMsg(mfl) || dflt || "Couldn’t send that. Nothing changed. Try again.";
+    var o = F.writeOutcome(r);
+    if (o.kind === "unsure") return dflt || "The UPS server didn’t give a clear answer.";
+    return o.reason || dflt || "No reason was given. Check MFL before you try again.";
+  }
+  // a failed add or bid: unknown, never sent, or refused (nothing changed)
+  function notAccepted(r) {
+    var o = F.writeOutcome(r);
+    return o.kind === "unsure" ? { state: "unconfirmed", unsure: true } : { state: "refused", sent: o.kind === "refused", reason: why(r) };
   }
 
   // A group's answer from /api/waivers/bbid-plan, judged against what the owner sent (`want`, in order).
@@ -721,13 +724,13 @@
       return { state: "unconfirmed" };
     }
     if (b.error === "verify_mismatch") return { state: "different" };
-    return { state: "refused", reason: why(r) };
+    return notAccepted(r);
   }
   function addOutcome(r) {
     var b = (r && r.body) || {};
     if (r && r.ok && b.ok) return b.verified === true ? { state: "confirmed" } : { state: "unconfirmed" };
     if (b.error === "verify_mismatch") return { state: "different" };
-    return { state: "refused", reason: why(r) };
+    return notAccepted(r);
   }
 
   return { fresh: fresh, screen: screen, layer: layer, scoreMap: scoreMap, faIds: faIds, hotList: hotList, coldList: coldList, pendRounds: pendRounds, picksOf: picksOf, samePicks: samePicks,

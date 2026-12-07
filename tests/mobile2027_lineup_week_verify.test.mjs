@@ -22,7 +22,7 @@ function browser(answers) {
   const win = { location: { href: "https://x/m2/" }, crypto: globalThis.crypto, URL, Uint8Array, JSON, Promise, String, Object, Array, Date, history: { replaceState: () => {} },
     localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } },
     fetch: (url, opts) => { calls.push({ url, opts }); const a = answers(url, opts); return Promise.resolve({ ok: a.status < 400, status: a.status, text: () => Promise.resolve(JSON.stringify(a.body)), headers: { get: () => "" } }); } };
-  win.window = win; vm.runInNewContext(SUBMIT, win); return { calls, api: win.UPS2027.submit };
+  win.window = win; vm.runInNewContext(fs.readFileSync(new URL("../apps/mobile2027/src/lib/format.js", import.meta.url), "utf8") + "\n;" + SUBMIT, win); /* format.js first, as the app loads them */ return { calls, api: win.UPS2027.submit };
 }
 const CFGT = { workerBase: "https://ups-test.keith-creelman.workers.dev", leagueId: "25625", season: "2026" };
 const ok = (d) => ({ state: "ok", data: d });
