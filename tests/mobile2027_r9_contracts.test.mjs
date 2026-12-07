@@ -34,11 +34,11 @@ const idsOf = (html) => [...html.matchAll(/data-act="ctx" data-v="(\d+)"/g)].map
 const P = (special, years, salary, extra) => ({ id: "1", name: "Test Player", rawName: "Player, Test", pos: "WR", status: "active", salary, years, special, type: "Vet-FAA", acquisition: "", franchiseId: "0010", ...(extra || {}) });
 
 // ───────────────────────── sort ─────────────────────────
-test("sort control reads Contract exp. | Salary | Position | Name; Contract exp. is the default", () => {
+test("sort control reads Contract exp. | Salary | Position | Name | If cut now; Contract exp. is the default", () => {
   const h = screen(player("Rico Dowdle"), {});
-  t.deepEqual([...h.matchAll(/data-act="cts" data-v="(\w+)" aria-pressed="(true|false)"/g)].map((m) => m[1] + ":" + m[2]), ["exp:true", "sal:false", "pos:false", "name:false"]);
+  t.deepEqual([...h.matchAll(/data-act="cts" data-v="(\w+)" aria-pressed="(true|false)"/g)].map((m) => m[1] + ":" + m[2]), ["exp:true", "sal:false", "pos:false", "name:false", "cut:false"]);
   t.deepEqual(TV.ctNextSort({ s: "exp", d: 1 }, "pos"), { s: "pos", d: 1 }); t.deepEqual(TV.ctNextSort({ s: "pos", d: 1 }, "pos"), { s: "pos", d: -1 });
-  t.match(h, /class="seg seg4 ctsort"/, "the existing four-segment layout (wraps 2×2 under 360 px)");
+  t.match(h, /class="seg seg5 ctsort"/, "five sorts (two rows under 360 px)");
 });
 
 test("Position sort draws grouped sections in the league's order (QB first), reversed with the direction; every player appears once", () => {

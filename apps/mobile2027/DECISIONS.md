@@ -65,6 +65,9 @@ Status words: **In force** (built or to be built as stated), **Proposed** (a num
 
 ## Team › Contracts and player Contract tab
 - **One primary amount: If cut now (R8, in force).** It is calculated under the applicable rule: guarantee-based charge, no-guarantee rule, or the $1K-drop rule. The rule comes from the existing Worker cut-charge answer, never a new formula. *Supersedes:* the separate Remaining guarantee column and paragraph, and the arithmetic shown under If cut now.
+- **If cut now sort and Total Contract Value (Keith 2026-12-06, parity decision record, contracts item 2).**
+  - A fifth sort, **If cut now**, orders by the Worker's current cut penalty: lowest first (as 1.0's Drop Pen column starts), reversed by a second tap. A player with no figure is last both ways. Contract exp. stays the default. *Adjusts:* R9's four sorts. Under 360 px the control is two rows.
+  - Details show **Total Contract Value** as MFL records it, including amounts already earned; the player card uses the same label (was "Total value"). The year-by-year salary table is backlog.
 - **Weekly earnings and guarantee timing (Keith 2026-12-06, parity decision record, contracts item 1).** In Details and in the Contract tab's If cut now and Earned to date panels, not as list columns:
   - **Earns each week**, 1.0's "Per Wk" figure (this season's salary over the weeks the contract covers; "$1K a year" or "$nK a year" where 1.0 says so).
   - Under the guarantee rule, the amount earned and **left to earn**, and **Fully earned: Expected after Week N, YYYY** from the Worker's `full_earn`, with "No cut penalty from then. Other charges can still apply." No date is worked out in the app.

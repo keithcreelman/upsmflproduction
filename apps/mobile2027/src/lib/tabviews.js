@@ -65,13 +65,14 @@
 
   // ============================== Contracts ==============================
   var CT_FILTERS = [["all", "All"], ["active", "Active"], ["ir", "IR"], ["taxi", "Taxi"]];
-  // The sort: one control with four segments (R9, Keith 2026-11-23: Contract exp. | Salary | Position | Name; Contract exp. stays the default). Each starts
+  // The sort: one control (R9, Keith 2026-11-23: Contract exp. | Salary | Position | Name; Contract exp. stays the default), plus "If cut now"
+  // (Keith 2026-12-06: sort by the current cut penalty; lowest first, as 1.0's Drop Pen column starts). Each starts
   // in its own direction (1 = ascending, -1 = descending); tapping the sort that is already active reverses it. The salary year (0 = this season to 2)
   // matters only while Salary is the sort. Contract exp. and Position draw grouped sections.
-  var CT_SORTS = [["exp", "Contract exp.", "contract expiration"], ["sal", "Salary", "salary"], ["pos", "Position", "position"], ["name", "Name", "name"]];
+  var CT_SORTS = [["exp", "Contract exp.", "contract expiration"], ["sal", "Salary", "salary"], ["pos", "Position", "position"], ["name", "Name", "name"], ["cut", "If cut now", "cut penalty"]];
   var POS_LABEL = { PK: "K", PN: "P" };
-  var CT_DIR = { exp: 1, sal: -1, pos: 1, name: 1 };
-  function isSort(s) { return s === "sal" || s === "exp" || s === "pos" || s === "name"; }
+  var CT_DIR = { exp: 1, sal: -1, pos: 1, name: 1, cut: 1 };
+  function isSort(s) { return s === "sal" || s === "exp" || s === "pos" || s === "name" || s === "cut"; }
   // R9: the Loading filter (R10 label; it was "Salary structure") reads the rule classification (lib/contract.js describe().structure) only; it is
   // separate from Contract Type. A plain one-year extension is Flat and is in the Flat group.
   // R11 (Keith): the filter heading is "Salary structure" and the choices are All | Flat | Loaded; Loaded combines the supported Front-loaded and
@@ -180,6 +181,12 @@
   }
   var NR = "Not recorded";
 
+  // Keith 2026-12-06: the contract's full value as MFL records it, amounts already earned included (never added up or worked out here)
+  function tcvFact(S, p) {
+    var tcv = C.schedule(p, S.model.season).parsed.tcv;
+    return "<b>Total Contract Value</b><span>" + (tcv == null ? NR : money(tcv)) + "</span>";
+  }
+
   // R6 Details: the full salary schedule of the CURRENT contract (completed years included, lib/contract.js history), then (R8) the term on one line,
   // Contract Type, Contract Source, later changes, salary structure, If cut now and, under the guarantee rule only, the guarantee. A year with no
   // recorded amount says "Not recorded"; nothing is borrowed from an earlier contract.
@@ -196,7 +203,7 @@
     var hopen = !!ctState(S).hist[p.id];
     // R9: the current contract's schedule and facts come first; the Contract history is below them, collapsed by default
     return '<div class="det"><div class="sec2 first">Salary schedule</div>' + (extLine ? '<div class="ext">' + esc(extLine) + "</div>" : "") + '<div class="yrl">' + (rows || '<span class="mu">No years recorded</span>') + "</div>" + (note ? '<div class="ex">' + esc(note) + "</div>" : "") +
-      taxiLine(S, p) + '<div class="kv">' + contractFactsFor(S, p, h, true) + "<b>If cut now</b><span>" + cutLine(S, g) + "</span>" + guaranteeFacts(S, g) + weeklyFacts(S, p) + "</div>" +
+      taxiLine(S, p) + '<div class="kv">' + contractFactsFor(S, p, h, true) + tcvFact(S, p) + "<b>If cut now</b><span>" + cutLine(S, g) + "</span>" + guaranteeFacts(S, g) + weeklyFacts(S, p) + "</div>" +
       '<button class="rb dtl hsb" data-act="cth" data-v="' + esc(p.id) + '" aria-expanded="' + hopen + '" aria-label="' + (hopen ? "Hide" : "Show") + " contract history for " + esc(p.name) + '">Contract history <span aria-hidden="true">' + (hopen ? "▾" : "▸") + "</span></button>" +
       (hopen ? historyHtml(S, p) : "") + "</div>";
   }
@@ -260,13 +267,24 @@
     function sal(p, k) { var v = salaryAt(p, season, k); return v; }
     // Each sort is written in its own starting direction (Expiration soonest first, Salary highest first, Position QB to DB, Name A to Z by surname); the
     // direction multiplies the whole comparison, so a reversed list is the exact reverse of the first (groups and the order inside them).
+    // The cut sort orders only the amounts the Worker gave: a player with no figure (loading, unavailable, under review) is last in BOTH
+    // directions and is never ordered as $0.
+    var owed = {};
+    if (c.s === "cut") list.forEach(function (p) { var g = cutCharge(S, p); if (g.kind === "amount") owed[p.id] = g.amount; });
     var base = {
+      cut: function (a, b) { return (owed[a.id] - owed[b.id]) || ((sal(b, 0) || 0) - (sal(a, 0) || 0)) || byName(a, b); },
       exp: function (a, b) { return ((a.years || 0) - (b.years || 0)) || ((sal(b, 0) || 0) - (sal(a, 0) || 0)) || byName(a, b); },
       sal: function (a, b) { return ((sal(b, c.y) || 0) - (sal(a, c.y) || 0)) || ((sal(b, 0) || 0) - (sal(a, 0) || 0)) || byName(a, b); },
       pos: function (a, b) { return (posIndex(a) - posIndex(b)) || ((sal(b, 0) || 0) - (sal(a, 0) || 0)) || byName(a, b); },
       name: byName
     }[c.s], dir = c.d * CT_DIR[c.s];   // CT_DIR[s] is the sort's own starting direction; c.d is the direction now in use
-    list = list.slice().sort(function (a, b) { return dir * base(a, b); });
+    list = list.slice().sort(function (a, b) {
+      if (c.s === "cut") {
+        var na = owed[a.id] == null, nb = owed[b.id] == null;
+        if (na || nb) return na && nb ? byName(a, b) : na ? 1 : -1;
+      }
+      return dir * base(a, b);
+    });
 
     // R6: ONE cap card (the separate recorded-salary summary card is gone; Total committed cap by year is inside the cap card)
     var cols = "g" + (ny + 1), yrs = [];
@@ -289,12 +307,18 @@
     fg.push('<span class="cg" role="group" aria-label="Salary structure">' + CT_LOADS.slice(1).map(function (o) { return fch("ctl", o[0], o[1], c.l === o[0], "all", "Salary structure"); }).join("") + "</span>");
     out += actRow + '<div class="chs ctfl" role="group" aria-label="Filter contracts">' + fg.join("") + "</div>";
     // ONE sort control: Contract exp. | Salary | Position | Name. The active segment shows its direction (▲ ascending, ▼ descending) and says it in words; tapping it again reverses.
-    var DIRW = { sal: ["lowest first", "highest first"], exp: ["soonest first", "latest first"], pos: ["QB first", "DB first"], name: ["A to Z", "Z to A"] };   // [ascending, descending]
-    out += '<div class="seg seg4 ctsort" role="group" aria-label="Sort">' + CT_SORTS.map(function (o) {
+    var DIRW = { sal: ["lowest first", "highest first"], exp: ["soonest first", "latest first"], pos: ["QB first", "DB first"], name: ["A to Z", "Z to A"], cut: ["lowest first", "highest first"] };   // [ascending, descending]
+    out += '<div class="seg seg5 ctsort" role="group" aria-label="Sort">' + CT_SORTS.map(function (o) {
       var on = c.s === o[0], shown = on ? DIRW[o[0]][c.d === 1 ? 0 : 1] : "";
       return '<button data-act="cts" data-v="' + o[0] + '" aria-pressed="' + on + '" aria-label="' + (on ? "Sorted by " + o[2] + ", " + shown + ". Tap to reverse." : "Sort by " + o[2]) + '">' + o[1] + (on ? ' <span aria-hidden="true">' + (c.d === 1 ? "▲" : "▼") + "</span>" : "") + "</button>";
     }).join("") + "</div>";
     if (c.s === "sal") out += '<div class="chs" role="group" aria-label="Salary year">' + [0, 1, 2].map(function (i) { return '<button class="ch" data-act="cty" data-v="' + i + '" aria-pressed="' + (c.y === i) + '" aria-label="' + (season + i) + ' salary">' + (season + i) + "</button>"; }).join("") + "</div>";
+
+    if (c.s === "cut") {   // the list must not claim an order it doesn't have
+      var cs = S.penalty ? S.penalty.state : "idle";
+      if (cs === "idle" || cs === "loading") out += '<div class="ex">Cut amounts are loading.</div>';
+      else if (cs !== "ok") out += '<div class="ex wn">Cut amounts didn’t load, so this list isn’t sorted by them.</div>';
+    }
 
     // R9: the column heads sit INSIDE the list container, on the same grid and inset as the row amounts
     var thead = '<div class="thead ' + cols + '"><span>If cut now</span>' + yrs.map(function (y) { return "<span>" + y + "</span>"; }).join("") + "</div>";
@@ -375,7 +399,8 @@
         h("Later years", "Assumes taxi players stay on taxi and IR players count in full. Adjustments are known for this season and next only.") +
         h("Salary schedule", "Every year of his current contract. “Not recorded” means MFL has no amount for that year.") +
         h("Extensions", "An extension keeps this season’s salary and adds one or two years. “Extended by” is the team that extended him. After a restructure, earlier years may not show.") +
-        h("If cut now", "What cutting him today costs your cap. Most contracts: the unearned part of the guarantee (75% of total value); “Fully earned” means $0. Under $5K: $1K with two or more years left, free in the final year. Some one-year deals and taxi-eligible players are free.") +
+        h("If cut now", "What cutting him today costs your cap. Most contracts: the unearned part of the guarantee (75% of Total Contract Value); “Fully earned” means $0. Under $5K: $1K with two or more years left, free in the final year. Some one-year deals and taxi-eligible players are free.") +
+        h("Total Contract Value", "The full value of his current contract, including what’s already been earned. After an extension or restructure it counts from that season.") +
         h("Earns each week", "This season’s salary spread over the weeks the contract covers: Weeks 1–17, or from the week it began. Earning continues on IR and goes with him in a trade.") +
         h("Fully earned", "The week the earned amount is expected to reach the guarantee if the contract doesn’t change. An extension, restructure or new multi-year deal changes it.") +
         h("Contract type and source", "Type is Veteran or Rookie. Source is how the contract began; Acquired is how his team got him. Loading is Flat, Front-loaded or Back-loaded.") +
@@ -1241,6 +1266,6 @@
   }
 
   function mixApi(a, b) { for (var key in b) if (Object.prototype.hasOwnProperty.call(b, key) && !Object.prototype.hasOwnProperty.call(a, key)) a[key] = b[key]; return a; }
-  var API = mixApi({ capAllSheet: capAllSheet, picksBy: picksBy, rankData: rankData, completion: completion, contractsBody: contractsBody, performanceBody: performanceBody, performanceList: performanceList, pfMatcher: pfMatcher, pfPosOk: pfPosOk, PF_POS: PF_POS, crossHits: crossHits, pfTeamSwitch: pfTeamSwitch, posOf: posOf, gameLog: gameLog, screenHelp: screenHelp, failCard: failCard, capCard: capCard, ctNextSort: ctNextSort, cutCharge: cutCharge, cutWords: cutWords, cutLine: cutLine, weeklyFacts: weeklyFacts, guaranteeFacts: guaranteeFacts, contractFacts: contractFacts, contractFactsFor: contractFactsFor, historyHtml: historyHtml, nameParts: nameParts, byName: byName, termWords: termWords, perfInput: perfInput, weeksFor: weeksFor, logWeeks: logWeeks, throughOf: throughOf, kmoney: kmoney, coverFor: coverFor, verification: verification, staleScores: staleScores }, PERF_API);
+  var API = mixApi({ capAllSheet: capAllSheet, picksBy: picksBy, rankData: rankData, completion: completion, contractsBody: contractsBody, performanceBody: performanceBody, performanceList: performanceList, pfMatcher: pfMatcher, pfPosOk: pfPosOk, PF_POS: PF_POS, crossHits: crossHits, pfTeamSwitch: pfTeamSwitch, posOf: posOf, gameLog: gameLog, screenHelp: screenHelp, failCard: failCard, capCard: capCard, ctNextSort: ctNextSort, cutCharge: cutCharge, cutWords: cutWords, cutLine: cutLine, tcvFact: tcvFact, weeklyFacts: weeklyFacts, guaranteeFacts: guaranteeFacts, contractFacts: contractFacts, contractFactsFor: contractFactsFor, historyHtml: historyHtml, nameParts: nameParts, byName: byName, termWords: termWords, perfInput: perfInput, weeksFor: weeksFor, logWeeks: logWeeks, throughOf: throughOf, kmoney: kmoney, coverFor: coverFor, verification: verification, staleScores: staleScores }, PERF_API);
   return API;
 });
