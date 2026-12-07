@@ -192,29 +192,29 @@
     var r = S.intel && S.intel.mu && S.intel.mu[wk];
     return r && r.state === "ok" ? (r.data.games[String(nflTeam || "").toUpperCase()] || null) : null;
   }
-  // "vs NYG", "@ DAL", "Bye week", "" while the read is out, or "Opponent unavailable". A team with no game in a week that the
+  // "v NYG", "@ DAL" (format.js oppShort, as Market writes it), "Bye week", "" while the read is out, or "Opponent unavailable". A team with no game in a week that the
   // read did answer is on a bye only if MFL's own bye week for him says so; otherwise it is unavailable, not a guess.
   function oppText(S, p, wk) {
     var st = gameState(S, wk);
     if (st === "loading") return "";
     if (st === "error") return "Opponent unavailable";
     var g = gameOf(S, p.nflTeam, wk);
-    if (g && g.opp) return (g.isHome ? "vs " : "@ ") + g.opp; // MFL's own team code, as the roster rows print it
+    if (g && g.opp) return F.oppShort(g);
     return p.bye && p.bye === wk ? "Bye week" : "Opponent unavailable";
   }
   function kickoffText(S, p, wk) {
     var g = gameOf(S, p.nflTeam, wk);
     return g && g.kickoff ? F.etKickoff(g.kickoff) : "";
   }
-  // The kickoff of a player's game in Eastern Time ("Sun 1:00 PM ET"). R6 (Keith, 2026-11-22): every matchup shows its kickoff, the ordinary
+  // The kickoff of a player's game in Eastern Time ("Sun 1 PM ET"). R6 (Keith, 2026-11-22): every matchup shows its kickoff, the ordinary
   // Sunday 1:00 PM games included (the R2b rule that left those out is withdrawn). "unknown": the game is known but its time is not (shown as
   // "Kickoff unavailable", never guessed); "none": no game to speak of (a bye, or the games read is out or failed: the opponent text says which).
   function kickoffInfo(S, p, wk) {
     if (gameState(S, wk) !== "ok") return { state: "none", text: "" };
     var g = gameOf(S, p.nflTeam, wk);
     if (!g) return { state: "none", text: "" };
-    var t = g.kickoff ? F.etKickoff(g.kickoff) : "";
-    return t ? { state: "known", text: t + " ET" } : { state: "unknown", text: "" };
+    var t = g.kickoff ? F.kickShort(g.kickoff) : "";
+    return t ? { state: "known", text: t } : { state: "unknown", text: "" };
   }
 
   // ---------- injury chips (CURRENT information: drawn only on the current week) ----------

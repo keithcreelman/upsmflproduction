@@ -1650,7 +1650,7 @@
     if (force || mkStale("st")) mkRead("st", function () { return WV().state(cfg); }, function (b) { return b; });
     if (force || mkStale("av")) mkRead("av", function () { return WV().availability(cfg); }, function (b) { return b; }).then(mkWatchRun);
     if (force || mkStale("fa")) mkRead("fa", function () { return WV().freeAgents(cfg); }, function (b) { var ids = M.faIds(b); return Object.keys(ids).length ? ids : null; });
-    if (force || mkStale("hot")) mkRead("hot", function () { return WV().hotCold(cfg); }, function (b) { return M.hotList(b) || []; }, function (b) { var c = null; try { c = M.coldList(b); } catch (e) { c = null; } m.cold = c ? { state: "ok", data: c } : { state: "error" }; });   // round 4: an unreadable cold list is an error   // drops kept for News › Hot right now (Keith 11-29)
+    if (force || mkStale("hot")) mkRead("hot", function () { return WV().hotCold(cfg); }, function (b) { return M.hotList(b) || false; }, function (b) { var c = null; try { c = M.coldList(b); } catch (e) { c = null; } m.cold = c ? { state: "ok", data: c } : { state: "error" }; });   // round 4: an unreadable cold list is an error   // drops kept for News › Hot right now (Keith 11-29)
     ensurePerformance(!!force);   // season totals and PPG: the finished weeks, as Team › Performance reads them (parity item 5)
     mkProj(force); mkGames(force);
     if (force || mkStale("pend")) mkPending();
@@ -1882,7 +1882,7 @@
     var m = S.mk, M = MK(), bs = m.bs, i = el && el.getAttribute ? parseInt(el.getAttribute("data-i"), 10) : NaN, pid = el && el.getAttribute ? el.getAttribute("data-pid") : null;
     if (act === "mksub") { if (v === "find" || v === "bids" || (S.rs && (v === "news" || v === "depth"))) { if (!m.busy) { m.delAsk = 0; m.clearAsk = false; } m.sub = v; render(true); fdTop(); if (v === "bids" && mkStale("pend")) mkPending(); if (v === "news") rsNews(false); if (v === "depth") rsDepthView(false); } }
     else if (act === "mkpos") { m.pos = v; m.more = 0; render(true); }
-    else if (act === "mksort") { m.sort = v; m.more = 0; render(true); }
+    else if (act === "mksort") { if (/^(proj|pts|ppg|added)$/.test(v)) { m.sort = v; m.more = 0; render(true); } }
     else if (act === "mkmore") { m.more++; render(true); }
     else if (act === "mkretry") loadMarket(true);
     else if (act === "mkhotinfo") { S.sheet = "mkhot"; render(); }

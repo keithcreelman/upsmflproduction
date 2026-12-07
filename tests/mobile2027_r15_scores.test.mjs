@@ -1611,9 +1611,9 @@ test("Team › Lineup: the starters' total over the projected finish, and each r
   const a = await boot2(); await openLineup(a);
   t.match(a.html(), /<div class="lsn"><b aria-label="28\.5 points">28\.5<\/b><small class="mu">Proj 43\.8[^<]*<\/small><\/div>/, "the same 28.5 and 43.8 as the Scores header and Home");
   t.doesNotMatch(text(a.html()), /Starting lineup · \d+\/18 · Proj\./, "the older projection-only total isn't repeated beside it");
-  t.match(lineupRow(a.html(), "Brock Purdy"), /SFO · 🔒 Locked Final W 27-20 .*20\.5 Pregame 18\.0/);
+  t.match(lineupRow(a.html(), "Brock Purdy"), /SF · 🔒 Locked Final W 27-20 .*20\.5 Pregame 18\.0/);
   t.match(lineupRow(a.html(), "Rashid Shaheed"), /SEA(?: · 🔒 Locked)? Live Q3 5:00 · 20-27 .*8\.0 Proj 13\.3/);
-  t.match(lineupRow(a.html(), "Quinshon Judkins"), /vs PIT.*– Proj 10\.0/, "not played: a dash, not 0.0");
+  t.match(lineupRow(a.html(), "Quinshon Judkins"), /v PIT.*– Proj 10\.0/, "not played: a dash, not 0.0");
   t.doesNotMatch(lineupRow(a.html(), "Quinshon Judkins"), /Live|Final|Locked/);
   t.doesNotMatch(a.html(), /&lt;span|&lt;b /, "no markup printed as text");
   t.equal(a.W.liveReads.length, 1, "one live-scoring read, shared with Home and Scores");
@@ -1742,7 +1742,7 @@ test("Optimal and the swap list use the row's number: a Questionable player coun
   await a.click({ "data-act": "planreset" });
   const sheet = () => text(a.html().split('aria-label="Plan a lineup change"')[1] || "");
   await a.click({ "data-act": "planfor", "data-v": "17051" }); await tick(40);
-  t.match(sheet(), /Quinshon Judkins[^]*vs PIT[^·]*(· [^·]*)?· Proj 7\.5/, "his own swap sheet");
+  t.match(sheet(), /Quinshon Judkins[^]*v PIT[^·]*(· [^·]*)?· Proj 7\.5/, "his own swap sheet");
   await a.click({ "data-act": "close" });
   await a.click({ "data-act": "plan", "data-v": "SFX" }); await tick(40);
   t.match(sheet(), /Now: Brock Purdy/); t.doesNotMatch(sheet(), /Proj\. /, "the slot's list says it the way the rows do");
