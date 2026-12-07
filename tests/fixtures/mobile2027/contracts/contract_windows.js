@@ -87,6 +87,19 @@
     return isFinite(ms) ? ms : null;
   }
 
+  // ── The May deadline: expiring-rookie extensions AND franchise tags (§C4, §C8.2) ──
+  // ONE rule for the calendar, the apps' wording and the worker's lock (Keith 2026-12-06): the last day to submit is the Thursday before
+  // Memorial Day weekend, and it locks at 12:00 a.m. ET on the Friday. Memorial Day is the last Monday of May, always in EDT, so the lock is
+  // 04:00 UTC. 2026: last day Thursday May 21. 2027: Thursday May 27, locked from Friday May 28 12:00 a.m. ET.
+  // -> { lockMs, lastDay: "YYYY-MM-DD", lastDayWords: "Thursday, May 27, 2027" } | null
+  function mayDeadline(season) {
+    var yr = safeInt(season, 0);
+    if (yr < 2000 || yr > 2099) return null;
+    var memorial = 31 - ((new Date(Date.UTC(yr, 4, 31)).getUTCDay() + 6) % 7);
+    var thursday = memorial - 4;
+    return { lockMs: Date.UTC(yr, 4, memorial - 3, 4, 0, 0, 0), lastDay: yr + "-05-" + thursday, lastDayWords: "Thursday, May " + thursday + ", " + yr };
+  }
+
   // ── §C5 Restructure window ──────────────────────────────────────────────
   // Mirrors worker/src/restructure_cap.js checkRestructureWindow exactly:
   // open through end-of-day on the deadline, closed after, and FAILS CLOSED
@@ -132,11 +145,7 @@
   //     a caller that already has a correctly-timed value (possibly layering
   //     a commish override this module cannot read) is never overridden.
   //   isRookieLikeStatus(statusLc) -> bool   (caller's own classifier)
-  //   tagDeadlineDate(year) -> Date|null     (caller's own May-deadline calc;
-  //     not reimplemented here because desktop/Roster Workbench/mobile each
-  //     already compute Memorial-Day-minus-4 correctly and re-deriving a
-  //     fourth copy here would recreate the exact drift this module exists
-  //     to remove)
+  //   (The May rookie deadline is mayDeadline() above; no caller supplies its own.)
   //   nowMs                (number, optional — for tests)
   function standardExtensionWindow(player, ctx) {
     ctx = ctx || {};
@@ -198,9 +207,11 @@
     } else if (isRookieContract && !isWwStatus) {
       // (A Rookie-WW is a one-year WAIVER contract — its window is the pickup
       // clock above, never the rookie-draft May deadline.)
-      var deadlineYear = season + cy;
-      date = typeof ctx.tagDeadlineDate === "function" ? ctx.tagDeadlineDate(deadlineYear) : null;
-      basis = "Rookie — May " + deadlineYear + " (rookie-extension deadline)";
+      var may = mayDeadline(season + cy);
+      // `date` is the last instant a submission is taken (11:59:59.999 p.m. ET Thursday), so the day a screen prints and its
+      // "still open" test both agree with the worker's lock.
+      date = may ? new Date(may.lockMs - 1) : null;
+      basis = may ? "Rookie — last day to submit " + may.lastDayWords + " (locks 12:00 a.m. ET Friday)" : "Rookie — deadline unavailable";
       resolved = !!date;
     } else if (ctx.contractDeadlineDate instanceof Date && !isNaN(ctx.contractDeadlineDate.getTime())) {
       date = ctx.contractDeadlineDate;
@@ -286,11 +297,28 @@
     }
     return false;
   }
+  // Malformed history fails closed (Codex #1567 round 3): an acquisition row (waiver/FCFS add or drop, auction win, trade) whose timestamp
+  // can't be read is never silently dropped. Every player it names is listed in `unreadable`, so a caller can tell "his history can't be
+  // read" from "no in-season pickup" (which would otherwise let an MYM through). A row that isn't an object at all can't be attributed to
+  // anyone, so the whole index is unreadable ({ ok:false }).
+  var ACQ_TYPES = { BBID_WAIVER: 1, FREE_AGENT: 1, AUCTION_WON: 1, TRADE: 1 };
+  function playersNamedBy(t) {
+    var type = safeStr(t.type).toUpperCase(), out = [];
+    if (type === "BBID_WAIVER" || type === "FREE_AGENT") safeStr(t.transaction).split("|").forEach(function (part) { out = out.concat(playerIdsOf(part)); });
+    else if (type === "AUCTION_WON") { var a = safeStr(safeStr(t.transaction).split("|")[0]).replace(/\D/g, ""); if (a) out.push(a); }
+    else if (type === "TRADE") out = playerIdsOf(t.franchise1_gave_up).concat(playerIdsOf(t.franchise2_gave_up));
+    return out;
+  }
   function buildAcquisitionIndex(txJson) {
     if (!txJson || !txJson.transactions) return { ok: false, byKey: {} };
     var raw = txJson.transactions.transaction;
-    var rows = (Array.isArray(raw) ? raw : (raw ? [raw] : [])).filter(function (t) {
-      return t && typeof t === "object" && safeInt(t.timestamp, 0) > 0;
+    var all = Array.isArray(raw) ? raw : (raw ? [raw] : []);
+    if (all.some(function (t) { return !t || typeof t !== "object"; })) return { ok: false, byKey: {} };
+    var unreadable = {};
+    var rows = all.filter(function (t) {
+      if (safeInt(t.timestamp, 0) > 0) return true;
+      if (ACQ_TYPES[safeStr(t.type).toUpperCase()]) playersNamedBy(t).forEach(function (pid) { unreadable[pid] = true; });
+      return false;
     });
     rows = rows.map(function (t, i) { return { t: t, i: i }; })
       .sort(function (a, b) { return (safeInt(a.t.timestamp, 0) - safeInt(b.t.timestamp, 0)) || (a.i - b.i); })
@@ -339,7 +367,7 @@
         });
       }
     });
-    return { ok: true, byKey: byKey };
+    return { ok: true, byKey: byKey, unreadable: unreadable };
   }
 
   // §C3 in-season MYM clock for a player carrying buildAcquisitionIndex
@@ -370,6 +398,7 @@
     extensionVeteranDeadlineUnixMs: extensionVeteranDeadlineUnixMs,
     restructureWindowOpen: restructureWindowOpen,
     standardExtensionWindow: standardExtensionWindow,
+    mayDeadline: mayDeadline,
     buildAcquisitionIndex: buildAcquisitionIndex,
     inSeasonMymWindow: inSeasonMymWindow,
     waiverRunBetween: waiverRunBetween

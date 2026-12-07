@@ -849,7 +849,7 @@ test("Extend R17b: a refusal changes nothing and says why; a read-back that diff
   t.match(text(a.html()), /Check MFL MFL has a different contract\. MFL’s is shown\./);
   a = await cxBoot({ rw: rwWithKittle() });
   await a.click({ "data-act": "card", "data-pid": "16622", "data-tab": "contract" }); await tick(30);
-  t.match(text(a.html()), /Extend open until [^.]+ \S+ No extension price for him yet, so it can’t be sent from here\./, "Ricky Pearsall: eligible (#1572: said apart from the price), but the roster read has no option rows for him");
+  t.match(text(a.html()), /Extend open until May 27, 2027 · \d+d left Rookie: last day to submit Thursday, May 27, 2027 \(locks 12:00 a\.m\. ET Friday\)\. No extension price for him yet, so it can’t be sent from here\./, "Ricky Pearsall: eligible (#1572: said apart from the price), but the roster read has no option rows for him");
   t.doesNotMatch(text(a.html()), /Use Front Office for now\./, "the price is the restriction here; nothing else is claimed");
   t.doesNotMatch(a.html(), /data-act="cxext" data-v="16622"/, "neither on his Contract tab nor on his row in the list");
   t.match(a.html(), /class="cxa[^"]*" data-act="card" data-pid="16622" data-tab="contract"/, "his row's chip opens his Contract tab, which says why");
