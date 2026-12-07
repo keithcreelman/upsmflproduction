@@ -78,4 +78,13 @@ test("adds and bids: an unknown answer is never a refusal", () => {
   t.equal(locked.state, "refused"); t.equal(locked.sent, true); t.equal(locked.reason, "His game has started.");
 });
 
+test("ordinary English is not mistaken for code: \"bid\", \"did\" and \"paid\" survive; field names and error classes do not", () => {
+  for (const said of ["Your bid is too low.", "MFL did not take the claim.", "He was already paid for."]) t.equal(F.ownerSentence(said), said);
+  for (const raw of ["The franchiseId is required.", "TypeError happened here.", "Missing leagueId value."]) t.equal(F.ownerSentence(raw), "");
+});
+
+test("a success status that says neither ok nor not ok proves nothing", () => {
+  t.equal(kind(200, {}), "unsure"); t.equal(kind(200, { ok: false, error: "That player is locked." }), "refused");
+});
+
 run("mobile2027_error_wording");

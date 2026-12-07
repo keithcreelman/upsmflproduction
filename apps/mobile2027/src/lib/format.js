@@ -168,7 +168,8 @@
   function ownerSentence(v) {
     var t = String(v == null || typeof v === "object" ? "" : v).replace(/<\/?error>/gi, "").replace(/\s*\([^()]*league_context[^()]*\)/gi, "").trim();
     if (!t || t.length > 400 || t.indexOf(" ") < 0 || t === t.toUpperCase()) return "";
-    return /[{}<>_|\\]|https?:|\bHTTP\b|cookie|worker|exception|\bfailed:|\[\]|[a-z]Id\b|undefined|\bnull\b|payload|\bD1\b|league_context|\w+Error\b/i.test(t) ? "" : t;
+    if (/[{}<>_|\\]|https?:|\bHTTP\b|cookie|worker|exception|\bfailed:|\[\]|undefined|\bnull\b|payload|\bD1\b|league_context/i.test(t)) return "";
+    return /[a-z]Id\b|[a-z]Error\b/.test(t) ? "" : t;   // case matters: "franchiseId" is code, "your bid" is English
   }
   // r: { status, body } of an answer that was not a success. Returns { kind: "refused" | "failed" | "unsure", reason }.
   function writeOutcome(r) {
@@ -180,6 +181,7 @@
     if (has({ FRANCHISE_MISMATCH: 1, not_your_team: 1 }) || (st === 403 && b && /belongs to franchise/i.test(String(b.error || "")))) return failed("That sign-in is for another team.");
     for (var i = 0; i < codes.length; i++) if (Object.prototype.hasOwnProperty.call(NOT_SENT_WHY, codes[i])) return failed(NOT_SENT_WHY[codes[i]]);
     if (!b) return st >= 400 && st < 500 ? failed("") : { kind: "unsure", reason: "" };
+    if (st >= 200 && st < 300 && b.ok === undefined) return { kind: "unsure", reason: "" };   // a "success" that doesn't say either way
     // "MFL rejected it" without any answer from MFL is a dropped connection, not a rejection
     if (has({ mfl_reject: 1 }) && b.mfl_status !== undefined && !(Number(b.mfl_status) > 0)) return { kind: "unsure", reason: "" };
     if (st >= 500 && !has(KNOWN_NO)) return { kind: "unsure", reason: "" };
