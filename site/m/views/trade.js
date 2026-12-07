@@ -133,7 +133,7 @@
       return '<div class="ups-m-stub"><div>No ' + direction + ' offers.</div></div>';
     }
     return offers.map(function (o) {
-      return renderOfferCard(o, direction);
+      return renderOfferCard(o, direction, !!closedNotice());
     }).join("");
   }
 
@@ -147,7 +147,7 @@
     });
   }
 
-  function renderOfferCard(offer, direction) {
+  function renderOfferCard(offer, direction, tradingClosed) {
     // offer fields (defensive against shape drift):
     //   trade_id / id
     //   offered_by / from_franchise_id, offered_to / to_franchise_id
@@ -212,7 +212,7 @@
     if (direction === "incoming") {
       actionsHtml = '<div class="ups-m-trade-actions">' +
         '<button class="btn-act otb on" data-act="accept" data-trade-id="' + U.escapeHtml(tradeId) + '">Accept</button>' +
-        '<button class="btn-act ext" data-act="counter" data-trade-id="' + U.escapeHtml(tradeId) + '" data-from-fid="' + U.escapeHtml(fromFid) + '"' + (closedNotice() ? " disabled" : "") + '>Counter</button>' +
+        '<button class="btn-act ext" data-act="counter" data-trade-id="' + U.escapeHtml(tradeId) + '" data-from-fid="' + U.escapeHtml(fromFid) + '"' + (tradingClosed ? " disabled" : "") + '>Counter</button>' +
         '<button class="btn-act drop" data-act="decline" data-trade-id="' + U.escapeHtml(tradeId) + '">Decline</button>' +
       '</div>';
     } else {
