@@ -202,10 +202,10 @@
   function sbCompute(fid) {
     var meta = sbFranchises().filter(function (f) { return f.id === pad4(fid); })[0] || { name: pad4(fid) };
     var sb = M.state.sb || {};
-    var rep = officialReport();
+    var rep = officialReport(), on = SN.onNow(sbStarterRows(sbFranchiseRaw(fid)));
     return LS.computeTeam(pad4(fid), meta.name, {
       source: sbSource(), live: sb.live, weekly: sb.weekly,
-      injuryOf: function (pid) { return boardStatusFor(rep, pid); },
+      injuryOf: function (pid) { return boardStatusFor(rep, pid, on[pid]); },
       projOf: projFor,
       metaOf: function (pid) {
         var pm = playerById(pid) || {};
@@ -225,25 +225,15 @@
   // MFL's designation for a player, read for the season and week the board is
   // SHOWING -- from the same season+week store the desktop Game Day reads, never
   // from "whatever the app-global feed last said" (a phone left open across a
-  // week boundary used to keep showing last week's Out). The board keeps only
-  // its ROSTER kinds (boardStatusFor below).
+  // week boundary used to keep showing last week's Out).
   function injStatusFor(pid) {
     return LS.injuryStatusFor({ store: M.state.injuryStore, overrides: window.UPS_INJURY_OVERRIDES, season: sbYear(), week: sbWeek() }, pid);
   }
-  // What the board tags and discounts by (Keith 2026-10-12; kept on purpose 2026-10-15):
-  // Live Scoring is the ONE screen that does NOT use the MFL-first resolver the Stats →
-  // Players list, search, the player sheet, Lineup and desktop Game Day show. Its tags
-  // and its injury discounts feed live projections and win odds, so only the official
-  // report may move them; a preliminary or lapsed MFL tag must not.
-  //   • Q / D / OUT: this week's OFFICIAL NFL injury report (/api/player-status
-  //     via UPS_MOBILE_PLAYER_STATUS.currentReport). MFL's own Q/D/Out are never
-  //     shown or used here: its export keeps them for weeks after they lapse. While the
-  //     report is loading, stale, unavailable or for another week, no player
-  //     gets a Q/D/OUT tag or an injury discount, and a line says so.
-  //   • IR / IR-R / PUP / NFI / Suspended / Holdout / Retired: MFL's roster
-  //     designations, read and treated exactly as before (tag, no remaining
-  //     projection). Same list the worker's roster feed keeps.
-  var MFL_ROSTER_KINDS = { "IR": 1, "IR-R": 1, "IR-PUP": 1, "IR-NFI": 1, "SUSPENDED": 1, "HOLDOUT": 1, "RETIRED": 1 };
+  // What the board tags and discounts by (parity batch, Keith 2026-12-06; the rule itself is
+  // UPS_SCORE_NOTE.injury, shared with desktop Game Day): MFL's status before kickoff and after
+  // the game; while the player's game is on, this week's OFFICIAL NFL injury report
+  // (/api/player-status via UPS_MOBILE_PLAYER_STATUS.currentReport), so a lapsed or preliminary
+  // MFL Q or D can't move a game in progress. MFL's Out and roster designations count either way.
   // "ok" (with statusOf) only when the report is for the season+week shown;
   // it is read for the current season only.
   function officialReport() {
@@ -253,10 +243,8 @@
     if (r.state === "ok" && (String(r.season) !== String(sbYear()) || String(r.week) !== String(sbWeek()))) return { state: "unavailable" };
     return r;
   }
-  function boardStatusFor(rep, pid) {
-    var mfl = injStatusFor(pid);
-    if (MFL_ROSTER_KINDS[mfl]) return mfl;
-    return rep.state === "ok" ? LS.injuryToken(rep.statusOf(pid)) : "";
+  function boardStatusFor(rep, pid, on) {
+    return SN.injury(injStatusFor(pid), rep.state === "ok" ? LS.injuryToken(rep.statusOf(pid)) : "", on);
   }
   // One read shared with the Stats list and the sheet (cached 5 min); repaints
   // once a read changes what the board can say.
@@ -271,15 +259,10 @@
       if (sig() !== before && M.state.sb && M.state.sb.loaded && M.route.currentRoute().split("/")[0] === "scores") renderRoute();
     });
   }
-  // The one line when a live board can't take Q/D/OUT from the report (the
-  // Stats list's wording). A final week shows no designation at all.
+  // A line only while a game is on and the report can't be read for it.
   function officialNote() {
-    if (sbSource() !== "live") return "";
-    var st = officialReport().state;
-    if (st === "ok") return "";
-    return '<div class="ups-m-sb-note">' + (st === "loading"
-      ? "Checking this week’s injury report — no Q/D/OUT tags or injury discounts until it’s read."
-      : "Injury report unavailable, so no Q/D/OUT tags or injury discounts — no tag doesn’t mean healthy.") + "</div>";
+    var text = anyGameLive() ? SN.injuryNote(officialReport().state) : "";
+    return text ? '<div class="ups-m-sb-note">' + text + "</div>" : "";
   }
   function anyGameLive() {
     if (sbSource() !== "live") return false;

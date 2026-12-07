@@ -807,10 +807,10 @@
         .catch(function () { st.data = null; st.state = "error"; st.at = Date.now(); st.p = null; st.mapped = null; return st; });
       return st.p;
     }
-    // For Live Scoring ONLY (views/scores.js), on purpose: its Q / D / OUT tags and its
-    // injury discounts to live projections and win odds come from the OFFICIAL NFL report
-    // alone, so a preliminary or lapsed MFL designation never moves a live win probability
-    // (Keith 2026-10-15). Every other screen shows MFL first through resolve() below.
+    // For Live Scoring ONLY (views/scores.js): while a player's game is on, the Q / D / OUT tag
+    // and injury discount come from the OFFICIAL NFL report, so a preliminary or lapsed MFL
+    // Q or D never moves a game in progress; MFL's Out stays. Before kickoff and after the game,
+    // Live Scoring uses MFL's status (UPS_SCORE_NOTE.injury; Keith 2026-12-06 and 12-07).
     // "ok" only for a fresh, current report.
     function currentReport() {
       if (st.state !== "ok" || !st.data || (Date.now() - st.at) > TTL) return { state: st.state === "error" ? "unavailable" : "loading" };

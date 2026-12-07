@@ -1,17 +1,15 @@
-// Mobile Live Scoring (#scores): Q / D / OUT come from the OFFICIAL NFL injury report — Keith's 2026-10-12 ruling.
+// Mobile Live Scoring (#scores): which injury status moves a tag and a projection — parity batch, Keith 2026-12-06:
+// "Use MFL injury status outside live games. During a game, if the official NFL report rules a player Out, stop projecting further points
+// for that player on Scores. Projected finish should equal actual points to date, while MFL can still update credited points or stat
+// corrections." (Supersedes the 2026-10-12 official-only rule for before kickoff and after the game.)
 //   node tests/mobile_live_scoring_official_injury.test.mjs
-//
-// The board used to tag AND discount live projections by MFL's own injuries export, which keeps
-// Q/D/Out for weeks after they lapse. It now reads the same source as Stats → Players and the
-// player sheet (/api/player-status through UPS_MOBILE_PLAYER_STATUS in site/m/player_sheet.js):
-//   1. official Out → OUT tag and no remaining projection; official Q / D → 0.75 / 0.40;
-//   2. MFL says Out (or Doubtful) but the official report doesn't list him → no tag, no discount;
-//   3. report loading / stale / unavailable / not current / another week → NO Q/D/OUT tag, NO
-//      game-status discount, and one line says the report is unavailable (or being checked);
-//   4. MFL's roster designations (IR, IR-PUP, Suspended …) still tag and zero the remainder, as before.
-// The real modules run in one vm context (live_scoring.js, injury_overrides.js, player_sheet.js,
-// views/scores.js) against tests/fixtures/mobile_live_scoring_official_injury.json (synthetic
-// players, real export shapes). fetch is stubbed; nothing leaves the process.
+//   1. before kickoff / after the game → MFL's status for the week shown;
+//   2. while the player's game is on → the official report (Out → no remaining projection; Q / D → 0.75 / 0.40), and MFL's Out stays
+//      (Keith 2026-12-07, "A"); MFL's Q and D do not;
+//   3. report loading / stale / unavailable / another week → players in a game get no tag or discount, and one line says so;
+//   4. MFL's roster designations (IR, IR-PUP, Suspended …) tag and zero the remainder either way.
+// The real modules run in one vm context (live_scoring.js, score_note.js, player_sheet.js, views/scores.js) against
+// tests/fixtures/mobile_live_scoring_official_injury.json (synthetic players, real export shapes). fetch is stubbed.
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
@@ -107,17 +105,27 @@ function rowsOf(html) {
 // fid → All-Play projected finish.
 const teamProj = (html) => Object.fromEntries([...html.matchAll(/data-apexp="(\d{4})">[\s\S]*?<span class="pj">([-\d.]+)<\/span>/g)].map((m) => [m[1], m[2]]));
 const noteOf = (html) => { const m = /<div class="ups-m-sb-note">([^<]*)<\/div>/.exec(html); return m ? m[1] : ""; };
-const GAME_TAGS = ["OUT", "D", "Q"];
-const gameTagged = (rows) => Object.keys(rows).filter((pid) => GAME_TAGS.includes(rows[pid].tag));
-const UNAVAILABLE = /^Injury report unavailable, so no Q\/D\/OUT tags or injury discounts — no tag doesn’t mean healthy\.$/;
-const CHECKING = /^Checking this week’s injury report — no Q\/D\/OUT tags or injury discounts until it’s read\.$/;
+// The fixture has one starter per team mid-game (90004, 90009) and the rest yet to play. inGame() puts more of them mid-game, at halftime.
+function inGame(ids = ["90001", "90002", "90005", "90008"], points = {}) {
+  const live = JSON.parse(JSON.stringify(FX.liveScoring));
+  for (const m of live.liveScoring.matchup) for (const f of m.franchise) for (const p of f.players.player) {
+    if (ids.includes(p.id)) p.gameSecondsRemaining = "1800";
+    if (p.id in points) { f.score = String(Number(f.score) - Number(p.score) + points[p.id]); p.score = String(points[p.id]); }
+  }
+  return live;
+}
+const IN_GAME = () => ({ liveScoring: inGame() });
+const UNAVAILABLE = /^Injury report unavailable\. Players in a game get only MFL’s Out, IR and suspensions\. No tag doesn’t mean healthy\.$/;
+const CHECKING = /^Checking this week’s injury report\. Until it’s read, players in a game get only MFL’s Out, IR and suspensions\.$/;
 // MFL's roster designations, the same with or without the report (injuryShort: IR-PUP → IR, SUSPENDED → SUS).
 function rosterKindsStand(rows, proj) {
   t.equal(rows["90003"].tag, "IR", "MFL IR still tagged"); t.equal(rows["90003"].proj, "0.0", "and still projects nothing more");
-  t.equal(rows["90007"].tag, "IR", "MFL IR-PUP still tagged (as before)"); t.equal(rows["90007"].proj, "0.0");
+  t.equal(rows["90007"].tag, "IR", "MFL IR-PUP still tagged"); t.equal(rows["90007"].proj, "0.0");
   t.equal(rows["90010"].tag, "SUS", "MFL Suspended still tagged"); t.equal(rows["90010"].proj, "0.0");
   t.equal(proj["0002"], "19.0", "the opponent: 10.0 so far + QB 18 × half a game; IR-PUP and Suspended add nothing");
 }
+const benchRows = (v) => { v.state.sbRosterView = "bench"; v.paint(); return rowsOf(v.mount.innerHTML); };
+const statusReads = (v) => v.requests.filter((r) => new URL(r.url).pathname === "/api/player-status");
 
 // ═══ 1. the official report drives Q / D / OUT ═══
 test("fixture sanity: Wk 6 in progress (liveScoring, weeklyResults all 0.0), MFL's export carries lapsed Out/Doubtful, the official report is current", () => {
@@ -130,125 +138,125 @@ test("fixture sanity: Wk 6 in progress (liveScoring, weeklyResults all 0.0), MFL
   t.equal(FX.playerStatus.report_feed.current, true); t.equal(FX.playerStatus.report_feed.week, 6);
 });
 
-test("official Out → OUT tag and no remaining projection; official Q and D discount the remainder by 0.75 and 0.40", async () => {
+test("before kickoff, MFL's status applies: MFL's Out and Doubtful tag and discount; a report-only designation waits for kickoff", async () => {
   const v = await open();
   const html = v.mount.innerHTML, rows = rowsOf(html), proj = teamProj(html);
-  t.equal(rows["90001"].tag, "OUT", "official Out"); t.equal(rows["90001"].proj, "0.0", "20.0 projected, ruled out → nothing more");
-  t.equal(rows["90004"].tag, "Q", "official Questionable"); t.equal(rows["90004"].proj, "8.5", "4.0 + 12 × 0.75 × half a game");
-  t.equal(rows["90005"].tag, "D", "official Doubtful"); t.equal(rows["90005"].proj, "4.0", "10 × 0.40");
-  t.equal(rows["90006"].tag, ""); t.equal(rows["90006"].live, "7.0", "a finished, healthy kicker (a final row shows its original 8.0)");
-  t.equal(proj["0001"], "31.5", "11.0 so far + 12 (90002) + 4.5 (90004) + 4.0 (90005)");
-  t.match(html, /<span class="ups-m-sb-num">11\.0<small>proj 31\.5<\/small>/, "my row's projection");
+  t.equal(rows["90002"].tag, "OUT", "MFL Out, yet to play"); t.equal(rows["90002"].proj, "0.0");
+  t.equal(rows["90001"].tag, "", "on the report as Out but MFL has nothing: no tag before kickoff"); t.equal(rows["90001"].proj, "20.0");
+  t.equal(rows["90005"].tag, ""); t.equal(rows["90005"].proj, "10.0");
+  t.equal(rows["90004"].tag, "Q", "the one in a game: the report's Questionable"); t.equal(rows["90004"].proj, "8.5", "4.0 + 12 × 0.75 × half a game");
+  t.equal(proj["0001"], "45.5", "11.0 so far + 20 (90001) + 0 (90002) + 4.5 (90004) + 10 (90005)");
+  t.equal(benchRows(v)["90008"].tag, "D", "MFL Doubtful on the bench"); t.equal(benchRows(v)["90008"].proj, "2.4", "6 × 0.40");
   rosterKindsStand(rows, proj);
   t.equal(noteOf(html), "", "a current report needs no line");
-  const st = v.requests.filter((r) => new URL(r.url).pathname === "/api/player-status");
-  t.equal(st.length, 1, "one read of the shared status route");
-  t.equal(new URL(st[0].url).searchParams.get("season"), "2026");
+  t.equal(statusReads(v).length, 1, "one read of the shared status route");
+  t.equal(new URL(statusReads(v)[0].url).searchParams.get("season"), "2026");
 });
 
-test("MFL says Out (lapsed) but the official report doesn't list him → no tag and his full projection; same for a lapsed Doubtful on the bench", async () => {
-  const v = await open();
-  const rows = rowsOf(v.mount.innerHTML);
-  t.equal(rows["90002"].tag, "", "no OUT from MFL's lapsed designation"); t.equal(rows["90002"].proj, "12.0", "no discount");
-  v.state.sbRosterView = "bench"; v.paint();
-  const bench = rowsOf(v.mount.innerHTML);
-  t.equal(bench["90008"].tag, "", "no D from MFL's lapsed Doubtful"); t.equal(bench["90008"].proj, "6.0");
-  // BEFORE (the same board on MFL's export alone — what shipped through build 2026.10.11.4):
-  const LS = v.ctx.UPSLive, store = LS.createInjuryStore();
-  store.put(FX.injuries, { season: 2026 });
-  const projOf = Object.fromEntries(FX.projectedScores.projectedScores.playerScore.map((p) => [p.id, Number(p.score)]));
-  const old = LS.computeTeam("0001", "Test Alphas", { source: "live", live: FX.liveScoring, weekly: FX.weeklyResults,
-    injuryOf: (pid) => LS.injuryStatusFor({ store, season: 2026, week: 6 }, pid), projOf: (pid) => projOf[pid] || 0, metaOf: () => ({}) });
-  const oldRow = (pid) => old.starters.find((r) => r.pid === pid);
-  t.equal(oldRow("90002").status, "OUT", "before: MFL's lapsed Out was shown"); t.equal(oldRow("90002").projFinal, 0, "and zeroed his 12.0");
-  t.equal(oldRow("90001").status, "", "before: the player actually ruled out on the official report had no tag"); t.equal(oldRow("90001").projFinal, 20);
-  t.equal(old.projFinal, 45.5, "before: 45.5; after: 31.5");
-});
-
-test("MFL's own Out in the status read (what Stats, search, the sheet and Lineup show as 'OUT') never reaches Live Scoring: no tag, full projection", async () => {
-  const players = Object.assign({}, FX.playerStatus.players, { "90002": { mfl: { status: "Out", week: 6, updated_utc: FX.playerStatus.generated_utc, details: "Ankle", exp_return: null, return_date: null } } });
-  const st = Object.assign(STATUS({}, players), { mfl_feed: { ok: true, week: 6, read_utc: FX.playerStatus.generated_utc, updated_utc: FX.playerStatus.generated_utc, count: 1, reason: null } });
-  const v = await open({ status: () => st });
-  const rows = rowsOf(v.mount.innerHTML);
-  t.equal(rows["90002"].tag, "", "no tag from MFL's designation"); t.equal(rows["90002"].proj, "12.0", "no injury discount: only the official report moves live odds");
-  const other = JSON.parse(JSON.stringify(v.PS.resolve("90002", "BUF", 6)));
-  t.deepEqual(other.chips.map((c) => c.t), ["OUT"], "while the other screens' resolver shows MFL's OUT (the deliberate difference)");
-  t.deepEqual(other.warning, { title: "Injury sources disagree", lines: ["MFL: Out (Ankle)", "Official NFL report: Not listed for Week 6"] }, "…and the sheet's warning that the report doesn't list him");
-});
-
-// ═══ 2. no current report → no Q/D/OUT and no game-status discount, said in one line ═══
-test("report unavailable (the route fails) → no Q/D/OUT tag, no game-status discount, the unavailable line; MFL IR/PUP/Suspended still tagged", async () => {
-  const v = await open({ status: 500 });
+test("in a game, the official report decides Q and D, and Out from either source stops the projection", async () => {
+  const v = await open({ exports: IN_GAME() });
   const html = v.mount.innerHTML, rows = rowsOf(html), proj = teamProj(html);
-  t.deepEqual(gameTagged(rows), [], "no Q, D or OUT anywhere — not even MFL's Questionable on 90004");
-  t.equal(rows["90001"].proj, "20.0", "no discount without the report");
-  t.equal(rows["90004"].proj, "10.0", "4.0 + 12 × half a game, undiscounted");
-  t.equal(rows["90005"].proj, "10.0");
-  t.equal(proj["0001"], "59.0");
+  t.equal(rows["90001"].tag, "OUT", "official Out"); t.equal(rows["90001"].proj, "0.0", "20.0 projected, ruled out → nothing more");
+  t.equal(rows["90002"].tag, "OUT", "MFL's Out stays though the report doesn't list him"); t.equal(rows["90002"].proj, "0.0");
+  t.equal(rows["90004"].tag, "Q"); t.equal(rows["90004"].proj, "8.5");
+  t.equal(rows["90005"].tag, "D"); t.equal(rows["90005"].proj, "2.0", "10 × 0.40 × half a game");
+  t.equal(proj["0001"], "17.5", "11.0 so far + 4.5 + 2");
+  t.equal(benchRows(v)["90008"].tag, "", "MFL's Doubtful drops once his game is on"); t.equal(benchRows(v)["90008"].proj, "3.0");
+  t.match(html, /<span class="ups-m-sb-num">11\.0<small>proj 17\.5<\/small>/, "my row's projection");
   rosterKindsStand(rows, proj);
-  t.match(noteOf(html), UNAVAILABLE);
 });
 
-test("report loading → no Q/D/OUT and the 'checking' line; when the read lands the board repaints ONCE with the official tags", async () => {
-  const d = deferred();
-  const v = await open({ status: () => d.p });
-  let html = v.mount.innerHTML, rows = rowsOf(html);
-  t.deepEqual(gameTagged(rows), []);
-  t.equal(rows["90001"].proj, "20.0");
-  rosterKindsStand(rows, teamProj(html));
-  t.match(noteOf(html), CHECKING);
-  const before = v.renders();
-  d.resolve(STATUS()); await settle();
-  t.equal(v.renders(), before + 1, "one repaint when the report lands");
-  html = v.mount.innerHTML; rows = rowsOf(html);
-  t.equal(rows["90001"].tag, "OUT"); t.equal(rows["90001"].proj, "0.0");
-  t.equal(noteOf(html), "");
-  v.paint(); await settle();
-  t.equal(v.renders(), before + 2, "a cached read repaints nothing more (no render loop)");
-  t.equal(v.requests.filter((r) => /player-status/.test(r.url)).length, 1, "and reads nothing more inside 5 minutes");
-});
-
-test("a read older than 5 minutes is never used: refresh in flight → 'checking'; refresh failed → unavailable (and the loader's other views agree)", async () => {
-  const v = await open({ status: (n) => (n === 0 ? STATUS() : "hold") });
-  t.equal(rowsOf(v.mount.innerHTML)["90001"].tag, "OUT");
-  v.PS._st.at -= v.PS.TTL + 1000;
-  t.equal(v.PS.currentReport().state, "loading", "stale = no finding");
-  t.deepEqual(JSON.parse(JSON.stringify(v.PS.resolve("90001", "BUF").chips.map((c) => c.t))), [], "the sheet, Stats list and search show no tag for the same stale read");
-  v.paint(); await settle();
-  let html = v.mount.innerHTML;
-  t.deepEqual(gameTagged(rowsOf(html)), []); t.equal(rowsOf(html)["90001"].proj, "20.0");
-  t.match(noteOf(html), CHECKING);
-  t.equal(v.requests.filter((r) => /player-status/.test(r.url)).length, 2, "the stale read was refreshed");
-
-  const v2 = await open({ status: (n) => (n === 0 ? STATUS() : 500) });
-  v2.PS._st.at -= v2.PS.TTL + 1000;
-  v2.paint(); await settle();
-  html = v2.mount.innerHTML;
-  t.deepEqual(gameTagged(rowsOf(html)), []); t.equal(rowsOf(html)["90001"].proj, "20.0");
-  rosterKindsStand(rowsOf(html), teamProj(html));
-  t.match(noteOf(html), UNAVAILABLE);
-  t.match(v2.PS.noteText(null), /^Injury status couldn’t be loaded[.;,]/, "the Stats list and search say the same");
-});
-
-test("a report that isn't current (too old, or MFL's week unknown) → unavailable: no Q/D/OUT, no discount", async () => {
-  for (const feed of [{ current: false, reason: "report not updated for 40.2 h", age_hours: 40.2 },
-                      { current: false, reason: "current NFL week unknown (MFL unreadable)", current_week: null }]) {
-    const v = await open({ status: STATUS(feed) });
-    const html = v.mount.innerHTML, rows = rowsOf(html);
-    t.deepEqual(gameTagged(rows), [], feed.reason);
-    t.equal(teamProj(html)["0001"], "59.0", feed.reason);
-    rosterKindsStand(rows, teamProj(html));
-    t.match(noteOf(html), UNAVAILABLE, feed.reason);
+test("ruled Out in a game: projected finish is the points to date, and follows MFL when it corrects them", async () => {
+  for (const pts of [5.2, 6.0, 4.4]) {
+    const v = await open({ exports: { liveScoring: inGame(["90001"], { "90001": pts }) } });
+    const row = rowsOf(v.mount.innerHTML)["90001"];
+    t.equal(row.tag, "OUT"); t.equal(row.live, pts.toFixed(1)); t.equal(row.proj, pts.toFixed(1), "finish = actual, " + pts);
   }
 });
 
-test("a current report for ANOTHER week than the board shows (Wk 5 report, Wk 6 board) → unavailable, never last week's Out", async () => {
-  const v = await open({ status: STATUS({ week: 5, current_week: 5 }) });
-  const html = v.mount.innerHTML, rows = rowsOf(html);
-  t.equal(v.PS.currentReport().state, "ok", "the loader itself has a current Wk 5 report");
-  t.deepEqual(gameTagged(rows), []);
-  t.equal(teamProj(html)["0001"], "59.0");
-  t.match(noteOf(html), UNAVAILABLE);
+test("after the game, MFL's status applies again; a finished row keeps its pregame projection", async () => {
+  const live = inGame([], {});
+  for (const m of live.liveScoring.matchup) for (const f of m.franchise) for (const p of f.players.player) if (p.id === "90002") p.gameSecondsRemaining = "0";
+  const v = await open({ exports: { liveScoring: live } });
+  const row = rowsOf(v.mount.innerHTML)["90002"];
+  t.equal(row.tag, "OUT"); t.equal(row.proj, "12.0", "Pregame 12.0");
+});
+
+test("MFL's status inside the report read is not the source here: Scores takes MFL's from its own injuries export", async () => {
+  const players = Object.assign({}, FX.playerStatus.players, { "90006": { mfl: { status: "Out", week: 6, updated_utc: FX.playerStatus.generated_utc, details: "Ankle", exp_return: null, return_date: null } } });
+  const st = Object.assign(STATUS({}, players), { mfl_feed: { ok: true, week: 6, read_utc: FX.playerStatus.generated_utc, updated_utc: FX.playerStatus.generated_utc, count: 1, reason: null } });
+  const v = await open({ status: () => st, exports: IN_GAME() });
+  t.equal(rowsOf(v.mount.innerHTML)["90006"].tag, "");
+  t.deepEqual(JSON.parse(JSON.stringify(v.PS.resolve("90006", "BUF", 6))).chips.map((c) => c.t), ["OUT"]);
+});
+
+// ═══ 2. no current report → players in a game get no Q/D/OUT and no discount, said in one line ═══
+function noReport(html, label) {
+  const rows = rowsOf(html);
+  for (const pid of ["90001", "90004", "90005"]) t.equal(rows[pid].tag, "", label + " " + pid);
+  t.equal(rows["90002"].tag, "OUT", label + ": MFL's Out needs no report"); t.equal(rows["90002"].proj, "0.0", label);
+  t.equal(rows["90001"].proj, "10.0", label); t.equal(rows["90004"].proj, "10.0", label);
+  t.equal(teamProj(html)["0001"], "32.0", label + ": 11.0 + 10 + 6 + 5");
+  rosterKindsStand(rows, teamProj(html));
+}
+
+test("report unavailable (the route fails) → in a game only MFL's Out and roster designations, and the line", async () => {
+  const v = await open({ status: 500, exports: IN_GAME() });
+  noReport(v.mount.innerHTML, "failed read");
+  t.match(noteOf(v.mount.innerHTML), UNAVAILABLE);
+});
+
+test("report loading → the 'checking' line; when the read lands the board repaints ONCE with the official tags", async () => {
+  const d = deferred();
+  const v = await open({ status: () => d.p, exports: IN_GAME() });
+  noReport(v.mount.innerHTML, "loading");
+  t.match(noteOf(v.mount.innerHTML), CHECKING);
+  const before = v.renders();
+  d.resolve(STATUS()); await settle();
+  t.equal(v.renders(), before + 1, "one repaint when the report lands");
+  t.equal(rowsOf(v.mount.innerHTML)["90001"].tag, "OUT"); t.equal(noteOf(v.mount.innerHTML), "");
+  v.paint(); await settle();
+  t.equal(v.renders(), before + 2, "a cached read repaints nothing more (no render loop)");
+  t.equal(statusReads(v).length, 1, "and reads nothing more inside 5 minutes");
+});
+
+test("a read older than 5 minutes is never used: refreshing → 'checking'; refresh failed → unavailable", async () => {
+  const v = await open({ status: (n) => (n === 0 ? STATUS() : "hold"), exports: IN_GAME() });
+  t.equal(rowsOf(v.mount.innerHTML)["90001"].tag, "OUT");
+  v.PS._st.at -= v.PS.TTL + 1000;
+  t.equal(v.PS.currentReport().state, "loading", "stale = no finding");
+  v.paint(); await settle();
+  noReport(v.mount.innerHTML, "stale");
+  t.match(noteOf(v.mount.innerHTML), CHECKING);
+  t.equal(statusReads(v).length, 2, "the stale read was refreshed");
+
+  const v2 = await open({ status: (n) => (n === 0 ? STATUS() : 500), exports: IN_GAME() });
+  v2.PS._st.at -= v2.PS.TTL + 1000;
+  v2.paint(); await settle();
+  noReport(v2.mount.innerHTML, "refresh failed");
+  t.match(noteOf(v2.mount.innerHTML), UNAVAILABLE);
+});
+
+test("a report that isn't current, or is for another week than the board shows → unavailable, never last week's Out", async () => {
+  for (const feed of [{ current: false, reason: "report not updated for 40.2 h", age_hours: 40.2 },
+                      { current: false, reason: "current NFL week unknown (MFL unreadable)", current_week: null },
+                      { week: 5, current_week: 5 }]) {
+    const v = await open({ status: STATUS(feed), exports: IN_GAME() });
+    noReport(v.mount.innerHTML, JSON.stringify(feed));
+    t.match(noteOf(v.mount.innerHTML), UNAVAILABLE, JSON.stringify(feed));
+  }
+});
+
+test("no game in progress → MFL's status and no report line, whatever the report read does", async () => {
+  const live = JSON.parse(JSON.stringify(FX.liveScoring));
+  for (const m of live.liveScoring.matchup) for (const f of m.franchise) {
+    f.playersCurrentlyPlaying = "0";
+    for (const p of f.players.player) if (Number(p.gameSecondsRemaining) > 0) p.gameSecondsRemaining = "3600";
+  }
+  const v = await open({ status: 500, exports: { liveScoring: live } });
+  const rows = rowsOf(v.mount.innerHTML);
+  t.equal(rows["90002"].tag, "OUT"); t.equal(rows["90004"].tag, "Q", "MFL's Questionable");
+  t.equal(noteOf(v.mount.innerHTML), "");
 });
 
 // ═══ 3. unchanged surfaces ═══
@@ -266,14 +274,11 @@ test("a FINAL week (weekly results) shows no designation and no line, as before"
 test("a past season's board never reads (or resets) the current season's report", async () => {
   const v = await open({ state: { sbYear: "2025" } });
   t.equal(v.requests.filter((r) => /player-status/.test(r.url)).length, 0);
-  t.deepEqual(gameTagged(rowsOf(v.mount.innerHTML)), []);
 });
 
-test("source: MFL's export is kept for roster kinds only; every request is a GET", async () => {
-  const kinds = /var MFL_ROSTER_KINDS = \{([^}]*)\}/.exec(SCORES)[1];
-  t.doesNotMatch(kinds, /"OUT"|QUES|DOUB/, "no MFL game status in the kept list");
-  t.match(SCORES, /if \(MFL_ROSTER_KINDS\[mfl\]\) return mfl;/);
-  t.match(SCORES, /injuryOf: function \(pid\) \{ return boardStatusFor\(rep, pid\); \}/, "computeTeam reads the board status, not MFL's raw designation");
+test("source: the board status goes through the shared rule; every request is a GET", async () => {
+  t.match(SCORES, /return SN\.injury\(injStatusFor\(pid\), rep\.state === "ok" \? LS\.injuryToken\(rep\.statusOf\(pid\)\) : "", on\);/);
+  t.match(SCORES, /injuryOf: function \(pid\) \{ return boardStatusFor\(rep, pid, on\[pid\]\); \}/);
   const v = await open();
   t.ok(v.requests.length > 0 && v.requests.every((r) => r.method === "GET"), "read-only");
 });
