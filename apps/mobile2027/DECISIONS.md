@@ -158,10 +158,25 @@ Status words: **In force** (built or to be built as stated), **Proposed** (a num
   - Exact, ties shared, or "—" when any incomplete figure could change the place. No range is displayed for any stat.
   - Rank details give the bounds and the cause: missing figure, partial figure, or unknown eligibility.
   - Kicking distance bands show made/attempted and rank on **attempts**.
-  - WR/TE carries, yards and TD rank on totals; only yards per carry has an opportunity minimum.
+  - WR/TE carries, yards and TD rank on totals. Their yards per carry shows but is not ranked (2026-12-07, below).
   - There is no minimum-qualifier count.
-  - Metric-specific minimums only where justified, all **Proposed**.
+  - Metric-specific minimums only where justified. All are ruled (below).
   - *Supersedes:* "WR 1 of 240" wording; four-place range display for totals (R7b) and for rates (retired R7c); band accuracy ranks and their minimums; the five-qualifier rule.
+- **Rate minimums (Keith 2026-12-07, in force; each question and ruling is on PR #1515).** "Team games" is the fewest games any NFL club has played through the week.
+  | Stat | Minimum to be ranked |
+  |---|---|
+  | Completion %, yards per attempt, air yards per attempt | 15 pass attempts per team game |
+  | Sacks taken, sack yards lost | 17 dropbacks (pass attempts + sacks) per team game |
+  | Yards per carry | RB: 5 carries per team game. WR and TE: not ranked |
+  | Catch rate, yards per target, air yards per target | Targets per team game: RB 1.5, WR 3, TE 2 |
+  | Yards per reception | Receptions per team game: RB 1, WR 2, TE 1.5 |
+  | Snap share, defensive snap share | Games in at least half the team games |
+  | Tackles per defensive snap | 25 defensive snaps per team game |
+  | Field goal rate, extra points | 1 attempt of that kind per team game |
+  | Punting gross average, inside-20 rate | 2 punts per team game |
+  - INT rate keeps 15 pass attempts per team game (R10, below).
+  - A figure under its minimum still shows; only its rank is "—".
+  - *Supersedes:* "all **Proposed**", and the WR/TE yards-per-carry minimums (8 and 5 carries).
 - **QB stats (R8, in force).**
   - Completions and Attempts are separate rows with their own ranks.
   - Completion % is a rate with an attempt minimum.

@@ -25,15 +25,15 @@
   "use strict";
   var DASH = "—";
 
-  // ---------- THE threshold table (one place). Proposed, pending Keith's approval. ----------
+  // ---------- THE threshold table (one place). Approved by Keith 2026-12-07; rulings and counts are on PR #1515. ----------
   // perGame: the bar per team game, per position group. The bar at W* = perGame x the fewest games any NFL club has played through W*
   // (the pool answer does not carry each player's club, so every player of a group gets the same bar). Week 10 evidence: r7r_thresholds.md.
-  // min: an absolute floor per group (WR/TE carries), so the bar is max(perGame x G, min). Exact minimums are proposals pending evidence review.
+  // notRanked: groups whose figure shows but is never ranked, with the words Rank details gives.
   // No range is ever displayed (R7b final: "missing underlying stats: show — for affected ranks"; the four-place range rule is retired for every
   // stat). A rank is exact when no incomplete competitor could change his place, else "—" with the bounds and the cause in Rank details.
   // No minimum number of qualifiers: a small qualifying group alone never withholds a valid rank (R7b final).
   var RATE_BARS = {
-    status: "proposed, pending Keith's approval",
+    status: "approved by Keith 2026-12-07",
     teamGames: "fewest games any NFL club has played through W* (all final), from the MFL schedule",
     bars: {
       cmp_pct: { den: "pass attempts", perGame: { QB: 15 } },
@@ -50,7 +50,7 @@
       int_rate: { den: "pass attempts", perGame: { QB: 15 }, own: true },
       sacks_taken: { den: "pass attempts + sacks (dropbacks without scrambles; scrambles are not stored)", perGame: { QB: 17 } },
       sack_yds: { den: "pass attempts + sacks", perGame: { QB: 17 } },
-      ypc: { den: "carries", perGame: { RB: 5, WR: 0.5, TE: 0.3 }, min: { WR: 8, TE: 5 } },
+      ypc: { den: "carries", perGame: { RB: 5 }, notRanked: { WR: "Yards per carry isn’t ranked for wide receivers.", TE: "Yards per carry isn’t ranked for tight ends." } },
       catch_rate: { den: "targets", perGame: { RB: 1.5, WR: 3, TE: 2 } },
       y_rec: { den: "receptions", perGame: { RB: 1, WR: 2, TE: 1.5 } },
       y_tgt: { den: "targets", perGame: { RB: 1.5, WR: 3, TE: 2 } },
@@ -178,8 +178,7 @@
   function barOf(id, group, G) {
     var b = RATE_BARS.bars[id];
     if (!b || !b.perGame || b.perGame[group] == null || !(G >= 1)) return null;
-    var floor = b.min && b.min[group] != null ? b.min[group] : 0;
-    return Math.max(b.perGame[group] * G, floor);
+    return b.perGame[group] * G;
   }
   function f1(x) { return String(Math.round(x * 10) / 10); }
 
@@ -189,6 +188,7 @@
     var m = M[id], group = ctx.group, P = PREFIX[group] || group;
     var bar0 = RATE_BARS.bars[id];
     if (bar0 && bar0.withheld) return { text: DASH, why: bar0.withheld };
+    if (bar0 && bar0.notRanked && bar0.notRanked[group]) return { text: DASH, why: bar0.notRanked[group] };
     if (!m) return { text: DASH, why: "No rank for this stat." };
     if (!pool || !pool.ok) return { text: DASH, why: "Position figures are not available." };
     var me = pool.byId[String(mflId)];
@@ -243,7 +243,7 @@
   function helpText() {
     return "He is ranked against every player in his position group through the same week as the season figures. Tied players share a rank. " +
       DASH + " means no rank: a figure is incomplete or he is under the minimum attempts. Rates need a minimum per team game (for example 15 pass attempts a game). " +
-      "Fewer is better for INT rate, sacks taken and sack yards. Pressure rate isn’t ranked.";
+      "Fewer is better for INT rate, sacks taken and sack yards. Pressure rate isn’t ranked, and yards per carry is ranked for running backs only.";
   }
 
   return { RATE_BARS: RATE_BARS, METRICS: M, groupOf: groupOf, prefix: function (g) { return PREFIX[g] || g; }, checkPool: checkPool, teamGames: teamGames, barOf: barOf, rankOf: rankOf, helpText: helpText };

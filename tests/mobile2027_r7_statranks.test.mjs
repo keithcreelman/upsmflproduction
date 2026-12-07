@@ -22,8 +22,8 @@ const BYE = Object.fromEntries(CAL.byes.nflByeWeeks.team.map((x) => [x.id, Numbe
 const pool = (group, players, over) => Object.assign({ ok: true, season: 2026, through: 10, group, data_max_week: 10, unmapped_box_players: 0, ambiguous_ids: 0, fields: [], players }, over || {});
 const E = (id, s, extra) => Object.assign({ mfl_id: String(id), gsis_id: "00-" + id, games: 9, snap_games: 9, s }, extra || {});
 const rank = (j, id, key, ctx) => SR.rankOf(SR.checkPool(j, 2026, 10, j.group), id, key, Object.assign({ group: j.group, G: 9 }, ctx || {}));
-test("the threshold table is ONE config object, marked proposed, and every bar names its denominator", () => {
-  t.equal(SR.RATE_BARS.status, "proposed, pending Keith's approval");
+test("the threshold table is ONE config object, marked approved, and every bar names its denominator", () => {
+  t.equal(SR.RATE_BARS.status, "approved by Keith 2026-12-07");
   Object.keys(SR.RATE_BARS.bars).forEach((id) => {
     const b = SR.RATE_BARS.bars[id];
     if (b.withheld) { t.equal(b.den, null, id + ": withheld has no denominator"); return; }
@@ -80,8 +80,7 @@ test("thresholds: metric-specific denominators, scaled by the fewest team games 
   // overall FG rate keeps its own sample minimum (1 attempt per team game -> 9)
   const k = pool("PK", [E(1, { fg_made: 7, fg_att: 8 }), E(2, { fg_made: 9, fg_att: 12 })]);
   t.equal(rank(k, 2, "fg_pct").text, "K1"); const k1 = rank(k, 1, "fg_pct"); t.equal(k1.text, "—"); t.ok(/Ranked at 9 field goal attempts or more; he has 8/.test(k1.why), k1.why);
-  // floors: the bar is max(per game x G, floor); only WR/TE yards per carry have one
-  t.equal(SR.barOf("ypc", "WR", 9), 8); t.equal(SR.barOf("ypc", "TE", 9), 5); t.equal(SR.barOf("ypc", "RB", 9), 45); t.equal(SR.barOf("ypc", "WR", 20), 10, "per game wins when larger");
+  t.equal(SR.barOf("ypc", "RB", 9), 45); t.equal(SR.barOf("ypc", "WR", 9), null); t.equal(SR.barOf("ypc", "TE", 9), null);
   // team games: from the schedule (fewest games any club played through W*), else from byes
   const G10 = SR.teamGames(SCHED_DAYS, null, 10), Gb = SR.teamGames(null, BYE, 10);
   t.equal(G10, 9, "a club with its bye by Week 10 has played 9"); t.equal(Gb, 9);
@@ -138,15 +137,39 @@ test("R7b final: a counting stat is exact or —; rates may show a narrow range;
   const o = rank(pool("WR", [E(1, { targets: 80 }, { cov: { targets: 9 } })]), 1, "targets"); t.equal(o.text, "—"); t.ok(/missing some games/.test(o.why));
 });
 
-test("R7b final: no qualifier minimum; WR/TE carries rank on totals, only yards per carry needs carries", () => {
-  // four WRs over the 8-carry floor: ranked (a small group alone never withholds)
+test("R7b final: no qualifier minimum; WR/TE carries, yards and TD rank on totals", () => {
   const w4 = [E(1, { rush_yds: 156, rush_att: 12, rush_tds: 1 }), E(2, { rush_yds: 43, rush_att: 11, rush_tds: 0 }), E(3, { rush_yds: 38, rush_att: 9, rush_tds: 0 }), E(4, { rush_yds: 44, rush_att: 8, rush_tds: 0 }), E(5, { rush_yds: 51, rush_att: 6, rush_tds: 2 })];
-  t.equal(rank(pool("WR", w4), 1, "ypc").text, "WR1");
-  const u = rank(pool("WR", w4), 5, "ypc"); t.equal(u.text, "—", "6 carries is under 8"); t.ok(/Ranked at 8 carries or more; he has 6/.test(u.why));
-  // carries, yards and TD rank on raw totals with no minimum
   t.equal(rank(pool("WR", w4), 5, "rush_att").text, "WR5"); t.equal(rank(pool("WR", w4), 5, "rush_yds").text, "WR2"); t.equal(rank(pool("WR", w4), 5, "rush_tds").text, "WR1");
-  // one qualifier: still ranked
+  // one qualifier: still ranked (a small group alone never withholds)
   t.equal(rank(pool("PK", [E(1, { fg_made: 10, fg_att: 12 }), E(2, { fg_made: 3, fg_att: 3 })]), 1, "fg_pct").text, "K1");
+});
+
+test("Keith 2026-12-07: yards per carry is ranked for running backs only, and says so for receivers and tight ends", () => {
+  const players = [E(1, { rush_yds: 300, rush_att: 60 }), E(2, { rush_yds: 200, rush_att: 50 }), E(3, { rush_yds: 100, rush_att: 44 })];
+  t.equal(rank(pool("RB", players), 1, "ypc").text, "RB1"); t.equal(rank(pool("RB", players), 2, "ypc").text, "RB2");
+  const u = rank(pool("RB", players), 3, "ypc"); t.equal(u.text, "—"); t.ok(/Ranked at 45 carries or more; he has 44/.test(u.why), u.why);
+  // the same carries as a receiver or a tight end: never ranked, whatever the volume, and it needs no team games to say why
+  const wr = rank(pool("WR", players), 1, "ypc"); t.equal(wr.text, "—"); t.equal(wr.why, "Yards per carry isn’t ranked for wide receivers.");
+  const te = rank(pool("TE", players), 1, "ypc", { G: null }); t.equal(te.text, "—"); t.equal(te.why, "Yards per carry isn’t ranked for tight ends.");
+  t.equal(rank(pool("WR", players), 1, "rush_yds").text, "WR1", "the totals still rank");
+  t.match(SR.helpText(), /yards per carry is ranked for running backs only/);
+});
+
+test("Keith 2026-12-07: the approved minimums, per team game, exactly as ruled", () => {
+  const per = {};
+  Object.keys(SR.RATE_BARS.bars).forEach((id) => { if (!SR.RATE_BARS.bars[id].withheld) per[id] = SR.RATE_BARS.bars[id].perGame; });
+  const tgt = { RB: 1.5, WR: 3, TE: 2 };
+  t.deepEqual(per, {
+    cmp_pct: { QB: 15 }, ypa: { QB: 15 }, air_per_att: { QB: 15 }, int_rate: { QB: 15 },
+    sacks_taken: { QB: 17 }, sack_yds: { QB: 17 },
+    ypc: { RB: 5 },
+    catch_rate: tgt, y_tgt: tgt, adot: tgt,
+    y_rec: { RB: 1, WR: 2, TE: 1.5 },
+    snap_share: { QB: 0.5, RB: 0.5, WR: 0.5, TE: 0.5 }, def_share: { DL: 0.5, LB: 0.5, DB: 0.5 },
+    tackles_per_snap: { DL: 25, LB: 25, DB: 25 },
+    fg_pct: { PK: 1 }, xp_pct: { PK: 1 },
+    gross: { PN: 2 }, i20_pct: { PN: 2 }
+  });
 });
 
 test("R7b: the Breakdown lists each withheld rank's reason once under Rank details", () => {
