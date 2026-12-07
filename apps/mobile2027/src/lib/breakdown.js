@@ -245,9 +245,13 @@
     opts = opts || {};
     var pid = String(p.id), C = cutoffOf(S), boxRec = boxOf(S, pid);
     var head = '<div class="bdx" data-bdpid="' + esc(pid) + '">';
-    if (C.state === "loading" || !C.state) return head + '<div class="ex">Loading the breakdown…</div></div>';
-    if (C.state === "none") return head + '<div class="ex">No week has been completed yet.</div></div>';
-    if (C.state !== "ok") return head + (TV && TV.failCard ? TV.failCard("retryperf") : "") + "</div>";
+    // Parity item 7: past seasons don't wait for this season's weeks, so the Career tab stays reachable while they load, fail or don't exist yet.
+    var career = !!S.careerOn && bdState(S).t && bdState(S).t[pid] === "career";
+    if (C.state !== "ok") {
+      var wait = C.state === "loading" || !C.state ? '<div class="ex">Loading the breakdown…</div>' : C.state === "none" ? '<div class="ex">No week has been completed yet.</div>' : (TV && TV.failCard ? TV.failCard("retryperf") : "");
+      if (!S.careerOn) return head + wait + "</div>";
+      return head + segHtml(S, pid) + (career ? careerHtml(S, p) : wait) + "</div>";
+    }
     var inp = inputFor(S, p, C), rs = BL.rows(inp), R = BL.rollup(inp, rs), g = BL.groupOf(p.pos);
     var views = boxRec && boxRec.state === "ok" ? BL.viewsFor(p.pos) : [["fan", "Fantasy"]];
     var st = bdState(S), v = st.v[pid] && views.some(function (x) { return x[0] === st.v[pid]; }) ? st.v[pid] : "fan";
@@ -256,15 +260,72 @@
     var settled = rs.filter(function (r) { return !r.newer; }), tot = 0, nsc = 0, nLoad = 0, nErr = 0, nBad = 0;
     settled.forEach(function (r) { if (r.ptsKind === "score") { tot += Math.round(r.pts * 100); nsc++; } else if (r.ptsKind === "loading") nLoad++; else if (r.ptsKind === "error") nErr++; else if (r.ptsKind === "unreadable") nBad++; });
     // an unreadable score after W* is outside the season figures: its row shows "?" and the figures stand
-    if (opts.summary !== false) out += '<div class="bdsum"><b>Through Week ' + C.week + "</b> · " + (nBad || nErr || nLoad ? '<span class="mu">' + (nLoad ? "points still loading" : "season points not shown") + "</span>" : esc(BL.f1(tot / 100)) + " pts · " + nsc + (nsc === 1 ? " scored game" : " scored games")) + "</div>";
+    if (career) return head + segHtml(S, pid) + careerHtml(S, p) + "</div>";   // no this-season summary line above the career figures
+    if (opts.summary !== false) out += '<div class="bdsum"><b>' + (S.careerOn ? esc(S.model.season) + " · " : "") + "Through Week " + C.week + "</b> · " + (nBad || nErr || nLoad ? '<span class="mu">' + (nLoad ? "points still loading" : "season points not shown") + "</span>" : esc(BL.f1(tot / 100)) + " pts · " + nsc + (nsc === 1 ? " scored game" : " scored games")) + "</div>";
     if (nBad && opts.summary !== false) out += '<div class="ex wn">' + (nBad === 1 ? "1 score" : nBad + " scores") + " didn’t load, so his season figures aren’t shown.</div>";
     if (nErr) out += '<div class="ex wn">' + (nErr === 1 ? "1 week" : nErr + " weeks") + ' of scores didn’t load and show n/a. <button class="link" data-act="retrylog">Try again</button></div>';
     // R8: Season stats | Game log, one at a time (Season stats by default). The choice lives in the same per-player Breakdown state as the
     // game-log view (S.bd.t[pid], beside S.bd.v[pid]); switching replaces the content below the control.
     var tab = st.t && st.t[pid] === "log" ? "log" : "season";
-    out += '<div class="seg bdtab" role="group" aria-label="Breakdown section">' + [["season", "Season stats"], ["log", "Game log"]].map(function (x) { return '<button data-act="bdt" data-v="' + x[0] + '" data-pid="' + esc(pid) + '" aria-pressed="' + (tab === x[0]) + '">' + x[1] + "</button>"; }).join("") + "</div>";
+    out += segHtml(S, pid);
     if (tab === "season") return out + seasonHtml(S, p, C, R, g, boxRec, opts, settled) + "</div>";
     return out + logHtml(S, p, rs, inp, boxRec, views, v, st) + "</div>";
+  }
+
+  // R8 (+ parity item 7): Season stats | Game log | Career. Career only where the page may ask for past seasons (S.careerOn: not the recorded preview).
+  function segHtml(S, pid) {
+    var t = bdState(S).t, tab = t && t[pid] === "log" ? "log" : S.careerOn && t && t[pid] === "career" ? "career" : "season";
+    var list = [["season", "Season stats"], ["log", "Game log"]].concat(S.careerOn ? [["career", "Career"]] : []);
+    return '<div class="seg' + (S.careerOn ? " seg3" : "") + ' bdtab" role="group" aria-label="Breakdown section">' + list.map(function (x) { return '<button data-act="bdt" data-v="' + x[0] + '" data-pid="' + esc(pid) + '" aria-pressed="' + (tab === x[0]) + '">' + x[1] + "</button>"; }).join("") + "</div>";
+  }
+
+  // Parity item 7 (Keith 2026-12-06: "Restore prior-season and career stats on the player card ... Keep season stats and career stats easy to
+  // distinguish"). A career total, then a row per season: this season from MFL's weekly scores (tabviews.seasonTable, the figures Season stats shows),
+  // earlier seasons from the Worker's season summary. A total is drawn only when every season in it is known; otherwise one line says what is missing.
+  function careerHtml(S, p) {
+    var pid = String(p.id), cur = Number(S.model.season), rec = S.intel && S.intel.seasons ? S.intel.seasons[pid] : null;
+    if (!rec || rec.state === "loading") return '<div class="ex">Loading past seasons…</div>';
+    if (rec.state === "absent") return '<div class="ex">Past seasons aren’t available yet.</div>';
+    if (rec.state !== "ok") return '<div class="ex wn">Past seasons didn’t load. <button class="link" data-act="retrycareer" data-pid="' + esc(pid) + '">Try again</button></div>';
+    var d = rec.data, past = d.seasons.filter(function (s) { return s.season < cur; });
+    var T = TV.seasonTable(S), now = null;   // null: no week of this season is final yet
+    if (T.state === "ok") {
+      var v = T.of(pid);
+      now = !v ? { games: 0, points: null, add: 0, week: T.week } : v.bad ? { games: null, points: null, why: "score", week: T.week } : { games: v.games, points: v.total, add: v.total, week: T.week };
+    } else if (T.state !== "none") now = { games: null, points: null, why: T.state, week: T.week };
+    var NOT = "No career total: ";
+    var missing = d.through == null || d.through < cur - 1 ? NOT + (d.through == null ? "earlier seasons aren’t" : d.through + 1 === cur - 1 ? (cur - 1) + " isn’t" : (d.through + 1) + ENDASH + (cur - 1) + " aren’t") + " loaded yet." : "";
+    var games = 0, cents = 0, why = missing, first = null, last = null;
+    past.forEach(function (s) {
+      if (s.games == null || s.points == null) { why = why || NOT + "a season’s figures are incomplete."; return; }
+      games += s.games; cents += Math.round(s.points * 100);
+      if (s.games) { first = first == null ? s.season : Math.min(first, s.season); last = last == null ? s.season : Math.max(last, s.season); }
+    });
+    if (now) {
+      if (now.why) why = why || (now.why === "loading" ? "Loading this season…" : NOT + "this season’s scores didn’t load.");
+      else if (now.games) { games += now.games; cents += Math.round(now.add * 100); first = first == null ? cur : first; last = cur; }
+    }
+    function num(v) { return v == null ? DASH : esc(v); }
+    function pts(v) { return v == null ? DASH : esc(BL.f1(v)); }
+    function ppg(points, n) { return points == null || !n ? DASH : esc(BL.f1(points / n)); }
+    var out = "";
+    if (!why && !games) out += '<div class="ex">No scored weeks on record.</div>';
+    else {
+      out += '<div class="sec2">Career</div>';
+      if (why) out += '<div class="ex">' + esc(why) + (now && now.why && now.why !== "loading" ? ' <button class="link" data-act="retrylog">Try again</button>' : "") + "</div>";
+      else out += '<div class="card bdr bdcar"><table><tr><th>Seasons</th><th class="n">Wks</th><th class="n">Pts</th><th class="n">PPG</th></tr><tr><td><b>' + esc(first === last ? String(first) : first + ENDASH + last) +
+        '</b></td><td class="n">' + num(games) + '</td><td class="n"><b>' + pts(cents / 100) + '</b></td><td class="n">' + ppg(cents / 100, games) + "</td></tr></table></div>";
+    }
+    var rows = "";
+    if (now) rows += "<tr><td>" + esc(cur) + '<small>to Wk ' + esc(now.week == null ? "?" : now.week) + '</small></td><td class="n">' + num(now.games) + '</td><td class="n">' + pts(now.points) + '</td><td class="n">' + ppg(now.points, now.games) + '</td><td class="n mu">' + DASH + "</td></tr>";
+    past.forEach(function (s) {
+      rows += "<tr><td>" + esc(s.season) + '</td><td class="n">' + num(s.games) + '</td><td class="n">' + pts(s.points) + '</td><td class="n">' + ppg(s.points, s.games) + '</td><td class="n">' + (s.ppgRank == null ? '<span class="mu">' + DASH + "</span>" : esc(s.group + s.ppgRank)) + "</td></tr>";
+    });
+    if (!rows) return out;
+    out += '<div class="sec2">By season</div><div class="card bdr bdcar"><table><tr><th>Season</th><th class="n">Wks</th><th class="n">Pts</th><th class="n">PPG</th><th class="n">PPG rank</th></tr>' + rows + "</table></div>";
+    var pending = past.filter(function (s) { return s.pending; }).map(function (s) { return s.season; });
+    if (pending.length) out += '<div class="ex">' + esc(pending.join(", ")) + " PPG rank: pending historical reconciliation.</div>";
+    return out + '<div class="ex">Wks = weeks MFL scored him. PPG rank is within his position, with no minimum weeks.' + (now ? " This season’s rank is under Season stats." : "") + "</div>";
   }
 
   // The Season stats tab: the rank detail the card abbreviates (opts.rankLines: only lines that explain something), then the season table.

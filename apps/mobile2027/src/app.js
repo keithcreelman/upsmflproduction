@@ -46,12 +46,13 @@
     model: null, load: { core: "loading", coreNotes: [], error: "" }, penalty: { state: "idle" },
     teamId: pref("team", ""), tab: "team", sub: "roster", view: "lineup", open: {}, flags: {},
     wk: null, // the week on screen; null means the current lineup week. Only a past week ever changes it (view-only)
-    intel: { status: null, mu: {}, wk: {}, scores: {}, sched: {}, players: null, ros: {} }, // reads added in R2/R3/PR B, by their own address: injury status, NFL games and team history, weekly lineups, weekly player scores, NFL schedules, MFL’s complete player list (positions, clubs and names)
+    intel: { status: null, mu: {}, wk: {}, scores: {}, sched: {}, players: null, ros: {}, seasons: {} }, // reads added in R2/R3/PR B, by their own address: injury status, NFL games and team history, weekly lineups, weekly player scores, NFL schedules, MFL’s complete player list (positions, clubs and names)
     live: null, // PR B: when every game of the lineup week was first seen final (starts the quiet period of the Final · updating chip)
     ct: { f: "all", l: "all", s: "exp", y: 0, d: 1, open: {}, hist: {}, bd: false, cat: {}, ns: false }, // Team › Contracts: which group; the salary structure filter (R9); the sort (exp | sal | pos | name), which Contract histories are open (R9), its salary year (0 to 2) and direction (1 or -1); which rows are open; the cap Breakdown, an open adjustment category, the next-season row
     ns: { state: "idle" }, // next season's recorded cut charges and fines (PR A): read only when the next-season row is opened
     pf: { s: "pos", open: {}, res: {}, q: "", pos: "all", xt: false, xpos: "all", note: null }, // Team › Performance: the sort (pos | tot | ppg), which rows are open, which reserve groups are open, the name search (R8), the position filter and "Search other teams" (R9)
     plans: {}, planPick: null, planFor: null, submitMode: !!(U.submit && cfg.data === "live"), me: null, submit: null, leave: null, // R13 F3: the Test target's lineup submit (lib/submit.js), the signed-in team, the last submit, a held navigation // R12: Lineup planner plans by team ({ week, base, draft }), in this page's memory only: never stored, never sent; the slot whose choices are open
+    careerOn: cfg.data !== "recorded", // parity item 7: the Breakdown's Career tab asks the Worker for past seasons; the recorded preview has none to ask
     profile: null, sheet: null, skin: pref("skin", "system"), vib: pref("vib", "1"), build: cfg.build,
     requestLog: loader.log, requestSummary: loader.summary(), recorded: recordedInfo, // recorded: null in live mode, else { at, label } for the marker, Help and About
     sample: U.sample.create(), // Sample mode: client-only, labeled, off at every start (it is never stored)
@@ -343,7 +344,23 @@
   // tabs and reopening the profile. A failed read is asked again only on Try again. In recorded-data mode the loader answers "absent" with no request.
   function ensureBreakdowns() {
     if (S.sample.on || !S.model) return;
-    Object.keys(breakdownPids()).forEach(function (pid) { ensureBox(pid, false); });
+    Object.keys(breakdownPids()).forEach(function (pid) { ensureBox(pid, false); if (S.careerOn && S.bd && S.bd.t && S.bd.t[pid] === "career") ensureSeasons(pid, false); });
+  }
+  // Parity item 7: past seasons for a Breakdown whose Career tab is open; once per player, again only on Try again
+  function ensureSeasons(pid, force) {
+    if (S.sample.on || !S.model || !pid) return;
+    S.intel.seasons = S.intel.seasons || {};
+    var rec = S.intel.seasons[pid];
+    if (rec && !(force && rec.state === "error")) return;
+    S.intel.seasons[pid] = { state: "loading" };
+    if (force) render(true);
+    var mine = gen;
+    loader.loadSeasons(pid, !!force).then(function (r) {
+      if (mine !== gen || S.sample.on) return;
+      S.intel.seasons = S.intel.seasons || {};
+      S.intel.seasons[pid] = r.state === "ok" ? { state: "ok", data: r.data, at: r.at } : { state: r.state === "absent" ? "absent" : "error" };
+      render(true);
+    });
   }
   function breakdownPids() {
     var ids = {};
@@ -493,7 +510,7 @@
       // Keith 2026-11-28 ("A"): a future week can be set only when the worker says it checks one (an older worker writes the current week instead)
       S.futureOk = !!(S.submitMode && r.weekRead && r.weekRead.state === "ok" && r.weekRead.data && r.weekRead.data.future_lineups === true);
       S.load = { core: notes.length ? "partial" : "ok", coreNotes: notes, error: "" };
-      S.intel = { status: null, mu: {}, wk: {}, scores: {}, sched: {}, players: null, cal: null, reread: {}, bio: {}, ros: {} }; S.wk = null; S.ns = { state: "idle" }; S.live = null;
+      S.intel = { status: null, mu: {}, wk: {}, scores: {}, sched: {}, players: null, cal: null, reread: {}, bio: {}, ros: {}, seasons: {} }; S.wk = null; S.ns = { state: "idle" }; S.live = null;
       S.lgd = { st: null, fs: null, model: null, sig: "", reread: {} };
       if (S.cx) S.cx.cal = null;
       S.fdp = null; S.fdpStale = true; S.fdpAsked = 0;   // draft picks: read again on the next look (Reload, a confirmed trade)
@@ -2159,8 +2176,9 @@
     else if (act === "logless") { if (S.profile) { S.profile.all = false; render(true); } }
     else if (act === "retrylog") { ensureLog(true); }
     else if (act === "bdv") { var bp = el.getAttribute("data-pid"); S.bd = S.bd || { v: {}, g: {} }; if (bp && /^[a-z]+$/.test(v || "")) { if (S.bd.v[bp] !== v) S.bd.g[bp] = null; S.bd.v[bp] = v; render(true); } }   // R6: a Breakdown view; R9: changing the view closes an open game's detail, so the weeks line up for comparison
-    else if (act === "bdt") { var tp = el.getAttribute("data-pid"); S.bd = S.bd || { v: {}, g: {} }; S.bd.t = S.bd.t || {}; if (tp && (v === "season" || v === "log")) { var was = S.bd.t[tp] || "season"; S.bd.t[tp] = v; if (was !== v) openAndReveal("bdt", tp); else render(true); } }   // R8: Breakdown section (Season stats | Game log)
+    else if (act === "bdt") { var tp = el.getAttribute("data-pid"); S.bd = S.bd || { v: {}, g: {} }; S.bd.t = S.bd.t || {}; if (tp && (v === "season" || v === "log" || (v === "career" && S.careerOn))) { var was = S.bd.t[tp] || "season"; S.bd.t[tp] = v; if (was !== v) openAndReveal("bdt", tp); else render(true); } }   // R8: Breakdown section (Season stats | Game log)
     else if (act === "bdg") { var gp = el.getAttribute("data-pid"), gw = parseInt(v, 10); S.bd = S.bd || { v: {}, g: {} }; if (gp && gw >= 1) { S.bd.g[gp] = S.bd.g[gp] === gw ? null : gw; if (S.bd.g[gp]) openAndReveal("bdg", gp, gw); else render(true); } }   // R6: one game's detail opens or closes
+    else if (act === "retrycareer") { ensureSeasons(el.getAttribute("data-pid"), true); }
     else if (act === "retrybox") { ensureBox(el.getAttribute("data-pid"), true); }
     else if (act === "pickweek") {
       var n = parseInt(v, 10), wi0 = U.roster.weekInfo(S);
