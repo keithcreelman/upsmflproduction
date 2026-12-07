@@ -44,6 +44,7 @@ import { AUCTION_CAL_FIELDS, getAuctionCalendar, setAuctionCalendar, buildCalend
 import { resolveActiveSeason, mflSeasonReaders } from "./league_year.js";
 import { FAA_NOMS_REQUIRED, FAA_NOMS_MAX, etDayKey, etDayBounds, faaWindowAt, faaWindowStateFromCount, faaNomSchedule } from "./auction_windows.js";
 import { buildLeagueEvents, contractLadderStage } from "./league_events_ladder.js";
+import { mayDeadline, mayRuleFor } from "./may_deadline.js";
 import { mflTradeLock, tradeEventWeeks, parseMflIcsStarts } from "./trade_deadline.js";
 import { runFaNightlyJob } from "./auction_nudge.js";
 import { commishVerdictOverride } from "./discord_rule_proposal.js";
@@ -770,15 +771,10 @@ const _getMemorialDayUtcTopLevel = (season) => {
   return d;
 };
 
+// The lock instant: 12:00 a.m. ET on the Friday before Memorial Day (the one rule, may_deadline.js).
 const _getTagDeadlineUtcTopLevel = (season) => {
-  // Midnight ET on the Thursday→Friday boundary before Memorial Day.
-  // Memorial Day is always late May → always EDT → always 04:00 UTC Friday.
-  const memorial = _getMemorialDayUtcTopLevel(season);
-  if (!memorial) return null;
-  const fridayMidnightEt = new Date(memorial.getTime());
-  fridayMidnightEt.setUTCDate(fridayMidnightEt.getUTCDate() - 3);
-  fridayMidnightEt.setUTCHours(4, 0, 0, 0);
-  return fridayMidnightEt;
+  const may = mayDeadline(season);
+  return may ? new Date(may.lockMs) : null;
 };
 
 const _getTagDeadlineDmUtcTopLevel = (season) => {
@@ -34153,38 +34149,14 @@ const mflToSleeper = {};
         };
       };
 
-      const getMemorialDayUtc = (season) => {
-        const year = safeInt(season, 0);
-        if (year <= 0) return null;
-        const d = new Date(Date.UTC(year, 4, 31));
-        const weekday = d.getUTCDay();
-        const offset = (weekday + 6) % 7;
-        d.setUTCDate(d.getUTCDate() - offset);
-        return d;
-      };
-
-      const getTagDeadlineUtc = (season) => {
-        // Tag / rookie-extension deadline = MIDNIGHT ET on the Thursday→Friday
-        // boundary before Memorial Day weekend. Equivalent to: "submissions
-        // accepted through end-of-Thursday ET; first second of Friday ET = lock."
-        //
-        // Memorial Day is always late May (always EDT), so midnight ET = 04:00 UTC
-        // on the Friday before. No DST branching needed.
-        //
-        // (Prior code used 23:59:59 UTC on Thursday = 8 PM ET, ~4 hours early.
-        //  Keith 2026-05-21 moved the canonical lock to midnight ET.)
-        const memorial = getMemorialDayUtc(season);
-        if (!memorial) return null;
-        const fridayMidnightEt = new Date(memorial.getTime());
-        fridayMidnightEt.setUTCDate(fridayMidnightEt.getUTCDate() - 3); // Mon → Fri before
-        fridayMidnightEt.setUTCHours(4, 0, 0, 0); // 00:00 EDT = 04:00 UTC
-        return fridayMidnightEt;
-      };
+      // Tag / rookie-extension LOCK: 12:00 a.m. ET on the Friday before Memorial Day; the Thursday is the last day to submit
+      // (Keith 2026-05-21 and 2026-12-06). The rule itself is in may_deadline.js.
+      const getTagDeadlineUtc = (season) => _getTagDeadlineUtcTopLevel(season);
 
       const hasTagDeadlinePassed = (season) => {
         const deadline = getTagDeadlineUtc(season);
         if (!deadline) return false;
-        return Date.now() > deadline.getTime();
+        return Date.now() >= deadline.getTime();   // locked AT midnight, not a moment after
       };
 
       // September CONTRACT deadline (last Sunday before NFL Week 1) — the deadline
@@ -36186,6 +36158,9 @@ const mflToSleeper = {};
       const deadlineReminderCatalogForSeason = (season, overrides = {}) => {
         const seasonKey = safeStr(season);
         const raw = DEADLINE_REMINDER_CALENDAR[seasonKey] || {};
+        // The rookie-extension / tag reminder states the one May rule, whatever is typed in either calendar (Keith 2026-12-06).
+        const may = mayRuleFor(seasonKey);
+        if (may) overrides = { ...overrides, rookie_extensions_and_tags: { ...(overrides.rookie_extensions_and_tags || {}), deadline_date_et: may.lastDay, deadline_time_et: "23:59" } };
         return Object.entries(raw).map(([eventKey, event]) => ({
           event_key: eventKey,
           title: safeStr((overrides[eventKey] && overrides[eventKey].title) || event.title),
@@ -61877,7 +61852,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           try {
             const tagDeadline = _getTagDeadlineUtcTopLevel(year);
             if (!tagDeadline) throw new Error("no tag deadline for this season");
-            const pastDeadline = Date.now() > tagDeadline.getTime();
+            const pastDeadline = Date.now() >= tagDeadline.getTime();
             if (pastDeadline && !entry.waive("tag_deadline_untag", "deadline", `The ${year} tag deadline has passed.`)) {
               return mutationResponse("validation_fail", "", {
                 reason: `Untag is locked — the ${year} tag deadline (${tagDeadline.toISOString()}) has passed; the tag is locked for the season (\u00a7C8.2). The commissioner can override.`,
@@ -62157,7 +62132,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
               "validation_fail",
               String(body.submission_id || body.submissionId || "").trim(),
               {
-                reason: `Tag submissions are locked — the ${year} tag deadline passed (midnight ET, ${deadline ? deadline.toISOString() : "unknown"}). Contact the commissioner for late corrections.`,
+                reason: `Tag submissions are locked — the last day to submit for ${year} was ${mayDeadline(year)?.lastDayWords || "unknown"} (locked 12:00 a.m. ET Friday). Contact the commissioner for late corrections.`,
                 code: "TAG_DEADLINE_PASSED",
                 deadline_utc: deadline ? deadline.toISOString() : null,
                 submission_kind: submissionKindRaw,
@@ -62209,7 +62184,8 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
               _extClass = "veteran";
             }
             const _nowMs = Date.now();
-            const _tooLate = _extDeadline && _nowMs > _extDeadline.getTime();
+            // The May lock closes AT 12:00 a.m. ET; the other windows stay open through their final instant.
+            const _tooLate = _extDeadline && (_extClass === "rookie" ? _nowMs >= _extDeadline.getTime() : _nowMs > _extDeadline.getTime());
             const _tooEarly = _extStart && _nowMs < _extStart.getTime();
             // "Too early" is not a deadline: relief for a late entry does not open a window that hasn't opened.
             if ((_tooEarly && !entry.waive("extension_window_not_open", "limit", `The window opens ${_extStart.toISOString()}.`))
@@ -62220,7 +62196,9 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
                 {
                   reason: _tooEarly
                     ? `Extension window not open yet — a WW/FCFS pickup is extension-eligible from 14 to 28 days after the add (opens ${_extStart.toISOString()}); it is MYM-eligible until then. ${overrideHint("extension_window_not_open")}`
-                    : `${_extClass} extension submissions are locked — the deadline passed (${_extDeadline ? _extDeadline.toISOString() : "unknown"}). Contact the commissioner for late corrections.`,
+                    : _extClass === "rookie"
+                      ? `rookie extension submissions are locked — the last day to submit was ${mayDeadline(_yearInt + Math.max(0, _priorCY))?.lastDayWords || "unknown"} (locked 12:00 a.m. ET Friday). Contact the commissioner for late corrections.`
+                      : `${_extClass} extension submissions are locked — the deadline passed (${_extDeadline ? _extDeadline.toISOString() : "unknown"}). Contact the commissioner for late corrections.`,
                   code: _tooEarly ? "EXTENSION_WINDOW_NOT_OPEN" : "EXTENSION_DEADLINE_PASSED",
                   deadline_utc: _extDeadline ? _extDeadline.toISOString() : null,
                   window_open_utc: _extStart ? _extStart.toISOString() : null,

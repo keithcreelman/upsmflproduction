@@ -16,6 +16,8 @@
 // NOTE: MFL's API can ADD calendar events but has NO delete/update — the D1
 // side (league_events) is the idempotent one; MFL is add-with-skip.
 
+import { mayRuleFor } from "./may_deadline.js";
+
 function safeStr(v) { return String(v == null ? "" : v).trim(); }
 
 // The dates the commish fills in. Each value is a wall-clock "YYYY-MM-DDTHH:mm"
@@ -33,7 +35,7 @@ export const AUCTION_CAL_FIELDS = [
   // are app-calendar + Discord-reminder only — MFL has no matching EVENT_TYPE, so
   // neither appears in buildCalendarEvents.
   { key: "rookie_ext_tag_deadline_at", label: "Rookie extension + tag deadline",
-    help: "Expiring-rookie extensions and franchise tags close. → app calendar + Discord reminders. Does NOT move the automated midnight auto-drop, which still follows the Memorial-Day rule." },
+    help: "Set by rule from 2026: the Thursday before Memorial Day is the last day to submit; it locks 12:00 a.m. ET Friday. A date typed here is not used for the app calendar, the reminder, the lock or the auto-drop." },
   { key: "contract_deadline_at", label: "Contract deadline",
     help: "⚠️ ENFORCED. Final-year veteran extensions + MYAC close. → app calendar + Discord reminders AND the live lockout: past this instant, veteran extension / MYAC / restructure submissions are rejected. Changing it requires an explicit confirmation and is written to an audit log. Cannot be set to a date already past." },
 ];
@@ -271,8 +273,11 @@ export function buildLeagueEventRows(cfg, seasonOverride) {
   // migration 0026), so this updates the rows the app renders rather than adding
   // new ones. ups_tag_deadline and ups_rookieextension_deadline are the same
   // instant in canon (Thursday before Memorial Day) and are written from one field.
-  add("ups_rookieextension_deadline", f.rookie_ext_tag_deadline_at, "Expiring rookie extensions close");
-  add("ups_tag_deadline", f.rookie_ext_tag_deadline_at, "Franchise tag deadline — same instant as the rookie extension deadline");
+  // From 2026 the May date is the one rule (Keith 2026-12-06); the typed field is used only for earlier seasons.
+  const may = mayRuleFor(season);
+  const mayWall = may ? may.lastDay : f.rookie_ext_tag_deadline_at;
+  add("ups_rookieextension_deadline", mayWall, "Expiring rookie extensions close");
+  add("ups_tag_deadline", mayWall, "Franchise tag deadline — same instant as the rookie extension deadline");
   add("ups_contract_deadline", f.contract_deadline_at, "Final-year veteran extensions + MYAC close");
   // Replaces the migration-0026 hardcoded placeholder: derived from the actual
   // roster-lock instant, so the app's "Roster Cutdown" chip tracks the config.

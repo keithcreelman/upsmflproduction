@@ -2369,33 +2369,14 @@
     try { return new Date() > new Date(d + "T23:59:59-04:00"); } catch (_) { return false; }
   }
 
-  // Tag deadline (canon §C8.2): midnight ET on the Thu→Fri boundary before
-  // Memorial Day = Memorial Day (last Mon of May) − 3 days at 04:00 UTC. The TAG
-  // label locks then, so untag is blocked past it (mirrors the worker guard at
-  // /commish-contract-update). Computed client-side off SEASON.
+  // Tag deadline (canon §C8.2): the one May rule (site/shared/contract_windows.js mayDeadline), locked 12:00 a.m. ET Friday. The TAG label
+  // locks then, so untag is blocked past it (mirrors the worker guard at /commish-contract-update).
   function isPastTagDeadlineFO() {
-    try {
-      var yr = parseInt(SEASON, 10) || new Date().getUTCFullYear();
-      var may31 = new Date(Date.UTC(yr, 4, 31));
-      var lastMon = 31 - ((may31.getUTCDay() + 6) % 7);   // last Monday of May
-      var dl = new Date(Date.UTC(yr, 4, lastMon));
-      dl.setUTCDate(dl.getUTCDate() - 3);
-      dl.setUTCHours(4, 0, 0, 0);
-      return Date.now() > dl.getTime();
-    } catch (e) { return false; }   // fail-open: worker still enforces authoritatively
+    var CW = window.UPS_CONTRACT_WINDOWS;
+    var may = CW && CW.mayDeadline ? CW.mayDeadline(parseInt(SEASON, 10) || new Date().getUTCFullYear()) : null;
+    return may ? Date.now() >= may.lockMs : false;   // unreadable: the worker still enforces authoritatively
   }
 
-  // May rookie/tag deadline (midnight ET Thu→Fri before Memorial Day) for any year.
-  function tagDeadlineDateFO(year) {
-    var yr = parseInt(year, 10);
-    if (!yr) return null;
-    var may31 = new Date(Date.UTC(yr, 4, 31));
-    var lastMon = 31 - ((may31.getUTCDay() + 6) % 7); // last Monday of May
-    var dl = new Date(Date.UTC(yr, 4, lastMon));
-    dl.setUTCDate(dl.getUTCDate() - 3);               // Thu→Fri boundary
-    dl.setUTCHours(4, 0, 0, 0);                        // 00:00 EDT
-    return dl;
-  }
   // September contract deadline (current season) from league_events.
   function contractDeadlineDateFO() {
     var d = STATE.contractDeadline;
@@ -2474,8 +2455,7 @@
       // bare YMD — preserves this function's pre-existing cutoff byte-for-
       // byte instead of falling back to the shared module's own default.
       contractDeadlineDate: contractDeadlineDateFO(),
-      isRookieLikeStatus: rookieLikeContractStatus,
-      tagDeadlineDate: tagDeadlineDateFO
+      isRookieLikeStatus: rookieLikeContractStatus
     });
     return result;
   }

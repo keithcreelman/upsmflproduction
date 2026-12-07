@@ -17,6 +17,7 @@
 // to the cross-channel announce channel (DISCORD_ANNOUNCE_CHANNEL_ID,
 // defaulting to DISCORD_RULES_CHANNEL_ID for testing).
 
+import { mayRuleFor } from "./may_deadline.js";
 import { callExplain, callImpactAnalysis } from "./anthropic_explain.js";
 
 // ---------- Discord constants ----------
@@ -203,6 +204,9 @@ export function threadDeepLink(guildId, threadId) {
 // league deadline. Source of truth is now D1 (per Keith 2026-05-06).
 
 async function getLeagueEventDate(env, eventName, season) {
+  // The May deadline is the one rule, not the stored row (Keith 2026-12-06).
+  const may = eventName === "ups_rookieextension_deadline" ? mayRuleFor(season) : null;
+  if (may) return may.lastDay;
   if (!env.UPS_MFL_DB) return null;
   try {
     const { results } = await env.UPS_MFL_DB.prepare(

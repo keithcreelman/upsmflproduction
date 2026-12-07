@@ -42,6 +42,7 @@
 // is hidden and a consumer that genuinely wants the historical row can have it.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { mayRuleFor } from "./may_deadline.js";
 import { etDayKey } from "./auction_windows.js";
 
 // event token → the NFL week whose FIRST kickoff is that deadline.
@@ -53,12 +54,17 @@ export const PRESEASON_LADDER = [
 // The trade deadline row is MFL's own trade lock (Keith 2026-10-21: owner-facing deadlines show when MFL actually
 // stops accepting trades). The stored row is the commissioner's typed date, kept as stored_date.
 export const TRADE_DEADLINE_EVENT = "ups_trade_deadline";
+export const MAY_ROWS = [
+  ["ups_rookieextension_deadline", "Last day to submit expiring rookie extensions. Locks 12:00 a.m. ET Friday."],
+  ["ups_tag_deadline", "Franchise tag deadline: last day to submit. Locks 12:00 a.m. ET Friday."],
+];
 
 export const DATE_SOURCE = {
   SCHEDULE: "nfl_schedule_first_kickoff",
   MFL_CALENDAR: "mfl_calendar",
   STORED: "stored_row",
   STORED_STALE: "stored_row_stale_fallback",
+  MAY_RULE: "memorial_day_rule",
   UNRESOLVED: "unresolved",
 };
 
@@ -155,6 +161,16 @@ export async function buildLeagueEvents({ rows, season, from, limit, kickoffFor,
     };
   }
 
+  // The May rows follow the one rule, not the typed date (Keith 2026-12-06); stored_date keeps what was typed.
+  const may = mayRuleFor(yr);
+  if (may) {
+    for (const [event, description] of MAY_ROWS) {
+      const row = storedByEvent.get(event) || null;
+      resolved.set(event, { event, date: may.lastDay, nfl_season: yr, description, date_source: DATE_SOURCE.MAY_RULE,
+        lock_unix: Math.floor(may.lockMs / 1000), stored_date: row ? isoOf(row.date) || null : null });
+    }
+  }
+
   // ── Merge: ladder rows replace their stored twin; everything else is the
   // stored row verbatim (the September ups_contract_deadline is COMMISH-OWNED
   // and is never touched here).
@@ -190,6 +206,7 @@ export async function buildLeagueEvents({ rows, season, from, limit, kickoffFor,
   // needs a seeding migration.
   for (const spec of PRESEASON_LADDER) merged.push(resolved.get(spec.event));
   if (resolved.has(TRADE_DEADLINE_EVENT)) merged.push(resolved.get(TRADE_DEADLINE_EVENT));
+  for (const [event] of MAY_ROWS) if (resolved.has(event)) merged.push(resolved.get(event));
 
   // ── from / limit, applied AFTER resolution ────────────────────────────────
   // The filter has to run on the RESOLVED date. Doing it in SQL against the
