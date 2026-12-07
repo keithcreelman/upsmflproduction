@@ -195,7 +195,7 @@
       // two questions, two lines: the lineup lock beside his club, the game's state with its score below. "Game times not loaded" or "game not
       // known" is not a lock to announce
       var lk = PL.lockOf(S, p, wk), lock = lk.locked && (/started|final/i.test(lk.why) || (lv && lv.tag)) ? ' · <span class="llock">🔒 Locked</span>' : "";
-      if (lv && lv.tag) small = nw(team) + lock + ' <span class="lln"><b class="lst ' + lv.cls + '">' + lv.tag + "</b>" + (lv.line ? " " + esc(lv.line) : "") + "</span>";
+      if (lv && lv.tag) small = nw(team) + lock + ' <span class="lln"><b class="lst ' + lv.cls + '">' + lv.tag + "</b>" + (lv.line ? " " + esc(lv.line).replace(/(@|\bv) /, "$1\u00a0") : "") + "</span>";   // "@ NYG" and "v KC" stay together
       else small += lock;
     }
     if (o.planned) chips.push(chip("pl", esc(o.planned)));   // R12: a slot the plan changed ("Planned"), or a recorded starter the plan benched ("Was starting")
