@@ -129,7 +129,7 @@
     var tag = rk ? ' <span class="mkrk' + (rk <= 10 ? " tough" : rk >= 23 ? " easy" : "") + '" aria-label="MFL ' + (x.pos === "RB" ? "run" : "pass") + " defense rank " + ord(rk) + ', 1st is the best defense">(MFL D ' + ord(rk) + ")</span>" : "";
     if (g.status === "final") return "Final · " + esc(vs);
     if (g.status === "live") return "Live · " + esc(vs) + tag;
-    return esc(vs) + tag + " · " + esc((g.kickoff && F.kickShort(g.kickoff)) || "Kickoff unavailable");
+    return esc(vs) + tag + ' · <span class="nw">' + esc((g.kickoff && F.kickShort(g.kickoff)) || "Kickoff unavailable") + "</span>";   // the day and time break together
   }
   function short(n) { var s = String(n || ""), i = s.indexOf(" "); return i > 0 ? s.charAt(0) + ". " + s.slice(i + 1) : s; }
   function isFree(S, pid) { return S.mk.fa.state === "ok" && !!S.mk.fa.data[String(pid)]; }
