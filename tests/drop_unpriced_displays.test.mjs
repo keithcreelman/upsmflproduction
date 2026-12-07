@@ -54,7 +54,9 @@ function mobile(chargeSeason = "2026") {
   ctx.addEventListener = () => {}; ctx.dispatchEvent = () => {};
   vm.runInContext(["function safeStr(", "function safeInt(", "function escapeHtml(", "function fmtUsd(", "function fmtUsdPrecise("]
     .map((sig) => sliceFn(APP, sig)).join("\n") + "\nthis.U = { safeStr, safeInt, escapeHtml, fmtUsd, fmtUsdPrecise };", ctx);
-  ctx.UPS_MOBILE = { state: { capPenaltyByPid: ROWS, viewerFranchiseId: "0008", ctx: { year: "2026" } } };
+  const toasts = [];
+  const charge = chargeSeason ? { ok: true, applies_to_season: Number(chargeSeason) } : { ok: false, applies_to_season: null };
+  ctx.UPS_MOBILE = { state: { capPenaltyByPid: ROWS, capPenaltyMeta: { charge }, viewerFranchiseId: "0008", ctx: { year: "2026" } }, ui: { showToast: (m) => toasts.push(m) } };
   vm.runInContext(read("site/m/front_office_penalty.js"), ctx);
   const confirms = [];
   ctx.confirm = (msg) => { confirms.push(msg); return false; };    // the owner cancels — nothing is written
@@ -72,10 +74,10 @@ function mobile(chargeSeason = "2026") {
   ctx.nameFor = (p) => "Player " + p.id;
   const P = read("site/m/views/players.js"), S = read("site/m/player_sheet.js");
   vm.runInContext(["function dropCandidateRows(", "function dropCandidateOrder(", "function dropRowPenaltyHtml(", "function dropPenalty(",
-    "function dropPenaltyShortText(", "function fcfsDropPenaltySuffix("].map((sig) => sliceFn(P, sig)).join("\n"), ctx);
+    "function dropYear(", "function dropPenaltyShortText(", "function fcfsDropPenaltySuffix("].map((sig) => sliceFn(P, sig)).join("\n"), ctx);
   vm.runInContext(["function penaltyLabelHtml(", "function dropConfirmPenaltyLine(", "function capPreviewLine(", "function handleDrop("]
     .map((sig) => sliceFn(S, sig)).join("\n"), ctx);
-  return { ctx, confirms, run: (code) => vm.runInContext(code, ctx) };
+  return { ctx, confirms, toasts, run: (code) => vm.runInContext(code, ctx) };
 }
 
 test("MOBILE: the drop helper returns an explicit UNPRICED result (amount null), not $0; priced and cap-free rows are unchanged", () => {
@@ -103,7 +105,7 @@ test("MOBILE drop picker: cheapest first, an UNPRICED drop LAST; its row says 'p
 test("MOBILE bid sheet + FCFS confirm: an unpriced drop is 'under review', never '$0 penalty' / 'no cap penalty'", () => {
   const m = mobile();
   t.equal(m.run('dropPenalty("16601")'), null, "null = unpriced (never 0)"); t.equal(m.run('dropPenalty("17752")'), 4500);
-  t.equal(m.run('dropPenaltyShortText("16601")'), "penalty under review"); t.equal(m.run('dropPenaltyShortText("17752")'), "$4.5K penalty");
+  t.equal(m.run('dropPenaltyShortText("16601")'), "penalty under review"); t.equal(m.run('dropPenaltyShortText("17752")'), "$4.5K penalty, 2026 cap");
   t.match(m.run("fcfsDropPenaltySuffix(dropPenalty('16601'))"), /under review .*not \$0/);
   t.match(m.run("fcfsDropPenaltySuffix(dropPenalty('17207'))"), /no cap penalty/);
   t.match(read("site/m/views/players.js"), /if \(cap && cap\.capAmount && dropPen === null\) \{\s*advisory = '<div class="ups-m-bid-advisory warn">Cap room after that drop: <strong>unknown<\/strong>/,
@@ -122,13 +124,29 @@ test("MOBILE player sheet: '(penalty under review)', and the drop confirmation s
   t.match(m.confirms[1], /Estimated cap penalty: \$4\.5K/); t.match(m.confirms[1], /Room left: \$12K/, "a priced drop still previews its cap room");
 });
 
+test("MOBILE (contracts item 5): every drop confirmation names the worker's cap year; with a penalty and no confirmed year nothing is sent", () => {
+  const next = mobile("2027");
+  t.equal(next.run('fcfsDropPenaltySuffix(dropPenalty("17752"), dropYear())'), " — $4.5K cap penalty (2027 cap)");
+  t.equal(next.run('dropPenaltyShortText("17752")'), "$4.5K penalty, 2027 cap");
+  next.run('handleDrop("16601", "Will Shipley", ' + JSON.stringify(ROSTER[0]) + ', null)');
+  t.match(next.confirms[0], /It is NOT \$0\. It will count against the 2027 cap\./);
+  const unknown = mobile("");
+  t.equal(unknown.run("dropYear()"), null);
+  unknown.run('handleDrop("17752", "Dohnte Meyers", ' + JSON.stringify(ROSTER[1]) + ', null)');
+  t.equal(unknown.confirms.length, 0, "no confirm, so nothing can be sent");
+  t.match(unknown.toasts[0], /cap year for this penalty isn’t confirmed/);
+  t.match(unknown.run('dropPenaltyShortText("17752")'), /cap year not confirmed/);
+  unknown.run('handleDrop("17207", "Cap Free", ' + JSON.stringify(ROSTER[3]) + ', null)');
+  t.equal(unknown.confirms.length, 1, "a $0 cut has no year to name, and still goes");
+});
+
 test("MOBILE (roadmap item 3): a penalty charged to NEXT season doesn't come off this season's cap room; IR frees half, taxi nothing", () => {
   const m = mobile("2027");
   const rows = m.run("dropCandidateRows()");
   const html = m.run("dropRowPenaltyHtml(" + JSON.stringify(rows.find((r) => r.id === "17752")) + ", DATA.computeCap())");
-  t.match(html, /\$4\.5K penalty \(2027\)/); t.match(html, /Cap room after: \$16K/, "$10,000 + $6,000; the penalty is 2027's");
+  t.match(html, /\$4\.5K penalty \(2027 cap\)/); t.match(html, /Cap room after: \$16K/, "$10,000 + $6,000; the penalty is 2027's");
   m.run('handleDrop("17752", "Dohnte Meyers", ' + JSON.stringify(ROSTER[1]) + ', null)');
-  t.match(m.confirms[0], /The penalty goes on your 2027 cap\./); t.match(m.confirms[0], /Room left: \$16K/);
+  t.match(m.confirms[0], /Estimated cap penalty: \$4\.5K · counts against the 2027 cap/); t.match(m.confirms[0], /Room left: \$16K/);
   m.ctx.DATA.getRosterFor = () => [{ ...ROSTER[1], status: "INJURED_RESERVE" }];
   t.equal(m.run('capAfterDrop("17752").after'), 13000, "IR: half of $6,000");
   m.ctx.DATA.getRosterFor = () => [{ ...ROSTER[1], status: "TAXI_SQUAD" }];

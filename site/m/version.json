@@ -1,4 +1,4 @@
 {
-  "build": "2026.12.07.1",
-  "label": "Adds and drops show your cap space before and after."
+  "build": "2026.12.07.2",
+  "label": "Drop confirmations now name the cap year the penalty counts against."
 }
