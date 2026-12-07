@@ -1,4 +1,4 @@
-// UPS 2.0 parity item 7 (Keith 2026-12-06): prior-season and career stats on the player card's Performance tab.
+// UPS 2.0 parity item 7 (Keith 2026-12-06): prior-season and career stats on the player card's Stats tab.
 //   node tests/mobile2027_career.test.mjs
 // Offline: the recorded public reads of the Breakdown tests (this season) and a past-seasons answer shaped like GET /api/player-seasons.
 import fs from "node:fs";
