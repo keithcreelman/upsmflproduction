@@ -2,31 +2,15 @@
 // as the app's fallback). ESPN's site API is public, keyless and undocumented, so this module keeps only what the app shows and drops the rest
 // (every sportsbook link and deep-link parameter included): for each game its kickoff, state, clock, TV network, both teams (code, name, score,
 // record, logo, possession), the down and distance and red zone while live, and the odds ESPN lists (provider, spread, total, moneylines).
-// Pure except for the one fetch; the route caches the answer for 30 seconds (the test runtime namespaces cache keys per deployment).
+// Pure except for the one fetch; the route caches the answer for 30 seconds, in a cache namespaced by the worker's host (nfl_research.js newsCache).
+
+import { espnMapFrom, readEspnMap } from "./espn_mfl_map.js";   // shared with the news reads
+export { espnMapFrom, readEspnMap };
 
 const ESPN = "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard";
 const s = (v) => (v == null ? "" : String(v)).trim();
 const num = (v) => { const n = Number(v); return v === "" || v == null || !isFinite(n) ? null : n; };
 const CODE = { WSH: "WAS" };   // ESPN's codes that differ from the common ones the app uses (MFL's WAS)
-
-// ESPN athlete id -> MFL player id, from MFL's own player list (DETAILS=1 carries espn_id), so the app can put UPS fantasy points on ESPN's
-// lines (Keith 2026-11-28: "assign the fantasy points to the players and the stats"). Exact ids only; no name matching. Kept six hours.
-export function espnMapFrom(j) {
-  const out = {}, rows = j && j.players && j.players.player;
-  (Array.isArray(rows) ? rows : rows ? [rows] : []).forEach((p) => { const e = s(p && p.espn_id), id = s(p && p.id); if (/^\d+$/.test(e) && /^\d+$/.test(id)) out[e] = id; });
-  return out;
-}
-export async function readEspnMap(season, { fetchImpl = fetch, cache = null } = {}) {
-  const key = `https://ups-cache.internal/espn-mfl-map/${season}`;
-  if (cache) { const hit = await cache.match(key).catch(() => null); if (hit) return hit.json(); }
-  try {
-    const r = await fetchImpl(`https://api.myfantasyleague.com/${season}/export?TYPE=players&DETAILS=1&JSON=1`, { headers: { "User-Agent": "upsmflproduction-worker" } });
-    if (!r.ok) return {};
-    const map = espnMapFrom(await r.json());
-    if (cache && Object.keys(map).length) await cache.put(key, new Response(JSON.stringify(map), { headers: { "Content-Type": "application/json", "Cache-Control": "max-age=21600" } })).catch(() => {});
-    return map;
-  } catch (e) { return {}; }
-}
 
 export function scoreboardParams(q) {
   const season = s(q.get("season")), week = s(q.get("week")), type = s(q.get("type") || "2");

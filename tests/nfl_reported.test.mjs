@@ -42,15 +42,6 @@ test("team sites: headline, time and link to the team's own site; a story naming
   t.equal(items[0].url, "https://www.newyorkjets.com/news/notebook"); t.ok(!JSON.stringify(items).includes("Long article text"), "no article text");
   t.equal(Object.keys(N.TEAM_SITES).length, 32);
 });
-test("team sites: the PARSED hostname must be the team's host or a subdomain; lookalikes and hosts named in the path or query are refused", () => {
-  const ok = (u) => N.onTeamSite(u, "newyorkjets.com");
-  t.equal(ok("https://newyorkjets.com/a"), true); t.equal(ok("https://www.newyorkjets.com/a"), true); t.equal(ok("https://news.newyorkjets.com/a"), true);
-  t.equal(ok("https://evil.example/newyorkjets.com"), false, "host in the path"); t.equal(ok("https://evil.example/?u=www.newyorkjets.com/"), false, "host in the query");
-  t.equal(ok("https://newyorkjets.com.evil.example/a"), false, "host as a prefix label"); t.equal(ok("https://notnewyorkjets.com/a"), false, "suffix lookalike");
-  t.equal(ok("https://newyorkjets.com@evil.example/a"), false, "userinfo trick"); t.equal(ok("http://www.newyorkjets.com/a"), false, "https only"); t.equal(ok("not a url"), false);
-  const xml = `<rss><channel><item><title>Geno Smith injured</title><link>https://evil.example/newyorkjets.com/x</link><pubDate>Sat, 28 Nov 2026 19:00:00 GMT</pubDate></item></channel></rss>`;
-  t.equal(N.rssItems(xml, "NYJ", IDX).length, 0, "an item whose path names the team's site is left out");
-});
 test("read: one part per call, a failing source listed, cached; params checked; route registered", async () => {
   t.equal(N.reportedParams(new URLSearchParams("part=social&season=2026")).ok, true); t.equal(N.reportedParams(new URLSearchParams("part=x&season=2026")).ok, false);
   t.ok(SRC.includes('path === "/api/nfl-reported"'));

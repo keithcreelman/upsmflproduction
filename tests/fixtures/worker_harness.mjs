@@ -100,6 +100,12 @@ export function makeMfl(opts) {
     if (/^(www\d+|api)\.myfantasyleague\.com$/.test(url.hostname)) {
       const type = params.get("TYPE");
       const isImport = /\/import$/.test(url.pathname);
+      // Real MFL (checked 2026-11-26): a league export on api.* also 302-redirects to the league's shard (TYPE=league&L=25625 -> www48).
+      // The worker now finds the shard with that read (never with the write itself), so a manual-redirect league read on api.* gets the 302.
+      if (!isImport && url.hostname === "api.myfantasyleague.com" && init.redirect === "manual" && params.get("L")) {
+        const loc = new URL(url); loc.hostname = "www48.myfantasyleague.com";
+        return { ok: false, status: 302, headers: new Headers({ location: loc.toString() }), text: async () => "" };
+      }
       if (!isImport) {
         st.exports.push({ type, cookie, params: Object.fromEntries(params) });
         if (type === "myleagues") {
@@ -141,8 +147,8 @@ export function makeMfl(opts) {
         if (type === "transactions") return json({ transactions: { transaction: st.transactions || [] } });   // (a test sets st.transactions to serve MFL's ledger)
         if (type === "players") {
           const want = (params.get("PLAYERS") || params.get("P") || "").split(",").map((x) => x.trim()).filter(Boolean);
-          const pos = st.positions || DEFAULT_POSITIONS;
-          return json({ players: { player: Object.entries(pos).filter(([id]) => !want.length || want.includes(id)).map(([id, position]) => ({ id, position, name: `P${id}, Test`, team: "TST" })) } });
+          const pos = st.positions || DEFAULT_POSITIONS;   // st.draftYears = { id: 2024 } serves an NFL draft year (the rookie-contract display fallback reads it)
+          return json({ players: { player: Object.entries(pos).filter(([id]) => !want.length || want.includes(id)).map(([id, position]) => ({ id, position, name: `P${id}, Test`, team: "TST", ...(st.draftYears && st.draftYears[id] ? { draft_year: String(st.draftYears[id]) } : {}) })) } });
         }
         return json({});
       }
@@ -194,7 +200,8 @@ export function makeMfl(opts) {
         st.done.push({ trade_id: t.trade_id, response: resp, by: fid, cookie, asCommish: !!who.asCommish });
         // a LOST RESPONSE: MFL executed the trade, but the answer never reached the worker (st.loseResponseNext = "timeout" throws, or an HTTP status)
         if (st.loseResponseNext && resp === "accept") { const m = st.loseResponseNext; st.loseResponseNext = null; if (m === "timeout") throw new Error("network reset (response lost)"); return json({ error: "gateway timeout" }, Number(m) || 504); }
-        return json({ tradeResponse: { status: "OK", response: resp } });
+        // MFL's own answer to an import that applied: the repository's recorded real shape is a bare <status>OK</status> element (D-13 parses exactly that, or a top-level JSON status)
+        return new Response('<?xml version="1.0" encoding="UTF-8"?>\n<status>OK</status>', { status: 200, headers: { "content-type": "text/xml" } });
       }
       return json({ ok: true });
     }

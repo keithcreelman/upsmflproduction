@@ -422,6 +422,19 @@ check("open simulated ties -> the caption counts them and calls equal chances a 
       "In 63 of the simulated seasons" in _rt["html"] and "equal chances. That is a forecast assumption, not a league tiebreak" in _rt["html"]
       and "rule for these ties is still pending" in _rt["html"]
       and _rt["claims"].get("odds:pendingTieSeasons", {}).get("value") == 63, _rt["claims"].get("odds:pendingTieSeasons"))
+# ...and the validator checks that count against the forecast instead of hunting for a team row named "" (#1581, Week 12)
+check("an open-tie count that matches the forecast validates", not any("pendingTieSeasons" in x or "no forecast row for " == x.split(": ")[-1] or "open-tie" in x
+                                                                        for x in _vt["errors"]), _vt["errors"][:4])
+_wrong = copy.deepcopy(_rt["claims"]); _wrong["odds:pendingTieSeasons"]["value"] = 64
+check("an open-tie count that disagrees with the forecast fails",
+      any("open-tie seasons 63, page 64" in x for x in VAL.validate(dict(_rt, claims=_wrong), with_fc(_ties), copy.deepcopy(PACK))["errors"]))
+_legacy = forecast(); _legacy["sim"].pop("pendingTieSeasons", None)
+_zero = copy.deepcopy(r1["claims"]); _zero["odds:pendingTieSeasons"] = dict(_rt["claims"]["odds:pendingTieSeasons"], value=0)
+check("a forecast with no open-tie count reads as zero (pre-#1529 files)",
+      not any("open-tie" in x or "pendingTieSeasons" in x for x in VAL.validate(dict(r1, claims=_zero), with_fc(_legacy), copy.deepcopy(PACK))["errors"]))
+_zero_bad = copy.deepcopy(_zero); _zero_bad["odds:pendingTieSeasons"]["value"] = 5
+check("...and a nonzero count against it fails",
+      any("open-tie seasons None, page 5" in x for x in VAL.validate(dict(r1, claims=_zero_bad), with_fc(_legacy), copy.deepcopy(PACK))["errors"]))
 
 # Movement only between forecasts simulated under the same seeding rules (Keith 2026-11-25, release plan 3a):
 # ups_center_sources.load_forecast keeps last week's odds and the preseason odds as a baseline only under the same rule.

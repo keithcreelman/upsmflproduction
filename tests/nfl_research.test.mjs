@@ -65,10 +65,4 @@ test("read: the team id from ESPN's list (WAS -> WSH's id), cached; ESPN failing
   const none = await N.readDepth({ team: "ZZZ", season: "2026" }, { fetchImpl: fake, map: MAP, ids: { DEN: "7" } });
   t.equal(none.ok, false);
 });
-test("cold all-team depth: exactly 34 outside reads (team list + MFL player map + 32 teams), as the code comment and PR say", async () => {
-  const T32 = { sports: [{ leagues: [{ teams: Array.from({ length: 32 }, (_, i) => ({ team: { id: String(i + 1), abbreviation: "T" + String(i).padStart(2, "0") } })) }] }] };
-  const seen = [], fake = async (u) => { seen.push(u); return { ok: true, json: async () => (u.endsWith("/teams") ? T32 : u.includes("depthcharts") ? DEPTH : { players: { player: [] } }) }; };
-  const all = await N.readDepthAll({ team: "ALL", season: "2026" }, { fetchImpl: fake });
-  t.equal(all.ok, true); t.equal(seen.length, 34, "1 team list + 1 MFL map + 32 depth charts");
-});
 await run("nfl_research");

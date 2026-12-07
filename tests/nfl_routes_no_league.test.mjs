@@ -28,4 +28,13 @@ test("scoring rules carries L and stays behind the guard; every new route is GET
   }
   for (const p of [...NO_L, "/api/scoring-rules"]) t.match(SRC, new RegExp(`path === "${p.replace(/\//g, "\\/")}"[^\\n]*request\\.method === "GET"`), p + " answers GET only");
 });
+test("scores, box scores and scoring rules use the per-worker cache and the credential-safe fetch, never the shared cache directly", () => {
+  for (const p of ["/api/nfl-scoreboard", "/api/nfl-game", "/api/scoring-rules"]) {
+    const a = SRC.indexOf(`path === "${p}" && request.method === "GET"`), block = SRC.slice(a, SRC.indexOf("return jsonOut(out.ok", a));
+    t.ok(a > 0, p + " has a route");
+    t.match(block, /cache: newsCache\(url\.host\)/, p + " namespaces its cache by worker host");
+    t.match(block, /fetchImpl: fetch\b/, p + " passes the route's own fetch");
+    t.ok(!block.includes("caches.default"), p + " never takes the shared cache directly");
+  }
+});
 run("nfl_routes_no_league");

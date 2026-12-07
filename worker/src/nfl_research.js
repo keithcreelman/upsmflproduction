@@ -2,7 +2,7 @@
 // "Player card + Market"). Both from ESPN's public site API, reduced to what the app shows. News is ESPN's OWN reporting only (headline, time,
 // players and teams tagged, a link to espn.com); third-party text (RotoWire and the like) is never passed on, and nothing is summarized.
 // Players carry MFL's id through MFL's own espn_id (exact ids, never names). No D1.
-import { readEspnMap } from "./nfl_scoreboard.js";
+import { readEspnMap } from "./espn_mfl_map.js";
 const SITE = "https://site.api.espn.com/apis/site/v2/sports/football/nfl";
 const H = { headers: { "User-Agent": "upsmflproduction-worker", Accept: "application/json" } };
 const s = (v) => (v == null ? "" : String(v)).trim();
@@ -10,6 +10,13 @@ const arr = (x) => (Array.isArray(x) ? x : x == null ? [] : [x]);
 const TO_ESPN = { WAS: "WSH" }, FROM_ESPN = { WSH: "WAS" };   // the app's common codes (MFL's WAS) vs ESPN's
 const common = (c) => FROM_ESPN[s(c).toUpperCase()] || s(c).toUpperCase();
 
+// The news routes' edge cache, namespaced by this worker's host: workers.dev's caches.default is shared by every worker in the account and its
+// keys ignore the host, so the test worker (same modules, same keys) must never answer for production (Codex review 2026-12-03).
+export function newsCache(host, base = typeof caches !== "undefined" && caches ? caches.default : null) {
+  if (!base) return null;
+  const ns = (k) => String(k).replace(/^https:\/\/ups-cache\.internal\//, "https://ups-cache.internal/" + encodeURIComponent(String(host || "unknown").toLowerCase()) + "/");
+  return { match: (k) => base.match(ns(k)), put: (k, r) => base.put(ns(k), r) };
+}
 async function cached(cache, key, ttl, make) {
   if (cache) { const hit = await cache.match(key).catch(() => null); if (hit) return hit.json(); }
   const out = await make();
@@ -77,7 +84,7 @@ export async function readDepth(p, { fetchImpl = fetch, cache = null, now = Date
   });
 }
 
-// every team at once, for the by-position view (Keith's screenshot: QB, RB, WR ... one row per NFL team). One ESPN read per team (32) plus the team list and MFL's player map when cold (34 outside reads at most), each
+// every team at once, for the by-position view (Keith's screenshot: QB, RB, WR ... one row per NFL team). One ESPN read per team (32), each
 // kept an hour on its own, the whole kept an hour; a team ESPN can't answer for is listed as missing, never dropped silently.
 export async function readDepthAll(p, { fetchImpl = fetch, cache = null, now = Date.now, map = null, ids = null } = {}) {
   return cached(cache, `https://ups-cache.internal/nfl-depth/${p.season}/ALL`, 3600, async () => {

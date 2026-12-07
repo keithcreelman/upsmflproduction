@@ -42,6 +42,9 @@ const noCommishCookie = (mfl) => t.equal(mfl.commishCookieWrites().length, 0);
 const writes = (mfl) => mfl.writes().length;
 
 // ═════════════════════════════ POST /api/trades/proposals ═════════════════════════════
+// R1-C: the replay / reconcile / retry routes are switched off for every caller (503 temporarily_disabled), the key included
+const OFF_RE = /^\/(trade-outbox\/replay|api\/trades\/outbox\/replay|reconcile\/extensions|api\/trades\/reconcile\/extensions)$/;
+
 test("PROPOSE: no session is refused before anything touches MFL", async () => {
   const { env, mfl } = fresh();
   const r = await callWorker(env, "POST", `/api/trades/proposals?${Q}`, { body: proposal("0001", "0002") });
@@ -364,27 +367,25 @@ test("OUTBOX: a participant reads its own row; an unrelated owner gets nothing; 
   t.equal(String(admin.json.row.id), String(row.id));
 });
 
-test("REPLAY: signed-out and ordinary owners are refused; the admin key and a proven commissioner session pass the gate", async () => {
+test("REPLAY (R1-C): switched off for everyone: signed out, owners, a wrong key, the admin key and a commissioner session all get 503; nothing is written", async () => {
   const { env, mfl, row } = await withOutboxRow();
   const body = { league_id: "74598", season: "2026", outbox_id: String(row.id) };
-  t.equal((await callWorker(env, "POST", `/api/trades/outbox/replay?${Q}`, { body })).status, 401);
-  t.equal((await callWorker(env, "POST", `/api/trades/outbox/replay?${Q}&MFL_USER_ID=tok-B`, { body })).status, 403);
-  t.equal((await callWorker(env, "POST", `/trade-outbox/replay?${Q}&MFL_USER_ID=tok-C`, { body })).status, 403);
-  t.equal((await callWorker(env, "POST", `/api/trades/outbox/replay?${Q}&APIKEY=wrong`, { body })).status, 403);
   const before = mfl.writes().length;
-  const admin = await callWorker(env, "POST", `/api/trades/outbox/replay?${Q}&APIKEY=${ADMIN_KEY}`, { body });
-  t.ok(![401, 403].includes(admin.status), `admin replay status ${admin.status}`);
-  const commish = await callWorker(env, "POST", `/api/trades/outbox/replay?${Q}&MFL_USER_ID=tok-commish`, { body });
-  t.ok(![401, 403].includes(commish.status), `commissioner replay status ${commish.status}`);
-  t.ok(mfl.writes().length >= before);
+  for (const [p, q] of [["/api/trades/outbox/replay", ""], ["/api/trades/outbox/replay", "&MFL_USER_ID=tok-B"], ["/trade-outbox/replay", "&MFL_USER_ID=tok-C"], ["/api/trades/outbox/replay", "&APIKEY=wrong"],
+    ["/api/trades/outbox/replay", `&APIKEY=${ADMIN_KEY}`], ["/trade-outbox/replay", `&APIKEY=${ADMIN_KEY}`], ["/api/trades/outbox/replay", "&MFL_USER_ID=tok-commish"]]) {
+    const r = await callWorker(env, "POST", `${p}?${Q}${q}`, { body });
+    t.equal(r.status, 503, `${p}${q}: ${r.status}`); t.equal(r.json.code, "temporarily_disabled");
+  }
+  t.equal(mfl.writes().length, before, "nothing was written");
 });
 
-test("RECONCILE: signed-out and ordinary owners are refused; the admin key works", async () => {
-  const { env } = await withOutboxRow();
-  t.equal((await callWorker(env, "POST", `/api/trades/reconcile/extensions?${Q}`, { body: {} })).status, 401);
-  t.equal((await callWorker(env, "GET", `/reconcile/extensions?${Q}&MFL_USER_ID=tok-B`)).status, 403);
-  const ok = await callWorker(env, "POST", `/api/trades/reconcile/extensions?${Q}&APIKEY=${ADMIN_KEY}`, { body: {} });
-  t.equal(ok.status, 200);
+test("RECONCILE (R1-C): switched off for everyone, the admin key included", async () => {
+  const { env, mfl } = await withOutboxRow(); const before = mfl.writes().length;
+  for (const [m, p, q] of [["POST", "/api/trades/reconcile/extensions", ""], ["GET", "/reconcile/extensions", "&MFL_USER_ID=tok-B"], ["POST", "/api/trades/reconcile/extensions", `&APIKEY=${ADMIN_KEY}`], ["GET", "/reconcile/extensions", `&APIKEY=${ADMIN_KEY}`]]) {
+    const r = await callWorker(env, m, `${p}?${Q}${q}`, m === "POST" ? { body: {} } : undefined);
+    t.equal(r.status, 503, `${m} ${p}${q}`); t.equal(r.json.code, "temporarily_disabled");
+  }
+  t.equal(mfl.writes().length, before);
 });
 
 test("REFRESH-AFTER-TRADE: signed-out is refused; a league member and the admin key are allowed", async () => {
@@ -482,20 +483,22 @@ test("READS return only the owner's own pending trades", async () => {
 // The deployed desktop calls /refresh/after-trade with reconcile_extensions:true after every accepted trade.
 // That handler self-calls the (now admin-only) reconcile route; it must do so with explicit internal authority.
 const AFTER = { league_id: "74598", season: "2026", trade_id: "2001", acting_franchise_id: "0001", dispatch_refresh_mym_json: false, reconcile_extensions: true };
-test("AFTER-TRADE: an ordinary owner's refresh (reconcile on) succeeds — the internal reconcile is authorised, not 403'd by the new gate", async () => {
+test("AFTER-TRADE (R1-C): no refresh re-applies contracts, the owner's or the admin key's; each answer says reconcile was skipped", async () => {
   const { env } = fresh();
   // no SELF binding: the internal call falls back to the worker's own origin (model it as a same-origin hop)
   const real = globalThis.fetch; const inner = workerFetch(env);
   globalThis.fetch = async (u, i) => (new URL(String(u)).hostname === "worker.test" ? inner(u, i) : real(u, i));
-  const r = await callWorker(env, "POST", `/refresh/after-trade?${Q}&MFL_USER_ID=tok-B`, { body: AFTER });
+  const owner = await callWorker(env, "POST", `/refresh/after-trade?${Q}&MFL_USER_ID=tok-B`, { body: AFTER });
+  t.equal(owner.status, 200);
+  t.equal(owner.json.reconcile_extensions && owner.json.reconcile_extensions.reason, "temporarily_disabled");
+  const r = await callWorker(env, "POST", `/refresh/after-trade?${Q}&APIKEY=${ADMIN_KEY}`, { body: AFTER });
   globalThis.fetch = real;
   t.equal(r.status, 200);
-  t.ok(r.json.reconcile_extensions, "reconcile ran");
-  t.equal(r.json.reconcile_extensions.status, 200);
-  t.notEqual(r.json.reconcile_extensions.status, 403);
+  t.equal(r.json.reconcile_extensions && r.json.reconcile_extensions.skipped, true, "reconcile did not run");
+  t.equal(r.json.reconcile_extensions.reason, "temporarily_disabled");
 });
 
-test("AFTER-TRADE: internal admin calls go through env.SELF (service binding) — the admin key never touches the network fetch", async () => {
+test("AFTER-TRADE (R1-C): no refresh makes an internal reconcile or replay call; the admin key never touches the network fetch", async () => {
   const { env, mfl } = fresh();
   const selfCalls = [];
   const inner = workerFetch(env);
@@ -503,13 +506,15 @@ test("AFTER-TRADE: internal admin calls go through env.SELF (service binding) �
   const netCalls = [];
   const real = globalThis.fetch;
   globalThis.fetch = async (u, i) => { netCalls.push(String(u)); return real(u, i); };
-  const r = await callWorker(env, "POST", `/refresh/after-trade?${Q}&MFL_USER_ID=tok-B`, { body: AFTER });
+  await callWorker(env, "POST", `/refresh/after-trade?${Q}&MFL_USER_ID=tok-B`, { body: AFTER });
+  t.equal(selfCalls.filter((u) => /\/reconcile\/extensions|\/trade-outbox\/replay/.test(u)).length, 0, "an owner's refresh starts no contract re-run");
+  const r = await callWorker(env, "POST", `/refresh/after-trade?${Q}&APIKEY=${ADMIN_KEY}`, { body: AFTER });
   globalThis.fetch = real;
-  t.equal(r.status, 200); t.equal(r.json.reconcile_extensions.status, 200);
-  t.ok(selfCalls.some((u) => /\/reconcile\/extensions/.test(u) && u.includes("APIKEY=")), "reconcile went via SELF");
+  t.equal(r.status, 200); t.equal(r.json.reconcile_extensions.skipped, true);
+  t.equal(selfCalls.filter((u) => /\/reconcile\/extensions|\/trade-outbox\/replay/.test(u)).length, 0, "not even for the admin key");
   t.equal(netCalls.filter((u) => u.includes("APIKEY=" + ADMIN_KEY)).length, 0);
-  // and the same owner still cannot call reconcile directly
-  t.equal((await callWorker(env, "POST", `/reconcile/extensions?${Q}&MFL_USER_ID=tok-B`, { body: {} })).status, 403);
+  // and reconcile can't be called directly by anyone
+  t.equal((await callWorker(env, "POST", `/reconcile/extensions?${Q}&MFL_USER_ID=tok-B`, { body: {} })).status, 503);
 });
 
 // ═════════════════════════════ every legacy alias enforces the SAME gate ═════════════════════════════
@@ -530,7 +535,7 @@ test("ALIASES: legacy and /api/trades spellings are refused identically when sig
   for (const [m, legacy, modern, mk] of ALIASES) {
     for (const p of [legacy, modern]) {
       const r = await callWorker(env, m, `${p}?${Q}`, mk ? { body: mk(id) } : undefined);
-      t.equal(r.status, 401, `${m} ${p} -> ${r.status}`);
+      t.equal(r.status, OFF_RE.test(p) ? 503 : 401, `${m} ${p} -> ${r.status}`);
     }
   }
   t.equal(writes(mfl), 0); noCommishCookie(mfl); t.equal(mfl.st.pending.length, 1);
@@ -540,7 +545,7 @@ test("ALIASES: an ordinary owner is refused on every ADMIN alias, and accepted o
   const { env, mfl } = fresh();
   const id = tid(mfl);
   for (const [m, legacy, modern, mk] of ALIASES.filter((a) => /replay|reconcile/.test(a[1]))) {
-    for (const p of [legacy, modern]) t.equal((await callWorker(env, m, `${p}?${Q}&MFL_USER_ID=tok-B`, mk ? { body: mk(id) } : undefined)).status, 403, `${m} ${p}`);
+    for (const p of [legacy, modern]) t.equal((await callWorker(env, m, `${p}?${Q}&MFL_USER_ID=tok-B`, mk ? { body: mk(id) } : undefined)).status, OFF_RE.test(p) ? 503 : 403, `${m} ${p}`);
   }
   for (const p of ["/trade-offers", "/api/trades/proposals"]) {
     const r = await callWorker(env, "POST", `${p}?${Q}&MFL_USER_ID=tok-B`, { body: proposal("0001", "0002") });

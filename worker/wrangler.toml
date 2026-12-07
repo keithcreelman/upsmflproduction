@@ -1,6 +1,8 @@
 name = "upsmflproduction"
 main = "src/index.js"
 compatibility_date = "2026-02-02"
+# No per-version preview addresses: each one keeps serving an OLD version of this code with the same secrets.
+preview_urls = false
 
 # NOTE 2026-07-26: attempted an explicit [limits] cpu_ms=30000 block here to
 # cover a recurring auction-poll CPU-time crash. Cloudflare REJECTS this on
@@ -21,6 +23,14 @@ compatibility_date = "2026-02-02"
 # (1059111651846131833) because DISCORD_DROPS_CHANNEL_ID is unset — re-add that
 # secret if a different channel is wanted.
 [vars]
+# Owner extensions (worker/src/owner_extension.js, #1577): owners of the leagues listed here extend their OWN final-year
+# players; the worker prices, checks (canon §C4, R1-R9) and applies them to MFL with the stored commissioner session.
+# Empty or absent = off (an owner's extension stays a request for the commissioner). Activation: Keith's go (Stage C),
+# after the credential renewal (Stage B). Rollback: remove 74598 here (does not undo extensions already applied in MFL).
+OWNER_EXTENSION_LEAGUES = "74598"
+# Owner Mid-Year Multis (worker/src/owner_mym.js, #1607): the same for an owner's own MYM (canon §C3). Activation: Keith's
+# go ("Release MYM", 2026-12-04). Rollback: remove 74598 here (does not undo MYMs already applied in MFL).
+OWNER_MYM_LEAGUES = "74598"
 # Rule Proposals v2 (2026-07-15). LIVE ships OFF — dark-launch: publishes DM
 # only the commish + run in the test channel until he flips it in Kill Switches.
 RULE_PROPOSALS_ENABLED = "1"

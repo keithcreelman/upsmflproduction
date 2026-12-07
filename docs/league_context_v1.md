@@ -248,7 +248,7 @@ Critical: most contract concepts in this canon are **UPS layer constructs** that
 
 - **Mechanism:** Conditional blind bidding. Bid amount **becomes the player's salary for the current season**.
 - **Contract type during season:** **WW** (Waiver Wire) for all in-season blind bid pickups, regardless of player NFL status. NFL rookies picked up via WW are still WW during the season — Keith **manually converts WW → Rookie status at year-end** for any rookies who survived the year, so they enter the next-year ERA path. Not a separate `contract_type`; it's a year-end data cleanup.
-- **Conditional bidding format:** owners group bids; within each group, the highest-bid player is awarded; groups have NO priority over each other (they're placeholders, not priorities). Winners determined by bid amount across all groups.
+- **Conditional bidding format:** owners enter bids in groups (MFL calls them "rounds"). Each group is a ranked list, and an owner wins at most one player per group. **Within a group the order decides, not the bid amount:** MFL only considers the highest-ranked player still available in each group, so a bid lower in the list counts only once every player above it is gone. Groups have no priority over each other. (Corrected 2026-12-03, Keith: the earlier text said the highest bid in a group wins. Source: MFL's conditional blind-bid processing as documented by a commissioner's test-league walkthrough, Footballguys forums, 2012.)
 - **Tiebreakers:** All-Play → Overall → Total Points → H2H. Pre-season + Week 1 use prior-season's final draft slot (reverse order — bad teams priority).
 - **MFL doc reference:** the "How do I enter blind bid request?" MFL help page should be added to repo documentation for owner reference.
 
@@ -866,7 +866,7 @@ For each transaction below: **Source** (MFL TYPE / UPS table) · **Initiator** (
 - **Eligibility:** Player on free-agent list. Tiebreakers: All-Play → Overall → Total Points → H2H. Pre-season + Week 1 use prior-season's final draft slot.
 - **Cap effect:** Bid amount becomes Year 1 salary; counts vs. cap immediately.
 - **Contract impact:** Creates **WW** 1-year contract (always WW since blind bid happens in-season, post-contract-deadline).
-- **Notes:** Conditional bidding via groups; groups are placeholders, not priorities — winners determined purely by bid amount across all groups for a given owner.
+- **Notes:** Conditional bidding via groups (MFL "rounds"): each group is a ranked list and wins at most one player; within a group the order decides, not the bid amount (see A4). Groups have no priority over each other.
 
 ### T1.5 Blind Bid Waiver Request (`BBID_WAIVER_REQUEST`)
 - **Source:** MFL `TYPE=transactions&TRANS_TYPE=BBID_WAIVER_REQUEST` (pending-state).
@@ -2580,7 +2580,7 @@ The cap applies only to games kicking off **Sunday or later**. For Wed/Thu/Fri/S
 
 **"Did not play" is NFL injury status and nothing else** (Keith: *"do not worry about playing time or performance"*). Still listed Out or IR at kickoff = did not play; anything else = played. This is the more honest signal, not a shortcut: snap counts and fantasy points cannot separate "never dressed" from "played forty snaps and caught nothing" — both score 0.0. Status can.
 
-**A short lineup is judged at end of week, not at kickoff** (Keith: *"in theory you could pick someone up off waivers and start… its not the same as starting an injured player and locking the position up once the game starts"*). An injured starter locks that slot the moment his game begins and nothing can be done; an empty slot stays fillable until the week's last kickoff. Before the week ends a short lineup is flagged as fixable, not as a violation.
+**A short lineup is judged at end of week, not at kickoff** (Keith: *"in theory you could pick someone up off waivers and start… its not the same as starting an injured player and locking the position up once the game starts"*). An injured starter locks that slot the moment his game begins and nothing can be done; an empty slot stays fillable until the week's last kickoff. Before the week ends a short lineup is flagged as **at risk**: a possible violation that is still fixable, the same standing as an Out starter before his kickoff (Keith 2026-12-05: *"Cleon also at risk he has no lineup set"*). It is booked only at end of week, as before.
 
 **Scope: every week, all season, no exceptions** (Keith 2026-08-17). Playoffs included, and it applies to a team with nothing left to play for — *"playing for top score weekly and it is a league mandate to not throw in the towel. Counts towards historical rankings etc."* That is precisely the team most likely to field a junk lineup, and All-Play makes it everyone else's problem.
 

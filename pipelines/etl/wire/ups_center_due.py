@@ -21,10 +21,12 @@ This module does not generate or publish anything. It makes the gap visible:
                  no site/wire/data/elias_<season>_wk<NN>.json records the check.
   preflight  --stage publish (default): exit 1 when ANY destination already has
              the issue -- the repo index, the live Pages page or index, a
-             ups_wire_threads row, or a post in #league-announcements. Run it
+             ups_wire_threads row, or a post in #ups-wire or #league-announcements. Run it
              before a catch-up build and again before the publish merge.
-             --stage announce: exit 1 unless the page IS live, or when an
-             announcement already exists (ups_wire_threads row or a post).
+             --stage announce --channel <id>: exit 1 unless the channel is
+             #ups-wire (the only weekly channel) and the page IS live, or
+             when an announcement already exists (ups_wire_threads row or a
+             post in either channel). Announce only with announce_weekly.py.
              --candidate: run on the catch-up branch once the draft exists.
              `wire.py index` lists drafts in site/wire/index.json, so the
              branch's own draft entry is the issue being published, not a
@@ -34,7 +36,7 @@ This module does not generate or publish anything. It makes the gap visible:
 Usage:
   python3 pipelines/etl/wire/ups_center_due.py due --season 2026
   python3 pipelines/etl/wire/ups_center_due.py preflight --season 2026 --week 4
-  python3 pipelines/etl/wire/ups_center_due.py preflight --season 2026 --week 4 --stage announce
+  python3 pipelines/etl/wire/ups_center_due.py preflight --season 2026 --week 4 --stage announce --channel 1563205145880174624
 """
 import argparse
 import json
@@ -47,7 +49,22 @@ from datetime import datetime, timezone
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 PAGES = "https://keithcreelman.github.io/upsmflproduction/wire/"
-ANNOUNCE_CHANNEL = "1057657441011109898"          # #league-announcements
+# Weekly UPS Center announcements go to #ups-wire ONLY (Keith 2026-11-05). Twice (Week 10, 11-19 and Week 12,
+# 12-03) a session copied an older script and posted to #league-announcements instead; Keith: "FIX THIS DO NOT LET IT
+# HAPPEN AGAIN". So the announce stage refuses any other channel, and announce_weekly.py is the one sanctioned sender.
+ANNOUNCE_CHANNEL = "1563205145880174624"          # #ups-wire -- the only weekly announcement channel
+LEGACY_CHANNELS = {"1057657441011109898": "#league-announcements"}   # read for duplicates only; never post here
+CHANNEL_NAMES = dict(LEGACY_CHANNELS, **{ANNOUNCE_CHANNEL: "#ups-wire"})
+
+
+def recent_announcements(api):
+    """The last 100 messages of #ups-wire and of every legacy channel, each tagged with its channel, so a duplicate
+    is caught wherever an earlier announcement went. `api(path)` is ingest_discord_chat.api (a GET)."""
+    out = []
+    for ch in [ANNOUNCE_CHANNEL] + list(LEGACY_CHANNELS):
+        for m in api("/channels/%s/messages?limit=100" % ch) or []:
+            out.append(dict(m, _channel=ch))
+    return out
 DEADLINE_LEAD_S = 8 * 3600                        # due 8h before the next week's first kickoff
 FINAL_AFTER_LAST_KICKOFF_S = 5 * 3600             # a week is final ~5h after its last kickoff
 LAST_REGULAR_NFL_WEEK = 17                        # UPS weeks 1-17
@@ -112,7 +129,8 @@ def due_findings(season, kickoffs_by_week, index, elias_posted_weeks, elias_chec
 
 
 def preflight_findings(season, week, repo_index, live_index, live_page_status, wire_thread_article_ids,
-                       discord_messages, stage="publish", candidate=False, aid=None, path=None, title=None):
+                       discord_messages, stage="publish", candidate=False, aid=None, path=None, title=None,
+                       channel=ANNOUNCE_CHANNEL):
     """Reasons NOT to proceed. Empty list = safe.
     stage "publish": the issue must exist nowhere yet.
     stage "announce": the page must be live, and no announcement may exist yet.
@@ -124,6 +142,9 @@ def preflight_findings(season, week, repo_index, live_index, live_page_status, w
     path = path or "articles/%d/%s.html" % (int(season), aid)
     found = []
     if stage == "announce":
+        if str(channel) != ANNOUNCE_CHANNEL:
+            found.append("WRONG CHANNEL: weekly UPS Center announcements go to #ups-wire (%s) only, not %s. "
+                         "Use pipelines/etl/wire/announce_weekly.py." % (ANNOUNCE_CHANNEL, CHANNEL_NAMES.get(str(channel), channel or "an unnamed channel")))
         if live_page_status != 200 or aid not in live_ids(live_index):
             found.append("%s is not live on Pages yet (page HTTP %s) -- publish before announcing"
                          % (aid, live_page_status))
@@ -152,7 +173,7 @@ def _announced(aid, title, wire_thread_article_ids, discord_messages):
         text = " ".join([m.get("content") or ""] + [(e.get("title") or "") + " " + (e.get("url") or "")
                                                      for e in m.get("embeds") or []])
         if title in text or aid in text:
-            found.append("#league-announcements message %s (%s) already announces it" % (m.get("id"), m.get("timestamp")))
+            found.append("%s message %s (%s) already announces it" % (CHANNEL_NAMES.get(m.get("_channel"), "Discord"), m.get("id"), m.get("timestamp")))
     return found
 
 
@@ -214,6 +235,11 @@ def cmd_due(args):
 
 def cmd_preflight(args):
     aid = article_id(args.season, args.week)
+    if args.stage == "announce" and not args.channel:
+        print("STOP: --channel is required for --stage announce (weekly announcements go to #ups-wire, %s). "
+              "Use pipelines/etl/wire/announce_weekly.py." % ANNOUNCE_CHANNEL)
+        print("%s: do NOT announce." % aid)
+        return 1
     try:
         live_index = json.loads(_get(PAGES + "index.json?v=%d" % int(datetime.now().timestamp()))[1])
     except Exception as e:                              # noqa: BLE001
@@ -229,10 +255,10 @@ def cmd_preflight(args):
         sys.path.insert(0, os.path.join(REPO, "pipelines", "etl", "scripts"))
         import ingest_discord_chat as I  # noqa: E402  (Keychain bot token, 429-aware GET)
         I.TOKEN = I.keychain_token()
-        messages = I.api("/channels/%s/messages?limit=100" % ANNOUNCE_CHANNEL)
+        messages = recent_announcements(I.api)
     found = preflight_findings(args.season, args.week, repo_index(), live_index, page, threads, messages,
-                               stage=args.stage, candidate=args.candidate)
-    skipped = [n for n, off in (("ups_wire_threads", args.no_d1), ("#league-announcements", args.no_discord)) if off]
+                               stage=args.stage, candidate=args.candidate, channel=args.channel or ANNOUNCE_CHANNEL)
+    skipped = [n for n, off in (("ups_wire_threads", args.no_d1), ("#ups-wire and #league-announcements", args.no_discord)) if off]
     for f in found:
         print("STOP: " + f)
     note = (" (NOT checked: %s)" % ", ".join(skipped)) if skipped else ""
@@ -255,6 +281,8 @@ def main():
     p.add_argument("--season", type=int, default=datetime.now(timezone.utc).year)
     p.add_argument("--week", type=int, required=True)
     p.add_argument("--stage", choices=("publish", "announce"), default="publish")
+    p.add_argument("--channel", help="announce stage only, REQUIRED: the channel you will post to; anything but #ups-wire "
+                                    "(%s) is refused" % ANNOUNCE_CHANNEL)
     p.add_argument("--no-d1", action="store_true")
     p.add_argument("--no-discord", action="store_true")
     p.add_argument("--candidate", action="store_true",

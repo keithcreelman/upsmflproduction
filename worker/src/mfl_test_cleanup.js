@@ -12,6 +12,7 @@
 // gone and every other record still there. IP addresses on the page are never returned.
 
 import { loadSetupPage } from "./mfl_lockout.js";
+import { credentialSafeFetch as fetch } from "./mfl_session_guard.js";
 
 export const TEST_LEAGUE_ID = "25625";
 export const TEST_TRADE_MARKERS = ["[Test league: staged trade]", "TRADE REVERSED by the commissioner (UPS lineup rule G3)"];

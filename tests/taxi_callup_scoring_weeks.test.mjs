@@ -134,7 +134,7 @@ test("the confirm pass never charges a call-up itself: the weekly count is the o
     .run(P, sql(sun(6) - 3 * 86400));
   NOW = RealDate.parse(afterWeek(6));
   const before = db.raw.prepare("SELECT COUNT(*) AS n FROM ups_taxi_callups WHERE pending = 0").get().n;
-  const c = await call("POST", "/api/taxi-callups/confirm", { league_id: "74598", season: "2026" });
+  const c = await call("POST", "/api/taxi-callups/confirm?APIKEY=admin", { league_id: "74598", season: "2026" });
   t.deepEqual((c.j && c.j.confirmed) || [], [], "nothing confirmed");
   t.equal(db.raw.prepare("SELECT COUNT(*) AS n FROM ups_taxi_callups WHERE pending = 0").get().n, before, "no call-up row written");
   t.equal((await status()).used, 3, "still three");

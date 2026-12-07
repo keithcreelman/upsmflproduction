@@ -40,7 +40,7 @@ const update = (env, query, extra) => callWorker(env, "POST", `/commish-contract
 } });
 const auditRows = (env) => env.UPS_MFL_DB.raw.prepare("SELECT * FROM salary_change_log ORDER BY id").all();
 
-for (const [label, query] of [["the owner's own proven session", "&MFL_USER_ID=tok-O"], ["the commissioner key", `&APIKEY=${ADMIN_KEY}`]]) {
+for (const [label, query] of [["a proven commissioner session", "&MFL_USER_ID=tok-A"], ["the commissioner key", `&APIKEY=${ADMIN_KEY}`]]) {
   test(`WRITER: a dry run (${label}) is logged dry_run=1, landed=0, 'no MFL request' — and MFL receives nothing`, async () => {
     const { env, mfl } = fresh();
     const r = await update(env, query, { dry_run: 1 });
@@ -56,7 +56,7 @@ for (const [label, query] of [["the owner's own proven session", "&MFL_USER_ID=t
 
 test("WRITER: a real write is unchanged — dry_run=0, landed=1, MFL's own status, and it IS evidence", async () => {
   const { env, mfl } = fresh();
-  const r = await update(env, "&MFL_USER_ID=tok-O");
+  const r = await update(env, "&MFL_USER_ID=tok-A");
   t.equal(r.status, 200, r.text.slice(0, 200)); t.equal(mfl.writes("salaries").length, 1);
   const a = auditRows(env)[0];
   t.equal(a.dry_run, 0); t.equal(a.landed, 1); t.equal(a.import_status, 200); t.equal(a.notes, "import_ok_log_dispatched");
@@ -75,7 +75,7 @@ test("WRITER: the contract-activity log (Front Office timeline) gets test_flag=1
       if (u.hostname === "api.github.com" && /\/dispatches$/.test(u.pathname)) { seen.push({ dry, body: JSON.parse(init.body) }); return new Response(null, { status: 204 }); }
       return mflFetch(input, init);
     };
-    try { const r = await update(env, "&MFL_USER_ID=tok-O", dry ? { dry_run: 1 } : {}); t.equal(r.status, 200, r.text.slice(0, 200)); }
+    try { const r = await update(env, "&MFL_USER_ID=tok-A", dry ? { dry_run: 1 } : {}); t.equal(r.status, 200, r.text.slice(0, 200)); }
     finally { globalThis.fetch = mflFetch; }
   }
   const activity = (dry) => seen.filter((x) => x.dry === dry && x.body.event_type === "log-contract-activity").map((x) => x.body.client_payload.payload);
