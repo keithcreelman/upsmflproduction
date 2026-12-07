@@ -182,7 +182,7 @@ test("item 3: at a full roster Add now is held until an active player is the dro
   await a.click({ "data-act": "mkgo", "data-pid": "90004" }); await tick(40);
   let h = addHtml(a);
   t.match(h, /data-act="mkaddsend" disabled/); t.match(h, /<option value="">Choose who to drop<\/option>/);
-  t.match(text(a.html()), /Roster full\. Pick an active player to drop\./);
+  t.match(text(a.html()), /over the 30-player limit without a drop Cap space \$10K → \$9K after this add Pick an active player to drop\./);
   const ir = team(ME).players.find((p) => p.is_ir), taxi = team(ME).players.find((p) => p.is_taxi);
   for (const p of [ir, taxi]) t.match(h, new RegExp('<option value="' + p.id + '" disabled>[^<]*opens no spot<'), p.name);
   // a forged tap, and an IR drop forced past the list: nothing is sent

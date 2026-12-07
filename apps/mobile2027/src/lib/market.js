@@ -535,7 +535,7 @@
   function addNeedsSpot(S) { var t = myTeam(S); return !!t && t.counts.active >= addMax(S); }
   // "" when the add can be sent; otherwise the one line that says why not
   function addBlock(S, drop) {
-    if (addNeedsSpot(S) && !freesActive(S, drop)) return "Roster full. Pick an active player to drop.";
+    if (addNeedsSpot(S) && !freesActive(S, drop)) return "Pick an active player to drop.";
     var c = capNow(S), r = dropRelief(S, drop);
     if (c == null || (r && r.unknown)) return "";
     var added = ADD_SALARY - (r ? r.freed - r.cut : 0);
