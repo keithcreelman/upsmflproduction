@@ -204,6 +204,37 @@ test("desktop Front Office: the roster move uses the same reader and never calls
   t.doesNotMatch(submit, /Roster move failed/);
 });
 
+test("desktop Front Office, run: unknown, refused, unread and done each read differently, and a failed reload isn't a failed move", async () => {
+  const go = async (answer, { reloadFails = false } = {}) => {
+    const seen = { toasts: [], alerts: [] };
+    const ctx = {
+      window: { UPS_WRITE_RESULT: R, confirm: () => true, alert: (m) => seen.alerts.push(m) }, console: { error: () => {} },
+      Math, JSON, Object, String, Error, Promise, encodeURIComponent,
+      fetch: () => answer === "throw" ? Promise.reject(new TypeError("Load failed"))
+        : Promise.resolve({ ok: answer[0] < 400, status: answer[0], json: () => (typeof answer[1] === "string" ? Promise.reject(new Error("not json")) : Promise.resolve(answer[1])) }),
+      appendViewerSessionQuery: (u) => u, EP_ROSTER_ACTION: () => "https://w.invalid/roster-workbench/action", LEAGUE_ID: "25625", SEASON: "2026", IS_DRY_RUN: false,
+      safeStr: (v) => String(v || ""), safeInt: (v, d) => d, fmtUSD: String, activeMaxFO: () => 30, dropPenaltyEstimate: () => ({ amount: 0, note: "" }),
+      flashToast: (m, k) => seen.toasts.push([k, m]),
+      loadRosterData: () => reloadFails ? Promise.reject(new Error("offline")) : Promise.resolve(), renderRosterTable: () => {}, closeSlideover: () => {}
+    };
+    vm.createContext(ctx);
+    vm.runInContext("async " + sliceFn(FO, "function postRosterAction(") + "\nasync " + sliceFn(FO, "function submitRosterMove("), ctx);
+    await ctx.submitRosterMove("drop_player", { id: "123", fid: "0008", name: "A Player" });
+    return seen;
+  };
+  const unsure = R.say("drop", { kind: "unsure" });
+  for (const a of ["throw", [524, "<html>"], [500, CRASH], [200, "<html>"], [200, { ok: true, verify_known: false }]]) {
+    const seen = await go(a);
+    t.deepEqual(seen.alerts, [unsure], JSON.stringify(a));
+    t.equal(seen.toasts.filter((x) => /submitted\.$/.test(x[1])).length, 0, "never shown as done");
+  }
+  t.deepEqual((await go([400, { ok: false, error: "Rosters are locked right now." }])).alerts, [R.say("drop", { kind: "refused", reason: "Rosters are locked right now." })]);
+  t.deepEqual((await go([401, { ok: false, error_code: "MISSING_VIEWER_COOKIE" }])).alerts, ["Drop not sent to MFL. Your MFL sign-in expired. Reload this page, sign in to MFL, and try again."]);
+  const done = await go([200, { ok: true }], { reloadFails: true });
+  t.deepEqual(done.alerts, []);
+  t.equal(done.toasts[done.toasts.length - 1][1], "A Player drop submitted.");
+});
+
 test("the reader is loaded by the phone app, the desktop page and the MFL embed", () => {
   const index = read("site/m/index.html");
   t.ok(index.indexOf("shared/write_result.js") > 0 && index.indexOf("shared/write_result.js") < index.indexOf("./app.js"), "before app.js");
