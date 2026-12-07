@@ -54,7 +54,8 @@ function boot(opts = {}) {
       W.rounds.sort((a, c) => a.round - c.round);
       return answer(200, { ok: true, rounds_written: b.rounds.map((r) => r.round), verify_known: true, verified: { known: true, rounds: W.rounds.filter((x) => b.rounds.some((r) => r.round === x.round)) } });
     }
-    if (p === "/api/waivers/fcfs") { W.roster.push(b.add_pid); (b.drop_pids || []).forEach((d) => { W.roster = W.roster.filter((x) => x !== d); }); return answer(200, { ok: true, verified: true, verify_known: true }); }
+    if (p === "/api/waivers/fcfs") { W.roster.push(b.add_pid); (b.drop_pids || []).forEach((d) => { W.roster = W.roster.filter((x) => x !== d); }); return answer(200, { ok: true, verified: true, verify_known: true, cap_after: opts.capAfter }); }
+    if (p === "/roster-workbench/action") return answer(200, { ok: true, verification: { ok: true }, cap_after: opts.capAfter });
     if (p === "/api/mfl-export" && T === "freeAgents") return answer(200, { freeAgents: { leagueUnit: { player: FA.map((x) => ({ id: x.id, status: "locked" })) } } });
     if (p === "/api/mfl-export" && T === "players") return answer(200, { players: { player: players } });
     if (p === "/api/mfl-export" && T === "playerScores") { const w = u.searchParams.get("W"); if (/^\d+$/.test(w || "")) return answer(200, { playerScores: { week: w, playerScore: [{ id: "90001", score: "11.25" }, { id: "90004", score: "3" }] } });
@@ -167,7 +168,59 @@ test("B-04: the add sheet (first come, first served) shows the same line for its
   const a = boot({ mode: "fcfs", rw: capRead(null, myHits() + 10000), pen: penRead() });
   await market(a);
   await a.click({ "data-act": "mkgo", "data-pid": "90004" }); await tick(20);
-  t.match(text(a.html()), /Add · Ronnie Quiet/); t.match(text(a.html()), /Cap space \$10K → \$9K if this wins/);
+  t.match(text(a.html()), /Add · Ronnie Quiet/); t.match(text(a.html()), /Cap space \$10K → \$9K after this add/);
+});
+
+// ---- roadmap item 3 (Keith 2026-12-06): a legal result, cap space before and after, the confirmed balance ----
+const ACTIVE = () => team(ME).players.filter((p) => !p.is_ir && !p.is_taxi);
+const addHtml = (a) => { const h = a.html(); return h.slice(h.indexOf('data-act="mkadddrop"')); };
+
+test("item 3: at a full roster Add now is held until an active player is the drop; IR and taxi players can't be it", async () => {
+  t.equal(ACTIVE().length, 30, "the fixture team is full");
+  const a = boot({ mode: "fcfs", rw: capRead(null, myHits() + 10000), pen: penRead(), capAfter: { known: true, room: 27500 } });
+  await market(a);
+  await a.click({ "data-act": "mkgo", "data-pid": "90004" }); await tick(40);
+  let h = addHtml(a);
+  t.match(h, /data-act="mkaddsend" disabled/); t.match(h, /<option value="">Choose who to drop<\/option>/);
+  t.match(text(a.html()), /Roster full\. Pick an active player to drop\./);
+  const ir = team(ME).players.find((p) => p.is_ir), taxi = team(ME).players.find((p) => p.is_taxi);
+  for (const p of [ir, taxi]) t.match(h, new RegExp('<option value="' + p.id + '" disabled>[^<]*opens no spot<'), p.name);
+  // a forged tap, and an IR drop forced past the list: nothing is sent
+  await a.click({ "data-act": "mkaddsend" }); await a.change({ "data-act": "mkadddrop" }, ir.id); await a.click({ "data-act": "mkaddsend" }); await tick(20);
+  t.equal(a.W.posts.filter((x) => x.path === "/api/waivers/fcfs").length, 0, "nothing sent");
+  t.match(addHtml(a), /data-act="mkaddsend" disabled/);
+  const pick = [...addHtml(a).matchAll(/<option value="(\d+)"( selected)?( disabled)?>/g)].filter((m) => !m[3]).map((m) => m[1]).find((id) => ACTIVE().some((p) => p.id === id));
+  await a.change({ "data-act": "mkadddrop" }, pick); await tick(20);
+  t.doesNotMatch(addHtml(a), /data-act="mkaddsend" disabled/); t.match(text(a.html()), /A drop can’t be undone\./);
+  await a.click({ "data-act": "mkaddsend" }); await tick(40);
+  t.equal(a.W.posts.filter((x) => x.path === "/api/waivers/fcfs").length, 1);
+  t.match(text(a.html()), /confirmed on MFL\. Cap space \$27\.5K\./, "the worker's confirmed balance");
+});
+
+test("item 3: with an open spot but no cap room, Add now is held", async () => {
+  const rw = capRead(null, myHits());   // $0 of room
+  const tm = rw.teams.find((x) => x.franchise_id === ME), out = tm.players.findIndex((p) => !p.is_ir && !p.is_taxi);
+  tm.players.splice(out, 1); tm.summary.cap_total_dollars = rw.salary_cap_dollars;
+  const a = boot({ mode: "fcfs", rw, pen: penRead() });
+  await market(a);
+  await a.click({ "data-act": "mkgo", "data-pid": "90004" }); await tick(40);
+  t.match(text(a.html()), /Not enough cap room for this add\./); t.match(addHtml(a), /data-act="mkaddsend" disabled/);
+});
+
+test("item 3: the drop confirm shows cap space before and after and that it's final; the result shows the confirmed balance, or no number", async () => {
+  // an IR player (no kickoff lock): half his salary is what counts against the cap, so half comes off; his penalty is 2027's
+  const pen = penRead(), p = team(ME).players.find((x) => x.is_ir && x.salary >= 2000);
+  pen.players[p.id] = Object.assign({}, pen.players[p.id] || { franchise_id: ME }, { penalty: 3000, exempt: false, needs_review: false });
+  for (const [capAfter, want] of [[{ known: true, room: 12000 }, /Confirmed on MFL\. Cap space \$12K\./], [{ known: false }, /Confirmed on MFL\.(?! Cap)/]]) {
+    const a = boot({ rw: capRead(null, myHits() + 10000), pen, capAfter });
+    await market(a);
+    await a.click({ "data-act": "card", "data-pid": p.id }); await tick(60);
+    await a.click({ "data-act": "move", "data-v": "drop_player" }); await tick(20);
+    const sheet = text(a.html().slice(a.html().indexOf('id="mv-t"')));
+    t.ok(sheet.includes("Cap space $10K → " + k(10000 + p.salary / 2) + " Can’t be undone."), sheet.slice(0, 200));
+    await a.click({ "data-act": "moveconfirm" }); await tick(40);
+    t.match(text(a.html()), want);
+  }
 });
 
 test("B-04: no cap figure is drawn when the league's cap or the team's cap total isn't known", async () => {

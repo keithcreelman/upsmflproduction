@@ -158,6 +158,12 @@
   var MOVES = { deactivate_ir: { ok: "Moved to IR", no: "Not moved to IR" }, activate_ir: { ok: "Activated from IR", no: "Not activated" },
     demote_taxi: { ok: "Moved to the taxi squad", no: "Not moved to taxi" }, promote_taxi: { ok: "Promoted from taxi", no: "Not promoted" },
     drop_player: { ok: "Player dropped", no: "Not dropped" } };   // Drop (Keith 2026-11-26)
+  // Item 3: the cap space MFL shows after a verified add or roster move (the worker's cap_after). Nothing when it isn't known.
+  function balanceText(b) {
+    var c = b && b.cap_after; if (!c || !c.known || !isFinite(Number(c.room))) return "";
+    var v = Math.round(Number(c.room)), a = Math.abs(v), t = a < 1000 ? "$" + a : "$" + String(Math.round(a / 100) / 10).replace(/\.0$/, "") + "K";
+    return " Cap space " + (v < 0 ? "−" : "") + t + ".";
+  }
   function rosterMove(cfg, fid, pid, action) {
     var M = MOVES[action];
     if (!M) return Promise.resolve({ state: "refused", noTitle: "Not moved", text: "Nothing changed on MFL.", reason: "That move isn’t available" });
@@ -165,7 +171,7 @@
     var key = newKey();
     return post(cfg, "/roster-workbench/action", { action: action, league_id: String(cfg.leagueId), season: String(cfg.season), franchise_id: fid, player_id: String(pid) }, key).then(function (r) {
       var b = r.body || {}, base = { key: key, okTitle: M.ok, noTitle: M.no, action: action };
-      if (r.ok && b.ok && b.verification && b.verification.ok) return Object.assign(base, { state: "confirmed", text: "Confirmed on MFL." });   // Keith 2026-11-26: short; not the worker's message
+      if (r.ok && b.ok && b.verification && b.verification.ok) return Object.assign(base, { state: "confirmed", text: "Confirmed on MFL." + balanceText(b) });   // Keith 2026-11-26: short; not the worker's message
       if (r.ok && (b.error_code === "MFL_WRITE_UNCONFIRMED" || (b.ok && !(b.verification && b.verification.ok)))) return Object.assign(base, { state: "unconfirmed", title: "Sent, not confirmed", text: "Not confirmed. Check MFL." });
       return Object.assign(base, { state: "refused", text: "Nothing changed on MFL.", reason: plain(b.error || b.message || b.code || b.error_code) });
     }, function (e) { return { state: "unconfirmed", title: "No answer", text: "Check MFL before trying again.", key: key, okTitle: M.ok, noTitle: M.no }; });
@@ -388,7 +394,7 @@
     if (!token()) return Promise.resolve({ status: "no_answer" });
     return getJson(address(cfg, "/api/contracts/mym-status", oxParams(cfg, fid, pid))).then(oxReply, function () { return { status: "no_answer" }; });
   }
-  root.UPS2027.submit = { setHold: setHold, held: held, extensionOptions: extensionOptions, extensionSend: extensionSend, extensionStatus: extensionStatus, mymOptions: mymOptions, mymSend: mymSend, mymStatus: mymStatus, extStatusOk: extStatusOk, token: token, signOut: signOut, whoami: whoami, lineup: lineup, rosterMove: rosterMove, extend: extend, mym: mym, contractOnMfl: contractOnMfl, teamContracts: teamContracts, mflStarters: mflStarters,
+  root.UPS2027.submit = { balanceText: balanceText, setHold: setHold, held: held, extensionOptions: extensionOptions, extensionSend: extensionSend, extensionStatus: extensionStatus, mymOptions: mymOptions, mymSend: mymSend, mymStatus: mymStatus, extStatusOk: extStatusOk, token: token, signOut: signOut, whoami: whoami, lineup: lineup, rosterMove: rosterMove, extend: extend, mym: mym, contractOnMfl: contractOnMfl, teamContracts: teamContracts, mflStarters: mflStarters,
     trades: { offers: tradeOffers, assets: tradeAssets, lock: tradeLock, rosterIds: rosterIds, check: tradeCheck, action: tradeAction, create: tradeCreate,
       threeList: threeList, threeCreate: threeCreate, threeCancel: threeCancel, threeRecheck: threeRecheck, threeRespond: threeRespond, threeDetail: threeDetail, counter: tradeCounter, weekProj: weekProj, seasonScores: seasonScores, liveScoring: liveScoring, detailed: detailed, nflSchedule: nflSchedule, standings: standings },
     waivers: { state: waiverState, availability: waiverAvail, pending: waiverPending, hotCold: hotCold, freeAgents: freeAgents, bid: bidGroup, bidPlan: bidPlan, add: addNow } };

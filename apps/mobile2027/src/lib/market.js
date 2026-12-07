@@ -428,13 +428,13 @@
     return { freed: freed, cut: cut, name: p.name };
   }
   function money$(n) { return n < 0 ? "−" + k$(-n) : k$(n); }
-  function capLine(S, dollars, dropPid) {
+  function capLine(S, dollars, dropPid, when) {
     var c = capNow(S); if (c == null || !(dollars >= 0)) return "";
     var r = dropRelief(S, dropPid);
     if (r && r.unknown) return '<div class="mu sm warn">' + esc("Cap space " + money$(c) + " · " + r.unknown + "’s cap figures aren’t known, so the change isn’t shown") + "</div>";
     var after = c - dollars + (r ? r.freed - r.cut : 0), over = after < 0;
     var why = r ? " (" + r.name + "’s " + k$(r.freed) + " off" + (r.cut ? ", plus a " + k$(r.cut) + " cap adjustment" : "") + ")" : "";
-    return '<div class="mu sm' + (over ? " warn" : "") + '">' + esc("Cap space " + money$(c) + " → " + money$(after) + " if this wins" + why + (over ? " · over the cap" : "")) + "</div>";
+    return '<div class="mu sm' + (over ? " warn" : "") + '">' + esc("Cap space " + money$(c) + " → " + money$(after) + (when || " if this wins") + why + (over ? " · over the cap" : "")) + "</div>";
   }
   // Keith 2026-12-04 ruling: the red line under a bid that can never fit (its cost after its own drop is more than the cap room now)
   function capBlockLine(S, p) {
@@ -527,14 +527,41 @@
   // Site review B-02: the same check as the profile's Drop button (cut price, charge season, locked by kickoff), each choice with its cut price;
   // one the check refuses can't be chosen and says why. The 27-player minimum is not a reason here: a drop with a bid or an add is a swap.
   // Sorted by position, then salary (highest first). A drop already in a bid stays selectable as it is, so nothing changes without the owner.
+  // Roadmap item 3 (Keith 2026-12-06, "at roster capacity, require an eligible drop"): the first-come add is held when the roster it would leave
+  // isn't legal. The worker checks the same before sending (worker/src/add_drop_check.js). Canon §B1: 30 active at most in season; IR and taxi
+  // players hold no active spot. Blind bids are unchanged: they warn.
+  var ACTIVE_MAX_IN_SEASON = 30, ADD_SALARY = 1000;
+  function addMax(S) { var m = rosterMax(S); return m ? Math.min(m, ACTIVE_MAX_IN_SEASON) : ACTIVE_MAX_IN_SEASON; }
+  function addNeedsSpot(S) { var t = myTeam(S); return !!t && t.counts.active >= addMax(S); }
+  // "" when the add can be sent; otherwise the one line that says why not
+  function addBlock(S, drop) {
+    if (addNeedsSpot(S) && !freesActive(S, drop)) return "Roster full. Pick an active player to drop.";
+    var c = capNow(S), r = dropRelief(S, drop);
+    if (c == null || (r && r.unknown)) return "";
+    var added = ADD_SALARY - (r ? r.freed - r.cut : 0);
+    return added > 0 && added > c ? "Not enough cap room for this add." : "";
+  }
+  // This season's cap space now and after a roster move: { now, after } (after null when his figures aren't known); null when the cap isn't read
+  function moveCap(S, p, act) {
+    var c = capNow(S); if (c == null || !p) return null;
+    if (act === "drop_player") { var r = dropRelief(S, p.id); return { now: c, after: r && !r.unknown ? c + r.freed - r.cut : null }; }
+    var sal = p.salary == null ? NaN : Number(p.salary);
+    var d = act === "deactivate_ir" ? sal / 2 : act === "activate_ir" ? -sal / 2 : act === "demote_taxi" ? sal : act === "promote_taxi" ? -sal : NaN;
+    return { now: c, after: isFinite(d) ? c + d : null };
+  }
+  function moveCapText(S, p, act) {
+    var m = moveCap(S, p, act);
+    return !m ? "" : m.after == null ? "Cap space " + money$(m.now) + " · after: not known" : "Cap space " + money$(m.now) + " → " + money$(m.after);
+  }
   var POS_SORT = { QB: 1, RB: 2, WR: 3, TE: 4, PK: 5, PN: 6, DL: 7, LB: 8, DB: 9 };
-  function dropSelect(S, act, i, cur) {
+  function dropSelect(S, act, i, cur, needSpot) {
     var t = myTeam(S), chk = S.dropCheck;
     var mine = t ? t.players.filter(function (p) { return p.status === "active" || p.status === "ir" || p.status === "taxi"; }) : [];
-    var opts = '<option value="">No drop</option>' + mine.sort(function (a, b) { return (POS_SORT[a.pos] || 99) - (POS_SORT[b.pos] || 99) || (Number(b.salary) || 0) - (Number(a.salary) || 0) || a.name.localeCompare(b.name); }).map(function (p) {
+    var opts = '<option value="">' + (needSpot ? "Choose who to drop" : "No drop") + "</option>" + mine.sort(function (a, b) { return (POS_SORT[a.pos] || 99) - (POS_SORT[b.pos] || 99) || (Number(b.salary) || 0) - (Number(a.salary) || 0) || a.name.localeCompare(b.name); }).map(function (p) {
       var sel = String(cur) === String(p.id), dc = chk ? chk(S, p, true) : null;
-      var tail = dc && dc.ok ? " · cut " + (dc.exempt ? "$0" : k$(dc.penalty)) : dc ? " · " + dc.why.replace(/\.$/, "") : "";
-      return '<option value="' + esc(p.id) + '"' + (sel ? " selected" : "") + (dc && !dc.ok && !sel ? " disabled" : "") + ">" + esc("Drop " + p.name + " " + posText(p.pos) + (p.status !== "active" ? " (" + p.status.toUpperCase() + ")" : "") + tail) + "</option>";
+      var noSpot = !!needSpot && p.status !== "active";
+      var tail = noSpot ? " · opens no spot" : dc && dc.ok ? " · cut " + (dc.exempt ? "$0" : k$(dc.penalty)) : dc ? " · " + dc.why.replace(/\.$/, "") : "";
+      return '<option value="' + esc(p.id) + '"' + (sel ? " selected" : "") + ((noSpot || (dc && !dc.ok)) && !sel ? " disabled" : "") + ">" + esc("Drop " + p.name + " " + posText(p.pos) + (p.status !== "active" ? " (" + p.status.toUpperCase() + ")" : "") + tail) + "</option>";
     }).join("");
     return '<select class="mksel" data-act="' + act + '"' + (i == null ? "" : ' data-i="' + i + '"') + ' aria-label="Who to drop">' + opts + "</select>";
   }
@@ -596,10 +623,11 @@
     return sheet(title, out);
   }
   function addSheet(S) {
-    var ad = S.mk.ad, x = info(S, ad.pid);
+    var ad = S.mk.ad, x = info(S, ad.pid), block = addBlock(S, ad.drop);
     var out = '<div class="ex">' + esc((x ? posText(x.pos) + " · " + (x.club || "FA") + " · " : "") + "$1K · 1 year · first come, first served") + "</div>" +
-      dropSelect(S, "mkadddrop", null, ad.drop) + rosterLine(S, { drop_pid: ad.drop }) + capLine(S, 1000, ad.drop) + dropLine(S, ad.drop) +
-      btn("mkaddsend", "btn pri blk", S.mk.busy ? " disabled" : "", S.mk.busy ? "Adding…" : "Add now") + btn("mkclose", "btn blk", "", "Cancel");
+      dropSelect(S, "mkadddrop", null, ad.drop, addNeedsSpot(S)) + rosterLine(S, { drop_pid: ad.drop }) + capLine(S, ADD_SALARY, ad.drop, " after this add") + dropLine(S, ad.drop) +
+      (ad.drop ? '<div class="mu sm">A drop can’t be undone.</div>' : "") + (block ? '<div class="sm warn"><b>' + esc(block) + "</b></div>" : "") +
+      btn("mkaddsend", "btn pri blk", S.mk.busy || block ? " disabled" : "", S.mk.busy ? "Adding…" : "Add now") + btn("mkclose", "btn blk", "", "Cancel");
     return sheet("Add · " + (x ? x.name : "Player " + ad.pid), out);
   }
   // Market R14 (Keith 2026-11-28: "the player card should be the same player card used throughout the site"): a free agent opens the shared profile;
@@ -677,7 +705,7 @@
   }
 
   return { fresh: fresh, screen: screen, layer: layer, scoreMap: scoreMap, faIds: faIds, hotList: hotList, coldList: coldList, pendRounds: pendRounds, picksOf: picksOf, samePicks: samePicks,
-    gameLine: gameLine, short: short, projMap: projMap, profileBlock: profileBlock, worstCase: worstCase, groupsWith: groupsWith, rosterCheck: rosterCheck, pool: pool, trending: trending, action: action, availability: availability, windowLine: windowLine, openBid: openBid, chooseWhere: chooseWhere, changed: changed,
+    gameLine: gameLine, addBlock: addBlock, moveCap: moveCap, moveCapText: moveCapText, short: short, projMap: projMap, profileBlock: profileBlock, worstCase: worstCase, groupsWith: groupsWith, rosterCheck: rosterCheck, pool: pool, trending: trending, action: action, availability: availability, windowLine: windowLine, openBid: openBid, chooseWhere: chooseWhere, changed: changed,
     move: move, amount: amount, typed: typed, wire: wire, why: why, bidOutcome: bidOutcome, addOutcome: addOutcome, info: info, UPS_POS: UPS_POS, GROUPS: GROUPS, pad4: pad4,
     cartRounds: cartRounds, draftOf: draftOf, planGroups: planGroups, cartPut: cartPut, cartStale: cartStale, cartRebase: cartRebase, cartGrade: cartGrade, cartSnapshot: cartSnapshot, unsent: unsent, capCheck: capCheck, planWithSheet: planWithSheet, copyBid: copyBid };
 });

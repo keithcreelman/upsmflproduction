@@ -1798,14 +1798,14 @@
   function mkSendAdd() {
     if (copyHeld()) return;   // a saved copy is on screen: nothing is sent
     var ad = S.mk.ad, me = mkMe(), M = MK();
-    if (!ad || !me || S.mk.busy) return;
+    if (!ad || !me || S.mk.busy || M.addBlock(S, ad.drop)) return;   // item 3: never send an add that would leave an illegal roster
     S.mk.busy = true; render(true);
     var name = mkName(ad.pid), head = { okTitle: name + " added", noTitle: name + " NOT added" };
     function done() { S.mk.ad = null; S.profile = null; S.penalty = { state: "idle" }; loadCore(); loadMarket(true); }
     WV().add(cfg, me, ad.pid, ad.drop ? [ad.drop] : []).then(function (res) {
       var o = M.addOutcome(res);
       if (o.state === "refused") return mkResult(Object.assign(head, { state: "refused", text: "Nothing changed on MFL.", reason: o.reason, key: res.key }), mkBack("mkadd"));
-      if (o.state === "confirmed") return mkResult(Object.assign(head, { state: "confirmed", text: "On your roster · confirmed on MFL.", key: res.key }), done);
+      if (o.state === "confirmed") return mkResult(Object.assign(head, { state: "confirmed", text: "On your roster · confirmed on MFL." + U.submit.balanceText(res.body), key: res.key }), done);
       mkResult(Object.assign(head, { state: "unconfirmed", title: o.state === "different" ? "MFL shows something different" : "Sent, not confirmed", text: "Check your roster before trying again.", key: res.key }), done);
     }, function (e) {
       var lost = String((e && e.message) || e);
