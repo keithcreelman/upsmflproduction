@@ -955,8 +955,9 @@
     // the Test target's player card adds News (his depth-chart spot and ESPN's news on him; Keith 2026-11-29 "Player card + Market")
     var RS = S.rsUi && S.rs ? S.rsUi : null;
     // R33 (Keith 2026-12-02): Schedule is its own tab on every target; News joins it where the NFL routes exist (the Test target today).
-    // #1572 (Keith's phone review): Contract first, all the way left: Contract | Performance | Schedule | (News) | More.
-    var tabs = [["contract", "Contract"], ["perf", "Performance"], ["sched", "Schedule"]].concat(RS ? [["news", "News"]] : []).concat([["more", "More"]]);
+    // #1572 (Keith's phone review): Contract first, all the way left: Contract | Stats | Schedule | (News) | More.
+    // Keith 2026-12-07 ("Change performance to stats"): the card's tab reads Stats, as the current app's does. Its key stays "perf" (saved addresses).
+    var tabs = [["contract", "Contract"], ["perf", "Stats"], ["sched", "Schedule"]].concat(RS ? [["news", "News"]] : []).concat([["more", "More"]]);
     var body = tab === "perf" ? performanceTab(S, p) : tab === "news" && RS ? RS.profileTab(S, M, p, S.mflPlayerUrl ? S.mflPlayerUrl(p.id) : "") : tab === "sched" ? scheduleTab(S, p) : tab === "more" ? moreTab(S, p) : fa ? freeAgentContract(S) : contractTab(S, p);   // contract actions are in the Actions box above (actionsBlock)
     var top = '<div class="layer"><div class="scrim" data-act="close"></div><div class="sheet full phero" role="dialog" aria-modal="true" aria-label="Player profile: ' + esc(p.name) + '" tabindex="-1">' + hero(p, pills, !!S.submitMode);
     var head = injuryLine(S, p, tab) + actionsBlock(S, p);
