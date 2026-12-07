@@ -736,11 +736,11 @@ button.btnrow{cursor:pointer}
 
 /* Scores (Keith 11-28 "don't love the scroll bar"): the team's games as a fixed row, All matchups in a sheet */
 .scgames{display:flex;gap:6px;margin:0 0 8px}
-.scg{all:unset;box-sizing:border-box;cursor:pointer;flex:1 1 0;min-width:0;border:1px solid var(--bd);border-radius:10px;background:var(--sf);padding:6px 8px;display:flex;flex-direction:column;align-items:center;gap:1px;min-height:44px}
+.scg{all:unset;box-sizing:border-box;cursor:pointer;flex:1 1 0;min-width:0;border:1px solid var(--bd);border-radius:10px;background:var(--sf);padding:6px 4px;display:flex;flex-direction:column;align-items:center;gap:1px;min-height:44px}
 .scg .scgn{font-weight:700}
 .scg.on{border:2px solid var(--ac);background:var(--s2);background:color-mix(in srgb,var(--ac) 14%,var(--sf));box-shadow:0 0 0 2px var(--ac)}
 .scgn{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:700}
-.scgs{font-size:13px;font-variant-numeric:tabular-nums}
+.scgs{font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .scallb{margin:0 0 8px}.scallb.on{border-color:var(--ac)}
 .scamr{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:6px;width:100%;min-height:44px;border-top:1px solid var(--bd);font-size:13px}
 .scamr .in{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.scamr .in.r{text-align:right}
@@ -1370,7 +1370,7 @@ button:not(:disabled):not([aria-disabled="true"]):active{background-color:var(--
 /* Keith 2026-12-04 ("these look off center and likely could use their own box"): the links are one bordered strip of equal, centered cells,
    like the switches; "All matchups" no longer carries the old button's bottom margin (that set it higher than its neighbor) */
 /* Keith 2026-12-06 (layout D): one quiet row of text links (no box, no heading), set apart from the game cards by spacing and weight */
-.sclinks{display:flex;flex-wrap:wrap;align-items:center;column-gap:16px;margin:2px 0 6px}
+.sclinks{display:flex;flex-wrap:wrap;align-items:center;column-gap:12px;margin:2px 0 6px}
 .sclinks .link{min-height:44px;margin:0;padding:0;border:0;background:transparent;display:inline-flex;align-items:center;font-size:13px;font-weight:500;line-height:1.2;color:var(--ac);white-space:nowrap}
 .sclinks .link.on{color:var(--tx)}
 /* the header's Week label is the week picker */
