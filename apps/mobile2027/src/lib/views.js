@@ -831,7 +831,11 @@
     if (earnOpen) {
       var eb;
       if (!ok || !row) eb = "Not available yet.";
-      else if (e.kind === "amount") eb = "<b>" + money(e.amount) + "</b> = " + money(row.prior_earned) + " from played years + " + money(row.current_year_earned) + " this season (" + (row.acquisition_week ? "picked up Week " + esc(row.acquisition_week) + ", " : "") + esc(row.eligible_weeks) + " eligible weeks).";
+      else if (e.kind === "amount") {
+        var sw = C.startWeek(row, C.history(p, season).restructured);
+        eb = "<b>" + money(e.amount) + "</b> = " + money(row.prior_earned) + " from played years + " + money(row.current_year_earned) + " this season (" + esc(row.eligible_weeks) + (row.eligible_weeks === 1 ? " eligible week)." : " eligible weeks).") +
+          (sw ? (sw.began ? " Contract began Week " : " This season’s weeks start at Week ") + esc(sw.week) + "." : "");
+      }
       else if (e.kind === "rule") eb = "<b>Full-year rule.</b> A contract paying the minimum every year has no weekly earned amount.";
       else if (e.kind === "na") eb = "<b>Not applicable.</b> A one-year waiver pickup of $4K or less has no earned amount.";
       else eb = "<b>Not available.</b> " + esc(e.why);

@@ -1,7 +1,9 @@
 // UPS 2.0 weekly earnings and guarantee timing (Keith 2026-12-06, contracts item 1): the weekly figure is 1.0's "Per Wk"; the full-earn week is
 // only the Worker's full_earn; the cap season is only the Worker's charge.
 //   node tests/mobile2027_contracts_earnings.test.mjs
+import fs from "node:fs";
 import path from "node:path";
+import vm from "node:vm";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { t, test, run } from "./fixtures/mini_test.mjs";
@@ -69,6 +71,33 @@ test("outside the guarantee rule there is no guarantee line, and the weekly line
   const s = S(ROW({ basis: "full_year_1k_contract", penalty: 1000, guaranteed: 1000, earned: null, earned_rule: "full_year_sub_5k", current_year_salary: 1000, cl: 2, tcv: 2000, years_remaining: 2, full_earn: null }));
   t.equal(TV.guaranteeFacts(s, g(s)), "");
   t.equal(text(TV.weeklyFacts(s, { id: "1", salary: 1000 })), "Earns each week $1K a year No weekly amount under this rule.");
+});
+
+test("start week (item 3): the contract began then only in its first season with no restructure; a trade changes nothing; never a pickup claim", () => {
+  t.deepEqual(C.startWeek({ acquisition_week: 5, years_played: 0 }, null), { began: true, week: 5 });
+  t.deepEqual(C.startWeek({ acquisition_week: 5, years_played: 1 }, null), { began: false, week: 5 });
+  t.deepEqual(C.startWeek({ acquisition_week: 5, years_played: 0 }, 2026), { began: false, week: 5 });
+  t.deepEqual(C.startWeek({ acquisition_week: 5 }, null), { began: false, week: 5 }, "an unknown number of played years claims nothing");
+  for (const w of [null, undefined, 0, 1, 18, "5"]) t.equal(C.startWeek({ acquisition_week: w, years_played: 0 }, null), null, String(w));
+  t.equal(C.startWeek(null, null), null);
+  const views = fs.readFileSync(path.join(SRC, "views.js"), "utf8");
+  t.doesNotMatch(views, /picked up Week/i);
+});
+
+test("start week (item 3): the player card says it, for a player who arrived by trade too", () => {
+  const box = { window: {} }; vm.runInNewContext(fs.readFileSync(path.join(SRC, "..", "recorded_data.js"), "utf8"), box);
+  const routes = box.window.UPS2027_RECORDED.routes, route = (f) => routes[Object.keys(routes).find((k) => k.indexOf(f) >= 0)];
+  const M = require(path.join(SRC, "model.js")), V = require(path.join(SRC, "views.js"));
+  const model = M.build(route("/roster-workbench?"), null, null, 11, 2026);
+  const p = model.teams[0].players.find((x) => C.history(x, 2026).restructured == null && x.years > 0);
+  const card = (over) => text(V.app({ model, load: { core: "ok", coreNotes: [] }, ns: { state: "idle" }, teamId: p.franchiseId, tab: "team", sub: "contracts", view: "lineup", open: {}, flags: { earned: true }, profile: { pid: p.id, tab: "contract" }, sheet: null, skin: "system", vib: "1", build: "test", requestLog: [], gdef: "needs", wk: null,
+    intel: { mu: {}, wk: {}, scores: {}, players: { state: "ok", data: { byId: {} }, at: 1 } }, ct: { f: "all", l: "all", s: "exp", y: 0, d: 1, open: {}, hist: {}, bd: false, cat: {}, ns: false }, requestSummary: { requests: 0, ok: 0, failed: 0, refused: 0, nonGet: 0 },
+    penalty: { state: "ok", data: { [p.id]: ROW({ earned: 6769, prior_earned: 0, current_year_earned: 6769, eligible_weeks: 13, acquisition_week: 5, years_played: 0, ...over }) }, meta: { season: "2026", earnedThroughWeek: 12 } } }));
+  p.acquisition = "Trade";
+  t.match(card({}), /this season \(13 eligible weeks\)\. Contract began Week 5\. Counted through Week 12\./);
+  t.match(card({ years_played: 1 }), /This season’s weeks start at Week 5\./);
+  t.match(card({ acquisition_week: null, eligible_weeks: 17 }), /this season \(17 eligible weeks\)\. Counted through Week 12\./);
+  t.match(card({ eligible_weeks: 1, acquisition_week: 17 }), /\(1 eligible week\)\./);
 });
 
 await run("mobile2027_contracts_earnings");
