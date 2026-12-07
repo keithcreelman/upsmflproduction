@@ -1737,4 +1737,60 @@ test("Optimal and the swap list use the row's number: a Questionable player coun
   t.equal(a.W.posts.length, 0);
 });
 
+// ---- parity item 4 (Keith 2026-12-06): "Use MFL injury status outside live games. During a game, if the official NFL report rules a player Out,
+// stop projecting further points for that player on Scores. Projected finish should equal actual points to date, while MFL can still update
+// credited points or stat corrections." LIVE(): 16080 Shaheed and 13635 are mid-game, 17051 Judkins is yet to play, 15698 Purdy is over.
+const STAT = (players, feed = {}) => ({ ok: true, season: 2026, report_feed: Object.assign({ ok: true, current: true, week: WK, teams_mfl: [] }, feed), roster_feed: { ok: true, week: WK }, mfl_feed: { ok: true, week: WK }, players, mapped_mfl_ids: [] });
+const mfl = (status) => ({ status, week: WK }), rep = (status) => ({ status });
+const INJ4 = () => STAT({ "16080": { mfl: mfl("Questionable"), report: rep("Out") }, "17051": { mfl: mfl("Out") }, "13635": { mfl: mfl("Out") } });
+const openScores = async (a) => { await a.click({ "data-act": "nav", "data-v": "league" }); await tick(80); };
+const statusReads = (a) => a.calls.filter((c) => c.path === "/api/player-status").length;
+const tagged = (h) => [...h.matchAll(/data-pid="(\d+)"[^>]*>[^<]*<\/button> <span class="scinj">([^<]*)<\/span>/g)].map((m) => m[1] + " " + m[2]).sort();
+
+test("Injury status on Scores: MFL before kickoff, the official report in the game, and Out in a game stops at the points to date", async () => {
+  const a = await boot2({ status: INJ4() }); await openScores(a);
+  t.deepEqual(tagged(a.html()), ["16080 OUT", "17051 OUT"], "Shaheed from the report (MFL had him Questionable), Judkins from MFL; MFL's lapsed Out on a player mid-game is dropped");
+  await openLineup(a);
+  t.match(lineupRow(a.html(), "Rashid Shaheed"), /8\.0 Proj 8\.0/, "projected finish = points to date");
+  t.match(a.html(), /<div class="lsn"><b aria-label="28\.5 points">28\.5<\/b><small class="mu">Proj 28\.5[^<]*<\/small><\/div>/, "was Proj 43.8: nothing more from either");
+  const live = LIVE(); for (const m of live.liveScoring.matchup) for (const f of m.franchise) for (const p of f.players.player) if (p.id === "16080") { p.score = "9.4"; f.score = "29.9"; }
+  a.W.live = live; a.W.skew = 31000;
+  await openScores(a); await openLineup(a);
+  t.match(lineupRow(a.html(), "Rashid Shaheed"), /9\.4 Proj 9\.4/, "an MFL correction moves both");
+  t.equal(a.W.posts.length, 0);
+});
+
+test("Injury status on Scores: a report-only Out waits for kickoff; Retired and other roster designations count either way", async () => {
+  const a = await boot2({ status: STAT({ "17051": { report: rep("Out") } }) }); await openScores(a);
+  t.deepEqual(tagged(a.html()), [], "yet to play, MFL has nothing"); await openLineup(a);
+  t.match(a.html(), /<small class="mu">Proj 43\.8/);
+  const b = await boot2({ status: STAT({ "17051": { roster: { chip: "RET", label: "Retired" } }, "16080": { roster: { chip: "SUSP", label: "Suspended" } } }) }); await openScores(b);
+  t.deepEqual(tagged(b.html()), ["16080 SUSP", "17051 RET"]); await openLineup(b);
+  t.match(b.html(), /<small class="mu">Proj 28\.5/);
+});
+
+test("Injury status on Scores: without a current report, players in a game get no tag or discount and one line says so", async () => {
+  for (const feed of [{ current: false }, { week: WK - 1 }]) {
+    const a = await boot2({ status: STAT(INJ4().players, feed) }); await openScores(a);
+    t.deepEqual(tagged(a.html()), ["17051 OUT"], JSON.stringify(feed) + ": still MFL for the one yet to play");
+    t.match(text(a.html()), /Injury report unavailable, so players in a game get no Q\/D\/OUT tag or discount\./);
+    await openLineup(a); t.match(a.html(), /<small class="mu">Proj 33\.8/, "28.5 + Shaheed's 5.3 left");
+  }
+  const ok = await boot2({ status: INJ4() }); await openScores(ok);
+  t.doesNotMatch(text(ok.html()), /Injury report unavailable|couldn’t be loaded/);
+  const none = await boot2(); await openScores(none);
+  t.match(text(none.html()), /Injury status couldn’t be loaded, so Scores has no injury tags or discounts\./);
+});
+
+test("Injury status on Scores: the refresh re-reads it once the kept answer is old, and a report past five minutes is not used in a game", async () => {
+  const a = await boot2({ status: INJ4() }); await openScores(a);
+  const first = statusReads(a);
+  a.W.skew = 31000; await openLineup(a); await openScores(a);
+  t.equal(statusReads(a), first, "kept: no second read half a minute later");
+  a.W.status = STAT({ "16080": {} }); a.W.skew = 6 * 60 * 1000;
+  await openLineup(a); await openScores(a);
+  t.equal(statusReads(a), first + 1, "read again");
+  t.deepEqual(tagged(a.html()), [], "the newer report no longer has him");
+});
+
 await run("mobile2027_r15_scores");

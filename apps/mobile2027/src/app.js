@@ -1453,6 +1453,7 @@
       render(true); return;   // the refresh timer is left as it is: it follows the current week (Home still refreshes)
     }
     mkProj(false); mkGames(false);
+    ensureStatus(false);   // injury status moves Scores (parity item 4): asked with each refresh, re-read only once the kept answer is 4.5 minutes old
     if (r.state === "loading" || r.busy) return;
     if (!force && r.state === "ok" && r.data && r.data.week === wk && Date.now() - r.at < 30000) { scSchedule(); return; }
     if (r.state === "ok") r.busy = true; else S.sc.live = { state: "loading" };
