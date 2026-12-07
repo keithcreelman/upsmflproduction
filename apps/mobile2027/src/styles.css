@@ -1438,4 +1438,5 @@ button:not(:disabled):not([aria-disabled="true"]):active{background-color:var(--
 .lsn{flex:0 0 auto;text-align:right;font-variant-numeric:tabular-nums}
 .lsn b{display:block;font-size:32px;line-height:1.15}.lsn small{display:block;font-size:12px}
 .rx .rt.lpt{min-width:52px}.rx .rt.lpt .scpb{justify-content:flex-end;font-size:15px}.rx .rt.lpt.on .scpb{color:var(--ok)}
+.lln{display:block}.llock{font-weight:700}
 .lst{font-size:12px;letter-spacing:.04em;text-transform:uppercase}.lst.lv{color:var(--ok)}.lst.fn{color:var(--mu)}.lst.en{color:var(--wn,var(--mu))}

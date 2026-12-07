@@ -1591,8 +1591,8 @@ test("Team › Lineup: the starters' total over the projected finish, and each r
   const a = await boot2(); await openLineup(a);
   t.match(a.html(), /<div class="lsn"><b aria-label="28\.5 points">28\.5<\/b><small class="mu">Proj 43\.8[^<]*<\/small><\/div>/, "the same 28.5 and 43.8 as the Scores header and Home");
   t.doesNotMatch(text(a.html()), /Starting lineup · \d+\/18 · Proj\./, "the older projection-only total isn't repeated beside it");
-  t.match(lineupRow(a.html(), "Brock Purdy"), /Final W 27-20 .*20\.5 Pregame 18\.0/);
-  t.match(lineupRow(a.html(), "Rashid Shaheed"), /Live Q3 5:00 · 20-27 .*8\.0 Proj 13\.3/);
+  t.match(lineupRow(a.html(), "Brock Purdy"), /Final · 🔒 Locked W 27-20 .*20\.5 Pregame 18\.0/);
+  t.match(lineupRow(a.html(), "Rashid Shaheed"), /Live(?: · 🔒 Locked)? Q3 5:00 · 20-27 .*8\.0 Proj 13\.3/);
   t.match(lineupRow(a.html(), "Quinshon Judkins"), /vs PIT.*– Proj 10\.0/, "not played: a dash, not 0.0");
   t.doesNotMatch(lineupRow(a.html(), "Quinshon Judkins"), /Live|Final|Locked/);
   t.equal(a.W.liveReads.length, 1, "one live-scoring read, shared with Home and Scores");

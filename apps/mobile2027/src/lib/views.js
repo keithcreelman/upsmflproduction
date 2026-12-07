@@ -190,11 +190,12 @@
     if (lv) {
       right = '<div class="rt lpt' + (lv.on ? " on" : "") + '"><button class="scpb' + (lv.pre ? " scpre" : "") + '" data-act="scbd" data-cur="1" data-pid="' + esc(p.id) + '" aria-label="' + esc(p.name + (lv.pre ? ": not played yet" : ": " + lv.pts + " points") + ". Show the stats") + '">' + lv.pts + "</button>" +
         '<span class="mu sm">' + esc(lv.proj) + "</span></div>";
-      if (lv.tag) small = nw(team) + ' · <b class="lst ' + lv.cls + '">' + lv.tag + "</b>" + (lv.line ? " " + nw(esc(lv.line)) : "");
     }
     if (o.live && !past && S.view === "lineup" && p.status === "active") {
-      var lk = PL.lockOf(S, p, wk);
-      if (lk.locked && /started|final/i.test(lk.why)) chips.push(chip("lock", "🔒 Locked"));   // "not loaded" or "not known" is not a lock to announce
+      // the lock sits on the status line (no extra row line); "game times not loaded" or "game not known" is not a lock to announce
+      var lk = PL.lockOf(S, p, wk), lock = lk.locked && /started|final/i.test(lk.why) ? " · " + nw('<span class="llock">🔒 Locked</span>') : "";
+      if (lv && lv.tag) small = nw(team) + ' · <b class="lst ' + lv.cls + '">' + lv.tag + "</b>" + lock + (lv.line ? ' <span class="lln">' + esc(lv.line) + "</span>" : "");
+      else small += lock;
     }
     if (o.planned) chips.push(chip("pl", esc(o.planned)));   // R12: a slot the plan changed ("Planned"), or a recorded starter the plan benched ("Was starting")
     if (!past) {
