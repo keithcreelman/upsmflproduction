@@ -999,6 +999,7 @@
     var used = p.taxi && p.taxi.used, max = (p.taxi && p.taxi.max) || 3;
     var dc = mv.act === "drop_player" ? dropCheck(S, p) : null;
     if (dc && !dc.ok) return "";
+    var cap = S.marketUi && S.marketUi.moveCapText ? S.marketUi.moveCapText(S, p, mv.act) : "";
     var what = dc ? (dc.penalty > 0 ? "Cut penalty " + F.money(dc.penalty) + " · " + dc.season + " cap." : "No cut penalty.") :
       mv.act === "deactivate_ir" ? "50% of his salary counts while on IR." :
       mv.act === "activate_ir" ? "His full salary counts again." :
@@ -1008,6 +1009,8 @@
       "Call-up " + (used + 1) + " of " + max + ".";
     return '<div class="layer ctrl"><div class="scrim"></div><div class="rm wn" role="alertdialog" aria-modal="true" aria-labelledby="mv-t" tabindex="-1">' +
       '<h2 id="mv-t">' + esc(MOVE_LABEL[mv.act]) + "?</h2><p>" + esc(p.name) + "</p><p>" + esc(what) + "</p>" +
+      // Item 3: this season's cap space before and after the move, and that a drop is final
+      (cap ? "<p>" + esc(cap) + "</p>" : "") + (dc ? "<p>Can’t be undone.</p>" : "") +
       '<button class="rmok" data-act="moveconfirm">' + esc(MOVE_LABEL[mv.act]) + '</button><button class="btn blk" data-act="movecancel">Cancel</button></div></div>';
   }
   function require_photo(p) { return P.chain(p.espnId, p.id); }
