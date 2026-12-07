@@ -1,4 +1,5 @@
-import { futureLineupWeek, lineupWeekFromReads, liveScoringHasGamesLeft, currentLineupWeekCheck, mflLineupPageUrl } from "./lineup_week.js";
+import { futureLineupWeek, lineupWeekFromReads, liveScoringHasGamesLeft, currentLineupWeekCheck, mflLineupPageUrl,
+  lineupWriteOutcome, lineupUncertainAlert, lineupUncertainIncident, LINEUP_UNCERTAIN_ERROR } from "./lineup_week.js";
 import { depthParams, readDepth, readDepthAll, newsParams, readNews, newsCache } from "./nfl_research.js";
 import { reportedParams, readReported } from "./nfl_reported.js";
 import { handleHallRequest } from "./hall.js";
@@ -17513,6 +17514,7 @@ const upsWorker = {
           form.set("W", String(week));   // never MFL's default week (Keith 2026-12-06)
           let mflResp = "";
           let mflStatus = 0;
+          let mflThrew = "";
           try {
             const r = await fetch(importUrl, {
               method: "POST",
@@ -17531,19 +17533,36 @@ const upsWorker = {
             mflStatus = r.status;
             mflResp = await r.text();
           } catch (e) {
-            return jsonOut(502, { ok: false, error: `MFL fetch failed: ${e?.message || String(e)}`, ...weekDiag });
+            mflThrew = String(e?.message || e || "no response");
           }
           // MFL returns 200 even for some validation errors — sniff the body.
           // 3xx is treated as failure here because we set redirect:"manual"
           // (any 302 would no-op via POST→GET if we followed it; surface it
           // instead so the failure is loud).
-          const mflOk = mflStatus >= 200 && mflStatus < 300 && !/error/i.test(mflResp);
+          // Keith 2026-12-06 (item 2): no answer, a timeout or a 5xx is NOT a rejection: the POST may have reached MFL. The owner is told
+          // to check MFL before retrying, and the commissioner gets ONE DM per incident (same team, week and starters = same incident for 24 h).
+          // An ordinary rejection (MFL answered and said why) is the owner's to fix and alerts nobody.
+          const outcome = lineupWriteOutcome({ threw: !!mflThrew, status: mflStatus, text: mflResp });
+          if (outcome.kind === "uncertain") {
+            const client = ({ classic: "the Classic app", gameday: "Game Day", ups2: "UPS 2.0" })[safeStr(body.client || "")] || "";
+            const inc = lineupUncertainIncident({ franchiseId: fidReq, season: year, week, starters });
+            let alerted = 0;
+            try {
+              alerted = await dmCommishOncePerBatch(env, inc.alertKey, inc.batch, lineupUncertainAlert({ franchiseId: fidReq,
+                franchiseName: det && det.franchise_name, season: year, week, leagueId, why: outcome.why, starterCount: starters.length, page: client }));
+            } catch (e) { console.warn("[submit-lineup] uncertain-write alert failed:", e?.message || String(e)); }
+            console.warn("[submit-lineup] write uncertain:", fidReq, "week", week, outcome.why, mflThrew ? "(" + mflThrew.slice(0, 120) + ")" : "");
+            return jsonOut(502, { ok: false, code: "write_uncertain", error: LINEUP_UNCERTAIN_ERROR, why: outcome.why,
+              native_link: mflLineupPageUrl(year, leagueId), commish_alerted: alerted > 0, mfl_status: mflStatus, ...weekDiag });
+          }
+          const mflOk = outcome.kind === "saved";
           let parsed = null;
           try { parsed = JSON.parse(mflResp); } catch (_) { /* keep raw text */ }
           if (!mflOk) {
             const errMsg = (parsed && (parsed.error?.$t || parsed.error)) || mflResp.slice(0, 400);
             return jsonOut(mflStatus || 502, {
               ok: false,
+              code: "mfl_rejected",
               // Readable (see mflReadableError); MFL's raw reply stays in mfl_response.
               error: mflReadableError(errMsg) || String(errMsg || "MFL rejected lineup"),
               mfl_status: mflStatus,

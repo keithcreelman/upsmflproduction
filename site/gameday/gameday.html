@@ -1459,6 +1459,19 @@
     catch (e) { try { dlg.scrollIntoView(); } catch (e2) {} }
   }
 
+  // MFL's lineup page for this league (the same address the worker gives as native_link).
+  function mflLineupHref() {
+    return "https://www48.myfantasyleague.com/" + encodeURIComponent(CTX.year) + "/lineup?L=" + encodeURIComponent(CTX.leagueId);
+  }
+  // A save MFL may or may not have taken: the shared amber dialog with "Check on MFL" (site/shared/lineup_result_modal.js uncertain()).
+  function showUncertainModal(o) {
+    closeLineupModal();
+    var anchor = document.getElementById("gd-submit") || document.getElementById("gd-content");
+    if (RM && RM.uncertain) { RM.uncertain({ reason: o.detail, href: o.href, alerted: o.alerted, anchor: anchor }); return; }
+    showLineupModal("err", "Couldn't confirm your lineup", "It may or may not have saved on MFL. Check on MFL before you try again.", o.detail,
+      "Open your lineup on MFL (" + o.href + ") before you try again.");
+  }
+
   function submitLineup() {
     if (STATE.submitting) return;
     var fid = STATE.viewerFranchiseId; if (!fid) return;
@@ -1479,7 +1492,7 @@
     // computed `wk` and then dropped it until 2026-08-10; mobile
     // (site/m/views/lineup.js) has always sent it.
     fetch(url, { method: "POST", mode: "cors", credentials: "omit",
-      headers: { "Content-Type": "application/json" }, body: JSON.stringify({ franchiseId: fid, week: wk, starters: starters }) })
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify({ franchiseId: fid, week: wk, starters: starters, client: "gameday" }) })
       .then(function (r) { return r.json().then(function (j) { return { status: r.status, body: j }; }); })
       .then(function (resp) {
         if (resp.body && resp.body.ok) {
@@ -1511,6 +1524,12 @@
           // Keith 2026-12-06: the worker refuses BEFORE MFL when it can't verify the week (or the page's week isn't MFL's week), so
           // "MFL rejected it" would be wrong: nothing reached MFL.
           var weekRefused = /^week_(unverified|changed)$/.test(String(resp.body && resp.body.code || "")), weekCode = String(resp.body && resp.body.code || "");
+          // Keith 2026-12-06 (item 2): MFL didn't clearly answer the write, so it may have saved. Check on MFL before retrying.
+          if (weekCode === "write_uncertain") {
+            STATE.message = { kind: "err", text: "Couldn't confirm your lineup. Check on MFL before you try again." };
+            outcome = { kind: "uncertain", detail: String(resp.body.why || ""), href: resp.body.native_link || mflLineupHref(), alerted: !!resp.body.commish_alerted };
+            return;
+          }
           // Keith 2026-12-06 (#1648 review): a week rollover shows what Classic shows: nothing was sent, and the worker's reason with the real
           // weeks ("Week 13 is over; MFL is now on Week 14. ... Reload to set your Week 14 lineup."). No generic "Fix the issue and submit
           // again": submitting again before a reload is refused again. This error only; week_unverified keeps the generic hint.
@@ -1524,18 +1543,16 @@
         }
       })
       .catch(function (e) {
-        var m = "Submit failed: " + (e && e.message || e);
-        STATE.message = { kind: "err", text: m };
-        // Network/CORS failure: we never got an answer, so we cannot claim the
-        // lineup did or did not save. Say exactly that rather than guessing.
-        outcome = { kind: "err", title: "Couldn't reach MFL",
-                    body: "The lineup may or may not have saved. Reload Game Day and check your starters before kickoff.",
-                    detail: m };
+        STATE.message = { kind: "err", text: "Couldn't confirm your lineup. Check on MFL before you try again." };
+        // Network/CORS failure: we never got an answer, so we cannot claim the lineup did or did not save (Keith 2026-12-06, item 2: the
+        // same dialog as Classic and 2.0). The page can't alert the commissioner; the worker alerts when IT saw MFL fail to answer.
+        outcome = { kind: "uncertain", detail: "No answer from the UPS server (" + String(e && e.message || e || "no response") + ")", href: mflLineupHref(), alerted: false };
       })
       .then(function () {
         STATE.submitting = false;
         rerender();
-        if (outcome) showLineupModal(outcome.kind, outcome.title, outcome.body, outcome.detail, outcome.hint);
+        if (outcome && outcome.kind === "uncertain") showUncertainModal(outcome);
+        else if (outcome) showLineupModal(outcome.kind, outcome.title, outcome.body, outcome.detail, outcome.hint);
       });
   }
 

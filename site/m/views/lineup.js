@@ -1005,8 +1005,9 @@
       mode: "cors",
       credentials: "omit",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ franchiseId: fid, week: luWeek, starters: starters })
+      body: JSON.stringify({ franchiseId: fid, week: luWeek, starters: starters, client: "classic" })
     }).then(function (r) {
+      // A reply that isn't JSON (an edge error page) lands in .catch: unconfirmed, like no answer at all.
       return r.json().then(function (j) { return { status: r.status, body: j }; });
     }).then(function (resp) {
       if (resp.body && resp.body.ok) {
@@ -1023,23 +1024,37 @@
                  || ("HTTP " + resp.status);
         M.state.lineupMessage = { kind: "err", text: String(err) };
         var why = RM ? RM.explain(err) : { reason: String(err), hint: "" };
+        // Keith 2026-12-06 (item 2): MFL didn't clearly answer the write, so it may have saved. Check on MFL before retrying.
+        if (String(resp.body && resp.body.code || "") === "write_uncertain") {
+          M.state.lineupMessage = { kind: "err", text: "Couldn't confirm your lineup. Check on MFL before you try again." };
+          outcome = { uncertain: true, reason: String(resp.body && resp.body.why || ("HTTP " + resp.status)), href: (resp.body && resp.body.native_link) || mflLineupHref(),
+            alerted: !!(resp.body && resp.body.commish_alerted) };
         // Keith 2026-12-06: the worker refuses BEFORE MFL when it can't verify the week (or this screen's week isn't MFL's week).
-        if (/^week_(unverified|changed)$/.test(String(resp.body && resp.body.code || ""))) {
+        } else if (/^week_(unverified|changed)$/.test(String(resp.body && resp.body.code || ""))) {
           outcome = { ok: false, title: "Lineup NOT sent", body: "Nothing was sent to MFL, so your lineup there is unchanged.", reason: String(err), hint: "" };
         } else {
           outcome = { ok: false, title: "Lineup NOT submitted", body: "MFL did not accept this lineup.", reason: why.reason, hint: why.hint };
         }
       }
     }).catch(function (e) {
-      M.state.lineupMessage = { kind: "err", text: "Submit failed: " + (e && e.message || e) };
-      // No answer at all: we cannot say it did or did not save, so we say exactly that.
-      outcome = { ok: false, title: "Couldn't reach MFL", body: "The lineup may or may not have saved.",
-        reason: String(e && e.message || e || "No response"), hint: "Open this screen again and check your starters before kickoff." };
+      M.state.lineupMessage = { kind: "err", text: "Couldn't confirm your lineup. Check on MFL before you try again." };
+      // No answer at all: it may have reached MFL, so we cannot say it did or did not save (Keith 2026-12-06, item 2). The page can't alert the
+      // commissioner from here; the worker alerts when IT saw MFL fail to answer.
+      outcome = { uncertain: true, reason: "No answer from the UPS server (" + String(e && e.message || e || "no response") + ")", href: mflLineupHref(), alerted: false };
     }).then(function () {
       M.state.lineupSubmitting = false;
       renderRoute();
-      if (outcome && RM) RM.show(outcome);
+      if (outcome && RM) {
+        if (outcome.uncertain) RM.uncertain({ reason: outcome.reason, href: outcome.href, alerted: outcome.alerted });
+        else RM.show(outcome);
+      }
     });
+  }
+
+  // MFL's lineup page for this league (the same address the worker gives as native_link).
+  function mflLineupHref() {
+    var c = (M.state && M.state.ctx) || {};
+    return "https://www48.myfantasyleague.com/" + encodeURIComponent(String(c.year || "")) + "/lineup?L=" + encodeURIComponent(String(c.leagueId || "74598"));
   }
 
   function renderRoute() { M.route.renderRoute(); }

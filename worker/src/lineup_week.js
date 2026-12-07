@@ -93,3 +93,45 @@ export function currentLineupWeekCheck({ resolved, intent, requested }) {
   }
   return null;
 }
+
+// ── A lineup write MFL didn't clearly answer (Keith 2026-12-06, item 2: "if a lineup save may have reached MFL but we can't confirm it,
+// show 'Couldn't confirm your lineup' and a 'Check on MFL' button ... one commissioner alert per incident. For ordinary lineup rejections,
+// explain what to fix without sending an alert.") ──
+//
+// lineupWriteOutcome: what MFL's answer to import?TYPE=lineup means. Pure.
+//   threw   the fetch itself failed (timeout, dropped connection): the POST may still have reached MFL
+//   status  MFL's HTTP status (0 when there was none)
+//   text    MFL's reply body
+// Returns { kind: "saved" | "rejected" | "uncertain", why }.
+//   saved      2xx and no error in the reply
+//   rejected   MFL answered and said no (2xx with an error, any 3xx or 4xx except 408): nothing changed on MFL; the owner fixes it and resubmits
+//   uncertain  no answer, 408, or 5xx: MFL may have saved it before failing, so nobody can say either way
+export function lineupWriteOutcome({ threw, status, text }) {
+  const st = Number(status) || 0;
+  if (threw || st === 0) return { kind: "uncertain", why: "MFL didn't answer" };
+  if (st === 408 || st >= 500) return { kind: "uncertain", why: "MFL answered HTTP " + st };
+  if (st >= 200 && st < 300 && !/error/i.test(String(text || ""))) return { kind: "saved", why: "" };
+  return { kind: "rejected", why: "MFL answered HTTP " + st };
+}
+
+// The owner-facing answer for an uncertain write. One wording for every page (Classic, Game Day and 2.0 show the same dialog).
+export const LINEUP_UNCERTAIN_ERROR = "MFL didn't confirm this lineup. It may or may not have saved. Check on MFL before you try again.";
+
+// The commissioner's DM for one uncertain write. Pure. No cookie, no MFL user id, no raw MFL reply: who, which week, what happened, where to look.
+export function lineupUncertainAlert({ franchiseId, franchiseName, season, week, leagueId, why, starterCount, page }) {
+  const team = (String(franchiseName || "").trim() || "Franchise") + " (" + String(franchiseId || "?") + ")";
+  const n = Number(starterCount) || 0;
+  return [
+    "⚠️ **Lineup save not confirmed** · " + team + " · Week " + String(week || "?") + ", " + String(season || ""),
+    "The lineup was sent to MFL, but " + String(why || "MFL didn't answer") + ", so it may or may not have saved.",
+    "Sent from " + String(page || "a UPS page") + ": " + n + " starter" + (n === 1 ? "" : "s") + ".",
+    "The owner was told: \"Couldn't confirm your lineup. Check on MFL before you try again.\"",
+    "Check this team's Week " + String(week || "?") + " lineup on MFL: https://www48.myfantasyleague.com/" + encodeURIComponent(String(season || "")) +
+      "/home/" + encodeURIComponent(String(leagueId || "")),
+  ].join("\n");
+}
+
+// One alert per incident: the same team, week and starters again (a retry) is the same incident for 24 hours (dmCommishOncePerBatch).
+export function lineupUncertainIncident({ franchiseId, season, week, starters }) {
+  return { alertKey: "lineup_uncertain_" + String(franchiseId || ""), batch: ["wk:" + String(season || "") + "-" + String(week || "")].concat((starters || []).map(String)) };
+}
