@@ -1126,6 +1126,8 @@
         team: U.safeStr(p && p.team),
         salary: r.salary,
         contractYear: r.contractYear,
+        // IR and taxi players hold no active spot (canon §B1): dropping one opens none
+        activeSlot: !/ir|injured|taxi/i.test(U.safeStr(r.status)),
         penaltyAmt: pAmt,
         // the worker could not price this drop yet — NOT a $0 (see front_office_penalty.js)
         unpriced: unpriced,
@@ -1148,13 +1150,14 @@
       return '<span class="penalty unpriced">penalty under review</span>' +
         '<div class="after">Cap room after: unknown until it is priced</div>';
     }
-    var roomAfter = cap.capRoom + Math.max(0, r.salary) - r.penaltyAmt;
+    var c = DATA.capAfterDrop(r.id);
     // Not yet the worker's own number (its batch hasn't landed): the local estimate says so.
     var est = r.authoritative ? "" : "est. ";
+    var later = c.known && c.chargeSeason && c.chargeSeason !== String(M.state.ctx.year) ? " (" + c.chargeSeason + ")" : "";
     return (r.penaltyAmt > 0
-        ? '<span class="penalty">' + est + U.fmtUsd(r.penaltyAmt) + ' penalty</span>'
+        ? '<span class="penalty">' + est + U.fmtUsd(r.penaltyAmt) + ' penalty' + later + '</span>'
         : '<span class="penalty ok">' + est + 'no penalty</span>') +
-      '<div class="after">Cap room after: ' + est + U.fmtUsd(roomAfter) + '</div>';
+      '<div class="after">Cap room after: ' + (c.known ? (c.est ? "est. " : "") + U.fmtUsd(c.after) : "not known yet") + '</div>';
   }
 
   // ══ "No drop" gating ═══════════════════════════════════════════════════
@@ -1246,6 +1249,12 @@
       // included — a blind bid's price isn't settled until the run, and an
       // FCFS add is the league-default $1K WW.
       var selected = opts.selectedPid && String(opts.selectedPid) === String(r.id);
+      // An add at a full roster needs a drop that opens a spot; an IR or taxi player is shown, but can't be that drop.
+      if (opts.activeOnly && !r.activeSlot) {
+        return '<div class="ups-m-drop-row off" aria-disabled="true">' +
+          '<div class="body"><div class="name">' + U.escapeHtml(r.name) + '</div>' +
+          '<div class="sub">' + U.escapeHtml(r.pos) + ' · IR or taxi: opens no active spot</div></div></div>';
+      }
       return '<button class="ups-m-drop-row' + (selected ? " on" : "") + '" data-drop-pid="' + U.escapeHtml(r.id) + '">' +
         '<div class="body">' +
           '<div class="name">' + U.escapeHtml(r.name) + '</div>' +
@@ -1327,7 +1336,7 @@
     });
     var closeBtn = document.getElementById("ups-m-drop-close");
     if (closeBtn) closeBtn.addEventListener("click", closeDropSheet);
-    var rows = overlay.querySelectorAll(".ups-m-drop-row");
+    var rows = overlay.querySelectorAll("button.ups-m-drop-row");
     for (var i = 0; i < rows.length; i++) {
       rows[i].addEventListener("click", function () {
         var dropPid = this.getAttribute("data-drop-pid") || "";
@@ -3012,6 +3021,7 @@
       sub: 'Adding <strong>' + U.escapeHtml(nameForPid(pid)) + '</strong> — $1K, 1-year WW.' +
         (headroom ? '<br>' + U.escapeHtml(headroom) : ''),
       allowNone: !hr.full,
+      activeOnly: hr.full,
       noneSub: noneSub,
       // States the RULE, not a prediction of MFL's behaviour. `hr.max` is the
       // league's own ceiling; MFL's configured rosterSize is a separate number
@@ -3035,12 +3045,16 @@
   }
   function confirmFcfsAdd(addPid, dropPids) {
     var lines = ["Add " + nameForPid(addPid) + " now?", "", "$1,000 · 1-year WW contract."];
+    var capNow = DATA.capAfterDrop(dropPids[0] || "");
     if (dropPids.length) {
       dropPids.forEach(function (d) {
         lines.push("Drop " + nameForPid(d) + fcfsDropPenaltySuffix(dropPenalty(d)));
       });
     }
-    lines.push("", "This writes to MFL immediately.");
+    lines.push("", capNow.known
+      ? "Cap space: " + U.fmtUsdPrecise(capNow.room) + " → " + U.fmtUsdPrecise(capNow.after - 1000)
+      : "Cap space after: not known yet. MFL applies the cap.");
+    lines.push("", "This writes to MFL immediately." + (dropPids.length ? " A drop can't be undone." : ""));
     if (!window.confirm(lines.join("\n"))) return;
     M.ui.showToast("Adding " + nameForPid(addPid) + "…", "ok");
     M.waivers.submitFcfs({ addPid: addPid, dropPids: dropPids }).then(function (resp) {
@@ -3064,7 +3078,8 @@
           return;
         }
         var note = (resp && resp.contract_note) || "$1,000 · 1-yr WW";
-        M.ui.showToast(nameForPid(addPid) + " added ✓ — " + note, "ok");
+        var after = resp && resp.cap_after && resp.cap_after.known ? " Cap space now " + U.fmtUsdPrecise(resp.cap_after.room) + "." : "";
+        M.ui.showToast(nameForPid(addPid) + " added ✓ — " + note + after, "ok");
         renderRoute();
       });
     }).catch(function (err) {

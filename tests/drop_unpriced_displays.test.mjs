@@ -45,7 +45,9 @@ const ROSTER = [   // mobile roster rows (0008)
 const NOT_ZERO = /\$0\b|no penalty|No dead-cap penalty/;
 
 // ── mobile: the real front_office_penalty.js + the real view functions ──
-function mobile() {
+// chargeSeason: which season the worker charges a cut made now (today in-season: the next one). The cases below that expect the penalty in this
+// season's cap room are the offseason ones, before the FA Auction opens.
+function mobile(chargeSeason = "2026") {
   const APP = read("site/m/app.js");
   const ctx = vm.createContext({ console, setTimeout, clearTimeout, fetch: () => Promise.reject(new Error("no network")) });
   ctx.window = ctx; ctx.self = ctx;
@@ -61,6 +63,12 @@ function mobile() {
     dropPenaltyFor: (r, season) => ctx.UPS_FRONT_OFFICE.dropPenaltyFor(r, season),
     computeCap: () => ({ capAmount: 300000, capTotal: 290000, capRoom: 10000 }),
   };
+  // the real cap-after-drop rule, over the same stubbed cap and roster
+  ctx.state = { viewerFranchiseId: "0008", ctx: { year: "2026" }, capPenaltyMeta: { charge: { ok: true, applies_to_season: Number(chargeSeason) } } };
+  ctx.computeCap = ctx.DATA.computeCap; ctx.getRosterFor = (fid) => ctx.DATA.getRosterFor(fid);
+  ctx.dropPenaltyFor = (r, season) => ctx.DATA.dropPenaltyFor(r, season);
+  vm.runInContext("var safeStr = U.safeStr;\n" + sliceFn(APP, "function capAfterDrop("), ctx);
+  ctx.DATA.capAfterDrop = (pid) => ctx.capAfterDrop(pid);
   ctx.nameFor = (p) => "Player " + p.id;
   const P = read("site/m/views/players.js"), S = read("site/m/player_sheet.js");
   vm.runInContext(["function dropCandidateRows(", "function dropCandidateOrder(", "function dropRowPenaltyHtml(", "function dropPenalty(",
@@ -112,6 +120,21 @@ test("MOBILE player sheet: '(penalty under review)', and the drop confirmation s
   t.doesNotMatch(msg, /No dead-cap penalty|Estimated cap penalty: \$0|Room left/);
   m.run('handleDrop("17752", "Dohnte Meyers", ' + JSON.stringify(ROSTER[1]) + ', null)');
   t.match(m.confirms[1], /Estimated cap penalty: \$4\.5K/); t.match(m.confirms[1], /Room left: \$12K/, "a priced drop still previews its cap room");
+});
+
+test("MOBILE (roadmap item 3): a penalty charged to NEXT season doesn't come off this season's cap room; IR frees half, taxi nothing", () => {
+  const m = mobile("2027");
+  const rows = m.run("dropCandidateRows()");
+  const html = m.run("dropRowPenaltyHtml(" + JSON.stringify(rows.find((r) => r.id === "17752")) + ", DATA.computeCap())");
+  t.match(html, /\$4\.5K penalty \(2027\)/); t.match(html, /Cap room after: \$16K/, "$10,000 + $6,000; the penalty is 2027's");
+  m.run('handleDrop("17752", "Dohnte Meyers", ' + JSON.stringify(ROSTER[1]) + ', null)');
+  t.match(m.confirms[0], /The penalty goes on your 2027 cap\./); t.match(m.confirms[0], /Room left: \$16K/);
+  m.ctx.DATA.getRosterFor = () => [{ ...ROSTER[1], status: "INJURED_RESERVE" }];
+  t.equal(m.run('capAfterDrop("17752").after'), 13000, "IR: half of $6,000");
+  m.ctx.DATA.getRosterFor = () => [{ ...ROSTER[1], status: "TAXI_SQUAD" }];
+  t.equal(m.run('capAfterDrop("17752").after'), 10000, "taxi: nothing");
+  m.ctx.state.capPenaltyMeta = null;
+  t.equal(m.run('capAfterDrop("17752").known'), false, "charge season not read yet: no number");
 });
 
 test("MOBILE (Keith 2026-10-16): NO penalty back at all is 'under review' — never 'no penalty', never sorted cheapest, never a free cap preview", () => {

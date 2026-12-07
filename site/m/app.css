@@ -4387,6 +4387,7 @@ button.ups-m-busy::before,
 /* ----- Drop picker additions (selected row / "No drop" / estimate note) ----- */
 .ups-m-drop-row.on { box-shadow: inset 3px 0 0 var(--accent); background: var(--bg-elev2); }
 .ups-m-drop-row.none .name { color: var(--accent); }
+.ups-m-drop-row.off { opacity: .55; }
 /* Shown INSTEAD of the "No drop" row when the active roster is known-full —
    the option is withheld, so the reason has to take its place. Not a button:
    nothing here is selectable. */

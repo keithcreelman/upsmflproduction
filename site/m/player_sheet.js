@@ -2874,27 +2874,24 @@
     var penalty = DATA.dropPenaltyFor(rosterRow, window.UPS_MOBILE.state.ctx.year);
     var penaltyLine = dropConfirmPenaltyLine(penalty);
     // U6 — cap impact preview: show user the post-drop cap state before
-    // they commit. Drop removes the live salary and replaces it with the
-    // dead-cap penalty, so the net delta is (penalty - currentSalary).
-    //
-    // EXCEPT for EXPIRED players (cy=0): they were already coming off
-    // the cap at season end. Dropping an expiring player frees nothing
-    // new — cap delta is $0. Keith MobileNotesV1: "-1 cap charge doesn't
-    // make sense for a player that's expiring. He should count for $0
-    // this year since he's expiring."
-    var penaltyAmt = (penalty && typeof penalty.amount === "number") ? penalty.amount : 0;
-    var curSalary = Number(rosterRow && rosterRow.salary) || 0;
-    var cyRem = U.safeInt(rosterRow && rosterRow.contractYear, -1);
-    var capDelta = cyRem === 0 ? 0 : (penaltyAmt - curSalary);
+    // they commit. What comes off this season is the player's cap charge today
+    // (active in full, IR half, taxi and expired nothing); the penalty comes off
+    // it only when the worker charges it to this season (DATA.capAfterDrop).
     // An UNPRICED drop's cost is unknown — never previewed as if it were free. Nor is one with no penalty at all.
     var priced = !!penalty && !penalty.unpriced && typeof penalty.amount === "number";
-    var capLine = !priced ? "\nCap room after the drop: unknown until the penalty is priced." : capPreviewLine(capDelta);
+    var after = DATA.capAfterDrop(pid);
+    var later = after.known && after.chargeSeason !== String(window.UPS_MOBILE.state.ctx.year) && priced && penalty.amount > 0
+      ? "\nThe penalty goes on your " + after.chargeSeason + " cap." : "";
+    var capLine = !priced ? "\nCap room after the drop: unknown until the penalty is priced."
+      : !after.known ? "\nCap room after the drop: not known yet."
+      : later + capPreviewLine(after.cut - after.freed);
     if (!window.confirm("Drop " + name + "?" + penaltyLine + capLine + "\n\nThis writes to MFL and cannot be undone from the app.")) return;
     setBusy(btn, true, "Dropping…");
     ACT.submitDrop(pid, name).then(function (resp) {
       return ACT.reloadData().then(function () {
         setBusy(btn, false);
-        window.UPS_MOBILE.ui.showToast((resp && resp.message) || (name + " dropped ✓"), "ok");
+        var bal = resp && resp.cap_after && resp.cap_after.known ? " Cap space now " + U.fmtUsdPrecise(resp.cap_after.room) + "." : "";
+        window.UPS_MOBILE.ui.showToast(((resp && resp.message) || (name + " dropped ✓")) + bal, "ok");
         close();
         window.UPS_MOBILE.route.renderRoute();
       });
