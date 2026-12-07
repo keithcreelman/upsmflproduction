@@ -83,7 +83,9 @@ test("the dialog: amber '?', the message, the reason without 'Why:', the commiss
   t.match(a, /href="https:\/\/www48\.myfantasyleague\.com\/2026\/lineup\?L=74598" target="_blank" rel="noopener noreferrer">Check on MFL<\/a>/);
   const b = V.resultSheet({ submit: Object.assign({ alerted: false }, base) });
   t.doesNotMatch(b, /commissioner/);
-  t.match(APP, /if \(r\.uncertain\) \{ r\.link = S\.mflLineupUrl; r\.linkText = "Check on MFL"; \}/, "app.js gives every uncertain result the MFL lineup page");
+  t.match(APP, /if \(r\.uncertain\) \{ r\.link = mflLineupDetailsUrl\(t\.id, r\.week \|\| wk\); r\.linkText = "Check on MFL"; \}/, "every uncertain result gets this team's Lineup Details for the week sent");
+  t.match(APP, /"&O=210&FRANCHISE=" \+ encodeURIComponent\(String\(fid \|\| ""\)\) \+ "&W=" \+ encodeURIComponent\(String\(week \|\| ""\)\)/, "Lineup Details: this team, this week (Keith 2026-12-07)");
+  t.doesNotMatch(APP, /if \(r\.code === "week_unverified" \|\| r\.code === "week_changed"\) r\.link/, "a week refusal has no MFL button (Keith 2026-12-07)");
   t.match(SUBMIT, /client: "ups2"/);
 });
 

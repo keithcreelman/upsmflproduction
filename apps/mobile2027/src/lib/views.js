@@ -496,7 +496,7 @@
       '<h2 id="rm-t">' + esc(title) + '</h2><p id="rm-b">' + esc(r.text || "") + "</p>" +
       (r.reason ? '<div class="why">' + (r.uncertain ? "" : "<b>Why:</b> ") + esc(r.reason) + "</div>" : "") + (hint ? '<div class="hint">' + esc(hint) + "</div>" : "") +
       // Keith 2026-12-06: a direct MFL link in the error state (no permanent menu). Only MFL's own pages; the address is built by the app.
-      (r.link && /^https:\/\/www48\.myfantasyleague\.com\//.test(r.link) ? '<a class="btn blk rmmfl" href="' + esc(r.link) + '" target="_blank" rel="noopener noreferrer">' + esc(r.linkText || "Set it on MFL ↗") + "</a>" : "") +
+      (r.link && /^https:\/\/www48\.myfantasyleague\.com\//.test(r.link) ? '<a class="btn blk rmmfl" href="' + esc(r.link) + '" target="_blank" rel="noopener noreferrer">' + esc(r.linkText || "Check on MFL") + "</a>" : "") +
       '<button class="rmok" data-act="resultok">OK</button></div></div>';
   }
   // R13 F3: leaving the Lineup with changes not submitted (app.js leaveGuard holds the navigation)
