@@ -26,7 +26,9 @@
   // Keith 2026-11-28 phone review: "espn, yahoo, cbs they all show projected points". MFL's projection for the lineup week is shown and sorts first.
   // Keith 2026-11-28 ("Like this": Yahoo, ESPN and Sleeper lists): number columns on the right, sorted by tapping the column. No weekly score column
   // (Keith 2026-11-28: "I don't need to see their weekly score").
-  var SORTS = [["proj", "Proj"], ["pts", "Season"]];
+  // Parity item 6 (Keith's roadmap 2026-12-06): "Add PPG and Most Added sorts to Market." The columns still sort on a tap; the row above them
+  // offers all four. The second number column shows what the list is sorted by (Season unless PPG or Most added is chosen).
+  var SORTS = [["proj", "Proj"], ["pts", "Season"], ["ppg", "PPG"], ["added", "Most added"]];
   var PAGE = 40, STRIP = 15;
   function posText(p) { return p === "PK" ? "K" : p === "PN" ? "P" : p; }
   // Keith 2026-12-04 ("Market should also show the MFL injury status"): the same injury chip the Team roster draws (roster.js injuryChip, from
@@ -95,25 +97,39 @@
     var T = TV().seasonTable(S), rec = T.state === "ok" ? T.of(pid) : null, pts = rec && !rec.bad ? rec.total : null, ppg = rec && !rec.bad ? rec.ppg : null;
     var proj = m.proj.state === "ok" ? m.proj.data[pid] : null, hot = null;
     if (m.hot.state === "ok" && m.hot.data) m.hot.data.some(function (x) { if (x.id === String(pid)) { hot = x.pct; return true; } return false; });
-    return { id: String(pid), name: first(p.name), pos: p.pos, club: p.club, pts: pts == null ? null : pts, ppg: ppg == null ? null : ppg, proj: proj == null ? null : proj, hot: hot };
+    var wks = rec && !rec.bad ? rec.games : null;
+    return { id: String(pid), name: first(p.name), pos: p.pos, club: p.club, pts: pts == null ? null : pts, ppg: ppg == null ? null : ppg, games: wks == null ? 0 : wks, proj: proj == null ? null : proj, hot: hot };
   }
   // This week's NFL game for a club (the Worker's lineup matchups read: opponent, home or away, kickoff, status, each club's MFL defense ranks).
   function games(S) { var wk = S.model && S.model.week, r = wk && S.intel && S.intel.mu ? S.intel.mu[wk] : null; return r && r.state === "ok" && r.data && r.data.games ? r.data.games : null; }
   function gameOf(S, club) { var g = games(S), c = String(club || "").toUpperCase(); return g && c ? g[c] || null : null; }
   function ord(n) { var v = n % 100; return n + (v >= 11 && v <= 13 ? "th" : n % 10 === 1 ? "st" : n % 10 === 2 ? "nd" : n % 10 === 3 ? "rd" : "th"); }
-  // "Sun 1:00 PM @ MIN (3rd)" / "Final · v DEN" / "Bye". The rank is the opponent's MFL defense rank against the pass (QB, WR, TE) or the run (RB);
+  // MFL's own bye week for the club (its season calendar). null while that read is out; false says MFL doesn't list this week as its bye.
+  function byeNow(S, club) {
+    var c = S.intel && S.intel.cal;
+    if (!c || c.state === "loading") return null;
+    var wk = S.model && S.model.week;
+    return !!(c.state === "ok" && c.data && c.data.byeOf && wk && c.data.byeOf[String(club).toUpperCase()] === wk);
+  }
+  // Parity item 6: written as Team › Lineup writes it: "@ MIN (MFL D 3rd) · Sun 1 PM ET" / "Final · v DEN" / "Bye week" / "Opponent unavailable";
+  // a player with no NFL team gets no game line (the row already says FA). The rank stays beside the opponent it describes. The rank is the opponent's MFL defense rank against the pass (QB, WR, TE) or the run (RB);
   // #1572 (Keith 2026-12-02: each label names its metric and direction): this is MFL's OWN ranking (nflSchedule passDefenseRank / rushDefenseRank
   // on this week's game; MFL doesn't publish the formula), 1st = MFL's best defense, the hardest matchup (red); 23rd and lower the easiest (green).
   // It is a different measure from the player card's UPS points-allowed rank (1st = allows the most). Other positions get no rank.
   function gameLine(S, x) {
     var all = games(S); if (!all) return "";
-    var g = gameOf(S, x.club); if (!g) return x.club ? "Bye" : "";
-    var vs = (g.isHome ? "v " : "@ ") + F.commonCode(g.opp), o = all[String(g.opp).toUpperCase()] || {};
+    var g = gameOf(S, x.club);
+    if (!g || !g.opp) {
+      if (!x.club || String(x.club).toUpperCase() === "FA") return "";
+      var bye = byeNow(S, x.club);
+      return bye === null ? "" : bye ? "Bye week" : "Opponent unavailable";
+    }
+    var vs = F.oppShort(g), o = all[String(g.opp).toUpperCase()] || {};
     var rk = x.pos === "RB" ? o.rushDefRank : x.pos === "QB" || x.pos === "WR" || x.pos === "TE" ? o.passDefRank : null;
     var tag = rk ? ' <span class="mkrk' + (rk <= 10 ? " tough" : rk >= 23 ? " easy" : "") + '" aria-label="MFL ' + (x.pos === "RB" ? "run" : "pass") + " defense rank " + ord(rk) + ', 1st is the best defense">(MFL D ' + ord(rk) + ")</span>" : "";
     if (g.status === "final") return "Final · " + esc(vs);
     if (g.status === "live") return "Live · " + esc(vs) + tag;
-    return esc(String(F.etKickoff(g.kickoff) || "").replace(":00 ", " ") + " " + vs) + tag;   // "Sun 1 PM", as Yahoo and ESPN shorten it
+    return esc(vs) + tag + " · " + esc((g.kickoff && F.kickShort(g.kickoff)) || "Kickoff unavailable");
   }
   function short(n) { var s = String(n || ""), i = s.indexOf(" "); return i > 0 ? s.charAt(0) + ". " + s.slice(i + 1) : s; }
   function isFree(S, pid) { return S.mk.fa.state === "ok" && !!S.mk.fa.data[String(pid)]; }
@@ -127,10 +143,28 @@
       if (q && x.name.toLowerCase().indexOf(q) < 0 && String((by[id] || {}).name || "").toLowerCase().indexOf(q) < 0) return;
       out.push(x);
     });
-    var key = m.sort === "pts" ? "pts" : "proj";
-    out.sort(function (a, b) { var av = a[key] == null ? -1 : a[key], bv = b[key] == null ? -1 : b[key]; return bv - av || (b.pts || 0) - (a.pts || 0) || a.name.localeCompare(b.name); });
+    out.sort(order(S));
     return out;
   }
+  // PPG ranks players with enough scored weeks first (half the finished weeks, rounded up: the classic app's rule, Keith 2026-10-02), then the
+  // rest by PPG, then players with none.
+  function ppgMin(week) { return Math.max(1, Math.ceil((week || 0) / 2)); }
+  // The list's order. A sort whose read isn't in (season figures, or MFL's most-added list) falls back to projection order; the note says so.
+  function order(S) {
+    var m = S.mk, T = TV().seasonTable(S), key = m.sort;
+    if ((key === "pts" || key === "ppg") && T.state !== "ok") key = "proj";
+    if (key === "added" && !addedMap(S)) key = "proj";
+    function v(x) { return x == null ? -1e9 : x; }
+    function name(a, b) { return a.name.localeCompare(b.name); }
+    if (key === "ppg") {
+      var min = ppgMin(T.week), tier = function (x) { return x.ppg == null ? 2 : x.games >= min ? 0 : 1; };
+      return function (a, b) { return tier(a) - tier(b) || v(b.ppg) - v(a.ppg) || v(b.proj) - v(a.proj) || name(a, b); };
+    }
+    if (key === "added") return function (a, b) { return v(b.hot) - v(a.hot) || v(b.proj) - v(a.proj) || name(a, b); };
+    key = key === "pts" ? "pts" : "proj";
+    return function (a, b) { return v(b[key]) - v(a[key]) || v(b.pts) - v(a.pts) || name(a, b); };
+  }
+  function addedMap(S) { var h = S.mk.hot; return h.state === "ok" && h.data ? h.data : null; }   // null: not in, or MFL's list couldn't be read
   // The Trending strip: MFL-wide most added this week, only players free here, at UPS positions, following the position chip (Keith 11-28).
   function trending(S) {
     var m = S.mk;
@@ -205,9 +239,19 @@
     return (x.pts != null ? TV().seasonF1(x.pts) + " pts · " + TV().seasonF1(x.ppg) + "/g" : "no points") + " through Week " + T.week;
   }
   function seasonNote(S) {
-    var T = TV().seasonTable(S);
-    if (T.state === "error") return '<div class="mu sm mkpad">Season points couldn’t be read. ' + btn("mkretry", "link sm", "", "Try again") + "</div>";
-    return T.state === "ok" ? '<div class="mu sm mkpad">Season: through Week ' + T.week + ", finished weeks only.</div>" : "";
+    var T = TV().seasonTable(S), m = S.mk, retry = " " + btn("mkretry", "link sm", "", "Try again");
+    function line(t) { return '<div class="mu sm mkpad">' + t + "</div>"; }
+    if (m.sort === "added") {
+      if (addedMap(S)) return line("Most added: share of all MFL leagues that added each player this week. – means not on MFL’s list.");
+      if (m.hot.state === "loading" || m.hot.state === "idle") return line("Loading MFL’s most-added list… Showing projection order.");
+      return line("MFL’s most-added list couldn’t be read. Showing projection order." + retry);
+    }
+    var bySeason = m.sort === "pts" || m.sort === "ppg";
+    if (T.state === "error") return line("Season points couldn’t be read." + (bySeason ? " Showing projection order." : "") + retry);
+    if (T.state === "loading") return bySeason ? line("Loading season points… Showing projection order.") : "";
+    if (T.state === "none") return bySeason ? line("No week has finished yet. Showing projection order.") : "";
+    var min = ppgMin(T.week);
+    return line("Season: through Week " + T.week + ", finished weeks only." + (m.sort === "ppg" ? " Players with " + min + "+ scored weeks rank first." : ""));
   }
   function strip(S) {
     var m = S.mk;
@@ -228,8 +272,21 @@
       return '<button class="chipb" data-act="mkpos" data-v="' + g[0] + '" aria-pressed="' + (S.mk.pos === g[0]) + '">' + g[1] + "</button>";
     }).join("") + "</div>";
   }
+  function sortRow(S) {
+    return '<div class="seg seg4 ctsort mksorts" role="group" aria-label="Sort by">' + SORTS.map(function (s) {
+      return btn("mksort", "", ' data-v="' + s[0] + '" aria-pressed="' + (S.mk.sort === s[0]) + '"', s[1]);
+    }).join("") + "</div>";
+  }
+  // the second number column: [sort key, header]
+  function metric(S) { return S.mk.sort === "ppg" ? ["ppg", "PPG"] : S.mk.sort === "added" ? ["added", "Added"] : ["pts", "Season"]; }
+  function metricCell(S, x) {
+    if (S.mk.sort === "added") return addedMap(S) ? (x.hot != null ? Math.round(x.hot) + "%" : "–") : S.mk.hot.state === "loading" || S.mk.hot.state === "idle" ? "…" : "n/a";
+    if (S.mk.sort !== "ppg") return seasonCell(S, x);
+    var T = TV().seasonTable(S);
+    return T.state === "loading" ? "…" : T.state === "error" ? "n/a" : x.ppg != null ? TV().seasonF1(x.ppg) : "–";
+  }
   function sorts(S) {
-    return '<div class="mkhd" role="group" aria-label="Sort"><span class="mkhp">Player ' + btn("mkcols", "link sm", ' aria-label="What the columns mean"', "ⓘ") + "</span>" + SORTS.map(function (s) {
+    return '<div class="mkhd" role="group" aria-label="Columns"><span class="mkhp">Player ' + btn("mkcols", "link sm", ' aria-label="What the columns mean"', "ⓘ") + "</span>" + [SORTS[0], metric(S)].map(function (s) {
       var on = S.mk.sort === s[0];
       return '<button class="mkcol" data-act="mksort" data-v="' + s[0] + '" aria-pressed="' + on + '">' + (on ? "▾" : "") + s[1] + "</button>";
     }).join("") + "</div>";
@@ -240,11 +297,12 @@
     // Keith 2026-11-29 (screenshot, "What is this"): "Game locked" repeated the game line under it ("Final · v CHI"), and the trending
     // percent was cut to "▲…". The lock is said once (the game line and the dashed +); the percent says what it counts and is never cut.
     else if ((a.kind === "no" || a.kind === "wait") && !(gl && /lock/i.test(a.badge || ""))) flags.push(esc(a.badge));
-    if (x.hot != null) flags.push('<span class="mkup">▲' + Math.round(x.hot) + "% added</span>");
+    if (x.hot != null && S.mk.sort !== "added") flags.push('<span class="mkup">▲' + Math.round(x.hot) + "% added</span>");   // sorted by it: the column says it
+    if (S.mk.sort === "ppg" && x.ppg != null) { var T = TV().seasonTable(S); if (T.state === "ok" && x.games < ppgMin(T.week)) flags.push(x.games + (x.games === 1 ? " scored week" : " scored weeks")); }
     var pr = S.mk.proj.state === "ok" ? num(x.proj) : S.mk.proj.state === "error" ? "n/a" : "…";
     return '<div class="mkr">' + plus(S, x) + photo(x) + '<div class="in">' + btn("mkp", "mkname", ' data-pid="' + esc(x.id) + '"', esc(short(x.name))) + injTag(S, x) +
       '<div class="mu sm">' + esc(posText(x.pos) + " · " + F.commonCode(x.club || "FA")) + (flags.length ? " · " + flags.join(" · ") : "") + "</div>" + (gl ? '<div class="mu sm mkgl">' + gl + "</div>" : "") + "</div>" +
-      '<span class="mkn"><b>' + pr + '</b></span><span class="mkn">' + seasonCell(S, x) + "</span></div>";
+      '<span class="mkn"><b>' + pr + '</b></span><span class="mkn">' + metricCell(S, x) + "</span></div>";
   }
   function findBody(S) {
     var m = S.mk, list = pool(S), out = strip(S);
@@ -253,7 +311,7 @@
     if (!list) return out + '<div class="mu ctr sm">Loading free agents…</div>';
     if (!list.length) return out + '<div class="mu ctr sm">No free agents match.</div>';
     var n = PAGE * (m.more + 1);
-    return out + seasonNote(S) + '<div class="card rows mkl">' + sorts(S) + list.slice(0, n).map(function (x) { return row(S, x); }).join("") + "</div>" +
+    return out + sortRow(S) + seasonNote(S) + '<div class="card rows mkl">' + sorts(S) + list.slice(0, n).map(function (x) { return row(S, x); }).join("") + "</div>" +
       (list.length > n ? btn("mkmore", "btn blk", "", "Show " + Math.min(PAGE, list.length - n) + " more") : "") + '<div class="mu ctr sm">' + list.length + " free agents</div>";
   }
   function pickLine(S, p) {
@@ -630,6 +688,8 @@
   function colsInfo(S) {
     var wk = S.model && S.model.week;
     return sheet("Columns", kvs([["Proj", "MFL’s projection for " + (wk ? "Week " + wk : "this week") + "."], ["Season", "His points in finished weeks, the same total Team › Performance shows. A week still being played isn’t in it."],
+      ["PPG", "Season points divided by the finished weeks with a recorded score (a 0.0 counts). Sorting by PPG ranks players with at least half the finished weeks first."],
+      ["Added", "Shown when sorting by Most added: the share of all MFL leagues, not just UPS, that added the player this week. MFL lists only its most-added players."],
       ["(MFL D 3rd)", "MFL’s own rank of the opponent’s defense against the pass (QB, WR, TE) or the run (RB) this week. 1st is MFL’s best defense, the hardest matchup: red is hard, green is easy. MFL doesn’t say how it ranks. The player card’s Schedule uses a different measure: UPS points allowed per game, where 1st allows the most."], ["✓", "Your bid on him is in a group."], ["▲6% added", "The share of all MFL leagues, not just UPS, that added him this week."], ["Dashed +", "Can’t be claimed now. Tap for why."]]) + btn("mkclose", "btn blk", "", "Close"));
   }
   function kvs(rows) { return '<div class="kv">' + rows.map(function (r) { return "<b>" + esc(r[0]) + "</b><span>" + esc(r[1]) + "</span>"; }).join("") + "</div>"; }

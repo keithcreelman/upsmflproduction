@@ -89,15 +89,15 @@ test("Lineup view, current week: slot tags, opponent and kickoff (ET) on every r
   const tags = [...html.matchAll(/<(?:span|button) class="tag sl[^"]*"(?: role="img")?(?: data-act="plan" data-v="[^"]*")?(?: aria-label="[^"]*")?>(?:<b>)?([A-Z0-9]+)(?:<\/b>|<\/span>|<\/button>)/g)].map((m) => m[1]);
   t.deepEqual(tags, R.SLOTS.map((s) => s.tag), "all 18 slots, in order");
   const qb = R.lineupFor(S, S.model.teams.find((x) => x.id === TEAM), 11).slots[0].player;
-  const first = text(html).match(new RegExp(qb.name + " " + qb.nflTeam + " · (vs|@) \\w+ · \\w{3} \\d{1,2}:\\d{2} [AP]M ET"));
+  const first = text(html).match(new RegExp(qb.name + " " + F.commonCode(qb.nflTeam) + " · (v|@) \\w+ · \\w{3} \\d{1,2}(:\\d{2})? [AP]M ET"));
   t.ok(first, "a starter shows his NFL team, the opponent and the kickoff in Eastern Time: " + qb.name);
   t.doesNotMatch(text(html), /A kickoff time is shown on a row only when/, "R6: the omitted-times paragraph is removed");
   // R6 (reverses R2b P3): Sunday 1:00 PM starters show their kickoff too
-  const ord = R.lineupFor(S, S.model.teams.find((x) => x.id === TEAM), 11).slots.map((x) => x.player).find((p) => R.kickoffInfo(S, p, 11).text === "Sun 1:00 PM ET");
+  const ord = R.lineupFor(S, S.model.teams.find((x) => x.id === TEAM), 11).slots.map((x) => x.player).find((p) => R.kickoffInfo(S, p, 11).text === "Sun 1 PM ET");
   t.ok(ord, "the team has a starter on the Sunday 1:00 PM slate");
   const ordRow = html.split('<div class="rx').find((r) => r.includes('data-pid="' + ord.id + '"'));
-  t.match(text(ordRow), /Sun 1:00 PM ET/, "the Sunday 1:00 PM row shows its kickoff");
-  t.match(text(ordRow), new RegExp(ord.nflTeam + " · (vs|@) \\w+"));
+  t.match(text(ordRow), /Sun 1 PM ET/, "the Sunday 1:00 PM row shows its kickoff");
+  t.match(text(ordRow), new RegExp(F.commonCode(ord.nflTeam) + " · (v|@) \\w+"));
   // the recorded week has Questionable starters: one chip, MFL's word, and no second source machinery on the row
   const chips = [...html.matchAll(/<span class="chip (?:wn|cr)">([^<]*)<\/span>/g)].map((m) => m[1]);
   t.ok(chips.some((c) => /Questionable/.test(c)), "a Questionable starter shows its chip");
@@ -278,7 +278,7 @@ test("each fact is the one the read gave: home or away, the team's own week, one
   const games = intel.mu[11].data.games;
   const homeP = lineup.slots.map((x) => x.player).find((p) => games[p.nflTeam] && games[p.nflTeam].isHome), awayP = lineup.slots.map((x) => x.player).find((p) => games[p.nflTeam] && !games[p.nflTeam].isHome);
   t.ok(homeP && awayP, "the recorded lineup has a home starter and an away starter");
-  t.match(R.oppText(state(intel), homeP, 11), /^vs [A-Z]{2,3}$/); t.match(R.oppText(state(intel), awayP, 11), /^@ [A-Z]{2,3}$/);
+  t.match(R.oppText(state(intel), homeP, 11), /^v [A-Z]{2,3}$/); t.match(R.oppText(state(intel), awayP, 11), /^@ [A-Z]{2,3}$/);
   // a team the games read does not list, and no bye for him, is "unavailable", not blank and not a guess
   t.equal(R.oppText(state(intel), { ...homeP, nflTeam: "XXX", bye: null }, 11), "Opponent unavailable");
   t.equal(R.oppText(state(intel), { ...homeP, nflTeam: "XXX", bye: 11 }, 11), "Bye week", "unless MFL's own bye week says so");

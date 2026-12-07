@@ -568,6 +568,7 @@ button.btnrow{cursor:pointer}
 
 /* Market R14 (Keith 2026-11-28): the Trending strip scrolls sideways; position chips scroll sideways with no bar; one action per row */
 .mkpad{padding:6px 0}
+.mksorts{margin:6px 0 0}
 .mkpad input[type="search"]{width:100%;box-sizing:border-box;min-height:44px;font-size:16px;padding:0 12px;border:1px solid var(--bd);border-radius:10px;background:var(--sf);color:var(--tx)}
 .mkstrip-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:8px 0 2px;white-space:nowrap}
 .mkstrip{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px;scroll-snap-type:x proximity;scrollbar-width:none;-webkit-overflow-scrolling:touch}

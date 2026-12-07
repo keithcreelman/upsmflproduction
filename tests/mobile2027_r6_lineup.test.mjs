@@ -115,7 +115,7 @@ test("no success box and no repeated explanations; a concise warning only when a
   const s2 = clone(FX2.player_status); s2.players[p.id] = { mfl: { status: "Out", week: 11, details: "Knee" } };
   const h2 = V.rosterBody(state(await intelFor({ status: s2 })));
   t.equal((h2.match(/class="card warnc lwarn"/g) || []).length, 1);
-  t.match(text(h2), new RegExp("▲ 1 needs attention RB2 · " + p.name + " Out · (vs|@) [A-Z]+ · \\w{3} \\d{1,2}:\\d{2} [AP]M ET"));
+  t.match(text(h2), new RegExp("▲ 1 needs attention RB2 · " + p.name + " Out · (v|@) [A-Z]+ · \\w{3} \\d{1,2}(:\\d{2})? [AP]M ET"));
   const card = h2.split('class="card warnc lwarn"')[1].split('<div class="card')[0];
   t.match(card, new RegExp('data-act="card" data-pid="' + p.id + '"'));
   t.doesNotMatch(card, /class="ex/, "no explanation paragraph in the card");
@@ -133,7 +133,7 @@ test("kickoffs: every matchup in Eastern Time, Sunday 1:00 PM included; the form
   active.forEach((p) => {
     const k = R.kickoffInfo(S, p, 11), row = html.split('<div class="rx').find((x) => x.includes('data-pid="' + p.id + '"') && /^[^>]*><(?:span|button) class="tag /.test(x));
     if (!row || R.onBye(p, 11)) return;
-    if (k.state === "known") { t.ok(text(row).includes(k.text), p.name + ": " + k.text); shown++; if (k.text === "Sun 1:00 PM ET") sun1++; }
+    if (k.state === "known") { t.ok(text(row).includes(k.text), p.name + ": " + k.text); shown++; if (k.text === "Sun 1 PM ET") sun1++; }
     if (k.state === "unknown") t.match(text(row), /Kickoff unavailable/);
   });
   t.ok(shown >= 20, "kickoffs on starters and bench: " + shown); t.ok(sun1 >= 5, "Sunday 1:00 PM games shown: " + sun1);
