@@ -1406,6 +1406,7 @@
     if (TTs.standings && S.sc.stand.state === "idle") { S.sc.stand = { state: "loading" }; TTs.standings(cfg).then(function (res) { var d = res && res.ok ? U.scores.parseStand(res.body) : null; S.sc.stand = d ? { state: "ok", data: d } : { state: "error" }; render(true); }, function () { S.sc.stand = { state: "error" }; }); }   // records, once
     if (S.sheet === "scnfl") scEspn(true);   // the NFL scores sheet is open: ESPN with the same refresh
     if (S.sheet === "scgame" && !(S.sc.gameRec && S.sc.gameRec.data && S.sc.gameRec.data.completed)) scGame(true);   // a game being played: its stats with the same refresh
+    if (S.sheet === "scbd" && S.sc.bd && U.scores.anyLive(S)) scDetail(S.sc.bd, true, true);   // Keith 2026-12-06: an open stat sheet's lines with the same refresh
     TTs.liveScoring(cfg, wk).then(function (res) {
       var b = res && res.ok && res.body && res.body.liveScoring ? res.body : null;
       S.sc.live = b ? { state: "ok", data: { week: wk, body: b }, at: Date.now() } : (S.sc.live.state === "ok" ? Object.assign(S.sc.live, { busy: false }) : { state: "error", why: (res && res.body && (res.body.error || res.body.message)) || ("HTTP " + (res && res.status)) });
@@ -1494,17 +1495,20 @@
     else if (act === "scprof" && pid) { var scBack = { sheet: S.sheet, scbd: c.bd }; c.bd = null; S.sheet = null; openProfile(pid, false, true); if (S.ret) { S.ret.sheet = scBack.sheet; S.ret.scbd = scBack.scbd; } }   // A7: Close returns to the stat sheet
   }
   // One player's MFL Detailed Results for the lineup week: read once per week and player (a live game's lines are read again after 60 s)
-  function scDetail(pid, force) {
+  function scDetail(pid, force, quiet) {
     var wk = U.scores.week(S), key = wk + "|" + pid, rec = S.sc.bdc[key], TTs = TT();   // the week on screen
     if (!wk || !TTs || !TTs.detailed) return;
-    if (rec && rec.state === "loading") return;
+    if (rec && (rec.state === "loading" || rec.busy)) return;
     if (!force && rec && rec.state === "ok" && (!rec.live || Date.now() - rec.at < 60000)) return;
-    S.sc.bdc[key] = { state: "loading" }; render(true);
+    var keep = !!(quiet && rec && rec.state === "ok");   // Keith 2026-12-06: a refresh of an open sheet keeps its lines on screen while it reads
+    if (keep) rec.busy = true; else S.sc.bdc[key] = { state: "loading" };
+    render(true);
     TTs.detailed(cfg, pid, wk).then(function (r) {
       var b = r && r.body, ok = b && Array.isArray(b.lines) && b.ok !== false;   // the lines array is the proof (an unknown route answers a bare ok)
+      if (!ok && keep) { rec.busy = false; rec.failed = true; return render(true); }   // a failed refresh leaves the last lines on screen, said so with their read time
       S.sc.bdc[key] = ok ? { state: "ok", data: b, at: Date.now(), live: U.scores.anyLive(S) } : { state: "error", why: b && b.found === false ? "MFL didn’t return his stats." : (b && b.error) || ("HTTP " + (r && r.status)) };
       render(true);
-    }, function (e) { S.sc.bdc[key] = { state: "error", why: String((e && e.message) || e) }; render(true); });
+    }, function (e) { if (keep) { rec.busy = false; rec.failed = true; return render(true); } S.sc.bdc[key] = { state: "error", why: String((e && e.message) || e) }; render(true); });
   }
   // Home › Needs you: the injury report (for the lineup check), the waiver window, and, signed in, the bids held and the trades sent to you; each
   // asked once and reused by Team, Market and Trades.
