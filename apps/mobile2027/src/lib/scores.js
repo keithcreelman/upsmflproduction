@@ -35,6 +35,10 @@
   // Keith 2026-12-06 (Sonny Styles, Week 13): a projection that MFL didn't give (or that hasn't been read) is said as such, never shown as a
   // "Proj" equal to the points already scored
   function hasProj(S, pid) { var m = S.mk, p = m && m.proj && m.proj.state === "ok" && m.projWeek === week(S) ? m.proj.data : null; return !!(p && p[pid] != null && Number(p[pid]) > 0); }
+  // Keith 2026-12-06: "If a projection is unavailable, show a dash." Whether this week's projections were read at all: without them every total,
+  // win chance and projected table would only repeat the points already scored.
+  function projReady(S) { var m = S.mk, p = m && m.proj && m.proj.state === "ok" && m.projWeek === week(S) ? m.proj.data : null; return !!(p && Object.keys(p).length); }
+  var NO_PROJ = "Projections aren’t available right now.";
   function teamsOf(S) { return S.model ? S.model.teams : []; }
   function teamName(S, fid) { var t = teamsOf(S).filter(function (x) { return x.id === fid; })[0]; return t ? t.name : "Team " + fid; }
   // The team on screen: the signed-in owner's, else the team picked on Team, else the first.
@@ -137,7 +141,7 @@
     var fid = viewFid(S), me = c.team(fid), oppIds = opponents(c, fid), opps = oppIds.map(c.team), rec = c.LS.h2hRecord(c.source, me, opps);
     // A8 (Keith 2026-11-30 design review): each game row opens that game in League › Scores
     var rows = opps.map(function (o, i) {
-      return '<button class="scmini scminib" data-act="schome" data-v="' + esc(fid + "|" + oppIds[i]) + '" aria-label="' + esc("Open the game vs " + o.name) + '"><span class="in">vs ' + esc(o.name) + '</span><span class="scn">' + f1(me.live) + "–" + f1(o.live) + "<small class=\"mu\">Proj " + f1(me.projFinal) + "–" + f1(o.projFinal) + "</small></span>" + pill(muOutcome(S, c, me, o)) + '<span class="lgchev" aria-hidden="true"></span></button>';
+      return '<button class="scmini scminib" data-act="schome" data-v="' + esc(fid + "|" + oppIds[i]) + '" aria-label="' + esc("Open the game vs " + o.name) + '"><span class="in">vs ' + esc(o.name) + '</span><span class="scn">' + f1(me.live) + "–" + f1(o.live) + "<small class=\"mu\">" + (projReady(S) ? "Proj " + f1(me.projFinal) + "–" + f1(o.projFinal) : "Proj –") + "</small></span>" + pill(muOutcome(S, c, me, o)) + '<span class="lgchev" aria-hidden="true"></span></button>';
     }).join("");
     return '<div class="card bandc sccard">' + head + '<div class="scme"><span class="in"><b>' + esc(me.name) + '</b><small class="mu">' + teamProj(S, me) + (opps.length && (rec.w || rec.l || rec.t) ? " · this week " + rec.str : "") + '</small></span><span class="scbig">' + f1(me.live) + "</span></div>" +
       (rows || '<div class="ex">No opponent this week.</div>') + btn("scopen", "btn pri blk", "", "Open scores") + "</div>";
@@ -198,15 +202,15 @@
   function apRank(S, c) {
     var all = teamsOf(S).map(function (t) { return c.team(t.id); }).filter(function (x) { return x.hasData; }), proj = S.sc.ap === "proj", fid = viewFid(S);
     var m = function (x) { return proj ? x.projFinal : x.live; }, me = all.filter(function (x) { return x.fid === fid; })[0];
-    if (!me) return null;
+    if (!me || (proj && !projReady(S))) return null;
     var beat = all.filter(function (y) { return y.fid !== fid && m(y) < m(me); }).length, tie = all.filter(function (y) { return y.fid !== fid && m(y) === m(me); }).length;
     return { rank: 1 + all.filter(function (y) { return m(y) > m(me); }).length, of: all.length, rec: beat + "-" + (all.length - 1 - beat - tie) + (tie ? "-" + tie : ""), proj: proj };
   }
   function ord(n) { var s = ["th", "st", "nd", "rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
   // Keith 2026-12-06: the links row as boxes (equal width, one row); a box with a second line shows the rank or the game being viewed
   function links(S, c, P, sel, other) {
-    var r = apRank(S, c), box = function (a, cls, attrs, label, sub) { return btn(a, "scl" + (cls ? " " + cls : ""), attrs, "<b>" + label + "</b>" + (sub ? "<small>" + sub + "</small>" : "")); };
-    var ap = r ? box("scapfull", "", ' aria-label="' + esc("All-Play: " + ord(r.rank) + " of " + r.of + ", " + r.rec + (r.proj ? " projected" : "") + ". Open the full table") + '"', "All-Play", ord(r.rank) + " · " + r.rec) : "";
+    var r = apRank(S, c), none = S.sc.ap === "proj" && !projReady(S), box = function (a, cls, attrs, label, sub) { return btn(a, "scl" + (cls ? " " + cls : ""), attrs, "<b>" + label + "</b>" + (sub ? "<small>" + sub + "</small>" : "")); };
+    var ap = r ? box("scapfull", "", ' aria-label="' + esc("All-Play: " + ord(r.rank) + " of " + r.of + ", " + r.rec + (r.proj ? " projected" : "") + ". Open the full table") + '"', "All-Play", ord(r.rank) + " · " + r.rec) : none ? box("scapfull", "", ' aria-label="All-Play: no projected rank. Open the full table"', "All-Play", "–") : "";
     return '<div class="sclinks">' + ap + (P.rest.length ? box("scall", other ? "on" : "", "", "All matchups", other ? esc(abbr(S, sel[0]) + "–" + abbr(S, sel[1])) : "") : "") +
       box("scnfl", "", "", "NFL scores") + (S.nflRoutes === false ? "" : box("scrules", "", "", "Scoring")) + "</div>";
   }
@@ -274,8 +278,7 @@
   // Keith 2026-12-06: the team's projection, labeled. While any starter is yet to finish: "Proj" (score + what is left). Once all have played:
   // "Pregame proj" (the starters' projections before kickoff), as the current app's "orig proj". No projections read: "Proj –".
   function teamProj(S, t) {
-    var m = S.mk, loaded = m && m.proj && m.proj.state === "ok" && m.projWeek === week(S);
-    if (!loaded) return "Proj –";
+    if (!projReady(S)) return "Proj –";
     var all = t.starters.length && t.starters.every(function (p) { return confirmedDone(S, p); });
     return all ? (t.origProj > 0 ? "Pregame proj " + f1(t.origProj) : "Proj –") : "Proj " + f1(t.projFinal);
   }
@@ -287,7 +290,9 @@
       return '<div class="schd ' + lr + '"><b class="schn">' + esc(t.name) + '</b><small class="mu">' + esc((rec ? rec + " · " : "") + left(S, t)) + '</small><span class="scbig">' + f1(t.live) + '</span><small class="mu">' + teamProj(S, t) + "</small></div>";
     }
     var mid = st === "final" ? pill(muOutcome(S, c, A, B)) : '<span class="mu sm">' + (st === "live" ? "Live" : "vs") + "</span>";
-    return '<div class="schead">' + team(A, "l") + '<div class="schmid">' + mid + "</div>" + team(B, "r") + "</div>" +
+    var head = '<div class="schead">' + team(A, "l") + '<div class="schmid">' + mid + "</div>" + team(B, "r") + "</div>";
+    if (st !== "final" && !projReady(S)) return head + '<div class="scwin"><span class="mu sm">Win chance –</span></div>';   // it is built on projections
+    return head +
       '<div class="scwin"><b class="' + (pa >= 50 ? "ok" : "cr") + '">' + pa + '%</b><span class="scbar" role="img" aria-label="' + esc("Win chance: " + A.name + " " + pa + "%, " + B.name + " " + pb + "%") + '"><span class="a w' + step + '"></span></span><b class="' + (pb > 50 ? "ok" : "cr") + '">' + pb + "%</b></div>";
   }
   // MFL's NFL schedule for the week, by club: { us, them, final, secs } (scores as MFL serves them)
@@ -387,7 +392,7 @@
     var st = gameState(S, p), club = F.commonCode(p.nfl || "FA"), on = st === "live" || st === "ot";
     // OT is live (tied at 0:00); End Q4 is a 0 clock not yet confirmed over: its own muted label, no highlight, never FINAL
     var tagH = on ? '<small class="scst lv">Live</small>' : st === "final" ? '<small class="scst fn">Final</small>' : st === "end" ? '<small class="scst en">End Q4</small>' : "";
-    var num = '<span class="scnum">' + ptsBtn(p, st === "pre" && !(Number(p.live) > 0) ? "scpre" : "", st === "pre" && !(Number(p.live) > 0)) + tagH + '<small class="mu">' + pj + "</small></span>";
+    var num = '<span class="scnum">' + ptsBtn(p, unplayed(S, p) ? "scpre" : "", unplayed(S, p)) + tagH + '<small class="mu">' + pj + "</small></span>";
     var ball = hasBall(S, p) ? ' <span class="scball" aria-label="' + esc(club + " has the ball") + '">has ball</span>' : "";
     var info = '<span class="in">' + nm + '<small class="mu">' + esc(posText(p.pos) + " · " + club) + ball + '</small><small class="mu">' + esc(nflLine(S, p)) + "</small></span>";
     return '<div class="scs ' + lr + (on ? " on lv" : "") + '">' + (lr === "l" ? info + num : num + info) + "</div>";
@@ -418,18 +423,20 @@
   // the details"): the chosen game shows its score, records and win bar; its players (slots, bench) open below on Details. Closed when the app opens.
   function details(S, c, h, A, B) { return rows(S, c, h, A, B); }   // Keith 2026-12-06 (layout D): the players are open; no Details bar (Bench still folds)
 
+  // Before kickoff an unplayed game reads "–", not a real 0.0, on the row and on the stat sheet's title alike
+  function unplayed(S, p) { return gameState(S, p) === "pre" && !(Number(p.live) > 0); }
   // The points are a button: tap for the stat lines behind them
   function ptsBtn(p, cls, pre) { return btn("scbd", "scpb" + (cls ? " " + cls : ""), ' data-pid="' + esc(p.pid) + '" aria-label="' + esc(p.name + (pre ? ": not played yet" : ": " + f1(p.live) + " points") + ". Show the stats") + '"', pre ? "–" : f1(p.live)); }
   function allPlay(S, c) {
     var all = teamsOf(S).map(function (t) { return c.team(t.id); }).filter(function (x) { return x.hasData; }), proj = S.sc.ap === "proj";
-    var m = function (x) { return proj ? x.projFinal : x.live; };
+    var none = proj && !projReady(S), m = function (x) { return proj && !none ? x.projFinal : x.live; };
     all.sort(function (a, b) { return m(b) - m(a); });
     var rws = all.map(function (x, i) {
       var beat = all.filter(function (y) { return y.fid !== x.fid && m(y) < m(x); }).length, tie = all.filter(function (y) { return y.fid !== x.fid && m(y) === m(x); }).length, lost = all.length - 1 - beat - tie;
-      return '<div class="scap' + (x.fid === viewFid(S) ? " me" : "") + '"><span class="rk">' + (i + 1) + '</span><span class="in">' + esc(x.name) + '</span><span class="scn">' + f1(m(x)) + '</span><span class="mu sm rec">' + beat + "-" + lost + (tie ? "-" + tie : "") + "</span></div>";
+      return '<div class="scap' + (x.fid === viewFid(S) ? " me" : "") + '"><span class="rk">' + (i + 1) + '</span><span class="in">' + esc(x.name) + '</span><span class="scn">' + (none ? "–" : f1(m(x))) + '</span><span class="mu sm rec">' + (none ? "–" : beat + "-" + lost + (tie ? "-" + tie : "")) + "</span></div>";
     }).join("");
     var seg = '<div class="seg scseg" role="group" aria-label="All-Play by">' + [["live", "Live"], ["proj", "Projected"]].map(function (s) { return btn("scap", "", ' data-v="' + s[0] + '" aria-pressed="' + (S.sc.ap === s[0]) + '"', s[1]); }).join("") + "</div>";
-    return '<div class="card rows"><div class="sch"><b>All-Play</b><span class="mu sm">record vs every team</span></div>' + seg + rws + "</div>";
+    return '<div class="card rows"><div class="sch"><b>All-Play</b><span class="mu sm">record vs every team</span></div>' + seg + (none ? '<div class="ex">' + NO_PROJ + "</div>" : "") + rws + "</div>";
   }
   // ---- NFL scores (Keith 2026-11-28: "We need in the scores an NFL scores as well", from ESPN's sheet). MFL's NFL schedule for the week on screen:
   // live games first, then the ones to come by kickoff, then the finals; each with records (from MFL's full-season schedule, finals only), the clock or
@@ -608,6 +615,7 @@
     var b = S.sc.base, PS = projMod(), inner;
     if (!b || b.state === "loading") inner = '<div class="ex">Loading the standings…</div>';
     else if (b.state !== "ok") inner = '<div class="ex">Couldn’t read the standings.</div>' + btn("scpsretry", "btn blk", "", "Try again");
+    else if (!projReady(S)) inner = '<div class="ex">' + NO_PROJ + "</div>";
     else {
       var P = pairs(c, viewFid(S)), R = PS ? PS.project(b.data, w, P.mine.concat(P.rest), function (fid) { var t = c.team(fid); return t && t.hasData ? t.projFinal : NaN; }) : { state: "unavailable", why: "The projection code didn’t load." };
       // a team with no lineup set projects 0.0: said plainly, so a table of ties isn't read as a forecast
@@ -705,12 +713,14 @@
     teamsOf(S).some(function (t) { var tm = c.team(t.id); return tm.starters.concat(tm.bench).some(function (p) { if (p.pid === pid) { hit = p; return true; } return false; }); });
     return { c: c, p: hit };
   }
+  var RUNNING = /quarter|remaining|halftime|\bhalf\b|overtime/i;
   // Keith 2026-12-06: the stat sheet's projection words, every number labeled and built on the live score (the row's own number)
   function projNote(S, p) {
-    if (!hasProj(S, p.pid)) return null;
+    if (!hasProj(S, p.pid)) return { good: null, text: "Proj –" };
     var op = p.origProj;
-    if (p.done) { var d = p.live - op, up = d >= 0; return { good: up, text: "Pregame proj " + f1(op) + " · " + (up ? "+" : "") + f1(d) + (up ? " above" : " below") }; }
-    if (p.playing) { var mv = p.projFinal - op, g = mv >= 0; return { good: g, text: "Projected finish " + f1(p.projFinal) + " · Pregame proj " + f1(op) + " · " + (g ? "+" : "") + f1(mv) + " since kickoff" }; }
+    var st = gameState(S, p);   // the row's state: a 0 clock not yet confirmed (End Q4) or overtime is not over
+    if (st === "final") { var d = p.live - op, up = d >= 0; return { good: up, text: "Pregame proj " + f1(op) + " · " + (up ? "+" : "") + f1(d) + (up ? " above" : " below") }; }
+    if (st === "live" || st === "ot" || st === "end") { var mv = p.projFinal - op, g = mv >= 0; return { good: g, text: "Projected finish " + f1(p.projFinal) + " · Pregame proj " + f1(op) + " · " + (g ? "+" : "") + f1(mv) + " since kickoff" }; }
     return { good: true, text: (f1(p.projFinal) !== f1(op) ? "Projected finish " + f1(p.projFinal) + " · " : "") + "Pregame proj " + f1(op) + " · not played yet" };
   }
   function bdSheet(S, h) {
@@ -722,6 +732,9 @@
     else if (rec.state === "error") out += '<div class="card hl"><b>Couldn’t load the stats.</b><div class="ex">' + esc(rec.why || "") + "</div>" + btn("scbdretry", "btn blk", "", "Try again") + "</div>";
     else {
       var d = rec.data, ls = statLines(d.lines), game = d.player && (d.player.game || d.player.score);
+      // Keith 2026-12-06: one clock. While a game runs, MFL's report carries its own ("4th Quarter 09:34 Remaining") from a different read than the
+      // row's; the sheet keeps only the clock above (live scoring's, the same read as the points). A finished or upcoming game's line stays.
+      if (game && RUNNING.test(String(game))) game = "";
       if (game) out += '<div class="ex"><b>' + esc(game) + "</b></div>";
       if (!ls.length) out += '<div class="ex">' + (p && p.yet ? "Hasn’t played yet." : "No scoring stats this week.") + "</div>";
       else out += '<div class="scbdl">' + ls.map(function (l) { var pos = (Number(l.points) || 0) >= 0; return '<div class="scbdr' + (l.bonus ? " bn" : "") + '"><span class="in">' + esc(l.stat) + '</span><b class="' + (pos ? "ok" : "cr") + '">' + (pos ? "+" : "") + f1(l.points) + "</b></div>"; }).join("") + "</div>";
@@ -735,11 +748,12 @@
         out += '<div class="ex wn scfresh">Stat lines show ' + f1(subtotal) + "; the live score shows " + f1(p.live) + ". They are two MFL reads" +
           (lt && bt ? " (stat lines " + esc(clk(bt)) + ", live score " + esc(clk(lt)) + ")" : "") + " and catch up within a minute or two.</div>";
       }
+      if (rec.failed) out += '<div class="ex wn scstale">Couldn’t refresh the stat lines. These were read ' + esc(String(F.etStamp(new Date(rec.at).toISOString()) || "earlier")) + ".</div>";
       var note = p ? projNote(S, p) : null;
-      if (note) out += '<div class="ex ' + (note.good ? "ok" : "cr") + '">' + esc(note.text) + "</div>";
+      if (note) out += '<div class="ex ' + (note.good == null ? "mu" : note.good ? "ok" : "cr") + '">' + esc(note.text) + "</div>";
       out += '<div class="mu sm">Stat lines: MFL Detailed Results' + (rec.busy ? " · updating…" : "") + "</div>";
     }
-    return '<div class="layer"><div class="scrim" data-act="scbdclose"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="' + esc(name) + ' stats" tabindex="-1"><div class="grab"></div><div class="top"><h3>' + esc(name) + " · " + f1(p ? p.live : 0) + "</h3></div>" + out +
+    return '<div class="layer"><div class="scrim" data-act="scbdclose"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="' + esc(name) + ' stats" tabindex="-1"><div class="grab"></div><div class="top"><h3>' + esc(name) + " · " + (!p || unplayed(S, p) ? "–" : f1(p.live)) + "</h3></div>" + out +
       btn("scprof", "btn blk", ' data-pid="' + esc(pid) + '"', "Player profile") + btn("scbdclose", "btn blk", "", "Close") + "</div></div>";
   }
   // Scoring settings (Keith 2026-11-28: "a scoring settings page accessible from the scores page"): MFL's own rules for this league through the

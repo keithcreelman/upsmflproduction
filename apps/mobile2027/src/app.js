@@ -1506,10 +1506,10 @@
     render(true);
     TTs.detailed(cfg, pid, wk).then(function (r) {
       var b = r && r.body, ok = b && Array.isArray(b.lines) && b.ok !== false;   // the lines array is the proof (an unknown route answers a bare ok)
-      if (!ok && keep) { rec.busy = false; return render(true); }   // a failed refresh leaves the last lines (and their read time) on screen
+      if (!ok && keep) { rec.busy = false; rec.failed = true; return render(true); }   // a failed refresh leaves the last lines on screen, said so with their read time
       S.sc.bdc[key] = ok ? { state: "ok", data: b, at: Date.now(), live: U.scores.anyLive(S) } : { state: "error", why: b && b.found === false ? "MFL didn’t return his stats." : (b && b.error) || ("HTTP " + (r && r.status)) };
       render(true);
-    }, function (e) { if (keep) { rec.busy = false; return render(true); } S.sc.bdc[key] = { state: "error", why: String((e && e.message) || e) }; render(true); });
+    }, function (e) { if (keep) { rec.busy = false; rec.failed = true; return render(true); } S.sc.bdc[key] = { state: "error", why: String((e && e.message) || e) }; render(true); });
   }
   // Home › Needs you: the injury report (for the lineup check), the waiver window, and, signed in, the bids held and the trades sent to you; each
   // asked once and reused by Team, Market and Trades.
