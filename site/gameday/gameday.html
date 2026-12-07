@@ -328,7 +328,7 @@
 </div>
 
 <script src="../shared/live_scoring.js"></script>
-<script src="../shared/score_note.js?v=2026.12.07.8"></script>
+<script src="../shared/score_note.js?v=2026.12.07.12"></script>
 <script src="../shared/injury_overrides.js"></script>
 <script src="../shared/injury_status.js?v=2026.10.17.2"></script>
 <script src="../shared/lineup_flex.js?v=2026.11.13.1"></script>
@@ -1705,6 +1705,7 @@
   // every past week) for the selected year/week, then picks the source: live if
   // liveScoring has franchise data for the week, else the weeklyResults snapshot.
   function loadScoreboard(force) {
+    loadBoardReport();
     if (STATE.sb && STATE.sb.loaded && !force) { if (STATE.tab === "live") scheduleSbPoll(); return; }
     if (!STATE.sb) STATE.sb = { loaded: false };
     Promise.all([loadLeagueYears(), sbWeekSel() ? Promise.resolve("") : sbCurrentWeekPromise()]).then(function (pre) {
@@ -1807,9 +1808,10 @@
   function sbCompute(fid) {
     var meta = sbFranchises().find(function (f) { return f.id === pad4(fid); }) || { name: pad4(fid) };
     var sb = STATE.sb || {};
+    var rep = boardReport(), on = SN.onNow(sbStarterRows(sbFranchiseRaw(fid)));
     return LS.computeTeam(pad4(fid), meta.name, {
       source: sbSource(), live: sb.live, weekly: sb.weekly,
-      injuryOf: injStatusFor,
+      injuryOf: function (pid) { return boardStatusFor(rep, pid, on[pid]); },
       projOf: sbProjFor,
       metaOf: function (pid) {
         var pm = playerById(pid) || {};
@@ -1834,6 +1836,30 @@
   // week the board is SHOWING (sbWeek), never "whatever the feed last said".
   function injStatusFor(pid) {
     return LS.injuryStatusFor({ store: injStore(), overrides: window.UPS_INJURY_OVERRIDES, season: sbYear(), week: sbWeek() }, pid);
+  }
+  // What the board tags and discounts by: the shared rule (UPS_SCORE_NOTE.injury, as the phone app).
+  // MFL's status outside the player's own game; while it's on, this week's official NFL report.
+  // "ok" (with statusOf) only for a fresh, current report for the season and week shown.
+  function boardReport() {
+    var IS = injIS();
+    if (!IS || String(sbYear()) !== String(CTX.year)) return { state: "unavailable" };
+    var r = injLoader().read();
+    if (!IS.fresh(r, Date.now())) return { state: r.state === "error" ? "unavailable" : "loading" };
+    var f = r.data.report_feed || {}, players = r.data.players || {};
+    if (!f.current || String(r.season) !== String(sbYear()) || String(f.week) !== String(sbWeek())) return { state: "unavailable" };
+    return { state: "ok", statusOf: function (pid) { var p = players[String(pid)]; return (p && p.report && p.report.status) || ""; } };
+  }
+  function boardStatusFor(rep, pid, on) {
+    return SN.injury(injStatusFor(pid), rep.state === "ok" ? LS.injuryToken(rep.statusOf(pid)) : "", on);
+  }
+  // Read with the scoreboard (and so with each 30-second refresh); the shared loader keeps a read for 5 minutes.
+  function loadBoardReport() {
+    if (!injIS() || String(sbYear()) !== String(CTX.year)) return;
+    injLoader().load(CTX.year, function () { if (STATE.tab === "live" && STATE.sb && STATE.sb.loaded) render(); });
+  }
+  function officialNote() {
+    var text = anyGameLive() ? SN.injuryNote(boardReport().state) : "";
+    return text ? '<div class="gd-note">' + text + "</div>" : "";
   }
   function anyGameLive() {
     if (sbSource() !== "live") return false;
@@ -2091,7 +2117,7 @@
       '<button type="button" data-sbview="live"' + (sbView === "live" ? ' class="on"' : '') + '>Live</button></span></div>' +
       '<table class="gd-taxi-table gd-sb-ap"><thead><tr><th class="rk">#</th><th>Team</th><th style="text-align:right">Live</th><th style="text-align:right">Proj</th><th>All-Play</th></tr></thead><tbody>' + apRows + '</tbody></table>';
 
-    el.innerHTML = hdr + meRow + matchHtml + allplay +
+    el.innerHTML = hdr + officialNote() + meRow + matchHtml + allplay +
       '<div class="gd-ls-actions" style="margin-top:16px"><a class="gd-link-btn alt" href="' + esc(nativeUrl) + '" target="_blank" rel="noopener">MFL Live Scoring ↗</a></div>';
 
     el.querySelectorAll("[data-oppexp]").forEach(function (r) {
