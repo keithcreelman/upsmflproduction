@@ -110,7 +110,7 @@ test("submit.js: one POST to the test worker's /api/submit-lineup with an Idempo
   t.equal(u.origin + u.pathname, "https://ups-test.keith-creelman.workers.dev/api/submit-lineup");
   t.equal(u.searchParams.get("L"), "25625"); t.equal(u.searchParams.get("MFL_USER_ID"), "tok-abc");
   t.equal(post.opts.credentials, "omit"); t.match(post.opts.headers["Idempotency-Key"], /^m27-[0-9a-f-]{32,36}$/);
-  t.deepEqual(JSON.parse(post.opts.body), { franchiseId: "0003", week: "12", starters: ["16148", "15700"] });
+  t.deepEqual(JSON.parse(post.opts.body), { franchiseId: "0003", week: "12", starters: ["16148", "15700"], client: "ups2" });   // client: item 2 (the commissioner alert names the app)
   const rb = B1.calls.filter((c) => c.url && c.url.includes("TYPE=weeklyResults"));
   t.equal(rb.length, 1); t.ok(new URL(rb[0].url).searchParams.get("_"), "the read-back skips the worker's short cache"); t.equal(new URL(rb[0].url).searchParams.get("W"), "12");
   t.equal(r.state, "confirmed"); t.deepEqual(r.starters, ["16148", "15700"]); t.equal(r.text, "Confirmed on MFL · week 12.");

@@ -119,8 +119,14 @@
   S.foUrl = "https://www48.myfantasyleague.com/" + encodeURIComponent(String(cfg.season)) + "/home/" + encodeURIComponent(String(cfg.leagueId)) + "?MODULE=MESSAGE7";
   // site review B-02: Market's drop picker uses the profile's own drop check (cut price, charge season, locked by kickoff)
   S.dropCheck = U.views && U.views.dropCheck ? U.views.dropCheck : null;
-  // Keith 2026-12-06: where an owner sets a lineup by hand on MFL (the link on a lineup the app refused to send). Built here, never taken from an answer.
-  S.mflLineupUrl = "https://www48.myfantasyleague.com/" + encodeURIComponent(String(cfg.season)) + "/lineup?L=" + encodeURIComponent(String(cfg.leagueId));
+  // Built here from this league and the signed-in team, never taken from an answer.
+  // MFL's Lineup Details for one team and one week: every save attempt with its time, readable without signing in (Keith 2026-12-07 link
+  // review; the same address as worker/src/lineup_week.js mflLineupDetailsUrl, Classic and Game Day). MFL's lineup-entry page needs a
+  // sign-in, and MFL's login drops the week and team, so the button never points there.
+  function mflLineupDetailsUrl(fid, week) {
+    return "https://www48.myfantasyleague.com/" + encodeURIComponent(String(cfg.season)) + "/options?L=" + encodeURIComponent(String(cfg.leagueId)) +
+      "&O=210&FRANCHISE=" + encodeURIComponent(String(fid || "")) + "&W=" + encodeURIComponent(String(week || ""));
+  }
   S.mflPlayerUrl = function (pid) { return "https://www48.myfantasyleague.com/" + encodeURIComponent(String(cfg.season)) + "/player?L=" + encodeURIComponent(String(cfg.leagueId)) + "&P=" + encodeURIComponent(String(pid)); };
   S.lgSub = "scores";
 
@@ -946,6 +952,8 @@
       // Keith 2026-12-07: a rollover refusal shows no MFL button (#1649 review). A week that couldn't be confirmed says "set it on MFL", so it
       // keeps the button (decision N6), as on 1.0 and Game Day.
       if (r.code === "week_unverified") { r.link = S.mflLineupUrl; r.linkText = "Set it on MFL"; }
+      // Item 2 (Keith 2026-12-06/07): it may have saved, so look first: MFL's Lineup Details for this team and the week that was sent
+      if (r.uncertain) { r.link = mflLineupDetailsUrl(t.id, r.week || wk); r.linkText = "Check on MFL"; }
       if (future) {
         // a future week: MFL's answer for that week becomes the starting point (re-read), never this week's lineup
         if (r.state === "confirmed" || r.state === "different" || r.state === "unconfirmed") { delete S.plans[t.id]; S.intel.wk[wk] = null; intelRead(S.intel.wk, wk, function (f) { return loader.loadWeekly(wk, f); }, true); }

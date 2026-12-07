@@ -69,7 +69,7 @@ test("app.js: Submit reads the week again first; only an unconfirmed week gets t
   t.equal(after("week_unverified").link, "https://www48.myfantasyleague.com/2026/lineup?L=74598"); t.equal(after("week_unverified").linkText, "Set it on MFL");
   t.equal(after("week_changed").link, undefined, "a rollover has no button"); t.equal(after(undefined).link, undefined);
   t.match(ds, /else if \(r\.starters && r\.week === String\(wk\)\) \{ t\.lineup = /);
-  t.match(appJs, /S\.mflLineupUrl = "https:\/\/www48\.myfantasyleague\.com\/" \+ encodeURIComponent\(String\(cfg\.season\)\) \+ "\/lineup\?L=" \+ encodeURIComponent\(String\(cfg\.leagueId\)\);/);
+  t.doesNotMatch(appJs, /\/lineup\?L=/, "no link to MFL's lineup-entry page (MFL's login drops the week; Keith 2026-12-07 link review)");
   t.match(dataJs, /function loadWeekNow\(\) \{ return settle\(get\(urls\.week, "lineup week check"\)\); \}/, "never cached (get is no-store)");
 });
 
