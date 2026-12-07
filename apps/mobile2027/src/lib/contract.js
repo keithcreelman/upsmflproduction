@@ -359,6 +359,15 @@
   // ---- the worker's answer (one row of /api/cap-penalty/preview .players[pid]) ----
   function finite(n) { return typeof n === "number" && isFinite(n); }
 
+  // Keith 2026-12-06: the Worker's acquisition_week is the week this season's earning starts, not when this team got him (a trade keeps it).
+  // It is called the week the CONTRACT began only for a contract in its first season with no restructure; otherwise it names this season only.
+  // -> { began: true | false, week } | null (no mid-season start)
+  function startWeek(row, restructured) {
+    var w = row ? row.acquisition_week : null;
+    if (!(finite(w) && w >= 2 && w <= 17)) return null;
+    return { began: row.years_played === 0 && !restructured, week: w };
+  }
+
   // kind: amount | rule | na | unavailable
   function earned(row) {
     if (!row) return { kind: "unavailable", why: "The UPS cap calculation is not available" };
@@ -486,6 +495,6 @@
   }
 
   return { moneyToken: moneyToken, parseSpecial: parseSpecial, schedule: schedule, history: history, restructureYear: restructureYear, extYears: extYears,
-    extLineage: extLineage, teamForName: teamForName, extension: extension, extensionLine: extensionLine, aavYears: aavYears, acquisitionOf: acquisitionOf, contractHistory: contractHistory, LEGACY_EXT_NAMES: LEGACY_EXT_NAMES, earned: earned, remainingGuarantee: remainingGuarantee, weekly: weekly, fullEarn: fullEarn, cutNow: cutNow,
+    extLineage: extLineage, teamForName: teamForName, extension: extension, extensionLine: extensionLine, aavYears: aavYears, acquisitionOf: acquisitionOf, contractHistory: contractHistory, LEGACY_EXT_NAMES: LEGACY_EXT_NAMES, startWeek: startWeek, earned: earned, remainingGuarantee: remainingGuarantee, weekly: weekly, fullEarn: fullEarn, cutNow: cutNow,
     cutRule: cutRule, CUT_RULES: CUT_RULES, describe: describe };
 });
