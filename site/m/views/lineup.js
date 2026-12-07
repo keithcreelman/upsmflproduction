@@ -1031,7 +1031,9 @@
             alerted: !!(resp.body && resp.body.commish_alerted) };
         // Keith 2026-12-06: the worker refuses BEFORE MFL when it can't verify the week (or this screen's week isn't MFL's week).
         } else if (/^week_(unverified|changed)$/.test(String(resp.body && resp.body.code || ""))) {
-          outcome = { ok: false, title: "Lineup NOT sent", body: "Nothing was sent to MFL, so your lineup there is unchanged.", reason: String(err), hint: "" };
+          // Decision N6 (Keith 2026-12-07): a week that couldn't be confirmed says "set it on MFL", so it carries the button; a rollover doesn't.
+          outcome = { ok: false, title: "Lineup NOT sent", body: "Nothing was sent to MFL, so your lineup there is unchanged.", reason: String(err), hint: "",
+            link: String(resp.body.code) === "week_unverified" ? { href: resp.body.native_link || mflSetLineupHref(), label: "Set it on MFL" } : null };
         } else {
           outcome = { ok: false, title: "Lineup NOT submitted", body: "MFL did not accept this lineup.", reason: why.reason, hint: why.hint };
         }
@@ -1057,6 +1059,12 @@
     var c = (M.state && M.state.ctx) || {};
     return "https://www48.myfantasyleague.com/" + encodeURIComponent(String(c.year || "")) + "/options?L=" + encodeURIComponent(String(c.leagueId || "74598")) +
       "&O=210&FRANCHISE=" + encodeURIComponent(String(fid || "")) + "&W=" + encodeURIComponent(String(week || ""));
+  }
+
+  // MFL's own lineup page (sign-in on MFL may be asked), for a save the server never sent (N6)
+  function mflSetLineupHref() {
+    var c = (M.state && M.state.ctx) || {};
+    return "https://www48.myfantasyleague.com/" + encodeURIComponent(String(c.year || "")) + "/lineup?L=" + encodeURIComponent(String(c.leagueId || "74598"));
   }
 
   function renderRoute() { M.route.renderRoute(); }

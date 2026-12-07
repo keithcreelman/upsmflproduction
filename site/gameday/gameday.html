@@ -1408,14 +1408,14 @@
     if (b && b.parentNode) b.parentNode.removeChild(b);
     if (lineupModalKeyHandler) { document.removeEventListener("keydown", lineupModalKeyHandler); lineupModalKeyHandler = null; }
   }
-  function showLineupModal(kind, title, body, detail, hint) {
+  function showLineupModal(kind, title, body, detail, hint, link) {
     closeLineupModal();
     if (RM) {
       // The shared big dialog (site/shared/lineup_result_modal.js): success or failure, the reason, one OK that must be pressed.
       var ok = kind === "ok", why = ok ? { reason: detail || "", hint: "" } : RM.explain(detail);
       // A caller that knows the right next step passes its own hint ("" = none) instead of RM.explain's generic one.
       if (typeof hint === "string") why.hint = hint;
-      RM.show({ ok: ok, title: title, body: body, reason: why.reason, hint: why.hint, anchor: document.getElementById("gd-submit") || document.getElementById("gd-content") });
+      RM.show({ ok: ok, title: title, body: body, reason: why.reason, hint: why.hint, link: link || null, anchor: document.getElementById("gd-submit") || document.getElementById("gd-content") });
       return;
     }
     var back = document.createElement("div");
@@ -1429,6 +1429,7 @@
         '<h3 id="gd-modal-title">' + esc(title) + '</h3>' +
         '<p>' + esc(body) + '</p>' +
         (detail ? '<div class="detail">' + esc(detail) + '</div>' : "") +
+        (link ? '<p><a href="' + esc(link.href) + '" target="_blank" rel="noopener">' + esc(link.label) + '</a></p>' : "") +
         '<button type="button" class="gd-modal-ok" id="gd-modal-ok">' + (kind === "ok" ? "Done" : "Close") + '</button>' +
       '</div>';
     document.body.appendChild(back);
@@ -1464,6 +1465,10 @@
   function mflLineupHref(fid, week) {
     return "https://www48.myfantasyleague.com/" + encodeURIComponent(CTX.year) + "/options?L=" + encodeURIComponent(CTX.leagueId) +
       "&O=210&FRANCHISE=" + encodeURIComponent(String(fid || "")) + "&W=" + encodeURIComponent(String(week || ""));
+  }
+  // MFL's own lineup page (sign-in on MFL may be asked), for a save the server never sent (N6)
+  function mflSetLineupHref() {
+    return "https://www48.myfantasyleague.com/" + encodeURIComponent(CTX.year) + "/lineup?L=" + encodeURIComponent(CTX.leagueId);
   }
   // A save MFL may or may not have taken: the shared amber dialog with "Check on MFL" (site/shared/lineup_result_modal.js uncertain()).
   function showUncertainModal(o) {
@@ -1538,7 +1543,9 @@
           outcome = weekRefused
             ? { kind: "err", title: "Lineup NOT sent",
                 body: "Nothing was sent to MFL, so your lineup there is unchanged.", detail: String(err),
-                hint: weekCode === "week_changed" ? "" : undefined }
+                hint: weekCode === "week_changed" ? "" : undefined,
+                // Decision N6 (Keith 2026-12-07): "set it on MFL" gets its button; a rollover doesn't
+                link: weekCode === "week_unverified" ? { href: resp.body.native_link || mflSetLineupHref(), label: "Set it on MFL" } : null }
             : { kind: "err", title: "Lineup NOT submitted",
                 body: "MFL rejected it — your lineup is unchanged. Fix the issue below and submit again.",
                 detail: String(err) };
@@ -1554,7 +1561,7 @@
         STATE.submitting = false;
         rerender();
         if (outcome && outcome.kind === "uncertain") showUncertainModal(outcome);
-        else if (outcome) showLineupModal(outcome.kind, outcome.title, outcome.body, outcome.detail, outcome.hint);
+        else if (outcome) showLineupModal(outcome.kind, outcome.title, outcome.body, outcome.detail, outcome.hint, outcome.link);
       });
   }
 
