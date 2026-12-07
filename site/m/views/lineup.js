@@ -700,14 +700,15 @@
           M.state.lineupRead = "norecord";
         } else {
           M.state.lineupRead = "unknown";
-          M.state.lineupReadErr = (j && j.error) || "Couldn't read your saved lineup.";
+          M.state.lineupReadErr = RM && RM.readProblem ? RM.readProblem(j) : "";
         }
         renderRoute();
       })
       .catch(function (e) {
         if ((M.state.lineupGen || 0) !== gen) return;
         M.state.lineupRead = "unknown";
-        M.state.lineupReadErr = String((e && e.message) || e);
+        console.warn("[lineup] read failed:", e && e.message || e);
+        M.state.lineupReadErr = "No answer from the UPS server.";
         renderRoute();
       });
   }
@@ -1022,18 +1023,25 @@
                  || (resp.body && resp.body.mfl_response && resp.body.mfl_response.error && resp.body.mfl_response.error.$t)
                  || (resp.body && resp.body.mfl_response && resp.body.mfl_response.error)
                  || ("HTTP " + resp.status);
-        M.state.lineupMessage = { kind: "err", text: String(err) };
+        // Item 6: never sent, unknown, or refused (site/shared/lineup_result_modal.js)
+        var f = RM && RM.failure ? RM.failure(resp.status, resp.body, "Open the MFL site and tap “Switch to App View”, then submit.") : null;
+        M.state.lineupMessage = { kind: "err", text: f && f.kind === "notsent" ? f.reason : String(err) };
         var why = RM ? RM.explain(err) : { reason: String(err), hint: "" };
         // Keith 2026-12-06 (item 2): MFL didn't clearly answer the write, so it may have saved. Check on MFL before retrying.
         if (String(resp.body && resp.body.code || "") === "write_uncertain") {
           M.state.lineupMessage = { kind: "err", text: "Couldn't confirm your lineup. Check on MFL before you try again." };
-          outcome = { uncertain: true, reason: String(resp.body && resp.body.why || ("HTTP " + resp.status)), href: (resp.body && resp.body.native_link) || mflLineupHref(fid, luWeek),
+          outcome = { uncertain: true, reason: String(resp.body && resp.body.why || "The UPS server didn’t give a clear answer."), href: (resp.body && resp.body.native_link) || mflLineupHref(fid, luWeek),
             alerted: !!(resp.body && resp.body.commish_alerted) };
         // Keith 2026-12-06: the worker refuses BEFORE MFL when it can't verify the week (or this screen's week isn't MFL's week).
         } else if (/^week_(unverified|changed)$/.test(String(resp.body && resp.body.code || ""))) {
           // Decision N6 (Keith 2026-12-07): a week that couldn't be confirmed says "set it on MFL", so it carries the button; a rollover doesn't.
           outcome = { ok: false, title: "Lineup NOT sent", body: "Nothing was sent to MFL, so your lineup there is unchanged.", reason: String(err), hint: "",
             link: String(resp.body.code) === "week_unverified" ? { href: resp.body.native_link || mflSetLineupHref(), label: "Set it on MFL" } : null };
+        } else if (f && f.kind === "unsure") {
+          M.state.lineupMessage = { kind: "err", text: "Couldn't confirm your lineup. Check on MFL before you try again." };
+          outcome = { uncertain: true, reason: "The UPS server didn’t give a clear answer.", href: mflLineupHref(fid, luWeek), alerted: false };
+        } else if (f && f.kind === "notsent") {
+          outcome = { ok: false, title: "Lineup NOT sent", body: "Nothing was sent to MFL, so your lineup there is unchanged.", reason: f.reason, hint: f.hint };
         } else {
           outcome = { ok: false, title: "Lineup NOT submitted", body: "MFL did not accept this lineup.", reason: why.reason, hint: why.hint };
         }
@@ -1042,7 +1050,8 @@
       M.state.lineupMessage = { kind: "err", text: "Couldn't confirm your lineup. Check on MFL before you try again." };
       // No answer at all: it may have reached MFL, so we cannot say it did or did not save (Keith 2026-12-06, item 2). The page can't alert the
       // commissioner from here; the worker alerts when IT saw MFL fail to answer.
-      outcome = { uncertain: true, reason: "No answer from the UPS server (" + String(e && e.message || e || "no response") + ")", href: mflLineupHref(fid, luWeek), alerted: false };
+      console.warn("[lineup] submit got no answer:", e && e.message || e);
+      outcome = { uncertain: true, reason: "No answer from the UPS server.", href: mflLineupHref(fid, luWeek), alerted: false };
     }).then(function () {
       M.state.lineupSubmitting = false;
       renderRoute();

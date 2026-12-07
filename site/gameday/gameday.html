@@ -323,7 +323,7 @@
 <script src="../shared/injury_overrides.js"></script>
 <script src="../shared/injury_status.js?v=2026.10.17.2"></script>
 <script src="../shared/lineup_flex.js?v=2026.11.13.1"></script>
-<script src="../shared/lineup_result_modal.js?v=2026.12.07.2"></script>
+<script src="../shared/lineup_result_modal.js?v=2026.12.07.7"></script>
 <script>
 (function () {
   "use strict";
@@ -1196,13 +1196,14 @@
         } else {
           STATE.lineupRead = "unknown";
           STATE.lineupSource = "";
-          STATE.lineupReadErr = (j && j.error) || "Couldn't read your saved lineup.";
+          STATE.lineupReadErr = RM && RM.readProblem ? RM.readProblem(j) : "";
         }
         rerender();
       })
       .catch(function (e) {
         STATE.lineupRead = "unknown";
-        STATE.lineupReadErr = String((e && e.message) || e);
+        console.warn("[gameday] lineup read failed:", e && e.message || e);
+        STATE.lineupReadErr = "No answer from the UPS server.";
         rerender();
       });
   }
@@ -1525,7 +1526,9 @@
           var err = (resp.body && resp.body.error)
             || (resp.body && resp.body.mfl_response && resp.body.mfl_response.error && resp.body.mfl_response.error.$t)
             || (resp.body && resp.body.mfl_response && resp.body.mfl_response.error) || ("HTTP " + resp.status);
-          STATE.message = { kind: "err", text: String(err) };
+          // Item 6: never sent, unknown, or refused (site/shared/lineup_result_modal.js)
+          var f = RM && RM.failure ? RM.failure(resp.status, resp.body) : null;
+          STATE.message = { kind: "err", text: f && f.kind === "notsent" ? f.reason : String(err) };
           // A failed submit is MORE important to notice than a successful one —
           // silently leaving a stale lineup in for kickoff is the costly case.
           // Keith 2026-12-06: the worker refuses BEFORE MFL when it can't verify the week (or the page's week isn't MFL's week), so
@@ -1534,16 +1537,26 @@
           // Keith 2026-12-06 (item 2): MFL didn't clearly answer the write, so it may have saved. Check on MFL before retrying.
           if (weekCode === "write_uncertain") {
             STATE.message = { kind: "err", text: "Couldn't confirm your lineup. Check on MFL before you try again." };
-            outcome = { kind: "uncertain", detail: String(resp.body.why || ""), href: resp.body.native_link || mflLineupHref(fid, wk), alerted: !!resp.body.commish_alerted };
+            outcome = { kind: "uncertain", detail: String(resp.body.why || "The UPS server didn’t give a clear answer."), href: resp.body.native_link || mflLineupHref(fid, wk), alerted: !!resp.body.commish_alerted };
+            return;
+          }
+          if (!weekRefused && f && f.kind === "unsure") {
+            STATE.message = { kind: "err", text: "Couldn't confirm your lineup. Check on MFL before you try again." };
+            outcome = { kind: "uncertain", detail: "The UPS server didn’t give a clear answer.", href: mflLineupHref(fid, wk), alerted: false };
+            return;
+          }
+          if (!weekRefused && f && f.kind === "notsent") {
+            outcome = { kind: "err", title: "Lineup NOT sent", body: "Nothing was sent to MFL, so your lineup there is unchanged.", detail: f.reason, hint: f.hint };
             return;
           }
           // Keith 2026-12-06 (#1648 review): a week rollover shows what Classic shows: nothing was sent, and the worker's reason with the real
           // weeks ("Week 13 is over; MFL is now on Week 14. ... Reload to set your Week 14 lineup."). No generic "Fix the issue and submit
-          // again": submitting again before a reload is refused again. This error only; week_unverified keeps the generic hint.
+          // again": submitting again before a reload is refused again. Item 6 (ruling A, 2026-12-07): a week that couldn't be confirmed
+          // drops that hint too; the reason already says what to do and nothing on the page needs fixing.
           outcome = weekRefused
             ? { kind: "err", title: "Lineup NOT sent",
                 body: "Nothing was sent to MFL, so your lineup there is unchanged.", detail: String(err),
-                hint: weekCode === "week_changed" ? "" : undefined,
+                hint: "",
                 // Decision N6 (Keith 2026-12-07): "set it on MFL" gets its button; a rollover doesn't
                 link: weekCode === "week_unverified" ? { href: resp.body.native_link || mflSetLineupHref(), label: "Set it on MFL" } : null }
             : { kind: "err", title: "Lineup NOT submitted",
@@ -1555,7 +1568,8 @@
         STATE.message = { kind: "err", text: "Couldn't confirm your lineup. Check on MFL before you try again." };
         // Network/CORS failure: we never got an answer, so we cannot claim the lineup did or did not save (Keith 2026-12-06, item 2: the
         // same dialog as Classic and 2.0). The page can't alert the commissioner; the worker alerts when IT saw MFL fail to answer.
-        outcome = { kind: "uncertain", detail: "No answer from the UPS server (" + String(e && e.message || e || "no response") + ")", href: mflLineupHref(fid, wk), alerted: false };
+        console.warn("[gameday] lineup submit got no answer:", e && e.message || e);
+        outcome = { kind: "uncertain", detail: "No answer from the UPS server.", href: mflLineupHref(fid, wk), alerted: false };
       })
       .then(function () {
         STATE.submitting = false;

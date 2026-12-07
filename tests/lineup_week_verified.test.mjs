@@ -76,7 +76,7 @@ test("1.0 pages: a week refusal says nothing was sent (classic phone app and Gam
     t.match(src, /Nothing was sent to MFL, so your lineup there is unchanged\./, name + " body");
   }
   // Keith 2026-12-06 (#1648 review): on Game Day a week rollover carries no generic "Fix the issue and submit again" hint, as on Classic
-  t.match(gd, /hint: weekCode === "week_changed" \? "" : undefined,/, "gameday: no generic hint for a rollover");
+  t.match(gd, /\? \{ kind: "err", title: "Lineup NOT sent",[\s\S]{0,200}hint: "",/, "gameday: no generic hint on either week refusal");
   t.match(gd, /if \(typeof hint === "string"\) why\.hint = hint;/, "gameday: the caller's hint replaces RM.explain's");
   t.match(gd, /showLineupModal\(outcome\.kind, outcome\.title, outcome\.body, outcome\.detail, outcome\.hint, outcome\.link\)/);
 });

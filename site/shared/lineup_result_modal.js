@@ -97,6 +97,39 @@
     return { reason: t || "MFL did not say why.", hint: "Your lineup on MFL is unchanged. Fix the issue and submit again." };
   }
 
+  // Parity item 6 (Keith 2026-12-07, ruling A): the server's sign-in sentences are written for its logs ("MFL_USER_ID cookie
+  // required"), so these say it in the owner's words. null = not a sign-in or team problem.
+  function signInProblem(status, body, signInHint) {
+    var err = String((body && body.error) || ""), code = String((body && (body.code || body.error_code)) || "");
+    var later = "Try again in a few minutes.";
+    var again = { reason: "Your MFL sign-in expired.", hint: signInHint || "Sign in to MFL again, then submit." };
+    var unchecked = { reason: "Couldn't check your sign-in with MFL.", hint: later };
+    if (code === "season_unresolved" || err === "season_unresolved") return { reason: "Couldn't read the season from MFL.", hint: later };
+    if (code === "not_your_team" || /belongs to franchise|not a member of league/i.test(err)) return { reason: "That sign-in is for another team.", hint: "Sign in with your own team, then submit." };
+    if (code === "identity_unavailable" || /could not resolve your franchise/i.test(err)) return unchecked;
+    if (code === "unauthenticated" || code === "session_expired" || /MFL_USER_ID cookie required|HTTP 40[13]/i.test(err)) return again;
+    return Number(status) === 401 ? unchecked : null;
+  }
+
+  // What a failed lineup save was: "notsent" (never reached MFL), "unsure" (nobody can say) or "refused" (keeps the words given).
+  function failure(status, body, signInHint) {
+    var err = String((body && body.error) || ""), code = String((body && (body.code || body.error_code)) || "");
+    if (code === "mfl_rejected") return { kind: "refused" };
+    var p = signInProblem(status, body, signInHint);
+    if (p) return { kind: "notsent", reason: p.reason, hint: p.hint };
+    if (/nothing was (sent|changed)/i.test(err)) return { kind: "notsent", reason: err, hint: "" };
+    if (/^(franchiseId|starters\[\]) required$/.test(err)) return { kind: "notsent", reason: "The page sent an incomplete lineup.", hint: "Reload and try again." };
+    // a crash or a gateway error may have happened after MFL took the lineup
+    if (Number(status) >= 500 && !code) return { kind: "unsure" };
+    return { kind: "refused" };
+  }
+
+  // The line under "Couldn't read your current lineup": only what an owner can act on.
+  function readProblem(body) {
+    var p = signInProblem(0, body, "Sign in to MFL again, then tap Try again.");
+    return p ? p.reason + " " + p.hint.replace(/, then submit\.$/, ".") : "";
+  }
+
   // A save that may have reached MFL but couldn't be confirmed (no answer, a timeout, MFL erroring part-way). Same words on every page.
   //   o.href      MFL's lineup page (the worker's native_link, or the page's own www48 lineup URL)
   //   o.reason    the short technical detail ("MFL didn't answer"), shown small
@@ -109,7 +142,7 @@
       link: o.href ? { href: o.href, label: "Check on MFL" } : null, anchor: o.anchor, onClose: o.onClose });
   }
 
-  var api = { show: show, close: close, explain: explain, uncertain: uncertain };
+  var api = { show: show, close: close, explain: explain, failure: failure, readProblem: readProblem, uncertain: uncertain };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   global.UPS_LINEUP_RESULT_MODAL = api;
 })(typeof window !== "undefined" ? window : this);
