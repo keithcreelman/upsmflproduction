@@ -49,7 +49,7 @@ const FA = [
 const HOT = [{ id: "90001", percent: 27.4 }, { id: "0517", percent: 26.3 }, { id: "90002", percent: 14.6 }, { id: "90003", percent: 3.1 }];
 
 function boot(opts = {}) {
-  const W = { schedFinal: !!opts.schedFinal, espn: opts.espn || null, espnReads: [], rules: opts.rules || null, rulesReads: [], news: opts.news || null, depth: opts.depth || null, rep: opts.rep || null, cold: opts.cold || null, rsReads: [], game: opts.game || null, gameReads: [], league: opts.league || null, future: !!opts.future, nextWeekly: opts.nextWeekly || null, pastWeekly: opts.pastWeekly || null, detail: [], detailFail: !!opts.detailFail, noProj: !!opts.noProj, detailGame: opts.detailGame || "", live: opts.live || LIVE(), liveReads: [], timers: [], size: opts.rosterSize || 30, mode: opts.mode || "bbid", rounds: (opts.rounds || []).map((r) => ({ round: r.round, picks: r.picks.map((p) => ({ ...p })) })), posts: [], roster: team(ME).players.map((p) => p.id),
+  const W = { schedFinal: !!opts.schedFinal, espn: opts.espn || null, espnReads: [], rules: opts.rules || null, rulesReads: [], news: opts.news || null, depth: opts.depth || null, rep: opts.rep || null, cold: opts.cold || null, rsReads: [], game: opts.game || null, gameReads: [], league: opts.league || null, future: !!opts.future, nextWeekly: opts.nextWeekly || null, pastWeekly: opts.pastWeekly || null, detail: [], detailFail: !!opts.detailFail, noProj: !!opts.noProj, detailGame: opts.detailGame || "", liveFail: !!opts.liveFail, live: opts.live || LIVE(), liveReads: [], timers: [], size: opts.rosterSize || 30, mode: opts.mode || "bbid", rounds: (opts.rounds || []).map((r) => ({ round: r.round, picks: r.picks.map((p) => ({ ...p })) })), posts: [], roster: team(ME).players.map((p) => p.id),
     loseReply: 0, dropWrite: 0, sneak: null, refuse: null, cal: opts.cal || null, tx: opts.tx || null, calFail: false, cxReads: [] };
   const calls = [];
   const answer = (status, body) => ({ ok: status < 400, status, text: async () => JSON.stringify(body), headers: { get: () => "" } });
@@ -88,7 +88,7 @@ function boot(opts = {}) {
       { gameSecondsRemaining: W.schedFinal ? "0" : "1200", team: [{ id: "BUF", score: W.schedFinal ? "21" : "14", isHome: "0" }, { id: "KCC", score: W.schedFinal ? "17" : "10", isHome: "1" }] },
       { gameSecondsRemaining: W.schedFinal ? "0" : "3600", team: [{ id: "CLE", score: W.schedFinal ? "13" : "", isHome: "1" }, { id: "PIT", score: W.schedFinal ? "20" : "", isHome: "0" }] }] } });
     if (p === "/api/mfl-export" && T === "leagueStandings") return answer(200, { leagueStandings: { franchise: [{ id: "0010", h2hw: "7", h2hl: "4" }, { id: "0003", h2hw: "4", h2hl: "7" }, { id: "0002", h2hw: "6", h2hl: "5", h2ht: "1" }] } });
-    if (p === "/api/mfl-export" && T === "liveScoring") { W.liveReads.push(u.searchParams.get("W") + "|" + u.searchParams.get("DETAILS")); return answer(200, W.live); }
+    if (p === "/api/mfl-export" && T === "liveScoring") { W.liveReads.push(u.searchParams.get("W") + "|" + u.searchParams.get("DETAILS")); return W.liveFail ? answer(503, { ok: false }) : answer(200, W.live); }
     if (p === "/api/lineup-matchups") return answer(200, { week: u.searchParams.get("W"), matchups: {
       PIT: { opp: "DEN", isHome: true, kickoff: 1795650000, rushDefRank: 9, passDefRank: 12, status: "final" }, DEN: { opp: "PIT", isHome: false, kickoff: 1795650000, rushDefRank: 4, passDefRank: 21, status: "final" },
       WAS: { opp: "NYG", isHome: false, kickoff: 1795716000, rushDefRank: 15, passDefRank: 30, status: "scheduled" }, NYG: { opp: "WAS", isHome: true, kickoff: 1795716000, rushDefRank: 25, passDefRank: 3, status: "scheduled" },
@@ -1579,6 +1579,65 @@ test("Keith 2026-12-06, with the live labels: the sheet's title shows what the r
   t.match(tx, /Projected finish 3\.0 · Pregame proj 9\.0 · -6\.0 since kickoff/, "the sheet agrees with the row");
   t.doesNotMatch(tx, /Pregame proj 9\.0 · -6\.0 below/);
   t.equal(a.W.posts.length + b.W.posts.length, 0);
+});
+
+// Parity batch "Team, Lineup, Scores, and player stats" item 2 (Keith 2026-12-06): "Show the starters' actual total prominently, with projected
+// finish below. On player rows, put actual points above projection. Use a dash before kickoff ... Use the same player/week data and refresh path
+// as Scores. Keep Live, Final, and Locked clear, since game status and lineup lock answer different questions."
+const lineupRow = (h, name) => text(h.split('<div class="rx').filter((x) => x.includes(">" + name + "<"))[0] || "").replace(/^[^>]*>/, "").trim();
+const openLineup = async (a) => { await a.click({ "data-act": "nav", "data-v": "team" }); await tick(80); };
+
+test("Team › Lineup: the starters' total over the projected finish, and each row's points over its projection, are Scores' own numbers from Scores' one read", async () => {
+  const a = await boot2(); await openLineup(a);
+  t.match(a.html(), /<div class="lsn"><b aria-label="28\.5 points">28\.5<\/b><small class="mu">Proj 43\.8[^<]*<\/small><\/div>/, "the same 28.5 and 43.8 as the Scores header and Home");
+  t.doesNotMatch(text(a.html()), /Starting lineup · \d+\/18 · Proj\./, "the older projection-only total isn't repeated beside it");
+  t.match(lineupRow(a.html(), "Brock Purdy"), /Final W 27-20 .*20\.5 Pregame 18\.0/);
+  t.match(lineupRow(a.html(), "Rashid Shaheed"), /Live Q3 5:00 · 20-27 .*8\.0 Proj 13\.3/);
+  t.match(lineupRow(a.html(), "Quinshon Judkins"), /vs PIT.*– Proj 10\.0/, "not played: a dash, not 0.0");
+  t.doesNotMatch(lineupRow(a.html(), "Quinshon Judkins"), /Live|Final|Locked/);
+  t.equal(a.W.liveReads.length, 1, "one live-scoring read, shared with Home and Scores");
+  await a.click({ "data-act": "scbd", "data-cur": "1", "data-pid": "16080" }); await tick(60);
+  t.match(text(a.html()), /Rashid Shaheed · 8\.0 WR · SEA · Week 11 · Live[^]*Projected finish 13\.3 · Pregame proj 16\.0/, "tapping the points opens Scores' stat sheet with the row's numbers");
+  t.equal(a.W.posts.length, 0);
+});
+
+test("Team › Lineup: Locked is said apart from Live and Final, and a past week picked on Scores doesn't leak into the lineup", async () => {
+  const a = await boot2(); await openLineup(a);
+  t.match(lineupRow(a.html(), "Jonah Coleman"), /🔒 Locked/, "his game is final on the games read");
+  t.doesNotMatch(lineupRow(a.html(), "Derrick Henry"), /Locked/, "scheduled: open");
+  await a.click({ "data-act": "nav", "data-v": "league" }); await tick(40); await a.click({ "data-act": "scweek", "data-v": "10" }); await tick(40);
+  await openLineup(a);
+  t.match(text(a.html()), /Starters’ points Week 11 · updated [^]*? 28\.5 Proj 43\.8/, "still this week");
+});
+
+test("Team › Lineup: before any starter plays the total is a dash; a failed live read says so and keeps the projections", async () => {
+  const pre = LIVE(); for (const m of pre.liveScoring.matchup) for (const f of m.franchise) { f.score = "0"; f.playersCurrentlyPlaying = "0"; for (const p of f.players.player) { p.score = "0"; p.gameSecondsRemaining = "3600"; } }
+  const a = await boot2({ live: pre }); await openLineup(a);
+  t.match(a.html(), /<b aria-label="No starter has played yet">–<\/b><small class="mu">Proj /);
+  t.match(lineupRow(a.html(), "Brock Purdy"), /– Proj 18\.0/);
+  const b = await boot2({ liveFail: true }); await openLineup(b);
+  t.match(text(b.html()), /Couldn’t read live points\. Projections are shown below\. Try again/);
+  t.doesNotMatch(b.html(), /class="rt lpt/, "no points column without the read");
+  const c = await boot2({ noProj: true }); await openLineup(c);
+  t.match(c.html(), /<b aria-label="28\.5 points">28\.5<\/b><small class="mu">Proj –<\/small>/);
+  t.match(lineupRow(c.html(), "Rashid Shaheed"), /8\.0 Proj –/);
+});
+
+test("Team › Lineup: an unsubmitted change keeps MFL's points and says its projection is with your changes", async () => {
+  const a = await boot2(); await openLineup(a);
+  const slot = [...a.html().matchAll(/data-act="plan" data-v="([^"]+)" aria-label="OFX1/g)].map((m) => m[1])[0];
+  t.ok(slot, "OFX1 (Derrick Henry, not yet kicked off) can be changed");
+  await a.click({ "data-act": "plan", "data-v": slot }); await tick(20); await a.click({ "data-act": "planbench" }); await tick(40);
+  t.match(a.html(), /<b aria-label="28\.5 points">28\.5<\/b><small class="mu">Proj [0-9.]+ with your changes/);
+});
+
+test("lock: a games read taken before kickoff locks once the kickoff passes; a later read keeps MFL's status", async () => {
+  const PL = (await import(pathToFileURL(path.join(SRC, "lib", "planner.js")).href)).default;
+  const ko = 1795716000, p = { id: "1", nflTeam: "CLE", status: "active" };
+  const S = (nowMs, at) => ({ nowMs, intel: { mu: { 11: { state: "ok", at, data: { games: { CLE: { status: "scheduled", kickoff: ko } } } } } } });
+  t.equal(PL.lockOf(S(ko * 1000 - 1000, ko * 1000 - 9e5), p, 11).locked, false, "before kickoff");
+  t.deepEqual(PL.lockOf(S(ko * 1000 + 1000, ko * 1000 - 9e5), p, 11), { locked: true, why: "His game has started" });
+  t.equal(PL.lockOf(S(ko * 1000 + 36e5, ko * 1000 + 6e5), p, 11).locked, false, "read ten minutes after kickoff: MFL's own status stands");
 });
 
 await run("mobile2027_r15_scores");

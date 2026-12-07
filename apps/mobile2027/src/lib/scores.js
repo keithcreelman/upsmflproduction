@@ -423,8 +423,8 @@
   // the details"): the chosen game shows its score, records and win bar; its players (slots, bench) open below on Details. Closed when the app opens.
   function details(S, c, h, A, B) { return rows(S, c, h, A, B); }   // Keith 2026-12-06 (layout D): the players are open; no Details bar (Bench still folds)
 
-  // Before kickoff an unplayed game reads "–", not a real 0.0, on the row and on the stat sheet's title alike
-  function unplayed(S, p) { return gameState(S, p) === "pre" && !(Number(p.live) > 0); }
+  // Before kickoff (or with no game that week) an unplayed game reads "–", not a real 0.0, on the row and on the stat sheet's title alike
+  function unplayed(S, p) { var st = gameState(S, p); return (st === "pre" || st === "none") && !(Number(p.live) > 0); }
   // The points are a button: tap for the stat lines behind them
   function ptsBtn(p, cls, pre) { return btn("scbd", "scpb" + (cls ? " " + cls : ""), ' data-pid="' + esc(p.pid) + '" aria-label="' + esc(p.name + (pre ? ": not played yet" : ": " + f1(p.live) + " points") + ". Show the stats") + '"', pre ? "–" : f1(p.live)); }
   function allPlay(S, c) {
@@ -795,9 +795,10 @@
     return top + out + '<div class="ex">From MFL’s settings for this league' + (R.data.described ? "" : " (MFL’s names for the stats couldn’t be read, so its codes are shown)") + ". ×N = points per unit; a range is a bonus tier or a touchdown’s length.</div>" + btn("scnflclose", "btn blk", "", "Close") + "</div></div>";
   }
   function layer(S, h) { return S.sheet === "scbd" && S.sc.bd ? bdSheet(S, h) : S.sheet === "scall" ? allSheet(S, h) : S.sheet === "scap" ? apSheet(S, h) : S.sheet === "scweeks" ? weekSheet(S) : S.sheet === "scnfl" ? nflSheet(S, h) : S.sheet === "scgame" ? gameSheet(S, h) : S.sheet === "scrules" ? rulesSheet(S) : ""; }
+  function etTime(ms) { return new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }).format(new Date(ms)) + " ET"; }
   function asOf(S) {
     var r = S.sc.live, w = week(S);
-    var t = r.state === "ok" && r.at ? new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }).format(new Date(r.at)) + " ET" : "";
+    var t = r.state === "ok" && r.at ? etTime(r.at) : "";
     var wk = w ? btn("scweeks", "scwk", ' aria-label="Week ' + w + (pastWeek(S) ? ", final" : ", current") + '. Change week"', "Week " + w + '<span class="go" aria-hidden="true">▾</span>') : "";
     if (pastWeek(S)) return wk + " · final";
     return wk + (t ? " · updated " + t : "") + (anyLive(S) ? " · live" : "");
@@ -815,13 +816,16 @@
     if (!S.sc || !curWeek(S)) return null;
     return atCurrent(S, function () {
       var r = S.sc.live, c = ctx(S, h), t = c ? c.team(fid) : null;
-      var out = { state: t && t.hasData ? "ok" : r.state === "error" ? "error" : r.state === "ok" ? "none" : "loading", players: {}, asOf: asOf(S) };
+      var out = { state: t && t.hasData ? "ok" : r.state === "error" ? "error" : r.state === "ok" ? "none" : "loading", players: {},
+        asOf: "Week " + week(S) + (r.state === "ok" && r.at ? " · updated " + etTime(r.at) : "") + (anyLive(S) ? " · live" : "") };
       if (out.state !== "ok") return out;
       var by = {};
       t.starters.concat(t.bench).forEach(function (p) { by[p.pid] = p; });
+      var proj = projOf(S);
       ids.forEach(function (pid) {
         var p = by[pid];
-        if (!p) return;
+        // not in MFL's live scoring (just added, say): the same two lines, nothing claimed about a game
+        if (!p) { out.players[pid] = { pre: true, pts: "–", on: false, proj: hasProj(S, pid) ? "Proj " + f1(proj(pid)) : "Proj –", tag: "", cls: "", line: "" }; return; }
         var st = gameState(S, p), pre = unplayed(S, p), tg = LU_TAG[st];
         out.players[pid] = { pre: pre, pts: pre ? "–" : f1(p.live), on: st === "live" || st === "ot",
           proj: !hasProj(S, pid) ? "Proj –" : confirmedDone(S, p) ? "Pregame " + f1(p.origProj) : "Proj " + f1(p.projFinal),
