@@ -43,10 +43,52 @@ test("\"has ball\": only from a fresh ESPN read of a game in progress; MFL's pos
 });
 
 test("the row: LIVE / FINAL beside the points, clock and score on the game line, a dash before kickoff, highlight only while live", () => {
-  const st = (p) => SC.gameState(p);
-  t.equal(st(P()), "live"); t.equal(st(P({ playing: false, done: true, gsr: 0 })), "final"); t.equal(st(P({ playing: false, done: false, gsr: 3600, live: 0 })), "pre");
+  const st = (p, x) => SC.gameState(x || S(), p, NOW);
+  t.equal(st(P()), "live"); t.equal(st(P({ playing: false, done: false, gsr: 3600, live: 0 })), "pre");
   t.equal(SC.nflLine(S(), P()), "Q3 5:50 · 20-3", "the clock from live scoring (1250 s), then the NFL score");
-  t.equal(SC.nflLine(S(), P({ playing: false, done: true, gsr: 0 })), "W 20-3", "final: result and score, the FINAL label is beside the points");
+});
+
+// Keith 2026-12-06: "verify overtime before release. The regulation clock reaching zero should never be the sole reason a row says FINAL."
+// MFL sends no quarter or status, and both of its clocks count regulation only, so a 0 clock needs a second signal.
+const DONE = { playing: false, done: true, gsr: 0 };
+function X(o) {
+  o = o || {};
+  const clubs = o.sched === null ? null : Object.assign({}, o.absent ? {} : { DEN: Object.assign({ us: 27, them: 20, secs: 0, final: true, ball: false }, o.sched || {}) });
+  const eg = o.espn ? [{ id: "1", state: o.espn.state, completed: o.espn.state === "post", period: o.espn.period || 4, clock: o.espn.clock || "0:00",
+    teams: [{ code: "MIA", possession: false }, { code: "DEN", possession: false }] }] : null;
+  return { model: { week: 13 }, intel: o.noGame ? { mu: { 13: { state: "ok", data: { games: {} } } } } : undefined,
+    sc: { wk: o.past ? 12 : null, nfl: clubs ? { state: "ok", at: NOW, data: { week: o.past ? 12 : 13, clubs, games: [] } } : { state: "idle" },
+      espn: eg ? { state: "ok", week: o.past ? 12 : 13, at: NOW - 2000, data: { ok: true, fetched_at: new Date(NOW - (o.espn.age || 4000)).toISOString(), games: eg } } : null } };
+}
+test("overtime: a clock at 0 is FINAL only when a second signal confirms the game is over", () => {
+  const st = (x) => SC.gameState(x, P(DONE), NOW), line = (x) => SC.nflLine(x, P(DONE), NOW);
+  // MFL alone (the Beta today): one read of MFL's NFL schedule with the clock at 0, both scores, NOT tied, nobody with the ball
+  t.equal(st(X()), "final", "0:00, 27-20, nobody has the ball: over (a game only goes to overtime tied)"); t.equal(line(X()), "W 27-20");
+  t.equal(st(X({ sched: { us: 20, them: 20 } })), "ot", "tied at 0:00 = overtime, never FINAL"); t.equal(line(X({ sched: { us: 20, them: 20 } })), "OT · 20-20");
+  t.equal(st(X({ sched: { us: 27, them: 20, ball: true } })), "end", "untied but a team has the ball (an overtime drive after a first score): not confirmed");
+  t.equal(st(X({ sched: { secs: 45, us: 20, them: 17 } })), "end", "live scoring's clock is 0 but the schedule's is not (a lagging copy): not confirmed");
+  t.equal(line(X({ sched: { secs: 45, us: 20, them: 17 } })), "End Q4 · 20-17");
+  t.equal(st(X({ sched: { us: null, them: null } })), "end", "no scores: not confirmed");
+  t.equal(st(X({ sched: null })), "end", "the schedule isn't read yet: not FINAL (and no live highlight)");
+  const bye = P(Object.assign({ live: 0 }, DONE));
+  t.equal(SC.gameState(X({ absent: true, noGame: true }), bye, NOW), "none", "no game this week (a bye) and no points: neither FINAL nor live");
+  t.equal(SC.nflLine(X({ absent: true, noGame: true }), bye, NOW), "No game this week");
+  t.equal(st(X({ absent: true, noGame: true })), "end", "points but no game in MFL's schedule (a data gap): not FINAL");
+  // ESPN (the Test target now; production once #1543 ships)
+  t.equal(st(X({ sched: { us: 20, them: 20 }, espn: { state: "post" } })), "final", "ESPN says completed: FINAL, even a tie after overtime");
+  t.equal(line(X({ sched: { us: 20, them: 20 }, espn: { state: "post" } })), "T 20-20");
+  t.equal(st(X({ espn: { state: "in", period: 5, clock: "7:12" } })), "ot", "ESPN: overtime in progress (even if MFL's read shows a winner)");
+  t.equal(line(X({ sched: { us: 20, them: 20 }, espn: { state: "in", period: 5, clock: "7:12" } })), "OT 7:12 · 20-20", "the OT clock only from a fresh ESPN read");
+  t.equal(st(X({ espn: { state: "in", period: 4, clock: "0:00" } })), "end", "ESPN: end of regulation, not over");
+  t.equal(SC.nflLine(X({ sched: { us: 20, them: 20 }, espn: { state: "in", period: 5, clock: "7:12", age: 95000 } }), P(DONE), NOW), "OT · 20-20", "a stale ESPN read: no OT clock, MFL's tie still says OT");
+  t.equal(st(X({ past: true, sched: { us: 20, them: 20 } })), "final", "a past week's posted results are final");
+  t.equal(SC.stateLine(X({ sched: { us: 20, them: 20 } }), P(DONE)), "Live · OT");
+  // the matchup and Home's verdicts follow: all starters "done" by MFL's clock is not a final matchup while one is in overtime
+  const c = { source: "live", LS: { matchupState: () => "final", outcome: () => "won" } };
+  const A = { starters: [P(Object.assign({ nfl: "DEN" }, DONE))] }, B = { starters: [] };
+  t.equal(SC.muState(X({ sched: { us: 20, them: 20 } }), c, A, B), "live", "a starter in overtime: the matchup is still live");
+  t.equal(SC.muOutcome(X({ sched: { us: 20, them: 20 } }), c, A, B), "winning", "\"won\" waits for the overtime to end");
+  t.equal(SC.muState(X(), c, A, B), "final"); t.equal(SC.muOutcome(X(), c, A, B), "won");
 });
 
 await run("mobile2027_scores_live_state");
