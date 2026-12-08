@@ -73,7 +73,7 @@ export const TEST_EDITS = {
     ['mode: "preview"', 'mode: "' + TEST_MODE + '"'],
   ],
   "index.html": [
-    ["connect-src " + PROD_WORKER + ";", "connect-src " + TEST_WORKER + ";"],
+    ["connect-src " + PROD_WORKER + " 'self';", "connect-src " + TEST_WORKER + " 'self';"],
     ['<script src="recorded_data.js"></script>\n', ""],
     ['<script src="recorded_standings.js"></script>\n', ""],
     ["<title>UPS 2027 Preview 0</title>", "<title>UPS TEST · UPS 2027</title>"],
@@ -376,7 +376,8 @@ export function scan(name, text) {
 // The Preview build can read and cannot write. Four layers keep it that way, and this scan is only the first:
 //   1. this scan: a LINT against accidents and the obvious. It cannot prove arbitrary JavaScript harmless, and does not claim to;
 //   2. the loader's own allowlist: lib/data.js refuses any address, method or query outside six GET routes before the network;
-//   3. the page's content policy and the response headers, both pinned below (connect-src names the worker only);
+//   3. the page's content policy and the response headers, both pinned below (connect-src names the worker, plus 'self' so the page can read its
+//      own index.html for the update notice, Keith 2026-12-06: a GET of a static file on the page's own host; nothing else);
 //   4. tests that run the real app against a fake fetch and count every request, including while Sample mode is on.
 // The scan refuses what it recognizes: network and write APIs, a method other than a literal GET, credentials other than
 // omit, computed access to the global object, dynamic code, loading properties set from script, and any `fetch` except the one
@@ -441,7 +442,7 @@ export function stripComments(text) {
 }
 
 // The content policy of the page, exactly as reviewed. A different policy stops the build.
-export const EXPECTED_CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src https://a.espncdn.com https://*.myfantasyleague.com data:; connect-src https://upsmflproduction.keith-creelman.workers.dev; base-uri 'none'; form-action 'none'";
+export const EXPECTED_CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src https://a.espncdn.com https://*.myfantasyleague.com data:; connect-src https://upsmflproduction.keith-creelman.workers.dev 'self'; base-uri 'none'; form-action 'none'";
 // The Test target's write module (lib/submit.js) is not allowed the Preview scan's "no write" rules, so it has its own, narrower one: exactly one
 // network line (root.fetch(url, opts)), exactly one write verb (a POST), only the worker routes it needs (two writes, two reads), the Idempotency-Key header,
 // credentials omitted, and every other Preview rule (no XHR, beacon, socket, eval, template literal, address rewrite, document write ...).
@@ -472,7 +473,7 @@ export function scanSubmit(name, text) {
 }
 
 // The Test target's policy: identical except that the page may talk only to the TEST worker.
-export const TEST_CSP = EXPECTED_CSP.replace("connect-src " + PROD_WORKER + ";", "connect-src " + TEST_WORKER + ";");
+export const TEST_CSP = EXPECTED_CSP.replace("connect-src " + PROD_WORKER + " 'self';", "connect-src " + TEST_WORKER + " 'self';");
 // The response headers the page may set (names, and the one content-policy value), exactly as reviewed.
 export const ALLOWED_HEADERS = ["cache-control", "x-content-type-options", "referrer-policy", "x-robots-tag", "x-frame-options", "content-security-policy", "permissions-policy"];
 

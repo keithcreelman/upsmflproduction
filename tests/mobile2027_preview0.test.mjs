@@ -507,7 +507,7 @@ test("the page: content policy names only the worker and the photo hosts; zoom a
   const html = read("index.html");
   const csp = html.match(/Content-Security-Policy" content="([^"]+)"/)[1];
   t.match(csp, /default-src 'none'/); t.match(csp, /script-src 'self'/); t.match(csp, /style-src 'self'/);
-  t.match(csp, /connect-src https:\/\/upsmflproduction\.keith-creelman\.workers\.dev(;|$)/);
+  t.match(csp, /connect-src https:\/\/upsmflproduction\.keith-creelman\.workers\.dev 'self'(;|$)/);   // B2 (Keith 2026-12-06): 'self' only so the page can read its own index.html for the update notice
   t.match(csp, /img-src https:\/\/a\.espncdn\.com https:\/\/\*\.myfantasyleague\.com data:/);
   t.doesNotMatch(csp, /unsafe-inline|unsafe-eval/); t.match(csp, /form-action 'none'/); t.match(csp, /base-uri 'none'/);
   t.doesNotMatch(html, /maximum-scale|user-scalable/i);
@@ -929,6 +929,21 @@ test("Sample mode: client-only, labeled, off at every start, and it keeps the pa
   t.match(V.app(state({ model: null, load: { core: "loading", coreNotes: [] } })), /class="envbar"/); t.match(V.app(state({ model: null, load: { core: "error", coreNotes: [], error: "x" } })), /class="envbar"/);
   // the module itself holds no network or storage code
   const src = read("lib/sample.js"); t.doesNotMatch(src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, ""), /\bfetch\b|XMLHttpRequest|localStorage|sessionStorage|indexedDB|document\.cookie|sendBeacon/);
+});
+
+test("B2 update notice (Keith 2026-12-06): a bar when a new version is ready, Reload is a plain link the owner taps; nothing reloads by itself", () => {
+  const ready = V.app(state({ upd: { ready: true, at: 1 } }));
+  t.match(ready, /<div class="envbar upd" role="status"><span>New version of UPS 2.0 ready<\/span> <a class="link" data-act="updreload" href="[^"]+">Reload<\/a><\/div>/);
+  for (const busy of [{ submit: { state: "sending" } }, { mk: { busy: true } }, { tr: { busy: true } }, { ox: { sending: { "1": true } } }, { om: { sending: { "1": true } } }])
+    t.doesNotMatch(V.app(state({ upd: { ready: true, at: 1 }, ...busy })), /New version/, "hidden while a send is out: " + Object.keys(busy)[0]);
+  t.doesNotMatch(V.app(state({ upd: { ready: false, at: 1 } })), /New version/, "no bar until a different version is seen");
+  t.doesNotMatch(V.app(state({ upd: { ready: true, at: 1 }, sample: { on: true } })), /New version/, "Sample mode keeps its own label");
+  const app = read("app.js");
+  t.match(app, /guardedFetch\(location\.pathname, \{ cache: "no-store", credentials: "omit" \}\)/, "the check reads this page's own address through the one sanctioned fetch, uncached, without credentials");
+  t.match(app, /if \(OWN_VER\) \{ setTimeout\(checkUpdate, 60 \* 1000\); setInterval\(checkUpdate, UPD_MS\); \}/, "an unbundled build never checks");
+  const code = app.replace(/\/\/[^\n]*/g, "");
+  t.doesNotMatch(code, /location\.reload|location\.assign|location\.replace/, "no script reload");
+  t.match(code, /if \(act === "updreload"\) \{ if \(holdReload\(\)\) ev\.preventDefault\(\); return; \}/, "an unsent lineup holds the link");
 });
 
 test("the Preview marker and the Sample banner: colors that read in every skin, and the helmet placeholder styled as the demo styles it", () => {
