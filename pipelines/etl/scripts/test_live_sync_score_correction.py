@@ -225,11 +225,19 @@ print("SYNC_RESULT week_nums=[1] max_week=" + os.environ["STUB_WEEK"])
 """
 
 
-def run_wrapper(state, mode, fp, week, rc="0"):
+NOTIFY_STUB = """import os, sys
+a = dict(zip(sys.argv[1::2], sys.argv[2::2]))
+open(os.environ["NOTIFY_LOG"], "a").write("--status " + a["--status"] + " [" + a["--detail"] + "] " + a["--job"] + "\\n")
+"""
+notices: list = []
+
+
+def run_wrapper(state, mode, fp, week, rc="0", alert="0", extra=None):
     with tempfile.TemporaryDirectory() as td:
         td = Path(td)
         for name in ("standings.py", "weekly.py"):
             (td / name).write_text(STUB)
+        (td / "notify.py").write_text(NOTIFY_STUB)
         (td / "state").mkdir()
         if state is not None:
             for label in ("standings", "weekly"):
@@ -237,11 +245,16 @@ def run_wrapper(state, mode, fp, week, rc="0"):
         env = dict(os.environ, UPSMFL_LIVE_SYNC_SCRIPT=str(td / "standings.py"),
                    UPSMFL_LIVE_WEEKLY_SCRIPT=str(td / "weekly.py"), UPSMFL_LIVE_SYNC_STATE_DIR=str(td / "state"),
                    UPSMFL_LIVE_SYNC_MODE=mode, UPSMFL_LIVE_SYNC_MAX_ATTEMPTS="3", UPSMFL_LIVE_SYNC_RETRY_SLEEP="0",
-                   STUB_LOG=str(td / "calls.log"), STUB_FP=fp, STUB_WEEK=str(week), STUB_RC=rc)
+                   STUB_LOG=str(td / "calls.log"), STUB_FP=fp, STUB_WEEK=str(week), STUB_RC=rc,
+                   # Always a stub notifier, and the switch always set here, so no developer shell can send.
+                   UPSMFL_LIVE_SYNC_ALERT=alert, UPSMFL_LIVE_SYNC_NOTIFY=str(td / "notify.py"),
+                   NOTIFY_LOG=str(td / "notify.log"), UPSMFL_REPO_ROOT=str(td))
+        env.update(extra or {})
         p = subprocess.run(["/bin/bash", str(WRAPPER)], env=env, capture_output=True, text=True, timeout=60)
         calls = (td / "calls.log").read_text().splitlines() if (td / "calls.log").exists() else []
         states = {label: (td / "state" / f"last_week_{label}_2026.txt").read_text().strip()
                   for label in ("standings", "weekly") if (td / "state" / f"last_week_{label}_2026.txt").exists()}
+        notices[:] = (td / "notify.log").read_text().splitlines() if (td / "notify.log").exists() else []
         return p.returncode, calls, states, p.stdout + p.stderr
 
 
@@ -268,6 +281,25 @@ check("legacy state file: no skip flag, then recorded",
 rc, calls, states, log = run_wrapper("4 fpA", "refresh", "fpB", 4, rc="1")
 check("a failing sync: exit 1, state untouched", rc == 1 and states == {"standings": "4 fpA", "weekly": "4 fpA"},
       f"rc={rc} {states}")
+check("...and, with the alert switch off, tells nobody", notices == [], str(notices))
+
+rc, calls, states, log = run_wrapper("4 fpA", "refresh", "fpB", 4, rc="1", alert="1")
+check("alert on + failing sync: one failure notice naming both",
+      rc == 1 and notices == ["--status fail [standings, weekly] live-season-sync"],
+      f"rc={rc} {notices}")
+
+rc, calls, states, log = run_wrapper("4 fpA", "refresh", "fpB", 4, alert="1")
+check("alert on + success: an ok notice (closes an open episode)",
+      rc == 0 and len(notices) == 1 and "--status ok" in notices[0], f"rc={rc} {notices}")
+
+rc, calls, states, log = run_wrapper("4 fpB", "await-new-week", "fpB", 4, alert="1")
+check("alert on + Tuesday gives up with no new week but no error: not a failure",
+      rc == 1 and len(notices) == 1 and "--status ok" in notices[0], f"rc={rc} {notices}")
+
+rc, calls, states, log = run_wrapper("4 fpA", "refresh", "fpB", 4, alert="1",
+                                     extra={"UPSMFL_LIVE_WEEKLY_SCRIPT": "/nonexistent/weekly.py"})
+check("alert on + a missing script: failure notice, exit 1",
+      rc == 1 and len(notices) == 1 and "--status fail" in notices[0], f"rc={rc} {notices}")
 
 print("3. the installer fires after Elias, not only on Tuesday")
 p = subprocess.run(["/bin/bash", str(REPO / "scripts" / "install_live_season_sync_cron.sh"), "--print-plist"],
@@ -275,6 +307,8 @@ p = subprocess.run(["/bin/bash", str(REPO / "scripts" / "install_live_season_syn
 intervals = plistlib.loads(p.stdout)["StartCalendarInterval"] if p.returncode == 0 else []
 check("Tuesday 01:00, Thursday 08:00 and Friday 08:00",
       [(d["Weekday"], d["Hour"]) for d in intervals] == [(2, 1), (4, 8), (5, 8)], str(intervals))
+check("the installed job turns the failure alert on",
+      p.returncode == 0 and plistlib.loads(p.stdout).get("EnvironmentVariables") == {"UPSMFL_LIVE_SYNC_ALERT": "1"})
 
 print(f"\n{'ALL PASS' if not fails else str(fails) + ' FAILURE(S)'}")
 sys.exit(1 if fails else 0)
