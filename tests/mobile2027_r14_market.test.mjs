@@ -33,14 +33,17 @@ const FA = [
   { id: "90003", name: "Linebacker, Larry", position: "LB", team: "BAL" }, { id: "0517", name: "Giants, New York", position: "Def", team: "NYG" },
   { id: "90004", name: "Quiet, Ronnie", position: "RB", team: "CIN" },
 ];
+// parity item 6, only when asked for: a club on its Week 11 bye, a player with no NFL team, and a club the games read doesn't list
+const NO_GAME = [{ id: "90005", name: "Idle, Ian", position: "WR", team: "ATL" }, { id: "90006", name: "Nobody, Ned", position: "QB", team: "FA" }, { id: "90007", name: "Missing, Max", position: "TE", team: "MIA" }];
 const HOT = [{ id: "90001", percent: 27.4 }, { id: "0517", percent: 26.3 }, { id: "90002", percent: 14.6 }, { id: "90003", percent: 3.1 }];
 
 function boot(opts = {}) {
+  const FAS = opts.noGame ? FA.concat(NO_GAME) : FA;
   const W = { size: opts.rosterSize || 30, mode: opts.mode || "bbid", label: opts.label != null ? opts.label : "Sat Nov 28, 9:00 AM ET", rounds: (opts.rounds || []).map((r) => ({ round: r.round, picks: r.picks.map((p) => ({ ...p })) })), posts: [], roster: team(ME).players.map((p) => p.id),
     loseReply: 0, dropWrite: 0, sneak: null, refuse: null, runUnix: opts.runUnix != null ? opts.runUnix : Math.floor(Date.now() / 1000) + 5 * 3600 };   // a known next run, past mkWatchRun's 3-hour timer horizon
   const calls = [];
   const answer = (status, body) => ({ ok: status < 400, status, text: async () => JSON.stringify(body), headers: { get: () => "" } });
-  const players = FX.roster_workbench.teams.flatMap((tm) => tm.players.map((p) => ({ id: p.id, name: p.name, position: p.position, team: p.nfl_team }))).concat(FA);
+  const players = FX.roster_workbench.teams.flatMap((tm) => tm.players.map((p) => ({ id: p.id, name: p.name, position: p.position, team: p.nfl_team }))).concat(FAS);
   const fetchFake = async (url, o) => {
     const u = new URL(url), p = u.pathname, m = (o && o.method) || "GET", b = o && o.body ? JSON.parse(o.body) : null, T = u.searchParams.get("TYPE");
     calls.push({ url, path: p, method: m, body: b });
@@ -51,7 +54,7 @@ function boot(opts = {}) {
     if (p === "/api/waivers/availability") return answer(200, { ok: true, next_run_unix: W.runUnix || 0, players: {}, by_team: {}, no_game: { code: W.mode === "fcfs" ? "available_now" : "waivers", badge: "", headline: "Waivers — next run: Saturday" } });
     if (p === "/api/waivers/pending") { if (W.sneak) { W.rounds = W.sneak; W.sneak = null; } return answer(200, { ok: true, franchise_id: ME, known: true, rounds: W.rounds }); }
     if (p === "/api/player-status") return opts.status ? answer(200, opts.status) : answer(404, {});
-    if (p === "/api/hot-cold") return answer(200, { ok: true, hot: { known: true, players: HOT }, cold: { known: true, players: [] } });
+    if (p === "/api/hot-cold") return answer(200, { ok: true, hot: opts.hot || { known: true, players: HOT }, cold: { known: true, players: [] } });
     if (p === "/api/waivers/bbid-plan") {
       if (W.refuse) return answer(502, { ok: false, error: "mfl_reject", mfl_response: W.refuse });
       for (const r of b.rounds) { W.rounds = W.rounds.filter((x) => x.round !== r.round); if (r.picks.length) W.rounds.push({ round: r.round, picks: r.picks.map((x) => ({ ...x })) }); }
@@ -60,10 +63,10 @@ function boot(opts = {}) {
     }
     if (p === "/api/waivers/fcfs" && W.addAnswer) { if (W.addLanded) W.roster.push(b.add_pid); return answer(W.addAnswer.status, W.addAnswer.body); }
     if (p === "/api/waivers/fcfs") { W.roster.push(b.add_pid); (b.drop_pids || []).forEach((d) => { W.roster = W.roster.filter((x) => x !== d); }); return answer(200, { ok: true, verified: true, verify_known: true }); }
-    if (p === "/api/mfl-export" && T === "freeAgents") return answer(200, { freeAgents: { leagueUnit: { player: FA.map((x) => ({ id: x.id, status: "locked" })) } } });
+    if (p === "/api/mfl-export" && T === "freeAgents") return answer(200, { freeAgents: { leagueUnit: { player: FAS.map((x) => ({ id: x.id, status: "locked" })) } } });
     if (p === "/api/mfl-export" && T === "players") return answer(200, { players: { player: players } });
     // Weeks 1-10 are finished (95 and 40 points); Week 11 is being played and must not reach a season figure
-    const fw = p === "/api/mfl-export" ? finishedWeeks(url, { "90004": [9.5, 10], "90001": [4, 10] }, { "90001": 11.25, "90004": 3 }) : null;
+    const fw = p === "/api/mfl-export" ? finishedWeeks(url, opts.each || { "90004": [9.5, 10], "90001": [4, 10] }, { "90001": 11.25, "90004": 3 }) : null;
     if (fw) return answer(200, fw);
     if (p === "/api/lineup-matchups") return answer(200, { week: u.searchParams.get("W"), season: { lastCompleteWeek: LAST_COMPLETE }, matchups: {
       PIT: { opp: "DEN", isHome: true, kickoff: 1795650000, rushDefRank: 9, passDefRank: 12, status: "final" }, DEN: { opp: "PIT", isHome: false, kickoff: 1795650000, rushDefRank: 4, passDefRank: 21, status: "final" },
@@ -135,17 +138,68 @@ test("Market loads its reads, shows the window and the free agents, and POSTs no
   t.match(list, /^ ▾Proj Season /, "columns: Proj (sorted) and Season; no weekly score"); t.doesNotMatch(a.html(), /data-v="wk"|>Score</);
   t.match(list, /\+ M\. Rudolph QB · PIT · ▲27% added Final · v DEN 13\.6 40\.0 /, "a final game: no weekly score; the trending percent says what it counts (Keith 2026-11-29)");
   t.doesNotMatch(list, /Game locked/, "the lock is said once, by the game line (Final) and the dashed +");
-  t.match(list, /\+ B\. Aiyuk WR · WAS · ▲15% added Thu 1 PM @ NYG \(MFL D 3rd\) 9 – /, "the opponent's pass defense rank, named as MFL's (#1572)");
+  t.match(list, /\+ B\. Aiyuk WR · WAS · ▲15% added @ NYG \(MFL D 3rd\) · Thu 1 PM ET 9 – /, "the opponent's pass defense rank, named as MFL's (#1572)");
   t.match(a.html(), /<span class="mkrk tough" aria-label="MFL pass defense rank 3rd, 1st is the best defense">\(MFL D 3rd\)<\/span>/, "a top-10 defense is marked tough");
-  t.match(list, /R\. Quiet RB · CIN Thu 1 PM v BAL \(MFL D 28th\) – 95\.0 /, "an RB gets the opponent's run defense rank");
+  t.match(list, /R\. Quiet RB · CIN v BAL \(MFL D 28th\) · Thu 1 PM ET – 95\.0 /, "an RB gets the opponent's run defense rank");
   t.match(a.html(), /<span class="mkrk easy" aria-label="MFL run defense rank 28th, 1st is the best defense">\(MFL D 28th\)<\/span>/);
-  t.match(list, /L\. Linebacker LB · BAL · ▲3% added Thu 1 PM @ CIN – – /, "no rank for a defender; a blank projection is none, never 0");
+  t.match(list, /L\. Linebacker LB · BAL · ▲3% added @ CIN · Thu 1 PM ET – – /, "no rank for a defender; a blank projection is none, never 0");
   t.ok(list.indexOf("M. Rudolph") < list.indexOf("B. Aiyuk") && list.indexOf("B. Aiyuk") < list.indexOf("R. Quiet"), "sorted by projection by default");
   t.match(a.html(), /class="face" aria-hidden="true"><img alt="" data-chain="\[&quot;https:\/\/www48\.myfantasyleague\.com\/player_photos_2014\/90001_thumb\.jpg&quot;\]" referrerpolicy="no-referrer" decoding="async" loading="lazy">/, "a headshot per row");
   await a.click({ "data-act": "mksort", "data-v": "pts" });
   const byPts = text(a.html()).split("Player ⓘ")[1];
   t.match(byPts, /^ Proj ▾Season /); t.ok(byPts.indexOf("R. Quiet") < byPts.indexOf("M. Rudolph"), "Season sort: Quiet (95) first");
   await a.click({ "data-act": "mkcols" }); t.match(text(a.html()), /1st is MFL’s best defense, the hardest matchup: red is hard, green is easy\. MFL doesn’t say how it ranks\. The player card’s Schedule uses a different measure: UPS points allowed per game, where 1st allows the most\./); t.doesNotMatch(text(a.html()), /toughest/, "#1572: each label names its metric and direction");
+});
+
+// ---- parity item 6: PPG and Most added sorts ----
+const rowsOf = (h) => text(h).split("Player ⓘ")[1];
+const order = (h, names) => names.slice().sort((x, y) => rowsOf(h).indexOf(x) - rowsOf(h).indexOf(y));
+const NAMES = ["M. Rudolph", "B. Aiyuk", "L. Linebacker", "R. Quiet"];
+
+test("Market offers four sorts; PPG ranks players with half the finished weeks first, then the rest, then none", async () => {
+  // Aiyuk: 20.0 a week but only 4 of 10 weeks (the minimum is 5); Linebacker: 12.0 over exactly 5
+  const a = boot({ each: { "90004": [9.5, 10], "90001": [4, 10], "90002": [20, 4], "90003": [12, 5] } }); await market(a);
+  t.match(a.html(), /<div class="seg seg4 ctsort mksorts" role="group" aria-label="Sort by"><button class="" data-act="mksort" data-v="proj" aria-pressed="true">Proj<\/button><button class="" data-act="mksort" data-v="pts" aria-pressed="false">Season<\/button><button class="" data-act="mksort" data-v="ppg" aria-pressed="false">PPG<\/button><button class="" data-act="mksort" data-v="added" aria-pressed="false">Most added<\/button><\/div>/);
+  await a.click({ "data-act": "mksort", "data-v": "ppg" });
+  t.match(rowsOf(a.html()), /^ Proj ▾PPG /, "the second column shows what the list is sorted by");
+  t.deepEqual(order(a.html(), NAMES), ["L. Linebacker", "R. Quiet", "M. Rudolph", "B. Aiyuk"], "12.0, 9.5, 4.0; then 20.0 from too few weeks");
+  t.match(rowsOf(a.html()), /B\. Aiyuk WR · WAS · ▲15% added · 4 scored weeks .*? 9 20\.0 /, "his real PPG stays, with how few weeks it is from");
+  t.doesNotMatch(rowsOf(a.html()), /5 scored weeks/, "at the minimum there is nothing to say");
+  t.match(text(a.html()), /Season: through Week 10, finished weeks only\. Players with 5\+ scored weeks rank first\./);
+  await a.click({ "data-act": "mksort", "data-v": "nonsense" });
+  t.match(rowsOf(a.html()), /^ Proj ▾PPG /, "an unknown sort changes nothing");
+});
+
+test("Most added sorts by MFL's list, shows the share in the column, and leaves unlisted players after in projection order", async () => {
+  const a = boot(); await market(a);
+  await a.click({ "data-act": "mksort", "data-v": "added" });
+  t.match(rowsOf(a.html()), /^ Proj ▾Added /);
+  t.deepEqual(order(a.html(), NAMES), ["M. Rudolph", "B. Aiyuk", "L. Linebacker", "R. Quiet"]);
+  t.match(rowsOf(a.html()), /M\. Rudolph QB · PIT Final · v DEN 13\.6 27% /, "the share is the column, not repeated beside the name");
+  t.doesNotMatch(rowsOf(a.html()), /▲\d+% added/);
+  t.match(rowsOf(a.html()), /R\. Quiet RB · CIN v BAL \(MFL D 28th\) · Thu 1 PM ET – – /, "not on MFL's list: a dash, never 0%");
+  t.match(text(a.html()), /Most added: share of all MFL leagues that added each player this week\. – means not on MFL’s list\./);
+  await a.click({ "data-act": "mkcols" }); t.match(text(a.html()), /Added Shown when sorting by Most added/); t.match(text(a.html()), /PPG Season points divided by the finished weeks with a recorded score/);
+});
+
+test("An unreadable most-added list says so: no 'no one trending', and Most added falls back to projection order with Try again", async () => {
+  const a = boot({ hot: { known: false, players: [] } }); await market(a);
+  t.match(text(a.html()), /Trending unavailable\./); t.doesNotMatch(text(a.html()), /No trending free agents/);
+  await a.click({ "data-act": "mksort", "data-v": "added" });
+  t.match(text(a.html()), /MFL’s most-added list couldn’t be read\. Showing projection order\. Try again/);
+  t.deepEqual(order(a.html(), ["M. Rudolph", "B. Aiyuk"]), ["M. Rudolph", "B. Aiyuk"]);
+  t.match(rowsOf(a.html()), /M\. Rudolph QB · PIT Final · v DEN 13\.6 n\/a /);
+  const before = a.calls.filter((c) => c.path === "/api/hot-cold").length;
+  await a.click({ "data-act": "mkretry" }); await tick(60);
+  t.ok(a.calls.filter((c) => c.path === "/api/hot-cold").length > before, "Try again asks MFL's list again");
+});
+
+test("'Bye week' only for a club MFL gives that bye; no NFL team gets no game line; a missing game is unavailable", async () => {
+  const a = boot({ noGame: true }); await market(a); await tick(60);
+  const list = rowsOf(a.html());
+  t.match(list, /I\. Idle WR · ATL Bye week /);
+  t.match(list, /N\. Nobody QB · FA – – /, "no team: nothing about a game or a bye");
+  t.match(list, /M\. Missing TE · MIA Opponent unavailable /);
 });
 
 test("The bidding window is a chip under the heading (green dot when open); the server's label is escaped; the tab row is a segmented control", async () => {

@@ -115,6 +115,10 @@
     } catch (e) { return ""; }
   }
 
+  // Parity item 6: ONE way to write a game on Market and Lineup: "v SF" / "@ KC" (the common code), then "Sun 1 PM ET" (":00" dropped).
+  function oppShort(g) { return (g && g.isHome ? "v " : "@ ") + commonCode(g && g.opp); }
+  function kickShort(unix) { var t = etKickoff(unix); return t ? t.replace(":00 ", " ") + " ET" : ""; }
+
   // "2025-10-04" (a calendar date already in Eastern Time) -> "Oct 4, 2025", or "" when it is not a real date. No time zone is applied here:
   // the date is written out exactly as given, so it can never shift by a day.
   var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -196,5 +200,5 @@
   var VIEW_ONLY = false;
   function setViewOnly(v) { VIEW_ONLY = !!v; }
   function signIn(what) { return VIEW_ONLY ? "<b>View only: this review copy can’t change anything.</b>" : "<b>Sign in to " + esc(what) + '.</b> <button class="link" data-act="about">How</button>'; }
-  return { signIn: signIn, setViewOnly: setViewOnly, SIGNIN_HOW: SIGNIN_HOW, SIGNIN_EXPIRED: SIGNIN_EXPIRED, UNSURE: UNSURE, ownerSentence: ownerSentence, writeOutcome: writeOutcome, divName: divName, str: str, money: money, esc: esc, plain: plain, flipName: flipName, posGroup: posGroup, POS_ORDER: POS_ORDER, etStamp: etStamp, ageText: ageText, noLeague: noLeague, etRecorded: etRecorded, etRange: etRange, etKickoff: etKickoff, dateLabel: dateLabel, commonCode: commonCode };
+  return { signIn: signIn, setViewOnly: setViewOnly, SIGNIN_HOW: SIGNIN_HOW, SIGNIN_EXPIRED: SIGNIN_EXPIRED, UNSURE: UNSURE, ownerSentence: ownerSentence, writeOutcome: writeOutcome, divName: divName, str: str, money: money, esc: esc, plain: plain, flipName: flipName, posGroup: posGroup, POS_ORDER: POS_ORDER, etStamp: etStamp, ageText: ageText, noLeague: noLeague, etRecorded: etRecorded, etRange: etRange, etKickoff: etKickoff, oppShort: oppShort, kickShort: kickShort, dateLabel: dateLabel, commonCode: commonCode };
 });

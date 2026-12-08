@@ -129,10 +129,10 @@ test("P3: the card lists each slot that needs attention once: OUT, an MFL design
   t.match(tx, /▲ 4 need attention/); t.match(tx, /Starting lineup · 18\/18/);
   t.equal((html.match(/class="card warnc lwarn"/g) || []).length, 1, "one card");
   // R6: each entry is one short line: slot, player, the issue, then the opponent and kickoff (ET) when not a bye; the position is on the slot badge
-  const KO = "(Sun|Mon|Tue|Wed|Thu|Fri|Sat) \\d{1,2}:\\d{2} [AP]M ET";
+  const KO = "(Sun|Mon|Tue|Wed|Thu|Fri|Sat) \\d{1,2}(:\\d{2})? [AP]M ET";
   t.match(tx, new RegExp("QB1 · " + a.name + " Out · Bye week (?!·)"), "Out plus Bye: one line, no opponent or kickoff for a bye");
-  t.match(tx, new RegExp(b.name + " Doubtful · (vs|@) \\w+ · " + KO));
-  t.match(tx, new RegExp(c.name + " MFL designation: IR · (vs|@) \\w+ · " + KO));
+  t.match(tx, new RegExp(b.name + " Doubtful · (v|@) \\w+ · " + KO));
+  t.match(tx, new RegExp(c.name + " MFL designation: IR · (v|@) \\w+ · " + KO));
   t.match(tx, new RegExp(d.name + " Bye week (?!·)"));
   // R6: the Doubtful explanation is removed from the card (it said a decision may be needed); nothing calls a Doubtful player out
   t.doesNotMatch(tx, /means a decision may be needed/);
@@ -180,7 +180,7 @@ test("P3: the injury read missing is said, not hidden: 'injuries not checked', n
 test("R6 (was R2b P3): every matchup shows its kickoff in Eastern Time, Sunday 1:00 PM included; an unknown time reads 'Kickoff unavailable', never a guess", async () => {
   const intel = await intelFor(), S = state(intel), lu = R.lineupFor(S, S.model.teams.find((x) => x.id === TEAM), 11);
   const info = lu.slots.map((x) => ({ p: x.player, k: R.kickoffInfo(S, x.player, 11) }));
-  const sun1 = info.filter((x) => x.k.text === "Sun 1:00 PM ET"), other = info.filter((x) => x.k.state === "known" && x.k.text !== "Sun 1:00 PM ET");
+  const sun1 = info.filter((x) => x.k.text === "Sun 1 PM ET"), other = info.filter((x) => x.k.state === "known" && x.k.text !== "Sun 1 PM ET");
   t.ok(sun1.length >= 3 && other.length >= 3, "the recorded week has Sunday 1:00 PM starters and starters at other times");
   t.ok(info.every((x) => x.k.state !== "known" || / ET$/.test(x.k.text)), "every known kickoff is labeled ET");
   const html = V.rosterBody(S);
@@ -195,7 +195,7 @@ test("R6 (was R2b P3): every matchup shows its kickoff in Eastern Time, Sunday 1
   // a game whose time is not known: Unavailable, and the opponent still shows
   const u = notable[0].p, mu = clone(intel.mu[11].data); mu.games[u.nflTeam].kickoff = null;
   const r1 = text(rowOf(V.rosterBody(state({ ...intel, mu: { ...intel.mu, 11: { state: "ok", data: mu, at: Date.now() } } })), u.id));
-  t.match(r1, /Kickoff unavailable/); t.match(r1, new RegExp(u.nflTeam + " · (vs|@) \\w+ · Kickoff unavailable"));
+  t.match(r1, /Kickoff unavailable/); t.match(r1, new RegExp(require(path.join(HERE, "../apps/mobile2027/src/lib/format.js")).commonCode(u.nflTeam) + " · (v|@) \\w+ · Kickoff unavailable"));
   t.equal(R.kickoffInfo(state({ ...intel, mu: { ...intel.mu, 11: { state: "ok", data: mu, at: Date.now() } } }), u, 11).state, "unknown");
   // the games read failed or is still out: no kickoff text at all (and the opponent says why)
   ["error", "loading"].forEach((st) => {
@@ -206,7 +206,7 @@ test("R6 (was R2b P3): every matchup shows its kickoff in Eastern Time, Sunday 1
   const m = model(); m.byId[u.id].bye = 11;
   t.doesNotMatch(text(rowOf(V.rosterBody(state(intel, { model: m })), u.id)), /\d:\d\d [AP]M|Kickoff/);
   // Performance, Contracts and Byes rows do not carry kickoff times (Lineup only)
-  ["performance", "contracts", "byes"].forEach((view) => t.doesNotMatch(text(V.rosterBody(state(intel, { view, open: { bw13: true } }))), /Kickoff|\b(Sun|Mon|Thu|Sat) \d{1,2}:\d{2} [AP]M/, view));
+  ["performance", "contracts", "byes"].forEach((view) => t.doesNotMatch(text(V.rosterBody(state(intel, { view, open: { bw13: true } }))), /Kickoff|\b(Sun|Mon|Thu|Sat) \d{1,2}(:\d{2})? [AP]M/, view));
 });
 
 test("P3: one injury chip, the same chip, on both roster views (and a profile-free read of the same player)", async () => {
@@ -234,10 +234,10 @@ test("P4: narrow screens (320 px): the opponent, kickoff and week tokens cannot 
   const intel = await intelFor(), html = V.rosterBody(state(intel)), lhtml = html;
   t.match(CSS, /\.nw\{white-space:nowrap\}/, "the no-wrap rule exists");
   // every opponent token is a single non-breaking unit
-  const opps = [...html.matchAll(/<span class="nw">((?:vs|@) [A-Z]{2,3})<\/span>/g)].map((m) => m[1]);
+  const opps = [...html.matchAll(/<span class="nw">((?:v|@) [A-Z]{2,3})<\/span>/g)].map((m) => m[1]);
   t.ok(opps.length >= 15, "opponent tokens are wrapped: " + opps.length);
   // kickoff tokens too
-  const kicks = [...lhtml.matchAll(/<span class="nw">((?:Sun|Mon|Tue|Wed|Thu|Fri|Sat) \d{1,2}:\d{2} [AP]M ET)<\/span>/g)].map((m) => m[1]);
+  const kicks = [...lhtml.matchAll(/<span class="nw">((?:Sun|Mon|Tue|Wed|Thu|Fri|Sat) \d{1,2}(?::\d{2})? [AP]M ET)<\/span>/g)].map((m) => m[1]);
   t.ok(kicks.length >= 15, "kickoff tokens (every matchup, R6) are wrapped: " + kicks.length);
   // a past week's rows: "BUF now" and "Opponent unavailable" are single units too, so a narrow screen breaks between them, not inside them
   const past = V.rosterBody(state(intel, { wk: 10 }));

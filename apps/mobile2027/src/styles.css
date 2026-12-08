@@ -572,6 +572,7 @@ button.btnrow{cursor:pointer}
 
 /* Market R14 (Keith 2026-11-28): the Trending strip scrolls sideways; position chips scroll sideways with no bar; one action per row */
 .mkpad{padding:6px 0}
+.mksorts{margin:6px 0 0}
 .mkpad input[type="search"]{width:100%;box-sizing:border-box;min-height:44px;font-size:16px;padding:0 12px;border:1px solid var(--bd);border-radius:10px;background:var(--sf);color:var(--tx)}
 .mkstrip-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:8px 0 2px;white-space:nowrap}
 .mkstrip{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px;scroll-snap-type:x proximity;scrollbar-width:none;-webkit-overflow-scrolling:touch}
@@ -597,11 +598,11 @@ button.btnrow{cursor:pointer}
 .mkplus{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid var(--ok);background:transparent;color:var(--ok);font-size:20px;line-height:1;font-weight:400;display:inline-flex;align-items:center;justify-content:center;padding:0}
 .mkplus.lk{border:2px dashed var(--mu);color:var(--mu)}
 .mkplus.held{background:var(--ok);color:var(--on);font-size:16px;font-weight:700}
-.mkn{flex:none;width:40px;text-align:right;font-variant-numeric:tabular-nums;font-size:15px}
+.mkn{flex:none;width:50px;text-align:right;font-variant-numeric:tabular-nums;font-size:15px}
 .mkn b{font-size:15px}
 .mkhd{display:flex;align-items:center;gap:6px;padding:4px 8px;border-bottom:1px solid var(--bd);font-size:12px;color:var(--mu)}
 .mkhp{flex:1;min-width:0;padding-left:78px;white-space:nowrap}
-.mkcol{all:unset;cursor:pointer;flex:none;width:40px;min-height:32px;text-align:right;font-size:12px;font-weight:700;color:var(--mu);text-decoration:underline;text-underline-offset:2px}
+.mkcol{all:unset;cursor:pointer;flex:none;width:50px;min-height:32px;text-align:right;font-size:12px;font-weight:700;color:var(--mu);text-decoration:underline;text-underline-offset:2px}
 .mkcol[aria-pressed="true"]{color:var(--tx)}
 .mkrk{color:var(--mu)}
 .mkrk.tough{color:var(--cr);font-weight:700}

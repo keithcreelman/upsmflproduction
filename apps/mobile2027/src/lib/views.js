@@ -134,7 +134,7 @@
   function row(p, S, o) {
     o = o || {};
     var wi = R.viewWeek(S), wk = o.wk != null ? o.wk : wi.cur, past = !!o.past;
-    var team = p.nflTeam || "No NFL team"; // MFL's own code, as the roster rows have always printed it
+    var team = p.nflTeam ? F.commonCode(p.nflTeam) : "No NFL team"; // the common code, as the opponent beside it and Market write it
     var small = "", right = "", chips = [];
     var view = past ? "past" : S.view;
     if (view === "byes") {

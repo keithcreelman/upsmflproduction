@@ -83,7 +83,7 @@ test("F2: the slot picker heads its choices 'Swap' and a row is the player, his 
   const S = await fresh(); S.sheet = "plan"; S.planPick = "OFX1";
   const sh = V.planSheet(S), tx = text(sh);
   t.match(tx, / Swap /); t.doesNotMatch(tx, /Can move here|From the bench|goes to the bench/);
-  t.match(tx, /Chris Godwin WR @ DET · Sun 1:00 PM ET · Proj\. —/);
+  t.match(tx, /Chris Godwin WR @ DET · Sun 1 PM ET · Proj\. —/);
 });
 
 test("F4: a bench player's badge lists exactly the slots the planner allows him, and choosing one makes the same swap", async () => {
