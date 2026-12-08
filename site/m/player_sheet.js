@@ -1457,26 +1457,45 @@
         franchise_id: U.pad4(s.viewerFranchiseId),
         player_id: U.safeStr(footerState.pid)
       })
-    }).then(function (r) {
-      return r.json().then(function (b) { return { ok: r.ok, status: r.status, body: b }; });
-    }).then(function (resp) {
+    }).then(readAnswer).then(function (resp) {
+      // Q19: MFL can answer OK and change nothing (off-season gate, permanent
+      // promotion). The worker checks the roster and says so.
       setBusy(btn, false);
-      if (resp.ok && resp.body && resp.body.ok) {
-        var msg = U.safeStr(resp.body.message) || (verbCap + " complete");
-        window.UPS_MOBILE.ui.showToast(msg, "ok");
-        return window.UPS_MOBILE.actions.reloadData().then(function () {
-          window.UPS_MOBILE.route.renderRoute();
-          close();
-        });
-      }
-      // Q19: worker returns 502 + verification.ok=false when MFL didn't
-      // actually apply the action (off-season gate, permanent-promotion
-      // block, etc.). Surface the error message directly.
-      var err = (resp.body && (resp.body.error || resp.body.message)) || ("HTTP " + resp.status);
-      window.UPS_MOBILE.ui.showToast(verbCap + " failed: " + err, "err");
-    }).catch(function (err) {
+      return rosterAnswer("taxi move", resp, verbCap + " complete", btn);
+    }, function () {
       setBusy(btn, false);
-      window.UPS_MOBILE.ui.showToast(verbCap + " failed: " + (err && err.message || err), "err");
+      tellWrite("taxi move", null);
+    });
+  }
+
+  // Item 6: what happened and what to do next. An alert as well as the toast,
+  // because the toast is gone in two seconds and this has to be read.
+  function tellWrite(noun, err) {
+    var text = window.UPS_MOBILE.actions.writeProblem(noun, err);
+    window.UPS_MOBILE.ui.showToast(text, "err");
+    window.alert(text);
+  }
+  // A roster move's answer: confirmed, sent but not read back, or a problem.
+  function rosterAnswer(noun, resp, doneText, btn) {
+    var R = window.UPS_WRITE_RESULT;
+    var b = resp.body;
+    if (resp.ok && b && b.ok === true) {
+      var unread = R ? R.unconfirmed(b) : b.verify_known === false;
+      if (unread) tellWrite(noun, { outcome: { kind: "unsure" } });
+      else window.UPS_MOBILE.ui.showToast(U.safeStr(b.message) || doneText, "ok");
+      return window.UPS_MOBILE.actions.reloadData().catch(function () {}).then(function () {
+        window.UPS_MOBILE.route.renderRoute();
+        close();
+      });
+    }
+    setBusy(btn, false);
+    tellWrite(noun, { outcome: window.UPS_MOBILE.actions.readWrite(resp.status, b) });
+  }
+  function readAnswer(r) {
+    return r.text().then(function (t) {
+      var b = null;
+      try { b = t ? JSON.parse(t) : null; } catch (e) {}
+      return { ok: r.ok, status: r.status, body: b };
     });
   }
 
@@ -1533,37 +1552,14 @@
         franchise_id: U.pad4(s.viewerFranchiseId),
         player_id: U.safeStr(footerState.pid)
       })
-    }).then(function (r) {
-      return r.json().then(function (b) { return { ok: r.ok, status: r.status, body: b }; });
-    }).then(function (resp) {
+    }).then(readAnswer).then(function (resp) {
       setBusy(btn, false);
-      if (resp.ok && resp.body && resp.body.ok) {
-        window.UPS_MOBILE.ui.showToast(
-          U.safeStr(resp.body.message) || (placing ? "Placed on IR" : "Activated from IR"), "ok");
-        return window.UPS_MOBILE.actions.reloadData().then(function () {
-          window.UPS_MOBILE.route.renderRoute();
-          close();
-        });
-      }
-      // The §B3 refusals carry a written-out reason naming the actual NFL
-      // designation (400 IR_NOT_ELIGIBLE) or saying the injury report couldn't
-      // be read at all (502 IR_ELIGIBILITY_UNKNOWN). Both are surfaced VERBATIM
-      // — flattening them into "Place on IR failed" would throw away the only
-      // information that tells the owner whether to pick a different player or
-      // to just try again in a minute. A toast is short-lived, so these two get
-      // an alert as well; they are the difference between "you can't" and "we
-      // don't know yet".
-      var code = U.safeStr(resp.body && resp.body.code);
-      var err = (resp.body && (resp.body.error || resp.body.message)) || ("HTTP " + resp.status);
-      window.UPS_MOBILE.ui.showToast(verbCap + " failed: " + err, "err");
-      if (code === "IR_NOT_ELIGIBLE" || code === "IR_ELIGIBILITY_UNKNOWN") {
-        window.alert(
-          (code === "IR_NOT_ELIGIBLE" ? "Not IR-eligible" : "IR eligibility couldn't be verified") +
-          "\n\n" + err + "\n\nNothing was written to MFL.");
-      }
-    }).catch(function (err) {
+      // The §B3 refusals keep the worker's written reason (it names the NFL
+      // designation); "couldn't read the injury report" reads as not sent.
+      return rosterAnswer("IR move", resp, placing ? "Placed on IR" : "Activated from IR", btn);
+    }, function () {
       setBusy(btn, false);
-      window.UPS_MOBILE.ui.showToast(verbCap + " failed: " + (err && err.message || err), "err");
+      tellWrite("IR move", null);
     });
   }
 
@@ -2892,15 +2888,19 @@
     if (!window.confirm("Drop " + name + "?" + penaltyLine + capLine + "\n\nThis writes to MFL and cannot be undone from the app.")) return;
     setBusy(btn, true, "Dropping…");
     ACT.submitDrop(pid, name).then(function (resp) {
-      return ACT.reloadData().then(function () {
+      var R = window.UPS_WRITE_RESULT;
+      var unread = R ? R.unconfirmed(resp) : resp.verify_known === false;
+      // A reload that fails after the drop went through is not a failed drop.
+      return ACT.reloadData().catch(function () {}).then(function () {
         setBusy(btn, false);
-        window.UPS_MOBILE.ui.showToast((resp && resp.message) || (name + " dropped ✓"), "ok");
+        if (unread) tellWrite("drop", { outcome: { kind: "unsure" } });
+        else window.UPS_MOBILE.ui.showToast((resp && resp.message) || (name + " dropped ✓"), "ok");
         close();
         window.UPS_MOBILE.route.renderRoute();
       });
-    }).catch(function (err) {
+    }, function (err) {
       setBusy(btn, false);
-      window.UPS_MOBILE.ui.showToast("Drop failed: " + (err && err.message || err), "err");
+      tellWrite("drop", err);
     });
   }
 

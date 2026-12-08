@@ -289,6 +289,12 @@
     // global to already exist the moment it runs. FO self-boots on load (it detects
     // the #ups-front-office mount); we also call UPS_FO_INIT() in onload to cover
     // the cached-build path.
+    // write_result.js words a failed roster move (parity item 6).
+    var writeResultCandidates = [];
+    if (base) writeResultCandidates.push(base + "../shared/write_result.js?v=" + cacheKey);
+    writeResultCandidates.push("https://keithcreelman.github.io/upsmflproduction/shared/write_result.js?v=" + cacheKey);
+    injectScript(writeResultCandidates, function () {});
+
     injectScript(capMathCandidates, function () {
       injectScript(contractWindowsCandidates, function () {
         injectScript(classifierCandidates, function () {

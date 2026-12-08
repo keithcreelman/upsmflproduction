@@ -79,7 +79,9 @@ test("each fresh read gets its own key, and the window closes after 20 seconds",
 test("every move's reload goes through reloadData: IR / taxi / drop / claim / trade / tag / draft and pull-to-refresh", () => {
   t.match(APP, /reloadData: reloadData/, "UPS_MOBILE.actions.reloadData is this function");
   const sheet = fs.readFileSync(path.join(ROOT, "site/m/player_sheet.js"), "utf8");
-  t.match(sheet, /\(placing \? "Placed on IR" : "Activated from IR"\), "ok"\);\s*\n\s*return window\.UPS_MOBILE\.actions\.reloadData\(\)/, "the IR move reloads through it");
+  // IR and taxi share one answer handler (item 6); it is what reloads, and both moves go through it
+  t.match(sliceFn(sheet, "function rosterAnswer("), /return window\.UPS_MOBILE\.actions\.reloadData\(\)/, "the IR and taxi moves reload through it");
+  for (const f of ["function handleIrMove(", "function handleTaxiRosterMove("]) t.match(sliceFn(sheet, f), /return rosterAnswer\(/, f + " uses that handler");
   t.match(sliceFn(APP, "function installPullToRefresh("), /reloadData\(\{ refresh: true \}\)\.then/, "pull-to-refresh reloads through it (as an owner refresh)");
 });
 

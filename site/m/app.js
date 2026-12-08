@@ -11,7 +11,7 @@
   // and the ?v= cache-buster in index.html — bump all three together on each
   // ship. The boot-time checkForUpdate() compares this to the DEPLOYED
   // version.json and surfaces a reload banner when a stale cache is detected.
-  var BUILD = "2026.12.04.2";
+  var BUILD = "2026.12.07.6";
   var WORKER_BASE_DEFAULT = "https://upsmflproduction.keith-creelman.workers.dev";
   var LEAGUE_ID_DEFAULT = "74598";
 
@@ -2042,6 +2042,24 @@
   }
 
   // ---------- Submit actions (mirror desktop endpoints exactly) ----------
+  var SIGNIN_AGAIN = "Your app sign-in expired. Open the MFL site and tap “Switch to App View” to refresh your session, then try again.";
+
+  // What happened to a write: refused, failed (never sent) or unsure (item 6,
+  // site/shared/write_result.js). If that file didn't load, nothing is claimed.
+  function readWrite(status, body) {
+    var R = window.UPS_WRITE_RESULT;
+    var o = R ? R.read({ status: status, body: body }) : { kind: "unsure", why: "", reason: "" };
+    if (o.why === "signin") o.reason = SIGNIN_AGAIN;
+    return o;
+  }
+  // One line for a failed drop / IR / taxi request. An error with no outcome on
+  // it came from the connection dropping, so the result is unknown.
+  function writeProblem(noun, err) {
+    var o = (err && err.outcome) || { kind: "unsure", reason: "" };
+    var R = window.UPS_WRITE_RESULT;
+    return R ? R.say(noun, o) : "Couldn’t confirm the " + noun + ". Check MFL before you try again.";
+  }
+
   function postJson(url, payload) {
     return fetch(url, {
       method: "POST",
@@ -2063,12 +2081,15 @@
           var rawErr = String((parsed && (parsed.error || parsed.message)) || "");
           if ((parsed && parsed.error_code === "MISSING_VIEWER_COOKIE") ||
               /missing mfl owner session|forwards your mfl_user_id/i.test(rawErr)) {
-            var authErr = new Error("Your app sign-in expired. Open the MFL site and tap “Switch to App View” to refresh your session, then try again.");
+            var authErr = new Error(SIGNIN_AGAIN);
             authErr.ownerAuthExpired = true;
+            authErr.outcome = { kind: "failed", why: "signin", reason: SIGNIN_AGAIN };
             throw authErr;
           }
           var msg = rawErr || ("HTTP " + r.status);
-          throw new Error(msg);
+          var failErr = new Error(msg);
+          failErr.outcome = readWrite(r.status, parsed);
+          throw failErr;
         }
         return parsed || {};
       });
@@ -2079,8 +2100,13 @@
   // POST {worker}/roster-workbench/action with action=drop_player.
   function submitDrop(playerId, playerName) {
     var fid = state.viewerFranchiseId;
-    if (!fid) return Promise.reject(new Error("No franchise"));
-    if (state.busyActionKey) return Promise.reject(new Error("Another action is in progress"));
+    var notSent = function (text) {
+      var e = new Error(text);
+      e.outcome = { kind: "failed", why: "", reason: text };
+      return Promise.reject(e);
+    };
+    if (!fid) return notSent("Your team hasn’t loaded yet. Reload and try again.");
+    if (state.busyActionKey) return notSent("Another move is still sending. Wait for it to finish.");
     state.busyActionKey = "drop:" + playerId;
     // Forward viewer's MFL_USER_ID via query param — required for
     // owner-restricted writes (drop_player, taxi_squad, ir). Without
@@ -2097,6 +2123,11 @@
       player_id: String(playerId)
     }).then(function (resp) {
       state.busyActionKey = "";
+      if (!resp || resp.ok !== true) {
+        var odd = new Error("The drop was not confirmed.");
+        odd.outcome = readWrite(200, resp && resp.ok === false ? resp : null);
+        throw odd;
+      }
       return resp;
     }).catch(function (e) {
       state.busyActionKey = "";
@@ -2623,14 +2654,35 @@
         var parsed = null;
         try { parsed = body ? JSON.parse(body) : null; } catch (e) {}
         if (r.ok && parsed && parsed.ok) return parsed;
-        var err = new Error(waiverErrorMessage(r.status, parsed));
+        var outcome = readWrite(r.status, parsed);
+        var err = new Error(waiverFailureText(r.status, parsed, outcome));
+        err.outcome = outcome;
         err.status = r.status;
         err.body = parsed || {};
         err.nativeLink = safeStr(parsed && parsed.native_link);
         err.ownerAuthExpired = !!(parsed && parsed.error === "MISSING_VIEWER_COOKIE");
         throw err;
       });
+    }, function () {
+      var lost = new Error(unsureText());
+      lost.outcome = { kind: "unsure", why: "", reason: "" };
+      lost.body = {};
+      throw lost;
     });
+  }
+
+  function unsureText() {
+    var R = window.UPS_WRITE_RESULT;
+    return R ? R.UNSURE : "It may or may not have gone through. Check MFL before you try again.";
+  }
+  // The sentence for a failed claim or add. A read-back mismatch keeps the
+  // server's own text (it says whether a resend is safe); so does the switch.
+  function waiverFailureText(status, parsed, o) {
+    var code = parsed && parsed.error;
+    if (code === "verify_mismatch" || code === "waivers_inapp_disabled" ||
+        code === "MISSING_VIEWER_COOKIE" || code === "FRANCHISE_MISMATCH") return waiverErrorMessage(status, parsed);
+    if (o.kind === "unsure") return unsureText();
+    return o.reason || (o.kind === "refused" ? "MFL didn’t say why." : "Try again in a few minutes.");
   }
 
   // POST /api/waivers/bbid-plan — CONTRACT v2 §2. This is NOT a full replace:
@@ -4206,6 +4258,8 @@
     },
     actions: {
       submitDrop: submitDrop,
+      writeProblem: writeProblem,
+      readWrite: readWrite,
       submitOTBToggle: submitOTBToggle,
       reloadData: reloadData
     },

@@ -956,7 +956,7 @@ test("the real drop is still ERA-protected server-side: the worker gates drop_pl
   t.ok(dry > gate, "…ahead of the dry-run short-circuit (and so of every MFL call after it)");
   t.match(W.slice(gate, dry), /code: "ERA_FORCED_RETENTION"/);
   const S = read("site/m/player_sheet.js");
-  t.match(sliceFn(S, "function handleDrop("), /showToast\("Drop failed: " \+ \(err && err\.message \|\| err\)/, "its refusal reaches the owner");
+  t.match(sliceFn(S, "function handleDrop("), /tellWrite\("drop", err\)/, "its refusal reaches the owner (the wording is covered by write_result_wording.test.mjs)");
 });
 
 // ═══ 5b. Contract money from the worker's cap row — never ÷17 ═══
