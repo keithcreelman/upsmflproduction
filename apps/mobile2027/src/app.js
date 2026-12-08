@@ -1526,10 +1526,15 @@
     else if (act === "scps") { c.ps = !c.ps; if (c.ps) projBase(false); render(true); }   // Projected standings (Keith 2026-11-28): the standings are read only when opened
     else if (act === "scpsretry") { projBase(true); render(true); }
     else if (act === "scap") { if (v === "live" || v === "proj") { c.ap = v; render(true); } }
+    else if (act === "scapfull") { S.sheet = "scap"; c.apo = ""; c.apb = false; render(); }   // All-Play table (Keith 2026-12-07), from its box
+    else if (act === "scapteam") { c.apo = c.apo === v ? "" : v; c.apb = false; render(true); }
+    else if (act === "scapbench") { c.apb = !c.apb; render(true); }
     else if (act === "scretry") scLoad(true);
-    else if (act === "scbd" && pid) { c.bd = pid; S.sheet = "scbd"; render(); scDetail(pid, false); }   // Keith 2026-11-28: tap a score for its stats
+    else if (act === "scbd" && pid) { var apEl = S.sheet === "scap" && document.querySelector ? document.querySelector(".layer .sheet") : null; c.back = S.sheet === "scap" ? { top: apEl ? apEl.scrollTop : 0 } : null; c.bd = pid; S.sheet = "scbd"; render(); scDetail(pid, false); }   // Keith 2026-11-28: tap a score for its stats
     else if (act === "scbdretry" && c.bd) scDetail(c.bd, true);
-    else if (act === "scbdclose") { c.bd = null; S.sheet = null; render(); }
+    else if (act === "scbdclose") {   // a stat sheet opened from All-Play closes back to it, where the owner was
+      var back = c.back; c.back = null; c.bd = null; S.sheet = back ? "scap" : null; render();
+      var apBack = back && document.querySelector ? document.querySelector(".layer .sheet") : null; if (apBack) apBack.scrollTop = back.top; }
     else if (act === "scprof" && pid) { var scBack = { sheet: S.sheet, scbd: c.bd }; c.bd = null; S.sheet = null; openProfile(pid, false, true); if (S.ret) { S.ret.sheet = scBack.sheet; S.ret.scbd = scBack.scbd; } }   // A7: Close returns to the stat sheet
   }
   // One player's MFL Detailed Results for the lineup week: read once per week and player (a live game's lines are read again after 60 s)

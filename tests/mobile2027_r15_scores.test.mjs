@@ -205,12 +205,12 @@ test("Open scores: League › Scores (Standings beside it); the team's games, Al
   t.doesNotMatch(h, /scstrip|scchip/, "no scrolling strip");
   t.deepEqual([...h.matchAll(/data-act="scmu" data-v="([0-9|]+)"/g)].map((m) => m[1]), ["0010|0003", "0010|0002"], "its games, it on the left");
   t.match(h, /class="scg on" data-act="scmu" data-v="0010\|0003" aria-pressed="true"/, "its first game is open");
-  t.match(text(h), /vs GRID 28\.5–18\.0 vs DBCA 28\.5–30\.0 All matchups/, "each button: the opponent and the score");
+  t.match(text(h), /vs GRID 28\.5–18\.0 vs DBCA 28\.5–30\.0 All-Play 2nd · 1-1 All matchups/, "each button: the opponent and the score; then the All-Play box with the team's place and record");
   // the header: both teams, record, players and minutes left, score, projection, the win bar
   t.match(tx, /Blake Bombers 7-4 · 2 left · 80 min 28\.5 Proj 43\.8 Live Gride 4-7 · 1 left · 30 min 18\.0 Proj 22\.5 (\d+)% (\d+)%/, "records from MFL's standings; 2 starters left with 20 + 60 min");
   const m = tx.match(/Proj 22\.5 (\d+)% (\d+)%/); t.equal(Number(m[1]) + Number(m[2]), 100); t.match(h, /<span class="scbar" role="img" aria-label="Win chance: Blake Bombers \d+%, Gride \d+%"><span class="a w\d+"><\/span><\/span>/);
   // Keith 2026-12-03: the players are closed when Scores opens (the score first, All-Play right under it); Details opens them
-  t.match(tx, /\d+% \d+% Details players and points ▸ All-Play/, "closed: the score, then All-Play"); t.doesNotMatch(tx, /B\. Purdy QB/);
+  t.match(tx, /\d+% \d+% Details players and points ▸ Projected standings/, "closed: the score, then Projected standings (the All-Play table is behind its box)"); t.doesNotMatch(tx, /B\. Purdy QB/);
   t.match(h, /data-act="scmx" aria-expanded="false"/);
   await a.click({ "data-act": "scmx" }); h = a.html(); tx = text(h);
   t.match(h, /data-act="scmx" aria-expanded="true"/); t.match(tx, /Details players and points ▾ B\. Purdy QB/, "one tap opens them under the header");
@@ -219,7 +219,7 @@ test("Open scores: League › Scores (Standings beside it); the team's games, Al
   t.match(tx, /R\. Shaheed WR · SEA Live 20-27 · 20 min left 8\.0 Proj 13\.3 WR 3\.0 Proj 7\.5 D\. Moore WR · BUF Live 14-10 · 30 min left/, "live: the NFL score, minutes left, the live projection");
   t.match(tx, /Q\. Judkins RB · CLE Thu 1 PM v PIT 0\.0 Proj 10\.0 RB Empty/, "yet to play: kickoff; an empty slot says Empty");
   for (const sl of ["FLX", "SFX", "DFX", "K", "P"]) t.match(h, new RegExp('<span class="scslot">' + sl + "</span>"), "the " + sl + " slot has its own row");
-  t.match(tx, /Bench not counted ▸ All-Play/, "the bench is folded until tapped (Keith 11-28)"); t.doesNotMatch(tx, /W\. Anderson/);
+  t.match(tx, /Bench not counted ▸ Projected standings/, "the bench is folded until tapped (Keith 11-28)"); t.doesNotMatch(tx, /W\. Anderson/);
   await a.click({ "data-act": "scbench" }); t.match(text(a.html()), /Bench not counted ▾ W\. Anderson DL · HOU Final 12\.0 Proj – BN Empty/, "one tap shows it under the starters");
   t.match(h, /data-act="card" data-pid="15698" data-x="1"/, "a name opens the shared player profile");
   // another league game from All matchups
@@ -611,15 +611,43 @@ test("Beta target (Keith 11-29, read/write on the real league): the production w
   t.doesNotMatch(b.html(), /data-act="mksub" data-v="news"|data-act="mksub" data-v="depth"/); t.equal(b.W.rsReads.length, 0, "no news or depth route asked for");
 });
 
+test("All-Play (Keith 2026-12-07): a team opens to its starters inside the table; a score's stats and a player's card both close back to it", async () => {
+  const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "league" }); await tick(60);
+  t.doesNotMatch(a.html(), /class="scaph"/, "the table is not on the page until its box is tapped");
+  await a.click({ "data-act": "scapfull" });
+  t.match(a.html(), /aria-label="All-Play" tabindex="-1"/); t.doesNotMatch(a.html(), /class="scapr"/, "every team closed at first");
+  await a.click({ "data-act": "scapteam", "data-v": "0010" });
+  let h = a.html();
+  t.match(h, /data-act="scapteam" data-v="0010" aria-expanded="true"/);
+  t.match(text(h), /Blake Bombers 28\.5 43\.8 1-1 QB B\. Purdy QB · SF Final \(W\) 27-20 20\.5 Pregame 18\.0/, "his starters under his row, labeled as in the matchup");
+  t.match(h, /data-act="scprof" data-pid="[0-9]+" data-x="1"/);
+  await a.click({ "data-act": "scapbench" }); t.match(text(a.html()), /Bench not counted ▾ BN /);
+  await a.click({ "data-act": "scapteam", "data-v": "0003" });
+  h = a.html(); t.equal((h.match(/class="scapr"/g) || []).length, 1, "one team open at a time"); t.match(h, /data-v="0003" aria-expanded="true"/);
+  const pid = /class="scapr">[\s\S]*?data-act="scbd"[^>]*data-pid="([0-9]+)"/.exec(h)[1];
+  await a.click({ "data-act": "scbd", "data-pid": pid }); await tick(30);
+  t.doesNotMatch(a.html(), /class="scaph"/);
+  await a.click({ "data-act": "scbdclose" });
+  t.match(a.html(), /data-v="0003" aria-expanded="true"/, "closing the stats returns to the table with the team still open");
+  await a.click({ "data-act": "scprof", "data-pid": pid }); await tick(30);
+  t.match(a.html(), /Player profile/i, "a name opens the shared player card");
+  await a.click({ "data-act": "close" }); await tick(30);
+  t.match(a.html(), /data-v="0003" aria-expanded="true"/, "closing the card returns to the table too");
+  await a.click({ "data-act": "scallclose" }); t.doesNotMatch(a.html(), /class="scaph"/);
+  t.equal(a.W.posts.length, 0);
+});
+
 test("Bench folds away, All-Play by live and by projection, and the team picker", async () => {
   const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "league" }); await tick(60); await a.click({ "data-act": "scmx" });
   t.doesNotMatch(text(a.html()), /W\. Anderson DL · HOU/, "the bench is folded by default");
   await a.click({ "data-act": "scbench" }); t.match(text(a.html()), /W\. Anderson DL · HOU/, "one tap opens it");
   await a.click({ "data-act": "scbench" }); t.doesNotMatch(text(a.html()), /W\. Anderson DL · HOU/, "and folds it again");
-  const ap = sec(a.html(), "All-Play record vs every team");
-  t.match(ap, /1 CBP 30\.0 2-0 2 Blake Bombers 28\.5 1-1 3 Gride 18\.0 0-2/, "by live points");
+  await a.click({ "data-act": "scapfull" });
+  const ap = sec(a.html(), "All-Play tap a team for its starters");
+  t.match(ap, /# Team Live Proj Record 1 CBP 30\.0 30\.0 2-0 2 Blake Bombers 28\.5 43\.8 1-1 3 Gride 18\.0 22\.5 0-2/, "both columns, by live points");
   await a.click({ "data-act": "scap", "data-v": "proj" });
-  t.match(sec(a.html(), "All-Play record vs every team"), /1 Blake Bombers 43\.8 2-0 2 CBP 30\.0 1-1 3 Gride 22\.5 0-2/, "by projection");
+  t.match(sec(a.html(), "All-Play tap a team for its starters"), /1 Blake Bombers 28\.5 43\.8 2-0 2 CBP 30\.0 30\.0 1-1 3 Gride 18\.0 22\.5 0-2/, "by projection");
+  await a.click({ "data-act": "scallclose" });
   await a.change({ "data-act": "scteam" }, "0003");
   const h = a.html(), ch = [...h.matchAll(/data-act="scmu" data-v="([0-9|]+)"/g)].map((m) => m[1]);
   t.deepEqual(ch, ["0003|0002", "0003|0010"], "Gride's games, Gride on the left"); t.match(h, /class="scg on" data-act="scmu" data-v="0003\|0002"/);
@@ -1557,7 +1585,7 @@ test("site review D-03: Scores puts one context row (team, week), the team's gam
   const h = a.html(), at = (re) => h.search(re);
   const ctx = at(/<div class="ctxbar scctx"><select id="scteam" class="mksel" data-act="scteam" aria-label="Team">/), games = at(/class="scgames"/), links = at(/<div class="sclinks">/), mu = at(/class="card scmu"/);
   t.ok(ctx >= 0 && ctx < games && games < links && links < mu, "context row, games, links, then the matchup (" + [ctx, games, links, mu].join(" < ") + ")");
-  t.match(h, /<div class="sclinks"><button class="link scallb" data-act="scall">All matchups<\/button><button class="link" data-act="scnfl">NFL scores<\/button>/);
+  t.match(h, /<div class="sclinks"><button class="link scapl" data-act="scapfull" aria-label="All-Play: 2nd of 3, 1-1\. Open the table"><span>All-Play<small>2nd · 1-1<\/small><\/span><\/button><button class="link scallb" data-act="scall">All matchups<\/button><button class="link" data-act="scnfl">NFL scores<\/button>/);
   t.doesNotMatch(h, /class="scbtns"|<label class="mkh" for="scteam">/, "no full-width buttons or separate Team label above the score");
 });
 
@@ -1569,9 +1597,10 @@ test("Keith 2026-12-06: a projection that can't be read is a dash everywhere it 
   await a.click({ "data-act": "scopen" }); await tick(40); await a.click({ "data-act": "scmx" }); tx = text(a.html());
   t.match(tx, /Win chance –/, "the win chance is built on projections");
   t.doesNotMatch(tx, /Proj \d|\d+% /, "no projected number and no win percentage");
-  await a.click({ "data-act": "scap", "data-v": "proj" }); tx = text(a.html());
+  await a.click({ "data-act": "scapfull" }); await a.click({ "data-act": "scap", "data-v": "proj" }); tx = text(a.html());
   t.match(tx, /Projections aren’t available right now\./);
-  t.match(tx, /Blake Bombers – –/, "All-Play by projection: dashes, not live scores");
+  t.match(tx, /Blake Bombers 28\.5 – –/, "All-Play by projection: live stays in its own column; the projection and the record are dashes");
+  await a.click({ "data-act": "scallclose" });
   await a.click({ "data-act": "scbd", "data-pid": "16080" }); await tick(30); tx = text(a.html());
   t.match(tx, /Proj – Stat lines: MFL Detailed Results/, "the stat sheet says it too");
   t.doesNotMatch(tx, /Projected finish|Pregame proj \d/);
