@@ -63,6 +63,45 @@
     var t = { salary: salary > 0 ? salary : null, years: num(c.contract_year), tcv: p.tcv != null ? p.tcv : num(c.tcv), gtd: p.gtd != null ? p.gtd : num(c.gtd), by: by };
     return t.salary == null && t.years == null && t.tcv == null && !by.length ? null : t;
   }
+  /* REVIEWED CORRECTIONS (Keith 2026-12-08, "Yes to all 3"). The contract log is shown as recorded EXCEPT for these three records, which the
+     commissioner had already ruled on (2026-09-12, 2026-11-22) and which the log never caught up with. The log itself is not changed. A record is matched
+     exactly (table, id, player and the second it was submitted), and a correction applies only while the record still reads as it did when reviewed, so a
+     later fix at the source wins. The added record goes only into the season's log that holds one of the other two, so no other league's list gets it.
+       1. a test submission that was recorded as an extension: left out
+       2. Mahomes' 07-27 restructure was corrected afterward: the final schedule is shown, and the card says what was first submitted
+       3. Stroud's 1-year extension was made before this log began: added (its time of day was never settled, so none is shown) */
+  var REVIEWED = {
+    season: "2026",
+    test: [{ table: "ups_extension_submissions", id: 7, player_id: "16803", at: "2026-05-18T13:30:43" }],
+    corrected: [{ table: "ups_restructure_submissions", id: 18, player_id: "13116", at: "2026-07-27T15:11:42",
+      was: { salary: 58000, contract_year: 3, contract_info: "CL 3| TCV 144K| AAV 48K| Y1-58K, Y2-58K, Y3-28K| GTD: 108K| Restructured 2026" },
+      now: { contract_status: "Vet-FAA-BL", salary: 28000, contract_year: 3, contract_info: "CL 3| TCV 144K| AAV 48K| Y1-28K, Y2-58K, Y3-58K| GTD: 108K| Restructured 2026" },
+      note: "Corrected schedule. First submitted as Y1 $58K, Y2 $58K, Y3 $28K." }],
+    added: [{ table: "reviewed", id: 0, kind: "extension", player_id: "16150", player_name: "Stroud, C.J.", franchise_id: "0005", submitted_at_utc: "2026-03-10T13:00:00Z", prior: null,
+      "new": { contract_status: "EXT1", salary: 22000, contract_year: 1, contract_info: "CL 1| TCV 22K| AAV 22K| Y1-22K| GTD: 16.5K" },
+      note: "From league records: made before this log began.", noTime: true }]
+  };
+  // the log's answer with the reviewed corrections applied; another season's log, or one without these records, passes through as recorded
+  function reviewed(answer) {
+    if (!answer || String(answer.season) !== REVIEWED.season) return answer;
+    var is = function (r, x) { return r.table === x.table && Number(r.id) === x.id && String(r.player_id) === x.player_id && String(r.submitted_at_utc || "").replace(" ", "T").indexOf(x.at) === 0; };
+    var known = false;
+    var rows = arr(answer.submissions).filter(function (r) {
+      var test = REVIEWED.test.some(function (x) { return is(r, x); });
+      if (test) known = true;
+      return !test;
+    }).map(function (r) {
+      var rec = REVIEWED.corrected.filter(function (x) { return is(r, x); })[0];
+      if (!rec) return r;
+      known = true;
+      return sameKey(r["new"]) === sameKey(rec.was) ? Object.assign({}, r, { "new": rec.now, note: rec.note }) : r;
+    });
+    if (known) REVIEWED.added.forEach(function (a) {   // only while the log itself has no such record
+      if (!rows.some(function (r) { return String(r.player_id) === a.player_id && r.kind === a.kind; })) rows.push(a);
+    });
+    return Object.assign({}, answer, { submissions: rows });
+  }
+
   // The UPS contract log -> the moves that still stand, newest first: { kind: "contract", ctype, at, fid, pid, name, season, now, was, side }
   function parseContracts(answer) {
     var rows = arr(answer && answer.submissions).map(function (r) {
@@ -92,7 +131,7 @@
     return keep.map(function (x) {
       var r = x.r, n = r["new"] || {};
       return { kind: "contract", ctype: CTYPE[x.kind] || "", at: x.at, fid: pad4(r.franchise_id), pid: String(r.player_id || "").replace(/\D/g, ""), name: String(r.player_name || ""), season: season,
-        now: terms(n), was: x.kind === "tag" ? null : terms(r.prior), side: x.kind === "tag" ? String(n.tag_side || "").toUpperCase() : "" };
+        now: terms(n), was: x.kind === "tag" ? null : terms(r.prior), side: x.kind === "tag" ? String(n.tag_side || "").toUpperCase() : "", note: String(r.note || ""), noTime: !!r.noTime };
     }).filter(function (m) { return m.ctype && m.pid && m.fid; }).sort(function (a, b) { return b.at - a.at; });
   }
 
@@ -148,9 +187,9 @@
     var p = M && M.playerOf ? M.playerOf(S, m.pid) : null;
     var player = p ? who(S, M, m.pid) : m.name ? esc(m.name) : who(S, M, m.pid);
     var side = m.side === "OFFENSE" ? "Offense tag" : m.side === "DEFENSE" ? "Defense tag" : "";
-    return '<div class="card txcard"><div class="txh"><b>' + esc(teamName(S, m.fid)) + '</b><span class="sctag">' + CLABEL[m.ctype] + '</span><small class="mu">' + esc(time(m.at)) + "</small></div>" +
+    return '<div class="card txcard"><div class="txh"><b>' + esc(teamName(S, m.fid)) + '</b><span class="sctag">' + CLABEL[m.ctype] + '</span><small class="mu">' + esc(m.noTime ? "" : time(m.at)) + "</small></div>" +
       '<div class="txl"><span class="in">' + player + (side ? ' <small class="mu">' + side + "</small>" : "") + "</span></div>" +
-      (termLines("New", m.now, m.season, true) || '<div class="ex">Terms not recorded.</div>') + termLines("Was", m.was, m.season, false) + "</div>";
+      (termLines("New", m.now, m.season, true) || '<div class="ex">Terms not recorded.</div>') + termLines("Was", m.was, m.season, false) + (m.note ? '<div class="ex">' + esc(m.note) + "</div>" : "") + "</div>";
   }
 
   var FILTERS = [["all", "All"], ["trade", "Trades"], ["waiver", "Adds & drops"], ["irtaxi", "IR & taxi"], ["auction", "Auctions"], ["contract", "Contracts"]];
@@ -162,7 +201,7 @@
     var only = X.f === "contract";
     if (!only && r && r.state === "error") return failed("Transactions");
     if (!only && (!r || r.state !== "ok")) return '<div class="ex pad">Loading transactions…</div>';
-    var moves = r && r.state === "ok" ? parse(r.data) : [], deals = c && c.state === "ok" ? parseContracts(c.data) : [], has = {};
+    var moves = r && r.state === "ok" ? parse(r.data) : [], deals = c && c.state === "ok" ? parseContracts(reviewed(c.data)) : [], has = {};
     moves.forEach(function (m) { has[m.kind] = true; });
     // the Contracts chip stays while the log is loading or unreadable: "couldn't be read" is never shown as "no contract moves"
     has.contract = !!c && (c.state !== "ok" || deals.length > 0);
@@ -192,5 +231,5 @@
   }
   function screen(S, h, M, TR) { return h.scroller(h.header("League", S.model && S.model.week ? "Week " + S.model.week : ""), body(S, M, TR)); }
 
-  return { fresh: fresh, parse: parse, parseContracts: parseContracts, body: body, screen: screen };
+  return { fresh: fresh, parse: parse, parseContracts: parseContracts, reviewed: reviewed, body: body, screen: screen };
 });

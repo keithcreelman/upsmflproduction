@@ -123,6 +123,38 @@ test("a blank earlier contract in the log (status '-', salary 0) is not a 'Was $
   t.match(tx, /New \$14K in 2026/); t.doesNotMatch(tx, /Was|\$0\b/);
 });
 
+test("reviewed corrections (Keith 2026-12-08): the test entry is left out, Mahomes shows the corrected schedule, Stroud's earlier extension is added", () => {
+  const WRONG = flat(58000, 3, "CL 3| TCV 144K| AAV 48K| Y1-58K, Y2-58K, Y3-28K| GTD: 108K| Restructured 2026", "Vet-FAA-FL");
+  const watson = rec({ id: 7, kind: "extension", player_id: "16803", player_name: "Blake Watson", franchise_id: "0008", submitted_at_utc: "2026-05-18T13:30:43.106Z", prior: flat(0, null, null, "-"), new: BL });
+  const mahomes = rec({ id: 18, kind: "restructure", table: "ups_restructure_submissions", player_id: "13116", player_name: "Mahomes, Patrick", submitted_at_utc: "2026-07-27T15:11:42.907Z", voided_at_utc: "", prior: flat(48000, 3, "CL 3|TCV 144K|AAV 48K|Y1-48K, Y2-48K, Y3-48K|GTD: 108K"), new: WRONG });
+  const log = (rows, o) => Object.assign({ ok: true, season: "2026", league_id: "74598", submissions: rows }, o || {});
+  const src = log([watson, mahomes]), before = JSON.stringify(src);
+  const L = X.parseContracts(X.reviewed(src));
+  t.deepEqual(L.map((m) => [m.ctype, m.pid, m.now.salary]), [["rst", "13116", 28000], ["ext", "16150", 22000]]);
+  t.deepEqual(L[0].now.by.map((y) => y.amount), [28000, 58000, 58000]);
+  t.equal(JSON.stringify(src), before, "the read itself is not altered");
+  const tx = text(X.body(cstate({ f: "contract" }, { state: "ok", data: src }), M, TR));
+  t.match(tx, /Mahomes, Patrick New \$28K in 2026 · 3 years left \$144K total · \$108K guaranteed Y1 \$28K · Y2 \$58K · Y3 \$58K Was \$48K · 3 years left Corrected schedule\. First submitted as Y1 \$58K, Y2 \$58K, Y3 \$28K\./);
+  t.match(tx, /Tue, Mar 10 Team 0005 Extension Stroud, C\.J\. New \$22K in 2026 · 1 year left \$16\.5K guaranteed From league records: made before this log began\./, "no time of day: none was settled");
+  t.doesNotMatch(tx, /Blake Watson|\$58K in 2026/);
+});
+
+test("reviewed corrections apply only to these records: another season, a different entry, or a source already fixed passes as recorded", () => {
+  const row = (o) => rec(Object.assign({ id: 7, kind: "extension", player_id: "16803", submitted_at_utc: "2026-05-18T13:30:43.106Z", prior: OLD, new: BL }, o));
+  const log = (rows, o) => Object.assign({ ok: true, season: "2026", league_id: "74598", submissions: rows }, o || {});
+  const ids = (a) => X.parseContracts(X.reviewed(a)).map((m) => m.pid + ":" + m.now.salary);
+  t.deepEqual(ids(log([row()])), ["16150:22000"], "the reviewed test entry goes; the log that holds it gets Stroud");
+  t.deepEqual(ids(log([row()], { season: "2027" })), ["16803:14000"]);
+  t.deepEqual(ids(log([row({ id: 9 })])), ["16803:14000"], "another entry for the same player stays, and an unrecognized log gets nothing added");
+  t.deepEqual(ids(log([row({ submitted_at_utc: "2026-06-18T13:30:43.106Z" })])), ["16803:14000"]);
+  t.deepEqual(ids(LOG).filter((x) => x.startsWith("16150")), [], "this file's own synthetic log is not the real one");
+  const fixed = rec({ id: 18, kind: "restructure", table: "ups_restructure_submissions", player_id: "13116", submitted_at_utc: "2026-07-27T15:11:42.907Z", voided_at_utc: "", prior: OLD, new: flat(30000, 3, "CL 3| TCV 144K| Y1-30K, Y2-57K, Y3-57K") });
+  const f = X.parseContracts(X.reviewed(log([fixed])))[0];
+  t.deepEqual([f.now.salary, f.note], [30000, ""], "a source fix wins over the correction");
+  const logged = rec({ id: 900, kind: "extension", player_id: "16150", franchise_id: "0005", submitted_at_utc: "2026-03-10T13:00:00Z", prior: OLD, new: BL });
+  t.deepEqual(ids(log([row(), logged])), ["16150:14000"], "Stroud is not added twice once the log has it");
+});
+
 test("contract moves in All by date; the second row and the team filter; MFL's own chips unchanged", () => {
   const all = text(X.body(cstate(), M, TR));
   t.ok(all.indexOf("Blind bid") < all.indexOf("MYM") && all.indexOf("MYM") < all.indexOf("Restructure") && all.indexOf("Restructure") < all.indexOf("Gride ⇄"), "one timeline, newest first");
