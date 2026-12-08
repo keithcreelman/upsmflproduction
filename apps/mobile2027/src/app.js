@@ -861,6 +861,7 @@
       render(true);
       if (S.tab === "team" && S.sub === "trades") loadTrades(false);
       ensureHome();   // signed in now: Home can show your bids and the trades sent to you
+      if (S.rs && S.rs.nf === "mine" && S.tab === "market" && S.mk && S.mk.sub === "news") rsNews(false);
       if (S.tab === "market" && S.mk && m.signedIn) mkPending();
     });
   }
@@ -1408,10 +1409,23 @@
   function rsRead(kind, key, ask, force) {
     if (!S.rs || S.sample.on) return;
     var h = S.rs[kind]; if (!h[key] || h[key].state !== "ok") h[key] = { state: "loading" };
-    ask(force).then(function (r) { h[key] = r.state === "ok" ? { state: "ok", data: r.data } : { state: "error", why: r.error || "" }; renderSoon(); });
+    return ask(force).then(function (r) { h[key] = r.state === "ok" ? { state: "ok", data: r.data } : { state: "error", why: r.error || "" }; renderSoon(); });
   }
   function rsRep(force) { ["social", "teams"].forEach(function (part) { rsRead("rep", part, function (f) { return loader.loadNflReported(part, f); }, force); }); }   // reporters and team sites (Keith 11-29 "A")
-  function rsNews(force) { var k = S.rs.nteam || "all"; rsRead("news", k, function (f) { return loader.loadNflNews(S.rs.nteam || "", f); }, force); rsRep(force); }
+  function rsNews(force) {
+    var team = S.rs.nteam || "";
+    if (S.rs.nf === "mine" && !team) rsClubs(S.rsUi.myClubs(S), force);
+    else rsRead("news", team || "all", function (f) { return loader.loadNflNews(team, f); }, force);
+    rsRep(force);
+  }
+  // "My players": each of their NFL clubs' ESPN feeds, four at a time (a roster spans up to the whole league; each feed is kept five minutes)
+  function rsClubs(codes, force) {
+    if (S.sample.on) return;
+    var queue = codes.slice();
+    queue.forEach(function (c) { if (!S.rs.news[c]) S.rs.news[c] = { state: "loading" }; });
+    function next() { var c = queue.shift(); if (c) rsRead("news", c, function (f) { return loader.loadNflNews(c, f); }, force).then(next); }
+    for (var i = 0; i < 4; i++) next();
+  }
   function rsDepth(team, force) { rsRead("depth", team, function (f) { return loader.loadNflDepth(team, f); }, force); }
   function rsDepthView(force) { rsDepth(S.rs.dview === "team" ? S.rs.dteam || S.rsUi.TEAMS[0] : "ALL", force); }
   function rsProfile(force) {
@@ -1421,7 +1435,7 @@
   }
   function rsHandle(act, v) {
     var X = S.rs;
-    if (act === "rsnf") { X.nf = v || "all"; X.nmore = false; render(true); }
+    if (act === "rsnf") { X.nf = v || "all"; X.nmore = false; render(true); rsNews(false); }
     else if (act === "rsnwin") { X.nwin = v === "14" || v === "28" ? v : "7"; X.nmore = false; render(true); }   // the time window (Keith 11-29)
     else if (act === "rsnsrc" || act === "rsnsrcsel") { X.nsrc = v || "all"; X.nmore = false; render(true); }
     else if (act === "rsnmore") { X.nmore = true; render(true); }

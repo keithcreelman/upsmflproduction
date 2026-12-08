@@ -63,6 +63,29 @@
     if (r.state !== "ok") return what + " couldn’t be read";
     return arr(r.data.missing).length ? "no answer from " + r.data.missing.join(", ") : "";
   }
+  // The NFL clubs the signed-in owner's players are on. "My players" reads each club's own ESPN feed: ESPN returns at most 50 stories a
+  // request (no paging), which league-wide is under a day and for one club about two weeks (measured 2026-12-07).
+  function myClubs(S) {
+    var t = S.me && S.me.signedIn ? teamOf(S, S.me.fid) : null, out = [];
+    arr(t && t.players).forEach(function (p) { var c = F.commonCode(p.nflTeam || ""); if (TEAMS.indexOf(c) >= 0 && out.indexOf(c) < 0) out.push(c); });
+    return out.sort();
+  }
+  var DAY = typeof Intl !== "undefined" ? new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" }) : null;
+  // ESPN's stories from one feed or several, each story once; how far back every feed reaches (floor), what is still loading or failed
+  function espnPart(feeds) {
+    var seen = {}, out = { items: [], wait: 0, bad: [], ok: 0, floor: 0 };
+    feeds.forEach(function (f) {
+      if (!f.r || f.r.state === "loading") { out.wait++; return; }
+      if (f.r.state !== "ok") { out.bad.push(f.code); return; }
+      var oldest = 0; out.ok++;
+      arr(f.r.data.items).forEach(function (it) {
+        var at = Date.parse(it.published); if (isFinite(at) && (!oldest || at < oldest)) oldest = at;
+        var k = it.id || it.headline; if (seen[k]) return; seen[k] = 1; out.items.push(it);
+      });
+      if (oldest > out.floor) out.floor = oldest;
+    });
+    return out;
+  }
   // Market › News, one card per PLAYER (Keith 2026-11-29: "feels messy ... any way to consolidate?"; the layout of the Research › Player News
   // screen he sent): his photo, name, position and team, who has him in UPS, then the newest headline with its source and time. Every other
   // update about him folds under "N more". A story naming no player goes to League headlines, folded at the bottom.
@@ -102,7 +125,7 @@
     if (mk.cold && mk.cold.state === "ok") arr(mk.cold.data).forEach(function (x) { (out[x.id] = out[x.id] || {}).drop = x.pct; });
     return out;
   }
-  function hotCard(S, M, groups, X) {
+  function hotCard(S, M, groups, X, loading) {
     var T = trendMap(S), byPid = {}, cand = [];
     groups.forEach(function (g) { byPid[g.pid] = g; });
     function allowed(p) {
@@ -126,7 +149,7 @@
     var moves = cand.filter(function (c) { return !inNews[c.p.id] && (c.add >= HOT_PCT || c.drop >= HOT_PCT); }).sort(function (a, b) { return Math.max(b.add, b.drop) - Math.max(a.add, a.drop); }).slice(0, 3);
     function row(c) {
       var badges = (c.n >= HOT_NEWS ? '<span class="rnb">' + c.n + " updates</span>" : "") + (c.add >= HOT_PCT ? '<span class="rnb up">▲ ' + Math.round(c.add) + "% adding</span>" : "") + (c.drop >= HOT_PCT ? '<span class="rnb dn">▼ ' + Math.round(c.drop) + "% dropping</span>" : "");
-      var latest = c.g && c.g.list[0] ? '<div class="rnhl">' + line(c.g.list[0], false) + "</div>" : '<small class="mu">No news on him in the last ' + days(S) + " days.</small>";
+      var latest = c.g && c.g.list[0] ? '<div class="rnhl">' + line(c.g.list[0], false) + "</div>" : '<small class="mu">' + (loading ? "Loading news…" : "No news on him in the last " + days(S) + " days.") + "</small>";
       return '<div class="rnhr"><div class="rnh">' + (PH && PH.face ? PH.face(c.p.espnId || "", c.p.id, "face rnf") : "") + '<div class="rnw">' + btn("card", "plk", ' data-pid="' + esc(c.p.id) + '" data-x="1" data-tab="news"', esc(c.p.name)) +
         '<small class="mu">' + esc((c.p.pos || "") + (c.p.nflTeam ? " · " + F.commonCode(c.p.nflTeam) : "")) + "</small>" + tag(S, M, c.p.id) + '</div></div><div class="rnbs">' + badges + "</div>" + latest + "</div>";
     }
@@ -136,13 +159,30 @@
       '<div class="ex">Most news: ' + HOT_NEWS + "+ updates. Added or dropped: " + HOT_PCT + "%+ of MFL leagues this week.</div></div>";
   }
   function newsBody(S, M) {
-    var X = S.rs, src = X.nsrc || "all", es = rec(S, "news", X.nteam || "all"), so = rec(S, "rep", "social"), tm = rec(S, "rep", "teams");
+    var X = S.rs, src = X.nsrc || "all", so = rec(S, "rep", "social"), tm = rec(S, "rep", "teams");
     var chips = '<div class="txf" role="group" aria-label="Show">' + NF.map(function (f) { return btn("rsnf", "chipb", ' data-v="' + f[0] + '" aria-pressed="' + (X.nf === f[0]) + '"', f[1]); }).join("") + "</div>";
+    if (X.nf === "mine" && !(S.me && S.me.signedIn)) return chips + (S.me && S.me.state === "loading" ? '<div class="ex pad">Checking your sign-in…</div>' : '<div class="card"><div class="ex">' + F.signIn("see news on your players") + "</div></div>");
     var sel = function (id, act, opts, cur) { return '<select id="' + id + '" class="mksel" data-act="' + act + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (cur === o[0] ? " selected" : "") + ">" + esc(o[1]) + "</option>"; }).join("") + "</select>"; };
     var pickers = '<div class="rnsel"><label><span class="mkh">When</span>' + sel("rsnwin", "rsnwin", WIN, String(days(S))) + '</label><label><span class="mkh">Source</span>' + sel("rsnsrcsel", "rsnsrcsel", SRC.map(function (x) { return [x[0], x[0] === "all" ? "All" : x[1]]; }), src) + '</label><label><span class="mkh">NFL team</span>' + sel("rsnteam", "rsnteam", [["", "All"]].concat(TEAMS.map(function (c) { return [c, c]; })), X.nteam || "") + "</label></div>";
-    var raw = [], issues = [], inWin = within(days(S));
-    function add(r, what, want) { if (!(src === "all" || src === want)) return; var l = partLine(r, what); if (l) issues.push(l); if (r && r.state === "ok") arr(r.data.items).forEach(function (it) { var e = entryOf(it); if (inWin(e)) raw.push(e); }); }
-    add(es, "ESPN", "espn"); add(so, "Reporters", "bluesky"); add(tm, "Team sites", "team");
+    var raw = [], issues = [], inWin = within(days(S)), loading = false, okAny = false, floor = 0;
+    function take(it) { var e = entryOf(it); if (inWin(e)) raw.push(e); }
+    if (src === "all" || src === "espn") {
+      var E = espnPart(X.nf === "mine" && !X.nteam ? myClubs(S).map(function (c) { return { code: c, r: rec(S, "news", c) }; }) : [{ code: "", r: rec(S, "news", X.nteam || "all") }]);
+      E.items.forEach(take); floor = E.floor;
+      if (E.wait) { loading = true; issues.push("ESPN loading"); }
+      if (E.ok) okAny = true;
+      var named = E.bad.filter(Boolean);
+      if (named.length) issues.push("no answer from ESPN for " + named.join(", ")); else if (E.bad.length) issues.push("ESPN couldn’t be read");
+    }
+    function add(r, what, want) {
+      if (!(src === "all" || src === want)) return;
+      var l = partLine(r, what); if (l) issues.push(l);
+      if (!r || r.state === "loading") loading = true;
+      if (r && r.state === "ok") { okAny = true; arr(r.data.items).forEach(take); }
+    }
+    add(so, "Reporters", "bluesky"); add(tm, "Team sites", "team");
+    // the window asks for more than ESPN's feed holds: say how far it goes
+    var short = floor && DAY && Date.now() - floor < days(S) * 864e5 ? '<div class="ex">ESPN here only goes back to ' + esc(DAY.format(floor)) + (X.nf !== "mine" && !X.nteam ? ". Pick an NFL team for more." : ".") + "</div>" : "";
     raw.sort(function (a, b) { return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; });
     var groups = [], byPid = {}, league = [];
     raw.forEach(function (e) {
@@ -160,10 +200,11 @@
     });
     var shown = groups.slice(0, X.nmore ? groups.length : 30), open = X.nopen || {};
     var body = shown.length ? '<div class="rnlist">' + shown.map(function (g) { return playerCard(S, M, g, !!open[g.pid]); }).join("") + "</div>" + (shown.length < groups.length ? btn("rsnmore", "btn blk", "", "Show all " + groups.length + " players") : "") :
+      loading ? '<div class="ex pad">Loading news…</div>' : !okAny && issues.length ? '<div class="card hl"><b>News couldn’t be read.</b>' + btn("rsnretry", "btn blk", "", "Try again") + "</div>" :
       '<div class="ex pad">No player news ' + (X.nf === "mine" ? "on your players" : X.nf === "fa" ? "on free agents" : "") + (X.nteam ? " for " + esc(X.nteam) : "") + " in the last " + days(S) + " days.</div>";
     var lg = league.length ? '<button class="xt" data-act="rnleague" aria-expanded="' + !!X.nleague + '"><span>League headlines · ' + league.length + '</span><span class="go" aria-hidden="true">▸</span></button>' +
       (X.nleague ? '<div class="card rnlist">' + league.slice(0, 40).map(function (e) { return '<div class="rnxi">' + line(e, false) + "</div>"; }).join("") + "</div>" : "") : "";
-    return chips + pickers + hotCard(S, M, groups, X) + body + lg + '<div class="ex">ESPN, reporters on Bluesky and the teams’ own sites. “Names him” means matched by name, not an official tag.' + (issues.length ? " (" + esc(issues.join("; ")) + ".)" : "") + "</div>";
+    return chips + pickers + short + hotCard(S, M, groups, X, loading) + body + lg + '<div class="ex">ESPN, reporters on Bluesky and the teams’ own sites. “Names him” means matched by name, not an official tag.' + (issues.length ? " (" + esc(issues.join("; ")) + ".)" : "") + "</div>";
   }
 
   // ---------- depth charts ----------
@@ -258,5 +299,5 @@
     return out;
   }
 
-  return { fresh: fresh, TEAMS: TEAMS, newsBody: newsBody, depthBody: depthBody, profileTab: profileTab, spotOf: spotOf, slotsFor: slotsFor, ago: ago };
+  return { fresh: fresh, TEAMS: TEAMS, myClubs: myClubs, newsBody: newsBody, depthBody: depthBody, profileTab: profileTab, spotOf: spotOf, slotsFor: slotsFor, ago: ago };
 });

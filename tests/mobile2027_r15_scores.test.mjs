@@ -542,6 +542,39 @@ t.match(tx, /By position By team QB RB WR TE K P DL LB DB Team Starter Behind hi
   t.match(text(b.html()), /ESPN’s depth charts couldn’t be read\. Try again/, "a Worker without the route: said, never guessed");
 });
 
+test("News › My players (Keith 2026-12-06): signed out it asks for a sign-in; signed in it reads each of their NFL teams' ESPN feeds, each story once, and says how far back ESPN goes", async () => {
+  const empty = { ok: true, source: "espn", items: [] };
+  const out = await boot2({ signedOut: true, news: { all: { ...RS_NEWS, items: RS_NEWS.items.filter((x) => x.id !== "5") } }, rep: REP });   // a league feed that holds about a day
+  await out.click({ "data-act": "nav", "data-v": "market" }); await tick(40); await out.click({ "data-act": "mksub", "data-v": "news" }); await tick(40);
+  await out.click({ "data-act": "rsnf", "data-v": "mine" }); await tick(40);
+  t.match(text(out.html()), /All My players Free agents Sign in to see news on your players\. How/);
+  t.doesNotMatch(text(out.html()), /No player news/, "never a false \"no news\"");
+  t.deepEqual(out.W.rsReads.filter((k) => k.startsWith("news:")), ["news:all"], "no team feeds read while signed out");
+  await out.click({ "data-act": "rsnf", "data-v": "all" }); await tick(40);
+  t.match(text(out.html()), /ESPN here only goes back to [A-Z][a-z]{2} \d+\. Pick an NFL team for more\./, "All: the league feed is short of the window, and says so");
+
+  const RS = require_rs();
+  const roster = FX.roster_workbench.teams.find((x) => x.franchise_id === "0010").players;
+  const clubs = RS.myClubs({ me: { signedIn: true, fid: "0010" }, model: { teams: [{ id: "0010", players: roster.map((p) => ({ nflTeam: p.nfl_team })) }] } });
+  t.ok(clubs.length > 5 && clubs.includes("SF"), "the fixture roster spans several NFL teams");
+  const news = { all: empty }; for (const c of clubs) news[c] = RS_NEWS;
+  delete news[clubs.find((c) => c !== "SF")];
+  const missing = clubs.find((c) => c !== "SF");
+  const a = await boot2({ news, rep: { social: { ...REP.social, items: [] }, teams: { ...REP.teams, items: [] } } });
+  await a.click({ "data-act": "nav", "data-v": "market" }); await tick(40); await a.click({ "data-act": "mksub", "data-v": "news" }); await tick(40);
+  t.deepEqual(a.W.rsReads.filter((k) => k.startsWith("news:")), ["news:all"], "All still reads the one league feed");
+  await a.click({ "data-act": "rsnf", "data-v": "mine" }); await tick(300);
+  t.deepEqual(a.W.rsReads.filter((k) => k.startsWith("news:") && k !== "news:all").sort(), clubs.map((c) => "news:" + c).sort(), "one read per NFL team on the roster");
+  let tx = text(a.html());
+  t.match(tx, /Purdy limited at practice/);
+  t.doesNotMatch(tx, /updates? ▸.*Purdy limited at practice.*Purdy limited at practice/, "the same story from several feeds is one story");
+  await a.change({ "data-act": "rsnwin" }, "14"); await a.click({ "data-act": "rnfold", "data-v": "15698" }); tx = text(a.html());
+  t.equal(tx.split("Old Purdy item").length - 1, 1, "each story once");
+  t.match(tx, /ESPN here only goes back to [A-Z][a-z]{2} \d+\./); t.doesNotMatch(tx, /Pick an NFL team/);
+  t.match(tx, new RegExp("no answer from ESPN for " + missing), "a team feed that didn't answer is named");
+  t.equal(a.W.posts.length, 0);
+});
+
 test("News: a story about two players counts for both (Keith 11-29: ESPN tagged Aaron Rodgers second, behind Mason Rudolph, and Rodgers showed no news)", () => {
   const RS = require_rs(), PL = { "1": { id: "1", name: "Mason Rudolph", pos: "QB", nflTeam: "PIT", status: "active", franchiseId: "0001" }, "2": { id: "2", name: "Aaron Rodgers", pos: "QB", nflTeam: "", status: "fa", franchiseId: "" } };
   const M = { playerOf: (S, id) => PL[id] || null };
