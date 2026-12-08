@@ -612,7 +612,7 @@ test("Beta target (Keith 11-29, read/write on the real league): the production w
 });
 
 test("All-Play (Keith 2026-12-07): a team opens to its starters inside the table; a score's stats and a player's card both close back to it", async () => {
-  const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "league" }); await tick(60);
+  const a = await boot2({ realHistory: true }); await a.click({ "data-act": "nav", "data-v": "league" }); await tick(60);
   t.doesNotMatch(a.html(), /class="scaph"/, "the table is not on the page until its box is tapped");
   await a.click({ "data-act": "scapfull" });
   t.match(a.html(), /aria-label="All-Play" tabindex="-1"/); t.doesNotMatch(a.html(), /class="scapr"/, "every team closed at first");
@@ -631,8 +631,17 @@ test("All-Play (Keith 2026-12-07): a team opens to its starters inside the table
   t.match(a.html(), /data-v="0003" aria-expanded="true"/, "closing the stats returns to the table with the team still open");
   await a.click({ "data-act": "scprof", "data-pid": pid }); await tick(30);
   t.match(a.html(), /Player profile/i, "a name opens the shared player card");
-  await a.click({ "data-act": "close" }); await tick(30);
+  await a.click({ "data-act": "close" }); await a.pop(""); await tick(30);   // a browser follows the card's history.back() with a popstate
   t.match(a.html(), /data-v="0003" aria-expanded="true"/, "closing the card returns to the table too");
+  // the same from a stat sheet (the live app dropped to the page here)
+  await a.click({ "data-act": "scbd", "data-pid": pid }); await tick(30);
+  await a.click({ "data-act": "scprof", "data-pid": pid }); await tick(30);
+  await a.click({ "data-act": "close" }); await a.pop(""); await tick(30);
+  t.match(a.html(), /data-act="scbdclose"/, "closing the card returns to the stat sheet");
+  await a.click({ "data-act": "scbdclose" }); t.match(a.html(), /class="scaph"/, "and from there to the table");
+  // a Back the owner makes still closes what is up
+  await a.pop(""); t.doesNotMatch(a.html(), /class="scaph"/, "a later Back closes the sheet");
+  await a.click({ "data-act": "scapfull" });
   await a.click({ "data-act": "scallclose" }); t.doesNotMatch(a.html(), /class="scaph"/);
   t.equal(a.W.posts.length, 0);
 });
