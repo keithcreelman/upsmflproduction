@@ -1,5 +1,7 @@
 import { futureLineupWeek } from "./lineup_week.js";
 import { depthParams, readDepth, readDepthAll, newsParams, readNews, newsCache } from "./nfl_research.js";
+import { scoreboardParams, readScoreboard, gameParams, readGame } from "./nfl_scoreboard.js";
+import { rulesParams, readRules } from "./scoring_rules.js";
 import { reportedParams, readReported } from "./nfl_reported.js";
 import { handleHallRequest } from "./hall.js";
 import { taxiEligibility, taxiPermanent, taxiCutVerdict, TAXI_LEGACY_SEASON, TAXI_TRACKED_FROM_SEASON } from "./taxi_rule.js";
@@ -9518,6 +9520,9 @@ const upsWorker = {
         path !== "/api/nfl-news" &&
         path !== "/api/nfl-depth" &&
         path !== "/api/nfl-reported" &&
+        // NFL scores and box scores for the 2.0 app: public ESPN data with no league in it, so no ?L= is sent
+        path !== "/api/nfl-scoreboard" &&
+        path !== "/api/nfl-game" &&
         !path.startsWith("/api/trades/outbox") &&
         !path.startsWith("/api/trades/reconcile") &&
         !path.startsWith("/api/trades/refresh-after-trade")
@@ -17310,6 +17315,31 @@ const upsWorker = {
         const det = await _rdhDetectFranchise(mflUserId);
         if (det && det.error) return jsonOut(400, det);
         return jsonOut(200, det);
+      }
+
+      // ── NFL scores, box scores and the league's scoring settings for the 2.0 app (Keith 2026-11-28; ported from the test worker). ESPN's public
+      // site API and MFL's public rules only; no D1, nothing stored beyond the edge cache, no cookie sent (fetch is the credential-safe one).
+      // newsCache(url.host) keeps each worker's cached answers apart, as for the news reads. ──
+      // GET /api/nfl-scoreboard?season=&week=[&type=]: scores, TV and odds. Sportsbook links are dropped. Kept 30 s.
+      if (path === "/api/nfl-scoreboard" && request.method === "GET") {
+        const p = scoreboardParams(url.searchParams);
+        if (!p.ok) return jsonOut(400, { ok: false, error: p.error });
+        const out = await readScoreboard(p, { cache: newsCache(url.host), fetchImpl: fetch });
+        return jsonOut(out.ok ? 200 : 502, out);
+      }
+      // GET /api/nfl-game?event=[&season=]: one game's box score.
+      if (path === "/api/nfl-game" && request.method === "GET") {
+        const p = gameParams(url.searchParams);
+        if (!p.ok) return jsonOut(400, { ok: false, error: p.error });
+        const out = await readGame(p, { cache: newsCache(url.host), fetchImpl: fetch });
+        return jsonOut(out.ok ? 200 : 502, out);
+      }
+      // GET /api/scoring-rules?L=&YEAR=: MFL's rules for the league with MFL's own descriptions. Kept six hours.
+      if (path === "/api/scoring-rules" && request.method === "GET") {
+        const p = rulesParams(url.searchParams, _rdhLeagueId());
+        if (!p.ok) return jsonOut(400, { ok: false, error: p.error });
+        const out = await readRules(p, { cache: newsCache(url.host), fetchImpl: fetch });
+        return jsonOut(out.ok ? 200 : 502, out);
       }
 
       // ── Player news and NFL depth charts for the 2.0 app (Keith 2026-12-03 "News": the Beta's News tab on the real league). Ported as-is
