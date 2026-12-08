@@ -546,6 +546,7 @@
       if (h.p && !quiet) openProfile(h.p, true, false, h.pt); else render(quiet);
       ensureIntel();
       ensureLeague();
+      prefetchPrices();
     });
   }
 
@@ -824,6 +825,15 @@
     renderSoon();
   }
 
+  // Keith 2026-12-08 ("it takes a long time for the player's drop option to pop up"): Drop waits for the cut prices, a 2-6 s read of the whole
+  // league. A signed-in owner's app asks for them a moment after the league loads, so they are usually there before a card opens. Signed-out
+  // viewers never see Drop and never trigger the read. One read per app open (Reload asks again), the same read a card open made anyway.
+  function prefetchPrices() {
+    var me = S.me || {};
+    if (!S.submitMode || S.writes === false || !me.signedIn || !S.model || S.sample.on || S.penalty.state !== "idle") return;
+    if (!S.model.teams.some(function (t) { return t.id === me.fid; })) return;
+    setTimeout(function () { if (S.penalty.state === "idle" && S.model && !S.sample.on) loadPenalty(false); }, 1500);   // after the screen's own first reads
+  }
   function loadPenalty(force) {
     if (S.sample.on) return;
     if (!force && (S.penalty.state === "loading" || S.penalty.state === "ok")) return;
@@ -955,6 +965,7 @@
       ensureHome();   // signed in now: Home can show your bids and the trades sent to you
       if (S.rs && S.rs.nf === "mine" && S.tab === "market" && S.mk && S.mk.sub === "news") rsNews(false);
       if (S.tab === "market" && S.mk && m.signedIn) mkPending();
+      prefetchPrices();
     });
   }
   // C-25: a background refresh never lands under something the owner is doing: an open sheet or profile, Players, a send on its way, or an
