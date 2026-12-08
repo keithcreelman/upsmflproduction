@@ -116,6 +116,13 @@ test("contract cards: new terms and what he had before; nothing unrecorded is sh
   t.match(tx, /Reversed deals are left out\. A change made directly on MFL may be missing\./);
 });
 
+test("a blank earlier contract in the log (status '-', salary 0) is not a 'Was $0' line", () => {
+  const one = { ok: true, season: "2026", league_id: "74598", submissions: [rec({ id: 20, kind: "extension", player_id: "13348", submitted_at_utc: at("27T15:00"), prior: { contract_status: "-", salary: 0, contract_year: null, contract_info: null }, new: BL })] };
+  t.equal(X.parseContracts(one)[0].was, null);
+  const tx = text(X.body(cstate({ f: "contract" }, { state: "ok", data: one }), M, TR));
+  t.match(tx, /New \$14K in 2026/); t.doesNotMatch(tx, /Was|\$0\b/);
+});
+
 test("contract moves in All by date; the second row and the team filter; MFL's own chips unchanged", () => {
   const all = text(X.body(cstate(), M, TR));
   t.ok(all.indexOf("Blind bid") < all.indexOf("MYM") && all.indexOf("MYM") < all.indexOf("Restructure") && all.indexOf("Restructure") < all.indexOf("Gride ⇄"), "one timeline, newest first");

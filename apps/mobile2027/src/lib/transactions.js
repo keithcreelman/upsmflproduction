@@ -59,7 +59,8 @@
   function terms(c) {
     if (!c) return null;
     var p = C.parseSpecial(c.contract_info), by = Object.keys(p.y).map(Number).sort(function (a, b) { return a - b; }).map(function (i) { return { n: i, amount: p.y[i] }; });
-    var t = { salary: num(c.salary), years: num(c.contract_year), tcv: p.tcv != null ? p.tcv : num(c.tcv), gtd: p.gtd != null ? p.gtd : num(c.gtd), by: by };
+    var salary = num(c.salary);
+    var t = { salary: salary > 0 ? salary : null, years: num(c.contract_year), tcv: p.tcv != null ? p.tcv : num(c.tcv), gtd: p.gtd != null ? p.gtd : num(c.gtd), by: by };
     return t.salary == null && t.years == null && t.tcv == null && !by.length ? null : t;
   }
   // The UPS contract log -> the moves that still stand, newest first: { kind: "contract", ctype, at, fid, pid, name, season, now, was, side }
