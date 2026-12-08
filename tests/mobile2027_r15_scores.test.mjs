@@ -790,7 +790,7 @@ test("Sign-in: About › Account names the signed-in team and offers Sign out; s
   await a.click({ "data-act": "about" }); let h = text(a.html());
   t.match(h, /Account Signed in as Blake Bombers ?\. Sign out/); t.match(a.html(), /data-act="signout">Sign out</);
   await a.click({ "data-act": "signout" }); await a.click({ "data-act": "about" }); h = text(a.html());
-  t.match(h, /Account Not signed in\. Open your league’s MFL home page on this phone, signed in to MFL, and tap the UPS 2\.0 link\. This phone then stays signed in\./);
+  t.match(h, /Account Not signed in\. On this phone, open your league on MFL while logged in and tap “Switch to App View\.” In the app that opens, tap the gear on Home, then “Open UPS 2\.0 \(Beta\)\.” This phone then stays signed in\./);
   t.equal(a.W.posts.length, 0);
 });
 
