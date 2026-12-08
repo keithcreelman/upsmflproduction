@@ -438,6 +438,8 @@ button.btnrow{cursor:pointer}
 .bdx{display:flex;flex-direction:column;gap:6px}
 .bdsum{font-size:13px;color:var(--mu)}.bdsum b{color:var(--tx)}
 .bdtab button{font-size:15px}
+.bdtab.seg3 button{padding:0 4px;white-space:nowrap}
+.bdcar td small{display:block;font-size:12px;color:var(--mu)}
 .bdid{font-size:13px;font-weight:600;color:var(--tx);overflow-wrap:anywhere}
 .bdr{padding:4px 10px}
 .bdr table{width:100%;border-collapse:collapse;font-size:13px}
@@ -572,6 +574,7 @@ button.btnrow{cursor:pointer}
 
 /* Market R14 (Keith 2026-11-28): the Trending strip scrolls sideways; position chips scroll sideways with no bar; one action per row */
 .mkpad{padding:6px 0}
+.mksorts{margin:6px 0 0}
 .mkpad input[type="search"]{width:100%;box-sizing:border-box;min-height:44px;font-size:16px;padding:0 12px;border:1px solid var(--bd);border-radius:10px;background:var(--sf);color:var(--tx)}
 .mkstrip-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:8px 0 2px;white-space:nowrap}
 .mkstrip{display:flex;gap:8px;overflow-x:auto;padding:4px 0 10px;scroll-snap-type:x proximity;scrollbar-width:none;-webkit-overflow-scrolling:touch}
@@ -597,11 +600,11 @@ button.btnrow{cursor:pointer}
 .mkplus{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid var(--ok);background:transparent;color:var(--ok);font-size:20px;line-height:1;font-weight:400;display:inline-flex;align-items:center;justify-content:center;padding:0}
 .mkplus.lk{border:2px dashed var(--mu);color:var(--mu)}
 .mkplus.held{background:var(--ok);color:var(--on);font-size:16px;font-weight:700}
-.mkn{flex:none;width:40px;text-align:right;font-variant-numeric:tabular-nums;font-size:15px}
+.mkn{flex:none;width:50px;text-align:right;font-variant-numeric:tabular-nums;font-size:15px}
 .mkn b{font-size:15px}
 .mkhd{display:flex;align-items:center;gap:6px;padding:4px 8px;border-bottom:1px solid var(--bd);font-size:12px;color:var(--mu)}
 .mkhp{flex:1;min-width:0;padding-left:78px;white-space:nowrap}
-.mkcol{all:unset;cursor:pointer;flex:none;width:40px;min-height:32px;text-align:right;font-size:12px;font-weight:700;color:var(--mu);text-decoration:underline;text-underline-offset:2px}
+.mkcol{all:unset;cursor:pointer;flex:none;width:50px;min-height:32px;text-align:right;font-size:12px;font-weight:700;color:var(--mu);text-decoration:underline;text-underline-offset:2px}
 .mkcol[aria-pressed="true"]{color:var(--tx)}
 .mkrk{color:var(--mu)}
 .mkrk.tough{color:var(--cr);font-weight:700}
@@ -728,8 +731,6 @@ button.scap .in{white-space:normal;overflow-wrap:anywhere;line-height:1.2}
 .schd .scbig{font-size:32px;line-height:1.1}
 .schn{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
 .schd small{font-size:12px}
-.scic{width:36px;height:36px;border-radius:50%;overflow:hidden;background:var(--bd);display:inline-block}
-.scic img{width:100%;height:100%;object-fit:cover;display:block}
 .schmid{flex:none;align-self:center;padding:0 2px}
 .scwin{display:flex;align-items:center;gap:8px;margin:8px 0 4px;font-size:15px}
 .scwin b{flex:none;font-variant-numeric:tabular-nums}.scwin b.ok{color:var(--ok)}.scwin b.cr{color:var(--cr)}
@@ -748,13 +749,21 @@ button.scap .in{white-space:normal;overflow-wrap:anywhere;line-height:1.2}
 .scs.empty .in{font-size:12px}
 .scinj{font-size:12px;font-weight:800;color:var(--cr)}
 .scs.on .scpb{color:var(--ok)}
+/* Keith 2026-12-06 Live Scores: labels as well as color. Live = subtle tint + inner edge; Final = plain; pregame = neutral dash */
+.scs.lv{background:var(--s2);background:color-mix(in srgb,var(--ok) 10%,transparent);border-radius:6px;padding:2px 4px}
+.scs.l.lv{box-shadow:inset 3px 0 0 var(--ok)}.scs.r.lv{box-shadow:inset -3px 0 0 var(--ok)}
+.scst{display:block;font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;line-height:1.2}
+.scst.lv{color:var(--ok)}.scst.fn{color:var(--mu)}.scst.en{color:var(--wn,var(--mu))}
+.scpb.scpre{color:var(--mu)}
+.scball{display:inline-block;margin-left:4px;padding:0 5px;border:1px solid var(--ac);border-radius:6px;color:var(--ac);font-size:12px;font-weight:800;line-height:16px;white-space:nowrap}
 
 /* Scores (Keith 11-28 "don't love the scroll bar"): the team's games as a fixed row, All matchups in a sheet */
-.scgames{display:flex;gap:6px;margin:4px 0 8px}
-.scg{all:unset;box-sizing:border-box;cursor:pointer;flex:1 1 0;min-width:0;border:1px solid var(--bd);border-radius:10px;background:var(--sf);padding:6px 8px;display:flex;flex-direction:column;align-items:center;gap:1px;min-height:44px}
-.scg.on{border:2px solid var(--ac)}
+.scgames{display:flex;gap:6px;margin:0 0 8px}
+.scg{all:unset;box-sizing:border-box;cursor:pointer;flex:1 1 0;min-width:0;border:1px solid var(--bd);border-radius:10px;background:var(--sf);padding:6px 4px;display:flex;flex-direction:column;align-items:center;gap:1px;min-height:44px}
+.scg .scgn{font-weight:700}
+.scg.on{border:2px solid var(--ac);background:var(--s2);background:color-mix(in srgb,var(--ac) 14%,var(--sf));box-shadow:0 0 0 2px var(--ac)}
 .scgn{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:700}
-.scgs{font-size:13px;font-variant-numeric:tabular-nums}
+.scgs{font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .scallb{margin:0 0 8px}.scallb.on{border-color:var(--ac)}
 .scamr{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:6px;width:100%;min-height:44px;border-top:1px solid var(--bd);font-size:13px}
 .scamr .in{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.scamr .in.r{text-align:right}
@@ -929,7 +938,6 @@ button.scap .in{white-space:normal;overflow-wrap:anywhere;line-height:1.2}
 .sctag.dv{background:var(--ac);border-color:var(--ac);color:var(--on)}
 .scbh .sctag{border-color:currentColor;color:inherit;background:transparent}
 .scbh .sctag.dv{background:var(--on);border-color:var(--on);color:var(--ac)}
-.scgcap{display:flex;align-items:center;gap:8px;margin:2px 0 6px}
 
 /* ---- One look across the app (Keith 2026-11-28: "do a review of the site and ensure [it's] consistent throughout ... we have color contrast in
    scoring but not divisions"). Four shared patterns, measured in every skin:
@@ -1314,16 +1322,19 @@ button:not(:disabled):not([aria-disabled="true"]):active{background-color:var(--
 .lsh{flex-wrap:wrap}
 .lsh .lcap{flex-basis:100%;padding:0;margin-top:-2px}
 /* D-03: Scores' context row (team picker, week), and its links on one line */
-.scctx{display:flex;gap:8px;align-items:stretch}
-.scctx .mksel{flex:1 1 auto;min-width:0;width:auto}
 /* Keith 2026-12-04 ("these look off center and likely could use their own box"): the links are one bordered strip of equal, centered cells,
    like the switches; "All matchups" no longer carries the old button's bottom margin (that set it higher than its neighbor) */
-.sclinks{display:flex;align-items:stretch;margin:0 0 8px;border:1px solid var(--bd);border-radius:10px;overflow:hidden;background:var(--sf)}
-.sclinks .link,.sclinks .scallb{flex:1 1 0;min-width:0;min-height:44px;margin:0;padding:4px 6px;border:0;border-right:1px solid var(--bd);border-radius:0;background:transparent;display:flex;align-items:center;justify-content:center;text-align:center;font-size:13px;font-weight:600;line-height:1.2;color:var(--ac)}
-.sclinks .link:last-child{border-right:0}
-.sclinks .scallb.on{background:var(--s2);color:var(--tx)}
-.sclinks .scapl span{display:flex;flex-direction:column;align-items:center;gap:1px}
-.sclinks .scapl small{font-size:12px;font-weight:600;color:var(--mu);font-variant-numeric:tabular-nums;white-space:nowrap}
+/* Keith 2026-12-06 (layout D): one quiet row of text links (no box, no heading), set apart from the game cards by spacing and weight */
+.sclinks{display:flex;gap:6px;margin:2px 0 12px}
+.scl{all:unset;box-sizing:border-box;cursor:pointer;flex:1 1 0;min-width:0;min-height:44px;padding:4px 6px;border:1px solid var(--bd);border-radius:10px;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;text-align:center;line-height:1.2;color:var(--ac)}
+.scl b{font-size:13px;font-weight:700}
+.scl small{font-size:12px;color:var(--mu);font-variant-numeric:tabular-nums;white-space:nowrap}
+.scl.on{color:var(--tx);border-color:var(--ac)}
+.scl:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+/* the header's Week label is the week picker */
+.scwk{display:inline-flex;align-items:center;gap:2px;min-height:44px;margin:-14px 0;padding:0 2px 0 0;border:0;background:transparent;font-size:13px;font-weight:700;color:var(--ac);vertical-align:middle}
+.scwk .go{font-size:12px}
+.scteaml{display:flex;flex-direction:column;gap:4px;margin:0 0 12px}
 /* D-02 / D-06: MFL's franchise logos are wide banners squeezed into a small square; in the context bar the team's name needs the room more */
 .ctxbar .tpi{display:none}
 /* on the smallest phones the week button drops "current" so the team's name fits ("Played" stays: it changes what is drawn) */
@@ -1340,3 +1351,15 @@ button:not(:disabled):not([aria-disabled="true"]):active{background-color:var(--
 }
 .mkct .chip,.mkct .irb{flex:none}
 .mkinj{margin-left:2px;vertical-align:1px}
+/* Team › Lineup live points (parity item 2) */
+.lscore{display:flex;align-items:center;gap:12px}
+.lscore .in{flex:1;min-width:0;font-size:13px}.lscore .in small{display:block;font-size:12px}
+.lsn{flex:0 0 auto;text-align:right;font-variant-numeric:tabular-nums}
+.lsn b{display:block;font-size:32px;line-height:1.15}.lsn small{display:block;font-size:12px}
+.rx .rt.lpt{min-width:52px}.rx .rt.lpt .scpb{justify-content:flex-end;font-size:15px}.rx .rt.lpt.on .scpb{color:var(--ok)}
+.lln{display:block}.llock{font-weight:700;white-space:nowrap}
+.lst{font-size:12px;letter-spacing:.04em;text-transform:uppercase}.lst.lv{color:var(--ok)}.lst.fn{color:var(--mu)}.lst.en{color:var(--wn,var(--mu))}
+/* Layout D opens the player rows on arrival, so names wrap instead of cutting off (2026-12-07) */
+.scrows .scs .plk{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:break-word;line-height:1.25;text-align:inherit}
+.scrows .scnum{max-width:64px}.scrows .scnum small{text-align:right;line-height:1.2}.scrows .scs.r .scnum small{text-align:left}
+@media (max-width:360px){.scrows{margin-left:-6px;margin-right:-6px}.scrows .schr{gap:2px}.scrows .scslot{flex-basis:28px}.scrows .scs{gap:2px}.scrows .scnum{max-width:52px;min-width:36px}.scrows .scs .plk{font-size:12px}}

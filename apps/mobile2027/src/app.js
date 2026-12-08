@@ -46,12 +46,13 @@
     model: null, load: { core: "loading", coreNotes: [], error: "" }, penalty: { state: "idle" },
     teamId: pref("team", ""), tab: "team", sub: "roster", view: "lineup", open: {}, flags: {},
     wk: null, // the week on screen; null means the current lineup week. Only a past week ever changes it (view-only)
-    intel: { status: null, mu: {}, wk: {}, scores: {}, sched: {}, players: null }, // reads added in R2/R3/PR B, by their own address: injury status, NFL games and team history, weekly lineups, weekly player scores, NFL schedules, MFL’s complete player list (positions, clubs and names)
+    intel: { status: null, mu: {}, wk: {}, scores: {}, sched: {}, players: null, seasons: {} }, // reads added in R2/R3/PR B, by their own address: injury status, NFL games and team history, weekly lineups, weekly player scores, NFL schedules, MFL’s complete player list (positions, clubs and names)
     live: null, // PR B: when every game of the lineup week was first seen final (starts the quiet period of the Final · updating chip)
     ct: { f: "all", l: "all", s: "exp", y: 0, d: 1, open: {}, hist: {}, bd: false, cat: {}, ns: false }, // Team › Contracts: which group; the salary structure filter (R9); the sort (exp | sal | pos | name), which Contract histories are open (R9), its salary year (0 to 2) and direction (1 or -1); which rows are open; the cap Breakdown, an open adjustment category, the next-season row
     ns: { state: "idle" }, // next season's recorded cut charges and fines (PR A): read only when the next-season row is opened
     pf: { s: "pos", open: {}, res: {}, q: "", pos: "all", xt: false, xpos: "all", note: null }, // Team › Performance: the sort (pos | tot | ppg), which rows are open, which reserve groups are open, the name search (R8), the position filter and "Search other teams" (R9)
     plans: {}, planPick: null, planFor: null, submitMode: !!(U.submit && cfg.data === "live"), me: null, submit: null, leave: null, // R13 F3: the Test target's lineup submit (lib/submit.js), the signed-in team, the last submit, a held navigation // R12: Lineup planner plans by team ({ week, base, draft }), in this page's memory only: never stored, never sent; the slot whose choices are open
+    careerOn: cfg.data !== "recorded", // parity item 7: the Breakdown's Career tab asks the Worker for past seasons; the recorded preview has none to ask
     profile: null, sheet: null, skin: pref("skin", "system"), vib: pref("vib", "1"), build: cfg.build,
     requestLog: loader.log, requestSummary: loader.summary(), recorded: recordedInfo, // recorded: null in live mode, else { at, label } for the marker, Help and About
     sample: U.sample.create(), // Sample mode: client-only, labeled, off at every start (it is never stored)
@@ -273,6 +274,49 @@
     });
   }
 
+  // ---- Parity item 3 (Keith 2026-12-06): one projection read per week, one freshness clock ----
+  // Builds that read MFL's own projections: Lineup (this week and later weeks), Optimal, the swap lists, Performance, Market, Scores, Home and the
+  // trade builder all take them from loader.weekProjections. Asked again after five minutes, whichever screen asks; a background refresh keeps
+  // them; the owner's Reload reads them again. A refresh that fails keeps the last numbers and is tried again.
+  var PROJ_FRESH_MS = 5 * 60 * 1000, PROJ_RETRY_MS = 30 * 1000;
+  S.pj = {};   // week -> { state: "loading" | "ok" | "error", all: { id: number }, rows, at, busy, failedAt }
+  function projShared() { return cfg.projections === "mfl" && !!loader.weekProjections; }
+  // The two shapes the screens read: S.intel.proj[week] (tabviews.projectionSlot) and, for the current week, S.mk.proj (Market, Scores, Home)
+  function projPublish(wk) {
+    var r = S.pj[wk]; if (!r || !S.model) return;
+    S.intel.proj = S.intel.proj || {};
+    S.intel.proj[wk] = r.state === "ok" ? { state: "ok", data: { ok: true, season: Number(S.model.season), week: wk, provider: "MFL", live: true, projections: r.rows }, at: r.at } : { state: r.state };
+    if (S.mk && wk === S.model.week) { S.mk.projWeek = wk; S.mk.proj = r.state === "ok" ? { state: "ok", data: r.all, at: r.at } : { state: r.state, failedAt: r.failedAt }; }
+  }
+  function projForget() { S.pj = {}; if (loader.forgetProjections) loader.forgetProjections(); }
+  function projNeed(wk, force) {
+    if (!wk || S.sample.on || !S.model || !projShared()) return;
+    var r = S.pj[wk], now = Date.now();
+    if (r && (r.state === "loading" || r.busy)) return projPublish(wk);
+    if (r && !force) {
+      if (r.failedAt && now - r.failedAt < PROJ_RETRY_MS) return projPublish(wk);
+      if (r.state === "ok" && !r.failedAt && now - r.at <= PROJ_FRESH_MS) return projPublish(wk);
+    }
+    var store = S.pj, had = r && r.state === "ok" ? r : null, again = !!(force || (r && r.failedAt));
+    store[wk] = had ? Object.assign({}, had, { busy: true }) : { state: "loading" };
+    projPublish(wk);
+    loader.weekProjections(wk, again).then(function (res) {
+      if (S.pj !== store || S.sample.on) return;
+      if (had && res.state === "ok" && res.at === had.at) { store[wk] = Object.assign({}, had, { busy: false }); return projPublish(wk); }   // the same read: nothing to redraw
+      if (res.state === "ok") {
+        var rows = {};
+        Object.keys(res.data.all).forEach(function (id) { rows[id] = { projected_score: res.data.all[id], captured_at: res.data.at, first_projected: null, first_captured_at: null, capture_count: 1 }; });
+        store[wk] = { state: "ok", all: res.data.all, rows: rows, at: res.at };
+      } else store[wk] = had ? Object.assign({}, had, { busy: false, failedAt: Date.now() }) : { state: "error", failedAt: Date.now() };
+      projPublish(wk); renderSoon();
+    });
+  }
+  // The weeks the screen on show needs from a Team view: the current one, and the later week being set
+  function teamProjWeeks() {
+    var cur = S.model.week, P = U.planner, later = S.tab === "team" && S.sub === "roster" && S.view === "lineup" && P && P.isFuture(S) ? P.planWeek(S) : null;
+    return later ? [cur, later] : [cur];
+  }
+
   // ---- R7: the week-labeled projection (draft #1515 /api/player-projections) ----
   // Asked once per team view: the lineup week and this team's ids (tabviews.projectionRequest; the loader splits them into groups of at most 80 and keeps
   // each group's answer for its freshness window). Kept as S.intel.proj[week] = { state, data, at } for tabviews.projectionSlot, which alone decides the
@@ -284,6 +328,7 @@
     if (!((S.tab === "team" && S.sub === "performance") || (S.tab === "team" && S.sub === "roster" && S.view === "lineup") || (S.profile && S.profile.tab === "perf"))) return;
     var q = U.tabviews.projectionRequest(S);
     if (!q || !q.ids.length) return;
+    if (projShared()) return teamProjWeeks().forEach(function (w) { projNeed(w, !!(force && S.pj[w] && S.pj[w].failedAt)); });
     S.intel.proj = S.intel.proj || {};
     var tag = S.teamId + "|" + q.season + "|" + q.week, rec = S.intel.proj[q.week];
     if (rec && S.intel.projTag === tag && !(force && rec.state === "error")) return;
@@ -302,7 +347,23 @@
   // tabs and reopening the profile. A failed read is asked again only on Try again. In recorded-data mode the loader answers "absent" with no request.
   function ensureBreakdowns() {
     if (S.sample.on || !S.model) return;
-    Object.keys(breakdownPids()).forEach(function (pid) { ensureBox(pid, false); });
+    Object.keys(breakdownPids()).forEach(function (pid) { ensureBox(pid, false); if (S.careerOn && S.bd && S.bd.t && S.bd.t[pid] === "career") ensureSeasons(pid, false); });
+  }
+  // Parity item 7: past seasons for a Breakdown whose Career tab is open; once per player, again only on Try again
+  function ensureSeasons(pid, force) {
+    if (S.sample.on || !S.model || !pid) return;
+    S.intel.seasons = S.intel.seasons || {};
+    var rec = S.intel.seasons[pid];
+    if (rec && !(force && rec.state === "error")) return;
+    S.intel.seasons[pid] = { state: "loading" };
+    if (force) render(true);
+    var mine = gen;
+    loader.loadSeasons(pid, !!force).then(function (r) {
+      if (mine !== gen || S.sample.on) return;
+      S.intel.seasons = S.intel.seasons || {};
+      S.intel.seasons[pid] = r.state === "ok" ? { state: "ok", data: r.data, at: r.at } : { state: r.state === "absent" ? "absent" : "error" };
+      render(true);
+    });
   }
   function breakdownPids() {
     var ids = {};
@@ -446,16 +507,18 @@
       S.model = U.model.build(rw, r.league.state === "ok" ? r.league.data : null, r.weekly.state === "ok" ? r.weekly.data : null, r.week, parseInt(cfg.season, 10));
       S.copy = null;   // fresh data on screen: sends are allowed again (the hold in lib/submit.js reads this)
       S.bg = null; S.coreAt = Date.now();
+      if (!quiet) projForget();
       if (!quiet && S.mk) mkForget();   // B-01: Reload (and a first load) also reads Market again; a background refresh leaves it to Market's own limits
       if (!notes.length) saveCopy(rw, r.league.data, r.weekly.data, r.week);   // only a complete read becomes the next saved copy
       // Keith 2026-11-28 ("A"): a future week can be set only when the worker says it checks one (an older worker writes the current week instead)
       S.futureOk = !!(S.submitMode && r.weekRead && r.weekRead.state === "ok" && r.weekRead.data && r.weekRead.data.future_lineups === true);
       S.load = { core: notes.length ? "partial" : "ok", coreNotes: notes, error: "" };
-      S.intel = { status: null, mu: {}, wk: {}, scores: {}, sched: {}, players: null, cal: null, reread: {}, bio: {} }; S.wk = null; S.ns = { state: "idle" }; S.live = null;
+      S.intel = { status: null, mu: {}, wk: {}, scores: {}, sched: {}, players: null, cal: null, reread: {}, bio: {}, seasons: {} }; S.wk = null; S.ns = { state: "idle" }; S.live = null;
       S.lgd = { st: null, fs: null, model: null, sig: "", reread: {} };
       if (S.cx) S.cx.cal = null;
       S.fdp = null; S.fdpStale = true; S.fdpAsked = 0;   // draft picks: read again on the next look (Reload, a confirmed trade)
       if (r.week && r.weekly.state === "ok") S.intel.wk[r.week] = { state: "ok", data: r.weekly.data, at: Date.now() };
+      Object.keys(S.pj).forEach(function (w) { projPublish(Number(w)); });   // a background refresh keeps the projections already read
       if (S.submitMode && !S.me) checkMe();
       var h = hashState();
       // Market R14: the free agents' names, positions and clubs (also for a free agent's profile opened from the address); the week's projections
@@ -555,17 +618,13 @@
     if (rec && !force && !again) return;
     intelRead(S.intel, "players", function (f) { return loader.loadPlayers(f); }, !!force && !!rec, null);
   }
-  // Players (R22): MFL's player list (shared with the profile and Market), this league's season points (W=YTD) and points per game (W=AVG).
-  // Each is one read, kept by the loader (player list 6 h, points 10 min); a failed read is asked again only on Try again.
+  // Players (R22): MFL's player list (shared with the profile and Market) and the season table. Parity item 5: that table is Performance's (the
+  // weekly scores of the finished weeks), so its reads are Performance's reads; a failed read is asked again only on Try again.
   function ensureFind(force) {
     if (!S.fd || S.sample.on || !S.model) return;
-    if (force) { ["players", "ytd", "avg"].forEach(function (k) { if (S.intel[k] && S.intel[k].state === "error") S.intel[k] = { state: "loading" }; }); render(true); }
+    if (force) { if (S.intel.players && S.intel.players.state === "error") S.intel.players = { state: "loading" }; render(true); }
     ensurePlayers(false, true);
-    ["ytd", "avg"].forEach(function (k) {
-      var rec = S.intel[k];
-      if (rec && !force) return;   // asked already (the loader keeps the answer); Try again forces a new read
-      intelRead(S.intel, k, function (f) { return loader.loadScores(k === "ytd" ? "YTD" : "AVG", f); }, !!force, null);
-    });
+    ensurePerformance(!!force);
   }
   function fdTop() { var sc = document.getElementById("scroll"); if (sc) sc.scrollTop = 0; }
   var fdTimer = null;
@@ -641,6 +700,7 @@
     ensureStatus(force);
     intelRead(S.intel.mu, wi.cur, function (f) { return loader.loadMatchups(wi.cur, f); }, force && S.intel.mu[wi.cur] && S.intel.mu[wi.cur].state === "error", function () { ensureByeScores(force); });
     ensureByeScores(force);
+    if (S.sc && luOn()) scLoad(false);
   }
   // R9: Byes lists taxi and IR options with their recent weekly points. R10 (Keith, 2026-11-23, decision 7): the weeks are the last three settled
   // weeks through Performance's shared cutoff W* (tabviews.seasonCutoff), established from the same reads Performance uses (the matchup read, MFL's
@@ -976,7 +1036,8 @@
     if (P && P.isFuture(S)) return;   // Optimal uses this week's projections only
     if (!t || !P || !mayPlan(t) || !S.submitMode || !S.intel.proj || !S.intel.proj[wk] || S.intel.proj[wk].state !== "ok") return;
     var D = P.draftOf(S, t); if (!D.ok) return;
-    var next = P.optimal(S, t, D.draft, function (p) { var g = U.tabviews.projectionSlot(S, p); return g ? g.value : null; });
+    var live = U.views.lineupLiveFor(S, t, D);   // the same number each row and swap list shows (parity item 3)
+    var next = P.optimal(S, t, D.draft, function (p) { return U.views.rowProj(S, p, wk, live).value; });
     if (P.sig(next) === P.sig(D.base)) { delete S.plans[t.id]; S.optNote = { fid: t.id, text: "Already your best lineup." }; }
     else { S.plans[t.id] = { week: wk, base: P.sig(D.base), draft: next }; S.optNote = P.sig(next) === P.sig(D.draft) ? { fid: t.id, text: "Already your best lineup." } : null; }
     render(true);
@@ -1181,15 +1242,19 @@
   // Lineup impact: MFL's projections for the current week through Week 17, and this season's points, read once per visit (Keith 2026-11-26).
   function ensurePts(force) {
     if (!S.tr || !U.tradeimpact || !TT() || !TT().weekProj) return;
+    ensurePerformance(!!force);   // season points and PPG of the players moving: the finished weeks (parity item 5)
     if (!force && S.tr.pts && S.tr.pts.state !== "error") return;
     var W = U.tradeimpact.weeks(S); if (!W.length) return;
     S.tr.pts = { state: "loading" };
     var rows = function (r, key) { var o = {}, b = r && r.ok && r.body && r.body[key], a = b && b.playerScore; (a == null ? [] : Array.isArray(a) ? a : [a]).forEach(function (x) { if (x && x.id != null) o[String(x.id)] = x.score; }); return b ? o : null; };
-    Promise.all(W.map(function (w) { return TT().weekProj(cfg, w).then(function (r) { return rows(r, "projectedScores"); }, function () { return null; }); })
-      .concat([TT().seasonScores(cfg, "YTD").then(function (r) { return rows(r, "playerScores"); }, function () { return null; }), TT().seasonScores(cfg, "AVG").then(function (r) { return rows(r, "playerScores"); }, function () { return null; })]))
+    var weekRows = function (w) {   // the same read, and the same freshness, as Lineup and Market (parity item 3)
+      if (projShared()) return loader.weekProjections(w, !!force).then(function (r) { return r.state === "ok" ? r.data.all : null; });
+      return TT().weekProj(cfg, w).then(function (r) { return rows(r, "projectedScores"); }, function () { return null; });
+    };
+    Promise.all(W.map(weekRows))
       .then(function (res) {
         var proj = {}, any = false; W.forEach(function (w, i) { if (res[i]) { proj[w] = res[i]; any = true; } });
-        S.tr.pts = any ? { state: "ok", proj: proj, ytd: res[W.length] || {}, avg: res[W.length + 1] || {} } : { state: "error" };
+        S.tr.pts = any ? { state: "ok", proj: proj } : { state: "error" };
         render(true);
       });
   }
@@ -1253,6 +1318,7 @@
   function mkProj(force) {
     var m = S.mk, wk = S.model && S.model.week, TTs = TT();
     if (!m || !wk || !TTs || !TTs.weekProj) return;
+    if (projShared()) return projNeed(wk, !!(force && S.pj[wk] && S.pj[wk].failedAt));
     if (!force && m.projWeek === wk && (m.proj.state === "ok" || m.proj.state === "loading" || (m.proj.state === "error" && Date.now() - (m.proj.failedAt || 0) < 30000))) return;
     m.projWeek = wk;
     mkRead("proj", function () { return TTs.weekProj(cfg, wk); }, function (b) { return MK().projMap(b, wk); });
@@ -1266,7 +1332,9 @@
   // ---- Scores R15: one live-scoring read per week, refreshed while Home or League › Scores is on screen: every 30 s while a game is live (the
   // current phone app's SB_POLL_MS), every 5 min while a starter is yet to play, never once the week is final or the screen is left. ----
   var scTimer = null;
-  function scVisible() { return !!S.sc && (S.tab === "home" || (S.tab === "league" && S.lgSub !== "standings" && S.lgSub !== "schedule" && S.lgSub !== "transactions")) && !S.sample.on && !(document && document.hidden); }
+  // Team › Lineup on the current week shows Scores' points (parity item 2), so it uses Scores' reads and refresh
+  function luOn() { if (!S.sc || !S.model || !(S.tab === "team" && S.sub === "roster" && S.view === "lineup")) return false; var wi = U.roster.weekInfo(S); return !!wi.cur && wi.sel === wi.cur; }
+  function scVisible() { return !!S.sc && (S.tab === "home" || luOn() || (S.tab === "league" && S.lgSub !== "standings" && S.lgSub !== "schedule" && S.lgSub !== "transactions")) && !S.sample.on && !(document && document.hidden); }
   // League › Transactions: MFL's transactions for the season (kept two minutes), and the player list so a dropped or free-agent player has his name
   function ensureTx(force) {
     if (!S.tx || S.sample.on || !S.model) return;
@@ -1399,18 +1467,19 @@
       var pw = U.scores.week(S), rec = S.intel.wk[pw];
       if (!rec || (force && rec.state === "error")) intelRead(S.intel.wk, pw, function (f) { return loader.loadWeekly(pw, f); }, !!(force && rec));
       if (!S.intel.mu[pw]) intelRead(S.intel.mu, pw, function (f) { return loader.loadMatchups(pw, f); }, false);
-      if (TTs.nflSchedule && !(S.sc.nfl && S.sc.nfl.state === "ok" && Number(S.sc.nfl.data.week) === Number(pw))) TTs.nflSchedule(cfg, pw).then(function (res) { var d = res && res.ok ? U.scores.parseNfl(res.body) : null; if (d) { S.sc.nfl = { state: "ok", data: d, at: Date.now() }; render(true); } }, function () {});
+      if (TTs.nflSchedule && !(S.sc.nfl && S.sc.nfl.state === "ok" && Number(S.sc.nfl.data.week) === Number(pw))) TTs.nflSchedule(cfg, pw).then(function (res) { var d = res && res.ok ? U.scores.parseNfl(res.body) : null; if (d) { S.sc.nfl = { state: "ok", data: U.scores.mergeNfl(S.sc.nfl && S.sc.nfl.state === "ok" ? S.sc.nfl.data : null, d), at: Date.now() }; U.scores.noteFinals(S); render(true); } }, function () {});
       if (TTs.standings && S.sc.stand.state === "idle") { S.sc.stand = { state: "loading" }; TTs.standings(cfg).then(function (res) { var d = res && res.ok ? U.scores.parseStand(res.body) : null; S.sc.stand = d ? { state: "ok", data: d } : { state: "error" }; render(true); }, function () { S.sc.stand = { state: "error" }; }); }
       render(true); return;   // the refresh timer is left as it is: it follows the current week (Home still refreshes)
     }
     mkProj(false); mkGames(false);
+    ensureStatus(false);   // injury status moves Scores (parity item 4): asked with each refresh, re-read only once the kept answer is 4.5 minutes old
     if (r.state === "loading" || r.busy) return;
     if (!force && r.state === "ok" && r.data && r.data.week === wk && Date.now() - r.at < 30000) { scSchedule(); return; }
     if (r.state === "ok") r.busy = true; else S.sc.live = { state: "loading" };
     render(true);
-    if (TTs.nflSchedule) TTs.nflSchedule(cfg, wk).then(function (res) { var d = res && res.ok ? U.scores.parseNfl(res.body) : null; if (d) { S.sc.nfl = { state: "ok", data: d, at: Date.now() }; render(true); } }, function () {});   // NFL scores, refreshed with live scoring
+    if (TTs.nflSchedule) TTs.nflSchedule(cfg, wk).then(function (res) { var d = res && res.ok ? U.scores.parseNfl(res.body) : null; if (d) { S.sc.nfl = { state: "ok", data: U.scores.mergeNfl(S.sc.nfl && S.sc.nfl.state === "ok" ? S.sc.nfl.data : null, d), at: Date.now() }; U.scores.noteFinalsNow(S); render(true); } }, function () {});   // NFL scores, refreshed with live scoring
     if (TTs.standings && S.sc.stand.state === "idle") { S.sc.stand = { state: "loading" }; TTs.standings(cfg).then(function (res) { var d = res && res.ok ? U.scores.parseStand(res.body) : null; S.sc.stand = d ? { state: "ok", data: d } : { state: "error" }; render(true); }, function () { S.sc.stand = { state: "error" }; }); }   // records, once
-    if (S.sheet === "scnfl") scEspn(true);   // the NFL scores sheet is open: ESPN with the same refresh
+    if (S.sheet === "scnfl" || (S.nflRoutes && ((S.tab === "league" && S.sc.mx) || luOn()))) scEspn(true);   // the NFL scores sheet, or the players open (Keith 2026-12-06: "has ball" from ESPN): ESPN with the same refresh
     if (S.sheet === "scgame" && !(S.sc.gameRec && S.sc.gameRec.data && S.sc.gameRec.data.completed)) scGame(true);   // a game being played: its stats with the same refresh
     if (S.sheet === "scbd" && S.sc.bd && U.scores.anyLive(S)) scDetail(S.sc.bd, true, true);   // Keith 2026-12-06: an open stat sheet's lines with the same refresh
     TTs.liveScoring(cfg, wk).then(function (res) {
@@ -1421,8 +1490,8 @@
   }
   // NFL scores from ESPN (Keith 2026-11-28 "Yes"): read when the sheet opens, again with each live refresh while it is open
   function scEspn(force) {
-    var w = U.scores.week(S); if (!S.sc || !w || S.sample.on || !S.nflRoutes) return;
-    loader.loadNflBoard(w, force).then(function (r) { S.sc.espn = r.state === "ok" ? { state: "ok", data: r.data, week: w, at: r.at } : { state: "error", week: w, why: r.error || "" }; if (S.sheet === "scnfl") render(true); });
+    var w = luOn() ? S.model.week : U.scores.week(S); if (!S.sc || !w || S.sample.on || !S.nflRoutes) return;
+    loader.loadNflBoard(w, force).then(function (r) { S.sc.espn = r.state === "ok" ? { state: "ok", data: r.data, week: w, at: r.at } : { state: "error", week: w, why: r.error || "" }; if (luOn()) U.scores.noteFinalsNow(S); else U.scores.noteFinals(S); if (S.sheet === "scnfl" || (S.tab === "league" && S.sc.mx) || luOn()) render(true); });
   }
   // ESPN news and depth charts (Keith 2026-11-29): each read once per freshness window; the screen redraws when it lands
   function rsRead(kind, key, ask, force) {
@@ -1522,8 +1591,9 @@
     else if (act === "scweek") { var sw = parseInt(v, 10), scw = S.model && S.model.week; if (sw >= 1 && scw && sw <= scw) { c.wk = sw === scw ? null : sw; c.mu = ""; c.bd = null; S.sheet = null; render(); scLoad(false); } }
     else if (act === "scpick") { c.mu = v || ""; S.sheet = null; render(); }
     else if (act === "scallclose") { S.sheet = null; render(); }
+    else if (act === "scapfull") { S.sheet = "scap"; render(); }   // Keith 2026-12-06 (layout D): the full All-Play table from the links row. Team switching lives in All matchups (the scteam change listener closes that sheet on the chosen team)
     else if (act === "scbench") { c.bench = !c.bench; render(true); }
-    else if (act === "scmx") { c.mx = !c.mx; render(true); }   // the chosen game's players (Keith 2026-12-03: closed by default)
+    else if (act === "scmx") { c.mx = !c.mx; render(true); if (c.mx && S.nflRoutes && U.scores.anyLive(S)) scEspn(false); }   // the chosen game's players (Keith 2026-12-03: closed by default)
     else if (act === "scps") { c.ps = !c.ps; if (c.ps) projBase(false); render(true); }   // Projected standings (Keith 2026-11-28): the standings are read only when opened
     else if (act === "scpsretry") { projBase(true); render(true); }
     else if (act === "scap") { if (v === "live" || v === "proj") { c.ap = v; render(true); } }
@@ -1531,7 +1601,7 @@
     else if (act === "scapteam") { c.apo = c.apo === v ? "" : v; c.apb = false; render(true); }
     else if (act === "scapbench") { c.apb = !c.apb; render(true); }
     else if (act === "scretry") scLoad(true);
-    else if (act === "scbd" && pid) { var apEl = S.sheet === "scap" && document.querySelector ? document.querySelector(".layer .sheet") : null; c.back = S.sheet === "scap" ? { top: apEl ? apEl.scrollTop : 0 } : null; c.bd = pid; S.sheet = "scbd"; render(); scDetail(pid, false); }   // Keith 2026-11-28: tap a score for its stats
+    else if (act === "scbd" && pid) { if (el.getAttribute("data-cur")) c.wk = null; var apEl = S.sheet === "scap" && document.querySelector ? document.querySelector(".layer .sheet") : null; c.back = S.sheet === "scap" ? { top: apEl ? apEl.scrollTop : 0 } : null; c.bd = pid; S.sheet = "scbd"; render(); scDetail(pid, false); }   // Keith 2026-11-28: tap a score for its stats
     else if (act === "scbdretry" && c.bd) scDetail(c.bd, true);
     else if (act === "scbdclose") {   // a stat sheet opened from All-Play closes back to it, where the owner was
       var back = c.back; c.back = null; c.bd = null; S.sheet = back ? "scap" : null; render();
@@ -1600,7 +1670,7 @@
   }
   // Reload: Market's answers are read again (the owner's choices on the screen stay)
   function mkForget() {
-    var m = S.mk; ["st", "av", "fa", "hot", "pts", "ppg", "proj", "pend"].forEach(function (k) { m[k] = { state: "idle" }; }); m.cold = null; m.projWeek = null; m.tok = {};
+    var m = S.mk; ["st", "av", "fa", "hot", "proj", "pend"].forEach(function (k) { m[k] = { state: "idle" }; }); m.cold = null; m.projWeek = null; m.tok = {};
     if (mkTimer) { clearTimeout(mkTimer); mkTimer = null; }
   }
   function loadMarket(force) {
@@ -1615,9 +1685,8 @@
     if (force || mkStale("st")) mkRead("st", function () { return WV().state(cfg); }, function (b) { return b; });
     if (force || mkStale("av")) mkRead("av", function () { return WV().availability(cfg); }, function (b) { return b; }).then(mkWatchRun);
     if (force || mkStale("fa")) mkRead("fa", function () { return WV().freeAgents(cfg); }, function (b) { var ids = M.faIds(b); return Object.keys(ids).length ? ids : null; });
-    if (force || mkStale("hot")) mkRead("hot", function () { return WV().hotCold(cfg); }, function (b) { return M.hotList(b) || []; }, function (b) { var c = null; try { c = M.coldList(b); } catch (e) { c = null; } m.cold = c ? { state: "ok", data: c } : { state: "error" }; });   // round 4: an unreadable cold list is an error   // drops kept for News › Hot right now (Keith 11-29)
-    if (force || mkStale("pts")) mkRead("pts", function () { return TTs.seasonScores(cfg, "YTD"); }, M.scoreMap);
-    if (force || mkStale("ppg")) mkRead("ppg", function () { return TTs.seasonScores(cfg, "AVG"); }, M.scoreMap);
+    if (force || mkStale("hot")) mkRead("hot", function () { return WV().hotCold(cfg); }, function (b) { return M.hotList(b) || false; }, function (b) { var c = null; try { c = M.coldList(b); } catch (e) { c = null; } m.cold = c ? { state: "ok", data: c } : { state: "error" }; });   // round 4: an unreadable cold list is an error   // drops kept for News › Hot right now (Keith 11-29)
+    ensurePerformance(!!force);   // season totals and PPG: the finished weeks, as Team › Performance reads them (parity item 5)
     mkProj(force); mkGames(force);
     if (force || mkStale("pend")) mkPending();
     mkWatchRun();
@@ -1854,7 +1923,7 @@
     var m = S.mk, M = MK(), bs = m.bs, i = el && el.getAttribute ? parseInt(el.getAttribute("data-i"), 10) : NaN, pid = el && el.getAttribute ? el.getAttribute("data-pid") : null;
     if (act === "mksub") { if (v === "find" || v === "bids" || (S.rs && (v === "news" || v === "depth"))) { if (!m.busy) { m.delAsk = 0; m.clearAsk = false; } m.sub = v; render(true); fdTop(); if (v === "bids" && mkStale("pend")) mkPending(); if (v === "news") rsNews(false); if (v === "depth") rsDepthView(false); } }
     else if (act === "mkpos") { m.pos = v; m.more = 0; render(true); }
-    else if (act === "mksort") { m.sort = v; m.more = 0; render(true); }
+    else if (act === "mksort") { if (/^(proj|pts|ppg|added)$/.test(v)) { m.sort = v; m.more = 0; render(true); } }
     else if (act === "mkmore") { m.more++; render(true); }
     else if (act === "mkretry") loadMarket(true);
     else if (act === "mkhotinfo") { S.sheet = "mkhot"; render(); }
@@ -2039,6 +2108,7 @@
     if (act === "updreload") render(true);   // the sheet is answered (replayLeave): the bar stays, and its link now reloads with nothing unsent
     else if (act === "submit") doSubmit();
     else if (act === "optimal") doOptimal();
+    else if (act === "projretry") { ensureProjections(true); render(true); }
     else if (act === "move") { if (S.profile && S.submitMode) { S.move = { pid: S.profile.pid, act: v }; S.sheet = "move"; render(); } }
     else if (act === "movecancel") { S.move = null; S.sheet = null; render(true); }
     else if (act === "moveconfirm") doMove();
@@ -2136,8 +2206,9 @@
     else if (act === "logless") { if (S.profile) { S.profile.all = false; render(true); } }
     else if (act === "retrylog") { ensureLog(true); }
     else if (act === "bdv") { var bp = el.getAttribute("data-pid"); S.bd = S.bd || { v: {}, g: {} }; if (bp && /^[a-z]+$/.test(v || "")) { if (S.bd.v[bp] !== v) S.bd.g[bp] = null; S.bd.v[bp] = v; render(true); } }   // R6: a Breakdown view; R9: changing the view closes an open game's detail, so the weeks line up for comparison
-    else if (act === "bdt") { var tp = el.getAttribute("data-pid"); S.bd = S.bd || { v: {}, g: {} }; S.bd.t = S.bd.t || {}; if (tp && (v === "season" || v === "log")) { var was = S.bd.t[tp] || "season"; S.bd.t[tp] = v; if (was !== v) openAndReveal("bdt", tp); else render(true); } }   // R8: Breakdown section (Season stats | Game log)
+    else if (act === "bdt") { var tp = el.getAttribute("data-pid"); S.bd = S.bd || { v: {}, g: {} }; S.bd.t = S.bd.t || {}; if (tp && (v === "season" || v === "log" || (v === "career" && S.careerOn))) { var was = S.bd.t[tp] || "season"; S.bd.t[tp] = v; if (was !== v) openAndReveal("bdt", tp); else render(true); } }   // R8: Breakdown section (Season stats | Game log)
     else if (act === "bdg") { var gp = el.getAttribute("data-pid"), gw = parseInt(v, 10); S.bd = S.bd || { v: {}, g: {} }; if (gp && gw >= 1) { S.bd.g[gp] = S.bd.g[gp] === gw ? null : gw; if (S.bd.g[gp]) openAndReveal("bdg", gp, gw); else render(true); } }   // R6: one game's detail opens or closes
+    else if (act === "retrycareer") { ensureSeasons(el.getAttribute("data-pid"), true); }
     else if (act === "retrybox") { ensureBox(el.getAttribute("data-pid"), true); }
     else if (act === "pickweek") {
       var n = parseInt(v, 10), wi0 = U.roster.weekInfo(S);
@@ -2202,7 +2273,7 @@
     } else return;
     if (done) setTimeout(trDraftChanged, 250);
   }
-  appEl.addEventListener("change", function (ev) { var el = ev.target; if (el && S.sc && el.getAttribute && el.getAttribute("data-act") === "scteam") { S.sc.fid = String(el.value || ""); S.sc.mu = ""; render(true); return; } if (el && S.sk && el.getAttribute && el.getAttribute("data-act") === "skteam") { S.sk.fid = String(el.value || ""); render(true); return; } if (el && S.tx && el.getAttribute && el.getAttribute("data-act") === "txteam") { S.tx.fid = String(el.value || ""); S.tx.more = false; render(true); return; } if (el && S.rs && el.getAttribute && (el.getAttribute("data-act") === "rsnteam" || el.getAttribute("data-act") === "rsdteamsel" || el.getAttribute("data-act") === "rsnsrcsel" || el.getAttribute("data-act") === "rsnwin")) { rsHandle(el.getAttribute("data-act"), String(el.value || "")); return; } if (el && S.mk && mkChanged(el)) return; if (el && S.tr && el.classList && el.classList.contains("trcapin")) trCapTyped(el, true); });
+  appEl.addEventListener("change", function (ev) { var el = ev.target; if (el && S.sc && el.getAttribute && el.getAttribute("data-act") === "scteam") { S.sc.fid = String(el.value || ""); S.sc.mu = ""; if (S.sheet === "scall") { S.sheet = null; render(); } else render(true); return; } if (el && S.sk && el.getAttribute && el.getAttribute("data-act") === "skteam") { S.sk.fid = String(el.value || ""); render(true); return; } if (el && S.tx && el.getAttribute && el.getAttribute("data-act") === "txteam") { S.tx.fid = String(el.value || ""); S.tx.more = false; render(true); return; } if (el && S.rs && el.getAttribute && (el.getAttribute("data-act") === "rsnteam" || el.getAttribute("data-act") === "rsdteamsel" || el.getAttribute("data-act") === "rsnsrcsel" || el.getAttribute("data-act") === "rsnwin")) { rsHandle(el.getAttribute("data-act"), String(el.value || "")); return; } if (el && S.mk && mkChanged(el)) return; if (el && S.tr && el.classList && el.classList.contains("trcapin")) trCapTyped(el, true); });
   appEl.addEventListener("input", function (ev) {
     var el = ev.target;
     if (el && S.tr && el.id === "trnote") { S.tr.d.note = String(el.value || "").slice(0, 2000); return; }                       // Trades v1: the offer's note (no redraw while typing)

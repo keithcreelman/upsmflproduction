@@ -601,7 +601,9 @@ test("the profile header is colored by the player's NFL team: every team and ski
   const hsubOf = (nfl) => { const m = model(); m.byId[p.id].nflTeam = nfl; return V.app(state({ model: m, profile: { pid: p.id, tab: "contract" } })).match(/<div class="hsub"><b>([^<]*)<\/b>/)[1]; };
   t.deepEqual(["KCC", "GBP", "SFO", "NOS", "NEP", "TBB", "LVR", "JAC", "WSH", "BUF", "FA", "kcc"].map(hsubOf), ["KC", "GB", "SF", "NO", "NE", "TB", "LV", "JAX", "WAS", "BUF", "FA", "KC"], "the header prints the common abbreviation, as the prototype does");
   t.equal(hsubOf(""), "No NFL team"); t.equal(hsubOf(null), "No NFL team");
-  t.match(V.app(state()), /<small>[^<]*(SFO|KCC|GBP|NOS)/, "the roster rows still print MFL's code");
+  // parity item 6: the rows write the opponent as Market does (common code), so the player's own club on the same line is written that way too
+  t.match(V.app(state()), /<small>[^<]*\b(SF|KC|GB|NO)\b/, "the roster rows print the common code");
+  t.doesNotMatch(V.app(state()), /<small>[^<]*(SFO|KCC|GBP|NOS)/, "and never MFL's spelling of it");
   // team colors are drawn only for the profile; the roster rows are not recolored
   t.doesNotMatch(V.app(state()), /class="hero/);
 });

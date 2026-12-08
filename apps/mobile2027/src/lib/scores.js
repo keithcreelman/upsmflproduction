@@ -22,7 +22,7 @@
   function btn(a, cls, attrs, label) { return '<button class="' + cls + '" data-act="' + a + '"' + attrs + ">" + label + "</button>"; }
 
   // the bench is folded until tapped (Keith 2026-11-28: "need to see the bench", then "don't love the fact the bench isn't collapsible by default"); bd: the player whose stat lines are open; bdc: those reads by week|player
-  function fresh() { return { live: { state: "idle" }, nfl: { state: "idle" }, stand: { state: "idle" }, fid: "", mu: "", bench: false, ap: "live", apo: "", apb: false, back: null, bd: null, bdc: {}, ps: false, base: null, mx: false }; }
+  function fresh() { return { live: { state: "idle" }, nfl: { state: "idle" }, stand: { state: "idle" }, fid: "", mu: "", bench: false, ap: "live", apo: "", apb: false, back: null, bd: null, bdc: {}, ps: false, base: null, mx: true }; }
 
   // ---- the week's reads ----
   // The week on screen (Keith 2026-11-28: "Scores week picker"): the current week, or a played week chosen in the week sheet (S.sc.wk).
@@ -47,14 +47,52 @@
     for (var i = 0; i < c.length; i++) if (c[i] && ids.indexOf(pad4(c[i])) >= 0) return pad4(c[i]);
     return ids[0] || "";
   }
-  // MFL's injury designation, in the words injuryFactor reads (Out, Doubtful, Questionable, IR...). Only for the live projection.
-  var INJ = { OUT: "Out", D: "Doubtful", Q: "Questionable" };
-  function injuryOf(S, h) { return function (pid) { var p = S.model && S.model.byId[pid], c = p && h && h.injuryChip ? h.injuryChip(S, p) : null; return c && c.code ? INJ[c.code] || c.code : ""; }; }
+  // Which injury status moves a Scores tag and projection (parity batch, Keith 2026-12-06: "Use MFL injury status outside live games. During a
+  // game, if the official NFL report rules a player Out, stop projecting further points for that player on Scores. Projected finish should
+  // equal actual points to date, while MFL can still update credited points or stat corrections."). The same rule as UPS 1.0
+  // (site/shared/score_note.js): keep the two in step.
+  //   • Before kickoff and after the game: MFL's game status for the week.
+  //   • While the player's own game is on: this week's official report, from a read under 5 minutes old.
+  //   • MFL's Out stays through the game, whatever the report says (Keith 2026-12-07, "A").
+  //   • MFL's roster designations (IR, PUP, NFI, Suspended, Holdout, Retired) count either way.
+  // All from the one /api/player-status answer the app already keeps (S.intel.status). Words are the ones injuryFactor reads.
+  var ROSTER_WORD = { IR: "IR", "IR-R": "IR", PUP: "PUP", NFI: "NFI", SUSP: "Suspended", HOLD: "Holdout", RET: "Retired" };
+  var TAG = { Out: "OUT", Doubtful: "D", Questionable: "Q", IR: "IR", PUP: "PUP", NFI: "NFI", Suspended: "SUSP", Holdout: "HOLD", Retired: "RET" };
+  function statusData(S) { var st = S.intel && S.intel.status; return st && st.state === "ok" && st.data ? st.data : null; }
+  function sameWeek(w, wk) { return !w || Number(w) === Number(wk); }
+  function reportUsable(S) {
+    var d = statusData(S); if (!d) return false;
+    var g = typeof self !== "undefined" ? self : this, IS = g && g.UPSInjuryStatus, now = S.nowMs != null ? S.nowMs : Date.now();
+    var f = d.report_feed || {};
+    return now - (S.intel.status.at || 0) <= ((IS && IS.TTL) || 300000) && !!f.current && sameWeek(f.week, week(S));
+  }
+  function boardStatus(S, pid, on) {
+    var d = statusData(S), p = d && d.players && d.players[pid]; if (!p) return "";
+    if (p.roster && sameWeek((d.roster_feed || {}).week, week(S))) return ROSTER_WORD[p.roster.chip] || "";
+    var m = p.mfl && sameWeek(p.mfl.week, week(S)) ? p.mfl.status || "" : "";
+    if (!on || m === "Out") return m;
+    return reportUsable(S) && p.report ? p.report.status || "" : "";
+  }
+  function onNow(live) {   // players whose own game is on
+    var out = {}, ls = live && live.liveScoring;
+    function scan(fr) { arr(fr).forEach(function (x) { arr(x && x.players && x.players.player).forEach(function (p) { var g = parseInt(p && p.gameSecondsRemaining, 10) || 0; if (g > 0 && g < 3600) out[String(p.id)] = true; }); }); }
+    if (ls) { scan(ls.franchise); arr(ls.matchup).forEach(function (m) { scan(m && m.franchise); }); }
+    return out;
+  }
+  // One line, only when a status the board needs can't be read: nothing at all, or the report while a game is on.
+  function injuryLine(S) {
+    var st = S.intel && S.intel.status, d = statusData(S);
+    if ((st && st.state === "error") || (d && d.mfl_feed && d.mfl_feed.ok === false)) return "Injury status couldn’t be loaded, so Scores has no injury tags or discounts. No tag doesn’t mean healthy.";
+    if (!anyLive(S)) return "";
+    if (!d) return "Checking this week’s injury report.";
+    return reportUsable(S) ? "" : "Injury report unavailable. Players in a game get only MFL’s Out, IR and suspensions. No tag doesn’t mean healthy.";
+  }
   function ctx(S, h) {
     var LS = LSmod(), live = liveData(S), weekly = weeklyData(S);
     // Without MFL's live scoring, only a SCORED weekly result may stand in (an unscored week reads 0.0 for everyone, which would look like real scores)
     if (!LS || (!live && !(weekly && LS.pickSource(null, weekly) === "weekly" && scored(weekly)))) return null;
-    var source = LS.pickSource(live, weekly), projF = projOf(S), inj = injuryOf(S, h), memo = {};
+    var source = LS.pickSource(live, weekly), projF = projOf(S), on = source === "live" ? onNow(live) : {}, memo = {};
+    function inj(pid) { return boardStatus(S, pid, !!on[pid]); }
     var opts = { source: source, live: live, weekly: weekly, projOf: projF, injuryOf: inj,
       metaOf: function (pid) { var p = S.model && S.model.byId[pid]; return p ? { name: p.name, pos: p.pos, nfl: p.nflTeam } : { name: "Player " + pid, pos: "", nfl: "" }; } };
     return { LS: LS, source: source, live: live, weekly: weekly,
@@ -94,13 +132,40 @@
   function gameOf(S, club) { var w = week(S), r = w && S.intel && S.intel.mu ? S.intel.mu[w] : null, g = r && r.state === "ok" && r.data && r.data.games ? r.data.games : null; return g ? g[String(club || "").toUpperCase()] || null : null; }
   // A starter's state: Final / Live with minutes left / his kickoff and opponent
   function stateLine(S, p) {
-    if (p.done && p.gsr <= 0) return "Final";
-    if (p.playing) return "Live · " + Math.max(1, Math.ceil(p.gsr / 60)) + " min left";
+    var st = gameState(S, p);
+    if (st === "final") return "Final";
+    if (st === "ot") return "Live · " + otClock(S, p);
+    if (st === "end") return "End Q4";
+    if (st === "none") return "No game this week";
+    if (p.playing) return "Live · " + (clock(p.gsr) || Math.max(1, Math.ceil(p.gsr / 60)) + " min left");
     var g = gameOf(S, p.nfl);
     if (g && g.kickoff) return String(F.etKickoff(g.kickoff) || "").replace(":00 ", " ") + " " + (g.isHome ? "v " : "@ ") + F.commonCode(g.opp);
     return "Yet to play";
   }
   function posText(p) { return p === "PK" ? "K" : p === "PN" ? "P" : p; }
+  // Keith 2026-12-06 (Live Scores): the game clock from MFL live scoring's seconds left, the same read as the points (so the clock and the points
+  // never disagree). Regulation only: 3600 = not started, 0 = over. "Q3 5:32"; a quarter's last second "End Q1" / "Half" / "End Q3"; "" outside a game.
+  function clock(gsr) {
+    var s = Number(gsr); if (!(s > 0 && s < 3600)) return "";
+    var el = 3600 - Math.round(s), q = Math.floor((el - 1) / 900) + 1, left = q * 900 - el;
+    if (left <= 0) return q === 2 ? "Half" : "End Q" + q;
+    return "Q" + q + " " + Math.floor(left / 60) + ":" + ("0" + (left % 60)).slice(-2);
+  }
+  // Keith 2026-12-06: "Team has ball" only when confirmed; never guessed, never left over. MFL can't confirm it: on 12-06 its nflSchedule copies
+  // lagged live play by 4-8 minutes through the Worker and disagreed read to read (game clocks 1809, 1795, 1232 within 50 s; possession flipped),
+  // and at 23:39Z its MIA-DEN flag named the other team from ESPN's. So possession comes only from ESPN's scoreboard (the Worker's /api/nfl-scoreboard,
+  // #1543; the Test target today), only for a game ESPN reports in progress, and only while that read is under 90 s old (the Worker's fetched_at).
+  // Without it (the Beta target), nothing shows. Individual involvement: no feed reports it, so never shown.
+  var BALL_FRESH_MS = 90 * 1000;
+  function hasBall(S, p, now) {
+    if (!p || !p.playing) return false;
+    var e = S.sc && S.sc.espn, t = now || Date.now();
+    if (!e || e.state !== "ok" || Number(e.week) !== Number(week(S)) || !e.data || !Array.isArray(e.data.games)) return false;
+    var f = Date.parse(e.data.fetched_at || ""), at = isFinite(f) ? Math.min(f, e.at || f) : e.at;
+    if (!(t - at <= BALL_FRESH_MS)) return false;
+    var club = F.commonCode(p.nfl);
+    return e.data.games.some(function (g) { return g && g.state === "in" && (g.teams || []).some(function (x) { return x && F.commonCode(x.code) === club && x.possession === true; }); });
+  }
 
   // ---- Home: the Live scoring card ----
   function card(S, h) {
@@ -114,7 +179,7 @@
     var fid = viewFid(S), me = c.team(fid), oppIds = opponents(c, fid), opps = oppIds.map(c.team), rec = c.LS.h2hRecord(c.source, me, opps);
     // A8 (Keith 2026-11-30 design review): each game row opens that game in League › Scores
     var rows = opps.map(function (o, i) {
-      return '<button class="scmini scminib" data-act="schome" data-v="' + esc(fid + "|" + oppIds[i]) + '" aria-label="' + esc("Open the game vs " + o.name) + '"><span class="in">vs ' + esc(o.name) + '</span><span class="scn">' + f1(me.live) + "–" + f1(o.live) + "<small class=\"mu\">" + (projReady(S) ? "Proj " + f1(me.projFinal) + "–" + f1(o.projFinal) : "Proj –") + "</small></span>" + pill(c.LS.outcome(c.source, me, o)) + '<span class="lgchev" aria-hidden="true"></span></button>';
+      return '<button class="scmini scminib" data-act="schome" data-v="' + esc(fid + "|" + oppIds[i]) + '" aria-label="' + esc("Open the game vs " + o.name) + '"><span class="in">vs ' + esc(o.name) + '</span><span class="scn">' + f1(me.live) + "–" + f1(o.live) + "<small class=\"mu\">" + (projReady(S) ? "Proj " + f1(me.projFinal) + "–" + f1(o.projFinal) : "Proj –") + "</small></span>" + pill(muOutcome(S, c, me, o)) + '<span class="lgchev" aria-hidden="true"></span></button>';
     }).join("");
     return '<div class="card bandc sccard">' + head + '<div class="scme"><span class="in"><b>' + esc(me.name) + '</b><small class="mu">' + teamProj(S, me) + (opps.length && (rec.w || rec.l || rec.t) ? " · this week " + rec.str : "") + '</small></span><span class="scbig">' + f1(me.live) + "</span></div>" +
       (rows || '<div class="ex">No opponent this week.</div>') + btn("scopen", "btn pri blk", "", "Open scores") + "</div>";
@@ -157,6 +222,10 @@
   function abbr(S, fid) { var t = teamsOf(S).filter(function (x) { return x.id === fid; })[0], a = t ? String(t.abbrev || "").trim() : ""; return t ? (a && !/^\d+$/.test(a) ? a : t.name) : fid; }
   // The viewed team's games (it plays three) as a fixed row of buttons, and All matchups for the rest of the league (Keith 2026-11-28: "Don't love
   // the scroll bar for the scores": no sideways strip).
+  // Keith 2026-12-06 (layout D): one quiet row of text links first (All-Play place, All matchups, NFL scores), then the viewed team's games as
+  // cards directly above the selected scorecard; the selected game has a clear blue outline. The team and week pickers and the division line
+  // are gone from this screen: the week picker is the Week label in the header, team switching is in All matchups, and the division
+  // blocks and their tally are in All matchups.
   function mine(S, c, P, sel) {
     var key = sel ? sel.join("|") : "";
     var row = P.mine.map(function (pr) {
@@ -165,16 +234,7 @@
         '<span class="scgn">vs ' + esc(abbr(S, B.fid)) + '</span><span class="scgs">' + f1(A.live) + "–" + f1(B.live) + "</span>");
     }).join("");
     var other = P.rest.some(function (pr) { return pr.join("|") === key; });
-    var me = divOf(S, P.mine.length ? P.mine[0][0] : ""), od = P.mine.map(function (pr) { return divOf(S, pr[1]); });
-    var cap = "";
-    if (me && od.length && od.every(function (d) { return d && d.id === od[0].id; })) {
-      if (od[0].id === me.id) cap = '<div class="scgcap"><span class="sctag dv">Division</span><span class="mu sm">' + esc(divName(me)) + "</span></div>";
-      else {
-        var bl = blocks(S, P.mine.concat(P.rest), P.mine[0][0]), T = bl && bl[0] && bl[0].mine ? tally(c, bl[0]) : null;
-        cap = '<div class="scgcap"><span class="sctag">Non-division</span><span class="sm">' + (T ? "<b>" + esc(divName(me)) + " " + T.rec + "</b> " : esc(divName(me)) + " ") + '<span class="mu">vs</span> ' + esc(divName(od[0])) + "</span></div>";
-      }
-    }
-    return cap + (row ? '<div class="scgames" role="group" aria-label="Your games this week">' + row + "</div>" : "") + links(S, c, P, sel, other);
+    return links(S, c, P, sel, other) + (row ? '<div class="scgames" role="group" aria-label="' + esc(teamName(S, P.mine.length ? P.mine[0][0] : viewFid(S)) + "’s games this week") + '">' + row + "</div>" : "");
   }
   // The viewed team's All-Play place this week (live, or projected when the table is switched to Projected)
   function apBoard(c, S) { return teamsOf(S).map(function (t) { return c.team(t.id); }).filter(function (x) { return x.hasData; }); }
@@ -183,20 +243,20 @@
     return beat + "-" + (all.length - 1 - beat - tie) + (tie ? "-" + tie : "");
   }
   function ord(n) { var t = ["th", "st", "nd", "rd"], v = n % 100; return n + (t[(v - 20) % 10] || t[v] || t[0]); }
-  function apLink(S, c) {
-    var all = apBoard(c, S), proj = S.sc.ap === "proj" && projReady(S), m = function (x) { return proj ? x.projFinal : x.live; };
+  function apRank(S, c) {
+    var all = apBoard(c, S), proj = S.sc.ap === "proj", m = function (x) { return proj ? x.projFinal : x.live; };
     var me = all.filter(function (x) { return x.fid === viewFid(S); })[0];
-    if (!me) return "";
-    var rank = 1 + all.filter(function (y) { return m(y) > m(me); }).length, rec = apRecord(all, me, m);
-    return btn("scapfull", "link scapl", ' aria-label="' + esc("All-Play: " + ord(rank) + " of " + all.length + ", " + rec + (proj ? " projected" : "") + ". Open the table") + '"',
-      "<span>All-Play<small>" + ord(rank) + " · " + rec + "</small></span>");
+    if (!me || (proj && !projReady(S))) return null;
+    return { rank: 1 + all.filter(function (y) { return m(y) > m(me); }).length, of: all.length, rec: apRecord(all, me, m), proj: proj };
   }
-  // D-03: All matchups, NFL scores and Scoring settings are three small links on one line (they were three full-width buttons above the score)
-  // Keith 2026-12-07 (All-Play table): All-Play is the first box on that line and opens the table
+  // Keith 2026-12-06: the links row as boxes (equal width, one row); a box with a second line shows the rank or the game being viewed
   function links(S, c, P, sel, other) {
-    return '<div class="sclinks">' + apLink(S, c) + (P.rest.length ? btn("scall", "link scallb" + (other ? " on" : ""), "", other ? "All matchups · viewing " + esc(abbr(S, sel[0]) + " vs " + abbr(S, sel[1])) : "All matchups") : "") +
-      btn("scnfl", "link", "", "NFL scores") + (S.nflRoutes === false ? "" : btn("scrules", "link", "", "Scoring settings")) + "</div>";
+    var r = apRank(S, c), none = S.sc.ap === "proj" && !projReady(S), box = function (a, cls, attrs, label, sub) { return btn(a, "scl" + (cls ? " " + cls : ""), attrs, "<b>" + label + "</b>" + (sub ? "<small>" + sub + "</small>" : "")); };
+    var ap = r ? box("scapfull", "", ' aria-label="' + esc("All-Play: " + ord(r.rank) + " of " + r.of + ", " + r.rec + (r.proj ? " projected" : "") + ". Open the full table") + '"', "All-Play", ord(r.rank) + " · " + r.rec) : none ? box("scapfull", "", ' aria-label="All-Play: no projected rank. Open the full table"', "All-Play", "–") : "";
+    return '<div class="sclinks">' + ap + (P.rest.length ? box("scall", other ? "on" : "", "", "All matchups", other ? esc(abbr(S, sel[0]) + "–" + abbr(S, sel[1])) : "") : "") +
+      box("scnfl", "", "", "NFL scores") + (S.nflRoutes === false ? "" : box("scrules", "", "", "Scoring")) + "</div>";
   }
+  // The full All-Play table, as a sheet from its box
   function apSheet(S, h) {
     var c = ctx(S, h); if (!c) return "";
     return '<div class="layer"><div class="scrim" data-act="scallclose"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="All-Play" tabindex="-1"><div class="grab"></div><div class="top"><h3>All-Play · Week ' + week(S) + "</h3>" +
@@ -228,11 +288,11 @@
   }
   // How the viewed team's division is doing against the other one (Keith 2026-11-28: "always show your division on the left side. So you can see
   // how your division is doing"): its games won / lost / tied so far, from the shared core's verdicts; null before any game starts.
-  function tally(c, B) {
+  function tally(S, c, B) {
     var w = 0, l = 0, t = 0, n = 0, fin = 0;
     B.games.forEach(function (g) {
-      var X = c.team(g[0]), Y = c.team(g[1]), o = c.LS.outcome(c.source, X, Y);
-      if (!o) return; n++; if (c.LS.matchupState(c.source, X, Y) === "final") fin++;
+      var X = c.team(g[0]), Y = c.team(g[1]), o = muOutcome(S, c, X, Y);
+      if (!o) return; n++; if (muState(S, c, X, Y) === "final") fin++;
       if (o === "won" || o === "winning") w++; else if (o === "lost" || o === "losing") l++; else t++;
     });
     if (!n) return null;
@@ -252,28 +312,27 @@
       return btn("scpick", "scamr" + (on ? " on" : "") + (nt ? " nt" : "") + (z ? " z" : ""), ' data-v="' + esc(pr.join("|")) + '"', '<span class="in">' + esc(A.name) + "</span><b>" + f1(A.live) + '</b><span class="mu">–</span><b>' + f1(B.live) + '</b><span class="in r">' + esc(B.name) + "</span>");
     }
     var bl = blocks(S, list, fid);
-    var rows = bl ? bl.map(function (B) { return '<section class="scblk' + (B.inDiv ? " dv" : "") + '" aria-label="' + esc(B.inDiv ? divName(B.a) + ", division games" : divName(B.a) + " vs " + divName(B.b) + ", non-division games") + '">' + blockHead(B, B.mine && !B.inDiv ? tally(c, B) : null) + (function () { var gi = 0; return B.games.map(function (pr, i, g) { if (i > 0 && g[i - 1][0] !== pr[0]) gi++; return row(pr, i, g, gi % 2 === 1); }).join(""); })() + "</section>"; }).join("")
+    var rows = bl ? bl.map(function (B) { return '<section class="scblk' + (B.inDiv ? " dv" : "") + '" aria-label="' + esc(B.inDiv ? divName(B.a) + ", division games" : divName(B.a) + " vs " + divName(B.b) + ", non-division games") + '">' + blockHead(B, B.mine && !B.inDiv ? tally(S, c, B) : null) + (function () { var gi = 0; return B.games.map(function (pr, i, g) { if (i > 0 && g[i - 1][0] !== pr[0]) gi++; return row(pr, i, g, gi % 2 === 1); }).join(""); })() + "</section>"; }).join("")
       : list.map(function (pr) { return row(pr); }).join("");
-    return '<div class="layer"><div class="scrim" data-act="scallclose"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="All matchups" tabindex="-1"><div class="grab"></div><div class="top"><h3>All matchups · Week ' + week(S) + "</h3></div>" + rows + btn("scallclose", "btn blk", "", "Close") + "</div></div>";
+    return '<div class="layer"><div class="scrim" data-act="scallclose"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="All matchups" tabindex="-1"><div class="grab"></div><div class="top"><h3>All matchups · Week ' + week(S) + "</h3></div>" + '<label class="scteaml"><span class="mu sm">Show games for</span>' + picker(S, fid) + "</label>" + rows + btn("scallclose", "btn blk", "", "Close") + "</div></div>";
   }
   function recOf(S, fid) { var r = S.sc.stand && S.sc.stand.state === "ok" ? S.sc.stand.data[fid] : null; return r ? r.w + "-" + r.l + (r.t ? "-" + r.t : "") : ""; }
-  function left(t) { var n = t.starters.filter(function (p) { return !p.done; }).length, m = Math.round(t.secRem / 60); return n ? n + " left · " + m + " min" : "All played"; }
-  function icon(S, fid) { var t = teamsOf(S).filter(function (x) { return x.id === fid; })[0], u = t && t.icon ? [t.icon] : []; return '<span class="scic" aria-hidden="true"><img alt="" data-chain="' + esc(JSON.stringify(u)) + '" referrerpolicy="no-referrer"></span>'; }
+  function left(S, t) { var n = t.starters.filter(function (p) { return !confirmedDone(S, p); }).length, m = Math.round(t.secRem / 60); return n ? n + " left · " + m + " min" : "All played"; }
   // Keith 2026-12-06: the team's projection, labeled. While any starter is yet to finish: "Proj" (score + what is left). Once all have played:
   // "Pregame proj" (the starters' projections before kickoff), as the current app's "orig proj". No projections read: "Proj –".
   function teamProj(S, t) {
     if (!projReady(S)) return "Proj –";
-    var all = t.starters.length && t.starters.every(function (p) { return p.done; });
+    var all = t.starters.length && t.starters.every(function (p) { return confirmedDone(S, p); });
     return all ? (t.origProj > 0 ? "Pregame proj " + f1(t.origProj) : "Proj –") : "Proj " + f1(t.projFinal);
   }
   function header(S, c, A, B) {
-    var st = c.LS.matchupState(c.source, A, B), wp = st === "final" ? (A.live > B.live ? 1 : A.live < B.live ? 0 : 0.5) : c.LS.winProb(A, B, SIGMA);
+    var st = muState(S, c, A, B), wp = st === "final" ? (A.live > B.live ? 1 : A.live < B.live ? 0 : 0.5) : c.LS.winProb(A, B, SIGMA);
     var pa = Math.round(wp * 100), pb = 100 - pa, step = Math.round(pa / 5) * 5;
     function team(t, lr) {
       var rec = recOf(S, t.fid);
-      return '<div class="schd ' + lr + '">' + icon(S, t.fid) + '<b class="schn">' + esc(t.name) + '</b><small class="mu">' + esc((rec ? rec + " · " : "") + left(t)) + '</small><span class="scbig">' + f1(t.live) + '</span><small class="mu">' + teamProj(S, t) + "</small></div>";
+      return '<div class="schd ' + lr + '"><b class="schn">' + esc(t.name) + '</b><small class="mu">' + esc((rec ? rec + " · " : "") + left(S, t)) + '</small><span class="scbig">' + f1(t.live) + '</span><small class="mu">' + teamProj(S, t) + "</small></div>";
     }
-    var mid = st === "final" ? pill(c.LS.outcome(c.source, A, B)) : '<span class="mu sm">' + (st === "live" ? "Live" : "vs") + "</span>";
+    var mid = st === "final" ? pill(muOutcome(S, c, A, B)) : '<span class="mu sm">' + (st === "live" ? "Live" : "vs") + "</span>";
     var head = '<div class="schead">' + team(A, "l") + '<div class="schmid">' + mid + "</div>" + team(B, "r") + "</div>";
     if (st !== "final" && !projReady(S)) return head + '<div class="scwin"><span class="mu sm">Win chance –</span></div>';   // it is built on projections
     return head +
@@ -286,24 +345,100 @@
     return r.data.clubs[String(club || "").toUpperCase()] || null;
   }
   var SLOT_TAG = { QB1: "QB", RB1: "RB", RB2: "RB", WR1: "WR", WR2: "WR", TE1: "TE", OFX1: "FLX", OFX2: "FLX", SFX: "SFX", K: "K", P: "P", DL1: "DL", DL2: "DL", LB1: "LB", LB2: "LB", DB1: "DB", DB2: "DB", DFX: "DFX" };
-  // His NFL game: "Final (W) 27-5 v DEN", "Live 14-10 @ DEN · 20 min left", or the kickoff and opponent
-  function nflLine(S, p) {
-    var g = gameOf(S, p.nfl), sc = nfl(S, p.nfl), vs = g ? (g.isHome ? "v " : "@ ") + F.commonCode(g.opp) : "";
+  // His NFL game (Keith 2026-12-06 Live Scores: "Live" / "Final" now sit beside his points, as labels): "W 27-5 v DEN", "Q3 5:32 · 14-10 @ DEN"
+  // (clock from live scoring), or the kickoff and opponent
+  // Keith 2026-12-06: "The regulation clock reaching zero should never be the sole reason a row says FINAL." MFL's clocks (live scoring's and
+  // the NFL schedule's) count regulation only and MFL sends no quarter or status, so a tie at 0:00 (overtime) looks like the end. A clock at 0
+  // is FINAL only with a second signal:
+  //   - ESPN's scoreboard for this week marks the game completed (a completed game stays completed, so any read of this week counts); or
+  //   - ONE read of MFL's NFL schedule shows that game's clock at 0, both scores, NOT tied (a tie at 0:00 goes to overtime) and nobody with the
+  //     ball (an overtime drive). The score and clock come from the same read, so a lagging copy can't pair an old score with a new clock.
+  // A past week's posted results are final. Otherwise a 0 clock reads "OT" (tied, or ESPN says overtime) or "End Q4" (not yet confirmed),
+  // and a club with no game in a loaded schedule reads "No game". States: "pre" | "live" | "ot" | "end" | "final" | "none".
+  function espnGame(S, club) {
+    var e = S.sc && S.sc.espn, k = F.commonCode(club);
+    if (!e || e.state !== "ok" || Number(e.week) !== Number(week(S)) || !e.data || !Array.isArray(e.data.games)) return null;
+    return e.data.games.filter(function (g) { return g && (g.teams || []).some(function (x) { return x && F.commonCode(x.code) === k; }); })[0] || null;
+  }
+  function espnFresh(S, now) {
+    var e = S.sc && S.sc.espn; if (!e || e.state !== "ok" || !e.data) return false;
+    var f = Date.parse(e.data.fetched_at || ""), at = isFinite(f) ? Math.min(f, e.at || f) : e.at;
+    return (now || Date.now()) - at <= BALL_FRESH_MS;
+  }
+  // MFL's NFL schedule through api.* answers from caches of different ages (12-06 capture: one read 0:00, the next 7:04 left, for minutes
+  // after the game), so a game confirmed over is remembered for the week: once FINAL, an older copy never flips the row back.
+  function schedFinal(g) { return !!g && g.secs === 0 && g.us != null && g.them != null && g.us !== g.them && !g.ball; }
+  function noteFinals(S, now) {
+    var w = week(S), sc = S.sc; if (!sc || !w) return;
+    var L = sc.fin && sc.fin.w === w ? sc.fin : (sc.fin = { w: w, clubs: {} });
+    var e = sc.espn, eOk = e && e.state === "ok" && Number(e.week) === Number(w) && e.data && Array.isArray(e.data.games), fresh = eOk && espnFresh(S, now);
+    if (eOk) e.data.games.forEach(function (g) { if (g && g.completed === true) (g.teams || []).forEach(function (x) { if (x) L.clubs[F.commonCode(x.code)] = 1; }); });
+    var r = sc.nfl;
+    if (r && r.state === "ok" && Number(r.data.week) === Number(w)) Object.keys(r.data.clubs).forEach(function (k) {
+      var c = F.commonCode(k), eg = eOk ? espnGame(S, c) : null;
+      if (schedFinal(r.data.clubs[k]) && !(eg && eg.state === "in" && fresh)) L.clubs[c] = 1;   // a fresh ESPN "in progress" outranks MFL's copy
+    });
+  }
+  function gameState(S, p, now) {
+    if (!p) return "pre";
+    if (p.playing) return "live";
+    if (!(p.done && p.gsr <= 0)) return "pre";
+    if (pastWeek(S)) return "final";
+    var fin = S.sc && S.sc.fin;
+    if (fin && Number(fin.w) === Number(week(S)) && fin.clubs[F.commonCode(p.nfl)]) return "final";
+    var eg = espnGame(S, p.nfl);
+    if (eg && eg.completed === true) return "final";
+    if (eg && eg.state === "in" && espnFresh(S, now)) return Number(eg.period) >= 5 ? "ot" : "end";
+    var r = S.sc && S.sc.nfl;
+    if (!r || r.state !== "ok" || Number(r.data.week) !== Number(week(S))) return "end";
+    var k = F.commonCode(p.nfl), g = r.data.clubs[String(p.nfl || "").toUpperCase()] || Object.keys(r.data.clubs).filter(function (x) { return F.commonCode(x) === k; }).map(function (x) { return r.data.clubs[x]; })[0];
+    if (!g) return gameOf(S, p.nfl) || Number(p.live) ? "end" : "none";   // "No game" only with no points (a club with points but no game is a data gap)
+    if (g.secs !== 0 || g.us == null || g.them == null) return "end";
+    if (g.us === g.them) return "ot";
+    return schedFinal(g) ? "final" : "end";
+  }
+  // The OT clock comes only from a fresh ESPN read ("OT 7:12"); MFL's clock does not run in overtime
+  function otClock(S, p, now) {
+    var eg = espnGame(S, p.nfl);
+    return eg && eg.state === "in" && espnFresh(S, now) && Number(eg.period) >= 5 && eg.clock ? "OT " + eg.clock : "OT";
+  }
+  function confirmedDone(S, p) { var st = gameState(S, p); return st === "final" || st === "none"; }
+  // The matchup (and Home's verdict pills) are final only when every starter's game is confirmed over; otherwise "live"
+  function muState(S, c, X, Y) {
+    var st = c.LS.matchupState(c.source, X, Y);
+    if (st !== "final" || c.source === "weekly" || pastWeek(S)) return st;
+    return (X.starters || []).concat(Y.starters || []).every(function (p) { return confirmedDone(S, p); }) ? "final" : "live";
+  }
+  function muOutcome(S, c, X, Y) {
+    var o = c.LS.outcome(c.source, X, Y);
+    if ((o === "won" || o === "lost") && muState(S, c, X, Y) !== "final") return o === "won" ? "winning" : "losing";
+    return o;
+  }
+  function nflLine(S, p, now) {
+    var g = gameOf(S, p.nfl), sc = nfl(S, p.nfl), vs = g ? (g.isHome ? "v " : "@ ") + F.commonCode(g.opp) : "", st = gameState(S, p, now);
     var score = sc && sc.us != null && sc.them != null ? sc.us + "-" + sc.them : "";
-    if (p.done && p.gsr <= 0) return "Final" + (score ? " (" + (sc.us > sc.them ? "W" : sc.us < sc.them ? "L" : "T") + ") " + score : "") + (vs ? " " + vs : "");
-    if (p.playing) return "Live " + (score ? score + " " : "") + vs + " · " + Math.max(1, Math.ceil(p.gsr / 60)) + " min left";
+    if (st === "final") return ((score ? (sc.us > sc.them ? "W" : sc.us < sc.them ? "L" : "T") + " " + score : "") + (vs ? " " + vs : "")).trim();
+    if (st === "live") return [clock(p.gsr) || Math.max(1, Math.ceil(p.gsr / 60)) + " min left", ((score ? score + " " : "") + vs).trim()].filter(Boolean).join(" · ");
+    if (st === "ot" || st === "end") return [st === "ot" ? otClock(S, p, now) : "End Q4", ((score ? score + " " : "") + vs).trim()].filter(Boolean).join(" · ");
+    if (st === "none") return "No game this week";
     return stateLine(S, p);
   }
-  function tag(S, h, p) { var m = S.model && S.model.byId[p.pid], ch = m && h && h.injuryChip ? h.injuryChip(S, m) : null; return ch && ch.code ? ' <span class="scinj">' + esc(ch.code === "OUT" ? "OUT" : ch.code) + "</span>" : ""; }
+  function tag(p) { var t = TAG[p.status]; return t ? ' <span class="scinj">' + t + "</span>" : ""; }   // the status the projection used
   function cell(S, h, p, lr, openAct) {
     if (!p) return '<div class="scs ' + lr + ' empty"><span class="in"><span class="mu">Empty</span></span></div>';
-    var nm = btn(openAct || "card", "plk", ' data-pid="' + esc(p.pid) + '" data-x="1"', esc(short(p.name))) + tag(S, h, p);
+    var nm = btn(openAct || "card", "plk", ' data-pid="' + esc(p.pid) + '" data-x="1"', esc(short(p.name))) + tag(p);
     // Keith 2026-12-06: every projection is labeled. Before and during his game: "Proj" = his projected finish (the same number the stat sheet
     // gives). Once his game is over: "Pregame" = MFL's projection before kickoff. No projection from MFL: "Proj –".
-    var known = hasProj(S, p.pid), pj = !known ? "Proj –" : p.done ? "Pregame " + f1(p.origProj) : "Proj " + f1(p.projFinal);
-    var num = '<span class="scnum">' + ptsBtn(p, "") + '<small class="mu">' + pj + "</small></span>";
-    var info = '<span class="in">' + nm + '<small class="mu">' + esc(posText(p.pos) + " · " + F.commonCode(p.nfl || "FA")) + '</small><small class="mu">' + esc(nflLine(S, p)) + "</small></span>";
-    return '<div class="scs ' + lr + (p.playing ? " on" : "") + '">' + (lr === "l" ? info + num : num + info) + "</div>";
+    var known = hasProj(S, p.pid), pj = !known ? "Proj –" : confirmedDone(S, p) ? "Pregame " + f1(p.origProj) : "Proj " + f1(p.projFinal);
+    // Keith 2026-12-06 (Live Scores): a label as well as color. Live: "LIVE" beside the points and a subtle highlight; Final: "FINAL" beside the
+    // points, no highlight; before kickoff: neutral, "–" instead of 0.0 (an unplayed game is not a real zero). "has ball" only when confirmed.
+    var st = gameState(S, p), club = F.commonCode(p.nfl || "FA"), on = st === "live" || st === "ot";
+    // OT is live (tied at 0:00); End Q4 is a 0 clock not yet confirmed over: its own muted label, no highlight, never FINAL
+    var tagH = on ? '<small class="scst lv">Live</small>' : st === "final" ? '<small class="scst fn">Final</small>' : st === "end" ? '<small class="scst en">End Q4</small>' : "";
+    var num = '<span class="scnum">' + ptsBtn(p, unplayed(S, p) ? "scpre" : "", unplayed(S, p)) + tagH + '<small class="mu">' + pj + "</small></span>";
+    var ball = hasBall(S, p) ? ' <span class="scball" aria-label="' + esc(club + " has the ball") + '">has ball</span>' : "";
+    var info = '<span class="in">' + nm + '<small class="mu">' + esc(posText(p.pos) + " · " + club) + ball + '</small><small class="mu">' + esc(nflLine(S, p)) + "</small></span>";
+    return '<div class="scs ' + lr + (on ? " on lv" : "") + '">' + (lr === "l" ? info + num : num + info) + "</div>";
   }
   // Which slot shows which starter: roster.js assignSlots, with Flex / SuperFlex on the latest kickoffs of the shown week (as Game Day does).
   function slots(S, h, t) {
@@ -329,12 +464,12 @@
   }
   // Keith 2026-12-03 ("allow the scores to be open and collapsible in default collapsed so that way you can see the score 1st, and then open with
   // the details"): the chosen game shows its score, records and win bar; its players (slots, bench) open below on Details. Closed when the app opens.
-  function details(S, c, h, A, B) {
-    var o = !!S.sc.mx;
-    return btn("scmx", "lsh sct scmx", ' aria-expanded="' + o + '"', "<b>Details</b><span class=\"mu sm\">players and points</span><span class=\"chev\" aria-hidden=\"true\">" + (o ? "▾" : "▸") + "</span>") + (o ? rows(S, c, h, A, B) : "");
-  }
+  function details(S, c, h, A, B) { return rows(S, c, h, A, B); }   // Keith 2026-12-06 (layout D): the players are open; no Details bar (Bench still folds)
+
+  // Before kickoff (or with no game that week) an unplayed game reads "–", not a real 0.0, on the row and on the stat sheet's title alike
+  function unplayed(S, p) { var st = gameState(S, p); return (st === "pre" || st === "none") && !(Number(p.live) > 0); }
   // The points are a button: tap for the stat lines behind them
-  function ptsBtn(p, cls) { return btn("scbd", "scpb" + (cls ? " " + cls : ""), ' data-pid="' + esc(p.pid) + '" aria-label="' + esc(p.name + ": " + f1(p.live) + " points. Show the stats") + '"', f1(p.live)); }
+  function ptsBtn(p, cls, pre) { return btn("scbd", "scpb" + (cls ? " " + cls : ""), ' data-pid="' + esc(p.pid) + '" aria-label="' + esc(p.name + (pre ? ": not played yet" : ": " + f1(p.live) + " points") + ". Show the stats") + '"', pre ? "–" : f1(p.live)); }
   // Keith 2026-12-07: Live and Projected side by side (as the current app), and a team opens to its starters where it sits in the table.
   // The switch still chooses which of the two sorts the table and gives the record.
   function allPlay(S, c, h, inSheet) {
@@ -502,11 +637,7 @@
 
   // ---- the week picker: the same sheet shape as Team's (Keith 2026-11-28: "current week as an option, prior weeks as a dropdown"); no later
   // weeks (they have no scores) ----
-  function weekBtn(S) {
-    var w = week(S), past = pastWeek(S);
-    return btn("scweeks", "wsel" + (past ? " past" : ""), ' aria-label="Week ' + w + (past ? ", final" : ", current") + '. Change week"',
-      '<span class="r1"><span class="w1">Week ' + w + '</span><span class="w2">' + (past ? "final" : "current") + '</span><span class="go" aria-hidden="true">▾</span></span>');
-  }
+
   function weekSheet(S) {
     var c = curWeek(S), w = week(S), open = !!(S.flags && S.flags.scwkpast) || pastWeek(S), past = [];
     for (var n = c - 1; n >= 1; n--) past.push(n);
@@ -553,7 +684,7 @@
   }
   function body(S, h) {
     if (!S.model) return F.noLeague(S);   // site review C-24
-    var r = S.sc.live, c = ctx(S, h), wb = weekBtn(S);
+    var r = S.sc.live, c = ctx(S, h), wb = "";   // the week picker is the Week label in the header (asOf)
     if (!c && pastWeek(S)) {
       var rec = S.intel && S.intel.wk ? S.intel.wk[week(S)] : null;
       return wb + (rec && rec.state === "error" ? '<div class="card hl"><b>Week ' + week(S) + " results couldn’t be read.</b>" + btn("scretry", "btn blk", "", "Try again") + "</div>"
@@ -562,10 +693,10 @@
     if (!c) return wb + (r.state === "error" ? '<div class="card hl"><b>Couldn’t read live scoring.</b><div class="ex">' + esc(r.why || "") + "</div>" + btn("scretry", "btn blk", "", "Try again") + "</div>" : '<div class="ex pad">Loading live scoring…</div>');
     var fid = viewFid(S), P = pairs(c, fid), sel = pick(S, P.mine.concat(P.rest));
     // D-03: one context row (team, week), the team's games, one line of links, then the matchup: the score is on screen without scrolling
-    var top = '<div class="ctxbar scctx">' + picker(S, fid) + wb + "</div>";
-    if (!sel) return top + '<div class="ex pad">No games this week.</div>' + allPlay(S, c, h);
+    if (!sel) return '<div class="ex pad">No games this week.</div>' + allPlay(S, c, h);
     var A = c.team(sel[0]), B = c.team(sel[1]);
-    return top + mine(S, c, P, sel) + '<div class="card scmu">' + header(S, c, A, B) + details(S, c, h, A, B) + "</div>" + projCard(S, c);
+    var il = pastWeek(S) ? "" : injuryLine(S);
+    return mine(S, c, P, sel) + (il ? '<div class="ex pad">' + il + "</div>" : "") + '<div class="card scmu">' + header(S, c, A, B) + details(S, c, h, A, B) + "</div>" + projCard(S, c);
   }
   // MFL nflSchedule -> { week, clubs: { CLUB: { us, them, final, secs } } }, or null when it is not that shape
   function parseNfl(j) {
@@ -576,14 +707,28 @@
       var secs = m.gameSecondsRemaining == null || String(m.gameSecondsRemaining).trim() === "" ? null : Number(m.gameSecondsRemaining);
       var sa = String(t[0].score == null ? "" : t[0].score).trim(), sb = String(t[1].score == null ? "" : t[1].score).trim();
       var na = sa === "" ? null : Number(sa), nb = sb === "" ? null : Number(sb), both = na != null && nb != null && isFinite(na) && isFinite(nb);
-      clubs[String(t[0].id || "").toUpperCase()] = { us: both ? na : null, them: both ? nb : null, secs: secs, final: both && secs === 0 };
-      clubs[String(t[1].id || "").toUpperCase()] = { us: both ? nb : null, them: both ? na : null, secs: secs, final: both && secs === 0 };
+      var ball = t.some(function (x) { return String(x && x.hasPossession) === "1"; });   // only to confirm a final (never drawn: it lags; ESPN draws "has ball")
+      clubs[String(t[0].id || "").toUpperCase()] = { us: both ? na : null, them: both ? nb : null, secs: secs, final: both && secs === 0, ball: ball };
+      clubs[String(t[1].id || "").toUpperCase()] = { us: both ? nb : null, them: both ? na : null, secs: secs, final: both && secs === 0, ball: ball };
       // the game itself, for NFL scores (Keith 2026-11-28): away first, then home; MFL's spread, possession and red zone as sent
       var side = function (x, n) { return { id: String(x.id || "").toUpperCase(), score: both ? n : null, home: String(x.isHome) === "1", spread: x.spread == null || String(x.spread).trim() === "" ? null : Number(x.spread), poss: String(x.hasPossession) === "1", rz: String(x.inRedZone) === "1" }; };
       var g = [side(t[0], na), side(t[1], nb)]; if (g[0].home && !g[1].home) g.reverse();
       games.push({ kickoff: Number(m.kickoff) || 0, secs: secs, final: both && secs === 0, live: secs != null && secs > 0 && (both || secs < 3600), teams: g });
     });
     return { week: Number(root.week) || null, clubs: clubs, games: games };
+  }
+  // Keith 2026-12-06 (live capture): api.*'s NFL schedule answers from caches of different ages, so back-to-back reads go 0:00 39-38, then
+  // 7:04 27-38, then 0:00 39-38. A game's clock never runs backwards, so each game keeps the furthest-along copy seen this week (a tie in
+  // progress keeps the newer). Without this, a finished game's row flips between W 39-38 and L 27-38.
+  function mergeNfl(prev, next) {
+    if (!next || !prev || Number(prev.week) !== Number(next.week)) return next;
+    var gone = function (x) { return x && x.secs != null && isFinite(x.secs) ? 3600 - Math.min(3600, Math.max(0, x.secs)) : -1; };
+    var clubs = {}, key = function (g) { return (g.teams || []).map(function (t) { return t.id; }).sort().join("|"); };
+    Object.keys(prev.clubs || {}).forEach(function (k) { clubs[k] = prev.clubs[k]; });
+    Object.keys(next.clubs || {}).forEach(function (k) { var a = prev.clubs ? prev.clubs[k] : null, b = next.clubs[k]; clubs[k] = a && gone(a) > gone(b) ? a : b; });
+    var pg = {}; (prev.games || []).forEach(function (g) { pg[key(g)] = g; });
+    var games = (next.games || []).map(function (g) { var a = pg[key(g)]; return a && gone(a) > gone(g) ? a : g; });
+    return { week: next.week, clubs: clubs, games: games };
   }
   // MFL leagueStandings -> { fid: { w, l, t } } (head-to-head), or null
   function parseStand(j) {
@@ -632,8 +777,9 @@
   function projNote(S, p) {
     if (!hasProj(S, p.pid)) return { good: null, text: "Proj –" };
     var op = p.origProj;
-    if (p.done) { var d = p.live - op, up = d >= 0; return { good: up, text: "Pregame proj " + f1(op) + " · " + (up ? "+" : "") + f1(d) + (up ? " above" : " below") }; }
-    if (p.playing) { var mv = p.projFinal - op, g = mv >= 0; return { good: g, text: "Projected finish " + f1(p.projFinal) + " · Pregame proj " + f1(op) + " · " + (g ? "+" : "") + f1(mv) + " since kickoff" }; }
+    var st = gameState(S, p);   // the row's state: a 0 clock not yet confirmed (End Q4) or overtime is not over
+    if (st === "final") { var d = p.live - op, up = d >= 0; return { good: up, text: "Pregame proj " + f1(op) + " · " + (up ? "+" : "") + f1(d) + (up ? " above" : " below") }; }
+    if (st === "live" || st === "ot" || st === "end") { var mv = p.projFinal - op, g = mv >= 0; return { good: g, text: "Projected finish " + f1(p.projFinal) + " · Pregame proj " + f1(op) + " · " + (g ? "+" : "") + f1(mv) + " since kickoff" }; }
     return { good: true, text: (f1(p.projFinal) !== f1(op) ? "Projected finish " + f1(p.projFinal) + " · " : "") + "Pregame proj " + f1(op) + " · not played yet" };
   }
   function bdSheet(S, h) {
@@ -666,7 +812,7 @@
       if (note) out += '<div class="ex ' + (note.good == null ? "mu" : note.good ? "ok" : "cr") + '">' + esc(note.text) + "</div>";
       out += '<div class="mu sm">Stat lines: MFL Detailed Results' + (rec.busy ? " · updating…" : "") + "</div>";
     }
-    return '<div class="layer"><div class="scrim" data-act="scbdclose"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="' + esc(name) + ' stats" tabindex="-1"><div class="grab"></div><div class="top"><h3>' + esc(name) + " · " + f1(p ? p.live : 0) + "</h3></div>" + out +
+    return '<div class="layer"><div class="scrim" data-act="scbdclose"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="' + esc(name) + ' stats" tabindex="-1"><div class="grab"></div><div class="top"><h3>' + esc(name) + " · " + (!p || unplayed(S, p) ? "–" : f1(p.live)) + "</h3></div>" + out +
       btn("scprof", "btn blk", ' data-pid="' + esc(pid) + '"', "Player profile") + btn("scbdclose", "btn blk", "", "Close") + "</div></div>";
   }
   // Scoring settings (Keith 2026-11-28: "a scoring settings page accessible from the scores page"): MFL's own rules for this league through the
@@ -708,13 +854,52 @@
     return top + out + '<div class="ex">From MFL’s settings for this league' + (R.data.described ? "" : " (MFL’s names for the stats couldn’t be read, so its codes are shown)") + ". ×N = points per unit; a range is a bonus tier or a touchdown’s length.</div>" + btn("scnflclose", "btn blk", "", "Close") + "</div></div>";
   }
   function layer(S, h) { return S.sheet === "scbd" && S.sc.bd ? bdSheet(S, h) : S.sheet === "scall" ? allSheet(S, h) : S.sheet === "scap" ? apSheet(S, h) : S.sheet === "scweeks" ? weekSheet(S) : S.sheet === "scnfl" ? nflSheet(S, h) : S.sheet === "scgame" ? gameSheet(S, h) : S.sheet === "scrules" ? rulesSheet(S) : ""; }
+  function etTime(ms) { return new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }).format(new Date(ms)) + " ET"; }
   function asOf(S) {
     var r = S.sc.live, w = week(S);
-    var t = r.state === "ok" && r.at ? new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }).format(new Date(r.at)) + " ET" : "";
-    if (pastWeek(S)) return "Week " + w + " · final";
-    return (w ? "Week " + w : "") + (t ? " · updated " + t : "") + (anyLive(S) ? " · live" : "");
+    var t = r.state === "ok" && r.at ? etTime(r.at) : "";
+    var wk = w ? btn("scweeks", "scwk", ' aria-label="Week ' + w + (pastWeek(S) ? ", final" : ", current") + '. Change week"', "Week " + w + '<span class="go" aria-hidden="true">▾</span>') : "";
+    if (pastWeek(S)) return wk + " · final";
+    return wk + (t ? " · updated " + t : "") + (anyLive(S) ? " · live" : "");
   }
   function screen(S, h) { return h.scroller(h.header("League", asOf(S)), body(S, h)); }
 
-  return { week: week, pastWeek: pastWeek, ptsMap: ptsMap, ptsText: ptsText, tierText: tierText, nflRecords: records, parseNfl: parseNfl, parseStand: parseStand, pairs: pairs, nflLine: nflLine, statLines: statLines, layer: layer, fresh: fresh, home: home, card: card, screen: screen, body: body, viewFid: viewFid, opponents: opponents, ctx: ctx, blocks: blocks, tally: tally, divName: divName, anyLive: anyLive, anyYet: anyYet, stateLine: stateLine, short: short };
+  // ---- Team › Lineup (parity batch "Team, Lineup, Scores, and player stats" item 2, Keith 2026-12-06: "Use the same player/week data and
+  // refresh path as Scores"). One team's points, projections and game states from this file's own reads, math and words, always for the
+  // CURRENT week, whatever week League › Scores is showing.
+  function atCurrent(S, fn) { var w = S.sc.wk; S.sc.wk = null; try { return fn(); } finally { S.sc.wk = w; } }
+  function noteFinalsNow(S) { if (S.sc) atCurrent(S, function () { noteFinals(S); }); }
+  var LU_TAG = { live: ["Live", "lv"], ot: ["Live", "lv"], end: ["End Q4", "en"], final: ["Final", "fn"] };
+  // ids: the players drawn. planned: the starter ids of a change not yet submitted, else null.
+  function lineupLive(S, h, fid, ids, planned) {
+    if (!S.sc || !curWeek(S)) return null;
+    return atCurrent(S, function () {
+      var r = S.sc.live, c = ctx(S, h), t = c ? c.team(fid) : null;
+      var out = { state: t && t.hasData ? "ok" : r.state === "error" ? "error" : r.state === "ok" ? "none" : "loading", players: {},
+        asOf: "Week " + week(S) + (r.state === "ok" && r.at ? " · updated " + etTime(r.at) : "") + (anyLive(S) ? " · live" : "") };
+      if (out.state !== "ok") return out;
+      var by = {};
+      t.starters.concat(t.bench).forEach(function (p) { by[p.pid] = p; });
+      var proj = projOf(S);
+      ids.forEach(function (pid) {
+        var p = by[pid];
+        // not in MFL's live scoring (just added, say): the same two lines, nothing claimed about a game
+        if (!p) { out.players[pid] = { pre: true, pts: "–", on: false, proj: hasProj(S, pid) ? "Proj " + f1(proj(pid)) : "Proj –", value: hasProj(S, pid) ? proj(pid) : null, tag: "", cls: "", line: "" }; return; }
+        var st = gameState(S, p), pre = unplayed(S, p), tg = LU_TAG[st];
+        out.players[pid] = { pre: pre, pts: pre ? "–" : f1(p.live), on: st === "live" || st === "ot",
+          proj: !hasProj(S, pid) ? "Proj –" : confirmedDone(S, p) ? "Pregame " + f1(p.origProj) : "Proj " + f1(p.projFinal),
+          value: hasProj(S, pid) ? p.projFinal : null, tag: tg ? tg[0] : "", cls: tg ? tg[1] : "", line: tg ? nflLine(S, p) : "" };   // value: what Optimal ranks by
+      });
+      // the total is MFL's own for the lineup it holds; "–" until one of those starters has played
+      out.total = t.starters.every(function (p) { return unplayed(S, p); }) ? "–" : f1(t.live);
+      var starters = planned ? planned.map(function (id) { return by[id] || null; }) : t.starters;
+      out.without = projReady(S) ? starters.filter(function (p) { return !p || !hasProj(S, p.pid); }).length : 0;
+      if (!projReady(S)) out.proj = "Proj –";
+      else if (!planned) out.proj = teamProj(S, t);   // the Scores header's own words and number
+      else out.proj = "Proj " + f1(starters.reduce(function (n, p) { return n + (p ? p.projFinal - p.live : 0); }, t.live)) + " with your changes";
+      return out;
+    });
+  }
+
+  return { lineupLive: lineupLive, noteFinalsNow: noteFinalsNow, week: week, pastWeek: pastWeek, ptsMap: ptsMap, ptsText: ptsText, tierText: tierText, nflRecords: records, parseNfl: parseNfl, mergeNfl: mergeNfl, parseStand: parseStand, pairs: pairs, nflLine: nflLine, clock: clock, hasBall: hasBall, gameState: gameState, noteFinals: noteFinals, muState: muState, muOutcome: muOutcome, statLines: statLines, layer: layer, fresh: fresh, home: home, card: card, screen: screen, body: body, viewFid: viewFid, opponents: opponents, ctx: ctx, blocks: blocks, tally: tally, divName: divName, anyLive: anyLive, anyYet: anyYet, stateLine: stateLine, short: short };
 });

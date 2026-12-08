@@ -18,6 +18,7 @@ import * as NODE_MODULE from "node:module";
 import vm from "node:vm";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { t, test, run } from "./fixtures/mini_test.mjs";
+import { finishedWeeks, LAST_COMPLETE } from "./fixtures/mobile2027/finished_weeks.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SRC = path.join(HERE, "..", "apps", "mobile2027", "src");
@@ -49,8 +50,9 @@ const FA = [
 const HOT = [{ id: "90001", percent: 27.4 }, { id: "0517", percent: 26.3 }, { id: "90002", percent: 14.6 }, { id: "90003", percent: 3.1 }];
 
 function boot(opts = {}) {
-  const W = { espn: opts.espn || null, espnReads: [], rules: opts.rules || null, rulesReads: [], news: opts.news || null, depth: opts.depth || null, rep: opts.rep || null, cold: opts.cold || null, rsReads: [], game: opts.game || null, gameReads: [], league: opts.league || null, future: !!opts.future, nextWeekly: opts.nextWeekly || null, pastWeekly: opts.pastWeekly || null, detail: [], detailFail: !!opts.detailFail, noProj: !!opts.noProj, detailGame: opts.detailGame || "", live: opts.live || LIVE(), liveReads: [], timers: [], size: opts.rosterSize || 30, mode: opts.mode || "bbid", rounds: (opts.rounds || []).map((r) => ({ round: r.round, picks: r.picks.map((p) => ({ ...p })) })), posts: [], roster: team(ME).players.map((p) => p.id),
+  const W = { schedFinal: !!opts.schedFinal, espn: opts.espn || null, espnReads: [], rules: opts.rules || null, rulesReads: [], news: opts.news || null, depth: opts.depth || null, rep: opts.rep || null, cold: opts.cold || null, rsReads: [], game: opts.game || null, gameReads: [], league: opts.league || null, future: !!opts.future, nextWeekly: opts.nextWeekly || null, pastWeekly: opts.pastWeekly || null, detail: [], detailFail: !!opts.detailFail, noProj: !!opts.noProj, detailGame: opts.detailGame || "", liveFail: !!opts.liveFail, live: opts.live || LIVE(), liveReads: [], timers: [], size: opts.rosterSize || 30, mode: opts.mode || "bbid", rounds: (opts.rounds || []).map((r) => ({ round: r.round, picks: r.picks.map((p) => ({ ...p })) })), posts: [], roster: team(ME).players.map((p) => p.id),
     loseReply: 0, dropWrite: 0, sneak: null, refuse: null, cal: opts.cal || null, tx: opts.tx || null, calFail: false, cxReads: [] };
+  Object.assign(W, { projWeeks: opts.projWeeks || {}, projReads: [], projFail: false, status: opts.status || null, skew: 0 });
   const calls = [];
   const answer = (status, body) => ({ ok: status < 400, status, text: async () => JSON.stringify(body), headers: { get: () => "" } });
   const players = FX.roster_workbench.teams.flatMap((tm) => tm.players.map((p) => ({ id: p.id, name: p.name, position: p.position, team: p.nfl_team }))).concat(FA);
@@ -73,6 +75,13 @@ function boot(opts = {}) {
     if (p === "/api/waivers/fcfs") { W.roster.push(b.add_pid); (b.drop_pids || []).forEach((d) => { W.roster = W.roster.filter((x) => x !== d); }); return answer(200, { ok: true, verified: true, verify_known: true }); }
     if (p === "/api/mfl-export" && T === "freeAgents") return answer(200, { freeAgents: { leagueUnit: { player: FA.map((x) => ({ id: x.id, status: "locked" })) } } });
     if (p === "/api/mfl-export" && T === "players") return answer(200, { players: { player: players } });
+    // opts.finished: Weeks 1-10 finished (Purdy 200, Quiet 95, Allen 40 in five weeks, Rudolph 40), Week 11 being played
+    if (opts.finished && p === "/api/mfl-export") {
+      const wk = u.searchParams.get("W");
+      if (T === "playerScores") { W.seasonReads = (W.seasonReads || []).concat([wk]); if (W.seasonFail) return answer(503, { ok: false }); }
+      const fw = finishedWeeks(url, { "15698": [20, 10], "90004": [9.5, 10], "13589": [8, 5], "90001": [4, 10] }, { "15698": 33, "90004": 3, "90001": 11.25 });
+      if (fw) return answer(200, fw);
+    }
     if (p === "/api/mfl-export" && T === "playerScores") { const w = u.searchParams.get("W"); if (/^\d+$/.test(w || "")) return answer(200, { playerScores: { week: w, playerScore: [{ id: "90001", score: "11.25" }, { id: "90004", score: "3" }] } });
       W.seasonReads = (W.seasonReads || []).concat([w]);
       if (W.seasonFail) return answer(503, { ok: false });
@@ -81,15 +90,22 @@ function boot(opts = {}) {
       return answer(200, { ok: true, player: { game: W.detailGame || "SFO 27, SEA 20" }, lines: [{ points: 12, stat: "300 Passing Yards" }, { points: 3, stat: "300 Passing Yards" }, { points: 4, stat: "12 yd Passing TD" }, { points: 4, stat: "8 yd Passing TD" }, { points: -2.5, stat: "1 Interceptions Thrown" }, { points: 0, stat: "2 Rushing Yards" }], subtotal: 20.5, found: true }); }
     if (p === "/api/mfl-export" && T === "nflSchedule") return answer(200, { nflSchedule: { week: u.searchParams.get("W"), matchup: [
       { gameSecondsRemaining: "0", team: [{ id: "SFO", score: "27", isHome: "1" }, { id: "SEA", score: "20", isHome: "0" }] },
-      { gameSecondsRemaining: "1200", team: [{ id: "BUF", score: "14", isHome: "0" }, { id: "KCC", score: "10", isHome: "1" }] },
-      { gameSecondsRemaining: "3600", team: [{ id: "CLE", score: "", isHome: "1" }, { id: "PIT", score: "", isHome: "0" }] }] } });
+      { gameSecondsRemaining: "0", team: [{ id: "CAR", score: "17", isHome: "1" }, { id: "ATL", score: "24", isHome: "0" }] },
+      { gameSecondsRemaining: "0", team: [{ id: "HOU", score: "24", isHome: "1" }, { id: "IND", score: "10", isHome: "0" }] },
+      { gameSecondsRemaining: "0", team: [{ id: "GBP", score: "31", isHome: "1" }, { id: "CHI", score: "28", isHome: "0" }] },
+      // W.schedFinal: every game over (the fixture where every starter's game is final); otherwise BUF-KC live and CLE-PIT to come
+      { gameSecondsRemaining: W.schedFinal ? "0" : "1200", team: [{ id: "BUF", score: W.schedFinal ? "21" : "14", isHome: "0" }, { id: "KCC", score: W.schedFinal ? "17" : "10", isHome: "1" }] },
+      { gameSecondsRemaining: W.schedFinal ? "0" : "3600", team: [{ id: "CLE", score: W.schedFinal ? "13" : "", isHome: "1" }, { id: "PIT", score: W.schedFinal ? "20" : "", isHome: "0" }] }] } });
     if (p === "/api/mfl-export" && T === "leagueStandings") return answer(200, { leagueStandings: { franchise: [{ id: "0010", h2hw: "7", h2hl: "4" }, { id: "0003", h2hw: "4", h2hl: "7" }, { id: "0002", h2hw: "6", h2hl: "5", h2ht: "1" }] } });
-    if (p === "/api/mfl-export" && T === "liveScoring") { W.liveReads.push(u.searchParams.get("W") + "|" + u.searchParams.get("DETAILS")); return answer(200, W.live); }
-    if (p === "/api/lineup-matchups") return answer(200, { week: u.searchParams.get("W"), matchups: {
+    if (p === "/api/mfl-export" && T === "liveScoring") { W.liveReads.push(u.searchParams.get("W") + "|" + u.searchParams.get("DETAILS")); return W.liveFail ? answer(503, { ok: false }) : answer(200, W.live); }
+    if (p === "/api/lineup-matchups") return answer(200, { week: u.searchParams.get("W"), ...(opts.finished ? { season: { lastCompleteWeek: LAST_COMPLETE } } : {}), matchups: {
       PIT: { opp: "DEN", isHome: true, kickoff: 1795650000, rushDefRank: 9, passDefRank: 12, status: "final" }, DEN: { opp: "PIT", isHome: false, kickoff: 1795650000, rushDefRank: 4, passDefRank: 21, status: "final" },
       WAS: { opp: "NYG", isHome: false, kickoff: 1795716000, rushDefRank: 15, passDefRank: 30, status: "scheduled" }, NYG: { opp: "WAS", isHome: true, kickoff: 1795716000, rushDefRank: 25, passDefRank: 3, status: "scheduled" },
       CLE: { opp: "PIT", isHome: true, kickoff: 1795716000, rushDefRank: 11, passDefRank: 11, status: "scheduled" },
       CIN: { opp: "BAL", isHome: true, kickoff: 1795716000, rushDefRank: 2, passDefRank: 17, status: "scheduled" }, BAL: { opp: "CIN", isHome: false, kickoff: 1795716000, rushDefRank: 28, passDefRank: 26, status: "scheduled" } } });
+    if (p === "/api/player-status" && W.status) return answer(200, W.status);
+    if (p === "/api/mfl-export" && T === "projectedScores") { W.projReads.push(u.searchParams.get("W")); if (W.projFail) return answer(503, { ok: false });
+      const rows = W.projWeeks[u.searchParams.get("W")]; if (rows) return answer(200, { projectedScores: { week: u.searchParams.get("W"), playerScore: rows } }); }
     if (p === "/api/mfl-export" && T === "projectedScores" && W.noProj) return answer(503, { ok: false });
     if (p === "/api/mfl-export" && T === "projectedScores") return answer(200, { projectedScores: { week: u.searchParams.get("W"), playerScore: [{ id: "90001", score: "13.6" }, { id: "90002", score: "9" }, { id: "90003", score: "" }, { id: "15698", score: "18" }, { id: "16080", score: "16" }, { id: "17051", score: "10" }, { id: "13635", score: "9" }] } });
     if (p === "/api/mfl-export" && T === "rosters") return answer(200, { rosters: { franchise: { id: ME, player: W.roster.map((id) => Object.assign({ id }, (W.mflContract || {})[id] || {})) } } });
@@ -130,9 +146,12 @@ function boot(opts = {}) {
   const location = { hash: opts.hash || "", pathname: "/m2/", search: "", href: "https://ups-test-25625.pages.dev/m2/" };
   // #1572: opts.realHistory makes pushState/replaceState change the address like a browser (the tab kept in #p=..&pt=..)
   const setUrl = (u) => { if (u == null) return; const i = String(u).indexOf("#"); location.hash = i >= 0 ? String(u).slice(i) : ""; };
+  // W.skew moves the page's clock forward (freshness limits) without waiting
+  class Clock extends Date { constructor(...a) { super(...(a.length ? a : [Date.now() + W.skew])); } static now() { return Date.now() + W.skew; } }
+  const docL = {};
   const ctx = vm.createContext({
-    console, setTimeout: (fn, ms) => { if (ms >= 30000) { W.timers.push(ms); return 0; } return setTimeout(fn, ms); }, clearTimeout, URL, URLSearchParams, Intl, JSON, Date, Math, Promise, Array, Object, String, Number, isFinite, parseInt, parseFloat, encodeURIComponent, Uint8Array, crypto: globalThis.crypto,
-    document: { getElementById: (id) => (id === "app" ? appEl : null), documentElement: { setAttribute() {} }, activeElement: null, title: "" },
+    console, setTimeout: (fn, ms) => { if (ms >= 30000) { W.timers.push(ms); return 0; } return setTimeout(fn, ms); }, clearTimeout, URL, URLSearchParams, Intl, JSON, Date: Clock, Math, Promise, Array, Object, String, Number, isFinite, parseInt, parseFloat, encodeURIComponent, Uint8Array, crypto: globalThis.crypto,
+    document: { getElementById: (id) => (id === "app" ? appEl : null), documentElement: { setAttribute() {} }, activeElement: null, title: "", addEventListener(type, fn) { (docL[type] = docL[type] || []).push(fn); } },
     localStorage: { getItem: (k) => (k in storage ? storage[k] : null), setItem: (k, v) => { if (opts.storageFails && /cxsent/.test(k)) throw new Error("QuotaExceededError"); storage[k] = String(v); }, removeItem: (k) => { delete storage[k]; } },
     history: opts.realHistory ? { state: null, pushState(st, t, u) { this.state = st; setUrl(u); }, replaceState(st, t, u) { this.state = st; setUrl(u); }, back() {} } : { state: null, pushState() {}, replaceState() {}, back() {} }, location,
   });
@@ -165,7 +184,8 @@ function boot(opts = {}) {
   const change = async (attrs, value) => { (listeners.change || []).forEach((fn) => fn({ target: el(attrs, value) })); await tick(); };
   const type = async (id, value) => { (listeners.input || []).forEach((fn) => fn({ target: { id, value } })); await new Promise((r) => setTimeout(r, 260)); await tick(4); };
   const pop = async (hash) => { location.hash = hash; (winL.popstate || []).forEach((fn) => fn({})); await tick(); };   // Back/Forward to an address
-  return { W, calls, click, change, type, pop, html: () => appEl.innerHTML, ctx };
+  const wake = async () => { (docL.visibilitychange || []).forEach((fn) => fn({})); await tick(80); };   // the phone comes back to the page
+  return { W, calls, click, change, type, pop, wake, html: () => appEl.innerHTML, ctx };
 }
 
 // MFL liveScoring for the fixture's week: Blake Bombers (0010, the signed-in team) plays Gride (0003) and CBP (0002).
@@ -205,29 +225,26 @@ test("Open scores: League › Scores (Standings beside it); the team's games, Al
   t.doesNotMatch(h, /scstrip|scchip/, "no scrolling strip");
   t.deepEqual([...h.matchAll(/data-act="scmu" data-v="([0-9|]+)"/g)].map((m) => m[1]), ["0010|0003", "0010|0002"], "its games, it on the left");
   t.match(h, /class="scg on" data-act="scmu" data-v="0010\|0003" aria-pressed="true"/, "its first game is open");
-  t.match(text(h), /vs GRID 28\.5–18\.0 vs DBCA 28\.5–30\.0 All-Play 2nd · 1-1 All matchups/, "each button: the opponent and the score; then the All-Play box with the team's place and record");
+  t.match(text(h), /All-Play 2nd · 1-1 All matchups NFL scores Scoring vs GRID 28\.5–18\.0 vs DBCA 28\.5–30\.0/, "Keith 12-06 layout D: the links first, then each game button (the opponent and the score)");
   // the header: both teams, record, players and minutes left, score, projection, the win bar
   t.match(tx, /Blake Bombers 7-4 · 2 left · 80 min 28\.5 Proj 43\.8 Live Gride 4-7 · 1 left · 30 min 18\.0 Proj 22\.5 (\d+)% (\d+)%/, "records from MFL's standings; 2 starters left with 20 + 60 min");
   const m = tx.match(/Proj 22\.5 (\d+)% (\d+)%/); t.equal(Number(m[1]) + Number(m[2]), 100); t.match(h, /<span class="scbar" role="img" aria-label="Win chance: Blake Bombers \d+%, Gride \d+%"><span class="a w\d+"><\/span><\/span>/);
-  // Keith 2026-12-03: the players are closed when Scores opens (the score first, All-Play right under it); Details opens them
-  t.match(tx, /\d+% \d+% Details players and points ▸ Projected standings/, "closed: the score, then Projected standings (the All-Play table is behind its box)"); t.doesNotMatch(tx, /B\. Purdy QB/);
-  t.match(h, /data-act="scmx" aria-expanded="false"/);
-  await a.click({ "data-act": "scmx" }); h = a.html(); tx = text(h);
-  t.match(h, /data-act="scmx" aria-expanded="true"/); t.match(tx, /Details players and points ▾ B\. Purdy QB/, "one tap opens them under the header");
+  // Keith 2026-12-06 (layout D): the player rows are open when Scores opens, straight under the score; no Details bar
+  t.doesNotMatch(h, /data-act="scmx"/, "no Details bar"); t.match(tx, /\d+% \d+% B\. Purdy QB/, "the rows start right under the win bar");
   // slot by slot: the slot in the middle, points over projection, the NFL result
-  t.match(tx, /B\. Purdy QB · SF Final \(W\) 27-20 20\.5 Pregame 18\.0 QB 15\.0 Proj – B\. Young QB · CAR Final/, "QB vs QB; a final game's result and his original projection");
-  t.match(tx, /R\. Shaheed WR · SEA Live 20-27 · 20 min left 8\.0 Proj 13\.3 WR 3\.0 Proj 7\.5 D\. Moore WR · BUF Live 14-10 · 30 min left/, "live: the NFL score, minutes left, the live projection");
-  t.match(tx, /Q\. Judkins RB · CLE Thu 1 PM v PIT 0\.0 Proj 10\.0 RB Empty/, "yet to play: kickoff; an empty slot says Empty");
+  t.match(tx, /B\. Purdy QB · SF W 27-20 20\.5 Final Pregame 18\.0 QB 15\.0 Final Proj – B\. Young QB · CAR L 17-24 Q\. Judkins/, "QB vs QB; a final game's result, FINAL beside the points, his original projection (Keith 12-06 Live Scores)");
+  t.match(tx, /R\. Shaheed WR · SEA Q3 5:00 · 20-27 8\.0 Live Proj 13\.3 WR 3\.0 Live Proj 7\.5 D\. Moore WR · BUF Half · 14-10/, "live: the game clock, the NFL score, LIVE beside the points, the live projection (Keith 12-06 Live Scores)");
+  t.match(tx, /Q\. Judkins RB · CLE Thu 1 PM v PIT – Proj 10\.0 RB Empty/, "yet to play: kickoff, a dash (not 0.0); an empty slot says Empty");
   for (const sl of ["FLX", "SFX", "DFX", "K", "P"]) t.match(h, new RegExp('<span class="scslot">' + sl + "</span>"), "the " + sl + " slot has its own row");
-  t.match(tx, /Bench not counted ▸ Projected standings/, "the bench is folded until tapped (Keith 11-28)"); t.doesNotMatch(tx, /W\. Anderson/);
-  await a.click({ "data-act": "scbench" }); t.match(text(a.html()), /Bench not counted ▾ W\. Anderson DL · HOU Final 12\.0 Proj – BN Empty/, "one tap shows it under the starters");
+  t.match(tx, /Bench not counted ▸/, "the bench is folded until tapped (Keith 11-28)"); t.doesNotMatch(tx, /All-Play record vs every team/, "All-Play is a link now, not a card under the game"); t.doesNotMatch(tx, /W\. Anderson/);
+  await a.click({ "data-act": "scbench" }); t.match(text(a.html()), /Bench not counted ▾ W\. Anderson DL · HOU W 24-10 12\.0 Final Proj – BN Empty/, "one tap shows it under the starters");
   t.match(h, /data-act="card" data-pid="15698" data-x="1"/, "a name opens the shared player profile");
   // another league game from All matchups
   await a.click({ "data-act": "scall" });
   const sh = text(a.html().split('aria-label="All matchups"')[1] || "");
-  t.match(sh, /All matchups · Week \d+ Blake Bombers 28\.5 – 18\.0 Gride Blake Bombers 28\.5 – 30\.0 CBP Gride 18\.0 – 30\.0 CBP/, "every game, the team's first");
+  t.match(sh, /All matchups · Week \d+ Show games for Blake Bombers \(you\)[^]*? The Long Haulers Blake Bombers 28\.5 – 18\.0 Gride Blake Bombers 28\.5 – 30\.0 CBP Gride 18\.0 – 30\.0 CBP/, "every game, the team's first");
   await a.click({ "data-act": "scpick", "data-v": "0003|0002" });
-  t.match(text(a.html()), /All matchups · viewing GRID vs DBCA/, "the button says which league game is open");
+  t.match(text(a.html()), /All matchups ?GRID–DBCA ?NFL scores/, "the box says which league game is open");
   t.match(text(a.html()), /Gride 4-7 · 1 left · 30 min 18\.0 Proj 22\.5 Live CBP 6-5-1 · All played 30\.0 Proj –/, "any league game opens the same way");
   t.equal(a.W.posts.length, 0);
 });
@@ -238,17 +255,17 @@ const DIVLEAGUE = (divs) => ({ league: { ...FX.league.league, divisions: { divis
   franchises: { franchise: Object.entries(divs).map(([id, division]) => ({ id, name: "Team " + id, division })) } } });
 test("All matchups in division blocks: a division block is marked and barred; a division-vs-division block names both; no division data keeps one list", async () => {
   const a = await boot2({ league: DIVLEAGUE({ ...REST, "0010": "00", "0003": "01", "0002": "01" }) }); await a.click({ "data-act": "nav", "data-v": "league" }); await tick(60);
-  t.match(text(a.html()), /Non-division Ice Up Son! 1-1 vs Legion of Boom vs GRID/, "the team's own games: its division's record so far and whom it plays (Keith: \"see how your division is doing\")");
+  t.doesNotMatch(text(a.html()), /Non-division Ice Up Son!/, "Keith 12-06 layout D: no division caption on the landing; the record stays in All matchups");
   await a.click({ "data-act": "scall" });
   const h = a.html().split('aria-label="All matchups"')[1] || "", sh = text(h);
-  t.match(sh, /All matchups · Week \d+ Ice Up Son! vs Legion of Boom Ice Up Son! tied 1-1 Non-division Blake Bombers 28\.5 – 18\.0 Gride Blake Bombers 28\.5 – 30\.0 CBP Legion of Boom Division Gride 18\.0 – 30\.0 CBP/, "the viewed team's block first, its division on the left with its record so far; MFL's capitals shown as words");
+  t.match(sh, /All matchups · Week \d+ Show games for [^]*? Ice Up Son! vs Legion of Boom Ice Up Son! tied 1-1 Non-division Blake Bombers 28\.5 – 18\.0 Gride Blake Bombers 28\.5 – 30\.0 CBP Legion of Boom Division Gride 18\.0 – 30\.0 CBP/, "the viewed team's block first, its division on the left with its record so far; MFL's capitals shown as words");
   t.doesNotMatch(sh, /Legion of Boom (leads|trails|tied|won|lost)/, "only your division's block carries a record");
   t.match(h, /<section class="scblk dv" aria-label="Legion of Boom, division games"><div class="scbh">/, "the division block carries the bar");
   t.match(h, /<section class="scblk" aria-label="Ice Up Son! vs Legion of Boom, non-division games">/);
   t.match(h, /<span class="sctag dv">Division<\/span>/, "said in words, not color alone");
   await a.click({ "data-act": "scpick", "data-v": "0003|0002" }); t.match(text(a.html()), /Gride 4-7 · 1 left · 30 min 18\.0/, "a game in a block opens as before");
   const b = await boot2({ league: DIVLEAGUE({ ...REST, "0010": "01", "0003": "01", "0002": "01" }) }); await b.click({ "data-act": "nav", "data-v": "league" }); await tick(60);
-  t.match(text(b.html()), /Division Legion of Boom vs GRID/, "a division week");
+  t.match(text(b.html()), /All matchups NFL scores Scoring vs GRID/, "a division week: no caption either");
   await b.click({ "data-act": "scall" });
   const lob = (b.html().split('aria-label="Legion of Boom, division games"')[1] || "").split("</section>")[0];
   t.equal((lob.match(/data-act="scpick"/g) || []).length, 3, "one division block holds all three of its games");
@@ -271,10 +288,10 @@ test("A three-on-three block lists each team's games together (MFL interleaves t
   // your division's record: leads / trails while games are live, won / lost once all are final, nothing before kickoff
   const SC = req(path.join(SRC, "lib/scores.js"));
   const fake = (pts, st) => ({ source: "live", LS: { matchupState: () => st, outcome: (src, X, Y) => st === "pre" ? "" : X.live === Y.live ? "tied" : X.live > Y.live ? (st === "final" ? "won" : "winning") : (st === "final" ? "lost" : "losing") }, team: (f) => ({ live: pts[f] || 0 }) });
-  const blk = { games: [["0010", "0005"], ["0008", "0002"], ["0012", "0006"]] };
-  t.equal(SC.tally(fake({ "0010": 9, "0008": 9, "0002": 1 }, "live"), blk).verb + " " + SC.tally(fake({ "0010": 9, "0008": 9, "0002": 1 }, "live"), blk).rec, "leads 2-0-1");
-  t.equal(SC.tally(fake({ "0005": 9, "0002": 9, "0012": 1 }, "final"), blk).verb, "lost");
-  t.equal(SC.tally(fake({}, "pre"), blk), null, "no record before any game starts");
+  const blk = { games: [["0010", "0005"], ["0008", "0002"], ["0012", "0006"]] }, TS = { model: { week: 13 }, sc: { wk: null } };
+  t.equal(SC.tally(TS, fake({ "0010": 9, "0008": 9, "0002": 1 }, "live"), blk).verb + " " + SC.tally(TS, fake({ "0010": 9, "0008": 9, "0002": 1 }, "live"), blk).rec, "leads 2-0-1");
+  t.equal(SC.tally(TS, fake({ "0005": 9, "0002": 9, "0012": 1 }, "final"), blk).verb, "lost");
+  t.equal(SC.tally(TS, fake({}, "pre"), blk), null, "no record before any game starts");
   t.deepEqual(B[0].games.map((g) => g.join("-")), ["0010-0005", "0010-0002", "0010-0006", "0008-0005", "0008-0002", "0008-0006", "0012-0005", "0012-0002", "0012-0006"]);
   t.equal(a.W.posts.length, 0);
 });
@@ -348,7 +365,7 @@ test("Scores week picker (Keith 2026-11-28): current week, played weeks folded; 
   const lives = () => a.W.liveReads.length, before = lives();
   await a.click({ "data-act": "scweek", "data-v": String(pw) }); await tick(60);
   const tx = text(a.html());
-  t.match(tx, new RegExp("League Week " + pw + " · final"), "the header says which week, final (🔍 opens Players, R22)");
+  t.match(tx, new RegExp("League Week " + pw + " ?▾ · final"), "the header says which week, final; the week is the picker (Keith 12-06 layout D)");
   t.match(a.html(), new RegExp('aria-label="Week ' + pw + ', final\\. Change week"'));
   t.match(tx, /vs GRID 20\.5–10\.0/, "MFL's final results for that week");
   t.equal(lives(), before, "no live-scoring read for a played week");
@@ -364,7 +381,7 @@ test("Scores week picker (Keith 2026-11-28): current week, played weeks folded; 
 
 test("NFL scores (Keith 2026-11-28, from ESPN's sheet): the week's NFL games, live first, then to come, then final; the clock, the winner, your starters per game; records from finals", async () => {
   const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "league" }); await tick(60);
-  t.match(a.html(), /<button class="link" data-act="scnfl">NFL scores<\/button>/);   // D-03: a link on the Scores links line
+  t.match(a.html(), /<button class="scl" data-act="scnfl"><b>NFL scores<\/b><\/button>/);   // D-03: a link on the Scores links line
   await a.click({ "data-act": "scnfl" }); await tick(40);
   const sh = a.html().split('aria-label="NFL scores"')[1] || "", tx = text(sh);
   t.match(tx, /NFL scores · Week \d+ Close Live Bills 14 Chiefs 10 Live · 20 min left Still to play Steelers Browns 1 starter of yours Final Seahawks 20 49ers 27 Final 2 starters of yours/, "live, then to come, then final; away team first; your starters per game (Judkins CLE; Purdy SF and Shaheed SEA)");
@@ -438,7 +455,7 @@ test("Scoring settings (Keith 2026-11-28: \"a scoring settings page accessible f
     P("CC", "Receptions", "RB", R(0, 99, "0–99"), { kind: "each", value: 0.8 }), P("CC", "Receptions", "TE", R(0, 99, "0–99"), { kind: "each", value: 1.5 }), P("CC", "Receptions", "QB|WR|DT|CB", R(0, 99, "0–99"), { kind: "each", value: 1 }),
     P("TK", "Tackles", "DT", R(0, 99, "0–99"), { kind: "each", value: 1.5 }), P("TK", "Tackles", "CB", R(0, 99, "0–99"), { kind: "each", value: 1.3 })] };
   const a = await boot2({ rules }); await a.click({ "data-act": "nav", "data-v": "league" }); await tick(60);
-  t.match(a.html(), /<button class="link" data-act="scnfl">NFL scores<\/button><button class="link" data-act="scrules">Scoring settings<\/button><\/div>/, "beside NFL scores on Scores (the links line, D-03)");
+  t.match(a.html(), /<button class="scl" data-act="scnfl"><b>NFL scores<\/b><\/button><button class="scl" data-act="scrules"><b>Scoring<\/b><\/button><\/div>/, "beside NFL scores on Scores (the links line, D-03)");
   t.equal(a.W.rulesReads.length, 0, "not read until opened");
   await a.click({ "data-act": "scrules" }); await tick(40);
   const sh = a.html().split('aria-label="Scoring settings"')[1] || "", tx = text(sh);
@@ -593,7 +610,7 @@ test("Beta target (Keith 11-29, read/write on the real league): the production w
   // Keith 2026-12-03 ("Get rid of the real league nonsense up top"): no bar on the live Beta, only the notch's room
   t.doesNotMatch(text(a.html()), /real league|moves are real/i, "no real-league bar"); t.match(a.html(), /<div class="envbar bare" aria-hidden="true"><\/div>/);
   await a.click({ "data-act": "nav", "data-v": "league" }); await tick(60);
-  t.match(a.html(), /<button class="link" data-act="scnfl">NFL scores<\/button><\/div>/, "no Scoring settings (its route isn't on production yet)"); t.doesNotMatch(a.html(), /data-act="scrules"/);
+  t.match(a.html(), /<button class="scl" data-act="scnfl"><b>NFL scores<\/b><\/button><\/div>/, "no Scoring settings (its route isn't on production yet)"); t.doesNotMatch(a.html(), /data-act="scrules"/);
   await a.click({ "data-act": "scnfl" }); await tick(40);
   t.equal(a.W.espnReads.length, 0, "ESPN's scoreboard route isn't asked for");
   t.match(text(a.html()), /Scores: MFL\./, "MFL's schedule, said plainly");
@@ -619,7 +636,7 @@ test("All-Play (Keith 2026-12-07): a team opens to its starters inside the table
   await a.click({ "data-act": "scapteam", "data-v": "0010" });
   let h = a.html();
   t.match(h, /data-act="scapteam" data-v="0010" aria-expanded="true"/);
-  t.match(text(h), /Blake Bombers 28\.5 43\.8 1-1 QB B\. Purdy QB · SF Final \(W\) 27-20 20\.5 Pregame 18\.0/, "his starters under his row, labeled as in the matchup");
+  t.match(text(h), /Blake Bombers 28\.5 43\.8 1-1 QB B\. Purdy QB · SF W 27-20 20\.5 Final Pregame 18\.0/, "his starters under his row, labeled as in the matchup");
   t.match(h, /data-act="scprof" data-pid="[0-9]+" data-x="1"/);
   await a.click({ "data-act": "scapbench" }); t.match(text(a.html()), /Bench not counted ▾ BN /);
   await a.click({ "data-act": "scapteam", "data-v": "0003" });
@@ -651,24 +668,33 @@ test("Bench folds away, All-Play by live and by projection, and the team picker"
   t.doesNotMatch(text(a.html()), /W\. Anderson DL · HOU/, "the bench is folded by default");
   await a.click({ "data-act": "scbench" }); t.match(text(a.html()), /W\. Anderson DL · HOU/, "one tap opens it");
   await a.click({ "data-act": "scbench" }); t.doesNotMatch(text(a.html()), /W\. Anderson DL · HOU/, "and folds it again");
+  t.match(a.html(), /<button class="scl" data-act="scapfull" aria-label="All-Play: 2nd of 3, 1-1\. Open the full table"><b>All-Play<\/b><small>2nd · 1-1<\/small><\/button>/, "layout D: All-Play is the first link, with the rank and record");
   await a.click({ "data-act": "scapfull" });
   const ap = sec(a.html(), "tap a team for its starters");
   t.match(ap, /# Team Live Proj Record 1 CBP 30\.0 30\.0 2-0 2 Blake Bombers 28\.5 43\.8 1-1 3 Gride 18\.0 22\.5 0-2/, "both columns, by live points");
   await a.click({ "data-act": "scap", "data-v": "proj" });
   t.match(sec(a.html(), "tap a team for its starters"), /1 Blake Bombers 28\.5 43\.8 2-0 2 CBP 30\.0 30\.0 1-1 3 Gride 18\.0 22\.5 0-2/, "by projection");
   await a.click({ "data-act": "scallclose" });
-  await a.change({ "data-act": "scteam" }, "0003");
+  t.doesNotMatch(a.html(), /data-act="scteam"/, "no team picker on the landing (Keith 12-06)");
+  await a.click({ "data-act": "scall" }); t.match(text(a.html().split('aria-label="All matchups"')[1] || ""), /Show games for/, "the team picker lives in All matchups");
+  await a.change({ "data-act": "scteam" }, "0003"); t.doesNotMatch(a.html(), /aria-label="All matchups"/, "picking a team closes the sheet");
   const h = a.html(), ch = [...h.matchAll(/data-act="scmu" data-v="([0-9|]+)"/g)].map((m) => m[1]);
   t.deepEqual(ch, ["0003|0002", "0003|0010"], "Gride's games, Gride on the left"); t.match(h, /class="scg on" data-act="scmu" data-v="0003\|0002"/);
   t.match(text(h), /Gride 4-7 · 1 left · 30 min 18\.0 Proj 22\.5 Live CBP 6-5-1/);
 });
 
-test("Refresh: every 30 s while a game is live and the screen is up; none on Team, none once every game is final", async () => {
+test("Refresh: every 30 s while a game is live and a screen with points is up (Team › Lineup included); none elsewhere on Team, none once every game is final", async () => {
   const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "home" }); await tick(40);
   t.ok(a.W.timers.includes(30000), "a live game: check again in 30 s");
-  const n = a.W.timers.length; await a.click({ "data-act": "nav", "data-v": "team" }); await tick(20); t.equal(a.W.timers.length, n, "Team is not a scores screen: no timer");
-  const b = await boot2({ live: LIVE({ meFinal: true }) }); await b.click({ "data-act": "nav", "data-v": "home" }); await tick(40);
+  const n = a.W.timers.filter((x) => x === 30000).length; await a.click({ "data-act": "nav", "data-v": "team" }); await tick(40);
+  t.ok(a.W.timers.filter((x) => x === 30000).length > n, "Team › Lineup shows live points (parity item 2): the same 30 s refresh");
+  const m = a.W.timers.filter((x) => x === 30000).length; await a.click({ "data-act": "sub", "data-v": "contracts" }); await tick(40);
+  t.equal(a.W.timers.filter((x) => x === 30000).length, m, "Contracts shows no points: no new timer");
+  const b = await boot2({ live: LIVE({ meFinal: true }), schedFinal: true }); await b.click({ "data-act": "nav", "data-v": "home" }); await tick(40);
   t.equal(b.W.timers.filter((x) => x === 30000).length, 0, "every game final: no refresh");
+  // Keith 12-06 (overtime): MFL's clock at 0 alone is not final; with the NFL schedule still showing a game to play, the verdict waits
+  const b2 = await boot2({ live: LIVE({ meFinal: true }) }); await b2.click({ "data-act": "nav", "data-v": "home" }); await tick(40);
+  t.match(text(b2.html()), /vs Gride 40\.5–20\.0 Proj [0-9.]+–[0-9.]+ Winning/, "not confirmed over: Winning, not Won");
   t.match(text(b.html()), /vs Gride 40\.5–20\.0 Proj [0-9.]+–[0-9.]+ Won/, "final words");
 });
 
@@ -703,7 +729,7 @@ test("Tap a score: MFL's stat lines behind it, grouped as the current app shows 
 test("Keith 2026-12-06 (Sonny Styles, Week 13): the row and the stat sheet give ONE projected finish, built on the live score; a freshness line when the stat lines differ; the open sheet re-reads its lines", async () => {
   const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "league" }); await tick(40); await a.click({ "data-act": "scmx" });
   // Shaheed: live 8.0, pregame projection 16.0, 20 of 60 minutes left -> 8.0 + 16 x 20/60 = 13.3, on the row, labeled
-  t.match(text(a.html()), /R\. Shaheed WR · SEA Live 20-27 · 20 min left 8\.0 Proj 13\.3/);
+  t.match(text(a.html()), /R\. Shaheed WR · SEA Q3 5:00 · 20-27 8\.0 Live Proj 13\.3/);
   await a.click({ "data-act": "scbd", "data-pid": "16080" }); await tick(30);
   const tx = text(a.html());
   // the fixture's stat lines total 20.5 while the live score says 8.0: the two MFL reads disagree, as Styles's 10.5 and 10.0 did
@@ -1181,12 +1207,13 @@ test("R33 contractWrites false: the MYM and Extend chips open his Contract tab, 
 });
 
 // ---- #1572 Codex finding 2 (2026-12-02): writes false (the Beta REVIEW copy only): the whole page is view only, whatever sign-in is stored ----
-test("#1572 phone review: the card's tabs are Contract | Performance | Schedule | (News) | More, and the chosen tab survives Reload and a page reload", async () => {
+test("#1572 phone review: the card's tabs are Contract | Stats | Schedule | (News) | More, and the chosen tab survives Reload and a page reload", async () => {
   const tabsOf = (h) => [...h.matchAll(/<button role="tab" data-act="ptab" data-v="([a-z]+)" aria-selected="(true|false)">/g)].map((m) => m[1] + (m[2] === "true" ? "*" : ""));
   let a = await boot2({ realHistory: true });
   await a.click({ "data-act": "card", "data-pid": "13299" }); await tick(30);
   const first = tabsOf(a.html());
   t.equal(first[0], "contract*", "Contract all the way left, and a rostered player opens on it");
+  t.match(a.html(), /data-act="ptab" data-v="perf" aria-selected="false">Stats<\/button>/, "Keith 2026-12-07: the tab reads Stats");
   t.deepEqual(first.map((x) => x.replace("*", "")).filter((x) => x !== "news"), ["contract", "perf", "sched", "more"]);
   if (first.some((x) => x.startsWith("news"))) t.equal(first.map((x) => x.replace("*", "")).indexOf("news"), 3, "News, where it exists, sits before More");
   await a.click({ "data-act": "ptab", "data-v": "sched" }); await tick(20);
@@ -1203,7 +1230,7 @@ test("#1572 phone review: the card's tabs are Contract | Performance | Schedule 
 
 test("#1572 phone review (Kirk Cousins): eligibility, price and what this copy can do are three separate lines; none is inferred from the chip", async () => {
   // George Kittle in this fixture is Cousins's case on 2026-12-02: traded in, final year, no price rows in the roster read (extension_previews: [])
-  const facts = (h) => text(h).replace(/^[\s\S]*?Actions /, "").replace(/ (Drop|Contract Performance)[\s\S]*$/, "");
+  const facts = (h) => text(h).replace(/^[\s\S]*?Actions /, "").replace(/ (Drop|Contract Stats)[\s\S]*$/, "");
   let a = await cxBoot({ beta: true, cfg: { contractWrites: false, writes: false } });
   await a.click({ "data-act": "card", "data-pid": "13299", "data-tab": "contract" }); await tick(30);
   t.match(facts(a.html()), /^Extend open until [A-Z][a-z]{2} \d{1,2}, 2026, \d{1,2}:\d{2} [AP]M ET · \d+d left Traded for: 4 weeks from the trade to extend\. No extension price for him yet, so it can’t be sent from here\. This review copy can’t send anything\.$/,
@@ -1388,7 +1415,7 @@ test("Extend R17b: the build takes the phone app's Extend file minus exactly its
 
 // ───────────────────────── Players (R22, Keith 2026-11-30 "go": search plus stat leaders) ─────────────────────────
 test("Players: the 🔍 in every heading opens the season's leaders (UPS points from MFL), each row naming its UPS team or FA; one read each, nothing sent", async () => {
-  const a = await boot2(); a.W.rosteredScores = true;
+  const a = await boot2({ finished: true });
   t.match(a.html(), /data-act="nav" data-v="home" aria-current="page"/, "the app opens on Home (Keith 2026-12-03)");
   await a.click({ "data-act": "nav", "data-v": "team" }); await tick(20);
   t.match(a.html(), /<h1>Team<\/h1><button class="ib" data-act="find" aria-label="Find a player"><svg class="gear"[^]*?<\/svg><\/button>/, "the Team heading carries the search button (players only since D2, 11-30)");
@@ -1397,10 +1424,11 @@ test("Players: the 🔍 in every heading opens the season's leaders (UPS points 
   await a.click({ "data-act": "find" }); await tick(40);
   const h = a.html(), tx = text(h);
   t.match(h, /<h1>Players<\/h1>/); t.match(h, /<input id="fdq" type="search" placeholder="Search all players"/);
-  t.match(tx, /Leaders · UPS points · as of/);
+  t.match(tx, /Leaders · UPS points · through Week 10/);
   t.match(tx, /Player ▾Season PPG 1 Brock Purdy QB · SF · Bomb 200\.0 20\.0 2 Ronnie Quiet RB · CIN · FA 95\.0 9\.5 3 Josh Allen QB · BUF · Bomb 40\.0 8\.0 3 Mason Rudolph QB · PIT · FA 40\.0 4\.0/, "ranked by season points (tied players share a rank); the UPS team, or FA");
   t.doesNotMatch(tx, /New York Giants|Giants, New York/, "team defenses never show");
-  t.deepEqual([...new Set(a.W.seasonReads)].sort(), ["AVG", "YTD"], "one season read and one per-game read");
+  t.deepEqual([...new Set(a.W.seasonReads)].filter((w) => !/^\d+$/.test(w)), [], "the weekly scores, never MFL's YTD or AVG (they count a week in progress)");
+  t.doesNotMatch(tx, /233\.0|98\.0|51\.3/, "Week 11 is in no total");
   t.match(h, /data-act="card" data-pid="15698" data-x="1">Brock Purdy</, "a name opens the shared player profile");
   await a.click({ "data-act": "fdsort", "data-v": "ppg" }); t.match(text(a.html()), /Player Season ▾PPG 1 Brock Purdy .* 2 Ronnie Quiet .* 3 Josh Allen .* 4 Mason Rudolph/, "PPG sort");
   await a.click({ "data-act": "fdpos", "data-v": "QB" }); t.match(text(a.html()), /QB leaders/); t.doesNotMatch(text(a.html()), /Ronnie Quiet/, "QB only");
@@ -1409,21 +1437,24 @@ test("Players: the 🔍 in every heading opens the season's leaders (UPS points 
 });
 
 test("Players: typing searches every player in MFL's list, rostered or free agent, by first or last name; no match says so", async () => {
-  const a = await boot2(); await a.click({ "data-act": "find" }); await tick(40);
+  const a = await boot2({ finished: true }); await a.click({ "data-act": "find" }); await tick(40);
   await a.type("fdq", "allen"); let tx = text(a.html());
   t.match(tx, /\d+ players? /); t.match(tx, /Josh Allen QB · BUF · Bomb/, "a rostered player"); t.doesNotMatch(tx, /Leaders/);
   await a.type("fdq", "brandon aiy"); tx = text(a.html());
-  t.match(tx, /1 player Player ▾Season PPG Brandon Aiyuk WR · WAS · FA — —/, "a free agent with no season points yet: dashes, never 0");
+  t.match(tx, /1 player · through Week 10 Player ▾Season PPG Brandon Aiyuk WR · WAS · FA — —/, "a free agent with no season points yet: dashes, never 0");
   await a.type("fdq", "aiyuk, br"); t.match(text(a.html()), /Brandon Aiyuk/, "MFL's Last, First order works too");
   await a.type("fdq", "zzz");
   t.equal(a.ctx.UPS2027.finder.rankAt([{ pts: 9 }, { pts: 5 }, { pts: 5 }, { pts: null }], 2, "pts"), 2, "a tie shares the rank"); t.equal(a.ctx.UPS2027.finder.rankAt([{ pts: null }], 0, "pts"), "—"); t.match(text(a.html()), /No player matches “zzz”\./);
 });
 
 test("Players: a failed read says so with Try again, which reads again", async () => {
-  const a = await boot2(); a.W.seasonFail = true;
+  const a = await boot2({ finished: true }); a.W.seasonFail = true;
   await a.click({ "data-act": "find" }); await tick(40);
   t.match(text(a.html()), /Couldn’t read MFL’s players or season points\. Try again/);
-  a.W.seasonFail = false; a.W.rosteredScores = true;
+  await a.type("fdq", "allen");
+  t.match(text(a.html()), /Josh Allen QB · BUF · Bomb — —/, "a name is still found, with dashes, while the season can't be read");
+  await a.type("fdq", "");
+  a.W.seasonFail = false;
   await a.click({ "data-act": "fdretry" }); await tick(40);
   t.match(text(a.html()), /1 Brock Purdy QB · SF · Bomb 200\.0/);
 });
@@ -1589,13 +1620,17 @@ test("D5: the position chips wrap (no sideways scroll) on Market and Players", (
   for (const f of ["market.js", "finder.js"]) t.match(fs.readFileSync(path.join(SRC, "lib", f), "utf8"), /<div class="mkchips" role="group" aria-label="Position">/, f + " uses the shared chips");
 });
 
-test("site review D-03: Scores puts one context row (team, week), the team's games and one line of links above the matchup", async () => {
+test("site review D-03 + Keith 12-06 layout D: one quiet line of links, the team's games, then the matchup; the header week is the picker", async () => {
   const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "home" }); await tick(40); await a.click({ "data-act": "scopen" }); await tick(40);
   const h = a.html(), at = (re) => h.search(re);
-  const ctx = at(/<div class="ctxbar scctx"><select id="scteam" class="mksel" data-act="scteam" aria-label="Team">/), games = at(/class="scgames"/), links = at(/<div class="sclinks">/), mu = at(/class="card scmu"/);
-  t.ok(ctx >= 0 && ctx < games && games < links && links < mu, "context row, games, links, then the matchup (" + [ctx, games, links, mu].join(" < ") + ")");
-  t.match(h, /<div class="sclinks"><button class="link scapl" data-act="scapfull" aria-label="All-Play: 2nd of 3, 1-1\. Open the table"><span>All-Play<small>2nd · 1-1<\/small><\/span><\/button><button class="link scallb" data-act="scall">All matchups<\/button><button class="link" data-act="scnfl">NFL scores<\/button>/);
-  t.doesNotMatch(h, /class="scbtns"|<label class="mkh" for="scteam">/, "no full-width buttons or separate Team label above the score");
+  const links = at(/<div class="sclinks">/), games = at(/class="scgames"/), mu = at(/class="card scmu"/);
+  t.ok(links >= 0 && links < games && games < mu, "links, games, then the matchup (" + [links, games, mu].join(" < ") + ")");
+  t.match(h, /<div class="sclinks"><button class="scl" data-act="scapfull"[^>]*><b>All-Play<\/b><small>[^<]+<\/small><\/button><button class="scl" data-act="scall"><b>All matchups<\/b><\/button><button class="scl" data-act="scnfl"><b>NFL scores<\/b><\/button>/, "All-Play, All matchups, NFL scores as boxes (Keith 12-06)");
+  t.doesNotMatch(h, /ctxbar scctx|data-act="scteam"|class="scbtns"|class="scgcap"|class="scic"|data-act="scmx"/, "no picker row, caption, team icons or Details bar");
+  t.match(h, /<button class="scwk" data-act="scweeks" aria-label="Week \d+, current\. Change week">Week \d+<span class="go" aria-hidden="true">▾<\/span><\/button>/, "the header's Week is the week picker");
+  await a.click({ "data-act": "scweeks" }); t.match(a.html(), /aria-label="Choose a week"/, "and opens the week sheet");
+  const css = fs.readFileSync(path.join(SRC, "styles.css"), "utf8");
+  t.match(css, /\.scg\.on\{border:2px solid var\(--ac\)/, "the open game has a blue outline"); t.match(css, /\.scl\{[^}]*border:1px solid var\(--bd\);border-radius:10px/, "the links are boxes");
 });
 
 test("Keith 2026-12-06: a projection that can't be read is a dash everywhere it would show, never the points repeated as a projection", async () => {
@@ -1621,7 +1656,7 @@ test("Keith 2026-12-06: one clock on the stat sheet while a game runs; a failed 
   await a.click({ "data-act": "nav", "data-v": "league" }); await tick(40); await a.click({ "data-act": "scmx" });
   await a.click({ "data-act": "scbd", "data-pid": "16080" }); await tick(30);
   let tx = text(a.html());
-  t.match(tx, /WR · SEA · Week \d+ · Live · 20 min left/, "live scoring's clock, the same read as the points");
+  t.match(tx, /WR · SEA · Week \d+ · Live · Q3 5:00/, "live scoring's clock, the same read as the points");
   t.doesNotMatch(tx, /4th Quarter|09:34|Remaining/, "MFL's report clock, from another read, is not shown beside it");
   t.doesNotMatch(tx, /Couldn’t refresh the stat lines/);
   const n = a.W.detail.length; a.W.detailFail = true;
@@ -1633,6 +1668,227 @@ test("Keith 2026-12-06: one clock on the stat sheet while a game runs; a failed 
   await b.click({ "data-act": "scbd", "data-pid": "15698" }); await tick(30);
   t.match(text(b.html()), /SFO 27, SEA 20/, "a line with no running clock stays");
   t.equal(a.W.posts.length + b.W.posts.length, 0);
+});
+
+test("Keith 2026-12-06, with the live labels: the sheet's title shows what the row shows before kickoff, and follows the row's state at a 0 clock", async () => {
+  const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "league" }); await tick(40);
+  await a.click({ "data-act": "scbd", "data-pid": "17051" }); await tick(30);
+  t.match(a.html(), /<h3>[^<]*Judkins · –<\/h3>/, "an unplayed game is a dash on the row and in the title, not 0.0");
+  t.match(text(a.html()), /Pregame proj 10\.0 · not played yet/);
+  // Moore's clock reads 0 while MFL's NFL schedule still has his game running: the row says End Q4 and "Proj", so the sheet isn't "over" either
+  const live = LIVE(); live.liveScoring.matchup[0].franchise[1].players.player[1].gameSecondsRemaining = "0";
+  const b = await boot2({ live }); await b.click({ "data-act": "nav", "data-v": "league" }); await tick(40);
+  t.match(text(b.html()), /3\.0 End Q4 Proj 3\.0|End Q4 3\.0 Proj 3\.0|3\.0 Proj 3\.0 [^]*End Q4/, "the row: not final, projected finish is the points");
+  await b.click({ "data-act": "scbd", "data-pid": "13635" }); await tick(30);
+  const tx = text(b.html());
+  t.match(tx, /Projected finish 3\.0 · Pregame proj 9\.0 · -6\.0 since kickoff/, "the sheet agrees with the row");
+  t.doesNotMatch(tx, /Pregame proj 9\.0 · -6\.0 below/);
+  t.equal(a.W.posts.length + b.W.posts.length, 0);
+});
+
+// Parity batch "Team, Lineup, Scores, and player stats" item 2 (Keith 2026-12-06): "Show the starters' actual total prominently, with projected
+// finish below. On player rows, put actual points above projection. Use a dash before kickoff ... Use the same player/week data and refresh path
+// as Scores. Keep Live, Final, and Locked clear, since game status and lineup lock answer different questions."
+const lineupRow = (h, name) => text(h.split('<div class="rx').filter((x) => x.includes(">" + name + "<"))[0] || "").replace(/^[^>]*>/, "").trim();
+const openLineup = async (a) => { await a.click({ "data-act": "nav", "data-v": "team" }); await tick(80); };
+
+test("Team › Lineup: the starters' total over the projected finish, and each row's points over its projection, are Scores' own numbers from Scores' one read", async () => {
+  const a = await boot2(); await openLineup(a);
+  t.match(a.html(), /<div class="lsn"><b aria-label="28\.5 points">28\.5<\/b><small class="mu">Proj 43\.8[^<]*<\/small><\/div>/, "the same 28.5 and 43.8 as the Scores header and Home");
+  t.doesNotMatch(text(a.html()), /Starting lineup · \d+\/18 · Proj\./, "the older projection-only total isn't repeated beside it");
+  t.match(lineupRow(a.html(), "Brock Purdy"), /SF · 🔒 Locked Final W 27-20 .*20\.5 Pregame 18\.0/);
+  t.match(lineupRow(a.html(), "Rashid Shaheed"), /SEA(?: · 🔒 Locked)? Live Q3 5:00 · 20-27 .*8\.0 Proj 13\.3/);
+  t.match(lineupRow(a.html(), "Quinshon Judkins"), /v PIT.*– Proj 10\.0/, "not played: a dash, not 0.0");
+  t.doesNotMatch(lineupRow(a.html(), "Quinshon Judkins"), /Live|Final|Locked/);
+  t.doesNotMatch(a.html(), /&lt;span|&lt;b /, "no markup printed as text");
+  t.equal(a.W.liveReads.length, 1, "one live-scoring read, shared with Home and Scores");
+  await a.click({ "data-act": "scbd", "data-cur": "1", "data-pid": "16080" }); await tick(60);
+  t.match(text(a.html()), /Rashid Shaheed · 8\.0 WR · SEA · Week 11 · Live[^]*Projected finish 13\.3 · Pregame proj 16\.0/, "tapping the points opens Scores' stat sheet with the row's numbers");
+  t.equal(a.W.posts.length, 0);
+});
+
+test("Team › Lineup: Locked is said apart from Live and Final, and a past week picked on Scores doesn't leak into the lineup", async () => {
+  const a = await boot2(); await openLineup(a);
+  t.match(lineupRow(a.html(), "Jonah Coleman"), /🔒 Locked/, "his game is final on the games read");
+  t.doesNotMatch(lineupRow(a.html(), "Derrick Henry"), /Locked/, "scheduled: open");
+  await a.click({ "data-act": "nav", "data-v": "league" }); await tick(40); await a.click({ "data-act": "scweek", "data-v": "10" }); await tick(40);
+  await openLineup(a);
+  t.match(text(a.html()), /Starters’ points Week 11 · updated [^]*? 28\.5 Proj 43\.8/, "still this week");
+});
+
+test("Team › Lineup: before any starter plays the total is a dash; a failed live read says so and keeps the projections", async () => {
+  const pre = LIVE(); for (const m of pre.liveScoring.matchup) for (const f of m.franchise) { f.score = "0"; f.playersCurrentlyPlaying = "0"; for (const p of f.players.player) { p.score = "0"; p.gameSecondsRemaining = "3600"; } }
+  const a = await boot2({ live: pre }); await openLineup(a);
+  t.match(a.html(), /<b aria-label="No starter has played yet">–<\/b><small class="mu">Proj /);
+  t.match(lineupRow(a.html(), "Brock Purdy"), /– Proj 18\.0/);
+  const b = await boot2({ liveFail: true }); await openLineup(b);
+  t.match(text(b.html()), /Couldn’t read live points\. Projections are shown below\. Try again/);
+  t.doesNotMatch(b.html(), /class="rt lpt/, "no points column without the read");
+  const c = await boot2({ noProj: true }); await openLineup(c);
+  t.match(c.html(), /<b aria-label="28\.5 points">28\.5<\/b><small class="mu">Proj –<\/small>/);
+  t.match(lineupRow(c.html(), "Rashid Shaheed"), /8\.0 Proj –/);
+});
+
+test("Team › Lineup: an unsubmitted change keeps MFL's points and says its projection is with your changes", async () => {
+  const a = await boot2(); await openLineup(a);
+  const slot = [...a.html().matchAll(/data-act="plan" data-v="([^"]+)" aria-label="OFX1/g)].map((m) => m[1])[0];
+  t.ok(slot, "OFX1 (Derrick Henry, not yet kicked off) can be changed");
+  await a.click({ "data-act": "plan", "data-v": slot }); await tick(20); await a.click({ "data-act": "planbench" }); await tick(40);
+  t.match(a.html(), /<b aria-label="28\.5 points">28\.5<\/b><small class="mu">Proj [0-9.]+ with your changes/);
+});
+
+test("lock: a games read taken before kickoff locks once the kickoff passes; a later read keeps MFL's status", async () => {
+  const PL = (await import(pathToFileURL(path.join(SRC, "lib", "planner.js")).href)).default;
+  const ko = 1795716000, p = { id: "1", nflTeam: "CLE", status: "active" };
+  const S = (nowMs, at) => ({ nowMs, intel: { mu: { 11: { state: "ok", at, data: { games: { CLE: { status: "scheduled", kickoff: ko } } } } } } });
+  t.equal(PL.lockOf(S(ko * 1000 - 1000, ko * 1000 - 9e5), p, 11).locked, false, "before kickoff");
+  t.deepEqual(PL.lockOf(S(ko * 1000 + 1000, ko * 1000 - 9e5), p, 11), { locked: true, why: "His game has started" });
+  t.equal(PL.lockOf(S(ko * 1000 + 36e5, ko * 1000 + 6e5), p, 11).locked, false, "read ten minutes after kickoff: MFL's own status stands");
+});
+
+// Parity batch item 3 (Keith 2026-12-06): "Use the selected week's projection on future lineups. Show a dash when the selected week has no
+// projection. Share projection freshness across connected screens and avoid duplicate refreshes."
+const WK = Number(FX.current_lineup_week.week), NEXT = WK + 1;
+const NEXTLINEUP = { weeklyResults: { week: String(NEXT), matchup: [{ franchise: [{ id: "0010", player: [{ id: "15698", status: "starter" }, { id: "16080", status: "starter" }, { id: "17051", status: "starter" }] }, { id: "0003" }] }] } };
+const openLater = async (a) => { await openLineup(a); await a.click({ "data-act": "pickweek", "data-v": String(NEXT) }); await tick(120); };
+const reads = (a, w) => a.W.projReads.filter((x) => x === String(w)).length;
+
+test("A later week shows that week's projections on the rows, the total and the swap list; never this week's", async () => {
+  const a = await boot2({ future: true, nextWeekly: NEXTLINEUP, projWeeks: { [NEXT]: [{ id: "15698", score: "22.4" }, { id: "16080", score: "3.3" }] } });
+  await openLater(a);
+  t.match(lineupRow(a.html(), "Brock Purdy"), /Proj\. 22\.4/, "next week's 22.4, not this week's 18.0");
+  t.match(lineupRow(a.html(), "Rashid Shaheed"), /Proj\. 3\.3/);
+  t.match(lineupRow(a.html(), "Quinshon Judkins"), /Proj\. —/, "MFL has none for him that week: a dash, though it has one this week");
+  t.match(text(a.html()), /Starting lineup · 3\/18 · Proj\. 25\.7 \(1 without\)/);
+  t.doesNotMatch(text(a.html()), /Proj\. 18\.0|Proj 18\.0|No Week 12 projection yet/);
+  t.equal(reads(a, NEXT), 1, "one read for that week");
+  await a.click({ "data-act": "plan", "data-v": "SFX" }); await tick(40);
+  const sheet = text(a.html().split('aria-label="Plan a lineup change"')[1] || "");
+  t.match(sheet, /Brock Purdy[^]*?Proj\. 22\.4/, "the swap list: that week's number");
+  t.doesNotMatch(sheet, /18\.0/);
+  t.equal(a.W.posts.length, 0);
+});
+
+test("A later week with no projections says so, with dashes; a failed read says that instead and Try again reads it", async () => {
+  const a = await boot2({ future: true, nextWeekly: NEXTLINEUP, projWeeks: { [NEXT]: [] } });
+  await openLater(a);
+  t.match(text(a.html()), new RegExp("No Week " + NEXT + " projection yet\\."));
+  t.match(text(a.html()), /Starting lineup · 3\/18 · Proj\. —/);
+  t.match(lineupRow(a.html(), "Brock Purdy"), /Proj\. —/);
+  const b = await boot2({ future: true, nextWeekly: NEXTLINEUP });
+  await openLineup(b); b.W.projFail = true; await b.click({ "data-act": "pickweek", "data-v": String(NEXT) }); await tick(120);
+  t.match(text(b.html()), new RegExp("Week " + NEXT + " projections didn’t load\\. Try again"));
+  t.doesNotMatch(text(b.html()), new RegExp("No Week " + NEXT + " projection yet"));
+  b.W.projFail = false; await b.click({ "data-act": "projretry" }); await tick(120);
+  t.match(lineupRow(b.html(), "Brock Purdy"), /Proj\. 18\.0/);
+  t.doesNotMatch(text(b.html()), /didn’t load/);
+});
+
+test("One projection read is shared by Lineup, Home, Scores and Market; five minutes later the next screen refreshes it once", async () => {
+  const a = await boot2(); await openLineup(a);
+  await a.click({ "data-act": "nav", "data-v": "home" }); await tick(60);
+  await a.click({ "data-act": "nav", "data-v": "league" }); await tick(60);
+  await a.click({ "data-act": "nav", "data-v": "market" }); await tick(80);
+  await openLineup(a);
+  t.equal(reads(a, WK), 1, "asked once for all of them");
+  a.W.skew = 4 * 60 * 1000;
+  await a.click({ "data-act": "nav", "data-v": "market" }); await tick(80); await openLineup(a);
+  t.equal(reads(a, WK), 1, "still fresh at four minutes");
+  a.W.projWeeks[WK] = [{ id: "15698", score: "18" }, { id: "16080", score: "16" }, { id: "17051", score: "11.4" }];
+  a.W.skew = 5 * 60 * 1000 + 1000;
+  await a.click({ "data-act": "nav", "data-v": "league" }); await tick(80);
+  t.equal(reads(a, WK), 2, "past five minutes: one more read");
+  await openLineup(a);
+  t.match(lineupRow(a.html(), "Quinshon Judkins"), /– Proj 11\.4/, "and Lineup shows what Scores just read");
+  await a.click({ "data-act": "nav", "data-v": "market" }); await tick(80);
+  t.equal(reads(a, WK), 2);
+});
+
+test("A background refresh keeps the projections already read; a failed re-read keeps the last numbers", async () => {
+  const a = await boot2(); await openLineup(a);
+  const rosterReads = () => a.calls.filter((c) => c.path === "/roster-workbench").length, before = rosterReads();
+  a.W.skew = 5 * 60 * 1000 + 1000; a.W.projFail = true;
+  await a.wake(); await tick(80);
+  t.equal(rosterReads(), before + 1, "the league data was read again");
+  t.equal(reads(a, WK), 2, "the projections were asked once, not once per screen");
+  t.match(lineupRow(a.html(), "Quinshon Judkins"), /– Proj 10\.0/, "the last numbers stay when the re-read fails");
+});
+
+test("Optimal and the swap list use the row's number: a Questionable player counts the same everywhere", async () => {
+  const pre = LIVE(); for (const m of pre.liveScoring.matchup) for (const f of m.franchise) { f.score = "0"; f.playersCurrentlyPlaying = "0"; for (const p of f.players.player) { p.score = "0"; p.gameSecondsRemaining = "3600"; } }
+  const status = { ok: true, season: 2026, report_feed: { ok: true, current: false }, roster_feed: { ok: true }, mfl_feed: { ok: true }, players: { "17051": { mfl: { status: "Questionable" } } }, mapped_mfl_ids: [] };
+  const a = await boot2({ live: pre, status }); await openLineup(a);
+  t.match(lineupRow(a.html(), "Quinshon Judkins"), /– Proj 7\.5/, "10.0 with the Questionable discount, as Scores counts it");
+  const P = a.ctx.UPS2027.planner, real = P.optimal; let ranked = null;
+  P.optimal = (S, tm, draft, projOf) => { ranked = projOf(tm.players.find((p) => String(p.id) === "17051")); return real(S, tm, draft, projOf); };
+  await a.click({ "data-act": "optimal" }); await tick(40);
+  t.equal(ranked, 7.5, "Optimal ranks him by the same 7.5");
+  P.optimal = real;
+  await a.click({ "data-act": "planreset" });
+  const sheet = () => text(a.html().split('aria-label="Plan a lineup change"')[1] || "");
+  await a.click({ "data-act": "planfor", "data-v": "17051" }); await tick(40);
+  t.match(sheet(), /Quinshon Judkins[^]*v PIT[^·]*(· [^·]*)?· Proj 7\.5/, "his own swap sheet");
+  await a.click({ "data-act": "close" });
+  await a.click({ "data-act": "plan", "data-v": "SFX" }); await tick(40);
+  t.match(sheet(), /Now: Brock Purdy/); t.doesNotMatch(sheet(), /Proj\. /, "the slot's list says it the way the rows do");
+  t.equal(a.W.posts.length, 0);
+});
+
+// ---- parity item 4 (Keith 2026-12-06): "Use MFL injury status outside live games. During a game, if the official NFL report rules a player Out,
+// stop projecting further points for that player on Scores. Projected finish should equal actual points to date, while MFL can still update
+// credited points or stat corrections." LIVE(): 16080 Shaheed and 13635 are mid-game, 17051 Judkins is yet to play, 15698 Purdy is over.
+const STAT = (players, feed = {}) => ({ ok: true, season: 2026, report_feed: Object.assign({ ok: true, current: true, week: WK, teams_mfl: [] }, feed), roster_feed: { ok: true, week: WK }, mfl_feed: { ok: true, week: WK }, players, mapped_mfl_ids: [] });
+const mfl = (status) => ({ status, week: WK }), rep = (status) => ({ status });
+const INJ4 = () => STAT({ "16080": { mfl: mfl("Questionable"), report: rep("Out") }, "17051": { mfl: mfl("Out") }, "13635": { mfl: mfl("Out") } });
+const openScores = async (a) => { await a.click({ "data-act": "nav", "data-v": "league" }); await tick(80); };
+const statusReads = (a) => a.calls.filter((c) => c.path === "/api/player-status").length;
+const tagged = (h) => [...h.matchAll(/data-pid="(\d+)"[^>]*>[^<]*<\/button> <span class="scinj">([^<]*)<\/span>/g)].map((m) => m[1] + " " + m[2]).sort();
+
+test("Injury status on Scores: MFL before kickoff, the official report in the game, and Out in a game stops at the points to date", async () => {
+  const a = await boot2({ status: INJ4() }); await openScores(a);
+  t.deepEqual(tagged(a.html()), ["13635 OUT", "16080 OUT", "17051 OUT"], "Shaheed from the report (MFL had him Questionable), Judkins from MFL, and MFL's Out stays on the other player mid-game");
+  await openLineup(a);
+  t.match(lineupRow(a.html(), "Rashid Shaheed"), /8\.0 Proj 8\.0/, "projected finish = points to date");
+  t.match(a.html(), /<div class="lsn"><b aria-label="28\.5 points">28\.5<\/b><small class="mu">Proj 28\.5[^<]*<\/small><\/div>/, "was Proj 43.8: nothing more from either");
+  const live = LIVE(); for (const m of live.liveScoring.matchup) for (const f of m.franchise) for (const p of f.players.player) if (p.id === "16080") { p.score = "9.4"; f.score = "29.9"; }
+  a.W.live = live; a.W.skew = 31000;
+  await openScores(a); await openLineup(a);
+  t.match(lineupRow(a.html(), "Rashid Shaheed"), /9\.4 Proj 9\.4/, "an MFL correction moves both");
+  t.equal(a.W.posts.length, 0);
+});
+
+test("Injury status on Scores: a report-only Out waits for kickoff; Retired and other roster designations count either way", async () => {
+  const a = await boot2({ status: STAT({ "17051": { report: rep("Out") } }) }); await openScores(a);
+  t.deepEqual(tagged(a.html()), [], "yet to play, MFL has nothing"); await openLineup(a);
+  t.match(a.html(), /<small class="mu">Proj 43\.8/);
+  const b = await boot2({ status: STAT({ "17051": { roster: { chip: "RET", label: "Retired" } }, "16080": { roster: { chip: "SUSP", label: "Suspended" } } }) }); await openScores(b);
+  t.deepEqual(tagged(b.html()), ["16080 SUSP", "17051 RET"]); await openLineup(b);
+  t.match(b.html(), /<small class="mu">Proj 28\.5/);
+});
+
+test("Injury status on Scores: without a current report, players in a game get only MFL's Out and one line says so", async () => {
+  for (const feed of [{ current: false }, { week: WK - 1 }]) {
+    const a = await boot2({ status: STAT(INJ4().players, feed) }); await openScores(a);
+    t.deepEqual(tagged(a.html()), ["13635 OUT", "17051 OUT"], JSON.stringify(feed) + ": MFL's Out needs no report; Shaheed's report Out can't be used");
+    t.match(text(a.html()), /Injury report unavailable\. Players in a game get only MFL’s Out, IR and suspensions\./);
+    await openLineup(a); t.match(a.html(), /<small class="mu">Proj 33\.8/, "28.5 + Shaheed's 5.3 left");
+  }
+  const ok = await boot2({ status: INJ4() }); await openScores(ok);
+  t.doesNotMatch(text(ok.html()), /Injury report unavailable|couldn’t be loaded/);
+  const none = await boot2(); await openScores(none);
+  t.match(text(none.html()), /Injury status couldn’t be loaded, so Scores has no injury tags or discounts\./);
+});
+
+test("Injury status on Scores: the refresh re-reads it once the kept answer is old, and a report past five minutes is not used in a game", async () => {
+  const a = await boot2({ status: INJ4() }); await openScores(a);
+  const first = statusReads(a);
+  t.deepEqual(tagged(a.html()), ["13635 OUT", "16080 OUT", "17051 OUT"]);
+  a.W.skew = 31000; await openLineup(a); await openScores(a);
+  t.equal(statusReads(a), first, "kept: no second read half a minute later");
+  a.W.status = STAT({ "16080": {} }); a.W.skew = 6 * 60 * 1000;
+  await openLineup(a); await openScores(a);
+  t.equal(statusReads(a), first + 1, "read again");
+  t.deepEqual(tagged(a.html()), [], "the newer report no longer has him");
 });
 
 await run("mobile2027_r15_scores");

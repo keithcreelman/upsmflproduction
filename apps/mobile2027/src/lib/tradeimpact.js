@@ -45,10 +45,13 @@
     return { total: total, ids: out };
   }
 
-  // moves: [{ pid, from, to }] (players only). data: { proj: { [week]: { [pid]: points } }, ytd: { [pid]: points }, avg: { [pid]: points } }.
+  // loaded after this file in the page, so it is found when first needed (require in tests, the page's UPS2027 namespace otherwise)
+  function TV() { return typeof require === "function" ? require("./tabviews.js") : UPS2027.tabviews; }
+  // moves: [{ pid, from, to }] (players only). data: { proj: { [week]: { [pid]: points } } }. Season points and PPG are Performance's (finished weeks).
   function compute(S, fids, moves, data) {
     var W = weeks(S), byId = (S.model && S.model.byId) || {}, proj = (data && data.proj) || {};
-    var out = { weeks: W, teams: {}, players: [], complete: W.every(function (w) { return !!proj[w]; }) };
+    var T = TV().seasonTable(S);
+    var out = { weeks: W, teams: {}, players: [], complete: W.every(function (w) { return !!proj[w]; }), season: { state: T.state, week: T.week } };
     fids.forEach(function (fid) {
       var t = S.model.teams.filter(function (x) { return x.id === fid; })[0]; if (!t) return;
       var leaving = {}, coming = [];
@@ -74,13 +77,20 @@
     out.players = moves.map(function (m) {
       var p = byId[m.pid], next = W.length && proj[W[0]] ? num(proj[W[0]][m.pid]) : null, ros = 0, any = false;
       W.forEach(function (w) { var v = proj[w] ? num(proj[w][m.pid]) : null; if (v != null) { ros += v; any = true; } });
+      var rec = T.state === "ok" ? T.of(m.pid) : null;
       return { pid: m.pid, name: p ? p.name : "Player " + m.pid, pos: p ? p.pos : "", from: m.from, to: m.to,
-        ytd: data && data.ytd ? num(data.ytd[m.pid]) : null, avg: data && data.avg ? num(data.avg[m.pid]) : null, next: next, ros: any ? ros : null };
+        ytd: rec && !rec.bad ? rec.total : null, avg: rec && !rec.bad ? rec.ppg : null, bad: !!(rec && rec.bad), next: next, ros: any ? ros : null };
     }).sort(function (a, b) { return (b.ros || 0) - (a.ros || 0); });
     return out;
   }
 
   // ---- drawing ----
+  function season(I, v) { return I.season.state === "loading" ? "…" : TV().seasonF1(v); }
+  function seasonLine(I) {
+    if (I.season.state === "ok") return "Season and PPG: finished weeks, through Week " + I.season.week + ".";
+    if (I.season.state === "error") return 'Season points couldn’t be read. <button class="link" data-act="trpts">Try again</button>.';
+    return I.season.state === "none" ? "No week has finished yet." : "Reading season points…";
+  }
   function tone(d) { return d == null ? "" : r1(d) > 0 ? "up" : r1(d) < 0 ? "dn" : "eq"; }
   // The Review's summary: one line per team, the projected change per week and over the weeks shown. Tap → the drill-down.
   function summary(S, I, me) {
@@ -94,7 +104,8 @@
       }).join("") + (function () {
         var get = 0, give = 0, any = false;
         I.players.forEach(function (p) { if (p.ytd == null) return; any = true; if (p.to === me) get += p.ytd; if (p.from === me) give += p.ytd; });
-        return any ? '<span class="ex">Season points: you get <b>' + pts(get) + "</b> · give <b>" + pts(give) + "</b></span>" : "";
+        if (I.players.some(function (p) { return p.bad; })) return "";   // a total with a score missing would be wrong
+        return any ? '<span class="ex">Season points through Week ' + I.season.week + ": you get <b>" + TV().seasonF1(get) + "</b> · give <b>" + TV().seasonF1(give) + "</b></span>" : "";
       })() + '<span class="ex">Projected best starting lineup, before vs after (MFL projections).</span></button>';
   }
   function bar(d, maxAbs) {
@@ -125,8 +136,8 @@
       inn.map(function (x) { return '<div class="trd"><span class="in"><span class="up">▲</span> ' + plk(x) + " " + esc(x.pos) + '</span><span class="mu">starts ' + x.inn + " of " + T.weeksKnown + "</span></div>"; }).join("") +
       out.map(function (x) { return '<div class="trd"><span class="in"><span class="dn">▼</span> ' + plk(x) + " " + esc(x.pos) + '</span><span class="mu">' + x.out + " start" + (x.out === 1 ? "" : "s") + " lost</span></div>"; }).join("") + "</div>";
     h += '<div class="card"><h2>Points changing hands</h2><div class="itbl"><div class="irow ihead"><span class="in">Player</span><span>Season</span><span>PPG</span><span>Next</span><span>Proj</span></div>' + I.players.map(function (p) {
-      return '<div class="irow"><span class="in">' + plk(p) + " " + esc(p.pos) + "<small>" + esc(nameOf(p.from) + " → " + nameOf(p.to)) + "</small></span><span>" + pts(p.ytd) + "</span><span>" + pts(p.avg) + "</span><span>" + pts(p.next) + "</span><span><b>" + pts(p.ros) + "</b></span></div>";
-    }).join("") + '</div><div class="ex">Season: points in this league so far. Proj: MFL projections, weeks ' + (I.weeks[0] || "") + "–" + LAST_WEEK + ".</div></div>";
+      return '<div class="irow"><span class="in">' + plk(p) + " " + esc(p.pos) + "<small>" + esc(nameOf(p.from) + " → " + nameOf(p.to)) + "</small></span><span>" + season(I, p.ytd) + "</span><span>" + season(I, p.avg) + "</span><span>" + pts(p.next) + "</span><span><b>" + pts(p.ros) + "</b></span></div>";
+    }).join("") + '</div><div class="ex">' + seasonLine(I) + " Proj: MFL projections, weeks " + (I.weeks[0] || "") + "–" + LAST_WEEK + ".</div></div>";
     return h;
   }
 
