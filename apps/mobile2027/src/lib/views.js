@@ -1205,9 +1205,20 @@
     return '<div class="layer"><div class="scrim" data-act="close"></div><div class="sheet full" role="dialog" aria-modal="true" aria-label="Settings" tabindex="-1"><div class="grab"></div><div class="top"><h3>Settings</h3><button class="btn" data-act="close">Close</button></div>' +
       // D2 (Keith 2026-11-30, "League rules in Settings with the links"): the league's rules are the first row, as ESPN and Sleeper put rules with settings
       (S.rulesUi ? '<div class="card rows"><button class="rbrow" data-act="rulesopen" data-v=""><span><b>League rules</b><span class="mu sm rbone">Common questions, contracts, cuts, trades and more</span></span><span class="go" aria-hidden="true">›</span></button></div>' : "") +
-      accountCard(S) + '<div class="card"><h2>Data</h2><div class="ex">As of ' + esc(S.model ? F.etStamp(S.model.asOf) || "just now" : "just now") + '.</div><button class="btn blk" data-act="retry">Reload</button></div>' +
+      accountCard(S) + '<div class="card rows"><button class="rbrow" data-act="bugopen"><span><b>Report a Bug</b><span class="mu sm rbone">Something not working? Copy a report for the league thread</span></span><span class="go" aria-hidden="true">›</span></button></div>' +
+      '<div class="card"><h2>Data</h2><div class="ex">As of ' + esc(S.model ? F.etStamp(S.model.asOf) || "just now" : "just now") + '.</div><button class="btn blk" data-act="retry">Reload</button></div>' +
       '<div class="card"><h2>Display</h2>' + chipRow("skin", [["system", "Match my phone"], ["light", "Light"], ["dark", "Dark"], ["hc", "High contrast"]], S.skin, "Skin") + chipRow("vib", [["1", "Vibrant"], ["0", "Plain"]], S.vib, "Position colors") + "</div>" +
       '<div class="ex">Build ' + esc(S.build || "") + "</div></div></div>";
+  }
+  // Report a Bug (Keith 2026-12-08): the owner says what happened and copies the text. The app sends nothing.
+  function bugSheet(S) {
+    var b = S.bug || {}, d = b.info || {};
+    return '<div class="layer"><div class="scrim" data-act="close"></div><div class="sheet full" role="dialog" aria-modal="true" aria-label="Report a Bug" tabindex="-1"><div class="grab"></div><div class="top"><h3>Report a Bug</h3><button class="btn" data-act="close">Close</button></div>' +
+      '<div class="card"><h2><label for="bugnote">What happened?</label></h2><textarea id="bugnote" class="pfq trn bugin" maxlength="600" rows="4" placeholder="Example: my lineup wouldn’t submit">' + esc(b.note || "") + "</textarea>" +
+      '<button class="btn pri blk" data-act="bugcopy">Copy report</button><div class="ex bugmsg" id="bugmsg" role="status">' + esc(b.msg || "") + "</div>" +
+      '<div class="ex">Nothing is sent from here. Paste it in the league’s UPS 2.0 thread and add a screenshot.</div></div>' +
+      (b.full ? '<div class="card"><h2>Your report</h2><textarea id="bugfull" class="pfq trn bugin" rows="10" readonly aria-label="Your report">' + esc(b.full) + "</textarea></div>"
+        : '<div class="card"><h2>Added for you</h2><div class="bugpre">' + esc(F.bugLines(d).join("\n")) + "</div></div>") + "</div></div>";
   }
   function aboutSheet(S) {
     if (S.submitMode && !sampleOn(S)) return aboutLive(S);
@@ -1302,6 +1313,7 @@
     else if (!on && SCUI && /^sc/.test(S.sheet || "")) layer = SCUI.layer(S, hh);
     else if (!on && SKUI && /^sk/.test(S.sheet || "")) layer = SKUI.layer(S);   // League › Schedule's week sheet   // Scores R15: a player's stat lines
     else if (S.sheet === "about") layer = aboutSheet(S);
+    else if (S.sheet === "bug") layer = bugSheet(S);
     else if (!on && CALUI && S.sheet === "cal" && S.model) layer = CALUI.sheet(S, S.intel && S.intel.lcal, Date.now(), S.model.season, S.intel && S.intel.lcalNext, S.model.season + 1);
     else if (!on && S.profile && S.model) layer = profile(S);
     else if (!on && S.tab === "league" && SV && S.sheet === "lteam") layer = SV.teamSheet(S);

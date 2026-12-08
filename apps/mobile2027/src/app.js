@@ -181,8 +181,44 @@
     if (cxTimer) { clearTimeout(cxTimer); cxTimer = null; }
     if (S.cxClockAt) cxTimer = setTimeout(function () { cxTimer = null; render(true); }, Math.min(Math.max(S.cxClockAt - Date.now() + 200, 200), 2147000000));
   }
+  // Report a Bug: the last thing that didn't go through, kept in memory only so a report can name it
+  function noteProblem() {
+    var r = S.submit;
+    if (!r || (r === S.probObj && r.state === S.probState)) return;
+    S.probObj = r; S.probState = r.state;
+    if (!r.state || r.state === "sending" || r.state === "confirmed" || r.state === "pending") return;
+    S.lastProblem = { at: U.format.etStamp(new Date().toISOString()), title: r.state === "refused" ? r.noTitle || "Lineup NOT submitted" : r.title || "Submitted, not confirmed", reason: r.reason || "", text: r.text || "" };
+  }
+  function screenName() {
+    var cap = function (s) { return String(s || "").replace(/^./, function (c) { return c.toUpperCase(); }); };
+    var parts = [cap(S.tab)];
+    if (S.tab === "team") { parts.push(cap(S.sub)); if (S.sub === "roster") parts.push(cap(S.view)); }
+    else if (S.tab === "market" && S.mk) parts.push(cap(S.mk.sub));
+    else if (S.tab === "league") parts.push(cap(S.lgSub));
+    return parts.filter(Boolean).join(" › ");
+  }
+  function bugInfo() {
+    var me = S.me || {}, t = me.signedIn && S.model ? S.model.teams.filter(function (x) { return x.id === me.fid; })[0] : null;
+    var css = window.CSS, apple = !!(css && css.supports && css.supports("-webkit-touch-callout", "none"));
+    return { team: me.signedIn ? (t ? t.name : me.name || me.fid) : "", screen: screenName(), week: S.model && S.model.week, when: U.format.etStamp(new Date().toISOString()),
+      phone: (apple ? "iPhone or iPad" : "Android or computer") + (window.innerWidth ? ", " + window.innerWidth + " by " + window.innerHeight : ""),
+      build: S.build, problem: S.lastProblem || null, data: S.load.core === "error" ? "didn’t load" : S.bg && S.bg.state === "failed" ? "last update failed" : "" };
+  }
+  function bugHandle(act) {
+    if (act === "bugopen") { S.bug = { note: (S.bug && S.bug.note) || "", info: bugInfo(), msg: "", full: "" }; S.sheet = "bug"; render(); return; }
+    if (!S.bug) return;
+    // the report is drawn in a box and selected, so there is something to copy by hand if the phone won't copy it for us
+    S.bug.full = U.format.bugReport(S.bug.note, S.bug.info); S.bug.msg = ""; render(true);
+    var box = appEl.querySelector("#bugfull"), copied = false;
+    try { if (box) { box.focus(); box.setSelectionRange(0, box.value.length); copied = !!document.execCommand("copy"); } } catch (e) { copied = false; }
+    S.bug.msg = copied ? "Copied. Paste it in the UPS 2.0 thread with a screenshot." : "Your report is selected below. Tap Copy, or press and hold it.";
+    var line = appEl.querySelector("#bugmsg"); if (line) line.textContent = S.bug.msg;
+  }
   function render(keepFocus) {
     soon = false;
+    noteProblem();
+    // data arriving must not redraw the sheet out from under an owner who is typing a bug report
+    if (S.sheet === "bug" && document.activeElement && /^bug(note|full)$/.test(document.activeElement.id) && appEl.querySelector(".bugin")) return;
     var scr = document.getElementById("scroll"), sheet = appEl.querySelector(".sheet");   // R8: #scroll is the scrolling area (heading, tabs, #screen)
     var scrTop = scr ? scr.scrollTop : 0, sheetTop = sheet ? sheet.scrollTop : 0, hadSheet = !!sheet, sheetName = sheet ? sheet.getAttribute("aria-label") : null;
     var again = keepFocus ? focusKey() : null; // a toggle or tab that was just tapped keeps keyboard focus after the redraw
@@ -2150,6 +2186,7 @@
     else if (act === "leavediscard") replayLeave(true);
     else if (act === "leavestay") { S.leave = null; S.sheet = null; render(); }
     else if (act === "signcheck") { checkMe(); render(true); }
+    else if (act === "bugopen" || act === "bugcopy") bugHandle(act);
     else if (act === "backseen") { S.backSeen = true; setPref("backhelp", "1"); render(true); }
     else if (act === "signout") { if (U.submit) U.submit.signOut(); S.me = { signedIn: false, why: "Signed out" }; render(true); }
     else if (act === "hgo") {   // Home › Needs you: each row opens the screen that fixes it
@@ -2320,6 +2357,7 @@
   appEl.addEventListener("change", function (ev) { var el = ev.target; if (el && S.sc && el.getAttribute && el.getAttribute("data-act") === "scteam") { S.sc.fid = String(el.value || ""); S.sc.mu = ""; if (S.sheet === "scall") { S.sheet = null; render(); } else render(true); return; } if (el && S.sk && el.getAttribute && el.getAttribute("data-act") === "skteam") { S.sk.fid = String(el.value || ""); render(true); return; } if (el && S.tx && el.getAttribute && el.getAttribute("data-act") === "txteam") { S.tx.fid = String(el.value || ""); S.tx.more = false; render(true); return; } if (el && S.rs && el.getAttribute && (el.getAttribute("data-act") === "rsnteam" || el.getAttribute("data-act") === "rsdteamsel" || el.getAttribute("data-act") === "rsnsrcsel" || el.getAttribute("data-act") === "rsnwin")) { rsHandle(el.getAttribute("data-act"), String(el.value || "")); return; } if (el && S.mk && mkChanged(el)) return; if (el && S.tr && el.classList && el.classList.contains("trcapin")) trCapTyped(el, true); });
   appEl.addEventListener("input", function (ev) {
     var el = ev.target;
+    if (el && S.bug && el.id === "bugnote") { S.bug.note = String(el.value || "").slice(0, 600); return; }   // Report a Bug: no redraw while typing
     if (el && S.tr && el.id === "trnote") { S.tr.d.note = String(el.value || "").slice(0, 2000); return; }                       // Trades v1: the offer's note (no redraw while typing)
     if (el && S.tr && el.id === "trnote3") { S.tr.d3.note = String(el.value || "").slice(0, 2000); return; }
     if (el && S.tr && el.id === "trdeclnote" && S.tr.dec) { S.tr.dec.note = String(el.value || "").slice(0, 2000); return; }    // and a decline's note
