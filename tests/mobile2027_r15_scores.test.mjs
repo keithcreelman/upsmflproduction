@@ -1891,4 +1891,54 @@ test("Injury status on Scores: the refresh re-reads it once the kept answer is o
   t.deepEqual(tagged(a.html()), [], "the newer report no longer has him");
 });
 
+// Keith 2026-12-08: "show Due today at 2:27 PM ET ... For any window under 24 hours, show the actual day and cutoff time in ET instead of
+// rounding up to a day. At the cutoff, show Closed. Keep the deadline and eligibility rules as they are." Kittle's trade window is the case:
+// the cutoff is the rule's own instant (28 days after the trade); the page clock (W.skew) is moved to just before, at and after it.
+const KITTLE_CUT = (NOWS - 5 * DAYS + 28 * DAYS) * 1000;
+const etWords = (ms, o) => new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", ...o }).format(new Date(ms)).replace(/ | /g, " ");
+const kittleChips = (h) => (h.match(/<button class="cxa[^"]*" data-act="[a-z]+" (?:data-pid|data-v)="13299"[^>]*>[^<]*</g) || []).map((x) => x.replace(/^.*>/, "").replace(/<$/, ""));
+async function atClock(a, ms) { a.W.skew = ms - Date.now(); await a.click({ "data-act": "sub", "data-v": "performance" }); await a.click({ "data-act": "sub", "data-v": "contracts" }); await tick(40); return a.html(); }
+// the filter's Extend count against the Extend chips still open in the list (a Closed chip is not one of them)
+const openExtend = (h) => [Number((h.match(/data-act="cxf" data-v="extend"[^>]*>Extend · (\d+)</) || [])[1]), (h.match(/<button class="cxa(?! shut)[^"]*"[^>]*>Extend · /g) || []).length];
+const dueAt = (now) => "Due " + (etWords(now, { dateStyle: "short" }) === etWords(KITTLE_CUT, { dateStyle: "short" }) ? "today" : etWords(KITTLE_CUT, { weekday: "short", month: "short", day: "numeric" }).replace(",", "")) + " at " + etWords(KITTLE_CUT, { hour: "numeric", minute: "2-digit" }) + " ET";
+
+test("Contract countdown: 24 hours or more keeps the days left; under 24 hours says the day and the ET cutoff time", async () => {
+  const a = await cxBoot();
+  t.deepEqual(kittleChips(await atClock(a, KITTLE_CUT - 30 * 3600e3)), ["Extend · 2d left"], "30 hours out: unchanged");
+  for (const before of [23 * 3600e3, 5 * 3600e3, 60e3, 1500]) {
+    const now = KITTLE_CUT - before, h = await atClock(a, now);
+    t.deepEqual(kittleChips(h), ["Extend · " + dueAt(now)], before / 1000 + " seconds out");
+    t.match(h, /class="cxa now" data-act="card" data-pid="13299"/, "still the same open action, marked urgent");
+    t.match(h, /data-act="cxf" data-v="extend" aria-pressed="false">Extend · \d</); t.equal(openExtend(h)[0], openExtend(h)[1], "still counted as open");
+  }
+});
+
+test("Contract countdown: at and after the cutoff it reads Closed, offers no action, and drops off a day later", async () => {
+  const a = await cxBoot();
+  for (const after of [0, 60e3, 23 * 3600e3]) {
+    const h = await atClock(a, KITTLE_CUT + after);
+    t.deepEqual(kittleChips(h), ["Extend · Closed"], after / 1000 + " seconds after");
+    t.match(h, /class="cxa shut" data-act="card" data-pid="13299"[^>]*aria-label="Extend George Kittle, closed [A-Z][a-z]{2} \d{1,2}, \d{4}, \d{1,2}:\d{2} [AP]M ET"/);
+    t.doesNotMatch(h, /data-act="(?:cxext|oxext)" data-v="13299"/, "nothing to send");
+    t.equal(openExtend(h)[0], openExtend(h)[1], "the closed one is not counted as open: eligibility is unchanged");
+  }
+  t.deepEqual(kittleChips(await atClock(a, KITTLE_CUT + 25 * 3600e3)), [], "a day later it is gone, as before");
+  t.equal(a.W.posts.length, 0);
+});
+
+test("Contract countdown: the player profile says Due, then Closed, and a page left open changes at the cutoff by itself", async () => {
+  const a = await cxBoot({ signedOut: true });
+  let now = KITTLE_CUT - 3600e3; await atClock(a, now);
+  await a.click({ "data-act": "card", "data-pid": "13299", "data-tab": "contract" }); await tick(40);
+  t.match(text(a.html()), new RegExp("Extend · " + dueAt(now).replace(/\./g, "\\.") + " Traded for"), "the Actions box: the day and time, not 'until … 1d left'");
+  t.doesNotMatch(text(a.html()), /Extend open until|1d left Traded/);
+  await a.click({ "data-act": "close" }); await tick(20);
+  await atClock(a, KITTLE_CUT - 1500);
+  t.match(a.html(), /Extend · Due /);
+  await new Promise((r) => setTimeout(r, 2200)); await tick(20);   // no tap: the page's own timer redraws
+  t.deepEqual(kittleChips(a.html()), ["Extend · Closed"]);
+  await a.click({ "data-act": "card", "data-pid": "13299", "data-tab": "contract" }); await tick(40);
+  t.match(text(a.html()), /Extend · Closed Cutoff was [A-Z][a-z]{2} \d{1,2}, \d{4}, \d{1,2}:\d{2} [AP]M ET\./);
+});
+
 await run("mobile2027_r15_scores");

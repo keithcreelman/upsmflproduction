@@ -131,6 +131,8 @@
         (r.again ? '<button class="btn blk" data-act="oxagain">See the options</button>' : "") +
         '<button class="btn blk" data-act="oxno">Done</button></div></div>';
     }
+    // Keith 2026-12-08: a sheet left open past the cutoff says "Closed" and offers nothing to send (the worker still decides every send)
+    if (!X.busy && X.step !== "sending" && S.cxUi && S.cxUi.closedNow && S.cxUi.closedNow(S, p, "extend")) return out + '<div class="card" role="status"><b>Closed</b></div></div></div>';
     var res = X.res || {};
     if (!res.eligible) return out + '<div class="card"><b>Can’t be extended now.</b>' + (s(res.detail) ? '<div class="ex">' + esc(res.detail) + "</div>" : "") + "</div></div></div>";
     if (X.note) out += '<div class="ex cxerr" role="status">' + esc(X.note) + "</div>";

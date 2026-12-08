@@ -104,7 +104,7 @@
     var ladder = tradedIn ? null : ladderDeadlineFor(row, fid);
     if (ladder) {
       var lNow = Date.now(), lEnd = ladder.endMs != null ? ladder.endMs : (ladder.date ? ladder.date.getTime() : null);
-      return { date: ladder.date, basis: ladder.basis, daysUntil: lEnd != null ? Math.ceil((lEnd - lNow) / DAY) : null, inWindow: lEnd != null && lNow < lEnd };
+      return { date: ladder.date, basis: ladder.basis, cutMs: ladder.endMs != null ? ladder.endMs : null, daysUntil: lEnd != null ? Math.ceil((lEnd - lNow) / DAY) : null, inWindow: lEnd != null && lNow < lEnd };
     }
     var CW = root.UPS_CONTRACT_WINDOWS;
     if (!CW || typeof CW.standardExtensionWindow !== "function") return { date: null, basis: "", daysUntil: null, inWindow: false };
@@ -117,11 +117,11 @@
     if (action === "mym" && typeof CW.inSeasonMymWindow === "function") {
       var A = FOA(), wk1 = A && A.contractLadderDates ? A.contractLadderDates().seasonStartMs : null;
       var mw = CW.inSeasonMymWindow(shaped, { week1KickoffMs: wk1, allowUnresolvedWeek1: true });
-      if (mw.closesMs != null) return { date: new Date(mw.closesMs), basis: tradedIn ? "The rest of his 14-day MYM window" : "14 days from his pickup", daysUntil: Math.ceil((mw.closesMs - now) / DAY), inWindow: mw.open };
+      if (mw.closesMs != null) return { date: new Date(mw.closesMs), cutMs: mw.closesMs, basis: tradedIn ? "The rest of his 14-day MYM window" : "14 days from his pickup", daysUntil: Math.ceil((mw.closesMs - now) / DAY), inWindow: mw.open };
       if (mw.reason === "reacquisition_cooldown") return { date: null, basis: "No MYM: dropped and re-added before waivers ran", daysUntil: null, inWindow: false };
     }
     var w = CW.standardExtensionWindow(shaped, { season: seasonInt, contractDeadlineYmd: M.state.contractDeadline, isRookieLikeStatus: rookieLikeStatus });
-    return { date: w.date, basis: w.basis, daysUntil: w.days_until, inWindow: !!w.in_window };
+    return { date: w.date, cutMs: w.date ? w.date.getTime() : null, basis: w.basis, daysUntil: w.days_until, inWindow: !!w.in_window };
   }
   // the shared window rule's basis, in owner words ("Trade-acquired — 4 weeks from the trade" -> "Traded for: 4 weeks from the trade to extend.")
   function basisWords(b) {
@@ -195,6 +195,31 @@
     return (x.state === "pending" ? "Sent for approval" : "Sent") + (t ? " at " + t : "") + ". Check MFL before sending again.";
   }
   function daysText(n) { return n == null ? "" : n < 0 ? "passed" : n === 0 ? "today" : n + "d left"; }
+  // Keith 2026-12-08 ("Due today at 2:27 PM ET"): under 24 hours the day and the cutoff time are said in Eastern Time, never rounded up to a day;
+  // from the cutoff on it reads "Closed". Wording only: the cutoff is the rule's own instant, and eligibility is untouched. A window known only by
+  // its date (no instant) keeps the day count.
+  function etParts(ms, opts) { var m = {}; new Intl.DateTimeFormat("en-US", Object.assign({ timeZone: "America/New_York" }, opts)).formatToParts(new Date(ms)).forEach(function (x) { m[x.type] = x.value; }); return m; }
+  function isClosed(dl, now) { return !!(dl && dl.cutMs != null && (now == null ? Date.now() : now) >= dl.cutMs); }
+  function soon(dl, now) { var t = now == null ? Date.now() : now; return !!(dl && dl.cutMs != null && dl.cutMs - t < DAY); }
+  function dueText(dl, now) {
+    var t = now == null ? Date.now() : now;
+    if (!dl) return "";
+    if (!soon(dl, t)) return daysText(dl.daysUntil);
+    if (isClosed(dl, t)) return "Closed";
+    try {
+      var day = { year: "numeric", month: "numeric", day: "numeric" }, c = etParts(dl.cutMs, day), n = etParts(t, day);
+      var h = etParts(dl.cutMs, { hour: "numeric", minute: "2-digit" }), w = etParts(dl.cutMs, { weekday: "short", month: "short", day: "numeric" });
+      var today = c.year === n.year && c.month === n.month && c.day === n.day;
+      return "Due " + (today ? "today" : w.weekday + " " + w.month + " " + w.day) + " at " + h.hour + ":" + h.minute + " " + (h.dayPeriod || "") + " ET";
+    } catch (e) { return daysText(dl.daysUntil); }
+  }
+  // the next moment any wording drawn here changes (24 hours out, midnight ET, the cutoff): app.js redraws then, so a page left open keeps up
+  function watch(S, dl) {
+    var t = Date.now(); if (!dl || dl.cutMs == null || dl.cutMs <= t) return;
+    var at = dl.cutMs - DAY > t ? dl.cutMs - DAY : dl.cutMs;
+    if (soon(dl, t)) { var h = etParts(t, { hour: "numeric", minute: "numeric", second: "numeric", hour12: false }), mid = t + DAY - (((+h.hour % 24) * 3600 + +h.minute * 60 + +h.second) * 1000) - (t % 1000); if (mid > t && mid < at) at = mid; }
+    if (!S.cxClockAt || S.cxClockAt <= t || at < S.cxClockAt) S.cxClockAt = at;
+  }
 
   // ---- drawing ----
   // Keith 2026-11-29 (after R17a): "let's have contracts up with actions. We don't need a separate bucket." The contracts list stays the
@@ -213,6 +238,22 @@
     open.forEach(function (o) { o.dl = o.key === "restructure" ? null : deadlineFor(S, row, fid, o.key); });
     return open;
   }
+  // The actions whose cutoff passed in the last 24 hours (Keith 2026-12-08: "At the cutoff, show Closed"). The rules drop a closed action, so
+  // they are asked what was open 24 hours ago (the same functions, the clock moved back for this synchronous call only); nothing is made open.
+  function closedFor(S, p, fid, open) {
+    var now = Date.now(), real = Date.now, was;
+    try { Date.now = function () { return now - DAY; }; was = openFor(S, p, fid); } catch (e) { was = []; } finally { Date.now = real; }
+    return was.filter(function (o) { return (o.key === "extend" || o.key === "mym") && o.dl && o.dl.cutMs != null && o.dl.cutMs <= now && now - o.dl.cutMs < DAY && !open.some(function (x) { return x.key === o.key; }); });
+  }
+  // for a sheet already open: has this action's own cutoff passed?
+  function closedNow(S, p, action) {
+    var inp = inputs(S); if (inp.state !== "ok" || !p) return false;
+    install(S, inp);
+    if (openFor(S, p, p.franchiseId).some(function (o) { watch(S, o.dl); return o.key === action && !isClosed(o.dl); })) return false;
+    return closedFor(S, p, p.franchiseId, []).some(function (o) { return o.key === action; });
+  }
+  // "Extend open until May 27, 2027 · 170d left", or under 24 hours "Extend · Due today at 2:27 PM ET"
+  function openWords(when, due) { return due ? " · " + esc(due) : " open" + (when ? " " + esc(when) : ""); }
   // { head, byId }: a line above the list while the rules' reads load or fail, and each player's action chips. A chip opens the action itself
   // when the signed-in owner can take it here (Extend with a price, MYM); otherwise it opens his Contract tab, which says what to do.
   function teamActions(S, t) {
@@ -222,18 +263,24 @@
     install(S, inp);
     var byId = {}, keys = {};
     t.players.forEach(function (p) {
-      var open = openFor(S, p, t.id); if (!open.length) return;
-      keys[p.id] = open.map(function (o) { return o.key; });
-      byId[p.id] = '<div class="cxacts">' + open.map(function (o) {
+      var open = openFor(S, p, t.id), shut = closedFor(S, p, t.id, open);
+      var live = open.filter(function (o) { return !isClosed(o.dl); }); shut = shut.concat(open.filter(function (o) { return isClosed(o.dl); }));
+      if (!live.length && !shut.length) return;
+      if (live.length) keys[p.id] = live.map(function (o) { return o.key; });
+      byId[p.id] = '<div class="cxacts">' + live.map(function (o) {
+        watch(S, o.dl);
         var n = o.dl ? o.dl.daysUntil : null, cls = n == null ? "" : n <= 14 ? " now" : n <= 45 ? " soon" : "";
+        if (o.dl && soon(o.dl)) cls = " now";
         var direct = S.submitMode && S.contractWrites !== false && mine(S, p) && !sentHold(S, p) && (o.key === "mym" || (o.key === "extend" && extOptions(p).length));   // R33: never where contract writes are off
         // #1577: once the worker answered enabled: true for him, his Extend chip opens the worker's own flow; otherwise nothing here changes
         var ox = o.key === "extend" && S.submitMode && S.oxUi && mine(S, p) && S.oxUi.serverOn(S, p);
         // #1607: the same for MYM once the worker answered enabled: true for him (his owner only)
         var om = o.key === "mym" && S.submitMode && S.omUi && mine(S, p) && !sentHold(S, p) && (S.omUi.want(S, p), S.omUi.serverOn(S, p));   // Codex MAT-1: never past a classic MYM still on its way
         var act = ox ? 'data-act="oxext" data-v="' + esc(p.id) + '"' : om ? 'data-act="ommym" data-v="' + esc(p.id) + '"' : direct ? 'data-act="' + (o.key === "mym" ? "cxmym" : "cxext") + '" data-v="' + esc(p.id) + '"' : 'data-act="card" data-pid="' + esc(p.id) + '" data-tab="contract"';
-        var when = o.dl && o.dl.date ? daysText(n) : "";
+        var when = o.dl && o.dl.date ? dueText(o.dl) : "";
         return '<button class="cxa' + cls + '" ' + act + ' aria-label="' + esc(o.label + " " + p.name + (o.dl && o.dl.date ? ", open until " + fmtWhen(o.dl) : "")) + '">' + esc(o.label) + (when ? " · " + esc(when) : "") + "</button>";
+      }).join("") + shut.map(function (o) {
+        return '<button class="cxa shut" data-act="card" data-pid="' + esc(p.id) + '" data-tab="contract" aria-label="' + esc(o.label + " " + p.name + ", closed " + fmtWhen(o.dl)) + '">' + esc(o.label) + " · Closed</button>";
       }).join("") + "</div>";
     });
     return { head: "", byId: byId, keys: keys };
@@ -249,25 +296,31 @@
     if (inp.state === "error") return { items: [], note: '<div class="ex">Couldn’t check contract actions. <button class="link" data-act="cxretry">Try again</button></div>' };
     install(S, inp);
     var own = !!S.submitMode && mine(S, p);
-    return { note: "", items: openFor(S, p, p.franchiseId).map(function (o) {
-      var when = o.dl && o.dl.date ? "until " + fmtWhen(o.dl) + (o.dl.daysUntil != null ? " · " + daysText(o.dl.daysUntil) : "") : "";
+    var open = openFor(S, p, p.franchiseId), live = open.filter(function (o) { return !isClosed(o.dl); });
+    var shut = closedFor(S, p, p.franchiseId, open).concat(open.filter(function (o) { return isClosed(o.dl); })).map(function (o) {
+      return '<div class="cxpi"><span><b>' + esc(o.label) + "</b> · Closed</span><small>" + esc("Cutoff was " + fmtWhen(o.dl) + ".") + "</small>" + (sentHold(S, p) ? "<small>" + esc(sentLine(S, p)) + "</small>" : "") + "</div>";
+    });
+    return { note: "", items: live.map(function (o) {
+      watch(S, o.dl);
+      var due = o.dl && o.dl.date && soon(o.dl) ? dueText(o.dl) : "";
+      var when = due ? due : o.dl && o.dl.date ? "until " + fmtWhen(o.dl) + (o.dl.daysUntil != null ? " · " + daysText(o.dl.daysUntil) : "") : "";
       var held = sentHold(S, p);
       var go = own && S.contractWrites !== false && !held && (o.key === "mym" || (o.key === "extend" && extOptions(p).length));   // R33: never where contract writes are off
       // Keith 2026-11-29: "no reason ... to make the buttons that large and take up 2 rows": one compact button, the days left inline; the date is in its label
-      var left = o.dl && o.dl.date && o.dl.daysUntil != null ? daysText(o.dl.daysUntil) : "";
+      var left = o.dl && o.dl.date && o.dl.daysUntil != null ? dueText(o.dl) : "";
       var note = S.cxRecheckNote && S.cxRecheckNote.pid === p.id ? "<small>" + esc(S.cxRecheckNote.text) + "</small>" : "";
       // #1577: his owner's Extend asks the worker once (lib/ownerext.js); only its enabled: true replaces what follows with the worker's own flow
       if (o.key === "extend" && own && S.oxUi) {
         S.oxUi.want(S, p);
         if (S.oxUi.serverOn(S, p)) return '<button class="btn pri cxpb" data-act="oxext" data-v="' + esc(p.id) + '" aria-label="' + esc(o.label + " " + p.name + (when ? ", " + when : "")) + '">' + esc(o.label) + (left ? " · " + esc(left) : "") + "</button>";
         // while the answer is on its way, say so (never the "no price" line, which is about today's flow)
-        if (S.oxUi.checking && S.oxUi.checking(S, p)) return '<div class="cxpi" aria-busy="true"><span><b>' + esc(o.label) + "</b> open" + (when ? " " + esc(when) : "") + "</span><small>Getting his extension price…</small></div>";
+        if (S.oxUi.checking && S.oxUi.checking(S, p)) return '<div class="cxpi" aria-busy="true"><span><b>' + esc(o.label) + "</b>" + openWords(when, due) + "</span><small>Getting his extension price…</small></div>";
       }
       // #1607: his owner's MYM asks the worker once (lib/ownermym.js); only its enabled: true replaces what follows with the worker's own flow
       if (o.key === "mym" && own && S.omUi && !held) {   // Codex MAT-1: a classic MYM still on its way keeps today's flow (its Check status)
         S.omUi.want(S, p);
         if (S.omUi.serverOn(S, p)) return '<button class="btn pri cxpb" data-act="ommym" data-v="' + esc(p.id) + '" aria-label="' + esc(o.label + " " + p.name + (when ? ", " + when : "")) + '">' + esc(o.label) + (left ? " · " + esc(left) : "") + "</button>";
-        if (S.omUi.checking && S.omUi.checking(S, p)) return '<div class="cxpi" aria-busy="true"><span><b>' + esc(o.label) + "</b> open" + (when ? " " + esc(when) : "") + "</span><small>Checking his Mid-Year Multi…</small></div>";
+        if (S.omUi.checking && S.omUi.checking(S, p)) return '<div class="cxpi" aria-busy="true"><span><b>' + esc(o.label) + "</b>" + openWords(when, due) + "</span><small>Checking his Mid-Year Multi…</small></div>";
       }
       if (go) return '<button class="btn pri cxpb" data-act="' + (o.key === "mym" ? "cxmym" : "cxext") + '" data-v="' + esc(p.id) + '" aria-label="' + esc(o.label + " " + p.name + (when ? ", " + when : "")) + '">' + esc(o.label) + (left ? " · " + esc(left) : "") + "</button>" + note;
       // #1572 (Keith's phone review, Kirk Cousins): three separate facts, never folded into one: WHY the action is open (the window rule that
@@ -283,11 +336,11 @@
       var resend = recheck && o.key === "extend" && hx.kind === "extend" && hx.payload && S.cxResendOk && S.cxResendOk[p.id] === true;
       if (S.writes === false) facts.push("This review copy can’t send anything.");
       else if (own && !noPrice) facts.push("Use Front Office for now.");
-      return '<div class="cxpi"><span><b>' + esc(o.label) + "</b> open" + (when ? " " + esc(when) : "") + "</span>" + facts.map(function (f) { return "<small>" + esc(f) + "</small>"; }).join("") +
+      return '<div class="cxpi"><span><b>' + esc(o.label) + "</b>" + openWords(when, due) + "</span>" + facts.map(function (f) { return "<small>" + esc(f) + "</small>"; }).join("") +
         (S.writes !== false && own && !noPrice && S.foUrl ? '<a class="link cxfo" href="' + esc(S.foUrl) + '" target="_blank" rel="noopener noreferrer">Open Front Office ↗</a>' : "") +   // site review A-03
         (recheck ? '<button class="link" data-act="cxrecheck" data-v="' + esc(p.id) + '">Check MFL</button>' : "") +
         (resend ? '<button class="link" data-act="cxresend" data-v="' + esc(p.id) + '">Send the same request again</button>' : "") + note + "</div>";
-    }) };
+    }).concat(shut) };
   }
 
   // ---- Extend (R17b, Keith 2026-11-29 "Yes"): the worker's options for him, reshaped by the Front Office mirror (shared/front_office_extend.pure.js:
@@ -392,7 +445,8 @@
     if (inp.state !== "ok") return out + '<div class="card"><b>The MYM window can’t be checked right now.</b></div></div></div>';
     install(S, inp);
     var dl = deadlineFor(S, rowOf(p), p.franchiseId, "mym");
-    out += '<div class="ex">' + (dl && dl.date ? "Open until " + esc(fmtWhen(dl)) + (dl.daysUntil != null ? " · " + esc(daysText(dl.daysUntil)) : "") + ". " : "") + "Same salary each year. Up to 4 MYMs a season.</div>";
+    if (closedNow(S, p, "mym") && !X.busy) return out + '<div class="card" role="status"><b>Closed</b>' + (dl && dl.date ? '<div class="ex">Cutoff was ' + esc(fmtWhen(dl)) + ".</div>" : "") + "</div></div></div>";
+    out += '<div class="ex">' + (dl && dl.date ? (soon(dl) ? esc(dueText(dl)) : "Open until " + esc(fmtWhen(dl)) + (dl.daysUntil != null ? " · " + esc(daysText(dl.daysUntil)) : "")) + ". " : "") + "Same salary each year. Up to 4 MYMs a season.</div>";
     out += '<div class="lbl">Choose</div><div class="cxopts" role="group" aria-label="MYM length">' + [2, 3].map(function (n) {
       var o = mymOption(S, p, n); if (!o) return "";
       return '<button class="cxopt" data-act="cxopt" data-v="' + n + '" aria-pressed="' + (X.opt === n) + '"><b>' + n + " years</b> " + esc(mymStatus(p)) +
@@ -455,5 +509,5 @@
     if (!pid || !rows.some(function (r) { return String(r.id) === String(pid); })) return { ok: false, why: "He isn’t on your roster on MFL right now." };
     return resultingLoaded(M, rows, pid);
   }
-  return { mymPayload: mymPayload, parseK: parseK, loadedOut: loadedOut, capFromRows: capFromRows, loaded: loaded, loadedCap: loadedCap, extOptions: extOptions, extSheet: extSheet, extPayload: extPayload, fresh: fresh, teamActions: teamActions, openFor: openFor, profileActions: profileActions, inputs: inputs, ladderFrom: ladderFrom, eligible: eligible, deadlineFor: deadlineFor, install: install, rowOf: rowOf, fmtDate: fmtDate, fmtWhen: fmtWhen, markSent: markSent, clearSent: clearSent, sentHold: sentHold, sentOf: sentOf, holdShared: holdShared, sentLine: sentLine };
+  return { dueText: dueText, closedNow: closedNow, mymPayload: mymPayload, parseK: parseK, loadedOut: loadedOut, capFromRows: capFromRows, loaded: loaded, loadedCap: loadedCap, extOptions: extOptions, extSheet: extSheet, extPayload: extPayload, fresh: fresh, teamActions: teamActions, openFor: openFor, profileActions: profileActions, inputs: inputs, ladderFrom: ladderFrom, eligible: eligible, deadlineFor: deadlineFor, install: install, rowOf: rowOf, fmtDate: fmtDate, fmtWhen: fmtWhen, markSent: markSent, clearSent: clearSent, sentHold: sentHold, sentOf: sentOf, holdShared: holdShared, sentLine: sentLine };
 });

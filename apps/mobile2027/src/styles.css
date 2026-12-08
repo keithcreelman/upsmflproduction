@@ -1113,6 +1113,7 @@ a.rsh:after{content:" ↗";color:var(--mu);font-weight:400}
 .cxa{min-height:44px;padding:0 14px;border-radius:999px;border:1.5px solid var(--ac);background:transparent;color:var(--ac);font:inherit;font-size:15px;font-weight:700}
 .cxa.soon{border-color:var(--wn);color:var(--wn)}
 .cxa.now{border-color:var(--cr);color:var(--cr)}
+.cxa.shut{border-color:var(--bd);color:var(--mu)}
 .cxwait{margin:0 2px 8px}
 .cxp{margin-bottom:10px}
 /* the profile's one Actions box: a contract action button carries its deadline on a second line */
