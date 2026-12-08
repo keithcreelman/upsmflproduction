@@ -13,6 +13,9 @@ import { mflCookieHeader } from "./mfl_cookie.js";
 import { isMflUrl, fetchMflOnly, credentialSafeFetch as fetch, mflShardName, mayUseStoredSession, archivedParams, publicLeagueExport } from "./mfl_session_guard.js";
 import { checkWrite, envForRequest, namedTargets, leagueIdsInBody } from "./write_door.js";
 import { RW_BUILT_AT, rosterCacheUrl, rosterCacheState, lastPurge, claimRefresh, releaseRefresh, isRosterWrite, purgeAfterWrite } from "./roster_cache.js";
+import { cacheableRequest, hashText, playerFingerprint, contextSignature, planReuse, degradedTaxi, readPenaltyCache, writePenaltyCache } from "./penalty_cache.js";
+// The pricing code's own signature (penalty_cache.js): a deploy that changes how a price is worked out never reuses an older copy.
+let _penCodeSig = "";
 // Trade follow-up replays and retries switched off for every caller (see the fetch handler; write_door.js marks the non-admin ones "off" too).
 export const REPLAY_ROUTES_OFF = new Set([
   "/trade-outbox/replay", "/api/trades/outbox/replay",
@@ -56186,13 +56189,34 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           });
           const pvOpts = { season: pvSeason, dropDateIso: pvDropIso, week1ThursdayIso: pvWeek1Iso || undefined,
                             completedPayableWeeks: pvWeekAuthority.weeks };
+          const pvDropTs = Math.floor(new Date(pvDropIso).getTime() / 1000);
+          // The kept copy (penalty_cache.js, Keith 2026-12-08): the plain batch reuses the price of every player whose roster entry
+          // is unchanged and prices only the rest; what-ifs and single players are never kept or reused.
+          const pvCache = !pvPid && cacheableRequest(url.searchParams) && typeof caches !== "undefined" ? caches.default : null;
+          let pvPlan = null, pvFps = null, pvCtx = "", pvKeptAcq = "";
+          if (pvCache) {
+            pvFps = {};
+            for (const f of frs) {
+              const fid = padFranchiseId(f.id);
+              let pls = f && f.player; pls = Array.isArray(pls) ? pls : (pls ? [pls] : []);
+              for (const pl of pls) { const id = safeStr(pl && pl.id).replace(/\D/g, ""); if (id) pvFps[id] = playerFingerprint(fid, pl); }
+            }
+            if (!_penCodeSig) _penCodeSig = hashText([_computeDropPenaltyRaw, _parseContractData, _applyAcquisitionAuthority, applyFullYearRule, fullEarnPoint,
+              _taxiCutContextMap, taxiPermanent, _acquisitionWeekMapFromTxs, contextSignature, playerFingerprint].map(String).join("\n"));
+            pvCtx = contextSignature({ code: _penCodeSig, season: pvSeason, league: pvLeague, earnedThroughWeek: pvWeekAuthority.weeks,
+              weekSource: pvWeekAuthority.source, currentLineupWeek: pvCurrentLineupWeek, nflWeek: _nflWeekForUnix(pvDropTs, pvSeason), chargeSeason: pvChargeOut });
+            const pvEntry = await readPenaltyCache(pvCache, pvLeague, pvSeason);
+            const pvPurge = pvEntry ? await lastPurge(pvCache, pvLeague, pvSeason) : 0;
+            pvPlan = planReuse(pvEntry, Date.now(), pvCtx, pvPurge, pvFps);
+            if (pvEntry && typeof pvEntry.acqSource === "string") pvKeptAcq = pvEntry.acqSource;
+          }
+          const pvNeed = pvPlan ? new Set(pvPlan.recompute) : null;   // null: price everyone (no copy in play)
           // In-season only: derive each player's mid-season pickup week so the
           // eligible-weeks denominator is 18−W (canon §D1). Offseason or an explicit
           // ?acquisition_week= skips the extra transactions fetch (irrelevant then).
           let pvAcqMap = {};
           let pvAcqSource = pvAcqWhatIf != null ? "what_if" : "not_needed", pvAcqError = "";
-          const pvDropTs = Math.floor(new Date(pvDropIso).getTime() / 1000);
-          if (pvAcqWhatIf == null && _nflWeekForUnix(pvDropTs, pvSeason) > 0) {
+          if (pvAcqWhatIf == null && _nflWeekForUnix(pvDropTs, pvSeason) > 0 && (!pvNeed || pvNeed.size)) {
             // A failed read is NOT "nobody was picked up mid-season": that would price every pickup on a 17-week window.
             try {
               const txRes = await mflExportJson(pvSeason, pvLeague, "transactions", {}, {});
@@ -56201,6 +56225,8 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
               pvAcqSource = "transactions";
             } catch (e) { pvAcqSource = "unresolved"; pvAcqError = String((e && e.message) || e); }
           }
+          // A hit read no transactions: it reports where its kept windows came from (only a clean read is ever kept).
+          if (pvNeed && !pvNeed.size && pvKeptAcq && pvAcqSource === "not_needed") pvAcqSource = pvKeptAcq;
           // A taxi player on a temporary call-up reads as ACTIVE in MFL, so
           // status alone loses him his §D2 cap-free cut. Look up call-up history
           // for every rostered player once, up front, rather than per-player.
@@ -56209,7 +56235,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             let pls = f && f.player; pls = Array.isArray(pls) ? pls : (pls ? [pls] : []);
             for (const pl of pls) {
               const id = safeStr(pl && pl.id).replace(/\D/g, "");
-              if (id) pvAllPids.push(id);
+              if (id && (!pvNeed || pvNeed.has(id))) pvAllPids.push(id);   // a kept price needs no call-up lookup
             }
           }
           // As of the previewed cut — now, or the ?drop_date= what-if: a call-up week counts from his game's kickoff.
@@ -56266,20 +56292,35 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
 
           // BATCH
           const players = {};
+          const pvKeep = {};   // what the kept copy stores: each player's fingerprint and price
           for (const f of frs) {
             const fid = padFranchiseId(f.id);
             let pls = f && f.player; pls = Array.isArray(pls) ? pls : (pls ? [pls] : []);
             for (const pl of pls) {
               const pid = safeStr(pl && pl.id).replace(/\D/g, "");
               if (!pid) continue;
-              players[pid] = { franchise_id: fid, ...penaltyFor(pl) };
+              const kept = pvPlan && pvPlan.reuse[pid];
+              const r = kept || penaltyFor(pl);
+              players[pid] = { franchise_id: fid, ...r };
+              if (pvFps) pvKeep[pid] = { fp: pvFps[pid], r };
+            }
+          }
+          let pvCacheOut;
+          if (pvPlan) {
+            const now = Date.now();
+            pvCacheOut = { state: pvPlan.state, ...(pvPlan.why ? { why: pvPlan.why } : {}), priced: pvPlan.recompute.length };
+            // keep the copy only when nothing it used came back degraded; a hit has nothing new to keep
+            const degraded = pvAcqSource === "unresolved" || degradedTaxi(pvTaxiCut);
+            if (pvPlan.state !== "hit" && !degraded) {
+              const put = writePenaltyCache(pvCache, pvLeague, pvSeason, { v: 1, ctx: pvCtx, builtAt: now, acqSource: pvAcqSource, players: pvKeep });
+              try { ctx.waitUntil(put); } catch (_) { await put; }
             }
           }
           return jsonOut(200, { ok: true, season: pvSeason, league_id: pvLeague,
             current_lineup_week: pvCurrentLineupWeek, earned_through_week: pvWeekAuthority.weeks,
             week_authority_source: pvWeekAuthority.source, acquisition_week_source: pvAcqSource,
             ...(pvAcqError ? { acquisition_week_error: pvAcqError } : {}), calculated_at: new Date().toISOString(),
-            charge: pvChargeOut, count: Object.keys(players).length, players });
+            charge: pvChargeOut, ...(pvCacheOut ? { cache: pvCacheOut } : {}), count: Object.keys(players).length, players });
         } catch (pvErr) {
           return jsonOut(500, { ok: false, error: safeStr(pvErr && pvErr.message ? pvErr.message : String(pvErr)) });
         }
