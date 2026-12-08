@@ -586,7 +586,6 @@
       "open_questions": [
         "Whether the loaded-contract settlement also covers the other cap-free paths, such as taxi cuts and sub-$5K deals, is not settled. Canon reads them as out of scope for now.",
         "Canon draws the offseason line in two places - one passage says the penalty hits the current season if the cut comes before the pre-auction roster lock, another says the line is auction start. The days in between are unresolved.",
-        "Canon's own in-season examples disagree on week counting: the cut rule counts a Week 5 pickup dropped after Week 9 as 5 completed weeks, the cap-mechanics table counts the same case as 4.",
         "The Jail Bird Rule has no written test. Being released by an NFL team is explicitly not enough. Commissioner call, case by case."
       ],
       "layout": [
@@ -829,7 +828,7 @@
         "You hold him for the season, then he goes into next summer's FA Auction with everybody else. You're welcome to bid. So is the guy you outbid for him last time.",
         "You can't pre-extend a player and then tag him in the same year, and nobody else can tag a player you've already tagged.",
         "Tag salary is live cap money like any other active-roster salary, which is exactly why a tag can be the wrong move on a player who's genuinely worth it.",
-        "The deadline is midnight ET on the Thursday before Memorial Day weekend, the same night the rookie extension deadline lands. Until it passes a tag is provisional and you can quietly take it back.",
+        "The last day to submit is the Thursday before Memorial Day weekend; it locks at 12:00 a.m. ET Friday, the same moment as the rookie extension deadline. Until then a tag is provisional and you can quietly take it back.",
         "You can also lock one in early instead of sitting on it. A locked tag is final, and it becomes tradeable like any other contract. Anything you haven't locked auto-locks at the deadline."
       ],
       "numbers": [
@@ -1073,7 +1072,7 @@
         {
           "when": "Thu May 21",
           "what": "Tag + rookie extension deadline",
-          "detail": "Both lock at midnight ET. Any expired rookie you did not extend is dropped that night into the Expired Rookie Auction pool, and expired rookies stop being tradeable.",
+          "detail": "Last day to submit both. They lock at 12:00 a.m. ET Friday: any expired rookie you did not extend is then dropped into the Expired Rookie Auction pool, and expired rookies stop being tradeable.",
           "approx": false
         },
         {
@@ -1153,12 +1152,12 @@
         "rows": [
           [
             "Tag submissions",
-            "Thu May 21, midnight ET",
+            "Thu May 21 (locks 12:00 a.m. ET Fri)",
             "No tag this year. Whatever you applied locks in."
           ],
           [
             "Rookie extension",
-            "Thu May 21, midnight ET",
+            "Thu May 21 (locks 12:00 a.m. ET Fri)",
             "Your expired rookie is dropped that night into the ERA pool."
           ],
           [
@@ -1323,7 +1322,7 @@
         "Advance notice is a heads-up, not an application. A genuine emergency is covered whether or not you got word out first.",
         "A day cannot be judged until it is over. Nobody can be fined for today until midnight ET passes.",
         "The 14-day MYM clock does not reset on a trade.",
-        "The tag deadline locks at midnight ET Thursday, not the end of the business day."
+        "Thursday is the last day to submit a tag, through the whole day, not just business hours. It locks at 12:00 a.m. ET Friday."
       ],
       "open_questions": [
         "Canon does not pin the exact 2026 FA Auction start and close dates, so the dues deadline tied to auction start is not pinned either.",
