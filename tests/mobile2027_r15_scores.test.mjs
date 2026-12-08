@@ -1207,12 +1207,13 @@ test("R33 contractWrites false: the MYM and Extend chips open his Contract tab, 
 });
 
 // ---- #1572 Codex finding 2 (2026-12-02): writes false (the Beta REVIEW copy only): the whole page is view only, whatever sign-in is stored ----
-test("#1572 phone review: the card's tabs are Contract | Performance | Schedule | (News) | More, and the chosen tab survives Reload and a page reload", async () => {
+test("#1572 phone review: the card's tabs are Contract | Stats | Schedule | (News) | More, and the chosen tab survives Reload and a page reload", async () => {
   const tabsOf = (h) => [...h.matchAll(/<button role="tab" data-act="ptab" data-v="([a-z]+)" aria-selected="(true|false)">/g)].map((m) => m[1] + (m[2] === "true" ? "*" : ""));
   let a = await boot2({ realHistory: true });
   await a.click({ "data-act": "card", "data-pid": "13299" }); await tick(30);
   const first = tabsOf(a.html());
   t.equal(first[0], "contract*", "Contract all the way left, and a rostered player opens on it");
+  t.match(a.html(), /data-act="ptab" data-v="perf" aria-selected="false">Stats<\/button>/, "Keith 2026-12-07: the tab reads Stats");
   t.deepEqual(first.map((x) => x.replace("*", "")).filter((x) => x !== "news"), ["contract", "perf", "sched", "more"]);
   if (first.some((x) => x.startsWith("news"))) t.equal(first.map((x) => x.replace("*", "")).indexOf("news"), 3, "News, where it exists, sits before More");
   await a.click({ "data-act": "ptab", "data-v": "sched" }); await tick(20);
@@ -1229,7 +1230,7 @@ test("#1572 phone review: the card's tabs are Contract | Performance | Schedule 
 
 test("#1572 phone review (Kirk Cousins): eligibility, price and what this copy can do are three separate lines; none is inferred from the chip", async () => {
   // George Kittle in this fixture is Cousins's case on 2026-12-02: traded in, final year, no price rows in the roster read (extension_previews: [])
-  const facts = (h) => text(h).replace(/^[\s\S]*?Actions /, "").replace(/ (Drop|Contract Performance)[\s\S]*$/, "");
+  const facts = (h) => text(h).replace(/^[\s\S]*?Actions /, "").replace(/ (Drop|Contract Stats)[\s\S]*$/, "");
   let a = await cxBoot({ beta: true, cfg: { contractWrites: false, writes: false } });
   await a.click({ "data-act": "card", "data-pid": "13299", "data-tab": "contract" }); await tick(30);
   t.match(facts(a.html()), /^Extend open until [A-Z][a-z]{2} \d{1,2}, 2026, \d{1,2}:\d{2} [AP]M ET · \d+d left Traded for: 4 weeks from the trade to extend\. No extension price for him yet, so it can’t be sent from here\. This review copy can’t send anything\.$/,

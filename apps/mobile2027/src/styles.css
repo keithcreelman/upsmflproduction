@@ -438,6 +438,8 @@ button.btnrow{cursor:pointer}
 .bdx{display:flex;flex-direction:column;gap:6px}
 .bdsum{font-size:13px;color:var(--mu)}.bdsum b{color:var(--tx)}
 .bdtab button{font-size:15px}
+.bdtab.seg3 button{padding:0 4px;white-space:nowrap}
+.bdcar td small{display:block;font-size:12px;color:var(--mu)}
 .bdid{font-size:13px;font-weight:600;color:var(--tx);overflow-wrap:anywhere}
 .bdr{padding:4px 10px}
 .bdr table{width:100%;border-collapse:collapse;font-size:13px}

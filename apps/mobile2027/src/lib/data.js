@@ -37,6 +37,9 @@
     // R6: one player's NFL game stats for one season (public nflverse box score, red zone and snaps, matched to the MFL id by the Worker); asked for once per player
     // when his Breakdown is shown, kept in memory and reused across views, tabs and reopening the profile
     { path: "/api/player-weekly-box", query: ["season", "mfl_id", "L"] },
+    // Parity item 7 (Keith 2026-12-06): one player's finished seasons (weeks, points, position ranks) for the Breakdown's Career tab. A draft Worker route:
+    // until it is released the Worker answers 404 and the tab says so. Asked only when that tab is opened, once per player.
+    { path: "/api/player-seasons", query: ["mfl_id", "L"] },
     // R7 (Keith, 2026-11-23): two reads of the DRAFT Worker #1515, not deployed. Live, they answer 404 today, which the loader reports as "not available"
     // (asked once per freshness window, never retried in a loop). The captured MFL projection per player for one week, with its capture times:
     { path: "/api/player-projections", query: ["season", "week", "ids"] },
@@ -143,6 +146,7 @@
       contractCalendar: base + "/api/league-events?" + q({ season: Y, from: "all", limit: 50, kickoffs: "1,3,5" }),
       leagueDates: function (season) { return base + "/api/league-events?" + q({ season: season, from: "all", limit: 50 }); },   // another season's dates (Home's off-season card)
       box: function (id) { return base + "/api/player-weekly-box?" + q({ season: Y, mfl_id: id, L: L }); },
+      seasons: function (id) { return base + "/api/player-seasons?" + q({ mfl_id: id, L: L }); },
       // ids: a comma-separated list, already unique, ascending and at most PROJECTION_IDS long (projections() makes it)
       projections: function (season, week, ids) { return base + "/api/player-projections?" + q({ season: season, week: week, ids: ids }); },
       positionStats: function (season, through, group) { return base + "/api/position-season-stats?" + q(cfg.data === "recorded" ? { season: season, through: through, group: group } : { season: season, through: through, group: group, L: L }); }   // #1572: L on live targets (the recording was captured without it)
@@ -408,6 +412,33 @@
           row = Array.isArray(row) ? row[0] : row;
           if (!row || String(row.id) !== pid) return { state: "error", data: null, error: "Unexpected answer" };
           return { state: "ok", data: row, at: Date.now() };
+        });
+      }, force);
+    }
+    // Parity item 7: -> { state: "ok", data: { through, seasons: [{ season, group, games, points, seasonRank, pending }] } } | "absent" (404) | "error".
+    // `through` is the latest season the Worker's summary table has been loaded with. A figure the answer lacks or mangles is null, never 0.
+    function loadSeasons(id, force) {
+      var pid = String(id == null ? "" : id).trim();
+      if (!/^\d{1,7}$/.test(pid)) return Promise.resolve({ state: "error", data: null, error: "Unexpected player id" });
+      var bad = { state: "error", data: null, error: "Unexpected answer" };
+      return cached("seasons:" + pid, LIMIT.players, function () {
+        return settleStatus(urls.seasons(pid), "past seasons, player " + pid).then(function (r) {
+          r = absentIf404(r);
+          if (r.state !== "ok") return r;
+          var j = r.data;
+          if (!j || j.ok !== true || String(j.mfl_id) !== String(Number(pid)) || !Array.isArray(j.seasons)) return bad;
+          var seen = {}, out = [];
+          for (var i = 0; i < j.seasons.length; i++) {
+            var x = j.seasons[i], y = x ? Number(x.season) : NaN;
+            if (!(Math.floor(y) === y && y > 2000) || seen[y]) return bad;
+            seen[y] = true;
+            var g = numOrNull(x.games_played), pts = numOrNull(x.points_total), rk = numOrNull(x.pos_ppg_rank);
+            var held = x.rank_pending && Array.isArray(x.rank_pending.fields) && x.rank_pending.fields.indexOf("pos_ppg_rank") >= 0;
+            out.push({ season: y, group: /^[A-Z]{1,3}$/.test(String(x.pos_group || "")) ? String(x.pos_group) : "",
+              games: g != null && g >= 0 && Math.floor(g) === g ? g : null, points: pts, seasonRank: !held && rk != null && rk >= 1 ? rk : null, pending: !!held });
+          }
+          out.sort(function (a, b) { return b.season - a.season; });
+          return { state: "ok", data: { through: numOrNull(j.loaded_through), seasons: out }, at: Date.now() };
         });
       }, force);
     }
@@ -696,7 +727,7 @@
       return by;
     }
 
-    return { urls: urls, log: log, get: get, loadWeekNow: loadWeekNow, loadCore: loadCore, loadPenalty: loadPenalty, loadNextSeason: loadNextSeason, loadPlayers: loadPlayers, loadCalendar: loadCalendar, loadSchedule: loadSchedule, loadStatus: loadStatus, loadMatchups: loadMatchups, loadScores: loadScores, loadWeekly: loadWeekly, loadStandings: loadStandings, loadBrackets: loadBrackets, loadFantasySchedule: loadFantasySchedule, loadTransactions: loadTransactions, loadFuturePicks: loadFuturePicks, loadNflBoard: loadNflBoard, loadNflGame: loadNflGame, loadScoringRules: loadScoringRules, loadContractCalendar: loadContractCalendar, loadLeagueDates: loadLeagueDates, loadNflNews: loadNflNews, loadNflDepth: loadNflDepth, loadNflReported: loadNflReported, loadWeeklyBox: loadWeeklyBox, loadBio: loadBio, projections: projections, weekProjections: weekProjections, forgetProjections: forgetProjections, positionSeasonStats: positionSeasonStats, clearErrors: clearErrors, summary: summary };
+    return { urls: urls, log: log, get: get, loadWeekNow: loadWeekNow, loadCore: loadCore, loadPenalty: loadPenalty, loadNextSeason: loadNextSeason, loadPlayers: loadPlayers, loadCalendar: loadCalendar, loadSchedule: loadSchedule, loadStatus: loadStatus, loadMatchups: loadMatchups, loadScores: loadScores, loadWeekly: loadWeekly, loadStandings: loadStandings, loadBrackets: loadBrackets, loadFantasySchedule: loadFantasySchedule, loadTransactions: loadTransactions, loadFuturePicks: loadFuturePicks, loadNflBoard: loadNflBoard, loadNflGame: loadNflGame, loadScoringRules: loadScoringRules, loadContractCalendar: loadContractCalendar, loadLeagueDates: loadLeagueDates, loadNflNews: loadNflNews, loadNflDepth: loadNflDepth, loadNflReported: loadNflReported, loadWeeklyBox: loadWeeklyBox, loadSeasons: loadSeasons, loadBio: loadBio, projections: projections, weekProjections: weekProjections, forgetProjections: forgetProjections, positionSeasonStats: positionSeasonStats, clearErrors: clearErrors, summary: summary };
   }
 
   return { RULES: RULES, rulesFor: rulesFor, check: check, createLoader: createLoader, PROJECTION_IDS: PROJECTION_IDS, POSITION_GROUPS: POSITION_GROUPS, normIds: normIds };
