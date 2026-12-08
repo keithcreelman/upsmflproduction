@@ -107,7 +107,7 @@ test("the trade lock fails closed: Send and Accept need MFL's calendar read, and
   S.tr.lock = { state: "error" }; t.deepEqual(T.gate(S, NOW), { ok: false, text: "Trade deadline couldn’t be checked." });
   S.tr.lock = { state: "ok", data: LOCK_UP }; t.deepEqual(T.gate(S, NOW), { ok: true, text: "Trades lock Thu, Dec 3, 8:15 PM ET." });
   t.equal(T.gate(S, LOCK_UP.start_unix * 1000 + 1000).ok, false, "past the start: locked");
-  S.tr.lock = { state: "ok", data: { state: "closed" } }; t.deepEqual(T.gate(S, NOW), { ok: false, text: "Trades are locked." });
+  S.tr.lock = { state: "ok", data: { state: "closed" } }; t.deepEqual(T.gate(S, NOW), { ok: false, closed: true, text: "Trading is closed until the offseason." });
   S.tr.lock = { state: "ok", data: { state: "unresolved" } }; t.equal(T.gate(S, NOW).ok, false);
   S.tr.lock = { state: "ok", data: { state: "none" } }; t.equal(T.gate(S, NOW).ok, true, "no trade lock on MFL's calendar");
 });
@@ -187,7 +187,7 @@ test("one list + Propose (Keith 2026-11-26): every pending trade opens its Revie
   t.match(r, /data-act="trback">‹ Trades/); t.match(text(r), /“fair\?”/); t.match(text(r), /Cap space/);
   t.match(r, /data-act="traccept" disabled/, "no Accept before the worker's review"); t.match(r, /data-act="trcounter" data-v="501">Counter/); t.match(r, /data-act="trdecline" data-v="501">Decline/);
   S.tr.lock = { state: "ok", data: { state: "closed" } }; r = V.app(S);
-  t.match(r, /data-act="trcounter" data-v="501" disabled/, "locked: no Counter"); t.match(text(r), /Trades are locked\./);
+  t.match(r, /data-act="trcounter" data-v="501" disabled/, "locked: no Counter"); t.match(text(r), /Trading is closed until the offseason\./);
   S.tr.rv = { tid: "502", offer: S.tr.offers.out[0], state: "loading" };
   t.match(V.app(S), /data-act="trcancel" data-v="502">Cancel offer/); t.doesNotMatch(V.app(S), /data-act="traccept"/);
   S.tr.view = "list";
@@ -268,6 +268,25 @@ test("3 teams (the classic 3-way): each asset goes to one of the other two (ring
   t.match(h, /data-act="trdest" data-v="P_[0-9]+" data-fid="0006">→ /); t.match(tx, /Cap to .* \$ ?K max \$10K/); t.match(h, /class="trcapin"[^>]*value="10" data-cap="trcap3"/);
   t.match(h, /data-act="trcheck">Check trade/);
   S.tr.d3 = Object.assign(T.blankDraft3(), { b }); t.equal(T.build3(S, me).ready, false, "needs both teams");
+});
+
+// Roadmap item 5 (Keith 2026-12-06): "Disable Propose Trade in both apps while trading is closed. Show the reopening date if verified."
+test("trading closed: Propose trade is off with the reason; a reopening date is stated only when MFL's calendar gives one", async () => {
+  const S = await fresh("0006");
+  S.tr.offers = { state: "ok", inc: [], out: [] };
+  const kickoff = 1795654800, mar2 = Date.UTC(2027, 2, 2, 17) / 1000, now = Date.UTC(2026, 11, 7, 15);
+  S.tr.lock = { state: "ok", data: { state: "closed", start_unix: kickoff, end_unix: null, events: [{ id: "1", start_unix: kickoff, end_unix: null }] } };
+  t.equal(T.gate(S, now).text, "Trading is closed until the offseason.");
+  t.match(V.app(S), /data-act="trpropose" disabled>Propose trade/); t.match(text(V.app(S)), /Trading is closed until the offseason\./);
+  const dated = (more) => ({ state: "ok", data: { state: "closed", start_unix: kickoff, end_unix: mar2, events: [{ id: "1", start_unix: kickoff, end_unix: mar2 }].concat(more || []) } });
+  S.tr.lock = dated(); t.equal(T.gate(S, now).text, "Trading is closed. It reopens Tue, Mar 2, 12:00 PM ET.");
+  S.tr.lock = dated([{ id: "2", start_unix: kickoff + 60, end_unix: null }]); t.equal(T.gate(S, now).text, "Trading is closed until the offseason.", "another block with no end: no date");
+  S.tr.lock = dated([{ id: "2", start_unix: mar2 - 60, end_unix: mar2 + 86400 }]); t.match(T.gate(S, now).text, /reopens Wed, Mar 3, 12:00 PM ET/);
+  S.tr.lock = dated(); t.deepEqual(T.gate(S, (mar2 + 1) * 1000), { ok: false, text: "Trade deadline couldn’t be checked." }, "a passed reopening time is not repeated");
+  // not read, unreadable or open: never called closed, so Propose stays (Send is still held by the gate)
+  for (const lock of [{ state: "loading" }, { state: "error" }, { state: "ok", data: { state: "unresolved" } }, { state: "ok", data: { state: "none" } }]) {
+    S.tr.lock = lock; t.equal(!!T.gate(S, now).closed, false); t.match(V.app(S), /data-act="trpropose">Propose trade/);
+  }
 });
 
 await run("mobile2027_r13_trades");

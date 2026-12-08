@@ -62,7 +62,33 @@
     return '<div class="trd"><span class="in">' + esc(tokenLabel(S, tok)) + "</span></div>";
   }
 
+  // The reopening time, only when MFL's calendar gives one: the end of the lock in force, moved on by any block that overlaps it. 0 = no date.
+  function reopensAt(lk) {
+    var end = Number(lk.end_unix) || 0;
+    if (!end) return 0;
+    var blocks = (lk.events || []).filter(function (e) { return e && !e.inert && Number(e.start_unix) > 0; });
+    for (var more = true; more;) {
+      more = false;
+      for (var i = 0; i < blocks.length; i++) {
+        var from = Number(blocks[i].start_unix), to = Number(blocks[i].end_unix) || 0;
+        if (from > end || (to && to <= end)) continue;
+        if (!to) return 0;
+        end = to; more = true;
+      }
+    }
+    return end;
+  }
+  // Roadmap item 5 (Keith 2026-12-06): the same words 1.0 uses (site/m/views/trade.js closedNotice).
+  function closedText(until) {
+    if (!until) return "Trading is closed until the offseason.";
+    var p = {};
+    new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+      .formatToParts(new Date(until * 1000)).forEach(function (x) { p[x.type] = x.value; });
+    return "Trading is closed. It reopens " + p.weekday + ", " + p.month + " " + p.day + ", " + p.hour + ":" + p.minute + " " + p.dayPeriod + " ET.";
+  }
+
   // ---- the lock: MFL's own "No Trades Allowed" calendar event. Fails closed: a lock that can't be read stops Send and Accept.
+  // `closed` is set only when MFL's calendar says so: that alone switches off Propose trade.
   function gate(S, now) {
     var L = S.tr && S.tr.lock;
     if (!L || L.state === "loading" || L.state === "idle") return { ok: false, text: "Checking the trade deadline…" };
@@ -70,7 +96,11 @@
     var d = L.data, t = (now || Date.now()) / 1000;
     if (d.state === "none") return { ok: true, text: "" };
     if (d.state === "upcoming" && d.start_unix && t < d.start_unix) return { ok: true, text: d.label ? "Trades lock " + d.label + "." : "" };
-    if (d.state === "upcoming" || d.state === "closed") return { ok: false, text: "Trades are locked." };
+    if (d.state === "upcoming" || d.state === "closed") {
+      var until = reopensAt(d);
+      if (until && t >= until) return { ok: false, text: "Trade deadline couldn’t be checked." };
+      return { ok: false, closed: true, text: closedText(until) };
+    }
     return { ok: false, text: "Trade deadline couldn’t be checked." };
   }
 
@@ -95,7 +125,7 @@
   function listBody(S, me, G) {
     var O = S.tr.offers, T3 = S.tr.three;
     var h = '<div class="trtop"><span class="ex' + (G.ok ? "" : " wn") + '">' + esc(G.text || "") + (G.text && S.rulesUi ? ' <button class="link" data-act="rulesopen" data-v="trades">Trade rules ›</button>' : "") + '</span><button class="link" data-act="trload">Refresh</button></div>' +   // D2 (11-30): the trade rules beside the lock line
-      '<button class="btn pri blk trprop" data-act="trpropose">Propose trade</button>';
+      '<button class="btn pri blk trprop" data-act="trpropose"' + (G.closed ? " disabled" : "") + ">Propose trade</button>";
     if (O.state === "loading" || O.state === "idle") return h + '<div class="ex pad">Loading trades…</div>';
     if (O.state !== "ok") return h + '<div class="card warnc"><div class="ex">' + esc(O.why || "Couldn’t read your trades.") + '</div><button class="btn blk" data-act="trload">Try again</button></div>';
     var inc = O.inc || [], out = O.out || [], three = T3.state === "ok" ? T3.list || [] : [];

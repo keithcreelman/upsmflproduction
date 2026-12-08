@@ -36,7 +36,7 @@ function boot(extra) {
     calls.push({ url, path: p, method: m, opts, body: b });
     if (m === "POST") W.posts.push({ path: p, key: opts.headers["Idempotency-Key"], body: b });
     if (p === "/api/me") return answer(200, { configured: true, franchise_id: ME, franchise_name: "Blake Bombers" });
-    if (p === "/api/league-events") return answer(200, { ok: true, trade_lock: { state: "upcoming", start_unix: now + 7 * 86400, end_unix: now + 40 * 86400, label: "Thu, Dec 3, 8:15 PM ET" } });
+    if (p === "/api/league-events") return answer(200, { ok: true, trade_lock: W.lock || { state: "upcoming", start_unix: now + 7 * 86400, end_unix: now + 40 * 86400, label: "Thu, Dec 3, 8:15 PM ET" } });
     if (p === "/api/trades/proposals" && m === "GET") return answer(200, { ok: true, incoming: W.offers.incoming, outgoing: W.offers.outgoing });
     if (p === "/api/franchise-assets") return answer(200, assetsOf(u.searchParams.get("fid")));
     if (p === "/api/trades/3way" && m === "GET") return answer(200, { ok: true, trades: W.three });
@@ -348,6 +348,15 @@ test("Keith 2026-11-27: a player's name opens his profile; cap money can be type
   const c = a.W.posts.find((x) => x.body && x.body.action === "COUNTER");
   t.equal(c.body.message, "Add a pick and it's done", "the note is MFL's decline comment"); t.equal(c.body.counter_offer.message, "Add a pick and it's done", "and the counter's message");
   t.equal(c.body.counter_offer.payload.teams[1].traded_salary_adjustment_k, max, "the typed cap money is sent");
+});
+
+test("trading closed: a tap on Propose trade opens nothing and sends nothing (roadmap item 5)", async () => {
+  const a = boot(); a.W.lock = { state: "closed", start_unix: 1795654800, end_unix: null, events: [] }; await tick(60);
+  await a.click({ "data-act": "nav", "data-v": "team" }); await a.click({ "data-act": "sub", "data-v": "trades" }); await tick(30);
+  t.match(text(a.html()), /Trading is closed until the offseason\./); t.match(a.html(), /data-act="trpropose" disabled/);
+  await a.click({ "data-act": "trpropose" });
+  t.doesNotMatch(a.html(), /data-act="trteams"/, "the builder did not open"); t.match(a.html(), /data-act="trreview" data-v="777"/, "still on the list");
+  t.equal(a.W.posts.length, 0);
 });
 
 await run("mobile2027_r13_trades_controller");

@@ -1870,7 +1870,7 @@
     else if (act === "trimpteam") { S.tr.impTeam = v; render(true); }
     else if (act === "trimpback") { S.tr.view = S.tr.impFrom || "list"; render(); }
     else if (act === "trpts") ensurePts(true);
-    else if (act === "trpropose") { S.tr.view = "build"; S.tr.counter = null; S.tr.chk = { state: "idle", sig: "" }; loadInv(me, false); render(); }
+    else if (act === "trpropose") { if (U.trades.gate(S).closed) return; S.tr.view = "build"; S.tr.counter = null; S.tr.chk = { state: "idle", sig: "" }; loadInv(me, false); render(); }
     else if (act === "trback") { if (S.tr.counter) { S.tr.counter = null; S.tr.d = U.trades.blankDraft(); S.tr.chk = { state: "idle", sig: "" }; } S.tr.view = "list"; S.sheet = null; S.tr.rv = null; S.tr.rv3 = null; render(); }
     else if (act === "tr3review") tr3Review(v);
     else if (act === "trcounter") {
