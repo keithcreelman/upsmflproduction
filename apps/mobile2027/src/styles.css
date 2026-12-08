@@ -659,6 +659,7 @@ button.btnrow{cursor:pointer}
 .scme .in b{display:block;font-size:15px}
 .scme small,.scopp small,.scr small,.scs small{display:block;font-size:12px}
 .scbig{font-size:32px;font-weight:800;font-variant-numeric:tabular-nums}
+.schd small.scnl,.scme small.scnl,.scmini small.scnl,button.scap small.scnl{display:block;font-size:12px;font-weight:700;color:var(--wn)}
 .scn{flex:none;text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
 .scn small{display:block;font-weight:400;font-size:12px}
 .scmini{display:flex;align-items:center;gap:8px;min-height:32px;border-top:1px solid var(--bd);font-size:15px}

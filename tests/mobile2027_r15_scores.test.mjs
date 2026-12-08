@@ -698,6 +698,74 @@ test("Refresh: every 30 s while a game is live and a screen with points is up (T
   t.match(text(b.html()), /vs Gride 40\.5–20\.0 Proj [0-9.]+–[0-9.]+ Won/, "final words");
 });
 
+// Keith 2026-12-08 (fix #1): "If MFL confirms a team has no starters set before kickoff, show 'No lineup set' for that team. Remove the
+// 'All played', 'Proj 0.0', and 100%/0% win bar caused by the empty lineup. If lineup data is missing or hasn't loaded, show that state
+// explicitly. Keep real scores and projections visible for the opponent when available, and make sure a genuine zero still displays as zero."
+const PRE = (o = {}) => {
+  const ids = { "0010": ["15698", "16080", "17051"], "0003": ["16148", "13635"], "0002": ["14782"] };
+  const fr = (id) => {
+    const none = (o.none || []).includes(id), done = (o.done || []).includes(id);
+    return { id, score: "0.0", playersCurrentlyPlaying: "0", playersYetToPlay: none || done ? "0" : String(ids[id].length), gameSecondsRemaining: none || done ? "0" : String(ids[id].length * 3600),
+      players: o.noPlayers === id ? {} : { player: ids[id].map((pid) => ({ id: pid, score: "0.0", gameSecondsRemaining: done ? "0" : "3600", status: none ? "nonstarter" : "starter" })) } };
+  };
+  const m = (a, b) => ({ franchise: [a, b].filter((x) => x !== o.gone).map(fr) });
+  return { liveScoring: { week: String(FX.current_lineup_week.week), matchup: [m("0010", "0003"), m("0010", "0002"), m("0003", "0002")] } };
+};
+const homeTx = async (live, extra = {}) => { const a = await boot2({ live, ...extra }); await a.click({ "data-act": "nav", "data-v": "home" }); await tick(60); return a; };
+const scoresTx = async (a) => { await a.click({ "data-act": "scopen" }); await tick(40); return text(a.html()); };
+const head = (tx) => (/Blake Bombers 7-4.*?(?:\d+% \d+%|Win chance –)/.exec(tx) || [""])[0];
+
+test("Empty lineup, one team: No lineup set for it; the opponent keeps its score and projection; no All played, Proj 0.0 or win percentages", async () => {
+  const a = await homeTx(PRE({ none: ["0003"] }));
+  let tx = text(a.html());
+  t.match(tx, /vs Gride No lineup set 0\.0–0\.0 Proj [1-9][0-9]*\.[0-9] vs – /, "Home: the opponent's own game row");
+  t.match(tx, /vs CBP 0\.0–0\.0 Proj [0-9.]+–[0-9.]+ /, "the other game reads as before");
+  tx = await scoresTx(a);
+  t.match(head(tx), /^Blake Bombers 7-4 · 3 left · 180 min 0\.0 Proj [1-9][0-9]*\.[0-9] vs Gride 4-7 0\.0 No lineup set Win chance –$/);
+  t.doesNotMatch(tx, /All played|Proj 0\.0/); t.doesNotMatch(a.html(), /class="scbar"/);
+  t.match(tx, /B\. Purdy QB/, "the opponent's players stay"); t.match(tx, / QB Empty /, "the empty side's slots");
+  await a.click({ "data-act": "scapfull" }); await a.click({ "data-act": "scap", "data-v": "proj" });
+  t.match(sec(a.html(), "tap a team for its starters"), /Gride No lineup set 0\.0 – –/, "All-Play: no projection and no projected record for it");
+  await a.click({ "data-act": "scapteam", "data-v": "0003" }); t.match(text(a.html()), /No lineup set\./);
+});
+
+test("Empty lineup, both teams: both say so, no win percentages, one line instead of rows of Empty", async () => {
+  const a = await homeTx(PRE({ none: ["0010", "0003"] }));
+  let tx = text(a.html());
+  t.match(tx, /Blake Bombers No lineup set 0\.0 vs Gride No lineup set 0\.0–0\.0 Proj – /);
+  tx = await scoresTx(a);
+  t.match(head(tx), /^Blake Bombers 7-4 0\.0 No lineup set vs Gride 4-7 0\.0 No lineup set Win chance –$/);
+  t.match(tx, /Win chance – Neither team has set a lineup\./); t.doesNotMatch(tx, /All played|Proj 0\.0|QB Empty/);
+});
+
+test("Empty lineup: a normal pregame matchup reads as before", async () => {
+  const a = await homeTx(PRE());
+  const tx = await scoresTx(a);
+  t.match(head(tx), /^Blake Bombers 7-4 · 3 left · 180 min 0\.0 Proj [1-9][0-9.]+ vs Gride 4-7 · 2 left · 120 min 0\.0 Proj [1-9][0-9.]+ \d+% \d+%$/);
+  t.doesNotMatch(tx, /No lineup set|Lineup unavailable/);
+});
+
+test("Empty lineup: a completed matchup reads as before, and a set lineup that scored nothing is a real 0.0", async () => {
+  const a = await homeTx(LIVE({ meFinal: true }), { schedFinal: true });
+  let tx = await scoresTx(a);
+  t.match(head(tx), /^Blake Bombers 7-4 · All played 40\.5 Pregame proj [0-9.]+ Won Gride 4-7 · All played 20\.0 (Pregame proj [0-9.]+|Proj –) 100% 0%$/);
+  const z = await homeTx(PRE({ done: ["0010", "0003", "0002"] }), { schedFinal: true });
+  tx = await scoresTx(z);
+  t.match(head(tx), /^Blake Bombers 7-4 · All played 0\.0 .*Gride 4-7 · All played 0\.0 /); t.doesNotMatch(tx, /No lineup set|Lineup unavailable/);
+});
+
+test("Empty lineup: a team MFL's answer leaves out, or gives no players for, is Lineup unavailable, not empty and not 0.0 made up", async () => {
+  const a = await homeTx(PRE({ gone: "0003" }));
+  let tx = text(a.html());
+  t.match(tx, /vs Gride Lineup unavailable 0\.0–– Proj [0-9.]+ vs – /);
+  tx = await scoresTx(a);
+  t.match(head(tx), /^Blake Bombers 7-4 · 3 left · 180 min 0\.0 Proj [0-9.]+ vs Gride 4-7 – Lineup unavailable Win chance –$/);
+  t.doesNotMatch(tx, /All played|No lineup set|QB Empty/);
+  const b = await homeTx(PRE({ noPlayers: "0003" }));
+  tx = await scoresTx(b);
+  t.match(head(tx), /Gride 4-7 0\.0 Lineup unavailable Win chance –$/, "MFL's score stays; only the lineup is unknown");
+});
+
 test("Trades live in Team (Keith 2026-11-28), not League; Scores errors say so with Try again", async () => {
   const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "league" }); await tick(30);
   t.doesNotMatch(a.html(), /data-v="trades"/, "no Trades tab in League");

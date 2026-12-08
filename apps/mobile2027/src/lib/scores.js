@@ -176,12 +176,12 @@
     // site review A-07: with no game week (the season is over, or MFL names none) there is nothing to load: say so instead of a spinner that never ends
     if (!c && S.model && !S.model.week) return '<div class="card bandc sccard">' + head + '<div class="ex">No games this week.</div>' + btn("scopen", "btn blk", "", "Open scores") + "</div>";
     if (!c) return '<div class="card bandc sccard">' + head + '<div class="ex">' + (r && r.state === "error" ? "Couldn’t read live scoring." : "Loading…") + "</div>" + btn("scopen", "btn blk", "", "Open scores") + "</div>";
-    var fid = viewFid(S), me = c.team(fid), oppIds = opponents(c, fid), opps = oppIds.map(c.team), rec = c.LS.h2hRecord(c.source, me, opps);
+    var fid = viewFid(S), me = c.team(fid), oppIds = opponents(c, fid), opps = oppIds.map(c.team), rec = c.LS.h2hRecord(c.source, me, me.hasData ? opps.filter(function (o) { return o.hasData; }) : []);
     // A8 (Keith 2026-11-30 design review): each game row opens that game in League › Scores
     var rows = opps.map(function (o, i) {
-      return '<button class="scmini scminib" data-act="schome" data-v="' + esc(fid + "|" + oppIds[i]) + '" aria-label="' + esc("Open the game vs " + o.name) + '"><span class="in">vs ' + esc(o.name) + '</span><span class="scn">' + f1(me.live) + "–" + f1(o.live) + "<small class=\"mu\">" + (projReady(S) ? "Proj " + f1(me.projFinal) + "–" + f1(o.projFinal) : "Proj –") + "</small></span>" + pill(muOutcome(S, c, me, o)) + '<span class="lgchev" aria-hidden="true"></span></button>';
+      return '<button class="scmini scminib" data-act="schome" data-v="' + esc(fid + "|" + oppIds[i]) + '" aria-label="' + esc("Open the game vs " + o.name) + '"><span class="in">vs ' + esc(o.name) + (lineupState(o) === "set" ? "" : '<small class="scnl">' + LINEUP_WORDS[lineupState(o)] + "</small>") + '</span><span class="scn">' + score(me) + "–" + score(o) + "<small class=\"mu\">" + (bothSet(me, o) && projReady(S) ? "Proj " + f1(me.projFinal) + "–" + f1(o.projFinal) : projWords(S, me) === "–" && projWords(S, o) === "–" ? "Proj –" : "Proj " + projWords(S, me) + " vs " + projWords(S, o)) + "</small></span>" + pill(muOutcome(S, c, me, o)) + '<span class="lgchev" aria-hidden="true"></span></button>';
     }).join("");
-    return '<div class="card bandc sccard">' + head + '<div class="scme"><span class="in"><b>' + esc(me.name) + '</b><small class="mu">' + teamProj(S, me) + (opps.length && (rec.w || rec.l || rec.t) ? " · this week " + rec.str : "") + '</small></span><span class="scbig">' + f1(me.live) + "</span></div>" +
+    return '<div class="card bandc sccard">' + head + '<div class="scme"><span class="in"><b>' + esc(me.name) + '</b><small class="' + (lineupState(me) === "set" ? "mu" : "scnl") + '">' + teamProj(S, me) + (opps.length && (rec.w || rec.l || rec.t) ? " · this week " + rec.str : "") + '</small></span><span class="scbig">' + score(me) + "</span></div>" +
       (rows || '<div class="ex">No opponent this week.</div>') + btn("scopen", "btn pri blk", "", "Open scores") + "</div>";
   }
   function home(S, h) {
@@ -230,8 +230,8 @@
     var key = sel ? sel.join("|") : "";
     var row = P.mine.map(function (pr) {
       var A = c.team(pr[0]), B = c.team(pr[1]), on = pr.join("|") === key;
-      return btn("scmu", "scg" + (on ? " on" : ""), ' data-v="' + esc(pr.join("|")) + '" aria-pressed="' + on + '" aria-label="' + esc("vs " + B.name + ", " + f1(A.live) + " to " + f1(B.live)) + '"',
-        '<span class="scgn">vs ' + esc(abbr(S, B.fid)) + '</span><span class="scgs">' + f1(A.live) + "–" + f1(B.live) + "</span>");
+      return btn("scmu", "scg" + (on ? " on" : ""), ' data-v="' + esc(pr.join("|")) + '" aria-pressed="' + on + '" aria-label="' + esc("vs " + B.name + ", " + score(A) + " to " + score(B)) + '"',
+        '<span class="scgn">vs ' + esc(abbr(S, B.fid)) + '</span><span class="scgs">' + score(A) + "–" + score(B) + "</span>");
     }).join("");
     var other = P.rest.some(function (pr) { return pr.join("|") === key; });
     return links(S, c, P, sel, other) + (row ? '<div class="scgames" role="group" aria-label="' + esc(teamName(S, P.mine.length ? P.mine[0][0] : viewFid(S)) + "’s games this week") + '">' + row + "</div>" : "");
@@ -246,12 +246,12 @@
   function apRank(S, c) {
     var all = apBoard(c, S), proj = S.sc.ap === "proj", m = function (x) { return proj ? x.projFinal : x.live; };
     var me = all.filter(function (x) { return x.fid === viewFid(S); })[0];
-    if (!me || (proj && !projReady(S))) return null;
+    if (!me || (proj && (!projReady(S) || lineupState(me) !== "set"))) return null;
     return { rank: 1 + all.filter(function (y) { return m(y) > m(me); }).length, of: all.length, rec: apRecord(all, me, m), proj: proj };
   }
   // Keith 2026-12-06: the links row as boxes (equal width, one row); a box with a second line shows the rank or the game being viewed
   function links(S, c, P, sel, other) {
-    var r = apRank(S, c), none = S.sc.ap === "proj" && !projReady(S), box = function (a, cls, attrs, label, sub) { return btn(a, "scl" + (cls ? " " + cls : ""), attrs, "<b>" + label + "</b>" + (sub ? "<small>" + sub + "</small>" : "")); };
+    var r = apRank(S, c), none = S.sc.ap === "proj" && (!projReady(S) || lineupState(c.team(viewFid(S))) !== "set"), box = function (a, cls, attrs, label, sub) { return btn(a, "scl" + (cls ? " " + cls : ""), attrs, "<b>" + label + "</b>" + (sub ? "<small>" + sub + "</small>" : "")); };
     var ap = r ? box("scapfull", "", ' aria-label="' + esc("All-Play: " + ord(r.rank) + " of " + r.of + ", " + r.rec + (r.proj ? " projected" : "") + ". Open the full table") + '"', "All-Play", ord(r.rank) + " · " + r.rec) : none ? box("scapfull", "", ' aria-label="All-Play: no projected rank. Open the full table"', "All-Play", "–") : "";
     return '<div class="sclinks">' + ap + (P.rest.length ? box("scall", other ? "on" : "", "", "All matchups", other ? esc(abbr(S, sel[0]) + "–" + abbr(S, sel[1])) : "") : "") +
       box("scnfl", "", "", "NFL scores") + (S.nflRoutes === false ? "" : box("scrules", "", "", "Scoring")) + "</div>";
@@ -309,7 +309,7 @@
     var fid = viewFid(S), P = pairs(c, fid), key = S.sc.mu, list = P.mine.concat(P.rest);
     function row(pr, i, g, z) {
       var A = c.team(pr[0]), B = c.team(pr[1]), on = pr.join("|") === key || pr.slice().reverse().join("|") === key, nt = g && i > 0 && g[i - 1][0] !== pr[0];
-      return btn("scpick", "scamr" + (on ? " on" : "") + (nt ? " nt" : "") + (z ? " z" : ""), ' data-v="' + esc(pr.join("|")) + '"', '<span class="in">' + esc(A.name) + "</span><b>" + f1(A.live) + '</b><span class="mu">–</span><b>' + f1(B.live) + '</b><span class="in r">' + esc(B.name) + "</span>");
+      return btn("scpick", "scamr" + (on ? " on" : "") + (nt ? " nt" : "") + (z ? " z" : ""), ' data-v="' + esc(pr.join("|")) + '"', '<span class="in">' + esc(A.name) + "</span><b>" + score(A) + '</b><span class="mu">–</span><b>' + score(B) + '</b><span class="in r">' + esc(B.name) + "</span>");
     }
     var bl = blocks(S, list, fid);
     var rows = bl ? bl.map(function (B) { return '<section class="scblk' + (B.inDiv ? " dv" : "") + '" aria-label="' + esc(B.inDiv ? divName(B.a) + ", division games" : divName(B.a) + " vs " + divName(B.b) + ", non-division games") + '">' + blockHead(B, B.mine && !B.inDiv ? tally(S, c, B) : null) + (function () { var gi = 0; return B.games.map(function (pr, i, g) { if (i > 0 && g[i - 1][0] !== pr[0]) gi++; return row(pr, i, g, gi % 2 === 1); }).join(""); })() + "</section>"; }).join("")
@@ -317,24 +317,34 @@
     return '<div class="layer"><div class="scrim" data-act="scallclose"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="All matchups" tabindex="-1"><div class="grab"></div><div class="top"><h3>All matchups · Week ' + week(S) + "</h3></div>" + '<label class="scteaml"><span class="mu sm">Show games for</span>' + picker(S, fid) + "</label>" + rows + btn("scallclose", "btn blk", "", "Close") + "</div></div>";
   }
   function recOf(S, fid) { var r = S.sc.stand && S.sc.stand.state === "ok" ? S.sc.stand.data[fid] : null; return r ? r.w + "-" + r.l + (r.t ? "-" + r.t : "") : ""; }
-  function left(S, t) { var n = t.starters.filter(function (p) { return !confirmedDone(S, p); }).length, m = Math.round(t.secRem / 60); return n ? n + " left · " + m + " min" : "All played"; }
+  // Keith 2026-12-08 (fix #1): an empty lineup is not a finished one. MFL lists a team that set no lineup with all its players on the bench;
+  // that, and only that, is "No lineup set". A team MFL's answer leaves out, or gives no players for, is not known either way.
+  function lineupState(t) { return !t || !t.hasData || !((t.starters || []).length + (t.bench || []).length) ? "unknown" : (t.starters || []).length ? "set" : "none"; }
+  function bothSet(A, B) { return lineupState(A) === "set" && lineupState(B) === "set"; }
+  var LINEUP_WORDS = { none: "No lineup set", unknown: "Lineup unavailable" };
+  // A score MFL gave is shown as it is, zero included; a team MFL's answer leaves out has none to show
+  function score(t) { return t.hasData ? f1(t.live) : "–"; }
+  function projWords(S, t) { return lineupState(t) !== "set" || !projReady(S) ? "–" : f1(t.projFinal); }
+  function left(S, t) { if (lineupState(t) !== "set") return ""; var n = t.starters.filter(function (p) { return !confirmedDone(S, p); }).length, m = Math.round(t.secRem / 60); return n ? n + " left · " + m + " min" : "All played"; }
   // Keith 2026-12-06: the team's projection, labeled. While any starter is yet to finish: "Proj" (score + what is left). Once all have played:
   // "Pregame proj" (the starters' projections before kickoff), as the current app's "orig proj". No projections read: "Proj –".
   function teamProj(S, t) {
+    if (lineupState(t) !== "set") return LINEUP_WORDS[lineupState(t)];
     if (!projReady(S)) return "Proj –";
     var all = t.starters.length && t.starters.every(function (p) { return confirmedDone(S, p); });
     return all ? (t.origProj > 0 ? "Pregame proj " + f1(t.origProj) : "Proj –") : "Proj " + f1(t.projFinal);
   }
   function header(S, c, A, B) {
     var st = muState(S, c, A, B), wp = st === "final" ? (A.live > B.live ? 1 : A.live < B.live ? 0 : 0.5) : c.LS.winProb(A, B, SIGMA);
-    var pa = Math.round(wp * 100), pb = 100 - pa, step = Math.round(pa / 5) * 5;
+    var pa = Math.round(wp * 100), pb = 100 - pa, step = Math.round(pa / 5) * 5, known = A.hasData && B.hasData;
     function team(t, lr) {
-      var rec = recOf(S, t.fid);
-      return '<div class="schd ' + lr + '"><b class="schn">' + esc(t.name) + '</b><small class="mu">' + esc((rec ? rec + " · " : "") + left(S, t)) + '</small><span class="scbig">' + f1(t.live) + '</span><small class="mu">' + teamProj(S, t) + "</small></div>";
+      var rec = recOf(S, t.fid), ls = lineupState(t);
+      return '<div class="schd ' + lr + '"><b class="schn">' + esc(t.name) + '</b><small class="mu">' + esc([rec, left(S, t)].filter(Boolean).join(" · ")) + '</small><span class="scbig">' + score(t) + '</span><small class="' + (ls === "set" ? "mu" : "scnl") + '">' + teamProj(S, t) + "</small></div>";
     }
-    var mid = st === "final" ? pill(muOutcome(S, c, A, B)) : '<span class="mu sm">' + (st === "live" ? "Live" : "vs") + "</span>";
+    var mid = st === "final" && known ? pill(muOutcome(S, c, A, B)) : '<span class="mu sm">' + (st === "live" ? "Live" : "vs") + "</span>";
     var head = '<div class="schead">' + team(A, "l") + '<div class="schmid">' + mid + "</div>" + team(B, "r") + "</div>";
-    if (st !== "final" && !projReady(S)) return head + '<div class="scwin"><span class="mu sm">Win chance –</span></div>';   // it is built on projections
+    // it is built on projections and both lineups; a finished game's bar is its result
+    if (!known || (st !== "final" && (!projReady(S) || !bothSet(A, B)))) return head + '<div class="scwin"><span class="mu sm">Win chance –</span></div>';
     return head +
       '<div class="scwin"><b class="' + (pa >= 50 ? "ok" : "cr") + '">' + pa + '%</b><span class="scbar" role="img" aria-label="' + esc("Win chance: " + A.name + " " + pa + "%, " + B.name + " " + pb + "%") + '"><span class="a w' + step + '"></span></span><b class="' + (pb > 50 ? "ok" : "cr") + '">' + pb + "%</b></div>";
   }
@@ -410,6 +420,7 @@
     return (X.starters || []).concat(Y.starters || []).every(function (p) { return confirmedDone(S, p); }) ? "final" : "live";
   }
   function muOutcome(S, c, X, Y) {
+    if (X.hasData === false || Y.hasData === false) return "";
     var o = c.LS.outcome(c.source, X, Y);
     if ((o === "won" || o === "lost") && muState(S, c, X, Y) !== "final") return o === "won" ? "winning" : "losing";
     return o;
@@ -424,8 +435,8 @@
     return stateLine(S, p);
   }
   function tag(p) { var t = TAG[p.status]; return t ? ' <span class="scinj">' + t + "</span>" : ""; }   // the status the projection used
-  function cell(S, h, p, lr, openAct) {
-    if (!p) return '<div class="scs ' + lr + ' empty"><span class="in"><span class="mu">Empty</span></span></div>';
+  function cell(S, h, p, lr, openAct, none) {
+    if (!p) return '<div class="scs ' + lr + ' empty"><span class="in"><span class="mu">' + (none || "Empty") + "</span></span></div>";
     var nm = btn(openAct || "card", "plk", ' data-pid="' + esc(p.pid) + '" data-x="1"', esc(short(p.name))) + tag(p);
     // Keith 2026-12-06: every projection is labeled. Before and during his game: "Proj" = his projected finish (the same number the stat sheet
     // gives). Once his game is over: "Pregame" = MFL's projection before kickoff. No projection from MFL: "Proj –".
@@ -449,9 +460,11 @@
   }
   function rows(S, c, h, A, B) {
     var a = slots(S, h, A), b = slots(S, h, B), out = "";
-    a.slots.forEach(function (x, i) {
+    var la = lineupState(A), lb = lineupState(B), ua = la === "unknown" ? "–" : "", ub = lb === "unknown" ? "–" : "";
+    if (la !== "set" && lb !== "set") out = '<div class="ex">' + (la === "none" && lb === "none" ? "Neither team has set a lineup." : esc(A.name) + ": " + LINEUP_WORDS[la] + ". " + esc(B.name) + ": " + LINEUP_WORDS[lb] + ".") + "</div>";
+    else a.slots.forEach(function (x, i) {
       var y = b.slots[i] || { p: null };
-      out += '<div class="schr">' + cell(S, h, x.p, "l") + '<span class="scslot">' + esc(SLOT_TAG[x.slot.tag] || x.slot.tag) + "</span>" + cell(S, h, y.p, "r") + "</div>";
+      out += '<div class="schr">' + cell(S, h, x.p, "l", "", ua) + '<span class="scslot">' + esc(SLOT_TAG[x.slot.tag] || x.slot.tag) + "</span>" + cell(S, h, y.p, "r", "", ub) + "</div>";
     });
     var nx = Math.max(a.extra.length, b.extra.length);
     for (var i = 0; i < nx; i++) out += '<div class="schr">' + cell(S, h, a.extra[i], "l") + '<span class="scslot">+</span>' + cell(S, h, b.extra[i], "r") + "</div>";
@@ -478,9 +491,9 @@
     all.sort(function (a, b) { return m(b) - m(a); });
     var col = function (on, text) { return '<span class="scn' + (on ? " by" : "") + '">' + text + "</span>"; };
     var rws = all.map(function (x, i) {
-      var open = S.sc.apo === x.fid, live = f1(x.live), pj = ready ? f1(x.projFinal) : "–", rec = none ? "–" : apRecord(all, x, m);
-      return btn("scapteam", "scap" + (x.fid === viewFid(S) ? " me" : "") + (open ? " open" : ""), ' data-v="' + esc(x.fid) + '" aria-expanded="' + open + '" aria-label="' + esc((i + 1) + ". " + x.name + ": live " + live + ", projected " + (ready ? pj : "not available") + ", All-Play " + rec + ". " + (open ? "Hide" : "Show") + " starters") + '"',
-        '<span class="rk">' + (i + 1) + '</span><span class="in">' + esc(x.name) + "</span>" + col(!proj, live) + col(proj, pj) + '<span class="mu sm rec">' + rec + "</span>") + (open ? apTeam(S, h, x) : "");
+      var open = S.sc.apo === x.fid, live = f1(x.live), ls = lineupState(x), pj = projWords(S, x), rec = none || (proj && ls !== "set") ? "–" : apRecord(all, x, m);
+      return btn("scapteam", "scap" + (x.fid === viewFid(S) ? " me" : "") + (open ? " open" : ""), ' data-v="' + esc(x.fid) + '" aria-expanded="' + open + '" aria-label="' + esc((i + 1) + ". " + x.name + ": live " + live + ", " + (ls === "set" ? "" : LINEUP_WORDS[ls].toLowerCase() + ", ") + "projected " + (pj === "–" ? "not available" : pj) + ", All-Play " + rec + ". " + (open ? "Hide" : "Show") + " starters") + '"',
+        '<span class="rk">' + (i + 1) + '</span><span class="in">' + esc(x.name) + (ls === "set" ? "" : '<small class="scnl">' + LINEUP_WORDS[ls] + "</small>") + "</span>" + col(!proj, live) + col(proj, pj) + '<span class="mu sm rec">' + rec + "</span>") + (open ? apTeam(S, h, x) : "");
     }).join("");
     var seg = '<div class="seg scseg" role="group" aria-label="All-Play by">' + [["live", "Live"], ["proj", "Projected"]].map(function (s) { return btn("scap", "", ' data-v="' + s[0] + '" aria-pressed="' + (S.sc.ap === s[0]) + '"', s[1]); }).join("") + "</div>";
     var cols = '<div class="scaph" aria-hidden="true"><span class="rk">#</span><span class="in">Team</span><span class="scn">Live</span><span class="scn">Proj</span><span class="rec">Record</span></div>';
@@ -488,13 +501,13 @@
   }
   // One team's lineup inside the table: the same player cells as the matchup (labels, game state, tap a score for its stats)
   function apTeam(S, h, t) {
-    var L = slots(S, h, t), line = function (tag, p, cls) { return '<div class="schr' + (cls || "") + '"><span class="scslot">' + esc(tag) + "</span>" + cell(S, h, p, "l", "scprof") + "</div>"; };
-    var out = L.slots.map(function (x) { return line(SLOT_TAG[x.slot.tag] || x.slot.tag, x.p); }).join("") + L.extra.map(function (p) { return line("+", p); }).join("");
+    var L = slots(S, h, t), line = function (tag, p, cls) { return '<div class="schr' + (cls || "") + '"><span class="scslot">' + esc(tag) + "</span>" + cell(S, h, p, "l", "scprof") + "</div>"; }, ls = lineupState(t);
+    var out = ls !== "set" ? '<div class="ex">' + LINEUP_WORDS[ls] + ".</div>" : L.slots.map(function (x) { return line(SLOT_TAG[x.slot.tag] || x.slot.tag, x.p); }).join("") + L.extra.map(function (p) { return line("+", p); }).join("");
     if (t.bench.length) {
       out += btn("scapbench", "lsh sct", ' aria-expanded="' + !!S.sc.apb + '"', "<b>Bench</b><span class=\"mu sm\">not counted</span><span class=\"chev\" aria-hidden=\"true\">" + (S.sc.apb ? "▾" : "▸") + "</span>");
       if (S.sc.apb) out += t.bench.map(function (p) { return line("BN", p, " bn"); }).join("");
     }
-    return '<div class="scapr">' + (out || '<div class="ex">No lineup set.</div>') + "</div>";
+    return '<div class="scapr">' + out + "</div>";
   }
   // ---- NFL scores (Keith 2026-11-28: "We need in the scores an NFL scores as well", from ESPN's sheet). MFL's NFL schedule for the week on screen:
   // live games first, then the ones to come by kickoff, then the finals; each with records (from MFL's full-season schedule, finals only), the clock or
@@ -661,7 +674,7 @@
       if (i === 6) h += '<tr class="lgcut"><td colspan="5">Playoff line</td></tr>';
       var mv = r.move ? '<span class="lgmv ' + (r.move > 0 ? "ok" : "wn") + '" aria-label="' + (r.move > 0 ? "up " : "down ") + Math.abs(r.move) + ' from now">' + (r.move > 0 ? "▲" : "▼") + Math.abs(r.move) + "</span>" : "";
       var nw = function (x) { return '<span class="nw">' + x + "</span>"; };
-      h += "<tr" + (r.fid === me ? ' class="lgme" aria-current="true"' : "") + '><td class="rk">' + (r.seed != null ? r.seed : "H" + (r.place - 6)) + '</td><td class="t"><b>' + esc(r.name) + '</b><small class="mu scpsw">' + nw("Week " + R.week + ": " + esc(r.wkH2h)) + " · " + nw("AP " + esc(r.wkAp)) + " · " + nw(f1(r.score) + " proj") + "</small></td><td>" + esc(r.record) + "</td><td>" + esc(r.ap) + "</td><td>" + mv + "</td></tr>";
+      h += "<tr" + (r.fid === me ? ' class="lgme" aria-current="true"' : "") + '><td class="rk">' + (r.seed != null ? r.seed : "H" + (r.place - 6)) + '</td><td class="t"><b>' + esc(r.name) + '</b><small class="mu scpsw">' + nw("Week " + R.week + ": " + esc(r.wkH2h)) + " · " + nw("AP " + esc(r.wkAp)) + " · " + nw((R.noLineup || {})[r.fid] ? "No lineup set" : f1(r.score) + " proj") + "</small></td><td>" + esc(r.record) + "</td><td>" + esc(r.ap) + "</td><td>" + mv + "</td></tr>";
     });
     return h + "</tbody></table></div>";
   }
@@ -675,10 +688,11 @@
     else if (b.state !== "ok") inner = '<div class="ex">Couldn’t read the standings.</div>' + btn("scpsretry", "btn blk", "", "Try again");
     else if (!projReady(S)) inner = '<div class="ex">' + NO_PROJ + "</div>";
     else {
-      var P = pairs(c, viewFid(S)), R = PS ? PS.project(b.data, w, P.mine.concat(P.rest), function (fid) { var t = c.team(fid); return t && t.hasData ? t.projFinal : NaN; }) : { state: "unavailable", why: "The projection code didn’t load." };
+      var P = pairs(c, viewFid(S)), R = PS ? PS.project(b.data, w, P.mine.concat(P.rest), function (fid) { var t = c.team(fid); return lineupState(t) === "unknown" ? NaN : t.projFinal; }) : { state: "unavailable", why: "The projection code didn’t load." };
       // a team with no lineup set projects 0.0: said plainly, so a table of ties isn't read as a forecast
-      var none = teamsOf(S).filter(function (t) { var x = c.team(t.id); return x && x.hasData && !(x.starters || []).length; }).map(function (t) { return t.name; });
-      inner = R.state === "ok" ? (none.length ? '<div class="ex wn">' + (none.length === 1 ? esc(none[0]) + " has" : none.length + " teams have") + " no lineup set, so " + (none.length === 1 ? "it projects" : "they project") + " 0.0 this week.</div>" : "") + projTable(S, R, b) : '<div class="ex">' + esc(R.why) + "</div>";
+      var empty = teamsOf(S).filter(function (t) { return lineupState(c.team(t.id)) === "none"; }), none = empty.map(function (t) { return t.name; });
+      if (R.state === "ok") { R.noLineup = {}; empty.forEach(function (t) { R.noLineup[t.id] = true; }); }
+      inner = R.state === "ok" ? (none.length ? '<div class="ex wn">' + (none.length === 1 ? esc(none[0]) + " has" : none.length + " teams have") + " no lineup set. This table counts " + (none.length === 1 ? "it" : "them") + " as scoring 0 this week.</div>" : "") + projTable(S, R, b) : '<div class="ex">' + esc(R.why) + "</div>";
     }
     return head + '<div class="card bandc scps"><h2 class="band"><span class="in">Projected standings</span><span class="sctag">After Week ' + esc(String(w)) + "</span></h2>" + inner + "</div>";
   }
