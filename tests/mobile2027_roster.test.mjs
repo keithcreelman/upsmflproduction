@@ -158,9 +158,10 @@ test("Byes view (R2b P6): grouped by upcoming bye week in order; each group says
 });
 
 // R33 (Keith 2026-12-02) supersedes the display part of the 2026-11-20 ruling: the player card's More tab shows MFL's expected return, labeled
-// as MFL's estimate with its source. Everything else here still holds: no player row of the injury read carries it (so the resolver and the
-// lineup checks can't use it), and no roster screen, week or sheet draws it.
-test("MFL's 'expected return' text is kept apart from every player row and drawn only on the player card, as MFL's estimate", async () => {
+// as MFL's estimate with its source. Keith 2026-12-08 ("their expected date would be nice"): an Injured reserve row shows it too, as
+// "MFL est. return …". Everything else here still holds: no player row of the injury read carries it (so the resolver and the lineup checks
+// can't use it), and no other row, past week or sheet draws it.
+test("MFL's 'expected return' text is kept apart from every player row and drawn only on the card and IR rows, as MFL's estimate", async () => {
   // the recorded read really carries it ...
   const raw = JSON.stringify(FX2.player_status);
   t.match(raw, /"exp_return":"[A-Z][a-z]{2} \d{1,2}, \d{4}"/, "the recording has expected-return text on its rows");
@@ -174,10 +175,17 @@ test("MFL's 'expected return' text is kept apart from every player row and drawn
   const dates = [...new Set([...raw.matchAll(/"exp_return":"([^"]+)"/g)].map((m) => m[1]))];
   const screens = ["lineup", "performance", "contracts", "byes"].map((view) => V.rosterBody(state(intel, { view, open: { ir: true, taxi: true, bRB: true, bWR: true, bTE: true, bQB: true } })))
     .concat([V.rosterBody(state(intel, { wk: 10 })), V.app(state(intel, { sheet: "weeks" })), V.app(state(intel, { sheet: "about" }))]);
-  screens.forEach((h) => { t.doesNotMatch(h, /expected back|expected return|exp_return|return_date/i); dates.forEach((d) => t.ok(!h.includes(d), "no recorded return date (" + d + ") on a screen")); });
-  // R6 (changed deliberately): an IR row no longer repeats "Return: Unavailable"; no return information is drawn until a supported read gives it
-  const irRows = V.rosterBody(state(intel, { open: { ir: true } }));
-  t.doesNotMatch(text(irRows), /Return: Unavailable|Return:/); t.match(text(irRows), /Injured reserve · \d+/);
+  screens.forEach((h) => {
+    t.doesNotMatch(h, /expected back|expected return|exp_return|return_date/i);
+    // a recorded date appears only as MFL's labeled estimate (an IR row), never bare
+    dates.forEach((d) => t.ok(!h.split("MFL est. return " + d).join("").includes(d), "no bare recorded return date (" + d + ") on a screen"));
+  });
+  // only the current week's Injured reserve rows carry it, not a past week's
+  t.doesNotMatch(V.rosterBody(state(intel, { wk: 10, open: { ir: true } })), /MFL est\. return/);
+  // R6 still holds: no "Return: Unavailable"; an IR row with a date in the read says MFL's estimate
+  const irRows = text(V.rosterBody(state(intel, { open: { ir: true } })));
+  t.doesNotMatch(irRows, /Return: Unavailable|Return:/); t.match(irRows, /Injured reserve · \d+/);
+  t.match(irRows, /MFL est\. return [A-Z][a-z]{2} \d{1,2}/, "an IR row shows MFL's estimate");
   // the profile's More tab shows it, only as MFL's estimate; the other tabs don't
   const ir = model().teams.find((x) => x.id === TEAM).players.find((p) => p.status === "ir");
   const more = V.app(state(intel, { profile: { pid: ir.id, tab: "more" } }));

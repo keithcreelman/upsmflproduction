@@ -207,6 +207,26 @@
     return { has: facts > 0 && line.length > 0, line: line.join(" · "), html: html };
   }
 
+  // Keith 2026-12-08 ("their expected date would be nice"): one short line on an Injured reserve row, from the same reads and the same
+  // source rules as the card above: the injury, then MFL's expected return ("MFL est. return Feb 15"), labeled as MFL's estimate. A date
+  // that has passed is not shown (MFL hasn't updated it; the card says so). Nothing is drawn while the injury read is out, failed or expired.
+  // The lineup checks never read this (the return stays in data.returns).
+  function irRowLine(S, p, opts) {
+    var now = opts && opts.now, fresh = !!(opts && opts.fresh);
+    var rec = S.intel && S.intel.status;
+    if (!rec || rec.state !== "ok" || !rec.data || !fresh) return "";
+    var d = rec.data, e = (d.players && d.players[p.id]) || {}, ret = (d.returns && d.returns[p.id]) || {};
+    var mf = d.mfl_feed || {}, rf = d.report_feed || {}, of = d.roster_feed || {};
+    var mfl = mf.ok !== false ? e.mfl || null : null, rep = rf.current === true ? e.report || null : null, ros = of.ok !== false ? e.roster || null : null;
+    var what = str((ros && ros.detail) || (mfl && mfl.details) || (rep && rep.injury));
+    var rm = mfl ? ret.mfl : null, rr = ros ? ret.roster : null;
+    var rd = calDate(rm && rm.return_date) || calDate(rm && rm.exp_return) || calDate(rr && rr.exp_return);
+    var today = now != null ? etYmd(now) : "", when = "";
+    if (rd && !(today && rd.ymd < today)) when = "MFL est. return " + (today && rd.ymd.slice(0, 4) === today.slice(0, 4) ? rd.text.replace(/, \d{4}$/, "") : rd.text);
+    else if (!rd) { var raw = str((rm && (rm.exp_return || rm.return_date)) || (rr && rr.exp_return)); if (raw && raw.length <= 24) when = "MFL est. return " + raw; }
+    return [what, when].filter(Boolean).join(" · ");
+  }
+
   // ---------- bio ----------
   // rec: S.intel.bio[id] = { state, data: MFL's player row } ; -> html
   function bioBlock(rec, opts) {
@@ -236,5 +256,5 @@
     return '<div class="sec2">Bio</div><div class="kv">' + kv.map(function (r) { return "<b>" + r[0] + "</b><span>" + r[1] + "</span>"; }).join("") + '</div><div class="ex">Source: MFL player details.</div>';
   }
 
-  return { scheduleTab: scheduleTab, weekGame: weekGame, defRank: defRank, kickoffText: kickoffText, calDate: calDate, etYmd: etYmd, injuryInfo: injuryInfo, bioBlock: bioBlock };
+  return { scheduleTab: scheduleTab, weekGame: weekGame, defRank: defRank, kickoffText: kickoffText, calDate: calDate, etYmd: etYmd, injuryInfo: injuryInfo, irRowLine: irRowLine, bioBlock: bioBlock };
 });

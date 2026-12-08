@@ -146,9 +146,9 @@
       var parts = [esc(team)];
       var inPlay = past || p.status === "active";
       if (p.status === "gone") { inPlay = false; parts = []; }
-      // An IR row carries no return line: MFL's expected-return text is not shown (ruling 2026-11-20), and R6 drops the repeated
-      // "Return: Unavailable" (return information is drawn only when a supported read gives it; none does yet).
-      if (!past && p.status === "ir") { /* the section heading already says injured reserve */ }
+      // An IR row: the injury and MFL's expected return (Keith 2026-12-08, after the 12-02 R33 card ruling), labeled as MFL's estimate; no IR
+      // chip (the section heading already says injured reserve). Nothing is added when the injury read can't be used or gives neither.
+      if (!past && p.status === "ir") { var irl = PC ? PC.irRowLine(S, p, { now: nowMs(S), fresh: R.injuryFresh(S) }) : ""; if (irl) irl.split(" · ").forEach(function (x) { parts.push(nw(x)); }); }   // each piece stays whole ("Dec 21" never splits)
       else if (!past && p.status === "taxi") parts.push(p.taxi.used == null ? "Call-ups unavailable" : p.taxi.used + "/" + (p.taxi.max || 3) + " call-ups");
       else if (past) {
         // MAT-1 (Codex, review of dc5b35d7): none of the reads says which NFL club a player was with in a past week, and his club today
