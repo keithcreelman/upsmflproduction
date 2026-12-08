@@ -8,6 +8,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { t, test, run } from "./fixtures/mini_test.mjs";
+import { finishedWeeks, LAST_COMPLETE } from "./fixtures/mobile2027/finished_weeks.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SRC = path.join(HERE, "..", "apps", "mobile2027", "src");
@@ -81,7 +82,10 @@ function boot(extra) {
       if (b.action === "revoke") { W.offers.outgoing = W.offers.outgoing.filter((x) => x.trade_id !== tid); return answer(200, { ok: true }); }
     }
     if (p === "/api/mfl-export" && u.searchParams.get("TYPE") === "projectedScores") return answer(200, { projectedScores: { week: u.searchParams.get("W"), playerScore: [{ id: team(THEM).players[0].id, score: "24.5" }, { id: team(ME).players[0].id, score: "3.0" }] } });
-    if (p === "/api/mfl-export" && u.searchParams.get("TYPE") === "playerScores") return answer(200, { playerScores: { week: u.searchParams.get("W"), playerScore: [{ id: team(THEM).players[0].id, score: u.searchParams.get("W") === "AVG" ? "12.25" : "122.5" }] } });
+    // Weeks 1-10 finished (12.25 a week for the incoming player), Week 11 being played
+    if (p === "/api/lineup-matchups") return answer(200, { week: u.searchParams.get("W"), season: { lastCompleteWeek: LAST_COMPLETE }, matchups: {} });
+    const fw = p === "/api/mfl-export" ? finishedWeeks(url, { [team(THEM).players[0].id]: [12.25, 10] }, { [team(THEM).players[0].id]: 40 }) : null;
+    if (fw) return answer(200, fw);
     if (p === "/api/mfl-export" && u.searchParams.get("TYPE") === "rosters") return answer(200, { rosters: { franchise: { id: ME, player: W.roster.map((id) => ({ id })) } } });
     if (p === "/roster-workbench") return answer(200, FX.roster_workbench);
     if (p === "/api/current-lineup-week") return answer(200, FX.current_lineup_week);
@@ -282,18 +286,21 @@ test("Counter: from the Review, the builder starts from the offer; Send counter 
   await a.click({ "data-act": "resultok" }); t.match(text(a.html()), /You sent · 2/); t.doesNotMatch(text(a.html()), /To you/);
 });
 
-test("Lineup impact: opening a Review reads MFL's projections (this week to 17) and season points once; Details drills down; nothing is POSTed", async () => {
+test("Lineup impact: opening a Review reads MFL's projections (this week to 17) and the finished weeks once; Details drills down; nothing is POSTed", async () => {
   const a = boot(); await tick(60);
   await a.click({ "data-act": "nav", "data-v": "team" }); await a.click({ "data-act": "sub", "data-v": "trades" }); await tick(30);
   await a.click({ "data-act": "trreview", "data-v": "777" }); await tick(40);
   const pj = a.calls.filter((c) => c.path === "/api/mfl-export" && new URL(c.url).searchParams.get("TYPE") === "projectedScores").map((c) => +new URL(c.url).searchParams.get("W"));
   t.ok(pj.length >= 1 && pj[pj.length - 1] === 17, "weeks through 17: " + pj.join(","));
-  t.equal(a.calls.filter((c) => new URL(c.url).searchParams.get("TYPE") === "playerScores").length, 2, "YTD and AVG");
+  const scoreReads = () => a.calls.filter((c) => new URL(c.url).searchParams.get("TYPE") === "playerScores").map((c) => new URL(c.url).searchParams.get("W"));
+  t.deepEqual(scoreReads().filter((w) => !/^\d+$/.test(w)), [], "weekly scores, not MFL's YTD and AVG");
+  const first = scoreReads().length;
   t.match(a.html(), /data-act="trimpact"/); t.match(text(a.html()), /Lineup impact .*You \+/);
-  await a.click({ "data-act": "trimpact", "data-v": ME }); t.match(text(a.html()), /Week by week/); t.match(text(a.html()), /122\.5/, "season points of the incoming player");
+  await a.click({ "data-act": "trimpact", "data-v": ME }); t.match(text(a.html()), /Week by week/); t.match(text(a.html()), /122\.5 12\.3 /, "season points and PPG of the incoming player, finished weeks only");
+  t.match(text(a.html()), /Season and PPG: finished weeks, through Week 10\./); t.doesNotMatch(text(a.html()), /162\.5/, "Week 11 is not in it");
   await a.click({ "data-act": "trimpback" }); t.match(a.html(), /data-act="traccept"/);
   await a.click({ "data-act": "trback" }); await a.click({ "data-act": "trreview", "data-v": "777" }); await tick(20);
-  t.equal(a.calls.filter((c) => new URL(c.url).searchParams.get("TYPE") === "playerScores").length, 2, "read once per visit");
+  t.equal(scoreReads().length, first, "read once per visit");
   t.deepEqual(a.W.posts.map((p) => p.body && p.body.action), ["preview", "preview"], "only the accept reviews (read-only)");
 });
 

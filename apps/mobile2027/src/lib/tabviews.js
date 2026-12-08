@@ -703,6 +703,37 @@
     return { state: "ok", week: sc.week, allFinal: sc.allFinal, reason: sc.reason, historyThrough: sc.historyThrough, gap: sc.gap };
   }
 
+  // Parity item 5 (Keith 2026-12-06): season totals and PPG on Search, Market and the trade builder are the figures Team › Performance and the
+  // player card show: MFL's weekly scores, Weeks 1..W* (every game final), added up by ranks.seasonFrom. PPG = total / weeks with a recorded score (a 0.0
+  // counts). A week still being played is never in them (Scores and Lineup show that week).
+  // -> { state: "loading" | "error" | "none", week } or { state: "ok", week, of(pid) -> { total, games, ppg } | { bad: true } | null (no score yet) }
+  var SEASON_MEMO = null;
+  function seasonTable(S) {
+    if (!S || !S.model || !S.intel) return { state: "loading", week: null };
+    if (!S.model.week) return { state: "error", week: null };
+    var C = seasonCutoff(S);
+    if (C.state !== "ok") return { state: C.state === "loading" || C.state === "none" ? C.state : "error", week: null };
+    var N = C.week, maps = [], waiting = false;
+    if (!(N >= 1)) return { state: "none", week: null };
+    for (var w = 1; w <= N; w++) {
+      var r = scoresOf(S)[w];
+      if (r && r.state === "error") return { state: "error", week: N };
+      if (!r || r.state !== "ok" || staleScores(S, w)) waiting = true; else maps.push(r.data.scores);
+    }
+    if (waiting) return { state: "loading", week: N };
+    var m = SEASON_MEMO;
+    if (!m || m.maps.length !== N || maps.some(function (x, i) { return x !== m.maps[i]; })) {
+      var wm = {}; maps.forEach(function (x, i) { wm[i + 1] = x; });
+      m = SEASON_MEMO = { maps: maps, sf: K.seasonFrom(wm, N, function () { return "x"; }) };
+    }
+    var sf = m.sf;
+    return { state: "ok", week: N, of: function (pid) {
+      var id = String(pid), t = sf.totals[id];
+      if (sf.invalid[id]) return { bad: true };
+      return t ? { total: t.total / 100, games: t.n, ppg: t.total / 100 / t.n } : null;
+    } };
+  }
+
   // everything clubhist needs, from the state, cut at W*. null while the matchup read (latest final week, team history) is not in.
   function perfInput(S, ids) {
     var cur = S.model.week, mu = S.intel && S.intel.mu && S.intel.mu[cur];
@@ -1267,6 +1298,6 @@
   }
 
   function mixApi(a, b) { for (var key in b) if (Object.prototype.hasOwnProperty.call(b, key) && !Object.prototype.hasOwnProperty.call(a, key)) a[key] = b[key]; return a; }
-  var API = mixApi({ capAllSheet: capAllSheet, picksBy: picksBy, rankData: rankData, completion: completion, contractsBody: contractsBody, performanceBody: performanceBody, performanceList: performanceList, pfMatcher: pfMatcher, pfPosOk: pfPosOk, PF_POS: PF_POS, crossHits: crossHits, pfTeamSwitch: pfTeamSwitch, posOf: posOf, gameLog: gameLog, screenHelp: screenHelp, failCard: failCard, capCard: capCard, ctNextSort: ctNextSort, cutCharge: cutCharge, cutWords: cutWords, cutLine: cutLine, tcvFact: tcvFact, weeklyFacts: weeklyFacts, guaranteeFacts: guaranteeFacts, contractFacts: contractFacts, contractFactsFor: contractFactsFor, historyHtml: historyHtml, nameParts: nameParts, byName: byName, termWords: termWords, perfInput: perfInput, weeksFor: weeksFor, logWeeks: logWeeks, throughOf: throughOf, kmoney: kmoney, coverFor: coverFor, verification: verification, staleScores: staleScores }, PERF_API);
+  var API = mixApi({ seasonTable: seasonTable, seasonF1: f1, capAllSheet: capAllSheet, picksBy: picksBy, rankData: rankData, completion: completion, contractsBody: contractsBody, performanceBody: performanceBody, performanceList: performanceList, pfMatcher: pfMatcher, pfPosOk: pfPosOk, PF_POS: PF_POS, crossHits: crossHits, pfTeamSwitch: pfTeamSwitch, posOf: posOf, gameLog: gameLog, screenHelp: screenHelp, failCard: failCard, capCard: capCard, ctNextSort: ctNextSort, cutCharge: cutCharge, cutWords: cutWords, cutLine: cutLine, tcvFact: tcvFact, weeklyFacts: weeklyFacts, guaranteeFacts: guaranteeFacts, contractFacts: contractFacts, contractFactsFor: contractFactsFor, historyHtml: historyHtml, nameParts: nameParts, byName: byName, termWords: termWords, perfInput: perfInput, weeksFor: weeksFor, logWeeks: logWeeks, throughOf: throughOf, kmoney: kmoney, coverFor: coverFor, verification: verification, staleScores: staleScores }, PERF_API);
   return API;
 });
