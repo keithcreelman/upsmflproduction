@@ -93,6 +93,7 @@ import { adminAuthority, adminDenial, bearerKey, homeLeagueId, commishFranchiseI
 import { loadStarterRates, fetchMflByeWeeks } from "./starter_rates.js";
 import { loadPlayerStatus } from "./player_status.js";
 import { seasonTeamSnaps, coversPlayer } from "./team_snaps_season.js";
+import { readStoredPositionStats, POSITION_GROUPS } from "./position_season_stats.js";
 import { currentCapHit as sharedCurrentCapHit, parseCapDollars } from "./cap_math.js";
 import { buildWaiverRunPlan, buildWaiverReportPlan, buildMissReportPlan, parseWaiverMisses, parsePlayerCell, humanizeDropBasis, explainPenalty, capYearNote } from "./lib/waiver_run_post.js";
 import { planFcfsStamp, verifyFcfsWrite, canonicalFcfsContract, applyFullYearRule, classifyFcfsContract, planUnstampedFcfsDropRepair, REPRICE_COLUMNS, FCFS_OUTCOME, FCFS_RULE_VERSION, FCFS_SALARY,
@@ -20453,6 +20454,25 @@ const upsWorker = {
           const used = {};
           for (const fid of Object.keys(players)) used[fid] = players[fid].length;
           return statOk({ ok: true, season: muSeason, max: MYM_MAX_PER_SEASON, used, players });
+        } catch (e) {
+          return jsonOut(500, { ok: false, error: String(e && e.message || e) });
+        }
+      }
+
+      // ── GET /api/position-season-stats?season=YYYY&through=W&group=G (./position_season_stats.js) ──
+      // League-wide season sums per MFL position group, for positional stat ranks (#1515; Keith 2026-12-07 "B"). Reads ONLY the copy the
+      // build job stores after each stats refresh (a few rows); never computed here. 404 = no copy that can be trusted for this week.
+      if (path === "/api/position-season-stats" && request.method === "GET") {
+        try {
+          const db = env.UPS_MFL_DB;
+          if (!db) return jsonOut(503, { ok: false, reason: "D1 not bound" });
+          const season = parseInt(safeStr(url.searchParams.get("season")).replace(/\D/g, ""), 10);
+          const through = parseInt(safeStr(url.searchParams.get("through")).replace(/\D/g, ""), 10);
+          const group = safeStr(url.searchParams.get("group")).toUpperCase();
+          if (!(season >= 2000 && season <= 2100) || !(through >= 1 && through <= 18) || !POSITION_GROUPS.includes(group))
+            return jsonOut(400, { ok: false, error: "season, through (1-18) and group (" + POSITION_GROUPS.join("|") + ") required" });
+          const out = await readStoredPositionStats(db, { season, through, group });
+          return jsonOut(out.status, out.body);
         } catch (e) {
           return jsonOut(500, { ok: false, error: String(e && e.message || e) });
         }
