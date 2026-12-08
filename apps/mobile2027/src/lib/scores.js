@@ -200,7 +200,7 @@
   function apSheet(S, h) {
     var c = ctx(S, h); if (!c) return "";
     return '<div class="layer"><div class="scrim" data-act="scallclose"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="All-Play" tabindex="-1"><div class="grab"></div><div class="top"><h3>All-Play · Week ' + week(S) + "</h3>" +
-      btn("scallclose", "btn", "", "Close") + "</div>" + allPlay(S, c, h) + "</div></div>";
+      btn("scallclose", "btn", "", "Close") + "</div>" + allPlay(S, c, h, true) + "</div></div>";
   }
   // ---- divisions (Keith 2026-11-28: "This should be grouped based on the matchups. Either we're playing divisional or [not]. Highlight this... block
   // it off"). Each team's division comes from MFL's league settings (model.divisions). UPS plays a week either inside the divisions (each division's
@@ -337,7 +337,7 @@
   function ptsBtn(p, cls) { return btn("scbd", "scpb" + (cls ? " " + cls : ""), ' data-pid="' + esc(p.pid) + '" aria-label="' + esc(p.name + ": " + f1(p.live) + " points. Show the stats") + '"', f1(p.live)); }
   // Keith 2026-12-07: Live and Projected side by side (as the current app), and a team opens to its starters where it sits in the table.
   // The switch still chooses which of the two sorts the table and gives the record.
-  function allPlay(S, c, h) {
+  function allPlay(S, c, h, inSheet) {
     var all = apBoard(c, S), proj = S.sc.ap === "proj";
     var ready = projReady(S), none = proj && !ready, m = function (x) { return proj && !none ? x.projFinal : x.live; };
     all.sort(function (a, b) { return m(b) - m(a); });
@@ -349,7 +349,7 @@
     }).join("");
     var seg = '<div class="seg scseg" role="group" aria-label="All-Play by">' + [["live", "Live"], ["proj", "Projected"]].map(function (s) { return btn("scap", "", ' data-v="' + s[0] + '" aria-pressed="' + (S.sc.ap === s[0]) + '"', s[1]); }).join("") + "</div>";
     var cols = '<div class="scaph" aria-hidden="true"><span class="rk">#</span><span class="in">Team</span><span class="scn">Live</span><span class="scn">Proj</span><span class="rec">Record</span></div>';
-    return '<div class="card rows"><div class="sch"><b>All-Play</b><span class="mu sm">tap a team for its starters</span></div>' + seg + (none ? '<div class="ex">' + NO_PROJ + "</div>" : "") + cols + rws + "</div>";
+    return '<div class="card rows"><div class="sch">' + (inSheet ? "" : "<b>All-Play</b>") + '<span class="mu sm">tap a team for its starters</span></div>' + seg + (none ? '<div class="ex">' + NO_PROJ + "</div>" : "") + cols + rws + "</div>";
   }
   // One team's lineup inside the table: the same player cells as the matchup (labels, game state, tap a score for its stats)
   function apTeam(S, h, t) {

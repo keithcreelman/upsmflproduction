@@ -652,10 +652,10 @@ test("Bench folds away, All-Play by live and by projection, and the team picker"
   await a.click({ "data-act": "scbench" }); t.match(text(a.html()), /W\. Anderson DL · HOU/, "one tap opens it");
   await a.click({ "data-act": "scbench" }); t.doesNotMatch(text(a.html()), /W\. Anderson DL · HOU/, "and folds it again");
   await a.click({ "data-act": "scapfull" });
-  const ap = sec(a.html(), "All-Play tap a team for its starters");
+  const ap = sec(a.html(), "tap a team for its starters");
   t.match(ap, /# Team Live Proj Record 1 CBP 30\.0 30\.0 2-0 2 Blake Bombers 28\.5 43\.8 1-1 3 Gride 18\.0 22\.5 0-2/, "both columns, by live points");
   await a.click({ "data-act": "scap", "data-v": "proj" });
-  t.match(sec(a.html(), "All-Play tap a team for its starters"), /1 Blake Bombers 28\.5 43\.8 2-0 2 CBP 30\.0 30\.0 1-1 3 Gride 18\.0 22\.5 0-2/, "by projection");
+  t.match(sec(a.html(), "tap a team for its starters"), /1 Blake Bombers 28\.5 43\.8 2-0 2 CBP 30\.0 30\.0 1-1 3 Gride 18\.0 22\.5 0-2/, "by projection");
   await a.click({ "data-act": "scallclose" });
   await a.change({ "data-act": "scteam" }, "0003");
   const h = a.html(), ch = [...h.matchAll(/data-act="scmu" data-v="([0-9|]+)"/g)].map((m) => m[1]);

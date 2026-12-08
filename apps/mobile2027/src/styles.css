@@ -694,11 +694,12 @@ button.scap .scn.by{font-size:15px;font-weight:800;color:var(--tx)}
 .scaph .rec{flex:none;width:44px;text-align:right}
 .scapr{display:flex;flex-direction:column;padding:2px 0 8px;border-top:1px solid var(--bd)}
 .scapr .schr{align-items:center}
-@media (max-width:360px){button.scap .in{white-space:normal;overflow-wrap:anywhere;font-size:13px;line-height:1.2}.scap .scn,.scaph .scn{width:42px}.scap .rec,.scaph .rec{width:38px}}
+@media (max-width:360px){button.scap .in{font-size:13px}.scap .scn,.scaph .scn{width:40px}}
 .scap.me{font-weight:800}
 .scap .rk{flex:none;width:22px;color:var(--mu);font-variant-numeric:tabular-nums}
 .scap .rec{flex:none;width:44px;text-align:right}
 .scap .in{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+button.scap .in{white-space:normal;overflow-wrap:anywhere;line-height:1.2}
 .scseg{margin:4px 0 6px}
 /* Scores R15 review (Keith 11-28): tap a score for its stats; the bench in head to head */
 .scpb{all:unset;cursor:pointer;font-weight:800;font-variant-numeric:tabular-nums;text-decoration:underline;text-decoration-color:var(--mu);text-underline-offset:3px;min-height:32px;min-width:36px;display:inline-flex;align-items:center;justify-content:flex-end}
