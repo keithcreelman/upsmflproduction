@@ -522,7 +522,7 @@
     function cell(h, side) { var on = edge === side; return '<td class="tv' + (on ? " edge" : "") + '">' + (on ? '<span class="te" role="img" aria-label="edge">▲</span> ' : "") + h + "</td>"; }
     return "<tr>" + cell(a, "a") + '<th scope="row">' + esc(label) + (note ? "<small>" + esc(note) + "</small>" : "") + "</th>" + cell(b, "b") + "</tr>";
   }
-  function vr(value, rank, tail) { return "<b>" + value + '</b> <span class="trk">' + ord(rank) + (tail || "") + "</span>"; }
+  function vr(value, rank, tail) { return "<b>" + value + '</b> <span class="tprk">' + ord(rank) + (tail || "") + "</span>"; }
   function wonBy(g, aN, bN) {
     if (g.result === "T") return "tie, " + p1(g.aScore) + "–" + p1(g.bScore);
     var a = g.result === "W";
@@ -534,7 +534,7 @@
     if (!s.games.length) return h + '<div class="mu">No recorded games between these two owners.</div></div>';
     var tog = s.seasonsTogether || [], span = tog.length ? tog[0] + (tog.length > 1 ? "–" + tog[tog.length - 1] : "") : "";
     var pairing = s.pairingSeasons || [], none = tog.filter(function (y) { return pairing.indexOf(y) < 0; });
-    h += "<div>Regular season <b>" + rec(s.regular) + "</b> · Playoffs <b>" + rec(s.playoff) + '</b> <span class="trk">(' + aN + " first)</span></div>" +
+    h += "<div>Regular season <b>" + rec(s.regular) + "</b> · Playoffs <b>" + rec(s.playoff) + '</b> <span class="tprk">(' + aN + " first)</span></div>" +
       '<p class="lgn">Seasons both were owner of record: ' + esc(span) + "." + (none.length ? " MFL kept no game-by-game schedule for " + esc(none.join(", ")) + ", so those seasons count playoff games only." : "") + " A team’s earlier owners’ games are not included.</p>" +
       "<ul>" + s.games.slice().reverse().slice(0, 12).map(function (g) { return "<li>" + esc(g.season) + (g.isPlayoff ? " playoffs wk " : " wk ") + esc(g.week) + ": " + wonBy(g, aN, bN) + "</li>"; }).join("") + "</ul>" +
       (s.games.length > 12 ? '<p class="lgn">Latest 12 of ' + s.games.length + " games.</p>" : "");
@@ -556,7 +556,7 @@
       return '<div class="tteam"><span class="mu">' + esc(seed(f)) + '</span><button class="lgtn" data-act="lgteam" data-fid="' + esc(f) + '">' + esc(side.name) + "</button><span>" + esc(owner) + '</span><span class="mu">H2H ' + rec(side.record) + '</span><span class="mu">All-Play ' + rec(side.ap) + "</span></div>";
     }
     var met = (t.meetings || []).length ? "This season: " + t.meetings.map(function (g) { return (g.isPlayoff ? "Playoff week " : "Week ") + g.week + ", " + wonBy(g, aN, bN); }).join(" · ") : "They haven’t played each other this season.";
-    var head = '<div class="card thead"><div class="tkind">' + esc((q.round ? q.round + " · " : "") + when) + '</div><div class="tteams">' + team(a, q.a, ownerA) + '<div class="mu">vs</div>' + team(b, q.b, ownerB) + "</div><div>" + met + "</div></div>";
+    var head = '<div class="card tapehd"><div class="tkind">' + esc((q.round ? q.round + " · " : "") + when) + '</div><div class="tteams">' + team(a, q.a, ownerA) + '<div class="mu">vs</div>' + team(b, q.b, ownerB) + "</div><div>" + met + "</div></div>";
     function card(name, rows, foot) { return '<div class="card"><h2>' + name + '</h2><table class="tape"><tbody>' + rows + "</tbody></table>" + (foot ? '<p class="lgn">' + foot + "</p>" : "") + "</div>"; }
     var Q = t.quickEdges || { a: 0, b: 0, even: 0 }, last = (t.weeks && t.weeks.last3) || [], l3 = last.length ? "Weeks " + last[0] + "–" + last[last.length - 1] : "";
     var quick = '<div class="card"><h2>Quick edge</h2><div>' + aN + " " + Q.a + ", " + bN + " " + Q.b + (Q.even ? ", even " + Q.even : "") + ' (of 5). What has happened so far, not a prediction.</div><table class="tape"><tbody>' +
@@ -564,9 +564,9 @@
       trow("Last 3 average", vr(p1(a.last3.avg), a.last3.rank), vr(p1(b.last3.avg), b.last3.rank), e.last3, l3) +
       trow("Last 3 All-Play", "<b>" + rec(a.last3.ap) + "</b>", "<b>" + rec(b.last3.ap) + "</b>", e.last3ap) +
       trow("All-Play wins a week", vr(p1(a.apPerWeek.value), a.apPerWeek.rank), vr(p1(b.apPerWeek.value), b.apPerWeek.rank), e.apPerWeek, "of 11") +
-      trow("Consistency", "<b>" + ord(a.consistency.rank) + '</b> <span class="trk">±' + p1(a.consistency.spread) + "</span>", "<b>" + ord(b.consistency.rank) + '</b> <span class="trk">±' + p1(b.consistency.spread) + "</span>", e.consistency, "1st = steadiest") +
+      trow("Consistency", "<b>" + ord(a.consistency.rank) + '</b> <span class="tprk">±' + p1(a.consistency.spread) + "</span>", "<b>" + ord(b.consistency.rank) + '</b> <span class="tprk">±' + p1(b.consistency.spread) + "</span>", e.consistency, "1st = steadiest") +
       '</tbody></table><p class="lgn">Ranks are among all 12 teams. The full season has predicted the rest of a season better than the last 3 weeks.</p></div>';
-    var wk = function (w) { return w ? ' <span class="trk">Wk ' + w + "</span>" : ""; };
+    var wk = function (w) { return w ? ' <span class="tprk">Wk ' + w + "</span>" : ""; };
     function cr(label, k) { var x = a.ceiling[k], y = b.ceiling[k]; return trow(label, vr(p1(x.value), x.rank) + wk(x.week), vr(p1(y.value), y.rank) + wk(y.week), e[k]); }
     var ceil = card("Ceiling / Typical / Floor", cr("Highest week", "high") + cr("Top 3 average", "top3") + cr("Median week", "median") + cr("Bottom 3 average", "bottom3") + cr("Lowest week", "low"), "Regular-season weekly scores.");
     var oi = a.offense && b.offense
@@ -579,7 +579,7 @@
       series = M.Rm.ownerSeries(H, ownerA, ownerB, { current: cur });
     }
     var full = '<div class="card"><h2>Full comparison</h2><table class="tape"><tbody>' + oi +
-      trow("Points faced a game", "<b>" + p1(a.faced.perGame) + '</b> <span class="trk">' + ord(a.faced.rank) + " most</span>", "<b>" + p1(b.faced.perGame) + '</b> <span class="trk">' + ord(b.faced.rank) + " most</span>", null, "schedule, not skill") +
+      trow("Points faced a game", "<b>" + p1(a.faced.perGame) + '</b> <span class="tprk">' + ord(a.faced.rank) + " most</span>", "<b>" + p1(b.faced.perGame) + '</b> <span class="tprk">' + ord(b.faced.rank) + " most</span>", null, "schedule, not skill") +
       "</tbody></table>" + seriesBlock(M, series, aN, bN, ownerA, ownerB) + "</div>";
     return sheet(title, head + scores + quick + ceil + full);
   }
