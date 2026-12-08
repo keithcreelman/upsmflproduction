@@ -1398,10 +1398,14 @@ test("Home: a League dates card with the next date and Calendar; the sheet lists
   const cal = { ok: true, season: "2026", events: [{ event: "ups_rookie_draft", date: ymd(-40) }, { event: "ups_contract_deadline", date: ymd(-3) }, { event: "ups_fa_auction_start", date: ymd(9) }, { event: "ups_tag_deadline", date: ymd(9) }, { event: "nfl_kickoff", date: ymd(20) }] };
   const a = await boot2({ cal }); await a.click({ "data-act": "nav", "data-v": "home" }); await tick(40);
   let tx = text(a.html());
-  t.match(tx, /League dates Calendar Next \w{3}, \w{3} \d+ Free agent auction opens \w{3}, \w{3} \d+ Franchise tag deadline/, "the next date (both events that day)");
+  t.match(tx, /League dates Calendar Next \w{3}, \w{3} \d+ Free agent auction opens \w{3}, \w{3} \d+ in 9 days Franchise tag deadline/, "the next date (both events that day), the deadline counted down");
   t.doesNotMatch(tx.split("League dates")[1], /NFL season kicks off|Rookie draft/, "only the next date on Home");
   await a.click({ "data-act": "calopen" }); tx = text(a.html().split('aria-label="League calendar"')[1] || "");
   t.match(tx, /Calendar · 2026 Close Coming up .*Free agent auction opens .*Franchise tag deadline .*NFL season kicks off Passed .*Contract deadline \(extensions, MYAC\) .*Rookie draft/, "coming up first, then passed (most recent first)");
+  // a deadline row opens its screen, on the signed-in owner's own team, and closes the calendar (Keith 2026-12-06)
+  await a.click({ "data-act": "hgo", "data-v": "contracts" }); await tick(60);
+  t.doesNotMatch(a.html(), /aria-label="League calendar"/, "the sheet closed");
+  t.match(a.html(), /data-act="nav" data-v="team" aria-current="page"/); t.match(a.html(), /data-act="sub" data-v="contracts" aria-selected="true"/, "on Team › Contracts");
   t.equal(a.W.posts.length, 0);
   const b = await boot2({ cal: { ok: true, events: [{ event: "ups_rookie_draft", date: ymd(-5) }] } }); await b.click({ "data-act": "nav", "data-v": "home" }); await tick(40);
   t.match(text(b.html()), /League dates Calendar No more league dates this season\./);
