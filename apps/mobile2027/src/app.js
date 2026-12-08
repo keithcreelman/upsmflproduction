@@ -212,7 +212,7 @@
     var box = appEl.querySelector("#bugfull"), copied = false;
     try { if (box) { box.focus(); box.setSelectionRange(0, box.value.length); copied = !!document.execCommand("copy"); } } catch (e) { copied = false; }
     S.bug.msg = copied ? "Copied. Paste it in the UPS 2.0 thread with a screenshot." : "Your report is selected below. Tap Copy, or press and hold it.";
-    var line = appEl.querySelector("#bugmsg"); if (line) line.textContent = S.bug.msg;
+    var line = appEl.querySelector("#bugmsg"); if (line) { line.textContent = S.bug.msg; if (line.nextElementSibling) line.nextElementSibling.hidden = true; }
   }
   function render(keepFocus) {
     soon = false;
