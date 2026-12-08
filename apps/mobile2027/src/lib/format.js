@@ -203,5 +203,21 @@
   var VIEW_ONLY = false;
   function setViewOnly(v) { VIEW_ONLY = !!v; }
   function signIn(what) { return VIEW_ONLY ? "<b>View only: this review copy can’t change anything.</b>" : "<b>Sign in to " + esc(what) + '.</b> <button class="link" data-act="about">How</button>'; }
-  return { signIn: signIn, setViewOnly: setViewOnly, SIGNIN_STEPS: SIGNIN_STEPS, SIGNIN_HOW: SIGNIN_HOW, SIGNIN_EXPIRED: SIGNIN_EXPIRED, UNSURE: UNSURE, ownerSentence: ownerSentence, writeOutcome: writeOutcome, divName: divName, str: str, money: money, esc: esc, plain: plain, flipName: flipName, posGroup: posGroup, POS_ORDER: POS_ORDER, etStamp: etStamp, ageText: ageText, noLeague: noLeague, etRecorded: etRecorded, etRange: etRange, etKickoff: etKickoff, oppShort: oppShort, kickShort: kickShort, dateLabel: dateLabel, commonCode: commonCode };
+  // Report a Bug (Keith 2026-12-08: "let's give them a manual option"). The owner copies the text; the app sends nothing.
+  // Anything that looks like a sign-in value, an address or an email is cut from the lines the app adds.
+  function scrub(s) {
+    return String(s || "").replace(/https?:\/\/\S+/gi, "[link]").replace(/\b(MFL_USER_ID|MFL_PW_SEQ|APIKEY|token|Bearer)(\s*[=:]\s*|\s+)[^\s&;,]+/gi, "$1 [removed]")
+      .replace(/[^\s@]+@[^\s@]+\.[a-z]{2,}/gi, "[email]").replace(/(?=[A-Za-z0-9+\/=_%-]*\d)[A-Za-z0-9+\/=_%-]{24,}/g, "[removed]").slice(0, 240);
+  }
+  function bugLines(d) {
+    var p = d.problem;
+    return ["Team: " + (d.team || "Not signed in"), "Screen: " + (d.screen || "Unknown"), "Week: " + (d.week || "–"), "When: " + (d.when || ""),
+      "Phone: " + (d.phone || "not known"), "App version: " + (d.build || ""),
+      "Last problem: " + (p ? [p.at, scrub(p.title), scrub(p.reason || p.text)].filter(Boolean).join(" · ") : "none seen since the app opened")]
+      .concat(d.data ? ["League data: " + d.data] : []);
+  }
+  function bugReport(note, d) {
+    return ["UPS 2.0 bug report", "What happened: " + (String(note || "").trim() || "(not filled in)")].concat(bugLines(d)).join("\n");
+  }
+  return { scrub: scrub, bugLines: bugLines, bugReport: bugReport, signIn: signIn, setViewOnly: setViewOnly, SIGNIN_STEPS: SIGNIN_STEPS, SIGNIN_HOW: SIGNIN_HOW, SIGNIN_EXPIRED: SIGNIN_EXPIRED, UNSURE: UNSURE, ownerSentence: ownerSentence, writeOutcome: writeOutcome, divName: divName, str: str, money: money, esc: esc, plain: plain, flipName: flipName, posGroup: posGroup, POS_ORDER: POS_ORDER, etStamp: etStamp, ageText: ageText, noLeague: noLeague, etRecorded: etRecorded, etRange: etRange, etKickoff: etKickoff, oppShort: oppShort, kickShort: kickShort, dateLabel: dateLabel, commonCode: commonCode };
 });

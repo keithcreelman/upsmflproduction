@@ -1392,3 +1392,8 @@ table.tape .tprk,.tser .tprk{font-size:12px;opacity:.75;white-space:nowrap}
 .tser h4{margin:0 0 4px;font-size:15px}
 .tser ul{margin:6px 0 0;padding-left:16px}
 .tser li{margin:2px 0}
+/* Report a Bug (Settings) */
+.bugin{line-height:1.4;margin-bottom:8px}
+.bugmsg{font-weight:700}
+.bugmsg:empty{display:none}
+.bugpre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.5;color:var(--mu)}
