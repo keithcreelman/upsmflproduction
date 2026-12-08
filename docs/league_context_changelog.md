@@ -46,6 +46,15 @@ Each entry follows this structure:
      point. New entries push older ones further down so reverse-chronological
      order is preserved. -->
 
+## 2026-12-06 — Rookie extension + tag deadline: one date for every screen and the server (COMMISSIONER RULING)
+
+**Ruling:** Keith, 2026-12-06. **Sections affected:** none — canon already states the rule (Section 3, "Lock time (Keith 2026-05-21)"). This records that every screen, the league calendar, the reminder and the server follow it.
+
+- The Thursday before Memorial Day is the **last day to submit**. It locks at **12:00 a.m. ET on Friday**. 2026: Thursday May 21. 2027: Thursday May 27, locked from Friday May 28.
+- One source: `mayDeadline` in `site/shared/contract_windows.js` (the worker imports it through `worker/src/may_deadline.js`). From 2026 a date typed into the commissioner calendar does not move it.
+
+---
+
 ## 2026-09-25 — Trades: the salary cap is a hard stop at the accept; roster counts are a heads-up (COMMISSIONER RULING)
 
 **Ruling:** Keith, 2026-09-25 (final pre-release gate). **Sections affected:** `A6 Trade Acquisition` (new bullet "Salary cap and roster counts at the moment of an accept"; the "Roster compliance" bullet cross-references it) · `docs/rulebook_topics.json` (trades) · regenerated `site/m/data/rules.json` / `rules_data.js`.

@@ -127,26 +127,6 @@
     return safeStr(s && s.ctx && s.ctx.year);
   }
 
-  // May rookie/tag deadline (midnight ET Thu→Fri before Memorial Day) for any
-  // year. Verbatim mirror of v2/front_office.js tagDeadlineDateFO and
-  // roster_workbench.js tagDeadlineDateForSeason's UTC formula — needed here
-  // as the ctx.tagDeadlineDate callback for
-  // UPS_CONTRACT_WINDOWS.standardExtensionWindow's rookie branch (see
-  // rosterContractEligibility below). Mobile carried no May-deadline
-  // calculator of its own before this; without it the shared window check
-  // would fail closed for every expired-rookie contract, which regresses a
-  // case Keith did not report as broken.
-  function tagDeadlineDateFOMobile(year) {
-    var yr = parseInt(year, 10);
-    if (!yr) return null;
-    var may31 = new Date(Date.UTC(yr, 4, 31));
-    var lastMon = 31 - ((may31.getUTCDay() + 6) % 7); // last Monday of May
-    var dl = new Date(Date.UTC(yr, 4, lastMon));
-    dl.setUTCDate(dl.getUTCDate() - 3);               // Thu→Fri boundary
-    dl.setUTCHours(4, 0, 0, 0);                        // 00:00 EDT
-    return dl;
-  }
-
   // §C5 restructure window — shared with desktop + Roster Workbench via
   // site/shared/contract_windows.js. FAILS CLOSED: no shared module or no
   // resolvable deadline -> not open, never silently "open".
@@ -525,8 +505,7 @@
       extensionEligible = !!CW && CW.standardExtensionWindow(player, {
         season: safeInt(currentSeasonFO(), 0),
         contractDeadlineYmd: contractLadderDatesFO().contractDeadline,
-        isRookieLikeStatus: rookieLikeContractStatus,
-        tagDeadlineDate: tagDeadlineDateFOMobile
+        isRookieLikeStatus: rookieLikeContractStatus
       }).in_window;
     }
 

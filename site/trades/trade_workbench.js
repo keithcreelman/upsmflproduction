@@ -529,30 +529,19 @@
     return safeInt(getLeagueContext().season, 0);
   }
 
-  function getMemorialDayUtc(season) {
-    var year = safeInt(season, 0);
-    if (year <= 0) return null;
-    var d = new Date(Date.UTC(year, 4, 31));
-    var weekday = d.getUTCDay();
-    var offset = (weekday + 6) % 7;
-    d.setUTCDate(d.getUTCDate() - offset);
-    return d;
-  }
-
+  // The lock from the one May rule (site/shared/contract_windows.js): 12:00 a.m. ET Friday. Unreadable -> not passed, so tagged
+  // players stay untradeable.
   function getTagDeadlineUtc(season) {
-    var memorial = getMemorialDayUtc(season);
-    if (!memorial) return null;
-    var tagDeadline = new Date(memorial.getTime());
-    tagDeadline.setUTCDate(tagDeadline.getUTCDate() - 4);
-    tagDeadline.setUTCHours(23, 59, 59, 999);
-    return tagDeadline;
+    var CW = window.UPS_CONTRACT_WINDOWS;
+    var may = CW && CW.mayDeadline ? CW.mayDeadline(season) : null;
+    return may ? new Date(may.lockMs) : null;
   }
 
   function hasTradeTagDeadlinePassed(seasonHintOverride) {
     var season = getCurrentTradeSeason(seasonHintOverride);
     var deadline = getTagDeadlineUtc(season);
     if (!deadline) return false;
-    return Date.now() > deadline.getTime();
+    return Date.now() >= deadline.getTime();
   }
 
   function parsePickSlotMeta(value) {

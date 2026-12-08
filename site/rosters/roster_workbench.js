@@ -648,8 +648,7 @@
           var win = W.standardExtensionWindow(player, {
             season: season,
             contractDeadlineYmd: contractDeadlineYmdForSeason(season),
-            isRookieLikeStatus: rookieLikeContractStatus,
-            tagDeadlineDate: tagDeadlineDateForSeason
+            isRookieLikeStatus: rookieLikeContractStatus
           });
           extensionEligible = !!win.in_window;
         }
@@ -1022,22 +1021,13 @@
     return state.view !== "bye" && state.view !== "points" && state.view !== "tag" && !capPlanSummaryViewActive();
   }
 
-  function memorialDayForYear(year) {
-    var y = safeInt(year, 0);
-    if (!y) return null;
-    var d = new Date(y, 4, 31, 12, 0, 0, 0);
-    var day = d.getDay();
-    var offset = (day + 6) % 7;
-    d.setDate(d.getDate() - offset);
-    return isNaN(d.getTime()) ? null : d;
-  }
-
+  // The Thursday that is the last day to submit, from the one May rule (site/shared/contract_windows.js), at local noon for date arithmetic.
   function tagDeadlineDateForSeason(season) {
-    var memorial = memorialDayForYear(season);
-    if (!memorial) return null;
-    var deadline = new Date(memorial.getTime());
-    deadline.setDate(deadline.getDate() - 4);
-    return deadline;
+    var CW = window.UPS_CONTRACT_WINDOWS;
+    var may = CW && CW.mayDeadline ? CW.mayDeadline(season) : null;
+    if (!may) return null;
+    var ymd = may.lastDay.split("-");
+    return new Date(Number(ymd[0]), Number(ymd[1]) - 1, Number(ymd[2]), 12, 0, 0, 0);
   }
 
   function defaultTagDisplayYear() {
