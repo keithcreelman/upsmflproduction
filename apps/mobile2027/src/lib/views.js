@@ -256,6 +256,9 @@
   function needsCard(S) {
     if (!S.model) return "";
     var me = S.me && S.me.signedIn ? S.model.teams.filter(function (x) { return x.id === S.me.fid; })[0] : null, t = me || team(S);
+    // Keith 2026-12-06 "hide Needs you while signed out": the card is about your team, so without it there is no card (it used to describe
+    // whatever team was on screen). The one sign-in line stays (A5); while the sign-in is still being checked, nothing.
+    if (S.submitMode && !me) return !S.me || S.me.state === "loading" || S.me.signedIn ? "" : '<div class="card"><div class="ex">' + F.signIn("see your trades and bids") + "</div></div>";
     if (!t) return "";
     var now = [], soon = [], m = S.model, cur = R.viewWeek(S).cur;
     // this week's lineup: no lineup set, or starters Out / designated / Doubtful / on bye, and empty slots (R.attention, the Roster screen's own check)
