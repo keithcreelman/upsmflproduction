@@ -97,6 +97,7 @@ import { currentCapHit as sharedCurrentCapHit, parseCapDollars } from "./cap_mat
 import { buildWaiverRunPlan, buildWaiverReportPlan, buildMissReportPlan, parseWaiverMisses, parsePlayerCell, humanizeDropBasis, explainPenalty, capYearNote } from "./lib/waiver_run_post.js";
 import { planFcfsStamp, verifyFcfsWrite, canonicalFcfsContract, applyFullYearRule, classifyFcfsContract, planUnstampedFcfsDropRepair, REPRICE_COLUMNS, FCFS_OUTCOME, FCFS_RULE_VERSION, FCFS_SALARY,
   classifyWwEarnedNa, isSubFiveKMultiYearFlat, WW_EARNED_NA_BASIS, EARNED_REPAIR_COLUMNS, planFullYearClearRepair, planWwEarnedNaRepair, planLegacyGuaranteeRepair, planFcfsAddEventClosure } from "./fcfs_contract.js";
+import { fullEarnPoint } from "./guarantee_timing.js";
 
 const acquisitionLiveMemoryCache = new Map();
 // Commish session-proof cache (War Room 403 fix, 2026-07-20). Keyed by a hash
@@ -56182,6 +56183,8 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
                      // THIS year's earning window and salary (canon §D1) — the Front Office "Per Wk" column divides one by the other
                      eligible_weeks: r.eligibleWeeks == null ? null : r.eligibleWeeks,
                      current_year_salary: r.currentYearSalary == null ? null : r.currentYearSalary,
+                     // the week the guarantee will be fully earned, or null when it does not apply or can't be proven (guarantee_timing.js)
+                     full_earn: fullEarnPoint(r, { season: Number(pvSeason), earnedThroughWeek: pvWeekAuthority.weeks, acquisitionWeek: acqWk, regularSeasonWeeks: 17 }),
                      basis: r.basis, exempt: !!r.exempt, exempt_reason: r.exempt_reason || "",
                      earned_rule: r.earned_rule || null,   // "full_year_sub_5k": earned is null by design — clients show "Full-year rule", never a number
                      needs_review: !!r.needs_review, review_reason: r.review_reason || "" };
