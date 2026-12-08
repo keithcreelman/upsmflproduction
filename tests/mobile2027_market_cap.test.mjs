@@ -34,7 +34,7 @@ const HOT = [{ id: "90001", percent: 27.4 }, { id: "0517", percent: 26.3 }, { id
 
 function boot(opts = {}) {
   const W = { size: opts.rosterSize || 30, mode: opts.mode || "bbid", label: opts.label != null ? opts.label : "Sat Nov 28, 9:00 AM ET", rounds: (opts.rounds || []).map((r) => ({ round: r.round, picks: r.picks.map((p) => ({ ...p })) })), posts: [], roster: team(ME).players.map((p) => p.id),
-    loseReply: 0, dropWrite: 0, sneak: null, refuse: null };
+    loseReply: 0, dropWrite: 0, sneak: null, refuse: null, penFail: !!opts.penFail };
   const calls = [];
   const answer = (status, body) => ({ ok: status < 400, status, text: async () => JSON.stringify(body), headers: { get: () => "" } });
   const players = FX.roster_workbench.teams.flatMap((tm) => tm.players.map((p) => ({ id: p.id, name: p.name, position: p.position, team: p.nfl_team }))).concat(FA);
@@ -68,7 +68,7 @@ function boot(opts = {}) {
     if (p === "/api/mfl-export" && T === "rosters") return answer(200, { rosters: { franchise: { id: ME, player: W.roster.map((id) => ({ id })) } } });
     if (p === "/roster-workbench") return answer(200, opts.rw || FX.roster_workbench);
     if (p === "/api/current-lineup-week") return answer(200, FX.current_lineup_week);
-    if (p === "/api/cap-penalty/preview") return answer(200, opts.pen || FX.cap_penalty);
+    if (p === "/api/cap-penalty/preview") { if (opts.penGate && !W.penOpen) await opts.penGate; if (W.penFail) return answer(503, { ok: false }); return answer(200, opts.pen || FX.cap_penalty); }
     // the sample team is 30 of 30: these run before the contract deadline (35 allowed) unless a test says otherwise (decision N5)
     if (p === "/api/league-events") return answer(200, { ok: true, events: [{ event: "ups_contract_deadline", date: opts.deadline || "2099-09-06" }] });
     if (T === "league") return answer(200, FX.league);
@@ -157,13 +157,13 @@ test("Keith 2026-12-04: the drop comes off this season's cap: his cap hit is fre
   t.match(text(b.html()), new RegExp("Cap space \\$1K → " + K(act.salary - 3000) + " if this wins \\(" + name(act) + "’s " + K(act.salary) + " off, plus a \\$3K cap adjustment\\)"), "a cut charged this season counts");
 });
 
-test("Codex round 4: a drop that isn't on the roster any more is never treated as no drop: the line says its figures aren't known", async () => {
+test("Codex round 4: a drop that isn't on the roster any more is never treated as no drop: no amount is given", async () => {
   const a = boot({ rw: capRead(null, myHits() + 10000), pen: penRead(), rounds: [{ round: 1, picks: [{ add_pid: "90001", bid_dollars: 2000, drop_pid: "99999" }] }] });
   await market(a);
   await a.click({ "data-act": "mkedit", "data-v": "1" }); await tick(20);
   const x = text(a.html());
-  t.match(x, /Cap space \$10K · Player 99999’s cap figures aren’t known, so the change isn’t shown/, "the bid's own line");
-  t.match(x, /Worst case, if every group wins: cap space \$8K \(a drop’s cap figures aren’t known, so it isn’t counted\)/, "and the worst case says so");
+  t.match(x, /Couldn’t verify cap space\./);
+  t.doesNotMatch(x, /→|Worst case, if every group wins: cap space|over the cap/, "no figure is made from a drop that can't be counted");
 });
 
 test("B-04: the add sheet (first come, first served) shows the same line for its $1K", async () => {
@@ -348,6 +348,73 @@ test("Codex (cap) MAT-1: the cap is checked again with MFL's groups as read righ
   await a.click({ "data-act": "mksubmit" }); await tick(40);
   t.equal(a.W.posts.filter((p) => p.path === "/api/waivers/bbid-plan").length, 0, "nothing sent");
   t.match(text(a.html()), /Changed on MFL since you started it\. Review before you submit\./, "the group number MFL already holds is flagged");
+});
+
+// ---- Keith 2026-12-08 (M4): Bids never says "over the cap" from figures that haven't arrived ----
+// $10K of room; two groups of $9K each, each with the same active player as its drop: fits only once his salary is counted
+function plan(extra) {
+  const [d1, d2] = team(ME).players.filter((p) => !p.is_ir && !p.is_taxi && p.salary >= 5000).sort((a, b) => b.salary - a.salary);
+  return { after: 10000 - 18000 + d1.salary + d2.salary, rw: capRead(null, myHits() + 10000), pen: penRead(), rounds: [{ round: 1, picks: [{ add_pid: "90001", bid_dollars: 9000, drop_pid: d1.id }] }, { round: 2, picks: [{ add_pid: "90002", bid_dollars: 9000, drop_pid: d2.id }] }], ...extra };
+}
+async function bids(a) { await market(a); await a.click({ "data-act": "mksub", "data-v": "bids" }); await tick(40); }
+const penReads = (a) => a.calls.filter((c) => c.path === "/api/cap-penalty/preview").length;
+
+test("M4: while cut prices load, Bids says Checking cap space; when they arrive it gives the result from the complete figures", async () => {
+  let open; const gate = new Promise((r) => { open = r; });
+  const a = boot(plan({ penGate: gate }));
+  await bids(a);
+  let x = text(a.html());
+  t.match(x, /Checking cap space…/);
+  t.doesNotMatch(x, /over the cap|Worst case|aren’t known|Couldn’t verify/);
+  t.doesNotMatch(a.html(), /class="mkchk warn"/, "no warning box for a figure that isn't in yet");
+  t.equal(penReads(a), 1, "Bids asks for the prices itself");
+  open(); await tick(60);
+  x = text(a.html());
+  t.match(x, new RegExp("Worst case, if every group wins: cap space " + k(plan({}).after).replace("$", "\\$")), "both drops counted: " + k(plan({}).after));
+  t.ok(plan({}).after > 0, "the plan fits");
+  t.doesNotMatch(x, /over the cap|Checking cap space/);
+});
+
+test("M4: a plan that really is over the cap still says so once the prices are in", async () => {
+  const p = plan({}); p.rounds = [{ round: 1, picks: [{ add_pid: "90001", bid_dollars: 9000, drop_pid: "" }] }, { round: 2, picks: [{ add_pid: "90002", bid_dollars: 9000, drop_pid: "" }] }];
+  const a = boot(p); await bids(a);
+  t.match(text(a.html()), /Worst case, if every group wins: cap space −\$8K, over the cap/);
+  t.match(a.html(), /class="mkchk warn"/);
+  t.equal(penReads(a), 0, "no drop named: no prices needed, the figure is already complete");
+});
+
+test("M4: when the prices can't be loaded Bids says it couldn't verify, gives no figure, and Try again reads them", async () => {
+  const a = boot(plan({ penFail: true })); await bids(a);
+  let x = text(a.html());
+  t.match(x, /Couldn’t verify cap space\. Try again/);
+  t.doesNotMatch(x, /over the cap|Worst case|Checking cap space/);
+  t.equal(penReads(a), 1, "a failed read is not repeated on its own");
+  a.W.penFail = false; await a.click({ "data-act": "retrypen" }); await tick(60);
+  x = text(a.html());
+  t.match(x, /Worst case, if every group wins: cap space \$/); t.doesNotMatch(x, /Couldn’t verify/);
+});
+
+test("M4: the bid sheet and its Submit follow the same three states; what blocks or asks is unchanged", async () => {
+  // loading: no amount anywhere on the sheet; Submit's one-time question (asked as before) gives no figure, and drops away if the plan fits
+  let open; const gate = new Promise((r) => { open = r; });
+  const a = boot(plan({ penGate: gate })); await bids(a);
+  await a.click({ "data-act": "mkedit", "data-v": "1" }); await tick(20);
+  await a.change({ "data-act": "mkamtin", class: "mkamtin", "data-i": "0" }, "8"); await tick(20);
+  t.match(text(a.html()), /Checking cap space…/); t.doesNotMatch(text(a.html()), /over the cap|if this wins|Worst case|couldn’t be checked/);
+  await a.click({ "data-act": "mksubmit" }); await tick(20);
+  t.match(a.html(), /mkcapask/); t.match(text(a.html()), /no longer fits your cap\. Checking cap space…/);
+  t.equal(a.W.posts.length, 0, "nothing sent without the owner's answer");
+  open(); await tick(60);
+  t.doesNotMatch(a.html(), /mkcapask/, "it fits: nothing left to ask");
+  t.match(text(a.html()), /Cap space \$10K → \$[0-9.]+K if this wins/);
+  // failed: the question stays, without an amount
+  const b = boot(plan({ penFail: true })); await bids(b);
+  await b.click({ "data-act": "mkedit", "data-v": "1" }); await tick(20);
+  await b.change({ "data-act": "mkamtin", class: "mkamtin", "data-i": "0" }, "8"); await tick(20);
+  await b.click({ "data-act": "mksubmit" }); await tick(20);
+  t.match(text(b.html()), /no longer fits your cap\. Couldn’t verify cap space\. Submit anyway/);
+  t.doesNotMatch(text(b.html()), /Worst case, if every group wins: cap space/);
+  t.equal(b.W.posts.length, 0);
 });
 
 await run();
