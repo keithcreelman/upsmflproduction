@@ -546,6 +546,7 @@
       if (h.p && !quiet) openProfile(h.p, true, false, h.pt); else render(quiet);
       ensureIntel();
       ensureLeague();
+      if (S.tab === "league" && S.lgSub === "transactions") ensureTx(false);   // a Reload on Transactions reads them again
     });
   }
 
@@ -1373,6 +1374,7 @@
     var L = S.lgd;
     if (!L.tx || force) intelRead(L, "tx", function (f) { return loader.loadTransactions(f); }, !!force, function () { render(true); });
     ensurePlayers(false, true);
+    if (!L.cl || force) intelRead(L, "cl", function (f) { return loader.loadContractLog(f); }, !!force, function () { render(true); });   // contract moves (#1701)
   }
   // Contracts R17a: the contract calendar (kept ten minutes) and MFL's transactions (shared with League › Transactions, kept two minutes)
   // Cap & picks (Keith 2026-11-29 "1"): every team's future draft picks, one public read kept five minutes; live targets only (S.fdp)
@@ -2171,7 +2173,8 @@
       if (v === "league" && S.model && !S.model.week && S.lgSub === "scores" && S.sc) S.lgSub = "standings";   // no live week (off-season): League opens on Standings
       S.tab = v; S.profile = null; S.sheet = null; if (S.fd) S.fd.open = false; render(); fdTop(); maybeRefresh(); ensureIntel(); ensureLeague(); ensureHome(); if (v === "league" && S.lgSub === "schedule") ensureSchedule(false); if (v === "league" && S.lgSub === "transactions") ensureTx(false); if (v === "team" && S.tr && S.sub === "trades") loadTrades(false); if (v === "market" && S.mk) loadMarket(false); if ((v === "home" || v === "league") && S.sc) scLoad(false); }
     else if (act === "lgtab") { if (S.sc && (v === "scores" || v === "standings" || (v === "schedule" && S.sk) || (v === "transactions" && S.tx))) { S.lgSub = v; render(); fdTop(); if (v === "standings") ensureLeague(); else if (v === "schedule") ensureSchedule(false); else if (v === "transactions") ensureTx(false); else scLoad(false); } }
-    else if (act === "txf" && S.tx) { S.tx.f = v || "all"; S.tx.more = false; render(true); }
+    else if (act === "txf" && S.tx) { S.tx.f = v || "all"; S.tx.sub = "all"; S.tx.more = false; render(true); }
+    else if (act === "txsub" && S.tx) { S.tx.sub = v || "all"; S.tx.more = false; render(true); }
     else if (act === "txmore" && S.tx) { S.tx.more = true; render(true); }
     else if (act === "txretry") ensureTx(true);
     else if (act === "skview" && S.sk) { if (v === "team" || v === "week") { S.sk.view = v; render(true); } }
