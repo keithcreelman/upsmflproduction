@@ -44,4 +44,10 @@ test("the gear has the row, the sheet says nothing is sent, and the report code 
   t.ok(!/fetch\(|XMLHttpRequest|sendBeacon|U\.submit|navigator/.test(block), "no send, and nothing the build's guard bans");
 });
 
+test("a report opened before the app finished loading is brought up to date, and never calls an unchecked sign-in signed out", () => {
+  const app = read("app.js");
+  t.ok(app.includes('S.me ? "" : "Sign-in not checked yet"'));
+  t.ok(app.includes('S.bug.info = bugInfo(); S.bug.full ='), "copy reads the facts again");
+});
+
 run("mobile2027_report_bug");

@@ -200,15 +200,15 @@
   function bugInfo() {
     var me = S.me || {}, t = me.signedIn && S.model ? S.model.teams.filter(function (x) { return x.id === me.fid; })[0] : null;
     var css = window.CSS, apple = !!(css && css.supports && css.supports("-webkit-touch-callout", "none"));
-    return { team: me.signedIn ? (t ? t.name : me.name || me.fid) : "", screen: screenName(), week: S.model && S.model.week, when: U.format.etStamp(new Date().toISOString()),
+    return { team: me.signedIn ? (t ? t.name : me.name || me.fid) : S.me ? "" : "Sign-in not checked yet", screen: screenName(), week: S.model && S.model.week, when: U.format.etStamp(new Date().toISOString()),
       phone: (apple ? "iPhone or iPad" : "Android or computer") + (window.innerWidth ? ", " + window.innerWidth + " by " + window.innerHeight : ""),
-      build: S.build, problem: S.lastProblem || null, data: S.load.core === "error" ? "didn’t load" : S.bg && S.bg.state === "failed" ? "last update failed" : "" };
+      build: S.build, problem: S.lastProblem || null, data: S.load.core === "error" ? "didn’t load" : S.load.core === "loading" ? "still loading" : S.bg && S.bg.state === "failed" ? "last update failed" : "" };
   }
   function bugHandle(act) {
     if (act === "bugopen") { S.bug = { note: (S.bug && S.bug.note) || "", info: bugInfo(), msg: "", full: "" }; S.sheet = "bug"; render(); return; }
     if (!S.bug) return;
     // the report is drawn in a box and selected, so there is something to copy by hand if the phone won't copy it for us
-    S.bug.full = U.format.bugReport(S.bug.note, S.bug.info); S.bug.msg = ""; render(true);
+    S.bug.info = bugInfo(); S.bug.full = U.format.bugReport(S.bug.note, S.bug.info); S.bug.msg = ""; render(true);
     var box = appEl.querySelector("#bugfull"), copied = false;
     try { if (box) { box.focus(); box.setSelectionRange(0, box.value.length); copied = !!document.execCommand("copy"); } } catch (e) { copied = false; }
     S.bug.msg = copied ? "Copied. Paste it in the UPS 2.0 thread with a screenshot." : "Your report is selected below. Tap Copy, or press and hold it.";
@@ -227,6 +227,7 @@
     S.cxClockAt = 0;   // contract deadline wording on this screen sets when it next changes (lib/contracts_hub.js)
     // M4: a cap figure for a bid with a drop needs the cut prices, so they are asked for before it is drawn
     if (S.mk && S.model && S.penalty.state === "idle" && U.market && U.market.needsPrices(S)) loadPenalty(false);
+    if (S.sheet === "bug" && S.bug) S.bug.info = bugInfo();   // data that arrived since the sheet opened shows in it
     appEl.innerHTML = U.views.app(S);
     cxClock();
     var scr2 = document.getElementById("scroll"); if (scr2) scr2.scrollTop = scrTop;
