@@ -118,7 +118,11 @@ function loadDesktopOfferReview(env, { token, fid, tw2sFetchOverride }) {
   const s4 = DESK_SRC.indexOf("  function getPrimarySubmitIntent(payload) {");
   const e4 = DESK_SRC.indexOf("  function moveToOfferReview() {");
   if (s4 < 0 || e4 < 0) throw new Error("desktop: could not locate getPrimarySubmitIntent/getSecondarySubmitActions -- source may have moved");
-  const code = DESK_SRC.slice(s1, e1) + "\n" + DESK_SRC.slice(s2, e2) + "\n" + DESK_SRC.slice(s3, e3) + "\n" + DESK_SRC.slice(s4, e4);
+  // renderSubmitArea also asks whether trading is closed (item 5); the real code, with no lock read, answers "no".
+  const s5 = DESK_SRC.indexOf("  var tradeLock = null;");
+  const e5 = DESK_SRC.indexOf("  function normalizeOfferStatus(v) {");
+  if (s5 < 0 || e5 < 0) throw new Error("desktop: could not locate the trading-closed block");
+  const code = DESK_SRC.slice(s1, e1) + "\n" + DESK_SRC.slice(s2, e2) + "\n" + DESK_SRC.slice(s3, e3) + "\n" + DESK_SRC.slice(s4, e4) + "\n" + DESK_SRC.slice(s5, e5);
 
   const state = {
     counterMode: false, rightTeamId: "0005", reviewContext: {},
@@ -128,7 +132,7 @@ function loadDesktopOfferReview(env, { token, fid, tw2sFetchOverride }) {
   };
   let renders = 0;
   const renderSummary = () => { renders += 1; };
-  const document = { createElement: () => ({ className: "", textContent: "" }) };
+  const document = { createElement: () => ({ className: "", textContent: "" }), getElementById: () => null };
   const els = {
     // innerHTML = "" must clear children too -- renderOfferAlerts always resets innerHTML
     // first, exactly like a real DOM element's would, and several of these tests call it more
