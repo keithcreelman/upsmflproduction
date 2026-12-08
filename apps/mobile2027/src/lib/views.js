@@ -479,19 +479,25 @@
   // Like the classic one, only OK (or Escape) closes it; a tap on the dimmed background does not.
   function resultHint(r) {
     if (r.kind === "trade") return r.state === "unconfirmed" ? "Check MFL before trying again." : "";   // Trades v1: the lineup hints don't apply
+    if (r.uncertain) return r.alerted ? "The commissioner has been told." : "";   // item 2: the message already says to check MFL first
     var why = String(r.reason || "");
-    if (/cookie|sign in|signed in|MFL_USER_ID|401|403/i.test(why)) return "Sign in with your own team.";
-    if (/bye/i.test(why)) return "Bench the bye-week player.";
-    if (/lock|kick/i.test(why)) return "His game has started.";
-    return r.state === "unconfirmed" ? "Check MFL before trying again." : "";
+    if (why === F.SIGNIN_EXPIRED) return F.SIGNIN_HOW;   // item 6: say what to do next
+    if (/cookie|sign in|signed in|another team|MFL_USER_ID|401|403/i.test(why)) return "Sign in with your own team.";
+    if (!r.kind && !r.action) {   // lineup results only: on a roster move or add, "locked" says nothing about a game (item 6)
+      if (/bye/i.test(why)) return "Bench the bye-week player.";
+      if (/lock|kick/i.test(why)) return "His game has started.";
+    }
+    return r.state === "unconfirmed" && !/check mfl/i.test(String(r.text || "")) ? "Check MFL before trying again." : "";   // never said twice
   }
   function resultSheet(S) {
     var r = S.submit || {}, k = r.state === "confirmed" ? "ok" : r.state === "refused" ? "err" : "wn";
     var title = r.state === "confirmed" ? r.okTitle || "Lineup submitted" : r.state === "refused" ? r.noTitle || "Lineup NOT submitted" : r.state === "pending" ? "Pending approval" : r.title || "Submitted, not confirmed", hint = resultHint(r);
-    return '<div class="layer ctrl"><div class="scrim"></div><div class="rm ' + k + '" role="alertdialog" aria-modal="true" aria-labelledby="rm-t" aria-describedby="rm-b" tabindex="-1">' +
-      '<div class="rm-ic" aria-hidden="true">' + (k === "ok" ? "✓" : k === "err" ? "✕" : "!") + "</div>" +
+    return '<div class="layer ctrl"><div class="scrim"></div><div class="rm ' + k + (r.uncertain ? " unsure" : "") + '" role="alertdialog" aria-modal="true" aria-labelledby="rm-t" aria-describedby="rm-b" tabindex="-1">' +
+      '<div class="rm-ic" aria-hidden="true">' + (k === "ok" ? "✓" : k === "err" ? "✕" : r.uncertain ? "?" : "!") + "</div>" +
       '<h2 id="rm-t">' + esc(title) + '</h2><p id="rm-b">' + esc(r.text || "") + "</p>" +
-      (r.reason ? '<div class="why"><b>Why:</b> ' + esc(r.reason) + "</div>" : "") + (hint ? '<div class="hint">' + esc(hint) + "</div>" : "") +
+      (r.reason ? '<div class="why">' + (r.uncertain ? "" : "<b>Why:</b> ") + esc(r.reason) + "</div>" : "") + (hint ? '<div class="hint">' + esc(hint) + "</div>" : "") +
+      // Keith 2026-12-06: a direct MFL link in the error state (no permanent menu). Only MFL's own pages; the address is built by the app.
+      (r.link && /^https:\/\/www48\.myfantasyleague\.com\//.test(r.link) ? '<a class="btn blk rmmfl" href="' + esc(r.link) + '" target="_blank" rel="noopener noreferrer">' + esc(r.linkText || "Check on MFL") + "</a>" : "") +
       '<button class="rmok" data-act="resultok">OK</button></div></div>';
   }
   // R13 F3: leaving the Lineup with changes not submitted (app.js leaveGuard holds the navigation)
@@ -994,6 +1000,7 @@
     var used = p.taxi && p.taxi.used, max = (p.taxi && p.taxi.max) || 3;
     var dc = mv.act === "drop_player" ? dropCheck(S, p) : null;
     if (dc && !dc.ok) return "";
+    var cap = S.marketUi && S.marketUi.moveCapText ? S.marketUi.moveCapText(S, p, mv.act) : "";
     var what = dc ? (dc.penalty > 0 ? "Cut penalty " + F.money(dc.penalty) + " · " + dc.season + " cap." : "No cut penalty.") :
       mv.act === "deactivate_ir" ? "50% of his salary counts while on IR." :
       mv.act === "activate_ir" ? "His full salary counts again." :
@@ -1003,6 +1010,8 @@
       "Call-up " + (used + 1) + " of " + max + ".";
     return '<div class="layer ctrl"><div class="scrim"></div><div class="rm wn" role="alertdialog" aria-modal="true" aria-labelledby="mv-t" tabindex="-1">' +
       '<h2 id="mv-t">' + esc(MOVE_LABEL[mv.act]) + "?</h2><p>" + esc(p.name) + "</p><p>" + esc(what) + "</p>" +
+      // Item 3: this season's cap space before and after the move, and that a drop is final
+      (cap ? "<p>" + esc(cap) + "</p>" : "") + (dc ? "<p>Can’t be undone.</p>" : "") +
       '<button class="rmok" data-act="moveconfirm">' + esc(MOVE_LABEL[mv.act]) + '</button><button class="btn blk" data-act="movecancel">Cancel</button></div></div>';
   }
   function require_photo(p) { return P.chain(p.espnId, p.id); }

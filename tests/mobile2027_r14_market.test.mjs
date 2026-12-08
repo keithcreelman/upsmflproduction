@@ -57,6 +57,7 @@ function boot(opts = {}) {
       W.rounds.sort((a, c) => a.round - c.round);
       return answer(200, { ok: true, rounds_written: b.rounds.map((r) => r.round), verify_known: true, verified: { known: true, rounds: W.rounds.filter((x) => b.rounds.some((r) => r.round === x.round)) } });
     }
+    if (p === "/api/waivers/fcfs" && W.addAnswer) { if (W.addLanded) W.roster.push(b.add_pid); return answer(W.addAnswer.status, W.addAnswer.body); }
     if (p === "/api/waivers/fcfs") { W.roster.push(b.add_pid); (b.drop_pids || []).forEach((d) => { W.roster = W.roster.filter((x) => x !== d); }); return answer(200, { ok: true, verified: true, verify_known: true }); }
     if (p === "/api/mfl-export" && T === "freeAgents") return answer(200, { freeAgents: { leagueUnit: { player: FA.map((x) => ({ id: x.id, status: "locked" })) } } });
     if (p === "/api/mfl-export" && T === "players") return answer(200, { players: { player: players } });
@@ -71,6 +72,8 @@ function boot(opts = {}) {
     if (p === "/roster-workbench") return answer(200, FX.roster_workbench);
     if (p === "/api/current-lineup-week") return answer(200, FX.current_lineup_week);
     if (p === "/api/cap-penalty/preview") return answer(200, FX.cap_penalty);
+    // the sample team is 30 of 30: these run before the contract deadline (35 allowed) unless a test says otherwise (decision N5)
+    if (p === "/api/league-events") return answer(200, { ok: true, events: [{ event: "ups_contract_deadline", date: opts.deadline || "2099-09-06" }] });
     if (T === "league") return answer(200, FX.league);
     if (T === "weeklyResults") return answer(200, FX.weekly_results);
     return answer(404, {});
@@ -97,7 +100,7 @@ function boot(opts = {}) {
   vm.runInContext(INJURY_PURE, ctx);
   for (const f of ["config.js", "lib/format.js", "lib/contract.js", "lib/reviewed_names.js", "lib/adjust.js", "lib/model.js", "lib/roster.js", "lib/planner.js", "lib/coverage.js", "lib/data.js", "lib/recorded.js", "lib/photo.js", "lib/sample.js", "lib/clubhist.js", "lib/ranks.js", "lib/complete.js", "lib/boxlog.js", "lib/statranks.js", "lib/tabviews.js", "lib/breakdown.js", "lib/plcard.js", "lib/views.js", "lib/submit.js", "lib/tradeimpact.js", "lib/trades.js", "lib/market.js", "app.js"]) {
     vm.runInContext(read(f), ctx, { filename: f });
-    if (f === "config.js") Object.assign(ctx.UPS2027_CONFIG, { data: "live", leagueId: "25625", workerBase: "https://ups-test.keith-creelman.workers.dev" });
+    if (f === "config.js") Object.assign(ctx.UPS2027_CONFIG, { data: "live", projections: "mfl", leagueId: "25625", workerBase: "https://ups-test.keith-creelman.workers.dev" });
   }
   const el = (attrs, value) => ({ value, classList: { contains: (c) => attrs.class === c }, getAttribute: (k) => (k in attrs ? attrs[k] : null) });
   const click = async (attrs) => { const e = el(attrs); (listeners.click || []).forEach((fn) => fn({ target: { closest: () => e } })); await tick(); };
@@ -296,7 +299,7 @@ test("MFL refuses: says why and the sheet keeps the bids for another try; a lost
   await a.click({ "data-act": "resultok" });
   await a.click({ "data-act": "mkgo", "data-pid": "90001" }); await a.change({ "data-act": "mkwhere" }, "new");
   a.W.dropWrite = 1; await a.click({ "data-act": "mksubmit" }); await tick(40);
-  t.match(text(a.html()), /Bids NOT saved Group 2 · NOT saved: No answer from the worker\./);
+  t.match(text(a.html()), /Bids NOT saved Group 2 · NOT saved: The UPS server didn’t answer\./);
   t.equal(bbids(a).length, 2, "nothing was resent on its own");
   t.equal(new Set(a.W.posts.map((p) => p.key)).size, a.W.posts.length, "every POST had its own key");
 });
@@ -522,8 +525,8 @@ test("A7: a player opened from the bid sheet closes back to the bid sheet, the d
   await a.click({ "data-act": "close" }); await tick(10);
   t.match(text(a.html()), /Bid · Mason Rudolph/, "Close goes back to the bid being built");
   const M = createRequire(import.meta.url)(path.join(SRC, "lib", "market.js"));
-  t.equal(M.why({ body: { error: "verify_mismatch" } }), "Couldn’t send that. Nothing changed. Try again.", "a code is never shown");
-  t.equal(M.why({ body: { message: '{"status":"bad"}' } }), "Couldn’t send that. Nothing changed. Try again.", "nor JSON");
+  t.equal(M.why({ status: 400, body: { error: "verify_mismatch" } }), "No reason was given. Check MFL before you try again.", "a code is never shown");
+  t.equal(M.why({ status: 400, body: { message: '{"status":"bad"}' } }), "No reason was given. Check MFL before you try again.", "nor JSON");
   t.equal(M.why({ body: { mfl_response: "<html><body>Internal error</body></html>" } }, "Couldn’t reach MFL."), "Couldn’t reach MFL.", "nor an MFL error page");
   t.equal(M.why({ body: { mfl_response: "<error>Player is locked</error>" } }), "Player is locked", "MFL's plain refusal is kept");
   t.equal(M.why({ body: { error: "validation", details: [{ code: "bid_too_low", message: "Bids start at $1K." }] } }), "Bids start at $1K.", "a plain worker sentence is kept");
@@ -547,6 +550,52 @@ test("Market shows MFL's injury status on each free agent (Find, Trending, Bids)
   t.match(text(a.html()), /Brandon Aiyuk WR ▲ Questionable \$3K/, "a held bid shows it too");
   const b = boot(); await market(b);
   t.doesNotMatch(b.html(), /mkinj|chip irb/, "no read, no chips");
+});
+
+test("Decision N5: at a full roster after the contract deadline a new or changed bid needs an active player as its drop; a bid MFL holds stays as it is", async () => {
+  const taxi = team(ME).players.find((p) => p.status === "TAXI_SQUAD").id, need = /Pick an active player to drop\./, off = /data-act="mksubmit" disabled/;
+  const a = boot({ deadline: "2000-09-06", rounds: [{ round: 1, picks: [{ add_pid: "90001", bid_dollars: 2000, drop_pid: "" }] }] }); await market(a);
+  await a.click({ "data-act": "mkgo", "data-pid": "90004" }); await a.change({ "data-act": "mkwhere" }, "new"); await tick(20);
+  t.match(text(a.html()), need); t.match(a.html(), /<option value="">Choose who to drop<\/option>/); t.match(a.html(), new RegExp('<option value="' + taxi + '" disabled>')); t.match(a.html(), off);
+  await a.click({ "data-act": "mksubmit" }); await tick(40); t.equal(bbids(a).length, 0, "held: nothing sent");
+  await a.change({ "data-act": "mkdrop", "data-i": "0" }, taxi); t.match(a.html(), off, "a taxi player opens no spot"); t.match(text(a.html()), need);
+  await a.change({ "data-act": "mkdrop", "data-i": "0" }, drop()); t.doesNotMatch(text(a.html()), need);
+  await a.click({ "data-act": "mksubmit" }); await tick(40);
+  t.deepEqual(bbids(a)[0].body.rounds, [{ round: 2, picks: [{ add_pid: "90004", bid_dollars: 1000, drop_pid: drop() }] }]);
+  // the bid MFL already holds with no drop: copied as it is, no drop is asked; its amount changed, it needs one
+  await a.click({ "data-act": "resultok" }); await a.click({ "data-act": "mksub", "data-v": "bids" }); await a.click({ "data-act": "mkcopy", "data-v": "1" });
+  t.doesNotMatch(text(a.html()), need); t.doesNotMatch(a.html(), off);
+  await a.click({ "data-act": "mkamt", "data-i": "0", "data-v": "1" }); t.match(text(a.html()), need); t.match(a.html(), off);
+  // that group kept while another is open: the sheet names it, and the list's Submit sends nothing
+  await a.click({ "data-act": "mkaddmore" }); await a.click({ "data-act": "mksubmit" }); await tick(40); t.equal(bbids(a).length, 1, "nothing sent");
+  await a.click({ "data-act": "mkgo", "data-pid": "90002" }); await a.change({ "data-act": "mkwhere" }, "new"); await a.change({ "data-act": "mkdrop", "data-i": "0" }, drop());
+  t.match(text(a.html()), /Group 3 needs an active player to drop\. Tap Edit\./); t.match(a.html(), off);
+});
+
+test("Decision N5: the bid limit is by the contract deadline (35 until it, 30 from it), by September 6 when the calendar isn't read", () => {
+  const MK = createRequire(import.meta.url)(path.join(SRC, "lib", "market.js"));
+  const S = (date) => ({ intel: { lcal: date ? { state: "ok", data: { events: [{ event: "ups_contract_deadline", date }] } } : { state: "loading" } } });
+  const at = (d) => Date.parse(d + "T12:00:00Z");
+  t.equal(MK.bidMax(S("2026-09-06"), at("2026-09-05")), 35); t.equal(MK.bidMax(S("2026-09-06"), at("2026-09-06")), 30);
+  t.equal(MK.bidMax(S(""), at("2026-08-20")), 35); t.equal(MK.bidMax(S(""), at("2026-12-07")), 30);
+});
+
+test("Item 6: an add the server can't answer for is unknown, never 'Nothing changed'; a rule refusal and a not-sent say so", async () => {
+  const crash = { status: 500, body: { ok: false, error: "Worker error: Cannot read properties of undefined", reason: "x" } };
+  const go = async (addAnswer, landed) => {
+    const a = boot({ mode: "fcfs" }); await market(a); a.W.addAnswer = addAnswer; a.W.addLanded = landed;
+    await a.click({ "data-act": "mkgo", "data-pid": "90004" }); await a.change({ "data-act": "mkadddrop" }, drop());
+    await a.click({ "data-act": "mkaddsend" }); await tick(40);
+    return text(a.html());
+  };
+  let tx = await go(crash, false);
+  t.match(tx, /Couldn’t confirm the add He isn’t on your MFL roster yet\. Check MFL before you try again\./);
+  t.doesNotMatch(tx, /Nothing changed|NOT added|Worker error|undefined/);
+  t.match(await go(crash, true), /Ronnie Quiet added On your roster · confirmed on MFL\./, "MFL's roster settles it");
+  tx = await go({ status: 409, body: { ok: false, error: "player_locked", message: "His game has started, so he can’t be added." } }, false);
+  t.match(tx, /Ronnie Quiet NOT added Nothing changed on MFL\. Why: His game has started/);
+  tx = await go({ status: 503, body: { ok: false, error: "identity_unavailable" } }, false);
+  t.match(tx, /Ronnie Quiet NOT added Nothing was sent to MFL\. Why: Couldn’t check your sign-in with MFL\./);
 });
 
 run("mobile2027_r14_market");

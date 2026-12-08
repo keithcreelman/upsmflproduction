@@ -490,6 +490,10 @@ button.btnrow{cursor:pointer}
 .rm .hint{margin:0 0 14px;font-size:15px;color:var(--mu)}
 .rm .rmok{display:block;width:100%;min-height:54px;margin-top:8px;border:0;border-radius:10px;background:var(--ok);color:var(--on);font:inherit;font-size:22px;font-weight:800;cursor:pointer}
 .rm.err .rmok{background:var(--cr)}.rm.wn .rmok{background:var(--wn)}
+.rm .rmmfl{display:flex;align-items:center;justify-content:center;min-height:48px;margin-top:8px;text-decoration:none}
+.rm.unsure .rmmfl{min-height:54px;background:var(--wn);border-color:var(--wn);color:var(--on);font-size:22px;font-weight:800}
+.rm.unsure .rmok{background:transparent;border:2px solid var(--bd);color:var(--tx);font-size:17px}
+.rm.unsure .why{border-color:var(--wn);font-weight:500}
 .rm .rmok:focus-visible{outline:3px solid var(--tx);outline-offset:2px}
 @media (prefers-reduced-motion:no-preference){.layer.ctrl .rm{animation:pop .16s ease-out}@keyframes pop{from{transform:scale(.96);opacity:.6}to{transform:none;opacity:1}}}
 

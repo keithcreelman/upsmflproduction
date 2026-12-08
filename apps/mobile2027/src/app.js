@@ -116,6 +116,14 @@
   S.foUrl = "https://www48.myfantasyleague.com/" + encodeURIComponent(String(cfg.season)) + "/home/" + encodeURIComponent(String(cfg.leagueId)) + "?MODULE=MESSAGE7";
   // site review B-02: Market's drop picker uses the profile's own drop check (cut price, charge season, locked by kickoff)
   S.dropCheck = U.views && U.views.dropCheck ? U.views.dropCheck : null;
+  // Built here from this league and the signed-in team, never taken from an answer.
+  // MFL's Lineup Details for one team and one week: every save attempt with its time, readable without signing in (Keith 2026-12-07 link
+  // review; the same address as worker/src/lineup_week.js mflLineupDetailsUrl, Classic and Game Day). MFL's lineup-entry page needs a
+  // sign-in, and MFL's login drops the week and team, so the button never points there.
+  function mflLineupDetailsUrl(fid, week) {
+    return "https://www48.myfantasyleague.com/" + encodeURIComponent(String(cfg.season)) + "/options?L=" + encodeURIComponent(String(cfg.leagueId)) +
+      "&O=210&FRANCHISE=" + encodeURIComponent(String(fid || "")) + "&W=" + encodeURIComponent(String(week || ""));
+  }
   S.mflPlayerUrl = function (pid) { return "https://www48.myfantasyleague.com/" + encodeURIComponent(String(cfg.season)) + "/player?L=" + encodeURIComponent(String(cfg.leagueId)) + "&P=" + encodeURIComponent(String(pid)); };
   S.lgSub = "scores";
 
@@ -914,12 +922,21 @@
     var wk = P.planWeek(S), future = P.isFuture(S);
     if (future && !S.futureOk) return;                                         // never a future week to a worker that would write the current one
     S.submit = { state: "sending", fid: t.id }; render(true);
-    U.submit.lineup(cfg, t.id, wk, starters, future ? { future: true } : null).then(function (r) {
+    // Keith 2026-12-06: read MFL's week again right before sending; a week that can't be verified, or that moved on, is never sent
+    loader.loadWeekNow().then(function (read) {
+      var held = U.submit.weekCheck(read, wk, future);
+      return held ? held : U.submit.lineup(cfg, t.id, wk, starters, future ? { future: true } : null);
+    }).then(function (r) {
       r.fid = t.id; S.submit = r;
+      // Keith 2026-12-07: a rollover refusal shows no MFL button (#1649 review). A week that couldn't be confirmed says "set it on MFL", so it
+      // keeps the button (decision N6), as on 1.0 and Game Day.
+      if (r.code === "week_unverified") { r.link = S.mflLineupUrl; r.linkText = "Set it on MFL"; }
+      // Item 2 (Keith 2026-12-06/07): it may have saved, so look first: MFL's Lineup Details for this team and the week that was sent
+      if (r.uncertain) { r.link = mflLineupDetailsUrl(t.id, r.week || wk); r.linkText = "Check on MFL"; }
       if (future) {
         // a future week: MFL's answer for that week becomes the starting point (re-read), never this week's lineup
         if (r.state === "confirmed" || r.state === "different" || r.state === "unconfirmed") { delete S.plans[t.id]; S.intel.wk[wk] = null; intelRead(S.intel.wk, wk, function (f) { return loader.loadWeekly(wk, f); }, true); }
-      } else if (r.starters) { t.lineup = { state: "ok", count: r.starters.length, ids: r.starters.slice() }; delete S.plans[t.id]; }   // MFL's own answer is now the lineup shown
+      } else if (r.starters && r.week === String(wk)) { t.lineup = { state: "ok", count: r.starters.length, ids: r.starters.slice() }; delete S.plans[t.id]; }   // MFL's own answer is now the lineup shown (only for the week on screen)
       S.afterResult = then && r.state === "confirmed" ? then : null;
       S.sheet = "result"; render();                                            // the big result pop-up; OK closes it
     });
@@ -1579,6 +1596,8 @@
   function loadMarket(force) {
     if (!S.mk || !WV()) return;
     ensureLeagueCal(false);   // the closed-window chip names the next league date
+    // N5: the bid limit goes by the contract deadline, so the calendar is read here even where Home's calendar isn't on
+    if (!S.intel.lcal && !S.sample.on && loader.loadContractCalendar) intelRead(S.intel, "lcal", function (f) { return loader.loadContractCalendar(f); }, false, null);
     cartLoad(); cartExpire();   // the owner's unsent bids, kept on this phone; gone once their waiver run has passed
     ensurePlayers(false, true);
     if (!S.intel.status || (force && S.intel.status.state === "error")) ensureStatus(force);   // MFL injury status on every Market row (Keith 2026-12-04)
@@ -1633,7 +1652,7 @@
     // Keith 2026-12-04 ruling: a bid that can never fit blocks Submit; a plan over the cap only if every group wins asks once. Checked BEFORE the
     // open group is put away, so the bid to fix stays open on the sheet.
     var M = MK(), snap = M.cartSnapshot(S), sent = Object.keys(snap).map(function (k) { return { round: parseInt(k, 10), picks: snap[k].work }; }), cc = M.capCheck(S, sent, M.planWithSheet(S));
-    if (cc.blocked.length) { S.sheet = "mkbid"; S.mk.leave = null; render(); return; }
+    if (cc.blocked.length || M.bidsMissingDrop(S, sent).length) { S.sheet = "mkbid"; S.mk.leave = null; render(); return; }   // the sheet says why (cap; N5 drop)
     if (cc.worstAfter != null && cc.worstAfter < 0 && !S.mk.capOk) { S.mk.capAsk = true; S.mk.leave = null; S.sheet = "mkbid"; render(); return; }
     if (!mkCommit()) return;
     S.mk.capAsk = false;   // capOk (the owner's "Submit anyway") holds through this send; any change (mkKeep) or the send's end clears it
@@ -1761,6 +1780,7 @@
       // Codex (cap) MAT-1: the cap is checked again with MFL's groups as just read (Submit may have come before Bids had loaded)
       var sent0 = rounds.map(function (rd) { return { round: rd, picks: M.draftOf(S, rd).work }; }), cc = M.capCheck(S, sent0, M.planWithSheet(S));
       if (cc.blocked.length || (cc.worstAfter != null && cc.worstAfter < 0 && !S.mk.capOk)) { S.mk.busy = false; S.mk.capAsk = !cc.blocked.length; S.sheet = "mkbid"; render(true); return null; }
+      if (M.bidsMissingDrop(S, sent0).length) { S.mk.busy = false; S.sheet = "mkbid"; render(true); return null; }   // N5, with the roster and MFL's groups as now read
       var plan = rounds.map(function (rd) { var d = M.draftOf(S, rd); return { round: rd, picks: M.wire(d.work), base: d.base }; });
       function settle(res) {
         return WV().pending(cfg).then(function (r2) { return r2 && r2.ok ? M.pendRounds(r2.body) : null; }, function () { return null; }).then(function (after) {
@@ -1791,21 +1811,26 @@
   function mkSendAdd() {
     if (copyHeld()) return;   // a saved copy is on screen: nothing is sent
     var ad = S.mk.ad, me = mkMe(), M = MK();
-    if (!ad || !me || S.mk.busy) return;
+    if (!ad || !me || S.mk.busy || M.addBlock(S, ad.drop)) return;   // item 3: never send an add that would leave an illegal roster
     S.mk.busy = true; render(true);
     var name = mkName(ad.pid), head = { okTitle: name + " added", noTitle: name + " NOT added" };
     function done() { S.mk.ad = null; S.profile = null; S.penalty = { state: "idle" }; loadCore(); loadMarket(true); }
+    // item 6: no clear answer. MFL's roster is read; if he isn't there it may still be on its way, so the answer stays unknown
+    function look(key) {
+      TT().rosterIds(cfg, me).then(function (ids) {
+        if (ids.indexOf(String(ad.pid)) >= 0) return mkResult(Object.assign(head, { state: "confirmed", text: "On your roster · confirmed on MFL.", key: key }), done);
+        mkResult(Object.assign(head, { state: "unconfirmed", title: "Couldn’t confirm the add", text: "He isn’t on your MFL roster yet. Check MFL before you try again.", key: key }));
+      }, function () { mkResult(Object.assign(head, { state: "unconfirmed", title: "Couldn’t confirm the add", text: U.format.UNSURE, key: key })); });
+    }
     WV().add(cfg, me, ad.pid, ad.drop ? [ad.drop] : []).then(function (res) {
       var o = M.addOutcome(res);
-      if (o.state === "refused") return mkResult(Object.assign(head, { state: "refused", text: "Nothing changed on MFL.", reason: o.reason, key: res.key }), mkBack("mkadd"));
-      if (o.state === "confirmed") return mkResult(Object.assign(head, { state: "confirmed", text: "On your roster · confirmed on MFL.", key: res.key }), done);
+      if (o.unsure) return look(res.key);
+      if (o.state === "refused") return mkResult(Object.assign(head, { state: "refused", text: o.sent === false ? "Nothing was sent to MFL." : "Nothing changed on MFL.", reason: o.reason, key: res.key }), mkBack("mkadd"));
+      if (o.state === "confirmed") return mkResult(Object.assign(head, { state: "confirmed", text: "On your roster · confirmed on MFL." + U.submit.balanceText(res.body), key: res.key }), done);
       mkResult(Object.assign(head, { state: "unconfirmed", title: o.state === "different" ? "MFL shows something different" : "Sent, not confirmed", text: "Check your roster before trying again.", key: res.key }), done);
     }, function (e) {
-      var lost = String((e && e.message) || e);
-      TT().rosterIds(cfg, me).then(function (ids) {
-        if (ids.indexOf(String(ad.pid)) >= 0) return mkResult(Object.assign(head, { state: "confirmed", text: "On your roster · confirmed on MFL." }), done);
-        mkResult(Object.assign(head, { state: "unconfirmed", title: "No answer", text: "He isn’t on your MFL roster. Check MFL before trying again." }));
-      }, function () { mkResult(Object.assign(head, { state: "unconfirmed", title: "No answer", text: "Check MFL before trying again." })); });
+      if (e && e.local) return mkResult(Object.assign(head, { state: "refused", text: "Nothing was sent to MFL.", reason: String(e.message || e) }), mkBack("mkadd"));
+      look();
     });
   }
   function mkGo(pid) {
