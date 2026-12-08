@@ -280,7 +280,7 @@
   function signInCard(S) {
     if (!signedOut(S)) return "";
     var had = !!S.me.had;
-    return '<div class="card sicard"><h2>' + (had ? "We couldn’t confirm your sign-in" : "You’re not signed in") + "</h2>" +
+    return '<div class="card sicard"><h2>' + (had ? "Couldn’t confirm your sign-in" : "You’re not signed in") + "</h2>" +
       (had ? '<div class="ex">It may have expired. Try again, or sign in through UPS 1.0 again.</div><button class="btn blk" data-act="signcheck">Try again</button>' : "") + signInHelp(S) + "</div>";
   }
   function returnHelp() {
@@ -1197,8 +1197,8 @@
     var me = S.me || {}, t = me.signedIn && S.model ? S.model.teams.filter(function (x) { return x.id === me.fid; })[0] : null;
     if (S.writes === false) return '<div class="card"><h2>Account</h2><div class="ex"><b>View-only review copy.</b> Sign-in is off here and nothing can be sent.</div></div>';
     if (me.state === "loading") return '<div class="card"><h2>Account</h2><div class="ex">Checking your sign-in…</div></div>';
-    if (me.signedIn) return '<div class="card"><h2>Account</h2><div class="ex">Signed in as <b>' + esc(t ? t.name : me.name || me.fid) + "</b>.</div>" + '<button class="btn blk" data-act="signout">Sign out</button><div class="ex"><b>Getting back in</b></div>' + returnHelp() + "</div>";
-    return '<div class="card sicard"><h2>Account</h2><div class="ex"><b>' + (me.had ? "We couldn’t confirm your sign-in. It may have expired." : "Not signed in.") + "</b></div>" +
+    if (me.signedIn) return '<div class="card"><h2>Account</h2><div class="ex">Signed in as <b>' + esc(t ? t.name : me.name || me.fid) + "</b>.</div>" + '<button class="btn blk" data-act="signout">Sign out</button><div class="ex back"><b>Getting back in</b></div>' + returnHelp() + "</div>";
+    return '<div class="card sicard"><h2>Account</h2><div class="ex"><b>' + (me.had ? "Couldn’t confirm your sign-in. It may have expired." : "Not signed in.") + "</b></div>" +
       (me.had ? '<button class="btn blk" data-act="signcheck">Try again</button>' : "") + signInHelp(S) + "</div>";
   }
   function aboutLive(S) {

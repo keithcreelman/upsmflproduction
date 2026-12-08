@@ -1069,7 +1069,7 @@ test("Fix #5: signed out, Team says whose team is being browsed; signed in, it s
 
 test("Fix #5: a sign-in MFL doesn't confirm is said differently, with Try again", async () => {
   const a = await boot2({ meUnknown: true }); await nav(a, "home");
-  t.match(text(a.html()), /We couldn’t confirm your sign-in It may have expired\. Try again, or sign in through UPS 1\.0 again\. Try again Sign in through UPS 1\.0/);
+  t.match(text(a.html()), /Couldn’t confirm your sign-in It may have expired\. Try again, or sign in through UPS 1\.0 again\. Try again Sign in through UPS 1\.0/);
   a.W.meBack = true; await a.click({ "data-act": "signcheck" }); await tick(80);
   t.doesNotMatch(text(a.html()), /couldn’t confirm your sign-in|Sign in through UPS 1\.0/);
   t.match(text(a.html()), /Save your way back/, "and the way back is shown once signed in");
