@@ -1,0 +1,52 @@
+{
+  "_README": "Owner identity aliases. Source tables (src_franchises, src_standings, the legacy league database, MFL) keep the name text exactly as recorded; this file maps that source text to one owner for owner-level reports. Apply it after season attribution (canon docs/league_context_v1.md §D.2), never instead of it. Franchise identity is separate: an alias never moves a season to another franchise or owner. joint_owners: a joint ownership is its own identity, not an alias of a member. joint_owners[...].season_records: season records Keith ruled to the joint identity, overriding the source table's solo name (source_text kept). season_record_rulings: season records Keith ruled to a named owner other than the source table's (source_text kept); each carries its ruling.",
+  "_last_updated": "2026-12-06",
+  "owners": {
+    "David Murray": {
+      "aliases": [
+        {
+          "source_text": "Dave Murray",
+          "season": 2010,
+          "franchise_id": "0009",
+          "source": "src_franchises.owner_name / src_standings.owner_name (2010 league 60671)"
+        },
+        {
+          "source_text": "David Murray",
+          "season": 2011,
+          "franchise_id": "0006",
+          "source": "src_franchises.owner_name / src_standings.owner_name (2011 league 40832)"
+        }
+      ],
+      "ruling": "Keith (commissioner), 2026-12-05: \"Dave Murray\" in 2010 and \"David Murray\" in 2011 are the same person, David Murray. Resolves #1329 item 7b.",
+      "prior_use": "docs/research-archive/owner_pair_division_history.py already normalized \"Dave Murray\" to \"David Murray\"."
+    }
+  },
+  "joint_owners": {
+    "AJ & Rico Balderelli": {
+      "members": [
+        "AJ Balderelli",
+        "Rico Balderelli"
+      ],
+      "source_text": "AJ & Rico Balderelli (canon §D.2 Known transitions; production src_schedule 2018/0002 owner stamp)",
+      "ruling": "Keith (commissioner), 2026-12-05 (#1329 R4): AJ and Rico jointly replaced Whitman in 2017; transactions after the takeover belong jointly to 'AJ & Rico' until they split in 2019. The joint identity is distinct from either person's solo tenure; never credit it to one member.",
+      "tenure": "2017-10-31 (Keith 12-06, #1329 decision 4) to the start of the 2019 league year (recorded 2019-02-20T02:21:43Z; Keith 12-06, decision 5).",
+      "season_records": [
+        {
+          "season": 2018,
+          "franchise_id": "0002",
+          "source_text": "AJ Balderelli",
+          "ruling": "Keith 2026-12-06 (#1329 7c, decision 6; record issuecomment-7455919753): the 2018 season record for 0002 belongs to the joint 'AJ & Rico Balderelli' identity, not AJ alone. src_franchises/src_standings read 'AJ Balderelli'; MFL's own 2018 owner field read 'AJ & Rico Balderelli'. Applies wherever season records are credited; the 2018 auction-of-record was run by the joint owners."
+        }
+      ]
+    }
+  },
+  "season_record_rulings": [
+    {
+      "season": 2012,
+      "franchise_id": "0003",
+      "owner": "Kevin Bousquet",
+      "source_text": "Kris Lake",
+      "ruling": "Keith 2026-12-06 (#1329 decision 7b, follow-up): the 2012 season record for 0003 belongs to Kevin Bousquet, who built the team (dispersal draft and the first part of the FA Auction), not to Kris Lake, who took over mid-auction and played the season out. 'Lake won the championship for all-play records etc.; those belong to Kevin.' src_franchises/src_standings read 'Kris Lake' (franchise_data.xlsx reads 'TAKEOVER'); source text kept. Transaction-time owners are separate (handoff 2012/0003: Kevin through txn 618, Kris Lake from txn 541)."
+    }
+  ]
+}
