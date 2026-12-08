@@ -172,10 +172,16 @@
     if (!B || B.status !== "ok") return '<div class="card warnc"><h2>Playoffs</h2><div class="ex">The bracket couldn’t be drawn from these seeds.</div></div>';
     var mine = S.teamId || "";
     function who(e) { return e ? '<span class="lgps">' + (e.seed > 6 ? "H" + (e.seed - 6) : e.seed) + "</span>" + tn(M, e.franchise_id) : '<span class="mu">To be set</span>'; }
-    function game(g) { var y = g && ((g.a && g.a.franchise_id === mine) || (g.b && g.b.franchise_id === mine)); return '<div class="lgpg' + (y ? " lgme" : "") + '"><div>' + who(g.a) + "</div><div>" + who(g.b) + "</div></div>"; }
+    function plain(e) { return e ? '<span class="lgps">' + (e.seed > 6 ? "H" + (e.seed - 6) : e.seed) + "</span>" + nm(M, e.franchise_id) : '<span class="mu">To be set</span>'; }
+    // Tale of the Tape (Keith 2026-12-08, "Similar to 1.0"): a game with both teams opens the comparison
+    function game(g, hk) {
+      var y = g && ((g.a && g.a.franchise_id === mine) || (g.b && g.b.franchise_id === mine)), cls = "lgpg" + (y ? " lgme" : "");
+      if (!(g && g.a && g.b)) return '<div class="' + cls + '"><div>' + who(g && g.a) + "</div><div>" + who(g && g.b) + "</div></div>";
+      return tapeButton(M, cls, g.a.franchise_id, g.b.franchise_id, ["projected", "", hk ? "2" : "1", (hk ? "Hawk Tuah Bowl" : "UPS Playoffs") + " · Week 15"], "<div>" + plain(g.a) + "</div><div>" + plain(g.b) + "</div>");
+    }
     function side(title, sd, byes, hk) {
       return '<div class="card lgpo bandc' + (hk ? " hk" : "") + '"><h2 class="band">' + title + '</h2><div class="ex"><b>Byes:</b> ' + byes.map(who).join(" · ") + "</div>" +
-        '<div class="lgprd">Round 1 · Week 15</div>' + sd.r1.map(game).join("") +
+        '<div class="lgprd">Round 1 · Week 15</div>' + sd.r1.map(function (g) { return game(g, hk); }).join("") +
         '<div class="lgprd">Round 2 · Week 16</div><div class="ex">The ' + (hk ? "H1" : "1") + " seed plays the lowest seed left; the " + (hk ? "H2" : "2") + " seed plays the other winner.</div>" +
         '<div class="lgprd">' + (hk ? "Hawk Tuah Bowl" : "Championship") + ' · Week 17</div><div class="ex">The Round 2 winners.</div></div>';
     }
@@ -207,13 +213,15 @@
       var pts = s.pts != null && (g.state === "final" || g.state === "played") ? t1(s.pts) : "";
       return '<div class="lgbl' + (won ? " won" : lost ? " lost" : "") + '"><span class="lgps">' + esc(seed) + '</span><span class="in">' + name + (won ? ' <span class="ok" aria-label="advances">✓</span>' : "") + '</span><span class="n">' + pts + "</span></div>";
     }
-    function game(g, hk) {
+    function game(g, hk, title) {
       var y = (g.a.fid && g.a.fid === mine) || (g.b.fid && g.b.fid === mine);
       var st = g.state === "final" ? (g.tie ? "Final · tied: the higher seed advances" : "Final") : g.state === "played" ? "Scores so far" : g.rule ? "Set by the re-seed rule; MFL lists it after Round 1" : "";
       var inner = line(g, g.a, hk) + line(g, g.b, hk) + (st ? '<div class="lgbs">' + esc(st) + "</div>" : "");
-      var go = g.a.fid && g.b.fid && g.week <= cur && S.sc;
-      return go ? '<button class="lgpg lgpgb' + (y ? " lgme" : "") + '" data-act="skgo" data-v="' + esc(g.week + "|" + g.a.fid + "|" + g.b.fid) + '" aria-label="' + esc("Open " + (M.names[g.a.fid] || g.a.fid) + " vs " + (M.names[g.b.fid] || g.b.fid) + " in Scores") + '">' + inner + "</button>"
-        : '<div class="lgpg' + (y ? " lgme" : "") + '">' + inner + "</div>";
+      var cls = "lgpg" + (y ? " lgme" : "");
+      if (!(g.a.fid && g.b.fid)) return '<div class="' + cls + '">' + inner + "</div>";
+      var f = g.a.seed != null && g.b.seed != null && g.b.seed < g.a.seed ? [g.b, g.a] : [g.a, g.b];   // the better seed first, as 1.0
+      var won = g.state === "final" && g.winner ? (M.names[g.winner] || g.winner) + " won " + t1(g.winner === g.a.fid ? g.a.pts : g.b.pts) + "–" + t1(g.winner === g.a.fid ? g.b.pts : g.a.pts) : "";
+      return tapeButton(M, cls, f[0].fid, f[1].fid, [g.state === "final" ? "final" : "scheduled", String(g.week), hk ? "2" : "1", (title || "Playoffs") + " · Week " + g.week, won, S.sc && g.week <= cur ? "1" : ""], inner);
     }
     function roundName(B, i, n) {
       if (n === 1) return B.name || "Game";
@@ -222,17 +230,17 @@
     }
     function card(B, hk) {
       var n = B.rounds.length, h = '<div class="card lgpo bandc' + (hk ? " hk" : "") + '"><h2 class="band"><span class="in">' + esc(MAIN[B.id] || B.name) + "</span></h2>" + (B.title ? '<div class="ex">Winner: ' + esc(B.title) + "</div>" : "");
-      B.rounds.forEach(function (rd, i) { h += '<div class="lgprd">' + esc(roundName(B, i, n)) + " · Week " + rd.week + "</div>" + rd.games.map(function (g) { return game(g, hk); }).join(""); });
+      B.rounds.forEach(function (rd, i) { h += '<div class="lgprd">' + esc(roundName(B, i, n)) + " · Week " + rd.week + "</div>" + rd.games.map(function (g) { return game(g, hk, (MAIN[B.id] || B.name) + (n > 1 ? " · " + roundName(B, i, n) : "")); }).join(""); });
       return h + "</div>";
     }
     var byNum = function (a, b) { return Number(a.id) - Number(b.id); };   // UPS Playoffs first, then the Hawk Tuah Bowl, then the placement games in MFL's numbering
     var main = R.brackets.filter(function (B) { return MAIN[B.id]; }).sort(byNum), rest = R.brackets.filter(function (B) { return !MAIN[B.id]; }).sort(byNum);
-    var out = '<p class="lgn">MFL’s bracket. Tap a game for its scores.</p>';
+    var out = '<p class="lgn">MFL’s bracket. Tap a game for its Tale of the Tape.</p>';
     if (R.reseedDiff.length) out += '<div class="card warnc" role="note"><b>MFL’s Round 2 doesn’t follow the re-seed rule.</b><div class="ex">The rule: the top seed plays the lowest seed left. The commissioner sets the bracket on MFL; the games MFL lists are the ones that count.</div></div>';
     out += main.map(function (B) { return card(B, B.id === "2"); }).join("");
     if (rest.length) out += '<div class="card lgpo"><h2>Placement games</h2>' + rest.map(function (B) {
       var g = B.rounds[0] && B.rounds[0].games[0];
-      return '<div class="lgprd">' + esc(B.name || "Game") + " · Week " + (B.rounds[0] ? B.rounds[0].week : "") + (B.title ? ' · <span class="mu">' + esc(B.title) + "</span>" : "") + "</div>" + (g ? game(g, false) : "");
+      return '<div class="lgprd">' + esc(B.name || "Game") + " · Week " + (B.rounds[0] ? B.rounds[0].week : "") + (B.title ? ' · <span class="mu">' + esc(B.title) + "</span>" : "") + "</div>" + (g ? game(g, false, B.name || "Game") : "");
     }).join("") + "</div>";
     if (P.missing && P.missing.length) out += '<p class="lgn">Some of MFL’s bracket games didn’t load.</p>';
     return out;
@@ -501,5 +509,81 @@
   // Standings' one information control (ⓘ in the heading) opens Help; About this preview stays one tap away inside it
   function helpSheet(S) { return sheet("Help", '<div class="helpb">' + help(S) + '</div><button class="btn blk" data-act="about">Settings</button>'); }
 
-  return { tabs: tabs, body: body, asOf: asOf, teamSheet: teamSheet, brkSheet: brkSheet, helpSheet: helpSheet, t1: t1, t2: t2 };
+  // ---------- Tale of the Tape (Keith 2026-12-08: "Similar to 1.0? Click on matchup") ----------
+  // The numbers are the shared calculator's (standings_race.js matchupTape and ownerSeries, the same 1.0 uses); this only draws them.
+  // It says which team has been stronger in each line and never picks a winner. extra: [kind, week, side, roundLabel, result, scores]
+  function tapeButton(M, cls, a, b, extra, inner) {
+    var v = [a, b].concat(extra).map(function (x) { return String(x == null ? "" : x).replace(/\|/g, "/"); }).join("|"), label = (M.names[a] || a) + " vs " + (M.names[b] || b) + ". Open the Tale of the Tape";
+    return '<button class="' + cls + ' lgpgb" data-act="lgtape" data-v="' + esc(v) + '" aria-label="' + esc(label) + '">' + inner + '<div class="tapego">Tale of the Tape ›</div></button>';
+  }
+  function ord(n) { if (n == null) return "—"; var s = ["th", "st", "nd", "rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
+  function p1(v) { return v == null || !isFinite(Number(v)) ? "—" : Number(v).toFixed(1); }
+  function trow(label, a, b, edge, note) {
+    function cell(h, side) { var on = edge === side; return '<td class="tv' + (on ? " edge" : "") + '">' + (on ? '<span class="te" role="img" aria-label="edge">▲</span> ' : "") + h + "</td>"; }
+    return "<tr>" + cell(a, "a") + '<th scope="row">' + esc(label) + (note ? "<small>" + esc(note) + "</small>" : "") + "</th>" + cell(b, "b") + "</tr>";
+  }
+  function vr(value, rank, tail) { return "<b>" + value + '</b> <span class="trk">' + ord(rank) + (tail || "") + "</span>"; }
+  function wonBy(g, aN, bN) {
+    if (g.result === "T") return "tie, " + p1(g.aScore) + "–" + p1(g.bScore);
+    var a = g.result === "W";
+    return (a ? aN : bN) + " won, " + p1(a ? g.aScore : g.bScore) + "–" + p1(a ? g.bScore : g.aScore);
+  }
+  function seriesBlock(M, s, aN, bN, aOwner, bOwner) {
+    var h = '<div class="tser"><h4>H2H history' + (aOwner && bOwner ? " · " + esc(aOwner) + " vs " + esc(bOwner) : "") + "</h4>";
+    if (!s || s.status !== "ok") return h + '<div class="mu">History unavailable.</div></div>';
+    if (!s.games.length) return h + '<div class="mu">No recorded games between these two owners.</div></div>';
+    var tog = s.seasonsTogether || [], span = tog.length ? tog[0] + (tog.length > 1 ? "–" + tog[tog.length - 1] : "") : "";
+    var pairing = s.pairingSeasons || [], none = tog.filter(function (y) { return pairing.indexOf(y) < 0; });
+    h += "<div>Regular season <b>" + rec(s.regular) + "</b> · Playoffs <b>" + rec(s.playoff) + '</b> <span class="trk">(' + aN + " first)</span></div>" +
+      '<p class="lgn">Seasons both were owner of record: ' + esc(span) + "." + (none.length ? " MFL kept no game-by-game schedule for " + esc(none.join(", ")) + ", so those seasons count playoff games only." : "") + " A team’s earlier owners’ games are not included.</p>" +
+      "<ul>" + s.games.slice().reverse().slice(0, 12).map(function (g) { return "<li>" + esc(g.season) + (g.isPlayoff ? " playoffs wk " : " wk ") + esc(g.week) + ": " + wonBy(g, aN, bN) + "</li>"; }).join("") + "</ul>" +
+      (s.games.length > 12 ? '<p class="lgn">Latest 12 of ' + s.games.length + " games.</p>" : "");
+    return h + "</div>";
+  }
+  function tapeSheet(S) {
+    var M = S.lgd && S.lgd.model, q = S.lg && S.lg.tape, title = "Tale of the Tape";
+    if (!M || M.state !== "ok" || !q || !M.byFid[q.a] || !M.byFid[q.b] || !M.Rm || !M.Rm.matchupTape) return sheet(title, '<div class="ex">This matchup can’t be compared from the standings that loaded.</div>');
+    var through = q.kind !== "projected" && q.week ? q.week - 1 : null;   // a played or set game: the teams as they stood before it
+    var oiRead = S.lgd.oi, oiMap = oiRead && oiRead.state === "ok" ? oiRead.data : null;
+    var t = M.Rm.matchupTape(M.payload, q.a, q.b, { offenseIdp: oiMap, throughWeek: through });
+    var scores = q.scores ? '<button class="btn blk" data-act="lgtapesc" data-v="' + esc(q.week + "|" + q.a + "|" + q.b) + '">Open scores ›</button>' : "";
+    if (!t || t.status !== "ok") return sheet(title, '<div class="card warnc" role="alert">' + (t && t.status === "preseason" ? "No games played yet." : "The weekly results couldn’t be verified, so nothing is compared.") + "</div>" + scores);
+    var a = t.a, b = t.b, e = t.edges || {}, aN = esc(a.name), bN = esc(b.name);
+    var ownerA = M.byFid[q.a].owner_name || "", ownerB = M.byFid[q.b].owner_name || "";
+    var seed = function (f) { var s = M.byFid[f].playoff_seed; return s == null || (M.withheld && M.withheld.fids[f]) ? "" : q.side === "2" && s > 6 ? "H" + (s - 6) : "Seed " + s; };
+    var when = q.kind === "projected" ? "Projected matchup, if the season ended today" : (q.kind === "final" ? "Final" + (q.result ? ": " + q.result : "") : "Scheduled") + (through ? " · numbers from before the game (through Week " + through + ")" : "");
+    function team(side, f, owner) {
+      return '<div class="tteam"><span class="mu">' + esc(seed(f)) + '</span><button class="lgtn" data-act="lgteam" data-fid="' + esc(f) + '">' + esc(side.name) + "</button><span>" + esc(owner) + '</span><span class="mu">H2H ' + rec(side.record) + '</span><span class="mu">All-Play ' + rec(side.ap) + "</span></div>";
+    }
+    var met = (t.meetings || []).length ? "This season: " + t.meetings.map(function (g) { return (g.isPlayoff ? "Playoff week " : "Week ") + g.week + ", " + wonBy(g, aN, bN); }).join(" · ") : "They haven’t played each other this season.";
+    var head = '<div class="card thead"><div class="tkind">' + esc((q.round ? q.round + " · " : "") + when) + '</div><div class="tteams">' + team(a, q.a, ownerA) + '<div class="mu">vs</div>' + team(b, q.b, ownerB) + "</div><div>" + met + "</div></div>";
+    function card(name, rows, foot) { return '<div class="card"><h2>' + name + '</h2><table class="tape"><tbody>' + rows + "</tbody></table>" + (foot ? '<p class="lgn">' + foot + "</p>" : "") + "</div>"; }
+    var Q = t.quickEdges || { a: 0, b: 0, even: 0 }, last = (t.weeks && t.weeks.last3) || [], l3 = last.length ? "Weeks " + last[0] + "–" + last[last.length - 1] : "";
+    var quick = '<div class="card"><h2>Quick edge</h2><div>' + aN + " " + Q.a + ", " + bN + " " + Q.b + (Q.even ? ", even " + Q.even : "") + ' (of 5). What has happened so far, not a prediction.</div><table class="tape"><tbody>' +
+      trow("Season average", vr(p1(a.avg.value), a.avg.rank), vr(p1(b.avg.value), b.avg.rank), e.avg, "regular season, per week") +
+      trow("Last 3 average", vr(p1(a.last3.avg), a.last3.rank), vr(p1(b.last3.avg), b.last3.rank), e.last3, l3) +
+      trow("Last 3 All-Play", "<b>" + rec(a.last3.ap) + "</b>", "<b>" + rec(b.last3.ap) + "</b>", e.last3ap) +
+      trow("All-Play wins a week", vr(p1(a.apPerWeek.value), a.apPerWeek.rank), vr(p1(b.apPerWeek.value), b.apPerWeek.rank), e.apPerWeek, "of 11") +
+      trow("Consistency", "<b>" + ord(a.consistency.rank) + '</b> <span class="trk">±' + p1(a.consistency.spread) + "</span>", "<b>" + ord(b.consistency.rank) + '</b> <span class="trk">±' + p1(b.consistency.spread) + "</span>", e.consistency, "1st = steadiest") +
+      '</tbody></table><p class="lgn">Ranks are among all 12 teams. The full season has predicted the rest of a season better than the last 3 weeks.</p></div>';
+    var wk = function (w) { return w ? ' <span class="trk">Wk ' + w + "</span>" : ""; };
+    function cr(label, k) { var x = a.ceiling[k], y = b.ceiling[k]; return trow(label, vr(p1(x.value), x.rank) + wk(x.week), vr(p1(y.value), y.rank) + wk(y.week), e[k]); }
+    var ceil = card("Ceiling / Typical / Floor", cr("Highest week", "high") + cr("Top 3 average", "top3") + cr("Median week", "median") + cr("Bottom 3 average", "bottom3") + cr("Lowest week", "low"), "Regular-season weekly scores.");
+    var oi = a.offense && b.offense
+      ? trow("Offense a week", vr(p1(a.offense.perWeek), a.offense.rank), vr(p1(b.offense.perWeek), b.offense.rank), e.offense, "offensive players") + trow("IDP a week", vr(p1(a.idp.perWeek), a.idp.rank), vr(p1(b.idp.perWeek), b.idp.rank), e.idp, "defensive players")
+      : '<tr><td colspan="3" class="mu">Offense / IDP points: ' + (!oiRead || oiRead.state === "loading" ? "Loading…" : t.offenseIdpStatus === "mismatch" ? "MFL’s offense / IDP totals don’t add up to the weekly scores, so they aren’t shown." : "Not available right now.") + "</td></tr>";
+    var series = null;
+    var H = U_H2H();
+    if (H) {
+      var cur = Number(M.season) > Number(H.through_season) ? { season: Number(M.season), games: t.meetings.map(function (g) { return { week: g.week, isPlayoff: g.isPlayoff, aScore: g.aScore, bScore: g.bScore }; }) } : null;
+      series = M.Rm.ownerSeries(H, ownerA, ownerB, { current: cur });
+    }
+    var full = '<div class="card"><h2>Full comparison</h2><table class="tape"><tbody>' + oi +
+      trow("Points faced a game", "<b>" + p1(a.faced.perGame) + '</b> <span class="trk">' + ord(a.faced.rank) + " most</span>", "<b>" + p1(b.faced.perGame) + '</b> <span class="trk">' + ord(b.faced.rank) + " most</span>", null, "schedule, not skill") +
+      "</tbody></table>" + seriesBlock(M, series, aN, bN, ownerA, ownerB) + "</div>";
+    return sheet(title, head + scores + quick + ceil + full);
+  }
+  function U_H2H() { var r = typeof self !== "undefined" ? self : globalThis; return (r.UPS2027 && r.UPS2027.h2hHistory) || null; }
+
+  return { tapeSheet: tapeSheet, tabs: tabs, body: body, asOf: asOf, teamSheet: teamSheet, brkSheet: brkSheet, helpSheet: helpSheet, t1: t1, t2: t2 };
 });

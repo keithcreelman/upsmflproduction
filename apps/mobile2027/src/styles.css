@@ -1363,3 +1363,23 @@ button:not(:disabled):not([aria-disabled="true"]):active{background-color:var(--
 .scrows .scs .plk{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:break-word;line-height:1.25;text-align:inherit}
 .scrows .scnum{max-width:64px}.scrows .scnum small{text-align:right;line-height:1.2}.scrows .scs.r .scnum small{text-align:left}
 @media (max-width:360px){.scrows{margin-left:-6px;margin-right:-6px}.scrows .schr{gap:2px}.scrows .scslot{flex-basis:28px}.scrows .scs{gap:2px}.scrows .scnum{max-width:52px;min-width:36px}.scrows .scs .plk{font-size:12px}}
+
+/* Tale of the Tape (2026-12-08): three columns that fit 320px; the stronger side is bold with a mark, never color alone */
+.tapego{font-size:12px;text-align:right;color:var(--acc,#1d4ed8);padding-top:2px}
+.thead .tkind{font-size:12px;margin-bottom:8px}
+.thead .tteams{display:flex;gap:8px;align-items:flex-start;margin-bottom:8px}
+.thead .tteam{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:12px;overflow-wrap:break-word}
+.thead .tteam .lgtn{white-space:normal;text-align:left;font-size:14px;min-height:44px}
+table.tape{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:8px}
+table.tape th,table.tape td{padding:6px 2px;border-top:1px solid rgba(127,127,127,.25);vertical-align:top;font-size:12px;overflow-wrap:break-word}
+table.tape th{width:36%;text-align:center;font-weight:600}
+table.tape th small{display:block;font-weight:400;font-size:12px;opacity:.75}
+table.tape td:first-child{text-align:left}
+table.tape td:last-child{text-align:right}
+table.tape td b{font-size:14px;font-weight:600}
+table.tape td.edge b{font-weight:800}
+table.tape .trk,.tser .trk{font-size:12px;opacity:.75;white-space:nowrap}
+.tser{margin-top:12px;font-size:12px}
+.tser h4{margin:0 0 4px;font-size:13px}
+.tser ul{margin:6px 0 0;padding-left:16px}
+.tser li{margin:2px 0}

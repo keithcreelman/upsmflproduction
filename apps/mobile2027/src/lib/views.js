@@ -1255,6 +1255,7 @@
     else if (!on && S.profile && S.model) layer = profile(S);
     else if (!on && S.tab === "league" && SV && S.sheet === "lteam") layer = SV.teamSheet(S);
     else if (!on && S.tab === "league" && SV && S.sheet === "lbrk") layer = SV.brkSheet(S);
+    else if (!on && S.tab === "league" && SV && S.sheet === "ltape") layer = SV.tapeSheet(S);
     else if (!on && S.tab === "league" && SV && S.sheet === "help") layer = SV.helpSheet(S);
     else if (!on && S.sheet === "teams" && S.model) layer = teamSheet(S);
     else if (!on && S.sheet === "capall" && S.model) layer = TV.capAllSheet(S);   // Cap & picks (Keith 2026-11-29 "1")

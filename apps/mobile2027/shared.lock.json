@@ -46,6 +46,10 @@
     "rules_data.js": {
       "source": "8c9bdb8429e6bb7a37ed44e11e2d6b6eb6c3a295f9c507a31663c4fd6128bc53",
       "output": "3d4e1ee403e84529e39a3b687e0ef168e477937490ee3203a0b46e409949eb17"
+    },
+    "h2h_history.json": {
+      "source": "326f561b6732de7d0e0f3f5988c2e43d6b4cd3411b77f56151bdea3afc763464",
+      "output": "5f8ce1cc6dd721fbe688ad45ef893a6178ea2e8008d3a5896811ff33fa0c0767"
     }
   },
   "xfp": {
