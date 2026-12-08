@@ -72,4 +72,90 @@ test("reads: the Test target may read MFL's transactions; the Preview build stil
   t.match(appJs, /S\.lgSub !== "transactions"\)\) && !S\.sample\.on/, "no live polling on Transactions");
 });
 
+// Contract moves (Keith 2026-12-08, "A" on #1701). Synthetic records in the UPS contract log's shapes.
+const rec = (o) => Object.assign({ table: "ups_extension_submissions", position: "WR", franchise_id: "0003", player_name: "", source: "front-office-v2-extension-submit", prior: null }, o);
+const flat = (salary, years, info, status) => ({ contract_status: status || "Vet-ERA", salary, contract_year: years, contract_info: info });
+const OLD = flat(2000, 1, "CL 1| TCV 2K| AAV 2K"), MY = flat(2000, 3, "CL 3|TCV 6K|AAV 2K|Y1-2K, Y2-2K, Y3-2K|GTD: 4.5K"), BL = flat(14000, 3, "CL 3|TCV 82K|AAV 14K, 34K|Y1-14K, Y2-34K, Y3-34K|GTD: 61.5K", "Vet-Ext2-BL");
+const at = (s) => "2026-11-" + s + ":00.000Z";
+const LOG = { ok: true, season: "2026", league_id: "74598", submissions: [
+  rec({ id: 1, kind: "extension", player_id: "13348", submitted_at_utc: at("27T15:00"), prior: OLD, new: BL }),
+  rec({ id: 2, kind: "myac", player_id: "17509", source: "front-office-v2-myac-submit", submitted_at_utc: at("20T12:00"), prior: OLD, new: MY }),
+  rec({ id: 3, kind: "extension", player_id: "17509", source: "worker-commish-contract-revert", submitted_at_utc: at("20T13:00"), prior: MY, new: OLD }),
+  rec({ id: 4, kind: "mym", table: "ups_mym_submissions", player_id: "17078", franchise_id: "0004", source: "owner-mym", submitted_at_utc: at("19T12:00"), prior: OLD, new: Object.assign({ tcv: 6000, gtd: 4500 }, MY) }),
+  rec({ id: 5, kind: "restructure", table: "ups_restructure_submissions", player_id: "14842", submitted_at_utc: at("18T12:00"), voided_at_utc: "2026-11-18T13:00:00Z", prior: OLD, new: BL }),
+  rec({ id: 6, kind: "restructure", table: "ups_restructure_submissions", player_id: "15754", submitted_at_utc: "2026-11-17 12:00:00", voided_at_utc: "", prior: flat(22000, 2, "CL 2|TCV 44K|AAV 22K|Y1-22K, Y2-22K|GTD: 33K"), new: flat(9000, 2, "CL 2| TCV 44K| Y1-9K, Y2-35K| GTD: 33K") }),
+  rec({ id: 7, kind: "tag", table: "ups_tag_submissions", player_id: "12801", franchise_id: "0004", submitted_at_utc: at("10T12:00"), new: Object.assign(flat(41000, 1, "", "TAG"), { tag_side: "OFFENSE" }) }),
+  rec({ id: 8, kind: "tag", table: "ups_tag_submissions", player_id: "14842", franchise_id: "0004", submitted_at_utc: at("11T12:00"), new: Object.assign(flat(3000, 1, "", "TAG"), { tag_side: "DEFENSE" }) }),
+  rec({ id: 9, kind: "untag", table: "ups_tag_submissions", player_id: "14842", franchise_id: "0004", submitted_at_utc: at("12T12:00"), new: flat(1000, 1, "", "WW") })
+] };
+const cstate = (tx, cl) => { const s = state(tx); s.lgd.cl = cl === undefined ? { state: "ok", data: LOG } : cl; return s; };
+
+test("contract moves: only deals that stand: a revert removes what it undid and is never an extension; voided and removed tags are left out", () => {
+  const L = X.parseContracts(LOG);
+  t.deepEqual(L.map((m) => [m.ctype, m.pid, m.fid]), [["ext", "13348", "0003"], ["mym", "17078", "0004"], ["rst", "15754", "0003"], ["tag", "12801", "0004"]]);
+  t.equal(L[2].at, Date.UTC(2026, 10, 17, 12) / 1000, "a time written without a zone is UTC");
+  // a revert of a revert brings the deal back
+  const again = { season: "2026", submissions: LOG.submissions.slice(1, 3).concat(rec({ id: 10, kind: "extension", player_id: "17509", source: "worker-commish-contract-revert", submitted_at_utc: at("21T12:00"), prior: OLD, new: MY })) };
+  t.deepEqual(X.parseContracts(again).map((m) => [m.ctype, m.pid]), [["myac", "17509"]]);
+  // two restructures of the same player both happened: both stay
+  const two = { season: "2026", submissions: [LOG.submissions[5], Object.assign({}, LOG.submissions[5], { id: 11, submitted_at_utc: at("25T12:00"), prior: LOG.submissions[5].new, new: LOG.submissions[5].prior })] };
+  t.equal(X.parseContracts(two).length, 2);
+  // a tag removed and put back shows once, at its newest time
+  const back = { season: "2026", submissions: LOG.submissions.slice(7).concat(rec({ id: 12, kind: "tag", table: "ups_tag_submissions", player_id: "14842", franchise_id: "0004", submitted_at_utc: at("13T12:00"), new: Object.assign(flat(3000, 1, "", "TAG"), { tag_side: "DEFENSE" }) })) };
+  t.deepEqual(X.parseContracts(back).map((m) => [m.ctype, m.at]), [["tag", Date.UTC(2026, 10, 13, 12) / 1000]]);
+});
+
+test("contract cards: new terms and what he had before; nothing unrecorded is shown as $0", () => {
+  const tx = text(X.body(cstate({ f: "contract" }), M, TR));
+  t.match(tx, /^All Trades Adds & drops IR & taxi Auctions Contracts All Extensions MYM Tags Restructures Team /, "types that have no standing deal get no chip (the only MYAC was reverted)");
+  t.match(tx, /Gride Extension 10:00 AM ET D\.J\. Moore WR · BUF New \$14K in 2026 · 3 years left \$82K total · \$61\.5K guaranteed Y1 \$14K · Y2 \$34K · Y3 \$34K Was \$2K · 1 year left/);
+  t.match(tx, /Pure Greatness MYM .* Some Rookie RB · NYJ New \$2K in 2026 · 3 years left \$6K total · \$4\.5K guaranteed Was \$2K · 1 year left/, "equal years are not listed one by one");
+  t.match(tx, /Gride Restructure .* New \$9K in 2026 · 2 years left \$44K total · \$33K guaranteed Y1 \$9K · Y2 \$35K Was \$22K · 2 years left/);
+  t.match(tx, /Pure Greatness Tag .* Auction Winner QB · DEN Offense tag New \$41K in 2026 · 1 year left(?! .*guaranteed)/);
+  t.doesNotMatch(tx, /\$0\b|undefined|NaN/);
+  t.match(tx, /Reversed deals are left out\. A change made directly on MFL may be missing\./);
+});
+
+test("contract moves in All by date; the second row and the team filter; MFL's own chips unchanged", () => {
+  const all = text(X.body(cstate(), M, TR));
+  t.ok(all.indexOf("Blind bid") < all.indexOf("MYM") && all.indexOf("MYM") < all.indexOf("Restructure") && all.indexOf("Restructure") < all.indexOf("Gride ⇄"), "one timeline, newest first");
+  t.doesNotMatch(X.body(cstate(), M, TR), /data-act="txsub"/, "the second row only under Contracts");
+  let tx = text(X.body(cstate({ f: "contract", sub: "tag" }), M, TR));
+  t.match(tx, /Auction Winner QB · DEN Offense tag/); t.doesNotMatch(tx, /D\.J\. Moore/);
+  tx = text(X.body(cstate({ f: "contract", fid: "0004" }), M, TR));
+  t.match(tx, /Pure Greatness MYM/); t.doesNotMatch(tx, /Gride Extension/);
+  tx = text(X.body(cstate({ f: "contract", sub: "ext", fid: "0004" }), M, TR));
+  t.match(tx, /No contract moves match\./);
+  tx = text(X.body(cstate({ f: "trade" }), M, TR));
+  t.doesNotMatch(tx, /Extension|MYM \$/);
+});
+
+test("a contract log that can't be read is said so, never shown as none; MFL's moves still show", () => {
+  const bad = { state: "error", error: "HTTP 500" };
+  let tx = text(X.body(cstate({}, bad), M, TR));
+  t.match(tx, /Contracts Team .* Contract moves couldn’t be read\. Try again .*Blind bid/);
+  tx = text(X.body(cstate({ f: "contract" }, bad), M, TR));
+  t.match(tx, /Contract moves couldn’t be read\./); t.doesNotMatch(tx, /No contract moves/);
+  tx = text(X.body(cstate({ f: "contract" }, { state: "loading" }), M, TR));
+  t.match(tx, /Loading contract moves…/); t.doesNotMatch(tx, /No contract moves/);
+  const s = cstate({ f: "contract" }); s.lgd.tx = { state: "error" };
+  t.match(text(X.body(s, M, TR)), /D\.J\. Moore/, "Contracts does not need MFL's transactions");
+  t.match(text(X.body(state(), M, TR)), /^All Trades Adds & drops IR & taxi Auctions Team /, "no log asked, no chip");
+});
+
+test("reads: only the Test target may read the contract log, only that one /admin address, and the answer must be this league's season", async () => {
+  const W = "https://ups-test.keith-creelman.workers.dev", u = W + "/admin/contract-submissions?L=74598&YEAR=2026", rules = D.rulesFor({ projections: "mfl" });
+  t.equal(D.check(u, W, rules).ok, true);
+  t.equal(D.check(u, W).ok, false, "the Preview build refuses it");
+  t.equal(D.check(W + "/admin/contract-revert?L=74598&YEAR=2026", W, rules).ok, false);
+  t.equal(D.check(u + "&APIKEY=x", W, rules).ok, false);
+  const asked = [];
+  const make = (body) => D.createLoader({ workerBase: W, leagueId: "74598", season: "2026", projections: "mfl" }, (url, o) => { asked.push([url, o.method, o.credentials]); return Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve(JSON.stringify(body)) }); });
+  t.equal((await make(LOG).loadContractLog()).state, "ok");
+  t.deepEqual(asked[0], [u, "GET", "omit"]);
+  for (const body of [{ ok: true, season: "2025", league_id: "74598", submissions: [] }, { ok: true, season: "2026", league_id: "25625", submissions: [] }, { ok: true, season: "2026", league_id: "74598" }, { ok: false }]) t.equal((await make(body).loadContractLog()).state, "error");
+  t.match(appJs, /if \(!L\.cl \|\| force\) intelRead\(L, "cl", function \(f\) \{ return loader\.loadContractLog\(f\); \}/);
+  t.match(appJs, /act === "txsub" && S\.tx/);
+});
+
 await run("mobile2027_r20_transactions");

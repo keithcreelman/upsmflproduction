@@ -63,7 +63,11 @@
     { path: "/api/nfl-reported", query: ["part", "season"] },
     // Contracts R17 (Keith 2026-11-29): the league's contract calendar (every row, plus NFL Week 1/3/5 kickoffs and the contract-ladder rung the Worker
     // resolves), the same read the current phone app's Contracts uses (site/m/app.js fetchContractCalendar)
-    { path: "/api/league-events", query: ["season", "from", "limit", "kickoffs"] }];   // nfl-game: one game's box score; scoring-rules: the league's MFL scoring settings (Keith 2026-11-28)
+    { path: "/api/league-events", query: ["season", "from", "limit", "kickoffs"] },   // nfl-game: one game's box score; scoring-rules: the league's MFL scoring settings (Keith 2026-11-28)
+    // League › Transactions, contract moves (Keith 2026-12-08, "A" on #1701): the UPS contract log, the same public read the Front Office's Contract
+    // Log makes. Despite its path it is a plain list for anyone: without a commissioner's sign-in (this page sends none) it returns no held request
+    // and writes nothing. The path is matched exactly: no other /admin address passes this list.
+    { path: "/admin/contract-submissions", query: ["L", "YEAR"] }];
   function rulesFor(cfg) {
     if (!cfg || cfg.projections !== "mfl") return RULES;
     return RULES.map(function (r) { return r.types ? { path: r.path, query: r.query, types: MFL_PROJ_TYPES } : r; }).concat(TEST_RULES);
@@ -135,6 +139,7 @@
       brackets: base + "/api/mfl-export?" + q({ TYPE: "playoffBrackets", L: L, YEAR: Y, JSON: 1 }),
       bracket: function (id) { return base + "/api/mfl-export?" + q({ TYPE: "playoffBracket", L: L, YEAR: Y, JSON: 1, BRACKET_ID: id }); },
       transactions: base + "/api/mfl-export?" + q({ TYPE: "transactions", L: L, YEAR: Y, JSON: 1 }),
+      contractLog: base + "/admin/contract-submissions?" + q({ L: L, YEAR: Y }),
       futurePicks: base + "/api/mfl-export?" + q({ TYPE: "futureDraftPicks", L: L, YEAR: Y, JSON: 1 }),
       bio: function (id) { return base + "/api/mfl-export?" + q({ TYPE: "players", L: L, YEAR: Y, JSON: 1, DETAILS: 1, PLAYERS: id }); },   // R33: one player's MFL details
       nflBoard: function (w) { return base + "/api/nfl-scoreboard?" + q({ season: Y, week: w }); },
@@ -614,6 +619,17 @@
         });
       }, force);
     }
+    // The UPS contract log for the season (kept two minutes). An answer for another league or season, or without the list, is unreadable, never "none".
+    function loadContractLog(force) {
+      return cached("clog", 2 * 60 * 1000, function () {
+        return settle(get(urls.contractLog, "contract log")).then(function (r) {
+          if (r.state !== "ok") return r;
+          var d = r.data;
+          if (!d || d.ok !== true || !Array.isArray(d.submissions) || String(d.season) !== String(Y) || String(d.league_id) !== String(L)) return { state: "error", data: null, error: "Unexpected answer" };
+          return { state: "ok", data: d, at: Date.now() };
+        });
+      }, force);
+    }
     // Every team's future draft picks (kept five minutes): { franchise: [{ id, futureDraftPick: [{ year, round, originalPickFor }] }] }
     function loadFuturePicks(force) {
       return cached("fdp", 5 * 60 * 1000, function () {
@@ -741,7 +757,7 @@
       return by;
     }
 
-    return { urls: urls, log: log, get: get, loadWeekNow: loadWeekNow, loadCore: loadCore, loadPenalty: loadPenalty, loadNextSeason: loadNextSeason, loadPlayers: loadPlayers, loadCalendar: loadCalendar, loadSchedule: loadSchedule, loadStatus: loadStatus, loadMatchups: loadMatchups, loadScores: loadScores, loadWeekly: loadWeekly, loadStandings: loadStandings, loadBrackets: loadBrackets, loadOffenseIdp: loadOffenseIdp, loadFantasySchedule: loadFantasySchedule, loadTransactions: loadTransactions, loadFuturePicks: loadFuturePicks, loadNflBoard: loadNflBoard, loadNflGame: loadNflGame, loadScoringRules: loadScoringRules, loadContractCalendar: loadContractCalendar, loadLeagueDates: loadLeagueDates, loadNflNews: loadNflNews, loadNflDepth: loadNflDepth, loadNflReported: loadNflReported, loadWeeklyBox: loadWeeklyBox, loadSeasons: loadSeasons, loadBio: loadBio, projections: projections, weekProjections: weekProjections, forgetProjections: forgetProjections, positionSeasonStats: positionSeasonStats, clearErrors: clearErrors, summary: summary };
+    return { urls: urls, log: log, get: get, loadWeekNow: loadWeekNow, loadCore: loadCore, loadPenalty: loadPenalty, loadNextSeason: loadNextSeason, loadPlayers: loadPlayers, loadCalendar: loadCalendar, loadSchedule: loadSchedule, loadStatus: loadStatus, loadMatchups: loadMatchups, loadScores: loadScores, loadWeekly: loadWeekly, loadStandings: loadStandings, loadBrackets: loadBrackets, loadOffenseIdp: loadOffenseIdp, loadFantasySchedule: loadFantasySchedule, loadTransactions: loadTransactions, loadContractLog: loadContractLog, loadFuturePicks: loadFuturePicks, loadNflBoard: loadNflBoard, loadNflGame: loadNflGame, loadScoringRules: loadScoringRules, loadContractCalendar: loadContractCalendar, loadLeagueDates: loadLeagueDates, loadNflNews: loadNflNews, loadNflDepth: loadNflDepth, loadNflReported: loadNflReported, loadWeeklyBox: loadWeeklyBox, loadSeasons: loadSeasons, loadBio: loadBio, projections: projections, weekProjections: weekProjections, forgetProjections: forgetProjections, positionSeasonStats: positionSeasonStats, clearErrors: clearErrors, summary: summary };
   }
 
   return { RULES: RULES, rulesFor: rulesFor, check: check, createLoader: createLoader, PROJECTION_IDS: PROJECTION_IDS, POSITION_GROUPS: POSITION_GROUPS, normIds: normIds };

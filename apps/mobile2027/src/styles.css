@@ -1006,6 +1006,8 @@ button.scap .in{white-space:normal;overflow-wrap:anywhere;line-height:1.2}
 .skrt{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:4px}.skrec{font-variant-numeric:tabular-nums}
 /* League › Transactions (Keith 2026-11-28): filter chips wrap (never a sideways strip); each move a card: team, kind, time; + added, − dropped */
 .txf{display:flex;flex-wrap:wrap;gap:6px;padding:4px 0 8px}
+.txf.txsub{border-left:3px solid var(--ac);padding:0 0 0 8px;margin:0 0 8px}   /* the contract types, a second row under Contracts */
+.txk{display:flex;gap:8px;font-size:13px}.txkl{flex:0 0 34px;color:var(--mu);font-weight:700}.txk .in{flex:1;min-width:0;display:flex;flex-direction:column}.txkr{display:block}
 .lps.txday{background:none;border:0;margin:14px 0 6px;padding:0 2px;min-height:0;font-size:13px;font-weight:700;color:var(--tx)}   /* a day heading on the page, not a band */
 .txcard{display:flex;flex-direction:column;gap:4px;margin-bottom:8px}
 .txh{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.txh b{flex:1;min-width:0}
