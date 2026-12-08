@@ -311,6 +311,17 @@ test("Home › Needs you (Keith 2026-11-28): lineup issues, the waiver run and y
   t.equal(a.W.posts.length, 0);
 });
 
+test("Home (Keith 2026-12-06): signed out, there is no Needs you card, only the sign-in line; signed in, the card is the owner's own", async () => {
+  const out = await boot2({ signedOut: true }); await out.click({ "data-act": "nav", "data-v": "home" }); await tick(80);
+  t.doesNotMatch(out.html(), /hneed|Needs you/, "no card, and no other team described as yours");
+  t.match(text(out.html()), /Sign in to see your trades and bids\. How/, "the one sign-in prompt stays");
+  t.match(text(out.html()), /Live scoring/, "the rest of Home is as it was");
+  t.equal(out.W.posts.length, 0);
+  const mine = await boot2(); await mine.click({ "data-act": "nav", "data-v": "home" }); await tick(80);
+  t.match(text(mine.html()), /Needs you · Blake Bombers/);
+  t.doesNotMatch(text(mine.html()), /Sign in to see your trades and bids/);
+});
+
 test("Home › Needs you shows no next week (Keith 2026-11-28: \"Next week doesn't need to be shown on home\"), and reads none, even with a worker that accepts a future week", async () => {
   const nx = Number(FX.current_lineup_week.week) + 1, empty = { weeklyResults: { week: String(nx), matchup: [{ franchise: [{ id: "0010" }, { id: "0003" }] }] } };
   const a = await boot2({ future: true, nextWeekly: empty }); await a.click({ "data-act": "nav", "data-v": "home" }); await tick(80);
