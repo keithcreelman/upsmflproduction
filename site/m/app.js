@@ -11,7 +11,7 @@
   // and the ?v= cache-buster in index.html — bump all three together on each
   // ship. The boot-time checkForUpdate() compares this to the DEPLOYED
   // version.json and surfaces a reload banner when a stale cache is detected.
-  var BUILD = "2026.12.04.2";
+  var BUILD = "2026.12.07.1";
   var WORKER_BASE_DEFAULT = "https://upsmflproduction.keith-creelman.workers.dev";
   var LEAGUE_ID_DEFAULT = "74598";
 
@@ -985,7 +985,9 @@
             status: "ok", readAt: Date.now(),
             calculatedAt: safeStr(j.calculated_at),
             earnedThroughWeek: j.earned_through_week == null ? null : Number(j.earned_through_week),
-            season: safeStr(j.season)
+            season: safeStr(j.season),
+            // which season a cut made now is charged to ({ ok, applies_to_season }) — capAfterDrop needs it
+            charge: j.charge || null
           } };
         }
         return failed();
@@ -1689,6 +1691,28 @@
     var map = state.capPenaltyByPid;
     if (!map) return null;
     return map[String(playerId).replace(/\D/g, "")] || null;
+  }
+
+  // This season's cap space now and after a drop (or after no drop: pid ""). What comes off is the player's cap charge today (active in full,
+  // IR half, taxi and expired nothing); the cut penalty comes off this season only when the worker charges it to this season. Unknown (never a
+  // guess) when the cap, the charge season or a this-season penalty isn't known. Same rule as UPS 2.0 (roadmap item 3).
+  function capAfterDrop(pid) {
+    var fid = state.viewerFranchiseId;
+    var cap = fid ? computeCap(fid) : null;
+    if (!cap || !cap.capAmount) return { known: false };
+    if (!pid) return { known: true, room: cap.capRoom, after: cap.capRoom, freed: 0, cut: 0, chargeSeason: "" };
+    var row = getRosterFor(fid).filter(function (r) { return String(r.id) === String(pid); })[0];
+    var charge = state.capPenaltyMeta && state.capPenaltyMeta.charge;
+    if (!row || !charge || !charge.ok) return { known: false, room: cap.capRoom };
+    var status = safeStr(row.status), salary = Number(row.salary) || 0;
+    var freed = parseInt(row.contractYear, 10) === 0 || /taxi/i.test(status) ? 0 : /ir|injured/i.test(status) ? Math.round(salary * 0.5) : salary;
+    var cut = 0, est = false;
+    if (String(charge.applies_to_season) === String(state.ctx.year)) {
+      var pen = dropPenaltyFor(row, state.ctx.year);
+      if (!pen || pen.unpriced || typeof pen.amount !== "number") return { known: false, room: cap.capRoom };
+      cut = pen.amount; est = !pen.authoritative;
+    }
+    return { known: true, room: cap.capRoom, after: cap.capRoom + freed - cut, freed: freed, cut: cut, est: est, chargeSeason: String(charge.applies_to_season) };
   }
 
   // ---------- Trade Bait helpers ----------
@@ -4027,6 +4051,7 @@
       acquisitionForPlayer: acquisitionForPlayer,
       getAdjustmentTotalFor: getAdjustmentTotalFor,
       computeCap: computeCap,
+      capAfterDrop: capAfterDrop,
       rosterCapMax: rosterCapMax,
       contractLimitsFor: contractLimitsFor,
       rookieSalaryForPick: rookieSalaryForPick,

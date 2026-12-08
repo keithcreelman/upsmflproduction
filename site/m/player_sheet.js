@@ -980,6 +980,23 @@
     return "MFL’s rosters didn’t fully load, so we can’t tell whether he’s available.";
   }
 
+  // A full active roster takes nobody back from IR or taxi: Activate and Promote are off and say why, as in UPS 2.0 (decision N4, Keith
+  // 2026-12-07). The same count and ceiling as the add's drop picker (rosterHeadroom); when either can't be read, the buttons stay on and
+  // MFL applies its limit.
+  function activeRosterFull() {
+    var fid = window.UPS_MOBILE.state.viewerFranchiseId;
+    var cap = fid && DATA.computeCap ? DATA.computeCap(fid) : null;
+    var max = DATA.rosterCapMax ? U.safeInt(DATA.rosterCapMax(), 0) : 0;
+    var active = cap && U.safeInt(cap.rosterCount, 0) > 0 && cap.activeCount != null ? U.safeInt(cap.activeCount, -1) : -1;
+    return max > 0 && active >= max;
+  }
+  function backToActiveHtml(act, label) {
+    var full = activeRosterFull();
+    return '<div class="ups-m-sheet-actions">' +
+      '<button class="btn-act ext" data-act="' + act + '"' + (full ? " disabled" : "") + '>' + label + '</button>' +
+    '</div>' + (full ? '<div class="ups-m-ir-note">Active roster full.</div>' : "");
+  }
+
   function renderActionsFooter(pid, rosterRow, ownsPlayer, opts) {
     opts = opts || {};
     if (!ownsPlayer) {
@@ -1105,9 +1122,7 @@
       // rookies (worker would reject per Q12, but cleaner to hide it).
       var canDemote = !rrIsTaxi && !rrIsIr && (DATA.isTaxiEligibleFor ? DATA.isTaxiEligibleFor(pid, rosterRow && rosterRow.contractStatus) : false);
       if (rrIsTaxi) {
-        html += '<div class="ups-m-sheet-actions">' +
-          '<button class="btn-act ext" data-act="promote-taxi">Promote from Taxi</button>' +
-        '</div>';
+        html += backToActiveHtml("promote-taxi", "Promote from Taxi");
       } else if (canDemote) {
         html += '<div class="ups-m-sheet-actions">' +
           '<button class="btn-act rstr" data-act="demote-taxi">Demote to Taxi</button>' +
@@ -1146,9 +1161,7 @@
       var irApplies = !rrIsIr && !rrIsTaxi && !!DATA.irEligibilityFor;
       var irElig = irApplies ? DATA.irEligibilityFor(pid) : null;
       if (rrIsIr) {
-        html += '<div class="ups-m-sheet-actions">' +
-          '<button class="btn-act ext" data-act="activate-ir">Activate from IR</button>' +
-        '</div>';
+        html += backToActiveHtml("activate-ir", "Activate from IR");
       } else if (irElig && (irElig.eligible || !irElig.known)) {
         html += '<div class="ups-m-sheet-actions">' +
           '<button class="btn-act rstr" data-act="deactivate-ir">Place on IR' +
@@ -2874,27 +2887,24 @@
     var penalty = DATA.dropPenaltyFor(rosterRow, window.UPS_MOBILE.state.ctx.year);
     var penaltyLine = dropConfirmPenaltyLine(penalty);
     // U6 — cap impact preview: show user the post-drop cap state before
-    // they commit. Drop removes the live salary and replaces it with the
-    // dead-cap penalty, so the net delta is (penalty - currentSalary).
-    //
-    // EXCEPT for EXPIRED players (cy=0): they were already coming off
-    // the cap at season end. Dropping an expiring player frees nothing
-    // new — cap delta is $0. Keith MobileNotesV1: "-1 cap charge doesn't
-    // make sense for a player that's expiring. He should count for $0
-    // this year since he's expiring."
-    var penaltyAmt = (penalty && typeof penalty.amount === "number") ? penalty.amount : 0;
-    var curSalary = Number(rosterRow && rosterRow.salary) || 0;
-    var cyRem = U.safeInt(rosterRow && rosterRow.contractYear, -1);
-    var capDelta = cyRem === 0 ? 0 : (penaltyAmt - curSalary);
+    // they commit. What comes off this season is the player's cap charge today
+    // (active in full, IR half, taxi and expired nothing); the penalty comes off
+    // it only when the worker charges it to this season (DATA.capAfterDrop).
     // An UNPRICED drop's cost is unknown — never previewed as if it were free. Nor is one with no penalty at all.
     var priced = !!penalty && !penalty.unpriced && typeof penalty.amount === "number";
-    var capLine = !priced ? "\nCap room after the drop: unknown until the penalty is priced." : capPreviewLine(capDelta);
+    var after = DATA.capAfterDrop(pid);
+    var later = after.known && after.chargeSeason !== String(window.UPS_MOBILE.state.ctx.year) && priced && penalty.amount > 0
+      ? "\nThe penalty goes on your " + after.chargeSeason + " cap." : "";
+    var capLine = !priced ? "\nCap room after the drop: unknown until the penalty is priced."
+      : !after.known ? "\nCap room after the drop: not known yet."
+      : later + capPreviewLine(after.cut - after.freed);
     if (!window.confirm("Drop " + name + "?" + penaltyLine + capLine + "\n\nThis writes to MFL and cannot be undone from the app.")) return;
     setBusy(btn, true, "Dropping…");
     ACT.submitDrop(pid, name).then(function (resp) {
       return ACT.reloadData().then(function () {
         setBusy(btn, false);
-        window.UPS_MOBILE.ui.showToast((resp && resp.message) || (name + " dropped ✓"), "ok");
+        var bal = resp && resp.cap_after && resp.cap_after.known ? " Cap space now " + U.fmtUsdPrecise(resp.cap_after.room) + "." : "";
+        window.UPS_MOBILE.ui.showToast(((resp && resp.message) || (name + " dropped ✓")) + bal, "ok");
         close();
         window.UPS_MOBILE.route.renderRoute();
       });
