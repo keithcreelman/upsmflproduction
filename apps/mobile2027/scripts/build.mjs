@@ -275,6 +275,13 @@ export function deriveRulesTopics(text) {
   return { ok: true, text: "/* DERIVED from site/m/data/rules_data.js (generated from canon) by apps/mobile2027/scripts/build.mjs deriveRulesTopics. Do not edit. */\n" +
     "(function (root) { root.UPS2027 = root.UPS2027 || {}; root.UPS2027.rulesData = " + JSON.stringify(out) + "; })(typeof self !== \"undefined\" ? self : this);\n" };
 }
+// Tale of the Tape (Keith 2026-12-08): the owner-vs-owner history 1.0 reads (site/standings/h2h_history.json, public), packaged as one global.
+export function deriveH2hHistory(text) {
+  let d; try { d = JSON.parse(String(text || "")); } catch (e) { return { ok: false, why: "the history file is not JSON" }; }
+  if (!d || !(d.through_season > 2000) || !Array.isArray(d.games) || !d.games.length || !Array.isArray(d.columns) || !d.owners) return { ok: false, why: "the history file does not have games, columns, owners and through_season" };
+  return { ok: true, text: "/* DERIVED from site/standings/h2h_history.json by apps/mobile2027/scripts/build.mjs deriveH2hHistory. Do not edit. */\n" +
+    "(function (root) { root.UPS2027 = root.UPS2027 || {}; root.UPS2027.h2hHistory = " + JSON.stringify(d) + "; })(typeof self !== \"undefined\" ? self : this);\n" };
+}
 export const DERIVED = [{ name: "injury_status.js", out: "injury_status.pure.js", derive: deriveInjuryPure }, { name: "live_scoring.js", out: "live_scoring.pure.js", derive: deriveLivePure },
   { name: "seeding.js", dir: "worker/src", out: "seeding.pure.js", derive: deriveEsmGlobal("UPSSeeding", ["SEED_STEPS", "LADDERS", "playoffLadders", "HAWK_TUAH_STEPS", "playoffField", "legacyStandingsTiebreak", "modernField"]) },
   { name: "standings_truth.js", dir: "worker/src", out: "standings_truth.pure.js", derive: deriveEsmGlobal("UPSStandingsTruth", ["playoffFlag", "regularSeasonTotals", "divisionOrder", "seedCurrentSeason"]) },
@@ -282,7 +289,8 @@ export const DERIVED = [{ name: "injury_status.js", out: "injury_status.pure.js"
   { name: "front_office_extend_submit.js", dir: "site/m", out: "front_office_extend.pure.js", derive: deriveExtendPure },
   { name: "front_office_myac_submit.js", dir: "site/m", out: "front_office_myac.pure.js", derive: deriveMyacPure },
   { name: "front_office_mym_submit.js", dir: "site/m", out: "front_office_mym.pure.js", derive: deriveMymPure },
-  { name: "rules_data.js", dir: "site/m/data", out: "rules_topics.pure.js", derive: deriveRulesTopics }];
+  { name: "rules_data.js", dir: "site/m/data", out: "rules_topics.pure.js", derive: deriveRulesTopics },
+  { name: "h2h_history.json", dir: "site/standings", out: "h2h_history.pure.js", derive: deriveH2hHistory }];
 // Where a derived copy's source lives: worker/src for the Worker's modules, else the shared folder (tests pass a fixture copy of site/shared).
 export const derivedSrc = (d, sharedDir = SHARED_DIR) => d.dir ? path.join(REPO, d.dir, d.name) : path.join(sharedDir, d.name);
 export const derivedLabel = (d) => (d.dir || "site/shared") + "/" + d.name;

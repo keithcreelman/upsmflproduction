@@ -753,6 +753,12 @@
     var wk = S.model && S.model.week;
     if (wk && !S.intel.mu[wk]) intelRead(S.intel.mu, wk, function (f) { return loader.loadMatchups(wk, f); }, false);
   }
+  // Tale of the Tape: MFL's offense / IDP season totals, read the first time a matchup is opened (again after a failed read)
+  function ensureOffIdp() {
+    var L = S.lgd;
+    if (!loader.loadOffenseIdp || S.sample.on || (L.oi && L.oi.state !== "error")) return;
+    intelRead(L, "oi", function (f) { return loader.loadOffenseIdp(f); }, !!L.oi);
+  }
   // Projected standings in Scores: the standings so far, from the same read (and cache) Standings uses; in the Test target, the labeled sample under
   // the same rule as Standings (only after the test league answered with no scored game; a failed read says so and offers Try again).
   function projBase(force) {
@@ -2153,9 +2159,17 @@
     else if (act === "lgset") { if (v === "pts" || v === "fin" || v === "grp") { S.lg.cset = v; render(true); } }
     else if (act === "lgwk") { var lw = parseInt(v, 10), LM = S.lgd.model; if (el.getAttribute("aria-disabled") !== "true" && LM && lw >= 1 && lw <= LM.through) { S.lg.wk = lw; render(true); } }
     else if (act === "lgt") { if (v && /^[a-z0-9:]+$/i.test(v)) { S.lg.open[v] = !S.lg.open[v]; render(true); } }
-    else if (act === "lgteam") { var tf = el.getAttribute("data-fid"); if (tf && /^\d{4}$/.test(tf)) { S.lg.team = tf; S.sheet = "lteam"; render(); } }
+    else if (act === "lgteam") { var tf = el.getAttribute("data-fid"); if (tf && /^\d{4}$/.test(tf)) { S.lg.tapeBack = S.sheet === "ltape"; S.lg.team = tf; S.sheet = "lteam"; render(); } }
     else if (act === "lgbrk") { var bf = el.getAttribute("data-fid"); if (bf && /^\d{4}$/.test(bf)) { if (v === "pos" || v === "slot") S.lg.brk = v; S.lg.team = bf; S.sheet = "lbrk"; render(); ensurePlayers(false); } }
     else if (act === "lgbv") { if (v === "pos" || v === "slot") { S.lg.brk = v; render(true); } }
+    else if (act === "lgtape") {   // Tale of the Tape: "a|b|kind|week|side|round|result|scores", drawn from the standings already loaded
+      var tp = String(v || "").split("|");
+      if (/^\d{4}$/.test(tp[0]) && /^\d{4}$/.test(tp[1]) && /^(projected|scheduled|final)$/.test(tp[2])) {
+        S.lg.tape = { a: tp[0], b: tp[1], kind: tp[2], week: parseInt(tp[3], 10) || null, side: tp[4], round: tp[5] || "", result: tp[6] || "", scores: tp[7] === "1" };
+        S.sheet = "ltape"; render(); ensureOffIdp();
+      }
+    }
+    else if (act === "lgtapesc") { S.sheet = null; handle("skgo", v, el); }
     else if (act === "lgretry") { ensureLeague(true); }
     else if (act === "sub") { S.sub = v; render(); fdTop(); ensureIntel(); if (v === "trades" && S.tr) loadTrades(false); if (v === "contracts") { ensureCx(false); ensureFdp(false); } }
     else if (act === "cxretry" && S.cx) { render(); ensureCx(true); }
@@ -2218,6 +2232,7 @@
     else if (act === "grp") { var g = el.getAttribute("data-g"); S.open[g] = !U.views.isOpen(S, g); render(true); }
     else if (act === "expall") { var keys = groupKeys(), all = keys.every(function (k) { return U.views.isOpen(S, k); }); keys.forEach(function (k) { S.open[k] = !all; }); render(true); }
     else if (act === "card") openProfile(el.getAttribute("data-pid"), false, el.getAttribute("data-x") === "1", el.getAttribute("data-tab") || "");
+    else if (act === "close" && S.sheet === "lteam" && S.lg && S.lg.tapeBack && !S.profile) { S.lg.tapeBack = false; S.sheet = "ltape"; render(); }   // a team opened from the tape closes back to it
     else if (act === "close") closeLayer();
     else if (act === "plan") planOpen(v);
     else if (act === "plancopy") planCopy();   // a future week: copy this week's lineup, as an option (Keith 2026-11-28), leaving out who can't start then

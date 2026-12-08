@@ -154,9 +154,21 @@ test("League › Standings: one read; the test league's empty answer brings up t
 test("Playoffs: both brackets from the shared calculator; byes, Round 1, the re-seed rule; no draft picks", async () => {
   const a = await openStandings(); await a.click({ "data-act": "lgsub", "data-v": "po" }); const tx = text(a.html());
   t.match(tx, /If the season ended today: the games these seeds would set\. Nothing is decided until it’s played\./);
-  t.match(tx, /UPS Playoffs Byes: 1 C-Town Chivalry · 2 HammerTime 🔨 ⏰ Round 1 · Week 15 3 Blake Bombers 6 Hawks 4 Pure Greatness 5 Real Deal Creel Round 2 · Week 16 The 1 seed plays the lowest seed left; the 2 seed plays the other winner\. Championship · Week 17/);
-  t.match(tx, /Hawk Tuah Bowl Byes: H1 CBP · H2 Cleon Ca\$h Round 1 · Week 15 H3 L\.A\. Looks H6 Sex Manther H4 Gride H5 The Long Haulers/);
+  t.match(tx, /UPS Playoffs Byes: 1 C-Town Chivalry · 2 HammerTime 🔨 ⏰ Round 1 · Week 15 3 Blake Bombers 6 Hawks Tale of the Tape › 4 Pure Greatness 5 Real Deal Creel Tale of the Tape › Round 2 · Week 16 The 1 seed plays the lowest seed left; the 2 seed plays the other winner\. Championship · Week 17/);
+  t.match(tx, /Hawk Tuah Bowl Byes: H1 CBP · H2 Cleon Ca\$h Round 1 · Week 15 H3 L\.A\. Looks H6 Sex Manther Tale of the Tape › H4 Gride H5 The Long Haulers/);
   t.doesNotMatch(tx, /\b1\.(0\d|1[0-2])\b|pick/i, "no draft pick (Keith 2026-11-20)");
+});
+
+test("Tap a Round 1 matchup: the Tale of the Tape opens; a team opened from it closes back to it (Keith 2026-12-08)", async () => {
+  const a = await openStandings(); await a.click({ "data-act": "lgsub", "data-v": "po" });
+  const v = /data-act="lgtape" data-v="([^"]+)"/.exec(a.html())[1];
+  await a.click({ "data-act": "lgtape", "data-v": v });
+  const sheet = () => text(a.html().split('aria-label="Tale of the Tape"')[1] || "");
+  t.match(sheet(), /Projected matchup, if the season ended today/); t.match(sheet(), /Quick edge/); t.match(sheet(), /Ceiling \/ Typical \/ Floor/); t.match(sheet(), /Full comparison/);
+  await a.click({ "data-act": "lgteam", "data-fid": v.split("|")[0] });
+  t.doesNotMatch(a.html(), /aria-label="Tale of the Tape"/, "the team's sheet is up");
+  await a.click({ "data-act": "close" }); t.match(sheet(), /Quick edge/, "back on the tape");
+  await a.click({ "data-act": "close" }); t.doesNotMatch(a.html(), /aria-label="Tale of the Tape"/);
 });
 
 test("Tap a team: Total Pts with a thousands comma, then its schedule: games still to play and every played week", async () => {

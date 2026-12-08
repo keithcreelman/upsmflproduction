@@ -88,21 +88,23 @@ test("2026 today: MFL's template has no teams yet, so the projection stays (If t
   t.match(text(SV.body(st(null, 13))), /If the season ended today/, "and when the brackets couldn't be read");
 });
 
-test("2025's bracket: the real bracket, both sides and the placement games, each game opening in Scores, winners marked", () => {
+test("2025's bracket: the real bracket, both sides and the placement games, each game opening its Tale of the Tape, winners marked", () => {
   const h = SV.body(st(B25, 18)), x = text(h);
-  t.match(x, /MFL’s bracket\. Tap a game for its scores\./);
+  t.match(x, /MFL’s bracket\. Tap a game for its Tale of the Tape\./);
   t.match(x, /UPS Playoffs Winner: UPS Champion Round 1 · Week 15/); t.match(x, /Hawk Tuah Bowl Winner: 1st Overall Rookie Pick Round 1 · Week 15/);
   t.match(x, /Round 2 · Week 16/); t.match(x, /Championship · Week 17/); t.match(x, /Hawk Tuah Bowl · Week 17/);
   t.match(x, /Placement games 7\/8 Game · Week 16 · 7th Pick in Rookie Draft/); t.match(x, /Hawks Bowl · Week 16 · 5th Pick in Rookie Draft/);
-  t.match(h, /data-act="skgo" data-v="15\|0007\|0010"/, "Round 1 opens in Scores"); t.match(h, /data-act="skgo" data-v="17\|0004\|0007"/, "the Championship too");
-  t.equal((h.match(/data-act="skgo"/g) || []).length, 14, "every game: 5 + 5 + 4");
+  // Keith 2026-12-08: a tap opens the Tale of the Tape; the game's scores are one tap further, inside it (the trailing 1)
+  t.match(h, /data-act="lgtape" data-v="0007\|0010\|final\|15\|1\|[^"]*Week 15\|[^"]* won [^"]*\|1"/, "Round 1"); t.match(h, /data-act="lgtape" data-v="0004\|0007\|final\|17\|1\|/, "the Championship too");
+  t.equal((h.match(/data-act="lgtape"/g) || []).length, 14, "every game: 5 + 5 + 4");
   t.match(h, /<span class="lgps">H1<\/span>/, "the Hawk Tuah side shows H seeds"); t.match(x, /Final/);
   t.match(x, /Hawks Bowl · Week 16 · 5th Pick in Rookie Draft H5 [^·]+? 150\.4 H6 [^·]+? 202\.2/, "a placement game fed by the Hawk Tuah side keeps its H seeds");
   t.match(x, /7\/8 Game · Week 16 · 7th Pick in Rookie Draft 4 [^·]+? 239\.7 6 [^·]+? 275\.6/, "and one fed by the UPS side its plain seeds");
   t.match(h, /<div class="lgbl won"><span class="lgps">1<\/span><span class="in">[^<]+ <span class="ok" aria-label="advances">✓<\/span>/, "the winner is marked");
   t.doesNotMatch(h, /doesn’t follow the re-seed rule/);
-  // a game whose week hasn't come is not a link
-  t.doesNotMatch(SV.body(st(B25, 15)), /data-v="16\|/, "Week 16 games don't link before Week 16");
+  // a game whose week hasn't come offers no scores
+  const early = [...SV.body(st(B25, 15)).matchAll(/data-act="lgtape" data-v="([^"]*)"/g)].map((m) => m[1].split("|"));
+  t.ok(early.some((v) => v[3] === "16"), "Week 16 games are listed"); t.ok(early.filter((v) => v[3] !== "15").every((v) => v[7] === ""), "and carry no Open scores before their week");
 });
 
 test("a game is decided only when its week is complete; a tie goes to the higher seed", () => {
@@ -160,6 +162,58 @@ test("the loader asks for the two bracket types by the address rules, and only t
   t.equal(D.check(base + "/api/mfl-export?TYPE=playoffBracket&L=74598&YEAR=2026&JSON=1&APIKEY=x", base).ok, false, "no credential rides along");
   const src = fs.readFileSync(path.join(SRC, "lib/data.js"), "utf8");
   t.match(src, /\.filter\(function \(id\) \{ return \/\^\\d\{1,2\}\$\/\.test\(id\); \}\)\.slice\(0, 10\)/, "bracket ids from the list are plain numbers, at most ten");
+});
+
+// ---------- Tale of the Tape (Keith 2026-12-08, "Similar to 1.0") ----------
+const H2H = BUILD.deriveH2hHistory(fs.readFileSync(path.join(REPO, "site/standings/h2h_history.json"), "utf8"));
+const tapeState = (over = {}) => Object.assign({ lg: { sub: "po", open: {}, tape: { a: M.rows[2].franchise_id, b: M.rows[5].franchise_id, kind: "projected", week: null, side: "1", round: "UPS Playoffs · Week 15", result: "", scores: false } }, lgd: { model: M } }, over);
+
+test("Tale of the Tape: the projected bracket's Round 1 games open it, and the numbers are the shared calculator's, as 1.0 reads them", () => {
+  const h = SV.body(st(B26, 14)), v = [...h.matchAll(/data-act="lgtape" data-v="([^"]+)"/g)].map((m) => m[1].split("|"));
+  t.equal(v.length, 4, "two games in each bracket"); t.ok(v.every((x) => x[2] === "projected" && x[7] === undefined));
+  const [a, b] = v[0];
+  t.deepEqual(JSON.parse(JSON.stringify(M.Rm.matchupTape(M.payload, a, b, {}))), JSON.parse(JSON.stringify(M.Rm.matchupTape(clone(STAND), a, b, {}))), "2.0's payload gives the answer the whole standings read gives 1.0");
+});
+
+test("Tale of the Tape sheet: both teams and owners, three sections, the stronger side marked, history from the owners of record", () => {
+  globalThis.UPS2027 = globalThis.UPS2027 || {};
+  const had = globalThis.UPS2027.h2hHistory;
+  t.equal(H2H.ok, true); new Function("self", H2H.text)(globalThis);
+  try {
+    // the recorded standings carry no owner names (the live read does): give the two teams the history file's own last-season names
+    const src = JSON.parse(fs.readFileSync(path.join(REPO, "site/standings/h2h_history.json"), "utf8")), owners = src.owners[String(src.through_season)];
+    const S = tapeState(), q = S.lg.tape, kept = [M.byFid[q.a].owner_name, M.byFid[q.b].owner_name];
+    t.match(text(SV.tapeSheet(S)), /H2H history History unavailable\./, "no owner names: no history, and no half-written heading");
+    M.byFid[q.a].owner_name = owners[q.a]; M.byFid[q.b].owner_name = owners[q.b];
+    const tape = M.Rm.matchupTape(M.payload, q.a, q.b, {}), h = SV.tapeSheet(S), x = text(h);
+    t.ok(x.includes(M.names[q.a]) && x.includes(M.names[q.b])); t.ok(x.includes(M.byFid[q.a].owner_name) && x.includes(M.byFid[q.b].owner_name));
+    t.match(x, /UPS Playoffs · Week 15 · Projected matchup, if the season ended today/);
+    t.ok(x.includes(tape.a.avg.value.toFixed(1)) && x.includes(tape.b.avg.value.toFixed(1)), "season averages");
+    t.match(x, /What has happened so far, not a prediction/); t.match(x, /H2H history/); t.match(x, /Regular season \d+–\d+/);
+    t.match(h, /<span class="te" role="img" aria-label="edge">▲<\/span>/, "never color alone");
+    t.match(x, /Offense \/ IDP points: Loading…/); t.doesNotMatch(h, /Open scores/);
+    M.byFid[q.a].owner_name = kept[0]; M.byFid[q.b].owner_name = kept[1];
+  } finally { globalThis.UPS2027.h2hHistory = had; }
+});
+
+test("Tale of the Tape: offense and IDP only when MFL's totals add up; a failed read says so; a played game uses the weeks before it", () => {
+  const q = tapeState().lg.tape, tape = M.Rm.matchupTape(M.payload, q.a, q.b, {});
+  const pf = {}; M.payload.weeklyScores.forEach((r) => { if (Number(r.po || 0) === 0 && Number(r.w) <= M.through) pf[r.fid + "|" + r.w] = Number(r.ts); });
+  const good = {}, bad = {};
+  M.fids.forEach((f) => { const sum = Object.keys(pf).filter((k) => k.startsWith(f + "|")).reduce((s, k) => s + pf[k], 0); good[f] = { op: (sum * 0.6).toFixed(2), dp: (sum * 0.4).toFixed(2) }; bad[f] = { op: "1", dp: "1" }; });
+  const sheet = (oi, over) => text(SV.tapeSheet(tapeState({ lgd: { model: M, oi }, ...(over || {}) })));
+  t.match(sheet({ state: "ok", data: good }), /Offense a week/); t.match(sheet({ state: "ok", data: good }), /IDP a week/);
+  t.match(sheet({ state: "ok", data: bad }), /don’t add up to the weekly scores/);
+  t.match(sheet({ state: "error", data: null }), /Offense \/ IDP points: Not available right now/);
+  const played = SV.tapeSheet(tapeState({ lg: { sub: "po", open: {}, tape: Object.assign({}, q, { kind: "final", week: 6, result: "someone won 200.0–100.0", scores: true }) } }));
+  t.match(text(played), /Final: someone won 200\.0–100\.0 · numbers from before the game \(through Week 5\)/);
+  t.match(played, new RegExp('data-act="lgtapesc" data-v="6\\|' + q.a + "\\|" + q.b + '"'), "its scores are inside");
+  t.ok(tape.status === "ok");
+});
+
+test("Tale of the Tape: the one new read is MFL's season standings through the worker's export", () => {
+  const base = "https://upsmflproduction.keith-creelman.workers.dev";
+  t.equal(D.check(base + "/api/mfl-export?TYPE=leagueStandings&L=74598&YEAR=2026&JSON=1", base).ok, true);
 });
 
 await run();
