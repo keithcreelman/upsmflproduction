@@ -912,9 +912,12 @@
   function curTeam() { return S.model ? S.model.teams.filter(function (x) { return x.id === S.teamId; })[0] || S.model.teams[0] : null; }
   // F10: in the Test target only the signed-in owner's own team can be changed (views draw no control for any other; this refuses one anyway)
   function mayPlan(t) { return !S.submitMode || !!(t && S.me && S.me.signedIn && S.me.fid === t.id); }
+  // fix #2: while this team's save is on its way the lineup isn't edited, so the answer that comes back is about the lineup on screen
+  function saving(t) { return !!(t && S.submit && S.submit.state === "sending" && S.submit.fid === t.id); }
   function planOpen(slotId) {
     var t = curTeam(), P = U.planner;
     if (!mayPlan(t)) return;
+    if (saving(t)) return;
     if (!t || !P || !P.slotById(slotId) || S.view !== "lineup" || (S.wk != null && !P.isFuture(S))) return;   // the current week, or a future week a checking worker accepts; Lineup view only
     S.planPick = slotId; S.sheet = "plan"; render();
   }
@@ -922,6 +925,7 @@
   function planOpenFor(pid) {
     var t = curTeam(), P = U.planner;
     if (!mayPlan(t)) return;
+    if (saving(t)) return;
     if (!t || !P || S.view !== "lineup" || (S.wk != null && !P.isFuture(S)) || !S.model || !S.model.byId[String(pid)]) return;
     S.planFor = String(pid); S.sheet = "planfor"; render();
   }
@@ -985,7 +989,7 @@
     var P = U.planner;
     if (!S.submitMode || !S.me || !S.me.signedIn || !S.model || !P) return null;
     var t = S.model.teams.filter(function (x) { return x.id === S.me.fid; })[0]; if (!t) return null;
-    var D = P.draftOf(S, t); return D.ok && D.planned ? { t: t, D: D } : null;
+    var D = P.draftOf(S, t); return D.ok && D.unsaved ? { t: t, D: D } : null;
   }
   function doSubmit(then) {
     if (copyHeld()) return;   // a saved copy is on screen: nothing is sent
@@ -996,6 +1000,7 @@
     if (!starters.length) return;                                              // MFL refuses an empty lineup ("Missing Starters"); Keith 2026-11-26: "A"
     var wk = P.planWeek(S), future = P.isFuture(S);
     if (future && !S.futureOk) return;                                         // never a future week to a worker that would write the current one
+    var sent = S.plans[t.id];
     S.submit = { state: "sending", fid: t.id }; render(true);
     // Keith 2026-12-06: read MFL's week again right before sending; a week that can't be verified, or that moved on, is never sent
     loader.loadWeekNow().then(function (read) {
@@ -1008,10 +1013,18 @@
       if (r.code === "week_unverified") { r.link = S.mflLineupUrl; r.linkText = "Set it on MFL"; }
       // Item 2 (Keith 2026-12-06/07): it may have saved, so look first: MFL's Lineup Details for this team and the week that was sent
       if (r.uncertain) { r.link = mflLineupDetailsUrl(t.id, r.week || wk); r.linkText = "Check on MFL"; }
-      if (future) {
-        // a future week: MFL's answer for that week becomes the starting point (re-read), never this week's lineup
-        if (r.state === "confirmed" || r.state === "different" || r.state === "unconfirmed") { delete S.plans[t.id]; S.intel.wk[wk] = null; intelRead(S.intel.wk, wk, function (f) { return loader.loadWeekly(wk, f); }, true); }
-      } else if (r.starters && r.week === String(wk)) { t.lineup = { state: "ok", count: r.starters.length, ids: r.starters.slice() }; delete S.plans[t.id]; }   // MFL's own answer is now the lineup shown (only for the week on screen)
+      // Keith 2026-12-08 (fix #2): the changes stay, marked unsaved, until MFL is read back and matches. Anything else keeps them.
+      var ok = r.state === "confirmed", shows = r.starters && r.week === String(wk);   // MFL's own starters for the week that was sent
+      if (ok) delete S.plans[t.id];
+      else if (sent && S.plans[t.id] === sent) {
+        if (shows) { sent.rebase = true; r.text = "Your changes are still here, not saved."; }
+        sent.note = { text: r.state === "refused" ? "Not saved: the last send didn’t go through." : r.uncertain ? "Couldn’t confirm the last send." : shows ? "MFL shows a different lineup." : "Couldn’t confirm this week’s lineup.", link: r.link || "", linkText: r.linkText || "" };
+      }
+      if (shows) {
+        // MFL's answer is now the saved lineup: this week's from the answer, a later week's re-read
+        if (!future) t.lineup = { state: "ok", count: r.starters.length, ids: r.starters.slice() };
+        else { S.intel.wk[wk] = null; intelRead(S.intel.wk, wk, function (f) { return loader.loadWeekly(wk, f); }, true); }
+      }
       S.afterResult = then && r.state === "confirmed" ? then : null;
       S.sheet = "result"; render();                                            // the big result pop-up; OK closes it
     });
@@ -1052,7 +1065,7 @@
     var D = P.draftOf(S, t); if (!D.ok) return;
     var live = U.views.lineupLiveFor(S, t, D);   // the same number each row and swap list shows (parity item 3)
     var next = P.optimal(S, t, D.draft, function (p) { return U.views.rowProj(S, p, wk, live).value; });
-    if (P.sig(next) === P.sig(D.base)) { delete S.plans[t.id]; S.optNote = { fid: t.id, text: "Already your best lineup." }; }
+    if (!P.playerChanges(D.base, next)) { delete S.plans[t.id]; S.optNote = { fid: t.id, text: "Already your best lineup." }; }
     else { S.plans[t.id] = { week: wk, base: P.sig(D.base), draft: next }; S.optNote = P.sig(next) === P.sig(D.draft) ? { fid: t.id, text: "Already your best lineup." } : null; }
     render(true);
   }

@@ -135,6 +135,15 @@ function boot(opts = {}) {
     if (p === "/api/scoring-rules") { W.rulesReads.push(u.searchParams.get("L") + "|" + u.searchParams.get("YEAR")); return W.rules ? answer(200, W.rules) : answer(404, { ok: false }); }
     if (p === "/api/nfl-game") { W.gameReads.push(u.searchParams.get("event")); return W.game ? answer(200, W.game) : answer(404, { ok: false }); }
     if (p === "/api/nfl-scoreboard") { W.espnReads.push(u.searchParams.get("season") + "|" + u.searchParams.get("week")); return W.espn ? answer(200, W.espn) : answer(404, { ok: false }); }
+    // fix #2: the lineup save and MFL's read-back of it. W.saveMode: ok | unsure | refuse | different
+    if (p === "/api/submit-lineup" && m === "POST") {
+      if (W.saveGate) { const g = W.saveGate; W.saveGate = null; await g; }
+      if (W.saveMode === "unsure") return answer(502, { ok: false, code: "write_uncertain" });
+      if (W.saveMode === "refuse") return answer(400, { ok: false, error: "MFL refused the lineup" });
+      W.saved = W.saveMode === "different" ? b.starters.slice(1) : b.starters.slice();
+      return answer(200, { ok: true, week_used: b.week });
+    }
+    if (T === "weeklyResults" && u.searchParams.get("_") && W.saved) return answer(200, { weeklyResults: { week: u.searchParams.get("W"), matchup: [{ franchise: [{ id: ME, player: W.saved.map((id) => ({ id, status: "starter" })) }] }] } });
     if (p === "/api/current-lineup-week") return answer(200, W.future ? { ...FX.current_lineup_week, future_lineups: true } : FX.current_lineup_week);
     if (p === "/api/cap-penalty/preview") return answer(200, FX.cap_penalty);
     if (T === "league") return answer(200, W.league || FX.league);
@@ -765,6 +774,84 @@ test("Empty lineup: a team MFL's answer leaves out, or gives no players for, is 
   tx = await scoresTx(b);
   t.match(head(tx), /Gride 4-7 0\.0 Lineup unavailable Win chance –$/, "MFL's score stays; only the lineup is unknown");
 });
+
+// Keith 2026-12-08 (fix #2): "When I change a starter, show 'Unsaved changes' and keep Submit pinned at the bottom while I scroll ... Keep the
+// unsaved indicator until UPS confirms the save on MFL. If I undo my edits and return to the saved lineup, clear the indicator."
+const dockOf = (h) => (/<div class="ldock"[\s\S]*?(?=<nav)/.exec(h) || [""])[0];
+const lineupScreen = async () => { const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "team" }); await tick(80); return a; };
+// bench the first starter the planner lets go: returns { slot, pid }
+async function benchOne(a) {
+  for (const m of [...a.html().matchAll(/data-act="plan" data-v="([^"]+)"/g)]) {
+    await a.click({ "data-act": "plan", "data-v": m[1] });
+    const who = /data-act="planbench"/.test(a.html()) ? /aria-label="Plan a lineup change"[\s\S]*?Now: ([^(]+) \(/.exec(a.html()) : null;
+    if (!who) { await a.click({ "data-act": "close" }); continue; }
+    await a.click({ "data-act": "planbench" });
+    return { slot: m[1], name: who[1].trim() };
+  }
+  throw new Error("no starter could be benched");
+}
+async function putBack(a, was) {
+  await a.click({ "data-act": "plan", "data-v": was.slot });
+  const pid = [...a.html().matchAll(/data-act="planpick" data-v="(\d+)" aria-label="([^"]*)"/g)].find((m) => m[2].startsWith(was.name))[1];
+  await a.click({ "data-act": "planpick", "data-v": pid });
+}
+const send = async (a, mode) => { a.W.saveMode = mode; await a.click({ "data-act": "submit" }); await tick(120); await a.click({ "data-act": "resultok" }); await tick(40); };
+
+test("Unsaved lineup: a changed starter shows the pinned bar between the list and the navigation; putting him back, or Undo, clears it", async () => {
+  const a = await lineupScreen();
+  t.equal(dockOf(a.html()), "", "nothing changed: no bar");
+  const was = await benchOne(a);
+  let d = dockOf(a.html());
+  t.match(text(d), /Unsaved changes 1 change Undo Submit Lineup/);
+  t.match(a.html(), /<\/div><\/div><div class="ldock" role="status">[\s\S]*?<\/div><nav class="bar4"/, "after the scrolling area, before the bottom navigation: it covers neither");
+  t.equal((a.html().match(/data-act="submit"/g) || []).length, 1, "one Submit");
+  await putBack(a, was);
+  t.equal(dockOf(a.html()), "", "back to the saved lineup by hand");
+  await benchOne(a); await a.click({ "data-act": "planreset" });
+  t.equal(dockOf(a.html()), "", "Undo");
+  t.equal(a.W.posts.length, 0, "nothing sent");
+});
+
+test("Unsaved lineup: a save MFL's read-back matches clears the bar", async () => {
+  const a = await lineupScreen(); await benchOne(a);
+  await send(a, "ok");
+  t.equal(a.W.posts.filter((p) => p.path === "/api/submit-lineup").length, 1);
+  t.equal(dockOf(a.html()), "");
+});
+
+test("Unsaved lineup: while the save is on its way the bar says so, can't be sent twice, and the lineup can't be edited", async () => {
+  const a = await lineupScreen(); const was = await benchOne(a);
+  let done; a.W.saveGate = new Promise((r) => { done = r; }); a.W.saveMode = "ok";
+  await a.click({ "data-act": "submit" }); await tick(60);
+  t.match(text(dockOf(a.html())), /Unsaved changes 1 change Undo Submitting…/);
+  t.match(dockOf(a.html()), /data-act="planreset" disabled/); t.match(dockOf(a.html()), /data-act="submit" disabled/);
+  await a.click({ "data-act": "plan", "data-v": was.slot }); t.doesNotMatch(a.html(), /aria-label="Plan a lineup change"/);
+  done(); await tick(120); await a.click({ "data-act": "resultok" });
+  t.equal(dockOf(a.html()), "");
+});
+
+test("Unsaved lineup: a save that can't be confirmed, a refusal and a different lineup on MFL all keep the bar and the change; a later confirmed save clears it", async () => {
+  for (const [mode, said] of [["unsure", /Couldn’t confirm the last send\. Check on MFL/], ["refuse", /Not saved: the last send didn’t go through\./], ["different", /MFL shows a different lineup\./]]) {
+    const a = await lineupScreen(); await benchOne(a);
+    await send(a, mode);
+    t.match(text(dockOf(a.html())), /Unsaved changes 1\d? changes? Undo Submit Lineup/, mode + ": still unsaved");
+    t.match(text(dockOf(a.html())), said, mode);
+    await a.click({ "data-act": "nav", "data-v": "home" });
+    t.match(a.html(), /aria-label="Lineup changes not submitted"/, mode + ": leaving still asks");
+    await a.click({ "data-act": "leavestay" });
+    await send(a, "ok");
+    t.equal(dockOf(a.html()), "", mode + ": then confirmed");
+  }
+});
+
+test("Unsaved lineup: the same starters in other slots is the saved lineup (MFL keeps no slot)", () => {
+  const { createRequire } = NODE_MODULE; const PL = createRequire(import.meta.url)(path.join(SRC, "lib/planner.js"));
+  t.equal(PL.playerChanges({ WR1: "1", FLX: "2" }, { WR1: "2", FLX: "1" }), 0);
+  t.equal(PL.playerChanges({ WR1: "1", FLX: "2" }, { WR1: "3", FLX: "2" }), 1);
+  t.equal(PL.playerChanges({ WR1: "1", FLX: "2" }, { FLX: "2" }), 1);
+  t.equal(PL.playerChanges({}, { QB: "9" }), 1);
+});
+
 
 test("Trades live in Team (Keith 2026-11-28), not League; Scores errors say so with Try again", async () => {
   const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "league" }); await tick(30);

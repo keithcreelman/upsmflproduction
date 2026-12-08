@@ -183,7 +183,7 @@ test("views: a lineup with a real problem can't be sent; an EMPTY one can't eith
   t.match(appJs, /if \(!starters\.length\) return;/, "doSubmit refuses it too");
   t.equal(PL.validate(S2, tm, {}).problems, 0);
   const sending = Object.assign({}, S2, { submit: { state: "sending", fid: tm.id } });
-  t.ok(V.submitBar(sending, tm, PL.draftOf(sending, tm)).includes('data-act="submit" disabled'), "not twice while sending");
+  t.ok(V.submitDock(sending, tm, PL.draftOf(sending, tm)).includes('data-act="submit" disabled'), "not twice while sending");
 });
 
 test("views: the result is a big pop-up like the classic app's (✓ green / ✕ red with Why and a hint / ! amber), closed only by OK; the leave sheet; the Preview build is unchanged", async () => {

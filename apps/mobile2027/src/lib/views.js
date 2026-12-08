@@ -387,7 +387,7 @@
     var shown = D && D.planned ? PL.lineupOf(S, t, D.draft) : lineup;
     if (noSubmission(shown)) return null;
     var starterIds = (shown.slots || []).filter(function (x) { return x.player; }).map(function (x) { return String(x.player.id); }).concat((shown.extra || []).map(function (p) { return String(p.id); }));
-    return S.scoresUi.lineupLive(S, { injuryChip: R.injuryChip, assignSlots: R.assignSlots }, t.id, t.players.map(function (p) { return String(p.id); }), D && D.planned ? starterIds : null);
+    return S.scoresUi.lineupLive(S, { injuryChip: R.injuryChip, assignSlots: R.assignSlots }, t.id, t.players.map(function (p) { return String(p.id); }), D && D.unsaved ? starterIds : null);
   }
   function rowProj(S, p, wk, live) {
     var lv = live && live.state === "ok" && wk === S.model.week ? live.players[p.id] : null;
@@ -435,25 +435,44 @@
   function submitBar(S, t, D) {
     var me = S.me || {}, own = !!(me.signedIn && me.fid === t.id), last = S.submit && S.submit.fid === t.id ? S.submit : null;
     // the result itself is the pop-up (resultSheet); the bar only says a submit is on its way
-    var res = last && last.state === "sending" ? '<div class="card planc" role="status"><b>Submitting…</b></div>' : "";
+    var sending = !!(last && last.state === "sending"), res = "";
     // F10: another team, or nobody signed in, has no planner. Signed out says once how to sign in; another team says nothing.
     if (!D) return res + (S.me && S.me.state !== "loading" && !me.signedIn && S.view === "lineup" ? '<div class="ex pad plh">' + F.signIn("change your lineup") + "</div>" : "");
     if (!D.ok) return res + '<div class="ex pad">Lineup changes are off for this team: ' + esc(D.why) + ".</div>";
     var who = own ? "" : "You can submit only your own team’s lineup.", fut = PL.isFuture(S), fw = PL.planWeek(S);
     var projOk = !!(S.intel && S.intel.proj && S.model && S.intel.proj[S.model.week] && S.intel.proj[S.model.week].state === "ok");   // this week
     // F5 (Keith 2026-11-26): fills the best legal lineup by projected points as a plan to review; nothing is sent until Submit Lineup
-    var opt = own && !fut ? '<button class="btn blk" data-act="optimal"' + (projOk && !(last && last.state === "sending") ? "" : " disabled") + ">MFL Optimal Starters</button>" + (projOk ? "" : '<div class="ex">Projections not loaded.</div>') : "";
+    var opt = own && !fut ? '<button class="btn blk" data-act="optimal"' + (projOk && !sending ? "" : " disabled") + ">MFL Optimal Starters</button>" + (projOk ? "" : '<div class="ex">Projections not loaded.</div>') : "";
     var note = S.optNote && S.optNote.fid === t.id ? '<div class="ex" role="status">' + esc(S.optNote.text) + "</div>" : "";
     // a future week MFL holds no lineup for starts EMPTY; copying this week's is an option (Keith 2026-11-28), and leaves out players who can't start then
     var copyBtn = own && fut && D.from === "none" && !D.planned ? '<button class="btn blk" data-act="plancopy">Copy Week ' + S.model.week + " lineup</button>" : "";
     var copied = S.copyNote && S.copyNote.fid === t.id && S.copyNote.week === fw && S.copyNote.left.length ? '<div class="ex wn">Left out: ' + esc(S.copyNote.left.map(function (x) { return x.name + " (" + x.why + ")"; }).join(" · ")) + ".</div>" : "";
-    if (!D.planned) return res + '<div class="ex pad plh">' + esc(own ? (fut && D.from === "none" ? "Tap a bench player’s badge to add a starter, or copy this week’s lineup." : "Tap a badge to change your lineup.") : who) + "</div>" + note + copyBtn + opt;
+    // Keith 2026-12-08 (fix #2): Submit and Undo are on the bar pinned above the bottom navigation (submitDock), not in the page
+    if (!D.unsaved) return res + '<div class="ex pad plh">' + esc(own ? (fut && D.from === "none" ? "Tap a bench player’s badge to add a starter, or copy this week’s lineup." : "Tap a badge to change your lineup.") : who) + "</div>" + note + copyBtn + opt;
+    return res + (who ? '<div class="ex">' + esc(who) + "</div>" : "") + copied + note + opt;
+  }
+  // Keith 2026-12-08 (fix #2): "When I change a starter, show 'Unsaved changes' and keep Submit pinned at the bottom while I scroll ... Keep the
+  // unsaved indicator until UPS confirms the save on MFL." It takes its own space under the list, so it covers no row and not the navigation.
+  function submitDock(S, t, D) {
+    if (!D || !D.ok || !D.unsaved) return "";
+    var me = S.me || {}, own = !!(me.signedIn && me.fid === t.id), fut = PL.isFuture(S), fw = PL.planWeek(S);
     // Keith 2026-11-26 ("A"): MFL's lineup import requires at least one starter ("Missing Starters"), so an empty lineup can't be sent
-    var v = PL.validate(S, t, D.draft), sending = !!(last && last.state === "sending"), empty = !v.filled, can = own && !v.problems && !sending && !empty;
-    return res + '<div class="card planc" role="status"><div class="plt"><b>' + plural(D.changed.length, "change", "changes") + '</b><span class="plb"><button class="btn" data-act="planreset">Undo</button>' +
-      '<button class="btn pri" data-act="submit"' + (can ? "" : " disabled") + ">" + (sending ? "Submitting…" : fut ? "Set Week " + fw + " lineup" : "Submit Lineup") + "</button></span></div>" +
-      (v.problems ? '<div class="ex wn">' + esc(v.errors.join(" · ")) + "</div>" : empty ? '<div class="ex wn">MFL needs at least one starter.</div>' : v.filled < v.total ? '<div class="ex">Short lineup: ' + v.filled + " of " + v.total + " starters.</div>" : "") +
-      (who ? '<div class="ex">' + esc(who) + "</div>" : "") + copied + note + "</div>" + opt;
+    var v = PL.validate(S, t, D.draft), sending = !!(S.submit && S.submit.fid === t.id && S.submit.state === "sending"), empty = !v.filled, can = own && !v.problems && !sending && !empty;
+    var why = v.problems ? v.errors.join(" · ") : empty ? "MFL needs at least one starter." : "", short = !why && v.filled < v.total ? "Short lineup: " + v.filled + " of " + v.total + " starters." : "";
+    var n = D.note, link = n && n.link && /^https:\/\/www48\.myfantasyleague\.com\//.test(n.link) ? ' <a class="link" href="' + esc(n.link) + '" target="_blank" rel="noopener noreferrer">' + esc(n.linkText || "Check on MFL") + "</a>" : "";
+    return '<div class="ldock" role="status"><div class="ldt"><b>Unsaved changes</b><small class="mu">' + plural(D.players, "change", "changes") + "</small></div>" +
+      '<div class="ldb"><button class="btn" data-act="planreset"' + (sending ? " disabled" : "") + '>Undo</button><button class="btn pri" data-act="submit"' + (can ? "" : " disabled") + ">" + (sending ? "Submitting…" : fut ? "Set Week " + fw + " lineup" : "Submit Lineup") + "</button></div>" +
+      (n && !sending ? '<div class="ldx wn">' + esc(n.text) + link + "</div>" : "") +
+      (why ? '<div class="ldx wn">' + esc(why) + "</div>" : short ? '<div class="ldx mu">' + short + "</div>" : "") + "</div>";
+  }
+  // Which team and week the bar belongs to: the signed-in owner's own Lineup, this week or a later one
+  function lineupDock(S) {
+    if (!S.submitMode || !S.model || S.tab !== "team" || S.sub !== "roster" || S.view !== "lineup" || S.load.core === "loading") return "";
+    var t = team(S), me = S.me || {}; if (!t || !me.signedIn || me.fid !== t.id) return "";
+    var sel = R.weekInfo(S); if (sel.past || !R.lineupCoherence(S, t).ok) return "";
+    if (sel.cur && sel.sel > sel.cur) return S.futureOk ? submitDock(S, t, PL.draftOf(S, t)) : "";
+    var cur = R.viewWeek(S).cur, lineup = t.lineup.state === "ok" ? R.lineupFor(S, t, cur) : null;
+    return lineup && lineup.state === "ok" ? submitDock(S, t, PL.draftOf(S, t)) : "";
   }
   function planBar(S, t, D) {
     if (S.submitMode) return submitBar(S, t, D);
@@ -1265,8 +1284,9 @@
     else if (!on && S.sheet === "planfor" && S.model) layer = planForSheet(S);
     else if (!on && S.sheet === "leave" && S.model) layer = leaveSheet(S);
     else if (!on && S.sheet === "result" && S.model && S.submit) layer = resultSheet(S);
-    return envBar(S) + screen + nav(S) + layer;
+    var dock = !on && !(FDUI && S.fd.open) ? lineupDock(S) : "";
+    return envBar(S) + screen + dock + nav(S) + layer;
   }
 
-  return { app: app, dropCheck: dropCheck, teamScreen: teamScreen, profile: profile, contractTab: contractTab, aboutSheet: aboutSheet, KNOWN_ISSUES: KNOWN_ISSUES, teamSheet: teamSheet, weekSheet: weekSheet, rosterBody: rosterBody, isOpen: isOpen, NAVS: NAVS, planSheet: planSheet, planForSheet: planForSheet, lineupLiveFor: lineupLiveFor, rowProj: rowProj, leaveSheet: leaveSheet, submitBar: submitBar, resultSheet: resultSheet, movesFor: movesFor, moveSheet: moveSheet, PLAN_LABEL: PLAN_LABEL };
+  return { app: app, dropCheck: dropCheck, teamScreen: teamScreen, profile: profile, contractTab: contractTab, aboutSheet: aboutSheet, KNOWN_ISSUES: KNOWN_ISSUES, teamSheet: teamSheet, weekSheet: weekSheet, rosterBody: rosterBody, isOpen: isOpen, NAVS: NAVS, planSheet: planSheet, planForSheet: planForSheet, lineupLiveFor: lineupLiveFor, rowProj: rowProj, leaveSheet: leaveSheet, submitBar: submitBar, submitDock: submitDock, resultSheet: resultSheet, movesFor: movesFor, moveSheet: moveSheet, PLAN_LABEL: PLAN_LABEL };
 });
