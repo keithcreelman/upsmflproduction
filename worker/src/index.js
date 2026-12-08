@@ -69,6 +69,7 @@ import { runLineupDmSweep, runLineupBooking, runLineupBookingFastPath, runLineup
 import { sendLineupCorrectionDm } from "./lineup_correction.js";
 import { listLineupCases, recordLineupRuling, previewLineupNotice, postLineupNotice, verifyLineupSanction, verifyInjuryThread, runLineupAutoPublish, alertMassBooking, alertBookingSkips, previewStandingRule } from "./lineup_rulings.js";
 import { checkForfeitedPicks, reconcileForfeitedPicks, selectForfeitedPick, markForfeitedPicks } from "./lineup_forfeits.js";
+import { faaFinalized } from "./auction_results.js";
 import { checkMymEligibility, mymSeasonUses, MYM_MAX_PER_SEASON, MYM_WINDOW_DAYS, MYM_COUNT_UNREADABLE_DETAIL } from "./mym_guard.js";
 import { OWNER_EXT_PATHS, ownerExtensionEnabled, buildOptions, countLoaded, getRun, submitOwnerExtension, ownerExtensionStatus, releaseOwnerExtension, HISTORY_GUARD, historyMark } from "./owner_extension.js";
 import { OWNER_MYM_PATHS, ownerMymEnabled, buildMymOptions, getMymRun, readMymRun, teamMymCount, submitOwnerMym, ownerMymStatus, releaseOwnerMym, MYM_HISTORY_GUARD, mymHistoryMark } from "./owner_mym.js";
@@ -20123,6 +20124,7 @@ const upsWorker = {
         // Reports › Lineup check (Keith 2026-12-04): 12 MFL lineup reads + a few small D1 reads per miss, so one copy per 5 minutes.
         ["/api/lineup-check", 300],
         ["/api/mym-used", 300],
+        ["/api/auction-results", 3600],
       ]);
       const STAT_CACHE_PATHS = new Set(STAT_CACHE_TTL.keys());
       let statCacheKey = null;
@@ -20450,6 +20452,24 @@ const upsWorker = {
           const used = {};
           for (const fid of Object.keys(players)) used[fid] = players[fid].length;
           return statOk({ ok: true, season: muSeason, max: MYM_MAX_PER_SEASON, used, players });
+        } catch (e) {
+          return jsonOut(500, { ok: false, error: String(e && e.message || e) });
+        }
+      }
+
+      // ── GET /api/auction-results?L=&YEAR= ── (Reports › Auction value, Keith 2026-12-05)
+      // The FA Auction wins that became contracts (auction_results.js; the July 15-17 test run is not among them). Read-only; an hour at the
+      // edge (an auction's results don't change). Unreadable -> 503, never an empty list.
+      if (path === "/api/auction-results" && request.method === "GET") {
+        try {
+          if (!env.UPS_MFL_DB) return jsonOut(503, { ok: false, reason: "D1 not bound" });
+          const arLeague = safeStr(L).replace(/\D/g, "");
+          if (!arLeague) return jsonOut(400, { ok: false, error: "L required" });
+          const arSeason = parseInt(String(YEAR || ""), 10);
+          if (!(arSeason > 2000)) return jsonOut(400, { ok: false, error: "YEAR required" });
+          const faa = await faaFinalized(env, { season: arSeason, leagueId: arLeague });
+          if (!faa) return jsonOut(503, { ok: false, error: "unreadable", note: "The auction results couldn't be read right now; nothing was guessed." });
+          return statOk({ ok: true, season: arSeason, faa });
         } catch (e) {
           return jsonOut(500, { ok: false, error: String(e && e.message || e) });
         }
