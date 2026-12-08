@@ -387,7 +387,7 @@
     var shown = D && D.planned ? PL.lineupOf(S, t, D.draft) : lineup;
     if (noSubmission(shown)) return null;
     var starterIds = (shown.slots || []).filter(function (x) { return x.player; }).map(function (x) { return String(x.player.id); }).concat((shown.extra || []).map(function (p) { return String(p.id); }));
-    return S.scoresUi.lineupLive(S, { injuryChip: R.injuryChip, assignSlots: R.assignSlots }, t.id, t.players.map(function (p) { return String(p.id); }), D && D.unsaved ? starterIds : null);
+    return S.scoresUi.lineupLive(S, { injuryChip: R.injuryChip, assignSlots: R.assignSlots }, t.id, t.players.map(function (p) { return String(p.id); }), (D && D.unsaved) || t.lineup.sent ? starterIds : null, !!(D && D.unsaved));
   }
   function rowProj(S, p, wk, live) {
     var lv = live && live.state === "ok" && wk === S.model.week ? live.players[p.id] : null;

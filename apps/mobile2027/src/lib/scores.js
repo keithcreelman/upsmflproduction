@@ -885,7 +885,8 @@
   function noteFinalsNow(S) { if (S.sc) atCurrent(S, function () { noteFinals(S); }); }
   var LU_TAG = { live: ["Live", "lv"], ot: ["Live", "lv"], end: ["End Q4", "en"], final: ["Final", "fn"] };
   // ids: the players drawn. planned: the starter ids of a change not yet submitted, else null.
-  function lineupLive(S, h, fid, ids, planned) {
+  function sameIds(ids, players) { return ids.length === players.length && players.every(function (p) { return ids.indexOf(p.pid) >= 0; }); }
+  function lineupLive(S, h, fid, ids, planned, unsaved) {
     if (!S.sc || !curWeek(S)) return null;
     return atCurrent(S, function () {
       var r = S.sc.live, c = ctx(S, h), t = c ? c.team(fid) : null;
@@ -909,8 +910,9 @@
       var starters = planned ? planned.map(function (id) { return by[id] || null; }) : t.starters;
       out.without = projReady(S) ? starters.filter(function (p) { return !p || !hasProj(S, p.pid); }).length : 0;
       if (!projReady(S)) out.proj = "Proj –";
-      else if (!planned) out.proj = teamProj(S, t);   // the Scores header's own words and number
-      else out.proj = "Proj " + f1(starters.reduce(function (n, p) { return n + (p ? p.projFinal - p.live : 0); }, t.live)) + " with your changes";
+      // after a send (planned, nothing unsaved) the feed may still hold the earlier starters; the total then follows the lineup on screen
+      else if (!planned || (!unsaved && sameIds(planned, t.starters))) out.proj = teamProj(S, t);   // the Scores header's own words and number
+      else out.proj = "Proj " + f1(starters.reduce(function (n, p) { return n + (p ? p.projFinal - p.live : 0); }, t.live)) + (unsaved ? " with your changes" : "");
       return out;
     });
   }

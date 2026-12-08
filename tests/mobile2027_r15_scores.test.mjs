@@ -819,6 +819,20 @@ test("Unsaved lineup: a save MFL's read-back matches clears the bar", async () =
   t.equal(dockOf(a.html()), "");
 });
 
+test("Unsaved lineup: after a confirmed save the starters' projection follows the saved lineup, though the score feed still holds the old one", async () => {
+  const a = await lineupScreen();
+  const card = () => (/<div class="card lscore">[\s\S]*?<\/small><\/div><\/div>/.exec(a.html()) || [""])[0];
+  const proj = () => (/Proj ([0-9.]+)/.exec(text(card())) || [])[1];
+  const before = proj(); t.ok(before, "a projected total is shown");
+  await benchOne(a);
+  const planned = proj(); t.notEqual(planned, before); t.match(text(card()), /with your changes/);
+  const reads = () => a.W.liveReads.length, n = reads();
+  await send(a, "ok");
+  t.equal(proj(), planned, "the saved lineup's number, not the one from before the send");
+  t.doesNotMatch(text(card()), /with your changes/);
+  t.ok(reads() > n, "the scores are read again after a confirmed save");
+});
+
 test("Unsaved lineup: while the save is on its way the bar says so, can't be sent twice, and the lineup can't be edited", async () => {
   const a = await lineupScreen(); const was = await benchOne(a);
   let done; a.W.saveGate = new Promise((r) => { done = r; }); a.W.saveMode = "ok";

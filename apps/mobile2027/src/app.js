@@ -1022,7 +1022,7 @@
       }
       if (shows) {
         // MFL's answer is now the saved lineup: this week's from the answer, a later week's re-read
-        if (!future) t.lineup = { state: "ok", count: r.starters.length, ids: r.starters.slice() };
+        if (!future) { t.lineup = { state: "ok", count: r.starters.length, ids: r.starters.slice(), sent: true }; scLoad(true); }   // sent: the score feed may still hold the lineup from before the send
         else { S.intel.wk[wk] = null; intelRead(S.intel.wk, wk, function (f) { return loader.loadWeekly(wk, f); }, true); }
       }
       S.afterResult = then && r.state === "confirmed" ? then : null;
