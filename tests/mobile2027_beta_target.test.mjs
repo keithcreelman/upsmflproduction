@@ -29,7 +29,7 @@ test("beta target: production worker and league, live data, the write module; pr
   const cfg = fs.readFileSync(path.join(out, "config.js"), "utf8");
   t.match(cfg, /\n  workerBase: "https:\/\/upsmflproduction\.keith-creelman\.workers\.dev",/);
   t.match(cfg, /\n  leagueId: "74598",/); t.match(cfg, /\n  data: "live",/); t.match(cfg, /\n  mode: "beta"/);
-  t.match(cfg, /\n  nflRoutes: false,/, "test-only routes off until the production worker has them");
+  t.match(cfg, /\n  nflRoutes: true,/, "NFL scores, box scores and scoring settings on (#1543, Keith 2026-12-08; the production worker has those reads)");
   t.match(cfg, /\n  newsRoutes: true,/, "player news and depth on (Keith 2026-12-03; the production worker has those routes)");
   t.match(cfg, /\n  savedCopy: true,/, "the saved copy of the league data on (Keith 2026-12-03, site review decision 3)");
   t.match(cfg, /\n  idempotencyHeader: false,/, "no header the production worker's browser rules would refuse");
