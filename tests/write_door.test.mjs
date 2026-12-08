@@ -39,6 +39,8 @@ globalThis.fetch = async (input, init = {}) => {
   if (type === "rosters") return Response.json({ rosters: { franchise: ["0001", "0003"].map((id) => ({ id, player: [{ id: id === "0001" ? "14056" : "15000", status: "TAXI_SQUAD", salary: "1000" }] })) } });
   if (type === "draftResults") return Response.json({ draftResults: { draftUnit: { unit: "LEAGUE", draftPick: ["0003", "0001"].map((f, i) => ({ round: "01", pick: `0${i + 1}`, franchise: f, player: "" })) } } });
   if (type === "players") return Response.json({ players: { player: [{ id: "99", name: "P, Test", position: "LB", team: "TST" }] } });
+  // A verified lineup week (Keith 2026-12-06: an unverified week refuses the lineup write): Week 13 with a game still to finish.
+  if (type === "liveScoring") return Response.json({ liveScoring: { week: "13", matchup: [{ franchise: [{ id: "0003", gameSecondsRemaining: "1800" }] }] } });
   if (/\/options$/.test(url.pathname)) return new Response(`<form action="auction_bid" method="post"><input name="14056"><input name="CMT_14056"></form>`);
   return Response.json({ status: "OK" });
 };

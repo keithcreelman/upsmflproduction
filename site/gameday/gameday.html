@@ -1408,11 +1408,13 @@
     if (b && b.parentNode) b.parentNode.removeChild(b);
     if (lineupModalKeyHandler) { document.removeEventListener("keydown", lineupModalKeyHandler); lineupModalKeyHandler = null; }
   }
-  function showLineupModal(kind, title, body, detail) {
+  function showLineupModal(kind, title, body, detail, hint) {
     closeLineupModal();
     if (RM) {
       // The shared big dialog (site/shared/lineup_result_modal.js): success or failure, the reason, one OK that must be pressed.
       var ok = kind === "ok", why = ok ? { reason: detail || "", hint: "" } : RM.explain(detail);
+      // A caller that knows the right next step passes its own hint ("" = none) instead of RM.explain's generic one.
+      if (typeof hint === "string") why.hint = hint;
       RM.show({ ok: ok, title: title, body: body, reason: why.reason, hint: why.hint, anchor: document.getElementById("gd-submit") || document.getElementById("gd-content") });
       return;
     }
@@ -1506,9 +1508,19 @@
           STATE.message = { kind: "err", text: String(err) };
           // A failed submit is MORE important to notice than a successful one —
           // silently leaving a stale lineup in for kickoff is the costly case.
-          outcome = { kind: "err", title: "Lineup NOT submitted",
-                      body: "MFL rejected it — your lineup is unchanged. Fix the issue below and submit again.",
-                      detail: String(err) };
+          // Keith 2026-12-06: the worker refuses BEFORE MFL when it can't verify the week (or the page's week isn't MFL's week), so
+          // "MFL rejected it" would be wrong: nothing reached MFL.
+          var weekRefused = /^week_(unverified|changed)$/.test(String(resp.body && resp.body.code || "")), weekCode = String(resp.body && resp.body.code || "");
+          // Keith 2026-12-06 (#1648 review): a week rollover shows what Classic shows: nothing was sent, and the worker's reason with the real
+          // weeks ("Week 13 is over; MFL is now on Week 14. ... Reload to set your Week 14 lineup."). No generic "Fix the issue and submit
+          // again": submitting again before a reload is refused again. This error only; week_unverified keeps the generic hint.
+          outcome = weekRefused
+            ? { kind: "err", title: "Lineup NOT sent",
+                body: "Nothing was sent to MFL, so your lineup there is unchanged.", detail: String(err),
+                hint: weekCode === "week_changed" ? "" : undefined }
+            : { kind: "err", title: "Lineup NOT submitted",
+                body: "MFL rejected it — your lineup is unchanged. Fix the issue below and submit again.",
+                detail: String(err) };
         }
       })
       .catch(function (e) {
@@ -1523,7 +1535,7 @@
       .then(function () {
         STATE.submitting = false;
         rerender();
-        if (outcome) showLineupModal(outcome.kind, outcome.title, outcome.body, outcome.detail);
+        if (outcome) showLineupModal(outcome.kind, outcome.title, outcome.body, outcome.detail, outcome.hint);
       });
   }
 
