@@ -181,7 +181,9 @@
     var rows = opps.map(function (o, i) {
       return '<button class="scmini scminib" data-act="schome" data-v="' + esc(fid + "|" + oppIds[i]) + '" aria-label="' + esc("Open the game vs " + o.name) + '"><span class="in">vs ' + esc(o.name) + (lineupState(o) === "set" ? "" : '<small class="scnl">' + LINEUP_WORDS[lineupState(o)] + "</small>") + '</span><span class="scn">' + score(me) + "–" + score(o) + "<small class=\"mu\">" + (bothSet(me, o) && projReady(S) ? "Proj " + f1(me.projFinal) + "–" + f1(o.projFinal) : projWords(S, me) === "–" && projWords(S, o) === "–" ? "Proj –" : "Proj " + projWords(S, me) + " vs " + projWords(S, o)) + "</small></span>" + pill(muOutcome(S, c, me, o)) + '<span class="lgchev" aria-hidden="true"></span></button>';
     }).join("");
-    return '<div class="card bandc sccard">' + head + '<div class="scme"><span class="in"><b>' + esc(me.name) + '</b><small class="' + (lineupState(me) === "set" ? "mu" : "scnl") + '">' + teamProj(S, me) + (opps.length && (rec.w || rec.l || rec.t) ? " · this week " + rec.str : "") + '</small></span><span class="scbig">' + score(me) + "</span></div>" +
+    // fix #5: signed out, the card says the team on it is one being browsed
+    var browse = S.submitMode && S.writes !== false && S.me && S.me.state !== "loading" && !S.me.signedIn ? '<div class="ex scbrowse">You’re not signed in. Browsing:</div>' : "";
+    return '<div class="card bandc sccard">' + head + browse + '<div class="scme"><span class="in"><b>' + esc(me.name) + '</b><small class="' + (lineupState(me) === "set" ? "mu" : "scnl") + '">' + teamProj(S, me) + (opps.length && (rec.w || rec.l || rec.t) ? " · this week " + rec.str : "") + '</small></span><span class="scbig">' + score(me) + "</span></div>" +
       (rows || '<div class="ex">No opponent this week.</div>') + btn("scopen", "btn pri blk", "", "Open scores") + "</div>";
   }
   function home(S, h) {
@@ -601,7 +603,8 @@
     // the viewed team's players in this game, with their fantasy points (MFL live scoring)
     var c = ctx(S, h), me = c ? c.team(viewFid(S)) : null, codes = [a.code, b.code];
     var mine = me ? me.starters.map(function (p) { return { p: p, start: true }; }).concat((me.bench || []).map(function (p) { return { p: p, start: false }; })).filter(function (x) { return codes.indexOf(F.commonCode(x.p.nfl || "")) >= 0; }) : [];
-    if (mine.length) out += '<div class="card bandc"><h2 class="band"><span class="in">Your players in this game</span></h2>' + mine.map(function (x) {
+    var own = !!(S.me && S.me.signedIn && me && S.me.fid === viewFid(S));   // fix #5: "Your" only for the signed-in team
+    if (mine.length) out += '<div class="card bandc"><h2 class="band"><span class="in">' + (own ? "Your players in this game" : esc(me.name) + " players in this game") + "</span></h2>" + mine.map(function (x) {
       return '<div class="txl"><span class="in">' + btn("card", "plk", ' data-pid="' + esc(x.p.pid) + '" data-x="1"', esc(short(x.p.name))) + ' <small class="mu">' + esc(posText(x.p.pos) + " · " + F.commonCode(x.p.nfl || "") + (x.start ? "" : " · bench")) + '</small></span><b class="nw">' + f1(x.p.live) + " pts</b></div>";
     }).join("") + "</div>";
     // each team's lines

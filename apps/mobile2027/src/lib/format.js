@@ -149,7 +149,10 @@
   // that says how to sign in, who is signed in, and Sign out). `what` is plain text.
   // Keith 2026-12-06 (roadmap item 4): the sign-in path stays 1.0 -> its link. These names are the ones on screen: the button 1.0's footer puts on MFL's
   // league pages, and the one in 1.0's settings (the gear on Home). MFL's home page has no 2.0 link of its own.
-  var SIGNIN_HOW = "On this phone, open your league on MFL while logged in and tap “Switch to App View.” In the app that opens, tap the gear on Home, then “Open UPS 2.0 (Beta).” This phone then stays signed in.";
+  // Keith 2026-12-08 (fix #5): "open MFL on your phone → Switch to App View → gear → Open UPS 2.0 (Beta)". The sign-in is kept by the browser it was
+  // done in, so nothing here says the phone stays signed in.
+  var SIGNIN_STEPS = ["Open MFL on your phone and log in.", "Tap “Switch to App View.”", "Tap the gear on Home.", "Tap “Open UPS 2.0 (Beta).”"];
+  var SIGNIN_HOW = "Open MFL on your phone and log in, tap “Switch to App View,” tap the gear on Home, then “Open UPS 2.0 (Beta).”";
   var SIGNIN_EXPIRED = "Your sign-in expired. Sign in again.";
   // Item 6 (Keith 2026-12-06): "Say what happened and what the owner can do next. Keep rule refusals, operational errors, and uncertain results
   // distinct." A change the server did not accept is one of three things, and they are never worded alike:
@@ -200,5 +203,5 @@
   var VIEW_ONLY = false;
   function setViewOnly(v) { VIEW_ONLY = !!v; }
   function signIn(what) { return VIEW_ONLY ? "<b>View only: this review copy can’t change anything.</b>" : "<b>Sign in to " + esc(what) + '.</b> <button class="link" data-act="about">How</button>'; }
-  return { signIn: signIn, setViewOnly: setViewOnly, SIGNIN_HOW: SIGNIN_HOW, SIGNIN_EXPIRED: SIGNIN_EXPIRED, UNSURE: UNSURE, ownerSentence: ownerSentence, writeOutcome: writeOutcome, divName: divName, str: str, money: money, esc: esc, plain: plain, flipName: flipName, posGroup: posGroup, POS_ORDER: POS_ORDER, etStamp: etStamp, ageText: ageText, noLeague: noLeague, etRecorded: etRecorded, etRange: etRange, etKickoff: etKickoff, oppShort: oppShort, kickShort: kickShort, dateLabel: dateLabel, commonCode: commonCode };
+  return { signIn: signIn, setViewOnly: setViewOnly, SIGNIN_STEPS: SIGNIN_STEPS, SIGNIN_HOW: SIGNIN_HOW, SIGNIN_EXPIRED: SIGNIN_EXPIRED, UNSURE: UNSURE, ownerSentence: ownerSentence, writeOutcome: writeOutcome, divName: divName, str: str, money: money, esc: esc, plain: plain, flipName: flipName, posGroup: posGroup, POS_ORDER: POS_ORDER, etStamp: etStamp, ageText: ageText, noLeague: noLeague, etRecorded: etRecorded, etRange: etRange, etKickoff: etKickoff, oppShort: oppShort, kickShort: kickShort, dateLabel: dateLabel, commonCode: commonCode };
 });

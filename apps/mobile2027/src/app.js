@@ -115,6 +115,9 @@
   S.calUi = S.submitMode && U.calendar ? U.calendar : null;
   // Front Office (MFL home message 7, as site/team_operations links it): where contract actions the phone can't send yet are done (site review A-03)
   S.foUrl = "https://www48.myfantasyleague.com/" + encodeURIComponent(String(cfg.season)) + "/home/" + encodeURIComponent(String(cfg.leagueId)) + "?MODULE=MESSAGE7";
+  // fix #5 (Keith 2026-12-08): the way in from a signed-out 2.0 is MFL's own league home, where "Switch to App View" opens 1.0; the sign-in flow is unchanged
+  S.mflHomeUrl = "https://www48.myfantasyleague.com/" + encodeURIComponent(String(cfg.season)) + "/home/" + encodeURIComponent(String(cfg.leagueId));
+  S.backSeen = pref("backhelp") === "1";
   // site review B-02: Market's drop picker uses the profile's own drop check (cut price, charge season, locked by kickoff)
   S.dropCheck = U.views && U.views.dropCheck ? U.views.dropCheck : null;
   // Built here from this league and the signed-in team, never taken from an answer.
@@ -2146,6 +2149,8 @@
     else if (act === "leavesubmit") { var L0 = S.leave; S.leave = null; S.sheet = null; render(); doSubmit(function () { S.leave = L0; replayLeave(false); }); }
     else if (act === "leavediscard") replayLeave(true);
     else if (act === "leavestay") { S.leave = null; S.sheet = null; render(); }
+    else if (act === "signcheck") { checkMe(); render(true); }
+    else if (act === "backseen") { S.backSeen = true; setPref("backhelp", "1"); render(true); }
     else if (act === "signout") { if (U.submit) U.submit.signOut(); S.me = { signedIn: false, why: "Signed out" }; render(true); }
     else if (act === "hgo") {   // Home › Needs you: each row opens the screen that fixes it
       // site review A-01: the card describes the signed-in owner's team, so its rows open THAT team, not the last team browsed in Team

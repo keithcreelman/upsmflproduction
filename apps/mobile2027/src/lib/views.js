@@ -268,12 +268,43 @@
     return dest ? '<button class="hnr' + (tone ? " " + tone : "") + '" data-act="hgo" data-v="' + dest + '">' + inner + '<span class="lgchev" aria-hidden="true"></span></button>'
       : '<div class="hnr' + (tone ? " " + tone : "") + '">' + inner + "</div>";
   }
+  // ---- Keith 2026-12-08 (fix #5): how to get in, whose team a signed-out owner is looking at, and how to get back ----
+  // the sign-in itself is unchanged: MFL, then 1.0, whose gear opens 2.0 with it
+  function signedOut(S) { var me = S.me || {}; return !!(S.submitMode && S.writes !== false && !sampleOn(S) && S.me && me.state !== "loading" && !me.signedIn); }
+  var REAL = "Lineup and roster changes you send from here are real: they change your team on MFL.";
+  function signInHelp(S) {
+    return (S.mflHomeUrl ? '<a class="btn pri blk" href="' + esc(S.mflHomeUrl) + '">Sign in through UPS 1.0</a>' : "") +
+      '<ol class="steps">' + F.SIGNIN_STEPS.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ol>" +
+      '<div class="ex">Do this in the browser you’ll come back in, like Safari or Chrome.</div><div class="ex"><b>' + REAL + "</b></div>";
+  }
+  function signInCard(S) {
+    if (!signedOut(S)) return "";
+    var had = !!S.me.had;
+    return '<div class="card sicard"><h2>' + (had ? "Couldn’t confirm your sign-in" : "You’re not signed in") + "</h2>" +
+      (had ? '<div class="ex">It may have expired. Try again, or sign in through UPS 1.0 again.</div><button class="btn blk" data-act="signcheck">Try again</button>' : "") + signInHelp(S) + "</div>";
+  }
+  function returnHelp() {
+    return '<ul class="pl"><li><b>Save this page</b> in your regular browser. iPhone Safari: Share, then Add Bookmark or Add to Favorites. Android Chrome: ⋮, then the star.</li>' +
+      "<li><b>Opened inside another app?</b> Sign in again from Safari or Chrome, and save it there.</li>" +
+      "<li><b>Signed out later?</b> " + esc(F.SIGNIN_HOW) + '</li></ul><div class="ex"><b>' + REAL + "</b></div>";
+  }
+  function returnCard(S) {
+    var me = S.me || {};
+    if (!S.submitMode || S.writes === false || sampleOn(S) || !me.signedIn || S.backSeen) return "";
+    return '<div class="card sicard"><h2>Save your way back</h2>' + returnHelp() + '<button class="btn blk" data-act="backseen">Got it</button></div>';
+  }
+  function browsingLine(S) {
+    var t = signedOut(S) && S.model ? team(S) : null;
+    return t ? '<div class="ex pad browsing"><b>Not signed in.</b> You’re browsing <b>' + esc(t.name) + "</b>.</div>" : "";
+  }
+  function homeTop(S) { return signedOut(S) ? signInCard(S) + needsCard(S) : returnCard(S) + needsCard(S); }
   function needsCard(S) {
     if (!S.model) return "";
     var me = S.me && S.me.signedIn ? S.model.teams.filter(function (x) { return x.id === S.me.fid; })[0] : null, t = me || team(S);
     // Keith 2026-12-06 "hide Needs you while signed out": the card is about your team, so without it there is no card (it used to describe
     // whatever team was on screen). The one sign-in line stays (A5); while the sign-in is still being checked, nothing.
-    if (S.submitMode && !me) return !S.me || S.me.state === "loading" || S.me.signedIn ? "" : '<div class="card"><div class="ex">' + F.signIn("see your trades and bids") + "</div></div>";
+    // fix #5: signed out, the sign-in card above Needs you says it; a view-only copy keeps its one line
+    if (S.submitMode && !me) return !S.me || S.me.state === "loading" || S.me.signedIn || S.writes !== false ? "" : '<div class="card"><div class="ex">' + F.signIn("see your trades and bids") + "</div></div>";
     if (!t) return "";
     var now = [], soon = [], m = S.model, cur = R.viewWeek(S).cur;
     // this week's lineup: no lineup set, or starters Out / designated / Doubtful / on bye, and empty slots (R.attention, the Roster screen's own check)
@@ -822,7 +853,7 @@
     else if (S.sub === "trades" && TRUI) return TRUI.screen(S, { header: function () { return ""; }, scroller: function (top, inner) { return scroller(header("Team", asOfLine(S)) + tabs, inner); } });
     else if (S.sub === "cap") body = later("Cap & picks", "Not in this preview. Cap space is left out on purpose until it can be checked against the Front Office number.");
     else body = rosterBody(S);
-    return scroller(header("Team", asOfLine(S)) + tabs, body);
+    return scroller(header("Team", asOfLine(S)) + tabs, browsingLine(S) + body);
   }
   // R8: one scrolling area (#scroll) holds the heading, the sticky tabs and the screen body (#screen), so the heading scrolls away under the marker.
   function scroller(top, body) { return '<div id="scroll" class="scroll">' + top + '<div id="screen">' + body + "</div></div>"; }
@@ -1166,8 +1197,9 @@
     var me = S.me || {}, t = me.signedIn && S.model ? S.model.teams.filter(function (x) { return x.id === me.fid; })[0] : null;
     if (S.writes === false) return '<div class="card"><h2>Account</h2><div class="ex"><b>View-only review copy.</b> Sign-in is off here and nothing can be sent.</div></div>';
     if (me.state === "loading") return '<div class="card"><h2>Account</h2><div class="ex">Checking your sign-in…</div></div>';
-    if (me.signedIn) return '<div class="card"><h2>Account</h2><div class="ex">Signed in as <b>' + esc(t ? t.name : me.name || me.fid) + '</b>.</div><button class="btn blk" data-act="signout">Sign out</button></div>';
-    return '<div class="card"><h2>Account</h2><div class="ex"><b>Not signed in.</b> ' + esc(F.SIGNIN_HOW) + "</div></div>";
+    if (me.signedIn) return '<div class="card"><h2>Account</h2><div class="ex">Signed in as <b>' + esc(t ? t.name : me.name || me.fid) + "</b>.</div>" + '<button class="btn blk" data-act="signout">Sign out</button><div class="ex back"><b>Getting back in</b></div>' + returnHelp() + "</div>";
+    return '<div class="card sicard"><h2>Account</h2><div class="ex"><b>' + (me.had ? "Couldn’t confirm your sign-in. It may have expired." : "Not signed in.") + "</b></div>" +
+      (me.had ? '<button class="btn blk" data-act="signcheck">Try again</button>' : "") + signInHelp(S) + "</div>";
   }
   function aboutLive(S) {
     return '<div class="layer"><div class="scrim" data-act="close"></div><div class="sheet full" role="dialog" aria-modal="true" aria-label="Settings" tabindex="-1"><div class="grab"></div><div class="top"><h3>Settings</h3><button class="btn" data-act="close">Close</button></div>' +
@@ -1242,7 +1274,7 @@
     // Scores R15 (Keith 2026-11-28): Home's Live scoring card, and League = Scores | Standings (Test target only, lib/scores.js; Standings is #1503's lib/standview.js)
     var SCUI = S.scoresUi && S.sc ? S.scoresUi : null;
     var CALUI = S.calUi || null;   // League calendar (R23): Home's League dates card
-    var hh = { header: header, scroller: scroller, asOf: asOfLine, injuryChip: R.injuryChip, assignSlots: R.assignSlots, needs: needsCard, dates: CALUI ? function (S2) { return CALUI.card(S2, S2.intel && S2.intel.lcal, Date.now(), S2.intel && S2.intel.lcalNext, S2.model ? S2.model.season + 1 : ""); } : null };
+    var hh = { header: header, scroller: scroller, asOf: asOfLine, injuryChip: R.injuryChip, assignSlots: R.assignSlots, needs: homeTop, dates: CALUI ? function (S2) { return CALUI.card(S2, S2.intel && S2.intel.lcal, Date.now(), S2.intel && S2.intel.lcalNext, S2.model ? S2.model.season + 1 : ""); } : null };
     var SKUI = S.scheduleUi && S.sk ? S.scheduleUi : null;   // League › Schedule (Keith 2026-11-28 "League fantasy schedule"), Test target only
     var TXUI = S.txUi && S.tx ? S.txUi : null;   // League › Transactions (Keith 2026-11-28 "Transactions next"), Test target only
     var lgCur = S.lgSub === "standings" && SV ? "standings" : S.lgSub === "schedule" && SKUI ? "schedule" : S.lgSub === "transactions" && TXUI ? "transactions" : "scores";

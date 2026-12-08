@@ -232,7 +232,7 @@ test("the source holds no write verb, credential name or second transport; fetch
   t.match(read("app.js"), /createLoader\(cfg, guardedFetch\)/); // the loader is handed only the guarded one
   t.match(read("app.js"), /if \(S\.sample\.on\) return Promise\.reject/, "and the guarded one refuses while Sample mode is on");
   files.filter((f) => f !== "app.js").forEach((f) => t.doesNotMatch(read(f), /localStorage|sessionStorage/, f + " does not store anything"));
-  t.deepEqual([...read("app.js").matchAll(/setPref\("([a-z]+)"/g)].map((m) => m[1]).sort().filter((x, i, a) => a.indexOf(x) === i), ["skin", "team", "vib"]); // two display choices and the last team viewed (R6 retired the "Bench groups" choice)
+  t.deepEqual([...read("app.js").matchAll(/setPref\("([a-z]+)"/g)].map((m) => m[1]).sort().filter((x, i, a) => a.indexOf(x) === i), ["backhelp", "skin", "team", "vib"]); // that the return help was read (fix #5), two display choices and the last team viewed (R6 retired the "Bench groups" choice)
 });
 
 // ───────────────────────── 3. the model ─────────────────────────
