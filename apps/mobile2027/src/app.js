@@ -819,12 +819,13 @@
     ensureCx(false);   // the profile's Actions box shows the open contract actions on every tab
     ensurePlayerCard(String(pid), S.profile.tab);   // R33: the injury line under his name, and the Schedule and More tabs
   }
+  var ownBack = false;   // closeLayer's own history.back() while a sheet is up again: that popstate must not close the sheet (2026-12-07)
   function closeLayer() {
     var wasProfile = !!S.profile;
     S.profile = null; S.sheet = null;
-    if (wasProfile) returnFromProfile(); else render(); // draw now; the popstate that history.back() causes only has to find nothing left to close
+    if (wasProfile) returnFromProfile(); else render(); // draw now; the popstate that history.back() causes only has to find nothing left to close (or leave a returned-to sheet alone)
     restoreFocus();
-    if (wasProfile && history.state && history.state.p) { history.back(); return; }
+    if (wasProfile && history.state && history.state.p) { ownBack = !!S.sheet; history.back(); return; }
     if (wasProfile) { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* ignore */ } }
   }
   // R10: after the owner picks another team, the Performance filter stays when that team has the position; otherwise it goes back to All and
@@ -1526,11 +1527,16 @@
     else if (act === "scps") { c.ps = !c.ps; if (c.ps) projBase(false); render(true); }   // Projected standings (Keith 2026-11-28): the standings are read only when opened
     else if (act === "scpsretry") { projBase(true); render(true); }
     else if (act === "scap") { if (v === "live" || v === "proj") { c.ap = v; render(true); } }
+    else if (act === "scapfull") { S.sheet = "scap"; c.apo = ""; c.apb = false; render(); }   // All-Play table (Keith 2026-12-07), from its box
+    else if (act === "scapteam") { c.apo = c.apo === v ? "" : v; c.apb = false; render(true); }
+    else if (act === "scapbench") { c.apb = !c.apb; render(true); }
     else if (act === "scretry") scLoad(true);
-    else if (act === "scbd" && pid) { c.bd = pid; S.sheet = "scbd"; render(); scDetail(pid, false); }   // Keith 2026-11-28: tap a score for its stats
+    else if (act === "scbd" && pid) { var apEl = S.sheet === "scap" && document.querySelector ? document.querySelector(".layer .sheet") : null; c.back = S.sheet === "scap" ? { top: apEl ? apEl.scrollTop : 0 } : null; c.bd = pid; S.sheet = "scbd"; render(); scDetail(pid, false); }   // Keith 2026-11-28: tap a score for its stats
     else if (act === "scbdretry" && c.bd) scDetail(c.bd, true);
-    else if (act === "scbdclose") { c.bd = null; S.sheet = null; render(); }
-    else if (act === "scprof" && pid) { var scBack = { sheet: S.sheet, scbd: c.bd }; c.bd = null; S.sheet = null; openProfile(pid, false, true); if (S.ret) { S.ret.sheet = scBack.sheet; S.ret.scbd = scBack.scbd; } }   // A7: Close returns to the stat sheet
+    else if (act === "scbdclose") {   // a stat sheet opened from All-Play closes back to it, where the owner was
+      var back = c.back; c.back = null; c.bd = null; S.sheet = back ? "scap" : null; render();
+      var apBack = back && document.querySelector ? document.querySelector(".layer .sheet") : null; if (apBack) apBack.scrollTop = back.top; }
+    else if (act === "scprof" && pid) { var scEl = S.sheet && document.querySelector ? document.querySelector(".layer .sheet") : null, scBack = { sheet: S.sheet, scbd: c.bd, top: scEl ? scEl.scrollTop : 0 }; c.bd = null; S.sheet = null; openProfile(pid, false, true); if (S.ret) { S.ret.sheet = scBack.sheet; S.ret.scbd = scBack.scbd; S.ret.sheetTop = scBack.top; } }   // A7: Close returns to the stat sheet
   }
   // One player's MFL Detailed Results for the lineup week: read once per week and player (a live game's lines are read again after 60 s)
   function scDetail(pid, force, quiet) {
@@ -1964,6 +1970,7 @@
     if (r && r.sheet) { S.sheet = r.sheet; if (r.scbd !== undefined && S.sc) S.sc.bd = r.scbd; }
     render();
     var scr = document.getElementById("scroll"); if (r && scr) scr.scrollTop = r.top;
+    var sheetEl = r && r.sheet && r.sheetTop && document.querySelector ? document.querySelector(".layer .sheet") : null; if (sheetEl) sheetEl.scrollTop = r.sheetTop;   // and where he was in that sheet
   }
   function restoreFocus() {
     if (!S.lastFocusPid) return;
@@ -1972,6 +1979,7 @@
   }
   window.addEventListener("popstate", function () {
     var h = hashState();
+    if (ownBack) { ownBack = false; if (!h.p) { restoreFocus(); return; } }
     if (h.p && !S.profile && mkBuilding()) { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* stays */ } S.mk.leave = { act: "back", v: "" }; S.sheet = "mkbid"; render(); return; }   // Codex MAT-10
     if (h.p) { if (!S.profile || S.profile.pid !== h.p) { var hp = U.model.playerOf(S, h.p); S.profile = { pid: h.p, tab: profileTabFor(hp, h.pt) || (hp && hp.status === "fa" ? "perf" : "contract"), at: Date.now() }; holdRedraw(S.profile); S.flags = {}; render(); loadPenalty(false); if (S.profile.tab === "perf") ensurePerformance(); if (S.profile.tab === "news" && S.rs) rsProfile(false); ensureCx(false); ensurePlayerCard(h.p, S.profile.tab); } }   // Codex #1592 MAT-1: Back/Forward starts the same reads as a tap (Actions box, injury line)
     else if (!S.profile && mkLeaveGuard("back", "")) { try { history.pushState(history.state, "", location.href); } catch (e) { /* the sheet stays and asks */ } }

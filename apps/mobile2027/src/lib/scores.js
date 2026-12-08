@@ -22,7 +22,7 @@
   function btn(a, cls, attrs, label) { return '<button class="' + cls + '" data-act="' + a + '"' + attrs + ">" + label + "</button>"; }
 
   // the bench is folded until tapped (Keith 2026-11-28: "need to see the bench", then "don't love the fact the bench isn't collapsible by default"); bd: the player whose stat lines are open; bdc: those reads by week|player
-  function fresh() { return { live: { state: "idle" }, nfl: { state: "idle" }, stand: { state: "idle" }, fid: "", mu: "", bench: false, ap: "live", bd: null, bdc: {}, ps: false, base: null, mx: false }; }
+  function fresh() { return { live: { state: "idle" }, nfl: { state: "idle" }, stand: { state: "idle" }, fid: "", mu: "", bench: false, ap: "live", apo: "", apb: false, back: null, bd: null, bdc: {}, ps: false, base: null, mx: false }; }
 
   // ---- the week's reads ----
   // The week on screen (Keith 2026-11-28: "Scores week picker"): the current week, or a played week chosen in the week sheet (S.sc.wk).
@@ -174,12 +174,33 @@
         cap = '<div class="scgcap"><span class="sctag">Non-division</span><span class="sm">' + (T ? "<b>" + esc(divName(me)) + " " + T.rec + "</b> " : esc(divName(me)) + " ") + '<span class="mu">vs</span> ' + esc(divName(od[0])) + "</span></div>";
       }
     }
-    return cap + (row ? '<div class="scgames" role="group" aria-label="Your games this week">' + row + "</div>" : "") + links(S, P, sel, other);
+    return cap + (row ? '<div class="scgames" role="group" aria-label="Your games this week">' + row + "</div>" : "") + links(S, c, P, sel, other);
+  }
+  // The viewed team's All-Play place this week (live, or projected when the table is switched to Projected)
+  function apBoard(c, S) { return teamsOf(S).map(function (t) { return c.team(t.id); }).filter(function (x) { return x.hasData; }); }
+  function apRecord(all, x, m) {
+    var beat = all.filter(function (y) { return y.fid !== x.fid && m(y) < m(x); }).length, tie = all.filter(function (y) { return y.fid !== x.fid && m(y) === m(x); }).length;
+    return beat + "-" + (all.length - 1 - beat - tie) + (tie ? "-" + tie : "");
+  }
+  function ord(n) { var t = ["th", "st", "nd", "rd"], v = n % 100; return n + (t[(v - 20) % 10] || t[v] || t[0]); }
+  function apLink(S, c) {
+    var all = apBoard(c, S), proj = S.sc.ap === "proj" && projReady(S), m = function (x) { return proj ? x.projFinal : x.live; };
+    var me = all.filter(function (x) { return x.fid === viewFid(S); })[0];
+    if (!me) return "";
+    var rank = 1 + all.filter(function (y) { return m(y) > m(me); }).length, rec = apRecord(all, me, m);
+    return btn("scapfull", "link scapl", ' aria-label="' + esc("All-Play: " + ord(rank) + " of " + all.length + ", " + rec + (proj ? " projected" : "") + ". Open the table") + '"',
+      "<span>All-Play<small>" + ord(rank) + " · " + rec + "</small></span>");
   }
   // D-03: All matchups, NFL scores and Scoring settings are three small links on one line (they were three full-width buttons above the score)
-  function links(S, P, sel, other) {
-    return '<div class="sclinks">' + (P.rest.length ? btn("scall", "link scallb" + (other ? " on" : ""), "", other ? "All matchups · viewing " + esc(abbr(S, sel[0]) + " vs " + abbr(S, sel[1])) : "All matchups") : "") +
+  // Keith 2026-12-07 (All-Play table): All-Play is the first box on that line and opens the table
+  function links(S, c, P, sel, other) {
+    return '<div class="sclinks">' + apLink(S, c) + (P.rest.length ? btn("scall", "link scallb" + (other ? " on" : ""), "", other ? "All matchups · viewing " + esc(abbr(S, sel[0]) + " vs " + abbr(S, sel[1])) : "All matchups") : "") +
       btn("scnfl", "link", "", "NFL scores") + (S.nflRoutes === false ? "" : btn("scrules", "link", "", "Scoring settings")) + "</div>";
+  }
+  function apSheet(S, h) {
+    var c = ctx(S, h); if (!c) return "";
+    return '<div class="layer"><div class="scrim" data-act="scallclose"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="All-Play" tabindex="-1"><div class="grab"></div><div class="top"><h3>All-Play · Week ' + week(S) + "</h3>" +
+      btn("scallclose", "btn", "", "Close") + "</div>" + allPlay(S, c, h, true) + "</div></div>";
   }
   // ---- divisions (Keith 2026-11-28: "This should be grouped based on the matchups. Either we're playing divisional or [not]. Highlight this... block
   // it off"). Each team's division comes from MFL's league settings (model.divisions). UPS plays a week either inside the divisions (each division's
@@ -274,9 +295,9 @@
     return stateLine(S, p);
   }
   function tag(S, h, p) { var m = S.model && S.model.byId[p.pid], ch = m && h && h.injuryChip ? h.injuryChip(S, m) : null; return ch && ch.code ? ' <span class="scinj">' + esc(ch.code === "OUT" ? "OUT" : ch.code) + "</span>" : ""; }
-  function cell(S, h, p, lr) {
+  function cell(S, h, p, lr, openAct) {
     if (!p) return '<div class="scs ' + lr + ' empty"><span class="in"><span class="mu">Empty</span></span></div>';
-    var nm = btn("card", "plk", ' data-pid="' + esc(p.pid) + '" data-x="1"', esc(short(p.name))) + tag(S, h, p);
+    var nm = btn(openAct || "card", "plk", ' data-pid="' + esc(p.pid) + '" data-x="1"', esc(short(p.name))) + tag(S, h, p);
     // Keith 2026-12-06: every projection is labeled. Before and during his game: "Proj" = his projected finish (the same number the stat sheet
     // gives). Once his game is over: "Pregame" = MFL's projection before kickoff. No projection from MFL: "Proj –".
     var known = hasProj(S, p.pid), pj = !known ? "Proj –" : p.done ? "Pregame " + f1(p.origProj) : "Proj " + f1(p.projFinal);
@@ -314,16 +335,31 @@
   }
   // The points are a button: tap for the stat lines behind them
   function ptsBtn(p, cls) { return btn("scbd", "scpb" + (cls ? " " + cls : ""), ' data-pid="' + esc(p.pid) + '" aria-label="' + esc(p.name + ": " + f1(p.live) + " points. Show the stats") + '"', f1(p.live)); }
-  function allPlay(S, c) {
-    var all = teamsOf(S).map(function (t) { return c.team(t.id); }).filter(function (x) { return x.hasData; }), proj = S.sc.ap === "proj";
-    var none = proj && !projReady(S), m = function (x) { return proj && !none ? x.projFinal : x.live; };
+  // Keith 2026-12-07: Live and Projected side by side (as the current app), and a team opens to its starters where it sits in the table.
+  // The switch still chooses which of the two sorts the table and gives the record.
+  function allPlay(S, c, h, inSheet) {
+    var all = apBoard(c, S), proj = S.sc.ap === "proj";
+    var ready = projReady(S), none = proj && !ready, m = function (x) { return proj && !none ? x.projFinal : x.live; };
     all.sort(function (a, b) { return m(b) - m(a); });
+    var col = function (on, text) { return '<span class="scn' + (on ? " by" : "") + '">' + text + "</span>"; };
     var rws = all.map(function (x, i) {
-      var beat = all.filter(function (y) { return y.fid !== x.fid && m(y) < m(x); }).length, tie = all.filter(function (y) { return y.fid !== x.fid && m(y) === m(x); }).length, lost = all.length - 1 - beat - tie;
-      return '<div class="scap' + (x.fid === viewFid(S) ? " me" : "") + '"><span class="rk">' + (i + 1) + '</span><span class="in">' + esc(x.name) + '</span><span class="scn">' + (none ? "–" : f1(m(x))) + '</span><span class="mu sm rec">' + (none ? "–" : beat + "-" + lost + (tie ? "-" + tie : "")) + "</span></div>";
+      var open = S.sc.apo === x.fid, live = f1(x.live), pj = ready ? f1(x.projFinal) : "–", rec = none ? "–" : apRecord(all, x, m);
+      return btn("scapteam", "scap" + (x.fid === viewFid(S) ? " me" : "") + (open ? " open" : ""), ' data-v="' + esc(x.fid) + '" aria-expanded="' + open + '" aria-label="' + esc((i + 1) + ". " + x.name + ": live " + live + ", projected " + (ready ? pj : "not available") + ", All-Play " + rec + ". " + (open ? "Hide" : "Show") + " starters") + '"',
+        '<span class="rk">' + (i + 1) + '</span><span class="in">' + esc(x.name) + "</span>" + col(!proj, live) + col(proj, pj) + '<span class="mu sm rec">' + rec + "</span>") + (open ? apTeam(S, h, x) : "");
     }).join("");
     var seg = '<div class="seg scseg" role="group" aria-label="All-Play by">' + [["live", "Live"], ["proj", "Projected"]].map(function (s) { return btn("scap", "", ' data-v="' + s[0] + '" aria-pressed="' + (S.sc.ap === s[0]) + '"', s[1]); }).join("") + "</div>";
-    return '<div class="card rows"><div class="sch"><b>All-Play</b><span class="mu sm">record vs every team</span></div>' + seg + (none ? '<div class="ex">' + NO_PROJ + "</div>" : "") + rws + "</div>";
+    var cols = '<div class="scaph" aria-hidden="true"><span class="rk">#</span><span class="in">Team</span><span class="scn">Live</span><span class="scn">Proj</span><span class="rec">Record</span></div>';
+    return '<div class="card rows"><div class="sch">' + (inSheet ? "" : "<b>All-Play</b>") + '<span class="mu sm">tap a team for its starters</span></div>' + seg + (none ? '<div class="ex">' + NO_PROJ + "</div>" : "") + cols + rws + "</div>";
+  }
+  // One team's lineup inside the table: the same player cells as the matchup (labels, game state, tap a score for its stats)
+  function apTeam(S, h, t) {
+    var L = slots(S, h, t), line = function (tag, p, cls) { return '<div class="schr' + (cls || "") + '"><span class="scslot">' + esc(tag) + "</span>" + cell(S, h, p, "l", "scprof") + "</div>"; };
+    var out = L.slots.map(function (x) { return line(SLOT_TAG[x.slot.tag] || x.slot.tag, x.p); }).join("") + L.extra.map(function (p) { return line("+", p); }).join("");
+    if (t.bench.length) {
+      out += btn("scapbench", "lsh sct", ' aria-expanded="' + !!S.sc.apb + '"', "<b>Bench</b><span class=\"mu sm\">not counted</span><span class=\"chev\" aria-hidden=\"true\">" + (S.sc.apb ? "▾" : "▸") + "</span>");
+      if (S.sc.apb) out += t.bench.map(function (p) { return line("BN", p, " bn"); }).join("");
+    }
+    return '<div class="scapr">' + (out || '<div class="ex">No lineup set.</div>') + "</div>";
   }
   // ---- NFL scores (Keith 2026-11-28: "We need in the scores an NFL scores as well", from ESPN's sheet). MFL's NFL schedule for the week on screen:
   // live games first, then the ones to come by kickoff, then the finals; each with records (from MFL's full-season schedule, finals only), the clock or
@@ -527,9 +563,9 @@
     var fid = viewFid(S), P = pairs(c, fid), sel = pick(S, P.mine.concat(P.rest));
     // D-03: one context row (team, week), the team's games, one line of links, then the matchup: the score is on screen without scrolling
     var top = '<div class="ctxbar scctx">' + picker(S, fid) + wb + "</div>";
-    if (!sel) return top + '<div class="ex pad">No games this week.</div>' + allPlay(S, c);
+    if (!sel) return top + '<div class="ex pad">No games this week.</div>' + allPlay(S, c, h);
     var A = c.team(sel[0]), B = c.team(sel[1]);
-    return top + mine(S, c, P, sel) + '<div class="card scmu">' + header(S, c, A, B) + details(S, c, h, A, B) + "</div>" + allPlay(S, c) + projCard(S, c);
+    return top + mine(S, c, P, sel) + '<div class="card scmu">' + header(S, c, A, B) + details(S, c, h, A, B) + "</div>" + projCard(S, c);
   }
   // MFL nflSchedule -> { week, clubs: { CLUB: { us, them, final, secs } } }, or null when it is not that shape
   function parseNfl(j) {
@@ -671,7 +707,7 @@
     }).join("") + "</div>";
     return top + out + '<div class="ex">From MFL’s settings for this league' + (R.data.described ? "" : " (MFL’s names for the stats couldn’t be read, so its codes are shown)") + ". ×N = points per unit; a range is a bonus tier or a touchdown’s length.</div>" + btn("scnflclose", "btn blk", "", "Close") + "</div></div>";
   }
-  function layer(S, h) { return S.sheet === "scbd" && S.sc.bd ? bdSheet(S, h) : S.sheet === "scall" ? allSheet(S, h) : S.sheet === "scweeks" ? weekSheet(S) : S.sheet === "scnfl" ? nflSheet(S, h) : S.sheet === "scgame" ? gameSheet(S, h) : S.sheet === "scrules" ? rulesSheet(S) : ""; }
+  function layer(S, h) { return S.sheet === "scbd" && S.sc.bd ? bdSheet(S, h) : S.sheet === "scall" ? allSheet(S, h) : S.sheet === "scap" ? apSheet(S, h) : S.sheet === "scweeks" ? weekSheet(S) : S.sheet === "scnfl" ? nflSheet(S, h) : S.sheet === "scgame" ? gameSheet(S, h) : S.sheet === "scrules" ? rulesSheet(S) : ""; }
   function asOf(S) {
     var r = S.sc.live, w = week(S);
     var t = r.state === "ok" && r.at ? new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }).format(new Date(r.at)) + " ET" : "";
