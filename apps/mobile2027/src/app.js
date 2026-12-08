@@ -172,6 +172,12 @@
     var next = typeof window.requestAnimationFrame === "function" ? function (f) { window.requestAnimationFrame(f); } : function (f) { setTimeout(f, 0); };
     next(function () { if (soon) render(true); });
   }
+  // Keith 2026-12-08: a page left open redraws when a contract deadline's wording changes (24 hours out, midnight ET, the cutoff)
+  var cxTimer = null;
+  function cxClock() {
+    if (cxTimer) { clearTimeout(cxTimer); cxTimer = null; }
+    if (S.cxClockAt) cxTimer = setTimeout(function () { cxTimer = null; render(true); }, Math.min(Math.max(S.cxClockAt - Date.now() + 200, 200), 2147000000));
+  }
   function render(keepFocus) {
     soon = false;
     var scr = document.getElementById("scroll"), sheet = appEl.querySelector(".sheet");   // R8: #scroll is the scrolling area (heading, tabs, #screen)
@@ -179,7 +185,9 @@
     var again = keepFocus ? focusKey() : null; // a toggle or tab that was just tapped keeps keyboard focus after the redraw
     var typing = searchCaret(); // R8: a redraw while the owner is in "Search players" (data arriving, a sort tapped) keeps the box focused, cursor in place
     S.requestSummary = loader.summary();
+    S.cxClockAt = 0;   // contract deadline wording on this screen sets when it next changes (lib/contracts_hub.js)
     appEl.innerHTML = U.views.app(S);
+    cxClock();
     var scr2 = document.getElementById("scroll"); if (scr2) scr2.scrollTop = scrTop;
     var sheet2 = appEl.querySelector(".sheet");
     // Keith 2026-11-30 ("the image jumps very frequently at the onset"): a redraw of a sheet that was already open (data arriving) does not
@@ -1576,6 +1584,7 @@
   if (OWN_VER) { setTimeout(checkUpdate, 60 * 1000); setInterval(checkUpdate, UPD_MS); }   // timers only where there is a version to compare
   if (document && document.addEventListener) document.addEventListener("visibilitychange", function () {
     if (document.hidden) return;
+    if (S.cxClockAt && Date.now() >= S.cxClockAt) render(true);   // a phone that slept through a cutoff catches up at once
     checkUpdate();
     if (scVisible()) scLoad(false);   // back on the page: catch up, then the timer resumes
     maybeRefresh();                    // C-25: the league data, if it is older than five minutes
