@@ -1369,17 +1369,17 @@ button:not(:disabled):not([aria-disabled="true"]):active{background-color:var(--
 .tapehd .tkind{font-size:12px;margin-bottom:8px}
 .tapehd .tteams{display:flex;gap:8px;align-items:flex-start;margin-bottom:8px}
 .tapehd .tteam{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:12px;overflow-wrap:break-word}
-.tapehd .tteam .lgtn{white-space:normal;text-align:left;font-size:14px;min-height:44px}
+.tapehd .tteam .lgtn{white-space:normal;text-align:left;font-size:15px;min-height:44px}
 table.tape{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:8px}
 table.tape th,table.tape td{padding:6px 2px;border-top:1px solid rgba(127,127,127,.25);vertical-align:top;font-size:12px;overflow-wrap:break-word}
 table.tape th{width:36%;text-align:center;font-weight:600}
 table.tape th small{display:block;font-weight:400;font-size:12px;opacity:.75}
 table.tape td:first-child{text-align:left}
 table.tape td:last-child{text-align:right}
-table.tape td b{font-size:14px;font-weight:600}
+table.tape td b{font-size:15px;font-weight:600}
 table.tape td.edge b{font-weight:800}
 table.tape .tprk,.tser .tprk{font-size:12px;opacity:.75;white-space:nowrap}
 .tser{margin-top:12px;font-size:12px}
-.tser h4{margin:0 0 4px;font-size:13px}
+.tser h4{margin:0 0 4px;font-size:15px}
 .tser ul{margin:6px 0 0;padding-left:16px}
 .tser li{margin:2px 0}
