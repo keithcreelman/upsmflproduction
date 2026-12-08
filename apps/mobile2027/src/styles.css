@@ -1359,3 +1359,7 @@ button:not(:disabled):not([aria-disabled="true"]):active{background-color:var(--
 .rx .rt.lpt{min-width:52px}.rx .rt.lpt .scpb{justify-content:flex-end;font-size:15px}.rx .rt.lpt.on .scpb{color:var(--ok)}
 .lln{display:block}.llock{font-weight:700;white-space:nowrap}
 .lst{font-size:12px;letter-spacing:.04em;text-transform:uppercase}.lst.lv{color:var(--ok)}.lst.fn{color:var(--mu)}.lst.en{color:var(--wn,var(--mu))}
+/* Layout D opens the player rows on arrival, so names wrap instead of cutting off (2026-12-07) */
+.scrows .scs .plk{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:break-word;line-height:1.25;text-align:inherit}
+.scrows .scnum{max-width:64px}.scrows .scnum small{text-align:right;line-height:1.2}.scrows .scs.r .scnum small{text-align:left}
+@media (max-width:360px){.scrows{margin-left:-6px;margin-right:-6px}.scrows .schr{gap:2px}.scrows .scslot{flex-basis:28px}.scrows .scs{gap:2px}.scrows .scnum{max-width:52px;min-width:36px}.scrows .scs .plk{font-size:12px}}
