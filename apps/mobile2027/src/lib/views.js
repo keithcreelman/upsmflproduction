@@ -829,17 +829,22 @@
       tile("cut", cutCell, "If cut now" + (g.tag ? " · " + esc(g.tag) : ""), cutOpen) + tile("earned", earnedCell, "Earned to date", earnOpen) + "</div>";
     if (cutOpen) {
       // R8: the amount and the rule in one sentence (no arithmetic); the guarantee and what is earned of it only under the guarantee rule
-      out += '<div class="xb">' + (!ok ? "<b>Not available yet.</b>" : '<div class="kv"><b>Cut charge</b><span>' + TV.cutWords(g) + "</span>" + TV.guaranteeFacts(S, g) + "</div>") +
+      out += '<div class="xb">' + (!ok ? "<b>Not available yet.</b>" : '<div class="kv"><b>Cut charge</b><span>' + TV.cutLine(S, g) + "</span>" + TV.guaranteeFacts(S, g) + "</div>") +
         (S.rulesUi ? '<div class="rblink"><button class="link" data-act="rulesopen" data-v="cutting">How cuts work ›</button></div>' : "") + "</div>";   // D2 (11-30)
     }
     if (earnOpen) {
       var eb;
       if (!ok || !row) eb = "Not available yet.";
-      else if (e.kind === "amount") eb = "<b>" + money(e.amount) + "</b> = " + money(row.prior_earned) + " from played years + " + money(row.current_year_earned) + " this season (" + (row.acquisition_week ? "picked up Week " + esc(row.acquisition_week) + ", " : "") + esc(row.eligible_weeks) + " eligible weeks).";
+      else if (e.kind === "amount") {
+        var sw = C.startWeek(row, C.history(p, season).restructured);
+        eb = "<b>" + money(e.amount) + "</b> = " + money(row.prior_earned) + " from played years + " + money(row.current_year_earned) + " this season (" + esc(row.eligible_weeks) + (row.eligible_weeks === 1 ? " eligible week)." : " eligible weeks).") +
+          (sw ? (sw.began ? " Contract began Week " : " This season’s weeks start at Week ") + esc(sw.week) + "." : "");
+      }
       else if (e.kind === "rule") eb = "<b>Full-year rule.</b> A contract paying the minimum every year has no weekly earned amount.";
       else if (e.kind === "na") eb = "<b>Not applicable.</b> A one-year waiver pickup of $4K or less has no earned amount.";
       else eb = "<b>Not available.</b> " + esc(e.why);
-      out += '<div class="xb">' + eb + (ok && wk != null ? " Counted through Week " + wk + "." : "") + "</div>";
+      var wf = ok && row ? TV.weeklyFacts(S, p) : "";
+      out += '<div class="xb">' + eb + (ok && wk != null ? " Counted through Week " + wk + "." : "") + (wf ? '<div class="kv mt6">' + wf + "</div>" : "") + "</div>";
     }
     if (pstate === "error") out += TV.failCard("retrypen");
     if (ok && e.kind === "unavailable") out += '<div class="ex mt4 wn">' + esc(e.why) + ".</div>";
@@ -862,12 +867,10 @@
     // R8: the contract's facts in owner words (Term, Contract Type, Contract Source, Later changes, Salary structure; shared with Team › Contracts), then
     // the totals. The raw contract type code is not shown.
     // R9: the AAV is one of the facts, labeled by the years it applies to (lib/contract.js aavYears); the Contract history follows, collapsed
-    var tcv = sched.parsed.tcv;
     // Keith 2026-12-04: one Contract details row (the facts, the total value, then the history) instead of two
     out += tog(S, "rules", "Contract details");
     if (S.flags && S.flags.rules) {
-      out += '<div class="xb"><div class="kv">' + TV.contractFactsFor(S, p) +
-        "<b>Total value</b><span>" + (tcv == null ? "Not recorded" : money(tcv)) + "</span></div>" + '<div class="sec2">Contract history</div>' + TV.historyHtml(S, p) + "</div>";
+      out += '<div class="xb"><div class="kv">' + TV.contractFactsFor(S, p) + TV.tcvFact(S, p) + "</div>" + '<div class="sec2">Contract history</div>' + TV.historyHtml(S, p) + "</div>";
     }
     // (the raw contract text is not shown on any owner screen: its diagnostic destination is deferred, #1496 D6)
 

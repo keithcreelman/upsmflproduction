@@ -83,12 +83,6 @@
     });
   }
   function rookieLikeStatus(v) { v = s(v).toLowerCase(); return v === "r" || v.indexOf("r-") === 0 || v.indexOf("rookie") !== -1; }
-  function mayRookieDeadline(year) {
-    var yr = parseInt(year, 10); if (!yr) return null;
-    var may31 = new Date(Date.UTC(yr, 4, 31)), lastMon = 31 - ((may31.getUTCDay() + 6) % 7), dl = new Date(Date.UTC(yr, 4, lastMon));
-    dl.setUTCDate(dl.getUTCDate() - 3); dl.setUTCHours(4, 0, 0, 0);
-    return dl;
-  }
   function isoDeadlineDate(iso) { var m = s(iso).slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], 12, 0, 0)) : null; }
   var LADDER_BASIS = {
     myac: "Auction / pre-season waiver pickup: MYAC through the contract deadline",
@@ -126,7 +120,7 @@
       if (mw.closesMs != null) return { date: new Date(mw.closesMs), basis: tradedIn ? "The rest of his 14-day MYM window" : "14 days from his pickup", daysUntil: Math.ceil((mw.closesMs - now) / DAY), inWindow: mw.open };
       if (mw.reason === "reacquisition_cooldown") return { date: null, basis: "No MYM: dropped and re-added before waivers ran", daysUntil: null, inWindow: false };
     }
-    var w = CW.standardExtensionWindow(shaped, { season: seasonInt, contractDeadlineYmd: M.state.contractDeadline, isRookieLikeStatus: rookieLikeStatus, tagDeadlineDate: mayRookieDeadline });
+    var w = CW.standardExtensionWindow(shaped, { season: seasonInt, contractDeadlineYmd: M.state.contractDeadline, isRookieLikeStatus: rookieLikeStatus });
     return { date: w.date, basis: w.basis, daysUntil: w.days_until, inWindow: !!w.in_window };
   }
   // the shared window rule's basis, in owner words ("Trade-acquired — 4 weeks from the trade" -> "Traded for: 4 weeks from the trade to extend.")

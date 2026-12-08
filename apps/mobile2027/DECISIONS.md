@@ -65,6 +65,17 @@ Status words: **In force** (built or to be built as stated), **Proposed** (a num
 
 ## Team › Contracts and player Contract tab
 - **One primary amount: If cut now (R8, in force).** It is calculated under the applicable rule: guarantee-based charge, no-guarantee rule, or the $1K-drop rule. The rule comes from the existing Worker cut-charge answer, never a new formula. *Supersedes:* the separate Remaining guarantee column and paragraph, and the arithmetic shown under If cut now.
+- **Contract start wording (Keith 2026-12-06, parity decision record, contracts item 3).** The player card's Earned to date says **Contract began Week W**, not "picked up Week W": a trade doesn't reset a contract's start. Where the record can't support that (not its first season, or restructured) it says "This season's weeks start at Week W". 1.0 already uses neutral wording.
+- **If cut now sort and Total Contract Value (Keith 2026-12-06, parity decision record, contracts item 2).**
+  - A fifth sort, **If cut now**, orders by the Worker's current cut penalty: lowest first (as 1.0's Drop Pen column starts), reversed by a second tap. A player with no figure is last both ways. Contract exp. stays the default. *Adjusts:* R9's four sorts. Under 360 px the control is two rows.
+  - Details show **Total Contract Value** as MFL records it, including amounts already earned; the player card uses the same label (was "Total value"). The year-by-year salary table is backlog.
+- **Weekly earnings and guarantee timing (Keith 2026-12-06, parity decision record, contracts item 1).** In Details and in the Contract tab's If cut now and Earned to date panels, not as list columns:
+  - **Earns each week**, 1.0's "Per Wk" figure (this season's salary over the weeks the contract covers; "$1K a year" or "$nK a year" where 1.0 says so).
+  - Under the guarantee rule, the amount earned and **left to earn**, and **Fully earned: Expected after Week N, YYYY** from the Worker's `full_earn`, with "No cut penalty from then. Other charges can still apply." No date is worked out in the app.
+  - If cut now names the cap season the Worker charges, when it resolves one.
+  - $0 is still said only when the cap calculation returns it.
+  - *Adjusts R8:* what is left of the guarantee shows again inside Details (not as a column).
+- **Rookie extension deadline (Keith 2026-12-06, parity decision record, contracts item 4).** The Thursday before Memorial Day is the last day to submit; it locks 12:00 a.m. ET Friday (2027: Thursday May 27, locked from Friday May 28). 2.0 reads `mayDeadline` in `site/shared/contract_windows.js`, the same rule the server enforces, and keeps no date math of its own.
 - **Details (R8, in force).** Show the original guarantee and earned-through-week amount only where applicable. Contract dates and years remaining appear on one line. The full salary schedule and the extending-team attribution are kept.
 - **Contract labels (R8, in force).**
   - **Contract Type:** Veteran / Rookie.

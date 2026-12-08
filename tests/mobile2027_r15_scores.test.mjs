@@ -701,7 +701,7 @@ test("Contracts: each player's row carries the actions open for him now (no sepa
   t.match(html, /class="cxa[^"]*" data-act="card" data-pid="13299" data-tab="contract"/, "no price rows for him in this read: the chip opens his Contract tab");
   t.match(html, /class="cxa[^"]*" data-act="cxmym" data-v="16896"/, "and MYM");
   t.equal((html.match(/<button class="cxa[^"]*"[^>]*>Extend · /g) || []).length, 3, "the same three Extend players as the classic list (Kittle, Corum, and one more)");
-  t.match(html, /aria-label="Extend Blake Corum, open until May 2\d, 2027"/, "a final-year rookie: May of the next year");
+  t.match(html, /aria-label="Extend Blake Corum, open until May 27, 2027"/, "a final-year rookie: the Thursday before Memorial Day of the next year, not the Friday lock");
   t.match(chips("16896").join(), /^MYM · \d+d left$/, "Spencer Shrader (in-season pickup): MYM");
   t.deepEqual(chips("14823"), [], "Rico Dowdle: already extended by this team, deadline passed: no chip");
   t.match(html, /aria-label="Extend George Kittle, open until [A-Z][a-z]{2} \d{1,2}, 2026, \d{1,2}:\d{2} [AP]M ET"/);
@@ -893,7 +893,7 @@ test("Extend R17b: a refusal changes nothing and says why; a read-back that diff
   t.match(text(a.html()), /Check MFL MFL has a different contract\. MFL’s is shown\./);
   a = await cxBoot({ rw: rwWithKittle() });
   await a.click({ "data-act": "card", "data-pid": "16622", "data-tab": "contract" }); await tick(30);
-  t.match(text(a.html()), /Extend open until [^.]+ \S+ No extension price for him yet, so it can’t be sent from here\./, "Ricky Pearsall: eligible (#1572: said apart from the price), but the roster read has no option rows for him");
+  t.match(text(a.html()), /Extend open until May 27, 2027 · \d+d left Rookie: last day to submit Thursday, May 27, 2027 \(locks 12:00 a\.m\. ET Friday\)\. No extension price for him yet, so it can’t be sent from here\./, "Ricky Pearsall: eligible (#1572: said apart from the price), but the roster read has no option rows for him");
   t.doesNotMatch(text(a.html()), /Use Front Office for now\./, "the price is the restriction here; nothing else is claimed");
   t.doesNotMatch(a.html(), /data-act="cxext" data-v="16622"/, "neither on his Contract tab nor on his row in the list");
   t.match(a.html(), /class="cxa[^"]*" data-act="card" data-pid="16622" data-tab="contract"/, "his row's chip opens his Contract tab, which says why");
