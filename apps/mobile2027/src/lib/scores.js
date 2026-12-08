@@ -206,15 +206,15 @@
   }
   function ord(n) { var t = ["th", "st", "nd", "rd"], v = n % 100; return n + (t[(v - 20) % 10] || t[v] || t[0]); }
   function apRank(S, c) {
-    var all = apBoard(c, S), proj = S.sc.ap === "proj" && projReady(S), m = function (x) { return proj ? x.projFinal : x.live; };
+    var all = apBoard(c, S), proj = S.sc.ap === "proj", m = function (x) { return proj ? x.projFinal : x.live; };
     var me = all.filter(function (x) { return x.fid === viewFid(S); })[0];
-    if (!me) return null;
+    if (!me || (proj && !projReady(S))) return null;
     return { rank: 1 + all.filter(function (y) { return m(y) > m(me); }).length, of: all.length, rec: apRecord(all, me, m), proj: proj };
   }
   // Keith 2026-12-06: the links row as boxes (equal width, one row); a box with a second line shows the rank or the game being viewed
   function links(S, c, P, sel, other) {
-    var r = apRank(S, c), box = function (a, cls, attrs, label, sub) { return btn(a, "scl" + (cls ? " " + cls : ""), attrs, "<b>" + label + "</b>" + (sub ? "<small>" + sub + "</small>" : "")); };
-    var ap = r ? box("scapfull", "", ' aria-label="' + esc("All-Play: " + ord(r.rank) + " of " + r.of + ", " + r.rec + (r.proj ? " projected" : "") + ". Open the full table") + '"', "All-Play", ord(r.rank) + " · " + r.rec) : "";
+    var r = apRank(S, c), none = S.sc.ap === "proj" && !projReady(S), box = function (a, cls, attrs, label, sub) { return btn(a, "scl" + (cls ? " " + cls : ""), attrs, "<b>" + label + "</b>" + (sub ? "<small>" + sub + "</small>" : "")); };
+    var ap = r ? box("scapfull", "", ' aria-label="' + esc("All-Play: " + ord(r.rank) + " of " + r.of + ", " + r.rec + (r.proj ? " projected" : "") + ". Open the full table") + '"', "All-Play", ord(r.rank) + " · " + r.rec) : none ? box("scapfull", "", ' aria-label="All-Play: no projected rank. Open the full table"', "All-Play", "–") : "";
     return '<div class="sclinks">' + ap + (P.rest.length ? box("scall", other ? "on" : "", "", "All matchups", other ? esc(abbr(S, sel[0]) + "–" + abbr(S, sel[1])) : "") : "") +
       box("scnfl", "", "", "NFL scores") + (S.nflRoutes === false ? "" : box("scrules", "", "", "Scoring")) + "</div>";
   }
@@ -397,7 +397,7 @@
     var st = gameState(S, p), club = F.commonCode(p.nfl || "FA"), on = st === "live" || st === "ot";
     // OT is live (tied at 0:00); End Q4 is a 0 clock not yet confirmed over: its own muted label, no highlight, never FINAL
     var tagH = on ? '<small class="scst lv">Live</small>' : st === "final" ? '<small class="scst fn">Final</small>' : st === "end" ? '<small class="scst en">End Q4</small>' : "";
-    var num = '<span class="scnum">' + ptsBtn(p, st === "pre" && !(Number(p.live) > 0) ? "scpre" : "", st === "pre" && !(Number(p.live) > 0)) + tagH + '<small class="mu">' + pj + "</small></span>";
+    var num = '<span class="scnum">' + ptsBtn(p, unplayed(S, p) ? "scpre" : "", unplayed(S, p)) + tagH + '<small class="mu">' + pj + "</small></span>";
     var ball = hasBall(S, p) ? ' <span class="scball" aria-label="' + esc(club + " has the ball") + '">has ball</span>' : "";
     var info = '<span class="in">' + nm + '<small class="mu">' + esc(posText(p.pos) + " · " + club) + ball + '</small><small class="mu">' + esc(nflLine(S, p)) + "</small></span>";
     return '<div class="scs ' + lr + (on ? " on lv" : "") + '">' + (lr === "l" ? info + num : num + info) + "</div>";
@@ -428,6 +428,8 @@
   // the details"): the chosen game shows its score, records and win bar; its players (slots, bench) open below on Details. Closed when the app opens.
   function details(S, c, h, A, B) { return rows(S, c, h, A, B); }   // Keith 2026-12-06 (layout D): the players are open; no Details bar (Bench still folds)
 
+  // Before kickoff an unplayed game reads "–", not a real 0.0, on the row and on the stat sheet's title alike
+  function unplayed(S, p) { return gameState(S, p) === "pre" && !(Number(p.live) > 0); }
   // The points are a button: tap for the stat lines behind them
   function ptsBtn(p, cls, pre) { return btn("scbd", "scpb" + (cls ? " " + cls : ""), ' data-pid="' + esc(p.pid) + '" aria-label="' + esc(p.name + (pre ? ": not played yet" : ": " + f1(p.live) + " points") + ". Show the stats") + '"', pre ? "–" : f1(p.live)); }
   // Keith 2026-12-07: Live and Projected side by side (as the current app), and a team opens to its starters where it sits in the table.
@@ -736,8 +738,9 @@
   function projNote(S, p) {
     if (!hasProj(S, p.pid)) return { good: null, text: "Proj –" };
     var op = p.origProj;
-    if (p.done) { var d = p.live - op, up = d >= 0; return { good: up, text: "Pregame proj " + f1(op) + " · " + (up ? "+" : "") + f1(d) + (up ? " above" : " below") }; }
-    if (p.playing) { var mv = p.projFinal - op, g = mv >= 0; return { good: g, text: "Projected finish " + f1(p.projFinal) + " · Pregame proj " + f1(op) + " · " + (g ? "+" : "") + f1(mv) + " since kickoff" }; }
+    var st = gameState(S, p);   // the row's state: a 0 clock not yet confirmed (End Q4) or overtime is not over
+    if (st === "final") { var d = p.live - op, up = d >= 0; return { good: up, text: "Pregame proj " + f1(op) + " · " + (up ? "+" : "") + f1(d) + (up ? " above" : " below") }; }
+    if (st === "live" || st === "ot" || st === "end") { var mv = p.projFinal - op, g = mv >= 0; return { good: g, text: "Projected finish " + f1(p.projFinal) + " · Pregame proj " + f1(op) + " · " + (g ? "+" : "") + f1(mv) + " since kickoff" }; }
     return { good: true, text: (f1(p.projFinal) !== f1(op) ? "Projected finish " + f1(p.projFinal) + " · " : "") + "Pregame proj " + f1(op) + " · not played yet" };
   }
   function bdSheet(S, h) {
@@ -770,7 +773,7 @@
       if (note) out += '<div class="ex ' + (note.good == null ? "mu" : note.good ? "ok" : "cr") + '">' + esc(note.text) + "</div>";
       out += '<div class="mu sm">Stat lines: MFL Detailed Results' + (rec.busy ? " · updating…" : "") + "</div>";
     }
-    return '<div class="layer"><div class="scrim" data-act="scbdclose"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="' + esc(name) + ' stats" tabindex="-1"><div class="grab"></div><div class="top"><h3>' + esc(name) + " · " + f1(p ? p.live : 0) + "</h3></div>" + out +
+    return '<div class="layer"><div class="scrim" data-act="scbdclose"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="' + esc(name) + ' stats" tabindex="-1"><div class="grab"></div><div class="top"><h3>' + esc(name) + " · " + (!p || unplayed(S, p) ? "–" : f1(p.live)) + "</h3></div>" + out +
       btn("scprof", "btn blk", ' data-pid="' + esc(pid) + '"', "Player profile") + btn("scbdclose", "btn blk", "", "Close") + "</div></div>";
   }
   // Scoring settings (Keith 2026-11-28: "a scoring settings page accessible from the scores page"): MFL's own rules for this league through the

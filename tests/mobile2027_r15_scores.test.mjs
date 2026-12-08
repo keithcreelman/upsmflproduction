@@ -1646,4 +1646,20 @@ test("Keith 2026-12-06: one clock on the stat sheet while a game runs; a failed 
   t.equal(a.W.posts.length + b.W.posts.length, 0);
 });
 
+test("Keith 2026-12-06, with the live labels: the sheet's title shows what the row shows before kickoff, and follows the row's state at a 0 clock", async () => {
+  const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "league" }); await tick(40);
+  await a.click({ "data-act": "scbd", "data-pid": "17051" }); await tick(30);
+  t.match(a.html(), /<h3>[^<]*Judkins · –<\/h3>/, "an unplayed game is a dash on the row and in the title, not 0.0");
+  t.match(text(a.html()), /Pregame proj 10\.0 · not played yet/);
+  // Moore's clock reads 0 while MFL's NFL schedule still has his game running: the row says End Q4 and "Proj", so the sheet isn't "over" either
+  const live = LIVE(); live.liveScoring.matchup[0].franchise[1].players.player[1].gameSecondsRemaining = "0";
+  const b = await boot2({ live }); await b.click({ "data-act": "nav", "data-v": "league" }); await tick(40);
+  t.match(text(b.html()), /3\.0 End Q4 Proj 3\.0|End Q4 3\.0 Proj 3\.0|3\.0 Proj 3\.0 [^]*End Q4/, "the row: not final, projected finish is the points");
+  await b.click({ "data-act": "scbd", "data-pid": "13635" }); await tick(30);
+  const tx = text(b.html());
+  t.match(tx, /Projected finish 3\.0 · Pregame proj 9\.0 · -6\.0 since kickoff/, "the sheet agrees with the row");
+  t.doesNotMatch(tx, /Pregame proj 9\.0 · -6\.0 below/);
+  t.equal(a.W.posts.length + b.W.posts.length, 0);
+});
+
 await run("mobile2027_r15_scores");
