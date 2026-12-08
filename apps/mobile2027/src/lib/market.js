@@ -497,10 +497,30 @@
     return { freed: freed, cut: cut, name: p.name };
   }
   function money$(n) { return n < 0 ? "−" + k$(-n) : k$(n); }
+  // Keith 2026-12-08 (M4): "While cut prices are loading, show 'Checking cap space…' Once they load, show the result using the complete figures. If
+  // prices can't be loaded, say 'Couldn't verify cap space.'" So a figure is given only when every drop in what is being judged has its figures.
+  // -> "" complete (no drop named, or every one known); "wait" the cut prices are on their way; "no" they can't be had
+  function capGap(S, picks) {
+    var drops = picks.filter(function (p) { return p.drop_pid; });
+    if (!drops.length) return "";
+    var st = (S.penalty && S.penalty.state) || "idle";
+    if ((st === "idle" || st === "loading") && !(S.sample && S.sample.on)) return "wait";
+    return drops.some(function (p) { var r = dropRelief(S, p.drop_pid); return r && r.unknown; }) ? "no" : "";
+  }
+  function picksIn(groups) { return groups.reduce(function (a, g) { return a.concat(g.picks); }, []); }
+  function gapLine(gap, retry) {
+    if (gap === "wait") return '<div class="mu sm mkcapq">Checking cap space…</div>';
+    return '<div class="mu sm warn mkcapq">Couldn’t verify cap space.' + (retry ? " " + btn("retrypen", "link", "", "Try again") : "") + "</div>";
+  }
+  // whether what is on screen needs the cut prices (app.js asks for them): a bid or add sheet, or Bids holding a bid with a drop
+  function needsPrices(S) {
+    if (S.sheet === "mkbid" || S.sheet === "mkadd") return true;
+    return S.tab === "market" && !!S.mk && S.mk.sub === "bids" && picksIn(heldGroups(S)).some(function (p) { return p.drop_pid; });
+  }
   function capLine(S, dollars, dropPid, when) {
     var c = capNow(S); if (c == null || !(dollars >= 0)) return "";
+    var gap = capGap(S, [{ drop_pid: dropPid }]); if (gap) return gapLine(gap);
     var r = dropRelief(S, dropPid);
-    if (r && r.unknown) return '<div class="mu sm warn">' + esc("Cap space " + money$(c) + " · " + r.unknown + "’s cap figures aren’t known, so the change isn’t shown") + "</div>";
     var after = c - dollars + (r ? r.freed - r.cut : 0), over = after < 0;
     var why = r ? " (" + r.name + "’s " + k$(r.freed) + " off" + (r.cut ? ", plus a " + k$(r.cut) + " cap adjustment" : "") + ")" : "";
     return '<div class="mu sm' + (over ? " warn" : "") + '">' + esc("Cap space " + money$(c) + " → " + money$(after) + (when || " if this wins") + why + (over ? " · over the cap" : "")) + "</div>";
@@ -525,8 +545,9 @@
   // player can be dropped once). Exact over every combination up to 20,000; past that, each group's costliest bid with no drop netted (cautious).
   function capWorst(S, groups) {
     var c = capNow(S); if (c == null || !groups.length) return "";
-    var unknown = false, opts = groups.map(function (g) { return g.picks.map(function (p) {
-      var r = dropRelief(S, p.drop_pid); if (r && r.unknown) { unknown = true; r = null; }
+    var gap = capGap(S, picksIn(groups)); if (gap) return gapLine(gap, true);
+    var opts = groups.map(function (g) { return g.picks.map(function (p) {
+      var r = dropRelief(S, p.drop_pid);
       return { bid: Number(p.bid_dollars) || 0, drop: r ? String(p.drop_pid) : "", rel: r ? r.freed - r.cut : 0 };
     }); }).filter(function (o) { return o.length; });
     var combos = opts.reduce(function (n, o) { return n * o.length; }, 1), worst = null;
@@ -537,7 +558,7 @@
       })(0, 0, {});
     } else worst = opts.reduce(function (s, o) { return s + Math.max.apply(null, o.map(function (x) { return x.bid; })); }, 0);
     var after = c - worst, over = after < 0;
-    return '<div class="sm' + (over ? " warn" : "") + '">' + esc("Worst case, if every group wins: cap space " + money$(after) + (over ? ", over the cap" : "") + (unknown ? " (a drop’s cap figures aren’t known, so it isn’t counted)" : "")) + "</div>";
+    return '<div class="sm' + (over ? " warn" : "") + '">' + esc("Worst case, if every group wins: cap space " + money$(after) + (over ? ", over the cap" : "")) + "</div>";
   }
   // Keith 2026-12-04 ruling (#1503): a bid that can never fit is blocked; bids that fit alone but not if every group wins need one confirmation.
   // A bid's cost = its amount less what its own drop frees this season (dropRelief: his cap hit, less a cut charged to this season).
@@ -560,6 +581,7 @@
       if (cost > c) out.blocked.push({ round: g.round, pid: String(p.add_pid), over: cost - c, drop: r ? r.name : "" });
     }); });
     var w = capWorstAfter(S, plan || groups); out.worstAfter = w;
+    out.gap = capGap(S, picksIn(plan || groups).concat(picksIn(groups)));
     return out;
   }
   function capWorstAfter(S, groups) {
@@ -705,8 +727,10 @@
     if (cc.blocked.length) out += '<div class="card hl warn mkcapblock"><b>' + esc(cc.blocked.length === 1 ? "1 bid can never fit your cap." : cc.blocked.length + " bids can never fit your cap.") + "</b><div class=\"ex\">" +
       esc(cc.blocked.map(function (b) { var y = info(S, b.pid); return (y ? y.name : "Player " + b.pid) + " (group " + b.round + "): " + k$(b.over) + " over your " + k$(cc.room) + " cap room" + (b.drop ? ", even with " + b.drop + "’s drop" : " with no drop"); }).join(" · ")) +
       ". Lower the bid or choose a bigger drop. MFL wouldn’t award it.</div></div>";
-    else if (cc.unknown && n) out += '<div class="mu sm">Your cap room couldn’t be checked here, so nothing is blocked. MFL applies its hard cap when waivers run.</div>';
-    if (m.capAsk && !cc.blocked.length) out += '<div class="card hl mkcapask"><b>If more than one group wins, MFL will skip any win that no longer fits your cap.</b><div class="ex">Worst case, if every group wins: cap space ' + esc(money$(cc.worstAfter)) + ".</div>" +
+    else if (cc.room == null && n) out += '<div class="mu sm">Your cap room couldn’t be checked here, so nothing is blocked. MFL applies its hard cap when waivers run.</div>';
+    else if (cc.gap === "no" && n) out += '<div class="mu sm">Nothing is blocked on it. MFL applies its hard cap when waivers run.</div>';
+    // asked as before when the worst case is over; with figures missing the card gives no amount, and one that turns out to fit drops away
+    if (m.capAsk && !cc.blocked.length && (cc.gap || cc.worstAfter < 0)) out += '<div class="card hl mkcapask"><b>If more than one group wins, MFL will skip any win that no longer fits your cap.</b><div class="ex">' + (cc.gap === "wait" ? "Checking cap space…" : cc.gap === "no" ? "Couldn’t verify cap space." : "Worst case, if every group wins: cap space " + esc(money$(cc.worstAfter)) + ".") + "</div>" +
       btn("mkcapyes", "btn pri blk", m.busy ? " disabled" : "", "Submit anyway") + btn("mkcapno", "btn blk", "", "Go back") + "</div>";
     // N5: a bid without the drop it needs holds Submit; the group being edited says so beside the bid, any other group is named here
     var need = bidsMissingDrop(S, sent), other = need.map(function (x) { return x.round; }).filter(function (r, i, a) { return a.indexOf(r) === i && !(bs && bs.where && bs.round === r); });
@@ -807,5 +831,5 @@
   return { fresh: fresh, screen: screen, layer: layer, faIds: faIds, hotList: hotList, coldList: coldList, pendRounds: pendRounds, picksOf: picksOf, samePicks: samePicks,
     gameLine: gameLine, addBlock: addBlock, bidsMissingDrop: bidsMissingDrop, bidMax: bidMax, moveCap: moveCap, moveCapText: moveCapText, short: short, projMap: projMap, profileBlock: profileBlock, worstCase: worstCase, groupsWith: groupsWith, rosterCheck: rosterCheck, pool: pool, trending: trending, action: action, availability: availability, windowLine: windowLine, openBid: openBid, chooseWhere: chooseWhere, changed: changed,
     move: move, amount: amount, typed: typed, wire: wire, why: why, bidOutcome: bidOutcome, addOutcome: addOutcome, info: info, UPS_POS: UPS_POS, GROUPS: GROUPS, pad4: pad4,
-    cartRounds: cartRounds, draftOf: draftOf, planGroups: planGroups, cartPut: cartPut, cartStale: cartStale, cartRebase: cartRebase, cartGrade: cartGrade, cartSnapshot: cartSnapshot, unsent: unsent, capCheck: capCheck, planWithSheet: planWithSheet, copyBid: copyBid };
+    cartRounds: cartRounds, draftOf: draftOf, planGroups: planGroups, cartPut: cartPut, cartStale: cartStale, cartRebase: cartRebase, cartGrade: cartGrade, cartSnapshot: cartSnapshot, unsent: unsent, capCheck: capCheck, needsPrices: needsPrices, planWithSheet: planWithSheet, copyBid: copyBid };
 });

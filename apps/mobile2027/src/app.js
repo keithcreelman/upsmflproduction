@@ -186,6 +186,8 @@
     var typing = searchCaret(); // R8: a redraw while the owner is in "Search players" (data arriving, a sort tapped) keeps the box focused, cursor in place
     S.requestSummary = loader.summary();
     S.cxClockAt = 0;   // contract deadline wording on this screen sets when it next changes (lib/contracts_hub.js)
+    // M4: a cap figure for a bid with a drop needs the cut prices, so they are asked for before it is drawn
+    if (S.mk && S.model && S.penalty.state === "idle" && U.market && U.market.needsPrices(S)) loadPenalty(false);
     appEl.innerHTML = U.views.app(S);
     cxClock();
     var scr2 = document.getElementById("scroll"); if (scr2) scr2.scrollTop = scrTop;
@@ -2294,7 +2296,7 @@
     else if (act === "plschedretry") { if (S.profile) { ensurePlayerCard(S.profile.pid, "sched"); render(true); } }
     else if (act === "plbioretry") { if (S.profile) { ensureBio(S.profile.pid, true); render(true); } }
     else if (act === "retry") { S.sheet = null; S.penalty = { state: "idle" }; loadCore(); }
-    else if (act === "retrypen") loadPenalty(true);
+    else if (act === "retrypen") { loadPenalty(true); render(true); }
   }
   // R8: Team › Performance "Search players". Only the list under the box is redrawn while typing, so the box itself (focus, cursor, the phone's
   // keyboard) is never replaced; anything else falls back to a full redraw, which keeps focus and cursor too (render). No request is made.
