@@ -1041,7 +1041,7 @@ test("Sign-in: About › Account names the signed-in team and offers Sign out; s
   await a.click({ "data-act": "about" }); let h = text(a.html());
   t.match(h, /Account Signed in as Blake Bombers ?\. Sign out/); t.match(a.html(), /data-act="signout">Sign out</);
   await a.click({ "data-act": "signout" }); await a.click({ "data-act": "about" }); h = text(a.html());
-  t.match(h, /Account Not signed in\. Sign in through UPS 1\.0 Open MFL on your phone and log in\. Tap “Switch to App View\.” Tap the gear on Home\. Tap “Open UPS 2\.0 \(Beta\)\.”/);
+  t.match(h, /Account Not signed in\. Sign in through UPS 1\.0 Open MFL on your phone and log in\. Tap “Switch to App View\.” In Lite Mode the button is hidden: tap “⚡ Full Site” first\. Tap the gear on Home\. Tap “Open UPS 2\.0 \(Beta\)\.”/);
   t.equal(a.W.posts.length, 0);
 });
 
@@ -1053,7 +1053,7 @@ test("Fix #5: signed out, Home gives the way in through 1.0 with the exact path 
   const a = await boot2({ signedOut: true }); await nav(a, "home");
   const link = /<a class="btn pri blk" href="([^"]+)">Sign in through UPS 1\.0<\/a>/.exec(a.html());
   t.ok(link, "one clear action"); t.match(link[1], MFL_HOME, "MFL's league home, carrying nothing");
-  t.match(text(a.html()), /Open MFL on your phone and log in\. Tap “Switch to App View\.” Tap the gear on Home\. Tap “Open UPS 2\.0 \(Beta\)\.” Do this in the browser you’ll come back in, like Safari or Chrome\. Lineup and roster changes you send from here are real: they change your team on MFL\./);
+  t.match(text(a.html()), /Open MFL on your phone and log in\. Tap “Switch to App View\.” In Lite Mode the button is hidden: tap “⚡ Full Site” first\. Tap the gear on Home\. Tap “Open UPS 2\.0 \(Beta\)\.” Do this in the browser you’ll come back in, like Safari or Chrome\. Lineup and roster changes you send from here are real: they change your team on MFL\./);
   t.match(text(a.html()), /You’re not signed in\. Browsing: Blake Bombers/, "Live scoring says the team is one being browsed");
   t.doesNotMatch(a.html(), /Save your way back|hneed|MFL_USER_ID/);
   t.equal(a.calls.filter((c) => c.path === "/api/me").length, 0, "no sign-in, nothing to check");
@@ -1078,7 +1078,7 @@ test("Fix #5: a sign-in MFL doesn't confirm is said differently, with Try again"
 
 test("Fix #5: signed in, the way back is on Home until Got it, and stays in Account", async () => {
   const a = await boot2(); await nav(a, "home");
-  t.match(text(a.html()), /Save your way back Save this page in your regular browser\. iPhone Safari: Share, then Add Bookmark or Add to Favorites\. Android Chrome: ⋮, then the star\. Opened inside another app\? Sign in again from Safari or Chrome, and save it there\. Signed out later\? Open MFL on your phone and log in, tap “Switch to App View,” tap the gear on Home, then “Open UPS 2\.0 \(Beta\)\.” Lineup and roster changes you send from here are real/);
+  t.match(text(a.html()), /Save your way back Save this page in your regular browser\. iPhone Safari: Share, then Add Bookmark or Add to Favorites\. Android Chrome: ⋮, then the star\. Opened inside another app\? Sign in again from Safari or Chrome, and save it there\. Signed out later\? Open MFL on your phone and log in, tap “Switch to App View,” tap the gear on Home, then “Open UPS 2\.0 \(Beta\)\.” In Lite Mode, tap “⚡ Full Site” first\. Lineup and roster changes you send from here are real/);
   await a.click({ "data-act": "backseen" }); await tick(20);
   t.doesNotMatch(text(a.html()), /Save your way back/);
   t.equal(a.ctx.localStorage.getItem("ups2027-p0-backhelp"), "1", "and it stays closed");

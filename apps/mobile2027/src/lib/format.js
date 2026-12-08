@@ -151,8 +151,8 @@
   // league pages, and the one in 1.0's settings (the gear on Home). MFL's home page has no 2.0 link of its own.
   // Keith 2026-12-08 (fix #5): "open MFL on your phone → Switch to App View → gear → Open UPS 2.0 (Beta)". The sign-in is kept by the browser it was
   // done in, so nothing here says the phone stays signed in.
-  var SIGNIN_STEPS = ["Open MFL on your phone and log in.", "Tap “Switch to App View.”", "Tap the gear on Home.", "Tap “Open UPS 2.0 (Beta).”"];
-  var SIGNIN_HOW = "Open MFL on your phone and log in, tap “Switch to App View,” tap the gear on Home, then “Open UPS 2.0 (Beta).”";
+  var SIGNIN_STEPS = ["Open MFL on your phone and log in.", "Tap “Switch to App View.” In Lite Mode the button is hidden: tap “⚡ Full Site” first.", "Tap the gear on Home.", "Tap “Open UPS 2.0 (Beta).”"];
+  var SIGNIN_HOW = "Open MFL on your phone and log in, tap “Switch to App View,” tap the gear on Home, then “Open UPS 2.0 (Beta).” In Lite Mode, tap “⚡ Full Site” first.";
   var SIGNIN_EXPIRED = "Your sign-in expired. Sign in again.";
   // Item 6 (Keith 2026-12-06): "Say what happened and what the owner can do next. Keep rule refusals, operational errors, and uncertain results
   // distinct." A change the server did not accept is one of three things, and they are never worded alike:
