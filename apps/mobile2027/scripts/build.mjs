@@ -45,14 +45,14 @@ export const TEST_FILES = ["lib/submit.js", "lib/tradeimpact.js", "lib/trades.js
 export const SUBMIT_FILE = "lib/submit.js";
 // The Beta target (Keith 2026-11-29: "publish this now as a live version on my production league BUT DONT REPLACE the old link"; then "I want a
 // site that can read/write"; hosting ruled "Own address"). The PRODUCTION league and worker, live data, writes through the production worker's
-// existing routes (the same ones today's app uses). Until the production worker allows it (a separate pull request), the page sends no
-// Idempotency-Key header and asks for none of the test-only routes (NFL scores and stats, news, depth charts, scoring settings): nflRoutes false.
+// existing routes (the same ones today's app uses). The page sends no Idempotency-Key header. NFL scores, box scores and scoring settings
+// are on (nflRoutes true) since the production worker has those three reads (#1543, Keith 2026-12-08 "NFL Scores do that").
 // The same source and scans as the Test target; config names production; the page may talk to the production worker only; no recording.
 export const BETA_MODE = "beta";
 export const BETA_EDITS = {
   "config.js": [
     // R33 (Keith 2026-12-02): contractWrites false: Extend and MYM stay view only on the Beta (they are group 2: later, after the security release)
-    ['\n  data: "recorded",', '\n  data: "live",\n  projections: "mfl",\n  nflRoutes: false,\n  newsRoutes: true,\n  savedCopy: true,\n  idempotencyHeader: false,\n  threeRespond: false,\n  contractWrites: false,\n  ownerExtension: true,\n  ownerMym: true,'],   // Stage D (Keith's go pending): the server-applied owner extension (#1577); contractWrites stays false (the page's own sends stay off)
+    ['\n  data: "recorded",', '\n  data: "live",\n  projections: "mfl",\n  nflRoutes: true,\n  newsRoutes: true,\n  savedCopy: true,\n  idempotencyHeader: false,\n  threeRespond: false,\n  contractWrites: false,\n  ownerExtension: true,\n  ownerMym: true,'],   // Stage D (Keith's go pending): the server-applied owner extension (#1577); contractWrites stays false (the page's own sends stay off)
     ['mode: "preview"', 'mode: "' + BETA_MODE + '"'],
   ],
   "index.html": [
