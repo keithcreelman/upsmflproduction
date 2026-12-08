@@ -30,11 +30,11 @@ const ok = (data) => ({ state: "ok", data });
 
 test("Home's League dates: with this season's dates all passed, next season's first date shows (both on a shared day), labeled with the season", () => {
   const h = text(CAL.card({}, ok(Y2026), NOW, ok(Y2027), 2027));
-  t.match(h, /League dates Calendar Next · 2027 season Thu, May 27 Franchise tag deadline Thu, May 27 Rookie extension deadline/);
+  t.match(h, /League dates Calendar Next · 2027 season Thu, May 27 in 174 days Franchise tag deadline Thu, May 27 in 174 days Rookie extension deadline/);
   t.doesNotMatch(h, /No more league dates/);
   // in season, this season's next date comes first and next season's isn't mentioned
   const mid = text(CAL.card({}, ok(Y2026), Date.parse("2026-11-01T12:00:00Z"), ok(Y2027), 2027));
-  t.match(mid, /Next Wed, Nov 25 Trade deadline/); t.doesNotMatch(mid, /2027 season/);
+  t.match(mid, /Next Wed, Nov 25 in 24 days Trade deadline/); t.doesNotMatch(mid, /2027 season/);
   // next season not read yet: the card waits rather than saying "no more"; can't be read: the old line
   t.match(text(CAL.card({}, ok(Y2026), NOW, { state: "loading" }, 2027)), /League dates Calendar Loading next season’s dates…/, "the card stays while next season loads (Codex MAT-1)");
   t.match(text(CAL.card({}, ok(Y2026), NOW, { state: "error" }, 2027)), /No more league dates this season\./);
@@ -43,8 +43,24 @@ test("Home's League dates: with this season's dates all passed, next season's fi
 
 test("The Calendar sheet lists next season's dates between Coming up and Passed; dates the worker can't resolve are left out", () => {
   const h = text(CAL.sheet({}, ok(Y2026), NOW, 2026, ok(Y2027), 2027));
-  t.match(h, /No more league dates this season\. 2027 season Thu, May 27 Franchise tag deadline .* Sat, May 29 Expired rookie auction opens Sun, May 30 Rookie draft Wed, Jul 28 Last day for cuts before the auction Sat, Jul 31 Free agent auction opens Tue, Aug 10 Last day to nominate in the auction Sun, Sep 5 Contract deadline \(extensions, MYAC\) Passed/);
+  t.match(h, /No more league dates this season\. 2027 season Thu, May 27 in 174 days Franchise tag deadline .* Sat, May 29 Expired rookie auction opens Sun, May 30 Rookie draft Wed, Jul 28 in 236 days Last day for cuts before the auction Sat, Jul 31 Free agent auction opens Tue, Aug 10 in 249 days Last day to nominate in the auction Sun, Sep 5 in 275 days Contract deadline \(extensions, MYAC\) Passed/);
   t.doesNotMatch(h, /MYM deadline for preseason pickups/, "an unresolved 2027 date isn't listed");
+});
+
+test("Calendar rows (Keith 2026-12-06): deadlines count down in days; a row with a matching screen opens it; openings and passed dates do neither", () => {
+  const by = Object.fromEntries(CAL.rows(Y2027, NOW).map((r) => [r.key, r]));
+  t.deepEqual([by.ups_tag_deadline.go, by.ups_rookieextension_deadline.go, by.ups_contract_deadline.go, by.ups_last_day_for_cuts.go], ["contracts", "contracts", "contracts", "roster"]);
+  for (const k of ["ups_rookie_draft", "ups_expired_rookie_auction_start", "ups_fa_auction_start"]) t.deepEqual([by[k].left, by[k].go], ["", ""], k + ": not a deadline, and 2.0 has no screen for it");
+  t.deepEqual([by.ups_faa_nom_deadline.left, by.ups_faa_nom_deadline.go], ["in 249 days", ""], "counted, nowhere to open");
+  const day = (iso) => CAL.rows(Y2027, Date.parse(iso)).find((r) => r.key === "ups_tag_deadline");
+  t.equal(day("2027-05-26T16:00:00Z").left, "Tomorrow");
+  t.deepEqual([day("2027-05-27T16:00:00Z").left, day("2027-05-27T16:00:00Z").today], ["", true], "the day itself says Today, once");
+  t.equal(day("2027-05-27T03:30:00Z").left, "Tomorrow", "11:30 PM ET the night before is still the day before");
+  t.deepEqual([day("2027-05-28T16:00:00Z").left, day("2027-05-28T16:00:00Z").go], ["", ""], "passed");
+  const h = CAL.sheet({}, ok(Y2026), NOW, 2026, ok(Y2027), 2027);
+  t.match(h, /<button class="calr calgo" data-act="hgo" data-v="contracts"><span class="cald">Thu, May 27<small>in 174 days<\/small>/);
+  t.doesNotMatch(h, /<button[^>]*>(?:(?!<\/button>).)*Rookie draft/, "no tap target on a row with nowhere to go");
+  t.doesNotMatch(h.split(">Passed<")[1], /calgo|<small>in /, "nothing passed links or counts");
 });
 
 test("nextUp: this season's next date, else next season's; none when neither has one", () => {

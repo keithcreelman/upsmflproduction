@@ -2017,15 +2017,17 @@
     else if (act === "signout") { if (U.submit) U.submit.signOut(); S.me = { signedIn: false, why: "Signed out" }; render(true); }
     else if (act === "hgo") {   // Home › Needs you: each row opens the screen that fixes it
       // site review A-01: the card describes the signed-in owner's team, so its rows open THAT team, not the last team browsed in Team
-      if ((v === "lineup" || v === "roster") && S.me && S.me.signedIn && S.model && S.teamId !== S.me.fid && S.model.teams.some(function (x) { return x.id === S.me.fid; })) {
+      if ((v === "lineup" || v === "roster" || v === "contracts") && S.me && S.me.signedIn && S.model && S.teamId !== S.me.fid && S.model.teams.some(function (x) { return x.id === S.me.fid; })) {
         S.teamId = S.me.fid; setPref("team", S.teamId); S.open = {}; pfOnTeam();
       }
       if (v === "lineup" || v === "roster") { S.tab = "team"; S.sub = "roster"; if (v === "lineup") { S.view = "lineup"; S.wk = null; } }
+      else if (v === "contracts") { S.tab = "team"; S.sub = "contracts"; }   // a calendar row (League dates, the Calendar sheet)
       else if (v === "trades" && S.tr) { S.tab = "team"; S.sub = "trades"; }
       else if ((v === "market" || v === "bids") && S.mk) { S.tab = "market"; S.mk.sub = v === "bids" ? "bids" : "find"; }
       else return;
       S.profile = null; S.sheet = null; render(); fdTop(); ensureIntel();
       if (S.tab === "team" && S.sub === "trades") loadTrades(false);
+      if (S.tab === "team" && S.sub === "contracts") { ensureCx(false); ensureFdp(false); }
       if (S.tab === "market") loadMarket(false);
     }
     else if (act === "nav") { if (S.mk && !S.mk.busy && v !== "market") { S.mk.delAsk = 0; S.mk.clearAsk = false; }   // Codex (group actions) MAT-1: an open delete/clear question doesn't survive leaving Market
