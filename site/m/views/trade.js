@@ -133,7 +133,7 @@
       return '<div class="ups-m-stub"><div>No ' + direction + ' offers.</div></div>';
     }
     return offers.map(function (o) {
-      return renderOfferCard(o, direction);
+      return renderOfferCard(o, direction, !!closedNotice());
     }).join("");
   }
 
@@ -147,7 +147,7 @@
     });
   }
 
-  function renderOfferCard(offer, direction) {
+  function renderOfferCard(offer, direction, tradingClosed) {
     // offer fields (defensive against shape drift):
     //   trade_id / id
     //   offered_by / from_franchise_id, offered_to / to_franchise_id
@@ -212,7 +212,7 @@
     if (direction === "incoming") {
       actionsHtml = '<div class="ups-m-trade-actions">' +
         '<button class="btn-act otb on" data-act="accept" data-trade-id="' + U.escapeHtml(tradeId) + '">Accept</button>' +
-        '<button class="btn-act ext" data-act="counter" data-trade-id="' + U.escapeHtml(tradeId) + '" data-from-fid="' + U.escapeHtml(fromFid) + '">Counter</button>' +
+        '<button class="btn-act ext" data-act="counter" data-trade-id="' + U.escapeHtml(tradeId) + '" data-from-fid="' + U.escapeHtml(fromFid) + '"' + (tradingClosed ? " disabled" : "") + '>Counter</button>' +
         '<button class="btn-act drop" data-act="decline" data-trade-id="' + U.escapeHtml(tradeId) + '">Decline</button>' +
       '</div>';
     } else {
@@ -396,8 +396,44 @@
   }
 
   // ── Overlay shell ──
+  // ── Trading closed (roadmap item 5, Keith 2026-12-06: "Disable Propose Trade in both apps while trading is closed. Show
+  // the reopening date if verified.") ──
+  // "Closed" is MFL's own calendar lock, the worker's trade_lock on /api/league-events (already read at boot). A lock that
+  // can't be read is not "closed": the buttons stay, and MFL itself refuses a trade it doesn't allow.
+  function reopensAt(lk) {
+    var end = Number(lk.end_unix) || 0;
+    if (!end) return 0;
+    var blocks = (lk.events || []).filter(function (e) { return e && !e.inert && Number(e.start_unix) > 0; });
+    for (var more = true; more;) {
+      more = false;
+      for (var i = 0; i < blocks.length; i++) {
+        var from = Number(blocks[i].start_unix), to = Number(blocks[i].end_unix) || 0;
+        if (from > end || (to && to <= end)) continue;
+        if (!to) return 0;   // another block with no end takes over: there is no date to state
+        end = to; more = true;
+      }
+    }
+    return end;
+  }
+  // "" while trading is open (or unknown); otherwise the sentence every disabled trade button is explained with.
+  function closedNotice(nowMs) {
+    var le = M.state.leagueEvents, lk = le && le.trade_lock;
+    if (!lk) return "";
+    var now = (nowMs || Date.now()) / 1000, start = Number(lk.start_unix) || 0;
+    if (!(lk.state === "closed" || (lk.state === "upcoming" && start && now >= start))) return "";
+    var until = reopensAt(lk);
+    if (!until) return "Trading is closed until the offseason.";
+    if (now >= until) return "";
+    var p = {};
+    new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+      .formatToParts(new Date(until * 1000)).forEach(function (x) { p[x.type] = x.value; });
+    return "Trading is closed. It reopens " + p.weekday + ", " + p.month + " " + p.day + ", " + p.hour + ":" + p.minute + " " + p.dayPeriod + " ET.";
+  }
+
   function openBuilder(opts) {
     opts = opts || {};
+    var shut = closedNotice();
+    if (shut) { M.ui.showToast(shut, "err"); return; }
     if (!M.state.viewerFranchiseId) { M.ui.showToast("Pick your franchise first.", "err"); return; }
     builderState = freshBuilderState();
     var counter = !!opts.counterFid;
@@ -1500,6 +1536,8 @@
   }
 
   function open3WayBuilder() {
+    var shut = closedNotice();
+    if (shut) { M.ui.showToast(shut, "err"); return; }
     if (!M.state.viewerFranchiseId) { M.ui.showToast("Pick your franchise first.", "err"); return; }
     b3 = fresh3();
     var existing = document.getElementById("ups-m-3w-overlay");
@@ -2461,6 +2499,16 @@
     var outgoing = data.outgoing || [];
 
     var html = subTabs("trade");
+    // Trading closed: one card says so, with both builders switched off.
+    var shut = closedNotice();
+    if (shut) {
+      html += '<div class="ups-m-card" data-trade-closed="1">' +
+        '<div class="ups-m-card-title">New offers</div>' +
+        '<div style="font-size:13px;margin-bottom:10px">' + U.escapeHtml(shut) + '</div>' +
+        '<button class="btn-act otb on" id="ups-m-tb-open" style="width:100%;margin-bottom:8px" disabled>+ Build offer</button>' +
+        '<button class="btn-act otb on" id="ups-m-3w-open" style="width:100%" disabled>+ Build 3-way</button>' +
+      '</div>';
+    } else {
     // CTA — native in-app builder (players + future picks + cap money).
     html += '<div class="ups-m-card">' +
       '<div class="ups-m-card-title">Build a new offer</div>' +
@@ -2478,6 +2526,7 @@
       '</div>' +
       '<button class="btn-act otb on" id="ups-m-3w-open" style="width:100%">+ Build 3-way</button>' +
     '</div>';
+    }
 
     // Active 3-way trades the viewer is part of (initiator or partner).
     html += renderThreeWaySection();
@@ -2553,5 +2602,5 @@
     }
   }
 
-  M.tradeView = { render: render, openBuilder: openBuilder, open3WayBuilder: open3WayBuilder };
+  M.tradeView = { render: render, openBuilder: openBuilder, open3WayBuilder: open3WayBuilder, closedNotice: closedNotice };
 })();

@@ -997,9 +997,13 @@
       if (!own.free) {
         var viewerFid = window.UPS_MOBILE.state.viewerFranchiseId;
         var canTrade = own.fid && viewerFid && window.UPS_MOBILE.tradeView && window.UPS_MOBILE.tradeView.openBuilder;
+        // Trading closed (roadmap item 5): the button stays, switched off, with the reason under it.
+        var TW = window.UPS_MOBILE.tradeView;
+        var shut = canTrade && TW.closedNotice ? TW.closedNotice() : "";
         return (canTrade
           ? '<div class="ups-m-sheet-actions one"><button class="btn-act trade" data-act="propose-trade" data-fid="' +
-              U.escapeHtml(own.fid) + '" data-pid="' + U.escapeHtml(String(pid)) + '">Propose trade to ' + U.escapeHtml(own.name || "their team") + '</button></div>'
+              U.escapeHtml(own.fid) + '" data-pid="' + U.escapeHtml(String(pid)) + '"' + (shut ? " disabled" : "") + '>Propose trade to ' + U.escapeHtml(own.name || "their team") + '</button></div>' +
+              (shut ? '<div class="ups-m-sheet-acq"><div class="ups-m-acq-note">' + U.escapeHtml(shut) + '</div></div>' : '')
           : '') + closeBtn;
       }
       // A CONFIRMED free agent → the live acquisition path (unchanged).

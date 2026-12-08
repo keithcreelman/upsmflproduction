@@ -4143,6 +4143,7 @@ button.ups-m-busy::before,
   -webkit-tap-highlight-color: transparent; white-space: nowrap;
 }
 .ups-m-fa-trade:active { background: rgba(91,141,255,0.22); }
+.ups-m-fa-trade[disabled] { background: transparent; color: var(--fg-muted); border-color: var(--line); cursor: not-allowed; }
 
 /* ── Live Scoring scoreboard (#scores) ─────────────────────────────────── */
 .ups-m-sb-controls { display: flex; gap: 8px; margin: 10px 0 12px; }
