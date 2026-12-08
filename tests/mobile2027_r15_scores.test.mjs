@@ -60,7 +60,7 @@ function boot(opts = {}) {
     const u = new URL(url), p = u.pathname, m = (o && o.method) || "GET", b = o && o.body ? JSON.parse(o.body) : null, T = u.searchParams.get("TYPE");
     calls.push({ url, path: p, method: m, body: b, opts: o });
     if (m === "POST") W.posts.push({ path: p, key: o.headers["Idempotency-Key"], body: b });
-    if (p === "/api/me") return answer(200, { configured: true, franchise_id: ME, franchise_name: "Blake Bombers" });
+    if (p === "/api/me") return answer(200, opts.meUnknown && !W.meBack ? { configured: false } : { configured: true, franchise_id: ME, franchise_name: "Blake Bombers" });
     if (p === "/api/waivers/state") return answer(200, { ok: true, write_enabled: true, window: { mode: W.mode, next_bbid_run_label: "Sat Nov 28, 9:00 AM ET", fcfs_closes_label: "" },
       limits: { known: true, bbid_minimum: 1000, bbid_increment: 1000, max_rounds: 8, roster_size: W.size } });
     if (p === "/api/waivers/availability") return answer(200, { ok: true, players: {}, by_team: {}, no_game: { code: W.mode === "fcfs" ? "available_now" : "waivers", badge: "", headline: "Waivers — next run: Saturday" } });
@@ -338,15 +338,15 @@ test("Home › Needs you (Keith 2026-11-28): lineup issues, the waiver run and y
   t.equal(a.W.posts.length, 0);
 });
 
-test("Home (Keith 2026-12-06): signed out, there is no Needs you card, only the sign-in line; signed in, the card is the owner's own", async () => {
+test("Home (Keith 2026-12-06): signed out, there is no Needs you card, only the way in (fix #5); signed in, the card is the owner's own", async () => {
   const out = await boot2({ signedOut: true }); await out.click({ "data-act": "nav", "data-v": "home" }); await tick(80);
   t.doesNotMatch(out.html(), /hneed|Needs you/, "no card, and no other team described as yours");
-  t.match(text(out.html()), /Sign in to see your trades and bids\. How/, "the one sign-in prompt stays");
+  t.match(text(out.html()), /You’re not signed in Sign in through UPS 1\.0/, "the way in is there");
   t.match(text(out.html()), /Live scoring/, "the rest of Home is as it was");
   t.equal(out.W.posts.length, 0);
   const mine = await boot2(); await mine.click({ "data-act": "nav", "data-v": "home" }); await tick(80);
   t.match(text(mine.html()), /Needs you · Blake Bombers/);
-  t.doesNotMatch(text(mine.html()), /Sign in to see your trades and bids/);
+  t.doesNotMatch(text(mine.html()), /not signed in|Sign in through UPS 1\.0/i);
 });
 
 test("Home › Needs you shows no next week (Keith 2026-11-28: \"Next week doesn't need to be shown on home\"), and reads none, even with a worker that accepts a future week", async () => {
@@ -1041,8 +1041,67 @@ test("Sign-in: About › Account names the signed-in team and offers Sign out; s
   await a.click({ "data-act": "about" }); let h = text(a.html());
   t.match(h, /Account Signed in as Blake Bombers ?\. Sign out/); t.match(a.html(), /data-act="signout">Sign out</);
   await a.click({ "data-act": "signout" }); await a.click({ "data-act": "about" }); h = text(a.html());
-  t.match(h, /Account Not signed in\. On this phone, open your league on MFL while logged in and tap “Switch to App View\.” In the app that opens, tap the gear on Home, then “Open UPS 2\.0 \(Beta\)\.” This phone then stays signed in\./);
+  t.match(h, /Account Not signed in\. Sign in through UPS 1\.0 Open MFL on your phone and log in\. Tap “Switch to App View\.” Tap the gear on Home\. Tap “Open UPS 2\.0 \(Beta\)\.”/);
   t.equal(a.W.posts.length, 0);
+});
+
+// ---- Fix #5 (Keith 2026-12-08): the way in from signed out, whose team is on screen, and the way back ----
+const MFL_HOME = /^https:\/\/www48\.myfantasyleague\.com\/\d{4}\/home\/25625$/;
+const nav = async (a, v) => { await a.click({ "data-act": "nav", "data-v": v }); await tick(60); };
+
+test("Fix #5: signed out, Home gives the way in through 1.0 with the exact path and says changes are real", async () => {
+  const a = await boot2({ signedOut: true }); await nav(a, "home");
+  const link = /<a class="btn pri blk" href="([^"]+)">Sign in through UPS 1\.0<\/a>/.exec(a.html());
+  t.ok(link, "one clear action"); t.match(link[1], MFL_HOME, "MFL's league home, carrying nothing");
+  t.match(text(a.html()), /Open MFL on your phone and log in\. Tap “Switch to App View\.” Tap the gear on Home\. Tap “Open UPS 2\.0 \(Beta\)\.” Do this in the browser you’ll come back in, like Safari or Chrome\. Lineup and roster changes you send from here are real: they change your team on MFL\./);
+  t.match(text(a.html()), /You’re not signed in\. Browsing: Blake Bombers/, "Live scoring says the team is one being browsed");
+  t.doesNotMatch(a.html(), /Save your way back|hneed|MFL_USER_ID/);
+  t.equal(a.calls.filter((c) => c.path === "/api/me").length, 0, "no sign-in, nothing to check");
+  t.equal(a.W.posts.length, 0);
+});
+
+test("Fix #5: signed out, Team says whose team is being browsed; signed in, it says nothing", async () => {
+  const out = await boot2({ signedOut: true }); await nav(out, "team");
+  t.match(text(out.html()), /Not signed in\. You’re browsing Blake Bombers ?\./);
+  const mine = await boot2(); await nav(mine, "team");
+  t.doesNotMatch(text(mine.html()), /You’re browsing|Not signed in/);
+});
+
+test("Fix #5: a sign-in MFL doesn't confirm is said differently, with Try again", async () => {
+  const a = await boot2({ meUnknown: true }); await nav(a, "home");
+  t.match(text(a.html()), /We couldn’t confirm your sign-in It may have expired\. Try again, or sign in through UPS 1\.0 again\. Try again Sign in through UPS 1\.0/);
+  a.W.meBack = true; await a.click({ "data-act": "signcheck" }); await tick(80);
+  t.doesNotMatch(text(a.html()), /couldn’t confirm your sign-in|Sign in through UPS 1\.0/);
+  t.match(text(a.html()), /Save your way back/, "and the way back is shown once signed in");
+  t.equal(a.W.posts.length, 0);
+});
+
+test("Fix #5: signed in, the way back is on Home until Got it, and stays in Account", async () => {
+  const a = await boot2(); await nav(a, "home");
+  t.match(text(a.html()), /Save your way back Save this page in your regular browser\. iPhone Safari: Share, then Add Bookmark or Add to Favorites\. Android Chrome: ⋮, then the star\. Opened inside another app\? Sign in again from Safari or Chrome, and save it there\. Signed out later\? Open MFL on your phone and log in, tap “Switch to App View,” tap the gear on Home, then “Open UPS 2\.0 \(Beta\)\.” Lineup and roster changes you send from here are real/);
+  await a.click({ "data-act": "backseen" }); await tick(20);
+  t.doesNotMatch(text(a.html()), /Save your way back/);
+  t.equal(a.ctx.localStorage.getItem("ups2027-p0-backhelp"), "1", "and it stays closed");
+  await a.click({ "data-act": "about" }); await tick(20);
+  t.match(text(a.html()), /Sign out Getting back in Save this page in your regular browser\./);
+  t.equal(a.W.posts.length, 0);
+});
+
+test("Fix #5: the view-only copy keeps its own line and shows neither card", async () => {
+  const a = await boot2({ beta: true, cfg: { contractWrites: false, writes: false } }); await nav(a, "home");
+  t.doesNotMatch(text(a.html()), /Sign in through UPS 1\.0|Save your way back|Browsing:|You’re browsing/);
+  t.equal(a.W.posts.length, 0);
+});
+
+test("Fix #5: signed out, the box score names the team on screen instead of saying Your players", async () => {
+  const wk = Number(FX.current_lineup_week.week), tm = (code, name, home, score) => ({ code, name, home, score, record: "", logo: "", possession: false });
+  const espn = { ok: true, source: "espn", season: 2026, week: wk, games: [{ id: "401873090", kickoff: 1795700000, state: "in", completed: false, detail: "4:12 - 3rd", period: 3, clock: "4:12", network: "FOX", teams: [tm("SF", "49ers", false, 17), tm("SEA", "Seahawks", true, 10)] }] };
+  const game = { ok: true, source: "espn", event: "401873090", state: "in", completed: false, detail: "4:12 - 3rd", teams: [{ code: "SF", home: false, score: 17, stats: [], groups: [] }, { code: "SEA", home: true, score: 10, stats: [], groups: [] }] };
+  const a = await boot2({ signedOut: true, espn, game }); await a.click({ "data-act": "nav", "data-v": "league" }); await tick(60);
+  await a.click({ "data-act": "scnfl" }); await tick(40);
+  await a.click({ "data-act": "scgame", "data-v": "401873090" }); await tick(40);
+  t.match(text(a.html()), /Blake Bombers players in this game/);
+  t.doesNotMatch(text(a.html()), /Your players in this game/);
 });
 
 // ---- Cap & picks (Keith 2026-11-29 "1"): the viewed team's picks; every team's cap room in one table ----
@@ -1718,7 +1777,7 @@ test("A8: a Home game row opens that game in League › Scores; A5: the Home sig
   await a.click({ "data-act": "schome", "data-v": "0010|0002" }); await tick(30);
   t.match(a.html(), /data-act="nav" data-v="league" aria-current="page"/); t.match(a.html(), /class="scg on" data-act="scmu" data-v="0010\|0002" aria-pressed="true"/, "that game is the one open");
   const b = await boot2({ signedOut: true }); await b.click({ "data-act": "nav", "data-v": "home" }); await tick(40);
-  if (/Sign in to see your trades and bids/.test(b.html())) t.match(b.html(), /<b>Sign in to see your trades and bids\.<\/b> <button class="link" data-act="about">How<\/button>/, "the shared prompt");
+  t.match(b.html(), /class="btn pri blk" href="[^"]+">Sign in through UPS 1\.0<\/a>/, "Home carries the way in");
 });
 test("A1/A2: on the live targets the profile has no Preview 0 line and no methodology block, only when it was updated", async () => {
   const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "team" }); await tick(20);

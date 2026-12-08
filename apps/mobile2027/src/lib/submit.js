@@ -74,9 +74,9 @@
     var p = {}; p[SESSION] = t;
     return getJson(address(cfg, "/api/me", p)).then(function (r) {
       var fid = pad4(r.body && r.body.franchise_id);
-      if (!r.ok || !r.body || !r.body.configured || !fid || fid === "0000") return { signedIn: false, why: "No team found for this sign-in" };
+      if (!r.ok || !r.body || !r.body.configured || !fid || fid === "0000") return { signedIn: false, had: true, why: "No team found for this sign-in" };
       return { signedIn: true, fid: fid, name: String(r.body.franchise_name || "") };
-    }, function () { return { signedIn: false, why: "Couldn’t check the sign-in" }; });
+    }, function () { return { signedIn: false, had: true, why: "Couldn’t check the sign-in" }; });
   }
 
   // MFL's weekly results for one team: the starters MFL holds now (null when the answer has no entry for the team).

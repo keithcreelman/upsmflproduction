@@ -263,6 +263,8 @@ button:focus-visible,.sheet:focus-visible{outline:3px solid var(--fc);outline-of
 .lg small{display:block;color:var(--mu);font-size:12px;overflow-wrap:anywhere}
 .lgw{min-width:0;flex:1}.lgr{flex:0 0 auto;text-align:right;font-variant-numeric:tabular-nums}
 ul.pl{margin:4px 0;padding-left:18px;font-size:13px}
+ul.pl li{margin:4px 0}ol.steps{margin:10px 0 6px;padding-left:22px;font-size:15px}ol.steps li{margin:4px 0}
+a.btn{text-decoration:none}.sicard .ex{padding-left:0;padding-right:0}.browsing{margin:8px 0 0}.scbrowse{padding:8px 12px 0}
 
 nav.bar4{flex:0 0 auto;display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--bd);background:var(--sf);padding-bottom:env(safe-area-inset-bottom,0px)}
 nav.bar4 button{min-height:56px;border:0;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;color:var(--mu);position:relative}
