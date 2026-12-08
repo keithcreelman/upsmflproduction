@@ -280,6 +280,14 @@
   .gd-sb-ap tr.gd-sb-apros > td { padding: 0 0 10px; background: transparent; }
   .gd-sb-ap .rk, .gd-sb-ros .rk { color: var(--muted); font-variant-numeric: tabular-nums; width: 28px; }
   .gd-sb-st { font-size: 11px; font-weight: 700; }
+  .gd-sb-pre { display: block; font-size: 9px; font-weight: 600; color: var(--muted); }
+  .gd-bd-exp.warn { color: var(--warn); text-align: left; }
+  /* On a phone the six roster columns were wider than the card, which clips, so the Proj column was cut off. */
+  @media (max-width: 480px) {
+    .gd-sb-oppros { padding-left: 2px; padding-right: 2px; }
+    .gd-sb-oppros .gd-taxi-table th, .gd-sb-oppros .gd-taxi-table td { padding-left: 4px; padding-right: 4px; letter-spacing: 0; }
+    .gd-sb-oppros .gd-bd { padding-left: 8px; padding-right: 8px; }
+  }
   .gd-sb-st.done { color: var(--muted); }
   .gd-sb-st.now { color: var(--ok); }
   .gd-sb-st.yet { color: var(--fg-muted, var(--muted)); opacity: 0.8; }
@@ -320,6 +328,7 @@
 </div>
 
 <script src="../shared/live_scoring.js"></script>
+<script src="../shared/score_note.js?v=2026.12.07.8"></script>
 <script src="../shared/injury_overrides.js"></script>
 <script src="../shared/injury_status.js?v=2026.10.17.2"></script>
 <script src="../shared/lineup_flex.js?v=2026.11.13.1"></script>
@@ -1763,6 +1772,7 @@
           }
         }).catch(function () {});
       }
+      if (force && STATE.sbPlayerExp) loadBreakdown(STATE.sbPlayerExp, true);   // the open breakdown, with the same refresh
       if (STATE.tab === "live") { render(); scheduleSbPoll(); }
     }).catch(function () { STATE.sb = { loaded: true, error: true }; if (STATE.tab === "live") render(); });
     });
@@ -1777,6 +1787,7 @@
   // two -- so every bug had to be found twice. Arithmetic and classification
   // are shared now; the markup below stays this surface's own.
   var LS = window.UPSLive;
+  var SN = window.UPS_SCORE_NOTE;
   function injuryFactor(st) { return LS.injuryFactor(st); }
   function injuryShort(st) { return LS.injuryShort(st); }
   function parseInjuries(j) { return LS.parseInjuries(j); }
@@ -1826,7 +1837,12 @@
   }
   function anyGameLive() {
     if (sbSource() !== "live") return false;
-    var ls = sbLive(); return ls ? asArray(ls.franchise).some(function (f) { return parseInt(f.playersCurrentlyPlaying, 10) > 0; }) : false;
+    var ls = sbLive(); if (!ls) return false;
+    // A normal week nests its teams under matchup[].franchise[] and sends no top-level franchise[]: without reading both, a game in progress
+    // looked like none, so the 30-second refresh (and the LIVE tag) never ran.
+    var teams = asArray(ls.franchise);
+    asArray(ls.matchup).forEach(function (m) { teams = teams.concat(asArray(m && m.franchise)); });
+    return teams.some(function (f) { return f && parseInt(f.playersCurrentlyPlaying, 10) > 0; });
   }
   // Find a franchise's raw row from the active source. liveScoring keeps teams
   // in franchise[] (playoff weeks also split into matchup[].franchise[]);
@@ -1927,6 +1943,8 @@
     STATE.sbTimer = setTimeout(function () { loadScoreboard(true); }, SB_POLL_MS);
   }
   function fmtPts(n) { return (Math.round((Number(n) || 0) * 10) / 10).toFixed(1); }
+  function projReady() { return SN.ready(STATE.sb && STATE.sb.proj); }
+  function projPts(v) { return projReady() ? fmtPts(v) : "–"; }
 
   // Year + Week filter controls (any past week via weeklyResults; "Current" = live).
   function weekControls() {
@@ -2000,7 +2018,7 @@
     var h2hChip = opps.length ? ' <span class="gd-sb-h2h">H2H ' + esc(h2h.str) + '</span>' : '';
     // Live games → live-blended projection; pre-game or final → ORIGINAL
     // projection (so the current-week number ties to the lineup total).
-    var meProjLbl = (meState === "live") ? ('proj ' + fmtPts(me.projFinal)) : ('orig proj ' + fmtPts(me.origProj));
+    var meProjLbl = (meState === "live" ? 'proj ' : 'orig proj ') + projPts(meState === "live" ? me.projFinal : me.origProj);
     var meRow = '<div class="gd-sb-match">' +
       '<div class="gd-sb-match-row gd-sb-mine" data-oppexp="me">' +
         // "My" only when it really is the signed-in owner -- the picker lets a
@@ -2026,7 +2044,10 @@
         var pill = outcomePill(me, o);
         var expanded = STATE.sbExpand === o.fid;
         var projLine, wpCell;
-        if (live) {
+        if (!projReady()) {
+          projLine = (live ? 'proj ' : 'orig proj ') + '–';   // no projections: no totals, margin or win odds
+          wpCell = '<div class="gd-sb-wp"></div>';
+        } else if (live) {
           var margin = me.projFinal - o.projFinal, wpPct = Math.round(winProb(me, o) * 100);
           projLine = 'proj ' + fmtPts(me.projFinal) + ' – ' + fmtPts(o.projFinal) + ' (' + (margin >= 0 ? '+' : '') + fmtPts(margin) + ')';
           wpCell = '<div class="gd-sb-wp"><div class="gd-sb-wpbar"><div class="fill" style="width:' + wpPct + '%"></div></div><span class="wpn">' + wpPct + '%</span></div>';
@@ -2050,7 +2071,7 @@
 
     // ---- Section 3: All-Play board ----
     var all = sbFranchises().map(function (f) { return sbCompute(f.id); }).filter(function (x) { return x.hasData; });
-    var metricOf = function (x) { return sbView === "live" ? x.live : x.projFinal; };
+    var metricOf = function (x) { return sbView === "live" || !projReady() ? x.live : x.projFinal; };
     all.sort(function (a, b) { return metricOf(b) - metricOf(a); });
     var apRows = all.map(function (x, i) {
       var beat = all.filter(function (y) { return y.fid !== x.fid && metricOf(y) < metricOf(x); }).length;
@@ -2060,7 +2081,7 @@
       return '<tr class="gd-sb-aprow' + (mine ? ' me' : '') + (apOpen ? ' open' : '') + '" data-apexp="' + esc(x.fid) + '"><td class="rk">' + (i + 1) + '</td>' +
         '<td><span class="gd-sb-apcaret">' + (apOpen ? '▾' : '▸') + '</span>' + esc(x.name) + '</td>' +
         '<td class="gd-taxi-sal" style="color:var(--fg)">' + fmtPts(x.live) + '</td>' +
-        '<td class="gd-taxi-sal" style="color:var(--accent)">' + fmtPts(x.projFinal) + '</td>' +
+        '<td class="gd-taxi-sal" style="color:var(--accent)">' + projPts(x.projFinal) + '</td>' +
         '<td class="gd-taxi-pos">' + beat + '–' + (all.length - 1 - beat - tied) + (tied ? '–' + tied : '') + '</td></tr>' +
         // Same starters table the head-to-head rows open, under the tapped team.
         (apOpen ? '<tr class="gd-sb-apros"><td colspan="5"><div class="gd-sb-oppros">' + rosterTable(x) + '</div></td></tr>' : '');
@@ -2142,11 +2163,16 @@
   // MFL-exact by construction (MFL computes it): first downs, sack yards lost,
   // gross punt yards, per-FG distances — everything MFL scores, for ANY week.
   function bdKey(pid) { return sbYear() + ":" + (sbWeek() || "") + ":" + pid; }
-  function loadBreakdown(pid) {
-    var key = bdKey(pid);
-    if (STATE.sbBd[key]) return;                 // cached (or already in flight)
-    STATE.sbBd[key] = { loading: true };
-    var wk = sbWeek();
+  // Parity batch item 1 (Keith 2026-12-06): an open breakdown is read again with each refresh, keeping its lines on screen; one read while a
+  // game ran is read again on reopening after a minute. A refresh that fails keeps the lines and says so.
+  function loadBreakdown(pid, refresh) {
+    var key = bdKey(pid), have = STATE.sbBd[key];
+    if (have && (have.loading || have.busy)) return;   // already in flight
+    var kept = have && !have.error ? have : null;
+    if (kept && !refresh && !(kept.running && Date.now() - kept.at > 60000)) return;
+    if (!kept && have && !refresh) return;
+    if (kept) kept.busy = true; else STATE.sbBd[key] = { loading: true };
+    var wk = sbWeek(), running = anyGameLive();
     fetch(workerUrl("/api/mfl-detailed?L=" + encodeURIComponent(sbLid()) +
         "&YEAR=" + encodeURIComponent(sbYear()) + "&P=" + encodeURIComponent(pid) +
         (wk ? "&W=" + encodeURIComponent(wk) : "")), { mode: "cors", credentials: "omit", cache: "no-store" })
@@ -2155,8 +2181,13 @@
       // {ok:true,…} (no lines) for unknown/misrouted /api paths, so an `ok`
       // check alone would render a misleading "no scoring stats". A real DNP
       // legitimately returns lines:[] (still an array) → the empty state.
-      .then(function (d) { STATE.sbBd[key] = (d && Array.isArray(d.lines)) ? d : { error: true }; render(); })
-      .catch(function () { STATE.sbBd[key] = { error: true }; render(); });
+      .then(function (d) {
+        if (d && Array.isArray(d.lines)) { d.at = Date.now(); d.running = running; STATE.sbBd[key] = d; }
+        else if (kept) { kept.busy = false; kept.failed = true; }
+        else STATE.sbBd[key] = { error: true };
+        render();
+      })
+      .catch(function () { if (kept) { kept.busy = false; kept.failed = true; } else STATE.sbBd[key] = { error: true }; render(); });
   }
   // Re-express MFL's raw breakdown lines: relabel the duplicate yardage line as a
   // milestone bonus ("Bonus 200+ Rushing Yards"); AGGREGATE TDs by type+tier
@@ -2198,6 +2229,11 @@
       return { points: a.points, stat: a.count + " " + a.stat, bonus: a.bonus };
     }).filter(function (e) { return Math.round((Number(e.points) || 0) * 100) !== 0; });
   }
+  // One projected finish for the player: the row's, built on the live score (site/shared/score_note.js).
+  function projLine(p) {
+    var n = SN.sheet(p);
+    return '<div class="gd-bd-exp' + (n.good == null ? "" : n.good ? " p" : " n") + '">' + esc(n.text) + '</div>';
+  }
   function breakdownRow(p) {
     var d = STATE.sbBd[bdKey(p.pid)];
     var full = '<a href="' + esc(mflPlayerUrl(p.pid)) + '" target="_blank" rel="noopener">Full profile ↗</a>';
@@ -2208,18 +2244,17 @@
       inner = '<div class="gd-bd-err">Couldn’t load the breakdown. ' + full + '</div>';
     } else {
       var lines = d.lines || [], pl = d.player || {};
-      var game = pl.game || pl.score;
+      var game = SN.gameLine(pl.game || pl.score);
       var head = game ? '<span class="gd-bd-game">' + esc(game) + '</span>' : '';
       if (!lines.length) {
         // No stats yet is the NORMAL state before kickoff, and the projection is
         // the only thing worth showing then -- without it this panel said
         // nothing at all for every player yet to play.
-        var opEmpty = (p && p.origProj) || 0;
         var emptyMsg = (p && p.yet)
           ? 'Has not played yet.'
           : 'No scoring stats for ' + esc(sbYear()) + (sbWeek() ? ' Week ' + esc(sbWeek()) : '') + '.';
         inner = head + '<div class="gd-bd-empty">' + emptyMsg + '</div>' +
-          (opEmpty > 0 ? '<div class="gd-bd-exp">projected ' + fmtPts(opEmpty) + '</div>' : '') +
+          projLine(p) +
           '<div class="gd-bd-foot"><span>MFL Detailed Results</span>' + full + '</div>';
       } else {
         var rows = transformLines(lines).map(function (l) {
@@ -2228,38 +2263,12 @@
             '<span class="pt ' + (pos ? 'p' : 'n') + '">' + (pos ? '+' : '') + fmtPts(l.points) + '</span></div>';
         }).join("");
         var subtotal = d.subtotal != null ? d.subtotal : lines.reduce(function (a, l) { return a + (Number(l.points) || 0); }, 0);
-        // Above / below expectation vs the player's ORIGINAL projection for this week.
-        // WHILE THE GAME IS ON, POINTS-SO-FAR IS NOT A VERDICT. Comparing a
-        // running subtotal against a FULL-GAME projection reads every player as
-        // "below expectation" until the fourth quarter -- a defender on 4.1
-        // early in the second was shown as -6.5 against a 10.6 projection, when
-        // 10.6 was never what he was supposed to have by then. Mid-game, show
-        // the UPDATED projection instead: what he has, plus what the remaining
-        // clock is still worth. The expectation verdict only makes sense once
-        // there is no clock left.
-        var op = (p && p.origProj) || 0, expLine = "";
-        // Remaining value comes from the row's own numbers (projFinal already
-        // pro-rates the original projection by gameSecondsRemaining and zeroes
-        // players ruled out), rebased onto THIS breakdown's subtotal so the two
-        // figures cannot disagree.
-        var rem = Math.max(0, ((p && p.projFinal) || 0) - ((p && p.live) || 0));
-        if (p && p.done) {
-          if (op > 0) {
-            var diff = subtotal - op, above = diff >= 0;
-            expLine = '<div class="gd-bd-exp ' + (above ? 'p' : 'n') + '">vs proj ' + fmtPts(op) + ' · ' +
-              (above ? '+' : '') + fmtPts(diff) + ' ' + (above ? 'above' : 'below') + ' expectation</div>';
-          }
-        } else if (p && p.playing) {
-          var nowProj = subtotal + rem, moved = nowProj - op, up = moved >= 0;
-          expLine = '<div class="gd-bd-exp ' + (up ? 'p' : 'n') + '">projected ' + fmtPts(nowProj) +
-            ' · ' + (op > 0 ? 'started at ' + fmtPts(op) + ' · ' : '') +
-            (up ? '+' : '') + fmtPts(moved) + ' with ' + Math.ceil(((p && p.gsr) || 0) / 60) + "' left</div>";
-        } else if (op > 0) {
-          expLine = '<div class="gd-bd-exp">projected ' + fmtPts(op) + ' · has not played yet</div>';
-        }
+        var gap = SN.gap(p, subtotal);
         inner = head + '<div class="gd-bd-lines">' + rows + '</div>' +
           '<div class="gd-bd-sub"><span>Subtotal</span><span>' + fmtPts(subtotal) + '</span></div>' +
-          expLine +
+          (gap ? '<div class="gd-bd-exp warn">' + esc(gap) + '</div>' : '') +
+          (d.failed ? '<div class="gd-bd-exp warn">' + esc(SN.staleAt(d.at)) + '</div>' : '') +
+          projLine(p) +
           '<div class="gd-bd-foot"><span>MFL Detailed Results</span>' + full + '</div>';
       }
     }
@@ -2318,15 +2327,15 @@
         // Positional-group rank by actual points that week.
         var rk = sbPosRank(p.pid);
         var rkBadge = rk ? ' <span class="gd-sb-prank" title="Position rank by points this week">' + esc(rk.group) + '#' + rk.rank + '</span>' : '';
-        // Proj cell shows the ORIGINAL projection once the player is final.
-        var projVal = p.done ? p.origProj : p.projFinal;
+        // Proj cell: the projected finish; once the player is final, the pregame projection, marked. A dash when MFL gave none.
+        var projCell = !SN.known(p) ? "–" : p.done ? fmtPts(p.origProj) + '<small class="gd-sb-pre">pregame</small>' : fmtPts(p.projFinal);
         // The entire row toggles the breakdown -- the name link was a small
         // target, and there is nothing else on the row to click.
         var row = '<tr class="gd-sb-prow' + (STATE.sbPlayerExp === p.pid ? ' open' : '') +
           '" data-bd-row="' + esc(p.pid) + '"><td>' + nameCell + rkBadge + inj + '</td><td class="gd-taxi-pos">' + esc(p.pos || "—") + '</td>' +
           '<td class="gd-taxi-pos">' + esc(p.nfl || "—") + '</td><td>' + st + '</td>' +
           '<td class="gd-taxi-sal" style="color:var(--fg)">' + fmtPts(p.live) + '</td>' +
-          '<td class="gd-taxi-sal" style="color:var(--accent)">' + fmtPts(projVal) + '</td></tr>';
+          '<td class="gd-taxi-sal" style="color:var(--accent)">' + projCell + '</td></tr>';
         if (STATE.sbPlayerExp === p.pid) row += breakdownRow(p);
         return row;
     }

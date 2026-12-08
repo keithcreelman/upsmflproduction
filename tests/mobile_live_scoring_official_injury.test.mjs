@@ -44,12 +44,14 @@ const STATUS = (feed = {}, players) => Object.assign({}, FX.playerStatus, {
 const deferred = () => { let resolve; const p = new Promise((r) => { resolve = r; }); return { p, resolve }; };
 
 function boot(opt = {}) {
-  const ctx = vm.createContext({ console, setTimeout, clearTimeout, Promise, URL, Date, Math, JSON });
+  // the board re-arms its 30-second refresh while a game is live; that long timer must not keep the test process open
+  const later = (fn, ms) => { const h = setTimeout(fn, ms); if (ms >= 1000) h.unref(); return h; };
+  const ctx = vm.createContext({ console, setTimeout: later, clearTimeout, Promise, URL, Date, Math, JSON });
   ctx.window = ctx;
   ctx.addEventListener = () => {};
   vm.runInContext(UTIL_SRC + "\nthis.__util = { safeStr, safeInt, pad4, escapeHtml, asArray };", ctx);
   // + the shared resolver, as index.html loads it: the other screens' tags come from it (Live Scoring's never do).
-  for (const f of ["site/shared/live_scoring.js", "site/shared/injury_overrides.js", "site/shared/injury_status.js"]) vm.runInContext(read(f), ctx);
+  for (const f of ["site/shared/live_scoring.js", "site/shared/score_note.js", "site/shared/injury_overrides.js", "site/shared/injury_status.js"]) vm.runInContext(read(f), ctx);
   const state = Object.assign({ ctx: { year: "2026", leagueId: "74598" }, viewerFranchiseId: "0001",
     franchises: FX.franchises, lineupWeek: 6, sbExpand: "me", sbApExpand: "0002" }, opt.state || {});
   const byId = Object.fromEntries(FX.players.map((p) => [p.id, p]));
@@ -96,7 +98,7 @@ async function open(opt) { const v = boot(opt); v.paint(); await settle(); retur
 // pid → { tag, live, proj } of every expanded player row (my starters + the opponent's via All-Play).
 function rowsOf(html) {
   const out = {};
-  for (const m of html.matchAll(/data-bd-pid="(\d+)">([\s\S]*?)<span class="ups-m-sb-pl-pts">([-\d.]+)<small>([-\d.]+)<\/small>/g)) {
+  for (const m of html.matchAll(/data-bd-pid="(\d+)">([\s\S]*?)<span class="ups-m-sb-pl-pts">([-\d.]+)<small>(?:Proj|Pregame) ([-\d.]+)<\/small>/g)) {   // every row projection is labeled (parity item 1)
     const tag = /<span class="ups-m-sb-inj">([^<]*)<\/span>/.exec(m[2]);
     out[m[1]] = { tag: tag ? tag[1] : "", live: m[3], proj: m[4] };
   }
