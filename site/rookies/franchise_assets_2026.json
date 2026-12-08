@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated_at_utc": "2026-12-07T23:17:38.525586+00:00",
+    "generated_at_utc": "2026-12-08T21:34:14.556481+00:00",
     "league_id": "74598",
     "year": "2026",
     "n_franchises": 12
@@ -65,18 +65,6 @@
           "salary": 20000,
           "contract_year": 1,
           "contract_status": "Vet-FAA",
-          "roster_status": "ROSTER",
-          "taxi": false
-        },
-        {
-          "asset_id": "P_13630",
-          "display": "Courtland Sutton",
-          "player_id": "13630",
-          "position": "WR",
-          "nfl_team": "DEN",
-          "salary": 15000,
-          "contract_year": 1,
-          "contract_status": "Vet-Ext1",
           "roster_status": "ROSTER",
           "taxi": false
         },
@@ -3065,8 +3053,8 @@
           "position": "RB",
           "nfl_team": "FA",
           "salary": 1000,
-          "contract_year": 1,
-          "contract_status": "Vet-WW",
+          "contract_year": 3,
+          "contract_status": "Vet-MYM",
           "roster_status": "ROSTER",
           "taxi": false
         },
@@ -4132,8 +4120,8 @@
           "position": "QB",
           "nfl_team": "MIN",
           "salary": 5000,
-          "contract_year": 1,
-          "contract_status": "Vet-FAA",
+          "contract_year": 2,
+          "contract_status": "Vet-Ext1",
           "roster_status": "ROSTER",
           "taxi": false
         },
@@ -4168,18 +4156,6 @@
           "position": "S",
           "nfl_team": "CHI",
           "salary": 3000,
-          "contract_year": 1,
-          "contract_status": "Vet-WW",
-          "roster_status": "ROSTER",
-          "taxi": false
-        },
-        {
-          "asset_id": "P_16383",
-          "display": "Ivan Pace",
-          "player_id": "16383",
-          "position": "LB",
-          "nfl_team": "MIN",
-          "salary": 2000,
           "contract_year": 1,
           "contract_status": "Vet-WW",
           "roster_status": "ROSTER",
