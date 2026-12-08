@@ -1399,7 +1399,7 @@
       var pw = U.scores.week(S), rec = S.intel.wk[pw];
       if (!rec || (force && rec.state === "error")) intelRead(S.intel.wk, pw, function (f) { return loader.loadWeekly(pw, f); }, !!(force && rec));
       if (!S.intel.mu[pw]) intelRead(S.intel.mu, pw, function (f) { return loader.loadMatchups(pw, f); }, false);
-      if (TTs.nflSchedule && !(S.sc.nfl && S.sc.nfl.state === "ok" && Number(S.sc.nfl.data.week) === Number(pw))) TTs.nflSchedule(cfg, pw).then(function (res) { var d = res && res.ok ? U.scores.parseNfl(res.body) : null; if (d) { S.sc.nfl = { state: "ok", data: d, at: Date.now() }; render(true); } }, function () {});
+      if (TTs.nflSchedule && !(S.sc.nfl && S.sc.nfl.state === "ok" && Number(S.sc.nfl.data.week) === Number(pw))) TTs.nflSchedule(cfg, pw).then(function (res) { var d = res && res.ok ? U.scores.parseNfl(res.body) : null; if (d) { S.sc.nfl = { state: "ok", data: U.scores.mergeNfl(S.sc.nfl && S.sc.nfl.state === "ok" ? S.sc.nfl.data : null, d), at: Date.now() }; U.scores.noteFinals(S); render(true); } }, function () {});
       if (TTs.standings && S.sc.stand.state === "idle") { S.sc.stand = { state: "loading" }; TTs.standings(cfg).then(function (res) { var d = res && res.ok ? U.scores.parseStand(res.body) : null; S.sc.stand = d ? { state: "ok", data: d } : { state: "error" }; render(true); }, function () { S.sc.stand = { state: "error" }; }); }
       render(true); return;   // the refresh timer is left as it is: it follows the current week (Home still refreshes)
     }
@@ -1408,9 +1408,9 @@
     if (!force && r.state === "ok" && r.data && r.data.week === wk && Date.now() - r.at < 30000) { scSchedule(); return; }
     if (r.state === "ok") r.busy = true; else S.sc.live = { state: "loading" };
     render(true);
-    if (TTs.nflSchedule) TTs.nflSchedule(cfg, wk).then(function (res) { var d = res && res.ok ? U.scores.parseNfl(res.body) : null; if (d) { S.sc.nfl = { state: "ok", data: d, at: Date.now() }; render(true); } }, function () {});   // NFL scores, refreshed with live scoring
+    if (TTs.nflSchedule) TTs.nflSchedule(cfg, wk).then(function (res) { var d = res && res.ok ? U.scores.parseNfl(res.body) : null; if (d) { S.sc.nfl = { state: "ok", data: U.scores.mergeNfl(S.sc.nfl && S.sc.nfl.state === "ok" ? S.sc.nfl.data : null, d), at: Date.now() }; U.scores.noteFinals(S); render(true); } }, function () {});   // NFL scores, refreshed with live scoring
     if (TTs.standings && S.sc.stand.state === "idle") { S.sc.stand = { state: "loading" }; TTs.standings(cfg).then(function (res) { var d = res && res.ok ? U.scores.parseStand(res.body) : null; S.sc.stand = d ? { state: "ok", data: d } : { state: "error" }; render(true); }, function () { S.sc.stand = { state: "error" }; }); }   // records, once
-    if (S.sheet === "scnfl") scEspn(true);   // the NFL scores sheet is open: ESPN with the same refresh
+    if (S.sheet === "scnfl" || (S.nflRoutes && S.tab === "league" && S.sc.mx)) scEspn(true);   // the NFL scores sheet, or the players open (Keith 2026-12-06: "has ball" from ESPN): ESPN with the same refresh
     if (S.sheet === "scgame" && !(S.sc.gameRec && S.sc.gameRec.data && S.sc.gameRec.data.completed)) scGame(true);   // a game being played: its stats with the same refresh
     if (S.sheet === "scbd" && S.sc.bd && U.scores.anyLive(S)) scDetail(S.sc.bd, true, true);   // Keith 2026-12-06: an open stat sheet's lines with the same refresh
     TTs.liveScoring(cfg, wk).then(function (res) {
@@ -1422,7 +1422,7 @@
   // NFL scores from ESPN (Keith 2026-11-28 "Yes"): read when the sheet opens, again with each live refresh while it is open
   function scEspn(force) {
     var w = U.scores.week(S); if (!S.sc || !w || S.sample.on || !S.nflRoutes) return;
-    loader.loadNflBoard(w, force).then(function (r) { S.sc.espn = r.state === "ok" ? { state: "ok", data: r.data, week: w, at: r.at } : { state: "error", week: w, why: r.error || "" }; if (S.sheet === "scnfl") render(true); });
+    loader.loadNflBoard(w, force).then(function (r) { S.sc.espn = r.state === "ok" ? { state: "ok", data: r.data, week: w, at: r.at } : { state: "error", week: w, why: r.error || "" }; U.scores.noteFinals(S); if (S.sheet === "scnfl" || (S.tab === "league" && S.sc.mx)) render(true); });
   }
   // ESPN news and depth charts (Keith 2026-11-29): each read once per freshness window; the screen redraws when it lands
   function rsRead(kind, key, ask, force) {
@@ -1523,7 +1523,7 @@
     else if (act === "scpick") { c.mu = v || ""; S.sheet = null; render(); }
     else if (act === "scallclose") { S.sheet = null; render(); }
     else if (act === "scbench") { c.bench = !c.bench; render(true); }
-    else if (act === "scmx") { c.mx = !c.mx; render(true); }   // the chosen game's players (Keith 2026-12-03: closed by default)
+    else if (act === "scmx") { c.mx = !c.mx; render(true); if (c.mx && S.nflRoutes && U.scores.anyLive(S)) scEspn(false); }   // the chosen game's players (Keith 2026-12-03: closed by default)
     else if (act === "scps") { c.ps = !c.ps; if (c.ps) projBase(false); render(true); }   // Projected standings (Keith 2026-11-28): the standings are read only when opened
     else if (act === "scpsretry") { projBase(true); render(true); }
     else if (act === "scap") { if (v === "live" || v === "proj") { c.ap = v; render(true); } }

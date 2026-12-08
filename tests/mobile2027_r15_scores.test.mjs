@@ -49,7 +49,7 @@ const FA = [
 const HOT = [{ id: "90001", percent: 27.4 }, { id: "0517", percent: 26.3 }, { id: "90002", percent: 14.6 }, { id: "90003", percent: 3.1 }];
 
 function boot(opts = {}) {
-  const W = { espn: opts.espn || null, espnReads: [], rules: opts.rules || null, rulesReads: [], news: opts.news || null, depth: opts.depth || null, rep: opts.rep || null, cold: opts.cold || null, rsReads: [], game: opts.game || null, gameReads: [], league: opts.league || null, future: !!opts.future, nextWeekly: opts.nextWeekly || null, pastWeekly: opts.pastWeekly || null, detail: [], detailFail: !!opts.detailFail, noProj: !!opts.noProj, detailGame: opts.detailGame || "", live: opts.live || LIVE(), liveReads: [], timers: [], size: opts.rosterSize || 30, mode: opts.mode || "bbid", rounds: (opts.rounds || []).map((r) => ({ round: r.round, picks: r.picks.map((p) => ({ ...p })) })), posts: [], roster: team(ME).players.map((p) => p.id),
+  const W = { schedFinal: !!opts.schedFinal, espn: opts.espn || null, espnReads: [], rules: opts.rules || null, rulesReads: [], news: opts.news || null, depth: opts.depth || null, rep: opts.rep || null, cold: opts.cold || null, rsReads: [], game: opts.game || null, gameReads: [], league: opts.league || null, future: !!opts.future, nextWeekly: opts.nextWeekly || null, pastWeekly: opts.pastWeekly || null, detail: [], detailFail: !!opts.detailFail, noProj: !!opts.noProj, detailGame: opts.detailGame || "", live: opts.live || LIVE(), liveReads: [], timers: [], size: opts.rosterSize || 30, mode: opts.mode || "bbid", rounds: (opts.rounds || []).map((r) => ({ round: r.round, picks: r.picks.map((p) => ({ ...p })) })), posts: [], roster: team(ME).players.map((p) => p.id),
     loseReply: 0, dropWrite: 0, sneak: null, refuse: null, cal: opts.cal || null, tx: opts.tx || null, calFail: false, cxReads: [] };
   const calls = [];
   const answer = (status, body) => ({ ok: status < 400, status, text: async () => JSON.stringify(body), headers: { get: () => "" } });
@@ -81,8 +81,12 @@ function boot(opts = {}) {
       return answer(200, { ok: true, player: { game: W.detailGame || "SFO 27, SEA 20" }, lines: [{ points: 12, stat: "300 Passing Yards" }, { points: 3, stat: "300 Passing Yards" }, { points: 4, stat: "12 yd Passing TD" }, { points: 4, stat: "8 yd Passing TD" }, { points: -2.5, stat: "1 Interceptions Thrown" }, { points: 0, stat: "2 Rushing Yards" }], subtotal: 20.5, found: true }); }
     if (p === "/api/mfl-export" && T === "nflSchedule") return answer(200, { nflSchedule: { week: u.searchParams.get("W"), matchup: [
       { gameSecondsRemaining: "0", team: [{ id: "SFO", score: "27", isHome: "1" }, { id: "SEA", score: "20", isHome: "0" }] },
-      { gameSecondsRemaining: "1200", team: [{ id: "BUF", score: "14", isHome: "0" }, { id: "KCC", score: "10", isHome: "1" }] },
-      { gameSecondsRemaining: "3600", team: [{ id: "CLE", score: "", isHome: "1" }, { id: "PIT", score: "", isHome: "0" }] }] } });
+      { gameSecondsRemaining: "0", team: [{ id: "CAR", score: "17", isHome: "1" }, { id: "ATL", score: "24", isHome: "0" }] },
+      { gameSecondsRemaining: "0", team: [{ id: "HOU", score: "24", isHome: "1" }, { id: "IND", score: "10", isHome: "0" }] },
+      { gameSecondsRemaining: "0", team: [{ id: "GBP", score: "31", isHome: "1" }, { id: "CHI", score: "28", isHome: "0" }] },
+      // W.schedFinal: every game over (the fixture where every starter's game is final); otherwise BUF-KC live and CLE-PIT to come
+      { gameSecondsRemaining: W.schedFinal ? "0" : "1200", team: [{ id: "BUF", score: W.schedFinal ? "21" : "14", isHome: "0" }, { id: "KCC", score: W.schedFinal ? "17" : "10", isHome: "1" }] },
+      { gameSecondsRemaining: W.schedFinal ? "0" : "3600", team: [{ id: "CLE", score: W.schedFinal ? "13" : "", isHome: "1" }, { id: "PIT", score: W.schedFinal ? "20" : "", isHome: "0" }] }] } });
     if (p === "/api/mfl-export" && T === "leagueStandings") return answer(200, { leagueStandings: { franchise: [{ id: "0010", h2hw: "7", h2hl: "4" }, { id: "0003", h2hw: "4", h2hl: "7" }, { id: "0002", h2hw: "6", h2hl: "5", h2ht: "1" }] } });
     if (p === "/api/mfl-export" && T === "liveScoring") { W.liveReads.push(u.searchParams.get("W") + "|" + u.searchParams.get("DETAILS")); return answer(200, W.live); }
     if (p === "/api/lineup-matchups") return answer(200, { week: u.searchParams.get("W"), matchups: {
@@ -215,12 +219,12 @@ test("Open scores: League › Scores (Standings beside it); the team's games, Al
   await a.click({ "data-act": "scmx" }); h = a.html(); tx = text(h);
   t.match(h, /data-act="scmx" aria-expanded="true"/); t.match(tx, /Details players and points ▾ B\. Purdy QB/, "one tap opens them under the header");
   // slot by slot: the slot in the middle, points over projection, the NFL result
-  t.match(tx, /B\. Purdy QB · SF Final \(W\) 27-20 20\.5 Pregame 18\.0 QB 15\.0 Proj – B\. Young QB · CAR Final/, "QB vs QB; a final game's result and his original projection");
-  t.match(tx, /R\. Shaheed WR · SEA Live 20-27 · 20 min left 8\.0 Proj 13\.3 WR 3\.0 Proj 7\.5 D\. Moore WR · BUF Live 14-10 · 30 min left/, "live: the NFL score, minutes left, the live projection");
-  t.match(tx, /Q\. Judkins RB · CLE Thu 1 PM v PIT 0\.0 Proj 10\.0 RB Empty/, "yet to play: kickoff; an empty slot says Empty");
+  t.match(tx, /B\. Purdy QB · SF W 27-20 20\.5 Final Pregame 18\.0 QB 15\.0 Final Proj – B\. Young QB · CAR L 17-24 Q\. Judkins/, "QB vs QB; a final game's result, FINAL beside the points, his original projection (Keith 12-06 Live Scores)");
+  t.match(tx, /R\. Shaheed WR · SEA Q3 5:00 · 20-27 8\.0 Live Proj 13\.3 WR 3\.0 Live Proj 7\.5 D\. Moore WR · BUF Half · 14-10/, "live: the game clock, the NFL score, LIVE beside the points, the live projection (Keith 12-06 Live Scores)");
+  t.match(tx, /Q\. Judkins RB · CLE Thu 1 PM v PIT – Proj 10\.0 RB Empty/, "yet to play: kickoff, a dash (not 0.0); an empty slot says Empty");
   for (const sl of ["FLX", "SFX", "DFX", "K", "P"]) t.match(h, new RegExp('<span class="scslot">' + sl + "</span>"), "the " + sl + " slot has its own row");
   t.match(tx, /Bench not counted ▸ Projected standings/, "the bench is folded until tapped (Keith 11-28)"); t.doesNotMatch(tx, /W\. Anderson/);
-  await a.click({ "data-act": "scbench" }); t.match(text(a.html()), /Bench not counted ▾ W\. Anderson DL · HOU Final 12\.0 Proj – BN Empty/, "one tap shows it under the starters");
+  await a.click({ "data-act": "scbench" }); t.match(text(a.html()), /Bench not counted ▾ W\. Anderson DL · HOU W 24-10 12\.0 Final Proj – BN Empty/, "one tap shows it under the starters");
   t.match(h, /data-act="card" data-pid="15698" data-x="1"/, "a name opens the shared player profile");
   // another league game from All matchups
   await a.click({ "data-act": "scall" });
@@ -271,10 +275,10 @@ test("A three-on-three block lists each team's games together (MFL interleaves t
   // your division's record: leads / trails while games are live, won / lost once all are final, nothing before kickoff
   const SC = req(path.join(SRC, "lib/scores.js"));
   const fake = (pts, st) => ({ source: "live", LS: { matchupState: () => st, outcome: (src, X, Y) => st === "pre" ? "" : X.live === Y.live ? "tied" : X.live > Y.live ? (st === "final" ? "won" : "winning") : (st === "final" ? "lost" : "losing") }, team: (f) => ({ live: pts[f] || 0 }) });
-  const blk = { games: [["0010", "0005"], ["0008", "0002"], ["0012", "0006"]] };
-  t.equal(SC.tally(fake({ "0010": 9, "0008": 9, "0002": 1 }, "live"), blk).verb + " " + SC.tally(fake({ "0010": 9, "0008": 9, "0002": 1 }, "live"), blk).rec, "leads 2-0-1");
-  t.equal(SC.tally(fake({ "0005": 9, "0002": 9, "0012": 1 }, "final"), blk).verb, "lost");
-  t.equal(SC.tally(fake({}, "pre"), blk), null, "no record before any game starts");
+  const blk = { games: [["0010", "0005"], ["0008", "0002"], ["0012", "0006"]] }, TS = { model: { week: 13 }, sc: { wk: null } };
+  t.equal(SC.tally(TS, fake({ "0010": 9, "0008": 9, "0002": 1 }, "live"), blk).verb + " " + SC.tally(TS, fake({ "0010": 9, "0008": 9, "0002": 1 }, "live"), blk).rec, "leads 2-0-1");
+  t.equal(SC.tally(TS, fake({ "0005": 9, "0002": 9, "0012": 1 }, "final"), blk).verb, "lost");
+  t.equal(SC.tally(TS, fake({}, "pre"), blk), null, "no record before any game starts");
   t.deepEqual(B[0].games.map((g) => g.join("-")), ["0010-0005", "0010-0002", "0010-0006", "0008-0005", "0008-0002", "0008-0006", "0012-0005", "0012-0002", "0012-0006"]);
   t.equal(a.W.posts.length, 0);
 });
@@ -619,7 +623,7 @@ test("All-Play (Keith 2026-12-07): a team opens to its starters inside the table
   await a.click({ "data-act": "scapteam", "data-v": "0010" });
   let h = a.html();
   t.match(h, /data-act="scapteam" data-v="0010" aria-expanded="true"/);
-  t.match(text(h), /Blake Bombers 28\.5 43\.8 1-1 QB B\. Purdy QB · SF Final \(W\) 27-20 20\.5 Pregame 18\.0/, "his starters under his row, labeled as in the matchup");
+  t.match(text(h), /Blake Bombers 28\.5 43\.8 1-1 QB B\. Purdy QB · SF W 27-20 20\.5 Final Pregame 18\.0/, "his starters under his row, labeled as in the matchup");
   t.match(h, /data-act="scprof" data-pid="[0-9]+" data-x="1"/);
   await a.click({ "data-act": "scapbench" }); t.match(text(a.html()), /Bench not counted ▾ BN /);
   await a.click({ "data-act": "scapteam", "data-v": "0003" });
@@ -667,8 +671,11 @@ test("Refresh: every 30 s while a game is live and the screen is up; none on Tea
   const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "home" }); await tick(40);
   t.ok(a.W.timers.includes(30000), "a live game: check again in 30 s");
   const n = a.W.timers.length; await a.click({ "data-act": "nav", "data-v": "team" }); await tick(20); t.equal(a.W.timers.length, n, "Team is not a scores screen: no timer");
-  const b = await boot2({ live: LIVE({ meFinal: true }) }); await b.click({ "data-act": "nav", "data-v": "home" }); await tick(40);
+  const b = await boot2({ live: LIVE({ meFinal: true }), schedFinal: true }); await b.click({ "data-act": "nav", "data-v": "home" }); await tick(40);
   t.equal(b.W.timers.filter((x) => x === 30000).length, 0, "every game final: no refresh");
+  // Keith 12-06 (overtime): MFL's clock at 0 alone is not final; with the NFL schedule still showing a game to play, the verdict waits
+  const b2 = await boot2({ live: LIVE({ meFinal: true }) }); await b2.click({ "data-act": "nav", "data-v": "home" }); await tick(40);
+  t.match(text(b2.html()), /vs Gride 40\.5–20\.0 Proj [0-9.]+–[0-9.]+ Winning/, "not confirmed over: Winning, not Won");
   t.match(text(b.html()), /vs Gride 40\.5–20\.0 Proj [0-9.]+–[0-9.]+ Won/, "final words");
 });
 
@@ -703,7 +710,7 @@ test("Tap a score: MFL's stat lines behind it, grouped as the current app shows 
 test("Keith 2026-12-06 (Sonny Styles, Week 13): the row and the stat sheet give ONE projected finish, built on the live score; a freshness line when the stat lines differ; the open sheet re-reads its lines", async () => {
   const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "league" }); await tick(40); await a.click({ "data-act": "scmx" });
   // Shaheed: live 8.0, pregame projection 16.0, 20 of 60 minutes left -> 8.0 + 16 x 20/60 = 13.3, on the row, labeled
-  t.match(text(a.html()), /R\. Shaheed WR · SEA Live 20-27 · 20 min left 8\.0 Proj 13\.3/);
+  t.match(text(a.html()), /R\. Shaheed WR · SEA Q3 5:00 · 20-27 8\.0 Live Proj 13\.3/);
   await a.click({ "data-act": "scbd", "data-pid": "16080" }); await tick(30);
   const tx = text(a.html());
   // the fixture's stat lines total 20.5 while the live score says 8.0: the two MFL reads disagree, as Styles's 10.5 and 10.0 did
@@ -1621,7 +1628,7 @@ test("Keith 2026-12-06: one clock on the stat sheet while a game runs; a failed 
   await a.click({ "data-act": "nav", "data-v": "league" }); await tick(40); await a.click({ "data-act": "scmx" });
   await a.click({ "data-act": "scbd", "data-pid": "16080" }); await tick(30);
   let tx = text(a.html());
-  t.match(tx, /WR · SEA · Week \d+ · Live · 20 min left/, "live scoring's clock, the same read as the points");
+  t.match(tx, /WR · SEA · Week \d+ · Live · Q3 5:00/, "live scoring's clock, the same read as the points");
   t.doesNotMatch(tx, /4th Quarter|09:34|Remaining/, "MFL's report clock, from another read, is not shown beside it");
   t.doesNotMatch(tx, /Couldn’t refresh the stat lines/);
   const n = a.W.detail.length; a.W.detailFail = true;

@@ -748,6 +748,13 @@ button.scap .in{white-space:normal;overflow-wrap:anywhere;line-height:1.2}
 .scs.empty .in{font-size:12px}
 .scinj{font-size:12px;font-weight:800;color:var(--cr)}
 .scs.on .scpb{color:var(--ok)}
+/* Keith 2026-12-06 Live Scores: labels as well as color. Live = subtle tint + inner edge; Final = plain; pregame = neutral dash */
+.scs.lv{background:var(--s2);background:color-mix(in srgb,var(--ok) 10%,transparent);border-radius:6px;padding:2px 4px}
+.scs.l.lv{box-shadow:inset 3px 0 0 var(--ok)}.scs.r.lv{box-shadow:inset -3px 0 0 var(--ok)}
+.scst{display:block;font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;line-height:1.2}
+.scst.lv{color:var(--ok)}.scst.fn{color:var(--mu)}.scst.en{color:var(--wn,var(--mu))}
+.scpb.scpre{color:var(--mu)}
+.scball{display:inline-block;margin-left:4px;padding:0 5px;border:1px solid var(--ac);border-radius:6px;color:var(--ac);font-size:12px;font-weight:800;line-height:16px;white-space:nowrap}
 
 /* Scores (Keith 11-28 "don't love the scroll bar"): the team's games as a fixed row, All matchups in a sheet */
 .scgames{display:flex;gap:6px;margin:4px 0 8px}
