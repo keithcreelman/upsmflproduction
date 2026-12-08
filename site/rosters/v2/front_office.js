@@ -5421,6 +5421,75 @@
     if (/\b(ww|fcfs|blind|waiver|free agent)\b/.test(acq) && acq.indexOf("auction") === -1) return "WW-MYM";
     return "Veteran-MYM";
   }
+  // Owner MYMs on the owner's own team. Where the worker applies them (worker/src/owner_mym.js, switched on per league by
+  // OWNER_MYM_LEAGUES), this goes through the same server-checked route as the phone (site/m/front_office_mym_owner.js):
+  // the worker decides eligibility (window, 4-per-season count, tag, contract length) and the exact terms, and this page
+  // shows the worker's terms and answer. Returns false when the worker keeps MYMs with the commissioner here, so the
+  // caller uses today's /offer-mym flow (a receipt for the commissioner).
+  async function ownerMymFetch(method, path, query, body) {
+    const qs = Object.keys(query).map(function (k) { return encodeURIComponent(k) + "=" + encodeURIComponent(query[k]); }).join("&");
+    const url = appendViewerSessionQuery(apiUrl(path) + "?" + qs);
+    let r;
+    try {
+      r = await fetch(url, body
+        ? { method: method, credentials: "omit", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
+        : { method: method, credentials: "omit", cache: "no-store" });
+    } catch (e) { return { http: 0, body: null }; }
+    const text = await r.text().catch(function () { return ""; });
+    let parsed = null;
+    try { parsed = text ? JSON.parse(text) : null; } catch (e) { parsed = null; }
+    return { http: r.status, body: parsed };
+  }
+  function fmtOwnerMymTerms(t) {
+    return "Per year " + fmtUSD(t.salary_year1) + " (flat) · TCV " + fmtUSD(t.tcv) + " · GTD " + fmtUSD(t.gtd);
+  }
+  // One place shows every answer. An answer that never arrived is never re-sent: the status is read instead.
+  async function showOwnerMymAnswer(p, r, ids) {
+    let st = r && r.status;
+    if (st === "no_answer") {
+      const x = await ownerMymFetch("GET", "/api/contracts/mym-status", Object.assign({ L: LEAGUE_ID, YEAR: SEASON }, ids));
+      const xb = x.body && x.body.status ? x.body : null;
+      if (xb && xb.status === "none") { flashToast("Nothing was recorded, so nothing was sent to MFL. You can try again.", "err"); return; }
+      r = xb ? xb : { status: "unconfirmed", message: "The league couldn't be reached. Don't send it again; check again in a minute." };
+      st = r.status;
+    }
+    if (st === "applied") {
+      flashToast(p.name + ": " + (r.message || "Done. MFL shows the new contract.") + (r.terms && r.terms.status ? " (" + r.terms.status + ")" : ""), "ok");
+      await loadRosterData(); renderRosterTable(); closeSlideover();
+      return;
+    }
+    if (st === "unconfirmed" || st === "sending") {
+      window.alert(r.message || "Sent to MFL and not confirmed yet. Don't send it again; check again in a minute.");
+      closeSlideover();
+      return;
+    }
+    if (r && r.reason === "terms_changed") { flashToast("The terms changed, so nothing was changed. Open the MYM again to see the new terms.", "err"); return; }
+    flashToast((r && r.message) || "Not changed.", "err");
+  }
+  async function submitOwnerMym(p, totalYears) {
+    const base = { L: LEAGUE_ID, YEAR: SEASON };
+    const ids = { franchise_id: pad4(p.fid), player_id: String(p.id || "") };
+    const o = await ownerMymFetch("GET", "/api/contracts/mym-options", Object.assign({}, base, ids));
+    const res = o.body || {};
+    // an older worker (404), no answer, or a league where owner MYMs are off: today's flow
+    if (o.http === 404 || o.http === 0 || res.enabled === false) return false;
+    // a session the worker doesn't treat as this team's owner (e.g. a commissioner login): today's flow, which checks it
+    if (o.http === 403 && res.reason === "own_team_only") return false;
+    if (!res.eligible && res.reason === "needs_commissioner" && !res.run) return false;
+    if (res.run && (res.run.status === "applied" || res.run.status === "unconfirmed" || res.run.status === "sending")) {
+      await showOwnerMymAnswer(p, res.run, ids);
+      return true;
+    }
+    if (o.http !== 200 || !res.ok) { flashToast(res.message || "Couldn't load the MYM options. Nothing was changed.", "err"); return true; }
+    if (!res.eligible) { flashToast(res.detail || "This player can't get a Mid-Year Multi right now.", "warn"); return true; }
+    const opt = (res.options || []).filter(function (x) { return x && x.key === "mym" + totalYears && x.terms; })[0];
+    if (!opt) { flashToast("That MYM length isn't available for this player.", "warn"); return true; }
+    const t = opt.terms;
+    if (!window.confirm("Give " + p.name + " a " + t.years + "-year Mid-Year Multi?\n\n" + t.status + "\n" + fmtOwnerMymTerms(t) + "\n\nThis changes the contract in MFL.")) return true;
+    const a = await ownerMymFetch("POST", "/api/contracts/mym", base, Object.assign({}, ids, { option: opt.key, expected_contract_info: t.contract_info }));
+    await showOwnerMymAnswer(p, a.body && a.body.status ? a.body : { status: "no_answer" }, ids);
+    return true;
+  }
   async function submitMymContract(p, totalYears) {
     const perYear = safeInt(p.salary, 0);
     if (perYear < 1000) { flashToast("MYM needs a base salary ≥ $1,000.", "warn"); return; }
@@ -5439,6 +5508,11 @@
     const elig = rosterContractEligibility(p);
     const forceDry = !!(STATE.mymTest && !elig.mymEligible);
     const dry = (IS_DRY_RUN || forceDry) ? 1 : 0;
+    // An owner on their own team: the worker's server-checked owner MYM where it is switched on (above).
+    const me = STATE.me || {};
+    if (!dry && !me.isAdmin && pad4(me.franchise_id) && pad4(me.franchise_id) === pad4(p.fid)) {
+      if (await submitOwnerMym(p, totalYears)) return;
+    }
     const confirmLines = [(dry ? "[DRY-RUN] " : "") + "Confirm " + totalYears + "-year MYM for " + p.name + "?", "",
       "Sub-type: " + subType, "Per year: " + fmtUSD(perYear) + " (flat — cannot be loaded)",
       "TCV: " + fmtUSD(tcv) + " · GTD: " + fmtUSD(gtd)];
