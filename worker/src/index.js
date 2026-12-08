@@ -97,6 +97,7 @@ import { loadPlayerStatus } from "./player_status.js";
 import { seasonTeamSnaps, coversPlayer } from "./team_snaps_season.js";
 import { readStoredPositionStats, POSITION_GROUPS } from "./position_season_stats.js";
 import { currentCapHit as sharedCurrentCapHit, parseCapDollars } from "./cap_math.js";
+import { rosProjections, rosCacheControl } from "./ros_projections.js";
 import { buildWaiverRunPlan, buildWaiverReportPlan, buildMissReportPlan, parseWaiverMisses, parsePlayerCell, humanizeDropBasis, explainPenalty, capYearNote } from "./lib/waiver_run_post.js";
 import { planFcfsStamp, verifyFcfsWrite, canonicalFcfsContract, applyFullYearRule, classifyFcfsContract, planUnstampedFcfsDropRepair, REPRICE_COLUMNS, FCFS_OUTCOME, FCFS_RULE_VERSION, FCFS_SALARY,
   classifyWwEarnedNa, isSubFiveKMultiYearFlat, WW_EARNED_NA_BASIS, EARNED_REPAIR_COLUMNS, planFullYearClearRepair, planWwEarnedNaRepair, planLegacyGuaranteeRepair, planFcfsAddEventClosure } from "./fcfs_contract.js";
@@ -20106,6 +20107,16 @@ const upsWorker = {
         } catch (e) {
           return jsonOut(500, { ok: false, error: String(e && e.message || e) });
         }
+      }
+
+      // ── GET /api/ros-projections?season=&L= — Front Office Projected ROS PPG (ros_projections.js) ──
+      if (path === "/api/ros-projections" && request.method === "GET") {
+        const rosNow = Date.now();
+        const ros = await rosProjections(env.UPS_MFL_BACKUPS, url.searchParams.get("season"), rosNow);
+        return new Response(JSON.stringify(ros.payload), {
+          status: ros.status,
+          headers: { "content-type": "application/json", "cache-control": rosCacheControl(ros.payload, rosNow), ...corsHeaders },
+        });
       }
 
       // ── GET /api/sos-adjusted-points?seasons=&week_min=&week_max= ──
