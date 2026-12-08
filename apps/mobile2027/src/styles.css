@@ -130,6 +130,11 @@ button:focus-visible,.sheet:focus-visible{outline:3px solid var(--fc);outline-of
 .tag.pp.pbt:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
 .chip.pl{color:var(--ac);border-color:var(--ac)}
 .planc{border:1.5px solid var(--ac)}
+/* Keith 2026-12-08 (fix #2): the unsaved-changes bar between the list and the bottom navigation */
+.ldock{flex:0 0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:8px max(16px,env(safe-area-inset-right,0px)) 8px max(16px,env(safe-area-inset-left,0px));border-top:2px solid var(--ac);background:var(--sf)}
+.ldock .ldt{flex:1 1 84px;min-width:0}.ldock .ldt b{display:block;font-size:13px;line-height:1.2}.ldock .ldt small{display:block;font-size:12px}
+.ldock .ldb{display:flex;gap:8px;margin-left:auto}.ldock .btn{min-height:44px}
+.ldock .ldx{flex:1 0 100%;font-size:12px;line-height:1.3}.ldock .ldx.wn{color:var(--wn);font-weight:700}
 .planc .plt{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .planc .plt .btn{min-height:44px}
 /* R13 F3: the Submit Lineup bar (Test target): Undo and Submit side by side; a disabled Submit reads as disabled */

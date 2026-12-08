@@ -115,15 +115,22 @@
   }
   function sig(d) { return SLOTS.map(function (s) { return s.id + "=" + (d[s.id] || ""); }).join(","); }
   function changedSlots(base, draft) { return SLOTS.filter(function (s) { return (base[s.id] || "") !== (draft[s.id] || ""); }).map(function (s) { return s.id; }); }
-  // The plan for this team (S.plans[teamId]) if it still belongs to this week and this recorded lineup; otherwise the recorded lineup.
+  // Keith 2026-12-08 (fix #2): MFL saves WHO starts, not which slot shows him, so a plan is unsaved only when the starters differ. How many
+  // players that is: the larger of those coming in and those going out.
+  function playerChanges(base, draft) {
+    var of = function (d) { return Object.keys(d).map(function (k) { return d[k]; }).filter(Boolean); }, a = of(base), b = of(draft);
+    return Math.max(b.filter(function (x) { return a.indexOf(x) < 0; }).length, a.filter(function (x) { return b.indexOf(x) < 0; }).length);
+  }
+  // The plan for this team (S.plans[teamId]) if it still belongs to this week and this recorded lineup; otherwise the recorded lineup. A plan
+  // marked rebase was sent and MFL showed a different lineup: it stays, now measured against what MFL has.
   function draftOf(S, team) {
     var b = baseDraft(S, team), pl = S.plans && team ? S.plans[team.id] : null;
-    if (!b.ok) return { ok: false, why: b.why, draft: {}, base: {}, changed: [], planned: false };
-    if (pl && pl.week === planWeek(S) && pl.base === sig(b.draft)) {
-      var ch = changedSlots(b.draft, pl.draft);
-      return { ok: true, why: "", draft: pl.draft, base: b.draft, changed: ch, planned: ch.length > 0, from: b.from || "" };
+    if (!b.ok) return { ok: false, why: b.why, draft: {}, base: {}, changed: [], planned: false, unsaved: false, players: 0 };
+    if (pl && pl.week === planWeek(S) && (pl.rebase || pl.base === sig(b.draft))) {
+      var ch = changedSlots(b.draft, pl.draft), n = playerChanges(b.draft, pl.draft);
+      return { ok: true, why: "", draft: pl.draft, base: b.draft, changed: ch, planned: ch.length > 0, unsaved: n > 0, players: n, note: pl.note || null, from: b.from || "" };
     }
-    return { ok: true, why: "", draft: b.draft, base: b.draft, changed: [], planned: false, stale: !!pl, from: b.from || "" };
+    return { ok: true, why: "", draft: b.draft, base: b.draft, changed: [], planned: false, unsaved: false, players: 0, stale: !!pl, from: b.from || "" };
   }
   function slotOfPid(draft, pid) { for (var i = 0; i < SLOTS.length; i++) if (draft[SLOTS[i].id] === pid) return SLOTS[i].id; return null; }
 
@@ -249,6 +256,6 @@
     return order.filter(function (g) { return groups[g] && groups[g].length; }).map(function (g) { return { pos: g, players: groups[g] }; });
   }
 
-  return { planWeek: planWeek, isFuture: isFuture, copyDraft: copyDraft, SLOTS: SLOTS, RANGES: RANGES, slotById: slotById, lockOf: lockOf, startable: startable, baseDraft: baseDraft, sig: sig, draftOf: draftOf, changedSlots: changedSlots,
+  return { planWeek: planWeek, isFuture: isFuture, copyDraft: copyDraft, SLOTS: SLOTS, RANGES: RANGES, slotById: slotById, lockOf: lockOf, startable: startable, baseDraft: baseDraft, sig: sig, playerChanges: playerChanges, draftOf: draftOf, changedSlots: changedSlots,
     options: options, apply: apply, optimal: optimal, validate: validate, lineupOf: lineupOf, benchOf: benchOf, slotOfPid: slotOfPid };
 });
