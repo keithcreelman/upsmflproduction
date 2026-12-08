@@ -175,8 +175,9 @@
       small = parts.join(" · ");
       // R11: the lineup week's projection on each lineup row (existing source and pregame rule; "Proj. —" when there is none, never a guess)
       if (!past && S.view === "lineup" && p.status === "active" && TV.projectionSlot) {
-        var pj = TV.projectionSlot(S, p);
-        right = '<div class="rt pjr"><span class="mu sm">Proj. ' + (pj.value == null ? '<b class="na" aria-label="Projection not available">—</b>' : "<b>" + esc(pj.text) + "</b>") + "</span></div>";
+        // the row's own week: a later week being set shows that week's projection, never this week's (parity item 3, Keith 2026-12-06)
+        var pj = TV.projectionSlot(S, p, wk), wait = wk > S.model.week && (pj.why === "loading" || pj.why === "no_read");
+        right = '<div class="rt pjr"><span class="mu sm">Proj. ' + (pj.value != null ? "<b>" + esc(pj.text) + "</b>" : wait ? '<b class="na" aria-label="Loading">…</b>' : '<b class="na" aria-label="Projection not available">—</b>') + "</span></div>";
       }
     }
     // Parity item 2 (Keith 2026-12-06): this week's rows carry actual points over the projection, from Scores' own reads, and say the game's
@@ -370,12 +371,29 @@
 
   // F7 (Keith 2026-11-26): the starting lineup's projected total in its header (" · Proj. 142.6"), from the same per-player numbers the rows show,
   // updating with every change. Starters with no projection add nothing and are counted ("2 without"); no number at all, no total.
-  function projTotal(S, lineup) {
+  function projTotal(S, lineup, wk) {
     if (!TV.projectionSlot || !lineup || !lineup.slots) return "";
-    var sum = 0, have = 0, miss = 0;
-    lineup.slots.forEach(function (x) { if (!x.player) return; var g = TV.projectionSlot(S, x.player); if (g && g.value != null) { sum += g.value; have++; } else miss++; });
-    if (!have) return "";
+    var sum = 0, have = 0, miss = 0, wait = false, later = wk > S.model.week;
+    lineup.slots.forEach(function (x) { if (!x.player) return; var g = TV.projectionSlot(S, x.player, wk); if (g && g.value != null) { sum += g.value; have++; } else { miss++; wait = wait || (g && (g.why === "loading" || g.why === "no_read")); } });
+    if (!have) return later && miss ? " · Proj. " + (wait ? "…" : "—") : "";   // a later week with nothing to add up says so
     return " · Proj. " + (Math.round(sum * 10) / 10).toFixed(1) + (miss ? " (" + miss + " without)" : "");
+  }
+  // Parity item 3 (Keith 2026-12-06): this week's rows, the swap lists and Optimal take a player's projection from the same place, so they
+  // can't disagree: Scores' number (injuries counted) when this week's live scoring is on screen, else MFL's projection for the week.
+  function lineupLiveFor(S, t, D) {
+    if (!S.scoresUi || !S.sc || !S.model) return null;
+    var cur = R.viewWeek(S).cur, lineup = t && t.lineup.state === "ok" ? R.lineupFor(S, t, cur) : null;
+    if (!lineup || lineup.state !== "ok") return null;
+    var shown = D && D.planned ? PL.lineupOf(S, t, D.draft) : lineup;
+    if (noSubmission(shown)) return null;
+    var starterIds = (shown.slots || []).filter(function (x) { return x.player; }).map(function (x) { return String(x.player.id); }).concat((shown.extra || []).map(function (p) { return String(p.id); }));
+    return S.scoresUi.lineupLive(S, { injuryChip: R.injuryChip, assignSlots: R.assignSlots }, t.id, t.players.map(function (p) { return String(p.id); }), D && D.planned ? starterIds : null);
+  }
+  function rowProj(S, p, wk, live) {
+    var lv = live && live.state === "ok" && wk === S.model.week ? live.players[p.id] : null;
+    if (lv) return { value: lv.value, text: lv.proj };
+    var g = TV.projectionSlot ? TV.projectionSlot(S, p, wk) : null;
+    return g ? { value: g.value, text: "Proj. " + (g.value == null ? "—" : g.text) } : { value: null, text: "" };
   }
   // Parity item 2: the starters' actual total, large, with the projected finish under it (the Scores header's numbers).
   function liveStrip(lv) {
@@ -403,7 +421,7 @@
       return x.player ? row(x.player, S, { live: live, tag: x.slot.tag, wk: wk, past: past, plan: pl, planned: ch && !S.submitMode ? "Planned" : "", problem: !past && (R.onBye(x.player, wk) || (function () { var c = R.injuryChip(S, x.player); return !!(c && (c.kind === "out" || c.kind === "res")); })()) }) : emptyRow(x.slot, !past, pl);
     }).concat(lineup.extra.map(function (p) { return row(p, S, { live: live, wk: wk, past: past }); }), (lineup.unresolved || []).map(unresolvedRow)).join("");
     // D-02: the roster counts are a small second line of this card's header (they were their own line above the controls)
-    return '<div class="card rows lsec"><div class="lsh"><span class="t"><b>' + esc(lineupCount(lineup)) + "</b>" + (past || (live && live.state === "ok") ? "" : esc(projTotal(S, lineup))) + "</span>" +
+    return '<div class="card rows lsec"><div class="lsh"><span class="t"><b>' + esc(lineupCount(lineup)) + "</b>" + (past || (live && live.state === "ok") ? "" : esc(projTotal(S, lineup, wk))) + "</span>" +
       (past ? "" : countsLine(t, S.model.limits).replace('<div class="cap">', '<div class="cap lcap">')) + "</div>" + rows + "</div>";
   }
 
@@ -422,7 +440,7 @@
     if (!D) return res + (S.me && S.me.state !== "loading" && !me.signedIn && S.view === "lineup" ? '<div class="ex pad plh">' + F.signIn("change your lineup") + "</div>" : "");
     if (!D.ok) return res + '<div class="ex pad">Lineup changes are off for this team: ' + esc(D.why) + ".</div>";
     var who = own ? "" : "You can submit only your own team’s lineup.", fut = PL.isFuture(S), fw = PL.planWeek(S);
-    var projOk = !!(S.intel && S.intel.proj && S.model && S.intel.proj[S.model.week] && S.intel.proj[S.model.week].state === "ok");
+    var projOk = !!(S.intel && S.intel.proj && S.model && S.intel.proj[S.model.week] && S.intel.proj[S.model.week].state === "ok");   // this week
     // F5 (Keith 2026-11-26): fills the best legal lineup by projected points as a plan to review; nothing is sent until Submit Lineup
     var opt = own && !fut ? '<button class="btn blk" data-act="optimal"' + (projOk && !(last && last.state === "sending") ? "" : " disabled") + ">MFL Optimal Starters</button>" + (projOk ? "" : '<div class="ex">Projections not loaded.</div>') : "";
     var note = S.optNote && S.optNote.fid === t.id ? '<div class="ex" role="status">' + esc(S.optNote.text) + "</div>" : "";
@@ -469,7 +487,8 @@
     var O = PL.options(S, t, D.draft, slotId), sl = O.slot;
     if (!sl) return head + '<div class="top"><h3>Lineup planner</h3><button class="btn" data-act="close">Close</button></div></div></div>';
     function where(p) { var k = R.kickoffInfo(S, p, wk), o = R.oppText(S, p, wk); return [o || "", k.state === "known" ? k.text : ""].filter(Boolean).join(" · "); }
-    function proj(p) { var g = TV.projectionSlot ? TV.projectionSlot(S, p) : null; return g ? "Proj. " + (g.value == null ? "—" : g.text) : ""; }
+    var live = wk === S.model.week ? lineupLiveFor(S, t, D) : null;
+    function proj(p) { return rowProj(S, p, wk, live).text; }   // the week being set
     var occ = O.occupant;
     var out = head + '<div class="top"><h3>' + esc(sl.tag) + (sl.flex ? " · " + esc(sl.label) : "") + "</h3>" + '<button class="btn" data-act="close">Close</button></div>' +
       '<div class="ex">' + (S.submitMode ? "" : "<b>" + esc(PLAN_LABEL) + ".</b> ") + "Takes " + esc(sl.acc.map(posText).join(", ")) + ". " + (occ ? "Now: " + esc(occ.name) + " (" + esc(posText(occ.pos)) + ")" + (where(occ) ? " · " + esc(where(occ)) : "") + "." : "Now: empty.") + "</div>";
@@ -535,8 +554,8 @@
     var t = team(S), pid = String(S.planFor || ""), D = PL.draftOf(S, t), wk = PL.planWeek(S), p = S.model.byId[pid];
     var head = '<div class="layer"><div class="scrim" data-act="close"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="Plan a lineup change" tabindex="-1"><div class="grab"></div>';
     if (!D.ok || !p) return head + '<div class="top"><h3>Lineup planner</h3><button class="btn" data-act="close">Close</button></div>' + (D.ok ? "" : '<div class="ex">Lineup planner is off for this team: ' + esc(D.why) + ".</div>") + "</div></div>";
-    var k = R.kickoffInfo(S, p, wk), o = R.oppText(S, p, wk), pj = TV.projectionSlot ? TV.projectionSlot(S, p) : null;
-    var where = [o || "", k.state === "known" ? k.text : "", pj ? "Proj. " + (pj.value == null ? "—" : pj.text) : ""].filter(Boolean).join(" · ");
+    var k = R.kickoffInfo(S, p, wk), o = R.oppText(S, p, wk), live = wk === S.model.week ? lineupLiveFor(S, t, D) : null;
+    var where = [o || "", k.state === "known" ? k.text : "", rowProj(S, p, wk, live).text].filter(Boolean).join(" · ");
     var out = head + '<div class="top"><h3>' + esc(p.name) + " " + pcx(p.pos) + '</h3><button class="btn" data-act="close">Close</button></div>' +
       '<div class="ex">' + (S.submitMode ? "" : "<b>" + esc(PLAN_LABEL) + ".</b>") + (where ? " " + esc(where) : "") + "</div>";
     var slots = [], why = "";
@@ -721,11 +740,7 @@
     var canPlan = !S.submitMode || !!(S.me && S.me.signedIn && S.me.fid === t.id);
     var D = canPlan && S.view === "lineup" && lineup && lineup.state === "ok" ? PL.draftOf(S, t) : null, planOn = !!(D && D.ok);
     var shown = D && D.planned ? PL.lineupOf(S, t, D.draft) : lineup;
-    var live = null;
-    if (S.view === "lineup" && S.scoresUi && S.sc && lineup && lineup.state === "ok" && !noSubmission(shown)) {
-      var starterIds = (shown.slots || []).filter(function (x) { return x.player; }).map(function (x) { return String(x.player.id); }).concat((shown.extra || []).map(function (p) { return String(p.id); }));
-      live = S.scoresUi.lineupLive(S, { injuryChip: R.injuryChip, assignSlots: R.assignSlots }, t.id, t.players.map(function (p) { return String(p.id); }), D && D.planned ? starterIds : null);
-    }
+    var live = S.view === "lineup" ? lineupLiveFor(S, t, D) : null;
     if (lineup && lineup.state === "ok") {
       var unsub = noSubmission(lineup);   // F1: MFL holds no lineup for this week
       if (S.view === "lineup") out += liveStrip(live) + planBar(S, t, D) + lineupWarn(S, wi, shown, unsub);
@@ -757,6 +772,9 @@
     if (!D.ok) return /^Loading/.test(D.why) ? '<div class="card rows" aria-busy="true">' + skeletonRows(6) + '</div><div class="mu ctr sm">' + esc(D.why) + "…</div>" : '<div class="card warnc"><div class="ex">Week ' + fw + " can’t be set: " + esc(D.why) + ".</div></div>";
     var shown = PL.lineupOf(S, t, D.draft), out = "";
     out += sumCard("<b>Week " + fw + " · ahead</b> · " + (D.from === "mfl" ? "Your Week " + fw + " lineup on MFL." : "No Week " + fw + " lineup on MFL yet.") + " Injuries are as of today.");
+    var pj = S.intel.proj && S.intel.proj[fw];
+    if (pj && pj.state === "error") out += '<div class="card warnc" role="status"><div class="ex">Week ' + fw + ' projections didn’t load.</div><button class="btn" data-act="projretry">Try again</button></div>';
+    else if (pj && pj.state === "ok" && !t.players.some(function (p) { var g = TV.projectionSlot(S, p, fw); return g && g.value != null; })) out += '<div class="ex pad" role="status">No Week ' + fw + " projection yet.</div>";
     out += planBar(S, t, D) + lineupWarn(S, wiF, shown, false) + lineupBlock(S, t, wiF, shown, false, { changed: D.changed, unsubmitted: false });
     var groups = PL.benchOf(t, D.draft, F.POS_ORDER), benchN = groups.reduce(function (n, g) { return n + g.players.length; }, 0);
     out += section(S, "bench", "Bench", String(benchN), groups, [], function (p) { return { planFor: p.status === "active", wk: fw }; });
@@ -1248,5 +1266,5 @@
     return envBar(S) + screen + nav(S) + layer;
   }
 
-  return { app: app, dropCheck: dropCheck, teamScreen: teamScreen, profile: profile, contractTab: contractTab, aboutSheet: aboutSheet, KNOWN_ISSUES: KNOWN_ISSUES, teamSheet: teamSheet, weekSheet: weekSheet, rosterBody: rosterBody, isOpen: isOpen, NAVS: NAVS, planSheet: planSheet, planForSheet: planForSheet, leaveSheet: leaveSheet, submitBar: submitBar, resultSheet: resultSheet, movesFor: movesFor, moveSheet: moveSheet, PLAN_LABEL: PLAN_LABEL };
+  return { app: app, dropCheck: dropCheck, teamScreen: teamScreen, profile: profile, contractTab: contractTab, aboutSheet: aboutSheet, KNOWN_ISSUES: KNOWN_ISSUES, teamSheet: teamSheet, weekSheet: weekSheet, rosterBody: rosterBody, isOpen: isOpen, NAVS: NAVS, planSheet: planSheet, planForSheet: planForSheet, lineupLiveFor: lineupLiveFor, rowProj: rowProj, leaveSheet: leaveSheet, submitBar: submitBar, resultSheet: resultSheet, movesFor: movesFor, moveSheet: moveSheet, PLAN_LABEL: PLAN_LABEL };
 });

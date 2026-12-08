@@ -273,6 +273,49 @@
     });
   }
 
+  // ---- Parity item 3 (Keith 2026-12-06): one projection read per week, one freshness clock ----
+  // Builds that read MFL's own projections: Lineup (this week and later weeks), Optimal, the swap lists, Performance, Market, Scores, Home and the
+  // trade builder all take them from loader.weekProjections. Asked again after five minutes, whichever screen asks; a background refresh keeps
+  // them; the owner's Reload reads them again. A refresh that fails keeps the last numbers and is tried again.
+  var PROJ_FRESH_MS = 5 * 60 * 1000, PROJ_RETRY_MS = 30 * 1000;
+  S.pj = {};   // week -> { state: "loading" | "ok" | "error", all: { id: number }, rows, at, busy, failedAt }
+  function projShared() { return cfg.projections === "mfl" && !!loader.weekProjections; }
+  // The two shapes the screens read: S.intel.proj[week] (tabviews.projectionSlot) and, for the current week, S.mk.proj (Market, Scores, Home)
+  function projPublish(wk) {
+    var r = S.pj[wk]; if (!r || !S.model) return;
+    S.intel.proj = S.intel.proj || {};
+    S.intel.proj[wk] = r.state === "ok" ? { state: "ok", data: { ok: true, season: Number(S.model.season), week: wk, provider: "MFL", live: true, projections: r.rows }, at: r.at } : { state: r.state };
+    if (S.mk && wk === S.model.week) { S.mk.projWeek = wk; S.mk.proj = r.state === "ok" ? { state: "ok", data: r.all, at: r.at } : { state: r.state, failedAt: r.failedAt }; }
+  }
+  function projForget() { S.pj = {}; if (loader.forgetProjections) loader.forgetProjections(); }
+  function projNeed(wk, force) {
+    if (!wk || S.sample.on || !S.model || !projShared()) return;
+    var r = S.pj[wk], now = Date.now();
+    if (r && (r.state === "loading" || r.busy)) return projPublish(wk);
+    if (r && !force) {
+      if (r.failedAt && now - r.failedAt < PROJ_RETRY_MS) return projPublish(wk);
+      if (r.state === "ok" && !r.failedAt && now - r.at <= PROJ_FRESH_MS) return projPublish(wk);
+    }
+    var store = S.pj, had = r && r.state === "ok" ? r : null, again = !!(force || (r && r.failedAt));
+    store[wk] = had ? Object.assign({}, had, { busy: true }) : { state: "loading" };
+    projPublish(wk);
+    loader.weekProjections(wk, again).then(function (res) {
+      if (S.pj !== store || S.sample.on) return;
+      if (had && res.state === "ok" && res.at === had.at) { store[wk] = Object.assign({}, had, { busy: false }); return projPublish(wk); }   // the same read: nothing to redraw
+      if (res.state === "ok") {
+        var rows = {};
+        Object.keys(res.data.all).forEach(function (id) { rows[id] = { projected_score: res.data.all[id], captured_at: res.data.at, first_projected: null, first_captured_at: null, capture_count: 1 }; });
+        store[wk] = { state: "ok", all: res.data.all, rows: rows, at: res.at };
+      } else store[wk] = had ? Object.assign({}, had, { busy: false, failedAt: Date.now() }) : { state: "error", failedAt: Date.now() };
+      projPublish(wk); renderSoon();
+    });
+  }
+  // The weeks the screen on show needs from a Team view: the current one, and the later week being set
+  function teamProjWeeks() {
+    var cur = S.model.week, P = U.planner, later = S.tab === "team" && S.sub === "roster" && S.view === "lineup" && P && P.isFuture(S) ? P.planWeek(S) : null;
+    return later ? [cur, later] : [cur];
+  }
+
   // ---- R7: the week-labeled projection (draft #1515 /api/player-projections) ----
   // Asked once per team view: the lineup week and this team's ids (tabviews.projectionRequest; the loader splits them into groups of at most 80 and keeps
   // each group's answer for its freshness window). Kept as S.intel.proj[week] = { state, data, at } for tabviews.projectionSlot, which alone decides the
@@ -284,6 +327,7 @@
     if (!((S.tab === "team" && S.sub === "performance") || (S.tab === "team" && S.sub === "roster" && S.view === "lineup") || (S.profile && S.profile.tab === "perf"))) return;
     var q = U.tabviews.projectionRequest(S);
     if (!q || !q.ids.length) return;
+    if (projShared()) return teamProjWeeks().forEach(function (w) { projNeed(w, !!(force && S.pj[w] && S.pj[w].failedAt)); });
     S.intel.proj = S.intel.proj || {};
     var tag = S.teamId + "|" + q.season + "|" + q.week, rec = S.intel.proj[q.week];
     if (rec && S.intel.projTag === tag && !(force && rec.state === "error")) return;
@@ -446,6 +490,7 @@
       S.model = U.model.build(rw, r.league.state === "ok" ? r.league.data : null, r.weekly.state === "ok" ? r.weekly.data : null, r.week, parseInt(cfg.season, 10));
       S.copy = null;   // fresh data on screen: sends are allowed again (the hold in lib/submit.js reads this)
       S.bg = null; S.coreAt = Date.now();
+      if (!quiet) projForget();
       if (!quiet && S.mk) mkForget();   // B-01: Reload (and a first load) also reads Market again; a background refresh leaves it to Market's own limits
       if (!notes.length) saveCopy(rw, r.league.data, r.weekly.data, r.week);   // only a complete read becomes the next saved copy
       // Keith 2026-11-28 ("A"): a future week can be set only when the worker says it checks one (an older worker writes the current week instead)
@@ -456,6 +501,7 @@
       if (S.cx) S.cx.cal = null;
       S.fdp = null; S.fdpStale = true; S.fdpAsked = 0;   // draft picks: read again on the next look (Reload, a confirmed trade)
       if (r.week && r.weekly.state === "ok") S.intel.wk[r.week] = { state: "ok", data: r.weekly.data, at: Date.now() };
+      Object.keys(S.pj).forEach(function (w) { projPublish(Number(w)); });   // a background refresh keeps the projections already read
       if (S.submitMode && !S.me) checkMe();
       var h = hashState();
       // Market R14: the free agents' names, positions and clubs (also for a free agent's profile opened from the address); the week's projections
@@ -977,7 +1023,8 @@
     if (P && P.isFuture(S)) return;   // Optimal uses this week's projections only
     if (!t || !P || !mayPlan(t) || !S.submitMode || !S.intel.proj || !S.intel.proj[wk] || S.intel.proj[wk].state !== "ok") return;
     var D = P.draftOf(S, t); if (!D.ok) return;
-    var next = P.optimal(S, t, D.draft, function (p) { var g = U.tabviews.projectionSlot(S, p); return g ? g.value : null; });
+    var live = U.views.lineupLiveFor(S, t, D);   // the same number each row and swap list shows (parity item 3)
+    var next = P.optimal(S, t, D.draft, function (p) { return U.views.rowProj(S, p, wk, live).value; });
     if (P.sig(next) === P.sig(D.base)) { delete S.plans[t.id]; S.optNote = { fid: t.id, text: "Already your best lineup." }; }
     else { S.plans[t.id] = { week: wk, base: P.sig(D.base), draft: next }; S.optNote = P.sig(next) === P.sig(D.draft) ? { fid: t.id, text: "Already your best lineup." } : null; }
     render(true);
@@ -1186,7 +1233,11 @@
     var W = U.tradeimpact.weeks(S); if (!W.length) return;
     S.tr.pts = { state: "loading" };
     var rows = function (r, key) { var o = {}, b = r && r.ok && r.body && r.body[key], a = b && b.playerScore; (a == null ? [] : Array.isArray(a) ? a : [a]).forEach(function (x) { if (x && x.id != null) o[String(x.id)] = x.score; }); return b ? o : null; };
-    Promise.all(W.map(function (w) { return TT().weekProj(cfg, w).then(function (r) { return rows(r, "projectedScores"); }, function () { return null; }); })
+    var weekRows = function (w) {   // the same read, and the same freshness, as Lineup and Market (parity item 3)
+      if (projShared()) return loader.weekProjections(w, !!force).then(function (r) { return r.state === "ok" ? r.data.all : null; });
+      return TT().weekProj(cfg, w).then(function (r) { return rows(r, "projectedScores"); }, function () { return null; });
+    };
+    Promise.all(W.map(weekRows)
       .concat([TT().seasonScores(cfg, "YTD").then(function (r) { return rows(r, "playerScores"); }, function () { return null; }), TT().seasonScores(cfg, "AVG").then(function (r) { return rows(r, "playerScores"); }, function () { return null; })]))
       .then(function (res) {
         var proj = {}, any = false; W.forEach(function (w, i) { if (res[i]) { proj[w] = res[i]; any = true; } });
@@ -1254,6 +1305,7 @@
   function mkProj(force) {
     var m = S.mk, wk = S.model && S.model.week, TTs = TT();
     if (!m || !wk || !TTs || !TTs.weekProj) return;
+    if (projShared()) return projNeed(wk, !!(force && S.pj[wk] && S.pj[wk].failedAt));
     if (!force && m.projWeek === wk && (m.proj.state === "ok" || m.proj.state === "loading" || (m.proj.state === "error" && Date.now() - (m.proj.failedAt || 0) < 30000))) return;
     m.projWeek = wk;
     mkRead("proj", function () { return TTs.weekProj(cfg, wk); }, function (b) { return MK().projMap(b, wk); });
@@ -2043,6 +2095,7 @@
     if (act === "updreload") render(true);   // the sheet is answered (replayLeave): the bar stays, and its link now reloads with nothing unsent
     else if (act === "submit") doSubmit();
     else if (act === "optimal") doOptimal();
+    else if (act === "projretry") { ensureProjections(true); render(true); }
     else if (act === "move") { if (S.profile && S.submitMode) { S.move = { pid: S.profile.pid, act: v }; S.sheet = "move"; render(); } }
     else if (act === "movecancel") { S.move = null; S.sheet = null; render(true); }
     else if (act === "moveconfirm") doMove();

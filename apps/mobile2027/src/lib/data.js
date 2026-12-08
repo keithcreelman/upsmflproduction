@@ -183,10 +183,10 @@
     // lineup improve the screen; if any of them fails, the roster still shows and says what is missing.
     // Each added read is kept in memory by its exact address and reused (switching views, weeks or teams never asks again).
     // It is asked again only on an explicit reload, or when its freshness limit has passed and the screen is used again.
-    var memo = {};
+    var memo = {}, projMemo = {};   // parity item 3: MFL's weekly projections keep their own clock, so a background reload doesn't ask them again
     var LIMIT = { status: 4 * 60 * 1000 + 30 * 1000, matchups: 5 * 60 * 1000, weekly: 60 * 60 * 1000, scores: 10 * 60 * 1000, players: 6 * 60 * 60 * 1000, box: 60 * 60 * 1000, projections: 5 * 60 * 1000, positionStats: 60 * 60 * 1000 };
-    function cached(key, limit, run, force) {
-      var m = memo[key], now = Date.now();
+    function cached(key, limit, run, force, store) {
+      var box = store || memo, m = box[key], now = Date.now();
       if (!force && m) {
         if (m.state === "loading") return m.promise;
         // R7: "absent" (not deployed, or not recorded) is kept like an answer: it is asked again only after the freshness limit, never in a loop
@@ -195,12 +195,13 @@
       }
       var rec = { state: "loading", at: now, promise: null };
       rec.promise = run().then(function (r) { rec.state = r.state; rec.at = Date.now(); return r; });
-      memo[key] = rec;
+      box[key] = rec;
       return rec.promise;
     }
     // A failed read is not kept past a mode change or a Try again.
-    function clearErrors() { Object.keys(memo).forEach(function (k) { if (memo[k].state === "error" || memo[k].state === "loading") delete memo[k]; }); }
+    function clearErrors() { [memo, projMemo].forEach(function (box) { Object.keys(box).forEach(function (k) { if (box[k].state === "error" || box[k].state === "loading") delete box[k]; }); }); }
     function clearAll() { memo = {}; }
+    function forgetProjections() { projMemo = {}; }   // the owner's own Reload
 
     // MFL's injury read has an expected-return text on every row. Keith 2026-11-20 ruled its meaning unverified; 2026-12-02 (R33) he asked for it on
     // the player card, labeled as MFL's estimate with its source and freshness. It is still taken OUT of each player's row HERE, so nothing that
@@ -467,7 +468,12 @@
     // F6 (Keith 2026-11-26, "A" then "a"): the Test target's projections are MFL's own weekly projections for the league (the projected-scores export:
     // league scoring, public), read through the same worker route as every other MFL read, in the shape projections() answers, marked live: MFL's current
     // number is shown all week, before and after kickoff (no blanking). A score that is not a plain decimal is "no projection" (null).
-    function mflProjections(s, w, list, force) {
+    // Parity item 3 (Keith 2026-12-06): every screen's projections are this one read per week, asked again only after the freshness limit.
+    // -> { state: "ok", data: { all: { id: number }, at: ISO }, at: ms } or { state: "error" }; "absent" unless this build reads MFL's.
+    function weekProjections(w, force) {
+      w = Number(w);
+      if (cfg.projections !== "mfl") return Promise.resolve({ state: "absent", data: null, error: "Not available" });
+      if (!(Math.floor(w) === w && w >= 1 && w <= 22)) return Promise.resolve({ state: "error", data: null, error: "Unexpected week" });
       return cached("mproj:" + w, LIMIT.projections, function () {
         return settle(get(urls.mflProjections(w), "MFL projections, week " + w)).then(function (r) {
           if (r.state !== "ok") return r;
@@ -477,7 +483,10 @@
           rows.forEach(function (x) { var v = String(x && x.score == null ? "" : x.score).trim(); if (x && /^\d+$/.test(String(x.id)) && /^-?\d+(\.\d{1,2})?$/.test(v)) all[String(x.id)] = Number(v); });
           return { state: "ok", data: { all: all, at: new Date().toISOString() }, at: Date.now() };
         });
-      }, force).then(function (r) {
+      }, force, projMemo);
+    }
+    function mflProjections(s, w, list, force) {
+      return weekProjections(w, force).then(function (r) {
         if (r.state !== "ok") return r;
         var out = {};
         list.forEach(function (id) { var v = Object.prototype.hasOwnProperty.call(r.data.all, id) ? r.data.all[id] : null; out[id] = v == null ? null : { projected_score: v, captured_at: r.data.at, first_projected: null, first_captured_at: null, capture_count: 1 }; });
@@ -687,7 +696,7 @@
       return by;
     }
 
-    return { urls: urls, log: log, get: get, loadWeekNow: loadWeekNow, loadCore: loadCore, loadPenalty: loadPenalty, loadNextSeason: loadNextSeason, loadPlayers: loadPlayers, loadCalendar: loadCalendar, loadSchedule: loadSchedule, loadStatus: loadStatus, loadMatchups: loadMatchups, loadScores: loadScores, loadWeekly: loadWeekly, loadStandings: loadStandings, loadBrackets: loadBrackets, loadFantasySchedule: loadFantasySchedule, loadTransactions: loadTransactions, loadFuturePicks: loadFuturePicks, loadNflBoard: loadNflBoard, loadNflGame: loadNflGame, loadScoringRules: loadScoringRules, loadContractCalendar: loadContractCalendar, loadLeagueDates: loadLeagueDates, loadNflNews: loadNflNews, loadNflDepth: loadNflDepth, loadNflReported: loadNflReported, loadWeeklyBox: loadWeeklyBox, loadBio: loadBio, projections: projections, positionSeasonStats: positionSeasonStats, clearErrors: clearErrors, summary: summary };
+    return { urls: urls, log: log, get: get, loadWeekNow: loadWeekNow, loadCore: loadCore, loadPenalty: loadPenalty, loadNextSeason: loadNextSeason, loadPlayers: loadPlayers, loadCalendar: loadCalendar, loadSchedule: loadSchedule, loadStatus: loadStatus, loadMatchups: loadMatchups, loadScores: loadScores, loadWeekly: loadWeekly, loadStandings: loadStandings, loadBrackets: loadBrackets, loadFantasySchedule: loadFantasySchedule, loadTransactions: loadTransactions, loadFuturePicks: loadFuturePicks, loadNflBoard: loadNflBoard, loadNflGame: loadNflGame, loadScoringRules: loadScoringRules, loadContractCalendar: loadContractCalendar, loadLeagueDates: loadLeagueDates, loadNflNews: loadNflNews, loadNflDepth: loadNflDepth, loadNflReported: loadNflReported, loadWeeklyBox: loadWeeklyBox, loadBio: loadBio, projections: projections, weekProjections: weekProjections, forgetProjections: forgetProjections, positionSeasonStats: positionSeasonStats, clearErrors: clearErrors, summary: summary };
   }
 
   return { RULES: RULES, rulesFor: rulesFor, check: check, createLoader: createLoader, PROJECTION_IDS: PROJECTION_IDS, POSITION_GROUPS: POSITION_GROUPS, normIds: normIds };
