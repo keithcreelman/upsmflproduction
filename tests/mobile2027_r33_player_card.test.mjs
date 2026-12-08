@@ -348,4 +348,24 @@ test("#1572 Codex retry review: the send hold is shared across tabs, scoped to l
   } finally { globalThis.localStorage = prev; }
 });
 
+// Keith 2026-12-08 ("their expected date would be nice"): an Injured reserve row's one line: the injury, then MFL's estimate, by the card's own rules.
+test("IR row line: the injury and MFL's estimate; a passed date, an old or failed read, or a failed source draws nothing it can't stand behind", () => {
+  const st = stat({ 1: { roster: { status: "IR", label: "Injured reserve", detail: "Knee - MCL" } }, 2: { roster: { status: "IR", detail: "Ankle" } },
+                    3: { roster: { status: "IR", detail: null } }, 4: { roster: { status: "IR", detail: "Hamstring" } }, 5: { mfl: { status: "Out", details: "Hand" } } },
+    { 1: { roster: { exp_return: "Feb 15, 2027" } }, 2: { roster: { exp_return: "Dec 20, 2026" } }, 3: { roster: { exp_return: "Nov 20, 2026" } }, 4: { roster: { exp_return: "Week 15" } } });
+  const line = (id, o, rec) => PC.irRowLine({ intel: { status: rec || st } }, { id }, Object.assign({ now: NOW, fresh: true }, o || {}));
+  t.equal(line("1"), "Knee - MCL · MFL est. return Feb 15, 2027", "next year's date keeps its year");
+  t.equal(line("2"), "Ankle · MFL est. return Dec 20", "this year's date drops it");
+  t.equal(line("3"), "", "a passed date and no injury detail: nothing");
+  t.equal(line("4"), "Hamstring · MFL est. return Week 15", "MFL's own words, as written");
+  t.equal(line("5"), "Hand", "no estimate: the injury alone");
+  t.equal(line("9"), "");
+  t.equal(line("1", { fresh: false }), "", "an expired read draws nothing");
+  t.equal(line("1", null, { state: "error" }), ""); t.equal(line("1", null, { state: "loading" }), "");
+  const rosFailed = stat(st.data.players, st.data.returns, { roster_feed: { ok: false } });
+  t.equal(line("1", null, rosFailed), "", "MFL's roster designations failed: neither their detail nor their date is used");
+  const long = stat({ 6: { roster: { status: "IR" } } }, { 6: { roster: { exp_return: "Return to be determined by team doctors" } } });
+  t.equal(line("6", null, long), "", "a long unparsed text is left for the card, not squeezed into a row");
+});
+
 await run("mobile2027_r33_player_card");
