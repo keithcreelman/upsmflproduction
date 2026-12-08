@@ -641,6 +641,7 @@
     ensureStatus(force);
     intelRead(S.intel.mu, wi.cur, function (f) { return loader.loadMatchups(wi.cur, f); }, force && S.intel.mu[wi.cur] && S.intel.mu[wi.cur].state === "error", function () { ensureByeScores(force); });
     ensureByeScores(force);
+    if (S.sc && luOn()) scLoad(false);
   }
   // R9: Byes lists taxi and IR options with their recent weekly points. R10 (Keith, 2026-11-23, decision 7): the weeks are the last three settled
   // weeks through Performance's shared cutoff W* (tabviews.seasonCutoff), established from the same reads Performance uses (the matchup read, MFL's
@@ -1266,7 +1267,9 @@
   // ---- Scores R15: one live-scoring read per week, refreshed while Home or League › Scores is on screen: every 30 s while a game is live (the
   // current phone app's SB_POLL_MS), every 5 min while a starter is yet to play, never once the week is final or the screen is left. ----
   var scTimer = null;
-  function scVisible() { return !!S.sc && (S.tab === "home" || (S.tab === "league" && S.lgSub !== "standings" && S.lgSub !== "schedule" && S.lgSub !== "transactions")) && !S.sample.on && !(document && document.hidden); }
+  // Team › Lineup on the current week shows Scores' points (parity item 2), so it uses Scores' reads and refresh
+  function luOn() { if (!S.sc || !S.model || !(S.tab === "team" && S.sub === "roster" && S.view === "lineup")) return false; var wi = U.roster.weekInfo(S); return !!wi.cur && wi.sel === wi.cur; }
+  function scVisible() { return !!S.sc && (S.tab === "home" || luOn() || (S.tab === "league" && S.lgSub !== "standings" && S.lgSub !== "schedule" && S.lgSub !== "transactions")) && !S.sample.on && !(document && document.hidden); }
   // League › Transactions: MFL's transactions for the season (kept two minutes), and the player list so a dropped or free-agent player has his name
   function ensureTx(force) {
     if (!S.tx || S.sample.on || !S.model) return;
@@ -1408,9 +1411,9 @@
     if (!force && r.state === "ok" && r.data && r.data.week === wk && Date.now() - r.at < 30000) { scSchedule(); return; }
     if (r.state === "ok") r.busy = true; else S.sc.live = { state: "loading" };
     render(true);
-    if (TTs.nflSchedule) TTs.nflSchedule(cfg, wk).then(function (res) { var d = res && res.ok ? U.scores.parseNfl(res.body) : null; if (d) { S.sc.nfl = { state: "ok", data: U.scores.mergeNfl(S.sc.nfl && S.sc.nfl.state === "ok" ? S.sc.nfl.data : null, d), at: Date.now() }; U.scores.noteFinals(S); render(true); } }, function () {});   // NFL scores, refreshed with live scoring
+    if (TTs.nflSchedule) TTs.nflSchedule(cfg, wk).then(function (res) { var d = res && res.ok ? U.scores.parseNfl(res.body) : null; if (d) { S.sc.nfl = { state: "ok", data: U.scores.mergeNfl(S.sc.nfl && S.sc.nfl.state === "ok" ? S.sc.nfl.data : null, d), at: Date.now() }; U.scores.noteFinalsNow(S); render(true); } }, function () {});   // NFL scores, refreshed with live scoring
     if (TTs.standings && S.sc.stand.state === "idle") { S.sc.stand = { state: "loading" }; TTs.standings(cfg).then(function (res) { var d = res && res.ok ? U.scores.parseStand(res.body) : null; S.sc.stand = d ? { state: "ok", data: d } : { state: "error" }; render(true); }, function () { S.sc.stand = { state: "error" }; }); }   // records, once
-    if (S.sheet === "scnfl" || (S.nflRoutes && S.tab === "league" && S.sc.mx)) scEspn(true);   // the NFL scores sheet, or the players open (Keith 2026-12-06: "has ball" from ESPN): ESPN with the same refresh
+    if (S.sheet === "scnfl" || (S.nflRoutes && ((S.tab === "league" && S.sc.mx) || luOn()))) scEspn(true);   // the NFL scores sheet, or the players open (Keith 2026-12-06: "has ball" from ESPN): ESPN with the same refresh
     if (S.sheet === "scgame" && !(S.sc.gameRec && S.sc.gameRec.data && S.sc.gameRec.data.completed)) scGame(true);   // a game being played: its stats with the same refresh
     if (S.sheet === "scbd" && S.sc.bd && U.scores.anyLive(S)) scDetail(S.sc.bd, true, true);   // Keith 2026-12-06: an open stat sheet's lines with the same refresh
     TTs.liveScoring(cfg, wk).then(function (res) {
@@ -1421,8 +1424,8 @@
   }
   // NFL scores from ESPN (Keith 2026-11-28 "Yes"): read when the sheet opens, again with each live refresh while it is open
   function scEspn(force) {
-    var w = U.scores.week(S); if (!S.sc || !w || S.sample.on || !S.nflRoutes) return;
-    loader.loadNflBoard(w, force).then(function (r) { S.sc.espn = r.state === "ok" ? { state: "ok", data: r.data, week: w, at: r.at } : { state: "error", week: w, why: r.error || "" }; U.scores.noteFinals(S); if (S.sheet === "scnfl" || (S.tab === "league" && S.sc.mx)) render(true); });
+    var w = luOn() ? S.model.week : U.scores.week(S); if (!S.sc || !w || S.sample.on || !S.nflRoutes) return;
+    loader.loadNflBoard(w, force).then(function (r) { S.sc.espn = r.state === "ok" ? { state: "ok", data: r.data, week: w, at: r.at } : { state: "error", week: w, why: r.error || "" }; if (luOn()) U.scores.noteFinalsNow(S); else U.scores.noteFinals(S); if (S.sheet === "scnfl" || (S.tab === "league" && S.sc.mx) || luOn()) render(true); });
   }
   // ESPN news and depth charts (Keith 2026-11-29): each read once per freshness window; the screen redraws when it lands
   function rsRead(kind, key, ask, force) {
@@ -1532,7 +1535,7 @@
     else if (act === "scapteam") { c.apo = c.apo === v ? "" : v; c.apb = false; render(true); }
     else if (act === "scapbench") { c.apb = !c.apb; render(true); }
     else if (act === "scretry") scLoad(true);
-    else if (act === "scbd" && pid) { var apEl = S.sheet === "scap" && document.querySelector ? document.querySelector(".layer .sheet") : null; c.back = S.sheet === "scap" ? { top: apEl ? apEl.scrollTop : 0 } : null; c.bd = pid; S.sheet = "scbd"; render(); scDetail(pid, false); }   // Keith 2026-11-28: tap a score for its stats
+    else if (act === "scbd" && pid) { if (el.getAttribute("data-cur")) c.wk = null; var apEl = S.sheet === "scap" && document.querySelector ? document.querySelector(".layer .sheet") : null; c.back = S.sheet === "scap" ? { top: apEl ? apEl.scrollTop : 0 } : null; c.bd = pid; S.sheet = "scbd"; render(); scDetail(pid, false); }   // Keith 2026-11-28: tap a score for its stats
     else if (act === "scbdretry" && c.bd) scDetail(c.bd, true);
     else if (act === "scbdclose") {   // a stat sheet opened from All-Play closes back to it, where the owner was
       var back = c.back; c.back = null; c.bd = null; S.sheet = back ? "scap" : null; render();

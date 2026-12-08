@@ -179,6 +179,20 @@
         right = '<div class="rt pjr"><span class="mu sm">Proj. ' + (pj.value == null ? '<b class="na" aria-label="Projection not available">—</b>' : "<b>" + esc(pj.text) + "</b>") + "</span></div>";
       }
     }
+    // Parity item 2 (Keith 2026-12-06): this week's rows carry actual points over the projection, from Scores' own reads, and say the game's
+    // state (Live, Final) apart from the lineup lock (Locked). A player Scores' read doesn't have keeps the projection-only column above.
+    var lv = o.live && !past && S.view === "lineup" && p.status === "active" ? o.live.players[p.id] : null;
+    if (lv) {
+      right = '<div class="rt lpt' + (lv.on ? " on" : "") + '"><button class="scpb' + (lv.pre ? " scpre" : "") + '" data-act="scbd" data-cur="1" data-pid="' + esc(p.id) + '" aria-label="' + esc(p.name + (lv.pre ? ": not played yet" : ": " + lv.pts + " points") + ". Show the stats") + '">' + lv.pts + "</button>" +
+        '<span class="mu sm">' + esc(lv.proj) + "</span></div>";
+    }
+    if (o.live && !past && S.view === "lineup" && p.status === "active") {
+      // two questions, two lines: the lineup lock beside his club, the game's state with its score below. "Game times not loaded" or "game not
+      // known" is not a lock to announce
+      var lk = PL.lockOf(S, p, wk), lock = lk.locked && (/started|final/i.test(lk.why) || (lv && lv.tag)) ? ' · <span class="llock">🔒 Locked</span>' : "";
+      if (lv && lv.tag) small = nw(team) + lock + ' <span class="lln"><b class="lst ' + lv.cls + '">' + lv.tag + "</b>" + (lv.line ? " " + esc(lv.line).replace(/(@|\bv) /, "$1\u00a0") : "") + "</span>";   // "@ NYG" and "v KC" stay together
+      else small += lock;
+    }
     if (o.planned) chips.push(chip("pl", esc(o.planned)));   // R12: a slot the plan changed ("Planned"), or a recorded starter the plan benched ("Was starting")
     if (!past) {
       // the same chips on both views (current information); a bye chip only for a starter on the Lineup view
@@ -363,7 +377,16 @@
     if (!have) return "";
     return " · Proj. " + (Math.round(sum * 10) / 10).toFixed(1) + (miss ? " (" + miss + " without)" : "");
   }
-  function lineupBlock(S, t, wi, lineup, past, plan) {
+  // Parity item 2: the starters' actual total, large, with the projected finish under it (the Scores header's numbers).
+  function liveStrip(lv) {
+    if (!lv || lv.state === "none") return "";
+    if (lv.state === "error") return '<div class="card lscore" role="status"><div class="in"><b>Couldn’t read live points.</b><small class="mu">Projections are shown below.</small></div><button class="btn" data-act="scretry">Try again</button></div>';
+    var wait = lv.state === "loading";
+    return '<div class="card lscore"><div class="in"><b>Starters’ points</b><small class="mu">' + esc(lv.asOf) + "</small></div>" +
+      '<div class="lsn"><b aria-label="' + esc(wait ? "Loading" : lv.total === "–" ? "No starter has played yet" : lv.total + " points") + '">' + (wait ? "…" : lv.total) + "</b>" +
+      (wait ? "" : '<small class="mu">' + esc(lv.proj) + (lv.without ? " · " + lv.without + " without" : "") + "</small>") + "</div></div>";
+  }
+  function lineupBlock(S, t, wi, lineup, past, plan, live) {
     var lim = S.model.limits.starters || 18, wk = wi.sel;
     if (lineup.recorded) {
       // the recorded starters, in the recorded order, with the recorded count: no slots, no empty slots, no filled-slot count (MAT-2)
@@ -377,10 +400,10 @@
     var rows = lineup.slots.map(function (x) {
       if (!x.player && (held || unsub)) return "";
       var pl = !!plan && !past, ch = pl && plan.changed.indexOf(x.slot.id) >= 0;
-      return x.player ? row(x.player, S, { tag: x.slot.tag, wk: wk, past: past, plan: pl, planned: ch && !S.submitMode ? "Planned" : "", problem: !past && (R.onBye(x.player, wk) || (function () { var c = R.injuryChip(S, x.player); return !!(c && (c.kind === "out" || c.kind === "res")); })()) }) : emptyRow(x.slot, !past, pl);
-    }).concat(lineup.extra.map(function (p) { return row(p, S, { wk: wk, past: past }); }), (lineup.unresolved || []).map(unresolvedRow)).join("");
+      return x.player ? row(x.player, S, { live: live, tag: x.slot.tag, wk: wk, past: past, plan: pl, planned: ch && !S.submitMode ? "Planned" : "", problem: !past && (R.onBye(x.player, wk) || (function () { var c = R.injuryChip(S, x.player); return !!(c && (c.kind === "out" || c.kind === "res")); })()) }) : emptyRow(x.slot, !past, pl);
+    }).concat(lineup.extra.map(function (p) { return row(p, S, { live: live, wk: wk, past: past }); }), (lineup.unresolved || []).map(unresolvedRow)).join("");
     // D-02: the roster counts are a small second line of this card's header (they were their own line above the controls)
-    return '<div class="card rows lsec"><div class="lsh"><span class="t"><b>' + esc(lineupCount(lineup)) + "</b>" + (past ? "" : esc(projTotal(S, lineup))) + "</span>" +
+    return '<div class="card rows lsec"><div class="lsh"><span class="t"><b>' + esc(lineupCount(lineup)) + "</b>" + (past || (live && live.state === "ok") ? "" : esc(projTotal(S, lineup))) + "</span>" +
       (past ? "" : countsLine(t, S.model.limits).replace('<div class="cap">', '<div class="cap lcap">')) + "</div>" + rows + "</div>";
   }
 
@@ -698,13 +721,18 @@
     var canPlan = !S.submitMode || !!(S.me && S.me.signedIn && S.me.fid === t.id);
     var D = canPlan && S.view === "lineup" && lineup && lineup.state === "ok" ? PL.draftOf(S, t) : null, planOn = !!(D && D.ok);
     var shown = D && D.planned ? PL.lineupOf(S, t, D.draft) : lineup;
+    var live = null;
+    if (S.view === "lineup" && S.scoresUi && S.sc && lineup && lineup.state === "ok" && !noSubmission(shown)) {
+      var starterIds = (shown.slots || []).filter(function (x) { return x.player; }).map(function (x) { return String(x.player.id); }).concat((shown.extra || []).map(function (p) { return String(p.id); }));
+      live = S.scoresUi.lineupLive(S, { injuryChip: R.injuryChip, assignSlots: R.assignSlots }, t.id, t.players.map(function (p) { return String(p.id); }), D && D.planned ? starterIds : null);
+    }
     if (lineup && lineup.state === "ok") {
       var unsub = noSubmission(lineup);   // F1: MFL holds no lineup for this week
-      if (S.view === "lineup") out += planBar(S, t, D) + lineupWarn(S, wi, shown, unsub);
+      if (S.view === "lineup") out += liveStrip(live) + planBar(S, t, D) + lineupWarn(S, wi, shown, unsub);
       else out += statusLine(S, lineup, wi, S.view);
       if (inj) out += '<div class="ex pad">' + esc(inj) + "</div>";
       if (S.view === "byes") return out + byesBody(S, t, wi, lineup);
-      out += lineupBlock(S, t, wi, shown, false, planOn ? { changed: D.changed, unsubmitted: unsub } : null);
+      out += lineupBlock(S, t, wi, shown, false, planOn ? { changed: D.changed, unsubmitted: unsub } : null, live);
     } else {
       out += '<div class="card warnc"><h2>Lineup not available</h2><div class="ex">Couldn’t load this team’s lineup from MFL, so everyone shows under Bench. The lineup isn’t empty.</div></div>';
       if (S.view === "byes") return out + byesBody(S, t, wi, null);
@@ -714,7 +742,7 @@
     var benchN = groups.reduce(function (n, g) { return n + g.players.length; }, 0);
     var reasons = groups.reduce(function (r, g) { return r.concat(R.groupReasons(S, g.players)); }, []);
     var wasStart = {}; if (D && D.planned) Object.keys(D.base).forEach(function (k) { wasStart[D.base[k]] = true; });
-    out += section(S, "bench", "Bench", String(benchN), groups, reasons, planOn && S.view === "lineup" ? function (p) { var o = { planFor: p.status === "active" }; if (D.planned && !S.submitMode && wasStart[String(p.id)]) o.planned = "Was starting"; return o; } : null);
+    out += section(S, "bench", "Bench", String(benchN), groups, reasons, function (p) { var o = { live: live }; if (planOn && S.view === "lineup") { o.planFor = p.status === "active"; if (D.planned && !S.submitMode && wasStart[String(p.id)]) o.planned = "Was starting"; } return o; });
     var ir = M.reserve(t, "ir"), tx = M.reserve(t, "taxi");
     out += section(S, "ir", "Injured reserve", ir.length + (m.limits.ir ? " of " + m.limits.ir : ""), [{ pos: "", players: ir }]);
     out += section(S, "taxi", "Taxi squad", tx.length + (m.limits.taxi ? " of " + m.limits.taxi : ""), [{ pos: "", players: tx }]);

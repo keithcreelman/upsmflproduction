@@ -46,7 +46,10 @@
     var c = String(p.nflTeam || "").trim().toUpperCase(), g = c && c !== "FA" ? mu.data.games[c] : null;
     if (!g) return R.onBye(p, wk) ? { locked: false, why: "" } : { locked: true, why: "His game this week is not known" };
     var st = String(g.status || "").toLowerCase();
-    if (st === "scheduled") return { locked: false, why: "" };
+    // The matchups read is taken once, so a game that kicks off while the page is open still says "scheduled". Once his kickoff passes, a read
+    // taken before it (or in the five minutes after, while MFL's copy can lag) locks him too, as the current app and Game Day do by kickoff time.
+    var now = S.nowMs != null ? S.nowMs : Date.now(), ko = g.kickoff > 0 ? g.kickoff * 1000 : 0;
+    if (st === "scheduled") return ko && ko <= now && mu.at && mu.at < ko + 5 * 60 * 1000 ? { locked: true, why: "His game has started" } : { locked: false, why: "" };
     return { locked: true, why: st === "final" ? "His game is final" : "His game has started" };
   }
   // Can he be put INTO a starting slot this week? (lineupEligibleRow, plus the lock.)
