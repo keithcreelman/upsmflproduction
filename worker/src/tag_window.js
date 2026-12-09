@@ -4,9 +4,9 @@
 // names a season whose league year exists in MFL and whose deadline has not passed was accepted at any time. This adds the missing "not open
 // yet" side, reading ONE configured opening instant (env TAG_WINDOW_OPENS_UTC, an ISO-8601 instant with a zone).
 //
-// The opening date is PROVISIONAL: canon does not state one (docs/league_context_v1.md "Tag submissions open (date TBD)"), so this
-// module invents none. The value ships EMPTY and an empty / unreadable / wrong-season value refuses (fail closed): a missing date can never
-// open the window by accident. The season the value belongs to is the UTC year of the instant itself ("2027-03-11T..." is the 2027 opening).
+// The opening is RULED (Keith 2026-12-09): Friday 2027-01-08 8:00 PM ET = 2027-01-09T01:00:00Z. Canon itself states none ("Tag submissions open
+// (date TBD)"), so this module hard-codes none: the value ships EMPTY and is set with the queue and the MFL write gate (#1711 step 4b). An empty /
+// unreadable / wrong-season value refuses (fail closed): a missing value can never open the window by accident. The season the value belongs to is the UTC year of the instant itself ("2027-01-09T01:00:00Z" is the 2027 opening).
 //
 // States, in the order they are decided:
 //   closed        the season's deadline has passed (nowMs > deadlineMs: the same strict comparison as hasTagDeadlinePassed, so 1 ms past it)

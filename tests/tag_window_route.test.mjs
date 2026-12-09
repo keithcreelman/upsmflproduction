@@ -8,7 +8,7 @@ const { applyMigrations } = await import("./fixtures/d1_sqlite.mjs");
 quiet();
 const realTimeout = globalThis.setTimeout;
 globalThis.setTimeout = (fn, ms, ...args) => realTimeout(fn, Math.min(Number(ms) || 0, 20), ...args);
-const OPEN = "2027-03-11T14:00:00Z", OPEN_MS = Date.parse(OPEN);       // a TEST value; the shipped value is empty
+const OPEN = "2027-01-09T01:00:00Z", OPEN_MS = Date.parse(OPEN);       // RULED (Keith 2026-12-09): Fri 2027-01-08 8:00 PM ET; the shipped config value stays empty until the queue and MFL gate land
 const DEADLINE_MS = Date.UTC(2027, 4, 28, 4, 0, 0, 0);                   // 2027-05-28 04:00 UTC
 const A = "&MFL_USER_ID=tok-A", OWNER = "&MFL_USER_ID=tok-O", KEY = `&APIKEY=${ADMIN_KEY}`;
 const ORIG = { id: "15000", salary: "30000", contractYear: "1", contractStatus: "Vet-FAA", contractInfo: "CL 1| TCV 30K| AAV 30K| Y1-30K" };
@@ -31,11 +31,11 @@ const code = (r) => r.json && r.json.details && r.json.details.code;
 const FUTURE = Date.UTC(2027, 0, 1);
 
 test("before the opening: refused 410 TAG_WINDOW_NOT_OPEN, nothing written (any day before the opening, incl. 1 ms before)", async () => {
-  for (const now of [Date.UTC(2026, 11, 9), FUTURE, OPEN_MS - 1]) {
+  for (const now of [Date.UTC(2026, 11, 9), FUTURE, Date.UTC(2027, 0, 8, 20, 0, 0), OPEN_MS - 1]) {
     const { env, mfl } = fresh({ TAG_WINDOW_OPENS_UTC: OPEN });
     const r = await send(env, 2027, A, body(2027), now);
     t.equal(r.status, 410, r.text.slice(0, 300)); t.equal(code(r), "TAG_WINDOW_NOT_OPEN");
-    t.equal(r.json.details.window_state, "not_open"); t.equal(r.json.details.window_open_utc, "2027-03-11T14:00:00.000Z");
+    t.equal(r.json.details.window_state, "not_open"); t.equal(r.json.details.window_open_utc, "2027-01-09T01:00:00.000Z");
     t.equal(mfl.writes("salaries").length, 0);
   }
 });

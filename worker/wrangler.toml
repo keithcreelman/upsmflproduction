@@ -54,9 +54,10 @@ OTB_LIVE_MODE = "1"
 # DISCORD_DRAFT_CHANNEL_ID also resolves the split-brain (code had two fallbacks,
 # 1059… vs 1498…, so draft posts landed in different channels by code path).
 LEAGUE_ID = "74598"
-# PROVISIONAL, FAIL-CLOSED: the instant the tag window OPENS, an ISO-8601 time with a zone (e.g. 2027-03-11T14:00:00Z; its UTC year is the season it
-# opens). Canon states no opening date ("Tag submissions open (date TBD)"), so none is set here: EMPTY means a tag for a season whose deadline has
-# not passed is refused (TAG_WINDOW_NOT_OPEN). Set it only on the commissioner's ruling (#1711). worker/src/tag_window.js reads it.
+# FAIL-CLOSED: the instant UPS starts accepting 2027 tag submissions (an ISO-8601 time with a zone; its UTC year is the season it opens).
+# RULED by Keith 2026-12-09: Friday 2027-01-08 8:00 PM ET = 2027-01-09T01:00:00Z. It ships EMPTY on purpose: set it (one-line PR, #1711 step 4b) only
+# together with the pending-MFL-rollover queue and the MFL write gate, because from this instant a 2027 tag is accepted. EMPTY means a tag for a season
+# whose deadline has not passed is refused (TAG_WINDOW_NOT_OPEN). worker/src/tag_window.js reads it.
 TAG_WINDOW_OPENS_UTC = ""
 # TEMPORARY, FAIL-CLOSED pause on writes to the bug-reports data file (new reports, thread metadata, status, triage). Reports
 # still reach Discord, with screenshots. Writes happen only when this is exactly "1" (no trimming); anything else = paused.
