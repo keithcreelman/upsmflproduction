@@ -1,0 +1,102 @@
+{
+ "_source": "The 12 tags actually stamped in MFL for 2026, with the inputs the shipped script a2497335 used (points rank in 2025, bump base). Priced against the tier table already stored in site/ccc/tag_tracking.json (never edited). 2026 stands as played: nothing here re-prices it.",
+ "tags": [
+  {
+   "player_id": "12616",
+   "player": "Brissett, Jacoby",
+   "group": "QB",
+   "pts_rank": 17,
+   "bump_base": 5000,
+   "stamped": 16000
+  },
+  {
+   "player_id": "15762",
+   "player": "Pickens, George",
+   "group": "WR",
+   "pts_rank": 5,
+   "bump_base": 19000,
+   "stamped": 51000
+  },
+  {
+   "player_id": "15253",
+   "player": "Etienne, Travis",
+   "group": "RB",
+   "pts_rank": 10,
+   "bump_base": 17000,
+   "stamped": 19000
+  },
+  {
+   "player_id": "15256",
+   "player": "Williams, Javonte",
+   "group": "RB",
+   "pts_rank": 11,
+   "bump_base": 27000,
+   "stamped": 30000
+  },
+  {
+   "player_id": "15001",
+   "player": "Curl, Kamren",
+   "group": "DB",
+   "pts_rank": 2,
+   "bump_base": 1000,
+   "stamped": 4000
+  },
+  {
+   "player_id": "15287",
+   "player": "St. Brown, Amon-Ra",
+   "group": "WR",
+   "pts_rank": 3,
+   "bump_base": 25000,
+   "stamped": 51000
+  },
+  {
+   "player_id": "13198",
+   "player": "Garrett, Myles",
+   "group": "DL",
+   "pts_rank": 1,
+   "bump_base": 9000,
+   "stamped": 10000
+  },
+  {
+   "player_id": "14909",
+   "player": "Winfield, Antoine",
+   "group": "DB",
+   "pts_rank": 23,
+   "bump_base": 1000,
+   "stamped": 2000
+  },
+  {
+   "player_id": "15694",
+   "player": "Willis, Malik",
+   "group": "QB",
+   "pts_rank": 43,
+   "bump_base": 37000,
+   "stamped": 41000,
+   "note": "bump base is the shipped script's input (Willis: his later $37,000 claim, which the shipped script used; canon C8-A and today's code use the deadline baseline)"
+  },
+  {
+   "player_id": "13130",
+   "player": "McCaffrey, Christian",
+   "group": "RB",
+   "pts_rank": 1,
+   "bump_base": 56000,
+   "stamped": 62000
+  },
+  {
+   "player_id": "16241",
+   "player": "Witherspoon, Devon",
+   "group": "DB",
+   "pts_rank": 71,
+   "bump_base": 2000,
+   "stamped": 3000
+  },
+  {
+   "player_id": "15237",
+   "player": "Lawrence, Trevor",
+   "group": "QB",
+   "pts_rank": 6,
+   "bump_base": 29000,
+   "stamped": 37000
+  }
+ ]
+}
