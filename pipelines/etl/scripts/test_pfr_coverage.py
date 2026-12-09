@@ -310,6 +310,17 @@ if fpa:
             check(fpa._coverage_after_def(DF(df_rows), xwalk, [2026], args("enforce"), load_schedule=boom, now=NOW) == 4
                   and "verdict=unknown" in (d / "detail.txt").read_text(), "enforce and the check cannot run: exit 4, detail says unknown (never ok)")
             check(fpa._coverage_after_def(DF(df_rows), xwalk, [2026], args("report"), load_schedule=boom, now=NOW) == 0, "report mode never fails the load")
+            # quarantine: rows of a THIN SIDE are left out (their cells stay NULL); everything else is untouched
+            rep = fpa._judge_def_feed(DF(df_rows), xwalk, [2026], load_schedule=sched_fn, load_snaps=snaps_fn, now=NOW)
+            thin_sides = {(g["game_id"], t) for g in rep["games"] if g["status"] == "thin" for t in g["thin_sides"]}
+            kept, left_out = fpa._drop_thin_game_rows(DF(df_rows), rep)
+            kept_rows = kept.to_dict()
+            check(thin_sides and left_out == sum(1 for r in df_rows if (r["game_id"], r["team"]) in thin_sides) > 0,
+                  "quarantine leaves out exactly the rows of the thin sides (%d)" % left_out)
+            check(not any((r["game_id"], r["team"]) in thin_sides for r in kept_rows) and len(kept_rows) + left_out == len(df_rows),
+                  "quarantine keeps every other row (complete sides, complete games, and the complete side of a thin game)")
+            same, none_out = fpa._drop_thin_game_rows(DF(df_rows), {"games": []})
+            check(none_out == 0 and same.to_dict() == df_rows, "quarantine with nothing thin changes nothing")
         # missing is not zero in the writer: a NaN pressure stays NULL
         captured = {}
         fpa._dual_write_d1 = lambda table, pk, aug, rows, skip, label="": captured.setdefault(table, rows) and False  # noqa: E731

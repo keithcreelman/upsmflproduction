@@ -15,7 +15,14 @@ const check = (n, fn) => { try { fn(); console.log("  ok   " + n); }
 
 console.log("off by default");
 check("the mode comes from a repository variable, so unset = off", () => {
-  assert.match(SRC, /PFR_COVERAGE_MODE: \$\{\{ vars\.PFR_COVERAGE_MODE \}\}/);
+  assert.match(SRC, /PFR_COVERAGE_MODE: \$\{\{ github\.event\.inputs\.coverage_mode \|\| vars\.PFR_COVERAGE_MODE \}\}/);
+});
+check("a manual run can ask for report mode for itself only; enforce cannot be chosen from the dispatch form", () => {
+  assert.match(SRC, /coverage_mode:[\s\S]*?type: choice\s*\n\s+options: \["", "report"\]/);
+  assert.ok(!/options: \[[^\]]*enforce/.test(SRC));
+});
+check("quarantine (leave stub rows out) is off unless the repository variable is set", () => {
+  assert.match(SRC, /PFR_COVERAGE_QUARANTINE: \$\{\{ vars\.PFR_COVERAGE_QUARANTINE \}\}/);
 });
 check("the alert step runs only when PFR_COVERAGE_ALERT is exactly 1", () => {
   assert.match(SRC, /if: always\(\) && vars\.PFR_COVERAGE_ALERT == '1'/);

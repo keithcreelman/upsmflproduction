@@ -76,6 +76,12 @@ on:
         type: boolean
         required: false
         default: false
+      coverage_mode:
+        description: "PFR coverage check for THIS run only: report = print the verdict and put it in the stamp detail (never fails the run). Blank = the PFR_COVERAGE_MODE repository variable (unset = off). No alert is raised from here."
+        type: choice
+        options: ["", "report"]
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -134,7 +140,8 @@ jobs:
           # Via env, not ${{ }} inside the script, so the input can't inject shell.
           SEASONS_INPUT: ${{ github.event.inputs.seasons }}
           # PFR coverage check: unset repository variable = off = today's behavior.
-          PFR_COVERAGE_MODE: ${{ vars.PFR_COVERAGE_MODE }}
+          PFR_COVERAGE_MODE: ${{ github.event.inputs.coverage_mode || vars.PFR_COVERAGE_MODE }}
+          PFR_COVERAGE_QUARANTINE: ${{ vars.PFR_COVERAGE_QUARANTINE }}
           PFR_COVERAGE_REPORT: ${{ runner.temp }}/pfr_coverage.json
           PFR_COVERAGE_DETAIL_FILE: ${{ runner.temp }}/pfr_coverage_detail.txt
           ONLY_SOURCES: ${{ github.event.inputs.retry_only == 'true' && 'pfr_advstats' || '' }}

@@ -484,6 +484,13 @@ def _coverage_after_def(df_def, pfr_to_gsis: dict, seasons: list[int], args, *, 
     The loaders are injectable so the tests need no network."""
     if args.coverage == "off" or not seasons:
         return 0
+    now = now or datetime.now(timezone.utc)
+    report = _judge_def_feed(df_def, pfr_to_gsis, seasons, load_schedule=load_schedule, load_snaps=load_snaps, now=now)
+    return _report_coverage(report, args, now)
+
+
+def _judge_def_feed(df_def, pfr_to_gsis: dict, seasons: list[int], *, load_schedule=None, load_snaps=None, now=None) -> dict:
+    """The coverage verdict for the def feed (never raises: a failure to judge is verdict 'unknown')."""
     season = max(seasons)
     now = now or datetime.now(timezone.utc)
     try:
@@ -514,6 +521,30 @@ def _coverage_after_def(df_def, pfr_to_gsis: dict, seasons: list[int], args, *, 
         report = {"verdict": "unknown", "alert": True, "alert_reasons": ["coverage check failed to run"],
                   "detail": "v1 verdict=unknown reason=check_failed", "now_utc": pc.iso(now), "weeks": {}, "games": [],
                   "complete_through_week": None, "load": None}
+    return report
+
+
+def _drop_thin_game_rows(df_def, report: dict):
+    """Quarantine (opt-in, PFR_COVERAGE_QUARANTINE=1 / --coverage-quarantine): def rows of a THIN SIDE (a team whose
+    defense table holds only stub rows) are not written. Such rows carry only the sack: pressures are understated and
+    targets, completions allowed and missed tackles read 0 because PFR had not charted them yet. Leaving them out keeps
+    those cells NULL (missing), never a guessed value or a false zero. Rows of the complete side of the same game, of
+    complete games and of games the feed lacks are untouched. Returns (rows to write, number left out)."""
+    thin = {(g["game_id"], t) for g in report.get("games", []) if g.get("status") == pc.STATUS_THIN for t in g.get("thin_sides", [])}
+    if not thin or df_def is None or df_def.empty:
+        return df_def, 0
+    recs = _records(df_def)
+    keep = [r for r in recs if (str(r.get("game_id")), str(r.get("team"))) not in thin]
+
+    class _Rows:   # the two things upsert_def_weekly asks of a frame
+        empty = not keep
+
+        def to_dict(self, orient="records"):
+            return list(keep)
+    return _Rows(), len(recs) - len(keep)
+
+
+def _report_coverage(report: dict, args, now) -> int:
     text = pc.format_summary(report)
     print(text, file=sys.stderr)
     if getattr(args, "coverage_report", None):
@@ -543,6 +574,8 @@ def main() -> None:
     ap.add_argument("--coverage", choices=("off", "report", "enforce"), default=os.environ.get("PFR_COVERAGE_MODE") or "off",
                     help="judge the def feed against the schedule after loading. off (default) = today's behavior; "
                          "report = print and write the report, exit 0; enforce = exit 4 when a final game is missing or thin")
+    ap.add_argument("--coverage-quarantine", action="store_true", default=os.environ.get("PFR_COVERAGE_QUARANTINE") == "1",
+                    help="do not write def rows that belong to thin (stub) games; their cells stay NULL. Needs --coverage report|enforce. Default off.")
     ap.add_argument("--coverage-report", default=os.environ.get("PFR_COVERAGE_REPORT"), help="write the JSON verdict here")
     ap.add_argument("--coverage-detail-file", default=os.environ.get("PFR_COVERAGE_DETAIL_FILE"),
                     help="write the one-line detail the workflow stamps into etl_runs")
@@ -582,7 +615,12 @@ def main() -> None:
         total += upsert_pass_weekly(db, df_pass, pfr_to_gsis, args)
     if not args.skip_def:
         df_def = _load("def", seasons)
-        total += upsert_def_weekly(db, df_def, pfr_to_gsis, args)
+        df_write = df_def
+        if args.coverage != "off" and args.coverage_quarantine:
+            before = _judge_def_feed(df_def, pfr_to_gsis, seasons)
+            df_write, left_out = _drop_thin_game_rows(df_def, before)
+            print(f"  [coverage] quarantine on: {left_out} def row(s) of thin games not written (their cells stay NULL)", file=sys.stderr)
+        total += upsert_def_weekly(db, df_write, pfr_to_gsis, args)
         coverage_rc = _coverage_after_def(df_def, pfr_to_gsis, seasons, args)
 
     local_status = "skipped" if args.skip_local else "ok"
