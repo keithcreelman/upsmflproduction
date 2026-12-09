@@ -848,12 +848,22 @@ check("the checker has no write path: no D1 write, no Discord post, no merge/rea
       not re.search(r"d1_exec_file|INSERT |UPDATE |DELETE |method=\"POST\"|\"merge\"|\"ready\"|\"close\"|status: live\"|"
                     r"wrangler\", \"deploy|/webhooks/", chk_src.replace('"PATCH", "repos/%s/issues/comments', "")))
 wf = open(os.path.join(HERE, "..", "..", "..", ".github", "workflows", "ups-center-post-build-check.yml"), encoding="utf-8").read()
-check("the workflow runs on every automated draft PR and by hand with season and week",
-      "pull_request_target:" in wf and "workflow_dispatch:" in wf and "season:" in wf and "week:" in wf
-      and "startsWith(github.event.pull_request.head.ref, 'wire/auto/')" in wf and "github.event.pull_request.draft" in wf)
+trig = open(os.path.join(HERE, "..", "..", "..", ".github", "workflows", "ups-center-post-build-trigger.yml"), encoding="utf-8").read()
+check("the check runs from main on every automated draft (workflow_run, never pull_request_target: GitHub blocks it in public repos, #1726) and by hand",
+      "workflow_run:" in wf and "pull_request_target" not in wf.split("\non:")[1] and "workflow_dispatch:" in wf
+      and "season:" in wf and "week:" in wf
+      and "workflows: [\"UPS Center post-build trigger\"]" in wf
+      and "startsWith(github.event.workflow_run.head_branch, 'wire/auto/')" in wf
+      and "head_repository.full_name == github.repository" in wf
+      and "steps.which.outputs.run == 'true'" in wf and "isDraft" in wf and "headRefOid" in wf)
+check("the trigger is unprivileged: pull_request only, read-only token, no secrets, no checkout, nothing from the PR in a command",
+      "pull_request:" in trig and "pull_request_target" not in trig.split("\non:")[1] and "contents: read" in trig
+      and "write" not in trig.split("\npermissions:")[1].split("jobs:")[0]
+      and "secrets." not in trig and "checkout" not in trig.split("jobs:")[1] and "github.event" not in trig.split("steps:")[1]
+      and "startsWith(github.event.pull_request.head.ref, 'wire/auto/')" in trig and "github.event.pull_request.draft" in trig)
 check("the workflow never checks out or runs the draft branch (checker and workflow come from main)",
-      "ref: main" in wf and "head.sha }}\n" not in wf.split("actions/checkout")[1].split("setup-node")[0]
-      and "github.event.pull_request.head.ref }}" not in wf.split("run:")[-1])
+      "ref: main" in wf and "head_sha }}\n" not in wf.split("actions/checkout")[1].split("setup-node")[0]
+      and "github.event.workflow_run.head_branch }}" not in wf.split("Check the draft")[1].split("run:")[1])
 check("the workflow fails on a mismatch, posts on the PR, and keeps the report as an artifact",
       "--comment" in wf and "actions/upload-artifact" in wf and "if: always()" in wf and "|| true" not in wf
       and "continue-on-error" not in wf)

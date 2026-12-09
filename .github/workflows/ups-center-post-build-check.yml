@@ -12,17 +12,25 @@ name: UPS Center post-build check
 # writes to MFL, D1 or Discord: D1 is one SELECT through wire_data.d1 (which refuses anything else),
 # Discord is one GET.
 #
-# pull_request_target, not pull_request: this workflow and the checker come from main, never from the
-# draft branch, so a draft cannot change the checks that judge it. The branch is never checked out.
-# It runs only while the PR is a draft: publication (ready for review, status: live) is a later stage
-# with its own gates (ups_center_due.py preflight, wire.py verify).
+# Trigger: workflow_run of "UPS Center post-build trigger" (ups-center-post-build-trigger.yml), a
+# no-secrets `pull_request` workflow that fires on an automated draft. GitHub blocks
+# `pull_request_target` in public repositories by default (enforced 2026-12-02; issue #1726), so this
+# workflow cannot use it. A `workflow_run` workflow is always read from the default branch, so this file
+# and the checker still come from main, never from the draft branch, and a draft cannot change the
+# checks that judge it. The branch is never checked out. Nothing from the trigger run is trusted: the
+# branch name, repository and head commit come from GitHub's own workflow_run event, and the draft
+# state and current head are re-read from the PR before anything runs (a stale head or a PR no longer
+# draft is skipped; a newer push has its own run). It runs only while the PR is a draft: publication
+# (ready for review, status: live) is a later stage with its own gates (ups_center_due.py preflight,
+# wire.py verify).
 #
 # Manual run: Actions -> "UPS Center post-build check" -> Run workflow (season, week); or locally:
 #   python3 pipelines/etl/wire/ups_center_check.py --season 2026 --week 6
 
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened]
+  workflow_run:
+    workflows: ["UPS Center post-build trigger"]
+    types: [completed]
   workflow_dispatch:
     inputs:
       season:
@@ -39,66 +47,90 @@ permissions:
   issues: write          # PR comments go through the issues API
 
 concurrency:
-  group: ups-center-post-build-check-${{ github.event.pull_request.number || github.run_id }}
+  group: ups-center-post-build-check-${{ github.event.workflow_run.head_branch || github.run_id }}
   cancel-in-progress: true
 
 jobs:
   check:
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event.pull_request.draft &&
-       startsWith(github.event.pull_request.head.ref, 'wire/auto/') &&
-       !endsWith(github.event.pull_request.head.ref, '-sandbox') &&
-       github.event.pull_request.head.repo.full_name == github.repository)
+      (github.event.workflow_run.event == 'pull_request' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       startsWith(github.event.workflow_run.head_branch, 'wire/auto/') &&
+       !endsWith(github.event.workflow_run.head_branch, '-sandbox') &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4          # main: the checker. The draft branch is fetched and read, never checked out.
-        with:
-          ref: main
-          fetch-depth: 0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"               # wrangler, for the read-only ups_wire_threads SELECT
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
       - name: Which draft
         id: which
         env:
-          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          HEAD_REF: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           IN_SEASON: ${{ inputs.season }}
           IN_WEEK: ${{ inputs.week }}
         run: |
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
-          import os, re
+          import json, os, re, subprocess, sys
           ref = os.environ.get("HEAD_REF") or ""
+          run = "true"
           if ref:
               m = re.fullmatch(r"wire/auto/(\d{4})-wk(\d{2})-ups-center", ref)
               if not m:
                   raise SystemExit("not an automated UPS Center draft branch: %r" % ref)
               season, week = m.group(1), str(int(m.group(2)))
+              # The trigger run is only a signal: re-read the PR from GitHub. Only an open draft whose
+              # head is still the commit that was signalled is checked; a newer push has its own run.
+              q = subprocess.run(["gh", "pr", "list", "--head", ref, "--state", "open", "--json",
+                                  "number,isDraft,headRefOid"], capture_output=True, text=True)
+              if q.returncode != 0:
+                  raise SystemExit("could not read the PR: " + (q.stderr or q.stdout)[:300])
+              prs = json.loads(q.stdout or "[]")
+              sha = os.environ.get("HEAD_SHA") or ""
+              if len(prs) != 1 or prs[0].get("isDraft") is not True or prs[0].get("headRefOid") != sha:
+                  run = "false"
+                  msg = "Skipped: %s is not exactly one open draft PR at %s (a newer push has its own run)." % (ref, sha[:8])
+                  print(msg, file=sys.stderr)
+                  with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+                      f.write(msg + "\n")
           else:
               season, week = os.environ["IN_SEASON"].strip(), os.environ["IN_WEEK"].strip()
               if not (re.fullmatch(r"\d{4}", season) and re.fullmatch(r"\d{1,2}", week)):
                   raise SystemExit("season and week must be numbers")
+          print("run=%s" % run)
           print("season=%s" % season)
           print("week=%d" % int(week))
           print("aid=%s-wk%02d-ups-center" % (season, int(week)))
           PY
+      - if: steps.which.outputs.run == 'true'
+        uses: actions/checkout@v4          # main: the checker. The draft branch is fetched and read, never checked out.
+        with:
+          ref: main
+          fetch-depth: 0
+      - if: steps.which.outputs.run == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"               # wrangler, for the read-only ups_wire_threads SELECT
+      - if: steps.which.outputs.run == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - name: Check the draft (reads only)
+        if: steps.which.outputs.run == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           SEASON: ${{ steps.which.outputs.season }}
           WEEK: ${{ steps.which.outputs.week }}
         run: |
           python3 pipelines/etl/wire/ups_center_check.py --season "$SEASON" --week "$WEEK" \
             ${HEAD_SHA:+--ref "$HEAD_SHA"} --out-dir post-build-check --comment
       - name: Keep the report
-        if: always()
+        if: always() && steps.which.outputs.run == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: ups-center-post-build-check-${{ steps.which.outputs.aid }}-run${{ github.run_id }}
