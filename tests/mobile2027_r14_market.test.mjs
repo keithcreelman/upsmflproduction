@@ -27,6 +27,11 @@ const text = (h) => h.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
 
 const ME = "0010";
 const team = (fid) => FX.roster_workbench.teams.find((x) => x.franchise_id === fid);
+// Keith 2026-12-09: a cap balance that can't be read is a cap that can't be verified (Try again, then Submit anyway). These tests are about other things, so the
+// roster read carries a roomy cap; the unreadable case has its own tests (mobile2027_bid_groups).
+const ROOMY = (() => { const rw = JSON.parse(JSON.stringify(FX.roster_workbench)), hit = (p) => (p.is_taxi ? 0 : p.is_ir ? (p.salary || 0) / 2 : p.salary || 0);
+  const tm = rw.teams.find((x) => x.franchise_id === ME); rw.salary_cap_dollars = tm.players.reduce((s, p) => s + hit(p), 0) + 500000;
+  rw.teams.forEach((x) => { x.summary = { cap_total_dollars: x.players.reduce((s, p) => s + hit(p), 0), salary_adjustment_total_dollars: 0, cap_unresolved: [] }; }); return rw; })();
 // Free agents: three trending (a QB, a WR, an LB), one team defense (never shown), and a quiet RB.
 const FA = [
   { id: "90001", name: "Rudolph, Mason", position: "QB", team: "PIT" }, { id: "90002", name: "Aiyuk, Brandon", position: "WR", team: "WAS" },
@@ -74,7 +79,7 @@ function boot(opts = {}) {
       CIN: { opp: "BAL", isHome: true, kickoff: 1795716000, rushDefRank: 2, passDefRank: 17, status: "scheduled" }, BAL: { opp: "CIN", isHome: false, kickoff: 1795716000, rushDefRank: 28, passDefRank: 26, status: "scheduled" } } });
     if (p === "/api/mfl-export" && T === "projectedScores") return answer(200, { projectedScores: { week: u.searchParams.get("W"), playerScore: [{ id: "90001", score: "13.6" }, { id: "90002", score: "9" }, { id: "90003", score: "" }] } });
     if (p === "/api/mfl-export" && T === "rosters") return answer(200, { rosters: { franchise: { id: ME, player: W.roster.map((id) => ({ id })) } } });
-    if (p === "/roster-workbench") return answer(200, FX.roster_workbench);
+    if (p === "/roster-workbench") return answer(200, ROOMY);
     if (p === "/api/current-lineup-week") return answer(200, FX.current_lineup_week);
     if (p === "/api/cap-penalty/preview") return answer(200, FX.cap_penalty);
     // the sample team is 30 of 30: these run before the contract deadline (35 allowed) unless a test says otherwise (decision N5)
@@ -616,24 +621,27 @@ test("Market shows MFL's injury status on each free agent (Find, Trending, Bids)
   t.doesNotMatch(b.html(), /mkinj|chip irb/, "no read, no chips");
 });
 
-test("Decision N5: at a full roster after the contract deadline a new or changed bid needs an active player as its drop; a bid MFL holds stays as it is", async () => {
+test("Decision N5 (per group, Keith 2026-12-09): at a full roster after the contract deadline a new or changed bid needs an active player as its drop; only that group is held; a bid MFL holds stays as it is", async () => {
   const taxi = team(ME).players.find((p) => p.status === "TAXI_SQUAD").id, need = /Pick an active player to drop\./, off = /data-act="mksubmit" disabled/;
+  const pop = (a) => { const h = a.html(), i = h.indexOf("mkfitl"); return i < 0 ? "" : text(h.slice(i)); };
   const a = boot({ deadline: "2000-09-06", rounds: [{ round: 1, picks: [{ add_pid: "90001", bid_dollars: 2000, drop_pid: "" }] }] }); await market(a);
   await a.click({ "data-act": "mkgo", "data-pid": "90004" }); await a.change({ "data-act": "mkwhere" }, "new"); await tick(20);
-  t.match(text(a.html()), need); t.match(a.html(), /<option value="">Choose who to drop<\/option>/); t.match(a.html(), new RegExp('<option value="' + taxi + '" disabled>')); t.match(a.html(), off);
+  t.match(text(a.html()), need); t.match(a.html(), /<option value="">Choose who to drop<\/option>/); t.match(a.html(), new RegExp('<option value="' + taxi + '" disabled>')); t.doesNotMatch(a.html(), off, "Submit is not shut off: it says why");
   await a.click({ "data-act": "mksubmit" }); await tick(40); t.equal(bbids(a).length, 0, "held: nothing sent");
-  await a.change({ "data-act": "mkdrop", "data-i": "0" }, taxi); t.match(a.html(), off, "a taxi player opens no spot"); t.match(text(a.html()), need);
+  t.match(pop(a), /Group 2 needs an active player to drop/); t.match(pop(a), /Nothing would be sent\./);
+  await a.click({ "data-act": "mkfitback" }); await tick(20);
+  await a.change({ "data-act": "mkdrop", "data-i": "0" }, taxi); t.match(text(a.html()), need, "a taxi player opens no spot");
+  await a.click({ "data-act": "mksubmit" }); await tick(40); t.equal(bbids(a).length, 0, "a taxi drop: still nothing sent"); await a.click({ "data-act": "mkfitback" }); await tick(20);
   await a.change({ "data-act": "mkdrop", "data-i": "0" }, drop()); t.doesNotMatch(text(a.html()), need);
   await a.click({ "data-act": "mksubmit" }); await tick(40);
   t.deepEqual(bbids(a)[0].body.rounds, [{ round: 2, picks: [{ add_pid: "90004", bid_dollars: 1000, drop_pid: drop() }] }]);
-  // the bid MFL already holds with no drop: copied as it is, no drop is asked; its amount changed, it needs one
+  // the bid MFL already holds with no drop: copied as it is, no drop is asked; its amount changed, it needs one (that group alone is held)
   await a.click({ "data-act": "resultok" }); await a.click({ "data-act": "mksub", "data-v": "bids" }); await a.click({ "data-act": "mkcopy", "data-v": "1" });
-  t.doesNotMatch(text(a.html()), need); t.doesNotMatch(a.html(), off);
-  await a.click({ "data-act": "mkamt", "data-i": "0", "data-v": "1" }); t.match(text(a.html()), need); t.match(a.html(), off);
-  // that group kept while another is open: the sheet names it, and the list's Submit sends nothing
-  await a.click({ "data-act": "mkaddmore" }); await a.click({ "data-act": "mksubmit" }); await tick(40); t.equal(bbids(a).length, 1, "nothing sent");
-  await a.click({ "data-act": "mkgo", "data-pid": "90002" }); await a.change({ "data-act": "mkwhere" }, "new"); await a.change({ "data-act": "mkdrop", "data-i": "0" }, drop());
-  t.match(text(a.html()), /Group 3 needs an active player to drop\. Tap Edit\./); t.match(a.html(), off);
+  t.doesNotMatch(text(a.html()), need);
+  await a.click({ "data-act": "mkamt", "data-i": "0", "data-v": "1" }); t.match(text(a.html()), need);
+  // that group kept while another is open: it is named as held, and Submit sends only the group that fits
+  await a.click({ "data-act": "mkaddmore" }); await a.click({ "data-act": "mksubmit" }); await tick(40); t.equal(bbids(a).length, 1, "nothing sent: the one group is held");
+  t.match(pop(a), /Group 3 needs an active player to drop/);
 });
 
 test("Decision N5: the bid limit is by the contract deadline (35 until it, 30 from it), by September 6 when the calendar isn't read", () => {
