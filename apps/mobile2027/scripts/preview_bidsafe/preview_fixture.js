@@ -2,30 +2,36 @@
    (preview_data.js: the sample team and cap read from tests/fixtures/mobile2027/public_reads.json, already public in this repository).
    Every address on another origin is answered here; none is ever requested from the network. A bid "sent" from this page is written into this page's
    memory only, so the Bids tab can show what a real send would leave on MFL; reloading starts over. Anything else on another origin answers 404.
-   Scenarios (?preview=roster | skip | cap | never | verify | older | saved | needdrop | capnone) set the team's roster, cap room, what MFL "holds", whether the cut prices can be read,
+   Scenarios (?preview=roster | skip | cap | never | verify | older | saved | needdrop | capnone | first | gap) set the team's roster, cap room, what MFL "holds", whether the cut prices can be read,
    and any unsent drafts. A drop written "ACTn" is the team's n-th active player; "LOW1" / "LOW2" the first two active players paid $1,000 to $8,000. */
 (function () {
   "use strict";
   var D = window.UPS_PREVIEW_DATA, ME = "0010", guarded = window.fetch.bind(window);
-  var q = new URLSearchParams(location.search), scn = /^(roster|skip|cap|never|verify|older|saved|needdrop|capnone)$/.test(q.get("preview") || "") ? q.get("preview") : "roster";
+  var q = new URLSearchParams(location.search), scn = /^(roster|skip|cap|never|verify|older|saved|needdrop|capnone|first|gap)$/.test(q.get("preview") || "") ? q.get("preview") : "roster";
   function clone(x) { return JSON.parse(JSON.stringify(x)); }
   // ---- the scenario ----
   var S = {
     // 1 · 29 of 30; group 1 and group 2 each add a player with no drop: group 2 would be the 31st
     roster: { active: 29, room: 20000, held: [], cart: { 1: [["90001", 1000]], 2: [["90002", 1000]] } },
-    // 2 · not a prefix: groups 1 and 3 fit, group 2 doesn't (group 3 swaps an active player, so it still fits)
+    // 2 · blocked MIDDLE group: group 2 doesn't fit; group 3 would (it swaps an active player) but waits behind it, so only group 1 goes
     skip: { active: 29, room: 20000, held: [], cart: { 1: [["90001", 1000]], 2: [["90002", 1000]], 3: [["90003", 1000, "ACT3"]] } },
     // 3 · cap: groups 1-4 use the $10,000 of room; group 5 is $2,000 over
     cap: { active: 25, room: 10000, held: [], cart: { 1: [["90001", 3000]], 2: [["90002", 3000]], 3: [["90003", 2000]], 4: [["90004", 2000]], 5: [["90005", 2000]] } },
-    // 4 · a bid too big even on its own: group 2 is blocked with its reason; groups 1 and 3 can go
+    // 4 · a bid too big even on its own: group 2 is blocked with its reason; groups 3 and 4 wait behind it, so only group 1 goes
     never: { active: 25, room: 10000, held: [], cart: { 1: [["90001", 3000]], 2: [["90002", 15000]], 3: [["90003", 2000, "LOW1"]], 4: [["90004", 20000, "LOW2"]] } },
-    // 5 · cap can't be verified (cut prices unreadable): group 2 is over the cap for sure, group 3 can't be verified
-    verify: { active: 25, room: 10000, held: [], penFail: true, cart: { 1: [["90001", 3000]], 2: [["90002", 9000]], 3: [["90003", 8000, "ACT3"]] } },
-    // 6 · an older group 2 is on MFL (Linebacker $1K); the owner's change to it (Quiet $5K) doesn't fit, so MFL's still counts for group 3
-    older: { active: 28, room: 5000, held: [{ round: 2, picks: [{ add_pid: "90003", bid_dollars: 1000, drop_pid: "" }] }], bases: { 2: [["90003", 1000]] }, cart: { 1: [["90001", 1000]], 2: [["90004", 5000]], 3: [["90002", 1000]], 4: [["90005", 1000, "ACT3"]] } },
+    // 5 · cap can't be verified (cut prices unreadable): group 2 can't be verified; group 3 can never fit, so it stays and the override sends groups 1 and 2
+    verify: { active: 25, room: 10000, held: [], penFail: true, cart: { 1: [["90001", 3000]], 2: [["90003", 8000, "ACT3"]], 3: [["90002", 15000]] } },
+    // 6 · MFL already holds groups 1 and 2 (Rudolph $1K, Linebacker $1K). Group 1 is raised to $2K (fits); the change to group 2 (Quiet $5K) doesn't, so the older group 2 stays
+    //     active on MFL and groups 3 and 4 (which would each fit) wait behind it. Only the edit to group 1 is sent.
+    older: { active: 28, room: 5000, held: [{ round: 1, picks: [{ add_pid: "90001", bid_dollars: 1000, drop_pid: "" }] }, { round: 2, picks: [{ add_pid: "90003", bid_dollars: 1000, drop_pid: "" }] }],
+      bases: { 1: [["90001", 1000]], 2: [["90003", 1000]] }, cart: { 1: [["90001", 2000]], 2: [["90004", 5000]], 3: [["90002", 1000]], 4: [["90005", 1000, "ACT3"]] } },
     // 7 · already saved on MFL: the screenshot's two groups
-    // 8 · a full roster (30 of 30): group 1 has no drop and needs one, so it alone is held; groups 2 and 3 swap an active player and go
-    needdrop: { active: 30, room: 20000, held: [], cart: { 1: [["90001", 1000]], 2: [["90002", 1000, "ACT3"]], 3: [["90003", 1000, "ACT4"]] } },
+    // 8 · a full roster (30 of 30): group 1 swaps a player (goes); group 2 has no drop and needs one; group 3 swaps a player but waits behind group 2
+    needdrop: { active: 30, room: 20000, held: [], cart: { 1: [["90001", 1000, "ACT3"]], 2: [["90002", 1000]], 3: [["90003", 1000, "ACT4"]] } },
+    // 10 · the FIRST group is blocked (30 of 30, no drop): nothing is sent, even though groups 2 and 3 swap a player and would fit
+    first: { active: 30, room: 20000, held: [], cart: { 1: [["90001", 1000]], 2: [["90002", 1000, "ACT3"]], 3: [["90003", 1000, "ACT4"]] } },
+    // 11 · group 2 is empty: MFL numbers groups by position, so group 3 would be held as group 2; it is held, and group 1 goes
+    gap: { active: 25, room: 20000, held: [], cart: { 1: [["90001", 1000]], 3: [["90003", 1000]] } },
     // 9 · the cap balance itself can't be read (no cap figure at all): Try again fails again here, then one Submit anyway
     capnone: { active: 25, room: null, held: [], cart: { 1: [["90001", 3000]], 2: [["90002", 2000, "ACT3"]] } },
     saved: { active: 29, room: 20000, held: [{ round: 1, picks: [{ add_pid: "90001", bid_dollars: 2000, drop_pid: "" }] }, { round: 2, picks: [{ add_pid: "90004", bid_dollars: 1000, drop_pid: "" }] }], cart: null }
@@ -73,8 +79,13 @@
     if (p === "/api/waivers/pending") return answer(200, { ok: true, franchise_id: ME, known: true, rounds: W.rounds });
     if (p === "/api/hot-cold") return answer(200, { ok: true, hot: { known: true, players: HOT }, cold: { known: true, players: [] } });
     if (p === "/api/waivers/bbid-plan" && m === "POST") {   // SIMULATED: this page's memory only
-      b.rounds.forEach(function (r) { W.rounds = W.rounds.filter(function (x) { return x.round !== r.round; }); if (r.picks.length) W.rounds.push({ round: r.round, picks: r.picks.map(function (x) { return { add_pid: x.add_pid, bid_dollars: x.bid_dollars, drop_pid: x.drop_pid || "" }; }) }); });
-      W.rounds.sort(function (a, c) { return a.round - c.round; });
+      // MFL keeps its groups as an ordered list (observed 2026-12-09): a round past the end is appended, a clear moves the later groups down
+      var list = W.rounds.slice().sort(function (a, c) { return a.round - c.round; }).map(function (x) { return x.picks; });
+      b.rounds.slice().sort(function (a, c) { return a.round - c.round; }).forEach(function (r) {
+        var cp = r.picks.map(function (x) { return { add_pid: x.add_pid, bid_dollars: x.bid_dollars, drop_pid: x.drop_pid || "" }; });
+        if (cp.length) { if (r.round <= list.length) list[r.round - 1] = cp; else list.push(cp); } else if (r.round <= list.length) list.splice(r.round - 1, 1);
+      });
+      W.rounds = list.map(function (picks, i) { return { round: i + 1, picks: picks }; });
       return answer(200, { ok: true, rounds_written: b.rounds.map(function (r) { return r.round; }), verify_known: true, verified: { known: true, rounds: W.rounds.filter(function (x) { return b.rounds.some(function (r) { return r.round === x.round; }); }) } });
     }
     if (m !== "GET") return answer(405, { ok: false, error: "preview_no_write" });

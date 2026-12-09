@@ -1,14 +1,16 @@
 // A PARTIAL send leaves the other groups alone: the REAL /api/waivers/bbid-plan route against a stateful FAKE MFL (Keith 2026-12-09, #1712).
 //   node tests/waiver_partial_send_keeps_other_groups.test.mjs
 //
-// The app's "Submit the groups that fit" sends only the groups that fit, e.g. groups 1 and 3, while group 2 (an older version is already on MFL)
-// stays unsent. This proves, on the worker's side of the write path, what that request does to MFL's groups:
+// MFL NUMBERS ITS GROUPS BY POSITION (observed 2026-12-09 on league 25625, team 0003, docs in PR #1712): sending rounds 1 and 3 from an empty queue left
+// MFL holding rounds 1 and 2; clearing round 1 pulled the next group down into round 1. The fake MFL below does exactly that, so a gap never survives.
+// So the app sends only the groups that fit FROM THE START (never 1 and 3 while 2 stays out). This proves, on the worker's side of the write path:
 //   - the route writes EXACTLY the rounds in the body, one import each, with the round number the app sent (nothing is renumbered or shifted);
 //   - each import carries REPLACE=1 (MFL docs: the PICKS replace that ROUND's entries, no other round's), so group 2's import is never made;
 //   - the fake MFL applies REPLACE as documented, and group 2 still holds its older picks afterwards, and the worker reports it as untouched;
 //   - a group is only ever cleared by an explicit empty picks (Withdraw); sending 1 and 3 never clears 2.
-// NOT PROVEN HERE (no real MFL write is ever made): that real MFL applies REPLACE=1 per round exactly as its documentation says. That is MFL's own
-// behavior; the only evidence is its docs (docs/MFL_IMPORT_EXPORT_DETAILED.md) and the live read-back shape observed 2026-07-30.
+//   - a request that would leave a gap is NOT reported as a success: the worker's read-back after the write fails the check (502 verify_mismatch) (V5, V6).
+// NOT PROVEN HERE (no real MFL write is made by this test): the positional behavior is modeled on the one real test of 2026-12-09 (a single owner, four
+// requests); the REPLACE-per-round semantics are MFL's docs (docs/MFL_IMPORT_EXPORT_DETAILED.md).
 import { makeD1 } from "./fixtures/d1_sqlite.mjs";
 import { t, test, run } from "./fixtures/mini_test.mjs";
 await import("./fixtures/register_md_loader.mjs");
@@ -35,8 +37,13 @@ globalThis.fetch = async (input, init) => {
     IMPORTS.push({ type: u.searchParams.get("TYPE"), ROUND: f.get("ROUND"), PICKS: f.get("PICKS"), REPLACE: f.get("REPLACE"), keys: [...f.keys()].sort() });
     // the documented REPLACE semantics: with REPLACE the PICKS replace THAT round's entries only; without it they are added to that round's
     const r = f.get("ROUND");
-    if (f.get("REPLACE")) { if (f.get("PICKS")) HELD[r] = f.get("PICKS"); else delete HELD[r]; }
-    else HELD[r] = [HELD[r], f.get("PICKS")].filter(Boolean).join(",");
+    if (f.get("REPLACE")) {
+      // MFL keeps its groups as an ordered list: a write for a round past the end is APPENDED (the gap closes), a clear removes that position and the
+      // groups after it move down (observed on the real test league, 2026-12-09)
+      const list = Object.keys(HELD).sort((a, b) => a - b).map((k) => HELD[k]), n = Number(r);
+      if (f.get("PICKS")) { if (n <= list.length) list[n - 1] = f.get("PICKS"); else list.push(f.get("PICKS")); } else if (n <= list.length) list.splice(n - 1, 1);
+      HELD = {}; list.forEach((x, i) => { HELD[String(i + 1)] = x; });
+    } else HELD[r] = [HELD[r], f.get("PICKS")].filter(Boolean).join(",");
     return json({ status: "OK" });
   }
   const type = u.searchParams.get("TYPE") || "";
@@ -93,10 +100,11 @@ test("V2. the fake MFL (REPLACE as documented) ends with group 2 exactly as it w
   t.deepEqual((r.body.verified && r.body.verified.rounds || []).map((x) => x.round), [1, 2, 3], "the read-back after the write shows all three groups");
 });
 
-test("V3. groups go out in round order whatever order the app lists them, with no renumbering: a gap (1, 4) stays a gap", async () => {
-  reset({ 2: "20002_1000_0000" });
+test("V3. groups go out in round order whatever order the app lists them", async () => {
+  reset({ 1: "20001_1000_0000", 2: "20002_1000_0000", 3: "20003_1000_0000" });
   await send([{ round: 4, picks: [pick("20014", 1000)] }, { round: 1, picks: [pick("20011", 1000)] }]);
-  t.deepEqual(IMPORTS.map((x) => x.ROUND), ["1", "4"]); t.deepEqual(Object.keys(HELD).sort(), ["1", "2", "4"]);
+  t.deepEqual(IMPORTS.map((x) => x.ROUND), ["1", "4"]); t.deepEqual(Object.keys(HELD).sort(), ["1", "2", "3", "4"]);
+  t.equal(HELD["4"], "20014_1000_0000", "group 4 follows the three that were already there: no gap, nothing moved");
 });
 
 test("V4. a group is cleared ONLY by an explicit empty picks (Withdraw); leaving a round out of the request is not a clear", async () => {
@@ -107,6 +115,25 @@ test("V4. a group is cleared ONLY by an explicit empty picks (Withdraw); leaving
   const r = await send([{ round: 2, picks: [] }]);
   t.deepEqual(IMPORTS.map((x) => [x.ROUND, x.PICKS, x.REPLACE]), [["2", "", "1"]], "Withdraw is an explicit empty PICKS with REPLACE");
   t.deepEqual(Object.keys(HELD), ["1"]); t.deepEqual(r.body.rounds_cleared, [2]);
+});
+
+test("V5. observed on real MFL (league 25625, 2026-12-09): groups 1 and 3 sent from an empty queue are held as 1 and 2; the worker says so (502 verify_mismatch), never a success", async () => {
+  reset({});
+  const r = await send([{ round: 1, picks: [pick("20011", 1000, "10001")] }, { round: 3, picks: [pick("20013", 1000, "10003")] }]);
+  t.deepEqual(Object.keys(HELD).sort(), ["1", "2"], "MFL closed the gap: the round 3 group is held as round 2");
+  t.equal(HELD["2"], "20013_1000_10003");
+  t.equal(r.status, 502); t.equal(r.body.error, "verify_mismatch", "the worker's own read-back catches it");
+  t.equal(r.body.retry_safe, true);
+  t.deepEqual((r.body.verified.rounds || []).map((x) => x.round), [1, 2], "and shows what MFL holds");
+});
+
+test("V6. observed on real MFL: clearing round 1 pulls the next group into round 1; clearing 1, 2, 3 in ONE request leaves the last survivor; a second clear of round 1 empties it", async () => {
+  reset({ 1: "20011_1000_10001", 2: "20013_1000_10003" });
+  const r = await send([{ round: 1, picks: [] }, { round: 2, picks: [] }, { round: 3, picks: [] }]);
+  t.deepEqual(Object.keys(HELD), ["1"], "one group survives, now numbered 1");
+  t.equal(r.status, 502); t.equal(r.body.error, "verify_mismatch");
+  const r2 = await send([{ round: 1, picks: [] }]);
+  t.deepEqual(Object.keys(HELD), [], "an explicit clear of round 1 empties the queue"); t.equal(r2.status, 200);
 });
 
 await run("waiver_partial_send_keeps_other_groups");

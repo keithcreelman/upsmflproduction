@@ -1,5 +1,9 @@
 // UPS 2.0 Beta: the blind-bid safeguard (Keith 2026-12-09, decisions file §2), in the real app against a fake worker.
 //   Each bid group is judged in round order against the groups before it, roster AND cap together: "does group N fit if groups 1..N-1 also win?".
+//   MFL numbers its groups by POSITION (real test, league 25625, 2026-12-09: groups 1 and 3 were held as 1 and 2), so only the groups that fit FROM THE START
+//   are sent: the first draft that doesn't go holds every later draft ("held to keep its order"); group 1 blocked sends nothing; a draft after an empty round
+//   is held too. The stand-in MFL below renumbers like the real one, and a send that would not read back as sent is a 502, so a test fails if the app ever
+//   sends a group that MFL would move or replace.
 //   A group that doesn't fit opens a pop-up when Submit is tapped (Submit the groups that fit / Go back to editing / Remove Group N); the groups that fit are
 //   sent and the rest stay as editable drafts marked "Not sent". A group already saved on MFL is shown as saved; withdrawing it is its own tap.
 //   Accounted for: groups already on MFL, a drop used in two groups, IR and taxi drops (no active spot), the limit by date (35 before the contract deadline,
@@ -50,8 +54,17 @@ function boot(opts = {}) {
     if (p === "/api/hot-cold") return answer(200, { ok: true, hot: { known: true, players: HOT }, cold: { known: true, players: [] } });
     if (p === "/api/waivers/bbid-plan") {
       if (W.refuse) return answer(502, { ok: false, error: "mfl_reject", mfl_response: W.refuse });
-      for (const r of b.rounds) { W.rounds = W.rounds.filter((x) => x.round !== r.round); if (r.picks.length) W.rounds.push({ round: r.round, picks: r.picks.map((x) => ({ ...x })) }); }
-      W.rounds.sort((a, c) => a.round - c.round);
+      // MFL keeps its groups as an ordered list (observed on the real test league, 2026-12-09): a write for a round past the end is APPENDED (the gap closes: groups 1
+      // and 3 are held as 1 and 2), a clear removes that position and the groups after it move down. The worker reads MFL back after the write and refuses
+      // to call it a success when what MFL holds doesn't match (502 verify_mismatch).
+      let list = W.rounds.slice().sort((a, c) => a.round - c.round).map((x) => x.picks);
+      for (const r of b.rounds.slice().sort((a, c) => a.round - c.round)) {
+        if (r.picks.length) { const cp = r.picks.map((x) => ({ ...x })); if (r.round <= list.length) list[r.round - 1] = cp; else list.push(cp); } else if (r.round <= list.length) list.splice(r.round - 1, 1);
+      }
+      W.rounds = list.map((picks, i) => ({ round: i + 1, picks }));
+      const held = (n) => (W.rounds.find((x) => x.round === n) || { picks: [] }).picks;
+      const bad = b.rounds.some((r) => JSON.stringify(held(r.round)) !== JSON.stringify(r.picks));
+      if (bad) return answer(502, { ok: false, error: "verify_mismatch", retry_safe: true, verified: { known: true, rounds: W.rounds } });
       return answer(200, { ok: true, rounds_written: b.rounds.map((r) => r.round), verify_known: true, verified: { known: true, rounds: W.rounds.filter((x) => b.rounds.some((r) => r.round === x.round)) } });
     }
     if (p === "/api/waivers/fcfs") { W.roster.push(b.add_pid); (b.drop_pids || []).forEach((d) => { W.roster = W.roster.filter((x) => x !== d); }); return answer(200, { ok: true, verified: true, verify_known: true, cap_after: opts.capAfter }); }
@@ -205,15 +218,22 @@ test("Exactly 30 of 30 (after the deadline): N5 holds ONLY the group whose bid h
   t.doesNotMatch(text(a.html()), /would make 31/, "a swap: 30 stays 30");
   await a.click({ "data-act": "mksubmit" }); await tick(60);
   t.deepEqual(bbids(a)[0].body.rounds, [{ round: 1, picks: [pick("90004", 1000, active()[3].id)] }]);
-  // group 1 has no drop (held), group 2 has one (goes): the request carries group 2 only, so group 1 is neither sent nor cleared
-  const b = boot({ deadline: POST, storage: seed({ 1: [pick("90001")], 2: [pick("90002", 1000, active()[4].id)] }) }); await tick(80);
+  // group 1 has a drop (goes); group 2 has none (held: N5); group 3 has one but would be sent behind a group that stays, so it is held to keep its order
+  const b = boot({ deadline: POST, storage: seed({ 1: [pick("90001", 1000, active()[4].id)], 2: [pick("90002")], 3: [pick("90003", 1000, active()[5].id)] }) }); await tick(80);
   await b.click({ "data-act": "mksubmit" }); await tick(20);
   const x = pop(b);
-  t.match(x, /Group 1 needs an active player to drop/); t.match(x, /Sends: Group 2/); t.match(x, /Not sent: Group 1/); t.match(x, /its drop frees a spot, so it adds none/);
-  t.match(x, /Submit group 2 Go back to editing/);
+  t.match(x, /Group 2 needs an active player to drop/); t.match(x, /Sends: Group 1/); t.match(x, /Not sent: Groups 2 and 3/); t.match(x, /its drop frees a spot, so it adds none/);
+  t.match(x, /Group 3 \. Held to keep its order\. Group 2 isn’t being sent, so group 3 waits behind it\./);
+  t.match(x, /Submit group 1 Go back to editing/);
   await b.click({ "data-act": "mkfitsend" }); await tick(60);
-  t.deepEqual(bbids(b)[0].body.rounds, [{ round: 2, picks: [pick("90002", 1000, active()[4].id)] }], "only group 2 is posted");
-  t.match(text(b.html()), /Group 2 · confirmed on MFL\. Group 1 · NOT sent\. It stays here as a draft\./, "group 2 is on MFL; group 1 stays a draft, marked Not sent");
+  t.deepEqual(bbids(b)[0].body.rounds, [{ round: 1, picks: [pick("90001", 1000, active()[4].id)] }], "only group 1 is posted");
+  t.match(text(b.html()), /Group 1 · confirmed on MFL\. Group 2 · NOT sent\. It stays here as a draft\./, "group 1 is on MFL; groups 2 and 3 stay drafts, marked Not sent");
+  t.deepEqual(Object.keys(JSON.parse(b.storage[KEY]).rounds), ["2", "3"]);
+  // the first group blocked: NOTHING is sent, even though group 2 would fit on its own
+  const c = boot({ deadline: POST, storage: seed({ 1: [pick("90001")], 2: [pick("90002", 1000, active()[4].id)] }) }); await tick(80);
+  await c.click({ "data-act": "mksubmit" }); await tick(20);
+  t.match(pop(c), /Group 1 needs an active player to drop/); t.match(pop(c), /Group 2 \. Held to keep its order\. Group 1 isn’t being sent/); t.match(pop(c), /Nothing would be sent\./);
+  t.doesNotMatch(pop(c), /Submit group|Submit anyway/); t.equal(c.W.posts.length, 0);
 });
 
 test("A drop used in two groups can free only one spot: the second group is over, and says so", async () => {
@@ -299,12 +319,12 @@ test("Cap balance can't be read (Keith 2026-12-09): Try again first, then one Su
   t.match(text(a.html()), /Submit anyway: groups 1 and 2/, "Try again with the balance still unreadable: still asks");
   await a.click({ "data-act": "mkcapyes" }); await tick(60);
   t.deepEqual(bbids(a)[0].body.rounds.map((r) => r.round), [1, 2], "one confirmation, then both go");
-  // with a known roster problem the override does not send that group
-  const b = boot({ rw: "unreadable", deadline: POST, storage: seed({ 1: [pick("90001")], 2: [pick("90002", 1000, active()[4].id)] }), pen: penRead() }); await tick(80);
+  // with a known roster problem the override does not send that group, or any group after it
+  const b = boot({ rw: "unreadable", deadline: POST, storage: seed({ 1: [pick("90001", 1000, active()[4].id)], 2: [pick("90002")] }), pen: penRead() }); await tick(80);
   await b.click({ "data-act": "mksubmit" }); await tick(20);
-  t.match(pop(b), /Group 1 needs an active player to drop/); t.match(pop(b), /Submit anyway: group 2/); t.doesNotMatch(pop(b), /Submit anyway: groups/);
+  t.match(pop(b), /Group 2 needs an active player to drop/); t.match(pop(b), /Submit anyway: group 1/); t.doesNotMatch(pop(b), /Submit anyway: groups/);
   await b.click({ "data-act": "mkfitany" }); await tick(60);
-  t.deepEqual(bbids(b)[0].body.rounds.map((r) => r.round), [2], "Submit anyway sends only the group that fits");
+  t.deepEqual(bbids(b)[0].body.rounds.map((r) => r.round), [1], "Submit anyway sends only the group that fits");
 });
 
 test("The limit is by date: 35 before the contract deadline (the 36th is the problem), 30 after", async () => {
@@ -397,19 +417,47 @@ test("An edit to an earlier group re-judges the later ones at once (group 1's dr
   t.match(text(a.html()), /Group 2 Not sent .{0,60}?If group 1 wins/);
 });
 
-test("Groups are judged in order, and a draft that doesn't fit is left out of what later groups are judged against", async () => {
-  // $10,000 of room: group 1 $3,000, group 2 $9,000 (fits alone, $2,000 over after group 1), group 3 $2,000 (fits once group 2 is not in the count)
+test("Blocked MIDDLE group: groups are judged in order; group 2 over the cap is blocked, group 3 is held to keep its order; only group 1 is sent", async () => {
+  // $10,000 of room: group 1 $3,000, group 2 $9,000 (fits alone, $2,000 over after group 1), group 3 $2,000 (would fit on its own, but MFL numbers groups by position)
   const a = boot({ storage: seed({ 1: [pick("90004", 3000)], 2: [pick("90002", 9000)], 3: [pick("90003", 2000)] }), rw: rwFor({ active: 30, room: 10000 }), pen: penRead() }); await tick(80);
-  t.match(text(a.html()), /Submit to MFL \(2 of 3 groups\)/);
-  t.match(text(a.html()), /Group 2 Not sent .{0,60}?If group 1 wins, group 2 would put you \$2,000 over the cap\./); t.doesNotMatch(text(a.html()), /Group 3 Not sent (?!yet)/, "group 3 fits without group 2");
+  t.match(text(a.html()), /Submit to MFL \(1 of 3 groups\)/);
+  t.match(text(a.html()), /Group 2 Not sent .{0,60}?If group 1 wins, group 2 would put you \$2,000 over the cap\./);
+  t.match(text(a.html()), /Group 3 Not sent .{0,40}?Held to keep its order\. Group 2 isn’t being sent, so group 3 waits behind it\./, "group 3 says why it waits");
   await a.click({ "data-act": "mksubmit" }); await tick(20);
-  t.match(pop(a), /Sends: Groups 1 and 3 .*Stays here as drafts, Not sent: Group 2/); t.match(pop(a), /Submit groups 1 and 3 Go back/);
+  t.match(pop(a), /Group 2 could put you \$2,000 over the cap/, "the title names the cause, not 2 groups");
+  t.match(pop(a), /Sends: Group 1 .*Stays here as drafts, Not sent: Groups 2 and 3 Group 2 · .*\$9K · no drop If group 1 wins, group 2 would put you \$2,000 over the cap\. Group 3 · .*\$2K · no drop Held to keep its order\. Group 2 isn’t being sent, so group 3 waits behind it\./);
+  t.match(pop(a), /Submit group 1 Go back/); t.equal(a.W.posts.length, 0);
   await a.click({ "data-act": "mkfitsend" }); await tick(80);
-  t.deepEqual(bbids(a)[0].body.rounds.map((r) => r.round), [1, 3]); t.deepEqual(Object.keys(JSON.parse(a.storage[KEY]).rounds), ["2"]);
-  // later, group 2 is raised to... no: it is edited to fit, and then it is judged against the saved groups 1 and 3 that now come after it in the count
+  t.equal(bbids(a).length, 1); t.deepEqual(bbids(a)[0].body.rounds, [{ round: 1, picks: [pick("90004", 3000)] }], "group 1 only: a consecutive group from the start");
+  t.deepEqual(a.W.rounds.map((r) => r.round), [1], "MFL holds group 1 and nothing else");
+  t.deepEqual(Object.keys(JSON.parse(a.storage[KEY]).rounds), ["2", "3"], "groups 2 and 3 are both still drafts, in their own numbers");
+  // fix group 2 ($7,000 after group 1's $3,000 is the $10,000): it fits, and group 3 is no longer held
   await a.click({ "data-act": "resultok" }); await a.click({ "data-act": "mkedit", "data-v": "2" }); await a.click({ "data-act": "mkamt", "data-i": "0", "data-v": "-1" }); await a.click({ "data-act": "mkamt", "data-i": "0", "data-v": "-1" });
-  t.doesNotMatch(text(a.html()), /Group 2 Not sent (?!yet)/, "$7,000 after group 1's $3,000 is the $10,000: it fits");
-  t.match(text(a.html()), /Group 3 .{0,60}?Saved on MFL\. If groups 1 and 2 win, group 3 would put you \$2,000 over the cap\./, "and now the saved group 3 is the one that no longer fits");
+  t.doesNotMatch(text(a.html()), /Held to keep its order/); t.doesNotMatch(text(a.html()), /Group 2 Not sent (?!yet)/);
+  t.match(text(a.html()), /Group 3 .{0,60}?If groups 1 and 2 win, group 3 would put you \$2,000 over the cap\./, "and group 3 is judged on its own now");
+});
+
+test("Blocked FIRST group: nothing is sent, and the groups behind it say they are held to keep their order", async () => {
+  // group 1 can never fit; groups 2 and 3 would fit by themselves
+  const a = boot({ storage: seed({ 1: [pick("90001", 15000)], 2: [pick("90002", 1000)], 3: [pick("90003", 1000)] }), rw: rwFor({ active: 25, room: 10000 }), pen: penRead() }); await tick(80);
+  t.match(text(a.html()), /Nothing fits yet/);
+  await a.click({ "data-act": "mksubmit" }); await tick(20);
+  const p = pop(a);
+  t.match(p, /Group 1 can never fit your cap/); t.match(p, /Group 2 \. Held to keep its order\. Group 1 isn’t being sent, so group 2 waits behind it\./);
+  t.match(p, /Group 3 \. Held to keep its order\. Group 1 isn’t being sent, so group 3 waits behind it\./); t.match(p, /Nothing would be sent\./);
+  t.doesNotMatch(p, /Submit group|Submit anyway|Sends:/); t.equal(a.W.posts.length, 0, "nothing is sent");
+  t.deepEqual(Object.keys(JSON.parse(a.storage[KEY]).rounds), ["1", "2", "3"], "all three stay drafts");
+});
+
+test("An empty group before a draft: MFL would renumber the draft, so it is held (groups 1 and 3, no group 2)", async () => {
+  const a = boot({ storage: seed({ 1: [pick("90001", 1000)], 3: [pick("90003", 1000)] }), rw: rwFor({ active: 25, room: 10000 }), pen: penRead() }); await tick(80);
+  t.match(text(a.html()), /Submit to MFL \(1 of 2 groups\)/);
+  await a.click({ "data-act": "mksubmit" }); await tick(20);
+  const p = pop(a);
+  t.match(p, /Group 3 would be renumbered by MFL/); t.match(p, /Group 2 has no bids, and MFL numbers groups by position: it would hold this as group 2, not group 3\./);
+  t.match(p, /Sends: Group 1 .*Not sent: Group 3/); await a.click({ "data-act": "mkfitsend" }); await tick(80);
+  t.deepEqual(bbids(a)[0].body.rounds, [{ round: 1, picks: [pick("90001", 1000)] }], "only group 1; group 3 is never sent as round 3");
+  t.deepEqual(Object.keys(JSON.parse(a.storage[KEY]).rounds), ["3"]);
 });
 
 test("Move the bid into another group as an alternative: only one bid in a group can win, so the group still adds one", async () => {
@@ -425,106 +473,113 @@ test("Move the bid into another group as an alternative: only one bid in a group
   t.deepEqual(bbids(a)[0].body.rounds, [{ round: 1, picks: [pick("90004"), pick("90002")] }]);
 });
 
-test("A bid that can never fit blocks ITS group only (2026-12-04, changed 2026-12-09): the group says why and is not sent; the groups that fit can go", async () => {
+test("A bid that can never fit blocks ITS group, and the groups behind it wait (2026-12-04, changed 2026-12-09 for MFL's order): the group says why; only the groups before it go", async () => {
   const g = { 1: [pick("90001", 3000)], 2: [pick("90002", 15000)], 3: [pick("90003", 2000)] };   // $10,000 of room: group 2's $15,000 is $5,000 over on its own
   const a = boot({ storage: seed(g), rw: rwFor({ active: 25, room: 10000 }), pen: penRead() }); await tick(80);
   let x = text(a.html());
-  t.match(x, /1 bid can never fit your cap\./); t.match(x, /Groups that fit can still be sent\./);
+  t.match(x, /1 bid can never fit your cap\./);
   t.match(x, /Group 2 Not sent .{0,60}?would be \$5,000 over your \$10,000 cap room even on its own, with no drop\. MFL wouldn’t award it\./);
-  t.match(x, /Submit to MFL \(2 of 3 groups\)/); t.doesNotMatch(a.html(), /data-act="mksubmit" disabled/, "Submit is not blocked");
+  t.match(x, /Group 3 Not sent .{0,40}?Held to keep its order\. Group 2 isn’t being sent, so group 3 waits behind it\./);
+  t.match(x, /Submit to MFL \(1 of 3 groups\)/); t.doesNotMatch(a.html(), /data-act="mksubmit" disabled/, "Submit is not blocked");
   await a.click({ "data-act": "mksubmit" }); await tick(20);
   const p = pop(a);
   t.match(p, /Group 2 can never fit your cap/); t.match(p, /would be \$5,000 over your \$10,000 cap room even on its own/);
-  t.match(p, /Sends: Groups 1 and 3 Group 1 · .*\$3K · no drop.{0,90}? Group 3 · .*\$2K · no drop.{0,90}? Stays here as drafts, Not sent: Group 2 Group 2 · .*\$15K · no drop/, "group 3 is judged without the blocked group");
+  t.match(p, /Sends: Group 1 Group 1 · .*\$3K · no drop.{0,90}? Stays here as drafts, Not sent: Groups 2 and 3 Group 2 · .*\$15K · no drop .*Group 3 · .*\$2K · no drop Held to keep its order/);
   t.equal(a.W.posts.length, 0);
   await a.click({ "data-act": "mkfitsend" }); await tick(80);
-  t.equal(bbids(a).length, 1); t.deepEqual(bbids(a)[0].body.rounds.map((r) => r.round), [1, 3], "only the groups that fit went");
-  t.deepEqual(Object.keys(JSON.parse(a.storage[KEY]).rounds), ["2"], "group 2 is a draft on the phone");
+  t.equal(bbids(a).length, 1); t.deepEqual(bbids(a)[0].body.rounds.map((r) => r.round), [1], "only the group before the blocked one went");
+  t.deepEqual(Object.keys(JSON.parse(a.storage[KEY]).rounds), ["2", "3"], "groups 2 and 3 are drafts on the phone");
   // every group never fits: nothing to send, no Submit button in the pop-up
   const b = boot({ storage: seed({ 1: [pick("90002", 15000)] }), rw: rwFor({ active: 25, room: 10000 }), pen: penRead() }); await tick(80);
   t.match(text(b.html()), /Nothing fits yet/); await b.click({ "data-act": "mksubmit" }); await tick(20);
   t.match(pop(b), /Group 1 can never fit your cap/); t.match(pop(b), /Nothing would be sent\./); t.doesNotMatch(pop(b), /Submit group|Submit anyway/); t.equal(b.W.posts.length, 0);
-  // with and without a drop together: group 3 (with a drop, relief counted) fits; group 4 can't fit even with its drop's relief; group 2 has no drop
+  // with a drop together: group 1 fits; group 2 can't fit even with its drop's relief; group 3 (with a drop, relief counted) would fit but waits behind group 2
   const d1 = active().find((q) => q.salary === 5000), d2 = active().find((q) => q.salary === 8000);
-  const e = boot({ storage: seed({ 1: [pick("90001", 3000)], 2: [pick("90002", 15000)], 3: [pick("90003", 2000, d1.id)], 4: [pick("90004", 20000, d2.id)] }), rw: rwFor({ active: 30, room: 10000 }), pen: penRead() }); await tick(80);
+  const e = boot({ storage: seed({ 1: [pick("90001", 3000)], 2: [pick("90004", 20000, d2.id)], 3: [pick("90003", 2000, d1.id)] }), rw: rwFor({ active: 30, room: 10000 }), pen: penRead() }); await tick(80);
   await e.click({ "data-act": "mksubmit" }); await tick(20);
   const q = pop(e);
-  t.match(q, /Sends: Groups 1 and 3 Group 1 · .*\$3K · no drop.{0,90}? Group 3 · .*\$2K · drop .+ Stays here as drafts, Not sent: Groups 2 and 4 Group 2 · .*\$15K · no drop/);
-  t.match(q, /would be \$5,000 over your \$10,000 cap room even on its own, with no drop/, "group 2, no drop");
-  t.match(q, /Ronnie Quiet would be \$2,000 over your \$10,000 cap room even on its own, with .+’s drop/, "group 4: its drop's $8,000 is counted and it still can't fit");
+  t.match(q, /Ronnie Quiet would be \$2,000 over your \$10,000 cap room even on its own, with .+’s drop/, "group 2: its drop's $8,000 is counted and it still can't fit");
+  t.match(q, /Sends: Group 1 .*Not sent: Groups 2 and 3/);
   await e.click({ "data-act": "mkfitsend" }); await tick(80);
-  t.deepEqual(bbids(e)[0].body.rounds, [{ round: 1, picks: [pick("90001", 3000)] }, { round: 3, picks: [pick("90003", 2000, d1.id)] }]);
+  t.deepEqual(bbids(e)[0].body.rounds, [{ round: 1, picks: [pick("90001", 3000)] }]);
   // the bid with a drop: the drop's relief is counted, and said ("even with X's drop")
   const d = active().find((q) => q.salary === 5000), c = boot({ storage: seed({ 1: [pick("90002", 20000, d.id)] }), rw: rwFor({ active: 25, room: 10000 }), pen: penRead() }); await tick(80);
   t.match(text(c.html()), /would be \$5,000 over your \$10,000 cap room even on its own, with .+’s drop\./);
 });
 
-test("Not a prefix: groups 1 and 3 fit, group 2 doesn't: 'Submit groups 1 and 3'; group 2 stays a draft marked Not sent", async () => {
-  // 29 of 30. Group 1 adds one (30). Group 2 (no drop) would be the 31st. Group 3 swaps an active player, so it still fits.
+test("Not a prefix any more: groups 1 and 3 fit but group 2 doesn't, so ONLY group 1 is sent; group 3 waits (MFL would have held it as group 2)", async () => {
+  // 29 of 30. Group 1 adds one (30). Group 2 (no drop) would be the 31st. Group 3 swaps an active player, so it would fit by itself.
   const swap = active()[3].id, g = { 1: [pick("90001")], 2: [pick("90002")], 3: [pick("90003", 1000, swap)] };
   const a = boot({ deadline: POST, storage: seed(g), rw: rwFor({ active: 29, room: 20000 }), pen: penRead() }); await tick(80);
-  t.match(text(a.html()), /Submit to MFL \(2 of 3 groups\)/); t.match(text(a.html()), /Not sent: groups 2\. Tap Submit to see why\.|Not sent: group 2\. Tap Submit to see why\./);
+  t.match(text(a.html()), /Submit to MFL \(1 of 3 groups\)/); t.match(text(a.html()), /Not sent: groups 2 and 3\. Tap Submit to see why\./);
   await a.click({ "data-act": "mksubmit" }); await tick(20);
   const p = pop(a);
-  t.match(p, /Sends: Groups 1 and 3 Group 1 · .*\$1K · no drop.{0,90}? Group 3 · .*\$1K · drop .+ Stays here as drafts, Not sent: Group 2 Group 2 · .*\$1K · no drop If group 1 wins, you’d have 30 of 30 players\. Group 2 would make 31\./);
+  t.match(p, /Group 2 could put you over the roster limit/, "the title names the group that doesn't fit");
+  t.match(p, /Sends: Group 1 Group 1 · .*\$1K · no drop.{0,90}? Stays here as drafts, Not sent: Groups 2 and 3 Group 2 · .*\$1K · no drop If group 1 wins, you’d have 30 of 30 players\. Group 2 would make 31\. Group 3 · .*\$1K · drop .+ Held to keep its order\. Group 2 isn’t being sent, so group 3 waits behind it\./);
   t.match(p, /Group 1 · .*\$1K · no drop 30 of 30 players after this group \(it adds one\)\./, "without a drop: said that it adds one");
-  t.match(p, /Group 3 · .*\$1K · drop .+ 30 of 30 players after this group \(its drop frees a spot, so it adds none\)\./, "with a drop: the freed spot is counted in the fit");
-  t.match(p, /Submit groups 1 and 3 Go back to editing .* Remove Group 2/); t.equal(a.W.posts.length, 0);
+  t.match(p, /Submit group 1 Go back to editing .* Remove Group 2 Remove Group 3/); t.equal(a.W.posts.length, 0);
   await a.click({ "data-act": "mkfitsend" }); await tick(80);
-  t.deepEqual(bbids(a)[0].body.rounds, [{ round: 1, picks: [pick("90001")] }, { round: 3, picks: [pick("90003", 1000, swap)] }], "groups 1 and 3, in order, with group 3's drop");
-  t.deepEqual(Object.keys(JSON.parse(a.storage[KEY]).rounds), ["2"]);
-  t.match(text(a.html()), /Group 1 · confirmed on MFL\. Group 3 · confirmed on MFL\. Group 2 · NOT sent\. It stays here as a draft\./);
+  t.deepEqual(bbids(a)[0].body.rounds, [{ round: 1, picks: [pick("90001")] }], "group 1 only: the real MFL would have held a lone group 3 as its group 2");
+  t.equal(bbids(a).length, 1, "one request");
+  t.deepEqual(a.W.rounds, [{ round: 1, picks: [pick("90001")] }], "MFL holds exactly group 1");
+  t.deepEqual(Object.keys(JSON.parse(a.storage[KEY]).rounds), ["2", "3"]);
+  t.match(text(a.html()), /Group 1 · confirmed on MFL\. Group 2 · NOT sent\. It stays here as a draft\./);
 });
 
-test("An older Group 2 already on MFL still counts for the groups after it, until it is withdrawn", async () => {
-  // 28 of 30, $5,000 of room. MFL holds group 2 (Linebacker $1K). The owner drafts group 1 (Rudolph $1K), a change of group 2 to Quiet $5K (that is $1,000 over
-  // after group 1), and group 3 (Aiyuk $1K, no drop). Group 2's change is not sent, so MFL's group 2 still counts: group 3 would be the 31st with it.
-  const swap = active()[3].id, held = [pick("90003", 1000)], g = { 1: [pick("90001")], 2: [pick("90004", 5000)], 3: [pick("90002")], 4: [pick("90005", 1000, swap)] };
-  const a = boot({ deadline: POST, rw: rwFor({ active: 28, room: 5000 }), pen: penRead(), rounds: [{ round: 2, picks: held }], storage: seed(g, { 2: held }) }); await tick(80);
+test("An already-saved MFL round is never silently replaced: group 2 already on MFL, its edit blocked; group 1 is sent, the older group 2 stays active, groups 3 and 4 wait", async () => {
+  // 28 of 30, $5,000 of room. MFL holds group 1 (Rudolph $1K) and group 2 (Larry Linebacker $1K). The owner drafts: group 1 raised to $2K (fits), group 2 changed to
+  // Quiet $5K (that is $2,000 over after group 1), group 3 (Aiyuk $1K, no drop) and group 4 (a swap, $1K), which would each fit but must not move up.
+  const swap = active()[3].id, held1 = [pick("90001", 1000)], held2 = [pick("90003", 1000)];
+  const g = { 1: [pick("90001", 2000)], 2: [pick("90004", 5000)], 3: [pick("90002")], 4: [pick("90005", 1000, swap)] };
+  const a = boot({ deadline: POST, rw: rwFor({ active: 28, room: 5000 }), pen: penRead(), rounds: [{ round: 1, picks: held1 }, { round: 2, picks: held2 }], storage: seed(g, { 1: held1, 2: held2 }) }); await tick(80);
   await a.click({ "data-act": "mksubmit" }); await tick(20);
   const p = pop(a);
-  t.match(p, /Group 2 \(saved on MFL; your change is not\)\. If group 1 wins, group 2 would put you \$1,000 over the cap\./);
-  t.match(p, /Group 3 \. If groups 1 and 2 win, you’d have 30 of 30 players\. Group 3 would make 31\./, "MFL's group 2 still counts for group 3");
-  t.match(p, /Sends: Groups 1 and 4 .*Group 4 · .*\$1K · drop .+ 30 of 30 players after this group \(its drop frees a spot, so it adds none\)\..*Stays here as drafts, Not sent: Groups 2 and 3/, "group 4 swaps a player, so it fits even though MFL's group 2 still counts");
-  t.match(p, /Submit groups 1 and 4 Go back to editing .* Undo my changes to Group 2 Remove Group 3/);
+  t.match(p, /Group 2 \(saved on MFL; your change is not\)\. If group 1 wins, group 2 would put you \$2,000 over the cap\./);
+  t.match(p, /The older version stays active on MFL \(Larry Linebacker \$1K\)\. Your edit stays unsent\./, "the pop-up says the older version stays active while the edit is unsent");
+  t.match(p, /Group 3 \. Held to keep its order\. Group 2 isn’t being sent, so group 3 waits behind it\./); t.match(p, /Group 4 \. Held to keep its order\. Group 2 isn’t being sent, so group 4 waits behind it\./);
+  t.match(p, /Sends: Group 1 .*Stays here as drafts, Not sent: Groups 2–4/); t.match(p, /Submit group 1 Go back to editing .* Undo my changes to Group 2 Remove Group 3 Remove Group 4/);
   t.equal(a.W.posts.length, 0);
   await a.click({ "data-act": "mkfitsend" }); await tick(80);
-  t.deepEqual(bbids(a)[0].body.rounds.map((r) => r.round), [1, 4], "group 2 on MFL is not touched by this send");
-  // Keith 2026-12-09 "verify that the partial submission preserves the existing MFL group": the request carries ONLY the sent groups, under their own round
-  // numbers (nothing is renumbered, shifted into group 2's place, or sent empty), and what MFL holds for group 2 afterwards is the older version, as it was
-  t.deepEqual(bbids(a)[0].body.rounds, [{ round: 1, picks: [pick("90001")] }, { round: 4, picks: [pick("90005", 1000, swap)] }], "exactly the two groups that fit, with their own numbers and picks");
+  // the request carries ONLY group 1, under its own number: nothing is renumbered, shifted into group 2's place, or sent empty
+  t.deepEqual(bbids(a)[0].body.rounds, [{ round: 1, picks: [pick("90001", 2000)] }], "exactly group 1");
   t.equal(bbids(a).length, 1, "one request, no follow-up write for group 2");
-  t.deepEqual(a.W.rounds.filter((r) => r.round === 2), [{ round: 2, picks: held }], "MFL still holds the older group 2, unchanged");
-  t.match(p, /The older version stays active on MFL \(Larry Linebacker \$1K\)\. Your edit stays unsent\./, "the pop-up says the older version stays active while the edit is unsent");
-  // once group 2 is withdrawn from MFL, group 3 no longer counts it
-  const b = boot({ deadline: POST, rw: rwFor({ active: 28, room: 5000 }), pen: penRead(), storage: seed({ 1: [pick("90001")], 3: [pick("90002")] }) }); await tick(80);
-  t.doesNotMatch(text(b.html()), /would make 31/, "without MFL's group 2: 28 + 2 = 30");
+  t.deepEqual(a.W.rounds, [{ round: 1, picks: [pick("90001", 2000)] }, { round: 2, picks: held2 }], "MFL holds the new group 1 and the OLDER group 2, unchanged: no saved claim was replaced");
+  t.deepEqual(Object.keys(JSON.parse(a.storage[KEY]).rounds), ["2", "3", "4"], "the edit to group 2 and groups 3 and 4 stay drafts");
+  // a group already saved on MFL as round 2 is not replaced by a NEW draft in round 2: the draft is an explicit edit of that group, and the app says so
+  const b = boot({ deadline: POST, rw: rwFor({ active: 28, room: 20000 }), pen: penRead(), rounds: [{ round: 1, picks: held1 }, { round: 2, picks: held2 }], storage: seed({ 2: [pick("90004", 1000)] }, { 2: held2 }) }); await tick(80);
+  t.match(text(b.html()), /Group 2 .{0,40}?Quiet|Group 2 .*Larry Linebacker/, "the draft is shown as a change to the group MFL holds");
+  await b.click({ "data-act": "mksubmit" }); await tick(60);
+  t.deepEqual(bbids(b)[0].body.rounds, [{ round: 2, picks: [pick("90004", 1000)] }], "only after the owner taps Submit does the edit replace group 2, and it is the edit of the group they opened");
+  t.deepEqual(b.W.rounds, [{ round: 1, picks: held1 }, { round: 2, picks: [pick("90004", 1000)] }], "group 1 untouched");
+  // once group 2 is gone, an empty round 2 holds group 3 (MFL would renumber it)
+  const c = boot({ deadline: POST, rw: rwFor({ active: 28, room: 5000 }), pen: penRead(), storage: seed({ 1: [pick("90001")], 3: [pick("90002")] }) }); await tick(80);
+  t.match(text(c.html()), /Group 3 Not sent .{0,80}?Group 2 has no bids/, "a gap holds the group after it");
 });
 
 test("Cap can't be verified: 'Couldn't verify cap space', Try again first, Submit anyway behind one confirmation; a group that doesn't fit is still not sent", async () => {
-  // $10,000 of room. Group 1 fits. Group 2 ($9,000) is $2,000 over after group 1: verified, so it stays. Group 3 ($8,000 with a drop whose cut price can't be read) can't be verified.
-  const d = active()[10].id, g = { 1: [pick("90001", 3000)], 2: [pick("90002", 9000)], 3: [pick("90003", 8000, d)] };   // (a player the 25-active roster still has)
+  // $10,000 of room. Group 1 fits. Group 2 ($8,000 with a drop whose cut price can't be read) can't be verified. Group 3 ($15,000) can never fit.
+  const d = active()[10].id, g = { 1: [pick("90001", 3000)], 2: [pick("90003", 8000, d)], 3: [pick("90002", 15000)] };   // (a player the 25-active roster still has)
   const a = boot({ storage: seed(g), rw: rwFor({ active: 25, room: 10000 }), pen: penRead(), penFail: true }); await tick(80);
   await a.click({ "data-act": "mksubmit" }); await tick(20);
   const p = pop(a);
-  t.match(p, /Group 2 could put you \$2,000 over the cap|Group 2\. If group 1 wins, group 2 would put you \$2,000 over the cap\./);
-  t.match(p, /Couldn’t verify cap space for group 3\. If more than one group wins, MFL may skip a win that no longer fits\. A group that doesn’t fit is still not sent\./);
-  t.match(p, /Sends: Groups 1 and 3 .*Couldn’t verify cap space for this group\. Stays here as drafts, Not sent: Group 2 Group 2 · .*\$9K · no drop If group 1 wins, group 2 would put you \$2,000 over the cap\./);
-  t.match(p, /Group 1 · .*\$3K · no drop 26 of \d+ players after this group \(it adds one\)\..*Group 3 · .*\$8K · drop .+ 26 of \d+ players after this group \(its drop frees a spot, so it adds none\)\./, "with and without a drop, counted in the fit");
-  t.match(p, /Try again Submit anyway: groups 1 and 3 Go back to editing/, "Try again comes first");
-  t.doesNotMatch(p, /Submit groups 1 and 3 Go back/, "there is no plain Submit while the cap can't be verified");
+  t.match(p, /Group 3 can never fit your cap/);
+  t.match(p, /Couldn’t verify cap space for group 2\. If more than one group wins, MFL may skip a win that no longer fits\. A group that doesn’t fit is still not sent\./);
+  t.match(p, /Sends: Groups 1 and 2 .*Couldn’t verify cap space for this group\. Stays here as drafts, Not sent: Group 3 Group 3 · .*\$15K · no drop/);
+  t.match(p, /Group 1 · .*\$3K · no drop 26 of \d+ players after this group \(it adds one\)\..*Group 2 · .*\$8K · drop .+ 26 of \d+ players after this group \(its drop frees a spot, so it adds none\)\./, "with and without a drop, counted in the fit");
+  t.match(p, /Try again Submit anyway: groups 1 and 2 Go back to editing/, "Try again comes first");
+  t.doesNotMatch(p, /Submit groups 1 and 2 Go back/, "there is no plain Submit while the cap can't be verified");
   t.equal(a.W.posts.length, 0, "nothing sent yet");
   await a.click({ "data-act": "retrypen" }); await tick(80);   // Try again: the read fails again here
-  t.match(pop(a), /Couldn’t verify cap space for group 3/, "still asks");
+  t.match(pop(a), /Couldn’t verify cap space for group 2/, "still asks");
   t.equal(a.W.posts.length, 0);
   await a.click({ "data-act": "mkfitany" }); await tick(80);
-  t.equal(bbids(a).length, 1); t.deepEqual(bbids(a)[0].body.rounds.map((r) => r.round), [1, 3], "the override sends the unverified group, never the one that doesn't fit");
-  t.deepEqual(Object.keys(JSON.parse(a.storage[KEY]).rounds), ["2"], "group 2 is still a draft marked Not sent");
+  t.equal(bbids(a).length, 1); t.deepEqual(bbids(a)[0].body.rounds.map((r) => r.round), [1, 2], "the override sends the unverified group, never the one that doesn't fit");
+  t.deepEqual(Object.keys(JSON.parse(a.storage[KEY]).rounds), ["3"], "group 3 is still a draft marked Not sent");
   // with no confirmed problem the same question is the sheet's own card; Try again, Submit anyway and Go back
-  const b = boot({ storage: seed({ 1: [pick("90001", 3000)], 3: [pick("90003", 8000, d)] }), rw: rwFor({ active: 25, room: 10000 }), pen: penRead(), penFail: true }); await tick(80);
+  const b = boot({ storage: seed({ 1: [pick("90001", 3000)], 2: [pick("90003", 8000, d)] }), rw: rwFor({ active: 25, room: 10000 }), pen: penRead(), penFail: true }); await tick(80);
   await b.click({ "data-act": "mksubmit" }); await tick(20);
-  t.doesNotMatch(b.html(), /mkfitl/); t.match(text(b.html()), /Couldn’t verify cap space\. .*Sends: Groups 1 and 3 .*Try again Submit anyway: groups 1 and 3 Go back/);
-  t.equal(b.W.posts.length, 0); await b.click({ "data-act": "mkcapyes" }); await tick(80); t.deepEqual(bbids(b)[0].body.rounds.map((r) => r.round), [1, 3]);
+  t.doesNotMatch(b.html(), /mkfitl/); t.match(text(b.html()), /Couldn’t verify cap space\. .*Sends: Groups 1 and 2 .*Try again Submit anyway: groups 1 and 2 Go back/);
+  t.equal(b.W.posts.length, 0); await b.click({ "data-act": "mkcapyes" }); await tick(80); t.deepEqual(bbids(b)[0].body.rounds.map((r) => r.round), [1, 2]);
 });
 
 test("A group that already doesn't fit (roster) is not also a question about the cap: only groups that could go are asked about", async () => {

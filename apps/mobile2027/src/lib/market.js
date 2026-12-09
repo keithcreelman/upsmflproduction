@@ -611,6 +611,9 @@
     return '<div class="mkchk' + (over || dup.length || / warn"/.test(cw) ? " warn" : "") + '"><b>' + esc(head) + '</b><div class="mu sm">' + esc(sub) + "</div>" + cw + dup.map(function (x) { return '<div class="sm">' + esc(x) + "</div>"; }).join("") + "</div>";
   }
   // ---- Keith 2026-12-09 (blind-bid safeguard, decisions file §2): does each group fit if the groups before it win? ----
+// Keith 2026-12-09, after the real-MFL test on league 25625 (#1712): MFL NUMBERS ITS GROUPS BY POSITION. Sending groups 1 and 3 made MFL hold the second as
+// round 2, and clearing round 1 pulled the next group down. So only the groups that fit FROM THE START are sent: the first draft group that doesn't go
+// holds every later draft too ("held to keep its order"), and a draft after an empty round is held (MFL would renumber it). Group 1 blocked sends nothing.
   // Groups are judged in round order (MFL tries them in the order shown). Group N is put together with the groups before it that will be in play, and the
   // worst-case walkers above run over them: roster (worstCase: a group adds one unless EVERY bid in it names an active drop nobody else uses, so a shared
   // drop frees one spot and an IR or taxi drop none) against the limit by date (bidMax: 35 until the contract deadline, 30 from it), and cap (capWorstAfter:
@@ -648,12 +651,30 @@
     return out;
   }
   function fitPlan(S, groups) {
-    var max = bidMax(S), c = capNow(S), incl = [], rows = [];
+    var max = bidMax(S), c = capNow(S), incl = [], rows = [], blocked = 0;   // blocked: the round of the first draft that does not go
+    // what stays true of a draft that is not sent: an older version on MFL stays active, and still counts for the groups after it
+    function stays(row, g) {
+      if (g.draft && g.held && g.mfl && g.mfl.length) row.lines.push("The older version stays active on MFL (" + g.mfl.map(function (p) { return nameBid(S, p); }).join(" · ") + "). Your edit stays unsent.");
+      if (!row.bad) incl.push({ round: g.round, picks: g.picks }); else if (g.held && g.mfl && g.mfl.length) incl.push({ round: g.round, picks: g.mfl });
+    }
     groups.forEach(function (g) {
       var row = { round: g.round, draft: !!g.draft, held: !!g.held, picks: g.picks, withdraw: !g.picks.length, roster: null, cap: null, bad: false, wait: false, unv: false, lines: [],
-        prior: incl.map(function (x) { return x.round; }) };
+        prior: incl.map(function (x) { return x.round; }), order: 0, gap: 0 };
       rows.push(row);
       if (row.withdraw) return;   // a group sent empty adds nothing
+      // MFL numbers groups by position (real-MFL test, league 25625): a draft is sent only if every group before it is sent or already on MFL, and only
+      // while no earlier draft has been held. The first group that doesn't go holds the ones after it, so no group is ever renumbered or replaced by a later one.
+      if (g.draft && blocked) {
+        row.bad = true; row.order = blocked; row.cap = { state: "held", after: null, over: 0 };
+        row.lines.push("Held to keep its order. Group " + blocked + " isn’t being sent, so group " + g.round + " waits behind it.");
+        stays(row, g); return;
+      }
+      var last = incl.length ? incl[incl.length - 1].round : 0;
+      if (g.draft && g.round > last + 1) {
+        row.bad = true; row.gap = last + 1; blocked = g.round; row.cap = { state: "held", after: null, over: 0 };
+        row.lines.push("Group " + (last + 1) + " has no bids, and MFL numbers groups by position: it would hold this as group " + (last + 1) + ", not group " + g.round + ". Put bids in group " + (last + 1) + " first, or move this group’s bids there.");
+        stays(row, g); return;
+      }
       var cand = incl.concat([{ round: g.round, picks: g.picks }]), wp = worstCase(S, incl), wc = worstCase(S, cand);
       if (wp && wc) {
         var adds = wc.adds.indexOf(g.round) >= 0, dropped = g.picks.some(function (p) { return p.drop_pid; });
@@ -677,10 +698,10 @@
       else if (row.roster && row.roster.over) row.lines.push(row.prior.length ? "If " + groupsText(row.prior) + (row.prior.length === 1 ? " wins" : " win") + ", you’d have " + wp.total + " of " + max + " players. Group " + g.round + " would make " + wc.total + "." : "You have " + wp.total + " of " + max + " players. Group " + g.round + " would make " + wc.total + ".");
       if (nv.length) nv.forEach(function (b) { var y = info(S, b.pid); row.lines.push((y ? y.name : "Player " + b.pid) + " would be " + usd(b.over) + " over your " + usd(c) + " cap room even on its own, " + (b.drop ? "with " + b.drop + "’s drop" : "with no drop") + ". MFL wouldn’t award it."); })
       else if (row.cap.state === "over") row.lines.push(pre ? pre + me + " would put you " + usd(row.cap.over) + " over the cap." : "Group " + g.round + " would put you " + usd(row.cap.over) + " over the cap.");
-      // Keith 2026-12-09: an older version of the group is already on MFL: it stays active, and counts for the groups after it, while this edit stays unsent
-      if (row.bad && g.draft && g.held && g.mfl && g.mfl.length) row.lines.push("The older version stays active on MFL (" + g.mfl.map(function (p) { return nameBid(S, p); }).join(" · ") + "). Your edit stays unsent.");
-      // in play for the groups after it: a group that fits, or the group as MFL holds it (a draft that doesn't fit is not being sent)
-      if (!row.bad) incl.push({ round: g.round, picks: g.picks }); else if (g.held && g.mfl && g.mfl.length) incl.push({ round: g.round, picks: g.mfl });
+      // Keith 2026-12-09: an older version of the group is already on MFL: it stays active, and counts for the groups after it, while this edit stays unsent.
+      // In play for the groups after it: a group that fits, or the group as MFL holds it (a draft that doesn't fit is not being sent)
+      if (row.bad && g.draft) blocked = g.round;
+      stays(row, g);
     });
     var drafts = rows.filter(function (r) { return r.draft; });
     return { rows: rows, max: max, problems: rows.filter(function (r) { return r.bad; }),
@@ -699,8 +720,10 @@
     return f;
   }
   function fitTitle(ps) {
+    var root = ps.filter(function (r) { return !r.order; }); if (root.length) ps = root;   // a group held only to keep its order is not a second problem
     if (ps.length > 1) return ps.length + " groups may not fit";
     var r = ps[0], cap = r.cap && r.cap.state === "over", ros = r.roster && r.roster.over;
+    if (r.gap) return "Group " + r.round + " would be renumbered by MFL";
     if (r.need && r.need.length) return "Group " + r.round + " needs an active player to drop";
     if (r.never && r.never.length && !ros) return "Group " + r.round + " can never fit your cap";
     return "Group " + r.round + (cap && !ros ? " could put you " + usd(r.cap.over) + " over the cap" : ros && !cap ? " could put you over the roster limit" : " may not fit");
