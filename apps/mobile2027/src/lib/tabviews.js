@@ -882,16 +882,22 @@
     }
     var ev = CH.evaluate(inp), byeOf = ctx.input.byeOf, entries = [], elig = {};
     var cal = S.intel && S.intel.cal, byeAll = cal && cal.state === "ok" && cal.data && cal.data.byeOf ? cal.data.byeOf : byeOf;
-    var fb = { mode: hmode, through: hmode === "full" ? L : hmode === "lag" ? hT : null, scorers: 0, fallback: 0, unresolved: 0, reasons: {} };
+    var fb = { mode: hmode, through: hmode === "full" ? L : hmode === "lag" ? hT : null, scorers: 0, fallback: 0, proven: 0, unresolved: 0, reasons: {} };
     function unresolved(key, why) { fb.unresolved++; fb.reasons[key] = (fb.reasons[key] || 0) + 1; return { status: "unsettled", need: null, why: why, local: key }; }
     function fallbackElig(id, n) {   // his CURRENT club's calendar through W*: every week is a game except his bye
       var cur = String(clubs[id] || "").trim().toUpperCase();
       if (!cur || cur === "FA") return unresolved("no_club", "No current NFL club on file");
       var b = Object.prototype.hasOwnProperty.call(byeAll || {}, cur) ? byeAll[cur] : null;
       if (!(typeof b === "number" && b >= 1 && b <= 18)) return unresolved("no_bye", "His club’s bye week is not known");
-      if (b <= L && wm[b] && Object.prototype.hasOwnProperty.call(wm[b], id) && K.toCents(wm[b][id]) != null) return unresolved("bye_score", "A score is recorded in his current club’s bye week, so his club may have changed");
+      // A record that contradicts his current club's calendar (a score in its bye week, or more scores than it has played) means his club changed, so that calendar
+      // cannot count his games. No club can have played more than L games through W*, so n >= ceil(L/2) is enough under ANY schedule ("enough under the largest
+      // possible count is enough under every smaller one", the rule lib/ranks.js eligibility() applies to uncertain counts): he is placed, exactly, and is still
+      // provisional. Below ceil(L/2) the contradiction stays unresolved on his own.
+      var proven = n >= Math.ceil(L / 2);
+      function provenElig() { fb.fallback++; fb.proven++; var pe = K.eligibility(n, L, L, "ok"); pe.provisional = true; pe.proven = true; return pe; }
+      if (b <= L && wm[b] && Object.prototype.hasOwnProperty.call(wm[b], id) && K.toCents(wm[b][id]) != null) return proven ? provenElig() : unresolved("bye_score", "A score is recorded in his current club’s bye week, so his club may have changed");
       var games = L - (b <= L ? 1 : 0);
-      if (n > games) return unresolved("more_scores", "More scored games than his current club has played");
+      if (n > games) return proven ? provenElig() : unresolved("more_scores", "More scored games than his current club has played");
       fb.fallback++;
       var fe = K.eligibility(n, games, games, "ok"); fe.provisional = true; return fe;
     }
@@ -960,7 +966,7 @@
     var pg = K.perGameRank(RD.entries, id, RD.unplacedGame), e = RD.elig[id];
     if (pg) {
       o.gameRank = K.compactRank(pg); o.gameRankLong = K.rankText(pg); o.detail.push(rankLine("PPG rank", pg, "ppg")); if (!pg.exact) o.range = true;
-      if (e && e.provisional) o.detail.push(["PPG rank basis", "Provisional", "Based on his current team’s games."]);   // inside the opened Breakdown only; said once in Help
+      if (e && e.provisional) o.detail.push(["PPG rank basis", "Provisional", e.proven ? "His scored games qualify under any team schedule." : "Based on his current team’s games."]);   // inside the opened Breakdown only; said once in Help
     }
     else if (e) {
       var why = histOff && /^Team history/.test(e.why || "") ? "" : e.why;   // a reason about this player goes to his Breakdown; "no team history" is said once, at the top
