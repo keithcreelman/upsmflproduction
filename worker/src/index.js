@@ -1,4 +1,5 @@
 import { futureLineupWeek } from "./lineup_week.js";
+import { bbidSendOrder, bbidSimulate, bbidRetrySafe } from "./bbid_queue_order.js";
 import { depthParams, readDepth, readDepthAll, newsParams, readNews, newsCache } from "./nfl_research.js";
 import { scoreboardParams, readScoreboard, gameParams, readGame } from "./nfl_scoreboard.js";
 import { rulesParams, readRules } from "./scoring_rules.js";
@@ -46334,16 +46335,25 @@ const mflToSleeper = {};
         const pickString = (picks) =>
           (picks || []).map((p) => `${p.add_pid}_${p.bid_dollars}_${p.drop_pid || WV_NO_DROP}`).join(",");
         const submittedRounds = new Set(plan.map((r) => r.round));
-        const wvWrites = plan
-          .map((rd) => ({ round: rd.round, picks: pickString(rd.picks), pick_count: rd.picks.length, kind: rd.picks.length ? "write" : "clear" }))
-          .sort((a, b) => a.round - b.round);
+        //
+        // ORDER (#1711): MFL numbers the groups by POSITION, so the order of the imports decides what a request does (a clear moves every later group down
+        // one number; clearing 1, 2, 3 in ascending order removes group 1, then the old group 3, and leaves the old group 2). bbidSendOrder sends every group
+        // write first, ascending (positions still match the app's numbers), then every clear DESCENDING. Nothing here sends a group the app did not name.
+        const wvWrites = bbidSendOrder(plan)
+          .map((rd) => ({ round: rd.round, picks: pickString(rd.picks), pick_count: rd.picks.length, kind: rd.kind }));
         const wvTouched = new Set(wvWrites.map((w) => w.round));
         const wouldSend = wvWrites.map((w) => ({
           url: `https://www48.myfantasyleague.com/${wvSeason}/import?TYPE=blindBidWaiverRequest&L=${wvLeagueId}&JSON=1`,
           body: { ROUND: String(w.round), PICKS: w.picks, REPLACE: "1" },
         }));
-        const roundsWritten = wvWrites.filter((w) => w.kind === "write").map((w) => w.round);
-        const roundsCleared = wvWrites.filter((w) => w.kind === "clear").map((w) => w.round);
+        const roundsWritten = wvWrites.filter((w) => w.kind === "write").map((w) => w.round).sort((a, b) => a - b);
+        const roundsCleared = wvWrites.filter((w) => w.kind === "clear").map((w) => w.round).sort((a, b) => a - b);
+        // What MFL will hold afterwards, under its own numbering (a clear pulls the later groups down). Only when the request clears something AND the queue
+        // was read; otherwise null and the read-back is graded by the app's numbers, exactly as before. Advisory input to the read-back check only: it never
+        // causes a write (§2).
+        const wvSim = roundsCleared.length && wvPendingBefore.known ? bbidSimulate(wvPendingBefore.rounds, plan) : null;
+        const wvPredicted = wvSim && wvSim.ok ? wvSim : null;
+        const wvRenumbered = wvPredicted ? wvPredicted.renumbered : null;
         const picksTotal = wvWrites.reduce((n, w) => n + w.pick_count, 0);
         // Rounds MFL currently holds that this request deliberately did NOT
         // touch, so the UI can say "round 3 is still pending and was left alone"
@@ -46366,6 +46376,9 @@ const mflToSleeper = {};
             }),
           cleared_rounds: roundsCleared,
           untouched_rounds: roundsUntouched,
+          // #1711: the queue MFL will hold after the request (groups numbered by position), or null when the request clears nothing or the queue was unreadable
+          predicted_after: wvPredicted ? wvPredicted.rounds.map((r) => ({ round: r.round, picks: r.picks, picks_string: pickString(r.picks) })) : null,
+          renumbered: wvRenumbered,
         };
 
         if (wvDryRun) {
@@ -46383,6 +46396,7 @@ const mflToSleeper = {};
             franchise_id: wvFid,
             rounds_written: roundsWritten,
             rounds_cleared: roundsCleared,
+            rounds_renumbered: wvRenumbered,
             picks_total: picksTotal,
             warnings,
             cap_check: wvCapCheck,
@@ -46408,6 +46422,7 @@ const mflToSleeper = {};
         }
 
         // ── Live, sequential ──
+        const wvDoneWrites = [], wvDoneClears = [];
         for (const w of wvWrites) {
           const res = await _wvPostOwnerImport(_wvOwnerCookieHeader, wvSeason, wvLeagueId, "blindBidWaiverRequest", {
             ROUND: String(w.round),
@@ -46423,19 +46438,22 @@ const mflToSleeper = {};
               // sentence. Never paraphrase; MFL is what actually decides.
               mfl_response: _wvMflErrorText(res),
               failed_round: w.round,
-              rounds_written: roundsWritten.filter((n) => n < w.round),
-              rounds_cleared: roundsCleared.filter((n) => n < w.round),
+              rounds_written: wvDoneWrites.slice().sort((a, b) => a - b),
+              rounds_cleared: wvDoneClears.slice().sort((a, b) => a - b),
               // We stopped mid-sequence, so MFL's state is a partial apply we
               // have not read back. Nothing here is verified — §1 shape so a
               // client cannot mistake this for truth and adopt it.
               verified: { known: false, rounds: null },
               verify_known: false,
               // P2: MFL itself refused this round, so this IS a failed write and
-              // a retry is the right next step. Each round is posted with
-              // REPLACE=1, which makes re-sending the whole plan idempotent.
-              retry_safe: true,
+              // a retry is the right next step. Each WRITE is posted with
+              // REPLACE=1, which makes re-sending it idempotent. A CLEAR is not
+              // (#1711): the groups after a cleared one have moved down a number,
+              // so a second "clear 2" removes whatever now sits at 2. Re-read first.
+              retry_safe: bbidRetrySafe(plan, null),
             });
           }
+          (w.kind === "clear" ? wvDoneClears : wvDoneWrites).push(w.round);
         }
 
         // ── Verify ──
@@ -46455,6 +46473,7 @@ const mflToSleeper = {};
             rounds_written: roundsWritten,
             rounds_cleared: roundsCleared,
             rounds_untouched: roundsUntouched,
+            rounds_renumbered: wvRenumbered,
             picks_total: picksTotal,
             warnings: warnings.concat([{
               code: "VERIFY_UNKNOWN",
@@ -46484,8 +46503,12 @@ const mflToSleeper = {};
           .map((r) => `${safeInt(r.round, 0)}:${r.picks.map((p) => `${p.add_pid}>${p.drop_pid || WV_NO_DROP}`).join(",")}`)
           .sort()
           .join("|");
-        const afterTouched = inTouched(afterRead.rounds);
-        const expectedKey = diffKey(plan);
+        // #1711: a request that clears a group moves the groups after it down one number at MFL, so it is graded against the WHOLE queue MFL should now
+        // hold (wvPredicted: the queue as read before, with this request applied the way MFL applies it). With no clear, or an unreadable queue, the touched
+        // rounds are graded by the app's numbers exactly as before.
+        const afterTouched = wvPredicted ? (afterRead.rounds || []) : inTouched(afterRead.rounds);
+        const expectedRounds = wvPredicted ? wvPredicted.rounds : plan;
+        const expectedKey = diffKey(expectedRounds);
         const actualKey = diffKey(afterTouched);
         if (expectedKey !== actualKey) {
           // Severity split. If the CLAIMS match (same rounds, same add/drop
@@ -46494,7 +46517,7 @@ const mflToSleeper = {};
           // than MFL storing a number we did not send — and 502-ing a write that
           // actually landed invites a resubmit loop. Warn loudly, log it, and let
           // the first real run tell us the true format.
-          if (rosterKey(plan) === rosterKey(afterTouched)) {
+          if (rosterKey(expectedRounds) === rosterKey(afterTouched)) {
             try { console.warn("[waivers] bbid verify bid-format mismatch:", JSON.stringify({ expected: plan, actual: afterTouched }).slice(0, 4000)); } catch (_) {}
             return jsonNoStore(200, {
               ok: true,
@@ -46503,6 +46526,7 @@ const mflToSleeper = {};
               rounds_written: roundsWritten,
               rounds_cleared: roundsCleared,
               rounds_untouched: roundsUntouched,
+              rounds_renumbered: wvRenumbered,
               picks_total: picksTotal,
               warnings: warnings.concat([{
                 code: "VERIFY_BID_MISMATCH",
@@ -46510,7 +46534,7 @@ const mflToSleeper = {};
               }]),
               verified: { known: true, rounds: afterRead.rounds },
               verify_known: true,
-              expected: plan,
+              expected: expectedRounds,
             });
           }
           return jsonNoStore(502, {
@@ -46518,15 +46542,16 @@ const mflToSleeper = {};
             error: "verify_mismatch",
             mfl_status: afterRead.mfl_status,
             mfl_response: afterRead.mfl_response,
-            expected: plan,
+            expected: expectedRounds,
             actual: afterTouched,
             verified: { known: true, rounds: afterRead.rounds },
             // We READ MFL back successfully and it genuinely disagrees — this is
-            // a confirmed mismatch, not an unconfirmed write. Re-sending is safe
-            // (every round goes out with REPLACE=1), which is why this one may
-            // still invite a retry.
+            // a confirmed mismatch, not an unconfirmed write. Re-sending WRITES is
+            // safe (REPLACE=1 per round). Re-sending a CLEAR is safe only when
+            // nothing sits at that number any more (#1711): otherwise it removes
+            // the group that moved down into it.
             verify_known: true,
-            retry_safe: true,
+            retry_safe: bbidRetrySafe(plan, afterRead.rounds),
           });
         }
         return jsonNoStore(200, {
@@ -46536,6 +46561,8 @@ const mflToSleeper = {};
           rounds_written: roundsWritten,
           rounds_cleared: roundsCleared,
           rounds_untouched: roundsUntouched,
+          // #1711: untouched groups that moved to a lower number because a group before them was cleared ([{ from, to }]); null = not predicted
+          rounds_renumbered: wvRenumbered,
           picks_total: picksTotal,
           warnings,
           cap_check: wvCapCheck,
