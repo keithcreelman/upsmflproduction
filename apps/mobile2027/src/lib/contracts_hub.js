@@ -291,14 +291,13 @@
   //   in season (the contract deadline has passed)         MYM used x of 4 · y left, and, apart from it, how many players are eligible now
   //   off-season, while the contract deadline is ahead     Restructures x of 3 through that deadline
   //   off-season, while the tag deadline is ahead          Tags: Offense x of 1 · Defense/ST x of 1
-  // MYM "used" and "left" are the Worker's own count (mym_used / mym_max from /api/contracts/mym-options, the one route that returns them; lib/ownermym.js
-  // asks it for each of the owner's MYM-eligible players). Where the Worker gave no count (not signed in, enabled: false, no eligible player, offline)
-  // the page says it is not available. It is never filled from the contract log or from the number of eligible players. The tag and restructure usage have
-  // no read route yet, so they say "not available yet" too: nothing is estimated. The limits themselves (1 + 1 tags, 3 restructures, 4 MYMs) are the league
-  // rules (docs/league_context_v1.md C3, C5, C8).
-  // root.UPS2027_REVIEW_LIMITS is set ONLY by a review copy (scripts/preview_contractsl2): it stands in for the missing tag and restructure counts, and the
+  // Every count is the Worker's own (S.cxu = GET /api/contracts/usage, #1715): the MYM count the owner MYM route shows, the tags in force per side
+  // (a tag and its untag net to none), and the restructure count that enforces the 3. Where the Worker could not verify one (not signed in, offline,
+  // "unavailable", or the page and the Worker disagree on the window) the line says "Not available". It is never filled from the contract log, from
+  // the number of eligible players, or from a default. The limits themselves (1 + 1 tags, 3 restructures, 4 MYMs) are the league rules
+  // (docs/league_context_v1.md C3, C5, C8).
+  // root.UPS2027_REVIEW_LIMITS is set ONLY by a review copy (scripts/preview_contractsl2), whose fixture answers the usage read with example counts: the
   // header then says "Simulated". Nothing in a release build sets it.
-  var RESTRUCTURE_MAX = 3, TAG_MAX_EACH = 1;
   function etDay(ms) { try { var p = new Date(ms).toLocaleDateString("en-CA", { timeZone: "America/New_York" }); return /^\d{4}-\d{2}-\d{2}$/.test(p) ? p : ""; } catch (e) { return ""; } }
   function calDate(S, re) {
     var cal = S.cx && S.cx.cal && S.cx.cal.state === "ok" ? S.cx.cal.data : null, evs = cal && Array.isArray(cal.events) ? cal.events : [];
@@ -311,58 +310,67 @@
   function shortDate(iso) { var m = s(iso).match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? MONTHS[+m[2] - 1] + " " + +m[3] : ""; }
   function isMine(S, t) { return !!(S.me && S.me.signedIn && t && S.me.fid === t.id); }
   function simLimits() { var x = root.UPS2027_REVIEW_LIMITS; return x && typeof x === "object" ? x : null; }
-  // the Worker's MYM count for this team: { state: "ok" | "checking" | "unavailable", used, max, left, eligible }
-  function mymFacts(S, t, acts) {
-    var keys = acts && acts.keys ? acts.keys : {}, elig = Object.keys(keys).filter(function (id) { return keys[id].indexOf("mym") >= 0; }).length;
-    var out = { state: "unavailable", used: null, max: null, left: null, eligible: elig };
-    if (!(S.omOn && S.om && S.om.probe)) return out;
-    var best = null, loading = false;
-    Object.keys(S.om.probe).forEach(function (pid) {
-      var pr = S.om.probe[pid], p = S.model && S.model.byId && S.model.byId[pid];
-      if (!pr || !p || p.franchiseId !== t.id) return;
-      if (pr.state === "loading") { loading = true; return; }
-      var r = pr.state === "ok" ? pr.res : null; if (!r || r.enabled !== true) return;
-      var u = null, m = null;
-      if (r.mym_used != null && r.mym_max != null && isFinite(r.mym_used) && isFinite(r.mym_max) && Number(r.mym_max) > 0) { u = Number(r.mym_used); m = Number(r.mym_max); }
-      else if (r.reason === "mym_season_cap") { var mt = /used (\d+) of (\d+)/.exec(s(r.detail)); if (mt) { u = +mt[1]; m = +mt[2]; } }   // the Worker refuses a fifth: "used 4 of 4"
-      if (u != null && (!best || (pr.at || 0) >= best.at)) best = { used: u, max: m, at: pr.at || 0 };
-    });
-    if (best) { out.state = "ok"; out.used = best.used; out.max = best.max; out.left = Math.max(0, best.max - best.used); }
-    else if (loading) out.state = "checking";
-    return out;
+  function cnt(x) { return x != null && x !== "" && isFinite(x) && Number(x) >= 0 && Math.floor(Number(x)) === Number(x) ? Number(x) : null; }
+  // the Worker's answer for the owner's team: "checking" while it is out, "unavailable" for anything but a usable answer, else the data
+  function usageOf(S, t) {
+    var u = S.cxu;
+    if (!u || u.state === "loading") return { state: "checking" };
+    var d = u.state === "ok" ? u.data : null;
+    return d && d.ok === true && s(d.franchise_id) === t.id ? { state: "ok", d: d } : { state: "unavailable" };
   }
-  // { own, simulated, mym, tags, restructures }: each null when it does not matter now (or is not this owner's)
+  // { own, simulated, mym, tags, restructures }: each null when it does not matter now (or is not this owner's); a shown one is
+  // { state: "ok" | "checking" | "unavailable", ... } with the Worker's own numbers
   function limitsFor(S, t, acts) {
     var sim = simLimits(), out = { own: isMine(S, t), simulated: !!sim, mym: null, tags: null, restructures: null };
     if (!out.own) return out;
     var inp = inputs(S); if (inp.state !== "ok") return out;
-    var today = etDay(Date.now()), dl = inp.ladder.contractDeadline, tagDl = calDate(S, /(^|_)tag_deadline$/);
-    if (dl && today > dl) out.mym = mymFacts(S, t, acts);
-    else if (dl) out.restructures = { state: sim && sim.restructures != null ? "ok" : "unavailable", used: sim && sim.restructures != null ? Number(sim.restructures) : null, max: RESTRUCTURE_MAX, through: dl };
+    var today = etDay(Date.now()), dl = inp.ladder.contractDeadline, tagDl = calDate(S, /(^|_)tag_deadline$/), u = usageOf(S, t);
+    function bad(f) { return !f || typeof f !== "object" || f.status !== "ok"; }
+    if (dl && today > dl) {
+      var keys = acts && acts.keys ? acts.keys : {}, elig = Object.keys(keys).filter(function (id) { return keys[id].indexOf("mym") >= 0; }).length;
+      out.mym = { state: u.state, eligible: elig };
+      var m = u.state === "ok" ? u.d.mym : null;
+      if (u.state === "ok") {
+        var mu = !bad(m) ? cnt(m.used) : null, mx = !bad(m) ? cnt(m.max) : null;
+        if (mu != null && mx != null && mx > 0) { out.mym.used = mu; out.mym.max = mx; out.mym.left = Math.max(0, mx - mu); } else out.mym.state = "unavailable";
+      }
+    } else if (dl) {
+      out.restructures = { state: u.state, max: 3, through: dl };
+      var r = u.state === "ok" ? u.d.restructures : null;
+      if (u.state === "ok") {
+        var ru = !bad(r) ? cnt(r.used) : null, rm = !bad(r) ? cnt(r.max) : null;
+        if (ru != null && rm != null && rm > 0) { out.restructures.used = ru; out.restructures.max = rm; if (s(r.through)) out.restructures.through = s(r.through).slice(0, 10); } else out.restructures.state = "unavailable";   // "not applicable" while the page says the window is open: the two disagree, so nothing is shown as a count
+      }
+    }
     if (tagDl && today <= tagDl) {
-      var has = sim && sim.tagsOffense != null && sim.tagsDefense != null;
-      out.tags = { state: has ? "ok" : "unavailable", offense: has ? Number(sim.tagsOffense) : null, defense: has ? Number(sim.tagsDefense) : null, max: TAG_MAX_EACH, through: tagDl };
+      out.tags = { state: u.state, through: tagDl };
+      var g = u.state === "ok" ? u.d.tags : null;
+      if (u.state === "ok") {
+        var o = !bad(g) && g.offense ? cnt(g.offense.used) : null, d2 = !bad(g) && g.defense_st ? cnt(g.defense_st.used) : null, om = !bad(g) && g.offense ? cnt(g.offense.max) : null, dm = !bad(g) && g.defense_st ? cnt(g.defense_st.max) : null;
+        if (o != null && d2 != null && om != null && dm != null && om > 0 && dm > 0) { out.tags.offense = o; out.tags.defense = d2; out.tags.omax = om; out.tags.dmax = dm; } else out.tags.state = "unavailable";
+      }
     }
     return out;
   }
   function limitsHtml(S, t, acts) {
     var L = limitsFor(S, t, acts), h = "", simb = "";   // review copy only (L.simulated): ONE "Simulated" line heads the block instead of a badge on every number
+    var na = function (st) { return '<span class="mu">' + (st === "checking" ? "checking…" : "Not available") + "</span>"; };
     if (L.mym) {
       var m = L.mym;
       if (m.state === "ok") h += '<div class="cxl" data-m="mym">MYM used <b>' + m.used + " of " + m.max + "</b> · <b>" + m.left + " left</b>" + simb + "</div>";
-      else h += '<div class="cxl" data-m="mym">MYM used <span class="mu">' + (m.state === "checking" ? "checking…" : "not available right now") + "</span></div>";
+      else h += '<div class="cxl" data-m="mym">MYM used ' + na(m.state) + "</div>";
       h += '<div class="cxl" data-m="elig"><b>' + m.eligible + "</b> " + (m.eligible === 1 ? "player" : "players") + " eligible now</div>";
     }
     if (L.tags) {
       var g = L.tags;
       h += '<div class="cxl" data-m="tags">Tags: ' + (g.state === "ok"
-        ? "Offense <b>" + g.offense + " of " + g.max + "</b> · Defense/ST <b>" + g.defense + " of " + g.max + "</b>" + simb
-        : '<span class="mu">usage not available yet (' + g.max + " Offense, " + g.max + " Defense/ST)</span>") + "</div>";
+        ? "Offense <b>" + g.offense + " of " + g.omax + "</b> · Defense/ST <b>" + g.defense + " of " + g.dmax + "</b>" + simb
+        : na(g.state)) + "</div>";
     }
     if (L.restructures) {
       var r = L.restructures;
       h += '<div class="cxl" data-m="restr">Restructures ' + (r.state === "ok" ? "<b>" + r.used + " of " + r.max + "</b>" + simb + ' <span class="mu">through ' + esc(shortDate(r.through)) + "</span>"
-        : '<span class="mu">usage not available yet (' + r.max + " through " + esc(shortDate(r.through)) + ")</span>") + "</div>";
+        : na(r.state)) + "</div>";
     }
     if (h && L.simulated) h = '<div class="cxl"><i class="cxsim">Simulated</i> <span class="mu">example counts</span></div>' + h;
     return h ? '<div class="cxlim">' + h + "</div>" : "";

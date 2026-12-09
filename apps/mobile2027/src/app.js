@@ -529,6 +529,7 @@
       S.intel = { status: null, mu: {}, wk: {}, scores: {}, sched: {}, players: null, cal: null, reread: {}, bio: {}, seasons: {} }; S.wk = null; S.ns = { state: "idle" }; S.live = null;
       S.lgd = { st: null, fs: null, model: null, sig: "", reread: {} };
       if (S.cx) S.cx.cal = null;
+      S.cxu = null; S.cxuAsked = 0;   // the limits header reads again on the next look
       S.fdp = null; S.fdpStale = true; S.fdpAsked = 0;   // draft picks: read again on the next look (Reload, a confirmed trade)
       if (r.week && r.weekly.state === "ok") S.intel.wk[r.week] = { state: "ok", data: r.weekly.data, at: Date.now() };
       Object.keys(S.pj).forEach(function (w) { projPublish(Number(w)); });   // a background refresh keeps the projections already read
@@ -952,6 +953,7 @@
       // F11 (Keith 2026-11-26): signed in, the app opens on the owner's own team first
       if (m.signedIn && S.model && S.model.teams.some(function (x) { return x.id === m.fid; }) && S.teamId !== m.fid) { S.teamId = m.fid; setPref("team", m.fid); S.open = {}; pfOnTeam(); }
       render(true);
+      if (S.tab === "team" && S.sub === "contracts") ensureUsage(false);   // signed in: the limits header can read the owner's own counts
       if (S.tab === "team" && S.sub === "trades") loadTrades(false);
       ensureHome();   // signed in now: Home can show your bids and the trades sent to you
       if (S.rs && S.rs.nf === "mine" && S.tab === "market" && S.mk && S.mk.sub === "news") rsNews(false);
@@ -1391,8 +1393,20 @@
     if (force) { S.fdp = { state: "loading" }; render(true); }
     intelRead(S, "fdp", function (f) { return loader.loadFuturePicks(f); }, !!(force || stale || old), function () { S.fdpAsked = 0; });
   }
+  // The signed-in owner's own limits for the Contracts header (the Worker's GET /api/contracts/usage): read on the owner's own team, kept a minute,
+  // read again after a Reload, a confirmed trade or a Retry. One read at a time. Anything but a usable answer is "Not available" on screen.
+  var CXU_TTL = 60 * 1000;
+  function ensureUsage(force) {
+    if (!S.cxUi || !S.cx || S.sample.on || !S.model || !(S.me && S.me.signedIn && S.me.fid) || !U.submit || !U.submit.ownerUsage) return;
+    var stale = !S.cxu || S.cxu.state === "error" || Date.now() - (S.cxu.at || 0) > CXU_TTL;
+    if (S.cxu && !force && !stale) return;
+    if (!force && S.cxuAsked && Date.now() - S.cxuAsked < 15000) return;   // a read is already out
+    S.cxuAsked = Date.now();
+    intelRead(S, "cxu", function () { return U.submit.ownerUsage(cfg, S.me.fid); }, !!force, function () { S.cxuAsked = 0; });
+  }
   function ensureCx(force) {
     if (!S.cx || S.sample.on || !S.model) return;
+    ensureUsage(!!force);
     if (!S.cx.cal || force) intelRead(S.cx, "cal", function (f) { return loader.loadContractCalendar(f); }, !!force);
     if (!S.lgd.tx || force) intelRead(S.lgd, "tx", function (f) { return loader.loadTransactions(f); }, !!force);
   }

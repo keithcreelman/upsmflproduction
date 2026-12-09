@@ -6,8 +6,8 @@
      inseason   the team is "signed in" as Blake Bombers (0010), the recorded public roster. RECORDED: the 36 contracts, cap, salaries. SIMULATED: when four of the players were
                 picked up (so Extend and MYM chips show), and the Worker's MYM count ("used 2 of 4"; the Worker's own count needs a real sign-in).
      offseason  an ILLUSTRATION: the same team, with next season's real calendar dates (tag and rookie-extension deadline May 27, contract deadline
-                Sep 5) and SIMULATED tag and restructure usage (Offense tag 0 of 1, Defense/ST tag 1 of 1, restructures 1 of 3). Real numbers do not exist yet.
-   Simulated numbers carry a "Simulated" badge on the Contracts header (the page's own label, set by window.UPS2027_REVIEW_LIMITS). */
+                Sep 5) and SIMULATED usage (Offense tag 0 of 1, Defense/ST tag 1 of 1, restructures 1 of 3). Real numbers do not exist yet.
+   Simulated numbers carry a "Simulated" badge on the Contracts header (the page's own label, set by window.UPS2027_REVIEW_LIMITS; the counts come from the simulated /api/contracts/usage answer below). */
 (function () {
   "use strict";
   var D = window.UPS_PREVIEW_DATA, ME = "0010", guarded = window.fetch.bind(window), NOW = Date.now(), DAY = 86400000;
@@ -33,7 +33,9 @@
     ? [{ event: "ups_rookie_draft", date: "2026-05-24" }, { event: "ups_fa_auction_start", date: "2026-07-25" }, { event: "ups_contract_deadline", date: "2026-09-06" }, { event: "ups_trade_deadline", date: "2026-11-25" }]
     : [{ event: "ups_tag_deadline", date: "2027-05-27" }, { event: "ups_rookieextension_deadline", date: "2027-05-27" }, { event: "ups_rookie_draft", date: "2027-05-30" }, { event: "ups_fa_auction_start", date: "2027-07-31" }, { event: "ups_contract_deadline", date: "2027-09-05" }];
   // ---- the simulated tag and restructure usage (the offseason illustration only; the page labels it "Simulated") ----
-  window.UPS2027_REVIEW_LIMITS = scn === "offseason" ? { tagsOffense: 0, tagsDefense: 1, restructures: 1 } : {};
+  // The page reads the Worker's GET /api/contracts/usage; the answer below is SIMULATED (the real one needs a sign-in), so this label makes the header say "Simulated".
+  // Add &usage=unavailable to the address to see what the header shows when the Worker cannot verify a count ("Not available").
+  window.UPS2027_REVIEW_LIMITS = { simulated: true };
   // ---- future draft picks: this team's real summary (holds Gride's R1; its R3 went to Cleon Ca$h), the rest each their own ----
   var fr = rw.teams.map(function (x) {
     var ps = [];
@@ -85,6 +87,13 @@
     if (p === "/api/cap-penalty/preview") return answer(200, D.cap_penalty);
     if (p === "/api/cap-adjustments/next-season" && D.next_season) return answer(200, D.next_season);
     if (p === "/api/league-events") return answer(200, { ok: true, season: u.searchParams.get("season") || "2026", events: EVENTS, week_kickoffs: scn === "inseason" ? KO : KO27 });
+    if (p === "/api/contracts/usage") {   // SIMULATED: the Worker's own answer needs a real sign-in (same shape as worker/src/owner_usage.js)
+      if (q.get("usage") === "unavailable") return answer(200, { ok: true, season: "2026", league_id: "74598", franchise_id: ME,
+        mym: { status: "unavailable", reason: "mym_count_unreadable" }, tags: { status: "unavailable", reason: "tag_record_unreadable" }, restructures: { status: "unavailable", reason: "restructure_count_unreadable", through: "2027-09-05" } });
+      return answer(200, { ok: true, season: "2026", league_id: "74598", franchise_id: ME,
+        mym: { status: "ok", used: 2, max: 4, left: 2 }, tags: { status: "ok", offense: { used: 0, max: 1 }, defense_st: { used: 1, max: 1 } },
+        restructures: { status: "ok", used: 1, max: 3, left: 2, through: "2027-09-05" } });
+    }
     if (p === "/api/contracts/mym-options") {   // SIMULATED: the Worker's own answer needs a real sign-in
       var pid = u.searchParams.get("player_id"), pl = MYM[pid];
       if (scn !== "inseason" || !pl) return answer(200, { enabled: true, ok: false, reason: "not_one_year", message: "Only a player on a 1-year contract can be given a Mid-Year Multi." });
