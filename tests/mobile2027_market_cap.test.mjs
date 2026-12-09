@@ -299,9 +299,12 @@ test("Cap: a bid that can never fit is blocked (red, by how much); a group over 
   const x = text(a.html());
   t.match(x, /Can’t fit: \$2K over your cap room\. MFL wouldn’t award it\./, "the bid's own red line");
   t.match(x, /1 bid can never fit your cap\. Ronnie Quiet \(group 2\): \$2K over your \$10K cap room with no drop\. Lower the bid or choose a bigger drop\. MFL wouldn’t award it\./);
-  t.match(a.html(), /data-act="mksubmit" disabled/, "Submit is off");
+  t.doesNotMatch(a.html(), /data-act="mksubmit" disabled/, "Keith 2026-12-09: the bid blocks its own group, not Submit");
   await a.click({ "data-act": "mksubmit" }); await tick(20); t.equal(a.W.posts.length, 0, "nothing sent");
-  t.match(a.html(), /class="mkamtin"[^>]*value="12"/, "the bid to fix stays open on the sheet");
+  t.match(text(a.html()), /Group 2 can never fit your cap/); t.match(text(a.html()), /would be \$2,000 over your \$10,000 cap room even on its own, with no drop\. MFL wouldn’t award it\./);
+  t.match(text(a.html()), /Nothing would be sent\./, "group 1 is already on MFL: with group 2 blocked there is nothing to send");
+  await a.click({ "data-act": "mkfitback" }); await tick(20);
+  t.match(a.html(), /class="mkamtin"[^>]*value="12"/, "Go back: the bid to fix is open on the sheet");
   // lowered to $9K: fits alone; with group 1's $7K the worst case is $16K, $6,000 over the $10K: the pop-up, the exact dollars, no "Submit anyway"
   await a.change({ "data-act": "mkamtin", class: "mkamtin", "data-i": "0" }, "9"); await tick(20);
   t.doesNotMatch(text(a.html()), /can never fit/); t.doesNotMatch(a.html(), /data-act="mksubmit" disabled/);
@@ -418,7 +421,7 @@ test("M4: the bid sheet and its Submit follow the same three states; what blocks
   await b.click({ "data-act": "mkedit", "data-v": "2" }); await tick(20);
   await b.change({ "data-act": "mkamtin", class: "mkamtin", "data-i": "0" }, "8"); await tick(20);
   await b.click({ "data-act": "mksubmit" }); await tick(20);
-  t.match(text(b.html()), /Couldn’t verify that every group fits your cap\. Couldn’t verify cap space\. If more than one group wins, MFL may skip a win that no longer fits\. Submit anyway/);
+  t.match(text(b.html()), /Couldn’t verify cap space\. If more than one group wins, MFL may skip a win that no longer fits\. .*Try again Submit anyway: group 2 Go back/, "Keith 2026-12-09: Try again first, then Submit anyway, with what goes spelled out");
   t.doesNotMatch(b.html(), /mkfitl/, "couldn't verify is not a verified over: no pop-up");
   t.doesNotMatch(text(b.html()), /Worst case, if every group wins: cap space/);
   t.equal(b.W.posts.length, 0);

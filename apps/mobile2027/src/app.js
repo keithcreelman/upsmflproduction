@@ -1764,9 +1764,10 @@
   function mkDiscard() { var m = S.mk; m.cart = null; m.bs = null; m.leave = null; m.restored = false; m.building = false; m.cartNote = ""; S.sheet = null; cartSave(); render(); }
   function mkSubmitAll() {
     if (S.mk.busy) return;
-    // Keith 2026-12-04 ruling: a bid that can never fit blocks Submit. Checked BEFORE the open group is put away, so the bid to fix stays open on the sheet.
-    var M = MK(), snap = M.cartSnapshot(S), sent = Object.keys(snap).map(function (k) { return { round: parseInt(k, 10), picks: snap[k].work }; }), cc = M.capCheck(S, sent, M.planWithSheet(S));
-    if (cc.blocked.length || M.bidsMissingDrop(S, sent).length) { S.sheet = "mkbid"; S.mk.leave = null; render(); return; }   // the sheet says why (cap; N5 drop)
+    // Keith 2026-12-04 ruling, as changed 2026-12-09: a bid that can never fit blocks its own group, which is not sent and says why; the groups that fit can go.
+    // N5 (a bid without the drop it needs) still holds the whole send. Both are checked BEFORE the open group is put away, so the bid to fix stays open.
+    var M = MK(), snap = M.cartSnapshot(S), sent = Object.keys(snap).map(function (k) { return { round: parseInt(k, 10), picks: snap[k].work }; });
+    if (M.bidsMissingDrop(S, sent).length) { S.sheet = "mkbid"; S.mk.leave = null; render(); return; }   // the sheet says why (N5 drop). A bid that can never fit blocks only its own group (below).
     // Keith 2026-12-09: each group is judged against the groups before it (roster and cap). Cut prices still loading hold the send; a group that doesn't fit
     // opens the pop-up (Submit the groups that fit / Go back to editing / Remove); a cap that couldn't be verified keeps the 2026-12-04 one-time question.
     var fit = M.fitAll(S);
@@ -1785,8 +1786,8 @@
     S.mk.fitAsk = false;
     if (fit.waiting || !fit.sendable.length) { render(); return; }
     if (fit.unverified && !S.mk.capOk) { S.mk.capAsk = true; S.mk.leave = null; S.sheet = "mkbid"; render(); return; }
-    var snap = M.cartSnapshot(S), sent = Object.keys(snap).map(function (k) { return { round: parseInt(k, 10), picks: snap[k].work }; });
-    if (M.capCheck(S, sent, M.planWithSheet(S)).blocked.length || M.bidsMissingDrop(S, sent).length) { render(); return; }
+    var snap = M.cartSnapshot(S), sent = Object.keys(snap).map(function (k) { return { round: parseInt(k, 10), picks: snap[k].work }; }), going = sent.filter(function (g) { return fit.sendable.indexOf(g.round) >= 0; });
+    if (M.capCheck(S, going, M.planWithSheet(S, fit.sendable)).blocked.length || M.bidsMissingDrop(S, sent).length) { render(); return; }
     if (!mkCommit()) return;
     S.mk.capAsk = false;
     if (!mkCartOpen()) { S.mk.building = false; render(true); return; }
@@ -2043,6 +2044,7 @@
     else if (act === "mkclearyes") mkClearAll();
     else if (act === "mkcapyes") { m.capOk = true; m.capAsk = false; mkSubmitAll(); }
     else if (act === "mkfitsend") mkSubmitFit();
+    else if (act === "mkfitany") { m.capOk = true; mkSubmitFit(); }   // "Submit anyway" in the pop-up: the pop-up shown is the one confirmation (it lists what goes and what stays)
     else if (act === "mkfitback") mkFitBack();
     else if (act === "mkfitrm" && v) mkFitRemove(parseInt(v, 10));
     else if (act === "mkfitwd" && v) mkFitWithdraw(parseInt(v, 10));
