@@ -80,7 +80,13 @@ test("Career: this season's row is the figure Season stats shows, and the total 
   const S = await state(await parsed(SEASONS)), T = TV.seasonTable(S), mine = T.of(ID), html = BD.panel(S, P), shown = text(html);
   t.equal(T.state, "ok"); t.ok(mine.games > 0);
   const f = (v) => (Math.round(v * 10 + 1e-9) / 10).toFixed(1);
-  t.match(shown, new RegExp("2026 to Wk " + T.week + " " + mine.games + " " + f(mine.total) + " " + f(mine.ppg) + " —"));
+  // Keith 2026-12-09: this season's PPG rank is the one Season stats shows (not a dash that points to it)
+  const rf = TV.statFigures(S, ID, TV.perfCtx(S, [ID]).rank, false);
+  t.match(rf.gameRank, /^[A-Z]+\d+$/, "the fixture has a PPG rank for him");
+  t.match(shown, new RegExp("2026 to Wk " + T.week + " " + mine.games + " " + f(mine.total) + " " + f(mine.ppg) + " " + rf.gameRank + " 2025"));
+  const season = text(BD.panel(await state(await parsed(SEASONS), { bd: { v: {}, g: {}, t: { [ID]: "season" } } }), P));
+  t.ok(season.indexOf(rf.gameRank) >= 0, "Season stats shows the same rank");
+  t.doesNotMatch(shown, /This season’s rank, when there is one/, "no pointer to Season stats when the rank is drawn");
   const games = mine.games + 33, pts = mine.total + 430.7;
   t.match(shown, new RegExp("2024–2026 " + games + " " + f(pts) + " " + f(pts / games)));
   t.match(shown, /2025 16 250\.4 15\.7 WR4 2024 17 180\.3 10\.6 —/);
