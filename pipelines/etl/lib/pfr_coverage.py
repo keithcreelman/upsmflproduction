@@ -293,31 +293,147 @@ def retry_gate(report: dict, last_stamp_detail: str | None, now: datetime) -> di
 
 
 # ---- missing is not zero -----------------------------------------------------------------------------------
+# nflverse snap_counts column names first (what the public file and nfl_player_snaps carry), then short aliases
+SNAP_KEYS = ("offense_snaps", "defense_snaps", "st_snaps", "off_snaps", "def_snaps", "off", "def", "st")
+
+
+def _num(v):
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        return 0.0
+    return 0.0 if math.isnan(x) else x
+
+
 def played_from_snaps(snap_row) -> bool | None:
     """True when a snap-count row shows he was on the field (offense, defense or special teams); False when the row
-    exists with no snaps; None when there is no row (unknown, never False)."""
+    exists with no snaps; None when there is no row (unknown, never False). Participation is decided here, never from
+    the stat: a kicker with no attempt or a punter with no punt still has special-teams snaps."""
     if snap_row is None:
         return None
-    return any((snap_row.get(k) or 0) > 0 for k in ("off", "def", "st", "off_snaps", "def_snaps", "st_snaps"))
+    return any(_num(snap_row.get(k)) > 0 for k in SNAP_KEYS)
 
 
 def classify_cell(*, value, row_present: bool, played: bool | None, game_status: str | None) -> str:
-    """Why a stat cell is filled or empty. Only the source's own number is ever a value or a confirmed zero.
+    """Why a defender stat cell is filled or empty. Only the source's own number is ever a value or a confirmed zero.
 
     'value'            the source reported a number > 0
     'confirmed_zero'   the source reported 0
     'pending'          no row and the game is not complete in the feed yet (source behind): missing, may arrive
     'not_listed'       no row in a COMPLETE game for a player who played: the feed lists only players with a tracked
                        event, so this is missing, NOT zero, until the owner rules otherwise
+    'did_not_play'     a snap row with no snaps: no game for him, neither missing nor zero
     'unknown_participation' no row and no snap proof either way: missing
     """
     if row_present and value is not None:
         return "confirmed_zero" if value == 0 else "value"
+    if played is False:
+        return "did_not_play"
     if game_status != STATUS_COMPLETE:
         return "pending"
     if played:
         return "not_listed"
     return "unknown_participation"
+
+
+def classify_kp_cell(*, value, row_present: bool, played: bool | None, source_proven: bool) -> str:
+    """Kickers and punters: why a stat cell (FG attempts, punts) is filled or empty.
+
+    Participation comes from special-teams snaps (`played`), not from the stat. The stat's own source decides whether
+    an absent row is a zero: `source_proven` = that source is known to have loaded this team-game (the nflverse box row
+    carries an explicit 0 for a kicker with no attempt; punts come from play-by-play, so the proof is that the
+    play-by-play team-game is loaded, the marker the Worker already uses for red-zone zeros).
+
+    'value'            the source reported a number > 0
+    'confirmed_zero'   the source reported 0, or he played, the source is loaded for his team-game, and it holds nothing
+                       for him (a punter who held for kicks and never punted)
+    'not_loaded'       he played but the stat's source is not proven loaded for this team-game: missing
+    'did_not_play'     a snap row with no snaps: no game for him
+    'unknown_participation' no snap row: missing, never zero
+    """
+    if row_present and value is not None:
+        return "confirmed_zero" if value == 0 else "value"
+    if played is None:
+        return "unknown_participation"
+    if played is False:
+        return "did_not_play"
+    return "confirmed_zero" if source_proven else "not_loaded"
+
+
+def def_participation_counts(snap_rows, feed_rows, report: dict, final_game_ids, group_of) -> dict:
+    """Defenders in the nflverse snap file, by the state of their pressure cell (classify_cell).
+
+    snap_rows  : dicts with game_id, week, pfr_player_id, position and defense_snaps (any extra keys are ignored).
+    feed_rows  : the PFR def feed rows (game_id, pfr_player_id, def_pressures).
+    report     : evaluate_def_coverage() output (decides which games are complete / thin / missing / overdue).
+    final_game_ids : games that are over (cells for games not played yet are not counted).
+    group_of   : snap position -> group ('DL', 'LB', 'DB') or None to skip the row.
+    Returns {'total': {state: n}, 'by_group': {...}, 'by_week': {...}}; 'pending' for a game that is overdue is
+    reported as 'source_gap' (the source has not delivered and the normal lag is over), and a row that belongs to a
+    thin game is 'stub_row' (a partial row: understated pressures, unconfirmed zeros), never 'value' or 'confirmed_zero'.
+    """
+    status = {g["game_id"]: g for g in report.get("games", [])}
+    got = {}
+    for r in feed_rows or []:
+        got[(str(r.get("game_id")), r.get("pfr_player_id"))] = r.get("def_pressures")
+    final = set(final_game_ids)
+    out = {"total": {}, "by_group": {}, "by_week": {}}
+
+    def bump(d, k, state):
+        d.setdefault(k, {})
+        d[k][state] = d[k].get(state, 0) + 1
+
+    for s in snap_rows or []:
+        gid = str(s.get("game_id"))
+        grp = group_of(s.get("position"))
+        if gid not in final or grp is None or _num(s.get("defense_snaps")) <= 0:
+            continue
+        key = (gid, s.get("pfr_player_id"))
+        present = key in got
+        raw = got.get(key)
+        val = None if raw in (None, "") or (isinstance(raw, float) and math.isnan(raw)) else float(raw)
+        g = status.get(gid)
+        gstat = g["status"] if g else STATUS_COMPLETE      # an acknowledged thin game is still incomplete
+        state = classify_cell(value=val, row_present=present and val is not None, played=True, game_status=gstat)
+        if state == "pending" and g and g.get("phase") == "overdue":
+            state = "source_gap"
+        if present and val is not None and g and g.get("status") == STATUS_THIN:
+            # A stub row is not a normal row: in the five 2026 stub games every row is a sack row (pressures = sacks,
+            # and targets, completions, hurries, hits and missed tackles read 0 because PFR had not charted them yet).
+            # Its numbers are the source's, but they are not complete and its zeros are not confirmed zeros.
+            state = "stub_row"
+        wk = str(s.get("week"))
+        bump(out["total"], "all", state)
+        bump(out["by_group"], grp, state)
+        bump(out["by_week"], wk, state)
+    return out
+
+
+def kp_participation_counts(snap_rows, box_rows, punt_counts, proven_team_games) -> dict:
+    """Kickers (K) and punters (P) in the snap file, by the state of their FG-attempt or punt cell (classify_kp_cell).
+
+    snap_rows : dicts with game_id, week, team, position, pfr_player_id, st_snaps, and `gsis_id` when known.
+    box_rows  : {(gsis_id, week): fg_att} from the nflverse weekly box for kickers (a missing key = no box row).
+    punt_counts : {(gsis_id, week): punts} from play-by-play for punters; absent = no punt recorded.
+    proven_team_games : {(week, team)} team-games whose play-by-play is loaded (proof a punter's missing punts are zeros).
+    """
+    out = {"K": {}, "P": {}}
+    for s in snap_rows or []:
+        pos = s.get("position")
+        if pos not in ("K", "P"):
+            continue
+        played = played_from_snaps({"st_snaps": s.get("st_snaps")}) if s.get("st_snaps") not in (None, "") else None
+        wk, key = s.get("week"), (s.get("gsis_id"), s.get("week"))
+        if pos == "K":
+            present = key in box_rows and box_rows[key] is not None
+            state = classify_kp_cell(value=box_rows.get(key), row_present=present, played=played,
+                                     source_proven=present)
+        else:
+            n = punt_counts.get(key)
+            state = classify_kp_cell(value=n, row_present=n is not None, played=played,
+                                     source_proven=(wk, s.get("team")) in proven_team_games)
+        out[pos][state] = out[pos].get(state, 0) + 1
+    return out
 
 
 # ---- reading the Worker route (/api/position-season-stats) to confirm ranks recovered ----------------------

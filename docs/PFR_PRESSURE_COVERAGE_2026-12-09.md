@@ -2,10 +2,166 @@
 
 Scope: why `def_pressures` is missing for the latest NFL weeks, what a real coverage check, retry and alert look like, and what the visible ranks mean today. Read-only: public GET routes of the Worker, public nflverse files, and GitHub Actions logs. Nothing was run against production, no workflow was dispatched, no D1 read or write. Every number below is public football data (counts and game ids); no private data.
 
+## 0. Update after Keith's rulings (2026-12-09, read-only; nothing run against production)
+
+Keith's rulings on #1710: start in **report** mode and show the first real run before enforcement or alerts; investigate the root cause (week 12 first), name the five partial games, say what upstream published and when, and whether fuller data exists; track week 13; give a recovery ETA only with evidence; verify the refresh picks the games up and that stats and ranks recover; a partial load must read as partial; participation (not the stat) decides who played; confirmed zeros stay distinct from missing. Sections 1-8 below are the earlier report, with the corrections noted in 0.9; this section is the new material.
+
+### 0.1 First real run (the read-only check over the public files, 2026-12-09 10:20 UTC)
+
+`python3 pipelines/etl/scripts/check_pfr_coverage.py --season 2026` reads three public files (feed, schedule, snaps). It touches no D1, Worker, workflow or Discord. Result: **PARTIAL, alert, complete through week 11.**
+
+| Weeks | Final games | Complete | Flag |
+|---|---|---|---|
+| 1-11 | 163 | 163 | none (every side has 7 or more rows) |
+| 12 | 16 | 11 | **5 thin, all overdue** (first overdue Dec 1 01:00Z, last Dec 2 20:00Z) |
+| 13 | 14 | 1 | **13 missing, all still inside the normal lag** (due Dec 9 18:00Z for the 1 pm games, Dec 11 01:15Z for Monday night) |
+
+The alert reason is only the five week-12 games ("5 final game(s) still incomplete 120 h after kickoff"); week 13 is not alerted yet. The retry plan says: next check Wed Dec 9 19:00 UTC.
+
+What the **first real loader run** would add (proposed, not performed; needs Keith's go): the loader writes the same rows it writes today, then prints this verdict, writes it to the job summary, and appends `v1 verdict=partial games_final=... games_complete=... thin=5 missing=13 overdue=5 complete_through=11` to the `pfr_advstats` stamp detail. In `report` mode the stamp status stays `ok` (no change to what the Workbench shows); `enforce` is what stamps `partial`. See 0.8 for what it needs.
+
+### 0.2 Root cause, week 12: the five partial games
+
+| Game (away at home) | Kickoff (ET / UTC) | PFR id | Feed rows | First scraped by nflverse | Lag at scrape |
+|---|---|---|---|---|---|
+| GB at LA | Wed Nov 25, 8:00 pm / Nov 26 01:00Z | 202611250ram | GB 1, LA 1 | Sat Nov 28 12:00Z | 57-59 h |
+| CHI at DET | Thu Nov 26, 1:00 pm / 18:00Z | 202611260det | CHI 0, DET 3 | Sun Nov 29 12:00Z | 60-66 h |
+| PHI at DAL | Thu Nov 26, 4:30 pm / 21:30Z | 202611260dal | PHI 3, DAL 5 | Sun Nov 29 12:00Z | 56.5-62.5 h |
+| KC at BUF | Thu Nov 26, 8:20 pm / Nov 27 01:20Z | 202611260buf | KC 3, BUF 1 | Sun Nov 29 12:00Z | 52.7-58.7 h |
+| DEN at PIT | Fri Nov 27, 3:00 pm / 20:00Z | 202611270pit | DEN 1, PIT 2 | Mon Nov 30 12:00Z | 58-64 h |
+
+(Lag = hours from kickoff to the first nflverse run that found rows; the lower figure is the run before, which found nothing.)
+
+**What happened, step by step (from nflverse's own run logs, Nov 28 to Dec 9):**
+1. nflverse's scraper (`nflverse/nflverse-pfr`, `auto/update_adv_stats.R`) runs every 6 hours (00, 06, 12, 18 UTC). It asks for every finished game not yet listed in `scraped_games.csv` and keeps a game only when all four advanced tables (pass, rush, rec, def) come back with columns.
+2. For these five games the defense table came back with a few rows. The scraper accepted them, wrote them, and added the game to `scraped_games.csv` (all four stat types are listed for each of the five today). Games in that list are never requested again.
+3. **Every stub row is a sack row.** The 20 rows all have sacks of 0.5, 1 or 2 and pressures of 1, 1 or 2 (the sack, rounded up); targets, completions allowed, hurries, hits and missed tackles all read 0, and yards allowed is blank. Those zeros are not real: PFR had not charted the defense yet. A normal row has real values in those columns.
+4. Upstream knows. `nflverse/nflverse-pfr` issue 48 ("Holiday and Off-Schedule games do not have complete defensive data", opened Dec 8, still open, filed by a third party) lists these same five games with these same row counts plus 18 older ones, says the PFR box scores do have the full tables, guesses the games were scraped before PFR finished charting the defense, and asks for a re-scrape. I confirmed the counts and the pattern from the public files (below); I did not open PFR pages.
+
+**The pattern, checked across 2018-2026 from the public files:** games with a side under 6 rows (my threshold; issue 48 says 23 from 2023 on, counting up to 6): 2018-2022 none; 2023 5; 2024 6; 2025 5; 2026 5. All 21 were played on a Wednesday, Thursday, Friday or Saturday (Thanksgiving week, the Christmas games, the Brazil Friday opener, the late-season Saturdays); none on a Sunday or Monday. Regular-week Thursday games are fine (2026 weeks 1-11 and week 13's KC-LA all complete). The 2025 stubs are still stubs in the file nflverse rebuilt on Feb 11, 2026, so **a stub does not heal by itself.**
+
+**Is it our load? No.** The loader calls `nflreadpy.load_pfr_advstats(seasons, stat_type="def")`, which reads `nflverse-data/pfr_advstats/advstats_week_def_2026` (csv, parquet and rds all hold the same 5,079 rows, regular season only); no URL, filename, season-type or filter bug. Our D1 holds exactly the feed: all 20 stub player-games are in D1 with the stub values (checked through the public `GET /api/player-weekly-box`, 20 of 20).
+
+**A consequence nobody had flagged:** because the loader writes what the feed says, D1 now holds **20 player-games whose pressures are understated** (a sack counted as the whole pressure total) and whose `def_completions_allowed` and `def_missed_tackles` are **0 rather than missing**. That breaks "never record a missing stat as zero", inherited from upstream. It is decision 5 below, with the repair as a proposal.
+
+### 0.3 What upstream published, and when (asset timestamps)
+
+| File | Last updated (UTC) | Size / rows |
+|---|---|---|
+| `pfr_advstats/advstats_week_def_2026` (.csv, .parquet, .rds) | **Sun Dec 6 12:01** (the release asset has not changed since) | csv 586,458 bytes, 5,079 rows |
+| `pfr_advstats/advstats_season_def.*` and `_2026.rds` (PFR's season page) | Wed Dec 9 06:01 | 895 rows for 2026, 866 players |
+| `snap_counts/snap_counts_2026` | Tue Dec 8 12:01 | 18,018 rows, through week 13 |
+| `stats_player/stats_player_week_2026` | Wed Dec 9 10:02 | through week 13 |
+| `nflverse-pfr` raw `advstats_raw/scraped_games.csv`, `advstats_game.rds` | Dec 6 12:01 | 2,407 games, each with all four stat types |
+
+The asset is replaced in place, so there is no older version to diff; history comes from nflverse's run logs (kept for the last 46 runs, from Nov 28) and our own refresh logs.
+
+### 0.4 Is there fuller data we are missing?
+
+- **Another filename, format or tag: no.** The week files in other formats are identical; the raw scrape holds the same stubs.
+- **PFR's season table: yes, in aggregate.** nflverse also publishes PFR's season-level defense table (`advstats_season_def`), refreshed Dec 9 06:01. It counts every game played (its games-played column equals the scheduled games played for all 32 teams, so it includes week 13 and the five stub games). Its pressure totals total **3,488 against 3,173 in the weekly feed: 315 pressures (9.9%) are in the season table but not in the weekly rows.** As a check on trust: for the 101 players on the four teams whose weekly feed is complete (no week-13 game), the two agree exactly for 100 and differ by 1 for one; across all 838 matched players 678 agree exactly, 153 are higher in the season table, 7 are lower by 1 or 2 (PFR corrections). So the totals are real, but they are **season totals only**: they cannot say which week the missing pressures came in, and only a player with exactly one missing game gets an exact value. I would use it as a cross-check, not as a source for weekly ranks (decision 4).
+- **PFR directly (the game pages): not opened.** Their terms limit automated access and nflverse's own season scrape was blocked by PFR until it moved to a paid proxy on Nov 28 (nflverse-pfr issue 44); issue 48's author says the full tables are on the game pages.
+- **Same player-game in another nflverse file:** the snap, box and play-by-play files are complete for all five games, so participation is known for every one of them (0.6).
+
+### 0.5 Week 13 and the weeks after: what to expect, and when
+
+Publication lag, from the logs for weeks 12 and 13 (17 games with an exact window: not there at the earlier run, there at the later): **every game appeared 52.7 to 72 hours after kickoff, in the next six-hourly nflverse run.**
+
+| Slot (week 12 / 13 evidence) | Not there at | There at |
+|---|---|---|
+| Sunday 1 pm games (6 games, week 12) | 66 h (Wed 12:00Z) | 72 h (Wed 18:00Z) |
+| Sunday 4 pm games (3 games) | 62.6-62.9 h | 68.6-68.9 h (Wed 18:00Z) |
+| Sunday night (1 game) | 58.7 h | 64.7 h (Wed 18:00Z) |
+| Monday night (week 12) | 52.8 h | 58.8 h (Thu 12:00Z) |
+| Regular Thursday night (week 13 KC-LA) | 52.8 h | 58.8 h (Sun Dec 6 12:00Z) |
+| Off-schedule games (the five stubs) | 52.7-60 h | 58-66 h, **thin** |
+
+Applying that to week 13 (one week of exact evidence, so a pattern, not a promise):
+
+| Week-13 games | Expected in the feed | Our refresh sees it |
+|---|---|---|
+| 12 Sunday-slate games (kickoffs Dec 6 18:00Z to Dec 7 01:20Z) | **Wed Dec 9, the 18:00Z nflverse run (about 18:05Z)** | Wed evening only if our Wednesday run starts after about 18:10Z; otherwise Mon Dec 14 05:00Z, or sooner with a retry run |
+| Monday night DAL-SEA (Dec 8 01:15Z) | **Thu Dec 10, the 12:00Z run** | Mon Dec 14 05:00Z, or a Thursday retry run after 12:10Z |
+
+Our Wednesday refresh slot is 11:00Z, and GitHub has started it between about 13:25Z and 20:22Z over the last 11 weeks (earlier measurement; today's has not started yet). **So it may or may not start after nflverse's 18:00Z landing**: if it starts earlier, week 13 waits for Monday Dec 14 05:00Z. That is the reason for the retry slots.
+
+**Week 12's five stub games: no ETA** (nothing re-scrapes them; evidence in 0.2). **Next checks: Wed Dec 9 19:00Z, Thu Dec 10 13:00Z.**
+
+Weeks 14 and later (same rule: kickoff plus 53 to 72 h, rounded up to the next 00/06/12/18Z run):
+
+| Week | Games and kickoff (ET) | Expected in the feed (UTC) | Stub risk |
+|---|---|---|---|
+| 14 | TNF MIN at NE Thu Dec 10 8:15 pm | Sun Dec 13 12:00 | low (regular Thursday) |
+| 14 | 13 Sunday games Dec 13 | Wed Dec 16 18:00 | low |
+| 14 | MNF PIT at JAX Dec 14 | Thu Dec 17 12:00 | low |
+| 15 | TNF SF at LAC Thu Dec 17 | Sun Dec 20 12:00 | low |
+| 15 | **Saturday SEA at PHI, CHI at BUF Dec 19** | about Mon Dec 21 to Tue Dec 22 | **high** (Saturday games are on the stub list) |
+| 15 | 12 Sunday games Dec 20, MNF Dec 21 | Wed Dec 23 18:00, Thu Dec 24 12:00 | low |
+| 16 | **Thursday HOU at PHI Dec 24; Friday GB at CHI, BUF at DEN, LA at SEA Dec 25** | about Sun Dec 27 to Mon Dec 28 | **high** (Christmas games) |
+| 16-17 | Sunday and Monday games; TNF BAL at CIN Thu Dec 31 | the usual Wed and Thu runs (Sunday Jan 3 for the Thursday game) | low (Dec 31 Thursday: medium) |
+
+### 0.6 Participation: who played, and zero versus missing
+
+**Rule (implemented in `lib/pfr_coverage.py`, tested):** "played" comes from snap counts, never from the stat. A played player with no pressure, field-goal attempt or punt is a **confirmed zero only when the stat's own source covers that game**; otherwise it is missing (NULL), never 0. A player with no participation evidence is missing, never 0. A row from a stub game is a `stub_row`: an understated value, not a confirmed zero.
+
+**Source and join, verified on the current data** (`python3 pipelines/etl/scripts/check_pfr_participation.py`):
+- Defenders: nflverse snap counts (`defense_snaps` above 0). 193 of 193 final games have snaps. 921 defenders with snaps; 917 (99.6%) map to an MFL id through the pfr id (the same chain the Worker uses: snap `pfr_id` to `player_id_map`); feed rows 5,073 of 5,079 map to a gsis id.
+- Kickers and punters: nflverse snap counts, `st_snaps` above 0 for position K or P. All 777 K/P snap rows map to an MFL id. A kicker with no attempt and a punter with no punt both have special-teams snaps.
+
+**Counts on the current data** (every defender-game with defensive snaps above 0 in a final game; 7,517):
+
+| State | Meaning | Defenders | DL | LB | DB |
+|---|---|---|---|---|---|
+| value | feed row, pressures above 0 | 1,981 | 1,061 | 688 | 232 |
+| confirmed_zero | feed row, pressures 0 | 3,026 | 263 | 814 | 1,949 |
+| stub_row | row from a stub game (understated) | 20 | 7 | 11 | 2 |
+| not_listed | complete game, played, no feed row: **missing, not zero** | 1,811 | 1,111 | 361 | 339 |
+| pending | game not due yet (week 13) | 504 | 178 | 144 | 182 |
+| source_gap | stub game, overdue (week 12): the rest of the roster | 175 | 58 | 46 | 71 |
+
+By week: week 11 (complete): 150 value, 232 confirmed zero, 146 not listed. Week 12: 120 value, 192 confirmed zero, 20 stub rows, 122 not listed, 175 source gap. Week 13: 4 value, 29 confirmed zero, 7 not listed, 504 pending.
+
+| Position | Played (snaps above 0) | value | confirmed_zero | missing |
+|---|---|---|---|---|
+| Kickers | 391 | 352 (at least one FG attempt) | **39** (played, no attempt; the nflverse box row carries an explicit 0) | 0 |
+| Punters | 386 | 378 | **8** (played, no punt) | 0 |
+
+The 8 punter zero-games all show special-teams snaps (4 to 7 for the seven without a box row); **play-by-play shows no punt by their team in that game and the play-by-play for that team-game is loaded**, so they are confirmed zeros. 7 of the 8 have no row in the nflverse box at all, so the Worker, which counts a game only when a box row exists, does not count those games today. The rule above and `classify_kp_cell` handle it; making the Worker use it is a separate approved change (decision 6). Defender side of the same gap: 743 of the 7,517 defender-games (9.9%) have snaps but no nflverse box row, so they are also not counted as games today; the Worker already returns `snap_games` per player for this.
+
+`not_listed` (1,811, 24%) stays missing. This is decision 3 of the earlier report, unchanged: the feed lists only players with a tracked event, 4 of the 1,221 unlisted player-games in weeks 1-11 had a sack or hit, so zero is very probably right, but it is Keith's call and it decides who can be ranked.
+
+### 0.7 Replay: when the games arrive, do the refresh, stats and ranks recover?
+
+`python3 pipelines/etl/scripts/replay_pfr_recovery.py` (public files in, local SQLite out; no network, D1 or workflow). It runs the **real loader** (`upsert_def_weekly`), the **real coverage step** (`_coverage_after_def`, the text the workflow stamps), the **real Worker builder** (`buildGroups`, run by node) and the app's full/partial/none rule. The games missing today have nothing to load, so it **rewinds week 11** (published and complete): removes it, cuts five week-10 games to stub sizes, loads that, then publishes it back in two steps. Validation of the replica against production: loading today's feed reproduces the live route's rank counts exactly (DB 77 full / 242 partial / 56 none, DL 27 / 308 / 39; LB 26 / 130, 2 fewer in the none bucket because the id-map pool differs by 2 players).
+
+| Step | Feed rows | Verdict | Stamp (enforce) | Ranked DL / LB / DB |
+|---|---|---|---|---|
+| A: week 11 unpublished, 5 stub games | 4,195 | partial, complete through 9, alert | `partial`: `v1 verdict=partial games_final=163 games_complete=145 thin=5 missing=13 overdue=17 complete_through=9` | 21 / 30 / 65 |
+| B: week 11 arrives, stubs stay | 4,581 | partial, complete through 9, alert | `partial`: `... games_complete=158 thin=5 missing=0 overdue=5 complete_through=9` | 53 / 73 / 148 |
+| C: stubs filled upstream | 4,710 | **complete through 11, no alert** | `ok`: `v1 verdict=complete games_final=163 games_complete=163 ... complete_through=11` | **68 / 78 / 184** |
+
+- The refresh picks the new games up: 366 values arrive in step B and 122 in step C, none overwritten, nothing written as zero.
+- Ranks recover: DL +47, LB +48, DB +119 ranked, no player lost a rank (`recovery_check` true for all three), and step C equals the independent full-pool count in section 2 Q4 (68 / 78 / 184).
+- **Step B is the point:** a week can arrive while stub games stay, and then the rank gain is partial for as long as the stubs stay. The verdict says so (partial, alert) instead of reading `ok`.
+- A partial load is visibly partial in four places: the log and job summary (`PFR defense feed coverage: PARTIAL - ALERT`), the stamp detail (`verdict=partial ...`), `etl_runs` status `partial` in enforce mode, and the one alert issue.
+
+### 0.8 What the first real loader run needs from Keith (proposed; nothing done)
+
+1. Review and merge draft #1710 (or approve dispatching from the branch; a branch dispatch would still run branch code against production secrets, so it is a production action either way).
+2. Set repository variable `PFR_COVERAGE_MODE=report`. Leave `PFR_COVERAGE_ALERT` unset (no alert issue yet), `ALERT_DISCORD_ENABLED` unset.
+3. A go for the run itself: the loader writes D1, and public data writers are paused (#1455). Suggested timing: after the 18:00Z nflverse run lands (check the asset's `updated_at` is after Dec 6 12:01Z, about 18:10Z), then `gh workflow run nflverse-stats-refresh.yml -f retry_only=true`. Expected: week 13 rows for 12 games arrive (about 360 to 400 rows in `nfl_player_weekly`, about the same in `nfl_player_weekly_ext`), one `etl_runs` stamp, the stat-rank rebuild follows; verdict still partial (5 stubs overdue, DAL-SEA missing) in `report` mode, status stays `ok`. Alternatively wait for the scheduled Monday Dec 14 05:00Z run, which needs only items 1 and 2.
+4. What to look at afterwards: the stamp detail, the job summary and `check_pfr_coverage.py`; then decide enforcement and the alert.
+
+### 0.9 Corrections to the earlier sections
+
+- Q2 said the 11 Sunday games landed in nflverse's Dec 2 18:00Z run: it was **10 Sunday-slate games** (the Monday-night game followed Dec 3 12:00Z, as written).
+- `played_from_snaps` read only short column names (`def`, `def_snaps`) and so called every defender in the real snap file "did not play" (`defense_snaps`); fixed and tested with the real names. No production path used it.
+- The Q1 table's "thin" week-12 games and the 20 stub rows are now explained in 0.2.
+
 ## 1. Plain English
 
 - **The gap is upstream, not ours.** Our load matches the source row for row. nflverse has not published most of week 13 (1 of 14 games) and five of week 12's 16 games are in the source only as 1 to 5 stub rows, not the ~15 per team a real game has.
-- **Week 13 should mostly arrive today, Wednesday Dec 9, between about 12:00 and 18:00 UTC** (the Monday-night game a day later). That is the pattern in every one of the 12 weeks this season. We only see it after our own refresh runs after that, which is likely this afternoon or evening, otherwise **Monday Dec 14**.
+- **Week 13 should mostly arrive today, Wednesday Dec 9, in nflverse's 18:00 UTC run** (the Monday-night game Thursday around 12:00 UTC). That is the exact pattern of week 12 and of week 13's Thursday game (see 0.5). We only see it after our own refresh runs after that, which is possible this evening if the Wednesday run starts late, otherwise **Monday Dec 14**.
 - **The five week-12 stub games will most likely never fill in.** nflverse never re-fetches a game it has marked done, and the finished 2025 season still carries five stub games ten months later (four of them in Thanksgiving week, as now). Anyone who played in those games will keep a dash for pressures unless upstream is fixed or Keith rules otherwise.
 - **The job said "success" the whole time** because nothing checks completeness. The live stamp today reads `pfr_advstats ok` with detail `2026`.
 - **The ranks visible today are internally consistent but not representative.** Only 77 of 375 defensive backs get a pressures rank, and they are mostly players with fewer games. Seven of the ten leaders over weeks 1-11 have no rank today.
@@ -45,7 +201,7 @@ Evidence the gap is upstream: nflverse's own scraper (`nflverse/nflverse-pfr`, `
 
 Measured from our 94 refresh logs (the row count each run saw) and nflverse's own scrape logs:
 
-- The bulk of a week (about 90% of its rows) first appears **Tuesday evening to Wednesday midday UTC**, in each of weeks 1-11 (the first of our runs holding it started Wed 13:25 to 20:22 UTC, roughly 32 to 39 hours after the Monday-night game; that bounds the landing, it does not time it). For week 12, the 11 Sunday games were scraped in nflverse's **Wed Dec 2 18:00 UTC** run (its 12:00 run found nothing).
+- The bulk of a week (about 90% of its rows) first appears **Tuesday evening to Wednesday midday UTC**, in each of weeks 1-11 (the first of our runs holding it started Wed 13:25 to 20:22 UTC, roughly 32 to 39 hours after the Monday-night game; that bounds the landing, it does not time it). For week 12, the 10 Sunday-slate games were scraped in nflverse's **Wed Dec 2 18:00 UTC** run (its 12:00 run found nothing).
 - The Monday-night game follows a day later (Thu Dec 3 12:00 UTC for week 12). The Thursday-night game lands about 2.5 days after kickoff (week 13's KC-LA: Sun Dec 6 12:00 UTC).
 - nflverse polls every 6 hours (00, 06, 12, 18 UTC); our job's cron is Mon/Tue/Wed only, and GitHub starts it hours late (the Wednesday 11:00 slot actually started between 13:25 and 20:22 UTC in the last 11 weeks).
 
@@ -53,7 +209,7 @@ Expectation, stated as a pattern, not a promise (nflverse and PFR publish no sch
 
 | Item | Expected in the feed | Visible to the 2.0 app |
 |---|---|---|
-| Week 13, 12 Sunday games + Thursday's | Wed Dec 9, 12:00-18:00 UTC | the Wednesday refresh if it starts after that; else Mon Dec 14 |
+| Week 13, 12 Sunday-slate games | Wed Dec 9, 18:00 UTC run (see 0.5) | the Wednesday refresh if it starts after about 18:10Z; else Mon Dec 14 |
 | Week 13, Monday night DAL-SEA | Thu Dec 10, 12:00-18:00 UTC | Mon Dec 14 unless a retry runs |
 | Week 12, the 5 stub games | **no reliable ETA; likely never** | stays a dash |
 
@@ -166,11 +322,30 @@ The feed behaves as if it lists a player when he has a tracked event (target, pr
 - `pipelines/etl/scripts/check_pfr_coverage.py`: read-only command line (feed check, retry gate, route pool).
 - `pipelines/etl/scripts/fetch_pfr_advstats.py`: opt-in coverage step after the rows are written (`--coverage off|report|enforce`; default off).
 - `.github/workflows/nflverse-stats-refresh.yml`: exit code 4 stamps `partial`; retry gate and `retry_only`; alert step. All off unless repository variables are set; no cron slot added.
-- Tests: `pipelines/etl/scripts/test_pfr_coverage.py` (fixture of public counts, no network), `tests/pfr_coverage_workflow.test.mjs`.
+- `pipelines/etl/scripts/check_pfr_participation.py`: read-only participation counts (defenders, kickers, punters) and the id-join check.
+- `pipelines/etl/scripts/replay_pfr_recovery.py`: the local replay (real loader, coverage step and Worker builder on a throw-away SQLite replica).
+- Tests: `pipelines/etl/scripts/test_pfr_coverage.py` (fixture of public counts, no network), `tests/pfr_coverage_workflow.test.mjs`, `tests/pfr_def_pressures_recovery.test.mjs` (the Worker's builder: missing stays missing, recovers when the game arrives).
 
 ## 8. Decisions needed
 
-1. **Turn the check on (recommended): `PFR_COVERAGE_MODE=report` and `PFR_COVERAGE_ALERT=1` after merge.** It opens one alert for the five stub games.
-2. **The five stub games:** (a) acknowledge them and keep the dash for those players, (b) ask nflverse upstream to re-scrape them, (c) fill from another source (not designed). Recommend (b) then (a).
-3. **Players PFR does not list in a published game** (about a third of linemen): keep them missing (no zero), or treat a game that is complete in the feed plus snaps above 0 as zero pressures. The data says zero is very probably right (4 of the 1,221 unlisted player-games in weeks 1-11 had a sack or hit), but it changes who gets a rank and is a league-fairness call. Recommend: keep missing for now; revisit after one clean week of the check.
-4. **Add the six retry slots** (Wed 19:00 to Sun 13:00 UTC), editing the schedule test deliberately. Recommend yes; without them Thursday arrivals wait until Monday.
+Ruled by Keith 2026-12-09: **start in report mode; show the first real run before enforcement or alerts** (decision 1 below, narrowed accordingly).
+
+1. **Turn the check on in report mode** (`PFR_COVERAGE_MODE=report`, no alert, no enforcement). Recommended, after review and merge of #1710. Enforcement and `PFR_COVERAGE_ALERT=1` come after he has seen a real run (0.8).
+2. **The five stub games:** (a) acknowledge them and keep the gap, (b) support the upstream re-scrape request in `nflverse/nflverse-pfr` issue 48 (a public comment under his account: his call, not made here), (c) fill from another source (not designed). Recommend (b) then (a). Without a re-scrape they stay stubs.
+3. **Players PFR does not list in a complete game** (1,811 defender-games, 24%): keep them missing, or count them as zero pressures when snaps show he played. Recommend keep missing for now. Unchanged from the earlier report.
+4. **Use PFR's season totals?** As a cross-check only (recommended), or to fill season totals for ranks. It cannot assign a week.
+5. **The 20 stub rows already in D1** (5 games, pressures = sacks, zeros for targets, completions and missed tackles): (a) leave them, (b) keep stub rows out of the loader from now on and null the 20 existing player-games. Recommend (b); the repair is below and is a D1 write.
+6. **Participation in the app and Worker** (a separate approved change, not in this PR): count a game from snaps when there is no box row (7 punter-weeks, 743 defender-games), and treat an absent K/P stat as a confirmed zero only when the source is proven loaded (`classify_kp_cell`).
+7. **Add the six retry slots** (Wed 19:00, Thu 13:30, Thu 19:00, Fri, Sat, Sun 13:00 UTC), editing the schedule test deliberately. Recommend yes; this week shows why: the scheduled Wednesday run can start before nflverse's 18:00Z run, and then week 13 waits until Monday.
+
+## 9. Proposal only: quarantine and repair of the 20 stub player-games (needs decision 5 and a go; #1455 pause applies)
+
+Order matters: the loader would re-write the stub rows on the next run, so the loader must skip rows of thin games first (a small opt-in change to `fetch_pfr_advstats.py`, not made here), then the repair:
+
+```bash
+wrangler d1 execute ups-mfl-db --remote --json --command "UPDATE nfl_player_weekly SET def_missed_tackles=NULL, def_missed_tackle_pct=NULL, def_completions_allowed=NULL, def_passer_rating_allowed=NULL, def_yards_allowed=NULL, def_pressures=NULL WHERE season=2026 AND week=12 AND gsis_id IN ('<the 20 gsis ids>')"
+wrangler d1 execute ups-mfl-db --remote --json --command "UPDATE nfl_player_weekly_ext SET def_targets=NULL WHERE season=2026 AND week=12 AND gsis_id IN ('<the 20 gsis ids>')"
+```
+
+Expected: 20 rows changed in `nfl_player_weekly` and at most 20 in `nfl_player_weekly_ext`, found by the primary key (season, week, gsis_id), so about 40 rows read. The 20 ids are the pfr players in the five stub games, mapped to gsis through the id map (public). Measure `rows_read` and run `EXPLAIN QUERY PLAN` before any run, as the D1 rules require. After it, those 20 players show week 12 pressures as missing (partial) instead of an understated value, until the games are re-scraped. The same stub pattern exists in 2023-2025 (16 games); not examined here.
+

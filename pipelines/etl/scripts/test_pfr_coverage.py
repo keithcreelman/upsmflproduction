@@ -171,9 +171,49 @@ check(pc.classify_cell(value=None, row_present=False, played=None, game_status="
 produced = {pc.classify_cell(value=None, row_present=False, played=p, game_status=s)
             for p in (True, False, None) for s in ("complete", "thin", "missing", None)}
 check("confirmed_zero" not in produced and "value" not in produced, "an absent row can never come out as a value or a zero: %r" % produced)
+check(pc.classify_cell(value=None, row_present=False, played=False, game_status="complete") == "did_not_play", "a snap row with no snaps: he did not play, no game")
+# the public nflverse snap file's own column names (a former version only knew short aliases and called every defender "did not play")
+check(pc.played_from_snaps({"offense_snaps": "0", "defense_snaps": "12", "st_snaps": "0"}) is True
+      and pc.played_from_snaps({"offense_snaps": "55", "defense_snaps": "0", "st_snaps": "2"}) is True
+      and pc.played_from_snaps({"offense_snaps": "0", "defense_snaps": "0", "st_snaps": "0"}) is False
+      and pc.played_from_snaps({"offense_snaps": "", "defense_snaps": "nan", "st_snaps": None}) is False,
+      "snaps: the real column names count, strings and blanks are read safely")
 check(pc.played_from_snaps(None) is None and pc.played_from_snaps({"off": 0, "def": 0, "st": 5}) is True
       and pc.played_from_snaps({"off": 0, "def": 0, "st": 0}) is False and pc.played_from_snaps({"st_snaps": 4}) is True,
       "snaps: a row with special-teams snaps is participation; no row is unknown, never False")
+
+# 7b. kickers and punters: participation from special-teams snaps, the stat's own source decides zero ---------------
+K = pc.classify_kp_cell
+check(K(value=2, row_present=True, played=True, source_proven=True) == "value", "K/P: a reported number is a value")
+check(K(value=0, row_present=True, played=True, source_proven=True) == "confirmed_zero", "K: an explicit 0 attempts in the box row is a confirmed zero (played, no attempt)")
+check(K(value=None, row_present=False, played=True, source_proven=True) == "confirmed_zero", "P: played, play-by-play loaded for his team-game, no punt: confirmed zero")
+check(K(value=None, row_present=False, played=True, source_proven=False) == "not_loaded", "P: played but the play-by-play is not loaded for his team-game: missing, not zero")
+check(K(value=None, row_present=False, played=None, source_proven=True) == "unknown_participation", "K/P: no snap row at all: unknown, never zero, even with a loaded source")
+check(K(value=None, row_present=False, played=False, source_proven=True) == "did_not_play", "K/P: a snap row with no snaps: no game")
+kp_out = {K(value=None, row_present=False, played=p, source_proven=sp) for p in (True, False, None) for sp in (True, False)}
+check("value" not in kp_out, "an absent stat row can never come out as a value")
+check(not any(K(value=None, row_present=False, played=p, source_proven=sp) == "confirmed_zero" for p in (None, False) for sp in (True, False)),
+      "no participation evidence never becomes a zero")
+snap_k = [dict(game_id="g1", week=1, team="AAA", position="K", pfr_player_id="k1", st_snaps="6", gsis_id="00-K1"),
+          dict(game_id="g1", week=1, team="AAA", position="P", pfr_player_id="p1", st_snaps="5", gsis_id="00-P1"),      # held for kicks, never punted
+          dict(game_id="g1", week=1, team="BBB", position="P", pfr_player_id="p2", st_snaps="6", gsis_id="00-P2"),      # punted 4 times
+          dict(game_id="g2", week=2, team="AAA", position="K", pfr_player_id="k1", st_snaps="4", gsis_id="00-K1"),      # kicked nothing, box says 0
+          dict(game_id="g2", week=2, team="AAA", position="P", pfr_player_id="p1", st_snaps="3", gsis_id="00-P1"),      # team-game not loaded in PBP
+          dict(game_id="g3", week=3, team="AAA", position="K", pfr_player_id="k1", st_snaps="4", gsis_id=None)]         # no id mapping, no box row
+kp_counts = pc.kp_participation_counts(snap_k, {("00-K1", 1): 3.0, ("00-K1", 2): 0.0}, {("00-P2", 1): 4}, {(1, "AAA"), (1, "BBB")})
+check(kp_counts == {"K": {"value": 1, "confirmed_zero": 1, "not_loaded": 1}, "P": {"confirmed_zero": 1, "value": 1, "not_loaded": 1}},
+      "K/P counts by state: %r" % kp_counts)
+dsnaps = [dict(game_id="g1", week=1, pfr_player_id="d%d" % i, position="DE", defense_snaps=str(40 - i)) for i in range(5)] + \
+         [dict(game_id="g1", week=1, pfr_player_id="s1", position="S", defense_snaps="0"),
+          dict(game_id="g9", week=9, pfr_player_id="d0", position="DE", defense_snaps="30")]
+dfeed = [dict(game_id="g1", pfr_player_id="d0", def_pressures="2"), dict(game_id="g1", pfr_player_id="d1", def_pressures="0")]
+dgroup = lambda pos: {"DE": "DL", "S": "DB"}.get(pos)  # noqa: E731
+dc = pc.def_participation_counts(dsnaps, dfeed, {"games": []}, {"g1"}, dgroup)
+check(dc["total"] == {"all": {"value": 1, "confirmed_zero": 1, "not_listed": 3}}, "defender states in a complete game (the g9 game is not final, the 0-snap safety is not counted): %r" % dc["total"])
+dc2 = pc.def_participation_counts(dsnaps, dfeed, {"games": [{"game_id": "g1", "status": "thin", "phase": "overdue", "acknowledged": False}]}, {"g1"}, dgroup)
+check(dc2["total"]["all"] == {"stub_row": 2, "source_gap": 3}, "an overdue thin game: its rows are stub rows (not values, not confirmed zeros) and absent rows a source gap, never zero: %r" % dc2["total"])
+dc3 = pc.def_participation_counts(dsnaps, dfeed, {"games": [{"game_id": "g1", "status": "missing", "phase": "within_lag", "acknowledged": False}]}, {"g1"}, dgroup)
+check(dc3["total"]["all"].get("pending") == 3 and "confirmed_zero" in dc3["total"]["all"], "inside the normal lag: pending")
 
 # 8. reading the Worker route's pool ----------------------------------------------------------------------------
 pool = [{"mfl_id": "1", "games": 3, "s": {"def_pressures": 5}},
