@@ -332,13 +332,15 @@
       '<div class="ex">' + esc("None of them will run" + (w && w.next_bbid_run_label ? " " + w.next_bbid_run_label : "") + "." + (unsentN ? " Bids you haven’t submitted are discarded too." : "")) + "</div>" +
       btn("mkclearyes", "btn pri blk", m.busy ? " disabled" : "", esc(m.busy ? "Withdrawing…" : "Withdraw all")) + btn("mkclearno", "btn blk", m.busy ? " disabled" : "", "Keep them") + "</div>"
       : btn("mkclearall", "btn blk mkclearbtn", m.busy ? " disabled" : "", "Withdraw all bids");
+    var fit = fitPlan(S, fitGroups(S, { noDrafts: true })), fitRow = {}; fit.rows.forEach(function (r) { fitRow[r.round] = r; });
     return runs + clear + rosterCheck(S, shown) + shown.map(function (g) {
       // Keith 2026-12-04: each group can be copied (a new group with the same bids, opened on the bid sheet to adjust) or deleted (asked once)
       var acts = '<span class="mkgacts">' + btn("mkedit", "link", ' data-v="' + g.round + '"', "Edit") + btn("mkcopy", "link", ' data-v="' + g.round + '"' + (newRound(S) ? "" : " disabled"), "Copy") +
         btn("mkdelask", "link", ' data-v="' + g.round + '"' + (m.busy ? " disabled" : ""), "Delete group") + "</span>";
       var ask = m.delAsk === g.round ? '<div class="mkdel">' + (m.delNote ? '<div class="sm warn">' + esc(m.delNote) + "</div>" : "") + "<b>" + esc("Delete group " + g.round + " (" + g.picks.length + (g.picks.length === 1 ? " bid" : " bids") + ") from MFL?") + "</b>" +
         btn("mkdelyes", "btn pri blk", ' data-v="' + g.round + '"' + (m.busy ? " disabled" : ""), esc(m.busy ? "Deleting…" : "Delete group " + g.round)) + btn("mkdelno", "btn blk", m.busy ? " disabled" : "", "Keep it") + "</div>" : "";
-      return '<div class="card rows"><div class="mkgh"><b>Group ' + g.round + "</b>" + acts + "</div>" + ask + g.picks.map(function (p) { return pickLine(S, p); }).join("") + "</div>";
+      var fr = fitRow[g.round], note = fr && fr.bad && m.delAsk !== g.round ? fitHeldNote(S, fr) : "";   // Keith 2026-12-09: a saved group that may not fit says so; withdrawing it is its own tap
+      return '<div class="card rows"><div class="mkgh"><b>Group ' + g.round + "</b>" + acts + "</div>" + ask + note + g.picks.map(function (p) { return pickLine(S, p); }).join("") + "</div>";
     }).join("") + '<div class="mu sm mkpad">Only one bid in each group can win; MFL tries them in the order shown. Each group is a separate pickup.</div>';
   }
   function screen(S, h) {
@@ -379,9 +381,9 @@
     if (!cartRounds(S).length) S.mk.cart = null;
   }
   // Before sending: every draft's group on MFL must still be what it was when the draft began. Returns the rounds that changed (marked).
-  function cartStale(S, now) {
+  function cartStale(S, now, only) {   // only: the drafts about to be sent (null = every draft)
     var out = [];
-    cartRounds(S).forEach(function (r) { var d = draftOf(S, r), cur = picksOf(now, r); if (!samePicks(cur, d.base)) { d.stale = true; d.mflNow = copyPicks(cur); out.push(r); } });
+    cartRounds(S).forEach(function (r) { if (only && only.indexOf(r) < 0) return; var d = draftOf(S, r), cur = picksOf(now, r); if (!samePicks(cur, d.base)) { d.stale = true; d.mflNow = copyPicks(cur); out.push(r); } });
     return out;
   }
   // "Review" on a group that changed on MFL: the draft starts again from MFL's group as it is now (the owner's version is kept to edit)
@@ -565,10 +567,10 @@
   // -> { room, blocked: [{ round, pid, over, drop }], unknown: bool, worstAfter: number|null }; room null = cap room not known (nothing blocked)
   // groups: what is being sent (each bid judged alone); plan: every group the owner will hold once it is sent (the worst case) — MFL's groups with
   // the sheet's changes in place (planWithSheet)
-  function planWithSheet(S) {
+  function planWithSheet(S, only) {   // only: the drafts being sent (null = every draft); the rest are not on MFL, so they are not in the plan
     var snap = cartSnapshot(S), out = {};
     heldGroups(S).forEach(function (g) { out[g.round] = { round: g.round, picks: g.picks }; });
-    Object.keys(snap).forEach(function (k) { out[int(k)] = { round: int(k), picks: snap[k].work }; });
+    Object.keys(snap).forEach(function (k) { if (only && only.indexOf(int(k)) < 0) return; out[int(k)] = { round: int(k), picks: snap[k].work }; });
     return Object.keys(out).map(function (k) { return out[k]; }).filter(function (g) { return g.picks.length; }).sort(function (a, b) { return a.round - b.round; });
   }
   function capCheck(S, groups, plan) {
@@ -607,6 +609,93 @@
     var dup = w.twice.map(function (id) { var d = S.model && S.model.byId[id]; return (d ? d.name : "Player " + id) + " is the drop in more than one group; he can only be dropped once."; });
     var cw = capWorst(S, groups);
     return '<div class="mkchk' + (over || dup.length || / warn"/.test(cw) ? " warn" : "") + '"><b>' + esc(head) + '</b><div class="mu sm">' + esc(sub) + "</div>" + cw + dup.map(function (x) { return '<div class="sm">' + esc(x) + "</div>"; }).join("") + "</div>";
+  }
+  // ---- Keith 2026-12-09 (blind-bid safeguard, decisions file §2): does each group fit if the groups before it win? ----
+  // Groups are judged in round order (MFL tries them in the order shown). Group N is put together with the groups before it that will be in play, and the
+  // worst-case walkers above run over them: roster (worstCase: a group adds one unless EVERY bid in it names an active drop nobody else uses, so a shared
+  // drop frees one spot and an IR or taxi drop none) against the limit by date (bidMax: 35 until the contract deadline, 30 from it), and cap (capWorstAfter:
+  // each drop's relief, exact up to 20,000 combinations). In play = every group MFL holds, and every draft that fits: a draft that doesn't fit is not being
+  // sent, so later groups are not judged against it. Cap keeps three answers apart (capGap): "over" is verified, "wait" the cut prices are still loading,
+  // "unverified" they couldn't be had. A figure that fits even with no drop relief counted is a verified fit.
+  function usd(n) { var v = Math.round(Math.abs(Number(n) || 0)); return "$" + String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
+  function groupsText(rs) {   // [1,2,3,4] "groups 1–4"; [1,2] "groups 1 and 2"; [3] "group 3"
+    var runs = [], i = 0, j, k;
+    while (i < rs.length) { j = i; while (j + 1 < rs.length && rs[j + 1] === rs[j] + 1) j++; if (j - i >= 2) runs.push(rs[i] + "–" + rs[j]); else for (k = i; k <= j; k++) runs.push(String(rs[k])); i = j + 1; }
+    return (rs.length === 1 ? "group " : "groups ") + (runs.length < 2 ? runs.join("") : runs.slice(0, -1).join(", ") + " and " + runs[runs.length - 1]);
+  }
+  function cap1(x) { return x.charAt(0).toUpperCase() + x.slice(1); }
+  // every group the owner would hold: MFL's, with each draft in place of its group. opts.only: the drafts being sent (null = all); opts.noDrafts: MFL's groups only.
+  function fitGroups(S, opts) {
+    opts = opts || {};
+    var snap = opts.noDrafts ? {} : cartSnapshot(S), out = {};
+    heldGroups(S).forEach(function (g) { out[g.round] = { round: g.round, picks: g.picks, mfl: g.picks, draft: false, held: true }; });
+    Object.keys(snap).forEach(function (k) {
+      var r = int(k); if (opts.only && opts.only.indexOf(r) < 0) return;
+      out[r] = { round: r, picks: snap[k].work, mfl: out[r] ? out[r].picks : [], draft: true, held: !!out[r] };   // held: the group is on MFL too (the draft changes it)
+    });
+    return Object.keys(out).map(function (k) { return out[k]; }).sort(function (a, b) { return a.round - b.round; });
+  }
+  function fitPlan(S, groups) {
+    var max = bidMax(S), c = capNow(S), incl = [], rows = [];
+    groups.forEach(function (g) {
+      var row = { round: g.round, draft: !!g.draft, held: !!g.held, picks: g.picks, withdraw: !g.picks.length, roster: null, cap: null, bad: false, wait: false, unv: false, lines: [],
+        prior: incl.map(function (x) { return x.round; }) };
+      rows.push(row);
+      if (row.withdraw) return;   // a group sent empty adds nothing
+      var cand = incl.concat([{ round: g.round, picks: g.picks }]), wp = worstCase(S, incl), wc = worstCase(S, cand);
+      if (wp && wc) { var adds = wc.adds.indexOf(g.round) >= 0; row.roster = { before: wp.total, after: wc.total, max: max, adds: adds, over: adds && wc.total > max }; }
+      if (c == null) row.cap = { state: "unknown", after: null, over: 0 };
+      else {
+        var after = capWorstAfter(S, cand), prev = incl.length ? capWorstAfter(S, incl) : c, gap = capGap(S, picksIn(cand));
+        var worse = after != null && after < 0 && (prev == null || after < prev);
+        row.cap = { state: !worse ? "ok" : gap === "wait" ? "wait" : gap === "no" ? "unverified" : "over", after: after, over: after < 0 ? -after : 0 };
+      }
+      row.bad = !!(row.roster && row.roster.over) || row.cap.state === "over";
+      row.wait = row.cap.state === "wait"; row.unv = row.cap.state === "unverified";
+      var pre = row.prior.length ? "If " + groupsText(row.prior) + (row.prior.length === 1 ? " wins, " : " win, ") : "", me = "group " + g.round;
+      if (row.roster && row.roster.over) row.lines.push(row.prior.length ? "If " + groupsText(row.prior) + (row.prior.length === 1 ? " wins" : " win") + ", you’d have " + wp.total + " of " + max + " players. Group " + g.round + " would make " + wc.total + "." : "You have " + wp.total + " of " + max + " players. Group " + g.round + " would make " + wc.total + ".");
+      if (row.cap.state === "over") row.lines.push(pre ? pre + me + " would put you " + usd(row.cap.over) + " over the cap." : "Group " + g.round + " would put you " + usd(row.cap.over) + " over the cap.");
+      // in play for the groups after it: a group that fits, or the group as MFL holds it (a draft that doesn't fit is not being sent)
+      if (!row.bad) incl.push({ round: g.round, picks: g.picks }); else if (g.held && g.mfl && g.mfl.length) incl.push({ round: g.round, picks: g.mfl });
+    });
+    var drafts = rows.filter(function (r) { return r.draft; });
+    return { rows: rows, max: max, problems: rows.filter(function (r) { return r.bad; }),
+      sendable: drafts.filter(function (r) { return !r.bad; }).map(function (r) { return r.round; }), backs: drafts.filter(function (r) { return r.bad; }).map(function (r) { return r.round; }),
+      waiting: rows.some(function (r) { return r.wait; }), unverified: rows.some(function (r) { return r.unv; }) };
+  }
+  // The plan with the owner's drafts, judged. A group MFL holds that was already in this state before any draft (didn't fit, or can't be judged yet) is the
+  // Bids tab's note, not a new question (`old`); `problems`, `waiting` and `unverified` are about what sending would change. `only`: the drafts being sent.
+  function fitAll(S, only) {
+    var f = fitPlan(S, fitGroups(S, { only: only })), was = {};
+    fitPlan(S, fitGroups(S, { noDrafts: true })).rows.forEach(function (r) { was[r.round] = r; });
+    f.rows.forEach(function (r) { var b = was[r.round]; r.old = !r.draft && !!b && (r.bad ? b.bad : r.wait ? b.wait : r.unv ? b.unv : true); });
+    f.problems = f.rows.filter(function (r) { return r.bad && !r.old; });
+    f.waiting = f.rows.some(function (r) { return r.wait && !r.old; });
+    f.unverified = f.rows.some(function (r) { return r.unv && !r.old; });
+    return f;
+  }
+  function fitTitle(ps) {
+    if (ps.length > 1) return ps.length + " groups may not fit";
+    var r = ps[0], cap = r.cap && r.cap.state === "over", ros = r.roster && r.roster.over;
+    return "Group " + r.round + (cap && !ros ? " could put you " + usd(r.cap.over) + " over the cap" : ros && !cap ? " could put you over the roster limit" : " may not fit");
+  }
+  // the pop-up Submit opens when a group won't fit: what is wrong, what Submit would send, and the three ways out
+  function fitPop(S, f) {
+    var m = S.mk, ps = f.problems, held = ps.filter(function (r) { return !r.draft; }), drafts = ps.filter(function (r) { return r.draft; }), n = f.sendable.length, off = m.busy ? " disabled" : "";
+    var body = ps.map(function (r) { return "<p><b>Group " + r.round + "</b>" + (r.draft && !r.held ? "" : r.draft ? " (saved on MFL; your change is not)" : " (saved on MFL)") + ". " + esc(r.lines.join(" ")) + "</p>"; }).join("");
+    var sum = (n ? "Submit sends " + groupsText(f.sendable) + "." : "Nothing would be sent.") + (drafts.length ? " " + cap1(groupsText(drafts.map(function (r) { return r.round; }))) + (drafts.length === 1 ? " stays" : " stay") + " here, marked Not sent." : "") +
+      (held.length ? " " + cap1(groupsText(held.map(function (r) { return r.round; }))) + (held.length === 1 ? " stays" : " stay") + " saved on MFL unless you withdraw " + (held.length === 1 ? "it." : "them.") : "");
+    var out = '<h2 id="mkfit-t">' + esc(fitTitle(ps)) + "</h2>" + body + '<p class="mu">' + esc("MFL may reject a group that doesn’t fit when waivers run.") + "</p>" + '<p class="mkfitsum">' + esc(sum) + "</p>";
+    if (n) out += btn("mkfitsend", "btn pri blk", off, esc("Submit the " + (n === 1 ? "1 group that fits" : n + " groups that fit")));
+    out += btn("mkfitback", "btn blk", "", "Go back to editing") + '<div class="mu sm">Change the amount, add or change a drop, or move the bid to another group as an alternative.</div>';
+    drafts.forEach(function (r) { out += btn("mkfitrm", "btn blk", ' data-v="' + r.round + '"' + off, esc(r.held ? "Undo my changes to Group " + r.round : "Remove Group " + r.round)); });
+    held.forEach(function (r) { out += btn("mkfitwd", "btn blk", ' data-v="' + r.round + '"' + off, esc("Withdraw Group " + r.round + " from MFL…")); });
+    return '<div class="layer ctrl mkfitl"><div class="scrim" data-act="mkfitback"></div><div class="rm wn mkfit" role="alertdialog" aria-modal="true" aria-labelledby="mkfit-t" tabindex="-1">' + out + "</div></div>";
+  }
+  // a group MFL holds that wouldn't fit if the groups before it win (the Bids tab, and the screenshot case): said once, with the explicit way to withdraw it
+  function fitHeldNote(S, row) {
+    return '<div class="mkfitn sm warn"><b>' + esc("Saved on MFL, but it may not fit.") + "</b> " + esc(row.lines.join(" ") + " MFL may reject it when waivers run.") + "<div>" +
+      btn("mkdelask", "link", ' data-v="' + row.round + '"' + (S.mk.busy ? " disabled" : ""), esc("Withdraw group " + row.round)) + "</div></div>";
   }
   function rosterLine(S, p) {
     var t = myTeam(S), L = limits(S), max = L && L.roster_size ? int(L.roster_size) : (S.model && S.model.limits.roster) || 0;
@@ -687,14 +776,19 @@
     if (bs && bs.where === "new" && snap[String(bs.round)] && !groups.some(function (g) { return g.round === bs.round; })) groups.push({ round: bs.round, picks: snap[String(bs.round)].work, draft: true });
     groups.sort(function (a, b) { return a.round - b.round; });
     var title = x ? "Bid · " + x.name : bs && bs.copiedFrom ? "Copy of group " + bs.copiedFrom : bs && bs.round ? "Edit group " + bs.round : "Your bids", out = "";
+    // Keith 2026-12-09: every group judged in round order against the groups before it (roster and cap), on every redraw, so an edit to an earlier group
+    // shows on the later ones at once
+    var fit = fitAll(S), fr = {}; fit.rows.forEach(function (r) { fr[r.round] = r; });
+    if (m.fitAsk && !fit.problems.length) m.fitAsk = false;   // what was asked about no longer applies (an edit, or the cut prices arrived): nothing is asked until Submit is tapped again
     if (m.leave) out += '<div class="card hl mkleave"><b>You have bids that aren’t on MFL yet.</b><div class="ex">Submit them now, or discard them. Nothing is kept once you leave.</div>' +
       btn("mkleavesubmit", "btn pri blk", m.busy ? " disabled" : "", "Submit to MFL") + btn("mkleavediscard", "btn blk", "", "Discard") + btn("mkleavestay", "btn blk", "", "Keep editing") + "</div>";
     if (m.restored && n) out += '<div class="card hl"><b>These bids were never sent to MFL.</b><div class="ex">You started them earlier and didn’t submit. Submit them now or discard them.</div></div>';
     var shownGroups = groups.filter(function (g) { return g.picks.length || g.draft; });
     if (shownGroups.length) out += '<div class="mkh">Your bids</div>' + shownGroups.map(function (g) {
       var editing = bs && bs.round === g.round && bs.where;
-      return '<div class="mkgrow' + (g.draft ? " mkdraft" : "") + '"><span class="in"><b>Group ' + g.round + "</b>" + (g.draft ? ' <span class="mknotsent">Not sent yet</span>' : "") +
-        '<span class="mu sm">' + esc(g.picks.length ? g.picks.map(function (p) { return nameBid(S, p); }).join(" · ") : "Withdraw this group") + "</span>" +
+      var f = fr[g.round], fitNote = !f ? "" : f.bad ? '<span class="sm warn mkfitn">' + esc((g.draft ? "" : "Saved on MFL. ") + f.lines.join(" ")) + "</span>" : f.wait && g.draft ? '<span class="mu sm">Checking cap space…</span>' : "";
+      return '<div class="mkgrow' + (g.draft ? " mkdraft" : "") + '"><span class="in"><b>Group ' + g.round + "</b>" + (g.draft ? ' <span class="mknotsent">' + (f && f.bad ? "Not sent" : "Not sent yet") + "</span>" : "") +
+        '<span class="mu sm">' + esc(g.picks.length ? g.picks.map(function (p) { return nameBid(S, p); }).join(" · ") : "Withdraw this group") + "</span>" + fitNote +
         (g.stale ? '<span class="sm warn">Changed on MFL since you started it. Review before you submit.</span>' : "") + "</span>" +
         (g.stale ? btn("mkcartfix", "link", ' data-v="' + g.round + '"', "Review") : editing ? '<span class="mu sm">Editing</span>' : btn("mkedit", "link", ' data-v="' + g.round + '"', "Edit")) + "</div>";
     }).join("");
@@ -713,7 +807,7 @@
           '<span class="mkmv">' + btn("mkmv", "ib", ' data-i="' + i + '" data-v="-1" aria-label="Move up"' + (i ? "" : " disabled"), "▲") + btn("mkmv", "ib", ' data-i="' + i + '" data-v="1" aria-label="Move down"' + (i < bs.work.length - 1 ? "" : " disabled"), "▼") +
           btn("mkrm", "ib", ' data-i="' + i + '" aria-label="Withdraw this bid"', "✕") + "</span></div>" +
           '<div class="mkbr">' + btn("mkamt", "ib", ' data-i="' + i + '" data-v="-1" aria-label="Lower bid"', "−") + '<span class="trcapbox">$<input class="mkamtin" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" value="' + Math.round(p.bid_dollars / 1000) + '" data-i="' + i + '" aria-label="Bid in thousands">K</span>' +
-          btn("mkamt", "ib", ' data-i="' + i + '" data-v="1" aria-label="Raise bid"', "+") + dropSelect(S, "mkdrop", i, p.drop_pid, bidNeedsSpot(S) && !onMfl(S, p)) + "</div>" + capLine(S, p.bid_dollars, p.drop_pid) + dropLine(S, p.drop_pid) + capBlockLine(S, p) +
+          btn("mkamt", "ib", ' data-i="' + i + '" data-v="1" aria-label="Raise bid"', "+") + dropSelect(S, "mkdrop", i, p.drop_pid, bidNeedsSpot(S) && !onMfl(S, p)) + "</div>" + moveSelect(S, bs, i) + capLine(S, p.bid_dollars, p.drop_pid) + dropLine(S, p.drop_pid) + capBlockLine(S, p) +
           (bidNeedsDrop(S, p) ? '<div class="sm warn mkneed"><b>Pick an active player to drop.</b></div>' : "") + "</div>";
       }).join("") : '<div class="mu sm">Every bid in this group is withdrawn.</div>';
       if (bs.where !== "new" && !samePicks(bs.base, bs.mfl)) out += '<div class="mu sm">' + esc(bs.mfl.length ? "On MFL now: " + bs.mfl.map(function (p) { return nameBid(S, p); }).join(" · ") : "Not on MFL yet: this group is new.") + "</div>";
@@ -729,17 +823,34 @@
       ". Lower the bid or choose a bigger drop. MFL wouldn’t award it.</div></div>";
     else if (cc.room == null && n) out += '<div class="mu sm">Your cap room couldn’t be checked here, so nothing is blocked. MFL applies its hard cap when waivers run.</div>';
     else if (cc.gap === "no" && n) out += '<div class="mu sm">Nothing is blocked on it. MFL applies its hard cap when waivers run.</div>';
-    // asked as before when the worst case is over; with figures missing the card gives no amount, and one that turns out to fit drops away
-    if (m.capAsk && !cc.blocked.length && (cc.gap || cc.worstAfter < 0)) out += '<div class="card hl mkcapask"><b>If more than one group wins, MFL will skip any win that no longer fits your cap.</b><div class="ex">' + (cc.gap === "wait" ? "Checking cap space…" : cc.gap === "no" ? "Couldn’t verify cap space." : "Worst case, if every group wins: cap space " + esc(money$(cc.worstAfter)) + ".") + "</div>" +
+    // Keith 2026-12-09: a cap that is verified over is the pop-up's (below), and cut prices still loading hold Submit; the 2026-12-04 one-time question
+    // stays only for a cap that couldn't be verified (a cut price that can't be had), as before
+    if (m.capAsk && !cc.blocked.length && fit.unverified) out += '<div class="card hl mkcapask"><b>Couldn’t verify that every group fits your cap.</b><div class="ex">Couldn’t verify cap space. If more than one group wins, MFL may skip a win that no longer fits.</div>' +
       btn("mkcapyes", "btn pri blk", m.busy ? " disabled" : "", "Submit anyway") + btn("mkcapno", "btn blk", "", "Go back") + "</div>";
     // N5: a bid without the drop it needs holds Submit; the group being edited says so beside the bid, any other group is named here
     var need = bidsMissingDrop(S, sent), other = need.map(function (x) { return x.round; }).filter(function (r, i, a) { return a.indexOf(r) === i && !(bs && bs.where && bs.round === r); });
     if (other.length) out += '<div class="sm warn mkneed"><b>' + esc((other.length === 1 ? "Group " : "Groups ") + other.join(", ") + (other.length === 1 ? " needs" : " need") + " an active player to drop. Tap Edit.") + "</b></div>";
-    var stale = groups.some(function (g) { return g.stale; }), can = n > 0 && !stale && !m.busy && !(bs && bs.pid && !bs.where) && !cc.blocked.length && !need.length;
-    out += btn("mksubmit", "btn pri blk", can ? "" : " disabled", esc(m.busy ? "Sending…" : n ? "Submit to MFL (" + n + (n === 1 ? " group)" : " groups)") : "Submit to MFL"));
+    var stale = groups.some(function (g) { return g.stale; }), can = n > 0 && !stale && !m.busy && !(bs && bs.pid && !bs.where) && !cc.blocked.length && !need.length && !fit.waiting;
+    if (n && fit.waiting) out += '<div class="mu sm mkcapq">Checking cap space…</div>';
+    if (n && fit.backs.length) out += '<div class="sm warn mkfitn">' + esc("Not sent: " + groupsText(fit.backs) + ". Tap Submit to see why.") + "</div>";
+    out += btn("mksubmit", "btn pri blk", can ? "" : " disabled", esc(m.busy ? "Sending…" : n ? "Submit to MFL (" + (fit.backs.length ? fit.sendable.length + " of " + n : n) + (n === 1 ? " group)" : " groups)") : "Submit to MFL"));
     out += btn("mkaddmore", "btn blk", m.busy || (bs && bs.pid && !bs.where) ? " disabled" : "", "+ Add another player");
     out += '<div class="mu sm ctr">' + (n ? "Not on MFL until you tap Submit to MFL." : "Nothing changed yet.") + "</div>" + btn("mkclose", "btn blk", "", n ? "Close" : "Cancel");
-    return sheet(title, out);
+    return sheet(title, out) + (m.fitAsk && fit.problems.length ? fitPop(S, fit) : "");
+  }
+  // Keith 2026-12-09 ("move the bid into another group as an alternative"): a bid on the open group goes to another group (only one bid in a group can win)
+  // or to a new one; the player can't already be in the group it goes to
+  function otherNewRound(S, bs) { var L = limits(S), max = L && L.max_rounds ? int(L.max_rounds) : 8, used = usedRounds(S); for (var r = 1; r <= max; r++) if (used.indexOf(r) < 0 && r !== bs.round) return r; return 0; }
+  function moveTargets(S, bs, i) {
+    var p = bs && bs.work[i]; if (!p || !bs.where) return [];
+    var out = planGroups(S).filter(function (g) { return g.round !== bs.round && g.picks.length && !g.picks.some(function (q) { return String(q.add_pid) === String(p.add_pid); }); }).map(function (g) { return { v: String(g.round), label: "Group " + g.round + " · as an alternative" }; });
+    var nr = bs.work.length > 1 ? otherNewRound(S, bs) : 0;
+    if (nr) out.push({ v: "new", label: "A new group (" + nr + ")" });
+    return out;
+  }
+  function moveSelect(S, bs, i) {
+    var t = moveTargets(S, bs, i); if (!t.length) return "";
+    return '<select class="mksel mkmovesel" data-act="mkmove" data-i="' + i + '" aria-label="Move this bid to another group"><option value="">Move to another group…</option>' + t.map(function (o) { return '<option value="' + o.v + '">' + esc(o.label) + "</option>"; }).join("") + "</select>";
   }
   function addSheet(S) {
     var ad = S.mk.ad, x = info(S, ad.pid), block = addBlock(S, ad.drop);
@@ -831,5 +942,5 @@
   return { fresh: fresh, screen: screen, layer: layer, faIds: faIds, hotList: hotList, coldList: coldList, pendRounds: pendRounds, picksOf: picksOf, samePicks: samePicks,
     gameLine: gameLine, addBlock: addBlock, bidsMissingDrop: bidsMissingDrop, bidMax: bidMax, moveCap: moveCap, moveCapText: moveCapText, short: short, projMap: projMap, profileBlock: profileBlock, worstCase: worstCase, groupsWith: groupsWith, rosterCheck: rosterCheck, pool: pool, trending: trending, action: action, availability: availability, windowLine: windowLine, openBid: openBid, chooseWhere: chooseWhere, changed: changed,
     move: move, amount: amount, typed: typed, wire: wire, why: why, bidOutcome: bidOutcome, addOutcome: addOutcome, info: info, UPS_POS: UPS_POS, GROUPS: GROUPS, pad4: pad4,
-    cartRounds: cartRounds, draftOf: draftOf, planGroups: planGroups, cartPut: cartPut, cartStale: cartStale, cartRebase: cartRebase, cartGrade: cartGrade, cartSnapshot: cartSnapshot, unsent: unsent, capCheck: capCheck, needsPrices: needsPrices, planWithSheet: planWithSheet, copyBid: copyBid };
+    cartRounds: cartRounds, draftOf: draftOf, planGroups: planGroups, cartPut: cartPut, cartStale: cartStale, cartRebase: cartRebase, cartGrade: cartGrade, cartSnapshot: cartSnapshot, unsent: unsent, capCheck: capCheck, needsPrices: needsPrices, planWithSheet: planWithSheet, copyBid: copyBid, fitAll: fitAll, fitPlan: fitPlan, fitGroups: fitGroups, usd: usd, groupsText: groupsText, moveTargets: moveTargets };
 });

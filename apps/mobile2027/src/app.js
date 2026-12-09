@@ -199,6 +199,7 @@
     // play its slide-up again; only a sheet that just opened (or a different one) slides up
     if (sheet2 && hadSheet && sheet2.getAttribute("aria-label") === sheetName) sheet2.classList.add("still");
     if (sheet2) { if (hadSheet) sheet2.scrollTop = sheetTop; if (!keepFocus || !hadSheet) sheet2.focus({ preventScroll: true }); }
+    var fitPop = appEl.querySelector(".mkfit"); if (fitPop && fitPop.focus) fitPop.focus({ preventScroll: true });   // the won't-fit pop-up (bid sheet) takes focus
     if (again) { var f = appEl.querySelector(again); if (f && f.focus) f.focus({ preventScroll: true }); }
     if (typing && !sheet2) restoreCaret(typing);
     if (S.rev) revealAgain();
@@ -1755,7 +1756,7 @@
     var me = mkMe(), M = MK(); if (!S.mk || !me) return;
     var bs0 = S.mk.bs, c0 = S.mk.cart;   // Codex MAT-9: a group edited back to exactly MFL's version is no longer kept, in memory as on the phone
     if (bs0 && bs0.where && bs0.round > 0 && c0 && c0.rounds && c0.rounds[String(bs0.round)] && M.samePicks(bs0.work, bs0.mfl)) { delete c0.rounds[String(bs0.round)]; if (!Object.keys(c0.rounds).length) S.mk.cart = null; }
-    if (!saveOnly) { S.mk.capAsk = false; S.mk.capOk = false; }   // an edit after "Submit anyway" asks again (a plain save keeps the answer)
+    if (!saveOnly) { S.mk.capAsk = false; S.mk.capOk = false; S.mk.fitAsk = false; }   // an edit after "Submit anyway" (or the won't-fit pop-up) asks again (a plain save keeps the answer)
     var snap = M.cartSnapshot(S), run = (S.mk.cart && S.mk.cart.runAt) || (S.mk.bs && S.mk.bs.run) || mkRunAt();
     if (Object.keys(snap).length && !(run > 0)) return;   // Codex MAT-8: the run isn't known yet; what the phone already keeps is left as it is (never erased)
     setPref(cartKey(me), Object.keys(snap).length ? JSON.stringify({ v: 1, L: cfg.leagueId, Y: String(cfg.season), fid: me, runAt: run, rounds: snap }) : "");
@@ -1763,15 +1764,69 @@
   function mkDiscard() { var m = S.mk; m.cart = null; m.bs = null; m.leave = null; m.restored = false; m.building = false; m.cartNote = ""; S.sheet = null; cartSave(); render(); }
   function mkSubmitAll() {
     if (S.mk.busy) return;
-    // Keith 2026-12-04 ruling: a bid that can never fit blocks Submit; a plan over the cap only if every group wins asks once. Checked BEFORE the
-    // open group is put away, so the bid to fix stays open on the sheet.
+    // Keith 2026-12-04 ruling: a bid that can never fit blocks Submit. Checked BEFORE the open group is put away, so the bid to fix stays open on the sheet.
     var M = MK(), snap = M.cartSnapshot(S), sent = Object.keys(snap).map(function (k) { return { round: parseInt(k, 10), picks: snap[k].work }; }), cc = M.capCheck(S, sent, M.planWithSheet(S));
     if (cc.blocked.length || M.bidsMissingDrop(S, sent).length) { S.sheet = "mkbid"; S.mk.leave = null; render(); return; }   // the sheet says why (cap; N5 drop)
-    if (cc.worstAfter != null && cc.worstAfter < 0 && !S.mk.capOk) { S.mk.capAsk = true; S.mk.leave = null; S.sheet = "mkbid"; render(); return; }
+    // Keith 2026-12-09: each group is judged against the groups before it (roster and cap). Cut prices still loading hold the send; a group that doesn't fit
+    // opens the pop-up (Submit the groups that fit / Go back to editing / Remove); a cap that couldn't be verified keeps the 2026-12-04 one-time question.
+    var fit = M.fitAll(S);
+    if (fit.waiting) { S.mk.leave = null; S.sheet = "mkbid"; render(); return; }
+    if (fit.problems.length) { S.mk.fitAsk = true; S.mk.leave = null; S.sheet = "mkbid"; render(); return; }
+    if (fit.unverified && !S.mk.capOk) { S.mk.capAsk = true; S.mk.leave = null; S.sheet = "mkbid"; render(); return; }
     if (!mkCommit()) return;
     S.mk.capAsk = false;   // capOk (the owner's "Submit anyway") holds through this send; any change (mkKeep) or the send's end clears it
     if (!mkCartOpen()) { S.mk.building = false; render(true); return; }
-    mkSendCart();
+    mkSendCart(fit.sendable);
+  }
+  // "Submit the N groups that fit" (the pop-up): only the drafts that fit are sent; the others stay as drafts, marked Not sent
+  function mkSubmitFit() {
+    if (S.mk.busy) return;
+    var M = MK(), fit = M.fitAll(S);
+    S.mk.fitAsk = false;
+    if (fit.waiting || !fit.sendable.length) { render(); return; }
+    if (fit.unverified && !S.mk.capOk) { S.mk.capAsk = true; S.mk.leave = null; S.sheet = "mkbid"; render(); return; }
+    var snap = M.cartSnapshot(S), sent = Object.keys(snap).map(function (k) { return { round: parseInt(k, 10), picks: snap[k].work }; });
+    if (M.capCheck(S, sent, M.planWithSheet(S)).blocked.length || M.bidsMissingDrop(S, sent).length) { render(); return; }
+    if (!mkCommit()) return;
+    S.mk.capAsk = false;
+    if (!mkCartOpen()) { S.mk.building = false; render(true); return; }
+    mkSendCart(fit.sendable);
+  }
+  // Remove Group N (the pop-up): a draft group goes; a draft that changes a saved group is undone (the group stays as MFL holds it)
+  function mkFitRemove(round) {
+    var m = S.mk, M = MK(); if (m.busy || !round) return;
+    if (m.bs && m.bs.round === round) m.bs = null;
+    if (m.cart && m.cart.rounds) delete m.cart.rounds[String(round)];
+    if (!M.cartRounds(S).length) m.cart = null;
+    m.fitAsk = false; m.restored = false;
+    if (!M.unsent(S)) { m.building = false; m.leave = null; S.sheet = null; }
+    mkKeep(true); render();
+  }
+  // Withdraw Group N from MFL… (the pop-up): never from here; the Bids tab asks first, on its own card (the same Delete group as always)
+  function mkFitWithdraw(round) {
+    var m = S.mk, M = MK(); if (m.busy || !round) return;
+    if (!mkCommit()) return;
+    m.fitAsk = false; m.building = M.unsent(S); m.leave = null; m.restored = false; S.sheet = null; m.sub = "bids";
+    m.delAsk = round; m.delNote = ""; m.delSeen = JSON.stringify(M.picksOf(m.pend.state === "ok" ? m.pend.data : [], round));
+    render(); fdTop();
+  }
+  // Go back to editing (the pop-up): the group that doesn't fit is open on the sheet (the open one stays; else the first draft that doesn't fit)
+  function mkFitBack() {
+    var m = S.mk, M = MK(); m.fitAsk = false;
+    var bad = M.fitAll(S).problems.filter(function (r) { return r.draft; }), open = m.bs && bad.some(function (r) { return r.round === m.bs.round; });
+    if (bad.length && !open && mkMe() && !m.busy && mkCommit()) { m.bs = M.openBid(S, null, bad[0].round); m.bs.run = mkRunAt(); S.sheet = "mkbid"; mkKeep(); }
+    render();
+  }
+  // Move to another group (Keith 2026-12-09): the bid leaves the open group for another group (an alternative: only one bid in a group can win) or a new one
+  function mkMoveBid(i, val) {
+    var m = S.mk, M = MK(), bs = m.bs, p = bs && bs.work[i]; if (!p || m.busy || !val || !mkMe()) return;
+    if (!M.moveTargets(S, bs, i).some(function (o) { return o.v === val; })) return;
+    bs.work.splice(i, 1);
+    if (!mkCommit()) { bs.work.splice(i, 0, p); render(true); return; }
+    var to = val === "new" ? 0 : parseInt(val, 10), nb = M.openBid(S, null, to);
+    if (!to) M.chooseWhere(S, nb, "new");
+    nb.work.push(Object.assign({}, p));
+    m.bs = nb; nb.run = mkRunAt(); S.sheet = "mkbid"; mkKeep(); render();
   }
   // Keith 2026-12-04 ("add a button to clear all waiver claims"): every group MFL holds for the owner, withdrawn in ONE bbid-plan request (each sent
   // empty; the worker writes them with REPLACE and reads MFL back). Read fresh first, so it withdraws what MFL holds now, not what the screen last saw.
@@ -1875,12 +1930,13 @@
     return true;
   }
   function mkCartOpen() { return !!(S.mk && S.mk.cart && S.mk.cart.rounds && Object.keys(S.mk.cart.rounds).length); }
-  function mkSendCart() {
+  function mkSendCart(only) {   // only: the drafts to send (the groups that fit); the other drafts stay as they are, not sent
     if (copyHeld()) return;   // a saved copy is on screen: nothing is sent
     var me = mkMe(), M = MK();
     cartLoad();   // drops another team's drafts first
     if (!me || S.mk.busy || !S.mk.cart || S.mk.cart.fid !== me || cartExpire(S.mk.cart.runAt && Date.now() >= S.mk.cart.runAt)) { S.sheet = S.mk.cart ? S.sheet : null; render(); return; }   // MAT-4: never into a run that has started
-    var rounds = M.cartRounds(S); if (!rounds.length) return;
+    var rounds = M.cartRounds(S).filter(function (r) { return !only || only.indexOf(r) >= 0; }); if (!rounds.length) return;
+    var kept = M.cartRounds(S).filter(function (r) { return rounds.indexOf(r) < 0; });   // drafts not being sent: still drafts afterwards
     S.mk.busy = true; render(true);
     var head = { okTitle: "Bids saved on MFL", noTitle: "Bids NOT saved" };
     WV().pending(cfg).then(function (r) {
@@ -1888,12 +1944,16 @@
       if (!now) return mkResult(Object.assign(head, { state: "refused", text: "Nothing was sent.", reason: "Couldn’t check your bids on MFL." }), mkBack("mkbid"));
       mkSetPend(now);
       // a group that changed on MFL since its draft began (another device, MFL's own page, a waiver run): nothing is sent; the review flags it
-      if (M.cartStale(S, now).length) { S.mk.busy = false; cartSave(); S.sheet = "mkbid"; render(true); return null; }
+      if (M.cartStale(S, now, rounds).length) { S.mk.busy = false; cartSave(); S.sheet = "mkbid"; render(true); return null; }
       // Codex MAT-7: the check above took time; a run that started meanwhile gets nothing (the drafts are cleared, with a note)
       if (S.mk.cart && S.mk.cart.runAt && Date.now() >= S.mk.cart.runAt) { S.mk.busy = false; mkCommit(); return null; }
       // Codex (cap) MAT-1: the cap is checked again with MFL's groups as just read (Submit may have come before Bids had loaded)
-      var sent0 = rounds.map(function (rd) { return { round: rd, picks: M.draftOf(S, rd).work }; }), cc = M.capCheck(S, sent0, M.planWithSheet(S));
-      if (cc.blocked.length || (cc.worstAfter != null && cc.worstAfter < 0 && !S.mk.capOk)) { S.mk.busy = false; S.mk.capAsk = !cc.blocked.length; S.sheet = "mkbid"; render(true); return null; }
+      var sent0 = rounds.map(function (rd) { return { round: rd, picks: M.draftOf(S, rd).work }; }), cc = M.capCheck(S, sent0, M.planWithSheet(S, rounds));
+      if (cc.blocked.length) { S.mk.busy = false; S.sheet = "mkbid"; render(true); return null; }
+      // Keith 2026-12-09: judged again with MFL's groups as just read. A group that no longer fits asks again (the pop-up); loading holds; unverified asks once
+      var fit2 = M.fitAll(S, rounds), badD = fit2.rows.filter(function (r) { return r.draft && r.bad; });   // (a saved group that stays on MFL was said in the pop-up: it doesn't stop the send)
+      if (fit2.waiting || badD.length) { S.mk.busy = false; S.mk.fitAsk = badD.length > 0; S.sheet = "mkbid"; render(true); return null; }
+      if (fit2.unverified && !S.mk.capOk) { S.mk.busy = false; S.mk.capAsk = true; S.sheet = "mkbid"; render(true); return null; }
       if (M.bidsMissingDrop(S, sent0).length) { S.mk.busy = false; S.sheet = "mkbid"; render(true); return null; }   // N5, with the roster and MFL's groups as now read
       var plan = rounds.map(function (rd) { var d = M.draftOf(S, rd); return { round: rd, picks: M.wire(d.work), base: d.base }; });
       function settle(res) {
@@ -1914,7 +1974,7 @@
             var name = "Group " + x.round;
             return x.state === "saved" ? name + (x.withdraw ? " · withdrawn on MFL." : " · confirmed on MFL.") : x.state === "not" ? name + " · NOT saved" + (x.reason ? ": " + x.reason : ".") :
               x.state === "different" ? name + " · MFL shows something different. Review it." : name + " · sent, not confirmed. Check the Bids tab before sending again.";
-          }).join(" ");
+          }).join(" ") + (kept.length && S.mk.cart ? " " + kept.map(function (r) { return "Group " + r + " · NOT sent. It stays here as a draft."; }).join(" ") : "");
           mkResult(Object.assign(head, { state: all ? "confirmed" : none ? "refused" : "unconfirmed", title: all || none ? undefined : "Some bids NOT confirmed", text: text, key: res && res.key }), mkCartOpen() ? mkBack("mkbid") : null);
         });
       }
@@ -1982,6 +2042,10 @@
     else if (act === "mkclearno") { if (m.busy) return; m.clearAsk = false; render(true); }
     else if (act === "mkclearyes") mkClearAll();
     else if (act === "mkcapyes") { m.capOk = true; m.capAsk = false; mkSubmitAll(); }
+    else if (act === "mkfitsend") mkSubmitFit();
+    else if (act === "mkfitback") mkFitBack();
+    else if (act === "mkfitrm" && v) mkFitRemove(parseInt(v, 10));
+    else if (act === "mkfitwd" && v) mkFitWithdraw(parseInt(v, 10));
     else if (act === "mkcapno") { m.capAsk = false; m.capOk = false; render(true); }
     else if (act === "mkcartfix" && v) { if (m.busy) return; mkCommit(); M.cartRebase(S, parseInt(v, 10)); m.bs = M.openBid(S, null, parseInt(v, 10)); m.bs.run = mkRunAt(); mkKeep(); render(); }
     // leaving with unsent bids: asked first (mkLeaveGuard); these are the prompt's three answers
@@ -1997,6 +2061,7 @@
     var m = S.mk, act = el.getAttribute && el.getAttribute("data-act"), i = parseInt(el.getAttribute && el.getAttribute("data-i"), 10), val = String(el.value == null ? "" : el.value);
     if (act === "mkwhere" && m.bs) { MK().chooseWhere(S, m.bs, val); mkKeep(); render(true); return true; }
     if (act === "mkdrop" && m.bs && m.bs.work[i]) { m.bs.work[i].drop_pid = val; mkKeep(); render(true); return true; }
+    if (act === "mkmove" && m.bs && m.bs.work[i]) { mkMoveBid(i, val); return true; }
     if (act === "mkadddrop" && m.ad) { m.ad.drop = val; render(true); return true; }
     if (el.classList && el.classList.contains("mkamtin") && m.bs) { MK().typed(m.bs, i, val); mkKeep(); render(true); return true; }
     return false;
@@ -2139,7 +2204,7 @@
     if (/^tr[a-z0-9]+$/.test(act || "")) { if (S.tr) trHandle(act, v, el); return; }   // Trades v1 (every trade tap starts "tr")
     if (/^sc[a-z]+$/.test(act || "") && S.sc && act !== "scteam") { scHandle(act, v, el); return; }
     if (/^(rs|rn)[a-z]+$/.test(act || "") && S.rs && act !== "rsnteam" && act !== "rsdteamsel" && act !== "rsnsrcsel" && act !== "rsnwin") { rsHandle(act, v); return; }   // news and depth charts (Keith 2026-11-29); the two team selects answer on change   // Scores R15 (every Scores tap starts "sc"; the team select answers on change)
-    if (/^mk[a-z0-9]+$/.test(act || "")) { if (S.mk && act !== "mkwhere" && act !== "mkdrop" && act !== "mkadddrop") mkHandle(act, v, el); return; }   // Market R14 (every Market tap starts "mk"; dropdowns answer on change)
+    if (/^mk[a-z0-9]+$/.test(act || "")) { if (S.mk && act !== "mkwhere" && act !== "mkdrop" && act !== "mkadddrop" && act !== "mkmove") mkHandle(act, v, el); return; }   // Market R14 (every Market tap starts "mk"; dropdowns answer on change)
     if (act === "updreload") render(true);   // the sheet is answered (replayLeave): the bar stays, and its link now reloads with nothing unsent
     else if (act === "submit") doSubmit();
     else if (act === "optimal") doOptimal();

@@ -1,0 +1,2 @@
+/* review copy only: a small label that never takes a tap */
+.pvbanner{position:fixed;top:2px;right:6px;z-index:99;padding:1px 8px;border-radius:999px;background:#7a1f1f;color:#fff;font:700 11px/1.6 -apple-system,system-ui,sans-serif;letter-spacing:.03em;pointer-events:none;opacity:.92}
