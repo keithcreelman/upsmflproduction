@@ -1769,7 +1769,7 @@
     var M = MK(), snap = M.cartSnapshot(S), sent = Object.keys(snap).map(function (k) { return { round: parseInt(k, 10), picks: snap[k].work }; });
     if (M.bidsMissingDrop(S, sent).length) { S.sheet = "mkbid"; S.mk.leave = null; render(); return; }   // the sheet says why (N5 drop). A bid that can never fit blocks only its own group (below).
     // Keith 2026-12-09: each group is judged against the groups before it (roster and cap). Cut prices still loading hold the send; a group that doesn't fit
-    // opens the pop-up (Submit the groups that fit / Go back to editing / Remove); a cap that couldn't be verified keeps the 2026-12-04 one-time question.
+    // opens the pop-up (Submit the groups that fit / Go back to editing / Remove); a cap that couldn't be verified asks once (Try again first, then Submit anyway).
     var fit = M.fitAll(S);
     if (fit.waiting) { S.mk.leave = null; S.sheet = "mkbid"; render(); return; }
     if (fit.problems.length) { S.mk.fitAsk = true; S.mk.leave = null; S.sheet = "mkbid"; render(); return; }

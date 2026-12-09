@@ -2,21 +2,35 @@
    (preview_data.js: the sample team and cap read from tests/fixtures/mobile2027/public_reads.json, already public in this repository).
    Every address on another origin is answered here; none is ever requested from the network. A bid "sent" from this page is written into this page's
    memory only, so the Bids tab can show what a real send would leave on MFL; reloading starts over. Anything else on another origin answers 404.
-   Scenarios (?preview=roster | saved | cap) set the team's roster, cap room, what MFL "holds" and any unsent drafts. */
+   Scenarios (?preview=roster | skip | cap | never | verify | older | saved) set the team's roster, cap room, what MFL "holds", whether the cut prices can be read,
+   and any unsent drafts. A drop written "ACTn" is the team's n-th active player. */
 (function () {
   "use strict";
   var D = window.UPS_PREVIEW_DATA, ME = "0010", guarded = window.fetch.bind(window);
-  var q = new URLSearchParams(location.search), scn = /^(roster|saved|cap)$/.test(q.get("preview") || "") ? q.get("preview") : "roster";
+  var q = new URLSearchParams(location.search), scn = /^(roster|skip|cap|never|verify|older|saved)$/.test(q.get("preview") || "") ? q.get("preview") : "roster";
   function clone(x) { return JSON.parse(JSON.stringify(x)); }
   // ---- the scenario ----
   var S = {
-    roster: { active: 29, room: null, held: [], cart: { 1: [["90001", 1000]], 2: [["90002", 1000]] } },
-    saved: { active: 29, room: null, held: [{ round: 1, picks: [{ add_pid: "90001", bid_dollars: 2000, drop_pid: "" }] }, { round: 2, picks: [{ add_pid: "90004", bid_dollars: 1000, drop_pid: "" }] }], cart: null },
-    cap: { active: 25, room: 10000, held: [], cart: { 1: [["90001", 3000]], 2: [["90002", 3000]], 3: [["90003", 2000]], 4: [["90004", 2000]], 5: [["90005", 2000]] } }
+    // 1 · 29 of 30; group 1 and group 2 each add a player with no drop: group 2 would be the 31st
+    roster: { active: 29, room: 20000, held: [], cart: { 1: [["90001", 1000]], 2: [["90002", 1000]] } },
+    // 2 · not a prefix: groups 1 and 3 fit, group 2 doesn't (group 3 swaps an active player, so it still fits)
+    skip: { active: 29, room: 20000, held: [], cart: { 1: [["90001", 1000]], 2: [["90002", 1000]], 3: [["90003", 1000, "ACT3"]] } },
+    // 3 · cap: groups 1-4 use the $10,000 of room; group 5 is $2,000 over
+    cap: { active: 25, room: 10000, held: [], cart: { 1: [["90001", 3000]], 2: [["90002", 3000]], 3: [["90003", 2000]], 4: [["90004", 2000]], 5: [["90005", 2000]] } },
+    // 4 · a bid too big even on its own: group 2 is blocked with its reason; groups 1 and 3 can go
+    never: { active: 25, room: 10000, held: [], cart: { 1: [["90001", 3000]], 2: [["90002", 15000]], 3: [["90003", 2000]] } },
+    // 5 · cap can't be verified (cut prices unreadable): group 2 is over the cap for sure, group 3 can't be verified
+    verify: { active: 25, room: 10000, held: [], penFail: true, cart: { 1: [["90001", 3000]], 2: [["90002", 9000]], 3: [["90003", 8000, "ACT3"]] } },
+    // 6 · an older group 2 is on MFL (Linebacker $1K); the owner's change to it (Quiet $5K) doesn't fit, so MFL's still counts for group 3
+    older: { active: 28, room: 5000, held: [{ round: 2, picks: [{ add_pid: "90003", bid_dollars: 1000, drop_pid: "" }] }], bases: { 2: [["90003", 1000]] }, cart: { 1: [["90001", 1000]], 2: [["90004", 5000]], 3: [["90002", 1000]] } },
+    // 7 · already saved on MFL: the screenshot's two groups
+    saved: { active: 29, room: 20000, held: [{ round: 1, picks: [{ add_pid: "90001", bid_dollars: 2000, drop_pid: "" }] }, { round: 2, picks: [{ add_pid: "90004", bid_dollars: 1000, drop_pid: "" }] }], cart: null }
   }[scn];
   var rw = clone(D.roster_workbench), tm = rw.teams.filter(function (x) { return x.franchise_id === ME; })[0];
   var extra = tm.players.filter(function (p) { return !p.is_ir && !p.is_taxi; }).length - S.active;   // the recorded team has 30 active; take the last ones off
   tm.players = tm.players.filter(function (p, i) { if (extra > 0 && !p.is_ir && !p.is_taxi && i > 0) { extra--; return false; } return true; });
+  var actives = tm.players.filter(function (p) { return !p.is_ir && !p.is_taxi; });
+  function drop(d) { var m = /^ACT(\d+)$/.exec(d || ""); return m ? actives[+m[1]].id : (d || ""); }
   function hit(p) { return p.is_taxi ? 0 : p.is_ir ? (p.salary || 0) / 2 : p.salary || 0; }
   if (S.room != null) {
     rw.salary_cap_dollars = tm.players.reduce(function (s, p) { return s + hit(p); }, 0) + S.room;
@@ -37,7 +51,10 @@
     localStorage.setItem("ups_mfl_user_id", "preview-not-a-real-session");
     if (S.cart) {
       var rounds = {};
-      Object.keys(S.cart).forEach(function (r) { rounds[r] = { base: [], work: S.cart[r].map(function (x) { return { add_pid: x[0], bid_dollars: x[1], drop_pid: "" }; }), stale: false }; });
+      Object.keys(S.cart).forEach(function (r) {
+        var pk = function (x) { return { add_pid: x[0], bid_dollars: x[1], drop_pid: drop(x[2]) }; };
+        rounds[r] = { base: ((S.bases || {})[r] || []).map(pk), work: S.cart[r].map(pk), stale: false };
+      });
       localStorage.setItem("ups2027-p0-bidcart-" + L + "-" + Y + "-" + ME, JSON.stringify({ v: 1, L: L, Y: String(Y), fid: ME, runAt: Date.now() + 5 * 3600 * 1000, rounds: rounds }));
     }
   } catch (e) { /* storage blocked: the roster and saved scenarios still work */ }
@@ -64,7 +81,7 @@
     if (p === "/api/mfl-export" && T === "weeklyResults") return answer(200, D.weekly_results);
     if (p === "/roster-workbench") return answer(200, rw);
     if (p === "/api/current-lineup-week") return answer(200, D.current_lineup_week);
-    if (p === "/api/cap-penalty/preview") return answer(200, pen);
+    if (p === "/api/cap-penalty/preview") return S.penFail ? answer(503, { ok: false, error: "preview_cut_prices_off" }) : answer(200, pen);   // verify: the cut prices can't be read, every time (Try again fails again)
     if (p === "/api/league-events") return answer(200, { ok: true, events: [{ event: "ups_contract_deadline", date: "2026-09-06" }] });
     return answer(404, { ok: false, error: "not_recorded" });
   }

@@ -43,16 +43,33 @@ const page = `<!doctype html>
 <body><main>
 <h1>Blind-bid safeguard: review copy</h1>
 <p><b>Nothing here is real.</b> It runs on a recorded sample team, and nothing you tap is sent to MFL or the UPS server. Reloading a scenario starts it over.</p>
+<p>Each example opens on groups already built and never sent. Tap <b>Submit to MFL</b> on the sheet. A pop-up (or card) says what is wrong, then lists <b>Sends</b> and <b>Stays here as drafts, Not sent</b> with every group and bid, <i>before</i> you confirm. Choosing the send button only pretend-sends in this page. Reload to start over.</p>
 <ol>
-${link("roster", "<b>1 · The screenshot case.</b> 29 of 30 players, two groups built (each adds a player, no drop), never sent")}
+${link("roster", "<b>1 · Roster limit.</b> 29 of 30 players; group 1 and group 2 each add a player, no drop")}
 </ol>
-<p>It opens on your two unsent groups (group 1: Rudolph $1K, group 2: Aiyuk $1K, both with no drop). Group 2 is amber: group 1 would make 30 of 30, group 2 would make 31. Tap <b>Submit to MFL (1 of 2 groups)</b>. The pop-up says why and lists <b>Sent when you tap Submit</b> (group 1 only, with its drop) and <b>Stays here to edit</b> (group 2). Try <b>Submit the 1 group that fits</b> (it is only pretend-sent): group 1 shows as saved, group 2 stays a draft marked <b>Not sent</b>. Or try <b>Go back to editing</b> and pick a drop, or move the bid to group 1.</p>
+<p>Group 1 would make 30 of 30; group 2 would make 31. Pop-up: <b>Sends: Group 1</b> (Rudolph $1K, no drop). <b>Stays here as drafts, Not sent: Group 2</b> (Aiyuk $1K, no drop). Tap <b>Submit group 1</b>: group 1 shows as saved, group 2 stays a draft marked <b>Not sent</b>. Or <b>Go back to editing</b> and pick a drop, or move the bid to group 1.</p>
 <ol start="2">
-${link("cap", "<b>2 · Cap over by $2,000.</b> Five groups already built, never sent")}
+${link("skip", "<b>2 · Groups 1 and 3 fit, group 2 doesn't.</b> Not a prefix")}
 </ol>
-<p>It opens on your five unsent groups. Group 5 is amber. Every bid has no drop. Tap <b>Submit to MFL (4 of 5 groups)</b>. The pop-up says <b>group 5 could put you $2,000 over the cap</b> and lists <b>Sent when you tap Submit</b> (groups 1–4, each bid and drop) and <b>Stays here to edit</b> (group 5). Try <b>Submit the 4 groups that fit</b>, <b>Go back to editing</b> or <b>Remove Group 5</b>.</p>
+<p>Same 29 of 30, plus a group 3 that swaps one of your active players (so it still fits). Pop-up: <b>Sends: Groups 1 and 3</b> (group 3 shows its drop). <b>Stays: Group 2</b>. Button: <b>Submit groups 1 and 3</b>.</p>
 <ol start="3">
-${link("saved", "<b>3 · Already saved on MFL.</b> The screenshot's two groups, saved")}
+${link("cap", "<b>3 · Salary cap.</b> Five groups, none with a drop; group 5 is $2,000 over")}
+</ol>
+<p>Pop-up: <b>group 5 could put you $2,000 over the cap</b>. <b>Sends: Groups 1–4</b>. <b>Stays: Group 5</b>. Button: <b>Submit groups 1–4</b>.</p>
+<ol start="4">
+${link("never", "<b>4 · A bid too big even on its own.</b> Group 2 can never fit; groups 1 and 3 do")}
+</ol>
+<p>Group 2 ($15,000 with $10,000 of room) is blocked and explained: <b>$5,000 over your $10,000 cap room even on its own</b>. Submit is not blocked: <b>Sends: Groups 1 and 3</b>; group 2 stays a draft.</p>
+<ol start="5">
+${link("verify", "<b>5 · Cap space can't be verified.</b> Cut prices unreadable")}
+</ol>
+<p>Group 2 is $2,000 over the cap for sure (it never goes). Group 3 uses a drop whose cut price can't be read, so it can't be verified. The pop-up says <b>Couldn't verify cap space for group 3</b> and offers <b>Try again</b> first (it fails again here), then <b>Submit anyway: groups 1 and 3</b>. Group 2 is not sent even with the override.</p>
+<ol start="6">
+${link("older", "<b>6 · An older group 2 is already on MFL.</b> It still counts until withdrawn")}
+</ol>
+<p>MFL holds group 2 (Linebacker $1K). Your change to it (Quiet $5K) doesn't fit, so MFL's group 2 stays and still counts: group 3 would make 31. Pop-up: <b>Sends: Group 1</b>; <b>Stays: Groups 2 and 3</b>; <b>Withdraw</b> and <b>Undo my changes</b> are separate choices.</p>
+<ol start="7">
+${link("saved", "<b>7 · Already saved on MFL.</b> The screenshot's two groups, saved")}
 </ol>
 <p>Tap <b>Market</b>, then <b>Bids</b>. Group 2 says it is saved but may not fit, with <b>Withdraw group 2</b>. That asks first; nothing is sent from the note itself.</p>
 <p class="mu">Not verified here: real iPhone Safari; the signed-in MFL session; what MFL does when waivers actually run.</p>
