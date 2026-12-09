@@ -293,6 +293,19 @@
       var v = T.of(pid);
       now = !v ? { games: 0, points: null, add: 0, week: T.week } : v.bad ? { games: null, points: null, why: "score", week: T.week } : { games: v.games, points: v.total, add: v.total, week: T.week };
     } else if (T.state !== "none") now = { games: null, points: null, why: T.state, week: T.week };
+    // Keith 2026-12-09: this season's PPG rank is the one Season stats shows (the same position ranks, through the same week), drawn only when
+    // that rank's own points and games equal this row's; anything else stays a dash (and "…" while the ranks load).
+    var nowRank = DASH;
+    if (now && !now.why && now.games) {
+      try {
+        var rctx = TV && TV.perfCtx ? TV.perfCtx(S, [pid]) : null, rrd = rctx && rctx.read === "ok" ? rctx.rank : null;
+        if (rrd && rrd.state === "loading") nowRank = "…";
+        else if (rrd && rrd.state === "ok") {
+          var rf = TV.statFigures(S, pid, rrd, false);
+          if (rf && !rf.noPos && rf.total != null && Math.round(rf.total * 100) === Math.round(now.points * 100) && rf.n === now.games) nowRank = rf.gameRank;
+        }
+      } catch (e) { nowRank = DASH; }
+    }
     var NOT = "No career total: ";
     var missing = d.through == null || d.through < cur - 1 ? NOT + (d.through == null ? "earlier seasons aren’t" : d.through + 1 === cur - 1 ? (cur - 1) + " isn’t" : (d.through + 1) + ENDASH + (cur - 1) + " aren’t") + " loaded yet." : "";
     var games = 0, cents = 0, why = missing, first = null, last = null;
@@ -317,7 +330,7 @@
         '</b></td><td class="n">' + num(games) + '</td><td class="n"><b>' + pts(cents / 100) + '</b></td><td class="n">' + ppg(cents / 100, games) + "</td></tr></table></div>";
     }
     var rows = "";
-    if (now) rows += "<tr><td>" + esc(cur) + '<small>to Wk ' + esc(now.week == null ? "?" : now.week) + '</small></td><td class="n">' + num(now.games) + '</td><td class="n">' + pts(now.points) + '</td><td class="n">' + ppg(now.points, now.games) + '</td><td class="n mu">' + DASH + "</td></tr>";
+    if (now) rows += "<tr><td>" + esc(cur) + '<small>to Wk ' + esc(now.week == null ? "?" : now.week) + '</small></td><td class="n">' + num(now.games) + '</td><td class="n">' + pts(now.points) + '</td><td class="n">' + ppg(now.points, now.games) + '</td><td class="n' + (nowRank === DASH ? " mu" : "") + '">' + esc(nowRank) + "</td></tr>";
     past.forEach(function (s) {
       rows += "<tr><td>" + esc(s.season) + '</td><td class="n">' + num(s.games) + '</td><td class="n">' + pts(s.points) + '</td><td class="n">' + ppg(s.points, s.games) + '</td><td class="n">' + (s.seasonRank == null ? '<span class="mu">' + DASH + "</span>" : esc(s.group + s.seasonRank)) + "</td></tr>";
     });
@@ -325,7 +338,7 @@
     out += '<div class="sec2">By season</div><div class="card bdr bdcar"><table><tr><th>Season</th><th class="n">Wks</th><th class="n">Pts</th><th class="n">PPG</th><th class="n">PPG rank</th></tr>' + rows + "</table></div>";
     var pending = past.filter(function (s) { return s.pending; }).map(function (s) { return s.season; });
     if (pending.length) out += '<div class="ex">' + esc(pending.join(", ")) + " PPG rank: pending historical reconciliation.</div>";
-    return out + '<div class="ex">Wks = weeks MFL scored him. PPG rank is within his position, with no minimum weeks.' + (now ? " This season’s rank is under Season stats." : "") + "</div>";
+    return out + '<div class="ex">Wks = weeks MFL scored him. PPG rank is within his position, with no minimum weeks.' + (now && nowRank === DASH ? " This season’s rank, when there is one, is under Season stats." : "") + "</div>";
   }
 
   // The Season stats tab: the rank detail the card abbreviates (opts.rankLines: only lines that explain something), then the season table.
