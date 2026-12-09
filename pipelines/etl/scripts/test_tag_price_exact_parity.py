@@ -11,7 +11,7 @@ extra $1,000.
 
 Checks, for every AAV from $1,000 to $200,000 in $1 steps:
   * build_tag_tracking.tag_bump_floor      == Fraction reference
-  * tagBumpFloor in each of the 3 JS files == the same reference, byte-identical source
+  * tagBumpFloor in each of the 4 JS files (3 front-office surfaces + worker/src/tag_estimates.js) == the same reference, byte-identical source
   * tier base bid (tag_tier_base_bid / tagTierBaseBid) over generated bands
 No network, no DB, no production access (node runs a throwaway script on stdin).
 """
@@ -32,6 +32,7 @@ JS_FILES = [
     "site/m/front_office_tag_submit.js",
     "site/rosters/roster_workbench.js",
     "site/rosters/v2/front_office.js",
+    "worker/src/tag_estimates.js",   # GET /api/tag-estimates (#1711): the Worker's copy of the same two helpers
 ]
 
 fails = []
@@ -158,6 +159,28 @@ for rel in JS_FILES:
     for aav, want in CASES.items():
         check(f"{rel} named bump {aav}", js[rel]["bump"][aav - 1000], want)
 
+# ---- the Worker's tier-price pool == the Python pool, on the real frozen baseline ------------------
+# build_tag_tracking.build_tier_bid_map is the reference; the Worker module computes the same bands from the same record.
+BASE = json.loads((ROOT / "data/tag_baselines/2026_week1_deadline.json").read_text())["rows"]
+pool = [{"player_id": r["player_id"], "player_name": r["player_name"], "positional_grouping": btt.normalize_pos_group(r["position"], ""),
+         "aav": r["aav"]} for r in BASE if r["roster_status"] != "TAXI_SQUAD" and r["aav"] > 0]
+py_bids = btt.build_tier_bid_map(btt.build_week1_aav_by_pos(pool))
+py_bids = {f"{g}:{t}": v for (g, t), v in py_bids.items()}
+JS_POOL = r"""
+const { buildTierBids, TAG_TIER_BANDS } = await import(process.argv[1]);
+const { TAG_BASELINE_2026 } = await import(process.argv[2]);
+const out = {}; const b = buildTierBids(TAG_BASELINE_2026.rows, TAG_TIER_BANDS);
+for (const [g, tiers] of Object.entries(b)) for (const [t, v] of Object.entries(tiers)) out[g + ":" + t] = v;
+process.stdout.write(JSON.stringify(out));
+"""
+res2 = subprocess.run(["node", "--input-type=module", "-e", JS_POOL, (ROOT / "worker/src/tag_estimates.js").as_uri(), (ROOT / "worker/src/tag_baseline_2026.js").as_uri()],
+                      capture_output=True, text=True, timeout=60)
+if res2.returncode != 0:
+    print(res2.stderr)
+    sys.exit(1)
+check("Worker tier-price pool == Python build_tier_bid_map on the frozen record", json.loads(res2.stdout), py_bids)
+check("the pool is non-trivial (QB tier 1 > 0)", py_bids["QB:1"] > 0, True)
+
 # ---- what the OLD float code did (documents the bug; must differ from exact) --------
 def old_bump(aav):
     return int(max(1000, math.ceil(float(aav * 1.10) / 1000.0) * 1000)) if aav > 0 else 0
@@ -172,5 +195,5 @@ if fails:
     for f in fails[:40]:
         print("  ", f)
     sys.exit(1)
-print(f"OK  tag_bump_floor exact over {len(AMOUNTS):,} amounts x 4 implementations (py + 3 js); "
-      f"{len(bands)} tier bands x 4; {len(old_wrong):,} amounts differ from the old float formula")
+print(f"OK  tag_bump_floor exact over {len(AMOUNTS):,} amounts x 5 implementations (py + 4 js); "
+      f"{len(bands)} tier bands x 5; {len(old_wrong):,} amounts differ from the old float formula")

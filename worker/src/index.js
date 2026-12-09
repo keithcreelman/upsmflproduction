@@ -96,6 +96,8 @@ import { loadStarterRates, fetchMflByeWeeks } from "./starter_rates.js";
 import { loadPlayerStatus } from "./player_status.js";
 import { seasonTeamSnaps, coversPlayer } from "./team_snaps_season.js";
 import { readStoredPositionStats, POSITION_GROUPS } from "./position_season_stats.js";
+import { handleTagEstimates } from "./tag_estimates.js";
+import { TAG_BASELINE_2026 } from "./tag_baseline_2026.js";
 import { currentCapHit as sharedCurrentCapHit, parseCapDollars } from "./cap_math.js";
 import { buildWaiverRunPlan, buildWaiverReportPlan, buildMissReportPlan, parseWaiverMisses, parsePlayerCell, humanizeDropBasis, explainPenalty, capYearNote } from "./lib/waiver_run_post.js";
 import { planFcfsStamp, verifyFcfsWrite, canonicalFcfsContract, applyFullYearRule, classifyFcfsContract, planUnstampedFcfsDropRepair, REPRICE_COLUMNS, FCFS_OUTCOME, FCFS_RULE_VERSION, FCFS_SALARY,
@@ -20502,6 +20504,23 @@ const upsWorker = {
           if (!(season >= 2000 && season <= 2100) || !(through >= 1 && through <= 18) || !POSITION_GROUPS.includes(group))
             return jsonOut(400, { ok: false, error: "season, through (1-18) and group (" + POSITION_GROUPS.join("|") + ") required" });
           const out = await readStoredPositionStats(db, { season, through, group });
+          return jsonOut(out.status, out.body);
+        } catch (e) {
+          return jsonOut(500, { ok: false, error: String(e && e.message || e) });
+        }
+      }
+
+      // ── GET /api/tag-estimates[?pid=N] (./tag_estimates.js, #1711) ──
+      // Read-only. What a tag would cost each expiring veteran: max(tier price, 110% of his Week 1 contract-deadline AAV), priced from
+      // the frozen record in ./tag_baseline_2026.js. One route for the profile (?pid=) and the league Tag Estimates report. No D1 write,
+      // no MFL write; with no baseline for the season it answers status "unavailable" ("Estimate unavailable"), never $0.
+      if (path === "/api/tag-estimates" && request.method === "GET") {
+        try {
+          const out = await handleTagEstimates({
+            url, env, fetchImpl: fetch, cache: typeof caches !== "undefined" ? caches.default : null,
+            waitUntil: (p) => { try { ctx.waitUntil(p); } catch (_) { /* no ctx in a test */ } },
+            baseline: TAG_BASELINE_2026, season: YEAR, leagueId: String(env.LEAGUE_ID || "74598"),
+          });
           return jsonOut(out.status, out.body);
         } catch (e) {
           return jsonOut(500, { ok: false, error: String(e && e.message || e) });
