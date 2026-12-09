@@ -156,7 +156,12 @@ function boot(opts = {}) {
   // #1572: opts.realHistory makes pushState/replaceState change the address like a browser (the tab kept in #p=..&pt=..)
   const setUrl = (u) => { if (u == null) return; const i = String(u).indexOf("#"); location.hash = i >= 0 ? String(u).slice(i) : ""; };
   // W.skew moves the page's clock forward (freshness limits) without waiting
-  class Clock extends Date { constructor(...a) { super(...(a.length ? a : [Date.now() + W.skew])); } static now() { return Date.now() + W.skew; } }
+  // #1708: opts.cx boots (the Contracts tests) pin the page's "now" to CX_PIN (it still ticks), so a window computed from the trade date
+  // ends on a fixed 2026 day whatever day the suite runs on; every other boot keeps the real clock.
+  const t0 = Date.now(), pinned = !!opts.cx;
+  const pageNow = () => (pinned ? CX_PIN + (Date.now() - t0) : Date.now()) + W.skew;
+  W.pageNow = pageNow;
+  class Clock extends Date { constructor(...a) { super(...(a.length ? a : [pageNow()])); } static now() { return pageNow(); } }
   const docL = {};
   const ctx = vm.createContext({
     console, setTimeout: (fn, ms) => { if (ms >= 30000) { W.timers.push(ms); return 0; } return setTimeout(fn, ms); }, clearTimeout, URL, URLSearchParams, Intl, JSON, Date: Clock, Math, Promise, Array, Object, String, Number, isFinite, parseInt, parseFloat, encodeURIComponent, Uint8Array, crypto: globalThis.crypto,
@@ -933,7 +938,10 @@ test("Build: Scores is Test-only; the shared scoring core ships as a pinned deri
 // ---- Contracts R17a (Keith 2026-11-29 "Contracts - Chips and Actions Chips", Gate A "Beta"): view only ----
 // Made-up acquisitions on the fixture's Blake Bombers (0010): a first-come add of Spencer Shrader (Vet-WW, CL 1) three days ago, and George Kittle
 // (Vet-FAA, CL 2, final year) traded in from CBP (0002) five days ago. Rico Dowdle (final year, "Ext: Blake") was already extended by this team.
-const NOWS = Math.floor(Date.now() / 1000), DAYS = 86400;
+// #1708: the Contracts fixtures' "now" is a fixed day (Wed 2026-12-02, noon ET), not today. These windows are "trade date + 28 days" and
+// "pickup + 14 days", so on the real clock they slid into 2027 and the 2026-worded assertions failed. The page clock is pinned to it (see boot).
+const CX_PIN = Date.UTC(2026, 11, 2, 17, 0, 0);
+const NOWS = Math.floor(CX_PIN / 1000), DAYS = 86400;
 const CX_TX = { transactions: { transaction: [
   { type: "TRADE", franchise: "0002", franchise2: "0010", franchise1_gave_up: "13299,", franchise2_gave_up: "", timestamp: String(NOWS - 5 * DAYS) },
   { type: "FREE_AGENT", franchise: "0010", transaction: "16896,|", timestamp: String(NOWS - 3 * DAYS) }] } };
@@ -2134,7 +2142,7 @@ test("Injury status on Scores: the refresh re-reads it once the kept answer is o
 const KITTLE_CUT = (NOWS - 5 * DAYS + 28 * DAYS) * 1000;
 const etWords = (ms, o) => new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", ...o }).format(new Date(ms)).replace(/ | /g, " ");
 const kittleChips = (h) => (h.match(/<button class="cxa[^"]*" data-act="[a-z]+" (?:data-pid|data-v)="13299"[^>]*>[^<]*</g) || []).map((x) => x.replace(/^.*>/, "").replace(/<$/, ""));
-async function atClock(a, ms) { a.W.skew = ms - Date.now(); await a.click({ "data-act": "sub", "data-v": "performance" }); await a.click({ "data-act": "sub", "data-v": "contracts" }); await tick(40); return a.html(); }
+async function atClock(a, ms) { a.W.skew = 0; a.W.skew = ms - a.W.pageNow(); await a.click({ "data-act": "sub", "data-v": "performance" }); await a.click({ "data-act": "sub", "data-v": "contracts" }); await tick(40); return a.html(); }
 // the filter's Extend count against the Extend chips still open in the list (a Closed chip is not one of them)
 const openExtend = (h) => [Number((h.match(/data-act="cxf" data-v="extend"[^>]*>Extend · (\d+)</) || [])[1]), (h.match(/<button class="cxa(?! shut)[^"]*"[^>]*>Extend · /g) || []).length];
 const dueAt = (now) => "Due " + (etWords(now, { dateStyle: "short" }) === etWords(KITTLE_CUT, { dateStyle: "short" }) ? "today" : etWords(KITTLE_CUT, { weekday: "short", month: "short", day: "numeric" }).replace(",", "")) + " at " + etWords(KITTLE_CUT, { hour: "numeric", minute: "2-digit" }) + " ET";
