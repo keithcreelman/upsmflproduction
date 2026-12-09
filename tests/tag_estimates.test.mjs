@@ -4,8 +4,8 @@
 //   • the baseline is the DEADLINE contract only: Harrison Jr. ($14,000 at the deadline, a later $9,000 pickup), a Willis-style
 //     $1,000 deadline contract vs a later $37,000 claim, a player absent from the record (tier price governs)
 //   • Anderson / Kiner carry the status_derived flag; Anderson is unowned (no row), Kiner is shown; rookies get offer_tag, no estimate
-//   • taxi players are excluded from the tier-price pool; the RB Tier 2 band (PROVISIONAL, 5-8 or 5-12) is one config value and both
-//     values run through the same code
+//   • taxi players are excluded from the tier-price pool; the RB bands are SETTLED at 1-4 / 5-12 / 13-31 for the 2027 cycle (Keith 2026-12-09);
+//     5-8 survives only as the 2026 as-applied replay, through the same code
 //   • a missing baseline, missing ranks or an unreadable MFL export answers "Estimate unavailable", never $0, and a missing baseline
 //     touches neither D1 nor MFL
 //   • the real route (worker/src/index.js) under Node: in-memory D1 on the real migrations, MFL stubbed, every read checked
@@ -119,8 +119,9 @@ test("taxi players are not in the tier-price pool (they keep their own baseline 
   t.equal(taxi, 105);
 });
 
-test("RB Tier 2 is provisional: 5-8 and 5-12 both run through the same code, and the default is one named value", () => {
-  t.equal(TE.RB_TIER2_LAST_RANK, 12); t.ok(/PROVISIONAL/.test(read("worker/src/tag_estimates.js")));
+test("RB bands: 1-4 / 5-12 / 13-31 is the 2027 setting (settled); 5-8 runs through the same code only as the 2026 as-applied replay", () => {
+  const src = read("worker/src/tag_estimates.js");
+  t.equal(TE.RB_TIER2_LAST_RANK, 12); t.doesNotMatch(src, /PROVISIONAL|provisional/); t.match(src, /Keith ruling 2026-12-09, 2027/);
   const b12 = TE.buildTagBands({ rbTier2LastRank: 12 }), b8 = TE.buildTagBands({ rbTier2LastRank: 8 });
   t.deepEqual(TE.TAG_TIER_BANDS.RB, b12.RB);
   t.equal(TE.tierFor("RB", 10, b12).tier, 2); t.equal(TE.tierFor("RB", 10, b8).tier, 3);
@@ -133,7 +134,7 @@ test("RB Tier 2 is provisional: 5-8 and 5-12 both run through the same code, and
   for (const [bands, tier, price] of [[b12, 2, 33000], [b8, 3, 21000]]) {
     const p = TE.computeTagEstimates({ season: 2026, baseline: base(RB_POOL), bands, contracts: [contract("rb10")], people: { rb10: { name: "Back10", position: "RB" } }, ranks, rankWeek: 13 });
     t.equal(one(p, "rb10").tier, tier); t.equal(one(p, "rb10").tier_price, price);
-    t.deepEqual(p.as_of.bands_provisional, ["RB Tier 2 (open: 5-8 or 5-12)"]);
+    t.equal(p.as_of.tag_cycle, 2027); t.ok(!("bands_provisional" in p.as_of));
   }
 });
 

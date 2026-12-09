@@ -26,10 +26,11 @@
 // The assembled payload is cached 5 minutes; a profile call reads from the same cache as the report.
 
 // ─── Tier bands ────────────────────────────────────────────────────────────────────────────────────────────────────────────
-// RB Tier 2 is PROVISIONAL: the ratified tagging doc says RBs 5-12 and main prices RB 1-4 / 5-12 / 13-31; the 2026 calc shipped 5-8.
-// Keith has not ruled (decision pending on #1711, owned by the tag-rb-tier2 work). Changing the band is THIS ONE LINE; the tests
-// run both 5-8 and 5-12 through the same code.
-export const RB_TIER2_LAST_RANK = 12; // PROVISIONAL (open: 8 or 12)
+// RB bands are SETTLED for the 2027 tagging cycle: Tier 1 ranks 1-4, Tier 2 ranks 5-12, Tier 3 ranks 13-31 (Keith ruling 2026-12-09, 2027
+// cycle; worksheet review: outputs/ups_tag_pricing_2026-12-09/RB_TIER2_REVIEW_2026-12-09.md). Same as build_tag_tracking.TAG_RULES (since #872).
+// The 2026 tags were priced at 5-8 / 9-31 and stay exactly as applied (Etienne $19,000, Williams $30,000, ...): this route never re-prices a
+// stamped tag (class "tag" is not listed), and `rbTier2LastRank: 8` exists only so a test can replay 2026 as applied.
+export const RB_TIER2_LAST_RANK = 12;
 export const FINAL_REGULAR_SEASON_WEEK = 14; // UPS regular season is weeks 1-14 (src_weekly.is_reg = 0 from week 15)
 
 export function buildTagBands(opts) {
@@ -172,7 +173,7 @@ export function computeTagEstimates({ season, baseline, bands = TAG_TIER_BANDS, 
     baseline: baselineUsable(baseline, season) ? { season: baseline.meta.season, version: baseline.meta.version, deadline_utc: baseline.meta.deadline_utc } : null,
     basis: ranks && rankWeek > 0 ? (rankWeek >= finalWeek ? "final rank" : "rank as of week " + rankWeek) : null,
     rank_week: ranks && rankWeek > 0 ? rankWeek : null,
-    bands_provisional: ["RB Tier 2 (open: 5-8 or 5-12)"],
+    tag_cycle: Number(season) + 1, // the season's Week 1 record and points rank price the NEXT cycle's tags
   };
   const candidates = (contracts || []).filter((c) => Number(c.contract_year) === 1 && (c.roster_status === "ROSTER" || c.roster_status === "INJURED_RESERVE"));
   const rowsOut = [];
@@ -273,7 +274,7 @@ export async function handleTagEstimates({ url, env, fetchImpl, cache = null, wa
   const pidParam = digits(url.searchParams.get("pid"));
   if (url.searchParams.get("pid") != null && !pidParam) return { status: 400, body: { ok: false, error: "pid must be a player id" } };
   const yr = Number(digits(season));
-  const unavailable = (reason) => ({ status: 200, body: { ok: true, status: "unavailable", reason: UNAVAILABLE, detail: reason, as_of: { season: yr, baseline: null, basis: null, rank_week: null, bands_provisional: ["RB Tier 2 (open: 5-8 or 5-12)"] }, ...(pidParam ? { player: null } : { players: [] }) } });
+  const unavailable = (reason) => ({ status: 200, body: { ok: true, status: "unavailable", reason: UNAVAILABLE, detail: reason, as_of: { season: yr, baseline: null, basis: null, rank_week: null, tag_cycle: yr + 1 }, ...(pidParam ? { player: null } : { players: [] }) } });
   // No baseline for this season: say so before touching D1 or MFL (the 2027 baseline does not exist until its Week 1 deadline).
   if (!baselineUsable(baseline, yr)) return unavailable("no approved Week 1 baseline for " + yr);
   let payload;
