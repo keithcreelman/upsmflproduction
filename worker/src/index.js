@@ -45,6 +45,7 @@ import { getAllFeatureFlags, getFeatureFlag, setFeatureFlags } from "./feature_f
 import { parseDropLockSetting, dropsFromTransactions, resolveWaiverAvailability } from "./waiver_availability.js";
 import { AUCTION_CAL_FIELDS, getAuctionCalendar, setAuctionCalendar, buildCalendarEvents, buildLeagueEventRows, normalizeMflCalendar, etWallClockToUnix, deadlineOverridesFromCalendar, productionLeagueId } from "./auction_calendar.js";
 import { resolveActiveSeason, mflSeasonReaders } from "./league_year.js";
+import { tagWindowState } from "./tag_window.js";   // the "not open yet" side of the tag window; the opening instant is env.TAG_WINDOW_OPENS_UTC (provisional, ships empty)
 import { FAA_NOMS_REQUIRED, FAA_NOMS_MAX, etDayKey, etDayBounds, faaWindowAt, faaWindowStateFromCount, faaNomSchedule } from "./auction_windows.js";
 import { buildLeagueEvents, contractLadderStage } from "./league_events_ladder.js";
 import { mflTradeLock, tradeEventWeeks, parseMflIcsStarts } from "./trade_deadline.js";
@@ -62235,6 +62236,30 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
               },
               410
             );
+          }
+          // Tags BEFORE the window opens. The deadline above is the "closed" side; this is the "not open yet" side. The opening instant is
+          // ONE configured value (env.TAG_WINDOW_OPENS_UTC, provisional until the commissioner rules on the date) and a missing or unreadable
+          // value refuses. It is a limit, not a deadline: relief for a late entry does not open a window that has not opened, so only a
+          // named limit override with a reason passes it (like the extension window below). A dry run never reaches this lock.
+          if (_isTagSubmit) {
+            const _twDeadline = getTagDeadlineUtc(year);
+            const _tw = tagWindowState({ season: year, nowMs: Date.now(), opensRaw: env.TAG_WINDOW_OPENS_UTC, deadlineMs: _twDeadline ? _twDeadline.getTime() : NaN });
+            if (!_tw.open && _tw.state !== "closed" && !entry.waive("tag_window_not_open", "limit", _tw.detail)) {
+              return mutationResponse(
+                "validation_fail",
+                String(body.submission_id || body.submissionId || "").trim(),
+                {
+                  reason: `Tag submissions are not open yet. ${_tw.detail} ${overrideHint("tag_window_not_open")}`,
+                  code: "TAG_WINDOW_NOT_OPEN",
+                  window_state: _tw.state,
+                  window_open_utc: _tw.opens_utc,
+                  deadline_utc: _tw.deadline_utc,
+                  submission_kind: submissionKindRaw,
+                  hint: "Dry-run previews pass this lock. Deadline relief does not open a window that has not opened.",
+                },
+                410
+              );
+            }
           }
           // Extensions → per-player window. WW/trade pickup windows take priority
           // over the rookie/veteran season deadlines.
