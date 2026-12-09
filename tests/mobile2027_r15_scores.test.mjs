@@ -1105,13 +1105,18 @@ test("Fix #5: signed out, the box score names the team on screen instead of sayi
 });
 
 // ---- Cap & picks (Keith 2026-11-29 "1"): the viewed team's picks; every team's cap room in one table ----
+// Keith 2026-12-09 (Layout 2): Draft picks and Cap details are two separate controls in the compact Contracts header; each opens its own section.
+const openPicks = async (a) => { if (!/aria-expanded="true">Draft picks/.test(a.html())) await a.click({ "data-act": "ctp", "data-v": "pk" }); return text(a.html()); };
+const openCapDetails = async (a) => { if (!/aria-expanded="true">Cap details/.test(a.html())) await a.click({ "data-act": "ctp", "data-v": "cd" }); return text(a.html()); };
 test("Cap & picks: Team › Contracts shows the team's draft picks by year (acquired ones name their team; traded-away ones say where); All teams lists every team's room and picks", async () => {
   const a = await cxBoot();
   t.equal(a.W.fdpReads, 1, "one read of MFL's future picks for the whole league");
   let h = text(a.html());
+  t.doesNotMatch(h, /2027 R1 · R1/, "folded until Draft picks is tapped");
+  h = await openPicks(a);
   t.match(h, /Draft picks 2027 R1 · R1 \S+ · R2 Traded: R3 to \S+ 2028 R1 A team after a round is the team the pick came from\./, "own R1, then the acquired R1 (its team named), own R2; his R3 traded away; 2028 R1");
   t.doesNotMatch(h, /pick 1\.\d|1\.0\d|slot/i, "never a pick slot");
-  await a.click({ "data-act": "capall" }); h = text(a.html());
+  await openCapDetails(a); await a.click({ "data-act": "capall" }); h = text(a.html());
   t.match(h, /All teams Close Cap &amp; picks Adjustments (?:The salary cap isn’t available, so cap space can’t be shown\. )?Team 2026 cap space 2027 committed 2027 picks Bomb — \$199K 3 · 2 R1s /, "this fixture carries no salary cap, so room says it can't be shown (never assumed)");
   t.match(a.html(), /<button class="capall" data-act="pickteam" data-fid="0010"[^>]*>.*?<span>3 · 2 R1s<\/span><\/button>/s, "Blake Bombers: three 2027 picks, two of them firsts");
   t.equal((a.html().match(/class="capall" data-act="pickteam"/g) || []).length, 12, "every team");
@@ -1124,9 +1129,9 @@ test("Cap & picks: a failed picks read says so with Try again; the cap figures s
   const a = await boot2({ cx: true, cal: CX_CAL, tx: CX_TX });
   a.W.fdpFail = true;
   await a.click({ "data-act": "nav", "data-v": "team" }); await a.click({ "data-act": "sub", "data-v": "contracts" }); await tick(40);
-  t.match(text(a.html()), /Draft picks Couldn’t load picks\. Try again/); t.match(text(a.html()), /Cap space/);
+  t.match(await openPicks(a), /Draft picks Couldn’t load picks\. Try again/); t.match(text(a.html()), /Cap details/);
   a.W.fdpFail = false; await a.click({ "data-act": "retryfdp" }); await tick(40);
-  t.match(text(a.html()), /Draft picks 2027 R1/);
+  t.match(await openPicks(a), /Draft picks 2027 R1/);
 });
 
 test("Cap & picks stay current (Codex #1551 MAT-1): Reload reads MFL's picks again; after 5 minutes the next look reads them again with the old ones still shown; one read at a time", async () => {
@@ -1137,12 +1142,12 @@ test("Cap & picks stay current (Codex #1551 MAT-1): Reload reads MFL's picks aga
   await a.click({ "data-act": "about" }); await a.click({ "data-act": "retry" }); await tick(80);
   await a.click({ "data-act": "nav", "data-v": "team" }); await a.click({ "data-act": "sub", "data-v": "contracts" }); await tick(60);
   t.equal(a.W.fdpReads, 2, "Reload (also what a confirmed trade does): read again, past the 5-minute cache");
-  t.match(text(a.html()), /Draft picks 2027 R1/);
+  t.match(await openPicks(a), /Draft picks 2027 R1/);
   const real = Date.now;
   try {
     Date.now = () => real() + 6 * 60 * 1000;
     await a.click({ "data-act": "sub", "data-v": "roster" }); await a.click({ "data-act": "sub", "data-v": "contracts" });
-    t.match(text(a.html()), /Draft picks 2027 R1/, "the old picks stay on screen while they're read again");
+    t.match(await openPicks(a), /Draft picks 2027 R1/, "the old picks stay on screen while they're read again");
     await a.click({ "data-act": "sub", "data-v": "contracts" }); await tick(60);
     t.equal(a.W.fdpReads, 3, "older than 5 minutes: read again, once");
   } finally { Date.now = real; }
@@ -1830,12 +1835,16 @@ test("D2 (Keith 2026-12-08: the 'Why can't I extend?' link is removed from the p
 });
 
 // ---- D3 (Keith 2026-11-30, "tighten") ----
-test("D3: Draft picks is a section of the cap card; All teams is a link in its heading row; no separate picks card or full-width button", async () => {
-  const a = await cxBoot(); const h = a.html();
-  t.match(h, /<div class="card"><div class="cardh"><h2>Cap space · \d{4}<\/h2><button class="link capalll" data-act="capall" aria-label="All teams: cap space and picks">All teams ›<\/button><\/div>/);
-  const card = h.split('<div class="cardh"><h2>Cap space')[1].split('<div class="chs ctact"')[0];
-  t.match(card, /<div class="sec2">Draft picks<\/div><div class="pkrow"><b>2027<\/b>/, "picks inside the cap card");
+test("D3 (Layout 2, Keith 2026-12-09): Draft picks and Cap details are two controls on the one compact header; All teams is inside Cap details; no separate picks card or full-width button", async () => {
+  const a = await cxBoot(); let h = a.html();
+  const card = h.split('<div class="card cxh">')[1].split('<div class="chs ctact"')[0];
+  t.match(card, /<button class="ch" data-act="ctp" data-v="cd" aria-expanded="false">Cap details ▾<\/button><button class="ch" data-act="ctp" data-v="pk" aria-expanded="false">Draft picks ▾<\/button>/, "two separate controls");
+  t.doesNotMatch(card, /class="pkrow"|data-act="capall"/, "both sections folded to start");
   t.doesNotMatch(h, /<h2>Draft picks<\/h2>|capallb/, "no separate picks card, no full-width button");
+  await a.click({ "data-act": "ctp", "data-v": "pk" }); h = a.html();
+  t.match(h.split('<div class="card cxh">')[1].split('<div class="chs ctact"')[0], /<div class="cxdp" role="region" aria-label="Draft picks"><div class="sec2">Draft picks<\/div><div class="pkrow"><b>2027<\/b>/, "picks in their own section of the card");
+  t.doesNotMatch(h, /data-act="capall"/, "cap details stay folded while picks are open");
+  await a.click({ "data-act": "ctp", "data-v": "cd" }); t.match(a.html(), /data-act="capall"/, "All teams is inside Cap details");
   await a.click({ "data-act": "capall" }); t.match(a.html(), /aria-label="All teams"/, "the link opens All teams");
 });
 
