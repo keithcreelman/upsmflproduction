@@ -1817,11 +1817,11 @@ test("D2: the links beside a cut, a missing extension and the trade lock open th
   t.match(a.html(), /aria-label="Player profile: Brock Purdy"/, "Done comes back to the player"); t.match(a.html(), /data-act="ptab" data-v="contract" aria-selected="true"/, "on the tab he was on");
   t.equal(a.W.posts.length, 0);
 });
-test("D2: 'Why can't I extend?' shows for a final-year player with no Extend open, not for one who has it; 'Trade rules' sits on the trade lock line", async () => {
+test("D2 (Keith 2026-12-08: the 'Why can't I extend?' link is removed from the player profile); 'Trade rules' still sits on the trade lock line", async () => {
   const a = await cxBoot();
-  const WHY = /data-act="rulesopen" data-v="extending-restructuring">Why can’t I extend\? ›/;
+  const WHY = /Why can’t I extend|data-v="extending-restructuring"/;
   await a.click({ "data-act": "card", "data-pid": "14823" }); await tick(10);
-  t.match(a.html(), WHY, "Rico Dowdle: final year, already extended by this team, no Extend: the link");
+  t.doesNotMatch(a.html(), WHY, "Rico Dowdle: final year, no Extend open: no link any more");
   await a.click({ "data-act": "close" }); await a.click({ "data-act": "card", "data-pid": "13299" }); await tick(10);
   t.match(a.html(), /Extend/); t.doesNotMatch(a.html(), WHY, "George Kittle: Extend is open, no link");
   await a.click({ "data-act": "close" }); await a.click({ "data-act": "sub", "data-v": "trades" }); await tick(30);
