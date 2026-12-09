@@ -8,8 +8,8 @@
 //   • ETL:                  pipelines/etl/scripts/build_tag_tracking.py TAG_RULES
 // The Worker's contract-update handler is checked statically: it STORES the amount the client sends and never recomputes it.
 //
-// Two dependencies are pinned here on purpose so they cannot be forgotten:
-//   • #1714: Front Office prices the floor off max(deadline AAV, CURRENT AAV); the route, Roster Workbench and mobile use the deadline AAV only.
+// Dependencies pinned here on purpose so they cannot be forgotten:
+//   • #1714 (fixed in #1721, contained in this branch): Front Office used to floor off max(deadline AAV, CURRENT AAV); every surface now uses the deadline AAV only.
 //   • tag_tracking.json: every submission reads its tier base (tag_base_bid) from that file, which is rebuilt only by the ETL.
 import fs from "node:fs";
 import vm from "node:vm";
@@ -152,15 +152,16 @@ test("replay: 2026 as applied still reproduces Etienne $19,000, Williams $30,000
 });
 
 // ── known divergences, pinned so the dependency cannot be forgotten ──
-test("DEPENDENCY #1714: FO prices the floor off max(deadline AAV, current AAV); route, Roster Workbench and mobile use the deadline AAV only", () => {
-  // Willis-style: deadline AAV $2,000, claimed later at $37,000 (current AAV 37,000)
+test("#1714 closed: a player claimed after the deadline is floored off the DEADLINE AAV on every surface and on the route (Willis-style)", () => {
+  // deadline AAV $2,000, claimed later at $37,000 (current AAV 37,000): the tier price governs, never the late claim
   const r = routeFor({ rank: 10, baseline: 2000 });
-  const rowObj = rebuiltRow(r, 2000, { aav: 37000, salary: 37000 });
-  const c = charged(rowObj);
-  t.equal(r.estimate, 33000);
-  t.equal(c.rw, 33000); t.equal(c.mobile, 33000);
-  t.equal(c.fo, 41000, "FO charges off the $37,000 current AAV");
-  t.ok(c.fo !== r.estimate, "until #1714 lands, FO desktop charges more than the route shows");
+  const c = charged(rebuiltRow(r, 2000, { aav: 37000, salary: 37000 }));
+  t.equal(r.estimate, 33000); t.equal(r.governed_by, "tier");
+  t.deepEqual([c.fo, c.rw, c.mobile], [33000, 33000, 33000]);
+  // Harrison Jr.-style: deadline $14,000, later $9,000 pickup: the floor stays at the deadline value
+  const h = routeFor({ rank: 10, baseline: 14000 });
+  const ch = charged(rebuiltRow(h, 14000, { aav: 9000, salary: 9000 }));
+  t.deepEqual([ch.fo, ch.rw, ch.mobile], [h.estimate, h.estimate, h.estimate]);
 });
 
 test("DEPENDENCY tag_tracking.json: every submission takes its tier base from the file; a stale (5-8) file charges the 2026 price for a 2027 rank-10 back", () => {
