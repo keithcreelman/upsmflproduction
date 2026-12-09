@@ -9457,12 +9457,16 @@
     return ((n - (n % d)) / d) * 1000;
   }
   function effectiveTagSalaryForRow(r) {
+    // §C8-A (#1714): the 110% floor is taken over the CONTRACT-DEADLINE AAV snapshot and nothing else. This used to be
+    // max(prior_aav_week1, current aav), which re-imported a late waiver price (Malik Willis: $2,000 at the deadline,
+    // claimed for $37,000 later, priced $41,000 where canon says the tier price governs) and disagreed with the AAV Floor
+    // column beside it, with Roster Workbench and with the mobile path. Same baseline as roster_workbench.js and
+    // site/m/front_office_tag_submit.js (tests/tag_fo_deadline_baseline.test.mjs holds the three together; they also fall back to
+    // tag_salary when tag_base_bid is 0, which no row in tag_tracking.json does, so that fallback is left out here).
+    // A player absent from the snapshot has prior_aav_week1 = 0, so no floor: the tier price governs.
     const baseBid = safeInt(r && r.tag_base_bid, 0);
-    const aavFloor = Math.max(
-      safeInt(r && r.prior_aav_week1, 0),
-      safeInt(r && r.aav, 0)
-    );
-    const bumpFloor = tagBumpFloor(aavFloor);
+    const bumpBase = safeInt(r && r.prior_aav_week1, 0);
+    const bumpFloor = tagBumpFloor(bumpBase);
     return Math.max(baseBid, bumpFloor);
   }
   // Canonical tag floor annotation — the ONE spelling all writers emit.
