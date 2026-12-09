@@ -9620,7 +9620,7 @@
   // points tier, so points-rank assignment doesn't apply to them.
   const TAG_ELIGIBILITY_BANDS = {
     QB: [[1, 5], [6, 15], [16, 0]],
-    RB: [[1, 4], [5, 8], [9, 0]],
+    RB: [[1, 4], [5, 12], [13, 0]],   // T2 = 5-12 for the 2027 cycle (Keith ruling 2026-12-09); 2026 tags were priced at 5-8 and stay as applied
     WR: [[1, 6], [7, 14], [15, 0]],
     TE: [[1, 3], [4, 6], [7, 0]],
     DL: [[1, 6], [7, 0]],
