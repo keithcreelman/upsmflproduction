@@ -338,14 +338,99 @@ Ruled by Keith 2026-12-09: **start in report mode; show the first real run befor
 6. **Participation in the app and Worker** (a separate approved change, not in this PR): count a game from snaps when there is no box row (7 punter-weeks, 743 defender-games), and treat an absent K/P stat as a confirmed zero only when the source is proven loaded (`classify_kp_cell`).
 7. **Add the six retry slots** (Wed 19:00, Thu 13:30, Thu 19:00, Fri, Sat, Sun 13:00 UTC), editing the schedule test deliberately. Recommend yes; this week shows why: the scheduled Wednesday run can start before nflverse's 18:00Z run, and then week 13 waits until Monday.
 
-## 9. Proposal only: quarantine and repair of the 20 stub player-games (needs decision 5 and a go; #1455 pause applies)
+## 9. Prepared, NOT run: repair of the 20 stub player-games (needs decision 5 and a go; #1455 pause applies)
 
-Order matters: the loader would re-write the stub rows on the next run, so the loader must skip rows of thin games first (a small opt-in change to `fetch_pfr_advstats.py`, not made here), then the repair:
+Prepared by `pipelines/etl/scripts/plan_pfr_stub_repair.py` (read-only; reads public files, writes plain files; tested round trip in `test_plan_pfr_stub_repair.py`). Outputs from the Dec 9 11:00 UTC feed: `rows.csv`, `dry_run.md`, `backup.sql`, `apply.sql`. Nothing was applied.
 
-```bash
-wrangler d1 execute ups-mfl-db --remote --json --command "UPDATE nfl_player_weekly SET def_missed_tackles=NULL, def_missed_tackle_pct=NULL, def_completions_allowed=NULL, def_passer_rating_allowed=NULL, def_yards_allowed=NULL, def_pressures=NULL WHERE season=2026 AND week=12 AND gsis_id IN ('<the 20 gsis ids>')"
-wrangler d1 execute ups-mfl-db --remote --json --command "UPDATE nfl_player_weekly_ext SET def_targets=NULL WHERE season=2026 AND week=12 AND gsis_id IN ('<the 20 gsis ids>')"
-```
+**Exactly which rows.** 20 player-games, all season 2026 week 12, in 10 thin sides of 5 games. Player, MFL id, game and the value of every field now (the 20 are listed row by row in the decision comment on #1709 and in `dry_run.md`).
 
-Expected: 20 rows changed in `nfl_player_weekly` and at most 20 in `nfl_player_weekly_ext`, found by the primary key (season, week, gsis_id), so about 40 rows read. The 20 ids are the pfr players in the five stub games, mapped to gsis through the id map (public). Measure `rows_read` and run `EXPLAIN QUERY PLAN` before any run, as the D1 rules require. After it, those 20 players show week 12 pressures as missing (partial) instead of an understated value, until the games are re-scraped. The same stub pattern exists in 2023-2025 (16 games); not examined here.
+**Which fields become NULL (unavailable), and why.** In a stub row only the sack is real. For each row: `def_pressures`, `def_missed_tackles`, `def_missed_tackle_pct`, `def_completions_allowed`, `def_passer_rating_allowed`, `def_yards_allowed` (all in `nfl_player_weekly`) and `def_targets` (in `nfl_player_weekly_ext`) are set to NULL. The sack itself (`def_sacks`, from the box score, a different source) is not touched. Never a guess, never 0.
 
+**Effect on the app today.** None of the 20 holds a pressure rank now (each already lacks values for other games), so no rank is lost. What changes: their shown season pressure total no longer includes a sack-only game, and their completions/targets/missed-tackle totals no longer include false zeros. The 20 become fully "missing" for that game, which is what they are.
+
+**Dry run (before -> after).** Every field in `dry_run.md` reads `value -> NULL`. Example: Micah Parsons, GB at LA: pressures 1 -> NULL, targets 0 -> NULL, completions allowed 0 -> NULL, missed tackles 0 -> NULL, yards allowed NULL -> NULL.
+
+**Originals preserved before any change.** (1) `backup.sql` holds two SELECTs (the 20 rows of each table); the approver runs it first and saves the output as `backup.json` (one file, public statistics only, safe to attach to the PR). (2) The plain-file `rows.csv` is the feed's copy of the same values (D1 equals the feed; checked for pressures, completions allowed and missed tackles through the public route).
+
+**Guarded apply.** `apply.sql` is 40 single-row UPDATEs by primary key `(season, week, gsis_id)`. Each fires only while the stub value is still there (`AND def_pressures = <stub value>`; `AND def_targets = 0`), so a later complete load is never overwritten. No schema change, no DELETE, no transaction needed. Expected: about 40 rows read, 40 written (columns are not indexed).
+
+**Reverse.** `plan_pfr_stub_repair.py ... --reverse-from backup.json` writes `reverse.sql`: UPDATEs that restore the exported originals, each firing only while the cell is still NULL. The test applies, then reverses, and compares every row with the original.
+
+**Order, and why the loader needs one more change first.** The next loader run would write the 20 stub rows back (NULL differs from the feed value, so changed-only writing rewrites them). So: (1) the loader runs with `PFR_COVERAGE_QUARANTINE=1` (built, opt-in, off by default, tested: rows of a thin SIDE are not written; the complete side of the same game is), (2) the backup export, (3) `apply.sql`, (4) verify the 20 rows read NULL and that through-12 and through-13 pools are otherwise identical. Quarantine needs the code on `main` to run on schedule, so it is part of the same approval as the repair.
+
+**Not done / not claimed.** `def_targets`, `def_passer_rating_allowed` and `def_yards_allowed` in D1 were not read directly (no D1 read was run); the backup export is what proves them.
+
+
+## 10. The one approved report-mode run: plan, checks, abort criteria (Keith's scoped exception to #1455, 2026-12-09)
+
+**How (least invasive).** `gh workflow run nflverse-stats-refresh.yml --ref claude/pressure-feed-coverage-a8bf93 -f retry_only=true -f coverage_mode=report`.
+- The workflow already exists on `main`, so GitHub accepts a dispatch from a branch; the branch's copy of the file defines the new `coverage_mode` input (blank or `report`; `enforce` cannot be chosen from the form). No repository variable is set, so nothing persists after the run. `PFR_COVERAGE_ALERT` is unset (no alert issue, no Discord). The branch is `main` plus this PR's changes only (merge base is `main`'s tip), so the run executes `main`'s code with the opt-in additions. #1710 is not merged.
+- `retry_only=true` loads only `pfr_advstats` (every other source is skipped untouched) and first runs the retry gate, which reads the current stamp; the stamp carries no coverage text yet, so the gate runs the load "to record it".
+- Followers: `position-season-stats-build.yml` and `leaderboard-current-season-rebuild.yml` start by themselves when the refresh completes (that is how every refresh behaves; they run from `main`).
+
+**Expected D1 rows (estimate from the feed; D1Writer writes only changed rows, `docs/D1_QUERY_RULES.md`).**
+
+| What | Rows |
+|---|---|
+| Unchanged rows re-sent (weeks 1-12 and week 13 already loaded; about 10k def/rec/rush/pass rows plus 5k ext) | read only, 0 written |
+| New week 13 rows (the 12 games of the Sunday slate and Sunday night; Monday night follows Thursday) | def about 350 (+ about 350 `def_targets` in ext), rec about 195, rush about 100, pass about 30: **about 1,000 written** |
+| `etl_runs` stamp | 1 |
+| Stat-rank rebuild (`position-season-stats-build`) | about 47,000 read; about 58 written (2 windows x 28 parts + meta, only if sums changed) |
+| Leaderboard rebuild | normally "no_change" for all five boards (about 0 read/written); worst case if it rebuilds all five: about 1.44 M read |
+| **Total new writes** | **about 1,100 (limit 100,000 a day; today so far 6,258)** |
+
+(Per-game means from weeks 9-11: def 29.5, rec 16.2, rush 8.4, pass 2.5 rows. The real counts are in the feed at dispatch time and will be reported.)
+
+**The 20 stub rows are not written differently.** D1 equals the feed for them, so changed-only writing skips them (0 rows). Quarantine is off (variable unset), so nothing leaves them out either. They are exactly as today after the run; the report will compare them.
+
+**Right before dispatch (all must be true; otherwise do not dispatch and report):**
+1. `advstats_week_def_2026` release asset updated after Wed Dec 9 18:00 UTC and the read-only check shows week 13 with at least 12 of 14 games complete (all of the Sunday slate). If only some games are in, wait for the next nflverse run (Thu 12:00 UTC, Monday night).
+2. No `nflverse-stats-refresh` run in progress or queued (the workflow's concurrency group would queue behind it).
+3. `python3 scripts/d1_usage.py 1h`: rows written today under 90,000.
+4. The branch head on GitHub equals the tested commit.
+
+**Abort / stop criteria:** cancel the run (`gh run cancel`) and report if it exceeds 15 minutes (a pfr-only run takes minutes), any wrangler step errors repeatedly, or the log shows more than 3,000 rows written for `pfr_advstats`. After the run, stop and report (no second run) if: the stamp is missing, not `pfr_advstats`-only, or its status is `error`; the 20 stub rows differ from today; the through-12 rank pools differ from the baseline saved before the run; any other source's stamp moved; or new writes in the usage counter exceed 5,000.
+
+**Verified afterwards (public reads and the usage counter only):** `etl_runs` row for `pfr_advstats` (status `ok`, detail starting `v1 verdict=...`); the coverage verdict by week; new week 13 rows through the public weekly route; the 20 stub rows unchanged; through-12 pools identical to the baseline (`/api/position-season-stats`), through-13 pools changed only where week 13 pressures arrived; the stat-rank rebuild's `built_utc` after the load (the route answers "not available yet" in between, which is the designed behavior); `python3 scripts/d1_usage.py 1h` delta.
+
+## 11. Week 12 root cause: the chain, link by link
+
+| Link | What happened | Evidence | Verified how |
+|---|---|---|---|
+| 1. PFR game page | The five games were played Wed-Fri (Nov 25-27). Later the pages hold full defense tables: PFR's season table already counts all five games | `advstats_season_def` (Dec 9 06:01Z): games played equals scheduled for all 32 teams; 3,488 pressures against 3,173 in the weekly feed | public file; PFR pages not opened (terms limit automated access; issue 48's author says the tables are complete there) |
+| 2. nflverse scraper | Scraped the five games 52.7-66 h after kickoff (Sat Nov 28 12:00Z to Mon Nov 30 12:00Z) and got only sack rows in the defense table; the other three tables had columns, so the game was accepted and listed in `scraped_games.csv`; listed games are never requested again | `advstats_raw/scraped_games.csv` lists all four stat types for each; feed rows 1-5 per side, all sack rows (sacks 0.5/1/2, pressures = the sack rounded up, hurries/hits/targets/completions/missed tackles 0, yards blank); nflverse run logs Nov 28-Dec 9 | public files and run logs |
+| 3. Release asset | `advstats_week_def_2026` (csv, parquet, rds) holds those rows; last replaced Sun Dec 6 12:01Z | release metadata | public |
+| 4. Our loader | `nflreadpy.load_pfr_advstats(2026, "def")` read exactly that file; no URL, filename, season-type or filter bug; D1 equals the feed (20 of 20 stub rows checked) | loader code; public weekly route | public route |
+
+**Can the five games be recovered?**
+- **Upstream (the only real fix):** the five game ids must be removed from `scraped_games.csv` (and the release's `advstats_game` data) so a normal 6-hourly run requests them again; PFR's pages then hold the full tables and the next run fills them (about 6 h later). Nothing in the pipeline does this by itself, and the 2025 stubs were never corrected. Issue 48 already asks for it; a public comment from Keith would be the lever (separate decision, not made).
+- **Ourselves:** we have no write access to nflverse's data. Scraping PFR ourselves is not recommended (terms of use; nflverse itself was blocked in November). The season totals give a cross-check on the sum, but cannot be split by week, so they cannot fill a week's cells or ranks.
+- **Meanwhile:** leave the five games partial and labeled partial; null the 20 unsupported cells (section 9) so nothing shows a false zero.
+
+## 12. Refresh, retry and "overdue" rules, from the real arrival pattern
+
+Evidence: 17 games with an exact window all appeared 52.7-72 h after kickoff, in the next 6-hourly nflverse run (run times 00/06/12/18 UTC). Sunday 1 pm games arrive at 72 h (Wed 18:00Z), Sunday 4 pm and night games Wed 12:00-18:00Z, Monday night and regular Thursday games about 59 h later.
+
+| Question | Rule (implemented in `lib/pfr_coverage.py`) | Value |
+|---|---|---|
+| Is a game over? | kickoff + 4 h | |
+| Is a finished game incomplete? | a side has fewer than 6 rows, or fewer than 30% of its defenders with snaps; no rows at all = missing | 6 rows / 30% (stubs: 1-5 rows; healthy minimum 7 rows, 37%) |
+| Is it late? | now past kickoff + 72 h | normal arrival is 52.7-72 h |
+| When do we look again? | retry slots (UTC): Wed 19:00, Thu 13:30, Thu 19:00, Fri 13:00, Sat 13:00, Sun 13:00 (proposed; the six existing cron slots stay) | each follows an nflverse run; a retry run costs about 5,000 read-only comparisons and writes only changed rows |
+| When is it overdue? | now past kickoff + 120 h (5 days) | opens the data-alert (when alerts are on) |
+| When do we stop retrying? | a THIN game 48 h after it became overdue (kickoff + 168 h); a MISSING game is retried at every slot until it lands | upstream does not re-scrape stubs; a person decides |
+| When is it acknowledged? | its game id is in `pfr_acknowledged_thin_games.txt` | silences the alert, not the label "partial" |
+
+## 13. The participation table (who played, and zero versus missing)
+
+| | Defenders (pressures) | Kickers (field goals) | Punters (punts) |
+|---|---|---|---|
+| Played is established by | `defense_snaps` above 0 in nflverse snap counts | `st_snaps` above 0 | `st_snaps` above 0 |
+| Join to our ids | 917 of 921 map to an MFL id (4 unmapped) | 777 of 777 K/P snap rows map | same |
+| Played, has the stat | 1,981 with pressures above 0 | 352 with attempts | 378 with punts |
+| Played, **confirmed zero** (source proven loaded, stat is 0) | 3,026 (feed row says 0) | 39 (box row carries an explicit 0 attempts) | 8 (play-by-play loaded for the team-game, no punt) |
+| Played, **missing** (never zero) | 1,811 not listed in a complete game; 504 pending (week 13, in lag); 175 source gap (week 12 stub games, overdue); 20 stub rows (understated, nulled by the repair) | 0 | 0 |
+| No snap evidence | not counted as having played; stat stays missing | same | same |
+| Total | 7,517 defender-games | 391 | 386 |
+
+Rule: a player is "played" from participation (snaps), never from the stat. Played with no pressure, field goal or punt is a confirmed zero only when the stat's own source is proven loaded for that game; otherwise it is missing. A player without participation evidence, or in a game the feed lacks, is missing. Worker/app gap (decision 6): 7 of the 8 punter zeros and 743 defender-games have snaps but no box row, so the Worker does not count those games today.
