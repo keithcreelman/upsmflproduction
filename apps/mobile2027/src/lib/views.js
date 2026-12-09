@@ -1086,12 +1086,10 @@
     if (p.status === "fa") return S.marketUi && S.mk ? S.marketUi.profileBlock(S, p) : "";   // Market R14: projection, window and Bid / Add
     // Keith 2026-11-29: ONE Actions box: the open contract actions (MYM, Extend…, with their deadlines) and the roster moves (Drop, IR, taxi) together
     var m = movesFor(S, p), cx = S.cxUi && S.cx ? S.cxUi.profileActions(S, p) : { items: [], note: "" };
-    // D2 (Keith 2026-11-30): a final-year player with no Extend open gets the link to why (the extension rules)
-    var noExt = S.rulesUi && p.years === 1 && !cx.note && !cx.items.some(function (h) { return /\bExtend\b/.test(h); }) ? '<div class="rblink"><button class="link" data-act="rulesopen" data-v="extending-restructuring">Why can’t I extend? ›</button></div>' : "";
-    if (!m.length && !cx.items.length && !cx.note && !noExt) return "";
+    if (!m.length && !cx.items.length && !cx.note) return "";
     return '<div class="pact"><div class="lbl">Actions</div>' + cx.items.join("") + m.map(function (x) {
       return '<button class="btn" data-act="move" data-v="' + esc(x.act) + '"' + (x.ok ? "" : " disabled") + ">" + esc(MOVE_LABEL[x.act]) + "</button>";
-    }).join("") + m.filter(function (x) { return x.why; }).map(function (x) { return '<div class="ex"' + (/^Loading/.test(x.why) ? ' aria-busy="true"' : "") + ">" + esc(MOVE_LABEL[x.act]) + ": " + esc(x.why) + "</div>"; }).join("") + cx.note + noExt + "</div>";
+    }).join("") + m.filter(function (x) { return x.why; }).map(function (x) { return '<div class="ex"' + (/^Loading/.test(x.why) ? ' aria-busy="true"' : "") + ">" + esc(MOVE_LABEL[x.act]) + ": " + esc(x.why) + "</div>"; }).join("") + cx.note + "</div>";
   }
   // The confirm step: what the move does, in a few words; Confirm sends it, Cancel goes back.
   function moveSheet(S) {
