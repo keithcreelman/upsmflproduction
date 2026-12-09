@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Review copy of the compact Team › Contracts header (Layout 2, Keith 2026-12-09): takes a Beta bundle built with
-//   node apps/mobile2027/scripts/build.mjs --beta --review --bundle <dir>
+//   node apps/mobile2027/scripts/build.mjs --beta --bundle <dir>   (the safety is preview_guard.js, which refuses every non-GET; --review would also switch off the sign-in that the owner view of this header needs)
 // and makes a folder that reads RECORDED data only and cannot send anything. It adds to a COPY: preview_guard.js (refuses every non-GET),
 // preview_fixture.js (answers every cross-origin address from preview_data.js), preview_contractsl2.css, preview_data.js (the public sample
 // team and cap from tests/fixtures/mobile2027/public_reads.json) and preview.html (the two scenarios). The bundle itself is not changed.
@@ -18,7 +18,8 @@ fs.rmSync(out, { recursive: true, force: true });
 fs.cpSync(src, out, { recursive: true });
 
 const FX = JSON.parse(fs.readFileSync(path.join(REPO, "tests", "fixtures", "mobile2027", "public_reads.json"), "utf8"));
-const data = { roster_workbench: FX.roster_workbench, league: FX.league, weekly_results: FX.weekly_results, cap_penalty: FX.cap_penalty, current_lineup_week: FX.current_lineup_week };
+const WB = JSON.parse(fs.readFileSync(path.join(HERE, "workbench_public.json"), "utf8"));   // the public roster-workbench read of 2026-12-09 (with the cap lines the older test fixture lacks)
+const data = { roster_workbench: WB, league: FX.league, weekly_results: FX.weekly_results, cap_penalty: FX.cap_penalty, current_lineup_week: FX.current_lineup_week };
 fs.writeFileSync(path.join(out, "preview_data.js"), "window.UPS_PREVIEW_DATA = " + JSON.stringify(data) + ";\n");
 for (const f of ["preview_guard.js", "preview_fixture.js", "preview_contractsl2.css"]) fs.copyFileSync(path.join(HERE, f), path.join(out, f));
 

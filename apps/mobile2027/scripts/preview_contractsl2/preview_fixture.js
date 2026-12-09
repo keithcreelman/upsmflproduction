@@ -22,10 +22,10 @@
   function add(name, closeMs, days) { var p = byName(name); if (!p) return; tx.push({ type: "BBID_WAIVER", franchise: ME, transaction: p.id + ",|1000|", timestamp: String(Math.floor((closeMs - days * DAY) / 1000)) }); }
   if (scn === "inseason") {
     add("Vele, Devaughn", tomorrow9(), 28);   // Extend: days 15 to 28 after the add
-    ["Winston, Kevin", "Queen, Patrick", "Hollins, Mack"].forEach(function (n) { add(n, tomorrow9(), 14); });   // MYM: the first 14 days
-    add("Price, Myles", T + 6 * DAY, 14);
+    ["Winston, Kevin", "Williams, Quinnen", "Gray, Cedric"].forEach(function (n) { add(n, tomorrow9(), 14); });   // MYM: the first 14 days
+    add("Dixon, Riley", T + 6 * DAY, 14);
   }
-  var MYM = {}; ["Winston, Kevin", "Queen, Patrick", "Hollins, Mack", "Price, Myles"].forEach(function (n) { var p = byName(n); if (p) MYM[p.id] = p; });
+  var MYM = {}; ["Winston, Kevin", "Williams, Quinnen", "Gray, Cedric", "Dixon, Riley"].forEach(function (n) { var p = byName(n); if (p) MYM[p.id] = p; });
   // ---- the calendar ----
   var KO = { "1": Math.floor(Date.UTC(2026, 8, 10, 0, 20) / 1000), "3": Math.floor(Date.UTC(2026, 8, 24, 0, 20) / 1000), "5": Math.floor(Date.UTC(2026, 9, 8, 0, 20) / 1000) };
   var KO27 = { "1": Math.floor(Date.UTC(2027, 8, 9, 0, 20) / 1000), "3": Math.floor(Date.UTC(2027, 8, 23, 0, 20) / 1000), "5": Math.floor(Date.UTC(2027, 9, 7, 0, 20) / 1000) };
