@@ -9618,21 +9618,39 @@
   // eligibility band is unbounded at the bottom, 0 here meaning "no max").
   // PK/PN excluded — canon prices them as prior salary + $1K (T3.6), not a
   // points tier, so points-rank assignment doesn't apply to them.
-  const TAG_ELIGIBILITY_BANDS = {
+  // Season-keyed (Keith ruling 2026-12-09): RB Tier 2 is ranks 5-12 for the 2027 tagging cycle and later. The 2026 cycle was priced at 5-8 /
+  // 9-31 and stays exactly as played, so the 2026 table is kept (never edited) and a 2026 read never sees the 2027 band.
+  // TAG_ELIGIBILITY_BANDS is the 2027+ table: it matches build_tag_tracking.TAG_RULES and worker/src/tag_estimates.js TAG_TIER_BANDS
+  // (pipelines/etl/scripts/test_tag_band_surfaces.py holds all three together).
+  const TAG_ELIGIBILITY_BANDS_2026 = {
     QB: [[1, 5], [6, 15], [16, 0]],
-    RB: [[1, 4], [5, 12], [13, 0]],   // T2 = 5-12 for the 2027 cycle (Keith ruling 2026-12-09); 2026 tags were priced at 5-8 and stay as applied
+    RB: [[1, 4], [5, 8], [9, 0]],
     WR: [[1, 6], [7, 14], [15, 0]],
     TE: [[1, 3], [4, 6], [7, 0]],
     DL: [[1, 6], [7, 0]],
     LB: [[1, 6], [7, 0]],
     DB: [[1, 6], [7, 0]]
   };
+  const TAG_ELIGIBILITY_BANDS = {
+    QB: [[1, 5], [6, 15], [16, 0]],
+    RB: [[1, 4], [5, 12], [13, 0]],
+    WR: [[1, 6], [7, 14], [15, 0]],
+    TE: [[1, 3], [4, 6], [7, 0]],
+    DL: [[1, 6], [7, 0]],
+    LB: [[1, 6], [7, 0]],
+    DB: [[1, 6], [7, 0]]
+  };
+  // The band table for a tagging cycle (the season the tags are used in). Default: the cycle after the current season.
+  function tagEligibilityBandsFor(cycleYear) {
+    const y = safeInt(cycleYear, 0) || ((safeInt(SEASON, 0) || 0) + 1);
+    return y <= 2026 ? TAG_ELIGIBILITY_BANDS_2026 : TAG_ELIGIBILITY_BANDS;
+  }
   // Which tier NUMBER a points rank falls into (via the real eligibility
   // bands above), then return THAT tier's entry from posBreakdown — whose
   // base_bid is still the AAV-priced value, untouched (Keith 2026-08-04:
   // the AAV tier-pricing calc is correct as-is).
-  function tierForPointsRank(posKey, posBreakdown, rank) {
-    const bands = TAG_ELIGIBILITY_BANDS[posKey];
+  function tierForPointsRank(posKey, posBreakdown, rank, cycleYear) {
+    const bands = tagEligibilityBandsFor(cycleYear)[posKey];
     const tiers = (posBreakdown && posBreakdown.tiers) || [];
     if (!bands || !tiers.length) return null;
     for (let i = 0; i < bands.length && i < tiers.length; i++) {
@@ -9925,6 +9943,17 @@
   // determine the cost for Tier 1, 2…; these numbers change as rosters fill
   // out.") Excludes free agents (not rostered) like Mahomes, so the projection
   // reflects who can actually be tagged.
+  // PROJECTED (2027+) tier pricing bands. tag_tracking.json is the 2026 calc and still carries RB 5-8 / 9-31 in its calc_breakdown;
+  // the projection must price RB at the ruled 5-12 / 13-31 (Keith 2026-12-09), so only the RB overrides below replace the JSON's ranges.
+  // Everything else keeps the JSON's pricing bands. The JSON itself is never edited (2026 as played).
+  const TAG_PROJECTED_RANGE_OVERRIDES = { RB: { 2: { lo: 5, hi: 12 }, 3: { lo: 13, hi: 31 } } };
+  function projectedTierRange(posKey, t) {
+    // a projection is always for the cycle after SEASON; a 2026 cycle is never re-banded
+    const o = ((safeInt(SEASON, 0) || 0) + 1) >= 2027 && TAG_PROJECTED_RANGE_OVERRIDES[posKey] && TAG_PROJECTED_RANGE_OVERRIDES[posKey][safeInt(t && t.tier, 0)];
+    if (o) return { lo: o.lo, hi: o.hi, label: "Avg Top " + o.lo + "-" + o.hi + " " + posKey + " AAV" };
+    const lo = safeInt(t && t.rank_min, 0) || 1, hi = safeInt(t && t.rank_max, 0) || lo;
+    return { lo: lo, hi: hi, label: t && t.label };
+  }
   function projectedCalcBreakdown() {
     const baseCb = (STATE.tagData && STATE.tagData.meta && STATE.tagData.meta.calc_breakdown) || {};
     const byPos = Object.create(null);
@@ -9943,7 +9972,7 @@
         .sort(function (a, b) { return b.aav - a.aav; })
         .map(function (pl, i) { return { rank: i + 1, player_name: pl.player_name, aav: pl.aav }; });
       out[posKey] = { tiers: tiers.map(function (t) {
-        const lo = safeInt(t.rank_min, 0) || 1, hi = safeInt(t.rank_max, 0) || lo;
+        const rng = projectedTierRange(posKey, t), lo = rng.lo, hi = rng.hi;
         const band = ranked.filter(function (pl) { return pl.rank >= lo && pl.rank <= hi; });
         const sum = band.reduce(function (s, pl) { return s + pl.aav; }, 0);
         // ROUND UP to $1K, not to nearest. This is the third implementation of
@@ -9960,7 +9989,7 @@
         // and round-up reproduces the published 2025 tier table better than
         // round-to-nearest does.
         const bid = tagTierBaseBid(sum, band.length);
-        return { tier: t.tier, label: t.label, rank_min: lo, rank_max: hi, base_bid: bid, players: band };
+        return { tier: t.tier, label: rng.label, rank_min: lo, rank_max: hi, base_bid: bid, players: band };
       }) };
     });
     return out;
