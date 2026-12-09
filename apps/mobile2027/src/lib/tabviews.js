@@ -289,7 +289,7 @@
     // R6: ONE cap card (the separate recorded-salary summary card is gone; Total committed cap by year is inside the cap card)
     var cols = "g" + (ny + 1), yrs = [];
     for (var k = 0; k < ny; k++) yrs.push(season + k);
-    out += capCard(S, t);   // D3: Draft picks is inside the cap card
+    out += S.cxUi && S.cxUi.limitsFor ? capHeader(S, t, acts) : capCard(S, t);   // D3: Draft picks is inside the cap card; live targets: the compact header (Keith 2026-12-09, Layout 2)
 
     // Keith 2026-11-30 ("too much wasted space"): the filters are ONE compact chip block, no heading rows and no "All" chips. Each group (Roster
     // status, Contract actions, Salary structure) is its own labeled group; nothing pressed = all players. Tapping a pressed chip clears that group.
@@ -362,6 +362,8 @@
       } else body = list.map(rowHtml).join("");
       out += '<div class="card rows ctl">' + thead + body + "</div>";
     }
+    // Extension history and completed moves are not on this screen (Keith 2026-12-09): one link to where they are
+    if (S.cxUi && S.tx && S.sc) out += '<div class="card cxhist"><button class="link blk" data-act="cthist">Extension history and completed moves: League › Transactions › Contracts ›</button></div>';
 
     var st = S.penalty ? S.penalty.state : "idle";
     // What the symbols mean and where the figures come from live in the Help control (one per Team screen), not under the table.
@@ -494,6 +496,25 @@
   }
   // A signed dollar figure with a real minus sign for a negative ("−$5,000"); a positive one is plain.
   function negmoney(n) { return n < 0 ? MINUS + money(Math.abs(n)) : money(n); }
+  // the Breakdown lines under Total cap (the same for the whole-card view and the compact Contracts header)
+  function breakdownBox(S, t, b, limit, avail, over) {
+    var season = S.model.season, charge = b.capCharge;
+    var adj = t.adjust, lines = "";
+    if (!b.ok) lines = '<div class="ex wn">The salary lines don’t add up to the cap total, so only the total is shown.</div>';
+    else {
+      // salaries, less the two reliefs, make Total committed cap; the adjustments move it to Cap charge; Cap charge against Total cap gives Available cap space
+      lines = '<div class="cl"><span>Salaries, ' + plural(b.recordedN, "player", "players") + "</span><b>" + money(b.recorded) + "</b></div>" +
+        (b.taxiN ? '<div class="cl mu"><span>Taxi relief, ' + plural(b.taxiN, "player", "players") + "</span><b>" + MINUS + money(b.taxi) + "</b></div>" : "") +
+        (b.irN ? '<div class="cl mu"><span>Injured reserve (50%), ' + plural(b.irN, "player", "players") + "</span><b>" + MINUS + money(b.irRelief) + "</b></div>" : "") +
+        '<div class="cl"><b>Total committed cap</b><b>' + money(b.capHits) + "</b></div>";
+      if (adj && adj.reconciled && Math.abs(adj.total - t.cap.adjTotal) < 0.5) lines += '<div class="sec2">' + season + " adjustments</div>" + categoryLines(S, adj, "y26");
+      else if (t.cap.adjTotal) lines += '<div class="cl"><span>Adjustments</span><b>' + smoney(t.cap.adjTotal) + '</b></div><div class="ex wn">Detail not available.</div>';
+      lines += '<div class="cl"><b>Cap charge</b><b>' + money(charge) + "</b></div>";
+      if (limit != null) lines += '<div class="cl"><span>Total cap</span><b>' + money(limit) + '</b></div><div class="cl"><b>Available cap space</b><b' + (over ? ' class="wn"' : "") + ">" + negmoney(avail) + "</b></div>";
+      else lines += '<div class="ex wn">Total cap unavailable</div>';
+    }
+    return '<div class="det">' + lines + "</div>";
+  }
   // ONE card: this season's cap (Available cap space large, Total cap beside it, the Breakdown) and the later years under it.
   function capCard(S, t) {
     var m = S.model, season = m.season, b = t.cap ? A.capBreakdown(t, t.cap) : null, limit = m.capLimit == null ? null : m.capLimit;
@@ -508,25 +529,38 @@
       if (avail != null) out += '<div class="capfig"><div class="capa"><div class="big' + (over ? " wn" : "") + '">' + negmoney(avail) + '</div><div class="ex">Available cap space' + (over ? ' · <b class="wn">Over the cap</b>' : "") + '</div></div><div class="capt"><b>' + money(limit) + '</b><div class="ex">Total cap</div>' + bdBtn + "</div></div>";
       else out += '<div class="big">' + money(charge) + '</div><div class="ex">Cap charge</div><div class="ex wn">Total cap unavailable</div>';
       if (avail == null) out += "<div>" + bdBtn + "</div>";
-      if (open) {
-        var adj = t.adjust, lines = "";
-        if (!b.ok) lines = '<div class="ex wn">The salary lines don’t add up to the cap total, so only the total is shown.</div>';
-        else {
-          // salaries, less the two reliefs, make Total committed cap; the adjustments move it to Cap charge; Cap charge against Total cap gives Available cap space
-          lines = '<div class="cl"><span>Salaries, ' + plural(b.recordedN, "player", "players") + "</span><b>" + money(b.recorded) + "</b></div>" +
-            (b.taxiN ? '<div class="cl mu"><span>Taxi relief, ' + plural(b.taxiN, "player", "players") + "</span><b>" + MINUS + money(b.taxi) + "</b></div>" : "") +
-            (b.irN ? '<div class="cl mu"><span>Injured reserve (50%), ' + plural(b.irN, "player", "players") + "</span><b>" + MINUS + money(b.irRelief) + "</b></div>" : "") +
-            '<div class="cl"><b>Total committed cap</b><b>' + money(b.capHits) + "</b></div>";
-          if (adj && adj.reconciled && Math.abs(adj.total - t.cap.adjTotal) < 0.5) lines += '<div class="sec2">' + season + " adjustments</div>" + categoryLines(S, adj, "y26");
-          else if (t.cap.adjTotal) lines += '<div class="cl"><span>Adjustments</span><b>' + smoney(t.cap.adjTotal) + '</b></div><div class="ex wn">Detail not available.</div>';
-          lines += '<div class="cl"><b>Cap charge</b><b>' + money(charge) + "</b></div>";
-          if (limit != null) lines += '<div class="cl"><span>Total cap</span><b>' + money(limit) + '</b></div><div class="cl"><b>Available cap space</b><b' + (over ? ' class="wn"' : "") + ">" + negmoney(avail) + "</b></div>";
-          else lines += '<div class="ex wn">Total cap unavailable</div>';
-        }
-        out += '<div class="det">' + lines + "</div>";
-      }
+      if (open) out += breakdownBox(S, t, b, limit, avail, over);
     }
     return out + laterYears(S, t, b) + picksCard(S, t) + "</div>";   // Keith 2026-11-29 "1": live targets (Test, Beta)
+  }
+  // ---- Team › Contracts header, live targets (Keith 2026-12-09, "Go with Layout 2, the compact overview, and shorten the header") ----
+  // ONE short card: Available cap space, the limits that matter now (lib/contracts_hub.js limitsHtml), and the next deadline. Cap details (Total cap,
+  // Breakdown, 2027 and 2028 with Details, All teams) and Draft picks are separate controls; each opens its own section inside the card. The contract
+  // list follows directly. The Preview build (no contracts hub) keeps capCard above.
+  function capHeader(S, t, acts) {
+    var m = S.model, c = S.ct || {}, H = S.cxUi, b = t.cap ? A.capBreakdown(t, t.cap) : null, limit = m.capLimit == null ? null : m.capLimit;
+    var cd = !!c.cd, pk = !!c.pk, nx = !!c.nx, avail = b && b.capCharge != null && limit != null ? limit - b.capCharge : null, over = avail != null && avail < 0;
+    var left;
+    if (!b || b.capCharge == null) left = '<div class="capa"><div class="ex wn">Cap total not available</div></div>';
+    else if (avail != null) left = '<div class="capa"><div class="big cxbig' + (over ? " wn" : "") + '">' + negmoney(avail) + '</div><div class="ex">Available cap space' + (over ? ' · <b class="wn">Over the cap</b>' : "") + "</div></div>";
+    else left = '<div class="capa"><div class="big cxbig">' + money(b.capCharge) + '</div><div class="ex">Cap charge</div><div class="ex wn">Total cap unavailable</div></div>';
+    var out = '<div class="card cxh"><div class="cxh1">' + left + '<div class="cxbt" role="group" aria-label="Cap and picks">' +
+      '<button class="ch" data-act="ctp" data-v="cd" aria-expanded="' + cd + '">Cap details ' + (cd ? "▴" : "▾") + "</button>" +
+      (S.fdp ? '<button class="ch" data-act="ctp" data-v="pk" aria-expanded="' + pk + '">Draft picks ' + (pk ? "▴" : "▾") + "</button>" : "") + "</div></div>";
+    out += H.limitsHtml(S, t, acts);
+    var nxt = acts && acts.next;
+    if (nxt) {
+      var d = nxt.dl, cls = d && (d.daysUntil != null && d.daysUntil <= 3 || (d.cutMs != null && d.cutMs - Date.now() < 86400000)) ? " now" : d && d.daysUntil != null && d.daysUntil <= 14 ? " soon" : "";   // the border: red within 3 days, amber within 14
+      out += '<button class="cxnext' + cls + '" data-act="ctp" data-v="nx" aria-expanded="' + nx + '"><span><b>Next</b> · ' + esc(H.nextLine(nxt)) + '</span><span aria-hidden="true">' + (nx ? "▴" : "▾") + "</span></button>" + (nx ? H.nextHtml(S, nxt) : "");
+    } else if (acts && acts.head === "") out += '<div class="ex cxnone">No contract actions open now</div>';
+    if (cd) {
+      var bdOpen = !!c.bd;
+      out += '<div class="cxdp" role="region" aria-label="Cap details">' + (limit != null ? '<div class="cl"><span>Total cap</span><b>' + money(limit) + "</b></div>" : "") +
+        (b && b.capCharge != null ? '<button class="link" data-act="ctbd" aria-expanded="' + bdOpen + '">Breakdown ' + (bdOpen ? "▾" : "▸") + "</button>" + (bdOpen ? breakdownBox(S, t, b, limit, avail, over) : "") : "") +
+        laterYears(S, t, b) + '<button class="link capalll" data-act="capall" aria-label="All teams: cap space and picks">All teams ›</button></div>';
+    }
+    if (pk && S.fdp) out += '<div class="cxdp" role="region" aria-label="Draft picks">' + picksCard(S, t) + "</div>";
+    return out + "</div>";
   }
   // ---- Cap & picks (Keith 2026-11-29, "1"; ahead of the Dec 3 trade deadline): the viewed team's draft picks, and every team's cap room ----
   // Picks are MFL's futureDraftPicks (one public read for the league; S.fdp, live targets only). A pick always names the team it began with.

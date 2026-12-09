@@ -261,12 +261,13 @@
     if (inp.state === "loading") return { head: '<div class="ex cxwait" aria-busy="true">Checking contract actions…</div>', byId: {}, keys: {} };
     if (inp.state === "error") return { head: retryCard(inp), byId: {}, keys: {} };
     install(S, inp);
-    var byId = {}, keys = {};
+    var byId = {}, keys = {}, soonest = [];
     t.players.forEach(function (p) {
       var open = openFor(S, p, t.id), shut = closedFor(S, p, t.id, open);
       var live = open.filter(function (o) { return !isClosed(o.dl); }); shut = shut.concat(open.filter(function (o) { return isClosed(o.dl); }));
       if (!live.length && !shut.length) return;
       if (live.length) keys[p.id] = live.map(function (o) { return o.key; });
+      live.forEach(function (o) { if (o.dl && o.dl.cutMs != null && o.dl.cutMs > Date.now()) soonest.push({ p: p, o: o }); });   // the header's Next deadline
       byId[p.id] = '<div class="cxacts">' + live.map(function (o) {
         watch(S, o.dl);
         var n = o.dl ? o.dl.daysUntil : null, cls = n == null ? "" : n <= 14 ? " now" : n <= 45 ? " soon" : "";
@@ -283,7 +284,126 @@
         return '<button class="cxa shut" data-act="card" data-pid="' + esc(p.id) + '" data-tab="contract" aria-label="' + esc(o.label + " " + p.name + ", closed " + fmtWhen(o.dl)) + '">' + esc(o.label) + " · Closed</button>";
       }).join("") + "</div>";
     });
-    return { head: "", byId: byId, keys: keys };
+    return { head: "", byId: byId, keys: keys, next: nextOf(soonest) };
+  }
+  // ---- Team › Contracts header (compact Layout 2; Keith 2026-12-09 "Go with Layout 2, the compact overview, and shorten the header") ----
+  // The limits that matter NOW, for the signed-in owner's own team only (a count of what a team has used is never guessed for another team):
+  //   in season (the contract deadline has passed)         MYM used x of 4 · y left, and, apart from it, how many players are eligible now
+  //   off-season, while the contract deadline is ahead     Restructures x of 3 through that deadline
+  //   off-season, while the tag deadline is ahead          Tags: Offense x of 1 · Defense/ST x of 1
+  // Every count is the Worker's own (S.cxu = GET /api/contracts/usage, #1715): the MYM count the owner MYM route shows, the tags in force per side
+  // (a tag and its untag net to none), and the restructure count that enforces the 3. Where the Worker could not verify one (not signed in, offline,
+  // "unavailable", or the page and the Worker disagree on the window) the line says "Not available". It is never filled from the contract log, from
+  // the number of eligible players, or from a default. The limits themselves (1 + 1 tags, 3 restructures, 4 MYMs) are the league rules
+  // (docs/league_context_v1.md C3, C5, C8).
+  // root.UPS2027_REVIEW_LIMITS is set ONLY by a review copy (scripts/preview_contractsl2), whose fixture answers the usage read with example counts: the
+  // header then says "Simulated". Nothing in a release build sets it.
+  function etDay(ms) { try { var p = new Date(ms).toLocaleDateString("en-CA", { timeZone: "America/New_York" }); return /^\d{4}-\d{2}-\d{2}$/.test(p) ? p : ""; } catch (e) { return ""; } }
+  function calDate(S, re) {
+    var cal = S.cx && S.cx.cal && S.cx.cal.state === "ok" ? S.cx.cal.data : null, evs = cal && Array.isArray(cal.events) ? cal.events : [];
+    for (var i = 0; i < evs.length; i++) {
+      var e = evs[i] || {}, key = s(e.event).toLowerCase().replace(/^ups_/, ""), d = s(e.date).slice(0, 10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(d) && re.test(key)) return d;
+    }
+    return "";
+  }
+  function shortDate(iso) { var m = s(iso).match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? MONTHS[+m[2] - 1] + " " + +m[3] : ""; }
+  function isMine(S, t) { return !!(S.me && S.me.signedIn && t && S.me.fid === t.id); }
+  function simLimits() { var x = root.UPS2027_REVIEW_LIMITS; return x && typeof x === "object" ? x : null; }
+  function cnt(x) { return x != null && x !== "" && isFinite(x) && Number(x) >= 0 && Math.floor(Number(x)) === Number(x) ? Number(x) : null; }
+  // the Worker's answer for the owner's team: "checking" while it is out, "unavailable" for anything but a usable answer, else the data
+  function usageOf(S, t) {
+    var u = S.cxu;
+    if (!u || u.state === "loading") return { state: "checking" };
+    var d = u.state === "ok" ? u.data : null;
+    return d && d.ok === true && s(d.franchise_id) === t.id ? { state: "ok", d: d } : { state: "unavailable" };
+  }
+  // { own, simulated, mym, tags, restructures }: each null when it does not matter now (or is not this owner's); a shown one is
+  // { state: "ok" | "checking" | "unavailable", ... } with the Worker's own numbers
+  function limitsFor(S, t, acts) {
+    var sim = simLimits(), out = { own: isMine(S, t), simulated: !!sim, mym: null, tags: null, restructures: null };
+    if (!out.own) return out;
+    var inp = inputs(S); if (inp.state !== "ok") return out;
+    var today = etDay(Date.now()), dl = inp.ladder.contractDeadline, tagDl = calDate(S, /(^|_)tag_deadline$/), u = usageOf(S, t);
+    function bad(f) { return !f || typeof f !== "object" || f.status !== "ok"; }
+    if (dl && today > dl) {
+      var keys = acts && acts.keys ? acts.keys : {}, elig = Object.keys(keys).filter(function (id) { return keys[id].indexOf("mym") >= 0; }).length;
+      out.mym = { state: u.state, eligible: elig };
+      var m = u.state === "ok" ? u.d.mym : null;
+      if (u.state === "ok") {
+        var mu = !bad(m) ? cnt(m.used) : null, mx = !bad(m) ? cnt(m.max) : null;
+        if (mu != null && mx != null && mx > 0) { out.mym.used = mu; out.mym.max = mx; out.mym.left = Math.max(0, mx - mu); } else out.mym.state = "unavailable";
+      }
+    } else if (dl) {
+      out.restructures = { state: u.state, max: 3, through: dl };
+      var r = u.state === "ok" ? u.d.restructures : null;
+      if (u.state === "ok") {
+        var ru = !bad(r) ? cnt(r.used) : null, rm = !bad(r) ? cnt(r.max) : null;
+        if (ru != null && rm != null && rm > 0) { out.restructures.used = ru; out.restructures.max = rm; if (s(r.through)) out.restructures.through = s(r.through).slice(0, 10); } else out.restructures.state = "unavailable";   // "not applicable" while the page says the window is open: the two disagree, so nothing is shown as a count
+      }
+    }
+    if (tagDl && today <= tagDl) {
+      out.tags = { state: u.state, through: tagDl };
+      var g = u.state === "ok" ? u.d.tags : null;
+      if (u.state === "ok") {
+        var o = !bad(g) && g.offense ? cnt(g.offense.used) : null, d2 = !bad(g) && g.defense_st ? cnt(g.defense_st.used) : null, om = !bad(g) && g.offense ? cnt(g.offense.max) : null, dm = !bad(g) && g.defense_st ? cnt(g.defense_st.max) : null;
+        if (o != null && d2 != null && om != null && dm != null && om > 0 && dm > 0) { out.tags.offense = o; out.tags.defense = d2; out.tags.omax = om; out.tags.dmax = dm; } else out.tags.state = "unavailable";
+      }
+    }
+    return out;
+  }
+  function limitsHtml(S, t, acts) {
+    var L = limitsFor(S, t, acts), h = "", simb = "";   // review copy only (L.simulated): ONE "Simulated" line heads the block instead of a badge on every number
+    var na = function (st) { return '<span class="mu">' + (st === "checking" ? "checking…" : "Not available") + "</span>"; };
+    if (L.mym) {
+      var m = L.mym;
+      if (m.state === "ok") h += '<div class="cxl" data-m="mym">MYM used <b>' + m.used + " of " + m.max + "</b> · <b>" + m.left + " left</b>" + simb + "</div>";
+      else h += '<div class="cxl" data-m="mym">MYM used ' + na(m.state) + "</div>";
+      h += '<div class="cxl" data-m="elig"><b>' + m.eligible + "</b> " + (m.eligible === 1 ? "player" : "players") + " eligible now</div>";
+    }
+    if (L.tags) {
+      var g = L.tags;
+      h += '<div class="cxl" data-m="tags">Tags: ' + (g.state === "ok"
+        ? "Offense <b>" + g.offense + " of " + g.omax + "</b> · Defense/ST <b>" + g.defense + " of " + g.dmax + "</b>" + simb
+        : na(g.state)) + "</div>";
+    }
+    if (L.restructures) {
+      var r = L.restructures;
+      h += '<div class="cxl" data-m="restr">Restructures ' + (r.state === "ok" ? "<b>" + r.used + " of " + r.max + "</b>" + simb + ' <span class="mu">through ' + esc(shortDate(r.through)) + "</span>"
+        : na(r.state)) + "</div>";
+    }
+    if (h && L.simulated) h = '<div class="cxl"><i class="cxsim">Simulated</i> <span class="mu">example counts</span></div>' + h;
+    return h ? '<div class="cxlim">' + h + "</div>" : "";
+  }
+  // the next deadline among the actions open now: every live action whose cutoff falls on the same Eastern day as the earliest one
+  function nextOf(list) {
+    if (!list.length) return null;
+    list.sort(function (a, b) { return a.o.dl.cutMs - b.o.dl.cutMs; });
+    var day = etDay(list[0].o.dl.cutMs), grp = list.filter(function (x) { return etDay(x.o.dl.cutMs) === day; });
+    return { cutMs: list[0].o.dl.cutMs, dl: list[0].o.dl, items: grp, n: grp.length };
+  }
+  // "Dec 10, 9 AM ET" (the year only when it is not this year); a window known only by its date has no time
+  function shortWhen(dl) {
+    if (!dl || !dl.date) return "—";
+    try {
+      var d = etParts(dl.date, { month: "short", day: "numeric" }), y = etParts(dl.date, { year: "numeric" }).year, ty = etParts(Date.now(), { year: "numeric" }).year;
+      var base = d.month + " " + d.day + (y !== ty && !(dl.daysUntil != null && dl.daysUntil <= 330) ? ", " + y : "");   // the year only when it is a year or more away
+      if (!exactWindow(dl)) return base;
+      var h = etParts(dl.date, { hour: "numeric", minute: "2-digit" });
+      return base + ", " + h.hour + (h.minute === "00" ? "" : ":" + h.minute) + " " + (h.dayPeriod || "") + " ET";
+    } catch (e) { return fmtWhen(dl); }
+  }
+  function nextLine(nx) {
+    if (!nx) return "";
+    var dl = nx.dl, when = soon(dl) ? dueText(dl) : shortWhen(dl) + (dl.daysUntil != null ? " · " + daysText(dl.daysUntil) : "");
+    return when + " · " + nx.n + (nx.n === 1 ? " action" : " actions");
+  }
+  function nextHtml(S, nx) {
+    if (!nx) return "";
+    return '<div class="cxnxl">' + nx.items.map(function (x) {
+      var d = x.o.dl, w = soon(d) ? dueText(d) : fmtWhen(d);
+      return '<button class="cxnr" data-act="card" data-pid="' + esc(x.p.id) + '" data-tab="contract" aria-label="' + esc(x.o.label + " " + x.p.name + ", " + w) + '"><span class="cxnn">' + esc(x.p.name) + "</span><span>" + esc(x.o.label) + " · " + esc(w) + "</span></button>";
+    }).join("") + "</div>";
   }
   // ---- the player profile's ONE Actions box (Keith 2026-11-29, with a screenshot of Drop in Actions and MYM in a separate "Open now" card: "I
   // wanted to see one box for action for example Drop & MYM"). views.js actionsBlock puts these beside the roster moves. Each open contract action
@@ -509,5 +629,5 @@
     if (!pid || !rows.some(function (r) { return String(r.id) === String(pid); })) return { ok: false, why: "He isn’t on your roster on MFL right now." };
     return resultingLoaded(M, rows, pid);
   }
-  return { dueText: dueText, closedNow: closedNow, mymPayload: mymPayload, parseK: parseK, loadedOut: loadedOut, capFromRows: capFromRows, loaded: loaded, loadedCap: loadedCap, extOptions: extOptions, extSheet: extSheet, extPayload: extPayload, fresh: fresh, teamActions: teamActions, openFor: openFor, profileActions: profileActions, inputs: inputs, ladderFrom: ladderFrom, eligible: eligible, deadlineFor: deadlineFor, install: install, rowOf: rowOf, fmtDate: fmtDate, fmtWhen: fmtWhen, markSent: markSent, clearSent: clearSent, sentHold: sentHold, sentOf: sentOf, holdShared: holdShared, sentLine: sentLine };
+  return { dueText: dueText, closedNow: closedNow, mymPayload: mymPayload, parseK: parseK, loadedOut: loadedOut, capFromRows: capFromRows, loaded: loaded, loadedCap: loadedCap, extOptions: extOptions, extSheet: extSheet, extPayload: extPayload, fresh: fresh, teamActions: teamActions, limitsFor: limitsFor, limitsHtml: limitsHtml, nextLine: nextLine, nextHtml: nextHtml, openFor: openFor, profileActions: profileActions, inputs: inputs, ladderFrom: ladderFrom, eligible: eligible, deadlineFor: deadlineFor, install: install, rowOf: rowOf, fmtDate: fmtDate, fmtWhen: fmtWhen, markSent: markSent, clearSent: clearSent, sentHold: sentHold, sentOf: sentOf, holdShared: holdShared, sentLine: sentLine };
 });

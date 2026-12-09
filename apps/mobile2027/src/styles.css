@@ -1402,3 +1402,27 @@ table.tape .tprk,.tser .tprk{font-size:12px;opacity:.75;white-space:nowrap}
 .tser h4{margin:0 0 4px;font-size:15px}
 .tser ul{margin:6px 0 0;padding-left:16px}
 .tser li{margin:2px 0}
+
+/* Team › Contracts compact header (Keith 2026-12-09, Layout 2): cap space, the limits that matter now and the next deadline in one short card.
+   Cap details and Draft picks are two controls; at large text they wrap under the figure. Colors are the app's own variables (every skin). */
+.cxh{padding:8px 10px}
+.cxh1{display:flex;align-items:center;justify-content:space-between;gap:4px 6px;flex-wrap:wrap;min-height:44px}
+.cxh1 .capa{flex:0 1 auto;min-width:0}
+.cxbig{font-size:22px;line-height:1.1}
+.cxbt{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;flex:1 1 190px}
+.cxbt .ch{min-height:40px;padding:0 8px;font-size:13px;white-space:nowrap;flex:1 1 auto}
+.cxbt .ch[aria-expanded="true"]{background:var(--s2);border-color:var(--ac);color:var(--ac);font-weight:700}
+.cxlim{margin:4px 0 2px;font-size:13px;line-height:1.35}
+.cxl{padding:1px 0;overflow-wrap:anywhere}
+.cxsim{font-style:normal;font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--wn);border:1px solid var(--wn);border-radius:6px;padding:0 4px;margin-left:4px;white-space:nowrap}
+.cxnext{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:44px;margin-top:6px;padding:4px 10px;border:1.5px solid var(--bs);border-radius:10px;background:transparent;color:var(--tx);font:inherit;font-size:13px;line-height:1.25;text-align:left}
+.cxnext.soon{border-color:var(--wn)}
+.cxnext.now{border-color:var(--cr)}
+.cxnone{margin:6px 0 0}
+.cxnxl{margin-top:2px}
+.cxnr{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;min-height:44px;padding:4px 2px;border:0;border-top:1px solid var(--bd);background:transparent;color:var(--tx);font:inherit;font-size:13px;text-align:left}
+.cxnr .cxnn{font-weight:700;min-width:0;overflow-wrap:anywhere}
+.cxnr span:last-child{color:var(--mu);text-align:right}
+.cxdp{margin-top:8px;padding-top:6px;border-top:1px solid var(--bd)}
+.cxhist{padding:0 12px}
+.cxhist .link{text-align:left;padding:8px 0;line-height:1.3}

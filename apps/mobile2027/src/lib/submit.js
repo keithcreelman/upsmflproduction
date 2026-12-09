@@ -423,6 +423,17 @@
       return b;
     }, function () { return { enabled: false, offline: true }; });
   }
+  // The signed-in owner's own limits (Team › Contracts header; Keith 2026-12-09, #1715): MYMs used, tags used by Offense and Defense/ST, restructures used
+  // through the contract deadline, each with its own status ("ok" | "unavailable" | "not_applicable"). A read only. Resolves to { state: "ok", data } or
+  // { state: "error" }: any other answer (not signed in, another team, a refusal, no answer) is "error" and the page says "Not available".
+  function ownerUsage(cfg, fid) {
+    if (viewOnly(cfg) || !token()) return Promise.resolve({ state: "error", error: "not signed in" });
+    return getJson(address(cfg, "/api/contracts/usage", oxParams(cfg, fid, ""))).then(function (r) {
+      var b = r.body && typeof r.body === "object" ? r.body : null;
+      if (r.status !== 200 || !b || b.ok !== true || !b.mym || !b.tags || !b.restructures || String(b.franchise_id) !== pad4(fid)) return { state: "error", error: "no usable answer" };
+      return { state: "ok", data: b, at: Date.now() };
+    }, function () { return { state: "error", error: "no answer" }; });
+  }
   // req: { option: "mym2" | "mym3", expected: the contract text the owner confirmed }
   function mymSend(cfg, fid, pid, req) {
     if (viewOnly(cfg)) return Promise.resolve({ status: "refused", reason: "view_only", message: "This review copy can’t send anything." });
@@ -435,7 +446,7 @@
     if (!token()) return Promise.resolve({ status: "no_answer" });
     return getJson(address(cfg, "/api/contracts/mym-status", oxParams(cfg, fid, pid))).then(oxReply, function () { return { status: "no_answer" }; });
   }
-  root.UPS2027.submit = { balanceText: balanceText, setHold: setHold, held: held, extensionOptions: extensionOptions, extensionSend: extensionSend, extensionStatus: extensionStatus, mymOptions: mymOptions, mymSend: mymSend, mymStatus: mymStatus, extStatusOk: extStatusOk, token: token, signOut: signOut, whoami: whoami, lineup: lineup, weekCheck: weekCheck, rosterMove: rosterMove, extend: extend, mym: mym, contractOnMfl: contractOnMfl, teamContracts: teamContracts, mflStarters: mflStarters,
+  root.UPS2027.submit = { balanceText: balanceText, setHold: setHold, held: held, extensionOptions: extensionOptions, extensionSend: extensionSend, extensionStatus: extensionStatus, mymOptions: mymOptions, ownerUsage: ownerUsage, mymSend: mymSend, mymStatus: mymStatus, extStatusOk: extStatusOk, token: token, signOut: signOut, whoami: whoami, lineup: lineup, weekCheck: weekCheck, rosterMove: rosterMove, extend: extend, mym: mym, contractOnMfl: contractOnMfl, teamContracts: teamContracts, mflStarters: mflStarters,
     trades: { offers: tradeOffers, assets: tradeAssets, lock: tradeLock, rosterIds: rosterIds, check: tradeCheck, action: tradeAction, create: tradeCreate,
       threeList: threeList, threeCreate: threeCreate, threeCancel: threeCancel, threeRecheck: threeRecheck, threeRespond: threeRespond, threeDetail: threeDetail, counter: tradeCounter, weekProj: weekProj, liveScoring: liveScoring, detailed: detailed, nflSchedule: nflSchedule, standings: standings },
     waivers: { state: waiverState, availability: waiverAvail, pending: waiverPending, hotCold: hotCold, freeAgents: freeAgents, bid: bidGroup, bidPlan: bidPlan, add: addNow } };

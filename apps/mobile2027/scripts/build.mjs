@@ -462,7 +462,8 @@ export const SUBMIT_ROUTES = ["/api/submit-lineup", "/roster-workbench/action", 
   "/api/mfl-detailed",
   "/commish-contract-update", "/offer-mym",
   "/api/contracts/extension-options", "/api/contracts/extension", "/api/contracts/extension-status",
-  "/api/contracts/mym-options", "/api/contracts/mym", "/api/contracts/mym-status"];   // + the owner's own MYM, applied by the worker where switched on (#1607; config ownerMym)   // the owner's own extension, applied by the worker where switched on (#1577; config ownerExtension, Test target only)   // Contracts R17b (Keith 2026-11-29 "Yes": Extend first): the classic app's contract write (site/m/front_office_extend_submit.js)   // Scores R15 (Keith 2026-11-28: "see the details when you click on the score"): MFL's Detailed Results lines for one player and week
+  "/api/contracts/usage",   // the signed-in owner's own limits, a read (#1715, Contracts header)
+  "/api/contracts/mym-options", "/api/contracts/mym", "/api/contracts/mym-status"];      // + the owner's own MYM, applied by the worker where switched on (#1607; config ownerMym)   // the owner's own extension, applied by the worker where switched on (#1577; config ownerExtension, Test target only)   // Contracts R17b (Keith 2026-11-29 "Yes": Extend first): the classic app's contract write (site/m/front_office_extend_submit.js)   // Scores R15 (Keith 2026-11-28: "see the details when you click on the score"): MFL's Detailed Results lines for one player and week
 export function scanSubmit(name, text) {
   const hits = [], code = stripComments(text);
   const relaxed = new Set(["a write verb as a string", "a request method other than a literal GET"]);

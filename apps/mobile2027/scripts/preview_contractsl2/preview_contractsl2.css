@@ -1,0 +1,3 @@
+/* review copy only: a thin label strip above the app; it never takes a tap */
+.pvbanner{position:fixed;top:0;left:0;right:0;z-index:99;height:16px;background:#7a1f1f;color:#fff;font:700 11px/16px -apple-system,system-ui,sans-serif;letter-spacing:.03em;text-align:center;pointer-events:none}
+body{padding-top:16px;box-sizing:border-box}
