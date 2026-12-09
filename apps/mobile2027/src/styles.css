@@ -636,6 +636,14 @@ button.btnrow{cursor:pointer}
 .mkgrow.mkdraft{border-left:3px dashed var(--wn);padding-left:8px}
 .mkcart{margin-bottom:12px}
 .mkleave{margin-bottom:12px}.mkleave .btn{margin-top:8px}
+/* Keith 2026-12-09: the won't-fit pop-up (a centered alert over the bid sheet), the notes on a group that doesn't fit, and the move-to-group dropdown */
+.rm.mkfit{text-align:left;padding:18px 16px;max-height:100%;overflow-y:auto;border-width:2px}
+.mkfit h2{margin:0 0 8px;font-size:17px;line-height:1.25}
+.mkfit p{margin:0 0 8px;font-size:15px;line-height:1.4}
+.mkfit p.mu{color:var(--mu)}.mkfit .mkfitsum{font-weight:700}.mkfit .btn{margin-top:8px}.mkfit .mu.sm{margin-top:6px}
+.mklist{margin:0 0 8px;padding:8px 10px;border:1px solid var(--bd);border-radius:10px;font-size:13px;line-height:1.4}.mklist b{display:block;font-size:13px;margin-bottom:2px}.mklist.ok{border-color:var(--ok)}.mklist.wn{border-color:var(--wn)}
+.mkfitn{display:block;margin-top:2px}.mkgrow .mkfitn{font-weight:400}
+.mkbr + .mkmovesel,.mkmovesel{margin:2px 0 0}
 .mkcapask .btn{margin-top:8px}.mkclear .btn{margin-top:8px}.mkclearbtn{margin:0 0 10px}.mkcapblock{border-color:var(--cr)}.mkcapblock b,.mkcapx b{color:var(--cr)}
 
 .mksel{width:100%;max-width:100%;box-sizing:border-box;min-height:44px;font-size:16px;border:1px solid var(--bd);border-radius:10px;background:var(--sf);color:var(--tx);padding:0 10px;margin:4px 0}

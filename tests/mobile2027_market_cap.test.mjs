@@ -288,8 +288,9 @@ test("B-02: at the 27-player minimum a drop with a bid is still allowed (a swap 
   t.match(src, /var dc = dropCheck\(S, p\); out\.push\(\{ act: "drop_player"/, "the profile's Drop asks without it (the minimum applies)");
 });
 
-// Keith 2026-12-04 ruling (#1503): a bid that can never fit blocks Submit; bids over the cap only if every group wins need one confirmation.
-test("Cap: a bid that can never fit is blocked (red, by how much); a plan over the cap only if every group wins asks once, then sends", async () => {
+// Keith 2026-12-04 ruling (#1503): a bid that can never fit blocks Submit. Keith 2026-12-09: a group that fits alone but not if the groups before it win
+// is the won't-fit pop-up (it replaces the one-time "Submit anyway" question for a cap that is verified over; that question stays for a cap that can't be verified).
+test("Cap: a bid that can never fit is blocked (red, by how much); a group over the cap only if the groups before it win opens the pop-up, and sends once it fits", async () => {
   const limit = myHits() + 10000;   // $10K of room
   const a = boot({ rw: capRead(null, limit), pen: penRead(), rounds: [{ round: 1, picks: [{ add_pid: "90001", bid_dollars: 4000, drop_pid: "" }, { add_pid: "90002", bid_dollars: 7000, drop_pid: "" }] }] });
   await market(a);
@@ -298,25 +299,31 @@ test("Cap: a bid that can never fit is blocked (red, by how much); a plan over t
   const x = text(a.html());
   t.match(x, /Can’t fit: \$2K over your cap room\. MFL wouldn’t award it\./, "the bid's own red line");
   t.match(x, /1 bid can never fit your cap\. Ronnie Quiet \(group 2\): \$2K over your \$10K cap room with no drop\. Lower the bid or choose a bigger drop\. MFL wouldn’t award it\./);
-  t.match(a.html(), /data-act="mksubmit" disabled/, "Submit is off");
+  t.doesNotMatch(a.html(), /data-act="mksubmit" disabled/, "Keith 2026-12-09: the bid blocks its own group, not Submit");
   await a.click({ "data-act": "mksubmit" }); await tick(20); t.equal(a.W.posts.length, 0, "nothing sent");
-  t.match(a.html(), /class="mkamtin"[^>]*value="12"/, "the bid to fix stays open on the sheet");
-  // lowered to $9K: fits alone; with group 1's $7K the worst case is $16K, over the $10K: asks once
+  t.match(text(a.html()), /Group 2 can never fit your cap/); t.match(text(a.html()), /would be \$2,000 over your \$10,000 cap room even on its own, with no drop\. MFL wouldn’t award it\./);
+  t.match(text(a.html()), /Nothing would be sent\./, "group 1 is already on MFL: with group 2 blocked there is nothing to send");
+  await a.click({ "data-act": "mkfitback" }); await tick(20);
+  t.match(a.html(), /class="mkamtin"[^>]*value="12"/, "Go back: the bid to fix is open on the sheet");
+  // lowered to $9K: fits alone; with group 1's $7K the worst case is $16K, $6,000 over the $10K: the pop-up, the exact dollars, no "Submit anyway"
   await a.change({ "data-act": "mkamtin", class: "mkamtin", "data-i": "0" }, "9"); await tick(20);
   t.doesNotMatch(text(a.html()), /can never fit/); t.doesNotMatch(a.html(), /data-act="mksubmit" disabled/);
   await a.click({ "data-act": "mksubmit" }); await tick(20);
-  t.match(text(a.html()), /If more than one group wins, MFL will skip any win that no longer fits your cap\. Worst case, if every group wins: cap space −\$6K\. Submit anyway Go back/);
+  t.match(text(a.html()), /Group 2 could put you \$6,000 over the cap/);
+  t.match(text(a.html()), /If group 1 wins, group 2 would put you \$6,000 over the cap\./);
+  t.doesNotMatch(text(a.html()), /Submit anyway|mkcapask/); t.doesNotMatch(a.html(), /data-act="mkfitsend"/, "no group fits: nothing to submit");
   t.equal(a.W.posts.length, 0, "asked before anything is sent");
-  await a.click({ "data-act": "mkcapno" }); t.doesNotMatch(text(a.html()), /Submit anyway/);
-  await a.click({ "data-act": "mksubmit" }); await tick(20); t.match(text(a.html()), /Submit anyway/, "asked again");
+  await a.click({ "data-act": "mkfitback" }); t.doesNotMatch(a.html(), /mkfitl/);
+  await a.click({ "data-act": "mksubmit" }); await tick(20); t.match(text(a.html()), /over the cap/, "asked again");
   await a.change({ "data-act": "mkamtin", class: "mkamtin", "data-i": "0" }, "8"); await tick(20);
-  t.doesNotMatch(text(a.html()), /Submit anyway/, "a change clears the answer");
-  await a.click({ "data-act": "mksubmit" }); await tick(20); await a.click({ "data-act": "mkcapyes" }); await tick(40);
+  t.doesNotMatch(a.html(), /mkfitl/, "a change clears the pop-up");
+  await a.change({ "data-act": "mkamtin", class: "mkamtin", "data-i": "0" }, "3"); await tick(20);   // $7K + $3K = the $10K of room
+  await a.click({ "data-act": "mksubmit" }); await tick(40);
   const sent = a.W.posts.filter((p) => p.path === "/api/waivers/bbid-plan");
-  t.equal(sent.length, 1); t.deepEqual(sent[0].body.rounds, [{ round: 2, picks: [{ add_pid: "90004", bid_dollars: 8000, drop_pid: "" }] }]);
+  t.equal(sent.length, 1); t.deepEqual(sent[0].body.rounds, [{ round: 2, picks: [{ add_pid: "90004", bid_dollars: 3000, drop_pid: "" }] }]);
 });
 
-test("Cap: a bid is judged after its own drop; within the cap there is no question; an unknown cap blocks nothing and says so", async () => {
+test("Cap: a bid is judged after its own drop; within the cap there is no question; an unreadable cap asks (Try again, then one Submit anyway)", async () => {
   const tm = team(ME), act = tm.players.filter((p) => !p.is_ir && !p.is_taxi && p.salary >= 5000).sort((a, b) => b.salary - a.salary)[0];
   const a = boot({ rw: capRead(null, myHits() + 1000), pen: penRead() });   // $1K of room
   await market(a);
@@ -331,13 +338,14 @@ test("Cap: a bid is judged after its own drop; within the cap there is no questi
   const b = boot({ pen: penRead() }); await market(b);   // no cap summary: cap room unknown
   await b.click({ "data-act": "mkgo", "data-pid": "90004" }); await b.change({ "data-act": "mkwhere" }, "new");
   await b.change({ "data-act": "mkamtin", class: "mkamtin", "data-i": "0" }, "99"); await tick(20);
-  t.match(text(b.html()), /Your cap room couldn’t be checked here, so nothing is blocked\. MFL applies its hard cap when waivers run\./);
+  t.match(text(b.html()), /Couldn’t verify cap space\. Try again Submit asks you to confirm first\./, "Keith 2026-12-09: a cap balance that can't be read is a cap that can't be verified (it used to say nothing is blocked)");
   t.doesNotMatch(b.html(), /data-act="mksubmit" disabled/);
 });
 
 test("Codex (cap) MAT-1: the cap is checked again with MFL's groups as read right before sending; a group number MFL already holds is flagged, nothing sent", async () => {
   const src = fs.readFileSync(path.join(SRC, "app.js"), "utf8");
-  t.match(src, /var sent0 = rounds\.map\(function \(rd\) \{ return \{ round: rd, picks: M\.draftOf\(S, rd\)\.work \}; \}\), cc = M\.capCheck\(S, sent0, M\.planWithSheet\(S\)\);\n      if \(cc\.blocked\.length \|\| \(cc\.worstAfter != null && cc\.worstAfter < 0 && !S\.mk\.capOk\)\)/);
+  t.match(src, /var sent0 = rounds\.map\(function \(rd\) \{ return \{ round: rd, picks: M\.draftOf\(S, rd\)\.work \}; \}\), cc = M\.capCheck\(S, sent0, M\.planWithSheet\(S, rounds\)\);\n      if \(cc\.blocked\.length\) \{/, "never-fit is judged again with MFL's groups as just read");
+  t.match(src, /var fit2 = M\.fitAll\(S, rounds\)/, "and so is every group against the groups before it (the won't-fit pop-up)");
   const limit = myHits() + 10000;
   const a = boot({ rw: capRead(null, limit), pen: penRead(), rounds: [{ round: 1, picks: [{ add_pid: "90001", bid_dollars: 7000, drop_pid: "" }] }] });
   a.W.pendDown = true;   // MFL's bids can't be read while the sheet is built: the sheet doesn't know group 1
@@ -395,24 +403,26 @@ test("M4: when the prices can't be loaded Bids says it couldn't verify, gives no
 });
 
 test("M4: the bid sheet and its Submit follow the same three states; what blocks or asks is unchanged", async () => {
-  // loading: no amount anywhere on the sheet; Submit's one-time question (asked as before) gives no figure, and drops away if the plan fits
+  // loading (group 2 edited: it is the group being judged): no amount anywhere on the sheet, and Submit waits; it is on again once the plan is known to fit
   let open; const gate = new Promise((r) => { open = r; });
   const a = boot(plan({ penGate: gate })); await bids(a);
-  await a.click({ "data-act": "mkedit", "data-v": "1" }); await tick(20);
+  await a.click({ "data-act": "mkedit", "data-v": "2" }); await tick(20);
   await a.change({ "data-act": "mkamtin", class: "mkamtin", "data-i": "0" }, "8"); await tick(20);
   t.match(text(a.html()), /Checking cap space…/); t.doesNotMatch(text(a.html()), /over the cap|if this wins|Worst case|couldn’t be checked/);
+  t.match(a.html(), /data-act="mksubmit" disabled/, "Submit waits for the cut prices (Keith 2026-12-09: loading is not a verified result)");
   await a.click({ "data-act": "mksubmit" }); await tick(20);
-  t.match(a.html(), /mkcapask/); t.match(text(a.html()), /no longer fits your cap\. Checking cap space…/);
-  t.equal(a.W.posts.length, 0, "nothing sent without the owner's answer");
+  t.doesNotMatch(a.html(), /mkcapask|mkfitl/, "loading asks nothing and says nothing is over");
+  t.equal(a.W.posts.length, 0, "nothing sent");
   open(); await tick(60);
-  t.doesNotMatch(a.html(), /mkcapask/, "it fits: nothing left to ask");
+  t.doesNotMatch(a.html(), /mkcapask|mkfitl/, "it fits: nothing left to ask"); t.doesNotMatch(a.html(), /data-act="mksubmit" disabled/, "Submit is on");
   t.match(text(a.html()), /Cap space \$10K → \$[0-9.]+K if this wins/);
   // failed: the question stays, without an amount
   const b = boot(plan({ penFail: true })); await bids(b);
-  await b.click({ "data-act": "mkedit", "data-v": "1" }); await tick(20);
+  await b.click({ "data-act": "mkedit", "data-v": "2" }); await tick(20);
   await b.change({ "data-act": "mkamtin", class: "mkamtin", "data-i": "0" }, "8"); await tick(20);
   await b.click({ "data-act": "mksubmit" }); await tick(20);
-  t.match(text(b.html()), /no longer fits your cap\. Couldn’t verify cap space\. Submit anyway/);
+  t.match(text(b.html()), /Couldn’t verify cap space\. If more than one group wins, MFL may skip a win that no longer fits\. .*Try again Submit anyway: group 2 Go back/, "Keith 2026-12-09: Try again first, then Submit anyway, with what goes spelled out");
+  t.doesNotMatch(b.html(), /mkfitl/, "couldn't verify is not a verified over: no pop-up");
   t.doesNotMatch(text(b.html()), /Worst case, if every group wins: cap space/);
   t.equal(b.W.posts.length, 0);
 });
