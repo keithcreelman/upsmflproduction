@@ -10,7 +10,7 @@
   function clone(x) { return JSON.parse(JSON.stringify(x)); }
   // ---- the scenario ----
   var S = {
-    roster: { active: 29, room: null, held: [], cart: null },
+    roster: { active: 29, room: null, held: [], cart: { 1: [["90001", 1000]], 2: [["90002", 1000]] } },
     saved: { active: 29, room: null, held: [{ round: 1, picks: [{ add_pid: "90001", bid_dollars: 2000, drop_pid: "" }] }, { round: 2, picks: [{ add_pid: "90004", bid_dollars: 1000, drop_pid: "" }] }], cart: null },
     cap: { active: 25, room: 10000, held: [], cart: { 1: [["90001", 3000]], 2: [["90002", 3000]], 3: [["90003", 2000]], 4: [["90004", 2000]], 5: [["90005", 2000]] } }
   }[scn];

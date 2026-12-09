@@ -680,12 +680,25 @@
     return "Group " + r.round + (cap && !ros ? " could put you " + usd(r.cap.over) + " over the cap" : ros && !cap ? " could put you over the roster limit" : " may not fit");
   }
   // the pop-up Submit opens when a group won't fit: what is wrong, what Submit would send, and the three ways out
+  // "Group 1 · Mason Rudolph $1K · no drop" for each bid of each row: what Submit sends, and what stays here (the pop-up's two lists)
+  function fitList(S, rows, head, cls) {
+    if (!rows.length) return "";
+    var out = '<div class="mkfitl2 ' + cls + '"><b>' + esc(head) + "</b>";
+    rows.forEach(function (r) {
+      (r.picks.length ? r.picks : [null]).forEach(function (p, i) {
+        var x = p && info(S, p.add_pid), d = p && p.drop_pid ? (S.model && S.model.byId[p.drop_pid]) : null;
+        out += "<div>" + esc((i ? "" : "Group " + r.round + " · ") + (p ? (x ? x.name : "Player " + p.add_pid) + " " + k$(p.bid_dollars) + " · " + (d ? "drop " + d.name : "no drop") : "withdraw")) + "</div>";
+      });
+    });
+    return out + "</div>";
+  }
   function fitPop(S, f) {
     var m = S.mk, ps = f.problems, held = ps.filter(function (r) { return !r.draft; }), drafts = ps.filter(function (r) { return r.draft; }), n = f.sendable.length, off = m.busy ? " disabled" : "";
     var body = ps.map(function (r) { return "<p><b>Group " + r.round + "</b>" + (r.draft && !r.held ? "" : r.draft ? " (saved on MFL; your change is not)" : " (saved on MFL)") + ". " + esc(r.lines.join(" ")) + "</p>"; }).join("");
     var sum = (n ? "Submit sends " + groupsText(f.sendable) + "." : "Nothing would be sent.") + (drafts.length ? " " + cap1(groupsText(drafts.map(function (r) { return r.round; }))) + (drafts.length === 1 ? " stays" : " stay") + " here, marked Not sent." : "") +
       (held.length ? " " + cap1(groupsText(held.map(function (r) { return r.round; }))) + (held.length === 1 ? " stays" : " stay") + " saved on MFL unless you withdraw " + (held.length === 1 ? "it." : "them.") : "");
-    var out = '<h2 id="mkfit-t">' + esc(fitTitle(ps)) + "</h2>" + body + '<p class="mu">' + esc("MFL may reject a group that doesn’t fit when waivers run.") + "</p>" + '<p class="mkfitsum">' + esc(sum) + "</p>";
+    var out = '<h2 id="mkfit-t">' + esc(fitTitle(ps)) + "</h2>" + body + '<p class="mu">' + esc("MFL may reject a group that doesn’t fit when waivers run.") + "</p>" + '<p class="mkfitsum">' + esc(sum) + "</p>" +
+      fitList(S, f.rows.filter(function (r) { return f.sendable.indexOf(r.round) >= 0; }), "Sent when you tap Submit", "ok") + fitList(S, drafts, "Stays here to edit", "wn");
     if (n) out += btn("mkfitsend", "btn pri blk", off, esc("Submit the " + (n === 1 ? "1 group that fits" : n + " groups that fit")));
     out += btn("mkfitback", "btn blk", "", "Go back to editing") + '<div class="mu sm">Change the amount, add or change a drop, or move the bid to another group as an alternative.</div>';
     drafts.forEach(function (r) { out += btn("mkfitrm", "btn blk", ' data-v="' + r.round + '"' + off, esc(r.held ? "Undo my changes to Group " + r.round : "Remove Group " + r.round)); });
@@ -833,7 +846,7 @@
     var stale = groups.some(function (g) { return g.stale; }), can = n > 0 && !stale && !m.busy && !(bs && bs.pid && !bs.where) && !cc.blocked.length && !need.length && !fit.waiting;
     if (n && fit.waiting) out += '<div class="mu sm mkcapq">Checking cap space…</div>';
     if (n && fit.backs.length) out += '<div class="sm warn mkfitn">' + esc("Not sent: " + groupsText(fit.backs) + ". Tap Submit to see why.") + "</div>";
-    out += btn("mksubmit", "btn pri blk", can ? "" : " disabled", esc(m.busy ? "Sending…" : n ? "Submit to MFL (" + (fit.backs.length ? fit.sendable.length + " of " + n : n) + (n === 1 ? " group)" : " groups)") : "Submit to MFL"));
+    out += btn("mksubmit", "btn pri blk", can ? "" : " disabled", esc(m.busy ? "Sending…" : n ? (fit.backs.length && !fit.sendable.length ? "Nothing fits yet · tap to see why" : "Submit to MFL (" + (fit.backs.length ? fit.sendable.length + " of " + n : n) + (n === 1 ? " group)" : " groups)")) : "Submit to MFL"));
     out += btn("mkaddmore", "btn blk", m.busy || (bs && bs.pid && !bs.where) ? " disabled" : "", "+ Add another player");
     out += '<div class="mu sm ctr">' + (n ? "Not on MFL until you tap Submit to MFL." : "Nothing changed yet.") + "</div>" + btn("mkclose", "btn blk", "", n ? "Close" : "Cancel");
     return sheet(title, out) + (m.fitAsk && fit.problems.length ? fitPop(S, fit) : "");

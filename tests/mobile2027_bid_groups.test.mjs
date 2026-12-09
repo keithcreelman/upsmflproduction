@@ -157,6 +157,7 @@ test("29 of 30, two groups with no drop: Submit opens the pop-up; group 1 goes, 
   t.match(p, /Group 2 could put you over the roster limit/); t.match(p, /Group 2 \. If group 1 wins, you’d have 30 of 30 players\. Group 2 would make 31\./);
   t.match(p, /MFL may reject a group that doesn’t fit when waivers run\./); t.match(p, /Submit sends group 1\. Group 2 stays here, marked Not sent\./);
   t.match(p, /Submit the 1 group that fits Go back to editing .* Remove Group 2/);
+  t.match(p, /Sent when you tap Submit Group 1 · Ronnie Quiet \$1K · no drop Stays here to edit Group 2 · Brandon Aiyuk \$1K · no drop/, "the pop-up lists exactly what goes (with its drop) and what stays");
   t.equal(bbids(a).length, 0, "nothing sent by tapping Submit");
   await a.click({ "data-act": "mkfitsend" }); await tick(60);
   t.equal(bbids(a).length, 1); t.deepEqual(bbids(a)[0].body.rounds, [{ round: 1, picks: [pick("90004")] }], "only group 1 went");
@@ -300,6 +301,7 @@ test("Cap: groups 1-4 fit and group 5 would be $2,000 over: Submit the 4 groups 
   t.match(p, /Group 5 could put you \$2,000 over the cap/); t.match(p, /Group 5 \. If groups 1–4 win, group 5 would put you \$2,000 over the cap\./);
   t.match(p, /Submit sends groups 1–4\. Group 5 stays here, marked Not sent\./); t.match(p, /Submit the 4 groups that fit Go back to editing .* Remove Group 5/);
   t.doesNotMatch(p, /Submit anyway/); t.equal(a.W.posts.length, 0);
+  t.match(p, /Sent when you tap Submit Group 1 · .*\$3K · no drop Group 2 · .*\$3K · no drop Group 3 · .*\$2K · no drop Group 4 · .*\$2K · no drop Stays here to edit Group 5 · .*\$2K · no drop/, "four groups listed as sent, group 5 as staying");
   await a.click({ "data-act": "mkfitsend" }); await tick(80);
   t.equal(bbids(a).length, 1); t.deepEqual(bbids(a)[0].body.rounds.map((r) => r.round), [1, 2, 3, 4]);
   t.match(text(a.html()), /Group 5 · NOT sent\. It stays here as a draft\./);

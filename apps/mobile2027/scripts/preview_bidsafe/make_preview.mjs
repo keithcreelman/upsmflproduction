@@ -44,13 +44,13 @@ const page = `<!doctype html>
 <h1>Blind-bid safeguard: review copy</h1>
 <p><b>Nothing here is real.</b> It runs on a recorded sample team, and nothing you tap is sent to MFL or the UPS server. Reloading a scenario starts it over.</p>
 <ol>
-${link("roster", "<b>1 · The screenshot case.</b> 29 of 30 players, nothing bid on yet")}
+${link("roster", "<b>1 · The screenshot case.</b> 29 of 30 players, two groups built (each adds a player, no drop), never sent")}
 </ol>
-<p>Tap <b>Market</b>. Tap <b>+</b> on <b>M. Rudolph</b> (it becomes group 1), tap <b>+ Add another player</b>, tap <b>+</b> on <b>B. Aiyuk</b>, choose <b>Group 2 - New Bid</b> (no drop). Group 2 shows an amber note. Tap <b>Submit to MFL (1 of 2 groups)</b>. You should get a pop-up: group 2 could put you over the roster limit. Try <b>Submit the 1 group that fits</b>: group 1 is "saved", group 2 stays a draft marked <b>Not sent</b>. Or try <b>Go back to editing</b> and pick a drop, or move the bid to group 1.</p>
+<p>It opens on your two unsent groups (group 1: Rudolph $1K, group 2: Aiyuk $1K, both with no drop). Group 2 is amber: group 1 would make 30 of 30, group 2 would make 31. Tap <b>Submit to MFL (1 of 2 groups)</b>. The pop-up says why and lists <b>Sent when you tap Submit</b> (group 1 only, with its drop) and <b>Stays here to edit</b> (group 2). Try <b>Submit the 1 group that fits</b> (it is only pretend-sent): group 1 shows as saved, group 2 stays a draft marked <b>Not sent</b>. Or try <b>Go back to editing</b> and pick a drop, or move the bid to group 1.</p>
 <ol start="2">
 ${link("cap", "<b>2 · Cap over by $2,000.</b> Five groups already built, never sent")}
 </ol>
-<p>It opens on your five unsent groups. Group 5 is amber. Tap <b>Submit to MFL (4 of 5 groups)</b>. The pop-up says <b>group 5 could put you $2,000 over the cap</b>. Try <b>Submit the 4 groups that fit</b>, <b>Go back to editing</b> or <b>Remove Group 5</b>.</p>
+<p>It opens on your five unsent groups. Group 5 is amber. Every bid has no drop. Tap <b>Submit to MFL (4 of 5 groups)</b>. The pop-up says <b>group 5 could put you $2,000 over the cap</b> and lists <b>Sent when you tap Submit</b> (groups 1–4, each bid and drop) and <b>Stays here to edit</b> (group 5). Try <b>Submit the 4 groups that fit</b>, <b>Go back to editing</b> or <b>Remove Group 5</b>.</p>
 <ol start="3">
 ${link("saved", "<b>3 · Already saved on MFL.</b> The screenshot's two groups, saved")}
 </ol>
