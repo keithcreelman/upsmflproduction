@@ -86,6 +86,7 @@ test("Career: this season's row is the figure Season stats shows, and the total 
   t.match(shown, new RegExp("2026 to Wk " + T.week + " " + mine.games + " " + f(mine.total) + " " + f(mine.ppg) + " " + rf.gameRank + " 2025"));
   const season = text(BD.panel(await state(await parsed(SEASONS), { bd: { v: {}, g: {}, t: { [ID]: "season" } } }), P));
   t.ok(season.indexOf(rf.gameRank) >= 0, "Season stats shows the same rank");
+  t.match(season, new RegExp("PPG " + f(mine.ppg) + " " + rf.gameRank), "same PPG value and rank, side by side with the Career row (Keith 2026-12-09)");
   t.doesNotMatch(shown, /This season’s rank, when there is one/, "no pointer to Season stats when the rank is drawn");
   const games = mine.games + 33, pts = mine.total + 430.7;
   t.match(shown, new RegExp("2024–2026 " + games + " " + f(pts) + " " + f(pts / games)));
@@ -125,6 +126,17 @@ test("Career stays reachable when this season has no finished week; the recorded
   t.match(text(BD.panel(S, P)), /2025 16 250\.4/);
   const off = text(BD.panel(await state(await parsed(SEASONS), { careerOn: false }), P));
   t.ok(off.indexOf("Career") < 0); t.ok(off.indexOf("2026 ·") < 0);
+});
+
+test("Career: the current-season rank is not drawn when the rank's own points or games don't match the row (Keith 2026-12-09 #1705 safeguard)", async () => {
+  const S = await state(await parsed(SEASONS)), real = TV.statFigures;
+  try {
+    TV.statFigures = (...a) => { const r = real(...a); return Object.assign({}, r, { total: r.total + 0.01 }); };
+    const off = text(BD.panel(S, P)); t.match(off, /2026 to Wk \d+ \d+ [\d.]+ [\d.]+ — 2025/, "a dash, no rank, between the 2026 PPG and the 2025 row");
+    t.match(off, /This season’s rank, when there is one, is under Season stats\./, "the pointer returns");
+    TV.statFigures = (...a) => { const r = real(...a); return Object.assign({}, r, { n: r.n + 1 }); };
+    t.match(text(BD.panel(S, P)), /2026 to Wk \d+ \d+ [\d.]+ [\d.]+ — 2025/, "games that differ: also a dash");
+  } finally { TV.statFigures = real; }
 });
 
 await run();

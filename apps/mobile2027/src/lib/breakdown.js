@@ -165,6 +165,18 @@
     return out;
   }
 
+  // Keith 2026-12-09 (#1705): Season stats and the Career table's current-season row show the SAME rank for the same season and cutoff, from this one
+  // function (tabviews.statFigures over perfCtx, the Team › Performance ranks). cents/n = the points and scored games the caller is showing; a rank
+  // is used only when the ranks' own figures for him equal them. -> { state: "loading" | "none" | "mismatch" | "nopos" | "ok", f }
+  function seasonRankFigures(S, pid, cents, n) {
+    var rd = null, f = null;
+    try { var ctx = TV && TV.perfCtx ? TV.perfCtx(S, [String(pid)]) : null; rd = ctx && ctx.read === "ok" ? ctx.rank : null; if (rd && rd.state === "ok") f = TV.statFigures(S, String(pid), rd, false); } catch (e) { f = null; }
+    if (!rd || rd.state === "loading") return { state: "loading", f: null };
+    if (!f) return { state: "none", f: null };
+    if (f.total == null || Math.round(f.total * 100) !== cents || f.n !== n) return { state: "mismatch", f: f };
+    if (f.noPos) return { state: "nopos", f: f };
+    return { state: "ok", f: f };
+  }
   // #1572 (Keith 2026-12-02): Fantasy points and PPG as the first rows of Season stats, from the SAME weekly MFL score reads, cutoff W* and ranks
   // as Team › Performance (tabviews.statFigures over rankData: league-wide, his position group, Weeks 1..W*, PPG over his scored games). Values
   // are the panel's settled rows; a score that is missing, unreadable or still loading makes the value Not available, never 0. A rank is shown
@@ -179,13 +191,12 @@
       return { to: C.week, rows: rows.map(function (x) { return { label: x[0], valueHtml: na(t0), rank: load ? "…" : DASH, why: w0 }; }) };
     }
     if (!n) return { to: C.week, rows: rows.map(function (x) { return { label: x[0], valueHtml: na(DASH), rank: DASH, why: "No scored games through Week " + C.week + "." }; }) };
-    var f = null, rd = null;
-    try { var ctx = TV && TV.perfCtx ? TV.perfCtx(S, [String(p.id)]) : null; rd = ctx && ctx.read === "ok" ? ctx.rank : null; if (rd && rd.state === "ok") f = TV.statFigures(S, String(p.id), rd, false); } catch (e) { f = null; }
+    var rs = seasonRankFigures(S, p.id, tot, n), f = rs.f;
     var rk = { pts: DASH, ppg: DASH }, wy = { pts: "", ppg: "" };
-    if (!rd || rd.state === "loading") { rk.pts = rk.ppg = "…"; }
-    else if (!f) { wy.pts = wy.ppg = "Position ranks didn’t load."; }
-    else if (f.total == null || Math.round(f.total * 100) !== tot || f.n !== n) { wy.pts = wy.ppg = "Not ranked: the league-wide scores don’t match his game log yet."; }
-    else if (f.noPos) { wy.pts = wy.ppg = "Not ranked: his position isn’t confirmed."; }
+    if (rs.state === "loading") { rk.pts = rk.ppg = "…"; }
+    else if (rs.state === "none") { wy.pts = wy.ppg = "Position ranks didn’t load."; }
+    else if (rs.state === "mismatch") { wy.pts = wy.ppg = "Not ranked: the league-wide scores don’t match his game log yet."; }
+    else if (rs.state === "nopos") { wy.pts = wy.ppg = "Not ranked: his position isn’t confirmed."; }
     else {
       rk.pts = f.seasonRank; rk.ppg = f.gameRank;
       f.detail.forEach(function (d) { if (d[2]) { if (/^Tot/.test(d[0])) wy.pts = d[2]; else if (/^PPG rank$/.test(d[0])) wy.ppg = d[2].replace(/^Not shown: /, ""); } });
@@ -293,18 +304,12 @@
       var v = T.of(pid);
       now = !v ? { games: 0, points: null, add: 0, week: T.week } : v.bad ? { games: null, points: null, why: "score", week: T.week } : { games: v.games, points: v.total, add: v.total, week: T.week };
     } else if (T.state !== "none") now = { games: null, points: null, why: T.state, week: T.week };
-    // Keith 2026-12-09: this season's PPG rank is the one Season stats shows (the same position ranks, through the same week), drawn only when
-    // that rank's own points and games equal this row's; anything else stays a dash (and "…" while the ranks load).
+    // Keith 2026-12-09: this season's PPG rank is the one Season stats shows (seasonRankFigures: the same call, the same figures); anything that
+    // doesn't match this row's points and games stays a dash, and "…" while the ranks load.
     var nowRank = DASH;
     if (now && !now.why && now.games) {
-      try {
-        var rctx = TV && TV.perfCtx ? TV.perfCtx(S, [pid]) : null, rrd = rctx && rctx.read === "ok" ? rctx.rank : null;
-        if (rrd && rrd.state === "loading") nowRank = "…";
-        else if (rrd && rrd.state === "ok") {
-          var rf = TV.statFigures(S, pid, rrd, false);
-          if (rf && !rf.noPos && rf.total != null && Math.round(rf.total * 100) === Math.round(now.points * 100) && rf.n === now.games) nowRank = rf.gameRank;
-        }
-      } catch (e) { nowRank = DASH; }
+      var nr = seasonRankFigures(S, pid, Math.round(now.points * 100), now.games);
+      nowRank = nr.state === "loading" ? "…" : nr.state === "ok" ? nr.f.gameRank : DASH;
     }
     var NOT = "No career total: ";
     var missing = d.through == null || d.through < cur - 1 ? NOT + (d.through == null ? "earlier seasons aren’t" : d.through + 1 === cur - 1 ? (cur - 1) + " isn’t" : (d.through + 1) + ENDASH + (cur - 1) + " aren’t") + " loaded yet." : "";
