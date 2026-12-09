@@ -67,11 +67,20 @@ ${link("verify", "<b>5 · Cap space can't be verified.</b> Cut prices unreadable
 <ol start="6">
 ${link("older", "<b>6 · An older group 2 is already on MFL.</b> It still counts until withdrawn")}
 </ol>
-<p>MFL holds group 2 (Linebacker $1K). Your change to it (Quiet $5K) doesn't fit, so MFL's group 2 stays and still counts: group 3 would make 31. Group 4 swaps a player (a drop that frees a spot), so it fits even with MFL's group 2 counted. Pop-up: <b>Sends: Groups 1 and 4</b>; <b>Stays: Groups 2 and 3</b>; <b>Undo my changes to Group 2</b> is a separate choice from withdrawing it from MFL.</p>
+<p>MFL holds group 2 (Linebacker $1K). Your change to it (Quiet $5K) doesn't fit, so MFL's group 2 stays and still counts: group 3 would make 31. Group 4 swaps a player (a drop that frees a spot), so it fits even with MFL's group 2 counted. Pop-up: <b>Sends: Groups 1 and 4</b>; <b>Stays: Groups 2 and 3</b>; The group says <b>The older version stays active on MFL (Linebacker $1K). Your edit stays unsent.</b> <b>Undo my changes to Group 2</b> is a separate choice from withdrawing it from MFL.</p>
 <ol start="7">
 ${link("saved", "<b>7 · Already saved on MFL.</b> The screenshot's two groups, saved")}
 </ol>
 <p>Tap <b>Market</b>, then <b>Bids</b>. Group 2 says it is saved but may not fit, with <b>Withdraw group 2</b>. That asks first; nothing is sent from the note itself.</p>
+<ol start="8">
+${link("needdrop", "<b>8 · Full roster, a bid with no drop.</b> 30 of 30; only that group is held")}
+</ol>
+<p>Group 1 (Rudolph, no drop) <b>needs an active player to drop</b>, because your roster is full. Groups 2 and 3 each drop an active player (a swap that frees a spot, so each adds none: 30 of 30). Submit is not blocked: <b>Sends: Groups 2 and 3</b>; <b>Stays here as drafts, Not sent: Group 1</b>. Go back to editing to pick a drop, move the bid, or remove the group.</p>
+<ol start="9">
+${link("capnone", "<b>9 · The cap balance can't be read.</b> No cap figure at all")}
+</ol>
+<p>The sheet says <b>Couldn't verify cap space</b> before you tap Submit. Submit then asks: <b>Try again</b> first (it can't read it again here), then one <b>Submit anyway: groups 1 and 2</b>, with each group listed and a drop's roster effect shown. A known roster or cap problem still holds its own group.</p>
+<p class="mu">Where an older version of a group is already on MFL and your change isn't sent, the group says so: <b>The older version stays active on MFL</b>. See example 6.</p>
 <p class="mu">Not verified here: real iPhone Safari; the signed-in MFL session; what MFL does when waivers actually run.</p>
 </main></body></html>
 `;

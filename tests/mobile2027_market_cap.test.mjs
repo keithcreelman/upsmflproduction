@@ -323,7 +323,7 @@ test("Cap: a bid that can never fit is blocked (red, by how much); a group over 
   t.equal(sent.length, 1); t.deepEqual(sent[0].body.rounds, [{ round: 2, picks: [{ add_pid: "90004", bid_dollars: 3000, drop_pid: "" }] }]);
 });
 
-test("Cap: a bid is judged after its own drop; within the cap there is no question; an unknown cap blocks nothing and says so", async () => {
+test("Cap: a bid is judged after its own drop; within the cap there is no question; an unreadable cap asks (Try again, then one Submit anyway)", async () => {
   const tm = team(ME), act = tm.players.filter((p) => !p.is_ir && !p.is_taxi && p.salary >= 5000).sort((a, b) => b.salary - a.salary)[0];
   const a = boot({ rw: capRead(null, myHits() + 1000), pen: penRead() });   // $1K of room
   await market(a);
@@ -338,7 +338,7 @@ test("Cap: a bid is judged after its own drop; within the cap there is no questi
   const b = boot({ pen: penRead() }); await market(b);   // no cap summary: cap room unknown
   await b.click({ "data-act": "mkgo", "data-pid": "90004" }); await b.change({ "data-act": "mkwhere" }, "new");
   await b.change({ "data-act": "mkamtin", class: "mkamtin", "data-i": "0" }, "99"); await tick(20);
-  t.match(text(b.html()), /Your cap room couldn’t be checked here, so nothing is blocked\. MFL applies its hard cap when waivers run\./);
+  t.match(text(b.html()), /Couldn’t verify cap space\. Try again Submit asks you to confirm first\./, "Keith 2026-12-09: a cap balance that can't be read is a cap that can't be verified (it used to say nothing is blocked)");
   t.doesNotMatch(b.html(), /data-act="mksubmit" disabled/);
 });
 

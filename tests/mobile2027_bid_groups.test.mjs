@@ -66,7 +66,7 @@ function boot(opts = {}) {
       CIN: { opp: "BAL", isHome: true, kickoff: 1795716000, rushDefRank: 2, passDefRank: 17, status: "scheduled" }, BAL: { opp: "CIN", isHome: false, kickoff: 1795716000, rushDefRank: 28, passDefRank: 26, status: "scheduled" } } });
     if (p === "/api/mfl-export" && T === "projectedScores") return answer(200, { projectedScores: { week: u.searchParams.get("W"), playerScore: [{ id: "90001", score: "13.6" }, { id: "90002", score: "9" }, { id: "90003", score: "" }] } });
     if (p === "/api/mfl-export" && T === "rosters") return answer(200, { rosters: { franchise: { id: ME, player: W.roster.map((id) => ({ id })) } } });
-    if (p === "/roster-workbench") return answer(200, opts.rw || FX.roster_workbench);
+    if (p === "/roster-workbench") return answer(200, opts.rw === "unreadable" ? FX.roster_workbench : opts.rw || rwFor({}))   // no `rw`: a roomy cap; "unreadable": the recorded read, which has no cap summary;
     if (p === "/api/current-lineup-week") return answer(200, FX.current_lineup_week);
     if (p === "/api/cap-penalty/preview") { if (opts.penGate && !W.penOpen) await opts.penGate; if (W.penFail) return answer(503, { ok: false }); return answer(200, opts.pen || FX.cap_penalty); }
     // the sample team is 30 of 30: these run before the contract deadline (35 allowed) unless a test says otherwise (decision N5)
@@ -114,11 +114,12 @@ const bbids = (a) => a.W.posts.filter((p) => p.path === "/api/waivers/bbid-plan"
 const active = () => team(ME).players.filter((p) => !p.is_ir && !p.is_taxi);   // 30 on the sample team, 3 on IR, 5 on taxi
 const irPlayer = () => team(ME).players.find((p) => p.is_ir && p.salary >= 5000), taxiPlayer = () => team(ME).players.find((p) => p.is_taxi);
 // the roster read for the sample team with `n` active players (the last ones removed) and, when `room` is given, that much cap room ($)
-function rwFor({ active: n = 30, room = null } = {}) {
+// (2026-12-09: a cap that can't be read is a cap that can't be verified, so the default is a roomy cap; `room: false` leaves the cap unreadable)
+function rwFor({ active: n = 30, room = 500000 } = {}) {
   const rw = JSON.parse(JSON.stringify(FX.roster_workbench)), tm = rw.teams.find((x) => x.franchise_id === ME);
   let extra = tm.players.filter((p) => !p.is_ir && !p.is_taxi).length - n;
   tm.players = tm.players.filter((p) => { if (extra > 0 && !p.is_ir && !p.is_taxi && p !== tm.players[0]) { extra--; return false; } return true; });
-  if (room != null) {
+  if (room !== false) {
     const hits = tm.players.reduce((s, p) => s + (p.is_taxi ? 0 : p.is_ir ? (p.salary || 0) / 2 : p.salary || 0), 0);
     rw.salary_cap_dollars = hits + room;
     rw.teams.forEach((x) => { const h = x.players.reduce((s, p) => s + (p.is_taxi ? 0 : p.is_ir ? (p.salary || 0) / 2 : p.salary || 0), 0); x.summary = { cap_total_dollars: h, salary_adjustment_total_dollars: 0, cap_unresolved: [] }; });
@@ -191,16 +192,28 @@ test("29 of 30: Go back to editing opens the group that doesn't fit; its drop fi
   t.match(a.html(), /aria-label="Who to drop"/);
 });
 
-test("Exactly 30 of 30 (after the deadline): decision N5 still holds a bid with no drop; no pop-up for that", async () => {
+test("Exactly 30 of 30 (after the deadline): N5 holds ONLY the group whose bid has no drop (Keith 2026-12-09); the other groups that fit go", async () => {
   const a = boot({ deadline: POST }); await market(a);
   await build(a, ["90004"]);
-  t.match(text(a.html()), /Pick an active player to drop\./); t.match(a.html(), /data-act="mksubmit" disabled/);
+  t.match(text(a.html()), /Pick an active player to drop\./);
+  t.doesNotMatch(a.html(), /data-act="mksubmit" disabled/, "Submit is not shut off: it opens the pop-up that says why");
   await a.click({ "data-act": "mksubmit" }); await tick(20);
-  t.doesNotMatch(a.html(), /mkfitl/, "N5's own hold, not the pop-up"); t.equal(a.W.posts.length, 0);
+  t.match(pop(a), /Group 1 needs an active player to drop/); t.match(pop(a), /Your roster is full \(30 of 30\)/); t.match(pop(a), /Nothing would be sent\./);
+  t.doesNotMatch(pop(a), /Submit group/, "nothing fits, so there is no send button"); t.equal(a.W.posts.length, 0);
+  await a.click({ "data-act": "mkfitback" }); await tick(20);
   await a.change({ "data-act": "mkdrop", "data-i": "0" }, active()[3].id);
-  t.doesNotMatch(a.html(), /data-act="mksubmit" disabled/); t.doesNotMatch(text(a.html()), /would make 31/, "a swap: 30 stays 30");
+  t.doesNotMatch(text(a.html()), /would make 31/, "a swap: 30 stays 30");
   await a.click({ "data-act": "mksubmit" }); await tick(60);
   t.deepEqual(bbids(a)[0].body.rounds, [{ round: 1, picks: [pick("90004", 1000, active()[3].id)] }]);
+  // group 1 has no drop (held), group 2 has one (goes): the request carries group 2 only, so group 1 is neither sent nor cleared
+  const b = boot({ deadline: POST, storage: seed({ 1: [pick("90001")], 2: [pick("90002", 1000, active()[4].id)] }) }); await tick(80);
+  await b.click({ "data-act": "mksubmit" }); await tick(20);
+  const x = pop(b);
+  t.match(x, /Group 1 needs an active player to drop/); t.match(x, /Sends: Group 2/); t.match(x, /Not sent: Group 1/); t.match(x, /its drop frees a spot, so it adds none/);
+  t.match(x, /Submit group 2 Go back to editing/);
+  await b.click({ "data-act": "mkfitsend" }); await tick(60);
+  t.deepEqual(bbids(b)[0].body.rounds, [{ round: 2, picks: [pick("90002", 1000, active()[4].id)] }], "only group 2 is posted");
+  t.match(text(b.html()), /Group 2 · confirmed on MFL\. Group 1 · NOT sent\. It stays here as a draft\./, "group 2 is on MFL; group 1 stays a draft, marked Not sent");
 });
 
 test("A drop used in two groups can free only one spot: the second group is over, and says so", async () => {
@@ -271,6 +284,27 @@ test("A draft that makes a saved group not fit: Submit sends the groups that fit
   t.doesNotMatch(a.html(), /mkfitl/); t.equal(a.W.posts.length, 0, "nothing sent: it only asks");
   t.match(text(a.html()), /Delete group 2 \(1 bid\) from MFL\? Delete group 2 Keep it/, "on the Bids tab, on the group's own confirmation");
   t.match(text(a.html()), /Your bids aren’t on MFL yet · 1 group/, "the draft is kept");
+});
+
+test("Cap balance can't be read (Keith 2026-12-09): Try again first, then one Submit anyway that names the groups; it is the same as unreadable cut prices", async () => {
+  const g = { 1: [pick("90001", 3000)], 2: [pick("90002", 2000, active()[4].id)] };
+  const a = boot({ rw: "unreadable", storage: seed(g), pen: penRead() }); await tick(80);
+  t.match(text(a.html()), /Couldn’t verify cap space\./, "said on the sheet before Submit");
+  await a.click({ "data-act": "mksubmit" }); await tick(20);
+  let x = text(a.html());
+  t.match(x, /Couldn’t verify cap space\./); t.match(x, /Sends: Groups 1 and 2/); t.match(x, /Couldn’t verify cap space for this group\./);
+  t.match(a.html(), /data-act="retrypen"/); t.match(x, /Try again Submit anyway: groups 1 and 2/);
+  t.equal(a.W.posts.length, 0, "nothing is sent before the one confirmation");
+  await a.click({ "data-act": "retrypen" }); await tick(40);
+  t.match(text(a.html()), /Submit anyway: groups 1 and 2/, "Try again with the balance still unreadable: still asks");
+  await a.click({ "data-act": "mkcapyes" }); await tick(60);
+  t.deepEqual(bbids(a)[0].body.rounds.map((r) => r.round), [1, 2], "one confirmation, then both go");
+  // with a known roster problem the override does not send that group
+  const b = boot({ rw: "unreadable", deadline: POST, storage: seed({ 1: [pick("90001")], 2: [pick("90002", 1000, active()[4].id)] }), pen: penRead() }); await tick(80);
+  await b.click({ "data-act": "mksubmit" }); await tick(20);
+  t.match(pop(b), /Group 1 needs an active player to drop/); t.match(pop(b), /Submit anyway: group 2/); t.doesNotMatch(pop(b), /Submit anyway: groups/);
+  await b.click({ "data-act": "mkfitany" }); await tick(60);
+  t.deepEqual(bbids(b)[0].body.rounds.map((r) => r.round), [2], "Submit anyway sends only the group that fits");
 });
 
 test("The limit is by date: 35 before the contract deadline (the 36th is the problem), 30 after", async () => {
@@ -456,6 +490,12 @@ test("An older Group 2 already on MFL still counts for the groups after it, unti
   t.equal(a.W.posts.length, 0);
   await a.click({ "data-act": "mkfitsend" }); await tick(80);
   t.deepEqual(bbids(a)[0].body.rounds.map((r) => r.round), [1, 4], "group 2 on MFL is not touched by this send");
+  // Keith 2026-12-09 "verify that the partial submission preserves the existing MFL group": the request carries ONLY the sent groups, under their own round
+  // numbers (nothing is renumbered, shifted into group 2's place, or sent empty), and what MFL holds for group 2 afterwards is the older version, as it was
+  t.deepEqual(bbids(a)[0].body.rounds, [{ round: 1, picks: [pick("90001")] }, { round: 4, picks: [pick("90005", 1000, swap)] }], "exactly the two groups that fit, with their own numbers and picks");
+  t.equal(bbids(a).length, 1, "one request, no follow-up write for group 2");
+  t.deepEqual(a.W.rounds.filter((r) => r.round === 2), [{ round: 2, picks: held }], "MFL still holds the older group 2, unchanged");
+  t.match(p, /The older version stays active on MFL \(Larry Linebacker \$1K\)\. Your edit stays unsent\./, "the pop-up says the older version stays active while the edit is unsent");
   // once group 2 is withdrawn from MFL, group 3 no longer counts it
   const b = boot({ deadline: POST, rw: rwFor({ active: 28, room: 5000 }), pen: penRead(), storage: seed({ 1: [pick("90001")], 3: [pick("90002")] }) }); await tick(80);
   t.doesNotMatch(text(b.html()), /would make 31/, "without MFL's group 2: 28 + 2 = 30");

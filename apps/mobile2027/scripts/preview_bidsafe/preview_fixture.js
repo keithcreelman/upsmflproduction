@@ -2,12 +2,12 @@
    (preview_data.js: the sample team and cap read from tests/fixtures/mobile2027/public_reads.json, already public in this repository).
    Every address on another origin is answered here; none is ever requested from the network. A bid "sent" from this page is written into this page's
    memory only, so the Bids tab can show what a real send would leave on MFL; reloading starts over. Anything else on another origin answers 404.
-   Scenarios (?preview=roster | skip | cap | never | verify | older | saved) set the team's roster, cap room, what MFL "holds", whether the cut prices can be read,
+   Scenarios (?preview=roster | skip | cap | never | verify | older | saved | needdrop | capnone) set the team's roster, cap room, what MFL "holds", whether the cut prices can be read,
    and any unsent drafts. A drop written "ACTn" is the team's n-th active player; "LOW1" / "LOW2" the first two active players paid $1,000 to $8,000. */
 (function () {
   "use strict";
   var D = window.UPS_PREVIEW_DATA, ME = "0010", guarded = window.fetch.bind(window);
-  var q = new URLSearchParams(location.search), scn = /^(roster|skip|cap|never|verify|older|saved)$/.test(q.get("preview") || "") ? q.get("preview") : "roster";
+  var q = new URLSearchParams(location.search), scn = /^(roster|skip|cap|never|verify|older|saved|needdrop|capnone)$/.test(q.get("preview") || "") ? q.get("preview") : "roster";
   function clone(x) { return JSON.parse(JSON.stringify(x)); }
   // ---- the scenario ----
   var S = {
@@ -24,6 +24,10 @@
     // 6 · an older group 2 is on MFL (Linebacker $1K); the owner's change to it (Quiet $5K) doesn't fit, so MFL's still counts for group 3
     older: { active: 28, room: 5000, held: [{ round: 2, picks: [{ add_pid: "90003", bid_dollars: 1000, drop_pid: "" }] }], bases: { 2: [["90003", 1000]] }, cart: { 1: [["90001", 1000]], 2: [["90004", 5000]], 3: [["90002", 1000]], 4: [["90005", 1000, "ACT3"]] } },
     // 7 · already saved on MFL: the screenshot's two groups
+    // 8 · a full roster (30 of 30): group 1 has no drop and needs one, so it alone is held; groups 2 and 3 swap an active player and go
+    needdrop: { active: 30, room: 20000, held: [], cart: { 1: [["90001", 1000]], 2: [["90002", 1000, "ACT3"]], 3: [["90003", 1000, "ACT4"]] } },
+    // 9 · the cap balance itself can't be read (no cap figure at all): Try again fails again here, then one Submit anyway
+    capnone: { active: 25, room: null, held: [], cart: { 1: [["90001", 3000]], 2: [["90002", 2000, "ACT3"]] } },
     saved: { active: 29, room: 20000, held: [{ round: 1, picks: [{ add_pid: "90001", bid_dollars: 2000, drop_pid: "" }] }, { round: 2, picks: [{ add_pid: "90004", bid_dollars: 1000, drop_pid: "" }] }], cart: null }
   }[scn];
   var rw = clone(D.roster_workbench), tm = rw.teams.filter(function (x) { return x.franchise_id === ME; })[0];

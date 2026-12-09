@@ -1765,9 +1765,8 @@
   function mkSubmitAll() {
     if (S.mk.busy) return;
     // Keith 2026-12-04 ruling, as changed 2026-12-09: a bid that can never fit blocks its own group, which is not sent and says why; the groups that fit can go.
-    // N5 (a bid without the drop it needs) still holds the whole send. Both are checked BEFORE the open group is put away, so the bid to fix stays open.
+    // N5 (a bid without the drop it needs at a full roster) holds its own group the same way (Keith 2026-12-09). The checks run BEFORE the open group is put away, so the bid to fix stays open.
     var M = MK(), snap = M.cartSnapshot(S), sent = Object.keys(snap).map(function (k) { return { round: parseInt(k, 10), picks: snap[k].work }; });
-    if (M.bidsMissingDrop(S, sent).length) { S.sheet = "mkbid"; S.mk.leave = null; render(); return; }   // the sheet says why (N5 drop). A bid that can never fit blocks only its own group (below).
     // Keith 2026-12-09: each group is judged against the groups before it (roster and cap). Cut prices still loading hold the send; a group that doesn't fit
     // opens the pop-up (Submit the groups that fit / Go back to editing / Remove); a cap that couldn't be verified asks once (Try again first, then Submit anyway).
     var fit = M.fitAll(S);
@@ -1787,7 +1786,7 @@
     if (fit.waiting || !fit.sendable.length) { render(); return; }
     if (fit.unverified && !S.mk.capOk) { S.mk.capAsk = true; S.mk.leave = null; S.sheet = "mkbid"; render(); return; }
     var snap = M.cartSnapshot(S), sent = Object.keys(snap).map(function (k) { return { round: parseInt(k, 10), picks: snap[k].work }; }), going = sent.filter(function (g) { return fit.sendable.indexOf(g.round) >= 0; });
-    if (M.capCheck(S, going, M.planWithSheet(S, fit.sendable)).blocked.length || M.bidsMissingDrop(S, sent).length) { render(); return; }
+    if (M.capCheck(S, going, M.planWithSheet(S, fit.sendable)).blocked.length || M.bidsMissingDrop(S, going).length) { render(); return; }
     if (!mkCommit()) return;
     S.mk.capAsk = false;
     if (!mkCartOpen()) { S.mk.building = false; render(true); return; }
@@ -2371,7 +2370,7 @@
     else if (act === "plschedretry") { if (S.profile) { ensurePlayerCard(S.profile.pid, "sched"); render(true); } }
     else if (act === "plbioretry") { if (S.profile) { ensureBio(S.profile.pid, true); render(true); } }
     else if (act === "retry") { S.sheet = null; S.penalty = { state: "idle" }; loadCore(); }
-    else if (act === "retrypen") { loadPenalty(true); render(true); }
+    else if (act === "retrypen") { loadPenalty(true); if (S.mk && (S.mk.capAsk || S.mk.fitAsk)) loadCore(true); render(true); }   // Try again: the cut prices, and the cap balance too when that is what couldn't be read
   }
   // R8: Team › Performance "Search players". Only the list under the box is redrawn while typing, so the box itself (focus, cursor, the phone's
   // keyboard) is never replaced; anything else falls back to a full redraw, which keeps focus and cursor too (render). No request is made.

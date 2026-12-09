@@ -661,19 +661,24 @@
         // Keith 2026-12-09 ("with or without a drop"): what the group does to the roster, said where the owner reads what is sent. A drop that frees a spot is counted.
         row.note = wc.total + " of " + max + " players after this group" + (!dropped ? " (it adds one)" : adds ? " (its drop frees no active spot here)" : " (its drop frees a spot, so it adds none)") + ".";
       }
-      if (c == null) row.cap = { state: "unknown", after: null, over: 0 };
+      if (c == null) row.cap = { state: S.bg && S.bg.state === "loading" ? "wait" : "unverified", after: null, over: 0 };   // Keith 2026-12-09: a cap balance that can't be read is a cap that can't be verified (Try again, then one Submit anyway)
       else {
         var after = capWorstAfter(S, cand), prev = incl.length ? capWorstAfter(S, incl) : c, gap = capGap(S, picksIn(cand));
         var worse = after != null && after < 0 && (prev == null || after < prev);
         row.cap = { state: !worse ? "ok" : gap === "wait" ? "wait" : gap === "no" ? "unverified" : "over", after: after, over: after < 0 ? -after : 0 };
       }
-      var nv = g.draft ? neverFit(S, g) : []; row.never = nv;
-      row.bad = !!(row.roster && row.roster.over) || row.cap.state === "over" || nv.length > 0;
+      var nv = g.draft ? neverFit(S, g) : [], nd = g.draft ? g.picks.filter(function (p) { return bidNeedsDrop(S, p); }) : []; row.never = nv; row.need = nd;
+      row.bad = !!(row.roster && row.roster.over) || row.cap.state === "over" || nv.length > 0 || nd.length > 0;
       row.wait = row.cap.state === "wait" && !row.bad; row.unv = row.cap.state === "unverified" && !row.bad;   // a group that is not going anyway doesn't hold or ask
       var pre = row.prior.length ? "If " + groupsText(row.prior) + (row.prior.length === 1 ? " wins, " : " win, ") : "", me = "group " + g.round;
-      if (row.roster && row.roster.over) row.lines.push(row.prior.length ? "If " + groupsText(row.prior) + (row.prior.length === 1 ? " wins" : " win") + ", you’d have " + wp.total + " of " + max + " players. Group " + g.round + " would make " + wc.total + "." : "You have " + wp.total + " of " + max + " players. Group " + g.round + " would make " + wc.total + ".");
+      // Keith 2026-12-09 (N5, applied to the group): at a full roster a new or changed bid needs an active player to drop. That group is held (not sent) and says so;
+      // the other groups that fit go. The roster line below is the same problem from the group's side, so it is not said twice.
+      if (nd.length) { var tm0 = myTeam(S); nd.forEach(function (p) { var y = info(S, p.add_pid); row.lines.push((y ? y.name : "Player " + p.add_pid) + " needs an active player to drop. Your roster is full (" + (tm0 ? tm0.counts.active : max) + " of " + max + ")."); }); }
+      else if (row.roster && row.roster.over) row.lines.push(row.prior.length ? "If " + groupsText(row.prior) + (row.prior.length === 1 ? " wins" : " win") + ", you’d have " + wp.total + " of " + max + " players. Group " + g.round + " would make " + wc.total + "." : "You have " + wp.total + " of " + max + " players. Group " + g.round + " would make " + wc.total + ".");
       if (nv.length) nv.forEach(function (b) { var y = info(S, b.pid); row.lines.push((y ? y.name : "Player " + b.pid) + " would be " + usd(b.over) + " over your " + usd(c) + " cap room even on its own, " + (b.drop ? "with " + b.drop + "’s drop" : "with no drop") + ". MFL wouldn’t award it."); })
       else if (row.cap.state === "over") row.lines.push(pre ? pre + me + " would put you " + usd(row.cap.over) + " over the cap." : "Group " + g.round + " would put you " + usd(row.cap.over) + " over the cap.");
+      // Keith 2026-12-09: an older version of the group is already on MFL: it stays active, and counts for the groups after it, while this edit stays unsent
+      if (row.bad && g.draft && g.held && g.mfl && g.mfl.length) row.lines.push("The older version stays active on MFL (" + g.mfl.map(function (p) { return nameBid(S, p); }).join(" · ") + "). Your edit stays unsent.");
       // in play for the groups after it: a group that fits, or the group as MFL holds it (a draft that doesn't fit is not being sent)
       if (!row.bad) incl.push({ round: g.round, picks: g.picks }); else if (g.held && g.mfl && g.mfl.length) incl.push({ round: g.round, picks: g.mfl });
     });
@@ -696,6 +701,7 @@
   function fitTitle(ps) {
     if (ps.length > 1) return ps.length + " groups may not fit";
     var r = ps[0], cap = r.cap && r.cap.state === "over", ros = r.roster && r.roster.over;
+    if (r.need && r.need.length) return "Group " + r.round + " needs an active player to drop";
     if (r.never && r.never.length && !ros) return "Group " + r.round + " can never fit your cap";
     return "Group " + r.round + (cap && !ros ? " could put you " + usd(r.cap.over) + " over the cap" : ros && !cap ? " could put you over the roster limit" : " may not fit");
   }
@@ -868,16 +874,15 @@
     if (cc.blocked.length) out += '<div class="card hl warn mkcapblock"><b>' + esc(cc.blocked.length === 1 ? "1 bid can never fit your cap." : cc.blocked.length + " bids can never fit your cap.") + "</b><div class=\"ex\">" +
       esc(cc.blocked.map(function (b) { var y = info(S, b.pid); return (y ? y.name : "Player " + b.pid) + " (group " + b.round + "): " + k$(b.over) + " over your " + k$(cc.room) + " cap room" + (b.drop ? ", even with " + b.drop + "’s drop" : " with no drop"); }).join(" · ")) +
       ". Lower the bid or choose a bigger drop. MFL wouldn’t award it." + (fit.sendable.length ? " Groups that fit can still be sent." : "") + "</div></div>";
-    else if (cc.room == null && n) out += '<div class="mu sm">Your cap room couldn’t be checked here, so nothing is blocked. MFL applies its hard cap when waivers run.</div>';
-    else if (cc.gap === "no" && n) out += '<div class="mu sm">Nothing is blocked on it. MFL applies its hard cap when waivers run.</div>';
+    else if (cc.room == null && n) out += (S.bg && S.bg.state === "loading" ? '<div class="mu sm mkcapq">Checking cap space…</div>' : gapLine("no", true)) + '<div class="mu sm">Submit asks you to confirm first. MFL applies its hard cap when waivers run.</div>';
+    else if (cc.gap === "no" && n) out += '<div class="mu sm">Submit asks you to confirm first. MFL applies its hard cap when waivers run.</div>';
     // Keith 2026-12-09: a cap that is verified over is the pop-up's (below), and cut prices still loading hold Submit; the 2026-12-04 one-time question
     // stays only for a cap that couldn't be verified (a cut price that can't be had), as before
     if (m.capAsk && fit.unverified && !m.capOk) out += '<div class="card hl mkcapask"><b>Couldn’t verify cap space.</b><div class="ex">If more than one group wins, MFL may skip a win that no longer fits. A group that doesn’t fit is still not sent.</div>' + fitLists(S, fit) +
       btn("retrypen", "btn pri blk", "", "Try again") + btn("mkcapyes", "btn blk", m.busy || !fit.sendable.length ? " disabled" : "", esc("Submit anyway: " + groupsText(fit.sendable))) + btn("mkcapno", "btn blk", "", "Go back") + "</div>";
-    // N5: a bid without the drop it needs holds Submit; the group being edited says so beside the bid, any other group is named here
-    var need = bidsMissingDrop(S, sent), other = need.map(function (x) { return x.round; }).filter(function (r, i, a) { return a.indexOf(r) === i && !(bs && bs.where && bs.round === r); });
-    if (other.length) out += '<div class="sm warn mkneed"><b>' + esc((other.length === 1 ? "Group " : "Groups ") + other.join(", ") + (other.length === 1 ? " needs" : " need") + " an active player to drop. Tap Edit.") + "</b></div>";
-    var stale = groups.some(function (g) { return g.stale; }), can = n > 0 && !stale && !m.busy && !(bs && bs.pid && !bs.where) && !need.length && !fit.waiting;
+    // N5 (Keith 2026-12-09): a bid without the drop it needs holds its own group (Not sent, with the reason on the group); the bid being edited says so beside it
+    var need = bidsMissingDrop(S, sent);
+    var stale = groups.some(function (g) { return g.stale; }), can = n > 0 && !stale && !m.busy && !(bs && bs.pid && !bs.where) && !fit.waiting;
     if (n && fit.waiting) out += '<div class="mu sm mkcapq">Checking cap space…</div>';
     if (n && fit.backs.length) out += '<div class="sm warn mkfitn">' + esc("Not sent: " + groupsText(fit.backs) + ". Tap Submit to see why.") + "</div>";
     out += btn("mksubmit", "btn pri blk", can ? "" : " disabled", esc(m.busy ? "Sending…" : n ? (fit.backs.length && !fit.sendable.length ? "Nothing fits yet · tap to see why" : "Submit to MFL (" + (fit.backs.length ? fit.sendable.length + " of " + n : n) + (n === 1 ? " group)" : " groups)")) : "Submit to MFL"));
