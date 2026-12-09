@@ -58,6 +58,18 @@
     return { term: "MYM" + n, years: n, status: "Vet-MYM", salary_year1: p.salary, salary_by_year: by, contract_length: n, contract_year: n, tcv: p.salary * n, aav: p.salary, gtd: p.salary * n,
       contract_info: "CL " + n + "| TCV " + (k * n) + "K| AAV " + k + "K" };
   }
+  // SIMULATED: three completed contract moves on this team, in the log's own shapes, so the history link (League › Transactions › Contracts) has rows
+  function clog() {
+    var flat = function (sal, yrs, info, st) { return { contract_status: st || "Vet-WW", salary: sal, contract_year: yrs, contract_info: info }; };
+    var iso = function (d) { return new Date(T - d * DAY).toISOString().replace(/\.\d+Z$/, ".000Z"); };
+    var pick = function (n) { return byName(n) || {}; };
+    var rec = function (o) { var p = pick(o.pn); return Object.assign({ position: p.position || "", franchise_id: ME, player_id: p.id || "", player_name: p.name || "", prior: null }, o); };
+    return { ok: true, season: String(rw.season || "2026"), league_id: "74598", submissions: [
+      rec({ id: 1, kind: "mym", pn: "Dixon, Riley", table: "ups_mym_submissions", source: "owner-mym", submitted_at_utc: iso(9), prior: flat(1000, 1, "CL 1| TCV 1K| AAV 1K"), new: flat(1000, 3, "CL 3|TCV 3K|AAV 1K|Y1-1K, Y2-1K, Y3-1K|GTD: 3K", "Vet-MYM") }),
+      rec({ id: 2, kind: "extension", pn: "Henry, Derrick", table: "ups_extension_submissions", source: "front-office-v2-extension-submit", submitted_at_utc: iso(21), prior: flat(44000, 1, "CL 1| TCV 44K| AAV 44K", "Vet-FAA"), new: flat(44000, 2, "CL 2|TCV 88K|AAV 44K|Y1-44K, Y2-44K|GTD: 66K", "Vet-Ext1") }),
+      rec({ id: 3, kind: "restructure", pn: "Purdy, Brock", table: "ups_restructure_submissions", source: "owner-restructure", submitted_at_utc: iso(40), prior: flat(28000, 2, "CL 2|TCV 56K|AAV 28K|Y1-28K, Y2-28K|GTD: 42K", "Vet-FAA"), new: flat(22000, 2, "CL 2|TCV 56K|AAV 28K|Y1-22K, Y2-34K|GTD: 42K", "Vet-FAA-FL") })
+    ].filter(function (r) { return r.player_id; }) };
+  }
   function route(u, m) {
     var p = u.pathname, T0 = u.searchParams.get("TYPE");
     if (p === "/api/me") return answer(200, { configured: true, franchise_id: ME, franchise_name: tm.franchise_name });
@@ -68,6 +80,7 @@
     if (p === "/api/mfl-export" && T0 === "players") return answer(200, { players: { player: players } });
     if (p === "/api/mfl-export" && T0 === "transactions") return answer(200, { transactions: { transaction: tx } });
     if (p === "/api/mfl-export" && T0 === "futureDraftPicks") return answer(200, { futureDraftPicks: { franchise: fr } });
+    if (p === "/admin/contract-submissions") return answer(200, clog());   // SIMULATED completed moves (the real log is private to the league office)
     if (p === "/api/current-lineup-week") return answer(200, D.current_lineup_week);
     if (p === "/api/cap-penalty/preview") return answer(200, D.cap_penalty);
     if (p === "/api/cap-adjustments/next-season" && D.next_season) return answer(200, D.next_season);
@@ -88,7 +101,7 @@
   };
   window.__pvScenario = scn;
   document.addEventListener("DOMContentLoaded", function () {
-    var el = document.createElement("div"); el.className = "pvbanner"; el.textContent = "REVIEW COPY · " + (scn === "offseason" ? "OFFSEASON ILLUSTRATION" : "recorded + simulated") + " · nothing is sent";
+    var el = document.createElement("div"); el.className = "pvbanner"; el.textContent = "REVIEW COPY · " + (scn === "offseason" ? "offseason illustration" : "in season") + " · view only";
     document.body.appendChild(el);
   });
 })();

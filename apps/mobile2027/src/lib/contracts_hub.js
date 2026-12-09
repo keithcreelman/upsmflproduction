@@ -346,7 +346,7 @@
     return out;
   }
   function limitsHtml(S, t, acts) {
-    var L = limitsFor(S, t, acts), h = "", simb = L.simulated ? ' <i class="cxsim">Simulated</i>' : "";
+    var L = limitsFor(S, t, acts), h = "", simb = "";   // review copy only (L.simulated): ONE "Simulated" line heads the block instead of a badge on every number
     if (L.mym) {
       var m = L.mym;
       if (m.state === "ok") h += '<div class="cxl" data-m="mym">MYM used <b>' + m.used + " of " + m.max + "</b> · <b>" + m.left + " left</b>" + simb + "</div>";
@@ -364,6 +364,7 @@
       h += '<div class="cxl" data-m="restr">Restructures ' + (r.state === "ok" ? "<b>" + r.used + " of " + r.max + "</b>" + simb + ' <span class="mu">through ' + esc(shortDate(r.through)) + "</span>"
         : '<span class="mu">usage not available yet (' + r.max + " through " + esc(shortDate(r.through)) + ")</span>") + "</div>";
     }
+    if (h && L.simulated) h = '<div class="cxl"><i class="cxsim">Simulated</i> <span class="mu">example counts</span></div>' + h;
     return h ? '<div class="cxlim">' + h + "</div>" : "";
   }
   // the next deadline among the actions open now: every live action whose cutoff falls on the same Eastern day as the earliest one
@@ -373,9 +374,20 @@
     var day = etDay(list[0].o.dl.cutMs), grp = list.filter(function (x) { return etDay(x.o.dl.cutMs) === day; });
     return { cutMs: list[0].o.dl.cutMs, dl: list[0].o.dl, items: grp, n: grp.length };
   }
+  // "Dec 10, 9 AM ET" (the year only when it is not this year); a window known only by its date has no time
+  function shortWhen(dl) {
+    if (!dl || !dl.date) return "—";
+    try {
+      var d = etParts(dl.date, { month: "short", day: "numeric" }), y = etParts(dl.date, { year: "numeric" }).year, ty = etParts(Date.now(), { year: "numeric" }).year;
+      var base = d.month + " " + d.day + (y !== ty && !(dl.daysUntil != null && dl.daysUntil <= 330) ? ", " + y : "");   // the year only when it is a year or more away
+      if (!exactWindow(dl)) return base;
+      var h = etParts(dl.date, { hour: "numeric", minute: "2-digit" });
+      return base + ", " + h.hour + (h.minute === "00" ? "" : ":" + h.minute) + " " + (h.dayPeriod || "") + " ET";
+    } catch (e) { return fmtWhen(dl); }
+  }
   function nextLine(nx) {
     if (!nx) return "";
-    var dl = nx.dl, when = soon(dl) ? dueText(dl) : fmtWhen(dl) + (dl.daysUntil != null ? " · " + daysText(dl.daysUntil) : "");
+    var dl = nx.dl, when = soon(dl) ? dueText(dl) : shortWhen(dl) + (dl.daysUntil != null ? " · " + daysText(dl.daysUntil) : "");
     return when + " · " + nx.n + (nx.n === 1 ? " action" : " actions");
   }
   function nextHtml(S, nx) {

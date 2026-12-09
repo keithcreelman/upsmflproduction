@@ -1397,12 +1397,12 @@ table.tape .tprk,.tser .tprk{font-size:12px;opacity:.75;white-space:nowrap}
 
 /* Team › Contracts compact header (Keith 2026-12-09, Layout 2): cap space, the limits that matter now and the next deadline in one short card.
    Cap details and Draft picks are two controls; at large text they wrap under the figure. Colors are the app's own variables (every skin). */
-.cxh{padding:8px 12px 8px}
-.cxh1{display:flex;align-items:center;justify-content:space-between;gap:6px 8px;flex-wrap:wrap;min-height:44px}
+.cxh{padding:8px 10px}
+.cxh1{display:flex;align-items:center;justify-content:space-between;gap:4px 6px;flex-wrap:wrap;min-height:44px}
 .cxh1 .capa{flex:0 1 auto;min-width:0}
 .cxbig{font-size:22px;line-height:1.1}
-.cxbt{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;flex:0 1 auto}
-.cxbt .ch{min-height:40px;padding:0 10px;font-size:13px;white-space:nowrap}
+.cxbt{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;flex:1 1 190px}
+.cxbt .ch{min-height:40px;padding:0 8px;font-size:13px;white-space:nowrap;flex:1 1 auto}
 .cxbt .ch[aria-expanded="true"]{background:var(--s2);border-color:var(--ac);color:var(--ac);font-weight:700}
 .cxlim{margin:4px 0 2px;font-size:13px;line-height:1.35}
 .cxl{padding:1px 0;overflow-wrap:anywhere}

@@ -550,7 +550,7 @@
     out += H.limitsHtml(S, t, acts);
     var nxt = acts && acts.next;
     if (nxt) {
-      var d = nxt.dl, cls = d && (d.daysUntil != null && d.daysUntil <= 14 || (d.cutMs != null && d.cutMs - Date.now() < 86400000)) ? " now" : d && d.daysUntil != null && d.daysUntil <= 45 ? " soon" : "";
+      var d = nxt.dl, cls = d && (d.daysUntil != null && d.daysUntil <= 3 || (d.cutMs != null && d.cutMs - Date.now() < 86400000)) ? " now" : d && d.daysUntil != null && d.daysUntil <= 14 ? " soon" : "";   // the border: red within 3 days, amber within 14
       out += '<button class="cxnext' + cls + '" data-act="ctp" data-v="nx" aria-expanded="' + nx + '"><span><b>Next</b> · ' + esc(H.nextLine(nxt)) + '</span><span aria-hidden="true">' + (nx ? "▴" : "▾") + "</span></button>" + (nx ? H.nextHtml(S, nxt) : "");
     } else if (acts && acts.head === "") out += '<div class="ex cxnone">No contract actions open now</div>';
     if (cd) {
