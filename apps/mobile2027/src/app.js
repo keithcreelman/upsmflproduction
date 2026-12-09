@@ -1967,7 +1967,7 @@
           });
           if (c && !Object.keys(c.rounds).length) S.mk.cart = null;
           if (!mkCartOpen()) S.mk.building = false;   // all on MFL: the bar goes away
-          S.mk.capOk = false;
+          S.mk.capOk = false; S.mk.restored = false;   // what is left is a mix of saved groups and drafts marked Not sent: not "never sent"
           cartSave();
           var saved = g.filter(function (x) { return x.state === "saved"; }).length, all = saved === g.length, none = !saved && g.every(function (x) { return x.state === "not"; });
           var text = g.map(function (x) {

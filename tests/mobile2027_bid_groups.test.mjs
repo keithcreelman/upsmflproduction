@@ -307,6 +307,7 @@ test("Cap: groups 1-4 fit and group 5 would be $2,000 over: Submit the 4 groups 
   t.match(text(a.html()), /Group 5 · NOT sent\. It stays here as a draft\./);
   t.deepEqual(Object.keys(JSON.parse(a.storage[KEY]).rounds), ["5"]);
   await a.click({ "data-act": "resultok" });
+  t.doesNotMatch(text(a.html()), /These bids were never sent to MFL/, "four groups went: the 'never sent' banner no longer applies");
   t.match(text(a.html()), /Group 5 Not sent 91005 \$2K/); t.match(a.html(), /data-act="mkedit" data-v="5"/);
   // lowering group 5 to $1,000 would be $1,000 over? No: the room is used up. Remove it instead
   await a.click({ "data-act": "mksubmit" }); await tick(20); t.match(pop(a), /Group 5 could put you \$2,000 over the cap/);
