@@ -74,6 +74,7 @@ import { listLineupCases, recordLineupRuling, previewLineupNotice, postLineupNot
 import { checkForfeitedPicks, reconcileForfeitedPicks, selectForfeitedPick, markForfeitedPicks } from "./lineup_forfeits.js";
 import { checkMymEligibility, mymSeasonUses, MYM_MAX_PER_SEASON, MYM_WINDOW_DAYS, MYM_COUNT_UNREADABLE_DETAIL } from "./mym_guard.js";
 import { OWNER_EXT_PATHS, ownerExtensionEnabled, buildOptions, countLoaded, getRun, submitOwnerExtension, ownerExtensionStatus, releaseOwnerExtension, HISTORY_GUARD, historyMark } from "./owner_extension.js";
+import { OWNER_USAGE_PATH, ownerUsage, reversedTagRow } from "./owner_usage.js";
 import { OWNER_MYM_PATHS, ownerMymEnabled, buildMymOptions, getMymRun, readMymRun, teamMymCount, submitOwnerMym, ownerMymStatus, releaseOwnerMym, MYM_HISTORY_GUARD, mymHistoryMark } from "./owner_mym.js";
 import { submissionKind, isDryRun, recordContractReceipt, listContractReceipts, heldResponseBody, extensionsOutsideTrade, notRecordedBody, termsOf, MESSAGE_THE_COMMISSIONER } from "./contract_containment.js";
 import { createCommishEntry, overrideHint, mymFindings, recordCommishEntry, listCommishEntries, HELD_FOR_HISTORY } from "./commish_entry.js";
@@ -57900,7 +57901,9 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
               locked_in_at: safeStr(r.locked_in_at),
               prior: null,
               new: { contract_status: safeStr(r.contract_status), salary: r.salary, contract_year: 1, contract_info: safeStr(r.contract_info), tag_side: safeStr(r.tag_side) },
-              revertable: !isUntag });
+              revertable: !isUntag,
+              // a reversed tag/untag pair (owner_usage.js REVERSED_TAG_ROWS) stays in this history, marked, and is left out of the usage counts
+              ...(reversedTagRow(csLeague, csSeason, r.id) ? { reversed: true } : {}) });
           }
         } catch (_) {}
         try {
@@ -61627,6 +61630,33 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           { leagueId: oxLeague, season: oxSeason, franchiseId: oxFid, playerId: oxPid, option: oxBody.option, y2: oxBody.y2, expected: oxBody.expected_contract_info });
         if (oxFault === "lose_reply") return new Response("", { status: 504, headers: { "Cache-Control": "no-store", ...corsHeaders } });   // test deployments only: the work above is done; the answer is dropped
         return oxOut(out.http, { ...out.body, enabled: true });
+      }
+
+      // ---------- GET /api/contracts/usage: the limits a Team › Contracts card shows the signed-in owner for their OWN team (owner_usage.js) ----------
+      // Read-only: MYMs used (the owner MYM route's own count), tags used by Offense and Defense/ST (net active, ups_tag_submissions) and
+      // restructures used through the contract deadline (the count that enforces the 3). A count that can't be verified is "unavailable".
+      if (path === OWNER_USAGE_PATH) {
+        const ouOut = (http, obj) => new Response(JSON.stringify(obj), { status: http, headers: { "content-type": "application/json", "Cache-Control": "no-store", ...corsHeaders } });
+        if (request.method !== "GET") return ouOut(405, { ok: false, reason: "method_not_allowed", message: "Method not allowed." });
+        const ouBody = {};
+        for (const [k, v] of url.searchParams.entries()) if (!/^(MFL_USER_ID|APIKEY)$/i.test(k)) ouBody[k] = v;
+        const ouNamed = [...new Set([String(L || "").replace(/\D/g, ""), ...leagueIdsInBody(ouBody)].map((v) => String(v == null ? "" : v).trim()).filter(Boolean))];
+        if (ouNamed.length > 1) return ouOut(400, { ok: false, reason: "league_mismatch", message: "That request named two different leagues." });
+        const ouLeague = ouNamed[0] || String(homeLeagueId(env) || "").trim();
+        const ouFid = padFranchiseId(ouBody.franchise_id || ouBody.franchiseId || "");
+        if (!ouFid) return ouOut(400, { ok: false, reason: "bad_request", message: "That request didn't name a team." });
+        const ouCallerRes = await tradeCaller(ouBody, ouFid, { defaultLeagueId: ouLeague });
+        if (!ouCallerRes.ok) return ouOut(ouCallerRes.http, { ok: false, reason: ouCallerRes.code, message: ouCallerRes.code === "unauthenticated" ? "This page didn't send your MFL sign-in." : ouCallerRes.message });
+        const ouCaller = ouCallerRes.caller;
+        if (String(ouCaller.leagueId || "") !== ouLeague) return ouOut(400, { ok: false, reason: "league_mismatch", message: "That request named two different leagues." });
+        if (ouCaller.kind !== "owner" || ouCaller.actingAs || ouCaller.sessionFid !== ouFid) return ouOut(403, { ok: false, reason: "own_team_only", message: "You can only see your own team's limits." });
+        const ouAct = await activeSeason(ouLeague, env);
+        if (!ouAct.ok) return ouOut(503, { ok: false, reason: "season_unresolved", message: "Couldn't tell which season is active from MFL." });
+        const ouSeason = String(ouAct.season);
+        const ouSeasonNamed = String(namedSeason || ouBody.YEAR || ouBody.year || ouBody.season || "").replace(/\D/g, "");
+        if ((ouSeasonNamed && ouSeasonNamed !== ouSeason) || String(YEAR) !== ouSeason) return ouOut(400, { ok: false, reason: "wrong_season", message: `The limits are for the ${ouSeason} season.` });
+        if (!env.UPS_MFL_DB) return ouOut(503, { ok: false, reason: "store_unavailable", message: "The limits couldn't be read." });
+        return ouOut(200, await ownerUsage(env, { leagueId: ouLeague, season: ouSeason, fid: ouFid, nowUnix: Math.floor(Date.now() / 1000) }));
       }
 
       // ---------- Owner MYMs: the server prices, checks and applies an owner's own Mid-Year Multi (owner_mym.js) ----------
