@@ -1,0 +1,5 @@
+# nflverse PFR weekly defense feed: games a person has accepted as permanently thin (stub rows upstream that nflverse
+# will not re-scrape). One game_id per line, e.g. 2026_12_CHI_DET, with a # comment naming who accepted it and when.
+# A game listed here never raises the data-alert and is not retried; it is still reported as incomplete in the
+# coverage summary and still withholds the stat from any player who played in it. Empty by default: nothing is
+# acknowledged until Keith says so (see docs/PFR_PRESSURE_COVERAGE_2026-12-09.md, decision 2).

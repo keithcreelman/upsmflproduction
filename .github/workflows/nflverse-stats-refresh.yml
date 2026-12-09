@@ -49,6 +49,14 @@ name: nflverse stats refresh (Player Stats / FPA / Pace / EPA / SoS / ADP crossw
 # are cheap no-ops for the current season (no games), but still refresh
 # names + the ID crosswalk (player-pool churn).
 
+# PFR coverage check (added 2026-12-09, OFF until Keith enables it; docs/PFR_PRESSURE_COVERAGE_2026-12-09.md):
+# pfr_advstats used to stamp `ok` even when nflverse's PFR defense feed held only part of a week (pressure ranks
+# then vanished for most defenders and nothing said why). With repository variable PFR_COVERAGE_MODE=report the
+# loader prints a per-week verdict; =enforce also exits 4, which run() stamps `partial` (not `ok`, not `error`;
+# the job still succeeds so the other sources and the stat-rank rebuild are unaffected). Repository variable
+# PFR_COVERAGE_ALERT=1 adds the data-alert issue (pipelines/ops/job_alert.py; Discord stays off unless
+# ALERT_DISCORD_ENABLED=1). A manual run with retry_only=true loads only pfr_advstats, and only when the feed has
+# more complete games than the last load recorded; the proposed Wed-Sun cron slots are in the doc, not here.
 on:
   schedule:
     - cron: "0 5 * * 1"  # Monday 05:00 UTC — Sunday night: provisional pickup
@@ -63,6 +71,15 @@ on:
         description: "Season range for the scoped fetchers (e.g. 2025-2026 or 2014-2025). Blank = current+prior."
         required: false
         default: ""
+      retry_only:
+        description: "Retry the PFR defense feed only: skips unless the feed has more complete games than the last load recorded"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+  issues: write   # only the PFR coverage alert step writes (a data-alert issue); nothing else here uses the token
 
 concurrency:
   group: nflverse-stats-refresh
@@ -92,7 +109,16 @@ jobs:
       - name: Install wrangler
         run: npm install --global wrangler@4.131.2
 
+      - name: PFR retry gate (retry_only runs only)
+        id: gate
+        if: github.event.inputs.retry_only == 'true'
+        run: |
+          python3 pipelines/etl/scripts/check_pfr_coverage.py --season auto --retry-gate --github-output \
+            --acknowledged pipelines/etl/config/pfr_acknowledged_thin_games.txt \
+            --freshness-url "https://upsmflproduction.keith-creelman.workers.dev/api/data-freshness?L=74598"
+
       - name: Refresh nflverse stats → D1
+        if: steps.gate.outputs.run != 'false'
         working-directory: worker # so the D1Writer's `wrangler` finds wrangler.toml / the D1 binding
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -107,6 +133,11 @@ jobs:
           NFLREADPY_TIMEOUT: "120"
           # Via env, not ${{ }} inside the script, so the input can't inject shell.
           SEASONS_INPUT: ${{ github.event.inputs.seasons }}
+          # PFR coverage check: unset repository variable = off = today's behavior.
+          PFR_COVERAGE_MODE: ${{ vars.PFR_COVERAGE_MODE }}
+          PFR_COVERAGE_REPORT: ${{ runner.temp }}/pfr_coverage.json
+          PFR_COVERAGE_DETAIL_FILE: ${{ runner.temp }}/pfr_coverage_detail.txt
+          ONLY_SOURCES: ${{ github.event.inputs.retry_only == 'true' && 'pfr_advstats' || '' }}
         run: |
           set -uo pipefail
 
@@ -139,12 +170,17 @@ jobs:
           }
           run() { # $1=source $2=detail; rest = command
             local src="$1" det="$2" rc; shift 2
+            # retry_only runs name the sources to run; every other source is skipped untouched.
+            if [ -n "${ONLY_SOURCES:-}" ] && [[ " ${ONLY_SOURCES} " != *" ${src} "* ]]; then return 0; fi
             echo "::group::${src}"
             # Actions runs this step under `bash -e`: a bare "$@" that exits
             # non-zero would end the whole script before rc is recorded.
             rc=0; "$@" || rc=$?
+            # pfr_advstats leaves its coverage verdict in a file (only when PFR_COVERAGE_MODE is on): the stamp carries it.
+            if [ "${src}" = "pfr_advstats" ] && [ -s "${PFR_COVERAGE_DETAIL_FILE:-}" ]; then det="${det} $(cat "${PFR_COVERAGE_DETAIL_FILE}")"; fi
             if [ "${rc}" = "0" ]; then echo "${src}: ok"; stamp "${src}" ok "${det}"
             elif [ "${rc}" = "3" ]; then echo "${src}: not published yet"; stamp "${src}" not_published "${det}"
+            elif [ "${rc}" = "4" ]; then echo "::warning title=${src}::${src} loaded what is published; the feed is incomplete"; stamp "${src}" partial "${det}"
             else echo "::error title=${src}::${src} failed (exit ${rc})"; stamp "${src}" error "${det}"; FAILED=1; fi
             echo "::endgroup::"
           }
@@ -241,3 +277,22 @@ jobs:
 
           if [ "${FAILED}" = "1" ]; then echo "One or more sources failed (see groups above)."; exit 1; fi
           echo "All nflverse sources refreshed."
+
+      # PFR coverage alert: one data-alert issue per job (BL-I03), a private Discord message only when
+      # ALERT_DISCORD_ENABLED=1. Needs PFR_COVERAGE_MODE=report|enforce (that is what writes the report) and
+      # PFR_COVERAGE_ALERT=1. Off by default; closes itself once the feed is complete or acknowledged.
+      - name: PFR coverage alert (data-alert issue + private Discord)
+        if: always() && vars.PFR_COVERAGE_ALERT == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          ALERT_DISCORD_ENABLED: ${{ vars.ALERT_DISCORD_ENABLED }}
+          ALERT_DISCORD_USER_ID: ${{ vars.ALERT_DISCORD_USER_ID }}
+          ALERT_DISCORD_CHANNEL_ID: ${{ vars.ALERT_DISCORD_CHANNEL_ID }}
+          REPORT: ${{ runner.temp }}/pfr_coverage.json
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ ! -s "${REPORT}" ]; then echo "no coverage report (PFR_COVERAGE_MODE off or the step was skipped): no alert change"; exit 0; fi
+          STATUS=$(python3 -c "import json,sys; sys.path.insert(0, 'pipelines/etl'); from lib import pfr_coverage as pc; print(pc.alert_status(json.load(open(sys.argv[1]))))" "${REPORT}")
+          python3 pipelines/ops/job_alert.py --job pfr-advstats-coverage --status "${STATUS}" --run-url "${RUN_URL}" \
+            --affects "defender pressure stats and their position ranks in 2.0 (a final game is missing or thin in the PFR feed)"
