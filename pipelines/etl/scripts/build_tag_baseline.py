@@ -111,7 +111,8 @@ def make_row(pid, names, franchise, roster_status, c, source, captured, flag="",
     return {
         "season": SEASON,
         "player_id": pid,
-        "player_name": names.get(pid, ""),
+        "player_name": names[pid]["name"],
+        "position": names[pid]["position"],
         "franchise_id": franchise,
         "roster_status": roster_status,
         "contract_status": c["contractStatus"],
@@ -130,7 +131,7 @@ def make_row(pid, names, franchise, roster_status, c, source, captured, flag="",
 
 
 def build():
-    names = load(f"{INPUTS}/player_names_2026.json")["names"]
+    names = load(f"{INPUTS}/player_names_2026.json")["players"]
     s6, r6 = snap("2026-09-06")
     s7, r7 = snap("2026-09-07")
     tx = load(f"{SNAP}/2026-09-07/transactions.json")["transactions"]["transaction"]
@@ -156,7 +157,7 @@ def build():
             continue
         d = drops[pid]  # a KeyError here is an unexplained removal: the build must fail
         if d <= DEADLINE_UTC:
-            excluded.append({"player_id": pid, "player_name": names.get(pid, ""), "franchise_id": fr, "dropped_unix": d})
+            excluded.append({"player_id": pid, "player_name": names[pid]["name"], "franchise_id": fr, "dropped_unix": d})
             continue
         c = dict(s6[pid])
         src, note = "snapshot_2026-09-06", ""
@@ -215,7 +216,7 @@ def build():
         e = ev[pid]
         flags[pid] = {
             "flag": "status_derived",
-            "player_name": names.get(pid, ""),
+            "player_name": names[pid]["name"],
             "observed": f"claimed by franchise {e['franchise_id']} at {e['claimed_utc']} for ${e['bid_dollars']:,}; D1 ups_add_events "
                         f"read the contract at {e['annotator_read_utc']} (56 s after the claim): {e['contract_info_observed']} "
                         "(1-year term, TCV and AAV $1,000)",

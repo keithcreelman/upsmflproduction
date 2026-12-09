@@ -14,6 +14,7 @@ transactions. Evidence and the full reasoning: issue #1711.
 | `header.status` | `APPROVED` (Keith, 2026-12-09, #1711) |
 | `header.flags` | the two `status_derived` rows (Zayne Anderson 15676, Corey Kiner 17274) with what was observed and what was derived |
 | `rows[].flag` | `status_derived` (2 rows), `dual_aav` (11 rows: more than one AAV token; `aav` is the first) or empty |
+| `rows[].position` | the MFL position (QB RB WR TE PK PN DE DT LB CB S). One taxi player (Sorsby, 17722) has MFL position `XX`; he is outside every tag group |
 | `rows[].roster_status` | kept as captured. `TAXI_SQUAD` rows are in the record but are **excluded from the tier-price pool** at calculation time |
 | `header.rows_sha256` | sha256 of the rows, canonical JSON (sorted keys, no spaces) |
 
@@ -21,7 +22,7 @@ transactions. Evidence and the full reasoning: issue #1711.
 
 - `inputs/` the small evidence files the build reads: `window_submissions_2026-09-06.json` (contract-log rows between the
   09-06 capture and the deadline), `anderson_kiner_evidence.json` (D1 add-event and drop-ledger rows, read-only),
-  `player_names_2026.json` (names only). The two daily snapshots it also reads are committed under `data/mfl-snapshots/`.
+  `player_names_2026.json` (name and MFL position only). The two daily snapshots it also reads are committed under `data/mfl-snapshots/`.
 - `pipelines/etl/scripts/build_tag_baseline.py` the deterministic builder. No network, no D1, no clock.
 - `tests/tag_baseline_hash.test.mjs` and `pipelines/etl/scripts/test_tag_baseline_rebuild.py` (both in the safe suite) fail
   when the file, the header hash or any input changes without the others.

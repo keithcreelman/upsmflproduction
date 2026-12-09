@@ -15,7 +15,7 @@ import assert from 'assert';
 
 const FILE = 'data/tag_baselines/2026_week1_deadline.json';
 // Pinned on purpose. Update ONLY in a reviewed PR that rebuilds the file (data/tag_baselines/README.md).
-const PINNED_ROWS_SHA256 = '09a57b79bcb156de1c942c021adccbd8c3279132eea0171e56edb3b4ec346d4f';
+const PINNED_ROWS_SHA256 = '79489172e0038cc606e250e22ff66cdd1dd299922c27ffc72ae0f2111aa9dfc8';
 
 let failures = 0;
 const check = (name, fn) => {
