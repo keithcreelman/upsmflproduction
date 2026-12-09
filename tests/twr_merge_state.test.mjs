@@ -29,14 +29,18 @@ test("HISTORY: current origin/main (122b3fb6) and every automated data commit it
 });
 test("HISTORY: current-main was brought in WITHOUT a rebase — either a merge commit (the branch's older update method) or, for the 2026-09-27 release, a clean file-level transplant onto current origin/main's own tip (Keith 2026-09-27: never a wholesale merge of the stale integration branch — a per-file semantic merge instead); either way nothing is rewritten", () => {
   if (shallow || !has(MAIN)) { t.ok(true, "skipped: shallow clone or the SHA is not local"); return; }
-  const merges = git("log", "--merges", "--format=%H %P", "-n", "40").split("\n").filter(Boolean).map((l) => l.split(" "));
+  // Both shapes of "not a rebase" are checked in a way that does NOT expire as origin/main moves on.
+  // (An earlier version asked "is origin/main's CURRENT tip still this branch's merge-base?" and only
+  // looked at the latest 40 merge commits; both were true on release day and false once main had advanced
+  // and later merges pushed the old ones out of the window -- the check went red with nothing wrong.)
+  //  (a) the branch's older update method: a merge commit whose second parent is one of the main tips;
+  //  (b) the 2026-09-27 transplant: the main tips sit unbroken on HEAD's FIRST-PARENT chain, i.e. the
+  //      branch was built directly on top of them rather than rewritten onto a new base.
+  const merges = git("log", "--merges", "--format=%H %P").split("\n").filter(Boolean).map((l) => l.split(" "));
   const hasOldMerge = MAIN_TIPS.some((tip) => merges.some(([, , second]) => second && second.startsWith(tip)));
-  // The 2026-09-27 release built a FRESH branch directly off origin/main's CURRENT tip (no merge commit at
-  // all — a semantic per-file transplant instead, exactly as directed). That is still "not a rebase": every
-  // commit on origin/main up to and including its current tip is a first-parent ancestor of HEAD, unbroken.
-  const currentMainTip = tryGit("merge-base", "origin/main", "HEAD");
-  const builtOnCurrentMain = currentMainTip && tryGit("rev-parse", "origin/main") === currentMainTip;
-  t.ok(hasOldMerge || builtOnCurrentMain, "either an old merge commit exists, or this branch's merge-base with origin/main IS origin/main's own tip (a transplant built fresh off it, never a rebase)");
+  const firstParent = new Set(git("rev-list", "--first-parent", "HEAD").split("\n"));
+  const builtOnMainTips = MAIN_TIPS.every((tip) => [...firstParent].some((h) => h.startsWith(tip)));
+  t.ok(hasOldMerge || builtOnMainTips, "either an old merge commit brought the main tips in, or the main tips are on HEAD's first-parent chain (a transplant built on them, never a rebase)");
   const dataCommitsIntact = DATA_COMMITS.every((sha) => tryGit("log", "-1", "--format=%s", sha));
   t.ok(dataCommitsIntact, "the automated data commits keep their original SHAs (nothing was rewritten)");
 });
