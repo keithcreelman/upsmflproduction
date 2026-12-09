@@ -122,8 +122,8 @@ test("R11: the recorded case (no team history at all): Tot. Pts., PPG, scored ga
     if (want) { ranked++; t.match(m[1], /^[A-Z]+\d+(–\d+)?$/, p.name + ": has a PPG rank (" + n + " scores of " + games + " games)"); } else { dashed++; t.equal(m[1], "—", p.name + ": below the minimum, no rank"); }
   });
   t.ok(ranked >= 25 && dashed >= 1, "the fixture has both kinds: " + ranked + " ranked, " + dashed + " not");
-  // league-wide: 1,606 scorers judged on the current club; 28 unresolved on their own (15 with no current club, 13 with a score in the club's bye week)
-  t.deepEqual([ctx.rank.fb.scorers, ctx.rank.fb.fallback, ctx.rank.fb.unresolved, ctx.rank.fb.reasons], [1634, 1606, 28, { no_club: 15, bye_score: 13 }]);
+  // league-wide: 1,617 scorers judged on the current club (11 of them proven by their own scores despite a bye-week conflict); 17 unresolved on their own (15 with no current club, 2 with a score in the club's bye week and fewer than ceil(10/2) = 5 scores)
+  t.deepEqual([ctx.rank.fb.scorers, ctx.rank.fb.fallback, ctx.rank.fb.unresolved, ctx.rank.fb.reasons], [1634, 1617, 17, { no_club: 15, bye_score: 2 }]);
   // the Breakdown says the basis once, per player: Provisional
   Sn.pf = { s: "pos", open: { [ID.purdy]: true }, res: {} };
   t.match(text(body(V.app(Sn)).split('data-act="card" data-pid="' + ID.purdy + '"')[1].split('<div class="rw pfc">')[0]), /PPG rank basis Provisional Based on his current team’s games\./);
@@ -196,8 +196,51 @@ test("R11 constructed: in a one-week-behind history, a player the history shows 
   // no history at all: everyone is judged on the current club; the club change cannot be known, so CHG is provisional too; the evidence checks still apply
   const N = mk(true).RD;
   t.equal(N.fb.mode, "none"); t.deepEqual(["A", "B", "CHG", "MIS", "CON"].map((id) => N.elig[id].status + (N.elig[id].provisional ? "/provisional" : "")), Array(5).fill("eligible/provisional"));
-  t.deepEqual(["BYS", "NOB", "FA"].map((id) => N.elig[id].local), ["bye_score", "no_bye", "no_club"]); t.match(N.elig.BYS.why, /bye week/);
-  t.deepEqual([N.fb.fallback, N.fb.unresolved], [5, 3]);
+  // BYS scored all 10 weeks, so a score in his club's bye week no longer leaves him unresolved: 10 >= ceil(10/2) proves him eligible under any schedule (see the next test)
+  t.deepEqual(["BYS", "NOB", "FA"].map((id) => N.elig[id].local), [undefined, "no_bye", "no_club"]); t.deepEqual([N.elig.BYS.status, N.elig.BYS.provisional, N.elig.BYS.proven], ["eligible", true, true]);
+  t.deepEqual([N.fb.fallback, N.fb.proven, N.fb.unresolved], [6, 1, 2]);
+});
+
+// PPG eligibility fix (Keith 2026-12-09, decision 5): a player whose scored games PROVE he qualifies (n >= ceil(L/2); no club can have played more than L games) is placed
+// even when his current club's calendar contradicts his record (a club changer with a score in the new club's bye week). Genuinely unresolved records stay out of the pool.
+test("PPG eligibility: a club changer proven by his own scores is placed exactly (provisional); below ceil(L/2) with a bye-week conflict, no club, or no bye stays unresolved and distorts nobody", () => {
+  const L = 10, byeOf = { DAL: 14, SEA: 7 };   // SEA's bye is Week 7; DAL's is after the cutoff
+  const mk = (spec) => {
+    const weeks = {}; for (let w = 1; w <= L; w++) weeks[w] = {};
+    const byId = {};
+    Object.keys(spec).forEach((id) => { const q = spec[id]; byId[id] = { pos: "QB", club: q.club }; q.weeks.forEach((w) => { weeks[w][id] = q.pts; }); });
+    const scores = {}; Object.keys(weeks).forEach((w) => (scores[w] = { state: "ok", at: 1, data: { week: +w, scores: weeks[w] } }));
+    const S = { model: { byId: {}, teams: [], week: 11 }, intel: { players: { state: "ok", data: { byId } }, scores } };
+    return { S, RD: TV.rankData(S, { mu: { k: Math.random() }, failed: false, loading: false, input: { through: 0, latestFinal: L, hist: {}, clubs: {}, byeOf, season: {}, scores: weeks, ids: Object.keys(spec), newerFinal: { complete: true, clubs: {} } } }) };
+  };
+  const all = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  const base = { A: { club: "DAL", weeks: all, pts: 20 }, B: { club: "DAL", weeks: all, pts: 10 }, C: { club: "DAL", weeks: [1, 2, 3, 4, 5, 6], pts: 15 } };   // C: 6 of 10 games, eligible
+  const placed = { CC: { club: "SEA", weeks: all, pts: 18 },                        // Cousins-like: scored in all 10 weeks, including SEA's bye week (7)
+    EDGE: { club: "SEA", weeks: [1, 2, 3, 7, 8], pts: 17 } };                      // exactly ceil(10/2) = 5 scores, one in the bye week: just enough
+  const out = { LOW: { club: "SEA", weeks: [1, 2, 7, 8], pts: 25 },                // 4 < 5 with a bye-week score: unresolved (and his 25 PPG must not matter to anyone)
+    NOCLUB: { club: "FA", weeks: all, pts: 30 }, NOBYE: { club: "XXX", weeks: all, pts: 30 } };
+  const rank = (RD, id) => K.compactRank(K.perGameRank(RD.entries, id, RD.unplacedGame));
+  const B0 = mk(base).RD, B1 = mk(Object.assign({}, base, placed)).RD, B2 = mk(Object.assign({}, base, placed, out)).RD;
+  t.deepEqual(["A", "B", "C"].map((id) => rank(B0, id)), ["QB1", "QB3", "QB2"], "before: three ranked players");
+  // the two placed players are eligible, provisional, proven and EXACT (no range), and slot in by PPG: A 20 > CC 18 > EDGE 17 > C 15 > B 10
+  ["CC", "EDGE"].forEach((id) => { const e = B1.elig[id]; t.deepEqual([e.status, e.provisional, e.proven, e.need], ["eligible", true, true, 5], id); t.equal(K.perGameRank(B1.entries, id, B1.unplacedGame).exact, true, id + ": exact, not a range"); });
+  t.deepEqual(["A", "CC", "EDGE", "C", "B"].map((id) => rank(B1, id)), ["QB1", "QB2", "QB3", "QB4", "QB5"]);
+  t.deepEqual([B1.fb.fallback, B1.fb.proven, B1.fb.unresolved], [5, 2, 0]);
+  // other players move only as the newly placed players require: A is still first; C and B each drop by exactly the number of placed players above them
+  t.equal(rank(B1, "A"), rank(B0, "A")); t.equal(rank(B1, "C"), "QB4"); t.equal(rank(B1, "B"), "QB5");
+  // the unresolved: no rank, 'local' (matching no branch of the rank), their reasons are kept, and NOBODY else's rank or exactness changes
+  t.deepEqual(["LOW", "NOCLUB", "NOBYE"].map((id) => B2.elig[id].local), ["bye_score", "no_club", "no_bye"]);
+  ["LOW", "NOCLUB", "NOBYE"].forEach((id) => { t.equal(rank(B2, id), "—", id + ": no PPG rank"); t.equal(B2.elig[id].status, "unsettled"); });
+  t.match(B2.elig.LOW.why, /bye week/);
+  t.deepEqual(["A", "CC", "EDGE", "C", "B"].map((id) => rank(B2, id)), ["QB1", "QB2", "QB3", "QB4", "QB5"], "the unresolved players do not take a place or widen a range");
+  t.deepEqual([B2.fb.fallback, B2.fb.proven, B2.fb.unresolved, B2.fb.reasons], [5, 2, 3, { bye_score: 1, no_club: 1, no_bye: 1 }]);
+  // their points and games stay visible
+  t.deepEqual([B2.sf.totals.LOW.n, B2.sf.totals.NOCLUB.n], [4, 10]);
+  // the Breakdown says the basis honestly: proven players are not "based on his current team's games"
+  t.deepEqual(TV.statFigures({}, "CC", B2, false).detail.filter((d) => d[0] === "PPG rank basis"), [["PPG rank basis", "Provisional", "His scored games qualify under any team schedule."]]);
+  t.deepEqual(TV.statFigures({}, "A", B2, false).detail.filter((d) => d[0] === "PPG rank basis"), [["PPG rank basis", "Provisional", "Based on his current team’s games."]]);
+  // the rule is the existing one: an odd L rounds up (L = 9 needs 5)
+  t.equal(K.eligibility(5, 9, 9, "ok").status, "eligible"); t.equal(K.eligibility(4, 9, 9, "ok").status, "below");
 });
 
 test("Reading A is unchanged: scores in at least half (rounded up) of the supported team games; unknown weeks widen only the upper bound", () => {

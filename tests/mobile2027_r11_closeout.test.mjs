@@ -48,9 +48,10 @@ test("no team history in the recording: the PPG rank is NOT blank for everyone; 
   t.equal(ctx.read, "ok"); t.equal(rd.state, "ok");
   t.equal(ctx.cutoff.week, 10); t.equal(rd.cutoff, 10, "every figure runs through the last all-final week");
   t.equal(rd.fb.mode, "none");
-  // pinned from the committed recording (read-only run, 2026-11-23): 1,634 scorers; 1,603 judged on the current club's schedule; 31 unresolved on their own
-  t.equal(rd.fb.scorers, 1634); t.equal(rd.fb.fallback, 1603); t.equal(rd.fb.unresolved, 31);
-  t.deepEqual(rd.fb.reasons, { no_club: 18, bye_score: 13 });
+  // pinned from the committed recording (read-only run): 1,634 scorers; 1,614 judged on the current club's schedule or proven by their own scores; 20 unresolved on their own.
+  // (2026-11-23: 1,603 / 31 with 13 bye-week scorers; 11 of those 13 have scores in at least ceil(10/2) = 5 weeks, so their eligibility is proven under any schedule and they now rank.)
+  t.equal(rd.fb.scorers, 1634); t.equal(rd.fb.fallback, 1614); t.equal(rd.fb.proven, 11); t.equal(rd.fb.unresolved, 20);
+  t.deepEqual(rd.fb.reasons, { no_club: 18, bye_score: 2 });
   let ranked = 0, own = 0;
   ids.forEach((id) => { const f = TV.statFigures(S, id, rd, false); if (f.total == null) return; if (f.gameRank !== "—") ranked++; else own++; });
   t.ok(ranked >= 390, "PPG ranks are shown (" + ranked + " of the rostered players with scores)");
@@ -75,8 +76,9 @@ test("zero and negative scores still count as scored games (PPG rank denominator
   const B = ranksOf(S), f1 = TV.statFigures(S, id, B.rd, false);
   t.equal(f1.n, f0.n + 2, "both count as scored games"); t.equal(Math.round(f1.total * 100), Math.round(f0.total * 100) - 350, "0.0 adds nothing, -3.5 subtracts exactly");
   // an unresolved player (a score in his current club's bye week) neither ranks nor changes anyone else's rank to a range
-  const un = B.ids.find((x) => B.rd.elig[x] && B.rd.elig[x].local === "bye_score");
-  t.ok(un, "an unresolved bye-week scorer exists in the recording");
+  // (a bye-week scorer with fewer than ceil(L/2) scores stays unresolved; the others are proven by their scores and now rank, see the PPG-eligibility test in r6)
+  const un = Object.keys(B.rd.sf.totals).find((x) => B.rd.elig[x] && B.rd.elig[x].local === "bye_score");
+  t.ok(un, "an unresolved bye-week scorer exists in the recording"); t.ok(B.rd.sf.totals[un].n < 5, "his scored games are below ceil(10/2) = 5");
   const fu = TV.statFigures(S, un, B.rd, false);
   t.equal(fu.gameRank, "—"); t.ok(fu.total != null && fu.ppg != null, "his points and PPG stay visible"); t.match(fu.gameWhy, /bye week/);
   const exactOthers = B.ids.filter((x) => x !== un && B.rd.elig[x] && B.rd.elig[x].status === "eligible").every((x) => { const pg = K.perGameRank(B.rd.entries, x, B.rd.unplacedGame); return !pg || pg.worst >= pg.best; });
