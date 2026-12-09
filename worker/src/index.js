@@ -74,7 +74,7 @@ import { listLineupCases, recordLineupRuling, previewLineupNotice, postLineupNot
 import { checkForfeitedPicks, reconcileForfeitedPicks, selectForfeitedPick, markForfeitedPicks } from "./lineup_forfeits.js";
 import { checkMymEligibility, mymSeasonUses, MYM_MAX_PER_SEASON, MYM_WINDOW_DAYS, MYM_COUNT_UNREADABLE_DETAIL } from "./mym_guard.js";
 import { OWNER_EXT_PATHS, ownerExtensionEnabled, buildOptions, countLoaded, getRun, submitOwnerExtension, ownerExtensionStatus, releaseOwnerExtension, HISTORY_GUARD, historyMark } from "./owner_extension.js";
-import { OWNER_USAGE_PATH, ownerUsage, reversedTagRow } from "./owner_usage.js";
+import { OWNER_USAGE_PATH, ownerUsage } from "./owner_usage.js";
 import { OWNER_MYM_PATHS, ownerMymEnabled, buildMymOptions, getMymRun, readMymRun, teamMymCount, submitOwnerMym, ownerMymStatus, releaseOwnerMym, MYM_HISTORY_GUARD, mymHistoryMark } from "./owner_mym.js";
 import { submissionKind, isDryRun, recordContractReceipt, listContractReceipts, heldResponseBody, extensionsOutsideTrade, notRecordedBody, termsOf, MESSAGE_THE_COMMISSIONER } from "./contract_containment.js";
 import { createCommishEntry, overrideHint, mymFindings, recordCommishEntry, listCommishEntries, HELD_FOR_HISTORY } from "./commish_entry.js";
@@ -57901,9 +57901,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
               locked_in_at: safeStr(r.locked_in_at),
               prior: null,
               new: { contract_status: safeStr(r.contract_status), salary: r.salary, contract_year: 1, contract_info: safeStr(r.contract_info), tag_side: safeStr(r.tag_side) },
-              revertable: !isUntag,
-              // a reversed tag/untag pair (owner_usage.js REVERSED_TAG_ROWS) stays in this history, marked, and is left out of the usage counts
-              ...(reversedTagRow(csLeague, csSeason, r.id) ? { reversed: true } : {}) });
+              revertable: !isUntag });
           }
         } catch (_) {}
         try {

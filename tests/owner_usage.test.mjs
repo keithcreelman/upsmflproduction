@@ -42,41 +42,49 @@ test("tag side is by position (C8: QB/RB/WR/TE offense, everything else incl. K 
 });
 
 const row = (id, pid, action, at, position = "WR", tag_side = "OFFENSE") => ({ id, player_id: pid, action, submitted_at_utc: at, position, tag_side });
-test("net active: a tag followed by an untag is zero; tag, untag, tag is one; one per player however many pairs", () => {
-  const n = (rows) => U.netActiveTags(rows, { leagueId: LG, season: "2026" });
-  t.deepEqual([n([row(1, "1", "tag", "2026-05-01")]).offense, n([row(1, "1", "tag", "2026-05-01"), row(2, "1", "untag", "2026-05-02")]).offense], [1, 0]);
-  t.equal(n([row(1, "1", "tag", "2026-05-01"), row(2, "1", "untag", "2026-05-02"), row(3, "1", "tag", "2026-05-03")]).offense, 1);
-  const two = n([row(1, "1", "tag", "2026-05-01", "WR"), row(2, "2", "tag", "2026-05-02", "S", "DEFENSE"), row(3, "3", "tag", "2026-05-03", "PK", "DEFENSE")]);
-  t.deepEqual({ o: two.offense, d: two.defense_st }, { o: 1, d: 2 }, "a kicker counts on the Defense/ST side (so 2 here: over the limit, shown as it is)");
-  t.equal(n([]).offense + n([]).defense_st, 0);
-  // ordered by time, then id, not by arrival order of the rows
-  t.equal(n([row(2, "1", "untag", "2026-05-02"), row(1, "1", "tag", "2026-05-01")]).offense, 0);
+const pt = (rows) => U.pairTags(rows);
+test("pairing: a tag whose untag is matched uses nothing; tag, untag, tag is one active; the pairs are listed", () => {
+  const one = pt([row(1, "1", "tag", "2026-05-01")]); t.deepEqual([one.offense, one.pairs.length], [1, 0]);
+  const pair = pt([row(1, "1", "tag", "2026-05-01"), row(2, "1", "untag", "2026-05-02")]);
+  t.deepEqual({ o: pair.offense, d: pair.defense_st, p: pair.pairs }, { o: 0, d: 0, p: [{ player_id: "1", tag_id: 1, untag_id: 2, tag_at: "2026-05-01", untag_at: "2026-05-02" }] });
+  const re = pt([row(1, "1", "tag", "2026-05-01"), row(2, "1", "untag", "2026-05-02"), row(3, "1", "tag", "2026-05-03")]);
+  t.deepEqual({ o: re.offense, pairs: re.pairs.length, active: re.active.map((a) => a.tag_id) }, { o: 1, pairs: 1, active: [3] });
+  const two = pt([row(1, "1", "tag", "2026-05-01", "WR"), row(2, "2", "tag", "2026-05-02", "S", "DEFENSE"), row(3, "3", "tag", "2026-05-03", "PK", "DEFENSE")]);
+  t.deepEqual({ o: two.offense, d: two.defense_st }, { o: 1, d: 2 }, "a kicker counts on the Defense/ST side (2 here: over the limit, shown as it is)");
+  const empty = pt([]); t.deepEqual([empty.ok, empty.offense, empty.defense_st], [true, 0, 0]);
+  // one player's untag never reverses another player's tag
+  const other = pt([row(1, "1", "tag", "2026-05-01"), row(2, "2", "untag", "2026-05-02")]); t.equal(other.ok, false, "an untag for a different player has nothing to reverse");
 });
-test("net active: an unclassifiable tag or an unreadable row is NOT a zero", () => {
-  const n = (rows) => U.netActiveTags(rows, { leagueId: LG, season: "2026" });
-  t.deepEqual(n([row(1, "1", "tag", "2026-05-01", "", "")]), { ok: false, reason: "tag_unclassified" });
-  t.deepEqual(n([row(1, "1", "swap", "2026-05-01")]), { ok: false, reason: "tag_row_unreadable" });
-  t.deepEqual(n([row(1, "", "tag", "2026-05-01")]), { ok: false, reason: "tag_row_unreadable" });
-  t.equal(n([row(1, "1", "tag", "2026-05-01", "", ""), row(2, "1", "untag", "2026-05-02", "", "")]).ok, true, "a player who ended untagged needs no side");
+test("pairing: anything that cannot be matched with certainty is unavailable, never 0", () => {
+  const bad = (rows, reason) => t.deepEqual(pt(rows), { ok: false, reason });
+  bad([row(1, "1", "untag", "2026-05-01")], "tag_pairing_ambiguous");                                                    // an untag with no tag before it
+  bad([row(1, "1", "tag", "2026-05-01"), row(2, "1", "tag", "2026-05-02")], "tag_pairing_ambiguous");                    // two tags in a row
+  bad([row(1, "1", "tag", "2026-05-01"), row(2, "1", "untag", "2026-05-02"), row(3, "1", "untag", "2026-05-03")], "tag_pairing_ambiguous");   // a second untag
+  bad([row(1, "1", "tag", "2026-05-02"), row(2, "1", "untag", "2026-05-01")], "tag_pairing_ambiguous");                  // the ids say tag first, the clock says untag first
+  bad([row(1, "1", "swap", "2026-05-01")], "tag_row_unreadable"); bad([row(1, "", "tag", "2026-05-01")], "tag_row_unreadable"); bad([row(1, "1", "tag", "")], "tag_row_unreadable");
+  bad([row(1, "1", "tag", "2026-05-01", "", "")], "tag_unclassified");                                                   // an ACTIVE tag with no side
+  t.equal(pt([row(1, "1", "tag", "2026-05-01", "", ""), row(2, "1", "untag", "2026-05-02", "", "")]).ok, true, "a matched pair needs no side");
+  // a problem with one player makes the whole team's count unavailable (not a partial number)
+  bad([row(1, "1", "tag", "2026-05-01"), row(2, "2", "untag", "2026-05-02")], "tag_pairing_ambiguous");
 });
 
-// the real 2026 rows for franchise 0008 (read from /admin/contract-submissions on 2026-12-09): Winfield 1–4 and Willis 6–11
+// the real 2026 rows (read from /admin/contract-submissions on 2026-12-09): franchise 0008's Winfield (1-4), Willis (6-11), and 0006's Witherspoon (5, a tag with no untag)
 const WINFIELD = [row(1, "14909", "tag", "2026-05-14T16:29:07.683Z", "S", "DEFENSE"), row(2, "14909", "untag", "2026-05-14T16:29:21.129Z", "S", "DEFENSE"), row(3, "14909", "tag", "2026-05-14T16:35:39.993Z", "S", "DEFENSE"), row(4, "14909", "untag", "2026-05-14T17:11:24.975Z", "S", "DEFENSE")];
 const WILLIS = [row(6, "15694", "tag", "2026-05-16T14:09:21.136Z", "QB"), row(7, "15694", "untag", "2026-05-16T14:10:11.633Z", "QB"), row(8, "15694", "tag", "2026-05-16T14:34:45.701Z", "QB"), row(9, "15694", "untag", "2026-05-16T15:05:33.000Z", "QB"), row(10, "15694", "tag", "2026-05-16T16:37:32.204Z", "QB"), row(11, "15694", "untag", "2026-05-16T16:37:47.091Z", "QB")];
-test("Willis (rows 6–11) is a reversed test pair: listed, kept out of every count, and the net rule alone already gives zero; Winfield (1–4) has no special case", () => {
-  const n = (rows, season = "2026", lg = LG) => U.netActiveTags(rows, { leagueId: lg, season });
-  t.deepEqual(U.REVERSED_TAG_ROWS["74598:2026"], [6, 7, 8, 9, 10, 11]);
-  for (const id of [6, 7, 8, 9, 10, 11]) t.equal(U.reversedTagRow(LG, "2026", id), true, "row " + id);
-  for (const id of [1, 2, 3, 4, 5, 12]) t.equal(U.reversedTagRow(LG, "2026", id), false, "row " + id);
-  t.equal(U.reversedTagRow("99999", "2026", 6), false, "another league's row 6 is not listed"); t.equal(U.reversedTagRow(LG, "2025", 6), false, "another season's neither");
-  const both = n([...WINFIELD, ...WILLIS]); t.deepEqual({ o: both.offense, d: both.defense_st }, { o: 0, d: 0 }, "0008 has no active tag");
-  // the list is what keeps them out: were the last Willis row a tag, it still does not count (explicit exclusion), and the first 5 rows would alone not
-  const live = WILLIS.map((r) => ({ ...r })); live[5] = row(11, "15694", "tag", "2026-05-16T16:37:47.091Z", "QB");
-  t.equal(n(live).offense, 0, "reversed rows never count");
-  t.equal(n(live, "2026", "99999").offense, 1, "the exclusion is for 74598's 2026 rows only");
-  // rows 1–4 are plain pairs: change one and it counts like any tag
-  const wf = WINFIELD.map((r) => ({ ...r })); wf[3] = row(4, "14909", "tag", "2026-05-14T17:11:24.975Z", "S", "DEFENSE");
-  t.deepEqual({ o: n(wf).offense, d: n(wf).defense_st }, { o: 0, d: 1 }, "no special case for Winfield");
+const WITHERSPOON = [row(5, "16241", "tag", "2026-05-14T20:22:15.119Z", "CB", "DEFENSE")];
+test("Willis (6-11) is three matched tag/untag pairs and counts zero BECAUSE they are matched; Winfield (1-4) is two matched pairs by the same logic, with no special case; Witherspoon (5) is active", () => {
+  const w = pt(WILLIS);
+  t.deepEqual(w.pairs.map((x) => [x.tag_id, x.untag_id]), [[6, 7], [8, 9], [10, 11]], "the pairs, in order");
+  t.deepEqual([w.offense, w.defense_st, w.active.length], [0, 0, 0]);
+  t.deepEqual(pt(WINFIELD).pairs.map((x) => [x.tag_id, x.untag_id]), [[1, 2], [3, 4]]);
+  const both = pt([...WINFIELD, ...WILLIS]); t.deepEqual([both.offense, both.defense_st, both.pairs.length], [0, 0, 5]);
+  const wit = pt(WITHERSPOON); t.deepEqual([wit.offense, wit.defense_st, wit.pairs.length, wit.active.map((a) => a.tag_id)], [0, 1, 0, [5]], "an unmatched tag is ACTIVE usage");
+  // nothing is hard-coded about these rows: the same rows under other ids, another player or any other team give the same answer...
+  const moved = WILLIS.map((r) => ({ ...r, id: r.id + 1000, player_id: "99999" })); t.deepEqual(pt(moved).pairs.length, 3); t.equal(pt(moved).offense, 0);
+  // ...and lose their last reversal and they are active again (Willis's id 11 is not special)
+  t.deepEqual([pt(WILLIS.slice(0, 5)).offense, pt(WILLIS.slice(0, 5)).pairs.length], [1, 2], "the sixth row removed: the tenth is an active tag");
+  // ...and break one pairing and the whole count is unavailable, not zero
+  t.equal(pt([...WILLIS.slice(0, 3), ...WILLIS.slice(4)]).ok, false, "row 9 missing: tag 10 follows tag 8");
 });
 
 // ---------- the route ----------
@@ -90,7 +98,7 @@ test("the owner's own team: all three counts, from the same sources the Worker e
   t.equal(r.status, 200);
   t.deepEqual(r.json, { ok: true, season: "2026", league_id: LG, franchise_id: FID,
     mym: { status: "ok", used: 2, max: 4, left: 2 },
-    tags: { status: "ok", offense: { used: 1, max: 1 }, defense_st: { used: 0, max: 1 } },
+    tags: { status: "ok", offense: { used: 1, max: 1 }, defense_st: { used: 0, max: 1 }, matched_pairs: 1 },
     restructures: { status: "ok", used: 2, max: 3, left: 1, through: "2099-09-06" } });
   // the SAME numbers the enforcing code reads
   t.equal(await OM.teamMymCount(env.UPS_MFL_DB, { leagueId: LG, season: "2026", playerId: "" }, FID), 2);
@@ -127,6 +135,9 @@ test("a count that can't be read is 'unavailable' with a reason, never 0, and ne
   // an unclassifiable active tag
   const b = fresh(); tag(b.raw, 1, FID, "100", "", "", "tag", "2026-05-01T00:00:00Z");
   t.deepEqual((await get(b.env)).json.tags, { status: "unavailable", reason: "tag_unclassified" });
+  // an untag with no tag, or a tag whose pair cannot be matched
+  const b2 = fresh(); tag(b2.raw, 1, FID, "100", "WR", "OFFENSE", "untag", "2026-05-01T00:00:00Z");
+  t.deepEqual((await get(b2.env)).json.tags, { status: "unavailable", reason: "tag_pairing_ambiguous" });
   // no contract deadline on file
   const c = fresh(); c.raw.exec("DELETE FROM league_events WHERE event = 'ups_contract_deadline' AND nfl_season = '2026'");
   t.deepEqual((await get(c.env)).json.restructures, { status: "unavailable", reason: "contract_deadline_unreadable" });
@@ -156,17 +167,17 @@ test("only the signed-in owner's own team, this season; every other caller is re
   t.ok(wrongLeague.status >= 400, "another league: refused (" + wrongLeague.status + ")");
 });
 
-test("Willis through the route: 0008's tags are zero with rows 6–11 and 1–4 in the table, and the contract log marks 6–11 reversed and 1–4 not", async () => {
+test("through the route: 0008's Winfield and Willis rows are matched pairs (zero), Witherspoon's lone tag is active, and the contract log is not annotated or changed", async () => {
   const { env, raw } = fresh();
   for (const r of [...WINFIELD, ...WILLIS]) tag(raw, r.id, "0008", r.player_id, r.position, r.tag_side, r.action, r.submitted_at_utc);
-  const u = (await get(env, "tok-A", "0008")).json;
-  t.deepEqual(u.tags, { status: "ok", offense: { used: 0, max: 1 }, defense_st: { used: 0, max: 1 } });
+  tag(raw, 5, "0006", "16241", "CB", "DEFENSE", "tag", "2026-05-14T20:22:15.119Z");
+  t.deepEqual((await get(env, "tok-A", "0008")).json.tags, { status: "ok", offense: { used: 0, max: 1 }, defense_st: { used: 0, max: 1 }, matched_pairs: 5 });
+  t.equal((await get(env, "tok-C", "0002")).json.tags.defense_st.used, 0, "another team is not affected");
   const log = await callWorker(env, "GET", `/admin/contract-submissions?L=${LG}&YEAR=2026`);
   t.equal(log.status, 200, log.text.slice(0, 200));
-    const tags = log.json.submissions.filter((x) => x.table === "ups_tag_submissions");
-  t.equal(tags.length, 10, "all ten rows stay in history");
-  t.deepEqual(tags.filter((x) => x.reversed === true).map((x) => x.id).sort((a, b) => a - b), [6, 7, 8, 9, 10, 11]);
-  t.deepEqual(tags.filter((x) => x.reversed === undefined).map((x) => x.id).sort((a, b) => a - b), [1, 2, 3, 4], "Winfield: untouched");
+  const tags = log.json.submissions.filter((x) => x.table === "ups_tag_submissions");
+  t.equal(tags.length, 11, "every row stays in history");
+  t.ok(tags.every((x) => !("reversed" in x)), "no row is marked or classified (the history marker is a separate proposal)");
 });
 
 test("read-only: the route runs SELECTs only and writes nothing", async () => {

@@ -11,18 +11,16 @@
 //   restructures  checkRestructureCap (restructure_cap.js): the count that enforces the 3-per-team-per-season limit (dry runs and voided
 //                 rows out), and checkRestructureWindow: the window runs through the contract deadline day. After it the field is
 //                 "not_applicable" (never a number): the history lives in League › Transactions › Contracts.
-//   tags          ups_tag_submissions, NET ACTIVE per team per season (C8: 1 Offense + 1 Defense/ST): a TAG the player's latest row still shows
-//                 (a tag followed by an untag nets to zero; 2026 history has tag/untag pairs). Side by POSITION (C8: QB/RB/WR/TE = Offense;
-//                 anything else, K and P included = Defense/ST), the recorded side only when a row has no position. dry_run rows out.
+//   tags          ups_tag_submissions (dry_run=0), per team per season, by VERIFIED PAIRING (C8: 1 Offense + 1 Defense/ST). Every untag must be
+//                 matched to the tag it reverses (same player, same team, same season, in order): a tag whose reversal is matched uses nothing;
+//                 a tag with no reversal at all is ACTIVE usage; anything that cannot be paired with certainty (an untag with no tag before it, two
+//                 tags in a row for a player, ids and timestamps in different orders) makes the team's tag count "unavailable", never 0. Side by POSITION
+//                 (C8: QB/RB/WR/TE = Offense; anything else, K and P included = Defense/ST), the recorded side only when a row has no position.
+//                 Nothing is hard-coded about any row or player: a reversed test pair counts zero only because its tag and untag are matched.
 //
 // A count that cannot be verified is "unavailable" with a reason, never 0. A field's problem never hides the others'.
 //
-// REVERSED TAG ROWS (Keith 2026-12-09, Willis): rows 6–11 of league 74598's 2026 ups_tag_submissions are three tag/untag pairs for Malik
-// Willis (franchise 0008) that were reversed. They stay in history (the contract log marks them `reversed: true`) and are left OUT of every
-// usage count by the explicit list below. The net-active rule already gives them zero (each tag is followed by an untag), so the list changes
-// no number today; it keeps them out if a later row ever re-uses the player. No D1 write is made. Rows 1–4 (Winfield, franchise 0008) are
-// NOT listed: they are plain tag/untag pairs and the net rule handles them. A one-row-per-id marker table is proposed in the PR (a D1 write
-// needs Keith's separate go).
+// (History marking of reversed pairs is a separate proposal; nothing here reads or writes a marker, and no row is special-cased.)
 
 import { MYM_MAX_PER_SEASON, mymSeasonCount } from "./mym_guard.js";
 import { teamMymCount } from "./owner_mym.js";
@@ -31,11 +29,6 @@ import { checkRestructureCap, checkRestructureWindow, RESTRUCTURE_MAX_PER_SEASON
 export const OWNER_USAGE_PATH = "/api/contracts/usage";
 export const TAG_MAX_EACH = 1;   // C8: one Offense tag and one Defense/ST tag per team per year
 
-export const REVERSED_TAG_ROWS = Object.freeze({ "74598:2026": Object.freeze([6, 7, 8, 9, 10, 11]) });
-export function reversedTagRow(leagueId, season, id) {
-  const ids = REVERSED_TAG_ROWS[`${String(leagueId)}:${String(season)}`];
-  return !!ids && ids.includes(Number(id));
-}
 
 const s = (v) => (v == null ? "" : String(v).trim());
 const OFFENSE = new Set(["QB", "RB", "WR", "TE"]);
@@ -51,27 +44,34 @@ export function tagSideOf(position, recordedSide) {
 }
 
 /**
- * Net active tags from one team-season's rows (already dry-run-free). Pure.
- * @returns {{ ok: true, offense: number, defense_st: number, active: object[] } | { ok: false, reason: string }}
+ * Pair every untag with the tag it reverses, for one team-season's rows (already dry-run-free). Pure.
+ * Per player, in time order (ties by id): a tag opens, the next untag closes it. Fails (never guesses) when the rows cannot be paired with
+ * certainty: ids and timestamps disagree on the order, a tag follows an open tag, an untag has no open tag, or a row is unreadable.
+ * @returns {{ ok: true, offense: number, defense_st: number, active: object[], pairs: object[] } | { ok: false, reason: string }}
  */
-export function netActiveTags(rows, { leagueId, season } = {}) {
+export function pairTags(rows) {
   const byPlayer = new Map();
   for (const r of Array.isArray(rows) ? rows : []) {
-    if (reversedTagRow(leagueId, season, r.id)) continue;   // kept in history, never counted
     const pid = s(r.player_id).replace(/\D/g, "");
-    const action = s(r.action).toLowerCase();
-    if (!pid || (action !== "tag" && action !== "untag")) return { ok: false, reason: "tag_row_unreadable" };
-    (byPlayer.get(pid) || byPlayer.set(pid, []).get(pid)).push(r);
+    const action = s(r.action).toLowerCase(), id = Number(r.id);
+    if (!pid || (action !== "tag" && action !== "untag") || !Number.isFinite(id) || !s(r.submitted_at_utc)) return { ok: false, reason: "tag_row_unreadable" };
+    (byPlayer.get(pid) || byPlayer.set(pid, []).get(pid)).push({ ...r, id, action, at: s(r.submitted_at_utc) });
   }
-  const out = { ok: true, offense: 0, defense_st: 0, active: [] };
+  const out = { ok: true, offense: 0, defense_st: 0, active: [], pairs: [] };
   for (const [pid, list] of byPlayer) {
-    list.sort((a, b) => s(a.submitted_at_utc).localeCompare(s(b.submitted_at_utc)) || Number(a.id) - Number(b.id));
-    const last = list[list.length - 1];
-    if (s(last.action).toLowerCase() !== "tag") continue;   // untagged (or tagged and untagged): not active
-    const side = tagSideOf(last.position, last.tag_side);
-    if (!side) return { ok: false, reason: "tag_unclassified" };
-    out[side] += 1;
-    out.active.push({ player_id: pid, side });
+    const byTime = list.slice().sort((a, b) => a.at.localeCompare(b.at) || a.id - b.id), byId = list.slice().sort((a, b) => a.id - b.id);
+    if (byTime.some((r, k) => r.id !== byId[k].id)) return { ok: false, reason: "tag_pairing_ambiguous" };   // the two orders disagree: which came first?
+    let open = null;
+    for (const r of byTime) {
+      if (r.action === "tag") { if (open) return { ok: false, reason: "tag_pairing_ambiguous" }; open = r; }
+      else { if (!open) return { ok: false, reason: "tag_pairing_ambiguous" }; out.pairs.push({ player_id: pid, tag_id: open.id, untag_id: r.id, tag_at: open.at, untag_at: r.at }); open = null; }
+    }
+    if (open) {
+      const side = tagSideOf(open.position, open.tag_side);
+      if (!side) return { ok: false, reason: "tag_unclassified" };
+      out[side] += 1;
+      out.active.push({ player_id: pid, tag_id: open.id, side });
+    }
   }
   return out;
 }
@@ -101,9 +101,9 @@ async function mymField(env, k, fid) {
 async function tagsField(env, k, fid) {
   const rows = await readTagRows(env.UPS_MFL_DB, { leagueId: k.leagueId, season: k.season, fid });
   if (!rows) return { status: "unavailable", reason: "tag_record_unreadable" };
-  const n = netActiveTags(rows, { leagueId: k.leagueId, season: k.season });
+  const n = pairTags(rows);
   if (!n.ok) return { status: "unavailable", reason: n.reason };
-  return { status: "ok", offense: { used: n.offense, max: TAG_MAX_EACH }, defense_st: { used: n.defense_st, max: TAG_MAX_EACH } };
+  return { status: "ok", offense: { used: n.offense, max: TAG_MAX_EACH }, defense_st: { used: n.defense_st, max: TAG_MAX_EACH }, matched_pairs: n.pairs.length };
 }
 
 async function restructuresField(env, k, fid, nowUnix) {
