@@ -261,12 +261,13 @@
     if (inp.state === "loading") return { head: '<div class="ex cxwait" aria-busy="true">Checking contract actions…</div>', byId: {}, keys: {} };
     if (inp.state === "error") return { head: retryCard(inp), byId: {}, keys: {} };
     install(S, inp);
-    var byId = {}, keys = {};
+    var byId = {}, keys = {}, soonest = [];
     t.players.forEach(function (p) {
       var open = openFor(S, p, t.id), shut = closedFor(S, p, t.id, open);
       var live = open.filter(function (o) { return !isClosed(o.dl); }); shut = shut.concat(open.filter(function (o) { return isClosed(o.dl); }));
       if (!live.length && !shut.length) return;
       if (live.length) keys[p.id] = live.map(function (o) { return o.key; });
+      live.forEach(function (o) { if (o.dl && o.dl.cutMs != null && o.dl.cutMs > Date.now()) soonest.push({ p: p, o: o }); });   // the header's Next deadline
       byId[p.id] = '<div class="cxacts">' + live.map(function (o) {
         watch(S, o.dl);
         var n = o.dl ? o.dl.daysUntil : null, cls = n == null ? "" : n <= 14 ? " now" : n <= 45 ? " soon" : "";
@@ -283,7 +284,106 @@
         return '<button class="cxa shut" data-act="card" data-pid="' + esc(p.id) + '" data-tab="contract" aria-label="' + esc(o.label + " " + p.name + ", closed " + fmtWhen(o.dl)) + '">' + esc(o.label) + " · Closed</button>";
       }).join("") + "</div>";
     });
-    return { head: "", byId: byId, keys: keys };
+    return { head: "", byId: byId, keys: keys, next: nextOf(soonest) };
+  }
+  // ---- Team › Contracts header (compact Layout 2; Keith 2026-12-09 "Go with Layout 2, the compact overview, and shorten the header") ----
+  // The limits that matter NOW, for the signed-in owner's own team only (a count of what a team has used is never guessed for another team):
+  //   in season (the contract deadline has passed)         MYM used x of 4 · y left, and, apart from it, how many players are eligible now
+  //   off-season, while the contract deadline is ahead     Restructures x of 3 through that deadline
+  //   off-season, while the tag deadline is ahead          Tags: Offense x of 1 · Defense/ST x of 1
+  // MYM "used" and "left" are the Worker's own count (mym_used / mym_max from /api/contracts/mym-options, the one route that returns them; lib/ownermym.js
+  // asks it for each of the owner's MYM-eligible players). Where the Worker gave no count (not signed in, enabled: false, no eligible player, offline)
+  // the page says it is not available. It is never filled from the contract log or from the number of eligible players. The tag and restructure usage have
+  // no read route yet, so they say "not available yet" too: nothing is estimated. The limits themselves (1 + 1 tags, 3 restructures, 4 MYMs) are the league
+  // rules (docs/league_context_v1.md C3, C5, C8).
+  // root.UPS2027_REVIEW_LIMITS is set ONLY by a review copy (scripts/preview_contractsl2): it stands in for the missing tag and restructure counts, and the
+  // header then says "Simulated". Nothing in a release build sets it.
+  var RESTRUCTURE_MAX = 3, TAG_MAX_EACH = 1;
+  function etDay(ms) { try { var p = new Date(ms).toLocaleDateString("en-CA", { timeZone: "America/New_York" }); return /^\d{4}-\d{2}-\d{2}$/.test(p) ? p : ""; } catch (e) { return ""; } }
+  function calDate(S, re) {
+    var cal = S.cx && S.cx.cal && S.cx.cal.state === "ok" ? S.cx.cal.data : null, evs = cal && Array.isArray(cal.events) ? cal.events : [];
+    for (var i = 0; i < evs.length; i++) {
+      var e = evs[i] || {}, key = s(e.event).toLowerCase().replace(/^ups_/, ""), d = s(e.date).slice(0, 10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(d) && re.test(key)) return d;
+    }
+    return "";
+  }
+  function shortDate(iso) { var m = s(iso).match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? MONTHS[+m[2] - 1] + " " + +m[3] : ""; }
+  function isMine(S, t) { return !!(S.me && S.me.signedIn && t && S.me.fid === t.id); }
+  function simLimits() { var x = root.UPS2027_REVIEW_LIMITS; return x && typeof x === "object" ? x : null; }
+  // the Worker's MYM count for this team: { state: "ok" | "checking" | "unavailable", used, max, left, eligible }
+  function mymFacts(S, t, acts) {
+    var keys = acts && acts.keys ? acts.keys : {}, elig = Object.keys(keys).filter(function (id) { return keys[id].indexOf("mym") >= 0; }).length;
+    var out = { state: "unavailable", used: null, max: null, left: null, eligible: elig };
+    if (!(S.omOn && S.om && S.om.probe)) return out;
+    var best = null, loading = false;
+    Object.keys(S.om.probe).forEach(function (pid) {
+      var pr = S.om.probe[pid], p = S.model && S.model.byId && S.model.byId[pid];
+      if (!pr || !p || p.franchiseId !== t.id) return;
+      if (pr.state === "loading") { loading = true; return; }
+      var r = pr.state === "ok" ? pr.res : null; if (!r || r.enabled !== true) return;
+      var u = null, m = null;
+      if (r.mym_used != null && r.mym_max != null && isFinite(r.mym_used) && isFinite(r.mym_max) && Number(r.mym_max) > 0) { u = Number(r.mym_used); m = Number(r.mym_max); }
+      else if (r.reason === "mym_season_cap") { var mt = /used (\d+) of (\d+)/.exec(s(r.detail)); if (mt) { u = +mt[1]; m = +mt[2]; } }   // the Worker refuses a fifth: "used 4 of 4"
+      if (u != null && (!best || (pr.at || 0) >= best.at)) best = { used: u, max: m, at: pr.at || 0 };
+    });
+    if (best) { out.state = "ok"; out.used = best.used; out.max = best.max; out.left = Math.max(0, best.max - best.used); }
+    else if (loading) out.state = "checking";
+    return out;
+  }
+  // { own, simulated, mym, tags, restructures }: each null when it does not matter now (or is not this owner's)
+  function limitsFor(S, t, acts) {
+    var sim = simLimits(), out = { own: isMine(S, t), simulated: !!sim, mym: null, tags: null, restructures: null };
+    if (!out.own) return out;
+    var inp = inputs(S); if (inp.state !== "ok") return out;
+    var today = etDay(Date.now()), dl = inp.ladder.contractDeadline, tagDl = calDate(S, /(^|_)tag_deadline$/);
+    if (dl && today > dl) out.mym = mymFacts(S, t, acts);
+    else if (dl) out.restructures = { state: sim && sim.restructures != null ? "ok" : "unavailable", used: sim && sim.restructures != null ? Number(sim.restructures) : null, max: RESTRUCTURE_MAX, through: dl };
+    if (tagDl && today <= tagDl) {
+      var has = sim && sim.tagsOffense != null && sim.tagsDefense != null;
+      out.tags = { state: has ? "ok" : "unavailable", offense: has ? Number(sim.tagsOffense) : null, defense: has ? Number(sim.tagsDefense) : null, max: TAG_MAX_EACH, through: tagDl };
+    }
+    return out;
+  }
+  function limitsHtml(S, t, acts) {
+    var L = limitsFor(S, t, acts), h = "", simb = L.simulated ? ' <i class="cxsim">Simulated</i>' : "";
+    if (L.mym) {
+      var m = L.mym;
+      if (m.state === "ok") h += '<div class="cxl" data-m="mym">MYM used <b>' + m.used + " of " + m.max + "</b> · <b>" + m.left + " left</b>" + simb + "</div>";
+      else h += '<div class="cxl" data-m="mym">MYM used <span class="mu">' + (m.state === "checking" ? "checking…" : "not available right now") + "</span></div>";
+      h += '<div class="cxl" data-m="elig"><b>' + m.eligible + "</b> " + (m.eligible === 1 ? "player" : "players") + " eligible now</div>";
+    }
+    if (L.tags) {
+      var g = L.tags;
+      h += '<div class="cxl" data-m="tags">Tags: ' + (g.state === "ok"
+        ? "Offense <b>" + g.offense + " of " + g.max + "</b> · Defense/ST <b>" + g.defense + " of " + g.max + "</b>" + simb
+        : '<span class="mu">usage not available yet (' + g.max + " Offense, " + g.max + " Defense/ST)</span>") + "</div>";
+    }
+    if (L.restructures) {
+      var r = L.restructures;
+      h += '<div class="cxl" data-m="restr">Restructures ' + (r.state === "ok" ? "<b>" + r.used + " of " + r.max + "</b>" + simb + ' <span class="mu">through ' + esc(shortDate(r.through)) + "</span>"
+        : '<span class="mu">usage not available yet (' + r.max + " through " + esc(shortDate(r.through)) + ")</span>") + "</div>";
+    }
+    return h ? '<div class="cxlim">' + h + "</div>" : "";
+  }
+  // the next deadline among the actions open now: every live action whose cutoff falls on the same Eastern day as the earliest one
+  function nextOf(list) {
+    if (!list.length) return null;
+    list.sort(function (a, b) { return a.o.dl.cutMs - b.o.dl.cutMs; });
+    var day = etDay(list[0].o.dl.cutMs), grp = list.filter(function (x) { return etDay(x.o.dl.cutMs) === day; });
+    return { cutMs: list[0].o.dl.cutMs, dl: list[0].o.dl, items: grp, n: grp.length };
+  }
+  function nextLine(nx) {
+    if (!nx) return "";
+    var dl = nx.dl, when = soon(dl) ? dueText(dl) : fmtWhen(dl) + (dl.daysUntil != null ? " · " + daysText(dl.daysUntil) : "");
+    return when + " · " + nx.n + (nx.n === 1 ? " action" : " actions");
+  }
+  function nextHtml(S, nx) {
+    if (!nx) return "";
+    return '<div class="cxnxl">' + nx.items.map(function (x) {
+      var d = x.o.dl, w = soon(d) ? dueText(d) : fmtWhen(d);
+      return '<button class="cxnr" data-act="card" data-pid="' + esc(x.p.id) + '" data-tab="contract" aria-label="' + esc(x.o.label + " " + x.p.name + ", " + w) + '"><span class="cxnn">' + esc(x.p.name) + "</span><span>" + esc(x.o.label) + " · " + esc(w) + "</span></button>";
+    }).join("") + "</div>";
   }
   // ---- the player profile's ONE Actions box (Keith 2026-11-29, with a screenshot of Drop in Actions and MYM in a separate "Open now" card: "I
   // wanted to see one box for action for example Drop & MYM"). views.js actionsBlock puts these beside the roster moves. Each open contract action
@@ -509,5 +609,5 @@
     if (!pid || !rows.some(function (r) { return String(r.id) === String(pid); })) return { ok: false, why: "He isn’t on your roster on MFL right now." };
     return resultingLoaded(M, rows, pid);
   }
-  return { dueText: dueText, closedNow: closedNow, mymPayload: mymPayload, parseK: parseK, loadedOut: loadedOut, capFromRows: capFromRows, loaded: loaded, loadedCap: loadedCap, extOptions: extOptions, extSheet: extSheet, extPayload: extPayload, fresh: fresh, teamActions: teamActions, openFor: openFor, profileActions: profileActions, inputs: inputs, ladderFrom: ladderFrom, eligible: eligible, deadlineFor: deadlineFor, install: install, rowOf: rowOf, fmtDate: fmtDate, fmtWhen: fmtWhen, markSent: markSent, clearSent: clearSent, sentHold: sentHold, sentOf: sentOf, holdShared: holdShared, sentLine: sentLine };
+  return { dueText: dueText, closedNow: closedNow, mymPayload: mymPayload, parseK: parseK, loadedOut: loadedOut, capFromRows: capFromRows, loaded: loaded, loadedCap: loadedCap, extOptions: extOptions, extSheet: extSheet, extPayload: extPayload, fresh: fresh, teamActions: teamActions, limitsFor: limitsFor, limitsHtml: limitsHtml, nextLine: nextLine, nextHtml: nextHtml, openFor: openFor, profileActions: profileActions, inputs: inputs, ladderFrom: ladderFrom, eligible: eligible, deadlineFor: deadlineFor, install: install, rowOf: rowOf, fmtDate: fmtDate, fmtWhen: fmtWhen, markSent: markSent, clearSent: clearSent, sentHold: sentHold, sentOf: sentOf, holdShared: holdShared, sentLine: sentLine };
 });

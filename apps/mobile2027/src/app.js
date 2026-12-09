@@ -2236,6 +2236,8 @@
     else if (act === "ctl") { if (v === "all" || v === "flat" || v === "ld") { S.ct.l = v; render(true); } }   // R9: Salary structure filter
     else if (act === "cth") { S.ct.hist = S.ct.hist || {}; S.ct.hist[v] = !S.ct.hist[v]; render(true); }   // R9: a player's Contract history (collapsed by default)
     else if (act === "ctbd") { S.ct.bd = !S.ct.bd; render(true); }
+    else if (act === "ctp") { if (v === "cd" || v === "pk" || v === "nx") { S.ct[v] = !S.ct[v]; render(true); } }   // the Contracts header: Cap details, Draft picks, the Next deadline list (Keith 2026-12-09)
+    else if (act === "cthist") { if (S.sc && S.tx) { S.tab = "league"; S.lgSub = "transactions"; S.tx.f = "contract"; S.tx.sub = "all"; S.tx.more = false; S.profile = null; S.sheet = null; render(); fdTop(); ensureTx(false); } }   // Extension history and completed moves: League › Transactions › Contracts
     else if (act === "ctcat") { S.ct.cat[v] = !S.ct.cat[v]; render(true); }
     else if (act === "capalltab") { if (v === "cap" || v === "adj") { S.ct.allTab = v; render(true); } }   // All teams: Cap & picks | Adjustments (Keith 2026-11-30)
     else if (act === "nsx") { S.ct.ns = !S.ct.ns; render(true); if (S.ct.ns) loadNext(false); }
