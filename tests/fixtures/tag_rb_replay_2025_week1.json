@@ -1,0 +1,720 @@
+{
+ "_source": "Read-only replay of the 2025 week-1 AAV pool (taxi excluded) and 2025 points ranks, from the RB Tier 2 review of 2026-12-09 (outputs/ups_tag_pricing_2026-12-09/RB_TIER2_REVIEW_2026-12-09.md). Exact-integer arithmetic. 2026 as applied: the shipped sheet priced RB Tier 2 at ranks 5-8; those 2026 tags are history and are not re-priced.",
+ "expected_tier_base": {
+  "5-12": {
+   "T1": 52000,
+   "T2": 29000,
+   "T3": 15000
+  },
+  "5-8": {
+   "T1": 52000,
+   "T2": 32000
+  }
+ },
+ "pool_rb": [
+  {
+   "rank": 1,
+   "player_id": "13604",
+   "player": "Barkley, Saquon",
+   "aav": 61000
+  },
+  {
+   "rank": 2,
+   "player_id": "13130",
+   "player": "McCaffrey, Christian",
+   "aav": 56000
+  },
+  {
+   "rank": 3,
+   "player_id": "14073",
+   "player": "Jacobs, Josh",
+   "aav": 50000
+  },
+  {
+   "rank": 4,
+   "player_id": "14802",
+   "player": "Taylor, Jonathan",
+   "aav": 38000
+  },
+  {
+   "rank": 5,
+   "player_id": "15708",
+   "player": "Hall, Breece",
+   "aav": 35000
+  },
+  {
+   "rank": 6,
+   "player_id": "12626",
+   "player": "Henry, Derrick",
+   "aav": 34000
+  },
+  {
+   "rank": 7,
+   "player_id": "15711",
+   "player": "Walker III, Kenneth",
+   "aav": 32000
+  },
+  {
+   "rank": 8,
+   "player_id": "15715",
+   "player": "Cook, James",
+   "aav": 27000
+  },
+  {
+   "rank": 9,
+   "player_id": "13132",
+   "player": "Kamara, Alvin",
+   "aav": 27000
+  },
+  {
+   "rank": 10,
+   "player_id": "15256",
+   "player": "Williams, Javonte",
+   "aav": 27000
+  },
+  {
+   "rank": 11,
+   "player_id": "15259",
+   "player": "Stevenson, Rhamondre",
+   "aav": 25000
+  },
+  {
+   "rank": 12,
+   "player_id": "14797",
+   "player": "Swift, D'Andre",
+   "aav": 23000
+  },
+  {
+   "rank": 13,
+   "player_id": "15710",
+   "player": "Williams, Kyren",
+   "aav": 22000
+  },
+  {
+   "rank": 14,
+   "player_id": "13146",
+   "player": "Conner, James",
+   "aav": 20000
+  },
+  {
+   "rank": 15,
+   "player_id": "14071",
+   "player": "Montgomery, David",
+   "aav": 20000
+  },
+  {
+   "rank": 16,
+   "player_id": "13131",
+   "player": "Mixon, Joe",
+   "aav": 19000
+  },
+  {
+   "rank": 17,
+   "player_id": "15253",
+   "player": "Etienne, Travis",
+   "aav": 17000
+  },
+  {
+   "rank": 18,
+   "player_id": "14085",
+   "player": "Pollard, Tony",
+   "aav": 17000
+  },
+  {
+   "rank": 19,
+   "player_id": "15712",
+   "player": "Allgeier, Tyler",
+   "aav": 15000
+  },
+  {
+   "rank": 20,
+   "player_id": "17042",
+   "player": "Jeanty, Ashton",
+   "aav": 15000
+  },
+  {
+   "rank": 21,
+   "player_id": "16161",
+   "player": "Robinson, Bijan",
+   "aav": 15000
+  },
+  {
+   "rank": 22,
+   "player_id": "15716",
+   "player": "Robinson, Brian",
+   "aav": 15000
+  },
+  {
+   "rank": 23,
+   "player_id": "15742",
+   "player": "Warren, Jaylen",
+   "aav": 14000
+  },
+  {
+   "rank": 24,
+   "player_id": "17044",
+   "player": "Hampton, Omarion",
+   "aav": 13000
+  },
+  {
+   "rank": 25,
+   "player_id": "17043",
+   "player": "Henderson, TreVeyon",
+   "aav": 12000
+  },
+  {
+   "rank": 26,
+   "player_id": "16162",
+   "player": "Gibbs, Jahmyr",
+   "aav": 11000
+  },
+  {
+   "rank": 27,
+   "player_id": "17068",
+   "player": "Harvey, RJ",
+   "aav": 11000
+  },
+  {
+   "rank": 28,
+   "player_id": "13319",
+   "player": "Jones, Aaron",
+   "aav": 10000
+  },
+  {
+   "rank": 29,
+   "player_id": "14800",
+   "player": "Dobbins, J.K.",
+   "aav": 9000
+  },
+  {
+   "rank": 30,
+   "player_id": "15721",
+   "player": "White, Rachaad",
+   "aav": 9000
+  },
+  {
+   "rank": 31,
+   "player_id": "17051",
+   "player": "Judkins, Quinshon",
+   "aav": 8000
+  },
+  {
+   "rank": 32,
+   "player_id": "16597",
+   "player": "Brooks, Jonathon",
+   "aav": 7000
+  },
+  {
+   "rank": 33,
+   "player_id": "16594",
+   "player": "Benson, Trey",
+   "aav": 6000
+  },
+  {
+   "rank": 34,
+   "player_id": "15713",
+   "player": "Ford, Jerome",
+   "aav": 6000
+  },
+  {
+   "rank": 35,
+   "player_id": "17048",
+   "player": "Johnson, Kaleb",
+   "aav": 6000
+  },
+  {
+   "rank": 36,
+   "player_id": "16167",
+   "player": "Achane, De'Von",
+   "aav": 5000
+  },
+  {
+   "rank": 37,
+   "player_id": "16164",
+   "player": "Bigsby, Tank",
+   "aav": 5000
+  },
+  {
+   "rank": 38,
+   "player_id": "16169",
+   "player": "Charbonnet, Zach",
+   "aav": 5000
+  },
+  {
+   "rank": 39,
+   "player_id": "13610",
+   "player": "Chubb, Nick",
+   "aav": 5000
+  },
+  {
+   "rank": 40,
+   "player_id": "13138",
+   "player": "Hunt, Kareem",
+   "aav": 5000
+  }
+ ],
+ "candidates_rb": [
+  {
+   "player_id": "13604",
+   "player": "Barkley, Saquon",
+   "pts_rank": 12,
+   "baseline_aav": 61000,
+   "tier_5_8": 3,
+   "estimate_5_8": 68000,
+   "tier_5_12": 2,
+   "estimate_5_12": 68000,
+   "actual_2026_tag": null
+  },
+  {
+   "player_id": "16773",
+   "player": "Jordan, Jawhar",
+   "pts_rank": 90,
+   "baseline_aav": 4000,
+   "tier_5_8": 3,
+   "estimate_5_8": 17000,
+   "tier_5_12": 3,
+   "estimate_5_12": 15000,
+   "actual_2026_tag": null
+  },
+  {
+   "player_id": "13131",
+   "player": "Mixon, Joe",
+   "pts_rank": 0,
+   "baseline_aav": 19000,
+   "tier_5_8": 0,
+   "estimate_5_8": 21000,
+   "tier_5_12": 0,
+   "estimate_5_12": 21000,
+   "actual_2026_tag": null
+  },
+  {
+   "player_id": "14095",
+   "player": "Johnson, Ty",
+   "pts_rank": 55,
+   "baseline_aav": 3000,
+   "tier_5_8": 3,
+   "estimate_5_8": 17000,
+   "tier_5_12": 3,
+   "estimate_5_12": 15000,
+   "actual_2026_tag": null
+  },
+  {
+   "player_id": "13132",
+   "player": "Kamara, Alvin",
+   "pts_rank": 47,
+   "baseline_aav": 27000,
+   "tier_5_8": 3,
+   "estimate_5_8": 30000,
+   "tier_5_12": 3,
+   "estimate_5_12": 30000,
+   "actual_2026_tag": null
+  },
+  {
+   "player_id": "13143",
+   "player": "McNichols, Jeremy",
+   "pts_rank": 59,
+   "baseline_aav": 1000,
+   "tier_5_8": 3,
+   "estimate_5_8": 17000,
+   "tier_5_12": 3,
+   "estimate_5_12": 15000,
+   "actual_2026_tag": null
+  },
+  {
+   "player_id": "16385",
+   "player": "Demercado, Emari",
+   "pts_rank": 67,
+   "baseline_aav": 10000,
+   "tier_5_8": 3,
+   "estimate_5_8": 17000,
+   "tier_5_12": 3,
+   "estimate_5_12": 15000,
+   "actual_2026_tag": null
+  },
+  {
+   "player_id": "16161",
+   "player": "Robinson, Bijan",
+   "pts_rank": 2,
+   "baseline_aav": 15000,
+   "tier_5_8": 1,
+   "estimate_5_8": 52000,
+   "tier_5_12": 1,
+   "estimate_5_12": 52000,
+   "actual_2026_tag": null
+  },
+  {
+   "player_id": "15259",
+   "player": "Stevenson, Rhamondre",
+   "pts_rank": 31,
+   "baseline_aav": 32000,
+   "tier_5_8": 3,
+   "estimate_5_8": 36000,
+   "tier_5_12": 3,
+   "estimate_5_12": 36000,
+   "actual_2026_tag": null
+  },
+  {
+   "player_id": "15712",
+   "player": "Allgeier, Tyler",
+   "pts_rank": 39,
+   "baseline_aav": 15000,
+   "tier_5_8": 3,
+   "estimate_5_8": 17000,
+   "tier_5_12": 3,
+   "estimate_5_12": 17000,
+   "actual_2026_tag": null
+  },
+  {
+   "player_id": "15727",
+   "player": "Knight, Bam",
+   "pts_rank": 46,
+   "baseline_aav": 1000,
+   "tier_5_8": 3,
+   "estimate_5_8": 17000,
+   "tier_5_12": 3,
+   "estimate_5_12": 15000,
+   "actual_2026_tag": null
+  },
+  {
+   "player_id": "13146",
+   "player": "Conner, James",
+   "pts_rank": 86,
+   "baseline_aav": 20000,
+   "tier_5_8": 3,
+   "estimate_5_8": 22000,
+   "tier_5_12": 3,
+   "estimate_5_12": 22000,
+   "actual_2026_tag": null
+  },
+  {
+   "player_id": "15253",
+   "player": "Etienne, Travis",
+   "pts_rank": 10,
+   "baseline_aav": 17000,
+   "tier_5_8": 3,
+   "estimate_5_8": 19000,
+   "tier_5_12": 2,
+   "estimate_5_12": 29000,
+   "actual_2026_tag": 19000
+  },
+  {
+   "player_id": "16165",
+   "player": "Spears, Tyjae",
+   "pts_rank": 48,
+   "baseline_aav": 5000,
+   "tier_5_8": 3,
+   "estimate_5_8": 17000,
+   "tier_5_12": 3,
+   "estimate_5_12": 15000,
+   "actual_2026_tag": null
+  },
+  {
+   "player_id": "15258",
+   "player": "Carter, Michael",
+   "pts_rank": 51,
+   "baseline_aav": 11000,
+   "tier_5_8": 3,
+   "estimate_5_8": 17000,
+   "tier_5_12": 3,
+   "estimate_5_12": 15000,
+   "actual_2026_tag": null
+  },
+  {
+   "player_id": "16174",
+   "player": "Rodriguez, Chris",
+   "pts_rank": 57,
+   "baseline_aav": 2000,
+   "tier_5_8": 3,
+   "estimate_5_8": 17000,
+   "tier_5_12": 3,
+   "estimate_5_12": 15000,
+   "actual_2026_tag": null
+  },
+  {
+   "player_id": "15713",
+   "player": "Ford, Jerome",
+   "pts_rank": 70,
+   "baseline_aav": 6000,
+   "tier_5_8": 3,
+   "estimate_5_8": 17000,
+   "tier_5_12": 3,
+   "estimate_5_12": 15000,
+   "actual_2026_tag": null
+  },
+  {
+   "player_id": "16171",
+   "player": "Miller, Kendre",
+   "pts_rank": 78,
+   "baseline_aav": 5000,
+   "tier_5_8": 3,
+   "estimate_5_8": 17000,
+   "tier_5_12": 3,
+   "estimate_5_12": 15000,
+   "actual_2026_tag": null
+  },
+  {
+   "player_id": "15720",
+   "player": "Haskins, Hassan",
+   "pts_rank": 96,
+   "baseline_aav": 18000,
+   "tier_5_8": 3,
+   "estimate_5_8": 20000,
+   "tier_5_12": 3,
+   "estimate_5_12": 20000,
+   "actual_2026_tag": null
+  },
+  {
+   "player_id": "15256",
+   "player": "Williams, Javonte",
+   "pts_rank": 11,
+   "baseline_aav": 27000,
+   "tier_5_8": 3,
+   "estimate_5_8": 30000,
+   "tier_5_12": 2,
+   "estimate_5_12": 30000,
+   "actual_2026_tag": 30000
+  },
+  {
+   "player_id": "14073",
+   "player": "Jacobs, Josh",
+   "pts_rank": 13,
+   "baseline_aav": 50000,
+   "tier_5_8": 3,
+   "estimate_5_8": 55000,
+   "tier_5_12": 3,
+   "estimate_5_12": 55000,
+   "actual_2026_tag": null
+  },
+  {
+   "player_id": "14797",
+   "player": "Swift, D'Andre",
+   "pts_rank": 15,
+   "baseline_aav": 23000,
+   "tier_5_8": 3,
+   "estimate_5_8": 26000,
+   "tier_5_12": 3,
+   "estimate_5_12": 26000,
+   "actual_2026_tag": null
+  },
+  {
+   "player_id": "16166",
+   "player": "Tucker, Sean",
+   "pts_rank": 44,
+   "baseline_aav": 2000,
+   "tier_5_8": 3,
+   "estimate_5_8": 17000,
+   "tier_5_12": 3,
+   "estimate_5_12": 15000,
+   "actual_2026_tag": null
+  },
+  {
+   "player_id": "14080",
+   "player": "Singletary, Devin",
+   "pts_rank": 45,
+   "baseline_aav": 5000,
+   "tier_5_8": 3,
+   "estimate_5_8": 17000,
+   "tier_5_12": 3,
+   "estimate_5_12": 15000,
+   "actual_2026_tag": null
+  },
+  {
+   "player_id": "14802",
+   "player": "Taylor, Jonathan",
+   "pts_rank": 3,
+   "baseline_aav": 38000,
+   "tier_5_8": 1,
+   "estimate_5_8": 52000,
+   "tier_5_12": 1,
+   "estimate_5_12": 52000,
+   "actual_2026_tag": null
+  },
+  {
+   "player_id": "16181",
+   "player": "Brown, Chase",
+   "pts_rank": 8,
+   "baseline_aav": 2000,
+   "tier_5_8": 2,
+   "estimate_5_8": 32000,
+   "tier_5_12": 2,
+   "estimate_5_12": 29000,
+   "actual_2026_tag": null
+  },
+  {
+   "player_id": "16169",
+   "player": "Charbonnet, Zach",
+   "pts_rank": 25,
+   "baseline_aav": 5000,
+   "tier_5_8": 3,
+   "estimate_5_8": 17000,
+   "tier_5_12": 3,
+   "estimate_5_12": 15000,
+   "actual_2026_tag": null
+  },
+  {
+   "player_id": "13319",
+   "player": "Jones, Aaron",
+   "pts_rank": 43,
+   "baseline_aav": 10000,
+   "tier_5_8": 3,
+   "estimate_5_8": 17000,
+   "tier_5_12": 3,
+   "estimate_5_12": 15000,
+   "actual_2026_tag": null
+  },
+  {
+   "player_id": "15749",
+   "player": "Pacheco, Isiah",
+   "pts_rank": 54,
+   "baseline_aav": 15000,
+   "tier_5_8": 3,
+   "estimate_5_8": 17000,
+   "tier_5_12": 3,
+   "estimate_5_12": 17000,
+   "actual_2026_tag": null
+  },
+  {
+   "player_id": "16164",
+   "player": "Bigsby, Tank",
+   "pts_rank": 76,
+   "baseline_aav": 5000,
+   "tier_5_8": 3,
+   "estimate_5_8": 17000,
+   "tier_5_12": 3,
+   "estimate_5_12": 15000,
+   "actual_2026_tag": null
+  },
+  {
+   "player_id": "17062",
+   "player": "Sanders, Raheim",
+   "pts_rank": 105,
+   "baseline_aav": 1000,
+   "tier_5_8": 3,
+   "estimate_5_8": 17000,
+   "tier_5_12": 3,
+   "estimate_5_12": 15000,
+   "actual_2026_tag": null
+  },
+  {
+   "player_id": "13138",
+   "player": "Hunt, Kareem",
+   "pts_rank": 27,
+   "baseline_aav": 5000,
+   "tier_5_8": 3,
+   "estimate_5_8": 17000,
+   "tier_5_12": 3,
+   "estimate_5_12": 15000,
+   "actual_2026_tag": null
+  },
+  {
+   "player_id": "15721",
+   "player": "White, Rachaad",
+   "pts_rank": 34,
+   "baseline_aav": 9000,
+   "tier_5_8": 3,
+   "estimate_5_8": 17000,
+   "tier_5_12": 3,
+   "estimate_5_12": 15000,
+   "actual_2026_tag": null
+  },
+  {
+   "player_id": "13610",
+   "player": "Chubb, Nick",
+   "pts_rank": 52,
+   "baseline_aav": 5000,
+   "tier_5_8": 3,
+   "estimate_5_8": 17000,
+   "tier_5_12": 3,
+   "estimate_5_12": 15000,
+   "actual_2026_tag": null
+  },
+  {
+   "player_id": "12447",
+   "player": "Mostert, Raheem",
+   "pts_rank": 75,
+   "baseline_aav": 3000,
+   "tier_5_8": 3,
+   "estimate_5_8": 17000,
+   "tier_5_12": 3,
+   "estimate_5_12": 15000,
+   "actual_2026_tag": null
+  },
+  {
+   "player_id": "16432",
+   "player": "Wilson, Emanuel",
+   "pts_rank": 49,
+   "baseline_aav": 1000,
+   "tier_5_8": 3,
+   "estimate_5_8": 17000,
+   "tier_5_12": 3,
+   "estimate_5_12": 15000,
+   "actual_2026_tag": null
+  },
+  {
+   "player_id": "15254",
+   "player": "Harris, Najee",
+   "pts_rank": 114,
+   "baseline_aav": 1000,
+   "tier_5_8": 3,
+   "estimate_5_8": 17000,
+   "tier_5_12": 3,
+   "estimate_5_12": 15000,
+   "actual_2026_tag": null
+  },
+  {
+   "player_id": "16688",
+   "player": "Guerendo, Isaac",
+   "pts_rank": 128,
+   "baseline_aav": 1000,
+   "tier_5_8": 3,
+   "estimate_5_8": 17000,
+   "tier_5_12": 3,
+   "estimate_5_12": 15000,
+   "actual_2026_tag": null
+  },
+  {
+   "player_id": "13130",
+   "player": "McCaffrey, Christian",
+   "pts_rank": 1,
+   "baseline_aav": 56000,
+   "tier_5_8": 1,
+   "estimate_5_8": 62000,
+   "tier_5_12": 1,
+   "estimate_5_12": 62000,
+   "actual_2026_tag": 62000
+  },
+  {
+   "player_id": "15255",
+   "player": "Gainwell, Kenneth",
+   "pts_rank": 18,
+   "baseline_aav": 3000,
+   "tier_5_8": 3,
+   "estimate_5_8": 17000,
+   "tier_5_12": 3,
+   "estimate_5_12": 15000,
+   "actual_2026_tag": null
+  },
+  {
+   "player_id": "15742",
+   "player": "Warren, Jaylen",
+   "pts_rank": 19,
+   "baseline_aav": 14000,
+   "tier_5_8": 3,
+   "estimate_5_8": 17000,
+   "tier_5_12": 3,
+   "estimate_5_12": 16000,
+   "actual_2026_tag": null
+  },
+  {
+   "player_id": "15716",
+   "player": "Robinson, Brian",
+   "pts_rank": 60,
+   "baseline_aav": 15000,
+   "tier_5_8": 3,
+   "estimate_5_8": 17000,
+   "tier_5_12": 3,
+   "estimate_5_12": 17000,
+   "actual_2026_tag": null
+  }
+ ]
+}
