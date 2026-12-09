@@ -156,7 +156,7 @@ test("29 of 30, two groups with no drop: Submit opens the pop-up; group 1 goes, 
   const p = pop(a);
   t.match(p, /Group 2 could put you over the roster limit/); t.match(p, /Group 2 \. If group 1 wins, you’d have 30 of 30 players\. Group 2 would make 31\./);
   t.match(p, /MFL may reject a group that doesn’t fit when waivers run\./); t.match(p, /Submit group 1 Go back to editing .* Remove Group 2/);
-  t.match(p, /Sends: Group 1 Group 1 · Ronnie Quiet \$1K · no drop Stays here as drafts, Not sent: Group 2 Group 2 · Brandon Aiyuk \$1K · no drop If group 1 wins, you’d have 30 of 30 players\. Group 2 would make 31\./, "the pop-up lists exactly what goes (with its drop) and what stays");
+  t.match(p, /Sends: Group 1 Group 1 · Ronnie Quiet \$1K · no drop.{0,90}? Stays here as drafts, Not sent: Group 2 Group 2 · Brandon Aiyuk \$1K · no drop If group 1 wins, you’d have 30 of 30 players\. Group 2 would make 31\./, "the pop-up lists exactly what goes (with its drop) and what stays");
   t.equal(bbids(a).length, 0, "nothing sent by tapping Submit");
   await a.click({ "data-act": "mkfitsend" }); await tick(60);
   t.equal(bbids(a).length, 1); t.deepEqual(bbids(a)[0].body.rounds, [{ round: 1, picks: [pick("90004")] }], "only group 1 went");
@@ -300,7 +300,7 @@ test("Cap: groups 1-4 fit and group 5 would be $2,000 over: Submit the 4 groups 
   t.match(p, /Group 5 could put you \$2,000 over the cap/); t.match(p, /Group 5 \. If groups 1–4 win, group 5 would put you \$2,000 over the cap\./);
   t.match(p, /Submit groups 1–4 Go back to editing .* Remove Group 5/);
   t.doesNotMatch(p, /Submit anyway/); t.equal(a.W.posts.length, 0);
-  t.match(p, /Sends: Groups 1–4 Group 1 · .*\$3K · no drop Group 2 · .*\$3K · no drop Group 3 · .*\$2K · no drop Group 4 · .*\$2K · no drop Stays here as drafts, Not sent: Group 5 Group 5 · .*\$2K · no drop If groups 1–4 win, group 5 would put you \$2,000 over the cap\./, "four groups listed as sent, group 5 as staying");
+  t.match(p, /Sends: Groups 1–4 Group 1 · .*\$3K · no drop.{0,90}? Group 2 · .*\$3K · no drop.{0,90}? Group 3 · .*\$2K · no drop.{0,90}? Group 4 · .*\$2K · no drop.{0,90}? Stays here as drafts, Not sent: Group 5 Group 5 · .*\$2K · no drop If groups 1–4 win, group 5 would put you \$2,000 over the cap\./, "four groups listed as sent, group 5 as staying");
   await a.click({ "data-act": "mkfitsend" }); await tick(80);
   t.equal(bbids(a).length, 1); t.deepEqual(bbids(a)[0].body.rounds.map((r) => r.round), [1, 2, 3, 4]);
   t.match(text(a.html()), /Group 5 · NOT sent\. It stays here as a draft\./);
@@ -401,7 +401,7 @@ test("A bid that can never fit blocks ITS group only (2026-12-04, changed 2026-1
   await a.click({ "data-act": "mksubmit" }); await tick(20);
   const p = pop(a);
   t.match(p, /Group 2 can never fit your cap/); t.match(p, /would be \$5,000 over your \$10,000 cap room even on its own/);
-  t.match(p, /Sends: Groups 1 and 3 Group 1 · .*\$3K · no drop Group 3 · .*\$2K · no drop Stays here as drafts, Not sent: Group 2 Group 2 · .*\$15K · no drop/, "group 3 is judged without the blocked group");
+  t.match(p, /Sends: Groups 1 and 3 Group 1 · .*\$3K · no drop.{0,90}? Group 3 · .*\$2K · no drop.{0,90}? Stays here as drafts, Not sent: Group 2 Group 2 · .*\$15K · no drop/, "group 3 is judged without the blocked group");
   t.equal(a.W.posts.length, 0);
   await a.click({ "data-act": "mkfitsend" }); await tick(80);
   t.equal(bbids(a).length, 1); t.deepEqual(bbids(a)[0].body.rounds.map((r) => r.round), [1, 3], "only the groups that fit went");
@@ -410,6 +410,16 @@ test("A bid that can never fit blocks ITS group only (2026-12-04, changed 2026-1
   const b = boot({ storage: seed({ 1: [pick("90002", 15000)] }), rw: rwFor({ active: 25, room: 10000 }), pen: penRead() }); await tick(80);
   t.match(text(b.html()), /Nothing fits yet/); await b.click({ "data-act": "mksubmit" }); await tick(20);
   t.match(pop(b), /Group 1 can never fit your cap/); t.match(pop(b), /Nothing would be sent\./); t.doesNotMatch(pop(b), /Submit group|Submit anyway/); t.equal(b.W.posts.length, 0);
+  // with and without a drop together: group 3 (with a drop, relief counted) fits; group 4 can't fit even with its drop's relief; group 2 has no drop
+  const d1 = active().find((q) => q.salary === 5000), d2 = active().find((q) => q.salary === 8000);
+  const e = boot({ storage: seed({ 1: [pick("90001", 3000)], 2: [pick("90002", 15000)], 3: [pick("90003", 2000, d1.id)], 4: [pick("90004", 20000, d2.id)] }), rw: rwFor({ active: 30, room: 10000 }), pen: penRead() }); await tick(80);
+  await e.click({ "data-act": "mksubmit" }); await tick(20);
+  const q = pop(e);
+  t.match(q, /Sends: Groups 1 and 3 Group 1 · .*\$3K · no drop.{0,90}? Group 3 · .*\$2K · drop .+ Stays here as drafts, Not sent: Groups 2 and 4 Group 2 · .*\$15K · no drop/);
+  t.match(q, /would be \$5,000 over your \$10,000 cap room even on its own, with no drop/, "group 2, no drop");
+  t.match(q, /Ronnie Quiet would be \$2,000 over your \$10,000 cap room even on its own, with .+’s drop/, "group 4: its drop's $8,000 is counted and it still can't fit");
+  await e.click({ "data-act": "mkfitsend" }); await tick(80);
+  t.deepEqual(bbids(e)[0].body.rounds, [{ round: 1, picks: [pick("90001", 3000)] }, { round: 3, picks: [pick("90003", 2000, d1.id)] }]);
   // the bid with a drop: the drop's relief is counted, and said ("even with X's drop")
   const d = active().find((q) => q.salary === 5000), c = boot({ storage: seed({ 1: [pick("90002", 20000, d.id)] }), rw: rwFor({ active: 25, room: 10000 }), pen: penRead() }); await tick(80);
   t.match(text(c.html()), /would be \$5,000 over your \$10,000 cap room even on its own, with .+’s drop\./);
@@ -422,7 +432,9 @@ test("Not a prefix: groups 1 and 3 fit, group 2 doesn't: 'Submit groups 1 and 3'
   t.match(text(a.html()), /Submit to MFL \(2 of 3 groups\)/); t.match(text(a.html()), /Not sent: groups 2\. Tap Submit to see why\.|Not sent: group 2\. Tap Submit to see why\./);
   await a.click({ "data-act": "mksubmit" }); await tick(20);
   const p = pop(a);
-  t.match(p, /Sends: Groups 1 and 3 Group 1 · .*\$1K · no drop Group 3 · .*\$1K · drop .+ Stays here as drafts, Not sent: Group 2 Group 2 · .*\$1K · no drop If group 1 wins, you’d have 30 of 30 players\. Group 2 would make 31\./);
+  t.match(p, /Sends: Groups 1 and 3 Group 1 · .*\$1K · no drop.{0,90}? Group 3 · .*\$1K · drop .+ Stays here as drafts, Not sent: Group 2 Group 2 · .*\$1K · no drop If group 1 wins, you’d have 30 of 30 players\. Group 2 would make 31\./);
+  t.match(p, /Group 1 · .*\$1K · no drop 30 of 30 players after this group \(it adds one\)\./, "without a drop: said that it adds one");
+  t.match(p, /Group 3 · .*\$1K · drop .+ 30 of 30 players after this group \(its drop frees a spot, so it adds none\)\./, "with a drop: the freed spot is counted in the fit");
   t.match(p, /Submit groups 1 and 3 Go back to editing .* Remove Group 2/); t.equal(a.W.posts.length, 0);
   await a.click({ "data-act": "mkfitsend" }); await tick(80);
   t.deepEqual(bbids(a)[0].body.rounds, [{ round: 1, picks: [pick("90001")] }, { round: 3, picks: [pick("90003", 1000, swap)] }], "groups 1 and 3, in order, with group 3's drop");
@@ -433,16 +445,17 @@ test("Not a prefix: groups 1 and 3 fit, group 2 doesn't: 'Submit groups 1 and 3'
 test("An older Group 2 already on MFL still counts for the groups after it, until it is withdrawn", async () => {
   // 28 of 30, $5,000 of room. MFL holds group 2 (Linebacker $1K). The owner drafts group 1 (Rudolph $1K), a change of group 2 to Quiet $5K (that is $1,000 over
   // after group 1), and group 3 (Aiyuk $1K, no drop). Group 2's change is not sent, so MFL's group 2 still counts: group 3 would be the 31st with it.
-  const held = [pick("90003", 1000)], g = { 1: [pick("90001")], 2: [pick("90004", 5000)], 3: [pick("90002")] };
+  const swap = active()[3].id, held = [pick("90003", 1000)], g = { 1: [pick("90001")], 2: [pick("90004", 5000)], 3: [pick("90002")], 4: [pick("90005", 1000, swap)] };
   const a = boot({ deadline: POST, rw: rwFor({ active: 28, room: 5000 }), pen: penRead(), rounds: [{ round: 2, picks: held }], storage: seed(g, { 2: held }) }); await tick(80);
   await a.click({ "data-act": "mksubmit" }); await tick(20);
   const p = pop(a);
   t.match(p, /Group 2 \(saved on MFL; your change is not\)\. If group 1 wins, group 2 would put you \$1,000 over the cap\./);
   t.match(p, /Group 3 \. If groups 1 and 2 win, you’d have 30 of 30 players\. Group 3 would make 31\./, "MFL's group 2 still counts for group 3");
-  t.match(p, /Sends: Group 1 .*Stays here as drafts, Not sent: Groups 2 and 3/); t.match(p, /Submit group 1 Go back to editing .* Undo my changes to Group 2 Remove Group 3/);
+  t.match(p, /Sends: Groups 1 and 4 .*Group 4 · .*\$1K · drop .+ 30 of 30 players after this group \(its drop frees a spot, so it adds none\)\..*Stays here as drafts, Not sent: Groups 2 and 3/, "group 4 swaps a player, so it fits even though MFL's group 2 still counts");
+  t.match(p, /Submit groups 1 and 4 Go back to editing .* Undo my changes to Group 2 Remove Group 3/);
   t.equal(a.W.posts.length, 0);
   await a.click({ "data-act": "mkfitsend" }); await tick(80);
-  t.deepEqual(bbids(a)[0].body.rounds.map((r) => r.round), [1], "group 2 on MFL is not touched by this send");
+  t.deepEqual(bbids(a)[0].body.rounds.map((r) => r.round), [1, 4], "group 2 on MFL is not touched by this send");
   // once group 2 is withdrawn from MFL, group 3 no longer counts it
   const b = boot({ deadline: POST, rw: rwFor({ active: 28, room: 5000 }), pen: penRead(), storage: seed({ 1: [pick("90001")], 3: [pick("90002")] }) }); await tick(80);
   t.doesNotMatch(text(b.html()), /would make 31/, "without MFL's group 2: 28 + 2 = 30");
@@ -450,13 +463,14 @@ test("An older Group 2 already on MFL still counts for the groups after it, unti
 
 test("Cap can't be verified: 'Couldn't verify cap space', Try again first, Submit anyway behind one confirmation; a group that doesn't fit is still not sent", async () => {
   // $10,000 of room. Group 1 fits. Group 2 ($9,000) is $2,000 over after group 1: verified, so it stays. Group 3 ($8,000 with a drop whose cut price can't be read) can't be verified.
-  const d = active()[3].id, g = { 1: [pick("90001", 3000)], 2: [pick("90002", 9000)], 3: [pick("90003", 8000, d)] };
+  const d = active()[10].id, g = { 1: [pick("90001", 3000)], 2: [pick("90002", 9000)], 3: [pick("90003", 8000, d)] };   // (a player the 25-active roster still has)
   const a = boot({ storage: seed(g), rw: rwFor({ active: 25, room: 10000 }), pen: penRead(), penFail: true }); await tick(80);
   await a.click({ "data-act": "mksubmit" }); await tick(20);
   const p = pop(a);
   t.match(p, /Group 2 could put you \$2,000 over the cap|Group 2\. If group 1 wins, group 2 would put you \$2,000 over the cap\./);
   t.match(p, /Couldn’t verify cap space for group 3\. If more than one group wins, MFL may skip a win that no longer fits\. A group that doesn’t fit is still not sent\./);
   t.match(p, /Sends: Groups 1 and 3 .*Couldn’t verify cap space for this group\. Stays here as drafts, Not sent: Group 2 Group 2 · .*\$9K · no drop If group 1 wins, group 2 would put you \$2,000 over the cap\./);
+  t.match(p, /Group 1 · .*\$3K · no drop 26 of \d+ players after this group \(it adds one\)\..*Group 3 · .*\$8K · drop .+ 26 of \d+ players after this group \(its drop frees a spot, so it adds none\)\./, "with and without a drop, counted in the fit");
   t.match(p, /Try again Submit anyway: groups 1 and 3 Go back to editing/, "Try again comes first");
   t.doesNotMatch(p, /Submit groups 1 and 3 Go back/, "there is no plain Submit while the cap can't be verified");
   t.equal(a.W.posts.length, 0, "nothing sent yet");

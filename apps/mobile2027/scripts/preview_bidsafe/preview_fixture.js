@@ -3,7 +3,7 @@
    Every address on another origin is answered here; none is ever requested from the network. A bid "sent" from this page is written into this page's
    memory only, so the Bids tab can show what a real send would leave on MFL; reloading starts over. Anything else on another origin answers 404.
    Scenarios (?preview=roster | skip | cap | never | verify | older | saved) set the team's roster, cap room, what MFL "holds", whether the cut prices can be read,
-   and any unsent drafts. A drop written "ACTn" is the team's n-th active player. */
+   and any unsent drafts. A drop written "ACTn" is the team's n-th active player; "LOW1" / "LOW2" the first two active players paid $1,000 to $8,000. */
 (function () {
   "use strict";
   var D = window.UPS_PREVIEW_DATA, ME = "0010", guarded = window.fetch.bind(window);
@@ -18,11 +18,11 @@
     // 3 · cap: groups 1-4 use the $10,000 of room; group 5 is $2,000 over
     cap: { active: 25, room: 10000, held: [], cart: { 1: [["90001", 3000]], 2: [["90002", 3000]], 3: [["90003", 2000]], 4: [["90004", 2000]], 5: [["90005", 2000]] } },
     // 4 · a bid too big even on its own: group 2 is blocked with its reason; groups 1 and 3 can go
-    never: { active: 25, room: 10000, held: [], cart: { 1: [["90001", 3000]], 2: [["90002", 15000]], 3: [["90003", 2000]] } },
+    never: { active: 25, room: 10000, held: [], cart: { 1: [["90001", 3000]], 2: [["90002", 15000]], 3: [["90003", 2000, "LOW1"]], 4: [["90004", 20000, "LOW2"]] } },
     // 5 · cap can't be verified (cut prices unreadable): group 2 is over the cap for sure, group 3 can't be verified
     verify: { active: 25, room: 10000, held: [], penFail: true, cart: { 1: [["90001", 3000]], 2: [["90002", 9000]], 3: [["90003", 8000, "ACT3"]] } },
     // 6 · an older group 2 is on MFL (Linebacker $1K); the owner's change to it (Quiet $5K) doesn't fit, so MFL's still counts for group 3
-    older: { active: 28, room: 5000, held: [{ round: 2, picks: [{ add_pid: "90003", bid_dollars: 1000, drop_pid: "" }] }], bases: { 2: [["90003", 1000]] }, cart: { 1: [["90001", 1000]], 2: [["90004", 5000]], 3: [["90002", 1000]] } },
+    older: { active: 28, room: 5000, held: [{ round: 2, picks: [{ add_pid: "90003", bid_dollars: 1000, drop_pid: "" }] }], bases: { 2: [["90003", 1000]] }, cart: { 1: [["90001", 1000]], 2: [["90004", 5000]], 3: [["90002", 1000]], 4: [["90005", 1000, "ACT3"]] } },
     // 7 · already saved on MFL: the screenshot's two groups
     saved: { active: 29, room: 20000, held: [{ round: 1, picks: [{ add_pid: "90001", bid_dollars: 2000, drop_pid: "" }] }, { round: 2, picks: [{ add_pid: "90004", bid_dollars: 1000, drop_pid: "" }] }], cart: null }
   }[scn];
@@ -30,7 +30,8 @@
   var extra = tm.players.filter(function (p) { return !p.is_ir && !p.is_taxi; }).length - S.active;   // the recorded team has 30 active; take the last ones off
   tm.players = tm.players.filter(function (p, i) { if (extra > 0 && !p.is_ir && !p.is_taxi && i > 0) { extra--; return false; } return true; });
   var actives = tm.players.filter(function (p) { return !p.is_ir && !p.is_taxi; });
-  function drop(d) { var m = /^ACT(\d+)$/.exec(d || ""); return m ? actives[+m[1]].id : (d || ""); }
+  var lows = actives.filter(function (p) { return p.salary >= 1000 && p.salary <= 8000; });
+  function drop(d) { var m = /^ACT(\d+)$/.exec(d || ""), l = /^LOW(\d+)$/.exec(d || ""); return m ? actives[+m[1]].id : l ? lows[+l[1] - 1].id : (d || ""); }
   function hit(p) { return p.is_taxi ? 0 : p.is_ir ? (p.salary || 0) / 2 : p.salary || 0; }
   if (S.room != null) {
     rw.salary_cap_dollars = tm.players.reduce(function (s, p) { return s + hit(p); }, 0) + S.room;

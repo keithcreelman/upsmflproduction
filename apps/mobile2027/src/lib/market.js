@@ -655,7 +655,12 @@
       rows.push(row);
       if (row.withdraw) return;   // a group sent empty adds nothing
       var cand = incl.concat([{ round: g.round, picks: g.picks }]), wp = worstCase(S, incl), wc = worstCase(S, cand);
-      if (wp && wc) { var adds = wc.adds.indexOf(g.round) >= 0; row.roster = { before: wp.total, after: wc.total, max: max, adds: adds, over: adds && wc.total > max }; }
+      if (wp && wc) {
+        var adds = wc.adds.indexOf(g.round) >= 0, dropped = g.picks.some(function (p) { return p.drop_pid; });
+        row.roster = { before: wp.total, after: wc.total, max: max, adds: adds, over: adds && wc.total > max };
+        // Keith 2026-12-09 ("with or without a drop"): what the group does to the roster, said where the owner reads what is sent. A drop that frees a spot is counted.
+        row.note = wc.total + " of " + max + " players after this group" + (!dropped ? " (it adds one)" : adds ? " (its drop frees no active spot here)" : " (its drop frees a spot, so it adds none)") + ".";
+      }
       if (c == null) row.cap = { state: "unknown", after: null, over: 0 };
       else {
         var after = capWorstAfter(S, cand), prev = incl.length ? capWorstAfter(S, incl) : c, gap = capGap(S, picksIn(cand));
@@ -706,6 +711,7 @@
         out += "<div>" + esc((i ? "" : "Group " + r.round + " · ") + (p ? (x ? x.name : "Player " + p.add_pid) + " " + k$(p.bid_dollars) + " · " + (d ? "drop " + d.name : "no drop") : "withdraw")) + "</div>";
       });
       if (why && r.lines.length) out += '<div class="mu sm">' + esc(r.lines.join(" ")) + "</div>";
+      if (!why && r.note) out += '<div class="mu sm">' + esc(r.note) + "</div>";
       if (!why && r.unv) out += '<div class="mu sm">' + esc("Couldn’t verify cap space for this group.") + "</div>";
     });
     return out + "</div>";

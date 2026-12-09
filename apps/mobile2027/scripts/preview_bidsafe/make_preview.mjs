@@ -51,7 +51,7 @@ ${link("roster", "<b>1 · Roster limit.</b> 29 of 30 players; group 1 and group 
 <ol start="2">
 ${link("skip", "<b>2 · Groups 1 and 3 fit, group 2 doesn't.</b> Not a prefix")}
 </ol>
-<p>Same 29 of 30, plus a group 3 that swaps one of your active players (so it still fits). Pop-up: <b>Sends: Groups 1 and 3</b> (group 3 shows its drop). <b>Stays: Group 2</b>. Button: <b>Submit groups 1 and 3</b>.</p>
+<p>Same 29 of 30, plus a group 3 that swaps one of your active players (so it still fits). Pop-up: <b>Sends: Groups 1 and 3</b>. Group 1 has no drop, so it says it adds one (30 of 30); group 3 has a drop, so it says the drop frees a spot and adds none (still 30 of 30). <b>Stays: Group 2</b>. Button: <b>Submit groups 1 and 3</b>.</p>
 <ol start="3">
 ${link("cap", "<b>3 · Salary cap.</b> Five groups, none with a drop; group 5 is $2,000 over")}
 </ol>
@@ -59,7 +59,7 @@ ${link("cap", "<b>3 · Salary cap.</b> Five groups, none with a drop; group 5 is
 <ol start="4">
 ${link("never", "<b>4 · A bid too big even on its own.</b> Group 2 can never fit; groups 1 and 3 do")}
 </ol>
-<p>Group 2 ($15,000 with $10,000 of room) is blocked and explained: <b>$5,000 over your $10,000 cap room even on its own</b>. Submit is not blocked: <b>Sends: Groups 1 and 3</b>; group 2 stays a draft.</p>
+<p>Four groups, $10,000 of room. Group 2 (no drop, $15,000) is blocked: <b>$5,000 over your $10,000 cap room even on its own</b>. Group 4 ($20,000 with a drop) is blocked even with its drop counted. Group 3 has a drop and fits. Submit is not blocked: <b>Sends: Groups 1 and 3</b>; groups 2 and 4 stay drafts, each with its reason.</p>
 <ol start="5">
 ${link("verify", "<b>5 · Cap space can't be verified.</b> Cut prices unreadable")}
 </ol>
@@ -67,7 +67,7 @@ ${link("verify", "<b>5 · Cap space can't be verified.</b> Cut prices unreadable
 <ol start="6">
 ${link("older", "<b>6 · An older group 2 is already on MFL.</b> It still counts until withdrawn")}
 </ol>
-<p>MFL holds group 2 (Linebacker $1K). Your change to it (Quiet $5K) doesn't fit, so MFL's group 2 stays and still counts: group 3 would make 31. Pop-up: <b>Sends: Group 1</b>; <b>Stays: Groups 2 and 3</b>; <b>Withdraw</b> and <b>Undo my changes</b> are separate choices.</p>
+<p>MFL holds group 2 (Linebacker $1K). Your change to it (Quiet $5K) doesn't fit, so MFL's group 2 stays and still counts: group 3 would make 31. Group 4 swaps a player (a drop that frees a spot), so it fits even with MFL's group 2 counted. Pop-up: <b>Sends: Groups 1 and 4</b>; <b>Stays: Groups 2 and 3</b>; <b>Undo my changes to Group 2</b> is a separate choice from withdrawing it from MFL.</p>
 <ol start="7">
 ${link("saved", "<b>7 · Already saved on MFL.</b> The screenshot's two groups, saved")}
 </ol>
