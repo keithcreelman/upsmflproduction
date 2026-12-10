@@ -677,9 +677,10 @@
     }
   }
   // Why a departed starter is gone: MFL's transactions (the read League › Transactions and Contracts already use, kept two minutes), on the builds
-  // allowed to read them. A failed read is asked again only on Try again; until it answers the screen says "No longer on roster".
+  // allowed to read them (config projections "mfl", as lib/data.js rulesFor has it: not tied to League or sign-in, so a view-only copy reads them
+  // too). A failed read is asked again only on Try again; until it answers the screen says "No longer on roster".
   function ensureDepartures(force) {
-    if (!S.txUi || !S.lgd) return;
+    if (cfg.projections !== "mfl" || !S.lgd) return;
     var rec = S.lgd.tx;
     if (!rec || (force && rec.state === "error") || (rec.state === "ok" && Date.now() - (rec.at || 0) > 2 * 60 * 1000)) intelRead(S.lgd, "tx", function (f) { return loader.loadTransactions(f); }, !!(force && rec && rec.state === "error"));
   }

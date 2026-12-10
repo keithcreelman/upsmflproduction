@@ -38,7 +38,7 @@ const ROSTER_READ = Object.assign({}, FX.roster_workbench, { salary_cap_dollars:
 // PR B: the whole league's positions (recorded public read); the real export always carries a name, so the stub gives each row one (the ranks never show it)
 const PLAYERS_ALL = { players: { player: FX4.players.map((p) => Object.assign({ name: "Player, " + p.id }, p)) } };
 
-function boot({ hash = "", stored = {}, failRoster = 0, failPenalty = 0, hold = false, holdPen = false, failStatus = 0, failWeek10 = 0, clock = null, holdIntel = false, r3 = false, failScores = 0, failNext = 0, failPlayers = 0, lmEdit = null, sched11 = null, sched10 = null, calEdit = null, failCal = 0 } = {}) {
+function boot({ hash = "", stored = {}, failRoster = 0, failPenalty = 0, hold = false, holdPen = false, failStatus = 0, failWeek10 = 0, clock = null, holdIntel = false, r3 = false, failScores = 0, failNext = 0, failPlayers = 0, lmEdit = null, sched11 = null, sched10 = null, calEdit = null, failCal = 0, cfgEdit = null } = {}) {
   const calls = [];
   let releasePen = () => {}; const penGate = holdPen ? new Promise((r) => { releasePen = r; }) : null;
   let release = () => {}; const gate = hold ? new Promise((r) => { release = r; }) : null; // holds the roster read open until release()
@@ -113,7 +113,7 @@ function boot({ hash = "", stored = {}, failRoster = 0, failPenalty = 0, hold = 
   // These tests run the page in LIVE mode against their own fake fetch (the committed default is recorded-data mode, which is tested in mobile2027_recorded.test.mjs).
   for (const f of ["config.js", "lib/format.js", "lib/contract.js", "lib/reviewed_names.js", "lib/adjust.js", "lib/model.js", "lib/roster.js", "lib/planner.js", "lib/coverage.js", "lib/data.js", "lib/recorded.js", "lib/photo.js", "lib/sample.js", "lib/clubhist.js", "lib/ranks.js", "lib/complete.js", "lib/boxlog.js", "lib/statranks.js", "lib/tabviews.js", "lib/breakdown.js", "lib/plcard.js", "lib/views.js", "app.js"]) {
     vm.runInContext(read(f), ctx, { filename: f });
-    if (f === "config.js") ctx.UPS2027_CONFIG.data = "live";
+    if (f === "config.js") { ctx.UPS2027_CONFIG.data = "live"; if (cfgEdit) Object.assign(ctx.UPS2027_CONFIG, cfgEdit); }
   }
   const click = async (attrs) => {
     const el = { getAttribute: (k) => (k in attrs ? attrs[k] : null) };
@@ -687,6 +687,19 @@ test("PR B stale scores: when the automatic re-read succeeds it is one request, 
   t.match(a.html(), settled(11)); t.equal(ppgOf(a.html(), "15698"), "29.8");
   const n = a.calls.length; await tick(200); await a.click({ "data-act": "sub", "data-v": "cap" }); await a.click({ "data-act": "sub", "data-v": "performance" }); await tick(100);
   t.equal(a.calls.length, n, "no repeated automatic requests");
+});
+
+test("Starter scoring: MFL's transactions are read on Performance only where the build may read them, view-only copies included; a bare GET, once", async () => {
+  const tx = (a) => a.calls.filter((c) => c.type === "transactions");
+  const off = boot({ r3: true }); await tick(30);
+  await off.click({ "data-act": "sub", "data-v": "performance" }); await tick(80);
+  t.equal(tx(off).length, 0, "a build without MFL's own reads does not ask");
+  const a = boot({ r3: true, cfgEdit: { projections: "mfl", writes: false } }); await tick(30);
+  t.equal(tx(a).length, 0, "not before Performance is opened");
+  await a.click({ "data-act": "sub", "data-v": "performance" }); await tick(80);
+  await a.click({ "data-act": "sub", "data-v": "roster" }); await a.click({ "data-act": "sub", "data-v": "performance" }); await tick(40);
+  t.equal(tx(a).length, 1, "once"); t.equal(tx(a)[0].opts.method, "GET"); t.equal(tx(a)[0].opts.credentials, "omit"); t.equal(tx(a)[0].path, "/api/mfl-export");
+  t.deepEqual([...new URL(tx(a)[0].url).searchParams.keys()].sort(), ["JSON", "L", "TYPE", "YEAR"]);
 });
 
 test("PR A revision: Contracts asks for MFL's complete player list once (a bare GET of the allowed export type), reuses it, and names a player by id; nothing else new is asked", async () => {
