@@ -192,7 +192,7 @@ function gen(weeks) {
   return seedCurrentSeason({ franchises: s.franchises, weeklyScores: s.weeklyScores, games: s.games, lastRegularSeasonWeek: 14, standingsSort: "PCT,DIVPCT,H2H,PTS,ALL_PLAY_PCT,PWR", ladder: { playoffLadders, playoffField } });
 }
 
-test("seedCurrentSeason: head-to-head decides a tie on All-Play, record and points (generated season)", () => {
+test("seedCurrentSeason: outside the field, a tie on All-Play and points is unresolved; head-to-head only sets the display order (generated season)", () => {
   const f = gen([
     { week: 1, scores: scores({ "0005": 150, "0006": 160 }), games: [["0005", "0006"], ["0004", "0003"]] },
     { week: 2, scores: scores({ "0005": 160, "0006": 150 }), games: [["0005", "0001"], ["0006", "0012"], ["0004", "0002"]] },
@@ -202,8 +202,10 @@ test("seedCurrentSeason: head-to-head decides a tie on All-Play, record and poin
   t.deepEqual([a.regular_season.all_play.w, b.regular_season.all_play.w], [9, 9]);
   t.equal(a.regular_season.points_for, b.regular_season.points_for);
   t.deepEqual([a.regular_season.record.w, a.regular_season.record.l, b.regular_season.record.w, b.regular_season.record.l], [1, 1, 1, 1]);
-  t.ok(b.order_index < a.order_index, "0006 (won the game) ranks ahead");
-  t.deepEqual([a.seed_reason.vs_above.franchise_id, a.seed_reason.vs_above.step], ["0006", "head_to_head"]);
+  t.ok(b.order_index < a.order_index, "0006 (won the game) is listed ahead: a display order, not a rule");
+  // Keith 2026-12-10: the Hawk Tuah side goes All-Play %, then Points For; level on both, no rule decides it.
+  t.deepEqual([a.seed_reason.vs_above.franchise_id, a.seed_reason.vs_above.pool, a.seed_reason.vs_above.step, a.seed_reason.vs_above.pending],
+    ["0006", "hawk_tuah", "unresolved", "pending_ruling"]);
   t.ok(f.teams["0004"].is_division_leader && !b.is_division_leader && !a.is_division_leader);
 });
 
@@ -257,14 +259,17 @@ test("seed history: every past week is re-seeded by the same (corrected) ladders
   // #1197's Week 4 (Elias-final) table, published under the old overall-record step: Bear Dunn, Eric Martel, Shawn
   // Blake, Derrick Whitman, Chris Klingenberg, Keith Creelman, Eric Mannila, Brian Cutting, ... = C-Town, HammerTime,
   // Blake, CBP, Hawks, Creel, Cleon, Pure Greatness. Pure Greatness and Cleon were both 22-22 All-Play, outside the
-  // field. The Hawk Tuah order (H1-H6, unchanged by the correction: All-Play %, overall record, Points For) keeps
-  // Cleon (6-4) H1 over Pure Greatness (4-6), as published; the wild-card race (canon §F.1.2) has Pure Greatness
-  // first in line on Points For (882.6 vs 879.0). So the published table is unchanged.
-  t.deepEqual(f.seed_by_week[4].slice(0, 8), ["0009", "0005", "0010", "0002", "0012", "0008", "0011", "0004"]);
+  // field. Since Keith's 2026-12-10 ruling the Hawk Tuah order (H1-H6) is All-Play %, then Points For, so Pure Greatness
+  // (4-6, 882.6) is now H1 over Cleon (6-4, 879.0); the published table had Cleon first on the withdrawn overall-record
+  // step. Bear Dunn's C-Town and Eric Martel's HammerTime are division winners level on All-Play (34-10): Points For
+  // (1016.8 vs 996.5) now decides seeds 1-2 instead of leaving them unresolved.
+  t.deepEqual(f.seed_by_week[4].slice(0, 8), ["0009", "0005", "0010", "0002", "0012", "0008", "0004", "0011"]);
   const w4 = seedCurrentSeason({ franchises: REC.franchises, weeklyScores: REC.weekly_scores.filter((r) => Number(r.week) <= 4), games: REC.games.filter((g) => Number(g.week) <= 4), lastRegularSeasonWeek: 14, standingsSort: REC.standingsSort, ladder: { playoffLadders, playoffField }, history: false });
   t.deepEqual(w4.order, f.seed_by_week[4]);
   t.equal(w4.next_out, "0004", "next in line for the last wild card: Pure Greatness, on Points For");
-  t.deepEqual([w4.teams["0004"].seed_reason.vs_above.franchise_id, w4.teams["0004"].seed_reason.vs_above.pool, w4.teams["0004"].seed_reason.vs_above.step], ["0011", "hawk_tuah", "overall"]);
+  t.deepEqual([w4.teams["0011"].seed_reason.vs_above.franchise_id, w4.teams["0011"].seed_reason.vs_above.pool, w4.teams["0011"].seed_reason.vs_above.step], ["0004", "hawk_tuah", "points_for"]);
+  t.deepEqual([w4.teams["0005"].seed_reason.vs_above.franchise_id, w4.teams["0005"].seed_reason.vs_above.step], ["0009", "points_for"]);
+  t.deepEqual(w4.unresolved, [], "the 34-10 tie at seeds 1-2 is settled on Points For");
   t.deepEqual(f.seed_by_week[5], f.order);
   t.equal(f.teams["0008"].order_change, 2);     // Real Deal Creel 6th -> 4th
   t.equal(f.teams["0012"].order_change, -2);    // Hawks 5th -> 7th

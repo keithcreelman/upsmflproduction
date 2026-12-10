@@ -2161,7 +2161,7 @@
     ["H2H record", "Head-to-head wins and losses against your scheduled opponents. A week can hold two or three games (37 in 14 weeks)."],
     ["PF per week", "Points For divided by weeks played: one score a week."],
     ["PA per game", "Opponents’ points per head-to-head game; a week with two or three games counts each game."],
-    ["Seeds (ladder)", "Division winners make the field; the two with the best All-Play % get byes. Wild cards: All-Play %, then Points For, then the H2H games between the tied teams. Seeds 3–6: All-Play %, then Points For. H2H record is not a playoff seeding tiebreak. The Hawk Tuah side (H1–H6) keeps its own order: All-Play %, then H2H record, then Points For. Regular-season weeks only."],
+    ["Seeds (ladder)", "Division winners make the field; the two with the best All-Play % get byes (level on All-Play: more Points For). Wild cards: All-Play %, then Points For, then the H2H games between the tied teams. Seeds 3–6: All-Play %, then Points For. The Hawk Tuah side (H1–H6): All-Play %, then Points For. H2H record is not a seeding tiebreak. Regular-season weeks only."],
     ["Division order", "H2H record, then division record, then the H2H games between the tied teams (MFL’s rule)."],
     ["Division GB · WC GB", "Division GB: H2H games behind your division leader (the leader shows —). WC GB: All-Play wins behind the last wild card, with the four division winners protected; — means you hold a playoff spot. Seeds are decided by All-Play, so the wild-card race is counted in All-Play too."],
     ["Div W-L", "Your H2H record against the other teams in your own division (five games against each rival)."],
@@ -2332,12 +2332,12 @@
     bye_requires_division_title: "a first-round bye needs a division title",
     division_winner_in_field: "division winners are in the field",
     unresolved: "no settled tiebreak decides it yet, so this order is not final",
-    overall: "a better H2H record"   // the Hawk Tuah order only (vs_above.pool "hawk_tuah"), unchanged by the 2026-11-25 correction
+    overall: "a better H2H record"   // an older worker's Hawk Tuah step only (removed 2026-12-10); kept so its rows still read
   };
   // A tie the worker could not settle (regular_season.unresolved[].pool), in words.
   var UNRESOLVED_POOL_WORDS = {
-    bye: "a first-round bye (division winners level on All-Play)",
-    seed_1_2_order: "the order of seeds 1 and 2 (division winners level on All-Play)",
+    bye: "a first-round bye (division winners level on All-Play and Points For)",
+    seed_1_2_order: "the order of seeds 1 and 2 (division winners level on All-Play and Points For)",
     wild_card: "the last wild card (level on All-Play, Points For and the H2H games between them)",
     seeds3to6: "the order inside seeds 3–6 (level on All-Play and Points For)"
   };
@@ -2943,9 +2943,10 @@
     }, function () { return { detail: null, why: "their file couldn’t be loaded" }; });
   }
   // The seeding rule a forecast must have been simulated under (pipelines/etl/wire/season_sim.py SEEDING_RULE, written to its
-  // model.seedingRule; canon §F.1, Keith 2026-11-25). A forecast without it used the overall-record step the league never had,
-  // so its seeds, byes and odds contradict these standings: it is refused like any other forecast that doesn't start here.
-  var SEEDING_RULE = "canon-F1-2026-11-25: wild cards AP>PF>H2H; seeds 3-6 AP>PF; byes = top-2 division winners by AP";
+  // model.seedingRule; canon §F.1, Keith 2026-11-25, and 2026-12-10: All-Play then Points For for the byes, seeds 1-2 and the
+  // Hawk Tuah side). A forecast made under an earlier rule ranks those places differently, so its seeds, byes and odds can
+  // contradict these standings: it is refused like any other forecast that doesn't start here.
+  var SEEDING_RULE = "canon-F1-2026-12-10: wild cards AP>PF>H2H; seeds 3-6 AP>PF; byes/seeds 1-2 = division winners by AP>PF; Hawk Tuah AP>PF";
   // The forecast must start where the standings are, from the same weekly scores Full League and Weekly use: every
   // team's All-Play W-L-T through its last week (for the current week, also the Full League totals) and every H2H
   // result of that week. → { hard: [...], corrections: [...] }. Any hard difference refuses the forecast. A score that
@@ -2955,7 +2956,7 @@
     var rowsBy = rowsByFid(resp.rows);
     var fids = sim.teams.map(function (t) { return pad4(t.franchiseId); });
     function hard(msg) { return { hard: [msg], corrections: [] }; }
-    if (!sim.model || sim.model.seedingRule !== SEEDING_RULE) return { hard: ["it was simulated under the earlier seeding rules (corrected 2026-11-25)"], corrections: [], oldRule: true };
+    if (!sim.model || sim.model.seedingRule !== SEEDING_RULE) return { hard: ["it was simulated under earlier seeding rules (last corrected 2026-12-10)"], corrections: [], oldRule: true };
     if (fids.length !== (resp.rows || []).length || fids.some(function (f) { return !rowsBy[f]; })) return hard("the forecast’s teams aren’t this season’s teams");
     if (!Array.isArray(resp.weeklyScores) || !Array.isArray(resp.weekly)) return hard("the weekly scores couldn’t be read");
     resp.weeklyScores.forEach(function (s) {
@@ -3037,8 +3038,8 @@
   var FC_ABOUT = [
     ["Source", "The UPS Wire’s season simulation, the same run the UPS Center prints. No separate model."],
     ["Played weeks", "Weeks already played are the real scores. Each later week is simulated from current rosters and projections, with every team’s projected edge cut by 30% toward the league average."],
-    ["Seeding", "Division winners by MFL’s division tiebreaks (win %, division win %, head-to-head, points, All-Play %). The two division winners with the best All-Play % get the byes; the two wild cards go by All-Play %, then Points For, then head-to-head; seeds 3–6 by All-Play %, then Points For. Overall record is not a playoff seeding tiebreaker. H1–H6 keep their own order: All-Play %, H2H record, Points For."],
-    ["Open ties", "Not every tie has a league rule yet (for example, two division winners on the same All-Play %). When a simulated season ends in one, the forecast gives each tied team an equal chance at that place. That is a forecast assumption Keith approved on 2026-11-25, not a league tiebreak; the league’s rule for these ties is still pending."],
+    ["Seeding", "Division winners by MFL’s division tiebreaks (win %, division win %, head-to-head, points, All-Play %). The two division winners with the best All-Play %, then Points For, get the byes; the two wild cards go by All-Play %, then Points For, then head-to-head; seeds 3–6 and H1–H6 by All-Play %, then Points For. Overall record is not a seeding tiebreaker."],
+    ["Open ties", "Not every tie has a league rule yet (for example, two division winners on the same All-Play % and the same Points For). When a simulated season ends in one, the forecast gives each tied team an equal chance at that place. That is a forecast assumption Keith approved on 2026-11-25, not a league tiebreak; the league’s rule for these ties is still pending."],
     ["Brackets", "Round 1: 3 v 6 and 4 v 5. Round 2: the top seed plays the lowest seed left. Final in Week 17. The Hawk Tuah Bowl (H1–H6) is played the same way."],
     ["Expected order", "Teams in order of their average finishing place, 1–12 (seeds 1–6, then H1–H6)."],
     ["Movement", "Change in percentage points since the previous published forecast, only when both were simulated under the same seeding rules; otherwise “—”."],
@@ -3720,7 +3721,7 @@
     var seedNote = recordedSeeds
       ? ' Seeds: the recorded final standings.' + (finsError ? ' (Not shown: ' + finsError + '.)' : '')
       : (resp.standings_basis === "unavailable" ? ' ' + (seedGateText(raceData) || 'Seeds unavailable.')
-        : ' Seeds: byes to the two division winners with the best All-Play %; wild cards All-Play % → season Points For → H2H between the tied teams; seeds 3–6 All-Play % → season Points For (league rule §F.1).'
+        : ' Seeds: byes to the two division winners with the best All-Play %, then season Points For; wild cards All-Play % → season Points For → H2H between the tied teams; seeds 3–6 and H1–H6 All-Play % → season Points For (league rule §F.1).'
           + (showRace && raceData.projected && !resp.preseason ? ' Seeds and BYE / DIV / WC are projected (if the season ended today) until the regular season ends.' : ''));
     if (scoped) noteBits.push('<div class="note"><strong>' + scopeLabel() + '</strong> — weeks ' + rng[0] + '–' + rng[1] + ' (computed from weekly results; expected wins and luck cover the whole regular season and are hidden here). Seeds are the full-season ones. Click any header to sort.</div>');
     else noteBits.push('<div class="note">' + (meta.last_regular_season_week ? 'Regular season: weeks 1–' + meta.last_regular_season_week + ' (' + state.year + ').' : '') + seedNote + '</div>');

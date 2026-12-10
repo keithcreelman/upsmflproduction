@@ -94,8 +94,8 @@ can win. The clause that used to counterbalance this was dropped when canon was 
 
 **The structural fix is one sentence and is worth more than any conduct rule:**
 
-> The consolation bracket is seeded by regular-season record. The best team that misses the
-> playoffs is the 1 seed.
+> The consolation bracket is seeded by regular-season All-Play %, then Points For (the league's
+> seeding ladder, Keith 2026-12-10). The best team that misses the playoffs is the 1 seed.
 
 Losing more games now buys a worse path to 1.01, not a better one.
 

@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""The simulator seeds the field the way the Worker does (canon F.1.2-F.1.4, Keith's rulings 2026-11-25; ChatGPT's
-review of PR #1529). Every case in tests/fixtures/seeding_agreement_cases.json is also checked against
+"""The simulator seeds the field the way the Worker does (canon F.1.2-F.1.4a, Keith's rulings 2026-11-25 and 2026-12-10;
+ChatGPT's review of PR #1529). Every case in tests/fixtures/seeding_agreement_cases.json is also checked against
 worker/src/seeding.js playoffField by tests/ups_seeding_ladder.test.mjs, so the two agree on:
   - who the wild cards are (a division winner is never part of a wild-card head-to-head tie);
   - every seed no open tie decides;
   - which pools are left open (Worker regular_season.unresolved = simulator pendingTies);
-  - the Hawk Tuah side, H1-H6, in its unchanged order -- EXCEPT when Hawk Tuah teams are level on all-play %, overall
-    record and points for. That difference is documented, not fixed (Keith 2026-11-25): the Worker then uses head-to-head
-    among them, then name, then franchise id; the simulator franchise id only. Cases with expect.hawkDiffers pin both.
+  - the byes and seeds 1-2: division winners by all-play %, then points for (2026-12-10); level on both = unresolved;
+  - the Hawk Tuah side, H1-H6, by all-play %, then points for (2026-12-10) -- EXCEPT the display order of teams level on
+    both, which no rule settles (expect.hawkUnresolved): the Worker lists them by head-to-head among them, then name, then
+    franchise id; the simulator by franchise id. Neither is a rule. Cases with expect.hawkDiffers pin both.
 
     python3 pipelines/etl/wire/test_season_sim_seeding_agreement.py
 """
@@ -65,6 +66,12 @@ for c in CASES:
         if ex.get("hawkDiffers") and S.hawk_tuah_order(outside, st) != ex["hawkDiffers"]["simulator"]:
             check("documented difference: the simulator's own H1-H6 (draw %d)" % draw, False, S.hawk_tuah_order(outside, st))
             break
+        if ex.get("hawkUnresolved"):
+            a, b = ex["hawkUnresolved"]
+            k = lambda f: (round(st[f]["ap_pct"], 9), round(st[f]["pf"], 1))
+            if k(a) != k(b):
+                check("the unresolved Hawk Tuah pair is level on all-play and points for (draw %d)" % draw, False, (k(a), k(b)))
+                break
         if ex.get("nextOut") and outside[0] != ex["nextOut"]:
             check("next in line for the last wild card (draw %d)" % draw, False, outside[0])
             break

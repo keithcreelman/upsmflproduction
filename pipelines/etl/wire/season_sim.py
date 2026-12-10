@@ -27,21 +27,26 @@ THE MODEL, and where every piece comes from:
                  (projection error, injuries, in-season moves); sigma_s is
                  chosen by a grid search so the simulated spread of season
                  all-play % across the twelve teams matches the real spread.
-  * Rules (league_context F.1, Keith's rulings 2026-11-25): division winners by
-    MFL's 2026 standingsSort (PCT, DIVPCT, H2H, PTS, ALL_PLAY_PCT); six-team
-    playoff; wild cards by all-play %, then points for, then head-to-head; seeds
-    1-2 (the byes) are the two division winners with the best all-play %; seeds
-    3-6 the other two winners and the wild cards by all-play %, then points for.
-    No overall-record step. A tie the approved steps leave open (division
-    winners level on all-play for a bye or for seeds 1-2; seeds 3-6 level on
-    all-play and points for; wild cards level through head-to-head) has no rule
-    to apply here. How the forecast treats such a tie is a MODELING CHOICE, not a
-    league rule: Keith approved equal chances on 2026-11-25 (PR #1529, option A),
+  * Rules (league_context F.1, Keith's rulings 2026-11-25 and 2026-12-10):
+    division winners by MFL's 2026 standingsSort (PCT, DIVPCT, H2H, PTS,
+    ALL_PLAY_PCT); six-team playoff; wild cards by all-play %, then points for,
+    then head-to-head; seeds 1-2 (the byes) are the two division winners with
+    the best all-play %, then points for (2026-12-10, also for who gets the
+    second bye); seeds 3-6 the other two winners and the wild cards by all-play
+    %, then points for; the Hawk Tuah side (H1-H6) by all-play %, then points
+    for (2026-12-10). No overall-record step anywhere. A tie the approved steps
+    leave open (division winners level on all-play AND points for, for a bye or
+    for seeds 1-2; seeds 3-6 level on all-play and points for; wild cards level
+    through head-to-head) has no rule to apply here. How the forecast treats
+    such a tie is a MODELING CHOICE, not a league rule: Keith approved equal chances on 2026-11-25 (PR #1529, option A),
     and the league's tiebreak for those ties stays pending his ruling. So it is
     settled by an even draw from its own random stream (TIE_SEED_OFFSET), never
     by an invented tiebreak, and COUNTED (model.pendingTies per pool,
     model.pendingTieSeasons in all, model.pendingTieHandling names the choice)
-    so every reader can say so. Weeks 15-17; single matchups.
+    so every reader can say so. Hawk Tuah teams level on all-play AND points
+    for are also past every rule; they keep franchise-id order, a display
+    fallback that is not a rule and is not counted (hawk_tuah_order).
+    Weeks 15-17; single matchups.
 
 WHAT IT CANNOT SEE: trades and waiver moves after today, owners' real lineup
 choices (it starts the projected-best lineup every week). Division ties follow
@@ -413,10 +418,13 @@ CONS_SEED_OFFSET = 2
 # random.Random(seed + TIE_SEED_OFFSET), so the draws behind every other number are untouched. The stream only
 # advances when such a tie happens; model.pendingTies says how often.
 TIE_SEED_OFFSET = 3
-# Which seeding rule produced a forecast (the Standings page refuses a forecast made under another one).
-SEEDING_RULE = "canon-F1-2026-11-25: wild cards AP>PF>H2H; seeds 3-6 AP>PF; byes = top-2 division winners by AP"
+# Which seeding rule produced a forecast (the Standings page refuses a forecast made under another one; its copy is
+# site/standings/mfl_hpm_standings_v2.html SEEDING_RULE). 2026-12-10 (Keith, DR-SEEDING-TIEBREAK-01): division winners
+# are ranked for the byes and seeds 1-2 by All-Play, then Points For; the Hawk Tuah side by All-Play, then Points For.
+SEEDING_RULE = "canon-F1-2026-12-10: wild cards AP>PF>H2H; seeds 3-6 AP>PF; byes/seeds 1-2 = division winners by AP>PF; Hawk Tuah AP>PF"
 # How a simulated tie no rule settles is treated (model.pendingTieHandling): equal chances, approved by Keith 2026-11-25
-# (PR #1529, option A) as a forecast assumption. The league's tiebreak for those ties is still pending his ruling.
+# (PR #1529, option A) as a forecast assumption. Since 2026-12-10 a bye / seeds 1-2 tie reaches it only when the
+# division winners are level on All-Play AND Points For. The league's tiebreak after those steps is still unruled.
 PENDING_TIE_HANDLING = "even_draw (forecast assumption approved by Keith 2026-11-25, PR #1529; league tiebreak still pending)"
 
 
@@ -438,8 +446,9 @@ def bracket_full(side, play, cplay, reg_end, end):
 
 def playoff_seeds(fids, dws, st, vs, rng_tie, pending):
     """The six seeds, best first, and the six non-playoff teams in the wild-card order (canon F.1.2-F.1.4).
-    `vs[a][b]` = a's wins over b in ALL regular-season games (a tie counts half). A tie the approved steps leave
-    open is ordered by `rng_tie` (an even draw) and counted in `pending` under its pool."""
+    `vs[a][b]` = a's wins over b in ALL regular-season games (a tie counts half). Division winners for the byes and
+    seeds 1-2: All-Play, then Points For (Keith 2026-12-10). A tie the approved steps leave open is ordered by
+    `rng_tie` (an even draw) and counted in `pending` under its pool."""
     ap = lambda f: round(st[f]["ap_pct"], 9)
     pf = lambda f: round(st[f]["pf"], 1)
 
@@ -465,7 +474,7 @@ def playoff_seeds(fids, dws, st, vs, rng_tie, pending):
         return out
 
     pend = {}
-    winners = ordered(dws, lambda f: (-ap(f),), "bye")
+    winners = ordered(dws, lambda f: (-ap(f), -pf(f)), "bye")
     pool = ordered([f for f in fids if f not in dws], lambda f: (-ap(f), -pf(f)), "wild_card", h2h=True)
     seeds36 = ordered(winners[2:] + pool[:2], lambda f: (-ap(f), -pf(f)), "seeds3to6")
     # count only the ties that change a seed or who qualifies (as worker/src/seeding.js playoffField reports them)
@@ -483,12 +492,13 @@ def playoff_seeds(fids, dws, st, vs, rng_tie, pending):
 
 
 def hawk_tuah_order(teams, st):
-    """The Hawk Tuah side, H1-H6: the six non-playoff teams in the order they had before the 2026-11-25 correction
-    (all-play %, overall record, points for; fully level: franchise-id order). Canon F.1 covers the playoff field
-    only, so the consolation order is unchanged until Keith rules on it (worker/src/seeding.js hawkTuahLadder).
-    NOT IN PARITY with the Worker when teams are level on all three (documented, not fixed; Keith 2026-11-25): the
-    Worker then uses head-to-head among them, then name, then franchise id; this uses franchise id only."""
-    return sorted(sorted(teams), key=lambda f: (-st[f]["ap_pct"], -st[f]["pct"], -st[f]["pf"]))
+    """The Hawk Tuah side, H1-H6: the six non-playoff teams by all-play %, then points for (canon F.1.4a; Keith
+    2026-12-10, DR-SEEDING-TIEBREAK-01: no overall-record step). Same rounding as playoff_seeds.
+    Level on all-play AND points for: no league rule decides it (unresolved). The franchise-id order used then is a
+    display fallback, NOT a rule, and is not drawn or counted. The Worker (seeding.js hawkTuahLadder) reports the same
+    tie as unresolved and shows it in another display order (head-to-head among them, then name, then franchise id), so
+    the two may list those teams differently; neither order is claimed to be the league's."""
+    return sorted(sorted(teams), key=lambda f: (-round(st[f]["ap_pct"], 9), -round(st[f]["pf"], 1)))
 
 
 def simulate(teams, sched, wp, reg_end, end, runs, sigma_w, sigma_s, rng, collect=True, hook=None,

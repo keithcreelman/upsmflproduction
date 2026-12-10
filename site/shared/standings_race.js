@@ -51,8 +51,9 @@
    own comparator. The worker seeds (worker/src/seeding.js — canon §F.1:
    wild cards by All-Play % → season Points For → head-to-head; seeds 3–6
    by All-Play % → season Points For; the byes to the two division winners
-   with the best All-Play %; no overall-record step anywhere, Keith
-   2026-11-25) and says which step decided each team (row.seed_reason,
+   with the best All-Play % → season Points For; the Hawk Tuah side by
+   All-Play % → season Points For; no overall-record step anywhere, Keith
+   2026-11-25 and 2026-12-10) and says which step decided each team (row.seed_reason,
    Keith 2026-10-09: "the client never recreates the ladder"). Seasons
    with recorded final standings (2010–2025) are labeled as recorded
    and make no ladder claim.
@@ -803,8 +804,8 @@
     name: 'the name-order fallback after every league step tied — not a league rule',
     franchise_id: 'the franchise-id fallback after every league step tied — not a league rule',
     head_to_head_unavailable: 'a tie that reached head-to-head, which can’t be shown because the regular-season games couldn’t be read',
-    // The Hawk Tuah side only (vs_above.pool "hawk_tuah"): its order still uses the overall record, which the screens
-    // call "H2H record" (#1329). It is not a playoff seeding step.
+    // An older worker's Hawk Tuah step only (vs_above.pool "hawk_tuah"; removed 2026-12-10, the order is now All-Play %,
+    // then Points For). Kept so a row from that worker still reads; the screens call the overall record "H2H record".
     overall: 'H2H record',
     unresolved: 'nothing yet: level on every tiebreak the league has settled for this place, so the order shown is not final'
   };
@@ -825,11 +826,10 @@
     points_for: 'same All-Play %',
     head_to_head: 'same All-Play % and season Points For'
   };
-  // The Hawk Tuah side's order (H1–H6, unchanged by the 2026-11-25 correction): All-Play %, H2H record, Points For.
+  // The Hawk Tuah side's order (H1–H6; Keith 2026-12-10): All-Play %, then season Points For.
   var SAME_BEFORE_HAWK = {
-    overall: 'same All-Play %',
-    points_for: 'same All-Play % and H2H record',
-    head_to_head: 'same All-Play %, H2H record and season Points For'
+    points_for: 'same All-Play %',
+    overall: 'same All-Play %'   // an older worker's step only (see STEP_LABEL)
   };
   function stepPhrase(step, pool) {
     var label = STEP_LABEL[step] || step;
@@ -860,7 +860,7 @@
   //   recorded season  → "Seed 3 — from the recorded final standings." (no ladder step is ever claimed)
   //   basis unavailable → blocked, "Seeds unavailable: <the worker's first problem, in words>."
   //   ladder + seed_reason.vs_above (the team directly above in the worker's order, and the step that kept this
-  //     team BELOW it) → "Seed 5: behind Real Deal Creel on H2H record (same All-Play %)."; the structural steps
+  //     team BELOW it) → "Seed 5: behind Real Deal Creel on season Points For (same All-Play %)."; the structural steps
   //     read "A first-round bye needs a division title." / "<name> is in the field as a division winner."
   //   ladder without vs_above (seed 1, or an older worker) → the seed_reason rival wording.
   //   no seed reason at all (a worker that predates it) → blocked, never a guessed one.

@@ -390,35 +390,35 @@ class Issue:
 
     # ------------------------------------------------------------ 6. landscape
     def canon_order(self):
-        """canon §F.1.2-§F.1.4 (Keith 2026-11-25; worker/src/seeding.js): places 1-2 = the two division leaders with the
-        best All-Play %; wild cards = the two best others by All-Play %, then season PF (then head-to-head); places 3-6
-        by All-Play %, then season PF; everyone else (H1-H6) in the Hawk Tuah order, unchanged by the correction: All-Play %,
-        overall record, PF (seeding.js hawkTuahLadder). No overall-record step in the playoff field. Returns the order,
-        the leaders, and the ties no applied step settles (each one a gap: the order there is not final)."""
+        """canon §F.1.2-§F.1.4a (Keith 2026-11-25 and 2026-12-10, DR-SEEDING-TIEBREAK-01; worker/src/seeding.js): places
+        1-2 = the two division leaders with the best All-Play %, then season PF; wild cards = the two best others by
+        All-Play %, then season PF (then head-to-head); places 3-6 by All-Play %, then season PF; everyone else (H1-H6, the
+        Hawk Tuah order) by All-Play %, then season PF. No overall-record step anywhere. Returns the order, the leaders, and
+        the ties no applied step settles (each one a gap: the order there is not final; the owner-name order used there is
+        display only, not a rule)."""
         st = self.ctx["mfl"]["standings"]
 
         def ap(f):
             aw, al = (int(x) for x in st[f]["allplay"].split("-")[:2])
             return round(aw / (aw + al), 6) if (aw + al) else 0.0
-        bye_key = lambda f: (-ap(f),)
         key = lambda f: (-ap(f), -round(st[f]["pf"], 1))
+        bye_key = key                                   # Keith 2026-12-10: All-Play, then PF, for the byes too
         leaders = [r["franchise_id"] for r in self.ctx["site"]["standings"] if r["is_division_leader"]]
         L = sorted(leaders, key=lambda f: (bye_key(f), self.owner[f]))
         pool = sorted([f for f in st if f not in leaders], key=lambda f: (key(f), self.owner[f]))
         mid = sorted(L[2:] + pool[:2], key=lambda f: (key(f), self.owner[f]))
         open_ties = []
         if len(L) > 2 and bye_key(L[1]) == bye_key(L[2]):
-            open_ties.append("a first-round bye (division leaders level on all-play)")
+            open_ties.append("a first-round bye (division leaders level on all-play and points for)")
         elif len(L) > 1 and bye_key(L[0]) == bye_key(L[1]):
-            open_ties.append("the order of places 1 and 2 (division leaders level on all-play)")
+            open_ties.append("the order of places 1 and 2 (division leaders level on all-play and points for)")
         if len(pool) > 2 and key(pool[1]) == key(pool[2]):
             open_ties.append("the second wild card (level on all-play and points for: head-to-head next)")
         if any(key(a) == key(b) for a, b in zip(mid, mid[1:])):
             open_ties.append("the order of places 3-6 (level on all-play and points for)")
-        def ovr(f):
-            w, l = st[f]["h2hw"], st[f]["h2hl"]
-            return round(w / (w + l), 6) if (w + l) else 0.0
-        hawk = sorted(pool[2:], key=lambda f: (-ap(f), -ovr(f), -round(st[f]["pf"], 1), self.owner[f]))
+        hawk = sorted(pool[2:], key=lambda f: (key(f), self.owner[f]))
+        if any(key(a) == key(b) for a, b in zip(hawk, hawk[1:])):
+            open_ties.append("the Hawk Tuah order (level on all-play and points for)")
         return L[:2] + mid + hawk, set(leaders), open_ties
 
     def movement_note(self):
@@ -474,8 +474,9 @@ class Issue:
                  '<th>Week %d all-play</th><th>All-play</th><th>Points for</th></tr></thead><tbody>%s</tbody></table></div>'
                  '<p class="caption">In the same order as the league standings page: the current playoff field first '
                  '(the two division leaders with the best all-play percentage take the top two places), then everyone else. '
-                 'Wild cards go by all-play percentage, then points for, then head-to-head; places 3&ndash;6 by all-play '
-                 'percentage, then points for. Overall record is not a seeding tiebreaker.</p>' % (self.week, "".join(rows)))
+                 'A tie between division leaders goes to points for. Wild cards go by all-play percentage, then points for, '
+                 'then head-to-head; places 3&ndash;6 and the Hawk Tuah side by all-play percentage, then points for. '
+                 'Overall record is not a seeding tiebreaker.</p>' % (self.week, "".join(rows)))
         if bare:                                  # story format: (gap boxes, tables); no audit box when no preview was published
             return body, table + (self.prior_preview_audit() if self.T.get("t.grade.games") else "")
         audit = self.prior_preview_audit()
