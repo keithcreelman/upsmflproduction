@@ -1309,10 +1309,10 @@ def standings_forecast(agg, fids, runs, seed):
     return {
         "places": "place[i] = share of simulated seasons finishing (i+1)th in the full league: 1-6 are playoff "
                   "seeds (1-2 byes), 7-12 are H1-H6, the Hawk Tuah Bowl side. Same seeding as the Standings page: "
-                  "division winners by MFL's standingsSort; seeds 1-2 the two division winners with the best all-play %; "
-                  "wild cards by all-play %, points for, head-to-head; seeds 3-6 by all-play %, points for; H1-H6 in the "
-                  "order they had before the 2026-11-25 correction: all-play %, overall record, points for (F.1 does not cover "
-                  "them). Ties no rule settles yet: model.pendingTies.",
+                  "division winners by MFL's standingsSort; seeds 1-2 the two division winners with the best all-play %, "
+                  "then points for; wild cards by all-play %, points for, head-to-head; seeds 3-6 by all-play %, points for; "
+                  "H1-H6 by all-play %, points for (Keith 2026-12-10; level on both: franchise-id order, a display fallback, "
+                  "not a rule). Playoff-field ties no rule settles yet: model.pendingTies.",
         "bracket": "both sides: round 1 3v6 and 4v5 (week 15), the top seed meets the lowest seed left (week 16), "
                    "final week 17. Hawk Tuah games use random.Random(seed + %d)." % HAWK_SEED_OFFSET,
         "hawkSeed": seed + HAWK_SEED_OFFSET,
