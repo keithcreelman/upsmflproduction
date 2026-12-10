@@ -355,8 +355,8 @@
 
   return {
     SLOTS: SLOTS, slotByTag: slotByTag, lineupCoherence: lineupCoherence, assignSlots: assignSlots, kickoffFn: kickoffFn, FLEX_SLOTS: FLEX_SLOTS, weeklyIndex: weeklyIndex, weekInfo: weekInfo, weekChoices: weekChoices, lineupFor: lineupFor,
-    gameState: gameState, oppText: oppText, kickoffText: kickoffText, injuryChip: injuryChip, irBadge: irBadge, injuryFresh: injuryFresh, injuryNote: injuryNote, onBye: onBye,
+    gameState: gameState, gameOf: gameOf, oppText: oppText, kickoffText: kickoffText, injuryChip: injuryChip, irBadge: irBadge, injuryFresh: injuryFresh, injuryNote: injuryNote, onBye: onBye,
     scoreOf: scoreOf, scoreRead: scoreRead, teamScoreOf: teamScoreOf, scoreWeek: scoreWeek, avgOf: avgOf, pts: pts, attention: attention, groupReasons: groupReasons,
-    endingAfterSeason: endingAfterSeason, byeGroups: byeGroups, relWeek: relWeek, capNote: capNote, viewWeek: viewWeek, kickoffInfo: kickoffInfo, gameOf: gameOf
+    endingAfterSeason: endingAfterSeason, byeGroups: byeGroups, relWeek: relWeek, capNote: capNote, viewWeek: viewWeek, kickoffInfo: kickoffInfo
   };
 });
