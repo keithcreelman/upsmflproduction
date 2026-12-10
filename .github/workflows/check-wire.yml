@@ -56,6 +56,8 @@ jobs:
 
       # Offline: the edition checker's own tests (every rule fails on a mutated Week 13).
       - name: UPS Center edition checker
+        # Runs even if an earlier step failed (e.g. main's stale-style verify), so the standard is always enforced.
+        if: ${{ !cancelled() }}
         run: python pipelines/etl/wire/test_ups_center_edition_check.py
 
       # Offline: edition standards (ups_center_edition_check.py Tier A: segments numbered and ordered, meta week, Boomer's
@@ -64,6 +66,8 @@ jobs:
       # reported as warnings: the editor still writes Boomer and finishes the copy, and publication is what is gated.
       # Articles published before the standard (2026-12-11) are grandfathered, so a restyle touching them never fails.
       - name: UPS Center edition standards (changed articles)
+        # Runs even if an earlier step failed (e.g. main's stale-style verify), so the standard is always enforced.
+        if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
           if ! git rev-parse -q --verify 'HEAD^1' >/dev/null; then
