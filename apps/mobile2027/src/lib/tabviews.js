@@ -153,7 +153,7 @@
         (left > 0 ? "<small>" + esc(money(left) + " left to earn") + "</small>" : "");
     }
     return "<b>Guarantee</b><span>" + money(row.guaranteed) + facts + "</span>" +
-      (when ? "<b>Fully earned</b><span>" + esc("Expected after Week " + when.week + ", " + when.season) + "<small>No cut penalty from then. Other charges can still apply.</small></span>" : "");
+      (when ? "<b>Fully earned</b><span>" + esc("Expected after Week " + when.week + ", " + when.season) + "<small>No cut penalty once the guarantee is fully earned.</small></span>" : "");
   }
 
   // Keith 2026-12-06: this season's weekly earnings, for every contract that has one (not only under the guarantee rule)
@@ -425,9 +425,11 @@
     if (sub === "cap") return h("Cap & picks", "Coming soon.");
     return (S.submitMode ? h("Lineup", "Tap a position badge to see who can play that slot and make a change, then submit it to MFL. A player on IR, taxi or a bye can’t start, and once his game starts he can’t be moved.")
       : h("Lineup planner", "Tap a position badge to try a change. Nothing is sent to MFL. A player on IR, taxi or a bye can’t start, and once his game starts he can’t be moved.")) +
+      h("Flex spots", "Flex and SuperFlex hold your latest games, so after a change a player may move to another spot. Who starts doesn’t change.") +
       h("Past weeks", "Show that week’s starters and scores only.") +
       h("Can’t check", "MFL lists him as a starter, but he isn’t on this roster.") +
       h("Doubtful", "A decision may be needed. It doesn’t mean he’s out.") +
+      h("Matchup rank", "“(4th)” after an opponent is where that team ranks in UPS points allowed per game to his position. 1st allows the most, so green is a good matchup and red a tough one. For DL, LB and DB it ranks the opposing offense.") +
       h("Kickoff", "Times are Eastern.");
   }
 

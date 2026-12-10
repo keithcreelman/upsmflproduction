@@ -1073,7 +1073,7 @@
     if (!t || !P || !mayPlan(t) || !S.submitMode || !S.intel.proj || !S.intel.proj[wk] || S.intel.proj[wk].state !== "ok") return;
     var D = P.draftOf(S, t); if (!D.ok) return;
     var live = U.views.lineupLiveFor(S, t, D);   // the same number each row and swap list shows (parity item 3)
-    var next = P.optimal(S, t, D.draft, function (p) { return U.views.rowProj(S, p, wk, live).value; });
+    var next = P.arrange(S, P.optimal(S, t, D.draft, function (p) { return U.views.rowProj(S, p, wk, live).value; }));
     if (!P.playerChanges(D.base, next)) { delete S.plans[t.id]; S.optNote = { fid: t.id, text: "Already your best lineup." }; }
     else { S.plans[t.id] = { week: wk, base: P.sig(D.base), draft: next }; S.optNote = P.sig(next) === P.sig(D.draft) ? { fid: t.id, text: "Already your best lineup." } : null; }
     render(true);
@@ -1100,6 +1100,7 @@
     var D = P.draftOf(S, t); if (!D.ok || !D.draft[slotId]) return;
     var O = P.options(S, t, D.draft, slotId); if (O.blocked) return;           // a locked starter can't be moved
     var next = {}; Object.keys(D.draft).forEach(function (k) { if (k !== slotId && D.draft[k]) next[k] = D.draft[k]; });
+    next = P.arrange(S, next);
     if (P.sig(next) === P.sig(D.base)) delete S.plans[t.id];
     else S.plans[t.id] = { week: P.planWeek(S), base: P.sig(D.base), draft: next };
     S.planPick = null; S.sheet = null; render(true);
@@ -1119,6 +1120,8 @@
     var O = P.options(S, t, D.draft, slotId), c = O.blocked ? null : O.choices.filter(function (x) { return String(x.p.id) === String(pid) && x.ok; })[0];
     if (!c) return;                                                         // only a listed, allowed choice is ever applied
     var next = P.apply(D.draft, slotId, String(pid));
+    // Keith 2026-12-09: a change in who starts is slotted by kickoff at once. A plain swap between two starters stays as the owner made it.
+    if (P.playerChanges(D.draft, next)) next = P.arrange(S, next);
     if (P.sig(next) === P.sig(D.base)) delete S.plans[t.id];               // back to the recorded lineup: no plan left
     else S.plans[t.id] = { week: P.planWeek(S), base: P.sig(D.base), draft: next };
     S.planPick = null; S.sheet = null; S.optNote = null; render(true);

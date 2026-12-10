@@ -47,14 +47,14 @@ test("fully earned: only the Worker's date, only beside a guarantee-rule charge 
 
 test("the guarantee lines: earned, left, the expected week, and what happens to the cut penalty", () => {
   const s = S(ROW());
-  t.equal(text(TV.guaranteeFacts(s, g(s))), "Guarantee $66,000 $62,118 earned through Week 12 $3,882 left to earn Fully earned Expected after Week 13, 2026 No cut penalty from then. Other charges can still apply.");
+  t.equal(text(TV.guaranteeFacts(s, g(s))), "Guarantee $66,000 $62,118 earned through Week 12 $3,882 left to earn Fully earned Expected after Week 13, 2026 No cut penalty once the guarantee is fully earned.");
   t.equal(text(TV.weeklyFacts(s, P)), "Earns each week About $5,176 Weeks 1–17, 2026");
   t.match(text(TV.cutLine(s, g(s))), /^\$3,882 .*Counts against the 2027 cap\.$/);
 });
 
 test("no date from the Worker: no 'Fully earned' line; an earned guarantee says so only through the Worker's $0", () => {
   const s = S(ROW({ full_earn: null }));
-  t.doesNotMatch(text(TV.guaranteeFacts(s, g(s))), /Fully earned|Expected|cut penalty from then/);
+  t.doesNotMatch(text(TV.guaranteeFacts(s, g(s))), /Fully earned|Expected|cut penalty once/);
   const z = S(ROW({ penalty: 0, basis: "no_penalty_zero", earned: 67294, full_earn: null }));
   t.equal(text(TV.guaranteeFacts(z, g(z))), "Guarantee $66,000 $67,294 earned through Week 12", "nothing left to earn, no date");
   t.doesNotMatch(text(TV.cutLine(z, g(z))), /cap\.$/, "no cap season beside a $0");
