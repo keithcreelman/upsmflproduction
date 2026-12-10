@@ -38,7 +38,7 @@ const ROSTER_READ = Object.assign({}, FX.roster_workbench, { salary_cap_dollars:
 // PR B: the whole league's positions (recorded public read); the real export always carries a name, so the stub gives each row one (the ranks never show it)
 const PLAYERS_ALL = { players: { player: FX4.players.map((p) => Object.assign({ name: "Player, " + p.id }, p)) } };
 
-function boot({ hash = "", stored = {}, failRoster = 0, failPenalty = 0, hold = false, holdPen = false, failStatus = 0, failWeek10 = 0, clock = null, holdIntel = false, r3 = false, failScores = 0, failNext = 0, failPlayers = 0, lmEdit = null, sched11 = null, sched10 = null, calEdit = null, failCal = 0 } = {}) {
+function boot({ hash = "", stored = {}, failRoster = 0, failPenalty = 0, hold = false, holdPen = false, failStatus = 0, failWeek10 = 0, clock = null, holdIntel = false, r3 = false, failScores = 0, failNext = 0, failPlayers = 0, lmEdit = null, sched11 = null, sched10 = null, calEdit = null, failCal = 0, cfgEdit = null } = {}) {
   const calls = [];
   let releasePen = () => {}; const penGate = holdPen ? new Promise((r) => { releasePen = r; }) : null;
   let release = () => {}; const gate = hold ? new Promise((r) => { release = r; }) : null; // holds the roster read open until release()
@@ -62,7 +62,10 @@ function boot({ hash = "", stored = {}, failRoster = 0, failPenalty = 0, hold = 
     if (u.searchParams.get("TYPE") === "nflSchedule" && u.searchParams.get("W") === "ALL") return calEdit ? calEdit(JSON.parse(JSON.stringify(CAL.full))) : CAL.full;
     if (u.searchParams.get("TYPE") === "nflSchedule") return u.searchParams.get("W") === "10" ? (sched10 || FX4.schedule10) : u.searchParams.get("W") === "11" ? (state.w11 ? week11Final() : (sched11 || FX4.schedule11)) : { nflSchedule: { matchup: [] } };
     if (u.searchParams.get("TYPE") === "playerScores") { const w = u.searchParams.get("W"); return { playerScores: { playerScore: (r3 ? FX4.scores[w] || (w === "11" ? (state.w11 ? [{ id: "1", score: "0" }, { id: "15698", score: "28.44" }] : [{ id: "1", score: "0" }]) : []) : FX3.scores[w]) || [] } }; }
-    return u.searchParams.get("W") === "10" ? FX2.weekly_results_w10 : FX.weekly_results;
+    const wk = u.searchParams.get("W");
+    // Weeks 1 to 9 (Team › Performance's lineups): the recorded Week 11 lineups stamped with the week asked for, so every week answers for itself
+    if (/^[1-9]$/.test(wk)) { const copy = JSON.parse(JSON.stringify(FX.weekly_results)); copy.weeklyResults.week = wk; return copy; }
+    return wk === "10" ? FX2.weekly_results_w10 : FX.weekly_results;
   };
   const fetchFake = async (url, opts) => {
     const u = new URL(url);
@@ -110,7 +113,7 @@ function boot({ hash = "", stored = {}, failRoster = 0, failPenalty = 0, hold = 
   // These tests run the page in LIVE mode against their own fake fetch (the committed default is recorded-data mode, which is tested in mobile2027_recorded.test.mjs).
   for (const f of ["config.js", "lib/format.js", "lib/contract.js", "lib/reviewed_names.js", "lib/adjust.js", "lib/model.js", "lib/roster.js", "lib/planner.js", "lib/coverage.js", "lib/data.js", "lib/recorded.js", "lib/photo.js", "lib/sample.js", "lib/clubhist.js", "lib/ranks.js", "lib/complete.js", "lib/boxlog.js", "lib/statranks.js", "lib/tabviews.js", "lib/breakdown.js", "lib/plcard.js", "lib/views.js", "app.js"]) {
     vm.runInContext(read(f), ctx, { filename: f });
-    if (f === "config.js") ctx.UPS2027_CONFIG.data = "live";
+    if (f === "config.js") { ctx.UPS2027_CONFIG.data = "live"; if (cfgEdit) Object.assign(ctx.UPS2027_CONFIG, cfgEdit); }
   }
   const click = async (attrs) => {
     const el = { getAttribute: (k) => (k in attrs ? attrs[k] : null) };
@@ -210,6 +213,27 @@ test("a failed read shows a retry that works; a failed calculation shows 'Not av
   t.match(b.html(), /Not available/); t.match(b.html(), /data-act="retrypen"/); t.match(b.html(), /Couldn’t load this/); t.doesNotMatch(b.html(), /Report bug/);   // Keith 2026-11-29: no system wording on screen; the Report bug placeholder is gone
   await b.click({ "data-act": "retrypen" }); await tick(20);
   t.doesNotMatch(b.html(), /data-act="retrypen"/); t.equal(b.calls.filter((c) => c.path === "/api/cap-penalty/preview").length, 2);
+});
+
+// Keith 2026-12-09: the league comparisons open over Team › Performance and close back to the same open position
+test("Performance comparisons: a sheet with its own history step; the switch keeps it; Close, Escape and Back close it and the position stays open", async () => {
+  const a = boot({ r3: true });
+  await tick(30); await a.click({ "data-act": "sub", "data-v": "performance" }); await tick(100);
+  await a.click({ "data-act": "sspos", "data-v": "RB" });
+  const opened = () => t.match(a.html(), /data-act="sspos" data-v="RB" aria-expanded="true"/);
+  const closed = () => { t.doesNotMatch(a.html(), /role="dialog"/); opened(); t.equal(a.history.state, null, "the sheet's history step is gone"); };
+  const open = () => a.click({ "data-act": "sscmp", "data-v": "RB" });
+  const requests = a.calls.length, pushed = a.pushes.length, focused = [], back = '[data-act="sscmp"][data-v="RB"]';
+  a.appEl.querySelector = (sel) => (sel === back ? { focus: () => focused.push(sel) } : null);
+  await open();
+  t.match(a.html(), /role="dialog" aria-modal="true" aria-label="RB · all \d+ teams"/); t.equal(a.pushes.length, pushed + 1); opened();
+  t.match(a.html(), /data-v="season" aria-pressed="true"/);
+  await a.click({ "data-act": "sswin", "data-v": "last" }); t.match(a.html(), /data-v="last" aria-pressed="true"/); t.equal(a.pushes.length, pushed + 1);
+  await a.click({ "data-act": "close" }); closed(); t.ok(focused.length > 0, "focus returns to the button that opened it, after the switch too");
+  await open(); t.match(a.html(), /data-v="season" aria-pressed="true"/, "each open starts on the season");
+  (a.listeners.keydown || []).forEach((fn) => fn({ key: "Escape" })); await tick(); closed();
+  await open(); await a.click({ "data-act": "sswin", "data-v": "last" }); focused.length = 0; a.history.back(); await tick(); closed(); t.ok(focused.length > 0, "Back too");
+  t.equal(a.calls.length, requests, "the comparisons add no read");
 });
 
 test("popstate and Escape close the profile; a reload clears the calculation and reads the league again", async () => {
@@ -428,7 +452,7 @@ test("R3: a failed guarantee read says Unavailable (never $0), offers Try again,
   t.doesNotMatch(a.html(), /data-act="retrypen"/); t.match(a.html(), /\$[\d,]+<\/b>|Fully earned|Not applicable/);
 });
 
-test("PR B: Team › Performance asks for the two NFL schedules, the players and the weekly scores (Weeks 1 to 10 for the season, Week 11 for the live chip), once each; going back and forth asks nothing more", async () => {
+test("PR B: Team › Performance asks for the two NFL schedules, the players and the weekly scores (Weeks 1 to 10 for the season, and Week 11) and the lineups of Weeks 1 to 10, once each; going back and forth asks nothing more", async () => {
   const a = boot({ r3: true }); await tick(40); const n = a.calls.length;
   await a.click({ "data-act": "sub", "data-v": "performance" }); await tick(40);
   t.deepEqual(scoreReads(a).sort((x, y) => x - y), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], "every week of the season through the last all-final week (10), and the live Week 11");
@@ -437,29 +461,32 @@ test("PR B: Team › Performance asks for the two NFL schedules, the players and
   // R7/R11: ONE week-labeled projection read for this team (lineup week 11, at most 80 ids); the Lineup view asks for it on boot, so Performance asks for it no more
   const pj = a.calls.filter((c) => c.path === "/api/player-projections");
   t.equal(pj.length, 1, "one projection read for the team view, in all"); t.equal(a.calls.slice(n).filter((c) => c.path === "/api/player-projections").length, 0, "already in memory from the Lineup view: Performance asks for none"); t.equal(new URL(pj[0].url).searchParams.get("week"), "11"); t.ok(new URL(pj[0].url).searchParams.get("ids").split(",").length <= 80);
-  t.equal(a.calls.length - n, 16, "nothing else was asked (the injury, matchup and projection reads were already in memory)");
-  a.calls.slice(n).forEach((c) => { t.equal(c.opts.method, "GET"); t.equal(c.opts.credentials, "omit"); t.ok(c.path === "/api/player-projections" || ["playerScores", "nflSchedule", "players", "nflByeWeeks"].includes(c.type)); });
-  t.match(a.html(), settled(10)); t.match(a.html(), /<em aria-label="PPG rank QB2">QB2<\/em>/); t.match(a.html(), />WR63–66<\/em>/);   // R6: compact ranks on the card (the comparison and the "of N" pools left the main card)
-  await a.click({ "data-act": "sub", "data-v": "roster" }); await a.click({ "data-act": "sub", "data-v": "performance" }); await a.click({ "data-act": "pfs", "data-v": "tot" }); await a.click({ "data-act": "pfs", "data-v": "ppg" }); await tick(10);   // revised: the Starters / Bench filter is gone, so only the sorts are tapped
-  t.equal(a.calls.length - n, 16, "tabs and sorts ask nothing");
+  const lineups = a.calls.slice(n).filter((c) => c.type === "weeklyResults").map((c) => Number(new URL(c.url).searchParams.get("W"))).sort((x, y) => x - y);
+  t.deepEqual(lineups, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], "the lineups of every week through the cutoff, once each");
+  t.equal(a.calls.length - n, 26, "nothing else was asked (the injury, matchup and projection reads were already in memory)");
+  a.calls.slice(n).forEach((c) => { t.equal(c.opts.method, "GET"); t.equal(c.opts.credentials, "omit"); t.ok(c.path === "/api/player-projections" || ["playerScores", "weeklyResults", "nflSchedule", "players", "nflByeWeeks"].includes(c.type)); });
+  t.match(a.html(), settled(10));
+  await a.click({ "data-act": "sspos", "data-v": "QB" }); await a.click({ "data-act": "sspos", "data-v": "WR" });
+  t.match(a.html(), /<small>QB2<\/small>/); t.match(a.html(), /<small>WR63–66<\/small>/);   // the same season ranks, now on the player rows
+  await a.click({ "data-act": "sub", "data-v": "roster" }); await a.click({ "data-act": "sub", "data-v": "performance" }); await tick(10);
+  t.equal(a.calls.length - n, 26, "leaving and returning asks nothing");
 });
 
-test("revised: on Team › Performance the name opens the profile and the separate details control expands the breakdown; the filter is gone; no new Performance read (R6: only his one game-stats read for the Breakdown)", async () => {
+// his season PPG as his row behind an opened position shows it
+const ppgOf = (html, id) => (((html.split('data-act="card" data-pid="' + id + '"')[1] || "").split("</button>")[0].match(/<span class="ssg"><b>([^<]*)<\/b>/)) || [])[1];
+
+test("on Team › Performance a position opens in place and asks for no season read again; a tap on a player opens his card on Stats", async () => {
   const a = boot({ r3: true }); await tick(40);
-  await a.click({ "data-act": "sub", "data-v": "performance" }); await tick(100); let n = a.calls.length;
-  t.doesNotMatch(a.html(), /data-act="pff"/); t.match(a.html(), /data-act="pfx" data-v="15698" aria-expanded="false"/);
-  await a.click({ "data-act": "pfx", "data-v": "15698" }); await tick(20);
-  t.match(a.html(), /data-act="pfx" data-v="15698" aria-expanded="true"/, "the details control expands the breakdown"); t.doesNotMatch(a.html(), /Player profile<\/span>/, "and does not open the profile");
-  // R6 integration: the Breakdown holds his game log, so expanding asks for his one game-stats read (a bare GET) and nothing else; reopening reuses it
-  // R7: plus, once his game stats are in, the ONE position pool of his group through W* for the season stat ranks (never a competitor's read)
-  t.deepEqual(a.calls.slice(n).map((c) => c.path), ["/api/player-weekly-box", "/api/position-season-stats"], "expanding asks only for his game-stats read and his group's pool");
-  const ps = new URL(a.calls[a.calls.length - 1].url).searchParams; t.equal(ps.get("through"), "10"); t.equal(ps.get("season"), "2026");
-  await a.click({ "data-act": "pfx", "data-v": "15698" }); t.match(a.html(), /data-act="pfx" data-v="15698" aria-expanded="false"/, "and collapses it");
-  await a.click({ "data-act": "pfx", "data-v": "15698" }); await a.click({ "data-act": "pfx", "data-v": "15698" }); await tick(20);
-  t.equal(a.calls.slice(n).length, 2, "reopening asks nothing more"); n = a.calls.length;
-  await a.click({ "data-act": "card", "data-pid": "15698" }); await tick(30);
-  t.match(a.html(), /Player profile/, "the name opens the profile"); t.doesNotMatch(a.html(), /data-act="pfx" data-v="15698" aria-expanded="true"/);
-  t.deepEqual(a.calls.slice(n).map((c) => c.path + (c.type ? ":" + c.type : "")), ["/api/cap-penalty/preview"], "opening a profile makes its one read of the guarantee calculation and nothing else (no new Performance read)");
+  await a.click({ "data-act": "sub", "data-v": "performance" }); await tick(100); const n = a.calls.length;
+  t.doesNotMatch(a.html(), /data-act="pf(x|s|f|pos)"|id="pfq"/, "no inline Breakdown, sort, filter or search");
+  t.match(a.html(), /data-act="sspos" data-v="QB" aria-expanded="false"/);
+  await a.click({ "data-act": "sspos", "data-v": "QB" }); await tick(20);
+  t.match(a.html(), /data-act="sspos" data-v="QB" aria-expanded="true"/); t.equal(ppgOf(a.html(), "15698"), "30.0"); t.doesNotMatch(a.html(), /Player profile<\/span>/);
+  await a.click({ "data-act": "sspos", "data-v": "QB" }); t.match(a.html(), /data-act="sspos" data-v="QB" aria-expanded="false"/, "and closes");
+  await a.click({ "data-act": "sspos", "data-v": "QB" }); await tick(20);
+  t.equal(a.calls.length, n, "opening and closing ask nothing (the page stub has no markers for the game-stats read)");
+  await a.click({ "data-act": "card", "data-pid": "15698", "data-tab": "perf", "data-x": "1" }); await tick(30);
+  t.match(a.html(), /role="dialog"/); t.match(a.html(), /<button role="tab" data-act="ptab" data-v="perf" aria-selected="true">Stats<\/button>/, "straight to Stats");
   a.calls.forEach((c) => { t.equal(c.opts.method, "GET"); t.equal(c.opts.credentials, "omit"); });
 });
 
@@ -522,9 +549,10 @@ test("R3 review: a failed guarantee read is asked again only on Try again, not o
 test("R3: a failed weekly score read shows n/a in those cells and a retry; scores that did load stay; nothing is 0.0", async () => {
   const a = boot({ r3: true, failScores: 1 }); await tick(40);
   await a.click({ "data-act": "sub", "data-v": "performance" }); await tick(40);
-  t.match(a.html(), /Some weeks of scores didn’t load\./); t.match(a.html(), /data-act="retryperf"/); t.doesNotMatch(a.html(), /<span>Tot\. Pts\.<\/span><b>\d/, "no season figure is drawn from a partial set of weeks");
+  t.match(a.html(), /Some weeks of scores didn’t load\./); t.match(a.html(), /data-act="retryperf"/);
+  await a.click({ "data-act": "sspos", "data-v": "QB" }); t.equal(ppgOf(a.html(), "15698"), "—", "no season figure is drawn from a partial set of weeks");
   await a.click({ "data-act": "retryperf" }); await tick(40);
-  t.doesNotMatch(a.html(), /could not be read|Some weeks of scores didn’t load/); t.match(a.html(), /<span>Tot\. Pts\.<\/span><b>\d/); t.equal(scoreReads(a).length, 12, "only the failed week was asked again");
+  t.doesNotMatch(a.html(), /could not be read|Some weeks of scores didn’t load/); t.equal(ppgOf(a.html(), "15698"), "30.0"); t.equal(scoreReads(a).length, 12, "only the failed week was asked again");
 });
 
 test("R6: the profile's Performance tab is the Breakdown, drawn from the same reads as Team › Performance (weeks, points, the exact weekly rank, the result)", async () => {
@@ -581,7 +609,7 @@ await test("PR A review: an open next-season row is asked again after Sample mod
 
 // R6: the Performance header is one "Through Week N" (the old "Season through Week N · completed games"). The completed-games claim is now the header with
 // no warning line under it (an unverified or not-final week adds a warning and the warnc class).
-function settled(n) { return new RegExp('<div class="card pfh"><b>Through Week ' + n + "</b>(?!<div class=\"ex wn)"); }
+function settled(n) { return new RegExp('<div class="card pfh ssc"[^>]*><div class="sshd"><h2>Starter scoring</h2><b>Through Week ' + n + '</b></div>(?!<div class="ssnotes"><div class="ex wn)'); }
 // ---- PR B: fixes from the independent code review of 62bc56bd
 const clone2 = (x) => JSON.parse(JSON.stringify(x));
 const allFinalSched = () => { const s = clone2(FX4.schedule11); s.nflSchedule.matchup.forEach((m) => { m.gameSecondsRemaining = "0"; m.team[0].score = "21"; m.team[1].score = "14"; }); return s; };
@@ -639,7 +667,7 @@ test("PR B round 4: the club list, byes and the whole season's schedule are read
 test("PR B round 4: an older game that is not final (Week 5) keeps the figures but removes the claim and names the week", async () => {
   const a = boot({ r3: true, calEdit: (l) => { l.fullNflSchedule.nflSchedule.find((e) => e.week === "5").matchup[0].gameSecondsRemaining = "900"; return l; } }); await tick(30);
   await a.click({ "data-act": "sub", "data-v": "performance" }); await tick(100);
-  t.match(a.html(), /Through Week 10<\/b>/); t.doesNotMatch(a.html(), settled(10)); t.match(a.html(), /class="card pfh warnc"/); t.match(a.html(), /Week 5 isn’t final yet/); t.match(a.html(), /<span>Tot\. Pts\.<\/span><b>\d/, "the figures still show");
+  t.match(a.html(), /Through Week 10<\/b>/); t.doesNotMatch(a.html(), settled(10)); t.match(a.html(), /class="card pfh ssc warnc"/); t.match(a.html(), /Week 5 isn’t final yet/); t.match(a.html(), /class="ssrow" data-act="sspos"/, "the figures still show");
 });
 test("PR B round 4: if the club list and schedule cannot be read, the figures show without the claim and with Try again; Try again confirms the weeks", async () => {
   const a = boot({ r3: true, failCal: 2 }); await tick(30);
@@ -654,21 +682,21 @@ test("PR B round 4: if the club list and schedule cannot be read, the figures sh
 const flat = (h) => h.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
 // R6: W* waits for team history, so the history here already runs through Week 11 (allowed one week past the all-final week, clamped to it on Thursday)
 const histThrough11 = (b) => Object.assign(b, { teamHistoryThrough: 11 });
-const thursday = async (clock) => { const a = boot({ r3: true, clock, lmEdit: histThrough11 }); await tick(30); await a.click({ "data-act": "sub", "data-v": "performance" }); await tick(100); return a; };
+const thursday = async (clock) => { const a = boot({ r3: true, clock, lmEdit: histThrough11 }); await tick(30); await a.click({ "data-act": "sub", "data-v": "performance" }); await tick(100); await a.click({ "data-act": "sspos", "data-v": "QB" }); return a; };
 test("PR B stale scores: the automatic re-read fails; the figures stay withheld; no automatic request follows; Retry asks the failed read once and a good answer restores the figures", async () => {
   const clock = FakeClock(), a = await thursday(clock);
   t.match(a.html(), settled(10)); t.equal(wkCalls(a, isSc(11)), 1, "Thursday: the lineup week's scores were read once, mid-game");
   a.setWeek11Final(1); clock.t += 3 * 60 * 1000;
   await a.click({ "data-act": "retryperf" }); await tick(120);
   t.equal(wkCalls(a, isSc(11)), 2, "the new schedule shows Week 11 final, so the older scores are read again automatically: once, and it fails");
-  t.doesNotMatch(a.html(), /<span>Tot\. Pts\.<\/span><b>\d/, "no figure is drawn from the stale scores or from a partial set of weeks");
+  t.equal(ppgOf(a.html(), "15698"), "—", "no season figure is drawn from the stale scores or from a partial set of weeks");
   t.match(a.html(), /Some weeks of scores didn’t load\./); t.match(a.html(), /data-act="retryperf"/);
   const n = a.calls.length; await tick(200); clock.t += 60 * 1000; await tick(50);
   await a.click({ "data-act": "sub", "data-v": "cap" }); await a.click({ "data-act": "sub", "data-v": "performance" }); await tick(100);
   t.equal(a.calls.length, n, "after the failure nothing is asked again on its own: not over time, not by leaving and returning to Performance");
   await a.click({ "data-act": "retryperf" }); await tick(100);
   t.equal(a.calls.length - n, 1, "Retry asked for exactly one thing"); t.ok(isSc(11)(a.calls[a.calls.length - 1]), "the failed Week 11 score read");
-  t.match(a.html(), settled(11)); t.match(flat(a.html()), /Tot\. Pts\.\s+298\.4/, "the figures are back, with Week 11 included"); t.doesNotMatch(a.html(), /Some weeks of scores didn’t load/);
+  t.match(a.html(), settled(11)); t.equal(ppgOf(a.html(), "15698"), "29.8", "the figures are back, with Week 11 included (298.4 points in 10 games)"); t.doesNotMatch(a.html(), /Some weeks of scores didn’t load/);
   const m = a.calls.length; await tick(150); t.equal(a.calls.length, m, "and it stays quiet");
   a.calls.forEach((c) => { t.equal(c.opts.method, "GET"); t.equal(c.opts.credentials, "omit"); });
 });
@@ -677,9 +705,22 @@ test("PR B stale scores: when the automatic re-read succeeds it is one request, 
   a.setWeek11Final(0); clock.t += 3 * 60 * 1000;
   await a.click({ "data-act": "retryperf" }); await tick(120);
   t.equal(wkCalls(a, isSc(11)), 2, "one automatic re-read");
-  t.match(a.html(), settled(11)); t.match(flat(a.html()), /Tot\. Pts\.\s+298\.4/);
+  t.match(a.html(), settled(11)); t.equal(ppgOf(a.html(), "15698"), "29.8");
   const n = a.calls.length; await tick(200); await a.click({ "data-act": "sub", "data-v": "cap" }); await a.click({ "data-act": "sub", "data-v": "performance" }); await tick(100);
   t.equal(a.calls.length, n, "no repeated automatic requests");
+});
+
+test("Starter scoring: MFL's transactions are read on Performance only where the build may read them, view-only copies included; a bare GET, once", async () => {
+  const tx = (a) => a.calls.filter((c) => c.type === "transactions");
+  const off = boot({ r3: true }); await tick(30);
+  await off.click({ "data-act": "sub", "data-v": "performance" }); await tick(80);
+  t.equal(tx(off).length, 0, "a build without MFL's own reads does not ask");
+  const a = boot({ r3: true, cfgEdit: { projections: "mfl", writes: false } }); await tick(30);
+  t.equal(tx(a).length, 0, "not before Performance is opened");
+  await a.click({ "data-act": "sub", "data-v": "performance" }); await tick(80);
+  await a.click({ "data-act": "sub", "data-v": "roster" }); await a.click({ "data-act": "sub", "data-v": "performance" }); await tick(40);
+  t.equal(tx(a).length, 1, "once"); t.equal(tx(a)[0].opts.method, "GET"); t.equal(tx(a)[0].opts.credentials, "omit"); t.equal(tx(a)[0].path, "/api/mfl-export");
+  t.deepEqual([...new URL(tx(a)[0].url).searchParams.keys()].sort(), ["JSON", "L", "TYPE", "YEAR"]);
 });
 
 test("PR A revision: Contracts asks for MFL's complete player list once (a bare GET of the allowed export type), reuses it, and names a player by id; nothing else new is asked", async () => {

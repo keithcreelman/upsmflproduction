@@ -7,6 +7,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { t, test, run } from "./fixtures/mini_test.mjs";
+import { figureText } from "./fixtures/mobile2027_figures.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SRC = path.join(HERE, "..", "apps", "mobile2027", "src");
@@ -52,10 +53,12 @@ async function intel(over) {
 const state = (over) => ({ model: M.build(FX.roster_workbench, FX.league, FX.weekly_results, 11, 2026), load: { core: "ok", coreNotes: [] }, penalty: { state: "idle" }, ns: { state: "idle" }, teamId: "0010", tab: "team", sub: "performance", view: "lineup",
   open: {}, flags: {}, profile: null, sheet: null, skin: "system", vib: "1", build: "test", requestLog: [], gdef: "needs", wk: null, live: null, pf: { f: "all", s: "pos", open: {}, res: {} },
   requestSummary: { requests: 0, ok: 0, failed: 0, refused: 0, nonGet: 0 }, ...(over || {}) });
-const perf = async (over, so) => body(V.app(state({ intel: await intel(over), ...(so || {}) })));
-// R6: one card per player, from his name button to the next card
-const row = (html, id) => (html.split('data-act="card" data-pid="' + id + '"')[1] || "").split('<div class="rw pfc">')[0];
-const card = (html, id) => row(html, id).split('<div class="det')[0];   // the card without its opened Breakdown
+const states = new Map();   // the state behind each drawn screen, so a player's figures can be read for it
+const perf = async (over, so) => { const S = state({ intel: await intel(over), ...(so || {}) }), html = body(V.app(S)); states.set(html, S); return html; };
+// a player's season figures for a drawn screen (the code the position rows' players use)
+const card = (html, id) => figureText(TV, states.get(html), id);
+// the reasons behind his ranks that are a range or withheld (statFigures)
+const why = (html, id) => { const S = states.get(html), ctx = TV.perfCtx(S, [id]); return TV.statFigures(S, id, ctx.rank, !!ctx.histOff).detail.filter((d) => !!d[2]).map((d) => d.join(" ")).join(" "); };
 const ID = { purdy: "15698", shaheed: "16080" };
 // buttons nested inside buttons (a button cannot sit inside a button)
 const nested = (html) => { let d = 0, bad = 0; for (const m of html.matchAll(/<(\/?)button\b/g)) { if (m[1]) d--; else { if (d > 0) bad++; d++; } } return bad; };
@@ -66,16 +69,16 @@ test("the cutoff is Week 10: Week 11 is a Thursday with 1 of 13 games final, so 
   t.equal((text(html).match(/Through Week \d+/g) || []).length, 1, "said once"); t.doesNotMatch(text(html), /Comparison through Week/);
 });
 
-test("R6 main card: Tot. Pts. and PPG, each with its own compact positional rank, the scored-game count once (recorded Week 10)", async () => {
+test("season figures: Tot. Pts. and PPG, each with its own compact positional rank, the scored-game count (recorded Week 10)", async () => {
   const html = await perf(), p = text(card(html, ID.purdy)), s = text(card(html, ID.shaheed));
   t.match(p, /Tot\. Pts\.\s+270\.0\s+QB3\b/); t.match(p, /PPG\s+30\.0\s+QB2(?!–)/); t.match(p, /9 scored games/); t.equal((p.match(/scored game/g) || []).length, 1, "the count once");
   t.match(s, /Tot\. Pts\.\s+66\.7\s+WR66\b/); t.match(s, /PPG\s+8\.3\s+WR63–66/); t.match(s, /8 scored games/);
   t.doesNotMatch(p + s, /\d+ of \d+|of 73|of 240|is exact|rank is exact/, "no pool on the card");
-  const open = text(row(await perf({}, { pf: { s: "pos", open: { [ID.shaheed]: true, [ID.purdy]: true }, res: {} } }), ID.shaheed));
-  // R7 (decision 4): the Breakdown reads like the card ("WR66", "WR63–66"); the group size appears only in a RANGE's reasoning, never as "of N"
-  t.match(open, /PPG rank WR63–66 A range: 3 players who could rank ahead of him can’t be placed yet[^.]*\. WR group: 169–209 players\./); t.doesNotMatch(open, /Tot\. Pts\. rank/, "R8: an exact Tot. Pts. rank is on the card only, never repeated in the Breakdown");
-  t.doesNotMatch(open, /[A-Z]{1,2} ?\d+(–\d+)? of \d+|of 240/, "no 'of N' pool anywhere in the Breakdown's rank lines");
-  t.doesNotMatch(open, /is exact|are placed|is placed|are settled|Best 63|worst 66|worst case|a bound|unsettled|unplaced|without a position group/i, "no explanation of how a rank is bounded on a row");
+  const open = why(html, ID.shaheed);
+  // R7 (decision 4): "WR66", "WR63–66"; the group size appears only in a RANGE's reasoning, never as "of N"
+  t.match(open, /PPG rank WR63–66 A range: 3 players who could rank ahead of him can’t be placed yet[^.]*\. WR group: 169–209 players\./); t.doesNotMatch(open, /Tot\. Pts\. rank/, "an exact rank needs no reason");
+  t.doesNotMatch(open, /[A-Z]{1,2} ?\d+(–\d+)? of \d+|of 240/, "no 'of N' pool anywhere in the rank reasons");
+  t.doesNotMatch(open, /is exact|are placed|is placed|are settled|Best 63|worst 66|worst case|a bound|unsettled|unplaced|without a position group/i, "no explanation of how a rank is bounded");
 });
 
 test("ranks and pools are never exact when unsettled players could change them; a settled exact rank is the plain 'QB2'", async () => {
@@ -88,7 +91,7 @@ test("partial week: history through Week 11 does not move the cutoff past the la
   const lm = LM(); lm.teamHistoryThrough = 11;
   const a = await perf({ lm }), b = await perf();
   t.match(text(a), /Through Week 10/);
-  t.equal(text(row(a, ID.purdy)), text(row(b, ID.purdy)), "the same figures and ranks as with history through Week 10");
+  t.equal(card(a, ID.purdy), card(b, ID.purdy), "the same figures and ranks as with history through Week 10");
   const worse = LM(); worse.teamHistoryThrough = 13; const wt = text(await perf({ lm: worse }));
   t.match(wt, /Through Week 10/); t.doesNotMatch(wt, /Team history/, "more than one week past the last all-final week is not believed, and nothing is printed about it");
   t.match(text(card(await perf({ lm: worse }), ID.purdy)), /Tot\. Pts\.\s+270\.0\s+QB3\b.*PPG\s+30\.0\s+QB2\b/, "the figures and ranks are unchanged (his PPG rank is judged on his current club)");
@@ -123,35 +126,16 @@ test("the players read failed: season totals still show; ranks are '—', never 
   t.match(p, /Tot\. Pts\.\s+270\.0\s+—/); t.doesNotMatch(p, /QB\d/); t.match(text(html), /Through Week 10/);
 });
 
-test("live handoff in the lineup week: scheduled (no chip), Live, Final · updating (week not complete), conflicting evidence (no Final claim)", async () => {
-  const club = (id) => { const S0 = state(); return S0.model.byId[id].nflTeam.toUpperCase(); };
-  const make = (secs, a, b) => { const s = clone(FX4.schedule11); s.nflSchedule.matchup.forEach((m) => { if (m.team.some((x) => x.id.toUpperCase() === club(ID.purdy))) { m.gameSecondsRemaining = secs; m.team[0].score = a; m.team[1].score = b; } }); return s; };
+test("the lineup week joins the season figures only when it is final: under way it is in none; once every game is final and the scores are read, Week 11 is in them", async () => {
   const scores = clone(FX4.scores); scores["11"] = [{ id: "1", score: "0" }, { id: ID.purdy, score: "28.44" }];
-  const chip = async (schedule11, lm) => text(row(await perf({ schedule11, scores, lm }), ID.purdy));
-  t.doesNotMatch(await chip(make("3600", "", "")), /Live|Final/);
-  t.match(await chip(make("1800", "7", "3")), /Live · 28\.4/);
-  const lmFinal = LM(); Object.keys(lmFinal.matchups).forEach((c) => { if (c.toUpperCase() === club(ID.purdy)) lmFinal.matchups[c].status = "final"; });
-  const fin = await chip(make("0", "24", "17"), lmFinal); t.match(fin, /Final · updating 28\.4/); t.doesNotMatch(fin, /not yet in season totals/);
-  const conflict = await chip(make("0", "24", "17"), LM()); // the schedule says final; the Worker's status for his club does not
-  t.doesNotMatch(conflict, /Final/); t.match(conflict, /Live · 28\.4/, "no 'Final' claim without agreeing evidence: the display stays Live");
-  t.match(await chip(make("1800", "7", "3")), /Tot\. Pts\.\s+270\.0/, "the live score is in no season figure");
-});
-
-test("delayed handoff: every game of the lineup week is final but the season figures have not advanced; after the quiet period the chip says so, with Retry; the regular display includes the week when it catches up", async () => {
+  t.match(text(card(await perf({ scores }), ID.purdy)), /Tot\. Pts\.\s+270\.0/, "the live score is in no season figure");
   const done = clone(FX4.schedule11); done.nflSchedule.matchup.forEach((m) => { m.gameSecondsRemaining = "0"; m.team[0].score = "21"; m.team[1].score = "14"; });
-  const scores = clone(FX4.scores); scores["11"] = [{ id: "1", score: "0" }, { id: ID.purdy, score: "28.44" }];
-  const allFinal = LM(); Object.keys(allFinal.matchups).forEach((c) => { allFinal.matchups[c].status = "final"; });
-  const early = text(row(await perf({ schedule11: done, scores, lm: allFinal }, { live: { allFinalAt: Date.now() }, nowMs: Date.now() + 60 * 1000 }), ID.purdy));
-  t.match(early, /Final · updating 28\.4/);
-  const late = row(await perf({ schedule11: done, scores, lm: allFinal }, { live: { allFinalAt: Date.now() }, nowMs: Date.now() + 31 * 60 * 1000 }), ID.purdy);
-  t.match(text(late), /Final · not yet in season totals/); t.match(late, /data-act="retryperf"/);
   const caught = LM(); Object.keys(caught.matchups).forEach((c) => { caught.matchups[c].status = "final"; }); caught.season.lastCompleteWeek = 11;
   // R11: the shared week is the last all-final week, whatever the team history covers: with the scores caught up the screen reads Week 11 at once, history through Week 10 or 11
   const held = await perf({ schedule11: done, scores, lm: caught }); t.match(text(held), /Through Week 11/); t.doesNotMatch(text(held), /Through Week 10/); t.match(text(card(held, ID.purdy)), /Tot\. Pts\.\s+298\.4/);
-  t.doesNotMatch(text(row(held, ID.purdy)), /Final · /, "the temporary display is gone in the same render, without waiting for the history"); t.doesNotMatch(text(held), /Team history/);
-  caught.teamHistoryThrough = 11;   // the history catches up: nothing on the screen changes
-  const html = await perf({ schedule11: done, scores, lm: caught }); t.match(text(html), /Through Week 11/); t.doesNotMatch(text(row(html, ID.purdy)), /Final · /, "the temporary display is gone in the same render");
-  t.match(text(card(html, ID.purdy)), /Tot\. Pts\.\s+298\.4/); t.equal(text(card(html, ID.purdy)), text(card(held, ID.purdy)), "the same card whether or not the history has caught up");
+  t.doesNotMatch(text(held), /Team history/);
+  caught.teamHistoryThrough = 11;   // the history catches up: nothing changes
+  const html = await perf({ schedule11: done, scores, lm: caught }); t.match(text(html), /Through Week 11/); t.equal(card(html, ID.purdy), card(held, ID.purdy), "the same figures whether or not the history has caught up");
 });
 
 test("the profile game log runs through the cutoff, never the Worker's latestFinalWeek", async () => {
@@ -166,16 +150,6 @@ test("the profile game log runs through the cutoff, never the Worker's latestFin
 // ---- fixes from the independent code review of 62bc56bd
 const K = require(path.join(SRC, "lib/ranks.js"));
 const okAns = (b) => ({ ok: true, status: 200, text: async () => JSON.stringify(b) });
-
-test("PR B review: Retry is never drawn inside the row's own button (a button cannot sit inside a button)", async () => {
-  const done = clone(FX4.schedule11); done.nflSchedule.matchup.forEach((m) => { m.gameSecondsRemaining = "0"; m.team[0].score = "21"; m.team[1].score = "14"; });
-  const scores = clone(FX4.scores); scores["11"] = [{ id: "1", score: "0" }, { id: ID.purdy, score: "28.44" }];
-  const allFinal = LM(); Object.keys(allFinal.matchups).forEach((c) => { allFinal.matchups[c].status = "final"; });
-  const html = await perf({ schedule11: done, scores, lm: allFinal }, { live: { allFinalAt: Date.now() }, nowMs: Date.now() + 31 * 60 * 1000 });
-  const r = row(html, ID.purdy);
-  t.equal(nested(html), 0, "no button inside a button anywhere on the screen"); t.match(text(r), /Final · not yet in season totals/);
-  t.match(r, /data-act="retryperf"/, "Retry is still there, in the card");
-});
 
 test("PR B review: a schedule answer for another week, or with a missing team, is an error, never a read left loading", async () => {
   t.equal(X.parseSchedule({ nflSchedule: { week: "10", matchup: [] } }, 11), null, "an answer for Week 10 is not Week 11's schedule");
@@ -195,11 +169,6 @@ test("PR B review: a club with no Worker status is not a final game", async () =
   const missing = Object.assign({}, all); delete missing[games[0].clubs[0]];
   t.equal(X.weekComplete(games, missing), false, "one club has no status: no agreement, no final");
   t.equal(X.weekComplete(games, null), true, "a past week is judged by the schedule alone");
-  const club = (id) => state().model.byId[id].nflTeam.toUpperCase();
-  const s11 = clone(FX4.schedule11); s11.nflSchedule.matchup.forEach((m) => { if (m.team.some((x) => x.id.toUpperCase() === club(ID.purdy))) { m.gameSecondsRemaining = "0"; m.team[0].score = "24"; m.team[1].score = "17"; } });
-  const scores = clone(FX4.scores); scores["11"] = [{ id: "1", score: "0" }, { id: ID.purdy, score: "28.44" }];
-  const lm = LM(); Object.keys(lm.matchups).forEach((c) => { if (c.toUpperCase() === club(ID.purdy)) delete lm.matchups[c]; });
-  t.doesNotMatch(text(row(await perf({ schedule11: s11, scores, lm }), ID.purdy)), /Final/, "no 'Final' chip without the Worker's status for his club");
 });
 
 test("PR B review (revised): ranks are compact text only: a range is the whole indication that a rank is uncertain, and no sentence about how it is bounded is built anywhere", () => {
@@ -213,10 +182,10 @@ test("PR B review (revised): ranks are compact text only: a range is the whole i
 
 test("PR B review: the rank memo follows a refreshed score read (same weeks, newer data)", async () => {
   const I = await intel(), S1 = state({ intel: I });
-  t.match(text(row(body(V.app(S1)), ID.purdy)), /Tot\. Pts\.\s+270\.0/);
+  t.match(figureText(TV, S1, ID.purdy), /Tot\. Pts\.\s+270\.0/);
   const w10 = I.scores[10], scores10 = Object.assign({}, w10.data.scores); scores10[ID.purdy] = scores10[ID.purdy] + 10;
   I.scores[10] = Object.assign({}, w10, { data: Object.assign({}, w10.data, { scores: scores10 }), at: w10.at + 1 });
-  t.match(text(row(body(V.app(S1)), ID.purdy)), /Tot\. Pts\.\s+280\.0/, "the refreshed Week 10 score is in the totals, not the memo's old answer");
+  t.match(figureText(TV, S1, ID.purdy), /Tot\. Pts\.\s+280\.0/, "the refreshed Week 10 score is in the totals, not the memo's old answer");
 });
 
 // ---- unplaceable competitors, unreadable scores, truncated schedules
@@ -242,10 +211,10 @@ test("on screen: an unplaceable scorer (not in the players read) widens the per-
   const open = { pf: { s: "pos", open: { [ID.purdy]: true, [ID.shaheed]: true }, res: {} } };
   const hi = await perf({ scores: withScores(() => ({ id: "99999", score: "40" })) }, open), p = text(card(hi, ID.purdy)), s = text(card(hi, ID.shaheed));
   t.match(p, /Tot\. Pts\.\s+270\.0\s+QB3–4/); t.match(p, /PPG\s+30\.0\s+QB2–3/);
-  t.match(text(row(hi, ID.purdy)), /Tot\. Pts\. rank QB3–4 A range: 1 player [^.]*\. QB group: 73–74 players\./); t.match(text(row(hi, ID.purdy)), /PPG rank QB2–3 A range: 1 player [^.]*\. QB group: 35–55 players\./, "one unplaceable scorer adds one to the group, not ten (Breakdown reasoning)");
+  t.match(why(hi, ID.purdy), /Tot\. Pts\. rank QB3–4 A range: 1 player [^.]*\. QB group: 73–74 players\./); t.match(why(hi, ID.purdy), /PPG rank QB2–3 A range: 1 player [^.]*\. QB group: 35–55 players\./, "one unplaceable scorer adds one to the group, not ten (Breakdown reasoning)");
   t.match(s, /Tot\. Pts\.\s+66\.7\s+WR66–67/); t.match(s, /PPG\s+8\.3\s+WR63–67/, "he could be a WR too");
   const loH = await perf({ scores: withScores(() => ({ id: "99999", score: "1" })) }, open), lo = text(card(loH, ID.purdy));
-  t.match(lo, /Tot\. Pts\.\s+270\.0\s+QB3(?!–)/); t.match(lo, /PPG\s+30\.0\s+QB2(?!–)/); t.doesNotMatch(text(row(loH, ID.purdy)), /PPG rank|A range/, "below him: the rank stays exact, so the Breakdown repeats nothing (R8)"); t.doesNotMatch(text(row(loH, ID.purdy)), / of 35/);
+  t.match(lo, /Tot\. Pts\.\s+270\.0\s+QB3(?!–)/); t.match(lo, /PPG\s+30\.0\s+QB2(?!–)/); t.doesNotMatch(why(loH, ID.purdy), /PPG rank|A range/, "below him: the rank stays exact, so there is no reason to give (R8)"); t.doesNotMatch(why(loH, ID.purdy), / of 35/);
   t.match(text(card(await perf(), ID.purdy)), /PPG\s+30\.0\s+QB2(?!–)/, "with no such scorer nothing changes");
 });
 
@@ -254,7 +223,7 @@ test("unreadable scores: kept as text by the loader, shown as unverified (figure
   t.equal(r.data.scores["1"], "N/A"); t.equal(r.data.scores["2"], undefined, "a blank is no score"); t.equal(r.data.scores["3"], 7.5); t.equal(r.data.scores["4"], "-");
   const sc = clone(FX4.scores); sc["3"] = sc["3"].map((x) => (x.id === ID.purdy ? { id: x.id, score: "N/A" } : x));
   const html = await perf({ scores: sc }), p = text(card(html, ID.purdy));
-  t.match(p, /Tot\. Pts\.\s+—\s+—/); t.match(p, /PPG\s+—\s+—/); t.match(p, /1 score didn’t load, so his season figures aren’t shown\./); t.doesNotMatch(p, /QB\d/, "no season or per-game rank");
+  t.match(p, /Tot\. Pts\.\s+—\s+—/); t.match(p, /PPG\s+—\s+—/); t.doesNotMatch(p, /QB\d/, "no season or per-game rank");
   t.match(text(card(html, ID.shaheed)), /WR66\b/, "his position is known: another position's rank is not widened by him");
   const I = await intel({ scores: sc }), S2 = state({ intel: I, sub: "contracts", profile: { pid: ID.purdy, tab: "perf", all: true }, bd: { v: {}, g: {}, t: { [ID.purdy]: "log" } } });
   t.match((V.app(S2).split('data-act="bdg" data-v="3"')[1] || "").split("</tr>")[0], /<td class="n"><span class="mu" title="This score could not be read">\?<\/span><\/td>/, "the game log says the score could not be read, not a dash");
@@ -292,9 +261,9 @@ test("calendar: MFL's own list of all 32 clubs and the whole season's schedule: 
 
 test("older incomplete games: an unfinished game, a truncated week, an unreadable week and a failed calendar each put a warning under 'Through Week 10' and say why; a clean calendar says nothing more", async () => {
   const warn = /not final|not confirmed complete|could not be read|unverified|does not account|isn’t final|isn’t confirmed complete|Couldn’t confirm which weeks/;
-  const clean = await perf(); t.doesNotMatch(text(clean), warn); t.match(clean, /<div class="card pfh"><b>Through Week 10<\/b>/, "no warning style");
+  const clean = await perf(); t.doesNotMatch(text(clean), warn); t.match(clean, /<div class="card pfh ssc"[^>]*><div class="sshd"><h2>Starter scoring<\/h2><b>Through Week 10<\/b><\/div>/, "no warning style");
   const nfH = await perf({ calFull: calFull((l) => { wkOf(l, 5).matchup[0].gameSecondsRemaining = "900"; }) }), nf = text(nfH);
-  t.match(nf, /Through Week 10/); t.match(nfH, /class="card pfh warnc"/); t.match(nf, /Week 5 isn’t final yet \(\w+ and \w+\)\. Figures may change\./);
+  t.match(nf, /Through Week 10/); t.match(nfH, /class="card pfh ssc warnc"/); t.match(nf, /Week 5 isn’t final yet \(\w+ and \w+\)\. Figures may change\./);
   const cancelled = text(await perf({ calFull: calFull((l) => { const g = wkOf(l, 7).matchup[1]; g.gameSecondsRemaining = "3600"; g.team.forEach((x) => { x.score = ""; }); }) })); t.match(cancelled, /Week 7 isn’t final yet/, "a postponed or cancelled game is not final");
   const tr = text(await perf({ calFull: calFull((l) => { wkOf(l, 3).matchup.shift(); }) })); t.match(tr, /Week 3 isn’t confirmed complete\./);
   const gone = text(await perf({ calFull: calFull((l) => { wkOf(l, 4).matchup = []; }) })); t.match(gone, /Week 4 isn’t confirmed complete\./);
@@ -325,18 +294,17 @@ test("a week's scores read before the schedule that shows it final are not used 
   const scores = clone(FX4.scores); scores["11"] = [{ id: "1", score: "0" }, { id: ID.purdy, score: "28.44" }];
   const caught = LM(); Object.keys(caught.matchups).forEach((c) => { caught.matchups[c].status = "final"; }); caught.season.lastCompleteWeek = 11; caught.teamHistoryThrough = 11;
   const I = await intel({ schedule11: done, scores, lm: caught }), S1 = state({ intel: I });
-  t.match(text(row(body(V.app(S1)), ID.purdy)), /Tot\. Pts\.\s+298\.4/, "read after the schedule: used");
+  t.match(figureText(TV, S1, ID.purdy), /Tot\. Pts\.\s+298\.4/, "read after the schedule: used");
   t.equal(TV.staleScores(S1, 11), false);
   I.scores[11] = Object.assign({}, I.scores[11], { at: I.sched[11].at - 5 }); t.equal(TV.staleScores(S1, 11), true);
-  const stale = text(row(body(V.app(S1)), ID.purdy)); t.match(stale, /Tot\. Pts\.\s+—/, "read before it: no figure is drawn from it"); t.doesNotMatch(stale, /298\.4/);
-  I.scores[11] = Object.assign({}, I.scores[11], { at: I.sched[11].at + 5 }); t.match(text(row(body(V.app(S1)), ID.purdy)), /Tot\. Pts\.\s+298\.4/);
+  const stale = figureText(TV, S1, ID.purdy); t.match(stale, /Tot\. Pts\.\s+—/, "read before it: no figure is drawn from it"); t.doesNotMatch(stale, /298\.4/);
+  I.scores[11] = Object.assign({}, I.scores[11], { at: I.sched[11].at + 5 }); t.match(figureText(TV, S1, ID.purdy), /Tot\. Pts\.\s+298\.4/);
 });
 
 test("position reliability: a scorer whose players-read position disagrees with his roster position is unplaced: no rank for him, wider ranks for every group, and a reason on his row", async () => {
   const pl = FX4.players.map((p) => (p.id === ID.purdy ? Object.assign({}, p, { position: "WR" }) : p));
   const html = await perf({ players: pl }), p = text(card(html, ID.purdy)), s = text(card(html, ID.shaheed));
   t.match(p, /Tot\. Pts\.\s+270\.0\s+—/); t.match(p, /PPG\s+30\.0\s+—/); t.doesNotMatch(p, /QB\d|WR\d/);
-  t.match(html, /aria-label="Tot\. Pts\. rank not available"/, "the dash is labeled for assistive technology");
   t.match(s, /Tot\. Pts\.\s+66\.7\s+WR66–67/, "he could be in any group, so every group widens"); t.match(s, /PPG\s+8\.3\s+WR63–67/);
   t.match(text(card(await perf(), ID.purdy)), /Tot\. Pts\.\s+270\.0\s+QB3\b/, "with agreeing positions nothing changes");
   const I = await intel(), S1 = state({ intel: I }), RD = TV.rankData(S1, TV.perfInput(S1, S1.model.byId ? Object.keys(S1.model.byId) : []));
@@ -348,15 +316,15 @@ test("unreadable scores: one definition (anything but a plain decimal with at mo
   ["a", "b", "c", "d", "e"].forEach((k) => t.equal(typeof r.data.scores[k], "string", k + " is kept as text, never a number")); t.equal(r.data.scores.f, 7.5); t.equal(r.data.scores.g, 7.5); t.equal(r.data.scores.h, -0.5);
   t.equal(r.data.scores.i, undefined, "blank: no score"); t.equal(r.data.scores.j, undefined, "null: no score"); t.equal(r.data.scores.k, "N/A", "an id listed twice stays unreadable if either row is");
   const sc = clone(FX4.scores); sc["3"] = sc["3"].map((x) => (x.id === ID.purdy ? { id: x.id, score: "12.345" } : x));
-  const html = await perf({ scores: sc }), p = row(html, ID.purdy), tx = text(p);
-  t.match(tx, /Tot\. Pts\.\s+—\s+—/); t.match(tx, /1 score didn’t load, so his season figures aren’t shown/);
+  const html = await perf({ scores: sc }), tx = card(html, ID.purdy);
+  t.match(tx, /Tot\. Pts\.\s+—\s+—/);
   const scR = clone(FX4.scores); scR["10"] = scR["10"].map((x) => (x.id === ID.purdy ? { id: x.id, score: "N/A" } : x));
-  const open = text(row(await perf({ scores: scR }, { pf: { s: "pos", open: { [ID.purdy]: true }, res: {} } }), ID.purdy)); t.match(open, /PPG\s+—\s+—/); t.doesNotMatch(open, /QB \d+ of/, "no rank in the opened Breakdown either");
+  const rn = await perf({ scores: scR }), open = card(rn, ID.purdy) + why(rn, ID.purdy); t.match(open, /PPG\s+—\s+—/); t.doesNotMatch(open, /QB \d+ of/, "no rank in its reasons either");
   // the note and the dashes come from the score reads themselves, so they show even when the players read failed
-  const noPl = text(row(await perf({ scores: sc, noPlayers: true }), ID.purdy)); t.match(noPl, /Tot\. Pts\.\s+—\s+—/); t.match(noPl, /1 score didn’t load, so his season figures aren’t shown/);
+  const noPl = card(await perf({ scores: sc, noPlayers: true }), ID.purdy); t.match(noPl, /Tot\. Pts\.\s+—\s+—/);
   // R11: with history one week behind the figures still run through Week 10 (L), so an unreadable Week 10 score withholds his figures exactly as with complete history
   const lm = Object.assign(LM(), histAt(9)); const sc10 = clone(FX4.scores); sc10["10"] = sc10["10"].map((x) => (x.id === ID.purdy ? { id: x.id, score: "N/A" } : x));
-  const h9 = await perf({ lm, scores: sc10 }); t.match(text(h9), /Through Week 10/); t.match(text(card(h9, ID.purdy)), /Tot\. Pts\.\s+—\s+—/); t.match(text(card(h9, ID.purdy)), /1 score didn’t load, so his season figures aren’t shown/);
+  const h9 = await perf({ lm, scores: sc10 }); t.match(text(h9), /Through Week 10/); t.match(text(card(h9, ID.purdy)), /Tot\. Pts\.\s+—\s+—/);
   t.equal(text(card(await perf({ scores: sc10 }), ID.purdy)), text(card(h9, ID.purdy)), "the same card as with complete history");
 });
 
@@ -364,7 +332,7 @@ test("failed calendar read: available totals stay, the screen says 'Game complet
   const sc = clone(FX4.scores); sc["3"] = sc["3"].map((x) => (x.id === ID.purdy ? { id: x.id, score: "12.345" } : x));
   const html = await perf({ failCal: true, scores: sc }), tx = text(html);
   t.match(tx, /Couldn’t confirm which weeks are complete/); t.match(tx, /Through Week 10/);
-  t.match(text(row(html, ID.purdy)), /Tot\. Pts\.\s+—\s+—/, "the unreadable score withholds his figures"); t.match(text(row(html, ID.shaheed)), /Tot\. Pts\.\s+66\.7/, "another player's available totals stay");
+  t.match(card(html, ID.purdy), /Tot\. Pts\.\s+—\s+—/, "the unreadable score withholds his figures"); t.match(card(html, ID.shaheed), /Tot\. Pts\.\s+66\.7/, "another player's available totals stay");
 });
 
 test("season and weekly pool bounds count only competitors who could be in the group: an unreadable RB widens RB ranks, not QB ranks", () => {
@@ -394,13 +362,11 @@ test("exponent and hexadecimal score text end to end: the player's totals, per-g
   const sum = mine.reduce((a, b) => a + b.v, 0), w3 = mine.find((x) => x.w === 3).v;
   for (const bad of ["1e3", "0x10"]) {
     const sc = clone(FX4.scores); sc["3"] = sc["3"].map((x) => (x.id === ID.purdy ? { id: x.id, score: bad } : x));
-    const html = await perf({ scores: sc }, { pf: { f: "all", s: "pos", open: { [ID.purdy]: true }, res: {} } }), tx = text(html), p = text(row(html, ID.purdy));
+    const html = await perf({ scores: sc }), tx = text(html), p = card(html, ID.purdy) + why(html, ID.purdy);
     const total = sum - w3 + (bad === "1e3" ? 1000 : 16), perGame = total / mine.length;
-    [total, perGame].forEach((n) => { const a = n.toFixed(1), b = n.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 }); t.ok(!p.includes(a) && !p.includes(b), bad + ": the value " + a + " is not shown in his row"); if (bad === "1e3") t.ok(!tx.includes(a) && !tx.includes(b), bad + ": the value " + a + " appears nowhere on the screen"); });
-    t.match(p, /Tot\. Pts\.\s+—\s+—/, bad + ": season points withheld"); t.match(p, /PPG\s+—\s+—/, bad + ": per-game withheld"); t.match(p, /1 score didn’t load/);
-    // R6 integration: the opened Breakdown now holds the weekly game log, whose exact weekly rank of a week with a readable score is a different fact and stays
-    t.doesNotMatch(text(row(html, ID.purdy).split('<div class="bdx"')[0]), /QB ?\d+(–\d+)?/, bad + ": no season or per-game rank for him");
-    t.doesNotMatch(text(row(html, ID.purdy)), /QB ?\d+ of|QB ?\d+–\d+/, bad + ": no season or per-game rank (with a pool or a range) anywhere in his card or Breakdown");
+    [total, perGame].forEach((n) => { const a = n.toFixed(1), b = n.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 }); t.ok(!p.includes(a) && !p.includes(b), bad + ": the value " + a + " is not among his figures"); if (bad === "1e3") t.ok(!tx.includes(a) && !tx.includes(b), bad + ": nor anywhere on the screen"); });
+    t.match(p, /Tot\. Pts\.\s+—\s+—/, bad + ": season points withheld"); t.match(p, /PPG\s+—\s+—/, bad + ": per-game withheld");
+    t.doesNotMatch(p, /QB ?\d+(–\d+)?/, bad + ": no season or per-game rank for him");
   }
   // his competitors: he is an unplaced competitor who could be ahead of every QB (not a definite 1,227-point season, and not ignored)
   const sc = clone(FX4.scores); sc["3"] = sc["3"].map((x) => (x.id === ID.purdy ? { id: x.id, score: "1e3" } : x));
@@ -420,70 +386,43 @@ test("exponent and hexadecimal score text end to end: the player's totals, per-g
   t.deepEqual([rw.best, rw.worst, rw.poolHi], [rwClean.best, rwClean.worst, rwClean.poolHi], "other position groups are not affected");
 });
 
-// ============ Keith's Performance decisions (revision of PR B): no filters, compact ranks, one history notice, stacked weekly cells, name = profile ============
+// ============ compact ranks, history, Help ============
 const CSS = fs.readFileSync(path.join(SRC, "styles.css"), "utf8");
 const actives = () => state().model.teams.find((x) => x.id === "0010").players.filter((p) => p.status === "active");
 const noHistLM = () => { const o = LM(); ["teamHistoryState", "teamHistoryReason", "teamHistoryThrough", "teamHistory", "teamHistoryMissing", "teamHistoryConflict", "teamHistoryFirst"].forEach((k) => delete o[k]); return o; };
-const allOpen = () => ({ pf: { s: "pos", open: Object.fromEntries(actives().map((p) => [p.id, true])), res: {} } });
 const count = (s, re) => (s.match(re) || []).length;
 const NOTICE = /PPG ranks aren’t available yet\./g;
 
-test("revised: no All / Starters / Bench filter; every player of the team is listed, grouped by position, each with his own starter indicator", async () => {
-  const html = await perf({}, { pf: { f: "starters", s: "pos", open: {}, res: {} } });   // a leftover filter value changes nothing: the control and its handler are gone
-  t.doesNotMatch(html, /data-act="pff"/); t.doesNotMatch(html, />Starters</); t.doesNotMatch(html, /data-act="pff"[^>]*>All</, "R9: the only All is the position filter's"); t.doesNotMatch(html, /class="lbl">Show</);
-  t.equal(count(html, /data-act="pfx"/g), actives().length, "every active player is listed, starter or not");
-  t.equal(count(html, /<div class="rw pfc">/g), actives().length, "one card each");
-  t.match(text(html), /Starting/); t.match(text(html), /Bench/, "the starter indicator is per player");
-  t.match(html, /class="gh2"><span>QB · /); t.match(html, /class="gh2"><span>WR · /);
-  t.doesNotMatch(fs.readFileSync(path.join(SRC, "app.js"), "utf8"), /"pff"/, "the handler is gone with the control");
-});
-
-test("R6 sort: By position, Tot. Pts., PPG, always the same three; a stored sort from the old screen maps to its new form", async () => {
-  const sorts = (html) => [...html.matchAll(/data-act="pfs" data-v="(\w+)" aria-pressed="(\w+)"/g)].map((m) => [m[1], m[2]]);
-  t.deepEqual(sorts(await perf()), [["pos", "true"], ["tot", "false"], ["ppg", "false"]]);
-  t.deepEqual(sorts(await perf({ lm: noHistLM() })), [["pos", "true"], ["tot", "false"], ["ppg", "false"]], "the same with no team history (no sort needs it)");
-  t.deepEqual(sorts(await perf({}, { pf: { s: "diff", open: {}, res: {} } })).map((x) => x[1]), ["true", "false", "false"], "the old Difference falls back to By position");
-  t.deepEqual(sorts(await perf({}, { pf: { s: "avg", open: {}, res: {} } })).map((x) => x[1]), ["false", "false", "true"], "the old Season average is PPG");
-  const byPpg = await perf({}, { pf: { s: "ppg", open: {}, res: {} } }); t.equal(count(byPpg, /data-act="pfx"/g), actives().length); t.match(text(byPpg), /PPG, highest first/);
-  const ppgs = [...byPpg.matchAll(/<span>PPG<\/span><b>([^<]*)<\/b>/g)].map((m) => (m[1] === "—" ? -1e9 : Number(m[1])));
-  t.deepEqual(ppgs, ppgs.slice().sort((a, b) => b - a), "highest first");
-  const byTot = await perf({}, { pf: { s: "tot", open: {}, res: {} } }), tots = [...byTot.matchAll(/<span>Tot\. Pts\.<\/span><b>([^<]*)<\/b>/g)].map((m) => (m[1] === "—" ? -1e9 : Number(m[1])));
-  t.deepEqual(tots, tots.slice().sort((a, b) => b - a)); t.match(text(byTot), /Tot\. Pts\., highest first/);
-});
-
-test("R6 wording: compact ranks only on the card; no pool, no methodology, no comparison block, no footer explanations; Help carries the definitions", async () => {
-  const html = await perf({}, allOpen()), tx = text(html);
-  actives().forEach((p) => { const c = text(card(html, p.id)); t.doesNotMatch(c, /[A-Z]{1,2} ?\d+(–\d+)? of \d+/, p.name + ": no pool on the card"); });
-  t.doesNotMatch(text(row(html, ID.purdy)), /Tot\. Pts\. rank|PPG rank/, "R8: exact ranks are on the card only; the Breakdown does not repeat them");
-  t.doesNotMatch(text(row(html, ID.purdy)), /QB ?\d+ of \d+/);
+test("wording: no pool, no methodology, no comparison block, no footer explanations; Help carries the definitions", async () => {
+  const html = await perf(), tx = text(html);
+  actives().forEach((p) => { t.doesNotMatch(card(html, p.id), /[A-Z]{1,2} ?\d+(–\d+)? of \d+/, p.name + ": no pool beside the figures"); });
+  t.doesNotMatch(why(html, ID.purdy), /Tot\. Pts\. rank|PPG rank/, "R8: an exact rank needs no reason");
   t.doesNotMatch(tx, /is exact|are placed|is placed|are settled|Best \d+, worst|worst case|a bound, not|unsettled|unplaced|eligib|without a position group/i);
   t.doesNotMatch(tx, /Season points|Per scored game|Season average|Last 3 team games|Recent|Earlier|Difference|Ranges can narrow|Final games only|Comparison through|completed games/, "superseded wording is gone");
-  t.equal(count(html, /class="rcn"|class="cmpl"|class="cells4"|class="stat3"/g), 0, "no comparison block, weekly strip or old stat grid on the main card");
   t.doesNotMatch(tx, /team (Actual )?PPG|Team PPG|PPG \(team\)/i, "no team-level PPG summary (player PPGs are never summed)");
   const help = text(TV.screenHelp(state()));
-  t.match(help, /Tot\. Pts\./); t.match(help, /PPG/); t.match(help, /PPG is points per game scored/); t.match(help, /QB2–4/); t.match(help, /Through Week/); t.match(help, /Projection MFL’s last projection before his game\. None on a bye\./);
+  t.match(help, /Through Week/); t.match(help, /Starter scoring/); t.match(help, /Flex and SuperFlex starters count at their own position/); t.match(help, /season average per scored game/); t.match(help, /RB2–4/);
   t.doesNotMatch(help, /expected-points model/, "Keith 2026-11-29: no system wording on screen; the xFP approval note left Help");
   t.doesNotMatch(help, /worker|endpoint|backend|server|\bAPI\b|PR #/i, "no backend mechanics in Help");
 });
 
 test("R11: team history not available prints NO notice; every eligible player has a (provisional) PPG rank, where complete history also gives one; nothing else changes", async () => {
-  const html = await perf({ lm: noHistLM() }, allOpen()), tx = text(html), top = html.split('data-act="card"')[0], full = await perf({}, allOpen());
+  const html = await perf({ lm: noHistLM() }), tx = text(html), full = await perf();
   t.equal(count(tx, NOTICE), 0, "no notice"); t.doesNotMatch(tx, /Team history|PPG ranks aren’t available/);
-  t.match(top, /<div class="card pfh"><b>Through Week 10<\/b>/, "Through Week N, once, in the same card");
+  t.match(html, /<div class="card pfh ssc"[^>]*><div class="sshd"><h2>Starter scoring<\/h2><b>Through Week 10<\/b>/, "Through Week N, once, in the card’s heading");
   t.equal(count(html, /Through Week/g), 1); t.equal(count(html, /Comparison through Week/g), 0);
-  const rank = (h, id) => (text(card(h, id)).match(/PPG\s+\S+\s+(\S+)/) || [])[1];
+  const rank = (h, id) => (card(h, id).match(/PPG\s+\S+\s+(\S+)/) || [])[1];
   let ranked = 0;
-  actives().forEach((p) => { const c = text(card(html, p.id)); t.doesNotMatch(c, /history|Recent|Earlier/i, p.name); t.equal(/^[A-Z]+\d/.test(rank(html, p.id)), /^[A-Z]+\d/.test(rank(full, p.id)), p.name + ": a rank exactly where complete history gives one (the value can differ: a provisional rank counts rivals on their current clubs, e.g. Shaheed WR62 here, WR63–66 with history)"); if (/^[A-Z]+\d/.test(rank(html, p.id))) ranked++; });
+  actives().forEach((p) => { const c = card(html, p.id); t.doesNotMatch(c, /history|Recent|Earlier/i, p.name); t.equal(/^[A-Z]+\d/.test(rank(html, p.id)), /^[A-Z]+\d/.test(rank(full, p.id)), p.name + ": a rank exactly where complete history gives one (the value can differ: a provisional rank counts rivals on their current club)"); if (/^[A-Z]+\d/.test(rank(html, p.id))) ranked++; });
   t.ok(ranked >= 25, ranked + " of this team's active players have a PPG rank");
   t.equal(rank(html, "15282"), "—", "DeVonta Smith has too few scores for a rank (a rule, not a missing history)");
-  const p = text(card(html, ID.purdy));
+  const p = card(html, ID.purdy);
   t.match(p, /Tot\. Pts\.\s+270\.0\s+QB3\b/); t.match(p, /PPG\s+30\.0\s+QB2\b/); t.match(p, /9 scored games/);
-  t.match(text(html), /PPG rank basis Provisional/, "each opened Breakdown says the basis (Breakdown only; the card stays plain)"); t.doesNotMatch(text(top), /Provisional/);
   const f = text(await perf({ lm: noHistLM(), failCal: true })); t.match(f, /Couldn’t confirm which weeks are complete/); t.equal(count(f, NOTICE), 0);
   t.equal(count(text(await perf()), NOTICE), 0, "history available: no notice");
-  const mal = LM(); mal.teamHistoryThrough = 13; const mh = text(await perf({ lm: mal }, allOpen()));
-  t.equal(count(mh, /Team history unavailable/g), 0, "a history the screen does not believe prints no line either"); t.equal(count(mh, NOTICE), 0); t.match(mh, /Through Week 10/);
-  t.match(mh, /PPG\s+30\.0\s+QB2\b/, "and Purdy's rank is the provisional one");
+  const mal = LM(); mal.teamHistoryThrough = 13; const mh = await perf({ lm: mal });
+  t.equal(count(text(mh), /Team history unavailable/g), 0, "a history the screen does not believe prints no line either"); t.equal(count(text(mh), NOTICE), 0); t.match(text(mh), /Through Week 10/);
+  t.match(card(mh, ID.purdy), /PPG\s+30\.0\s+QB2\b/, "and Purdy's rank is the provisional one");
 });
 
 // an independent computation of the weekly position rank, from the recorded files only (nothing from the code under test)
@@ -507,19 +446,6 @@ test("weekly position rank (kept for the game log): equals an independent comput
   t.equal(RD.weekRank(10, ID.purdy), "QB4"); t.equal(RD.weekRank(11, ID.purdy), "", "never past W*");
   const big = clone(FX4.scores); Object.keys(big).forEach((w) => { if (Number(w) <= 10) big[w] = big[w].concat([{ id: "99999", score: "199.5" }]); });
   const RB = await rdOf({ scores: big }); actives().forEach((p) => { for (let w = 1; w <= 10; w++) t.equal(RB.weekRank(w, p.id), "", "an unplaceable scorer above everyone: nothing is exact"); });
-});
-
-test("R6: the name opens the profile; a separate quiet 'Breakdown' text control (44 px) opens the breakdown in place; no button inside a button", async () => {
-  const closed = await perf({}, { pf: { s: "pos", open: {}, res: {} } }), opened = await perf({}, { pf: { s: "pos", open: { [ID.purdy]: true }, res: {} } }), nm = state().model.byId[ID.purdy].name;
-  const nmb = new RegExp('<button class="nmb" data-act="card" data-pid="' + ID.purdy + '" aria-label="Open ' + nm + ' profile"><span class="l1">' + nm + " ");
-  const tog = (open) => new RegExp('<button class="link pfb" data-act="pfx" data-v="' + ID.purdy + '" aria-expanded="' + open + '" aria-label="' + (open ? "Hide" : "Show") + " breakdown for " + nm + '">Breakdown ' + (open ? "▾" : "▸") + "</button>");
-  t.match(closed, nmb); t.match(closed, tog(false)); t.match(opened, tog(true)); t.match(opened, nmb);
-  t.ok(closed.search(nmb) < closed.search(tog(false)), "the name button comes first");
-  t.equal(nested(opened), 0, "no button inside a button"); t.doesNotMatch(text(row(opened, ID.purdy).split('<div class="det')[1] || ""), /Open .* profile|’s profile/, "no redundant profile link inside the Breakdown");
-  t.match(row(opened, ID.purdy), /<div class="det pfbd">/, "the Breakdown opens inside the card"); t.doesNotMatch(row(closed, ID.purdy), /class="det/);
-  t.doesNotMatch(closed, /class="btn[^"]*"[^>]*data-act="pfx"/, "not a large button");
-  t.match(CSS, /\.nmb\{[^}]*min-height:44px/); t.match(CSS, /\.pfb\{[^}]*min-height:44px/);
-  t.equal(count(closed, /<button class="nmb"/g), actives().length); t.equal(count(closed, /<a /g), 0);
 });
 
 run("mobile2027_performance_prb");

@@ -270,9 +270,7 @@ function boot({ data, bundle, fetchImpl, hash = "" } = {}) {
     (listeners.click || []).forEach((fn) => fn({ target: { closest: () => el } }));
     await tick(n);
   };
-  // R8: typing in Team › Performance "Search players" (the stub page has no #pflist, so the page takes its full-redraw path)
-  const type = async (value, n = 20) => { (listeners.input || []).forEach((fn) => fn({ target: { id: "pfq", value } })); await tick(n); };
-  return { ctx, net, click, type, html: () => appEl.innerHTML, misses: () => Array.from(ctx.UPS2027.recorded.misses), location };   // Array.from: the page's arrays belong to another realm, which a strict deepEqual would refuse
+  return { ctx, net, click, html: () => appEl.innerHTML, misses: () => Array.from(ctx.UPS2027.recorded.misses), location };   // Array.from: the page's arrays belong to another realm, which a strict deepEqual would refuse
 }
 const TROUBLE = /Couldn’t load this|Couldn’t read the league data|could not be read|couldn’t be loaded|couldn’t load|Not in the recorded|Couldn’t load|didn’t load|Couldn’t confirm which weeks/;
 const FIRST = BUNDLE.routes[ROSTER_ROUTE].teams[0];
@@ -320,30 +318,22 @@ test("ZERO NETWORK: every screen of the real app is tapped through with fetch, X
   ok("contract sorts and rows");
   // Performance
   await a.click({ "data-act": "sub", "data-v": "performance" }, 150);
-  t.match(a.html(), /<div class="card pfh[^"]*"><b>Through Week 10<\/b>/); t.match(a.html(), /<span>Tot\. Pts\.<\/span><b>\d/, "season figures draw from the recorded weekly scores");
+  t.match(a.html(), /<div class="card pfh ssc[^"]*"><div class="sshd"><h2>Starter scoring<\/h2><b>Through Week 10<\/b>/);
+  t.match(a.html(), /class="ssrow" data-act="sspos"/, "position figures draw from the recorded lineups");
+  const groups = [...a.html().matchAll(/class="ssrow" data-act="sspos" data-v="([A-Z]+)"/g)].map((m) => m[1]);
+  t.deepEqual(groups.slice().sort(), ["DB", "DL", "LB", "PK", "PN", "QB", "RB", "TE", "WR"], "one row per position");
   ok("performance");
-  for (const s of ["tot", "ppg", "pos"]) await a.click({ "data-act": "pfs", "data-v": s });
-  const pf = /data-act="pfx" data-v="(\d+)"/.exec(a.html()); t.ok(pf, "performance rows");
-  await a.click({ "data-act": "pfx", "data-v": pf[1] }, 150); t.match(a.html(), /data-act="pfx" data-v="\d+" aria-expanded="true"/);
-  t.match(a.html(), /data-bdpid="\d+"/, "the main card's Breakdown opens the game log");
-  // R7: the default team's players have recorded game stats: the Breakdown draws its views from the recording (no "not in this recording" line)
-  t.doesNotMatch(a.html(), /Game stats aren’t in this recording/, "R7: recorded game stats are shown");
-  await a.click({ "data-act": "bdt", "data-v": "log", "data-pid": pf[1] }, 20); t.match(a.html(), /data-act="bdv"/, "the Breakdown's views (Game log tab, R8)");
-  // xFP and Over Expectations stay Not Available on every card (the lock), and the projection slot is week-labeled
-  const cards = a.html().split('data-act="pfx"').length - 1;
+  for (const g of groups) await a.click({ "data-act": "sspos", "data-v": g }, 60);
+  t.equal((a.html().match(/class="ssrow" data-act="sspos" data-v="\w+" aria-expanded="true"/g) || []).length, 9, "every position opens in place");
+  const players = (a.html().match(/<button class="ssr" data-act="card"/g) || []).length;
+  t.ok(players > 20, "player rows drawn (" + players + ")");
   t.doesNotMatch(a.html(), /xFP PPG|Over Expectations/, "no xFP line and no value anywhere without the copy (A-05)");
-  t.ok(cards > 5, "performance cards drawn (" + cards + ")");
-  ok("performance sorts and rows");
-  // R8: Search players narrows THIS team's cards by name, with no request; a miss says "No players match"; clearing it restores every card
-  t.match(a.html(), /<label class="lbl" for="pfq">Search players<\/label><input id="pfq" class="pfq" type="search"/, "the labeled search box");
-  const first = /data-act="card" data-pid="\d+" aria-label="Open ([A-Za-z]+)[^"]* profile"/.exec(a.html()), frag = first[1].slice(0, 4).toLowerCase();
-  await a.type(frag);
-  const hits = a.html().split('data-act="pfx"').length - 1;
-  t.ok(hits >= 1 && hits < cards, "'" + frag + "' leaves " + hits + " of " + cards + " cards"); t.match(a.html(), new RegExp('aria-label="Open ' + first[1])); t.match(a.html(), new RegExp('id="pfq"[^>]*value="' + frag + '"'));
-  for (const s of ["tot", "pos"]) { await a.click({ "data-act": "pfs", "data-v": s }); t.equal(a.html().split('data-act="pfx"').length - 1, hits, "the search holds under the " + s + " sort"); }
-  await a.type("zzqq"); t.match(a.html(), /No players match/); t.equal(a.html().split('data-act="pfx"').length - 1, 0);
-  await a.type(""); t.equal(a.html().split('data-act="pfx"').length - 1, cards, "cleared: every card is back"); t.doesNotMatch(a.html(), /No players match/);
-  ok("performance search");
+  t.doesNotMatch(a.html(), /NaN|undefined|\[object/);
+  ok("performance positions");
+  const first = /<button class="ssr" data-act="card" data-pid="(\d+)" data-tab="perf" data-x="1"/.exec(a.html());
+  await a.click({ "data-act": "card", "data-pid": first[1], "data-tab": "perf", "data-x": "1" }, 100);
+  t.match(a.html(), /role="dialog"/); t.match(a.html(), /data-act="ptab" data-v="perf" aria-selected="true"|aria-selected="true"[^>]*data-v="perf"/, "a tap on a player opens his card on Stats");
+  await a.click({ "data-act": "close" }); ok("player from Performance");
   // a profile and its tabs, including the game log and the earlier weeks
   const pid = FIRST.players[0].id;
   await a.click({ "data-act": "card", "data-pid": pid }, 60); t.match(a.html(), /role="dialog"/); t.match(a.html(), /Player profile/);
@@ -360,9 +350,9 @@ test("ZERO NETWORK: every screen of the real app is tapped through with fetch, X
   t.ok(views.length >= 2, "his views: " + views.join(", "));
   for (const v of views) { await a.click({ "data-act": "bdv", "data-v": v, "data-pid": pid }, 20); t.match(a.html(), new RegExp('data-act="bdv" data-v="' + v + '" data-pid="' + pid + '" aria-pressed="true"'), "view " + v); ok("breakdown view " + v); }
   await a.click({ "data-act": "bdg", "data-v": "10", "data-pid": pid }, 30); t.match(a.html(), /<tr class="bdd">/); ok("breakdown game detail");
-  // R7 wiring: the detail names the capture window, the season rollup ranks from the recorded Week-10 pool, the projection comes from the recording
+  // R7 wiring: the detail names the capture window, the season rollup ranks from the recorded Week-10 pool (projections are drawn on Roster, not here)
   t.match(a.html(), /Game stats through Week \d+, recorded Sun 10:13–10:14 PM ET/, "the game detail shows the capture time, not the serve time");
-  t.match(a.html(), /Week 11 Proj\./, "the projection slot is drawn"); t.doesNotMatch(a.html(), /MFL projection, captured|Frozen at kickoff/, "R8: no capture explanation on screen"); t.doesNotMatch(a.html(), /<span>xFP PPG<\/span><b>(?!<span class="na">Not Available)/, "xFP stays Not Available in the profile");
+  t.doesNotMatch(a.html(), /MFL projection, captured|Frozen at kickoff/, "R8: no capture explanation on screen"); t.doesNotMatch(a.html(), /<span>xFP PPG<\/span><b>(?!<span class="na">Not Available)/, "xFP stays Not Available in the profile");
   await a.click({ "data-act": "ptab", "data-v": "more" }); await a.click({ "data-act": "ptab", "data-v": "sched" }); await a.click({ "data-act": "ptab", "data-v": "contract" });
   await a.click({ "data-act": "tog", "data-v": "cut" }); ok("profile tabs");
   await a.click({ "data-act": "close" });

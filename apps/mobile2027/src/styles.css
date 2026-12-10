@@ -249,19 +249,10 @@ button:focus-visible,.sheet:focus-visible{outline:3px solid var(--fc);outline-of
 .xb code{display:block;font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere;white-space:pre-wrap}
 .lbl{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mu);margin:6px 0 2px}
 .chs{display:flex;flex-wrap:wrap;gap:6px}
-/* R8: Team › Performance "Search players": 16px text so iOS does not zoom on focus, a 44px target */
-.pfs .lbl{display:block}
+/* a text field: 16px so iOS does not zoom on focus, a 44px target (the trade notes use it) */
 .pfq{display:block;width:100%;min-height:44px;padding:0 12px;border:1.5px solid var(--bs);border-radius:10px;background:var(--sf);color:var(--tx);font:16px/1.2 var(--fb);-webkit-appearance:none;appearance:none}
 .pfq::placeholder{color:var(--mu);opacity:1}
 .pfq:focus-visible{outline:3px solid var(--fc);outline-offset:1px}
-.pflist{display:flex;flex-direction:column;gap:8px}
-/* R9: the position filter chips (All · QB … DB), 44px targets, two rows at most on a 320px phone; "Search other teams" and its rows */
-.pfpos{gap:6px 5px}
-.pfpos .ch{min-width:44px;padding:0 9px}
-.xtb{margin-top:8px}
-.xtp{margin:6px 0 8px}
-.xtr{padding:0 2px 6px}
-.xtr .xtt{color:var(--tx);font-weight:600}
 .ch{min-height:44px;padding:0 12px;border-radius:999px;border:1.5px solid var(--bs);background:transparent;font-size:13px;color:var(--tx)}
 .ch[aria-pressed="true"]{background:var(--ac);color:var(--on);border-color:var(--ac);font-weight:700}
 .lg{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--bd);padding:5px 0;font-size:13px}
@@ -429,23 +420,64 @@ button.btnrow{cursor:pointer}
 /* (spacer 9) */
 /* (spacer 10) */
 /* ===== R6 PERFORMANCE REVISIONS: performance rules go between this line and the matching end line ===== */
-/* r6p: the main player card (header line, primary pair, model pair, projection + quiet Breakdown). r6g appends breakdown rules at the bottom. */
-.pfh b{font-size:15px}
-.pfc{padding:0 2px 8px}
-.pfm{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;font-size:12px;color:var(--mu);margin:0 0 4px}
-.pfm .fl{display:inline-flex;flex-wrap:wrap;gap:4px}
-.pf1,.pf2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.pfv{min-width:0}
-.pfv span{display:block;color:var(--mu);font-size:12px;line-height:16px}
-.pfv b{display:inline;font-variant-numeric:tabular-nums}
-.pfv em{font-style:normal;font-variant-numeric:tabular-nums;color:var(--mu);font-size:13px;margin-left:6px;white-space:nowrap}
-.pf1 .pfv b{font-size:22px;line-height:26px}
-.pf2{margin-top:4px}
-.pf2 .pfv b{font-size:15px;line-height:20px}
-.pfv .na,.pf3 .na{color:var(--mu);font-weight:600;font-size:13px}
-.pf3{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px;font-size:12px;color:var(--mu)}
-.pfp{min-width:0}
-.pfb{min-height:44px;padding:0 2px;font-size:13px;white-space:nowrap}
+/* Team › Performance, starter scoring: one card ("Through Week N" in its heading), one row per position, and the players behind an opened position */
+.ssc{padding:8px}
+.sshd{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:2px 4px}
+.card .sshd h2{margin:0}
+.sshd b{font-size:13px;white-space:nowrap}.ssnotes{padding:0 4px 4px}
+.ssnote{padding:0 4px 2px}
+.sscols,.ssrow{display:grid;grid-template-columns:32px minmax(0,1fr) minmax(0,1fr) 10px;column-gap:5px;align-items:center}
+.sscols{padding:0 4px 2px;font-size:12px;font-weight:700;color:var(--mu);white-space:nowrap}
+.sscols .sss,.sscols .ssl,.ssrow .sss,.ssrow .ssl{text-align:right}
+.ssrow{width:100%;min-height:44px;padding:2px 4px;border:0;border-top:1px solid var(--bd);background:transparent;color:var(--tx);text-align:left;font:inherit}
+.ssrow[aria-expanded="true"]{background:var(--s2)}
+.sstot{display:grid;grid-template-columns:minmax(0,1fr) auto 10px;column-gap:6px;align-items:center;width:100%;min-height:44px;padding:2px 4px;border:0;border-top:1px solid var(--bd);border-bottom:1px solid var(--bd);background:var(--s2);color:var(--tx);text-align:left;font:inherit;font-size:13px}
+.sstl{font-weight:700}.sstv{font-variant-numeric:tabular-nums;white-space:nowrap}.sstv b{font-size:15px}
+.sstotno{padding:0 4px 4px}
+.ssx .sscmpbtn{margin:8px 0;justify-content:space-between;text-align:left;font-weight:800}
+.sscmpbtn .chev{font-size:22px;line-height:1}
+.sheet.sscmps{max-height:96%;gap:6px}
+.sheet.sscmps>*{flex-shrink:0}
+.sscmpl b{color:var(--tx)}
+.lgt.sscmpt td{height:28px;min-height:28px;padding:3px 4px}
+.lgt.sscmpt tr.lgme td{font-weight:800}
+.ssrk{display:block;white-space:nowrap;line-height:20px;font-variant-numeric:tabular-nums}
+.ssrk b,.sss>b,.ssl>b{font-size:15px}.ssrk small{font-size:12px;color:var(--mu)}
+.ssrow em{display:block;font-style:normal;font-size:13px;line-height:17px;font-variant-numeric:tabular-nums}
+.ssgo{color:var(--ac);font-size:13px;text-align:right}
+.ssx{margin:0 -8px;padding:4px 8px 8px;background:var(--s2);border-top:1px solid var(--bd)}
+.sssum{width:100%;border-collapse:collapse;margin:0 0 8px;font-size:13px;font-variant-numeric:tabular-nums}
+.sssum th,.sssum td{padding:3px 4px;border-bottom:1px solid var(--bd);text-align:right;vertical-align:middle}
+.sssum thead th{font-size:12px;color:var(--mu);font-weight:700}
+.sssum th:first-child{text-align:left}.sssum tbody th small{display:block;font-size:12px;font-weight:400;color:var(--mu)}
+.sssum td.n{font-size:17px;font-weight:700}
+.sshead,.ssr{display:grid;grid-template-columns:minmax(0,1fr) 44px 150px;column-gap:6px;align-items:center}
+.sshead{padding:0 4px 2px;font-size:12px;font-weight:700;color:var(--mu)}
+.sshead .ssg{text-align:right}
+.ssws{display:grid;grid-template-columns:repeat(4,36px);column-gap:2px}
+.sshead .ssws span{text-align:center}
+.ssr{width:100%;min-height:52px;padding:4px;border:0;border-top:1px solid var(--bd);background:var(--sf);color:var(--tx);text-align:left;font:inherit}
+.ssn{min-width:0}
+.ssnm{display:block;font-size:13px;font-weight:700;line-height:17px;overflow-wrap:anywhere}
+.ssr .ssn small{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;font-size:12px;color:var(--mu)}
+.ssst{display:flex;flex-wrap:wrap;column-gap:10px;flex-basis:100%;font-variant-numeric:tabular-nums}.ssst span{white-space:nowrap}
+.ssxfp{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12px;color:var(--mu)}.ssxfp b{color:var(--tx);font-variant-numeric:tabular-nums}
+.ssg{text-align:right;font-variant-numeric:tabular-nums}
+.ssr .ssg b{display:block;font-size:15px}.ssr .ssg small{display:block;font-size:12px;color:var(--mu)}
+.sswk{display:flex;align-items:center;justify-content:center;gap:4px;min-height:30px;border:1.5px solid transparent;border-radius:6px;font-size:13px;font-variant-numeric:tabular-nums}
+.sswk i{display:none;font-style:normal;font-size:12px;color:var(--mu)}
+.sswk b{font-weight:400}.sswk.nv b{color:var(--mu)}
+.sswk.st{border-color:var(--tx)}.sswk.st b{font-weight:700;color:var(--tx)}
+.sskey{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:6px 4px 0;font-size:12px;color:var(--mu)}
+.sskey .sswk{display:inline-flex;min-height:20px;min-width:30px;margin-right:4px}
+/* a narrow phone: the name and PPG on one line, the four weeks under them, each with its week */
+@media (max-width:359px){
+  .sscols,.ssrow{grid-template-columns:30px minmax(0,1fr) minmax(0,1fr) 8px;column-gap:3px}
+  .sshead{display:none}
+  .ssr{grid-template-columns:minmax(0,1fr) 52px;row-gap:4px}
+  .ssr .ssws{grid-column:1/-1;grid-template-columns:repeat(4,minmax(0,1fr))}
+  .ssr .sswk i{display:inline}
+}
 /* --- r6g: the Breakdown (season stats, game log, game detail); main-card rules are above this line --- */
 .bdx{display:flex;flex-direction:column;gap:6px}
 .bdsum{font-size:13px;color:var(--mu)}.bdsum b{color:var(--tx)}
@@ -488,8 +520,6 @@ button.btnrow{cursor:pointer}
 .bdt .bdin .kv{grid-template-columns:auto minmax(0,1fr)}
 .bdt .bdin .kv.bdk{grid-template-columns:minmax(0,1fr) auto;gap:2px 12px}
 .bdt .bdin .kv.bdk span{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-/* --- r6i: the Breakdown opened inside a main card: no card-in-a-card around the season stats (the card already frames it) --- */
-.pfbd .bdr{border:0;background:transparent;padding:0 0 2px;border-radius:0}
 /* ===== end R6 PERFORMANCE ===== */
 
 /* R13 F3: the lineup result pop-up, mirroring site/shared/lineup_result_modal.js in the skin's own colors (--ok green, --cr red, --wn amber) */

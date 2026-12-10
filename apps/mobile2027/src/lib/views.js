@@ -873,10 +873,10 @@
     }).join("") + "</div>";
     if (S.load.core === "loading") body = '<div class="card rows" aria-busy="true">' + skeletonRows(7) + '</div><div class="mu ctr sm">Loading the league…</div>';
     else if (S.load.core === "error" || !S.model) body = '<div class="card hl"><h2>Roster</h2><div class="big2"><b>Couldn’t load the league. Try again.</b></div><button class="btn pri blk" data-act="retry">Try again</button></div>';
-    else if ((S.sub === "contracts" || S.sub === "performance") && !R.lineupCoherence(S, team(S)).ok) body = teamPicker(team(S)) + countsLine(team(S), S.model.limits) + dataUnavailableCard(S, team(S), R.lineupCoherence(S, team(S)));
+    else if ((S.sub === "contracts" || S.sub === "performance") && !R.lineupCoherence(S, team(S)).ok) body = teamPicker(team(S)) + (S.sub === "contracts" ? countsLine(team(S), S.model.limits) : "") + dataUnavailableCard(S, team(S), R.lineupCoherence(S, team(S)));
     // Contracts (Keith 2026-11-29 "let's have contracts up with actions. We don't need a separate bucket."): live targets put each player's open actions on his row
     else if (S.sub === "contracts") { var cxa = S.cxUi && S.cx ? S.cxUi.teamActions(S, team(S)) : null; body = teamPicker(team(S)) + countsLine(team(S), S.model.limits) + (cxa ? cxa.head : "") + TV.contractsBody(S, cxa); }
-    else if (S.sub === "performance") body = teamPicker(team(S)) + countsLine(team(S), S.model.limits) + TV.performanceBody(S);
+    else if (S.sub === "performance") body = teamPicker(team(S)) + TV.performanceBody(S);
     else if (S.sub === "trades" && TRUI) return TRUI.screen(S, { header: function () { return ""; }, scroller: function (top, inner) { return scroller(header("Team", asOfLine(S)) + tabs, inner); } });
     else if (S.sub === "cap") body = later("Cap & picks", "Not in this preview. Cap space is left out on purpose until it can be checked against the Front Office number.");
     else body = rosterBody(S);
@@ -1334,6 +1334,7 @@
     else if (!on && S.tab === "league" && SV && S.sheet === "ltape") layer = SV.tapeSheet(S);
     else if (!on && S.tab === "league" && SV && S.sheet === "help") layer = SV.helpSheet(S);
     else if (!on && S.sheet === "teams" && S.model) layer = teamSheet(S);
+    else if (!on && S.sheet === "sscmp" && S.model && S.pf && S.pf.cmp) layer = TV.compareSheet(S);   // Team › Performance's league comparisons
     else if (!on && S.sheet === "capall" && S.model) layer = TV.capAllSheet(S);   // Cap & picks (Keith 2026-11-29 "1")
     else if (!on && S.sheet === "weeks" && S.model) layer = weekSheet(S);
     else if (!on && S.sheet === "help" && S.model) layer = helpSheet(S);
