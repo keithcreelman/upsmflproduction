@@ -1,0 +1,701 @@
+{
+ "_note": "Public counts only (no player rows): nflverse pfr_advstats advstats_week_def_2026.csv rows per team-game and nflverse snap_counts defenders with defense_snaps>0 per team-game, weeks 11-13, read 2026-12-09T09:00Z. Schedule from nflverse/nfldata games.csv.",
+ "games": [
+  {
+   "away_team": "IND",
+   "defenders_by_team": {
+    "HOU": 18,
+    "IND": 20
+   },
+   "game_id": "2026_11_IND_HOU",
+   "gameday": "2026-11-19",
+   "gametime": "20:15",
+   "home_team": "HOU",
+   "result": "23",
+   "rows_by_team": {
+    "HOU": 12,
+    "IND": 14
+   },
+   "week": 11
+  },
+  {
+   "away_team": "MIA",
+   "defenders_by_team": {
+    "BUF": 24,
+    "MIA": 21
+   },
+   "game_id": "2026_11_MIA_BUF",
+   "gameday": "2026-11-22",
+   "gametime": "13:00",
+   "home_team": "BUF",
+   "result": "17",
+   "rows_by_team": {
+    "BUF": 21,
+    "MIA": 14
+   },
+   "week": 11
+  },
+  {
+   "away_team": "BAL",
+   "defenders_by_team": {
+    "BAL": 21,
+    "CAR": 20
+   },
+   "game_id": "2026_11_BAL_CAR",
+   "gameday": "2026-11-22",
+   "gametime": "13:00",
+   "home_team": "CAR",
+   "result": "2",
+   "rows_by_team": {
+    "BAL": 17,
+    "CAR": 12
+   },
+   "week": 11
+  },
+  {
+   "away_team": "NO",
+   "defenders_by_team": {
+    "CHI": 19,
+    "NO": 18
+   },
+   "game_id": "2026_11_NO_CHI",
+   "gameday": "2026-11-22",
+   "gametime": "13:00",
+   "home_team": "CHI",
+   "result": "8",
+   "rows_by_team": {
+    "CHI": 13,
+    "NO": 12
+   },
+   "week": 11
+  },
+  {
+   "away_team": "TEN",
+   "defenders_by_team": {
+    "DAL": 24,
+    "TEN": 20
+   },
+   "game_id": "2026_11_TEN_DAL",
+   "gameday": "2026-11-22",
+   "gametime": "13:00",
+   "home_team": "DAL",
+   "result": "21",
+   "rows_by_team": {
+    "DAL": 20,
+    "TEN": 16
+   },
+   "week": 11
+  },
+  {
+   "away_team": "TB",
+   "defenders_by_team": {
+    "DET": 22,
+    "TB": 23
+   },
+   "game_id": "2026_11_TB_DET",
+   "gameday": "2026-11-22",
+   "gametime": "13:00",
+   "home_team": "DET",
+   "result": "10",
+   "rows_by_team": {
+    "DET": 14,
+    "TB": 15
+   },
+   "week": 11
+  },
+  {
+   "away_team": "ARI",
+   "defenders_by_team": {
+    "ARI": 20,
+    "KC": 22
+   },
+   "game_id": "2026_11_ARI_KC",
+   "gameday": "2026-11-22",
+   "gametime": "13:00",
+   "home_team": "KC",
+   "result": "27",
+   "rows_by_team": {
+    "ARI": 15,
+    "KC": 17
+   },
+   "week": 11
+  },
+  {
+   "away_team": "PIT",
+   "defenders_by_team": {
+    "PHI": 20,
+    "PIT": 19
+   },
+   "game_id": "2026_11_PIT_PHI",
+   "gameday": "2026-11-22",
+   "gametime": "13:00",
+   "home_team": "PHI",
+   "result": "3",
+   "rows_by_team": {
+    "PHI": 15,
+    "PIT": 14
+   },
+   "week": 11
+  },
+  {
+   "away_team": "NYJ",
+   "defenders_by_team": {
+    "LAC": 22,
+    "NYJ": 18
+   },
+   "game_id": "2026_11_NYJ_LAC",
+   "gameday": "2026-11-22",
+   "gametime": "16:05",
+   "home_team": "LAC",
+   "result": "-3",
+   "rows_by_team": {
+    "LAC": 12,
+    "NYJ": 14
+   },
+   "week": 11
+  },
+  {
+   "away_team": "LV",
+   "defenders_by_team": {
+    "DEN": 18,
+    "LV": 19
+   },
+   "game_id": "2026_11_LV_DEN",
+   "gameday": "2026-11-22",
+   "gametime": "16:25",
+   "home_team": "DEN",
+   "result": "14",
+   "rows_by_team": {
+    "DEN": 15,
+    "LV": 12
+   },
+   "week": 11
+  },
+  {
+   "away_team": "JAX",
+   "defenders_by_team": {
+    "JAX": 18,
+    "NYG": 20
+   },
+   "game_id": "2026_11_JAX_NYG",
+   "gameday": "2026-11-22",
+   "gametime": "16:25",
+   "home_team": "NYG",
+   "result": "5",
+   "rows_by_team": {
+    "JAX": 12,
+    "NYG": 17
+   },
+   "week": 11
+  },
+  {
+   "away_team": "MIN",
+   "defenders_by_team": {
+    "MIN": 23,
+    "SF": 21
+   },
+   "game_id": "2026_11_MIN_SF",
+   "gameday": "2026-11-22",
+   "gametime": "20:20",
+   "home_team": "SF",
+   "result": "25",
+   "rows_by_team": {
+    "MIN": 16,
+    "SF": 19
+   },
+   "week": 11
+  },
+  {
+   "away_team": "CIN",
+   "defenders_by_team": {
+    "CIN": 19,
+    "WAS": 20
+   },
+   "game_id": "2026_11_CIN_WAS",
+   "gameday": "2026-11-23",
+   "gametime": "20:15",
+   "home_team": "WAS",
+   "result": "2",
+   "rows_by_team": {
+    "CIN": 14,
+    "WAS": 14
+   },
+   "week": 11
+  },
+  {
+   "away_team": "GB",
+   "defenders_by_team": {
+    "GB": 18,
+    "LA": 20
+   },
+   "game_id": "2026_12_GB_LA",
+   "gameday": "2026-11-25",
+   "gametime": "20:00",
+   "home_team": "LA",
+   "result": "13",
+   "rows_by_team": {
+    "GB": 1,
+    "LA": 1
+   },
+   "week": 12
+  },
+  {
+   "away_team": "CHI",
+   "defenders_by_team": {
+    "CHI": 19,
+    "DET": 21
+   },
+   "game_id": "2026_12_CHI_DET",
+   "gameday": "2026-11-26",
+   "gametime": "13:00",
+   "home_team": "DET",
+   "result": "-4",
+   "rows_by_team": {
+    "DET": 3
+   },
+   "week": 12
+  },
+  {
+   "away_team": "PHI",
+   "defenders_by_team": {
+    "DAL": 20,
+    "PHI": 20
+   },
+   "game_id": "2026_12_PHI_DAL",
+   "gameday": "2026-11-26",
+   "gametime": "16:30",
+   "home_team": "DAL",
+   "result": "-1",
+   "rows_by_team": {
+    "DAL": 5,
+    "PHI": 3
+   },
+   "week": 12
+  },
+  {
+   "away_team": "KC",
+   "defenders_by_team": {
+    "BUF": 20,
+    "KC": 22
+   },
+   "game_id": "2026_12_KC_BUF",
+   "gameday": "2026-11-26",
+   "gametime": "20:20",
+   "home_team": "BUF",
+   "result": "3",
+   "rows_by_team": {
+    "BUF": 1,
+    "KC": 3
+   },
+   "week": 12
+  },
+  {
+   "away_team": "DEN",
+   "defenders_by_team": {
+    "DEN": 18,
+    "PIT": 17
+   },
+   "game_id": "2026_12_DEN_PIT",
+   "gameday": "2026-11-27",
+   "gametime": "15:00",
+   "home_team": "PIT",
+   "result": "22",
+   "rows_by_team": {
+    "DEN": 1,
+    "PIT": 2
+   },
+   "week": 12
+  },
+  {
+   "away_team": "NO",
+   "defenders_by_team": {
+    "CIN": 20,
+    "NO": 18
+   },
+   "game_id": "2026_12_NO_CIN",
+   "gameday": "2026-11-29",
+   "gametime": "13:00",
+   "home_team": "CIN",
+   "result": "10",
+   "rows_by_team": {
+    "CIN": 16,
+    "NO": 14
+   },
+   "week": 12
+  },
+  {
+   "away_team": "BAL",
+   "defenders_by_team": {
+    "BAL": 20,
+    "HOU": 16
+   },
+   "game_id": "2026_12_BAL_HOU",
+   "gameday": "2026-11-29",
+   "gametime": "13:00",
+   "home_team": "HOU",
+   "result": "3",
+   "rows_by_team": {
+    "BAL": 17,
+    "HOU": 12
+   },
+   "week": 12
+  },
+  {
+   "away_team": "NYG",
+   "defenders_by_team": {
+    "IND": 20,
+    "NYG": 17
+   },
+   "game_id": "2026_12_NYG_IND",
+   "gameday": "2026-11-29",
+   "gametime": "13:00",
+   "home_team": "IND",
+   "result": "-4",
+   "rows_by_team": {
+    "IND": 13,
+    "NYG": 13
+   },
+   "week": 12
+  },
+  {
+   "away_team": "TEN",
+   "defenders_by_team": {
+    "JAX": 20,
+    "TEN": 21
+   },
+   "game_id": "2026_12_TEN_JAX",
+   "gameday": "2026-11-29",
+   "gametime": "13:00",
+   "home_team": "JAX",
+   "result": "17",
+   "rows_by_team": {
+    "JAX": 18,
+    "TEN": 13
+   },
+   "week": 12
+  },
+  {
+   "away_team": "NYJ",
+   "defenders_by_team": {
+    "MIA": 22,
+    "NYJ": 19
+   },
+   "game_id": "2026_12_NYJ_MIA",
+   "gameday": "2026-11-29",
+   "gametime": "13:00",
+   "home_team": "MIA",
+   "result": "-11",
+   "rows_by_team": {
+    "MIA": 14,
+    "NYJ": 13
+   },
+   "week": 12
+  },
+  {
+   "away_team": "ATL",
+   "defenders_by_team": {
+    "ATL": 21,
+    "MIN": 19
+   },
+   "game_id": "2026_12_ATL_MIN",
+   "gameday": "2026-11-29",
+   "gametime": "13:00",
+   "home_team": "MIN",
+   "result": "14",
+   "rows_by_team": {
+    "ATL": 17,
+    "MIN": 13
+   },
+   "week": 12
+  },
+  {
+   "away_team": "NE",
+   "defenders_by_team": {
+    "LAC": 22,
+    "NE": 23
+   },
+   "game_id": "2026_12_NE_LAC",
+   "gameday": "2026-11-29",
+   "gametime": "16:05",
+   "home_team": "LAC",
+   "result": "-25",
+   "rows_by_team": {
+    "LAC": 16,
+    "NE": 17
+   },
+   "week": 12
+  },
+  {
+   "away_team": "WAS",
+   "defenders_by_team": {
+    "ARI": 22,
+    "WAS": 21
+   },
+   "game_id": "2026_12_WAS_ARI",
+   "gameday": "2026-11-29",
+   "gametime": "16:25",
+   "home_team": "ARI",
+   "result": "-10",
+   "rows_by_team": {
+    "ARI": 15,
+    "WAS": 17
+   },
+   "week": 12
+  },
+  {
+   "away_team": "SEA",
+   "defenders_by_team": {
+    "SEA": 19,
+    "SF": 20
+   },
+   "game_id": "2026_12_SEA_SF",
+   "gameday": "2026-11-29",
+   "gametime": "16:25",
+   "home_team": "SF",
+   "result": "3",
+   "rows_by_team": {
+    "SEA": 11,
+    "SF": 17
+   },
+   "week": 12
+  },
+  {
+   "away_team": "LV",
+   "defenders_by_team": {
+    "CLE": 17,
+    "LV": 17
+   },
+   "game_id": "2026_12_LV_CLE",
+   "gameday": "2026-11-29",
+   "gametime": "20:20",
+   "home_team": "CLE",
+   "result": "-3",
+   "rows_by_team": {
+    "CLE": 11,
+    "LV": 12
+   },
+   "week": 12
+  },
+  {
+   "away_team": "CAR",
+   "defenders_by_team": {
+    "CAR": 21,
+    "TB": 20
+   },
+   "game_id": "2026_12_CAR_TB",
+   "gameday": "2026-11-30",
+   "gametime": "20:15",
+   "home_team": "TB",
+   "result": "-18",
+   "rows_by_team": {
+    "CAR": 12,
+    "TB": 15
+   },
+   "week": 12
+  },
+  {
+   "away_team": "KC",
+   "defenders_by_team": {
+    "KC": 20,
+    "LA": 20
+   },
+   "game_id": "2026_13_KC_LA",
+   "gameday": "2026-12-03",
+   "gametime": "20:15",
+   "home_team": "LA",
+   "result": "-7",
+   "rows_by_team": {
+    "KC": 15,
+    "LA": 18
+   },
+   "week": 13
+  },
+  {
+   "away_team": "DET",
+   "defenders_by_team": {
+    "ATL": 21,
+    "DET": 19
+   },
+   "game_id": "2026_13_DET_ATL",
+   "gameday": "2026-12-06",
+   "gametime": "13:00",
+   "home_team": "ATL",
+   "result": "-8",
+   "rows_by_team": {},
+   "week": 13
+  },
+  {
+   "away_team": "JAX",
+   "defenders_by_team": {
+    "CHI": 17,
+    "JAX": 22
+   },
+   "game_id": "2026_13_JAX_CHI",
+   "gameday": "2026-12-06",
+   "gametime": "13:00",
+   "home_team": "CHI",
+   "result": "18",
+   "rows_by_team": {},
+   "week": 13
+  },
+  {
+   "away_team": "CIN",
+   "defenders_by_team": {
+    "CIN": 18,
+    "CLE": 21
+   },
+   "game_id": "2026_13_CIN_CLE",
+   "gameday": "2026-12-06",
+   "gametime": "13:00",
+   "home_team": "CLE",
+   "result": "17",
+   "rows_by_team": {},
+   "week": 13
+  },
+  {
+   "away_team": "GB",
+   "defenders_by_team": {
+    "GB": 20,
+    "NO": 17
+   },
+   "game_id": "2026_13_GB_NO",
+   "gameday": "2026-12-06",
+   "gametime": "13:00",
+   "home_team": "NO",
+   "result": "-13",
+   "rows_by_team": {},
+   "week": 13
+  },
+  {
+   "away_team": "SF",
+   "defenders_by_team": {
+    "NYG": 21,
+    "SF": 19
+   },
+   "game_id": "2026_13_SF_NYG",
+   "gameday": "2026-12-06",
+   "gametime": "13:00",
+   "home_team": "NYG",
+   "result": "-10",
+   "rows_by_team": {},
+   "week": 13
+  },
+  {
+   "away_team": "LAC",
+   "defenders_by_team": {
+    "LAC": 22,
+    "TB": 18
+   },
+   "game_id": "2026_13_LAC_TB",
+   "gameday": "2026-12-06",
+   "gametime": "13:00",
+   "home_team": "TB",
+   "result": "8",
+   "rows_by_team": {},
+   "week": 13
+  },
+  {
+   "away_team": "WAS",
+   "defenders_by_team": {
+    "TEN": 19,
+    "WAS": 18
+   },
+   "game_id": "2026_13_WAS_TEN",
+   "gameday": "2026-12-06",
+   "gametime": "13:00",
+   "home_team": "TEN",
+   "result": "7",
+   "rows_by_team": {},
+   "week": 13
+  },
+  {
+   "away_team": "PHI",
+   "defenders_by_team": {
+    "ARI": 19,
+    "PHI": 19
+   },
+   "game_id": "2026_13_PHI_ARI",
+   "gameday": "2026-12-06",
+   "gametime": "16:05",
+   "home_team": "ARI",
+   "result": "1",
+   "rows_by_team": {},
+   "week": 13
+  },
+  {
+   "away_team": "MIA",
+   "defenders_by_team": {
+    "DEN": 21,
+    "MIA": 20
+   },
+   "game_id": "2026_13_MIA_DEN",
+   "gameday": "2026-12-06",
+   "gametime": "16:05",
+   "home_team": "DEN",
+   "result": "31",
+   "rows_by_team": {},
+   "week": 13
+  },
+  {
+   "away_team": "CAR",
+   "defenders_by_team": {
+    "CAR": 19,
+    "MIN": 19
+   },
+   "game_id": "2026_13_CAR_MIN",
+   "gameday": "2026-12-06",
+   "gametime": "16:25",
+   "home_team": "MIN",
+   "result": "13",
+   "rows_by_team": {},
+   "week": 13
+  },
+  {
+   "away_team": "BUF",
+   "defenders_by_team": {
+    "BUF": 21,
+    "NE": 19
+   },
+   "game_id": "2026_13_BUF_NE",
+   "gameday": "2026-12-06",
+   "gametime": "16:25",
+   "home_team": "NE",
+   "result": "2",
+   "rows_by_team": {},
+   "week": 13
+  },
+  {
+   "away_team": "HOU",
+   "defenders_by_team": {
+    "HOU": 15,
+    "PIT": 18
+   },
+   "game_id": "2026_13_HOU_PIT",
+   "gameday": "2026-12-06",
+   "gametime": "20:20",
+   "home_team": "PIT",
+   "result": "3",
+   "rows_by_team": {},
+   "week": 13
+  },
+  {
+   "away_team": "DAL",
+   "defenders_by_team": {
+    "DAL": 20,
+    "SEA": 23
+   },
+   "game_id": "2026_13_DAL_SEA",
+   "gameday": "2026-12-07",
+   "gametime": "20:15",
+   "home_team": "SEA",
+   "result": "26",
+   "rows_by_team": {},
+   "week": 13
+  }
+ ],
+ "read_utc": "2026-12-09T09:00:00Z",
+ "unmapped_example": {
+  "mapped_rows": 5073,
+  "upstream_rows": 5079
+ }
+}
