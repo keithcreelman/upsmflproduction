@@ -99,7 +99,7 @@ test("1. a legal starter/bench swap: Chris Godwin (bench) into OFX1; Adonai Mitc
   // F2 (Keith 2026-11-26): the choices are headed "Swap", and a bench player's row is just him, his game and his projection; the full move stays in the
   // button's accessible name
   t.match(text(sheet), / Swap Cade Otton TE /); t.doesNotMatch(text(sheet), /Can move here|From the bench|goes to the bench/);
-  t.match(text(sheet), /Chris Godwin WR @ DET · Sun 1 PM ET · Proj\. —/);
+  t.match(text(sheet), /Chris Godwin WR TB · @ DET · Sun 1 PM ET Proj\. —/);
   t.match(sheet, /aria-label="Chris Godwin, [^"]*From the bench · Adonai Mitchell goes to the bench"/);
   t.ok(pick(S, "OFX1", "Chris Godwin")); S.sheet = null;
   const h = screen(V.app(S)), tx = text(h);

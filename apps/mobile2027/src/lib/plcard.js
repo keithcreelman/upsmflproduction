@@ -141,7 +141,7 @@
       var x = weekGame(cal, club, w), now = cur === w;
       var opp = x.kind === "game" ? oppLabel(x) : x.kind === "bye" ? "Bye" : "—";
       var when = x.kind === "game" ? esc(resultText(x)) : x.kind === "bye" ? "No game" : "No game listed";
-      var later = x.kind === "game" && x.state !== "final" && x.state !== "live" && w > (cur || 0), rk = later ? defRank(mu, x.opp, p.pos, muState) : null;
+      var later = x.kind === "game" && x.state !== "final" && x.state !== "live" && w >= (cur || 0), rk = later ? defRank(mu, x.opp, p.pos, muState) : null;
       if (later) anyLater = true;
       var rkHtml = !rk || rk.wait || rk.err ? "" : rk.none ? '<small class="mu plrk">' + esc(x.opp) + " rank not available</small>" : '<small class="mu plrk">' + esc(x.opp) + " now: " + esc(ordinal(rk.n)) + "-most UPS pts allowed to " + esc(GWORD[rk.group]) + "</small>";
       rows += "<tr" + (now ? ' class="lgme" aria-current="true"' : "") + '><td class="rk">' + w + '</td><td class="t">' + opp + '</td><td class="t">' + when + rkHtml + "</td></tr>";

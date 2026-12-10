@@ -98,6 +98,32 @@
       VIEWS.map(function (o) { return '<button data-act="view" data-v="' + o[0] + '" aria-pressed="' + (view === o[0]) + '">' + o[1] + "</button>"; }).join("") + "</div>";
   }
 
+  // "(4th)": where the opponent ranks in UPS points allowed per game to his position, 1st = the most (a good matchup). From the same games read as
+  // the opponent and kickoff, so no extra request. Nothing is drawn when there is no rank. Top third green, bottom third red; the number says it too.
+  function matchupRank(S, p, wk) {
+    var mr = S.intel && S.intel.mu && S.intel.mu[wk], g = R.gameOf(S, p.nflTeam, wk);
+    if (!PC || !mr || mr.state !== "ok" || !g || !g.opp || R.onBye(p, wk)) return "";
+    var r = PC.defRank(mr.data, String(g.opp).toUpperCase(), p.pos, "ok");
+    if (!r || r.none || !r.n) return "";
+    var third = Math.floor(r.of * 10 / 32), tone = r.n <= third ? " good" : r.n > r.of - third ? " tough" : "";
+    var words = esc(F.commonCode(g.opp)) + " allows the " + esc(ordinalOf(r.n)) + "-most UPS points to his position, of " + r.of;
+    return ' <span class="mrk' + tone + '" title="' + words + '" aria-label="' + words + '">(' + esc(ordinalOf(r.n)) + ")</span>";
+  }
+  function ordinalOf(n) { var v = n % 100, t = n % 10; return n + (v >= 11 && v <= 13 ? "th" : t === 1 ? "st" : t === 2 ? "nd" : t === 3 ? "rd" : "th"); }
+
+  // Keith 2026-12-09 ("all needs to be aligned keep it consistent"): the swap sheets write a player the way his lineup row does, team, opponent with
+  // its rank and kickoff, with the projection in its own right column. `skip`: words already said beside it ("Bye week").
+  function matchupLine(S, p, wk, skip) {
+    var o = R.oppText(S, p, wk), k = R.onBye(p, wk) ? { state: "none" } : R.kickoffInfo(S, p, wk);
+    return [p.nflTeam ? nw(F.commonCode(p.nflTeam)) : "", o && o !== skip ? nw(o) + matchupRank(S, p, wk) : "",
+      k.state === "known" ? nw(k.text) : k.state === "unknown" ? "Kickoff unavailable" : ""].filter(Boolean).join(" · ");
+  }
+  function projCol(text) {
+    if (!text) return "";
+    var m = /^Proj\. (.+)$/.exec(text);
+    return '<span class="sopj">' + (m ? "Proj. <b>" + esc(m[1]) + "</b>" : esc(text)) + "</span>";
+  }
+
   // ---------- the week on screen ----------
   function weekBar(S, wi) {
     if (!wi.cur) return "";
@@ -157,7 +183,8 @@
         if (p.status !== "gone") parts = [nw(esc(team) + " now"), nw("Opponent unavailable")];
       } else if (inPlay) {
         var opp = R.oppText(S, p, wk);
-        if (opp) parts.push(nw(opp));
+        // Keith 2026-12-09 ("similar to yahoo"): the opponent's rank against his position, on the lineup rows of this week and later ones
+        if (opp) parts.push(nw(opp) + (S.view === "lineup" ? matchupRank(S, p, wk) : ""));
         if (S.view === "lineup") {
           // R6: every matchup on the Lineup view shows its kickoff in Eastern Time, Sunday 1:00 PM included; an unknown time says so
           var ko = R.onBye(p, wk) ? { state: "none" } : R.kickoffInfo(S, p, wk); // a bye has no kickoff
@@ -536,12 +563,11 @@
     if (!D.ok) return head + '<div class="top"><h3>Lineup planner</h3><button class="btn" data-act="close">Close</button></div><div class="ex">Lineup planner is off for this team: ' + esc(D.why) + ".</div></div></div>";
     var O = PL.options(S, t, D.draft, slotId), sl = O.slot;
     if (!sl) return head + '<div class="top"><h3>Lineup planner</h3><button class="btn" data-act="close">Close</button></div></div></div>';
-    function where(p) { var k = R.kickoffInfo(S, p, wk), o = R.oppText(S, p, wk); return [o || "", k.state === "known" ? k.text : ""].filter(Boolean).join(" · "); }
     var live = wk === S.model.week ? lineupLiveFor(S, t, D) : null;
     function proj(p) { return rowProj(S, p, wk, live).text; }   // the week being set
     var occ = O.occupant;
     var out = head + '<div class="top"><h3>' + esc(sl.tag) + (sl.flex ? " · " + esc(sl.label) : "") + "</h3>" + '<button class="btn" data-act="close">Close</button></div>' +
-      '<div class="ex">' + (S.submitMode ? "" : "<b>" + esc(PLAN_LABEL) + ".</b> ") + "Takes " + esc(sl.acc.map(posText).join(", ")) + ". " + (occ ? "Now: " + esc(occ.name) + " (" + esc(posText(occ.pos)) + ")" + (where(occ) ? " · " + esc(where(occ)) : "") + "." : "Now: empty.") + "</div>";
+      '<div class="ex">' + (S.submitMode ? "" : "<b>" + esc(PLAN_LABEL) + ".</b> ") + "Takes " + esc(sl.acc.map(posText).join(", ")) + ". " + (occ ? "Now: " + esc(occ.name) + " (" + esc(posText(occ.pos)) + ")" + [matchupLine(S, occ, wk), esc(proj(occ))].filter(Boolean).map(function (x) { return " · " + x; }).join("") + "." : "Now: empty.") + "</div>";
     if (O.blocked) return out + '<div class="ex wn" role="status">' + esc(O.why) + "</div></div></div>";
     // F9 (Keith 2026-11-26): a starter can come out without anyone replacing him (to leave room for a pickup, or just to sit him). Only an unlocked
     // occupant (a locked one already returned above); the slot is left empty in the plan.
@@ -553,10 +579,9 @@
       // F2 (Keith 2026-11-26): keep it clean. The row is the player, his opponent, kickoff and projection; a starter from another slot
       // also says which ("From SFX"). The full move stays in the button's accessible name.
       var p = c.p, act = !c.ok ? (c.from ? "In " + c.from : "On the bench") : c.from ? "Swap with " + c.from + (occ ? " · " + occ.name + " moves to " + c.from : "") : (occ ? "From the bench · " + occ.name + " goes to the bench" : "From the bench");
-      var wh = where(p); if (!c.ok && wh === c.why) wh = "";   // "Bye week" is said once, as the reason
-      var ic = R.injuryChip(S, p), sub = [c.ok ? (c.from ? "From " + c.from : "") : act, wh, proj(p)].filter(Boolean).join(" · ");
+      var ic = R.injuryChip(S, p), sub = [c.ok ? (c.from ? "From " + esc(c.from) : "") : esc(act), matchupLine(S, p, wk, c.ok ? "" : c.why)].filter(Boolean).join(" · ");   // "Bye week" is said once, as the reason
       return '<button class="so' + (c.ok ? "" : " off") + '" data-act="planpick" data-v="' + esc(p.id) + '"' + (c.ok ? "" : " disabled") + ' aria-label="' + esc(p.name + ", " + posText(p.pos) + ". " + (c.ok ? act : "Not available: " + c.why)) + '">' +
-        '<span class="in"><b>' + esc(p.name) + " " + pcx(p.pos) + "</b>" + (ic ? " " + chip(ic.cls, esc(ic.text)) : "") + "<small>" + esc(sub) + "</small>" + (c.ok ? "" : '<small class="wn">' + esc(c.why) + "</small>") + "</span></button>";
+        '<span class="in"><b>' + esc(p.name) + " " + pcx(p.pos) + "</b>" + (ic ? " " + chip(ic.cls, esc(ic.text)) : "") + "<small>" + sub + "</small>" + (c.ok ? "" : '<small class="wn">' + esc(c.why) + "</small>") + "</span>" + projCol(proj(p)) + "</button>";
     }
     if (!ok.length && !no.length && !res.length) return out + '<div class="ex">No other player on this roster can play ' + esc(sl.tag) + ".</div></div></div>";
     out += (ok.length ? '<div class="lbl">Swap</div>' + ok.map(choice).join("") : '<div class="ex">No one can move here right now.</div>');
@@ -604,10 +629,10 @@
     var t = team(S), pid = String(S.planFor || ""), D = PL.draftOf(S, t), wk = PL.planWeek(S), p = S.model.byId[pid];
     var head = '<div class="layer"><div class="scrim" data-act="close"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="Plan a lineup change" tabindex="-1"><div class="grab"></div>';
     if (!D.ok || !p) return head + '<div class="top"><h3>Lineup planner</h3><button class="btn" data-act="close">Close</button></div>' + (D.ok ? "" : '<div class="ex">Lineup planner is off for this team: ' + esc(D.why) + ".</div>") + "</div></div>";
-    var k = R.kickoffInfo(S, p, wk), o = R.oppText(S, p, wk), live = wk === S.model.week ? lineupLiveFor(S, t, D) : null;
-    var where = [o || "", k.state === "known" ? k.text : "", rowProj(S, p, wk, live).text].filter(Boolean).join(" · ");
+    var live = wk === S.model.week ? lineupLiveFor(S, t, D) : null;
+    var where = [matchupLine(S, p, wk), esc(rowProj(S, p, wk, live).text)].filter(Boolean).join(" · ");
     var out = head + '<div class="top"><h3>' + esc(p.name) + " " + pcx(p.pos) + '</h3><button class="btn" data-act="close">Close</button></div>' +
-      '<div class="ex">' + (S.submitMode ? "" : "<b>" + esc(PLAN_LABEL) + ".</b>") + (where ? " " + esc(where) : "") + "</div>";
+      '<div class="ex">' + (S.submitMode ? "" : "<b>" + esc(PLAN_LABEL) + ".</b>") + (where ? " " + where : "") + "</div>";
     var slots = [], why = "";
     PL.SLOTS.forEach(function (sl) {
       var O = PL.options(S, t, D.draft, sl.id); if (O.blocked) return;
@@ -616,9 +641,9 @@
     });
     if (!slots.length) return out + '<div class="ex wn" role="status">' + esc(why || "He can’t start in any open slot right now.") + "</div></div></div>";
     return out + '<div class="lbl">Swap</div>' + slots.map(function (x) {
-      var occ = x.occ;
+      var occ = x.occ, ic = occ ? R.injuryChip(S, occ) : null, line = occ ? matchupLine(S, occ, wk) : "";
       return '<button class="so" data-act="planforpick" data-v="' + esc(x.sl.id) + '" aria-label="' + esc(x.sl.tag + (x.sl.flex ? ", " + x.sl.label : "") + ". " + (occ ? p.name + " starts; " + occ.name + " goes to the bench" : p.name + " starts in an empty slot")) + '">' +
-        '<span class="in"><b>' + esc(x.sl.tag) + (x.sl.flex ? " · " + esc(x.sl.label) : "") + "</b><small>" + (occ ? esc(occ.name) : "Empty") + "</small></span></button>";
+        '<span class="in"><b>' + esc(x.sl.tag) + (x.sl.flex ? " · " + esc(x.sl.label) : "") + "</b><small>" + (occ ? esc(occ.name) : "Empty") + "</small>" + (line ? "<small>" + line + "</small>" : "") + (ic ? chip(ic.cls, esc(ic.text)) : "") + "</span>" + (occ ? projCol(rowProj(S, occ, wk, live).text) : "") + "</button>";
     }).join("") + "</div></div>";
   }
 
