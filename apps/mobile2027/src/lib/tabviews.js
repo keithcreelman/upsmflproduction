@@ -409,10 +409,10 @@
     }
     if (sub === "performance") {
       return h("Through Week", "Season figures run through the last week with every NFL game final.") +
-        h("Starter scoring", "Points per start at each position, for the players the team started. Flex and SuperFlex starters count at their own position. A start with no recorded score counts and adds no points.") +
+        h("Starter scoring", "Points per start at each position, for the players the team started, in the same position order as Roster. Flex and SuperFlex starters count at their own position. A start with no recorded score counts and adds no points. Open a position to see its number of starts.") +
         h("Ranks and gap", "1st is the most points per start of all teams. The signed number is this team’s figure minus the league average (the average of the teams’ figures). Tied teams share a rank (T-). A team with no start at a position isn’t ranked there.") +
         h("Last 4", "The same figures over the last four completed weeks. ▲ ranks better than the season, ▼ worse.") +
-        h("Players", "Everyone at the position now, and anyone who started there and has left. PPG is his season average per scored game on any team, with his position rank. A range like RB2–4 means the rank isn’t final yet. The rank needs scores in at least half his team’s games; " + DASH + " means no rank.") +
+        h("Players", "Everyone at the position now, and anyone who started there and is gone: Traded or Cut when MFL’s transactions show it, No longer on roster otherwise. Season and Last 4 under a name are his starts out of the weeks he was on the active roster. PPG is his season average per scored game on any team, with his position rank. A range like RB2–4 means the rank isn’t final yet. The rank needs scores in at least half his team’s games; " + DASH + " means no rank.") +
         (xfpData() ? h("xFP PPG", "Expected points per game from his usage: what his targets, carries and throws usually score in UPS scoring, without yardage bonuses. It isn’t a forecast. QB, RB, WR and TE only.") +
           h("Over Expectations", "His points per game from catches, yards, touchdowns, first downs, two-point plays and interceptions, minus his xFP PPG, over the same games. Yardage bonuses, sacks and fumbles count on neither side, so it can differ from his PPG minus his xFP PPG. Above zero, he scored more than his usage usually gives.") :
           // R33 (Keith 2026-12-02), A-05 (Keith 2026-12-03): where the page carries no xFP copy (the Beta), the two figures are left out; say why here
@@ -1204,16 +1204,50 @@
     ids.forEach(function (id) { var c = K.cmpPPG(a[id], me); if (c > 0) higher += 1; else if (c === 0) equal += 1; });
     return { n: me.n, of: ids.length, per: per, avg: avg, gap: CH.roundHalfUp1(per) - CH.roundHalfUp1(avg), rank: higher + 1, tied: equal > 1 };
   }
-  // The screen's figures for one team: its positions, worst season rank first (equal ranks and no-start positions in league order).
+  // The screen's figures for one team: its positions in the league's lineup order, the order Roster lists them in (GROUPS is format.js POS_ORDER).
   function starterTable(S, data, fid) {
     var fids = S.model.teams.map(function (t) { return t.id; });
     var season = startStats(data, 1, data.week, fids), last = startStats(data, data.from, data.week, fids);
-    var rows = GROUPS.map(function (g, i) { return { g: g[0], label: g[1], i: i, season: startRank(season.by[g[0]], fid), last: startRank(last.by[g[0]], fid) }; });
-    rows.sort(function (a, b) {
-      var x = a.season.rank == null ? -1 : a.season.rank, y = b.season.rank == null ? -1 : b.season.rank;
-      return (y - x) || (a.i - b.i);
-    });
+    var rows = GROUPS.map(function (g) { return { g: g[0], label: g[1], season: startRank(season.by[g[0]], fid), last: startRank(last.by[g[0]], fid) }; });
     return { rows: rows, unplaced: season.unplaced, bad: season.bad };
+  }
+  // Why a player who started for this team is no longer on it, from MFL's transactions: "traded" or "cut" only when the LATEST thing the record
+  // shows between this team and him is that trade or that drop, and it is dated after the first kickoff of the last week MFL listed him here
+  // (since, Unix seconds). Anything else (no record, a later pickup, two kinds at one moment, a commissioner load, no week to check against) is "".
+  function leftReason(raw, fid, pid, since) {
+    var rows = raw && raw.transactions ? list(raw.transactions.transaction) : [], events = [], undated = false;
+    if (since == null) return "";
+    function has(s) { return String(s || "").split(",").some(function (x) { return x.trim() === pid; }); }
+    rows.forEach(function (t) {
+      if (!t) return;
+      var type = String(t.type || "").toUpperCase(), a = t.franchise == null ? "" : pad4(t.franchise), p = String(t.transaction || "").split("|"), kinds = [];
+      if (type === "TRADE") {
+        var b = t.franchise2 == null ? "" : pad4(t.franchise2);
+        if (a === fid) { if (has(t.franchise1_gave_up)) kinds.push("traded"); if (has(t.franchise2_gave_up)) kinds.push("in"); }
+        if (b === fid) { if (has(t.franchise2_gave_up)) kinds.push("traded"); if (has(t.franchise1_gave_up)) kinds.push("in"); }
+      } else if (a === fid) {
+        var added = null, dropped = null;
+        if (type === "FREE_AGENT" || type === "LOAD_ROSTERS") { added = p[0]; dropped = p[1]; }
+        else if (type === "BBID_WAIVER" || type === "WAIVER") { added = p[0]; dropped = p.length > 2 ? p[2] : p[1]; }
+        else if (type === "AUCTION_WON") added = p[0];
+        if (has(added)) kinds.push("in");
+        if (has(dropped)) kinds.push(type === "LOAD_ROSTERS" ? "loaded" : "cut");
+      }
+      if (!kinds.length) return;
+      var at = parseInt(t.timestamp, 10);
+      if (!(at > 0)) { undated = true; return; }
+      kinds.forEach(function (k) { events.push({ at: at, kind: k }); });
+    });
+    if (undated || !events.length) return "";
+    var last = Math.max.apply(null, events.map(function (e) { return e.at; }));
+    var kind = events.filter(function (e) { return e.at === last; }).map(function (e) { return e.kind; });
+    if (!kind.every(function (k) { return k === kind[0]; })) return "";
+    return (kind[0] === "traded" || kind[0] === "cut") && last > since ? kind[0] : "";
+  }
+  // the first kickoff of a week (Unix seconds), from the whole-season schedule the page already reads; null when it is not known
+  function weekStart(cal, week) {
+    var kos = (cal && cal.days && Array.isArray(cal.days[week]) ? cal.days[week] : []).map(function (m) { return Number(m && m.kickoff); }).filter(function (k) { return isFinite(k) && k > 0; });
+    return kos.length ? Math.min.apply(null, kos) : null;
   }
   // The players behind one position: everyone at it on the team now (IR and Taxi included), and everyone who started there for this team in
   // Weeks 1..W* and has since left. Each carries his last four completed weeks:
@@ -1230,7 +1264,7 @@
     var rows = ids.map(function (pid) {
       var mine = team.players.filter(function (p) { return p.id === pid; })[0] || null, known = mine || S.model.byId[pid] || null, listed = byId[pid] || null;
       var club = String(known ? known.nflTeam : listed ? listed.club : "").toUpperCase();
-      var r = { id: pid, name: known ? known.name : listed ? F.flipName(listed.name) : "Player " + pid, status: mine ? mine.status : "left", listed: 0, starts: 0, cells: [], needBox: false };
+      var r = { id: pid, name: known ? known.name : listed ? F.flipName(listed.name) : "Player " + pid, status: mine ? mine.status : "left", why: "", listed: 0, starts: 0, lastListed: 0, lastStarts: 0, cells: [], needBox: false }, lastWeek = 0;
       // a bye is said only when his club that week is known: from team history, else from his own game rows (the player card's rule). His
       // current club alone is not enough: he may have changed clubs.
       var histBye = {}, boxRows = null, box = S.intel.box && S.intel.box[pid];
@@ -1245,11 +1279,15 @@
       }
       for (var wk = 1; wk <= W; wk++) {
         var e = data.lineups[wk][team.id][pid] || null;
-        if (e) { r.listed += 1; if (e.starter) r.starts += 1; }
+        if (e) { r.listed += 1; if (e.starter) r.starts += 1; lastWeek = wk; }
         if (wk < data.from) continue;
+        if (e) { r.lastListed += 1; if (e.starter) r.lastStarts += 1; }
         r.cells.push(!e ? { week: wk, kind: "off", score: null, starter: false }
           : { week: wk, kind: e.bad ? "bad" : e.cents != null ? "score" : byeState(wk), score: e.cents != null ? e.cents / 100 : null, starter: e.starter });
       }
+      // gone from the team: said why only from a good transactions read (while it is out, or if it failed, "No longer on roster")
+      var moves = S.lgd && S.lgd.tx && S.lgd.tx.state === "ok" ? S.lgd.tx.data : null;
+      if (r.status === "left" && moves && lastWeek) r.why = leftReason(moves, team.id, pid, weekStart(cal, lastWeek));
       // his season PPG and position rank: the player card's figures (all his scored games, whichever team he was on). R31: expected points are in
       // them only on a page that carries the xFP copy (the Test target), for QB, RB, WR and TE.
       var g = ctx.read === "ok" ? figs(S, { id: pid, pos: group }, ctx) : null;
@@ -1276,35 +1314,41 @@
     var na = '<span aria-label="not available">' + DASH + "</span>";
     return '<span class="ssxfp"><span>xFP PPG <b>' + (mx.state === "ok" ? esc(mx.text) : na) + "</b></span><span>Over Expectations <b>" + (mx.state === "ok" ? esc(mx.overText) : na) + "</b></span></span>";
   }
+  // starts of the weeks he was on the active roster, for the season and for the last four completed weeks
+  function ssStarts(r) {
+    if (!r.listed) return '<span class="ssst"><span>No active weeks</span></span>';
+    return '<span class="ssst"><span>Season: ' + r.starts + " of " + r.listed + "</span><span>Last 4: " + (r.lastListed ? r.lastStarts + " of " + r.lastListed : "not active") + "</span></span>";
+  }
+  var SS_GONE = { traded: "Traded", cut: "Cut", "": "No longer on roster" };
   function ssPlayer(r) {
-    var chipHtml = r.status === "ir" ? R.irBadge() : r.status === "taxi" ? chip("", "Taxi") : r.status === "left" ? chip("", "Left") : "";
-    var sub = r.listed ? "started " + r.starts + " of " + r.listed : "no active weeks";
+    var chipHtml = r.status === "ir" ? R.irBadge() : r.status === "taxi" ? chip("", "Taxi") : r.status !== "left" ? "" : r.why ? chip("", SS_GONE[r.why]) : '<span class="ssgone">' + SS_GONE[""] + "</span>";
+    var starts = !r.listed ? "no active weeks" : "season: started " + r.starts + " of " + r.listed + " weeks on the roster, last four weeks: " + (r.lastListed ? r.lastStarts + " of " + r.lastListed : "not on the active roster");
     var bad = r.nbad ? plural(r.nbad, "score", "scores") + " didn’t load, so no PPG" : "";
-    var said = [r.name + (r.status === "ir" ? ", injured reserve" : r.status === "taxi" ? ", taxi squad" : r.status === "left" ? ", has left this team" : ""),
-      "season PPG " + (r.ppg == null ? "not available" : f1(r.ppg)) + (r.rank !== DASH && r.rank !== "…" ? ", " + r.rank : ""), sub].concat(bad ? [bad] : [])
+    var said = [r.name + (r.status === "ir" ? ", injured reserve" : r.status === "taxi" ? ", taxi squad" : r.status === "left" ? ", " + SS_GONE[r.why].toLowerCase() : ""),
+      "season PPG " + (r.ppg == null ? "not available" : f1(r.ppg)) + (r.rank !== DASH && r.rank !== "…" ? ", " + r.rank : ""), starts].concat(bad ? [bad] : [])
       .concat(r.cells.map(function (c) { return "Week " + c.week + " " + (c.kind === "score" ? f1(c.score) : SS_WORDS[c.kind]) + (c.starter ? ", started" : c.kind === "off" ? "" : ", did not start"); }))
       .concat(r.model && r.model.state === "ok" ? ["expected points per game " + r.model.text, "over expectations " + r.model.overText] : []);
     return '<button class="ssr" data-act="card" data-pid="' + esc(r.id) + '" data-tab="perf" data-x="1"' + (r.needBox ? ' data-bdpid="' + esc(r.id) + '"' : "") + ' aria-label="' + esc(said.join(". ") + ". Open his Stats") + '">' +
-      '<span class="ssn"><span class="ssnm">' + esc(r.name) + "</span><small>" + sub + chipHtml + (bad ? '<span class="wn">' + bad + "</span>" : "") + "</small></span>" +
+      '<span class="ssn"><span class="ssnm">' + esc(r.name) + "</span><small>" + ssStarts(r) + chipHtml + (bad ? '<span class="wn">' + bad + "</span>" : "") + "</small></span>" +
       '<span class="ssg"><b>' + r.ppgText + "</b><small>" + esc(r.rank) + "</small></span>" +
       '<span class="ssws">' + r.cells.map(ssCell).join("") + "</span>" + ssModel(r.model) + "</button>";
   }
   function ssRankWords(x) { return x.rank == null ? "no starts" : (x.tied ? "tied " : "") + ordinal(x.rank) + " of " + x.of + ", " + signed(x.gap).replace(MINUS, "minus ").replace("+", "plus ") + " per start against the league average, " + plural(x.n, "start", "starts"); }
   function ssGap(x) { return x.gap == null ? "" : '<em class="' + (CH.roundHalfUp1(x.gap) > 0 ? "ok" : CH.roundHalfUp1(x.gap) < 0 ? "wn" : "mu") + '">' + signed(x.gap) + "</em>"; }
   function ssRankCell(cls, x, mark) {
-    if (x.rank == null) return '<span class="' + cls + '"><b>' + DASH + "</b></span>";
+    if (x.rank == null) return '<span class="' + cls + '"><span class="ssrk"><b>' + DASH + '</b></span><em class="mu">no starts</em></span>';
     return '<span class="' + cls + '"><span class="ssrk">' + (mark || "") + "<b>" + (x.tied ? "T-" : "") + ordinal(x.rank) + "</b> <small>of " + x.of + "</small></span>" + ssGap(x) + "</span>";
   }
-  function ssFigure(label, x, span) {
-    if (x.rank == null) return "<div><b>" + label + "</b> (" + span + "): no starts." + (x.avg == null ? "" : " League average " + f1(x.avg) + " a start.") + "</div>";
-    return "<div><b>" + label + "</b> (" + span + "): <b>" + f1(x.per) + "</b> a start · league average " + f1(x.avg) + " · " + plural(x.n, "start", "starts") + "</div>";
+  function ssWindow(label, x, span) {
+    return '<tr><th scope="row">' + label + "<small>Weeks " + span + '</small></th><td class="n">' + x.n + "</td><td><b>" + (x.per == null ? DASH : f1(x.per)) + "</b></td><td>" + (x.avg == null ? DASH : f1(x.avg)) + "</td></tr>";
   }
   function ssOpen(S, team, row, data) {
     var rows = startPlayers(S, team, row.g, data), W = data.week;
-    var head = '<div class="sshead" aria-hidden="true"><span class="ssn">Player</span><span class="ssg">PPG</span><span class="ssws">' + (rows[0] ? rows[0].cells.map(function (c) { return "<span>W" + c.week + "</span>"; }).join("") : "") + "</span></div>";
-    return '<div class="ssx" id="ssx-' + row.g + '"><div class="sssum">' + ssFigure("Season", row.season, "Weeks " + rng(1, W)) + ssFigure("Last " + (W - data.from + 1), row.last, "Weeks " + rng(data.from, W)) + "</div>" +
+    var head = '<div class="sshead" aria-hidden="true"><span class="ssn">Player · starts</span><span class="ssg">PPG</span><span class="ssws">' + (rows[0] ? rows[0].cells.map(function (c) { return "<span>W" + c.week + "</span>"; }).join("") : "") + "</span></div>";
+    return '<div class="ssx" id="ssx-' + row.g + '"><table class="sssum"><thead><tr><th scope="col">' + esc(row.label) + '</th><th scope="col">Starts</th><th scope="col">Per start</th><th scope="col">League avg</th></tr></thead><tbody>' +
+      ssWindow("Season", row.season, rng(1, W)) + ssWindow("Last " + (W - data.from + 1), row.last, rng(data.from, W)) + "</tbody></table>" +
       (rows.length ? head + rows.map(ssPlayer).join("") +
-        '<div class="sskey"><span><span class="sswk st"><b>8.4</b></span> boxed: started for this team</span><span>Bye</span><span>0.0: scored zero</span><span>' + DASH + ": no score recorded</span><span>NR: not on the active roster</span></div>"
+        '<div class="sskey"><span><span class="sswk st"><b>8.4</b></span> boxed: started for this team</span><span>Bye</span><span>0.0: scored zero</span><span>' + DASH + ": no score recorded</span><span>NR: not on the active roster</span><span>Starts are out of the weeks he was on the active roster</span></div>"
         : '<div class="ex">No ' + esc(row.label) + " on this team.</div>") + "</div>";
   }
   // One card: its heading says "Through Week N" (with any note about those weeks under it), then the position rows, each opening in place.
@@ -1318,13 +1362,13 @@
     if (T.unplaced || T.bad) return card + ">" + head + '<div class="ex wn">' + (T.unplaced ? plural(T.unplaced, "start", "starts") + " couldn’t be placed by position" : plural(T.bad, "score", "scores") + " couldn’t be read") + ", so position figures aren’t shown.</div></div>";
     var open = (S.pf && S.pf.open) || {}, L = W - data.from + 1;
     var out = card + ">" + head + '<div class="ex ssnote">' + SS_NOTE + "</div>" +
-      '<div class="sscols" aria-hidden="true"><span class="ssp">Pos</span><span class="ssb">Starts</span><span class="sss">Season</span><span class="ssl">Wks ' + rng(data.from, W) + '</span><span class="ssgo"></span></div>';
+      '<div class="sscols" aria-hidden="true"><span class="ssp">Pos</span><span class="sss">Season</span><span class="ssl">Wks ' + rng(data.from, W) + '</span><span class="ssgo"></span></div>';
     T.rows.forEach(function (row) {
       var x = row.season, y = row.last, isOpen = !!open[row.g];
       // which way the last weeks moved against the season: a shape and a word, never color alone
       var mark = x.rank == null || y.rank == null || x.rank === y.rank ? "" : '<span class="' + (y.rank < x.rank ? "ok" : "wn") + '" title="' + (y.rank < x.rank ? "better" : "worse") + ' than the season">' + (y.rank < x.rank ? "▲" : "▼") + "</span> ";
       out += '<button class="ssrow" data-act="sspos" data-v="' + row.g + '" aria-expanded="' + isOpen + '" aria-label="' + esc(row.label + ". Season: " + ssRankWords(x) + ". Last " + L + " weeks: " + ssRankWords(y)) + '">' +
-        '<span class="ssp">' + pcx(row.g) + '</span><span class="ssb"><small>' + (x.n ? plural(x.n, "start", "starts") : "no starts") + '<span class="sep"> · </span><span class="nw">last ' + L + ": " + y.n + "</span></small></span>" +
+        '<span class="ssp">' + pcx(row.g) + "</span>" +
         ssRankCell("sss", x) + ssRankCell("ssl", y, mark) + '<span class="ssgo" aria-hidden="true">' + (isOpen ? "▾" : "▸") + "</span></button>";
       if (isOpen) out += ssOpen(S, team, row, data);
     });
@@ -1352,7 +1396,7 @@
   }
 
   // The exports the Breakdown and the tests read (merged into this file's API below).
-  var PERF_API = { seasonCutoff: seasonCutoff, statFigures: statFigures, projectionRequest: projectionRequest, kickoffOf: kickoffOf, perfCtx: perfCtx, perfFigures: function (S, id) { var p = S.model && S.model.byId[id], ctx = p ? perfCtx(S, [id]) : null; return ctx && ctx.read === "ok" && ctx.input.latestFinal ? figs(S, p, ctx) : null; }, modelSlots: modelSlots, projectionSlot: projectionSlot, projectionReason: projectionReason, parseLineups: parseLineups, starterWeeks: starterWeeks, startStats: startStats, startRank: startRank, starterTable: starterTable, startPlayers: startPlayers };
+  var PERF_API = { seasonCutoff: seasonCutoff, statFigures: statFigures, projectionRequest: projectionRequest, kickoffOf: kickoffOf, perfCtx: perfCtx, perfFigures: function (S, id) { var p = S.model && S.model.byId[id], ctx = p ? perfCtx(S, [id]) : null; return ctx && ctx.read === "ok" && ctx.input.latestFinal ? figs(S, p, ctx) : null; }, modelSlots: modelSlots, projectionSlot: projectionSlot, projectionReason: projectionReason, parseLineups: parseLineups, leftReason: leftReason, starterWeeks: starterWeeks, startStats: startStats, startRank: startRank, starterTable: starterTable, startPlayers: startPlayers };
 
   // ============================== profile game log ==============================
   // R6: the game log is the Breakdown (lib/breakdown.js): the season stats, the weekly log in position-specific views and each game's detail.

@@ -426,20 +426,21 @@ button.btnrow{cursor:pointer}
 .card .sshd h2{margin:0}
 .sshd b{font-size:13px;white-space:nowrap}.ssnotes{padding:0 4px 4px}
 .ssnote{padding:0 4px 2px}
-.sscols,.ssrow{display:grid;grid-template-columns:32px minmax(0,1fr) 72px 90px 10px;column-gap:5px;align-items:center}
+.sscols,.ssrow{display:grid;grid-template-columns:32px minmax(0,1fr) minmax(0,1fr) 10px;column-gap:5px;align-items:center}
 .sscols{padding:0 4px 2px;font-size:12px;font-weight:700;color:var(--mu);white-space:nowrap}
 .sscols .sss,.sscols .ssl,.ssrow .sss,.ssrow .ssl{text-align:right}
 .ssrow{width:100%;min-height:44px;padding:2px 4px;border:0;border-top:1px solid var(--bd);background:transparent;color:var(--tx);text-align:left;font:inherit}
 .ssrow[aria-expanded="true"]{background:var(--s2)}
-.ssb{min-width:0}
-.ssb small{display:block;font-size:12px;line-height:15px;color:var(--mu)}
-.ssb small .nw{display:block}.ssb small .sep{display:none}
 .ssrk{display:block;white-space:nowrap;line-height:20px;font-variant-numeric:tabular-nums}
 .ssrk b,.sss>b,.ssl>b{font-size:15px}.ssrk small{font-size:12px;color:var(--mu)}
 .ssrow em{display:block;font-style:normal;font-size:13px;line-height:17px;font-variant-numeric:tabular-nums}
 .ssgo{color:var(--ac);font-size:13px;text-align:right}
 .ssx{margin:0 -8px;padding:4px 8px 8px;background:var(--s2);border-top:1px solid var(--bd)}
-.sssum{padding:2px 4px 6px;font-size:13px}
+.sssum{width:100%;border-collapse:collapse;margin:0 0 8px;font-size:13px;font-variant-numeric:tabular-nums}
+.sssum th,.sssum td{padding:3px 4px;border-bottom:1px solid var(--bd);text-align:right;vertical-align:middle}
+.sssum thead th{font-size:12px;color:var(--mu);font-weight:700}
+.sssum th:first-child{text-align:left}.sssum tbody th small{display:block;font-size:12px;font-weight:400;color:var(--mu)}
+.sssum td.n{font-size:17px;font-weight:700}
 .sshead,.ssr{display:grid;grid-template-columns:minmax(0,1fr) 44px 150px;column-gap:6px;align-items:center}
 .sshead{padding:0 4px 2px;font-size:12px;font-weight:700;color:var(--mu)}
 .sshead .ssg{text-align:right}
@@ -448,7 +449,8 @@ button.btnrow{cursor:pointer}
 .ssr{width:100%;min-height:52px;padding:4px;border:0;border-top:1px solid var(--bd);background:var(--sf);color:var(--tx);text-align:left;font:inherit}
 .ssn{min-width:0}
 .ssnm{display:block;font-size:13px;font-weight:700;line-height:17px;overflow-wrap:anywhere}
-.ssr .ssn small{display:flex;flex-wrap:wrap;align-items:center;gap:2px 4px;font-size:12px;color:var(--mu)}
+.ssr .ssn small{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;font-size:12px;color:var(--mu)}
+.ssst{display:flex;flex-wrap:wrap;column-gap:10px;flex-basis:100%;font-variant-numeric:tabular-nums}.ssst span{white-space:nowrap}
 .ssxfp{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12px;color:var(--mu)}.ssxfp b{color:var(--tx);font-variant-numeric:tabular-nums}
 .ssg{text-align:right;font-variant-numeric:tabular-nums}
 .ssr .ssg b{display:block;font-size:15px}.ssr .ssg small{display:block;font-size:12px;color:var(--mu)}
@@ -460,7 +462,7 @@ button.btnrow{cursor:pointer}
 .sskey .sswk{display:inline-flex;min-height:20px;min-width:30px;margin-right:4px}
 /* a narrow phone: the name and PPG on one line, the four weeks under them, each with its week */
 @media (max-width:359px){
-  .sscols,.ssrow{grid-template-columns:30px minmax(0,1fr) 68px 90px 8px;column-gap:3px}
+  .sscols,.ssrow{grid-template-columns:30px minmax(0,1fr) minmax(0,1fr) 8px;column-gap:3px}
   .sshead{display:none}
   .ssr{grid-template-columns:minmax(0,1fr) 52px;row-gap:4px}
   .ssr .ssws{grid-column:1/-1;grid-template-columns:repeat(4,minmax(0,1fr))}

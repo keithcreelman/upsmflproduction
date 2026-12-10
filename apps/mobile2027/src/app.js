@@ -671,10 +671,17 @@
     if (C0.state === "loading" && C0.need) ensureSched(C0.need, force);   // the week before is read only when the cutoff has to step back (the schedule and the Worker's statuses together say so)
     if (C0.state === "ok") {
       for (var w = 1; w <= C0.week; w++) ensureWeekScores(w, force);
-      if (S.tab === "team" && S.sub === "performance") for (var lw = 1; lw <= C0.week; lw++) ensureLineups(lw, force);   // Players and Market share the scores only
+      if (S.tab === "team" && S.sub === "performance") { for (var lw = 1; lw <= C0.week; lw++) ensureLineups(lw, force); ensureDepartures(force); }   // Players and Market share the scores only
       if (cur > C0.week) ensureWeekScores(cur, force);
       ensurePlayers(force);
     }
+  }
+  // Why a departed starter is gone: MFL's transactions (the read League › Transactions and Contracts already use, kept two minutes), on the builds
+  // allowed to read them. A failed read is asked again only on Try again; until it answers the screen says "No longer on roster".
+  function ensureDepartures(force) {
+    if (!S.txUi || !S.lgd) return;
+    var rec = S.lgd.tx;
+    if (!rec || (force && rec.state === "error") || (rec.state === "ok" && Date.now() - (rec.at || 0) > 2 * 60 * 1000)) intelRead(S.lgd, "tx", function (f) { return loader.loadTransactions(f); }, !!(force && rec && rec.state === "error"));
   }
   // Retry. When a read failed, only the reads that failed are asked again. When nothing failed (nothing to re-ask), the answers the display waits on (the matchup, the schedule of the lineup week and the calendar) are asked again; the lineup week's scores are then
   // read again once, after the new schedule (ensureWeekScores), never in parallel with it.

@@ -1,4 +1,5 @@
-// UPS 2027 Team › Performance, "Starter scoring" (Keith 2026-12-09): position ranks by points per start, and the players behind each position.
+// UPS 2027 Team › Performance, "Starter scoring" (Keith 2026-12-09): position ranks by points per start, in Roster's position order, and the players
+// behind each position: starts for the season and the last four weeks, and Traded / Cut only when MFL's transactions show it.
 //   node tests/mobile2027_starter_scoring.test.mjs
 // Proven: one lineup per team per week even when MFL lists a team twice (double header); a flex starter counts at his own position; points per
 // start is each team's points / starts, and the league average is the mean of those; ties share a rank; a position without a start has no rank;
@@ -15,7 +16,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SRC = path.join(HERE, "..", "apps", "mobile2027", "src");
 const require = createRequire(import.meta.url);
 const M = require(path.join(SRC, "lib/model.js")), D = require(path.join(SRC, "lib/data.js")), V = require(path.join(SRC, "lib/views.js"));
-const X = require(path.join(SRC, "lib/complete.js")), TV = require(path.join(SRC, "lib/tabviews.js"));
+const X = require(path.join(SRC, "lib/complete.js")), TV = require(path.join(SRC, "lib/tabviews.js")), F = require(path.join(SRC, "lib/format.js"));
 const read = (f) => JSON.parse(fs.readFileSync(path.join(HERE, "fixtures/mobile2027", f), "utf8"));
 const FX = read("public_reads.json"), FX3 = read("r3_reads.json"), FX4 = read("r4_reads.json"), CAL = read("calendar_2026.json");
 const CFG = { workerBase: "https://upsmflproduction.keith-creelman.workers.dev", leagueId: "74598", season: "2026" };
@@ -131,24 +132,91 @@ test("the last four completed weeks are Weeks W*-3..W* (or from Week 1 early on)
   t.equal(TV.starterWeeks(S, 10).state, "loading", "lineups read before the week was shown final are not used");
 });
 
-test("the screen: week range, the flex line, one row per position worst season rank first, starts shown, and the player rows add up to the team's starts", async () => {
+test("the screen: one row per position in Roster's order, no start counts on those rows, and the player rows add up to the position's starts", async () => {
   const S = await screen(myLineup()), html = body(V.app(S)), flat = text(html);
   t.match(flat, /Starter scoring Through Week 10 /); t.match(flat, /Per start\. Flex starters count by position\./);
   t.equal((html.match(/class="card[^"]*"/g) || []).length, 1, "one card: the week line is its heading, not a box of its own"); t.doesNotMatch(html, /ssmeter|<svg class="ss/, "no bar in the position rows");
   t.match(flat, /Wks 7–10/);
   const order = [...html.matchAll(/class="ssrow" data-act="sspos" data-v="(\w+)"/g)].map((m) => m[1]);
-  t.equal(order.length, 9);
-  const data = TV.starterWeeks(S, 10), T = TV.starterTable(S, data, ME), ranks = T.rows.map((r) => (r.season.rank == null ? -1 : r.season.rank));
-  t.deepEqual(order, T.rows.map((r) => r.g)); t.deepEqual(ranks, ranks.slice().sort((a, b) => (b < 0 ? 99 : b) - (a < 0 ? 99 : a)).sort((a, b) => b - a), "worst first; no starts last");
+  t.deepEqual(order, F.POS_ORDER, "the order Roster lists positions in, whatever the ranks are");
+  const data = TV.starterWeeks(S, 10), T = TV.starterTable(S, data, ME);
+  t.deepEqual(T.rows.map((r) => r.g), F.POS_ORDER);
+  const rowsHtml = [...html.matchAll(/<button class="ssrow"[^>]*>([\s\S]*?)<\/button>/g)].map((m) => text(m[1]));
+  t.equal(rowsHtml.length, 9); rowsHtml.forEach((r) => t.doesNotMatch(r, /\d+ starts?\b|last 4:/, "no start counts on a main row: " + r));
   const rb = T.rows.find((r) => r.g === "RB");
   // Henry 10 starts, Judkins 10, Dowdle 3 (Weeks 7, 8, 10)
   t.equal(rb.season.n, 23); t.equal(rb.last.n, 11);
   t.equal(rb.season.per, (200 + 8 * 12 + 24) / 23);   // Judkins: eight 12s, one unrecorded (Week 8), one zero (Week 10)
-  t.match(text(pos(html, "RB")), /23 starts · last 4: 11/);
   const rows = TV.startPlayers(S, S.model.teams.find((x) => x.id === ME), "RB", data);
   t.equal(rows.reduce((n, r) => n + r.starts, 0), rb.season.n, "the rows reconcile with the position");
+  t.equal(rows.reduce((n, r) => n + r.lastStarts, 0), rb.last.n, "and so do the last four weeks");
   const qb = T.rows.find((r) => r.g === "QB");
-  t.equal(qb.season.rank, null); t.match(text(pos(html, "QB")), /no starts/); t.doesNotMatch(pos(html, "QB"), /of \d/);
+  t.equal(qb.season.rank, null); t.match(text(pos(html, "QB")), /— no starts/); t.doesNotMatch(pos(html, "QB"), /of \d/);
+});
+
+test("an opened position shows its starts for both windows, and each player his starts of the weeks he was on the active roster", async () => {
+  const S = await screen(myLineup()), html = body(V.app(S));
+  const sum = (html.split('id="ssx-RB"')[1] || "").split("</table>")[0];
+  t.match(text(sum), /Starts Per start League avg Season Weeks 1–10 23 [\d.]+ [\d.]+ Last 4 Weeks 7–10 11 [\d.]+ [\d.]+/);
+  t.match(text(rowOf(html, HENRY)), /Season: 10 of 10 Last 4: 4 of 4/);
+  t.match(text(rowOf(html, DOWDLE)), /Season: 3 of 4 Last 4: 3 of 4/);
+  t.match(text(rowOf(html, CORUM)), /Season: 0 of 9 Last 4: 0 of 3/, "Week 7 he was not on the active roster: not counted");
+  t.match(rowOf(html, CORUM), /season: started 0 of 9 weeks on the roster, last four weeks: 0 of 3/);
+  const gone = await screen((w) => (w < 5 ? [row(HENRY, 5)] : []));
+  t.match(text(rowOf(body(V.app(gone)), HENRY)), /Season: 4 of 4 Last 4: not active/);
+});
+
+// MFL's transactions shapes: TRADE gave-up lists, "added,|dropped," (free agent), "added,|bid|dropped," (blind bid), "player|price|" (auction)
+const fa = (fid, at, add, drop) => ({ type: "FREE_AGENT", franchise: fid, timestamp: String(at), transaction: (add ? add + "," : "") + "|" + (drop ? drop + "," : "") });
+const bbid = (fid, at, add, drop) => ({ type: "BBID_WAIVER", franchise: fid, timestamp: String(at), transaction: (add ? add + "," : "") + "|1000|" + (drop ? drop + "," : "") });
+const won = (fid, at, add) => ({ type: "AUCTION_WON", franchise: fid, timestamp: String(at), transaction: add + "|3000|" });
+const trade = (a, b, at, g1, g2) => ({ type: "TRADE", franchise: a, franchise2: b, timestamp: String(at), franchise1_gave_up: g1, franchise2_gave_up: g2 });
+const tx = (...rows) => ({ transactions: { transaction: rows } });
+
+test("why a departed starter is gone: Traded or Cut only when that is the latest thing between this team and him, after the last week he was listed", () => {
+  const why = (rows, since = 100) => TV.leftReason(tx(...rows), "0008", "14056", since);
+  t.equal(why([trade("0008", "0011", 200, "14056,FP_0005_2027_1,", "16161,")]), "traded");
+  t.equal(why([trade("0004", "0008", 200, "7836,", "14056,BB_35000,")]), "traded", "from the other side of the trade");
+  t.equal(why([fa("0008", 200, "", "14056")]), "cut"); t.equal(why([bbid("0008", 200, "999", "14056")]), "cut");
+  t.equal(why([fa("0008", 150, "", "14056"), won("0008", 160, "14056"), trade("0008", "0011", 200, "14056,", "1,")]), "traded", "the latest departure");
+  t.equal(why([trade("0008", "0011", 150, "14056,", "1,"), trade("0011", "0008", 160, "14056,", "2,"), bbid("0008", 200, "5", "14056")]), "cut");
+  t.equal(why([fa("0008", 200, "", "14056"), bbid("0011", 300, "14056", ""), fa("0011", 400, "", "14056")]), "cut", "what another team did with him later is not ours");
+});
+
+test("unclear stays unclear: no record, only another team's, a later pickup, two kinds at once, a commissioner load, a record older than his last week, no week or no date", () => {
+  const why = (rows, since = 100) => TV.leftReason(tx(...rows), "0008", "14056", since);
+  t.equal(why([]), "");
+  t.equal(why([fa("0011", 200, "", "14056"), trade("0001", "0002", 300, "14056,", "9,")]), "", "no record between this team and him");
+  t.equal(why([fa("0008", 200, "", "14056"), bbid("0008", 300, "14056", "")]), "", "picked up again afterward, then gone without a record");
+  t.equal(why([fa("0008", 200, "", "14056"), trade("0008", "0011", 200, "14056,", "1,")]), "", "a drop and a trade at the same moment");
+  t.equal(why([{ type: "LOAD_ROSTERS", franchise: "0008", timestamp: "200", transaction: "|14056," }]), "", "a commissioner load is neither");
+  t.equal(why([fa("0008", 50, "", "14056")], 100), "", "MFL listed him here after that drop, so the drop does not explain it");
+  t.equal(why([fa("0008", 200, "", "14056")], null), "", "no kickoff to check the date against");
+  t.equal(why([fa("0008", "", "", "14056")]), "", "an undated record");
+  t.equal(why([fa("0008", 200, "", "140561")]), "", "another player's id");
+  t.equal(TV.leftReason(null, "0008", "14056", 100), ""); t.equal(TV.leftReason({ transactions: {} }, "0008", "14056", 100), "");
+});
+
+test("on the screen: Traded and Cut from a good read; No longer on roster while it is out, when it failed, and when the record doesn't settle it", async () => {
+  const model = buildModel(), others = model.teams.find((x) => x.id !== ME).players.filter((p) => p.pos === "RB" && p.status === "active").slice(0, 3).map((p) => p.id);
+  const [A, B, C] = others;
+  const S = await screen((w) => myLineup()(w).concat(w === 3 ? [row(A, 9), row(B, 9), row(C, 9)] : []));
+  const later = 4e9;   // after any week's kickoff
+  // the recorded calendar carries no kickoff times; MFL's does, and the date check needs one
+  for (let w = 1; w <= 10; w++) S.intel.cal.data.days[w].forEach((m) => { m.kickoff = 1000 + w; });
+  const good = { state: "ok", at: Date.now(), data: tx(trade(ME, "0001", later, A + ",", "1,"), fa(ME, later, "", B)) };
+  for (const rec of [undefined, { state: "loading" }, { state: "error", error: "HTTP 502" }]) {
+    S.lgd = { tx: rec };
+    const html = body(V.app(S));
+    for (const id of others) { t.match(rowOf(html, id), /<span class="ssgone">No longer on roster<\/span>/); t.doesNotMatch(rowOf(html, id), />(Traded|Cut)</); }
+  }
+  S.lgd = { tx: good };
+  const html = body(V.app(S));
+  t.match(rowOf(html, A), />Traded</); t.match(rowOf(html, A), /, traded\. season PPG/);
+  t.match(rowOf(html, B), />Cut</); t.match(rowOf(html, B), /, cut\. season PPG/);
+  t.match(rowOf(html, C), />No longer on roster</); t.doesNotMatch(rowOf(html, C), />(Traded|Cut)</);
+  S.intel.cal = { state: "error" };
+  t.match(rowOf(body(V.app(S)), A), /No longer on roster/, "without the schedule the date cannot be checked, so no reason is given");
 });
 
 test("a bye, a real zero, no recorded score and not on the roster are four different cells; who started is marked by shape and said aloud", async () => {
@@ -163,8 +231,7 @@ test("a bye, a real zero, no recorded score and not on the roster are four diffe
   t.ok(d["9"].kind === "bye" || d["9"].kind === "none", "Week 9: " + d["9"].kind); t.notEqual(d["9"].shown, "0.0"); t.equal(d["9"].started, false);
   t.match(rowOf(html, JUDKINS), /Week 8 no score recorded, started/); t.match(rowOf(html, JUDKINS), /Week 10 0\.0, started/);
   t.match(rowOf(html, CORUM), /Week 7 not on the active roster\./); t.match(rowOf(html, CORUM), /Week 8 4\.0, did not start/);
-  t.match(rowOf(html, CORUM), /started 0 of 9/);
-});
+  });
 
 test("a bye is said only when his club that week is known; until his game rows are read the cell waits, and the row asks for that read", async () => {
   const S = await screen(myLineup());
@@ -187,8 +254,8 @@ test("IR, taxi and players who have left are listed and marked; every row opens 
   const S = await screen(myLineup(other.id));
   S.model.byId[PEARSALL].name = 'Ricky <img src=x onerror=1> "P"';
   const html = body(V.app(S));
-  t.match(rowOf(html, PEARSALL), /<span class="chip irb">[\s\S]*?IR<\/span>/); t.match(rowOf(html, BRYANT), />Taxi</); t.match(rowOf(html, other.id), />Left</);
-  t.match(rowOf(html, other.id), /has left this team/); t.match(rowOf(html, other.id), /started 1 of 1/);
+  t.match(rowOf(html, PEARSALL), /<span class="chip irb">[\s\S]*?IR<\/span>/); t.match(rowOf(html, BRYANT), />Taxi</); t.match(rowOf(html, other.id), />No longer on roster</); t.doesNotMatch(html, />Left</);
+  t.match(rowOf(html, other.id), /, no longer on roster\./); t.match(rowOf(html, other.id), /Season: 1 of 1<\/span><span>Last 4: not active/);
   t.doesNotMatch(html, /<img src=x/); t.match(html, /Ricky &lt;img src=x onerror=1&gt; &quot;P&quot;/);
   const buttons = [...html.matchAll(/<button class="ssr"[^>]*>/g)].map((m) => m[0]);
   t.ok(buttons.length >= 7, "rows drawn: " + buttons.length);
