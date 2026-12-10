@@ -929,6 +929,11 @@ def validate(res, ctx, pack):
     note = re.findall(r"(?i).{0,30}(?:\bwe say so\b|\bTODO\b|\bTK\b|editor(?:'|&rsquo;|’)?s note).{0,30}", text)
     if note:
         errors.append("a note to the writer is printed as copy: %s" % note[0].strip())
+    # standards S2 and S9 (Keith 2026-12-10): an inactive announced before the lock is pregame information. The generator never
+    # prints a 'not ruled out' or 'timing unverified' claim; an edited one must cite the announcement, so it fails here.
+    inj = re.findall(r"(?i).{0,40}(?:\b(?:not|never|none (?:was|were|had been)) (?:been )?(?:ruled|declared) out\b|(?:timing|inactive list|announcement)s?[^.]{0,30}\b(?:unverified|not verified|unknown)\b).{0,30}", text)
+    if inj:
+        errors.append("injury-timing claim in reader text; check official inactive announcements and cite them: %s" % inj[0].strip())
     certain_txt = re.findall(r"(?<![\d.])(?:100\.0|0\.0)%", text)
     if certain_txt:
         errors.append("a probability prints as %s: nothing is certain unless the engine says it is clinched or eliminated" % certain_txt[0])

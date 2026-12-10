@@ -142,12 +142,14 @@ Ranking: **early** weeks (1-4) let only single-week facts and odds-vs-preseason 
 
 Keith's Week 13 review turned these into standing rules for every issue. Each correction and its evidence is logged with the week's editorial issue log (kept with the private build outputs, not in this repository).
 
-1. **Each segment answers four questions:** what changed, why it changed, what remains at stake, and why an owner should care. The story leads; tables are evidence.
+1. **Each segment starts from what remains undecided this week**, then answers four questions: what changed, why it changed, what remains at stake, and why an owner should care. Once a team clinches or is eliminated, the question changes (see 5); obsolete qualification statistics are not repeated. The story leads; tables are evidence.
 2. **Season, form and projection stay apart.**
    - Label season standings, recent form (name the window, such as "Weeks 11&ndash;13") and projections.
    - A mover line gives a cause, or says the evidence does not establish one.
-   - Replacement points are always "in hindsight".
-   - A lineup mistake is called one only when the player was declared out before his own lock.
+   - Keep pregame information and hindsight apart. A starter announced inactive (official team inactive post, NFL report or injury report) before his own lock is pregame information: leaving him in is a lineup decision when a legal replacement was still unlocked. Which replacement scored most is hindsight; give the range across the legal replacements, not only the best one.
+   - Legal replacement = on the bench, game not yet kicked off at the announcement, and the lineup still meets MFL's starter limits (9 offense: QB 1-2, RB 2-5, WR 2-5, TE 1-4; 7 IDP: DL 2-3, LB 2-3, DB 2-3).
+   - State what the decision cost in points, head-to-head results and All-Play position, and how much of a decline it explains next to the production change. No speculation about motives.
+   - Name the window and the denominator for every average: per NFL game played or per fantasy week (byes count as zero).
 3. **Seeding:**
    - Ties go by All-Play percentage, then points for. Overall or head-to-head record is not the next step. This covers the No. 1 v No. 2 order and the Hawk Tuah Bowl seeding; wild cards then use head-to-head.
    - For every race, write the All-Play tie threshold and the outright threshold separately, and check which way the points-for lead runs.
@@ -155,7 +157,7 @@ Keith's Week 13 review turned these into standing rules for every issue. Each co
 4. **Picks:**
    - Verify who owns a pick from the completed trade chain, never from draft order.
    - Distinguish the team earning a slot from the owner making the pick.
-   - Name the actual rooting interests.
+   - Name the actual rooting interests, derived from the slot rules (canon §A1): on the Hawk Tuah side every win improves the pick; on the playoff side the Week 15 losers play for 1.07/1.08 (winner 1.07) and the semifinal losers for 1.09/1.10 (loser 1.09), so "the earlier the exit, the better" is not true game by game.
 5. **History is used only for outcomes still undecided.** A comparison needs a comparable format and a stated sample. Choose the comparison by status:
    - clinched teams: seed, bye, opponent or path;
    - teams still competing: qualification leverage;
@@ -166,15 +168,18 @@ Keith's Week 13 review turned these into standing rules for every issue. Each co
    - no notes to the writer.
 7. **Recurring segments are re-justified each week.** A September question can be obsolete in December.
 8. **Keep the show's rhythm.** Stuart, Rich and Boomer stay, without mechanical dialogue. Technical evidence stays out of the reader edition.
+9. **Search before calling something unknown.** Before writing that timing or a fact is "unverified", search official team announcements, NFL reports and contemporaneous news. An incomplete search is a research gap to close, not evidence that the information did not exist.
+10. **Forecast figures match the model that will publish them.** If an issue uses a locally corrected forecast while the repository model is unchanged, the review record says so, and the publish copy is compared against the reviewed copy before approval so it cannot revert to the old figures.
 
-**Enforced in code today:**
-- Standard 5: the Survival Line gate in `ups_center_story_issue.py`.
+**Automated checks (in code today):**
+- Standards 1 and 5: the Survival Line gate in `ups_center_story_issue.py` (clinched and eliminated teams are left out).
 - Standard 6: the validator fails on an `H1`&ndash;`H6` label or a writer's note in visible text.
-- Both are tested as S18 in `test_ups_center_auto.py`.
+- Standards 2 and 9: the validator fails on reader text that says a player was not ruled out, or that injury or inactive timing is unverified or unknown. The generator never writes those claims; an editor who does must cite the announcement.
+- All are tested as S18 in `test_ups_center_auto.py`.
+
+**Editorial judgment (reviewed before publication, not automated):** the rest of standards 1&ndash;4 and 7&ndash;10 &mdash; choosing the undecided question for each segment, the lineup-decision reconstruction (announcement times, locks, legal replacements), rooting interests from the slot rules, and the publish-copy comparison.
 
 **Waits on the seeding PR:** standard 3's code changes (simulator, Worker, issue generator, `SEEDING_RULE` and its Standings mirror). Until then the forecast still splits a seeds 1&ndash;2 tie evenly and orders the Hawk Tuah side by record.
-
-**Editor's job:** the rest of the standards. They are reviewed before publication.
 
 ## What the draft contains (legacy format)
 
