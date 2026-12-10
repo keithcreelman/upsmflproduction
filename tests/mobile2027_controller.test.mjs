@@ -215,6 +215,27 @@ test("a failed read shows a retry that works; a failed calculation shows 'Not av
   t.doesNotMatch(b.html(), /data-act="retrypen"/); t.equal(b.calls.filter((c) => c.path === "/api/cap-penalty/preview").length, 2);
 });
 
+// Keith 2026-12-09: the league comparisons open over Team › Performance and close back to the same open position
+test("Performance comparisons: a sheet with its own history step; the switch keeps it; Close, Escape and Back close it and the position stays open", async () => {
+  const a = boot({ r3: true });
+  await tick(30); await a.click({ "data-act": "sub", "data-v": "performance" }); await tick(100);
+  await a.click({ "data-act": "sspos", "data-v": "RB" });
+  const opened = () => t.match(a.html(), /data-act="sspos" data-v="RB" aria-expanded="true"/);
+  const closed = () => { t.doesNotMatch(a.html(), /role="dialog"/); opened(); t.equal(a.history.state, null, "the sheet's history step is gone"); };
+  const open = () => a.click({ "data-act": "sscmp", "data-v": "RB" });
+  const requests = a.calls.length, pushed = a.pushes.length, focused = [], back = '[data-act="sscmp"][data-v="RB"]';
+  a.appEl.querySelector = (sel) => (sel === back ? { focus: () => focused.push(sel) } : null);
+  await open();
+  t.match(a.html(), /role="dialog" aria-modal="true" aria-label="RB · all \d+ teams"/); t.equal(a.pushes.length, pushed + 1); opened();
+  t.match(a.html(), /data-v="season" aria-pressed="true"/);
+  await a.click({ "data-act": "sswin", "data-v": "last" }); t.match(a.html(), /data-v="last" aria-pressed="true"/); t.equal(a.pushes.length, pushed + 1);
+  await a.click({ "data-act": "close" }); closed(); t.ok(focused.length > 0, "focus returns to the button that opened it, after the switch too");
+  await open(); t.match(a.html(), /data-v="season" aria-pressed="true"/, "each open starts on the season");
+  (a.listeners.keydown || []).forEach((fn) => fn({ key: "Escape" })); await tick(); closed();
+  await open(); await a.click({ "data-act": "sswin", "data-v": "last" }); focused.length = 0; a.history.back(); await tick(); closed(); t.ok(focused.length > 0, "Back too");
+  t.equal(a.calls.length, requests, "the comparisons add no read");
+});
+
 test("popstate and Escape close the profile; a reload clears the calculation and reads the league again", async () => {
   const a = boot(); await tick(30);
   const pid = FX.roster_workbench.teams.find((x) => x.franchise_id === "0010").players[0].id;

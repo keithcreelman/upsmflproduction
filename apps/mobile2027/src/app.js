@@ -49,7 +49,7 @@
     intel: { status: null, mu: {}, wk: {}, scores: {}, sched: {}, players: null, seasons: {} }, // reads added in R2/R3/PR B, by their own address: injury status, NFL games and team history, weekly lineups, weekly player scores, NFL schedules, MFL’s complete player list (positions, clubs and names)
     ct: { f: "all", l: "all", s: "exp", y: 0, d: 1, open: {}, hist: {}, bd: false, cat: {}, ns: false }, // Team › Contracts: which group; the salary structure filter (R9); the sort (exp | sal | pos | name), which Contract histories are open (R9), its salary year (0 to 2) and direction (1 or -1); which rows are open; the cap Breakdown, an open adjustment category, the next-season row
     ns: { state: "idle" }, // next season's recorded cut charges and fines (PR A): read only when the next-season row is opened
-    pf: { open: {} }, // Team › Performance (starter scoring): which positions are open
+    pf: { open: {}, cmp: null }, // Team › Performance (starter scoring): which positions are open
     plans: {}, planPick: null, planFor: null, submitMode: !!(U.submit && cfg.data === "live"), me: null, submit: null, leave: null, // R13 F3: the Test target's lineup submit (lib/submit.js), the signed-in team, the last submit, a held navigation // R12: Lineup planner plans by team ({ week, base, draft }), in this page's memory only: never stored, never sent; the slot whose choices are open
     careerOn: cfg.data !== "recorded", // parity item 7: the Breakdown's Career tab asks the Worker for past seasons; the recorded preview has none to ask
     profile: null, sheet: null, skin: pref("skin", "system"), vib: pref("vib", "1"), build: cfg.build,
@@ -917,11 +917,21 @@
     ensurePlayerCard(String(pid), S.profile.tab);   // R33: the injury line under his name, and the Schedule and More tabs
   }
   var ownBack = false;   // closeLayer's own history.back() while a sheet is up again: that popstate must not close the sheet (2026-12-07)
+  // Performance's league comparison: a sheet over the report with its own history step, so Back closes it as it closes a player card.
+  // The page under it isn't touched, so the open position and the scroll offset are as they were.
+  function openCompare(v) {
+    S.pf.cmp = { g: v === "total" ? "" : v, win: "season" };
+    S.cmpBack = '[data-act="sscmp"][data-v="' + v + '"]';   // where focus returns on close
+    S.sheet = "sscmp";
+    try { history.pushState({ cmp: 1 }, "", location.pathname + location.search + location.hash); } catch (e) { /* Close and Escape still work */ }
+    render();
+  }
   function closeLayer() {
-    var wasProfile = !!S.profile;
+    var wasProfile = !!S.profile, wasCompare = S.sheet === "sscmp";
     S.profile = null; S.sheet = null;
     if (wasProfile) returnFromProfile(); else render(); // draw now; the popstate that history.back() causes only has to find nothing left to close (or leave a returned-to sheet alone)
     restoreFocus();
+    if (wasCompare && history.state && history.state.cmp) { ownBack = true; history.back(); return; }
     if (wasProfile && history.state && history.state.p) { ownBack = !!S.sheet; history.back(); return; }
     if (wasProfile) { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* ignore */ } }
   }
@@ -2169,8 +2179,9 @@
     var sheetEl = r && r.sheet && r.sheetTop && document.querySelector ? document.querySelector(".layer .sheet") : null; if (sheetEl) sheetEl.scrollTop = r.sheetTop;   // and where he was in that sheet
   }
   function restoreFocus() {
-    if (!S.lastFocusPid) return;
-    var b = appEl.querySelector('[data-act="card"][data-pid="' + S.lastFocusPid + '"]');
+    var sel = S.cmpBack || (S.lastFocusPid ? '[data-act="card"][data-pid="' + S.lastFocusPid + '"]' : "");
+    if (!sel) return;
+    var b = appEl.querySelector(sel);
     if (b) b.focus({ preventScroll: true });
   }
   window.addEventListener("popstate", function () {
@@ -2225,6 +2236,7 @@
     if (act === "updreload") { if (holdReload()) ev.preventDefault(); return; }   // nothing unsent: the link itself reloads
     if (mkLeaveGuard(act, v)) return;   // Keith 2026-12-04 ruling: leaving the bid sheet with bids not on MFL asks first
     if (leaveGuard(act, v, el)) return;   // R13 F3: a navigation that would leave unsubmitted lineup changes is held first
+    if (act !== "close" && act !== "sswin") S.cmpBack = null;   // a tap outside a comparison: focus no longer returns to its button
     handle(act, v, el);
   });
   function handle(act, v, el) {
@@ -2336,6 +2348,8 @@
     else if (act === "retryns") { loadNext(true); }
     else if (act === "help") { S.sheet = "help"; render(); }
     else if (act === "sspos") { S.pf.open[v] = !S.pf.open[v]; render(true); }   // a position opens in place
+    else if (act === "sscmp" && v) { openCompare(v); }
+    else if (act === "sswin" && S.pf.cmp) { S.pf.cmp.win = v === "last" ? "last" : "season"; render(true); }
     else if (act === "retryperf") { refreshPerformance(); }
     else if (act === "logmore") { if (S.profile) { S.profile.all = true; render(true); ensurePerformance(); ensureLog(); } }
     else if (act === "logless") { if (S.profile) { S.profile.all = false; render(true); } }

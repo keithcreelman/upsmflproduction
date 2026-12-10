@@ -1334,6 +1334,7 @@
     else if (!on && S.tab === "league" && SV && S.sheet === "ltape") layer = SV.tapeSheet(S);
     else if (!on && S.tab === "league" && SV && S.sheet === "help") layer = SV.helpSheet(S);
     else if (!on && S.sheet === "teams" && S.model) layer = teamSheet(S);
+    else if (!on && S.sheet === "sscmp" && S.model && S.pf && S.pf.cmp) layer = TV.compareSheet(S);   // Team › Performance's league comparisons
     else if (!on && S.sheet === "capall" && S.model) layer = TV.capAllSheet(S);   // Cap & picks (Keith 2026-11-29 "1")
     else if (!on && S.sheet === "weeks" && S.model) layer = weekSheet(S);
     else if (!on && S.sheet === "help" && S.model) layer = helpSheet(S);

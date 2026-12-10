@@ -4,7 +4,8 @@
 // Proven: one lineup per team per week even when MFL lists a team twice (double header); a flex starter counts at his own position; points per
 // start is each team's points / starts, and the league average is the mean of those; ties share a rank; a position without a start has no rank;
 // the last-four window is Weeks W*-3..W*; a bye, a real zero, no recorded score and "not on the roster" (NR) are four different cells; a partial or
-// failed read draws no figure; a tap on a player opens his card on Stats.
+// failed read draws no figure; a tap on a player opens his card on Stats. The league comparisons: total team points count each week once and match
+// Standings' points a week; every team is ranked by the main report's rules; the viewed team is marked and the league average is said once.
 // Fixtures only: the recorded reads, with lineups built here (who started is what is under test).
 import fs from "node:fs";
 import path from "node:path";
@@ -53,10 +54,12 @@ async function intel() {
 
 // A screen with team 0010's lineups built by `lineup(week)` (a list of {id, score, starter}); every other team starts its whole active roster.
 const row = (id, score, starter = true) => ({ id, score: String(score), status: starter ? "starter" : "nonstarter" });
+// MFL's team score: the starters' points
+const scoreOf = (players) => (players.reduce((n, p) => n + (p.status === "starter" ? Math.round(Number(p.score || 0) * 100) : 0), 0) / 100).toFixed(1);
 async function screen(lineup, over) {
   const model = buildModel(), data = await intel();
   for (let w = 1; w <= 11; w++) {
-    const franchise = model.teams.map((tm) => ({ id: tm.id, player: tm.id === ME ? lineup(w) : tm.players.filter((p) => p.status === "active" && p.pos !== "XX").map((p) => row(p.id, 10)) }));
+    const franchise = model.teams.map((tm) => { const player = tm.id === ME ? lineup(w) : tm.players.filter((p) => p.status === "active" && p.pos !== "XX").map((p) => row(p.id, 10)); return { id: tm.id, score: scoreOf(player), player }; });
     data.wk[w] = { state: "ok", at: Date.now() + 1000, data: { weeklyResults: { week: String(w), franchise } } };
   }
   return Object.assign({ model, load: { core: "ok", coreNotes: [] }, penalty: { state: "idle" }, ns: { state: "idle" }, teamId: ME, tab: "team", sub: "performance", view: "lineup",
@@ -264,6 +267,80 @@ test("IR, taxi and players who have left are listed and marked; every row opens 
   t.doesNotMatch(html, /data-act="pfx"|data-act="pfs"|id="pfq"|Week 11 Proj|Proj\./, "no inline Breakdown, sort, search or projection");
   const app = fs.readFileSync(path.join(SRC, "app.js"), "utf8");
   t.match(app, /act === "card"\) openProfile\([^\n]*getAttribute\("data-tab"\)/, "the tap handler opens the card on the tab asked for (the click-through is in the controller test)");
+});
+
+const teamWeek = (week, rows) => ({ weeklyResults: { week: String(week), matchup: rows.map(([id, score]) => ({ franchise: [{ id, score, player: [] }] })) } });
+
+test("total team points: MFL's score once a week (a double header lists a team twice); a missing or disagreeing score is not trusted", () => {
+  const a = TV.parseTeamScores(teamWeek(4, [["0001", "200.5"], ["0002", "0"], ["0001", "200.5"]]), 4);
+  t.deepEqual(a, { "0001": 20050, "0002": 0 });
+  t.equal(TV.parseTeamScores(teamWeek(4, [["0001", "200.5"], ["0001", "201.5"]]), 4), null, "two scores for one week");
+  t.equal(TV.parseTeamScores(teamWeek(4, [["0001", ""]]), 4), null, "no score is not zero");
+  t.equal(TV.parseTeamScores(teamWeek(5, [["0001", "9"]]), 4), null, "another week's answer");
+  const by = TV.totalStats({ scores: { 1: { A: 10000, B: 5000 }, 2: { A: 20050, B: 5000 } } }, 1, 2, ["A", "B"]);
+  t.deepEqual(by, { A: { total: 30050, n: 2 }, B: { total: 10000, n: 2 } });
+  t.deepEqual(TV.totalStats({ scores: { 2: { A: 20050 } } }, 2, 2, ["A"]), { A: { total: 20050, n: 1 } }, "only the weeks of the window");
+});
+
+test("compare all teams: best first, ties share a rank, a team without a start is listed last and not averaged; the same figures as the report", async () => {
+  const S = await screen(myLineup()), data = TV.starterWeeks(S, 10), T = TV.starterTable(S, data, ME);
+  const rb = T.rows.find((r) => r.g === "RB");
+  for (const [win, from] of [["season", 1], ["last", 7]]) {
+    const C = TV.compareRows(S, data, "RB", from), me = C.rows.find((r) => r.fid === ME), x = rb[win];
+    t.equal(C.rows.length, S.model.teams.length); t.deepEqual([me.rank, me.tied, me.n, me.per, C.of], [x.rank, x.tied, x.n, x.per, x.of]); t.equal(C.avg, x.avg);
+    const ranks = C.rows.filter((r) => r.rank != null).map((r) => r.rank);
+    t.deepEqual(ranks, ranks.slice().sort((p, q) => p - q));
+    const firstOut = C.rows.findIndex((r) => r.rank == null);
+    if (firstOut >= 0) { t.ok(C.rows.slice(firstOut).every((r) => r.rank == null && r.n === 0 && r.per == null)); }
+    t.equal(C.of, C.rows.filter((r) => r.rank != null).length);
+  }
+  const qb = TV.compareRows(S, data, "QB", 1);
+  const out = qb.rows.filter((r) => r.rank == null);
+  t.ok(out.some((r) => r.fid === ME), "my fixture starts no quarterback"); t.deepEqual(qb.rows.slice(-out.length), out, "teams without a start are listed last"); t.equal(qb.of, S.model.teams.length - out.length);
+  const total = TV.compareRows(S, data, "", 1), mine = total.rows.find((r) => r.fid === ME);
+  let cents = 0; for (let w = 1; w <= 10; w++) cents += data.scores[w][ME];
+  t.equal(mine.total, cents / 100); t.equal(mine.per, Math.round(cents / 10) / 100, "points a week as Standings works it out"); t.equal(mine.n, 10); t.equal(total.of, S.model.teams.length);
+});
+
+const rowsOf = (html) => [...html.matchAll(/<tr( class="lgme" aria-current="true")?><td class="rk">([^<]*)<\/td><td class="t">([^<]*)<\/td><td>([^<]*)<\/td><td>([^<]*)<\/td><\/tr>/g)].map((m) => ({ me: !!m[1], rank: m[2], name: m[3], per: m[4], last: m[5] }));
+
+test("the card: total team scoring is one tap target above the positions, and each open position has Compare all teams under its summary", async () => {
+  const S = await screen(myLineup()), html = body(V.app(S)), n = S.model.teams.length;
+  const tot = (html.split('class="sstot"')[1] || "").split("</button>")[0];
+  t.match(tot, /data-act="sscmp" data-v="total"/); t.match(text("<x " + tot), new RegExp("Total team scoring (T-)?\\d+(st|nd|rd|th) of " + n + " · [\\d,]+\\.\\d a week"));
+  t.ok(html.indexOf('class="sstot"') < html.indexOf('class="ssrow"'), "above the positions");
+  const rb = (html.split('id="ssx-RB"')[1] || "").split('class="sshead"')[0];
+  t.match(rb, new RegExp('</table><button class="btn blk sscmpbtn" data-act="sscmp" data-v="RB" aria-haspopup="dialog">Compare all ' + n + " teams</button>"));
+  t.equal((html.match(/class="btn blk sscmpbtn"/g) || []).length, 2, "RB and WR are open");
+  S.intel.wk[3].data.weeklyResults.franchise[0].score = "";
+  const gap = body(V.app(S));
+  t.doesNotMatch(gap, /class="sstot"/); t.match(text(gap), /MFL’s team scores for Week 3 are incomplete, so total scoring isn’t shown\. Try again/);
+  t.match(gap, /class="ssrow"/, "the position figures don't depend on it");
+});
+
+test("the comparison sheet: season by default, last four on the switch, my team marked, the league average said once, and no table from a partial set", async () => {
+  const S = await screen(myLineup(), { sheet: "sscmp" }), n = S.model.teams.length, name = S.model.teams.find((x) => x.id === ME).name;
+  S.pf.cmp = { g: "RB", win: "season" };
+  let sheet = TV.compareSheet(S), rows = rowsOf(sheet);
+  t.match(sheet, /role="dialog" aria-modal="true" aria-label="RB · all \d+ teams"/); t.equal(rows.length, n);
+  t.match(sheet, /data-v="season" aria-pressed="true">Season · Wks 1–10<\/button><button data-act="sswin" data-v="last" aria-pressed="false">Last 4 · Wks 7–10/);
+  t.match(sheet, /<th class="t" scope="col">Rank<\/th><th class="t" scope="col">Team<\/th><th scope="col">Per start<\/th><th scope="col">Starts<\/th>/);
+  t.equal(rows.filter((r) => r.me).length, 1); t.equal(rows.find((r) => r.me).name, name); t.equal(rows.find((r) => r.me).last, "23");
+  t.equal((text(sheet).match(/League average/g) || []).length, 1);
+  t.match(text(sheet), /League average [\d.]+ a start\. /); t.match(text(sheet), /vs avg, (1st\.|tied for 1st\.|[\d.]+ behind 1st\.)/);
+  S.pf.cmp.win = "last"; sheet = TV.compareSheet(S);
+  t.equal(rowsOf(sheet).find((r) => r.me).last, "11"); t.match(sheet, /data-v="last" aria-pressed="true"/);
+  S.pf.cmp = { g: "QB", win: "season" }; sheet = TV.compareSheet(S);
+  t.deepEqual(rowsOf(sheet).find((r) => r.me), { me: true, rank: "—", name, per: "no starts", last: "0" }); t.equal(rowsOf(sheet)[n - 1].rank, "—"); t.match(text(sheet), /has no start in these weeks\./); t.match(text(sheet), /isn’t ranked or averaged/);
+  S.pf.cmp = { g: "", win: "season" }; sheet = TV.compareSheet(S);
+  t.match(sheet, /aria-label="Total team scoring, all \d+ teams"/); t.match(sheet, /<th scope="col">Pts\/Wk<\/th><th scope="col">Total Pts<\/th>/); t.equal(rowsOf(sheet).length, n);
+  t.match(text(sheet), /Each week counts once\./); t.doesNotMatch(sheet, /playoff/);
+  S.model.lastRegWeek = 9;
+  t.match(text(TV.compareSheet(S)), /Includes playoff weeks; Standings counts Weeks 1–9 only\./, "past the regular season the two totals would differ, and the sheet says why");
+  S.intel.wk[3] = { state: "loading" };
+  sheet = TV.compareSheet(S); t.match(text(sheet), /Loading lineups/); t.equal(rowsOf(sheet).length, 0);
+  S.intel.wk[3] = { state: "error" };
+  sheet = TV.compareSheet(S); t.match(text(sheet), /this table isn’t shown\. Try again/); t.equal(rowsOf(sheet).length, 0); t.match(sheet, /data-act="close"/);
 });
 
 run("mobile2027_starter_scoring");
