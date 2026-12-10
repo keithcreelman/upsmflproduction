@@ -305,6 +305,53 @@ def _num(v):
     return 0.0 if math.isnan(x) else x
 
 
+# ---- uncharted games: rows that exist but hold no charting (docs section 14) --------------------------------
+# A game scraped before PFR charted it has the right NUMBER of rec, rush and pass rows, with every charted column 0.
+# The row-count rule above cannot see that. rec has no column that is reliably non-zero, so it follows its game.
+CHARTING_COLUMNS = {
+    "rush": ("rushing_yards_after_contact", "rushing_broken_tackles"),
+    "pass": ("passing_bad_throws", "times_blitzed", "times_hurried", "times_hit"),
+    "def": ("def_times_blitzed", "def_times_hurried", "def_times_hitqb"),
+}
+
+
+def charting_by_game(table: str, rows) -> dict:
+    """game_id -> True when any row of the game has a non-zero charting value, False when every one is zero or blank.
+    Empty when the table has no charting columns at all (rec, or a renamed feed): nothing is proven either way."""
+    cols = CHARTING_COLUMNS.get(table, ())
+    seen: dict = {}
+    if not any(c in r for r in rows for c in cols):
+        return seen
+    for r in rows:
+        g = str(r.get("game_id"))
+        seen[g] = seen.get(g, False) or any(_num(r.get(c)) != 0 for c in cols)
+    return seen
+
+
+def uncharted_games(tables: dict) -> set:
+    """Games that any charted table (rush, pass, def) shows with no charting at all."""
+    return {g for t, rows in tables.items() for g, charted in charting_by_game(t, rows).items() if not charted}
+
+
+def held_games(listed, tables: dict) -> set:
+    """The listed games that must still not be written. A game is released only on positive proof in all four tables:
+    rows in rec, rush, pass and def, rush/pass/def charted, and MIN_ROWS_PER_SIDE def rows for each of two teams.
+    A table that was not loaded proves nothing, so the game stays held."""
+    charted = {t: charting_by_game(t, tables.get(t) or []) for t in CHARTING_COLUMNS}
+    rec_games = {str(r.get("game_id")) for r in tables.get("rec") or []}
+    held = set()
+    for g in listed:
+        sides: dict = {}
+        for r in tables.get("def") or []:
+            if str(r.get("game_id")) == g:
+                sides[str(r.get("team"))] = sides.get(str(r.get("team")), 0) + 1
+        released = (g in rec_games and all(charted[t].get(g) for t in charted)
+                    and len(sides) == 2 and min(sides.values()) >= MIN_ROWS_PER_SIDE)
+        if not released:
+            held.add(g)
+    return held
+
+
 def played_from_snaps(snap_row) -> bool | None:
     """True when a snap-count row shows he was on the field (offense, defense or special teams); False when the row
     exists with no snaps; None when there is no row (unknown, never False). Participation is decided here, never from

@@ -434,3 +434,32 @@ Evidence: 17 games with an exact window all appeared 52.7-72 h after kickoff, in
 | Total | 7,517 defender-games | 391 | 386 |
 
 Rule: a player is "played" from participation (snaps), never from the stat. Played with no pressure, field goal or punt is a confirmed zero only when the stat's own source is proven loaded for that game; otherwise it is missing. A player without participation evidence, or in a game the feed lacks, is missing. Worker/app gap (decision 6): 7 of the 8 punter zeros and 743 defender-games have snaps but no box row, so the Worker does not count those games today.
+
+## 14. Correction and the held-games quarantine (2026-12-10)
+
+**Correction to sections 0, 2 and 11.** They say only the defense table was incomplete. That was wrong. For the five week 12 games, the
+rushing, receiving and passing files have the right number of rows but no charting: yards after contact, broken tackles, drops, bad throws,
+blitzes and hurries are 0, and "times pressured" equals sacks. D1 holds those values. In the 2026 feed (192 games) exactly these five show
+it. The coverage rule counts rows, so it does not catch this; `uncharted_games()` does.
+
+**The quarantine, widened.** `pipelines/etl/config/pfr_held_games.txt` lists the five games. `fetch_pfr_advstats.py` now loads all four files
+before writing and writes none of a listed game's rec, rush, pass or def rows until `held_games()` can prove it is charted: rows in all four
+files, rush, pass and def charted, and at least six def rows for each team. A game releases itself; no edit or variable is needed. A missing
+list stops the load, and a stat type that was not loaded keeps the game held.
+
+| Next load | Week 12 values overwritten on a local copy that holds a correction |
+|---|---|
+| Loader as on `main`, after a backfill | 189 |
+| Loader as on `main`, after blanking | 501 |
+| This branch, either case | 0 |
+
+When nflverse re-scrapes a game, its values load normally and replace whatever is in D1 for that game's feed rows.
+
+The opt-in `--coverage-quarantine` now also leaves out every row of any uncharted game, and writes no def row if the feed cannot be judged
+(before, a failed check wrote everything).
+
+Tests: `test_pfr_held_games.py` (runs the real loader on a local database), `test_plan_pfr_stub_repair.py` (now covers the rushing case).
+
+**Source data and use.** Whether values read from Pro Football Reference may be loaded is an open decision. No such value is in this
+repository. Section 9's blank-it plan, extended to the rushing, receiving and passing zeros, uses only nflverse files and D1.
+

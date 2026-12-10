@@ -59,6 +59,7 @@ from lib.nflverse_seasons import available_seasons  # noqa: E402
 from lib import pfr_coverage as pc  # noqa: E402
 
 ACK_FILE = Path(__file__).resolve().parents[1] / "config" / "pfr_acknowledged_thin_games.txt"
+HELD_FILE = Path(__file__).resolve().parents[1] / "config" / "pfr_held_games.txt"
 EXIT_PARTIAL = 4   # the workflow stamps etl_runs status 'partial' (not 'ok', not 'error') and does not fail the job
 
 
@@ -535,13 +536,50 @@ def _drop_thin_game_rows(df_def, report: dict):
         return df_def, 0
     recs = _records(df_def)
     keep = [r for r in recs if (str(r.get("game_id")), str(r.get("team"))) not in thin]
+    return _Rows(keep), len(recs) - len(keep)
 
-    class _Rows:   # the two things upsert_def_weekly asks of a frame
-        empty = not keep
 
-        def to_dict(self, orient="records"):
-            return list(keep)
-    return _Rows(), len(recs) - len(keep)
+class _Rows:
+    """The two things the upserts ask of a frame."""
+
+    def __init__(self, rows: list):
+        self.rows, self.empty = list(rows), not rows
+
+    def to_dict(self, orient="records"):
+        return list(self.rows)
+
+
+def read_held_list(path: Path) -> list:
+    """The committed list of games not to write. A missing file stops the load: without it the protection is gone."""
+    if not path.exists():
+        sys.exit(f"held-games list missing at {path}; not loading")
+    return [ln.split("#")[0].strip() for ln in path.read_text().splitlines() if ln.split("#")[0].strip()]
+
+
+def apply_holds(frames: dict, listed: list, quarantine: bool, report: dict | None) -> tuple[dict, list]:
+    """What may be written, per stat type. Returns (frames to write, log lines).
+
+    Always: no row of a listed game that the feed still does not show as charted (pc.held_games).
+    With --coverage-quarantine also: no row of any uncharted game, no def row of a thin side, and no def row at all
+    when the def feed could not be judged."""
+    records = {t: _records(df) for t, df in frames.items()}
+    games = pc.held_games(listed, records)
+    if quarantine:
+        games |= pc.uncharted_games(records)
+    out, notes = dict(frames), []
+    for t, df in frames.items():
+        keep = [r for r in records[t] if str(r.get("game_id")) not in games]
+        if len(keep) != len(records[t]):
+            out[t] = _Rows(keep)
+            notes.append(f"[hold] {t}: {len(records[t]) - len(keep)} row(s) of {len(games)} held or uncharted game(s) not written")
+    if quarantine and "def" in out:
+        if not report or report.get("verdict") == "unknown":
+            out["def"] = _Rows([])
+            notes.append("[hold] def: the feed could not be judged, so no def row is written")
+        else:
+            out["def"], left_out = _drop_thin_game_rows(out["def"], report)
+            notes.append(f"[coverage] quarantine on: {left_out} def row(s) of thin games not written (their cells stay NULL)")
+    return out, notes
 
 
 def _report_coverage(report: dict, args, now) -> int:
@@ -575,7 +613,8 @@ def main() -> None:
                     help="judge the def feed against the schedule after loading. off (default) = today's behavior; "
                          "report = print and write the report, exit 0; enforce = exit 4 when a final game is missing or thin")
     ap.add_argument("--coverage-quarantine", action="store_true", default=os.environ.get("PFR_COVERAGE_QUARANTINE") == "1",
-                    help="do not write def rows that belong to thin (stub) games; their cells stay NULL. Needs --coverage report|enforce. Default off.")
+                    help="also do not write def rows of thin (stub) games, or any row of an uncharted game. Needs --coverage report|enforce. Default off. "
+                         "Games in config/pfr_held_games.txt are held with or without it.")
     ap.add_argument("--coverage-report", default=os.environ.get("PFR_COVERAGE_REPORT"), help="write the JSON verdict here")
     ap.add_argument("--coverage-detail-file", default=os.environ.get("PFR_COVERAGE_DETAIL_FILE"),
                     help="write the one-line detail the workflow stamps into etl_runs")
@@ -604,24 +643,23 @@ def main() -> None:
 
     total = 0
     coverage_rc = 0
-    if not args.skip_rec:
-        df_rec = _load("rec", seasons)
-        total += upsert_rec_weekly(db, df_rec, pfr_to_gsis, args, verbose=args.verbose)
-    if not args.skip_rush:
-        df_rush = _load("rush", seasons)
-        total += upsert_rush_weekly(db, df_rush, pfr_to_gsis, args, verbose=args.verbose)
-    if not args.skip_pass:
-        df_pass = _load("pass", seasons)
-        total += upsert_pass_weekly(db, df_pass, pfr_to_gsis, args)
-    if not args.skip_def:
-        df_def = _load("def", seasons)
-        df_write = df_def
-        if args.coverage != "off" and args.coverage_quarantine:
-            before = _judge_def_feed(df_def, pfr_to_gsis, seasons)
-            df_write, left_out = _drop_thin_game_rows(df_def, before)
-            print(f"  [coverage] quarantine on: {left_out} def row(s) of thin games not written (their cells stay NULL)", file=sys.stderr)
-        total += upsert_def_weekly(db, df_write, pfr_to_gsis, args)
-        coverage_rc = _coverage_after_def(df_def, pfr_to_gsis, seasons, args)
+    # All four are loaded before anything is written: whether a game may be written depends on all of them.
+    frames = {t: _load(t, seasons) for t, skip in (("rec", args.skip_rec), ("rush", args.skip_rush),
+                                                   ("pass", args.skip_pass), ("def", args.skip_def)) if not skip}
+    quarantine = args.coverage != "off" and args.coverage_quarantine
+    before = _judge_def_feed(frames["def"], pfr_to_gsis, seasons) if quarantine and "def" in frames else None
+    write, notes = apply_holds(frames, read_held_list(HELD_FILE), quarantine, before)
+    for line in notes:
+        print(f"  {line}", file=sys.stderr)
+    if "rec" in write:
+        total += upsert_rec_weekly(db, write["rec"], pfr_to_gsis, args, verbose=args.verbose)
+    if "rush" in write:
+        total += upsert_rush_weekly(db, write["rush"], pfr_to_gsis, args, verbose=args.verbose)
+    if "pass" in write:
+        total += upsert_pass_weekly(db, write["pass"], pfr_to_gsis, args)
+    if "def" in write:
+        total += upsert_def_weekly(db, write["def"], pfr_to_gsis, args)
+        coverage_rc = _coverage_after_def(frames["def"], pfr_to_gsis, seasons, args)
 
     local_status = "skipped" if args.skip_local else "ok"
     d1_status = "skipped" if args.skip_d1 else "ok"
