@@ -88,6 +88,10 @@ ${link("first", "<b>10 · The FIRST group is blocked.</b> Nothing is sent")}
 ${link("gap", "<b>11 · An empty group before a draft.</b> Groups 1 and 3, no group 2")}
 </ol>
 <p>MFL numbers groups by position, so a group 3 sent with no group 2 would be held as group 2. Group 3 says <b>Group 2 has no bids, and MFL numbers groups by position</b> and is held; <b>Sends: Group 1</b>.</p>
+<ol start="12">
+${link("shared", "<b>12 · NEW (2026-12-10): the same drop in two groups.</b> The owner's case: it now goes")}
+</ol>
+<p>30 of 30. MFL already holds group 1: Rudolph, Linebacker and Wallace at $15K, each with its own drop. You're adding group 2: Aiyuk $1K, dropping the same player as Wallace. Before this fix the app said group 2 would make 31 and held it. Now the sheet says <b>30 of 30</b> and shows a plain note: <b>[player] is the drop for Harrison Wallace (group 1) and Brandon Aiyuk (group 2). MFL can drop him only once, so if one is awarded, the other is skipped.</b> Tap <b>Submit to MFL</b>: no pop-up, group 2 pretend-sends, and <b>Market</b> &gt; <b>Bids</b> shows both groups.</p>
 <p class="mu">Where an older version of a group is already on MFL and your change isn't sent, the group says so: <b>The older version stays active on MFL</b>. See example 6.</p>
 <p class="mu">Not verified here: real iPhone Safari; the signed-in MFL session; what MFL does when waivers actually run; sending a group that is ahead of an empty or held group is exactly what the app now avoids, because the one real test (2026-12-09) showed MFL renumbers it.</p>
 </main></body></html>
