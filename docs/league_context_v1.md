@@ -1575,6 +1575,8 @@ Cross-link: full owner-by-owner pair history is in the **Appendix — Divisional
 
 Each week, every franchise's score is compared against **every other franchise's score** in the league. Each pairwise comparison records a win, loss, or tie independent of who that franchise actually played head-to-head.
 
+**All-Play % counts a tie as half a win:** (W + T/2) / (W + L + T). This is MFL's own `all_play_pct`: in every MFL `leagueStandings` export with an All-Play tie (14 team-seasons, 2012–2017) only this formula reproduces the published percentage; for example 2014 franchise 0008, 117-58-1, is .668 (dropping the tie would give .669). The Worker, the forecast simulation and the UPS Center all count an exactly tied weekly score this way (since 2026-12-10 for the last two).
+
 Why we track it:
 
 - **Matchup-luck-neutral.** A team can score the league's 2nd-highest total, lose H2H, and still go 11-1 in all-play that week. All-play measures *how the team scored*, not *who they happened to draw*.

@@ -399,8 +399,11 @@ class Issue:
         st = self.ctx["mfl"]["standings"]
 
         def ap(f):
-            aw, al = (int(x) for x in st[f]["allplay"].split("-")[:2])
-            return round(aw / (aw + al), 6) if (aw + al) else 0.0
+            # MFL's all_play_wlt "W-L-T"; a tied weekly score is half a win, MFL's own all_play_pct = (W + T/2) / (W+L+T)
+            # (season_sim.ap_week; worker/src/standings_truth.js). Before 2026-12-10 the ties were dropped here.
+            parts = [int(x) for x in st[f]["allplay"].split("-")]
+            aw, al, at = (parts + [0, 0, 0])[:3]
+            return round((aw + 0.5 * at) / (aw + al + at), 6) if (aw + al + at) else 0.0
         key = lambda f: (-ap(f), -round(st[f]["pf"], 1))
         bye_key = key                                   # Keith 2026-12-10: All-Play, then PF, for the byes too
         leaders = [r["franchise_id"] for r in self.ctx["site"]["standings"] if r["is_division_leader"]]

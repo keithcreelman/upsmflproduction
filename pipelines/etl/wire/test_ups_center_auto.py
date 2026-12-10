@@ -92,6 +92,17 @@ check("Hawk Tuah teams level on all-play AND points for -> an editor gap: no rul
       any(g["id"] == "landscape:h2h" and "Hawk Tuah order" in g["why"] for g in _g), _g)
 
 
+def _tied_week(st):
+    # Two exactly tied weekly scores: MFL reports them as W-L-T, and each counts half a win (MFL's all_play_pct is
+    # (W + T/2) / (W + L + T)). 22-20-2 is then .5227, level with 23-21-0, and points for puts Mannila first. Dropping the
+    # ties (22/42 = .5238) would have put Cutting first on all-play, the order the recorded site shows.
+    st["0004"]["allplay"], st["0011"]["allplay"] = "22-20-2", "23-21-0"
+    st["0011"]["pf"] = st["0004"]["pf"] + 50
+
+
+_g = _canon(_tied_week)
+check("a tied weekly score counts half a win: 22-20-2 is level with 23-21-0 on all-play, so points for decides (site order flagged)",
+      any(g["id"] == "landscape:site-order" and "Eric Mannila, Brian Cutting" in g["why"] for g in _g), _g)
 rows = re.findall(r"MFL proj\. ([^<]+?) ET &middot; kickoff ([^<]+?) ET", res["html"])
 check("every bust/bargain row prints its projection capture time and kickoff", len(rows) == 20, len(rows))
 check("deterministic: a second render has the same claims", ISSUE.render(copy.deepcopy(PACK), copy.deepcopy(CTX), generated_at=T0,

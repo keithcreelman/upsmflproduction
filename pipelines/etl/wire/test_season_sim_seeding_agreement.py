@@ -78,5 +78,24 @@ for c in CASES:
     else:
         check("settled seeds, wild cards and H1-H6 match the Worker's expectation over 25 draws", True)
 
+print("a tied weekly score is half an All-Play win (MFL's own all_play_pct; the Worker's standings_truth.js)")
+# MFL leagueStandings exports, every team-season with an all-play tie 2012-2017: (season, franchise, all_play_wlt, all_play_pct).
+# Only (W + T/2) / (W + L + T) reproduces all fourteen published percentages; dropping the ties misses five.
+MFL_TIES = [(2012, "0001", "77-97-1", ".443"), (2012, "0006", "102-72-1", ".586"), (2014, "0008", "117-58-1", ".668"),
+            (2014, "0005", "91-84-1", ".520"), (2015, "0001", "116-58-1", ".666"), (2015, "0010", "106-68-1", ".609"),
+            (2015, "0004", "79-95-1", ".454"), (2015, "0007", "64-110-1", ".369"), (2016, "0001", "119-54-1", ".687"),
+            (2016, "0007", "78-95-1", ".451"), (2017, "0009", "94-79-1", ".543"), (2017, "0012", "92-81-1", ".532"),
+            (2017, "0001", "82-91-1", ".474"), (2017, "0005", "42-122-1", ".258")]
+pct3 = lambda x: ("%.3f" % (x + 1e-12)).lstrip("0")
+half = [pct3((w + 0.5 * t) / (w + l + t)) for w, l, t in ([int(v) for v in r[2].split("-")] for r in MFL_TIES)]
+drop = [pct3(w / (w + l)) for w, l, t in ([int(v) for v in r[2].split("-")] for r in MFL_TIES)]
+check("MFL's all_play_pct = (W + T/2) / (W + L + T) on all 14 tied team-seasons", half == [r[3] for r in MFL_TIES], list(zip(half, MFL_TIES)))
+check("...and dropping the ties would not reproduce it", sum(a != r[3] for a, r in zip(drop, MFL_TIES)) == 5, drop)
+wk = S.ap_week({"0001": 100.0, "0002": 110.0, "0003": 110.0, "0004": 120.0}, ["0001", "0002", "0003", "0004"])
+check("season_sim.ap_week: two tied scores each get half a win against the other, whatever their franchise ids",
+      wk == {"0001": (0, 3), "0002": (1.5, 1.5), "0003": (1.5, 1.5), "0004": (3, 0)}, wk)
+wk = S.ap_week({"0001": 100.0, "0002": 110.0, "0003": 120.0}, ["0001", "0002", "0003"])
+check("season_sim.ap_week: no tie -> the same whole numbers the sort position always gave", wk == {"0001": (0, 2), "0002": (1, 1), "0003": (2, 0)}, wk)
+
 print("\n%s" % ("all passed" if not fails else "%d FAILED" % fails))
 sys.exit(1 if fails else 0)

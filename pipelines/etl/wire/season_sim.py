@@ -501,6 +501,26 @@ def hawk_tuah_order(teams, st):
     return sorted(sorted(teams), key=lambda f: (-round(st[f]["ap_pct"], 9), -round(st[f]["pf"], 1)))
 
 
+def ap_week(score, fids):
+    """{fid: (all-play wins, all-play losses)} for one week's scores, a tied score counting half to each side.
+    Governing definition: MFL's leagueStandings all_play_pct is (W + T/2) / (W + L + T) of its all_play_wlt -- every
+    MFL season export with an all-play tie, 2012-2017 (14 team-seasons), reproduces the published 3-decimal pct that
+    way; dropping ties misses 5 and counting a tie as a loss misses more (e.g. 2014 franchise 0008: 117-58-1 -> .668;
+    dropping the tie gives .669). canon league_context_v1.md C:
+    each pairwise comparison is "a win, loss, or tie". No tie in a week = the exact integers the sort position gave."""
+    order = sorted(fids, key=lambda f: score[f])
+    n, out, i = len(order), {}, 0
+    while i < n:
+        j = i
+        while j + 1 < n and score[order[j + 1]] == score[order[i]]:
+            j += 1
+        k = j - i                                           # teams level with this one
+        for f in order[i:j + 1]:
+            out[f] = (i + 0.5 * k, (n - 1 - j) + 0.5 * k) if k else (i, n - 1 - i)
+        i = j + 1
+    return out
+
+
 def simulate(teams, sched, wp, reg_end, end, runs, sigma_w, sigma_s, rng, collect=True, hook=None,
              actual=None, posterior=None, rng_hawk=None, rng_cons=None, rng_tie=None):
     """`actual` ({week: {fid: real score}}) fixes already-played weeks instead of
@@ -548,10 +568,13 @@ def simulate(teams, sched, wp, reg_end, end, runs, sigma_w, sigma_s, rng, collec
             score = actual[wk] if wk in actual else {f: wp[f][wk] + shock[f] + rng.gauss(0, sigma_w) for f in fids}
             if hook is not None:
                 drawn[wk] = score
-            order = sorted(fids, key=lambda f: score[f])
-            for i, f in enumerate(order):
-                rec[f]["apw"] += i
-                rec[f]["apl"] += len(fids) - 1 - i
+            # All-Play: each team against the other eleven. An exactly tied weekly score is HALF a win and half a loss
+            # for both teams, MFL's own all_play_pct = (W + T/2) / (W + L + T) (see ap_week below), the same as the
+            # Worker (worker/src/standings_truth.js) and actual_allplay(). Before 2026-12-10 the sort position gave the
+            # whole win to one of the two (the higher franchise id).
+            for f, (w_ap, l_ap) in ap_week(score, fids).items():
+                rec[f]["apw"] += w_ap
+                rec[f]["apl"] += l_ap
                 rec[f]["pf"] += score[f]
             for a, b in sched.get(wk, []):
                 same_div = teams[a]["division"] == teams[b]["division"]
