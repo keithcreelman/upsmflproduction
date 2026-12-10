@@ -98,6 +98,8 @@
       VIEWS.map(function (o) { return '<button data-act="view" data-v="' + o[0] + '" aria-pressed="' + (view === o[0]) + '">' + o[1] + "</button>"; }).join("") + "</div>";
   }
 
+  function irByReturn(S, list) { return PC && PC.irOrder ? PC.irOrder(S, list, { now: nowMs(S), fresh: R.injuryFresh(S) }) : list; }
+
   // ---------- the week on screen ----------
   function weekBar(S, wi) {
     if (!wi.cur) return "";
@@ -808,7 +810,7 @@
     var reasons = groups.reduce(function (r, g) { return r.concat(R.groupReasons(S, g.players)); }, []);
     var wasStart = {}; if (D && D.planned) Object.keys(D.base).forEach(function (k) { wasStart[D.base[k]] = true; });
     out += section(S, "bench", "Bench", String(benchN), groups, reasons, function (p) { var o = { live: live }; if (planOn && S.view === "lineup") { o.planFor = p.status === "active"; if (D.planned && !S.submitMode && wasStart[String(p.id)]) o.planned = "Was starting"; } return o; });
-    var ir = M.reserve(t, "ir"), tx = M.reserve(t, "taxi");
+    var ir = irByReturn(S, M.reserve(t, "ir")), tx = M.reserve(t, "taxi");
     out += section(S, "ir", "Injured reserve", ir.length + (m.limits.ir ? " of " + m.limits.ir : ""), [{ pos: "", players: ir }]);
     out += section(S, "taxi", "Taxi squad", tx.length + (m.limits.taxi ? " of " + m.limits.taxi : ""), [{ pos: "", players: tx }]);
     return out;
@@ -828,7 +830,7 @@
     out += planBar(S, t, D) + lineupWarn(S, wiF, shown, false) + lineupBlock(S, t, wiF, shown, false, { changed: D.changed, unsubmitted: false });
     var groups = PL.benchOf(t, D.draft, F.POS_ORDER), benchN = groups.reduce(function (n, g) { return n + g.players.length; }, 0);
     out += section(S, "bench", "Bench", String(benchN), groups, [], function (p) { return { planFor: p.status === "active", wk: fw }; });
-    var ir = M.reserve(t, "ir"), tx = M.reserve(t, "taxi"), m = S.model;
+    var ir = irByReturn(S, M.reserve(t, "ir")), tx = M.reserve(t, "taxi"), m = S.model;
     out += section(S, "ir", "Injured reserve", ir.length + (m.limits.ir ? " of " + m.limits.ir : ""), [{ pos: "", players: ir }]);
     out += section(S, "taxi", "Taxi squad", tx.length + (m.limits.taxi ? " of " + m.limits.taxi : ""), [{ pos: "", players: tx }]);
     return out;

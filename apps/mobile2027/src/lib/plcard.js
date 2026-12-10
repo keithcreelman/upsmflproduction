@@ -227,6 +227,23 @@
     return [what, when].filter(Boolean).join(" · ");
   }
 
+  // Keith 2026-12-09 ("order IR based on return date"): soonest first by the date irRowLine shows; a player with no shown date (none given, passed,
+  // MFL's own words, or no fresh injury read) comes after, in the order the list already had.
+  function irOrder(S, players, opts) {
+    var now = opts && opts.now, today = now != null ? etYmd(now) : "";
+    var rec = S.intel && S.intel.status, ok = !!(opts && opts.fresh) && rec && rec.state === "ok" && rec.data;
+    function when(p) {
+      if (!ok) return "9999";
+      var d = rec.data, e = (d.players && d.players[p.id]) || {}, ret = (d.returns && d.returns[p.id]) || {};
+      var mfl = (d.mfl_feed || {}).ok !== false && e.mfl, ros = (d.roster_feed || {}).ok !== false && e.roster;
+      var rm = mfl ? ret.mfl : null, rr = ros ? ret.roster : null;
+      var rd = calDate(rm && rm.return_date) || calDate(rm && rm.exp_return) || calDate(rr && rr.exp_return);
+      return rd && !(today && rd.ymd < today) ? rd.ymd : "9999";
+    }
+    return players.map(function (p, i) { return { p: p, i: i, d: when(p) }; })
+      .sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : a.i - b.i; }).map(function (x) { return x.p; });
+  }
+
   // ---------- bio ----------
   // rec: S.intel.bio[id] = { state, data: MFL's player row } ; -> html
   function bioBlock(rec, opts) {
@@ -256,5 +273,5 @@
     return '<div class="sec2">Bio</div><div class="kv">' + kv.map(function (r) { return "<b>" + r[0] + "</b><span>" + r[1] + "</span>"; }).join("") + '</div><div class="ex">Source: MFL player details.</div>';
   }
 
-  return { scheduleTab: scheduleTab, weekGame: weekGame, defRank: defRank, kickoffText: kickoffText, calDate: calDate, etYmd: etYmd, injuryInfo: injuryInfo, irRowLine: irRowLine, bioBlock: bioBlock };
+  return { scheduleTab: scheduleTab, weekGame: weekGame, defRank: defRank, kickoffText: kickoffText, calDate: calDate, etYmd: etYmd, injuryInfo: injuryInfo, irRowLine: irRowLine, irOrder: irOrder, bioBlock: bioBlock };
 });
