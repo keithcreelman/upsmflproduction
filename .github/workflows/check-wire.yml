@@ -45,12 +45,42 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2       # HEAD^1: the base of a PR merge commit, or main before a push (edition check below)
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
       - name: Verify UPS Wire invariants
         run: python pipelines/etl/wire/wire.py verify
+
+      # Offline: the edition checker's own tests (every rule fails on a mutated Week 13).
+      - name: UPS Center edition checker
+        run: python pipelines/etl/wire/test_ups_center_edition_check.py
+
+      # Offline: edition standards (ups_center_edition_check.py Tier A: segments numbered and ordered, meta week, Boomer's
+      # toss / lines / handback / length, reader language, broad pick-rooting claims) on every UPS Center article this
+      # change adds or modifies (vs HEAD^1). A publish copy (status: live) fails the job on any Tier A error. A draft is
+      # reported as warnings: the editor still writes Boomer and finishes the copy, and publication is what is gated.
+      # Articles published before the standard (2026-12-11) are grandfathered, so a restyle touching them never fails.
+      - name: UPS Center edition standards (changed articles)
+        run: |
+          set -euo pipefail
+          if ! git rev-parse -q --verify 'HEAD^1' >/dev/null; then
+            echo "::error::cannot diff against HEAD^1 (shallow checkout?); the edition check did not run"
+            exit 1
+          fi
+          files="$(git diff --name-only --diff-filter=AMR 'HEAD^1' HEAD -- site/wire/articles/ \
+                   | grep -E '^site/wire/articles/[0-9]{4}/20[0-9]{2}-wk[0-9]{2}-ups-center\.html$' || true)"
+          if [ -z "$files" ]; then
+            echo "no UPS Center article changed"
+            exit 0
+          fi
+          rc=0
+          for f in $files; do
+            python pipelines/etl/wire/ups_center_edition_check.py "$f" --ci || rc=1
+          done
+          exit "$rc"
 
       # Offline: the missing-issue / unchecked-Elias detector and the duplicate
       # guard a catch-up publish runs first (ups_center_due.py).

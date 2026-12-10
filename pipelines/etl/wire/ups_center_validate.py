@@ -45,6 +45,32 @@ def visible_text(doc):
     return re.sub(r"\s+", " ", H.unescape(re.sub(r"<[^>]+>", " ", body)))
 
 
+# Reader-facing language (Keith 2026-12-10, standards S6 / S2 / S9). Shared with ups_center_edition_check.py, which runs the
+# same rules on any edition (draft, reader edition, publish copy), so the two can never disagree.
+INTERNAL_LABEL_RE = re.compile(r".{0,30}\bH[1-6]\b.{0,30}")
+WRITER_NOTE_RE = re.compile(r"(?i).{0,30}(?:\bwe say so\b|\bTODO\b|\bTK\b|editor(?:'|&rsquo;|’)?s note).{0,30}")
+# an inactive announced before the lock is pregame information. The generator never prints a 'not ruled out' or 'timing
+# unverified' claim; an edited one must cite the announcement, so it fails.
+INJURY_TIMING_RE = re.compile(r"(?i).{0,40}(?:\b(?:not|never|none (?:was|were|had been)) (?:been )?(?:ruled|declared) out\b|"
+                              r"(?:timing|inactive list|announcement)s?[^.]{0,30}\b(?:unverified|not verified|unknown)\b).{0,30}")
+
+
+def reader_language_errors(text):
+    """Error strings for internal labels, notes to the writer and uncited injury-timing claims in reader text
+    (visible_text() output). [] when the copy is clean."""
+    out = []
+    internal = INTERNAL_LABEL_RE.findall(text)
+    if internal:
+        out.append("internal label (H1-H6) in reader text; write 'No. 1 seed in the Hawk Tuah bracket': %s" % internal[0].strip())
+    note = WRITER_NOTE_RE.findall(text)
+    if note:
+        out.append("a note to the writer is printed as copy: %s" % note[0].strip())
+    inj = INJURY_TIMING_RE.findall(text)
+    if inj:
+        out.append("injury-timing claim in reader text; check official inactive announcements and cite them: %s" % inj[0].strip())
+    return out
+
+
 def _close(a, b, tol=0.05):
     return abs(float(a) - float(b)) <= tol
 
@@ -923,17 +949,7 @@ def validate(res, ctx, pack):
     # Keith 2026-10-27 and 2026-11-10: no probability prints as a decimal certainty (100.0% / 0.0%); "100%" / "0%" can only come from a
     # clinched / eliminated claim, which the odds checks above verify against the engine's flags.
     # reader-facing language (Keith 2026-12-10, standard S6): no internal bracket labels and no notes to the writer in reader copy
-    internal = re.findall(r".{0,30}\bH[1-6]\b.{0,30}", text)
-    if internal:
-        errors.append("internal label (H1-H6) in reader text; write 'No. 1 seed in the Hawk Tuah bracket': %s" % internal[0].strip())
-    note = re.findall(r"(?i).{0,30}(?:\bwe say so\b|\bTODO\b|\bTK\b|editor(?:'|&rsquo;|’)?s note).{0,30}", text)
-    if note:
-        errors.append("a note to the writer is printed as copy: %s" % note[0].strip())
-    # standards S2 and S9 (Keith 2026-12-10): an inactive announced before the lock is pregame information. The generator never
-    # prints a 'not ruled out' or 'timing unverified' claim; an edited one must cite the announcement, so it fails here.
-    inj = re.findall(r"(?i).{0,40}(?:\b(?:not|never|none (?:was|were|had been)) (?:been )?(?:ruled|declared) out\b|(?:timing|inactive list|announcement)s?[^.]{0,30}\b(?:unverified|not verified|unknown)\b).{0,30}", text)
-    if inj:
-        errors.append("injury-timing claim in reader text; check official inactive announcements and cite them: %s" % inj[0].strip())
+    errors.extend(reader_language_errors(text))
     certain_txt = re.findall(r"(?<![\d.])(?:100\.0|0\.0)%", text)
     if certain_txt:
         errors.append("a probability prints as %s: nothing is certain unless the engine says it is clinched or eliminated" % certain_txt[0])
