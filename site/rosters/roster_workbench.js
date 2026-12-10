@@ -3212,6 +3212,30 @@
     return [leagueId, seasonValue, fid, tagSide].join("|");
   }
 
+  // EXACT TAG-PRICE ARITHMETIC (Keith 2026-12-09). `x * 1.1` is inexact in binary
+  // floating point (50000 * 1.1 = 55000.00000000001), so Math.ceil pushed an
+  // exact $55,000 up to $56,000. Integers only here. These two functions are
+  // byte-identical in site/m/front_office_tag_submit.js, site/rosters/
+  // roster_workbench.js and site/rosters/v2/front_office.js, and the Python
+  // originals are tag_bump_floor / tag_tier_base_bid in build_tag_tracking.py;
+  // tests/tag_price_exact_parity.test.mjs holds all of them to a Fraction
+  // reference. Edit one, edit all.
+  //   tagBumpFloor(aav)          -> ceil(aav * 1.10 to the next $1,000)
+  //   tagTierBaseBid(sum, count) -> ceil((sum / count) to the next $1,000)
+  function tagBumpFloor(aav) {
+    var a = Math.floor(Number(aav));
+    if (!(a > 0)) return 0;
+    var n = a * 11 + 9999;
+    return ((n - (n % 10000)) / 10000) * 1000;
+  }
+  function tagTierBaseBid(sum, count) {
+    var s = Math.floor(Number(sum));
+    var c = Math.floor(Number(count));
+    if (!(c > 0) || !(s > 0)) return 0;
+    var d = c * 1000;
+    var n = s + d - 1;
+    return ((n - (n % d)) / d) * 1000;
+  }
   function effectiveTagSalaryForRow(row) {
     // CANON §C8: the 10% floor is grounded in AAV only — never
     // current/prior salary (Keith 2026-05-19). Including salary in the
@@ -3234,7 +3258,7 @@
     var ref = row || {};
     var baseBid = safeInt(ref.tag_base_bid, 0) || safeInt(ref.tag_salary, 0);
     var bumpBase = safeInt(ref.prior_aav_week1, 0);
-    var bumpFloor = bumpBase > 0 ? Math.ceil((bumpBase * 1.1) / 1000) * 1000 : 0;
+    var bumpFloor = tagBumpFloor(bumpBase);
     return Math.max(baseBid, bumpFloor);
   }
 
@@ -10859,13 +10883,12 @@
           if (rankDelta !== 0) return rankDelta;
           return compareText(a && a.player_name, b && b.player_name);
         });
-        var avg = nextPlayers.length ? (total / nextPlayers.length) : 0;
         nextTiers.push({
           tier: safeInt(tier.tier, 0),
           label: safeStr(tier.label),
           rank_min: minRank,
           rank_max: maxRank,
-          base_bid: avg > 0 ? Math.ceil(avg / 1000) * 1000 : 0,
+          base_bid: tagTierBaseBid(total, nextPlayers.length),
           players: nextPlayers
         });
       }

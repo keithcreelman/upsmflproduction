@@ -9432,13 +9432,37 @@
   // and surfaces it as authoritative. tag_base_bid is the tier bid
   // (AAV-ranked); tag_salary in the JSON is the (possibly bugged)
   // precomputed final, which we do NOT use as an input.
+  // EXACT TAG-PRICE ARITHMETIC (Keith 2026-12-09). `x * 1.1` is inexact in binary
+  // floating point (50000 * 1.1 = 55000.00000000001), so Math.ceil pushed an
+  // exact $55,000 up to $56,000. Integers only here. These two functions are
+  // byte-identical in site/m/front_office_tag_submit.js, site/rosters/
+  // roster_workbench.js and site/rosters/v2/front_office.js, and the Python
+  // originals are tag_bump_floor / tag_tier_base_bid in build_tag_tracking.py;
+  // tests/tag_price_exact_parity.test.mjs holds all of them to a Fraction
+  // reference. Edit one, edit all.
+  //   tagBumpFloor(aav)          -> ceil(aav * 1.10 to the next $1,000)
+  //   tagTierBaseBid(sum, count) -> ceil((sum / count) to the next $1,000)
+  function tagBumpFloor(aav) {
+    var a = Math.floor(Number(aav));
+    if (!(a > 0)) return 0;
+    var n = a * 11 + 9999;
+    return ((n - (n % 10000)) / 10000) * 1000;
+  }
+  function tagTierBaseBid(sum, count) {
+    var s = Math.floor(Number(sum));
+    var c = Math.floor(Number(count));
+    if (!(c > 0) || !(s > 0)) return 0;
+    var d = c * 1000;
+    var n = s + d - 1;
+    return ((n - (n % d)) / d) * 1000;
+  }
   function effectiveTagSalaryForRow(r) {
     const baseBid = safeInt(r && r.tag_base_bid, 0);
     const aavFloor = Math.max(
       safeInt(r && r.prior_aav_week1, 0),
       safeInt(r && r.aav, 0)
     );
-    const bumpFloor = aavFloor > 0 ? Math.ceil((aavFloor * 1.1) / 1000) * 1000 : 0;
+    const bumpFloor = tagBumpFloor(aavFloor);
     return Math.max(baseBid, bumpFloor);
   }
   // Canonical tag floor annotation — the ONE spelling all writers emit.
@@ -9789,7 +9813,7 @@
       // AAV Floor column — the value feeding the 1.10 floor. AAV only;
       // current/prior salary are intentionally ignored per canon.
       // Tooltip shows the breakdown.
-      const floorTip = `deadline-snapshot aav=${fmtUSD(r.prior_aav_week1)} × 1.10 → ${fmtUSD(Math.ceil((r.floor_base * 1.10) / 1000) * 1000)} (current aav ${fmtUSD(r.aav)} is not used — canon §C8-A)`;
+      const floorTip = `deadline-snapshot aav=${fmtUSD(r.prior_aav_week1)} × 1.10 → ${fmtUSD(tagBumpFloor(r.floor_base))} (current aav ${fmtUSD(r.aav)} is not used — canon §C8-A)`;
       const priorCol = r.floor_base > 0
         ? `<span class="fo-tt" data-tip="${escapeHtml(floorTip)}">${fmtUSD(r.floor_base)}</span>`
         : "—";
@@ -9924,7 +9948,7 @@
         const sum = band.reduce(function (s, pl) { return s + pl.aav; }, 0);
         // ROUND UP to $1K, not to nearest. This is the third implementation of
         // the tier-band average, and it was the only one rounding to nearest:
-        //   build_tag_tracking.py  avg_values()             -> round_up_1000 (ceil)
+        //   build_tag_tracking.py  avg_values()             -> tag_tier_base_bid (exact ceil)
         //   roster_workbench.js    projectedTagCalcBreakdown -> Math.ceil
         //   front_office.js        (here)                    -> Math.round  <-- odd one out
         // The Python path is the one that actually STAMPS contracts, so an
@@ -9935,7 +9959,7 @@
         // "rounded up to $1K" is also the convention canon states throughout,
         // and round-up reproduces the published 2025 tier table better than
         // round-to-nearest does.
-        const bid = band.length ? Math.ceil(sum / band.length / 1000) * 1000 : 0;
+        const bid = tagTierBaseBid(sum, band.length);
         return { tier: t.tier, label: t.label, rank_min: lo, rank_max: hi, base_bid: bid, players: band };
       }) };
     });
