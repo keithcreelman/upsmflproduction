@@ -309,25 +309,6 @@ test("the cutoff: the Breakdown runs on Team › Performance's shared week W* (t
   try { t.match(BD.panel(state(I), p), /Loading the breakdown/); } finally { TV.seasonCutoff = real; }
 });
 
-test("R6 integration: the main card's Breakdown control opens this Breakdown in place (same detail flow), without the summary the card already shows", async () => {
-  const { intel: I } = await intel(["16185"]);
-  const tm = state(I).model.teams.find((x) => x.players.some((q) => q.id === "16185"));
-  const S1 = state(I, { teamId: tm.id, pf: { s: "pos", open: { 16185: true }, res: {} } });
-  const html = TV.performanceBody(S1), seg = (html.split('data-act="card" data-pid="16185"')[1] || "").split('<div class="rw pfc">')[0], tx = text(seg);
-  t.match(seg, /<div class="det pfbd">/); t.match(seg, /data-bdpid="16185"/, "app.js asks for his game-stats read from this marker");
-  t.match(tx, /Season stats Game log Weeks 1–10/, "R8: the section control comes first, then Season stats"); t.equal((seg.match(/data-act="bdv"/g) || []).length, 0, "the game log is its own tab");
-  t.doesNotMatch(tx, /Proj\.\s+[\d.]+\s.*Proj\./, "the projection is not repeated in the Breakdown"); t.equal((tx.match(/Proj\./g) || []).length, 1, "Proj. once, on the card");
-  t.doesNotMatch(tx, /Tot\. Pts\. rank|captured|kickoff|Frozen/i, "no repeated total-points rank, no capture or kickoff explanation");
-  const segL = (TV.performanceBody(logState(I, { teamId: tm.id, pf: { s: "pos", open: { 16185: true }, res: {} } })).split('data-act="card" data-pid="16185"')[1] || "").split('<div class="rw pfc">')[0];
-  t.equal((segL.match(/data-act="bdv" data-v="\w+" data-pid="16185"/g) || []).length, 4, "Game log tab: the four weekly views"); t.doesNotMatch(segL, /class="card bdr"/);
-  t.doesNotMatch(seg, /class="bdsum"/, "no summary line"); t.doesNotMatch(tx, /Through Week|scored games? ·|pts · /, "no repeated cutoff, points or game count");
-  t.equal((tx.match(/scored games/g) || []).length, 1, "the game count once, on the card");
-  t.equal((tx.match(/Tot\. Pts\.\s+[\d,]+\.\d/g) || []).length, 1, "Tot. Pts. once, on the card");
-  t.doesNotMatch(tx, /xFP PPG\s+(?!Not Available)\S|Over Expectations\s+(?!Not Available)\S/, "model slots stay Not Available");
-  const closed = TV.performanceBody(state(I, { teamId: tm.id })), segc = (closed.split('data-act="card" data-pid="16185"')[1] || "").split('<div class="rw pfc">')[0];
-  t.doesNotMatch(segc, /data-bdpid|class="det/, "closed: no Breakdown and no read marker");
-});
-
 test("missing is not zero: no stat line, an unread week, an unreadable score and a failed read each say so", async () => {
   const { intel: I } = await intel(["16641", "16185"]);
   const bo = BD.panel(logState(I), P("16641"));

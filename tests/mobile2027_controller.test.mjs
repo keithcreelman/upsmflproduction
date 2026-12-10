@@ -62,7 +62,10 @@ function boot({ hash = "", stored = {}, failRoster = 0, failPenalty = 0, hold = 
     if (u.searchParams.get("TYPE") === "nflSchedule" && u.searchParams.get("W") === "ALL") return calEdit ? calEdit(JSON.parse(JSON.stringify(CAL.full))) : CAL.full;
     if (u.searchParams.get("TYPE") === "nflSchedule") return u.searchParams.get("W") === "10" ? (sched10 || FX4.schedule10) : u.searchParams.get("W") === "11" ? (state.w11 ? week11Final() : (sched11 || FX4.schedule11)) : { nflSchedule: { matchup: [] } };
     if (u.searchParams.get("TYPE") === "playerScores") { const w = u.searchParams.get("W"); return { playerScores: { playerScore: (r3 ? FX4.scores[w] || (w === "11" ? (state.w11 ? [{ id: "1", score: "0" }, { id: "15698", score: "28.44" }] : [{ id: "1", score: "0" }]) : []) : FX3.scores[w]) || [] } }; }
-    return u.searchParams.get("W") === "10" ? FX2.weekly_results_w10 : FX.weekly_results;
+    const wk = u.searchParams.get("W");
+    // Weeks 1 to 9 (Team › Performance's lineups): the recorded Week 11 lineups stamped with the week asked for, so every week answers for itself
+    if (/^[1-9]$/.test(wk)) { const copy = JSON.parse(JSON.stringify(FX.weekly_results)); copy.weeklyResults.week = wk; return copy; }
+    return wk === "10" ? FX2.weekly_results_w10 : FX.weekly_results;
   };
   const fetchFake = async (url, opts) => {
     const u = new URL(url);
@@ -428,7 +431,7 @@ test("R3: a failed guarantee read says Unavailable (never $0), offers Try again,
   t.doesNotMatch(a.html(), /data-act="retrypen"/); t.match(a.html(), /\$[\d,]+<\/b>|Fully earned|Not applicable/);
 });
 
-test("PR B: Team › Performance asks for the two NFL schedules, the players and the weekly scores (Weeks 1 to 10 for the season, Week 11 for the live chip), once each; going back and forth asks nothing more", async () => {
+test("PR B: Team › Performance asks for the two NFL schedules, the players and the weekly scores (Weeks 1 to 10 for the season, and Week 11) and the lineups of Weeks 1 to 10, once each; going back and forth asks nothing more", async () => {
   const a = boot({ r3: true }); await tick(40); const n = a.calls.length;
   await a.click({ "data-act": "sub", "data-v": "performance" }); await tick(40);
   t.deepEqual(scoreReads(a).sort((x, y) => x - y), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], "every week of the season through the last all-final week (10), and the live Week 11");
@@ -437,29 +440,32 @@ test("PR B: Team › Performance asks for the two NFL schedules, the players and
   // R7/R11: ONE week-labeled projection read for this team (lineup week 11, at most 80 ids); the Lineup view asks for it on boot, so Performance asks for it no more
   const pj = a.calls.filter((c) => c.path === "/api/player-projections");
   t.equal(pj.length, 1, "one projection read for the team view, in all"); t.equal(a.calls.slice(n).filter((c) => c.path === "/api/player-projections").length, 0, "already in memory from the Lineup view: Performance asks for none"); t.equal(new URL(pj[0].url).searchParams.get("week"), "11"); t.ok(new URL(pj[0].url).searchParams.get("ids").split(",").length <= 80);
-  t.equal(a.calls.length - n, 16, "nothing else was asked (the injury, matchup and projection reads were already in memory)");
-  a.calls.slice(n).forEach((c) => { t.equal(c.opts.method, "GET"); t.equal(c.opts.credentials, "omit"); t.ok(c.path === "/api/player-projections" || ["playerScores", "nflSchedule", "players", "nflByeWeeks"].includes(c.type)); });
-  t.match(a.html(), settled(10)); t.match(a.html(), /<em aria-label="PPG rank QB2">QB2<\/em>/); t.match(a.html(), />WR63–66<\/em>/);   // R6: compact ranks on the card (the comparison and the "of N" pools left the main card)
-  await a.click({ "data-act": "sub", "data-v": "roster" }); await a.click({ "data-act": "sub", "data-v": "performance" }); await a.click({ "data-act": "pfs", "data-v": "tot" }); await a.click({ "data-act": "pfs", "data-v": "ppg" }); await tick(10);   // revised: the Starters / Bench filter is gone, so only the sorts are tapped
-  t.equal(a.calls.length - n, 16, "tabs and sorts ask nothing");
+  const lineups = a.calls.slice(n).filter((c) => c.type === "weeklyResults").map((c) => Number(new URL(c.url).searchParams.get("W"))).sort((x, y) => x - y);
+  t.deepEqual(lineups, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], "the lineups of every week through the cutoff, once each");
+  t.equal(a.calls.length - n, 26, "nothing else was asked (the injury, matchup and projection reads were already in memory)");
+  a.calls.slice(n).forEach((c) => { t.equal(c.opts.method, "GET"); t.equal(c.opts.credentials, "omit"); t.ok(c.path === "/api/player-projections" || ["playerScores", "weeklyResults", "nflSchedule", "players", "nflByeWeeks"].includes(c.type)); });
+  t.match(a.html(), settled(10));
+  await a.click({ "data-act": "sspos", "data-v": "QB" }); await a.click({ "data-act": "sspos", "data-v": "WR" });
+  t.match(a.html(), /<small>QB2<\/small>/); t.match(a.html(), /<small>WR63–66<\/small>/);   // the same season ranks, now on the player rows
+  await a.click({ "data-act": "sub", "data-v": "roster" }); await a.click({ "data-act": "sub", "data-v": "performance" }); await tick(10);
+  t.equal(a.calls.length - n, 26, "leaving and returning asks nothing");
 });
 
-test("revised: on Team › Performance the name opens the profile and the separate details control expands the breakdown; the filter is gone; no new Performance read (R6: only his one game-stats read for the Breakdown)", async () => {
+// his season PPG as his row behind an opened position shows it
+const ppgOf = (html, id) => (((html.split('data-act="card" data-pid="' + id + '"')[1] || "").split("</button>")[0].match(/<span class="ssg"><b>([^<]*)<\/b>/)) || [])[1];
+
+test("on Team › Performance a position opens in place and asks for no season read again; a tap on a player opens his card on Stats", async () => {
   const a = boot({ r3: true }); await tick(40);
-  await a.click({ "data-act": "sub", "data-v": "performance" }); await tick(100); let n = a.calls.length;
-  t.doesNotMatch(a.html(), /data-act="pff"/); t.match(a.html(), /data-act="pfx" data-v="15698" aria-expanded="false"/);
-  await a.click({ "data-act": "pfx", "data-v": "15698" }); await tick(20);
-  t.match(a.html(), /data-act="pfx" data-v="15698" aria-expanded="true"/, "the details control expands the breakdown"); t.doesNotMatch(a.html(), /Player profile<\/span>/, "and does not open the profile");
-  // R6 integration: the Breakdown holds his game log, so expanding asks for his one game-stats read (a bare GET) and nothing else; reopening reuses it
-  // R7: plus, once his game stats are in, the ONE position pool of his group through W* for the season stat ranks (never a competitor's read)
-  t.deepEqual(a.calls.slice(n).map((c) => c.path), ["/api/player-weekly-box", "/api/position-season-stats"], "expanding asks only for his game-stats read and his group's pool");
-  const ps = new URL(a.calls[a.calls.length - 1].url).searchParams; t.equal(ps.get("through"), "10"); t.equal(ps.get("season"), "2026");
-  await a.click({ "data-act": "pfx", "data-v": "15698" }); t.match(a.html(), /data-act="pfx" data-v="15698" aria-expanded="false"/, "and collapses it");
-  await a.click({ "data-act": "pfx", "data-v": "15698" }); await a.click({ "data-act": "pfx", "data-v": "15698" }); await tick(20);
-  t.equal(a.calls.slice(n).length, 2, "reopening asks nothing more"); n = a.calls.length;
-  await a.click({ "data-act": "card", "data-pid": "15698" }); await tick(30);
-  t.match(a.html(), /Player profile/, "the name opens the profile"); t.doesNotMatch(a.html(), /data-act="pfx" data-v="15698" aria-expanded="true"/);
-  t.deepEqual(a.calls.slice(n).map((c) => c.path + (c.type ? ":" + c.type : "")), ["/api/cap-penalty/preview"], "opening a profile makes its one read of the guarantee calculation and nothing else (no new Performance read)");
+  await a.click({ "data-act": "sub", "data-v": "performance" }); await tick(100); const n = a.calls.length;
+  t.doesNotMatch(a.html(), /data-act="pf(x|s|f|pos)"|id="pfq"/, "no inline Breakdown, sort, filter or search");
+  t.match(a.html(), /data-act="sspos" data-v="QB" aria-expanded="false"/);
+  await a.click({ "data-act": "sspos", "data-v": "QB" }); await tick(20);
+  t.match(a.html(), /data-act="sspos" data-v="QB" aria-expanded="true"/); t.equal(ppgOf(a.html(), "15698"), "30.0"); t.doesNotMatch(a.html(), /Player profile<\/span>/);
+  await a.click({ "data-act": "sspos", "data-v": "QB" }); t.match(a.html(), /data-act="sspos" data-v="QB" aria-expanded="false"/, "and closes");
+  await a.click({ "data-act": "sspos", "data-v": "QB" }); await tick(20);
+  t.equal(a.calls.length, n, "opening and closing ask nothing (the page stub has no markers for the game-stats read)");
+  await a.click({ "data-act": "card", "data-pid": "15698", "data-tab": "perf", "data-x": "1" }); await tick(30);
+  t.match(a.html(), /role="dialog"/); t.match(a.html(), /<button role="tab" data-act="ptab" data-v="perf" aria-selected="true">Stats<\/button>/, "straight to Stats");
   a.calls.forEach((c) => { t.equal(c.opts.method, "GET"); t.equal(c.opts.credentials, "omit"); });
 });
 
@@ -522,9 +528,10 @@ test("R3 review: a failed guarantee read is asked again only on Try again, not o
 test("R3: a failed weekly score read shows n/a in those cells and a retry; scores that did load stay; nothing is 0.0", async () => {
   const a = boot({ r3: true, failScores: 1 }); await tick(40);
   await a.click({ "data-act": "sub", "data-v": "performance" }); await tick(40);
-  t.match(a.html(), /Some weeks of scores didn’t load\./); t.match(a.html(), /data-act="retryperf"/); t.doesNotMatch(a.html(), /<span>Tot\. Pts\.<\/span><b>\d/, "no season figure is drawn from a partial set of weeks");
+  t.match(a.html(), /Some weeks of scores didn’t load\./); t.match(a.html(), /data-act="retryperf"/);
+  await a.click({ "data-act": "sspos", "data-v": "QB" }); t.equal(ppgOf(a.html(), "15698"), "—", "no season figure is drawn from a partial set of weeks");
   await a.click({ "data-act": "retryperf" }); await tick(40);
-  t.doesNotMatch(a.html(), /could not be read|Some weeks of scores didn’t load/); t.match(a.html(), /<span>Tot\. Pts\.<\/span><b>\d/); t.equal(scoreReads(a).length, 12, "only the failed week was asked again");
+  t.doesNotMatch(a.html(), /could not be read|Some weeks of scores didn’t load/); t.equal(ppgOf(a.html(), "15698"), "30.0"); t.equal(scoreReads(a).length, 12, "only the failed week was asked again");
 });
 
 test("R6: the profile's Performance tab is the Breakdown, drawn from the same reads as Team › Performance (weeks, points, the exact weekly rank, the result)", async () => {
@@ -639,7 +646,7 @@ test("PR B round 4: the club list, byes and the whole season's schedule are read
 test("PR B round 4: an older game that is not final (Week 5) keeps the figures but removes the claim and names the week", async () => {
   const a = boot({ r3: true, calEdit: (l) => { l.fullNflSchedule.nflSchedule.find((e) => e.week === "5").matchup[0].gameSecondsRemaining = "900"; return l; } }); await tick(30);
   await a.click({ "data-act": "sub", "data-v": "performance" }); await tick(100);
-  t.match(a.html(), /Through Week 10<\/b>/); t.doesNotMatch(a.html(), settled(10)); t.match(a.html(), /class="card pfh warnc"/); t.match(a.html(), /Week 5 isn’t final yet/); t.match(a.html(), /<span>Tot\. Pts\.<\/span><b>\d/, "the figures still show");
+  t.match(a.html(), /Through Week 10<\/b>/); t.doesNotMatch(a.html(), settled(10)); t.match(a.html(), /class="card pfh warnc"/); t.match(a.html(), /Week 5 isn’t final yet/); t.match(a.html(), /class="ssrow" data-act="sspos"/, "the figures still show");
 });
 test("PR B round 4: if the club list and schedule cannot be read, the figures show without the claim and with Try again; Try again confirms the weeks", async () => {
   const a = boot({ r3: true, failCal: 2 }); await tick(30);
@@ -654,21 +661,21 @@ test("PR B round 4: if the club list and schedule cannot be read, the figures sh
 const flat = (h) => h.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
 // R6: W* waits for team history, so the history here already runs through Week 11 (allowed one week past the all-final week, clamped to it on Thursday)
 const histThrough11 = (b) => Object.assign(b, { teamHistoryThrough: 11 });
-const thursday = async (clock) => { const a = boot({ r3: true, clock, lmEdit: histThrough11 }); await tick(30); await a.click({ "data-act": "sub", "data-v": "performance" }); await tick(100); return a; };
+const thursday = async (clock) => { const a = boot({ r3: true, clock, lmEdit: histThrough11 }); await tick(30); await a.click({ "data-act": "sub", "data-v": "performance" }); await tick(100); await a.click({ "data-act": "sspos", "data-v": "QB" }); return a; };
 test("PR B stale scores: the automatic re-read fails; the figures stay withheld; no automatic request follows; Retry asks the failed read once and a good answer restores the figures", async () => {
   const clock = FakeClock(), a = await thursday(clock);
   t.match(a.html(), settled(10)); t.equal(wkCalls(a, isSc(11)), 1, "Thursday: the lineup week's scores were read once, mid-game");
   a.setWeek11Final(1); clock.t += 3 * 60 * 1000;
   await a.click({ "data-act": "retryperf" }); await tick(120);
   t.equal(wkCalls(a, isSc(11)), 2, "the new schedule shows Week 11 final, so the older scores are read again automatically: once, and it fails");
-  t.doesNotMatch(a.html(), /<span>Tot\. Pts\.<\/span><b>\d/, "no figure is drawn from the stale scores or from a partial set of weeks");
+  t.equal(ppgOf(a.html(), "15698"), "—", "no season figure is drawn from the stale scores or from a partial set of weeks");
   t.match(a.html(), /Some weeks of scores didn’t load\./); t.match(a.html(), /data-act="retryperf"/);
   const n = a.calls.length; await tick(200); clock.t += 60 * 1000; await tick(50);
   await a.click({ "data-act": "sub", "data-v": "cap" }); await a.click({ "data-act": "sub", "data-v": "performance" }); await tick(100);
   t.equal(a.calls.length, n, "after the failure nothing is asked again on its own: not over time, not by leaving and returning to Performance");
   await a.click({ "data-act": "retryperf" }); await tick(100);
   t.equal(a.calls.length - n, 1, "Retry asked for exactly one thing"); t.ok(isSc(11)(a.calls[a.calls.length - 1]), "the failed Week 11 score read");
-  t.match(a.html(), settled(11)); t.match(flat(a.html()), /Tot\. Pts\.\s+298\.4/, "the figures are back, with Week 11 included"); t.doesNotMatch(a.html(), /Some weeks of scores didn’t load/);
+  t.match(a.html(), settled(11)); t.equal(ppgOf(a.html(), "15698"), "29.8", "the figures are back, with Week 11 included (298.4 points in 10 games)"); t.doesNotMatch(a.html(), /Some weeks of scores didn’t load/);
   const m = a.calls.length; await tick(150); t.equal(a.calls.length, m, "and it stays quiet");
   a.calls.forEach((c) => { t.equal(c.opts.method, "GET"); t.equal(c.opts.credentials, "omit"); });
 });
@@ -677,7 +684,7 @@ test("PR B stale scores: when the automatic re-read succeeds it is one request, 
   a.setWeek11Final(0); clock.t += 3 * 60 * 1000;
   await a.click({ "data-act": "retryperf" }); await tick(120);
   t.equal(wkCalls(a, isSc(11)), 2, "one automatic re-read");
-  t.match(a.html(), settled(11)); t.match(flat(a.html()), /Tot\. Pts\.\s+298\.4/);
+  t.match(a.html(), settled(11)); t.equal(ppgOf(a.html(), "15698"), "29.8");
   const n = a.calls.length; await tick(200); await a.click({ "data-act": "sub", "data-v": "cap" }); await a.click({ "data-act": "sub", "data-v": "performance" }); await tick(100);
   t.equal(a.calls.length, n, "no repeated automatic requests");
 });

@@ -1,5 +1,5 @@
-// UPS 2027 R8 (Keith 2026-11-23): the compact scrolling header, the compact recorded-data marker, Byes collapsed with short copy, and
-// Team › Performance "Search players".
+// UPS 2027 R8 (Keith 2026-11-23): the compact scrolling header, the compact recorded-data marker and Byes collapsed with short copy.
+// (Its Team › Performance "Search players" went with the 2026-12-09 starter-scoring screen.)
 //   node tests/mobile2027_r8_header_search.test.mjs
 // Offline: the recorded public reads drawn through the real views. Sticky/scroll geometry is checked in headless Chrome (r8b notes), not here.
 import fs from "node:fs";
@@ -95,48 +95,6 @@ test("Byes: every group starts collapsed, the long paragraph is gone, 'Week 11 l
   const open = {}; for (let w = 1; w <= 18; w++) open["bw" + w] = true;
   const tx2 = text(V.rosterBody(state({ view: "byes", intel: S.intel, open })));
   t.match(tx2, / · Week 11 starter/); t.doesNotMatch(tx2, /slots from the Week 11 lineup/, "R9: no slot tags, so no slot provenance line");
-});
-
-// ---------------- 5. Performance search ----------------
-test("search: case/accent-insensitive words, all must match; empty means no filter", () => {
-  const m = TV.pfMatcher;
-  t.equal(m(""), null); t.equal(m("   "), null);
-  t.ok(m("ja ch")({ name: "Ja'Marr Chase" })); t.ok(m("JAMARR")({ name: "Ja'Marr Chase" })); t.ok(!m("ja xx")({ name: "Ja'Marr Chase" }));
-  t.ok(m("jose")({ name: "José Ramírez" })); t.ok(m("ramirez")({ name: "José Ramírez" }));
-});
-
-test("search: narrows THIS team's Performance list by name, keeps the sort, says 'No players match', and escapes the typed text", async () => {
-  const I = await intel(), S0 = state({ sub: "performance", intel: I });
-  const all = cards(body(V.app(S0))), team = S0.model.teams.find((x) => x.id === TEAM), ids = new Set(team.players.map((p) => String(p.id)));
-  t.ok(all.length > 10, "the full list (" + all.length + ")");
-  const h0 = body(V.app(S0));
-  t.match(h0, /<label class="lbl" for="pfq">Search players<\/label><input id="pfq" class="pfq" type="search" data-inp="pfq" value="" placeholder="Player name"/, "a labeled search box");
-  t.ok(h0.indexOf('id="pfq"') < h0.indexOf('data-act="pfs"'), "above the sort");
-  const who = all.find((c, i) => i >= 3 && /^[A-Za-z]{3}/.test(c.name)), frag = who.name.slice(0, 3);
-  for (const s of ["pos", "tot", "ppg"]) {
-    const S = state({ sub: "performance", intel: I, pf: { s, open: {}, res: {}, q: frag.toUpperCase() } }), got = cards(body(V.app(S)));
-    t.ok(got.length >= 1 && got.length < all.length, s + ": '" + frag + "' leaves " + got.length);
-    t.ok(got.some((c) => c.id === who.id), s + ": the player searched for is there");
-    t.ok(got.every((c) => ids.has(c.id) && c.name.toLowerCase().replace(/[^a-z0-9 ]/g, "").includes(frag.toLowerCase().replace(/[^a-z0-9 ]/g, ""))), s + ": every card is this team's and matches");
-    t.match(body(V.app(S)), new RegExp('value="' + frag.toUpperCase() + '"'), "the box keeps its text");
-    t.ok(body(V.app(S)).includes('<div id="pflist" class="pflist">' + TV.performanceList(S) + "</div>"), s + ": the list app.js redraws alone is the same list");
-  }
-  const none = body(V.app(state({ sub: "performance", intel: I, pf: { s: "pos", open: {}, res: {}, q: "zzqx" } })));
-  t.match(none, /No players match/); t.equal(cards(none).length, 0); t.match(none, /Search other teams/, "R9: an explicit action, never automatic"); t.doesNotMatch(none, /Other teams ·/);
-  const evil = body(V.app(state({ sub: "performance", intel: I, pf: { s: "pos", open: {}, res: {}, q: '"><b>x' } })));
-  t.doesNotMatch(evil, /"><b>x/, "the typed text is escaped in the value and in the empty state"); t.match(evil, /value="&quot;&gt;&lt;b&gt;x"/);
-  // a reserve player who matches is shown, not hidden in a closed group
-  const ir = team.players.find((p) => p.status === "ir" || p.status === "taxi");
-  if (ir) { const h = body(V.app(state({ sub: "performance", intel: I, pf: { s: "pos", open: {}, res: {}, q: ir.name } }))); t.ok(cards(h).some((c) => c.id === String(ir.id)), "reserve match shown: " + ir.name); }
-});
-
-test("search: phone rules (16px text, 44px target), no request, and app.js keeps focus and the cursor", () => {
-  t.match(css, /\.pfq\{[^}]*min-height:44px[^}]*font:16px\/1\.2 var\(--fb\)/);
-  t.match(appJs, /appEl\.addEventListener\("input", function \(ev\) \{[\s\S]*?el\.id !== "pfq"[\s\S]*?S\.pf\.q = String\(el\.value \|\| ""\)\.slice\(0, 40\)[\s\S]*?U\.tabviews\.performanceList\(S\)/, "typing redraws the list only");
-  const handler = appJs.split('appEl.addEventListener("input"')[1].split("appEl.addEventListener(")[0];
-  t.doesNotMatch(handler, /fetch|loader\.|ensure|load[A-Z]/, "typing starts no read");
-  t.match(appJs, /function searchCaret\(\)[\s\S]*selectionStart[\s\S]*function restoreCaret\(c\)[\s\S]*setSelectionRange/, "a full redraw restores focus and the cursor");
-  t.match(appJs, /pf: \{ s: "pos", open: \{\}, res: \{\}, q: "", pos: "all", xt: false, xpos: "all", note: null \}/);
 });
 
 run("mobile2027_r8_header_search");

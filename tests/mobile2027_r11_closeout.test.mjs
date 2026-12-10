@@ -58,8 +58,8 @@ test("no team history in the recording: the PPG rank is NOT blank for everyone; 
   const h = body(V.app(S));
   t.doesNotMatch(text(h), /Team history|PPG ranks are not shown|aren.t available yet/i, "no history notice in the header or cards");
   t.match(text(h), /Through Week 10/);
-  t.ok((text(h).match(/PPG -?[\d.]+ [A-Z]+\d+/g) || []).length >= 20, "PPG figures carry a rank on the cards");
-  // the basis is labeled provisional inside a Breakdown, not on the card
+  t.ok(ids.filter((id) => { const f = TV.perfFigures(S, id); return f && f.ppg != null && /^[A-Z]+\d+/.test(f.ppgRank); }).length >= 20, "PPG figures carry a rank");
+  // the basis is labeled provisional in his rank reasons, not beside the figures
   const eligible = ids.find((id) => rd.elig[id] && rd.elig[id].provisional && TV.statFigures(S, id, rd, false).gameRank !== "—");
   t.ok(eligible, "a provisional player exists"); t.ok(TV.statFigures(S, eligible, rd, false).detail.some((d) => d[0] === "PPG rank basis" && d[1] === "Provisional"));
 });
@@ -147,8 +147,7 @@ test("Team tab order, PPG wording, Contracts filters", async () => {
   const tabs = [...V.app(S).matchAll(/role="tab" data-act="sub" data-v="(\w+)"/g)].map((m) => m[1]);
   t.deepEqual(tabs, ["roster", "performance", "contracts", "cap"]);
   const perf = text(body(V.app(Object.assign(S, { sub: "performance" }))));
-  t.doesNotMatch(perf, /Actual PPG/); t.match(perf, /\bPPG\b/);
-  t.match(body(V.app(S)), /data-act="pfs" data-v="ppg" aria-pressed="false">PPG</);
+  t.doesNotMatch(perf, /Actual PPG/); t.match(perf, /Starter scoring/);
   const ct = body(V.app(Object.assign(S, { sub: "contracts" })));
   t.match(ct, /aria-label="Roster status"/); t.match(ct, /aria-label="Salary structure"/); t.doesNotMatch(ct, /<div class="lbl">(Show|Loading|Roster status|Salary structure|Sort)<\/div>/, "Keith 2026-11-30: one compact filter block");
   t.deepEqual([...ct.matchAll(/data-act="ctl" data-v="(\w+)" aria-pressed="\w+">([^<]+)</g)].map((m) => m[2]), ["Flat", "Loaded"]);

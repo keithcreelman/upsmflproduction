@@ -8,9 +8,8 @@
    - R8 (Keith, 2026-11-23): the first column is "If cut now", the Worker's cut charge under the rule its basis names (guarantee, no guarantee,
      $1K drop rule, taxi), with a short rule label for the exceptions; there is no separate Remaining guarantee column. A missing or failed read
      never draws $0 (Loading, Under review, Unavailable).
-   - Performance: a figure is withheld only when the evidence it needs is missing (lib/clubhist.js decides); scores, the season average and the
-     scored-game count never wait on team history. A scored game is a recorded score, 0.0 included; the label never says "games played".
-     No arrows, no matchup rating, no "allowed per game" line. */
+   - Performance: position starter scoring (see "Starter scoring" below). A figure is withheld only when the evidence it needs is missing; none is
+     drawn from a partial set. A scored game is a recorded score, 0.0 included; the label never says "games played". No matchup rating. */
 (function (root, factory) {
   var req = typeof require === "function";
   var api = factory(
@@ -22,12 +21,13 @@
     req ? require("./ranks.js") : root.UPS2027.ranks,
     req ? require("./complete.js") : root.UPS2027.complete,
     req ? require("./statranks.js") : root.UPS2027.statranks,
+    req ? require("./boxlog.js") : root.UPS2027.boxlog,
     // R31 (#1283): the season's expected points, a copy ONLY the Test page loads (shared/xfp_season.pure.js). The Preview and the Beta never carry it.
     function () { var u = root && root.UPS2027; if (!u && typeof globalThis !== "undefined") u = globalThis.UPS2027; return (u && u.xfpData) || null; }
   );
   if (typeof module === "object" && module.exports) module.exports = api;
   else { root.UPS2027 = root.UPS2027 || {}; root.UPS2027.tabviews = api; }
-})(typeof self !== "undefined" ? self : this, function (F, C, R, CH, A, K, X, SR, XD) {
+})(typeof self !== "undefined" ? self : this, function (F, C, R, CH, A, K, X, SR, BL, XD) {
   "use strict";
 
   var esc = F.esc, money = F.money;
@@ -37,7 +37,6 @@
   function chip(cls, text) { return '<span class="chip ' + cls + '">' + text + "</span>"; }
   // R9: the badge reads K and P (MFL's PK and PN stay as the color class only), the same labels as the headings and ranks
   function pcx(pos) { return '<span class="pc ' + esc(pos) + '">' + esc(pos === "PK" ? "K" : pos === "PN" ? "P" : pos) + "</span>"; }
-  function nw(text) { return '<span class="nw">' + esc(text) + "</span>"; }
   function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
   function teamOf(S) { return S.model && (S.model.teams.filter(function (t) { return t.id === S.teamId; })[0] || S.model.teams[0]) || null; }
   function skeleton(n) {
@@ -60,8 +59,6 @@
     for (var i = 1; i <= ws.length; i++) { var w = ws[i]; if (w === pv + 1) { pv = w; continue; } out.push(s === pv ? "Week " + s : "Weeks " + s + " to " + pv); s = w; pv = w; }
     return out.join(", ");
   }
-  function startingTag(p) { return p.status === "active" ? (p.starter ? chip("ok", "Starting") : chip("", "Bench")) : ""; }
-  function injuryChip(S, p) { var c = R.injuryChip(S, p); return c ? (c.code === "IR" ? R.irBadge() : chip(c.cls, esc(c.text))) : ""; } // R9: the one IR badge
 
   // ============================== Contracts ==============================
   var CT_FILTERS = [["all", "All"], ["active", "Active"], ["ir", "IR"], ["taxi", "Taxi"]];
@@ -411,16 +408,17 @@
         h("Where the numbers come from", "Contracts: MFL" + (asOf ? ", as of " + esc(asOf) : "") + ". Earned and cut cost: UPS cap rules" + (wk != null ? ", through Week " + esc(wk) : "") + ". Dates are Eastern Time.");
     }
     if (sub === "performance") {
-      return h("Through Week", "Season figures run through the last week with every NFL game final. Newer games show in the game log.") +
-        h("Tot. Pts. and PPG", "Tot. Pts. is his MFL scores added up. PPG is points per game scored.") +
-        h("Ranks", "QB2 is his place at his position. A range like QB2–4 means it isn’t final yet. The PPG rank needs scores in at least half his team’s games.") +
+      return h("Through Week", "Season figures run through the last week with every NFL game final.") +
+        h("Starter scoring", "Points per start at each position, for the players the team started. Flex and SuperFlex starters count at their own position. A start with no recorded score counts and adds no points.") +
+        h("Ranks and gap", "1st is the most points per start of all teams. The signed number is this team’s figure minus the league average (the average of the teams’ figures). Tied teams share a rank (T-). A team with no start at a position isn’t ranked there.") +
+        h("Last 4", "The same figures over the last four completed weeks. ▲ ranks better than the season, ▼ worse.") +
+        h("Players", "Everyone at the position now, and anyone who started there and has left. PPG is his season average per scored game on any team, with his position rank. A range like RB2–4 means the rank isn’t final yet. The rank needs scores in at least half his team’s games; " + DASH + " means no rank.") +
         (xfpData() ? h("xFP PPG", "Expected points per game from his usage: what his targets, carries and throws usually score in UPS scoring, without yardage bonuses. It isn’t a forecast. QB, RB, WR and TE only.") +
           h("Over Expectations", "His points per game from catches, yards, touchdowns, first downs, two-point plays and interceptions, minus his xFP PPG, over the same games. Yardage bonuses, sacks and fumbles count on neither side, so it can differ from his PPG minus his xFP PPG. Above zero, he scored more than his usage usually gives.") :
-          // R33 (Keith 2026-12-02), A-05 (Keith 2026-12-03): where the page carries no xFP copy (the Beta), the cards leave the two figures out; say why here
-          h("xFP PPG and Over Expectations", "Not shown yet. These expected-points figures are still being checked against UPS scoring for this league. They’ll appear on each card once that check is signed off.")) +
-        h("Projection", "MFL’s last projection before his game. None on a bye.") +
-        h("Search and sort", "Search finds this team’s players. If no one matches, you can search the other teams. Free agents aren’t searched.") +
-        (SR && SR.helpText ? h("Season stat ranks", esc(SR.helpText())) : "");
+          // R33 (Keith 2026-12-02), A-05 (Keith 2026-12-03): where the page carries no xFP copy (the Beta), the two figures are left out; say why here
+          h("xFP PPG and Over Expectations", "Not shown yet. These expected-points figures are still being checked against UPS scoring for this league. They’ll appear on each player’s row once that check is signed off.")) +
+        h("Weekly results", "A boxed score means he started for this team. Bye is shown only when his NFL club that week is known. 0.0 is a score of zero. " + DASH + " means no score is recorded. “off” means he wasn’t on the team’s active roster that week (before joining, after leaving, or on IR or taxi).") +
+        (SR && SR.helpText ? h("Season stat ranks", "On a player’s Stats. " + esc(SR.helpText())) : "");
     }
     if (sub === "cap") return h("Cap & picks", "Coming soon.");
     return (S.submitMode ? h("Lineup", "Tap a position badge to see who can play that slot and make a change, then submit it to MFL. A player on IR, taxi or a bye can’t start, and once his game starts he can’t be moved.")
@@ -701,34 +699,10 @@
   }
 
   // ============================== Performance ==============================
-  // R6 main screen (Keith 2026-11-23, sections 5, 6, 11, 12). One card per player: identity (the name opens the profile), the scored-game count once,
-  // Tot. Pts. and PPG with their own compact positional ranks, xFP PPG and Over Expectations beneath (the model gate below: "Not Available" unless the page carries the xFP copy),
-  // the week-labeled projection (secondary), and a quiet "Breakdown" text control. Every player of the team is listed, grouped by position (no
-  // All / Starters / Bench filter). Every season figure runs through ONE week (seasonCutoff), said once at the top.
-  var PF_SORTS = [["pos", "By position"], ["tot", "Tot. Pts."], ["ppg", "PPG"]];
+  // Starter scoring (Keith 2026-12-09: design C, B's compact player rows). The rules are at "Starter scoring" below; this is the shared week and
+  // the season reads every Performance figure comes from.
+
   var NOT_AVAILABLE = "Not Available";
-  // R9: the position filter (All, QB, RB, WR, TE, K, P, DL, LB, DB: the chips the UPS mobile site uses), composed with Search players and the sort.
-  // "By position" is a sort (grouping); the filter narrows the list. pos: "all" or an MFL group id (PK, PN for K, P). xt: the owner asked to
-  // search the other teams (only offered when nothing on this team matches the typed name).
-  var PF_POS = [["all", "All"]].concat(GROUPS);
-  function pfPosOk(v) { return PF_POS.some(function (o) { return o[0] === v; }); }
-  function pfState(S) {
-    var c = S.pf || {}, s = c.s === "avg" ? "ppg" : c.s;
-    return { s: s === "tot" || s === "ppg" ? s : "pos", open: c.open || {}, res: c.res || {}, pos: pfPosOk(c.pos) ? c.pos : "all", xt: !!c.xt, xpos: pfPosOk(c.xpos) ? c.xpos : "all" };
-  }
-  // R10 (Keith: "Show All plus positions represented on the selected team"): the chips are All + the positions on this team's roster (IR and
-  // Taxi included), in league order. A filter for a position the team does not have shows everyone (app.js resets it on a team switch and says so once).
-  function posOf(players) { return GROUPS.filter(function (g) { return players.some(function (p) { return p.pos === g[0]; }); }); }
-  function teamPos(t, pos) { return pos !== "all" && posOf(t.players).some(function (g) { return g[0] === pos; }) ? pos : "all"; }
-  function pfStateFor(S, t) { var c = pfState(S); c.pos = teamPos(t, c.pos); return c; }
-  function posChips(act, list, on) { return list.map(function (o) { return '<button class="ch" data-act="' + act + '" data-v="' + o[0] + '" aria-pressed="' + (on === o[0]) + '">' + o[1] + "</button>"; }).join(""); }
-  // R10: switching to team t keeps the filter when t has that position; otherwise it goes back to All, said once. -> { pos, note } for app.js.
-  function pfTeamSwitch(S, t) {
-    var pos = pfState(S).pos;
-    if (!t || pos === "all" || teamPos(t, pos) === pos) return { pos: pos, note: null };
-    return { pos: "all", note: "No " + posWord(pos) + " on " + t.name + ", so Position is back to All." };
-  }
-  function posWord(g) { var o = GROUPS.filter(function (x) { return x[0] === g; })[0]; return o ? o[1] : g; }
 
   // The shared season cutoff W* (section 6): { state: "ok", week, allFinal, reason, historyThrough } once the last all-final week is established, else
   // { state, week: null } (the completion state: loading, error, none, unavailable, conflict). The Breakdown and game log use this same week.
@@ -1010,19 +984,6 @@
     }
     return o;
   }
-  // The Live / Final · updating chip for one player in the lineup week (lib/complete.js decides). "" when there is nothing to say. Judged against the last
-  // all-final week (not W*): it is about the lineup week's game, not the settled summary.
-  function liveChip(S, p, ctx) {
-    var cur = S.model.week, N = ctx.input.allFinal != null ? ctx.input.allFinal : ctx.input.latestFinal;
-    if (!(cur > N)) return { html: "", retry: false };
-    var sch = S.intel.sched && S.intel.sched[cur], sc = scoresOf(S)[cur], d = ctx.mu, club = String(p.nflTeam || "").toUpperCase();
-    if (!sch || sch.state !== "ok") return { html: "", retry: false };
-    var games = sch.data.games, st = statusMap(d), g = X.gameOf(games, club), gs = X.gameState(g, g ? (st[club] === undefined ? "missing" : st[club]) : null);
-    var score = sc && sc.state === "ok" && typeof sc.data.scores[p.id] === "number" ? sc.data.scores[p.id] : null;
-    var all = X.weekComplete(games, st, coverFor(S, cur)), now = S.nowMs != null ? S.nowMs : Date.now();
-    var h = X.handoff({ game: gs, score: score, cutoff: N, week: cur, weekAllFinal: all, read: sc && sc.state ? { state: sc.state, at: sc.at } : { state: "loading" }, tries: { startedAt: S.live && S.live.allFinalAt != null ? S.live.allFinalAt : null, now: now } });
-    return { html: h.chip ? '<span class="live">' + esc(h.chip) + "</span>" : "", retry: !!(h.chip && h.retry) };
-  }
   // The weeks to read for a strip ending at L (kept for callers): L-3..L, and from the history week when it is behind.
   function throughOf(d) { var h = d && d.hist; return h && typeof h.teamHistoryThrough === "number" && h.teamHistoryThrough >= 1 ? h.teamHistoryThrough : null; }
   function weeksFor(L, through) {
@@ -1077,14 +1038,6 @@
   }
   // The one line at the top when the copy stops before W* ("" otherwise, and always "" without the copy).
   function xfpThroughNote(W) { var d = xfpData(); return d && W && d.through < W ? "xFP through Week " + d.through + "." : ""; }
-  // The card's second line: the two figures; none for a position the model does not cover. Without the copy (the Beta) there is no line at all
-  // (Keith 2026-12-03, site review A-05: "Hide for now"; it was a "Not Available" row on every QB/RB/WR/TE card). Help still says why.
-  function modelLine(mx) {
-    if (mx.state === "nopos" || mx.state === "off") return "";
-    if (mx.state === "ok") return '<div class="pf2">' + metric("xFP PPG", esc(mx.text), null, "pfv") + metric("Over Expectations", esc(mx.overText), null, "pfv") + "</div>";
-    var na = mx.state === "none" ? '<span class="na" aria-label="not available">' + DASH + "</span>" : '<span class="na">' + esc(mx.text) + "</span>";
-    return '<div class="pf2">' + metric("xFP PPG", na, null, "pfv") + metric("Over Expectations", na, null, "pfv") + "</div>";
-  }
   // R7 (decision 5): the secondary projection, labeled with the lineup week ("Week 11 Proj. 14.2"). Source: the stored-projection read (#1515,
   // GET /api/player-projections, loaded by D.projections(season, week, ids) in lib/data.js) kept by the page as
   //   S.intel.proj[week] = { state: "ok" | "loading" | "error" | "absent", data: { ok, season, week, provider, projections: { id: {...} | null } }, at }
@@ -1150,38 +1103,9 @@
     var nbad = (ctx.bad && ctx.bad[p.id]) || f.bad, why = f.gameWhy;
     if (nbad) { total = null; ppg = null; tr = DASH; gr = DASH; why = "A score didn’t load"; }
     else if (f.noPos && f.total != null) { tr = DASH; gr = DASH; why = "Position not confirmed"; }
-    return { f: f, total: total, n: n, ppg: ppg, totRank: tr, ppgRank: gr, why: why, nbad: nbad, noPos: f.noPos, model: modelSlots(S, p, ctx), proj: projectionSlot(S, p) };
+    return { f: f, total: total, n: n, ppg: ppg, totRank: tr, ppgRank: gr, why: why, nbad: nbad, noPos: f.noPos, model: modelSlots(S, p, ctx) };
   }
-  function metric(label, value, rank, cls) {
-    return '<div class="' + cls + '"><span>' + esc(label) + "</span><b>" + value + "</b>" + (rank == null ? "" : '<em aria-label="' + esc(label) + " rank " + esc(rank === DASH ? "not available" : rank) + '">' + esc(rank) + "</em>") + "</div>";
-  }
-  // The main card's Breakdown, opened in place (lib/breakdown.js: Season stats | Game log) WITHOUT its summary line. R8: nothing the card already
-  // shows is repeated: no Tot. Pts. or exact rank, no projection. A rank line is kept only when it needs explaining (a range, or why it is not
-  // shown), drawn under Season stats. Same cutoff W* as the card (the Breakdown reads seasonCutoff).
-  function breakdown(S, id, ctx) {
-    ctx = ctx || perfCtx(S, [id]);
-    var p = S.model && S.model.byId[id];
-    var f = ctx && ctx.read === "ok" ? statFigures(S, id, ctx.rank, !!ctx.histOff) : null;
-    var lines = (f ? f.detail : []).filter(function (d) { return !!d[2]; });   // an exact rank is already on the card; a range or a withheld rank says why
-    return '<div class="det pfbd">' + (p ? gameLog(S, p, { summary: false, rankLines: lines }) : "") + "</div>";
-  }
-  function perfRow(S, p, ctx) {
-    var open = !!pfState(S).open[p.id], nm = esc(p.name), g = figs(S, p, ctx), lc = liveChip(S, p, ctx);
-    var meta = [esc(F.commonCode(p.nflTeam) || "No NFL team")];
-    if (g.n != null) meta.push(plural(g.n, "scored game", "scored games"));
-    var h = '<div class="rw pfc"><button class="nmb" data-act="card" data-pid="' + esc(p.id) + '" aria-label="Open ' + nm + ' profile"><span class="l1">' + nm + " " + pcx(p.pos) + "</span></button>" +
-      '<div class="pfm">' + meta.join(" · ") + (startingTag(p) + injuryChip(S, p) + lc.html ? ' <span class="fl">' + startingTag(p) + injuryChip(S, p) + lc.html + "</span>" : "") + "</div>" +
-      '<div class="pf1">' + metric("Tot. Pts.", f1(g.total), g.totRank, "pfv") + metric("PPG", f1(g.ppg), g.ppgRank, "pfv") + "</div>" +
-      modelLine(g.model) +
-      '<div class="pf3"><span class="pfp">' + esc(g.proj.label) + ' <b' + (g.proj.value == null ? ' class="na"' : "") + ">" + esc(g.proj.text) + "</b></span>" +
-      '<button class="link pfb" data-act="pfx" data-v="' + esc(p.id) + '" aria-expanded="' + open + '" aria-label="' + (open ? "Hide" : "Show") + " breakdown for " + nm + '">Breakdown ' + (open ? "▾" : "▸") + "</button></div>" +
-      (g.nbad ? '<div class="ex wn">' + plural(g.nbad, "score", "scores") + " didn’t load, so his season figures aren’t shown.</div>" : "") +
-      (lc.retry ? '<div class="ex"><button class="link" data-act="retryperf">Retry</button></div>' : "");
-    if (open) h += API.breakdown(S, p.id, ctx);
-    return h + "</div>";
-  }
-
-  // perfInput plus the history evaluation and the ranks: what the card and the Breakdown both read (one cutoff, one set of figures).
+  // perfInput plus the history evaluation and the ranks: what the player rows and the player card read (one cutoff, one set of figures).
   function perfCtx(S, ids) {
     var ctx = perfInput(S, ids);
     if (ctx.read !== "ok" || !ctx.input.latestFinal) return ctx;
@@ -1190,9 +1114,228 @@
     ctx.rank = rankData(S, ctx);
     return ctx;
   }
+
+  // ============================== Starter scoring ==============================
+  // One row per position, the viewed team's worst season rank first: points per start, ranked against every team, for the season (Weeks 1..W*)
+  // and the last four completed weeks (W*-3..W*).
+  //   - A start is a player MFL's weeklyResults marks "starter" for a franchise that week, counted under the PLAYER's position (DE, DT: DL;
+  //     CB, S: DB), whatever slot he filled (his own or a Flex / SuperFlex). A team listed once per opponent in a week is counted once.
+  //   - A start with no recorded score is still a start and adds no points, as in MFL's team total.
+  //   - League average: the mean of the teams' per-start figures. Ties share a rank (compared exactly, never after rounding). A team with no
+  //     start at a position has no rank there and is in neither that position's average nor its "of N".
+  //   - Every week 1..W* must be in with every team: no figure is ever drawn from a partial set.
+  var SS_LAST = 4;
+  function pad4(v) { return ("0000" + String(v == null ? "" : v)).slice(-4); }
+  function list(v) { return Array.isArray(v) ? v : v ? [v] : []; }
+  // One week's weeklyResults -> { fid: { pid: { starter, cents (null: no recorded score), bad } } }, or null when it is not that week's answer.
+  // A playoff week lists the teams without a game beside the matchups; both are read.
+  function parseLineups(j, week) {
+    var wr = j && j.weeklyResults;
+    if (!wr || (wr.week != null && String(wr.week) !== String(week))) return null;
+    var out = {}, same = true, found = [];
+    list(wr.matchup).forEach(function (m) { found = found.concat(list(m && m.franchise)); });
+    found.concat(list(wr.franchise)).forEach(function (f) {
+      if (!f || f.id == null) return;
+      var fid = pad4(f.id), players = {};
+      list(f.player).forEach(function (p) {
+        if (!p || p.id == null) return;
+        var raw = p.score == null ? "" : String(p.score).trim(), cents = raw === "" ? null : K.toCents(p.score);
+        players[String(p.id)] = { starter: p.status === "starter", cents: cents, bad: raw !== "" && cents == null };
+      });
+      if (!out[fid]) { out[fid] = players; return; }
+      // the same team listed again (a double header): one lineup, counted once; two different ones are not trusted
+      var a = out[fid], ids = Object.keys(players);
+      if (ids.length !== Object.keys(a).length || ids.some(function (id) { return !a[id] || a[id].starter !== players[id].starter || a[id].cents !== players[id].cents; })) same = false;
+    });
+    return same && Object.keys(out).length ? out : null;
+  }
+  // A week's lineups read before the schedule read that shows it final may have been read mid-game (as staleScores).
+  function staleLineups(S, w) {
+    var r = S.intel && S.intel.wk && S.intel.wk[w], sc = S.intel && S.intel.sched && S.intel.sched[w];
+    return !!(r && r.state === "ok" && sc && sc.state === "ok" && r.at != null && sc.at != null && r.at < sc.at);
+  }
+  // -> { state: "ok", week: W*, from, lineups: { w: parsed }, groupOf } or { state: "loading" | "error" | "partial", week, bad: [weeks] }
+  function starterWeeks(S, W) {
+    var pl = S.intel && S.intel.players, lineups = {}, waiting = false, failed = false, short = [];
+    for (var w = 1; w <= W; w++) {
+      var rec = S.intel.wk && S.intel.wk[w];
+      if (rec && rec.state === "error") { failed = true; continue; }
+      if (!rec || rec.state !== "ok" || staleLineups(S, w)) { waiting = true; continue; }
+      var parsed = parseLineups(rec.data, w);
+      if (!parsed || S.model.teams.some(function (t) { return !parsed[t.id]; })) short.push(w); else lineups[w] = parsed;
+    }
+    if (pl && pl.state === "error") return { state: "error", week: W, players: true };
+    if (failed) return { state: "error", week: W };
+    if (short.length) return { state: "partial", week: W, bad: short };
+    if (waiting || !pl || pl.state !== "ok") return { state: "loading", week: W };
+    var byId = pl.data.byId;
+    function known(g) { return GROUPS.some(function (x) { return x[0] === g; }); }
+    function groupOf(id) {
+      var e = byId[id], p = S.model.byId[id], g = e ? F.posGroup(e.pos) : "";
+      if (!known(g) && p) g = p.pos;   // the players list has no position for him: the roster's
+      return known(g) ? g : "";
+    }
+    return { state: "ok", week: W, from: Math.max(1, W - SS_LAST + 1), lineups: lineups, groupOf: groupOf };
+  }
+  // Every start in Weeks from..to -> { by: { group: { fid: { total (cents), n } } }, unplaced, bad }
+  function startStats(data, from, to, fids) {
+    var by = {}, unplaced = 0, bad = 0;
+    for (var w = from; w <= to; w++) fids.forEach(function (fid) {
+      var lineup = data.lineups[w][fid];
+      Object.keys(lineup).forEach(function (pid) {
+        var e = lineup[pid];
+        if (!e.starter) return;
+        var g = data.groupOf(pid);
+        if (!g) { unplaced += 1; return; }
+        if (e.bad) bad += 1;
+        var a = by[g] || (by[g] = {}), t = a[fid] || (a[fid] = { total: 0, n: 0 });
+        t.n += 1; t.total += e.cents || 0;
+      });
+    });
+    return { by: by, unplaced: unplaced, bad: bad };
+  }
+  // One position, one team -> { n, of, per, avg, gap, rank, tied } (no rank, per or gap without a start). gap is between the two figures as
+  // shown (one decimal), so the numbers on screen add up.
+  function startRank(by, fid) {
+    var a = by || {}, ids = Object.keys(a), me = a[fid] || null;
+    var avg = ids.length ? ids.reduce(function (x, id) { return x + a[id].total / a[id].n; }, 0) / ids.length / 100 : null;
+    if (!me) return { n: 0, of: ids.length, per: null, avg: avg, gap: null, rank: null, tied: false };
+    var per = me.total / me.n / 100, higher = 0, equal = 0;
+    ids.forEach(function (id) { var c = K.cmpPPG(a[id], me); if (c > 0) higher += 1; else if (c === 0) equal += 1; });
+    return { n: me.n, of: ids.length, per: per, avg: avg, gap: CH.roundHalfUp1(per) - CH.roundHalfUp1(avg), rank: higher + 1, tied: equal > 1 };
+  }
+  // The screen's figures for one team: its positions, worst season rank first (equal ranks and no-start positions in league order).
+  function starterTable(S, data, fid) {
+    var fids = S.model.teams.map(function (t) { return t.id; });
+    var season = startStats(data, 1, data.week, fids), last = startStats(data, data.from, data.week, fids);
+    var rows = GROUPS.map(function (g, i) { return { g: g[0], label: g[1], i: i, season: startRank(season.by[g[0]], fid), last: startRank(last.by[g[0]], fid) }; });
+    rows.sort(function (a, b) {
+      var x = a.season.rank == null ? -1 : a.season.rank, y = b.season.rank == null ? -1 : b.season.rank;
+      return (y - x) || (a.i - b.i);
+    });
+    return { rows: rows, unplaced: season.unplaced, bad: season.bad };
+  }
+  // The players behind one position: everyone at it on the team now (IR and Taxi included), and everyone who started there for this team in
+  // Weeks 1..W* and has since left. Each carries his last four completed weeks:
+  //   { week, kind: "score" | "bye" | "none" (no recorded score) | "off" (not on this team's active roster) | "wait" | "bad", score, starter }
+  function startPlayers(S, team, group, data) {
+    var W = data.week, ids = [], seen = {}, w;
+    function add(pid) { if (!seen[pid] && data.groupOf(pid) === group) { seen[pid] = true; ids.push(pid); } }
+    team.players.forEach(function (p) { add(p.id); });
+    for (w = 1; w <= W; w++) Object.keys(data.lineups[w][team.id]).forEach(function (pid) { if (data.lineups[w][team.id][pid].starter) add(pid); });
+    var ctx = perfCtx(S, ids), cal = S.intel.cal && S.intel.cal.state === "ok" ? S.intel.cal.data : null, byeOf = cal ? cal.byeOf : null, byeWeek = {};
+    Object.keys(byeOf || {}).forEach(function (c) { byeWeek[byeOf[c]] = true; });
+    var byId = S.intel.players.data.byId;
+    var status = { active: 0, ir: 1, taxi: 2, left: 3 };
+    var rows = ids.map(function (pid) {
+      var mine = team.players.filter(function (p) { return p.id === pid; })[0] || null, known = mine || S.model.byId[pid] || null, listed = byId[pid] || null;
+      var club = String(known ? known.nflTeam : listed ? listed.club : "").toUpperCase();
+      var r = { id: pid, name: known ? known.name : listed ? F.flipName(listed.name) : "Player " + pid, status: mine ? mine.status : "left", listed: 0, starts: 0, cells: [], needBox: false };
+      // a bye is said only when his club that week is known: from team history, else from his own game rows (the player card's rule). His
+      // current club alone is not enough: he may have changed clubs.
+      var histBye = {}, boxRows = null, box = S.intel.box && S.intel.box[pid];
+      if (ctx.read === "ok" && ctx.input.latestFinal >= 1) CH.logFor(ctx.input, pid, { fromWeek: data.from, toWeek: W }).forEach(function (e) { if (e.kind === "bye" && e.byeKnown) histBye[e.week] = true; });
+      function byeState(week) {
+        if (histBye[week]) return "bye";
+        if (!byeWeek[week] || !BL) return "none";   // no club had a bye that week
+        if (!box || box.state === "loading") { r.needBox = true; return "wait"; }
+        if (box.state !== "ok") return "none";
+        if (!boxRows) boxRows = BL.rows({ cutoff: W, lineupWeek: S.model.week, currentClub: club === "FA" ? "" : club, box: box.data, byeOf: byeOf, scores: {}, scoreState: {}, games: null });
+        return boxRows[week - 1] && boxRows[week - 1].bye ? "bye" : "none";
+      }
+      for (var wk = 1; wk <= W; wk++) {
+        var e = data.lineups[wk][team.id][pid] || null;
+        if (e) { r.listed += 1; if (e.starter) r.starts += 1; }
+        if (wk < data.from) continue;
+        r.cells.push(!e ? { week: wk, kind: "off", score: null, starter: false }
+          : { week: wk, kind: e.bad ? "bad" : e.cents != null ? "score" : byeState(wk), score: e.cents != null ? e.cents / 100 : null, starter: e.starter });
+      }
+      // his season PPG and position rank: the player card's figures (all his scored games, whichever team he was on). R31: expected points are in
+      // them only on a page that carries the xFP copy (the Test target), for QB, RB, WR and TE.
+      var g = ctx.read === "ok" ? figs(S, { id: pid, pos: group }, ctx) : null;
+      r.ppg = g ? g.ppg : null; r.rank = g ? g.ppgRank : "…"; r.model = g ? g.model : null;
+      r.nbad = g ? g.nbad || 0 : 0;
+      r.ppgText = r.nbad ? "?" : r.ppg != null ? f1(r.ppg) : !g || ctx.loading ? "…" : DASH;
+      return r;
+    });
+    rows.sort(function (a, b) {
+      return (status[a.status] - status[b.status]) || ((b.ppg == null ? -1e9 : b.ppg) - (a.ppg == null ? -1e9 : a.ppg)) || a.name.localeCompare(b.name);
+    });
+    return rows;
+  }
+
+  // ---- drawing ----
+  var SS_WORDS = { off: "not on the active roster", none: "no score recorded", bye: "bye", wait: "checking", bad: "score unreadable" };
+  function ssCellText(c) { return c.kind === "score" ? f1(c.score) : c.kind === "bye" ? "Bye" : c.kind === "off" ? "off" : c.kind === "wait" ? "…" : c.kind === "bad" ? "?" : DASH; }
+  function ssCell(c) {
+    return '<span class="sswk' + (c.starter ? " st" : "") + (c.kind === "score" ? "" : " nv") + '" data-w="' + c.week + '" data-k="' + c.kind + '"><i>W' + c.week + "</i><b>" + ssCellText(c) + "</b></span>";
+  }
+  function ssModel(mx) {
+    if (!mx || mx.state === "off" || mx.state === "nopos") return "";
+    var na = '<span aria-label="not available">' + DASH + "</span>";
+    return '<span class="ssxfp"><span>xFP PPG <b>' + (mx.state === "ok" ? esc(mx.text) : na) + "</b></span><span>Over Expectations <b>" + (mx.state === "ok" ? esc(mx.overText) : na) + "</b></span></span>";
+  }
+  function ssPlayer(r) {
+    var chipHtml = r.status === "ir" ? R.irBadge() : r.status === "taxi" ? chip("", "Taxi") : r.status === "left" ? chip("", "Left") : "";
+    var sub = r.listed ? "started " + r.starts + " of " + r.listed : "no active weeks";
+    var bad = r.nbad ? plural(r.nbad, "score", "scores") + " didn’t load, so no PPG" : "";
+    var said = [r.name + (r.status === "ir" ? ", injured reserve" : r.status === "taxi" ? ", taxi squad" : r.status === "left" ? ", has left this team" : ""),
+      "season PPG " + (r.ppg == null ? "not available" : f1(r.ppg)) + (r.rank !== DASH && r.rank !== "…" ? ", " + r.rank : ""), sub].concat(bad ? [bad] : [])
+      .concat(r.cells.map(function (c) { return "Week " + c.week + " " + (c.kind === "score" ? f1(c.score) : SS_WORDS[c.kind]) + (c.starter ? ", started" : c.kind === "off" ? "" : ", did not start"); }))
+      .concat(r.model && r.model.state === "ok" ? ["expected points per game " + r.model.text, "over expectations " + r.model.overText] : []);
+    return '<button class="ssr" data-act="card" data-pid="' + esc(r.id) + '" data-tab="perf" data-x="1"' + (r.needBox ? ' data-bdpid="' + esc(r.id) + '"' : "") + ' aria-label="' + esc(said.join(". ") + ". Open his Stats") + '">' +
+      '<span class="ssn"><span class="ssnm">' + esc(r.name) + "</span><small>" + sub + chipHtml + (bad ? '<span class="wn">' + bad + "</span>" : "") + "</small></span>" +
+      '<span class="ssg"><b>' + r.ppgText + "</b><small>" + esc(r.rank) + "</small></span>" +
+      '<span class="ssws">' + r.cells.map(ssCell).join("") + "</span>" + ssModel(r.model) + "</button>";
+  }
+  function ssRankWords(x) { return x.rank == null ? "no starts" : (x.tied ? "tied " : "") + ordinal(x.rank) + " of " + x.of + ", " + signed(x.gap).replace(MINUS, "minus ").replace("+", "plus ") + " per start against the league average, " + plural(x.n, "start", "starts"); }
+  function ssGap(x) { return x.gap == null ? "" : '<em class="' + (CH.roundHalfUp1(x.gap) > 0 ? "ok" : CH.roundHalfUp1(x.gap) < 0 ? "wn" : "mu") + '">' + signed(x.gap) + "</em>"; }
+  function ssRankCell(cls, x, mark) {
+    if (x.rank == null) return '<span class="' + cls + '"><b>' + DASH + "</b></span>";
+    return '<span class="' + cls + '"><span class="ssrk">' + (mark || "") + "<b>" + (x.tied ? "T-" : "") + ordinal(x.rank) + "</b> <small>of " + x.of + "</small></span>" + ssGap(x) + "</span>";
+  }
+  // the position's bar: full for 1st, one step shorter for each place down (an SVG: the page's content policy allows no inline styles)
+  function ssBar(x) {
+    var w = x.rank == null || !x.of ? 0 : Math.round((x.of - x.rank + 1) / x.of * 100);
+    return '<svg class="ssmeter" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect class="bg" width="100" height="8"></rect><rect class="fg" width="' + w + '" height="8"></rect></svg>';
+  }
+  function ssFigure(label, x, span) {
+    if (x.rank == null) return "<div><b>" + label + "</b> (" + span + "): no starts." + (x.avg == null ? "" : " League average " + f1(x.avg) + " a start.") + "</div>";
+    return "<div><b>" + label + "</b> (" + span + "): <b>" + f1(x.per) + "</b> a start · league average " + f1(x.avg) + " · " + plural(x.n, "start", "starts") + "</div>";
+  }
+  function ssOpen(S, team, row, data) {
+    var rows = startPlayers(S, team, row.g, data), W = data.week;
+    var head = '<div class="sshead" aria-hidden="true"><span class="ssn">Player</span><span class="ssg">PPG</span><span class="ssws">' + (rows[0] ? rows[0].cells.map(function (c) { return "<span>W" + c.week + "</span>"; }).join("") : "") + "</span></div>";
+    return '<div class="ssx" id="ssx-' + row.g + '"><div class="sssum">' + ssFigure("Season", row.season, "Weeks " + rng(1, W)) + ssFigure("Last " + (W - data.from + 1), row.last, "Weeks " + rng(data.from, W)) + "</div>" +
+      (rows.length ? head + rows.map(ssPlayer).join("") +
+        '<div class="sskey"><span><span class="sswk st"><b>8.4</b></span> boxed: started for this team</span><span>Bye</span><span>0.0: scored zero</span><span>' + DASH + ": no score recorded</span><span>off: not on the active roster</span></div>"
+        : '<div class="ex">No ' + esc(row.label) + " on this team.</div>") + "</div>";
+  }
+  // The card under "Through Week N": the position rows, each opening in place.
+  function starterCard(S, team, W) {
+    var data = starterWeeks(S, W);
+    var head = '<div class="sshd"><h2>Starter scoring</h2><span>Weeks ' + rng(1, W) + "</span></div>";
+    if (data.state === "loading") return '<div class="card ssc" aria-busy="true">' + head + skeleton(6) + '<div class="mu ctr sm">Loading lineups…</div></div>';
+    if (data.state === "error") return '<div class="card ssc">' + head + '<div class="ex wn">' + (data.players ? "Player positions didn’t load" : "Some weeks of lineups didn’t load") + ', so position figures aren’t shown. <button class="link" data-act="retryperf">Try again</button></div></div>';
+    if (data.state === "partial") return '<div class="card ssc">' + head + '<div class="ex wn">MFL’s lineups for ' + weekSpan(data.bad) + ' are incomplete, so position figures aren’t shown. <button class="link" data-act="retryperf">Try again</button></div></div>';
+    var T = starterTable(S, data, team.id);
+    if (T.unplaced || T.bad) return '<div class="card ssc">' + head + '<div class="ex wn">' + (T.unplaced ? plural(T.unplaced, "start", "starts") + " couldn’t be placed by position" : plural(T.bad, "score", "scores") + " couldn’t be read") + ", so position figures aren’t shown.</div></div>";
+    var open = (S.pf && S.pf.open) || {}, L = W - data.from + 1;
+    var out = '<div class="card ssc">' + head + '<div class="ex ssnote">Points per start, with the gap to league average. Flex starters count at their own position.</div>' +
+      '<div class="sscols" aria-hidden="true"><span class="ssp">Pos</span><span class="ssb">Starts</span><span class="sss">Season</span><span class="ssl">Wks ' + rng(data.from, W) + '</span><span class="ssgo"></span></div>';
+    T.rows.forEach(function (row) {
+      var x = row.season, y = row.last, isOpen = !!open[row.g];
+      // which way the last weeks moved against the season: a shape and a word, never color alone
+      var mark = x.rank == null || y.rank == null || x.rank === y.rank ? "" : '<span class="' + (y.rank < x.rank ? "ok" : "wn") + '" title="' + (y.rank < x.rank ? "better" : "worse") + ' than the season">' + (y.rank < x.rank ? "▲" : "▼") + "</span> ";
+      out += '<button class="ssrow" data-act="sspos" data-v="' + row.g + '" aria-expanded="' + isOpen + '" aria-label="' + esc(row.label + ". Season: " + ssRankWords(x) + ". Last " + L + " weeks: " + ssRankWords(y)) + '">' +
+        '<span class="ssp">' + pcx(row.g) + '</span><span class="ssb">' + ssBar(x) + "<small>" + (x.n ? plural(x.n, "start", "starts") : "no starts") + '<span class="sep"> · </span><span class="nw">last ' + L + ": " + y.n + "</span></small></span>" +
+        ssRankCell("sss", x) + ssRankCell("ssl", y, mark) + '<span class="ssgo" aria-hidden="true">' + (isOpen ? "▾" : "▸") + "</span></button>";
+      if (isOpen) out += ssOpen(S, team, row, data);
+    });
+    return out + "</div>";
+  }
   function performanceBody(S) {
-    var t = teamOf(S), c = pfStateFor(S, t), out = "";
-    var ids = t.players.map(function (p) { return p.id; }), ctx = perfCtx(S, ids);
+    var t = teamOf(S), ctx = perfCtx(S, t.players.map(function (p) { return p.id; }));
     if (ctx.read === "loading") return '<div class="card rows" aria-busy="true">' + skeleton(6) + '</div><div class="mu ctr sm">Loading scores…</div>';
     if (ctx.read === "completion") {
       var cs0 = ctx.completion.state;
@@ -1203,126 +1346,17 @@
     }
     if (ctx.read !== "ok") return failCard("retryperf");
     if (!ctx.input.latestFinal) return '<div class="card"><h2>Performance</h2><div class="ex">No week has been completed yet, so there are no scores to show.</div></div>';
-    var ev = ctx.ev;
-    // ONE compact header: "Through Week N" once, then only real issues (an unverified week, an unavailable history reason, a failed read).
-    var W = ctx.input.latestFinal, vr = verification(S, W), hl = histLine(ev), SC = ctx.cutoff || {};
-    // R7 (decision 2): history two or more weeks behind holds EVERY figure at its week; that is a real feed issue, said once. One week behind is the
-    // expected refresh lag (Help explains it), so it gets no line.
-    var lag = "";   // R11: no history notice at any gap; every figure runs through the last all-final week and Help explains how eligibility is settled
-    var xn = xfpThroughNote(W);   // R31: the xFP copy stops before W* (the weekly file is not in yet): said once, not on every card
-    var warn = !!(hl && hl.warn) || !!lag || vr.state === "unverified" || vr.state === "problems" || ctx.failed;
-    out += '<div class="card pfh' + (warn ? " warnc" : "") + '"><b>Through Week ' + W + "</b>" + verifyNote(vr, W) +
-      (hl ? '<div class="ex' + (hl.warn ? " wn" : "") + '">' + esc(hl.text) + "</div>" : "") + (lag ? '<div class="ex wn">' + esc(lag) + "</div>" : "") + (xn ? '<div class="ex">' + esc(xn) + "</div>" : "") +
+    // ONE compact header: "Through Week N" once, then only real issues (an unverified week, a failed read).
+    var W = ctx.input.latestFinal, vr = verification(S, W);
+    var warn = vr.state === "unverified" || vr.state === "problems" || ctx.failed;
+    var xn = xfpThroughNote(W);   // R31: the xFP copy stops before W* (the weekly file is not in yet): said once, not on every row
+    var head = '<div class="card pfh' + (warn ? " warnc" : "") + '"><b>Through Week ' + W + "</b>" + verifyNote(vr, W) + (xn ? '<div class="ex">' + esc(xn) + "</div>" : "") +
       (ctx.failed ? '<div class="ex wn mt4">Some weeks of scores didn’t load. <button class="link" data-act="retryperf">Try again</button></div>' : ctx.loading ? '<div class="ex mt4">Loading the latest weeks…</div>' : "") + "</div>";
+    return head + starterCard(S, t, W);
+  }
 
-    // R8: "Search players" narrows THIS team's list by name (no network, no free agents); the sort and grouping apply to what matches.
-    // R9: the position filter sits under the search; other teams are searched only on the owner's explicit "Search other teams".
-    // R10: All + the positions on THIS team; a filter reset by a team switch is said once (S.pf.note, set and cleared by app.js)
-    var note = S.pf && S.pf.note ? '<div class="ex" role="status">' + esc(S.pf.note) + "</div>" : "";
-    out += pfSearchBox(S) + '<div class="lbl">Position</div><div class="chs pfpos" role="group" aria-label="Position">' + posChips("pfpos", [["all", "All"]].concat(posOf(t.players)), c.pos) + "</div>" + note +
-      '<div class="lbl">Sort</div><div class="chs" role="group" aria-label="Sort">' + PF_SORTS.map(function (o) { return '<button class="ch" data-act="pfs" data-v="' + o[0] + '" aria-pressed="' + (c.s === o[0]) + '">' + o[1] + "</button>"; }).join("") + "</div>";
-    return out + '<div id="pflist" class="pflist">' + perfList(S, t, c, ctx) + "</div>";
-  }
-  // The search box. Its value is drawn back from S.pf.q (escaped); app.js keeps focus and the cursor across redraws.
-  function pfSearchBox(S) {
-    var q = pfQuery(S);
-    return '<div class="pfs"><label class="lbl" for="pfq">Search players</label><input id="pfq" class="pfq" type="search" data-inp="pfq" value="' + esc(q) + '" placeholder="Player name" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search" maxlength="40" aria-controls="pflist"></div>';
-  }
-  function pfQuery(S) { var q = S.pf && typeof S.pf.q === "string" ? S.pf.q : ""; return q.slice(0, 40); }
-  // Name matching: case- and accent-insensitive, every typed word must appear in the name ("ja ch" finds Ja'Marr Chase); punctuation is ignored.
-  function foldName(s) {
-    var x = String(s == null ? "" : s).toLowerCase();
-    if (x.normalize) x = x.normalize("NFD").replace(/[̀-ͯ]/g, "");
-    return x.replace(/[^a-z0-9 ]+/g, "");
-  }
-  function pfMatcher(q) {
-    var words = foldName(q).split(/\s+/).filter(Boolean);
-    if (!words.length) return null;
-    return function (p) { var n = foldName(p.name); return words.every(function (w) { return n.indexOf(w) >= 0; }); };
-  }
-  // The list under the controls (also redrawn alone by app.js while the owner types). null when the screen is not in its list state.
-  function performanceList(S) {
-    var t = teamOf(S); if (!t) return null;
-    var ctx = perfCtx(S, t.players.map(function (p) { return p.id; }));
-    if (ctx.read !== "ok" || !ctx.input.latestFinal) return null;
-    return perfList(S, t, pfStateFor(S, t), ctx);
-  }
-  // R9: the position filter, then the name search, over THIS team (pfPool); the other teams only through crossList, on request.
-  function pfPool(players, c, match) {
-    var base = c.pos === "all" ? players : players.filter(function (p) { return p.pos === c.pos; });
-    return match ? base.filter(match) : base;
-  }
-  // R9: "Search other teams": the players on the league's OTHER teams, from the roster read already in memory (S.model.teams: every team's roster;
-  // no read, no free agents, no route). Same name rule and position filter; each row names his UPS team and opens the same player profile.
-  var XT_MAX = 25;
-  function crossHits(S, t, c, match) {
-    var hits = [];
-    (S.model && S.model.teams || []).forEach(function (o) { if (o.id === t.id) return; pfPool(o.players, c, match).forEach(function (p) { hits.push({ p: p, team: o }); }); });
-    return hits.sort(function (a, b) { return a.p.name.localeCompare(b.p.name) || a.team.name.localeCompare(b.team.name); });
-  }
-  // R10 (Keith: "Cross-team search must allow all relevant positions"): the other-teams list has its OWN position control (xpos), whose chips
-  // are All + every position among the other teams' players matching the name. It starts at this team's filter (app.js, on the tap); when no
-  // matching player has that position, every position is shown and a line says so (never an empty list for a position nobody there has).
-  function crossList(S, t, c, match) {
-    var any = crossHits(S, t, { pos: "all" }, match), present = posOf(any.map(function (h) { return h.p; }));
-    var xp = c.xpos !== "all" && present.some(function (g) { return g[0] === c.xpos; }) ? c.xpos : "all";
-    var hits = xp === "all" ? any : any.filter(function (h) { return h.p.pos === xp; }), scope = (xp === "all" ? "" : posWord(xp) + " · ") + "rostered players only";
-    var out = '<div class="gh2 xth"><span>Other teams · ' + esc(scope) + '</span><span role="status">' + hits.length + "</span></div>";
-    if (!any.length) return out + '<div class="card"><div class="ex">No players on other teams match. Free agents aren’t searched.</div></div>';
-    if (c.xpos !== "all" && xp === "all") out += '<div class="ex" role="status">No ' + esc(posWord(c.xpos)) + " on another team has a name containing “" + esc(pfQuery(S).trim()) + "”, so every position is shown.</div>";
-    out += '<div class="chs pfpos xtp" role="group" aria-label="Position, other teams">' + posChips("pfxpos", [["all", "All"]].concat(present), xp) + "</div>";
-    out += '<div class="card rows">' + hits.slice(0, XT_MAX).map(function (h) {
-      var p = h.p, nm = esc(p.name), res = p.status === "ir" ? " · IR" : p.status === "taxi" ? " · Taxi" : "";
-      return '<div class="rw xtr"><button class="nmb" data-act="card" data-pid="' + esc(p.id) + '" data-x="1" aria-label="Open ' + nm + " profile, " + esc(h.team.name) + '"><span class="l1">' + nm + " " + pcx(p.pos) + "</span></button>" +
-        '<div class="pfm">' + esc(F.commonCode(p.nflTeam) || "No NFL team") + esc(res) + ' · <b class="xtt">' + esc(h.team.name) + "</b></div></div>";
-    }).join("") + "</div>";
-    if (hits.length > XT_MAX) out += '<div class="ex">Showing ' + XT_MAX + " of " + hits.length + ". Type more of the name to narrow it.</div>";
-    return out;
-  }
-  function perfList(S, t, c, ctx) {
-    var out = "", q = pfQuery(S).trim(), match = pfMatcher(q), pool = pfPool(t.players, c, match);
-    var act = pool.filter(function (p) { return p.status === "active"; });
-    function rowOf(p) { return perfRow(S, p, ctx); }
-    function val(p, key) { var g = figs(S, p, ctx), v = key === "tot" ? g.total : g.ppg; return v == null ? -1e9 : v; }
-    var who = c.pos === "all" ? "player" : posWord(c.pos);
-    if (match && !pool.length) {
-      out = '<div class="card"><div class="big2"><b>No players match</b></div><div class="ex">No ' + esc(who) + " on " + esc(t.name) + " has a name containing “" + esc(q) + "”.</div>" +
-        (c.xt ? "" : '<button class="btn xtb" data-act="pfxt" aria-controls="pflist">Search other teams</button>') + "</div>";
-      return c.xt ? out + crossList(S, t, c, match) : out;
-    }
-    if (!pool.length) return '<div class="card"><div class="ex">No ' + esc(who) + " on " + esc(t.name) + ".</div></div>";
-    if (match) out += '<div class="mu sm" role="status">' + plural(pool.length, "player matches", "players match") + "</div>";
-    if (!act.length) { /* only reserve players match: their groups follow */ }
-    else if (c.s === "pos") {
-      GROUPS.forEach(function (g) {
-        var grp = act.filter(function (p) { return p.pos === g[0]; });
-        if (!grp.length) return;
-        grp.sort(function (a, b) { return ((b.starter ? 1 : 0) - (a.starter ? 1 : 0)) || (val(b, "ppg") - val(a, "ppg")) || a.name.localeCompare(b.name); });
-        out += '<div class="gh2"><span>' + esc(g[1]) + " · " + plural(grp.length, "player", "players") + "</span><span>" + grp.filter(function (p) { return p.starter; }).length + ' starting</span></div><div class="card rows">' + grp.map(rowOf).join("") + "</div>";
-      });
-    } else {
-      act.sort(function (a, b) { return (val(b, c.s) - val(a, c.s)) || a.name.localeCompare(b.name); });
-      out += '<div class="gh2"><span>' + (c.s === "tot" ? "Tot. Pts., highest first" : "PPG, highest first") + "</span><span>" + act.length + '</span></div><div class="card rows">' + act.map(rowOf).join("") + "</div>";
-    }
-    [["ir", "Injured reserve"], ["taxi", "Taxi squad"]].forEach(function (o) {
-      var grp = pool.filter(function (p) { return p.status === o[0]; });
-      if (!grp.length) return;
-      // while searching, a matching reserve player is shown, not hidden in a closed group
-      if (match) { out += '<div class="gh2"><span>' + esc(o[1]) + " · " + plural(grp.length, "player", "players") + '</span></div><div class="card rows">' + grp.map(rowOf).join("") + "</div>"; return; }
-      var op = !!c.res[o[0]];
-      out += '<button class="gh2 btnrow" data-act="pfres" data-v="' + o[0] + '" aria-expanded="' + op + '"><span>' + esc(o[1]) + " · " + plural(grp.length, "player", "players") + "</span><span>" + (op ? "▾" : "▸") + "</span></button>" + (op ? '<div class="card rows">' + grp.map(rowOf).join("") + "</div>" : "");
-    });
-    return out;
-  }
-  // The one line about team history, or null when it is available. "Not served yet" is not a data problem and says so plainly; any other reason is named,
-  // once, here. It never says or implies that a player's own data is missing or wrong.
-  var HIST_WHY = { malformed: "it didn’t load", past_season: "it isn’t for this season", context_failed: "it didn’t load", no_history: "none is recorded", crosswalk_failed: "it didn’t load", crosswalk_suspect: "it didn’t load" };
-  function histLine(ev) {
-    // R11: no history line. Missing or lagging team history does not stop any figure or rank; how eligibility is settled without it is said once in Help.
-    return null;
-  }
   // The exports the Breakdown and the tests read (merged into this file's API below).
-  var PERF_API = { seasonCutoff: seasonCutoff, statFigures: statFigures, projectionRequest: projectionRequest, kickoffOf: kickoffOf, perfCtx: perfCtx, perfFigures: function (S, id) { var p = S.model && S.model.byId[id], ctx = p ? perfCtx(S, [id]) : null; return ctx && ctx.read === "ok" && ctx.input.latestFinal ? figs(S, p, ctx) : null; }, modelSlots: modelSlots, projectionSlot: projectionSlot, projectionReason: projectionReason, breakdown: breakdown };
+  var PERF_API = { seasonCutoff: seasonCutoff, statFigures: statFigures, projectionRequest: projectionRequest, kickoffOf: kickoffOf, perfCtx: perfCtx, perfFigures: function (S, id) { var p = S.model && S.model.byId[id], ctx = p ? perfCtx(S, [id]) : null; return ctx && ctx.read === "ok" && ctx.input.latestFinal ? figs(S, p, ctx) : null; }, modelSlots: modelSlots, projectionSlot: projectionSlot, projectionReason: projectionReason, parseLineups: parseLineups, starterWeeks: starterWeeks, startStats: startStats, startRank: startRank, starterTable: starterTable, startPlayers: startPlayers };
 
   // ============================== profile game log ==============================
   // R6: the game log is the Breakdown (lib/breakdown.js): the season stats, the weekly log in position-specific views and each game's detail.
@@ -1340,6 +1374,6 @@
   }
 
   function mixApi(a, b) { for (var key in b) if (Object.prototype.hasOwnProperty.call(b, key) && !Object.prototype.hasOwnProperty.call(a, key)) a[key] = b[key]; return a; }
-  var API = mixApi({ seasonTable: seasonTable, seasonF1: f1, capAllSheet: capAllSheet, picksBy: picksBy, rankData: rankData, completion: completion, contractsBody: contractsBody, performanceBody: performanceBody, performanceList: performanceList, pfMatcher: pfMatcher, pfPosOk: pfPosOk, PF_POS: PF_POS, crossHits: crossHits, pfTeamSwitch: pfTeamSwitch, posOf: posOf, gameLog: gameLog, screenHelp: screenHelp, failCard: failCard, capCard: capCard, ctNextSort: ctNextSort, cutCharge: cutCharge, cutWords: cutWords, cutLine: cutLine, tcvFact: tcvFact, weeklyFacts: weeklyFacts, guaranteeFacts: guaranteeFacts, contractFacts: contractFacts, contractFactsFor: contractFactsFor, historyHtml: historyHtml, nameParts: nameParts, byName: byName, termWords: termWords, perfInput: perfInput, weeksFor: weeksFor, logWeeks: logWeeks, throughOf: throughOf, kmoney: kmoney, coverFor: coverFor, verification: verification, staleScores: staleScores }, PERF_API);
+  var API = mixApi({ seasonTable: seasonTable, seasonF1: f1, capAllSheet: capAllSheet, picksBy: picksBy, rankData: rankData, completion: completion, contractsBody: contractsBody, performanceBody: performanceBody, gameLog: gameLog, screenHelp: screenHelp, failCard: failCard, capCard: capCard, ctNextSort: ctNextSort, cutCharge: cutCharge, cutWords: cutWords, cutLine: cutLine, tcvFact: tcvFact, weeklyFacts: weeklyFacts, guaranteeFacts: guaranteeFacts, contractFacts: contractFacts, contractFactsFor: contractFactsFor, historyHtml: historyHtml, nameParts: nameParts, byName: byName, termWords: termWords, perfInput: perfInput, weeksFor: weeksFor, logWeeks: logWeeks, throughOf: throughOf, kmoney: kmoney, coverFor: coverFor, verification: verification, staleScores: staleScores }, PERF_API);
   return API;
 });

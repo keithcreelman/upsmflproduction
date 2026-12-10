@@ -310,6 +310,7 @@
       return cached("wk:" + week, LIMIT.weekly, function () {
         return settle(get(urls.weekly(week), "lineups and scores, week " + week)).then(function (r) {
           if (r.state === "ok" && !(r.data && r.data.weeklyResults)) return { state: "error", data: null, error: "Unexpected answer" };
+          if (r.state === "ok") r.at = Date.now();   // when it was read: lineups read before the week was seen final are read again (Performance)
           return r;
         });
       }, force);

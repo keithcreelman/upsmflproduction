@@ -205,7 +205,7 @@ test("the IR badge: one red badge with a medical cross that keeps the text IR, o
   const views = fs.readFileSync(path.join(SRC, "lib/views.js"), "utf8"), tabs = fs.readFileSync(path.join(SRC, "lib/tabviews.js"), "utf8");
   t.match(views, /p\.status === "ir" \? R\.irBadge\("IR", "hpb"\)/, "the profile header"); t.doesNotMatch(views, /pill\("IR"\)/);
   t.match(tabs, /p\.status === "ir" \? " " \+ R\.irBadge\(\)/, "the Contracts row"); t.doesNotMatch(tabs, /chip\("", "IR"\)/);
-  t.match(tabs, /c\.code === "IR" \? R\.irBadge\(\)/, "an IR designation chip on Performance rows");
+  t.match(tabs, /r\.status === "ir" \? R\.irBadge\(\)/, "a player behind a position on Performance");
 });
 
 await run("mobile2027_r9_coverage");

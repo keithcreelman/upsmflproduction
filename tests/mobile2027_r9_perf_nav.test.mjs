@@ -1,4 +1,5 @@
-// UPS 2027 R9 (Keith 2026-11-23, items 4 and 5): Team › Performance navigation and cleanup, and search with state preservation.
+// UPS 2027 R9 (Keith 2026-11-23, items 4 and 5): navigation and cleanup around the Breakdown and the K / P labels.
+// (Its Team › Performance filter and search tests went with the 2026-12-09 starter-scoring screen.)
 //   node tests/mobile2027_r9_perf_nav.test.mjs
 // Offline: recorded public reads drawn through the real views, plus source checks of app.js for the tap handlers. The scroll geometry
 // (Breakdown scroll-into-view, the exact scroll offset restored after a profile) is measured in headless Chrome (S/r7notes/r9c.md).
@@ -18,7 +19,7 @@ const FX3 = JSON.parse(fs.readFileSync(path.join(HERE, "fixtures/mobile2027/r3_r
 const FX4 = JSON.parse(fs.readFileSync(path.join(HERE, "fixtures/mobile2027/r4_reads.json"), "utf8"));
 const CAL = JSON.parse(fs.readFileSync(path.join(HERE, "fixtures/mobile2027/calendar_2026.json"), "utf8"));
 const CFG = { workerBase: "https://upsmflproduction.keith-creelman.workers.dev", leagueId: "74598", season: "2026" };
-const css = fs.readFileSync(path.join(SRC, "styles.css"), "utf8");
+const LABEL = { PK: "K", PN: "P" };
 const appJs = fs.readFileSync(path.join(SRC, "app.js"), "utf8");
 const text = (html) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
 const body = (html) => html.split('id="screen"')[1].split("<nav")[0];
@@ -43,118 +44,17 @@ async function intel() {
   Object.keys(out.scores).forEach((k) => { out.scores[k].at += 1000; });
   return out;
 }
-const PF = (o) => Object.assign({ s: "pos", open: {}, res: {}, q: "", pos: "all", xt: false }, o || {});
 const state = (over) => ({ model: M.build(FX.roster_workbench, FX.league, FX.weekly_results, 11, 2026), load: { core: "ok", coreNotes: [] }, penalty: { state: "idle" }, ns: { state: "idle" }, teamId: TEAM, tab: "team", sub: "performance", view: "lineup",
-  open: {}, flags: {}, profile: null, sheet: null, skin: "system", vib: "1", build: "test", requestLog: [], gdef: "needs", wk: null, live: null, pf: PF(),
+  open: {}, flags: {}, profile: null, sheet: null, skin: "system", vib: "1", build: "test", requestLog: [], gdef: "needs", wk: null, live: null, pf: { open: {} },
   requestSummary: { requests: 0, ok: 0, failed: 0, refused: 0, nonGet: 0 }, ...(over || {}) });
-const cards = (html) => [...html.matchAll(/data-act="card" data-pid="(\d+)"( data-x="1")? aria-label="Open ([^"]+?) profile/g)].map((m) => ({ id: m[1], x: !!m[2], name: m[3] }));
-const LABEL = { PK: "K", PN: "P" };
-
-// ---------------- 4. position filter, composed with search and sort ----------------
-test("position filter: All + this team's positions in league order (R10; not the By position sort), All by default", async () => {
-  const I = await intel(), h = body(V.app(state({ intel: I }))), tm = state({ intel: I }).model.teams.find((x) => x.id === TEAM);
-  const chips = [...h.matchAll(/data-act="pfpos" data-v="([A-Z]+|all)" aria-pressed="(true|false)">([^<]+)</g)];
-  const ORDER = ["QB", "RB", "WR", "TE", "PK", "PN", "DL", "LB", "DB"], has = ORDER.filter((g) => tm.players.some((p) => p.pos === g));
-  t.deepEqual(chips.map((m) => m[1]), ["all"].concat(has), "All + the positions on " + tm.name);
-  t.deepEqual(chips.map((m) => m[3]), ["All"].concat(has.map((g) => LABEL[g] || g)), "K and P labels");
-  t.deepEqual(chips.filter((m) => m[2] === "true").map((m) => m[1]), ["all"], "All is pressed by default");
-  t.match(h, /<div class="lbl">Position<\/div><div class="chs pfpos" role="group" aria-label="Position">/);
-  t.ok(h.indexOf('id="pfq"') < h.indexOf('data-act="pfpos"') && h.indexOf('data-act="pfpos"') < h.indexOf('data-act="pfs"'), "search, then position, then sort");
-  t.match(h, /data-act="pfs" data-v="pos"[^>]*>By position</, "By position is still a sort");
-  t.ok(TV.pfPosOk("PK") && TV.pfPosOk("all") && !TV.pfPosOk("K") && !TV.pfPosOk("<x>"), "only known values");
-  t.match(appJs, /act === "pfpos"\) \{ if \(U\.tabviews\.pfPosOk\(v\)\) \{ S\.pf\.pos = v; S\.pf\.note = null; render\(true\); \} \}/, "the tap validates the value");
-  t.match(css, /\.pfpos \.ch\{min-width:44px;padding:0 9px\}/, "44px targets");
-});
-
-test("position filter + search + each sort: only that position, only this team, only matching names; IR/Taxi filtered too; empty state names the position", async () => {
-  const I = await intel(), S0 = state({ intel: I }), team = S0.model.teams.find((x) => x.id === TEAM), byId = S0.model.byId;
-  const ids = new Set(team.players.map((p) => String(p.id)));
-  for (const pos of ["QB", "RB", "WR", "PK", "DB"]) {
-    for (const s of ["pos", "tot", "ppg"]) {
-      const got = cards(body(V.app(state({ intel: I, pf: PF({ pos, s, res: { ir: true, taxi: true } }) }))));
-      const want = team.players.filter((p) => p.pos === pos).map((p) => String(p.id)).sort();
-      t.deepEqual(got.map((c) => c.id).sort(), want, pos + "/" + s + ": exactly this team's " + pos + " players (reserve groups open)");
-    }
-  }
-  // composed: WR + a fragment of one WR's name + Tot. Pts. sort
-  const wr = team.players.filter((p) => p.pos === "WR" && p.status === "active");
-  const who = wr[0], frag = who.name.split(/[ ,]+/).pop().slice(0, 3);
-  const h = body(V.app(state({ intel: I, pf: PF({ pos: "WR", s: "tot", q: frag }) }))), got = cards(h);
-  t.ok(got.length >= 1 && got.some((c) => c.id === String(who.id)), "the WR searched for is there");
-  t.ok(got.every((c) => ids.has(c.id) && byId[c.id].pos === "WR"), "every card is one of this team's WRs");
-  t.match(h, /Tot\. Pts\., highest first/, "the sort still applies");
-  t.match(h, /data-act="pfpos" data-v="WR" aria-pressed="true"/);
-  // a name on this team, but at another position: no match, and the empty state names the position
-  const qb = team.players.find((p) => p.pos === "QB"), last = qb.name.split(/[ ,]+/)[0];
-  const e = body(V.app(state({ intel: I, pf: PF({ pos: "PK", q: last }) })));
-  if (!team.players.some((p) => p.pos === "PK" && TV.pfMatcher(last)(p))) t.match(text(e), new RegExp("No K on " + team.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + " has a name containing"));
-});
-
-// ---------------- 5. Search other teams ----------------
-function otherOnly(S) {
-  const team = S.model.teams.find((x) => x.id === TEAM), mine = team.players.map((p) => p.name.toLowerCase());
-  for (const o of S.model.teams) { if (o.id === TEAM) continue; for (const p of o.players) { const w = p.name.split(/[ ,]+/).filter((x) => x.length >= 4)[0]; if (w && !mine.some((n) => n.includes(w.toLowerCase())) && TV.pfMatcher(w)) return { p, team: o, q: w }; } }
-  return null;
-}
-test("Search other teams: offered only when nothing on this team matches; on tap lists other teams' ROSTERED players with their team; this team's results stay separate", async () => {
-  const I = await intel(), S0 = state({ intel: I }), hit = otherOnly(S0), team = S0.model.teams.find((x) => x.id === TEAM);
-  t.ok(hit, "a name only another team has");
-  const before = body(V.app(state({ intel: I, pf: PF({ q: hit.q }) })));
-  t.match(before, /No players match/); t.match(before, /<button class="btn xtb" data-act="pfxt" aria-controls="pflist">Search other teams<\/button>/);
-  t.equal(cards(before).length, 0, "nothing from another team until the owner asks");
-  const h = body(V.app(state({ intel: I, pf: PF({ q: hit.q, xt: true }) }))), got = cards(h);
-  t.match(h, /<div class="gh2 xth"><span>Other teams · rostered players only<\/span>/, "labeled: other teams, rostered only");
-  t.ok(got.length >= 1 && got.every((c) => c.x), "every result opens the profile as a cross-team result");
-  t.ok(got.some((c) => c.id === String(hit.p.id)), "the player is listed");
-  t.ok(got.every((c) => !team.players.some((p) => String(p.id) === c.id)), "no player of this team in the other-teams list");
-  t.match(h, new RegExp('data-pid="' + hit.p.id + '" data-x="1"[^>]*>[\\s\\S]*?<b class="xtt">' + hit.team.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "</b>"), "his UPS team beside him");
-  t.doesNotMatch(h, /data-act="pfxt"/, "the action is spent once shown");
-  t.doesNotMatch(text(h), /free agents? (are|is) searched/i);
-  // the same data the screen already holds: crossHits reads S.model.teams only (every team's roster from the one roster read)
-  const hits = TV.crossHits(S0, team, { pos: "all" }, TV.pfMatcher(hit.q));
-  const all = S0.model.teams.filter((o) => o.id !== TEAM).flatMap((o) => o.players).filter(TV.pfMatcher(hit.q));
-  t.equal(hits.length, all.length, "every matching rostered player on the other " + (S0.model.teams.length - 1) + " teams");
-  t.ok(S0.model.teams.length === 12, "the roster read holds all 12 teams");
-  // R10: the other teams have their own position control (xpos); his position narrows the list to it
-  const h2 = body(V.app(state({ intel: I, pf: PF({ q: hit.q, xt: true, xpos: hit.p.pos }) })));
-  t.ok(cards(h2).length >= 1 && cards(h2).every((c) => S0.model.byId[c.id].pos === hit.p.pos), "the other-teams position control applies to the other teams");
-  t.match(h2, new RegExp("Other teams · " + (LABEL[hit.p.pos] || hit.p.pos) + " · rostered players only"));
-  // a name that also matches this team: local results only, no other-teams action
-  const local = team.players[0].name.split(/[ ,]+/)[0];
-  const h3 = body(V.app(state({ intel: I, pf: PF({ q: local, xt: true }) })));
-  t.doesNotMatch(h3, /data-act="pfxt"|Other teams ·/, "with local matches only this team's players show");
-  t.ok(cards(h3).every((c) => !c.x));
-  // typed text escaped in the cross-team empty state
-  t.doesNotMatch(body(V.app(state({ intel: I, pf: PF({ q: '"><i>zz', xt: true }) }))), /"><i>zz/);
-});
-
-test("Search other teams: the tap is explicit, makes no read; clearing the search ends it; the profile opens without switching team and closing restores team and scroll", () => {
-  t.match(appJs, /act === "pfxt"\) \{ if \(S\.pf\.q && S\.pf\.q\.trim\(\)\) \{ S\.pf\.xt = true; S\.pf\.xpos = S\.pf\.pos; S\.pf\.note = null; render\(true\); \} \}/);
-  t.match(appJs, /if \(!S\.pf\.q\.trim\(\)\) S\.pf\.xt = false;/);
-  t.match(appJs, /act === "card"\) openProfile\(el\.getAttribute\("data-pid"\), false, el\.getAttribute\("data-x"\) === "1", el\.getAttribute\("data-tab"\) \|\| ""\)/);
-  const op = appJs.split("function openProfile(")[1].split("\n  }\n")[0];
-  t.match(op, /S\.ret = fromAddress \? null : \{ teamId: S\.teamId, top: scr \? scr\.scrollTop : 0 \}/, "where it was opened is remembered");
-  t.match(op, /if \(p && p\.franchiseId && !keepTeam\) \{ S\.teamId = p\.franchiseId; \}/, "a cross-team result keeps the selected team");
-  t.doesNotMatch(op, /S\.pf\b/, "the profile never touches the search, filter or sort state");
-  const rf = appJs.split("function returnFromProfile()")[1].split("\n  }\n")[0];
-  t.match(rf, /S\.teamId = r\.teamId;[\s\S]*render\(\);[\s\S]*scr\.scrollTop = r\.top/, "closing puts back the team, then the scroll offset");
-  t.match(appJs.split("function closeLayer()")[1].split("\n  }\n")[0], /if \(wasProfile\) returnFromProfile\(\)/);
-  t.match(appJs.split('addEventListener("popstate"')[1].split("});")[0], /if \(wasP\) returnFromProfile\(\)/, "the Back gesture restores too");
-  const handlers = appJs.split('act === "pfxt"')[1].split("\n")[0] + appJs.split("function crossHits")[0].slice(-10);
-  t.doesNotMatch(handlers, /loader\.|ensure|fetch/, "no read");
-  const tv = fs.readFileSync(path.join(SRC, "lib/tabviews.js"), "utf8"), cl = tv.split("function crossHits")[1].split("function perfList")[0];
-  t.doesNotMatch(cl, /fetch|XMLHttpRequest|loader|D\.|load[A-Z]/, "cross-team search uses the roster read already in memory");
-});
-
 // ---------------- Breakdown navigation ----------------
-test("Breakdown: opening content scrolls it into view (card, Season stats | Game log, a game) in #scroll or the profile sheet; changing the view closes an open game", () => {
-  t.match(appJs, /act === "pfx"\) \{ S\.pf\.open\[v\] = !S\.pf\.open\[v\]; if \(S\.pf\.open\[v\]\) openAndReveal\("pfx", v\); else render\(true\); \}/);
+test("Breakdown: opening content scrolls it into view (Season stats | Game log, a game) in #scroll or the profile sheet; changing the view closes an open game", () => {
   t.match(appJs, /act === "bdt"\)[^\n]*if \(was !== v\) openAndReveal\("bdt", tp\)/);
   t.match(appJs, /act === "bdg"\)[^\n]*if \(S\.bd\.g\[gp\]\) openAndReveal\("bdg", gp, gw\)/);
   t.match(appJs, /act === "bdv"\)[^\n]*if \(S\.bd\.v\[bp\] !== v\) S\.bd\.g\[bp\] = null;/, "a different view closes the open game");
   const rv = appJs.split("function revealNow(r)")[1].split("\n  }\n")[0];
   t.match(rv, /\.tabs\.stk[\s\S]*\.ptabs/, "below the sticky tabs, in #scroll and in the sheet");
-  t.match(rv, /Math\.min\(need, room\)/, "never past the player's card (or the tapped game row)");
+  t.match(rv, /Math\.min\(need, room\)/, "never past the Breakdown's anchor (or the tapped game row)");
   t.match(appJs.split("function revealTargets(r)")[1].split("\n  }\n")[0], /appEl\.querySelector\("\.sheet"\) \|\| document\.getElementById\("scroll"\)/);
 });
 
@@ -197,9 +97,9 @@ test("K and P on badges, headings and ranks (never PK / PN on screen); PK/PN sta
     });
   }
   t.ok(kp >= 5, "kickers and punters checked: " + kp);
-  const ph = body(V.app(state({ intel: I, pf: PF({ pos: "PK" }) })));
-  t.match(ph, /<span class="pc PK">K<\/span>/, "the card badge reads K with the PK color class");
-  t.match(ph, /<div class="gh2"><span>K · /, "the heading reads K");
+  const S2 = state({ intel: I, pf: { open: { PK: true, PN: true } } });
+  const ph = body(V.app(S2));
+  t.doesNotMatch(text(ph), /\bPK\b|\bPN\b/);
   t.equal(SR.prefix("PK") + SR.prefix("PN"), "KP", "season stat ranks read K1 / P1");
 });
 
@@ -226,13 +126,13 @@ test("INT rate: two decimals on screen; ranked on the exact rate with shared tie
 });
 
 // ---------------- copy ----------------
-test("Help: compact, week-labeled projection; the position filter, search and Search other teams explained once; xFP stays Not Available", async () => {
+test("Help: starter scoring explained; no search, filter or projection entry; xFP stays Not Available on a page without the copy", async () => {
   const I = await intel(), h = V.app(state({ intel: I, sheet: "help" }));
-  t.match(text(h), /Projection MFL’s last projection before his game\. None on a bye\./);
-  t.match(text(h), /Search and sort Search finds this team’s players\. If no one matches, you can search the other teams\. Free agents aren’t searched\./);
+  t.match(text(h), /Starter scoring Points per start at each position/);
+  t.doesNotMatch(text(h), /Search and sort|Projection MFL/);
   const p = body(V.app(state({ intel: I })));
-  t.match(p, /Week 11 Proj\./);
-  t.ok((p.match(/data-act="pfx"/g) || []).length > 10, "cards drawn"); t.doesNotMatch(p, /xFP PPG|Over Expectations/, "no xFP line on any card without the copy (A-05)");
+  t.doesNotMatch(p, /Proj\.|data-act="pfx"|data-act="pfpos"|data-act="pfs"|id="pfq"/, "the removed controls are gone");
+  t.doesNotMatch(p, /xFP PPG|Over Expectations/, "no xFP line without the copy (A-05)");
   t.match(text(h), /xFP PPG and Over Expectations Not shown yet\./, "Help says why they are missing");
   t.doesNotMatch(text(p), /[Ff]umbles? lost/);
 });

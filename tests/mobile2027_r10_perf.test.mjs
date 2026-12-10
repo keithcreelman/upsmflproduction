@@ -1,5 +1,5 @@
-// UPS 2027 R10 (Keith 2026-11-23, decisions 4 and 5): the INT-rate minimum on each QB's own club games (behind a data check), and the
-// Performance position chips (this team's positions; the other-teams search has its own position control).
+// UPS 2027 R10 (Keith 2026-11-23, decision 4): the INT-rate minimum on each QB's own club games (behind a data check).
+// (Decision 5, the Performance position chips, went with the 2026-12-09 starter-scoring screen.)
 //   node tests/mobile2027_r10_perf.test.mjs
 // Offline: recorded public reads drawn through the real views, plus source checks of app.js. Evidence and the impact table: S/r7notes/r10c.md.
 import fs from "node:fs";
@@ -109,91 +109,6 @@ test("INT rate: a QB below the minimum keeps his interception count and INT rate
   // Keith 2026-11-29: no system wording on screen; Help now states the minimum in one line, without the own-club-games mechanics
   t.doesNotMatch(SR.helpText(), /once the position figures give every quarterback's own club games/);
   t.match(SR.helpText(), /Rates need a minimum per team game \(for example 15 pass attempts a game\)\./, "the minimum is still documented");
-});
-
-// ---------------- 5. Position chips: All + this team's positions ----------------
-test("position chips: All + the positions on the selected team (every team), league order, K/P labels; no chip for a position the team lacks", async () => {
-  const I = await intel(), S0 = state({ intel: I });
-  // the recorded scores cover TEAM's players, so only TEAM's Performance reaches its list state offline; the chip rule (posOf) is checked for all 12
-  let drawn = 0;
-  for (const tm of S0.model.teams) {
-    const has = ORDER.filter((g) => tm.players.some((p) => p.pos === g));
-    t.deepEqual(TV.posOf(tm.players).map((g) => g[0]), has, tm.name + ": its positions");
-    const h = body(V.app(state({ intel: I, teamId: tm.id }))), ch = chipsOf(h, "pfpos");
-    if (!ch.length) continue;
-    drawn++;
-    t.deepEqual(ch.map((c) => c.v), ["all"].concat(has), tm.name + ": All + its positions");
-    t.deepEqual(ch.map((c) => c.label), ["All"].concat(has.map((g) => LABEL[g] || g)));
-  }
-  t.ok(drawn >= 1 && chipsOf(body(V.app(state({ intel: I }))), "pfpos").length >= 2, "drawn for " + drawn + " team(s), including " + TEAM);
-  const S1 = withoutPos(state({ intel: I }), TEAM, "PN"), h1 = body(V.app(S1));
-  t.ok(!chipsOf(h1, "pfpos").some((c) => c.v === "PN"), "no P chip when the team has no punter");
-  t.deepEqual(TV.posOf([{ pos: "DB" }, { pos: "QB" }, { pos: "PK" }]).map((g) => g[1]), ["QB", "K", "DB"], "league order, K label");
-});
-
-test("team switch: the filter stays when the new team has the position; otherwise it resets to All and says so once; search, sort and cross-team state stay", async () => {
-  const I = await intel(), S0 = state({ intel: I }), other = S0.model.teams.find((x) => x.id !== TEAM);
-  // keep: QB on a team with a QB
-  t.deepEqual(TV.pfTeamSwitch(state({ intel: I, pf: PF({ pos: "QB" }) }), other), { pos: "QB", note: null });
-  t.deepEqual(TV.pfTeamSwitch(state({ intel: I, pf: PF({ pos: "all" }) }), other), { pos: "all", note: null });
-  // reset: P on a team without a punter
-  const S1 = withoutPos(state({ intel: I, pf: PF({ pos: "PN", q: "zz", s: "tot" }) }), TEAM, "PN"), tm = S1.model.teams.find((x) => x.id === TEAM);
-  const r = TV.pfTeamSwitch(S1, tm);
-  t.deepEqual(r, { pos: "all", note: "No P on " + tm.name + ", so Position is back to All." });
-  S1.pf.pos = r.pos; S1.pf.note = r.note; S1.pf.q = "";
-  const h = body(V.app(S1));
-  t.equal((text(h).match(/so Position is back to All\./g) || []).length, 1, "said once");
-  t.ok(chipsOf(h, "pfpos").find((c) => c.v === "all").on, "All is pressed");
-  S1.pf.note = null; t.doesNotMatch(text(body(V.app(S1))), /back to All/, "gone after the next action clears it");
-  // a leftover filter for an absent position never empties the list silently: the view shows everyone with All pressed
-  const S2 = withoutPos(state({ intel: I, pf: PF({ pos: "PN", res: { ir: true, taxi: true } }) }), TEAM, "PN"), h2 = body(V.app(S2));
-  t.ok(chipsOf(h2, "pfpos").find((c) => c.v === "all").on); t.ok(cards(h2).length >= 10, "everyone is listed"); t.doesNotMatch(text(h2), /No P on/);
-  // app.js: pickteam runs pfOnTeam, which changes only pos and note (search, sort, cross-team mode and open rows stay)
-  t.match(appJs, /act === "pickteam"\) \{[^\n]*pfOnTeam\(\); render\(\); \}/);
-  const fn = appJs.split("function pfOnTeam()")[1].split("\n  }\n")[0];
-  t.match(fn, /S\.pf\.pos = r\.pos; S\.pf\.note = r\.note;/); t.doesNotMatch(fn, /S\.pf\.(q|s|xt|xpos|open|res)\b/, "nothing else in S.pf changes");
-  for (const a of ["pfpos", "pfs", "pfxt"]) t.match(appJs.split('act === "' + a + '"')[1].split("\n")[0], /S\.pf\.note = null/, a + " clears the note");
-  t.match(appJs.split('addEventListener("input"')[1].split("});")[0], /S\.pf\.note = null/, "typing clears the note");
-  // the profile still never touches S.pf; closing restores team and scroll (R9, unchanged)
-  t.doesNotMatch(appJs.split("function openProfile(")[1].split("\n  }\n")[0], /S\.pf\b/);
-  t.match(appJs.split("function returnFromProfile()")[1].split("\n  }\n")[0], /S\.teamId = r\.teamId;[\s\S]*render\(\);[\s\S]*scr\.scrollTop = r\.top/);
-});
-
-// ---------------- 5. Search other teams: its own position control ----------------
-function otherOnly(S, need) {
-  const team = S.model.teams.find((x) => x.id === TEAM), mine = team.players.map((p) => p.name.toLowerCase());
-  for (const o of S.model.teams) { if (o.id === TEAM) continue; for (const p of o.players) { if (need && !need(p)) continue; const w = p.name.split(/[ ,]+/).filter((x) => x.length >= 4)[0]; if (w && !mine.some((n) => n.includes(w.toLowerCase()))) return { p, team: o, q: w }; } }
-  return null;
-}
-test("Search other teams: own position chips = All + every position among the matches (not limited to this team's); a position none of them has shows all, said", async () => {
-  const I = await intel(), S0 = state({ intel: I });
-  // a punter on another team, while this team has no punter: the other-teams control still offers P
-  const hit = otherOnly(S0, (p) => p.pos === "PN"); t.ok(hit, "an other-team punter with a name unique to him");
-  const S1 = withoutPos(state({ intel: I, pf: PF({ q: hit.q, xt: true }) }), TEAM, "PN"), h1 = body(V.app(S1));
-  const xc = chipsOf(h1, "pfxpos"), any = TV.crossHits(S1, S1.model.teams.find((x) => x.id === TEAM), { pos: "all" }, TV.pfMatcher(hit.q));
-  t.deepEqual(xc.map((c) => c.v), ["all"].concat(ORDER.filter((g) => any.some((h) => h.p.pos === g))), "All + the positions among the matches");
-  t.ok(xc.some((c) => c.v === "PN" && c.label === "P"), "P is offered for the other teams although this team has none");
-  t.ok(!chipsOf(h1, "pfpos").some((c) => c.v === "PN"), "while this team's chips have no P");
-  t.match(h1, /<div class="chs pfpos xtp" role="group" aria-label="Position, other teams">/);
-  const h2 = body(V.app(withoutPos(state({ intel: I, pf: PF({ q: hit.q, xt: true, xpos: "PN" }) }), TEAM, "PN")));
-  t.ok(cards(h2).length >= 1 && cards(h2).every((c) => c.x && S0.model.byId[c.id].pos === "PN"), "P narrows the other-teams list");
-  t.match(h2, /Other teams · P · rostered players only/);
-  // this team's filter is K and the name is another team's QB: the local list is empty, the tap carries K over, and K is absent among the matches
-  const qb = otherOnly(S0, (p) => p.pos === "QB" && !S0.model.teams.some((o) => o.id !== TEAM && o.players.some((x) => x.pos === "PK" && TV.pfMatcher(p.name.split(/[ ,]+/).filter((y) => y.length >= 4)[0])(x))));
-  t.ok(qb, "an other-team QB whose name no other-team kicker shares");
-  const loc = body(V.app(state({ intel: I, pf: PF({ q: qb.q, pos: "PK" }) })));
-  t.match(loc, /data-act="pfxt"/, "nothing local: the action is offered");
-  const h3 = body(V.app(state({ intel: I, pf: PF({ q: qb.q, pos: "PK", xt: true, xpos: "PK" }) })));
-  t.match(text(h3), new RegExp("No K on another team has a name containing “" + esc(qb.q) + "”, so every position is shown\\."), "said, not silently empty");
-  t.ok(cards(h3).some((c) => c.id === String(qb.p.id)), "the QB is listed");
-  t.ok(chipsOf(h3, "pfxpos").find((c) => c.v === "all").on, "All pressed in the other-teams control");
-  t.ok(chipsOf(h3, "pfpos").find((c) => c.v === "PK").on, "this team's filter is unchanged (K)");
-  // app.js: the tap starts the control at this team's filter; its chips set only xpos, validated
-  t.match(appJs, /act === "pfxt"\)[^\n]*S\.pf\.xpos = S\.pf\.pos;/);
-  t.match(appJs, /act === "pfxpos"\) \{ if \(U\.tabviews\.pfPosOk\(v\)\) \{ S\.pf\.xpos = v; render\(true\); \} \}/);
-  const cl = fs.readFileSync(path.join(SRC, "lib/tabviews.js"), "utf8").split("function crossList")[1].split("function perfList")[0];
-  t.doesNotMatch(cl, /fetch|XMLHttpRequest|loader|load[A-Z]/, "still no read");
-  t.doesNotMatch(body(V.app(state({ intel: I, pf: PF({ q: '"><i>zz', xt: true, xpos: "PK" }) }))), /"><i>zz/, "typed text escaped");
 });
 
 run("mobile2027_r10_perf");

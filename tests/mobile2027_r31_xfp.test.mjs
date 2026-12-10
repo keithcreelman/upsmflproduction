@@ -1,9 +1,9 @@
 // UPS 2027 R31 (#1283; Keith 2026-11-30: "why don't I have xFP yet? ... send a separate session to build"): xFP PPG and Over Expectations on
-// Team › Performance, on the TEST target only.
+// Team › Performance, on the TEST target only. Since 2026-12-09 they are a line on the player rows inside an opened position.
 //   node tests/mobile2027_r31_xfp.test.mjs
 // Proven: the build derives one pinned copy of the weekly xFP files (refusing a gap, a wrong week or season, a duplicate id, a missing value, and
 // any file added or changed since the pin); only the Test page carries and loads it (the Beta and the Preview carry nothing, so they stay
-// "Not Available"); with the copy, an offensive player's card shows, over his MFL scored games in Weeks 1..X that have an [expected, actual] pair,
+// "Not Available"); with the copy, an offensive player's row shows, over his MFL scored games in Weeks 1..X that have an [expected, actual] pair,
 // xFP PPG = his expected / those games and Over Expectations = (his actual - his expected) / the same games, both from the SAME scoring pieces with
 // no yardage bonus on either side (Keith 2026-12-01, option A on #1562), so Over Expectations can differ from PPG - xFP PPG; X = the earlier of W*
 // and the copy's last week, said once at the top when the copy is behind; kickers, punters and defenders carry no xFP line; "—" (never 0) without
@@ -69,12 +69,18 @@ async function intel(over) {
   for (const w of [10, 11]) out.sched[w] = rec(await L.loadSchedule(w, X.parseSchedule));
   out.cal = rec(await L.loadCalendar(X.parseCalendar));
   Object.keys(out.scores).forEach((k) => { out.scores[k].at += 1000; });
+  // lineups for the position rows: every team's roster listed each week as starting, with the recorded scores (which players start is not under test here)
+  const model = M.build(FX.roster_workbench, FX.league, FX.weekly_results, 11, 2026);
+  for (let w = 1; w <= 11; w++) {
+    const by = Object.fromEntries((scores[String(w)] || []).map((r) => [r.id, r.score]));
+    out.wk[w] = { state: "ok", at: Date.now() + 1000, data: { weeklyResults: { week: String(w), franchise: model.teams.map((tm) => ({ id: tm.id, player: tm.players.filter((p) => p.pos !== "XX").map((p) => ({ id: p.id, score: by[p.id] == null ? "" : String(by[p.id]), status: "starter" })) })) } } };
+  }
   return out;
 }
 const state = (over) => ({ model: M.build(FX.roster_workbench, FX.league, FX.weekly_results, 11, 2026), load: { core: "ok", coreNotes: [] }, penalty: { state: "idle" }, ns: { state: "idle" }, teamId: "0010", tab: "team", sub: "performance", view: "lineup",
-  open: {}, flags: {}, profile: null, sheet: null, skin: "system", vib: "1", build: "test", requestLog: [], gdef: "needs", wk: null, live: null, pf: { s: "pos", open: {}, res: {} },
+  open: {}, flags: {}, profile: null, sheet: null, skin: "system", vib: "1", build: "test", requestLog: [], gdef: "needs", wk: null, live: null, pf: { open: Object.fromEntries(["QB", "RB", "WR", "TE", "PK", "PN", "DL", "LB", "DB"].map((g) => [g, true])) },
   requestSummary: { requests: 0, ok: 0, failed: 0, refused: 0, nonGet: 0 }, ...(over || {}) });
-const card = (html, id) => (html.split('data-act="card" data-pid="' + id + '"')[1] || "").split('<div class="rw pfc">')[0].split('<div class="det')[0];
+const card = (html, id) => (html.split('data-act="card" data-pid="' + id + '"')[1] || "").split("</button>")[0];   // his row behind an opened position
 const team = (S) => S.model.teams.find((x) => x.id === "0010");
 const OFF = ["QB", "RB", "WR", "TE"];
 const withCopy = (d, fn) => async () => { const prev = globalThis.UPS2027; globalThis.UPS2027 = Object.assign({}, prev || {}, { xfpData: d }); try { await fn(); } finally { globalThis.UPS2027 = prev; } };
@@ -175,14 +181,14 @@ test("without the copy (Preview, Beta): no card carries an xFP line (Keith 2026-
 });
 test("with the copy: xFP PPG = expected / games and Over Expectations = (actual - expected) / games, same scoring pieces, Weeks 1..10, for every offensive card", withCopy(XD10, async () => {
   const S = state({ intel: await intel() }), html = body(V.app(S));
-  t.doesNotMatch(html, /Not Available<\/span><\/b><\/div><div class="pfv"><span>Over/, "no Not Available pair left");
+  t.doesNotMatch(html, /Not Available/, "no Not Available pair left");
   t.doesNotMatch(html, /xFP through Week/, "the copy reaches W*: no note");
   let checked = 0, differs = 0;
   team(S).players.filter((p) => OFF.includes(p.pos) && p.status === "active").forEach((p) => {   // IR and Taxi groups start collapsed
     const e = expected(p.id, 10), c = card(html, p.id);
-    if (!e.n || !e.rows) { t.match(c, /<span>xFP PPG<\/span><b><span class="na" aria-label="not available">—<\/span><\/b>/, p.name + ": no evidence, a dash"); return; }
-    t.match(c, new RegExp("<span>xFP PPG</span><b>" + f1(e.ppg).replace(".", "\\.") + "</b>"), p.name + " xFP PPG");
-    t.match(c, new RegExp("<span>Over Expectations</span><b>" + sg(e.over).replace(".", "\\.").replace("+", "\\+") + "</b>"), p.name + " Over Expectations");
+    if (!e.n || !e.rows) { t.match(c, /xFP PPG <b><span aria-label="not available">—<\/span><\/b>/, p.name + ": no evidence, a dash"); return; }
+    t.match(c, new RegExp("xFP PPG <b>" + f1(e.ppg).replace(".", "\\.") + "</b>"), p.name + " xFP PPG");
+    t.match(c, new RegExp("Over Expectations <b>" + sg(e.over).replace(".", "\\.").replace("+", "\\+") + "</b>"), p.name + " Over Expectations");
     const s = TV.perfFigures(S, p.id); t.ok(Math.abs(s.model.overExpectations - e.over) < 1e-9, p.name + ": Over = (actual - expected) / games");
     if (Math.abs(e.over - e.fullOver) > 0.05) differs++;
     checked++;
@@ -197,7 +203,7 @@ test("with the copy: kickers, punters and defenders carry no xFP line; Help expl
   const S = state({ intel: await intel() }), html = body(V.app(S));
   const others = team(S).players.filter((p) => !OFF.includes(p.pos) && p.status === "active");
   t.ok(others.some((p) => p.pos === "PK") && others.some((p) => p.pos === "PN") && others.some((p) => p.pos === "DL"), "the team has K, P and defenders");
-  others.forEach((p) => { const c = card(html, p.id); t.ok(c.length > 0, p.name + " drawn"); t.doesNotMatch(c, /xFP|Over Expectations|Not Available<\/span><\/b><\/div><div class="pfv">/, p.name + ": no xFP line"); });
+  others.forEach((p) => { const c = card(html, p.id); t.ok(c.length > 0, p.name + " drawn"); t.doesNotMatch(c, /xFP|Over Expectations/, p.name + ": no xFP line"); });
   t.equal(TV.modelSlots(S, others[0], null).state, "nopos");
   const help = text(TV.screenHelp(S));
   t.match(help, /xFP PPG Expected points per game from his usage: what his targets, carries and throws usually score in UPS scoring, without yardage bonuses\. It isn’t a forecast\. QB, RB, WR and TE only\./);
@@ -217,14 +223,14 @@ test("with the copy: '—' (never 0) for no scored game, no xFP row at all, a sc
   t.equal(TV.perfFigures(S, simpson.id).model.why, "no_games", "Ty Simpson: no scored game");
   const noRow = clone(XD10); delete noRow.byId["17051"];
   globalThis.UPS2027.xfpData = noRow; t.equal(TV.perfFigures(S, "17051").model.why, "no_usage", "games but no xFP row in any week: a dash, not 0.0");
-  t.match(card(body(V.app(S)), "17051"), /<span>Over Expectations<\/span><b><span class="na" aria-label="not available">—<\/span>/);
+  t.match(card(body(V.app(S)), "17051"), /Over Expectations <b><span aria-label="not available">—<\/span>/);
   globalThis.UPS2027.xfpData = Object.assign(clone(XD10), { season: 2025 }); t.equal(TV.perfFigures(S, "15698").model.why, "other_season");
   globalThis.UPS2027.xfpData = XD10;
   const bad = clone(FX4.scores); bad["3"] = bad["3"].map((r) => (r.id === "15698" ? { id: r.id, score: "x" } : r));
   const S2 = state({ intel: await intel({ scores: bad }) }); const m2 = TV.perfFigures(S2, "15698");
   t.ok(m2 == null || m2.model.state !== "ok", "an unreadable score: no figure");
   const S3 = state({ intel: await intel() }); S3.intel.scores[4] = { state: "loading" };
-  t.match(card(body(V.app(S3)), "15698"), /<span>xFP PPG<\/span><b><span class="na" aria-label="not available">—<\/span>/, "a week still loading: a dash");
+  t.match(card(body(V.app(S3)), "15698"), /xFP PPG <b><span aria-label="not available">—<\/span>/, "a week still loading: a dash");
   t.ok(kaytron && TV.perfFigures(S, kaytron.id).model.state === "ok", "a 0.0-point taxi back with usage still gets figures");
 }));
 test("Codex #1562 MAT-1: a scored game with no xFP row leaves BOTH sides (never a 0 expectation); Codex's own example: 2 games, 40 points, one 20-point row", withCopy(XD10, async () => {
@@ -259,7 +265,7 @@ test("option A (Keith 2026-12-01): Over Expectations is actual minus expected fr
   const S = state({ intel: await intel({ scores: sc2 }) }), f = TV.perfFigures(S, id), c = card(body(V.app(S)), id);
   t.equal(f.model.text, "10.0"); t.equal(f.model.overText, "+4.0", "14 - 10, not 30 - 10");
   t.equal(f.ppg, 30, "the card's PPG is still his full MFL points"); t.ok(Math.abs((f.ppg - f.model.ppg) - 20) < 1e-9, "PPG - xFP PPG = 20.0: the two differ, as Help says");
-  t.match(c, /<span>xFP PPG<\/span><b>10\.0<\/b>/); t.match(c, /<span>Over Expectations<\/span><b>\+4\.0<\/b>/);
+  t.match(c, /xFP PPG <b>10\.0<\/b>/); t.match(c, /Over Expectations <b>\+4\.0<\/b>/);
   // a pair with an unreadable side is no evidence: the game leaves both sides
   ex.byId[id][w1 - 1] = [10, null]; t.equal(TV.perfFigures(S, id).model.why, "no_usage");
   ex.byId[id][w1 - 1] = 10; t.equal(TV.perfFigures(S, id).model.why, "no_usage", "an old single-number entry is not read as a pair");

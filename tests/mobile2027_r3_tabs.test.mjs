@@ -8,6 +8,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { t, test, run } from "./fixtures/mini_test.mjs";
+import { figureText } from "./fixtures/mobile2027_figures.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SRC = path.join(HERE, "..", "apps", "mobile2027", "src");
@@ -209,37 +210,32 @@ const perf = async (over, st) => body(V.app(state({ sub: "performance", intel: a
 const rcns = (html) => [...html.matchAll(/<div class="rcn">(.*?)<\/div>/g)].map((m) => text(m[1]).trim());
 const activeIds = () => teamPlayers(state()).filter((p) => p.status === "active").map((p) => p.id);
 
-// R6 (Keith 2026-11-23, section 5): the main card has no weekly strip and no Recent / Earlier / Difference comparison (not in the approved card list); the rules
-// that still apply are kept: every active player is listed, labeled numbers with no arrows, scored games (never games played), and a withheld figure keeps
-// the player on screen with its reason (now in his Breakdown, the card shows "—").
-test("P7 (R6): labeled numbers with no arrows and no comparison block on the main card; a withheld figure keeps the player on screen with its reason", async () => {
-  const html = await perf(), r = rcns(html);
-  t.equal((html.match(/data-act="pfx"/g) || []).length, teamPlayers(state()).filter((p) => p.status === "active").length, "every active player is listed");
-  t.equal(r.length, 0, "no Recent / Earlier / Difference block"); t.doesNotMatch(text(html), /Last 3 team games|Difference/);
-  t.doesNotMatch(html, /[↑↓↗↘⬆⬇➚➘▲▼]\s*<\/b>|[↑↓↗↘⬆⬇]/, "no arrows");
+// A player's season figures (the code the position rows' players use). Team › Performance draws starter scoring since 2026-12-09.
+const fig = (S, id) => figureText(TV, S, id);
+const perfState = async (over, st) => state({ sub: "performance", intel: await intelFor(over), ...(st || {}) });
+
+test("P7: scored games, never games played; no comparison block; a withheld figure keeps its reason", async () => {
+  const html = await perf();
+  t.equal(rcns(html).length, 0, "no Recent / Earlier / Difference block"); t.doesNotMatch(text(html), /Last 3 team games|Difference/);
   t.doesNotMatch(text(html), /games played|\bGP\b/i, "scored games, never games played");
-  // a withheld figure keeps the player on screen with its reason, in words (here a recorded score that cannot be read)
+  // a withheld figure: here a recorded score that cannot be read
   const w = activeIds().find((id) => FX4.scores["3"].some((x) => x.id === id)), sc = clone(FX4.scores); sc["3"] = (sc["3"] || []).map((x) => (x.id === w ? { id: x.id, score: "N/A" } : x));
   t.ok(FX4.scores["3"].some((x) => x.id === w), "he has a Week 3 score in the fixture");
-  const wh = await perf({ scores: sc }), card = wh.split('data-act="card" data-pid="' + w + '"')[1].split('<div class="rw pfc">')[0];
-  t.match(text(card), /Tot\. Pts\. — —/); t.match(card, /aria-label="Tot\. Pts\. rank not available">—<\/em>/); t.match(text(card), /1 score didn’t load, so his season figures aren’t shown\./);
+  const S = await perfState({ scores: sc });
+  t.match(fig(S, w), /Tot\. Pts\. — —/); t.match(TV.perfFigures(S, w).why, /A score didn’t load/);
 });
 
 test("P8 (R6): with team history absent (W1 not live) scores, season figures and scored games still show; no BYE without club identity; only the PPG rank is withheld, said once at the top", async () => {
-  // revised (Keith's Performance decisions): the comparison block is not drawn at all without team history (it used to draw Recent / Earlier / Difference as dashes
-  // with 'Team history unavailable' on every player); one line at the top says the per-game rank and the recent comparison are not available yet
-  const S = state({ sub: "performance", intel: await intelFor({ lm: noHist(), named: true }) });
-  S.pf = { s: "pos", open: allOpen(S), res: {} };
+  const S = await perfState({ lm: noHist(), named: true });
   const html = body(V.app(S));
-  // R11: no history notice at all (the header says only "Through Week 10"); the weekly scores are in each Breakdown's log
+  // R11: no history notice at all (the header says only "Through Week 10"); the weekly scores are in each player's log
   t.doesNotMatch(text(html), /PPG ranks aren’t available|Team history/, "no notice"); t.match(html, /<b>Through Week 10<\/b>/); t.doesNotMatch(html, /Comparison through Week/);
-  // (the lineup week, Week 11, is the one week his current club establishes; a BYE there is that club's bye)
-  t.doesNotMatch(html, /data-v="(10|[1-9])"[^>]*><b>W\d+<\/b> <span class="nw">BYE</, "no BYE label in a settled week without club identity");
-  t.equal(rcns(html).length, 0, "no Recent / Earlier / Difference block on any row"); t.doesNotMatch(text(html), /Last 3 team games/);
-  t.match(html, /data-act="bdg" data-v="10" [^>]*>[\s\S]*?<\/th><td class="n"><b>\d+\.\d<\/b>/, "recorded scores show in the log");
-  t.match(html, /<span>Tot\. Pts\.<\/span><b>\d+\.\d<\/b>/, "season figures show");
+  t.equal(rcns(html).length, 0, "no Recent / Earlier / Difference block"); t.doesNotMatch(text(html), /Last 3 team games/);
+  const log = V.app(Object.assign({}, S, { sub: "contracts", profile: { pid: "15698", tab: "perf" }, bd: { v: {}, g: {}, t: { 15698: "log" } } }));
+  t.match(log, /data-act="bdg" data-v="10" [^>]*>[\s\S]*?<\/th><td class="n"><b>\d+\.\d<\/b>/, "recorded scores show in the log");
+  t.doesNotMatch(log, /data-v="(10|[1-9])"[^>]*><b>W\d+<\/b> <span class="nw">BYE</, "no BYE label in a settled week without club identity");
   // R11: nothing waits: eligible players have a (provisional) PPG rank; only a player below the minimum scored games has '—' (DeVonta Smith, 15282, as with complete history)
-  const rk = (id) => text(html.split('data-act="card" data-pid="' + id + '"')[1].split('<div class="rw pfc">')[0]).match(/PPG\s+\d+\.\d\s+(\S+)/);
+  const rk = (id) => fig(S, id).match(/PPG\s+\d+\.\d\s+(\S+)/);
   t.equal(rk("15698") && rk("15698")[1], "QB2", "Purdy: a PPG rank"); t.equal(rk("15282") && rk("15282")[1], "—", "too few scores for a rank, which is a rule and not a missing history");
   t.ok(activeIds().filter((id) => rk(id) && /^[A-Z]+\d/.test(rk(id)[1])).length >= 25, "most of the team has a PPG rank without any team history");
 });
@@ -258,12 +254,10 @@ test("P9 (U1, R11): history one week behind does not move the one cutoff 'Throug
   t.equal(html, await perf(), "the same screen as with complete history (no player on this roster has a club change)");
   // change every Week 10 score: the figures MOVE now (they run through Week 10)
   const moved = clone(FX4.scores); moved["10"] = moved["10"].map((r) => ({ id: r.id, score: String(Number(r.score) + 5) }));
-  const h2 = await perf({ scores: moved, lm });
-  t.notEqual(h2, html, "Week 10 scores are in the figures");
-  const S = state({ sub: "performance", intel: await intelFor({ lm }) });
+  const S = await perfState({ lm }), S2 = await perfState({ scores: moved, lm });
   const p = teamPlayers(S).find((x) => FX4.scores["10"].some((r) => r.id === x.id) && x.status === "active");
-  t.ok(p); S.pf = { s: "pos", open: { [p.id]: true }, res: {} };
-  const op = body(V.app(S));
+  t.ok(p); t.notEqual(fig(S2, p.id), fig(S, p.id), "Week 10 scores are in the figures");
+  const op = V.app(Object.assign({}, S, { sub: "contracts", profile: { pid: p.id, tab: "perf" }, bd: { v: {}, g: {}, t: { [p.id]: "log" } } }));
   t.doesNotMatch(op, /<tr class="newer"><th class="pin"><button data-act="bdg" data-v="10"/, "Week 10 is no longer a newer row in his log"); t.match(op, /<th class="pin"><button data-act="bdg" data-v="10"/, "it is a settled row");
 });
 
@@ -272,21 +266,20 @@ test("P9 (U2, R6): no invented 'of N': a player whose first weekly row is after 
   const S = state({ sub: "performance", intel: await intelFor() }), late = FX3.lineup_matchups_w11.teamHistoryFirst;
   const p = teamPlayers(S).find((x) => x.status === "active" && late[x.id] >= 2);
   t.ok(p, "the fixture has an active player with a late first record");
-  S.pf = { s: "pos", open: { [p.id]: true }, res: {} };
-  const row = body(V.app(S)).split('data-act="card" data-pid="' + p.id + '"')[1].split('<div class="rw pfc">')[0], tx = text(row);
+  const tx = fig(S, p.id);
   t.doesNotMatch(tx, /\d+ of \d+ (team )?games/); t.equal((tx.match(/\d+ scored games?/g) || []).length, 1, "the count once");
   const full = teamPlayers(S).find((x) => x.status === "active" && late[x.id] == null && !FX3.lineup_matchups_w11.teamHistory[x.id] && !FX3.lineup_matchups_w11.teamHistoryMissing.includes(x.id));
-  const fr = text(body(V.app(state({ sub: "performance", intel: await intelFor() }))).split('data-act="card" data-pid="' + full.id + '"')[1].split('<div class="rw pfc">')[0]);
+  const fr = fig(S, full.id);
   t.doesNotMatch(fr, /\d+ of \d+ team games/); t.match(fr, /\d+ scored games?/);
 });
 
 test("P9 (R11): a stale history (two or more weeks behind) holds nothing back and prints no notice; scores and season figures show through Week 10", async () => {
   // the Worker's answer two weeks behind the last all-final week (10): coverage through Week 8, nothing recorded after it
   const lm = historyThrough(8);
-  const html = await perf({ lm, named: true });
+  const S = await perfState({ lm, named: true }), html = body(V.app(S)), all = activeIds().map((id) => fig(S, id)).join(" ");
   t.equal(rcns(html).length, 0, "no row draws a comparison block");
-  t.match(html, /<b>Through Week 10<\/b>/); t.doesNotMatch(html, /Through Week 8/); t.match(html, /<span>Tot\. Pts\.<\/span><b>\d+\.\d<\/b>/);
-  t.match(text(html), /PPG \d+\.\d [A-Z]+\d+/, "a no-change player has a PPG rank");
+  t.match(html, /<b>Through Week 10<\/b>/); t.doesNotMatch(html, /Through Week 8/); t.match(all, /Tot\. Pts\. \d+\.\d/);
+  t.match(all, /PPG \d+\.\d [A-Z]+\d+/, "a no-change player has a PPG rank");
   // no notice of any kind about the history: this is the intended behavior; the header's old 'Team history is N weeks behind...' line is gone
   t.doesNotMatch(text(html), /Team history|weeks? behind|waits at Week/, "no team-history notice");
 });
@@ -298,26 +291,18 @@ test("P7 review: every needed week is read (a bye in the look-back no longer wit
   const S = state({ sub: "performance", intel: await intelFor() }), games = FX3.lineup_matchups_w11.matchups;
   const p = teamPlayers(S).find((x) => x.status === "active" && games[x.nflTeam] && games[x.nflTeam].status !== "final" && FX3.scores["10"].some((r) => r.id === x.id) && !FX3.lineup_matchups_w11.teamHistory[x.id] && !FX3.lineup_matchups_w11.teamHistoryMissing.includes(x.id));
   t.ok(p, "an active player whose club's game is not final");
-  // PR B: Week 11 is not complete, so it is in no figure; his club's game is in progress by the schedule (and not final by the status), so a score recorded
-  // for it is drawn as "Live · 9.9" on the row and counted nowhere
+  // PR B: Week 11 is not complete, so it is in no figure; a score recorded for his game in progress is in his log, marked newer, and counted nowhere
   const live = clone(FX4.schedule11); live.nflSchedule.matchup.forEach((m) => { if (m.team.some((x) => x.id.toUpperCase() === p.nflTeam.toUpperCase())) { m.gameSecondsRemaining = "1800"; m.team[0].score = "7"; m.team[1].score = "3"; } });
-  const run = async (extra) => {
-    const scores = clone(FX4.scores); scores["11"] = [{ id: "1", score: "0" }]; if (extra) scores["11"].push({ id: p.id, score: "9.9" });
-    // R6: the card (name to the Breakdown control) and, opened, his Breakdown
-    const h = body(V.app(state({ sub: "performance", intel: await intelFor({ scores, schedule11: live }), pf: { s: "pos", open: { [p.id]: true }, res: {} } })));
-    const seg = h.split('data-act="card" data-pid="' + p.id + '"')[1].split('<div class="rw pfc">')[0];
-    return { card: seg.split('<div class="det')[0], bd: seg.split('<div class="det')[1] || "" };
-  };
-  const withLive = await run(true), without = await run(false);
-  t.match(text(withLive.card), /Live · 9\.9/); t.doesNotMatch(text(without.card), /Live · 9\.9/); t.match(text(without.card), /Live/, "a game in progress still says Live, with no score to show");
-  const noChip = (h) => h.replace(/<span class="live">[^<]*<\/span>/, "");
-  t.equal(noChip(withLive.card), noChip(without.card), "a live score changes no figure or rank on the card");
-  t.match((withLive.bd.split('data-act="bdg" data-v="11"')[1] || "").split("</tr>")[0], /<b>9\.9<\/b>/, "the live score is in his log");
-  t.match(withLive.bd, /<tr class="newer"><th class="pin"><button data-act="bdg" data-v="11"/, "marked newer: outside the season figures");
+  const runLive = async (extra) => { const scores = clone(FX4.scores); scores["11"] = [{ id: "1", score: "0" }]; if (extra) scores["11"].push({ id: p.id, score: "9.9" }); return perfState({ scores, schedule11: live }); };
+  const withLive = await runLive(true), without = await runLive(false);
+  t.equal(fig(withLive, p.id), fig(without, p.id), "a live score changes no figure or rank");
+  const log = V.app(Object.assign({}, withLive, { sub: "contracts", profile: { pid: p.id, tab: "perf" }, bd: { v: {}, g: {}, t: { [p.id]: "log" } } }));
+  t.match((log.split('data-act="bdg" data-v="11"')[1] || "").split("</tr>")[0], /<b>9\.9<\/b>/, "the live score is in his log");
+  t.match(log, /<tr class="newer"><th class="pin"><button data-act="bdg" data-v="11"/, "marked newer: outside the season figures");
 });
 
 test("P10: Performance carries no matchup rating, color, 'allowed per game' line or defense rank, and the view code reads none of them", async () => {
-  const html = await perf({}), open = await perf({}, { pf: { f: "all", s: "pos", open: allOpen(state()), res: {} } });
+  const html = await perf({}), open = await perf({}, { pf: { open: { QB: true, RB: true, WR: true, TE: true } } });
   [html, open].forEach((h) => t.doesNotMatch(text(h), /easy|hard|allowed per game|matchup rating|defense rank|vs\. defense/i));
   // R6: "ppgRank" is now also the name of the card's own PPG rank text (figs().ppgRank, a player's rank, not a defense's); that one field is set aside
   const own = (s) => s.replace(/totRank, ppgRank, why|ppgRank: gr\b|g\.ppgRank\b/g, "");
@@ -359,11 +344,11 @@ test("R3 ruling 2 (R6): the full-season log keeps 0.0, no score and a bye apart,
 
 test("the profile's season line says the same thing as Team › Performance: the same average, the same scored games, through the same week", async () => {
   const intel = await intelFor(), S = state({ sub: "performance", intel }), p = teamPlayers(S).find((x) => x.status === "active");
-  // R6: the card states the scored games and PPG; the screen states its one cutoff "Through Week N" once, in the header
-  const html = body(V.app(S)), row = text(html.split('data-act="card" data-pid="' + p.id + '"')[1].split('<div class="rw pfc">')[0].split('<div class="det')[0]);
-  const c = row.match(/(\d+) scored games?[\s\S]*PPG (\d+\.\d)/), wk = text(html).match(/Through Week (\d+)/);
-  const m = c && wk ? [null, c[2], c[1], wk[1]] : null;
-  t.ok(m, "the Performance card states its season figures and the screen the week they run through");
+  // the figures a player's row reads, and the screen's one cutoff "Through Week N" in its header
+  const html = body(V.app(S)), row = fig(S, p.id);
+  const c = row.match(/PPG (\d+\.\d)[\s\S]*?(\d+) scored games?/), wk = text(html).match(/Through Week (\d+)/);
+  const m = c && wk ? [null, c[1], c[2], wk[1]] : null;
+  t.ok(m, "the Performance figures and the week they run through");
   const line = text(V.app(state({ intel, profile: { pid: p.id, tab: "perf" } }))).match(/Through Week (\d+) · (\d+\.\d) pts · (\d+) scored games?/);
   t.ok(line, "the profile states the season line");
   t.equal(line[1], m[3], "same week"); t.equal(line[3], m[2], "same scored games");

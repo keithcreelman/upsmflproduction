@@ -47,10 +47,9 @@
     teamId: pref("team", ""), tab: "team", sub: "roster", view: "lineup", open: {}, flags: {},
     wk: null, // the week on screen; null means the current lineup week. Only a past week ever changes it (view-only)
     intel: { status: null, mu: {}, wk: {}, scores: {}, sched: {}, players: null, seasons: {} }, // reads added in R2/R3/PR B, by their own address: injury status, NFL games and team history, weekly lineups, weekly player scores, NFL schedules, MFL’s complete player list (positions, clubs and names)
-    live: null, // PR B: when every game of the lineup week was first seen final (starts the quiet period of the Final · updating chip)
     ct: { f: "all", l: "all", s: "exp", y: 0, d: 1, open: {}, hist: {}, bd: false, cat: {}, ns: false }, // Team › Contracts: which group; the salary structure filter (R9); the sort (exp | sal | pos | name), which Contract histories are open (R9), its salary year (0 to 2) and direction (1 or -1); which rows are open; the cap Breakdown, an open adjustment category, the next-season row
     ns: { state: "idle" }, // next season's recorded cut charges and fines (PR A): read only when the next-season row is opened
-    pf: { s: "pos", open: {}, res: {}, q: "", pos: "all", xt: false, xpos: "all", note: null }, // Team › Performance: the sort (pos | tot | ppg), which rows are open, which reserve groups are open, the name search (R8), the position filter and "Search other teams" (R9)
+    pf: { open: {} }, // Team › Performance (starter scoring): which positions are open
     plans: {}, planPick: null, planFor: null, submitMode: !!(U.submit && cfg.data === "live"), me: null, submit: null, leave: null, // R13 F3: the Test target's lineup submit (lib/submit.js), the signed-in team, the last submit, a held navigation // R12: Lineup planner plans by team ({ week, base, draft }), in this page's memory only: never stored, never sent; the slot whose choices are open
     careerOn: cfg.data !== "recorded", // parity item 7: the Breakdown's Career tab asks the Worker for past seasons; the recorded preview has none to ask
     profile: null, sheet: null, skin: pref("skin", "system"), vib: pref("vib", "1"), build: cfg.build,
@@ -156,12 +155,12 @@
   }
   function searchCaret() {
     var a = document.activeElement;
-    if (!a || (a.id !== "pfq" && a.id !== "mkq" && a.id !== "fdq" && a.id !== "fdrq") || !appEl.contains(a)) return null;   // Market R14: its search box too
+    if (!a || (a.id !== "mkq" && a.id !== "fdq" && a.id !== "fdrq") || !appEl.contains(a)) return null;   // Market R14: its search box too
     var s = null, e = null; try { s = a.selectionStart; e = a.selectionEnd; } catch (x) { s = e = null; }
     return { id: a.id, s: s, e: e };
   }
   function restoreCaret(c) {
-    var i = document.getElementById(c.id || "pfq"); if (!i || !i.focus) return;
+    var i = document.getElementById(c.id); if (!i || !i.focus) return;
     i.focus({ preventScroll: true });
     if (c.s != null) { try { i.setSelectionRange(c.s, c.e == null ? c.s : c.e); } catch (x) { /* type=search may refuse a range on some engines */ } }
   }
@@ -221,16 +220,15 @@
   }
 
   // ---- R9: bring newly opened Breakdown content into view, keeping the player in view ----
-  // kind: "pfx" (a card's Breakdown), "bdt" (Season stats | Game log), "bdg" (one game's detail). After the redraw the opened content is scrolled
+  // kind: "bdt" (Season stats | Game log), "bdg" (one game's detail). After the redraw the opened content is scrolled
   // up only as far as needed to show it, and never so far that its anchor (the player's card, else the tapped game row) passes under the sticky
-  // tabs. Works in #scroll (Team › Performance) and in the profile sheet. A read that lands within 2 s (the content grows) applies it again,
+  // tabs. Works in #scroll and in the profile sheet. A read that lands within 2 s (the content grows) applies it again,
   // unless the owner has scrolled since.
   function idSel(v) { return /^[A-Za-z0-9_-]+$/.test(String(v == null ? "" : v)) ? String(v) : null; }
   function revealTargets(r) {
     var pid = idSel(r.pid); if (!pid) return null;
     var root = appEl.querySelector(".sheet") || document.getElementById("scroll");
     if (!root) return null;
-    if (r.kind === "pfx") { var b = root.querySelector('[data-act="pfx"][data-v="' + pid + '"]'), card = b && b.closest(".rw"); return card ? { box: root, anchors: [card], content: card.querySelector(".pfbd") } : null; }
     var bdx = root.querySelector('.bdx[data-bdpid="' + pid + '"]'); if (!bdx) return null;
     var card2 = bdx.closest(".rw"), anchors = [card2 || bdx];
     if (r.kind === "bdt") return { box: root, anchors: anchors, content: bdx };
@@ -334,12 +332,12 @@
   // ---- R7: the week-labeled projection (draft #1515 /api/player-projections) ----
   // Asked once per team view: the lineup week and this team's ids (tabviews.projectionRequest; the loader splits them into groups of at most 80 and keeps
   // each group's answer for its freshness window). Kept as S.intel.proj[week] = { state, data, at } for tabviews.projectionSlot, which alone decides the
-  // value (latest capture before HIS kickoff). Only Team › Performance and a profile's Performance tab draw it. In recorded mode the read is answered
+  // value (latest capture before HIS kickoff). Only Team › Lineup and a profile's Performance tab read it. In recorded mode the read is answered
   // from the recording; a route that is not deployed or not recorded comes back "absent" and every card says Not Available.
   function ensureProjections(force) {
     if (S.sample.on || !S.model || !U.tabviews || !U.tabviews.projectionRequest) return;
     // R11: the Lineup view's rows show the same selected-week projection ("Proj. 19.7"), from this same read.
-    if (!((S.tab === "team" && S.sub === "performance") || (S.tab === "team" && S.sub === "roster" && S.view === "lineup") || (S.profile && S.profile.tab === "perf"))) return;
+    if (!((S.tab === "team" && S.sub === "roster" && S.view === "lineup") || (S.profile && S.profile.tab === "perf"))) return;
     var q = U.tabviews.projectionRequest(S);
     if (!q || !q.ids.length) return;
     if (projShared()) return teamProjWeeks().forEach(function (w) { projNeed(w, !!(force && S.pj[w] && S.pj[w].failedAt)); });
@@ -382,7 +380,6 @@
   function breakdownPids() {
     var ids = {};
     if (S.profile && S.profile.tab === "perf" && S.profile.pid) ids[S.profile.pid] = true;   // the profile's Performance tab is a Breakdown
-    if (S.tab === "team" && S.sub === "performance" && S.pf && S.pf.open) Object.keys(S.pf.open).forEach(function (pid) { if (S.pf.open[pid]) ids[pid] = true; });   // an open Breakdown on a Team › Performance card
     Array.prototype.forEach.call(appEl.querySelectorAll("[data-bdpid]") || [], function (el) { var v = el.getAttribute("data-bdpid"); if (v) ids[v] = true; });   // any other call site
     return ids;
   }
@@ -527,7 +524,7 @@
       // Keith 2026-11-28 ("A"): a future week can be set only when the worker says it checks one (an older worker writes the current week instead)
       S.futureOk = !!(S.submitMode && r.weekRead && r.weekRead.state === "ok" && r.weekRead.data && r.weekRead.data.future_lineups === true);
       S.load = { core: notes.length ? "partial" : "ok", coreNotes: notes, error: "" };
-      S.intel = { status: null, mu: {}, wk: {}, scores: {}, sched: {}, players: null, cal: null, reread: {}, bio: {}, seasons: {} }; S.wk = null; S.ns = { state: "idle" }; S.live = null;
+      S.intel = { status: null, mu: {}, wk: {}, scores: {}, sched: {}, players: null, cal: null, reread: {}, bio: {}, seasons: {} }; S.wk = null; S.ns = { state: "idle" };
       S.lgd = { st: null, fs: null, model: null, sig: "", reread: {} };
       if (S.cx) S.cx.cal = null;
       S.cxu = null; S.cxuAsked = 0;   // the limits header reads again on the next look
@@ -596,6 +593,18 @@
       intelRead(S.intel.scores, w, function (f) { return loader.loadScores(w, f); }, force && S.intel.scores[w] && S.intel.scores[w].state === "error");
     });
   }
+  // Team › Performance (starter scoring): MFL's lineups and scores for every week 1..W*, one read each, shared with Standings. A week read before the
+  // schedule showed it final is read again once.
+  function ensureLineups(w, force) {
+    var rec = S.intel.wk[w], sc = S.intel.sched[w], after = function () { ensurePerformance(false); };
+    if (rec && rec.state === "ok" && sc && sc.state === "ok" && rec.at != null && sc.at != null && rec.at < sc.at && S.intel.reread["wk" + w] !== sc.at) {
+      S.intel.reread["wk" + w] = sc.at;
+      intelRead(S.intel.wk, w, function () { return loader.loadWeekly(w, true); }, true, after);
+      return;
+    }
+    if (rec && !(force && rec.state === "error")) return;
+    intelRead(S.intel.wk, w, function (f) { return loader.loadWeekly(w, f); }, !!rec, after);
+  }
   // PR B: Team › Performance needs, in order: the matchup read (the Worker's lastCompleteWeek and the team history), the NFL schedule of that week (and of the
   // lineup week) to establish per game which week is complete, then the weekly scores Weeks 1..N for the season totals and the players read for the position
   // pools. Each step asks for its read once (the loader reuses it), and the next step starts when the one before it has arrived. A failed read is asked again
@@ -662,18 +671,16 @@
     if (C0.state === "loading" && C0.need) ensureSched(C0.need, force);   // the week before is read only when the cutoff has to step back (the schedule and the Worker's statuses together say so)
     if (C0.state === "ok") {
       for (var w = 1; w <= C0.week; w++) ensureWeekScores(w, force);
+      if (S.tab === "team" && S.sub === "performance") for (var lw = 1; lw <= C0.week; lw++) ensureLineups(lw, force);   // Players and Market share the scores only
       if (cur > C0.week) ensureWeekScores(cur, force);
       ensurePlayers(force);
-      var sc = S.intel.sched[cur];
-      if (sc && sc.state === "ok" && U.complete.weekComplete(sc.data.games, null, U.tabviews.coverFor(S, cur)) && !(S.live && S.live.allFinalAt != null)) S.live = { allFinalAt: Date.now() }; // the first time every game of the lineup week is seen final (the quiet period starts here)
     }
   }
-  // Retry. When a read failed, only the reads that failed are asked again. When nothing failed (a "Final · not yet in season totals" chip has nothing to
-  // re-ask), the answers the display waits on (the matchup, the schedule of the lineup week and the calendar) are asked again; the lineup week's scores are then
+  // Retry. When a read failed, only the reads that failed are asked again. When nothing failed (nothing to re-ask), the answers the display waits on (the matchup, the schedule of the lineup week and the calendar) are asked again; the lineup week's scores are then
   // read again once, after the new schedule (ensureWeekScores), never in parallel with it.
   function anyFailedRead() {
     var any = false;
-    [S.intel.mu, S.intel.sched, S.intel.scores].forEach(function (h) { Object.keys(h || {}).forEach(function (k) { if (h[k] && h[k].state === "error") any = true; }); });
+    [S.intel.mu, S.intel.sched, S.intel.scores, S.intel.wk].forEach(function (h) { Object.keys(h || {}).forEach(function (k) { if (h[k] && h[k].state === "error") any = true; }); });
     return any || !!(S.intel.players && S.intel.players.state === "error") || !!(S.intel.cal && S.intel.cal.state === "error");
   }
   function refreshPerformance() {
@@ -695,7 +702,7 @@
       ensureCx(false); ensureFdp(false);   // contract actions and draft picks (live targets only; each a no-op elsewhere)
       return;
     }
-    if (S.sub === "performance") { ensureStatus(force); ensurePerformance(force); return; }
+    if (S.sub === "performance") { ensurePerformance(force); return; }
     if (S.sub !== "roster") return;
     var wi = U.roster.weekInfo(S);
     if (!wi.cur) return;
@@ -910,12 +917,6 @@
     if (wasProfile && history.state && history.state.p) { ownBack = !!S.sheet; history.back(); return; }
     if (wasProfile) { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* ignore */ } }
   }
-  // R10: after the owner picks another team, the Performance filter stays when that team has the position; otherwise it goes back to All and
-  // one line says so (S.pf.note, cleared by the next filter, sort, search or team action). Search, sort and cross-team state are kept.
-  function pfOnTeam() {
-    var t = S.model && S.model.teams.filter(function (x) { return x.id === S.teamId; })[0], r = U.tabviews.pfTeamSwitch(S, t);
-    S.pf.pos = r.pos; S.pf.note = r.note;
-  }
   // ---- R12: the Lineup planner (plan only: nothing here reads, writes, stores or sends anything) ----
   function curTeam() { return S.model ? S.model.teams.filter(function (x) { return x.id === S.teamId; })[0] || S.model.teams[0] : null; }
   // F10: in the Test target only the signed-in owner's own team can be changed (views draw no control for any other; this refuses one anyway)
@@ -952,7 +953,7 @@
       S.me = m;
       if (S.mk) { cartLoad(); if (S.mk.restored) loadMarket(false); }   // bids the phone kept from an interrupted sheet come back at once (Market's reads with them); another team's are dropped
       // F11 (Keith 2026-11-26): signed in, the app opens on the owner's own team first
-      if (m.signedIn && S.model && S.model.teams.some(function (x) { return x.id === m.fid; }) && S.teamId !== m.fid) { S.teamId = m.fid; setPref("team", m.fid); S.open = {}; pfOnTeam(); }
+      if (m.signedIn && S.model && S.model.teams.some(function (x) { return x.id === m.fid; }) && S.teamId !== m.fid) { S.teamId = m.fid; setPref("team", m.fid); S.open = {}; }
       render(true);
       if (S.tab === "team" && S.sub === "contracts") ensureUsage(false);   // signed in: the limits header can read the owner's own counts
       if (S.tab === "team" && S.sub === "trades") loadTrades(false);
@@ -1061,7 +1062,7 @@
   function holdReload() {
     var own = ownPlan(); if (!own) return false;
     if (S.profile) { S.profile = null; S.ret = null; try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* the card is closed either way */ } }
-    if (S.teamId !== own.t.id) { S.teamId = own.t.id; setPref("team", own.t.id); S.open = {}; pfOnTeam(); }
+    if (S.teamId !== own.t.id) { S.teamId = own.t.id; setPref("team", own.t.id); S.open = {}; }
     S.tab = "team"; S.sub = "roster"; S.view = "lineup"; S.leave = { act: "updreload" }; S.sheet = "leave"; render(); return true;
   }
 
@@ -2240,7 +2241,7 @@
     else if (act === "hgo") {   // Home › Needs you: each row opens the screen that fixes it
       // site review A-01: the card describes the signed-in owner's team, so its rows open THAT team, not the last team browsed in Team
       if ((v === "lineup" || v === "roster" || v === "contracts") && S.me && S.me.signedIn && S.model && S.teamId !== S.me.fid && S.model.teams.some(function (x) { return x.id === S.me.fid; })) {
-        S.teamId = S.me.fid; setPref("team", S.teamId); S.open = {}; pfOnTeam();
+        S.teamId = S.me.fid; setPref("team", S.teamId); S.open = {};
       }
       if (v === "lineup" || v === "roster") { S.tab = "team"; S.sub = "roster"; if (v === "lineup") { S.view = "lineup"; S.wk = null; } }
       else if (v === "contracts") { S.tab = "team"; S.sub = "contracts"; }   // a calendar row (League dates, the Calendar sheet)
@@ -2326,12 +2327,7 @@
     else if (act === "nsx") { S.ct.ns = !S.ct.ns; render(true); if (S.ct.ns) loadNext(false); }
     else if (act === "retryns") { loadNext(true); }
     else if (act === "help") { S.sheet = "help"; render(); }
-    else if (act === "pfs") { S.pf.s = v; S.pf.note = null; render(true); }
-    else if (act === "pfx") { S.pf.open[v] = !S.pf.open[v]; if (S.pf.open[v]) openAndReveal("pfx", v); else render(true); }
-    else if (act === "pfpos") { if (U.tabviews.pfPosOk(v)) { S.pf.pos = v; S.pf.note = null; render(true); } }   // R9: the position filter (All or one position)
-    else if (act === "pfxt") { if (S.pf.q && S.pf.q.trim()) { S.pf.xt = true; S.pf.xpos = S.pf.pos; S.pf.note = null; render(true); } }   // R9: "Search other teams", only on this tap; R10: its own position control starts at this team's filter
-    else if (act === "pfxpos") { if (U.tabviews.pfPosOk(v)) { S.pf.xpos = v; render(true); } }   // R10: the other-teams position control (every position among the matches)
-    else if (act === "pfres") { S.pf.res[v] = !S.pf.res[v]; render(true); }
+    else if (act === "sspos") { S.pf.open[v] = !S.pf.open[v]; render(true); }   // a position opens in place
     else if (act === "retryperf") { refreshPerformance(); }
     else if (act === "logmore") { if (S.profile) { S.profile.all = true; render(true); ensurePerformance(); ensureLog(); } }
     else if (act === "logless") { if (S.profile) { S.profile.all = false; render(true); } }
@@ -2376,7 +2372,7 @@
     else if (act === "fdmore" && S.fd) { S.fd.more++; render(true); }
     else if (act === "fdretry" && S.fd) ensureFind(true);
     else if (act === "retryfdp") { ensureFdp(true); }
-    else if (act === "pickteam") { S.teamId = el.getAttribute("data-fid"); setPref("team", S.teamId); S.open = {}; S.sheet = null; pfOnTeam(); render(); }
+    else if (act === "pickteam") { S.teamId = el.getAttribute("data-fid"); setPref("team", S.teamId); S.open = {}; S.sheet = null; render(); }
     else if (act === "about") { S.sheet = "about"; render(); }
     else if (act === "sample") { toggleSample(); }
     else if (act === "skin") { S.skin = v; setPref("skin", v); applySkin(); render(true); }
@@ -2391,8 +2387,6 @@
     else if (act === "retry") { S.sheet = null; S.penalty = { state: "idle" }; loadCore(); }
     else if (act === "retrypen") { loadPenalty(true); if (S.mk && (S.mk.capAsk || S.mk.fitAsk)) loadCore(true); render(true); }   // Try again: the cut prices, and the cap balance too when that is what couldn't be read
   }
-  // R8: Team › Performance "Search players". Only the list under the box is redrawn while typing, so the box itself (focus, cursor, the phone's
-  // keyboard) is never replaced; anything else falls back to a full redraw, which keeps focus and cursor too (render). No request is made.
   // Cap money typed into its box ($K): held to 0..max as it's typed, redrawn when the box is left (a short delay lets a tap on Check trade land first).
   function trCapTyped(el, done) {
     var act = el.getAttribute("data-cap"), g = el.getAttribute("data-fid"), t = el.getAttribute("data-to"), me = trMe();
@@ -2427,11 +2421,6 @@
     if (el && S.fd && el.id === "fdrq") { S.fd.rq = String(el.value || "").slice(0, 60); S.fd.topic = ""; fdTyped(); return; }   // Rules search
     if (el && S.fd && el.id === "fdq") { S.fd.q = String(el.value || "").slice(0, 40); S.fd.more = 0; fdTyped(); return; }   // Players search (redraws after a short pause)
     if (el && S.mk && el.id === "mkq") { S.mk.q = String(el.value || "").slice(0, 40); S.mk.more = 0; mkTyped(); return; }   // Market search (redraws after a short pause)
-    if (!el || el.id !== "pfq") return;
-    S.pf.q = String(el.value || "").slice(0, 40); S.pf.note = null;
-    if (!S.pf.q.trim()) S.pf.xt = false;   // R9: clearing the search ends "Search other teams"; a new search starts on this team again
-    var box = document.getElementById("pflist"), html = box ? U.tabviews.performanceList(S) : null;
-    if (box && html != null) box.innerHTML = html; else render(true);
   });
   appEl.addEventListener("keydown", function (ev) {
     if (ev.key === "Escape" && (S.profile || S.sheet)) closeLayer();

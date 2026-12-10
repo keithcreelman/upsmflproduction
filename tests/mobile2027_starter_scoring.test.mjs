@@ -1,0 +1,200 @@
+// UPS 2027 Team › Performance, "Starter scoring" (Keith 2026-12-09): position ranks by points per start, and the players behind each position.
+//   node tests/mobile2027_starter_scoring.test.mjs
+// Proven: one lineup per team per week even when MFL lists a team twice (double header); a flex starter counts at his own position; points per
+// start is each team's points / starts, and the league average is the mean of those; ties share a rank; a position without a start has no rank;
+// the last-four window is Weeks W*-3..W*; a bye, a real zero, no recorded score and "not on the roster" are four different cells; a partial or
+// failed read draws no figure; a tap on a player opens his card on Stats.
+// Fixtures only: the recorded reads, with lineups built here (who started is what is under test).
+import fs from "node:fs";
+import path from "node:path";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import { t, test, run } from "./fixtures/mini_test.mjs";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const SRC = path.join(HERE, "..", "apps", "mobile2027", "src");
+const require = createRequire(import.meta.url);
+const M = require(path.join(SRC, "lib/model.js")), D = require(path.join(SRC, "lib/data.js")), V = require(path.join(SRC, "lib/views.js"));
+const X = require(path.join(SRC, "lib/complete.js")), TV = require(path.join(SRC, "lib/tabviews.js"));
+const read = (f) => JSON.parse(fs.readFileSync(path.join(HERE, "fixtures/mobile2027", f), "utf8"));
+const FX = read("public_reads.json"), FX3 = read("r3_reads.json"), FX4 = read("r4_reads.json"), CAL = read("calendar_2026.json");
+const CFG = { workerBase: "https://upsmflproduction.keith-creelman.workers.dev", leagueId: "74598", season: "2026" };
+const clone = (x) => JSON.parse(JSON.stringify(x));
+const body = (html) => html.split('id="screen"')[1].split("<nav")[0];
+const text = (html) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
+const named = (p) => (p.name ? p : Object.assign({ name: "Player, " + p.id }, p));
+const buildModel = () => M.build(FX.roster_workbench, FX.league, FX.weekly_results, 11, 2026);
+
+const ME = "0010";
+const HENRY = "12626", DOWDLE = "14823", JUDKINS = "17051", CORUM = "16593", PEARSALL = "16622", BRYANT = "17082", WILSON_LEFT = "left";
+
+async function intel() {
+  const lm = Object.assign({}, clone(FX3.lineup_matchups_w11), clone(FX4.hist));
+  const ok = (b) => ({ ok: true, status: 200, text: async () => JSON.stringify(b) });
+  const fake = async (url) => {
+    const u = new URL(url), ty = u.searchParams.get("TYPE"), w = u.searchParams.get("W");
+    if (u.pathname === "/api/lineup-matchups") return ok(Object.assign({}, lm, { week: Number(w) }));
+    if (ty === "playerScores") return ok({ playerScores: { playerScore: FX4.scores[w] || [] } });
+    if (ty === "players") return ok({ players: { player: FX4.players.map(named) } });
+    if (ty === "nflByeWeeks") return ok(CAL.byes);
+    if (ty === "nflSchedule" && w === "ALL") return ok(CAL.full);
+    if (ty === "nflSchedule") return ok(w === "10" ? FX4.schedule10 : w === "11" ? FX4.schedule11 : { nflSchedule: { matchup: [] } });
+    return ok({});
+  };
+  const L = D.createLoader(CFG, fake), rec = (r) => ({ state: r.state, data: r.data, error: r.error, at: Date.now() });
+  const out = { status: null, mu: { 11: rec(await L.loadMatchups(11)) }, wk: {}, scores: {}, sched: {}, box: {}, players: rec(await L.loadPlayers()) };
+  for (const w of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) out.scores[w] = rec(await L.loadScores(w));
+  for (const w of [10, 11]) out.sched[w] = rec(await L.loadSchedule(w, X.parseSchedule));
+  out.cal = rec(await L.loadCalendar(X.parseCalendar));
+  Object.keys(out.scores).forEach((k) => { out.scores[k].at += 1000; });
+  return out;
+}
+
+// A screen with team 0010's lineups built by `lineup(week)` (a list of {id, score, starter}); every other team starts its whole active roster.
+const row = (id, score, starter = true) => ({ id, score: String(score), status: starter ? "starter" : "nonstarter" });
+async function screen(lineup, over) {
+  const model = buildModel(), data = await intel();
+  for (let w = 1; w <= 11; w++) {
+    const franchise = model.teams.map((tm) => ({ id: tm.id, player: tm.id === ME ? lineup(w) : tm.players.filter((p) => p.status === "active" && p.pos !== "XX").map((p) => row(p.id, 10)) }));
+    data.wk[w] = { state: "ok", at: Date.now() + 1000, data: { weeklyResults: { week: String(w), franchise } } };
+  }
+  return Object.assign({ model, load: { core: "ok", coreNotes: [] }, penalty: { state: "idle" }, ns: { state: "idle" }, teamId: ME, tab: "team", sub: "performance", view: "lineup",
+    open: {}, flags: {}, profile: null, sheet: null, skin: "system", vib: "1", build: "test", requestLog: [], gdef: "needs", wk: null, live: null,
+    pf: { open: { RB: true, WR: true } }, requestSummary: { requests: 0, ok: 0, failed: 0, refused: 0, nonGet: 0 }, intel: data }, over || {});
+}
+const myLineup = (left) => (w) => {
+  const out = [row(HENRY, 20), row(JUDKINS, w === 10 ? "0" : w === 8 ? "" : 12), row(PEARSALL, 5, false), row(BRYANT, 3, false)];
+  if (w >= 7) out.push(row(DOWDLE, w === 9 ? "" : 8, w !== 9));
+  if (w !== 7) out.push(row(CORUM, 4, false));
+  if (w === 3 && left) out.push(row(left, 9));
+  return out;
+};
+const rowOf = (html, id) => (html.split('data-act="card" data-pid="' + id + '"')[1] || "").split("</button>")[0];
+const cells = (html, id) => Object.fromEntries([...rowOf(html, id).matchAll(/<span class="sswk( st)?(?: nv)?" data-w="(\d+)" data-k="(\w+)"><i>W\d+<\/i><b>([^<]*)<\/b>/g)].map((m) => [m[2], { started: !!m[1], kind: m[3], shown: m[4] }]));
+const pos = (html, g) => (html.split('class="ssrow" data-act="sspos" data-v="' + g + '"')[1] || "").split("</button>")[0];
+
+const lineups = (spec) => ({ lineups: spec, groupOf: (id) => id.replace(/\d+$/, ""), week: Object.keys(spec).length, from: 1 });
+const s = (pts, starter = true) => ({ starter, cents: pts == null ? null : Math.round(pts * 100), bad: false });
+
+test("one lineup per team per week: a team listed again (double header) counts once; two different lineups, or another week, are not trusted", () => {
+  const f = (id, players) => ({ id, player: players });
+  const a = [row("1", 10), row("2", "", false), row("3", "0")];
+  const out = TV.parseLineups({ weeklyResults: { week: "4", matchup: [{ franchise: [f("0001", a), f("0002", a)] }, { franchise: [f("0001", a), f("0002", a)] }] } }, 4);
+  t.deepEqual(Object.keys(out).sort(), ["0001", "0002"]);
+  t.equal(Object.keys(out["0001"]).length, 3);
+  t.deepEqual(out["0001"]["1"], { starter: true, cents: 1000, bad: false });
+  t.equal(out["0001"]["2"].cents, null, "no recorded score is not zero"); t.equal(out["0001"]["3"].cents, 0, "a recorded zero is zero");
+  t.equal(TV.parseLineups({ weeklyResults: { week: "4", franchise: [f("0001", a), f("0001", [row("1", 11)])] } }, 4), null, "the same team with two lineups");
+  t.equal(TV.parseLineups({ weeklyResults: { week: "5", franchise: [f("0001", a)] } }, 4), null, "another week's answer");
+  t.equal(TV.parseLineups({ weeklyResults: { week: "4" } }, 4), null);
+  t.equal(TV.parseLineups({ weeklyResults: { franchise: [f("0001", [row("9", "x")])] } }, 4)["0001"]["9"].bad, true, "an unreadable score is flagged");
+});
+
+test("points per start by the player's own position, whatever slot he filled; the bench never counts; the league average is the mean of the teams' figures, not a pooled one", () => {
+  const data = lineups({ 1: {
+    A: { RB1: s(10), RB2: s(20), RB3: s(30), WR1: s(7), RB4: s(99, false) },   // three backs started: the third was a flex
+    B: { RB5: s(4), WR2: s(9) },
+  }, 2: { A: { RB1: s(null) }, B: { RB5: s(8) } } });
+  const all = TV.startStats(data, 1, 2, ["A", "B"]);
+  t.deepEqual(all.by.RB, { A: { total: 6000, n: 4 }, B: { total: 1200, n: 2 } }, "a start without a recorded score counts and adds nothing, as in MFL's total");
+  const a = TV.startRank(all.by.RB, "A"), b = TV.startRank(all.by.RB, "B");
+  t.equal(a.per, 15); t.equal(b.per, 6); t.equal(a.avg, 10.5, "mean of 15 and 6; the pooled 72 / 6 = 12 would let the team with more starts weigh more");
+  t.equal(a.gap, 4.5); t.equal(a.rank, 1); t.equal(b.rank, 2); t.equal(a.of, 2); t.equal(a.n, 4);
+  const w2 = TV.startStats(data, 2, 2, ["A", "B"]);
+  t.deepEqual(w2.by.RB, { A: { total: 0, n: 1 }, B: { total: 800, n: 1 } }, "only the weeks of the window");
+  t.equal(w2.by.WR, undefined);
+});
+
+test("ties share a rank and the next place is skipped; a position without a start has no rank and is left out of the average and the count", () => {
+  const by = { A: { total: 3000, n: 3 }, B: { total: 2000, n: 2 }, C: { total: 500, n: 1 } };   // 10, 10, 5
+  const a = TV.startRank(by, "A"), b = TV.startRank(by, "B"), c = TV.startRank(by, "C"), d = TV.startRank(by, "D");
+  t.deepEqual([a.rank, b.rank, c.rank], [1, 1, 3]); t.deepEqual([a.tied, b.tied, c.tied], [true, true, false]);
+  t.equal(d.n, 0); t.equal(d.rank, null); t.equal(d.per, null); t.equal(d.gap, null); t.equal(d.of, 3); t.equal(d.avg, (10 + 10 + 5) / 3);
+  t.equal(TV.startRank(undefined, "A").avg, null);
+});
+
+test("the last four completed weeks are Weeks W*-3..W* (or from Week 1 early on); DE and DT are DL, CB and S are DB; a missing week, team or read draws nothing", async () => {
+  const S = await screen(myLineup());
+  const ten = TV.starterWeeks(S, 10);
+  t.equal(ten.state, "ok"); t.equal(ten.from, 7); t.equal(ten.week, 10);
+  t.equal(TV.starterWeeks(S, 2).from, 1);
+  const by = S.intel.players.data.byId, id = (p) => Object.keys(by).find((k) => by[k].pos === p);
+  t.equal(ten.groupOf(id("DE")), "DL"); t.equal(ten.groupOf(id("DT")), "DL"); t.equal(ten.groupOf(id("CB")), "DB"); t.equal(ten.groupOf(id("S")), "DB");
+  const keep = S.intel.wk[3];
+  S.intel.wk[3] = { state: "loading" }; t.equal(TV.starterWeeks(S, 10).state, "loading");
+  S.intel.wk[3] = { state: "error" }; t.equal(TV.starterWeeks(S, 10).state, "error");
+  S.intel.wk[3] = clone(keep); S.intel.wk[3].data.weeklyResults.franchise.pop(); t.deepEqual(TV.starterWeeks(S, 10), { state: "partial", week: 10, bad: [3] });
+  let html = body(V.app(S));
+  t.match(text(html), /MFL’s lineups for Week 3 are incomplete, so position figures aren’t shown\. Try again/);
+  t.doesNotMatch(html, /class="ssrow"|class="ssr"/, "no figure from a partial set");
+  S.intel.wk[3] = keep; S.intel.wk[10] = Object.assign({}, S.intel.wk[10], { at: S.intel.sched[10].at - 5000 });
+  t.equal(TV.starterWeeks(S, 10).state, "loading", "lineups read before the week was shown final are not used");
+});
+
+test("the screen: week range, the flex line, one row per position worst season rank first, starts shown, and the player rows add up to the team's starts", async () => {
+  const S = await screen(myLineup()), html = body(V.app(S)), flat = text(html);
+  t.match(flat, /Starter scoring Weeks 1–10 /); t.match(flat, /Points per start, with the gap to league average\. Flex starters count at their own position\./);
+  t.match(flat, /Wks 7–10/);
+  const order = [...html.matchAll(/class="ssrow" data-act="sspos" data-v="(\w+)"/g)].map((m) => m[1]);
+  t.equal(order.length, 9);
+  const data = TV.starterWeeks(S, 10), T = TV.starterTable(S, data, ME), ranks = T.rows.map((r) => (r.season.rank == null ? -1 : r.season.rank));
+  t.deepEqual(order, T.rows.map((r) => r.g)); t.deepEqual(ranks, ranks.slice().sort((a, b) => (b < 0 ? 99 : b) - (a < 0 ? 99 : a)).sort((a, b) => b - a), "worst first; no starts last");
+  const rb = T.rows.find((r) => r.g === "RB");
+  // Henry 10 starts, Judkins 10, Dowdle 3 (Weeks 7, 8, 10)
+  t.equal(rb.season.n, 23); t.equal(rb.last.n, 11);
+  t.equal(rb.season.per, (200 + 8 * 12 + 24) / 23);   // Judkins: eight 12s, one unrecorded (Week 8), one zero (Week 10)
+  t.match(text(pos(html, "RB")), /23 starts · last 4: 11/);
+  const rows = TV.startPlayers(S, S.model.teams.find((x) => x.id === ME), "RB", data);
+  t.equal(rows.reduce((n, r) => n + r.starts, 0), rb.season.n, "the rows reconcile with the position");
+  const qb = T.rows.find((r) => r.g === "QB");
+  t.equal(qb.season.rank, null); t.match(text(pos(html, "QB")), /no starts/); t.doesNotMatch(pos(html, "QB"), /of \d/);
+});
+
+test("a bye, a real zero, no recorded score and not on the roster are four different cells; who started is marked by shape and said aloud", async () => {
+  const S = await screen(myLineup());
+  S.intel.box[JUDKINS] = { state: "error" }; S.intel.box[DOWDLE] = { state: "error" };   // his game rows cannot confirm a bye
+  const html = body(V.app(S)), j = cells(html, JUDKINS), d = cells(html, DOWDLE), c = cells(html, CORUM);
+  t.deepEqual(j["10"], { started: true, kind: "score", shown: "0.0" });
+  t.deepEqual(j["8"], { started: true, kind: "none", shown: "—" }, "no score and no bye known for his club that week");
+  t.deepEqual(c["7"], { started: false, kind: "off", shown: "off" });
+  t.deepEqual(c["8"], { started: false, kind: "score", shown: "4.0" });
+  t.ok(d["9"].kind === "bye" || d["9"].kind === "none", "Week 9: " + d["9"].kind); t.notEqual(d["9"].shown, "0.0"); t.equal(d["9"].started, false);
+  t.match(rowOf(html, JUDKINS), /Week 8 no score recorded, started/); t.match(rowOf(html, JUDKINS), /Week 10 0\.0, started/);
+  t.match(rowOf(html, CORUM), /Week 7 not on the active roster\./); t.match(rowOf(html, CORUM), /Week 8 4\.0, did not start/);
+  t.match(rowOf(html, CORUM), /started 0 of 9/);
+});
+
+test("a bye is said only when his club that week is known; until his game rows are read the cell waits, and the row asks for that read", async () => {
+  const S = await screen(myLineup());
+  const data = TV.starterWeeks(S, 10), tm = S.model.teams.find((x) => x.id === ME);
+  const of = () => TV.startPlayers(S, tm, "RB", data).find((r) => r.id === JUDKINS);
+  S.intel.box = {};
+  const before = of().cells.find((c) => c.week === 8);
+  t.equal(before.kind, "wait"); t.equal(of().needBox, true);
+  t.match(rowOf(body(V.app(S)), JUDKINS), /data-bdpid="17051"/);
+  S.intel.box[JUDKINS] = { state: "error" };
+  t.equal(of().cells.find((c) => c.week === 8).kind, "none", "a failed read says missing, never Bye");
+  // team history: Josh Allen's club (BUF) had its bye in Week 7
+  const qbLine = await screen((w) => [row("13589", w === 7 ? "" : 25, w !== 7)]);
+  const qb = TV.startPlayers(qbLine, qbLine.model.teams.find((x) => x.id === ME), "QB", TV.starterWeeks(qbLine, 10)).find((r) => r.id === "13589");
+  t.ok(["bye", "wait"].includes(qb.cells.find((c) => c.week === 7).kind), "Week 7 is his bye or is still being checked: " + qb.cells.find((c) => c.week === 7).kind);
+});
+
+test("IR, taxi and players who have left are listed and marked; every row opens his card on Stats; names are escaped; no button inside a button", async () => {
+  const other = buildModel().teams.find((x) => x.id !== ME).players.find((p) => p.pos === "RB" && p.status === "active");
+  const S = await screen(myLineup(other.id));
+  S.model.byId[PEARSALL].name = 'Ricky <img src=x onerror=1> "P"';
+  const html = body(V.app(S));
+  t.match(rowOf(html, PEARSALL), /<span class="chip irb">[\s\S]*?IR<\/span>/); t.match(rowOf(html, BRYANT), />Taxi</); t.match(rowOf(html, other.id), />Left</);
+  t.match(rowOf(html, other.id), /has left this team/); t.match(rowOf(html, other.id), /started 1 of 1/);
+  t.doesNotMatch(html, /<img src=x/); t.match(html, /Ricky &lt;img src=x onerror=1&gt; &quot;P&quot;/);
+  const buttons = [...html.matchAll(/<button class="ssr"[^>]*>/g)].map((m) => m[0]);
+  t.ok(buttons.length >= 7, "rows drawn: " + buttons.length);
+  buttons.forEach((b) => { t.match(b, /data-act="card" data-pid="[\w]+" data-tab="perf" data-x="1"/); });
+  html.split("<button").slice(1).forEach((seg) => { t.ok(seg.indexOf("</button>") >= 0, "each button closes before the next opens"); });
+  t.doesNotMatch(html, /data-act="pfx"|data-act="pfs"|id="pfq"|Week 11 Proj|Proj\./, "no inline Breakdown, sort, search or projection");
+  const app = fs.readFileSync(path.join(SRC, "app.js"), "utf8");
+  t.match(app, /act === "card"\) openProfile\([^\n]*getAttribute\("data-tab"\)/, "the tap handler opens the card on the tab asked for (the click-through is in the controller test)");
+});
+
+run("mobile2027_starter_scoring");
