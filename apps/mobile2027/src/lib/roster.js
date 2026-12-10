@@ -73,6 +73,16 @@
     }
     return m === n ? next : placed;
   }
+  // Keith 2026-12-09: the lineup editor applies the same rule after a change, so a Thursday quarterback never sits in SuperFlex while a Sunday one
+  // holds QB. `draft` is { slotId: pid }; the answer is the same players relabeled (or the draft itself when games aren't loaded or a player is unknown).
+  function arrangeDraft(S, draft, wk) {
+    if (gameState(S, wk) !== "ok") return draft;
+    var placed = {}, out = {}, k;
+    for (k in draft) if (draft[k]) { var p = S.model.byId[draft[k]]; if (!p) return draft; placed[k] = p; }
+    var next = arrangeFlex(placed, kickoffFn(S, wk));
+    for (k in next) out[k] = String(next[k].id);
+    return out;
+  }
   function assignSlots(players, kickoffOf) {
     var placed = {}, used = {};
     function fill(list) {
@@ -357,6 +367,6 @@
     SLOTS: SLOTS, slotByTag: slotByTag, lineupCoherence: lineupCoherence, assignSlots: assignSlots, kickoffFn: kickoffFn, FLEX_SLOTS: FLEX_SLOTS, weeklyIndex: weeklyIndex, weekInfo: weekInfo, weekChoices: weekChoices, lineupFor: lineupFor,
     gameState: gameState, oppText: oppText, kickoffText: kickoffText, injuryChip: injuryChip, irBadge: irBadge, injuryFresh: injuryFresh, injuryNote: injuryNote, onBye: onBye,
     scoreOf: scoreOf, scoreRead: scoreRead, teamScoreOf: teamScoreOf, scoreWeek: scoreWeek, avgOf: avgOf, pts: pts, attention: attention, groupReasons: groupReasons,
-    endingAfterSeason: endingAfterSeason, byeGroups: byeGroups, relWeek: relWeek, capNote: capNote, viewWeek: viewWeek, kickoffInfo: kickoffInfo
+    endingAfterSeason: endingAfterSeason, byeGroups: byeGroups, relWeek: relWeek, capNote: capNote, viewWeek: viewWeek, kickoffInfo: kickoffInfo, arrangeDraft: arrangeDraft
   };
 });

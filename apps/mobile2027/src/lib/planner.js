@@ -174,6 +174,9 @@
     return out;
   }
 
+  // The draft with the flex slots on the latest kickoffs of the planned week (lib/roster.js, the shared early-game rule). Who starts never changes.
+  function arrange(S, draft) { return R.arrangeDraft(S, draft, planWeek(S)); }
+
   // validateSlots (front_office_lineup.js) on the beta's slots, with rangeProblems (lineup_flex.js): the same counts and the same order of messages.
   function validate(S, team, draft) {
     var wk = planWeek(S), byId = S.model.byId, filled = 0, dupes = 0, ineligible = 0, mismatch = 0, seen = {}, byes = [], byeWeek = 0, count = {}, fl = { O: 0, D: 0 }, tot = { O: 0, D: 0 };
@@ -257,5 +260,5 @@
   }
 
   return { planWeek: planWeek, isFuture: isFuture, copyDraft: copyDraft, SLOTS: SLOTS, RANGES: RANGES, slotById: slotById, lockOf: lockOf, startable: startable, baseDraft: baseDraft, sig: sig, playerChanges: playerChanges, draftOf: draftOf, changedSlots: changedSlots,
-    options: options, apply: apply, optimal: optimal, validate: validate, lineupOf: lineupOf, benchOf: benchOf, slotOfPid: slotOfPid };
+    options: options, apply: apply, arrange: arrange, optimal: optimal, validate: validate, lineupOf: lineupOf, benchOf: benchOf, slotOfPid: slotOfPid };
 });

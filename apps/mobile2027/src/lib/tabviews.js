@@ -425,6 +425,7 @@
     if (sub === "cap") return h("Cap & picks", "Coming soon.");
     return (S.submitMode ? h("Lineup", "Tap a position badge to see who can play that slot and make a change, then submit it to MFL. A player on IR, taxi or a bye can’t start, and once his game starts he can’t be moved.")
       : h("Lineup planner", "Tap a position badge to try a change. Nothing is sent to MFL. A player on IR, taxi or a bye can’t start, and once his game starts he can’t be moved.")) +
+      h("Flex spots", "Flex and SuperFlex hold your latest games, so after a change a player may move to another spot. Who starts doesn’t change.") +
       h("Past weeks", "Show that week’s starters and scores only.") +
       h("Can’t check", "MFL lists him as a starter, but he isn’t on this roster.") +
       h("Doubtful", "A decision may be needed. It doesn’t mean he’s out.") +
