@@ -318,8 +318,8 @@ test("ZERO NETWORK: every screen of the real app is tapped through with fetch, X
   ok("contract sorts and rows");
   // Performance
   await a.click({ "data-act": "sub", "data-v": "performance" }, 150);
-  t.match(a.html(), /<div class="card pfh[^"]*"><b>Through Week 10<\/b>/);
-  t.match(a.html(), /Starter scoring<\/h2><span>Weeks 1–10<\/span>/, "position figures draw from the recorded lineups");
+  t.match(a.html(), /<div class="card pfh ssc[^"]*"><div class="sshd"><h2>Starter scoring<\/h2><b>Through Week 10<\/b>/);
+  t.match(a.html(), /class="ssrow" data-act="sspos"/, "position figures draw from the recorded lineups");
   const groups = [...a.html().matchAll(/class="ssrow" data-act="sspos" data-v="([A-Z]+)"/g)].map((m) => m[1]);
   t.deepEqual(groups.slice().sort(), ["DB", "DL", "LB", "PK", "PN", "QB", "RB", "TE", "WR"], "one row per position");
   ok("performance");

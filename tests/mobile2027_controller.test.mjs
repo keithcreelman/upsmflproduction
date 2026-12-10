@@ -588,7 +588,7 @@ await test("PR A review: an open next-season row is asked again after Sample mod
 
 // R6: the Performance header is one "Through Week N" (the old "Season through Week N · completed games"). The completed-games claim is now the header with
 // no warning line under it (an unverified or not-final week adds a warning and the warnc class).
-function settled(n) { return new RegExp('<div class="card pfh"><b>Through Week ' + n + "</b>(?!<div class=\"ex wn)"); }
+function settled(n) { return new RegExp('<div class="card pfh ssc"[^>]*><div class="sshd"><h2>Starter scoring</h2><b>Through Week ' + n + '</b></div>(?!<div class="ssnotes"><div class="ex wn)'); }
 // ---- PR B: fixes from the independent code review of 62bc56bd
 const clone2 = (x) => JSON.parse(JSON.stringify(x));
 const allFinalSched = () => { const s = clone2(FX4.schedule11); s.nflSchedule.matchup.forEach((m) => { m.gameSecondsRemaining = "0"; m.team[0].score = "21"; m.team[1].score = "14"; }); return s; };
@@ -646,7 +646,7 @@ test("PR B round 4: the club list, byes and the whole season's schedule are read
 test("PR B round 4: an older game that is not final (Week 5) keeps the figures but removes the claim and names the week", async () => {
   const a = boot({ r3: true, calEdit: (l) => { l.fullNflSchedule.nflSchedule.find((e) => e.week === "5").matchup[0].gameSecondsRemaining = "900"; return l; } }); await tick(30);
   await a.click({ "data-act": "sub", "data-v": "performance" }); await tick(100);
-  t.match(a.html(), /Through Week 10<\/b>/); t.doesNotMatch(a.html(), settled(10)); t.match(a.html(), /class="card pfh warnc"/); t.match(a.html(), /Week 5 isn’t final yet/); t.match(a.html(), /class="ssrow" data-act="sspos"/, "the figures still show");
+  t.match(a.html(), /Through Week 10<\/b>/); t.doesNotMatch(a.html(), settled(10)); t.match(a.html(), /class="card pfh ssc warnc"/); t.match(a.html(), /Week 5 isn’t final yet/); t.match(a.html(), /class="ssrow" data-act="sspos"/, "the figures still show");
 });
 test("PR B round 4: if the club list and schedule cannot be read, the figures show without the claim and with Try again; Try again confirms the weeks", async () => {
   const a = boot({ r3: true, failCal: 2 }); await tick(30);

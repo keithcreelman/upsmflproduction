@@ -261,9 +261,9 @@ test("calendar: MFL's own list of all 32 clubs and the whole season's schedule: 
 
 test("older incomplete games: an unfinished game, a truncated week, an unreadable week and a failed calendar each put a warning under 'Through Week 10' and say why; a clean calendar says nothing more", async () => {
   const warn = /not final|not confirmed complete|could not be read|unverified|does not account|isn’t final|isn’t confirmed complete|Couldn’t confirm which weeks/;
-  const clean = await perf(); t.doesNotMatch(text(clean), warn); t.match(clean, /<div class="card pfh"><b>Through Week 10<\/b>/, "no warning style");
+  const clean = await perf(); t.doesNotMatch(text(clean), warn); t.match(clean, /<div class="card pfh ssc"[^>]*><div class="sshd"><h2>Starter scoring<\/h2><b>Through Week 10<\/b><\/div>/, "no warning style");
   const nfH = await perf({ calFull: calFull((l) => { wkOf(l, 5).matchup[0].gameSecondsRemaining = "900"; }) }), nf = text(nfH);
-  t.match(nf, /Through Week 10/); t.match(nfH, /class="card pfh warnc"/); t.match(nf, /Week 5 isn’t final yet \(\w+ and \w+\)\. Figures may change\./);
+  t.match(nf, /Through Week 10/); t.match(nfH, /class="card pfh ssc warnc"/); t.match(nf, /Week 5 isn’t final yet \(\w+ and \w+\)\. Figures may change\./);
   const cancelled = text(await perf({ calFull: calFull((l) => { const g = wkOf(l, 7).matchup[1]; g.gameSecondsRemaining = "3600"; g.team.forEach((x) => { x.score = ""; }); }) })); t.match(cancelled, /Week 7 isn’t final yet/, "a postponed or cancelled game is not final");
   const tr = text(await perf({ calFull: calFull((l) => { wkOf(l, 3).matchup.shift(); }) })); t.match(tr, /Week 3 isn’t confirmed complete\./);
   const gone = text(await perf({ calFull: calFull((l) => { wkOf(l, 4).matchup = []; }) })); t.match(gone, /Week 4 isn’t confirmed complete\./);
@@ -409,7 +409,7 @@ test("wording: no pool, no methodology, no comparison block, no footer explanati
 test("R11: team history not available prints NO notice; every eligible player has a (provisional) PPG rank, where complete history also gives one; nothing else changes", async () => {
   const html = await perf({ lm: noHistLM() }), tx = text(html), full = await perf();
   t.equal(count(tx, NOTICE), 0, "no notice"); t.doesNotMatch(tx, /Team history|PPG ranks aren’t available/);
-  t.match(html, /<div class="card pfh"><b>Through Week 10<\/b>/, "Through Week N, once, in the same card");
+  t.match(html, /<div class="card pfh ssc"[^>]*><div class="sshd"><h2>Starter scoring<\/h2><b>Through Week 10<\/b>/, "Through Week N, once, in the card’s heading");
   t.equal(count(html, /Through Week/g), 1); t.equal(count(html, /Comparison through Week/g), 0);
   const rank = (h, id) => (card(h, id).match(/PPG\s+\S+\s+(\S+)/) || [])[1];
   let ranked = 0;

@@ -2,7 +2,7 @@
 //   node tests/mobile2027_starter_scoring.test.mjs
 // Proven: one lineup per team per week even when MFL lists a team twice (double header); a flex starter counts at his own position; points per
 // start is each team's points / starts, and the league average is the mean of those; ties share a rank; a position without a start has no rank;
-// the last-four window is Weeks W*-3..W*; a bye, a real zero, no recorded score and "not on the roster" are four different cells; a partial or
+// the last-four window is Weeks W*-3..W*; a bye, a real zero, no recorded score and "not on the roster" (NR) are four different cells; a partial or
 // failed read draws no figure; a tap on a player opens his card on Stats.
 // Fixtures only: the recorded reads, with lineups built here (who started is what is under test).
 import fs from "node:fs";
@@ -133,7 +133,8 @@ test("the last four completed weeks are Weeks W*-3..W* (or from Week 1 early on)
 
 test("the screen: week range, the flex line, one row per position worst season rank first, starts shown, and the player rows add up to the team's starts", async () => {
   const S = await screen(myLineup()), html = body(V.app(S)), flat = text(html);
-  t.match(flat, /Starter scoring Weeks 1–10 /); t.match(flat, /Points per start, with the gap to league average\. Flex starters count at their own position\./);
+  t.match(flat, /Starter scoring Through Week 10 /); t.match(flat, /Per start\. Flex starters count by position\./);
+  t.equal((html.match(/class="card[^"]*"/g) || []).length, 1, "one card: the week line is its heading, not a box of its own"); t.doesNotMatch(html, /ssmeter|<svg class="ss/, "no bar in the position rows");
   t.match(flat, /Wks 7–10/);
   const order = [...html.matchAll(/class="ssrow" data-act="sspos" data-v="(\w+)"/g)].map((m) => m[1]);
   t.equal(order.length, 9);
@@ -156,7 +157,8 @@ test("a bye, a real zero, no recorded score and not on the roster are four diffe
   const html = body(V.app(S)), j = cells(html, JUDKINS), d = cells(html, DOWDLE), c = cells(html, CORUM);
   t.deepEqual(j["10"], { started: true, kind: "score", shown: "0.0" });
   t.deepEqual(j["8"], { started: true, kind: "none", shown: "—" }, "no score and no bye known for his club that week");
-  t.deepEqual(c["7"], { started: false, kind: "off", shown: "off" });
+  t.deepEqual(c["7"], { started: false, kind: "off", shown: "NR" });
+  t.doesNotMatch(html, /<b>off<\/b>|>off:/, "the mark can’t be read as an off week"); t.match(html, /<span>NR: not on the active roster<\/span>/);
   t.deepEqual(c["8"], { started: false, kind: "score", shown: "4.0" });
   t.ok(d["9"].kind === "bye" || d["9"].kind === "none", "Week 9: " + d["9"].kind); t.notEqual(d["9"].shown, "0.0"); t.equal(d["9"].started, false);
   t.match(rowOf(html, JUDKINS), /Week 8 no score recorded, started/); t.match(rowOf(html, JUDKINS), /Week 10 0\.0, started/);

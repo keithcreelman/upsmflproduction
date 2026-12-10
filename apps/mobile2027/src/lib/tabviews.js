@@ -417,7 +417,7 @@
           h("Over Expectations", "His points per game from catches, yards, touchdowns, first downs, two-point plays and interceptions, minus his xFP PPG, over the same games. Yardage bonuses, sacks and fumbles count on neither side, so it can differ from his PPG minus his xFP PPG. Above zero, he scored more than his usage usually gives.") :
           // R33 (Keith 2026-12-02), A-05 (Keith 2026-12-03): where the page carries no xFP copy (the Beta), the two figures are left out; say why here
           h("xFP PPG and Over Expectations", "Not shown yet. These expected-points figures are still being checked against UPS scoring for this league. They’ll appear on each player’s row once that check is signed off.")) +
-        h("Weekly results", "A boxed score means he started for this team. Bye is shown only when his NFL club that week is known. 0.0 is a score of zero. " + DASH + " means no score is recorded. “off” means he wasn’t on the team’s active roster that week (before joining, after leaving, or on IR or taxi).") +
+        h("Weekly results", "A boxed score means he started for this team. Bye is shown only when his NFL club that week is known. 0.0 is a score of zero. " + DASH + " means no score is recorded. NR means he wasn’t on the team’s active roster that week (before joining, after leaving, or on IR or taxi).") +
         (SR && SR.helpText ? h("Season stat ranks", "On a player’s Stats. " + esc(SR.helpText())) : "");
     }
     if (sub === "cap") return h("Cap & picks", "Coming soon.");
@@ -1265,8 +1265,9 @@
   }
 
   // ---- drawing ----
+  var SS_NOTE = "Per start. Flex starters count by position.";
   var SS_WORDS = { off: "not on the active roster", none: "no score recorded", bye: "bye", wait: "checking", bad: "score unreadable" };
-  function ssCellText(c) { return c.kind === "score" ? f1(c.score) : c.kind === "bye" ? "Bye" : c.kind === "off" ? "off" : c.kind === "wait" ? "…" : c.kind === "bad" ? "?" : DASH; }
+  function ssCellText(c) { return c.kind === "score" ? f1(c.score) : c.kind === "bye" ? "Bye" : c.kind === "off" ? "NR" : c.kind === "wait" ? "…" : c.kind === "bad" ? "?" : DASH; }
   function ssCell(c) {
     return '<span class="sswk' + (c.starter ? " st" : "") + (c.kind === "score" ? "" : " nv") + '" data-w="' + c.week + '" data-k="' + c.kind + '"><i>W' + c.week + "</i><b>" + ssCellText(c) + "</b></span>";
   }
@@ -1294,11 +1295,6 @@
     if (x.rank == null) return '<span class="' + cls + '"><b>' + DASH + "</b></span>";
     return '<span class="' + cls + '"><span class="ssrk">' + (mark || "") + "<b>" + (x.tied ? "T-" : "") + ordinal(x.rank) + "</b> <small>of " + x.of + "</small></span>" + ssGap(x) + "</span>";
   }
-  // the position's bar: full for 1st, one step shorter for each place down (an SVG: the page's content policy allows no inline styles)
-  function ssBar(x) {
-    var w = x.rank == null || !x.of ? 0 : Math.round((x.of - x.rank + 1) / x.of * 100);
-    return '<svg class="ssmeter" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect class="bg" width="100" height="8"></rect><rect class="fg" width="' + w + '" height="8"></rect></svg>';
-  }
   function ssFigure(label, x, span) {
     if (x.rank == null) return "<div><b>" + label + "</b> (" + span + "): no starts." + (x.avg == null ? "" : " League average " + f1(x.avg) + " a start.") + "</div>";
     return "<div><b>" + label + "</b> (" + span + "): <b>" + f1(x.per) + "</b> a start · league average " + f1(x.avg) + " · " + plural(x.n, "start", "starts") + "</div>";
@@ -1308,27 +1304,27 @@
     var head = '<div class="sshead" aria-hidden="true"><span class="ssn">Player</span><span class="ssg">PPG</span><span class="ssws">' + (rows[0] ? rows[0].cells.map(function (c) { return "<span>W" + c.week + "</span>"; }).join("") : "") + "</span></div>";
     return '<div class="ssx" id="ssx-' + row.g + '"><div class="sssum">' + ssFigure("Season", row.season, "Weeks " + rng(1, W)) + ssFigure("Last " + (W - data.from + 1), row.last, "Weeks " + rng(data.from, W)) + "</div>" +
       (rows.length ? head + rows.map(ssPlayer).join("") +
-        '<div class="sskey"><span><span class="sswk st"><b>8.4</b></span> boxed: started for this team</span><span>Bye</span><span>0.0: scored zero</span><span>' + DASH + ": no score recorded</span><span>off: not on the active roster</span></div>"
+        '<div class="sskey"><span><span class="sswk st"><b>8.4</b></span> boxed: started for this team</span><span>Bye</span><span>0.0: scored zero</span><span>' + DASH + ": no score recorded</span><span>NR: not on the active roster</span></div>"
         : '<div class="ex">No ' + esc(row.label) + " on this team.</div>") + "</div>";
   }
-  // The card under "Through Week N": the position rows, each opening in place.
-  function starterCard(S, team, W) {
-    var data = starterWeeks(S, W);
-    var head = '<div class="sshd"><h2>Starter scoring</h2><span>Weeks ' + rng(1, W) + "</span></div>";
-    if (data.state === "loading") return '<div class="card ssc" aria-busy="true">' + head + skeleton(6) + '<div class="mu ctr sm">Loading lineups…</div></div>';
-    if (data.state === "error") return '<div class="card ssc">' + head + '<div class="ex wn">' + (data.players ? "Player positions didn’t load" : "Some weeks of lineups didn’t load") + ', so position figures aren’t shown. <button class="link" data-act="retryperf">Try again</button></div></div>';
-    if (data.state === "partial") return '<div class="card ssc">' + head + '<div class="ex wn">MFL’s lineups for ' + weekSpan(data.bad) + ' are incomplete, so position figures aren’t shown. <button class="link" data-act="retryperf">Try again</button></div></div>';
+  // One card: its heading says "Through Week N" (with any note about those weeks under it), then the position rows, each opening in place.
+  function starterCard(S, team, W, notes, warn) {
+    var data = starterWeeks(S, W), card = '<div class="card pfh ssc' + (warn ? " warnc" : "") + '"';
+    var head = '<div class="sshd"><h2>Starter scoring</h2><b>Through Week ' + W + "</b></div>" + (notes ? '<div class="ssnotes">' + notes + "</div>" : "");
+    if (data.state === "loading") return card + ' aria-busy="true">' + head + skeleton(6) + '<div class="mu ctr sm">Loading lineups…</div></div>';
+    if (data.state === "error") return card + ">" + head + '<div class="ex wn">' + (data.players ? "Player positions didn’t load" : "Some weeks of lineups didn’t load") + ', so position figures aren’t shown. <button class="link" data-act="retryperf">Try again</button></div></div>';
+    if (data.state === "partial") return card + ">" + head + '<div class="ex wn">MFL’s lineups for ' + weekSpan(data.bad) + ' are incomplete, so position figures aren’t shown. <button class="link" data-act="retryperf">Try again</button></div></div>';
     var T = starterTable(S, data, team.id);
-    if (T.unplaced || T.bad) return '<div class="card ssc">' + head + '<div class="ex wn">' + (T.unplaced ? plural(T.unplaced, "start", "starts") + " couldn’t be placed by position" : plural(T.bad, "score", "scores") + " couldn’t be read") + ", so position figures aren’t shown.</div></div>";
+    if (T.unplaced || T.bad) return card + ">" + head + '<div class="ex wn">' + (T.unplaced ? plural(T.unplaced, "start", "starts") + " couldn’t be placed by position" : plural(T.bad, "score", "scores") + " couldn’t be read") + ", so position figures aren’t shown.</div></div>";
     var open = (S.pf && S.pf.open) || {}, L = W - data.from + 1;
-    var out = '<div class="card ssc">' + head + '<div class="ex ssnote">Points per start, with the gap to league average. Flex starters count at their own position.</div>' +
+    var out = card + ">" + head + '<div class="ex ssnote">' + SS_NOTE + "</div>" +
       '<div class="sscols" aria-hidden="true"><span class="ssp">Pos</span><span class="ssb">Starts</span><span class="sss">Season</span><span class="ssl">Wks ' + rng(data.from, W) + '</span><span class="ssgo"></span></div>';
     T.rows.forEach(function (row) {
       var x = row.season, y = row.last, isOpen = !!open[row.g];
       // which way the last weeks moved against the season: a shape and a word, never color alone
       var mark = x.rank == null || y.rank == null || x.rank === y.rank ? "" : '<span class="' + (y.rank < x.rank ? "ok" : "wn") + '" title="' + (y.rank < x.rank ? "better" : "worse") + ' than the season">' + (y.rank < x.rank ? "▲" : "▼") + "</span> ";
       out += '<button class="ssrow" data-act="sspos" data-v="' + row.g + '" aria-expanded="' + isOpen + '" aria-label="' + esc(row.label + ". Season: " + ssRankWords(x) + ". Last " + L + " weeks: " + ssRankWords(y)) + '">' +
-        '<span class="ssp">' + pcx(row.g) + '</span><span class="ssb">' + ssBar(x) + "<small>" + (x.n ? plural(x.n, "start", "starts") : "no starts") + '<span class="sep"> · </span><span class="nw">last ' + L + ": " + y.n + "</span></small></span>" +
+        '<span class="ssp">' + pcx(row.g) + '</span><span class="ssb"><small>' + (x.n ? plural(x.n, "start", "starts") : "no starts") + '<span class="sep"> · </span><span class="nw">last ' + L + ": " + y.n + "</span></small></span>" +
         ssRankCell("sss", x) + ssRankCell("ssl", y, mark) + '<span class="ssgo" aria-hidden="true">' + (isOpen ? "▾" : "▸") + "</span></button>";
       if (isOpen) out += ssOpen(S, team, row, data);
     });
@@ -1346,13 +1342,13 @@
     }
     if (ctx.read !== "ok") return failCard("retryperf");
     if (!ctx.input.latestFinal) return '<div class="card"><h2>Performance</h2><div class="ex">No week has been completed yet, so there are no scores to show.</div></div>';
-    // ONE compact header: "Through Week N" once, then only real issues (an unverified week, a failed read).
+    // "Through Week N" once, in the card's heading, then only real issues (an unverified week, a failed read).
     var W = ctx.input.latestFinal, vr = verification(S, W);
     var warn = vr.state === "unverified" || vr.state === "problems" || ctx.failed;
     var xn = xfpThroughNote(W);   // R31: the xFP copy stops before W* (the weekly file is not in yet): said once, not on every row
-    var head = '<div class="card pfh' + (warn ? " warnc" : "") + '"><b>Through Week ' + W + "</b>" + verifyNote(vr, W) + (xn ? '<div class="ex">' + esc(xn) + "</div>" : "") +
-      (ctx.failed ? '<div class="ex wn mt4">Some weeks of scores didn’t load. <button class="link" data-act="retryperf">Try again</button></div>' : ctx.loading ? '<div class="ex mt4">Loading the latest weeks…</div>' : "") + "</div>";
-    return head + starterCard(S, t, W);
+    var notes = verifyNote(vr, W) + (xn ? '<div class="ex">' + esc(xn) + "</div>" : "") +
+      (ctx.failed ? '<div class="ex wn">Some weeks of scores didn’t load. <button class="link" data-act="retryperf">Try again</button></div>' : ctx.loading ? '<div class="ex">Loading the latest weeks…</div>' : "");
+    return starterCard(S, t, W, notes, warn);
   }
 
   // The exports the Breakdown and the tests read (merged into this file's API below).
