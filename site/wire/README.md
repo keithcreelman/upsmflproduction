@@ -199,6 +199,8 @@ rather than discovering it one error at a time.
 
 ### The weekly recap's real format
 
+The UPS Center weekly issue follows **[the reporting standard](../../docs/wire/ups_center_reporting_standard.md)**, with the **[weekly runbook](../../docs/wire/ups_center_weekly_runbook.md)** and the **[review checklist](../../docs/wire/ups_center_review_checklist.md)**. The format reference is the published Week 13 issue.
+
 **`wire.py render`'s plain output is not the finished weekly recap, and has not
 been since Week 2.** This bit a real session (2026-09-29): Week 3 was built,
 rendered, restyled, indexed, verified -- all green -- and reported as done. It
