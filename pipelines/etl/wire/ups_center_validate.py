@@ -922,6 +922,13 @@ def validate(res, ctx, pack):
         errors.append("numbers of 1,000 or more without a thousands comma: %s" % ", ".join(bare[:10]))
     # Keith 2026-10-27 and 2026-11-10: no probability prints as a decimal certainty (100.0% / 0.0%); "100%" / "0%" can only come from a
     # clinched / eliminated claim, which the odds checks above verify against the engine's flags.
+    # reader-facing language (Keith 2026-12-10, standard S6): no internal bracket labels and no notes to the writer in reader copy
+    internal = re.findall(r".{0,30}\bH[1-6]\b.{0,30}", text)
+    if internal:
+        errors.append("internal label (H1-H6) in reader text; write 'No. 1 seed in the Hawk Tuah bracket': %s" % internal[0].strip())
+    note = re.findall(r"(?i).{0,30}(?:\bwe say so\b|\bTODO\b|\bTK\b|editor(?:'|&rsquo;|’)?s note).{0,30}", text)
+    if note:
+        errors.append("a note to the writer is printed as copy: %s" % note[0].strip())
     certain_txt = re.findall(r"(?<![\d.])(?:100\.0|0\.0)%", text)
     if certain_txt:
         errors.append("a probability prints as %s: nothing is certain unless the engine says it is clinched or eliminated" % certain_txt[0])

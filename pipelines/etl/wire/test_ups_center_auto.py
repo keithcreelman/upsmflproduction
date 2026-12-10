@@ -1480,5 +1480,17 @@ print("S17. the report's checkedClaims holds only counts, so the draft PR body c
 import ups_center_pr as PRM
 check("a draft with a printed trade has integer-only checkedClaims and the PR body renders", all(isinstance(x, int) for x in vtd["checkedClaims"].values()) and bool(PRM.body("x", rtd, vtd, [], "p")), vtd["checkedClaims"])
 
+print("S18. reader standards (Keith 2026-12-10): Survival Line only for undecided teams; no internal labels or writer notes in reader copy")
+tc_ = VAL.visible_text(rc_["html"])
+sv_ = re.findall(r"The Survival Line looks at past seasons:[^.]*\.", tc_)
+check("a clinched team (Bear Dunn, 0009) gets no Survival Line sentence once the clinch engine says so", sv_ and "Bear Dunn" not in sv_[0], sv_[:1])
+check("without clinch flags the same team is still eligible (the gate reads the engine, not the forecast)", "Bear Dunn" in (re.findall(r"The Survival Line looks at past seasons:[^.]*\.", t8_) or [""])[0])
+bt_ = re.findall(r"At the bottom, .{0,300}", tc_)
+check("an eliminated team (Matt Gerardi, 0003) is left out of the bottom-of-the-table history", not bt_ or "Matt Gerardi" not in bt_[0], bt_[:1])
+_lab = VAL.validate(dict(r8, html=r8["html"].replace("<p>Treat the last three weeks", "<p>Can he take H1? Treat the last three weeks", 1)), CTX8, PACK8)
+check("an internal bracket label (H1) in reader text fails validation", any("internal label" in e_ for e_ in _lab["errors"]), _lab["errors"][:3])
+_nt = VAL.validate(dict(r8, html=r8["html"].replace("<p>Treat the last three weeks", "<p>Keith has a stake here, and we say so. Treat the last three weeks", 1)), CTX8, PACK8)
+check("a note to the writer ('we say so') in reader text fails validation", any("note to the writer" in e_ for e_ in _nt["errors"]), _nt["errors"][:3])
+
 print("\n" + ("ALL PASS" if not fails else "%d FAILURE(S)" % fails))
 sys.exit(1 if fails else 0)

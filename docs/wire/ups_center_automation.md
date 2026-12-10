@@ -132,11 +132,49 @@ Ranking: **early** weeks (1-4) let only single-week facts and odds-vs-preseason 
 - *Division Week*: the "sweep you know about" line for the Big Story team; division records (6-0, "everything won has been won somewhere else", "everyone is 3-3 against it, so the overall record decides"); a shared overall record with the division-title odds and the scoring-rank slide; a non-sweeper with a better title chance (5% or more); the lowest score of the week; a play-card player's points.
 - *Elias*: what stat changed and whose half point, the tenths gap that swapped the All-Play game, season records before and after, the scoring-rank swap, "nobody's result flipped" and the neighbor that did not move.
 - *Plays*: biggest and second-biggest bargain, the owner's week record, a box line turned into prose, and the combined miss per team ("projected points that never showed up", "points under projection").
-- *Season So Far*: Dominant teams, the scoring-rank movers (three places or more), the Survival Line for the top four, the team where the All-Play and win-total histories disagree, the bottom three, luck and bench.
+- *Season So Far*: Dominant teams, the scoring-rank movers (three places or more), the Survival Line for the top four **teams whose playoff berth is still undecided** (the clinch engine's clinched and eliminated teams are left out; Keith 2026-12-10), the undecided team where the All-Play and win-total histories disagree, the bottom three undecided teams, luck and bench. With no undecided team the Survival Line sentences are omitted.
 
 **Validation additions.** New claim kinds, each recomputed by separate code in `ups_center_validate.py`: `arch:*` (archive All-Play, ranks, finishes, full seasons, previous-week and at-or-below counts), `wkrec`, `wkrank`, `divrec`, `divweek`, `miss` (summed projection shortfall) and `quoteid` and real checks for `elias:*` (frozen published scores and the Elias report; before this they passed unchecked). Markup balance is an error in the validator and in check item 7 (Week 8's plays ledger had a stray `</div>` that closed the page wrapper and un-styled the last segment).
 
 **Known limits.** The story prose is template-built, so it is plainer than a hand edit: the editor adds the angle the data cannot pick (Week 8's Josh Martel climb, full-season context such as 2018's 25-1) and the Kenny lines. The history triggers need the archive file on Keith's Mac; without it the other triggers (or a fallback story) lead, and the run's data note says so. Parity for Week 8 (generated vs published): see the PR; the published sentences that stay hand-only are listed there with the reason.
+
+## Reporting standards (Keith 2026-12-10)
+
+Keith's Week 13 review turned these into standing rules for every issue. Each correction and its evidence is logged with the week's editorial issue log (kept with the private build outputs, not in this repository).
+
+1. **Each segment answers four questions:** what changed, why it changed, what remains at stake, and why an owner should care. The story leads; tables are evidence.
+2. **Season, form and projection stay apart.**
+   - Label season standings, recent form (name the window, such as "Weeks 11&ndash;13") and projections.
+   - A mover line gives a cause, or says the evidence does not establish one.
+   - Replacement points are always "in hindsight".
+   - A lineup mistake is called one only when the player was declared out before his own lock.
+3. **Seeding:**
+   - Ties go by All-Play percentage, then points for. Overall or head-to-head record is not the next step. This covers the No. 1 v No. 2 order and the Hawk Tuah Bowl seeding; wild cards then use head-to-head.
+   - For every race, write the All-Play tie threshold and the outright threshold separately, and check which way the points-for lead runs.
+   - A tied weekly score is half an All-Play win for each team.
+4. **Picks:**
+   - Verify who owns a pick from the completed trade chain, never from draft order.
+   - Distinguish the team earning a slot from the owner making the pick.
+   - Name the actual rooting interests.
+5. **History is used only for outcomes still undecided.** A comparison needs a comparable format and a stated sample. Choose the comparison by status:
+   - clinched teams: seed, bye, opponent or path;
+   - teams still competing: qualification leverage;
+   - eliminated teams: the Hawk Tuah bracket and the picks.
+6. **No internal language in reader copy:**
+   - no H1&ndash;H6 (write "No. 1 seed", adding "in the Hawk Tuah bracket" when needed);
+   - no franchise IDs, claim kinds or box names;
+   - no notes to the writer.
+7. **Recurring segments are re-justified each week.** A September question can be obsolete in December.
+8. **Keep the show's rhythm.** Stuart, Rich and Boomer stay, without mechanical dialogue. Technical evidence stays out of the reader edition.
+
+**Enforced in code today:**
+- Standard 5: the Survival Line gate in `ups_center_story_issue.py`.
+- Standard 6: the validator fails on an `H1`&ndash;`H6` label or a writer's note in visible text.
+- Both are tested as S18 in `test_ups_center_auto.py`.
+
+**Waits on the seeding PR:** standard 3's code changes (simulator, Worker, issue generator, `SEEDING_RULE` and its Standings mirror). Until then the forecast still splits a seeds 1&ndash;2 tie evenly and orders the Hawk Tuah side by record.
+
+**Editor's job:** the rest of the standards. They are reviewed before publication.
 
 ## What the draft contains (legacy format)
 

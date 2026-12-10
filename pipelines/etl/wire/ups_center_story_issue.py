@@ -1562,13 +1562,17 @@ class StoryIssue(TSEG.TrackerSegments, I.Issue):
             hs = "D1 weeks 1-%d of %d-%d + /api/playoff-bracket" % (self.week, meta["firstAp"], meta["lastAp"])
             hv = lambda f, k: self.L.put("hist:%s:%s" % (k, f), rows[f]["apHist"][0 if k == "apMade" else 1] if k.startswith("ap") else rows[f]["winHist"][0 if k == "winMade" else 1], hs)
             rate = lambda m_n: (m_n[0] / float(m_n[1])) if m_n[1] else None
+            # Keith 2026-12-10 (standard S5): history only for a playoff berth that is still undecided. A team the clinch engine
+            # has clinched or eliminated gets no Survival Line sentence ("18 of 19 made it" says nothing about a team already in).
+            open_ = [f for f in rows if not any(PROB.certain("po", self.flags.get(f)))]
             if sim_ok:
                 sim = self.odds_text()[0]
-                top = sorted(rows, key=lambda f: (-sim["teams"][f]["po"], f))[:4]
+                top = sorted(open_, key=lambda f: (-sim["teams"][f]["po"], f))[:4]
+            if sim_ok and top:
                 lines.append(("Stuart", "Then ask what history says about where everyone sits after Week %d. The Survival Line looks at past seasons: of teams with %s All-Play rank at this point, %s of %s made the playoffs; %s" % (
                     self.week, "%s&rsquo;s" % e(self.owner[top[0]]), hv(top[0], "apMade"), hv(top[0], "apN"),
                     "; ".join("%s&rsquo;s group, %s of %s" % (e(self.owner[f]), hv(f, "apMade"), hv(f, "apN")) for f in top[1:]) + ".")))
-            cand = [f for f in rows if rate(rows[f]["apHist"]) is not None and rate(rows[f]["winHist"]) is not None and rows[f]["apHist"][1] >= 5
+            cand = [f for f in open_ if rate(rows[f]["apHist"]) is not None and rate(rows[f]["winHist"]) is not None and rows[f]["apHist"][1] >= 5
                     and rows[f]["winHist"][1] >= 5 and rate(rows[f]["winHist"]) - rate(rows[f]["apHist"]) >= 0.25 and rate(rows[f]["winHist"]) >= 0.6]
             if cand:
                 f = min(cand, key=lambda f: (rate(rows[f]["apHist"]), f))
@@ -1578,8 +1582,8 @@ class StoryIssue(TSEG.TrackerSegments, I.Issue):
                 lines.append(("Rich", "%s is where the two histories disagree. Only %s of %s teams with that All-Play rank made it. But %s of %s teams with that win total did. "
                                       "The record says %s is fine. The scoring says history is not so sure.%s" % (
                                           e(self.owner[f]), hv(f, "apMade"), hv(f, "apN"), hv(f, "winMade"), hv(f, "winN"), e(self.owner[f]), tail)))
-            if sim_ok:
-                low = sorted(sorted(rows, key=lambda f: (sim["teams"][f]["po"], f))[:3], key=lambda f: ((rows[f]["apHist"][0] / float(rows[f]["apHist"][1])) if rows[f]["apHist"][1] else 0, f))
+            if sim_ok and len(open_) >= 3:
+                low = sorted(sorted(open_, key=lambda f: (sim["teams"][f]["po"], f))[:3], key=lambda f: ((rows[f]["apHist"][0] / float(rows[f]["apHist"][1])) if rows[f]["apHist"][1] else 0, f))
                 f1, f2, f3 = low
                 hh = lambda f: "%s of %s by All-Play rank and %s of %s by wins" % (hv(f, "apMade"), hv(f, "apN"), hv(f, "winMade"), hv(f, "winN"))
                 hs_ = lambda f: "%s of %s and %s of %s" % (hv(f, "apMade"), hv(f, "apN"), hv(f, "winMade"), hv(f, "winN"))
