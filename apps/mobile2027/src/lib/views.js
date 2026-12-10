@@ -106,7 +106,7 @@
     var r = PC.defRank(mr.data, String(g.opp).toUpperCase(), p.pos, "ok");
     if (!r || r.none || !r.n) return "";
     var third = Math.floor(r.of * 10 / 32), tone = r.n <= third ? " good" : r.n > r.of - third ? " tough" : "";
-    var words = esc(g.opp) + " allows the " + esc(ordinalOf(r.n)) + "-most UPS points to his position, of " + r.of;
+    var words = esc(F.commonCode(g.opp)) + " allows the " + esc(ordinalOf(r.n)) + "-most UPS points to his position, of " + r.of;
     return ' <span class="mrk' + tone + '" title="' + words + '" aria-label="' + words + '">(' + esc(ordinalOf(r.n)) + ")</span>";
   }
   function ordinalOf(n) { var v = n % 100, t = n % 10; return n + (v >= 11 && v <= 13 ? "th" : t === 1 ? "st" : t === 2 ? "nd" : t === 3 ? "rd" : "th"); }
@@ -115,7 +115,7 @@
   // its rank and kickoff, with the projection in its own right column. `skip`: words already said beside it ("Bye week").
   function matchupLine(S, p, wk, skip) {
     var o = R.oppText(S, p, wk), k = R.onBye(p, wk) ? { state: "none" } : R.kickoffInfo(S, p, wk);
-    return [p.nflTeam ? nw(p.nflTeam) : "", o && o !== skip ? nw(o) + matchupRank(S, p, wk) : "",
+    return [p.nflTeam ? nw(F.commonCode(p.nflTeam)) : "", o && o !== skip ? nw(o) + matchupRank(S, p, wk) : "",
       k.state === "known" ? nw(k.text) : k.state === "unknown" ? "Kickoff unavailable" : ""].filter(Boolean).join(" · ");
   }
   function projCol(text) {
