@@ -98,8 +98,6 @@
       VIEWS.map(function (o) { return '<button data-act="view" data-v="' + o[0] + '" aria-pressed="' + (view === o[0]) + '">' + o[1] + "</button>"; }).join("") + "</div>";
   }
 
-  function irByReturn(S, list) { return PC && PC.irOrder ? PC.irOrder(S, list, { now: nowMs(S), fresh: R.injuryFresh(S) }) : list; }
-
   // ---------- the week on screen ----------
   function weekBar(S, wi) {
     if (!wi.cur) return "";
@@ -835,6 +833,8 @@
     out += section(S, "taxi", "Taxi squad", tx.length + (m.limits.taxi ? " of " + m.limits.taxi : ""), [{ pos: "", players: tx }]);
     return out;
   }
+
+  function irByReturn(S, list) { return PC && PC.irOrder ? PC.irOrder(S, list, { now: nowMs(S), fresh: R.injuryFresh(S) }) : list; }
 
   function later(name, text) {
     return '<div class="card"><h2>' + esc(name) + "</h2><p class=\"m0\">" + esc(text) + "</p></div>";
