@@ -98,6 +98,19 @@
       VIEWS.map(function (o) { return '<button data-act="view" data-v="' + o[0] + '" aria-pressed="' + (view === o[0]) + '">' + o[1] + "</button>"; }).join("") + "</div>";
   }
 
+  // "(4th)": where the opponent ranks in UPS points allowed per game to his position, 1st = the most (a good matchup). From the same games read as
+  // the opponent and kickoff, so no extra request. Nothing is drawn when there is no rank. Top third green, bottom third red; the number says it too.
+  function matchupRank(S, p, wk) {
+    var mr = S.intel && S.intel.mu && S.intel.mu[wk], g = R.gameOf(S, p.nflTeam, wk);
+    if (!PC || !mr || mr.state !== "ok" || !g || !g.opp || R.onBye(p, wk)) return "";
+    var r = PC.defRank(mr.data, String(g.opp).toUpperCase(), p.pos, "ok");
+    if (!r || r.none || !r.n) return "";
+    var third = Math.floor(r.of * 10 / 32), tone = r.n <= third ? " good" : r.n > r.of - third ? " tough" : "";
+    var words = esc(g.opp) + " allows the " + esc(ordinalOf(r.n)) + "-most UPS points to his position, of " + r.of;
+    return ' <span class="mrk' + tone + '" title="' + words + '" aria-label="' + words + '">(' + esc(ordinalOf(r.n)) + ")</span>";
+  }
+  function ordinalOf(n) { var v = n % 100, t = n % 10; return n + (v >= 11 && v <= 13 ? "th" : t === 1 ? "st" : t === 2 ? "nd" : t === 3 ? "rd" : "th"); }
+
   // ---------- the week on screen ----------
   function weekBar(S, wi) {
     if (!wi.cur) return "";
@@ -157,7 +170,8 @@
         if (p.status !== "gone") parts = [nw(esc(team) + " now"), nw("Opponent unavailable")];
       } else if (inPlay) {
         var opp = R.oppText(S, p, wk);
-        if (opp) parts.push(nw(opp));
+        // Keith 2026-12-09 ("similar to yahoo"): the opponent's rank against his position, on the lineup rows of this week and later ones
+        if (opp) parts.push(nw(opp) + (S.view === "lineup" ? matchupRank(S, p, wk) : ""));
         if (S.view === "lineup") {
           // R6: every matchup on the Lineup view shows its kickoff in Eastern Time, Sunday 1:00 PM included; an unknown time says so
           var ko = R.onBye(p, wk) ? { state: "none" } : R.kickoffInfo(S, p, wk); // a bye has no kickoff

@@ -428,6 +428,7 @@
       h("Past weeks", "Show that week’s starters and scores only.") +
       h("Can’t check", "MFL lists him as a starter, but he isn’t on this roster.") +
       h("Doubtful", "A decision may be needed. It doesn’t mean he’s out.") +
+      h("Matchup rank", "“(4th)” after an opponent is where that team ranks in UPS points allowed per game to his position. 1st allows the most, so green is a good matchup and red a tough one. For DL, LB and DB it ranks the opposing offense.") +
       h("Kickoff", "Times are Eastern.");
   }
 
