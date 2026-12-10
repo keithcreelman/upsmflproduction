@@ -205,6 +205,13 @@ def tier_a_boomer(secs, R):
         R.err("boomer", "the boomer segment's title does not name Boomer: %r" % s["label"])
     lines = dialogue(s["html"])
     bi = [i for i, (w, _) in enumerate(lines) if w == "Boomer"]
+    box = re.findall(r'data-editor-gap="(boomer:[^"]*)"', s["html"])
+    if box:
+        # a generated draft: the segment is an open EDITOR REVIEW box until an editor writes the rundown
+        R.err("boomer", "Boomer's rundown is still an open editor box (%s); the editor writes it (toss, cold open, quick hits, "
+                        "handback, %d-%d words) and removes the box" % (", ".join(box), BOOMER_TARGET[0], BOOMER_TARGET[1]))
+        if not bi:
+            return
     if len(bi) < 4:
         R.err("boomer", "%d Boomer line(s); at least four" % len(bi))
     if not bi:

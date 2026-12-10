@@ -955,9 +955,27 @@ if (CTX8_RECORDED.get("forecast") or {}).get("sim"):
     check("the recorded Week 8 forecast (no seeding rule: simulated before the correction) is an odds blocker, never printed",
           "odds:rule" in [g["id"] for g in _rec8["gaps"]], [g["id"] for g in _rec8["gaps"]])
 ids8 = re.findall(r'<section class="wire-sec" id="([^"]+)"', r8["html"])
-check("the default output is the story format: six segments in order", r8["format"] == "story" and ids8 == SI.SEGMENTS, (r8.get("format"), ids8, r8.get("formatFallback")))
+check("the default output is the story format: its segments in order (Boomer standing, right after the lead)", r8["format"] == "story" and ids8 == SI.SEGMENTS, (r8.get("format"), ids8, r8.get("formatFallback")))
 check("Week 8 story draft validates against its sources", v8["ok"], v8["errors"])
-check("one editor item only: Kenny's lines (the old story-leads box is gone)", [g["id"] for g in r8["gaps"]] == ["coffee:kenny"] and not v8["publishable"], [g["id"] for g in r8["gaps"]])
+check("two editor items only: Boomer's rundown and Kenny's lines (the old story-leads box is gone)", [g["id"] for g in r8["gaps"]] == ["boomer:rundown", "coffee:kenny"] and not v8["publishable"], [g["id"] for g in r8["gaps"]])
+# Boomer's Three-Minute Rundown is a standing segment (reporting standard 2.2-2.3); the job does not write his voice, so the
+# segment is one EDITOR REVIEW box that keeps the draft unpublishable until an editor writes the rundown.
+_bm = r8["html"].split('<section class="wire-sec" id="boomer"')[1].split('<section class="wire-sec"')[0] if 'id="boomer"' in r8["html"] else ""
+check("story draft carries the boomer section right after the lead, titled for the week, holding the boomer:rundown box",
+      ids8[:2] == ["bigstory", "boomer"] and "Boomer&rsquo;s Three-Minute Rundown <small>&mdash; Week 8</small>" in _bm
+      and 'data-editor-gap="boomer:rundown"' in _bm and any(g["id"] == "boomer:rundown" and g["section"] == "boomer" for g in r8["gaps"]), _bm[:300])
+check("the boomer box gives the standard's instructions and the week's verified candidates (registered claims)",
+      all(x in _bm for x in ("tosses to Boomer by name", "five to seven quick hits", "hands back to Stu and Rich", "box score, play-by-play or MFL"))
+      and _bm.count("<li>") >= 3 and v8["ok"], (v8["errors"][:3], _bm[:400]))
+_c8 = build8()[2]
+check("while boomer:rundown is open the draft is not publishable; the validator also requires its visible box",
+      not v8["publishable"] and any("gap boomer:rundown has no EDITOR REVIEW box" in x for x in VAL.validate(
+          dict(r8, html=r8["html"].replace('data-editor-gap="boomer:rundown"', 'data-x="removed"')), _c8, copy.deepcopy(PACK8))["errors"]), v8["publishable"])
+import ups_center_edition_check as EDC  # noqa: E402
+_ed8 = EDC.check(r8["html"], tiers="A")
+check("edition check Tier A on the fresh Week 8 draft: no missing-Boomer or technical-narration error; Boomer reports the open box",
+      not any("is missing" in x["msg"] for x in _ed8["errors"] if x["check"] == "boomer") and not any(x["check"] == "language" for x in _ed8["errors"])
+      and [x["msg"][:40] for x in _ed8["errors"] if x["check"] == "boomer"] == ["Boomer's rundown is still an open editor"], _ed8["errors"])
 check("always status: draft; markup balanced", "status: draft" in r8["html"] and not SI.check_structure(r8["html"]), SI.check_structure(r8["html"]))
 check("story markup: dialogue blocks, tablebox, collapsed ledger and tables",
       all(x in r8["html"] for x in ('class="lt stuart"', 'class="lt rich"', 'class="tablebox"', '<details class="wire-more">', 'class="reel"')))
@@ -1020,7 +1038,7 @@ def quiet(c):
     c["eliasReport"] = dict(c["eliasReport"], teams=[], allplayChanges=[], players=[], rankChanges=[], resultsFlipped=0)
 rq, vq, _ = build8(quiet)
 check("Elias posted but nothing moved -> a short Elias panel (what posted, what it touched, nothing moved) and no box (Keith 2026-11-19)", 'id="elias"' in rq["html"] and "No team score, result, ranking or All-Play changed" in VAL.visible_text(rq["html"]) and vq["ok"] and
-      [g["id"] for g in rq["gaps"]] == ["coffee:kenny"], (vq["errors"], [g["id"] for g in rq["gaps"]]))
+      [g["id"] for g in rq["gaps"]] == ["boomer:rundown", "coffee:kenny"], (vq["errors"], [g["id"] for g in rq["gaps"]]))
 def not_posted(c):
     c["mfl"]["elias"] = []
     c["eliasReport"] = {"officialChanges": 0, "teams": [], "allplayChanges": []}

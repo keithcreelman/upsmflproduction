@@ -105,6 +105,12 @@ a, b = section_span(W13, "boomer")
 r = run(W13[:a] + W13[b:], data=None)
 check("Boomer segment removed -> ERROR", has_err(r, "boomer", r"Boomer's Three-Minute Rundown is missing"), r["errors"])
 
+a, b = section_span(W13, "boomer")
+_sec = W13[a:b]
+_box = re.sub(r'<div class="desk-lines"[\s\S]*</div>', '<div class="editor-gap" data-editor-gap="boomer:rundown">EDITOR REVIEW &mdash; write the rundown</div>', _sec, count=1)
+r = run(W13[:a] + _box + W13[b:], data=None)
+check("a generated draft's open boomer:rundown box -> one Boomer ERROR naming the box (no crash, no generic toss/word errors)",
+      [x["msg"][:40] for x in errs(r, "boomer")] == ["Boomer's rundown is still an open editor"] and "boomer:rundown" in errs(r, "boomer")[0]["msg"], r["errors"])
 r = run(sub1(W13, "That is your rundown. Stu, Rich, back to you.", "That is your rundown."), data=None)
 check("Boomer handback removed -> ERROR (and nothing else about the toss)",
       has_err(r, "boomer", r"no handback") and not has_err(r, "boomer", r"no toss"), r["errors"])

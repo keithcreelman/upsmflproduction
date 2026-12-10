@@ -20,7 +20,8 @@ write is Kenny's Coffee Shop jokes (owner dossier): ONE box, `coffee:kenny`, lis
 candidate lines by division (local review copy only; raw chat stays off the public repo). The editor weaves
 chosen lines into the chapters as `lt kenny` blocks and removes the box. The box keeps check item 7's
 publication gate, so nothing can publish without a human pass. The old `stories:leads` box is gone: the
-stories are written, not pointed at.
+stories are written, not pointed at. Boomer's Three-Minute Rundown (standing, right after the lead) is the second
+box, `boomer:rundown`: the standard's instructions plus the week's verified candidates; an editor writes the rundown.
 """
 import html
 import json
@@ -41,7 +42,7 @@ import ups_center_tracker_segments as TSEG  # noqa: E402
 
 e = html.escape
 WORDS = {0: "none", 1: "one", 2: "two", 3: "three", 4: "four"}
-SEGMENTS = ["bigstory", "divweek", "elias", "odds", "plays", "season"]
+SEGMENTS = ["bigstory", "boomer", "divweek", "elias", "odds", "plays", "season"]
 
 
 def trade_list(assets):
@@ -1231,6 +1232,35 @@ class StoryIssue(TSEG.TrackerSegments, I.Issue):
                         "division&rsquo;s chapter with the link and removes this box. %d message(s) ruled out by an editor or touching family, health "
                         "or similar were withheld and must not be used.%s" % (self.season, self.week, flagged, listing))
 
+    # ------------------------------------------------------------ Boomer (standing segment; the editor writes it)
+    def seg_boomer_story(self):
+        """Boomer's Three-Minute Rundown appears in every issue (reporting standard 2.2-2.3), right after the lead story. The job
+        does not write Boomer's voice: ONE box, `boomer:rundown`, carries the standard's instructions and this week's verified
+        candidates (top player games with their box lines), and it keeps the draft unpublishable until an editor replaces it."""
+        cards = {c["player"]: c for c in self.pack.get("playcards", [])}
+        items = []
+        for row in ((self.T.get("t.performers") or {}).get("rows") or [])[:7]:
+            player, pos, owner, pts = row[:4]
+            if owner not in self.fid:
+                continue
+            card = cards.get(player) or {}
+            val = round(float(card["score"] if card.get("score") is not None else pts), 1)   # the playcard's score, as Plays registers it
+            prev = self.L.claims.get("pts:" + player)
+            shown = prev["shown"] if prev else self.L.put("pts:" + player, val, "pack playcard (src_weekly)" if card else "pack t.performers (src_weekly)")
+            box = ("; " + e(self.L.put("box:" + player, I.tidy_box(card["boxLine"]), "pack playcard (nflverse box score)"))) if card.get("boxLine") else ""
+            items.append("<li><b>%s</b> (%s, %s): %s UPS points%s</li>" % (e(player), e(pos), e(owner), shown, box))
+        cands = ('<p style="font-weight:700;margin:.5rem 0 0">Candidates from this week&rsquo;s data (verify each before use)</p>'
+                 '<ol style="font-weight:400;margin:.2rem 0 0 1rem">%s</ol>' % "".join(items)) if items else ""
+        why = ("Boomer&rsquo;s Three-Minute Rundown is an editor&rsquo;s job (reporting standard, the Boomer section). Replace this box with "
+               "desk lines: Stuart sets up the week and Stuart or Rich tosses to Boomer by name; Boomer opens cold on the week&rsquo;s "
+               "clearest verified result, then five to seven quick hits, one fact and one reaction each, spread across owners and "
+               "divisions; the last Boomer line hands back to Stu and Rich, and a desk line follows. About three minutes spoken, the "
+               "length range the standard sets. Every play, score and stat line must come from the box score, play-by-play or MFL: "
+               "no invented plays.%s" % cands)
+        return self.section("boomer", "Boomer’s Three-Minute Rundown", 2,
+                            "Boomer&rsquo;s Three-Minute Rundown <small>&mdash; Week %d</small>" % self.week,
+                            self.gap("boomer:rundown", "boomer", why))
+
     # ------------------------------------------------------------ 3. Elias
     def seg_elias_story(self):
         rep = self.ctx.get("eliasReport") or {}
@@ -1611,7 +1641,7 @@ class StoryIssue(TSEG.TrackerSegments, I.Issue):
 
     # ------------------------------------------------------------ assembly
     def segments(self):
-        segs = [self.seg_big(), self.seg_div(), self.seg_elias_story(), self.seg_odds(), self.seg_story_plays(), self.seg_story_season(), self.seg_qb_bet(), self.seg_hall()]
+        segs = [self.seg_big(), self.seg_boomer_story(), self.seg_div(), self.seg_elias_story(), self.seg_odds(), self.seg_story_plays(), self.seg_story_season(), self.seg_qb_bet(), self.seg_hall()]
         segs = [x for x in segs if x]
         n = [0]
 
