@@ -71,7 +71,7 @@ Status words: **In force** (built or to be built as stated), **Proposed** (a num
   - Details show **Total Contract Value** as MFL records it, including amounts already earned; the player card uses the same label (was "Total value"). The year-by-year salary table is backlog.
 - **Weekly earnings and guarantee timing (Keith 2026-12-06, parity decision record, contracts item 1).** In Details and in the Contract tab's If cut now and Earned to date panels, not as list columns:
   - **Earns each week**, 1.0's "Per Wk" figure (this season's salary over the weeks the contract covers; "$1K a year" or "$nK a year" where 1.0 says so).
-  - Under the guarantee rule, the amount earned and **left to earn**, and **Fully earned: Expected after Week N, YYYY** from the Worker's `full_earn`, with "No cut penalty from then. Other charges can still apply." No date is worked out in the app.
+  - Under the guarantee rule, the amount earned and **left to earn**, and **Fully earned: Expected after Week N, YYYY** from the Worker's `full_earn`, with "No cut penalty once the guarantee is fully earned." (Keith 2026-12-09, replacing the generic "Other charges can still apply": an ordinary cut after that week adds no charge. The §D2a loaded-contract settlement belongs to a cap-free retirement or jail-bird exit, not to a cut.) No date is worked out in the app.
   - If cut now names the cap season the Worker charges, when it resolves one.
   - $0 is still said only when the cap calculation returns it.
   - *Adjusts R8:* what is left of the guarantee shows again inside Details (not as a column).

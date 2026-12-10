@@ -153,7 +153,7 @@
         (left > 0 ? "<small>" + esc(money(left) + " left to earn") + "</small>" : "");
     }
     return "<b>Guarantee</b><span>" + money(row.guaranteed) + facts + "</span>" +
-      (when ? "<b>Fully earned</b><span>" + esc("Expected after Week " + when.week + ", " + when.season) + "<small>No cut penalty from then. Other charges can still apply.</small></span>" : "");
+      (when ? "<b>Fully earned</b><span>" + esc("Expected after Week " + when.week + ", " + when.season) + "<small>No cut penalty once the guarantee is fully earned.</small></span>" : "");
   }
 
   // Keith 2026-12-06: this season's weekly earnings, for every contract that has one (not only under the guarantee rule)
