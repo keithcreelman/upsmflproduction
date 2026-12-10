@@ -304,14 +304,14 @@ test("compare all teams: best first, ties share a rank, a team without a start i
 
 const rowsOf = (html) => [...html.matchAll(/<tr( class="lgme" aria-current="true")?><td class="rk">([^<]*)<\/td><td class="t">([^<]*)<\/td><td>([^<]*)<\/td><td>([^<]*)<\/td><\/tr>/g)].map((m) => ({ me: !!m[1], rank: m[2], name: m[3], per: m[4], last: m[5] }));
 
-test("the card: total team scoring is one tap target above the positions, and each open position has Compare all teams under its summary", async () => {
+test("the card: total team scoring is one tap target above the positions, and each open position has its Compare button under its summary", async () => {
   const S = await screen(myLineup()), html = body(V.app(S)), n = S.model.teams.length;
   const tot = (html.split('class="sstot"')[1] || "").split("</button>")[0];
   t.match(tot, /data-act="sscmp" data-v="total"/); t.match(text("<x " + tot), new RegExp("Total team scoring (T-)?\\d+(st|nd|rd|th) of " + n + " · [\\d,]+\\.\\d a week"));
   t.ok(html.indexOf('class="sstot"') < html.indexOf('class="ssrow"'), "above the positions");
   const rb = (html.split('id="ssx-RB"')[1] || "").split('class="sshead"')[0];
-  t.match(rb, new RegExp('</table><button class="btn blk sscmpbtn" data-act="sscmp" data-v="RB" aria-haspopup="dialog">Compare all ' + n + " teams</button>"));
-  t.equal((html.match(/class="btn blk sscmpbtn"/g) || []).length, 2, "RB and WR are open");
+  t.match(rb, new RegExp('</table><button class="btn pri blk sscmpbtn" data-act="sscmp" data-v="RB" aria-haspopup="dialog"><span>Compare RB across all ' + n + ' teams</span><span class="chev" aria-hidden="true">›</span></button>'));
+  t.equal((html.match(/class="btn pri blk sscmpbtn"/g) || []).length, 2, "RB and WR are open");
   S.intel.wk[3].data.weeklyResults.franchise[0].score = "";
   const gap = body(V.app(S));
   t.doesNotMatch(gap, /class="sstot"/); t.match(text(gap), /MFL’s team scores for Week 3 are incomplete, so total scoring isn’t shown\. Try again/);

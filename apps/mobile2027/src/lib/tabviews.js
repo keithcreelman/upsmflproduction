@@ -413,7 +413,7 @@
         h("Ranks and gap", "1st is the most points per start of all teams. The signed number is this team’s figure minus the league average (the average of the teams’ figures). Tied teams share a rank (T-). A team with no start at a position isn’t ranked there.") +
         h("Last 4", "The same figures over the last four completed weeks. ▲ ranks better than the season, ▼ worse.") +
         h("Total team scoring", "The team’s own points in each completed week, ranked against all teams and shown per week. Each week counts once. Standings counts the regular season only.") +
-        h("Compare all teams", "Open a position, then Compare all teams, for every team’s points per start and number of starts, season or last four weeks.") +
+        h("Compare all teams", "Open a position, then the Compare button under its figures, for every team’s points per start and number of starts, season or last four weeks.") +
         h("Players", "Everyone at the position now, and anyone who started there and is gone: Traded or Cut when MFL’s transactions show it, No longer on roster otherwise. Season and Last 4 under a name are his starts out of the weeks he was on the active roster. PPG is his season average per scored game on any team, with his position rank. A range like RB2–4 means the rank isn’t final yet. The rank needs scores in at least half his team’s games; " + DASH + " means no rank.") +
         (xfpData() ? h("xFP PPG", "Expected points per game from his usage: what his targets, carries and throws usually score in UPS scoring, without yardage bonuses. It isn’t a forecast. QB, RB, WR and TE only.") +
           h("Over Expectations", "His points per game from catches, yards, touchdowns, first downs, two-point plays and interceptions, minus his xFP PPG, over the same games. Yardage bonuses, sacks and fumbles count on neither side, so it can differ from his PPG minus his xFP PPG. Above zero, he scored more than his usage usually gives.") :
@@ -1399,7 +1399,7 @@
     var head = '<div class="sshead" aria-hidden="true"><span class="ssn">Player · starts</span><span class="ssg">PPG</span><span class="ssws">' + (rows[0] ? rows[0].cells.map(function (c) { return "<span>W" + c.week + "</span>"; }).join("") : "") + "</span></div>";
     return '<div class="ssx" id="ssx-' + row.g + '"><table class="sssum"><thead><tr><th scope="col">' + esc(row.label) + '</th><th scope="col">Starts</th><th scope="col">Per start</th><th scope="col">League avg</th></tr></thead><tbody>' +
       ssWindow("Season", row.season, rng(1, W)) + ssWindow("Last " + (W - data.from + 1), row.last, rng(data.from, W)) + "</tbody></table>" +
-      '<button class="btn blk sscmpbtn" data-act="sscmp" data-v="' + row.g + '" aria-haspopup="dialog">Compare all ' + S.model.teams.length + " teams</button>" +
+      '<button class="btn pri blk sscmpbtn" data-act="sscmp" data-v="' + row.g + '" aria-haspopup="dialog"><span>Compare ' + esc(row.label) + " across all " + S.model.teams.length + ' teams</span><span class="chev" aria-hidden="true">›</span></button>' +
       (rows.length ? head + rows.map(ssPlayer).join("") +
         '<div class="sskey"><span><span class="sswk st"><b>8.4</b></span> boxed: started for this team</span><span>Bye</span><span>0.0: scored zero</span><span>' + DASH + ": no score recorded</span><span>NR: not on the active roster</span><span>Starts are out of the weeks he was on the active roster</span></div>"
         : '<div class="ex">No ' + esc(row.label) + " on this team.</div>") + "</div>";

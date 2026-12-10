@@ -434,7 +434,8 @@ button.btnrow{cursor:pointer}
 .sstot{display:grid;grid-template-columns:minmax(0,1fr) auto 10px;column-gap:6px;align-items:center;width:100%;min-height:44px;padding:2px 4px;border:0;border-top:1px solid var(--bd);border-bottom:1px solid var(--bd);background:var(--s2);color:var(--tx);text-align:left;font:inherit;font-size:13px}
 .sstl{font-weight:700}.sstv{font-variant-numeric:tabular-nums;white-space:nowrap}.sstv b{font-size:15px}
 .sstotno{padding:0 4px 4px}
-.ssx .sscmpbtn{margin:0 0 8px}
+.ssx .sscmpbtn{margin:8px 0;justify-content:space-between;text-align:left;font-weight:800}
+.sscmpbtn .chev{font-size:22px;line-height:1}
 .sheet.sscmps{max-height:96%;gap:6px}
 .sheet.sscmps>*{flex-shrink:0}
 .sscmpl b{color:var(--tx)}
