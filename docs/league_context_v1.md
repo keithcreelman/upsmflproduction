@@ -1024,7 +1024,7 @@ These are NOT native MFL transaction TYPEs; they're tracked in UPS-side dashboar
   - NOT tagged in the prior season.
 - **Cap effect:** Tag salary = `max(tier-formula bid, prior_AAV × 1.10 rounded up to $1K)`. Tier formulas (open for review — Keith wants to revisit the math):
   - QB: T1=avg top 1-5 AAV, T2=avg top 6-15, T3=avg top 16-24
-  - RB: T1=avg top 1-4, T2=top 5-8, T3=top 9-31
+  - RB: T1=avg top 1-4, T2=avg top 5-12, T3=avg top 13-31 (**Keith ruling 2026-12-09, for the 2027 tagging cycle**; the 2026 tags were priced at T2=5-8 / T3=9-31 and stay exactly as applied)
   - WR: T1=top 1-6, T2=top 7-14, T3=top 15-40
   - TE: T1=top 1-3, T2=top 4-6, T3=top 7-13
 - **Tag fallback (unranked players):** `max(lowest-tier salary for position, prior-AAV × 1.10 rounded up to $1K)`.

@@ -46,6 +46,17 @@ Each entry follows this structure:
      point. New entries push older ones further down so reverse-chronological
      order is preserved. -->
 
+## 2026-12-09 — Tags: RB Tier 2 is ranks 5-12 for the 2027 tagging cycle (COMMISSIONER RULING)
+
+**Ruling:** Keith, 2026-12-09. **Sections affected:** `T3.5 Tag — Offense` (RB tier line).
+**Evidence:** the RB Tier 2 worksheet review of 2026-12-09 (`/Users/keithcreelman/Code/MFL/outputs/ups_tag_pricing_2026-12-09/RB_TIER2_REVIEW_2026-12-09.md`, private working file; decision on keithcreelman/upsmflproduction#1711).
+
+- **RB tiers for the 2027 cycle:** Tier 1 = AAV ranks 1-4, Tier 2 = 5-12, Tier 3 = 13-31 (points rank assigns the tier; the band's average AAV sets the price). This is the ratified tagging document's own "RB TIER II WAS MODIFIED TO REFLECT RBs 5-12 instead of the 5-8", the 2023-2025 tag workbooks, and `build_tag_tracking.py` since #872.
+- **2026 stays as applied.** The 2026 tags were priced at Tier 2 = 5-8 / Tier 3 = 9-31 (for example Etienne $19,000, Javonte Williams $30,000). Nothing is re-priced.
+- Same setting for the player-profile estimate and the Tag Estimates report (`GET /api/tag-estimates`), the Front Office eligibility bands and the mobile rules page.
+
+---
+
 ## 2026-09-25 — Trades: the salary cap is a hard stop at the accept; roster counts are a heads-up (COMMISSIONER RULING)
 
 **Ruling:** Keith, 2026-09-25 (final pre-release gate). **Sections affected:** `A6 Trade Acquisition` (new bullet "Salary cap and roster counts at the moment of an accept"; the "Roster compliance" bullet cross-references it) · `docs/rulebook_topics.json` (trades) · regenerated `site/m/data/rules.json` / `rules_data.js`.
