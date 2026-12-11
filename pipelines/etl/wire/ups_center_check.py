@@ -34,6 +34,9 @@ Checks (any failure exits 1; a check it cannot complete fails, it never passes b
                              tags balance, and a story-format draft has its segments in order
   8 still a draft            article is status: draft; PR not merged; not in main's or the Pages index,
                              not served, no ups_wire_threads row, no #league-announcements post
+  9 edition standards        ups_center_edition_check.py Tier A (segments, Boomer, reader language, rooting
+                             claims), ADVISORY: listed for the editor, never a failure here (a generated draft
+                             has no Boomer yet); the publish copy is gated in check-wire.yml
 An editor-owned draft (head commit without the automation trailer) is checked the same way except
 check 6 and the claim/box pairing in 7, which describe the automation's own render; the report says so.
 """
@@ -54,6 +57,7 @@ import season_sim                     # noqa: E402  (display_percentages: the Pl
 import ups_center_due as DUE          # noqa: E402  (preflight_findings: the duplicate guard's own logic)
 import ups_center_pr as PR            # noqa: E402  (branch_for, TRAILER)
 import ups_center_validate as VAL
+import ups_center_edition_check as EDC  # noqa: E402  (edition standards, Tier A: offline, no data)
 import ups_center_prob as PROB       # noqa: E402  (100% / 0% only for a clinched / eliminated outcome)     # noqa: E402  (visible_text, NUM_RE, TIME_RE)
 import wire                           # noqa: E402  (live_editor_items: what `verify` refuses)
 
@@ -64,7 +68,8 @@ COMMENT_MARK = "<!-- ups-center-post-build-check id=%s -->"
 GROUPS = (("draft", "1. Draft created"), ("fresh", "2. Forecast freshness"), ("six", "3. Six playoff teams"),
           ("divisions", "4. Every division totals 100%"), ("cells", "5. Scenario cells reconcile"),
           ("sourced", "6. Every displayed number has a source"), ("boxes", "7. Editor-review boxes block publication; the page markup is sound"),
-          ("unpublished", "8. Still a draft, no announcement"))
+          ("unpublished", "8. Still a draft, no announcement"),
+          ("edition", "9. Edition standards (advisory on a draft; the publish copy is gated in check-wire.yml)"))
 
 
 def aid_for(season, week):
@@ -279,6 +284,13 @@ def check_draft(season, week, files, pr, automation_head, live):
             add("boxes", "the story format has its segments in order (Big Story, Division Week, [Elias], Playoff Picture, Plays, Season So Far)",
                 [i for i in ids if i in core + ["elias"]] == [i for i in ["bigstory", "divweek", "elias", "odds", "plays", "season"] if i in ids]
                 and all(i in ids for i in core), ids)
+
+    # 9. edition standards (ups_center_edition_check.py Tier A, docs/wire/ups_center_reporting_standard.md): advisory here --
+    #    a generated draft has no Boomer segment until the editor writes it; the publish copy is what CI gates.
+    if art:
+        ed = EDC.check(art, tiers="A")["errors"]
+        add("edition", "edition standards, Tier A: %d item(s) for the editor before publication" % len(ed), None if ed else True,
+            ["%s: %s" % (r["check"], r["msg"][:120]) for r in ed][:8])
 
     # 8. still a draft, no announcement
     add("unpublished", "the article is status: draft", _status_of(art) == "draft", _status_of(art))
