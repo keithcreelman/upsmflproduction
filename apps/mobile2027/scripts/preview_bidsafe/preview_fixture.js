@@ -2,12 +2,12 @@
    (preview_data.js: the sample team and cap read from tests/fixtures/mobile2027/public_reads.json, already public in this repository).
    Every address on another origin is answered here; none is ever requested from the network. A bid "sent" from this page is written into this page's
    memory only, so the Bids tab can show what a real send would leave on MFL; reloading starts over. Anything else on another origin answers 404.
-   Scenarios (?preview=roster | skip | cap | never | verify | older | saved | needdrop | capnone | first | gap) set the team's roster, cap room, what MFL "holds", whether the cut prices can be read,
+   Scenarios (?preview=roster | skip | cap | never | verify | older | saved | needdrop | capnone | first | gap | shared) set the team's roster, cap room, what MFL "holds", whether the cut prices can be read,
    and any unsent drafts. A drop written "ACTn" is the team's n-th active player; "LOW1" / "LOW2" the first two active players paid $1,000 to $8,000. */
 (function () {
   "use strict";
   var D = window.UPS_PREVIEW_DATA, ME = "0010", guarded = window.fetch.bind(window);
-  var q = new URLSearchParams(location.search), scn = /^(roster|skip|cap|never|verify|older|saved|needdrop|capnone|first|gap)$/.test(q.get("preview") || "") ? q.get("preview") : "roster";
+  var q = new URLSearchParams(location.search), scn = /^(roster|skip|cap|never|verify|older|saved|needdrop|capnone|first|gap|shared)$/.test(q.get("preview") || "") ? q.get("preview") : "roster";
   function clone(x) { return JSON.parse(JSON.stringify(x)); }
   // ---- the scenario ----
   var S = {
@@ -34,6 +34,10 @@
     gap: { active: 25, room: 20000, held: [], cart: { 1: [["90001", 1000]], 3: [["90003", 1000]] } },
     // 9 · the cap balance itself can't be read (no cap figure at all): Try again fails again here, then one Submit anyway
     capnone: { active: 25, room: null, held: [], cart: { 1: [["90001", 3000]], 2: [["90002", 2000, "ACT3"]] } },
+    // 12 · the owner's case (Keith 2026-12-10, DR-BIDGROUPS-SHAREDDROP-01): 30 of 30; MFL holds group 1 (three bids, three drops); the new group 2 drops the same
+    //      player as group 1's third bid. MFL can drop him once and skips the other bid, so it is a note, not a block: group 2 goes
+    shared: { active: 30, room: 50000, held: [{ round: 1, picks: [{ add_pid: "90001", bid_dollars: 15000, drop_pid: "ACT3" }, { add_pid: "90003", bid_dollars: 15000, drop_pid: "ACT4" }, { add_pid: "90005", bid_dollars: 15000, drop_pid: "ACT5" }] }],
+      cart: { 2: [["90002", 1000, "ACT5"]] } },
     saved: { active: 29, room: 20000, held: [{ round: 1, picks: [{ add_pid: "90001", bid_dollars: 2000, drop_pid: "" }] }, { round: 2, picks: [{ add_pid: "90004", bid_dollars: 1000, drop_pid: "" }] }], cart: null }
   }[scn];
   var rw = clone(D.roster_workbench), tm = rw.teams.filter(function (x) { return x.franchise_id === ME; })[0];
@@ -48,7 +52,7 @@
     rw.teams.forEach(function (x) { x.summary = { cap_total_dollars: x.players.reduce(function (s, p) { return s + hit(p); }, 0), salary_adjustment_total_dollars: 0, cap_unresolved: [] }; });
   }
   var pen = clone(D.cap_penalty); pen.charge = { ok: true, applies_to_season: 2027, bucket: "post_auction_next_season", reason: "" };
-  var W = { rounds: clone(S.held), runUnix: Math.floor(Date.now() / 1000) + 5 * 3600 };
+  var W = { rounds: clone(S.held).map(function (r) { return { round: r.round, picks: r.picks.map(function (p) { return { add_pid: p.add_pid, bid_dollars: p.bid_dollars, drop_pid: drop(p.drop_pid) }; }) }; }), runUnix: Math.floor(Date.now() / 1000) + 5 * 3600 };
   // free agents (the same few the tests use)
   var FA = [{ id: "90001", name: "Rudolph, Mason", position: "QB", team: "PIT" }, { id: "90002", name: "Aiyuk, Brandon", position: "WR", team: "WAS" },
     { id: "90003", name: "Linebacker, Larry", position: "LB", team: "BAL" }, { id: "0517", name: "Giants, New York", position: "Def", team: "NYG" },

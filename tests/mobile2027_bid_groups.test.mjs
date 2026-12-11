@@ -6,7 +6,7 @@
 //   sends a group that MFL would move or replace.
 //   A group that doesn't fit opens a pop-up when Submit is tapped (Submit the groups that fit / Go back to editing / Remove Group N); the groups that fit are
 //   sent and the rest stay as editable drafts marked "Not sent". A group already saved on MFL is shown as saved; withdrawing it is its own tap.
-//   Accounted for: groups already on MFL, a drop used in two groups, IR and taxi drops (no active spot), the limit by date (35 before the contract deadline,
+//   Accounted for: groups already on MFL, a drop used in two groups (a note: MFL skips the second; Keith 2026-12-10), IR and taxi drops (no active spot), the limit by date (35 before the contract deadline,
 //   30 after), earlier-group edits re-judging later groups, and the cap kept in three states (loading, verified over, couldn't verify).
 //   node tests/mobile2027_bid_groups.test.mjs
 import fs from "node:fs";
@@ -236,22 +236,64 @@ test("Exactly 30 of 30 (after the deadline): N5 holds ONLY the group whose bid h
   t.doesNotMatch(pop(c), /Submit group|Submit anyway/); t.equal(c.W.posts.length, 0);
 });
 
-test("A drop used in two groups can free only one spot: the second group is over, and says so", async () => {
+// Keith 2026-12-10 (DR-BIDGROUPS-SHAREDDROP-01, replacing "a shared drop frees only one spot"): MFL drops a player once and SKIPS a bid whose drop is already
+// gone (MFL FAQ 537), so the same drop in two groups can't grow the roster, and only one of those bids can cost cap room. It is a note, never a block, and
+// Submit sends every group with no question. The three scenarios are the ones the 2026-12-10 review reproduced (A: the owner's case, D, H).
+const SHARED = /(\S.{0,40}?) is the drop for (.+?) \(group (\d)\) and (.+?) \(group (\d)\)\. MFL can drop him only once, so if one is awarded, the other is skipped\./;
+test("A drop used in two groups (scenario D): allowed, with a note that the other bid is skipped; both groups are sent with no question", async () => {
   const a = boot({ deadline: POST }); await market(a);   // 30 of 30
-  const d = active()[3].id, e = active()[4].id;
+  const d = active()[3].id;
   await build(a, ["90004", "90002"]);
-  await a.click({ "data-act": "mkdrop", "data-i": "0" }, ""); await a.change({ "data-act": "mkdrop", "data-i": "0" }, d);   // group 2 (open): the drop
+  await a.change({ "data-act": "mkdrop", "data-i": "0" }, d);                                                                 // group 2 (open): the drop
   await a.click({ "data-act": "mkedit", "data-v": "1" }); await a.change({ "data-act": "mkdrop", "data-i": "0" }, d);         // group 1: the same drop
-  let x = text(a.html());
-  t.match(x, /Group 2 Not sent .{0,60}?If group 1 wins, you’d have 30 of 30 players\. Group 2 would make 31\./);
-  t.match(x, /is the drop in more than one group; he can only be dropped once\./);
-  await a.click({ "data-act": "mksubmit" }); await tick(20);
-  t.match(pop(a), /Group 2 could put you over the roster limit/); t.match(pop(a), /Submit group 1 Go back/);
-  await a.click({ "data-act": "mkfitback" }); await tick(20);
-  await a.click({ "data-act": "mkedit", "data-v": "2" }); await a.change({ "data-act": "mkdrop", "data-i": "0" }, e);   // a different drop
-  t.doesNotMatch(text(a.html()), /would make 31/);
+  const x = text(a.html());
+  t.doesNotMatch(x, /would make 31/); t.doesNotMatch(x, /Not sent(?! yet)/); t.doesNotMatch(x, /can only be dropped once/, "the old block's words are gone");
+  const m = x.match(SHARED); t.ok(m, "the shared-drop note");
+  t.equal(m && m[2], "Ronnie Quiet"); t.equal(m && m[3], "1"); t.equal(m && m[4], "Brandon Aiyuk"); t.equal(m && m[5], "2");
+  t.doesNotMatch(a.html(), /class="[^"]*\bwarn\b[^"]*mkshared|class="[^"]*mkshared[^"]*\bwarn\b/, "a note, not a warning");
   await a.click({ "data-act": "mksubmit" }); await tick(60);
-  t.equal(bbids(a).length, 1); t.deepEqual(bbids(a)[0].body.rounds.map((r) => r.round), [1, 2], "both groups, no question");
+  t.equal(pop(a), "", "no pop-up"); t.equal(bbids(a).length, 1);
+  t.deepEqual(bbids(a)[0].body.rounds, [{ round: 1, picks: [pick("90004", 1000, d)] }, { round: 2, picks: [pick("90002", 1000, d)] }], "both groups, as built");
+});
+
+test("The owner's case (scenario A, 2026-12-10): group 1 saved on MFL with three bids and three drops; a new group 2 reuses group 1's third drop: it goes", async () => {
+  const [d1, d2, d3] = [active()[3].id, active()[4].id, active()[5].id];
+  const g1 = [pick("90001", 15000, d1), pick("90003", 15000, d2), pick("90004", 15000, d3)];
+  const a = boot({ deadline: POST, rounds: [{ round: 1, picks: g1 }] }); await market(a);   // 30 of 30
+  await a.click({ "data-act": "mkgo", "data-pid": "90002" }); await a.change({ "data-act": "mkwhere" }, "new"); await tick(10);
+  await a.change({ "data-act": "mkdrop", "data-i": "0" }, d3);
+  const x = text(a.html());
+  t.doesNotMatch(x, /would make 31/, "the false 31st player is gone"); t.doesNotMatch(x, /Not sent(?! yet)/);
+  const m = x.match(SHARED); t.ok(m, "the note names both bids");
+  t.equal(m && m[2], "Ronnie Quiet"); t.equal(m && m[3], "1"); t.equal(m && m[4], "Brandon Aiyuk"); t.equal(m && m[5], "2");
+  await a.click({ "data-act": "mksubmit" }); await tick(60);
+  t.equal(pop(a), "", "no pop-up"); t.equal(bbids(a).length, 1);
+  t.deepEqual(bbids(a)[0].body.rounds, [{ round: 2, picks: [pick("90002", 1000, d3)] }], "group 2 only; group 1 stays as MFL holds it");
+  t.deepEqual(a.W.rounds.map((r) => r.picks.length), [3, 1], "MFL holds both groups");
+});
+
+test("Reversed (scenario H): group 1 is one bid dropping X; group 2 is three bids and one also drops X: the whole of group 2 goes", async () => {
+  const [d1, d2, d3] = [active()[3].id, active()[4].id, active()[5].id];
+  const g2 = [pick("90001", 15000, d1), pick("90003", 15000, d2), pick("90004", 15000, d3)];
+  const a = boot({ deadline: POST, storage: seed({ 1: [pick("90002", 1000, d3)], 2: g2 }) }); await tick(80);
+  t.doesNotMatch(text(a.html()), /Not sent(?! yet)|would make 31/);
+  await a.click({ "data-act": "mksubmit" }); await tick(60);
+  t.equal(pop(a), "", "no pop-up"); t.equal(bbids(a).length, 1);
+  t.deepEqual(bbids(a)[0].body.rounds, [{ round: 1, picks: [pick("90002", 1000, d3)] }, { round: 2, picks: g2 }], "both groups, every bid");
+});
+
+test("Cap with a shared drop: only one of the bids naming him can win, so the worst case counts one, not both", async () => {
+  // $10,000 of room; two $10,000 bids naming the same drop. Either alone fits (his salary comes off); both together would be counted twice before
+  const d = active().filter((p) => p.salary > 0 && p.salary < 10000 && p !== team(ME).players[0])[0];
+  t.ok(d, "a cheap active player to drop");
+  const a = boot({ deadline: POST, storage: seed({ 1: [pick("90001", 10000, d.id)], 2: [pick("90002", 10000, d.id)] }), rw: rwFor({ active: 30, room: 10000 }), pen: penRead() }); await tick(80);
+  const x = text(a.html());
+  t.doesNotMatch(x, /over the cap/); t.doesNotMatch(x, /Not sent(?! yet)/);
+  await a.click({ "data-act": "mksubmit" }); await tick(60);
+  t.equal(pop(a), "", "no pop-up"); t.deepEqual(bbids(a)[0].body.rounds.map((r) => r.round), [1, 2]);
+  // the room is still counted: a $1,000 bump past what his salary frees is over, even shared
+  const b = boot({ deadline: POST, storage: seed({ 1: [pick("90001", 10000 + d.salary + 1000, d.id)], 2: [pick("90002", 10000, d.id)] }), rw: rwFor({ active: 30, room: 10000 }), pen: penRead() }); await tick(80);
+  t.match(text(b.html()), /\$1,000 over/, "group 1 alone is $1,000 over, shared drop or not");
 });
 
 test("A drop on IR or taxi frees no active spot: at 29 of 30 the group still counts as an add", async () => {

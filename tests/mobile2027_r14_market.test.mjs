@@ -524,7 +524,7 @@ test("First come, first served: Add now with a drop, confirmed by the worker's r
   t.ok(a.calls.filter((c) => c.path === "/roster-workbench").length > rw, "the roster is read again");
 });
 
-test("Roster check: every group can win one player; over the max is flagged, and so is a drop named in two groups", async () => {
+test("Roster check: every group can win one player; over the max is flagged, and a drop named in two groups gets a note", async () => {
   const now = team(ME).players.filter((p) => p.status === "ROSTER").length;
   const a = boot({ rosterSize: now + 1, rounds: [{ round: 1, picks: [{ add_pid: "90001", bid_dollars: 2000, drop_pid: "" }, { add_pid: "90003", bid_dollars: 1000, drop_pid: drop() }] }, { round: 2, picks: [{ add_pid: "90002", bid_dollars: 1000, drop_pid: "" }] }] });
   await market(a);
@@ -535,7 +535,7 @@ test("Roster check: every group can win one player; over the max is flagged, and
   await a.change({ "data-act": "mkdrop", "data-i": "0" }, drop());
   tx = text(a.html());
   t.match(tx, new RegExp("over the " + (now + 1) + " max by 1"), "a drop on the only bid of group 3 takes it out of the count");
-  t.match(tx, /is the drop in more than one group; he can only be dropped once\./, "the same drop in groups 1 and 3 is named");
+  t.match(tx, /is the drop for Larry Linebacker \(group 1\) and Ronnie Quiet \(group 3\)\. MFL can drop him only once, so if one is awarded, the other is skipped\./, "the same drop in groups 1 and 3 is named (a note: Keith 2026-12-10)");
   await a.click({ "data-act": "mkclose" }); await a.click({ "data-act": "mksub", "data-v": "bids" });
   t.match(text(a.html()), new RegExp("If every group wins: " + (now + 2) + " players, over"), "the Bids tab shows the same check for what MFL holds");
   t.equal(a.W.posts.length, 0);

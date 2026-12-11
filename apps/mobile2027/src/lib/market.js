@@ -466,13 +466,11 @@
   function rosterMax(S) { var L = limits(S); return L && L.roster_size ? int(L.roster_size) : (S.model && S.model.limits.roster) || 0; }
   function worstCase(S, groups) {
     var t = myTeam(S); if (!t) return null;
-    // Codex round 2: a player can be dropped once, so a drop another group already counted frees no spot here (counted cautiously: every drop
-    // a neutral group names is taken as used)
-    var usedDrop = {}, adds = groups.filter(function (g) {
-      var neutral = g.picks.every(function (p) { return freesActive(S, p.drop_pid) && !usedDrop[p.drop_pid]; });
-      if (neutral) g.picks.forEach(function (p) { usedDrop[p.drop_pid] = 1; });
-      return !neutral;
-    }).map(function (g) { return g.round; });
+    // Keith 2026-12-10 (DR-BIDGROUPS-SHAREDDROP-01, replacing Codex round 2's "a drop another group already counted frees no spot"): MFL drops a player
+    // only once, and a bid whose drop is already gone is SKIPPED, not awarded without the drop (MFL FAQ 537). So a bid with an active drop never grows
+    // the roster: it wins with its drop (one in, one out) or is skipped. A group adds one only when some bid in it has no drop, or a drop that frees no
+    // active spot (IR, taxi, or a player no longer on the roster).
+    var adds = groups.filter(function (g) { return g.picks.some(function (p) { return !freesActive(S, p.drop_pid); }); }).map(function (g) { return g.round; });
     var seen = {}, twice = [];
     groups.forEach(function (g) { var d = {}; g.picks.forEach(function (p) { if (p.drop_pid) d[p.drop_pid] = 1; }); Object.keys(d).forEach(function (id) { seen[id] = (seen[id] || 0) + 1; if (seen[id] === 2) twice.push(id); }); });
     return { now: t.counts.active, adds: adds, total: t.counts.active + adds.length, max: rosterMax(S), twice: twice };
@@ -543,20 +541,23 @@
     var adj = dc.exempt || !dc.penalty ? "no cap adjustment" : "a " + k$(dc.penalty) + " cap adjustment" + (dc.season ? " to " + dc.season : "");
     return '<div class="mu sm' + (dc.ok ? "" : " warn") + '">' + esc(dc.ok ? "Dropping " + p.name + " results in " + adj : "Dropping " + p.name + ": " + dc.why) + "</div>";
   }
-  // the worst case: every group wins, in the way that leaves the least cap space (one bid per group; a drop's effect counted once, since a
-  // player can be dropped once). Exact over every combination up to 20,000; past that, each group's costliest bid with no drop netted (cautious).
+  // the worst case: every group wins, in the way that leaves the least cap space (one bid per group). A player can be dropped once: of the chosen bids
+  // naming the same drop, one wins (taken as the costliest) and MFL skips the others, so they cost nothing (Keith 2026-12-10, DR-BIDGROUPS-SHAREDDROP-01). Exact over every combination up to 20,000; past that, each group's costliest bid with no drop netted (cautious).
   function capWorst(S, groups) {
     var c = capNow(S); if (c == null || !groups.length) return "";
     var gap = capGap(S, picksIn(groups)); if (gap) return gapLine(gap, true);
     var opts = groups.map(function (g) { return g.picks.map(function (p) {
       var r = dropRelief(S, p.drop_pid);
-      return { bid: Number(p.bid_dollars) || 0, drop: r ? String(p.drop_pid) : "", rel: r ? r.freed - r.cut : 0 };
+      return { bid: Number(p.bid_dollars) || 0, drop: p.drop_pid ? String(p.drop_pid) : "", rel: r && !r.unknown ? r.freed - r.cut : 0 };
     }); }).filter(function (o) { return o.length; });
     var combos = opts.reduce(function (n, o) { return n * o.length; }, 1), worst = null;
     if (combos <= 20000) {
-      (function walk(i, bid, drops) {
-        if (i === opts.length) { var rel = 0; Object.keys(drops).forEach(function (d) { rel += drops[d]; }); var cost = bid - rel; if (worst == null || cost > worst) worst = cost; return; }
-        opts[i].forEach(function (o) { var d = drops; if (o.drop && !(o.drop in drops)) { d = Object.assign({}, drops); d[o.drop] = o.rel; } walk(i + 1, bid + o.bid, d); });
+      (function walk(i, bid, drops) {   // drops: drop id -> the costliest net cost among the chosen bids naming him (the one that wins; the rest are skipped)
+        if (i === opts.length) { var cost = bid; Object.keys(drops).forEach(function (d) { cost += drops[d]; }); if (worst == null || cost > worst) worst = cost; return; }
+        opts[i].forEach(function (o) {
+          if (!o.drop) return walk(i + 1, bid + o.bid, drops);
+          var d = Object.assign({}, drops), net = o.bid - o.rel; d[o.drop] = o.drop in drops ? Math.max(drops[o.drop], net) : net; walk(i + 1, bid, d);
+        });
       })(0, 0, {});
     } else worst = opts.reduce(function (s, o) { return s + Math.max.apply(null, o.map(function (x) { return x.bid; })); }, 0);
     var after = c - worst, over = after < 0;
@@ -590,33 +591,51 @@
     var c = capNow(S); if (c == null || !groups.length) return null;
     var opts = groups.map(function (g) { return g.picks.map(function (p) {
       var r = dropRelief(S, p.drop_pid); if (r && r.unknown) r = null;
-      return { bid: Number(p.bid_dollars) || 0, drop: r ? String(p.drop_pid) : "", rel: r ? r.freed - r.cut : 0 };
+      return { bid: Number(p.bid_dollars) || 0, drop: p.drop_pid ? String(p.drop_pid) : "", rel: r ? r.freed - r.cut : 0 };
     }); }).filter(function (o) { return o.length; });
     var combos = opts.reduce(function (n, o) { return n * o.length; }, 1), worst = null;
     if (combos <= 20000) {
-      (function walk(i, bid, drops) {
-        if (i === opts.length) { var rel = 0; Object.keys(drops).forEach(function (d) { rel += drops[d]; }); var cost = bid - rel; if (worst == null || cost > worst) worst = cost; return; }
-        opts[i].forEach(function (o) { var d = drops; if (o.drop && !(o.drop in drops)) { d = Object.assign({}, drops); d[o.drop] = o.rel; } walk(i + 1, bid + o.bid, d); });
+      (function walk(i, bid, drops) {   // drops: drop id -> the costliest net cost among the chosen bids naming him (the one that wins; the rest are skipped)
+        if (i === opts.length) { var cost = bid; Object.keys(drops).forEach(function (d) { cost += drops[d]; }); if (worst == null || cost > worst) worst = cost; return; }
+        opts[i].forEach(function (o) {
+          if (!o.drop) return walk(i + 1, bid + o.bid, drops);
+          var d = Object.assign({}, drops), net = o.bid - o.rel; d[o.drop] = o.drop in drops ? Math.max(drops[o.drop], net) : net; walk(i + 1, bid, d);
+        });
       })(0, 0, {});
     } else worst = opts.reduce(function (s, o) { return s + Math.max.apply(null, o.map(function (x) { return x.bid; })); }, 0);
     return c - worst;
+  }
+  // Keith 2026-12-10 (DR-BIDGROUPS-SHAREDDROP-01): the same drop in more than one group is allowed. It is a note, never a block: MFL can drop him only once,
+  // so if one of those bids is awarded, the others are skipped. -> one sentence per shared drop, naming each bid and its group. only: { dropId: 1 } to limit it.
+  function sharedDropNotes(S, groups, only) {
+    var uses = {}, order = [];
+    groups.forEach(function (g) { g.picks.forEach(function (p) {
+      if (!p.drop_pid) return; var id = String(p.drop_pid);
+      if (!uses[id]) { uses[id] = []; order.push(id); }
+      uses[id].push({ round: g.round, add: p.add_pid });
+    }); });
+    return order.filter(function (id) { if (only && !only[id]) return false; var rs = {}; uses[id].forEach(function (u) { rs[u.round] = 1; }); return Object.keys(rs).length > 1; }).map(function (id) {
+      var d = S.model && S.model.byId[id], nm = d ? d.name : "Player " + id;
+      var bids = uses[id].map(function (u) { var y = info(S, u.add); return (y ? y.name : "Player " + u.add) + " (group " + u.round + ")"; });
+      var list = bids.length === 2 ? bids.join(" and ") : bids.slice(0, -1).join(", ") + " and " + bids[bids.length - 1];
+      return nm + " is the drop for " + list + ". MFL can drop him only once, so if one is awarded, " + (bids.length === 2 ? "the other is" : "the others are") + " skipped.";
+    });
   }
   function rosterCheck(S, groups) {
     var w = worstCase(S, groups); if (!w || !groups.length) return "";
     var over = w.max && w.total > w.max;
     var head = over ? "If every group wins: " + w.total + " players, over the " + w.max + " max by " + (w.total - w.max) + ". Add a drop to a bid." : "If every group wins: " + w.total + " of " + w.max + " players.";
     var sub = w.now + " now" + (w.adds.length ? " · +1 each from " + listRounds(w.adds) : " · every bid has a drop");
-    var dup = w.twice.map(function (id) { var d = S.model && S.model.byId[id]; return (d ? d.name : "Player " + id) + " is the drop in more than one group; he can only be dropped once."; });
-    var cw = capWorst(S, groups);
-    return '<div class="mkchk' + (over || dup.length || / warn"/.test(cw) ? " warn" : "") + '"><b>' + esc(head) + '</b><div class="mu sm">' + esc(sub) + "</div>" + cw + dup.map(function (x) { return '<div class="sm">' + esc(x) + "</div>"; }).join("") + "</div>";
+    var dup = sharedDropNotes(S, groups), cw = capWorst(S, groups);
+    return '<div class="mkchk' + (over || / warn"/.test(cw) ? " warn" : "") + '"><b>' + esc(head) + '</b><div class="mu sm">' + esc(sub) + "</div>" + cw + dup.map(function (x) { return '<div class="mu sm mkshared">' + esc(x) + "</div>"; }).join("") + "</div>";
   }
   // ---- Keith 2026-12-09 (blind-bid safeguard, decisions file §2): does each group fit if the groups before it win? ----
 // Keith 2026-12-09, after the real-MFL test on league 25625 (#1712): MFL NUMBERS ITS GROUPS BY POSITION. Sending groups 1 and 3 made MFL hold the second as
 // round 2, and clearing round 1 pulled the next group down. So only the groups that fit FROM THE START are sent: the first draft group that doesn't go
 // holds every later draft too ("held to keep its order"), and a draft after an empty round is held (MFL would renumber it). Group 1 blocked sends nothing.
   // Groups are judged in round order (MFL tries them in the order shown). Group N is put together with the groups before it that will be in play, and the
-  // worst-case walkers above run over them: roster (worstCase: a group adds one unless EVERY bid in it names an active drop nobody else uses, so a shared
-  // drop frees one spot and an IR or taxi drop none) against the limit by date (bidMax: 35 until the contract deadline, 30 from it), and cap (capWorstAfter:
+  // worst-case walkers above run over them: roster (worstCase: a group adds one when some bid in it has no active drop; a drop another group also names
+  // never adds one, since MFL skips the bid whose drop is already gone, and an IR or taxi drop frees no spot) against the limit by date (bidMax: 35 until the contract deadline, 30 from it), and cap (capWorstAfter:
   // each drop's relief, exact up to 20,000 combinations). In play = every group MFL holds, and every draft that fits: a draft that doesn't fit is not being
   // sent, so later groups are not judged against it. Cap keeps three answers apart (capGap): "over" is verified, "wait" the cut prices are still loading,
   // "unverified" they couldn't be had. A figure that fits even with no drop relief counted is a verified fit.
@@ -681,6 +700,9 @@
         row.roster = { before: wp.total, after: wc.total, max: max, adds: adds, over: adds && wc.total > max };
         // Keith 2026-12-09 ("with or without a drop"): what the group does to the roster, said where the owner reads what is sent. A drop that frees a spot is counted.
         row.note = wc.total + " of " + max + " players after this group" + (!dropped ? " (it adds one)" : adds ? " (its drop frees no active spot here)" : " (its drop frees a spot, so it adds none)") + ".";
+        var mine = {}; g.picks.forEach(function (p) { if (p.drop_pid) mine[String(p.drop_pid)] = 1; });
+        var sh = sharedDropNotes(S, cand, mine);
+        if (sh.length) row.note += " " + sh.join(" ");
       }
       if (c == null) row.cap = { state: S.bg && S.bg.state === "loading" ? "wait" : "unverified", after: null, over: 0 };   // Keith 2026-12-09: a cap balance that can't be read is a cap that can't be verified (Try again, then one Submit anyway)
       else {
