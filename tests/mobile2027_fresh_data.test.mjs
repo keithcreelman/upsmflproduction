@@ -62,7 +62,8 @@ function boot(opts = {}) {
   const appEl = { innerHTML: "", addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); }, contains: () => true, querySelector: () => null, querySelectorAll: () => [] };
   const location = { hash: "", pathname: "/", search: "", href: "https://ups-2027-beta.pages.dev/" };
   const ctx = vm.createContext({
-    console, setTimeout, clearTimeout, URL, URLSearchParams, Intl, JSON, Date: FakeDate, Math, Promise, Array, Object, String, Number, isFinite, parseInt, parseFloat, encodeURIComponent, Uint8Array, crypto: globalThis.crypto,
+    // timers of a minute or more (Scores retries a failed live read every 60 s, #1744) are not run: this harness serves no live scoring
+    console, setTimeout: (fn, ms) => (ms >= 60000 ? 0 : setTimeout(fn, ms)), clearTimeout, URL, URLSearchParams, Intl, JSON, Date: FakeDate, Math, Promise, Array, Object, String, Number, isFinite, parseInt, parseFloat, encodeURIComponent, Uint8Array, crypto: globalThis.crypto,
     document: { getElementById: (id) => (id === "app" ? appEl : null), documentElement: { setAttribute() {} }, activeElement: null, title: "",
       get hidden() { return doc.hidden; }, addEventListener(type, fn) { (docListeners[type] = docListeners[type] || []).push(fn); } },
     localStorage: { getItem: (k) => (k in storage ? storage[k] : null), setItem: (k, v) => { storage[k] = String(v); }, removeItem: (k) => { delete storage[k]; } },

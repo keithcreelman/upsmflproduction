@@ -1526,7 +1526,8 @@
   function scSchedule() {
     if (scTimer) { clearTimeout(scTimer); scTimer = null; }
     if (!scVisible()) return;
-    var d = U.scores.anyLive(S) ? 30000 : U.scores.anyYet(S) ? 300000 : 0;
+    // a failed read is asked again in a minute (Keith 2026-12-10: live scoring stopped refreshing), not left until Try again
+    var d = U.scores.anyLive(S) ? 30000 : U.scores.anyYet(S) ? 300000 : S.sc.live && S.sc.live.state === "error" ? 60000 : 0;
     if (d) scTimer = setTimeout(function () { scTimer = null; if (scVisible()) scLoad(true); }, d);
   }
   function scLoad(force) {
@@ -1544,9 +1545,11 @@
     }
     mkProj(false); mkGames(false);
     ensureStatus(false);   // injury status moves Scores (parity item 4): asked with each refresh, re-read only once the kept answer is 4.5 minutes old
-    if (r.state === "loading" || r.busy) return;
+    // a read still out is waited on for 45 s at most (the read itself gives up at 20 s); past that it is asked again (Keith 2026-12-10)
+    if ((r.state === "loading" || r.busy) && Date.now() - (r.askedAt || 0) < 45000) return;
     if (!force && r.state === "ok" && r.data && r.data.week === wk && Date.now() - r.at < 30000) { scSchedule(); return; }
-    if (r.state === "ok") r.busy = true; else S.sc.live = { state: "loading" };
+    var seq = S.sc.liveSeq = (S.sc.liveSeq || 0) + 1;   // only the newest read's answer is used; a late answer to an abandoned read is dropped
+    if (r.state === "ok") { r.busy = true; r.askedAt = Date.now(); } else S.sc.live = { state: "loading", askedAt: Date.now() };
     render(true);
     if (TTs.nflSchedule) TTs.nflSchedule(cfg, wk).then(function (res) { var d = res && res.ok ? U.scores.parseNfl(res.body) : null; if (d) { S.sc.nfl = { state: "ok", data: U.scores.mergeNfl(S.sc.nfl && S.sc.nfl.state === "ok" ? S.sc.nfl.data : null, d), at: Date.now() }; U.scores.noteFinalsNow(S); render(true); } }, function () {});   // NFL scores, refreshed with live scoring
     if (TTs.standings && S.sc.stand.state === "idle") { S.sc.stand = { state: "loading" }; TTs.standings(cfg).then(function (res) { var d = res && res.ok ? U.scores.parseStand(res.body) : null; S.sc.stand = d ? { state: "ok", data: d } : { state: "error" }; render(true); }, function () { S.sc.stand = { state: "error" }; }); }   // records, once
@@ -1554,10 +1557,11 @@
     if (S.sheet === "scgame" && !(S.sc.gameRec && S.sc.gameRec.data && S.sc.gameRec.data.completed)) scGame(true);   // a game being played: its stats with the same refresh
     if (S.sheet === "scbd" && S.sc.bd && U.scores.anyLive(S)) scDetail(S.sc.bd, true, true);   // Keith 2026-12-06: an open stat sheet's lines with the same refresh
     TTs.liveScoring(cfg, wk).then(function (res) {
+      if (seq !== S.sc.liveSeq) return;
       var b = res && res.ok && res.body && res.body.liveScoring ? res.body : null;
       S.sc.live = b ? { state: "ok", data: { week: wk, body: b }, at: Date.now() } : (S.sc.live.state === "ok" ? Object.assign(S.sc.live, { busy: false }) : { state: "error", why: (res && res.body && (res.body.error || res.body.message)) || ("HTTP " + (res && res.status)) });
       render(true); scSchedule();
-    }, function (e) { S.sc.live = S.sc.live.state === "ok" ? Object.assign(S.sc.live, { busy: false }) : { state: "error", why: String((e && e.message) || e) }; render(true); scSchedule(); });
+    }, function (e) { if (seq !== S.sc.liveSeq) return; S.sc.live = S.sc.live.state === "ok" ? Object.assign(S.sc.live, { busy: false }) : { state: "error", why: String((e && e.message) || e) }; render(true); scSchedule(); });
   }
   // NFL scores from ESPN (Keith 2026-11-28 "Yes"): read when the sheet opens, again with each live refresh while it is open
   function scEspn(force) {
