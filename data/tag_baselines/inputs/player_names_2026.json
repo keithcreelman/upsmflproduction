@@ -1,0 +1,1941 @@
+{
+ "_source": "MFL players export (TYPE=players), read 2026-12-09; name and position only, for the players in the 2026-09-06 and 2026-09-07 rosters plus the two claims. Position is the MFL position (QB RB WR TE PK PN DE DT LB CB S).",
+ "players": {
+  "10266": {
+   "name": "Heyward, Cameron",
+   "position": "DT"
+  },
+  "10700": {
+   "name": "Cousins, Kirk",
+   "position": "QB"
+  },
+  "11150": {
+   "name": "Smith, Geno",
+   "position": "QB"
+  },
+  "11222": {
+   "name": "Allen, Keenan",
+   "position": "WR"
+  },
+  "11244": {
+   "name": "Kelce, Travis",
+   "position": "TE"
+  },
+  "11383": {
+   "name": "Martin, Sam",
+   "position": "PN"
+  },
+  "11671": {
+   "name": "Evans, Mike",
+   "position": "WR"
+  },
+  "11675": {
+   "name": "Adams, Davante",
+   "position": "WR"
+  },
+  "11757": {
+   "name": "Donald, Aaron",
+   "position": "DT"
+  },
+  "11945": {
+   "name": "Santos, Cairo",
+   "position": "PK"
+  },
+  "11985": {
+   "name": "Way, Tress",
+   "position": "PN"
+  },
+  "12141": {
+   "name": "Mariota, Marcus",
+   "position": "QB"
+  },
+  "12186": {
+   "name": "Diggs, Stefon",
+   "position": "WR"
+  },
+  "12221": {
+   "name": "Hunter, Danielle",
+   "position": "DE"
+  },
+  "12225": {
+   "name": "Williams, Leonard",
+   "position": "DT"
+  },
+  "12323": {
+   "name": "Pinion, Bradley",
+   "position": "PN"
+  },
+  "12437": {
+   "name": "Myers, Jason",
+   "position": "PK"
+  },
+  "12610": {
+   "name": "Wentz, Carson",
+   "position": "QB"
+  },
+  "12611": {
+   "name": "Goff, Jared",
+   "position": "QB"
+  },
+  "12616": {
+   "name": "Brissett, Jacoby",
+   "position": "QB"
+  },
+  "12620": {
+   "name": "Prescott, Dak",
+   "position": "QB"
+  },
+  "12626": {
+   "name": "Henry, Derrick",
+   "position": "RB"
+  },
+  "12676": {
+   "name": "Henry, Hunter",
+   "position": "TE"
+  },
+  "12801": {
+   "name": "Hill, Tyreek",
+   "position": "WR"
+  },
+  "12860": {
+   "name": "Fairbairn, Ka'imi",
+   "position": "PK"
+  },
+  "13113": {
+   "name": "Watson, Deshaun",
+   "position": "QB"
+  },
+  "13116": {
+   "name": "Mahomes, Patrick",
+   "position": "QB"
+  },
+  "13130": {
+   "name": "McCaffrey, Christian",
+   "position": "RB"
+  },
+  "13132": {
+   "name": "Kamara, Alvin",
+   "position": "RB"
+  },
+  "13146": {
+   "name": "Conner, James",
+   "position": "RB"
+  },
+  "13163": {
+   "name": "Godwin, Chris",
+   "position": "WR"
+  },
+  "13164": {
+   "name": "Kupp, Cooper",
+   "position": "WR"
+  },
+  "13192": {
+   "name": "Njoku, David",
+   "position": "TE"
+  },
+  "13198": {
+   "name": "Garrett, Myles",
+   "position": "DE"
+  },
+  "13214": {
+   "name": "Watt, T.J.",
+   "position": "DE"
+  },
+  "13251": {
+   "name": "Baker, Budda",
+   "position": "S"
+  },
+  "13268": {
+   "name": "Anzalone, Alex",
+   "position": "LB"
+  },
+  "13284": {
+   "name": "Hendrickson, Trey",
+   "position": "DE"
+  },
+  "13298": {
+   "name": "Stewart, Grover",
+   "position": "DT"
+  },
+  "13299": {
+   "name": "Kittle, George",
+   "position": "TE"
+  },
+  "13319": {
+   "name": "Jones, Aaron",
+   "position": "RB"
+  },
+  "13322": {
+   "name": "Clark, Chuck",
+   "position": "S"
+  },
+  "13589": {
+   "name": "Allen, Josh",
+   "position": "QB"
+  },
+  "13590": {
+   "name": "Mayfield, Baker",
+   "position": "QB"
+  },
+  "13592": {
+   "name": "Darnold, Sam",
+   "position": "QB"
+  },
+  "13593": {
+   "name": "Jackson, Lamar",
+   "position": "QB"
+  },
+  "13604": {
+   "name": "Barkley, Saquon",
+   "position": "RB"
+  },
+  "13629": {
+   "name": "Ridley, Calvin",
+   "position": "WR"
+  },
+  "13630": {
+   "name": "Sutton, Courtland",
+   "position": "WR"
+  },
+  "13635": {
+   "name": "Moore, D.J.",
+   "position": "WR"
+  },
+  "13671": {
+   "name": "Andrews, Mark",
+   "position": "TE"
+  },
+  "13674": {
+   "name": "Goedert, Dallas",
+   "position": "TE"
+  },
+  "13696": {
+   "name": "Smith, Roquan",
+   "position": "LB"
+  },
+  "13697": {
+   "name": "Edmunds, Tremaine",
+   "position": "LB"
+  },
+  "13714": {
+   "name": "James, Derwin",
+   "position": "S"
+  },
+  "13719": {
+   "name": "Pineiro, Eddy",
+   "position": "PK"
+  },
+  "13737": {
+   "name": "Bates, Jessie",
+   "position": "S"
+  },
+  "13743": {
+   "name": "Warner, Fred",
+   "position": "LB"
+  },
+  "13772": {
+   "name": "Schultz, Dalton",
+   "position": "TE"
+  },
+  "13791": {
+   "name": "Scott, J.K.",
+   "position": "PN"
+  },
+  "13806": {
+   "name": "Elliott, DeShon",
+   "position": "S"
+  },
+  "13813": {
+   "name": "Oluokun, Foyesade",
+   "position": "LB"
+  },
+  "13837": {
+   "name": "Franklin, Zaire",
+   "position": "LB"
+  },
+  "13844": {
+   "name": "Cooke, Logan",
+   "position": "PN"
+  },
+  "13952": {
+   "name": "Luvu, Frankie",
+   "position": "LB"
+  },
+  "14056": {
+   "name": "Murray, Kyler",
+   "position": "QB"
+  },
+  "14059": {
+   "name": "Jones, Daniel",
+   "position": "QB"
+  },
+  "14067": {
+   "name": "Minshew, Gardner",
+   "position": "QB"
+  },
+  "14071": {
+   "name": "Montgomery, David",
+   "position": "RB"
+  },
+  "14073": {
+   "name": "Jacobs, Josh",
+   "position": "RB"
+  },
+  "14085": {
+   "name": "Pollard, Tony",
+   "position": "RB"
+  },
+  "14086": {
+   "name": "Hill, Justice",
+   "position": "RB"
+  },
+  "14102": {
+   "name": "Metcalf, DK",
+   "position": "WR"
+  },
+  "14104": {
+   "name": "Brown, A.J.",
+   "position": "WR"
+  },
+  "14109": {
+   "name": "McLaurin, Terry",
+   "position": "WR"
+  },
+  "14127": {
+   "name": "Meyers, Jakobi",
+   "position": "WR"
+  },
+  "14136": {
+   "name": "Samuel, Deebo",
+   "position": "WR"
+  },
+  "14138": {
+   "name": "Hockenson, T.J.",
+   "position": "TE"
+  },
+  "14147": {
+   "name": "Bosa, Nick",
+   "position": "DE"
+  },
+  "14163": {
+   "name": "Simmons, Jeffery",
+   "position": "DT"
+  },
+  "14167": {
+   "name": "Hines-Allen, Josh",
+   "position": "DE"
+  },
+  "14169": {
+   "name": "Wilson, Mack",
+   "position": "LB"
+  },
+  "14170": {
+   "name": "Bush, Devin",
+   "position": "LB"
+  },
+  "14171": {
+   "name": "Burns, Brian",
+   "position": "DE"
+  },
+  "14179": {
+   "name": "Love, Julian",
+   "position": "S"
+  },
+  "14225": {
+   "name": "Crosby, Maxx",
+   "position": "DE"
+  },
+  "14249": {
+   "name": "Van Ginkel, Andrew",
+   "position": "DE"
+  },
+  "14251": {
+   "name": "Cashman, Blake",
+   "position": "LB"
+  },
+  "14303": {
+   "name": "Elliss, Kaden",
+   "position": "LB"
+  },
+  "14322": {
+   "name": "Edwards, T.J.",
+   "position": "LB"
+  },
+  "14405": {
+   "name": "Granderson, Carl",
+   "position": "DE"
+  },
+  "14412": {
+   "name": "Singleton, Alex",
+   "position": "LB"
+  },
+  "14630": {
+   "name": "Cole, A.J.",
+   "position": "PN"
+  },
+  "14777": {
+   "name": "Burrow, Joe",
+   "position": "QB"
+  },
+  "14778": {
+   "name": "Tagovailoa, Tua",
+   "position": "QB"
+  },
+  "14779": {
+   "name": "Herbert, Justin",
+   "position": "QB"
+  },
+  "14782": {
+   "name": "Love, Jordan",
+   "position": "QB"
+  },
+  "14783": {
+   "name": "Hurts, Jalen",
+   "position": "QB"
+  },
+  "14789": {
+   "name": "Huntley, Tyler",
+   "position": "QB"
+  },
+  "14797": {
+   "name": "Swift, D'Andre",
+   "position": "RB"
+  },
+  "14800": {
+   "name": "Dobbins, J.K.",
+   "position": "RB"
+  },
+  "14802": {
+   "name": "Taylor, Jonathan",
+   "position": "RB"
+  },
+  "14823": {
+   "name": "Dowdle, Rico",
+   "position": "RB"
+  },
+  "14832": {
+   "name": "Lamb, CeeDee",
+   "position": "WR"
+  },
+  "14833": {
+   "name": "Jeudy, Jerry",
+   "position": "WR"
+  },
+  "14835": {
+   "name": "Higgins, Tee",
+   "position": "WR"
+  },
+  "14836": {
+   "name": "Jefferson, Justin",
+   "position": "WR"
+  },
+  "14842": {
+   "name": "Pittman, Michael",
+   "position": "WR"
+  },
+  "14860": {
+   "name": "Jennings, Jauan",
+   "position": "WR"
+  },
+  "14861": {
+   "name": "Johnson, Juwan",
+   "position": "TE"
+  },
+  "14871": {
+   "name": "Parkinson, Colby",
+   "position": "TE"
+  },
+  "14877": {
+   "name": "Young, Chase",
+   "position": "DE"
+  },
+  "14882": {
+   "name": "Greenard, Jonathan",
+   "position": "DE"
+  },
+  "14892": {
+   "name": "Brooks, Jordyn",
+   "position": "LB"
+  },
+  "14893": {
+   "name": "Baun, Zack",
+   "position": "LB"
+  },
+  "14907": {
+   "name": "Delpit, Grant",
+   "position": "S"
+  },
+  "14908": {
+   "name": "McKinney, Xavier",
+   "position": "S"
+  },
+  "14909": {
+   "name": "Winfield, Antoine",
+   "position": "S"
+  },
+  "14921": {
+   "name": "Dugger, Kyle",
+   "position": "S"
+  },
+  "14927": {
+   "name": "Chinn, Jeremy",
+   "position": "S"
+  },
+  "14940": {
+   "name": "Highsmith, Alex",
+   "position": "DE"
+  },
+  "15001": {
+   "name": "Curl, Kamren",
+   "position": "S"
+  },
+  "15051": {
+   "name": "Townsend, Tommy",
+   "position": "PN"
+  },
+  "15076": {
+   "name": "Rozeboom, Christian",
+   "position": "LB"
+  },
+  "15237": {
+   "name": "Lawrence, Trevor",
+   "position": "QB"
+  },
+  "15238": {
+   "name": "Fields, Justin",
+   "position": "QB"
+  },
+  "15253": {
+   "name": "Etienne, Travis",
+   "position": "RB"
+  },
+  "15254": {
+   "name": "Harris, Najee",
+   "position": "RB"
+  },
+  "15255": {
+   "name": "Gainwell, Kenneth",
+   "position": "RB"
+  },
+  "15256": {
+   "name": "Williams, Javonte",
+   "position": "RB"
+  },
+  "15259": {
+   "name": "Stevenson, Rhamondre",
+   "position": "RB"
+  },
+  "15261": {
+   "name": "Hubbard, Chuba",
+   "position": "RB"
+  },
+  "15281": {
+   "name": "Chase, Ja'Marr",
+   "position": "WR"
+  },
+  "15282": {
+   "name": "Smith, DeVonta",
+   "position": "WR"
+  },
+  "15284": {
+   "name": "Waddle, Jaylen",
+   "position": "WR"
+  },
+  "15287": {
+   "name": "St. Brown, Amon-Ra",
+   "position": "WR"
+  },
+  "15290": {
+   "name": "Collins, Nico",
+   "position": "WR"
+  },
+  "15293": {
+   "name": "Bateman, Rashod",
+   "position": "WR"
+  },
+  "15329": {
+   "name": "Pitts, Kyle",
+   "position": "TE"
+  },
+  "15331": {
+   "name": "Freiermuth, Pat",
+   "position": "TE"
+  },
+  "15346": {
+   "name": "Rousseau, Gregory",
+   "position": "DE"
+  },
+  "15349": {
+   "name": "Phillips, Jaelan",
+   "position": "DE"
+  },
+  "15350": {
+   "name": "Parsons, Micah",
+   "position": "DE"
+  },
+  "15351": {
+   "name": "Owusu-Koramoah, Jeremiah",
+   "position": "LB"
+  },
+  "15355": {
+   "name": "Bolton, Nick",
+   "position": "LB"
+  },
+  "15365": {
+   "name": "Moehrig, Trevon",
+   "position": "S"
+  },
+  "15396": {
+   "name": "Deablo, Divine",
+   "position": "LB"
+  },
+  "15404": {
+   "name": "Jones, Ernest",
+   "position": "LB"
+  },
+  "15428": {
+   "name": "Sherwood, Jamien",
+   "position": "LB"
+  },
+  "15452": {
+   "name": "Hufanga, Talanoa",
+   "position": "S"
+  },
+  "15484": {
+   "name": "Cooper, Jonathon",
+   "position": "DE"
+  },
+  "15676": {
+   "name": "Anderson, Zayne",
+   "position": "S"
+  },
+  "15694": {
+   "name": "Willis, Malik",
+   "position": "QB"
+  },
+  "15698": {
+   "name": "Purdy, Brock",
+   "position": "QB"
+  },
+  "15708": {
+   "name": "Hall, Breece",
+   "position": "RB"
+  },
+  "15710": {
+   "name": "Williams, Kyren",
+   "position": "RB"
+  },
+  "15711": {
+   "name": "Walker III, Kenneth",
+   "position": "RB"
+  },
+  "15712": {
+   "name": "Allgeier, Tyler",
+   "position": "RB"
+  },
+  "15715": {
+   "name": "Cook, James",
+   "position": "RB"
+  },
+  "15716": {
+   "name": "Robinson, Brian",
+   "position": "RB"
+  },
+  "15721": {
+   "name": "White, Rachaad",
+   "position": "RB"
+  },
+  "15738": {
+   "name": "Davis, Malik",
+   "position": "RB"
+  },
+  "15742": {
+   "name": "Warren, Jaylen",
+   "position": "RB"
+  },
+  "15749": {
+   "name": "Pacheco, Isiah",
+   "position": "RB"
+  },
+  "15751": {
+   "name": "London, Drake",
+   "position": "WR"
+  },
+  "15753": {
+   "name": "Wilson, Garrett",
+   "position": "WR"
+  },
+  "15754": {
+   "name": "Olave, Chris",
+   "position": "WR"
+  },
+  "15756": {
+   "name": "Williams, Jameson",
+   "position": "WR"
+  },
+  "15757": {
+   "name": "Robinson, Wan'Dale",
+   "position": "WR"
+  },
+  "15761": {
+   "name": "Shakir, Khalil",
+   "position": "WR"
+  },
+  "15762": {
+   "name": "Pickens, George",
+   "position": "WR"
+  },
+  "15768": {
+   "name": "Pierce, Alec",
+   "position": "WR"
+  },
+  "15779": {
+   "name": "Doubs, Romeo",
+   "position": "WR"
+  },
+  "15786": {
+   "name": "Nailor, Jalen",
+   "position": "WR"
+  },
+  "15787": {
+   "name": "Thornton, Tyquan",
+   "position": "WR"
+  },
+  "15788": {
+   "name": "Tolbert, Jalen",
+   "position": "WR"
+  },
+  "15789": {
+   "name": "Watson, Christian",
+   "position": "WR"
+  },
+  "15794": {
+   "name": "McBride, Trey",
+   "position": "TE"
+  },
+  "15795": {
+   "name": "Kolar, Charlie",
+   "position": "TE"
+  },
+  "15797": {
+   "name": "Dulcich, Greg",
+   "position": "TE"
+  },
+  "15798": {
+   "name": "Likely, Isaiah",
+   "position": "TE"
+  },
+  "15799": {
+   "name": "Ferguson, Jake",
+   "position": "TE"
+  },
+  "15802": {
+   "name": "Otton, Cade",
+   "position": "TE"
+  },
+  "15805": {
+   "name": "Hutchinson, Aidan",
+   "position": "DE"
+  },
+  "15808": {
+   "name": "Karlaftis, George",
+   "position": "DE"
+  },
+  "15815": {
+   "name": "Walker, Travon",
+   "position": "DE"
+  },
+  "15821": {
+   "name": "Dean, Nakobe",
+   "position": "LB"
+  },
+  "15822": {
+   "name": "Lloyd, Devin",
+   "position": "LB"
+  },
+  "15834": {
+   "name": "Hamilton, Kyle",
+   "position": "S"
+  },
+  "15835": {
+   "name": "Brisker, Jaquan",
+   "position": "S"
+  },
+  "15839": {
+   "name": "Cross, Nick",
+   "position": "S"
+  },
+  "15846": {
+   "name": "Walker, Quay",
+   "position": "LB"
+  },
+  "15850": {
+   "name": "Pitre, Jalen",
+   "position": "S"
+  },
+  "15861": {
+   "name": "Bonitto, Nik",
+   "position": "DE"
+  },
+  "15864": {
+   "name": "Wright, Alex",
+   "position": "DE"
+  },
+  "15868": {
+   "name": "Jones, Marcus",
+   "position": "CB"
+  },
+  "15889": {
+   "name": "Okonkwo, Chigoziem",
+   "position": "TE"
+  },
+  "15923": {
+   "name": "Lake, Quentin",
+   "position": "S"
+  },
+  "15972": {
+   "name": "Mason, Jordan",
+   "position": "RB"
+  },
+  "15979": {
+   "name": "Dicker, Cameron",
+   "position": "PK"
+  },
+  "16013": {
+   "name": "Landman, Nate",
+   "position": "LB"
+  },
+  "16036": {
+   "name": "Tonges, Jake",
+   "position": "TE"
+  },
+  "16080": {
+   "name": "Shaheed, Rashid",
+   "position": "WR"
+  },
+  "16148": {
+   "name": "Young, Bryce",
+   "position": "QB"
+  },
+  "16150": {
+   "name": "Stroud, C.J.",
+   "position": "QB"
+  },
+  "16152": {
+   "name": "Richardson, Anthony",
+   "position": "QB"
+  },
+  "16161": {
+   "name": "Robinson, Bijan",
+   "position": "RB"
+  },
+  "16162": {
+   "name": "Gibbs, Jahmyr",
+   "position": "RB"
+  },
+  "16164": {
+   "name": "Bigsby, Tank",
+   "position": "RB"
+  },
+  "16165": {
+   "name": "Spears, Tyjae",
+   "position": "RB"
+  },
+  "16167": {
+   "name": "Achane, De'Von",
+   "position": "RB"
+  },
+  "16169": {
+   "name": "Charbonnet, Zach",
+   "position": "RB"
+  },
+  "16174": {
+   "name": "Rodriguez, Chris",
+   "position": "RB"
+  },
+  "16175": {
+   "name": "Johnson, Roschon",
+   "position": "RB"
+  },
+  "16178": {
+   "name": "Mitchell, Keaton",
+   "position": "RB"
+  },
+  "16181": {
+   "name": "Brown, Chase",
+   "position": "RB"
+  },
+  "16184": {
+   "name": "Reed, Jayden",
+   "position": "WR"
+  },
+  "16185": {
+   "name": "Smith-Njigba, Jaxon",
+   "position": "WR"
+  },
+  "16186": {
+   "name": "Addison, Jordan",
+   "position": "WR"
+  },
+  "16187": {
+   "name": "Downs, Josh",
+   "position": "WR"
+  },
+  "16188": {
+   "name": "Johnston, Quentin",
+   "position": "WR"
+  },
+  "16189": {
+   "name": "Mims, Marvin",
+   "position": "WR"
+  },
+  "16190": {
+   "name": "Flowers, Zay",
+   "position": "WR"
+  },
+  "16192": {
+   "name": "Washington, Parker",
+   "position": "WR"
+  },
+  "16193": {
+   "name": "Boutte, Kayshon",
+   "position": "WR"
+  },
+  "16194": {
+   "name": "Rice, Rashee",
+   "position": "WR"
+  },
+  "16195": {
+   "name": "Wicks, Dontayvion",
+   "position": "WR"
+  },
+  "16201": {
+   "name": "Hutchinson, Xavier",
+   "position": "WR"
+  },
+  "16204": {
+   "name": "Dell, Tank",
+   "position": "WR"
+  },
+  "16206": {
+   "name": "Wilson, Michael",
+   "position": "WR"
+  },
+  "16211": {
+   "name": "Nacua, Puka",
+   "position": "WR"
+  },
+  "16212": {
+   "name": "Mayer, Michael",
+   "position": "TE"
+  },
+  "16213": {
+   "name": "Kincaid, Dalton",
+   "position": "TE"
+  },
+  "16214": {
+   "name": "LaPorta, Sam",
+   "position": "TE"
+  },
+  "16222": {
+   "name": "Kraft, Tucker",
+   "position": "TE"
+  },
+  "16223": {
+   "name": "Anderson, Will",
+   "position": "DE"
+  },
+  "16224": {
+   "name": "Murphy, Myles",
+   "position": "DE"
+  },
+  "16239": {
+   "name": "Campbell, Jack",
+   "position": "LB"
+  },
+  "16241": {
+   "name": "Witherspoon, Devon",
+   "position": "CB"
+  },
+  "16244": {
+   "name": "Branch, Brian",
+   "position": "S"
+  },
+  "16245": {
+   "name": "Battle, Jordan",
+   "position": "S"
+  },
+  "16246": {
+   "name": "Johnson, Antonio",
+   "position": "S"
+  },
+  "16266": {
+   "name": "Tuipulotu, Tuli",
+   "position": "DE"
+  },
+  "16269": {
+   "name": "Strange, Brenton",
+   "position": "TE"
+  },
+  "16276": {
+   "name": "Young, Byron",
+   "position": "DE"
+  },
+  "16283": {
+   "name": "Overshown, DeMarvion",
+   "position": "LB"
+  },
+  "16287": {
+   "name": "Tucker, Tre",
+   "position": "WR"
+  },
+  "16295": {
+   "name": "Conner, Chamarri",
+   "position": "S"
+  },
+  "16384": {
+   "name": "Bagent, Tyson",
+   "position": "QB"
+  },
+  "16387": {
+   "name": "Brooks, Chris",
+   "position": "RB"
+  },
+  "16414": {
+   "name": "Aubrey, Brandon",
+   "position": "PK"
+  },
+  "16432": {
+   "name": "Wilson, Emanuel",
+   "position": "RB"
+  },
+  "16441": {
+   "name": "DeVito, Tommy",
+   "position": "QB"
+  },
+  "16579": {
+   "name": "Williams, Caleb",
+   "position": "QB"
+  },
+  "16580": {
+   "name": "Maye, Drake",
+   "position": "QB"
+  },
+  "16581": {
+   "name": "Daniels, Jayden",
+   "position": "QB"
+  },
+  "16582": {
+   "name": "Nix, Bo",
+   "position": "QB"
+  },
+  "16583": {
+   "name": "Penix Jr., Michael",
+   "position": "QB"
+  },
+  "16584": {
+   "name": "McCarthy, J.J.",
+   "position": "QB"
+  },
+  "16586": {
+   "name": "Rattler, Spencer",
+   "position": "QB"
+  },
+  "16593": {
+   "name": "Corum, Blake",
+   "position": "RB"
+  },
+  "16594": {
+   "name": "Benson, Trey",
+   "position": "RB"
+  },
+  "16596": {
+   "name": "Allen, Braelon",
+   "position": "RB"
+  },
+  "16597": {
+   "name": "Brooks, Jonathon",
+   "position": "RB"
+  },
+  "16598": {
+   "name": "Irving, Bucky",
+   "position": "RB"
+  },
+  "16603": {
+   "name": "Davis, Ray",
+   "position": "RB"
+  },
+  "16604": {
+   "name": "Lloyd, MarShawn",
+   "position": "RB"
+  },
+  "16608": {
+   "name": "Holani, George",
+   "position": "RB"
+  },
+  "16610": {
+   "name": "Wright, Jaylen",
+   "position": "RB"
+  },
+  "16613": {
+   "name": "Laube, Dylan",
+   "position": "RB"
+  },
+  "16614": {
+   "name": "Harrison Jr., Marvin",
+   "position": "WR"
+  },
+  "16615": {
+   "name": "Nabers, Malik",
+   "position": "WR"
+  },
+  "16616": {
+   "name": "Odunze, Rome",
+   "position": "WR"
+  },
+  "16617": {
+   "name": "Coleman, Keon",
+   "position": "WR"
+  },
+  "16618": {
+   "name": "Thomas Jr., Brian",
+   "position": "WR"
+  },
+  "16619": {
+   "name": "Franklin, Troy",
+   "position": "WR"
+  },
+  "16620": {
+   "name": "Worthy, Xavier",
+   "position": "WR"
+  },
+  "16621": {
+   "name": "Walker, Devontez",
+   "position": "WR"
+  },
+  "16622": {
+   "name": "Pearsall, Ricky",
+   "position": "WR"
+  },
+  "16623": {
+   "name": "Rice, Brenden",
+   "position": "WR"
+  },
+  "16626": {
+   "name": "Mitchell, Adonai",
+   "position": "WR"
+  },
+  "16627": {
+   "name": "McConkey, Ladd",
+   "position": "WR"
+  },
+  "16628": {
+   "name": "McMillan, Jalen",
+   "position": "WR"
+  },
+  "16629": {
+   "name": "Wilson, Roman",
+   "position": "WR"
+  },
+  "16636": {
+   "name": "Corley, Malachi",
+   "position": "WR"
+  },
+  "16639": {
+   "name": "Legette, Xavier",
+   "position": "WR"
+  },
+  "16641": {
+   "name": "Bowers, Brock",
+   "position": "TE"
+  },
+  "16642": {
+   "name": "Stover, Cade",
+   "position": "TE"
+  },
+  "16644": {
+   "name": "Sinnott, Ben",
+   "position": "TE"
+  },
+  "16645": {
+   "name": "All, Erick",
+   "position": "TE"
+  },
+  "16650": {
+   "name": "Turner, Dallas",
+   "position": "DE"
+  },
+  "16651": {
+   "name": "Latu, Laiatu",
+   "position": "DE"
+  },
+  "16653": {
+   "name": "Verse, Jared",
+   "position": "DE"
+  },
+  "16655": {
+   "name": "Robinson, Chop",
+   "position": "DE"
+  },
+  "16667": {
+   "name": "Gray, Cedric",
+   "position": "LB"
+  },
+  "16672": {
+   "name": "Lassiter, Kamari",
+   "position": "CB"
+  },
+  "16675": {
+   "name": "DeJean, Cooper",
+   "position": "CB"
+  },
+  "16677": {
+   "name": "Bullard, Javon",
+   "position": "S"
+  },
+  "16679": {
+   "name": "Nubin, Tyler",
+   "position": "S"
+  },
+  "16680": {
+   "name": "Little, Cam",
+   "position": "PK"
+  },
+  "16681": {
+   "name": "Reichard, Will",
+   "position": "PK"
+  },
+  "16684": {
+   "name": "Washington, Malik",
+   "position": "WR"
+  },
+  "16686": {
+   "name": "Smith, Ainias",
+   "position": "WR"
+  },
+  "16689": {
+   "name": "Murphy, Byron",
+   "position": "DT"
+  },
+  "16696": {
+   "name": "Cooper, Edgerrin",
+   "position": "LB"
+  },
+  "16704": {
+   "name": "Wallace, Trevin",
+   "position": "LB"
+  },
+  "16708": {
+   "name": "Smith, Tykee",
+   "position": "S"
+  },
+  "16712": {
+   "name": "Hunt, Jalyx",
+   "position": "DE"
+  },
+  "16716": {
+   "name": "Wilson, Payton",
+   "position": "LB"
+  },
+  "16723": {
+   "name": "Barner, AJ",
+   "position": "TE"
+  },
+  "16724": {
+   "name": "Taylor, Tory",
+   "position": "PN"
+  },
+  "16747": {
+   "name": "Tracy, Tyrone",
+   "position": "RB"
+  },
+  "16752": {
+   "name": "Davis, Isaiah",
+   "position": "RB"
+  },
+  "16757": {
+   "name": "Vidal, Kimani",
+   "position": "RB"
+  },
+  "16778": {
+   "name": "Flournoy, Ryan",
+   "position": "WR"
+  },
+  "16809": {
+   "name": "Coker, Jalen",
+   "position": "WR"
+  },
+  "16843": {
+   "name": "Mevis, Harrison",
+   "position": "PK"
+  },
+  "16846": {
+   "name": "Bates, Jake",
+   "position": "PK"
+  },
+  "16850": {
+   "name": "Saylors, Jacob",
+   "position": "RB"
+  },
+  "16887": {
+   "name": "Rehkow, Ryan",
+   "position": "PN"
+  },
+  "16896": {
+   "name": "Shrader, Spencer",
+   "position": "PK"
+  },
+  "17030": {
+   "name": "Ward, Cam",
+   "position": "QB"
+  },
+  "17031": {
+   "name": "Sanders, Shedeur",
+   "position": "QB"
+  },
+  "17032": {
+   "name": "Dart, Jaxson",
+   "position": "QB"
+  },
+  "17033": {
+   "name": "Milroe, Jalen",
+   "position": "QB"
+  },
+  "17035": {
+   "name": "Leonard, Riley",
+   "position": "QB"
+  },
+  "17036": {
+   "name": "Howard, Will",
+   "position": "QB"
+  },
+  "17037": {
+   "name": "Gabriel, Dillon",
+   "position": "QB"
+  },
+  "17039": {
+   "name": "Shough, Tyler",
+   "position": "QB"
+  },
+  "17042": {
+   "name": "Jeanty, Ashton",
+   "position": "RB"
+  },
+  "17043": {
+   "name": "Henderson, TreVeyon",
+   "position": "RB"
+  },
+  "17044": {
+   "name": "Hampton, Omarion",
+   "position": "RB"
+  },
+  "17045": {
+   "name": "Skattebo, Cam",
+   "position": "RB"
+  },
+  "17046": {
+   "name": "Neal, Devin",
+   "position": "RB"
+  },
+  "17047": {
+   "name": "Sampson, Dylan",
+   "position": "RB"
+  },
+  "17048": {
+   "name": "Johnson, Kaleb",
+   "position": "RB"
+  },
+  "17051": {
+   "name": "Judkins, Quinshon",
+   "position": "RB"
+  },
+  "17052": {
+   "name": "Tuten, Bhayshul",
+   "position": "RB"
+  },
+  "17053": {
+   "name": "Marks, Woody",
+   "position": "RB"
+  },
+  "17055": {
+   "name": "James, Jordan",
+   "position": "RB"
+  },
+  "17056": {
+   "name": "Etienne, Trevor",
+   "position": "RB"
+  },
+  "17058": {
+   "name": "Brooks, Tahj",
+   "position": "RB"
+  },
+  "17059": {
+   "name": "Gordon II, Ollie",
+   "position": "RB"
+  },
+  "17060": {
+   "name": "Giddens, DJ",
+   "position": "RB"
+  },
+  "17061": {
+   "name": "Allen, LeQuint",
+   "position": "RB"
+  },
+  "17064": {
+   "name": "Hunter, Jarquez",
+   "position": "RB"
+  },
+  "17066": {
+   "name": "Monangai, Kyle",
+   "position": "RB"
+  },
+  "17068": {
+   "name": "Harvey, RJ",
+   "position": "RB"
+  },
+  "17069": {
+   "name": "Blue, Jaydon",
+   "position": "RB"
+  },
+  "17070": {
+   "name": "Burden, Luther",
+   "position": "WR"
+  },
+  "17071": {
+   "name": "McMillan, Tetairoa",
+   "position": "WR"
+  },
+  "17072": {
+   "name": "Harris, Tre",
+   "position": "WR"
+  },
+  "17073": {
+   "name": "Ayomanor, Elic",
+   "position": "WR"
+  },
+  "17074": {
+   "name": "Hunter, Travis",
+   "position": "WR"
+  },
+  "17075": {
+   "name": "Golden, Matthew",
+   "position": "WR"
+  },
+  "17076": {
+   "name": "Bond, Isaiah",
+   "position": "WR"
+  },
+  "17078": {
+   "name": "Bech, Jack",
+   "position": "WR"
+  },
+  "17080": {
+   "name": "Noel, Jaylin",
+   "position": "WR"
+  },
+  "17081": {
+   "name": "Egbuka, Emeka",
+   "position": "WR"
+  },
+  "17082": {
+   "name": "Bryant, Pat",
+   "position": "WR"
+  },
+  "17083": {
+   "name": "Higgins, Jayden",
+   "position": "WR"
+  },
+  "17086": {
+   "name": "Royals, Jalen",
+   "position": "WR"
+  },
+  "17087": {
+   "name": "Thornton, Dont'e",
+   "position": "WR"
+  },
+  "17096": {
+   "name": "Williams, Savion",
+   "position": "WR"
+  },
+  "17098": {
+   "name": "Horton, Tory",
+   "position": "WR"
+  },
+  "17099": {
+   "name": "Gadsden, Oronde",
+   "position": "TE"
+  },
+  "17102": {
+   "name": "Warren, Tyler",
+   "position": "TE"
+  },
+  "17103": {
+   "name": "Fannin, Harold",
+   "position": "TE"
+  },
+  "17104": {
+   "name": "Loveland, Colston",
+   "position": "TE"
+  },
+  "17105": {
+   "name": "Helm, Gunnar",
+   "position": "TE"
+  },
+  "17106": {
+   "name": "Taylor, Mason",
+   "position": "TE"
+  },
+  "17107": {
+   "name": "Ferguson, Terrance",
+   "position": "TE"
+  },
+  "17108": {
+   "name": "Arroyo, Elijah",
+   "position": "TE"
+  },
+  "17112": {
+   "name": "Carter, Abdul",
+   "position": "DE"
+  },
+  "17113": {
+   "name": "Williams, Mykel",
+   "position": "DE"
+  },
+  "17115": {
+   "name": "Pearce, James",
+   "position": "DE"
+  },
+  "17120": {
+   "name": "Green, Mike",
+   "position": "DE"
+  },
+  "17121": {
+   "name": "Graham, Mason",
+   "position": "DT"
+  },
+  "17122": {
+   "name": "Walker, Jalon",
+   "position": "DE"
+  },
+  "17123": {
+   "name": "Campbell, Jihaad",
+   "position": "LB"
+  },
+  "17125": {
+   "name": "Knight, Demetrius",
+   "position": "LB"
+  },
+  "17126": {
+   "name": "Stutsman, Danny",
+   "position": "LB"
+  },
+  "17131": {
+   "name": "Watts, Xavier",
+   "position": "S"
+  },
+  "17132": {
+   "name": "Starks, Malaki",
+   "position": "S"
+  },
+  "17134": {
+   "name": "Williams, Kyle",
+   "position": "WR"
+  },
+  "17144": {
+   "name": "Emmanwori, Nick",
+   "position": "S"
+  },
+  "17147": {
+   "name": "Schwesinger, Carson",
+   "position": "LB"
+  },
+  "17153": {
+   "name": "Mukuba, Andrew",
+   "position": "S"
+  },
+  "17157": {
+   "name": "TeSlaa, Isaac",
+   "position": "WR"
+  },
+  "17159": {
+   "name": "Martin, Nick",
+   "position": "LB"
+  },
+  "17171": {
+   "name": "Dike, Chimere",
+   "position": "WR"
+  },
+  "17184": {
+   "name": "Lane, Jaylin",
+   "position": "WR"
+  },
+  "17185": {
+   "name": "Buchanan, Teddye",
+   "position": "LB"
+  },
+  "17186": {
+   "name": "Moore, Malachi",
+   "position": "S"
+  },
+  "17220": {
+   "name": "Borregales, Andres",
+   "position": "PK"
+  },
+  "17241": {
+   "name": "Crawshaw, Jeremy",
+   "position": "PN"
+  },
+  "17256": {
+   "name": "Croskey-Merritt, Jacory",
+   "position": "RB"
+  },
+  "17269": {
+   "name": "Chism, Efton",
+   "position": "WR"
+  },
+  "17274": {
+   "name": "Kiner, Corey",
+   "position": "RB"
+  },
+  "17339": {
+   "name": "McNamara, Austin",
+   "position": "PN"
+  },
+  "17462": {
+   "name": "Mendoza, Fernando",
+   "position": "QB"
+  },
+  "17463": {
+   "name": "Simpson, Ty",
+   "position": "QB"
+  },
+  "17466": {
+   "name": "Beck, Carson",
+   "position": "QB"
+  },
+  "17467": {
+   "name": "Klubnik, Cade",
+   "position": "QB"
+  },
+  "17468": {
+   "name": "Allar, Drew",
+   "position": "QB"
+  },
+  "17472": {
+   "name": "Love, Jeremiyah",
+   "position": "RB"
+  },
+  "17473": {
+   "name": "Price, Jadarian",
+   "position": "RB"
+  },
+  "17474": {
+   "name": "Johnson, Emmett",
+   "position": "RB"
+  },
+  "17475": {
+   "name": "McGowan, Seth",
+   "position": "RB"
+  },
+  "17476": {
+   "name": "Singleton, Nicholas",
+   "position": "RB"
+  },
+  "17477": {
+   "name": "Coleman, Jonah",
+   "position": "RB"
+  },
+  "17478": {
+   "name": "Allen, Kaytron",
+   "position": "RB"
+  },
+  "17481": {
+   "name": "Claiborne, Demond",
+   "position": "RB"
+  },
+  "17482": {
+   "name": "Washington Jr., Mike",
+   "position": "RB"
+  },
+  "17485": {
+   "name": "Black, Kaelon",
+   "position": "RB"
+  },
+  "17486": {
+   "name": "Miller, Jam",
+   "position": "RB"
+  },
+  "17497": {
+   "name": "Tate, Carnell",
+   "position": "WR"
+  },
+  "17498": {
+   "name": "Tyson, Jordyn",
+   "position": "WR"
+  },
+  "17499": {
+   "name": "Lemon, Makai",
+   "position": "WR"
+  },
+  "17500": {
+   "name": "Boston, Denzel",
+   "position": "WR"
+  },
+  "17501": {
+   "name": "Concepcion, KC",
+   "position": "WR"
+  },
+  "17502": {
+   "name": "Cooper Jr., Omar",
+   "position": "WR"
+  },
+  "17503": {
+   "name": "Bernard, Germie",
+   "position": "WR"
+  },
+  "17504": {
+   "name": "Daniels, CJ",
+   "position": "WR"
+  },
+  "17505": {
+   "name": "Sarratt, Elijah",
+   "position": "WR"
+  },
+  "17506": {
+   "name": "Bell, Chris",
+   "position": "WR"
+  },
+  "17507": {
+   "name": "Branch, Zachariah",
+   "position": "WR"
+  },
+  "17508": {
+   "name": "Bell, Skyler",
+   "position": "WR"
+  },
+  "17509": {
+   "name": "Brazzell II, Chris",
+   "position": "WR"
+  },
+  "17510": {
+   "name": "Burks, Deion",
+   "position": "WR"
+  },
+  "17511": {
+   "name": "Fields, Malachi",
+   "position": "WR"
+  },
+  "17512": {
+   "name": "Williams, Antonio",
+   "position": "WR"
+  },
+  "17514": {
+   "name": "Stribling, De'Zhaun",
+   "position": "WR"
+  },
+  "17517": {
+   "name": "Lane, Ja'Kobi",
+   "position": "WR"
+  },
+  "17518": {
+   "name": "Allen, Cyrus",
+   "position": "WR"
+  },
+  "17519": {
+   "name": "Lance, Bryce",
+   "position": "WR"
+  },
+  "17520": {
+   "name": "Hurst, Ted",
+   "position": "WR"
+  },
+  "17521": {
+   "name": "Thomas, Zavion",
+   "position": "WR"
+  },
+  "17528": {
+   "name": "Coleman, Kevin",
+   "position": "WR"
+  },
+  "17529": {
+   "name": "Thompson, Brenen",
+   "position": "WR"
+  },
+  "17542": {
+   "name": "Young, Colbie",
+   "position": "WR"
+  },
+  "17543": {
+   "name": "Sadiq, Kenyon",
+   "position": "TE"
+  },
+  "17544": {
+   "name": "Stowers, Eli",
+   "position": "TE"
+  },
+  "17547": {
+   "name": "Klare, Max",
+   "position": "TE"
+  },
+  "17548": {
+   "name": "Joly, Justin",
+   "position": "TE"
+  },
+  "17549": {
+   "name": "Roush, Sam",
+   "position": "TE"
+  },
+  "17550": {
+   "name": "Bain Jr., Rueben",
+   "position": "DE"
+  },
+  "17551": {
+   "name": "Bailey, David",
+   "position": "DE"
+  },
+  "17553": {
+   "name": "Faulk, Keldric",
+   "position": "DE"
+  },
+  "17556": {
+   "name": "Reese, Arvell",
+   "position": "LB"
+  },
+  "17557": {
+   "name": "Styles, Sonny",
+   "position": "LB"
+  },
+  "17558": {
+   "name": "Allen, CJ",
+   "position": "LB"
+  },
+  "17560": {
+   "name": "Hill Jr., Anthony",
+   "position": "LB"
+  },
+  "17562": {
+   "name": "Delane, Mansoor",
+   "position": "CB"
+  },
+  "17563": {
+   "name": "Downs, Caleb",
+   "position": "S"
+  },
+  "17567": {
+   "name": "Delp, Oscar",
+   "position": "TE"
+  },
+  "17568": {
+   "name": "Mesidor, Akheem",
+   "position": "DE"
+  },
+  "17571": {
+   "name": "Golday, Jake",
+   "position": "LB"
+  },
+  "17575": {
+   "name": "McNeil-Warren, Emmanuel",
+   "position": "S"
+  },
+  "17576": {
+   "name": "Thieneman, Dillon",
+   "position": "S"
+  },
+  "17580": {
+   "name": "Lawrence, Malachi",
+   "position": "DE"
+  },
+  "17584": {
+   "name": "Jacas, Gabe",
+   "position": "DE"
+  },
+  "17586": {
+   "name": "Rodriguez, Jacob",
+   "position": "LB"
+  },
+  "17588": {
+   "name": "Young, Zion",
+   "position": "DE"
+  },
+  "17589": {
+   "name": "Trotter, Josiah",
+   "position": "LB"
+  },
+  "17599": {
+   "name": "Douglas, Caleb",
+   "position": "WR"
+  },
+  "17601": {
+   "name": "Haulcy, A.J.",
+   "position": "S"
+  },
+  "17606": {
+   "name": "Barham, Jaishawn",
+   "position": "LB"
+  },
+  "17607": {
+   "name": "Raridon, Eli",
+   "position": "TE"
+  },
+  "17623": {
+   "name": "Elarms-Orr, Kaleb",
+   "position": "LB"
+  },
+  "17634": {
+   "name": "Jefferson, Justin",
+   "position": "LB"
+  },
+  "17645": {
+   "name": "Elliott, Keyshaun",
+   "position": "LB"
+  },
+  "17652": {
+   "name": "Randall, Adam",
+   "position": "RB"
+  },
+  "17654": {
+   "name": "Payton, Cole",
+   "position": "QB"
+  },
+  "17657": {
+   "name": "Green, Taylen",
+   "position": "QB"
+  },
+  "17664": {
+   "name": "Eckley, Ryan",
+   "position": "PN"
+  },
+  "17668": {
+   "name": "Smack, Trey",
+   "position": "PK"
+  },
+  "17685": {
+   "name": "Heidenreich, Eli",
+   "position": "RB"
+  },
+  "17709": {
+   "name": "Henry, Robert",
+   "position": "RB"
+  },
+  "17722": {
+   "name": "Sorsby, Brendan",
+   "position": "XX"
+  },
+  "17743": {
+   "name": "Strand, Jack",
+   "position": "QB"
+  },
+  "7836": {
+   "name": "Rodgers, Aaron",
+   "position": "QB"
+  },
+  "9064": {
+   "name": "Flacco, Joe",
+   "position": "QB"
+  },
+  "9431": {
+   "name": "Stafford, Matthew",
+   "position": "QB"
+  }
+ }
+}
