@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated_at_utc": "2026-12-12T02:50:42.490536+00:00",
+    "generated_at_utc": "2026-12-13T01:34:18.977380+00:00",
     "league_id": "74598",
     "year": "2026",
     "n_franchises": 12
@@ -2951,18 +2951,6 @@
           "taxi": false
         },
         {
-          "asset_id": "P_12688",
-          "display": "DeForest Buckner",
-          "player_id": "12688",
-          "position": "DT",
-          "nfl_team": "SFO",
-          "salary": 3000,
-          "contract_year": 1,
-          "contract_status": "Vet-WW",
-          "roster_status": "ROSTER",
-          "taxi": false
-        },
-        {
           "asset_id": "P_13848",
           "display": "Cam Johnston",
           "player_id": "13848",
@@ -3127,6 +3115,18 @@
           "salary": 1000,
           "contract_year": 3,
           "contract_status": "Vet-MYM",
+          "roster_status": "ROSTER",
+          "taxi": false
+        },
+        {
+          "asset_id": "P_15752",
+          "display": "Treylon Burks",
+          "player_id": "15752",
+          "position": "WR",
+          "nfl_team": "WAS",
+          "salary": 1000,
+          "contract_year": 1,
+          "contract_status": "Vet-WW",
           "roster_status": "ROSTER",
           "taxi": false
         },
@@ -4266,6 +4266,18 @@
           "salary": 1000,
           "contract_year": 3,
           "contract_status": "Vet-FAA",
+          "roster_status": "ROSTER",
+          "taxi": false
+        },
+        {
+          "asset_id": "P_16241",
+          "display": "Devon Witherspoon",
+          "player_id": "16241",
+          "position": "CB",
+          "nfl_team": "SEA",
+          "salary": 1000,
+          "contract_year": 1,
+          "contract_status": "Vet-WW",
           "roster_status": "ROSTER",
           "taxi": false
         },
