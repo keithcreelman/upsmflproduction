@@ -156,6 +156,33 @@ test("Market loads its reads, shows the window and the free agents, and POSTs no
   await a.click({ "data-act": "mkcols" }); t.match(text(a.html()), /1st is MFL’s best defense, the hardest matchup: red is hard, green is easy\. MFL doesn’t say how it ranks\. The player card’s Schedule uses a different measure: UPS points allowed per game, where 1st allows the most\./); t.doesNotMatch(text(a.html()), /toughest/, "#1572: each label names its metric and direction");
 });
 
+// Keith 2026-12-13: "Market should give the ability to show all players. Problem is we can't see data for all players only Free Agents."
+test("All players: every player at a UPS position, owned ones labeled with their UPS team and no Bid; Free agents stays the default", async () => {
+  const a = boot(); await market(a);
+  t.match(a.html(), /data-act="mkwho" data-v="fa" aria-pressed="true">Free agents<\/button><button class="" data-act="mkwho" data-v="all" aria-pressed="false">All players/, "Free agents is the default");
+  t.match(text(a.html()), /4 free agents/);
+  await a.click({ "data-act": "mkwho", "data-v": "all" });
+  const UPS = new Set(["QB", "RB", "WR", "TE", "PK", "PN", "DT", "DE", "LB", "CB", "S"]);
+  const owned = FX.roster_workbench.teams.flatMap((tm) => tm.players.map((p) => ({ ...p, team: tm }))).filter((p) => UPS.has(p.position));
+  const ids = new Set(owned.map((p) => String(p.id)));
+  t.match(text(a.html()), new RegExp("\\b" + (ids.size + 4) + " players\\b"), "every owned player at a UPS position plus the 4 free agents");
+  t.match(a.html(), /placeholder="Search players"/);
+  const p = owned.find((x) => x.team.franchise_id !== ME && !x.is_taxi && !x.is_ir);
+  const last = p.name.split(",")[0];
+  await a.type("mkq", last);
+  const row = text(a.html()).split("Player ⓘ")[1] || "";
+  t.match(row, new RegExp(last), "an owned player is found by search");
+  t.match(row, new RegExp(p.team.franchise_name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), "his UPS team is named on the row");
+  t.doesNotMatch(row, /Not a free agent/, "the team name replaces the badge");
+  t.match(a.html(), new RegExp('data-act="mkp" data-pid="' + p.id + '"[^>]*aria-label="Not a free agent'), "his + is the dashed one that opens his card, never Bid");
+  t.doesNotMatch(a.html(), new RegExp('data-act="mkgo" data-pid="' + p.id + '"'), "no Bid on an owned player");
+  await a.type("mkq", "");
+  t.match(a.html(), /data-act="mkgo" data-pid="90001"/, "free agents in the full list still have Bid");
+  await a.click({ "data-act": "mkwho", "data-v": "fa" });
+  t.match(text(a.html()), /4 free agents/, "back to free agents"); t.match(a.html(), /placeholder="Search free agents"/);
+  t.equal(a.W.posts.length, 0, "reads only");
+});
+
 // ---- parity item 6: PPG and Most added sorts ----
 const rowsOf = (h) => text(h).split("Player ⓘ")[1];
 const order = (h, names) => names.slice().sort((x, y) => rowsOf(h).indexOf(x) - rowsOf(h).indexOf(y));
