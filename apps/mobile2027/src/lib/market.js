@@ -45,7 +45,7 @@
   function first(name) { var n = String(name || ""), i = n.indexOf(", "); return i > 0 ? n.slice(i + 2) + " " + n.slice(0, i) : n; }
 
   function fresh() {
-    return { sub: "find", q: "", pos: "all", sort: "proj", more: 0, st: { state: "idle" }, av: { state: "idle" }, fa: { state: "idle" }, hot: { state: "idle" },
+    return { sub: "find", who: "fa", q: "", pos: "all", sort: "proj", more: 0, st: { state: "idle" }, av: { state: "idle" }, fa: { state: "idle" }, hot: { state: "idle" },
       proj: { state: "idle" }, pend: { state: "idle" }, bs: null, ad: null, busy: false, cart: null, cartNote: "", leave: null, restored: false, building: false, clearAsk: false, delAsk: 0 };
   }
 
@@ -133,11 +133,16 @@
   }
   function short(n) { var s = String(n || ""), i = s.indexOf(" "); return i > 0 ? s.charAt(0) + ". " + s.slice(i + 1) : s; }
   function isFree(S, pid) { return S.mk.fa.state === "ok" && !!S.mk.fa.data[String(pid)]; }
+  // Keith 2026-12-13: "Market should give the ability to show all players. Problem is we can't see data for all players only Free Agents."
+  // "All players" lists every player in MFL's player directory at a UPS position, owned or not; each owned player says which UPS team has
+  // him. Free agents stay the default. Who is free is still MFL's free-agent read, so the list waits for it either way.
+  function allMode(S) { return S.mk.who === "all"; }
+  function owner(S, pid) { var r = S.model && S.model.byId ? S.model.byId[String(pid)] : null; return r && r.franchiseName ? r : null; }
   function pool(S) {
     var m = S.mk, by = names(S);
     if (m.fa.state !== "ok" || !by) return null;
     var q = String(m.q || "").trim().toLowerCase(), out = [];
-    Object.keys(m.fa.data).forEach(function (id) {
+    Object.keys(allMode(S) ? by : m.fa.data).forEach(function (id) {
       var x = info(S, id);
       if (!x || !UPS_POS[x.pos] || !inGroup(x.pos, m.pos)) return;
       if (q && x.name.toLowerCase().indexOf(q) < 0 && String((by[id] || {}).name || "").toLowerCase().indexOf(q) < 0) return;
@@ -293,7 +298,9 @@
   }
   function row(S, x) {
     var a = action(S, x.id), gl = gameLine(S, x), flags = [];
+    var own = !isFree(S, x.id) ? owner(S, x.id) : null;
     if (a.held) flags.push("<b>Bid in group " + a.held + "</b>");
+    else if (own) flags.push('<span class="mkown">' + esc(own.franchiseName + (own.status === "taxi" ? " (taxi)" : own.status === "ir" ? " (IR)" : "")) + "</span>");
     // Keith 2026-11-29 (screenshot, "What is this"): "Game locked" repeated the game line under it ("Final · v CHI"), and the trending
     // percent was cut to "▲…". The lock is said once (the game line and the dashed +); the percent says what it counts and is never cut.
     else if ((a.kind === "no" || a.kind === "wait") && !(gl && /lock/i.test(a.badge || ""))) flags.push(esc(a.badge));
@@ -306,13 +313,17 @@
   }
   function findBody(S) {
     var m = S.mk, list = pool(S), out = strip(S);
-    out += '<div class="mkpad"><input id="mkq" type="search" placeholder="Search free agents" autocomplete="off" value="' + esc(m.q) + '" aria-label="Search free agents"></div>' + chips(S);
+    var all = allMode(S), what = all ? "players" : "free agents";
+    out += '<div class="mkpad"><div class="seg mkwho" role="group" aria-label="Show">' + [["fa", "Free agents"], ["all", "All players"]].map(function (o) {
+      return btn("mkwho", "", ' data-v="' + o[0] + '" aria-pressed="' + ((all ? "all" : "fa") === o[0]) + '"', o[1]);
+    }).join("") + "</div></div>";
+    out += '<div class="mkpad"><input id="mkq" type="search" placeholder="Search ' + what + '" autocomplete="off" value="' + esc(m.q) + '" aria-label="Search ' + what + '"></div>' + chips(S);
     if (m.fa.state === "error") return out + '<div class="card hl"><b>Couldn’t read MFL’s free agents.</b>' + btn("mkretry", "btn blk", "", "Try again") + "</div>";
-    if (!list) return out + '<div class="mu ctr sm">Loading free agents…</div>';
-    if (!list.length) return out + '<div class="mu ctr sm">No free agents match.</div>';
+    if (!list) return out + '<div class="mu ctr sm">Loading ' + what + "…</div>";
+    if (!list.length) return out + '<div class="mu ctr sm">No ' + what + " match.</div>";
     var n = PAGE * (m.more + 1);
     return out + sortRow(S) + seasonNote(S) + '<div class="card rows mkl">' + sorts(S) + list.slice(0, n).map(function (x) { return row(S, x); }).join("") + "</div>" +
-      (list.length > n ? btn("mkmore", "btn blk", "", "Show " + Math.min(PAGE, list.length - n) + " more") : "") + '<div class="mu ctr sm">' + list.length + " free agents</div>";
+      (list.length > n ? btn("mkmore", "btn blk", "", "Show " + Math.min(PAGE, list.length - n) + " more") : "") + '<div class="mu ctr sm">' + list.length + " " + (all ? (list.length === 1 ? "player" : "players") : "free agents") + "</div>";
   }
   function pickLine(S, p) {
     var x = info(S, p.add_pid), d = p.drop_pid ? (S.model && S.model.byId[p.drop_pid]) : null;

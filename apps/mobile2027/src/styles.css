@@ -630,6 +630,8 @@ button.btnrow{cursor:pointer}
 .mkup{color:var(--ok);font-weight:700;font-size:12px}
 /* D5 (Keith 2026-11-30 "wrap"): every position chip in view, two rows on a phone; supersedes the 11-18 sideways scroll */
 .mkchips{display:flex;flex-wrap:wrap;gap:6px;padding:4px 0 8px}
+.mkwho{margin:2px 0 6px}
+.mkown{color:var(--tx);font-weight:600}
 .chipb{flex:0 0 auto;min-height:36px;min-width:44px;padding:0 12px;border-radius:999px;border:1px solid var(--bd);background:transparent;color:var(--tx);font-size:13px}
 .chipb[aria-pressed="true"]{background:var(--ac);border-color:var(--ac);color:var(--on);font-weight:700}
 .mkseg{margin:0 0 8px}

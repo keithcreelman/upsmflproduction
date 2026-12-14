@@ -2058,6 +2058,7 @@
     var m = S.mk, M = MK(), bs = m.bs, i = el && el.getAttribute ? parseInt(el.getAttribute("data-i"), 10) : NaN, pid = el && el.getAttribute ? el.getAttribute("data-pid") : null;
     if (act === "mksub") { if (v === "find" || v === "bids" || (S.rs && (v === "news" || v === "depth"))) { if (!m.busy) { m.delAsk = 0; m.clearAsk = false; } m.sub = v; render(true); fdTop(); if (v === "bids" && mkStale("pend")) mkPending(); if (v === "news") rsNews(false); if (v === "depth") rsDepthView(false); } }
     else if (act === "mkpos") { m.pos = v; m.more = 0; render(true); }
+    else if (act === "mkwho") { if (v === "fa" || v === "all") { m.who = v; m.more = 0; render(true); } }
     else if (act === "mksort") { if (/^(proj|pts|ppg|added)$/.test(v)) { m.sort = v; m.more = 0; render(true); } }
     else if (act === "mkmore") { m.more++; render(true); }
     else if (act === "mkretry") loadMarket(true);
