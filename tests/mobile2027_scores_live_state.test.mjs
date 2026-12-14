@@ -42,6 +42,23 @@ test("\"has ball\": only from a fresh ESPN read of a game in progress; MFL's pos
   t.equal(SC.hasBall(S(), P({ nfl: "NEP" }), NOW), false, "another club");
 });
 
+// Keith 2026-12-13: "Has the ball doesn't make sense for a defender. So it should show the opposite."
+test("a defender's tag is the opposite: \"defending\" while the other club has the ball, nothing while his own club has it", () => {
+  const LB = (o) => P(Object.assign({ name: "Alex Singleton", pos: "LB" }, o || {}));
+  t.equal(SC.ballSide(S(), P(), NOW), "own"); t.equal(SC.ballSide(S({ poss: "MIA" }), P(), NOW), "opp");
+  t.equal(SC.ballSide(S({ poss: "none" }), P(), NOW), "", "neither flagged (a kickoff): not confirmed, so nothing");
+  t.equal(SC.ballTag(S(), LB(), NOW), null, "DEN has the ball: the DEN linebacker shows nothing");
+  t.equal(SC.ballTag(S({ poss: "MIA" }), LB(), NOW).text, "defending", "MIA has the ball: the DEN linebacker is defending");
+  t.equal(SC.ballTag(S({ poss: "MIA" }), LB(), NOW).aria, "DEN is on defense");
+  ["DE", "DT", "DL", "CB", "S", "DB"].forEach((pos) => t.equal((SC.ballTag(S({ poss: "MIA" }), LB({ pos }), NOW) || {}).text, "defending", pos));
+  t.equal(SC.ballTag(S({ poss: "none" }), LB(), NOW), null, "neither flagged: nothing");
+  t.equal(SC.ballTag(S({ poss: "MIA", age: 95000 }), LB(), NOW), null, "an old read: nothing, same as has ball");
+  t.equal(SC.ballTag(S({ poss: "MIA" }), LB({ playing: false, done: true, gsr: 0 }), NOW), null, "final: nothing");
+  t.equal(SC.ballTag(S(), P({ pos: "QB" }), NOW).text, "has ball", "offense unchanged");
+  t.equal(SC.ballTag(S({ poss: "MIA" }), P({ pos: "QB" }), NOW), null, "offense: nothing while the other club has it");
+  t.equal(SC.ballTag(S(), P({ pos: "PK" }), NOW).text, "has ball", "kicker follows the offense");
+});
+
 test("the row: LIVE / FINAL beside the points, clock and score on the game line, a dash before kickoff, highlight only while live", () => {
   const st = (p, x) => SC.gameState(x || S(), p, NOW);
   t.equal(st(P()), "live"); t.equal(st(P({ playing: false, done: false, gsr: 3600, live: 0 })), "pre");

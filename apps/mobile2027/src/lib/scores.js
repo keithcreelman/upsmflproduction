@@ -157,14 +157,32 @@
   // #1543; the Test target today), only for a game ESPN reports in progress, and only while that read is under 90 s old (the Worker's fetched_at).
   // Without it (the Beta target), nothing shows. Individual involvement: no feed reports it, so never shown.
   var BALL_FRESH_MS = 90 * 1000;
-  function hasBall(S, p, now) {
-    if (!p || !p.playing) return false;
+  // Which side of the ball the player's club is on: "own" (his club has it), "opp" (the other club has it), or "" (not confirmed). Same rules as
+  // above: ESPN only, a game in progress, a read under 90 s old, and one team flagged. Neither flagged (a kickoff, a change of possession): "".
+  function ballSide(S, p, now) {
+    if (!p || !p.playing) return "";
     var e = S.sc && S.sc.espn, t = now || Date.now();
-    if (!e || e.state !== "ok" || Number(e.week) !== Number(week(S)) || !e.data || !Array.isArray(e.data.games)) return false;
+    if (!e || e.state !== "ok" || Number(e.week) !== Number(week(S)) || !e.data || !Array.isArray(e.data.games)) return "";
     var f = Date.parse(e.data.fetched_at || ""), at = isFinite(f) ? Math.min(f, e.at || f) : e.at;
-    if (!(t - at <= BALL_FRESH_MS)) return false;
-    var club = F.commonCode(p.nfl);
-    return e.data.games.some(function (g) { return g && g.state === "in" && (g.teams || []).some(function (x) { return x && F.commonCode(x.code) === club && x.possession === true; }); });
+    if (!(t - at <= BALL_FRESH_MS)) return "";
+    var club = F.commonCode(p.nfl), out = "";
+    e.data.games.forEach(function (g) {
+      if (out || !g || g.state !== "in") return;
+      var ts = g.teams || [], mine = ts.filter(function (x) { return x && F.commonCode(x.code) === club; })[0];
+      if (!mine) return;
+      if (mine.possession === true) out = "own";
+      else if (ts.some(function (x) { return x && x !== mine && x.possession === true; })) out = "opp";
+    });
+    return out;
+  }
+  function hasBall(S, p, now) { return ballSide(S, p, now) === "own"; }
+  // Keith 2026-12-13: "Has the ball doesn't make sense for a defender. So it should show the opposite." A defensive player (DL, LB, DB) is on
+  // the field when the OTHER club has the ball, so his tag reads "defending" then, and nothing while his own club has it. Offense, K and P: "has ball".
+  var DEF_POS = { DE: 1, DT: 1, NT: 1, DL: 1, LB: 1, OLB: 1, ILB: 1, MLB: 1, CB: 1, S: 1, SS: 1, FS: 1, DB: 1 };
+  function ballTag(S, p, now) {
+    var side = ballSide(S, p, now), club = F.commonCode(p && p.nfl || "FA");
+    if (p && DEF_POS[String(p.pos || "").toUpperCase()]) return side === "opp" ? { text: "defending", aria: club + " is on defense" } : null;
+    return side === "own" ? { text: "has ball", aria: club + " has the ball" } : null;
   }
 
   // ---- Home: the Live scoring card ----
@@ -449,7 +467,7 @@
     // OT is live (tied at 0:00); End Q4 is a 0 clock not yet confirmed over: its own muted label, no highlight, never FINAL
     var tagH = on ? '<small class="scst lv">Live</small>' : st === "final" ? '<small class="scst fn">Final</small>' : st === "end" ? '<small class="scst en">End Q4</small>' : "";
     var num = '<span class="scnum">' + ptsBtn(p, unplayed(S, p) ? "scpre" : "", unplayed(S, p)) + tagH + '<small class="mu">' + pj + "</small></span>";
-    var ball = hasBall(S, p) ? ' <span class="scball" aria-label="' + esc(club + " has the ball") + '">has ball</span>' : "";
+    var bt = ballTag(S, p), ball = bt ? ' <span class="scball" aria-label="' + esc(bt.aria) + '">' + bt.text + "</span>" : "";
     var info = '<span class="in">' + nm + '<small class="mu">' + esc(posText(p.pos) + " · " + club) + ball + '</small><small class="mu">' + esc(nflLine(S, p)) + "</small></span>";
     return '<div class="scs ' + lr + (on ? " on lv" : "") + '">' + (lr === "l" ? info + num : num + info) + "</div>";
   }
@@ -920,5 +938,5 @@
     });
   }
 
-  return { lineupLive: lineupLive, noteFinalsNow: noteFinalsNow, week: week, pastWeek: pastWeek, ptsMap: ptsMap, ptsText: ptsText, tierText: tierText, nflRecords: records, parseNfl: parseNfl, mergeNfl: mergeNfl, parseStand: parseStand, pairs: pairs, nflLine: nflLine, clock: clock, hasBall: hasBall, gameState: gameState, noteFinals: noteFinals, muState: muState, muOutcome: muOutcome, statLines: statLines, layer: layer, fresh: fresh, home: home, card: card, screen: screen, body: body, viewFid: viewFid, opponents: opponents, ctx: ctx, blocks: blocks, tally: tally, divName: divName, anyLive: anyLive, anyYet: anyYet, stateLine: stateLine, short: short };
+  return { ballSide: ballSide, ballTag: ballTag, lineupLive: lineupLive, noteFinalsNow: noteFinalsNow, week: week, pastWeek: pastWeek, ptsMap: ptsMap, ptsText: ptsText, tierText: tierText, nflRecords: records, parseNfl: parseNfl, mergeNfl: mergeNfl, parseStand: parseStand, pairs: pairs, nflLine: nflLine, clock: clock, hasBall: hasBall, gameState: gameState, noteFinals: noteFinals, muState: muState, muOutcome: muOutcome, statLines: statLines, layer: layer, fresh: fresh, home: home, card: card, screen: screen, body: body, viewFid: viewFid, opponents: opponents, ctx: ctx, blocks: blocks, tally: tally, divName: divName, anyLive: anyLive, anyYet: anyYet, stateLine: stateLine, short: short };
 });
