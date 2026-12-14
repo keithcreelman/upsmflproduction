@@ -97,7 +97,7 @@ function boot(opts = {}) {
       { gameSecondsRemaining: W.schedFinal ? "0" : "1200", team: [{ id: "BUF", score: W.schedFinal ? "21" : "14", isHome: "0" }, { id: "KCC", score: W.schedFinal ? "17" : "10", isHome: "1" }] },
       { gameSecondsRemaining: W.schedFinal ? "0" : "3600", team: [{ id: "CLE", score: W.schedFinal ? "13" : "", isHome: "1" }, { id: "PIT", score: W.schedFinal ? "20" : "", isHome: "0" }] }] } });
     if (p === "/api/mfl-export" && T === "leagueStandings") return answer(200, { leagueStandings: { franchise: [{ id: "0010", h2hw: "7", h2hl: "4" }, { id: "0003", h2hw: "4", h2hl: "7" }, { id: "0002", h2hw: "6", h2hl: "5", h2ht: "1" }] } });
-    if (p === "/api/mfl-export" && T === "liveScoring") { W.liveReads.push(u.searchParams.get("W") + "|" + u.searchParams.get("DETAILS")); return W.liveFail ? answer(503, { ok: false }) : answer(200, W.live); }
+    if (p === "/api/mfl-export" && T === "liveScoring") { W.liveReads.push(u.searchParams.get("W") + "|" + u.searchParams.get("DETAILS")); if (W.liveHang) { W.liveHang--; return new Promise(() => {}); } return W.liveFail ? answer(503, { ok: false }) : answer(200, W.live); }
     if (p === "/api/lineup-matchups") return answer(200, { week: u.searchParams.get("W"), ...(opts.finished ? { season: { lastCompleteWeek: LAST_COMPLETE } } : {}), matchups: {
       PIT: { opp: "DEN", isHome: true, kickoff: 1795650000, rushDefRank: 9, passDefRank: 12, status: "final" }, DEN: { opp: "PIT", isHome: false, kickoff: 1795650000, rushDefRank: 4, passDefRank: 21, status: "final" },
       WAS: { opp: "NYG", isHome: false, kickoff: 1795716000, rushDefRank: 15, passDefRank: 30, status: "scheduled" }, NYG: { opp: "WAS", isHome: true, kickoff: 1795716000, rushDefRank: 25, passDefRank: 3, status: "scheduled" },
@@ -695,6 +695,36 @@ test("Bench folds away, All-Play by live and by projection, and the team picker"
   const h = a.html(), ch = [...h.matchAll(/data-act="scmu" data-v="([0-9|]+)"/g)].map((m) => m[1]);
   t.deepEqual(ch, ["0003|0002", "0003|0010"], "Gride's games, Gride on the left"); t.match(h, /class="scg on" data-act="scmu" data-v="0003\|0002"/);
   t.match(text(h), /Gride 4-7 · 1 left · 30 min 18\.0 Proj 22\.5 Live CBP 6-5-1/);
+});
+
+// Keith 2026-12-10 "I think live scoring on 2.0 isn't refreshing automatically": one live-scoring read that never answered
+// (a phone that locked or changed networks mid-read) left Scores waiting on it for good; no refresh was asked again until a reload.
+test("Live refresh survives a read that never answers: the read gives up, the next refresh is asked; a read out past 45 s is asked again; a failed read retries", async () => {
+  // 1. the read gives up (cfg.readLimitMs, 20 s live) and the 30 s refresh is set again
+  const a = await boot2(); await a.click({ "data-act": "nav", "data-v": "home" }); await tick(40);
+  const reads0 = a.W.liveReads.length; t.ok(reads0 >= 1, "a first live-scoring read");
+  a.ctx.UPS2027_CONFIG.readLimitMs = 40; a.W.liveHang = 1;
+  const n0 = a.W.timers.filter((x) => x === 30000).length;
+  a.W.skew += 31000; await a.wake();   // the refresh comes due: this read hangs
+  t.equal(a.W.liveReads.length, reads0 + 1, "the refresh asked");
+  await new Promise((r) => setTimeout(r, 80)); await tick(40);
+  t.ok(a.W.timers.filter((x) => x === 30000).length > n0, "the hung read gave up and the 30 s refresh is set again");
+  a.W.skew += 31000; await a.wake();
+  t.equal(a.W.liveReads.length, reads0 + 2, "and the next refresh is asked");
+  t.match(text(a.html()), /Live scoring/, "the card is still there");
+
+  // 2. without the read's own limit, a read out for more than 45 s is asked again anyway
+  const b = await boot2(); await b.click({ "data-act": "nav", "data-v": "home" }); await tick(40);
+  const r0 = b.W.liveReads.length; b.W.liveHang = 1;
+  b.W.skew += 31000; await b.wake(); t.equal(b.W.liveReads.length, r0 + 1, "the read that hangs");
+  b.W.skew += 20000; await b.wake(); t.equal(b.W.liveReads.length, r0 + 1, "under 45 s: still waited on, not asked twice");
+  b.W.skew += 30000; await b.wake(); t.equal(b.W.liveReads.length, r0 + 2, "past 45 s: asked again (before this fix: never, until a reload)");
+  await b.click({ "data-act": "nav", "data-v": "team" }); await b.click({ "data-act": "nav", "data-v": "home" }); await tick(40);
+  t.match(text(b.html()), /vs Gride/, "scores still on Home");
+
+  // 3. a failed read with nothing on screen is asked again in a minute, not left until Try again
+  const c = await boot2({ liveFail: true }); await c.click({ "data-act": "nav", "data-v": "home" }); await tick(40);
+  t.ok(c.W.timers.includes(60000), "a failed read: check again in 60 s");
 });
 
 test("Refresh: every 30 s while a game is live and a screen with points is up (Team › Lineup included); none elsewhere on Team, none once every game is final", async () => {

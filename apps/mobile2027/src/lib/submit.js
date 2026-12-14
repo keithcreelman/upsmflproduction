@@ -66,6 +66,17 @@
   }
   function readJson(r) { return r.text().then(function (t) { var j = null; try { j = JSON.parse(t); } catch (e) { j = null; } return { status: r.status, ok: r.ok, body: j, ledger: r.headers.get("x-ups-ledger-state") || "" }; }); }
   function getJson(url) { return send(url, { method: "GET", mode: "cors", credentials: "omit", cache: "no-store", redirect: "error" }).then(readJson); }
+  // Live scoring (Keith 2026-12-10 "live scoring isn't refreshing"): a read that never answers (a phone that locked or changed
+  // networks mid-read) left Scores waiting on it for good, so no refresh was ever asked again until the page reloaded.
+  // The refresh reads give up after READ_LIMIT_MS (the answer and its body both), like the data.js reads (25 s); the caller then asks again.
+  var READ_LIMIT_MS = 20000;
+  function getJsonTimed(url, cfg) {
+    var ms = cfg && cfg.readLimitMs != null ? Number(cfg.readLimitMs) : READ_LIMIT_MS;   // cfg.readLimitMs: tests only
+    var ctl = typeof AbortController === "function" ? new AbortController() : null, timer = null;
+    var limit = new Promise(function (res, rej) { timer = setTimeout(function () { if (ctl) ctl.abort(); rej(new Error("Timed out")); }, ms); });
+    var read = send(url, { method: "GET", mode: "cors", credentials: "omit", cache: "no-store", redirect: "error", signal: ctl ? ctl.signal : undefined }).then(readJson);
+    return Promise.race([read, limit]).then(function (r) { clearTimeout(timer); return r; }, function (e) { clearTimeout(timer); throw e; });
+  }
 
   // Whose team this sign-in is: MFL's answer through the worker. No sign-in, or no team in this league, is "signed out".
   function whoami(cfg) {
@@ -276,11 +287,11 @@
   // Lineup impact reads (no sign-in): MFL's projections for one week. (Season points come from the finished weeks, lib/tabviews.js seasonTable.)
   function weekProj(cfg, w) { return getJson(address(cfg, "/api/mfl-export", { TYPE: "projectedScores", YEAR: cfg.season, W: w, JSON: 1 })); }
   // Scores R15 (Keith 2026-11-28): MFL's live scoring for one week (every team's starters, points and game clock), the read the current phone app's scoreboard makes
-  function liveScoring(cfg, w) { return getJson(address(cfg, "/api/mfl-export", { TYPE: "liveScoring", YEAR: cfg.season, W: w, DETAILS: 1, JSON: 1 })); }
+  function liveScoring(cfg, w) { return getJsonTimed(address(cfg, "/api/mfl-export", { TYPE: "liveScoring", YEAR: cfg.season, W: w, DETAILS: 1, JSON: 1 }), cfg); }
   // Scores R15 (Keith 2026-11-28): the stat lines behind one player's points for a week (MFL's Detailed Results, as the current app's scoreboard reads it)
   function detailed(cfg, pid, w) { return getJson(address(cfg, "/api/mfl-detailed", { YEAR: cfg.season, P: pid, W: w })); }
   // Scores batch A (Keith 2026-11-28 "A"): each NFL game's score for the week, and the league's head-to-head records
-  function nflSchedule(cfg, w) { return getJson(address(cfg, "/api/mfl-export", { TYPE: "nflSchedule", YEAR: cfg.season, W: w, JSON: 1 })); }
+  function nflSchedule(cfg, w) { return getJsonTimed(address(cfg, "/api/mfl-export", { TYPE: "nflSchedule", YEAR: cfg.season, W: w, JSON: 1 }), cfg); }
   function standings(cfg) { return getJson(address(cfg, "/api/mfl-export", { TYPE: "leagueStandings", YEAR: cfg.season, JSON: 1 })); }
   function threeDetail(cfg, fid, id) { if (!token()) return Promise.resolve({ ok: false, status: 401, body: null }); return getJson(address(cfg, "/api/trades/3way", threeParams(cfg, fid, { id: String(id), _: Date.now() }))); }
   // A counter (the classic app's COUNTER): the worker declines offer `tradeId` on MFL and sends `body` (the builder's offer) back to the team that made it.
