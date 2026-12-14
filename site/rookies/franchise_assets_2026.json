@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated_at_utc": "2026-12-13T01:34:18.977380+00:00",
+    "generated_at_utc": "2026-12-14T01:20:49.424002+00:00",
     "league_id": "74598",
     "year": "2026",
     "n_franchises": 12
@@ -1899,11 +1899,11 @@
           "taxi": false
         },
         {
-          "asset_id": "P_13163",
-          "display": "Chris Godwin",
-          "player_id": "13163",
+          "asset_id": "P_17333",
+          "display": "Darius Cooper",
+          "player_id": "17333",
           "position": "WR",
-          "nfl_team": "TBB",
+          "nfl_team": "PHI",
           "salary": 1000,
           "contract_year": 1,
           "contract_status": "Vet-WW",
@@ -2903,18 +2903,6 @@
           "taxi": false
         },
         {
-          "asset_id": "P_14080",
-          "display": "Devin Singletary",
-          "player_id": "14080",
-          "position": "RB",
-          "nfl_team": "NYG",
-          "salary": 4000,
-          "contract_year": 1,
-          "contract_status": "Vet-WW",
-          "roster_status": "ROSTER",
-          "taxi": false
-        },
-        {
           "asset_id": "P_16245",
           "display": "Jordan Battle",
           "player_id": "16245",
@@ -3056,6 +3044,18 @@
           "contract_year": 2,
           "contract_status": "Vet-MYM",
           "roster_status": "INJURED_RESERVE",
+          "taxi": false
+        },
+        {
+          "asset_id": "P_15749",
+          "display": "Isiah Pacheco",
+          "player_id": "15749",
+          "position": "RB",
+          "nfl_team": "DET",
+          "salary": 1000,
+          "contract_year": 1,
+          "contract_status": "Vet-WW",
+          "roster_status": "ROSTER",
           "taxi": false
         },
         {
@@ -3534,6 +3534,18 @@
           "taxi": false
         },
         {
+          "asset_id": "P_17379",
+          "display": "Easton Mascarenas-Arnold",
+          "player_id": "17379",
+          "position": "LB",
+          "nfl_team": "CLE",
+          "salary": 4000,
+          "contract_year": 1,
+          "contract_status": "Vet-WW",
+          "roster_status": "ROSTER",
+          "taxi": false
+        },
+        {
           "asset_id": "P_14227",
           "display": "Mitch Wishnowsky",
           "player_id": "14227",
@@ -3626,18 +3638,6 @@
           "salary": 2000,
           "contract_year": 2,
           "contract_status": "Rookie-Draft",
-          "roster_status": "ROSTER",
-          "taxi": false
-        },
-        {
-          "asset_id": "P_16664",
-          "display": "Jeremiah Trotter Jr.",
-          "player_id": "16664",
-          "position": "LB",
-          "nfl_team": "PHI",
-          "salary": 2000,
-          "contract_year": 1,
-          "contract_status": "Vet-WW",
           "roster_status": "ROSTER",
           "taxi": false
         },
@@ -4666,7 +4666,7 @@
           "salary": 2000,
           "contract_year": 1,
           "contract_status": "Rookie-Draft",
-          "roster_status": "INJURED_RESERVE",
+          "roster_status": "ROSTER",
           "taxi": false
         },
         {
@@ -4675,18 +4675,6 @@
           "player_id": "14412",
           "position": "LB",
           "nfl_team": "DEN",
-          "salary": 1000,
-          "contract_year": 1,
-          "contract_status": "Vet-FAA",
-          "roster_status": "ROSTER",
-          "taxi": false
-        },
-        {
-          "asset_id": "P_10266",
-          "display": "Cameron Heyward",
-          "player_id": "10266",
-          "position": "DT",
-          "nfl_team": "PIT",
           "salary": 1000,
           "contract_year": 1,
           "contract_status": "Vet-FAA",
