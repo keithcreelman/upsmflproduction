@@ -9,6 +9,7 @@
 // The real route runs here against a fake D1, a fake MFL calendar, a fake GitHub store for the sent log and a fake
 // Discord, on a fake clock. Nothing leaves the process. The 2027 calendar values below are test values shaped like the
 // production /api/league-events rows for 2027 (read 2026-12-15); they are not read from production.
+import { existsSync } from "node:fs";
 import { makeD1 } from "./fixtures/d1_sqlite.mjs";
 import { t, test, run } from "./fixtures/mini_test.mjs";
 await import("./fixtures/register_md_loader.mjs");
@@ -66,23 +67,27 @@ const CAL_2026 = {
 };
 
 let CHANNEL = 700;
-function league(cfg) {
+function league(cfg, { unreadableCalendar = false } = {}) {
   CHANNEL += 1;
   GH.clear(); POSTS = []; TRADE_EVENTS = [];
   const db = makeD1({});
   db.raw.exec("CREATE TABLE ups_settings (key TEXT PRIMARY KEY, value TEXT, updated_at TEXT)");
   if (cfg) db.raw.prepare("INSERT INTO ups_settings (key, value, updated_at) VALUES ('auction_calendar', ?, '2026-12-01T00:00:00Z')").run(JSON.stringify(cfg));
-  const env = { UPS_MFL_DB: db, COMMISH_API_KEY: "admin", MFL_COOKIE: "COMMISH", DISCORD_BOT_TOKEN: "bot",
-    DISCORD_REMINDER_CHANNEL_ID: String(CHANNEL), GITHUB_PAT: "pat", DISCORD_DM_USER_IDS: "" };
-  const sweep = async (year) => {
-    const res = await worker.fetch(new Request(`https://w.test/admin/deadline-reminders/run?APIKEY=admin&L=74598&YEAR=${year}`,
-      { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ spacing_seconds: 0 }) }),
+  // A D1 that fails every query, as D1 did live on 2026-08-05 ("exceeded its CPU time limit [code: 7429]").
+  const brokenDb = { prepare() { throw new Error("D1_ERROR: exceeded its CPU time limit [code: 7429]"); } };
+  const env = { UPS_MFL_DB: unreadableCalendar ? brokenDb : db, COMMISH_API_KEY: "admin", MFL_COOKIE: "COMMISH", DISCORD_BOT_TOKEN: "bot",
+    DISCORD_REMINDER_CHANNEL_ID: String(CHANNEL), DISCORD_REMINDER_TEST_CHANNEL_ID: String(CHANNEL + 5000), GITHUB_PAT: "pat", DISCORD_DM_USER_IDS: "" };
+  const call = async (path, year, body) => {
+    const res = await worker.fetch(new Request(`https://w.test${path}?APIKEY=admin&L=74598&YEAR=${year}`,
+      { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
       env, { waitUntil() {}, passThroughOnException() {} });
     const text = await res.text();
     let j = null; try { j = JSON.parse(text); } catch (_) {}
     return { status: res.status, json: j, text };
   };
-  return { sweep };
+  const sweep = (year) => call("/admin/deadline-reminders/run", year, { spacing_seconds: 0 });
+  const testSend = (year, eventKey, reminderCode) => call("/admin/deadline-reminders/test-discord", year, { event_key: eventKey, reminder_code: reminderCode });
+  return { sweep, testSend };
 }
 const titles = () => POSTS.map((p) => p.embed.title);
 
@@ -138,15 +143,105 @@ test("2027 trade deadline: date and time come from MFL's 2027 calendar, as in 20
   t.match(POSTS[0].embed.description, /^Wednesday, November 24, 2027 at 8:15 PM ET\n/);
 });
 
-test("League Calendar still saved for 2026: no 2027 date is guessed, nothing sends, and the sweep fails loudly naming the undated events", async () => {
+// With #1677 merged, the tag / rookie-extension reminder takes the one May rule (Thursday before Memorial Day) whatever
+// either calendar holds, so it has a 2027 date even when the League Calendar has none. Without #1677 that event is
+// undated like the rest. Both are checked, so this file passes in either merge order.
+const MAY_RULE_IN_TREE = existsSync(new URL("../worker/src/may_deadline.js", import.meta.url));
+const REST = ["rookie_draft", "cut_deadline", "free_agent_auction", "contract_deadline"];
+const expectOnlyMayRuleOrNothing = (r, label) => {
+  t.ok(!POSTS.some((p) => /2026/.test(p.embed.description || "")), label + ": no reminder states a 2026 date: " + titles().join(", "));
+  if (MAY_RULE_IN_TREE) {
+    t.equal(r.status, 200, label + ": " + r.text.slice(0, 300));
+    t.deepEqual(titles(), ["Reminder: Expiring Rookie Extensions + Tag Deadline in 1 Week"], label + ": only the May-rule event has a date");
+    t.match(POSTS[0].embed.description, /^Thursday, May 27, 2027 at 11:59 PM ET\n/);
+  } else {
+    t.equal(POSTS.length, 0, label + ": nothing sends: " + titles().join(", "));
+    t.equal(r.json.ok, false, label);
+  }
+};
+
+test("League Calendar still saved for 2026: no 2027 date is guessed or carried over; the undated events are named", async () => {
   const L = league(CAL_2026);
   at("2027-05-20T09:05:00-04:00");
   const r = await L.sweep(2027);
-  t.equal(POSTS.length, 0, "no reminder with a 2026 date or a guessed date: " + titles().join(", "));
+  expectOnlyMayRuleOrNothing(r, "saved for 2026");
+  if (!MAY_RULE_IN_TREE) {
+    t.equal(r.status, 400, r.text.slice(0, 300));
+    t.match(r.json.error, /No reminder dates set for season 2027/);
+  }
+  t.deepEqual(r.json.undated_events, MAY_RULE_IN_TREE ? REST : ["rookie_extensions_and_tags", ...REST]);
+  t.deepEqual(r.json.out_of_season_events, []);
+  t.equal(r.json.calendar_read_error, "");
+});
+
+test("League Calendar saved with NO season and 2026 dates: those dates are not 2027 dates — ignored and named (review finding 1)", async () => {
+  const L = league({ faa: CAL_2026.faa });
+  at("2027-05-20T09:05:00-04:00");
+  const r = await L.sweep(2027);
+  expectOnlyMayRuleOrNothing(r, "no season");
+  const out = r.json.out_of_season_events.map((x) => x.event_key);
+  t.deepEqual(out, MAY_RULE_IN_TREE ? REST : ["rookie_extensions_and_tags", ...REST], JSON.stringify(r.json.out_of_season_events));
+  t.ok(r.json.out_of_season_events.every((x) => x.deadline_date_et.startsWith("2026-")));
+  t.deepEqual(r.json.undated_events, []);
+});
+
+test("a 2027 League Calendar with one mistyped year: that event is ignored and named, the rest send", async () => {
+  const L = league({ season: "2027", faa: { ...CAL_2027.faa, contract_deadline_at: "2026-09-05T23:59" } });
+  at("2027-07-24T09:05:00-04:00");
+  await L.sweep(2027);
+  // (the cut deadline's 1-week reminder, due 7-21, catches up truthfully labeled with the 4 days left)
+  t.deepEqual(titles(), ["Reminder: Auction Cut Deadline in 4 Days", "Reminder: Free Agent Auction Opens in 1 Week"], "the correctly dated events still send");
+  at("2027-08-29T09:05:00-04:00");
+  const r = await L.sweep(2027);
+  t.equal(r.status, 200, r.text.slice(0, 300));
+  t.equal(POSTS.length, 2, "no contract reminder for a 2026 date: " + titles().join(", "));
+  t.deepEqual(r.json.out_of_season_events, [{ event_key: "contract_deadline", deadline_date_et: "2026-09-05" }]);
+});
+
+test("League Calendar unreadable (D1 fault): reported as calendar_read_error, not as 'no date set'; next readable tick sends (review finding 2)", async () => {
+  const L = league(CAL_2027, { unreadableCalendar: true });
+  at("2027-05-20T09:05:00-04:00");
+  const r = await L.sweep(2027);
+  expectOnlyMayRuleOrNothing(r, "unreadable");
+  t.match(r.json.calendar_read_error, /7429/);
+  if (!MAY_RULE_IN_TREE) {
+    t.equal(r.status, 503, r.text.slice(0, 300));
+    t.match(r.json.error, /League Calendar could not be read/);
+    t.equal(r.json.retryable, true);
+  }
+  const L2 = league(CAL_2027);
+  at("2027-05-20T10:05:00-04:00");
+  const r2 = await L2.sweep(2027);
+  t.equal(r2.status, 200, r2.text.slice(0, 300));
+  t.deepEqual(titles(), ["Reminder: Expiring Rookie Extensions + Tag Deadline in 1 Week"]);
+});
+
+test("test-discord for an event with no 2027 date: a clear 400 naming it, not 'Could not resolve reminder entry' (review finding 4)", async () => {
+  const L = league({ season: "2027", faa: { ...CAL_2027.faa, contract_deadline_at: "" } });
+  at("2027-05-01T10:00:00-04:00");
+  const r = await L.testSend(2027, "contract_deadline", "one_week");
   t.equal(r.status, 400, r.text.slice(0, 300));
-  t.equal(r.json.ok, false);
-  t.match(r.json.error, /No reminder dates set for season 2027/);
-  t.deepEqual(r.json.undated_events, ["rookie_extensions_and_tags", "rookie_draft", "cut_deadline", "free_agent_auction", "contract_deadline"]);
+  t.equal(r.json.error, "event_has_no_date_for_season");
+  t.ok(r.json.undated_events.includes("contract_deadline"));
+  t.equal(POSTS.length, 0);
+  const ok = await L.testSend(2027, "free_agent_auction", "one_week");
+  t.equal(ok.status, 200, ok.text.slice(0, 300));
+  t.equal(POSTS.length, 1);
+  t.equal(POSTS[0].channel, String(CHANNEL + 5000), "the test channel, never the league channel");
+  t.match(POSTS[0].embed.description, /^Saturday, July 31, 2027 at 12:00 PM ET\n/);
+});
+
+test("trade deadline withheld and nothing else dated: the 400 says the trade reminder was withheld too (review finding 5)", async () => {
+  const L = league(null);
+  TRADE_EVENTS = [];
+  at("2027-11-17T09:05:00-05:00");
+  const r = await L.sweep(2027);
+  t.equal(r.json.trade_deadline_reminder_withheld, true, r.text.slice(0, 300));
+  t.equal(POSTS.length, 0, "nothing due in November");
+  if (!MAY_RULE_IN_TREE) {
+    t.equal(r.status, 400, r.text.slice(0, 300));
+    t.deepEqual(r.json.undated_events, ["rookie_extensions_and_tags", ...REST], "the five League Calendar events");
+  }
 });
 
 test("a 2027 calendar with some dates blank: the dated events send, the blank ones are listed, none gets a guessed date", async () => {
@@ -158,7 +253,7 @@ test("a 2027 calendar with some dates blank: the dated events send, the blank on
   t.deepEqual(r.json.undated_events, ["cut_deadline", "contract_deadline"]);
 });
 
-test("2026 is unchanged: the recorded 2026 rows still drive a 2026 sweep (a late 24-hour contract reminder on 9-05)", async () => {
+test("2026 is unchanged: with the 2026 League Calendar, the 24-hour contract reminder on 9-05 states its time", async () => {
   const L = league(CAL_2026);
   at("2026-09-05T09:05:00-04:00");
   const r = await L.sweep(2026);
@@ -166,6 +261,15 @@ test("2026 is unchanged: the recorded 2026 rows still drive a 2026 sweep (a late
   t.deepEqual(titles(), ["Reminder: Contract Deadline in 24 Hours"]);
   t.match(POSTS[0].embed.description, /^Sunday, September 6, 2026 at 11:59 PM ET\n/);
   t.deepEqual(r.json.undated_events, []);
+});
+
+test("2026 with NO League Calendar row: the recorded 2026 dates still send (the hardcoded row is the fallback)", async () => {
+  const L = league(null);
+  at("2026-09-05T09:05:00-04:00");
+  const r = await L.sweep(2026);
+  t.equal(r.status, 200, r.text.slice(0, 300));
+  t.deepEqual(titles(), ["Reminder: Contract Deadline in 24 Hours"]);
+  t.match(POSTS[0].embed.description, /^Sunday, September 6, 2026 at 9:00 PM ET\n/);
 });
 
 await run("deadline_reminders_any_season");
