@@ -1035,7 +1035,7 @@ const ROOKIE = { id: "15000", name: "Test Rookie", fid: "0003", franchise: "Grid
   rookieOptionDeadlineSeason: 2027, rookieOptionBaseSalary: 15000, rookieOptionYearSalary: 20000 };
 async function rookieOptionPayloads() {
   const text = (v) => String(v == null ? "" : v).trim(), int = (v) => Number.parseInt(v, 10) || 0;
-  // the pages' own K formatting (front_office.js fmtK without its "$", roster_workbench.js formatContractK)
+  // the same logic as the pages' K formatting (front_office.js fmtK without its "$", roster_workbench.js formatContractK); a copy, not their code
   const k = (v) => { const d = Math.round(Number(v) || 0); return d <= 0 ? "0K" : String(Math.round((d / 1000) * 10) / 10).replace(/\.0$/, "") + "K"; };
   const sent = {};
   const fo = vm.createContext({ window: { confirm: () => true }, console, safeInt: int, safeStr: text, fmtUSD: String, fmtK: (v) => `$${k(v)}`,
@@ -1084,6 +1084,26 @@ test("rookie option: the owner's request, as each page sends it (JSON and the fo
       t.equal(added(before, dbState(env)).length, 1, `${label}: the receipt is the only row`);
       t.equal(mfl.writes().length, 0, label); t.equal(sideEffects().length, 0, `${label}: ${JSON.stringify(sideEffects())}`);
     }
+  }
+});
+
+test("rookie option: one click, its form resend and a later click of the same request are ONE receipt with the first time; a changed request is its own", async () => {
+  for (const [page, payload] of Object.entries(await rookieOptionPayloads())) {
+    const { env, mfl } = fresh();
+    const first = await send(env, "/commish-contract-update", "&MFL_USER_ID=tok-O", payload);
+    const resend = await send(env, "/commish-contract-update", "&MFL_USER_ID=tok-O", payload, undefined, true);
+    await new Promise((r) => setTimeout(r, 15));
+    const later = await send(env, "/commish-contract-update", "&MFL_USER_ID=tok-O", { ...payload, submitted_at_utc: new Date().toISOString() });
+    for (const [label, r] of [["first", first], ["form resend", resend], ["later click", later]]) {
+      t.equal(r.json.code, "held_for_commissioner", `${page} ${label}: ${r.text.slice(0, 160)}`);
+      t.equal(r.json.received_at_utc, first.json.received_at_utc, `${page} ${label}: keeps the first time`);
+    }
+    t.equal(receipts(env).length, 1, `${page}: one receipt`);
+    const changed = await send(env, "/commish-contract-update", "&MFL_USER_ID=tok-O", { ...payload, contract_info: `${payload.contract_info} ` + "changed" });
+    t.notEqual(changed.json.received_at_utc, first.json.received_at_utc, page);
+    t.equal(receipts(env).length, 2, `${page}: a changed request is its own receipt`);
+    t.equal(receipts(env)[0].received_at_utc, first.json.received_at_utc, `${page}: the first receipt is untouched`);
+    t.equal(mfl.writes().length, 0, page);
   }
 });
 
