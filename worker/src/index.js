@@ -36223,6 +36223,30 @@ const mflToSleeper = {};
         },
       };
 
+      // THE EVENTS FOR ANY OTHER SEASON (2026-12-15, #1739 follow-up). The table above is 2026's record. For any season
+      // without a row, the reminders keep the same six events, wording and schedule, and take each DATE from the season's
+      // own source: the commissioner's League Calendar (ups_settings 'auction_calendar', saved for that season) and, for
+      // the trade deadline, MFL's calendar at send time. An event with no date for the season sends nothing and is listed
+      // as undated: a date is never guessed or carried over from another year. Before this, a season without a row had
+      // NO events, because the calendar can change an event's date but cannot add one, so all of 2027 would have sent
+      // no reminder ("No reminder calendar configured for season 2027" every hour).
+      const DEADLINE_REMINDER_EVENTS = Object.fromEntries(
+        Object.entries(DEADLINE_REMINDER_CALENDAR["2026"]).map(([eventKey, event]) => {
+          const { deadline_date_et, deadline_time_et, ...rest } = event;
+          return [eventKey, rest];
+        })
+      );
+      // Splits a built catalog into the events that have a date for the season and the event keys that don't.
+      const splitDatedReminderCatalog = (catalog) => {
+        const dated = [];
+        const undated = [];
+        for (const row of Array.isArray(catalog) ? catalog : []) {
+          if (/^\d{4}-\d{2}-\d{2}$/.test(safeStr(row && row.deadline_date_et))) dated.push(row);
+          else undated.push(safeStr(row && row.event_key));
+        }
+        return { dated, undated };
+      };
+
       const reminderCodeFromDays = (daysBefore) => {
         const days = safeInt(daysBefore, 0);
         if (days === 7) return "one_week";
@@ -36255,7 +36279,7 @@ const mflToSleeper = {};
 
       const deadlineReminderCatalogForSeason = (season, overrides = {}) => {
         const seasonKey = safeStr(season);
-        const raw = DEADLINE_REMINDER_CALENDAR[seasonKey] || {};
+        const raw = DEADLINE_REMINDER_CALENDAR[seasonKey] || DEADLINE_REMINDER_EVENTS;
         return Object.entries(raw).map(([eventKey, event]) => ({
           event_key: eventKey,
           title: safeStr((overrides[eventKey] && overrides[eventKey].title) || event.title),
@@ -57207,7 +57231,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         if (!tradeDeadlineResolved) {
           console.error(`[deadline-reminders] trade_deadline reminder WITHHELD for ${season}: MFL's calendar trade lock unresolved (${safeStr(tradeDeadlineResolution.upstream_error) || "unknown"}) — retried next sweep`);
         }
-        const catalog = deadlineReminderCatalogForSeason(season, {
+        const fullCatalog = deadlineReminderCatalogForSeason(season, {
           ...calendarOverrides,
           trade_deadline: {
             ...(calendarOverrides.trade_deadline || {}),
@@ -57215,8 +57239,13 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             deadline_time_et: safeStr(tradeDeadlineResolution.deadline_time_et),
           },
         }).filter((row) => tradeDeadlineResolved || safeStr(row.event_key) !== "trade_deadline");
+        // Events with no date for this season send nothing and are named here (and in the response), never guessed.
+        const { dated: catalog, undated: undatedEvents } = splitDatedReminderCatalog(fullCatalog);
+        if (undatedEvents.length) {
+          console.error(`[deadline-reminders] ${season}: no date set for ${undatedEvents.join(", ")} — those reminders cannot send until the League Calendar has the ${season} date`);
+        }
         if (!catalog.length) {
-          return jsonOut(400, { ok: false, error: `No reminder calendar configured for season ${season}` });
+          return jsonOut(400, { ok: false, error: `No reminder dates set for season ${season}`, undated_events: undatedEvents });
         }
         const eventKey = safeStr(body.event_key || body.eventKey || url.searchParams.get("event_key") || "contract_deadline");
         const reminderCode = safeStr(body.reminder_code || body.reminderCode || url.searchParams.get("reminder_code") || "one_week");
@@ -57416,7 +57445,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         if (!tradeDeadlineResolved) {
           console.error(`[deadline-reminders] trade_deadline reminder WITHHELD for ${season}: MFL's calendar trade lock unresolved (${safeStr(tradeDeadlineResolution.upstream_error) || "unknown"}) — retried next sweep`);
         }
-        const catalog = deadlineReminderCatalogForSeason(season, {
+        const fullCatalog = deadlineReminderCatalogForSeason(season, {
           ...calendarOverrides,
           trade_deadline: {
             ...(calendarOverrides.trade_deadline || {}),
@@ -57424,8 +57453,13 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
             deadline_time_et: safeStr(tradeDeadlineResolution.deadline_time_et),
           },
         }).filter((row) => tradeDeadlineResolved || safeStr(row.event_key) !== "trade_deadline");
+        // Events with no date for this season send nothing and are named here (and in the response), never guessed.
+        const { dated: catalog, undated: undatedEvents } = splitDatedReminderCatalog(fullCatalog);
+        if (undatedEvents.length) {
+          console.error(`[deadline-reminders] ${season}: no date set for ${undatedEvents.join(", ")} — those reminders cannot send until the League Calendar has the ${season} date`);
+        }
         if (!catalog.length) {
-          return jsonOut(400, { ok: false, error: `No reminder calendar configured for season ${season}` });
+          return jsonOut(400, { ok: false, error: `No reminder dates set for season ${season}`, undated_events: undatedEvents });
         }
         const tradeResolutionChanged = tradeDeadlineResolutionChanged(previousTradeDeadlineResolution, tradeDeadlineResolution);
         const tradeResolutionNotify = shouldNotifyTradeDeadlineResolution(
@@ -57544,6 +57578,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
           spacing_seconds: spacingSeconds,
           trade_deadline_resolution: tradeDeadlineResolution,
           trade_deadline_reminder_withheld: !tradeDeadlineResolved,
+          undated_events: undatedEvents,
           trade_deadline_resolution_changed: tradeResolutionChanged,
           trade_deadline_resolution_persisted: tradeResolutionPersist,
           trade_deadline_resolution_dm: resolutionDmResults,
