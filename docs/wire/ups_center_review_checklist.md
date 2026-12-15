@@ -47,6 +47,19 @@ A passing test count does not establish that every claim is true. The editorial 
   - the origin, holder and the deciding result are each stated;
   - rooting interests are derived from the slot rules (§6.2).
 
+- [ ] Matchup previews (§4.1), for every game in both brackets:
+  - expected legal lineups from one named snapshot, with likely and confirmed starters labeled;
+  - the effect of each key absence;
+  - where the game swings (QB, offense, IDP and kickers);
+  - each side's realistic score to beat and its path to it, with no waiver-wire advice;
+  - the 10th/50th/90th-percentile test from paired simulation results, with the model's limits in the packet;
+  - form for every team, bye teams included, with its drivers and a check of whether recent form predicts anything;
+  - earlier meetings only where they explain this week.
+- [ ] Final Discord pass (§5.1):
+  - quotes come from cleared channels, with the speaker, wording, time and reply context verified;
+  - claims are checked against the numbers;
+  - the packet lists the sources and every cut, with its reason.
+
 ## Rules and forecasts [editor + auto]
 - [ ] Seeding language uses All-Play, then points for. Tie and outright thresholds are separate. There is no invented fallback (§7.1).
 - [ ] One forecast snapshot, with its file named. If it differs from the repository model, say so (for example, a re-run under a ruling that is not yet in code; see #1740) (§7.3).

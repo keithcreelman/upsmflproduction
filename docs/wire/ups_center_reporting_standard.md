@@ -102,6 +102,21 @@ Season totals, recent form (name the window, such as "Weeks 11–13"), projectio
   - omit a value you cannot support.
 - **Don't rank trade importance by adding season points together** [editor].
 
+### 4.1 Matchup previews (Keith 2026-12-15; the standard for every preview game) [editor]
+Every game in a preview, in both brackets, gets the same depth. The reference is Keith's Week 15 Pure Greatness v Real Deal Creel matchup report.
+- **Start from expected legal lineups,** built from one recorded projection snapshot and MFL's starter limits, and from verified NFL roles. Name the snapshot's time.
+- **Likely is not confirmed.** Label which starters are confirmed and which are only expected. For each key questionable or doubtful starter, show what his absence changes in the expected score.
+- **Where the game swings:** QB, the rest of the offense, or IDP and kickers. Say which side owns each edge, with numbers.
+- **Each side's path to a win:** a realistic score to beat, and how that team's established starters get there. No waiver-wire spotlights or pickup advice.
+- **The percentile test.** Using the same snapshot, show what the underdog needs against the favorite's low (10th percentile), typical (50th) and high (90th) score. Say whether the upset usually takes a big underdog week, a poor favorite week, or both.
+  - Win odds, and claims about how often a path happens, come only from paired simulation results.
+  - State the model, its calibration and its limits in the reviewer packet.
+  - If the model can't support a claim, compare observed score ranges instead and say what has changed in the lineups.
+- **Form across both brackets, bye teams included.** Name the window (e.g. Weeks 12–14), say what drove each change (QB, offense, IDP; the players), and whether it is likely to repeat.
+  - Before the copy leans on hot or cold form, test it: how well does recent form predict next week compared with the season average and the projection? Report the result.
+  - A historical hot/cold comparison keeps its sample size visible.
+- **Earlier meetings** only when they explain something that matters this week. Everyone plays everyone several times.
+
 ## 5. Players, quotes and injuries
 
 - **Franchise at the time.** Verify every named player's franchise at the relevant week, including transaction timing [auto for "Player for Owner" and "Owner's bench" phrasings; editor otherwise].
@@ -122,6 +137,15 @@ Season totals, recent form (name the window, such as "Weeks 11–13"), projectio
   - Which replacement scored most is hindsight, so give the range across the legal replacements.
   - State the cost in points, head-to-head results and All-Play position, and its share of any decline [editor].
 - **Never infer an owner's motives.** A missing score is not proof of an injury or absence [editor].
+
+### 5.1 Final Discord pass (Keith 2026-12-15) [editor]
+Before the approval copy, read the latest league chatter once more.
+- **Look for** actual trash talk, predictions, receipts (a past boast or prediction the results now prove or disprove) and pick-holder rooting interests.
+- **Use them where they add something:** matchups, picks, Boomer, the trackers. If someone talked big, check the claim against the numbers and show what they would need to back it up.
+- **Verify** the speaker (Discord account → owner, from the repo mapping), exact wording, UTC time, channel and reply context. Quote from the message itself, never retyped. Use short exact substrings.
+- **Days and times in copy are Eastern.** Convert each message's UTC timestamp before writing "Monday night"; a late-evening ET message carries the next day's UTC date.
+- **Use only** channels cleared for the Wire. No private messages, personal shots, orphaned quotes, or material excluded before. Keep the bite on football decisions and claims.
+- **Reviewer packet:** for every quote used, and every strong candidate cut, list the message id, channel, speaker, time, reply context, and the reason it was kept or cut. Record the archive's freshness and how it was read.
 
 ## 6. Trades and picks
 
