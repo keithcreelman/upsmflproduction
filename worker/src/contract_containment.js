@@ -39,6 +39,26 @@ export function submissionKind({ path, body }) {
   return "";
 }
 
+/**
+ * The kind an OWNER's request is held under (a receipt), or "" (refused, nothing recorded). Every submission above, plus
+ * the 1st-round rookie option (canon §A1/§C6): both desktop pages send it as a MANUAL_CONTRACT_UPDATE with no kind of
+ * its own (source "front-office-[v2-]rookie-option-submit", status "ROPT" or "R-OPT"), so submissionKind() calls it a
+ * hand-written change and an owner was refused with no receipt. Only the owner path uses this: for the commissioner a
+ * rookie option stays a hand-written change, because the server runs no rookie-option checks and that is on file.
+ */
+export function ownerHeldKind({ path, body }) {
+  const known = submissionKind({ path, body });
+  if (known) return known;
+  const b = body || {};
+  const kind = s(b.submission_kind || b.submissionKind).toLowerCase();
+  const source = s(b.source || b.sourceTag);
+  const status = s(b.contract_status || b.contractStatus).toLowerCase();
+  if (kind === "rookie_option") return "rookie_option";
+  // A request that names some other kind (a hand-written change, a cleanup) is not a rookie option, whatever it carries.
+  if (!kind && (/\brookie-option\b/i.test(source) || /^r-?opt$/.test(status))) return "rookie_option";
+  return "";
+}
+
 export function isDryRun({ url, body }) {
   const b = body || {};
   return truthy(b.dry_run) || truthy(b.dryRun) || truthy(url.searchParams.get("dry_run") || url.searchParams.get("DRY_RUN"));
