@@ -1035,7 +1035,8 @@ const ROOKIE = { id: "15000", name: "Test Rookie", fid: "0003", franchise: "Grid
   rookieOptionDeadlineSeason: 2027, rookieOptionBaseSalary: 15000, rookieOptionYearSalary: 20000 };
 async function rookieOptionPayloads() {
   const text = (v) => String(v == null ? "" : v).trim(), int = (v) => Number.parseInt(v, 10) || 0;
-  const k = (v) => `${Math.round(int(v) / 1000)}K`;
+  // the pages' own K formatting (front_office.js fmtK without its "$", roster_workbench.js formatContractK)
+  const k = (v) => { const d = Math.round(Number(v) || 0); return d <= 0 ? "0K" : String(Math.round((d / 1000) * 10) / 10).replace(/\.0$/, "") + "K"; };
   const sent = {};
   const fo = vm.createContext({ window: { confirm: () => true }, console, safeInt: int, safeStr: text, fmtUSD: String, fmtK: (v) => `$${k(v)}`,
     LEAGUE_ID: "74598", SEASON: "2026", IS_DRY_RUN: false, EP_CONTRACT_UPDATE: () => "https://w/commish-contract-update", commishOverrideFor: () => false,
