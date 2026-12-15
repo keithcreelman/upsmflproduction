@@ -4182,16 +4182,9 @@ table.asw-table{font-size:13px}
       .then(function(r){ return r.ok ? r.json() : null; })
       .then(function(j){ splitsByGsis = (j && j.by_gsis) || {}; })
       .catch(function(){ splitsByGsis = {}; });
-    // PFF Route Separation — static 2025 export (Pages JSON), keyed by gsis_id.
-    // Loaded once; only populated for the rows that have a 2025 separation row.
-    var sepFetch = fetch("https://keithcreelman.github.io/upsmflproduction/stats_workbench/pff_separation_2025.json")
-      .then(function(r){ return r.ok ? r.json() : null; })
-      .then(function(j){
-        sepByGsis = {};
-        var arr = (j && j.players) || [];
-        for (var si = 0; si < arr.length; si++){ var p = arr[si]; if (p && p.gsis_id) sepByGsis[String(p.gsis_id)] = p; }
-      })
-      .catch(function(){ sepByGsis = {}; });
+    // Route Separation: no published data source. The column group stays
+    // defined but empty (sepByGsis = {}), so its cells render blank.
+    var sepFetch = Promise.resolve().then(function(){ sepByGsis = {}; });
     // Expected Fantasy Points — static 2025 export (Pages JSON), keyed by gsis_id.
     var xfpFetch = fetch("https://keithcreelman.github.io/upsmflproduction/stats_workbench/nfl_xfp_2025.json")
       .then(function(r){ return r.ok ? r.json() : null; })

@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""Aggregate PFF Route Separation Score into a per-player JSON for the Stats Workbench.
+"""Aggregate PFF Route Separation Score into a per-player JSON (local use only).
 
-Input  : data/misc_data/PFF_SeparationScore_2025.xlsx  (manual PFF export — per
+Input and output both stay in pipelines/etl/data/private/pff/ (git-ignored).
+They are not committed or published.
+
+Input  : PFF_SeparationScore_2025.xlsx  (manual PFF export — per
          (player, coverage_level) rows: avg_score = separation ABOVE/BELOW expected,
          routes_ran, percentile_score). PFF player_id only.
 Bridge : DynastyProcess db_playerids.csv (pff_id → mfl_id / gsis_id / position) —
          the same source that populates the D1 ff_player_ids table.
-Output : site/stats_workbench/pff_separation_<season>.json — one row per receiver
+Output : pff_separation_<season>.json — one row per receiver
          keyed by gsis_id + mfl_id, with routes-weighted OVERALL / MAN / ZONE
          separation scores and (within-pool) percentiles.
 
@@ -98,9 +101,9 @@ def pct_rank(values: dict[str, float], min_n: dict[str, int], thresh: int) -> di
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--xlsx", default="data/misc_data/PFF_SeparationScore_2025.xlsx")
+    ap.add_argument("--xlsx", default="pipelines/etl/data/private/pff/PFF_SeparationScore_2025.xlsx")
     ap.add_argument("--season", type=int, default=2025)
-    ap.add_argument("--out", default="site/stats_workbench/pff_separation_2025.json")
+    ap.add_argument("--out", default="pipelines/etl/data/private/pff/pff_separation_2025.json")
     args = ap.parse_args()
 
     xw = fetch_pff_crosswalk()
