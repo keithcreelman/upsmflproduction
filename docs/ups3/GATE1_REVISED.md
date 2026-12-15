@@ -1,6 +1,9 @@
-# UPS 3.0 · Design Gate 1, revised after rejection
+# UPS 3.0 · Design Gate 1, revised after rejection (REJECTED)
 
-**Status:** draft for Keith's review, 2026-12-15. Not approved. This is not Gate 2.
+> **REJECTED by Keith, 2026-12-15.** The "Ledger" direction is not approved. Keith: plain is not professional, dense is not sophisticated, and removing visual elements is not a design strategy. Kept for historical reference only. Do not build from it.
+> The initiative is renamed **UPS Desktop 2.0** (formerly "UPS 3.0"); UPS Mobile 2.0 is the existing mobile product. The replacement Gate 1 is split into 1A (product discovery), 1B (visual direction) and 1C (integrated prototype). See [`README.md`](README.md).
+
+**Status:** rejected 2026-12-15. Was a draft for Keith's review.
 **Replaces the direction in:** [`GATE1.md`](GATE1.md). That document is unchanged and kept as the record of the rejected version. Keith rejected it on 2026-12-10 in #1739: its three concepts looked like generic AI dashboards. That rejection controls this revision.
 **Scope:** research, assessment, information architecture (IA), a shared design system, one direction and one clickable prototype. No deploy. `/m/` and `/m2/` are untouched. No production reads or writes. The Market bid-group warning is a separate workstream (PR #1712) and is not covered here.
 
