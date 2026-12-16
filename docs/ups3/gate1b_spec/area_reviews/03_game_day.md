@@ -319,7 +319,7 @@ Nothing is shown as definitive until the two bracket sources agree. This remains
 
 ### 12.7 Scoreboard
 
-- **Defect to fix:** the Real Deal Creel row was misaligned with the headers.
+- **Defect to fix:** the Real Deal Creel row was misaligned with the headers. **Cause found 2026-12-16:** the study gave the owner's row a class name already used by a shell style that lays elements out side by side, so the row's cells stopped behaving as table cells. It is fixed in the study. The lesson for build: own-team highlighting uses a namespaced class, and every shared table gets a row-alignment check.
 - **Changes:**
   - one row structure for every team;
   - mark and name inline, with the rank column tightened;
@@ -350,3 +350,8 @@ The same restraint applies to every area. Each gets its character from what it i
 
 - These refinements are **recorded for the targeted refinement cycle**.
 - The Game Day study is not rebuilt now, so Players isn't delayed.
+
+### 12.10 Clarification (Keith, 2026-12-16)
+
+- Lock and eligibility follow **MFL's authoritative rules and state**, not the scheduled kickoff alone. This covers rescheduled games and configuration changes. Today's code relies on MFL's current kickoff, cached for one hour, and shows players as unlocked when kickoff can't be read. That fallback is reviewed under the no fail-open rule before build.
+- **Opponent lineup visibility:** Keith ruled "no lineup privacy" on 2026-12-04 for the lineup check. Showing an opponent's *submitted* lineup before kickoff is still validated against MFL's own visibility first.

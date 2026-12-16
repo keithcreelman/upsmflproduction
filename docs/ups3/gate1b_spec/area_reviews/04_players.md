@@ -100,3 +100,137 @@ After Keith rules on §3, the visual study will show:
 Light and Dark, labeled samples on screen.
 
 **Decision for Keith (one):** §3: two destinations sharing one table component and one Compare (**A**, recommended), or merge Statistics into Players (B)?
+
+---
+
+## 7. Ruling and independent review · 2026-12-16
+
+**Ruling (Keith):** **Option A is approved as the working direction.** Players and Statistics stay separate destinations. Underneath, they share:
+- table components;
+- player data;
+- filtering;
+- the player profile;
+- Compare.
+
+Sharing components does not mean identical screens:
+- **Players** is a scouting environment.
+- **Statistics** is an analytics and research environment, and more than a sortable list.
+
+**Game Day clarification (recorded in 03):**
+- Locks follow MFL's authoritative lock and eligibility, not the scheduled kickoff alone.
+- Opponent lineup visibility is validated before it's exposed. See §7.2: an existing ruling applies.
+
+### 7.1 Shared profile: one identity, opening view by context
+
+There is one profile component (today's `player_profile_master.js`, extended) and one set of facts and actions on desktop and Mobile 2.0. Layout differs by device.
+
+| Opened from | Opens on | Why |
+|---|---|---|
+| Front Office | **Contract** | Matches Mobile 2.0; the owner came to act on a contract |
+| Players | Overview | The person is the question |
+| Game Day | **Game log**, this week first | A lineup decision needs this week and recent games, not the contract |
+| Market (free agents) | Overview, with recent games | Acquisition is about form and fit; cost comes from Market's own sheet |
+| Market (trade builder) | **Contract** | A trade is a contract transfer |
+| Statistics | Game log | The research question is production |
+| Rookie Draft | Prospect view (existing rookie fallback) | No UPS history yet |
+| Free Agent Auction | **Contract history** + Overview | What he cost before and what his deal is worth |
+
+**Challenge:** the opening tab is the only thing that varies. Actions, figures and section order are identical everywhere, so an owner never wonders why the same player looks different on two pages.
+
+### 7.2 Opponent and matchup context: what already exists (verified on `main`)
+
+| Item | Exists? | Where | Status |
+|---|---|---|---|
+| Fantasy points allowed by NFL team and position, all nine groups (for DL/LB/DB, the offense faced) | **Yes** | `worker/src/fpa_engine.js` (v `fpa2-2026-10-13`); `/api/fantasy-points-against`, `/api/fpa-detail`, `/api/fantasy-sos`, `/api/lineup-matchups`; Mobile Stats "Pts Agst" | Reviewed 2026-10-12. Only final games count; byes never divided by; points go to the team faced that day. Tested. **Descriptive** |
+| Positional defense rank ("rank vs RB") | **Yes** | Same engine (allowed ÷ usual), `defRatings` in `/api/lineup-matchups` | A 2019–2025 backtest found it **predicts next-game outcomes barely better than chance** (QB, TE, DL and DB at 52–55%; none for RB, WR, LB, K or P). **Descriptive only** |
+| Recent production allowed | **Partial** | `/api/lineup-matchups?last=N` (last N NFL weeks) | The backtest locked the default to full season |
+| MFL's own pass and rush defense ranks | **Yes** | MFL `nflSchedule` (per game) | MFL-provided, descriptive |
+| Schedule, kickoff and bye | **Yes**, live from MFL | `nflSchedule`, `nflByeWeeks`; kickoff cached one hour | No explicit handling of rescheduled games beyond MFL's current kickoff |
+| Opponent lineup privacy | **Ruled** | "No lineup privacy" (Keith 2026-12-04, `lineup_wiring.js`) | Still verify MFL's own visibility before showing a *submitted* opponent lineup pre-kickoff |
+
+**Recommendation:**
+- Show points allowed and MFL's defense ranks as **described facts**: "LAC allowed RBs 24.1 a game, 9th most (weeks 1–14)".
+- Put them in the profile's Schedule tab and in Game Day's optional columns.
+- Never say "easy" or "hard", and never color-grade a matchup.
+- Label the period every time.
+
+### 7.3 Recent form and games played: a data question found during this review
+
+Today's shared recent-form code (`site/m/season_scoring.js`) has two rules:
+- recent form = the **last N final NFL weeks**;
+- games = **weeks MFL posted a score row, 0.0 included**.
+
+**What I found** (cached MFL weekly scores, weeks 12–14):
+- MFL posts about 190–206 zero-score rows a week.
+- Only 31–38 of those players appear in that week's nflverse stat lines.
+- So many zero rows are probably players who did not play: inactive, injured or practice squad. Counting them as games would lower their per-game figures.
+
+**But nflverse is not a participation record either.** It only lists players who recorded a stat, so a defender who played and recorded nothing is missing from it too.
+
+**Neither source alone separates "played, scored 0" from "did not play".**
+
+- **Classification:** data discrepancy, to investigate. It is reported here, not fixed.
+- **Proposal:** test a participation source (snap counts) against MFL zero rows for a sample of weeks, then decide the definition.
+- **Until then, the study labels its definition on screen:**
+  - "G = games with a recorded stat line";
+  - "Last 4 = last four games he played, zeros included".
+- **Every table also states:**
+  - the season;
+  - the weeks;
+  - whether playoff weeks are included (not, in the study);
+  - the sample size.
+
+### 7.4 Watchlist: one list with tags (challenge)
+
+**Recommendation:** one private watchlist, with tags for FA Auction, Trade target, Waivers and Rookie Draft. The general watchlist is the "All" view.
+
+Why one list:
+- The same player changes purpose: a trade target becomes an auction target when his contract ends.
+- Separate lists would mean copying him from list to list.
+- Each event page reads only its own tag.
+
+Rules:
+- **Nothing is ever submitted from the list.** Nominate and Bid open the normal sheet with the player chosen.
+- A player tagged for the auction shows in the auction queue only **once MFL lists him in the pool**. A final-year contract can still be extended or tagged.
+- Private unless explicitly shared. Storage and sync stay a separate decision.
+
+### 7.5 Other challenges
+
+- **"Free agent" is a roster fact, not an action.** The filter reads "Not on a roster". Whether you can bid, add or nominate comes from Market's live window.
+- **The precomputed list:**
+  - It is a **read model** for browsing. It carries its build time on screen ("as of 6:02 AM").
+  - It is never consulted for transaction eligibility; every action re-reads live state.
+- **Compare across seasons or eras:** allowed, never blocked.
+  - Each column is labeled ("2023 · pre-superflex"), and the "best" highlighting is dropped for that row.
+  - Across positions, it shows only points, per game and contract; position-only stats show within a position.
+  - The selection persists across pages in the session.
+- **Unavailable vs zero:**
+  - Safeties, sack fumbles, blocked kicks, 2026 routes and xFP show "Not available" or "not in data", never 0.
+  - xFP keeps **Actual PPG | xFP PPG | Over Expectations**, with Not available until approved.
+  - The dynasty valuation blend stays out.
+- **Not added:** a separate "news" page and a separate trend page. Both live in the profile and in Statistics.
+
+### 7.6 Visual study (private, seven frames)
+
+1. Scouting across the league (WR shown; all nine positions as equal chips).
+2. Linebacker research with defensive columns, plus kicker and punter tables.
+3. Full profile of my player (Bijan Robinson): contract, acquisition history, week by week, xFP layout.
+4. Another franchise's player as a slide-over (Jahmyr Gibbs, Pure Greatness), with Propose trade disabled and the reason given (trading closed).
+5. Compare: four running backs, production and contract obligations.
+6. The tagged watchlist feeding the Free Agent Auction.
+7. Players vs Statistics: the same data with different jobs (PPG vs salary scatter, weekly heat map).
+
+**Real data:**
+- 2026 MFL weekly points, weeks 1–14;
+- rosters, salaries and contracts;
+- injuries;
+- franchise marks;
+- nflverse box-score stats;
+- Bijan's history from the validated board.
+
+**Samples, labeled on screen:** watchlist notes and auction-pool status. Headshots are placeholders.
+
+### 7.7 Status
+
+- Players architecture is accepted as the working direction. **Visual approval is pending.**
+- The Home, Front Office and Game Day refinements remain recorded.

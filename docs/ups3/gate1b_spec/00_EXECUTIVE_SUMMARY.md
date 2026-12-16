@@ -38,6 +38,9 @@ Issue #1739. Prepared 2026-12-15. **Proposal for Keith's review.**
   - Functional direction accepted, with Option B (your score once).
   - Refinements are retained for the targeted cycle.
   - [Players](area_reviews/04_players.md) has started with a relationship map. Recommendation: one shared player table and one Compare across Players and Statistics, and one shared profile everywhere.
+- **Players architecture accepted (2026-12-16):** Option A.
+  - The visual study covers scouting, IDP and specialists, the profile, another team's player, Compare, a tagged watchlist, and Players vs Statistics.
+  - A games-played definition question was found (MFL zero rows vs participation) and is recorded as a data discrepancy to investigate.
 
 ---
 
