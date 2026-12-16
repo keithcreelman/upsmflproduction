@@ -50,7 +50,7 @@ The single record of what Keith has approved, what needs refinement, and what is
 | Seasonal cues | Kept, used sparingly: only when they convey useful information (Rookie Draft: Live or On the Clock; Free Agent Auction: Open or Live; Market: an important active window if warranted). No countdowns or year-round badges on navigation items |
 | Discoverability | Search with MFL terms, "Where did everything go?", contextual help, familiar terms, direct links to common tasks, optional first-use guidance (never an intrusive tutorial at each sign-in). "Two clicks" is a guide, not a restriction; success is measured on real owner workflows |
 | League branding | The league is **UPS**: never expanded into another name. Product names: UPS Desktop 2.0, UPS Mobile 2.0, UPS Center, UPS Wire. The slogan "What can Brown do for you?" is used selectively (welcome screen, league information, occasional editorial or special events), never on every page |
-| League logo | Focused concept exploration requested; **no logo approved**. A league-level asset controlled by the commissioner, separate from Franchise Appearance. Brown and gold evaluated as accents only; the Mobile 2.0-derived visual identity remains the foundation |
+| League logo and franchise identities | **Separate workstream** (UPS Identity & Design Studio, 2026-12-16): discovery and future planning only, never a dependency for Desktop 2.0. Desktop 2.0 keeps the placeholder league mark and existing franchise art and is not redesigned around any proposed logo. The AI Design Studio is not implemented. **No logo approved.** A league-level asset controlled by the commissioner, separate from Franchise Appearance. Brown and gold evaluated as accents only; the Mobile 2.0-derived visual identity remains the foundation |
 
 ## How each area is reviewed (Keith, 2026-12-16)
 
@@ -69,13 +69,23 @@ The Gate 1B documents are reference material, not something presented back. Each
 
 Technical evidence stays available as supporting material. Area packages live in [`area_reviews/`](area_reviews/); visual studies stay private.
 
+**Independent challenge (Keith, 2026-12-16, second review).** ChatGPT reviews each package independently. Each package then records this session's response to that review:
+- what it agrees with and what it disagrees with;
+- unnecessary complexity;
+- existing functionality that already solves the problem;
+- better alternatives;
+- technical or data limits;
+- decisions that need Keith.
+
+Suggestions are not turned into requirements automatically. Keith decides.
+
 ## Product areas (reviewed one at a time, in this order)
 
 | # | Area | Purpose agreed | Specification | Design | Workflow demonstrated | Status |
 |---|---|---|---|---|---|---|
 | 0 | Navigation and site structure | Agreed 2026-12-16 | Document 1, [area review 00](area_reviews/00_navigation_and_site_structure.md) | Private study, 2026-12-16 | Finding a familiar MFL page | **Approved as the working baseline** (2026-12-16), refined in each page review |
-| 1 | Home | Proposed in [area review 01](area_reviews/01_home.md) | Document 2 §1 | Private study, 2026-12-16 | Sunday-morning in-season check | **In review** |
-| 2 | Front Office | — | Document 2 §2 | Studies 2, R4 | Extension (J3) | Undecided |
+| 1 | Home | [Area review 01](area_reviews/01_home.md), with the review response in §11 | Document 2 §1 | Private study, 2026-12-16, plus four screenshots for independent visual review | Sunday-morning in-season check | **Conceptual structure accepted for continued refinement (2026-12-16); final visual approval pending** |
+| 2 | Front Office | Being prepared in [area review 02](area_reviews/02_front_office.md), with D3 as a separate decision | Document 2 §2 | Studies 2, R4 | Extension (J3) | **Next for review** |
 | 3 | Game Day | — | Document 2 §3 | Studies 4, R6 | Lineup (J1) | Undecided |
 | 4 | Players | — | Document 2 §4 | Studies 3, R1B | — | Undecided |
 | 5 | Market | — | Document 2 §5 | Studies R5A, R5B | Bids (J7), trade (J9) | Undecided |

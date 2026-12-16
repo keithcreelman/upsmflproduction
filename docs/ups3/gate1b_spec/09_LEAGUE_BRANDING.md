@@ -2,6 +2,8 @@
 
 Part of the UPS Desktop 2.0 Gate 1B specification (#1739). Recorded 2026-12-16 from Keith's ruling. **No league logo is approved.**
 
+> **Separate workstream (Keith, 2026-12-16):** league and franchise identity, Franchise Appearance tooling and the future AI-assisted Franchise Design Studio move to an independent **UPS Identity & Design Studio** workstream. It is discovery and future planning only, and **never a dependency for Desktop 2.0**. Desktop 2.0 keeps the placeholder league mark and the existing franchise art, supports flexible artwork and all three themes, and is not redesigned around any proposed logo. This page stays as the record of what Desktop 2.0 found and ruled.
+
 ## Name and slogan
 
 - The league is called **UPS**. Never expand it into another name or acronym. Never invent a founding date.

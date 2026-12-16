@@ -1,6 +1,8 @@
 # Area review 01 · Home
 
-UPS Desktop 2.0 (#1739). Prepared 2026-12-16 for Keith's review. **Gate 1B is under review; this approves nothing by itself.** Reference: [Document 2 §1](../02_PAGE_SPECIFICATIONS.md#1-home). The visual study is private and shared with Keith directly.
+UPS Desktop 2.0 (#1739). Prepared 2026-12-16 for Keith's review. **Gate 1B is under review; this approves nothing by itself.**
+
+> **Outcome (Keith, 2026-12-16):** the five-section **conceptual structure is accepted for continued refinement. Final visual approval is pending.** Home is an orientation and action-discovery page, not an analytics dashboard. Keith's direction and this session's response are in §11, which **supersedes** §3a and §10 where they differ. Branding is a separate workstream: Home uses the placeholder league mark and existing franchise art and waits for neither. Reference: [Document 2 §1](../02_PAGE_SPECIFICATIONS.md#1-home). The visual study is private and shared with Keith directly.
 
 ---
 
@@ -31,11 +33,11 @@ Five sections, top to bottom. The second section and the order of the last three
 
 The slogan "What can Brown do for you?" does not appear on Home by default (§6).
 
-### 3a. What changes during the year
+### 3a. What changes during the year (first draft, superseded by §11.3)
 
 | Phase | Spotlight | Needs You typically holds | UPS Center position |
 |---|---|---|---|
-| **Regular season** | My 2–3 matchups this week: live scores, players left to play, projected finish | Lineup gaps before the first lock; blind bids losing; trade offers waiting; IR or taxi moves due | Third, under the matchups |
+| **Regular season** | My 2–3 matchups this week: live scores, players left to play, projected finish | Lineup gaps before the first lock; trade offers waiting; IR or taxi moves due. ~~blind bids losing~~ (withdrawn: blind bids stay confidential; see §11) | Third, under the matchups |
 | **Trade deadline week** | Offers and the time left before MFL's trade lock | Offers waiting, with the lock time | Third |
 | **Playoffs (Weeks 15–17)** | My path: this week's opponent, what a win or a loss means, and what is at stake for draft position | The lineup, for teams still playing | Third. The playoff preview issue leads it |
 | **Season close** | Final result, the champion, and the draft order | Usually nothing | **Second**: the season review leads |
@@ -120,3 +122,113 @@ A strip shows how the order changes through the year. The 2027 cap figures are 0
 1. **UPS Center on Home:** is the current issue plus two or three Wire headlines the right weight? Should it ever lead the page, for example the morning a new issue is published?
 2. **My snapshot:** are standings position, cap (this season and next) and the next matchup or event the right three?
 3. **League pulse:** keep the five latest moves on Home, or rely on UPS Wire's Trade Desk and League › Transactions?
+
+---
+
+## 11. Review response · 2026-12-16
+
+Keith accepted the structure and gave direction on each section. ChatGPT reviewed the specification independently. This section records where this session agrees, where it pushes back, and what the data can and cannot support. Keith decides.
+
+### 11.1 Needs You
+
+**Agree:**
+- Actionable, time-sensitive items only, each with its deadline and a direct link to where the owner acts.
+- A compact one-line status when nothing is due. The line keeps its place, so the page doesn't jump.
+- Never "Nothing needs you" unless every check actually ran.
+
+**Correction to my own first draft:** §3a listed "blind bids losing". That was wrong and is withdrawn. In-season waivers are blind. Home never shows, ranks or hints at another owner's bid. An owner sees only their own bids ("2 bids in · processed Thu 9 PM ET") as information, not as an item.
+
+**Each check has three states.** The collapsed line reports them honestly:
+
+| State | Shown as |
+|---|---|
+| All checks ran, nothing due | "Nothing needs you · checked 10:42 AM" |
+| Something due | The item, with deadline and button |
+| A check could not run (stale or unavailable data) | "Couldn't check lineups · open Game Day". Never folded into "clear" |
+
+**Item by item, against what exists:**
+
+| Item | Can it be checked today? | Note |
+|---|---|---|
+| Lineup problems | Yes | Needs the one lineup count (#1648–#1653). Home, Game Day and Mobile 2.0 count differently today |
+| Contract deadlines | Yes | From the one league calendar (RR-03); never a month rule |
+| Pending trade offers | Yes | Owner's own offers only |
+| Auction nominations due | Yes | The worker already computes nomination windows per franchise (`/api/auction/nomination-status`) |
+| Outbid in an auction | Yes, with a limit | The Free Agent Auction is open proxy bidding, so "you've been outbid" is legitimate. **Never show the leader's hidden proxy maximum** |
+| Draft pick due | Yes | Rookie Draft on-the-clock state |
+| Roster compliance | **Partly** | The roster maximum can be checked. The two QB limits are measured once, at the September contract deadline, and no code checks them today (`league_context_v1.md`). Home must not imply a QB check it doesn't run |
+| Unresolved contract requests | **Not yet** | Needs the owner receipt view (RR-07). Until then Home says nothing about request status rather than implying none exist |
+
+### 11.2 Seasonal spotlight
+
+**Agree:** it is season-aware. The layout and navigation stay familiar, and owners out of contention still get something meaningful.
+
+**Pushback, on complexity:** seven bespoke spotlight designs (regular season, playoffs, contract season, Rookie Draft, Expired Rookie Auction, Free Agent Auction, cutdown) would mean seven layouts to build, test and keep correct. I recommend **three templates** that the phases fill:
+1. **Matchup:** the regular season and playoffs.
+2. **Live event:** the Rookie Draft, Expired Rookie Auction and Free Agent Auction. Clock or window, my picks or my auctions, and a link to the event page.
+3. **Deadline checklist:** contract season and cutdown. What is due, by when, and progress.
+
+The spotlight's **position never changes**; only its contents do. This also withdraws my first draft's idea of moving UPS Center between second and third place by season (§3a).
+
+**Teams out of contention, grounded in league rules.** The Toilet Bowl (the Hawktuah Bowl) decides Rookie Draft picks 1.01 to 1.06, and the championship side decides 1.07 to 1.12. So an eliminated team's Week 15–16 spotlight is its bracket game and **which pick it is playing for**. That is real stakes, not a consolation screen. Once a team has no game left, the spotlight turns to its offseason: next season's cap, contracts ending and its draft picks.
+
+### 11.3 UPS Center and UPS Wire
+
+**Agree:**
+- The current issue plus two or three Wire headlines, shown as editorial rather than a link.
+- A new issue or a major story can lead the page.
+- It never displaces time-sensitive work.
+
+**Pushback:** "sensible prioritization" still has to be a **written, testable rule** that owners can predict. It should not be a judgment the page makes differently each visit. Proposed rule: the editorial section moves up to lead, directly under Needs You, only when **all** of these hold:
+- a UPS Center issue was published in the last 48 hours, **or** the story is marked featured (the Wire index already has `publishedAt` and `featured` fields);
+- nothing in Needs You is due within 24 hours;
+- no live event is running: games in progress, a draft clock, or an auction closing within 2 hours.
+
+Otherwise it keeps its normal place. Rules this simple can be shown in Help, and the 48-hour, 24-hour and 2-hour values are Keith's to tune.
+
+### 11.4 My snapshot
+
+**Agree:** compact, phase-aware, no oversized tiles, and no matchup row when the spotlight already shows it (the study's "Next week" row is removed in season).
+
+**Proposed rows** (three or four short lines, each opening its workspace):
+
+| In season | Offseason |
+|---|---|
+| Record and standing ("6–2 · 2nd in division") | Cap room, this season and next |
+| All-Play record | Roster count, against the limit, using the league's own counting rule |
+| Cap room this season | Contracts ending, as a count. Anything due goes to Needs You instead |
+| | Draft capital: picks by round and original owner |
+
+**Data conditions:**
+- **All-Play is already computed** in at least two places (Front Office and the Rookie Draft hub). Home must reuse one calculation, not add a third (§0 rule "One calculation per number").
+- **Cap and roster numbers** show only from the one cap calculation (RR-09). Until it exists, Home links to Front Office instead of showing a figure that could disagree with it.
+- **Draft capital** comes only from MFL's draft data. Pick *slots* are never inferred from standings, because the bracket decides them. Before the order is set, show "Round 1 (own) · Round 1 (from Hawks)", not "1.04".
+
+### 11.5 League pulse
+
+**Agree:** five recent items, a broader set of event types, a link to full history, and visibility rules respected.
+
+**What the data supports:**
+
+| Event | Source | Note |
+|---|---|---|
+| Trades, adds, drops, IR, taxi | MFL transactions | Available today |
+| Waiver results | MFL transactions after processing | Winning results only, after the run. Never pending or losing bids |
+| Auction wins | MFL transactions | Available today |
+| Rookie Draft selections | MFL draft results | Available today |
+| **Completed** contract actions (extensions, restructures, tags) | UPS's own contract log | **Not in MFL's feed.** It needs a member-safe projection: completed actions only, never requests, pending items or dry runs |
+
+**Pushback:** IR and taxi moves are frequent and low-interest. They would crowd five slots. I recommend Home shows trades, auction wins, waiver winners, draft picks and completed contract actions by default, with IR and taxi moves left to the full history. Full history already exists as MFL's transaction report. 2.0 links to League › Transactions and does not rebuild it on Home.
+
+### 11.6 Summary for Keith and ChatGPT
+
+| | |
+|---|---|
+| **Agree** | Five-section structure; Needs You rules; compact empty state; editorial weight; phase-aware snapshot; broader pulse |
+| **Disagree or refine** | Seven spotlight designs → three templates; "sensible prioritization" → a written rule; IR and taxi moves out of the default pulse |
+| **Unnecessary complexity avoided** | Bespoke per-phase layouts; moving sections around by season; rebuilding transaction history on Home |
+| **Existing functionality reused** | Nomination-window check; All-Play; Wire `publishedAt` and `featured`; MFL transaction report |
+| **Data limits** | QB limits aren't checked by code; request status needs RR-07; cap needs RR-09; contract actions need a member-safe projection; pick slots only from MFL |
+| **Decision for Keith** | The editorial lead rule (§11.3), and its three time values |
+
+**Visual review:** four desktop screenshots, 1280-pixel layout at 2× resolution, made from the unchanged study: regular season, playoffs and offseason in Dark, plus regular season in Light. They are private and shared with Keith directly. The study still shows its first-draft details (the "Next week" snapshot row, and UPS Center second in the offseason). Those are left unchanged for the independent visual review and will be revised after it.

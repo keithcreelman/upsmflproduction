@@ -12,6 +12,10 @@ Issue #1739. Prepared 2026-12-15. **Proposal for Keith's review.**
 - Problems found in today's products are tracked in the [readiness register](08_READINESS_REGISTER.md), in their own workstreams, never in a Desktop 2.0 PR.
 - Reviews now go one area at a time, as one concise package each ([`area_reviews/`](area_reviews/)). First: [navigation and site structure](area_reviews/00_navigation_and_site_structure.md), with decision D2.
 - **Later the same day:** D2 Option A approved as the transition direction (product direction only); the navigation structure accepted as the working baseline; seasonal cues kept but sparing; the league is **UPS** (never expanded), with the slogan used selectively ([league branding](09_LEAGUE_BRANDING.md)); a league logo is being explored, none approved. Next area: [Home](area_reviews/01_home.md).
+- **Second review the same day:**
+  - Home's five-section structure is accepted for continued refinement; final visual approval is pending. The response to ChatGPT's independent review is in area review 01 §11.
+  - Branding moves to a separate, non-blocking workstream.
+  - Next area: [Front Office](area_reviews/02_front_office.md), with D3, contract execution policy, as a separate decision.
 
 ---
 
