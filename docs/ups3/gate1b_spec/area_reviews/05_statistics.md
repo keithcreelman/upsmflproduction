@@ -130,5 +130,148 @@ Nothing is illustrative except headshots.
 
 ## 7. Status
 
-- Statistics review is opened, with the study delivered. **No ruling yet.**
+- Statistics review opened 2026-12-16; ruling recorded in §8.
 - Gate 1B remains under review. Gate 1C, Gate 2, implementation, merging and deployment remain unauthorized. PR #1754 stays unmerged.
+
+---
+
+## 8. Review rulings and refinements · 2026-12-16 (second review, of commit `cb553bbf`)
+
+**Ruling (Keith):** Statistics is accepted as the working functional and visual foundation, subject to targeted refinements. Gate 1B remains under review. Gate 1C, Gate 2, implementation, merging and deployment remain unauthorized. #1754 stays unmerged.
+
+The revised private study (eight frames) applies every item below. Its data was rebuilt with three corrections:
+
+- **Games** are now weeks with an MFL score, 0.0 included, following the games-played investigation (draft PR #1755). The earlier study counted weeks with an nflverse stat line.
+- **nflverse stats join by NFL player ID** through the repo's accepted ID map, not by name. The name join had dropped David Bailey (153 points, the top DL), because nflverse groups him as LB while MFL lists him as DE.
+- **Ranks use exact values** (below).
+
+### 8.1 Ranking (approved: competition ranking for genuine ties)
+
+The earlier DL frame ranked PPG values *rounded to one decimal*, which produced false ties. Keith's check was right for what that frame showed: 11.2500, 11.1538, 11.1154 and 11.0769 are not ties. The rebuilt data also changes one input: Will Anderson has 13 MFL score weeks, not 12. He played one week with no stat line and 0.0 points, so he is 135 ÷ 13 = 10.3846.
+
+| Rule | Decision / proposal |
+|---|---|
+| Rank value | Exact. Points are compared as exact hundredths and PPG as the exact fraction points ÷ games. Nothing is rounded before ranking |
+| Ties | Competition ranking (1, 2, T-3, T-3, 5), only for exact equality. Two values that display alike (e.g., 11.1) keep separate ranks. In the rebuilt 2026 DL data there are two genuine exact ties (T-17, T-29) |
+| Display rounding | Points, PPG, averages: one decimal, **half up** on the exact value. Percentages: one decimal (tables) or whole (compact cells). Money: $K as recorded. Hovering shows the exact value and its inputs (e.g., "145.0 ÷ 13 = 11.1538") |
+| Two ranks | **Points rank** (everyone at the position with an MFL score in the selected weeks) and **PPG rank** (only those meeting the minimum) |
+| Minimum | Default: half the weeks in the selected period, rounded up (7 for weeks 1–14). Configurable, always recalculated for the selected period, shown in the filter. Revisit after the games-played ruling (PR #1755) |
+| Scope | Ranks are **position-wide for the selected period and scoring rules**. Filters that only hide rows (rostered, a franchise, search) never re-rank. A separate "rank in this view" is not proposed |
+
+### 8.2 Default period (approved: UPS regular season)
+
+- Supported periods: UPS regular season (default), UPS postseason, combined UPS season, custom week ranges, multiple seasons, and the same week range across seasons.
+- **Season boundaries come from records**, never fixed numbers in the page. `fpa_engine.js` already carries the boundary: regular season through Week 13 through 2020, through Week 14 since. The Workbench's hard-coded "Reg 1-14 / Playoffs 15-17" labels are a defect to fix in the redesign.
+- **"Same scoring rules" is verified, not assumed from an era.** The MFL scoring settings (read-only `TYPE=rules` export, read 2026-12-16) for 2025 and 2026 are identical: 770 position-rules each, no difference. 2024 → 2025 differs in many rules (TE premium plus the canon's recorded 2025 cleanup). A comparison spanning seasons states either "same scoring rules" or "scoring changed: …" from this check. A sharing Superflex or TE-premium era is not enough.
+
+### 8.3 Player Performance (the benchmark made visible)
+
+- Every split card now shows a **Top 24** column.
+  - It is the mean of the 24 running backs ranked 1–24 by PPG (7+ games) over the selected weeks, the player himself included.
+  - In "Last 4 games played" each benchmark player uses his own last four games; in "Weeks 11–14", his games in those weeks.
+  - The usage chart draws the benchmark (18.9 carries + targets per game) as a dashed line.
+- Selector options: top 12 / 24 / 36 at the position, all rostered at the position, or the player's previous season.
+- Fantasy production (UPS points), NFL box-score statistics and opportunity (carries, targets, snap share) stay separate rows.
+- The game log shows offensive snap share per game and names non-game weeks ("Bye week").
+- Games are labeled provisional until the games-played ruling. xFP and Over Expectations stay Not Available.
+
+### 8.4 Research journeys: one configurable table
+
+Each owner question is answered by the existing Player stats table with a saved view (position, players, period, columns). No question gets its own page. Tags: **NOW** = in the Workbench today; **DATA READY** = stored or downloadable, needs building; **NEW** = new calculation.
+
+| Owner question | How it is answered | Status |
+|---|---|---|
+| Recent IDP waiver candidates by usage and production | LB · not on a roster · period "last 4 NFL weeks vs season" · columns G, period PPG, season PPG, defensive snap % (period/season), tackles/G (solo + assisted), top-24 weekly finishes | Table, custom weeks, tackles: NOW. Side-by-side period vs season and snap %: DATA READY. Weekly finish: NEW |
+| Punters, last six weeks vs season | P · period "last 6 NFL weeks vs season" · PPG, punts/G, gross avg, **official net** avg, inside-20 % | Gross: NOW. Official net (gross − returns − 20 × touchbacks) from play-by-play: NEW, replacing today's net |
+| WR production change with targets and target share | Trends · "weeks 11–14 vs weeks 1–10" (within a season) or "same weeks, two seasons" | Target share: NOW (Market share group). Trends view: NEW |
+| Consistency | WR · "+ Consistency" columns: top-12 / top-24 weeks, median weekly finish, weeks under 10, low/high | NEW (weekly positional finish computed from MFL weekly scores) |
+| One player across seasons | Profile Performance (season selector) and the Workbench drawer's By Season | NOW (drawer); profile tab NEW |
+| Production against contract cost | Value view, then Compare | NEW, using the financial measures in §8.5 |
+
+Rolling periods, positional percentiles (the Desktop Reports page has them today), weekly finish frequency, usage change and distributions (low/high, weeks under a threshold) are all **columns or periods on the same table**, not separate tools.
+
+### 8.5 Salary and production
+
+The X axis names exactly one money measure. These are never interchanged:
+
+| Measure | Definition (canon) | Source |
+|---|---|---|
+| Contract salary (a season) | The contract's amount for that season | MFL salaries / roster contract years |
+| Counted cap (a season) | League cap math: injured reserve at half, taxi at $0 (canon §6, trade cap rule) | Shared `cap_math` module. For 2026 WRs with 7+ games it differs from contract salary for 26 of 96 |
+| AAV, as recorded | Set at signing or extension; never recomputed. Live tokens can be unreliable (e.g., a re-based restructure's AAV ≠ TCV ÷ years) | Contract record |
+| Remaining salary | This season and later contract years | Contract years |
+| Remaining guaranteed exposure / cost to release | Only the server drop preview (`computeDropPenalty`) | Server; shown only where validated |
+
+- **History uses history.** A past season uses that season's salary and owner from the snapshot of the time, never today's.
+- **Overlaps.** Points closer than 6 px merge into one numbered dot. Clicking it lists the players with exact values; dots are never nudged off their true position.
+- Population, medians and "descriptive, not a grade" stay on the page.
+
+### 8.6 Heat maps and Trends
+
+| State | Mark | Evidence |
+|---|---|---|
+| Positive points | Banded fill | MFL score |
+| Played, 0 points (with a stat line) | Solid red outline | MFL row + NFL stat line |
+| Played, no stat recorded, 0 points | Dotted red outline | MFL row + NFL game-book snaps, no stat line |
+| Played, negative | Red fill | MFL score < 0 |
+| Did not play: inactive, reserve/IR, active without a snap, practice squad | Hatched, labeled INA / IR / DNP / PS | NFL weekly roster status |
+| Team bye | Dashed | NFL schedule |
+| Missing or uncertain (no NFL ID match, MFL row without a snap) | "?" | Reconciliation |
+
+- The cell metric is configurable: UPS points, weekly positional finish, targets, target share, offensive snap %.
+- Cells show rounded values; inspection shows the exact score with the box score and snaps.
+- Trends defaults to **recent weeks vs earlier weeks in the same season** (e.g., weeks 11–14 vs 1–10, minimum 3 and 5 games, shown). Same-weeks-two-seasons and any-two-ranges remain.
+
+### 8.7 Existing Workbench views (preserved; how they fit)
+
+| View | Kept as | Integration |
+|---|---|---|
+| Points against | A view, unchanged in function | Same season/weeks/position controls. Descriptive only; feeds the profile's Schedule tab and Game Day matchup context. No "easy/hard" grades |
+| ADP | A view | Each source named on the column (see §9: several sources' display rights are unclear). Best-ball ADP history is labeled as such |
+| Vegas | A view | Shown as context with its source line. The nfldata lines' origin and terms are open (§9) |
+| Pace | A view | nflverse play-by-play (verified, attribution) |
+| Schedule | A view | Strength of schedule from Points against, same period rules |
+| Methods | New view | Every definition, source, license/attribution line and freshness in one place |
+
+### 8.8 Data availability: held and missing metrics
+
+| Metric | Source availability | In the database | Validation | Dependency |
+|---|---|---|---|---|
+| Pressures | PFR advanced stats via nflverse, 2018+ | `nfl_player_weekly.def_pressures` | Holiday-game stubs store a sack as the whole pressure total (20 player-games, 2026 Week 12) | The repair in `docs/pfr_repair_plan_2026-12-09/` (#1709), plus the provenance decision (#1757) |
+| Missed tackles | Same | `def_missed_tackles` | Same stub defect | Same |
+| Routes | Proxy from play-by-play participation (NGS 2016–2022, FTN 2023+) | `nfl_player_routes_weekly`, 2016–2025 | Weekly sums match season totals (`validate_routes_weekly.py`) | No in-season data (FTN publishes after the postseason); FTN share-alike |
+| Safeties | nflverse weekly player stats (`def_safeties`) | Not stored | n/a | An `_ext` column (the weekly table is at D1's 100-column limit) |
+| Blocked kicks | nflverse weekly player stats (`def_punt_blocks`, `def_fg_blocks`, `def_pat_blocks`) | Not stored | n/a | Same (the columns are in nflverse's weekly player file, so no play-by-play parsing is needed) |
+
+No unavailable metric is shown as 0. Each has one explanation in its column header. This review does not expand into the production fixes; those are tracked in #1709, #1756 and #1757.
+
+## 9. Data-source register (summary; decision record #1757)
+
+**Keith's ruling:**
+- The restriction on direct AI access to Sports Reference and PFR stays.
+- PFR-compiled data distributed through nflverse may be considered once its provenance and permitted uses are verified.
+- PFF-labeled data is held until its rights are confirmed.
+- No existing production functionality changes as part of this decision.
+
+| Dataset | Original → distribution | License / terms | Owner display | Attribution | Coverage |
+|---|---|---|---|---|---|
+| Box scores, play-by-play, red zone, EPA, pace | NFL game data → nflverse | CC-BY-4.0, plus nflverse's note that NFL data stays its owners' | Verified with attribution | "Data: nflverse (CC-BY 4.0)" | 2011+ (EPA, pace 2014+) |
+| Snap counts now stored | PFR → nflverse `snap_counts` | PFR terms decide; AI can't read them | Unclear | If kept: "…compiled by Pro Football Reference" | 2013–2025 in D1; 2026 weekly |
+| Gamebook snap counts | NFL game books → nflverse `snap_counts_new` | CC-BY-4.0 + NFL terms caveat | Unclear | "…from NFL game books" | 2012–2026 (not stored) |
+| PFR advanced stats | PFR → nflverse `pfr_advstats` | As PFR | Unclear | As PFR | 2018+ |
+| Route Separation ("PFF '25") | PFF | PFF terms | **Held** (ruling) | n/a | 2025 |
+| xFP | ffopportunity (ffverse) | GPL-3.0 | Verified (not approved for display; held as a metric) | "ffopportunity (ffverse) via nflverse" | 2025 |
+| Routes 2023+, FTN charting | FTN → nflverse | CC-BY-SA 4.0 | Verified, with attribution and share-alike | "FTN Data via nflverse" | 2022/2023+ |
+| Routes 2016–2022, Next Gen Stats | NFL NGS → nflverse | NFL terms caveat | Unclear | "NFL Next Gen Stats via nflverse" | 2016+ |
+| Betting lines | Unknown → nfldata `games.csv` | No license file | Unclear | Unknown | 2011+ |
+| ADP / values | FantasyCalc, KTC, DynastyProcess (FantasyPros), FFC, Sleeper (RotoWire), FantasyPros, MFL | Mixed | FFC and MFL verified; others unclear; Sleeper/RotoWire leans not permitted | FFC requests credit | Live |
+
+Open questions are listed in #1757. None of this changes existing production behavior.
+
+## 10. Status
+
+- Statistics is accepted as the working foundation, with the refinements above applied in the revised private study.
+- Open items:
+  - games-played ruling (PR #1755);
+  - source provenance (#1757);
+  - profile defects (#1756, outside Desktop 2.0).

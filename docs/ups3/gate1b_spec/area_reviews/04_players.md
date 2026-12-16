@@ -387,6 +387,32 @@ Metrics inventory, verified on `main` 2026-12-16:
   - Privacy follows the franchise, so co-owners of one franchise would share the list. That needs Keith's confirmation.
   - The storage decision stays separate, as ruled.
 
+### 8.6a Watchlist identity (investigated 2026-12-16, after Keith's working preference)
+
+**Keith's working preference:** a private **owner-level** watchlist that can eventually sync across desktop and mobile. A franchise-shared list is a different product and must not be substituted silently.
+
+**What the site can identify today:** the franchise, not the person.
+
+- **Desktop pages on MFL:** they pass the MFL session to the worker. The worker checks it with MFL's `myleagues` export and keeps only the matching league's franchise ID and name (`worker/src/index.js` about 16371–16410; same pattern in `admin_authority.js` and `trade_authz.js`). MFL's answer carries no user ID, username or email, and the worker never stores the session value.
+- **Mobile 1.0, Mobile 2.0 Beta and the test-only session design:** all resolve to the same franchise identity.
+- **Co-owners can't be told apart.** The league has had co-owned franchises, and two co-owners resolve to the same franchise whether they share a login or not.
+- **The only per-person mapping** is the Discord bot's `discord_owners` table (Discord user → franchise, several people per franchise). The website never learns a visitor's Discord identity.
+- **Caveats:**
+  - A commissioner session can act as another franchise.
+  - Pages served outside MFL depend on the session being passed in.
+  - The mobile session lives on one device.
+
+**Options (no storage decision requested yet):**
+
+| Option | Private to one owner? | Syncs desktop and mobile | Limitation |
+|---|---|---|---|
+| Device-only list | Yes, per device and browser | No | Lost when storage is cleared; a co-owner on another device has their own |
+| Franchise list (D1, like trade-bait notes) | **No:** shared by everyone who signs in as the franchise | Yes | A different product (shared franchise watchlist); it would need to be labeled as shared |
+| Owner identity added first, then an owner list | Yes | Yes | Needs a new per-person identity (for example linking an MFL sign-in to a person through Discord or a UPS account). That is separate identity work, and it touches auth, so it needs its own review |
+| Device-only now, moved to an owner list when identity exists | Yes | Later | Two steps; the move needs the owner's confirmation |
+
+**What the earlier preliminary pick, "B (D1 by franchise)", turns out to mean:** it is the shared-franchise product, so it no longer stands as a recommendation for an owner-private list.
+
 ### 8.7 Statistics direction
 
 Accepted direction; the dedicated review is in [area review 05](05_statistics.md).

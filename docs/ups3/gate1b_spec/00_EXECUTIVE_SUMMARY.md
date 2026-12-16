@@ -43,6 +43,8 @@ Issue #1739. Prepared 2026-12-15. **Proposal for Keith's review.**
   - A games-played definition question was found (MFL zero rows vs participation) and is recorded as a data discrepancy to investigate.
 - **Players visual review (2026-12-16):** functional direction accepted with refinements (area review 04 §8). Games-played investigation approved, running separately.
 - **Statistics review opened (2026-12-16):** builds on the existing desktop Stats Workbench; adds Trends, Value, a Performance tab and stated analytical rules (area review 05).
+- **Statistics accepted as the working foundation (2026-12-16, second review):** refinements recorded in area review 05 §8; data-source questions tracked in #1757; existing profile defects in #1756.
+- **Market review opened (2026-12-16):** inventory and challenges in area review 06.
 
 ---
 
