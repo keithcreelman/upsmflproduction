@@ -315,7 +315,7 @@ The QB question is left open for a later decision (§13).
 1. MFL has a score row (#1755: played).
 2. The player's team game is in the upstream file.
 3. The official box score shows no pass attempt, carry or target.
-4. There's a gamebook snap or a box-score line.
+4. There's a gamebook snap or a box-score line. This applies under Keith's long-term option B. Under the interim rule (A, MFL score weeks) the MFL row is enough, so the Flacco-type rows below count as 0/0 (§6.3); the coverage-gap counts in §6.5 then drop to 0.
 
 If the box shows an opportunity but there's no xFP row, it's a source gap, shown "—" (none in 2025–26). With no snap and no box line, it's *unknown participation*: "—", never 0. Official points in zero-opportunity games come from:
 - returns
@@ -324,10 +324,25 @@ If the box shows an opportunity but there's no xFP row, it's a source gap, shown
 
 They stay in Actual PPG and outside xFP (Dylan Laube, Week 8: 11.6 official, 0 opportunity).
 
-**6.3 #1755 (games played).** That PR's open decision is "MFL score rows count as Games (recommended) vs a gamebook-snap correction". It isn't asked again here.
-- **Under the MFL-row rule,** xFP uses MFL rows, exactly as above.
-- **Under the snap correction,** the only xFP change is that the unknown-participation rows (Flacco and five 2025 rows) leave the game count.
-- Either way the windows are **played games**, never NFL weeks.
+**6.3 Games played: Keith's ruling (2026-12-16, relayed from the Desktop 2.0 review, #1755 / #1739).** Statistics and xFP share one games-played definition.
+
+**Interim (A), "MFL score weeks":** a game is a week with an MFL score row. This holds while the gamebook snap source review (#1757) is open.
+- For xFP under A, a played game becomes a 0/0 pair when conditions 1–3 of §6.2 hold. Condition 4 (a snap or box line) is not required, because the MFL row is the participation evidence.
+- Joe Flacco's 2026 Week 1 therefore counts as a game, with 0/0. So do the five 2025 rows, flagged in the data as "no snap or box line".
+- The publisher then needs **no snap file** (§9).
+- Under A the only "—" games are an ID mismatch, an incomplete source game, or a box-score opportunity with no xFP row.
+
+**Long-term (B), "verified NFL participation":** at least one offense, defense or special-teams snap in nflverse `snap_counts_new` (gamebooks, keyed by NFL ID). It comes back to Keith for implementation approval once source permission and historical coverage are settled. What changes for xFP under B (2025–26 measured):
+
+| Case | 2025 | 2026 | Effect on xFP under B |
+|---|---|---|---|
+| MFL row, no snap and no box line (unknown participation) | 5 | 1 (Flacco Wk 1) | Leaves the game count on both sides |
+| MFL offense player with snaps but no MFL row | 18 | 18 | Joins the game count as 0/0. None has an xFP row (all zero opportunity); 2026 examples include Mark Redman (TE, Weeks 1–3) and DJ Herman (RB, Week 1) |
+| Box line with no snap row | 0 | 0 | — |
+| Paired game with no snap row | 0 | 0 | — |
+| Special-teams-only game (snap row, 0 offensive snaps) | 415 | 372 | A game under A and B alike; 0/0 for xFP; official points (returns, tackles) stay in Actual PPG |
+
+Either way, windows are **played games**, never NFL weeks.
 
 **6.4 Representative player-games** (`results/v2_example_games.csv`, `v2_example_rollups.csv`, 2026 Weeks 1–14):
 
@@ -412,7 +427,7 @@ They stay in Actual PPG and outside xFP (Dylan Laube, Week 8: 11.6 official, 0 o
 |---|---|---|
 | nflverse `ff_opportunity` | xFP and modeled-actual pieces | The ffopportunity **code** is GPL-3. Its **models and data are CC-BY-SA 4.0**. #1757 lists only "GPL-3.0, verified" and should add share-alike: a published xFP file is a derived dataset and carries CC-BY-SA attribution and share-alike. |
 | nflverse box scores (`stats_player`), schedule, weekly rosters | opportunity check, game date and opponent, explaining official points | CC-BY 4.0, with the NFL-ownership caveat (#1757) |
-| nflverse `snap_counts_new` (NFL gamebooks, parsed by nflverse) | participation evidence for the 0/0 rule and unknown participation | CC-BY 4.0 repo license. #1755 flags NFL-gamebook provenance as a #1757 question. **The publisher depends on it** unless the 0/0 rule drops the snap condition (the box-score condition alone would then decide) |
+| nflverse `snap_counts_new` (NFL gamebooks, parsed by nflverse) | audit of the 0/0 rule here; the game definition under Keith's long-term option B | CC-BY 4.0 repo license; NFL-gamebook provenance is a #1757 question. **Not needed by the publisher under the interim rule (A, MFL score weeks)**; needed for B |
 | nflverse/DynastyProcess player IDs; repo `build_player_id_map` | crosswalk | Already run in the scheduled workflow |
 | MFL exports (`playerScores`, `players`, `rules`) | official points, scoring position, rules | The league's own data; public read-only exports |
 | PFR-sourced snap counts, PFF | not used | Excluded or held |
@@ -483,7 +498,7 @@ No purchased source is needed.
 - Files are immutable, so a rollback is a one-line revert of `manifest.json` to the previous file: a reviewed commit, and Pages redeploys.
 - The Test target also keeps a config switch (`xfp: false`) that hides the figures without touching data.
 
-**Provenance (#1757) is a dependency.** The register must record ffopportunity as CC-BY-SA 4.0 (share-alike) and settle the gamebook snap file before the publisher runs. Help carries the attribution line.
+**Provenance (#1757) is a dependency.** The register must record ffopportunity as CC-BY-SA 4.0 (share-alike) and before the publisher runs. The gamebook snap file is needed only for option B (§6.3). Help carries the attribution line.
 
 **Separate approval checkpoints, in order:**
 1. Build the publisher, shared calculation and Test consumer (draft PR).
@@ -517,7 +532,7 @@ No purchased source is needed.
 
 ## 11. Dependencies
 
-- **#1755:** the games-played rule (MFL rows recommended; §6.3). xFP inherits it.
+- **Games played:** Keith's 2026-12-16 ruling (§6.3) is interim A, MFL score weeks; long-term B (gamebook snaps) needs #1757 plus his implementation approval. xFP follows the shared definition.
 - **#1757:** CC-BY-SA share-alike for ffopportunity, and gamebook snap provenance.
 - **MFL scoring position** in the fetch (§4.3), and an ID override for Gregory Desrosiers. The repo has no `player_id_map_overrides.csv` in any checkout.
 - **Canon** `league_context_v1.md` §4/D.0: record the verified eras (§4.2) and the `UY` reading (§7). This is a discrepancy flag; nothing is edited here.
@@ -560,7 +575,7 @@ Queued, each raised only after the one before it is answered:
 4. **Scheduled publication go** (#1455).
 5. **Per-surface activation,** after the phone review.
 
-Not asked again: the games-played rule (#1755 holds it), Option A (settled 2026-12-01), Buy/Hold/Sell and Lineup (out of this release).
+Not asked again: the games-played rule (Keith ruled 2026-12-16: A now, B later), Option A (settled 2026-12-01), Buy/Hold/Sell and Lineup (out of this release).
 
 ---
 
