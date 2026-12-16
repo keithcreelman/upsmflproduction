@@ -111,6 +111,12 @@
         "status": "Questionable"
       },
       {
+        "details": "Elbow",
+        "exp_return": "Dec 20, 2026",
+        "id": "12754",
+        "status": "Questionable"
+      },
+      {
         "details": "Achilles",
         "exp_return": "Feb 15, 2027",
         "id": "12764",
@@ -163,12 +169,6 @@
         "exp_return": "Dec 20, 2026",
         "id": "13146",
         "status": "IR-R"
-      },
-      {
-        "details": "Shoulder",
-        "exp_return": "Dec 20, 2026",
-        "id": "13163",
-        "status": "Questionable"
       },
       {
         "details": "Shoulder",
@@ -486,6 +486,12 @@
         "details": "Shoulder",
         "exp_return": "Dec 17, 2026",
         "id": "14136",
+        "status": "Questionable"
+      },
+      {
+        "details": "Illness",
+        "exp_return": "Dec 20, 2026",
+        "id": "14138",
         "status": "Questionable"
       },
       {
@@ -978,7 +984,7 @@
         "details": "Hamstring",
         "exp_return": "Dec 20, 2026",
         "id": "15716",
-        "status": "IR"
+        "status": "IR-R"
       },
       {
         "details": "Knee",
@@ -1080,7 +1086,7 @@
         "details": "Neck",
         "exp_return": "Feb 15, 2027",
         "id": "15833",
-        "status": "Out"
+        "status": "IR"
       },
       {
         "details": "Knee",
@@ -1116,7 +1122,7 @@
         "details": "Knee",
         "exp_return": "Dec 19, 2026",
         "id": "15872",
-        "status": "IR"
+        "status": "IR-R"
       },
       {
         "details": "Toe",
@@ -1611,6 +1617,12 @@
         "status": "IR"
       },
       {
+        "details": "Ankle",
+        "exp_return": "Dec 20, 2026",
+        "id": "16598",
+        "status": "Questionable"
+      },
+      {
         "details": "Knee - MCL",
         "exp_return": "Dec 25, 2026",
         "id": "16608",
@@ -1675,6 +1687,12 @@
         "exp_return": "Dec 21, 2026",
         "id": "16648",
         "status": "IR"
+      },
+      {
+        "details": "Illness",
+        "exp_return": "Dec 20, 2026",
+        "id": "16653",
+        "status": "Questionable"
       },
       {
         "details": "Ankle",
@@ -1980,7 +1998,7 @@
         "details": "Ankle",
         "exp_return": "Dec 20, 2026",
         "id": "17059",
-        "status": "Doubtful"
+        "status": "Questionable"
       },
       {
         "details": "Back",
@@ -2721,7 +2739,7 @@
         "status": "Questionable"
       }
     ],
-    "timestamp": "1797390064",
+    "timestamp": "1797447665",
     "week": "15"
   },
   "version": "1.0"
