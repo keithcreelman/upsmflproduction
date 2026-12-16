@@ -205,7 +205,8 @@ Rules:
   - Across positions, it shows only points, per game and contract; position-only stats show within a position.
   - The selection persists across pages in the session.
 - **Unavailable vs zero:**
-  - Safeties, sack fumbles, blocked kicks, 2026 routes and xFP show "Not available" or "not in data", never 0.
+  - Safeties, sack fumbles and blocked kicks are in the nflverse source but not yet stored in the league database (`nfl_player_weekly` is at its column cap; migration 0114 lists them as "must land later", in `_ext`). Until they're loaded, they show "not stored yet", never 0.
+  - 2026 routes and xFP show "Not available", never 0.
   - xFP keeps **Actual PPG | xFP PPG | Over Expectations**, with Not available until approved.
   - The dynasty valuation blend stays out.
 - **Not added:** a separate "news" page and a separate trend page. Both live in the profile and in Statistics.
