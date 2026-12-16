@@ -129,7 +129,7 @@ Today: the desktop Trade War Room, Mobile 2.0 and the phone.
 ### J15 · Go to Classic MFL
 **Account menu › Classic MFL ↗** (also in the footer) opens the same league in MFL's own pages, in a new tab.
 
-Two things the owner is told on the way out: Classic pages are MFL's own, so actions taken there (trades, add/drop, MFL's auction page, the draft room) do not go through UPS checks; and the UPS contract popup still works there, read-only. How the link reaches factory MFL while MFL's pages still carry the old UPS header is decision D2 in [Document 6](06_DECISIONS.md#d2--what-classic-mfl-opens).
+Two things the owner is told on the way out: Classic pages are MFL's own, so actions taken there (trades, add/drop, MFL's auction page, the draft room) do not go through UPS checks; and the UPS contract popup still works there (today it also offers contract and roster actions in Lite Mode; whether Classic keeps them is decided with D3). How the link reaches factory MFL while MFL's pages still carry the old UPS header is decision D2 in [Document 6](06_DECISIONS.md#d2--what-classic-mfl-opens).
 
 ---
 
@@ -165,7 +165,7 @@ This table becomes a page in **Rules & Help**. Search also answers the Classic M
 
 | Element | What it is | Default |
 |---|---|---|
-| **First-use tour** | Five short steps (Home → Needs You → Front Office → Game Day → Classic MFL link), skippable, and replayable from Rules & Help | Shown once per owner |
+| **First-use tour** | Optional. Five short steps (Home → Needs You → Front Office → Game Day → Classic MFL link), skippable, replayable from Rules & Help, never shown again at sign-in once dismissed | Shown once per owner |
 | **"Where did everything go?"** | The table in §3, with a search box | Linked from the tour and from Rules & Help |
 | **Contextual help** | One-line "?" popovers on rule-driven numbers (max bid, cap room, tag price, earned salary), each linking to the rule | Next to the number |
 | **Familiar words** | Use league vocabulary (blind bids, first-come, taxi, MYM, MYAC, ERA) and spell it out once per page | Everywhere |
@@ -187,3 +187,5 @@ This table becomes a page in **Rules & Help**. Search also answers the Classic M
   - whether the owner can say, afterwards, whether the action was applied or sent to the commissioner.
 - **Pass bar:** every task completed by at least 3 of 4 owners. Any outcome misunderstood is a fail, whatever the time.
 - **When:** after page specifications are approved and before Gate 2. This is a preview test, not a production change.
+
+**Navigation success (Keith, 2026-12-16)** is measured on real owner workflows (can an owner finish the task unaided, and how long did it take), not on click counts. "Two clicks" is a guide for common tasks; complex decisions may properly take several steps. The goal is that owners discover most functionality without the commissioner's help.

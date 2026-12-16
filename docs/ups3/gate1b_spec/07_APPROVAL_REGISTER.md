@@ -45,6 +45,12 @@ The single record of what Keith has approved, what needs refinement, and what is
 | Prime Time treatments to keep | Player profile; franchise-specific matchup presentation |
 | Themes | Light, Dark and High Contrast must each be a properly designed experience |
 | Classic MFL | Straightforward access to genuine factory MFL is preserved; owners must not feel forced to adopt Desktop 2.0 |
+| Navigation structure | Four layers (utility bar, primary navigation, page tabs, footer) and the nine destinations accepted as the working baseline. Same structure all year; the season changes what is prominent, not where things are. Header stays compact: no crowding with badges, icons, slogans or repeated labels |
+| UPS Center and UPS Wire | Utility bar, Home and footer accepted as the working direction, but they must not feel like minor external links. Home gets an editorial placement for current coverage (reviewed with Home) |
+| Seasonal cues | Kept, used sparingly: only when they convey useful information (Rookie Draft: Live or On the Clock; Free Agent Auction: Open or Live; Market: an important active window if warranted). No countdowns or year-round badges on navigation items |
+| Discoverability | Search with MFL terms, "Where did everything go?", contextual help, familiar terms, direct links to common tasks, optional first-use guidance (never an intrusive tutorial at each sign-in). "Two clicks" is a guide, not a restriction; success is measured on real owner workflows |
+| League branding | The league is **UPS**: never expanded into another name. Product names: UPS Desktop 2.0, UPS Mobile 2.0, UPS Center, UPS Wire. The slogan "What can Brown do for you?" is used selectively (welcome screen, league information, occasional editorial or special events), never on every page |
+| League logo | Focused concept exploration requested; **no logo approved**. A league-level asset controlled by the commissioner, separate from Franchise Appearance. Brown and gold evaluated as accents only; the Mobile 2.0-derived visual identity remains the foundation |
 
 ## How each area is reviewed (Keith, 2026-12-16)
 
@@ -67,8 +73,8 @@ Technical evidence stays available as supporting material. Area packages live in
 
 | # | Area | Purpose agreed | Specification | Design | Workflow demonstrated | Status |
 |---|---|---|---|---|---|---|
-| 0 | Navigation and site structure | Proposed in [area review 00](area_reviews/00_navigation_and_site_structure.md) | Document 1 | Private study, 2026-12-16 | Finding a familiar MFL page | **In review** |
-| 1 | Home | — | Document 2 §1 | Studies 1A, 1B | — | Undecided |
+| 0 | Navigation and site structure | Agreed 2026-12-16 | Document 1, [area review 00](area_reviews/00_navigation_and_site_structure.md) | Private study, 2026-12-16 | Finding a familiar MFL page | **Approved as the working baseline** (2026-12-16), refined in each page review |
+| 1 | Home | Proposed in [area review 01](area_reviews/01_home.md) | Document 2 §1 | Private study, 2026-12-16 | Sunday-morning in-season check | **In review** |
 | 2 | Front Office | — | Document 2 §2 | Studies 2, R4 | Extension (J3) | Undecided |
 | 3 | Game Day | — | Document 2 §3 | Studies 4, R6 | Lineup (J1) | Undecided |
 | 4 | Players | — | Document 2 §4 | Studies 3, R1B | — | Undecided |
@@ -86,7 +92,7 @@ Technical evidence stays available as supporting material. Area packages live in
 | # | Decision | Recommendation | Status |
 |---|---|---|---|
 | D1 | Where Desktop 2.0 lives; owner and commissioner sign-in | Its own site, sharing Mobile 2.0's sign-in | **Approved 2026-12-16, architectural direction only.** Standalone UPS site sharing authentication, services, rules and data with Mobile 2.0; today's desktop runs until Desktop 2.0 passes testing and owner review. **Not approved:** implementing the existing sign-in drafts, any authentication build, any deployment. A separate authentication review (11 topics, Document 6 D1) comes first |
-| D2 | What "Classic MFL" opens | Link turns Lite Mode on (transition) | Undecided; **next**, in the navigation review. Keith confirmed the Lite Mode vs Light distinction and that factory MFL access stays straightforward |
+| D2 | What "Classic MFL" opens | Link turns Lite Mode on (transition) | **Option A approved 2026-12-16 as the transition direction** (product direction only; no MFL header change or deploy). Transition mechanics to be verified, not assumed. Option B (factory-default MFL after retirement) is a future decision |
 | D3 | Which contract actions apply immediately at launch | Keep today's split; desktop made truthful | Undecided. Keith's conditions: a per-action execution policy with fallback before any routing change; four owner-visible states; no duplicate transactions on retry |
 | D4 | Franchise art and colors authority | Hybrid | Undecided; hybrid is the working direction (owner and commissioner control; MFL art as the start; no conflicting identity; no automatic MFL overwrite) |
 | D5 | People and names in franchise art on public pages | Members only | Undecided |

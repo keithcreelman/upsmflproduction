@@ -22,6 +22,8 @@ Every item has one **type**. The type says how an owner reaches it and how it be
 
 **Rules that apply everywhere**
 - The nine primary destinations never move or change name. What changes with the season is the **default tab** and the **content** of a page, never the navigation.
+- **Seasonal cues, used sparingly** (Keith, 2026-12-16): a short text cue appears on a destination only when it tells the owner something useful right now: Rookie Draft "Live" or "On the clock"; Free Agent Auction "Open" or "Live"; Market only for an important active window. No countdowns, and no badge on every item through the year.
+- **Branding:** the league is **UPS**, shown by the league mark in the utility bar (no banner, no slogan, no expanded name). The slogan "What can Brown do for you?" appears only where it fits (welcome, league information, occasional editorial or special events).
 - Every player name opens the **player slide-over**. Every franchise name opens the **franchise slide-over**. Both have a "Full page" link.
 - Every action that changes league data goes through the **one confirm modal** (§5), which says before you confirm whether the change applies now or goes to the commissioner.
 - Lineup is set in **Game Day**. Contracts are managed in **Front Office**. Bids and trades are made in **Market**, **Free Agent Auction** or **Rookie Draft**. Other pages show status and link there; they do not duplicate the controls.

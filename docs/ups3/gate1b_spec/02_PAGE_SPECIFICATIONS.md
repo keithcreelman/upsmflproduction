@@ -408,6 +408,8 @@ On the phone app and Mobile 2.0, the same extension applies immediately, with a 
 
 **Path · audience:** `/settings/franchise-appearance` for owners (own franchise); commissioner admin for any franchise. Shared with Mobile 2.0.
 
+**Working direction (Keith, 2026-12-16):** owners update their artwork, drag and reposition the icon, adjust crop and zoom, and choose franchise colors; the commissioner has equivalent administrative controls. The **UPS league logo** is a separate league-level asset controlled by the commissioner only, never by franchise owners.
+
 **Purpose:** let each franchise control its own identity (mark, banner and colors) safely, replacing the hard-coded crops and derived palettes in the studies.
 
 ### 11.1 What MFL supports today (verified 2026-12-15)

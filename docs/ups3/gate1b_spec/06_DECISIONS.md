@@ -7,7 +7,7 @@ Only decisions that change what gets built or what owners experience are listed.
 | # | Decision | Recommendation | Status (2026-12-16) | Blocks |
 |---|---|---|---|---|
 | D1 | Where Desktop 2.0 lives, and how owners and the commissioner sign in | Its own site, sharing Mobile 2.0's sign-in | **Approved, architectural direction only** (see D1) | Every owner action; the commissioner workspace; Classic MFL mechanics |
-| D2 | What "Classic MFL" opens | A link that turns Lite Mode on, for the transition | Open; **next** (part of the navigation review) | Account menu, onboarding |
+| D2 | What "Classic MFL" opens | A link that turns Lite Mode on, for the transition | **Option A approved 2026-12-16 as the transition direction** (product direction only); B stays a future decision | Account menu, onboarding |
 | D3 | Which contract actions apply immediately at launch | Keep today's split; show it truthfully on desktop | Open; Keith's conditions recorded | Front Office, Needs You, commissioner queue |
 | D4 | Which system owns franchise art and colors | Hybrid: UPS owns it, MFL art is the starting point | Open; hybrid is the working direction | Franchise Appearance, every page showing a franchise |
 | D5 | Pictures of people and names in franchise art on public pages | Members only; public pages show the mark or text | Open | Franchise Appearance, League › Franchises |
@@ -68,9 +68,17 @@ Only decisions that change what gets built or what owners experience are listed.
 | B. Replace MFL's header with a minimal one once Desktop 2.0 ships | MFL pages are factory by default | Larger change to every MFL page; best once the old desktop is retired |
 | C. Leave as is | "Classic" opens the old UPS desktop | Confusing; two UPS desktops |
 
-**Recommendation: A now, B when the old desktop is retired.** Also: keep the UPS contract popup on Classic pages (read-only, it is how contracts stay visible), and tell owners in plain words that actions on Classic pages skip UPS checks.
+**Recommendation: A now, B when the old desktop is retired.** Also: keep the UPS contract popup on Classic pages (it is how contracts stay visible; **correction 2026-12-16:** in Lite Mode today it is not read-only, see below), and tell owners in plain words that actions on Classic pages skip UPS checks.
 
-**Keith, 2026-12-16 (direction, not the ruling):** Lite Mode is factory MFL; Light is a Desktop 2.0 theme. Straightforward access to the genuine factory MFL experience must be preserved, and owners must not feel forced to adopt Desktop 2.0. Light, Dark and High Contrast must each be a properly designed experience. **D2 itself remains open** and is presented with the navigation review.
+**Keith, 2026-12-16 (direction):** Lite Mode is factory MFL; Light is a Desktop 2.0 theme. Straightforward access to the genuine factory MFL experience must be preserved, and owners must not feel forced to adopt Desktop 2.0. Light, Dark and High Contrast must each be a properly designed experience.
+
+### Ruling (Keith, 2026-12-16): Option A approved as the transition direction
+
+- The Classic MFL link takes owners directly to the familiar factory MFL site by enabling the existing Lite Mode behavior. Owners who prefer MFL keep straightforward access; no owner is forced into Desktop 2.0 before they are comfortable.
+- Keep the read-only UPS contract popup where appropriate. **Correction found while verifying (2026-12-16):** in Lite Mode today the popup is not read-only. It carries the same roster and contract actions as the phone sheet (drop, taxi, IR, extend, restructure, MYAC, MYM, tag), and those go through the UPS server. Whether Classic MFL keeps those actions or shows the popup read-only is decided with D3 at the Front Office review; nothing changes until then. Say clearly that actions taken directly on MFL's own pages may not pass through the additional UPS checks. Existing commissioner monitoring and enforcement stay.
+- **Verify, do not assume,** that Lite Mode can be switched on reliably from a standalone site: browser settings, MFL sign-in state, and the way back to Desktop 2.0. Findings go in [area review 00 §11](area_reviews/00_navigation_and_site_structure.md#11-classic-mfl-transition-what-is-verified).
+- **Option B** (MFL factory by default after the old desktop is retired) remains a future decision; it is **not** approved.
+- This is a product direction only. It does not authorize changing the current MFL header or deploying anything.
 
 ---
 

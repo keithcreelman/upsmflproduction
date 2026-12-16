@@ -11,6 +11,7 @@ Issue #1739. Prepared 2026-12-15. **Proposal for Keith's review.**
 - D2 to D6 stay open. Keith's directions on D2, D3, D4 and D6 are recorded beside each decision.
 - Problems found in today's products are tracked in the [readiness register](08_READINESS_REGISTER.md), in their own workstreams, never in a Desktop 2.0 PR.
 - Reviews now go one area at a time, as one concise package each ([`area_reviews/`](area_reviews/)). First: [navigation and site structure](area_reviews/00_navigation_and_site_structure.md), with decision D2.
+- **Later the same day:** D2 Option A approved as the transition direction (product direction only); the navigation structure accepted as the working baseline; seasonal cues kept but sparing; the league is **UPS** (never expanded), with the slogan used selectively ([league branding](09_LEAGUE_BRANDING.md)); a league logo is being explored, none approved. Next area: [Home](area_reviews/01_home.md).
 
 ---
 
@@ -27,6 +28,7 @@ Issue #1739. Prepared 2026-12-15. **Proposal for Keith's review.**
 | [Approval register](07_APPROVAL_REGISTER.md) | What is approved, to refine, undecided or not authorized | 2 min |
 | [Readiness register](08_READINESS_REGISTER.md) | Correctness, security and integrity problems in today's products, with issues, severity and sequence | 5 min |
 | [Area reviews](area_reviews/) | One concise package per product area, reviewed one at a time | 5 min each |
+| [League branding](09_LEAGUE_BRANDING.md) | Name, slogan, existing art, logo exploration | 3 min |
 
 The row-by-row component evidence ([3A](03A_COMPONENT_MATRICES.md)) is reference only.
 
