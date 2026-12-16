@@ -16,6 +16,11 @@ Issue #1739. Prepared 2026-12-15. **Proposal for Keith's review.**
   - Home's five-section structure is accepted for continued refinement; final visual approval is pending. The response to ChatGPT's independent review is in area review 01 §11.
   - Branding moves to a separate, non-blocking workstream.
   - Next area: [Front Office](area_reviews/02_front_office.md), with D3, contract execution policy, as a separate decision.
+- **Fourth review the same day:**
+  - The Home editorial lead rule is settled.
+  - The Front Office specification is accepted as the working direction for visual refinement; the focused study is done.
+  - D3 has a preliminary direction (extension direct), still subject to evidence and an explicit go.
+  - Next area: Game Day.
 
 ---
 

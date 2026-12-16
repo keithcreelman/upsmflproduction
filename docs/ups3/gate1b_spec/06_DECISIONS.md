@@ -8,7 +8,7 @@ Only decisions that change what gets built or what owners experience are listed.
 |---|---|---|---|---|
 | D1 | Where Desktop 2.0 lives, and how owners and the commissioner sign in | Its own site, sharing Mobile 2.0's sign-in | **Approved, architectural direction only** (see D1) | Every owner action; the commissioner workspace; Classic MFL mechanics |
 | D2 | What "Classic MFL" opens | A link that turns Lite Mode on, for the transition | **Option A approved 2026-12-16 as the transition direction** (product direction only); B stays a future decision | Account menu, onboarding |
-| D3 | Which contract actions apply immediately at launch | Keep today's split; show it truthfully on desktop | Open; Keith's conditions recorded | Front Office, Needs You, commissioner queue |
+| D3 | Which contract actions apply immediately at launch | Keep today's split; show it truthfully on desktop | Open. **Preliminary direction 2026-12-16** (extension direct; MYM direct; others commissioner review); evidence and an explicit go still required | Front Office, Needs You, commissioner queue |
 | D4 | Which system owns franchise art and colors | Hybrid: UPS owns it, MFL art is the starting point | Open; hybrid is the working direction | Franchise Appearance, every page showing a franchise |
 | D5 | Pictures of people and names in franchise art on public pages | Members only; public pages show the mark or text | Open | Franchise Appearance, League › Franchises |
 | D6 | Maximum bid reading and IR in the 27-player count | "After this player", IR excluded; a separate rule change, not Desktop 2.0 | Open; Keith's preliminary preference recorded, nothing approved | Free Agent Auction spending power (display only) |
@@ -106,6 +106,20 @@ Only decisions that change what gets built or what owners experience are listed.
 - Request status, retries and reconciliation must be verified so that a retry or a delayed answer can never create a **duplicate financial or contract transaction**.
 
 The D3 decision record will therefore be a per-action table (policy today, proposed policy, fallback, owner-visible states, duplicate protection, evidence), brought back when Front Office is reviewed.
+
+### Preliminary direction (Keith, 2026-12-16); D3 remains open
+
+- **Extension:** direct application through the validated owner route.
+- **MYM:** keep today's direct application.
+- **Restructure, tag, MYAC:** commissioner review.
+- **Rookie option:** commissioner review, after #1749.
+- **Classic MFL popup:** keep its existing actions.
+
+This is a product direction only. Changing routes, releasing PRs or changing any hold needs the 11-item evidence checklist and Keith's explicit go.
+
+There are five owner-facing outcomes: applied, recorded for commissioner, declined, not confirmed, not changed. "Not changed" means definitively refused before anything was written or recorded. It is never used for a timeout after sending.
+
+The existing fallbacks to a commissioner request were reconciled on 2026-12-16. Details and the open choice on the desktop MYM "no answer" case are in [area review 02 §12.5](area_reviews/02_front_office.md#125-d3--preliminary-direction-keith-2026-12-16).
 
 ---
 

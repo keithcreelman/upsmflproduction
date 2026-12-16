@@ -1,4 +1,4 @@
-# Area review 02 · Front Office (in preparation)
+# Area review 02 · Front Office
 
 UPS Desktop 2.0 (#1739). Started 2026-12-16 from the existing specification. No new discovery was done. **Gate 1B is under review; this approves nothing by itself.**
 
@@ -133,7 +133,7 @@ The state shows in the result, in My requests, and as a tag on the player row wh
 
 ### 11.1 Where this session pushes back on the existing specification
 
-- **Saved Cap Plan scenarios ⊕:** saving them needs new storage and a new write path for a planning convenience. **Recommend session-only scenarios at launch** (nothing stored, nothing written), with saving considered later if owners ask for it.
+- ~~**Saved Cap Plan scenarios:** recommend session-only scenarios at launch.~~ **Withdrawn (§12.2):** today's Front Office already saves scenarios in the browser with no new storage, so that existing behavior is kept.
 - **Contract Actions vs the row slide-over:** the tab must not become a second place to *start* the same action with different text. Proposed:
   - the tab lists what is possible and by when, plus My requests;
   - each "Extend" opens the **same** modal as the row;
@@ -171,3 +171,120 @@ D3 stays open. Keith's conditions (Document 6, D3) require a per-action policy, 
 3. The Classic MFL popup: keep its actions (recommended) or make it read-only.
 
 No routing, hold or containment behavior changes as a result of this document.
+
+---
+
+## 12. Review response · 2026-12-16 (fourth review)
+
+**Keith accepted:**
+- the six tabs as the working structure;
+- one shared action component;
+- five outcome states;
+- D3 as a preliminary direction only (§12.5).
+
+This section answers the four challenges ChatGPT raised. The focused visual study is done (§12.7).
+
+### 12.1 Production in the roster: agree, with one difference
+
+- **Where I agree:** production belongs in the default roster. **Today's Front Office already shows points, points per week and positional rank** beside the contract, and the study keeps all three as default columns. My earlier wording ("this season's points") understated that.
+- **Where I differ: games played stays optional, not default.** Points per game already carries most of what it adds, and the default row is already wide: player, status, three production columns, contract, three salary years and an action.
+- **Optional columns:** games played and "last 4 weeks", with column choices remembered in the browser. The sparkline stays out; its per-row scale was misleading (FO-08).
+- **Data condition:** positional rank must be the same calculation as on Players and Statistics, not a Front Office copy.
+
+### 12.2 Saved Cap Plan scenarios: I was wrong
+
+Today's desktop Front Office already saves scenarios **in the browser only**:
+- they are scoped to league, season and franchise;
+- there are no network calls;
+- planning never writes to MFL (Keith, 2026-08-01);
+- each saved line carries a contract fingerprint, and a line whose player or contract changed is dropped with the reason when the scenario is reopened.
+
+That needs no new storage or write path, so it is **kept as is**. No cloud sync and no sharing at launch.
+
+### 12.3 One action component
+
+There is one sheet per action, opened from the row, the slide-over, Contract Actions, Cap Plan and Home's Needs You. Prices, eligibility and deadlines come from the server, never from the page.
+
+The sheet shows, before the button:
+- the exact cost;
+- the cap for three seasons after the action;
+- loaded contracts after;
+- "applies now" or "goes to the commissioner".
+
+The roster row carries at most **one chip**, the most time-sensitive one. Everything else is in the slide-over, where each unavailable action says why and when it opens.
+
+**Guaranteed at signing** (the contract note) and **cut cost today** (the server's drop preview) are always labeled separately. A preview, including a Cap Plan scenario, never reads as if something happened.
+
+### 12.4 Commissioner efficiency: agree, with a guardrail
+
+**Agree:** a read-only "view as" must not turn routine administration into a tour of unrelated pages.
+
+**Proposal for the Commissioner review:**
+- The read-only Front Office of another franchise gets one clearly marked **"Commissioner actions ▾"** menu in the player slide-over and the header.
+- It lists only the commissioner tools that apply: apply or decline a held request, correct a contract, enter a cap adjustment, view the audit history.
+- Each opens the commissioner tool **already filled in** with the franchise and player. It **requires a reason**, records who acted and why, and labels the change as a commissioner action everywhere it appears.
+
+**Guardrail (my disagreement with a looser version):** no owner action buttons work in commissioner mode. There is no impersonation and no "act as this owner" path. Every commissioner write goes through a commissioner tool with its own confirmation and record. That keeps attribution unambiguous at the cost of one extra click.
+
+### 12.5 D3 · preliminary direction (Keith, 2026-12-16)
+
+| Action | Direction |
+|---|---|
+| Extension | Direct application through the validated owner route |
+| MYM | Keep today's direct application |
+| Restructure | Commissioner review |
+| Tag | Commissioner review |
+| MYAC | Commissioner review |
+| Rookie option | Commissioner review, after the separate receipt fix (#1749) |
+| Classic MFL popup | Keep its existing actions |
+
+**This is a product direction, not authorization** to change routes, release PRs or change any hold. Moving the desktop extension needs evidence and an explicit go. The evidence checklist, all still **to do**:
+1. deployed behavior compared with repository code;
+2. identical pricing and eligibility across surfaces;
+3. owner and commissioner authorization;
+4. deadline enforcement;
+5. fresh-state validation before writes;
+6. read-back from MFL;
+7. partial-write handling;
+8. duplicate protection;
+9. recovery from timeouts and uncertain outcomes;
+10. receipt and audit visibility;
+11. test-league proof.
+
+**Existing fallbacks (verified by reading `main`, 2026-12-16):**
+
+| Surface and action | When it falls back to a commissioner request | Status |
+|---|---|---|
+| Phone app and Mobile 2.0, extension and MYM | Only when the league's owner route is **switched off** (the server answers "not enabled", or it's an older server) | Released with the owner routes. Explicit |
+| Desktop Front Office, MYM (#1685) | Same, **plus three cases:** (a) the options check gets **no answer at all**, before anything is sent; (b) the server says the case **needs the commissioner**; (c) the session isn't this team's owner (for example, a commissioner login) | Released. Its confirm and success text say "MYM submitted" and **don't say it went to the commissioner** |
+| Desktop Front Office, extension | Always a commissioner request today (shown as "failed", RR-06) | D3 |
+
+**Recommendation.** Nothing is removed or added silently. Keith decides:
+- **Keep** the switched-off and "needs the commissioner" fallbacks. They are explicit and server-directed.
+- **Fix the desktop MYM wording**, so the confirm step says "goes to the commissioner" before the button. This is a text fix to today's desktop.
+- **Case (a) needs a decision.** Today, desktop turns "couldn't reach the server" into a commissioner request; the phone doesn't. I recommend matching the phone: show **"Not changed: couldn't reach the league; nothing was sent"**. That is accurate because only a read failed and no request or write was created, which is different from a timeout after sending. Keeping case (a) is a valid choice too. It is listed because it is an approved behavior that differs by device.
+
+### 12.6 Outcome states
+
+| State | Meaning |
+|---|---|
+| **Applied** | The write was made and read back from MFL |
+| **Recorded for commissioner** | A request was saved |
+| **Declined** | The commissioner said no, with a reason |
+| **Not confirmed** | It may have been sent and the outcome is unknown. Show "don't resend" and a status check |
+| **Not changed** | Definitively refused **before** anything was written or recorded |
+
+- "Not changed" is **never** used for a timeout after sending.
+- Refused submissions keep operational evidence for troubleshooting, even though they create no request. Whether every route logs refusals today is still **to verify** with the D3 evidence.
+
+### 12.7 Visual study (private)
+
+Six frames from 0008's validated roster, at 1280 pixels:
+1. the default roster with the column picker (Dark);
+2. the contract slide-over;
+3. an extension that applies now, with its result states;
+4. a tag recorded for the commissioner, plus My requests;
+5. Cap Plan with a browser-saved scenario (Light);
+6. the default roster (Light).
+
+The tag price, cut cost, request times and the declined reason are labeled sample. They are shared privately as a page and as a PDF.

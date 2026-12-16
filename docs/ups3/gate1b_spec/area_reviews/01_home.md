@@ -232,3 +232,29 @@ Otherwise it keeps its normal place. Rules this simple can be shown in Help, and
 | **Decision for Keith** | The editorial lead rule (§11.3), and its three time values |
 
 **Visual review:** four desktop screenshots, 1280-pixel layout at 2× resolution, made from the unchanged study: regular season, playoffs and offseason in Dark, plus regular season in Light. They are private and shared with Keith directly. The study still shows its first-draft details (the "Next week" snapshot row, and UPS Center second in the offseason). Those are left unchanged for the independent visual review and will be revised after it.
+
+---
+
+## 12. Rulings · 2026-12-16 (fourth review)
+
+| Topic | Ruling |
+|---|---|
+| Structure | Accepted for continued refinement. **Final visual approval is pending.** |
+| Needs You | Compact when nothing is due. Unavailable and stale checks are explicit. Blind bids are never exposed |
+| Spotlight | Three reusable templates, consistent placement. Hawktuah Bowl and draft position count as real stakes |
+| Snapshot | Phase-specific |
+| League pulse | Routine IR and taxi moves stay out of the default five but remain in full history |
+| **Editorial lead rule** | **Settled for this review** (§11.3): an issue within 48 hours or featured coverage; no obligation due within 24 hours; no live games, draft clock or auction closing within 2 hours. Needs You stays first and accessible. **An unavailable check never counts as "nothing due".** |
+
+**How the rulings are applied:**
+- **Thresholds** are internal configuration defaults (48 hours, 24 hours, 2 hours). There is no commissioner settings screen at launch; values are tuned later from real use.
+- **Featured coverage expires.** The Wire index's `featured` flag lets a story lead only within **7 days of its `publishedAt`**, which is also an internal default. A flag nobody clears can never pin a story to the top. After that, the story sits in its normal place like any other.
+- **Shared templates, distinct events.** The live-event template shares its frame (clock or window, my items, link to the event page) but not its contents:
+
+| Event | What its spotlight shows |
+|---|---|
+| **Rookie Draft** | On the clock, my picks and the time left |
+| **Expired Rookie Auction** | Its own nomination window (at most one per 12-hour window, no mandatory nomination) and its 36-hour locks |
+| **Free Agent Auction** | Spending power labeled with which limit it is, the mandatory nominations left today, and auctions I lead or have lost |
+
+  Each keeps its own rules text and terms. They are never made to look like the same event.

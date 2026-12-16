@@ -84,9 +84,9 @@ Suggestions are not turned into requirements automatically. Keith decides.
 | # | Area | Purpose agreed | Specification | Design | Workflow demonstrated | Status |
 |---|---|---|---|---|---|---|
 | 0 | Navigation and site structure | Agreed 2026-12-16 | Document 1, [area review 00](area_reviews/00_navigation_and_site_structure.md) | Private study, 2026-12-16 | Finding a familiar MFL page | **Approved as the working baseline** (2026-12-16), refined in each page review |
-| 1 | Home | [Area review 01](area_reviews/01_home.md), with the review response in §11 | Document 2 §1 | Private study, 2026-12-16, plus four screenshots for independent visual review | Sunday-morning in-season check | **Conceptual structure accepted for continued refinement (2026-12-16); final visual approval pending** |
-| 2 | Front Office | Being prepared in [area review 02](area_reviews/02_front_office.md), with D3 as a separate decision | Document 2 §2 | Studies 2, R4 | Extension (J3) | **Next for review** |
-| 3 | Game Day | — | Document 2 §3 | Studies 4, R6 | Lineup (J1) | Undecided |
+| 1 | Home | [Area review 01](area_reviews/01_home.md), with the review response in §11 | Document 2 §1 | Private study, 2026-12-16, plus four screenshots for independent visual review | Sunday-morning in-season check | **Conceptual structure accepted for continued refinement (2026-12-16); editorial lead rule settled; final visual approval pending** |
+| 2 | Front Office | [Area review 02](area_reviews/02_front_office.md), with the review response in §12 | Document 2 §2 | Private focused study, 2026-12-16 (six frames, Dark and Light) | Extension (J3) | **Specification accepted as the working direction for visual refinement (2026-12-16); six tabs are the working structure; visual review pending** |
+| 3 | Game Day (**next**) | — | Document 2 §3 | Studies 4, R6 | Lineup (J1) | Undecided |
 | 4 | Players | — | Document 2 §4 | Studies 3, R1B | — | Undecided |
 | 5 | Market | — | Document 2 §5 | Studies R5A, R5B | Bids (J7), trade (J9) | Undecided |
 | 6 | Rookie Draft | — | Document 2 §6 | Studies 6A–C, R3 | J11 | Undecided |
