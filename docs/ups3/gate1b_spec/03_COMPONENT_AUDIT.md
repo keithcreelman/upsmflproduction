@@ -131,9 +131,11 @@ Counted on the rendered boards:
 
 ### Visual rules for the refinement round
 
-1. **One lead element per page** (Home: Needs You · Front Office: roster table · Game Day: live score and lineup · Player: header and weekly chart · Market: status strip and pool · Trade: the builder · Auction: my bids and Nominate · Draft: the clock or pick grid). Everything else is secondary, separated by spacing and a hairline, not cards.
+**Keith, 2026-12-16:** use this audit as the basis for targeted refinements, but do not replace excessive complexity with a bland, overly restrictive design. Prime Time's player profile and franchise-specific matchup presentation work well and stay. The rules below are **design principles**, applied with judgment. Repetition is acceptable when it gives useful context; unnecessary duplication is what goes.
+
+1. **A clear lead element per page (principle, not a hard limit)** (Home: Needs You · Front Office: roster table · Game Day: live score and lineup · Player: header and weekly chart · Market: status strip and pool · Trade: the builder · Auction: my bids and Nominate · Draft: the clock or pick grid). Everything else is secondary, separated by spacing and a hairline, not cards.
 2. **Bordered panels only for things you act on or move** (a bid group, an action sheet, a trade side), not for read-only text.
-3. **At most two large numerals per page**, for the primary figure. One hero number per event page.
+3. **Few large numerals**: large type is for the figures that matter most on the page, not for every number. A strong secondary treatment is fine where it earns its place.
 4. **A chart only when shape over time or a comparison is the point**, with shared scales and a labeled reference line. No chart of fewer than four values.
 5. **Uppercase condensed type for page and section titles only.** Labels in sentence case. At most one letter-spaced eyebrow per page.
 6. **Badges only for non-plain data** (Estimate, Proposed, Unverified, Not available, Replay, Live) and for decision chips.

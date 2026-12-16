@@ -4,14 +4,14 @@ Part of the UPS Desktop 2.0 Gate 1B specification (#1739).
 
 Only decisions that change what gets built or what owners experience are listed. Each has options, trade-offs and one recommendation. They are meant to be taken **one at a time, in this order**; later decisions depend on earlier ones. Nothing here changes a league rule by itself: a rule change follows the normal canon and validation process as its own change.
 
-| # | Decision | Recommendation | Blocks |
-|---|---|---|---|
-| D1 | Where Desktop 2.0 lives, and how owners and the commissioner sign in | Its own site, sharing Mobile 2.0's sign-in | Every owner action; the commissioner workspace; Classic MFL mechanics |
-| D2 | What "Classic MFL" opens | A link that turns Lite Mode on, for the transition | Account menu, onboarding |
-| D3 | Which contract actions apply immediately at launch | Keep today's split; show it truthfully on desktop | Front Office, Needs You, commissioner queue |
-| D4 | Which system owns franchise art and colors | Hybrid: UPS owns it, MFL art is the starting point | Franchise Appearance, every page showing a franchise |
-| D5 | Pictures of people and names in franchise art on public pages | Members only; public pages show the mark or text | Franchise Appearance, League › Franchises |
-| D6 | Maximum bid reading and IR in the 27-player count | "After this player", IR excluded; a separate rule change, not Desktop 2.0 | Free Agent Auction spending power (display only) |
+| # | Decision | Recommendation | Status (2026-12-16) | Blocks |
+|---|---|---|---|---|
+| D1 | Where Desktop 2.0 lives, and how owners and the commissioner sign in | Its own site, sharing Mobile 2.0's sign-in | **Approved, architectural direction only** (see D1) | Every owner action; the commissioner workspace; Classic MFL mechanics |
+| D2 | What "Classic MFL" opens | A link that turns Lite Mode on, for the transition | Open; **next** (part of the navigation review) | Account menu, onboarding |
+| D3 | Which contract actions apply immediately at launch | Keep today's split; show it truthfully on desktop | Open; Keith's conditions recorded | Front Office, Needs You, commissioner queue |
+| D4 | Which system owns franchise art and colors | Hybrid: UPS owns it, MFL art is the starting point | Open; hybrid is the working direction | Franchise Appearance, every page showing a franchise |
+| D5 | Pictures of people and names in franchise art on public pages | Members only; public pages show the mark or text | Open | Franchise Appearance, League › Franchises |
+| D6 | Maximum bid reading and IR in the 27-player count | "After this player", IR excluded; a separate rule change, not Desktop 2.0 | Open; Keith's preliminary preference recorded, nothing approved | Free Agent Auction spending power (display only) |
 
 **Pending elsewhere, not repeated here:** entering the 2027 League Calendar (contract deadline, auction, draft and trade dates). Until it is entered, owner extensions are refused for 2027. The choice is already on #1750 / draft #1751.
 
@@ -33,6 +33,26 @@ Only decisions that change what gets built or what owners experience are listed.
 
 **Recommendation: A.** Keep today's desktop running inside MFL until Desktop 2.0 passes the owner test, so nothing is removed before its replacement works.
 
+### Ruling (Keith, 2026-12-16): Option A approved as the architectural direction only
+
+- Desktop 2.0 is a standalone UPS website. It shares an appropriate authentication system, services, business rules and data with Mobile 2.0.
+- Today's desktop keeps running inside MFL until Desktop 2.0 has passed testing and owner review.
+- **Not authorized by this ruling:** implementing the existing sign-in drafts (#1549, #1550, #1476), any authentication build, or any deployment. The shared sign-in must be secure, not a reuse of whatever exists today.
+- **Required before any authentication implementation: a separate review** covering:
+  1. owner authentication;
+  2. commissioner authentication;
+  3. role-based permissions;
+  4. session security;
+  5. credential handling;
+  6. session expiration and revocation;
+  7. account recovery;
+  8. compatibility with Mobile 2.0;
+  9. hosting and operating costs;
+  10. the security findings from the D10 investigation;
+  11. test environment isolation.
+
+  The review's security detail stays in the private security plan; only its outcome is recorded publicly.
+
 ---
 
 ## D2 · What "Classic MFL" opens
@@ -49,6 +69,8 @@ Only decisions that change what gets built or what owners experience are listed.
 | C. Leave as is | "Classic" opens the old UPS desktop | Confusing; two UPS desktops |
 
 **Recommendation: A now, B when the old desktop is retired.** Also: keep the UPS contract popup on Classic pages (read-only, it is how contracts stay visible), and tell owners in plain words that actions on Classic pages skip UPS checks.
+
+**Keith, 2026-12-16 (direction, not the ruling):** Lite Mode is factory MFL; Light is a Desktop 2.0 theme. Straightforward access to the genuine factory MFL experience must be preserved, and owners must not feel forced to adopt Desktop 2.0. Light, Dark and High Contrast must each be a properly designed experience. **D2 itself remains open** and is presented with the navigation review.
 
 ---
 
@@ -68,6 +90,15 @@ Only decisions that change what gets built or what owners experience are listed.
 
 **Recommendation: A.** Later owner routes are added one kind at a time, each with its own approval.
 
+### Conditions Keith set on D3 (2026-12-16); D3 remains open
+
+- **Moving desktop extensions onto the owner route is a material change in behavior, not an integration detail.** A request that is held for the commissioner today would apply immediately. That is true even though the owner route already exists on another platform.
+- Before any routing change, D3 must state the approved **execution policy for each contract action** (extension, MYM, restructure, tag, MYAC, rookie option), including the **fallback** when the immediate path is unavailable.
+- The owner must always know which of four states an action is in: **applied**, **recorded for the commissioner**, **declined**, or **not confirmed**.
+- Request status, retries and reconciliation must be verified so that a retry or a delayed answer can never create a **duplicate financial or contract transaction**.
+
+The D3 decision record will therefore be a per-action table (policy today, proposed policy, fallback, owner-visible states, duplicate protection, evidence), brought back when Front Office is reviewed.
+
 ---
 
 ## D4 · Which system owns franchise art and colors
@@ -84,6 +115,12 @@ Only decisions that change what gets built or what owners experience are listed.
 | **C. Hybrid (recommended)** | UPS owns identity for UPS pages (desktop and Mobile 2.0, one shared source). MFL art is imported as the starting point and fallback. Changes made in MFL are flagged ("adopt or ignore"), never applied automatically. Pushing back to MFL is deferred until proven in the test league and approved. |
 
 **Recommendation: C.** Franchise name and abbreviation stay in MFL (they drive trades and contract matching).
+
+**Keith, 2026-12-16: hybrid is the working direction; D4 remains open.**
+- Owners control their artwork, crop, positioning, zoom and franchise colors. The commissioner has equivalent administrative capabilities.
+- Existing MFL artwork is the starting point.
+- One shared franchise identity across Desktop 2.0 and Mobile 2.0 is desirable, but there must be **no conflicting identities** and **no automatic overwrite of MFL settings**.
+- Authority, storage, moderation and permission details come back for review when the Franchise Appearance area is reached.
 
 ---
 
@@ -111,7 +148,7 @@ Full analysis: [Appendix A](#appendix-a--maximum-bid-160k-vs-161k). **This is a 
 - The canon does not say whether the player being bid on counts toward the 27. Its first example leaves him out; its second example's wording counts him.
 - The server shows one number and enforces another: for 0008 it displays **$160K** and allows **$161K**.
 - The server counts IR players toward the 27; the canon says they do not. If 0008's IR players are still on IR in July, the difference grows to **$5K**.
-- No 2026 bid fell inside the $1K window, so no 2026 result would have changed.
+- No visible, recorded 2026 bid fell inside the $1K window. Hidden proxy maximums and refused bids could not be evaluated, so this does not prove no owner was affected.
 
 | Option | Effect for 0008 (all IR activated / IR kept) | Trade-offs |
 |---|---|---|
@@ -120,6 +157,8 @@ Full analysis: [Appendix A](#appendix-a--maximum-bid-160k-vs-161k). **This is a 
 | c. Leave as is | Shows $160K, enforces $161K (or $179K with IR) | Owners see one number and get another |
 
 **Recommendation: a.** Then two separate changes, each with its own approval: a canon and rulebook edit, and an isolated server correction (exclude IR, show and enforce one number, never round a displayed bid up).
+
+**Keith's preliminary preference (2026-12-16), not a ruling:** the after-acquisition reading: reserve money only for the roster requirements that remain after the player being bid on is acquired. In the example, $161K appears logically correct, provided every other applicable constraint is satisfied. IR and taxi exclusions follow the established canon. **The rule decision stays separate from Desktop 2.0; no server or canon change is approved.** Keith also asked that four different limits never be conflated ([A.10](#a10-four-different-limits)) and that the historical finding be qualified ([A.7](#a7-historical-and-future-impact)).
 
 ---
 
@@ -266,7 +305,8 @@ Optional refinement, separate decision: count auctions you are currently leading
 
 **2026 Free Agent Auction (Jul 25 – Aug 4), reconstructed from the public record:**
 - 354 bids and nominations checked; the two readings differed in 268, always by exactly $1K. No franchise had IR players during the auction.
-- **Visible prices inside the $1K window: 0.** No visible 2026 bid would have been allowed under one reading and refused under the other.
+- **Visible recorded prices inside the $1K window: 0.** No visible, recorded 2026 bid would have been allowed under one reading and refused under the other.
+- **This does not prove that no owner was affected.** Hidden proxy maximums and bids that were refused (by UPS or by MFL) are not in the public record and could not be evaluated. An owner whose bid was refused, or who capped a proxy bid at the displayed figure, would not appear here.
 - Seven visible prices exceeded **both** UPS limits by $1K–$18K, so the UPS reserve was not the limit that decided bids in 2026; MFL's own funds check was. MFL's exact formula is unverified.
 - Not checkable: hidden proxy maximums, refused bids, and whether in-app bidding was switched on.
 
@@ -317,3 +357,17 @@ For 0008 this gives **$161K** (IR activated) or **$175K** (IR kept).
 - Whether today's IR players will still be on IR in July 2027.
 - MFL's own auction-funds formula, and whether MFL enforces its "no more than $X" hint.
 - That the deployed Worker equals the repository code for these functions.
+
+### A.10 Four different limits
+
+Keith asked that these never be conflated. Each answers a different question, and each has a different owner.
+
+| # | Limit | Question it answers | Where it lives today | Enforced? |
+|---|---|---|---|---|
+| 1 | **Recommended spending power** | How much can I sensibly spend and still fill a legal roster? | A planning figure (canon §F frames its formula as bid-sheet math). Canon line 164: minimum-roster headroom is the owner's responsibility | No. Advice only |
+| 2 | **Maximum bid under the UPS reserve calculation** | What is the most UPS lets me bid on this player? | The Worker's auction eligibility check (A.3), used by in-app bids and nominations | Yes, for in-app bids only, and only when its lookups succeed (A.3, lines 28408–28452) |
+| 3 | **Hard cap and roster enforcement** | Would this acquisition put me over the $300K cap or the 35-player maximum? | Cap and roster rules (canon §F, lines 160–161) | Yes, as league rules; checked at different points by different code paths |
+| 4 | **MFL's own bidding restrictions** | What will MFL itself accept? | MFL's auction funds check | Yes, by MFL; its exact formula is unverified, and it applies to bids placed on MFL's own pages |
+
+The D6 question is only about **limit 2** (and whether limit 1's planning figure should use the same reading). It does not change limits 3 or 4. Desktop 2.0 would label each figure it shows with which of these it is.
+

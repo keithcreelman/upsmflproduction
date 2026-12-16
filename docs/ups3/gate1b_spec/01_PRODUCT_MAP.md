@@ -2,7 +2,7 @@
 
 Part of the UPS Desktop 2.0 Gate 1B specification (#1739). Read with [`00_EXECUTIVE_SUMMARY.md`](00_EXECUTIVE_SUMMARY.md).
 
-**Status:** proposal for Keith's review. Gate 1B is under review; Gate 1C, Gate 2, a full prototype and any production change are not authorized. Nothing here is built.
+**Status:** working product definition (Keith, 2026-12-16: nine destinations and the hierarchy agreed in general; refined through the area reviews, starting with [navigation and site structure](area_reviews/00_navigation_and_site_structure.md)). Gate 1B is under review; Gate 1C, Gate 2, a full prototype and any production change are not authorized. Nothing here is built.
 
 ---
 
@@ -56,6 +56,7 @@ One page, with no tabs. The content follows the league calendar.
 |---|---|---|
 | Needs You | section | Visible. If there is nothing to do, it says so in one line. |
 | This week (in season) or Next event (offseason) | section | Visible: my matchups, or the next event with its date. |
+| My snapshot | section | Concise summaries, each linking to its workspace: standings position (→ League › Standings), cap this season and next (→ Front Office › Cap Plan), next matchup preview in season (→ Game Day). A summary, not a copy of the workspace. |
 | League year strip | ⊕ | Collapsed to one line showing the current phase and the next date. |
 | League pulse (recent trades, signings, results) | section | The 5 most recent items; "All transactions" → League › Transactions. |
 | UPS Center: current issue | ↗ | One card linking out. |
@@ -188,4 +189,4 @@ Acting as an owner ("view as") is read-only unless a specific tool says otherwis
 
 `/` · `/front-office/{roster|cap|actions|picks|adjustments|activity}` · `/game-day/{matchups|lineup|scoreboard|playoffs}` · `/players`, `/players/:id/{tab}` · `/market/{free-agents|bids|adds|trades|results}` · `/rookie-draft/{prep|room|results}` · `/auction/{prep|room|results|comparables|era}` · `/stats/{table|leaders|compare|charts|methods}` · `/league/{standings|scores|franchises|transactions|history/*|calendar}` · `/rules` · `/settings/*` · `/franchise-appearance` · `/commissioner/*`. Slide-overs append `?player=` or `?team=`, so any view can be shared exactly.
 
-Hosting (inside MFL's frame or as its own site) and sign-in remain an open decision ([Document 6, D1](06_DECISIONS.md#d1--where-desktop-20-lives-and-sign-in)). The map works either way.
+**Hosting (D1, approved 2026-12-16 as architectural direction only):** Desktop 2.0 is a standalone UPS website sharing authentication, services, rules and data with Mobile 2.0; today's desktop keeps running inside MFL until Desktop 2.0 passes testing and owner review. Sign-in is not designed or built until the separate authentication review ([Document 6, D1](06_DECISIONS.md#d1--where-desktop-20-lives-and-sign-in)).

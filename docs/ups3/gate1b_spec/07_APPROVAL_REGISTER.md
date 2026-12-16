@@ -14,7 +14,9 @@ The single record of what Keith has approved, what needs refinement, and what is
 |---|---|---|---|
 | Gate 1A · product discovery | **Approved** | 2026-12-15 | `docs/ups3/gate1a/` |
 | Prime Time visual identity | **Refine** | 2026-12-15 | Retained as the working foundation. No third wholesale redesign. |
-| Gate 1B · visual direction | **Undecided** | — | Under review. Reviewed area by area after the product map and page specifications. |
+| Gate 1B · visual direction | **Undecided** | — | Under review, area by area. Gate 1B package: draft PR #1754 (not to be merged yet). |
+| Gate 1B · product map and page specifications | **Refine** | 2026-12-16 | Nine destinations and the information hierarchy agreed in general. Treated as a working product definition, refined in the area reviews. |
+| Gate 1B · component and visualization audit | **Refine** | 2026-12-16 | Basis for targeted refinements. Its rules are principles, not hard limits; no bland over-correction. |
 | Gate 1C · design system and prototype | **Not authorized** | — | — |
 | Gate 2 · build | **Not authorized** | — | — |
 | Production changes or deployments | **Not authorized** | — | — |
@@ -32,11 +34,40 @@ The single record of what Keith has approved, what needs refinement, and what is
 | Bijan player-page direction; playoff Home with matchup and draft-pick implications | Retained |
 | Hard-coded logo crops and derived palettes | **Not retained.** Replaced by Franchise Appearance settings (requirement only). |
 
+## Design principles as ruled (Keith, 2026-12-16)
+
+| Principle | Ruling |
+|---|---|
+| One primary purpose per page; advanced detail progressively disclosed | Agreed, but owners must not have to go elsewhere for every basic question |
+| Useful summary vs duplication | Home may carry a concise standings snapshot, cap summary or matchup preview without reproducing the League, Front Office or Game Day workspace |
+| One lead element | A design principle, not an inflexible restriction |
+| Repeated information | Acceptable when it gives useful context; remove unnecessary duplication rather than enforce a one-location rule |
+| Prime Time treatments to keep | Player profile; franchise-specific matchup presentation |
+| Themes | Light, Dark and High Contrast must each be a properly designed experience |
+| Classic MFL | Straightforward access to genuine factory MFL is preserved; owners must not feel forced to adopt Desktop 2.0 |
+
+## How each area is reviewed (Keith, 2026-12-16)
+
+The Gate 1B documents are reference material, not something presented back. Each area review is **one concise package** covering:
+
+1. What the page is supposed to accomplish.
+2. Its proposed navigation and tabs.
+3. What owners see by default.
+4. What is available through deeper exploration.
+5. What existing functionality is preserved.
+6. What is new.
+7. A visual study.
+8. One representative owner workflow.
+9. Significant dependencies or unresolved decisions.
+10. The recommendation, and the specific feedback needed from Keith.
+
+Technical evidence stays available as supporting material. Area packages live in [`area_reviews/`](area_reviews/); visual studies stay private.
+
 ## Product areas (reviewed one at a time, in this order)
 
 | # | Area | Purpose agreed | Specification | Design | Workflow demonstrated | Status |
 |---|---|---|---|---|---|---|
-| 0 | Product map and navigation | — | Document 1 | — | — | Undecided |
+| 0 | Navigation and site structure | Proposed in [area review 00](area_reviews/00_navigation_and_site_structure.md) | Document 1 | Private study, 2026-12-16 | Finding a familiar MFL page | **In review** |
 | 1 | Home | — | Document 2 §1 | Studies 1A, 1B | — | Undecided |
 | 2 | Front Office | — | Document 2 §2 | Studies 2, R4 | Extension (J3) | Undecided |
 | 3 | Game Day | — | Document 2 §3 | Studies 4, R6 | Lineup (J1) | Undecided |
@@ -54,20 +85,22 @@ The single record of what Keith has approved, what needs refinement, and what is
 
 | # | Decision | Recommendation | Status |
 |---|---|---|---|
-| D1 | Where Desktop 2.0 lives; owner and commissioner sign-in | Its own site, sharing Mobile 2.0's sign-in | Undecided |
-| D2 | What "Classic MFL" opens | Link turns Lite Mode on (transition) | Undecided |
-| D3 | Which contract actions apply immediately at launch | Keep today's split; desktop made truthful | Undecided |
-| D4 | Franchise art and colors authority | Hybrid | Undecided |
+| D1 | Where Desktop 2.0 lives; owner and commissioner sign-in | Its own site, sharing Mobile 2.0's sign-in | **Approved 2026-12-16, architectural direction only.** Standalone UPS site sharing authentication, services, rules and data with Mobile 2.0; today's desktop runs until Desktop 2.0 passes testing and owner review. **Not approved:** implementing the existing sign-in drafts, any authentication build, any deployment. A separate authentication review (11 topics, Document 6 D1) comes first |
+| D2 | What "Classic MFL" opens | Link turns Lite Mode on (transition) | Undecided; **next**, in the navigation review. Keith confirmed the Lite Mode vs Light distinction and that factory MFL access stays straightforward |
+| D3 | Which contract actions apply immediately at launch | Keep today's split; desktop made truthful | Undecided. Keith's conditions: a per-action execution policy with fallback before any routing change; four owner-visible states; no duplicate transactions on retry |
+| D4 | Franchise art and colors authority | Hybrid | Undecided; hybrid is the working direction (owner and commissioner control; MFL art as the start; no conflicting identity; no automatic MFL overwrite) |
 | D5 | People and names in franchise art on public pages | Members only | Undecided |
-| D6 | Maximum bid reading; IR in the 27 | "After this player", IR excluded (separate rule change) | Undecided |
+| D6 | Maximum bid reading; IR in the 27 | "After this player", IR excluded (separate rule change) | Undecided. Keith's **preliminary** preference: after-acquisition, IR and taxi per canon. No server or canon change approved |
 
 ## Revision 2 regressions to restore in the next refinement (not new builds)
 
+Keith confirmed these must be restored (2026-12-16), including auction nominations and nominations remaining, rookie draft pick ownership, full draft rounds and the applicable rules, actual lineup management, and relevant live scoring and freshness information.
+
 | Area | Restore | Status |
 |---|---|---|
-| Free Agent Auction | Nominate and nominations left; tabs; contract type; "Just won"; full lists | Open |
-| Rookie Draft | Pick ownership grid; "Your picks"; rounds 3–6; taxi spots | Open |
-| Game Day | Lineup editing with bench, status and validity; freshness line; Playoffs tab | Open |
+| Free Agent Auction | Nominate and nominations left; tabs; contract type; "Just won"; full lists | To restore (confirmed) |
+| Rookie Draft | Pick ownership grid; "Your picks"; rounds 3–6 and the applicable rules; taxi spots | To restore (confirmed) |
+| Game Day | Lineup editing with bench, status and validity; live scoring and freshness line; Playoffs tab | To restore (confirmed) |
 | Home | Correct 2027 cap ($129K, $171K room); no "Extend" on contracts ending in 2026 (tag or auction only) | Open |
 | Market | Window state from the server; recent production over games in the window | Open |
 
@@ -76,8 +109,10 @@ The single record of what Keith has approved, what needs refinement, and what is
 | Item | Status | Where |
 |---|---|---|
 | Single-week records (Statistics) | Wrong for WR, K and DB; not shown until corrected | Document 3 §B |
-| Maximum bid, $160K vs $161K | Analysis delivered; **no server change** under Desktop 2.0; ruling is D6 | Document 6, Appendix A |
+| Maximum bid, $160K vs $161K | Analysis delivered; **no server change** under Desktop 2.0; ruling is D6 (preliminary preference only). Four limits kept distinct (A.10) | Document 6, Appendix A |
 | IR in the 27-player count | Undecided (part of D6); canon line 420 says IR does not count, the server counts it | Document 6, Appendix A |
 | Replacement-level / scarcity method | Proposal only, not approved; the rank 1 − rank 12 chart is invalid | Document 3 §B |
 | xFP values | Not approved for display (only the Over Expectations definition is approved) | — |
 | 2027 League Calendar (contract deadline and event dates) | Commissioner configuration needed before any 2027 extension | #1750, draft #1751 |
+| Problems found in today's products (cap, week and season, 2027 calendar, contract outcomes, receipts, fail-open checks, tag pricing, authentication, privacy) | Tracked in their own workstreams; **never bundled into a Desktop 2.0 PR** | [Readiness register](08_READINESS_REGISTER.md) |
+| Personal names in a public data file | Added to the security and repo-cleanup workstream; detail private | RR-01 |

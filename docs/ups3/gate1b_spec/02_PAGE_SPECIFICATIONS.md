@@ -36,11 +36,14 @@ Each page uses the same template, so you can compare pages quickly.
 
 ### Rules every page follows
 
-1. **One source per number.** Cap, roster count, eligibility, deadlines and the current week come from one server calculation, never a page's own arithmetic. (Today Home shows 2027 committed as $137K while Front Office shows $129K, because Home counts taxi players. The correct figure is $129K: taxi is off the cap.)
+**Status (Keith, 2026-12-16):** these specifications are a **working product definition**, refined through the area-by-area reviews. Rules 4 and 6 are design principles, not inflexible restrictions.
+
+1. **One calculation per number.** Cap, roster count, eligibility, deadlines and the current week come from one server calculation, never a page's own arithmetic. The same number may appear in more than one place when it gives useful context; it must always be the same value. (On the study boards, Home showed 0008's 2027 commitments as $137K while Front Office showed $129K, because the Home board counted taxi players. The correct figure is $129K: taxi is off the cap.)
 2. **Truthful outcomes.** Every write ends in one of three plain results: **Applied**, **Sent to the commissioner** (with the time saved), or **Not changed** (with the reason). If the result could not be confirmed, it says "Sent, not confirmed — don't send it again" and offers a status check.
 3. **Facts, estimates and proposals look different.** Plain data carries no badge. Estimates, proposals and unverified figures are labeled, and unapproved metrics (xFP values, scarcity by replacement level, grades) are not shown.
-4. **One lead element per page.** Everything else is secondary and quieter. See [Document 3 §C](03_COMPONENT_AUDIT.md) for the visual rules.
+4. **A clear lead element per page (principle).** Each page has one primary purpose, and what serves it is easiest to see. This is not a rule against strong secondary content: Prime Time's player profile and franchise-specific matchup presentation are examples worth keeping. See [Document 3 §C](03_COMPONENT_AUDIT.md).
 5. **No owner names** on any page (franchise names only). Franchise art follows §11.
+6. **Useful summaries, not duplicated workspaces (principle).** Advanced detail is progressively disclosed, but owners should not have to navigate elsewhere for every basic question. Home may carry a concise standings snapshot, cap summary or matchup preview, each linking to its full workspace; it does not reproduce the League, Front Office or Game Day workspace. Unnecessary duplication is removed; repetition that gives useful context is acceptable.
 
 ---
 
@@ -56,7 +59,7 @@ Each page uses the same template, so you can compare pages quickly.
 
 | | |
 |---|---|
-| **Shown by default** | ① **Needs You** (lead element): illegal or incomplete lineup with the first lock time, bids losing, offers waiting, contract deadlines, held requests and their status. ② **This week** (in season): my matchups with live scores and players left; in the playoffs, my path and what is at stake. **Next event** (offseason): the event, its date, and what I must prepare. ③ **League pulse**: the 5 latest moves. ④ **UPS Center**: the current issue, one card. |
+| **Shown by default** | ① **Needs You** (lead element): illegal or incomplete lineup with the first lock time, bids losing, offers waiting, contract deadlines, held requests and their status. ② **This week** (in season): my matchups with live scores and players left; in the playoffs, my path and what is at stake. **Next event** (offseason): the event, its date, and what I must prepare. ③ **My snapshot** (concise, each item links to its workspace): standings position, cap this season and next, next matchup preview in season. ④ **League pulse**: the 5 latest moves. ⑤ **UPS Center**: the current issue, one card. |
 | **Optional** | League year strip ⊕ (one line collapsed: phase and next date). Calendar peek (from the utility bar). |
 | **Filters and sorting** | None. Needs You is ordered by deadline. |
 | **Interactive parts** | Player and franchise slide-overs from any name. |
