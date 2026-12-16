@@ -104,3 +104,101 @@ Pending, as with Front Office: a focused study follows once Keith has seen this 
 **Where this package pushes back on the boards:**
 - The split bars, the All-Play bar charts and the "During games" explainer panel stay removed. They restate facts or describe the page instead of showing it.
 - The box score by unit becomes a slide-over: it satisfies curiosity but doesn't drive a decision.
+
+---
+
+## 11. Rulings and independent review · 2026-12-16
+
+**Keith's rulings (working product direction, not implementation approval):**
+1. **Inline lineup editing on My Matchups: approved.** The Lineup tab stays, for focused editing and future weeks. Both use **one** lineup editor: the same rules, validation, save and read-back. There must never be two implementations.
+2. **The Game Day taxi tab is replaced by Front Office's promotion action, with contextual access.** The taxi tab's sign-in defect (RR-12) stays tracked separately until the replacement exists.
+3. **Home and Front Office corrections are accepted** for the targeted refinement. Added requirement: anchoring a preview on its effective season must not hide earlier obligations relevant to the decision, and the complete resulting salary schedule must always be inspectable (recorded in [02 §13.2](02_front_office.md)).
+
+### 11.1 Lineup editor requirements (one component)
+
+**What the editor shows:**
+- **starters by slot**, with each slot's eligible positions. The 18 slots from canon §B4: QB, RB ×2, WR ×2, TE, Flex ×2, Superflex, K, P, DL ×2, LB ×2, DB ×2, Defensive flex. Superflex, defensive flex, IDP, kickers and punters are first-class rows;
+- **the bench**, with each player's eligibility;
+- status flags: questionable, doubtful, Out, IR, bye;
+- per-player lock state ("Locked" once his game starts) and his kickoff;
+- a validity line: valid, or what is missing;
+- the next lock;
+- whether there are unsaved changes.
+
+**How changes and saving work:**
+- **Changes are staged, not sent.** A "1 change not saved" bar holds **Save lineup** and **Discard**.
+  - Nothing is submitted per click. Auto-submit is not established behavior and is not approved.
+  - Leaving the page with unsaved changes asks first.
+- **Live refresh never overwrites staged changes.** Scores update around the edit, and a slot whose player locks while staged is flagged before saving.
+- **Save is confirmed by reading MFL back:**
+  - "Applied: MFL shows your lineup";
+  - or "**Couldn't confirm**", with Check on MFL and Try again, as drafted in #1652/#1653.
+  - It is never shown as success without the read-back.
+
+**One component, two hosts:**
+- **My Matchups** mounts the editor for the current week, under the scores.
+- **Lineup tab** mounts the same editor with a week picker, for future weeks.
+- One editor, one draft state per week. A change staged in one place appears in the other.
+- The difference is layout only: the Lineup tab hides the scores and widens the bench.
+
+### 11.2 Challenges to the review
+
+| Question | Assessment |
+|---|---|
+| **Owner score once vs repeated** | **Once is better.** In a 3-opponent week the card-per-opponent layout prints the owner's score 4 times; the recommended layout prints it once, with opponent rows (score, margin, projected margin or result) beside it. Same height, so the lineup stays near the top. Study frame 0 compares both on real Week 13 and Week 14 data. **This revises Document 2 §3** ("one score bug per opponent") and Home §13.1. |
+| **Keeping lineup context during taxi promotion** | **Open Front Office's own promotion sheet as an overlay on Game Day.** Don't navigate to Front Office. The staged lineup stays in memory, so it is untouched. After the result the sheet closes, and the player appears on the bench, ready to choose. The sheet is the same component and route as in Front Office; nothing new is built. The entry point is in context: **Promote ▸** beside a taxi player in the slot picker and the bench. If the promotion is only recorded for the commissioner, the sheet says so, and the player is not shown as startable. |
+| **Scheduled results vs All-Play** | **One table answers both.** Each team's row carries its scheduled results ("W CBP · L GR · L BB"), its head-to-head record and its All-Play record. The second view, "By game", reuses the existing game list. Two separate tables of the same 12 teams would be the duplication this review removes. |
+| **Playoffs as the default in weeks 15–17** | **No. My Matchups stays the default all season.** In the playoffs a strip above the matchup says what the game is ("UPS Championship · Round 1 · No. 5 vs No. 4") and links to the bracket, so a playoff owner sets their lineup first. Teams on a bye, and teams no longer playing, see their status and their pick stakes in the same strip, with the Playoffs tab one click away. |
+| **One lineup component in two places** | See §11.1. One component and one draft state; the host decides only layout and week. |
+
+### 11.3 Three states, one set of components
+
+| State | Leads | Lineup editor | Below |
+|---|---|---|---|
+| Before kickoff | Matchup preview and validity line | Fully editable; slot picker; bench beside it | — |
+| During games | Owner score once, opponent rows | Locked rows show "Locked"; unlocked rows keep **Swap**; actual points vs projections in italics | Still to play by kickoff, with the net swing |
+| After games | Final results | Read-only, final points | **Lineup review, in hindsight:** labeled as using final scores, not as something knowable before kickoff; player scoring breakdown |
+
+Freshness is "Updated 4:41 PM". Projections are labeled as MFL's estimate. A missing projection shows "—", not 0.
+
+### 11.4 NFL ticker
+
+Compact by default:
+- only games involving my starters or my opponents' starters;
+- kickoff time, or the score once started;
+- "Show all games" expands it.
+
+It sits under the page header, at one line high, below the UPS score area in importance.
+
+### 11.5 Playoffs
+
+Both brackets are shown compactly, with my path in one line. The Hawktuah Bowl box shows:
+- the pick I own (Gride's 2027 1st);
+- what each result means under the bracket rule (canon: picks 1.01–1.06 are decided on the Hawktuah side).
+
+**Conditional outcomes stay separate from MFL's recorded draft order.** A result shows as settled only once the two bracket sources agree.
+
+### 11.6 Visual study
+
+The study is private, with eight frames in Dark and Light. Real data:
+- Week 13 and Week 14 lineups, scores and opponents;
+- the Week 15 bracket and injury designations;
+- the owned pick.
+
+Week 15 kickoffs and projections, the bench list, the live mid-game values and the promotion figures are labeled samples. The study shows:
+
+0. owner score once vs repeated;
+1. pre-kickoff editing with the slot picker;
+2. taxi promotion over the lineup;
+3. live with three opponents;
+4. late swap during the real Week 14 games;
+5. final with a hindsight review;
+6. the Playoffs tab;
+7. the scoreboard.
+
+### 11.7 Status
+
+- Game Day is **under visual review**.
+- Inline editing and contextual taxi promotion are the working direction.
+- D3 and the contract execution policies are unchanged.
+- Players is next.

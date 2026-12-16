@@ -337,6 +337,8 @@ So a three-season window anchored on the action's contract season always contain
 
 The roster keeps three salary columns by default.
 
+**Added by Keith (2026-12-16):** anchoring a preview on its effective season must never hide an earlier obligation relevant to the decision. Example: a current-season salary or penalty that changes room before the action takes effect. The resulting salary schedule is always inspectable, every year from today to expiration, through "Full schedule ▾" in the sheet and in Cap Plan.
+
 ### 13.3 Challenge: subtotals vs the official cap
 
 The gaps Keith found are **exactly the taxi salaries**, which are off the cap entirely (canon §6.E):

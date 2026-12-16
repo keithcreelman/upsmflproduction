@@ -26,6 +26,14 @@ Issue #1739. Prepared 2026-12-15. **Proposal for Keith's review.**
   - Front Office's roster is accepted as the working visual foundation, with corrections.
   - Both are retained for one focused revision each.
   - [Game Day](area_reviews/03_game_day.md) is now in review.
+- **Game Day rulings (2026-12-16):**
+  - Working direction: inline lineup editing on My Matchups, with one editor shared with the Lineup tab.
+  - The taxi tab is replaced by Front Office's promotion sheet, opened in context.
+  - Recommended in response:
+    - the owner's score shown once;
+    - My Matchups stays the default in the playoffs;
+    - one scoreboard table carries both head-to-head and All-Play.
+  - Game Day remains under visual review; Players is next.
 
 ---
 
