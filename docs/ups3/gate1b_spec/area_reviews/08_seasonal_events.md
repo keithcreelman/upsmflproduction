@@ -1,54 +1,185 @@
-# Area review 08 · Seasonal events: Rookie Draft, Expired Rookie Auction, Free Agent Auction
+# Area review 08 · Seasonal events: Free Agent Auction, Expired Rookie Auction, Rookie Draft
 
-- **Status:** opened 2026-12-16 (inventory and challenges). Visual studies follow, one event at a time.
-- **Authority:** Gate 1B documentation only.
-- **Canon:** `docs/league_context_v1.md` (line numbers as of 2026-12-16).
+- **Status:** first pass completed 2026-12-16. Investigation, rule conflicts, defects found and challenges are below. Visual studies follow, one event at a time.
+- **Authority:** Gate 1B documentation only. Nothing here changes code, data, schedules or rules.
+- **Canon:** `docs/league_context_v1.md` (last changed 74925d77, 2026-12-05; line numbers as of that commit).
+- **Method:**
+  - Three read-only code and canon investigations, one per event.
+  - The most serious findings were re-read in code by this review before being written down.
+  - Code behavior is **never** taken as proof of the intended rule.
 
-## 1. What exists today
+## 1. Defects found (verified in code; none fixed here; routed to the backend workstream)
 
-| Event | Owner jobs and timeline (canon) | Desktop today | Phone today | Server |
-|---|---|---|---|---|
-| **Rookie Draft** | Memorial Day Sunday, 6 rounds × 12, live. Rounds 1–5 order from the prior bracket; slots only from MFL draft results. Round 6 is IDP-only, random order, can't be traded. Slot salaries and the Round 1 option are set by canon. The rookie extension and tag deadline (Thursday before, midnight ET) comes first | Rookie Draft Hub (7 tabs; commissioner-driven live mode; draft-day pick trades; data fixed to 2026) | Picks, by team, available; on-the-clock pick submit | `/api/pick` (Round 6 IDP block), draft state and status, Round 6 drawing routes. **Rookie contracts are not stamped automatically** (legacy action or commissioner reconcile) |
-| **Expired Rookie Auction (ERA)** | Extend by the Thursday deadline, or the expiring rookie is auto-dropped into the ERA pool. One nomination per 12-hour window, 6 windows. $1K opening bid; 36-hour lock, reset by each new high bid. The win is a `Vet-ERA` 1-year contract, convertible by MYAC until the September deadline; winners are held until the FA Auction closes | Auction hub ERA tab (when enabled); nominating deep-links to MFL | ERA tab with in-app bid and nominate | Eligibility and nomination-status routes; commissioner auto-drop, snapshot and finalize; guarded finalizer |
-| **Free Agent Auction (FAA)** | Cut deadline and roster lock 3 days before. Opens Saturday noon ET, 12 days. Exactly 2 nominations per ET day (fines for missed or extra). 24-hour lock, $1K increments. Roster up to 35 during the auction, 27 at close. Cap floor $260K at some point, ceiling $300K. Wins are 1-year `Vet-FAA`, convertible by MYAC | Auction hub (Summary, Players, Lots, History, Tracker); in-app bid; nominate deep-links to MFL | In-app bid and nominate | `/api/auction/*` (bid, nominate, lots, pool, schedule, compliance, cut-rebid blocks, value, reports); guarded FAA finalizer (flagged); 5-minute poll plus watchdog; 9 AM and 9 PM reports to Discord |
+| # | Event | Defect | Evidence | Effect | When it matters |
+|---|---|---|---|---|---|
+| D1 | FAA | The final nomination day waives the 2-per-day ceiling in the nomination route, but the nightly close still books more than 2 nominations as an extra-nomination offense. The close skips only days *after* the final day | `auction_windows.js:79-100` (waiver); `auction_compliance.js:181-190` (close skips only later days) and `:284` (`over = used > NOM_MAX_PER_DAY`, no final-day exception) | Every franchise that uses the final-day waiver would be fined, and the commissioner alerted for each | 2027 FAA (the extra-nomination ladder shipped 2026-08-18, after the 2026 auction) |
+| D2 | ERA | ERA winners become droppable once the last ERA lot is won. The retention gate treats the FA Auction as "fully resolved" when any lot this season is won or cancelled and none is open, and ERA lots are in the same table | `index.js:44034-44051` (resolved check does not separate ERA from FAA lots), `:44076-44079` | Canon §A3 (line 221) retains ERA winners until the **FA Auction closes**. From late May until the first FAA lot opens, the gate would allow the drop. Not observed in production | Late May 2027 |
+| D3 | ERA | The retention gate fails open on a database error, and two waiver paths fail open when the FA close date is unknown | `index.js:44089` (`gate_error` → not blocked); waiver paths per investigation (`:46204`, `:46731`) | Against the league's no-fail-open rule | Any time |
+| D4 | FAA | Cut-then-rebid is not enforced anywhere. Canon line 171 says the API blocks it, but the bid and nominate path never checks it. The read-only block list is not used by any page | `performAuctionAction` (`index.js:28398-28543`); `nominate_blocked` hard-coded false (`:10562`); `/api/auction/cut-rebid-blocks` (`:13001`) | Relies on the commissioner | 2027 FAA |
+| D5 | Rookie Draft | The server's "on the clock" check accepts a franchise's **first unmade pick**, not the draft's current pick | `index.js:23195-23222` | An out-of-turn pick is refused only if MFL refuses it (unverified) | 2027 draft |
+| D6 | Rookie Draft | The rookie contract repair reads a pick-history file from a URL that now returns 404, and expects a field the file no longer has. Every non-Round-1 pick would fall back to $5K, where canon says $2K for rounds 3–5 and $1K for round 6 | `index.js:26104-26116`, `:26916-26929`; canon `:109-127` | Wrong salaries if the repair is run | Whenever rookie contracts are stamped |
+| D7 | Rookie Draft | The Round 6 IDP check is a deny list: an unknown position passes, and it is skipped in simulate mode | `index.js:23246-23263` | A non-IDP pick could get through if the player lookup fails | 2027 draft |
+| D8 | ERA, Rookie | The legacy ERA and rookie history files moved to an archive folder; the routes that read them return errors or empty data | ERA history route; `expired_rookie_history.json` → 404 | ERA history and extension markers are empty | Now |
 
-**Lessons already recorded:**
-- A mid-auction salary import reset three contracts.
-- A finalize sweep once flattened 18 MYAC conversions.
-- An ERA sweep reverted conversions.
-- An auto-drop re-fired and unloaded three players.
-- The poll stalled.
-- Crons sharing a tick ran out of CPU.
+Further risks recorded but not yet verified by this review:
+- ERA bids and nominations skip all server checks: window, pool membership, $1K minimum.
+- The ERA admin drop route ignores its switch and the retention gate.
+- The ERA finalizer leaves no audit record, and its admin re-sweep has no owner check.
+- FAA shown funds vs enforced funds (below).
+- The Round 6 draw is unseeded and unrecorded.
 
-Each now has a guard, and the redesign must not route around those guards.
+## 2. The four rule-document conflicts (each needs Keith; none resolved here)
 
-## 2. Challenges to the specification (Documents 1, 2 and 4)
+### Conflict 1: ERA start day
 
-1. **"ERA: no board exists" (Document 2) is wrong.** The desktop auction hub and the phone already have ERA tabs. The redesign reuses them.
-2. **Desktop nomination goes to MFL's own page**, which bypasses the UPS checks: the 2-per-day limit, fines, eligibility and the cut-then-rebid block. Desktop 2.0 should nominate through the existing `/api/auction/nominate` route, as the phone already does. No new engine.
-3. **Rookie Draft.**
-   - Owners can't pick on desktop (only the phone can).
-   - Rookie contracts are not stamped automatically.
-   - There's no "my picks with slot salary" view.
-   - The "Projected Slot" inferred from standings must go (slots only from MFL draft results).
-4. **One countdown and calendar source.** Countdowns are built three times (hubs, phone, Beta calendar) and there are no 2027 dates yet (#1750). Desktop 2.0 reads the one calendar configuration.
-5. **One cap and max-bid figure.** Desktop and phone compute the max bid separately and can differ by $1K (decision D6, open). The redesign shows the server's figure only (#250).
-6. **After a win, show the next step.** Neither surface links a win to the MYAC conversion. Desktop 2.0 shows "Convert to multi-year by <deadline>" on the win, linking to Front Office.
-
-## 3. Rule data discrepancies (recorded; Keith decides; not resolved here)
-
-| Where | Conflict |
+| Evidence | Says |
 |---|---|
-| ERA start | Canon says Saturday in two places (lines 191, 1349), but its window table starts Memorial Monday (line 197) |
-| FAA length | "7-day minimum" (line 1416) vs the 12-day format (line 157) |
-| FAA nominations | "per 24-hour window" (line 1418) vs per ET calendar day (lines 151–158) |
-| FAA last day | The code waives the 2-per-day maximum on the last nomination day (`auction_windows.js`), which canon does not state |
+| Canon 191 (§A3 Timing) | ERA "starts on the Saturday before Memorial Day weekend and runs through the Rookie Draft on Memorial Day Sunday" |
+| Canon 1349–1354, 1406 (2026 calendar) | ERA start "~Sat 2026-05-23"; runs concurrent with the draft |
+| Canon 193 | "2–3 day nomination window (overlapping with rookie draft active hours)" |
+| Canon 197–210 (Keith 2026-05-27) | Six nomination windows from **Memorial Day Monday 6 AM ET** to Thursday 6 AM ET. Explicitly deprecates the earlier Saturday 6 PM schedule "after Keith confirmed the league actually started Memorial Day Monday 6 AM ET" |
+| Code | Window math is hard-coded from Memorial Day Monday (`index.js:12780-12811`). The commissioner's calendar fields for ERA open and close are pushed to MFL but never read by the worker |
 
-## 4. Next
+**Options:**
+- **A:** ratify Monday 6 AM: correct lines 191, 193, 1349–1354 and 1406.
+- **B:** restore a Saturday start.
+- **C:** record two separate events: the **pool forms** Friday after the Thursday extension deadline (auto-drop at 00:05 ET Friday), and **nominations open** Monday 6 AM.
 
-Visual studies, one event at a time:
-1. Free Agent Auction: room, nomination, bid, results, win to MYAC.
-2. Expired Rookie Auction (as a mode of the same room).
-3. Rookie Draft: prep, room, results, contracts.
+**Recommendation: C.** It reconciles the text: "starts Saturday" likely described the pool being visible during draft weekend, and the dated ruling (05-27) fixes nominations at Monday. Also record whether the original team may bid. Canon is silent; investigation notes the 2026 practice allowed it, unverified here.
 
-All on real 2026 history with no writes.
+### Conflict 2: FAA length
+
+| Evidence | Says |
+|---|---|
+| Canon 148 (§A2 header) | "last weekend of July, ~1 week" |
+| Canon 1359, 1362, 2774 | "Saturday start, 12-day window", "LOCKED v8" |
+| Canon 1416 | "7-day minimum nomination window" |
+| 2026 as run | Nominations Sat 7/25 → Mon 8/3 (the last day to nominate was a configured calendar field), lots resolved about 8/5 (`docs/faa_2026_runbook.md`, which calls 8/3 a Tuesday; it was a Monday) |
+| Code | A configured "last day to nominate" with three phases: regular, final day, closed (`auction_windows.js:79-100`) |
+
+**Options:**
+- **A:** a 12-day window (Saturday → Thursday) with a **configured last nomination day** about 2 days before close, so the last lots' 24-hour locks finish inside the window.
+- **B:** a 7-day minimum, with the length set each year.
+
+**Recommendation: A.** It matches the locked v8 ruling and how 2026 ran. Remove "~1 week" and "7-day minimum", and add the last nomination day to canon. It exists in code but not in the rules.
+
+### Conflict 3: FAA nomination window
+
+| Evidence | Says |
+|---|---|
+| Canon 151–157 (Keith 2026-07-14) | Exactly 2 per **ET calendar day**, anchored at midnight ET, judged after the day closes |
+| Canon 1418, 1475 | "2 nominations per 24-hour window" |
+| Code | ET calendar day since #707 (2026-07-14) |
+
+**Options:**
+- **A:** ET calendar day: correct 1418 and 1475.
+- **B:** a rolling 24 hours.
+
+**Recommendation: A.** The newer, explicit ruling. A rolling window was the code's earlier behavior and was corrected on purpose.
+
+### Conflict 4: Final-day ceiling waiver (in code, not in canon)
+
+| Evidence | Says |
+|---|---|
+| Canon 155 | The maximum of 2 is never waived ("a 3rd nomination in the same ET day is a rules violation") |
+| Code `auction_windows.js:79-83` (commit 164ff8d3, PR #762, 2026-07-20) | On the last nomination day the ceiling is waived so a franchise "can nominate as many as it takes to fill its roster". The comment attributes this to the commissioner on 2026-07-20; canon does not record it |
+| Code `auction_compliance.js:181-190, 284` | The nightly close still fines more than 2 on that day (defect D1). The code contradicts itself |
+
+**Options:**
+- **A:** ratify the waiver in canon, and fix the close to skip "over" on the final day (D1).
+- **B:** keep the ceiling every day: remove the waiver from the nomination route.
+
+**Recommendation: A**, if Keith confirms the 2026-07-20 statement. A last day with a ceiling leaves short rosters with no way to fill, which the floor fine then punishes. Code is not taken as proof of the rule, so Keith's confirmation is the deciding fact.
+
+### Other canon gaps and contradictions found (recorded; to raise one at a time after the four above)
+
+From the investigations. Line references are re-checked when each item is raised.
+
+- **FAA:**
+  - Cap floor timing: "at some point during" (162) vs "by completion or contract deadline" (50) vs "during or by the September deadline" (1221).
+  - Cap ceiling: system-enforced during the auction (163) vs "from completion onward" (1220).
+  - Roster headroom: "not enforced" (164), but the server enforces it.
+  - Cut-then-rebid: commissioner-enforced (166) vs API-enforced (171). Also "no cuts during the auction" (165) vs the retired-player rule (705).
+  - The `Rookie-FAA` status is written by code but absent from canon.
+  - Whether IR counts toward the 27 (420 vs code).
+  - Line 1111 ("nothing books an offense") is out of date.
+- **ERA:**
+  - Bid increment and minimum after the opening bid: unstated.
+  - Whether the original team may bid: unstated.
+  - Pool seeding: canon says the deadline drop seeds it, but a separate admin step does.
+  - Lock reset: "on new high bid" vs "change in high bidder".
+  - Contract deadline: FAA submission deadline (212) vs the September deadline (220).
+  - May vs "before July" for classifying results.
+  - The legacy rulebook (`services/rulebook/data/rules.json`) is stale on the timing, opening bid and retention.
+- **Rookie Draft:**
+  - The pick clock, time limit, auto-pick or skip, and proxy are undefined.
+  - Whether rounds 2–5 repeat the Round 1 order or snake: unstated.
+  - The 2025 extension deadline was the draft Sunday (1371) vs the Thursday rule.
+  - The 5-round era (2012–2017) and the start of Round 6 (2018) are not recorded.
+  - The one-year trade horizon (270) vs indefinite forfeiture search (2533).
+  - A compensation pick for the current draft that "cannot be traded until following season" is never tradeable.
+  - Compensation-pick salaries (1.13, 3.13) are missing from the salary table.
+  - The option is called "5th-year" in places; it is a 4th year.
+
+## 3. Free Agent Auction
+
+| Area | Today | Desktop 2.0 direction (proposed) |
+|---|---|---|
+| **Preparation and research** | Desktop hub and phone: Summary, Players, Lots, History, Tracker. Team budgets with 27- and 35-man max bids; roster needs; FA pool with ADP rank and PPG. Valuation reports are commissioner-only. No owner shortlist, cap projection or prior-auction prices | A "My auction plan": targets and private notes (device-local), a cap and roster projection from the shared cap module, and prior-auction prices once the results route (#1632) is approved. Comparables are **not ready**: their sources are unmerged drafts |
+| **Live participation** | Desktop bids in-app when signed in, otherwise on MFL's page. **Desktop nominates on MFL's page** (O=43), with a client-only limit counted from D1 with up to 5 minutes of lag, and ignores the final-day and closed phases. The phone uses the server's nomination status. Lock time from MFL's page; outbid reported after a re-read; Discord narration | One room: nominate and bid in-app through the existing auction routes (as the phone does), with the server's nomination phase (regular, final day, closed), the 24-hour lock and your standing on each lot. No second engine |
+| **Financial and roster validation** | Server: roster full, position locked, over max bid (warning-level when data can't be read), nomination quota or closed. Not checked: cut-then-rebid (D4), cap floor, legal lineup at close. Lock timer and increments are MFL's | Every check labeled by who enforces it: server refuses, server warns, MFL enforces, commissioner. The cap-floor progress uses the highest committed amount, which no one records today |
+| **Max-bid figure (decision D6)** | Correction: the $1K gap is **shown vs enforced**, not desktop vs phone. The budget table shows "before this player"; the bid sheet and server use "after this player". The viewer's funds come from MFL's page for display but not for the server check, so the gap can exceed $1K (size not measured) | Show the server's figure only, with one definition, stated in help |
+| **Nomination and bidding restrictions** | 2 per ET day, minimum and maximum; final-day waiver in code (Conflict 4); closed after the last day (server). MFL itself accepts late nominations, detected only if over 2 | State the phase and your remaining nominations for today, and the reason when nominate is unavailable |
+| **Contract implications** | Wins are written as 1-year `Vet-FAA` (or `Rookie-FAA` for NFL rookies) by a guarded finalizer behind a flag. It never overwrites an owner-built contract, stops at 6 writes unattended, and alerts. MYAC converts to 2–3 years by the September deadline | Each win shows its contract and the next step: "Convert to multi-year by <deadline>", linking to Front Office |
+| **Results and history** | MFL completed auctions (O=102); D1 lots and bids; a 2012+ history table loaded by hand. Owners see only the current season's feed | Results and Past auctions read the approved results route only |
+| **Commissioner** | About 20 admin routes, 6 flags, a 5-minute poll with a stall alarm, a Mac fallback job, manual steps (calendar cleanup, finalize sweep at close, roster lock) | A commissioner workspace in the room: flags, poll health, finalize dry run, fine voids. Existing routes only |
+| **Recovery** | 2026 incidents: a scheduler outage of 4h47m; a contract-year rollback; CPU-limit poll stalls; wins without contracts; 18 MYAC conversions flattened (restored). Each has a guard now. Owners see plain errors with an MFL link, "Nothing was changed", or "submitted, couldn't confirm". No retry key for bids, so whether a retry after a timeout is safe is unverified | The "couldn't confirm" state is first-class: show the last known standing and when it will be re-checked; never auto-retry a bid |
+
+## 4. Expired Rookie Auction
+
+| Area | Today | Desktop 2.0 direction (proposed) |
+|---|---|---|
+| **Preparation** | Front Office marks expired rookies and lists extension candidates with the deadline. No surface shows extension cost vs letting the player go, or a "these will drop at midnight Thursday" list. Pool PPG is hard-coded to 2023–2025 (stale in 2027) | Front Office: for each expiring rookie, the extension price (from the existing pricing) vs "goes to the ERA", with the deadline. Then the pool preview |
+| **Live participation** | Desktop: pool, lots and tracker; nominate and bid on MFL's page. Phone: in-app bid and nominate (flags), cadence and history | ERA as a **mode of the same auction room**: 12-hour windows, 36-hour lock, pool-only |
+| **Validation and restrictions** | Server-side: none for ERA (no window, no pool check, no $1K minimum); MFL is the only authority. Neither app gates Nominate on the window | Server checks for window, pool and minimum before Desktop 2.0 nominates in-app (backend item). Until then the room says "MFL enforces" |
+| **Contract** | Guarded finalizer writes 1-year `Vet-ERA` and refuses to flatten owner-built contracts. No audit record and no flag; the admin re-sweep has no owner check | Each win shows its contract and the MYAC next step |
+| **Retention** | Canon: cannot be cut until the FAA closes. Code: gate with D2 and D3 | Show "Retained until the FA Auction closes" on the player, from the server |
+| **Results and history** | D1 lots and bids; legacy history file broken (D8) | Past ERAs from the approved results source |
+| **Commissioner** | Auto-drop, pool snapshot, PPG backfill, finalize (dry run), poll, probes; retention override; flags; hourly drop sweep. The pool is seeded by a separate step from the drop | One checklist for the deadline night: drop, pool, verify |
+| **Recovery** | 2026-08-06: the drop sweep re-fired and unloaded 3 Vet-ERA players (fixed, fails closed). The finalize revert (fixed) | Same "couldn't confirm" handling as the FAA |
+
+## 5. Rookie Draft
+
+| Area | Today | Desktop 2.0 direction (proposed) |
+|---|---|---|
+| **Preparation** | Hub (6 tabs): Live, Historical Picks, Team Tendencies, R6 Order Selection, Future Draft Picks, Calculations. Prospect board from static 2026 files; queue kept in the browser session; no cap-impact view. The pick dialog says "Contract MFL will apply", which is misleading: MFL does not apply it | My picks with the slot salary from canon and the cap effect, a private queue, and prospects. Wording: "UPS rookie contract (stamped after the draft)" |
+| **"Projected Slot"** | Inferred from a 10-year all-play model plus bracket adjustments in the ETL, shown in the hub. **Breaks the rule that slots come only from MFL draft results.** Draft PR #1331 only re-maps two slots | Remove it everywhere. Before the order is final, show "Order set after the playoffs" |
+| **Live participation** | Commissioner "Go live" switch; a pick clock in each browser only (default 10 minutes, no action at zero); auto-pick only while that owner's tab is open; the commissioner can pick for any team. Phone shows On the clock and Pick only after the first pick, so **1.01 can't be made from a phone** | A shared server clock, if canon defines one (it doesn't: rule gap). The phone and desktop rooms read the same current pick from the server |
+| **Validation** | Server: pick-owner check (D5 defect), Round 6 deny list (D7). Not checked: already drafted, rookie eligibility, forfeited pick, roster or cap. No read-back from MFL after a pick | Server confirms the pick against MFL's draft results before showing it as made |
+| **Pick ownership** | Current picks from MFL draft results; future picks from MFL plus ETL-added Round 6. Trade accept re-checks ownership and blocks Round 6, picks beyond one year, and forfeited picks. Compensation-pick restriction not enforced. MFL records whoever clicked, not necessarily the true owner | An ownership grid that shows original team, current owner, forfeited and compensation picks |
+| **Contracts** | `/api/pick` does not stamp contracts. A commissioner repair stamps them later (D6 salary defect). Round 1 option: #1748, PR #1749, #1752 open | Results flag picks with no contract yet. The option-year decision is shown on the player in his final year |
+| **Results and history** | 2012–2026 pick history file (1,007 picks; 5 rounds 2012–2017, 6 from 2018). D1 picks refreshed hourly (drives taxi eligibility) | Past drafts, including the 5-round era |
+| **Commissioner** | Live or simulate switch; Round 6 drawing in the commissioner's browser with an unseeded, biased shuffle and no server record; order applied by a destructive re-import (refused once a pick exists); no undo route (revert in MFL, then sync) | Move the Round 6 draw to the server: seeded, recorded, auditable (backend item). Undo stays in MFL with a sync |
+| **Recovery** | No read-back; no audit row per pick; a reverted pick's Discord post is not corrected | "Pick sent, waiting for MFL" until confirmed; a correction note when a pick is reverted (existing post path) |
+
+## 6. Challenges to the specification (Documents 1, 2 and 4)
+
+1. **"ERA: no board exists"** (`02_PAGE_SPECIFICATIONS.md:313`, `04_DELIVERY_MATRIX.md:140`, `03_COMPONENT_AUDIT.md:155`) is wrong: the desktop and phone ERA tabs exist. It should read "Desktop 2.0 has no ERA room yet".
+2. **Comparables "Ready"** is wrong: the sources (#1632, #1386, #1387) are unmerged drafts.
+3. **Decision D6** is mis-stated: the gap is shown vs enforced, not desktop vs phone (§3).
+4. **"Projected Slot … from standings"** understates the problem: it is a modeled slot in an ETL file, and the fix is removal (§5).
+5. **Rookie "Results: Ready (facts)"** is wrong while contracts are unstamped and the repair would stamp wrong salaries (D6).
+6. **Missing states:**
+   - FAA: the regular, final-day and closed nomination phases.
+   - ERA: the window.
+   - Draft: no clock rule.
+7. **Missing rules:** cut-then-rebid (unenforced), roster lock, retired-player cuts, legal lineup at close, a highest-commitment record for the cap floor, compensation picks, forfeited picks, the ERA and Rookie Draft overlap, and proxy picks.
+8. **The commissioner workspace is thin** in the spec. It needs flags, poll health, finalize dry runs, fine voids, the Round 6 draw and the deadline-night checklist, all through existing routes.
+9. **Season source:** desktop pages take the season from the browser clock (#1291). Desktop 2.0 reads the one calendar configuration.
+10. **One calendar:** countdowns are computed three times, and there are no 2027 dates yet (#1750).
+
+## 7. Next
+
+1. Keith rules on Conflicts 1–4, one at a time, in that order.
+2. The defects in §1 go to the backend workstream as separate fixes, each with its own approval; FAA D1 and ERA D2 come before the 2027 events. Nothing is fixed in this review.
+3. Visual studies, one event at a time, on real 2026 history with no writes: FAA room first, then ERA as a mode of it, then the Rookie Draft.

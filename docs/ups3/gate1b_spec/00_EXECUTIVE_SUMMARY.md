@@ -48,7 +48,8 @@ Issue #1739. Prepared 2026-12-15. **Proposal for Keith's review.**
 - **Statistics V2 accepted as the working visual foundation (2026-12-16):** Movers lenses (opportunity, waiver, role, contract escalation, final year and auction path) added as saved views (05 §11).
 - **Injuries, UPS Wire and UPS Center:** investigation in area review 07 (reuse the shared injury resolver and the Wire index; no new posting paths).
 - **Movers accepted as the working functional direction; Market architecture accepted as a working foundation (2026-12-16):** position-specific opportunity, contract reconciliation (0 unresolved of 486), games-played coverage (99.6% agreement; no top-24 change), desktop acquisitions as product direction only (05 §12, 06 §6). UPS Center and UPS Wire keep their names (07 §1).
-- **Seasonal events review opened (2026-12-16):** Rookie Draft, Expired Rookie Auction, Free Agent Auction (area review 08).
+- **Statistics V4 and Market V2 accepted as working foundations (2026-12-16):** refinements recorded (05 §13, 06 §7), with no new visual revision. Games played: MFL score weeks now (labeled), verified participation as the long-term standard (method direction only).
+- **Seasonal events first pass (2026-12-16, area review 08):** 8 defects found in code (2 matter before the 2027 events), 4 rule-document conflicts with options and recommendations, and spec corrections.
 
 ---
 
