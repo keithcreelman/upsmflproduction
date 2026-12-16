@@ -587,3 +587,17 @@ The labels in study frames 9–12 ("Teammate out", "Sustained") are renamed in t
 3. Reviewed ID overrides for unmatched players (no name matching).
 4. A D1 cost measurement for a precomputed per-player count.
 5. The agreed definition with the xFP session.
+
+#### The 64 played weeks with no MFL score row (2026), classified, not zeroed
+
+Coverage (15,734 of 15,798) measures how many actual participation weeks MFL rows capture. It is not overall classification accuracy. The 64 missing rows are not assigned zero.
+
+| Evidence | 2026 | 2025 |
+|---|---|---|
+| Special-teams snaps only, no stat line | 22 | 46 |
+| Scrimmage snaps, no stat line | 29 | 44 |
+| Stat line present (possibly scorable; **unresolved** fantasy record) | 13 | 4 |
+
+- 2026 involves 44 players (64 in 2025).
+- The no-stat weeks would likely score 0 under UPS rules, but with no MFL row that is inferred, not verified.
+- The 13 stat-line weeks include 4 in week 14 that may still get MFL corrections.

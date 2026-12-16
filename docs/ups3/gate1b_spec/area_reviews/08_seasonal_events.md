@@ -183,3 +183,36 @@ From the investigations. Line references are re-checked when each item is raised
 1. Keith rules on Conflicts 1–4, one at a time, in that order.
 2. The defects in §1 go to the backend workstream as separate fixes, each with its own approval; FAA D1 and ERA D2 come before the 2027 events. Nothing is fixed in this review.
 3. Visual studies, one event at a time, on real 2026 history with no writes: FAA room first, then ERA as a mode of it, then the Rookie Draft.
+
+## 8. Keith's rulings · 2026-12-16 (evening)
+
+**Conflict 1 (ERA calendar): Option C approved.** These are separate events:
+
+1. The rookie extension deadline (Thursday before Memorial Day, midnight ET).
+2. The expired-rookie drop and pool creation (Friday 00:05 ET).
+3. Pool verification and owner research. The pool is available before nominations open, once it has been created and verified.
+4. Official nomination opening: **Memorial Day Monday 6 AM ET** (the 2026-05-27 ruling).
+5. The final nomination window: the sixth anchored 12-hour window, ending Thursday 6 AM ET.
+6. Resolution of all remaining lots. The 36-hour lock is unchanged; resolution can run after nominations end.
+7. The end of forced retention: the **close of the summer Free Agent Auction**, not the end of ERA bidding.
+
+The earlier Saturday opening stops being an active rule. The canon correction (lines 191, 193, 1349–1354 and 1406) goes to the canon owner through Test Env. Historical schedules are kept as they ran.
+
+**2027 dates (calculated only; not published or configured without the separate calendar approval):**
+- Extension deadline: Thursday May 27, midnight ET.
+- Drop and pool: Friday May 28, 00:05 ET.
+- Rookie Draft: Sunday May 30.
+- Nominations: Monday May 31, 6 AM ET → Thursday June 3, 6 AM ET.
+- Lots resolve 36+ hours after their last bid.
+- Retention ends at the 2027 FAA close, whose date is not yet set.
+
+**Original-franchise eligibility: commissioner ruling, 2026-12-16 (resolved; not to be re-raised).**
+- Original franchises **may** nominate, bid on and reacquire their own expired rookies in the ERA, under exactly the same rules as every other franchise: nomination limits, bidding, financial and roster requirements, the lock, contract rules and forced retention.
+- They receive no preference.
+- An expired rookie contract is not a voluntary cut of a player under contractual control.
+- Historical transactions are not reclassified using this clarification.
+
+**Defects D1–D8:** transferred to Test Env coordination. Test Env reconciles them against existing issues, PRs and workstreams, assigns owners, and sets test requirements and pre-2027 dates. Desktop 2.0 records requirements and dependencies only.
+- **D1** waits on Conflict 4.
+- **D2/D3 requirement:** retention must separate ERA lots from FAA lots, use the authoritative calendar and closure state, and **never lift on missing calendar data or a database failure**. It must cover ordinary drops, waiver drops, admin actions, overrides, and the ERA→FAA transition.
+- **D6:** do not run the repair against production. Its impact on current contracts is under investigation.
