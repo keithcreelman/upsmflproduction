@@ -235,3 +235,164 @@ Rules:
 
 - Players architecture is accepted as the working direction. **Visual approval is pending.**
 - The Home, Front Office and Game Day refinements remain recorded.
+
+---
+
+## 8. Visual review rulings and refinements · 2026-12-16
+
+**Ruling (Keith):** the Players architecture and its functional visual direction are **accepted, subject to the refinements below.** These are for the targeted revision cycle; other area reviews continue without waiting for it.
+
+### 8.1 Games played: Option A approved
+
+- **The intended definition:** an NFL game in which the player participated, regardless of whether his fantasy production was positive, negative or zero. MFL stays the authority for UPS scoring; participation sets only the denominator.
+- **Run as a separate investigation** with its own evidence, branch and report (`docs/data_investigations/`). It covers:
+  - offensive, defensive and special-teams participation;
+  - participation without a box-score stat;
+  - zero and negative games;
+  - active-not-played, inactive and injured players;
+  - kickers, punters and returners;
+  - mid-season team changes;
+  - historical coverage;
+  - impact on season PPG, last-four PPG, ranks and salary efficiency.
+- **Until it reports,** every screen labels games as "weeks with an NFL stat line" and never calls them verified games played. Last four games played and last four NFL weeks stay separate measures.
+- **No production change is authorized.**
+
+### 8.2 Profile Performance section (the football analysis)
+
+- **The profile gains a Performance tab,** demonstrated in the Statistics study frame 3:
+  - splits for the season, the last four games played, the last four NFL weeks, and the same weeks last season;
+  - usage by week on a fixed scale;
+  - a game-by-game box score.
+- **The position stat templates the existing profile already has** (`player_profile_master.js` `RAW_TMPL` / `GL_TMPL`) carry forward and improve.
+
+Metrics inventory, verified on `main` 2026-12-16:
+
+| Position | Default (stored, shown today) | Research (stored, optional) | Held: known data problem | Not stored |
+|---|---|---|---|---|
+| QB | Att, Cmp, Cmp%, Pass yds, TD, INT, rush att/yds/TD | Air yards, red zone, EPA/CPOE (season), pressured/hurried (PFR 2018+) | Sack yards stored negative (audit C3) | Sack fumbles (in nflverse) |
+| RB | Carries, rush yds, Y/car, targets, rec, rec yds, TD | Target share (computed), red zone, YBC/YAC per carry, broken tackles | — | Weekly receiving YAC (in nflverse) |
+| WR / TE | Targets, rec, yds, TD, target share | Air-yard share, aDOT (season), red zone, routes/YPRR | Routes arrive only after the season ends | Weekly receiving YAC |
+| DL | Solo, assists, TFL, sacks, QB hits | PD, FF, FR, INT, sack yards, snaps | Pressures and missed tackles (20 stub player-games; repair prepared, not applied) | Safeties, blocked kicks |
+| LB | Solo, assists, TFL, sacks, INT, PD | Coverage allowed (PFR), snaps | Same pressure/missed-tackle repair | Safeties |
+| DB | Solo, assists, INT, PD | Coverage allowed, snaps | Same | Safeties |
+| K | FG made/att by distance, XP | Exact average FG distance | Recon 84% exact | Missed-FG distance, blocks |
+| P | Punts, gross yds, inside 20 | Touchbacks, inside 5/10/15 | "Net" is not the official NFL net (touchbacks not charged); recon 31% exact | Hang time, fair catches |
+
+- **Snaps:**
+  - Stored in `nfl_player_snaps` for 2013–2025, from nflverse snap counts compiled by Pro Football Reference.
+  - 2026 coverage and the source's acceptability are part of the games-played investigation.
+- **xFP:** offense only, held until approved. The profile shows Actual PPG | xFP PPG Not available | Over Expectations Not available.
+- **Existing defects found** (fixes for today's product, outside Desktop 2.0; not changed here):
+  1. The desktop profile's "Tkl" is solo tackles only. MFL's TK counts solo + with-assist.
+  2. Punter Net Avg in the Raw Stats table is always "—".
+  3. The "UPS Season" tooltip says it matches PFR season totals, but it drops NFL Week 18 for 2021 onward.
+  4. The bundle never reads `nfl_player_weekly_ext` or the routes table. QB hits are selected but never displayed.
+
+  Any tackles column must say which definition it uses. The Players study's "Tackles" was NFL combined (solo + assists).
+
+### 8.3 Discovery
+
+- **Each row supports:**
+  - add/remove Compare (checkbox);
+  - add/remove watchlist tags (☆);
+  - open the profile (name);
+  - find by NFL team or UPS franchise (one search box);
+  - change sort and rank basis;
+  - configure columns per position;
+  - page through the complete population. The study showed leaders only.
+- **Ranking rules: today they disagree.**
+
+| Surface | Rule |
+|---|---|
+| Mobile live | Ordinal rank, broken by PPG → points → id. No ties. |
+| Historical seasons | Dense rank on totals, playoff weeks included |
+| Player Scoring report | `DENSE_RANK` |
+| AP wins | Competition `RANK()` |
+
+- **Recommendation:**
+  - One rule everywhere: **competition ranking with a visible T** (1, 2, T-3, T-3, 5).
+  - Two named ranks: **Points rank** (everyone with a stat line) and **PPG rank** (only players with at least half the window's weeks, rounded up). That is the rule Mobile 2.0 already uses, 7 games for weeks 1–14.
+  - Every table states its season, weeks, and whether UPS playoff weeks are included.
+- **Position-specific columns:**
+  - Each position gets its own column set in the product (Statistics study frame 2).
+  - The LB filter will not show kicker and punter tables beneath it.
+- **Unavailable data:** one explanatory indicator per metric, in the column header, with one note. It is not repeated on every row.
+
+### 8.4 Contract presentation (canon §6.C1, §C5.1)
+
+| Label | Definition | Gibbs (2026 view) |
+|---|---|---|
+| 2026 salary (cap hit) | This season's salary | $31K |
+| Future salaries | Each later contract year | 2027 $31K |
+| Remaining salary | This season + later years | $62K |
+| Total contract value (TCV), as recorded | Fixed at signing or extension; includes years already played; re-based only by a restructure | $73K (includes 2025's $11K) |
+| AAV, as recorded | The token set at signing or extension; never recomputed; live MFL tokens can be unreliable | $31K |
+| Guarantee | 75% of TCV, **not** of the remaining salary | $54.8K |
+| Cost to release now | Guarantee − salary earned, with the canon's exceptions and timing bucket. Server value from the drop preview (`computeDropPenalty`); never estimated in the browser | From the drop preview |
+| Next season's commitment | 2027 salaries on the roster | $31K |
+
+- **My errors in the Players study:**
+  - Compare showed "Total value $73K" beside the remaining years without saying what TCV includes.
+  - It colored the cheapest 2026 salary green, as if cheapest meant best.
+
+  Both are fixed in the Statistics study's Compare (frame 7).
+- **Data question noted, not resolved:** Smith-Njigba is recorded as `Vet-Ext2-FL` with years $14K / $1K / $55K (restructure 2025). The FL suffix and the year shape should be checked against canon before the profile shows them.
+
+### 8.5 Compare
+
+- **Keep the single shared tool.**
+  - Optional position-specific rows; for receivers: targets per game, target share, air-yard share, yards after catch.
+  - Weekly charts on one identical scale with aligned weeks. Bye (B), no stat line (dashed) and a played zero (red) are distinct.
+  - "Highest" marks a factual leader. A salary row may say "Lowest" as a fact, never as "best".
+- **Scoring-era labels come from the canon's era table, never fixed years in the page.**
+  - Superflex era: **2022 onward**. TE premium: **2025 onward**.
+  - My footer's "2023 · pre-superflex" was wrong; the corrected example is "2021 · before Superflex (2022)".
+  - The canon itself marks the TE premium vote year "verify".
+
+### 8.6 Watchlist (one private list with tags: approved)
+
+- **Defects in my study:**
+  - The FA Auction chip was selected (4), but the table showed all six entries. My build didn't filter.
+  - The downstream auction example listed three of the four tagged players (it dropped Alex Singleton).
+
+  In the revision, the chip filters the table, and the auction view lists every tagged player with his status.
+- **Add, edit and remove.**
+  - ☆ on any row, profile or Compare opens a small menu of tags (check or uncheck) with an optional private note.
+  - Removing the last tag removes the player. The watchlist page edits tags and notes in place.
+- **Status wording:**
+  - "Contract ends after 2026, may reach the auction" is a *possible* target.
+  - "In the auction pool (MFL)" is *confirmed* for nomination.
+  - These are two different labels; only the second offers Nominate.
+- **"Why one list, not five" moves out of the owner screen.** It lives here.
+- **Storage (investigated, decision later).** No watchlist exists in the code today. What does exist:
+  - The Rookie Draft queue is device-local `sessionStorage` per franchise, lost when the tab closes.
+  - Trade-bait notes are server-side in D1 (`ups_trade_bait_notes`, keyed league/season/franchise/player) and shared by Mobile and Desktop.
+  - MFL has a native `myWatchList` export/import that nothing uses.
+
+  Options for syncing Mobile 2.0 and Desktop 2.0:
+
+| Option | Syncs Mobile and Desktop | Tags and notes | Cost |
+|---|---|---|---|
+| A: MFL native watch list | Yes, plus MFL's own apps | No | MFL write per change |
+| B: a D1 table keyed by franchise + player (like trade-bait notes) | Yes | Yes | Small writes per change |
+| C: device only | No | Yes | None |
+
+  **Preliminary recommendation: B.**
+  - Privacy follows the franchise, so co-owners of one franchise would share the list. That needs Keith's confirmation.
+  - The storage decision stays separate, as ruled.
+
+### 8.7 Statistics direction
+
+Accepted direction; the dedicated review is in [area review 05](05_statistics.md).
+
+### 8.8 Visual identity
+
+- Existing franchise assets stay as placeholders.
+- The horizontal banners don't read well at table size. That supports the separate franchise identity project.
+- No logo work here, and Desktop 2.0 is not delayed for it.
+
+### 8.9 Status
+
+- Players architecture and functional visual direction are accepted, subject to these refinements.
+- The games-played investigation is approved; the definition needs its evidence before implementation.
+- Gate 1B remains under review. Gate 1C, Gate 2, implementation, merging and deployment remain unauthorized.

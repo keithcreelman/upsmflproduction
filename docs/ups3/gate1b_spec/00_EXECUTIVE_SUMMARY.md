@@ -41,6 +41,8 @@ Issue #1739. Prepared 2026-12-15. **Proposal for Keith's review.**
 - **Players architecture accepted (2026-12-16):** Option A.
   - The visual study covers scouting, IDP and specialists, the profile, another team's player, Compare, a tagged watchlist, and Players vs Statistics.
   - A games-played definition question was found (MFL zero rows vs participation) and is recorded as a data discrepancy to investigate.
+- **Players visual review (2026-12-16):** functional direction accepted with refinements (area review 04 §8). Games-played investigation approved, running separately.
+- **Statistics review opened (2026-12-16):** builds on the existing desktop Stats Workbench; adds Trends, Value, a Performance tab and stated analytical rules (area review 05).
 
 ---
 
