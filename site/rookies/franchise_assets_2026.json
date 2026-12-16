@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated_at_utc": "2026-12-16T04:32:12.091831+00:00",
+    "generated_at_utc": "2026-12-16T19:38:57.456105+00:00",
     "league_id": "74598",
     "year": "2026",
     "n_franchises": 12
@@ -1703,18 +1703,6 @@
           "salary": 12000,
           "contract_year": 1,
           "contract_status": "Rookie-WW",
-          "roster_status": "ROSTER",
-          "taxi": false
-        },
-        {
-          "asset_id": "P_16222",
-          "display": "Tucker Kraft",
-          "player_id": "16222",
-          "position": "TE",
-          "nfl_team": "GBP",
-          "salary": 12000,
-          "contract_year": 1,
-          "contract_status": "Vet-Ext1",
           "roster_status": "ROSTER",
           "taxi": false
         },
