@@ -1,0 +1,9 @@
+player,pos,period,games,paired,zero_opp,gaps,actual_ppg,xfp_ppg_zero_counted,over_exp_zero_counted,xfp_ppg_mat1,over_exp_mat1,Car,RushYd,RushTD,Tgt,Rec,RecYd,RecTD,Att,Cmp,PassYd,PassTD,INT,AirYd
+"Johnson, Roschon",RB,season,12,5,7,0,3.1,3.0,-0.3,7.3,-0.7,29.0,103.0,1.0,11.0,9.0,74.0,0.0,,,,,,
+"Johnson, Roschon",RB,last 4 played,4,0,4,0,0.4,0.0,0.0,,,0.0,0.0,0.0,0.0,0.0,0.0,0.0,,,,,,
+"Young, Bryce",QB,season,13,13,0,0,23.6,25.1,0.3,25.1,0.3,17.0,43.0,1.0,,,,,465.0,293.0,3521.0,26.0,7.0,
+"Young, Bryce",QB,last 4 played,4,4,0,0,27.9,21.4,7.5,21.4,7.5,5.0,-5.0,0.0,,,,,127.0,90.0,1125.0,10.0,1.0,
+"Laube, Dylan",RB,season,13,3,10,0,4.0,0.9,0.2,3.9,0.8,6.0,11.0,1.0,5.0,5.0,21.0,0.0,,,,,,
+"Laube, Dylan",RB,last 4 played,4,1,3,0,3.2,0.5,-0.0,2.0,-0.0,1.0,2.0,0.0,1.0,1.0,6.0,0.0,,,,,,
+"Heyward, Connor",TE,season,13,8,5,0,1.4,1.3,-0.2,2.1,-0.3,6.0,0.0,,7.0,6.0,43.0,0.0,,,,,,-4.0
+"Heyward, Connor",TE,last 4 played,4,3,1,0,2.8,2.6,-0.5,3.5,-0.6,1.0,2.0,,5.0,4.0,21.0,0.0,,,,,,-2.0

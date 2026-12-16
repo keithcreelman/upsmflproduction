@@ -1,38 +1,86 @@
-# UPS Expected Fantasy Points (xFP): discovery and validation
+# UPS Expected Fantasy Points (xFP): offline validation packet
 
-**Date:** 2026-12-16. **Classification:** discovery (enhancement prerequisite), docs only. **Tracking:** #1283. Index row via #1503's handoff register.
-**Scope kept:** no model built, no D1 read or write, no pipeline, Worker, schedule or UI change, no deploy. Owner-facing xFP stays Not Available.
-**Data used (all cached once, offline):** nflverse `ff_opportunity` weekly 2006–2026 (to Week 14), nflverse box scores and 2026 play-by-play, nflverse/DynastyProcess player IDs. Official UPS weekly scores for 2012–2025 come from a local copy of the MFL history database. 2026 Weeks 1–14 scores, rosters and free agents come from public MFL exports cached on 2026-12-14. No PFR or Sports Reference page or PFR-sourced field was used.
+**Revision 2, 2026-12-16** (replaces revision 1 of the same day, commit ffbb176c). **Classification:** discovery and validation (prerequisite to an enhancement), docs only. **Tracking:** #1283, draft PR #1758.
+**Scope kept:**
+- No model was built; the existing nflverse `ffopportunity` model is the candidate.
+- No D1 read or write; no pipeline, Worker, schedule or UI change; no deploy.
+- Owner-facing xFP PPG and Over Expectations stay **Not Available** until sign-off.
 
-Reproduce: the scripts in `scripts/` run in order (`build_panel.py` first). They read three paths from environment variables: `XFP_DATA`, `UPS_HISTORY_DB` and `UPS_2026_CACHE`. Aggregate result tables are in `results/`. The cached inputs and the joined panel are kept in Keith's private outputs folder (custodian: Keith), not in this public repo.
+**The owner view being validated:** **Actual PPG | xFP PPG | Over Expectations**. xFP explains what the opportunities a player already received are usually worth. It is not a forecast.
+
+**Inputs (all offline, cached once; nothing was refetched except one rules file):**
+
+| Input | What | Fetched (UTC) | Pin |
+|---|---|---|---|
+| nflverse `ff_opportunity`, weekly | expected and actual pieces per player-game, 2006–2026 Wk 14 | 2026-12-16 20:16 (`nflreadpy` 0.1.5 `load_ff_opportunity(stat_type="weekly")`, model version "latest") | parquet SHA-256 `e5be6983ae0b127d4d9acf5afa42d6a65425626850ac5ceee1894c387e634d7c` |
+| MFL `playerScores&W=ALL` and `players&DETAILS=1`, 2025 and 2026 | official UPS points; MFL scoring position | 2026-12-16 19:13–19:14 (#1755 run; includes Week 14's Monday game) | copied into the private cache with its fetch log |
+| MFL history database copy | official points and MFL position, 2021–2024; MFL rules files 2021–2025 | database dated 2026-06-05 | rules SHA-256 per season in `results/v2_mfl_rules_diff.md` |
+| MFL `TYPE=rules`, 2026 | 2026 scoring rules (the one new fetch: a public, read-only export) | 2026-12-16 | SHA-256 `7443de359d1c62f3e267ab90a380e3280b1dcd5a295a080dcfbdfecf1fc78525` |
+| nflverse gamebook snap counts (`snap_counts_new`), box scores (`stats_player`), weekly rosters, schedule; 2025–2026 | participation and opportunity evidence; game date and opponent | 2026-12-16 19:10–19:22 (#1755 run) | release timestamps in the #1755 report |
+| Repo offline ID map (`build_player_id_map.build()`, #1755 run) → D1 map snapshot (12-14 cache, read-only copy) → DynastyProcess IDs | MFL ↔ gsis crosswalk, in that order of preference | 2026-12-14 / 12-16 | per-row `match_method` |
+
+No PFR or Sports Reference page, and no PFR-sourced field, was used.
+
+**Reproduce.** Run the `scripts/v2_*.py` files in this order: `v2_build_pairs` → `v2_rules_diff`, `v2_validate`, `v2_alignment`, `v2_reconcile`, `v2_games_windows`, `v2_recheck`, `v2_persistence`.
+- They read `XFP_DATA`, `UPS_HISTORY_DB` and `UPS_2026_CACHE`.
+- Every table below comes from a CSV in `results/` (named in each section).
+- Rebuilding the joined player-game table twice from the same inputs gave the same SHA-256 (`179fb4871d6bed1b10a8532be2d574a5e8870d57e9655f39b0988a78baf6f6fe`).
+- The cached inputs live in Keith's private outputs folder (custodian: Keith), not in this public repo.
+
+Revision 1's scripts (`build_panel.py`, `a1.py`, `analyze_*.py`, `examples_2026.py`, `rules_probe.py`) and its two `backtest_*.csv` files are kept for the record; §0 lists which of their claims are corrected.
+
+xFP values in `results/` are derived from nflverse ffopportunity data (CC-BY-SA 4.0).
 
 ---
 
-## 1. Executive summary
+## 0. What changed from revision 1
 
-**Plain English.** xFP isn't missing because of the front end. It was deliberately gated, and nobody ever defined what "checked and signed off" means. Then the weekly data job died with the UPS Center automation on 11-24, so the data stops at Week 11. The existing method is broadly sound for receivers and running backs, but it has fixable defects:
-- QBs run about 2.4 points a game "below expectation" almost across the board.
-- Zero-touch games are dropped from the math.
-- Two different "over expectation" definitions are live in the platform at once.
-
-The validation also says something the brief assumed away. xFP is **not** a better forecast than a player's own points, except in small samples. The over/under-expectation number is **mostly luck** (the touchdown part entirely). Ranking UPS free agents by xFP found no better pickups. Pregame projections already beat xFP for next week.
-
-**So the recommendation is:** ship xFP as an *explanatory usage* figure (what his role is worth), not as a predictor or a buy/sell signal. Fix the four defects, feed it from one scheduled static file (no D1), and gate it on the measurable criteria in §12. QB, RB, WR and TE only. IDP, K and P stay Not Available, with simpler opportunity metrics (§6).
-
-**Headline numbers** (official UPS points, out of sample 2021–2025 unless stated):
-
-| Question | Finding |
-|---|---|
-| How much of a week does usage explain? | Weekly R² of official points on xFP: QB 0.56–0.58, RB 0.66–0.70, WR 0.62–0.64, TE 0.66–0.73 |
-| Is xFP calibrated? | RB/WR/TE: actual ÷ expected = 0.97–1.05 every season 2009–2026. **QB: below 0.99 in 17 of the 18 seasons 2009–2026 (median 0.96; only 2015 was above 1.0)**, so passing pieces are over-priced by about 4%. On top of that, sacks, fumbles and pick-sixes cost QBs about 1.8 a game, and xFP doesn't price them. |
-| Is xFP a better forecast of rest-of-season points than actual PPG? | Only with ≤3 games (RB −0.44 MAE, WR −0.21) or a last-4-games window (WR −0.37, TE −0.45; bootstrap CIs exclude 0). With 6–9 games: no difference. QB: never better. A 50/50 blend is best or tied almost everywhere. |
-| Is "Over Expectations" a skill? | Barely. Full-season reliability 0.09–0.22, year-over-year 0.16–0.21. **The TD part is ~0 (luck).** The catches/yards/first-downs part is modestly repeatable (0.20–0.38). |
-| Does xFP find waiver gems in UPS? | No. Top-5 UPS free agents by last-3 xFP averaged the same next-4-week PPG as top-5 by actual points (2021–2025: RB 3.6 vs 3.6, WR 6.2 vs 6.6, TE 4.5 vs 4.3). |
-| Does xFP help lineups (#1283's ask)? | No. For next week, MFL's pregame projection beats trailing xFP at every position in 2026 (MAE QB 9.38 vs 10.01, RB 5.34 vs 5.46, WR 5.45 vs 5.57, TE 4.70 vs 4.81). |
+| Revision 1 said | Revision 2 finds | Where |
+|---|---|---|
+| Validated xFP with bonuses on expected yards and 2026 rules in every season (`xfp_era`) | Validates **the formula owners would see**: Option A (Keith 2026-12-01, #1562). Both sides are re-scored with the season's UPS rules and the **MFL scoring position**, with no yardage bonus. Actual PPG stays full official MFL points. | §4, §5 |
+| QB "−2.3 to −2.7 per game below expectation" | On the owner formula the QB gap is **−0.65 per game** (2025–26), mostly passing TDs at 0.954 of expected. Sacks and fumbles (−1.6) are outside Over Expectations but inside Actual PPG. QB stays open. | §5.4 |
+| "1,390 dropped rows" from the matched-games rule (MAT-1) | Both directions of the join are reconciled. In 2026, 1,395 MFL games are **confirmed zero opportunity** (gamebook snaps, no pass, carry or target). 1 is unknown participation (Joe Flacco, Week 1) and 4 are one unmapped player. Roschon Johnson's 7 are all confirmed zero opportunity. | §6 |
+| "xFP beats actual only at ≤3 games or last 4" | v1's last-2 test had **zero eligible rows** (it required ≥4 games inside a 2-game window). Rerun on played games: xFP PPG predicts rest-of-season points better over the last 2 played games (RB, WR, TE) and the last 4 (WR, TE). Over a full season it's no better. | §5.5 |
+| "MFL projections beat xFP at every position" | v1 did not check that a projection was captured before kickoff. Using only projections first captured before each player's kickoff, the gaps are ≤0.13 points, and xFP is slightly ahead at TE. **Claim withdrawn.** Lineup stays out on product grounds. | §5.5 |
+| "The TD part of Over Expectations is ~0 (luck)" | Within a season, TD over/under expectation doesn't repeat (−0.14 to 0.10). **Across seasons, QB TD over-expectation repeats somewhat (r 0.28).** "Entirely luck" was too strong. | §5.5 |
+| Gate: one calibration band for all positions | Gate per position: scoring alignment, material bias (cutoffs explained by their effect on the card), coverage, reproducibility | §12 |
+| Delivery: a long plan | A minimal plan: publisher, destination, first consumer, the path for a new week and for a correction, stale handling, rollback, #1757 | §9–§10 |
 
 ---
 
-## 2. Existing-work inventory (verified 2026-12-16)
+## 1. Summary
+
+**Plain English.**
+- **For RB, WR and TE,** the formula owners would see is sound on the evidence here.
+  - Over 2025–26, actual pieces come to 0.99–1.04 of xFP.
+  - Official points are explained exactly by the modeled pieces plus named extras (returns, tackles, bonuses, fumbles) in 95–99% of games.
+  - Coverage is 99.7–100% of games played.
+- **QBs are the exception.** Over Expectations reads about 0.65 points a game low on average, and 65% of QB seasons read negative. The QB card has a second problem: Actual PPG includes sacks and fumbles (−1.6 a game) that Over Expectations leaves out. So "Actual minus xFP" and "Over Expectations" differ by 1.5 points a game, and an owner will see that. **QB stays Not Available**, and the fix is left open.
+- **The missing game rows are real games with zero opportunity,** not missing data. Counting them as 0 expected and 0 actual changes xFP PPG by 1+ point for 39 of 297 rostered skill players. For example, Roschon Johnson goes from 7.3 to 3.0.
+
+**What owners would and wouldn't get.**
+- An explanatory figure: Actual PPG | xFP PPG | Over Expectations, a game detail, and last 2/4/6 played games.
+- No Buy/Hold/Sell, no Lineup use, and no xFP for DL, LB, DB, K or P.
+
+**Headline table** (2025–26, matched scope, owner formula; `results/v2_calibration_position.csv`, `v2_season_ppg.csv`, `v2_scoring_alignment_detail.csv`, `v2_reconciliation.csv`):
+
+| | QB | RB | WR | TE |
+|---|---|---|---|---|
+| Player-games (paired) | 1,109 | 2,361 | 3,646 | 1,969 |
+| Calibration: actual pieces ÷ xFP | **0.966** | 1.022 | 0.989 | 1.036 |
+| Average Over Expectations per player-season (≥6 games) | **−0.69** | +0.22 | −0.06 | +0.33 |
+| Player-seasons reading negative | **65%** | 46% | 54% | 42% |
+| Official minus modeled actual (outside Over Expectations), per game | **−1.50** | +0.39 | +0.60 | +0.10 |
+| Official points explained exactly, 2026 | 91% | 97% | 95% | 99% |
+| Games covered (paired or confirmed zero), 2026 | 99.8% | 99.7% | 100% | 100% |
+| Per-game error, ffopportunity vs counts-only benchmark | 5.68 vs 6.92 | 3.10 vs 3.49 | 3.34 vs 3.52 | 2.67 vs 2.91 |
+| Revised gate (§12), offline evidence | **Fails bias** | Passes G1–G3 | Passes G1–G3 | Passes G1–G3 |
+
+G4 (reproducibility of the *published* file) can only be shown once a publisher exists (§9).
+
+---
+
+## 2. Existing-work inventory (verified 2026-12-16; unchanged from revision 1)
 
 | Piece | Where | Works? | Validated / approved | Status |
 |---|---|---|---|---|
@@ -59,7 +107,7 @@ The validation also says something the brief assumed away. xFP is **not** a bett
 
 ---
 
-## 3. Root causes of "Not Available"
+## 3. Root causes of "Not Available" (unchanged from revision 1)
 
 1. **No sign-off definition (the real blocker).** DECISIONS.md requires Keith's activation go. #1598's Help promises figures "once that check is signed off". Nobody ever wrote down what the check is, so there was nothing to pass. §12 proposes it.
 2. **The data pipeline was a side effect of another job.** The weekly fetch ran only inside the UPS Center LaunchAgent, which was disabled 11-24. It was never added to the scheduled nflverse workflow, which already pulls player IDs Monday to Wednesday. The data stops at Week 11 (beta) or Week 10 (main).
@@ -70,259 +118,457 @@ The validation also says something the brief assumed away. xFP is **not** a bett
 
 ---
 
-## 4. Methodology (existing, documented for independent review)
 
-**Upstream model.** nflverse `ff_opportunity` (ffverse ffopportunity) uses xgboost models trained on nflverse play-by-play **2006–2020**. Every target, carry and pass gets expected completions, yards, TDs, first downs, two-pointers and interceptions from its situation (the docs confirm the algorithm and window; features beyond the vignettes aren't documented). Only model version "latest" is published, with no retraining note. **2021–2026 is out of sample** for the upstream model, which is why the tests below report 2021+ separately.
+## 4. The formula validated, and its pins
 
-**UPS re-score.** Each player-week's expected and actual pieces are scored by `score_offense`:
-- 0.04 per pass yard and 0.1 per rush or receiving yard, plus yardage tiers
-- TD 6, INT −2, two-pointer 2
-- first downs 0.2
-- receptions: TE 1.5, RB 0.8, others 1.0
+**4.1 Formula (Option A, Keith 2026-12-01 on #1562, in force on the Test target).** For each player-game:
+- **xFP** is the *expected* pieces scored with UPS rules.
+- **Modeled actual** is the *actual* pieces from the same nflverse pull, scored the same way.
+- **The pieces:**
+  - receptions × catch value
+  - pass yards × 0.04; rush and receiving yards × 0.1
+  - TDs × 6; interceptions × −2; two-point plays × 2
+  - first downs × 0.2
+- **What's left out:** no yardage bonus on either side, and no TD-length extra.
+- **Card definitions:**
+  - Actual PPG = full official MFL points ÷ games.
+  - xFP PPG = xFP ÷ games.
+  - Over Expectations = (modeled actual − xFP) ÷ games, over the same games.
 
-**Not priced:** sacks and sack yards (−0.1 per yard), fumbles lost (−2), pick-six thrown (−4), the 50+ yard TD bonus (+1), returns, and the 60-point game bonus.
+**4.2 Season rules, from MFL's own rule files** (`v2_rules_diff.py`, `results/v2_mfl_rules_diff.md`, flattened 2025 and 2026 files alongside):
 
-**UPS scoring eras, verified from MFL's per-season rules files.** The canon (`docs/league_context_v1.md` §4) marks some of these "DETAIL NEEDED". Each is confirmed here by re-scoring nflverse box scores against official points:
+| Seasons | Catch value | First downs | Raw rule changes, season to season |
+|---|---|---|---|
+| 2021–2024 | QB/WR/TE 1.0, RB 0.8 | all (pass, rush, receiving) | 2021→22: first-down rule rewritten from `0.2/1` to `*0.2` (same value); 2022→23 and 2023→24: none |
+| 2025–2026 | **TE 1.5**, RB 0.8, others 1.0 | all | 2024→25: TE catch 1.5; return and recovery TD-length bands moved to 0–49 / 50+; defensive two-point return (`D2`) added. **2025→26: none (78 identical rules).** |
 
-| Rule | 2011–2017 | 2018–2020 | 2021–2024 | 2025–2026 |
-|---|---|---|---|---|
-| RB reception | 0.75 | 0.8 | 0.8 | 0.8 |
-| TE reception | 1.0 | 1.0 | 1.0 | **1.5** |
-| First downs | **receiving only** (`1C`) | receiving only | **all** (pass, rush, rec) | all |
+None of the 2024→25 changes other than TE catches touches an Option A piece. The 50+ yard TD extra point (+1) is a TD-length rule and stays outside Option A on both sides.
 
-- **Evidence for the first-down break.** In 2019, re-scoring RBs with receiving-only first downs matches official points exactly 71% of the time; with all first downs, 22%. In 2021 it flips: QBs match 81% with all first downs and 7% without.
-- **Consequence.** Any UPS history must be scored per era. The tests here use the season's own rules (`xfp_era`). `build_xfp_baselines.py` does not.
+**4.3 MFL scoring position.** The catch value and the position group come from **MFL's** position, not nflverse's (`results/v2_position_effect.csv`). It matters only when TE is involved and the rules differ:
+- 2025: Taysom Hill (MFL TE, nflverse QB), 12 games, +4.8 xFP in total.
+- 2026: Connor Heyward, Max Bredeson, Riley Nowakowski (MFL TE, nflverse RB), 11 games, +5.6 xFP.
+- The Test fetch (`wire_xfp.py`) scores with the nflverse position, so these players are under-priced there. Implementation must take the position from MFL.
 
-**Matched-games rule (R31, MAT-1).** Only games with both an MFL score and an xFP row count.
-- **Problem found.** #1755 shows an MFL score row means the player played. 1,390 of 5,433 offensive MFL score rows in 2026 have no opportunity row because the player had no target, carry or pass. Rule MAT-1 drops those games, so a zero-opportunity game is treated as missing data. That inflates xFP PPG for part-time players: 83 of 304 rostered offensive players are affected. Example: Roschon Johnson's xFP PPG is 7.3 on 5 of 12 games, but 3.0 counting all 12.
-- **It also mixes denominators on one card.** PPG uses every MFL game, but xFP PPG uses matched games only.
-- **Fix.** If the player's team game is in the upstream data and the player has an MFL score row, count it as zero opportunity (xFP 0). Keep "missing" for a team game the upstream hasn't published, or an unmatched ID.
-
-**Bonus handling (MAT-3).** Applying the yardage tiers to expected yards under-prices bonuses by 0.06 (RB) to 0.09 (WR) points per game, because a bonus is nonlinear. Option A (no bonus on either side) is a sound choice. The alternative is an empirical expected bonus per expected-yards bucket, which is cheap and measured (`analyze_a.py` §B). This isn't worth reopening.
-
-**Simpler baselines compared.**
-- **Raw opportunity counts:** least squares on targets, carries, air yards and pass attempts, fitted on 2021–22 and tested on 2023–24. They match ffopportunity for RB and TE rest-of-season prediction (TE MAE 2.25 vs 2.34 at Week 8) and trail for QB and WR.
-- **So.** ffopportunity's value over counts is explanation (where and how the work happens) more than prediction. That argues against building a UPS-specific model: the ceiling is low and the maintenance is real.
-
-**Leakage and target checks.**
-- Inputs use only plays in the window. The upstream model saw 2006–2020 outcomes, so tests are reported out of sample (2021–25).
-- The target is official MFL UPS points, not re-scored nflverse points.
-- Upstream data revises past weeks: the stored Wire `xfp` differs from a 11-30 re-pull by a median 0.05, p90 0.40 and max 3.30 points. Storage must keep a fetch timestamp and hash.
+**4.4 Version pins a published file must carry.**
+- **source:** ffopportunity release and fetch time, file SHA-256
+- **model:** "latest"; the upstream publishes no other version or retraining note, so the pin is the data hash
+- **rules:** the season's MFL rules SHA-256 plus `UPS-2021` or `UPS-2025`
+- **calc:** the git SHA of the scoring code
+- **crosswalk:** map build time and override-file hash
+- **MFL scores:** fetch time
 
 ---
 
-## 5. Validation report
+## 5. Validation on matched scope (owner formula)
 
-All results come from scripts in `scripts/`; tables are in `results/`.
+"Matched scope" means player-games where both sides exist (paired). Confirmed zero-opportunity games add 0 to both sides, so they don't change calibration. They are counted in the season figures (§5.2, §6).
 
-**5.1 Weekly fidelity** (`a1.py`). Official UPS points vs `xfp_era`, by position and era:
-
-| Position | Weekly R² (by era) | Bias: official − xFP, points per game |
-|---|---|---|
-| QB | 0.46 → 0.58 | **−2.3 to −2.7**; unpriced pieces −1.6 to −2.0 |
-| RB | 0.66–0.70 | +0.2 to +0.55 |
-| WR | 0.60–0.64 | +0.36 to +0.47 |
-| TE | 0.66–0.73 | +0.1 to +0.4 |
-
-**5.2 Calibration drift** (actual pieces ÷ expected pieces, same rules, by season).
-- RB, WR and TE stay within 0.97–1.05 from 2009 to 2026, so there's no out-of-sample decay.
-- QB is below 0.99 in 17 of the 18 seasons from 2009 to 2026 (median 0.96; the exception is 2015 at 1.02). Pass TDs run 0.94 of expected.
-- 2006–2008 are broken for receivers (WR 1.6–1.8, TE 1.4–1.5): nflverse targets miss incompletions before 2009.
-
-**5.3 Rest-of-season prediction, no fitting** (`analyze_c2.py`). Predict official PPG after week K from PPG and xFP PPG through K. MAE of xFP minus MAE of actual, out of sample 2021–25, with bootstrap 95% CI:
-
-| Window | QB | RB | WR | TE |
-|---|---|---|---|---|
-| Weeks 1–3 | −0.15 [−0.90, 0.61] | **−0.44 [−0.70, −0.19]** | **−0.21 [−0.43, −0.01]** | −0.08 [−0.29, 0.12] |
-| Weeks 1–6 | +0.61 [−0.03, 1.23] | −0.11 [−0.33, 0.11] | −0.07 [−0.26, 0.10] | −0.16 [−0.34, 0.04] |
-| Weeks 1–9 | +0.57 [−0.03, 1.17] | +0.02 | −0.07 | −0.16 [−0.31, 0.00] |
-| Last 4 games before Week 10 | +0.20 | −0.18 [−0.46, 0.10] | **−0.37 [−0.56, −0.19]** | **−0.45 [−0.66, −0.24]** |
-
-Negative means xFP is better. The 2012–20 results (in sample for the upstream model) agree.
-- **Fitted check** (`analyze_c.py`, train 2021–22, test 2023–24): blends of actual and xFP gain 1–3% at most.
-- **Takeaway.** xFP stabilizes small samples. It isn't a forecast upgrade at mid-season, and QB xFP should not be shown uncalibrated.
-
-**5.4 Is Over Expectations a skill?** (`analyze_d.py`, 2009–2025). Values are reliability coefficients from 0 (pure noise) to 1 (fully repeatable).
+**5.1 Scoring alignment** (`v2_alignment.py`, `results/v2_scoring_alignment_detail.csv`, 2025–26). This asks two questions: does the modeled actual describe the same scoring as official points, and is the difference made only of named pieces?
 
 | | QB | RB | WR | TE |
 |---|---|---|---|---|
-| Over Expectations, full-season reliability | 0.18 | 0.22 | 0.09 | 0.16 |
-| … year over year | 0.18 | 0.16 | 0.17 | 0.21 |
-| TD part, full-season | −0.02 | 0.02 | −0.04 | 0.04 |
-| Non-TD part (catches, yards, first downs) | 0.38 | 0.32 | 0.20 | 0.23 |
-| xFP/g, full-season | 0.83 | 0.94 | 0.91 | 0.91 |
-| Actual/g (same pieces), full-season | 0.79 | 0.90 | 0.85 | 0.85 |
+| ffopportunity actual pieces = official box-score pieces (same rules) | 97.3% | 99.3% | 99.7% | 99.9% |
+| Official − modeled actual, per game | −1.50 | +0.39 | +0.60 | +0.10 |
+| … yardage bonus | +0.15 | +0.09 | +0.15 | +0.03 |
+| … sack yards (−0.1/yd) | −1.29 | 0 | 0 | 0 |
+| … fumbles lost (−2) | −0.30 | −0.10 | −0.05 | −0.04 |
+| … kick and punt return yards (0.025, 0.05/yd) | 0 | +0.26 | +0.31 | 0 |
+| … tackles by offensive players (1, 0.5) | +0.04 | +0.10 | +0.12 | +0.11 |
+| … 50+ yd TD (+1), 45/50/60-point game bonus, return and recovery TDs | +0.07 | +0.02 | +0.05 | +0.01 |
+| Unexplained (pick-sixes thrown −4, 2025 long TDs, stat corrections) | −0.18 | +0.02 | +0.03 | 0.00 |
+| Games explained to ±0.05, 2026 | 91.2% | 97.0% | 95.1% | 99.3% |
 
-- **Takeaway.** A big positive or negative Over Expectations should be read as "expect regression toward his usage", not as talent.
-- **Buy/Hold/Sell.** The Workbench's verdict rests on this weak signal. Its Sustainable± idea (reliability-weighted) points the right way, but it was calibrated with 2006–08 data and the wrong era scoring.
+Most of the remaining 2026 QB misses are −3.96 to −4.02, the pick-six rule (`#IT`). The WR misses are mostly +0.05 to +0.1 rounding of return yards.
 
-**5.5 Waiver research** (`analyze_e.py`, UPS free agents at each week 4–13, 2021–25, top 5 per position):
+**5.2 Calibration and error by position, with a counts-only benchmark** (`v2_validate.py`, `results/v2_calibration_position.csv`, `v2_counts_benchmark_coefficients.csv`).
+- **The benchmark:** per MFL position, actual pieces = a × targets + b × carries + c × pass attempts.
+- It's fit on 2021–2023 and re-scored with the test season's rules, then tested on 2024 and on 2025–26.
 
-| Position | Ranked by last-3 actual PPG: next-4 PPG | Ranked by last-3 xFP PPG: next-4 PPG | Hit rate (actual / xFP) |
+| Seasons | Pos | Games | xFP/g | Modeled actual/g | Official/g | Calibration | Bias/g | Per-game error (MAE) | Counts-only calibration | Counts-only MAE |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 2025–26 | QB | 1,109 | 19.27 | 18.62 | 17.12 | 0.966 | −0.65 | 5.68 | 1.046 | 6.92 |
+| 2025–26 | RB | 2,361 | 8.79 | 8.98 | 9.38 | 1.022 | +0.19 | 3.10 | 1.001 | 3.49 |
+| 2025–26 | WR | 3,646 | 8.49 | 8.40 | 9.00 | 0.989 | −0.09 | 3.34 | 1.002 | 3.52 |
+| 2025–26 | TE | 1,969 | 7.51 | 7.78 | 7.89 | 1.036 | +0.27 | 2.67 | 1.031 | 2.91 |
+| 2024 | QB | 635 | 18.91 | 18.61 | 17.07 | 0.984 | −0.31 | 5.61 | 1.039 | 6.72 |
+| 2024 | RB | 1,318 | 8.72 | 8.84 | 9.07 | 1.013 | +0.12 | 2.80 | 1.013 | 3.16 |
+| 2024 | WR | 2,018 | 8.78 | 8.90 | 9.33 | 1.014 | +0.12 | 3.42 | 1.014 | 3.67 |
+| 2024 | TE | 1,018 | 6.12 | 6.30 | 6.42 | 1.030 | +0.19 | 2.35 | 1.006 | 2.47 |
+| 2021–24 | QB | 2,489 | 19.41 | 18.48 | 16.85 | 0.952 | −0.93 | 5.70 | — | — |
+| 2021–24 | RB | 5,420 | 8.70 | 8.66 | 8.88 | 0.995 | −0.04 | 2.83 | — | — |
+| 2021–24 | WR | 8,171 | 8.85 | 8.86 | 9.29 | 1.001 | +0.01 | 3.41 | — | — |
+| 2021–24 | TE | 4,060 | 6.29 | 6.37 | 6.49 | 1.012 | +0.08 | 2.48 | — | — |
+
+- **Takeaway.** ffopportunity has the lower per-game error at every position: 0.12 to 1.24 points better than counts alone.
+- Counts alone are about as well calibrated in total for RB, WR and TE. What ffopportunity adds is *where* the work happened (air yards, field position, down), which is the explanation owners are meant to see.
+- 2021–24 has no counts-only column, because those seasons trained the benchmark.
+
+**Player-season level, which is what the card shows** (2025–26, ≥6 paired games, zero-opportunity games counted; `results/v2_season_ppg.csv`):
+
+| Pos | Player-seasons | xFP PPG | Modeled actual PPG | Mean Over Exp | Mean absolute Over Exp, ffopportunity / counts-only | Reading negative | Lowest-usage third: Over Exp | Top-usage third: Over Exp |
+|---|---|---|---|---|---|---|---|---|
+| QB | 75 | 20.96 | 20.27 | −0.69 | 1.83 / 2.96 | 65% | −0.76 | −0.73 |
+| RB | 179 | 8.60 | 8.83 | +0.22 | 0.96 / 1.25 | 46% | −0.19 | +0.77 |
+| WR | 282 | 8.19 | 8.13 | −0.06 | 0.98 / 1.14 | 54% | −0.18 | +0.23 |
+| TE | 155 | 6.85 | 7.18 | +0.33 | 0.89 / 0.96 | 42% | +0.07 | +0.82 |
+
+The top-usage RBs and TEs run about +0.8 a game. That's the expected shape: lead backs and lead TEs are usually better than an average player in the same spots, and Over Expectations is meant to show that.
+
+**5.3 By weekly usage tier** (`results/v2_calibration_usage.csv`; all four positions, both eras, with game counts).
+- **Caution:** weekly tiers are cut on the *realized* count. That selects game scripts: QBs with 40+ attempts are usually trailing, and RBs with 18+ touches are usually ahead. So tier bias mixes game script with model error. The season-level thirds above are the cleaner usage view.
+
+| 2025–26 | Tier: games, calibration, bias/g |
+|---|---|
+| QB | <20 att: 227, 0.93, −0.31 · 20–29: 341, 1.066, +1.23 · 30–39: 385, 0.952, −1.17 · 40+: 156, 0.867, −3.93 |
+| RB (carries + targets) | 1–5: 800, 0.903, −0.24 · 6–11: 566, 1.002, +0.01 · 12–17: 479, 1.009, +0.10 · 18+: 516, 1.062, +1.13 |
+| WR (targets) | 0–2: 1,230, 0.997, −0.01 · 3–5: 1,199, 0.986, −0.10 · 6–8: 715, 0.989, −0.14 · 9+: 502, 0.990, −0.21 |
+| TE (targets) | 0–2: 927, 0.989, −0.03 · 3–5: 663, 1.042, +0.35 · 6–8: 261, 1.039, +0.57 · 9+: 118, 1.071, +1.55 |
+
+**5.4 QB: size and source of the remaining bias (left open)** (`results/v2_qb_bias.csv`).
+
+| QB, per game | 2021–24 (2,489 games) | 2025–26 (1,109 games) |
+|---|---|---|
+| Pass TDs, actual − expected | −0.59 (TD ratio 0.923) | **−0.36** (0.954) |
+| Pass yards | −0.15 (0.981) | −0.18 (0.977) |
+| Pass first downs | −0.11 | −0.13 |
+| Interceptions (positive = fewer than expected) | −0.03 (ratio 1.027) | +0.04 (0.970) |
+| Two-point passes | −0.03 | −0.04 |
+| Rushing | −0.02 | +0.01 |
+| **Over Expectations (owner formula)** | **−0.93** (calibration 0.952) | **−0.65** (0.966) |
+| Sack yards, fumbles, pick-sixes and other extras (in Actual PPG, outside Over Exp) | −1.82 (−1.33 sacks, −0.37 fumbles) | −1.66 (−1.29 sacks, −0.30 fumbles) |
+| Yardage bonus (in Actual PPG, outside both) | +0.19 | +0.15 |
+| **Actual PPG − xFP PPG** | **−2.55** | **−2.15** |
+
+By season, QB calibration runs 0.923, 0.945, 0.960, 0.984, 0.967 and 0.966 (2021–2026). That's under 1.0 every year, but not a stable factor: the 2024 value was half the size of 2021's.
+
+**Owner effect, using Bryce Young's 2026 card:**
+- The card would read **Actual PPG 23.6 | xFP PPG 25.1 | Over Expectations +0.3**.
+- An owner sees "1.5 below xFP" and "+0.3 over" on the same row. The difference is sacks, fumbles and pick-sixes.
+- **Week 7 shows it in one game:** official 2.6, modeled actual 10.8.
+
+The QB question is left open for a later decision (§13).
+
+**5.5 Qualified conclusions from revision 1.**
+- **Touchdowns** (`results/v2_persistence.csv`, owner formula, 2021–25):
+  - Within a season, TD over/under expectation doesn't repeat. Full-season reliability is QB −0.14, RB −0.11, WR −0.11, TE 0.10.
+  - Year over year it is QB 0.28 (104 player pairs), TE 0.14, RB 0.01, WR −0.01.
+  - Help can say *touchdowns above or below expectation usually don't last within a season*. It shouldn't call them luck for QBs.
+- **Regression:**
+  - Over Expectations' full-season reliability on the owner formula is 0.03 (QB), 0.04 (RB), 0.16 (WR) and 0.17 (TE). Year over year it is 0.14–0.30. The non-TD part is 0.19–0.28.
+  - So a big number is a weak guide to the next half-season, and "tends to even out" is the honest wording.
+  - This release doesn't flag regression candidates, and v1's named examples (Smith-Njigba, Gibbs, Purdy) are illustrations, not calls.
+- **Waivers:**
+  - v1's test used the old matched-games scope (zero-opportunity games dropped) and scored a free agent who didn't play as 0 for the next four weeks.
+  - It also reused overlapping weekly snapshots with no confidence interval.
+  - Its finding that xFP ranking found no better pickups is **no evidence of an edge, not proof of none**. Waivers aren't part of this release.
+- **Last N** (`results/v2_recheck_lastn.csv`):
+  - v1's last-2 row had no eligible players. Rerun to Week 9 over the last N *played* games, 2021–25, with xFP on the official scale via a per-position offset from the other seasons.
+  - xFP − actual MAE for rest-of-season PPG, with 95% CI:
+
+| Window | QB | RB | WR | TE |
+|---|---|---|---|---|
+| Last 2 played | −0.74 [−1.52, 0.06] | **−0.36 [−0.59, −0.13]** | **−0.68 [−0.87, −0.48]** | **−0.29 [−0.47, −0.13]** |
+| Last 4 played | −0.32 [−0.97, 0.34] | −0.09 [−0.31, 0.11] | **−0.24 [−0.41, −0.08]** | **−0.21 [−0.34, −0.09]** |
+| Last 6 played | +0.18 | +0.07 | −0.05 | **−0.19 [−0.31, −0.06]** |
+| Weeks 1–9 | +0.14 | +0.04 | +0.01 | −0.05 |
+
+  - Negative means xFP was closer. This supports showing xFP beside short windows. The release still makes **no predictive claim**: the card explains, it doesn't forecast.
+- **Projections** (`results/v2_recheck_projection.csv`): 2026 Weeks 5–14, only projections whose *first* capture came before that player's kickoff (66 of 3,167 rows dropped). The MAE for next-week official points was:
+
+| | Pregame projection | Trailing actual PPG | Trailing xFP PPG + offset |
 |---|---|---|---|
-| QB | 5.98 | 6.08 | 20.6% / 20.6% (≥15) |
-| RB | 3.64 | 3.64 | 4.4% / 5.2% (≥10) |
-| WR | 6.62 | 6.22 | 18.0% / 17.2% (≥10) |
-| TE | 4.33 | 4.53 | 14.8% / 16.8% (≥8) |
+| QB | 9.52 | 9.64 | 9.73 |
+| RB | 4.48 | 4.57 | 4.59 |
+| WR | 4.72 | 4.81 | 4.82 |
+| TE | 3.67 | 3.80 | 3.65 |
 
-UPS's deep rosters leave little usage in the pool, so xFP finds no edge there.
-
-**5.6 Pregame projections vs xFP** (`analyze_proj.py`, 2026 Weeks 5–14, next-week official points). See §1: the MFL projection wins at every position. Lineup help is the projection's job.
-
-**5.7 Small samples.** At 1–3 games, xFP is the more trustworthy figure for RB and WR (5.3). For QBs, xFP/g reliability is lowest (0.70 split-half per half-season). Show "—" under 2 matched games, as R31 does.
+  - The differences are ≤0.13 points, with no CI, so revision 1's claim is withdrawn.
+  - Lineup stays out on product grounds: xFP isn't built as a forecast, and Lineup already uses projections.
 
 ---
 
-## 6. Position and history coverage matrix
+## 6. Game rows: reconciling the join, and coverage
 
-| Position | xFP feasible? | Evidence | Recommendation |
+**6.1 Both directions, 2025–26** (`v2_reconcile.py`, `results/v2_reconciliation.csv`). The MFL side is every MFL score row for a player MFL lists at QB, RB, WR or TE.
+
+| Season | Side | Status | Rows | Official pts | xFP | Rows for players rostered now |
+|---|---|---|---|---|---|---|
+| 2026 | MFL | paired | 4,061 | 40,301 | 39,530 | 2,751 |
+| 2026 | MFL | **zero opportunity, confirmed** | 1,395 | 973 | 0 | 220 |
+| 2026 | MFL | unknown participation | 1 | 0 | 0 | 1 (Joe Flacco, Wk 1) |
+| 2026 | MFL | ID mismatch | 4 | 7.0 | 0 | 0 (Gregory Desrosiers, RB, no gsis in any map) |
+| 2026 | MFL | incomplete source game / opportunity with no xFP row | 0 | — | — | — |
+| 2026 | xFP | no MFL offense row (MFL scores him elsewhere, e.g. CB, DL) | 14 | — | 8.1 | 3 |
+| 2026 | xFP | ID not mapped (offensive linemen on trick plays; Desrosiers) | 7 | — | 17.4 | 0 |
+| 2025 | MFL | paired | 5,024 | 49,157 | 48,348 | 2,980 |
+| 2025 | MFL | **zero opportunity, confirmed** | 1,592 | 1,032 | 0 | 192 |
+| 2025 | MFL | unknown participation | 5 | 1.5 | 0 | 1 |
+| 2025 | xFP | no MFL offense row | 16 | — | 33.4 | 4 |
+| 2025 | xFP | ID not mapped | 10 | — | 31.2 | 0 |
+
+- **Upstream rows with no player ID** (plays nflverse can't attribute) are excluded and counted: 423 in 2025 and 308 in 2026. They belong to no player.
+- **No duplicate player rows** remain once those are excluded. v1's "8 duplicate groups" were these no-ID rows.
+- **Every 2025–26 team game is in the upstream file**, so no row is "incomplete source game".
+- **2021–24 can't be split this finely offline:** there's no participation file for those seasons. There, an MFL row with no xFP row stays "unclassified" (1,588–1,662 a season).
+
+**6.2 When a game counts as 0/0.** A played game becomes a 0 expected / 0 actual pair only when all four hold:
+1. MFL has a score row (#1755: played).
+2. The player's team game is in the upstream file.
+3. The official box score shows no pass attempt, carry or target.
+4. There's a gamebook snap or a box-score line.
+
+If the box shows an opportunity but there's no xFP row, it's a source gap, shown "—" (none in 2025–26). With no snap and no box line, it's *unknown participation*: "—", never 0. Official points in zero-opportunity games come from:
+- returns
+- special-teams tackles
+- fumbles
+
+They stay in Actual PPG and outside xFP (Dylan Laube, Week 8: 11.6 official, 0 opportunity).
+
+**6.3 #1755 (games played).** That PR's open decision is "MFL score rows count as Games (recommended) vs a gamebook-snap correction". It isn't asked again here.
+- **Under the MFL-row rule,** xFP uses MFL rows, exactly as above.
+- **Under the snap correction,** the only xFP change is that the unknown-participation rows (Flacco and five 2025 rows) leave the game count.
+- Either way the windows are **played games**, never NFL weeks.
+
+**6.4 Representative player-games** (`results/v2_example_games.csv`, `v2_example_rollups.csv`, 2026 Weeks 1–14):
+
+*Roschon Johnson (RB): the seven rows MAT-1 drops.* All seven have gamebook special-teams snaps, 0–2 offensive snaps, and no carry, target or pass.
+
+| Wk | Date | Opp | Snaps (off / ST) | Official | Modeled actual | xFP | Coverage |
+|---|---|---|---|---|---|---|---|
+| 1 | 09-13 | @CAR | 0 / 21 | 2.0 | 0 | 0 | zero opportunity, confirmed |
+| 2 | 09-20 | MIN | 1 / 13 | 0.0 | 0 | 0 | zero opportunity, confirmed |
+| 3 | 09-28 | PHI | 0 / 13 | 0.0 | 0 | 0 | zero opportunity, confirmed |
+| 9 | 11-08 | TB | 0 / 7 | 1.0 | 0 | 0 | zero opportunity, confirmed |
+| 11 | 11-22 | NO | 0 / 1 | 0.0 | 0 | 0 | zero opportunity, confirmed |
+| 13 | 12-06 | JAX | 0 / 21 | 0.5 | 0 | 0 | zero opportunity, confirmed |
+| 14 | 12-13 | @MIA | 2 / 17 | 0.0 | 0 | 0 | zero opportunity, confirmed |
+
+- **Season (12 games):** 29 carries, 103 yards, 1 TD; 11 targets, 9 catches, 74 yards.
+- **Card:** Actual PPG 3.1 | xFP PPG **3.0** | Over Exp −0.3. Under MAT-1 the card read xFP PPG 7.3 on 5 games, against an Actual PPG of 3.1 on 12.
+- **His last 4 played games:** all zero opportunity, so xFP PPG 0.0 on 4 of 4 games.
+
+*Bryce Young (QB).*
+- All 13 games paired: 465 attempts, 293 completions, 3,521 yards, 26 TD, 7 INT; 17 carries, 43 yards.
+- **Season card:** 23.6 | 25.1 | +0.3 (§5.4).
+- **Last 4 played (Weeks 11–14):** 27.9 | 21.4 | **+7.5**, with 10 TDs in 4 games.
+- **Week 14 vs NO:** 30 attempts, 312 yards, 4 TD; official 39.1, modeled 39.0, xFP 19.2.
+
+*Dylan Laube (RB, low volume).*
+- 13 games: 3 paired, 10 zero opportunity. 6 carries and 5 targets all season.
+- **Card:** Actual PPG 4.0 | xFP PPG **0.9** | Over Exp +0.2. MAT-1 showed 3.9 on 3 games.
+- **His Actual PPG is mostly return and special-teams points:** Week 8 scored 11.6 with no opportunity.
+
+*Connor Heyward (TE premium, nflverse lists him RB).*
+- 13 games: 8 paired, 5 zero opportunity.
+- The TE catch value of 1.5 (not RB's 0.8) shows in the paired catch games:
+
+| Wk | Opp | Tgt / Rec / Yds | Official | Modeled actual | xFP as MFL TE | xFP if scored as RB |
+|---|---|---|---|---|---|---|
+| 4 | KC | 1 / 1 / 9 (+2 carries) | 3.2 | 2.2 | 2.9 | 2.4 |
+| 7 | LA | 1 / 1 / 13 | 3.5 | 3.0 | 2.2 | 1.6 |
+| 10 | SEA | 2 / 2 / 6 | 4.6 | 3.6 | 4.3 | 3.1 |
+| 12 | @CLE | 2 / 1 / 8 | 3.5 | 2.5 | 4.1 | 3.1 |
+| 14 | LAC | 1 / 1 / 7 | 2.4 | 2.4 | 2.0 | 1.4 |
+
+- **Card:** Actual PPG 1.4 | xFP PPG 1.3 | Over Exp −0.2. The 1.0 gaps between official and modeled actual in Weeks 4, 10 and 12 are tackles on special teams.
+
+**6.5 Last 2, 4 and 6 played games** (297 players on a UPS roster now with a 2026 game; `results/v2_windows_2026.csv`, `v2_windows_2026_gaps.csv`):
+
+| Window | Players short of N games | With a zero-opportunity game | With a coverage gap | Window skips NFL weeks (bye or out) | No paired game in window | xFP PPG moves ≥1 pt vs MAT-1 | … ≥3 pts |
+|---|---|---|---|---|---|---|---|
+| Last 2 played | 8 | 37 | 0 | 53 | 15 | 14 | 6 |
+| Last 4 played | 20 | 49 | 1 (Flacco) | 128 | 10 | 23 | 6 |
+| Last 6 played | 47 | 59 | 1 (Flacco) | 176 | 6 | 37 | 8 |
+| Season | 0 | 80 | 1 (Flacco) | 252 | 5 | 39 | 4 |
+
+- **Anchoring to played games matters.** 128 of 297 last-4 windows reach back past a bye or a missed game, which a "last 4 NFL weeks" window would have cut off.
+- **Within any window, the card should name its coverage:** "xFP over 3 of 4 games" when a gap sits inside it. Today only Joe Flacco has a gap.
+- **A window with no paired game shows xFP PPG 0.0** only when every game is a confirmed zero. Otherwise it shows "—".
+
+---
+
+## 7. Position and history coverage matrix
+
+| Position | xFP in this release? | Evidence | Status |
 |---|---|---|---|
-| QB | Yes, **after calibration** | 4% pass over-pricing plus −1.8/g unpriced sacks/fumbles/pick-sixes | Per-position calibration factor (fit out of sample, versioned), or hold QB back until it passes §12 |
-| RB, WR, TE | Yes | Calibrated within 3–5%; R² 0.60–0.73 | Ship first |
-| DL, LB, DB | **No xFP** | IDP points already track opportunity: LB tackles reliability 0.93 vs points 0.86; DB big-play points 0.48 (luck). No permitted snap source: PFR snaps unclear; gamebook snaps are an NFL-terms question (#1757) | Show "Tackle pts/g" and "Big-play pts/g" separately (nflverse box, CC-BY). Revisit with gamebook snaps once provenance is settled |
-| K | **No** | Points reliability 0.38; FG attempts 0.15 | Show attempts per game and PAT+FG chances; no xFP |
-| P | **No** | Scoring meaning unresolved: canon says gross punting doesn't score after 2012 and `UY` is punt *return* yards, while a memory note reads `UY` as gross punt yards | Not Available; resolve the rule first |
+| QB | **Not yet** | Owner-formula bias −0.69 per player-season, 65% reading negative; card gap −1.5/g from sacks, fumbles and pick-sixes (§5.4) | Not Available; QB treatment is an open decision (§13) |
+| RB, WR, TE | Candidate | Calibrated within 0.99–1.04 (2025–26); official points explained exactly in 95–99% of games; coverage 99.7–100% | Passes G1–G3 on offline evidence (§12) |
+| DL, LB, DB | **No** | IDP points already track opportunity (LB tackles reliability 0.93; DB big plays 0.48). No permitted snap source is settled (#1757) | Not Available for xFP |
+| K | **No** | Points reliability 0.38; FG attempts 0.15 | Not Available for xFP |
+| P | **No** | See note below | Not Available |
+
+**Note on punting.** The 2026 rules file scores `UY` at 0.05 per yard for every position. §5.1 explains official RB and WR points exactly when `UY` is read as punt *return* yards, which supports the canon's reading for returners. Whether gross punting scores for punters is still a canon question, flagged as a data discrepancy and not edited here.
 
 **History.**
-- **2009–2026:** usable; xFP scored per era.
-- **2006–2008:** exclude (receiver targets incomplete).
-- **UPS seasons 2012–2025:** official scores matched to xFP for 99.5–100% of rows using the DynastyProcess IDs plus the repo's map.
+- **2021–2026:** validated here, with each season's own rules.
+- **2009–2020:** usable with era rules (revision 1), but not re-run on the owner formula.
+- **2006–2008:** excluded, because receiver targets are incomplete.
 
 ---
 
-## 7. Data-source and licensing assessment
+## 8. Data sources and licensing
 
 | Source | Use | Status |
 |---|---|---|
-| nflverse `ff_opportunity` | xFP inputs | ffopportunity code is GPL-3; **models and data are CC-BY-SA 4.0** (ffopportunity README). #1757 lists "GPL-3.0, verified". It should add **share-alike** for the data: a published derived xFP file carries CC-BY-SA attribution and share-alike. |
-| nflverse box scores, play-by-play | Actual stats, red zone | CC-BY 4.0 with the NFL-ownership caveat (#1757) |
-| nflverse/DynastyProcess player IDs | gsis ↔ MFL crosswalk | Already in the scheduled workflow |
-| MFL exports | Official UPS points, rosters, FA | League's own data |
-| PFR snap counts (`nfl_player_snaps`) | Not used | Excluded pending #1757 |
-| PFF | Not used | Held |
+| nflverse `ff_opportunity` | xFP and modeled-actual pieces | The ffopportunity **code** is GPL-3. Its **models and data are CC-BY-SA 4.0**. #1757 lists only "GPL-3.0, verified" and should add share-alike: a published xFP file is a derived dataset and carries CC-BY-SA attribution and share-alike. |
+| nflverse box scores (`stats_player`), schedule, weekly rosters | opportunity check, game date and opponent, explaining official points | CC-BY 4.0, with the NFL-ownership caveat (#1757) |
+| nflverse `snap_counts_new` (NFL gamebooks, parsed by nflverse) | participation evidence for the 0/0 rule and unknown participation | CC-BY 4.0 repo license. #1755 flags NFL-gamebook provenance as a #1757 question. **The publisher depends on it** unless the 0/0 rule drops the snap condition (the box-score condition alone would then decide) |
+| nflverse/DynastyProcess player IDs; repo `build_player_id_map` | crosswalk | Already run in the scheduled workflow |
+| MFL exports (`playerScores`, `players`, `rules`) | official points, scoring position, rules | The league's own data; public read-only exports |
+| PFR-sourced snap counts, PFF | not used | Excluded or held |
 
-No purchased source is needed for anything recommended here.
-
----
-
-## 8. Persistence and backfill architecture
-
-**Recommendation: no D1.** One scheduled job writes one versioned static file per season, served as a site asset. Every surface reads that file.
-
-- **Grain: weekly player rows.** Not opportunity (play) level: ffopportunity can re-publish plays on demand, and only the weekly expected and actual pieces are needed to re-score under any rule version.
-- **Per row (minimum):**
-  - **Identity:** `season`, `week`, `game_id`, `gsis_id`, `mfl_id`, `match_method`, `pos`, `team`
-  - **Expected and actual pieces:** receptions, pass/rush/rec yards, TDs, first downs, two-pointers, INT
-  - **Opportunities:** targets, carries, pass attempts, air yards, team targets and carries
-  - **Derived (for `rules_version`):** `xfp`, `act_pieces`
-  - **Status:** `ok` | `zero_opportunity` | `upstream_missing` | `unmatched`
-- **Per file (manifest):**
-  - `rules_version` (e.g. `UPS-2025.1`: TE 1.5, all first downs)
-  - `calc_version` (git SHA), `upstream` ("ffopportunity latest"), `fetched_at_utc`, source SHA-256
-  - coverage counts, calibration factors used, attribution line
-- **Not stored:** official MFL points. Surfaces join them from the existing score source at read time, so there's one authority for actual points.
-- **Size:** about 300 rows per week, so about 5,000 per season. That's roughly 1 MB raw JSON per season, or about 40 KB as per-player season aggregates for list screens.
-- **Backfill:** 2009–2026, one run, no D1 rows written. History files never change in place. A revision writes a new version, and the manifest keeps the old hash.
-- **Corrections:** nflverse revises recent weeks. Re-fetch the last two weeks on each run, and record a diff summary (rows changed, max change) in the manifest.
-- **D1 alternative (rejected for now):** 5,000 rows plus an index is about 10k writes per season and 140k for a 2012–26 backfill. That's over one day's Free-plan write budget, and it adds read costs on every screen, for data that changes once a week.
+No purchased source is needed.
 
 ---
 
-## 9. Refresh and monitoring
+## 9. Minimal delivery plan (each step needs its own approval; nothing here is built)
 
-- **Schedule:** add a step to the existing `nflverse-stats-refresh.yml` (Tuesday and Wednesday runs). Fetch → map IDs from the repo's offline map (no production D1) → score → validate → write.
-- **Validation gates (refuse to publish):**
-  - a missing required column
-  - more than 2% of rows unmatched
-  - any duplicate `(season, week, mfl_id)`
-  - a team game with no rows
-  - per-position actual÷expected outside 0.90–1.10 for the week (logged; it alerts but doesn't block, because single weeks are noisy)
-- **Freshness:** the manifest says "through Week W". Surfaces show that line when W lags the current week, as R31 already does.
-- **Monitoring:** the workflow summary posts coverage, the lag and the changes. A failed run leaves the last good file in place.
-- **Approval note:** this is a scheduled public data writer. Under the #1455 posture it needs Keith's explicit go before it is turned on.
+**One dataset, one calculation.**
+- **Dataset:** one season file per year, `site/data/xfp/<season>/xfp_<season>_<calcsha>.json`. It's immutable once written and holds one row per **MFL played game** for an MFL QB/RB/WR/TE. Each row has:
+  - **Identity:** `week`, `game_id`, `date`, `opp`, `mfl_id`, `gsis`, `match_method`, `mfl_pos`
+  - **Counting stats:** att, cmp, pass yds/TD/INT, carries, rush yds/TD, targets, receptions, rec yds/TD, air yards
+  - **Points:** `official`, `modeled_actual`, `xfp`
+  - **Coverage:** `coverage` (the §6 status) and `evidence`
+- **Manifest:** `site/data/xfp/<season>/manifest.json` names the current file and carries:
+  - `through_week`, `published_at`
+  - the §4.4 pins and source timestamps
+  - a coverage summary, a change summary against the previous version, and the CC-BY-SA attribution line
+- **Calculation:** one pure function, `xfpCard(rows, period)`, in a shared module. It returns:
+  - games, coverage ("x of N"), Actual PPG, xFP PPG and Over Expectations
+  - roll-up counting stats (totals and per game) for season, last 2/4/6 played games, or a chosen week range
+
+  Mobile, Desktop 2.0, the Wire and the Workbench call it; none recompute. A test asserts the Python publisher's own totals equal the JS function's on fixtures.
+- **Why the file carries official points:** the card's three figures then come from one dataset and one game set. The app's live MFL scores stay the authority elsewhere, and a mismatch is a stale-data signal (below).
+
+**Publisher.**
+- A new `xfp-publish` job runs on `workflow_run` after **`nflverse stats refresh`** completes (Mon–Wed passes).
+- It uses `nflreadpy` 0.1.5 and the public MFL exports (`playerScores&W=ALL`, `players`, `rules`; no key and no cookie), plus the repo's offline ID map, with no production D1.
+- **It refuses to publish on:**
+  - a missing column
+  - a duplicate key
+  - a rules-hash change without a code change
+  - a team game missing for a week it claims
+  - coverage below §12 G3
+- Otherwise it commits the new file and manifest as github-actions, the pattern `mfl-daily-snapshot.yml` already uses.
+- **Destination:** GitHub Pages (`pages-deploy.yml` deploys `site/**` on push), at `https://keithcreelman.github.io/upsmflproduction/data/xfp/<season>/manifest.json`.
+- **Cost:** no D1 rows read or written. About 5,500 rows a season, roughly 2 MB of JSON, rewritten weekly.
+
+**First consumer: the mobile2027 Test target, Team › Performance (R31).** Today it pins a build-time copy (`shared/xfp_season.pure.js`). The minimal change:
+- Fetch the manifest, then the named file, at page load (`credentials: "omit"`).
+- Check `schema`, the calc version and the hash; call `xfpCard`.
+- Add the Pages origin to the Test site's CSP `connect-src`.
+- No rebuild per week. The Beta and production stay without it.
+
+**How a settled week reaches the screen (Week W).**
+1. Monday night's game ends.
+2. nflverse republishes ffopportunity and box scores, usually by Tuesday.
+3. The Tuesday 05:00/12:00/20:00 UTC or Wednesday 11:00 UTC refresh completes and triggers `xfp-publish`.
+4. The publisher sees every Week W game final in the schedule, present upstream, and scored in MFL. It writes a new version with `through_week = W`.
+5. Pages deploys in minutes.
+6. The next app load shows Week W with "through Week W".
+7. A week with a game still missing upstream isn't published. The card keeps "through Week W−1".
+
+**How a later stat correction reaches the screen.**
+- Each run rebuilds the **whole season** (small) from fresh pulls. MFL applies its stat corrections to `playerScores`, and nflverse revises past weeks.
+- The new version's manifest lists the rows changed, the weeks touched and the largest change. v1 measured upstream revisions at median 0.05, p90 0.40, max 3.30 points.
+- The card simply shows the new numbers; the game detail shows the corrected official, modeled actual and xFP.
+- A change to a settled week larger than 1 point for any rostered player is called out in the workflow summary.
+
+**Stale data.** The app compares `through_week` with the league's last fully final week (`lastCompleteWeek`):
+- **One week behind:** show the figures with "xFP through Week W".
+- **Two or more weeks behind**, or `published_at` older than 10 days in season, or a version the app doesn't know: show "—" with "xFP is out of date". Never show old numbers as current.
+- **A game whose file official differs from the app's live MFL score:** that game shows "—" until the next publish.
+
+**Rollback.**
+- Files are immutable, so a rollback is a one-line revert of `manifest.json` to the previous file: a reviewed commit, and Pages redeploys.
+- The Test target also keeps a config switch (`xfp: false`) that hides the figures without touching data.
+
+**Provenance (#1757) is a dependency.** The register must record ffopportunity as CC-BY-SA 4.0 (share-alike) and settle the gamebook snap file before the publisher runs. Help carries the attribution line.
+
+**Separate approval checkpoints, in order:**
+1. Build the publisher, shared calculation and Test consumer (draft PR).
+2. Turn on scheduled publication: a public data writer under the #1455 pause.
+3. Merge.
+4. Deploy to the Test target.
+5. Owner activation per position (Beta, then production) after §12 passes and a phone review.
 
 ---
 
-## 10. Owner-facing delivery plan (after §12 passes)
+## 10. Owner-facing view (descriptive release)
 
-1. **One definition everywhere** (Keith's preference, kept): **Actual PPG | xFP PPG | Over Expectations**.
-   - Over Expectations = actual pieces − xFP over the **same games**, under option A.
-   - The game set is MFL games, with zero-opportunity games counted as 0 (§4).
-   - Actual PPG on the card must use the same game set as xFP PPG, or the card must say why they differ.
-2. **Help copy:** "His usage is usually worth X. Over or under expectation is mostly luck, especially touchdowns, and tends to even out." Don't show Buy/Hold/Sell.
-3. **Order of surfaces:**
-   - First: Mobile 2.0 Team › Performance (already built).
-   - Then: Desktop 2.0 Statistics columns and player profile; Players/Market scouting filters (rising xFP over the last 4 games); Player Compare.
-   - UPS Wire and UPS Center move to the same file and definition, retiring their own math.
-4. **Periods:** season, last 2, 4 and 6 games, weekly trend, past seasons (era-scored). "Last N" means last N games played, per #1755.
-5. **Not in Lineup.** Projections already do that job better (5.6).
-
-**Worked research examples** (2026 Weeks 1–14, from `examples_2026.py`; "ups" = UPS franchise or FA):
-- **High targets, low scoring.**
-  - Michael Wilson (WR, ARI, 0012): 9.8 targets/g, 14.5 PPG vs 19.5 xFP, −5.3/g. Of that, −4.4/g is touchdowns: 2 TDs on 8.5 expected. That's luck, so expect improvement if the role holds.
-  - Jakobi Meyers (WR, JAX, 0012): 2 TDs vs 6.2 expected.
-- **Red-zone RBs not converting.** Ashton Jeanty (RB, LV, 0004): heavy work inside the 10, rush TDs 3.9 below expected. Travis Etienne (NO) −3.0; Zach Charbonnet (SEA) −2.2.
-- **Rising opportunity.**
-  - Justin Jefferson: touches 8.1 → 14.0 per game, Weeks 11–14 vs 1–10.
-  - Jakobi Meyers: 5.0 → 11.0.
-  - Rhamondre Stevenson: 14 → 21.
-  - Zach Charbonnet: 16 → 21.
-  - Production followed in each case.
-- **Production usage can't support.** Jaxon Smith-Njigba (WR, SEA): +9.0/g over expectation, 14 TDs on 6.0 expected. Jahmyr Gibbs: +5.8/g, 19 TDs vs 13.3. Brock Purdy: +4.8/g. These are the regression candidates.
-- **Unrostered vs acquirable.** The top current UPS free agents by last-4 xFP include Kyler Murray (last game Week 8), Case Keenum (Week 5) and Aaron Rodgers (Week 11). They're unrostered but not useful, because they aren't playing. A scouting list must filter on recent games and active status, and on UPS acquisition rules: the in-season blind-bid waiver (WW contract) or FCFS window, roster space and cap room.
+- **Row:** Actual PPG | xFP PPG | Over Expectations, for RB, WR and TE first; QB only after its decision.
+- **Periods:** season and last 2, 4 and 6 *played* games, with "xFP over x of N games" when a gap is inside the window.
+- **Game detail, one line per played game:**
+  - game date, week, opponent
+  - role counting stats:
+    - QB: att, cmp, yds, TD, INT, carries, rush yds
+    - RB: carries, yds, TD, targets, catches, rec yds
+    - WR/TE: targets, catches, yds, TD, air yards
+  - official points, modeled actual, xFP, and coverage ("no touches", "—: no data")
+- **Roll-up:** the same counting stats over the selected period, as totals and per game.
+- **Help:**
+  - xFP is what his targets, carries and throws are usually worth in UPS scoring.
+  - Over Expectations compares catches, yards, touchdowns, first downs and two-point plays on both sides.
+  - Returns, tackles, sacks, fumbles and bonuses count only in Actual PPG.
+  - Touchdowns above or below expectation usually don't last within a season.
+- **Not in this release:** Buy/Hold/Sell, Lineup use, regression flags, waiver rankings, and DL, LB, DB, K, P.
 
 ---
 
 ## 11. Dependencies
 
-- #1755 game-set ruling: MFL score rows as "Games", and last N games played.
-- #1757 provenance: add CC-BY-SA share-alike for ffopportunity data.
-- Canon `league_context_v1.md` §4/D.0: record the verified first-down and RB/TE eras, and resolve the punting `UY` meaning (a data-discrepancy flag, not an edit made here).
-- Offline ID map (the repo's `build_player_id_map`) available to the workflow.
-- Keith's go for: the scheduled writer, merging the method fixes, and per-surface activation.
+- **#1755:** the games-played rule (MFL rows recommended; §6.3). xFP inherits it.
+- **#1757:** CC-BY-SA share-alike for ffopportunity, and gamebook snap provenance.
+- **MFL scoring position** in the fetch (§4.3), and an ID override for Gregory Desrosiers. The repo has no `player_id_map_overrides.csv` in any checkout.
+- **Canon** `league_context_v1.md` §4/D.0: record the verified eras (§4.2) and the `UY` reading (§7). This is a discrepancy flag; nothing is edited here.
+- **Keith's go** for each checkpoint in §9.
 
 ---
 
-## 12. Acceptance criteria (proposed gate for owner-facing xFP)
+## 12. Acceptance gate for the descriptive release (revised)
 
-Each criterion is measured on the published file and recorded in the PR before any surface activates:
+Each position passes or fails on its own. Each check is measured on the published file for the last two full seasons plus the current one, and recorded in the PR before that position activates. Cutoffs are set by what an owner would see on the card, which shows figures to one decimal.
 
-1. **Coverage:** ≥99% of MFL-scored QB/RB/WR/TE player-games are `ok` or `zero_opportunity`. 100% of rostered players are matched. 0 duplicates.
-2. **Reproducibility:** rebuilding from the pinned snapshot gives byte-identical output.
-3. **Calibration:** per position over the last two full seasons, actual pieces ÷ xFP is within 0.97–1.03 after the versioned calibration factor. Today QB fails at 0.965 and the others pass.
-4. **Weekly fidelity:** weekly R² of official points on xFP is at least QB 0.50, RB 0.60, WR 0.55, TE 0.60 (2021–25 values clear these).
-5. **No false predictive claim:** for every window a surface shows, out-of-sample MAE of xFP PPG is no worse than actual PPG beyond the bootstrap CI. Otherwise the surface doesn't call it predictive.
-6. **One definition:** every surface's Over Expectations equals the file's value for the same player and period. A test compares them.
-7. **Freshness:** Week W data by Wednesday 16:00 UTC after Monday night, or the surface shows "through Week W−1".
-8. **Owner review:** Keith reviews a phone-openable preview on real data.
+| # | Check | Cutoff | Why this cutoff (owner effect) | QB | RB | WR | TE |
+|---|---|---|---|---|---|---|---|
+| G1a | Scoring rules | Scored with the season's MFL rule file (SHA-256 pinned) and MFL scoring position | Otherwise the card prices catches differently from the league (e.g. a TE at 0.8) | pass | pass | pass | pass |
+| G1b | Source alignment | Modeled actual pieces = official box pieces in ≥97% of games | At 97%, at most about 1 game in 33 shows a modeled actual that differs from the box line in the game detail, usually by a stat correction under 1 point | 97.3% pass | 99.3% | 99.7% | 99.9% |
+| G1c | Official points explained | Official = modeled actual + named pieces (§5.1) to ±0.05 in ≥90% of games | Every gap between Actual PPG and the rest of the card can be named in Help | 91.2% pass | 97.0% | 95.1% | 99.3% |
+| G2a | Material bias | Mean Over Expectations across player-seasons within ±0.5 a game | At 0.5, the median player at the position reads half a point under or over, and well over half of all players read one sign | **−0.69 fail** (65% negative) | +0.22 | −0.06 | +0.33 |
+| G2b | Usage bias | No season-usage third beyond ±1.0 a game | A whole class of player (starters, or part-timers) would read consistently above or below by a point | largest −0.76, pass | largest +0.77 | largest −0.24 | largest +0.82 |
+| G2c | Card consistency | Average (Actual PPG − xFP PPG) − Over Expectations within ±1.0 a game | Beyond 1 point, owners see two figures on one row that disagree in a way Help can't make obvious | **−1.50 fail** | +0.39 | +0.60 | +0.10 |
+| G3 | Coverage | ≥99% of the position's played games paired or confirmed zero; every other game listed and shown "—"; 0 duplicate keys; every rostered player mapped | At 99%, a typical 4-game window has no gap; each gap is named on the card | 99.8% pass | 99.7% | 100% | 100% |
+| G4 | Reproducibility | Rebuilding from the manifest's pins gives a byte-identical file; every version keeps its hash | A number an owner quotes can always be traced and re-derived | Offline table reproduced (same SHA-256); the published file is not built yet | ← | ← | ← |
+| — | Release constraints | No predictive wording; no Buy/Hold/Sell; not in Lineup; DL, LB, DB, K, P Not Available; Keith's phone review on real data | — | — | — | — | — |
+
+**Offline verdict:**
+- **RB, WR and TE pass G1–G3.** G4 waits for the publisher.
+- **QB fails G2a and G2c**, so QB stays Not Available.
+- Bias and coverage figures are 2025–26 (G1c and G3 use 2026).
 
 ---
 
 ## 13. Decisions for Keith, one at a time
 
-**Decision 1 (now):** adopt §12 as the sign-off gate, and position xFP as an explanatory usage figure: no Buy/Hold/Sell, not in Lineup. **Recommended: yes.**
+**Decision 1 (now):** adopt the revised §12 as the per-position sign-off gate for the descriptive release. On this offline evidence, RB, WR and TE pass G1–G3 (G4 needs the publisher), and QB stays Not Available. **Recommended: yes.**
+- **Why now:** the gate decides which positions any later build may switch on.
+- **What it does not approve:** building, publishing, merging, deploying or activating anything. Those are the §9 checkpoints.
 
-Queued, in order, each to be raised only after the one before it:
-2. Count zero-opportunity games as 0, and use one game set for Actual PPG and xFP PPG on the card.
-3. QB: apply a versioned calibration factor, or hold QB back until it passes.
-4. One Over Expectations definition (option A) across the Wire, Workbench and 2.0; retire full MFL − xFP.
-5. Delivery: a scheduled static file from the nflverse workflow, with no D1 and no per-week rebuild.
-6. IDP, K and P stay Not Available, with tackle and big-play points for IDP.
+Queued, each raised only after the one before it is answered:
+2. **QB.** Hold QB, or approve one of these: a versioned QB factor (unstable: 0.923–0.984 by season); pricing sacks and fumbles into both sides (no expected-sack model upstream); or a QB-specific Help line. To be raised with fresh 2026 numbers.
+3. **Build go** for the §9 publisher, shared calculation and Test consumer.
+4. **Scheduled publication go** (#1455).
+5. **Per-surface activation,** after the phone review.
+
+Not asked again: the games-played rule (#1755 holds it), Option A (settled 2026-12-01), Buy/Hold/Sell and Lineup (out of this release).
 
 ---
 
-## Challenges to the brief (for the independent reviewer)
-
-- **"Waiver pickups before the breakout" is weak in UPS.** The free-agent pool is too thin (5.5). xFP's scouting value is mostly on rostered players: trade targets and regression candidates.
-- **"Persistent over/under-performance" isn't actionable** beyond the non-TD part, and even that is ~0.2–0.4 reliable (5.4).
-- **Don't build a UPS model.** Simple counts already match ffopportunity at RB and TE for prediction. ffopportunity is calibrated out of sample for RB, WR and TE. The fixes needed are bookkeeping (games, QB calibration, eras, definitions, delivery), not modeling.
-- **Opportunity-level storage isn't needed.** Weekly pieces re-score under any rule version.
-- **The existing reliability and baseline files** need rebuilding without 2006–08 and with era scoring before any Sustainable± figure is reused.
-
 ## Not verified
 
-- Authenticated MFL behavior and real iPhone Safari. No UI was built.
-- The upstream model's exact features (not documented).
-- Official scores for 2026 are as of the 2026-12-14 15:44 UTC cache, taken before Week 14's Monday-night game, so that game is missing on both sides.
-- Punting rule meaning.
-- Red-zone counts come from 2026 play-by-play only.
+- No UI was built or run, so there was no authenticated MFL behavior, no iPhone Safari check and no phone preview.
+- The upstream model's features beyond the published vignettes, and any change behind "latest".
+- 2021–2024 participation (no offline snap file). Those seasons' MFL-only rows are unclassified.
+- 2025 50+ yard TDs and pick-sixes (no 2025 play-by-play cached). They sit in "unexplained" in §5.1.
+- Whether gross punting scores for punters (§7).
+- The MFL 2026 scores are as of 2026-12-16 19:13 UTC; any later stat correction isn't reflected.
