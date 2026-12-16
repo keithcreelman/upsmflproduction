@@ -474,3 +474,116 @@ Keith's preference remains verified NFL participation. The comparison below is M
 - Only 2026 was checked.
 
 **Label until ruled:** "MFL score weeks". It is never called verified participation. The decision (A: MFL score weeks with a game-book audit; B: snap-based count) is presented with this table and PR #1755.
+
+## 13. Fifth review · 2026-12-16 (Statistics V4 accepted as a working foundation)
+
+**Ruling (Keith):**
+- The position-specific opportunity measures, configurable periods, waiver research and contract escalation views are accepted as working directions.
+- Statistics refinements are recorded here. No further full visual revision is commissioned now.
+
+### 13.1 Signals, not causes (wording rule for Movers and waiver research)
+
+Movers shows what changed and what happened around it. It never states why.
+
+| Category | Means | Wording on screen |
+|---|---|---|
+| **Observed role change** | A measured change in snap share or opportunity between the two periods | "Snap share 41% → 72%" (the fact only) |
+| **Possible contributing circumstance** | Something that happened at the same time, for example a same-position teammate was inactive or on reserve in those weeks | "Teammate out in 3 of these 4 weeks (possible factor)". Never "because" or "replacing" |
+| **Sustained vs temporary** | "Sustained" is a description of the pattern so far: the change held in every recent game and no circumstance was found. It is not a prediction. "Possibly temporary" means a circumstance was found | "Held in every recent game" / "Possibly temporary" |
+| **Insufficient sample** | Fewer than 3 recent or 4 comparison games | "Too few games to judge" |
+| **Unknown cause** | A change with no circumstance found. This is the default | No cause shown. Help text: "We don't know why. Check news and the depth chart" |
+
+The labels in study frames 9–12 ("Teammate out", "Sustained") are renamed in the build to the wording above. The detection rules in §12.2 are unchanged.
+
+### 13.2 Games played: ruling and the documentation Keith asked for
+
+**Ruling (methodological direction, not authorization to change any production calculation):**
+- **Interim, Option A:** count weeks with an MFL score row and label them accurately ("MFL score weeks") while the game-book source review (#1757) is open.
+- **Long-term standard, Option B:** count verified NFL participation (one or more offensive, defensive or special-teams snaps).
+- B comes back for implementation approval once source permission and historical coverage are established. The final method is coordinated with the xFP session.
+
+**Source of the figures:**
+- The games-played investigation, draft PR #1755 (`docs/data_investigations/games_played_2026-12-16.md`).
+- Its cached files, re-run here per UPS position group with exact-value competition ranks (this area's rank rule).
+- Read-only throughout: no D1, no MFL writes.
+
+#### Denominator behind "99.6%"
+
+- The unit is a **player-week in which an ID-matched MFL player took at least one NFL snap** (game-book file, `snap_counts_new_<season>`, keyed by NFL ID).
+- 2026 weeks 1–14: 15,798 such player-weeks. 15,734 have an MFL row (99.6%) and 64 do not.
+- Separately, 1 MFL row has no snap.
+- Not in the denominator:
+  - weeks with neither a row nor a snap (byes, inactive, reserve, practice squad);
+  - 18 MFL rows (3 players) with no accepted NFL ID.
+- My earlier per-position table (§12.5) summed to 59 of the 64 and used a different position grouping. The figures below supersede it.
+
+| Season | Played player-weeks | With an MFL row | Without (missed by MFL) | MFL row, no snap (extra) | Unmatched IDs |
+|---|---|---|---|---|---|
+| 2026 (wk 1–14) | 15,798 | 15,734 (99.6%) | 64 | 1 | 18 rows, 3 players |
+| 2025 (wk 1–17) | 19,444 | 19,350 (99.5%) | 94 | 6 (2 with other evidence) | 0 |
+| 2019 (wk 1–16) | 17,693 | 17,606 (99.5%) | 87 | 2 | 11 rows, 1 player |
+| 2014 (wk 1–16) | 17,476 | 17,380 (99.5%) | 96 | 14 | 53 rows, 10 players |
+
+#### False positives and false negatives (participation is the reference)
+
+**False positives** (an MFL week counted as a game, but no snap):
+- 2026: 1 (Joe Flacco, week 1, 0.0).
+- 2025: 6. Of these, 1 is a 1.5-point practice-squad row with no NFL evidence, and 2 have non-snap evidence (a penalty, play-by-play presence).
+
+**False negatives** (played, no MFL row):
+- 64 in 2026 and 94 in 2025: mostly fringe special-teams and rotational players.
+- 23 of the 2026 cases were practice-squad elevations around that week. The cause at MFL is a hypothesis, not verified.
+- 9 of the 2026 cases carry stats UPS may score (for example a sack, tackles). That is a possible MFL scoring gap: flagged, not acted on.
+
+**Kickers and punters:** every K and P week with a row is participation.
+
+#### Position by position (exact-value competition ranks, UPS position groups)
+
+| Position | 2026: players whose games change | Displayed PPG changes | Largest PPG change | Rank changes (of ranked) | Top-24 changes | Cross the minimum | Moves of 3+ places | 2025: rank changes / cross minimum |
+|---|---|---|---|---|---|---|---|---|
+| QB | 1 | 1 | 0.09 | 0 of 31 | 0 | 0 | 0 | 0 / 0 |
+| RB | 2 | 2 | 0.22 | 0 of 109 | 0 | 0 | 0 | 0 / 0 |
+| WR | 4 | 3 | 1.27 | 0 of 169 | 0 | 0 | 0 | 8 / 0 |
+| TE | 4 | 2 | 1.73 | 3 of 114 | 0 | 0 | 0 | 6 / 1 |
+| DL | 14 | 11 | 0.94 | 115 of 292 | 0 | 4 | 20 | 74 / 2 |
+| LB | 4 | 2 | 0.75 | 0 of 161 | 0 | 0 | 0 | 37 / 1 |
+| DB | 15 | 11 | 1.37 | 129 of 294 | 0 | 5 | 10 | 59 / 0 |
+| K | 0 | 0 | — | 0 of 32 | 0 | 0 | 0 | 0 / 0 |
+| P | 1 | 1 | 1.08 | 0 of 32 | 0 | 0 | 0 | 0 / 0 |
+
+- Minimum: 7 games in 2026, 9 in 2025.
+- "Cross the minimum": players who reach the rank minimum only under participation. No player leaves.
+- 2025's largest single PPG change is 6.0, a DL with 1 → 3 games (9.0 → 3.0 PPG).
+
+#### What this means
+
+- **No top-24 change in either season.** This does **not** mean no impact. The effect sits on lower-ranked and unrostered players, mostly DL and DB.
+  - In 2026, 44 of the 45 players whose counts change are not on a UPS roster.
+  - Most rank changes below the top 24 are one-place shifts, caused by a handful of players newly crossing the minimum.
+- **PPG, not just rank, changes for fringe players.** For example, a TE moves from 3.5 to 1.7 PPG (3 → 6 games), a DB from 5.5 to 4.1.
+- **Waiver research is where it matters most.** Waiver candidates are by definition unrostered, and that is where the count differences concentrate. Under A, a fringe player's PPG can be overstated because MFL missed weeks he played for no points. The waiver view therefore:
+  - shows "MFL score weeks";
+  - prefers opportunity and snap share (already game-book based for IDP) over PPG for fringe players;
+  - flags small samples.
+- **The window definition matters more than the games definition.** "Last 4 NFL weeks" and "last 4 games played" give different PPGs for 196 of 461 rostered players in 2026 (36 by 3+ points).
+  - Movers' periods are NFL-week ranges and are labeled as weeks, with games shown inside the range.
+  - A "last N games" option, if added, shows its week span and doesn't rank a player whose latest game is outside the recent weeks.
+- **xFP.** Any per-game expected-points measure has the same denominator question. A per-game xFP figure divides by games, so A vs B changes it for the same fringe players. The xFP session owns that method. It has been asked to adopt the same rule: MFL score weeks now, participation later, one shared definition.
+
+#### Historical coverage and limits
+
+| Seasons | Participation verifiable? | Notes |
+|---|---|---|
+| 2012–2026 | Yes: game books cover every game (checked 2014, 2019, 2025, 2026 at 100%) | Inactive vs reserve reasons from 2019 only |
+| 2016–2025 | Also play-by-play participation, an independent second check | No 2026 play-by-play participation file yet |
+| Seasons not reconciled row by row | — | 2012–2013, 2015–2018, 2020–2024 |
+| Before 2012 | No snap data | Always "MFL score weeks" |
+| Unmatched IDs | No | Fall back to MFL score weeks |
+| The current week, before the game book posts (posted the morning after Monday's game) | No | "MFL score weeks" until posted |
+
+**Open before B comes back for approval:**
+1. Source permission for the game-book file (#1757). The older snap file nflverse also publishes comes from a source this project doesn't use.
+2. Row-by-row reconciliation of the remaining 2012+ seasons.
+3. Reviewed ID overrides for unmatched players (no name matching).
+4. A D1 cost measurement for a precomputed per-player count.
+5. The agreed definition with the xFP session.

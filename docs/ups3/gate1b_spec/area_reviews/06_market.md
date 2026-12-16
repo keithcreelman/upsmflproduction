@@ -170,7 +170,66 @@ Each job depends on three things the owner must not have to reconstruct elsewher
 5. **The trade deadline is enforced by MFL**, not by the UPS routes. The builder must still show the closed state from the server's deadline module and disable Send. Planning never sends.
 6. **Age** comes from MFL's player birthdate (already shown on profiles). The trade pages don't use it today.
 
-## 7. Next
+## 7. Market V2 accepted as a working foundation · 2026-12-16: remaining requirements (recorded; no new visual revision now)
+
+### 7.1 My Bids
+1. **Financial preview across outcomes.**
+   - Groups are conditional and order decides, so the preview must cover the possible winning combinations, not only "first choices win": each group can end with any one of its players or none.
+   - Show the range: best case, worst case and the selected scenario.
+   - The first-priority scenario must never be presented as the only outcome.
+2. **Drop penalties.** The preview includes the dead-money cost of each planned drop, taken from the server's drop preview (the same calculation Front Office uses). The study's "before drop costs" placeholder is not acceptable in the build.
+3. **Estimate vs authority.**
+   - Every figure computed in the browser is labeled "Estimate".
+   - The server's validation result is shown separately as "Checked by the server at <time>".
+   - MFL's run decides.
+4. **Preserve current behavior.**
+   - One group replaced per submit; an empty group clears it; order is priority.
+   - The same drop in two groups is a note, not a block (released 12-10).
+   - Plans are private to the team.
+   - No other team's bids are ever read or shown.
+
+### 7.2 Trade War Room
+1. Keep the four dimensions (competitive, financial, dynasty, validity) and private offseason planning.
+2. **Historical lineup comparison** is always labeled "historical production comparison, not a forecast".
+3. **Deadline enforcement on the UPS side.**
+   - Today the UPS trade routes don't check the deadline; MFL refuses.
+   - A disabled Send button is **not** enforcement.
+   - Routed to the backend workstream as a review item: the proposal, accept and three-team routes check the server's trade window before calling MFL, using the existing `trade_deadline.js`.
+   - Not implemented here.
+4. **Three-team transactions.**
+   - Revalidate at each acceptance and again at execution.
+   - Each partner's acceptance is recorded.
+   - **Partial failure:** if one leg fails at MFL after another succeeded, the state is shown and the commissioner is alerted. Nothing is silently retried.
+   - Final confirmation is shown to all three teams.
+   - To verify with the backend workstream: how the existing three-team route executes (single MFL call vs sequential legs).
+5. **Drafts and share links must not leak plans.**
+   - A saved draft stays on the device.
+   - A share link that encodes the draft in the URL exposes it to whoever gets the link and to any log that records the URL.
+   - The build shows a warning before sharing.
+   - Share links never post anywhere automatically.
+   - Review whether the existing preload parameters carry anything beyond player and team IDs.
+
+### 7.3 Offers (not yet shown in the study)
+
+The refinement or integrated prototype must demonstrate:
+- incoming and outgoing offers;
+- counter, accept, reject and revoke;
+- the receiving owner's view, with the same four dimensions from their side;
+- cap acknowledgement and drop selection at accept.
+
+No existing capability is dropped.
+
+### 7.4 Trade block
+1. Keep explicit adds and removals, the revision check and conflict handling (06 §6.3).
+2. **Announcements.**
+   - Post only on a meaningful change. Never for an unchanged save. No duplicates.
+   - **Note changes:** a changed "looking for" note doesn't post on its own. It's included in the next post triggered by an added player. Open for Keith if he wants note-only changes announced.
+3. **A dry run that posts publicly is not side-effect free.**
+   - The trade-block dry run posts to Discord by design.
+   - It must never be used as a test.
+   - Routed to the backend workstream: dry run should not post publicly (or post only to a test channel, clearly marked).
+
+## 8. Next
 
 A focused private study:
 - Free Agents as the filtered Players table;

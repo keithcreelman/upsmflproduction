@@ -46,6 +46,14 @@ The code name `site/wire/` is internal and needs no change.
 | **Statistics** | The weekly states already separate inactive, IR and did-not-play (§8.6) | — |
 | **UPS Center (top level)** | — | Direct access stays one click away: the header link. UPS Center lists the current issue, recent UPS Wire coverage by family and week, and the existing reader (same sandbox and rules). It is **not** placed several levels inside League |
 
+## 3b. Ruling · 2026-12-16
+
+- UPS Center and UPS Wire keep their existing owner-facing identities.
+- Reuse:
+  - the publication infrastructure (article index, reader, publication workflow, notification guards);
+  - the shared injury status resolver.
+- The Injury Luck Index and the advanced-analytics workstream establish the injury-impact outputs. Desktop 2.0 consumes those validated outputs and builds no model.
+
 ## 3a. Injury impact reporting (clarified by Keith 2026-12-16)
 
 "Injury report" here also means existing analytical work that quantifies what injuries cost UPS franchises:
