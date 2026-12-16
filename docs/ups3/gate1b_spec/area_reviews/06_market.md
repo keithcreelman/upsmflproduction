@@ -96,7 +96,81 @@ Each job depends on three things the owner must not have to reconstruct elsewher
 4. **Cap check before Send.** The study's example would be refused for cap. The builder states the reason and the traded-salary limit before Send. Cap figures come from the shared cap module. The study's own figure uses the documented formula (roster salaries + half of injured-reserve salaries + adjustments).
 5. **Trade-block editing becomes a merge.** Today every editor overwrites the whole list (proposal: the server merges by player). Saving still writes to MFL and posts publicly to Discord, and the screen says so first.
 
-## 6. Next
+## 6. Review rulings · 2026-12-16 (Market architecture accepted as a working foundation)
+
+**Ruling (Keith):**
+- **Desktop acquisitions.** Native desktop blind bidding and first-come adds are the intended Desktop 2.0 direction: create, edit and cancel bids; conditional groups; priority; required or conditional drops; first-come adds; confirmation; results; history.
+- **Until then:**
+  - The existing read-only desktop panel stays until the backend validations and implementation approvals are complete.
+  - Reuse the validated server routes. No second acquisition engine.
+  - No write-route change or deployment is authorized. This is product direction only.
+- **Pool and actions.** One pool, with First-Come Adds merged into Free Agents. Actions follow the authoritative window and eligibility (Bid, Add, Locked, Unavailable and others). The server validates at submit.
+- **Trade War Room:**
+  - One engine, keeping every existing capability.
+  - Four dimensions: competitive, financial, dynasty, validity.
+  - An offseason comparison is historical, never a forecast. No competing valuation model.
+- **Closed windows.** Private hypothetical trades are the working preference. They must be clearly distinguished from drafts, offers and trades that can't be submitted, revalidated when trading opens, and never used to bypass the deadline.
+- **Trade block.** One editor. The merge must support adds and removals and must not let a stale editor overwrite. The owner must know whether saving posts to Discord. No new publishing path.
+
+### 6.1 What the backend does today (verified in code, 2026-12-16)
+
+| Area | Exists | Server enforces | Warns or app only | Not present |
+|---|---|---|---|---|
+| Window and availability | `GET /api/waivers/state`, `/api/waivers/availability`, `/api/waivers/pending` (MFL pending claims, read live) | — | — | — |
+| Blind bids | `POST /api/waivers/bbid-plan`: each submitted group replaces that group at MFL; an empty group clears it; order = priority | Window or blackout, group number and duplicates, bid > 0, minimum and increment (when MFL reports them), drop on roster, ERA retention on the drop | Cap and roster size (warning) | Separate edit, cancel and priority routes (not needed: resend the group) |
+| First-come adds | `POST /api/waivers/fcfs` | First-come window, kickoff lock, player not already rostered, drops on roster, retention | Resulting cap and roster (draft PRs #1654 and #1655 would refuse) | — |
+| Locks MFL enforces | Game lock, dropped-player lock (canon: until the first run 24+ hours after the drop) | MFL at the run | — | — |
+| Bid-plan snapshot | Drafts on the device only (phone app and Beta browser storage) | — | — | **No server snapshot of bid plans before a run.** It would be new |
+| Results | MFL transactions; D1 `ups_add_events` (awarded adds); one league-wide Discord results post per run, whose misses section reads MFL's processed-waivers page | — | — | Per-owner result notices |
+| Trades | Two-team proposals and actions (accept, reject, revoke, counter); staged two-team (flag off); three-team (partners accept by Discord DM); current and future picks; traded salary; pre-trade extensions (re-checked at accept); compliance preview (writes nothing) | 50% traded-salary rule, asset ownership, loaded-contract checks, hard cap at accept, extension eligibility | Roster counts (warning); tag, MYM and Vet-ERA gates (app) | Server-side trade drafts. The trade lock is enforced by MFL, not by the UPS routes |
+| Trade planning | Builder state already kept in browser storage; share and preload link parameters | — | — | A server scenario store (not needed for a private, device-local draft) |
+| Trade block | `/api/submit-trade-bait`: replaces the whole list at MFL; notes in D1; 256-character note limit | Signed-in team only | — | Revision check. **Every save posts to Discord**, including a dry run (by design, to test the channel) and unchanged saves |
+
+### 6.2 Study, revised (private, seven frames)
+
+1. **Free Agents.** Action states legend (Bid, Add, Locked, Restricted, Unavailable). The label is the server's answer for your team.
+2. **My Bids: build.**
+   - Two conditional groups with priorities and a drop per player.
+   - The result if your first choices win (salary and cap after, before drop costs).
+   - Each check labeled by who enforces it: server refuses, server warns, MFL enforces.
+   - An example plan only; real plans are private.
+3. **My Bids: edit, cancel, results.**
+   - Edit, reorder or cancel resends only that group (the existing route).
+   - Your real winning bids.
+   - Loss reasons labeled Confirmed, Inferred or Unknown. Other teams' losing bids are never shown.
+4. **Trade builder.**
+   - Players, a future pick and traded salary at the 50% limit.
+   - Panels: Competitive (labeled "2026 production comparison: historical, not a forecast"), Financial (cap, 2027 salary, recorded guarantees), Dynasty (contract end paths, draft capital, age from MFL birthdate), and "Can it be sent?" (every rule with its enforcer).
+   - The example is refused for cap.
+5. **Planning while closed.**
+   - Four states: hypothetical, saved draft, submitted offer, can't be submitted now.
+   - A three-team draft with cap for all three teams.
+   - Revalidated when trading opens.
+6. **Trade block.**
+   - One editor with adds and removals.
+   - A conflict notice when MFL's trade-block time moved since the editor opened.
+   - The Discord notice, and a "Propose trade" entry from every listed player.
+7. **Results.** The week's blind-bid runs.
+
+### 6.3 Challenges and proposals
+
+1. **Bid-loss reasons.**
+   - "Another team won him at $X" is confirmed (public transactions).
+   - MFL's processed-waivers report is already read for the league's results post; its wording must be validated before it is called confirmed.
+   - "Group already won" is inferred and needs the plan as it stood before the run.
+   - A server snapshot of each owner's submitted plan would be **new** and needs its own decision. It must not become a second bid or notification system.
+2. **Trade-block concurrency.**
+   - MFL's trade-block export carries a per-team timestamp. The server can use it as the revision check: read the list and time, apply this editor's explicit adds and removals, and refuse if the time moved unless the owner reviews it.
+   - Today three UPS editors read, change and send back the whole list. One of them appears to send a name only for the changed player, which the server's name check should refuse (unverified; recorded, not fixed here).
+3. **Duplicate trade-block announcements.**
+   - Proposal: the existing announcer fires only when a save adds a player.
+   - Unchanged saves and removals don't post.
+   - No new path. A dry run is never treated as side-effect free.
+4. **Planning storage.** The War Room already keeps its state in browser storage and supports preload links, so a private draft needs no new infrastructure. A server-side draft would be new and is not proposed.
+5. **The trade deadline is enforced by MFL**, not by the UPS routes. The builder must still show the closed state from the server's deadline module and disable Send. Planning never sends.
+6. **Age** comes from MFL's player birthdate (already shown on profiles). The trade pages don't use it today.
+
+## 7. Next
 
 A focused private study:
 - Free Agents as the filtered Players table;

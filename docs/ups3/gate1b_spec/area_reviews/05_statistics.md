@@ -322,3 +322,155 @@ Movers lives in the Trends view. It is **one table** (players, two periods, the 
 5. **Not built here:** xFP, route-based usage and advanced analytics. Their investigations run separately, and Movers ships without them.
 
 The private study adds frame 9 (Dark: Opportunity, Waiver candidates and Role change, with the saved-views list) and frame 10 (Light: Contract escalation, then Final year and auction path).
+
+## 12. Fourth review · 2026-12-16 (Movers accepted as the working functional direction)
+
+**Ruling (Keith):**
+- The six saved research views are approved as a working direction: fantasy production, opportunity, role change, waiver candidates, contract escalation, and final year and auction path.
+- They stay configurable views inside Statistics, not separate pages.
+- Opportunity and role must be position-specific.
+- Separate:
+  - sustained change;
+  - temporary injury replacement;
+  - small samples;
+  - usage vs efficiency;
+  - opportunity without production.
+- Periods are configurable.
+- Reconcile the 187 contracts left out of escalation.
+- Points per $1K stays optional and descriptive.
+- xFP, Player Value and Competitive Impact, and Franchise Identity are separate sessions and are not dependencies.
+
+### 12.1 Opportunity and role by position (validated measures only)
+
+| Position | Opportunity | Role | Not used, and why |
+|---|---|---|---|
+| QB | Pass attempts + sacks taken + carries per game | Offensive snap % | Designed runs vs scrambles (play-by-play only) |
+| RB | Carries + targets per game | Offensive snap % | Routes (no in-season source); xFP (separate session) |
+| WR, TE | Targets per game; target share and air-yards share beside it | Offensive snap % | Routes and route participation (published after the season) |
+| DL, LB, DB | Defensive snaps per game | Defensive snap % | Pass-rush snaps and coverage targets (PFR-compiled: provenance open, not stored) |
+| K | Field-goal + extra-point attempts per game | — | — |
+| P | Punts per game | — | — |
+
+**Sources:**
+- nflverse weekly player stats (CC-BY-4.0): attempts, sacks, carries, targets, shares, kicks.
+- NFL game-book snaps via nflverse: provenance under review (#1757).
+- nflverse play-by-play: punts.
+
+For kickers and punters a rise reflects the team's offense, so it is shown as context, not as a role change.
+
+### 12.2 "Why it moved" (each a stated rule, shown on the row)
+
+| Label | Rule |
+|---|---|
+| Sustained | Snap share at least 10 points above the comparison average in **every** recent game, with no teammate absence and no small sample |
+| Teammate out | A teammate at the same position played 60%+ of snaps in the comparison period, and in the recent weeks the player played he was **inactive or on reserve** (NFL weekly roster status). Possibly temporary; not a certainty |
+| Small sample | Fewer than 3 recent or 4 comparison games. Hidden by default, with the count shown |
+| Points change: mostly usage / mostly efficiency | The PPG change is split into more opportunities (Δ opportunity × earlier points per opportunity) and more points per opportunity. Shown when PPG moved 1+ |
+| More use, not more points | Opportunity up 20%+ while PPG rose 0.5 or less |
+
+**Counts, weeks 11–14 vs 1–10, 2026:**
+
+| Position | Players compared | Teammate out | Sustained | Small sample | More use, not more points |
+|---|---|---|---|---|---|
+| QB | 43 | 8 | 2 | 19 | 3 |
+| RB | 121 | 10 | 2 | 33 | 7 |
+| WR | 182 | 73 | 4 | 54 | 14 |
+| TE | 116 | 16 | 7 | 18 | 8 |
+| DL | 309 | 96 | 2 | 66 | 35 |
+| LB | 167 | 66 | 3 | 31 | 21 |
+| DB | 320 | 165 | 9 | 78 | 29 |
+| K | 32 | 0 | 0 | 3 | 1 |
+| P | 31 | 0 | 1 | 2 | 4 |
+
+"Teammate out" is common at WR and in the secondary, where rooms rotate. It is a prompt to look, not a verdict.
+
+**Periods:**
+- Recent and comparison ranges are owner-set.
+- Presets: last 3, 4 or 6 NFL weeks vs the rest of the season; the same weeks last season.
+- The minimums are shown and editable.
+
+### 12.3 Waiver candidates: actionable, not automatic
+
+The view separates:
+
+1. **Not on a UPS roster.** A fact from rosters.
+2. **Can be acquired by you.** The server's answer for your team (window, availability and the dropped-player lock), shown as Bid, Add, Locked, Restricted or Unavailable. Not being on a roster never means "acquirable".
+3. **Restricted.** For example the ERA (Expired Rookie Auction) retention rule on your drop, or the MYM (Mid-Year Multi) cooldown after you dropped him. Each is named.
+4. **Rising.** Opportunity up 25%+, with a floor: RB/WR/TE 3+ a game, IDP 50%+ of defensive snaps.
+5. **Multi-year path.** An in-season pickup can be converted by MYM within 14 days to 2–3 years at the same salary. Each team gets at most 4 a season (canon C3), and the remaining count comes from the server. For an NFL rookie (from MFL's draft year), MYM keeps the rookie path.
+6. **Possibly temporary.**
+   - "Teammate out": the injury-replacement rule above.
+   - "On NFL IR".
+   - "Small sample".
+
+"Open in Market" opens Free Agents with the player selected. Nothing is submitted from Statistics.
+
+### 12.4 Contract reconciliation (all 486 rostered contracts)
+
+The study's first parser read only year lists written with a "K" ("Y1-5K"). Re-read with the league's own contract parser (`worker/src/contract_classification.js`, the one Front Office and the Trade War Room use):
+
+| Category | Contracts | Escalation |
+|---|---|---|
+| One-year contracts (CL 1, including tags and one-year extensions) | 169 | Not applicable: no next season |
+| Final year of a multi-year contract | 68 | Not applicable: expires |
+| Same salary next season (schedule) | 212 | None. 24 include a rookie team-option year, shown as an option and never as salary |
+| Salary changes next season (schedule) | 37 | 27 up, 10 down |
+| Unresolved or malformed | **0** | — |
+
+**What the 187 left out of the earlier count were:**
+- 165 one-year contracts;
+- 18 final-year contracts;
+- 4 schedules written without "K" ("Y1-5, Y2-5, Y3-14"). This was the study parser's miss, not missing data. 3 of the 4 change salary.
+
+Nothing had to be inferred. The escalation view now shows:
+- this season's salary, next season's salary and the change;
+- % change, only when this season's salary is $5K or more;
+- years left, including this season;
+- the contract type.
+
+Rookie options appear as option years.
+
+**Auction path keeps two columns:**
+- **"Decided by rule"**: only a tagged player, who goes to the next Free Agent Auction.
+- **"Conditional"**: may be extended or tagged first.
+
+Neither column is auction eligibility.
+
+### 12.5 Games played: coverage and quantified impact (2026, weeks 1–14)
+
+Keith's preference remains verified NFL participation. The comparison below is MFL score weeks vs NFL game-book participation: any offensive, defensive or special-teams snap.
+
+| Position | Both agree | Of which special teams only | MFL week, no snap | Snap, no MFL week | MFL weeks without an NFL ID match |
+|---|---|---|---|---|---|
+| QB | 502 | 3 | 1 | 0 | 0 |
+| RB | 1,350 | 159 | 0 | 2 | 4 |
+| WR | 2,133 | 128 | 0 | 6 | 0 |
+| TE | 1,471 | 82 | 0 | 8 | 0 |
+| DL | 3,733 | 76 | 0 | 18 | 14 |
+| LB | 2,009 | 575 | 0 | 4 | 0 |
+| DB | 3,699 | 728 | 0 | 20 | 0 |
+| K | 422 | 420 | 0 | 0 | 0 |
+| P | 415 | 414 | 0 | 1 | 0 |
+
+**Coverage**
+- The game books cover **every team-game** in weeks 1–14. Teams with snap data match the schedule each week.
+- 15,734 player-weeks agree, including 2,585 special-teams-only weeks (kickers and punters are almost all special teams).
+- 1 MFL week has no snap: Week 1, a 0.0 row.
+- 59 snap weeks have no MFL row (34 with offensive or defensive snaps, 25 special-teams only).
+- 18 MFL row-weeks can't be checked because the player has no NFL ID match.
+- Agreement is 99.6%.
+
+**Impact of a snap-based correction on rankings**
+- Top 24 at every position: **no change**.
+- QB, RB, WR, LB, K, P: no change at any rank.
+- TE: 3 rank changes deeper in the list.
+- DL: 63 rank changes, mostly one-place shifts below the top 24. 5 players cross the 7-game minimum.
+- DB: 124 rank changes and 5 crossings, same pattern.
+
+**Reliability**
+- The correction works across offense, defense and special teams, including kickers and punters.
+- Its source, NFL game books via nflverse, is in the open provenance review (#1757).
+- Why MFL omits a row for 59 snap weeks is not yet known.
+- Only 2026 was checked.
+
+**Label until ruled:** "MFL score weeks". It is never called verified participation. The decision (A: MFL score weeks with a game-book audit; B: snap-based count) is presented with this table and PR #1755.
