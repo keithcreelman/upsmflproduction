@@ -84,9 +84,9 @@ Suggestions are not turned into requirements automatically. Keith decides.
 | # | Area | Purpose agreed | Specification | Design | Workflow demonstrated | Status |
 |---|---|---|---|---|---|---|
 | 0 | Navigation and site structure | Agreed 2026-12-16 | Document 1, [area review 00](area_reviews/00_navigation_and_site_structure.md) | Private study, 2026-12-16 | Finding a familiar MFL page | **Approved as the working baseline** (2026-12-16), refined in each page review |
-| 1 | Home | [Area review 01](area_reviews/01_home.md), with the review response in §11 | Document 2 §1 | Private study, 2026-12-16, plus four screenshots for independent visual review | Sunday-morning in-season check | **Conceptual structure accepted for continued refinement (2026-12-16); editorial lead rule settled; final visual approval pending** |
-| 2 | Front Office | [Area review 02](area_reviews/02_front_office.md), with the review response in §12 | Document 2 §2 | Private focused study, 2026-12-16 (six frames, Dark and Light) | Extension (J3) | **Specification accepted as the working direction for visual refinement (2026-12-16); six tabs are the working structure; visual review pending** |
-| 3 | Game Day (**next**) | — | Document 2 §3 | Studies 4, R6 | Lineup (J1) | Undecided |
+| 1 | Home | [Area review 01](area_reviews/01_home.md), with the review response in §11 | Document 2 §1 | Private study, 2026-12-16, plus four screenshots for independent visual review | Sunday-morning in-season check | **Conceptual structure accepted for continued refinement (2026-12-16); editorial lead rule settled. Independent visual review 2026-12-16: overcorrected, so **targeted visual refinement required** (spotlight, editorial, matchup identity, pulse detail; see §13); final visual approval pending** |
+| 2 | Front Office | [Area review 02](area_reviews/02_front_office.md), with the review response in §12 | Document 2 §2 | Private focused study, 2026-12-16 (six frames, Dark and Light) | Extension (J3) | **Roster design and functional structure accepted as the working visual foundation (2026-12-16 visual review). Corrections required: contract-preview season and years, subtotal reconciliation, all groups expanded, slide-over usability, Light gold contrast (§13)** |
+| 3 | Game Day | [Area review 03](area_reviews/03_game_day.md) | Document 2 §3 | Canvas boards v2 (Dark, Light, High Contrast); focused study to follow | Lineup (J1), Sunday scores (J2) | **In review** |
 | 4 | Players | — | Document 2 §4 | Studies 3, R1B | — | Undecided |
 | 5 | Market | — | Document 2 §5 | Studies R5A, R5B | Bids (J7), trade (J9) | Undecided |
 | 6 | Rookie Draft | — | Document 2 §6 | Studies 6A–C, R3 | J11 | Undecided |
@@ -132,3 +132,26 @@ Keith confirmed these must be restored (2026-12-16), including auction nominatio
 | 2027 League Calendar (contract deadline and event dates) | Commissioner configuration needed before any 2027 extension | #1750, draft #1751 |
 | Problems found in today's products (cap, week and season, 2027 calendar, contract outcomes, receipts, fail-open checks, tag pricing, authentication, privacy) | Tracked in their own workstreams; **never bundled into a Desktop 2.0 PR** | [Readiness register](08_READINESS_REGISTER.md) |
 | Personal names in a public data file | Added to the security and repo-cleanup workstream; detail private | RR-01 |
+
+## Visual review findings retained for the next targeted refinement (2026-12-16)
+
+Recorded from the independent review of the ten exported screens. They come back as one focused revision per area. **They do not hold up Game Day.**
+
+**Home** ([area review 01 §13](area_reviews/01_home.md)):
+- personality restored through data, not panels: franchise marks, score bugs per opponent, actual vs projected;
+- compact playoff bracket path with Hawktuah Bowl and draft-pick stakes;
+- story headlines lead the editorial section, with optional approved art;
+- League pulse names the real assets;
+- the "Next week" row is removed;
+- the "four ending contracts" is withdrawn (Front Office's 18 is correct; 2 are tag candidates).
+
+**Front Office** ([area review 02 §13](area_reviews/02_front_office.md)):
+- previews anchored to the action's contract season, showing every affected year (2029 for a 2-year extension);
+- an unset deadline is never shown as a date;
+- a reconciliation footer (contract salaries − taxi − IR relief + adjustments = cap counted);
+- all position groups expanded and remembered;
+- photos optional, off by default in the roster;
+- slide-over close, Esc, focus and scroll return;
+- specific action labels;
+- request detail where a receipt never reads as applied;
+- Light gold darkened to #875800 (4.42 fails AA).

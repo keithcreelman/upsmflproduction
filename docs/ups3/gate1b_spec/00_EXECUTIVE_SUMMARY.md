@@ -21,6 +21,11 @@ Issue #1739. Prepared 2026-12-15. **Proposal for Keith's review.**
   - The Front Office specification is accepted as the working direction for visual refinement; the focused study is done.
   - D3 has a preliminary direction (extension direct), still subject to evidence and an explicit go.
   - Next area: Game Day.
+- **Visual review the same day** (ten screens, reviewed independently):
+  - Home needs targeted refinement to restore its sports personality without clutter.
+  - Front Office's roster is accepted as the working visual foundation, with corrections.
+  - Both are retained for one focused revision each.
+  - [Game Day](area_reviews/03_game_day.md) is now in review.
 
 ---
 

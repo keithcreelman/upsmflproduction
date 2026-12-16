@@ -258,3 +258,68 @@ Otherwise it keeps its normal place. Rules this simple can be shown in Help, and
 | **Free Agent Auction** | Spending power labeled with which limit it is, the mandatory nominations left today, and auctions I lead or have lost |
 
   Each keeps its own rules text and terms. They are never made to look like the same event.
+
+---
+
+## 13. Independent visual review · 2026-12-16
+
+**Finding (Keith, with ChatGPT):** the structure holds, but Home **overcorrected**. Removing clutter also removed the sports personality of the original Prime Time Home, so it reads like an administrative portal. Targeted visual refinement is required; no wholesale redesign.
+
+### 13.1 How personality comes back without clutter
+
+The rule for the refinement: **personality comes from the data, not from extra panels.** Every element added back is a fact an owner reads. Decoration that only restates a fact stays out; the split bars and share-of-points bars were removed for that reason (Document 3A, GD1-06 and GD2-06).
+
+| Restore | How | Stays out |
+|---|---|---|
+| **Franchise identity** | The existing MFL franchise marks (temporary art is fine) beside every team name in matchups, the bracket path and the pulse | Banners and large backdrops (privacy review, D5) |
+| **Score hierarchy** | The Prime Time score bug (GD2-05, marked KEEP in the audit): large condensed score, margin ("+14.3"), projected final, players left. **One compact bug per opponent** in 2- and 3-opponent weeks (multi-opponent weeks are in canon) | The All-Play bar chart (a header line already says "All-Play 9th") |
+| **Playoff stakes** | A compact **bracket path** (my game, then the next round) and a line on what is at stake (§13.2) | Two full brackets. They live in Game Day › Playoffs |
+| **Editorial voice** | Story headlines lead (§13.3) | A text-only "announcement" box |
+| **League pulse** | The real assets, franchise marks and time (§13.4) | Vague summaries |
+
+### 13.2 Playoffs: UPS-specific stakes
+
+The spotlight shows the owner's own stakes in one line each, with a link to Game Day › Playoffs:
+
+| Owner's situation | What the spotlight shows |
+|---|---|
+| Still alive for the championship | The bracket path |
+| In the Hawktuah Bowl | The bracket path, plus which picks are at stake under the bracket rule. Example: "Win: 1.05 · Lose: 1.06" |
+| Owns another franchise's pick | "You own Hawks' 1st: their game today decides between 1.07 and 1.08" |
+| No game left | Its final result, its pick, and its offseason |
+
+**Data condition (challenge to my own wording):**
+- Pick stakes come from the **canon bracket rule** (`league_context_v1.md`, draft order). That is a rule explanation, not an assignment. The final slot shows only once MFL's draft order has it, never inferred from standings.
+- Pick ownership comes from MFL's pick data.
+
+### 13.3 UPS Center and Wire
+
+- **The lead story's headline leads**, with its section, dek and read time. The issue name becomes the kicker.
+- Up to **three secondary headlines**.
+- **Optional art:**
+  - only images already approved for the Wire;
+  - the layout must look complete without any image;
+  - no new artwork per article.
+- **One image to avoid:** the 2026 forecast hero carries a badge resembling the shipping company's shield. It stays out until that asset is replaced (a separate change that needs Keith's go).
+- The settled editorial lead rule is unchanged.
+
+### 13.4 League pulse
+
+Each item shows:
+- the franchise marks;
+- **the actual assets**, for example: "Hawks get Player A + 2027 2nd (from L.A. Looks) · Cleon Ca$h get Player B";
+- the transaction time.
+
+The feed still shows five items by default, links to full history, and keeps routine IR and taxi moves out of the default.
+
+### 13.5 My snapshot
+
+- The redundant **"Next week" row is removed** in season, because the spotlight already shows the matchup.
+- **Reconciling "four ending contracts" with Front Office's 18: the Home figure was wrong.** In 0008's record, **18 contracts end after 2026**. That matches Front Office's "Ending 18". Of those, **two are tag candidates** (Jacoby Brissett, CeeDee Lamb) and **one must go to auction** (Travis Etienne, on a 2026 tag). The study's "four" matches neither count, and I could not find its source.
+- **Correction:** Home will say "18 contracts end after 2026 · 2 tag candidates", taking both numbers from Front Office's own counts. The phrase "four contracts" is withdrawn.
+
+### 13.6 Status
+
+- The structure stays accepted, and so does the editorial rule.
+- **Targeted visual refinement is required**, especially the spotlight and editorial presentation. It is recorded here and comes back as one focused revision.
+- It does not hold up Game Day.

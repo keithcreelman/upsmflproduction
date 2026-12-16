@@ -288,3 +288,126 @@ Six frames from 0008's validated roster, at 1280 pixels:
 6. the default roster (Light).
 
 The tag price, cut cost, request times and the declined reason are labeled sample. They are shared privately as a page and as a PDF.
+
+---
+
+## 13. Independent visual review · 2026-12-16
+
+**Finding (Keith, with ChatGPT):** the roster workspace, especially in Light, is **accepted as the working visual foundation**. Several corrections to contract previews, reconciliation and usability are required.
+
+**Kept:**
+- the position-grouped roster;
+- points, points per game and positional rank;
+- contract type and years left;
+- current and future salaries;
+- final-year highlighting;
+- eligibility chips;
+- configurable columns and subtotals;
+- the compact header;
+- browser-local preferences.
+
+### 13.1 The critical error: wrong season and missing years (my study's mistake)
+
+The extension frame showed 2026–2028, but a 2-year extension of Puka Nacua runs through **2029**. The frame also mixed a 2026 roster with a 2027 action and showed an unset deadline ("Sun Sep 5") as if it were real. These are errors in the study, not in today's code:
+
+| Study error | Correction |
+|---|---|
+| Columns started at 2026 | Anchor every preview to the **contract season in which the action takes effect**. Puka becomes extension-eligible only once 2027 is his final contract year, so his preview runs **2027 · 2028 · 2029** |
+| 2029 missing | Show the existing schedule (2027 $22K), the resulting schedule (2028 $42K, 2029 $42K), the added obligation ($84K), TCV and guarantee with their definitions, the new expiration, and before-and-after commitment and room for **every** affected year |
+| Deadline shown as a date | While the 2027 contract deadline is not set, the sheet says "**Deadline: not yet set by the commissioner**". It never shows a projected date as eligibility. Today's server refuses every 2027 extension until the deadline is set |
+| One scenario date for everything | The tag (window opens Fri Jan 8, 2027) and the extension happen at different times. Each frame states its scenario date and contract season |
+
+The pricing figures in the study came from the server's extension schedule ($32K for 1 year; $42K a year for 2). No contract calculation is invented or changed.
+
+### 13.2 Challenge: is a dynamic horizon already supported?
+
+**Partly.** Today's Cap Plan projects a **fixed three seasons**: this season and the next two (`front_office.js`, Cap Plan header comment). Its extension form likewise shows the final year plus the two extension years.
+
+**The rules make three seasons sufficient, if the window starts in the right season.** No UPS contract runs more than three seasons from the season it takes effect:
+- MYM and MYAC give 2 or 3 years;
+- extensions add 1 or 2 years, and only to a final-year contract;
+- rookie deals are 3 years, plus a first-round option year added at the end.
+
+So a three-season window anchored on the action's contract season always contains every affected year. The study broke that by anchoring on 2026.
+
+**Recommendation:**
+- No new "dynamic horizon" feature.
+- Anchor previews and scenarios to the action's contract season.
+- Compute the columns as "this season through the last affected year" rather than a hard-coded three. In practice that is three columns, and a future rule change can then never truncate silently.
+
+The roster keeps three salary columns by default.
+
+### 13.3 Challenge: subtotals vs the official cap
+
+The gaps Keith found are **exactly the taxi salaries**, which are off the cap entirely (canon §6.E):
+
+| Year | Contract salaries (all rows) | Taxi, off cap (Douglas $2K, Stribling $5K, Young $1K) | Committed (header) |
+|---|---|---|---|
+| 2027 | $137K | −$8K | **$129K** ✓ |
+| 2028 | $22K | −$8K | **$14K** ✓ |
+
+**The current season has two more terms:**
+- IR salaries count at 50% (canon §6.C);
+- salary adjustments are added (trade settlements and drop penalties), as MFL's official figure does.
+
+The study didn't load adjustments, so 2026's $292K cannot be reconciled from its rows alone. Those lines must come from the server's one cap calculation (RR-09), not from page arithmetic.
+
+**Most accurate presentation:**
+- Keep position subtotals as **contract salary**, which is what each group's contracts actually pay.
+- Show taxi rows' salaries muted, with "off cap".
+- Add **one reconciliation footer** directly under the table, one column per year:
+
+  > Contract salaries − taxi (off cap) − IR relief (this season, 50%) + adjustments and penalties = **cap counted** (the header figure)
+
+  Future years use the next-season penalty ledger, which is ledger-only by canon.
+
+**Rejected alternative:** subtotals that exclude taxi. A taxi player's real salary would vanish from his position, and the current season still wouldn't reconcile because of IR and adjustments.
+
+This is presentation only; no rule changes.
+
+### 13.4 Challenge: recognition vs density
+
+- **Today's slide-over already shows an ESPN headshot.** Keep it there.
+- **In the roster, photos and team marks are an option, off by default:** one setting, "Show photos and team marks" (24 px), remembered in the browser, next to a density setting (comfortable or compact). Reasons:
+  - 37 rows are scanned by name and position;
+  - the Light roster was strong because it is dense;
+  - 37 images per load is another dependency on a third-party image host.
+- Where a player is mentioned alone (slide-over, Home spotlight, pulse), a photo helps recognition, so it's used there.
+
+### 13.5 Usability corrections
+
+- **Position groups are all expanded by default**, including tight ends, kickers, punters and every IDP group. Collapse state is remembered in the browser, with "Expand all" and "Collapse all". The study collapsed three groups only to fit the frame. That was wrong and is withdrawn.
+- **Slide-over:**
+  - a visible close button and Esc to close;
+  - focus returns to the row and the table keeps its scroll position;
+  - "Full player profile →";
+  - every action listed, and each unavailable one says why and when it opens.
+- **Eligibility is validated against the scenario date.** In January 2027, Puka shows "Extend: opens once 2027 is his final contract year", not "Extend".
+- **Cap Plan:**
+  - several moves can be combined (today's scenario supports extension, MYAC, loaded MYAC, release, taxi promotion and restructure lines);
+  - every affected year is shown, and each player's obligation can be inspected;
+  - stale lines are flagged with the reason (already done by today's fingerprint check);
+  - planning never writes anything.
+  - **Labels name the action** ("Review extension", "Review tag request"), not "Do it". Going from a scenario to a real action opens the action sheet **fresh**, which re-reads the server's terms and asks for confirmation.
+- **My requests:**
+  - each request opens to show the original terms, the time sent, the current status and the final result;
+  - a request **recorded for the commissioner never displays as completed**, because a receipt is not an applied contract;
+  - this needs the owner receipt view (RR-07).
+
+### 13.6 Themes and contrast (measured)
+
+Text contrast in the study, checked against WCAG AA (4.5:1 for normal text):
+- **Dark:** every pairing passes (dim text 7.82; gold 12.23).
+- **Light:** most pass (dim text 4.96; links 5.35).
+- **One fails:** the gold "Final year" text on the Light page is **4.42**. Recommend darkening Light gold to **#875800** (5.42 on the page, 6.13 on white).
+
+Density and readability get checked again at 1280 and 1440 pixels, comfortable and compact, in the next revision.
+
+UPS identity comes from the franchise marks, the condensed score and number type, and the gold final-year cue, not from added panels.
+
+### 13.7 Status
+
+- The roster and the functional structure are **accepted as the working visual foundation**.
+- The corrections in §13.1–13.6 are required and come back as one targeted revision.
+- MYM fallback direction and D3 are unchanged: technical validation and an explicit go are still required.
+- This doesn't hold up Game Day.
