@@ -72,7 +72,31 @@ Each job depends on three things the owner must not have to reconstruct elsewher
 - Either Desktop 2.0 writes bids again (on the same server routes, after the server checks above), or it stays read-only and links to mobile.
 - This decision is recorded here and will be put to Keith with the Market study, not assumed.
 
-## 5. Next
+## 5. Visual study (private, 2026-12-16; four frames, real data, read-only)
+
+| Frame | Shows | What it demonstrates |
+|---|---|---|
+| 1 · Free Agents (Dark) | Status strip (2026 cap room, active roster against MFL's roster size of 30, taxi and IR, window from the server, injury-status time) and the Players table filtered to "not on a UPS roster" | No separate pool: recent and season production, opportunity change, snap %, target share, the shared injury chip, watch, Bid. Saved views shared with Statistics |
+| 2 · Trade War Room builder (Light) | An example built from each team's own trade block, **not an offer**: CeeDee Lamb (Real Deal Creel) for Blake Corum (Blake Bombers) | Scouting rows; contract with what happens after 2026; the 2026 cap check **blocking** the trade (Blake Bombers would be $59K over; traded salary can cover at most $32K); lineup before and after |
+| 3 · Trade Block, Offers, History (Dark) | The league trade block (4 teams), one editor with the public-post warning, offers as structure only, recent trades | One block editor; private offers aren't read; trade history with each player's production |
+| 4 · Results (Light) | Week 15 blind-bid runs, Thursday to Sunday at 9 AM ET: 25 winning bids with amounts and drops | Only winning bids exist in MFL's export. "Your bids that lost, and why" needs the pre-run snapshot, and the tab says so |
+
+### 5.1 Further challenges from the study
+
+1. **Merge First-Come Adds into Free Agents.**
+   - It is the same pool with a different button: "Bid" in the bid window, "Add" during first-come hours, both decided by the server.
+   - Market's tabs become Free Agents · My Bids · Trade War Room · Results. Trade Block, Offers and History sit inside the War Room.
+2. **Closed windows are a real state.**
+   - On 2026-12-16 the trade deadline has passed.
+   - The builder needs a stated closed state. Whether owners can draft trades while trading is closed is a product question and is not assumed.
+3. **Lineup impact out of season.**
+   - The Beta's method uses MFL weekly projections, which don't exist in the offseason (when most trades happen).
+   - Out of season, the panel shows the same best-lineup calculation from last season's points per game, labeled descriptive.
+   - The contract panel ("after 2026") matters more then: in the example both players' contracts end after 2026.
+4. **Cap check before Send.** The study's example would be refused for cap. The builder states the reason and the traded-salary limit before Send. Cap figures come from the shared cap module. The study's own figure uses the documented formula (roster salaries + half of injured-reserve salaries + adjustments).
+5. **Trade-block editing becomes a merge.** Today every editor overwrites the whole list (proposal: the server merges by player). Saving still writes to MFL and posts publicly to Discord, and the screen says so first.
+
+## 6. Next
 
 A focused private study:
 - Free Agents as the filtered Players table;

@@ -275,3 +275,50 @@ Open questions are listed in #1757. None of this changes existing production beh
   - games-played ruling (PR #1755);
   - source provenance (#1757);
   - profile defects (#1756, outside Desktop 2.0).
+
+## 11. Third review · 2026-12-16 (Statistics V2 accepted; Movers)
+
+**Ruling (Keith):**
+- The Statistics V2 visual direction is accepted as a working foundation, subject to refinements.
+- Expand "biggest risers and fallers" beyond fantasy points: emerging opportunities, waiver-wire candidates, changing roles, contract escalation, expiring contracts and potential offseason auction targets.
+- Build on the saved research views (frame 8); no unnecessary new pages.
+- Points per $1,000 stays a descriptive statistic, never a primary measure of player value.
+- The advanced-analytics investigations run in separate sessions and do not delay Desktop 2.0.
+
+### 11.1 Movers: one table, several saved lenses
+
+Movers lives in the Trends view. It is **one table** (players, two periods, the same columns), and each owner question is a saved lens that changes the sort, filter and visible columns. The lenses sit in the same saved-views list as the research journeys (§8.4), and an owner can save their own.
+
+| Lens | Question | Definition (study) | Data |
+|---|---|---|---|
+| Points | Who scores more or less lately? | Change in PPG, recent weeks vs earlier weeks (§8.6) | MFL weekly scores |
+| Opportunity | Who gets more of the ball before the points follow? | Change in carries + targets per game; snap % and target share beside it | nflverse box scores; game-book snaps (source review open, #1757) |
+| Role change | Whose role moved? | Largest change in offensive snap share, among players reaching 40%+ in either period, up or down | Game-book snaps |
+| Waiver candidates | Who is rising and available? | Not on a UPS roster; at least 3 opportunities a game recently; opportunity up 1+ a game or snap share up 15+ points | Same, plus rosters |
+| Contract escalation | Whose cost jumps next season? | Next season's salary at least $5K above this season's, read from each contract's recorded years | MFL contract years. 299 of 486 rostered contracts list their years; the rest are not inferred |
+| Final year and auction path | Who might reach the next auction? | Contracts ending after this season, with what the league rules say happens next | Contracts + canon |
+
+**Weeks:** the study uses weeks 11–14 vs weeks 1–10, 2026, with minimums of 3 recent and 4 earlier games, all shown.
+- 314 RB/WR/TE qualify.
+- The waiver lens returns 5 players.
+- 23 rostered players have a $5K+ escalation.
+- 78 veteran and 26 rookie contracts end after 2026.
+
+### 11.2 Challenges and refinements
+
+1. **"Potential offseason auction targets" can't be certain in December.**
+   - Tags, extensions and rookie extensions happen before the auction, so a final-year player only *may* reach it.
+   - The lens labels each player by rule:
+     - "by rule": a tagged player can't be extended and goes to the next Free Agent Auction (canon).
+     - "possible": a veteran who may still be extended or tagged.
+     - "rookie contract": the extension window first, otherwise the Expired Rookie Auction.
+   - Only MFL's auction pool confirms eligibility. The lens never calls a player "available".
+2. **Contract escalation must not infer missing years.** Where a contract lists no year-by-year salaries, the lens leaves the player out and says how many it left out. It does not divide TCV by years or guess. The authoritative source is the contract record the Front Office already uses.
+3. **Points per $1K**
+   - Shown as a greyed, labeled "descriptive" column. It is never the default sort and never the headline.
+   - Its note says what it ignores: contract length, guarantees, position scarcity and replacement cost.
+   - The Value view keeps medians and population definitions (§8.5) and draws no value line.
+4. **No new pages.** The Movers lenses, the research journeys, and Market's saved views ("Best recent free agents", "Rising opportunity") are entries in one saved-views list. Market › Free Agents opens the same table with the Waiver lens.
+5. **Not built here:** xFP, route-based usage and advanced analytics. Their investigations run separately, and Movers ships without them.
+
+The private study adds frame 9 (Dark: Opportunity, Waiver candidates and Role change, with the saved-views list) and frame 10 (Light: Contract escalation, then Final year and auction path).

@@ -44,7 +44,9 @@ Issue #1739. Prepared 2026-12-15. **Proposal for Keith's review.**
 - **Players visual review (2026-12-16):** functional direction accepted with refinements (area review 04 §8). Games-played investigation approved, running separately.
 - **Statistics review opened (2026-12-16):** builds on the existing desktop Stats Workbench; adds Trends, Value, a Performance tab and stated analytical rules (area review 05).
 - **Statistics accepted as the working foundation (2026-12-16, second review):** refinements recorded in area review 05 §8; data-source questions tracked in #1757; existing profile defects in #1756.
-- **Market review opened (2026-12-16):** inventory and challenges in area review 06.
+- **Market review opened (2026-12-16):** inventory, challenges and a four-frame private study in area review 06.
+- **Statistics V2 accepted as the working visual foundation (2026-12-16):** Movers lenses (opportunity, waiver, role, contract escalation, final year and auction path) added as saved views (05 §11).
+- **Injuries, UPS Wire and UPS Center:** investigation in area review 07 (reuse the shared injury resolver and the Wire index; no new posting paths).
 
 ---
 
