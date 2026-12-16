@@ -256,6 +256,12 @@ Rules:
   - impact on season PPG, last-four PPG, ranks and salary efficiency.
 - **Until it reports,** every screen labels games as "weeks with an NFL stat line" and never calls them verified games played. Last four games played and last four NFL weeks stay separate measures.
 - **No production change is authorized.**
+- **Investigation reported (2026-12-16, draft PR #1755, `docs/data_investigations/games_played_2026-12-16.md`):**
+  - An MFL 0.0 row means *played, scored nothing*: 2,583 of 2,584 ID-matched 2026 zero rows have NFL gamebook snaps. I recounted this from the report's cached files; the one exception is Joe Flacco, Week 1. MFL posts no row in a bye week.
+  - **This corrects my studies.** The Players and Statistics studies counted games as "weeks with an NFL stat line." That undercounts games: blocking tight ends, defenders without a tackle and special-teams players play without a stat line. MFL score rows are the better interim count. The studies' hatched "no stat line" cell becomes "no MFL score (did not play)".
+  - "Last 4 games played" and "last 4 NFL weeks" differ for 196 of 461 rostered players, confirming they need separate labels.
+  - The report recommends competition ranks with a shared "T-", consistent with §8.3.
+  - The decision (keep MFL rows audited against gamebook snaps, or build the snap correction) is in the report §9 and awaits Keith.
 
 ### 8.2 Profile Performance section (the football analysis)
 

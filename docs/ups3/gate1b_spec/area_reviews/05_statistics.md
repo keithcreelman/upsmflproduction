@@ -66,7 +66,7 @@
 | Period | Every table and chart states the season, the weeks, and whether UPS playoff weeks are included |
 | Population | Every view states who is included and how many, e.g. "94 receivers on UPS rosters with 7+ games; 55 not on a roster excluded" |
 | Minimum games | Half the weeks in the window, rounded up (Mobile 2.0's rule). Shown in the filter |
-| Games | "Weeks with an NFL stat line" until the games-played investigation reports. Never labeled verified games |
+| Games | MFL score rows (0.0 included), which the games-played investigation (draft PR #1755) found match NFL snap participation for 99.4%+ of played weeks; "Weeks with an MFL score" where it can't be checked (before 2012, unmapped IDs). The study's stat-line count undercounts and is superseded. Final rule awaits Keith's decision on the report |
 | Missing vs zero vs bye | Four distinct marks: scored, played for 0 or less, team bye, no stat line |
 | Free agents in salary views | Excluded, with the count stated; a $0 salary is not meaningful for value questions |
 | Scales | Comparable charts share one scale; weeks align across players |
@@ -123,7 +123,7 @@ Nothing is illustrative except headshots.
 
 ## 6. Open questions
 
-1. **Games-played definition:** separate investigation.
+1. **Games-played definition:** reported in draft PR #1755; Keith's A/B decision pending.
 2. **Source provenance for PFR-compiled and PFF-labeled columns (§4).**
 3. **Default scope:** UPS regular season (recommended) or Total.
 4. **Watchlist storage:** area review 04 §8.6; separate decision.
