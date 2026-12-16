@@ -33,7 +33,11 @@ Issue #1739. Prepared 2026-12-15. **Proposal for Keith's review.**
     - the owner's score shown once;
     - My Matchups stays the default in the playoffs;
     - one scoreboard table carries both head-to-head and All-Play.
-  - Game Day remains under visual review; Players is next.
+  - Game Day remains under visual review.
+- **Game Day visual review (2026-12-16):**
+  - Functional direction accepted, with Option B (your score once).
+  - Refinements are retained for the targeted cycle.
+  - [Players](area_reviews/04_players.md) has started with a relationship map. Recommendation: one shared player table and one Compare across Players and Statistics, and one shared profile everywhere.
 
 ---
 

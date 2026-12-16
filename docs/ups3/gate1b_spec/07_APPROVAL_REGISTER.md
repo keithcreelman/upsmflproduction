@@ -86,8 +86,8 @@ Suggestions are not turned into requirements automatically. Keith decides.
 | 0 | Navigation and site structure | Agreed 2026-12-16 | Document 1, [area review 00](area_reviews/00_navigation_and_site_structure.md) | Private study, 2026-12-16 | Finding a familiar MFL page | **Approved as the working baseline** (2026-12-16), refined in each page review |
 | 1 | Home | [Area review 01](area_reviews/01_home.md), with the review response in §11 | Document 2 §1 | Private study, 2026-12-16, plus four screenshots for independent visual review | Sunday-morning in-season check | **Conceptual structure accepted for continued refinement (2026-12-16); editorial lead rule settled. Independent visual review 2026-12-16: overcorrected, so **targeted visual refinement required** (spotlight, editorial, matchup identity, pulse detail; see §13); final visual approval pending** |
 | 2 | Front Office | [Area review 02](area_reviews/02_front_office.md), with the review response in §12 | Document 2 §2 | Private focused study, 2026-12-16 (six frames, Dark and Light) | Extension (J3) | **Roster design and functional structure accepted as the working visual foundation (2026-12-16 visual review). Corrections required: contract-preview season and years, subtotal reconciliation, all groups expanded, slide-over usability, Light gold contrast (§13)** |
-| 3 | Game Day | [Area review 03](area_reviews/03_game_day.md) | Document 2 §3 | Canvas boards v2 (Dark, Light, High Contrast); focused study to follow | Lineup (J1), Sunday scores (J2) | **Under visual review.** Working direction 2026-12-16: inline lineup editing on My Matchups (one editor shared with the Lineup tab); taxi tab replaced by Front Office's promotion sheet opened in context. Owner score shown once (revises Document 2 §3); My Matchups stays default in playoffs |
-| 4 | Players | — | Document 2 §4 | Studies 3, R1B | — | Undecided |
+| 3 | Game Day | [Area review 03](area_reviews/03_game_day.md) | Document 2 §3 | Canvas boards v2 (Dark, Light, High Contrast); focused study to follow | Lineup (J1), Sunday scores (J2) | **Under visual review.** Working direction 2026-12-16: inline lineup editing on My Matchups (one editor shared with the Lineup tab); taxi tab replaced by Front Office's promotion sheet opened in context. Owner score shown once (revises Document 2 §3); My Matchups stays default in playoffs . **Functional direction accepted 2026-12-16** (Option B, playoff default, shared editor, contextual promotion, scoreboard + By game, compact ticker); final visual pending the refinement cycle (03 §12) |
+| 4 | Players | [Area review 04](area_reviews/04_players.md) | Document 2 §4 | Studies 3, R1B; study after §3 ruling | Find a player, compare, shortlist | **In review: relationships first.** Recommendation: Players and Statistics share one table and one Compare; the shared profile (exists) opens everywhere |
 | 5 | Market | — | Document 2 §5 | Studies R5A, R5B | Bids (J7), trade (J9) | Undecided |
 | 6 | Rookie Draft | — | Document 2 §6 | Studies 6A–C, R3 | J11 | Undecided |
 | 7 | Free Agent Auction | — | Document 2 §7 | Studies 5A–C, R2 | J10 | Undecided |
@@ -155,3 +155,18 @@ Recorded from the independent review of the ten exported screens. They come back
 - specific action labels;
 - request detail where a receipt never reads as applied;
 - Light gold darkened to #875800 (4.42 fails AA).
+
+**Game Day** ([area review 03 §12](area_reviews/03_game_day.md)), retained 2026-12-16:
+- one shared calculation for every total;
+- lock state derived from kickoff;
+- separate Scored, Projected remaining and Projected final columns;
+- official vs unsaved lineup labeled;
+- per-change swap deadline;
+- on-screen sample and replay badges;
+- default lineup columns capped at four, with the slot picker as the comparison;
+- opponent lineup visibility to verify;
+- promotion sheet content;
+- postgame substitutions per matchup;
+- a sports bracket with a placement strip;
+- the scoreboard alignment defect and written-out results;
+- character through scoreboard type, marks and margin color.

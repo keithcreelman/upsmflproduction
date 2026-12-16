@@ -202,3 +202,151 @@ Week 15 kickoffs and projections, the bench list, the live mid-game values and t
 - Inline editing and contextual taxi promotion are the working direction.
 - D3 and the contract execution policies are unchanged.
 - Players is next.
+
+---
+
+## 12. Independent visual review of the study · 2026-12-16
+
+**Rulings (Keith):**
+- **Option B is approved:** the owner's score is shown once, with opponents beside it.
+- Also kept:
+  - My Matchups as the default in the playoffs;
+  - the shared lineup editor;
+  - contextual taxi promotion through Front Office's sheet;
+  - the combined scoreboard plus By game;
+  - the compact ticker;
+  - Light and Dark themes.
+- Game Day's **functional direction is accepted**. Final visual approval waits for the targeted refinement cycle, together with Home and Front Office.
+
+### 12.1 Errors in my study (acknowledged)
+
+| Error | Cause | Correction |
+|---|---|---|
+| Week 15 projections sum to **189.4**; the header said 199.4 | My arithmetic, typed by hand | Every total comes from one shared calculation over the rows it summarizes. The study will compute its header from its own rows |
+| Week 13 "updated 4:41 PM" while 4:05 and 4:25 players were still swappable | Inconsistent sample time | Lock state is derived from kickoff and the "as of" time, never typed. A player whose game has started is Locked |
+| Actual and projected points shared one column, distinguished by italics | Design shortcut | Separate columns: **Scored**, **Projected remaining**, **Projected final** (= scored + remaining) |
+| The Week 14 swap showed the next lineup lock, not that swap's deadline | Missing state | Each staged change carries its own deadline: the **earlier kickoff of the two players involved**. Mumpfield ↔ Washington: "Save before Sun 4:25 PM" |
+| Sample and replay values were labeled only in the notes | Study convention | A badge on the frame itself: "Replay" or "Sample values" |
+
+### 12.2 Five states, kept distinct
+
+| State | Where it shows | Label |
+|---|---|---|
+| Points scored | Scored column; owner score | "Scored" |
+| Projected remaining | Its own column | "MFL estimate" |
+| Projected final | Header | Always for the **official submitted lineup** |
+| Official submitted lineup | The table by default | "Submitted 9:12 PM" |
+| Unsaved proposed lineup | Changed rows plus the unsaved bar | "If saved: 152.8". Never replaces the official projection without that label |
+
+**Before submission**, the editor re-checks every staged change against live lock state and eligibility, and refuses any change whose player has started.
+
+**Still to confirm before build:**
+- the league's display time zone (MFL league setting);
+- lock behavior for postponed games;
+- the refresh interval and freshness source;
+- opponent player status feed;
+- **whether MFL shows an opponent's lineup before kickoff** (see §12.3).
+
+### 12.3 Lineup information: what is default, and my challenge
+
+Everything below applies equally to QB, RB, WR, TE, K, P, DL, LB and DB.
+
+| Information | Default | Optional column | In the slot picker | Note |
+|---|---|---|---|---|
+| Kickoff / lock state, NFL opponent | ✓ (one column: "at SFO · Sun 4:25") | | ✓ | |
+| Injury status | ✓ (flag beside the name) | | ✓ | MFL's injury export keeps lapsed designations; game status needs the date check already used elsewhere |
+| Weekly projection | ✓ | | ✓ | **Verify MFL projection coverage for IDP, K and P first.** Where none exists, show "—", never 0 |
+| Season points per game | ✓ | | ✓ | Games played only |
+| Recent points per game (last 4 played) | | ✓ | ✓ | Counts games played, so a one-game player can't top it (the Market lesson) |
+| Positional rank | | ✓ | ✓ | |
+| Opponent strength vs position | | | | **Not shown until validated.** No approved method exists, and for IDP it means the opposing offense. A poor matchup number is worse than none |
+
+**My challenge:**
+- **Four default columns across 18 rows plus an opponent column is the ceiling.** More turns the lineup back into a spreadsheet.
+- **The comparison owners need happens in the slot picker.** It lists every eligible bench player with the same columns side by side. That *is* the contextual comparison, so no separate compare feature is needed in Game Day.
+- **Research without losing context:** every name opens the shared player slide-over, and the full page is one link away. Closing it returns focus to the row.
+- **The normal state** shows the full bench below the starters, expandable, with no picker open. The next study will show this.
+
+**Opponent lineup before kickoff:**
+- Show the opponent's **submitted** lineup and projection only if MFL makes it visible before kickoff. Some leagues hide it until lock, and we must not expose more than MFL does.
+- If MFL hides it, the opponent side shows "Lineup hidden until kickoff" and the projection uses their best projected lineup, labeled as such. **This is to be verified against the live league setting.**
+
+### 12.4 Taxi promotion sheet: required content
+
+The sheet shows:
+- **Kind:** a temporary call-up (activations used / 3) or a permanent promotion. Permanent applies on the 4th activation, or through MYAC, an extension or a restructure (canon taxi rules).
+- **Remaining activations.**
+- **Active roster:** limit and resulting count.
+- **Cap:** impact this season and resulting room, from the server.
+- **Eligibility:** whether he is still taxi-eligible, and the deadline (his kickoff).
+- **Result:** Applied, Recorded for commissioner, or Not confirmed (the five-outcome set).
+
+Two further rules:
+- **Promotion never starts him.** He lands on the bench; starting him is a separate, staged lineup change.
+- The sheet says: "**Discarding lineup changes later does not undo this promotion.**"
+
+### 12.5 Postgame: show the substitutions
+
+The hindsight review lists **the swaps** that produce MFL's best lineup. Each swap shows:
+- the starter and his points;
+- the eligible replacement and his points;
+- the slot;
+- the net gain.
+
+Then a line **per scheduled matchup**, for example: "vs Gride: 187.8 → 208.7, L → W".
+
+The swap list comes from comparing MFL's optimal flags with the actual starters, with each change assigned to a valid slot under canon §B4. Before display, a check confirms the result uses only eligible, active players (no taxi or IR). If MFL's optimal ever disagrees with that check, the review is withheld for that week, not shown.
+
+The hindsight label stays.
+
+### 12.6 Playoffs: a proper bracket
+
+**Layout:**
+- A sports bracket for each side: franchise marks, seeds, byes, connector lines showing advancement, scores on finished games, and my path highlighted.
+- **Both brackets have equal weight.**
+- The placement games (1.05/1.06, 1.07/1.08, and the remaining placements) sit in a compact **"Placement games" strip under each bracket**, not inside it, so the main bracket stays a clean tree.
+
+Four kinds of information, kept visually distinct:
+
+| Kind | Treatment |
+|---|---|
+| Confirmed game result | Score; winner advances on the line |
+| Conditional draft outcome | "If Gride wins: 1.01–1.04 · if loses: 1.05 or 1.06", labeled "by the bracket rule" |
+| Actual recorded draft order | Shown only once MFL records it ("Recorded by MFL") |
+| Original franchise vs current owner | "Gride's 1st · owned by Real Deal Creel" |
+
+Nothing is shown as definitive until the two bracket sources agree. This remains a backend fix first.
+
+### 12.7 Scoreboard
+
+- **Defect to fix:** the Real Deal Creel row was misaligned with the headers.
+- **Changes:**
+  - one row structure for every team;
+  - mark and name inline, with the rank column tightened;
+  - scheduled results written out ("W vs CBP · L vs Gride · L vs Blake Bombers"), with abbreviations only in the narrow layout and a tooltip there.
+- **Live:** "Leading" and "Trailing" in outline style, distinct from final W/L in solid style.
+- By game stays.
+
+### 12.8 Design personality
+
+Game Day's character should come from live competition, not decoration:
+- the condensed scoreboard numerals as the largest type on the page;
+- franchise marks on every team reference;
+- margin color (lead green, deficit red) as the main color signal;
+- the lock clock: kickoff, then Locked, as the visible rhythm of a Sunday;
+- player headshots only where one player is the subject (the slide-over and the "Still to play" rail), not in the 18-row table.
+
+The same restraint applies to every area. Each gets its character from what it is for:
+
+| Area | Character |
+|---|---|
+| Front Office | Ledger precision |
+| Game Day | Scoreboard |
+| Players | Scouting card |
+| Statistics | Research desk |
+| Auction and Draft | Event clock |
+
+### 12.9 Status
+
+- These refinements are **recorded for the targeted refinement cycle**.
+- The Game Day study is not rebuilt now, so Players isn't delayed.
