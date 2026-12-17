@@ -393,6 +393,42 @@ Forfeited picks also appear in Draft Picks. Only the owner's own rulings are sho
 42. **Privacy (browser-local):** plans never leave the device. No league, commissioner, feed, export or Discord path can read them. The in-workspace privacy statement says so, with its limits (§12.6.9).
 43. **Server storage gate:** no server-stored plan ships until access controls, audit, owner notification, deletion and verification tests are approved, and the published privacy statement matches what is technically true.
 
+**Launch acceptance: Front Office visual direction (R03-7, Keith 2026-12-17).**
+44. **Header:** one structure on every Front Office tab, adapting to the season and league phase.
+    - Counted contract salary, total cap commitments and available room are distinct.
+    - Unreconciled future figures read Provisional.
+    - The cap reconciliation opens from the header.
+    - No season-specific text survives into another phase.
+45. **Money:**
+    - $K for summaries; exact dollars for executable and detailed amounts.
+    - Fractional thousands are kept where meaningful, and exact values are reachable.
+    - Calculations, sorting, comparisons and eligibility use unrounded values, except where a league rule rounds. That rounding shows as its own reconciliation line.
+    - Unknown, unavailable and unverified amounts are never zero.
+46. **Labels:**
+    - Provenance (Actual, Calculated, Hypothetical) is separate from status (Provisional, Not verified), and a figure can carry both.
+    - Dates read Official, Calculated, Provisional or Not configured.
+    - A status that applies to a whole section is stated once.
+    - No status relies on color alone.
+47. **Contract Actions:** no "My requests" tab. Overview, Needs You and Activity & History together show:
+    - held commissioner requests;
+    - recorded but unlocked decisions;
+    - transactions awaiting verification;
+    - failed or declined transactions;
+    - completed transactions with receipts.
+
+    No routine commissioner approval returns.
+48. **Layout:** Comfortable and Compact density, remembered per user.
+    - Sticky table headers.
+    - Filters, selections and scroll position are kept when a side panel opens or closes.
+    - No stacked modals.
+    - Layouts are checked at 1024, 1280, 1440, 1920 and 2560 px, and wide screens add useful workspace rather than stretching.
+49. **Accessibility:**
+    - keyboard navigation and focus management are verified;
+    - contrast is measured in Dark, Light and High Contrast;
+    - status is recognizable without color.
+
+    Static studies don't count as this verification.
+
 **Launch acceptance: roster filters and cut costs (R03-4, Keith 2026-12-17).**
 26. **One engine:** Desktop 2.0, Mobile 2.0, Cap Plan, the Roster Workbench's successor, the contract offseason views and commissioner tools all price cuts with the server's one calculation. Page-side fallbacks are removed once parity is shown.
 27. **Parity suite:** the engine is validated on veteran, rookie, tag, front- and back-loaded, extended and restructured contracts; taxi eligibility and its historical exceptions; IR; sub-$5K and the $1K rule; earned-out guarantees; season and auction boundaries; grandfathered exceptions; and aggregate rounding. One roster is a sample, not proof.
@@ -1339,7 +1375,7 @@ Financial comparison and roster construction work together, not as separate tabl
 - P28 dependencies, P29 visual refinements, P30 server-storage privacy gate, P31 the floor rule question.
 - Routing note to TEST ENV (`r036_offseason_routing_2026-12-17.md`, private). It covers TEST ENV, the security workstream, Advanced Analytics and xFP.
 
-### 12.7 R03-7 · Front Office visual direction (in review, 2026-12-17)
+### 12.7 R03-7 · Front Office visual direction (**fully approved 2026-12-17**, §12.7.1)
 This replaces §10's R03-7. Not a new design cycle: it fixes one visual language for Front Office from the 35 R03 frames, and corrects the inconsistencies those frames show.
 
 **1. What we are deciding.** Whether the approved Front Office frames are the working visual foundation, and which shared rules make every tab look and read the same. Final visual approval stays with the whole-product consistency review (P5).
@@ -1378,10 +1414,75 @@ This replaces §10's R03-7. Not a new design cycle: it fixes one visual language
 - a contact sheet of the 35 frames;
 - the visual-language panel in Dark, Light and High Contrast.
 
-**7. Questions for Keith** (all together):
+**7. Questions for Keith** (answered 2026-12-17, §12.7.1):
 1. V1 working foundation?
 2. V2 one header strip?
 3. V3 money rule?
 4. V4 provenance vocabulary?
 5. V5 sub-tabs without "My requests"?
 6. V6 layout and themes?
+
+#### 12.7.1 Ruling (Keith, 2026-12-17): all six fully approved
+These include ChatGPT's refinements and the qualifications in my reply.
+
+| Decision | Ruling |
+|---|---|
+| V1 Visual foundation | Approved, with all recorded corrections. No new comprehensive cycle. Information-dense; the Identity Studio's franchise identities come in when approved. Final approval in P5 |
+| V2 Header | Approved: one structure that adapts to season and phase; reconciliation reachable; salary, commitments and room distinct; provisional labeling; identity without losing workspace; nothing stale carried across phases |
+| V3 Money | Approved: abbreviated summaries, exact executable and detail amounts; unrounded except where a rule rounds, with that rounding shown separately; never zero for unknown |
+| V4 Labels | Approved: provenance separate from status; no unnecessary badges; never color alone |
+| V5 Contract Actions tabs | Approved: "My requests" removed, all visibility kept (acceptance 47); no routine commissioner approval |
+| V6 Layout and themes | Approved, with the requirements in acceptance 48–49 |
+
+**P31, the salary floor: parked.** No rule change is approved, and current calculation behavior is preserved. P31 keeps five questions together:
+1. cut penalties;
+2. retained trade salary and other adjustments;
+3. IR at full or reduced value toward reaching the floor;
+4. when the floor must be met, and whether touching it once is enough;
+5. enforcement and consequences.
+
+The evidence is preserved, and approximate snapshots are not compliance findings. Any future change needs its own ruling and never changes past results. Routed through TEST ENV.
+
+**Privacy architecture: carried forward.** All R03-6 requirements stand. Owner-key client-side encryption is the preferred direction to **investigate**, not an approved implementation. Release fingerprints are transparency, not proof. The privacy statement is mandatory before any server storage. Browser-local planning remains the launch direction.
+
+**Cut-timing gap: recorded (P32).**
+- **Rule:** the first window ends at Roster Lock (the Wednesday before the auction), and the next window starts at the auction start, so the days in between aren't covered.
+- **Current server behavior:** `_dropPenaltyCapSeason` uses the auction start as the boundary, so it charges that gap to the current season.
+- The wording is reconciled through TEST ENV. The financial engine is unchanged.
+- Still open: verifying which season a January drop before the roll-forward is recorded under.
+
+#### 12.7.2 Gate 1A capabilities assigned to Front Office: dispositions
+Every Front Office row from the cross-check ([01_GATE1A_CROSSCHECK.md](01_GATE1A_CROSSCHECK.md)) now has an approved disposition or an explicit tracker.
+
+| Row | Capability | Disposition |
+|---|---|---|
+| B8 | Game Day taxi tab | Consolidated into the Front Office promotion sheet (ruled 2026-12-16) |
+| B10d | Owner "my violations" | **Approved:** Adjustments & Penalties, league rulings (R03-3) |
+| B11 | Forfeited picks | **Approved:** Draft Picks obligations (R03-3) |
+| B12 | Rosters, filters, column sets | **Approved:** R03-4 filters and quick views |
+| B13 | Player slide-over | Shared profile, tracked in **R05 Players** |
+| B14 | Cap Planning | **Approved:** Cap Plan and Offseason (R03-6) |
+| B15–B18, B20 | Extensions, MYM, MYAC, restructures, rookie option | **Approved:** direct execution (R03-1) |
+| B19 | Tag / untag | **Approved:** choose-then-lock (R03-2) |
+| B21 | Salary Adjustments ledger | **Approved:** Adjustments & Penalties (R03-3). The "Player Unknown" fix is tracked (P22, #1502) |
+| B22 | Contract log and audit | **Approved:** Activity & History and receipts (R03-1, R03-7 V5) |
+| B23 | Drop with penalty preview | **Approved:** one engine and the timing panel (R03-4) |
+| B24 | Bye planner | **Moved to R04 Game Day** (Keith, 2026-12-17) |
+| B25 | Glossary, rookie scale | Rules & Help, tracked in **R11** |
+| B26 | Legacy Roster Workbench | **Approved:** retirement strategy (R03-5). Retirement is a separate release (P26) |
+| B47g | Held requests | Commissioner tools. Owner visibility approved (R03-7 V5) |
+| X8 | "Open in Trade Hub" | Market, tracked in **R06** |
+| X16 | Future draft picks | **Approved:** Draft Picks (R03-3) |
+| X27 | Expiring rookies vs ERA | **Approved:** offseason decision guide (R03-6 O2) |
+| X33 | Workbench By Week / By Season | **Approved:** profile and Statistics (R03-5 Q2) |
+| X36 | Mobile Team › Performance (starter scoring by position) | **Moved to R04 Game Day** (Keith, 2026-12-17) |
+| X37 | Mobile Team › Contracts | **Approved:** R03-4 (Mobile has a single "If cut now" figure, not one per season) |
+| X49 | CCC tag tracking | **Approved:** league tag tracker (R03-2) |
+| Ambiguous | Filters unnamed; "If cut now" per season; Workbench retirement; offseason hub | **Resolved:** R03-4, R03-4, R03-5, R03-6 |
+
+#### 12.7.3 Front Office review: closed (2026-12-17)
+All seven decision groups (R03-1 to R03-7) are approved as **design requirements**. Launch acceptance items are 1–49.
+- **Carried to the whole-product consistency review (P5):** P25, P29 and R03-7 refinements (P33).
+- **Operational dependencies with TEST ENV:** P22, P24, P26, P28, P30, P31, P32.
+
+Nothing is implemented, verified, previewed or released. Settled Front Office decisions reopen only on new material evidence.
