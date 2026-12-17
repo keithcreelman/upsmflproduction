@@ -331,3 +331,29 @@ The final-day ceiling waiver comes from the commissioner's 2026-07-20 direction,
 
    Proxy maximums stay private to their owner. Public high bids are never presented as revealing another team's remaining commitments. The server revalidates every restriction before a transaction is submitted. An uncertain money transaction is never retried automatically before what happened to the original is established.
 5. **Commissioner compliance:** nomination counts alone never establish a violation. Compliance needs the roster and legal-lineup state at each day's close. The workspace keeps **verified compliance, potential violations and unresolved evidence** in separate groups, invents no fine amounts, and never labels a franchise noncompliant without sufficient evidence. Monitoring, finalization, recovery, overrides and audit records stay required.
+
+## 11. Expired Rookie Auction study v1 · 2026-12-16
+
+A private visual study (four frames) reuses the FAA command center. It replays the real 2026 ERA at **Tue May 26, 8 PM ET (nomination window 4 of 6)**, viewed as Real Deal Creel. Sources are read-only: MFL's public transactions export and the 2021–23 UPS draft results. No proxy maximums are shown, and nothing was written.
+
+**What changes from FAA, and nothing else**
+
+| Element | ERA behavior (canon §A3 and rulings) |
+|---|---|
+| Pool | The **confirmed** pool is the snapshot of players dropped at the extension deadline. Before the deadline the same table shows a **projected** pool, labeled as projected and never mixed with the snapshot. Projected players cannot be nominated. |
+| Prior rookie contract | Context only: draft slot → salary (§A1 schedule). For an off-draft rookie the salary was wiped by MFL; the study shows "—" and the reason. |
+| Nominations | One per anchored 12-hour window, optional, no fine. The six windows are shown as a strip. |
+| Opening bid and lock | $1K opening; 36-hour lock, reset on each new high bid. |
+| Eligibility | Every franchise, the original franchise included, on the same terms and with no preference (commissioner ruling, 2026-12-16). |
+| Money | The same server formula as FAA. Not rebuilt for this May replay. |
+| After a win | 1-year Vet-ERA at the bid; MYAC to 2–3 years by the September deadline; the escalator is based on the winning bid; no pre-trade extension while MYAC is open; forced retention until the summer FAA closes. |
+| Calendar | The seven events (Option C), showing 2026 actual and 2027 calculated. The 2027 dates are not published or configured. |
+
+**2026 facts the study surfaced (from MFL's log)**
+- **The pool** was 26 expired rookies, dropped as commissioner batches **Fri 5/22 between 6:35 and 6:49 AM ET**. The canon target is 00:05 ET. Canon allows the commissioner route if the scheduled job times out; why that happened in 2026 isn't known from public data.
+- **14 lots from 6 teams.** 12 of the 26 pool players were never nominated.
+- The first nomination was Mon 5/25 at 11:56 AM; the last was Wed 5/27 at 10:41 PM (window 6); the last lot resolved Fri 5/29 at 10:45 AM.
+- **Three lots went back to the original franchise:** Zach Charbonnet ($7K) and Tank Bigsby ($4K) to L.A. Looks, and Will Levis ($1K) to The Long Haulers. This is consistent with the 2026-12-16 eligibility ruling. History is not reclassified.
+- **Uncertain states** reuse FAA's. ERA adds "Pool not verified": nominations stay closed and the reason is shown.
+
+**Dependencies:** retention requirements D2/D3 (with Test Env). No new calculation was introduced.
