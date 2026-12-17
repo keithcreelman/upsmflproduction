@@ -124,7 +124,7 @@ ChatGPT challenges independently. Keith classifies each decision as fully approv
 | P10 | **Competitive fairness of acquisition information**: the boundary between information availability, owner-configured research, automated insights and proactive recommendations (including newly-dropped-player alerts) | Market (R07) and Statistics (R06) | Desktop 2.0 design, with Advanced Analytics and xFP |
 | P11 | **Watchlist-related personalized information** (My Team News, alerts) | Players (R05) and the identity/privacy review | Desktop 2.0 design |
 | P12 | **Public-access boundaries** for the signed-out Home and its datasets | Authentication and privacy review | Keith, with Test Env |
-| P13 | **Home visual refinements A–F** (R02-5) and the v3 visual evidence | Targeted revision now; final approval in the whole-product review (P5) | Desktop 2.0 design |
+| P13 | **Home visual refinements A–F** (R02-5) and the v3 visual evidence | v3 delivered 2026-12-17 (14 frames, private); final approval in the whole-product review (P5) | Desktop 2.0 design |
 | P9 | **The 14 uncovered capabilities** (R01 §17): each decided in its review; none removed by a proposed disposition | R03, R04, R05, R06, R11 | Desktop 2.0 design |
 
 ## 5. Deferred-refinement list (nothing here may be lost)

@@ -301,7 +301,16 @@ The package said the spotlight is "always second". That was imprecise: it contra
 | **Competitive fairness** | — | Agree with Keith's boundary. Two Home details also need it: the Market summary must never list unowned players, and My Team News must cover the owner's **own** players only (watchlists later, P11) | Applied in the v3 visuals |
 
 ### 12.3 Visual revision (v3)
-In preparation as a private study. It covers:
+**Delivered 2026-12-17** as a private study: 14 frames, each with data labeled actual, replay, calculated or sample.
+
+Not shown, and stated as such in the study:
+- UPS Center in the May, July and September frames, for lack of real issue dates;
+- two unknown seeds in the signed-out frame;
+- real preseason or January moves.
+
+Saved preferences, bookmarks and phase changes are covered by N9 frames 11–13.
+
+It was originally specified as: It covers:
 - every season phase;
 - signed-out Home;
 - franchise circumstances;
