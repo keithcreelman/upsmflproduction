@@ -33,7 +33,7 @@ Each package contains:
 | R03 | Front Office | Visual foundation accepted; targeted refinement v2 prepared 2026-12-17 (02 §14) | **R03-1 ruled 2026-12-17** (direct execution of every owner contract action from launch). **R03-2 fully approved 2026-12-17** (all six, with refinements; closes C1, C2 and case (a)). **R03-3 fully approved 2026-12-17** (all six, including league-wide transparency and historical reconciliation). **R03-4 fully approved 2026-12-17** (all five; delivery recommendation in §12.4.2). **R03-5 fully approved 2026-12-17** (retirement strategy only; retirement needs a separate release go). **R03-6 fully approved 2026-12-17** (with the commissioner privacy ruling). **R03-7 fully approved 2026-12-17. Front Office review CLOSED 2026-12-17** (§12.7.3; acceptance 1–49; Gate 1A dispositions §12.7.2) | [R03](R03_front_office_package.md) §12 |
 | R04 | Game Day | Functional direction accepted; targeted refinement v2 prepared 2026-12-17 (03 §13) | **G1–G6 fully approved 2026-12-17. Game Day review CLOSED** ([R04 §7–§12](R04_game_day_package.md); P34 checklist) | Closed |
 | R05 | Players | Accepted subject to refinements | **PL1–PL7 fully approved 2026-12-17. Players review CLOSED** ([R05 §7–§15](R05_players_package.md); P40 checklist; parity matrix §11) | Closed |
-| R06 | Statistics | Accepted as the working foundation (V2) | **Package delivered 2026-12-17** ([R06](R06_statistics_package.md)): ST1–ST7 | Open |
+| R06 | Statistics | Accepted as the working foundation (V2) | **ST1–ST7 fully approved 2026-12-17. Statistics review CLOSED** ([R06 §8–§16](R06_statistics_package.md); P47; escalation §9.1) | Closed |
 | R07 | Market | Accepted as a working foundation (V2) | Not reviewed | To prepare |
 | R08 | Free Agent Auction + Expired Rookie Auction | FAA first pass done; ERA accepted as a working foundation | Not reviewed | To prepare |
 | R09 | Rookie Draft | First pass done; requirements recorded | Not reviewed | To prepare |
@@ -190,6 +190,12 @@ Design approval only. Record: [R03 §12.6](R03_front_office_package.md).
 
 **The Front Office review is closed**: R03-1 to R03-7 are approved as design requirements. Record: [R03 §12.7](R03_front_office_package.md).
 
+**R06 · Statistics (Keith, 2026-12-17): ST1–ST7 fully approved, with ChatGPT's refinements.**
+- **Approved:** ST1 architecture; ST2 periods and history; ST3 "distribute the reports, centralize discovery"; ST6 cleared sources and no grandfathering; ST7 one statistical truth.
+- **Approved as directions only:** ST4 (elite / starter / dud; validation required, no live change) and ST5 (six value dimensions; no formulas approved).
+
+**The Statistics review is closed.** Record: [R06 §8–§16](R06_statistics_package.md).
+
 **R05 · Players (Keith, 2026-12-17): all seven fully approved, with ChatGPT's refinements.** Players becomes the UPS dynasty scouting headquarters.
 
 | Group | Ruling |
@@ -229,7 +235,7 @@ ChatGPT challenges independently. Keith classifies each decision as fully approv
 ## 4b. Parking lot (requirements that must not be lost)
 | # | Item | Trigger / due | Owner |
 |---|---|---|---|
-| P1 | **Historical reporting architecture**: whether League › History is the right home for archives vs analytical research vs structured or customizable reports | Before the Statistics (R06) and League (R10) formal reviews | Desktop 2.0 design, with Advanced Analytics and xFP |
+| P1 | **Historical reporting architecture**: whether League › History is the right home for archives vs analytical research vs structured or customizable reports | Before the Statistics (R06) and League (R10) formal reviews | **Direction resolved by R06 ST3** (2026-12-17); League specifics stay open for R10 |
 | P2 | **Reporting inventory**: existing, proposed and data-supported reports, with audiences, purposes, dependencies and possible locations | Before R06 and R10 | Desktop 2.0 design; coordinate with #1759, #1758 |
 | P3 | **N9 visual evidence**: a numbered, captioned sequence through the year (15 frames) | **Delivered 2026-12-17** (15 frames, private; each labels real vs sample data). Frames 14–15 show the R02-1 proposal, not a ruling | Desktop 2.0 design |
 | P4 | **UPS Bot exploration**: inventory, architecture, data, authentication, accuracy, limitations and integration options. Informational only; no competing bot, no implementation | Inventory done 2026-12-17 ([P4](P4_ups_bot_investigation.md)); decided in R11 | Desktop 2.0 design; operational items via Test Env |
@@ -285,6 +291,7 @@ ChatGPT challenges independently. Keith classifies each decision as fully approv
 | P37 | **Hypothetical bye roster simulator** (model adding or removing players and see coverage change; reuses the private-plan principles and the shared engine). Launch feasibility assessed; otherwise an enhancement | Feasibility before launch | Desktop 2.0 design; TEST ENV |
 | P38 | **Advanced analytical lineup recommendations** (upside, matchup strength, xFP). Kept separate from Optimal | After the xFP and Advanced Analytics gates | Advanced Analytics; xFP |
 | P39 | **Game Day visual refinements:** franchise identity, matchup score presentation, actual vs projected, live indicators, brackets, compact lineup tables, positional strengths, less dashboard styling. "Football command center" | Whole-product consistency review (P5) | Desktop 2.0 design |
+| P47 | **Statistics acceptance framework** (R06 §10: 46 checks, classed M / G / S). **Not authorized for implementation** | Before launch | TEST ENV; Advanced Analytics; xFP; Infrastructure |
 | P40 | **Players acceptance checklist** (R05 §10, groups A–G; mandatory vs staged). **Not authorized for implementation** | Before launch | TEST ENV; Mobile 2.0; Statistics |
 | P41 | **Owner-private cross-device watchlist sync.** Needs the seven PL5 prerequisites | After P42 and P30 | Identity and security workstreams via TEST ENV |
 | P42 | **Individual owner identity and co-owner authorization** (the site sees only the franchise today, AR04 §8.6a). Shared by P41 and P30; not a separate watchlist identity project | Investigation | TEST ENV; security |

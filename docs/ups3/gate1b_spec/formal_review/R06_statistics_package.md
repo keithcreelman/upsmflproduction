@@ -1,4 +1,4 @@
-# R06 · Statistics: formal review package
+# R06 · Statistics: formal review package (**fully approved and CLOSED 2026-12-17**, §8–§16)
 
 UPS Desktop 2.0 (#1739), Gate 1B formal review, 2026-12-17. **This package approves nothing.** Gate 1C, Gate 2, implementation, merging and deployment are not authorized. PR #1754 stays unmerged.
 
@@ -91,7 +91,7 @@ From the other formal reviews:
 | X33 | Drawer By Week / By Season | Drawer plus profile Performance (ST1) |
 | X46 | Saved views and custom columns | Settings › Saved views (ST1) |
 
-## 7. Questions for Keith (all together)
+## 7. Questions for Keith (answered 2026-12-17, §8)
 1. **ST1:** The Workbench evolved, with Records and Methods added, and Browse vs research as described?
 2. **ST2:** Periods as listed, with playoff-inclusive periods marked incomplete until #1307?
 3. **ST3:** Placing reports by question: players → Statistics, franchises and league → League (R10), my contracts → Front Office?
@@ -99,3 +99,211 @@ From the other formal reviews:
 5. **ST5:** Advanced analytics shown only when approved, with xFP, valuation and the injury index placed as described?
 6. **ST6:** Desktop 2.0 Statistics launches only cleared sources, holding Vegas and the uncleared ADP sources even though today's product shows them?
 7. **ST7:** The same definitions on both devices, Mobile boards kept, verified by a parity matrix and fixtures?
+
+## 8. Ruling (Keith, 2026-12-17): ST1–ST7 fully approved, with ChatGPT's refinements
+These are the controlling R06 design requirements. They supersede conflicting preliminary recommendations, including parts of §2. **They do not authorize** implementation, production changes, merges, deployments, subscriptions, or final approval of any unvalidated methodology.
+
+| Group | Ruling (summary; Keith's full text governs) |
+|---|---|
+| ST1 Architecture | **Statistics is the evolved Workbench, the UPS research environment.**<br>**Views:** Player Stats, Trends, Value, Points Against, ADP, Vegas, Pace, Schedule, Records and Methods, subject to source permissions; secondary destinations are grouped rather than crowded.<br>**Research tools:** all nine positions with position columns; configurable columns, order, size, sort, numeric filters and periods; standard presets plus **private, browser-local** saved configurations (sync is gated); fixed vs rolling periods kept distinct; research state preserved across profile, Compare and Watchlist; exports evaluated against permissions; curated Records with evidence and coverage.<br>**Methods** is the authoritative owner-facing explanation.<br>**Build:** ranks use the complete eligible population; reuse precomputed datasets and services; the V4 visual foundation stays |
+| ST2 Periods and history | **Periods:** Regular Season, UPS Playoffs, Full UPS Season, Recent N games, Recent N weeks, custom ranges, selected seasons and equivalent-period comparisons.<br>**Measures:** games ≠ weeks; PPG uses the games denominator; points per week is separate. MFL score weeks stay the interim method. Zeros and negatives are preserved; missing ≠ zero or bye.<br>**#1307:** coverage is assessed per season and per metric; incomplete totals are marked; no definitive record claims when incomplete candidates could change the result; verified equivalent periods are compared. A complete backfill is not a launch requirement if the affected statistics are identified or withheld.<br>**Scoring:** historical scoring is authoritative (rules, eligibility, slots, boundaries, corrections). Normalized scoring is research only and never rewrites history. Age and career-stage work may be staged.<br>**Production splits:** total, while rostered, starting contribution, bench and unrostered are distinct; deduplicated across multiple opponents; correction traceability kept; no new reconciliation engine |
+| ST3 Historical reporting | **"Distribute the reports, centralize their discovery."**<br>**Catalog:** League › History › Reports is the central searchable catalog (final navigation in R10).<br>**Canonical destinations:** player research and records → Statistics; individual history → Profile › History; franchise and league → League; personal contracts and cap → Front Office; league transactions → League; draft history → Rookie Draft; FAA and ERA → Auctions; acquisition efficiency → Statistics › Value.<br>**Rules:** one canonical implementation with contextual entry points; a lightweight report registry; the full #1619 inventory reconciled; no duplicate reports, engines or datasets; private owner research is never reported publicly.<br>P1/P2 direction is resolved; League details wait for R10 |
+| ST4 Elite / starter / dud | **Approved as a direction and a validation requirement only. No live metric changes.**<br>**Tiers:** four exclusive tiers (Elite; Starter-level excluding elite; Below starter excluding duds; Dud) plus a cumulative starter-or-better measure. Narrowly missing the line ≠ a dud.<br>**Starting demand** (observed) is validated against slots, flex use, vacancies, history, eligibility, byes, deduplication and an optimal-allocation benchmark.<br>**Thresholds:** elite tests top-third vs top-25% and others; dud tests magnitude-based options; nothing is approved yet.<br>**Measures:** required, with exclusive vs cumulative kept distinct.<br>**Process:** route through Advanced Analytics, return with comparative results, then a separate ruling; shared services and fixtures follow approval |
+| ST5 Advanced analytics | **A framework of six value dimensions; no composite score.**<br>- Points per $1K stays descriptive.<br>- PAR is validated under #1759 against alternative replacement benchmarks, at decision-point availability.<br>- Winning contribution: All-Play first; counterfactual ≠ predictive; non-additivity is handled.<br>- Contract economics come only from Front Office services.<br>- Acquisition ROI avoids hindsight.<br>- xFP stays unavailable until publication approval; no competing model.<br>- Injury Impact is approved as a descriptive direction; the Injury Luck Index is separately validated. Placement: Players / Statistics / League.<br>- Dynasty valuation reuses existing workstreams.<br>No final formulas are approved. Advanced Analytics must not block launch |
+| ST6 Coverage and rights | Launch with cleared sources only.<br>**Statuses:** four internal attributes (availability, calculation integrity, source permission, publication decision); owners see simplified states, with detail in Methods and the registry. Missing ≠ 0.<br>**Coverage:** all nine positions; the inventory is a research target, not a launch commitment.<br>**Defects:** #1756 (four items), #1307, #1757, #1759, each fixed once at the source.<br>**Registry:** #1757 is extended (providers, channels, datasets, terms, storage, internal vs display vs public vs exports vs AI or Discord, derived outputs, surfaces, evidence and dates). No source is newly cleared.<br>**Existing product: no automatic grandfathering.** Functionality is preserved during review except where material exposure needs prompt escalation and containment planning. No silent removal; no known rights problem kept for parity. No cleanup, removal, purchase or subscription.<br>**Data integrity:** freshness shown; last verified snapshots with age; stale research never overrides transaction or lineup safeguards |
+| ST7 Consistency | **Identical statistical truth, not identical layouts.**<br>- **Shared foundation:** scoring, games, periods, ranks, minimums, approved definitions, xFP version, financials, identity, corrections, missing data, permissions.<br>- **Mobile:** boards and workflows kept; every capability gets a disposition.<br>- **Testing:** independent fixtures, extended.<br>- **Performance:** validated against the real baseline, with no arbitrary targets.<br>- **Privacy:** browser-local saved research, isolated across commissioner franchise switching.<br>- **Visual:** V4 stays the foundation and goes to the consistency review |
+
+## 9. Response: contradictions, feasibility and evidence
+1. **ESCALATION: existing-product rights exposure (ST6), for commissioner review.**
+   - The live desktop Workbench fetches `pff_separation_2025.json` (the "Route Separation (PFF '25)" column group, commit 0aa57b47) from the public GitHub Pages site. The file sits in this public repository.
+   - The source ruling holds PFF-labeled data until rights are confirmed. #1757 item 8 already lists "the status of the existing PFF-labeled files" as Keith's decision.
+   - Under ST6 ("no known rights problem kept for parity"; "material exposure requires prompt escalation and containment planning"), this is the case that ruling describes.
+   - **Proposed resolution, for Keith:** TEST ENV prepares a containment plan through #1757 (options: stop displaying the column group, stop hosting the file, or confirm rights). Nothing is removed until Keith decides.
+   - **Nothing was changed.**
+2. **Study correction (ST4: "multiple bye designations").** The R06 frame 3 strip marked every week without an MFL score row as "B".
+   - Jahmyr Gibbs showed "B" in Week 6 (Detroit's real bye) **and** Week 14. Week 14 is a week with no MFL score row, not a bye.
+   - Corrected: "B" now comes only from the NFL bye week, and "—" means no MFL score row (neither a bye nor a zero). The frame and the private artifact were regenerated.
+   - The elite, starter and dud counts were unaffected, because they only count weeks with a score.
+   - This is the ST2 rule "missing ≠ bye" in practice, and P47 #35 covers it.
+3. **The legacy Workbench shows xFP today.** It fetches `nfl_xfp_2025.json` and `xfp_reliability.json`. Desktop 2.0 withholds xFP until publication approval (ST5), so this is a **withheld** capability, not a removed one; production is unchanged. Its source (ffopportunity, GPL-3.0) was verified in #1757, but display is not approved.
+4. **ST2 "production while rostered" and "starting contribution"** need historical roster and lineup records. #1307 notes that 2012–2019 `src_weekly` rows are all status `fa`, so the roster attribution is missing.
+   - Franchise-contribution history for those seasons must come from MFL weekly results, which list starters per franchise, or be marked unavailable.
+   - This is a feasibility constraint, not a conflict.
+5. **ST3's central catalog vs one home per report:** compatible. The catalog is discovery only; each report keeps one canonical implementation. No conflict with #1619, which proposed one data layer.
+6. **No other contradiction** with canon, approved decisions or the implementation was found.
+
+## 10. P47: consolidated Statistics acceptance framework (46 checks)
+**Classes:**
+- **M** = mandatory launch foundation;
+- **G** = separately gated (its own approval or dependency);
+- **S** = may be staged.
+
+These are acceptance requirements, not completed tests.
+
+**A. Architecture and functionality**
+
+| # | Check | Class | Reconciled with |
+|---|---|---|---|
+| 1 | Evolved Workbench | M | ST1; AR05 §1–2 |
+| 2 | Configurable position-specific research | M | ST1; AR05 §8.4 |
+| 3 | Shared Compare and profile services | M | R05 PL2, PL4 |
+| 4 | Records and Methods | M (Methods) / S (Records beyond verified periods) | ST1, ST2 |
+| 5 | Saved research configurations (browser-local) | M | ST1; R05 PL5 privacy |
+| 6 | Legacy capability reconciliation | M | §11 |
+
+**B. Historical scoring and reporting periods**
+
+| # | Check | Class | Reconciled with |
+|---|---|---|---|
+| 7 | Regular season, playoffs and full season | M | ST2; R05 PL6 |
+| 8 | Games vs weeks | M | ST2 |
+| 9 | Equivalent-period comparisons | M | ST2; AR05 §8.2 |
+| 10 | Season-specific historical coverage | M | #1307 |
+| 11 | Scoring-era metadata | M | MFL rules export |
+| 12 | Player production vs franchise contribution | M (definitions) / S (pre-2020 attribution, §9.4) | ST2 |
+| 13 | Correction traceability | M | ST2 |
+
+**C. Historical reporting library**
+
+| # | Check | Class | Reconciled with |
+|---|---|---|---|
+| 14 | #1619 inventory reconciliation | M | §12 |
+| 15 | Canonical destinations | M | ST3 |
+| 16 | Central searchable catalog | G (R10 navigation) | ST3 |
+| 17 | Contextual entry points | M | ST3 |
+| 18 | Coverage and access controls | M | ST3; R11 commissioner-only |
+
+**D. Performance methodology**
+
+| # | Check | Class | Reconciled with |
+|---|---|---|---|
+| 19 | Approved games-played foundation | M | AR05 §13.2 |
+| 20 | All-nine-position validation | M | ST4 |
+| 21 | Historical positional demand | G | ST4; #1759 |
+| 22 | Four-tier investigation | G | ST4 |
+| 23 | Elite and dud thresholds | G | ST4 |
+| 24 | Consistency measures (median, SD, percentiles) | M (descriptive) | ST4 |
+| 25 | Separate approval before replacing Boom%/Bust% | G | ST4 |
+
+**E. Advanced analytics**
+
+| # | Check | Class | Reconciled with |
+|---|---|---|---|
+| 26 | Authoritative financial inputs | M | ST5; R03 FO model |
+| 27 | Descriptive salary efficiency | M | ST5; AR05 §11 |
+| 28 | Replacement-level validation | G | #1759 |
+| 29 | Winning contribution validation | G | #1759; R04 G4 |
+| 30 | Injury Impact investigation | G | ST5 |
+| 31 | xFP approval gates | G | #1758 |
+| 32 | Composite valuation approval | G | ST5 |
+
+**F. Data quality and source governance**
+
+| # | Check | Class | Reconciled with |
+|---|---|---|---|
+| 33 | Source registry and intended-use permissions | M | #1757 |
+| 34 | Availability vs correctness vs rights vs publication | M | ST6 |
+| 35 | Legitimate zero vs missing (incl. bye vs no row, §9.2) | M | ST2, ST6 |
+| 36 | Position coverage inventory | M | R06 frame 2 |
+| 37 | Known defect disposition | M | #1756, #1307 |
+| 38 | Current-product source assessment (incl. §9.1) | M | #1757 |
+| 39 | Freshness and update transparency | M | ST6 |
+
+**G. Cross-platform and release readiness**
+
+| # | Check | Class | Reconciled with |
+|---|---|---|---|
+| 40 | Desktop and Mobile parity matrix | M | §11 |
+| 41 | Independent correctness fixtures | M | ST7; P40 F2 |
+| 42 | Performance and D1 validation | M | ST7; D1 rules |
+| 43 | Private research isolation | M | ST7 |
+| 44 | Responsive and accessibility | M | R03-7 V6 |
+| 45 | Whole-product visual consistency | M | P5 |
+| 46 | TEST ENV verification and release approval | M | WORK_OPERATING_SYSTEM |
+
+## 11. Capability reconciliation: legacy Workbench, Mobile Stats, Mobile 2.0
+Read from `site/stats_workbench/stats_workbench.html`, `site/m/views/stats.js` and Mobile 2.0 6180ab9d README/DECISIONS (2026-12-17).
+
+| Capability | Legacy desktop | Mobile (site/m) | Mobile 2.0 | Desktop 2.0 | Disposition |
+|---|---|---|---|---|---|
+| Season player stats (position tabs incl. Flex·O, Flex·IDP; column groups) | `season` view | Players board | Breakdown season stats | Player stats | Preserve / improve |
+| Weekly view | `weekly` view | — | Game log | Player stats period "by week" plus heat map | Consolidate |
+| Points against | `fpa` | Pts Agst | — | Points against (descriptive) | Preserve |
+| ADP | `adp` | ADP | — | ADP: **only cleared sources** (#1757) | Preserve pending rights; not grandfathered |
+| Vegas | `vegas` | Vegas | — | Vegas: **source review** (#1757) | Preserve pending rights; not grandfathered |
+| Pace | `pace` | Pace | — | Pace (nflverse, attribution) | Preserve |
+| Schedule | `schedule` | Sched | Schedule tab (profile) | Schedule | Preserve |
+| Drawer By Week / By Season | Yes | — | — | Drawer plus profile Performance | Preserve |
+| Compare bar | Yes | — | — | Shared Compare (PL4) | Consolidate |
+| Scatter, heat map | Yes | — | — | Value scatter; heat map (AR05 §8.6) | Improve |
+| Presets and saved views | Yes | — | — | Presets plus browser-local saved configurations | Improve |
+| Percentiles | Yes | — | — | Percentile columns | Consolidate |
+| CSV export | Yes | — | — | Export, subject to permissions | Gated (P47 #33) |
+| Route Separation (PFF '25) | Yes (public file) | — | — | **Withheld** | Escalated (§9.1) |
+| xFP 2025 columns | Yes | — | — | **Withheld** until approval | Gated (#1758) |
+| Consistency (Floor, Ceil, Boom%, Bust%) | `/api/player-consistency` | — | — | Descriptive measures; Boom%/Bust% unchanged until the ST4 ruling | Preserve, then replace by ruling |
+| PPG rank (half-window minimum) | — | Players board | Ranks | Same rule | Preserve |
+| Team › Performance, league comparisons | — | — | Yes | League › Franchises (R04 G5) | Preserve |
+| Prospect profiles (`prospect_profile.json`) | Rookie hub | — | — | Rookie Draft profile (zap_score held) | Preserve |
+
+**Withheld in Desktop 2.0:** PFF route separation, xFP, and ADP and Vegas sources not yet cleared.
+
+**Changes to existing products:** **No Mobile or legacy capability is removed or retired by R06.** Production is unchanged.
+
+## 12. #1619 reporting inventory: disposition (ST3)
+| #1619 family | Reports | Canonical destination | Remaining R10 dependency |
+|---|---|---|---|
+| A Contracts and cap | A1 ledger, A2 player contract history, A3 register, A4 commitments, A5 cut history, A6 adjustments, A7 limits, A8 expiring board, A9 corrections log, A10 discrepancies | **A2 → Profile › History.** A3, A4, A6, A7, A8 → Front Office. A1 league ledger and A5 → League › Transactions. A9, A10 → Commissioner (R11) | League ledger navigation |
+| B Transactions | B1–B5 | League › Transactions; B5 also via Front Office | R10 |
+| C League history | C1–C8 | League › History | R10 |
+| D Records | D1–D4 team records | League | R10 |
+| D Records | D5–D6 player records | **Statistics › Records** (#1307 coverage) | — |
+| D Records | D7 bench burns | League | R10 |
+| E Draft and auction | E1, E2, E7 | Rookie Draft | R08 |
+| E Draft and auction | E3, E4, E6 | Auctions | R09 |
+| E Draft and auction | E5 auction outcomes | Statistics › Value | — |
+| F Trades | F1, F2, F4 | League › Transactions | R10 |
+| F Trades | F3 production after the trade | Statistics › Value, descriptive, no verdict | — |
+| G Analytics | G1–G3, G4 | League › Franchises | R10 |
+| G Analytics | G5–G7 value and ROI | Statistics › Value | Gated (#1759) |
+| G Analytics | G8 dynasty trends | Gated (valuation) | — |
+| G Analytics | G9 xFP | Gated (#1758) | — |
+| G Analytics | G10 consistency | Statistics (ST4) | — |
+| H Eras | H1, H4, H5 | League | R10 |
+| H Eras | H2, H3 | Statistics | — |
+| Commissioner-only | (excluded) | R11 | — |
+
+**Catalog:** every report appears in the League › History › Reports catalog, with its canonical home as the link.
+
+## 13. Routing and parking lot
+- **P1/P2:** direction resolved by ST3; League details stay open for R10.
+- **P47:** registered.
+- **Existing trackers reused:**
+  - #1307 coverage;
+  - #1619 catalog and registry;
+  - #1756 defects;
+  - #1757 registry extension plus the §9.1 PFF escalation;
+  - #1758 xFP;
+  - #1759 ST4 and ST5 validation;
+  - #1355 financial inputs;
+  - P42 and P30 for saved-research sync;
+  - P5 for visuals;
+  - R10 for franchise history, Injury Impact and League navigation.
+- **Coordination:** TEST ENV coordinates dependencies and release readiness. No new sessions.
+
+## 14. Exact documentation change
+**Files:**
+- `docs/ups3/gate1b_spec/formal_review/R06_statistics_package.md`;
+- `docs/ups3/gate1b_spec/formal_review/00_FORMAL_REVIEW_REGISTER.md`.
+
+The commit is reported on #1739.
+
+## 15. What did not happen
+No implementation, production change, deployment, file removal or new session. Draft PR #1754 remains unmerged.
+
+## 16. Closure (2026-12-17)
+The Statistics design-requirements review is closed: ST1–ST7 are approved.
+- **Acceptance:** P47.
+- **Escalation for Keith:** §9.1 (the PFF file).
+
+Nothing is implemented, verified, previewed or released.
