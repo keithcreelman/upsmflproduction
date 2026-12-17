@@ -29,7 +29,7 @@ Each package contains:
 | # | Area | Working direction (first pass) | Formal approval | Package |
 |---|---|---|---|---|
 | R01 | Navigation and site architecture | Accepted as the working baseline 2026-12-16 | **Decision queue CLOSED 2026-12-17.** Fully approved: N1, N2, N3, N4, N6, N7, N8, N9 (visual evidence required), N10, N11. **Partial:** N5 (historical reporting placement deferred). R01 visuals still owe the N9 evidence. Gate 1B not approved | [R01](R01_navigation_package.md) §18 |
-| R02 | Home | Structure accepted; targeted refinement v2 prepared 2026-12-17 (01 §14) | Not reviewed | **In preparation** (next) |
+| R02 | Home | Structure accepted; targeted refinement v2 prepared 2026-12-17 (01 §14) | **Package delivered 2026-12-17**; decisions R02-1 to R02-5 open | [R02](R02_home_package.md) |
 | R03 | Front Office | Visual foundation accepted; targeted refinement v2 prepared 2026-12-17 (02 §14) | Not reviewed | To prepare |
 | R04 | Game Day | Functional direction accepted; targeted refinement v2 prepared 2026-12-17 (03 §13) | Not reviewed | To prepare |
 | R05 | Players | Accepted subject to refinements | Not reviewed | To prepare |
@@ -116,7 +116,7 @@ ChatGPT challenges independently. Keith classifies each decision as fully approv
 | P1 | **Historical reporting architecture**: whether League › History is the right home for archives vs analytical research vs structured or customizable reports | Before the Statistics (R06) and League (R10) formal reviews | Desktop 2.0 design, with Advanced Analytics and xFP |
 | P2 | **Reporting inventory**: existing, proposed and data-supported reports, with audiences, purposes, dependencies and possible locations | Before R06 and R10 | Desktop 2.0 design; coordinate with #1759, #1758 |
 | P3 | **N9 visual evidence**: a numbered, captioned sequence through the year (15 frames) | Supplement to R01; not blocking R02 | Desktop 2.0 design (in progress) |
-| P4 | **UPS Bot exploration**: inventory, architecture, data, authentication, accuracy, limitations and integration options. Informational only; no competing bot, no implementation | Investigation started 2026-12-17; findings with R11 | Desktop 2.0 design; operational items via Test Env |
+| P4 | **UPS Bot exploration**: inventory, architecture, data, authentication, accuracy, limitations and integration options. Informational only; no competing bot, no implementation | Inventory done 2026-12-17 ([P4](P4_ups_bot_investigation.md)); decided in R11 | Desktop 2.0 design; operational items via Test Env |
 | P5 | **Whole-product consistency review**: repetitive cards, excess labels, unnecessary panels, typography, duplicated information, AI-generated aesthetic | Before the Gate 1B approval (R17) | Desktop 2.0 design |
 | P6 | **What-if playoff scenarios** using the existing validated simulation (no new model) | With R10 League | Desktop 2.0 design; simulation owner |
 | P7 | **Calendar feed** (Apple, Google, Outlook); personalized feeds after authentication | With R10 / R11 | Desktop 2.0 design; Test Env for feasibility |
