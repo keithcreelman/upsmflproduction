@@ -35,8 +35,8 @@ Each package contains:
 | R05 | Players | Accepted subject to refinements | **PL1–PL7 fully approved 2026-12-17. Players review CLOSED** ([R05 §7–§15](R05_players_package.md); P40 checklist; parity matrix §11) | Closed |
 | R06 | Statistics | Accepted as the working foundation (V2) | **ST1–ST7 fully approved 2026-12-17. Statistics review CLOSED** ([R06 §8–§16](R06_statistics_package.md); P47; escalation §9.1) | Closed |
 | R07 | Market | Accepted as a working foundation (V2) | **MK1–MK7 and P10 fully approved 2026-12-17. Market review CLOSED** ([R07 §8–§17](R07_market_package.md); P48) | Closed |
-| R08 | Auctions (Free Agent Auction + Expired Rookie Auction) | FAA first pass done; ERA accepted as a working foundation | **Package delivered 2026-12-17** ([R08](R08_auctions_package.md)): AU1–AU12, ruled one at a time | In review: AU1 |
-| R09 | Rookie Draft | First pass done; requirements recorded | Not reviewed | To prepare |
+| R08 | Auctions (Free Agent Auction + Expired Rookie Auction) | FAA first pass done; ERA accepted as a working foundation | **AU1–AU12 fully approved 2026-12-17. Auctions design review CLOSED** ([R08 §5–§13](R08_auctions_package.md); P51; follow-up AU9-Q) | Closed |
+| R09 | Rookie Draft | First pass done; requirements recorded | **Decision inventory delivered 2026-12-17** ([R09](R09_rookie_draft_package.md)): RD1–RD14, ruled one at a time | In review: RD1 |
 | R10 | League | First pass done | Not reviewed | To prepare |
 | R11 | Utility pages and commissioner workspace | First pass done | Not reviewed | To prepare |
 | R12 | Themes | Partly (High Contrast not started) | Not reviewed | To prepare |
@@ -190,6 +190,18 @@ Design approval only. Record: [R03 §12.6](R03_front_office_package.md).
 
 **The Front Office review is closed**: R03-1 to R03-7 are approved as design requirements. Record: [R03 §12.7](R03_front_office_package.md).
 
+**R08 · Auctions (Keith, 2026-12-17): AU1–AU12 fully approved, with ChatGPT's refinements and Keith's league-rule clarifications.**
+- **Participation:** native auction participation is mandatory for the full launch. FAA spending power includes private proxy exposure, and proxies stay private, commissioner tools included.
+- **League rules:**
+  - AU9: cut-then-rebid confirmed, with the ERA and tagged-veteran exceptions.
+  - AU10: the cutdown deadline is 48 hours before the FAA opening.
+  - AU11: no money or roster limits during the ERA; retention stays.
+  - AU12: $1K increments and a 36-hour period, with MFL's clock verified.
+- **Terminology:** "lot" is removed from every owner-facing interface.
+- **Open follow-up:** AU9-Q.
+
+**The Auctions design review is closed.** Record: [R08 §5–§13](R08_auctions_package.md).
+
 **R07 · Market (Keith, 2026-12-17): MK1–MK7 and P10 fully approved, with ChatGPT's refinements.**
 - MK2 makes **native desktop bids and FCFS mandatory for the full launch**, superseding the staged recommendation.
 - Two-team and three-team trades are full-launch targets.
@@ -299,6 +311,7 @@ ChatGPT challenges independently. Keith classifies each decision as fully approv
 | P37 | **Hypothetical bye roster simulator** (model adding or removing players and see coverage change; reuses the private-plan principles and the shared engine). Launch feasibility assessed; otherwise an enhancement | Feasibility before launch | Desktop 2.0 design; TEST ENV |
 | P38 | **Advanced analytical lineup recommendations** (upside, matchup strength, xFP). Kept separate from Optimal | After the xFP and Advanced Analytics gates | Advanced Analytics; xFP |
 | P39 | **Game Day visual refinements:** franchise identity, matchup score presentation, actual vs projected, live indicators, brackets, compact lineup tables, positional strengths, less dashboard styling. "Football command center" | Whole-product consistency review (P5) | Desktop 2.0 design |
+| P51 | **Auction acceptance checklist** (R08 §7, classed M / G / E / I; blockers in §9). **Not authorized for implementation** | Before launch | TEST ENV; backend workstream |
 | P48 | **Market acceptance register** (R07 §10: 51 checks, classed M / G / S / I; blockers in §13). **Not authorized for implementation** | Before launch | TEST ENV; backend workstream |
 | P49 | **Named private trade-scenario library** (create, rename, duplicate, delete; browser-local) | Staged | Desktop 2.0 build |
 | P50 | **Trade-block enhancements:** pick listings, structured needs and asks, manual sharing and Discord bump (no periodic repost) | Staged | Desktop 2.0 build; MFL support investigation |

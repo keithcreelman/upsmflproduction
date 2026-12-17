@@ -1,4 +1,4 @@
-# R08 · Auctions (Free Agent Auction and Expired Rookie Auction): formal review package
+# R08 · Auctions (Free Agent Auction and Expired Rookie Auction): formal review package (**fully approved and CLOSED as a design review 2026-12-17**, §5–§13)
 
 UPS Desktop 2.0 (#1739), Gate 1B formal review, 2026-12-17. **This package approves nothing.** Gate 1C, Gate 2, implementation, merging, deployment, calendar publication and canon edits are not authorized. PR #1754 stays unmerged.
 
@@ -225,3 +225,202 @@ After AU12: the Desktop/Mobile capability matrix and a proposed acceptance regis
 | **Implementation dependencies** | The #1632 results route; #1386 and #1387 comparables; D6 reconciliation; the ERA budget rows (if AU11 calls for planning figures); calendar configuration (#1750) |
 | **Launch blockers** (TEST ENV) | D1, D2, D3, D4, desktop nomination off MFL's page, the ERA $1K server check, bid retry safety, finalizer arming and audit (FAA flag; ERA has no audit record), the ERA admin drop route ignoring its switch and retention (unverified) |
 | **Other workstreams** | Advanced Analytics (#1759): comparables and auction ROI, the 2026 ERA findings. Historical data: 2012+ results coverage, the replay's unrecovered salaries. R09: the Rookie Draft (separate) |
+
+## 5. Ruling (Keith, 2026-12-17): AU1–AU12 fully approved, with ChatGPT's refinements and Keith's league-rule clarifications
+These rulings supersede §3 wherever they differ, notably AU3, AU4, AU8, AU9 and AU10. They are design decisions and explicitly stated league-rule rulings only. **They do not authorize** implementation, production changes, merging, deployment or transactions. Keith's full text governs; this table is the working summary.
+
+| # | Ruling |
+|---|---|
+| AU1 | **Structure:** one Auctions destination; tabs Prepare · Room · Results · History.<br>**Events:** explicit identification, event-specific rules, bookmarks and navigation.<br>**Behavior:** History open all year; deliberate owner selections preserved; commissioner tools keep the selected event |
+| AU2 | **Native nomination and bidding for both auctions is mandatory for the full launch.**<br>Desktop and Mobile use the same server services. Eligibility, money, restrictions and deadlines are checked before submission. Private proxies are protected. MFL read-back confirms. No silent retry.<br>Classic MFL is the backup. A limited launch needs separate approval |
+| AU3 | **The public winning bid and the private maximum proxy are distinct.** Example: current bid $2K and a $10K proxy → others see $3K; the bidder sees $3K and $10K.<br>**FAA spending power counts the full exposure of the owner's private proxy maximums,** reserving active leading commitments, releasing them when outbid or resolved, and never double-counting a raised proxy.<br>One server calculation, including the roster reserve. No other franchise's proxy, or anything derived from it, is ever exposed. MFL behavior is verified in TEST ENV |
+| AU4 | **Factual research and private planning:** watchlists, **owner-defined target prices**, historical comparables, production, opportunity, trends, injuries, and multi-year roster and money planning.<br>xFP, replacement value and winning contribution appear once separately approved. **Validated tools are not permanently commissioner-only.** Unapproved valuation stays gated. Information, not recommendations. Private plans follow the approved privacy rules |
+| AU5 | **League-wide tracker:** nomination activity, confirmed acquisitions and spending, allowances, remaining time.<br>Respects the final-day waiver and the ERA windows. Activity is kept distinct from official compliance; penalties stay in Adjustments & Penalties. Proxies, targets and plans are never shown |
+| AU6 | **Factual notifications:** outbid; won; approaching deadlines; nomination obligations; new nominations (optional); event opening and completion; contract-election deadlines; unconfirmed transactions.<br>Existing Discord plus site notifications. Preferences for the optional ones; no duplicates; private data protected; deep links. No recommendations or suggested bids |
+| AU7 | **Views:** My Results · League Results · Auction Summary, on shared reporting components.<br>**Kept distinct:** the original winning bid, the initial contract, the later election, the final salary schedule, total contract value, and retention.<br>Post-win actions follow the direct-execution policy (R03). Acquisition records are never rewritten after a trade, release or extension. Advanced value reporting stays gated |
+| AU8 | **A complete commissioner workspace is a full-launch requirement:** configuration, live monitoring, financial compliance, transaction monitoring, enforcement, recovery, closeout and audit.<br>**Not limited to existing routes:** missing capabilities are implementation dependencies.<br>**No competitive advantage:** private plans, targets and **proxies stay out of routine commissioner tools**. Exceptional access needs a separately approved policy, safeguards and owner disclosure. Overrides need a reason and an audit record. Commissioner mode is visually distinct. Access and privacy architecture go through TEST ENV |
+| AU9 | **Keith's confirmation of the existing rule.** A player who **enters the offseason under contract** (one or more years remaining) can't be bid on by the franchise that then cuts him.<br>**Exceptions:** (1) an expired rookie released into the ERA may be reacquired by his original franchise; (2) an expired veteran who was tagged and then cut may be bid on by the franchise that cut him.<br>**Basis:** the historical contract status entering the offseason.<br>**Enforced** at bidding, and at nomination (a nomination is an opening bid).<br>The expiration and event scope are verified against canon. Not extended to other transaction types. Contradictory documentation is reconciled |
+| AU10 | **The pre-FAA cutdown deadline is automatically 48 hours before the configured FAA opening** (Saturday noon → Thursday noon ET). It is recalculated if the opening moves, and owners are notified.<br>**Purposes:** validate the pool, verify eligibility and franchise restrictions, and give owners preparation time.<br>Preliminary vs confirmed pool, kept distinct. Eligibility discrepancies are resolved before the affected nominations.<br>**Does not change** cut-penalty accounting or which cap year is charged (P32) |
+| AU11 | **During the ERA:** no cap ceiling, no roster limit, no minimum-roster reserve. Future commitments and projected cap consequences stay visible. Retention through the FAA close stays enforced.<br>No FAA restrictions imported. A projected shortfall is a fact, not a prohibition |
+| AU12 | **ERA mechanics:** $1K opening, $1K increments, 36-hour bidding period.<br>TEST ENV verifies MFL's clock for: initial nominations; a change of leader; challenges below a proxy maximum; increases to the leader's own maximum; rejected and unconfirmed bids; bids near expiration.<br>Authoritative expirations only. No new reset rule by assumption. Conflicts come back to Keith |
+| **Terminology** | **"Lot" and "lots" are removed from every owner-facing UPS interface**: Desktop, Mobile, notifications, commissioner tools and visual studies. Use "player auction", "active auctions", "players nominated", "players won", "bidding closes", "auction history". Internal identifiers may stay. *(This package's own text from here on follows the rule.)* |
+
+## 6. Cross-check: contradictions and concerns
+| # | Item | Evidence | Result |
+|---|---|---|---|
+| 1 | **AU9 vs the pre-auction drop reset** | Canon §A2 (Keith 2026-04-27): drops within the pre-auction window, "the few days immediately before auction start, prior to roster lock", **reset** the prohibition, so the owner *can* bid. The 2026-05-18 machine rule encodes this as `cut.timestamp < FA_Auction_Cut_Deadline`. Keith's AU9 confirmation lists two exceptions and doesn't mention the reset. AU10 now sets the cutdown deadline at opening − 48 h | **Genuine open question for Keith (AU9-Q):** does the pre-auction reset still exist? If it does, when does the reset window **start**? The machine rule needs a boundary separate from the new cutdown deadline. Enforcement can't be built until this is answered. Raised once; it does not reopen AU9 |
+| 2 | AU9 scope and expiry | Canon limits the restriction to the **FA Auction** ("cannot nominate or bid on them in the FA Auction"). No in-season waiver restriction exists | Recorded: FAA only, ending at the FAA close, matching "not extended to other transaction types". The ERA exception is consistent: an expired rookie isn't under contract entering the offseason |
+| 3 | AU10 vs canon | Canon lines 165 and 1361: the Auction Cut Deadline / Roster Lock is "3 days before" (Wednesday). Canon's penalty buckets (lines 670, 1067) are keyed to the "Roster Lock Date" | AU10 supersedes the 3-day text (canon cleanup). **Whether the penalty buckets' "Roster Lock Date" now means the 48-hour deadline is a P32 question.** Keith ruled AU10 does not change accounting, so P32 must record which boundary the buckets use |
+| 4 | AU3 vs current code | The budget view already reserves the **viewer's own** proxy maximum and shows everyone else's public bid only ("deliberately asymmetric, per the commish"). It is reconciled to MFL's allocated/available figures, after 2026-07-26 showed a $25K gap from hidden maximums | **Consistent.** Remaining: whether the **server's bid-refusal check** (D6) uses the same proxy-inclusive figure. That's a backend item |
+| 5 | AU8: proxies out of commissioner tools | The auction poll and admin routes run with the commissioner's MFL key. Whether MFL shows a commissioner every franchise's proxy maximum is **unverified** | TEST ENV checks what MFL exposes to the commissioner key, and confirms no admin route stores or returns another franchise's maximum |
+| 6 | AU4 vs my recommendation | I proposed keeping B34 commissioner-only. Keith: validated tools are not permanently commissioner-only | **Superseded.** B34 stays commissioner-only only until each tool is validated and approved; it is not a permanent restriction |
+| 7 | AU2 vs ERA server checks | AR08 §12 found that money and roster checks are skipped for ERA. AU11 says that is correct, so only the pool, window, $1K minimum and increment checks apply | Consistent. The ERA $1K minimum and increment on the server remain unverified (blocker) |
+| 8 | Terminology | Live UI: `site/auction/auction_hub.js` (34 lines with an owner-visible "lot" string) and `site/m/views/auction.js` (13). Private studies: FAA v1 and ERA v1 (9 each). This review's own earlier text and the R07 package also used "lot" | Routed to the build (owner-facing strings) and to P5 (studies). Internal identifiers such as `lot_id` stay. My earlier use was my error; Keith's 2026-10-22 instruction already said not to call a player auction a "lot" |
+
+No other contradiction with canon, prior rulings or verified MFL behavior was found.
+
+## 7. P51: consolidated auction acceptance checklist
+**Classes:**
+- **M** = mandatory for the full launch;
+- **G** = separately gated;
+- **E** = future enhancement;
+- **I** = investigation that its M check depends on.
+
+None is complete.
+
+**A. Structure**
+
+| # | Check | Class |
+|---|---|---|
+| A1 | One Auctions destination; event switcher; Prepare · Room · Results · History; bookmarks | M |
+| A2 | Event-specific rules never shared by mistake (FAA vs ERA) | M |
+| A3 | History all year; commissioner tools keep the event context | M |
+
+**B. Participation**
+
+| # | Check | Class |
+|---|---|---|
+| B1 | Native nominate and bid, both auctions, desktop and phone, on the same server services | M |
+| B2 | Pre-submission checks (eligibility, money, restrictions, deadlines, cutdown eligibility) | M |
+| B3 | MFL read-back; no silent retry; "unconfirmed" as a first-class state | M (I: bid retry safety) |
+| B4 | Final-day waiver honored (D1) | M |
+| B5 | Cut-then-rebid enforced at nomination and bid (AU9) | M (I: AU9-Q) |
+
+**C. Money (FAA)**
+
+| # | Check | Class |
+|---|---|---|
+| C1 | One server spending figure including **private proxy exposure** and the roster reserve | M |
+| C2 | Proxy raise never double-counted; release on outbid or resolution | M |
+| C3 | No proxy, or anything derived from one, exposed to others or to routine commissioner tools | M (I: commissioner-key exposure) |
+| C4 | Missing or stale salary never raises funds | M |
+
+**D. ERA**
+
+| # | Check | Class |
+|---|---|---|
+| D1 | No ceiling, roster limit or reserve; planning figures shown | M |
+| D2 | Retention until the FAA close; never lifted on missing data (D2, D3) | M |
+| D3 | $1K opening and increments; 36-hour period on authoritative expirations | M (I: MFL clock behavior) |
+
+**E. Preparation**
+
+| # | Check | Class |
+|---|---|---|
+| E1 | Watchlist, target prices, private plan (browser-local, franchise-isolated) | M |
+| E2 | Factual research (production, opportunity, injuries, multi-year planning) | M |
+| E3 | Historical comparables | G (#1632, #1386, #1387) |
+| E4 | xFP, replacement value, winning contribution | G (#1758, #1759) |
+
+**F. Tracker and notifications**
+
+| # | Check | Class |
+|---|---|---|
+| F1 | League tracker (activity, acquisitions, public spending, allowances, time) | M |
+| F2 | Activity vs official compliance kept separate | M |
+| F3 | The eight factual notices, with preferences, deep links and no duplicates | M; optional ones by preference |
+| F4 | No recommendations or suggested bids (P10) | M |
+
+**G. Results**
+
+| # | Check | Class |
+|---|---|---|
+| G1 | My Results, League Results, Auction Summary | M |
+| G2 | Bid vs initial contract vs election vs schedule vs TCV vs retention kept distinct | M |
+| G3 | Acquisition records immutable | M |
+| G4 | Advanced auction-value reporting | G |
+| G5 | 2012+ and ERA history coverage (D8) | M (coverage disclosed) |
+
+**H. Commissioner**
+
+| # | Check | Class |
+|---|---|---|
+| H1 | Configuration, monitoring, compliance, enforcement, recovery, closeout, audit | M |
+| H2 | Missing capabilities identified as dependencies | M |
+| H3 | Commissioner mode visually distinct; overrides with a reason and audit | M |
+| H4 | Exceptional-access policy | G (separate approval) |
+| H5 | Cutdown-deadline recalculation and owner notice (AU10) | M |
+
+**I. Consistency and release**
+
+| # | Check | Class |
+|---|---|---|
+| I1 | Desktop and Mobile parity on one server truth | M |
+| I2 | Independent fixtures (proxy exposure, final day, ERA windows, retention, cut-then-rebid) | M |
+| I3 | TEST ENV transaction evidence; rollback readiness | M |
+| I4 | No "lot" in any owner-facing text | M |
+| I5 | Accessibility and three themes | M |
+
+**Enhancements (E):** auction ROI research, a cross-device private-plan sync (P41/P42/P30), and a comparables-driven price history once the data is validated.
+
+## 8. Capability reconciliation (Gate 1A, current Desktop, phone, Mobile 2.0)
+| Capability | Gate 1A | Desktop today | Phone (`site/m`) | Mobile 2.0 | Desktop 2.0 | Disposition |
+|---|---|---|---|---|---|---|
+| Auction Hub (Summary, Players, Lots, History, Tracker) | B33, X23 | yes | auction view | Events tiles | Prepare · Room · Results · History | Consolidate |
+| Budgets, 27 / 35 max bid | X24 | yes | yes | — | One server figure, proxy-inclusive (AU3) | Improve |
+| Nominate | X25 | MFL page (O=43) | in-app | — | In-app (AU2) | Improve, mandatory |
+| Bid | X25 | in-app | in-app | — | In-app (AU2) | Keep |
+| ERA tab | X26 | yes | in-app (flags) | Events tile | Event switcher (AU1) | Improve |
+| Expiring-rookie marking, extension vs ERA | X27 | FO | — | Contracts | Front Office (R03) | Keep |
+| MYAC after a win | B17 | FO | — | — | Win → FO MYAC (AU7) | Improve |
+| League nomination tracker | §2 (unplaced) | Tracker | — | — | Room tracker (AU5) | Placed |
+| Valuation tools | B34 | commissioner | — | — | Commissioner until validated (AU4) | Gated |
+| Discord narration and results | — | yes | — | — | Kept (AU6) | Keep |
+| Admin routes, flags, poll, fallback | — | commissioner | — | — | Commissioner workspace (AU8) | Improve; gaps listed as dependencies |
+| Prior-auction prices and comparables | — | none for owners | — | — | Gated (E3) | New, gated |
+
+**Nothing is retired.** Classic MFL stays as the backup.
+
+## 9. Launch blockers and dependencies (to TEST ENV)
+**Blockers:**
+- D1, D2, D3, D4 (with AU9-Q);
+- desktop nominations off MFL's page;
+- the ERA $1K minimum and increment on the server;
+- bid retry safety;
+- the D6 server figure, including proxy exposure;
+- what MFL exposes to the commissioner key;
+- the finalizer arming procedure and the missing ERA audit;
+- the ERA admin drop route ignoring its switch and retention (unverified);
+- the MFL clock behaviors under AU12;
+- the cutdown-deadline milestone and its recalculation in the calendar (#1750);
+- the "lot" strings in the live UI.
+
+**Dependencies:**
+- #1632 (results route); #1386 and #1387 (comparables); #1758 and #1759;
+- the R03 direct-execution policy for MYAC;
+- the P41, P42 and P30 privacy architecture;
+- P32 (penalty-bucket boundary, §6.3).
+
+**Canon cleanups** (canon owner via TEST ENV):
+- the §4 list;
+- AU10 replaces the 3-day text;
+- AU9's wording;
+- ERA increments and the clock once verified.
+
+## 10. Visual refinements recorded for the whole-product review (P5)
+1. Remove "lot" from the FAA v1, ERA v1 and Market studies, and from all future frames.
+2. Event switcher and event-specific rule badges.
+3. Proxy display: current bid vs your maximum, with no inference about others.
+4. A commissioner-mode visual treatment.
+5. Preliminary vs confirmed pool around the cutdown deadline.
+6. The results distinctions (bid, contract, election, schedule, TCV).
+7. The league tracker panel.
+
+## 11. Routing
+- **TEST ENV:** §9 (shared note).
+- **Advanced Analytics:** E3, E4, auction ROI.
+- **Historical data:** 2012+ and ERA coverage.
+- **P5:** §10.
+- **R09:** the Rookie Draft.
+
+No new sessions or workstreams.
+
+## 12. What did not happen
+No implementation, production change, deployment, calendar publication, canon edit or transaction. Draft PR #1754 remains unmerged.
+
+## 13. Closure (2026-12-17)
+The R08 Auctions design review is **closed**.
+- **Approved:** AU1–AU12.
+- **Acceptance:** P51.
+- **One league-rule follow-up for Keith: AU9-Q** (the pre-auction drop reset and its window start). It blocks only the enforcement build of cut-then-rebid, not the design closure.
+- **Separately tracked:** P15, P31 and the unresolved P32 items.
