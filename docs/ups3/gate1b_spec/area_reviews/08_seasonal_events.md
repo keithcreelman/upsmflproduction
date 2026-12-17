@@ -289,10 +289,13 @@ The FAA is defined by its calendar anchors and by actual lot resolution, not by 
 ### Conflict 3 · ALREADY SETTLED (Keith 2026-07-14); not raised again
 Canon §A2 line 152 records the ruling: **the window is an ET calendar day, midnight to midnight, anchored, not rolling.** A day is judged only once it has closed, and Day 1 is clipped by the noon opening with a quota still of 2. The lines saying "2 nominations per 24-hour window" (canon lines ~1418 and ~1475) are stale text left over from before that ruling. They are a **canon cleanup item, not an open decision.**
 
-### Conflict 4 · ALREADY RULED (commissioner 2026-07-20); needs canon wording only
-The final-day ceiling waiver comes from the commissioner's 2026-07-20 direction, quoted in PR #762 / commit 164ff8d3: "the 2 nomination rule gets thrown out the door". The floor and its fine still apply to franchises without a legal roster. Practice matches it: on the last nomination day, six teams nominated more than 2 in 2022, and one team each did in 2024 and 2025 (MFL transactions export). **It is not raised again as a question.** What remains:
-- add the waiver to canon §A2 when the canon wording is approved;
-- defect D1: the nightly close still books a final-day overage, with Test Env.
+### Conflict 4 · pending Keith's one-line confirmation (TEST ENV queue)
+**Correction (2026-12-16, after TEST ENV's check):** an earlier version of this section called the waiver "already ruled". That was wrong. The evidence:
+- The only sources are the agent-written PR #762 body and the code comment at `auction_windows.js:79-83`. Neither cites a stored Keith message, and PR #762 has no comment or review from Keith.
+- The decision register has no row for it.
+- Canon line 155 (Keith 2026-07-14) still calls the 2-per-day ceiling **unconditional**, and lines 151 and 1520 agree.
+
+What exists is practice: on the last nomination day, six teams nominated more than 2 in 2022, and one team each did in 2024 and 2025 (MFL transactions export). That practice is consistent with a final-day waiver, but it does not establish one. TEST ENV is bringing Keith a one-line confirmation; it isn't urgent, because the D1 ruling is due around 06-30. Until Keith confirms, the waiver remains an assumption and **D1 still depends on it**.
 
 ### FAA refinements recorded (no new visual revision commissioned)
 1. **Financial presentation:** keep separate:
