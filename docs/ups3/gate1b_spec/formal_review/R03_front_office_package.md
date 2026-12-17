@@ -216,6 +216,8 @@ Fallbacks:
 **Question:** Tags in Contract Actions with a League view, or own tags only?
 
 ### R03-3 · "My rulings" (capability #8)
+> **Superseded 2026-12-17 by the fuller R03-3 package in §12.3.**
+
 **What we are deciding:** where an owner sees lineup-violation rulings and penalties against their franchise.
 
 **Recommendation:** Activity & History gets a **"Rulings"** filter showing:
@@ -656,3 +658,74 @@ Real data: Real Deal Creel's candidates (CeeDee Lamb, Jacoby Brissett; Etienne i
 - **S8 · One authoritative cap calculation** (RR-09), with an enforcement-period resolver reconciled with canon.
 - **S9 · Reconciliation and recovery** for every action. A retry, recovery or reconcile never produces a second write or a second announcement.
 - **S10 · Fresh-state validation** at commit, for every action.
+
+### 12.3 R03-3 · Owner rulings and penalties (in review, 2026-12-17)
+This replaces the shorter R03-3 in §10.
+
+**1. What we are deciding.** Where and how an owner sees the rulings and penalties against their own franchise:
+- lineup-violation rulings and where they stand on the season's ladder;
+- the cap charges and draft picks those rulings cost;
+- other penalties (auction nomination fines, cut penalties and the rest);
+- what they can do if they disagree.
+
+**2. Current functionality** (code reading of `main`, 2026-12-17; the league's rulings records were not read).
+
+| Area | Today |
+|---|---|
+| Ladder (canon §G3) | 1st warning · 2nd: earliest-owned 4th + $5K next season · 3rd: earliest-owned 2nd + a further $5K · 4th: league vote on retention (if retained, +$10K) · 5th: expulsion. Counted per season, one per week, resets each year |
+| Detection and ruling | Detected automatically. Clear cases are confirmed automatically after the week's last kickoff (Keith's standing rule of 2026-10-11, behind a switch). Ambiguous cases are held for the commissioner. The commissioner confirms or excuses; excusing renumbers later offenses |
+| Applying the penalty | By hand. The server then checks MFL. "Assessed" until MFL shows the charge and the pick is gone, then "Applied". A pick in a year not yet on MFL is an **obligation** (owed) |
+| Where an owner sees it | **Only** a post in the week's Discord Injury Report thread, plus a "Forfeited" or "On hold: lineup penalty" mark on pick rows in trade screens. No page shows an owner their rulings, standing, owed picks or the reason for a charge |
+| Other penalties | Missed nominations ($3K / $7K / $15K, current and next season) have records. Cut penalties have records. The cap-floor shortfall, QB starter-cap cuts and the Round 6 pick reversal are commissioner judgments that exist only as MFL charges or posts |
+| Cap ledger | MFL salary adjustments. 31 of 41 2026 cut charges read "Player Unknown" in the ledger route (#1502) |
+| Disagreement | No path in the product. Canon allows a week to be excused later; owners ask informally |
+
+**3. Recommendation.**
+
+| # | Recommendation | Why |
+|---|---|---|
+| Q1 | **Home: Adjustments & Penalties is the primary place.** It shows the season's lineup standing, the rulings, other penalties, and the cap-charge ledger, with each charge linked to its ruling. Activity & History has a **Rulings** filter (timeline). Draft Picks shows **owed** and forfeited picks, linked to the ruling. *This changes §10's R03-3, which used only the Activity filter.* | The tab is already named for penalties. An owner asking "why is my cap $44K higher?" and "what did I lose?" gets both answers in one place. The timeline and picks views answer "when" and "which pick" without duplicating the detail |
+| Q2 | **Show the ladder standing** (confirmed count this season, the next consequence, the reset date) in canon's exact words, rungs 4–5 included | The deterrent only works if owners can see it. Today an owner must count Discord posts. Neutral wording, no color alarm |
+| Q3 | **Only posted rulings appear.** Excused rulings appear only if they were posted first. Held, unposted or under-review cases, internal notes, hold reasons, void details and pick options are never shown, not even as a count. The owner's words match the post (Assessed, Applied, Owed, Excused, Warning) | It shows nothing that isn't already public to the league, and never shows the commissioner's working state |
+| Q4 | **Own franchise only** at launch. Other owners keep the Discord thread as today | A league-wide list re-publishes individual violations in a new, permanent place. That is Keith's call, best made with P10/P12 |
+| Q5 | **"Ask for a review"** records the owner's request with its time, terms and reason for the commissioner. It is a dispute record, not an appeal process with rules. "Message the commissioner" is kept as well | R03-1 sends disputes to the commissioner. A recorded request gives the owner a receipt and the commissioner an audit trail. No new league rule is implied |
+| Q6 | **Other penalties:** show missed-nomination fines (records exist) and cut penalties at launch. Cap-floor, QB-cap and Round 6 cases appear from the MFL charge, by its description, until they have their own records. Each commissioner penalty should be recorded with a type and reason from now on (dependency, not a rule change) | Nothing an owner pays is unexplained, and no record is invented |
+
+**4. Alternatives, limitations and trade-offs.**
+
+| Alternative | For | Against |
+|---|---|---|
+| Rulings only in Activity & History (the original R03-3) | Smallest change | Splits the "why" (ruling) from the "how much" (charge). The ladder standing has no home |
+| A separate "Rulings" tab | Prominent | A seventh tab used by few owners. It reads as punitive and duplicates Adjustments |
+| League-wide penalties list (League) | Transparency; matches the public posts | A permanent, searchable record of others' violations (P10/P12) |
+| No review request, messages only | No new workload | No receipt, no audit; disputes stay informal |
+
+**Limitations and weaknesses:**
+- **No owner-safe read exists.** The only list of rulings is commissioner-only and includes held and voided cases. A member-safe read of posted rulings, own franchise only, is a new worker route and needs its own go.
+- **"Assessed" can last a long time.** Penalties are applied by hand, and an owed pick can stay owed for a year or more. The copy must say why, so owners don't think it's stuck.
+- **Renumbering after an excuse** can confuse ("my 3rd became my 2nd"). The timeline says so.
+- **Rungs 4–5 are heavy news.** The standing card states them factually. Whether the 4th rung is shown before it applies is part of Q2.
+- **Old seasons** have gaps. The standing card covers the current season only. History shows what was recorded.
+- Real rulings were not checked for this study. Every ruling shown is a sample.
+
+**5. Visual evidence.** R03-3 study, five frames, private (`gate1b/formal_review/R03_front_office/R03-3_rulings/`):
+1. Adjustments & Penalties with standing, rulings, other penalties and the **real** 2026 cap ledger ($44K: cut penalties and trade cap money, read from MFL Dec 15, 2026);
+2. ruling detail with stages and the review option;
+3. Draft Picks: the real 2027 holdings, plus an owed 2028 4th calculated from canon's earliest-owned rule (Real Deal Creel owns no 2027 4th);
+4. the Rulings timeline (Light);
+5. who sees what, and what's needed first (High Contrast).
+
+**6. Dependencies** (added to §9 and P14):
+- a member-safe owner read of posted rulings, owed and forfeited picks, and nomination fines (worker change, needs a go);
+- the "Player Unknown" ledger fix (#1502);
+- typed records for commissioner-judgment penalties;
+- the Draft Picks view reading franchise assets (already exposed for trades);
+- a review-request record, if Q5 is approved.
+
+**7. Questions for Keith.**
+1. Q1: Adjustments & Penalties as the home, with the Activity filter and Draft Picks links?
+2. Q2: show the season ladder standing, including rungs 4–5, in canon's words?
+3. Q3: posted rulings only; excused shown only if posted first; nothing internal?
+4. Q4: own franchise only at launch (league-wide later, if ever)?
+5. Q5: "Ask for a review" as a recorded request, or messages only?
+6. Q6: show nomination fines and cut penalties now, others from their MFL charge, and record commissioner penalties with a type going forward?
