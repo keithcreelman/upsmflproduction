@@ -35,7 +35,7 @@ Each package contains:
 | R05 | Players | Accepted subject to refinements | **PL1–PL7 fully approved 2026-12-17. Players review CLOSED** ([R05 §7–§15](R05_players_package.md); P40 checklist; parity matrix §11) | Closed |
 | R06 | Statistics | Accepted as the working foundation (V2) | **ST1–ST7 fully approved 2026-12-17. Statistics review CLOSED** ([R06 §8–§16](R06_statistics_package.md); P47; escalation §9.1) | Closed |
 | R07 | Market | Accepted as a working foundation (V2) | **MK1–MK7 and P10 fully approved 2026-12-17. Market review CLOSED** ([R07 §8–§17](R07_market_package.md); P48) | Closed |
-| R08 | Free Agent Auction + Expired Rookie Auction | FAA first pass done; ERA accepted as a working foundation | Not reviewed | To prepare |
+| R08 | Auctions (Free Agent Auction + Expired Rookie Auction) | FAA first pass done; ERA accepted as a working foundation | **Package delivered 2026-12-17** ([R08](R08_auctions_package.md)): AU1–AU12, ruled one at a time | In review: AU1 |
 | R09 | Rookie Draft | First pass done; requirements recorded | Not reviewed | To prepare |
 | R10 | League | First pass done | Not reviewed | To prepare |
 | R11 | Utility pages and commissioner workspace | First pass done | Not reviewed | To prepare |
