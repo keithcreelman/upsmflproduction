@@ -43,8 +43,46 @@ Each package contains:
 | R13–R16 | D3, D4, D5, D6 | See Document 6 | Not decided | One at a time |
 | R17 | Gate 1B as a whole | — | **Not approved** | Last |
 
-## 3. Gate 1A → Gate 1B capability cross-check
-Being completed on 2026-12-17. Results and any capability without a home are recorded here before R02 starts.
+## 3. Gate 1A → Gate 1B capability cross-check (2026-12-17)
+An independent read-only audit classified 118 capabilities (all 50 Part B rows, plus the inventory, the Part A matrix and the lifecycle doc). Full table: [01_GATE1A_CROSSCHECK.md](01_GATE1A_CROSSCHECK.md). Spot-checked against the source lines.
+
+| Retained | Improved | Consolidated | Deferred | Removed | **No home found** |
+|---|---|---|---|---|---|
+| 47 | 38 | 13 | 6 | 0 | **14** |
+
+**No home found.** These were not dropped on purpose, but Gate 1B gives them no place. Each gets a home, or Keith rules it removed, in its area's package.
+
+| # | Capability (today) | Proposed home | Package |
+|---|---|---|---|
+| 1 | ⚡ Optimal lineup button | Lineup editor; stages changes only, never auto-saves | R04 Game Day |
+| 2 | Lineup "Clear all" | Lineup editor | R04 |
+| 3 | Byes solver (Mobile 2.0) | Game Day › Lineup (future weeks) | R04 |
+| 4 | Bye planner | Game Day › Lineup (future weeks) | R04 |
+| 5 | Win probability (live scoring) | My Matchups opponent rows, labeled as an estimate (or a removal ruling) | R04 |
+| 6 | Pre-kickoff lineup Discord DM (+ deep link, franchise names) | Settings › Notifications | R11 |
+| 7 | Rookie Draft on-the-clock DM toggle | Settings › Notifications | R11 / R09 |
+| 8 | Owner "my violations" view | Front Office › Activity & History, "Rulings" filter | R03 |
+| 9 | Mobile 2.0 Team › Performance (starter scoring by position vs all teams) | League › Franchises or the Front Office production view | R03 / R10 |
+| 10 | Player-card team-color hero (Mobile 2.0) | Shared player profile header | R05 |
+| 11 | CCC tag tracking | Front Office › Contract Actions (tags) | R03 |
+| 12 | "Become Commish" nav item | Commissioner entry (utility bar) | R01 / R11 |
+| 13 | MCM voting, bug-report widget, cameos, options widget ("Keith decides" in Gate 1A) | Decision row per item | R11 |
+| 14 | Page-view beacon ("Keith decides"; post-release measurement depends on it) | Dependency / decision row | R11 |
+
+**Ambiguous** (a home exists but is weak or contradictory; resolved in each package):
+- Home's "news" and read-only waivers panel have no section.
+- Front Office filters (contract type, loaded, FL/BL, years remaining) are unnamed.
+- "If cut now" is per season on Mobile vs a single figure on desktop.
+- Standings detail (seed badges, movement, cut line, all-time All-Play rank) is not listed.
+- The Auction Tracker has no placement.
+- Owner read-only rule proposals are missing from Rules & Help.
+- There is no list of commissioner command-line operations that get screens.
+- Legacy Roster Workbench retirement is not ruled.
+- Offer Review and Salary Reconciliation are covered only in general terms.
+- The product map tab lists are stale for Commissioner and Statistics.
+- The Contract Offseason event hub was replaced without a recorded ruling.
+- **Projected slot** conflicts: "remove" (Doc 2 §6, 08 §5) vs "reuse, labeled estimate" (08 §14). The later Rookie Draft review wins until R09.
+- Mock draft: Doc 2 §6 required a privacy decision first, and 08 §14 does not restate it.
 
 ## 4. Settled rulings (never reopened)
 - D1 architectural direction only (2026-12-16).
