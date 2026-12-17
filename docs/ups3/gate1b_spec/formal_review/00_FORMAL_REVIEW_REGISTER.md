@@ -30,7 +30,7 @@ Each package contains:
 |---|---|---|---|---|
 | R01 | Navigation and site architecture | Accepted as the working baseline 2026-12-16 | **Decision queue CLOSED 2026-12-17.** Fully approved: N1, N2, N3, N4, N6, N7, N8, N9 (visual evidence required), N10, N11. **Partial:** N5 (historical reporting placement deferred). R01 visuals still owe the N9 evidence. Gate 1B not approved | [R01](R01_navigation_package.md) §18 |
 | R02 | Home | Structure accepted 2026-12-16 | **Functionally accepted 2026-12-17; visual approval pending.** R02-1 to R02-4 fully approved; R02-5 partially (refinements A–F). v3 visuals in preparation | [R02](R02_home_package.md) §12 |
-| R03 | Front Office | Visual foundation accepted; targeted refinement v2 prepared 2026-12-17 (02 §14) | **Package delivered 2026-12-17**; decisions R03-1 to R03-7 open | [R03](R03_front_office_package.md) |
+| R03 | Front Office | Visual foundation accepted; targeted refinement v2 prepared 2026-12-17 (02 §14) | **R03-1 ruled 2026-12-17** (revised: direct execution of every owner contract action from launch; open within it: C1, C2, case (a)). R03-2 in review; R03-3 to R03-7 open | [R03](R03_front_office_package.md) §12 |
 | R04 | Game Day | Functional direction accepted; targeted refinement v2 prepared 2026-12-17 (03 §13) | Not reviewed | To prepare |
 | R05 | Players | Accepted subject to refinements | Not reviewed | To prepare |
 | R06 | Statistics | Accepted as the working foundation (V2) | Not reviewed | To prepare |
@@ -40,7 +40,7 @@ Each package contains:
 | R10 | League | First pass done | Not reviewed | To prepare |
 | R11 | Utility pages and commissioner workspace | First pass done | Not reviewed | To prepare |
 | R12 | Themes | Partly (High Contrast not started) | Not reviewed | To prepare |
-| R13–R16 | D3, D4, D5, D6 | See Document 6 | Not decided | One at a time |
+| R13–R16 | D3, D4, D5, D6 | See Document 6 | **D3 ruled 2026-12-17 through R03-1** (direct execution at launch). D4–D6 not decided | One at a time |
 | R17 | Gate 1B as a whole | — | **Not approved** | Last |
 
 ## 3. Gate 1A → Gate 1B capability cross-check (2026-12-17)
@@ -101,6 +101,17 @@ An independent read-only audit classified 118 capabilities (all 50 Part B rows, 
 
 Details are in [R01 §18](R01_navigation_package.md).
 
+**R03-1 / D3 · Direct execution from launch (Keith, 2026-12-17)**: a formal design and launch-scope ruling, not authorization to implement, merge or deploy.
+- Every owner contract action executes directly from launch on Desktop 2.0 and Mobile 2.0, through shared services.
+- All safeguards are mandatory. The commissioner handles genuine exceptions only.
+- An action that can't yet run safely is a launch requirement.
+- It supersedes the 2026-12-16 preliminary D3 direction.
+- **Still open within it:**
+  - C1: cap checks against canon §6.A1;
+  - C2: tag reversibility, decided in R03-2;
+  - confirming case (a) "Not changed".
+- Record: [R03 §12.1](R03_front_office_package.md).
+
 **Review process (Keith, 2026-12-17).** For each decision:
 1. what is being decided;
 2. the recommendation and rationale;
@@ -125,6 +136,9 @@ ChatGPT challenges independently. Keith classifies each decision as fully approv
 | P11 | **Watchlist-related personalized information** (My Team News, alerts) | Players (R05) and the identity/privacy review | Desktop 2.0 design |
 | P12 | **Public-access boundaries** for the signed-out Home and its datasets | Authentication and privacy review | Keith, with Test Env |
 | P13 | **Home visual refinements A–F** (R02-5) and the v3 visual evidence | v3 delivered 2026-12-17 (14 frames, private); final approval in the whole-product review (P5) | Desktop 2.0 design |
+| P14 | **Direct-execution launch blockers** (R03-1): B1–B9 and S1–S7, each a launch requirement with its own evidence and go | Before launch. **Not authorized for implementation** | Desktop 2.0 design; TEST ENV for the private register |
+| P15 | **C1 cap-check ruling** (canon §6.A1 says "advisory only, MFL enforces"), and confirming case (a) "Not changed" | Keith's consolidated R03 response | Keith |
+| P16 | **2027 contract season runs on today's process** (C4): the tag window opens 2027-01-08, before any launch. RR-03 and RR-05 remain the time-bound items | January 2027 | TEST ENV / Backlogs |
 | P9 | **The 14 uncovered capabilities** (R01 §17): each decided in its review; none removed by a proposed disposition | R03, R04, R05, R06, R11 | Desktop 2.0 design |
 
 ## 5. Deferred-refinement list (nothing here may be lost)

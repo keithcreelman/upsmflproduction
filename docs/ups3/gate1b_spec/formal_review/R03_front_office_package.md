@@ -2,7 +2,7 @@
 
 **Stage:** prepared for formal commissioner review, 2026-12-17. This is a design package only; nothing in it is approved, implemented or released. Gate 1B is not approved. Gate 1C, Gate 2, implementation, merging and deployment remain unauthorized.
 
-**No routing, hold or containment behavior changes because of this document.** D3 (§10, R03-1) is a design direction; any route change needs its own evidence and an explicit go.
+**No routing, hold or containment behavior changes because of this document.** R03-1 was ruled on 2026-12-17 (§12.1): direct execution of every owner contract action is **launch scope**. It is not authorization to implement, merge or deploy, and today's behavior is unchanged.
 
 **Sources:**
 - area review [02_front_office.md](../area_reviews/02_front_office.md) §1–14, including Keith's rulings of 2026-12-16 (§12, §13) and refinement v2 (§14);
@@ -22,7 +22,7 @@ Front Office is where an owner manages the roster **as a set of contracts**. It 
 |---|---|
 | Extend an eligible player | Needs You or Contract Actions → Extend sheet → preview (anchored on the action's season) → confirm → result state |
 | Plan next season's cap | Cap Plan → combine moves → every affected year → "Review extension" opens the real sheet fresh |
-| Decide on a tag | Contract Actions › Tags → candidates with server price → submit (goes to the commissioner) |
+| Decide on a tag | Contract Actions › Tags → candidates with server price → apply (direct, per R03-1; lock rules in R03-2) |
 | Cut a player | Row → slide-over → Drop → cut cost today from the server → confirm |
 | Check a request I sent | Contract Actions › My requests → terms, time sent, status, result |
 | See what I owe or forfeited | Adjustments & Penalties; Draft Picks (forfeited); Activity & History › Rulings |
@@ -73,7 +73,7 @@ Front Office is where an owner manages the roster **as a set of contracts**. It 
 |---|---|---|
 | Roster, filters, column sets | Roster & Contracts | Retained; filters completed by R03-4 |
 | Cap Planning | Cap Plan | Improved |
-| Extension, MYM, MYAC, restructure, tag, rookie option | One action sheet each; Contract Actions | Improved; routing per D3 (R03-1) |
+| Extension, MYM, MYAC, restructure, tag, rookie option | One action sheet each; Contract Actions | Improved; **direct execution at launch** (R03-1 ruling, §12.1) |
 | Drop with penalty preview | Drop sheet; "cut cost today" | Retained |
 | Salary adjustments ledger | Adjustments & Penalties | Retained ("Player Unknown" backend fix first) |
 | Contract log, activity | Activity & History (owner); Commissioner › Contract Log | Improved |
@@ -135,7 +135,7 @@ Nothing is removed by this package.
 ## 9. Dependencies, rules and data limits
 | Item | Effect |
 |---|---|
-| D3 evidence checklist (11 items, 02 §12.5) | Desktop extension routing |
+| D3 evidence checklist (11 items, 02 §12.5) | Now applies to **each** contract action (R03-1 ruling); blockers B1–B9 and S1–S7 in §12.1.3 |
 | One cap calculation (RR-09) | Header, footer, sheets, Cap Plan |
 | Tag tier price in three implementations (RR-05, #1714) | Tag prices; the window opens Fri Jan 8, 2027 |
 | Truthful desktop outcomes (RR-06) | Today's desktop shows a recorded extension as "failed" (fix in today's desktop, not 2.0) |
@@ -148,6 +148,8 @@ Nothing is removed by this package.
 ## 10. Decisions for Keith
 
 ### R03-1 · D3 contract execution policy, as a design direction
+> **Superseded 2026-12-17 by Keith's ruling (§12.1): direct execution of every owner contract action from launch.** The recommendation below is kept for the record.
+
 **What we are deciding:** whether to formally adopt the preliminary D3 direction (Keith, 2026-12-16) as the Desktop 2.0 design, with the fallback behavior made explicit.
 
 **Recommendation.** Adopt the per-action table as the design:
@@ -183,6 +185,8 @@ Fallbacks:
 2. Case (a): "Not changed" (recommended) or keep today's conversion to a commissioner request?
 
 ### R03-2 · Tag tracking (capability #11)
+> **Revised 2026-12-17 for direct execution: see §12.2.** The submit step below (recorded for the commissioner) is withdrawn by the R03-1 ruling.
+
 **What we are deciding:** where the retired Contract Command Center's tag tracking lives.
 
 **Recommendation:**
@@ -307,14 +311,213 @@ Forfeited picks also appear in Draft Picks. Only the owner's own rulings are sho
 2. Every money figure names its source: server, rule-based estimate, or sample. Estimates are labeled.
 3. Every preview is anchored on the action's season, and the full schedule is available.
 4. The five outcome states appear in words, in the sheet, My requests and the row tag.
-5. Each action's routing in the design matches the adopted D3 table. No silent conversion.
+5. Every owner contract action is designed as direct execution (R03-1 ruling). "Recorded for commissioner" appears only for named exceptions. No silent conversion.
 6. Commissioner "view as" has no owner action buttons. Commissioner actions require a reason.
 7. One as-of date per frame.
 
 **Implementation acceptance** (cannot pass from static studies):
-1. The 11-item D3 evidence checklist, proven in the test league (25625), with no live-league testing.
+1. The 11-item D3 evidence checklist for each action, proven in the test league (25625), with no live-league testing.
 2. Server prices, eligibility and cut cost match the Mobile 2.0 and MFL outcomes for the same player.
 3. The reconciliation footer equals MFL's official cap for every franchise.
 4. Duplicate protection: a resend never applies a contract twice.
 5. Real Safari and Chrome at 1024, 1280 and 1440 px, comfortable and compact.
 6. Pilot owners complete the extension, tag and drop journeys unaided.
+
+**Launch acceptance: direct execution (R03-1, Keith 2026-12-17).** Desktop 2.0 and Mobile 2.0 do not launch until each of these holds for **every** owner contract action (veteran and rookie extension, MYM, MYAC, restructure, tag, rookie option, pre-trade extension):
+1. **Direct:** a valid owner request applies to MFL with no commissioner step, on Desktop 2.0, Mobile 2.0 and the Classic MFL popup, through one shared service per action.
+2. **Authorization:** the server proves the session owns the franchise. The commissioner's "view as" can't execute (R03 §3).
+3. **Server validation:** the price, eligibility and terms are computed by the server. The client's figures are never trusted; changed terms are refused before writing.
+4. **Rules:** deadlines and windows, per-team limits (4 MYM, 3 restructures, 5 loaded, 6 three-year, 1 + 1 tags), and the C5.1 restructure rules are all enforced server-side, failing closed.
+5. **Cap:** the ceiling check per Keith's C1 ruling.
+6. **Duplicate protection:** a claim is recorded before the write. A repeat, retry or late answer never applies a contract twice.
+7. **Atomic outcome:** a multi-step action (tag plus roster move) completes or is reported as not confirmed. It is never left half done without saying so.
+8. **Read-back:** MFL shows exactly the requested contract before "Applied" is shown.
+9. **Audit and receipt:** every outcome, refusals included, is recorded with owner, time, terms and result, and the owner can see it (RR-07). One Discord post per applied action.
+10. **States:** the five outcome states are shown truthfully. "Recorded for commissioner" appears only for named exceptions.
+11. **Exceptions list:** every case the server still sends to the commissioner is named and approved by Keith (C8).
+12. **Data ready:** the season's contract deadline, tag window and tag prices are configured before the window opens. A missing value refuses rather than defaulting.
+13. **Proof:** each action passes the 11-item evidence checklist in the test league 25625, with no live-league test writes.
+
+## 12. Rulings
+
+### 12.1 R03-1 · Direct execution from launch (Keith, 2026-12-17): formal design and launch-scope ruling
+**This supersedes the R03-1 recommendation in §10 and the preliminary D3 direction of 2026-12-16.** It is a design and launch-scope ruling. It does not authorize implementation, merging, deployment, a route change or any change to today's behavior.
+
+**The ruling, as given:**
+- Every owner-authorized contract action supports **direct execution from day one** of Desktop 2.0 and Mobile 2.0:
+  - veteran and rookie extensions;
+  - MYM and MYAC;
+  - restructures;
+  - franchise tags;
+  - rookie fourth-year options;
+  - every other existing owner-authorized contract action.
+- **No phased approach.** No action stays commissioner-mediated because that is how it works today.
+- **One set of shared backend services** for eligibility, pricing and transaction safeguards across Desktop 2.0 and Mobile 2.0.
+- **Every approved safeguard stays mandatory:** authorization, server-side validation, deadline enforcement, cap checks, duplicate protection, MFL read-back, audit trails and accurate receipts.
+- **The commissioner intervenes only for** genuine exceptions, disputed transactions, corrections, and actions that league rules explicitly reserve for the commissioner.
+- **If an action can't yet run safely, fixing that is a launch requirement,** not a reason to keep a manual approval step.
+
+**Effect on earlier items:**
+- The §10 per-action table (restructure, tag, MYAC and rookie option going to commissioner review) is **withdrawn**.
+- "Recorded for commissioner" stays one of the five outcome states, but only for exceptions. **A valid owner request never ends in it.**
+- The fallbacks are restated in §12.1.4.
+
+#### 12.1.1 Is there a league-rule reason to keep any action with the commissioner? No.
+Canon §2 Group 3 names the **owner** as the initiator of every contract event: MYAC, MYM, extension, restructure, both tags and the rookie option. Canon §C5.2 already describes restructures as owner self-serve. No rule requires commissioner approval of a valid owner contract action, so the ruling conflicts with no league rule.
+
+League rules do reserve these for the commissioner. None is an owner contract action:
+
+| Reserved by rule | Canon |
+|---|---|
+| Cap-free cut classification: retirement, Jail Bird, a new owner's one cap-free cut | §D2, §T5.2 |
+| QB starter cap: unresolved camp battles | §B1 |
+| Commissioner override of the restructure window and limit | §C5.2 |
+| Annual roll-forward (a league operation) | §T3.8 |
+| Dispersal draft | §A7 |
+| Reversing a rule-violating draft pick | §A1 |
+
+#### 12.1.2 Challenges: genuine constraints the design must answer
+None of these overturns the ruling. Each needs a design answer, and C1 and C2 need Keith's ruling.
+
+**C1 · Cap checks: canon and the ruling differ.**
+- Canon §6.A1: the $300K ceiling applies only from the Free Agent Auction start to the end of the fantasy season. It does not apply in the offseason.
+- The same section says UPS gives advisory warnings only and relies on MFL to enforce the ceiling.
+- The owner routes found in code check the 5-loaded limit but no team cap room (unverified beyond the lines read).
+- Whether MFL enforces the ceiling on a server contract import is **unverified**. If it doesn't, a direct MYAC front-load, restructure or in-season MYM could put a team over the cap with nothing stopping it.
+- **Recommendation:** the shared service hard-checks the ceiling, using the league's real cap math, for any contract action that raises a team's counted salary while the ceiling applies. It never checks in the offseason, which keeps canon's rule. Canon §6.A1's enforcement line then needs a recorded update. **Keith's ruling needed.**
+
+**C2 · Tags can be changed until the deadline.**
+- Canon §C8: an owner may lock a tag early, which makes it final and tradeable. A tag that isn't locked early locks automatically at the deadline.
+- So a tag applied to MFL before the deadline must be withdrawable or replaceable until it is locked. That is a reversal write, and it needs the same safeguards as the original.
+- Today tag and untag are two separate client calls (a contract update, then a roster move). That allows a half-finished write.
+- This is decided in R03-2 (§12.2).
+
+**C3 · Tag price math.**
+- Canon §T3.5 records that Keith wants to revisit the tier formulas.
+- The price is calculated in three places today (RR-05, #1714).
+- The 2027 tag tracking hasn't been built: the current file is for 2026, generated 2026-03-09.
+- Direct execution needs one server price from a ruled formula, frozen for the window before it opens.
+
+**C4 · Timing: this ruling does not reach January 2027.**
+- The tag window opens Fri 2027-01-08 under today's surfaces and today's process.
+- Desktop 2.0 and the new services are launch scope; Gate 1C, Gate 2 and implementation are not authorized.
+- The 2027 contract season therefore starts under today's behavior unless Keith gives a separate go on a separate change.
+
+**C5 · Attribution in MFL.**
+- The server writes contracts to MFL through the league's commissioner access, as today's extension and MYM routes do. MFL's own log can't show which owner asked.
+- Attribution comes from UPS's audit record, so that record is mandatory for every action.
+
+**C6 · Mistakes apply immediately.**
+- With direct execution, an owner's error lands at once. Only the commissioner corrects it, as the ruling intends.
+- Before Confirm, the sheet must show the exact resulting contract, every affected salary year and the outcome.
+- No owner undo is proposed, except for an unlocked tag (C2).
+
+**C7 · Uncertain outcomes stay an exception.**
+- A write that may have reached MFL but couldn't be confirmed is never retried automatically.
+- **Recommendation:** an automatic read-back reconciliation first; the commissioner only if MFL still can't confirm the result. This is a genuine exception under the ruling.
+
+**C8 · Cases the server sends to the commissioner today.**
+- Example: an MYM for a player with no in-season pickup gets "needs the commissioner".
+- Under the ruling, each such case must either be decided by the server from the league's own records (a launch requirement) or be named as a genuine exception.
+- The list of these cases is part of the launch evidence.
+
+#### 12.1.3 Technical dependencies and blockers (from `main`, 2026-12-17; code reading only, nothing run)
+**Today, only extensions and MYMs run end to end for an owner.** They do this through owner routes switched on for the league (`worker/wrangler.toml`). Each route:
+- proves the session owns the franchise;
+- reprices on the server and refuses if the terms changed;
+- claims the request in D1 before it writes;
+- does a one-player merge write to MFL;
+- reads back the exact terms;
+- writes audit rows;
+- posts once to Discord.
+
+**Every other action is recorded for the commissioner or refused today.**
+
+| # | Action | Today, for an owner | Launch blockers |
+|---|---|---|---|
+| B1 | Veteran and rookie extension | Phone: direct. Desktop: recorded for the commissioner and shown as "failed" (RR-06) | Desktop uses the shared owner route. Configure the 2027 contract deadline (RR-03): the route refuses without it, and `getContractDeadlineUtc` hard-codes only 2026. Cap check (C1) |
+| B2 | MYM | Direct on phone and desktop | Server-decided or named-exception cases (C8). Cap check (C1). Phone wording still says other requests go to the commissioner |
+| B3 | MYAC | Recorded for the commissioner. The client sends the contract text | Server pricing and validation module: loading rules (front-load Y1 above AAV, back-load Y1 at least 20% of TCV), 5-loaded limit, 6 three-year contracts, window from acquisition to the September deadline (no deadline check found on today's commissioner path). Owner route with claim, exact read-back and audit. Cap check (C1) |
+| B4 | Restructure | Recorded for the commissioner. The client sends the terms | Server module for the C5.1 binding rules: AAV preserved verbatim, FL/BL suffix by the direction the money moved, `Restructured YYYY` token, TCV/CL/GTD re-based. Window, 3 per season, 5-loaded (already server-checked on the commissioner path). Owner route, claim, exact read-back, audit. Cap check (C1). The 2027 `ups_contract_deadline` event |
+| B5 | Franchise tag | Recorded for the commissioner. The price comes from the static tag file | One server price (C3, RR-05). 2027 tag tracking build. Window gate (#1722 draft). Tag and roster move in **one server transaction** (C2). Lock and withdraw rules (R03-2). Per-side limit and "not tagged last season" checks. Owner route, claim, exact read-back, audit |
+| B6 | Rookie fourth-year option | Desktop: refused and not recorded. Phone: not offered. #1749 (open) makes it a commissioner request: an interim fix for today, not the launch design | Server pricing (option year = original Y3 + $5K) and eligibility (2025+ first-rounders; deadline is the September contract deadline of the final original season). Owner route, claim, exact read-back, audit. Rookie-draft contracts always show the option as "eligible", never "exercised"; a recorded state is needed. **First owner decisions fall due Sept 2027** |
+| B7 | Pre-trade extension (canon §E3) | Inside the trade flow | Uses the same extension service; designed in R07 |
+| B8 | Drop with cap penalty | Direct in the owner's own MFL session. A tracker posts the penalty later (behind a switch) | Penalty posting must be automatic and verified, not commissioner-run. Cut cost shown before confirm (R03-4) |
+| B9 | IR and taxi moves | Direct in the owner's own session | Roster actions, not contract actions. Listed so nothing is lost; no change proposed |
+
+**Shared requirements across actions:**
+- **S1 · One service per action**, used by Desktop 2.0, Mobile 2.0 and the Classic MFL popup (D2), so a popup action applies directly too.
+- **S2 · Exact read-back.** Today's commissioner path only checks that something changed. Every owner write must match the exact requested terms.
+- **S3 · Duplicate protection.** Today's commissioner path has none. Every owner write claims first; a repeat is answered from the claim.
+- **S4 · Owner receipts (RR-07)**, now for applied and exception outcomes.
+- **S5 · Audit tables exist for tags, extensions, restructures and MYMs.** MYAC currently shares the extension tables, and the rookie option has none.
+- **S6 · Every check fails closed** when its data can't be read.
+- **S7 · Test-league proof per action.** The 11-item evidence checklist (02 §12.5) applies to **each** of B1–B6 in league 25625, with no live-league testing.
+
+Further dependencies are recorded in a private register held by TEST ENV.
+
+#### 12.1.4 Fallbacks under the ruling
+- **Switched off:** kept only as an incident switch. Launch requires every action switched on. While switched off, an action says so before Confirm, and the request is an exception, not routine.
+- **Needs the commissioner:** only for the genuine exceptions in §12.1.1 and C7–C8.
+- **Couldn't reach the league before sending (case (a)):** the ruling's logic points to **"Not changed: nothing was sent"**, with no conversion to a commissioner request. This is recorded as following from the ruling; **Keith to confirm in the consolidated response.**
+- No fallback is removed from today's surfaces by this document.
+
+#### 12.1.5 Launch acceptance criteria for contract actions (added to §11)
+See §11, "Launch acceptance: direct execution (R03-1)".
+
+### 12.2 R03-2 · Franchise tag tracking, revised for direct execution (in review, 2026-12-17)
+The §10 R03-2 text predates the R03-1 ruling: its "recorded for the commissioner" submit step is withdrawn. Placement is unchanged.
+
+**1. What we are deciding.** Four things:
+- where tag tracking lives (the retired Contract Command Center's job);
+- how a tag behaves now that it executes directly;
+- what other owners can see;
+- what happens before the server has a price.
+
+**2. Recommendation and rationale.**
+
+| # | Recommendation | Why |
+|---|---|---|
+| a | **Placement:** Contract Actions › Tags, with Mine and League tags toggles. Read-only League view: 2027 candidates by franchise with tier and server price, locked tags as they happen, and tags by season | Tagging is a contract action. The League view keeps everything CCC offered, with no separate page |
+| b | **Lifecycle "Choose, then lock":**<br>• **Choose** saves a private, changeable choice on the server. Nothing is written to MFL.<br>• **Lock now** writes the tag to MFL in one server transaction, reads it back, and makes it final and tradeable.<br>• Any choice still open at the deadline is **locked automatically by the server** (Thu May 27, 2027, 11:59 PM ET, calculated). That lock is written with the same claim, read-back and audit | It follows canon §C8 exactly: early lock-in is voluntary and final; otherwise the tag locks at the deadline. MFL only ever receives final tags, so a change of mind never needs a reversal write. That answers C2 without a commissioner step |
+| c | **Visibility:** candidates and prices are visible to every owner. Locked tags are visible as they happen. Unlocked choices are visible only to their owner | A locked tag is a contract that can be traded, so others need to see it. A private choice is an intention, not a contract. Showing it would add new competitive information (P10) |
+| d | **No price, no tag:** until the server has the ruled, frozen 2027 price table (C3, RR-05), the sheet shows "price not yet available" and both buttons are unavailable. The page never computes a price | It fails closed. It avoids the 2026 problem of one player with three prices |
+
+**Launch requirements this adds** (for P14 and the §11 launch criteria):
+- the deadline auto-lock runs **before** the expired-rookie drop at 12:05 AM ET;
+- the time stamp on a choice proves it was made before the deadline;
+- the per-side limit and "not tagged last season" are checked again at lock;
+- choosing a second candidate on the same side replaces the first, as one server step.
+
+**3. Alternatives, limitations and trade-offs.**
+
+| Alternative | For | Against |
+|---|---|---|
+| **A. Apply to MFL on submit; withdrawable until the deadline** | Every tag is in MFL at once | Every withdrawal or swap is a reversal write. Today's tag/untag is two client calls that can be left half done. Any league-wide MFL view shows unlocked intentions |
+| **B. Every submission is final** (always lock) | Simplest; one write | Removes the canon right to change a tag before the deadline. That is a league-rule change, not a design choice |
+| **C. Choose, then lock (recommended)** | Canon-exact, no reversal writes, private intentions | MFL shows nothing until a tag is locked, so roster views must read UPS's choice record for the owner's own "Chosen" state. The deadline lock is a batch of at most 24 writes (12 teams × 2 sides) at midnight. It needs its own read-back and "not confirmed" handling |
+
+Other trade-offs:
+- League view placement in League › Franchises was rejected earlier: it is hard to find in the weeks it matters.
+- **Own tags only** would remove the rival-planning information owners had through CCC and the data file.
+
+**Limitations:**
+- The 2027 tag tracking isn't built. The only file is 2026's (Mar 9, 2026), and its prices predate the August 2026 corrections (canon §C8-A), so the study shows its candidate counts only.
+- **Unverified:** whether an expired rookie can be a tag candidate. This is why the auto-lock must run before the drop.
+- The tag window opens 2027-01-08 under **today's** process (C4). This design governs launch, not January 2027.
+
+**4. Visual evidence:** R03-2 study, six frames, private (`gate1b/formal_review/R03_front_office/R03-2_tags/`):
+1. the tag sheet: Choose or Lock now;
+2. after Choose: private and changeable;
+3. Lock now confirm;
+4. the results: Applied, Not confirmed, Not changed (Light);
+5. League tags (Light);
+6. the deadline auto-lock and its "not confirmed" case (High Contrast).
+
+Real data: Real Deal Creel's candidates (CeeDee Lamb, Jacoby Brissett; Etienne ineligible as a 2026 tag), 2025 tags, 2026 candidate counts. Sample: every 2027 time, the locked list and all results. No price is shown anywhere.
+
+**5. Questions for Keith.**
+1. Tags in Contract Actions with a League view (a)?
+2. The lifecycle: **C "Choose, then lock"** (recommended), A, or B?
+3. Visibility (c): are locked tags league-visible as they happen, and unlocked choices private?
+4. "No price, no tag" until the ruled price table exists (d)?

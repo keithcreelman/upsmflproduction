@@ -227,6 +227,8 @@ The roster row carries at most **one chip**, the most time-sensitive one. Everyt
 **Guardrail (my disagreement with a looser version):** no owner action buttons work in commissioner mode. There is no impersonation and no "act as this owner" path. Every commissioner write goes through a commissioner tool with its own confirmation and record. That keeps attribution unambiguous at the cost of one extra click.
 
 ### 12.5 D3 · preliminary direction (Keith, 2026-12-16)
+> **Superseded 2026-12-17:** Keith ruled direct execution of every owner contract action from launch ([R03 §12.1](../formal_review/R03_front_office_package.md)). The evidence checklist below now applies to each action.
+
 
 | Action | Direction |
 |---|---|

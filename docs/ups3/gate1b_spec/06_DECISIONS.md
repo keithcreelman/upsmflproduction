@@ -8,7 +8,7 @@ Only decisions that change what gets built or what owners experience are listed.
 |---|---|---|---|---|
 | D1 | Where Desktop 2.0 lives, and how owners and the commissioner sign in | Its own site, sharing Mobile 2.0's sign-in | **Approved, architectural direction only** (see D1) | Every owner action; the commissioner workspace; Classic MFL mechanics |
 | D2 | What "Classic MFL" opens | A link that turns Lite Mode on, for the transition | **Option A approved 2026-12-16 as the transition direction** (product direction only); B stays a future decision | Account menu, onboarding |
-| D3 | Which contract actions apply immediately at launch | Keep today's split; show it truthfully on desktop | Open. **Preliminary direction 2026-12-16** (extension direct; MYM direct; others commissioner review); evidence and an explicit go still required | Front Office, Needs You, commissioner queue |
+| D3 | Which contract actions apply immediately at launch | Keep today's split; show it truthfully on desktop | **Ruled 2026-12-17 (design and launch scope): every owner contract action executes directly from launch.** Not authorization to implement, merge or deploy. See R03 §12.1 | Front Office, Needs You, commissioner queue |
 | D4 | Which system owns franchise art and colors | Hybrid: UPS owns it, MFL art is the starting point | Open; hybrid is the working direction | Franchise Appearance, every page showing a franchise |
 | D5 | Pictures of people and names in franchise art on public pages | Members only; public pages show the mark or text | Open | Franchise Appearance, League › Franchises |
 | D6 | Maximum bid reading and IR in the 27-player count | "After this player", IR excluded; a separate rule change, not Desktop 2.0 | Open; Keith's preliminary preference recorded, nothing approved | Free Agent Auction spending power (display only) |
@@ -83,6 +83,25 @@ Only decisions that change what gets built or what owners experience are listed.
 ---
 
 ## D3 · Which contract actions apply immediately at launch
+
+### Ruling (Keith, 2026-12-17): direct execution from launch. Supersedes the option table, the recommendation and the preliminary direction below
+**Every owner-authorized contract action supports direct execution from day one** of Desktop 2.0 and Mobile 2.0: veteran and rookie extensions, MYM, MYAC, restructures, franchise tags, rookie fourth-year options, and every other existing owner contract action.
+- There is no phased approach, and nothing stays commissioner-mediated because that is how it works today.
+- Every action uses shared backend services for eligibility, pricing and safeguards.
+- Every approved safeguard stays mandatory: authorization, server validation, deadlines, cap checks, duplicate protection, MFL read-back, audit and accurate receipts.
+- The commissioner handles only genuine exceptions, disputes, corrections and actions league rules reserve.
+- An action that can't yet run safely is a **launch requirement**, not a reason to keep manual approval.
+
+This is a formal design and launch-scope ruling. **It is not authorization to implement, merge or deploy**, and today's behavior does not change.
+
+The record of the ruling is in [R03 §12.1](formal_review/R03_front_office_package.md):
+- the league-rule check (no rule requires commissioner approval of an owner contract action);
+- challenges C1–C8 (C1 cap checks and C2 tag reversibility need Keith's ruling);
+- blockers B1–B9 and S1–S7;
+- the restated fallbacks;
+- the launch acceptance criteria.
+
+Earlier analysis follows, for history.
 
 **Facts**
 - Today, **extensions and MYM** apply immediately for owners through owner routes on the phone app and Mobile 2.0, with a read-back from MFL.
