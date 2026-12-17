@@ -365,6 +365,16 @@ Forfeited picks also appear in Draft Picks. Only the owner's own rulings are sho
 24. **Review requests:** linked to one ruling, one open request per ruling per franchise, an audit trail, a visible status and decision, and no effect on the penalty unless the commissioner acts.
 25. **Obligations enforced:** UPS trade flows refuse a reserved or owed pick; a native-MFL trade of one is detected and flagged to the commissioner (UPS can't block MFL itself).
 
+**Launch acceptance: roster filters and cut costs (R03-4, Keith 2026-12-17).**
+26. **One engine:** Desktop 2.0, Mobile 2.0, Cap Plan, the Roster Workbench's successor, the contract offseason views and commissioner tools all price cuts with the server's one calculation. Page-side fallbacks are removed once parity is shown.
+27. **Parity suite:** the engine is validated on veteran, rookie, tag, front- and back-loaded, extended and restructured contracts; taxi eligibility and its historical exceptions; IR; sub-$5K and the $1K rule; earned-out guarantees; season and auction boundaries; grandfathered exceptions; and aggregate rounding. One roster is a sample, not proof.
+28. **States:** $0 only when the server confirms it. Loading, Under review, Unavailable and Stale are distinct. None of them sorts as cheapest or counts as "Free to cut".
+29. **Freshness:** a price is invalidated by a contract change, a roster-status change, a calendar transition (week, season, auction start), or a rule or pricing change.
+30. **Execution reconciles:** a release re-prices from fresh data. Changed terms need reconfirmation. The displayed amount, the executed charge and the ledger entry agree (before aggregate rounding, which is shown separately).
+31. **Three measures:** cut penalty, salary removed and net cap impact, by cap year, available in the player panel and Cap Plan. IR and taxi counting are applied.
+32. **Future timing:** a future scenario is shown only when the server prices it, labeled as a projection with its assumptions, never as an executable quote.
+33. **Filters:** the approved filters, cut-cost range, search, multi-select, clear-all and visible active filters. Quick views apply filters. Counts say whether they cover the roster or the filtered view. Address parameters are verified on each device that claims to read them.
+
 ## 12. Rulings
 
 ### 12.1 R03-1 · Direct execution from launch (Keith, 2026-12-17): formal design and launch-scope ruling
@@ -809,7 +819,7 @@ No disagreement with the rulings. Constraints the design must answer:
 - Launch acceptance items **18–25** (§11).
 - Visual refinements: **P21**. Historical reporting: **P20**, feeding P2.
 
-### 12.4 R03-4 · Roster filters and cut costs (in review, 2026-12-17)
+### 12.4 R03-4 · Roster filters and cut costs (**fully approved 2026-12-17**, §12.4.1)
 This replaces §10's R03-4.
 
 **1. What we are deciding.** How an owner filters the roster, and how cut costs are shown, on Desktop 2.0.
@@ -862,9 +872,73 @@ Live read, 2026-12-17 after Week 14 (Real Deal Creel, 36 players): every player 
 
 **6. Dependencies** (P14/S8): server pricing across the season boundary; the server's eligibility for the Eligible-for filter; one calculation everywhere (remove page fallbacks).
 
-**7. Questions for Keith.**
+**7. Questions for Keith** (answered 2026-12-17, §12.4.1).
 1. Q1: this filter set and these words, with bye impact moving to Game Day?
 2. Q2: one If cut now column with its rule label and cap year?
 3. Q3: a server-priced "When the cut happens" panel instead of per-season columns?
 4. Q4: Loading / Under review / Unavailable as states, never $0 or free?
 5. Q5: remove page-side fallback math from Desktop 2.0?
+
+#### 12.4.1 Ruling (Keith, 2026-12-17): all five fully approved
+ChatGPT's expanded requirements are adopted. No commissioner decisions remain for R03-4.
+
+| Decision | Ruling |
+|---|---|
+| Q1 Roster filters and actionable quick views | Fully approved |
+| Q2 One If cut now column, plus financial impact detail | Fully approved |
+| Q3 Server-priced future cut timing and planning | Fully approved |
+| Q4 Unavailable and stale pricing states | Fully approved |
+| Q5 Single authoritative calculation engine | Fully approved |
+
+**Q1 filters.** Mobile's words: roster status, contract type, contract structure (loading), years remaining, contract action eligibility, position. Added:
+- cut-cost range, player search, multi-select where it helps, Clear all, visible active-filter chips;
+- quick views that **apply** filters, not summaries; candidates: Extension eligible, Tag eligible, Rookie option eligible, Cut cost under $5K;
+- quick-view counts state whether they cover the full roster or the current filter. Unpriced players are never in a $0 count.
+
+Bye-impact analysis moves to Game Day; bye week stays an optional roster column. **Earlier Front Office decisions stand:** position grouping, column customization, fantasy points, PPG, positional rank and other approved performance columns. The R03-4 frames omitted them for space; they are not removed. Filters and sorts stay in the address, with each device's support verified, not assumed.
+
+**Q2 financial measures.** The table keeps one cut-cost column with its cap year and rule label. The player panel and Cap Plan show three measures:
+1. **Cut penalty:** the charge for releasing him;
+2. **Salary removed:** the contract salary taken off each affected cap year;
+3. **Net cap impact:** the change in cap room, per cap year.
+
+Counted salary differs from contract salary for IR and taxi; that treatment is applied. If different players' charges could land in different cap years, the header must not imply one year.
+
+**Q3 future timing.** Investigate server pricing at: today, end of the current season, before the next FA Auction, after it, cap-year transitions, earliest penalty-free release, and natural expiry. For each: cut penalty, difference from today, cap year, salary removed, net cap impact. Investigate a selectable future date or week **in the same engine**. Verified current pricing and hypothetical future scenarios are always distinguished; future scenarios list their assumptions; none is an executable quote. Without server support, current pricing only. One shared planning component, reused by Roster & Contracts, Cap Plan, the Workbench's successor (R03-5), the contract offseason views (R03-6) and player profiles.
+
+**Q4 states.** $0 (server-confirmed), Loading, Under review, Unavailable, Stale. Prices refresh or invalidate on contract, roster-status, calendar, rule or pricing changes. A failed calculation never becomes a free release.
+
+**Q5 one engine.** One calculation everywhere. The Desktop fallback is removed once server coverage and parity are established. Release re-prices from fresh data, with reconfirmation if terms changed. Display, execution and ledger reconcile.
+
+**R03-3 follow-up confirmed:**
+- prevent reserved-pick transactions in UPS flows, and detect and flag native-MFL ones;
+- commissioner authority over remedies;
+- text and links for review requests at launch;
+- cite rule section plus rulebook version and date;
+- keep historical evidence classifications.
+
+#### 12.4.2 Response: constraints, a delivery recommendation, and where I differ
+1. **Net cap impact is per cap year, never one number.**
+   - An in-season cut takes the player's salary off the **current** counted cap at once (MFL counts roster salaries), while the penalty lands on **next** season.
+   - Bijan Robinson cut today: about $14K of 2026 salary leaves the 2026 counted cap; the 2027 cap gains a $40,971 charge but loses his $56K 2027 salary, a net 2027 gain of about $15K.
+   - A single "net" figure would hide that trade-off. The panel shows each affected year.
+   - The figures here are illustrative; the counting rules (IR 50%, taxi excluded) are the server's to apply.
+2. **The cap-year header is accurate today.** The server decides the cap year from the cut time against the FA Auction start, not from the player, so at any moment every priced charge lands on the same year. Exempt rows carry no year. If a future rule makes the year vary by player, the year moves into the cell. Requirement 31 holds either way.
+3. **Aggregate rounding.** Each cut is charged exactly; the season's sum is rounded to the nearest $1K at the FA Auction cut deadline (canon §D1). A single cut can therefore move the final charge by up to $1K more or less than its exact figure. The panel shows the exact charge plus "season total rounded later"; it never pretends to know the rounded share.
+4. **"Earliest penalty-free release"** exists only where earned salary can catch the guarantee before the contract ends. Bijan Robinson's would be after Week 12 of 2027. A flat final-year contract earns out during its last season. The panel says "none before the contract ends" when that is the case.
+5. **Contract expiry is not a release.** The panel's last row says the contract ends, with no charge and no action.
+
+**Delivery recommendation (the decision Keith left open).**
+
+| Piece | Recommendation | Why |
+|---|---|---|
+| Current pricing, states incl. Stale, freshness, three measures for "now", one engine, re-price at execution | **Launch requirement** | These make the existing Drop safe and truthful; R03-1 already requires them |
+| End of current season (and therefore "before the next FA Auction", the same figure) | **Launch requirement** | It is the decision owners actually make in the offseason. The engine already takes a cut date; what's needed is pricing a date after the last week, inside the same league year |
+| After the next FA Auction, during next season, earliest penalty-free, selectable date | **Staged enhancement**, shortly after launch, gated by the parity suite | It needs the engine to project a roll-forward (next year's salary, earned weeks, auction date). That is more change and more test surface; the owner value is real but less frequent |
+
+**Disagreement:** none on direction. One caution: the "Stale" state needs a defined trigger. I recommend the server returns the inputs it priced against (week, roster transaction time, contract text, calendar version), and the page marks a price stale when any differ from the latest read. Otherwise "Stale" becomes a timer, which is guesswork.
+
+#### 12.4.3 Added to dependencies and acceptance
+- Launch acceptance items **26–33** (§11).
+- Dependencies: parking lot **P24** (TEST ENV).
+- Visual refinements: **P23**.

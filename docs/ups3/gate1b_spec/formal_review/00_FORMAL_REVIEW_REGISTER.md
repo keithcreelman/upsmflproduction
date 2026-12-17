@@ -30,7 +30,7 @@ Each package contains:
 |---|---|---|---|---|
 | R01 | Navigation and site architecture | Accepted as the working baseline 2026-12-16 | **Decision queue CLOSED 2026-12-17.** Fully approved: N1, N2, N3, N4, N6, N7, N8, N9 (visual evidence required), N10, N11. **Partial:** N5 (historical reporting placement deferred). R01 visuals still owe the N9 evidence. Gate 1B not approved | [R01](R01_navigation_package.md) §18 |
 | R02 | Home | Structure accepted 2026-12-16 | **Functionally accepted 2026-12-17; visual approval pending.** R02-1 to R02-4 fully approved; R02-5 partially (refinements A–F). v3 visuals in preparation | [R02](R02_home_package.md) §12 |
-| R03 | Front Office | Visual foundation accepted; targeted refinement v2 prepared 2026-12-17 (02 §14) | **R03-1 ruled 2026-12-17** (direct execution of every owner contract action from launch). **R03-2 fully approved 2026-12-17** (all six, with refinements; closes C1, C2 and case (a)). **R03-3 fully approved 2026-12-17** (all six, including league-wide transparency and historical reconciliation). **R03-4 package delivered 2026-12-17** (§12.4, Q1–Q5 open); R03-5 to R03-7 open | [R03](R03_front_office_package.md) §12 |
+| R03 | Front Office | Visual foundation accepted; targeted refinement v2 prepared 2026-12-17 (02 §14) | **R03-1 ruled 2026-12-17** (direct execution of every owner contract action from launch). **R03-2 fully approved 2026-12-17** (all six, with refinements; closes C1, C2 and case (a)). **R03-3 fully approved 2026-12-17** (all six, including league-wide transparency and historical reconciliation). **R03-4 fully approved 2026-12-17** (all five; delivery recommendation in §12.4.2). **R03-5 package delivered 2026-12-17** (§12.5, open); R03-6 and R03-7 open | [R03](R03_front_office_package.md) §12 |
 | R04 | Game Day | Functional direction accepted; targeted refinement v2 prepared 2026-12-17 (03 §13) | Not reviewed | To prepare |
 | R05 | Players | Accepted subject to refinements | Not reviewed | To prepare |
 | R06 | Statistics | Accepted as the working foundation (V2) | Not reviewed | To prepare |
@@ -138,6 +138,18 @@ These close R03-1's C1, C2 and case (a). The safeguards apply to every R03-1 act
 
 Ordinary financial moves (cut penalties, trade cap money) are never shown as discipline. Missing information is never shown as zero or a clean record. No automated disciplinary decisions; the commissioner's authority is unchanged. Record: [R03 §12.3](R03_front_office_package.md).
 
+**R03-4 · Roster filters and cut costs (Keith, 2026-12-17): all five fully approved.**
+
+| Decision | Ruling |
+|---|---|
+| Q1 Roster filters and actionable quick views | Fully approved |
+| Q2 One If cut now column, plus cut penalty / salary removed / net cap impact in detail | Fully approved |
+| Q3 Server-priced future cut timing and planning (one shared component) | Fully approved |
+| Q4 Loading / Under review / Unavailable / Stale states | Fully approved |
+| Q5 Single authoritative calculation engine | Fully approved |
+
+Earlier Front Office decisions (position grouping, columns, points, PPG, rank) are not superseded. Delivery: current pricing and end-of-season pricing at launch; later milestones staged (recommendation, §12.4.2). Record: [R03 §12.4](R03_front_office_package.md).
+
 **Review process (Keith, 2026-12-17).** For each decision:
 1. what is being decided;
 2. the recommendation and rationale;
@@ -170,6 +182,8 @@ ChatGPT challenges independently. Keith classifies each decision as fully approv
 | P20 | **Historical disciplinary reporting** (R03-3): violations by season and franchise, disciplinary fines, forfeited picks, outstanding obligations, penalties by category, recurring violations, corrected and overturned rulings. Evidence investigation only; no reconstruction project from the design session. Feeds P2 | With P2, before R06/R10; investigation via TEST ENV | Desktop 2.0 design; TEST ENV |
 | P21 | **R03-3 study refinements, frames 1–5** (financial vs disciplinary split, next-consequence vs existing obligation, lifecycle per consequence, pick states incl. released, correction history, league-wide visibility, "Not verified" wording) | Whole-product consistency review (P5) | Desktop 2.0 design |
 | P22 | **R03-3 dependencies**: owner- and member-safe read of posted rulings; structured penalty records; shared financial and pick-obligation records; penalty reconciliation; review-request workflow in commissioner tools; historical evidence; the ledger "Player Unknown" defect (#1502); authorization and privacy boundaries. **Not authorized for implementation** | Before launch | TEST ENV (operational); Desktop 2.0 design |
+| P23 | **R03-4 study refinements, frames 1–4** (keep performance columns and grouping; one sort indicator; actionable quick views and count scope; clear filters; separate charge and cap-year columns; individual vs aggregate rounding; expiry vs release; salary relief and net impact; verified vs hypothetical; Stale state; rule help per player; correct the "every number from the server" line) | Whole-product consistency review (P5) | Desktop 2.0 design |
+| P24 | **R03-4 dependencies**: current and future server pricing; contract-type and boundary validation (parity suite); price freshness and invalidation; salary removed and net cap impact; reconciliation with the cap ledger; shared integration with Cap Plan and the Workbench's successor; individual vs aggregate rounding; verified execution and read-back; removal of client-side calculations after parity. **Not authorized for implementation** | Current and end-of-season pricing before launch; later milestones staged | TEST ENV (operational); Desktop 2.0 design |
 | P16 | **2027 contract season runs on today's process** (C4): the tag window opens 2027-01-08, before any launch. RR-03 and RR-05 remain the time-bound items | January 2027 | TEST ENV / Backlogs |
 | P9 | **The 14 uncovered capabilities** (R01 §17): each decided in its review; none removed by a proposed disposition | R03, R04, R05, R06, R11 | Desktop 2.0 design |
 
