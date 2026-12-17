@@ -355,3 +355,50 @@ The same restraint applies to every area. Each gets its character from what it i
 
 - Lock and eligibility follow **MFL's authoritative rules and state**, not the scheduled kickoff alone. This covers rescheduled games and configuration changes. Today's code relies on MFL's current kickoff, cached for one hour, and shows players as unlocked when kickoff can't be read. That fallback is reviewed under the no fail-open rule before build.
 - **Opponent lineup visibility:** Keith ruled "no lineup privacy" on 2026-12-04 for the lineup check. Showing an opponent's *submitted* lineup before kickoff is still validated against MFL's own visibility first.
+
+## 13. Targeted refinement v2 (2026-12-17)
+
+**Stage:** this is a revised visual study only. It is not approved, implemented or released. The private study was updated in place, and the frames and PDF are in Keith's private research folder. Nothing was written to MFL, production or D1.
+
+**What the frames use:**
+- MFL weekly results for Weeks 13–14: lineups, final points and MFL's optimal-lineup flags.
+- MFL NFL schedules and weekly projections for Weeks 13–15.
+- The injury report, roster status, bracket structure and pick ownership.
+
+Each frame carries a real/sample badge. Live frames are replays at times when no game was in progress, so every value is real. Sample: which Week 15 lineup was submitted (the study uses MFL's best projected lineup), the two staged changes, and the activation count.
+
+**Frames:**
+- G0: score once.
+- G1: Week 15 pre-kickoff, normal state.
+- G1b: one staged change with the picker open.
+- G2: taxi promotion sheet.
+- G3: Week 13 live at 8:10 PM.
+- G4: Week 14 late swap at 12:30 PM, Light.
+- G5: Week 13 final with substitutions.
+- G6: Playoffs, Light.
+- G7: scoreboard, Light.
+- Plus a 375px phone render.
+
+| Correction (§11–12 and Approval Register Revision 2) | Where | Status |
+|---|---|---|
+| One shared editor; staged changes with Save and Discard; read-back before "Applied" | G1b, G2, G4 | Done |
+| 18 canon slots in groups with their rules | G1, G3, G4 | Done |
+| Header and totals computed from rows | G1, G3, G4 | Done. Total rows are shown |
+| Lock derived from kickoff against the as-of time (MFL's lock state authoritative, §12.10) | G3, G4 | Done. The replay derives it; a note says production follows MFL |
+| Separate columns: Scored / Projected remaining / Projected final | G3, G4 | Done |
+| Each staged change's deadline is the earlier kickoff of the two players | G1b, G4 | Done |
+| Real/sample badge on every frame | G0–G7 | Done |
+| Submitted lineup vs "If saved: X" | G1, G1b, G4 | Done |
+| Default columns: game and kickoff, injury flag, projection, season points per game | G1 | Done. Recent 4 and positional rank are optional, not shown |
+| Normal state: full bench below the starters, nothing open | G1 | Done |
+| Opponent before kickoff: "hidden until kickoff" plus best-projected label, pending MFL visibility check | G1 | Done, with a note |
+| Taxi sheet (§12.4): "Promotion never starts him"; "Discarding lineup changes later does not undo this promotion"; result states | G2 | Done. The real roster count is 30 of 30, so the sheet blocks Promote and asks who makes room |
+| Postgame substitutions from `shouldStart`: starter, replacement, slot, net, per-matchup line, validity check | G5 | Done. Four substitutions sum to +20.9 (187.8 → 208.7), including one FLEX slot shuffle |
+| Proper bracket: connectors, both sides equal, placement strip under each, four information kinds kept apart | G6 | Done. Week 15 hasn't been played yet as of 12-17 |
+| Scoreboard: namespaced own-row class, mark and name inline, written-out results, outline Leading/Trailing | G7 | Done |
+| Personality: condensed numerals, marks, margin color, lock clock; headshots only in slide-over or still-to-play rail | G0, G3, G5 | Done, with marks as temporary rings (D5) |
+
+**Gaps:**
+- Week 15 results don't exist yet.
+- MFL's pre-kickoff opponent-lineup visibility is unverified.
+- Projections for a few IR/taxi players are missing in MFL's export, and show as "—".

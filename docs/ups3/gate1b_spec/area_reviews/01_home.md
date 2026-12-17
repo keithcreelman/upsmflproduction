@@ -323,3 +323,32 @@ The feed still shows five items by default, links to full history, and keeps rou
 - The structure stays accepted, and so does the editorial rule.
 - **Targeted visual refinement is required**, especially the spotlight and editorial presentation. It is recorded here and comes back as one focused revision.
 - It does not hold up Game Day.
+
+## 14. Targeted refinement v2 (2026-12-17)
+
+**Stage:** this is a revised visual study only. It is not approved, implemented or released. The private study was updated in place, and the frames and PDF are in Keith's private research folder. Navigation is out of scope here, and nothing was written to MFL, production or D1.
+
+**What the frames use:** real MFL scores, projections, seeds, records, kickoffs, injury flags, pick ownership, transactions and trades; UPS Center issues from the Wire index; and 0008's contracts. Each frame carries a badge saying what is real. Sample: frame 3's offseason date and which Week 15 lineup is submitted.
+
+**Frames:**
+- H1: regular season, Week 13 at Sun 8:10 PM, Dark.
+- H2: playoffs, Week 15, Dark.
+- H3: offseason, Dark.
+- H4: trade-deadline night, Light.
+- Plus a 375px phone render of the study page.
+
+| Correction (§13 and Approval Register Revision 2) | Where | Status |
+|---|---|---|
+| Franchise identity beside every team: matchups, bracket path, pulse | H1–H4 | Done, with temporary lettered marks. MFL's franchise art includes owners' names and photos, so it stays out until the privacy decision (D5) |
+| Score hierarchy: your score once, each opponent beneath it with score, margin, projected final, players left and Leading/Trailing | H1 | Done (Game Day Option B) |
+| Compact bracket path plus UPS-specific stakes: own pick at stake, "You own Gride's 1st", where your own 1st goes | H2 | Done. The stakes follow the bracket rule, with a note that the pick is set only once MFL's draft order records it |
+| Editorial: the lead story's headline leads, with section, dek and read time; the issue name as kicker; up to 3 secondary headlines; complete without an image; no 2026 forecast hero | H1–H4 | Done, with real issue section headlines |
+| Pulse: marks, actual assets (picks with original team), time, 5 items, routine IR/taxi excluded | H1, H2, H4 | Done |
+| Snapshot: no in-season "Next week" row | H1, H2 | Done |
+| "18 contracts end after 2026 · 2 tag candidates" replaces "four contracts" | H2, H3 | Done |
+| 2027 cap $129K committed, $171K room | H1–H4 | Done |
+| No "Extend" on contracts ending in 2026 | H3 | Done: the Needs You item offers tag or auction only |
+
+**Gaps:**
+- The season-close issue isn't written yet, so H3 holds the latest real issue in that slot.
+- In H4, the issue's lead subhead names an owner, so a section headline stands in.

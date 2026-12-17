@@ -413,3 +413,37 @@ UPS identity comes from the franchise marks, the condensed score and number type
 - The corrections in §13.1–13.6 are required and come back as one targeted revision.
 - MYM fallback direction and D3 are unchanged: technical validation and an explicit go are still required.
 - This doesn't hold up Game Day.
+
+## 14. Targeted refinement v2 (2026-12-17)
+
+**Stage:** this is a revised visual study only. It is not approved, implemented or released. The private study was updated in place, and the frames and PDF are in Keith's private research folder. Nothing was written to MFL, production or D1.
+
+**What the frames use:** 0008's validated record (all 37 players), MFL salary adjustments, the league cap, the in-season roster limit of 30, and Puka Nacua's server extension terms. Each frame names its scenario date. Sample: the 2027 dates, the request times and statuses, and the saved scenario.
+
+**Frames:**
+- F1: roster, Dark, with Display open.
+- F2: slide-over.
+- F3: extension sheet.
+- F4: My requests.
+- F5: Cap Plan, Light.
+- F6: roster, compact density, Light.
+- Plus a 375px phone render.
+
+| Correction (§13.1–13.6 and Approval Register) | Where | Status |
+|---|---|---|
+| Scenario date on every frame; eligibility checked against it | F1–F6 | Done |
+| Seasons from this one through the last affected year | F1, F6 (2026–2028); F3, F5 (through 2029) | Done |
+| Reconciliation footer: $274K − $8K taxi − $18K IR relief + $44K adjustments = $292K counted; 2027 $129K; 2028 $14K | F1, F6 | Done. All numbers come from the rows and MFL adjustments |
+| Taxi rows muted, "off cap" | F1, F6 | Done |
+| All groups expanded, with Expand all and Collapse all | F1, F6 | Done |
+| "Show photos and team marks" (off by default) and a density setting | F1 (Display ▾), F6 (compact) | Done |
+| Slide-over: close button, Esc, focus return, "Full player profile →", every action with why/when | F2 | Done. Extend shows "Opens 2027", and IR activation is blocked by the full roster |
+| Extension anchored on 2027 (2027 · 2028 · 2029); full schedule including the 2026 IR obligation; "Deadline: not yet set" with the button unavailable and the reason | F3 | Done |
+| Cap Plan: combined moves, every affected year, a stale flag, "Review extension" / "Review tag request" (never "Do it") | F5 | Done. Stale example: the taxi promotion is blocked by the 30-of-30 roster |
+| My requests: expanded detail with terms, time sent, status and result; a held request is never shown as done | F4 | Done |
+| Light gold #875800 | F5, F6 | Done |
+| Header roster count | All | Corrected to "30 of 30": the in-season maximum is 30, not 35 |
+
+**Gaps:**
+- The tag price is not shown. It comes from the server, and the tier table is being made consistent first.
+- The cut cost stays the server's preview.

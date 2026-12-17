@@ -29,9 +29,9 @@ Each package contains:
 | # | Area | Working direction (first pass) | Formal approval | Package |
 |---|---|---|---|---|
 | R01 | Navigation and site architecture | Accepted as the working baseline 2026-12-16 | **Not approved.** Package delivered 2026-12-17; questions N1–N11 open | [R01](R01_navigation_package.md) |
-| R02 | Home | Structure accepted; visuals pending | Not reviewed | To prepare (after the visual corrections) |
-| R03 | Front Office | Visual foundation accepted; corrections pending | Not reviewed | To prepare |
-| R04 | Game Day | Functional direction accepted; visuals pending | Not reviewed | To prepare |
+| R02 | Home | Structure accepted; targeted refinement v2 prepared 2026-12-17 (01 §14) | Not reviewed | To prepare |
+| R03 | Front Office | Visual foundation accepted; targeted refinement v2 prepared 2026-12-17 (02 §14) | Not reviewed | To prepare |
+| R04 | Game Day | Functional direction accepted; targeted refinement v2 prepared 2026-12-17 (03 §13) | Not reviewed | To prepare |
 | R05 | Players | Accepted subject to refinements | Not reviewed | To prepare |
 | R06 | Statistics | Accepted as the working foundation (V2) | Not reviewed | To prepare |
 | R07 | Market | Accepted as a working foundation (V2) | Not reviewed | To prepare |
