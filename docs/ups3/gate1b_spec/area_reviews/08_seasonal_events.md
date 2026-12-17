@@ -216,3 +216,48 @@ The earlier Saturday opening stops being an active rule. The canon correction (l
 - **D1** waits on Conflict 4.
 - **D2/D3 requirement:** retention must separate ERA lots from FAA lots, use the authoritative calendar and closure state, and **never lift on missing calendar data or a database failure**. It must cover ordinary drops, waiver drops, admin actions, overrides, and the ERA→FAA transition.
 - **D6:** do not run the repair against production. Its impact on current contracts is under investigation.
+
+## 9. Free Agent Auction command-center study v1 · 2026-12-16
+
+A private visual study (six frames) replays the real 2026 auction at **Wed Jul 29, 8 PM ET (day 5)**, viewed as Real Deal Creel. Its sources are read-only: MFL's public transactions export (nominations, public bids, wins), with rosters and salaries rewound from today. No proxy maximum is shown for any team, and nothing was written anywhere. The frames and PDF are kept privately.
+
+**What it shows, and where each number comes from**
+
+| Element | Source (existing; nothing new invented) |
+|---|---|
+| Available to spend | `teamBudgetRowsFromLive`: cap − roster salaries (IR at half, taxi $0) − salary adjustments − the franchise's leading bids (its own proxy for the viewer, the public high bid for every other team) |
+| Realistic max bid | `auctionEligibility` / `reserveCostForScenario`: available − $1K × the spots still owed after one more add (27-player scenario; 35 shown as the alternative) |
+| Lineup needs | `computeLineupNeeds` (QB 1, RB 2, WR 2, TE 1, K 1, P 1, DL 2, LB 2, DB 2, flex 2, superflex 1, IDP flex 1) |
+| Research | 2025 MFL points per game and position rank (Statistics). Descriptive only: no auction value and no comparables, because none is approved |
+| Enforcement labels | Server (roster full, position locked, over max, nominations used), MFL ($1K increments, 24-hour lock), commissioner (cut-then-rebid, the $260K floor, 27 at close) |
+| Uncertain states | The existing "submitted, couldn't confirm" flow with no automatic retry; plain refusal reasons; "nothing was changed" |
+| Commissioner frame | Real 2026 nomination counts per team per ET day. Whether an under-2 day was a miss is not reconstructed (it depends on lineup legality at the nightly close) |
+
+**Findings the study surfaced (not fixed here)**
+- Day 5 at 8 PM, Real Deal Creel had $11K available and a realistic max of $7K ($8K on an LB or DB), with four lots outbid above that ceiling. After day 3 ($111K won), its wins were mostly $1K–$2K. The reserve for spots still owed set the ceiling, which is the behavior the command center should make visible before an owner bids.
+- Two rostered players' salaries at the replay moment could not be recovered from public exports. The replay counts them as $0, so the true available amount was lower. A live command center reads the current state and has no such gap.
+- The "max you see" vs "max the server refuses at" mismatch (D6) stays open; the study marks the single-number design as **proposed**.
+- NFL rookies won at auction are written as Rookie-FAA in code; canon doesn't mention it (added to the canon-gap list).
+
+**Assumptions labeled in the study (pending Conflicts 2–4):** a 12-day window with a configured last nomination day, 2 nominations per ET calendar day, and the final-day maximum waiver.
+
+### Conflict 2 · historical evidence (MFL public transactions export, read 2026-12-16)
+
+| Year | First nomination | Last nomination | Last lot resolved | First nomination → last win |
+|---|---|---|---|---|
+| 2022 | Sat 7/30 12:06 PM | Sat 8/6 (29 nominations that day) | Mon 8/8 | 9 days |
+| 2023 | Sat 7/29 2:01 PM | Tue 8/8 | Tue 8/8 | 10 days |
+| 2024 | Sat 7/27 12:11 PM | Mon 8/5 11:59 PM | Wed 8/7 | 11 days |
+| 2025 | Sun 8/3 12:01 PM | Mon 8/11 | Wed 8/13 | 10 days |
+| 2026 | Sat 7/25 | Mon 8/3 | Tue 8/4 | 10 days |
+
+(2021 was irregular: 10 lots opened 6/1, then the main auction ran 7/31 → 8/11.)
+
+- **None of these auctions ran 12 days.** From 2024 on, the pattern is a Saturday (2025: Sunday) noon start, a last nomination day on a Monday 9 days later, and a close when the last 24-hour locks expire, Tuesday or Wednesday.
+- Canon's historical table (lines ~1340–1345) is partly wrong: it gives 2022 as "Aug 2 – Aug 7", but the export shows 7/30 → 8/8.
+- The "12-day window, Saturday → Thursday" (LOCKED v8, 2026-04-28) was recorded before the 2026 auction. The 2026 auction then ran 10 days.
+
+**Revised options:**
+- **A (revised, recommended):** the window is defined by its anchors, not a day count. A Saturday noon ET start. A **configured last nomination day** (the Monday 9 days later in 2024, 2025 and 2026). The auction closes when the last lot's 24-hour lock expires. Twelve days becomes the outer limit (Saturday → Thursday), not the expected length. Remove "~1 week" and "7-day minimum". Correct the 2022 row.
+- **B:** keep the literal 12-day Saturday → Thursday window, which history doesn't match.
+- **C:** a 7-day minimum, with the length set each year.
