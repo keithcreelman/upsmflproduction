@@ -448,3 +448,80 @@ No team's queue is read, no value score or ranking is shown, and nothing was wri
 - **First, one recall question for Keith:** do you remember ruling a 2025 reversal (canon cites "Keith v13")? The register's source search already ran and found none, so it is not repeated. Your answer, or no recollection, leaves A or B as the real choice.
 
 The offensive-pick forfeiture (9-0) is settled and is not part of this question.
+
+## 14. Keith's Rookie Draft review · 2026-12-16
+
+### Conflict 5 · Round 6 eligibility: CONFIRMED (Keith, 2026-12-16)
+
+Kickers and punters are eligible in Round 6. This **confirms an existing rule, established by league vote; it is not a new rule for 2027.**
+- Eligible: IDP, kickers and punters.
+- Not eligible: offensive players.
+- The Round 6 pick-trading restriction is unchanged.
+
+This matter is settled. The claimed 2025 reversal is not researched further.
+
+**Follow-through goes to Test Env** (the canon, register and worker owner):
+- correct the canon at lines 105, 127, 904, 2022 and 2050;
+- add a decision-register row that records this confirmation; DR-ROOKIE6-01 stays as history;
+- in the pick route, block only offensive positions in Round 6, and update the error text;
+- make the Round 6 check fail closed for an unknown position (D7).
+
+The §13 options (A, B and the recall question) are closed.
+
+### How UPS actually drafts
+
+UPS runs a **live** rookie draft. Owners announce their player, and the commissioner usually enters it, because that is faster. The 2026 count (53 of 72 entered by the commissioner) is **deliberate practice, not an owner usability problem**. That makes the commissioner console a primary journey. Three complementary experiences are needed, all synchronized with the official MFL draft.
+
+| Experience | Requirements |
+|---|---|
+| **Commissioner Draft Console** | The current pick's franchise is preselected. Rapid player search, then select, confirm and advance automatically to the next pick. Minimal clicks and dialogs. Traded picks, eligibility (incl. Round 6), corrections, exceptions, compensation and forfeited picks are handled inline. MFL confirmation is read back. Contract-stamping status. An audit that separates **the franchise making the pick** from **the person entering it** |
+| **Live Draft Presentation** | Full screen for a TV or large monitor. Large franchise marks (within Identity Studio standards), the current pick, recent and upcoming picks, original vs current owner on traded picks. Updates automatically on MFL confirmation. **No private rankings, queues or strategy.** Marquee-event quality |
+| **Owner experience** | Follow live on desktop or phone. Private research, rankings and preparation. Remaining picks, contract costs, roster needs, available players. Submit their own pick where authorized |
+
+### Existing Rookie Draft Hub reconciliation (`site/rookies/`, read 2026-12-16)
+
+| Hub capability today | Where it lives in Desktop 2.0 | Reuse / new |
+|---|---|---|
+| Live Draft board (6 × 12 grid), on-the-clock panel, prospects list, My Team, My Queue | Owner room; Commissioner Console; Presentation (board only) | Reuse the data and logic. The board must accept **variable round lengths** (compensation 1.13 and 3.13, forfeits) instead of a fixed 6 × 12 |
+| Prospect data (`rookie_prospects_2026.json`): NFL draft round/pick/team, college, age, height, weight, UPS rookie ADP over N mocks, multi-source ADP (MFL rookie, dynasty and mock; FantasyCalc, KTC, DynastyProcess, Sleeper, FantasyPros), consensus rank and range, source ranks, `zap_score` | Owner Prospects tab, plus the shared Players profile and Compare | **Reuse.** ADP and consensus rank are third-party facts, labeled by source and date. `zap_score` is a model output that needs approval, so it is held, not removed. Source licensing for redistribution follows the standing rule |
+| Live MFL profile enrichment (`/api/player-bundle`) | Shared Players profile | Reuse |
+| Historical Picks (2012–2026, 1,007 picks) with 3-year outcomes | History | Reuse the facts (points, starts, PPG, positional rank). **Grading** (`draft_rating`, tier Smash/Hit/Contrib, `value_above_expected`, NET, Win-Impact, AP vs E+P) stays as established research, **labeled "UPS research metric"** and separated from facts. Methodology changes go to Advanced Analytics. Nothing is removed |
+| Team Tendencies (franchise drafting profiles 2012–2025, league benchmark) | History → Franchises | Reuse. Comparisons need eras, ownership changes and pick counts accounted for (Advanced Analytics) |
+| Draft-day trades (2018–2025), Incoming Trades panel, commissioner trade processing | History; Trade War Room entry point; Console | Reuse. Processing stays on the existing server path, with no new write route assumed |
+| Future Draft Picks (with forfeit check), franchise assets | My Draft; History | Reuse |
+| Projected slot (`projected_slot_label`) | My Draft → "Conditional order" | Reuse, but label it **estimate, not official**, kept separate from the official order (the §5 defect: it currently presents as fact) |
+| R6 Order Selection (random draw, announce, apply order) | Commissioner Console → Readiness; History → Round 6 order | Reuse the flow. The draw moves to the server, seeded and auditable (backend item) |
+| Calculations tab (salary scale, tier method, Win-Impact, draft rating, correlations) | Rules & Help / methodology pages | Reuse as documentation |
+| Simulation mode (commissioner toggles live vs simulation via draft status) | Commissioner Console → Rehearsal; Owner → **Mock draft** | Reuse. Mock draft is kept explicitly |
+| **Pick clock** (minutes saved in the browser) and **queue auto-pick** (browser session toggle) | **Hidden from the redesign until a league rule exists** | They already exist client-side. Owner-facing clock and auto-pick are **not carried forward** without a rule. Keith to confirm in the formal review: keep a commissioner-only optional timer? |
+| Queue saved in the browser, keyed by **franchise** | Owner private queue | **Correction to study §13:** the queue is not "saved to your account". It lives in one browser, per franchise, so co-owners don't share it and it doesn't sync across devices. A synchronized private queue is new functionality and inherits the franchise-vs-individual identity limitation |
+| Commissioner proxy pick (pick on a team's behalf) | Console | Exists via the same pick route. **New:** an audit field recording who entered the pick; read-back confirmation |
+| Live presentation mode | — | **New** (a full-screen, read-only board) |
+| Contract-stamping status per pick | Console; My Draft | **New** (the repair defect is with Test Env) |
+| Selected-prospect preview before submit | Owner room; Console | **New** (a compact profile card) |
+
+### Refinements recorded (no new visual revision)
+
+1. **The board** shows full names (no truncation), and distinct states for done, upcoming, mine, traded and current. Franchise marks follow Identity Studio standards. Rounds can have variable lengths.
+2. **Prospect research** draws on college production and development, athletic testing, NFL draft capital, historical and current ADP, depth charts and opportunity, position-specific views (IDP, K, P), historical rookie comparisons, and private rankings and queues. It uses shared Players, Statistics and Compare components. Metrics that depend on xFP or Advanced Analytics are listed as dependencies, never invented here. A data inventory for college and athletic data is a first-pass item. No such source is in the repo today besides height, weight and age.
+3. **The cap view in My Draft** separates:
+   - gross rookie salary;
+   - counted cap (taxi is $0);
+   - taxi-eligible salary;
+   - active-roster requirements;
+   - future years and Round 1 options;
+   - pending vs stamped contracts;
+   - **contracts already acquired** vs **the potential cost of remaining picks**.
+
+   A reconstructed upper bound is never shown as money an owner can spend: in a replay it is labeled historical, and the live view uses the server's figure.
+4. **History research** handed to Advanced Analytics:
+   - hit rates by round, slot and position;
+   - rookie-contract production;
+   - contribution relative to salary;
+   - franchise drafting performance;
+   - outcomes of traded picks;
+   - NFL draft capital vs UPS outcome.
+
+   No competing valuation or grading method is created here.
+5. **Commissioner journeys** are tested as a primary path: proxy pick, verify the franchise and slot, eligibility exceptions, corrections, MFL acceptance, pending or incorrect contracts, forfeits and compensation, audit without slowing the event.
+6. **Replay accuracy:** every panel states its as-of date (draft day vs today). Defect numbers, enforcement notes and open research live in docs and contextual help, not in permanent production cards.
