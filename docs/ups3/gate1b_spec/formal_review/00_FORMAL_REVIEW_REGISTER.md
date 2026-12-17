@@ -34,7 +34,7 @@ Each package contains:
 | R04 | Game Day | Functional direction accepted; targeted refinement v2 prepared 2026-12-17 (03 §13) | **G1–G6 fully approved 2026-12-17. Game Day review CLOSED** ([R04 §7–§12](R04_game_day_package.md); P34 checklist) | Closed |
 | R05 | Players | Accepted subject to refinements | **PL1–PL7 fully approved 2026-12-17. Players review CLOSED** ([R05 §7–§15](R05_players_package.md); P40 checklist; parity matrix §11) | Closed |
 | R06 | Statistics | Accepted as the working foundation (V2) | **ST1–ST7 fully approved 2026-12-17. Statistics review CLOSED** ([R06 §8–§16](R06_statistics_package.md); P47; escalation §9.1) | Closed |
-| R07 | Market | Accepted as a working foundation (V2) | Not reviewed | To prepare |
+| R07 | Market | Accepted as a working foundation (V2) | **Package delivered 2026-12-17** ([R07](R07_market_package.md)): MK1–MK7 + P10 | Open |
 | R08 | Free Agent Auction + Expired Rookie Auction | FAA first pass done; ERA accepted as a working foundation | Not reviewed | To prepare |
 | R09 | Rookie Draft | First pass done; requirements recorded | Not reviewed | To prepare |
 | R10 | League | First pass done | Not reviewed | To prepare |
