@@ -261,3 +261,73 @@ A private visual study (six frames) replays the real 2026 auction at **Wed Jul 2
 - **A (revised, recommended):** the window is defined by its anchors, not a day count. A Saturday noon ET start. A **configured last nomination day** (the Monday 9 days later in 2024, 2025 and 2026). The auction closes when the last lot's 24-hour lock expires. Twelve days becomes the outer limit (Saturday → Thursday), not the expected length. Remove "~1 week" and "7-day minimum". Correct the 2022 row.
 - **B:** keep the literal 12-day Saturday → Thursday window, which history doesn't match.
 - **C:** a 7-day minimum, with the length set each year.
+
+## 10. Keith's rulings and directions · 2026-12-16 (night)
+
+### Conflict 2 · RULED: Option A, qualified
+The FAA is defined by its calendar anchors and by actual lot resolution, not by a fixed length.
+- **Opening:** Saturday noon ET under the normal annual schedule.
+- **Final nomination day:** configured separately; normally the Monday after the second auction weekend.
+- **After the final nomination day:** no new nominations. Existing lots continue under the 24-hour lock.
+- **Completion:** the auction is complete when every outstanding lot has legitimately resolved.
+- **Twelve days is the anticipated scheduling window, not an automatic termination point.** A legitimate active lot is never ended early because bidding runs past the expected Thursday.
+- Dates come from the authoritative annual calendar, not hardcoded offsets. Historical exceptions are preserved: 2025 opened on a Sunday, so its Monday deadline was 8 days after the opening, not 9.
+- Inaccurate historical calendar entries are corrected from verified transaction evidence. Contradictory duration language ("~1 week", "7-day minimum", "Auction Close: Sat-start + 12 days") is removed once the final canon wording is approved. This session does not publish or configure the 2027 calendar.
+
+**Absolute cutoff check:** the canon search (cutoff, close, hard stop, final day) found **no ruling establishing an absolute FAA end time.** The only close wording is the line "Auction Close: Sat-start + 12 days = the following Thursday" in the 2026 calendar section (LOCKED v8, 2026-04-28). That is a scheduling statement, not a termination rule. ERA §A3 already states the same principle for ERA: "Existing lots continue... until everything resolves."
+
+**Milestones kept distinct.** Scheduled dates for past years sit in MFL's calendar export, which needs a league sign-in. They were not fetched.
+
+| Year | Scheduled opening | Actual first nomination | Scheduled final nomination day | Actual final nomination day | Final lot resolved | Administrative close |
+|---|---|---|---|---|---|---|
+| 2022 | not fetched | Sat 7/30 12:06 PM | not fetched | Sat 8/6 | Mon 8/8 | not recorded |
+| 2023 | not fetched | Sat 7/29 2:01 PM | not fetched | Tue 8/8 | Tue 8/8 | not recorded |
+| 2024 | not fetched | Sat 7/27 12:11 PM | not fetched | Mon 8/5 | Wed 8/7 | not recorded |
+| 2025 | not fetched | Sun 8/3 12:01 PM | not fetched | Mon 8/11 | Wed 8/13 | not recorded |
+| 2026 | Sat 7/25 12 PM (runbook) | Sat 7/25 | Mon 8/3 (calendar field; the runbook says "Tue 8/3", a typo) | Mon 8/3 | Tue 8/4 | not recorded |
+
+### Conflict 3 · ALREADY SETTLED (Keith 2026-07-14); not raised again
+Canon §A2 line 152 records the ruling: **the window is an ET calendar day, midnight to midnight, anchored, not rolling.** A day is judged only once it has closed, and Day 1 is clipped by the noon opening with a quota still of 2. The lines saying "2 nominations per 24-hour window" (canon lines ~1418 and ~1475) are stale text left over from before that ruling. They are a **canon cleanup item, not an open decision.**
+
+### Conflict 4 · ALREADY RULED (commissioner 2026-07-20); needs canon wording only
+The final-day ceiling waiver comes from the commissioner's 2026-07-20 direction, quoted in PR #762 / commit 164ff8d3: "the 2 nomination rule gets thrown out the door". The floor and its fine still apply to franchises without a legal roster. Practice matches it: on the last nomination day, six teams nominated more than 2 in 2022, and one team each did in 2024 and 2025 (MFL transactions export). **It is not raised again as a question.** What remains:
+- add the waiver to canon §A2 when the canon wording is approved;
+- defect D1: the nightly close still books a final-day overage, with Test Env.
+
+### FAA refinements recorded (no new visual revision commissioned)
+1. **Financial presentation:** keep separate:
+   - current cap commitments;
+   - remaining cap room;
+   - outstanding commitments on active lots;
+   - funds available for more bidding;
+   - the required reserve for remaining roster spots;
+   - the maximum permissible bid on a player;
+   - optional roster-size planning scenarios.
+
+   Explain *why* the max changes after each win or bid. The **27-player figure is the league rule. The 35-player figure is an optional planning scenario**, labeled as the owner's choice, never as a requirement. An owner's own spending preference stays distinct from an enforced limit. D6 (shown vs enforced max) remains a backend dependency. Desktop 2.0 adds no financial calculation of its own.
+2. **Historical reconstruction:** in the replay, every money figure that depends on the two unrecovered salaries is labeled an **upper-bound estimate, not a verified amount**: $11K available, and the $7K / $8K maximums. Production rule: **missing or stale salary data must never silently raise an owner's available funds or max bid.** It is shown as "can't confirm" and the bid path refuses. Reconstruction questions go to the historical data workstream; they don't block the first pass.
+3. **Decision support:** a later version should present:
+   - remaining talent by position;
+   - roster composition;
+   - remaining starting-lineup needs;
+   - outstanding leading bids;
+   - upcoming lot expirations;
+   - spending by position;
+   - available cap and remaining commitments;
+   - watchlist targets;
+   - recent acquisitions;
+   - remaining nomination obligations.
+
+   The aim is that an owner sees the effect of spending more at a strong position versus a position of need. There is no valuation model; replacement level, xFP and competitive impact stay with their workstreams.
+4. **Live behavior the integrated prototype must demonstrate:**
+   - placing a proxy bid, and raising it;
+   - being outbid;
+   - winning a lot;
+   - nominating a player;
+   - a bid refused for money or roster reasons;
+   - a nomination refused because of the window;
+   - a submission whose outcome can't be confirmed;
+   - recovering from stale data or a lost connection.
+
+   Proxy maximums stay private to their owner. Public high bids are never presented as revealing another team's remaining commitments. The server revalidates every restriction before a transaction is submitted. An uncertain money transaction is never retried automatically before what happened to the original is established.
+5. **Commissioner compliance:** nomination counts alone never establish a violation. Compliance needs the roster and legal-lineup state at each day's close. The workspace keeps **verified compliance, potential violations and unresolved evidence** in separate groups, invents no fine amounts, and never labels a franchise noncompliant without sufficient evidence. Monitoring, finalization, recovery, overrides and audit records stay required.
