@@ -31,7 +31,7 @@ Each package contains:
 | R01 | Navigation and site architecture | Accepted as the working baseline 2026-12-16 | **Decision queue CLOSED 2026-12-17.** Fully approved: N1, N2, N3, N4, N6, N7, N8, N9 (visual evidence required), N10, N11. **Partial:** N5 (historical reporting placement deferred). R01 visuals still owe the N9 evidence. Gate 1B not approved | [R01](R01_navigation_package.md) §18 |
 | R02 | Home | Structure accepted 2026-12-16 | **Functionally accepted 2026-12-17; visual approval pending.** R02-1 to R02-4 fully approved; R02-5 partially (refinements A–F). v3 visuals in preparation | [R02](R02_home_package.md) §12 |
 | R03 | Front Office | Visual foundation accepted; targeted refinement v2 prepared 2026-12-17 (02 §14) | **R03-1 ruled 2026-12-17** (direct execution of every owner contract action from launch). **R03-2 fully approved 2026-12-17** (all six, with refinements; closes C1, C2 and case (a)). **R03-3 fully approved 2026-12-17** (all six, including league-wide transparency and historical reconciliation). **R03-4 fully approved 2026-12-17** (all five; delivery recommendation in §12.4.2). **R03-5 fully approved 2026-12-17** (retirement strategy only; retirement needs a separate release go). **R03-6 fully approved 2026-12-17** (with the commissioner privacy ruling). **R03-7 fully approved 2026-12-17. Front Office review CLOSED 2026-12-17** (§12.7.3; acceptance 1–49; Gate 1A dispositions §12.7.2) | [R03](R03_front_office_package.md) §12 |
-| R04 | Game Day | Functional direction accepted; targeted refinement v2 prepared 2026-12-17 (03 §13) | Not reviewed | To prepare |
+| R04 | Game Day | Functional direction accepted; targeted refinement v2 prepared 2026-12-17 (03 §13) | **Package delivered 2026-12-17** ([R04](R04_game_day_package.md)): G1–G6 | Open |
 | R05 | Players | Accepted subject to refinements | Not reviewed | To prepare |
 | R06 | Statistics | Accepted as the working foundation (V2) | Not reviewed | To prepare |
 | R07 | Market | Accepted as a working foundation (V2) | Not reviewed | To prepare |
@@ -252,6 +252,17 @@ ChatGPT challenges independently. Keith classifies each decision as fully approv
 **No rule change approved; current calculations preserved.** Evidence is kept privately (the floor began in 2017; the 2023 C-Town ruling; the 2026 Sex Manther example). Approximate snapshots are not compliance findings. Any change is prospective only, with its own ruling. The floor gap reads "rule pending" | Before the guide shows a floor gap as fact | Keith (rule); TEST ENV (canon) |
 | P32 | **Cut-timing wording gap:** canon's first window ends at Roster Lock and the next starts at the auction start. The server uses the auction start for both, so the gap days charge the current season. Reconcile the wording; no engine change. Also verify which season a January drop before the roll-forward is recorded under | Before launch | TEST ENV |
 | P33 | **R03-7 visual refinements** for the consistency review: header, money, labels, sub-tabs, density, themes, widths 1024–2560 and accessibility (acceptance 44–49) | Whole-product consistency review (P5) | Desktop 2.0 design |
+| P34 | **R04 Game Day dependencies** (package §5):
+- one lineup engine and draft state;
+- the parity suite for best projected, coverage and validation;
+- RR-03, RR-04, RR-08, RR-11, RR-12;
+- opponent-lineup visibility; time zone; postponed-game locks; refresh;
+- projection coverage for IDP, K and P;
+- the bracket sources; the nflverse box scores;
+- win-model recalibration; the injury feed.
+
+**Not authorized for implementation** | Before launch | TEST ENV; Desktop 2.0 design |
+| P35 | **Desktop bye planner's "points lost to byes" estimate** (parked by R04 G3 recommendation; kept, not dropped) | Later | Desktop 2.0 design |
 | P16 | **2027 contract season runs on today's process** (C4): the tag window opens 2027-01-08, before any launch. RR-03 and RR-05 remain the time-bound items | January 2027 | TEST ENV / Backlogs |
 | P9 | **The 14 uncovered capabilities** (R01 §17): each decided in its review; none removed by a proposed disposition | R03, R04, R05, R06, R11 | Desktop 2.0 design |
 
