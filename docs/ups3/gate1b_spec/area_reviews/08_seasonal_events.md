@@ -406,3 +406,44 @@ Canon corrections are coordinated through Test Env. **D1 (the final-day complian
   - Real Deal Creel won 5 players for $9K in total winning bids.
 
   Sent to Advanced Analytics as possible research input. There is no valuation investigation in Desktop 2.0.
+
+## 13. Rookie Draft study v1 · 2026-12-16
+
+A private visual study (five frames) replays the real 2026 draft at **Sun May 24, 7:15 PM ET, with pick 1.09 (Real Deal Creel) on the clock**. Sources are read-only:
+- MFL draft results (order, picks, trade notes);
+- MFL player data, showing only what was known on draft day (NFL draft slot, college, team);
+- the 2012–2025 pick history;
+- 2027 future picks.
+
+No team's queue is read, no value score or ranking is shown, and nothing was written.
+
+| Frame | What it shows |
+|---|---|
+| 1 · Live room | On the clock, next picks, my remaining picks, rookie salary owed, the full 6 × 12 board with "via" for traded picks, available prospects with Select and Queue, a private example queue (labeled), recent picks (with "entered by commissioner" where MFL records it), and a trade entry point. **Clock: "No league rule". No clock, auto-pick or skip policy is introduced.** Order: "Official (MFL draft results)". |
+| 2 · My draft | Each pick's original team and trade chain, slot salary (canon schedule), taxi eligibility, contract terms (3 years; Round 1 4th-year option; Round 6 IDP only), 2027 picks (as of today, order "set after the 2026 playoffs"), cap room (upper bound: 5 salaries at that moment unrecovered), position counts. |
+| 3 · Validation | The nine states Keith listed, each with the enforcing layer. Submitted and confirmed are separate states, and the screen never substitutes for the server. Contract status after the pick: pending, stamped or mismatch. MFL does not apply the UPS contract. |
+| 4 · History | Existing hub capabilities kept. Real team tendencies 2012–2025 and the 2026 pick-trade paths. The hub's value scores (draft_rating, value_above_expected) are **not** shown: none is approved. |
+| 5 · Commissioner | Readiness (order, Round 6 draw as a backend item, compensation and forfeited picks), live status, proxy picks with a reason, corrections (revert in MFL, then sync), contract-stamping status, per-pick audit. |
+
+**2026 facts (MFL):**
+- 72 picks, **53 entered by the commissioner** on owners' behalf.
+- The draft ran Sun 5/24 from 6:41 to 11:07 PM ET; the last two picks were Monday at 6:13 and 9:44 AM.
+- 16 picks in Rounds 1–5 changed hands; none in Round 6.
+- Pick 5.03 had MFL position "XX" at the time.
+- Rookie contracts were confirmed in the 5/31 contract review.
+
+### Conflict 5 · Round 6 kicker and punter eligibility (raised individually; needs Keith)
+
+| Evidence | Says |
+|---|---|
+| Canon §A1 line 105 | Round 6 is "IDP only. Kickers and Punters are NOT eligible (the prior PK/PN expansion was reversed in 2025)" |
+| Decision register DR-ROOKIE6-01 (SETTLED 2026-11-23) | The 2022-06-25 in-person vote (reported 8-1) made K/P eligible immediately. A 9-0 decision forfeits an *offensive* Round 6 pick. **No source for a 2025 reversal has been located** ("zero K/P picks in 2025 does not prove a reversal") |
+| Draft history (MFL) | K/P picks in Round 6 that stood: 2022 Araiza (P), 2023 Moody (K) and Baringer (P), 2024 Tory Taylor (P), **2026 Trey Smack (K, 6.03, Gride, entered by the commissioner; still rostered with a stamped rookie contract)**. The one offensive pick (2022 Philips, WR) was dropped. None in 2025 |
+| Code | `/api/pick` blocks `{QB, RB, WR, TE, PK, PN}` in Round 6 (`index.js:23250`). **A 2027 K/P pick made through the app would be refused**, unlike 2022–2026 practice |
+
+**Options**
+- **A (recommended): K/P eligible in Round 6; offense not eligible.** This matches the 2022 vote, every year of practice since, and the 2026 pick that stood. It needs a canon correction that removes "reversed in 2025", and a code change dropping PK/PN from the deny list. Both go through Test Env.
+- **B: K/P not eligible from 2027.** This would be a new rule, announced before the 2027 draft. The 2026 Smack pick stands, and history is not reclassified.
+- **C: Locate the claimed 2025 reversal first.** If it is found, it decides between A and B.
+
+The offensive-pick forfeiture (9-0) is settled and is not part of this question.
