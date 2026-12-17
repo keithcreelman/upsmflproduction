@@ -29,7 +29,7 @@ Each package contains:
 | # | Area | Working direction (first pass) | Formal approval | Package |
 |---|---|---|---|---|
 | R01 | Navigation and site architecture | Accepted as the working baseline 2026-12-16 | **Decision queue CLOSED 2026-12-17.** Fully approved: N1, N2, N3, N4, N6, N7, N8, N9 (visual evidence required), N10, N11. **Partial:** N5 (historical reporting placement deferred). R01 visuals still owe the N9 evidence. Gate 1B not approved | [R01](R01_navigation_package.md) §18 |
-| R02 | Home | Structure accepted; targeted refinement v2 prepared 2026-12-17 (01 §14) | **Package delivered 2026-12-17**; decisions R02-1 to R02-5 open | [R02](R02_home_package.md) |
+| R02 | Home | Structure accepted 2026-12-16 | **Functionally accepted 2026-12-17; visual approval pending.** R02-1 to R02-4 fully approved; R02-5 partially (refinements A–F). v3 visuals in preparation | [R02](R02_home_package.md) §12 |
 | R03 | Front Office | Visual foundation accepted; targeted refinement v2 prepared 2026-12-17 (02 §14) | Not reviewed | To prepare |
 | R04 | Game Day | Functional direction accepted; targeted refinement v2 prepared 2026-12-17 (03 §13) | Not reviewed | To prepare |
 | R05 | Players | Accepted subject to refinements | Not reviewed | To prepare |
@@ -121,6 +121,10 @@ ChatGPT challenges independently. Keith classifies each decision as fully approv
 | P6 | **What-if playoff scenarios** using the existing validated simulation (no new model) | With R10 League | Desktop 2.0 design; simulation owner |
 | P7 | **Calendar feed** (Apple, Google, Outlook); personalized feeds after authentication | With R10 / R11 | Desktop 2.0 design; Test Env for feasibility |
 | P8 | **Page-view and task-completion measurement**: the requirement only; method and build later; the old rows are Keith's D4 | R11 | Test Env |
+| P10 | **Competitive fairness of acquisition information**: the boundary between information availability, owner-configured research, automated insights and proactive recommendations (including newly-dropped-player alerts) | Market (R07) and Statistics (R06) | Desktop 2.0 design, with Advanced Analytics and xFP |
+| P11 | **Watchlist-related personalized information** (My Team News, alerts) | Players (R05) and the identity/privacy review | Desktop 2.0 design |
+| P12 | **Public-access boundaries** for the signed-out Home and its datasets | Authentication and privacy review | Keith, with Test Env |
+| P13 | **Home visual refinements A–F** (R02-5) and the v3 visual evidence | Targeted revision now; final approval in the whole-product review (P5) | Desktop 2.0 design |
 | P9 | **The 14 uncovered capabilities** (R01 §17): each decided in its review; none removed by a proposed disposition | R03, R04, R05, R06, R11 | Desktop 2.0 design |
 
 ## 5. Deferred-refinement list (nothing here may be lost)

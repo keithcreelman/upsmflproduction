@@ -1,5 +1,7 @@
 # Formal review R02 · Home
 
+> **Rulings 2026-12-17 (§12):** R02 is **functionally accepted, with visual approval pending.** R02-1 to R02-4 are fully approved; R02-5 is partially approved. §12 supersedes the recommendations in §10 where they differ. Gate 1B is not approved.
+
 **Stage:** prepared for formal commissioner review on 2026-12-17. It is a design package only: nothing here is approved, implemented or released. Gate 1B is not approved. Gate 1C, Gate 2, implementation, merging and deployment remain unauthorized.
 
 **Sources:**
@@ -43,7 +45,7 @@ It is a starting point, not a workspace. Every item opens the place where the wo
 | UPS Center link | | |
 
 ## 3. Proposed Desktop 2.0 Home
-The page has five sections in a fixed order. The spotlight is always second; only its contents change by phase (01 §11.2).
+The page has five sections in a fixed order; the spotlight's contents change by phase (01 §11.2). Exact ordering, including the editorial lead rule, is in §12.1.
 
 | # | Section | Content | Settled by |
 |---|---|---|---|
@@ -263,3 +265,51 @@ The remaining risk (a generic stack) is a cross-product question.
 4. Real Safari and Chrome at 1024, 1280 and phone widths.
 5. Signed-out behavior follows the authentication review.
 6. Every link opens the right page and filter, including deep links back to Home.
+
+---
+
+## 12. Rulings · 2026-12-17
+
+| # | Subject | Ruling |
+|---|---|---|
+| R02-1 | Home personalization | **Fully approved.** Limited personalization, not a drag-and-drop dashboard. Needs You is always accessible. The spotlight stays prominent. Optional sections can be collapsed, and one can be prioritized. Preferences are remembered, with a **reset to the default layout**. Urgent obligations cannot be hidden. **72 hours** is the working threshold, with graduated urgency. Mandatory obligations, optional opportunities, completed actions and unavailable checks are shown distinctly |
+| R02-2 | Personalized player news | **Fully approved, using ChatGPT's alternative.** A compact, collapsible **My Team News** of about three meaningful items about the owner's roster, including bench, taxi and IR players, with a link to the full filtered news. Urgent starter injuries stay in Needs You and are not repeated. General NFL news stays in Players, league editorial in UPS Center. Watchlist items depend on the watchlist privacy and identity decisions. It reuses existing news, injury, Movers, profile and approved analytics. **No new pipeline, and no inferred causality** |
+| R02-3 | Waiver and acquisition information | **Fully approved, using ChatGPT's alternative, with the competitive-fairness condition.** A compact, season-aware **Market summary**: the next waiver run, own pending bids, cap room, confirmed eligibility, the owner's processed results, and links to Market and My Bids. No new valuation or recommendation model. **For now:** no newly-dropped-player alerts, prominent recommendations or proactive opportunity notifications. The League pulse shows completed transactions equally to all owners. The boundary is deferred (P10) |
+| R02-4 | Signed-out Home | **Fully approved.** A general league Home with prominent sign-in, and a return to the intended destination afterward. Approval of the page **does not authorize public access to any dataset**: those boundaries go to the authentication and privacy review (P12). Never shown signed out: pending bids, trade offers, private rankings and watchlists, draft queues, saved scenarios, franchise obligations, commissioner-only information. Identity is never inferred from the browser's last franchise |
+| R02-5 | Visual direction | **Partially approved.** The working foundation is accepted, with these refinements required: (A) sports identity, coordinated with Identity Studio and with no invented assets; (B) editorial presentation like a sports publication, with no decorative hero art; (C) offseason phases that feel consequential; (D) density and duplication, including the trade deadline repeating the owner's trade in the spotlight and the pulse; (E) consistent as-of dates; (F) visual evidence for the newly approved functions. Final visual approval comes after the whole-product consistency review |
+
+### 12.1 Spotlight vs the editorial lead rule (reconciled)
+The package said the spotlight is "always second". That was imprecise: it contradicted the settled editorial lead rule (01 §12). The precise behavior, preserving that ruling:
+
+| Condition | Order |
+|---|---|
+| **Default** | 1 Needs You · 2 Spotlight · 3 UPS Center · 4 My snapshot · 5 League pulse |
+| **Editorial lead rule holds:** an issue under 48 hours old or featured coverage (featured expires after 7 days); nothing due within 24 hours; no live games, draft clock or auction closing within 2 hours | 1 Needs You · 2 UPS Center · 3 Spotlight · 4 My snapshot · 5 League pulse |
+| **The owner prioritized a section** | That section sits directly below the spotlight, whichever position the spotlight holds |
+
+- The spotlight is **never lower than third**.
+- The lead rule cannot apply during a live event. That is exactly when the spotlight matters most.
+- Needs You is always first.
+
+### 12.2 Where I disagree with ChatGPT's recommendations (for the record)
+| Point | ChatGPT | My position | Proposed handling |
+|---|---|---|---|
+| **"Remaining blind-bid budget"** | Show it in the Market summary | **UPS has no separate blind-bid budget.** The winning bid becomes the player's salary for the season (canon §A4), so **cap room is the only limit**. A "budget" figure would invent a number that doesn't exist | The Market summary shows cap room once, with the note "your bid becomes his salary". No budget figure |
+| **Five urgency tiers** | Upcoming, approaching, high, urgent, critical | Agree as **internal levels**. Five visual treatments are too many to tell apart, and color alone fails accessibility | Show the level as **countdown text** ("due in 2 h 10 m"), with at most three visual treatments: normal; approaching (72 h); urgent (24 h or less, including critical). "Critical" needs a precise definition: on the clock, a lineup lock or auction closing within 2 hours, or a deadline passing within the hour. A calculated or unconfigured date never escalates |
+| **"Meaningful" news** | Depth-chart changes, gaining or losing opportunities, validated usage changes | Agree with the scope. But "meaningful" must be a **written, testable rule**, like the editorial rule, or the selection becomes an unexplained judgment | Rank only factual events: an injury designation changed; IR placement or return; an NFL transaction (signed, released, traded, elevated); a depth-chart order change (nflverse depth charts already exist in the pipeline); a Statistics Movers usage change over a stated threshold, labeled "observed" with no stated cause. "Opportunity" wording is avoided unless it is a stated fact (a starter placed on IR moves a backup up the depth chart). Player news itself still waits on the source decision (#1356) |
+| **"Confirmed acquisition eligibility" on Home** | Show it | Per-player eligibility belongs in Market. On Home it would recreate Market | Home shows **blocking conditions only**: "Roster 30 of 30: any add needs a drop"; "Cap room $8K: bids above it will fail". Each links to Market |
+| **Competitive fairness** | — | Agree with Keith's boundary. Two Home details also need it: the Market summary must never list unowned players, and My Team News must cover the owner's **own** players only (watchlists later, P11) | Applied in the v3 visuals |
+
+### 12.3 Visual revision (v3)
+In preparation as a private study. It covers:
+- every season phase;
+- signed-out Home;
+- franchise circumstances;
+- personalization settings with reset;
+- urgency levels;
+- My Team News;
+- the Market summary;
+- the editorial lead case;
+- Dark, Light and High Contrast.
+
+Each frame labels its data as actual, replay, calculated or sample, with one as-of date per frame. It reuses the N9 frames where they already cover a point. It does not hold up R03.
