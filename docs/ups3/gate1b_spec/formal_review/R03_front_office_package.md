@@ -30,7 +30,7 @@ Front Office is where an owner manages the roster **as a set of contracts**. It 
 ## 2. Current functionality
 | Today's desktop Front Office | Mobile 2.0 (Team › Contracts) | Classic MFL |
 |---|---|---|
-| Roster & contracts with points, points per week and positional rank; quick filters; column sets | Active, taxi and IR counts; cap space; five sorts; "If cut now · 2026 · 2027 · 2028"; usage counts | MFL rosters and salary pages |
+| Roster & contracts with points, points per week and positional rank; quick filters; column sets | Active, taxi and IR counts; cap space; five sorts; one server "If cut now" amount (R8), then the salary columns (corrected 2026-12-17, §12.4); usage counts | MFL rosters and salary pages |
 | Cap Plan, with browser-saved scenarios (fingerprinted, never written to MFL) | Extend and MYM through the worker | The UPS contract popup survives Lite Mode; its actions use the UPS server's routes and checks |
 | Action sheets: extension, MYM, MYAC, restructure, tag, drop, IR, taxi; extension previews; MYAC ladder | Drop penalties from the server's batch preview (the same calculation that posts real charges) | |
 | Salary adjustments ledger; legacy Roster Workbench (`?rwb=1`, hidden) | | |
@@ -266,6 +266,8 @@ Forfeited picks also appear in Draft Picks. Only the owner's own rulings are sho
 **Question:** add the four filters, plus per-season cut cost as labeled estimates?
 
 ### R03-5 · Retiring the legacy Roster Workbench
+> **Superseded 2026-12-17 by §12.5.**
+
 **What we are deciding:** when the hidden `?rwb=1` workbench is retired.
 
 **Recommendation:** retire it only after Desktop 2.0 Front Office is released and a written parity check passes. The check is a list of every workbench function, each with its 2.0 location, verified in the test environment. Until then it stays as is.
@@ -942,3 +944,93 @@ Counted salary differs from contract salary for IR and taxi; that treatment is a
 - Launch acceptance items **26–33** (§11).
 - Dependencies: parking lot **P24** (TEST ENV).
 - Visual refinements: **P23**.
+
+### 12.5 R03-5 · Legacy Roster Workbench (in review, 2026-12-17)
+This replaces §10's R03-5.
+
+**1. What we are deciding.** What happens to the legacy Roster Workbench: what is preserved, improved, consolidated or retired, and when it goes. The aim is to lose no analytical capability without keeping a second workspace or a second calculation.
+
+**2. Current functionality** (code reading of `main`, 2026-12-17; nothing run).
+- **Three generations:**
+  - the legacy Workbench (`site/rosters/roster_workbench.js`, about 13,100 lines);
+  - **Front Office v2** (`site/rosters/v2/`), the page MFL's Front Office link opens today;
+  - the Desktop 2.0 Front Office under review.
+- **Reaching it:** the legacy Workbench loads only with `?rwb=1` (or a page flag). No live link was found that reaches it.
+
+| Workbench view | What it does |
+|---|---|
+| Contract view | Grouped by position. Length, years left, salary, AAV, TCV, original guarantee, cut cost. Taxi call-up chips |
+| Cap Plan | Three year columns, a 1Y/2Y extension preview and a drop toggle. Totals: non-taxi, taxi (excluded), adjustments. **Summary**: every team's salary, 1/2/3-year counts, loaded, trade and cap adjustments, cap space, taxi, plus league totals |
+| Scoring | Points, PPG, rank. Drill-down by season (points, rank, PPG, elite and dud weeks) and by week (points, rank, started, tier) |
+| Bye chart | Team × week grid; impact weighted by PPG rank (heavy / medium / light) |
+| Tagging | Eligible players, side, prior points, rank, tier, tag cost, plus a calc breakdown by tier |
+| Controls | Position, contract type, roster status, contract option, bye impact; search; team jump with All teams; sortable columns; a season selector (last three plus Historical); session-saved preferences |
+| Actions | Extension, rookie option, restructure, tag, untag: for an owner the server records a request for the commissioner. Drop, taxi promote/demote, IR activate: run in MFL under the owner's own session |
+| Player panel | Stats by position (UPS / NFL scope), news; hands off to the shared player profile when present |
+
+**Its own calculations, which Desktop 2.0 must not inherit:**
+- drop-penalty fallback (older proration);
+- tag price, including two projected-tier formulas that disagree with each other;
+- extension prices from fixed rates;
+- cap totals summed in the browser;
+- loaded-suffix derivation;
+- restructure checks;
+- three-year columns keyed to the browser's clock year rather than the selected season.
+
+**Stale content:**
+- build stamp March 2026;
+- season dates hard-coded through 2026;
+- "35% penalty" wording for a retired rule;
+- an unused CSV export;
+- dry-run honored on some paths and not others.
+
+**Already covered in FO v2** (code search, not tested): All teams, the league cap summary, elite/dud scoring, the bye planner, the tag breakdown, Cap Plan scenarios, cut cost from the server.
+
+**3. Recommendation.**
+
+| # | Recommendation | Why |
+|---|---|---|
+| Q1 | **Retire the Workbench as a destination. It is not rebuilt in Desktop 2.0.** Every capability gets one 2.0 home (the capability map, frame 1). Each is marked Preserve, Improve, Consolidate, Replace or Retire | It is a third copy of Front Office, with its own calculations and stale rules |
+| Q2 | **Analytical homes:** scoring history → player profile Performance and Statistics (one component, one definition of elite and dud); league cap summary → Cap Plan › Compare teams, also reachable from League (R10); bye chart → Game Day (R04), with bye as a roster column (R03-4); tag breakdown → Contract Actions › Tags plus the league tag tracker (R03-2, P18); past drop explanations → Adjustments & Penalties, citing the rule in force at the time | Each analysis lives where owners already look, built on shared components (Keith's R03-4 Q3 instruction) |
+| Q3 | **No calculation carries forward.** Cut cost → the server engine (R03-4). Tag price → the official frozen table (R03-2). Extension price → the server's extension options (R03-1). Cap totals → the one cap calculation (S8). Restructure rules → server validation (R03-1 B-items) | One engine per number |
+| Q4 | **Retirement trigger: a written parity check against FO v2, then Keith's go.** Every Workbench function is listed, its FO v2 or 2.0 home is verified in the test league, then `?rwb=1` is removed. This does not wait for Desktop 2.0 | FO v2 already covers what the code search found. Retiring with a recorded check and Keith's go is not a silent removal, and it ends the third set of write buttons and stale rules sooner |
+| Q5 | **Until then:** no new links to it, no new features, and TEST ENV assesses its live write paths before the 2027 offseason (assessment only; any change needs Keith's go) | Its write buttons still work for anyone who knows the address, using older logic |
+
+FO v2's own retirement, when Desktop 2.0 replaces it, follows the same rule (a parity check, then Keith's go). That is recorded as a dependency here, not decided.
+
+**4. Alternatives, limitations and trade-offs.**
+
+| Alternative | For | Against |
+|---|---|---|
+| Retire only after Desktop 2.0 launches (§10's R03-5) | One retirement event | Keeps a hidden page with working writes and retired-rule text for months |
+| Keep it as a "power user" view | Familiar dense tables | A second workspace and second calculations, exactly what Keith asked to avoid |
+| Port it as a Desktop 2.0 "Advanced" tab | Preserves the layout | The same duplication, rebuilt |
+| Retire now, without a parity check | Fastest | Could lose an unlisted function; breaks the no-silent-removal rule |
+
+**Limitations and weaknesses:**
+- The FO v2 equivalents come from a code search. The parity check is what proves them.
+- A few owners may have bookmarked `?rwb=1`. On retirement the address should open Front Office with a short note, not an error.
+- "Historical" scoring seasons and the weekly "Started" and "Tier" columns need confirming in the profile's Performance design (R05).
+
+**5. Visual evidence.** R03-5 study, three frames, private (`gate1b/formal_review/R03_front_office/R03-5_workbench/`):
+1. the capability map with dispositions (from code reading);
+2. the league summary kept as Cap Plan › Compare teams (figures sample);
+3. scoring history kept in the player profile's Performance (figures sample).
+
+**6. Relationship to R03-6 (contract offseason).** The Workbench's Cap Plan and Tagging views fold into Cap Plan and Contract Actions, the same places R03-6 proposes for offseason work. No separate offseason workspace is needed to keep them.
+
+**7. Dependencies.**
+- A written parity list, verified in test league 25625.
+- One definition of elite and dud weeks in the shared Performance component.
+- Cap Plan › Compare teams on the server's cap calculation.
+- The R03-4 engine.
+- The R03-2 tag table.
+- R03-1 shared services.
+- A redirect for `?rwb=1`.
+
+**8. Questions for Keith.**
+1. Q1: retire the Workbench as a destination, not rebuilt in 2.0, with every capability mapped?
+2. Q2: these analytical homes?
+3. Q3: none of its calculations carried forward?
+4. Q4: retire after a parity check against FO v2 and your go, without waiting for Desktop 2.0?
+5. Q5: until then, no new links or features, and TEST ENV assesses its write paths (assessment only)?
