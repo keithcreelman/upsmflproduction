@@ -28,8 +28,8 @@ Each package contains:
 
 | # | Area | Working direction (first pass) | Formal approval | Package |
 |---|---|---|---|---|
-| R01 | Navigation and site architecture | Accepted as the working baseline 2026-12-16 | **N1, N2, N4, N7, N11 APPROVED 2026-12-17** (N1: nine destinations with **Auctions**). **Open:** N3, N5, N6, N8, N9, N10. R01 as a whole is not yet approved | [R01](R01_navigation_package.md) §14–17 |
-| R02 | Home | Structure accepted; targeted refinement v2 prepared 2026-12-17 (01 §14) | Not reviewed | To prepare |
+| R01 | Navigation and site architecture | Accepted as the working baseline 2026-12-16 | **Decision queue CLOSED 2026-12-17.** Fully approved: N1, N2, N3, N4, N6, N7, N8, N9 (visual evidence required), N10, N11. **Partial:** N5 (historical reporting placement deferred). R01 visuals still owe the N9 evidence. Gate 1B not approved | [R01](R01_navigation_package.md) §18 |
+| R02 | Home | Structure accepted; targeted refinement v2 prepared 2026-12-17 (01 §14) | Not reviewed | **In preparation** (next) |
 | R03 | Front Office | Visual foundation accepted; targeted refinement v2 prepared 2026-12-17 (02 §14) | Not reviewed | To prepare |
 | R04 | Game Day | Functional direction accepted; targeted refinement v2 prepared 2026-12-17 (03 §13) | Not reviewed | To prepare |
 | R05 | Players | Accepted subject to refinements | Not reviewed | To prepare |
@@ -94,12 +94,34 @@ An independent read-only audit classified 118 capabilities (all 50 Part B rows, 
 - Round 6 eligibility: IDP, kickers and punters; offense ineligible; "IDP" in UPS usage includes K/P (08 §14).
 - Commissioner-entered draft picks are deliberate live-draft practice.
 
-## 4a. Formal approvals (2026-12-17)
-- **N1:** nine destinations; Free Agent Auction renamed **Auctions** (holds FAA and ERA).
-- **N2:** Players and Statistics separate, with shared components.
-- **N4:** one view each for draft and auction history, reachable from the event pages and League › History.
-- **N7:** a commissioner entry plus contextual tools, with verified authorization.
-- **N11:** consistent terminology, data and rules across Desktop and Mobile (not identical layouts).
+## 4a. Formal approvals
+**R01 navigation (2026-12-17):**
+- **Fully approved:** N1 (nine destinations; Auctions), N2, N3 (Market, "Free agents, waivers and trades"; Trade War Room kept), N4, N6, N7, N8, N9 (visual evidence required), N10 (plus a UPS Bot exploration), N11.
+- **Partially approved:** N5 (historical reporting placement deferred).
+
+Details are in [R01 §18](R01_navigation_package.md).
+
+**Review process (Keith, 2026-12-17).** For each decision:
+1. what is being decided;
+2. the recommendation and rationale;
+3. alternatives, limitations and trade-offs;
+4. visual evidence;
+5. specific commissioner questions.
+
+ChatGPT challenges independently. Keith classifies each decision as fully approved, partially approved or further discussion, after all decisions in an area plus a revisit, in one consolidated response.
+
+## 4b. Parking lot (requirements that must not be lost)
+| # | Item | Trigger / due | Owner |
+|---|---|---|---|
+| P1 | **Historical reporting architecture**: whether League › History is the right home for archives vs analytical research vs structured or customizable reports | Before the Statistics (R06) and League (R10) formal reviews | Desktop 2.0 design, with Advanced Analytics and xFP |
+| P2 | **Reporting inventory**: existing, proposed and data-supported reports, with audiences, purposes, dependencies and possible locations | Before R06 and R10 | Desktop 2.0 design; coordinate with #1759, #1758 |
+| P3 | **N9 visual evidence**: a numbered, captioned sequence through the year (15 frames) | Supplement to R01; not blocking R02 | Desktop 2.0 design (in progress) |
+| P4 | **UPS Bot exploration**: inventory, architecture, data, authentication, accuracy, limitations and integration options. Informational only; no competing bot, no implementation | Investigation started 2026-12-17; findings with R11 | Desktop 2.0 design; operational items via Test Env |
+| P5 | **Whole-product consistency review**: repetitive cards, excess labels, unnecessary panels, typography, duplicated information, AI-generated aesthetic | Before the Gate 1B approval (R17) | Desktop 2.0 design |
+| P6 | **What-if playoff scenarios** using the existing validated simulation (no new model) | With R10 League | Desktop 2.0 design; simulation owner |
+| P7 | **Calendar feed** (Apple, Google, Outlook); personalized feeds after authentication | With R10 / R11 | Desktop 2.0 design; Test Env for feasibility |
+| P8 | **Page-view and task-completion measurement**: the requirement only; method and build later; the old rows are Keith's D4 | R11 | Test Env |
+| P9 | **The 14 uncovered capabilities** (R01 §17): each decided in its review; none removed by a proposed disposition | R03, R04, R05, R06, R11 | Desktop 2.0 design |
 
 ## 5. Deferred-refinement list (nothing here may be lost)
 
