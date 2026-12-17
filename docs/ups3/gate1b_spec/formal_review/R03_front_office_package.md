@@ -82,7 +82,7 @@ Front Office is where an owner manages the roster **as a set of contracts**. It 
 | "Open in Trade Hub" | Market Builder, player preselected | Improved |
 | FO glossary, rookie salary scale | Rules & Help | Retained |
 | **Tag tracking (CCC)** | Contract Actions › Tags plus a League view | **R03-2** (capability #11) |
-| **Owner violations view** | Activity & History › Rulings | **R03-3** (capability #8) |
+| **Owner violations view** | Adjustments & Penalties (home), Activity & History › Rulings, Draft Picks; League summary | **R03-3 approved 2026-12-17** (capability #8) |
 | **Per-season "if cut now" (Mobile)** | Column picker | **R03-4** |
 | **Legacy Roster Workbench** | Front Office | **R03-5** |
 | Contract offseason hub (Gate 1A IA) | Contract Actions + Home checklist + Calendar "Mine" | **R03-6** (deliberate) |
@@ -241,6 +241,8 @@ Forfeited picks also appear in Draft Picks. Only the owner's own rulings are sho
 **Question:** own rulings in Activity & History, yes? And should a league-wide list be considered later?
 
 ### R03-4 · Roster filters and per-season cut cost
+> **Superseded 2026-12-17 by §12.4.** Its premise was wrong: Mobile 2.0 has no per-season cut cost (see §12.4).
+
 **What we are deciding:** how the filters and cut-cost columns named in Gate 1A and Mobile 2.0 appear on desktop.
 
 **Recommendation:**
@@ -352,6 +354,16 @@ Forfeited picks also appear in Draft Picks. Only the owner's own rulings are sho
     - private choices never leak;
     - verified tags are consistent on every surface listed in §12.2.1;
     - unused tags are never treated as obligations.
+
+**Launch acceptance: rulings and penalties (R03-3, Keith 2026-12-17).**
+18. **Posted only:** no API, cache, feed, export or Discord path shows unposted, held or under-review cases, internal notes, hold reasons, pick options or verification data (tested per route).
+19. **League-wide, signed in:** official rulings, counts, disciplinary penalties, obligations and corrections are visible to every signed-in franchise. Review requests are visible only to their franchise and the commissioner. Signed-out access follows P12.
+20. **Independent consequences:** each cap charge and each pick has its own stage (Assessed, Applied, Owed, Reserved, Forfeited, Released). "Applied" only after MFL verification.
+21. **Corrections reconcile:** an excuse or overturn recalculates numbering, later levels, cap charges, pick reservations and obligations. The original posting and every correction are preserved. Any corrective MFL write follows the R03-1 safeguards; a consequence that can't be reversed is shown as such.
+22. **Ledger reconciliation:** each season's Adjustments & Penalties total equals MFL's salary-adjustment total for the franchise. Every row has a category (contractual, trade, fine, disciplinary, rounding, other) and a named player where one exists (#1502).
+23. **Never zero by default:** unchecked or unavailable data reads "Not verified" or "Information unavailable", never "None", $0 or a clean record.
+24. **Review requests:** linked to one ruling, one open request per ruling per franchise, an audit trail, a visible status and decision, and no effect on the penalty unless the commissioner acts.
+25. **Obligations enforced:** UPS trade flows refuse a reserved or owed pick; a native-MFL trade of one is detected and flagged to the commissioner (UPS can't block MFL itself).
 
 ## 12. Rulings
 
@@ -659,8 +671,8 @@ Real data: Real Deal Creel's candidates (CeeDee Lamb, Jacoby Brissett; Etienne i
 - **S9 · Reconciliation and recovery** for every action. A retry, recovery or reconcile never produces a second write or a second announcement.
 - **S10 · Fresh-state validation** at commit, for every action.
 
-### 12.3 R03-3 · Owner rulings and penalties (in review, 2026-12-17)
-This replaces the shorter R03-3 in §10.
+### 12.3 R03-3 · Owner rulings and penalties (**fully approved 2026-12-17**, §12.3.1)
+This replaces the shorter R03-3 in §10. Q4 below (own franchise only) was **not** adopted: Keith approved league-wide transparency to signed-in franchises (§12.3.1).
 
 **1. What we are deciding.** Where and how an owner sees the rulings and penalties against their own franchise:
 - lineup-violation rulings and where they stand on the season's ladder;
@@ -722,10 +734,137 @@ This replaces the shorter R03-3 in §10.
 - the Draft Picks view reading franchise assets (already exposed for trades);
 - a review-request record, if Q5 is approved.
 
-**7. Questions for Keith.**
+**7. Questions for Keith** (answered 2026-12-17, §12.3.1).
 1. Q1: Adjustments & Penalties as the home, with the Activity filter and Draft Picks links?
 2. Q2: show the season ladder standing, including rungs 4–5, in canon's words?
 3. Q3: posted rulings only; excused shown only if posted first; nothing internal?
 4. Q4: own franchise only at launch (league-wide later, if ever)?
 5. Q5: "Ask for a review" as a recorded request, or messages only?
 6. Q6: show nomination fines and cut penalties now, others from their MFL charge, and record commissioner penalties with a type going forward?
+
+#### 12.3.1 Ruling (Keith, 2026-12-17): all six fully approved
+ChatGPT's recommendations are adopted in full, including league-wide transparency and historical reconciliation.
+
+| Decision | Ruling |
+|---|---|
+| Adjustments & Penalties placement | Fully approved |
+| Season violation ladder | Fully approved |
+| Posted rulings and correction history | Fully approved |
+| League-wide transparency | Fully approved |
+| Request a review | Fully approved |
+| Structured penalty records and historical reconciliation | Fully approved |
+
+**Placement.** Adjustments & Penalties is the primary Front Office workspace. Activity & History, Draft Picks and Cap Plan show context from the same shared records, never independent copies. Four categories:
+- **Financial adjustments:** contractual cut penalties, trade cap money, fines, credits and other salary adjustments;
+- **League rulings:** official commissioner decisions and disciplinary consequences;
+- **Outstanding obligations:** future cap charges, reserved picks and picks owed;
+- **Historical records:** previous seasons, resolved cases and corrections.
+
+Ordinary financial moves (trading cap money, cutting a player and absorbing his contractual penalty) are never shown as violations. Season filter, plus reconciliation to the authoritative cap ledger.
+
+**Ladder.** All five levels in the league's words, including the 4th and 5th. The owner sees:
+- confirmed violations this season and the current standing;
+- consequences already assessed and obligations outstanding;
+- the consequence of the next confirmed violation, kept separate from existing obligations;
+- rule references and when the count resets.
+
+Pick forfeitures are calculated from actual ownership and the rule. A new season resets the count, never the outstanding charges, owed picks or history. A zero standing appears only after the authoritative records were checked.
+
+**Posted rulings and corrections.** Official posted rulings only: warnings, assessed and applied penalties, obligations, and posted rulings later excused, corrected or overturned. Never shown: unposted investigations, preliminary findings, held cases, internal discussion, private verification material, unpublished notes. The original posting and its correction history are preserved. An excuse or overturn reconciles every consequence (numbering, later levels, cap charges, pick forfeitures and reservations, obligations, published information); changing a display status is not enough. Corrective transactions follow the authorization, verification and audit safeguards. A penalty can't always be reversed automatically.
+
+**Visibility (replaces Q4's own-franchise-only recommendation).**
+
+| Information | Own franchise | Other signed-in franchises |
+|---|---|---|
+| Official posted rulings | Yes | Yes |
+| Confirmed violation counts | Yes | Yes |
+| Assessed and applied disciplinary penalties | Yes | Yes |
+| Outstanding draft-pick obligations | Yes | Yes |
+| Official corrections and overturned rulings | Yes | Yes |
+| Private review requests | Yes | No |
+| Internal commissioner notes | No | No |
+| Unposted investigations | No | No |
+
+The commissioner keeps authorized access to the administrative records. Front Office stays the detailed view of one's own franchise. A league-wide rulings and penalties summary lives under League (placement settled in the League review, R10). Obligations also appear in trade builders, draft-pick views and other affected workspaces. Signed-out visibility stays with the public-access decision (P12).
+
+**Ask for a review.** Linked to the ruling. The owner identifies the ruling, explains, adds supporting information, gets a recorded confirmation, and sees status and decision. The commissioner sees the ruling, rule, evidence, explanation and relevant prior decisions together, inside existing commissioner tools and notifications. No new messaging system. A request never suspends, excuses or overturns a penalty by itself. Requests stay out of league-wide views. Duplicate protection and an audit trail.
+
+**Structured penalty records** for every new disciplinary penalty: illegal lineups, missed nominations, salary-floor shortfalls, QB starter-cap violations, illegal draft selections and corrections, other commissioner penalties. Fields where applicable: franchise, season, category, rule and rule version, ruling and reason, dates assessed and posted, financial consequence and cap season, pick consequence, execution and verification status, obligations, corrections, links to authoritative records. The commissioner's decision is separate from its MFL execution, and each consequence is tracked on its own (a cap charge can be applied while a pick is still owed).
+
+**Historical reconciliation.** Investigate reconstruction from MFL adjustments and transactions, historical pick ownership, Discord announcements, commissioner records and existing databases. Classify each record as **Verified**, **Partially documented** or **Unresolved**. Never invent a ruling, assign discipline to an unexplained adjustment, or treat a missing record as proof of no violation. Keep franchise history separate from individual owner history. Reporting feeds P2 (as P20). No reconstruction project from this design session; follow-up through TEST ENV.
+
+**Not authorized:** automated disciplinary decisions, or any transfer of the commissioner's authority to the application.
+
+#### 12.3.2 Response: constraints and where I differ (for the record)
+No disagreement with the rulings. Constraints the design must answer:
+1. **UPS can't block a native-MFL trade.** A reserved pick can still be traded on MFL itself, and an owed pick becomes tradeable there the moment MFL creates it. UPS flows can refuse; for MFL the design needs detection (on pick creation and on each trade) and a commissioner flag. Acceptance item 25 says so.
+2. **Renumbering changes consequences, not just labels.** Excusing an earlier week can turn a 3rd violation (2nd-round pick) into a 2nd (4th-round pick). If the 2nd-round pick was already used in a draft, it can't be restored. The correction must show the remedy the commissioner chose, not imply a reversal.
+3. **Supporting information.** Text and links to existing records (the week, the post, a news report) cover the known cases. File uploads add storage, screening and privacy work. I recommend text and links at launch, with files only if Keith asks for them in the commissioner-tools review.
+4. **"Rule version."** Canon has a version log, not per-rule versions. The record can cite canon's section plus the canon date and digest in force when the ruling was posted (Mobile already carries a canon digest). That is enough to show which wording applied.
+5. **Historical sources are uneven.** Older seasons may have only forum threads, MFL adjustments and Discord posts. Many cut charges read "Player Unknown" today (#1502). Expect many **Partially documented** rows; the classification protects against false precision.
+6. **The study had two errors**, now corrected in the private frames: the "next forfeiture" note named the pick the 2nd violation already owes (the 3rd violation takes the earliest-owned 2nd-round pick, which for Real Deal Creel would be its 2028 2nd), and "None charged" / "No forfeited picks" sat beside "Not checked". Both now read "Not verified".
+
+#### 12.3.3 Added to dependencies and acceptance
+- Dependencies: parking lot **P22** (owner- and member-safe reads, structured records, shared obligation records, reconciliation, review workflow, historical evidence, #1502, authorization and privacy).
+- Launch acceptance items **18–25** (§11).
+- Visual refinements: **P21**. Historical reporting: **P20**, feeding P2.
+
+### 12.4 R03-4 · Roster filters and cut costs (in review, 2026-12-17)
+This replaces §10's R03-4.
+
+**1. What we are deciding.** How an owner filters the roster, and how cut costs are shown, on Desktop 2.0.
+
+**Correction first.** §10's R03-4 proposed optional "If cut in 2027 / 2028" estimate columns "to keep Mobile's per-season view". **Mobile 2.0 has no per-season cut cost.** The Gate 1A note "If cut now · 2026 · 2027 · 2028" was one "If cut now" amount followed by that season's salary columns. Keith's Mobile ruling R8 (2026-11-23, `apps/mobile2027/DECISIONS.md`) set **one primary amount, "If cut now"**, from the server's cut charge, with a short rule label and no arithmetic. The old premise is withdrawn.
+
+**2. Current functionality** (code reading of `main`, 2026-12-17).
+
+| Area | Today |
+|---|---|
+| Server cut charge | `GET /api/cap-penalty/preview`: the same calculation that posts real charges (canon §D1/§D2). It prices every rostered player, names the rule (guarantee, taxi, under $5K, $1K rule, earned out) and the **cap year** the charge lands on. It supports a `drop_date` what-if, but not across a season boundary |
+| Mobile 2.0 (R8) | "If cut now" is the first column, with a rule label. Loading / Under review / Unavailable, never $0. Sorts: Contract exp., Salary, Position, Name. Loading filter: All / Flat / Front-loaded / Back-loaded |
+| Mobile (site/m) drop picker | Server figure first, local "est." fallback when the server hasn't answered |
+| Desktop Roster Workbench | Filters: position, contract type (Rookies / Loaded / All other), roster status (Active / Taxi / IR), contract option (Exercise option / Extension / Restructure / Untag), bye impact. Uses the server figure, with a page-side fallback that predates the R8 wording |
+| Cap year | The server knows it; neither page shows it beside the amount |
+
+Live read, 2026-12-17 after Week 14 (Real Deal Creel, 36 players): every player priced. 13 under the guarantee rule, 8 under the $1K rule, 3 taxi-free, 9 under-$5K-free, 3 earned out; every charge lands on the 2027 cap.
+
+**3. Recommendation.**
+
+| # | Recommendation | Why |
+|---|---|---|
+| Q1 | **One filter set, in Mobile's words:** Status (Active / IR / Taxi), Contract (Veteran / Rookie / Tag), Loading (Flat / Front-loaded / Back-loaded; a plain one-year extension is Flat), Years left (Final year / 2 / 3 or more), Eligible for (Extension / MYM / Restructure / Rookie option / Tag, from the server's eligibility), Position. Quick views: Free to cut now, Expiring, Loaded, IR & taxi. All kept in the address (N8). Bye impact moves to Game Day (R04) | One vocabulary across devices; every Gate 1A and Workbench filter has a home; eligibility never comes from page math |
+| Q2 | **"If cut now" is one column, from the server, with its rule label and the cap year in the header** ("charged to 2027 cap"). It is sortable. "Free to cut now" counts only rows the server priced at $0 | Matches R8; adds the cap year, which owners otherwise have to work out from canon's timing rule |
+| Q3 | **No per-season columns. A "When the cut happens" panel** in the player panel and Cap Plan shows the charge and cap year at defined points (now; after Week 17 up to the next FA Auction; during next season; contract end), labeled "if his contract doesn't change". It is shown **only once the server prices those points**; until then the panel shows "now" alone | It answers the real planning question (wait or cut now, and which cap year) without page math. Example, Bijan Robinson: $40,971 now vs $38,500 after Week 17, both on the 2027 cap |
+| Q4 | **Never $0 by default:** Loading, Under review and Unavailable are their own states. They are never counted as free, never sorted cheapest, and Drop waits for a price | R8 rule; the R03-3 "never zero" principle |
+| Q5 | **Remove page-side fallback math** on Desktop 2.0 (and from Mobile's drop picker when it is rebuilt). An unpriced row says Unavailable | One calculation (S8). The local mirror has already drifted once (the retired 35% waiver rule) |
+
+**4. Alternatives, limitations and trade-offs.**
+
+| Alternative | For | Against |
+|---|---|---|
+| Per-season estimate columns (§10's R03-4) | Everything visible at once | Contradicts R8; a page estimate beside a server figure invites confusion; wide table |
+| Today's single figure only, no timing panel | No server change | Owners still can't see that waiting three weeks lowers a charge, or which cap year it hits |
+| Keep page-side fallback | Shows a number when the server is down | Two calculations; a wrong number at the moment of a cut |
+| Keep the Workbench's filter names | Familiar to desktop users | Two vocabularies; "All other" and "Untag" are unclear |
+
+**Limitations and weaknesses:**
+- The timing panel needs a server extension: pricing across the season boundary (roll-forward, next season's auction date, weekly earning). This is a dependency, not a rule change.
+- The timing panel is conditional. An extension, a restructure, a rule change or the season-sum $1K rounding changes it. The label says so.
+- "Eligible for" depends on the R03-1 shared services; until they exist the filter can't be offered.
+- Width: six filters plus columns at 1024 px need the column picker and a filter drawer; checked in P5.
+- Header cap figures in the study are from earlier studies, not re-read.
+
+**5. Visual evidence.** R03-4 study, four frames, private (`gate1b/formal_review/R03_front_office/R03-4_roster_cut_costs/`):
+1. Roster & Contracts with If cut now (real roster and server charges, Dark);
+2. filtered to 2+ years left, sorted by cut cost, with the address and quick views (Light);
+3. player panel with the cut-timing rows (now is real; later rows calculated from canon §D1, labeled);
+4. what the cell can say, with today's real counts (High Contrast).
+
+**6. Dependencies** (P14/S8): server pricing across the season boundary; the server's eligibility for the Eligible-for filter; one calculation everywhere (remove page fallbacks).
+
+**7. Questions for Keith.**
+1. Q1: this filter set and these words, with bye impact moving to Game Day?
+2. Q2: one If cut now column with its rule label and cap year?
+3. Q3: a server-priced "When the cut happens" panel instead of per-season columns?
+4. Q4: Loading / Under review / Unavailable as states, never $0 or free?
+5. Q5: remove page-side fallback math from Desktop 2.0?
