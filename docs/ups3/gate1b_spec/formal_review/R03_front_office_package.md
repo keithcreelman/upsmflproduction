@@ -301,6 +301,8 @@ Forfeited picks also appear in Draft Picks. Only the owner's own rulings are sho
 **Question:** confirm that no separate hub is built?
 
 ### R03-7 · Visual direction
+> **Superseded 2026-12-17 by §12.7.**
+
 **What we are deciding:** whether v2 plus the new frames is the working visual foundation for Front Office.
 
 **Recommendation:** accept it as the working foundation, with final approval in the whole-product consistency review (P5). Apply R02-5 (E) here too: one as-of date per frame, and differing dates labeled.
@@ -368,6 +370,28 @@ Forfeited picks also appear in Draft Picks. Only the owner's own rulings are sho
 23. **Never zero by default:** unchecked or unavailable data reads "Not verified" or "Information unavailable", never "None", $0 or a clean record.
 24. **Review requests:** linked to one ruling, one open request per ruling per franchise, an audit trail, a visible status and decision, and no effect on the penalty unless the commissioner acts.
 25. **Obligations enforced:** UPS trade flows refuse a reserved or owed pick; a native-MFL trade of one is detected and flagged to the commissioner (UPS can't block MFL itself).
+
+**Launch acceptance: contract offseason (R03-6, Keith 2026-12-17).**
+34. **Year-round planning:** Cap Plan › Offseason is open all year and more prominent in offseason phases. Owners can plan next season during the current one. There is no second destination, engine or transaction interface.
+35. **Personal decision guide:** in date order, with official, calculated, provisional and not-configured dates labeled; countdowns; completed, upcoming, blocked and overdue states; dependencies; consequences; and links to the real action. It follows league rules and the franchise's own contracts.
+36. **Plans:** several browser-local plans can be created, renamed, duplicated, edited and deleted. They are compared side by side with an unchanged-roster baseline, across current and future seasons. They cover tags, extensions, cuts, draft picks, auction acquisitions and other roster moves.
+37. **Owner inputs, server consequences:** owners may enter assumptions such as auction salaries or unpublished tag prices. The server engines calculate the effects. Official and hypothetical figures look different. An unknown figure is never zero.
+38. **No false budget:** a position that isn't fully reconciled (adjustments, IR and taxi treatment, pending prices) is labeled provisional and never shown as an authoritative available budget.
+39. **Planning never executes:** opening a real action fetches fresh prices, eligibility and validation, and follows R03-1 direct execution. There is no routine commissioner approval. Hypothetical choices are visibly different from recorded but unlocked tag choices.
+40. **Reconciliation:** after a verified transaction, using the approved outcome definitions, every affected plan updates. A step reads complete only after the authoritative outcome is verified. Changed rosters, contracts, prices or eligibility are flagged as stale.
+41. **Roster intelligence:**
+    - all 18 lineup slots, with flex counted once per player;
+    - vacancies and depth;
+    - prior-season points, PPG and ranks;
+    - retained and lost production;
+    - salary by position;
+    - commitments and expirations;
+    - role and availability uncertainty;
+    - acquisition needs and remaining budget.
+
+    Compared across plans and the baseline. A player under contract is not assumed to be a starter. No player recommendations. Shared analytics components only.
+42. **Privacy (browser-local):** plans never leave the device. No league, commissioner, feed, export or Discord path can read them. The in-workspace privacy statement says so, with its limits (§12.6.9).
+43. **Server storage gate:** no server-stored plan ships until access controls, audit, owner notification, deletion and verification tests are approved, and the published privacy statement matches what is technically true.
 
 **Launch acceptance: roster filters and cut costs (R03-4, Keith 2026-12-17).**
 26. **One engine:** Desktop 2.0, Mobile 2.0, Cap Plan, the Roster Workbench's successor, the contract offseason views and commissioner tools all price cuts with the server's one calculation. Page-side fallbacks are removed once parity is shown.
@@ -1143,7 +1167,7 @@ No disagreement. Three points for the record:
 - Export enhancement: P27.
 - The frame 3 wording claiming that the parity check confirmed agreement is corrected in the private study.
 
-### 12.6 R03-6 · Contract offseason (in review, 2026-12-17)
+### 12.6 R03-6 · Contract offseason (**fully approved 2026-12-17**, §12.6.8)
 This replaces §10's R03-6. Keith asked for an experience that helps owners build a roster and make financial decisions, not a set of action buttons. All R03-6 decisions are presented together (§12.6.7).
 
 **1. What we are deciding.** How an owner plans the offseason: expirations, extensions (veteran and rookie), rookie options, tags, restructures, releases and their timing, penalties, multi-season commitments, cap room, draft picks, the Rookie Draft, the Expired Rookie Auction, the Free Agent Auction and positional needs. Also where planning ends and real transactions begin.
@@ -1222,7 +1246,7 @@ This replaces §10's R03-6. Keith asked for an experience that helps owners buil
 - the league calendar as the date authority;
 - the deadline reminder decision (#1750).
 
-#### 12.6.7 Questions for Keith (all R03-6 decisions together)
+#### 12.6.7 Questions for Keith (answered 2026-12-17, §12.6.8)
 1. **O1 Form:** a seasonal Cap Plan › Offseason view (not a new destination), linked from Home and Calendar, with actions staying where they are?
 2. **O2 Sequence:** decisions shown in deadline order with what each choice uses or locks?
 3. **O3 Plans:** multiple private plans with a side-by-side comparison across seasons?
@@ -1231,3 +1255,133 @@ This replaces §10's R03-6. Keith asked for an experience that helps owners buil
 6. **O6 Privacy and storage:** plans stored on the server, owner-only across devices; hidden from the commissioner (content) and the league? Or browser-only?
 7. **O7 Roster construction:** facts by lineup slot, picks and rookie salary ranges, with no player recommendations?
 8. **O8 Delivery:** timeline, decisions, server figures and plan → action at launch; multiple plans, comparison and server storage staged? Or all at launch?
+
+#### 12.6.8 Ruling (Keith, 2026-12-17): all eight fully approved, with ChatGPT's modifications
+| Decision | Ruling |
+|---|---|
+| O1 Form | Approved: Cap Plan › Offseason, **open all year**, more prominent in offseason phases; no new destination, engine or transaction interface |
+| O2 Sequence | Approved: a personalized, date-ordered, dependency-aware guide. It includes countdowns; completed, upcoming, blocked and overdue states; consequences; and links. Dates are labeled official, calculated, provisional or not configured |
+| O3 Plans | Approved: **multiple plans and comparison at launch**. Create, rename, duplicate, edit and delete; an unchanged-roster baseline; change detection; reconciliation |
+| O4 Figures | Approved: shared engines. **Owners supply assumptions** (auction salaries, unpublished tag prices); the engine calculates the consequences; official and hypothetical figures stay distinct; unknown is never zero; no partially reconciled position is shown as an available budget |
+| O5 Plan → action | Approved: planning is separate from execution. Fresh pricing on opening; R03-1 direct execution; no routine commissioner approval; hypothetical choices are distinct from recorded but unlocked tags; approved outcome definitions; completion only on a verified outcome |
+| O6 Privacy and storage | Approved: **browser-local multiple plans at launch**. Server storage and sync are staged, under the commissioner ruling below |
+| O7 Roster construction | Approved, expanded (acceptance 41). Coordinate with Advanced Analytics and xFP |
+| O8 Delivery | Approved: launch and staged lists as in acceptance 34–43. Multiple plans and comparison are not deferred because server storage is |
+
+**Commissioner ruling: private plans and commissioner access (Keith, 2026-12-17).** If plans are ever stored on the server:
+- **Default:** the commissioner cannot see another franchise's private plans through normal commissioner functions. This covers hypothetical decisions, planned tags, extensions and cuts, auction budgets, acquisition targets, alternative scenarios, assumptions and notes. Being commissioner grants no access.
+- **Exceptional access**, if technically necessary, needs:
+  - explicit authorization and a documented reason;
+  - an auditable record of who, when, why and what;
+  - an owner-visible flag or notification;
+  - protection against the accessing administrator altering or deleting the audit record;
+  - coverage of privileged paths, including direct database and infrastructure access where feasible;
+  - disclosure of any path that can't be reliably monitored.
+
+  It must never become a convenient way to inspect a rival's strategy.
+- **Published commitment:** a privacy statement in the workspace and in Rules & Help covering:
+  - who can access plans;
+  - the controls that prevent commissioner access;
+  - exceptional circumstances;
+  - how owners are notified;
+  - how to delete plans;
+  - the limits of the protections.
+
+  No claim the architecture can't substantiate.
+- **Before server storage is approved:** present access controls, audit architecture, notification and verification tests for review. Coordinate with TEST ENV and the security workstream; no new security implementation session.
+
+**Visual refinements** go to the whole-product consistency review (P29). The views should answer:
+- What team do I have?
+- What production am I keeping or losing?
+- What team can I afford?
+- What must I decide?
+- How do alternatives change my position?
+
+Financial comparison and roster construction work together, not as separate tables.
+
+#### 12.6.9 Response: conflicts, feasibility limits and data corrections
+1. **The commissioner also runs the infrastructure, so an audit alone can't meet the ruling.**
+   - Keith is both commissioner and the owner of the Cloudflare account, the database and the deploy pipeline. Anyone with that access can read server-stored data directly and could change or delete an audit kept in the same account.
+   - Recommendation for the server-storage proposal: **encrypt plans in the owner's browser before storage**, with a key only the owner holds. The server then stores data nobody else can read, so exceptional access is impossible rather than merely audited.
+   - Trade-offs: a lost key or passphrase means lost plans, with no recovery, and moving to a second device needs a key-transfer step.
+   - Any audit that remains should be written somewhere the administrator can't silently edit, such as a notification sent to the owner at the time of access.
+2. **One limit can't be engineered away, so the statement must say so.**
+   - Whoever deploys the site could ship code that reads plans inside the browser. That applies to browser-local plans too.
+   - The mitigation is that the code is public and changes are reviewed, not a technical lock.
+   - The published statement must say this plainly, under "no claims the architecture can't substantiate".
+3. **Rule question: does the $260K floor count penalties and adjustments?** Canon (§F RULE 1, §6.A2) speaks of committed salary and says IR relief lowers it, but it is silent on cut penalties and other adjustments.
+   - The R03-6 study's "gap to the floor" counted the $38,500 charge, so it assumed they do.
+   - This is a league-rule ruling for Keith, recorded in canon through TEST ENV (P31).
+   - Until it is ruled, the floor gap shows as "rule pending", or both ways, labeled.
+4. **17 vs 18 expiring.** Live MFL, Dec 17, shows **17**, all on the active roster.
+   - Real Deal Creel's 36 players = 17 expiring + 12 active multi-year + 4 IR (multi-year) + 3 taxi.
+   - The 18 is sample header text ("Ending with 2026: 18 contracts") from the January-dated R03-2 frames. That header is retired.
+5. **Roster minimum, taxi and IR.**
+   - IR players count toward neither the 27 minimum nor the maximum.
+   - Taxi players are outside the cap and the active count.
+   - The 27 minimum applies from the close of the auction.
+   - "Players under contract" in plan comparisons must therefore separate active-eligible players from those on IR or taxi. Real Deal Creel's four IR players hold 2027 contracts, but their 2027 status is unknown.
+6. **Cut timing (checked in code).** The server charges a drop made before the FA Auction start to that league year, and a drop made from the start onward to the next. From now (after the 2026 auction) until the 2027 auction starts, every cut charges 2027. A cut after the 2027 auction start charges 2028. The guide shows that boundary as a dated step.
+7. **Auction "room" is not a budget.** $300K minus committed salary ignores:
+   - the minimum spend to fill roster spots (at least $1K each to reach 27);
+   - adjustments not yet reconciled;
+   - in-season headroom.
+
+   The comparison shows room, the minimum fill cost and the floor gap separately, labeled provisional until reconciled.
+8. **Production measures need one definition.**
+   - Prior-season points, PPG and ranks follow the games-played ruling (MFL score weeks).
+   - "Retained and lost production" needs a basis (which season; regular season or not), set with Advanced Analytics (#1759).
+   - xFP figures stay unavailable until xFP is approved (#1758).
+9. **Design approval is not implementation verification.** Every R03-6 item is approved as a design requirement only. None is implemented, tested, previewed or released.
+
+#### 12.6.10 Recorded
+- Acceptance 34–43.
+- P28 dependencies, P29 visual refinements, P30 server-storage privacy gate, P31 the floor rule question.
+- Routing note to TEST ENV (`r036_offseason_routing_2026-12-17.md`, private). It covers TEST ENV, the security workstream, Advanced Analytics and xFP.
+
+### 12.7 R03-7 · Front Office visual direction (in review, 2026-12-17)
+This replaces §10's R03-7. Not a new design cycle: it fixes one visual language for Front Office from the 35 R03 frames, and corrects the inconsistencies those frames show.
+
+**1. What we are deciding.** Whether the approved Front Office frames are the working visual foundation, and which shared rules make every tab look and read the same. Final visual approval stays with the whole-product consistency review (P5).
+
+**2. Evidence: inconsistencies across the 35 R03 frames** (contact sheet, private).
+
+| Found | Where | Fix |
+|---|---|---|
+| Active roster "30 of 30" vs "29" | R03-1/R03-2 frames vs R03-4 onward | Live is 29 active of 30, IR 4, taxi 3. One header contract |
+| "2027 … $171K room" shown as final | Every R03 header | Room is provisional until 2027 adjustments are reconciled (R03-6 O4) |
+| "Ending with 2026: 18 contracts" | R03-2 January header | Live is 17. Retire the alternative header |
+| $K in some frames, exact dollars in others | R03-4, R03-6 | One money rule (V3) |
+| Labels: Actual / Calculated / Sample / Hypothetical / Not verified / Warning used ad hoc | R03-3 to R03-6 | One vocabulary with fixed shapes (V4) |
+| "My requests" sub-tab | FO-4, FO-N1 | Obsolete after R03-1 direct execution (V5) |
+| High Contrast used for some frames only | R03-2 to R03-6 | Every surface is complete in all three themes (V6) |
+
+**3. Recommendations.**
+
+| # | Recommendation |
+|---|---|
+| V1 | Accept the R03 frames, with these corrections, as the **working visual foundation** for Front Office. Final approval in P5. One as-of date per frame (R02-5 E) |
+| V2 | **One header strip** on every Front Office tab: this season (counted, room), next season (contract salary, room labeled provisional until reconciled), roster (active of limit, IR, taxi), floor. No alternative headers by season phase |
+| V3 | **Money:** $K for contract salaries, totals and room. Exact dollars for charges and anything executable, never rounded into $K. Ranges for planning, labeled. "—" with a reason for unknown, never $0 |
+| V4 | **One provenance vocabulary:** Actual, Calculated, Hypothetical, Provisional, Not verified, each with a fixed color and shape that also works without color. Dates: Official, Calculated, Provisional, Not configured. Cell states as R03-4. "Sample" exists only in studies |
+| V5 | **Contract Actions sub-tabs:** Overview, Extend, Tags, Restructure, MYAC, Rookie options. No "My requests": in-progress outcomes show in Overview, and the record is Activity & History |
+| V6 | **Layout and themes:** Comfortable density by default with a Compact option; action sheets at the side; modals only to confirm; a franchise badge until the Identity Project (#1761) decides; Dark, Light and High Contrast each complete for every surface |
+
+**4. Alternatives.** A full polish pass now (rejected by Keith's "no new comprehensive design cycle"); leaving the rules to P5 (risks P5 re-litigating six areas at once).
+
+**5. Limitations.**
+- The rules are shown on a sample panel, not applied to all 35 frames. Re-shooting them is P5 work.
+- Colorblind safety and contrast ratios have not been measured.
+- No phone or real-browser check (Desktop 2.0 is desktop-first).
+
+**6. Visual evidence** (private, `R03-7_visual/`):
+- a contact sheet of the 35 frames;
+- the visual-language panel in Dark, Light and High Contrast.
+
+**7. Questions for Keith** (all together):
+1. V1 working foundation?
+2. V2 one header strip?
+3. V3 money rule?
+4. V4 provenance vocabulary?
+5. V5 sub-tabs without "My requests"?
+6. V6 layout and themes?

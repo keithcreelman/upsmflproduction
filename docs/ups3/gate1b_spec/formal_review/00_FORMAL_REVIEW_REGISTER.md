@@ -30,7 +30,7 @@ Each package contains:
 |---|---|---|---|---|
 | R01 | Navigation and site architecture | Accepted as the working baseline 2026-12-16 | **Decision queue CLOSED 2026-12-17.** Fully approved: N1, N2, N3, N4, N6, N7, N8, N9 (visual evidence required), N10, N11. **Partial:** N5 (historical reporting placement deferred). R01 visuals still owe the N9 evidence. Gate 1B not approved | [R01](R01_navigation_package.md) §18 |
 | R02 | Home | Structure accepted 2026-12-16 | **Functionally accepted 2026-12-17; visual approval pending.** R02-1 to R02-4 fully approved; R02-5 partially (refinements A–F). v3 visuals in preparation | [R02](R02_home_package.md) §12 |
-| R03 | Front Office | Visual foundation accepted; targeted refinement v2 prepared 2026-12-17 (02 §14) | **R03-1 ruled 2026-12-17** (direct execution of every owner contract action from launch). **R03-2 fully approved 2026-12-17** (all six, with refinements; closes C1, C2 and case (a)). **R03-3 fully approved 2026-12-17** (all six, including league-wide transparency and historical reconciliation). **R03-4 fully approved 2026-12-17** (all five; delivery recommendation in §12.4.2). **R03-5 fully approved 2026-12-17** (retirement strategy only; retirement needs a separate release go). **R03-6 package delivered 2026-12-17** (§12.6, open); R03-7 open | [R03](R03_front_office_package.md) §12 |
+| R03 | Front Office | Visual foundation accepted; targeted refinement v2 prepared 2026-12-17 (02 §14) | **R03-1 ruled 2026-12-17** (direct execution of every owner contract action from launch). **R03-2 fully approved 2026-12-17** (all six, with refinements; closes C1, C2 and case (a)). **R03-3 fully approved 2026-12-17** (all six, including league-wide transparency and historical reconciliation). **R03-4 fully approved 2026-12-17** (all five; delivery recommendation in §12.4.2). **R03-5 fully approved 2026-12-17** (retirement strategy only; retirement needs a separate release go). **R03-6 fully approved 2026-12-17** (with the commissioner privacy ruling). **R03-7 package delivered 2026-12-17** (§12.7, open) | [R03](R03_front_office_package.md) §12 |
 | R04 | Game Day | Functional direction accepted; targeted refinement v2 prepared 2026-12-17 (03 §13) | Not reviewed | To prepare |
 | R05 | Players | Accepted subject to refinements | Not reviewed | To prepare |
 | R06 | Statistics | Accepted as the working foundation (V2) | Not reviewed | To prepare |
@@ -162,6 +162,21 @@ Earlier Front Office decisions (position grouping, columns, points, PPG, rank) a
 
 Actual retirement is a separate narrow maintenance release with Keith's explicit authorization, never through PR #1754. Record: [R03 §12.5](R03_front_office_package.md).
 
+**R03-6 · Contract offseason (Keith, 2026-12-17): all eight fully approved, with ChatGPT's modifications.**
+
+| Decision | Ruling |
+|---|---|
+| O1 Cap Plan › Offseason, open all year | Fully approved |
+| O2 Personal, dependency-aware decision guide | Fully approved |
+| O3 Multiple plans and comparison at launch, with baseline | Fully approved |
+| O4 Shared engines; owner assumptions; never a false budget | Fully approved |
+| O5 Planning separate from execution; verified completion | Fully approved |
+| O6 Browser-local plans at launch; server storage staged | Fully approved **plus commissioner ruling**: no commissioner access by default; exceptional access only with authorization, audit, owner notice, tamper protection and disclosure; a published privacy statement; a design review before any server storage |
+| O7 Roster intelligence (expanded) | Fully approved |
+| O8 Launch vs staged delivery | Fully approved |
+
+Design approval only. Record: [R03 §12.6](R03_front_office_package.md).
+
 **Review process (Keith, 2026-12-17).** For each decision:
 1. what is being decided;
 2. the recommendation and rationale;
@@ -199,6 +214,22 @@ ChatGPT challenges independently. Keith classifies each decision as fully approv
 | P25 | **R03-5 study refinements, frames 1–3** (code-found vs verified equivalents; franchise identity, counted salary vs adjustments, future years, contract distribution and floor in Compare teams; games played and elite/dud percentages, definitions) | Whole-product consistency review (P5) | Desktop 2.0 design |
 | P26 | **Workbench retirement gate and write-path assessment** (R03-5 Q3–Q5): parity vs FO v2 today, the seven calculations documented, transaction outcomes, permissions, history, redirect, rollback, Keith's go. **Assessment only; retirement is a separate release** | Before any retirement | TEST ENV |
 | P27 | **Front Office contract and league financial exports** (possible enhancement, not a blocker) | Later | Desktop 2.0 design |
+| P28 | **R03-6 dependencies**:
+- server cap position for future seasons, including adjustments and IR/taxi treatment;
+- future cut pricing and the auction-start boundary;
+- the official tag table and hypothetical input handling;
+- eligibility and limit services;
+- the rookie slot scale and draft order;
+- ERA eligibility;
+- the league calendar as the date authority, plus not-configured dates;
+- outcome definitions for reconciliation;
+- shared analytics (games played, PPG, ranks, retained production) with #1759 and #1758;
+- browser storage failure states.
+
+**Not authorized for implementation** | Before launch | TEST ENV (operational); Desktop 2.0 design; Advanced Analytics; xFP |
+| P29 | **R03-6 visual refinements**: answer the five owner questions; financial comparison and roster construction work together | Whole-product consistency review (P5) | Desktop 2.0 design |
+| P30 | **Server-stored plans privacy gate** (commissioner ruling 2026-12-17): access controls, audit, owner notice, tamper protection, privileged paths, published statement, verification tests. Recommended basis: encrypted in the owner's browser (§12.6.9) | Before server storage is proposed for implementation | TEST ENV and the security workstream; Keith |
+| P31 | **Rule question: does the $260K floor count cut penalties and adjustments?** Canon is silent. Plans show "rule pending" until ruled | Before the guide shows a floor gap as fact | Keith (rule); TEST ENV (canon) |
 | P16 | **2027 contract season runs on today's process** (C4): the tag window opens 2027-01-08, before any launch. RR-03 and RR-05 remain the time-bound items | January 2027 | TEST ENV / Backlogs |
 | P9 | **The 14 uncovered capabilities** (R01 §17): each decided in its review; none removed by a proposed disposition | R03, R04, R05, R06, R11 | Desktop 2.0 design |
 
