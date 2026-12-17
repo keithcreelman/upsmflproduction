@@ -94,6 +94,15 @@ Only decisions that change what gets built or what owners experience are listed.
 
 This is a formal design and launch-scope ruling. **It is not authorization to implement, merge or deploy**, and today's behavior does not change.
 
+**Reaffirmed and extended 2026-12-17 (R03-2 rulings, [R03 §12.2.1](formal_review/R03_front_office_package.md)).**
+- **Server-side cap enforcement** is approved as a direction for every directly executed owner action, while the cap applies. It is never applied in the offseason or to future years. The period and canon §6.A1 are reconciled through TEST ENV first.
+- **Outcome states:**
+  - "Not changed" only when it is established that nothing was sent, or after an authoritative rejection;
+  - "Not confirmed" when the outcome is uncertain;
+  - never a silent conversion to a commissioner request. This settles case (a).
+- **Safeguards on every action:** fresh-state validation, recovery and reconciliation.
+- The January 2027 tag window stays a separate operational workstream.
+
 The record of the ruling is in [R03 §12.1](formal_review/R03_front_office_package.md):
 - the league-rule check (no rule requires commissioner approval of an owner contract action);
 - challenges C1–C8 (C1 cap checks and C2 tag reversibility need Keith's ruling);

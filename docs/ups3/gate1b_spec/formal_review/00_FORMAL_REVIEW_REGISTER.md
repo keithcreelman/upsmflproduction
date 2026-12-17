@@ -30,7 +30,7 @@ Each package contains:
 |---|---|---|---|---|
 | R01 | Navigation and site architecture | Accepted as the working baseline 2026-12-16 | **Decision queue CLOSED 2026-12-17.** Fully approved: N1, N2, N3, N4, N6, N7, N8, N9 (visual evidence required), N10, N11. **Partial:** N5 (historical reporting placement deferred). R01 visuals still owe the N9 evidence. Gate 1B not approved | [R01](R01_navigation_package.md) §18 |
 | R02 | Home | Structure accepted 2026-12-16 | **Functionally accepted 2026-12-17; visual approval pending.** R02-1 to R02-4 fully approved; R02-5 partially (refinements A–F). v3 visuals in preparation | [R02](R02_home_package.md) §12 |
-| R03 | Front Office | Visual foundation accepted; targeted refinement v2 prepared 2026-12-17 (02 §14) | **R03-1 ruled 2026-12-17** (revised: direct execution of every owner contract action from launch; open within it: C1, C2, case (a)). R03-2 in review; R03-3 to R03-7 open | [R03](R03_front_office_package.md) §12 |
+| R03 | Front Office | Visual foundation accepted; targeted refinement v2 prepared 2026-12-17 (02 §14) | **R03-1 ruled 2026-12-17** (direct execution of every owner contract action from launch). **R03-2 fully approved 2026-12-17** (all six, with refinements; closes C1, C2 and case (a)). R03-3 in review; R03-4 to R03-7 open | [R03](R03_front_office_package.md) §12 |
 | R04 | Game Day | Functional direction accepted; targeted refinement v2 prepared 2026-12-17 (03 §13) | Not reviewed | To prepare |
 | R05 | Players | Accepted subject to refinements | Not reviewed | To prepare |
 | R06 | Statistics | Accepted as the working foundation (V2) | Not reviewed | To prepare |
@@ -112,6 +112,19 @@ Details are in [R01 §18](R01_navigation_package.md).
   - confirming case (a) "Not changed".
 - Record: [R03 §12.1](R03_front_office_package.md).
 
+**R03-2 · Franchise tags (Keith, 2026-12-17): all six fully approved, with ChatGPT's refinements.**
+
+| Decision | Ruling |
+|---|---|
+| Placement and an expanded league tracker (also reachable from League) | Fully approved |
+| Choose-then-lock, with automatic deadline execution | Fully approved |
+| Private choices; finalized tags league-visible | Fully approved |
+| Official pricing, plus preliminary planning | Fully approved |
+| Server-side salary-cap enforcement | Fully approved |
+| Connection failures and transaction safeguards | Fully approved |
+
+These close R03-1's C1, C2 and case (a). The safeguards apply to every R03-1 action. The R03-1 ruling is reaffirmed, and the January 2027 tag window is a separate operational workstream. Record: [R03 §12.2](R03_front_office_package.md).
+
 **Review process (Keith, 2026-12-17).** For each decision:
 1. what is being decided;
 2. the recommendation and rationale;
@@ -136,8 +149,11 @@ ChatGPT challenges independently. Keith classifies each decision as fully approv
 | P11 | **Watchlist-related personalized information** (My Team News, alerts) | Players (R05) and the identity/privacy review | Desktop 2.0 design |
 | P12 | **Public-access boundaries** for the signed-out Home and its datasets | Authentication and privacy review | Keith, with Test Env |
 | P13 | **Home visual refinements A–F** (R02-5) and the v3 visual evidence | v3 delivered 2026-12-17 (14 frames, private); final approval in the whole-product review (P5) | Desktop 2.0 design |
-| P14 | **Direct-execution launch blockers** (R03-1): B1–B9 and S1–S7, each a launch requirement with its own evidence and go | Before launch. **Not authorized for implementation** | Desktop 2.0 design; TEST ENV for the private register |
-| P15 | **C1 cap-check ruling** (canon §6.A1 says "advisory only, MFL enforces"), and confirming case (a) "Not changed" | Keith's consolidated R03 response | Keith |
+| P14 | **Direct-execution launch blockers** (R03-1): B1–B9 and S1–S10 (S8–S10 added by R03-2), each a launch requirement with its own evidence and go | Before launch. **Not authorized for implementation** | Desktop 2.0 design; TEST ENV for the private register |
+| P15 | **C1 cap-check ruling** and case (a) | **Ruled 2026-12-17 (R03-2).** Remaining: reconcile the enforcement period and canon §6.A1 wording, and investigate whether MFL stops a server-written contract over the cap (evidence recorded) | TEST ENV |
+| P17 | **Can expired rookie contracts be tagged?** The 2018 rulebook says tags are for "Expired Non-Rookie Contracts"; canon §C8 is silent; the 2026 tag file marks 24 MFL "Rookie"-status players eligible (some may be waiver pickups MFL labels Rookie). Canon ruling needed, from canon and historical practice, not code | Before the tag service is designed in detail | TEST ENV (canon) → Keith |
+| P18 | **League tag tracker** as a full research tool, on shared Statistics and profile components; reachable from League | R10 League and R06 Statistics | Desktop 2.0 design |
+| P19 | **R03-2 study refinements, frames 1–6** (official price, optional vs mandatory, conditional outcomes, price-correction vs stale vs failure, full tracker, protected deadline commitment) | Whole-product consistency review (P5) | Desktop 2.0 design |
 | P16 | **2027 contract season runs on today's process** (C4): the tag window opens 2027-01-08, before any launch. RR-03 and RR-05 remain the time-bound items | January 2027 | TEST ENV / Backlogs |
 | P9 | **The 14 uncovered capabilities** (R01 §17): each decided in its review; none removed by a proposed disposition | R03, R04, R05, R06, R11 | Desktop 2.0 design |
 

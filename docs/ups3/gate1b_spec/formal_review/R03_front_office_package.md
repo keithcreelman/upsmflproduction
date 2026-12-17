@@ -337,6 +337,19 @@ Forfeited picks also appear in Draft Picks. Only the owner's own rulings are sho
 11. **Exceptions list:** every case the server still sends to the commissioner is named and approved by Keith (C8).
 12. **Data ready:** the season's contract deadline, tag window and tag prices are configured before the window opens. A missing value refuses rather than defaulting.
 13. **Proof:** each action passes the 11-item evidence checklist in the test league 25625, with no live-league test writes.
+14. **Outcome truth (R03-2 ruling):**
+    - "Not changed" only when it is established that nothing was sent, or after an authoritative rejection, with the reason.
+    - Otherwise "Not confirmed".
+    - Never converted to a commissioner request.
+15. **Cap:** the server enforces the ceiling only while it applies, using one authoritative calculation. Offseason actions are never blocked; their projected effect is shown. Future-year commitments are never tested against the current ceiling.
+16. **Fresh state, recovery and reconciliation:** a retry, recovery or reconcile never writes twice or announces twice.
+17. **Tags:**
+    - an official, versioned, frozen price table before any official choice or lock, with hypothetical prices labeled;
+    - a durable, timestamped commitment that a late MFL write can't invalidate;
+    - the deadline executor survives MFL outages and job failures;
+    - private choices never leak;
+    - verified tags are consistent on every surface listed in §12.2.1;
+    - unused tags are never treated as obligations.
 
 ## 12. Rulings
 
@@ -379,7 +392,7 @@ League rules do reserve these for the commissioner. None is an owner contract ac
 #### 12.1.2 Challenges: genuine constraints the design must answer
 None of these overturns the ruling. Each needs a design answer, and C1 and C2 need Keith's ruling.
 
-**C1 · Cap checks: canon and the ruling differ.**
+**C1 · Cap checks: canon and the ruling differ.** *Ruled 2026-12-17 (R03-2, §12.2.1): server-side enforcement while the cap applies; never offseason; never future years. The period, MFL's behavior and canon §6.A1 are to be reconciled through TEST ENV before implementation.*
 - Canon §6.A1: the $300K ceiling applies only from the Free Agent Auction start to the end of the fantasy season. It does not apply in the offseason.
 - The same section says UPS gives advisory warnings only and relies on MFL to enforce the ceiling.
 - The owner routes found in code check the 5-loaded limit but no team cap room (unverified beyond the lines read).
@@ -459,13 +472,13 @@ Further dependencies are recorded in a private register held by TEST ENV.
 #### 12.1.4 Fallbacks under the ruling
 - **Switched off:** kept only as an incident switch. Launch requires every action switched on. While switched off, an action says so before Confirm, and the request is an exception, not routine.
 - **Needs the commissioner:** only for the genuine exceptions in §12.1.1 and C7–C8.
-- **Couldn't reach the league before sending (case (a)):** the ruling's logic points to **"Not changed: nothing was sent"**, with no conversion to a commissioner request. This is recorded as following from the ruling; **Keith to confirm in the consolidated response.**
+- **Couldn't reach the league before sending (case (a)):** the ruling's logic points to **"Not changed: nothing was sent"**, with no conversion to a commissioner request. **Confirmed 2026-12-17** in the R03-2 outcome-state table (§12.2.1).
 - No fallback is removed from today's surfaces by this document.
 
 #### 12.1.5 Launch acceptance criteria for contract actions (added to §11)
 See §11, "Launch acceptance: direct execution (R03-1)".
 
-### 12.2 R03-2 · Franchise tag tracking, revised for direct execution (in review, 2026-12-17)
+### 12.2 R03-2 · Franchise tag tracking, revised for direct execution (**fully approved 2026-12-17**, §12.2.1)
 The §10 R03-2 text predates the R03-1 ruling: its "recorded for the commissioner" submit step is withdrawn. Placement is unchanged.
 
 **1. What we are deciding.** Four things:
@@ -521,3 +534,125 @@ Real data: Real Deal Creel's candidates (CeeDee Lamb, Jacoby Brissett; Etienne i
 2. The lifecycle: **C "Choose, then lock"** (recommended), A, or B?
 3. Visibility (c): are locked tags league-visible as they happen, and unlocked choices private?
 4. "No price, no tag" until the ruled price table exists (d)?
+
+#### 12.2.1 Ruling (Keith, 2026-12-17): all six fully approved, with ChatGPT's refinements
+| Decision | Ruling |
+|---|---|
+| Tag placement and an expanded league tracker | Fully approved |
+| Choose-then-lock, with automatic deadline execution | Fully approved |
+| Private choices; finalized tags league-visible | Fully approved |
+| Official pricing, plus preliminary planning | Fully approved |
+| Server-side salary-cap enforcement (closes R03-1 C1) | Fully approved, as design direction |
+| Connection failures and transaction safeguards | Fully approved |
+
+**What the ruling adds:**
+
+- **Placement:** Front Office › Contract Actions › Tags is the management workspace. One shared, league-wide tag tracker is reachable from League (R10) as well.
+- **The tracker is a research tool, not a count.** Where validated, it shows:
+  - player, franchise and position;
+  - offense or defense/ST;
+  - previous salary, the official potential tag salary, its tier and the salary change;
+  - points, points per game and positional rank;
+  - eligibility, with reasons;
+  - finalized status;
+  - tag history.
+
+  It sorts and filters by franchise, position, designation, salary, eligibility and season. It uses the shared player profile and Statistics components. It never presents speculative Free Agent Auction availability as confirmed, and never reveals another franchise's intentions.
+- **Choose-then-lock:**
+  - The confirm step shows the actual tag salary, the resulting contract, the cap impact, the tag allocation used, that it is final, and the later restrictions.
+  - Tags are **optional**. An unused tag is never an obligation or a violation.
+- **Deadline execution must not depend on speed.**
+  - A timely commitment is durably recorded and protected from conflicting transactions while its write or verification is pending.
+  - The design must cover:
+    - MFL outages;
+    - partial execution and duplicate attempts;
+    - concurrent owner actions;
+    - interrupted deadline processing;
+    - delayed read-back;
+    - conflicting drops or contract actions;
+    - recovery after a worker or job failure.
+  - The commitment timestamp decides timeliness. A late MFL write never invalidates a timely choice.
+- **Expired rookies:** verify from canon and historical practice whether they can be tagged, not from the current code.
+- **Visibility:**
+
+  | Information | Who sees it |
+  |---|---|
+  | Candidates, official prices, history, finalized verified tags | League-wide |
+  | Unlocked choices and changes to them | The franchise only |
+  | Unconfirmed transactions | The franchise, and the commissioner as needed |
+
+  Private choices must not leak through:
+  - public APIs;
+  - cached datasets;
+  - activity feeds;
+  - Discord;
+  - another franchise's views.
+
+  Verified tags appear consistently in Roster & Contracts, Contract Actions, the tracker, Cap Plan, Activity & History and the existing Discord contract announcement, never duplicated by a retry.
+- **Pricing:**
+  - An official, validated price table is required before an official choice or lock.
+  - Research, history, hypothetical scenarios and Cap Plan comparisons stay available, with hypothetical prices clearly labeled.
+  - The official table shows the dollar amount, tier, method and resulting contract. It is versioned and frozen for the window.
+  - A correction is an exceptional event, with explicit handling of affected choices and finalized contracts. An owner's commitment is never altered silently.
+- **Cap enforcement:**
+  - The server enforces the ceiling across all directly executed owner contract actions while the cap applies. It does not rely on MFL alone.
+  - **Before implementation:** reconcile the exact period and its exceptions with canon and historical practice.
+  - **One authoritative calculation** across Desktop 2.0, Mobile 2.0 and the transaction routes. It covers:
+    - the contract season;
+    - active salaries, IR and taxi treatment;
+    - adjustments and penalties;
+    - effective dates;
+    - rule exceptions.
+  - **Offseason:** never blocked; the projected consequences are shown instead. The current-season ceiling is never applied to future years.
+  - **Open checks:** investigate whether MFL stops a server-written contract over the cap, and reconcile canon §6.A1 through TEST ENV. This approves a direction; it doesn't change today's enforcement or canon.
+- **Outcome states (all of R03-1, not only tags):**
+
+  | Situation | Owner sees |
+  |---|---|
+  | Failed before submission, and it is verified that nothing was sent | Not changed |
+  | Submission attempted, outcome uncertain | Not confirmed |
+  | Authoritative rejection, no change | Not changed, with the reason |
+  | Exact resulting contract verified | Applied |
+
+  A failed transaction is never silently converted to a commissioner request, and the page never claims nothing was sent unless that is established. **This settles R03-1 case (a).**
+- **Study refinements** (carried into acceptance and P5):
+
+  | Frame | Refinement |
+  |---|---|
+  | F1 | Show the official dollar amount before commit |
+  | F2 | Separate optional tag decisions from mandatory obligations |
+  | F3 | The other candidate's fate is stated conditionally |
+  | F4 | Separate stale information, an authorized price correction, and an ordinary failure |
+  | F5 | The full player-level tracker |
+  | F6 | Show how a timely commitment is protected when MFL can't confirm before later roster processing |
+
+#### 12.2.2 Response: constraints and where I differ (for the record)
+1. **Expired rookies: the historical rule says no, the 2026 data says yes. A canon ruling is needed (P17).**
+   - The 2018 rulebook (Section G) allows a tag only for **"Expired Non-Rookie Contracts"**.
+   - Canon §C8 is silent on rookies.
+   - The 2026 tag file marks 24 players with MFL status "Rookie" as eligible.
+   - Some of those may be waiver pickups that MFL labels "Rookie" (canon §C3 MYM-Rookie). That makes "rookie contract" itself ambiguous here.
+   - I haven't inferred eligibility from code. Historical tag submissions were not checked against prior contract types (unverified).
+   - **This affects the auto-drop interaction.** If expired rookie contracts can't be tagged, a pending choice can't collide with the expired-rookie drop. The protection rule still applies to any other conflicting action.
+2. **Brissett (F3): I agree in principle. In this case, canon gives him no other route.**
+   - The copy will come from the server and be conditional.
+   - For an expired **veteran**, canon §C4 allows extensions only in a contract's final year or for expired rookies. The server would therefore report "no other retention path found" rather than "becomes a free agent".
+   - Whether an untagged expired veteran can be traded before the Free Agent Auction is **unverified**. I won't state it either way.
+3. **A conflicting action on a chosen player cancels the choice, visibly.**
+   - "Protected from conflicting transactions" must not mean an owner can't drop or trade their own chosen player.
+   - I recommend: the owner's own drop or trade cancels the choice and says so. A league process, such as an automatic drop, must skip a player with a timely commitment.
+4. **"Previous salary" needs one definition.** Canon §C8-A makes the **deadline-snapshot AAV** the basis for the 110% bump, not the current salary. The tracker shows that figure and labels it "salary at the contract deadline", or shows both, labeled.
+5. **The tracker's points and ranks must say which season and basis they use.** Tag tiers use the prior season's ranks. Statistics' default is the UPS regular season (R06). The tracker uses the season the tag formula uses, and says so.
+6. **No other material disagreement.** I agree that execution speed is not a protection (F6): the timestamp and the durable commitment are.
+
+#### 12.2.3 Added to the launch dependencies (P14) and acceptance (§11)
+- **B5 tag (expanded):**
+  - a versioned, frozen price table with a correction procedure;
+  - a durable commitment record;
+  - a deadline executor that resumes after failure and is protected against conflicts;
+  - a privacy boundary for choices across every API, dataset, feed and Discord path;
+  - the tracker on shared Statistics and profile components;
+  - the P17 eligibility ruling.
+- **S8 · One authoritative cap calculation** (RR-09), with an enforcement-period resolver reconciled with canon.
+- **S9 · Reconciliation and recovery** for every action. A retry, recovery or reconcile never produces a second write or a second announcement.
+- **S10 · Fresh-state validation** at commit, for every action.
