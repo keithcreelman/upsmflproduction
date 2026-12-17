@@ -318,7 +318,7 @@ The season **suggests** through Home's lead and the cue. It never redirects. Whe
 Never a "tanking" label, never a prediction, and the owner can pin their own order. **Where I add to ChatGPT:** this must use the server's clinch and elimination status, not the simulation, so Home never changes on an estimate.
 
 ### N10 · Transition, help and adoption
-A deliberate programme, with nothing permanent cluttering normal work:
+A deliberate program, with nothing permanent cluttering normal work:
 
 | Layer | Design |
 |---|---|
@@ -343,7 +343,7 @@ A deliberate programme, with nothing permanent cluttering normal work:
 | N8 | Replace the strict three-level rule with the pattern guide? | Yes |
 | N9a | The five-step landing priority (bookmark > preference > last used > seasonal > system)? | Yes |
 | N9b | Home ordered by official clinch and elimination status (no predictions; owner can pin)? | Yes |
-| N10a | The transition programme as listed? | Yes |
+| N10a | The transition program as listed? | Yes |
 | N10b | A pilot of 2–3 owners you choose, including a Lite Mode owner? | Yes |
 
 ## 17. The 14 capabilities without a home · individual dispositions
