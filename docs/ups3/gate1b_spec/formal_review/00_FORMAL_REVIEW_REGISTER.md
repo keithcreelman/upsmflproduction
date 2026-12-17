@@ -28,7 +28,7 @@ Each package contains:
 
 | # | Area | Working direction (first pass) | Formal approval | Package |
 |---|---|---|---|---|
-| R01 | Navigation and site architecture | Accepted as the working baseline 2026-12-16 | **Not approved.** Package delivered 2026-12-17; questions N1–N11 open | [R01](R01_navigation_package.md) |
+| R01 | Navigation and site architecture | Accepted as the working baseline 2026-12-16 | **N1, N2, N4, N7, N11 APPROVED 2026-12-17** (N1: nine destinations with **Auctions**). **Open:** N3, N5, N6, N8, N9, N10. R01 as a whole is not yet approved | [R01](R01_navigation_package.md) §14–17 |
 | R02 | Home | Structure accepted; targeted refinement v2 prepared 2026-12-17 (01 §14) | Not reviewed | To prepare |
 | R03 | Front Office | Visual foundation accepted; targeted refinement v2 prepared 2026-12-17 (02 §14) | Not reviewed | To prepare |
 | R04 | Game Day | Functional direction accepted; targeted refinement v2 prepared 2026-12-17 (03 §13) | Not reviewed | To prepare |
@@ -93,6 +93,13 @@ An independent read-only audit classified 118 capabilities (all 50 Part B rows, 
 - The four seasonal-event conflicts (area review 08 §12).
 - Round 6 eligibility: IDP, kickers and punters; offense ineligible; "IDP" in UPS usage includes K/P (08 §14).
 - Commissioner-entered draft picks are deliberate live-draft practice.
+
+## 4a. Formal approvals (2026-12-17)
+- **N1:** nine destinations; Free Agent Auction renamed **Auctions** (holds FAA and ERA).
+- **N2:** Players and Statistics separate, with shared components.
+- **N4:** one view each for draft and auction history, reachable from the event pages and League › History.
+- **N7:** a commissioner entry plus contextual tools, with verified authorization.
+- **N11:** consistent terminology, data and rules across Desktop and Mobile (not identical layouts).
 
 ## 5. Deferred-refinement list (nothing here may be lost)
 

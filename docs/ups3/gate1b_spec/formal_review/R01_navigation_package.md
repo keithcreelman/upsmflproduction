@@ -172,15 +172,202 @@ There is no tour and no pop-ups. Light is a theme; Lite Mode is reached through 
 
 After N1–N11 are answered, a final step asks for the **formal navigation approval for Gate 1B** (yes, or changes).
 
-## 12. Acceptance criteria (formal approval means all of these hold)
-1. Every capability in today's desktop header, Mobile 2.0 and the Gate 1A inventory has a named home, or a recorded deferral or removal ruling.
-2. The nine destinations (or the number chosen in N1) are fixed in order and name all year.
-3. Every page and tab has an address. Back and bookmarks return exactly.
-4. All twelve journeys complete with the paths above, with no dead ends. Journeys 2, 5 and 9 are tested with owners.
-5. Classic MFL ↗ is reachable in two steps from every page.
-6. Secondary navigation follows the rules adopted in N8.
-7. Season cues appear only during their event windows, from the one deadline source.
-8. Names match Mobile 2.0 where the same thing appears (if N11 is adopted).
+## 12. Acceptance criteria (revised 2026-12-17: design vs implementation)
+**Design acceptance** (can be judged now, from documents and static studies):
+1. Every capability in today's desktop header, Mobile 2.0 and the Gate 1A inventory has a named home, or an individual disposition (§17).
+2. The nine destinations are fixed in order and name all year (N1).
+3. Every page and tab has an address in the design.
+4. All twelve journeys have a complete path in the design, with no dead ends and each ambiguity named.
+5. Classic MFL ↗ is in the account menu and footer on every page design.
+6. Secondary navigation follows the pattern guide adopted in N8.
+7. Season cues and landing defaults follow the priority adopted in N9.
+8. Terminology matches Mobile 2.0 where the same thing appears (N11).
+
+**Implementation acceptance** (cannot be marked passed from static studies; judged only on a built test version):
+1. Real owner usability tests of journeys 2, 5 and 9, plus a Lite Mode owner.
+2. Back, bookmarks and deep links restore the exact view.
+3. Verified commissioner authorization for every commissioner entry.
+4. Sign-in and sign-out under the D1 authentication review.
+5. Real Safari and Chrome, desktop and phone widths.
+6. Transactions completing end to end on test data: bids, adds, trades, contract actions.
+7. Season cues switching from the one deadline source on the right dates.
 
 ## 13. Independent challenge
 Keith will ask ChatGPT to challenge this package. I will answer each point, agreeing only where its argument is better, and record disagreements here with both positions.
+
+---
+
+## 14. Formal rulings · 2026-12-17
+
+| # | Ruling (Keith) |
+|---|---|
+| **N1 · APPROVED** | Nine primary destinations: **Home · Front Office · Game Day · Players · Market · Rookie Draft · Auctions · Statistics · League**. "Free Agent Auction" is renamed **Auctions**. It holds the Free Agent Auction and the Expired Rookie Auction, each keeping its own rules and workflow |
+| **N2 · APPROVED** | Players and Statistics stay separate. They share the player data, profile, table, research and comparison components. Players is scouting and discovery; Statistics is analytical research. No duplicate capabilities or inconsistent calculations |
+| **N4 · APPROVED** | Draft and auction history are reachable from their event pages **and** from League › History. There is one underlying view for each capability, never two implementations |
+| **N7 · APPROVED** | A dedicated commissioner entry, plus contextual access from each workspace. The live Rookie Draft console is especially important. All access is subject to **verified commissioner authorization** |
+| **N11 · APPROVED** | Desktop and Mobile 2.0 use consistent terminology, definitions, data and rules. This does **not** mean identical navigation, layouts or interactions |
+
+**Navigation principles (Keith):**
+- Predictable order all year.
+- Seasonal events are made more prominent without rearranging anything.
+- Everything important is reachable when an event is inactive.
+- Seasonal defaults never override bookmarks, saved preferences or the current navigation state.
+- **League always provides standings, playoff scenarios and brackets.** Game Day may surface the same components during the playoffs; the information does not move seasonally.
+
+**For the record (not reopening N1):** before the ruling I would have challenged "Auctions" on two points:
+- In-season blind bidding is also bidding, so a new owner might look there for waivers.
+- "Auctions" drops the words "Free Agent" that owners use today.
+
+Both are handled without changing the ruling: the tabs are named "Free Agent Auction" and "Expired Rookie Auction", Market › Free Agents says where waivers are, and Search knows "Auction Hub". Gate 1A's argument for the rename also stands: one destination with two events is more honest than a name that covers only one.
+
+## 15. Contradictions corrected (revision 2 of the visuals)
+| # | Was | Now |
+|---|---|---|
+| 1 | The ERA row said "Sat before Memorial Day weekend" | The pool forms Fri 12:05 AM ET after the Thursday deadline; **nominations run Memorial Day Monday 6 AM → Thursday 6 AM ET** (the 2026-05-27 ruling; 08 §2) |
+| 2 | Home said "bids losing" | Home shows only your own bids ("2 bids in"). Blind bids stay confidential and are never shown as losing (01 §11) |
+| 3 | Game Day landed on Playoffs in weeks 15–17 | **My Matchups stays the default all season**, with a playoff strip linking to the bracket (03 §11). Brackets always live in League |
+| 4 | The sitemap showed First-Come Adds as its own tab | **Merged into Free Agents** (06 §6): one pool, and the action button follows the window (Bid, Add, Locked) |
+| 5 | The Classic MFL note said "actions there skip UPS checks" | Precise: MFL's own lineup, add/drop, trade and bid pages use MFL's rules, not UPS checks. The UPS contract popup, which survives Lite Mode, still sends roster and contract actions through the UPS server (00 §11) |
+| 6 | The comparison and journey tables clipped their right columns | Fixed column widths; text wraps |
+| 7 | "Nothing disappears without a home" | "None removed by ruling, but 14 Gate 1A capabilities still need a home." Each has a disposition in §17 |
+
+**Also corrected in §5:** C6 and N5 earlier proposed moving playoff information by season. That is withdrawn under Keith's principle: League is the permanent home.
+
+## 16. The six open decisions · consolidated response
+
+### N3 · Market
+**The complete experience:**
+- **Free Agents (default):** one pool that already includes first-come adds. Each row's single action follows the authoritative window:
+  - **Bid** during blind-bid days (Thu–Sun, processed 9 AM ET);
+  - **Add** after the Sunday run until that player's kickoff;
+  - **Locked** or **Unavailable**, with the reason.
+
+  Eligibility (roster, cap, position) is shown before the action and revalidated by the server at submit.
+- **My Bids:** conditional bid groups (ranked, with drops), the checks run before submit, and "processed Thu 9 PM" style status. Only your own bids, never others'.
+- **Trade War Room:** Builder, Offers (in, out, pending), Trade Block and My Trades. One trade engine, with a cap check.
+- **Waiver Results:** the last run, winning results only, after processing.
+- **Offseason:** Free Agents says "Waivers open the first Thursday after the Free Agent Auction", with a link to Auctions. The Trade War Room stays open within the trade season window, and planning works while windows are closed (06 §6 working preference).
+
+**Names compared:**
+
+| Name | For | Against |
+|---|---|---|
+| **Market** | Short. Covers acquiring *and* trading. Already Mobile 2.0's word (N11 favors it). Common in sports ("the trade market") | Vague to a brand-new owner until they open it once |
+| Transactions | Familiar from MFL | Collides with League › Transactions (the log). Sounds like history, not action |
+| Player Acquisition | Today's desktop label | Leaves out trades. Long |
+| Trades & Waivers | Precise | Long (the bar is tight at 1024 px). "Waivers" misses first-come adds and trade-block browsing |
+
+**Recommendation:** keep **Market**, with a one-line page subtitle, "Free agents, waivers and trades". Search answers "add/drop", "waivers", "trade". **Where I disagree with ChatGPT** (if it leans to "Trades & Waivers"): precision in the label costs width and N11 alignment, and owners learn a one-word destination after one visit. The subtitle carries the precision.
+
+### N5 · Playoff and competitive information
+**I agree with ChatGPT and your principle:** League is the permanent home, and Game Day, Home and Rookie Draft surface the same components (visual frame N5).
+
+| Capability | Home |
+|---|---|
+| Standings: overall, division, All-Play | League › Standings, as view selectors |
+| Clinch, elimination, seeding implications | League › Standings › Playoff picture, computed by the server |
+| Playoff probabilities and forecast movement | League › Standings › Playoff picture, using the **existing season simulation** (no new model), labeled "estimate", with its run time, and hidden when older than the latest completed week |
+| Championship and Hawktuah Bowl brackets | League › Standings › Brackets, always |
+| Draft-order implications, including traded picks | League › Standings › Draft order: projected (estimate) vs official, with "picks at stake" for every franchise ("You own Gride's 1st") |
+| Live matchup implications | Game Day › My Matchups ("if it ends now") |
+| Historical playoff results | League › History |
+
+Game Day's playoff strip, Home's one line and Rookie Draft Prep's order all reuse these components.
+
+**Where I disagree with ChatGPT:** probabilities should not show at all when the simulation is stale. A stale estimate on the permanent home is worse than none.
+
+### N6 · Calendar and deadlines
+**I agree with your challenge.** "Glanced at" was wrong for UPS: twelve of sixteen phases are offseason or transition phases, and six deadlines cost money or players when missed (Gate 1A §2). Recommendation: **League › Calendar is a working tool**, not a list (visual frame N6).
+- **Views:** *Mine* (default) · *League* · *Year*.
+- Mine adds franchise-specific obligations: your contract decisions, MYM deadlines (14 days from acquisition), rookie options, auction nominations, roster cutdown.
+- **Every date carries a status:** Official (configured or ruled), Calculated (from a canon rule), Provisional, or Not configured. 2027 is mostly Calculated today (RR-03).
+- **Every item has an action:** "Extend before Thu May 27" opens Front Office › Contract Actions with the player filtered.
+- **One source** feeds the Calendar, Needs You (the Mine items needing action now), the utility panel (next 30 days), Home's deadlines and the Discord reminders (#1750). Commissioner › Calendar & Deadlines edits it.
+- **Subscribe:** a league-dates feed is feasible, and MFL already exports its calendar in that format. A personal feed needs a private link per owner, so it waits for the sign-in review.
+- No tenth destination (N1 is approved). Calendar is reachable in one step from every page (utility bar), and the full tool is in League.
+
+### N8 · Secondary navigation
+**I withdraw my own rigid rule.** A universal three-level cap and mandatory view chips would force pages into one template. I replace them with a **pattern guide** (visual frame N8):
+
+| Element | When to use it |
+|---|---|
+| **Tab** | A different job; has its own address |
+| **Filter** | Narrows the same list; kept in the address |
+| **View selector** | The same data shown another way |
+| **Contextual action** | Something you do to a row |
+| **Slide-over** | Inspect without leaving |
+| **Dedicated page** | It has its own structure or must be shareable: a player, a franchise, the draft console, a long trade |
+
+Six worked examples are in the frame: Front Office, Statistics, Market, Auctions, Rookie Draft, League History. Depth is judged by whether a level does a different job. A fourth level is allowed when it is a dedicated page, for example League › History › Drafts › a season.
+
+### N9 · Seasonal defaults and personalization
+The priority, highest first:
+1. bookmark or deep link;
+2. the owner's saved preference;
+3. the tab last used on that page during the current phase;
+4. the seasonal default;
+5. the system default.
+
+The season **suggests** through Home's lead and the cue. It never redirects. When a phase changes, a returning owner still gets their last tab, plus a one-line suggestion ("Draft day: open the Draft Room").
+
+**Competitive situation on Home:** yes, using official facts only:
+- in the race → lineup and race line first;
+- clinched → seeding;
+- eliminated → draft position and picks at stake.
+
+Never a "tanking" label, never a prediction, and the owner can pin their own order. **Where I add to ChatGPT:** this must use the server's clinch and elimination status, not the simulation, so Home never changes on an estimate.
+
+### N10 · Transition, help and adoption
+A deliberate programme, with nothing permanent cluttering normal work:
+
+| Layer | Design |
+|---|---|
+| Classic MFL | Always in the account menu and footer. Opens in Lite Mode, with the precise note (§15 #5) |
+| First visit | One screen, can be reopened |
+| Old-to-new guide | Searchable, in Rules & Help. Built from Document 5 §3 and today's header |
+| MFL-term search | "Lineup Submission", "Add/Drop", "Auction Hub" |
+| "Formerly" lines | On renamed pages, for the first season only, then removed |
+| Contextual help | A "?" next to rule-driven figures. Glossary terms explained on hover or tap |
+| Short walkthroughs | Opt-in, 3–5 steps, only for complex transactions (extension, restructure, MYAC, bid groups, a trade with a cap check), started from the action itself |
+| Launch communications | Drafted for Keith: pre-launch note, launch post with the one-page guide, a short tip for the first weeks. **Sending anything needs Keith's go** |
+| Feedback | "Report a problem" in Rules & Help and on each page. It reuses the existing bug-report flow (7 reports filed in 2026) |
+| Pilot | 2–3 owners chosen by Keith, **including at least one Lite Mode owner**, test the twelve journeys on the test environment before general release (implementation acceptance §12) |
+
+### Questions (one at a time)
+| # | Question | Recommended |
+|---|---|---|
+| N3 | Keep "Market" with the subtitle "Free agents, waivers and trades"? | Yes |
+| N5 | League as the permanent home of every competitive component, other pages reusing them; probabilities hidden when stale? | Yes |
+| N6a | Calendar as a working tool (Mine · League · Year, a status on every date, an action on every item)? | Yes |
+| N6b | Subscription: league dates first, personal feed after the sign-in review? | Yes |
+| N8 | Replace the strict three-level rule with the pattern guide? | Yes |
+| N9a | The five-step landing priority (bookmark > preference > last used > seasonal > system)? | Yes |
+| N9b | Home ordered by official clinch and elimination status (no predictions; owner can pin)? | Yes |
+| N10a | The transition programme as listed? | Yes |
+| N10b | A pilot of 2–3 owners you choose, including a Lite Mode owner? | Yes |
+
+## 17. The 14 capabilities without a home · individual dispositions
+None is deferred or removed silently. Each is decided in the named review.
+
+| # | Capability | Disposition (Keith's direction 2026-12-17) | Review |
+|---|---|---|---|
+| 1 | ⚡ Optimal lineup | In the one lineup editor; stages changes only, never auto-saves | R04 Game Day |
+| 2 | Clear all | Lineup editor | R04 |
+| 3 | Byes solver | Game Day › Lineup (future weeks) | R04 |
+| 4 | Bye planner | Game Day › Lineup (future weeks) | R04 |
+| 5 | Live win probability | Reconcile with the existing season simulation and the Advanced Analytics work (#1759) before any display. No new model here | R04, dependency on #1759 |
+| 6 | Pre-kickoff lineup Discord DM | Settings › Notifications (with the deep link and franchise names Gate 1A asked for) | R11 |
+| 7 | On-the-clock DM toggle | Settings › Notifications | R11 |
+| 8 | Owner violations view | Front Office (Activity & History) | R03 |
+| 9 | Starter scoring by position vs all teams | Reachable through the appropriate Statistics and Game Day views | R06 / R04 |
+| 10 | Team-color player header | Coordinate with the Identity Project (#1761) | R05 |
+| 11 | Tag tracking | Front Office (Contract Actions) | R03 |
+| 12 | "Become Commish" | The commissioner entry, with verified authorization | R11 |
+| 13 | Four discretionary widgets | Explained below; Keith decides each in R11 | R11 |
+| 14 | Page-view measurement | A measurement *requirement* is separate from re-enabling the old beacon. Coordinated with Test Env (privacy, infrastructure cost, data use) | R11; Test Env |
+
+**The four widgets** (facts from the repo, read 2026-12-17; decided later, one at a time):
+- **MCM voting ("Man Crush Monday"):** a weekly social ballot of eight with "nominate someone" and results. Its policy flags are adults only and respectful only. The repo's vote file holds zero votes. Gate 1A found it dormant.
+- **Bug-report widget:** a "report a problem" form with issue types per module and screenshot attachments. **7 reports were filed in 2026.** It is the natural feedback channel for N10.
+- **Cameos:** a folder of personalized video clips, with one 2026 file. Gate 1A found it dormant and unreachable.
+- **Options widget:** a header widget combining the theme setting, kickoff and deadline countdowns, a trade-lock check and the bug-report entry. Its functions already have Desktop 2.0 homes: theme in Settings, dates in the Calendar and deadline chip, bug report in Help. The decision is about the widget, not its functions.
