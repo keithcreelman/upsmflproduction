@@ -460,6 +460,8 @@ Kickers and punters are eligible in Round 6. This **confirms an existing rule, e
 
 This matter is settled. The claimed 2025 reversal is not researched further.
 
+**Terminology (Keith, 2026-12-16):** "We allow kickers and punters; I consider them IDP, so that might be the confusion." In UPS usage, **"IDP" in the Round 6 rule includes kickers and punters**: every non-offensive position (DL, LB, DB, PK, PN). The canon's "IDP only, K/P not eligible" most likely came from reading IDP in the narrow defense-only sense. Canon and on-screen wording should say "IDP (DL, LB, DB), kickers and punters" or "non-offensive players", never a bare "IDP only".
+
 **Follow-through goes to Test Env** (the canon, register and worker owner):
 - correct the canon at lines 105, 127, 904, 2022 and 2050;
 - add a decision-register row that records this confirmation; DR-ROOKIE6-01 stays as history;
