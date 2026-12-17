@@ -32,7 +32,7 @@ Each package contains:
 | R02 | Home | Structure accepted 2026-12-16 | **Functionally accepted 2026-12-17; visual approval pending.** R02-1 to R02-4 fully approved; R02-5 partially (refinements A–F). v3 visuals in preparation | [R02](R02_home_package.md) §12 |
 | R03 | Front Office | Visual foundation accepted; targeted refinement v2 prepared 2026-12-17 (02 §14) | **R03-1 ruled 2026-12-17** (direct execution of every owner contract action from launch). **R03-2 fully approved 2026-12-17** (all six, with refinements; closes C1, C2 and case (a)). **R03-3 fully approved 2026-12-17** (all six, including league-wide transparency and historical reconciliation). **R03-4 fully approved 2026-12-17** (all five; delivery recommendation in §12.4.2). **R03-5 fully approved 2026-12-17** (retirement strategy only; retirement needs a separate release go). **R03-6 fully approved 2026-12-17** (with the commissioner privacy ruling). **R03-7 fully approved 2026-12-17. Front Office review CLOSED 2026-12-17** (§12.7.3; acceptance 1–49; Gate 1A dispositions §12.7.2) | [R03](R03_front_office_package.md) §12 |
 | R04 | Game Day | Functional direction accepted; targeted refinement v2 prepared 2026-12-17 (03 §13) | **G1–G6 fully approved 2026-12-17. Game Day review CLOSED** ([R04 §7–§12](R04_game_day_package.md); P34 checklist) | Closed |
-| R05 | Players | Accepted subject to refinements | **Package delivered 2026-12-17** ([R05](R05_players_package.md)): PL1–PL7 | Open |
+| R05 | Players | Accepted subject to refinements | **PL1–PL7 fully approved 2026-12-17. Players review CLOSED** ([R05 §7–§15](R05_players_package.md); P40 checklist; parity matrix §11) | Closed |
 | R06 | Statistics | Accepted as the working foundation (V2) | Not reviewed | To prepare |
 | R07 | Market | Accepted as a working foundation (V2) | Not reviewed | To prepare |
 | R08 | Free Agent Auction + Expired Rookie Auction | FAA first pass done; ERA accepted as a working foundation | Not reviewed | To prepare |
@@ -190,6 +190,20 @@ Design approval only. Record: [R03 §12.6](R03_front_office_package.md).
 
 **The Front Office review is closed**: R03-1 to R03-7 are approved as design requirements. Record: [R03 §12.7](R03_front_office_package.md).
 
+**R05 · Players (Keith, 2026-12-17): all seven fully approved, with ChatGPT's refinements.** Players becomes the UPS dynasty scouting headquarters.
+
+| Group | Ruling |
+|---|---|
+| PL1 Destination responsibilities, with contextual action sheets | Fully approved |
+| PL2 One shared profile (NFL-color header; headshots where rights permit; sections; injuries on Overview) | Fully approved |
+| PL3 Discovery and Browse (complete population, presets, filters, eligibility states, Injuries) | Fully approved |
+| PL4 One Compare, up to four players, with financial integrity | Fully approved |
+| PL5 Watchlist: browser-local at launch, with privacy rules; sync gated | Fully approved |
+| PL6 Historical player information (#1307 integrity) | Fully approved |
+| PL7 Desktop and Mobile consistency (parity matrix, fixtures, four defects) | Fully approved |
+
+**The Players review is closed.** Record: [R05 §7–§15](R05_players_package.md).
+
 **R04 · Game Day (Keith, 2026-12-17): all six fully approved, with ChatGPT's refinements.**
 
 | Decision | Ruling |
@@ -271,6 +285,24 @@ ChatGPT challenges independently. Keith classifies each decision as fully approv
 | P37 | **Hypothetical bye roster simulator** (model adding or removing players and see coverage change; reuses the private-plan principles and the shared engine). Launch feasibility assessed; otherwise an enhancement | Feasibility before launch | Desktop 2.0 design; TEST ENV |
 | P38 | **Advanced analytical lineup recommendations** (upside, matchup strength, xFP). Kept separate from Optimal | After the xFP and Advanced Analytics gates | Advanced Analytics; xFP |
 | P39 | **Game Day visual refinements:** franchise identity, matchup score presentation, actual vs projected, live indicators, brackets, compact lineup tables, positional strengths, less dashboard styling. "Football command center" | Whole-product consistency review (P5) | Desktop 2.0 design |
+| P40 | **Players acceptance checklist** (R05 §10, groups A–G; mandatory vs staged). **Not authorized for implementation** | Before launch | TEST ENV; Mobile 2.0; Statistics |
+| P41 | **Owner-private cross-device watchlist sync.** Needs the seven PL5 prerequisites | After P42 and P30 | Identity and security workstreams via TEST ENV |
+| P42 | **Individual owner identity and co-owner authorization** (the site sees only the franchise today, AR04 §8.6a). Shared by P41 and P30; not a separate watchlist identity project | Investigation | TEST ENV; security |
+| P43 | **Player headshots and NFL logos: sourcing and display rights.** Launch uses initials or silhouette fallbacks | Before showing imagery | Desktop 2.0 design; #1757 register |
+| P44 | **Named saved comparisons**, if saved views can't carry them | Later | Desktop 2.0 design |
+| P45 | **Personal acquisition budgets** (hypothetical planning only), if beyond launch scope | Assess before launch | Desktop 2.0 design |
+| P46 | **Players visual refinements:** identity, headshots, NFL headers, franchise indicators, position presentation, table hierarchy, comparison charts, financial schedules, history journeys, watchlist organization, Compare label overlap, privacy wording. "Dynasty scouting headquarters" | Consistency review (P5) | Desktop 2.0 design |
+
+**Existing trackers reused by R05:**
+- private-storage encryption → **P30** (scope now includes the watchlist);
+- News → **#1356**;
+- valuation → **#1759**;
+- xFP → **#1758**;
+- historical scoring → **#1307**;
+- contract reconstruction → **#1355**;
+- the four profile defects → **#1756**;
+- historical reporting placement → **P1/P2** (R06 and R10).
+
 | P16 | **2027 contract season runs on today's process** (C4): the tag window opens 2027-01-08, before any launch. RR-03 and RR-05 remain the time-bound items | January 2027 | TEST ENV / Backlogs |
 | P9 | **The 14 uncovered capabilities** (R01 §17): each decided in its review; none removed by a proposed disposition | R03, R04, R05, R06, R11 | Desktop 2.0 design |
 
