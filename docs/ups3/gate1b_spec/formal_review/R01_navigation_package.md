@@ -366,6 +366,14 @@ None is deferred or removed silently. Each is decided in the named review.
 | 13 | Four discretionary widgets | Explained below; Keith decides each in R11 | R11 |
 | 14 | Page-view measurement | A measurement *requirement* is separate from re-enabling the old beacon. Coordinated with Test Env (privacy, infrastructure cost, data use) | R11; Test Env |
 
+**Page-view measurement (#14), Test Env input 2026-12-17.** A private, low-cost approach is viable. The recommended R11 question is to approve the **requirement**:
+- aggregate counts per page or journey step per day only;
+- no franchise, device or session identifiers;
+- commissioner-only and never published, because a 12-owner league makes low counts identifying;
+- an explicit database write budget, under 1% of the daily limit.
+
+The method (a database counter, Cloudflare Web Analytics or Workers Analytics Engine; free-plan fit unverified) and any build are later decisions. The old collection is not reused. Reading the old per-franchise rows is a separate decision for Keith (Gate 1A D4). Release-side dependency: the old header measurement snippet should be removed in any header rebuild, and Keith pastes header changes himself.
+
 **The four widgets** (facts from the repo, read 2026-12-17; decided later, one at a time):
 - **MCM voting ("Man Crush Monday"):** a weekly social ballot of eight with "nominate someone" and results. Its policy flags are adults only and respectful only. The repo's vote file holds zero votes. Gate 1A found it dormant.
 - **Bug-report widget:** a "report a problem" form with issue types per module and screenshot attachments. **7 reports were filed in 2026.** It is the natural feedback channel for N10.
