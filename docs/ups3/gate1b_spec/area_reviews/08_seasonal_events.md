@@ -360,3 +360,49 @@ A private visual study (four frames) reuses the FAA command center. It replays t
 - **Uncertain states** reuse FAA's. ERA adds "Pool not verified": nominations stay closed and the reason is shown.
 
 **Dependencies:** retention requirements D2/D3 (with Test Env). No new calculation was introduced.
+
+## 12. Keith's rulings and directions · 2026-12-16 (ERA review)
+
+### All four conflicts resolved for design purposes (Keith, 2026-12-16)
+Keith confirmed every item below in his ERA review message. **Conflict 4 is now confirmed by Keith directly**, which closes the "pending one-line confirmation" item from §10. These are not reopened without materially new conflicting evidence:
+1. ERA calendar under Option C.
+2. FAA defined by configured calendar anchors and actual lot resolution.
+3. Twelve days is the anticipated FAA scheduling window, not an automatic cutoff.
+4. FAA nominations are measured by ET calendar day, not a rolling 24-hour window.
+5. **The FAA final-day nomination ceiling waiver.**
+6. Original franchises may nominate, bid on and reacquire their own expired rookies.
+
+Canon corrections are coordinated through Test Env. **D1 (the final-day compliance defect) no longer depends on any commissioner decision.** Test Env coordinates its implementation, testing and release approvals.
+
+### ERA refinements recorded for the consolidation cycle (no new ERA visual revision)
+- **Event identification:** a shared auction room, but the active event must be obvious. Use a prominent event name and clear event-selection behavior. The study's navigation highlights "Free Agent Auction" during ERA; fix that in consolidation. Shared components must not present the two events as having identical rules.
+- **Money and roster restrictions during ERA. Verified in code: a backend dependency, not changed here.**
+  - The live ERA view (`/api/auction/live`, `auction_kind = "expired-rookie"`) returns **no team budget rows**: no available funds, no max bid.
+  - The server's roster, position and money check (`auctionEligibility`) is **skipped for ERA** (the `auction_kind !== "expired-rookie"` guard, index.js ~28416 and ~28461). During ERA the only enforcement is pool membership (the `ups_era_pool` snapshot gate), the server's nomination window, and MFL's own cap.
+  - The FAA 27-player reserve is therefore *not* applied during ERA, which is correct. But no ERA-specific parameters exist yet for the overall cap, outstanding auction commitments, roster limits, reserves or position eligibility, or for the consequences of forced retention.
+  - The ERA study's "same as FAA" money labels were wrong and have been corrected: "MFL cap only; ERA parameters not yet defined (backend dependency)".
+  - Open question for Test Env and the canon owner (not raised to Keith yet): which roster limit applies during the May offseason, and whether ERA needs a reserve at all.
+- **Pool and scouting:** the pool table should use the Players/Statistics configurable columns, so owners don't leave the room for basic scouting. Candidate columns:
+  - prior rookie salary, prior UPS franchise, original draft position;
+  - points and PPG, positional rank, recent production, position-specific usage;
+  - injury status, current auction status, contract history.
+
+  Deeper research goes through the shared profile and Compare. No separate ERA valuation.
+- **Calendar:** default to the relevant season and allow historical inspection. Distinguish actual historical milestones, future *configured* milestones, and calculated-but-unapproved dates. Never present the 2026 operational drop time (6:35 AM batches) as the intended scheduled time (00:05).
+- **Results:** the winning bid and the original 1-year Vet-ERA contract stay as historical acquisition facts. Where validated, owners may also inspect:
+  - later MYAC conversions;
+  - current contract status;
+  - current and future salary obligations;
+  - retention status;
+  - original-franchise reacquisition;
+  - related contract actions.
+
+  Later contract values never replace the acquisition price.
+- **2026 findings:**
+  - 26 eligible players;
+  - 14 nominated and 12 never nominated;
+  - 6 nominating franchises;
+  - 3 reacquired by their original franchise;
+  - Real Deal Creel won 5 players for $9K in total winning bids.
+
+  Sent to Advanced Analytics as possible research input. There is no valuation investigation in Desktop 2.0.
