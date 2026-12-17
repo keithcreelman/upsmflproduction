@@ -437,13 +437,14 @@ No team's queue is read, no value score or ranking is shown, and nothing was wri
 | Evidence | Says |
 |---|---|
 | Canon §A1 line 105 | Round 6 is "IDP only. Kickers and Punters are NOT eligible (the prior PK/PN expansion was reversed in 2025)" |
-| Decision register DR-ROOKIE6-01 (SETTLED 2026-11-23) | The 2022-06-25 in-person vote (reported 8-1) made K/P eligible immediately. A 9-0 decision forfeits an *offensive* Round 6 pick. **No source for a 2025 reversal has been located** ("zero K/P picks in 2025 does not prove a reversal") |
+| Canon line 2022 | Credits the reversal to Keith: "Round 6 PK/PN eligibility REVERSED … History (Keith v13)". Lines 127, 904 and 2050 repeat it (2050: "strict IDP-only in 2026", yet the 2026 Smack pick stood) |
+| Decision register DR-ROOKIE6-01 (SETTLED 2026-11-23) | The 2022-06-25 in-person vote (reported 8-1) made K/P eligible immediately. A 9-0 decision forfeits an *offensive* Round 6 pick. The 2025 reversal is "not_established" (the register's search for a source found none). The row covers history only and sets **no forward rule**, so asking about 2027 does not reopen it ("zero K/P picks in 2025 does not prove a reversal") |
 | Draft history (MFL) | K/P picks in Round 6 that stood: 2022 Araiza (P), 2023 Moody (K) and Baringer (P), 2024 Tory Taylor (P), **2026 Trey Smack (K, 6.03, Gride, entered by the commissioner; still rostered with a stamped rookie contract)**. The one offensive pick (2022 Philips, WR) was dropped. None in 2025 |
 | Code | `/api/pick` blocks `{QB, RB, WR, TE, PK, PN}` in Round 6 (`index.js:23250`). **A 2027 K/P pick made through the app would be refused**, unlike 2022–2026 practice |
 
 **Options**
-- **A (recommended): K/P eligible in Round 6; offense not eligible.** This matches the 2022 vote, every year of practice since, and the 2026 pick that stood. It needs a canon correction that removes "reversed in 2025", and a code change dropping PK/PN from the deny list. Both go through Test Env.
+- **A (recommended): K/P eligible in Round 6; offense not eligible.** This matches the 2022 vote, every year of practice since, and the 2026 pick that stood. It needs a canon correction that removes "reversed in 2025", and a code change dropping PK/PN from the deny list. Both go through Test Env: canon lines 105, 127, 904, 2022 and 2050; `R6_BLOCKED_POSITIONS` (`index.js:23247`) with updated error text; and a new register row that supersedes nothing (DR-ROOKIE6-01 stays as history).
 - **B: K/P not eligible from 2027.** This would be a new rule, announced before the 2027 draft. The 2026 Smack pick stands, and history is not reclassified.
-- **C: Locate the claimed 2025 reversal first.** If it is found, it decides between A and B.
+- **First, one recall question for Keith:** do you remember ruling a 2025 reversal (canon cites "Keith v13")? The register's source search already ran and found none, so it is not repeated. Your answer, or no recollection, leaves A or B as the real choice.
 
 The offensive-pick forfeiture (9-0) is settled and is not part of this question.
