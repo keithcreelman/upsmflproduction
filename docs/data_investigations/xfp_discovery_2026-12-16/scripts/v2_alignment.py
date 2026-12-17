@@ -6,7 +6,8 @@ Two checks per paired player-game:
  2. Scoring alignment: official MFL points minus the Option A actual pieces, explained piece by piece with the
     2026 MFL rule file: yardage bonuses, sack yards (TSY -0.1), fumbles lost (FL -2), kick return yards (KY 0.025),
     punt return yards (UY 0.05), special-teams / fumble-recovery TDs (6), tackles for offensive players (TK 1, AS 0.5),
-    50+ yard TD (+1 each, 2026 only from play-by-play), and the 45/50/60 point game bonus (+1/+3/+5).
+    and the 50+ yard TD (+1 each, 2026 only from play-by-play). MFL event ANY (45/50/60 -> +1/+3/+5) is the
+    punting-average bonus, not a game-points bonus (checked 2026-12-16: adding it to offense broke 37 of 39 games).
 What is left is reported as unexplained (pick-sixes thrown, 2025 long TDs, stat corrections, other).
 Writes results/v2_scoring_alignment_detail.csv.
 """
@@ -54,8 +55,6 @@ for r in A.iter_rows(named=True):
         tackles=1.0 * g("def_tackles_solo") + 0.5 * g("def_tackle_assists"),
         long_td_50plus=float(long_td.get((r["season"], r["week"], r["gsis"]), 0)),
     )
-    pre = r["act_a"] + sum(named.values())
-    named["game_bonus_45_50_60"] = 5.0 if pre >= 60 else 3.0 if pre >= 50 else 1.0 if pre >= 45 else 0.0
     resid = r["official"] - r["act_a"] - sum(named.values())
     rows.append(dict(season=r["season"], pos=r["mfl_pos"], src_diff=r["act_a"] - box_a, resid=resid, **named))
 T = pl.DataFrame(rows)
@@ -63,8 +62,8 @@ out = []
 for (pos,), g in sorted(T.group_by(["pos"]), key=lambda k: "QB RB WR TE".index(k[0][0])):
     d = dict(pos=pos, games=g.height,
              source_exact=round(float((g["src_diff"].abs() <= 0.05).mean()), 3), source_mean_diff=round(g["src_diff"].mean(), 3),
-             official_minus_modeled=round((g["resid"] + sum(g[c] for c in ("yardage_bonus", "sack_yards", "fumbles_lost", "returns", "st_and_recovery_tds", "tackles", "long_td_50plus", "game_bonus_45_50_60"))).mean(), 2))
-    for c in ("yardage_bonus", "sack_yards", "fumbles_lost", "returns", "st_and_recovery_tds", "tackles", "long_td_50plus", "game_bonus_45_50_60"):
+             official_minus_modeled=round((g["resid"] + sum(g[c] for c in ("yardage_bonus", "sack_yards", "fumbles_lost", "returns", "st_and_recovery_tds", "tackles", "long_td_50plus"))).mean(), 2))
+    for c in ("yardage_bonus", "sack_yards", "fumbles_lost", "returns", "st_and_recovery_tds", "tackles", "long_td_50plus"):
         d[c] = round(g[c].mean(), 3)
     d["unexplained_mean"] = round(g["resid"].mean(), 3)
     d["explained_exact_share"] = round(float((g["resid"].abs() <= 0.05).mean()), 3)

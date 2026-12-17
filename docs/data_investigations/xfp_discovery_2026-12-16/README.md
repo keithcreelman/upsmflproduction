@@ -53,7 +53,7 @@ xFP values in `results/` are derived from nflverse ffopportunity data (CC-BY-SA 
 **Plain English.**
 - **For RB, WR and TE,** the formula owners would see is sound on the evidence here.
   - Over 2025–26, actual pieces come to 0.99–1.04 of xFP.
-  - Official points are explained exactly by the modeled pieces plus named extras (returns, tackles, bonuses, fumbles) in 95–99% of games.
+  - Official points are explained exactly by the modeled pieces plus named extras (returns, tackles, yardage bonuses, fumbles) in 95–99% of games.
   - Coverage is 99.7–100% of games played.
 - **QBs are the exception.** Over Expectations reads about 0.65 points a game low on average, and 65% of QB seasons read negative. The QB card has a second problem: Actual PPG includes sacks and fumbles (−1.6 a game) that Over Expectations leaves out. So "Actual minus xFP" and "Over Expectations" differ by 1.5 points a game, and an owner will see that. **QB stays Not Available**, and the fix is left open.
 - **The missing game rows are real games with zero opportunity,** not missing data. Counting them as 0 expected and 0 actual changes xFP PPG by 1+ point for 39 of 297 rostered skill players. For example, Roschon Johnson goes from 7.3 to 3.0.
@@ -71,7 +71,7 @@ xFP values in `results/` are derived from nflverse ffopportunity data (CC-BY-SA 
 | Average Over Expectations per player-season (≥6 games) | **−0.69** | +0.22 | −0.06 | +0.33 |
 | Player-seasons reading negative | **65%** | 46% | 54% | 42% |
 | Official minus modeled actual (outside Over Expectations), per game | **−1.50** | +0.39 | +0.60 | +0.10 |
-| Official points explained exactly, 2026 | 91% | 97% | 95% | 99% |
+| Official points explained exactly, 2026 | 93% | 97% | 96% | 99% |
 | Games covered (paired or confirmed zero), 2026 | 99.8% | 99.7% | 100% | 100% |
 | Per-game error, ffopportunity vs counts-only benchmark | 5.68 vs 6.92 | 3.10 vs 3.49 | 3.34 vs 3.52 | 2.67 vs 2.91 |
 | Revised gate (§12), offline evidence | **Fails bias** | Passes G1–G3 | Passes G1–G3 | Passes G1–G3 |
@@ -174,9 +174,11 @@ None of the 2024→25 changes other than TE catches touches an Option A piece. T
 | … fumbles lost (−2) | −0.30 | −0.10 | −0.05 | −0.04 |
 | … kick and punt return yards (0.025, 0.05/yd) | 0 | +0.26 | +0.31 | 0 |
 | … tackles by offensive players (1, 0.5) | +0.04 | +0.10 | +0.12 | +0.11 |
-| … 50+ yd TD (+1), 45/50/60-point game bonus, return and recovery TDs | +0.07 | +0.02 | +0.05 | +0.01 |
-| Unexplained (pick-sixes thrown −4, 2025 long TDs, stat corrections) | −0.18 | +0.02 | +0.03 | 0.00 |
-| Games explained to ±0.05, 2026 | 91.2% | 97.0% | 95.1% | 99.3% |
+| … 50+ yd TD (+1), return and recovery TDs | +0.04 | +0.01 | +0.04 | 0.00 |
+| Unexplained (pick-sixes thrown −4, 2025 long TDs, stat corrections) | −0.15 | +0.03 | +0.04 | 0.00 |
+| Games explained to ±0.05, 2026 | 92.7% | 97.3% | 95.5% | 99.3% |
+
+*Correction (2026-12-16, found by the Advanced Analytics session):* MFL event `ANY` (45/50/60 → +1/+3/+5) is the **punting-average** bonus, not a 45+ point game bonus for every position. An earlier draft added it to 39 high-scoring offense games, and 37 of them stopped matching. It is removed here, which raises the explained shares slightly. Nothing else in this report used it.
 
 Most of the remaining 2026 QB misses are −3.96 to −4.02, the pick-six rule (`#IT`). The WR misses are mostly +0.05 to +0.1 rounding of return yards.
 
@@ -548,7 +550,7 @@ Each position passes or fails on its own. Each check is measured on the publishe
 |---|---|---|---|---|---|---|---|
 | G1a | Scoring rules | Scored with the season's MFL rule file (SHA-256 pinned) and MFL scoring position | Otherwise the card prices catches differently from the league (e.g. a TE at 0.8) | pass | pass | pass | pass |
 | G1b | Source alignment | Modeled actual pieces = official box pieces in ≥97% of games | At 97%, at most about 1 game in 33 shows a modeled actual that differs from the box line in the game detail, usually by a stat correction under 1 point | 97.3% pass | 99.3% | 99.7% | 99.9% |
-| G1c | Official points explained | Official = modeled actual + named pieces (§5.1) to ±0.05 in ≥90% of games | Every gap between Actual PPG and the rest of the card can be named in Help | 91.2% pass | 97.0% | 95.1% | 99.3% |
+| G1c | Official points explained | Official = modeled actual + named pieces (§5.1) to ±0.05 in ≥90% of games | Every gap between Actual PPG and the rest of the card can be named in Help | 92.7% pass | 97.3% | 95.5% | 99.3% |
 | G2a | Material bias | Mean Over Expectations across player-seasons within ±0.5 a game | At 0.5, the median player at the position reads half a point under or over, and well over half of all players read one sign | **−0.69 fail** (65% negative) | +0.22 | −0.06 | +0.33 |
 | G2b | Usage bias | No season-usage third beyond ±1.0 a game | A whole class of player (starters, or part-timers) would read consistently above or below by a point | largest −0.76, pass | largest +0.77 | largest −0.24 | largest +0.82 |
 | G2c | Card consistency | Average (Actual PPG − xFP PPG) − Over Expectations within ±1.0 a game | Beyond 1 point, owners see two figures on one row that disagree in a way Help can't make obvious | **−1.50 fail** | +0.39 | +0.60 | +0.10 |
