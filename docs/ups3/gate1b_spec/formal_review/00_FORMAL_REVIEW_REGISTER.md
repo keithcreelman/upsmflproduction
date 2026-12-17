@@ -34,7 +34,7 @@ Each package contains:
 | R04 | Game Day | Functional direction accepted; targeted refinement v2 prepared 2026-12-17 (03 §13) | **G1–G6 fully approved 2026-12-17. Game Day review CLOSED** ([R04 §7–§12](R04_game_day_package.md); P34 checklist) | Closed |
 | R05 | Players | Accepted subject to refinements | **PL1–PL7 fully approved 2026-12-17. Players review CLOSED** ([R05 §7–§15](R05_players_package.md); P40 checklist; parity matrix §11) | Closed |
 | R06 | Statistics | Accepted as the working foundation (V2) | **ST1–ST7 fully approved 2026-12-17. Statistics review CLOSED** ([R06 §8–§16](R06_statistics_package.md); P47; escalation §9.1) | Closed |
-| R07 | Market | Accepted as a working foundation (V2) | **Package delivered 2026-12-17** ([R07](R07_market_package.md)): MK1–MK7 + P10 | Open |
+| R07 | Market | Accepted as a working foundation (V2) | **MK1–MK7 and P10 fully approved 2026-12-17. Market review CLOSED** ([R07 §8–§17](R07_market_package.md); P48) | Closed |
 | R08 | Free Agent Auction + Expired Rookie Auction | FAA first pass done; ERA accepted as a working foundation | Not reviewed | To prepare |
 | R09 | Rookie Draft | First pass done; requirements recorded | Not reviewed | To prepare |
 | R10 | League | First pass done | Not reviewed | To prepare |
@@ -190,6 +190,14 @@ Design approval only. Record: [R03 §12.6](R03_front_office_package.md).
 
 **The Front Office review is closed**: R03-1 to R03-7 are approved as design requirements. Record: [R03 §12.7](R03_front_office_package.md).
 
+**R07 · Market (Keith, 2026-12-17): MK1–MK7 and P10 fully approved, with ChatGPT's refinements.**
+- MK2 makes **native desktop bids and FCFS mandatory for the full launch**, superseding the staged recommendation.
+- Two-team and three-team trades are full-launch targets.
+- P10 is **facts yes, management advice no** (verbatim clarification in R07 §16).
+- Blockers are listed in R07 §13.
+
+**The Market review is closed.** Record: [R07 §8–§17](R07_market_package.md).
+
 **R06 · Statistics (Keith, 2026-12-17): ST1–ST7 fully approved, with ChatGPT's refinements.**
 - **Approved:** ST1 architecture; ST2 periods and history; ST3 "distribute the reports, centralize discovery"; ST6 cleared sources and no grandfathering; ST7 one statistical truth.
 - **Approved as directions only:** ST4 (elite / starter / dud; validation required, no live change) and ST5 (six value dimensions; no formulas approved).
@@ -243,7 +251,7 @@ ChatGPT challenges independently. Keith classifies each decision as fully approv
 | P6 | **What-if playoff scenarios** using the existing validated simulation (no new model) | With R10 League | Desktop 2.0 design; simulation owner |
 | P7 | **Calendar feed** (Apple, Google, Outlook); personalized feeds after authentication | With R10 / R11 | Desktop 2.0 design; Test Env for feasibility |
 | P8 | **Page-view and task-completion measurement**: the requirement only; method and build later; the old rows are Keith's D4 | R11 | Test Env |
-| P10 | **Competitive fairness of acquisition information**: the boundary between information availability, owner-configured research, automated insights and proactive recommendations (including newly-dropped-player alerts) | Market (R07) and Statistics (R06) | Desktop 2.0 design, with Advanced Analytics and xFP |
+| P10 | **Competitive fairness of acquisition information**: the boundary between information availability, owner-configured research, automated insights and proactive recommendations (including newly-dropped-player alerts) | Market (R07) and Statistics (R06) | **Policy RESOLVED by R07 (2026-12-17):** facts yes, management advice no (R07 §16). Delivery details open (P48 H3) |
 | P11 | **Watchlist-related personalized information** (My Team News, alerts) | Players (R05) and the identity/privacy review | Desktop 2.0 design |
 | P12 | **Public-access boundaries** for the signed-out Home and its datasets | Authentication and privacy review | Keith, with Test Env |
 | P13 | **Home visual refinements A–F** (R02-5) and the v3 visual evidence | v3 delivered 2026-12-17 (14 frames, private); final approval in the whole-product review (P5) | Desktop 2.0 design |
@@ -291,6 +299,9 @@ ChatGPT challenges independently. Keith classifies each decision as fully approv
 | P37 | **Hypothetical bye roster simulator** (model adding or removing players and see coverage change; reuses the private-plan principles and the shared engine). Launch feasibility assessed; otherwise an enhancement | Feasibility before launch | Desktop 2.0 design; TEST ENV |
 | P38 | **Advanced analytical lineup recommendations** (upside, matchup strength, xFP). Kept separate from Optimal | After the xFP and Advanced Analytics gates | Advanced Analytics; xFP |
 | P39 | **Game Day visual refinements:** franchise identity, matchup score presentation, actual vs projected, live indicators, brackets, compact lineup tables, positional strengths, less dashboard styling. "Football command center" | Whole-product consistency review (P5) | Desktop 2.0 design |
+| P48 | **Market acceptance register** (R07 §10: 51 checks, classed M / G / S / I; blockers in §13). **Not authorized for implementation** | Before launch | TEST ENV; backend workstream |
+| P49 | **Named private trade-scenario library** (create, rename, duplicate, delete; browser-local) | Staged | Desktop 2.0 build |
+| P50 | **Trade-block enhancements:** pick listings, structured needs and asks, manual sharing and Discord bump (no periodic repost) | Staged | Desktop 2.0 build; MFL support investigation |
 | P47 | **Statistics acceptance framework** (R06 §10: 46 checks, classed M / G / S). **Not authorized for implementation** | Before launch | TEST ENV; Advanced Analytics; xFP; Infrastructure |
 | P40 | **Players acceptance checklist** (R05 §10, groups A–G; mandatory vs staged). **Not authorized for implementation** | Before launch | TEST ENV; Mobile 2.0; Statistics |
 | P41 | **Owner-private cross-device watchlist sync.** Needs the seven PL5 prerequisites | After P42 and P30 | Identity and security workstreams via TEST ENV |
