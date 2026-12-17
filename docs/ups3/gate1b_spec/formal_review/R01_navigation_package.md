@@ -40,7 +40,7 @@ Seasonal workspaces are Rookie Draft (Prep, Draft Room, Results, History; plus t
 | **Merged / consolidated** | Trade War Room + Player Acquisition → Market. Commish Settings + Trade Review Queue → Commissioner workspace. MFL Legacy Links → each task's own page, with every MFL page still reachable via Classic MFL ↗ |
 | **Moved** | Standings → League › Standings. UPS Center: top nav → utility bar, Home editorial and footer |
 | **New on desktop** | Players (Mobile 2.0 has it), Rules & Help, Search, Needs You, the Calendar panel, the commissioner Overview |
-| **Removed** | None without a home. The Gate 1A cross-check is in [00_FORMAL_REVIEW_REGISTER §3](00_FORMAL_REVIEW_REGISTER.md) |
+| **Removed** | None by ruling. The Gate 1A cross-check (register §3) found **14 capabilities with no Gate 1B home**. Each is assigned to its area's package. The one touching navigation is **"Become Commish"**, which goes to the commissioner entry in the utility bar |
 | **Deferred** | Franchise Appearance (requirement only, D4/D5) |
 
 ## 5. Challenges to the proposal (my own assessment, not a defense)
