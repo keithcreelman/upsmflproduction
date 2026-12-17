@@ -21,7 +21,7 @@
 
 No PFR or Sports Reference page, and no PFR-sourced field, was used.
 
-**Reproduce.** Run the `scripts/v2_*.py` files in this order: `v2_build_pairs` → `v2_rules_diff`, `v2_validate`, `v2_alignment`, `v2_reconcile`, `v2_games_windows`, `v2_recheck`, `v2_persistence`.
+**Reproduce.** Run the `scripts/v2_*.py` files in this order: `v2_build_pairs` → `v2_rules_diff`, `v2_validate`, `v2_alignment`, `v2_reconcile`, `v2_games_windows`, `v2_recheck`, `v2_persistence`, `v2_fixtures`.
 - They read `XFP_DATA`, `UPS_HISTORY_DB` and `UPS_2026_CACHE`.
 - Every table below comes from a CSV in `results/` (named in each section).
 - Rebuilding the joined player-game table twice from the same inputs gave the same SHA-256 (`179fb4871d6bed1b10a8532be2d574a5e8870d57e9655f39b0988a78baf6f6fe`).
@@ -39,7 +39,7 @@ xFP values in `results/` are derived from nflverse ffopportunity data (CC-BY-SA 
 |---|---|---|
 | Validated xFP with bonuses on expected yards and 2026 rules in every season (`xfp_era`) | Validates **the formula owners would see**: Option A (Keith 2026-12-01, #1562). Both sides are re-scored with the season's UPS rules and the **MFL scoring position**, with no yardage bonus. Actual PPG stays full official MFL points. | §4, §5 |
 | QB "−2.3 to −2.7 per game below expectation" | On the owner formula the QB gap is **−0.65 per game** (2025–26), mostly passing TDs at 0.954 of expected. Sacks and fumbles (−1.6) are outside Over Expectations but inside Actual PPG. QB stays open. | §5.4 |
-| "1,390 dropped rows" from the matched-games rule (MAT-1) | Both directions of the join are reconciled. In 2026, 1,395 MFL games are **confirmed zero opportunity** (gamebook snaps, no pass, carry or target). 1 is unknown participation (Joe Flacco, Week 1) and 4 are one unmapped player. Roschon Johnson's 7 are all confirmed zero opportunity. | §6 |
+| "1,390 dropped rows" from the matched-games rule (MAT-1) | Both directions of the join are reconciled. In 2026, 1,395 MFL games are **confirmed zero opportunity** (gamebook snaps, no pass, carry or target). 1 more (Joe Flacco, Week 1) has an MFL row and no snap or stat line, so it is 0/0 under the interim games rule. 4 are one unmapped player (Gregory Desrosiers), whose games stay in Actual PPG with an xFP gap. Roschon Johnson's 7 are all confirmed zero opportunity. | §6 |
 | "xFP beats actual only at ≤3 games or last 4" | v1's last-2 test had **zero eligible rows** (it required ≥4 games inside a 2-game window). Rerun on played games: xFP PPG predicts rest-of-season points better over the last 2 played games (RB, WR, TE) and the last 4 (WR, TE). Over a full season it's no better. | §5.5 |
 | "MFL projections beat xFP at every position" | v1 did not check that a projection was captured before kickoff. Using only projections first captured before each player's kickoff, the gaps are ≤0.13 points, and xFP is slightly ahead at TE. **Claim withdrawn.** Lineup stays out on product grounds. | §5.5 |
 | "The TD part of Over Expectations is ~0 (luck)" | Within a season, TD over/under expectation doesn't repeat (−0.14 to 0.10). **Across seasons, QB TD over-expectation repeats somewhat (r 0.28).** "Entirely luck" was too strong. | §5.5 |
@@ -72,9 +72,9 @@ xFP values in `results/` are derived from nflverse ffopportunity data (CC-BY-SA 
 | Player-seasons reading negative | **65%** | 46% | 54% | 42% |
 | Official minus modeled actual (outside Over Expectations), per game | **−1.50** | +0.39 | +0.60 | +0.10 |
 | Official points explained exactly, 2026 | 93% | 97% | 96% | 99% |
-| Games covered (paired or confirmed zero), 2026 | 99.8% | 99.7% | 100% | 100% |
+| Games covered (paired or zero opportunity), 2026 | 100% | 99.7% | 100% | 100% |
 | Per-game error, ffopportunity vs counts-only benchmark | 5.68 vs 6.92 | 3.10 vs 3.49 | 3.34 vs 3.52 | 2.67 vs 2.91 |
-| Revised gate (§12), offline evidence | **Fails bias** | Passes G1–G3 | Passes G1–G3 | Passes G1–G3 |
+| Gate (§12, approved 2026-12-16) | **Fails bias: Not Available in release 1** | Passes G1–G3 | Passes G1–G3 | Passes G1–G3 |
 
 G4 (reproducibility of the *published* file) can only be shown once a publisher exists (§9).
 
@@ -209,7 +209,7 @@ Most of the remaining 2026 QB misses are −3.96 to −4.02, the pick-six rule (
 
 | Pos | Player-seasons | xFP PPG | Modeled actual PPG | Mean Over Exp | Mean absolute Over Exp, ffopportunity / counts-only | Reading negative | Lowest-usage third: Over Exp | Top-usage third: Over Exp |
 |---|---|---|---|---|---|---|---|---|
-| QB | 75 | 20.96 | 20.27 | −0.69 | 1.83 / 2.96 | 65% | −0.76 | −0.73 |
+| QB | 75 | 20.95 | 20.27 | −0.69 | 1.82 / 2.95 | 65% | −0.74 | −0.73 |
 | RB | 179 | 8.60 | 8.83 | +0.22 | 0.96 / 1.25 | 46% | −0.19 | +0.77 |
 | WR | 282 | 8.19 | 8.13 | −0.06 | 0.98 / 1.14 | 54% | −0.18 | +0.23 |
 | TE | 155 | 6.85 | 7.18 | +0.33 | 0.89 / 0.96 | 42% | +0.07 | +0.82 |
@@ -269,9 +269,9 @@ The QB question is left open for a later decision (§13).
 
 | Window | QB | RB | WR | TE |
 |---|---|---|---|---|
-| Last 2 played | −0.74 [−1.52, 0.06] | **−0.36 [−0.59, −0.13]** | **−0.68 [−0.87, −0.48]** | **−0.29 [−0.47, −0.13]** |
-| Last 4 played | −0.32 [−0.97, 0.34] | −0.09 [−0.31, 0.11] | **−0.24 [−0.41, −0.08]** | **−0.21 [−0.34, −0.09]** |
-| Last 6 played | +0.18 | +0.07 | −0.05 | **−0.19 [−0.31, −0.06]** |
+| Last 2 played | −0.74 [−1.54, 0.13] | **−0.36 [−0.59, −0.15]** | **−0.68 [−0.89, −0.49]** | **−0.29 [−0.47, −0.12]** |
+| Last 4 played | −0.32 [−0.94, 0.36] | −0.09 [−0.30, 0.09] | **−0.24 [−0.40, −0.11]** | **−0.21 [−0.34, −0.08]** |
+| Last 6 played | +0.18 | +0.07 | −0.05 | **−0.19 [−0.32, −0.07]** |
 | Weeks 1–9 | +0.14 | +0.04 | +0.01 | −0.05 |
 
   - Negative means xFP was closer. This supports showing xFP beside short windows. The release still makes **no predictive claim**: the card explains, it doesn't forecast.
@@ -279,7 +279,7 @@ The QB question is left open for a later decision (§13).
 
 | | Pregame projection | Trailing actual PPG | Trailing xFP PPG + offset |
 |---|---|---|---|
-| QB | 9.52 | 9.64 | 9.73 |
+| QB | 9.48 | 9.60 | 9.71 |
 | RB | 4.48 | 4.57 | 4.59 |
 | WR | 4.72 | 4.81 | 4.82 |
 | TE | 3.67 | 3.80 | 3.65 |
@@ -297,14 +297,14 @@ The QB question is left open for a later decision (§13).
 |---|---|---|---|---|---|---|
 | 2026 | MFL | paired | 4,061 | 40,301 | 39,530 | 2,751 |
 | 2026 | MFL | **zero opportunity, confirmed** | 1,395 | 973 | 0 | 220 |
-| 2026 | MFL | unknown participation | 1 | 0 | 0 | 1 (Joe Flacco, Wk 1) |
+| 2026 | MFL | zero opportunity, MFL row only (0/0 under the interim rule) | 1 | 0 | 0 | 1 (Joe Flacco, Wk 1) |
 | 2026 | MFL | ID mismatch | 4 | 7.0 | 0 | 0 (Gregory Desrosiers, RB, no gsis in any map) |
 | 2026 | MFL | incomplete source game / opportunity with no xFP row | 0 | — | — | — |
 | 2026 | xFP | no MFL offense row (MFL scores him elsewhere, e.g. CB, DL) | 14 | — | 8.1 | 3 |
 | 2026 | xFP | ID not mapped (offensive linemen on trick plays; Desrosiers) | 7 | — | 17.4 | 0 |
 | 2025 | MFL | paired | 5,024 | 49,157 | 48,348 | 2,980 |
 | 2025 | MFL | **zero opportunity, confirmed** | 1,592 | 1,032 | 0 | 192 |
-| 2025 | MFL | unknown participation | 5 | 1.5 | 0 | 1 |
+| 2025 | MFL | zero opportunity, MFL row only (0/0 under the interim rule) | 5 | 1.5 | 0 | 1 |
 | 2025 | xFP | no MFL offense row | 16 | — | 33.4 | 4 |
 | 2025 | xFP | ID not mapped | 10 | — | 31.2 | 0 |
 
@@ -314,35 +314,34 @@ The QB question is left open for a later decision (§13).
 - **2021–24 can't be split this finely offline:** there's no participation file for those seasons. There, an MFL row with no xFP row stays "unclassified" (1,588–1,662 a season).
 
 **6.2 When a game counts as 0/0.** A played game becomes a 0 expected / 0 actual pair only when all four hold:
-1. MFL has a score row (#1755: played).
+1. MFL has a score row (games = MFL score weeks, Keith 2026-12-16).
 2. The player's team game is in the upstream file.
 3. The official box score shows no pass attempt, carry or target.
-4. There's a gamebook snap or a box-score line. This applies under Keith's long-term option B. Under the interim rule (A, MFL score weeks) the MFL row is enough, so the Flacco-type rows below count as 0/0 (§6.3); the coverage-gap counts in §6.5 then drop to 0.
+Under the interim rule the MFL row is the participation evidence, so these three conditions are enough. The data still records whether a gamebook snap or a box line backs the row (`zero_opportunity_confirmed`) or only the MFL row does (`zero_opportunity_mfl_row`: Flacco 2026 Week 1, five 2025 rows), so the later gamebook-snap rule can drop the second kind without a rebuild.
 
-If the box shows an opportunity but there's no xFP row, it's a source gap, shown "—" (none in 2025–26). With no snap and no box line, it's *unknown participation*: "—", never 0. Official points in zero-opportunity games come from:
+If the box shows an opportunity but there's no xFP row, it's a source gap, shown "—" (none in 2025–26). An MFL ID with no verified NFL ID (Desrosiers) is also a gap: his official points stay in Actual PPG, and xFP shows "0 of 4 games" until the ID is verified. Official points in zero-opportunity games come from:
 - returns
 - special-teams tackles
 - fumbles
 
-They stay in Actual PPG and outside xFP (Dylan Laube, Week 8: 11.6 official, 0 opportunity).
+They stay in Actual PPG and outside xFP (Dylan Laube, Week 8: 11.6 official points preserved, 0 opportunity; fixture in `results/v2_fixtures_2026.json`).
 
-**6.3 Games played: Keith's ruling (2026-12-16, relayed from the Desktop 2.0 review, #1755 / #1739).** Statistics and xFP share one games-played definition.
+**6.3 Games played: settled (Keith, 2026-12-16).** Statistics and xFP share one games-played definition, agreed with the Advanced Analytics session (#1759).
 
-**Interim (A), "MFL score weeks":** a game is a week with an MFL score row. This holds while the gamebook snap source review (#1757) is open.
-- For xFP under A, a played game becomes a 0/0 pair when conditions 1–3 of §6.2 hold. Condition 4 (a snap or box line) is not required, because the MFL row is the participation evidence.
-- Joe Flacco's 2026 Week 1 therefore counts as a game, with 0/0. So do the five 2025 rows, flagged in the data as "no snap or box line".
+**Now, "MFL score weeks":** a game is a week with an MFL score row, including 0.0 and negative scores. A missing MFL row is not a game, never 0 points and never a scoring error. xFP and Statistics move to gamebook snaps together later.
+- Joe Flacco's 2026 Week 1 counts as a game, with 0/0. So do the five 2025 rows (status `zero_opportunity_mfl_row`).
 - The publisher then needs **no snap file** (§9).
-- Under A the only "—" games are an ID mismatch, an incomplete source game, or a box-score opportunity with no xFP row.
+- The only "—" games are an ID mismatch (2026: Desrosiers, 4 games), an incomplete source game, or a box-score opportunity with no xFP row.
 
-**Long-term (B), "verified NFL participation":** at least one offense, defense or special-teams snap in nflverse `snap_counts_new` (gamebooks, keyed by NFL ID). It comes back to Keith for implementation approval once source permission and historical coverage are settled. What changes for xFP under B (2025–26 measured):
+**Later, "verified NFL participation":** at least one offense, defense or special-teams snap in nflverse `snap_counts_new` (gamebooks, keyed by NFL ID). It comes back to Keith for implementation approval once source permission and historical coverage are settled. What changes for xFP under B (2025–26 measured):
 
 | Case | 2025 | 2026 | Effect on xFP under B |
 |---|---|---|---|
-| MFL row, no snap and no box line (unknown participation) | 5 | 1 (Flacco Wk 1) | Leaves the game count on both sides |
+| MFL row, no snap and no box line (`zero_opportunity_mfl_row`) | 5 | 1 (Flacco Wk 1) | Leaves the game count on both sides |
 | MFL offense player with snaps but no MFL row | 18 | 18 | Joins the game count as 0/0. None has an xFP row (all zero opportunity); 2026 examples include Mark Redman (TE, Weeks 1–3) and DJ Herman (RB, Week 1) |
 | Box line with no snap row | 0 | 0 | — |
 | Paired game with no snap row | 0 | 0 | — |
-| Special-teams-only game (snap row, 0 offensive snaps) | 415 | 372 | A game under A and B alike; 0/0 for xFP; official points (returns, tackles) stay in Actual PPG |
+| Special-teams-only game (snap row, 0 offensive snaps) | 415 | 372 | A game under both rules; 0/0 for xFP; official points (returns, tackles) stay in Actual PPG |
 
 Either way, windows are **played games**, never NFL weeks.
 
@@ -361,7 +360,7 @@ Either way, windows are **played games**, never NFL weeks.
 | 14 | 12-13 | @MIA | 2 / 17 | 0.0 | 0 | 0 | zero opportunity, confirmed |
 
 - **Season (12 games):** 29 carries, 103 yards, 1 TD; 11 targets, 9 catches, 74 yards.
-- **Card:** Actual PPG 3.1 | xFP PPG **3.0** | Over Exp −0.3. Under MAT-1 the card read xFP PPG 7.3 on 5 games, against an Actual PPG of 3.1 on 12.
+- **Card:** Actual PPG 3.2 | xFP PPG **3.0** | Over Exp −0.3 (rounded like the app: `Math.round(x*10)/10`). Under MAT-1 the card read xFP PPG 7.3 on 5 games, against an Actual PPG of 3.2 on 12.
 - **His last 4 played games:** all zero opportunity, so xFP PPG 0.0 on 4 of 4 games.
 
 *Bryce Young (QB).*
@@ -394,12 +393,12 @@ Either way, windows are **played games**, never NFL weeks.
 | Window | Players short of N games | With a zero-opportunity game | With a coverage gap | Window skips NFL weeks (bye or out) | No paired game in window | xFP PPG moves ≥1 pt vs MAT-1 | … ≥3 pts |
 |---|---|---|---|---|---|---|---|
 | Last 2 played | 8 | 37 | 0 | 53 | 15 | 14 | 6 |
-| Last 4 played | 20 | 49 | 1 (Flacco) | 128 | 10 | 23 | 6 |
-| Last 6 played | 47 | 59 | 1 (Flacco) | 176 | 6 | 37 | 8 |
-| Season | 0 | 80 | 1 (Flacco) | 252 | 5 | 39 | 4 |
+| Last 4 played | 20 | 49 | 0 | 128 | 10 | 23 | 6 |
+| Last 6 played | 47 | 59 | 0 | 176 | 6 | 37 | 8 |
+| Season | 0 | 80 | 0 | 252 | 5 | 39 | 4 |
 
 - **Anchoring to played games matters.** 128 of 297 last-4 windows reach back past a bye or a missed game, which a "last 4 NFL weeks" window would have cut off.
-- **Within any window, the card should name its coverage:** "xFP over 3 of 4 games" when a gap sits inside it. Today only Joe Flacco has a gap.
+- **Within any window, the card should name its coverage:** "xFP over 3 of 4 games" when a gap sits inside it. Under the interim rule no rostered player has a gap; the one 2026 gap is Desrosiers (unrostered).
 - **A window with no paired game shows xFP PPG 0.0** only when every game is a confirmed zero. Otherwise it shows "—".
 
 ---
@@ -467,13 +466,12 @@ No purchased source is needed.
   - a team game missing for a week it claims
   - coverage below §12 G3
 - Otherwise it commits the new file and manifest as github-actions, the pattern `mfl-daily-snapshot.yml` already uses.
-- **Destination:** GitHub Pages (`pages-deploy.yml` deploys `site/**` on push), at `https://keithcreelman.github.io/upsmflproduction/data/xfp/<season>/manifest.json`.
+- **Destination:** GitHub Pages, deployed by an **explicit** `pages-deploy.yml` run (§14.3; a push made by the workflow's own token starts no other workflow), at `https://keithcreelman.github.io/upsmflproduction/data/xfp/<season>/manifest.json`.
 - **Cost:** no D1 rows read or written. About 5,500 rows a season, roughly 2 MB of JSON, rewritten weekly.
 
 **First consumer: the mobile2027 Test target, Team › Performance (R31).** Today it pins a build-time copy (`shared/xfp_season.pure.js`). The minimal change:
-- Fetch the manifest, then the named file, at page load (`credentials: "omit"`).
+- Read the manifest, then the named file, at page load (`credentials: "omit"`), through the Test worker so the page's reviewed content policy stays unchanged (§14.4).
 - Check `schema`, the calc version and the hash; call `xfpCard`.
-- Add the Pages origin to the Test site's CSP `connect-src`.
 - No rebuild per week. The Beta and production stay without it.
 
 **How a settled week reaches the screen (Week W).**
@@ -500,7 +498,7 @@ No purchased source is needed.
 - Files are immutable, so a rollback is a one-line revert of `manifest.json` to the previous file: a reviewed commit, and Pages redeploys.
 - The Test target also keeps a config switch (`xfp: false`) that hides the figures without touching data.
 
-**Provenance (#1757) is a dependency.** The register must record ffopportunity as CC-BY-SA 4.0 (share-alike) and before the publisher runs. The gamebook snap file is needed only for option B (§6.3). Help carries the attribution line.
+**Provenance (#1757) is a dependency.** The register must record ffopportunity as CC-BY-SA 4.0 (share-alike) before the publisher runs. The gamebook snap file is needed only for option B (§6.3). Help carries the attribution line.
 
 **Separate approval checkpoints, in order:**
 1. Build the publisher, shared calculation and Test consumer (draft PR).
@@ -542,9 +540,13 @@ No purchased source is needed.
 
 ---
 
-## 12. Acceptance gate for the descriptive release (revised)
+## 12. Acceptance gate for the descriptive release (approved by Keith, 2026-12-16)
 
-Each position passes or fails on its own. Each check is measured on the published file for the last two full seasons plus the current one, and recorded in the PR before that position activates. Cutoffs are set by what an owner would see on the card, which shows figures to one decimal.
+**Approved 2026-12-16** as the per-position sign-off gate for descriptive xFP. RB, WR and TE are the candidates for the first Test build. QB stays Not Available for the first release; QB calibration is a later decision. The approval covers the gate only: Test implementation, scheduled publication, merge, deployment and owner activation each need their own approval, and owner-facing xFP PPG and Over Expectations stay Not Available until then.
+
+**Scope of the initial sign-off (Keith, 2026-12-16):** the completed 2025 regular season (Weeks 1–17) and the latest settled 2026 data: Weeks 1–14 as MFL scored them at the fetch of 2026-12-16 19:13 UTC, with ffopportunity pulled 2026-12-16 20:16 UTC. Games are MFL score weeks (§6.3). For later sign-offs, each check is rerun on the published file for the completed prior season plus the current season's settled weeks, and recorded in the PR before a position activates.
+
+Each position passes or fails on its own. Cutoffs are set by what an owner would see on the card, which shows figures to one decimal.
 
 | # | Check | Cutoff | Why this cutoff (owner effect) | QB | RB | WR | TE |
 |---|---|---|---|---|---|---|---|
@@ -552,32 +554,94 @@ Each position passes or fails on its own. Each check is measured on the publishe
 | G1b | Source alignment | Modeled actual pieces = official box pieces in ≥97% of games | At 97%, at most about 1 game in 33 shows a modeled actual that differs from the box line in the game detail, usually by a stat correction under 1 point | 97.3% pass | 99.3% | 99.7% | 99.9% |
 | G1c | Official points explained | Official = modeled actual + named pieces (§5.1) to ±0.05 in ≥90% of games | Every gap between Actual PPG and the rest of the card can be named in Help | 92.7% pass | 97.3% | 95.5% | 99.3% |
 | G2a | Material bias | Mean Over Expectations across player-seasons within ±0.5 a game | At 0.5, the median player at the position reads half a point under or over, and well over half of all players read one sign | **−0.69 fail** (65% negative) | +0.22 | −0.06 | +0.33 |
-| G2b | Usage bias | No season-usage third beyond ±1.0 a game | A whole class of player (starters, or part-timers) would read consistently above or below by a point | largest −0.76, pass | largest +0.77 | largest −0.24 | largest +0.82 |
+| G2b | Usage bias | No season-usage third beyond ±1.0 a game | A whole class of player (starters, or part-timers) would read consistently above or below by a point | largest −0.74, pass | largest +0.77 | largest −0.24 | largest +0.82 |
 | G2c | Card consistency | Average (Actual PPG − xFP PPG) − Over Expectations within ±1.0 a game | Beyond 1 point, owners see two figures on one row that disagree in a way Help can't make obvious | **−1.50 fail** | +0.39 | +0.60 | +0.10 |
-| G3 | Coverage | ≥99% of the position's played games paired or confirmed zero; every other game listed and shown "—"; 0 duplicate keys; every rostered player mapped | At 99%, a typical 4-game window has no gap; each gap is named on the card | 99.8% pass | 99.7% | 100% | 100% |
+| G3 | Coverage | ≥99% of the position's played games (MFL score weeks) paired or zero opportunity; every other game listed and shown "—"; 0 duplicate keys; every rostered player mapped | At 99%, a typical 4-game window has no gap; each gap is named on the card | 100% pass | 99.7% | 100% | 100% |
 | G4 | Reproducibility | Rebuilding from the manifest's pins gives a byte-identical file; every version keeps its hash | A number an owner quotes can always be traced and re-derived | Offline table reproduced (same SHA-256); the published file is not built yet | ← | ← | ← |
 | — | Release constraints | No predictive wording; no Buy/Hold/Sell; not in Lineup; DL, LB, DB, K, P Not Available; Keith's phone review on real data | — | — | — | — | — |
 
-**Offline verdict:**
-- **RB, WR and TE pass G1–G3.** G4 waits for the publisher.
-- **QB fails G2a and G2c**, so QB stays Not Available.
-- Bias and coverage figures are 2025–26 (G1c and G3 use 2026).
+**Verdict on the approved scope:**
+- **RB, WR and TE pass G1–G3**, and are the first Test build's candidates. G4 is proven on the served file by the Test build (§14.2).
+- **QB fails G2a and G2c**, so QB stays Not Available for the first release.
+- Bias figures are 2025–26 player-seasons; G1c and G3 use 2026 Weeks 1–14 (G3 is 100% on 2025).
 
 ---
 
 ## 13. Decisions for Keith, one at a time
 
-**Decision 1 (now):** adopt the revised §12 as the per-position sign-off gate for the descriptive release. On this offline evidence, RB, WR and TE pass G1–G3 (G4 needs the publisher), and QB stays Not Available. **Recommended: yes.**
-- **Why now:** the gate decides which positions any later build may switch on.
-- **What it does not approve:** building, publishing, merging, deploying or activating anything. Those are the §9 checkpoints.
+**Decided 2026-12-16:**
+- **Decision 1, approved:** the §12 per-position gate, on the scope stated there. RB, WR and TE are the first Test build's candidates; QB stays Not Available for the first release.
+- **Games played, settled:** MFL score weeks now; xFP and Statistics move to gamebook snaps together later (§6.3). Flacco 2026 Week 1 is 0/0; Desrosiers' four games stay in Actual PPG with an xFP gap until his ID is verified; official points in special-teams-only games are kept (Laube Week 8).
+
+**Decision 2 (now): approve Test implementation as proposed in §14,** with the Test worker serving the file to the Test page (§14.4). **Recommended: yes.** It approves a draft PR and its preview only. Deploying the Test worker route and the Test page, scheduled publication (#1455), merge, the Pages deploy and owner activation stay separate approvals.
 
 Queued, each raised only after the one before it is answered:
-2. **QB.** Hold QB, or approve one of these: a versioned QB factor (unstable: 0.923–0.984 by season); pricing sacks and fumbles into both sides (no expected-sack model upstream); or a QB-specific Help line. To be raised with fresh 2026 numbers.
-3. **Build go** for the §9 publisher, shared calculation and Test consumer.
-4. **Scheduled publication go** (#1455).
-5. **Per-surface activation,** after the phone review.
+3. **Test deploy go** (the Test worker route and the Test page), for the phone review in §14.5.
+4. **Scheduled publication go** (#1455), which also starts the explicit Pages deploy.
+5. **Merge, then per-surface activation** after the phone review.
+6. **QB calibration** (later, with fresh 2026 numbers).
 
-Not asked again: the games-played rule (Keith ruled 2026-12-16: A now, B later), Option A (settled 2026-12-01), Buy/Hold/Sell and Lineup (out of this release).
+Not asked again: the gate (approved), the games-played rule (settled), Option A (settled 2026-12-01), Buy/Hold/Sell and Lineup (out of this release).
+
+---
+
+## 14. Test build proposal (for approval; nothing here is built)
+
+**One outcome, one draft PR:** a publisher that writes one reproducible season file, one shared calculation, and the Test page reading that file at run time, so a new week or a stat correction reaches the phone without an app rebuild. Release 1 positions: RB, WR, TE. QB rows stay in the file (the calculation fixtures use them) but the Test page shows QB as Not Available.
+
+**14.1 What the PR contains**
+
+| Piece | Where | What it does |
+|---|---|---|
+| Publisher | `scripts/xfp/publish_xfp.py` (+ the v2 logic promoted from this folder) | Builds the season file from pinned public inputs; runs the §12 checks; refuses to publish on a failure (§9 list) |
+| Shared calculation | `site/shared/xfp_calc.pure.js`, taken by mobile2027 through its existing `shared.lock.json` | `xfpCard(rows, period)`: games, "x of N" coverage, Actual PPG, xFP PPG, Over Expectations, roll-up counting stats; JS rounding (`Math.round(x*10)/10`) |
+| Parity test | safe-tests (`node scripts/safe_tests/run.mjs`) | The JS calculation must reproduce every expected card in `results/v2_fixtures_2026.json` (Flacco 0/0, Desrosiers gap, Laube Week 8, Roschon Johnson, Heyward, Bryce Young), and the publisher's Python totals on the same rows |
+| Publish workflow | `.github/workflows/xfp-publish.yml` | `workflow_run` after `nflverse stats refresh`, plus `workflow_dispatch`; ships **disabled** for schedules until Keith's publication go |
+| Test worker route | `ups-test` worker only: `GET /api/xfp?season=YYYY` | Reads the manifest and the named file, checks the file's SHA-256 against the manifest, returns both; 10-minute edge cache; no D1, no secret, no write |
+| Test page | mobile2027 R31 (draft #1562) | Replaces the build-time pin with a run-time read of that one route through the existing loader; shows "xFP through Week W" and "x of N games"; stale rules from §9 |
+
+**14.2 Reproducibility of the served file**
+- **Deterministic file:** rows sorted by MFL ID then week; fixed key order; numbers rounded to 4 decimals; no timestamp, run ID or path inside the data file (they live in the manifest).
+- **Content-addressed and immutable:** `site/data/xfp/<season>/xfp_<season>_<sha256 first 16>.json`. A new version is a new file; old files stay.
+- **Manifest pins:** the file's SHA-256 and bytes; each input's SHA-256 and fetch time (ffopportunity parquet, MFL `playerScores`, `players` and `rules`, the ID map, nflverse release timestamps); the code commit; Python, polars and nflreadpy versions; `through_week`; the change summary against the previous version.
+- **Three checks, all required:**
+  1. **Rebuild check (before commit):** a second job on a fresh runner rebuilds from the saved input bundle (kept as a workflow artifact) and must produce the identical SHA-256, or nothing is published.
+  2. **Served check (after deploy):** the workflow fetches the file from its public Pages address and compares the SHA-256 with the manifest, retrying for up to 15 minutes (Pages caches for about 10).
+  3. **Read check (every page load):** the Test worker compares the SHA-256 again before serving; a mismatch serves "—" with "xFP is being updated".
+- **Local proof:** `publish_xfp.py --from-bundle <dir>` reproduces any version on Keith's Mac from the artifact.
+
+**14.3 The explicit Pages deploy trigger**
+- **Why it must be explicit:** a push made with the workflow's own `GITHUB_TOKEN` does not start other workflows. A commit to `site/data/xfp/` by the publisher would therefore never run `pages-deploy.yml`'s push trigger. (`mfl-daily-snapshot.yml` writes outside `site/`, so it never needed one.)
+- **The trigger:** after the commit lands on `main`, the publisher runs `gh workflow run pages-deploy.yml --ref main` (the workflow already has `workflow_dispatch`; the job needs `actions: write`), records the run ID in the job summary, waits for it with `gh run watch`, then runs the served check.
+- **What it deploys:** `pages-deploy.yml` publishes all of `site/` from `main`, so it is a production website deploy, not an xFP-only one. Its own guard (`check_no_session_cookie.mjs`) still runs. That is why scheduled publication needs Keith's go under #1455.
+- **Collision:** Pages uses one concurrency group that cancels in-flight runs; if another site push cancels the xFP run, the newer run serves the same `main`, and the served check confirms it.
+
+**14.4 How the Test page reads the file**
+- **Recommended:** through the `ups-test` worker route. The Test page's reviewed content policy names the Test worker only, and its loader allows a fixed list of worker GET routes. Reading through the worker keeps that policy unchanged and adds one GET route to the list.
+- **Alternative:** add the Pages origin to the Test page's `connect-src` and loader allowlist. Less code, but it widens the reviewed policy that the R31 build scan and tests pin.
+- Production and the Beta are untouched: their pages never call the route.
+
+**14.5 Phone preview on real data, showing a new week and a correction without an app rebuild**
+
+Before scheduled publication or a merge, the preview reads from the draft branch instead of Pages: the publisher runs by `workflow_dispatch` with `--target preview` and commits to the draft PR branch, and the Test worker's source setting points at that branch's public file address. Everything else (file, manifest, checks, page) is the production path.
+
+| Step | Action | What Keith taps and sees |
+|---|---|---|
+| 0 | Deploy the Test page and worker route once (after the Test deploy go) | Note the Test page's deploy ID; it must not change in steps 1–3 |
+| 1 | Publish real 2026 data with `--through-week 13` | Test page › Team › Performance: RB/WR/TE show xFP PPG and Over Expectations "through Week 13"; QB rows show Not Available |
+| 2 | **Settled new week:** publish again with Week 14 (real, settled) | Reload the page: "through Week 14", the game detail gains each player's Week 14 line, the season card changes. The deploy ID is unchanged |
+| 3 | **Stat correction:** rerun after MFL's and nflverse's post-week corrections | The manifest's change summary names each corrected game; the game detail shows the new official points and the card follows. Deploy ID unchanged |
+| 4 | Stale and rollback | Point the preview manifest back one version: the page shows the earlier numbers. A manifest two weeks old shows "—" with "xFP is out of date" |
+
+- **Real correction source for step 3:** compare the cached 2026-12-16 19:13 UTC MFL scores with a fresh fetch after the correction window; any change to an RB, WR or TE is a real correction. If none touches those positions, I'll come back to Keith before using a labeled test correction, and only on the preview source, never the Pages file.
+- **Proof returned:** the phone link and what to tap, screenshots at 320 and 375 px for each step, the worker request log showing one GET per load, the unchanged deploy ID, and the three reproducibility checks' output.
+- **Not verified by this preview:** authenticated MFL owner sessions on the production site, and the Pages path itself (it starts only with the publication go).
+
+**14.6 Cost and limits**
+- **D1:** none, read or write.
+- **Worker:** one cached GET per Test page load.
+- **Actions:** one publish job per nflverse refresh pass, a few minutes each.
+- **Data:** about 5,500 rows a season, roughly 2 MB of JSON per version, all public nflverse (CC-BY-SA, attributed) and MFL export data; no names beyond what the MFL players export already publishes.
 
 ---
 

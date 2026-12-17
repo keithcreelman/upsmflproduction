@@ -1,10 +1,9 @@
 """v2 game set, game detail and windows (2026 Weeks 1-14, MFL scores fetched 2026-12-16 19:13 UTC by the #1755 run).
 
-Game set: an MFL score row = a game played (#1755 finding; its "Games" decision is still open there and this report
-does not ask it again). Each played game gets one coverage status from v2_build_pairs.py:
+Game set: an MFL score row = a game played (Keith 2026-12-16: MFL score weeks now; gamebook snaps later, with Statistics). Each played game gets one coverage status from v2_build_pairs.py:
   paired                       xFP pair exists
   zero_opportunity_confirmed   gamebook snaps or a box line, and no pass, carry or target: a 0/0 modeled pair
-  unknown_participation        MFL row, but no gamebook snap and no box line: no evidence either way
+  zero_opportunity_mfl_row     MFL row, no gamebook snap and no box line: 0/0 under the interim rule (Keith 2026-12-16)
   id_mismatch                  MFL id has no accepted gsis id
   incomplete_source_game       the team game is missing from the ffopportunity file
   opportunity_without_xfp_row  box score shows an opportunity, ffopportunity has no row
@@ -20,7 +19,7 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "results") 
 names = {p["id"]: p["name"] for p in json.load(open(G + "mfl/2026_TYPE-players_DETAILS-1.json"))["players"]["player"]}
 P = pl.read_parquet(D + "pairs_v2.parquet").filter((pl.col("season") == 2026) & (pl.col("side") == "mfl"))
 P = P.with_columns(pl.col("mfl_id").replace_strict(names, default=None).alias("player")).sort("mfl_id", "week")
-OK = ["paired", "zero_opportunity_confirmed"]
+OK = ["paired", "zero_opportunity_confirmed", "zero_opportunity_mfl_row"]
 
 ROLE = {"QB": ["pass_attempt", "pass_completions", "pass_yards_gained", "pass_touchdown", "pass_interception", "rush_attempt", "rush_yards_gained", "rush_touchdown"],
         "RB": ["rush_attempt", "rush_yards_gained", "rush_touchdown", "rec_attempt", "receptions", "rec_yards_gained", "rec_touchdown"],
@@ -85,7 +84,7 @@ for n in (2, 4, 6, None):
     for r in S.filter(pl.col("g") > pl.col("ok")).iter_rows(named=True):
         gaps.append(dict(window=lab, mfl_id=r["mfl_id"], player=names.get(r["mfl_id"]), pos=r["mfl_pos"], games=r["g"], gap_status="; ".join(r["gap_status"])))
 pl.DataFrame(out).write_csv(OUT + "v2_windows_2026.csv")
-pl.DataFrame(gaps).write_csv(OUT + "v2_windows_2026_gaps.csv")
+pl.DataFrame(gaps, schema={"window": pl.Utf8, "mfl_id": pl.Utf8, "player": pl.Utf8, "pos": pl.Utf8, "games": pl.Int64, "gap_status": pl.Utf8}).write_csv(OUT + "v2_windows_2026_gaps.csv")
 with pl.Config(tbl_rows=80, tbl_cols=30, tbl_width_chars=260, fmt_str_lengths=70):
     print(pl.read_csv(OUT + "v2_example_games.csv")); print(pl.read_csv(OUT + "v2_example_rollups.csv"))
     print(pl.read_csv(OUT + "v2_windows_2026.csv")); print(pl.read_csv(OUT + "v2_windows_2026_gaps.csv"))

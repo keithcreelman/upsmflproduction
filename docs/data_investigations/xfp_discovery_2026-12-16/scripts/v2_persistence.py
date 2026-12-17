@@ -8,7 +8,7 @@ import polars as pl
 D = os.environ.get("XFP_DATA", "./xfp_data/")
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "results") + "/"
 P = pl.read_parquet(D + "pairs_v2.parquet").filter((pl.col("side") == "mfl") & (pl.col("season") <= 2025) &
-    pl.col("status").is_in(["paired", "zero_opportunity_confirmed", "no_xfp_row_unclassified"])).fill_null(0)
+    pl.col("status").is_in(["paired", "zero_opportunity_confirmed", "zero_opportunity_mfl_row", "no_xfp_row_unclassified"])).fill_null(0)
 td_a = pl.col("a_pass_td") + pl.col("a_rush_td") + pl.col("a_rec_td")
 td_x = pl.col("x_pass_td") + pl.col("x_rush_td") + pl.col("x_rec_td")
 P = P.with_columns((pl.col("act_a") - pl.col("xfp_a")).alias("oe"), (td_a - td_x).alias("oe_td"),

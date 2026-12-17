@@ -93,7 +93,7 @@ T2 = pl.DataFrame(rows)
 T2.write_csv(OUT + "v2_calibration_usage.csv")
 
 # ---- player-season PPG (what the card shows), >=6 paired games; denominator = paired + confirmed zero-opportunity games ----
-Z = M.filter(pl.col("status").is_in(["paired", "zero_opportunity_confirmed"]) & (pl.col("season") >= 2025))
+Z = M.filter(pl.col("status").is_in(["paired", "zero_opportunity_confirmed", "zero_opportunity_mfl_row"]) & (pl.col("season") >= 2025))
 Z = Z.join(X.select("season", "week", "mfl_id", "cnt"), on=["season", "week", "mfl_id"], how="left").with_columns(pl.col("cnt").fill_null(0.0))
 S = Z.group_by("season", "mfl_id", "mfl_pos").agg(pl.len().alias("g"), (pl.col("status") == "paired").sum().alias("paired"),
                                                   pl.col("act_a").mean().alias("act"), pl.col("xfp_a").mean().alias("x"), pl.col("cnt").mean().alias("c"),

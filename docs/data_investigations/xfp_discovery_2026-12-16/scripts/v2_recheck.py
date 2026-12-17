@@ -21,7 +21,7 @@ C = os.environ["UPS_2026_CACHE"]
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "results") + "/"
 rng = np.random.default_rng(7)
 P = pl.read_parquet(D + "pairs_v2.parquet").filter(pl.col("side") == "mfl")
-P = P.filter(pl.col("status").is_in(["paired", "zero_opportunity_confirmed", "no_xfp_row_unclassified"]))
+P = P.filter(pl.col("status").is_in(["paired", "zero_opportunity_confirmed", "zero_opportunity_mfl_row", "no_xfp_row_unclassified"]))
 off = {}  # per (season, pos) unpriced offset from OTHER seasons
 for s in range(2021, 2027):
     o = P.filter((pl.col("season") != s) & (pl.col("season") <= 2025)).group_by("mfl_pos").agg((pl.col("official") - pl.col("act_a")).mean().alias("o"))
@@ -55,7 +55,7 @@ ET = ZoneInfo("America/New_York")
 kick = {r["game_id"]: dt.datetime.strptime(r["gameday"] + " " + r["gametime"], "%Y-%m-%d %H:%M").replace(tzinfo=ET).timestamp() for r in games.iter_rows(named=True)}
 pr = pl.DataFrame(json.load(open(C + "d1/ups_player_projections_2026.json"))).select(pl.col("week").cast(pl.Int64), pl.col("player_id").cast(pl.Utf8).alias("mfl_id"),
                                                                                          "first_projected", "first_captured_at", "projected_score", "updated_at")
-Q = pl.read_parquet(D + "pairs_v2.parquet").filter((pl.col("season") == 2026) & (pl.col("side") == "mfl") & pl.col("status").is_in(["paired", "zero_opportunity_confirmed"]))
+Q = pl.read_parquet(D + "pairs_v2.parquet").filter((pl.col("season") == 2026) & (pl.col("side") == "mfl") & pl.col("status").is_in(["paired", "zero_opportunity_confirmed", "zero_opportunity_mfl_row"]))
 out = []
 for w in range(5, 15):
     pre = Q.filter(pl.col("week") < w).group_by("mfl_id", "mfl_pos").agg(pl.len().alias("g"), pl.col("official").mean().alias("act"), pl.col("xfp_a").mean().alias("x"))

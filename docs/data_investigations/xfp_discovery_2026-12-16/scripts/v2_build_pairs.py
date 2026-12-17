@@ -250,7 +250,10 @@ def classify(s, w, g, snaps, box, rstat, team_of, sched, ff_games, ff_team_games
         return "zero_opportunity_confirmed", "gamebook snaps off %d st %d; no pass, carry or target" % (sn[0], sn[2])
     if bx and bx["any"] > 0:
         return "zero_opportunity_confirmed", "box-score line with no pass, carry or target"
-    return "unknown_participation", "no gamebook snap, no box-score line; NFL roster status %s" % rstat.get(k)
+    # Keith 2026-12-16: games = MFL score weeks (interim A). The MFL row is the participation evidence, so a
+    # week with no snap and no box line is a 0/0 game. Kept as its own status so the later gamebook-snap rule
+    # (B) can drop these weeks without a rebuild.
+    return "zero_opportunity_mfl_row", "MFL score row; no gamebook snap, no box-score line (NFL roster status %s)" % rstat.get(k)
 
 
 if __name__ == "__main__":
