@@ -283,6 +283,8 @@ Forfeited picks also appear in Draft Picks. Only the owner's own rulings are sho
 **Question:** retire after release plus a parity check?
 
 ### R03-6 · No separate contract-offseason page
+> **Superseded 2026-12-17 by §12.6**, which keeps "no separate page" but adds a planning view inside Cap Plan.
+
 **What we are deciding:** recording, as a deliberate change, that Gate 1A's "Events › Contract Offseason" hub is not built.
 
 **Recommendation:** the hub's job is split three ways:
@@ -945,7 +947,7 @@ Counted salary differs from contract salary for IR and taxi; that treatment is a
 - Dependencies: parking lot **P24** (TEST ENV).
 - Visual refinements: **P23**.
 
-### 12.5 R03-5 · Legacy Roster Workbench (in review, 2026-12-17)
+### 12.5 R03-5 · Legacy Roster Workbench (**fully approved 2026-12-17**, §12.5.1)
 This replaces §10's R03-5.
 
 **1. What we are deciding.** What happens to the legacy Roster Workbench: what is preserved, improved, consolidated or retired, and when it goes. The aim is to lose no analytical capability without keeping a second workspace or a second calculation.
@@ -1028,9 +1030,204 @@ FO v2's own retirement, when Desktop 2.0 replaces it, follows the same rule (a p
 - R03-1 shared services.
 - A redirect for `?rwb=1`.
 
-**8. Questions for Keith.**
+**8. Questions for Keith** (answered 2026-12-17, §12.5.1).
 1. Q1: retire the Workbench as a destination, not rebuilt in 2.0, with every capability mapped?
 2. Q2: these analytical homes?
 3. Q3: none of its calculations carried forward?
 4. Q4: retire after a parity check against FO v2 and your go, without waiting for Desktop 2.0?
 5. Q5: until then, no new links or features, and TEST ENV assesses its write paths (assessment only)?
+
+#### 12.5.1 Ruling (Keith, 2026-12-17): all five fully approved
+No R03-5 design decisions remain. **Actual retirement needs a separate release authorization.**
+
+| Decision | Ruling |
+|---|---|
+| Q1 Retire the Workbench as a destination | Fully approved |
+| Q2 Consolidate analytics into the proposed destinations | Fully approved |
+| Q3 Replace independent calculations with authoritative ones | Fully approved |
+| Q4 Retire early, subject to the expanded retirement gate | Fully approved (conditional direction) |
+| Q5 Freeze development; assess write paths through TEST ENV | Fully approved (assessment only) |
+
+**Q1.** Retire the destination, not the functionality. Every working capability has a documented replacement or an explicitly approved retirement. No rebuilt Workbench inside Desktop 2.0.
+
+**Q2: League financial comparison** (Cap Plan › Compare teams, also from League). A league financial intelligence tool, not a copy of the summary. Include or assess:
+- current counted cap and room; future committed salary and future room;
+- expirings; contract-length distribution; front- and back-loaded contracts;
+- penalties and adjustments; taxi and IR treatment; salary-floor compliance;
+- historical seasons where supported; franchise identity and logos; sorting and filtering.
+
+Owners should see constrained franchises, flexible ones, and teams facing big offseason decisions. State whether counted cap includes adjustments; no double counting or ambiguous terms. **League-visible information only:** private scenarios, unsubmitted tag choices and private plans stay private. These are 2.0 requirements to assess, **not** prerequisites for retiring the Workbench.
+
+**Q2: Player performance history** (shared profile and Statistics components). Include or assess:
+- games played, points, PPG, positional rank;
+- elite and dud weeks and percentages; weekly drill-down;
+- consistency and volatility; historical scoring and eligibility context.
+
+Establish one authoritative definition of elite and dud: fixed, position-specific or relative. Document how byes, missed games, zero-point appearances, postseason games and scoring-rule changes are treated. Coordinate with the games-played ruling and Advanced Analytics (#1759); no competing definitions. Keep the approved xFP presentation (Actual PPG, xFP PPG, Over Expectations), unavailable until xFP is approved.
+
+**Destinations:**
+
+| Existing functionality | Desktop 2.0 destination |
+|---|---|
+| Roster and contract analysis | Roster & Contracts |
+| Three-year financial planning | Cap Plan |
+| League financial comparison | Cap Plan / League |
+| Historical scoring, elite and dud | Player Profile / Statistics |
+| Bye-week analysis | Game Day |
+| Tag calculations | Contract Actions / league tag tracker |
+| Historical penalty explanations | Adjustments & Penalties |
+| Commissioner roster management | Authorized commissioner tools |
+
+**Exports:** the CSV export was never wired, so it is not a parity requirement. Front Office contract and league financial exports are a possible enhancement (P27), not limited to Statistics.
+
+**Q3.** No Workbench calculation survives as a competing implementation. Before retirement its logic is preserved as reference and validation evidence. For each of the seven calculations, document:
+1. legacy behavior;
+2. FO v2 behavior;
+3. authoritative behavior;
+4. rules and historical exceptions;
+5. discrepancies;
+6. the correct expected result;
+7. whether executed transactions may have been affected.
+
+Agreement between two implementations is not proof. Where the legacy result is wrong, record the intentional difference. The conflicting tag-tier formulas get particular attention. Material discrepancies, including historical financial impact, go through TEST ENV.
+
+**Q4: Mandatory retirement gate.** Parity is measured against what FO v2 does today, not future 2.0 designs. Before any retirement:
+- capability-by-capability verification;
+- calculations checked against league rules;
+- transaction outcomes verified in TEST ENV;
+- owner and commissioner permission boundaries confirmed;
+- historical data and season coverage verified;
+- historical and grandfathered contract exceptions accounted for;
+- bookmarks, deep links and dependencies found;
+- implementation and calculation evidence preserved;
+- safe redirect or replacement behavior;
+- rollback and post-retirement verification;
+- Keith's explicit retirement authorization.
+
+Also assess redirecting `?rwb=1` to Front Office with a note, and name any owner workflow that is materially better or only available in the Workbench. Where FO v2 lacks a working capability, recommend remediating it first or ask Keith to approve retiring it. New 2.0 enhancements don't delay retirement once parity exists. **The retirement is its own narrow maintenance release through TEST ENV, never through draft PR #1754.**
+
+**Q5.** No new Workbench links, features or enhancements. TEST ENV assesses:
+- drop, taxi, IR and contract-request paths;
+- permission boundaries;
+- use of authoritative calculations;
+- eligibility and deadline enforcement;
+- cap and roster-limit validation;
+- duplicate and stale submissions;
+- MFL execution and read-back;
+- records and audit.
+
+It also determines whether the hidden route bypasses protections FO v2 has. A material security or financial-integrity defect is escalated separately, without waiting for retirement. Sensitive findings stay in private channels. No new remediation session. **Assessment only.**
+
+**R03-4 follow-up confirmed:**
+- net cap impact per cap year;
+- one header cap year while the server sets it universally;
+- exact charges, with rounding explained;
+- input-based staleness;
+- fresh pricing before execution;
+- staged delivery approved. Launch: current pricing, salary relief and net impact by year, stale and unavailable states, one engine, re-pricing, and end-of-season pricing (subject to validation). Later: around-the-auction, cap-year transitions, earliest penalty-free, owner-selected dates.
+
+No client-side calculations to speed delivery.
+
+#### 12.5.2 Response: constraints and where I differ
+No disagreement. Three points for the record:
+1. **Executed-transaction impact is narrower than it looks.**
+   - An owner's contract requests from the Workbench were held for the commissioner, so its page prices never wrote a contract by themselves.
+   - Its drops post their penalty through the server's tracker, not the page's figure.
+   - The impact question is mainly whether a commissioner approved a request priced by the page. TEST ENV can check the held-request records for that.
+2. **Elite and dud already have at least one definition in code.** FO v2 labels elite weeks as a z-score of 1.0 or more. The Workbench's figures come from its points-history file. The definitions must be compared, not assumed equal. The shared definition is a ruling for Keith with Advanced Analytics, not a design default.
+3. **Compare teams sits on the cap calculation (S8).** "Counted cap" must say in words whether adjustments are included. I recommend two columns, "Contract salary counted" and "Adjustments", plus a total, so nothing is netted silently.
+
+#### 12.5.3 Recorded
+- Retirement gate and assessment: TEST ENV hand-over (P26).
+- Visual refinements: P25.
+- Export enhancement: P27.
+- The frame 3 wording claiming that the parity check confirmed agreement is corrected in the private study.
+
+### 12.6 R03-6 · Contract offseason (in review, 2026-12-17)
+This replaces §10's R03-6. Keith asked for an experience that helps owners build a roster and make financial decisions, not a set of action buttons. All R03-6 decisions are presented together (§12.6.7).
+
+**1. What we are deciding.** How an owner plans the offseason: expirations, extensions (veteran and rookie), rookie options, tags, restructures, releases and their timing, penalties, multi-season commitments, cap room, draft picks, the Rookie Draft, the Expired Rookie Auction, the Free Agent Auction and positional needs. Also where planning ends and real transactions begin.
+
+**2. Current functionality** (code reading of `main`, 2026-12-17).
+
+| Today | What it does | Limits |
+|---|---|---|
+| Contract Command Center (retired 2026-05-12, `site/_archived/2026-05-12/ccc/`) | Tag summary and calc breakdown, eligible and ineligible lists, finalized tags, extension and MYM and restructure summaries, a commissioner module | Retired by Keith ("We use Front Office now"). Its tag data files still feed Mobile 2.0 and the Workbench |
+| FO v2 Contract Actions | MYAC, Extensions, Restructure, MYM and Tag sub-tabs, with league-wide "All teams" filters | One action at a time; no sequence or "what this changes" |
+| FO v2 Cap Plan | Per-player previews (extension 1Y/2Y, drop, restructure and MYAC drafts) over three years; **one saved scenario per browser** (`localStorage`), fingerprinted so a changed contract drops out visibly; never written to MFL or the server (Keith 2026-08-01: "cap planning should be planning. ONLY") | One scenario; one device; no comparison; page-side figures; no picks, rookies or auction budget |
+| Mobile 2.0 | Extend and MYM; drop pricing from the server | No planning |
+| Calendar and reminders | League calendar; deadline reminders (#1750: none would send today) | Not tied to the owner's own decisions |
+| Desktop 2.0 (approved so far) | Home deadline checklist; Calendar "Mine" (N6); Contract Actions with direct execution (R03-1); tags choose-then-lock (R03-2); one cut engine with a timing panel (R03-4); Compare teams (R03-5) | No place that sequences the offseason or compares plans |
+
+**Rules that shape planning** (canon):
+- Before the Free Agent Auction there is no cap ceiling and no roster limit. The $300K ceiling and 27–30 roster limits apply from the auction.
+- The $260K floor must be met by the end of the auction or the contract deadline.
+- Cuts before the auction are charged to the coming season.
+- Tags: 1 offense plus 1 defense/ST. A tagged player can't be extended or MYM'd and enters the next auction.
+- The tag and rookie-extension deadline is the Thursday before Memorial Day.
+- Restructures run from the offseason to the contract deadline, at most 3.
+- Extensions, MYAC and rookie options run to the September contract deadline.
+- Rookie salaries go by slot ($15K at 1.01 down to $5K; $2K for rounds 3–5; $1K for round 6).
+
+**Real example (Real Deal Creel, read 2026-12-17):**
+- $129K of 2027 contract salary is committed (16 players, plus 3 taxi excluded).
+- 17 contracts expire ($160K of 2026 salary).
+- Its only 2027 pick is Gride's Round 1.
+- No defensive back or punter is under contract for 2027, and one linebacker.
+
+**3. Recommendation: a seasonal configuration of Front Office, not a new destination.**
+
+| # | Recommendation | Why |
+|---|---|---|
+| O1 | **Cap Plan › Offseason** appears from the end of the regular season to the September contract deadline. It holds the decision timeline in deadline order, the owner's decisions with their real situation, and plans. Home's checklist and Calendar "Mine" link into it. Actions stay in Contract Actions, Roster & Contracts, Rookie Draft and Auctions | Owners get one place to think, without a second place to act or a page that sits empty for half the year. It keeps §10's "no separate page" while doing what Keith asked: planning, not buttons |
+| O2 | **Decisions in order, with what each locks:** tag choices before the May deadline; rookie extensions by the same day; roll-forward; draft and Expired Rookie Auction; cuts timed against the auction; the auction; extensions, MYAC, options and restructures by September. Each step shows the deadline, the owner's affected players, and what a choice removes or uses (a tag slot, a restructure, the 4 MYM / 5 loaded / 6 three-year limits) | Shows how one decision changes the remaining options, using the server's eligibility and limits |
+| O3 | **Plans:** several private plans per franchise (e.g. "Keep Lamb" vs "Reset"), each a set of hypothetical moves: tag, extend, restructure, option, cut with timing, draft-pick salary range, auction budget. **Compare plans** shows each affected season's committed salary, cap room at the auction, floor gap, players under contract and roster spots by position | Comparing alternatives is the core need. It extends the existing Cap Plan scenario, not a new engine |
+| O4 | **Every number comes from the server's engines:** contract salary and the cap calculation (S8), cut pricing and timing (R03-4), official tag prices or labeled hypotheticals (R03-2), extension and restructure terms (R03-1), the rookie slot scale. A figure the server can't price shows as a range or "pending", never page math | Keith: no independent financial engine |
+| O5 | **Plan → action:** a plan never submits. "Go to …" opens the real action sheet with fresh prices and eligibility (R03-1). When the move appears on MFL, the step reads Done from the real record. A plan step whose player, contract or price changed says so before anything else | Keeps hypothetical and real cleanly apart |
+| O6 | **Private, owner-only plans, stored on the server for the franchise** so they work across desktop and phone. Never league-visible, never in Compare teams, feeds, Discord or exports. The commissioner does not see them (a "view as" shows that plans exist, not their content), unless Keith rules otherwise | Cross-device planning, without leaking strategy (R03-2 privacy) |
+| O7 | **Roster construction facts:** players under contract next season by lineup slot (18 starters, canon §B4), roster count against the 27 minimum, picks owned, the rookie salary range for each pick, Expired Rookie Auction eligibility once known. **Facts only: no player recommendations** (P10) | Shows positional needs without the app advising which player to acquire |
+| O8 | **Delivery:** launch has the timeline, decisions, the existing single-scenario Cap Plan upgraded to server figures, and plan → action. Multiple plans, comparison and server storage follow as a staged enhancement unless Keith wants them at launch | The timeline and truthful figures are the biggest gain; plan storage is new server work with its own privacy tests |
+
+**4. Alternatives.**
+
+| Alternative | For | Against |
+|---|---|---|
+| A dedicated "Offseason" destination (Gate 1A's hub) | Prominent | A second place to act; duplicates Cap Plan; empty from September to January |
+| Buttons only: Contract Actions plus checklist (§10's R03-6) | Smallest | Exactly what Keith rejected: no sequencing, no comparison |
+| Plans in the browser only (today) | No server work or privacy risk | One device; lost when the browser storage clears; no phone |
+| A wizard that walks the owner through each step | Guided | Rigid; owners decide out of order (tags in January, cuts in July) |
+
+**5. Limitations and weaknesses.**
+- **Prices arrive late.** The 2027 tag table, draft slots and ERA eligibility aren't known in December; plans run on ranges and labeled hypotheticals for months.
+- **Auction budgets are estimates by nature.** The plan can show room and floor gap, not what players will cost.
+- **The "positional needs" line is thin.** Counting slots is a fact. Anything beyond that (who to target) crosses into P10 and stays out.
+- **Adjustments already on next season** (charges from this season's in-season cuts, fines) must be in the totals. The study left them out as not verified.
+- **Server-stored private plans are a new kind of private data.** They need privacy tests, retention rules and a delete option.
+- **Dates:** the study's starred dates are calculated from canon's date rules. The league calendar is the authority.
+
+**6. Visual evidence.** R03-6 study, four frames, private (`gate1b/formal_review/R03_front_office/R03-6_offseason/`):
+1. Cap Plan › Offseason: timeline and decisions on Real Deal Creel's real contracts, picks and cut charges;
+2. Compare plans: two labeled hypothetical plans on real committed salary;
+3. what one choice changes (tagging Lamb), and the route to the real action;
+4. roster construction for 2027 by lineup slot (real), plus acquisition preparation.
+
+**Dependencies:**
+- the server cap calculation for future seasons, including adjustments already charged (S8);
+- R03-4 timing pricing (end-of-season at launch);
+- the R03-2 official tag table and hypothetical labeling;
+- R03-1 eligibility and limit services;
+- rookie slot salaries from the draft order;
+- ERA eligibility after the rookie-extension deadline;
+- server-side private plan storage (O6, O8);
+- the league calendar as the date authority;
+- the deadline reminder decision (#1750).
+
+#### 12.6.7 Questions for Keith (all R03-6 decisions together)
+1. **O1 Form:** a seasonal Cap Plan › Offseason view (not a new destination), linked from Home and Calendar, with actions staying where they are?
+2. **O2 Sequence:** decisions shown in deadline order with what each choice uses or locks?
+3. **O3 Plans:** multiple private plans with a side-by-side comparison across seasons?
+4. **O4 Figures:** server engines only; ranges or "pending" instead of page math?
+5. **O5 Plan → action:** plans never submit; steps open the real action fresh and read Done from MFL?
+6. **O6 Privacy and storage:** plans stored on the server, owner-only across devices; hidden from the commissioner (content) and the league? Or browser-only?
+7. **O7 Roster construction:** facts by lineup slot, picks and rookie salary ranges, with no player recommendations?
+8. **O8 Delivery:** timeline, decisions, server figures and plan → action at launch; multiple plans, comparison and server storage staged? Or all at launch?
