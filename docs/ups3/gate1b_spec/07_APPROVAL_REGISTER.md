@@ -81,6 +81,8 @@ Suggestions are not turned into requirements automatically. Keith decides.
 
 ## Product areas (reviewed one at a time, in this order)
 
+The first pass is complete as of 2026-12-17. The consolidated inventory and the formal review agenda are in [Document 10](10_FIRST_PASS_INVENTORY_AND_REVIEW_AGENDA.md).
+
 | # | Area | Purpose agreed | Specification | Design | Workflow demonstrated | Status |
 |---|---|---|---|---|---|---|
 | 0 | Navigation and site structure | Agreed 2026-12-16 | Document 1, [area review 00](area_reviews/00_navigation_and_site_structure.md) | Private study, 2026-12-16 | Finding a familiar MFL page | **Approved as the working baseline** (2026-12-16), refined in each page review |
@@ -89,12 +91,12 @@ Suggestions are not turned into requirements automatically. Keith decides.
 | 3 | Game Day | [Area review 03](area_reviews/03_game_day.md) | Document 2 §3 | Canvas boards v2 (Dark, Light, High Contrast); focused study to follow | Lineup (J1), Sunday scores (J2) | **Under visual review.** Working direction 2026-12-16: inline lineup editing on My Matchups (one editor shared with the Lineup tab); taxi tab replaced by Front Office's promotion sheet opened in context. Owner score shown once (revises Document 2 §3); My Matchups stays default in playoffs . **Functional direction accepted 2026-12-16** (Option B, playoff default, shared editor, contextual promotion, scoreboard + By game, compact ticker); final visual pending the refinement cycle (03 §12) |
 | 4 | Players | [Area review 04](area_reviews/04_players.md) | Document 2 §4 | Studies 3, R1B; study after §3 ruling | Find a player, compare, shortlist | **Architecture and functional visual direction accepted 2026-12-16**, subject to the refinements in §8 (Performance tab, ranks, contract labels, Compare, watchlist). Games-played investigation approved and running separately |
 | 5 | Market | [Area review 06](area_reviews/06_market.md) | Document 2 §5 | Private study, 2026-12-16 (seven frames, revised); V2 accepted as a working foundation, refinements recorded (06 §7) | Bids (J7), trade (J9) | **Architecture accepted as a working foundation (2026-12-16).** Product direction: native desktop bids and first-come adds (read-only panel kept until backend validations and approvals); one trade engine; planning while closed (working preference). Area review 06 §6 |
-| 6 | Rookie Draft | [Area review 08](area_reviews/08_seasonal_events.md) §5 | Document 2 §6 | Studies 6A–C, R3; focused study to follow | J11 | **First-pass review done 2026-12-16** (defects D5–D8, rule gaps); visual not started |
-| 7 | Free Agent Auction (with the Expired Rookie Auction as a mode) | [Area review 08](area_reviews/08_seasonal_events.md) §3–4 | Document 2 §7 | Studies 5A–C, R2; focused study to follow | J10 | **First-pass review done 2026-12-16** (defects D1–D4, D8; Conflicts 1–4 await Keith); visual not started |
+| 6 | Rookie Draft | [Area review 08](area_reviews/08_seasonal_events.md) §5 | Document 2 §6 | Studies 6A–C, R3; focused study to follow | J11 | **First pass done** (study v1 2026-12-16; Round 6 K/P confirmed; three-experience requirements and hub reconciliation recorded, 08 §13–14) |
+| 7 | Free Agent Auction (with the Expired Rookie Auction as a mode) | [Area review 08](area_reviews/08_seasonal_events.md) §3–4 | Document 2 §7 | Studies 5A–C, R2; focused study to follow | J10 | **First pass done** (FAA study v1; Conflicts 1–4 resolved; refinements recorded 08 §9–10). **ERA accepted as a working foundation** (08 §11–12) |
 | 8 | Statistics | [Area review 05](area_reviews/05_statistics.md) | Document 2 §8 | Private study, 2026-12-16 (twelve frames, Dark and Light) | Research a question; compare | **Working foundation accepted 2026-12-16** (V2 visual direction accepted the same day; Movers lenses added, 05 §11), with refinements (05 §8): exact-value ranks, UPS regular season default, visible benchmark, research journeys on one table, precise money measures, participation states. Open: games-played ruling (PR #1755), source provenance (#1757) |
-| 9 | League | — | Document 2 §9 | Studies 7B, R7 | — | Undecided |
-| 10 | Utility, settings, commissioner, onboarding | — | Document 2 §10, Document 5 | — | J13–J15 | Undecided |
-| 11 | Franchise Appearance | — | Document 2 §11 | — | J14 | Undecided (requirement only) |
+| 9 | League | [Area review 09](area_reviews/09_league.md) | Document 2 §9 | League and Utility study v1 (private, 2026-12-17) | J12 | **First pass done 2026-12-17** |
+| 10 | Utility, settings, commissioner, onboarding | [Area review 10](area_reviews/10_utility_commissioner_onboarding.md) | Document 2 §10, Document 5 | League and Utility study v1, frames 4–5 | J13–J15 | **First pass done 2026-12-17** |
+| 11 | Franchise Appearance | [Area review 10](area_reviews/10_utility_commissioner_onboarding.md) §6 | Document 2 §11 | — | J14 | Requirement only, by design until D4 and D5 |
 | 12 | Themes: Light, Dark, High Contrast | — | Document 1 §2 | Study R6 | — | Undecided |
 
 ## Decisions (Document 6), taken one at a time in this order
