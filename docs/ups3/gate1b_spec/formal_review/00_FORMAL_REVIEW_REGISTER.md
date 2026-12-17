@@ -115,7 +115,7 @@ ChatGPT challenges independently. Keith classifies each decision as fully approv
 |---|---|---|---|
 | P1 | **Historical reporting architecture**: whether League › History is the right home for archives vs analytical research vs structured or customizable reports | Before the Statistics (R06) and League (R10) formal reviews | Desktop 2.0 design, with Advanced Analytics and xFP |
 | P2 | **Reporting inventory**: existing, proposed and data-supported reports, with audiences, purposes, dependencies and possible locations | Before R06 and R10 | Desktop 2.0 design; coordinate with #1759, #1758 |
-| P3 | **N9 visual evidence**: a numbered, captioned sequence through the year (15 frames) | Supplement to R01; not blocking R02 | Desktop 2.0 design (in progress) |
+| P3 | **N9 visual evidence**: a numbered, captioned sequence through the year (15 frames) | **Delivered 2026-12-17** (15 frames, private; each labels real vs sample data). Frames 14–15 show the R02-1 proposal, not a ruling | Desktop 2.0 design |
 | P4 | **UPS Bot exploration**: inventory, architecture, data, authentication, accuracy, limitations and integration options. Informational only; no competing bot, no implementation | Inventory done 2026-12-17 ([P4](P4_ups_bot_investigation.md)); decided in R11 | Desktop 2.0 design; operational items via Test Env |
 | P5 | **Whole-product consistency review**: repetitive cards, excess labels, unnecessary panels, typography, duplicated information, AI-generated aesthetic | Before the Gate 1B approval (R17) | Desktop 2.0 design |
 | P6 | **What-if playoff scenarios** using the existing validated simulation (no new model) | With R10 League | Desktop 2.0 design; simulation owner |
