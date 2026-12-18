@@ -74,6 +74,10 @@ cat <<EOF
       <key>Minute</key><integer>0</integer>
     </dict>
   </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>UPSMFL_LIVE_SYNC_ALERT</key><string>1</string>
+  </dict>
   <key>StandardOutPath</key><string>$LOG_PATH</string>
   <key>StandardErrorPath</key><string>$LOG_PATH</string>
   <key>RunAtLoad</key><false/>
@@ -105,7 +109,8 @@ echo ""
 echo "Installed. Runs Tuesday at 01:00 local, retrying hourly (up to 12x) until a"
 echo "new week's data shows up in MFL, and Thursday + Friday at 08:00 for one refresh"
 echo "pass each (official stat corrections)."
+echo "Failure alert: ON. One Discord DM if a run ends with a sync still erroring, one when it works again."
 echo "Log: $LOG_PATH"
 echo "Unload with: launchctl unload $PLIST_DST"
 echo ""
-echo "To smoke-test now without waiting: bash $WRAPPER_DST"
+echo "To run it now without waiting (this writes to D1; no alert on a hand run): bash $WRAPPER_DST"

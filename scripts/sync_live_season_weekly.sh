@@ -49,6 +49,10 @@ if [ -z "$MODE" ]; then
   if [ "$(date +%u)" = "2" ]; then MODE="await-new-week"; else MODE="refresh"; fi
 fi
 if [ "$MODE" = "refresh" ]; then MAX_ATTEMPTS=1; fi
+# Failure alert: one Discord DM when a run ends with a sync still erroring, one when it works again.
+# OFF unless UPSMFL_LIVE_SYNC_ALERT=1 (the installed launchd plist sets it), so tests and hand runs send nothing.
+ALERT_ON="${UPSMFL_LIVE_SYNC_ALERT:-0}"
+NOTIFY_SCRIPT="${UPSMFL_LIVE_SYNC_NOTIFY:-$REPO_ROOT/pipelines/ops/mac_job_dm.py}"
 
 LABELS=("standings" "weekly")
 PATHS=("$STANDINGS_SCRIPT" "$WEEKLY_SCRIPT")
@@ -69,10 +73,18 @@ log() { echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] $*"; }
 export PATH="$HOME/.local/share/mise/shims:/opt/homebrew/bin:/usr/local/bin:$PATH"
 mkdir -p "$STATE_DIR"
 
+notify() {  # $1 = fail|ok, $2 = what failed. Never changes the run's own exit code.
+  [ "$ALERT_ON" = "1" ] || return 0
+  if [ ! -f "$NOTIFY_SCRIPT" ]; then log "alert: notifier not found at $NOTIFY_SCRIPT"; return 0; fi
+  python3 "$NOTIFY_SCRIPT" --job live-season-sync --status "$1" --detail "${2:-}" --state-dir "$STATE_DIR" 2>&1 \
+    || log "alert: notifier did not deliver"
+}
+
 i=0
 while [ $i -lt $N ]; do
   if [ ! -f "${PATHS[$i]}" ]; then
     log "ERROR: sync script not found at ${PATHS[$i]} (UPSMFL_REPO_ROOT wrong?)"
+    notify fail "${LABELS[$i]} script not found"
     exit 1
   fi
   i=$((i + 1))
@@ -81,6 +93,7 @@ done
 LAST_WEEK=()
 LAST_FP=()
 DONE_TODAY=()
+ERRORED=()   # did this sync's LATEST attempt fail? "No new week yet" is not a failure.
 i=0
 while [ $i -lt $N ]; do
   state_file="$STATE_DIR/last_week_${LABELS[$i]}_${SEASON}.txt"
@@ -89,9 +102,19 @@ while [ $i -lt $N ]; do
   LAST_WEEK[$i]=${w:-0}
   LAST_FP[$i]=${fp:-}
   DONE_TODAY[$i]=0
+  ERRORED[$i]=0
   log "${LABELS[$i]}: last recorded max_week=${LAST_WEEK[$i]} fingerprint=${LAST_FP[$i]:-<none>} (mode=$MODE)"
   i=$((i + 1))
 done
+
+report() {  # tell the notifier how this run ended
+  local k=0 bad=""
+  while [ $k -lt $N ]; do
+    if [ "${ERRORED[$k]}" = "1" ]; then bad="$bad${bad:+, }${LABELS[$k]}"; fi
+    k=$((k + 1))
+  done
+  if [ -n "$bad" ]; then notify fail "$bad"; else notify ok; fi
+}
 
 overall_rc=0
 for attempt in $(seq 1 "$MAX_ATTEMPTS"); do
@@ -111,12 +134,14 @@ for attempt in $(seq 1 "$MAX_ATTEMPTS"); do
       out=$(python3 "${PATHS[$i]}" --season "$SEASON" 2>&1)
     fi
     rc=$?
+    ERRORED[$i]=0
     echo "$out"
     cur_week=$(echo "$out" | grep -o 'max_week=[0-9]*' | tail -1 | cut -d= -f2)
     cur_fp=$(echo "$out" | grep -o 'SYNC_FINGERPRINT=[^[:space:]]*' | tail -1 | cut -d= -f2-)
     if [ $rc -ne 0 ] || [ -z "$cur_week" ]; then
       log "$label: sync failed or produced no parseable result this attempt (rc=$rc)"
       overall_rc=1
+      ERRORED[$i]=1
     elif [ "$cur_week" -gt "${LAST_WEEK[$i]}" ]; then
       echo "$cur_week $cur_fp" > "$state_file"
       LAST_WEEK[$i]=$cur_week; LAST_FP[$i]=$cur_fp; DONE_TODAY[$i]=1
@@ -142,6 +167,7 @@ for attempt in $(seq 1 "$MAX_ATTEMPTS"); do
   done
   if [ "$all_done" = "1" ] || [ "$remaining" = "0" ]; then
     log "all scripts caught up — exiting"
+    report
     exit 0
   fi
   if [ "$attempt" -lt "$MAX_ATTEMPTS" ]; then
@@ -158,4 +184,5 @@ while [ $i -lt $N ]; do
   fi
   i=$((i + 1))
 done
+report
 exit $overall_rc
