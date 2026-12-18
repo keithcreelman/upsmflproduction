@@ -422,6 +422,49 @@ Accessibility, browser behavior, franchise artwork and functional implementation
 
 **Process correction (applies to every remaining area):** later formal rulings take precedence over earlier study designs, and a reskin of an outdated study is not sufficient. Before each area review is presented, its screens are reconciled against the area's complete set of approved decisions, and any omissions or regressions are identified first.
 
+### A.10b · Front Office reconciled to R03 (2026-12-18); FV1 re-presented
+**The reconciliation came first, as the process rule requires.** Every approved R03 item was checked against the thirteen frames: 60 items in all.
+- **Before the correction:** 18 regressions, 22 omissions, 11 partial, 6 conforming and 3 not shown.
+- **Fixed:** all regressions and omissions. One partial item remains: roster construction (R03-6), which is drawn only in part.
+
+**Corrections:**
+- **R03-1:** no commissioner-request flow for owner-authorized actions. "Held for the commissioner" is used only for named exceptions.
+- **R03-2:** tags are choose (private, changeable) then lock (final, league-visible). The server locks automatically at the deadline, and the official price comes from the server.
+- **R03-3:** a real Adjustments & Penalties workspace. MFL's ledger for Real Deal Creel has nine 2026 rows totaling $44,000, which matches the header. It also shows the rulings ladder, a sample ruling with its correction history, and a review request. The rulings standing reads "Not verified", never "none".
+- **R03-4:** one If cut now column, with the cut timing and the three measures in the player panel. Every price is "priced by the server".
+- **R03-5:** each Workbench capability is mapped to its approved destination. Four are not drawn in this study: Compare teams, scoring history, byes, and Cap Plan › Seasons.
+- **R03-6:** Cap Plan › Offseason has private plans and a comparison, the privacy statement, and a date-ordered decision guide.
+- **R03-7:** My requests is removed; outcomes appear in Overview and Activity & History. One header structure is used across tabs.
+
+**Visual refinements:**
+- the Display panel is closed by default;
+- the "expiring" highlight is removed;
+- wide tables are spaced out and capped;
+- condensed type is used only for the franchise name;
+- the magenta artifacts are fixed (they came from the screenshot script dropping the frame's positioning).
+
+**Frames:**
+1. Roster & Contracts
+2. Player panel
+3. Extend
+4. Contract Actions › Overview
+5. Cap Plan › Offseason: plans
+6. Compact roster
+7. Tags: choose, then lock
+8. League tag tracker
+9. Adjustments & Penalties
+10. Filters
+11. If cut now
+12. Commissioner view-as
+13. Cap Plan › Offseason: guide
+
+**Open points surfaced by the reconciliation:**
+- whether "Declined" is reserved for commissioner exceptions (the R03-2 table lists Applied, Not confirmed and Not changed);
+- whether If cut now is off by default on the roster;
+- acceptance item 4 still says outcomes appear "in My requests".
+
+**Status:** FV1 re-presented for final visual approval (private environment page plus a 22-page PDF).
+
 ### A.9 · Remaining area inventory (after Home)
 | # | Area | Approved basis | Outstanding visual refinements | Evidence state | Influence |
 |---|---|---|---|---|---|
@@ -452,6 +495,6 @@ Accessibility, browser behavior, franchise artwork and functional implementation
 ## Next
 - **VD1–VD3 and VD3-F ruled 2026-12-18**; the visual direction group is closed (§A.5–§A.7).
 - **HV1 ruled 2026-12-18**: Home approved with refinements (§A.8a).
-- **FV1 partially approved 2026-12-18** (§A.10a). Front Office is being reconciled against R03-1 to R03-7 before re-presentation. Market and Auctions follow once Front Office is resolved.
+- **FV1 partially approved 2026-12-18** (§A.10a). Front Office reconciled against R03-1 to R03-7 and re-presented (§A.10b). Market and Auctions follow once Front Office is resolved.
 - The remaining area inventory and proposed order are in §A.9.
 - **After VD1–VD3:** the consolidated review environment (§A.3), then the Part B area approvals in the chosen direction. Home v4 predates the direction, so it will be redrawn for V2.
