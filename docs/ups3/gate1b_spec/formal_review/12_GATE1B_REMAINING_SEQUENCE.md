@@ -17,6 +17,12 @@ UPS Desktop 2.0 (#1739), prepared 2026-12-18 after R12 closed. **Design and docu
 | R17 Gate 1B as a whole | Not approved |
 
 ## 2. Remaining sequence (one decision at a time)
+
+**Update 2026-12-18:**
+- Steps 1–3 are closed (D4, D5 and D6 ruled).
+- Step 4's corrected Home evidence (v4, three themes, five widths) is ready.
+- Steps 4 and 5 now run inside the [P5 package](P5_consistency_review_package.md): Part A cross-cutting rules first, then the per-area final visual approvals, with Home as V2.
+
 | Step | What | Preparation | Decision |
 |---|---|---|---|
 | **1. R13 · D4 franchise art authority** | Record that **R12-T4 answers the authority question** (Identity Studio; original logos preserved; never auto-recolored). Combined with the 2026-12-16 hybrid working direction, storage, MFL adopt-or-ignore sync and moderation move to Identity Studio | None. This is a confirmation, not a new choice | Confirm D4 is closed by T4 (yes / discuss) |

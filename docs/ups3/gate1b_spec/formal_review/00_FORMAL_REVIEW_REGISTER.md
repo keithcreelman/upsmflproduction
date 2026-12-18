@@ -40,7 +40,8 @@ Each package contains:
 | R10 | League | First pass done | **LG1–LG10 fully approved 2026-12-18; LG11 safeguards approved, league-rule questions deferred. League review CLOSED** ([R10 §4–§13](R10_league_package.md); P53). Owner-centric historical identity applies across UPS. **Owner display rule ruled 2026-12-18** (R10 §13.1): approved display names for signed-in members, public privacy rules unchanged, one verified ownership register, every earlier franchise name in the owner's career, never merged by franchise ID | Closed |
 | R11 | Utility pages and commissioner workspace | First pass done | **UT1–UT11 all ruled 2026-12-18. R11 design review CLOSED** ([R11 §3–§10](R11_utility_commissioner_package.md); P55). UT10: AI for verified members only, coordinated Desktop/Mobile/Discord rollout, $10 monthly owner pilot cap, one shared AI engine ([P4a §10](P4a_ai_workstream_integration.md)); not a launch prerequisite; no paid activation authorized | Closed |
 | R12 | Themes | Partly (High Contrast not started) | **T1–T6 fully approved 2026-12-18. R12 design review CLOSED** ([R12 §4–§10](R12_themes_package.md); P58). Three themes; dark-based High Contrast at 7:1; Match my device default; Vibrant/Plain on both surfaces; one UPS design system (built at Gate 1C); Identity Studio owns artwork; two-stage validation. **Material finding:** some live Mobile 2.0 High Contrast and Vibrant tokens fall below the thresholds (R12 §6 item 1) | Closed |
-| R13–R16 | D3, D4, D5, D6 | See Document 6 | **D3 ruled 2026-12-17 through R03-1.** D4 authority answered by R12-T4 (confirmation pending); **D5 open**; D6 design part settled by R08 AU3, rule part leaves Gate 1B. Sequence: [12_GATE1B_REMAINING_SEQUENCE.md](12_GATE1B_REMAINING_SEQUENCE.md) | Next |
+| R13–R16 | D3, D4, D5, D6 | See Document 6 | **All closed.** D3 ruled 2026-12-17 through R03-1. **D4, D5, D6 ruled 2026-12-18** (Doc 6): Identity Studio holds artwork authority, redesigns are opt-in, one identity record, MFL never overwritten; owner-approved art may be public, names shown normally to members, nothing owner-identifying to the public outside branding; D6 closed under AU3 (proxies confidential everywhere, including commissioner tools) | Closed |
+| P5 | Whole-product consistency review and final visual approval | — | **Inventory delivered 2026-12-18** ([P5 package](P5_consistency_review_package.md)): Part A CR1–CR12, Part B V1–V12, Part C return pass. Home v4 corrected study ready (three themes, five widths) | Next |
 | R17 | Gate 1B as a whole | — | **Not approved** | Last |
 
 ## 3. Gate 1A → Gate 1B capability cross-check (2026-12-17)
@@ -189,6 +190,12 @@ Design approval only. Record: [R03 §12.6](R03_front_office_package.md).
 | V6 Layout, themes, widths 1024–2560 | Fully approved |
 
 **The Front Office review is closed**: R03-1 to R03-7 are approved as design requirements. Record: [R03 §12.7](R03_front_office_package.md).
+
+**R13–R15 · Document 6 D4, D5, D6 (Keith, 2026-12-18): all fully approved and closed.**
+- **D4:** Identity Studio has artwork authority; owners control their own identity within league standards; redesigns are opt-in; MFL art stays until a replacement is approved; one identity record across Desktop, Mobile, Discord and Draft Night; historical branding preserved; MFL never overwritten automatically; storage, moderation, permissions and sync go to Identity Studio; all twelve redesigns are not a launch requirement.
+- **D5:** owner-approved art may be public, including names or likenesses, with no separate consent step; owner names and verified careers shown normally to members; the public gets nothing owner-identifying outside approved branding; earlier ownership rulings preserved.
+- **D6:** closed under AU3. Proxies stay confidential (including commissioner tools, reports, APIs and shared views); the allowance counts full proxy commitments once; one server calculation; unverified figures are never shown as executable; TEST ENV validates.
+- **Mobile contrast findings:** kept as separately reviewed Mobile 2.0 corrections. Never applied automatically through Desktop work.
 
 **R12 · Themes and shared visual design system (Keith, 2026-12-18): T1–T6 fully approved with ChatGPT's refinements; review CLOSED.**
 - **T1:** three themes; dark-based High Contrast; text ≥ 7:1; controls ≥ 3:1; never below Dark; color never the only cue; identical function.

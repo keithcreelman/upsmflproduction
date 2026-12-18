@@ -172,6 +172,15 @@ The existing fallbacks to a commissioner request were reconciled on 2026-12-16. 
 - One shared franchise identity across Desktop 2.0 and Mobile 2.0 is desirable, but there must be **no conflicting identities** and **no automatic overwrite of MFL settings**.
 - Authority, storage, moderation and permission details come back for review when the Franchise Appearance area is reached.
 
+**Ruling (Keith, 2026-12-18, R13): fully approved and closed.**
+- **Authority:** Identity Studio holds authority over franchise artwork and league branding.
+- **Owner control:** owners control their own team identities within approved league standards. Redesigns are opt-in.
+- **MFL artwork:** existing approved MFL artwork stays available until a replacement is separately approved.
+- **One identity record** across Desktop, Mobile, Discord and Draft Night. Historical branding is preserved.
+- **MFL artwork is never overwritten automatically.**
+- **Routed to Identity Studio:** storage, moderation, permissions and synchronization.
+- **Not a launch requirement:** completing all twelve redesigns.
+
 ---
 
 ## D5 · Pictures of people and names in franchise art on public pages
@@ -187,6 +196,14 @@ The existing fallbacks to a commissioner request were reconciled on 2026-12-16. 
 | C. Ban people and names entirely | Removes art owners chose; heavier moderation |
 
 **Recommendation: A.** Until Franchise Appearance exists, Desktop 2.0 uses ring marks only, and banners are not used on any public page.
+
+**Ruling (Keith, 2026-12-18, R14): fully approved and closed under a simplified policy.** This supersedes option A above.
+- **Artwork:** owner-approved franchise artwork may be shown publicly, including artwork with personal names or likenesses. The owner's approval of their team image is sufficient; there is **no separate artwork consent process**.
+- **Members:** owner names and verified career histories are shown normally to signed-in league members.
+- **Public visitors** receive no private personal information or owner-identifying records outside approved franchise branding.
+- **Earlier rulings preserved:** the historical ownership and franchise-name rulings (R10 LG5, §13.1) stand.
+- **Intent:** protect personal information from outsiders without restricting the league experience.
+- **Carried forward:** the R10 §13 protection that children's data, private messages and contact details are never shown anywhere was approved with LG5 and remains. It is a data protection, not a consent step.
 
 ---
 
@@ -209,6 +226,15 @@ Full analysis: [Appendix A](#appendix-a--maximum-bid-160k-vs-161k). **This is a 
 **Recommendation: a.** Then two separate changes, each with its own approval: a canon and rulebook edit, and an isolated server correction (exclude IR, show and enforce one number, never round a displayed bid up).
 
 **Keith's preliminary preference (2026-12-16), not a ruling:** the after-acquisition reading: reserve money only for the roster requirements that remain after the player being bid on is acquired. In the example, $161K appears logically correct, provided every other applicable constraint is satisfied. IR and taxi exclusions follow the established canon. **The rule decision stays separate from Desktop 2.0; no server or canon change is approved.** Keith also asked that four different limits never be conflated ([A.10](#a10-four-different-limits)) and that the historical finding be qualified ([A.7](#a7-historical-and-future-impact)).
+
+**Ruling (Keith, 2026-12-18, R15): fully approved and closed as a Desktop design decision under R08 AU3.**
+- **Bids:** current bids are public. Private proxy maximums stay confidential.
+- **Bidding allowance:** an owner's allowance counts their full active proxy commitments, without double counting.
+- **One authoritative server calculation** serves Desktop and Mobile. Each auction applies its own financial and roster restrictions.
+- **Unverified calculations** are never shown as a confirmed executable bid allowance.
+- **No competing proxy maximum is disclosed** through commissioner tools, reports, APIs or shared views.
+- **TEST ENV** keeps calculation validation and enforcement.
+- **The league-rule wording** (canon examples, IR in the 27) stays outside Desktop 2.0.
 
 ---
 

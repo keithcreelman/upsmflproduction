@@ -339,7 +339,7 @@ None is complete.
 |---|---|---|
 | C1 | One server spending figure including **private proxy exposure** and the roster reserve | M |
 | C2 | Proxy raise never double-counted; release on outbid or resolution | M |
-| C3 | No proxy, or anything derived from one, exposed to others or to routine commissioner tools | M (I: commissioner-key exposure) |
+| C3 | No proxy, or anything derived from one, exposed to others or to **any** commissioner tool, report, API or shared view (tightened by D6, R15, 2026-12-18) | M (I: commissioner-key exposure) |
 | C4 | Missing or stale salary never raises funds | M |
 
 **D. ERA**
@@ -471,3 +471,11 @@ The R08 Auctions design review is **closed**.
 - **Acceptance:** P51.
 - **AU9-Q resolved (Keith 2026-12-18, §6.1b):** there is no pre-auction reset. Any offseason cut of a player under contract blocks that franchise's FAA bid, apart from the two existing exceptions. The canon and enforcement corrections are routed to TEST ENV.
 - **Separately tracked:** P15, P31 and the unresolved P32 items.
+
+**D6 ruled (Keith, 2026-12-18, R15):** closed as a Desktop design decision under AU3.
+- The allowance counts the full active proxy commitments, without double counting, in one server calculation for Desktop and Mobile.
+- Unverified figures are never shown as an executable allowance.
+- No disclosure of competing proxy maximums through commissioner tools, reports, APIs or shared views (C3 tightened).
+- Validation and enforcement stay with TEST ENV.
+- **Effect on AU8:** the commissioner auction workspace shows no competing proxy maximum. If recovery or audit ever needs one, that returns to Keith.
+

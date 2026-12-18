@@ -432,7 +432,7 @@ On the phone app and Mobile 2.0, the same extension applies immediately, with a 
 | Permissions | Owner: own franchise only, proven from the session, never from the request. Commissioner: any franchise, recorded as acting for that franchise; can hide a version from public pages. Signed out: public versions only. |
 | History | Versions stamped by season; history pages show the art each franchise had **that season**. Past seasons seeded once from MFL's per-season exports. |
 | Audit | Every change records who, when, before and after. Owners see their own history. No IP addresses stored. |
-| Privacy | Originals stored privately; derivatives stripped of location and metadata. A version that contains a person or a name is shown to members only; public pages show the mark-only or text fallback. Never children's images on a public page. |
+| Privacy | Originals stored privately; derivatives stripped of location and metadata. A version that contains a person or a name is shown to members only; public pages show the mark-only or text fallback. Never children's images on a public page. **Superseded 2026-12-18 by D5 (R14):** owner-approved artwork, including names or likenesses, may be public; no separate artwork consent. Kept: originals private, metadata stripped, and never children's data (R10 §13). |
 | Storage | Not the public repository (git keeps images forever). A private storage bucket served through the server is the recommended option. |
 
 ### 11.3 Recommended authority (decision D4 in [Document 6](06_DECISIONS.md))

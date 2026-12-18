@@ -338,3 +338,5 @@ LG1–LG10 are fully approved, with ChatGPT's refinements. LG11's design safegua
 - **Keith's franchise-name example becomes P54 acceptance test 1.** It was not checked against the archive in this review; the register must reproduce it.
 - **Doc6 D5** (names and people in franchise art) stays separate.
 
+**Update (2026-12-18, D5 ruling, R14):** owner names and verified career histories are shown **normally** to signed-in members. My follow-through above ("where none is approved, the team-name label is used even for members") is superseded. Members see owner names by default. Public visitors see no owner-identifying records outside approved franchise branding, and approved branding may include names or likenesses.
+
