@@ -919,6 +919,53 @@ The study was reconciled against GV1 and GV1-Q1 to Q7 first: 21 rows were added 
 
 **Closed:** the V4 Game Day final visual review. **Next:** V6 Statistics, reconciled first.
 
+### A.13 · V6 Statistics: reconciled, then presented (2026-12-18)
+**Reconciliation.** Done before any evidence was made: 118 approved items, checked against the old Statistics and R06 studies and the direction-board frame. The sources were R06 ST1–ST7 and every later R06 section, P5 CR and VD, and the MV1, AV1 and GV1 cross-cutting rules. Players, Game Day and League were included where they touch Statistics.
+
+**Before:** 44 conform · 19 regressions · 20 omissions · 26 partial · 9 not shown (behavior only).
+
+**Regressions corrected:**
+- Elite / starter / dud tiers had been drawn as live columns. ST4 approved them as a direction only, so they now read "Not available"; Boom% and Bust% are unchanged.
+- Snap share and defensive opportunity now read "Source review" (ST6).
+- Points rank and PPG rank sit side by side.
+- "Regular season" is the default label; games are "MFL score weeks".
+- Saved views are browser-local and private, not "saved per owner".
+- Movers say signals, not causes.
+
+**Omissions drawn:**
+- secondary views under More views;
+- Records and Methods;
+- points per week;
+- starter scoring at its League › Franchises home;
+- freshness, empty, stale and unavailable states.
+
+**Still partial:**
+- table controls drawn, not working;
+- Watchlist round trip;
+- percentile columns;
+- the Points against, Schedule, Pace and ADP views;
+- the production-splits table;
+- 1440 and 2560 widths;
+- the loading state.
+
+**Data:**
+- MFL public exports read Fri Dec 18, 3:14 PM ET: 2026 and 2025 weekly scores through Week 14.
+- nflverse box scores from Dec 16; movers and waiver lenses computed Dec 16, with ownership re-read Dec 18.
+- The figures reproduce R06 and R04 exactly.
+- Since Dec 15, MFL changed 14 Week 14 scores and added 4 rows.
+
+**Open points (one at a time after SV1):**
+1. Whether the snap-based lenses launch before the source review (#1757).
+2. Boom% and Bust% values weren't captured.
+3. Auction path for seven other contract types (Not verified).
+4. Owner credit on records, pending League LG5.
+5. The server's "can you acquire him" answer (Not verified).
+6. A visible correction trail.
+
+| # | Decision | Recommendation | Status |
+|---|---|---|---|
+| **SV1** | Final visual approval of Statistics (V6) | Approve; the open points go one at a time | **Presented 2026-12-18** |
+
 ### A.9 · Remaining area inventory (after Home)
 | # | Area | Approved basis | Outstanding visual refinements | Evidence state | Influence |
 |---|---|---|---|---|---|
