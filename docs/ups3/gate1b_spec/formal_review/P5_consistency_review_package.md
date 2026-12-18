@@ -131,7 +131,7 @@ Classed as in the other checklists: **M** = mandatory at launch, **G** = Gate 1C
 | CR-A14 | Sentence case for navigation, tabs, controls, table headings, panel titles and status chips. Condensed display type only for titles, headlines, scores, clocks and event presentation | E, G | VD1, VD3 |
 | CR-A15 | Horizontal primary navigation, demonstrated at 1024, 1280, 1440, 1920 and 2560, with no overflow. Contextual sidebars only where justified (commissioner workspace). Mobile 2.0 unchanged | E, M | VD2 |
 | CR-A16 | The chosen fonts pass three checks before adoption: aligned figures measured in every face used for numbers, licenses verified from source, and download size and loading measured | G | VD3 |
-| CR-A17 | Needs You counts required obligations only. Optional alerts (outbid, news) are notifications | M | R02, UT2 |
+| CR-A17 | Needs You counts required obligations only, as one global count that is identical on every page at the same moment. Optional alerts (outbid, news) and unavailable checks are shown distinctly and not counted | M | R02, UT2 |
 | CR-A18 | Auction spending power shows private proxy exposure (AU3). Figures from incomplete data carry their bound ("at least", "upper bound") | M | R08 |
 
 **Studies needing substantial improvement (CR1 board, four studies re-read):**
@@ -145,7 +145,7 @@ Classed as in the other checklists: **M** = mandatory at launch, **G** = Gate 1C
 | # | Area | Refinements to apply | Evidence status |
 |---|---|---|---|
 | V1 | Navigation and shell | R01 header, N9 sequence; CR10 | Needs a corrected study (R12, R11 utility bar) |
-| **V2** | **Home** | R02-5 A–F (P13); CR1–CR12 | Corrected study v4 exists (three themes, five widths, private); **to be redrawn in the chosen direction** after VD1–VD3 |
+| **V2** | **Home** | R02-5 A–F (P13); CR1–CR12 | **Redrawn in the approved direction 2026-12-18 (14 frames); HV1 presented** (§A.8) |
 | V3 | Front Office | P19, P21, P23, P25, P29, P33 | Needs a corrected consolidated study |
 | V4 | Game Day | P39 | Needs a corrected study |
 | V5 | Players | P46 | Needs a corrected study |
@@ -225,7 +225,7 @@ These rulings set the design direction only. They are not final visual approval,
 | Market showed five tabs | R07 MK1: Free Agents · My Bids · Trade War Room · Results | **Confirmed regression; corrected** in every direction's Market frame |
 | Auction "held by my leading bids" used public high bids | R08 AU3: spending power counts the full exposure of private proxy maximums | **Confirmed; corrected.** The panel reads "Committed: my leading bids at my private maximums (at least)". The replay has public bids only, so the commitment is a minimum and available money an upper bound |
 | Replay figures lost their upper-bound label | R08 study: two salaries unrecoverable, counted $0; missing salary never raises available funds | **Confirmed; corrected.** The upper-bound label is restored in the clock band and the panel, naming both players |
-| Needs You counted 4 optional outbid alerts | R02 (Needs You = obligations) and UT2 (required vs optional notifications) | **Confirmed regression; corrected.** Needs You shows nothing required; outbids are marked "optional · not in Needs You". This supersedes the A.2 Needs You row, which wrongly called outbids required |
+| Needs You counted 4 optional outbid alerts | R02 (Needs You = obligations) and UT2 (required vs optional notifications) | **Confirmed regression; corrected.** Outbids are marked "optional · not in Needs You". At that moment Needs You shows 1: the one required obligation, a roster short of a legal lineup before Week 1 (LB 2, DB 2). That is the same item as Home frame 11, because Needs You is one global count (corrected 2026-12-18 when Home was reconciled). This supersedes the A.2 Needs You row, which wrongly called outbids required |
 | Artwork, typography, money and status labels | CR3–CR5, CR9; Identity Studio status | The RD pilot is relabeled "direction; artwork pending approval". Exact dollars are used for auction amounts. Year and status appear on every cap figure |
 
 ### A.6 · The UPS direction and typography comparison (presented 2026-12-18)
@@ -245,7 +245,7 @@ These rulings set the design direction only. They are not final visual approval,
 |---|---|---|---|---|
 | Aligned figures, display face | Yes | Yes | **No** (Oswald ignores tabular figures: "1111" 61 px vs "0000" 87 px at 40 px) | Yes |
 | Aligned figures, interface face | Yes | Yes | Yes | Yes |
-| Four table digits at 40 px | 84 px | 104 px (+23%) | 96 px (+14%) | 91 px (+8%) |
+| Four table digits at 40 px (digit width only; a whole table widens by less, since labels, padding and text columns don't change) | 84 px | 104 px (+23%) | 96 px (+14%) | 91 px (+8%) |
 | Latin download, two weights each | 61 KB | 94 KB | 54 KB | 90 KB |
 | Header at 1280 | Fits | Tight; the Home snapshot wraps | Fits | Fits |
 
@@ -256,7 +256,7 @@ These rulings set the design direction only. They are not final visual approval,
 
 | # | Decision | Recommendation | Status |
 |---|---|---|---|
-| **VD3-F** | Final font pairing | **A · Barlow Condensed + Barlow**, with D · Archivo as the fallback if Barlow fails the license or rendering checks. C fails the aligned-figures requirement; B is the widest and most generic | **Presented 2026-12-18; awaiting ChatGPT's challenge and Keith's ruling** |
+| VD3-F | Final font pairing | A · Barlow Condensed + Barlow, with D · Archivo as the fallback | **Fully approved 2026-12-18** (§A.7) |
 
 **Known weaknesses of the combined direction:**
 - The Almanac influence isn't shown yet: UPS Center and history get their own study.
@@ -266,7 +266,89 @@ These rulings set the design direction only. They are not final visual approval,
 - The commissioner sidebar isn't drawn.
 - Table behavior is drawn, not working.
 
+### A.7 · VD3-F ruling (Keith, 2026-12-18); the visual direction decisions are closed
+**Fully approved: Barlow Condensed + Barlow**, including ChatGPT's validation requirements.
+
+| Face | Used for |
+|---|---|
+| Barlow Condensed | Scores, clocks, prominent headlines and live-event presentation |
+| Barlow | Navigation, tables, financial figures, controls and general content |
+| Archivo | Approved fallback if Barlow fails technical validation |
+
+**Validation required before adoption** (CR-A16):
+- licensing and download performance;
+- rendering in Chrome and Safari;
+- numerical alignment, with stable live scores and clocks;
+- readability across three themes, five widths and both densities;
+- coordination with Identity Studio;
+- accessibility and contrast.
+
+Final sizes, weights and spacing remain subject to per-area visual review. No further typography exploration unless validation finds a material issue.
+
+**ChatGPT:**
+- It confirmed the combined direction is an improvement and that the four regressions are addressed.
+- It clarified that Inter's digits are 23% wider, which doesn't mean tables are 23% wider. Recorded: the measurement compares digit widths only.
+
+**The VD1–VD3 and VD3-F group is closed.** The combined Broadcast, Front Office and Almanac approach is preserved.
+
+### A.8 · V2 Home final visual review (presented 2026-12-18)
+**What was presented:**
+- The fourteen Home frames, from the Week 13 regular season through preseason, redrawn in the approved direction. They are in the same private review environment, with a 22-page PDF of screenshots.
+- Functions, order and content follow R02, so nothing functional is reopened.
+
+**Changes from v4:**
+- one carbon header with sentence-case navigation;
+- Barlow fonts and sentence-case section headings;
+- one context line instead of the hero band (CR1);
+- matchups no longer a card inside a card;
+- 3 px corners, and colored franchise rings removed.
+
+**Inherited defects corrected:**
+- **Frame 11:** money counts private maximums (AU3), the upper bound is restored, and a missing deadline label ("undefined") is fixed.
+- **Frame 12:** the Needs You count was 2 and is now 1, because an unavailable check is not a required obligation (CR-A17).
+
+**Cross-check:** at the same Jul 29 moment, Home showed 1 required item and the auction room showed 0. The auction frame now shows 1 (see §A.5).
+
+**Known weaknesses:**
+- Frames 1 and 2 mix later as-of tags in the snapshot.
+- Frame 5 is partial.
+- The data words "RELEASE" and "ADD" stay uppercase.
+- The Almanac influence on UPS Center is limited to the headline and deck.
+- **Not verified:** measured contrast, real Safari, T5, T2, and the twelve franchise identities.
+
+| # | Decision | Recommendation | Status |
+|---|---|---|---|
+| **HV1** | Final visual approval of Home (V2) in the approved direction | Approve, with the weaknesses above carried as refinements | **Presented 2026-12-18; awaiting ChatGPT's challenge and Keith's ruling** |
+
+### A.9 · Remaining area inventory (after Home)
+| # | Area | Approved basis | Outstanding visual refinements | Evidence state | Influence |
+|---|---|---|---|---|---|
+| V1 | Navigation and shell | R01; VD2; CR10 | Commissioner sidebar; More menu content; Live marker rules; header at 1024 with long franchise names | Header drawn on six screens; no dedicated study | — |
+| V3 | Front Office | R03-1 to R03-7 | P19, P21, P23, P25, P29, P33: preview season and years, subtotals, expanded groups, slide-over, Light gold contrast, full salary schedule | One screen in the comparison; needs Cap Plan, Contract Actions and slide-over | Front Office |
+| V4 | Game Day | R04 G1–G6 | P39: lineup editing, live freshness, Playoffs tab | One screen in the comparison | Broadcast |
+| V5 | Players | R05 PL1–PL7 | P46: profile, Browse, Compare, Watchlist | No study in the approved direction | Front Office |
+| V6 | Statistics | R06 ST1–ST7 | R06 §8 and §11: ranks, periods, benchmarks, participation states | One screen in the comparison | Front Office |
+| V7 | Market | R07 MK1–MK7 | Four tabs (corrected); My Bids, War Room and Results not drawn; "lot" removed | One screen in the comparison | Front Office |
+| V8 | Auctions (FAA, ERA) | R08 AU1–AU12 | Seven financial lines, live states, compliance groups, Prepare and Results tabs, ERA | One room screen in the comparison | Broadcast |
+| V9 | Rookie Draft and Draft Night | R09 RD1–RD14 | Three experiences, board readability, Round 6 Order Reveal | RD3 broadcast study predates the direction | Broadcast |
+| V10 | League (with UPS Center and history) | R10 LG1–LG11 | Reports Library, forecast, names by year, Championship and Hawktuah Bowl presentation | No study in the approved direction | Almanac for history |
+| V11 | Utilities and commissioner | R11 UT1–UT11 | Eight-section commissioner map, Calendar, Notifications, Settings, Help | No studies | Front Office (contextual sidebar) |
+| V12 | Franchise identity presentation | D4, D5, CR5 | Twelve identities in three themes; RD artwork pending | Fallback monograms only | — |
+
+**Proposed order after HV1** (one decision at a time):
+1. V3 Front Office;
+2. V7 Market and V8 Auctions;
+3. V4 Game Day;
+4. V6 Statistics;
+5. V5 Players;
+6. V9 Rookie Draft;
+7. V10 League;
+8. V11 Utilities;
+9. V1 shell consolidation;
+10. V12 when Identity Studio delivers.
+
 ## Next
-- **VD1–VD3 ruled 2026-12-18** (§A.5).
-- **VD3-F (final font pairing)** is presented with the updated comparison (§A.6). ChatGPT challenges it, then Keith rules.
+- **VD1–VD3 and VD3-F ruled 2026-12-18**; the visual direction group is closed (§A.5–§A.7).
+- **HV1 (Home final visual approval)** is presented (§A.8). ChatGPT challenges it, then Keith rules.
+- The remaining area inventory and proposed order are in §A.9.
 - **After VD1–VD3:** the consolidated review environment (§A.3), then the Part B area approvals in the chosen direction. Home v4 predates the direction, so it will be redrawn for V2.

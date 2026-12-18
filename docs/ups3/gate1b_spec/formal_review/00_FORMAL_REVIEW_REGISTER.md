@@ -41,7 +41,7 @@ Each package contains:
 | R11 | Utility pages and commissioner workspace | First pass done | **UT1–UT11 all ruled 2026-12-18. R11 design review CLOSED** ([R11 §3–§10](R11_utility_commissioner_package.md); P55). UT10: AI for verified members only, coordinated Desktop/Mobile/Discord rollout, $10 monthly owner pilot cap, one shared AI engine ([P4a §10](P4a_ai_workstream_integration.md)); not a launch prerequisite; no paid activation authorized | Closed |
 | R12 | Themes | Partly (High Contrast not started) | **T1–T6 fully approved 2026-12-18. R12 design review CLOSED** ([R12 §4–§10](R12_themes_package.md); P58). Three themes; dark-based High Contrast at 7:1; Match my device default; Vibrant/Plain on both surfaces; one UPS design system (built at Gate 1C); Identity Studio owns artwork; two-stage validation. **Material finding:** some live Mobile 2.0 High Contrast and Vibrant tokens fall below the thresholds (R12 §6 item 1) | Closed |
 | R13–R16 | D3, D4, D5, D6 | See Document 6 | **All closed.** D3 ruled 2026-12-17 through R03-1. **D4, D5, D6 ruled 2026-12-18** (Doc 6): Identity Studio holds artwork authority, redesigns are opt-in, one identity record, MFL never overwritten; owner-approved art may be public, names shown normally to members, nothing owner-identifying to the public outside branding; D6 closed under AU3 (proxies confidential everywhere, including commissioner tools) | Closed |
-| P5 | Whole-product consistency review and final visual approval | — | Inventory delivered 2026-12-18 ([P5 package](P5_consistency_review_package.md)). **CR1–CR12 fully approved 2026-12-18** (CR1 with its visual evidence reviewed; CR2–CR12 as conceptual standards, visual evidence pending, not complete). **VD1–VD3 fully approved 2026-12-18** (P5 §A.5: Broadcast primary, with Front Office and Almanac influences; horizontal navigation; typography framework). **VD3-F final font pairing presented 2026-12-18** (§A.6). Then the consolidated review environment (§A.3) and the V1–V12 area approvals | In progress |
+| P5 | Whole-product consistency review and final visual approval | — | Inventory delivered 2026-12-18 ([P5 package](P5_consistency_review_package.md)). **CR1–CR12 fully approved 2026-12-18** (CR1 with its visual evidence reviewed; CR2–CR12 as conceptual standards, visual evidence pending, not complete). **VD1–VD3 fully approved 2026-12-18** (P5 §A.5: Broadcast primary, with Front Office and Almanac influences; horizontal navigation; typography framework). **VD3-F fully approved 2026-12-18** (Barlow Condensed + Barlow; Archivo fallback; validation required); the visual direction group is closed. **HV1 Home final visual presented 2026-12-18** (§A.8); remaining area inventory in §A.9. Then the consolidated review environment (§A.3) and the V1–V12 area approvals | In progress |
 | R17 | Gate 1B as a whole | — | **Not approved** | Last |
 
 ## 3. Gate 1A → Gate 1B capability cross-check (2026-12-17)
@@ -215,6 +215,14 @@ Design approval only. Record: [R03 §12.6](R03_front_office_package.md).
   - the upper-bound labels;
   - Needs You counting only required obligations.
 - **Scope:** design direction only. Not final visual approval, Gate 1B closure, implementation, merge or deployment.
+
+**P5 · VD3-F final font pairing (Keith, 2026-12-18): fully approved.**
+- **Barlow Condensed:** scores, clocks, headlines and live events.
+- **Barlow:** navigation, tables, figures, controls and content.
+- **Archivo:** the approved fallback.
+- **Validation required:** license and performance, Chrome and Safari, numerical alignment, readability across themes, widths and densities, Identity Studio, and accessibility (CR-A16).
+- Final sizes, weights and spacing go to per-area review.
+- **The visual direction decision group (VD1–VD3, VD3-F) is closed.** Record: [P5 §A.7](P5_consistency_review_package.md).
 
 **R13–R15 · Document 6 D4, D5, D6 (Keith, 2026-12-18): all fully approved and closed.**
 - **D4:** Identity Studio has artwork authority; owners control their own identity within league standards; redesigns are opt-in; MFL art stays until a replacement is approved; one identity record across Desktop, Mobile, Discord and Draft Night; historical branding preserved; MFL never overwritten automatically; storage, moderation, permissions and sync go to Identity Studio; all twelve redesigns are not a launch requirement.

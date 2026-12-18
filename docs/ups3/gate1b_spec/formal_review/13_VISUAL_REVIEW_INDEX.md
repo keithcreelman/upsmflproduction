@@ -43,3 +43,6 @@ UPS Desktop 2.0 (#1739), prepared 2026-12-18 at Keith's request (R12-T6). This i
 - The same private page now leads with the **combined UPS direction** (VD1–VD3) and a **four-option typography comparison**. The original three directions stay as reference.
 - **New PDF of screenshots:** 28 pages, private.
 - The four ChatGPT regressions are corrected in every frame (P5 §A.5).
+- **2026-12-18:**
+  - The review environment now also holds **V2 Home: final visual review**: fourteen frames in the approved direction, with all themes and widths, plus a 22-page PDF.
+  - The auction frame's Needs You count is corrected to 1, matching Home.
