@@ -145,7 +145,7 @@ Classed as in the other checklists: **M** = mandatory at launch, **G** = Gate 1C
 | # | Area | Refinements to apply | Evidence status |
 |---|---|---|---|
 | V1 | Navigation and shell | R01 header, N9 sequence; CR10 | Needs a corrected study (R12, R11 utility bar) |
-| **V2** | **Home** | R02-5 A–F (P13); CR1–CR12 | **Redrawn in the approved direction 2026-12-18 (14 frames); HV1 presented** (§A.8) |
+| **V2** | **Home** | R02-5 A–F (P13); CR1–CR12 | **HV1 approved with refinements 2026-12-18** (§A.8a); HC1–HC5 applied; HR1–HR3 open |
 | V3 | Front Office | P19, P21, P23, P25, P29, P33 | Needs a corrected consolidated study |
 | V4 | Game Day | P39 | Needs a corrected study |
 | V5 | Players | P46 | Needs a corrected study |
@@ -318,7 +318,27 @@ Final sizes, weights and spacing remain subject to per-area visual review. No fu
 
 | # | Decision | Recommendation | Status |
 |---|---|---|---|
-| **HV1** | Final visual approval of Home (V2) in the approved direction | Approve, with the weaknesses above carried as refinements | **Presented 2026-12-18; awaiting ChatGPT's challenge and Keith's ruling** |
+| HV1 | Final visual approval of Home (V2) in the approved direction | Approve, with the weaknesses above carried as refinements | **Fully approved with refinements 2026-12-18** (§A.8a) |
+
+### A.8a · HV1 ruling (Keith, 2026-12-18)
+**Fully approved: Home's final visual foundation**, including ChatGPT's refinements. These are targeted refinements, not another Home redesign.
+
+| # | Required correction | Status in the review study (2026-12-18) |
+|---|---|---|
+| HC1 | Restore "provisional" on 2027 cap room until adjustments are reconciled | **Applied** in frames 1, 2, 4 and 8 |
+| HC2 | Reconcile 17 versus 18 expiring contracts against the authoritative source | **Reconciled.** MFL (checked Dec 18) has 17 Real Deal Creel contracts in their final year. The 18 came from the Dec 15 capture. Will Shipley was released Dec 15, and the three Dec 17 blind-bid swaps were one-for-one. Frame 8 now shows 17, tagged "MFL, Dec 17" |
+| HC3 | Checklist distinguishes required actions, optional decisions and automatic outcomes; Etienne's automatic return to auction is not an owner decision | **Applied** in frame 8: three optional items, one automatic, one required. Needs You counts 0 required |
+| HC4 | Historical replays use consistent as-of dates or prominently disclose mixed dates | **Applied** as disclosure in frames 1 and 2. The product rule stays: one server time per page (CR9) |
+| HC5 | Standardize terminology: Hawktuah Bowl, Rookie Draft › Prepare, transaction labels | **Applied**: "Hawktuah Bowl" replaces "Hawk Tuah bracket", "Prepare" replaces "Prep", and the pulse labels are sentence case (Add, Release, Trade) |
+
+| # | Visual refinement (carried to implementation review) | Status |
+|---|---|---|
+| HR1 | Strengthen UPS Center's editorial personality through the approved Almanac influence | Open |
+| HR2 | Reduce repetitive horizontal dividers; improve hierarchy | Open |
+| HR3 | Comfortable reading widths and purposeful spacing at wide desktop sizes | Open |
+| HR4 | Preserve seasonal adaptability, personalization, the Needs You hierarchy and the factual notification policy | Standing constraint |
+
+Accessibility, browser behavior, franchise artwork and functional implementation remain subject to their own validation stages.
 
 ### A.9 · Remaining area inventory (after Home)
 | # | Area | Approved basis | Outstanding visual refinements | Evidence state | Influence |
@@ -349,6 +369,7 @@ Final sizes, weights and spacing remain subject to per-area visual review. No fu
 
 ## Next
 - **VD1–VD3 and VD3-F ruled 2026-12-18**; the visual direction group is closed (§A.5–§A.7).
-- **HV1 (Home final visual approval)** is presented (§A.8). ChatGPT challenges it, then Keith rules.
+- **HV1 ruled 2026-12-18**: Home approved with refinements (§A.8a).
+- **V3 Front Office final visual review** is next.
 - The remaining area inventory and proposed order are in §A.9.
 - **After VD1–VD3:** the consolidated review environment (§A.3), then the Part B area approvals in the chosen direction. Home v4 predates the direction, so it will be redrawn for V2.
