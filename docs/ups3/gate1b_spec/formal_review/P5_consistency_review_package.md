@@ -392,7 +392,35 @@ Accessibility, browser behavior, franchise artwork and functional implementation
 
 | # | Decision | Recommendation | Status |
 |---|---|---|---|
-| **FV1** | Final visual approval of Front Office (V3) in the approved direction | Approve, with the weaknesses above carried as refinements | **Presented 2026-12-18; awaiting ChatGPT's challenge and Keith's ruling** |
+| FV1 | Final visual approval of Front Office (V3) in the approved direction | Approve, with the weaknesses above carried as refinements | **Partially approved 2026-12-18** (§A.10a); final approval withheld until R03 conformance is corrected |
+
+### A.10a · FV1 ruling (Keith, 2026-12-18): partially approved
+**Approved:** the Front Office visual foundation: typography, ledger-style presentation, navigation and overall direction.
+
+**Withheld:** final visual approval. Several screens conflict with the approved R03 rulings, because the study predated them. Mandatory corrections:
+
+| Ruling | Required correction |
+|---|---|
+| R03-1 | Restore direct execution from launch. Remove obsolete commissioner-request workflows for owner-authorized actions |
+| R03-2 | Restore choose-then-lock, private choices, league-visible finalized tags, official pricing safeguards and automatic deadline execution |
+| R03-3 | Restore the Adjustments & Penalties workspace, league-wide transparency of posted rulings, correction history, review requests and structured penalty records |
+| R03-4 | Restore one If Cut Now column, with server-priced future cut timing and financial impact details in the player panel |
+| R03-5 | Confirm every legacy Workbench capability is accounted for in its approved destination |
+| R03-6 | Restore Cap Plan › Offseason, private planning, scenario comparisons, planning-versus-execution safeguards and the approved privacy requirements |
+| R03-7 | Remove the obsolete My Requests tab and apply the approved financial, status, header and layout standards |
+
+**Standing rule:** unavailable or unverified records are never treated as confirmation that no records exist.
+
+**Data:** the corrected Dec 17 study figures are accepted for the design study ($281K counted, $19K room, active roster 29, 17 expiring, 2027 room provisional). They remain subject to the authoritative calculation and reconciliation requirements.
+
+**Visual refinements:**
+- Default the Display panel to closed.
+- Reduce the highlighting of expiring contracts.
+- Optimize column spacing at wide desktop sizes.
+- Use condensed type selectively.
+- Correct the purple background artifacts in the PDF's modal and slide-over frames.
+
+**Process correction (applies to every remaining area):** later formal rulings take precedence over earlier study designs, and a reskin of an outdated study is not sufficient. Before each area review is presented, its screens are reconciled against the area's complete set of approved decisions, and any omissions or regressions are identified first.
 
 ### A.9 · Remaining area inventory (after Home)
 | # | Area | Approved basis | Outstanding visual refinements | Evidence state | Influence |
@@ -424,6 +452,6 @@ Accessibility, browser behavior, franchise artwork and functional implementation
 ## Next
 - **VD1–VD3 and VD3-F ruled 2026-12-18**; the visual direction group is closed (§A.5–§A.7).
 - **HV1 ruled 2026-12-18**: Home approved with refinements (§A.8a).
-- **FV1 (Front Office final visual approval)** is presented (§A.10). ChatGPT challenges it, then Keith rules.
+- **FV1 partially approved 2026-12-18** (§A.10a). Front Office is being reconciled against R03-1 to R03-7 before re-presentation. Market and Auctions follow once Front Office is resolved.
 - The remaining area inventory and proposed order are in §A.9.
 - **After VD1–VD3:** the consolidated review environment (§A.3), then the Part B area approvals in the chosen direction. Home v4 predates the direction, so it will be redrawn for V2.
