@@ -1071,6 +1071,54 @@ The study was reconciled against SV1 and SV1-Q1..Q6 first: 33 rows were added to
 
 **Closed:** the V6 Statistics final visual review. **Next:** V5 Players, reconciled first.
 
+### A.14 · V5 Players: reconciled, then presented (2026-12-18)
+**Reconciliation.** Done before any evidence was made: 156 approved items. The sources were R05 PL1–PL7, §8–§14 and P40 (groups A–G), P44–P46, the #1756 profile defects, R10 LG5, and the cross-area rulings through SV1 (R06 §17).
+
+**Before:** 30 conform · 24 regressions · 44 omissions · 47 partial · 11 not shown (behavior only).
+
+**Regressions corrected:**
+- a fixed Needs You count;
+- "Free Agent Auction" in the navigation;
+- a permanently disabled News tab;
+- unsourced history lines;
+- uncleared headshots;
+- players with no MFL score shown as zero;
+- snap data before #1757 clears;
+- the #1756 defects.
+
+**Frames:** 15, plus 9 width and theme variants:
+- Browse;
+- free agents and presets;
+- profile Overview, Performance, Game log, Contract and History;
+- the full-page profile;
+- Compare (four players and two);
+- Watchlist and its privacy;
+- Injuries;
+- the blind-bid sheet;
+- the defects, states and identity fallbacks.
+
+**Still partial:**
+- the rookie prospect view (carried to V9);
+- the exact names of the eight acquisition states and the six injury scopes, which are not enumerated in the record;
+- the Front Office contract model;
+- contract history before 2025 (#1355);
+- table controls drawn, not working;
+- 1440 and 2560 widths and Mobile layouts;
+- P44 and P45 (parked);
+- two column sets;
+- practice participation (no source).
+
+**Data:**
+- MFL weekly scores read Fri Dec 18, 3:14 PM ET;
+- rosters, contracts and injuries read Dec 18, 1:53 PM ET;
+- trades and auctions from Dec 15;
+- nflverse from Dec 16;
+- Watchlist content is Sample.
+
+| # | Decision | Recommendation | Status |
+|---|---|---|---|
+| **PV1** | Final visual approval of Players (V5) | Approve; the open points go one at a time | **Presented 2026-12-18** |
+
 ### A.9 · Remaining area inventory (after Home)
 | # | Area | Approved basis | Outstanding visual refinements | Evidence state | Influence |
 |---|---|---|---|---|---|
