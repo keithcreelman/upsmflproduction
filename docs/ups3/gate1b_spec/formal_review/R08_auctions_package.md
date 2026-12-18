@@ -248,7 +248,7 @@ These rulings supersede §3 wherever they differ, notably AU3, AU4, AU8, AU9 and
 ## 6. Cross-check: contradictions and concerns
 | # | Item | Evidence | Result |
 |---|---|---|---|
-| 1 | **AU9 vs the pre-auction drop reset** | Canon §A2 (Keith 2026-04-27): drops within the pre-auction window, "the few days immediately before auction start, prior to roster lock", **reset** the prohibition, so the owner *can* bid. The 2026-05-18 machine rule encodes this as `cut.timestamp < FA_Auction_Cut_Deadline`. Keith's AU9 confirmation lists two exceptions and doesn't mention the reset. AU10 now sets the cutdown deadline at opening − 48 h | **Genuine open question for Keith (AU9-Q):** does the pre-auction reset still exist? If it does, when does the reset window **start**? The machine rule needs a boundary separate from the new cutdown deadline. Enforcement can't be built until this is answered. Raised once; it does not reopen AU9 |
+| 1 | **AU9 vs the pre-auction drop reset** | Canon §A2 (Keith 2026-04-27): drops within the pre-auction window, "the few days immediately before auction start, prior to roster lock", **reset** the prohibition, so the owner *can* bid. The 2026-05-18 machine rule encodes this as `cut.timestamp < FA_Auction_Cut_Deadline`. Keith's AU9 confirmation lists two exceptions and doesn't mention the reset. AU10 now sets the cutdown deadline at opening − 48 h | Raised once as AU9-Q (does the pre-auction reset still exist, and when does its window start?). **Resolved by Keith 2026-12-18 (§6.1b): there is no reset.** The canon and machine-rule corrections are routed to TEST ENV |
 | 2 | AU9 scope and expiry | Canon limits the restriction to the **FA Auction** ("cannot nominate or bid on them in the FA Auction"). No in-season waiver restriction exists | Recorded: FAA only, ending at the FAA close, matching "not extended to other transaction types". The ERA exception is consistent: an expired rookie isn't under contract entering the offseason |
 | 3 | AU10 vs canon | Canon lines 165 and 1361: the Auction Cut Deadline / Roster Lock is "3 days before" (Wednesday). Canon's penalty buckets (lines 670, 1067) are keyed to the "Roster Lock Date" | AU10 supersedes the 3-day text (canon cleanup). **Whether the penalty buckets' "Roster Lock Date" now means the 48-hour deadline is a P32 question.** Keith ruled AU10 does not change accounting, so P32 must record which boundary the buckets use |
 | 4 | AU3 vs current code | The budget view already reserves the **viewer's own** proxy maximum and shows everyone else's public bid only ("deliberately asymmetric, per the commish"). It is reconciled to MFL's allocated/available figures, after 2026-07-26 showed a $25K gap from hidden maximums | **Consistent.** Remaining: whether the **server's bid-refusal check** (D6) uses the same proxy-inclusive figure. That's a backend item |
@@ -284,6 +284,28 @@ Read literally against AU10, the machine rule exempts only cuts made after the c
 
 D4 (enforcement) stays blocked until this is answered.
 
+### 6.1b · AU9-Q ruling (Keith, 2026-12-18): resolved, no reset
+**Ruling:**
+- There is **no special pre-auction period and no reset exception.** The earlier interpretation was incorrect. That covers the v5 gloss (§6.1a source 2) and the machine rule's `cut.timestamp < FA_Auction_Cut_Deadline` condition (source 4).
+- **The rule:** a player who enters the offseason with one or more contract years remaining can't be bid on in the FAA by the franchise that later cuts him. This holds **whenever in the offseason the cut happens.**
+- **Exceptions (unchanged):**
+  - expired rookies;
+  - expired veterans who were tagged and then cut.
+- **Not reopened.** No other exception is created. Cut-penalty timing stays separately tracked under P32.
+
+**Corrections, routed to TEST ENV** (canon owner and enforcement build):
+1. **Canon §A2:** remove the "Pre-auction drop reset (Keith 2026-04-27)" bullet, or mark it superseded by this ruling.
+2. **Canon §A2 machine rule:** drop the `cut.timestamp < FA_Auction_Cut_Deadline` condition and the "pre-auction reset window" exemption. The block covers any offseason cut. The basis is the contract status entering the offseason (AU9).
+3. **Canon §A2:** "Commissioner-enforced (NOT MFL-enforced)" is stale. Under AU9, the server enforces at nomination and at bid.
+4. **Canon open item A2 #13** (the window length) closes, because no window exists.
+5. **Enforcement (D4):**
+   - The server checks at nomination and at bid, and the read-only cut-then-rebid block list, follow the corrected rule.
+   - The block list's current v1 approximation has the Cut Deadline unset, and its offseason window ends at the earlier of now and August 1. The build checks that approximation against "entering the offseason".
+
+**Not affected:** the separate tag-eligibility rule (canon, Keith 2026-06-07: an offseason drop of a tagged player before the FAA resets his tag eligibility). It governs tagging, not cut-then-rebid, and this ruling doesn't touch it. It's flagged so the canon edit doesn't conflate the two.
+
+**D4 status:** no longer blocked on a ruling. It remains a launch blocker for the build. No implementation is authorized.
+
 ## 7. P51: consolidated auction acceptance checklist
 **Classes:**
 - **M** = mandatory for the full launch;
@@ -309,7 +331,7 @@ None is complete.
 | B2 | Pre-submission checks (eligibility, money, restrictions, deadlines, cutdown eligibility) | M |
 | B3 | MFL read-back; no silent retry; "unconfirmed" as a first-class state | M (I: bid retry safety) |
 | B4 | Final-day waiver honored (D1) | M |
-| B5 | Cut-then-rebid enforced at nomination and bid (AU9) | M (I: AU9-Q) |
+| B5 | Cut-then-rebid enforced at nomination and bid, for any offseason cut (AU9; AU9-Q resolved 2026-12-18, §6.1b) | M |
 
 **C. Money (FAA)**
 
@@ -398,7 +420,7 @@ None is complete.
 
 ## 9. Launch blockers and dependencies (to TEST ENV)
 **Blockers:**
-- D1, D2, D3, D4 (with AU9-Q);
+- D1, D2, D3, D4 (AU9-Q resolved 2026-12-18; corrected rule in §6.1b);
 - desktop nominations off MFL's page;
 - the ERA $1K minimum and increment on the server;
 - bid retry safety;
@@ -419,7 +441,7 @@ None is complete.
 **Canon cleanups** (canon owner via TEST ENV):
 - the §4 list;
 - AU10 replaces the 3-day text;
-- AU9's wording;
+- AU9's wording, per §6.1b (remove the pre-auction reset; correct the machine rule; close open item A2 #13);
 - ERA increments and the clock once verified.
 
 ## 10. Visual refinements recorded for the whole-product review (P5)
@@ -447,5 +469,5 @@ No implementation, production change, deployment, calendar publication, canon ed
 The R08 Auctions design review is **closed**.
 - **Approved:** AU1–AU12.
 - **Acceptance:** P51.
-- **One league-rule follow-up for Keith: AU9-Q** (the pre-auction drop reset and its window start). It blocks only the enforcement build of cut-then-rebid, not the design closure.
+- **AU9-Q resolved (Keith 2026-12-18, §6.1b):** there is no pre-auction reset. Any offseason cut of a player under contract blocks that franchise's FAA bid, apart from the two existing exceptions. The canon and enforcement corrections are routed to TEST ENV.
 - **Separately tracked:** P15, P31 and the unresolved P32 items.

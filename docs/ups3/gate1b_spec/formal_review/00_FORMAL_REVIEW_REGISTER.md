@@ -35,8 +35,8 @@ Each package contains:
 | R05 | Players | Accepted subject to refinements | **PL1–PL7 fully approved 2026-12-17. Players review CLOSED** ([R05 §7–§15](R05_players_package.md); P40 checklist; parity matrix §11) | Closed |
 | R06 | Statistics | Accepted as the working foundation (V2) | **ST1–ST7 fully approved 2026-12-17. Statistics review CLOSED** ([R06 §8–§16](R06_statistics_package.md); P47; escalation §9.1) | Closed |
 | R07 | Market | Accepted as a working foundation (V2) | **MK1–MK7 and P10 fully approved 2026-12-17. Market review CLOSED** ([R07 §8–§17](R07_market_package.md); P48) | Closed |
-| R08 | Auctions (Free Agent Auction + Expired Rookie Auction) | FAA first pass done; ERA accepted as a working foundation | **AU1–AU12 fully approved 2026-12-17. Auctions design review CLOSED** ([R08 §5–§13](R08_auctions_package.md); P51; follow-up AU9-Q) | Closed |
-| R09 | Rookie Draft | First pass done; requirements recorded | **RD1–RD14 ruled 2026-12-17** ([R09 §4–§11](R09_rookie_draft_package.md); P52). Mandatory at launch: RD2 Console, RD4 owner picks, RD7 contracts. **Open:** RD3 detailed Draft Night design (visual proposal in preparation); RD11 league rule (league vote after the timing evidence and an isolated test demonstration) | Ruled; RD3 and RD11 follow-ups open |
+| R08 | Auctions (Free Agent Auction + Expired Rookie Auction) | FAA first pass done; ERA accepted as a working foundation | **AU1–AU12 fully approved 2026-12-17. Auctions design review CLOSED** ([R08 §5–§13](R08_auctions_package.md); P51). **AU9-Q resolved 2026-12-18: no pre-auction reset** (R08 §6.1b) | Closed |
+| R09 | Rookie Draft | First pass done; requirements recorded | **RD1–RD14 ruled 2026-12-17** ([R09 §4–§11](R09_rookie_draft_package.md); P52). Mandatory at launch: RD2 Console, RD4 owner picks, RD7 contracts. **RD3 Draft Night fully approved 2026-12-18** (R09 §12.10). **Open:** RD11 league rule (league vote after the timing evidence and an isolated test demonstration) | Ruled; RD11 follow-up open |
 | R10 | League | First pass done | **Decision inventory delivered 2026-12-17** ([R10](R10_league_package.md)): LG1–LG11, ruled one at a time | In review: LG1 |
 | R11 | Utility pages and commissioner workspace | First pass done | Not reviewed | To prepare |
 | R12 | Themes | Partly (High Contrast not started) | Not reviewed | To prepare |
@@ -190,6 +190,16 @@ Design approval only. Record: [R03 §12.6](R03_front_office_package.md).
 
 **The Front Office review is closed**: R03-1 to R03-7 are approved as design requirements. Record: [R03 §12.7](R03_front_office_package.md).
 
+**RD3 Draft Night and AU9-Q (Keith, 2026-12-18).**
+- **RD3-Q1 to Q6 fully approved,** and the detailed broadcast design is closed (R09 §12.10):
+  - standard presentation up to 45 s, compact 20–30 s in any round;
+  - validated owner hit rates kept separate from franchise history;
+  - a rights-cleared highlight library;
+  - a revocable read-only broadcast link;
+  - downtime content rotation instead of an intermission system;
+  - a factual official report kept apart from labeled editorial.
+- **AU9-Q resolved:** there is no pre-auction reset. Any offseason cut of a player under contract blocks that franchise's FAA bid; the two existing exceptions stand (R08 §6.1b). Canon and enforcement corrections go through TEST ENV.
+
 **R09 · Rookie Draft (Keith, 2026-12-17): RD1–RD14 ruled, with ChatGPT's refinements and Keith's directions.**
 - **Structure:** four tabs and three synchronized experiences (Owner Draft Room, Commissioner Console, Live Presentation).
 - **Mandatory at launch:**
@@ -212,7 +222,7 @@ Design approval only. Record: [R03 §12.6](R03_front_office_package.md).
   - AU11: no money or roster limits during the ERA; retention stays.
   - AU12: $1K increments and a 36-hour period, with MFL's clock verified.
 - **Terminology:** "lot" is removed from every owner-facing interface.
-- **Open follow-up:** AU9-Q.
+- **Follow-up AU9-Q:** resolved 2026-12-18 (no reset).
 
 **The Auctions design review is closed.** Record: [R08 §5–§13](R08_auctions_package.md).
 

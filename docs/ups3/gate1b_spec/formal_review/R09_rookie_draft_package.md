@@ -87,7 +87,7 @@ UPS Desktop 2.0 (#1739), Gate 1B formal review, 2026-12-17. **This package appro
 | RD14 | Canon: awarded for the current season's draft (held over if after it), and "cannot be traded until following season" | A league-rule intent question |
 
 ## 4. Ruling (Keith, 2026-12-17): RD1–RD14
-Twelve decisions are fully ruled. **RD3** (expanded direction approved; detailed broadcast design pending) and **RD11** (functionality and testing direction approved; the final league rule needs a league vote) stay open as follow-ups. These rulings supersede §1–§3 wherever they differ, notably RD2, RD3, RD5, RD11 and RD14.
+Twelve decisions were fully ruled on 2026-12-17. **RD3**'s detailed broadcast design was ruled on 2026-12-18 (§12.10), so RD3 is now fully approved. **RD11** (functionality and testing direction approved; the final league rule needs a league vote) stays open. These rulings supersede §1–§3 wherever they differ, notably RD2, RD3, RD5, RD11 and RD14.
 
 **What they do not authorize:** they are design decisions and explicitly stated league-rule rulings only. The one exception is a scoped, isolated RD11 test implementation routed through TEST ENV. Nothing else authorizes implementation, production changes, merging, deployment or transactions. Keith's full text governs; this table is the working summary.
 
@@ -95,7 +95,7 @@ Twelve decisions are fully ruled. **RD3** (expanded direction approved; detailed
 |---|---|---|
 | RD1 | Fully approved | **Tabs:** Prepare · Draft Room · Results · History.<br>**Three synchronized experiences:** Owner Draft Room, Commissioner Draft Console, full-screen Live Presentation.<br>**Reuse:** authoritative pick ownership, contract calculations and player profiles.<br>**Preserved:** year-round preparation and historical research |
 | RD2 | Fully approved. **Mandatory at launch** | **Designed around the real live draft:** the commissioner often enters a pick after the owner announces it verbally.<br>**Priorities:** rapid entry, accurate eligibility checks, verified pick ownership, MFL confirmation, correction and recovery.<br>**Owners don't separately approve** routine selections the commissioner enters for them |
-| RD3 | **Expanded direction approved; detailed broadcast design pending review** | **A professional UPS Draft Night production,** not a board on a TV.<br>**Content:**<br>- franchise-branded pick announcements;<br>- player headshots, biography, college and NFL draft information;<br>- position-specific production and combine statistics;<br>- about 20-second highlights from permitted or authorized sources;<br>- hit rates at the exact slot, plus the current owner's own draft hit rates (separate from franchise history);<br>- notable previous selections;<br>- pick acquisition and trade history;<br>- rookie salary and contract;<br>- positional trends, round recaps and a ticker;<br>- intermission content and post-draft reports;<br>- remote viewing.<br>**Commissioner broadcast controls:** preview, skip, replay, mute, manual or automatic.<br>**Investigations:** a curated pre-draft highlight library (source permissions, playback, fallback graphics). Hit-rate definitions need Advanced Analytics validation (position, scoring era, sample size, development time).<br>**Artwork** is coordinated with Identity Studio.<br>**Limits:** it never delays or interferes with the draft, and never shows private owner information.<br>**Final approval waits for the expanded visual proposal** |
+| RD3 | **Fully approved.** Expanded direction 2026-12-17; detailed broadcast design 2026-12-18 (§12.10) | **A professional UPS Draft Night production,** not a board on a TV.<br>**Content:**<br>- franchise-branded pick announcements;<br>- player headshots, biography, college and NFL draft information;<br>- position-specific production and combine statistics;<br>- about 20-second highlights from permitted or authorized sources;<br>- hit rates at the exact slot, plus the current owner's own draft hit rates (separate from franchise history);<br>- notable previous selections;<br>- pick acquisition and trade history;<br>- rookie salary and contract;<br>- positional trends, round recaps and a ticker;<br>- intermission content and post-draft reports;<br>- remote viewing.<br>**Commissioner broadcast controls:** preview, skip, replay, mute, manual or automatic.<br>**Investigations:** a curated pre-draft highlight library (source permissions, playback, fallback graphics). Hit-rate definitions need Advanced Analytics validation (position, scoring era, sample size, development time).<br>**Artwork** is coordinated with Identity Studio.<br>**Limits:** it never delays or interferes with the draft, and never shows private owner information.<br>**Final approval waited for the expanded visual proposal;** it was given 2026-12-18 (§12.10) |
 | RD4 | Fully approved. **Mandatory at launch** | **Owners pick directly** on Desktop and Mobile when eligible.<br>**Through TEST ENV:** the reported 1.01 issue and the authentication dependencies.<br>**No duplicate submissions** between owner and commissioner. **The draft advances only after MFL confirms the selection.**<br>**Round 6 eligibility (defensive players, kickers, punters) is preserved** |
 | RD5 | Fully approved | **A comprehensive scouting experience for every eligible position:**<br>- profiles, college production, combine results and comparisons;<br>- cleared external rankings;<br>- private rankings, tiers, notes, watchlists and queues;<br>- import and export, with original rankings preserved for post-draft analysis.<br>**Privacy:** private boards are inaccessible to the commissioner; cross-device sync meets the approved privacy requirements.<br>**No automatic picks from private queues** until the applicable rule is approved |
 | RD6 | Fully approved | **One authoritative pick record across UPS:** original franchise, current franchise, round and selection, confirmed vs provisional position, trade history, compensation status and restrictions.<br>**Historical ownership** at the time of each selection is preserved |
@@ -126,7 +126,7 @@ Twelve decisions are fully ruled. **RD3** (expanded direction approved; detailed
 | 7 | RD4: duplicate submissions | `/api/pick` has no idempotency or current-pick check (D5) | A launch blocker. One accepted submission per pick, whichever comes first. The second sees "already selected", and nothing is retried silently |
 | 8 | RD7 vs today | `/api/pick` doesn't stamp contracts. The repair has the D6 salary defect. Some text says "5th-year option" | Launch blockers D6 and the automatic stamp. The salary schedule in canon §A1 is the only source. Wording: "4th-year option" (#1748 and #1752 are tracked separately) |
 | 9 | RD9 vs today | A reverted pick's Discord post isn't corrected | "Draft changes" now covers a factual correction post. Routed |
-| 10 | **RD3: imagery and highlight rights** | Standing rule: league assets and player imagery aren't distributed publicly. Highlights must come from permitted sources | **Remote viewing needs league-only access.** Headshot and highlight sources are each rights-checked. Embedding from the uploader's own channel (start and end set) is the default. **Downloading or re-hosting clips isn't permitted** |
+| 10 | **RD3: imagery and highlight rights** | Standing rule: league assets and player imagery aren't distributed publicly. Highlights must come from permitted sources | **Remote viewing needs league-only access** (superseded by RD3-Q4, 2026-12-18: a revocable, event-specific, read-only link). Headshot and highlight sources are each rights-checked. Embedding from the uploader's own channel (start and end set) is the default. **Downloading or re-hosting clips isn't permitted** |
 | 11 | **RD3: the owner's own hit rate** | Franchise ≠ owner (standing rule). Owner tenure by franchise isn't a verified dataset | It needs a verified owner-tenure record. **It can't be inferred from franchise history.** Shown at league level only, never in public previews or the public repo. Advanced Analytics defines it |
 | 12 | RD12 vs canon | Canon line 130: Rounds 1–5 order from the bracket | Consistent. TEST ENV's historical check (2012–2026 original slot ownership) becomes **reconciliation**: any year that differs is recorded as it ran, with a note |
 | 13 | RD11: ChatGPT's preliminary 2026 timing numbers | From Keith's ruling: 72 selections; 69 intervals; median 2:25; p90 9:13 | **Being independently reproduced** from MFL timestamps, and expanded across all years with Discord evidence (§9). Intervals between recorded picks, not deliberation times |
@@ -162,11 +162,14 @@ Twelve decisions are fully ruled. **RD3** (expanded direction approved; detailed
 | H1 | Factual notifications as RD9, with preferences; no recommendations or private rankings | M |
 | H2 | Correction post when a pick is reverted | M |
 | I1 | Real-device testing, permission checks, sync and recovery; an end-to-end commissioner rehearsal | M |
-| J1 | Draft Night presentation: core (on the clock, reveal, contract, ticker, recap), never blocking the draft, no private data | G (RD3 detailed design) |
+| J1 | Draft Night presentation: core (on the clock, reveal, contract, ticker, recap), never blocking the draft, no private data | G (rights, Identity Studio artwork, TV testing; RD3 design ruled §12.10) |
 | J2 | Highlight library: sources, permissions, playback, fallback graphics | I |
 | J3 | Hit rates by slot and by owner: Advanced Analytics definitions; verified owner tenure | I |
-| J4 | Remote viewing restricted to the league | G (RD3) |
-| J5 | Broadcast controls: preview, skip, replay, mute, manual or automatic | G (RD3) |
+| J4 | Remote viewing: a revocable, event-specific, read-only broadcast link; transactions, private boards, administration and controls protected separately; fullscreen, casting, recovery and TV readability tested (RD3-Q4) | G (real-device TV testing) |
+| J5 | Broadcast controls: preview, skip, replay, mute, manual or automatic | G (with J1) |
+| J6 | Standard (up to 45 s) and compact (20–30 s) presentations in any round; broadcast timing never delays a pick or affects the clock (RD3-Q1) | G (with J1) |
+| J7 | Downtime content rotation with the current pick prominent; simple paused screen; no intermission system (RD3-Q5) | G (with J1) |
+| J8 | Official factual post-draft report kept apart from labeled editorial; personalized franchise recaps; no advice or speculative grades (RD3-Q6) | G (J3 benchmarks) |
 | K1 | Elapsed-time tracking and the RD11 staged flow, demonstrated in the isolated test build | G (league vote, then Keith's release go) |
 | K2 | Live countdown enforcement and auto-pick | G (league vote, then Keith's release go) |
 | L1 | Round 6 Order Reveal as a calendar event: unbiased server draw, recorded, published, rehearsal, no unauthorized rerun | M |
@@ -209,23 +212,30 @@ Twelve decisions are fully ruled. **RD3** (expanded direction approved; detailed
 ## 9. Follow-ups that stay open
 | Item | Status | Next |
 |---|---|---|
-| RD3 detailed Draft Night design | **Proposal ready (§12, frames F1–F9)** | Keith reviews; the final RD3 ruling |
+| RD3 detailed Draft Night design | **Ruled and closed 2026-12-18 (§12.10)** | Dependencies only: rights, hit-rate validation, Identity Studio, TV testing |
 | RD11 historical timing investigation | **Done (§13)**: 2018–2026; 2026 preliminary figures reproduced | The league-vote proposal, after the demonstration |
 | RD11 isolated test build | Routed to TEST ENV | A demonstration owners can open on desktop and phone |
 | RD11 league-vote proposal | Not started; waits for the evidence and the demonstration | Draft for Keith |
-| AU9-Q (from R08) | The exact 2026-04-27 text has been traced (R08 §6.1, update) | Keith's answer |
+| AU9-Q (from R08) | **Resolved 2026-12-18 (R08 §6.1b): no pre-auction reset** | Canon and enforcement corrections via TEST ENV |
 
 ## 10. Visual refinements recorded for the whole-product review (P5)
 - The Draft Room shows **elapsed time, not a countdown,** until RD11 passes.
 - Round 6 labels say "IDP, K, P" (or "defense, kickers, punters"), never "IDP only".
 - "4th-year option" everywhere.
 - Draft Night and the Round 6 reveal share one broadcast visual system with Identity Studio.
+- **From the RD3 ruling (2026-12-18):**
+  - the current pick stays prominent during downtime rotation;
+  - there is no separate intermission mode;
+  - compact and standard presentations share one layout;
+  - every clip carries source attribution;
+  - fallback graphics match the clip frame;
+  - the official report and editorial coverage are visibly labeled apart.
 
 ## 11. Status
-**RD1–RD14 are recorded.** R09 stays open **only** for the RD3 detailed design and the RD11 league rule; neither blocks the next area. The R10 League inventory is next. P15, P31 and P32 stay tracked separately. PR #1754 stays an unmerged draft.
+**RD1–RD14 are recorded, and RD3 is fully approved (2026-12-18, §12.10).** R09 stays open **only** for the RD11 league rule (the timing research, the isolated demonstration and the vote), which doesn't block the next area. The R10 League inventory is next. P15, P31 and P32 stay tracked separately. PR #1754 stays an unmerged draft.
 
 ## 12. RD3 · UPS Draft Night: expanded broadcast proposal (for the final RD3 ruling)
-Status: **expanded direction approved 2026-12-17; detailed broadcast design pending Keith's review.** This section proposes the design and approves nothing. The private visual study (frames F1–F9, sample data only) is held with the R09 private materials.
+Status: **expanded direction approved 2026-12-17; detailed broadcast design approved 2026-12-18 (§12.10 governs where it differs from this proposal).** The private visual study (frames F1–F9, sample data only) is held with the R09 private materials.
 
 ### 12.1 · Design rules (non-negotiable)
 1. **The show never delays the draft.**
@@ -318,7 +328,7 @@ Between rounds: an intermission card (F1) with a show countdown set by the commi
 - **RD8:** rehearsal.
 - **RD11:** clock display stays elapsed-only until ruled.
 
-### 12.8 · Open questions for Keith
+### 12.8 · Open questions for Keith (answered 2026-12-18; see §12.10)
 1. Automatic-mode cap per pick: is **45 s** right, and should Round 6 picks get a shorter package, such as a reveal only?
 2. Should the current owner's hit rate appear on the shared TV at all, or only on that franchise's own screens? It's a league-visible comparison of a person's record.
 3. Highlights: are only official school, conference and league uploads OK, or are other channels allowed if embedding is permitted?
@@ -343,6 +353,28 @@ Between rounds: an intermission card (F1) with a show countdown set by the commi
 - F7 Post-draft report
 - F8 Commissioner broadcast controls
 - F9 Remote viewer on a phone
+
+### 12.10 · Final RD3 ruling (Keith, 2026-12-18): Q1–Q6 fully approved; detailed broadcast design closed
+These approve design requirements only. **They do not authorize** production changes, merging or deployment. Keith's full text governs; this table is the working summary.
+
+| # | Ruling |
+|---|---|
+| RD3-Q1 Presentation timing | **Standard:** up to **45 s**, including a highlight segment of about 20 s.<br>**Compact:** 20–30 s, optional, available in any round.<br>**No mandatory shorter Round 6 package** (supersedes my §12.8 suggestion).<br>The commissioner can skip and replay segments.<br>Broadcast timing **never delays a selection or affects the draft clock** |
+| RD3-Q2 Owner performance | **Factual owner hit rates:** career, by round and by position.<br>**Shown alongside:** league benchmarks and historical results at the pick position.<br>**Kept separate** from franchise history.<br>**Advanced Analytics validates:** the definitions, sample sizes, scoring-era adjustments and development time.<br>The same calculations are reused in Rookie Draft History |
+| RD3-Q3 Highlights | **A curated, rights-cleared library, by priority:**<br>1. Official college, conference and NFL channels.<br>2. Authorized sports broadcasters.<br>3. Independent creators with verified permission.<br>**It includes:** commissioner preview, source attribution, selected segment timestamps, pre-event playback testing and fallback graphics.<br>**Investigate** automating the annual prospect-highlight discovery.<br>**Embedding permission is not** permission to download, edit or rehost footage |
+| RD3-Q4 Remote viewing | **A revocable, event-specific, shareable read-only broadcast link,** suited to TVs and remote viewers (supersedes "restricted to the league").<br>**Protected separately:** owner transactions, private boards, commissioner administration and broadcast controls.<br>**Tested:** fullscreen, casting, connection recovery and TV readability |
+| RD3-Q5 Contextual content | UPS doesn't usually take scheduled breaks, so there's **no dedicated intermission system** (supersedes frame F1 as a separate mode).<br>**During natural downtime** (a franchise is deciding or actively shopping), the broadcast rotates league history, franchise achievements, draft statistics and UPS Center content.<br>The **current pick stays prominent.** A simple paused screen covers unexpected interruptions.<br>The content is reused before and after the draft |
+| RD3-Q6 Post-draft reporting | **The official report is factual:** confirmed selections, acquisitions, rookie contract commitments, positional distributions and validated historical benchmarks.<br>**Editorial coverage** in UPS Wire and UPS Center is clearly labeled and may add richer storytelling: surprises, notable trades, franchise tendencies, historical comparisons.<br>**Personalized franchise recaps** are included.<br>**Not included:** prescriptive management advice, or speculative grades presented as outcomes.<br>**Retrospective evaluations** use validated metrics once enough time has passed |
+
+**Dependencies kept explicit:**
+- **Image and video rights:** headshots, highlights and external data (J2).
+- **Hit-rate validation:** Advanced Analytics (#1759), plus verified owner tenure (J3).
+- **Identity Studio artwork** (#1761).
+- **Real-device TV testing:** fullscreen, casting and recovery (J4).
+
+**Kept separate:** RD11 (the timing research, the isolated demonstration and the league vote) and the P52 launch requirements.
+
+**Status:** the RD3 detailed broadcast design decision is **closed**.
 
 ## 13. RD11 historical timing investigation (aggregates only)
 **Source:** MFL draft results, read-only, with each pick's entry timestamp and MFL comment. Long gaps were classified using MFL trade records and the league Discord export.
