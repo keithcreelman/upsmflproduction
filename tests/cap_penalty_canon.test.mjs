@@ -126,5 +126,29 @@ const kOpts = {dropDateIso:'2026-10-16T12:00:00Z', season:'2026', completedPayab
 t('permanent: $4,779', _computeDropPenalty({...kyle,taxiCut:cut({used:1,permanent:true})},kOpts).penalty, 4779);
 t('if he were still eligible it would be $0', _computeDropPenalty({...kyle,taxiCut:cut({used:1})},kOpts).penalty, 0);
 
+console.log('\n-- the rulebook\'s in-season examples (§6.C3 / C4) are what the calculation charges (weekly earning) --');
+const canon = fs.readFileSync('docs/league_context_v1.md','utf8');
+const c4 = canon.slice(canon.indexOf('### C4. Worked examples'), canon.indexOf('### C5.', canon.indexOf('### C4. Worked examples')));
+const part = (id) => { const i = c4.indexOf('**'+id+':'); const j = c4.indexOf('**C4.', i+4); return c4.slice(i, j < 0 ? undefined : j); };
+const deal=(contractStatus,salary,contractInfo,cy)=>({contractStatus,salary,contractInfo,contractYear:String(cy)});
+const price=(d,weeks,acquisitionWeek)=>_computeDropPenalty(d,{season:2026,dropDateIso:'2026-10-15',completedPayableWeeks:weeks,acquisitionWeek}).penalty;
+const usd=(n)=>'$'+n.toLocaleString('en-US');
+const examples=[
+  ['C4.2', deal('Veteran',30000,'CL 3| TCV 90K| AAV 30K| Y1-30K, Y2-30K, Y3-30K',3), 5, undefined, 58676],
+  ['C4.4', deal('Veteran',20000,'CL 1| TCV 20K| AAV 20K| Y1-20K',1), 12, undefined, 882],
+  ['C4.5', deal('Rookie',15000,'CL 3| TCV 45K| AAV 15K| Y1-15K, Y2-15K, Y3-15K',2), 5, undefined, 14338],
+  ['C4.7', deal('WW',25000,'CL 1| TCV 25K| AAV 25K| Y1-25K',1), 8, 5, 11058],
+  ['C4.10', deal('Tag',30000,'CL 1| TCV 30K| AAV 30K| Y1-30K',1), 5, undefined, 13676],
+];
+for (const [id,d,weeks,acq,want] of examples) {
+  t(id+': calculation', price(d,weeks,acq), want);
+  t(id+': rulebook prints that figure', part(id).includes('**'+usd(want)+'**'), true);
+}
+t('no monthly buckets left in §6.C4', /Oct bucket|[–-]season-end bucket|10\/31 bucket|25% × |calendar month is what matters/.test(c4), false);
+for (const [k,pick,last,weeks,want] of [[25,5,9,5,9135],[25,9,12,4,7639],[50,1,8,8,13971]]) {
+  t('C3 table W'+pick+' pickup, after W'+last+': calculation', price(deal('WW',k*1000,'CL 1| TCV '+k+'K| AAV '+k+'K| Y1-'+k+'K',1),last,pick), want);
+  t('  table row prints '+weeks+' weeks and that figure', canon.includes('| WW $'+k+'K, Week '+pick+' pickup | Week '+last+' ('+weeks+' weeks active) |') && canon.includes('**'+usd(want)+'** |'), true);
+}
+
 console.log('\n'+(fail? 'FAILURES: '+fail : 'ALL '+pass+' PASS'));
 process.exit(fail?1:0);
