@@ -320,7 +320,7 @@ Forfeited picks also appear in Draft Picks. Only the owner's own rulings are sho
 1. Every row in §4 has a home or a recorded decision, and nothing is removed.
 2. Every money figure names its source: server, rule-based estimate, or sample. Estimates are labeled.
 3. Every preview is anchored on the action's season, and the full schedule is available.
-4. The five outcome states appear in words, in the sheet, My requests and the row tag.
+4. The five outcome states (FV1-Q1: Applied, Not confirmed, Not changed, Held for commissioner, Declined) appear in words in the action sheet and the row tag. Contract Actions shows the immediate result, and Activity & History keeps the durable record (FV1-Q3, 2026-12-18). There is no My requests tab, under any name.
 5. Every owner contract action is designed as direct execution (R03-1 ruling). "Recorded for commissioner" appears only for named exceptions. No silent conversion.
 6. Commissioner "view as" has no owner action buttons. Commissioner actions require a reason.
 7. One as-of date per frame.
@@ -1486,3 +1486,24 @@ All seven decision groups (R03-1 to R03-7) are approved as **design requirements
 - **Operational dependencies with TEST ENV:** P22, P24, P26, P28, P30, P31, P32.
 
 Nothing is implemented, verified, previewed or released. Settled Front Office decisions reopen only on new material evidence.
+
+#### 12.7.4 FV1 final visual clarifications (Keith, 2026-12-18; recorded in P5 §A.10c)
+- **FV1-Q1, outcome terminology:**
+  - Applied: the exact transaction is confirmed in MFL.
+  - Not confirmed: the outcome is still uncertain.
+  - Not changed: it is confirmed that no change occurred.
+  - Held for commissioner: an explicitly authorized commissioner exception only.
+  - Declined: the commissioner rejected an authorized exception.
+  - Ordinary owner actions refused by the server are never presented as commissioner decisions. An unconfirmed action may raise a commissioner reconciliation alert, but it never becomes an approval request. Duplicate-submission protection and reconciliation safeguards are preserved.
+- **FV1-Q2, If cut now:**
+  - Visible by default in the standard roster view; owners can hide it, and the preference is kept.
+  - Included in the relevant financial quick views.
+  - Names the affected cap year and uses server pricing.
+  - Detailed future-cut timing and the net impact stay in the player panel.
+  - Unavailable pricing is never shown as $0.
+- **FV1-Q3, results and history:**
+  - Contract Actions shows the immediate result of an owner action.
+  - Activity & History keeps the durable record: exact terms, date, confirmation status and reason.
+  - Pending and unconfirmed outcomes stay easy to reach.
+  - Unlocked tag choices stay private.
+  - My requests is never recreated under another name.

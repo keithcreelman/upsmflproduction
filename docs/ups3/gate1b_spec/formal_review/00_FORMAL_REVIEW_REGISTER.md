@@ -41,7 +41,7 @@ Each package contains:
 | R11 | Utility pages and commissioner workspace | First pass done | **UT1–UT11 all ruled 2026-12-18. R11 design review CLOSED** ([R11 §3–§10](R11_utility_commissioner_package.md); P55). UT10: AI for verified members only, coordinated Desktop/Mobile/Discord rollout, $10 monthly owner pilot cap, one shared AI engine ([P4a §10](P4a_ai_workstream_integration.md)); not a launch prerequisite; no paid activation authorized | Closed |
 | R12 | Themes | Partly (High Contrast not started) | **T1–T6 fully approved 2026-12-18. R12 design review CLOSED** ([R12 §4–§10](R12_themes_package.md); P58). Three themes; dark-based High Contrast at 7:1; Match my device default; Vibrant/Plain on both surfaces; one UPS design system (built at Gate 1C); Identity Studio owns artwork; two-stage validation. **Material finding:** some live Mobile 2.0 High Contrast and Vibrant tokens fall below the thresholds (R12 §6 item 1) | Closed |
 | R13–R16 | D3, D4, D5, D6 | See Document 6 | **All closed.** D3 ruled 2026-12-17 through R03-1. **D4, D5, D6 ruled 2026-12-18** (Doc 6): Identity Studio holds artwork authority, redesigns are opt-in, one identity record, MFL never overwritten; owner-approved art may be public, names shown normally to members, nothing owner-identifying to the public outside branding; D6 closed under AU3 (proxies confidential everywhere, including commissioner tools) | Closed |
-| P5 | Whole-product consistency review and final visual approval | — | Inventory delivered 2026-12-18 ([P5 package](P5_consistency_review_package.md)). **CR1–CR12 fully approved 2026-12-18** (CR1 with its visual evidence reviewed; CR2–CR12 as conceptual standards, visual evidence pending, not complete). **VD1–VD3 fully approved 2026-12-18** (P5 §A.5: Broadcast primary, with Front Office and Almanac influences; horizontal navigation; typography framework). **VD3-F fully approved 2026-12-18** (Barlow Condensed + Barlow; Archivo fallback; validation required); the visual direction group is closed. **HV1 Home approved with refinements 2026-12-18** (§A.8a); **FV1 Front Office partially approved 2026-12-18** (§A.10a; R03 conformance corrections pending); data capture finding §A.8b; remaining area inventory in §A.9. Then the consolidated review environment (§A.3) and the V1–V12 area approvals | In progress |
+| P5 | Whole-product consistency review and final visual approval | — | Inventory delivered 2026-12-18 ([P5 package](P5_consistency_review_package.md)). **CR1–CR12 fully approved 2026-12-18** (CR1 with its visual evidence reviewed; CR2–CR12 as conceptual standards, visual evidence pending, not complete). **VD1–VD3 fully approved 2026-12-18** (P5 §A.5: Broadcast primary, with Front Office and Almanac influences; horizontal navigation; typography framework). **VD3-F fully approved 2026-12-18** (Barlow Condensed + Barlow; Archivo fallback; validation required); the visual direction group is closed. **HV1 Home approved with refinements 2026-12-18** (§A.8a); **FV1 Front Office fully approved 2026-12-18** (§A.10c; FV1-Q1 to Q3 approved; FR1–FR5 tracked); V7 Market and V8 Auctions next; data capture finding §A.8b; remaining area inventory in §A.9. Then the consolidated review environment (§A.3) and the V1–V12 area approvals | In progress |
 | R17 | Gate 1B as a whole | — | **Not approved** | Last |
 
 ## 3. Gate 1A → Gate 1B capability cross-check (2026-12-17)
@@ -215,6 +215,13 @@ Design approval only. Record: [R03 §12.6](R03_front_office_package.md).
   - the upper-bound labels;
   - Needs You counting only required obligations.
 - **Scope:** design direction only. Not final visual approval, Gate 1B closure, implementation, merge or deployment.
+
+**P5 · FV1 final (Keith, 2026-12-18): fully approved with refinements.**
+- **FV1-Q1:** five outcome states, with Declined reserved for commissioner exceptions.
+- **FV1-Q2:** If cut now visible by default, and the owner can hide it.
+- **FV1-Q3:** the immediate result appears in Contract Actions; the durable record is kept in Activity & History; My requests is never recreated.
+- **Refinements FR1–FR5:** tracked.
+- **The Front Office visual review is closed.** Record: [P5 §A.10c](P5_consistency_review_package.md); [R03 §12.7.4](R03_front_office_package.md).
 
 **P5 · FV1 Front Office final visual (Keith, 2026-12-18): partially approved.**
 - The visual foundation is approved: typography, ledger presentation, navigation and direction.

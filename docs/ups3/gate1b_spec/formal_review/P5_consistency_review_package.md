@@ -392,7 +392,7 @@ Accessibility, browser behavior, franchise artwork and functional implementation
 
 | # | Decision | Recommendation | Status |
 |---|---|---|---|
-| FV1 | Final visual approval of Front Office (V3) in the approved direction | Approve, with the weaknesses above carried as refinements | **Partially approved 2026-12-18** (§A.10a); final approval withheld until R03 conformance is corrected |
+| FV1 | Final visual approval of Front Office (V3) in the approved direction | Approve, with the weaknesses above carried as refinements | **Fully approved 2026-12-18** (§A.10c), after partial approval (§A.10a) and R03 reconciliation (§A.10b) |
 
 ### A.10a · FV1 ruling (Keith, 2026-12-18): partially approved
 **Approved:** the Front Office visual foundation: typography, ledger-style presentation, navigation and overall direction.
@@ -465,6 +465,21 @@ Accessibility, browser behavior, franchise artwork and functional implementation
 
 **Status:** FV1 re-presented for final visual approval (private environment page plus a 22-page PDF).
 
+### A.10c · FV1 final ruling (Keith, 2026-12-18): fully approved; Front Office visual review closed
+**FV1 is fully approved, with ChatGPT's refinements.** FV1-Q1 (outcome terminology), FV1-Q2 (If cut now visible by default, owner can hide it) and FV1-Q3 (results in Contract Actions, durable record in Activity & History) are also fully approved; they are recorded in R03 §12.7.4, and acceptance item 4 is corrected.
+
+**Tracked refinements (carried to implementation; none authorized for removal):**
+
+| # | Refinement |
+|---|---|
+| FR1 | Unconfirmed transactions stay Not confirmed. They may raise a commissioner reconciliation alert, never an approval request |
+| FR2 | The Cap Plan comparison shows contract salaries and penalties separately; their combined impact belongs in the cap calculation |
+| FR3 | Roster construction (R03-6, drawn only in part) stays a tracked requirement |
+| FR4 | Four Workbench capabilities not drawn in the study stay tracked requirements: Compare teams, scoring history, byes, and Cap Plan › Seasons |
+| FR5 | If cut now is visible by default in the standard roster view (the study drew it off; FV1-Q2 governs) |
+
+**The Front Office visual review is closed.** Next: V7 Market and V8 Auctions, reconciled against every approved R07 and R08 ruling before presentation.
+
 ### A.9 · Remaining area inventory (after Home)
 | # | Area | Approved basis | Outstanding visual refinements | Evidence state | Influence |
 |---|---|---|---|---|---|
@@ -495,6 +510,6 @@ Accessibility, browser behavior, franchise artwork and functional implementation
 ## Next
 - **VD1–VD3 and VD3-F ruled 2026-12-18**; the visual direction group is closed (§A.5–§A.7).
 - **HV1 ruled 2026-12-18**: Home approved with refinements (§A.8a).
-- **FV1 partially approved 2026-12-18** (§A.10a). Front Office reconciled against R03-1 to R03-7 and re-presented (§A.10b). Market and Auctions follow once Front Office is resolved.
+- **FV1 partially approved 2026-12-18** (§A.10a). Front Office fully approved (§A.10c); the visual review is closed. V7 Market and V8 Auctions are next, reconciled against R07 and R08 first. Market and Auctions follow once Front Office is resolved.
 - The remaining area inventory and proposed order are in §A.9.
 - **After VD1–VD3:** the consolidated review environment (§A.3), then the Part B area approvals in the chosen direction. Home v4 predates the direction, so it will be redrawn for V2.
