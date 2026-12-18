@@ -1,6 +1,6 @@
 # R10 · League: formal review package (decision inventory)
 
-UPS Desktop 2.0 (#1739), Gate 1B formal review, 2026-12-17. **Ruled 2026-12-18 (§4) and closed (§11).** §1–§3 are the original inventory and recommendations, superseded where §4 differs. No implementation, merging, deployment or canon edit is authorized. PR #1754 stays unmerged.
+UPS Desktop 2.0 (#1739), Gate 1B formal review, 2026-12-17. **Ruled 2026-12-18 (§4) and closed (§11); the owner display rule (§13) was ruled 2026-12-18 (§13.1).** §1–§3 are the original inventory and recommendations, superseded where §4 differs. No implementation, merging, deployment or canon edit is authorized. PR #1754 stays unmerged.
 
 **Process:** decisions are ruled **one at a time, in order** (LG1 → LG11). Each is answered "Fully approve", "Partially approve" (with comments), "Discuss further", or "Defer / parking lot". The ChatGPT slot is reconciled whenever Keith supplies it.
 
@@ -321,3 +321,20 @@ LG1–LG10 are fully approved, with ChatGPT's refinements. LG11's design safegua
   - **Children's data, private messages and contact details** are never shown anywhere.
 - **Effect:** this answers #1619 D-6. Doc6 D5 (art) stays separate.
 - **Ruling needed:** approve the members-only owner names with public team-name labels, or choose another display.
+
+### 13.1 Ruling (Keith, 2026-12-18): fully approved
+- **Display:**
+  - signed-in league members may see **approved owner display names**;
+  - public pages and shareable broadcasts stay under the established privacy requirements (team name of that year, "Current owner" or "Former owner (years)" labels, no names).
+- **One verified historical ownership register** (P54).
+- **Every previous franchise name** associated with an owner is recorded with its seasons and belongs in that owner's career history. Keith's example: two franchise names, one of them the current name of franchise 0007, both belong to one owner's career. The owner is not named in this public document.
+- **Career accomplishments are aggregated per owner** across team-name and franchise-ID changes. **Different owners' records are never combined** just because they held the same MFL franchise ID.
+- **Historical franchise names are searchable.** Original names and ownership attribution are preserved in historical records. Unverified ownership is labeled.
+- **Scope:** the Reports Library, Draft Night, franchise profiles and historical records, so the rule reaches R05, R06, R09 and R10.
+
+**Follow-through:**
+- **#1619 D-6 is answered** by this ruling. It is recorded here; the issue itself is updated by its owning session.
+- **"Approved owner display names"** needs a field in the P54 register. Each owner gets one display name that Keith has approved. Where none is approved, the team-name label is used even for members.
+- **Keith's franchise-name example becomes P54 acceptance test 1.** It was not checked against the archive in this review; the register must reproduce it.
+- **Doc6 D5** (names and people in franchise art) stays separate.
+
