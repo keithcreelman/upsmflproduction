@@ -480,6 +480,42 @@ Accessibility, browser behavior, franchise artwork and functional implementation
 
 **The Front Office visual review is closed.** Next: V7 Market and V8 Auctions, reconciled against every approved R07 and R08 ruling before presentation.
 
+### A.11 · V7 Market and V8 Auctions: reconciled, then presented (2026-12-18)
+Both areas were reconciled against every approved ruling before any evidence was made, as FV1's process rule requires. The full tables are kept privately with the studies.
+
+| Area | Items checked | Regression | Omission | Partial | Conforms | Not shown | Still partial after the fixes |
+|---|---|---|---|---|---|---|---|
+| V7 Market (R07, Market–Auctions boundary, P5 cross-area) | 89 | 27 | 14 | 32 | 13 | 2 | Profile and Compare not drawn; table controls are static |
+| V8 Auctions (R08 AU1–AU12, AU9-Q, D6, P51, P5 cross-area) | 70 | 23 | 12 | 23 | 10 | 2 | Per-event bookmarks; research columns; commissioner Configuration and Recovery listed but not drawn |
+
+**Market regressions corrected:**
+- **Navigation:** the old study said "Free Agent Auction" in the navigation.
+- **Bid previews:** the old study showed only first-choice results. The preview now shows every outcome, with the open spot and each drop counted once.
+- **Over-cap plans:** the old study had a server refusal. Now there is a warning at submit, and MFL refuses at the run.
+- **Bid results:** another team's win is no longer labeled Confirmed proof. Explanations are Confirmed, Inferred or Unknown.
+- **Privacy:** the old study described a server snapshot of bid plans.
+- **Trade lineup impact:** the summed-points estimate is replaced by a server replay of both teams' legal lineups.
+- **Trades after the deadline:** the Offers frame was dated after the deadline. It is now a labeled Nov 24 scenario.
+- **Data:** the old study used the Dec 15 capture labeled as later dates.
+
+**Auctions regressions corrected:**
+- **Navigation:** the old study said "Free Agent Auction" in the navigation, and its tabs were wrong.
+- **Needs You:** it was hard-coded. Now the FAA replay shows 1, matching Home frame 11, and the ERA replay shows 0, matching Home frame 10.
+- **Cut-then-rebid:** it was labeled "commissioner-enforced", and the pre-auction reset was still there (AU9-Q).
+- **Cutdown deadline:** it said 3 days before; it is now 48 hours (AU10).
+- **Target prices:** they were missing.
+- **ERA money:** it said "MFL cap only" (AU11).
+- **ERA clock:** it reset on each new high bid (AU12).
+- **Outcome terms:** they weren't the approved set.
+- **"Lot":** it appeared 18 times and is removed.
+
+**Cross-page fix:** Home frame 11 now labels roster salaries "at least $262,000", because the same two salaries are unrecoverable.
+
+| # | Decision | Recommendation | Status |
+|---|---|---|---|
+| **MV1** | Final visual approval of Market (V7) | Approve; the open points from the reconciliation go one at a time | **Presented 2026-12-18** |
+| **AV1** | Final visual approval of Auctions (V8) | Approve; the open points go one at a time | **Ready; presented after MV1** |
+
 ### A.9 · Remaining area inventory (after Home)
 | # | Area | Approved basis | Outstanding visual refinements | Evidence state | Influence |
 |---|---|---|---|---|---|
