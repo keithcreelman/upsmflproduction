@@ -72,7 +72,7 @@ Each decision showed the existing design, its weaknesses, the recommended revisi
   - a risk of a familiar sports-site look, which UPS's own identity must offset;
   - a crowded header at 1024;
   - Barlow's tabular figures need checking in real browsers;
-  - only the Real Deal Creel pilot colors exist.
+  - only the Real Deal Creel pilot direction colors exist (artwork pending approval).
 
 **Decisions (one at a time):**
 
@@ -158,7 +158,8 @@ Any partial approval or deferral from Parts A and B is revisited, then [R17](12_
 - **Most studies predate later rulings**, so each area needs a corrected study before its V decision.
 - **Sample data** is used where nothing real was captured. It is labeled, never invented as real.
 - **Static evidence** says nothing about behavior, performance or real browsers (Stage 2).
-- **Identity Studio art** exists only for the RD pilot.
+- **Identity Studio art:** only the Real Deal Creel pilot *direction* is approved (2026-12-17: name kept, RD heritage mark, lime and carbon). The RD artwork awaits Keith's separate approval, and publication needs its own approval, so it appears in private frames only. The cap-stroke wordmark is a chosen direction; its artwork is not approved, so frames show plain "UPS". The wordmark is custom geometry and does not depend on the CR3 font choice. Franchise starting palettes in the Identity Studio draft are not owner choices; CR12 validation uses neutral monograms.
+- **Carbon tiles on dark pages** need a #5C606A keyline (carbon on the dark page is 1.1:1). The comparison draws Real Deal Creel as lime tiles, so no carbon tile appears.
 
 ## Next
 - **VD1 (base visual direction)** is presented with the private comparison. ChatGPT may challenge it, then Keith rules. VD2 and VD3 follow, one at a time.
