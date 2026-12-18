@@ -23,6 +23,15 @@ UPS Desktop 2.0 (#1739), prepared 2026-12-18 after R12 closed. **Design and docu
 - Step 4's corrected Home evidence (v4, three themes, five widths) is ready.
 - Steps 4 and 5 now run inside the [P5 package](P5_consistency_review_package.md): Part A cross-cutting rules first, then the per-area final visual approvals, with Home as V2.
 
+**Update 2026-12-18 (later):**
+- **P5 Part A ruled:** CR1–CR12 fully approved. CR1's visual evidence was reviewed; CR2–CR12 are conceptual standards whose visual evidence is still pending.
+- **Visual direction comparison presented:** VD1 base direction, then VD2 navigation and VD3 typography, ruled one at a time.
+- **Then:**
+  - the consolidated review environment (P59);
+  - the area approvals V1–V12, with Home redrawn in the chosen direction;
+  - the return pass;
+  - R17.
+
 | Step | What | Preparation | Decision |
 |---|---|---|---|
 | **1. R13 · D4 franchise art authority** | Record that **R12-T4 answers the authority question** (Identity Studio; original logos preserved; never auto-recolored). Combined with the 2026-12-16 hybrid working direction, storage, MFL adopt-or-ignore sync and moderation move to Identity Studio | None. This is a confirmation, not a new choice | Confirm D4 is closed by T4 (yes / discuss) |
@@ -50,7 +59,7 @@ UPS Desktop 2.0 (#1739), prepared 2026-12-18 after R12 closed. **Design and docu
    - private phone-openable previews;
    - unresolved and deferred items listed explicitly.
 5. The whole-product consistency review (P5), with the visual refinements applied or explicitly deferred.
-6. Acceptance checklists **recorded as specifications** (not passed): P14, P34, P40, P47, P48, P51, P52, P53, P55 and P58.
+6. Acceptance checklists **recorded as specifications** (not passed): P14, P34, P40, P47, P48, P51, P52, P53, P55, P58 and P60.
 7. Parking-lot items classified (§4), so that nothing is lost.
 
 ### 3.2 Gate 1C: design system and interactive prototype (not authorized)
@@ -82,9 +91,9 @@ UPS Desktop 2.0 (#1739), prepared 2026-12-18 after R12 closed. **Design and docu
 | Class | Items |
 |---|---|
 | **Resolved** | P1 (R10 LG7), P2 (R10 §7.2), P3 (delivered), P4 (UT10), P8 (UT9), P10 (R07), P15 (ruled; enforcement reconciliation stays with TEST ENV) |
-| **Needed for Gate 1B** | P5 consistency review; P13 Home visuals; P9 (confirm every Gate 1A capability is dispositioned; the R03–R11 reconciliations cover it); the visual refinements P19, P21, P23, P25, P29, P33, P39, P46 (inside P5) |
-| **Acceptance specifications (pass at Gate 2)** | P14, P34, P40, P47, P48, P51, P52, P53, P55, P58 |
-| **Dependencies before launch (TEST ENV and other workstreams)** | P12 public-access boundaries; P16 2027 contract season on today's process; P22; P24; P26 Workbench retirement gate; P28; P30 server-stored plans privacy; P32 cut-timing wording; P42 owner identity and co-owners; P43 imagery rights; P54 ownership register |
+| **Needed for Gate 1B** | P5 consistency review (Part A ruled 2026-12-18; VD1–VD3, P59 environment and area approvals remaining); P59 consolidated review environment; P13 Home visuals; P9 (confirm every Gate 1A capability is dispositioned; the R03–R11 reconciliations cover it); the visual refinements P19, P21, P23, P25, P29, P33, P39, P46 (inside P5) |
+| **Acceptance specifications (pass at Gate 2)** | P14, P34, P40, P47, P48, P51, P52, P53, P55, P58, P60 |
+| **Dependencies before launch (TEST ENV and other workstreams)** | P12 public-access boundaries; P16 2027 contract season on today's process; P22; P24; P26 Workbench retirement gate; P28; P30 server-stored plans privacy; P32 cut-timing wording; P42 owner identity and co-owners; P43 imagery rights; P54 ownership register; P61 Identity Studio dependencies (fonts, franchise art, wordmark) |
 | **League-rule items (own path)** | P17, P31, RD11, LG11 evidence review, the D6 rule part |
 | **Staged or later** | P6, P7 personal feeds, P11, P18, P20, P27, P35, P36, P37 (feasibility before launch), P38, P41, P44, P45, P49, P50, P56, P57 |
 

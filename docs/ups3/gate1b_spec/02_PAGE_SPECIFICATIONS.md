@@ -44,6 +44,19 @@ Each page uses the same template, so you can compare pages quickly.
 4. **A clear lead element per page (principle).** Each page has one primary purpose, and what serves it is easiest to see. This is not a rule against strong secondary content: Prime Time's player profile and franchise-specific matchup presentation are examples worth keeping. See [Document 3 §C](03_COMPONENT_AUDIT.md).
 5. **No owner names** on any page (franchise names only). Franchise art follows §11.
 6. **Useful summaries, not duplicated workspaces (principle).** Advanced detail is progressively disclosed, but owners should not have to navigate elsewhere for every basic question. Home may carry a concise standings snapshot, cap summary or matchup preview, each linking to its full workspace; it does not reproduce the League, Front Office or Game Day workspace. Unnecessary duplication is removed; repetition that gives useful context is acceptable.
+7. **Whole-product visual standards (P5 CR1–CR12, ruled 2026-12-18).** Every page follows the [P5 Part A rulings](formal_review/P5_consistency_review_package.md) and its acceptance criteria CR-A1 to CR-A12. Where those rulings are more specific, they refine rules 1–6:
+   - **Kind of page (CR1):**
+     - Workspace: Front Office, Market, the Auctions Prepare tab, the Rookie Draft room and commissioner tools.
+     - Research: Statistics, Players and League history.
+     - Editorial: Home and UPS Center.
+     - Live Event: Game Day live, the Auctions Room, Draft Night and the playoffs.
+   - **States (CR9)** extend rule 2's results to the standard set: draft, processing, completed, not confirmed, rejected, not changed and partially completed. Loading, empty, unavailable, stale, provisional, restricted and error are separate system states.
+   - **Money (CR4)** extends rule 3 to every figure:
+     - the cap year is always named;
+     - each figure is labeled confirmed, provisional, estimated or unavailable;
+     - executable amounts are exact dollars;
+     - league rounding is shown where it applies.
+   - **Visual direction:** chosen under P5 VD1–VD3. CR2–CR12 are approved as standards, but their visual evidence is still under review.
 
 ---
 

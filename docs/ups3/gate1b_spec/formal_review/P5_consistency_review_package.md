@@ -1,6 +1,6 @@
 # P5 · Whole-product consistency review and final visual approval: decision inventory
 
-UPS Desktop 2.0 (#1739), Gate 1B, prepared 2026-12-18. **This package approves nothing.** Earlier functional approvals are **not** final visual approval. Gate 1C, Gate 2, implementation, merging, deployment and production changes are not authorized. PR #1754 stays an unmerged draft.
+UPS Desktop 2.0 (#1739), Gate 1B, prepared 2026-12-18. **Part A (CR1–CR12) was ruled on 2026-12-18; nothing else in this package is approved.** Earlier functional approvals are **not** final visual approval. Gate 1C, Gate 2, implementation, merging, deployment and production changes are not authorized. PR #1754 stays an unmerged draft.
 
 **Process (Keith, 2026-12-18):**
 - The complete inventory is presented first (this document).
@@ -24,22 +24,109 @@ UPS Desktop 2.0 (#1739), Gate 1B, prepared 2026-12-18. **This package approves n
 - Say where earlier studies need substantial improvement, not just standardization.
 - **Existing personal-data protections are confirmed preserved.**
 
-Each decision shows the existing design, its weaknesses, the recommended revision and alternatives on a private evidence board. Decisions are ruled one at a time.
+Each decision showed the existing design, its weaknesses, the recommended revision and alternatives on a private evidence board.
 
-| # | Decision | Status |
-|---|---|---|
-| **CR1** | **Kinds of page and what holds content.** Four kinds (workspace, research, editorial, live event) within one identity, each with its own layout. Container rules: no card inside a card; cards only for peer objects; small radius on controls, not page sections; section headings only where needed, without a rule under each. Includes the list of studies needing a rebuild versus refinement | **Presented 2026-12-18**: evidence board (private), awaiting ruling |
-| CR2 | Hierarchy and headings: how importance is shown without a box or a rule on every block; when a heading is needed | Pending |
-| CR3 | Labels, badges and status: in-product status words vs study-only labels; at most one marker per value; badges replaced by plain text where possible | Pending |
-| CR4 | Typography: condensed headings only where they carry hierarchy; sizes; tabular numbers | Pending |
-| CR5 | Money and number presentation | Pending |
-| CR6 | Franchise identity presentation (D4, D5) | Pending |
-| CR7 | Duplicated information: each fact has one home | Pending |
-| CR8 | Tables and density: row height, sticky headers, frozen first column, Compact option, emphasis rules (no highlight on half the rows) | Pending |
-| CR9 | States: loading, empty, stale, unavailable, error, disabled, success | Pending |
-| CR10 | Navigation chrome and the vertical budget before content | Pending |
-| CR11 | The live-event family (Game Day live, auctions, Draft Night, playoffs) | Pending |
-| CR12 | Themes applied to every corrected study (Stage 1) | Pending |
+### Rulings (Keith, with ChatGPT's formal review, 2026-12-18): CR1–CR12 fully approved, with the refinements below
+**Evidence status:**
+- **CR1:** the visual evidence was reviewed (ChatGPT reviewed the CR1 screenshot package directly).
+- **CR2–CR12:** approved as **conceptual standards only**. Their dedicated visual evidence has not been reviewed, so they are **not complete**. Each is demonstrated in the visual direction comparison (below) and then in the consolidated review environment.
+
+**Numbering:** Keith's ruling numbers are authoritative. They replace the provisional CR2–CR12 list in this package's inventory: labels and badges fold into CR2 and CR9, and CR7 is now the professional visual identity.
+
+| # | Decision | Ruling (summary) | Status |
+|---|---|---|---|
+| **CR1** | Layouts and containers | Four flexible patterns: Workspace, Research, Editorial, Live Event. No unnecessary containers, but purposeful cards stay. Comfortable and Compact density kept. Home's personality and the competitive atmosphere of live events strengthened. Corrections required: the Needs You inconsistency, provisional cap-room labeling, subjective Market terms, chart-axis overlap, and the win-probability sample and calibration labels | **Approved; visual evidence reviewed.** Corrections applied in the comparison (§A.2) |
+| CR2 | Visual hierarchy | Clear priorities instead of equal prominence. No redundant headings or excessive dividers. Expressive uppercase only for editorial and sporting content. Urgent obligations and active events come first | Approved as a standard; visual evidence pending |
+| CR3 | Typography | Shared display, interface and numeric roles. At most two primary families, with accessibility fallbacks. Sports personality, aligned numerals, readable tables. Two or three alternatives before final selection, coordinated with Identity Studio | Approved as a standard; alternatives presented (§A.1, VD3) |
+| CR4 | Financial formatting | One standard everywhere. Compact figures for summaries; exact dollars for executable transactions and detailed breakdowns. The cap year always named. Confirmed, provisional, estimated and unavailable distinguished. Precision kept, and league-required rounding shown explicitly. Authoritative shared calculations | Approved as a standard; visual evidence pending |
+| CR5 | Franchise identity | Branding by context: more prominent on Home, Game Day and live events; restrained in research. Historical identities and owner-era attribution kept. NFL teams distinct from UPS franchises. Identity Studio keeps artwork authority | Approved as a standard; visual evidence pending |
+| CR6 | Duplication | No competing systems, calculations or redundant content. Useful contextual information and actions kept. Canonical destinations, shared components, consistent definitions. No capability removed only because related information appears elsewhere | Approved as a standard; visual evidence pending |
+| CR7 | Professional visual identity | Three genuinely distinct directions, compared on identical representative screens with realistic data. They explore typography, navigation, spacing, density, color, branding and editorial presentation. No generic AI dashboard look. UPS should feel like a professional sports platform, a sophisticated franchise-management environment and a serious football research platform | Approved; **comparison presented 2026-12-18** (§A.1) |
+| CR8 | Tables | One configurable table system: column order and visibility, multi-column sort, filters, saved views, frozen player names, persistent headers, export where appropriate. Table state kept when a profile opens. Position-specific metrics, definitions and conditional formatting. Realistic data-heavy tables at several desktop widths. Accessibility and performance kept | Approved as a standard; visual evidence pending |
+| CR9 | Status and transaction states | Standard states: draft, processing, completed, not confirmed, rejected, not changed, partially completed. Loading, empty, unavailable, stale, provisional, restricted and error kept distinct. Submission is never shown as confirmed execution. Drafts and filters survive recoverable errors. No unsafe duplicate submissions. Persistent financial receipts and clear recovery steps | Approved as a standard; visual evidence pending |
+| CR10 | Navigation | All nine destinations kept. Persistent search, Needs You, franchise context, account access and verified commissioner tools. Consistent secondary navigation and contextual seasonal emphasis. Filters, selections and scroll position kept. Horizontal, sidebar and hybrid compared within CR7 (ChatGPT prefers horizontal; final choice after the visual comparison). Mobile 2.0 navigation unchanged | Approved as a standard; layouts compared (§A.1, VD2) |
+| CR11 | Seasonal events | Operational workspaces, broadcast presentations and Home spotlights kept distinct. Stronger auctions, Rookie Draft, Round 6 Order Reveal, Game Day, Championship and Hawktuah Bowl. Scores, clocks, franchise identities and event stages come first. Privacy and transaction safeguards kept. Complete auction, draft-selection and playoff-matchup sequences demonstrated. Only approved, rights-cleared imagery and highlights | Approved as a standard; one event (auction room) in the comparison; full sequences pending |
+| CR12 | Themes and accessibility | Light, Dark and High Contrast; Vibrant and Plain position colors; both densities where applicable. Real contrast pairs, keyboard focus, charts, controls and franchise branding validated. Approved targets kept, including 7:1 text in High Contrast. Switching themes never removes functionality. All twelve franchise identities validated. Mobile accessibility corrections approved separately | Approved as a standard; visual evidence pending |
+
+### A.1 · Visual direction comparison (CR7, with CR3 and CR10 alternatives), presented 2026-12-18
+**What was presented:** a private comparison page, with one PDF export of the same frames for ChatGPT.
+- **Six representative screens:** Home, Front Office, Statistics, Market, Game Day (live) and a seasonal event (the Free Agent Auction room).
+- **Three directions, each shown on every screen.**
+- **Controls:** the three themes, widths 1024, 1280, 1440, 1920 and 2560, any navigation layout on any direction, Comfortable and Compact density, and side-by-side view.
+- **Data:** only real captures from the earlier studies. Nothing was invented.
+
+| Direction | Typography (two families) | Navigation | Character |
+|---|---|---|---|
+| **A · Broadcast** | Barlow Condensed (display) + Barlow (interface, figures) | Horizontal | Sports network: dark score and clock bands, franchise color where it marks a team, dense tables underneath |
+| B · Front Office | IBM Plex Sans + IBM Plex Mono (figures) | Sidebar | Operations desk: ledger density, mono figures, most restrained |
+| C · Almanac | Newsreader serif (display) + Public Sans | Hybrid | Publication and research journal: front-page editorial, ink charts, ruled tables |
+
+**Recommendation:** A · Broadcast, with horizontal navigation and its own type pairing.
+- **Why A:** it is the only direction that meets CR1, CR5, CR8 and CR11 together.
+- **Trade-offs accepted:**
+  - less ledger precision than B;
+  - less editorial depth than C;
+  - the broadcast band stays dark in the Light theme (a brand choice).
+- **Known weaknesses of A:**
+  - uppercase discipline in workspaces;
+  - a risk of a familiar sports-site look, which UPS's own identity must offset;
+  - a crowded header at 1024;
+  - Barlow's tabular figures need checking in real browsers;
+  - only the Real Deal Creel pilot colors exist.
+
+**Decisions (one at a time):**
+
+| # | Decision | Recommendation | Status |
+|---|---|---|---|
+| **VD1** | Base visual direction | A · Broadcast | **Presented 2026-12-18; awaiting ChatGPT's challenge and Keith's ruling** |
+| VD2 | Navigation layout | Horizontal | After VD1 |
+| VD3 | Typography pairing (final fonts with Identity Studio) | The chosen direction's pairing | After VD1 |
+
+### A.2 · CR1 corrections applied in the comparison
+| Finding | Correction |
+|---|---|
+| Needs You inconsistency | The header count always matches the page. No count is shown when nothing is required. The four outbid bids are both the Needs You count and the auction's "Outbid · 4" list |
+| Provisional cap-room labeling | Every cap figure names its year and status: 2026 confirmed (MFL record, dated); 2027 and 2028 provisional |
+| Subjective Market terms | "Best recent free agents" becomes "Highest recent points per game"; "Opp/G" becomes "Opportunities/G", defined under the table |
+| Chart-axis overlap | Axis titles sit outside the tick labels |
+| Win-probability labels | "Pre-kickoff win chance", made before the first game and not updated during play. Test sample stated: 222 matchups, 444 estimates, and the 70–80% band result |
+
+### A.3 · Consolidated visual review environment (after VD1–VD3)
+One private, phone-openable review environment replaces the growing set of separate artifacts and PDFs.
+
+**Coverage:**
+- the nine primary destinations;
+- utility and commissioner screens;
+- seasonal presentations.
+
+**Features:**
+- all three themes, side by side;
+- widths 1024, 1280, 1440, 1920 and 2560;
+- density controls where applicable;
+- realistic datasets;
+- the relevant transaction and system states (CR9);
+- the formal rulings, outstanding refinements and known weaknesses;
+- each area's visual approval status.
+
+The comparison page is its first part: the same controls and data, extended to every area after the direction is chosen.
+
+### A.4 · Acceptance criteria from CR1–CR12 (specification; passed at Gate 2)
+Classed as in the other checklists: **M** = mandatory at launch, **G** = Gate 1C design system, **E** = Stage 1 design evidence before Gate 1B.
+
+| # | Criterion | Class | Source |
+|---|---|---|---|
+| CR-A1 | Every page is identified as Workspace, Research, Editorial or Live Event and follows that pattern. No card inside a card; cards only for peer objects | E, G | CR1 |
+| CR-A2 | The Needs You count equals the Needs You list on every page and state | M | CR1 |
+| CR-A3 | Every money figure shows its cap year and status (confirmed, provisional, estimated, unavailable). Executable amounts are exact dollars. League rounding is shown where it applies. Figures come from the shared calculation | M | CR4 |
+| CR-A4 | At most two primary font families, with aligned numerals in every table and system-font fallbacks | G | CR3 |
+| CR-A5 | Uppercase display type only for editorial and sporting content. One heading per section where several sections exist | E, G | CR2 |
+| CR-A6 | Franchise identity follows the context table (Home, Game Day and live events prominent; research restrained). Historical names and owner eras kept. NFL teams never styled as UPS franchises | M | CR5 |
+| CR-A7 | One table system with: column order and visibility, multi-column sort, filters, saved views, frozen player column, persistent headers, export, and state kept across profile opens | M | CR8 |
+| CR-A8 | The standard transaction and system states, with no "submitted" shown as "confirmed", duplicate-submission protection, persistent financial receipts and recovery steps | M | CR9 |
+| CR-A9 | Nine destinations; persistent search, Needs You, franchise context, account access, verified commissioner entry; filters, selections and scroll position kept; Mobile 2.0 navigation unchanged | M | CR10 |
+| CR-A10 | Seasonal events demonstrated as complete sequences (auction, draft selection, playoff matchup) with rights-cleared imagery only | E | CR11 |
+| CR-A11 | Measured contrast for every token pair, keyboard focus, charts, controls and all twelve franchise identities in three themes; 7:1 text in High Contrast; no function lost on a theme change | E, M | CR12 |
+| CR-A12 | No competing calculations or duplicate content; no capability removed only because related information appears elsewhere | M | CR6 |
 
 **Studies needing substantial improvement (CR1 board, four studies re-read):**
 - **Market free agents and the FAA/ERA studies:** rebuild on the workspace pattern.
@@ -52,7 +139,7 @@ Each decision shows the existing design, its weaknesses, the recommended revisio
 | # | Area | Refinements to apply | Evidence status |
 |---|---|---|---|
 | V1 | Navigation and shell | R01 header, N9 sequence; CR10 | Needs a corrected study (R12, R11 utility bar) |
-| **V2** | **Home** | R02-5 A–F (P13); CR1–CR12 | **Corrected study v4 ready**: three themes, five widths (private). Part A rulings may require a v5 |
+| **V2** | **Home** | R02-5 A–F (P13); CR1–CR12 | Corrected study v4 exists (three themes, five widths, private); **to be redrawn in the chosen direction** after VD1–VD3 |
 | V3 | Front Office | P19, P21, P23, P25, P29, P33 | Needs a corrected consolidated study |
 | V4 | Game Day | P39 | Needs a corrected study |
 | V5 | Players | P46 | Needs a corrected study |
@@ -74,5 +161,5 @@ Any partial approval or deferral from Parts A and B is revisited, then [R17](12_
 - **Identity Studio art** exists only for the RD pilot.
 
 ## Next
-- **CR1** presented with its private evidence board; awaiting Keith's ruling. CR2 follows.
-- **Home (V2):** its corrected study is ready now and can be reviewed alongside Part A.
+- **VD1 (base visual direction)** is presented with the private comparison. ChatGPT may challenge it, then Keith rules. VD2 and VD3 follow, one at a time.
+- **After VD1–VD3:** the consolidated review environment (§A.3), then the Part B area approvals in the chosen direction. Home v4 predates the direction, so it will be redrawn for V2.

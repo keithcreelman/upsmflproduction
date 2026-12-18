@@ -30,3 +30,11 @@ UPS Desktop 2.0 (#1739), prepared 2026-12-18 at Keith's request (R12-T6). This i
 **Excluded:** Identity Studio's own artwork reviews. They are listed only where Desktop 2.0 depends on them.
 
 **P5 evidence boards (private, links in the private index):** CR1 kinds of page board (2026-12-18): existing Market, Home, Front Office and Game Day studies; revised workspace, research, editorial and live-event frames in three themes; alternatives.
+
+**Visual direction comparison (private, 2026-12-18; links in the private index):**
+- **Screens:** Home, Front Office, Statistics, Market, Game Day and the Free Agent Auction room.
+- **Directions:** A Broadcast, B Front Office and C Almanac.
+- **Controls:** three themes, five widths, horizontal, sidebar and hybrid navigation, two densities, and side-by-side view.
+- **Data:** real captures only.
+- **PDF export:** one, of the same frames, for ChatGPT's challenge.
+- **Ruling sequence:** VD1–VD3. This page becomes the first part of the consolidated review environment (P59).
