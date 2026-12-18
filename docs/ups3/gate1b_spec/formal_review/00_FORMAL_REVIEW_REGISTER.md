@@ -37,8 +37,8 @@ Each package contains:
 | R07 | Market | Accepted as a working foundation (V2) | **MK1–MK7 and P10 fully approved 2026-12-17. Market review CLOSED** ([R07 §8–§17](R07_market_package.md); P48) | Closed |
 | R08 | Auctions (Free Agent Auction + Expired Rookie Auction) | FAA first pass done; ERA accepted as a working foundation | **AU1–AU12 fully approved 2026-12-17. Auctions design review CLOSED** ([R08 §5–§13](R08_auctions_package.md); P51). **AU9-Q resolved 2026-12-18: no pre-auction reset** (R08 §6.1b) | Closed |
 | R09 | Rookie Draft | First pass done; requirements recorded | **RD1–RD14 ruled 2026-12-17** ([R09 §4–§11](R09_rookie_draft_package.md); P52). Mandatory at launch: RD2 Console, RD4 owner picks, RD7 contracts. **RD3 Draft Night fully approved 2026-12-18** (R09 §12.10). **Open:** RD11 league rule (league vote after the timing evidence and an isolated test demonstration) | Ruled; RD11 follow-up open |
-| R10 | League | First pass done | **Decision inventory delivered 2026-12-17** ([R10](R10_league_package.md)): LG1–LG11, ruled one at a time | In review: LG1 |
-| R11 | Utility pages and commissioner workspace | First pass done | Not reviewed | To prepare |
+| R10 | League | First pass done | **LG1–LG10 fully approved 2026-12-18; LG11 safeguards approved, league-rule questions deferred. League review CLOSED** ([R10 §4–§13](R10_league_package.md); P53). Owner-centric historical identity applies across UPS. **Open:** owner display rule (R10 §13) | Closed; §13 decision open |
+| R11 | Utility pages and commissioner workspace | First pass done | **Decision inventory delivered 2026-12-18** ([R11](R11_utility_commissioner_package.md)): UT1–UT11, ruled one at a time | Inventory ready |
 | R12 | Themes | Partly (High Contrast not started) | Not reviewed | To prepare |
 | R13–R16 | D3, D4, D5, D6 | See Document 6 | **D3 ruled 2026-12-17 through R03-1** (direct execution at launch). D4–D6 not decided | One at a time |
 | R17 | Gate 1B as a whole | — | **Not approved** | Last |
@@ -97,7 +97,7 @@ An independent read-only audit classified 118 capabilities (all 50 Part B rows, 
 ## 4a. Formal approvals
 **R01 navigation (2026-12-17):**
 - **Fully approved:** N1 (nine destinations; Auctions), N2, N3 (Market, "Free agents, waivers and trades"; Trade War Room kept), N4, N6, N7, N8, N9 (visual evidence required), N10 (plus a UPS Bot exploration), N11.
-- **Partially approved:** N5 (historical reporting placement deferred).
+- **Partially approved:** N5 (historical reporting placement deferred). **Resolved by R10 LG7 (2026-12-18).**
 
 Details are in [R01 §18](R01_navigation_package.md).
 
@@ -190,6 +190,16 @@ Design approval only. Record: [R03 §12.6](R03_front_office_package.md).
 
 **The Front Office review is closed**: R03-1 to R03-7 are approved as design requirements. Record: [R03 §12.7](R03_front_office_package.md).
 
+**R10 · League (Keith, 2026-12-18): LG1–LG10 fully approved with ChatGPT's refinements; LG11 safeguards approved, league-rule questions deferred.**
+- **Structure:** six tabs. History is suggested in the off-season, never forced. League is the record; transactions execute in their workspace.
+- **Historical identity (Keith's clarification, applies across UPS):** an MFL franchise ID is administrative, not a historical identity. Accomplishments belong to the owner who earned them. Records keep the team name and verified ownership of the time. Unverified ownership is labeled, never inferred. Existing privacy rules apply.
+- **Forecast:** one engine, timestamped, never stale-as-current; reliability restored first, what-if staged.
+- **Reports Library:** one catalog, each report with one canonical home; **resolves N5, P1 and P2.**
+- **Trackers index, calendar (with a league-wide subscribable feed), consistency** approved.
+- **Open:** the owner display rule (R10 §13); the LG11 evidence review.
+
+**The League review is closed.** Record: [R10 §4–§13](R10_league_package.md).
+
 **RD3 Draft Night and AU9-Q (Keith, 2026-12-18).**
 - **RD3-Q1 to Q6 fully approved,** and the detailed broadcast design is closed (R09 §12.10):
   - standard presentation up to 45 s, compact 20–30 s in any round;
@@ -279,13 +289,13 @@ ChatGPT challenges independently. Keith classifies each decision as fully approv
 ## 4b. Parking lot (requirements that must not be lost)
 | # | Item | Trigger / due | Owner |
 |---|---|---|---|
-| P1 | **Historical reporting architecture**: whether League › History is the right home for archives vs analytical research vs structured or customizable reports | Before the Statistics (R06) and League (R10) formal reviews | **Direction resolved by R06 ST3** (2026-12-17); League specifics stay open for R10 |
-| P2 | **Reporting inventory**: existing, proposed and data-supported reports, with audiences, purposes, dependencies and possible locations | Before R06 and R10 | Desktop 2.0 design; coordinate with #1759, #1758 |
+| P1 | **Historical reporting architecture**: whether League › History is the right home for archives vs analytical research vs structured or customizable reports | Before the Statistics (R06) and League (R10) formal reviews | **Resolved:** direction by R06 ST3 (2026-12-17); League specifics by R10 LG7 (2026-12-18, Reports Library) |
+| P2 | **Reporting inventory**: existing, proposed and data-supported reports, with audiences, purposes, dependencies and possible locations | **Reconciled 2026-12-18** (R10 §7.2, with #1619) | Desktop 2.0 design; coordinate with #1759, #1758 |
 | P3 | **N9 visual evidence**: a numbered, captioned sequence through the year (15 frames) | **Delivered 2026-12-17** (15 frames, private; each labels real vs sample data). Frames 14–15 show the R02-1 proposal, not a ruling | Desktop 2.0 design |
 | P4 | **UPS Bot exploration**: inventory, architecture, data, authentication, accuracy, limitations and integration options. Informational only; no competing bot, no implementation | Inventory done 2026-12-17 ([P4](P4_ups_bot_investigation.md)); decided in R11 | Desktop 2.0 design; operational items via Test Env |
 | P5 | **Whole-product consistency review**: repetitive cards, excess labels, unnecessary panels, typography, duplicated information, AI-generated aesthetic | Before the Gate 1B approval (R17) | Desktop 2.0 design |
-| P6 | **What-if playoff scenarios** using the existing validated simulation (no new model) | With R10 League | Desktop 2.0 design; simulation owner |
-| P7 | **Calendar feed** (Apple, Google, Outlook); personalized feeds after authentication | With R10 / R11 | Desktop 2.0 design; Test Env for feasibility |
+| P6 | **What-if playoff scenarios** using the existing validated simulation (no new model) | **R10 LG3 (2026-12-18):** staged after the forecast is reliable (P53 C7) | Desktop 2.0 design; simulation owner |
+| P7 | **Calendar feed** (Apple, Google, Outlook); personalized feeds after authentication | **R10 LG9 (2026-12-18):** league-wide feed approved (P53 I4); personalized feeds in R11 | Desktop 2.0 design; Test Env for feasibility |
 | P8 | **Page-view and task-completion measurement**: the requirement only; method and build later; the old rows are Keith's D4 | R11 | Test Env |
 | P10 | **Competitive fairness of acquisition information**: the boundary between information availability, owner-configured research, automated insights and proactive recommendations (including newly-dropped-player alerts) | Market (R07) and Statistics (R06) | **Policy RESOLVED by R07 (2026-12-17):** facts yes, management advice no (R07 §16). Delivery details open (P48 H3) |
 | P11 | **Watchlist-related personalized information** (My Team News, alerts) | Players (R05) and the identity/privacy review | Desktop 2.0 design |
@@ -335,6 +345,8 @@ ChatGPT challenges independently. Keith classifies each decision as fully approv
 | P37 | **Hypothetical bye roster simulator** (model adding or removing players and see coverage change; reuses the private-plan principles and the shared engine). Launch feasibility assessed; otherwise an enhancement | Feasibility before launch | Desktop 2.0 design; TEST ENV |
 | P38 | **Advanced analytical lineup recommendations** (upside, matchup strength, xFP). Kept separate from Optimal | After the xFP and Advanced Analytics gates | Advanced Analytics; xFP |
 | P39 | **Game Day visual refinements:** franchise identity, matchup score presentation, actual vs projected, live indicators, brackets, compact lineup tables, positional strengths, less dashboard styling. "Football command center" | Whole-product consistency review (P5) | Desktop 2.0 design |
+| P53 | **League acceptance checklist** (R10 §6, classed M / G / E / I; blockers in §8). **Not authorized for implementation** | Before launch | TEST ENV; backend workstream |
+| P54 | **One verified ownership source** under canon §D.2 (three sources disagree today; franchise 0002 / 2017 example), plus the owner display rule (R10 §13; #1619 D-6). Needed by LG5, RD3-Q2, LG6 owner filters | Before any owner-credited history ships | TEST ENV; canon owner; #1759 |
 | P52 | **Rookie Draft acceptance checklist** (R09 §6, classed M / G / E / I; blockers in §8). **Not authorized for implementation** (the isolated RD11 test build is the only routed build) | Before launch | TEST ENV; backend workstream |
 | P51 | **Auction acceptance checklist** (R08 §7, classed M / G / E / I; blockers in §9). **Not authorized for implementation** | Before launch | TEST ENV; backend workstream |
 | P48 | **Market acceptance register** (R07 §10: 51 checks, classed M / G / S / I; blockers in §13). **Not authorized for implementation** | Before launch | TEST ENV; backend workstream |

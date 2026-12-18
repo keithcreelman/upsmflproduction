@@ -306,3 +306,5 @@ The Players design-requirements review is **closed**: PL1–PL7 are approved.
 - **Parking and dependencies:** P41–P46, plus the existing trackers named in the register.
 
 Nothing is implemented, verified, previewed or released.
+
+**R10 LG5 note (2026-12-18):** the UPS Ownership history also shows the owner at the time of each stint: verified, or labeled "ownership not verified". It's never inferred from the franchise ID. See [R10 §12](R10_league_package.md).

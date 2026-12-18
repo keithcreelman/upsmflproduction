@@ -127,7 +127,7 @@ Twelve decisions were fully ruled on 2026-12-17. **RD3**'s detailed broadcast de
 | 8 | RD7 vs today | `/api/pick` doesn't stamp contracts. The repair has the D6 salary defect. Some text says "5th-year option" | Launch blockers D6 and the automatic stamp. The salary schedule in canon §A1 is the only source. Wording: "4th-year option" (#1748 and #1752 are tracked separately) |
 | 9 | RD9 vs today | A reverted pick's Discord post isn't corrected | "Draft changes" now covers a factual correction post. Routed |
 | 10 | **RD3: imagery and highlight rights** | Standing rule: league assets and player imagery aren't distributed publicly. Highlights must come from permitted sources | **Remote viewing needs league-only access** (superseded by RD3-Q4, 2026-12-18: a revocable, event-specific, read-only link). Headshot and highlight sources are each rights-checked. Embedding from the uploader's own channel (start and end set) is the default. **Downloading or re-hosting clips isn't permitted** |
-| 11 | **RD3: the owner's own hit rate** | Franchise ≠ owner (standing rule). Owner tenure by franchise isn't a verified dataset | It needs a verified owner-tenure record. **It can't be inferred from franchise history.** Shown at league level only, never in public previews or the public repo. Advanced Analytics defines it |
+| 11 | **RD3: the owner's own hit rate** | Franchise ≠ owner (standing rule). Owner tenure by franchise isn't a verified dataset (**corrected by R10 §5 #2:** canon §D.2 sets the rule; its implementation is split across three sources that need reconciling) | It needs a verified owner-tenure record. **It can't be inferred from franchise history.** Shown at league level only, never in public previews or the public repo. Advanced Analytics defines it |
 | 12 | RD12 vs canon | Canon line 130: Rounds 1–5 order from the bracket | Consistent. TEST ENV's historical check (2012–2026 original slot ownership) becomes **reconciliation**: any year that differs is recorded as it ran, with a note |
 | 13 | RD11: ChatGPT's preliminary 2026 timing numbers | From Keith's ruling: 72 selections; 69 intervals; median 2:25; p90 9:13 | **Being independently reproduced** from MFL timestamps, and expanded across all years with Discord evidence (§9). Intervals between recorded picks, not deliberation times |
 
@@ -243,7 +243,7 @@ Status: **expanded direction approved 2026-12-17; detailed broadcast design appr
    - Pick entry (RD2 console, RD4 owner submission) runs whether or not the show is running.
    - When the next pick confirms during a segment, the show cuts to it (automatic mode) or flags it (manual mode).
 2. **The commissioner can skip, replay, mute or pause anything.** Automatic mode caps the segments for one pick at **45 seconds** (proposed).
-3. **No private information on screen:** no private boards, queues, rankings, proxy values, owner notes, or contact details. A franchise's "current owner" metric uses franchise-tenure facts, never personal data.
+3. **No private information on screen:** no private boards, queues, rankings, proxy values, owner notes, or contact details. A franchise's "current owner" metric uses owner-tenure facts (R10 LG5), never personal data.
 4. **Facts and research are separated.**
    - Facts: pick, player, contract, trade chain.
    - Research metrics: hit rates and "notable picks". Each carries the label "UPS research metric · definition pending Advanced Analytics validation" and a sample size.
@@ -275,7 +275,7 @@ Between rounds: an intermission card (F1) with a show countdown set by the commi
 | Combine and pro-day results | Combine data source | **Needs ingest and rights check** |
 | Player headshots | Licensed image source | **Needs rights check.** Placeholder silhouette is the fallback. No public redistribution of player imagery |
 | Highlight clips (about 20 s) | Curated pre-draft list (§4) | **Needs rights check** per source |
-| Slot hit rate, owner hit rate, franchise hit rate | UPS history (2012–2026 draft results) and franchise-tenure records | **Needs an Advanced Analytics definition** (position differences, scoring eras, sample size, development time). Owner tenure records need verification |
+| Slot hit rate, owner hit rate, franchise hit rate | UPS history (2012–2026 draft results) and owner-tenure records (R10 LG5) | **Needs an Advanced Analytics definition** (position differences, scoring eras, sample size, development time). Owner tenure records need verification |
 | Notable prior picks at the slot | UPS draft history | Exists as facts; the "notable" selection rule needs a definition |
 | Positional trends, round recap, ticker, post-draft report | Live confirmed picks | Exists (derived) |
 | Franchise branding | Identity Studio (#1761) | **Pending Identity Studio.** Study colors are placeholders |
@@ -422,3 +422,5 @@ These approve design requirements only. **They do not authorize** production cha
 **Historical fact relevant to the vote:** MFL comments on 2018 pick 1.01 and 2019 pick 6.05 read "Timer expired. Pick made based on ADP Rank" (or similar). **An MFL draft timer with ADP auto-pick was active in at least 2018 and 2019.** When it was turned off, and why, isn't established here. The league-vote proposal should state this history, and Keith may know the reason.
 
 **Next:** the isolated test demonstration (routed to TEST ENV), then a league-vote proposal draft for Keith.
+
+**R10 LG5 note (2026-12-18):** the owner-centric identity ruling applies here. Hit rates, team tendencies (now owner tendencies) and historical pick ownership credit the owner at the time, from the one verified ownership source. See [R10 §12](R10_league_package.md).

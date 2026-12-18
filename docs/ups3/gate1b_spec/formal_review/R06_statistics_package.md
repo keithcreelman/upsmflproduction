@@ -288,7 +288,7 @@ Read from `site/stats_workbench/stats_workbench.html`, `site/m/views/stats.js` a
   - #1355 financial inputs;
   - P42 and P30 for saved-research sync;
   - P5 for visuals;
-  - R10 for franchise history, Injury Impact and League navigation.
+  - R10 for owner and franchise history (owner-credited under R10 LG5), Injury Impact and League navigation.
 - **Coordination:** TEST ENV coordinates dependencies and release readiness. No new sessions.
 
 ## 14. Exact documentation change
@@ -307,3 +307,5 @@ The Statistics design-requirements review is closed: ST1–ST7 are approved.
 - **Escalation for Keith:** §9.1 (the PFF file).
 
 Nothing is implemented, verified, previewed or released.
+
+**R10 LG5 note (2026-12-18):** League-side records and rivalries credit the owner who earned them, with the team name used that year (owner-centric identity). Player-level research is unchanged. See [R10 §12](R10_league_package.md).
