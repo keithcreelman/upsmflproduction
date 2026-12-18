@@ -1069,7 +1069,9 @@
           ownerTag = '<span class="owned you">Your team</span>';
         } else {
           ownerTag = '<span class="owned">' + U.escapeHtml(franchiseName(r.rosteredFid)) + '</span>';
-          actionBtn = '<button class="ups-m-fa-trade" data-act="propose-trade" data-fid="' + U.escapeHtml(r.rosteredFid) + '" data-pid="' + U.escapeHtml(r.id) + '">Propose trade</button>';
+          var shut = M.tradeView && M.tradeView.closedNotice ? M.tradeView.closedNotice() : "";
+          actionBtn = '<button class="ups-m-fa-trade" data-act="propose-trade" data-fid="' + U.escapeHtml(r.rosteredFid) + '" data-pid="' + U.escapeHtml(r.id) + '"' +
+            (shut ? ' disabled title="' + U.escapeHtml(shut) + '">Trading closed' : '>Propose trade') + '</button>';
         }
       } else if (r.ownerUnknown) {
         ownerTag = '<span class="owned unk">Owner unknown</span>';
