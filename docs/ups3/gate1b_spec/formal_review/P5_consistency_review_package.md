@@ -779,7 +779,145 @@ The full list and the reconciliation table are private, next to the study.
 
 | # | Decision | Recommendation | Status |
 |---|---|---|---|
-| **GV1** | Final visual approval of Game Day (V4) | Approve; the open points go one at a time | **Presented 2026-12-18** |
+| **GV1** | Final visual approval of Game Day (V4) | Approve; the open points go one at a time | **Fully approved with refinements 2026-12-18 (§A.12a), with GV1-Q1..Q7** |
+
+### A.12a · GV1 rulings (Keith, 2026-12-18): eight rulings, all approved
+
+| Decision | Ruling |
+|---|---|
+| **GV1** Visual direction | Fully approved with refinements and Mobile lineup arrangement parity |
+| **GV1-Q1** Questionable starters | Fully approved |
+| **GV1-Q2** Unconfirmed submissions | Fully approved |
+| **GV1-Q3** Opponent lineup visibility | Fully approved |
+| **GV1-Q4** Win-probability snapshots | Fully approved |
+| **GV1-Q5** Late-processing lineup review | Fully approved, subject to league vote |
+| **GV1-Q6** Placement-game names | Fully approved |
+| **GV1-Q7** Lineup slot ordering | Fully approved |
+
+**GV1 refinements.**
+- Clearly identify whose score, projected margin and win probability is shown. Correct the ambiguous "Trailing by 14.0" under the leading opponent's score.
+- Scores, the next kickoff, unsaved-change indicators and submission controls stay accessible while scrolling.
+- Position filters and collapsible bench sections.
+- Locked and unlocked players clearly distinguished.
+- When a transaction is unconfirmed, "Check submission status" replaces premature retry controls.
+- Unsaved lineup changes survive live-score refreshes.
+- Incomplete projection coverage is identified. A missing projection is never shown as zero.
+- Scoreboard win-probability placement reconciled against the earlier R04 rulings.
+- All eight outstanding partials and the existing implementation validation criteria are preserved.
+
+**Mobile lineup arrangement parity.**
+- Desktop follows the approved Mobile arrangement logic.
+- On submission, earlier-kickoff players go into eligible position-specific slots wherever possible, keeping Flex, Superflex and Defensive Flex for later-kickoff players.
+- Selected starters are never changed and locked players are never moved.
+- One shared engine.
+
+**GV1-Q1 (Needs You).**
+- Questionable starters are injury alerts, not required lineup obligations.
+- Doubtful players get prominent warnings. They count as required only when league rules require action.
+- Out players, bye-week starters and empty slots count when they create a rule-defined obligation.
+- Approved Discord reminders are preserved.
+- Reconciled across Home, Game Day and the global count.
+
+**GV1-Q2 (unconfirmed submissions).**
+- **Applied:** MFL confirms the submitted lineup.
+- **Not confirmed:** the outcome can't be verified.
+- **Not changed:** it is confirmed that the requested changes didn't occur.
+- The requested changes are preserved. The original transaction is verified before another submission is allowed.
+- This supersedes R04's "Couldn't confirm".
+
+**GV1-Q3 (opponent lineups).**
+- Existing MFL visibility rules are preserved.
+- Owners see their own submitted lineups and private drafts.
+- Opponent submitted lineups follow the league's visibility settings.
+- Opponent unsaved changes stay private.
+- No indirect exposure through projections, APIs, notifications or snapshots.
+- Desktop and Mobile parity is validated through TEST ENV.
+
+**GV1-Q4 (win probability).**
+- **Two separate measures:**
+  - **Pre-kickoff:** an immutable snapshot taken before the matchup begins. It keeps the lineups, projection inputs, timestamp and model version.
+  - **Live:** an updated estimate from actual scores and remaining projections.
+- A missing pre-kickoff estimate is never reconstructed from post-kickoff information.
+- Estimates are clearly distinguished from facts.
+- Each model is validated separately. Unvalidated measures are withheld, and the earlier analytics gates are preserved.
+- Historical movement and model-accuracy reporting are possible future enhancements.
+
+**GV1-Q5 (late-processing lineup review).**
+- A new proposed league feature, developed separately, disabled in production until a league vote approves it.
+- Commissioner setting, default Off.
+- **Recorded for each submission:**
+  - the owner's timestamp;
+  - an independently verifiable server receipt;
+  - the exact lineup;
+  - the official kickoff;
+  - MFL's response and reason.
+- **Qualifying cases:** verified submissions received in the final 60 seconds before kickoff that MFL rejects for processing timing are preserved. They go to an auditable commissioner review once enabled.
+- **Safeguards:**
+  - the original submission can't be modified;
+  - device timestamps are never the only evidence;
+  - an MFL lock is never overridden automatically;
+  - a genuinely late submission never qualifies.
+- This is not a deadline extension. Routine lineup actions, taxi promotions and IR activations still execute directly.
+- Tracked separately from Gate 1B and the implementation roadmap: **#1762**.
+
+**GV1-Q6 (placement games).**
+- The UPS Championship and Hawktuah Bowl identities are kept.
+- Placement games get descriptive names unless a league-approved name exists.
+- Draft-pick implications are shown separately, from verified rules, with projected outcomes distinguished from the officially finalized draft order.
+- Terminology is consistent across Home, Game Day, League and Rookie Draft.
+
+**GV1-Q7 (shared lineup arrangement).**
+- The existing Mobile functionality is the authoritative starting point.
+- All selected starters are preserved.
+- Position eligibility and kickoff locks are respected.
+- Earlier kickoffs take position-specific slots; later kickoffs keep the flex flexibility.
+- Ordering is deterministic.
+- Reconstructed display positions are distinguished from the positions MFL actually records.
+- Desktop never recreates the logic independently.
+
+**Scope.** Design direction only. Production implementation, merging, deployment, league-rule changes and Gate 1B closure are not authorized. Earlier R04 rulings not explicitly superseded are preserved.
+
+**Applied across pages (2026-12-18):**
+- **Home frames 3 and 4:** questionable starters are shown as an "Injury alert", not counted, so Needs You is 0 in frames 3–5.
+- **Home frame 6:** keeps its urgency example with a rule-defined obligation (an empty starting slot, labeled SAMPLE).
+
+### A.12b · GV1 refinements applied (2026-12-18); the Game Day visual review is closed
+The study was reconciled against GV1 and GV1-Q1 to Q7 first: 21 rows were added to the private table. Before: 5 regressions, 3 omissions, 10 partials and 3 preserve items. All are drawn or preserved.
+- **Whose numbers:** every score, margin and win chance names its franchise ("Real Deal Creel trails by 14.0").
+- **Scrolling (new frame 1b):** a pinned bar keeps both scores, the next kickoff, "2 unsaved changes · kept during refresh" and the save controls in view.
+- **Lineup tables:**
+  - position filters;
+  - collapsible Bench, Taxi and IR;
+  - "Locked · kicked off" vs "Unlocked";
+  - missing projections show as "— No projection", with a coverage count.
+- **Unconfirmed save:** the only action is "Check submission status".
+- **Win chance:**
+  - Week 15 pre-kickoff is **Not available**, because no snapshot was recorded before Thursday's kickoff; it is not reconstructed.
+  - Live is withheld (not validated).
+  - Week 13 replay figures are labeled Sample.
+  - The Scoreboard column matches R04 G4.
+- **Shared arrangement (new frame 3b):** computed with the existing shared engine that Mobile uses (`site/shared/lineup_flex.js` `arrange()`, called from `site/m/views/lineup.js`), run read-only on the real Week 15 starters.
+  - Rousseau (Sat 8:20 PM) takes a DL slot, Mafe the other DL, and Crosby (Sun 4:25 PM) Def flex.
+  - Same starters; no locked player moves.
+  - Marked as display order, since MFL records starters, not slots.
+- **Engine finding (routed to TEST ENV):** players with the same kickoff can swap display slots on a second pass, which contradicts the engine's stated idempotence. Starters never change. Not fixed here.
+- **Placement games:** "7th-place game", "5th-place game" and "3rd-place game". Pick implications are in their own table, marked Projected vs Official.
+- **Late-processing review:** appears only as a collapsed help line saying it is proposed and Off (#1762).
+- **Home, made consistent:** "7/8 Game" is now "7th-place game", with picks marked projected (frames 3–5). Questionable starters are injury alerts (§A.12a). Home shows no win chance.
+
+**Still partial (preserved):** the eight R04 items:
+- future-week editor;
+- recent-4 column;
+- bye and eliminated strip variants;
+- off-season values;
+- box score by unit;
+- bye drill-down;
+- bye Needs You categories;
+- 1440 and 2560 widths.
+
+**Not verified:** the league's opponent-visibility setting, contrast, real Safari, keyboard behavior and signed-in behavior.
+
+**Closed:** the V4 Game Day final visual review. **Next:** V6 Statistics, reconciled first.
 
 ### A.9 · Remaining area inventory (after Home)
 | # | Area | Approved basis | Outstanding visual refinements | Evidence state | Influence |

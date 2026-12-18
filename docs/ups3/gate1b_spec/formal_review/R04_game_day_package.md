@@ -253,3 +253,31 @@ Game Day design requirements are closed: G1–G6 approved, plus the 2026-12-16 b
 - **Visual refinements:** P39, for the consistency review.
 
 Nothing is implemented, verified, previewed or released.
+
+## 13. GV1 final visual rulings (Keith, 2026-12-18): acceptance additions
+The ruling text is in [P5 §A.12a](P5_consistency_review_package.md). These checks add to P34; nothing in P34 is withdrawn. Where a check differs from an earlier R04 item, the GV1 ruling governs: G2 has "Not confirmed" (GV1-Q2) in place of "Couldn't confirm", and G1 has the win-probability split (GV1-Q4).
+
+| # | Check (Gate 2) | Source |
+|---|---|---|
+| GD1 | Every score, projected margin and win probability names the franchise it belongs to | GV1 |
+| GD2 | Scores, next kickoff, unsaved-change indicator and submission controls stay accessible while scrolling | GV1 |
+| GD3 | Position filters; Bench, Taxi and IR sections collapse | GV1 |
+| GD4 | Locked and unlocked players are visibly distinct | GV1 |
+| GD5 | Live-score refreshes never discard unsaved lineup changes | GV1 |
+| GD6 | Missing projections show as missing (never 0), and incomplete coverage is stated | GV1 |
+| GD7 | Scoreboard win-probability placement matches the R04 rulings | GV1 |
+| GD8 | On submit, a shared engine (the Mobile logic) arranges the lineup. Earlier kickoffs take position-specific slots and Flex, Superflex and Def flex are kept for later kickoffs. Starters are unchanged and locked players are never moved. Ordering is deterministic. | GV1, GV1-Q7 |
+| GD9 | Display slot positions are marked as arranged by UPS, separately from what MFL records | GV1-Q7 |
+| GD10 | Needs You never counts Questionable starters. Doubtful counts only when league rules require action. Out, bye and empty slots count when a rule-defined obligation exists. Home, Game Day and the global count agree. Discord reminders are unchanged. | GV1-Q1 |
+| GD11 | Lineup outcomes are Applied, Not confirmed or Not changed. Requested changes are preserved. After a Not confirmed outcome, the only action is "Check submission status" until the original is verified. | GV1, GV1-Q2 |
+| GD12 | Opponent lineups follow the league visibility setting. Opponent unsaved changes are never exposed, directly or through projections, APIs, notifications or snapshots. Desktop and Mobile behave the same. | GV1-Q3 |
+| GD13 | Pre-kickoff win probability is an immutable snapshot (lineups, inputs, timestamp, model version). Live probability is separate. A missing snapshot is never reconstructed. Unvalidated measures are withheld. | GV1-Q4 |
+| GD14 | The late-processing lineup review exists only behind a commissioner setting that defaults to Off. It isn't active anywhere until a league vote and Keith's explicit approval (#1762). | GV1-Q5 |
+| GD15 | UPS Championship and Hawktuah Bowl names are kept. Placement games have descriptive names. Pick implications are shown separately and marked projected or official. Terms agree across Home, Game Day, League and Rookie Draft. | GV1-Q6 |
+
+**Routed to TEST ENV** (shared note, 2026-12-18):
+- GD8 (the shared engine taken from Mobile);
+- GD11 (verifying the original transaction);
+- GD12 (Desktop and Mobile visibility parity);
+- GD13 (snapshot storage and validating each model separately);
+- GD14's test list, when the vote passes (#1762).
