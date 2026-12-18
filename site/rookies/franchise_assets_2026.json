@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated_at_utc": "2026-12-17T16:02:54.302822+00:00",
+    "generated_at_utc": "2026-12-18T15:56:48.158134+00:00",
     "league_id": "74598",
     "year": "2026",
     "n_franchises": 12
@@ -1859,7 +1859,7 @@
           "salary": 2000,
           "contract_year": 3,
           "contract_status": "Vet-FAA",
-          "roster_status": "INJURED_RESERVE",
+          "roster_status": "ROSTER",
           "taxi": false
         },
         {
@@ -5208,11 +5208,11 @@
           "taxi": false
         },
         {
-          "asset_id": "P_16887",
-          "display": "Ryan Rehkow",
-          "player_id": "16887",
-          "position": "PN",
-          "nfl_team": "CIN",
+          "asset_id": "P_16896",
+          "display": "Spencer Shrader",
+          "player_id": "16896",
+          "position": "PK",
+          "nfl_team": "IND",
           "salary": 1000,
           "contract_year": 1,
           "contract_status": "Vet-WW",
@@ -5220,11 +5220,11 @@
           "taxi": false
         },
         {
-          "asset_id": "P_16896",
-          "display": "Spencer Shrader",
-          "player_id": "16896",
-          "position": "PK",
-          "nfl_team": "IND",
+          "asset_id": "P_16724",
+          "display": "Tory Taylor",
+          "player_id": "16724",
+          "position": "PN",
+          "nfl_team": "CHI",
           "salary": 1000,
           "contract_year": 1,
           "contract_status": "Vet-WW",
