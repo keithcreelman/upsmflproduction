@@ -39,8 +39,8 @@ Each package contains:
 | R09 | Rookie Draft | First pass done; requirements recorded | **RD1–RD14 ruled 2026-12-17** ([R09 §4–§11](R09_rookie_draft_package.md); P52). Mandatory at launch: RD2 Console, RD4 owner picks, RD7 contracts. **RD3 Draft Night fully approved 2026-12-18** (R09 §12.10). **Open:** RD11 league rule (league vote after the timing evidence and an isolated test demonstration) | Ruled; RD11 follow-up open |
 | R10 | League | First pass done | **LG1–LG10 fully approved 2026-12-18; LG11 safeguards approved, league-rule questions deferred. League review CLOSED** ([R10 §4–§13](R10_league_package.md); P53). Owner-centric historical identity applies across UPS. **Owner display rule ruled 2026-12-18** (R10 §13.1): approved display names for signed-in members, public privacy rules unchanged, one verified ownership register, every earlier franchise name in the owner's career, never merged by franchise ID | Closed |
 | R11 | Utility pages and commissioner workspace | First pass done | **UT1–UT11 all ruled 2026-12-18. R11 design review CLOSED** ([R11 §3–§10](R11_utility_commissioner_package.md); P55). UT10: AI for verified members only, coordinated Desktop/Mobile/Discord rollout, $10 monthly owner pilot cap, one shared AI engine ([P4a §10](P4a_ai_workstream_integration.md)); not a launch prerequisite; no paid activation authorized | Closed |
-| R12 | Themes | Partly (High Contrast not started) | **Decision inventory delivered 2026-12-18** ([R12](R12_themes_package.md)): T1–T6, ruled one at a time. **Next formal review** | Inventory ready |
-| R13–R16 | D3, D4, D5, D6 | See Document 6 | **D3 ruled 2026-12-17 through R03-1** (direct execution at launch). D4–D6 not decided | One at a time |
+| R12 | Themes | Partly (High Contrast not started) | **T1–T6 fully approved 2026-12-18. R12 design review CLOSED** ([R12 §4–§10](R12_themes_package.md); P58). Three themes; dark-based High Contrast at 7:1; Match my device default; Vibrant/Plain on both surfaces; one UPS design system (built at Gate 1C); Identity Studio owns artwork; two-stage validation. **Material finding:** some live Mobile 2.0 High Contrast and Vibrant tokens fall below the thresholds (R12 §6 item 1) | Closed |
+| R13–R16 | D3, D4, D5, D6 | See Document 6 | **D3 ruled 2026-12-17 through R03-1.** D4 authority answered by R12-T4 (confirmation pending); **D5 open**; D6 design part settled by R08 AU3, rule part leaves Gate 1B. Sequence: [12_GATE1B_REMAINING_SEQUENCE.md](12_GATE1B_REMAINING_SEQUENCE.md) | Next |
 | R17 | Gate 1B as a whole | — | **Not approved** | Last |
 
 ## 3. Gate 1A → Gate 1B capability cross-check (2026-12-17)
@@ -190,6 +190,16 @@ Design approval only. Record: [R03 §12.6](R03_front_office_package.md).
 
 **The Front Office review is closed**: R03-1 to R03-7 are approved as design requirements. Record: [R03 §12.7](R03_front_office_package.md).
 
+**R12 · Themes and shared visual design system (Keith, 2026-12-18): T1–T6 fully approved with ChatGPT's refinements; review CLOSED.**
+- **T1:** three themes; dark-based High Contrast; text ≥ 7:1; controls ≥ 3:1; never below Dark; color never the only cue; identical function.
+- **T2:** Match my device default; explicit choice overrides; Vibrant/Plain on Desktop and Mobile, independent of theme; standardized.
+- **T3:** one UPS design system; automated contrast failures block release; no accidental Mobile 2.0 change.
+- **T4:** Identity Studio owns artwork; logos never auto-recolored; twelve franchises in three themes.
+- **T5:** account-menu switch and Settings › Appearance; persistence that never resets at a season transition; device-local first; sync not a launch blocker.
+- **T6:** five widths; all states and phases; real browsers; Stage 1 design validation vs Stage 2 implementation validation; a [consolidated visual review index](13_VISUAL_REVIEW_INDEX.md).
+
+Details in [R12 §4–§10](R12_themes_package.md). Remaining Gate 1B sequence in [12_GATE1B_REMAINING_SEQUENCE.md](12_GATE1B_REMAINING_SEQUENCE.md).
+
 **R11 · Utility and commissioner (Keith, 2026-12-18): UT1–UT11 all ruled; review CLOSED.**
 - UT1 Rules & Help, UT2 Notifications, UT4 First visit, UT5 Commissioner workspace (eight sections), UT11 Search, account menu and feeds: fully approved.
 - UT3: fully approved, limited to exactly three themes (Dark, Light, High Contrast).
@@ -304,7 +314,7 @@ ChatGPT challenges independently. Keith classifies each decision as fully approv
 | P2 | **Reporting inventory**: existing, proposed and data-supported reports, with audiences, purposes, dependencies and possible locations | **Reconciled 2026-12-18** (R10 §7.2, with #1619) | Desktop 2.0 design; coordinate with #1759, #1758 |
 | P3 | **N9 visual evidence**: a numbered, captioned sequence through the year (15 frames) | **Delivered 2026-12-17** (15 frames, private; each labels real vs sample data). Frames 14–15 show the R02-1 proposal, not a ruling | Desktop 2.0 design |
 | P4 | **UPS Bot exploration**: inventory, architecture, data, authentication, accuracy, limitations and integration options. Informational only; no competing bot, no implementation | Inventory done 2026-12-17 ([P4](P4_ups_bot_investigation.md)); AI workstream integration and corrections 2026-12-18 ([P4a](P4a_ai_workstream_integration.md)); **decided 2026-12-18 in R11 UT10** (P4a §10) | Desktop 2.0 design; operational items via Test Env |
-| P5 | **Whole-product consistency review**: repetitive cards, excess labels, unnecessary panels, typography, duplicated information, AI-generated aesthetic | Before the Gate 1B approval (R17) | Desktop 2.0 design |
+| P5 | **Whole-product consistency review** (uses the [visual review index](13_VISUAL_REVIEW_INDEX.md); includes R12 Stage 1 theme validation): repetitive cards, excess labels, unnecessary panels, typography, duplicated information, AI-generated aesthetic | Before the Gate 1B approval (R17) | Desktop 2.0 design |
 | P6 | **What-if playoff scenarios** using the existing validated simulation (no new model) | **R10 LG3 (2026-12-18):** staged after the forecast is reliable (P53 C7) | Desktop 2.0 design; simulation owner |
 | P7 | **Calendar feed** (Apple, Google, Outlook); personalized feeds after authentication | **R10 LG9 (2026-12-18):** league-wide feed approved (P53 I4); personalized feeds in R11 | Desktop 2.0 design; Test Env for feasibility |
 | P8 | **Page-view and task-completion measurement**: the requirement only; method and build later; the old rows are Keith's D4 | R11 | Test Env |
@@ -357,6 +367,7 @@ ChatGPT challenges independently. Keith classifies each decision as fully approv
 | P38 | **Advanced analytical lineup recommendations** (upside, matchup strength, xFP). Kept separate from Optimal | After the xFP and Advanced Analytics gates | Advanced Analytics; xFP |
 | P39 | **Game Day visual refinements:** franchise identity, matchup score presentation, actual vs projected, live indicators, brackets, compact lineup tables, positional strengths, less dashboard styling. "Football command center" | Whole-product consistency review (P5) | Desktop 2.0 design |
 | P55 | **Utility and commissioner acceptance checklist** (R11 §6, classed M / G / E / I; gates in §7). **Not authorized for implementation** | Before launch | TEST ENV; backend workstream |
+| P58 | **Themes and design-system acceptance checklist** (R12 §8, classed M / G / E). **Not authorized for implementation** | Stage 1 before Gate 1B; the rest before launch | Desktop 2.0 design; TEST ENV; Identity Studio |
 | P57 | **Owner AI pilot (UT10)**: one shared engine; verified members; $10 monthly combined hard cap; facts, not advice. Dependencies: per-surface verification, durable call logging for the existing Discord features (a parked Project A item), the P10 reconciliation of the cap planner and trade research. **Design only: no paid testing, activation or recurring spend** | Before any pilot; 30-day review after an authorized pilot | AI Strategy workstream; TEST ENV |
 | P56 | **Man Crush Monday historical review** (R11 UT8-C): reconstruct the 2014 feature and its workload; explore automation that recreates something similar without substantial commissioner effort. **No workstream, no implementation now**; the feature stays dormant | Future review | Desktop 2.0 design; editorial |
 | P53 | **League acceptance checklist** (R10 §6, classed M / G / E / I; blockers in §8). **Not authorized for implementation** | Before launch | TEST ENV; backend workstream |

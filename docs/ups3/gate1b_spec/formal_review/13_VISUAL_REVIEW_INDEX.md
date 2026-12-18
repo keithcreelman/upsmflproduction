@@ -1,0 +1,30 @@
+# Desktop 2.0 · Consolidated visual review index
+
+UPS Desktop 2.0 (#1739), prepared 2026-12-18 at Keith's request (R12-T6). This is the primary reference for the comprehensive visual review (P5). **Design only.** Static design evidence is never proof of implementation.
+
+**Study links are private.** They live in Keith's private copy (custodian Keith); this public copy names each study only.
+
+**Gap common to every area (R12 Stage 1):** no area yet has side-by-side Light, Dark and High Contrast, five widths, and all states. Most studies predate the later rulings, so each needs a corrected version before P5.
+
+| Area | Approved design | Private studies | Themes shown so far | Rulings | Outstanding refinements | Dependencies and acceptance | Design status | Implementation validation (Gate 2) |
+|---|---|---|---|---|---|---|---|---|
+| Navigation and shell | Nine destinations, utility bar, Classic MFL (R01 N1–N11) | Navigation study; R01 navigation review package; N9 same owner through the year | Dark, Light | R01 §18 | Header compactness; N9 evidence under R12 themes | Authentication review; P12 | Closed; Stage 1 needs HC and five widths | Navigation, keyboard, deep links, Classic MFL |
+| Home | Structure accepted; R02-1 to R02-4; R02-5 partial (A–F) | Home study (v3 through the year) | Dark, Light | R02 §12 | P13 refinements A–F; 2027 cap figures | Needs You sources; calendar (LG9) | **Visual approval pending** (sequence step 4) | Season phases, stale/unavailable states |
+| Front Office | R03-1 to R03-7 (direct execution; tags; rulings; filters and cut costs; Workbench; offseason; visual direction) | Front Office study; R03-2 tags; R03-3 rulings and penalties; R03-4 filters and cut costs; R03-5 legacy Workbench; R03-6 contract offseason; R03-7 visual direction | Dark, Light, High Contrast (some frames) | R03 §12; acceptance 1–49 | P19, P21, P23, P25, P29, P33 | P14 blockers; P24 pricing; P26 retirement gate | Closed; Stage 1 needs full three-theme set | Direct execution, server pricing, permissions |
+| Game Day | G1–G6 | Game Day study; R04 Game Day study; Gate 1B visual studies (canvas boards) | Dark, Light, High Contrast | R04 §7–§12 | P39 | P34 (live gate, freshness) | Closed | Live scoring, lineup edits, freshness |
+| Players | PL1–PL7 | Players study; R05 Players study | Dark, Light, High Contrast (one frame) | R05 §7–§15 | P46 | P40; P43 imagery rights; P41/P42 | Closed | Profile, Compare, watchlist persistence |
+| Statistics | ST1–ST7 | Statistics study; R06 Statistics study | Dark, Light, High Contrast (one frame) | R06 §8–§16 | R06 §8, §11 refinements | P47; games-played (#1755); xFP (#1758) | Closed | Dense tables at five widths; exact values |
+| Market | MK1–MK7, P10 | Market study | Dark, Light | R07 §8–§17 | Market §7 refinements | P48; P49/P50 staged | Closed; Stage 1 needs HC | Bids, trades, window state |
+| Auctions (FAA and ERA) | AU1–AU12; AU9-Q | Free Agent Auction study; Expired Rookie Auction study | Dark, Light | R08 §5–§13, §6.1b | FAA §10, ERA §12 refinements | P51; D6 server figure; cut-then-rebid enforcement | Closed; Stage 1 needs HC and corrected studies | Live bidding, proxies, finalizer |
+| Rookie Draft and Draft Night | RD1–RD14; RD3 Q1–Q6 | Rookie Draft study; Draft Night RD3 broadcast study | Dark (broadcast); Light | R09 §4–§12 | Draft §14 revision; TV readability | P52; rights library; RD11 (league rule) | Ruled; RD11 follow-up | Console, owner picks, TV and casting |
+| League | LG1–LG11; §13.1 owner display | League and Utility study, frames 1–3 | Dark, Light | R10 §4–§13 | R10 §10 | P53; P54 ownership; forecast reliability | Closed; Stage 1 needs corrected studies | Forecast labeling, owner display by permission |
+| Utilities (Rules & Help, Settings, Search, account, first visit) | UT1–UT4, UT8, UT9, UT11 | League and Utility study, frames 4–5 | Light | R11 §3 | None recorded | P55; authentication; UT9 method | Closed; Stage 1 needs all themes | Search permissions, persistence, measurement privacy |
+| Commissioner workspace and tools | UT5–UT7; RD2 Console; AU8 | League and Utility study, frame 5; Commissioner Desk (AI, separate release) | Dark | R11 §3; R09 RD2; R08 AU8 | Eight-section map not yet drawn | P55 E1–E6; seamless access (TEST ENV) | Closed; Stage 1 needs the eight-section study | Verified authorization, audit, overrides |
+| Themes and design system | T1–T6 | None yet | No consolidated set | R12 §4 | Full three-theme pass; Mobile token fixes | P58; Identity Studio | Closed; Stage 1 evidence not started | Automated contrast; real browsers |
+| Franchise Appearance and branding | T4; Identity Studio authority | Franchise Appearance formal review (Identity Studio); UPS franchise identity standard (draft) | Per Identity Studio | R12 T4; Doc 6 D4/D5 | Twelve franchises in three themes | Identity Studio approvals; D5 | Owned by Identity Studio; D5 open | Twelve-franchise validation |
+
+**Seasonal presentations:**
+- Draft Night (RD3) and the auction live views are covered under their areas.
+- Stage 1 must show regular season, playoffs, offseason, draft and auctions (R12-T6).
+
+**Excluded:** Identity Studio's own artwork reviews. They are listed only where Desktop 2.0 depends on them.
