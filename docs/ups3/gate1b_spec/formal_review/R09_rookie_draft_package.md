@@ -85,3 +85,261 @@ UPS Desktop 2.0 (#1739), Gate 1B formal review, 2026-12-17. **This package appro
 | RD12 | Canon: "Draft order (Rounds 1–5): based on prior season's playoff bracket." It doesn't say whether every round repeats it | TEST ENV checks the 2012–2026 original-slot history |
 | RD13 | The draw runs in the commissioner's browser: an unseeded, biased shuffle with no record | A backend item |
 | RD14 | Canon: awarded for the current season's draft (held over if after it), and "cannot be traded until following season" | A league-rule intent question |
+
+## 4. Ruling (Keith, 2026-12-17): RD1–RD14
+Twelve decisions are fully ruled. **RD3** (expanded direction approved; detailed broadcast design pending) and **RD11** (functionality and testing direction approved; the final league rule needs a league vote) stay open as follow-ups. These rulings supersede §1–§3 wherever they differ, notably RD2, RD3, RD5, RD11 and RD14.
+
+**What they do not authorize:** they are design decisions and explicitly stated league-rule rulings only. The one exception is a scoped, isolated RD11 test implementation routed through TEST ENV. Nothing else authorizes implementation, production changes, merging, deployment or transactions. Keith's full text governs; this table is the working summary.
+
+| # | Status | Ruling |
+|---|---|---|
+| RD1 | Fully approved | **Tabs:** Prepare · Draft Room · Results · History.<br>**Three synchronized experiences:** Owner Draft Room, Commissioner Draft Console, full-screen Live Presentation.<br>**Reuse:** authoritative pick ownership, contract calculations and player profiles.<br>**Preserved:** year-round preparation and historical research |
+| RD2 | Fully approved. **Mandatory at launch** | **Designed around the real live draft:** the commissioner often enters a pick after the owner announces it verbally.<br>**Priorities:** rapid entry, accurate eligibility checks, verified pick ownership, MFL confirmation, correction and recovery.<br>**Owners don't separately approve** routine selections the commissioner enters for them |
+| RD3 | **Expanded direction approved; detailed broadcast design pending review** | **A professional UPS Draft Night production,** not a board on a TV.<br>**Content:**<br>- franchise-branded pick announcements;<br>- player headshots, biography, college and NFL draft information;<br>- position-specific production and combine statistics;<br>- about 20-second highlights from permitted or authorized sources;<br>- hit rates at the exact slot, plus the current owner's own draft hit rates (separate from franchise history);<br>- notable previous selections;<br>- pick acquisition and trade history;<br>- rookie salary and contract;<br>- positional trends, round recaps and a ticker;<br>- intermission content and post-draft reports;<br>- remote viewing.<br>**Commissioner broadcast controls:** preview, skip, replay, mute, manual or automatic.<br>**Investigations:** a curated pre-draft highlight library (source permissions, playback, fallback graphics). Hit-rate definitions need Advanced Analytics validation (position, scoring era, sample size, development time).<br>**Artwork** is coordinated with Identity Studio.<br>**Limits:** it never delays or interferes with the draft, and never shows private owner information.<br>**Final approval waits for the expanded visual proposal** |
+| RD4 | Fully approved. **Mandatory at launch** | **Owners pick directly** on Desktop and Mobile when eligible.<br>**Through TEST ENV:** the reported 1.01 issue and the authentication dependencies.<br>**No duplicate submissions** between owner and commissioner. **The draft advances only after MFL confirms the selection.**<br>**Round 6 eligibility (defensive players, kickers, punters) is preserved** |
+| RD5 | Fully approved | **A comprehensive scouting experience for every eligible position:**<br>- profiles, college production, combine results and comparisons;<br>- cleared external rankings;<br>- private rankings, tiers, notes, watchlists and queues;<br>- import and export, with original rankings preserved for post-draft analysis.<br>**Privacy:** private boards are inaccessible to the commissioner; cross-device sync meets the approved privacy requirements.<br>**No automatic picks from private queues** until the applicable rule is approved |
+| RD6 | Fully approved | **One authoritative pick record across UPS:** original franchise, current franchise, round and selection, confirmed vs provisional position, trade history, compensation status and restrictions.<br>**Historical ownership** at the time of each selection is preserved |
+| RD7 | Fully approved. **Mandatory at launch** | **Authoritative views:** rookie contract previews, multi-year salary schedules, cap implications and future options.<br>**After a confirmed selection:** the correct rookie contract is applied automatically and the exact resulting terms are verified.<br>**Commissioner tools:** a post-draft reconciliation report and safe repair.<br>**No separate financial calculation engine** |
+| RD8 | Fully approved | **Owner mock drafts** are private.<br>**Commissioner rehearsal** is isolated and covers the broadcast, corrections, traded picks, Round 6 eligibility, simultaneous submissions and contract failures.<br>**Simulation never** modifies real MFL records or sends real league notifications |
+| RD9 | Fully approved | **Factual notifications:** upcoming selections, on the clock, confirmed selections, draft changes, contract issues and other relevant events.<br>The existing Discord notifications and configurable preferences are preserved.<br>**Never:** player recommendations, or disclosure of private rankings |
+| RD10 | Fully approved | **One set of authoritative services,** with the presentation adapted for desktop, mobile, commissioner and TV.<br>**Required testing:** real devices, permissions, synchronization, recovery, and an end-to-end commissioner rehearsal |
+| RD11 | **Functionality and testing direction approved. The final league rule needs a league vote** | **No rigid countdown when a franchise goes on the clock.** Instead:<br>1. Normal participation, with elapsed time tracked.<br>2. A warning at a threshold still to be set.<br>3. The owner can mark "Actively Shopping".<br>4. Otherwise, a five-minute final countdown.<br>5. When it expires, an owner-designated auto-pick queue.<br>6. Protection against technical failures and unnecessary auto-picks.<br>**Subject to the league vote:** the shopping extension, the warning time, the empty-queue fallback and other enforcement details.<br>**Next:** a historical investigation (separating confirmed trade talks, malfunctions, corrections, breaks, overnight and unexplained delays, without attributing delays to owners without evidence), then **an isolated test implementation through TEST ENV, so owners can see it before the vote**.<br>**Not enabled** (no live countdown enforcement, no auto-picks) until the league approves and Keith separately authorizes a production release |
+| RD12 | Confirmed (league rule) | **Rounds 2–5 follow the same draft-order logic as Round 1.** Trades, forfeitures and compensation picks change who owns or whether a pick exists, not the franchise-order method. Historical records and canon are reconciled to this |
+| RD13 | Fully approved, with revised timing | **A separate pre-draft Round 6 Order Reveal event** on the UPS Calendar.<br>**Includes:** a live presentation, franchise branding, animated reveals, commissioner controls, rehearsal, and immediate publication of the confirmed order.<br>The existing order-selection method is preserved and **verified before implementation**. Results are recorded historically, and unauthorized reruns are prevented |
+| RD14 | Confirmed (league rule) | **No league rule prohibits trading a compensation pick, and UPS has never awarded one.** If one is ever awarded, it follows the normal UPS draft-pick trading restrictions. **Not invented:** historical examples, new entitlements, or extra restrictions |
+
+**Superseded recommendations, recorded:**
+- RD3 is no longer a read-only board; it's a Draft Night production.
+- RD11's "no owner-facing clock; optional commissioner-only timer" is replaced by the staged design above.
+- RD14's reading of canon ("cannot be traded until following season") is replaced by Keith's confirmation.
+- RD13's "random draw at the draft" becomes a separate pre-draft reveal event.
+
+## 5. Cross-check: contradictions with prior rulings, canon, current code and MFL
+| # | Item | Evidence | Result |
+|---|---|---|---|
+| 1 | **Canon still says Round 6 excludes kickers and punters** | Canon at 74925d77, §A1 line 106: "Kickers and Punters are NOT eligible". The salary table and the enforcement-intent line (block PK and PN) say the same. This contradicts Conflict 5 (Keith 2026-12-16) and RD4 | Already routed in AR08 §14 (canon lines 105, 127, 904, 2022, 2050; the pick route blocks only offense; D7 fail-closed). **Still not corrected in canon**, so this is a reminder to TEST ENV, not a new item |
+| 2 | **RD14 vs canon §D** | Canon line ~762: "Comp pick cannot be traded until following season." Keith: there is no such league rule; normal restrictions apply | **The canon line is superseded.** The canon owner rewrites it as "follows normal draft-pick trading restrictions" (the current-plus-one-season horizon, canon §E3). The Round 6 non-tradeable rule doesn't apply to 1.13 or 3.13 picks. Not invented: any historical example, entitlement or new restriction |
+| 3 | **RD5 vs the live desktop hub's queue auto-pick** | `site/rookies/rookie_draft_hub.js` ~1125 and ~2000: an opt-in "Auto-pick top of queue when I'm on the clock". Off by default, browser-local, with a 3-second cancel countdown. It's in the hub today | **Conflicts with "no automatic picks from private queues until a rule is approved."** It's a production feature, so changing it before the 2027 draft needs Keith's go. **Recommendation:** hide the toggle before the 2027 draft; the RD11 test build replaces it. Routed to TEST ENV as a pre-draft item. Owner mock-draft auto-picks for other franchises (RD8) are unaffected |
+| 4 | **RD11 vs the hub's existing clock** | The hub shows a per-browser clock (default 10 minutes, nothing happens at zero) | It's display only. The 2.0 design must show elapsed time, not a countdown, until the rule passes, so owners never read it as enforced |
+| 5 | **RD13: verifying the existing method** | **Code (`r6Start`, ~4058):** a random draw revealed from pick 12 down to pick 1, with a 10-second countdown per pick.<br>**Code comment:** the **2026-05-11 official run produced an identity order** (pick 1 → franchise 0001, and so on) because v1.7.23 shuffled only in simulation; v1.7.43 fixed that.<br>**MFL 2026 draft results:** Round 6 is in franchise order 0001–0012, which matches.<br>**The shuffle itself,** `sort(() => Math.random() - 0.5)`, gives unequal odds | **Method preserved:** an equal-chance random draw, revealed 12 → 1.<br>**Implementation:** the server needs an unbiased, recorded draw. That's an implementation correction, not a change of method.<br>**History:** the 2026 order is recorded as it ran, with a factual note. **Reported to Keith** |
+| 6 | RD2 vs the audit requirement | 53 of 72 2026 picks were entered by the commissioner, and no record shows who entered them | Consistent. No owner approval is needed (RD2), and the audit records who entered the pick and for which franchise |
+| 7 | RD4: duplicate submissions | `/api/pick` has no idempotency or current-pick check (D5) | A launch blocker. One accepted submission per pick, whichever comes first. The second sees "already selected", and nothing is retried silently |
+| 8 | RD7 vs today | `/api/pick` doesn't stamp contracts. The repair has the D6 salary defect. Some text says "5th-year option" | Launch blockers D6 and the automatic stamp. The salary schedule in canon §A1 is the only source. Wording: "4th-year option" (#1748 and #1752 are tracked separately) |
+| 9 | RD9 vs today | A reverted pick's Discord post isn't corrected | "Draft changes" now covers a factual correction post. Routed |
+| 10 | **RD3: imagery and highlight rights** | Standing rule: league assets and player imagery aren't distributed publicly. Highlights must come from permitted sources | **Remote viewing needs league-only access.** Headshot and highlight sources are each rights-checked. Embedding from the uploader's own channel (start and end set) is the default. **Downloading or re-hosting clips isn't permitted** |
+| 11 | **RD3: the owner's own hit rate** | Franchise ≠ owner (standing rule). Owner tenure by franchise isn't a verified dataset | It needs a verified owner-tenure record. **It can't be inferred from franchise history.** Shown at league level only, never in public previews or the public repo. Advanced Analytics defines it |
+| 12 | RD12 vs canon | Canon line 130: Rounds 1–5 order from the bracket | Consistent. TEST ENV's historical check (2012–2026 original slot ownership) becomes **reconciliation**: any year that differs is recorded as it ran, with a note |
+| 13 | RD11: ChatGPT's preliminary 2026 timing numbers | From Keith's ruling: 72 selections; 69 intervals; median 2:25; p90 9:13 | **Being independently reproduced** from MFL timestamps, and expanded across all years with Discord evidence (§9). Intervals between recorded picks, not deliberation times |
+
+## 6. P52 · Rookie Draft acceptance checklist
+**Classes:** **M** = mandatory for the full launch · **G** = gated (needs a separate ruling, vote or rights clearance) · **E** = future enhancement · **I** = investigation first. **None is marked complete.** Not authorized for implementation.
+
+| # | Check | Class |
+|---|---|---|
+| A1 | Four tabs; off-season states as RD1 | M |
+| A2 | Three experiences stay in sync from one server state | M |
+| B1 | Console: preselected current pick, fast player search, confirm, MFL read-back, then advance | M |
+| B2 | Console: eligibility (rookie, not already drafted, Round 6 positions, fail-closed for an unknown position) | M |
+| B3 | Console: verified pick ownership (traded, forfeited and compensation picks) | M |
+| B4 | Console: correction and recovery (revert, re-enter, MFL mismatch) with an audit of who entered the pick and for which franchise | M |
+| B5 | No owner approval step for routine commissioner-entered picks | M |
+| C1 | Owner pick on Desktop and Mobile, including 1.01 | M |
+| C2 | One accepted submission per pick; a duplicate from the owner or commissioner sees "already selected" | M |
+| C3 | The draft advances only on MFL confirmation | M |
+| C4 | The authentication dependency is resolved (TEST ENV) | M |
+| D1 | One pick record: original and current franchise, slot, confirmed or provisional, trade history, compensation, restrictions | M |
+| D2 | Historical ownership at selection time preserved | M |
+| E1 | Contract preview and multi-year schedule from the canon §A1 schedule only | M |
+| E2 | Automatic contract stamp after a confirmed selection, with the exact terms verified | M |
+| E3 | Post-draft reconciliation report and safe repair (never the D6 path against production) | M |
+| F1 | Scouting profiles, college production, combine, comparisons | M |
+| F2 | External rankings shown only once cleared (#1757) | G |
+| F3 | Private rankings, tiers, notes, watchlists, queues; import and export; originals preserved | M |
+| F4 | Private boards inaccessible to the commissioner; sync meets the approved privacy requirements | M |
+| F5 | No auto-pick from a private queue until the RD11 rule passes; the current hub toggle is hidden before the 2027 draft (needs Keith's go) | M |
+| G1 | Owner mock draft: private, no writes | M |
+| G2 | Commissioner rehearsal on the test league covering the broadcast, corrections, traded picks, Round 6, simultaneous submissions, contract failures; no MFL writes to 74598, no real notifications | M |
+| H1 | Factual notifications as RD9, with preferences; no recommendations or private rankings | M |
+| H2 | Correction post when a pick is reverted | M |
+| I1 | Real-device testing, permission checks, sync and recovery; an end-to-end commissioner rehearsal | M |
+| J1 | Draft Night presentation: core (on the clock, reveal, contract, ticker, recap), never blocking the draft, no private data | G (RD3 detailed design) |
+| J2 | Highlight library: sources, permissions, playback, fallback graphics | I |
+| J3 | Hit rates by slot and by owner: Advanced Analytics definitions; verified owner tenure | I |
+| J4 | Remote viewing restricted to the league | G (RD3) |
+| J5 | Broadcast controls: preview, skip, replay, mute, manual or automatic | G (RD3) |
+| K1 | Elapsed-time tracking and the RD11 staged flow, demonstrated in the isolated test build | G (league vote, then Keith's release go) |
+| K2 | Live countdown enforcement and auto-pick | G (league vote, then Keith's release go) |
+| L1 | Round 6 Order Reveal as a calendar event: unbiased server draw, recorded, published, rehearsal, no unauthorized rerun | M |
+| L2 | Reveal presentation and animation | G (with RD3 artwork) |
+| M1 | Rounds 2–5 follow the Round 1 order logic; canon and history reconciled | M |
+| M2 | Compensation picks follow normal trading restrictions; canon line rewritten | M |
+
+## 7. Capability reconciliation (Gate 1A, current Desktop, phone app, Mobile 2.0)
+| Capability | Gate 1A | Desktop today | Phone / Mobile 2.0 | 2.0 result |
+|---|---|---|---|---|
+| Live board and on the clock | Rookie Draft is primary (N1) | Hub "Live" tab | Phone draft view; Mobile 2.0 through Home › Events | Draft Room (RD1) |
+| Owner pick | Required | Hub pick button | The phone can't make 1.01 | RD4, mandatory |
+| Commissioner entry | Primary journey (AR08) | Same route as owners; no read-back or audit | None | Console (RD2), mandatory |
+| Presentation | Marquee (AR08) | None | None | Draft Night (RD3, pending design) |
+| Prospect research and queue | Shared components | Static prospect files; browser-local queue; opt-in auto-pick | Limited | RD5; auto-pick held (F5) |
+| Historical picks and tendencies | History (N4) | Hub tabs | None | History tab |
+| Round 6 order | Server draw (AR08) | Browser draw; 2026 identity order | None | Pre-draft reveal (RD13) |
+| Future picks | Pick record | Hub tab | Front Office | Prepare and History; one pick record (RD6) |
+| Calculations | — | Hub tab | None | Rules & Help |
+| Simulation | Mock draft kept | Commissioner toggle | None | Owner mock and commissioner rehearsal (RD8) |
+| Discord pick posts | Kept (P10) | Each pick | — | Kept, plus correction posts (RD9) |
+
+**No capability is retired.** Classic MFL draft pages remain the fallback; RD4 and RD2 don't remove them.
+
+## 8. Launch blockers and dependencies (to TEST ENV)
+- **D5:** the current-pick check, plus one accepted submission per pick (C2).
+- **D6:** rookie contract repair salary defect; the automatic stamp after confirmation (E2).
+- **D7:** Round 6 fails closed for an unknown position, and blocks offensive positions only (Conflict 5).
+- **D8:** as recorded in AR08 §8.
+- **The phone 1.01 defect** and its authentication dependency.
+- **MFL read-back** after each pick, and an audit field for who entered it and for which franchise.
+- **Pre-draft:** hide the hub's queue auto-pick toggle before the 2027 draft (§5.3). It's a production change and needs Keith's go.
+- **Round 6 reveal:** server-side unbiased draw, recorded, with rerun protection (§5.5).
+- **Calendar:** the Rookie Draft and the Round 6 Order Reveal as UPS Calendar events (#1750).
+- **Canon owner:** Round 6 eligibility lines (reminder); the compensation-pick trading line (§5.2); Rounds 2–5 ordering wording; "4th-year option"; a factual note about the 2026 Round 6 order.
+- **RD11 isolated test build:** test league and test environment only. No league 74598, no real Discord, no production D1. Demonstrates the staged flow on desktop and phone for owners before a vote.
+- **Owner-tenure dataset** (for J3), via Advanced Analytics (#1759).
+- **Highlight and headshot rights** (J2), and #1757 for external rankings.
+
+## 9. Follow-ups that stay open
+| Item | Status | Next |
+|---|---|---|
+| RD3 detailed Draft Night design | **Proposal ready (§12, frames F1–F9)** | Keith reviews; the final RD3 ruling |
+| RD11 historical timing investigation | Running: every year with MFL timestamps, classified with Discord evidence where it exists; aggregates only in public | Report; then the league-vote proposal |
+| RD11 isolated test build | Routed to TEST ENV | A demonstration owners can open on desktop and phone |
+| RD11 league-vote proposal | Not started; waits for the evidence and the demonstration | Draft for Keith |
+| AU9-Q (from R08) | The exact 2026-04-27 text has been traced (R08 §6.1, update) | Keith's answer |
+
+## 10. Visual refinements recorded for the whole-product review (P5)
+- The Draft Room shows **elapsed time, not a countdown,** until RD11 passes.
+- Round 6 labels say "IDP, K, P" (or "defense, kickers, punters"), never "IDP only".
+- "4th-year option" everywhere.
+- Draft Night and the Round 6 reveal share one broadcast visual system with Identity Studio.
+
+## 11. Status
+**RD1–RD14 are recorded.** R09 stays open **only** for the RD3 detailed design and the RD11 league rule; neither blocks the next area. The R10 League inventory is next. P15, P31 and P32 stay tracked separately. PR #1754 stays an unmerged draft.
+
+## 12. RD3 · UPS Draft Night: expanded broadcast proposal (for the final RD3 ruling)
+Status: **expanded direction approved 2026-12-17; detailed broadcast design pending Keith's review.** This section proposes the design and approves nothing. The private visual study (frames F1–F9, sample data only) is held with the R09 private materials.
+
+### 12.1 · Design rules (non-negotiable)
+1. **The show never delays the draft.**
+   - The presentation reads only MFL-confirmed draft state. It never writes, and it never gates pick entry.
+   - Pick entry (RD2 console, RD4 owner submission) runs whether or not the show is running.
+   - When the next pick confirms during a segment, the show cuts to it (automatic mode) or flags it (manual mode).
+2. **The commissioner can skip, replay, mute or pause anything.** Automatic mode caps the segments for one pick at **45 seconds** (proposed).
+3. **No private information on screen:** no private boards, queues, rankings, proxy values, owner notes, or contact details. A franchise's "current owner" metric uses franchise-tenure facts, never personal data.
+4. **Facts and research are separated.**
+   - Facts: pick, player, contract, trade chain.
+   - Research metrics: hit rates and "notable picks". Each carries the label "UPS research metric · definition pending Advanced Analytics validation" and a sample size.
+   - A metric below the minimum sample shows "Not enough history".
+5. **No advice** (P10). Trends are factual counts ("3 of the last 4 picks were WR"), never "best available".
+6. **Elapsed time only.** No pick countdown or auto-pick appears until RD11 is approved by league vote and production release is separately authorized.
+7. **Rehearsal (RD8)** runs the full show against the test league, with no real MFL writes and no league notifications.
+
+### 12.2 · Run of show for one pick
+| Step | Trigger | Frame | Default length | Notes |
+|---|---|---|---|---|
+| 1. On the clock | Previous pick confirmed by MFL | F2 | Until the next pick confirms | Franchise branding, pick number, original vs current franchise, trade chain, elapsed time, last picks, up next |
+| 2. Pick confirmed | MFL read-back shows the new pick | n/a | n/a | The console has already advanced; the show follows |
+| 3. Reveal | Step 2 | F3 | 8 s | "With the Nth pick in Round R, FRANCHISE select…", player card, rookie contract terms |
+| 4. Highlight (optional) | A curated clip exists and isn't muted | F4 | ≤ 20 s | Otherwise the fallback motion stat card runs for the same slot, or the step is skipped |
+| 5. Context (optional) | Metrics are validated, or labeled research | F5 | 12 s | Slot hit rate; current-owner hit rate separate from franchise history; notable prior picks at the slot |
+| 6. Return | End of segments, or the next pick confirms | F2 | n/a | Ticker updates throughout |
+
+Between rounds: an intermission card (F1) with a show countdown set by the commissioner (not a pick clock), the round recap, positional counts and intermission content. After the draft: the post-draft report (F7).
+
+### 12.3 · Elements and data sources
+| Element | Source | Status |
+|---|---|---|
+| Pick order, pick, confirmation time | MFL draft results (authoritative pick record, RD6) | Exists |
+| Original vs current franchise, trade chain | MFL draft pick trades, future picks (one pick record, RD6) | Exists; chain assembly to verify |
+| Rookie salary, contract years | Canon rookie schedule, through the authoritative contract service (RD7) | Exists; no separate calculation engine |
+| Player bio, college, NFL draft round, pick and team | Prospect files and the player profile service (RD5) | Partly exists (2026 static prospect files); needs a yearly ingest |
+| Position-specific college production | College data source | **Needs ingest and rights check** (RD5 data inventory) |
+| Combine and pro-day results | Combine data source | **Needs ingest and rights check** |
+| Player headshots | Licensed image source | **Needs rights check.** Placeholder silhouette is the fallback. No public redistribution of player imagery |
+| Highlight clips (about 20 s) | Curated pre-draft list (§4) | **Needs rights check** per source |
+| Slot hit rate, owner hit rate, franchise hit rate | UPS history (2012–2026 draft results) and franchise-tenure records | **Needs an Advanced Analytics definition** (position differences, scoring eras, sample size, development time). Owner tenure records need verification |
+| Notable prior picks at the slot | UPS draft history | Exists as facts; the "notable" selection rule needs a definition |
+| Positional trends, round recap, ticker, post-draft report | Live confirmed picks | Exists (derived) |
+| Franchise branding | Identity Studio (#1761) | **Pending Identity Studio.** Study colors are placeholders |
+
+### 12.4 · Highlight library (investigation)
+- **Allowed approach: embedding only.**
+  - Use the official embedded player with start and end times, from uploaders who permit embedding (for example official school, conference or league channels).
+  - Each clip is reviewed and added to a **curated list before the draft**: player, URL, start, end, uploader, embed allowed (yes/no), and the date it was checked.
+- **Not allowed:** downloading, clipping, re-encoding or re-hosting footage.
+- **Playback checks to run in rehearsal:**
+  - embed autoplay rules (sound off until a tap on phones);
+  - the TV path (browser on the TV, Chromecast tab cast, AirPlay mirroring);
+  - ads or end screens inside embeds;
+  - geo and age blocks;
+  - start-time accuracy;
+  - recovery when a clip is removed after curation.
+- **Fallback graphic:** a motion stat card for the same slot length. It runs when:
+  - no clip is cleared;
+  - the clip fails to start within 3 seconds (proposed);
+  - the embed is blocked;
+  - or the commissioner mutes highlights.
+- **Open legal point:** whether embedding third-party highlights at a private league event needs any permission beyond the platform's embed terms is not verified.
+
+### 12.5 · Commissioner broadcast controls (F8)
+- **Monitors:** Program (on air) and Preview (next).
+- **Controls:**
+  - Take;
+  - Skip segment;
+  - Replay last;
+  - Mute highlights;
+  - Manual/Automatic mode;
+  - Pause presentation;
+  - Return to board;
+  - "Correction: pick under review" banner, tied to the RD2 correction flow.
+- **Sync status:** last MFL-confirmed pick, what's on air, lag, TV output, remote viewer count.
+- **Always visible:** "Entry console ready. The presentation never blocks pick entry."
+
+### 12.6 · Remote viewing (F9)
+- A read-only phone and desktop view of the same show: on the clock, latest pick, tap-to-play highlight (sound off by default), up next, board and recap.
+- The same privacy rules as the TV.
+- Access follows the approved franchise-only authentication (to confirm).
+
+### 12.7 · Dependencies
+- **Identity Studio (#1761):** wordmark, franchise marks and colors, motion package.
+- **Advanced Analytics:** hit-rate and "notable" definitions.
+- **RD5 data inventory:** college, combine and headshot sources and rights.
+- **RD2 and RD4:** confirmed-pick read-back.
+- **RD6:** one pick record.
+- **RD7:** contract terms.
+- **RD8:** rehearsal.
+- **RD11:** clock display stays elapsed-only until ruled.
+
+### 12.8 · Open questions for Keith
+1. Automatic-mode cap per pick: is **45 s** right, and should Round 6 picks get a shorter package, such as a reveal only?
+2. Should the current owner's hit rate appear on the shared TV at all, or only on that franchise's own screens? It's a league-visible comparison of a person's record.
+3. Highlights: are only official school, conference and league uploads OK, or are other channels allowed if embedding is permitted?
+4. Remote viewing: franchise sign-in only, or a view-only link the commissioner can share?
+5. Intermission content: round recaps and trends only, or also commissioner segments (announcements, awards)?
+6. The post-draft report: facts only (as shown), or add a labeled research section once Advanced Analytics definitions exist?
+
+### 12.9 · Not verified
+- Every figure in the study is sample data.
+- No clip source, headshot source or college or combine data source has been rights-checked.
+- TV, cast and AirPlay playback is untested.
+- Franchise colors are placeholders.
+- Owner-tenure records are unverified.
+
+**Frames (private study, sample data):**
+- F1 Intermission
+- F2 On the clock
+- F3 Pick reveal
+- F4 Highlight and fallback
+- F5 Context and hit rates
+- F6 Trends and recap
+- F7 Post-draft report
+- F8 Commissioner broadcast controls
+- F9 Remote viewer on a phone

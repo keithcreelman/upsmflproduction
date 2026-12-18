@@ -36,8 +36,8 @@ Each package contains:
 | R06 | Statistics | Accepted as the working foundation (V2) | **ST1–ST7 fully approved 2026-12-17. Statistics review CLOSED** ([R06 §8–§16](R06_statistics_package.md); P47; escalation §9.1) | Closed |
 | R07 | Market | Accepted as a working foundation (V2) | **MK1–MK7 and P10 fully approved 2026-12-17. Market review CLOSED** ([R07 §8–§17](R07_market_package.md); P48) | Closed |
 | R08 | Auctions (Free Agent Auction + Expired Rookie Auction) | FAA first pass done; ERA accepted as a working foundation | **AU1–AU12 fully approved 2026-12-17. Auctions design review CLOSED** ([R08 §5–§13](R08_auctions_package.md); P51; follow-up AU9-Q) | Closed |
-| R09 | Rookie Draft | First pass done; requirements recorded | **Decision inventory delivered 2026-12-17** ([R09](R09_rookie_draft_package.md)): RD1–RD14, ruled one at a time | In review: RD1 |
-| R10 | League | First pass done | Not reviewed | To prepare |
+| R09 | Rookie Draft | First pass done; requirements recorded | **RD1–RD14 ruled 2026-12-17** ([R09 §4–§11](R09_rookie_draft_package.md); P52). Mandatory at launch: RD2 Console, RD4 owner picks, RD7 contracts. **Open:** RD3 detailed Draft Night design (visual proposal in preparation); RD11 league rule (league vote after the timing evidence and an isolated test demonstration) | Ruled; RD3 and RD11 follow-ups open |
+| R10 | League | First pass done | **Decision inventory delivered 2026-12-17** ([R10](R10_league_package.md)): LG1–LG11, ruled one at a time | In review: LG1 |
 | R11 | Utility pages and commissioner workspace | First pass done | Not reviewed | To prepare |
 | R12 | Themes | Partly (High Contrast not started) | Not reviewed | To prepare |
 | R13–R16 | D3, D4, D5, D6 | See Document 6 | **D3 ruled 2026-12-17 through R03-1** (direct execution at launch). D4–D6 not decided | One at a time |
@@ -190,6 +190,20 @@ Design approval only. Record: [R03 §12.6](R03_front_office_package.md).
 
 **The Front Office review is closed**: R03-1 to R03-7 are approved as design requirements. Record: [R03 §12.7](R03_front_office_package.md).
 
+**R09 · Rookie Draft (Keith, 2026-12-17): RD1–RD14 ruled, with ChatGPT's refinements and Keith's directions.**
+- **Structure:** four tabs and three synchronized experiences (Owner Draft Room, Commissioner Console, Live Presentation).
+- **Mandatory at launch:**
+  - the Commissioner Console, built around verbal picks entered by the commissioner with no owner approval;
+  - owner picks on Desktop and Mobile, advancing only on MFL confirmation;
+  - automatic rookie contracts, verified.
+- **Draft Night (RD3):** expanded direction approved; the detailed design is pending.
+- **League rules:**
+  - RD11: a staged timer (elapsed time, warning, "Actively Shopping", 5-minute final countdown, owner queue). Tested in isolation; a league vote is required before any enforcement.
+  - RD12: Rounds 2–5 use the Round 1 order logic.
+  - RD13: a separate pre-draft Round 6 Order Reveal.
+  - RD14: compensation picks follow the normal pick-trading restrictions; none has ever been awarded.
+- **Open:** RD3 design, RD11 vote.
+
 **R08 · Auctions (Keith, 2026-12-17): AU1–AU12 fully approved, with ChatGPT's refinements and Keith's league-rule clarifications.**
 - **Participation:** native auction participation is mandatory for the full launch. FAA spending power includes private proxy exposure, and proxies stay private, commissioner tools included.
 - **League rules:**
@@ -311,6 +325,7 @@ ChatGPT challenges independently. Keith classifies each decision as fully approv
 | P37 | **Hypothetical bye roster simulator** (model adding or removing players and see coverage change; reuses the private-plan principles and the shared engine). Launch feasibility assessed; otherwise an enhancement | Feasibility before launch | Desktop 2.0 design; TEST ENV |
 | P38 | **Advanced analytical lineup recommendations** (upside, matchup strength, xFP). Kept separate from Optimal | After the xFP and Advanced Analytics gates | Advanced Analytics; xFP |
 | P39 | **Game Day visual refinements:** franchise identity, matchup score presentation, actual vs projected, live indicators, brackets, compact lineup tables, positional strengths, less dashboard styling. "Football command center" | Whole-product consistency review (P5) | Desktop 2.0 design |
+| P52 | **Rookie Draft acceptance checklist** (R09 §6, classed M / G / E / I; blockers in §8). **Not authorized for implementation** (the isolated RD11 test build is the only routed build) | Before launch | TEST ENV; backend workstream |
 | P51 | **Auction acceptance checklist** (R08 §7, classed M / G / E / I; blockers in §9). **Not authorized for implementation** | Before launch | TEST ENV; backend workstream |
 | P48 | **Market acceptance register** (R07 §10: 51 checks, classed M / G / S / I; blockers in §13). **Not authorized for implementation** | Before launch | TEST ENV; backend workstream |
 | P49 | **Named private trade-scenario library** (create, rename, duplicate, delete; browser-local) | Staged | Desktop 2.0 build |

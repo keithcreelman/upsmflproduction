@@ -259,6 +259,29 @@ These rulings supersede §3 wherever they differ, notably AU3, AU4, AU8, AU9 and
 
 No other contradiction with canon, prior rulings or verified MFL behavior was found.
 
+### 6.1a · AU9-Q: the exact 2026-04-27 ruling (traced 2026-12-17, at Keith's request in R09)
+**Sources in order** (git history of the canon; no other copy was found):
+1. **Keith's own words, 2026-04-27,** in review comments on the v4 rulebook draft, quoted in commit ba9a8fd6 (v5):
+   - "give me an example to sign off on" (on the cut-then-rebid rule);
+   - "pre auction drop is fine and resets it".
+2. **How the writer recorded it in v5 (not Keith's words):** "drops done within the pre-auction window (the few days immediately before auction start, prior to roster lock) 'reset' the prohibition … The cut-then-rebid lockout only applies to drops earlier in the offseason." **The window ("the few days…") was the writer's gloss. Keith never set a length.**
+3. **2026-04-28 (v10):** the tagged-player exception, and a 2-day-before-auction "cutdown day", noted as future direction.
+4. **2026-05-18, machine rule:** block when `cut.timestamp < FA_Auction_Cut_Deadline` (among other conditions). "Cuts after the Cut Deadline (pre-auction reset window)" are exempt.
+5. **Canon open item A2 #13** still lists the window length as "not pinned down".
+
+**The conflict:**
+- Source 2 places the reset window **before** roster lock.
+- Source 4 places it **after** the Cut Deadline.
+- AU10 now makes opening − 48 h the cutdown deadline.
+
+Read literally against AU10, the machine rule exempts only cuts made after the cutdown deadline, when owners are no longer cutting. **The reset would then be empty in practice.**
+
+**Still Keith's call:**
+- Does "pre auction drop is fine and resets it" survive AU9?
+- If it does, when does the window start? It would end at the AU10 cutdown deadline.
+
+D4 (enforcement) stays blocked until this is answered.
+
 ## 7. P51: consolidated auction acceptance checklist
 **Classes:**
 - **M** = mandatory for the full launch;
