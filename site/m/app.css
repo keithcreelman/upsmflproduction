@@ -4234,6 +4234,7 @@ button.ups-m-busy::before,
 .ups-m-sb-bd-exp { text-align: right; padding: 3px 0 1px; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .ups-m-sb-bd-exp.p { color: var(--ok); }
 .ups-m-sb-bd-exp.n { color: var(--danger); }
+.ups-m-sb-bd-exp.warn { color: var(--warn); text-align: left; }
 .ups-m-sb-bd-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px;
   margin-top: 8px; font-size: 10px; color: var(--fg-muted); }
 .ups-m-sb-bd-foot a { color: var(--accent); text-decoration: none; }
