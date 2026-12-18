@@ -1771,6 +1771,21 @@ summary:focus-visible {
   color: #b91c1c;
 }
 
+/* Trading closed: sits on the dark header, so it carries its own light background */
+.twb-trade-closed-banner {
+  display: inline-block;
+  margin: 0.6rem 0 0;
+  padding: 0.45rem 0.7rem;
+  border-radius: 10px;
+  background: #fef3c7;
+  color: #7c2d12;
+  font-weight: 700;
+}
+
+.twb-trade-closed-banner[hidden] {
+  display: none;
+}
+
 .twb-submit-status-warn {
   color: #a16207;
 }
