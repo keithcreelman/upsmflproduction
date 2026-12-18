@@ -269,6 +269,7 @@ No other contradiction with canon, prior rulings or verified MFL behavior was fo
 4. **2026-05-18, machine rule:** block when `cut.timestamp < FA_Auction_Cut_Deadline` (among other conditions). "Cuts after the Cut Deadline (pre-auction reset window)" are exempt.
 5. **Canon open item A2 #13** still lists the window length as "not pinned down".
 6. **Wider search (2026-12-17):** I also searched every local checkout under `~/Code/MFL`. The governed V2 records (2026-03-18: AMB-007 and the revision log) cover the pre-auction **drop lock** only: normally no more than 48 hours before auction start, and configurable. That matches AU10. **I found no other source for the reset itself.**
+7. **TEST ENV cross-check (2026-12-17):** TEST ENV searched the private decision records and session transcripts and found no further source. **The question to Keith stands as written.** TEST ENV records the answer once Keith gives it.
 
 **The conflict:**
 - Source 2 places the reset window **before** roster lock.
