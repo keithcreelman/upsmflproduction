@@ -723,6 +723,64 @@ Each ruling was reconciled against the frames before the evidence was rebuilt. T
 
 **Next:** V4 Game Day, reconciled against R04 and every later ruling before its evidence is presented.
 
+### A.12 · V4 Game Day: reconciled, then presented (2026-12-18)
+The study was reconciled before any evidence was made. 103 approved items were checked against the old Game Day studies, the R04 study and the direction-board frame. The sources were:
+- R04 G1–G6, §7–§12, and the P34 checklist;
+- P5 CR1–CR12, CR-A and VD1–VD3-F;
+- HV1;
+- FV1-Q1;
+- MV1/AV1 cross-cutting rules: Needs You counts obligations only, and help is contextual.
+
+**Before:** 45 conform · 10 regressions · 17 omissions · 24 partial · 7 not shown (behavior only).
+
+**Regressions corrected:**
+- "Best projected" → **Optimal Lineup** (G1).
+- The taxi sheet's "Recorded for commissioner" → FV1-Q1 terms, with routine promotions executing directly. Its roster moved from the Dec 15 figure (30 of 30) to Dec 17 (29 of 30).
+- The old navy palette and uppercase badges → the approved look.
+- A hard-coded Needs You count → 0, derived from a legal saved lineup.
+- Inline notes → collapsed help.
+- Full starter-scoring report inside Game Day → a compact comparison with a link to the report.
+
+**Omissions drawn:**
+- Optimal Lineup: accept or reject each change, the tiebreak rule, and Mobile 2.0 shown as plan only.
+- Clear unlocked, with Undo and Discard, and confirmation of an incomplete lineup.
+- "No byes remain".
+- Win chance: the withheld state, the separate live gate, and its reuse on the Scoreboard and for hypothetical lineups.
+- Fresh, stale and unavailable states.
+- Week navigation, matchup detail and the off-season state.
+
+**Still partial (8):**
+- the future-week editor;
+- the recent-4 column;
+- the bye and eliminated playoff-strip variants (Home frame 5 has them);
+- the off-season values;
+- box score by unit;
+- bye-coverage drill-down;
+- the Needs You categories for bye coverage;
+- 1440 and 2560 widths.
+
+**Data:** MFL public exports, read Fri Dec 18, 1:53 PM ET:
+- Week 15: Real Deal Creel 0.0 at Pure Greatness 14.0; projected 189.4 vs 197.9; Optimal Lineup 192.7 (+3.3);
+- brackets, injuries and byes;
+- Week 14 final, including the hindsight review;
+- Week 13 live replay from the Dec 15 capture.
+
+Staged changes, save outcomes and the Week 15 win chance (no pre-kickoff snapshot) are labeled Sample.
+
+**Open points (presented one at a time after GV1):**
+1. Questionable starters in Needs You. Home frame 4 counts them; canon §G3 and AV1-Q1 suggest not.
+2. "Couldn't confirm" (R04) vs "Not confirmed" (FV1-Q1).
+3. Opponent lineup visibility before kickoff (the league's on-site setting is not verified).
+4. Win-chance snapshot basis.
+5. "Recorded" vs "Held for commissioner" in the taxi sheet.
+6. Hawktuah Bowl placement-game names.
+
+The full list and the reconciliation table are private, next to the study.
+
+| # | Decision | Recommendation | Status |
+|---|---|---|---|
+| **GV1** | Final visual approval of Game Day (V4) | Approve; the open points go one at a time | **Presented 2026-12-18** |
+
 ### A.9 · Remaining area inventory (after Home)
 | # | Area | Approved basis | Outstanding visual refinements | Evidence state | Influence |
 |---|---|---|---|---|---|
