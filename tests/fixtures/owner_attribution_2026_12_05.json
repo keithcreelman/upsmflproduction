@@ -1,0 +1,6737 @@
+{
+"_source": "Read-only D1 SELECTs of src_franchises (204 rows read), src_standings (204) and src_final_standings (192), ups-mfl-db, 2026-12-05. Trimmed to the columns the attribution check needs. Owner and team names are league data (Keith 2026-11-21).",
+"rows": [
+{
+"season": 2010,
+"fid": "0001",
+"franchises_owner": "Jeff LaChapelle",
+"standings_owner": "Jeff LaChapelle",
+"h2h": [
+10,
+8,
+0
+],
+"ap_reg": [
+76,
+67,
+0
+],
+"ap_playoff": [
+17,
+16,
+0
+],
+"ap_full": [
+93,
+83,
+0
+],
+"ap_hist": [
+76,
+67,
+0
+],
+"pf": 2138.5,
+"final_finish": 3
+},
+{
+"season": 2010,
+"fid": "0002",
+"franchises_owner": "Kyle Creelman",
+"standings_owner": "Kyle Creelman",
+"h2h": [
+10,
+7,
+0
+],
+"ap_reg": [
+76,
+67,
+0
+],
+"ap_playoff": [
+12,
+21,
+0
+],
+"ap_full": [
+88,
+88,
+0
+],
+"ap_hist": [
+76,
+67,
+0
+],
+"pf": 2014.8,
+"final_finish": 6
+},
+{
+"season": 2010,
+"fid": "0003",
+"franchises_owner": "Brian Grigas",
+"standings_owner": "Brian Grigas",
+"h2h": [
+9,
+10,
+0
+],
+"ap_reg": [
+48,
+95,
+0
+],
+"ap_playoff": [
+6,
+27,
+0
+],
+"ap_full": [
+54,
+122,
+0
+],
+"ap_hist": [
+48,
+95,
+0
+],
+"pf": 1793.9,
+"final_finish": 8
+},
+{
+"season": 2010,
+"fid": "0004",
+"franchises_owner": "Jessica Rubinow",
+"standings_owner": "Jessica Rubinow",
+"h2h": [
+6,
+12,
+0
+],
+"ap_reg": [
+54,
+89,
+0
+],
+"ap_playoff": [
+5,
+28,
+0
+],
+"ap_full": [
+59,
+117,
+0
+],
+"ap_hist": [
+54,
+89,
+0
+],
+"pf": 1770.7,
+"final_finish": 7
+},
+{
+"season": 2010,
+"fid": "0005",
+"franchises_owner": "Brian Cutting",
+"standings_owner": "Brian Cutting",
+"h2h": [
+9,
+8,
+0
+],
+"ap_reg": [
+85,
+58,
+0
+],
+"ap_playoff": [
+17,
+16,
+0
+],
+"ap_full": [
+102,
+74,
+0
+],
+"ap_hist": [
+85,
+58,
+0
+],
+"pf": 2121.4,
+"final_finish": 11
+},
+{
+"season": 2010,
+"fid": "0006",
+"franchises_owner": "Ryan Bousquet",
+"standings_owner": "Ryan Bousquet",
+"h2h": [
+8,
+9,
+0
+],
+"ap_reg": [
+55,
+88,
+0
+],
+"ap_playoff": [
+22,
+11,
+0
+],
+"ap_full": [
+77,
+99,
+0
+],
+"ap_hist": [
+55,
+88,
+0
+],
+"pf": 1963.4,
+"final_finish": 12
+},
+{
+"season": 2010,
+"fid": "0007",
+"franchises_owner": "Keith Creelman",
+"standings_owner": "Keith Creelman",
+"h2h": [
+5,
+12,
+0
+],
+"ap_reg": [
+82,
+61,
+0
+],
+"ap_playoff": [
+16,
+17,
+0
+],
+"ap_full": [
+98,
+78,
+0
+],
+"ap_hist": [
+82,
+61,
+0
+],
+"pf": 2135.7,
+"final_finish": 9
+},
+{
+"season": 2010,
+"fid": "0008",
+"franchises_owner": "Tom Roussin",
+"standings_owner": "Tom Roussin",
+"h2h": [
+12,
+6,
+0
+],
+"ap_reg": [
+96,
+47,
+0
+],
+"ap_playoff": [
+23,
+10,
+0
+],
+"ap_full": [
+119,
+57,
+0
+],
+"ap_hist": [
+96,
+47,
+0
+],
+"pf": 2285,
+"final_finish": 1
+},
+{
+"season": 2010,
+"fid": "0009",
+"franchises_owner": "Dave Murray",
+"standings_owner": "Dave Murray",
+"h2h": [
+10,
+7,
+0
+],
+"ap_reg": [
+90,
+53,
+0
+],
+"ap_playoff": [
+21,
+12,
+0
+],
+"ap_full": [
+111,
+65,
+0
+],
+"ap_hist": [
+90,
+53,
+0
+],
+"pf": 2223,
+"final_finish": 5
+},
+{
+"season": 2010,
+"fid": "0010",
+"franchises_owner": "Jon Jacques",
+"standings_owner": "Jon Jacques",
+"h2h": [
+9,
+10,
+0
+],
+"ap_reg": [
+85,
+58,
+0
+],
+"ap_playoff": [
+19,
+14,
+0
+],
+"ap_full": [
+104,
+72,
+0
+],
+"ap_hist": [
+85,
+58,
+0
+],
+"pf": 2114.8,
+"final_finish": 4
+},
+{
+"season": 2010,
+"fid": "0011",
+"franchises_owner": "Eric Mannila",
+"standings_owner": "Eric Mannila",
+"h2h": [
+8,
+10,
+0
+],
+"ap_reg": [
+38,
+105,
+0
+],
+"ap_playoff": [
+14,
+19,
+0
+],
+"ap_full": [
+52,
+124,
+0
+],
+"ap_hist": [
+38,
+105,
+0
+],
+"pf": 1686.1,
+"final_finish": 10
+},
+{
+"season": 2010,
+"fid": "0012",
+"franchises_owner": "Matt Witulski",
+"standings_owner": "Matt Witulski",
+"h2h": [
+9,
+7,
+0
+],
+"ap_reg": [
+73,
+70,
+0
+],
+"ap_playoff": [
+26,
+7,
+0
+],
+"ap_full": [
+99,
+77,
+0
+],
+"ap_hist": [
+73,
+70,
+0
+],
+"pf": 2089.5,
+"final_finish": 2
+},
+{
+"season": 2011,
+"fid": "0001",
+"franchises_owner": "Ryan Bousquet",
+"standings_owner": "Ryan Bousquet",
+"h2h": [
+13,
+13,
+0
+],
+"ap_reg": [
+81,
+62,
+0
+],
+"ap_playoff": [
+22,
+6,
+0
+],
+"ap_full": [
+103,
+68,
+0
+],
+"ap_hist": [
+81,
+62,
+0
+],
+"pf": 2683.2,
+"final_finish": 4
+},
+{
+"season": 2011,
+"fid": "0002",
+"franchises_owner": "Jeff LaChapelle",
+"standings_owner": "Jeff LaChapelle",
+"h2h": [
+16,
+10,
+0
+],
+"ap_reg": [
+101,
+42,
+0
+],
+"ap_playoff": [
+16,
+12,
+0
+],
+"ap_full": [
+117,
+54,
+0
+],
+"ap_hist": [
+101,
+42,
+0
+],
+"pf": 2843.3,
+"final_finish": 3
+},
+{
+"season": 2011,
+"fid": "0003",
+"franchises_owner": "Jon Jacques",
+"standings_owner": "Jon Jacques",
+"h2h": [
+7,
+19,
+0
+],
+"ap_reg": [
+59,
+83,
+1
+],
+"ap_playoff": [
+13,
+8,
+0
+],
+"ap_full": [
+72,
+91,
+1
+],
+"ap_hist": [
+59,
+83,
+1
+],
+"pf": 2331.8,
+"final_finish": 7
+},
+{
+"season": 2011,
+"fid": "0004",
+"franchises_owner": "Brian Cutting",
+"standings_owner": "Brian Cutting",
+"h2h": [
+14,
+12,
+0
+],
+"ap_reg": [
+96,
+47,
+0
+],
+"ap_playoff": [
+14,
+7,
+0
+],
+"ap_full": [
+110,
+54,
+0
+],
+"ap_hist": [
+96,
+47,
+0
+],
+"pf": 2603.1,
+"final_finish": 6
+},
+{
+"season": 2011,
+"fid": "0005",
+"franchises_owner": "Kyle Creelman",
+"standings_owner": "Kyle Creelman",
+"h2h": [
+18,
+8,
+0
+],
+"ap_reg": [
+94,
+49,
+0
+],
+"ap_playoff": [
+7,
+11,
+0
+],
+"ap_full": [
+101,
+60,
+0
+],
+"ap_hist": [
+94,
+49,
+0
+],
+"pf": 2597.1,
+"final_finish": 2
+},
+{
+"season": 2011,
+"fid": "0006",
+"franchises_owner": "David Murray",
+"standings_owner": "David Murray",
+"h2h": [
+16,
+10,
+0
+],
+"ap_reg": [
+88,
+54,
+1
+],
+"ap_playoff": [
+14,
+7,
+0
+],
+"ap_full": [
+102,
+61,
+1
+],
+"ap_hist": [
+88,
+54,
+1
+],
+"pf": 2488.5,
+"final_finish": 5
+},
+{
+"season": 2011,
+"fid": "0007",
+"franchises_owner": "Tom Roussin",
+"standings_owner": "Tom Roussin",
+"h2h": [
+6,
+20,
+0
+],
+"ap_reg": [
+36,
+107,
+0
+],
+"ap_playoff": [
+9,
+12,
+0
+],
+"ap_full": [
+45,
+119,
+0
+],
+"ap_hist": [
+36,
+107,
+0
+],
+"pf": 2029.2,
+"final_finish": 11
+},
+{
+"season": 2011,
+"fid": "0008",
+"franchises_owner": "Keith Creelman",
+"standings_owner": "Keith Creelman",
+"h2h": [
+13,
+13,
+0
+],
+"ap_reg": [
+70,
+73,
+0
+],
+"ap_playoff": [
+7,
+21,
+0
+],
+"ap_full": [
+77,
+94,
+0
+],
+"ap_hist": [
+70,
+73,
+0
+],
+"pf": 2439.8,
+"final_finish": 8
+},
+{
+"season": 2011,
+"fid": "0009",
+"franchises_owner": "Bear Dunn",
+"standings_owner": "Bear Dunn",
+"h2h": [
+15,
+11,
+0
+],
+"ap_reg": [
+75,
+68,
+0
+],
+"ap_playoff": [
+8,
+20,
+0
+],
+"ap_full": [
+83,
+88,
+0
+],
+"ap_hist": [
+75,
+68,
+0
+],
+"pf": 2479.3,
+"final_finish": 12
+},
+{
+"season": 2011,
+"fid": "0010",
+"franchises_owner": "Shawn Blake",
+"standings_owner": "Shawn Blake",
+"h2h": [
+25,
+1,
+0
+],
+"ap_reg": [
+99,
+44,
+0
+],
+"ap_playoff": [
+23,
+5,
+0
+],
+"ap_full": [
+122,
+49,
+0
+],
+"ap_hist": [
+99,
+44,
+0
+],
+"pf": 2904.7,
+"final_finish": 1
+},
+{
+"season": 2011,
+"fid": "0011",
+"franchises_owner": "Eric Mannila",
+"standings_owner": "Eric Mannila",
+"h2h": [
+3,
+23,
+0
+],
+"ap_reg": [
+19,
+124,
+0
+],
+"ap_playoff": [
+10,
+18,
+0
+],
+"ap_full": [
+29,
+142,
+0
+],
+"ap_hist": [
+19,
+124,
+0
+],
+"pf": 2009,
+"final_finish": 10
+},
+{
+"season": 2011,
+"fid": "0012",
+"franchises_owner": "Chris Klingenberg",
+"standings_owner": "Chris Klingenberg",
+"h2h": [
+10,
+16,
+0
+],
+"ap_reg": [
+39,
+104,
+0
+],
+"ap_playoff": [
+6,
+22,
+0
+],
+"ap_full": [
+45,
+126,
+0
+],
+"ap_hist": [
+39,
+104,
+0
+],
+"pf": 2156.8,
+"final_finish": 9
+},
+{
+"season": 2012,
+"fid": "0001",
+"franchises_owner": "Ryan Bousquet",
+"standings_owner": "Ryan Bousquet",
+"h2h": [
+14,
+12,
+0
+],
+"ap_reg": [
+68,
+74,
+1
+],
+"ap_playoff": [
+9,
+23,
+0
+],
+"ap_full": [
+77,
+97,
+1
+],
+"ap_hist": [
+68,
+74,
+1
+],
+"pf": 2027.7,
+"final_finish": 11
+},
+{
+"season": 2012,
+"fid": "0002",
+"franchises_owner": "Derrick Whitman",
+"standings_owner": "Derrick Whitman",
+"h2h": [
+15,
+11,
+0
+],
+"ap_reg": [
+93,
+50,
+0
+],
+"ap_playoff": [
+22,
+10,
+0
+],
+"ap_full": [
+115,
+60,
+0
+],
+"ap_hist": [
+93,
+50,
+0
+],
+"pf": 2172.4,
+"final_finish": 4
+},
+{
+"season": 2012,
+"fid": "0003",
+"franchises_owner": "Kris Lake",
+"standings_owner": "Kris Lake",
+"h2h": [
+20,
+6,
+0
+],
+"ap_reg": [
+95,
+48,
+0
+],
+"ap_playoff": [
+29,
+3,
+0
+],
+"ap_full": [
+124,
+51,
+0
+],
+"ap_hist": [
+95,
+48,
+0
+],
+"pf": 2248.4,
+"final_finish": 1
+},
+{
+"season": 2012,
+"fid": "0004",
+"franchises_owner": "Brian Cutting",
+"standings_owner": "Brian Cutting",
+"h2h": [
+12,
+14,
+0
+],
+"ap_reg": [
+76,
+67,
+0
+],
+"ap_playoff": [
+11,
+21,
+0
+],
+"ap_full": [
+87,
+88,
+0
+],
+"ap_hist": [
+76,
+67,
+0
+],
+"pf": 2140,
+"final_finish": 6
+},
+{
+"season": 2012,
+"fid": "0005",
+"franchises_owner": "Kyle Creelman",
+"standings_owner": "Kyle Creelman",
+"h2h": [
+6,
+20,
+0
+],
+"ap_reg": [
+37,
+106,
+0
+],
+"ap_playoff": [
+12,
+20,
+0
+],
+"ap_full": [
+49,
+126,
+0
+],
+"ap_hist": [
+37,
+106,
+0
+],
+"pf": 1864.9,
+"final_finish": 12
+},
+{
+"season": 2012,
+"fid": "0006",
+"franchises_owner": "Steve Bousquet",
+"standings_owner": "Steve Bousquet",
+"h2h": [
+10,
+16,
+0
+],
+"ap_reg": [
+80,
+62,
+1
+],
+"ap_playoff": [
+22,
+10,
+0
+],
+"ap_full": [
+102,
+72,
+1
+],
+"ap_hist": [
+80,
+62,
+1
+],
+"pf": 2111.6,
+"final_finish": 5
+},
+{
+"season": 2012,
+"fid": "0007",
+"franchises_owner": "Josh Martel",
+"standings_owner": "Josh Martel",
+"h2h": [
+18,
+8,
+0
+],
+"ap_reg": [
+99,
+44,
+0
+],
+"ap_playoff": [
+10,
+22,
+0
+],
+"ap_full": [
+109,
+66,
+0
+],
+"ap_hist": [
+99,
+44,
+0
+],
+"pf": 2275.9,
+"final_finish": 3
+},
+{
+"season": 2012,
+"fid": "0008",
+"franchises_owner": "Keith Creelman",
+"standings_owner": "Keith Creelman",
+"h2h": [
+9,
+17,
+0
+],
+"ap_reg": [
+46,
+97,
+0
+],
+"ap_playoff": [
+8,
+24,
+0
+],
+"ap_full": [
+54,
+121,
+0
+],
+"ap_hist": [
+46,
+97,
+0
+],
+"pf": 1904.7,
+"final_finish": 10
+},
+{
+"season": 2012,
+"fid": "0009",
+"franchises_owner": "Bear Dunn",
+"standings_owner": "Bear Dunn",
+"h2h": [
+10,
+16,
+0
+],
+"ap_reg": [
+65,
+78,
+0
+],
+"ap_playoff": [
+10,
+12,
+0
+],
+"ap_full": [
+75,
+90,
+0
+],
+"ap_hist": [
+65,
+78,
+0
+],
+"pf": 1990.1,
+"final_finish": 7
+},
+{
+"season": 2012,
+"fid": "0010",
+"franchises_owner": "Shawn Blake",
+"standings_owner": "Shawn Blake",
+"h2h": [
+13,
+13,
+0
+],
+"ap_reg": [
+61,
+82,
+0
+],
+"ap_playoff": [
+24,
+8,
+0
+],
+"ap_full": [
+85,
+90,
+0
+],
+"ap_hist": [
+61,
+82,
+0
+],
+"pf": 1993.8,
+"final_finish": 2
+},
+{
+"season": 2012,
+"fid": "0011",
+"franchises_owner": "Eric Mannila",
+"standings_owner": "Eric Mannila",
+"h2h": [
+13,
+13,
+0
+],
+"ap_reg": [
+69,
+74,
+0
+],
+"ap_playoff": [
+6,
+26,
+0
+],
+"ap_full": [
+75,
+100,
+0
+],
+"ap_hist": [
+69,
+74,
+0
+],
+"pf": 2004.6,
+"final_finish": 8
+},
+{
+"season": 2012,
+"fid": "0012",
+"franchises_owner": "Chris Klingenberg",
+"standings_owner": "Chris Klingenberg",
+"h2h": [
+16,
+10,
+0
+],
+"ap_reg": [
+68,
+75,
+0
+],
+"ap_playoff": [
+24,
+8,
+0
+],
+"ap_full": [
+92,
+83,
+0
+],
+"ap_hist": [
+68,
+75,
+0
+],
+"pf": 2021.5,
+"final_finish": 9
+},
+{
+"season": 2013,
+"fid": "0001",
+"franchises_owner": "Ryan Bousquet",
+"standings_owner": "Ryan Bousquet",
+"h2h": [
+5,
+21,
+0
+],
+"ap_reg": [
+37,
+106,
+0
+],
+"ap_playoff": [
+8,
+13,
+0
+],
+"ap_full": [
+45,
+119,
+0
+],
+"ap_hist": [
+37,
+106,
+0
+],
+"pf": 1794.7,
+"final_finish": 7
+},
+{
+"season": 2013,
+"fid": "0002",
+"franchises_owner": "Derrick Whitman",
+"standings_owner": "Derrick Whitman",
+"h2h": [
+19,
+7,
+0
+],
+"ap_reg": [
+108,
+35,
+0
+],
+"ap_playoff": [
+14,
+4,
+0
+],
+"ap_full": [
+122,
+39,
+0
+],
+"ap_hist": [
+108,
+35,
+0
+],
+"pf": 2458.4,
+"final_finish": 1
+},
+{
+"season": 2013,
+"fid": "0003",
+"franchises_owner": "Kris Lake",
+"standings_owner": "Kris Lake",
+"h2h": [
+12,
+14,
+0
+],
+"ap_reg": [
+73,
+70,
+0
+],
+"ap_playoff": [
+15,
+13,
+0
+],
+"ap_full": [
+88,
+83,
+0
+],
+"ap_hist": [
+73,
+70,
+0
+],
+"pf": 2132.4,
+"final_finish": 10
+},
+{
+"season": 2013,
+"fid": "0004",
+"franchises_owner": "Brian Cutting",
+"standings_owner": "Brian Cutting",
+"h2h": [
+14,
+12,
+0
+],
+"ap_reg": [
+64,
+79,
+0
+],
+"ap_playoff": [
+5,
+16,
+0
+],
+"ap_full": [
+69,
+95,
+0
+],
+"ap_hist": [
+64,
+79,
+0
+],
+"pf": 2075.6,
+"final_finish": 6
+},
+{
+"season": 2013,
+"fid": "0005",
+"franchises_owner": "Kyle Creelman",
+"standings_owner": "Kyle Creelman",
+"h2h": [
+8,
+18,
+0
+],
+"ap_reg": [
+53,
+90,
+0
+],
+"ap_playoff": [
+11,
+17,
+0
+],
+"ap_full": [
+64,
+107,
+0
+],
+"ap_hist": [
+53,
+90,
+0
+],
+"pf": 2006.9,
+"final_finish": 11
+},
+{
+"season": 2013,
+"fid": "0006",
+"franchises_owner": "Steve Bousquet",
+"standings_owner": "Steve Bousquet",
+"h2h": [
+12,
+14,
+0
+],
+"ap_reg": [
+66,
+77,
+0
+],
+"ap_playoff": [
+11,
+10,
+0
+],
+"ap_full": [
+77,
+87,
+0
+],
+"ap_hist": [
+66,
+77,
+0
+],
+"pf": 2029.4,
+"final_finish": 8
+},
+{
+"season": 2013,
+"fid": "0007",
+"franchises_owner": "Josh Martel",
+"standings_owner": "Josh Martel",
+"h2h": [
+12,
+14,
+0
+],
+"ap_reg": [
+73,
+70,
+0
+],
+"ap_playoff": [
+21,
+7,
+0
+],
+"ap_full": [
+94,
+77,
+0
+],
+"ap_hist": [
+73,
+70,
+0
+],
+"pf": 2090.7,
+"final_finish": 9
+},
+{
+"season": 2013,
+"fid": "0008",
+"franchises_owner": "Keith Creelman",
+"standings_owner": "Keith Creelman",
+"h2h": [
+15,
+11,
+0
+],
+"ap_reg": [
+86,
+57,
+0
+],
+"ap_playoff": [
+17,
+11,
+0
+],
+"ap_full": [
+103,
+68,
+0
+],
+"ap_hist": [
+86,
+57,
+0
+],
+"pf": 2301.5,
+"final_finish": 2
+},
+{
+"season": 2013,
+"fid": "0009",
+"franchises_owner": "Bear Dunn",
+"standings_owner": "Bear Dunn",
+"h2h": [
+15,
+11,
+0
+],
+"ap_reg": [
+74,
+69,
+0
+],
+"ap_playoff": [
+13,
+8,
+0
+],
+"ap_full": [
+87,
+77,
+0
+],
+"ap_hist": [
+74,
+69,
+0
+],
+"pf": 2120.3,
+"final_finish": 5
+},
+{
+"season": 2013,
+"fid": "0010",
+"franchises_owner": "Shawn Blake",
+"standings_owner": "Shawn Blake",
+"h2h": [
+16,
+10,
+0
+],
+"ap_reg": [
+90,
+53,
+0
+],
+"ap_playoff": [
+18,
+10,
+0
+],
+"ap_full": [
+108,
+63,
+0
+],
+"ap_hist": [
+90,
+53,
+0
+],
+"pf": 2314.8,
+"final_finish": 3
+},
+{
+"season": 2013,
+"fid": "0011",
+"franchises_owner": "Eric Mannila",
+"standings_owner": "Eric Mannila",
+"h2h": [
+10,
+16,
+0
+],
+"ap_reg": [
+46,
+97,
+0
+],
+"ap_playoff": [
+1,
+27,
+0
+],
+"ap_full": [
+47,
+124,
+0
+],
+"ap_hist": [
+46,
+97,
+0
+],
+"pf": 1918.9,
+"final_finish": 12
+},
+{
+"season": 2013,
+"fid": "0012",
+"franchises_owner": "Chris Klingenberg",
+"standings_owner": "Chris Klingenberg",
+"h2h": [
+18,
+8,
+0
+],
+"ap_reg": [
+88,
+55,
+0
+],
+"ap_playoff": [
+15,
+13,
+0
+],
+"ap_full": [
+103,
+68,
+0
+],
+"ap_hist": [
+88,
+55,
+0
+],
+"pf": 2323.8,
+"final_finish": 4
+},
+{
+"season": 2014,
+"fid": "0001",
+"franchises_owner": "Ryan Bousquet",
+"standings_owner": "Ryan Bousquet",
+"h2h": [
+20,
+6,
+0
+],
+"ap_reg": [
+106,
+37,
+0
+],
+"ap_playoff": [
+26,
+7,
+0
+],
+"ap_full": [
+132,
+44,
+0
+],
+"ap_hist": [
+106,
+37,
+0
+],
+"pf": 2365.6,
+"final_finish": 1
+},
+{
+"season": 2014,
+"fid": "0002",
+"franchises_owner": "Derrick Whitman",
+"standings_owner": "Derrick Whitman",
+"h2h": [
+20,
+6,
+0
+],
+"ap_reg": [
+109,
+34,
+0
+],
+"ap_playoff": [
+20,
+13,
+0
+],
+"ap_full": [
+129,
+47,
+0
+],
+"ap_hist": [
+109,
+34,
+0
+],
+"pf": 2391.7,
+"final_finish": 3
+},
+{
+"season": 2014,
+"fid": "0003",
+"franchises_owner": "Kris Lake",
+"standings_owner": "Kris Lake",
+"h2h": [
+8,
+18,
+0
+],
+"ap_reg": [
+69,
+74,
+0
+],
+"ap_playoff": [
+12,
+21,
+0
+],
+"ap_full": [
+81,
+95,
+0
+],
+"ap_hist": [
+69,
+74,
+0
+],
+"pf": 1992.3,
+"final_finish": 10
+},
+{
+"season": 2014,
+"fid": "0004",
+"franchises_owner": "Brian Cutting",
+"standings_owner": "Brian Cutting",
+"h2h": [
+9,
+17,
+0
+],
+"ap_reg": [
+32,
+111,
+0
+],
+"ap_playoff": [
+11,
+22,
+0
+],
+"ap_full": [
+43,
+133,
+0
+],
+"ap_hist": [
+32,
+111,
+0
+],
+"pf": 1694.4,
+"final_finish": 7
+},
+{
+"season": 2014,
+"fid": "0005",
+"franchises_owner": "Kyle Creelman",
+"standings_owner": "Kyle Creelman",
+"h2h": [
+12,
+14,
+0
+],
+"ap_reg": [
+66,
+76,
+1
+],
+"ap_playoff": [
+25,
+8,
+0
+],
+"ap_full": [
+91,
+84,
+1
+],
+"ap_hist": [
+66,
+76,
+1
+],
+"pf": 2010.9,
+"final_finish": 9
+},
+{
+"season": 2014,
+"fid": "0006",
+"franchises_owner": "Steve Bousquet",
+"standings_owner": "Steve Bousquet",
+"h2h": [
+17,
+9,
+0
+],
+"ap_reg": [
+100,
+43,
+0
+],
+"ap_playoff": [
+22,
+11,
+0
+],
+"ap_full": [
+122,
+54,
+0
+],
+"ap_hist": [
+100,
+43,
+0
+],
+"pf": 2302.2,
+"final_finish": 5
+},
+{
+"season": 2014,
+"fid": "0007",
+"franchises_owner": "Josh Martel",
+"standings_owner": "Josh Martel",
+"h2h": [
+9,
+17,
+0
+],
+"ap_reg": [
+43,
+100,
+0
+],
+"ap_playoff": [
+6,
+27,
+0
+],
+"ap_full": [
+49,
+127,
+0
+],
+"ap_hist": [
+43,
+100,
+0
+],
+"pf": 1796.8,
+"final_finish": 8
+},
+{
+"season": 2014,
+"fid": "0008",
+"franchises_owner": "Keith Creelman",
+"standings_owner": "Keith Creelman",
+"h2h": [
+17,
+9,
+0
+],
+"ap_reg": [
+94,
+48,
+1
+],
+"ap_playoff": [
+23,
+10,
+0
+],
+"ap_full": [
+117,
+58,
+1
+],
+"ap_hist": [
+94,
+48,
+1
+],
+"pf": 2307.3,
+"final_finish": 6
+},
+{
+"season": 2014,
+"fid": "0009",
+"franchises_owner": "Bear Dunn",
+"standings_owner": "Bear Dunn",
+"h2h": [
+18,
+8,
+0
+],
+"ap_reg": [
+97,
+46,
+0
+],
+"ap_playoff": [
+19,
+14,
+0
+],
+"ap_full": [
+116,
+60,
+0
+],
+"ap_hist": [
+97,
+46,
+0
+],
+"pf": 2271.2,
+"final_finish": 4
+},
+{
+"season": 2014,
+"fid": "0010",
+"franchises_owner": "Shawn Blake",
+"standings_owner": "Shawn Blake",
+"h2h": [
+16,
+10,
+0
+],
+"ap_reg": [
+78,
+65,
+0
+],
+"ap_playoff": [
+22,
+11,
+0
+],
+"ap_full": [
+100,
+76,
+0
+],
+"ap_hist": [
+78,
+65,
+0
+],
+"pf": 2083,
+"final_finish": 2
+},
+{
+"season": 2014,
+"fid": "0011",
+"franchises_owner": "Eric Mannila",
+"standings_owner": "Eric Mannila",
+"h2h": [
+5,
+21,
+0
+],
+"ap_reg": [
+35,
+108,
+0
+],
+"ap_playoff": [
+7,
+26,
+0
+],
+"ap_full": [
+42,
+134,
+0
+],
+"ap_hist": [
+35,
+108,
+0
+],
+"pf": 1653.1,
+"final_finish": 11
+},
+{
+"season": 2014,
+"fid": "0012",
+"franchises_owner": "Chris Klingenberg",
+"standings_owner": "Chris Klingenberg",
+"h2h": [
+5,
+21,
+0
+],
+"ap_reg": [
+28,
+115,
+0
+],
+"ap_playoff": [
+5,
+28,
+0
+],
+"ap_full": [
+33,
+143,
+0
+],
+"ap_hist": [
+28,
+115,
+0
+],
+"pf": 1715.2,
+"final_finish": 12
+},
+{
+"season": 2015,
+"fid": "0001",
+"franchises_owner": "Ryan Bousquet",
+"standings_owner": "Ryan Bousquet",
+"h2h": [
+19,
+7,
+0
+],
+"ap_reg": [
+95,
+47,
+1
+],
+"ap_playoff": [
+21,
+11,
+0
+],
+"ap_full": [
+116,
+58,
+1
+],
+"ap_hist": [
+95,
+47,
+1
+],
+"pf": 2403.1,
+"final_finish": 2
+},
+{
+"season": 2015,
+"fid": "0002",
+"franchises_owner": "Derrick Whitman",
+"standings_owner": "Derrick Whitman",
+"h2h": [
+17,
+9,
+0
+],
+"ap_reg": [
+103,
+40,
+0
+],
+"ap_playoff": [
+20,
+12,
+0
+],
+"ap_full": [
+123,
+52,
+0
+],
+"ap_hist": [
+103,
+40,
+0
+],
+"pf": 2441,
+"final_finish": 3
+},
+{
+"season": 2015,
+"fid": "0003",
+"franchises_owner": "Kris Lake",
+"standings_owner": "Kris Lake",
+"h2h": [
+8,
+18,
+0
+],
+"ap_reg": [
+45,
+98,
+0
+],
+"ap_playoff": [
+18,
+14,
+0
+],
+"ap_full": [
+63,
+112,
+0
+],
+"ap_hist": [
+45,
+98,
+0
+],
+"pf": 1995.8,
+"final_finish": 6
+},
+{
+"season": 2015,
+"fid": "0004",
+"franchises_owner": "Brian Cutting",
+"standings_owner": "Brian Cutting",
+"h2h": [
+13,
+13,
+0
+],
+"ap_reg": [
+63,
+79,
+1
+],
+"ap_playoff": [
+16,
+16,
+0
+],
+"ap_full": [
+79,
+95,
+1
+],
+"ap_hist": [
+63,
+79,
+1
+],
+"pf": 2070.2,
+"final_finish": 8
+},
+{
+"season": 2015,
+"fid": "0005",
+"franchises_owner": "Kyle Creelman",
+"standings_owner": "Kyle Creelman",
+"h2h": [
+5,
+21,
+0
+],
+"ap_reg": [
+33,
+110,
+0
+],
+"ap_playoff": [
+0,
+32,
+0
+],
+"ap_full": [
+33,
+142,
+0
+],
+"ap_hist": [
+33,
+110,
+0
+],
+"pf": 1862.2,
+"final_finish": 12
+},
+{
+"season": 2015,
+"fid": "0006",
+"franchises_owner": "Steve Bousquet",
+"standings_owner": "Steve Bousquet",
+"h2h": [
+17,
+9,
+0
+],
+"ap_reg": [
+100,
+43,
+0
+],
+"ap_playoff": [
+20,
+12,
+0
+],
+"ap_full": [
+120,
+55,
+0
+],
+"ap_hist": [
+100,
+43,
+0
+],
+"pf": 2363,
+"final_finish": 4
+},
+{
+"season": 2015,
+"fid": "0007",
+"franchises_owner": "Josh Martel",
+"standings_owner": "Josh Martel",
+"h2h": [
+9,
+17,
+0
+],
+"ap_reg": [
+54,
+88,
+1
+],
+"ap_playoff": [
+10,
+22,
+0
+],
+"ap_full": [
+64,
+110,
+1
+],
+"ap_hist": [
+54,
+88,
+1
+],
+"pf": 2076.3,
+"final_finish": 11
+},
+{
+"season": 2015,
+"fid": "0008",
+"franchises_owner": "Keith Creelman",
+"standings_owner": "Keith Creelman",
+"h2h": [
+13,
+13,
+0
+],
+"ap_reg": [
+77,
+66,
+0
+],
+"ap_playoff": [
+21,
+11,
+0
+],
+"ap_full": [
+98,
+77,
+0
+],
+"ap_hist": [
+77,
+66,
+0
+],
+"pf": 2219.1,
+"final_finish": 5
+},
+{
+"season": 2015,
+"fid": "0009",
+"franchises_owner": "Bear Dunn",
+"standings_owner": "Bear Dunn",
+"h2h": [
+13,
+13,
+0
+],
+"ap_reg": [
+60,
+83,
+0
+],
+"ap_playoff": [
+11,
+11,
+0
+],
+"ap_full": [
+71,
+94,
+0
+],
+"ap_hist": [
+60,
+83,
+0
+],
+"pf": 2017.6,
+"final_finish": 7
+},
+{
+"season": 2015,
+"fid": "0010",
+"franchises_owner": "Shawn Blake",
+"standings_owner": "Shawn Blake",
+"h2h": [
+16,
+10,
+0
+],
+"ap_reg": [
+80,
+62,
+1
+],
+"ap_playoff": [
+26,
+6,
+0
+],
+"ap_full": [
+106,
+68,
+1
+],
+"ap_hist": [
+80,
+62,
+1
+],
+"pf": 2245.2,
+"final_finish": 1
+},
+{
+"season": 2015,
+"fid": "0011",
+"franchises_owner": "Eric Mannila",
+"standings_owner": "Eric Mannila",
+"h2h": [
+14,
+12,
+0
+],
+"ap_reg": [
+85,
+58,
+0
+],
+"ap_playoff": [
+10,
+22,
+0
+],
+"ap_full": [
+95,
+80,
+0
+],
+"ap_hist": [
+85,
+58,
+0
+],
+"pf": 2252.3,
+"final_finish": 6
+},
+{
+"season": 2015,
+"fid": "0012",
+"franchises_owner": "Chris Klingenberg",
+"standings_owner": "Chris Klingenberg",
+"h2h": [
+12,
+14,
+0
+],
+"ap_reg": [
+61,
+82,
+0
+],
+"ap_playoff": [
+14,
+18,
+0
+],
+"ap_full": [
+75,
+100,
+0
+],
+"ap_hist": [
+61,
+82,
+0
+],
+"pf": 2100.9,
+"final_finish": 9
+},
+{
+"season": 2016,
+"fid": "0001",
+"franchises_owner": "Ryan Bousquet",
+"standings_owner": "Ryan Bousquet",
+"h2h": [
+17,
+9,
+0
+],
+"ap_reg": [
+104,
+39,
+0
+],
+"ap_playoff": [
+15,
+15,
+1
+],
+"ap_full": [
+119,
+54,
+1
+],
+"ap_hist": [
+104,
+39,
+0
+],
+"pf": 2501.3,
+"final_finish": 5
+},
+{
+"season": 2016,
+"fid": "0002",
+"franchises_owner": "Derrick Whitman",
+"standings_owner": "Derrick Whitman",
+"h2h": [
+18,
+8,
+0
+],
+"ap_reg": [
+85,
+58,
+0
+],
+"ap_playoff": [
+9,
+13,
+0
+],
+"ap_full": [
+94,
+71,
+0
+],
+"ap_hist": [
+85,
+58,
+0
+],
+"pf": 2258.2,
+"final_finish": 6
+},
+{
+"season": 2016,
+"fid": "0003",
+"franchises_owner": "Kris Lake",
+"standings_owner": "Kris Lake",
+"h2h": [
+10,
+16,
+0
+],
+"ap_reg": [
+51,
+92,
+0
+],
+"ap_playoff": [
+9,
+13,
+0
+],
+"ap_full": [
+60,
+105,
+0
+],
+"ap_hist": [
+51,
+92,
+0
+],
+"pf": 2051.2,
+"final_finish": 12
+},
+{
+"season": 2016,
+"fid": "0004",
+"franchises_owner": "Brian Cutting",
+"standings_owner": "Brian Cutting",
+"h2h": [
+13,
+13,
+0
+],
+"ap_reg": [
+65,
+78,
+0
+],
+"ap_playoff": [
+13,
+18,
+0
+],
+"ap_full": [
+78,
+96,
+0
+],
+"ap_hist": [
+65,
+78,
+0
+],
+"pf": 2154.4,
+"final_finish": 3
+},
+{
+"season": 2016,
+"fid": "0005",
+"franchises_owner": "Kyle Creelman",
+"standings_owner": "Kyle Creelman",
+"h2h": [
+4,
+22,
+0
+],
+"ap_reg": [
+33,
+110,
+0
+],
+"ap_playoff": [
+16,
+15,
+0
+],
+"ap_full": [
+49,
+125,
+0
+],
+"ap_hist": [
+33,
+110,
+0
+],
+"pf": 1863.3,
+"final_finish": 8
+},
+{
+"season": 2016,
+"fid": "0006",
+"franchises_owner": "Steve Bousquet",
+"standings_owner": "Steve Bousquet",
+"h2h": [
+19,
+7,
+0
+],
+"ap_reg": [
+95,
+48,
+0
+],
+"ap_playoff": [
+14,
+17,
+0
+],
+"ap_full": [
+109,
+65,
+0
+],
+"ap_hist": [
+95,
+48,
+0
+],
+"pf": 2427.7,
+"final_finish": 2
+},
+{
+"season": 2016,
+"fid": "0007",
+"franchises_owner": "Josh Martel",
+"standings_owner": "Josh Martel",
+"h2h": [
+11,
+15,
+0
+],
+"ap_reg": [
+74,
+69,
+0
+],
+"ap_playoff": [
+4,
+26,
+1
+],
+"ap_full": [
+78,
+95,
+1
+],
+"ap_hist": [
+74,
+69,
+0
+],
+"pf": 2192,
+"final_finish": 9
+},
+{
+"season": 2016,
+"fid": "0008",
+"franchises_owner": "Keith Creelman",
+"standings_owner": "Keith Creelman",
+"h2h": [
+17,
+9,
+0
+],
+"ap_reg": [
+89,
+54,
+0
+],
+"ap_playoff": [
+13,
+18,
+0
+],
+"ap_full": [
+102,
+72,
+0
+],
+"ap_hist": [
+89,
+54,
+0
+],
+"pf": 2424.5,
+"final_finish": 4
+},
+{
+"season": 2016,
+"fid": "0009",
+"franchises_owner": "Bear Dunn",
+"standings_owner": "Bear Dunn",
+"h2h": [
+19,
+7,
+0
+],
+"ap_reg": [
+108,
+35,
+0
+],
+"ap_playoff": [
+27,
+4,
+0
+],
+"ap_full": [
+135,
+39,
+0
+],
+"ap_hist": [
+108,
+35,
+0
+],
+"pf": 2584.4,
+"final_finish": 1
+},
+{
+"season": 2016,
+"fid": "0010",
+"franchises_owner": "Shawn Blake",
+"standings_owner": "Shawn Blake",
+"h2h": [
+8,
+18,
+0
+],
+"ap_reg": [
+52,
+91,
+0
+],
+"ap_playoff": [
+20,
+11,
+0
+],
+"ap_full": [
+72,
+102,
+0
+],
+"ap_hist": [
+52,
+91,
+0
+],
+"pf": 2002.7,
+"final_finish": 11
+},
+{
+"season": 2016,
+"fid": "0011",
+"franchises_owner": "Eric Mannila",
+"standings_owner": "Eric Mannila",
+"h2h": [
+10,
+16,
+0
+],
+"ap_reg": [
+35,
+108,
+0
+],
+"ap_playoff": [
+24,
+7,
+0
+],
+"ap_full": [
+59,
+115,
+0
+],
+"ap_hist": [
+35,
+108,
+0
+],
+"pf": 2027.6,
+"final_finish": 7
+},
+{
+"season": 2016,
+"fid": "0012",
+"franchises_owner": "Chris Klingenberg",
+"standings_owner": "Chris Klingenberg",
+"h2h": [
+10,
+16,
+0
+],
+"ap_reg": [
+67,
+76,
+0
+],
+"ap_playoff": [
+12,
+19,
+0
+],
+"ap_full": [
+79,
+95,
+0
+],
+"ap_hist": [
+67,
+76,
+0
+],
+"pf": 2181.5,
+"final_finish": 10
+},
+{
+"season": 2017,
+"fid": "0001",
+"franchises_owner": "Ryan Bousquet",
+"standings_owner": "Ryan Bousquet",
+"h2h": [
+12,
+14,
+0
+],
+"ap_reg": [
+78,
+65,
+0
+],
+"ap_playoff": [
+4,
+26,
+1
+],
+"ap_full": [
+82,
+91,
+1
+],
+"ap_hist": [
+82,
+91,
+1
+],
+"pf": 2098.5,
+"final_finish": 6
+},
+{
+"season": 2017,
+"fid": "0002",
+"franchises_owner": "Derrick Whitman",
+"standings_owner": "Derrick Whitman",
+"h2h": [
+5,
+21,
+0
+],
+"ap_reg": [
+39,
+104,
+0
+],
+"ap_playoff": [
+3,
+19,
+0
+],
+"ap_full": [
+42,
+123,
+0
+],
+"ap_hist": [
+42,
+123,
+0
+],
+"pf": 1784,
+"final_finish": 12
+},
+{
+"season": 2017,
+"fid": "0003",
+"franchises_owner": "Matt Gerardi",
+"standings_owner": "Matt Gerardi",
+"h2h": [
+13,
+13,
+0
+],
+"ap_reg": [
+78,
+65,
+0
+],
+"ap_playoff": [
+15,
+16,
+0
+],
+"ap_full": [
+93,
+81,
+0
+],
+"ap_hist": [
+93,
+81,
+0
+],
+"pf": 2083.1,
+"final_finish": 7
+},
+{
+"season": 2017,
+"fid": "0004",
+"franchises_owner": "Brian Cutting",
+"standings_owner": "Brian Cutting",
+"h2h": [
+20,
+6,
+0
+],
+"ap_reg": [
+93,
+50,
+0
+],
+"ap_playoff": [
+15,
+16,
+0
+],
+"ap_full": [
+108,
+66,
+0
+],
+"ap_hist": [
+108,
+66,
+0
+],
+"pf": 2183.9,
+"final_finish": 4
+},
+{
+"season": 2017,
+"fid": "0005",
+"franchises_owner": "John Richard, Jarrade Nieber",
+"standings_owner": "John Richard, Jarrade Nieber",
+"h2h": [
+7,
+19,
+0
+],
+"ap_reg": [
+41,
+102,
+0
+],
+"ap_playoff": [
+1,
+20,
+1
+],
+"ap_full": [
+42,
+122,
+1
+],
+"ap_hist": [
+42,
+122,
+1
+],
+"pf": 1813.2,
+"final_finish": 11
+},
+{
+"season": 2017,
+"fid": "0006",
+"franchises_owner": "Steve Bousquet",
+"standings_owner": "Steve Bousquet",
+"h2h": [
+22,
+4,
+0
+],
+"ap_reg": [
+110,
+33,
+0
+],
+"ap_playoff": [
+28,
+3,
+0
+],
+"ap_full": [
+138,
+36,
+0
+],
+"ap_hist": [
+138,
+36,
+0
+],
+"pf": 2389.4,
+"final_finish": 1
+},
+{
+"season": 2017,
+"fid": "0007",
+"franchises_owner": "Josh Martel",
+"standings_owner": "Josh Martel",
+"h2h": [
+16,
+10,
+0
+],
+"ap_reg": [
+88,
+55,
+0
+],
+"ap_playoff": [
+27,
+4,
+0
+],
+"ap_full": [
+115,
+59,
+0
+],
+"ap_hist": [
+115,
+59,
+0
+],
+"pf": 2237,
+"final_finish": 5
+},
+{
+"season": 2017,
+"fid": "0008",
+"franchises_owner": "Keith Creelman",
+"standings_owner": "Keith Creelman",
+"h2h": [
+8,
+18,
+0
+],
+"ap_reg": [
+50,
+93,
+0
+],
+"ap_playoff": [
+13,
+18,
+0
+],
+"ap_full": [
+63,
+111,
+0
+],
+"ap_hist": [
+63,
+111,
+0
+],
+"pf": 1894.7,
+"final_finish": 9
+},
+{
+"season": 2017,
+"fid": "0009",
+"franchises_owner": "Bear Dunn",
+"standings_owner": "Bear Dunn",
+"h2h": [
+14,
+12,
+0
+],
+"ap_reg": [
+71,
+72,
+0
+],
+"ap_playoff": [
+23,
+7,
+1
+],
+"ap_full": [
+94,
+79,
+1
+],
+"ap_hist": [
+94,
+79,
+1
+],
+"pf": 2198.9,
+"final_finish": 3
+},
+{
+"season": 2017,
+"fid": "0010",
+"franchises_owner": "Shawn Blake",
+"standings_owner": "Shawn Blake",
+"h2h": [
+13,
+13,
+0
+],
+"ap_reg": [
+75,
+68,
+0
+],
+"ap_playoff": [
+19,
+12,
+0
+],
+"ap_full": [
+94,
+80,
+0
+],
+"ap_hist": [
+94,
+80,
+0
+],
+"pf": 2092,
+"final_finish": 8
+},
+{
+"season": 2017,
+"fid": "0011",
+"franchises_owner": "Eric Mannila",
+"standings_owner": "Eric Mannila",
+"h2h": [
+12,
+14,
+0
+],
+"ap_reg": [
+57,
+86,
+0
+],
+"ap_playoff": [
+13,
+18,
+0
+],
+"ap_full": [
+70,
+104,
+0
+],
+"ap_hist": [
+70,
+104,
+0
+],
+"pf": 1897.7,
+"final_finish": 10
+},
+{
+"season": 2017,
+"fid": "0012",
+"franchises_owner": "Chris Klingenberg",
+"standings_owner": "Chris Klingenberg",
+"h2h": [
+14,
+12,
+0
+],
+"ap_reg": [
+78,
+65,
+0
+],
+"ap_playoff": [
+14,
+16,
+1
+],
+"ap_full": [
+92,
+81,
+1
+],
+"ap_hist": [
+92,
+81,
+1
+],
+"pf": 2121.3,
+"final_finish": 2
+},
+{
+"season": 2018,
+"fid": "0001",
+"franchises_owner": "Ryan Bousquet",
+"standings_owner": "Ryan Bousquet",
+"h2h": [
+13,
+13,
+0
+],
+"ap_reg": [
+55,
+88,
+0
+],
+"ap_playoff": [
+11,
+22,
+0
+],
+"ap_full": [
+66,
+110,
+0
+],
+"ap_hist": [
+66,
+110,
+0
+],
+"pf": 2448.1,
+"final_finish": 6
+},
+{
+"season": 2018,
+"fid": "0002",
+"franchises_owner": "AJ Balderelli",
+"standings_owner": "AJ Balderelli",
+"h2h": [
+6,
+20,
+0
+],
+"ap_reg": [
+50,
+93,
+0
+],
+"ap_playoff": [
+12,
+21,
+0
+],
+"ap_full": [
+62,
+114,
+0
+],
+"ap_hist": [
+62,
+114,
+0
+],
+"pf": 2347.4,
+"final_finish": 11
+},
+{
+"season": 2018,
+"fid": "0003",
+"franchises_owner": "Matt Gerardi",
+"standings_owner": "Matt Gerardi",
+"h2h": [
+14,
+12,
+0
+],
+"ap_reg": [
+60,
+83,
+0
+],
+"ap_playoff": [
+17,
+16,
+0
+],
+"ap_full": [
+77,
+99,
+0
+],
+"ap_hist": [
+77,
+99,
+0
+],
+"pf": 2496.7,
+"final_finish": 7
+},
+{
+"season": 2018,
+"fid": "0004",
+"franchises_owner": "Brian Cutting",
+"standings_owner": "Brian Cutting",
+"h2h": [
+10,
+16,
+0
+],
+"ap_reg": [
+67,
+76,
+0
+],
+"ap_playoff": [
+11,
+22,
+0
+],
+"ap_full": [
+78,
+98,
+0
+],
+"ap_hist": [
+78,
+98,
+0
+],
+"pf": 2586.9,
+"final_finish": 8
+},
+{
+"season": 2018,
+"fid": "0005",
+"franchises_owner": "John Richard, Jarrade Nieber",
+"standings_owner": "John Richard, Jarrade Nieber",
+"h2h": [
+7,
+19,
+0
+],
+"ap_reg": [
+48,
+95,
+0
+],
+"ap_playoff": [
+13,
+20,
+0
+],
+"ap_full": [
+61,
+115,
+0
+],
+"ap_hist": [
+61,
+115,
+0
+],
+"pf": 2354.3,
+"final_finish": 10
+},
+{
+"season": 2018,
+"fid": "0006",
+"franchises_owner": "Steve Bousquet",
+"standings_owner": "Steve Bousquet",
+"h2h": [
+17,
+9,
+0
+],
+"ap_reg": [
+99,
+44,
+0
+],
+"ap_playoff": [
+32,
+1,
+0
+],
+"ap_full": [
+131,
+45,
+0
+],
+"ap_hist": [
+131,
+45,
+0
+],
+"pf": 2861.9,
+"final_finish": 1
+},
+{
+"season": 2018,
+"fid": "0007",
+"franchises_owner": "Josh Martel",
+"standings_owner": "Josh Martel",
+"h2h": [
+25,
+1,
+0
+],
+"ap_reg": [
+134,
+9,
+0
+],
+"ap_playoff": [
+21,
+12,
+0
+],
+"ap_full": [
+155,
+21,
+0
+],
+"ap_hist": [
+155,
+21,
+0
+],
+"pf": 3328.8,
+"final_finish": 2
+},
+{
+"season": 2018,
+"fid": "0008",
+"franchises_owner": "Keith Creelman",
+"standings_owner": "Keith Creelman",
+"h2h": [
+19,
+7,
+0
+],
+"ap_reg": [
+100,
+43,
+0
+],
+"ap_playoff": [
+22,
+11,
+0
+],
+"ap_full": [
+122,
+54,
+0
+],
+"ap_hist": [
+122,
+54,
+0
+],
+"pf": 2827.1,
+"final_finish": 4
+},
+{
+"season": 2018,
+"fid": "0009",
+"franchises_owner": "Bear Dunn",
+"standings_owner": "Bear Dunn",
+"h2h": [
+15,
+11,
+0
+],
+"ap_reg": [
+86,
+57,
+0
+],
+"ap_playoff": [
+23,
+10,
+0
+],
+"ap_full": [
+109,
+67,
+0
+],
+"ap_hist": [
+109,
+67,
+0
+],
+"pf": 2742.8,
+"final_finish": 3
+},
+{
+"season": 2018,
+"fid": "0010",
+"franchises_owner": "Shawn Blake",
+"standings_owner": "Shawn Blake",
+"h2h": [
+13,
+13,
+0
+],
+"ap_reg": [
+72,
+71,
+0
+],
+"ap_playoff": [
+15,
+18,
+0
+],
+"ap_full": [
+87,
+89,
+0
+],
+"ap_hist": [
+87,
+89,
+0
+],
+"pf": 2533,
+"final_finish": 5
+},
+{
+"season": 2018,
+"fid": "0011",
+"franchises_owner": "Eric Mannila",
+"standings_owner": "Eric Mannila",
+"h2h": [
+12,
+14,
+0
+],
+"ap_reg": [
+59,
+84,
+0
+],
+"ap_playoff": [
+20,
+13,
+0
+],
+"ap_full": [
+79,
+97,
+0
+],
+"ap_hist": [
+79,
+97,
+0
+],
+"pf": 2446.2,
+"final_finish": 9
+},
+{
+"season": 2018,
+"fid": "0012",
+"franchises_owner": "Chris Klingenberg",
+"standings_owner": "Chris Klingenberg",
+"h2h": [
+5,
+21,
+0
+],
+"ap_reg": [
+28,
+115,
+0
+],
+"ap_playoff": [
+1,
+32,
+0
+],
+"ap_full": [
+29,
+147,
+0
+],
+"ap_hist": [
+29,
+147,
+0
+],
+"pf": 2164.6,
+"final_finish": 12
+},
+{
+"season": 2019,
+"fid": "0001",
+"franchises_owner": "Ryan Bousquet",
+"standings_owner": "Ryan Bousquet",
+"h2h": [
+11,
+15,
+0
+],
+"ap_reg": [
+60,
+83,
+0
+],
+"ap_playoff": [
+12,
+21,
+0
+],
+"ap_full": [
+72,
+104,
+0
+],
+"ap_hist": [
+72,
+104,
+0
+],
+"pf": 2370.2,
+"final_finish": 10
+},
+{
+"season": 2019,
+"fid": "0002",
+"franchises_owner": "AJ Balderelli",
+"standings_owner": "AJ Balderelli",
+"h2h": [
+12,
+14,
+0
+],
+"ap_reg": [
+73,
+70,
+0
+],
+"ap_playoff": [
+12,
+21,
+0
+],
+"ap_full": [
+85,
+91,
+0
+],
+"ap_hist": [
+85,
+91,
+0
+],
+"pf": 2449,
+"final_finish": 9
+},
+{
+"season": 2019,
+"fid": "0003",
+"franchises_owner": "Matt Gerardi",
+"standings_owner": "Matt Gerardi",
+"h2h": [
+12,
+14,
+0
+],
+"ap_reg": [
+61,
+82,
+0
+],
+"ap_playoff": [
+9,
+24,
+0
+],
+"ap_full": [
+70,
+106,
+0
+],
+"ap_hist": [
+70,
+106,
+0
+],
+"pf": 2437.9,
+"final_finish": 6
+},
+{
+"season": 2019,
+"fid": "0004",
+"franchises_owner": "Brian Cutting",
+"standings_owner": "Brian Cutting",
+"h2h": [
+15,
+11,
+0
+],
+"ap_reg": [
+86,
+57,
+0
+],
+"ap_playoff": [
+16,
+17,
+0
+],
+"ap_full": [
+102,
+74,
+0
+],
+"ap_hist": [
+102,
+74,
+0
+],
+"pf": 2628.9,
+"final_finish": 4
+},
+{
+"season": 2019,
+"fid": "0005",
+"franchises_owner": "Rico Balderelli",
+"standings_owner": "Rico Balderelli",
+"h2h": [
+12,
+14,
+0
+],
+"ap_reg": [
+79,
+64,
+0
+],
+"ap_playoff": [
+15,
+18,
+0
+],
+"ap_full": [
+94,
+82,
+0
+],
+"ap_hist": [
+94,
+82,
+0
+],
+"pf": 2627.1,
+"final_finish": 5
+},
+{
+"season": 2019,
+"fid": "0006",
+"franchises_owner": "Steve Bousquet",
+"standings_owner": "Steve Bousquet",
+"h2h": [
+10,
+16,
+0
+],
+"ap_reg": [
+63,
+80,
+0
+],
+"ap_playoff": [
+21,
+12,
+0
+],
+"ap_full": [
+84,
+92,
+0
+],
+"ap_hist": [
+84,
+92,
+0
+],
+"pf": 2410,
+"final_finish": 8
+},
+{
+"season": 2019,
+"fid": "0007",
+"franchises_owner": "Josh Martel",
+"standings_owner": "Josh Martel",
+"h2h": [
+17,
+9,
+0
+],
+"ap_reg": [
+85,
+58,
+0
+],
+"ap_playoff": [
+33,
+0,
+0
+],
+"ap_full": [
+118,
+58,
+0
+],
+"ap_hist": [
+118,
+58,
+0
+],
+"pf": 2699.9,
+"final_finish": 1
+},
+{
+"season": 2019,
+"fid": "0008",
+"franchises_owner": "Keith Creelman",
+"standings_owner": "Keith Creelman",
+"h2h": [
+17,
+9,
+0
+],
+"ap_reg": [
+84,
+59,
+0
+],
+"ap_playoff": [
+23,
+10,
+0
+],
+"ap_full": [
+107,
+69,
+0
+],
+"ap_hist": [
+107,
+69,
+0
+],
+"pf": 2571,
+"final_finish": 2
+},
+{
+"season": 2019,
+"fid": "0009",
+"franchises_owner": "Bear Dunn",
+"standings_owner": "Bear Dunn",
+"h2h": [
+18,
+8,
+0
+],
+"ap_reg": [
+98,
+45,
+0
+],
+"ap_playoff": [
+22,
+11,
+0
+],
+"ap_full": [
+120,
+56,
+0
+],
+"ap_hist": [
+120,
+56,
+0
+],
+"pf": 2689.4,
+"final_finish": 3
+},
+{
+"season": 2019,
+"fid": "0010",
+"franchises_owner": "Shawn Blake",
+"standings_owner": "Shawn Blake",
+"h2h": [
+16,
+10,
+0
+],
+"ap_reg": [
+78,
+65,
+0
+],
+"ap_playoff": [
+30,
+3,
+0
+],
+"ap_full": [
+108,
+68,
+0
+],
+"ap_hist": [
+108,
+68,
+0
+],
+"pf": 2557.3,
+"final_finish": 7
+},
+{
+"season": 2019,
+"fid": "0011",
+"franchises_owner": "Eric Mannila",
+"standings_owner": "Eric Mannila",
+"h2h": [
+10,
+16,
+0
+],
+"ap_reg": [
+56,
+87,
+0
+],
+"ap_playoff": [
+2,
+31,
+0
+],
+"ap_full": [
+58,
+118,
+0
+],
+"ap_hist": [
+58,
+118,
+0
+],
+"pf": 2326.3,
+"final_finish": 12
+},
+{
+"season": 2019,
+"fid": "0012",
+"franchises_owner": "Chris Klingenberg",
+"standings_owner": "Chris Klingenberg",
+"h2h": [
+6,
+20,
+0
+],
+"ap_reg": [
+35,
+108,
+0
+],
+"ap_playoff": [
+3,
+30,
+0
+],
+"ap_full": [
+38,
+138,
+0
+],
+"ap_hist": [
+38,
+138,
+0
+],
+"pf": 2153.8,
+"final_finish": 11
+},
+{
+"season": 2020,
+"fid": "0001",
+"franchises_owner": "Ryan Bousquet",
+"standings_owner": "Ryan Bousquet",
+"h2h": [
+14,
+12,
+0
+],
+"ap_reg": [
+74,
+69,
+0
+],
+"ap_playoff": [
+7,
+24,
+0
+],
+"ap_full": [
+81,
+93,
+0
+],
+"ap_hist": [
+81,
+93,
+0
+],
+"pf": 2547.3,
+"final_finish": 6
+},
+{
+"season": 2020,
+"fid": "0002",
+"franchises_owner": "AJ Balderelli",
+"standings_owner": "AJ Balderelli",
+"h2h": [
+12,
+14,
+0
+],
+"ap_reg": [
+69,
+74,
+0
+],
+"ap_playoff": [
+20,
+11,
+0
+],
+"ap_full": [
+89,
+85,
+0
+],
+"ap_hist": [
+89,
+85,
+0
+],
+"pf": 2459.4,
+"final_finish": 7
+},
+{
+"season": 2020,
+"fid": "0003",
+"franchises_owner": "Matt Gerardi",
+"standings_owner": "Matt Gerardi",
+"h2h": [
+8,
+18,
+0
+],
+"ap_reg": [
+55,
+88,
+0
+],
+"ap_playoff": [
+15,
+7,
+0
+],
+"ap_full": [
+70,
+95,
+0
+],
+"ap_hist": [
+70,
+95,
+0
+],
+"pf": 2317.8,
+"final_finish": 11
+},
+{
+"season": 2020,
+"fid": "0004",
+"franchises_owner": "Brian Cutting",
+"standings_owner": "Brian Cutting",
+"h2h": [
+12,
+14,
+0
+],
+"ap_reg": [
+62,
+81,
+0
+],
+"ap_playoff": [
+7,
+24,
+0
+],
+"ap_full": [
+69,
+105,
+0
+],
+"ap_hist": [
+69,
+105,
+0
+],
+"pf": 2477.2,
+"final_finish": 9
+},
+{
+"season": 2020,
+"fid": "0005",
+"franchises_owner": "Rico Balderelli",
+"standings_owner": "Rico Balderelli",
+"h2h": [
+11,
+15,
+0
+],
+"ap_reg": [
+58,
+85,
+0
+],
+"ap_playoff": [
+13,
+18,
+0
+],
+"ap_full": [
+71,
+103,
+0
+],
+"ap_hist": [
+71,
+103,
+0
+],
+"pf": 2383.8,
+"final_finish": 8
+},
+{
+"season": 2020,
+"fid": "0006",
+"franchises_owner": "Steve Bousquet",
+"standings_owner": "Steve Bousquet",
+"h2h": [
+12,
+14,
+0
+],
+"ap_reg": [
+84,
+59,
+0
+],
+"ap_playoff": [
+25,
+6,
+0
+],
+"ap_full": [
+109,
+65,
+0
+],
+"ap_hist": [
+109,
+65,
+0
+],
+"pf": 2658.2,
+"final_finish": 2
+},
+{
+"season": 2020,
+"fid": "0007",
+"franchises_owner": "Josh Martel",
+"standings_owner": "Josh Martel",
+"h2h": [
+17,
+9,
+0
+],
+"ap_reg": [
+94,
+49,
+0
+],
+"ap_playoff": [
+20,
+11,
+0
+],
+"ap_full": [
+114,
+60,
+0
+],
+"ap_hist": [
+114,
+60,
+0
+],
+"pf": 2738.8,
+"final_finish": 1
+},
+{
+"season": 2020,
+"fid": "0008",
+"franchises_owner": "Keith Creelman",
+"standings_owner": "Keith Creelman",
+"h2h": [
+17,
+9,
+0
+],
+"ap_reg": [
+91,
+52,
+0
+],
+"ap_playoff": [
+16,
+15,
+0
+],
+"ap_full": [
+107,
+67,
+0
+],
+"ap_hist": [
+107,
+67,
+0
+],
+"pf": 2675.7,
+"final_finish": 3
+},
+{
+"season": 2020,
+"fid": "0009",
+"franchises_owner": "Bear Dunn",
+"standings_owner": "Bear Dunn",
+"h2h": [
+22,
+4,
+0
+],
+"ap_reg": [
+91,
+52,
+0
+],
+"ap_playoff": [
+21,
+10,
+0
+],
+"ap_full": [
+112,
+62,
+0
+],
+"ap_hist": [
+112,
+62,
+0
+],
+"pf": 2637,
+"final_finish": 5
+},
+{
+"season": 2020,
+"fid": "0010",
+"franchises_owner": "Shawn Blake",
+"standings_owner": "Shawn Blake",
+"h2h": [
+19,
+7,
+0
+],
+"ap_reg": [
+96,
+47,
+0
+],
+"ap_playoff": [
+21,
+10,
+0
+],
+"ap_full": [
+117,
+57,
+0
+],
+"ap_hist": [
+117,
+57,
+0
+],
+"pf": 2698.5,
+"final_finish": 4
+},
+{
+"season": 2020,
+"fid": "0011",
+"franchises_owner": "Eric Mannila",
+"standings_owner": "Eric Mannila",
+"h2h": [
+7,
+19,
+0
+],
+"ap_reg": [
+46,
+97,
+0
+],
+"ap_playoff": [
+8,
+23,
+0
+],
+"ap_full": [
+54,
+120,
+0
+],
+"ap_hist": [
+54,
+120,
+0
+],
+"pf": 2276.7,
+"final_finish": 10
+},
+{
+"season": 2020,
+"fid": "0012",
+"franchises_owner": "Chris Klingenberg",
+"standings_owner": "Chris Klingenberg",
+"h2h": [
+5,
+21,
+0
+],
+"ap_reg": [
+38,
+105,
+0
+],
+"ap_playoff": [
+4,
+18,
+0
+],
+"ap_full": [
+42,
+123,
+0
+],
+"ap_hist": [
+42,
+123,
+0
+],
+"pf": 2224.6,
+"final_finish": 12
+},
+{
+"season": 2021,
+"fid": "0001",
+"franchises_owner": "Ryan Bousquet",
+"standings_owner": "Ryan Bousquet",
+"h2h": [
+23,
+14,
+0
+],
+"ap_reg": [
+97,
+57,
+0
+],
+"ap_playoff": [
+19,
+13,
+0
+],
+"ap_full": [
+116,
+70,
+0
+],
+"ap_hist": [
+116,
+70,
+0
+],
+"pf": 3010.3,
+"final_finish": 1
+},
+{
+"season": 2021,
+"fid": "0002",
+"franchises_owner": "AJ Balderelli",
+"standings_owner": "AJ Balderelli",
+"h2h": [
+25,
+12,
+0
+],
+"ap_reg": [
+97,
+57,
+0
+],
+"ap_playoff": [
+23,
+9,
+0
+],
+"ap_full": [
+120,
+66,
+0
+],
+"ap_hist": [
+120,
+66,
+0
+],
+"pf": 2931.7,
+"final_finish": 4
+},
+{
+"season": 2021,
+"fid": "0003",
+"franchises_owner": "Matt Gerardi",
+"standings_owner": "Matt Gerardi",
+"h2h": [
+14,
+23,
+0
+],
+"ap_reg": [
+61,
+93,
+0
+],
+"ap_playoff": [
+4,
+28,
+0
+],
+"ap_full": [
+65,
+121,
+0
+],
+"ap_hist": [
+65,
+121,
+0
+],
+"pf": 2587,
+"final_finish": 12
+},
+{
+"season": 2021,
+"fid": "0004",
+"franchises_owner": "Brian Cutting",
+"standings_owner": "Brian Cutting",
+"h2h": [
+21,
+16,
+0
+],
+"ap_reg": [
+89,
+65,
+0
+],
+"ap_playoff": [
+20,
+12,
+0
+],
+"ap_full": [
+109,
+77,
+0
+],
+"ap_hist": [
+109,
+77,
+0
+],
+"pf": 2845.8,
+"final_finish": 5
+},
+{
+"season": 2021,
+"fid": "0005",
+"franchises_owner": "Rico Balderelli",
+"standings_owner": "Rico Balderelli",
+"h2h": [
+14,
+23,
+0
+],
+"ap_reg": [
+60,
+94,
+0
+],
+"ap_playoff": [
+16,
+16,
+0
+],
+"ap_full": [
+76,
+110,
+0
+],
+"ap_hist": [
+76,
+110,
+0
+],
+"pf": 2615.3,
+"final_finish": 8
+},
+{
+"season": 2021,
+"fid": "0006",
+"franchises_owner": "Steve Bousquet",
+"standings_owner": "Steve Bousquet",
+"h2h": [
+29,
+8,
+0
+],
+"ap_reg": [
+113,
+41,
+0
+],
+"ap_playoff": [
+21,
+11,
+0
+],
+"ap_full": [
+134,
+52,
+0
+],
+"ap_hist": [
+134,
+52,
+0
+],
+"pf": 3209.1,
+"final_finish": 2
+},
+{
+"season": 2021,
+"fid": "0007",
+"franchises_owner": "Josh Martel",
+"standings_owner": "Josh Martel",
+"h2h": [
+28,
+9,
+0
+],
+"ap_reg": [
+107,
+47,
+0
+],
+"ap_playoff": [
+18,
+14,
+0
+],
+"ap_full": [
+125,
+61,
+0
+],
+"ap_hist": [
+125,
+61,
+0
+],
+"pf": 2995.8,
+"final_finish": 3
+},
+{
+"season": 2021,
+"fid": "0008",
+"franchises_owner": "Keith Creelman",
+"standings_owner": "Keith Creelman",
+"h2h": [
+7,
+30,
+0
+],
+"ap_reg": [
+46,
+108,
+0
+],
+"ap_playoff": [
+19,
+13,
+0
+],
+"ap_full": [
+65,
+121,
+0
+],
+"ap_hist": [
+65,
+121,
+0
+],
+"pf": 2487.5,
+"final_finish": 11
+},
+{
+"season": 2021,
+"fid": "0009",
+"franchises_owner": "Bear Dunn",
+"standings_owner": "Bear Dunn",
+"h2h": [
+9,
+28,
+0
+],
+"ap_reg": [
+36,
+118,
+0
+],
+"ap_playoff": [
+8,
+24,
+0
+],
+"ap_full": [
+44,
+142,
+0
+],
+"ap_hist": [
+44,
+142,
+0
+],
+"pf": 2356.3,
+"final_finish": 10
+},
+{
+"season": 2021,
+"fid": "0010",
+"franchises_owner": "Shawn Blake",
+"standings_owner": "Shawn Blake",
+"h2h": [
+14,
+23,
+0
+],
+"ap_reg": [
+64,
+90,
+0
+],
+"ap_playoff": [
+11,
+21,
+0
+],
+"ap_full": [
+75,
+111,
+0
+],
+"ap_hist": [
+75,
+111,
+0
+],
+"pf": 2635.8,
+"final_finish": 9
+},
+{
+"season": 2021,
+"fid": "0011",
+"franchises_owner": "Eric Mannila",
+"standings_owner": "Eric Mannila",
+"h2h": [
+20,
+17,
+0
+],
+"ap_reg": [
+84,
+70,
+0
+],
+"ap_playoff": [
+25,
+7,
+0
+],
+"ap_full": [
+109,
+77,
+0
+],
+"ap_hist": [
+109,
+77,
+0
+],
+"pf": 2804.9,
+"final_finish": 7
+},
+{
+"season": 2021,
+"fid": "0012",
+"franchises_owner": "Chris Klingenberg",
+"standings_owner": "Chris Klingenberg",
+"h2h": [
+18,
+19,
+0
+],
+"ap_reg": [
+70,
+84,
+0
+],
+"ap_playoff": [
+3,
+19,
+0
+],
+"ap_full": [
+73,
+103,
+0
+],
+"ap_hist": [
+73,
+103,
+0
+],
+"pf": 2633.2,
+"final_finish": 6
+},
+{
+"season": 2022,
+"fid": "0001",
+"franchises_owner": "Ryan Bousquet",
+"standings_owner": "Ryan Bousquet",
+"h2h": [
+24,
+13,
+0
+],
+"ap_reg": [
+105,
+49,
+0
+],
+"ap_playoff": [
+12,
+21,
+0
+],
+"ap_full": [
+117,
+70,
+0
+],
+"ap_hist": [
+117,
+70,
+0
+],
+"pf": 3240.7,
+"final_finish": 6
+},
+{
+"season": 2022,
+"fid": "0002",
+"franchises_owner": "AJ Balderelli",
+"standings_owner": "AJ Balderelli",
+"h2h": [
+10,
+27,
+0
+],
+"ap_reg": [
+45,
+109,
+0
+],
+"ap_playoff": [
+18,
+15,
+0
+],
+"ap_full": [
+63,
+124,
+0
+],
+"ap_hist": [
+63,
+124,
+0
+],
+"pf": 2577.9,
+"final_finish": 9
+},
+{
+"season": 2022,
+"fid": "0003",
+"franchises_owner": "Matt Gerardi",
+"standings_owner": "Matt Gerardi",
+"h2h": [
+21,
+16,
+0
+],
+"ap_reg": [
+95,
+59,
+0
+],
+"ap_playoff": [
+27,
+6,
+0
+],
+"ap_full": [
+122,
+65,
+0
+],
+"ap_hist": [
+122,
+65,
+0
+],
+"pf": 2980.1,
+"final_finish": 1
+},
+{
+"season": 2022,
+"fid": "0004",
+"franchises_owner": "Brian Cutting",
+"standings_owner": "Brian Cutting",
+"h2h": [
+29,
+8,
+0
+],
+"ap_reg": [
+109,
+45,
+0
+],
+"ap_playoff": [
+18,
+15,
+0
+],
+"ap_full": [
+127,
+60,
+0
+],
+"ap_hist": [
+127,
+60,
+0
+],
+"pf": 3250.9,
+"final_finish": 2
+},
+{
+"season": 2022,
+"fid": "0005",
+"franchises_owner": "Rico Balderelli",
+"standings_owner": "Rico Balderelli",
+"h2h": [
+15,
+22,
+0
+],
+"ap_reg": [
+55,
+99,
+0
+],
+"ap_playoff": [
+8,
+25,
+0
+],
+"ap_full": [
+63,
+124,
+0
+],
+"ap_hist": [
+63,
+124,
+0
+],
+"pf": 2642.9,
+"final_finish": 10
+},
+{
+"season": 2022,
+"fid": "0006",
+"franchises_owner": "Steve Bousquet",
+"standings_owner": "Steve Bousquet",
+"h2h": [
+26,
+11,
+0
+],
+"ap_reg": [
+114,
+40,
+0
+],
+"ap_playoff": [
+13,
+20,
+0
+],
+"ap_full": [
+127,
+60,
+0
+],
+"ap_hist": [
+127,
+60,
+0
+],
+"pf": 3338.7,
+"final_finish": 4
+},
+{
+"season": 2022,
+"fid": "0007",
+"franchises_owner": "Josh Martel",
+"standings_owner": "Josh Martel",
+"h2h": [
+14,
+23,
+0
+],
+"ap_reg": [
+54,
+100,
+0
+],
+"ap_playoff": [
+19,
+14,
+0
+],
+"ap_full": [
+73,
+114,
+0
+],
+"ap_hist": [
+73,
+114,
+0
+],
+"pf": 2674,
+"final_finish": 8
+},
+{
+"season": 2022,
+"fid": "0008",
+"franchises_owner": "Keith Creelman",
+"standings_owner": "Keith Creelman",
+"h2h": [
+23,
+14,
+0
+],
+"ap_reg": [
+96,
+58,
+0
+],
+"ap_playoff": [
+16,
+17,
+0
+],
+"ap_full": [
+112,
+75,
+0
+],
+"ap_hist": [
+112,
+75,
+0
+],
+"pf": 3064.9,
+"final_finish": 5
+},
+{
+"season": 2022,
+"fid": "0009",
+"franchises_owner": "Bear Dunn",
+"standings_owner": "Bear Dunn",
+"h2h": [
+25,
+12,
+0
+],
+"ap_reg": [
+102,
+52,
+0
+],
+"ap_playoff": [
+30,
+3,
+0
+],
+"ap_full": [
+132,
+55,
+0
+],
+"ap_hist": [
+132,
+55,
+0
+],
+"pf": 3084.3,
+"final_finish": 3
+},
+{
+"season": 2022,
+"fid": "0010",
+"franchises_owner": "Shawn Blake",
+"standings_owner": "Shawn Blake",
+"h2h": [
+12,
+25,
+0
+],
+"ap_reg": [
+47,
+107,
+0
+],
+"ap_playoff": [
+23,
+10,
+0
+],
+"ap_full": [
+70,
+117,
+0
+],
+"ap_hist": [
+70,
+117,
+0
+],
+"pf": 2642.6,
+"final_finish": 11
+},
+{
+"season": 2022,
+"fid": "0011",
+"franchises_owner": "Eric Mannila",
+"standings_owner": "Eric Mannila",
+"h2h": [
+15,
+22,
+0
+],
+"ap_reg": [
+60,
+94,
+0
+],
+"ap_playoff": [
+12,
+21,
+0
+],
+"ap_full": [
+72,
+115,
+0
+],
+"ap_hist": [
+72,
+115,
+0
+],
+"pf": 2724.1,
+"final_finish": 7
+},
+{
+"season": 2022,
+"fid": "0012",
+"franchises_owner": "Chris Klingenberg",
+"standings_owner": "Chris Klingenberg",
+"h2h": [
+8,
+29,
+0
+],
+"ap_reg": [
+42,
+112,
+0
+],
+"ap_playoff": [
+2,
+31,
+0
+],
+"ap_full": [
+44,
+143,
+0
+],
+"ap_hist": [
+44,
+143,
+0
+],
+"pf": 2506.6,
+"final_finish": 12
+},
+{
+"season": 2023,
+"fid": "0001",
+"franchises_owner": "Ryan Bousquet",
+"standings_owner": "Ryan Bousquet",
+"h2h": [
+22,
+15,
+0
+],
+"ap_reg": [
+92,
+62,
+0
+],
+"ap_playoff": [
+26,
+7,
+0
+],
+"ap_full": [
+118,
+69,
+0
+],
+"ap_hist": [
+118,
+69,
+0
+],
+"pf": 3088.3,
+"final_finish": 2
+},
+{
+"season": 2023,
+"fid": "0002",
+"franchises_owner": "Derrick Whitman",
+"standings_owner": "Derrick Whitman",
+"h2h": [
+23,
+14,
+0
+],
+"ap_reg": [
+111,
+43,
+0
+],
+"ap_playoff": [
+23,
+10,
+0
+],
+"ap_full": [
+134,
+53,
+0
+],
+"ap_hist": [
+134,
+53,
+0
+],
+"pf": 3276.7,
+"final_finish": 3
+},
+{
+"season": 2023,
+"fid": "0003",
+"franchises_owner": "Matt Gerardi",
+"standings_owner": "Matt Gerardi",
+"h2h": [
+19,
+18,
+0
+],
+"ap_reg": [
+68,
+86,
+0
+],
+"ap_playoff": [
+11,
+22,
+0
+],
+"ap_full": [
+79,
+108,
+0
+],
+"ap_hist": [
+79,
+108,
+0
+],
+"pf": 2889.9,
+"final_finish": 8
+},
+{
+"season": 2023,
+"fid": "0004",
+"franchises_owner": "Brian Cutting",
+"standings_owner": "Brian Cutting",
+"h2h": [
+14,
+23,
+0
+],
+"ap_reg": [
+59,
+95,
+0
+],
+"ap_playoff": [
+15,
+18,
+0
+],
+"ap_full": [
+74,
+113,
+0
+],
+"ap_hist": [
+74,
+113,
+0
+],
+"pf": 2793.4,
+"final_finish": 11
+},
+{
+"season": 2023,
+"fid": "0005",
+"franchises_owner": "Eric Martel",
+"standings_owner": "Eric Martel",
+"h2h": [
+20,
+17,
+0
+],
+"ap_reg": [
+100,
+54,
+0
+],
+"ap_playoff": [
+17,
+16,
+0
+],
+"ap_full": [
+117,
+70,
+0
+],
+"ap_hist": [
+117,
+70,
+0
+],
+"pf": 3226.7,
+"final_finish": 4
+},
+{
+"season": 2023,
+"fid": "0006",
+"franchises_owner": "Josh Lima",
+"standings_owner": "Josh Lima",
+"h2h": [
+6,
+31,
+0
+],
+"ap_reg": [
+35,
+119,
+0
+],
+"ap_playoff": [
+3,
+30,
+0
+],
+"ap_full": [
+38,
+149,
+0
+],
+"ap_hist": [
+38,
+149,
+0
+],
+"pf": 2507.4,
+"final_finish": 12
+},
+{
+"season": 2023,
+"fid": "0007",
+"franchises_owner": "Josh Martel",
+"standings_owner": "Josh Martel",
+"h2h": [
+28,
+9,
+0
+],
+"ap_reg": [
+93,
+61,
+0
+],
+"ap_playoff": [
+12,
+21,
+0
+],
+"ap_full": [
+105,
+82,
+0
+],
+"ap_hist": [
+105,
+82,
+0
+],
+"pf": 3128.3,
+"final_finish": 6
+},
+{
+"season": 2023,
+"fid": "0008",
+"franchises_owner": "Keith Creelman",
+"standings_owner": "Keith Creelman",
+"h2h": [
+23,
+14,
+0
+],
+"ap_reg": [
+89,
+65,
+0
+],
+"ap_playoff": [
+16,
+17,
+0
+],
+"ap_full": [
+105,
+82,
+0
+],
+"ap_hist": [
+105,
+82,
+0
+],
+"pf": 3046.5,
+"final_finish": 5
+},
+{
+"season": 2023,
+"fid": "0009",
+"franchises_owner": "Bear Dunn",
+"standings_owner": "Bear Dunn",
+"h2h": [
+14,
+23,
+0
+],
+"ap_reg": [
+58,
+96,
+0
+],
+"ap_playoff": [
+12,
+21,
+0
+],
+"ap_full": [
+70,
+117,
+0
+],
+"ap_hist": [
+70,
+117,
+0
+],
+"pf": 2752.3,
+"final_finish": 9
+},
+{
+"season": 2023,
+"fid": "0010",
+"franchises_owner": "Shawn Blake",
+"standings_owner": "Shawn Blake",
+"h2h": [
+26,
+11,
+0
+],
+"ap_reg": [
+97,
+57,
+0
+],
+"ap_playoff": [
+32,
+1,
+0
+],
+"ap_full": [
+129,
+58,
+0
+],
+"ap_hist": [
+129,
+58,
+0
+],
+"pf": 3164.7,
+"final_finish": 1
+},
+{
+"season": 2023,
+"fid": "0011",
+"franchises_owner": "Eric Mannila",
+"standings_owner": "Eric Mannila",
+"h2h": [
+16,
+21,
+0
+],
+"ap_reg": [
+60,
+94,
+0
+],
+"ap_playoff": [
+12,
+21,
+0
+],
+"ap_full": [
+72,
+115,
+0
+],
+"ap_hist": [
+72,
+115,
+0
+],
+"pf": 2766.4,
+"final_finish": 10
+},
+{
+"season": 2023,
+"fid": "0012",
+"franchises_owner": "Chris Klingenberg",
+"standings_owner": "Chris Klingenberg",
+"h2h": [
+11,
+26,
+0
+],
+"ap_reg": [
+62,
+92,
+0
+],
+"ap_playoff": [
+19,
+14,
+0
+],
+"ap_full": [
+81,
+106,
+0
+],
+"ap_hist": [
+81,
+106,
+0
+],
+"pf": 2946.5,
+"final_finish": 7
+},
+{
+"season": 2024,
+"fid": "0001",
+"franchises_owner": "Ryan Bousquet",
+"standings_owner": "Ryan Bousquet",
+"h2h": [
+26,
+11,
+0
+],
+"ap_reg": [
+108,
+46,
+0
+],
+"ap_playoff": [
+24,
+9,
+0
+],
+"ap_full": [
+132,
+55,
+0
+],
+"ap_hist": [
+132,
+55,
+0
+],
+"pf": 3190.1,
+"final_finish": 4
+},
+{
+"season": 2024,
+"fid": "0002",
+"franchises_owner": "Derrick Whitman",
+"standings_owner": "Derrick Whitman",
+"h2h": [
+21,
+16,
+0
+],
+"ap_reg": [
+95,
+59,
+0
+],
+"ap_playoff": [
+27,
+6,
+0
+],
+"ap_full": [
+122,
+65,
+0
+],
+"ap_hist": [
+122,
+65,
+0
+],
+"pf": 3095.7,
+"final_finish": 2
+},
+{
+"season": 2024,
+"fid": "0003",
+"franchises_owner": "Matt Gerardi",
+"standings_owner": "Matt Gerardi",
+"h2h": [
+9,
+28,
+0
+],
+"ap_reg": [
+48,
+106,
+0
+],
+"ap_playoff": [
+8,
+25,
+0
+],
+"ap_full": [
+56,
+131,
+0
+],
+"ap_hist": [
+56,
+131,
+0
+],
+"pf": 2663.5,
+"final_finish": 11
+},
+{
+"season": 2024,
+"fid": "0004",
+"franchises_owner": "Brian Cutting",
+"standings_owner": "Brian Cutting",
+"h2h": [
+16,
+21,
+0
+],
+"ap_reg": [
+63,
+91,
+0
+],
+"ap_playoff": [
+11,
+22,
+0
+],
+"ap_full": [
+74,
+113,
+0
+],
+"ap_hist": [
+74,
+113,
+0
+],
+"pf": 2801.7,
+"final_finish": 6
+},
+{
+"season": 2024,
+"fid": "0005",
+"franchises_owner": "Eric Martel",
+"standings_owner": "Eric Martel",
+"h2h": [
+19,
+18,
+0
+],
+"ap_reg": [
+95,
+59,
+0
+],
+"ap_playoff": [
+31,
+2,
+0
+],
+"ap_full": [
+126,
+61,
+0
+],
+"ap_hist": [
+126,
+61,
+0
+],
+"pf": 3181.2,
+"final_finish": 1
+},
+{
+"season": 2024,
+"fid": "0006",
+"franchises_owner": "Josh Lima",
+"standings_owner": "Josh Lima",
+"h2h": [
+4,
+33,
+0
+],
+"ap_reg": [
+16,
+138,
+0
+],
+"ap_playoff": [
+4,
+29,
+0
+],
+"ap_full": [
+20,
+167,
+0
+],
+"ap_hist": [
+20,
+167,
+0
+],
+"pf": 2348.3,
+"final_finish": 12
+},
+{
+"season": 2024,
+"fid": "0007",
+"franchises_owner": "Josh Martel",
+"standings_owner": "Josh Martel",
+"h2h": [
+12,
+25,
+0
+],
+"ap_reg": [
+64,
+90,
+0
+],
+"ap_playoff": [
+15,
+18,
+0
+],
+"ap_full": [
+79,
+108,
+0
+],
+"ap_hist": [
+79,
+108,
+0
+],
+"pf": 2839.2,
+"final_finish": 8
+},
+{
+"season": 2024,
+"fid": "0008",
+"franchises_owner": "Keith Creelman",
+"standings_owner": "Keith Creelman",
+"h2h": [
+22,
+15,
+0
+],
+"ap_reg": [
+85,
+69,
+0
+],
+"ap_playoff": [
+11,
+22,
+0
+],
+"ap_full": [
+96,
+91,
+0
+],
+"ap_hist": [
+96,
+91,
+0
+],
+"pf": 3027.6,
+"final_finish": 10
+},
+{
+"season": 2024,
+"fid": "0009",
+"franchises_owner": "Bear Dunn",
+"standings_owner": "Bear Dunn",
+"h2h": [
+27,
+10,
+0
+],
+"ap_reg": [
+110,
+44,
+0
+],
+"ap_playoff": [
+24,
+9,
+0
+],
+"ap_full": [
+134,
+53,
+0
+],
+"ap_hist": [
+134,
+53,
+0
+],
+"pf": 3260.8,
+"final_finish": 3
+},
+{
+"season": 2024,
+"fid": "0010",
+"franchises_owner": "Shawn Blake",
+"standings_owner": "Shawn Blake",
+"h2h": [
+25,
+12,
+0
+],
+"ap_reg": [
+87,
+67,
+0
+],
+"ap_playoff": [
+11,
+22,
+0
+],
+"ap_full": [
+98,
+89,
+0
+],
+"ap_hist": [
+98,
+89,
+0
+],
+"pf": 2996.4,
+"final_finish": 5
+},
+{
+"season": 2024,
+"fid": "0011",
+"franchises_owner": "Eric Mannila",
+"standings_owner": "Eric Mannila",
+"h2h": [
+20,
+17,
+0
+],
+"ap_reg": [
+88,
+66,
+0
+],
+"ap_playoff": [
+15,
+18,
+0
+],
+"ap_full": [
+103,
+84,
+0
+],
+"ap_hist": [
+103,
+84,
+0
+],
+"pf": 3091.4,
+"final_finish": 9
+},
+{
+"season": 2024,
+"fid": "0012",
+"franchises_owner": "Chris Klingenberg",
+"standings_owner": "Chris Klingenberg",
+"h2h": [
+21,
+16,
+0
+],
+"ap_reg": [
+65,
+89,
+0
+],
+"ap_playoff": [
+17,
+16,
+0
+],
+"ap_full": [
+82,
+105,
+0
+],
+"ap_hist": [
+82,
+105,
+0
+],
+"pf": 2824.6,
+"final_finish": 7
+},
+{
+"season": 2025,
+"fid": "0001",
+"franchises_owner": "Ryan Bousquet",
+"standings_owner": "Ryan Bousquet",
+"h2h": [
+24,
+13,
+0
+],
+"ap_reg": [
+91,
+63,
+0
+],
+"ap_playoff": [
+23,
+10,
+0
+],
+"ap_full": [
+114,
+73,
+0
+],
+"ap_hist": [
+114,
+73,
+0
+],
+"pf": 3041.6,
+"final_finish": 6
+},
+{
+"season": 2025,
+"fid": "0002",
+"franchises_owner": "Derrick Whitman",
+"standings_owner": "Derrick Whitman",
+"h2h": [
+14,
+23,
+0
+],
+"ap_reg": [
+59,
+95,
+0
+],
+"ap_playoff": [
+1,
+31,
+1
+],
+"ap_full": [
+60,
+126,
+1
+],
+"ap_hist": [
+60,
+126,
+1
+],
+"pf": 2813.7,
+"final_finish": 12
+},
+{
+"season": 2025,
+"fid": "0003",
+"franchises_owner": "Matt Gerardi",
+"standings_owner": "Matt Gerardi",
+"h2h": [
+10,
+27,
+0
+],
+"ap_reg": [
+43,
+111,
+0
+],
+"ap_playoff": [
+6,
+27,
+0
+],
+"ap_full": [
+49,
+138,
+0
+],
+"ap_hist": [
+49,
+138,
+0
+],
+"pf": 2648.2,
+"final_finish": 11
+},
+{
+"season": 2025,
+"fid": "0004",
+"franchises_owner": "Brian Cutting",
+"standings_owner": "Brian Cutting",
+"h2h": [
+22,
+15,
+0
+],
+"ap_reg": [
+107,
+47,
+0
+],
+"ap_playoff": [
+27,
+6,
+0
+],
+"ap_full": [
+134,
+53,
+0
+],
+"ap_hist": [
+134,
+53,
+0
+],
+"pf": 3197.6,
+"final_finish": 1
+},
+{
+"season": 2025,
+"fid": "0005",
+"franchises_owner": "Eric Martel",
+"standings_owner": "Eric Martel",
+"h2h": [
+24,
+13,
+0
+],
+"ap_reg": [
+89,
+65,
+0
+],
+"ap_playoff": [
+21,
+12,
+0
+],
+"ap_full": [
+110,
+77,
+0
+],
+"ap_hist": [
+110,
+77,
+0
+],
+"pf": 3117.2,
+"final_finish": 3
+},
+{
+"season": 2025,
+"fid": "0006",
+"franchises_owner": "Brian Cross",
+"standings_owner": "Brian Cross",
+"h2h": [
+17,
+20,
+0
+],
+"ap_reg": [
+60,
+94,
+0
+],
+"ap_playoff": [
+13,
+20,
+0
+],
+"ap_full": [
+73,
+114,
+0
+],
+"ap_hist": [
+73,
+114,
+0
+],
+"pf": 2795.4,
+"final_finish": 9
+},
+{
+"season": 2025,
+"fid": "0007",
+"franchises_owner": "Josh Martel",
+"standings_owner": "Josh Martel",
+"h2h": [
+22,
+15,
+0
+],
+"ap_reg": [
+92,
+62,
+0
+],
+"ap_playoff": [
+25,
+8,
+0
+],
+"ap_full": [
+117,
+70,
+0
+],
+"ap_hist": [
+117,
+70,
+0
+],
+"pf": 3181.8,
+"final_finish": 2
+},
+{
+"season": 2025,
+"fid": "0008",
+"franchises_owner": "Keith Creelman",
+"standings_owner": "Keith Creelman",
+"h2h": [
+14,
+23,
+0
+],
+"ap_reg": [
+69,
+85,
+0
+],
+"ap_playoff": [
+8,
+25,
+0
+],
+"ap_full": [
+77,
+110,
+0
+],
+"ap_hist": [
+77,
+110,
+0
+],
+"pf": 2912,
+"final_finish": 10
+},
+{
+"season": 2025,
+"fid": "0009",
+"franchises_owner": "Bear Dunn",
+"standings_owner": "Bear Dunn",
+"h2h": [
+28,
+9,
+0
+],
+"ap_reg": [
+98,
+56,
+0
+],
+"ap_playoff": [
+21,
+12,
+0
+],
+"ap_full": [
+119,
+68,
+0
+],
+"ap_hist": [
+119,
+68,
+0
+],
+"pf": 3218.6,
+"final_finish": 4
+},
+{
+"season": 2025,
+"fid": "0010",
+"franchises_owner": "Shawn Blake",
+"standings_owner": "Shawn Blake",
+"h2h": [
+16,
+21,
+0
+],
+"ap_reg": [
+67,
+87,
+0
+],
+"ap_playoff": [
+23,
+10,
+0
+],
+"ap_full": [
+90,
+97,
+0
+],
+"ap_hist": [
+90,
+97,
+0
+],
+"pf": 2845.3,
+"final_finish": 5
+},
+{
+"season": 2025,
+"fid": "0011",
+"franchises_owner": "Eric Mannila",
+"standings_owner": "Eric Mannila",
+"h2h": [
+18,
+19,
+0
+],
+"ap_reg": [
+80,
+74,
+0
+],
+"ap_playoff": [
+19,
+14,
+0
+],
+"ap_full": [
+99,
+88,
+0
+],
+"ap_hist": [
+99,
+88,
+0
+],
+"pf": 2885.5,
+"final_finish": 7
+},
+{
+"season": 2025,
+"fid": "0012",
+"franchises_owner": "Chris Klingenberg",
+"standings_owner": "Chris Klingenberg",
+"h2h": [
+13,
+24,
+0
+],
+"ap_reg": [
+69,
+85,
+0
+],
+"ap_playoff": [
+10,
+22,
+1
+],
+"ap_full": [
+79,
+107,
+1
+],
+"ap_hist": [
+79,
+107,
+1
+],
+"pf": 2903.3,
+"final_finish": 8
+},
+{
+"season": 2026,
+"fid": "0001",
+"franchises_owner": "Ryan Bousquet",
+"standings_owner": "Ryan Bousquet",
+"h2h": [
+12,
+20,
+0
+],
+"ap_reg": [
+46,
+86,
+0
+],
+"ap_playoff": [
+0,
+0,
+0
+],
+"ap_full": [
+46,
+86,
+0
+],
+"ap_hist": [
+46,
+86,
+0
+],
+"pf": 2276.9,
+"final_finish": null
+},
+{
+"season": 2026,
+"fid": "0002",
+"franchises_owner": "Derrick Whitman",
+"standings_owner": "Derrick Whitman",
+"h2h": [
+16,
+16,
+0
+],
+"ap_reg": [
+65,
+67,
+0
+],
+"ap_playoff": [
+0,
+0,
+0
+],
+"ap_full": [
+65,
+67,
+0
+],
+"ap_hist": [
+65,
+67,
+0
+],
+"pf": 2473.2,
+"final_finish": null
+},
+{
+"season": 2026,
+"fid": "0003",
+"franchises_owner": "Matt Gerardi",
+"standings_owner": "Matt Gerardi",
+"h2h": [
+9,
+23,
+0
+],
+"ap_reg": [
+38,
+94,
+0
+],
+"ap_playoff": [
+0,
+0,
+0
+],
+"ap_full": [
+38,
+94,
+0
+],
+"ap_hist": [
+38,
+94,
+0
+],
+"pf": 2213.4,
+"final_finish": null
+},
+{
+"season": 2026,
+"fid": "0004",
+"franchises_owner": "Brian Cutting",
+"standings_owner": "Brian Cutting",
+"h2h": [
+20,
+12,
+0
+],
+"ap_reg": [
+87,
+45,
+0
+],
+"ap_playoff": [
+0,
+0,
+0
+],
+"ap_full": [
+87,
+45,
+0
+],
+"ap_hist": [
+87,
+45,
+0
+],
+"pf": 2826.8,
+"final_finish": null
+},
+{
+"season": 2026,
+"fid": "0005",
+"franchises_owner": "Eric Martel",
+"standings_owner": "Eric Martel",
+"h2h": [
+24,
+8,
+0
+],
+"ap_reg": [
+98,
+34,
+0
+],
+"ap_playoff": [
+0,
+0,
+0
+],
+"ap_full": [
+98,
+34,
+0
+],
+"ap_hist": [
+98,
+34,
+0
+],
+"pf": 2908.3,
+"final_finish": null
+},
+{
+"season": 2026,
+"fid": "0006",
+"franchises_owner": "Brian Cross",
+"standings_owner": "Brian Cross",
+"h2h": [
+7,
+25,
+0
+],
+"ap_reg": [
+30,
+102,
+0
+],
+"ap_playoff": [
+0,
+0,
+0
+],
+"ap_full": [
+30,
+102,
+0
+],
+"ap_hist": [
+30,
+102,
+0
+],
+"pf": 2201.1,
+"final_finish": null
+},
+{
+"season": 2026,
+"fid": "0007",
+"franchises_owner": "Josh Martel",
+"standings_owner": "Josh Martel",
+"h2h": [
+8,
+24,
+0
+],
+"ap_reg": [
+33,
+99,
+0
+],
+"ap_playoff": [
+0,
+0,
+0
+],
+"ap_full": [
+33,
+99,
+0
+],
+"ap_hist": [
+33,
+99,
+0
+],
+"pf": 2168.4,
+"final_finish": null
+},
+{
+"season": 2026,
+"fid": "0008",
+"franchises_owner": "Keith Creelman",
+"standings_owner": "Keith Creelman",
+"h2h": [
+18,
+14,
+0
+],
+"ap_reg": [
+76,
+56,
+0
+],
+"ap_playoff": [
+0,
+0,
+0
+],
+"ap_full": [
+76,
+56,
+0
+],
+"ap_hist": [
+76,
+56,
+0
+],
+"pf": 2671.1,
+"final_finish": null
+},
+{
+"season": 2026,
+"fid": "0009",
+"franchises_owner": "Bear Dunn",
+"standings_owner": "Bear Dunn",
+"h2h": [
+28,
+4,
+0
+],
+"ap_reg": [
+114,
+18,
+0
+],
+"ap_playoff": [
+0,
+0,
+0
+],
+"ap_full": [
+114,
+18,
+0
+],
+"ap_hist": [
+114,
+18,
+0
+],
+"pf": 3174.7,
+"final_finish": null
+},
+{
+"season": 2026,
+"fid": "0010",
+"franchises_owner": "Shawn Blake",
+"standings_owner": "Shawn Blake",
+"h2h": [
+19,
+13,
+0
+],
+"ap_reg": [
+84,
+48,
+0
+],
+"ap_playoff": [
+0,
+0,
+0
+],
+"ap_full": [
+84,
+48,
+0
+],
+"ap_hist": [
+84,
+48,
+0
+],
+"pf": 2733.6,
+"final_finish": null
+},
+{
+"season": 2026,
+"fid": "0011",
+"franchises_owner": "Eric Mannila",
+"standings_owner": "Eric Mannila",
+"h2h": [
+13,
+19,
+0
+],
+"ap_reg": [
+53,
+79,
+0
+],
+"ap_playoff": [
+0,
+0,
+0
+],
+"ap_full": [
+53,
+79,
+0
+],
+"ap_hist": [
+53,
+79,
+0
+],
+"pf": 2342,
+"final_finish": null
+},
+{
+"season": 2026,
+"fid": "0012",
+"franchises_owner": "Chris Klingenberg",
+"standings_owner": "Chris Klingenberg",
+"h2h": [
+18,
+14,
+0
+],
+"ap_reg": [
+68,
+64,
+0
+],
+"ap_playoff": [
+0,
+0,
+0
+],
+"ap_full": [
+68,
+64,
+0
+],
+"ap_hist": [
+68,
+64,
+0
+],
+"pf": 2430.6,
+"final_finish": null
+}
+]
+}
