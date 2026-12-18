@@ -41,7 +41,7 @@ Each package contains:
 | R11 | Utility pages and commissioner workspace | First pass done | **UT1–UT11 all ruled 2026-12-18. R11 design review CLOSED** ([R11 §3–§10](R11_utility_commissioner_package.md); P55). UT10: AI for verified members only, coordinated Desktop/Mobile/Discord rollout, $10 monthly owner pilot cap, one shared AI engine ([P4a §10](P4a_ai_workstream_integration.md)); not a launch prerequisite; no paid activation authorized | Closed |
 | R12 | Themes | Partly (High Contrast not started) | **T1–T6 fully approved 2026-12-18. R12 design review CLOSED** ([R12 §4–§10](R12_themes_package.md); P58). Three themes; dark-based High Contrast at 7:1; Match my device default; Vibrant/Plain on both surfaces; one UPS design system (built at Gate 1C); Identity Studio owns artwork; two-stage validation. **Material finding:** some live Mobile 2.0 High Contrast and Vibrant tokens fall below the thresholds (R12 §6 item 1) | Closed |
 | R13–R16 | D3, D4, D5, D6 | See Document 6 | **All closed.** D3 ruled 2026-12-17 through R03-1. **D4, D5, D6 ruled 2026-12-18** (Doc 6): Identity Studio holds artwork authority, redesigns are opt-in, one identity record, MFL never overwritten; owner-approved art may be public, names shown normally to members, nothing owner-identifying to the public outside branding; D6 closed under AU3 (proxies confidential everywhere, including commissioner tools) | Closed |
-| P5 | Whole-product consistency review and final visual approval | — | Inventory delivered 2026-12-18 ([P5 package](P5_consistency_review_package.md)). **CR1–CR12 fully approved 2026-12-18** (CR1 with its visual evidence reviewed; CR2–CR12 as conceptual standards, visual evidence pending, not complete). **Visual direction comparison presented 2026-12-18** (P5 §A.1): VD1 base direction awaiting ruling, then VD2 navigation and VD3 typography. Then the consolidated review environment (§A.3) and the V1–V12 area approvals | In progress |
+| P5 | Whole-product consistency review and final visual approval | — | Inventory delivered 2026-12-18 ([P5 package](P5_consistency_review_package.md)). **CR1–CR12 fully approved 2026-12-18** (CR1 with its visual evidence reviewed; CR2–CR12 as conceptual standards, visual evidence pending, not complete). **VD1–VD3 fully approved 2026-12-18** (P5 §A.5: Broadcast primary, with Front Office and Almanac influences; horizontal navigation; typography framework). **VD3-F final font pairing presented 2026-12-18** (§A.6). Then the consolidated review environment (§A.3) and the V1–V12 area approvals | In progress |
 | R17 | Gate 1B as a whole | — | **Not approved** | Last |
 
 ## 3. Gate 1A → Gate 1B capability cross-check (2026-12-17)
@@ -200,6 +200,21 @@ Design approval only. Record: [R03 §12.6](R03_front_office_package.md).
   - then one consolidated private review environment (P5 §A.3);
   - then the area visual approvals.
 - **Unchanged:** settled functional decisions are not reopened; Mobile 2.0 navigation is unchanged.
+
+**P5 · VD1–VD3 visual direction (Keith, 2026-12-18, after ChatGPT's independent review of the 34-page PDF): all three fully approved.**
+- **VD1:** A · Broadcast is the primary identity.
+  - Front Office influence for Front Office, Statistics and Market.
+  - Almanac influence for UPS Center and historical storytelling.
+  - Broadcast for Home, Game Day, Auctions and Draft Night.
+  - Refinements: less uppercase and condensed type, a stronger Home, no generic sports-site look, all functionality and the CR1 patterns preserved.
+- **VD2:** persistent horizontal primary navigation with contextual secondary navigation. Nine destinations in order; contextual sidebars where justified; all five widths; Mobile 2.0 unchanged.
+- **VD3:** approved as a framework. Barlow Condensed + Barlow is the working candidate, compared against Roboto Condensed + Inter and Oswald + IBM Plex Sans. Final font subject to visual review (VD3-F, presented 2026-12-18).
+- **Four regressions corrected** (P5 §A.5):
+  - the Market four-tab structure;
+  - proxy-inclusive auction spending;
+  - the upper-bound labels;
+  - Needs You counting only required obligations.
+- **Scope:** design direction only. Not final visual approval, Gate 1B closure, implementation, merge or deployment.
 
 **R13–R15 · Document 6 D4, D5, D6 (Keith, 2026-12-18): all fully approved and closed.**
 - **D4:** Identity Studio has artwork authority; owners control their own identity within league standards; redesigns are opt-in; MFL art stays until a replacement is approved; one identity record across Desktop, Mobile, Discord and Draft Night; historical branding preserved; MFL never overwritten automatically; storage, moderation, permissions and sync go to Identity Studio; all twelve redesigns are not a launch requirement.
@@ -385,8 +400,8 @@ ChatGPT challenges independently. Keith classifies each decision as fully approv
 | P39 | **Game Day visual refinements:** franchise identity, matchup score presentation, actual vs projected, live indicators, brackets, compact lineup tables, positional strengths, less dashboard styling. "Football command center" | Whole-product consistency review (P5) | Desktop 2.0 design |
 | P55 | **Utility and commissioner acceptance checklist** (R11 §6, classed M / G / E / I; gates in §7). **Not authorized for implementation** | Before launch | TEST ENV; backend workstream |
 | P59 | **Consolidated visual review environment** (P5 §A.3), with these contents:<br>• the nine destinations, utility and commissioner screens, and seasonal presentations;<br>• three themes side by side, widths 1024–2560 and density;<br>• realistic data and transaction and system states;<br>• the rulings, refinements, weaknesses and per-area approval status.<br>It replaces separate artifacts and PDFs | After VD1–VD3; before the V1–V12 approvals | Desktop 2.0 design |
-| P60 | **Consistency acceptance checklist CR-A1 to CR-A12** (P5 §A.4, classed M / G / E). **Not authorized for implementation** | E items before Gate 1B; G at Gate 1C; M before launch | Desktop 2.0 design; TEST ENV |
-| P61 | **Identity Studio dependencies from P5:**<br>• final font selection (CR3, VD3);<br>• franchise artwork and the twelve franchise identities in three themes (CR5, CR12);<br>• the cap-stroke wordmark in the chosen direction.<br>Routed to Identity Studio (#1761); no duplicate workstream | Before the consolidated environment shows franchise art; fallbacks meanwhile | Identity Studio |
+| P60 | **Consistency acceptance checklist CR-A1 to CR-A18 (CR-A13–A18 added after VD1–VD3)** (P5 §A.4, classed M / G / E). **Not authorized for implementation** | E items before Gate 1B; G at Gate 1C; M before launch | Desktop 2.0 design; TEST ENV |
+| P61 | **Identity Studio dependencies from P5:**<br>• final font selection (CR3, VD3, VD3-F; the wordmark is custom geometry and independent of the font);<br>• franchise artwork and the twelve franchise identities in three themes (CR5, CR12);<br>• the cap-stroke wordmark in the chosen direction.<br>Routed to Identity Studio (#1761); no duplicate workstream | Before the consolidated environment shows franchise art; fallbacks meanwhile | Identity Studio |
 | P58 | **Themes and design-system acceptance checklist** (R12 §8, classed M / G / E). **Not authorized for implementation** | Stage 1 before Gate 1B; the rest before launch | Desktop 2.0 design; TEST ENV; Identity Studio |
 | P57 | **Owner AI pilot (UT10)**: one shared engine; verified members; $10 monthly combined hard cap; facts, not advice. Dependencies: per-surface verification, durable call logging for the existing Discord features (a parked Project A item), the P10 reconciliation of the cap planner and trade research. **Design only: no paid testing, activation or recurring spend** | Before any pilot; 30-day review after an authorized pilot | AI Strategy workstream; TEST ENV |
 | P56 | **Man Crush Monday historical review** (R11 UT8-C): reconstruct the 2014 feature and its workload; explore automation that recreates something similar without substantial commissioner effort. **No workstream, no implementation now**; the feature stays dormant | Future review | Desktop 2.0 design; editorial |

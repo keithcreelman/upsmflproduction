@@ -38,3 +38,8 @@ UPS Desktop 2.0 (#1739), prepared 2026-12-18 at Keith's request (R12-T6). This i
 - **Data:** real captures only.
 - **PDF export:** one, of the same frames, for ChatGPT's challenge.
 - **Ruling sequence:** VD1–VD3. This page becomes the first part of the consolidated review environment (P59).
+
+**Update (2026-12-18, later):**
+- The same private page now leads with the **combined UPS direction** (VD1–VD3) and a **four-option typography comparison**. The original three directions stay as reference.
+- **New PDF of screenshots:** 28 pages, private.
+- The four ChatGPT regressions are corrected in every frame (P5 §A.5).

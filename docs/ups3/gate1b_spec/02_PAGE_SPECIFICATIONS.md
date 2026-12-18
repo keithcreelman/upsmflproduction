@@ -56,7 +56,15 @@ Each page uses the same template, so you can compare pages quickly.
      - each figure is labeled confirmed, provisional, estimated or unavailable;
      - executable amounts are exact dollars;
      - league rounding is shown where it applies.
-   - **Visual direction:** chosen under P5 VD1–VD3. CR2–CR12 are approved as standards, but their visual evidence is still under review.
+   - **Visual direction (VD1–VD3, ruled 2026-12-18):** Broadcast is the primary identity.
+     - Front Office influence in Front Office, Statistics and Market.
+     - Almanac influence in UPS Center and history.
+     - Broadcast on Home, Game Day, Auctions and Draft Night.
+     - Horizontal primary navigation with contextual secondary navigation.
+     - Sentence case for ordinary navigation, controls and table headings.
+     - The final font pairing is VD3-F.
+   - CR2–CR12 are approved as standards, but their visual evidence is still under review.
+   - **Needs You** counts required obligations only; optional alerts are notifications (CR-A17).
 
 ---
 

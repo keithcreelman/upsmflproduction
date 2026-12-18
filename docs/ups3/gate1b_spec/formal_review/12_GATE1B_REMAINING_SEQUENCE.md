@@ -25,7 +25,7 @@ UPS Desktop 2.0 (#1739), prepared 2026-12-18 after R12 closed. **Design and docu
 
 **Update 2026-12-18 (later):**
 - **P5 Part A ruled:** CR1–CR12 fully approved. CR1's visual evidence was reviewed; CR2–CR12 are conceptual standards whose visual evidence is still pending.
-- **Visual direction comparison presented:** VD1 base direction, then VD2 navigation and VD3 typography, ruled one at a time.
+- **Visual direction comparison presented, then ruled:** VD1–VD3 were fully approved later the same day. VD1 is Broadcast primary, with Front Office and Almanac influences; VD2 is horizontal navigation; VD3 is the typography framework. **VD3-F (final font pairing) is now presented.**
 - **Then:**
   - the consolidated review environment (P59);
   - the area approvals V1–V12, with Home redrawn in the chosen direction;
@@ -91,7 +91,7 @@ UPS Desktop 2.0 (#1739), prepared 2026-12-18 after R12 closed. **Design and docu
 | Class | Items |
 |---|---|
 | **Resolved** | P1 (R10 LG7), P2 (R10 §7.2), P3 (delivered), P4 (UT10), P8 (UT9), P10 (R07), P15 (ruled; enforcement reconciliation stays with TEST ENV) |
-| **Needed for Gate 1B** | P5 consistency review (Part A ruled 2026-12-18; VD1–VD3, P59 environment and area approvals remaining); P59 consolidated review environment; P13 Home visuals; P9 (confirm every Gate 1A capability is dispositioned; the R03–R11 reconciliations cover it); the visual refinements P19, P21, P23, P25, P29, P33, P39, P46 (inside P5) |
+| **Needed for Gate 1B** | P5 consistency review (Part A and VD1–VD3 ruled 2026-12-18; VD3-F, the P59 environment and the area approvals remaining); P59 consolidated review environment; P13 Home visuals; P9 (confirm every Gate 1A capability is dispositioned; the R03–R11 reconciliations cover it); the visual refinements P19, P21, P23, P25, P29, P33, P39, P46 (inside P5) |
 | **Acceptance specifications (pass at Gate 2)** | P14, P34, P40, P47, P48, P51, P52, P53, P55, P58, P60 |
 | **Dependencies before launch (TEST ENV and other workstreams)** | P12 public-access boundaries; P16 2027 contract season on today's process; P22; P24; P26 Workbench retirement gate; P28; P30 server-stored plans privacy; P32 cut-timing wording; P42 owner identity and co-owners; P43 imagery rights; P54 ownership register; P61 Identity Studio dependencies (fonts, franchise art, wordmark) |
 | **League-rule items (own path)** | P17, P31, RD11, LG11 evidence review, the D6 rule part |
