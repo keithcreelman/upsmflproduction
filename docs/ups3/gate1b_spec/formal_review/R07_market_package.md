@@ -345,3 +345,30 @@ The Market design-requirements review is closed.
 Nothing is implemented, verified, previewed or released. Draft PR #1754 remains unmerged.
 
 **Next formal review:** R08, Free Agent Auction and Expired Rookie Auction, per the register.
+
+## 18. MV1 final visual rulings (Keith, 2026-12-18): acceptance additions
+The ruling text is in [P5 §A.11a](P5_consistency_review_package.md). These checks add to P48; none of P48 is withdrawn.
+
+| # | Check (Gate 2) | Source |
+|---|---|---|
+| M1 | Technical implementation notes appear only in contextual help or documentation, not inline on the working screen | MV1 |
+| M2 | No owner-management advice anywhere in Market, including presets, notifications and the Recently Released filter | MV1, P10, MV1-Q6 |
+| M3 | Free Agents opens the shared Player Profile and Compare (the Players components, not a Market copy) | MV1 |
+| M4 | Confirmed cap room, projected cap room and unresolved penalties are labeled separately wherever money is shown | MV1 |
+| M5 | Trade-offer actions read Reject offer / Rejected. Declined appears only on commissioner exception requests | MV1-Q1 |
+| M6 | Each trade has an acceptance status and an execution status, using only the MV1-Q2 terms | MV1-Q2 |
+| M7 | No commissioner approval step exists for trades. Commissioner tools cover technical exceptions only | MV1-Q2 |
+| M8 | An incomplete trade shows which operations succeeded, notifies the affected franchises, keeps the agreed terms, blocks duplicate submission and never reverses automatically | MV1-Q2 |
+| M9 | Blind-bid groups use only Draft, Submitted, Submission not confirmed, Processing, Won, Not won and Cancelled | MV1-Q3 |
+| M10 | No screen implies acquisition on submission. No reason is shown for a lost bid unless it is confirmed | MV1-Q3 |
+| M11 | Market Trends is a Results sub-view, hidden until its data and calculations are validated (not a launch blocker) | MV1-Q4 |
+| M12 | At the official deadline, the server refuses acceptance of outstanding and partially accepted offers | MV1-Q5 |
+| M13 | Expired offers stay in history. Unsubmitted drafts are kept privately. Nothing is reactivated or resubmitted automatically | MV1-Q5 |
+| M14 | Recreated offers are validated afresh. Executions that started before the deadline are verified | MV1-Q5 |
+| M15 | No offer is labeled cancelled until TEST ENV confirms MFL's actual behavior | MV1-Q5 |
+| M16 | Recently Released is a Free Agents filter. It shows player, position, releasing franchise, release time, previous contract, eligibility, next eligible window and available stats | MV1-Q6 |
+| M17 | Recently Released information and notifications are delivered equally to all owners | MV1-Q6 |
+| M18 | Traded salaries use Verified amount, Verified $0, Amount not verified or Not available. A missing amount is never shown as $0 | MV1-Q7 |
+| M19 | New trades compute traded salary authoritatively before execution | MV1-Q7 |
+
+**Routed to TEST ENV** (shared note, 2026-12-18): M12–M15 (MFL offer behavior at the deadline and partial execution); M8 (partial-execution recovery); the validation that M11's Trends data needs.

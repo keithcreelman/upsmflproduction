@@ -41,7 +41,7 @@ Each package contains:
 | R11 | Utility pages and commissioner workspace | First pass done | **UT1–UT11 all ruled 2026-12-18. R11 design review CLOSED** ([R11 §3–§10](R11_utility_commissioner_package.md); P55). UT10: AI for verified members only, coordinated Desktop/Mobile/Discord rollout, $10 monthly owner pilot cap, one shared AI engine ([P4a §10](P4a_ai_workstream_integration.md)); not a launch prerequisite; no paid activation authorized | Closed |
 | R12 | Themes | Partly (High Contrast not started) | **T1–T6 fully approved 2026-12-18. R12 design review CLOSED** ([R12 §4–§10](R12_themes_package.md); P58). Three themes; dark-based High Contrast at 7:1; Match my device default; Vibrant/Plain on both surfaces; one UPS design system (built at Gate 1C); Identity Studio owns artwork; two-stage validation. **Material finding:** some live Mobile 2.0 High Contrast and Vibrant tokens fall below the thresholds (R12 §6 item 1) | Closed |
 | R13–R16 | D3, D4, D5, D6 | See Document 6 | **All closed.** D3 ruled 2026-12-17 through R03-1. **D4, D5, D6 ruled 2026-12-18** (Doc 6): Identity Studio holds artwork authority, redesigns are opt-in, one identity record, MFL never overwritten; owner-approved art may be public, names shown normally to members, nothing owner-identifying to the public outside branding; D6 closed under AU3 (proxies confidential everywhere, including commissioner tools) | Closed |
-| P5 | Whole-product consistency review and final visual approval | — | Inventory delivered 2026-12-18 ([P5 package](P5_consistency_review_package.md)). **CR1–CR12 fully approved 2026-12-18** (CR1 with its visual evidence reviewed; CR2–CR12 as conceptual standards, visual evidence pending, not complete). **VD1–VD3 fully approved 2026-12-18** (P5 §A.5: Broadcast primary, with Front Office and Almanac influences; horizontal navigation; typography framework). **VD3-F fully approved 2026-12-18** (Barlow Condensed + Barlow; Archivo fallback; validation required); the visual direction group is closed. **HV1 Home approved with refinements 2026-12-18** (§A.8a); **FV1 Front Office fully approved 2026-12-18** (§A.10c; FV1-Q1 to Q3 approved; FR1–FR5 tracked); **V7 Market and V8 Auctions reconciled first (89 and 70 items); MV1 presented 2026-12-18; AV1 ready** (§A.11); data capture finding §A.8b; remaining area inventory in §A.9. Then the consolidated review environment (§A.3) and the V1–V12 area approvals | In progress |
+| P5 | Whole-product consistency review and final visual approval | — | Inventory delivered 2026-12-18 ([P5 package](P5_consistency_review_package.md)). **CR1–CR12 fully approved 2026-12-18** (CR1 with its visual evidence reviewed; CR2–CR12 as conceptual standards, visual evidence pending, not complete). **VD1–VD3 fully approved 2026-12-18** (P5 §A.5: Broadcast primary, with Front Office and Almanac influences; horizontal navigation; typography framework). **VD3-F fully approved 2026-12-18** (Barlow Condensed + Barlow; Archivo fallback; validation required); the visual direction group is closed. **HV1 Home approved with refinements 2026-12-18** (§A.8a); **FV1 Front Office fully approved 2026-12-18** (§A.10c; FV1-Q1 to Q3 approved; FR1–FR5 tracked); **V7 Market and V8 Auctions reconciled first (89 and 70 items); MV1 and AV1 fully approved with refinements 2026-12-18, with MV1-Q1..Q7 and AV1-Q1..Q6 (15 rulings, §A.11a); refinements applied and both reviews closed (§A.11b); V4 Game Day next** (§A.11); data capture finding §A.8b; remaining area inventory in §A.9. Then the consolidated review environment (§A.3) and the V1–V12 area approvals | In progress |
 | R17 | Gate 1B as a whole | — | **Not approved** | Last |
 
 ## 3. Gate 1A → Gate 1B capability cross-check (2026-12-17)
@@ -215,6 +215,25 @@ Design approval only. Record: [R03 §12.6](R03_front_office_package.md).
   - the upper-bound labels;
   - Needs You counting only required obligations.
 - **Scope:** design direction only. Not final visual approval, Gate 1B closure, implementation, merge or deployment.
+
+**P5 · MV1 and AV1 (Keith, 2026-12-18): 15 rulings, all fully approved; MV1 and AV1 with refinements.**
+- **MV1-Q1:** Reject offer / Rejected for an owner's trade decision. Declined stays reserved for commissioner exceptions.
+- **MV1-Q2:** separate acceptance and execution statuses for trades.
+  - The commissioner does not approve trades.
+  - An incomplete trade preserves its terms and is never reversed automatically.
+- **MV1-Q3:** blind bids are Draft, Submitted, Submission not confirmed, Processing, Won, Not won or Cancelled.
+- **MV1-Q4:** Market Trends is a secondary view under Results, hidden until validated.
+- **MV1-Q5:** offers become ineligible at the deadline (server-enforced), are kept in history and are never reactivated. MFL's behavior must be confirmed before anything is shown as cancelled.
+- **MV1-Q6:** Recently Released is a Free Agents filter.
+- **MV1-Q7:** traded-salary labels are Verified amount, Verified $0, Amount not verified and Not available.
+- **AV1:** one maximum bid for the selected player, with details. The replay's bid check shows Not verified. Live usability improved; proxy maximums stay private.
+- **AV1-Q1:** a short roster isn't a required action. Mandatory nominations and compliance deadlines are.
+- **AV1-Q2:** the nomination tracker is factual, with no violation declared before its deadline.
+- **AV1-Q3:** eight auction statuses.
+- **AV1-Q4:** day numbers carry no implied length. After nominations close, the page shows "Final bidding underway".
+- **AV1-Q5:** the 36-hour rule is preserved; TEST ENV verifies MFL behavior.
+- **AV1-Q6:** Results has three views, defaulting to My Results.
+- **Scope:** design and visual direction only. Record: [P5 §A.11a](P5_consistency_review_package.md); acceptance in [R07 §18](R07_market_package.md) and [R08 §14](R08_auctions_package.md).
 
 **P5 · FV1 final (Keith, 2026-12-18): fully approved with refinements.**
 - **FV1-Q1:** five outcome states, with Declined reserved for commissioner exceptions.

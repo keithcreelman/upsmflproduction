@@ -479,3 +479,29 @@ The R08 Auctions design review is **closed**.
 - Validation and enforcement stay with TEST ENV.
 - **Effect on AU8:** the commissioner auction workspace shows no competing proxy maximum. If recovery or audit ever needs one, that returns to Keith.
 
+
+## 14. AV1 final visual rulings (Keith, 2026-12-18): acceptance additions
+The ruling text is in [P5 §A.11a](P5_consistency_review_package.md). These checks add to P51; none of P51 is withdrawn.
+
+| # | Check (Gate 2) | Source |
+|---|---|---|
+| A1 | The room shows one authoritative maximum bid for the selected player. Details expand to show cap commitments, private proxy commitments, roster reserves, remaining roster requirements and the effect of acquiring the player (AU3, D6) | AV1-1 |
+| A2 | A historical or estimated figure never confirms affordability. Only server-side validation does | AV1-2 |
+| A3 | Countdowns and spending power stay visible while scrolling | AV1-3 |
+| A4 | The room has All players, Leading, Outbid and Watchlist filters | AV1-3 |
+| A5 | Bid placed and Leading are distinct from Won | AV1-3, AV1-Q3 |
+| A6 | The commissioner workspace is visually distinct | AV1-3, AU8 |
+| A7 | Private proxy maximums appear only to their owner. Other owners and commissioner tools, reports and exports never show them | AV1-4 |
+| A8 | Needs You counts mandatory nominations and official compliance deadlines only. A short roster is roster-construction information. Outbid alerts are optional. The same rule applies on Home, Auctions and the global count | AV1-Q1 |
+| A9 | The league tracker shows nominations completed, remaining allowances, the next window, and required versus optional nominations. It respects the final-day waiver and declares no violation before its deadline | AV1-Q2 |
+| A10 | Auction statuses are Nominated, Bid placed, Leading, Outbid, Won, Not won, Not confirmed and Not changed. Unconfirmed transactions are never retried automatically | AV1-Q3 |
+| A11 | Day numbers imply no fixed length. After nominations close, the page shows "Final bidding underway". ERA windows show as Window n of 6. Every date and time is authoritative | AV1-Q4 |
+| A12 | ERA live closing times come from MFL's confirmed time. The 36-hour rule is unchanged | AV1-Q5 |
+| A13 | Results has My Results (default), League Results and Auction Summary. Rows are searchable and sortable. Original winning bids are kept apart from contract elections and salary schedules. Factual only, with no grades | AV1-Q6 |
+
+**Routed to TEST ENV** (shared note, 2026-12-18):
+- the AV1-Q5 MFL clock verifications: initial nominations, new leading bids, proxy increases, unsuccessful competing bids, bids near closing, Desktop and Mobile sync, connection interruptions;
+- A2 server-side bid validation;
+- A7 proxy privacy in commissioner exports.
+
+Any contradiction with the 36-hour rule returns to Keith before implementation.

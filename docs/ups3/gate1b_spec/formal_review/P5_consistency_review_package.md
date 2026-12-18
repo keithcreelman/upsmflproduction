@@ -513,8 +513,215 @@ Both areas were reconciled against every approved ruling before any evidence was
 
 | # | Decision | Recommendation | Status |
 |---|---|---|---|
-| **MV1** | Final visual approval of Market (V7) | Approve; the open points from the reconciliation go one at a time | **Presented 2026-12-18** |
-| **AV1** | Final visual approval of Auctions (V8) | Approve; the open points go one at a time | **Ready; presented after MV1** |
+| **MV1** | Final visual approval of Market (V7) | Approve; the open points from the reconciliation go one at a time | **Fully approved with refinements 2026-12-18 (§A.11a), with MV1-Q1..Q7** |
+| **AV1** | Final visual approval of Auctions (V8) | Approve; the open points go one at a time | **Fully approved with refinements 2026-12-18 (§A.11a), with AV1-Q1..Q6** |
+
+### A.11a · MV1 and AV1 rulings (Keith, 2026-12-18): 15 rulings, all approved
+
+| Decision | Ruling |
+|---|---|
+| **MV1** Market visual direction | Fully approved with refinements |
+| **MV1-Q1** Terminology | Fully approved |
+| **MV1-Q2** Trade acceptance and execution | Fully approved |
+| **MV1-Q3** Blind bidding statuses | Fully approved |
+| **MV1-Q4** Market Trends | Fully approved |
+| **MV1-Q5** Trade deadline | Fully approved |
+| **MV1-Q6** Recently Released | Fully approved |
+| **MV1-Q7** Historical traded salaries | Fully approved |
+| **AV1** Auctions visual direction | Fully approved with refinements |
+| **AV1-Q1** Needs You obligations | Fully approved |
+| **AV1-Q2** Nomination allowances | Fully approved |
+| **AV1-Q3** Auction transaction statuses | Fully approved |
+| **AV1-Q4** Auction day numbering | Fully approved |
+| **AV1-Q5** ERA bidding clocks | Fully approved |
+| **AV1-Q6** Results layout | Fully approved |
+
+**MV1 refinements.**
+- Reduce explanatory clutter. Technical notes move into contextual help or documentation.
+- Research stays objective, with no owner-management advice.
+- Complete the shared Player Profile and Compare integration.
+- Clearly separate confirmed cap room, projected cap room and unresolved penalties.
+- Preserve all previously approved functionality and implementation validation requirements.
+
+**MV1-Q1 (terminology).**
+- An owner's decision on a trade offer: **Reject offer** (action) and **Rejected** (status).
+- **Declined** is reserved for authorized commissioner exception requests.
+- **Not changed** and **Not confirmed** keep their FV1-Q1 meanings.
+
+**MV1-Q2 (trades).** Acceptance and execution are separate statuses.
+- **Acceptance:** Awaiting acceptance · Partial acceptance — awaiting a response from [Franchise] · Accepted · Rejected.
+- **Execution:** Completed · Trade incomplete — processing issue · Not confirmed · Not changed.
+- The commissioner does not approve trades. Commissioner involvement is limited to troubleshooting and resolving technical exceptions.
+- **Incomplete transactions:**
+  - identify which operations succeeded;
+  - notify affected parties;
+  - preserve the agreed terms;
+  - prevent duplicate submissions and automatic reversals.
+- This supersedes the study's "Partly applied", and "Applied" for trades.
+
+**MV1-Q3 (blind bids).**
+- Statuses: Draft · Submitted · Submission not confirmed · Processing · Won · Not won · Cancelled.
+- Submitting a bid does not mean the player was acquired.
+- Bid privacy is preserved. Reasons for unsuccessful bids are never invented.
+
+**MV1-Q4 (Market Trends).**
+- A secondary view under Results; no fifth primary tab.
+- Candidate reports:
+  - historical winning bids by position;
+  - weekly waiver spending;
+  - franchise acquisition activity;
+  - average and median acquisition costs;
+  - production after acquisition;
+  - historical trade activity;
+  - seasonal acquisition trends.
+- It reuses authoritative components from Statistics and the League Reports Library.
+- It stays hidden until the data and calculations are validated. Not a launch blocker.
+
+**MV1-Q5 (trade deadline).**
+- Outstanding and partially accepted offers can no longer be accepted once the official deadline passes. This is enforced server-side.
+- Expired offers stay in history, and private unsubmitted drafts are kept.
+- Expired offers are never reactivated or resubmitted automatically. Owners may recreate them when trading reopens, with fresh validation.
+- Any unresolved execution that began before the deadline is verified.
+- MFL's actual behavior must be confirmed before an offer is shown as cancelled.
+
+**MV1-Q6 (Recently Released).**
+- A predefined Free Agents filter, not a duplicate permanent table.
+- Fields:
+  - player and position;
+  - releasing franchise;
+  - release time;
+  - previous contract;
+  - acquisition eligibility;
+  - next eligible acquisition window;
+  - available statistics.
+- Factual notifications are allowed and available equally to all owners. Acquisition recommendations are not allowed.
+
+**MV1-Q7 (historical traded salaries).**
+- Four labels: Verified amount · Verified $0 · Amount not verified · Not available.
+- Missing amounts are never assumed to be zero.
+- Historical trades are preserved, incomplete financial reports are identified, and records are reconciled where possible.
+- For new trades, authoritative financial calculations remain mandatory before execution.
+
+**AV1 refinements.**
+1. **Spending power.** One authoritative maximum bid for the selected player. Expandable details show:
+   - current cap commitments;
+   - private maximum proxy commitments;
+   - required roster reserves;
+   - remaining roster requirements;
+   - the effect of acquiring the player.
+
+   This follows AU3 and D6.
+2. **Bid validation example (PDF page 7).** A historical upper-bound estimate cannot establish that a $4,000 bid is affordable. The replay shows Not verified, and real bidding requires authoritative server-side validation.
+3. **Live usability.**
+   - Countdowns and spending power stay visible while scrolling.
+   - Filters: All players, Leading, Outbid and Watchlist.
+   - Submitting a bid is clearly distinct from winning a player.
+   - Less explanatory clutter during live events.
+   - A visually distinct commissioner workspace.
+4. **Privacy.** An owner's maximum proxy bid is private; other owners see the public current bid only. Commissioner tools, reports and exports never reveal private proxy maximums.
+
+**AV1-Q1 (Needs You).**
+- Roster-construction needs are separate from genuine league obligations.
+- An incomplete roster during the auction is not automatically a required action.
+- Mandatory nominations and applicable official compliance deadlines are required actions.
+- Outbid notifications stay optional.
+- Reconciled across Home, Auctions and the global Needs You count.
+
+**AV1-Q2 (nomination tracker).**
+- A league-wide factual tracker showing:
+  - nominations completed;
+  - remaining nomination allowances;
+  - the next nomination window;
+  - required versus optional nominations.
+- It respects each auction's rules, including the final-day nomination waiver.
+- No violation is declared before its deadline. Official penalties and rulings stay separate.
+
+**AV1-Q3 (auction statuses).**
+- Statuses: Nominated · Bid placed · Leading · Outbid · Won · Not won · Not confirmed · Not changed.
+- Routine nominations and bids need no commissioner approval.
+- An unconfirmed transaction is never retried automatically. An acquisition is never shown as successful before verification.
+
+**AV1-Q4 (day numbering).**
+- Auction day numbers are factual context and never imply a fixed duration.
+- The final nomination deadline is distinct from the end of bidding. After nominations close, the page shows "Final bidding underway".
+- The ERA may show its defined windows (for example, Window 4 of 6).
+- All dates and closing times come from authoritative sources.
+
+**AV1-Q5 (ERA bidding clock).**
+- The existing 36-hour bidding rule is preserved.
+- TEST ENV verifies MFL behavior for:
+  - initial nominations;
+  - new leading bids;
+  - proxy maximum increases;
+  - unsuccessful competing bids;
+  - bids near closing;
+  - Desktop and Mobile synchronization;
+  - connection interruptions.
+- MFL's confirmed closing time governs the live display. If MFL contradicts the approved rule, the discrepancy returns to Keith before implementation.
+
+**AV1-Q6 (Results).**
+- Three secondary views: My Results · League Results · Auction Summary. My Results is the default for signed-in owners.
+- Searchable and sortable acquisition information, franchise comparisons, appropriate charts, and links to the shared player and franchise profiles.
+- Original winning bids are kept separate from later contract elections and salary schedules.
+- Historical comparisons use the shared History and League Reports Library components.
+- Factual only: no management advice and no owner grades.
+
+**Scope.** These approvals cover design and visual direction only. They do not authorize implementation, merging, deployment, league-rule changes or Gate 1B closure. All R07 and R08 approvals not explicitly superseded above are preserved.
+
+**Open points the rulings did not address (kept, not re-asked):**
+- the Market Restricted state, which has no known in-season case and stays generic;
+- Needs You reconstruction in scenario frames, which is disclosed per frame.
+
+### A.11b · MV1 and AV1 refinements applied (2026-12-18); the Market and Auctions visual reviews are closed
+Each ruling was reconciled against the frames before the evidence was rebuilt. The tables are private, next to each study: 37 MV1 rows and 32 AV1 rows, appended to the earlier 89- and 70-item tables.
+
+**Market (MV1 and MV1-Q1 to Q7).** Before: 12 regressions, 8 omissions, 10 partials. All corrected.
+- **Cap strip:** split into confirmed 2026 room ($19K, MFL, Dec 17), projected room after the submitted group, and unresolved (Shipley's 2027 drop penalty, not yet posted).
+- **Technical notes:** moved into a collapsed "How this works".
+- **New frame 12:** the shared player profile and a three-player Compare.
+- **New frame 1b:** the Recently released (14) filter with the eight MV1-Q6 fields. Fields not captured show Not verified or Not captured, never invented.
+- **Bid groups:** use the MV1-Q3 statuses. A stale edit keeps the earlier submitted version.
+- **Trades:**
+  - separate acceptance and execution statuses;
+  - Reject offer;
+  - offers open at the deadline are kept as "Expired at deadline — no longer eligible", never "cancelled";
+  - an incomplete three-team trade lists which steps succeeded.
+- **Market trends:** removed.
+- **History:** receipts read Completed, with "Amount not verified" for traded salary.
+
+**Auctions (AV1 and AV1-Q1 to Q6).** Before: 9 regressions, 4 omissions, 12 partials. All corrected.
+- **Money:** one maximum bid for the selected player (an upper bound in the replay), with collapsed details for commitments, private maximums, reserves, remaining needs and the effect of the acquisition.
+- **Bid-sheet check:** now "Affordability: Not verified".
+- **Room:**
+  - a pinned bar keeps the countdown and the maximum visible (new frames 1b and 8b);
+  - All players / Leading / Outbid / Watchlist filters;
+  - "Submitting is not winning" is stated.
+- **Commissioner workspace:** a distinct band; private maximums never appear.
+- **Needs You:** 0 in every frame. The short roster shows as roster-construction information.
+- **Statuses:** the eight AV1-Q3 statuses, with no Held or Declined.
+- **Day numbers and clocks:** "day 5", never "of 10"; Final bidding underway after nominations close; ERA Window n of 6.
+- **Results:** three views (new frames 6b, 6c and 11b), with charts drawn from the study's real data.
+
+**Home, made consistent across pages.**
+- **Frame 11:** Needs You 0. The roster construction is information. The maximum bid is ≤ $8,000 for the player selected in the room, matching the Auctions room at the same moment: $300,000 − ≥ $262,000 − $9,000 − $18,000 − $3,000.
+- **Frame 10:** Leading.
+- **Frame 4:** confirmed 2026 cap room labeled apart from provisional 2027 and the unresolved penalty. The pending group reads "Submitted".
+
+**Spelling.** The status is written "Canceled" under the standing American-spelling rule. The ruling text spells it "Cancelled". This is a spelling choice, not a change of term.
+
+**Still partial (recorded, not blocking):**
+- Market table controls are drawn, not working.
+- The profile's Game log, Contract history and News tabs aren't drawn.
+- Auctions League Results lists 8 of 182 acquisitions.
+- Watchlist counts aren't drawn.
+
+**Not verified:** contrast, real Safari, keyboard behavior, a real phone, and signed-in MFL behavior.
+
+**Routed to TEST ENV:** shared note, 2026-12-18 (R07 §18, R08 §14).
+
+**Closed:** the V7 Market and V8 Auctions final visual reviews. Implementation validation, Gate 1B closure, merging and deployment remain unauthorized.
+
+**Next:** V4 Game Day, reconciled against R04 and every later ruling before its evidence is presented.
 
 ### A.9 · Remaining area inventory (after Home)
 | # | Area | Approved basis | Outstanding visual refinements | Evidence state | Influence |
