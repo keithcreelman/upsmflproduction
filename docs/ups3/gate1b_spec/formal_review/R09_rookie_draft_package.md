@@ -210,7 +210,7 @@ Twelve decisions are fully ruled. **RD3** (expanded direction approved; detailed
 | Item | Status | Next |
 |---|---|---|
 | RD3 detailed Draft Night design | **Proposal ready (§12, frames F1–F9)** | Keith reviews; the final RD3 ruling |
-| RD11 historical timing investigation | Running: every year with MFL timestamps, classified with Discord evidence where it exists; aggregates only in public | Report; then the league-vote proposal |
+| RD11 historical timing investigation | **Done (§13)**: 2018–2026; 2026 preliminary figures reproduced | The league-vote proposal, after the demonstration |
 | RD11 isolated test build | Routed to TEST ENV | A demonstration owners can open on desktop and phone |
 | RD11 league-vote proposal | Not started; waits for the evidence and the demonstration | Draft for Keith |
 | AU9-Q (from R08) | The exact 2026-04-27 text has been traced (R08 §6.1, update) | Keith's answer |
@@ -343,3 +343,50 @@ Between rounds: an intermission card (F1) with a show countdown set by the commi
 - F7 Post-draft report
 - F8 Commissioner broadcast controls
 - F9 Remote viewer on a phone
+
+## 13. RD11 historical timing investigation (aggregates only)
+**Source:** MFL draft results, read-only, with each pick's entry timestamp and MFL comment. Long gaps were classified using MFL trade records and the league Discord export.
+- **Coverage:** usable pick times exist for **2018–2026 only**. 2011–2012 hold empty slots, and the 2013–2017 drafts ran outside MFL.
+- **Privacy:** the per-pick detail and evidence pointers are held privately. No franchise or owner is named here.
+- **Verification:** the per-year medians, counts and maximums were re-derived from the per-pick file.
+
+**Gaps between consecutive recorded picks within one draft session (minutes:seconds)**
+| Year | Picks | Intervals | Median | p90 | Max | > 5 min | > 8 min | > 10 min |
+|---|---|---|---|---|---|---|---|---|
+| 2018 | 71 | 70 | 1:51 | 5:04 | 8:37 | 8 | 1 | 0 |
+| 2019 | 72 | 71 | 0:54 | 3:04 | 86:36 | 3 | 2 | 2 |
+| 2020 | 72 | 71 | 2:04 | 3:56 | 8:49 | 3 | 1 | 0 |
+| 2021 | 72 | 71 | 1:39 | 3:58 | 7:12 | 5 | 0 | 0 |
+| 2022 | 72 | 71 | 2:13 | 6:47 | 11:30 | 13 | 7 | 5 |
+| 2023 | 72 | 71 | 2:30 | 7:08 | 19:24 | 13 | 4 | 2 |
+| 2024 | 72 | 71 | 1:26 | 6:47 | 23:45 | 11 | 6 | 4 |
+| 2025 | 72 | 71 | 2:06 | 7:15 | 16:19 | 15 | 3 | 2 |
+| 2026 | 72 | 69 | 2:25 | 9:11 (9:13 nearest-rank) | 24:09 | 21 | 9 | 3 |
+| **Pooled** | 647 | 636 | 1:51 | 6:15 | 86:36 | 92 | 33 | 18 |
+
+**Notes on the table:**
+- 2018 is missing a record for pick 4.12.
+- Every draft from 2018 to 2025 finished in one evening, in 2 h 34 m to 3 h 52 m.
+- In 2026, the last two picks came the next morning. Those overnight intervals are excluded.
+- **The preliminary 2026 figures reproduce exactly.** The 9:13 p90 is the nearest-rank value; 9:11 is the interpolated value.
+
+**Why the 92 gaps over 5 minutes happened (best evidence; a trade in the window shows trading was under way, not that it caused the whole delay)**
+| Class | Count |
+|---|---|
+| A trade involving the pick on the clock was executed in MFL during the gap | 33 (8 of the 18 over 10 min) |
+| Another trade (players or future picks) was executed during the gap | 2 |
+| Trade discussion in Discord, with no MFL trade | 3 |
+| A site or pick-entry problem was reported | 2 |
+| MFL's draft timer expired and auto-picked | 1 |
+| Correction or announced break | 0 |
+| **Unexplained** (the default; no attribution without evidence) | 51 |
+
+**Limitations:**
+- **Timestamps record entry, not decision.** The commissioner entered most picks (27 to 65 of 72 a year since 2019), so times lag or bunch.
+- **The first pick of each draft can't be measured,** because MFL doesn't record when a pick went on the clock.
+- **Discord covers only the 2023–2026 drafts,** and much draft talk is on an unrecorded voice call. 15 of the 51 unexplained gaps are from 2018–2022, which have no Discord coverage.
+- **One gap sets the pooled maximum:** 2019's 86:36 gap contains four trades.
+
+**Historical fact relevant to the vote:** MFL comments on 2018 pick 1.01 and 2019 pick 6.05 read "Timer expired. Pick made based on ADP Rank" (or similar). **An MFL draft timer with ADP auto-pick was active in at least 2018 and 2019.** When it was turned off, and why, isn't established here. The league-vote proposal should state this history, and Keith may know the reason.
+
+**Next:** the isolated test demonstration (routed to TEST ENV), then a league-vote proposal draft for Keith.
