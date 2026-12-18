@@ -964,7 +964,112 @@ The study was reconciled against GV1 and GV1-Q1 to Q7 first: 21 rows were added 
 
 | # | Decision | Recommendation | Status |
 |---|---|---|---|
-| **SV1** | Final visual approval of Statistics (V6) | Approve; the open points go one at a time | **Presented 2026-12-18** |
+| **SV1** | Final visual approval of Statistics (V6) | Approve; the open points go one at a time | **Fully approved with refinements 2026-12-18 (§A.13a), with SV1-Q1..Q4 and Q6; SV1-Q5 deferred (parking lot P62)** |
+
+### A.13a · SV1 rulings (Keith, 2026-12-18): six approved, one deferred
+ChatGPT independently reviewed the 23-page Statistics study first.
+
+| Decision | Ruling |
+|---|---|
+| **SV1** Visual direction | Fully approved with refinements |
+| **SV1-Q1** Snap-based research | Fully approved |
+| **SV1-Q2** Boom% and Bust% | Fully approved |
+| **SV1-Q3** Contract expiration and auction paths | Fully approved |
+| **SV1-Q4** Historical owner credit | Fully approved |
+| **SV1-Q5** Waiver eligibility verification | **Deferred**: parking lot P62, a focused discussion before implementation |
+| **SV1-Q6** Statistical correction history | Fully approved |
+
+**SV1 refinements.**
+- Reconcile the full ranking population with filtered result counts. The running-back frame said 158 with an MFL score and 109 meeting the seven-game minimum, but its footer said 158.
+- Reconcile the minimum-game filter in Waiver candidates. Two players showed two games under a three-game minimum.
+- Distinguish NFL appearances from MFL scoring weeks wherever both apply.
+- Source restrictions apply to derived rankings, filters and signals, not only to visible columns.
+- Player names and key ranks stay visible during horizontal scrolling.
+- Opening a player profile preserves filters, sorting and scroll position.
+- Weekly heat maps are understandable without relying on color alone.
+- Owners can inspect individual players and the underlying values in charts.
+- All outstanding partial screens and implementation requirements are preserved.
+- Nothing here authorizes publishing unapproved advanced analytics.
+
+**SV1-Q1 (snap-based research).**
+- The planned snap-based capabilities are preserved, and the source review (#1757) is prioritized.
+- Cleared measures launch independently.
+- Snap-based metrics, and every ranking, filter and signal derived from them, are withheld until the sources are cleared.
+- Once cleared, Statistics, Players and Market use the same authoritative data.
+- Snap clearance does not block the rest of Statistics.
+
+**SV1-Q2 (Boom% and Bust%).**
+- The existing measures stay, with their current definitions, until replacements are formally approved.
+- The elite, starter-level and dud-week classifications continue in Advanced Analytics (#1759).
+- Existing and proposed methods are compared on historical evidence before anything is retired.
+- No new thresholds or formulas are approved.
+
+**SV1-Q3 (contract expiration and auction paths).**
+- Factual contract research uses the authoritative Front Office contract and eligibility engines.
+- **Kept distinct:**
+  - expiring contracts;
+  - available retention options;
+  - tag eligibility;
+  - rookie extension eligibility;
+  - potential auction entry;
+  - confirmed auction eligibility;
+  - unverified contract circumstances.
+- Filters: contract type, expiration year, salary, remaining years, production and franchise.
+- An expiring contract is never classified automatically as auction-bound.
+
+**SV1-Q4 (historical owner credit).** The R10-LG5 owner-centric model applies throughout Statistics.
+- Historical accomplishments are credited to the owner responsible at the time.
+- An owner's career combines their franchise names across renames.
+- A former owner's history stays separate from later owners of the same franchise.
+- Production while rostered is distinguished from production while started.
+- One authoritative ownership registry.
+- Owner names are shown to signed-in league members; personal information is protected from outsiders.
+
+**SV1-Q5 (waiver eligibility verification): deferred.**
+- No final ruling. It is in the parking lot (P62) for a focused discussion before implementation.
+- The approved Market and Statistics boundaries stay as they are: "not on a roster" is a fact, and only Market's server check answers whether a team can act.
+- The deferral does not approve a new acquisition workflow.
+
+**SV1-Q6 (statistical correction history).**
+- One centralized, auditable Stat Corrections history, reached from Statistics and the League Reports Library.
+- **Each record keeps:**
+  - the original value;
+  - the corrected value;
+  - the source;
+  - the detection date.
+- Verified corrections flow automatically into the affected rankings, PPG and historical reports.
+- Affected matchup results, standings and playoff implications are identified.
+- Official scoring corrections are distinguished from internal data or calculation fixes.
+- Historical corrections are preserved where supporting records exist.
+- The primary Statistics tables stay uncluttered.
+- One shared correction record serves the whole site.
+
+**Preserved gates.** Advanced Analytics (#1759), xFP (#1758), historical coverage (#1307) and the data-source approvals (#1757) are unchanged.
+
+**Scope.** Design direction only. Production implementation, merging, deployment, new analytical methods and Gate 1B closure are not authorized. Earlier R06 rulings not explicitly superseded are preserved.
+
+### A.13b · SV1 refinements applied (2026-12-18); the Statistics visual review is closed
+The study was reconciled against SV1 and SV1-Q1..Q6 first: 33 rows were added to the private table. Before: 5 conform, 3 regressions, 13 omissions, 10 partial and 2 not shown. All are drawn or preserved.
+- **Counts:** every table has a Show control ("Meets the 7-week minimum" | "All with an MFL score"), and its footer names the group the rows come from. Running backs: "Rows 1–22 of 109 shown · 49 below hidden · Show all 158".
+- **Minimum games:** Waiver candidates shows 2 players and hides the 2 below the 3-week minimum with a count. The Movers and Waiver candidates counts are MFL score weeks (weeks with an MFL score row), and are now labeled that way.
+- **NFL games vs MFL score weeks:** headers read "G · MFL wks" or "G · NFL games". Per-game usage divides by NFL games. The profile game log and Compare show both.
+- **Snap-based sources (SV1-Q1):** IDP rising is measured by defensive snaps, so 5 IDP rows are withheld from Waiver candidates. Two snap-derived Movers signals and the Role change lens read Source review. Snap filters are drawn disabled. Methods lists everything withheld.
+- **Scrolling and return:** checkbox, ranks and player stay frozen (new frame 1b at 1024 px, scrolled). The profile crumb returns to the same row with filters and sort kept.
+- **Without color:** heat-map cells carry text (T12, T24, BYE, INA, IR, —, 0.0, a minus sign). The finish strip uses bar heights and offers "View as numbers". Grayscale checks are included.
+- **Charts:** a Value chart point opens its tooltip (player, team, salary, PPG, MFL score weeks), a merged point expands to its list, and a Chart | Table toggle is drawn.
+- **Boom% and Bust% (SV1-Q2):** unchanged; tiers read "In development · Advanced Analytics · not approved", with no numbers.
+- **Contract research (SV1-Q3):** the seven contract circumstances are separate columns, with six filters. Engine-dependent eligibility reads "From Front Office engine · Not verified here". Confirmed auction eligibility reads Not verified.
+- **Owner credit (SV1-Q4):** Records show owner credit as Not verified (the ownership registry was not read), and split points while rostered from points while started. An owner-career panel across a franchise rename is labeled Sample.
+- **Waiver eligibility (SV1-Q5, deferred):** the boundary is unchanged, with a one-line "parked" note.
+- **Stat Corrections (SV1-Q6), new frame 15:** 18 real corrections found Dec 18 (14 changed Week 14 scores and 4 added rows since the Dec 15 read). 4 touched a UPS starter on 3 franchises; no matchup result changed; playoff seeding reads Not verified. Primary tables show only a small marker (once, on the DL tie it created).
+
+**Still partial (preserved):** table controls drawn, not working; Watchlist round trip; percentile columns; the Points against, Schedule, Pace and ADP views; the production-splits table; 1440 and 2560 widths; the loading state.
+
+**Not verified:** owner credit values, eligibility answers from the Front Office engine, confirmed auction eligibility, playoff-seeding effects of corrections, contrast, real Safari, keyboard behavior and signed-in behavior.
+
+**Routed to TEST ENV:** snap-source review (#1757), ranking populations, Boom% and Bust% comparison (#1759), the Front Office eligibility engine, the ownership registry, the shared correction record, and P62.
+
+**Closed:** the V6 Statistics final visual review. **Next:** V5 Players, reconciled first.
 
 ### A.9 · Remaining area inventory (after Home)
 | # | Area | Approved basis | Outstanding visual refinements | Evidence state | Influence |

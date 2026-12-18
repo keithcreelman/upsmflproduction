@@ -309,3 +309,24 @@ The Statistics design-requirements review is closed: ST1–ST7 are approved.
 Nothing is implemented, verified, previewed or released.
 
 **R10 LG5 note (2026-12-18):** League-side records and rivalries credit the owner who earned them, with the team name used that year (owner-centric identity). Player-level research is unchanged. See [R10 §12](R10_league_package.md).
+
+## 17. SV1 final visual rulings (Keith, 2026-12-18): acceptance additions
+SV1, SV1-Q1..Q4 and SV1-Q6 are fully approved; SV1-Q5 is deferred (parking lot P62). Record: [P5 §A.13a](P5_consistency_review_package.md). These checks join P47. **Not authorized for implementation.**
+
+| # | Check | Source |
+|---|---|---|
+| SA1 | Every table states its ranking population and its shown population, and the footer count matches the rows' population (e.g. "of 109 meeting the minimum" vs "158 with an MFL score") | SV1 |
+| SA2 | A minimum-game filter is applied to every row it governs; rows below it are hidden with a count, never shown | SV1 |
+| SA3 | NFL appearances and MFL scoring weeks are labeled distinctly wherever a game count appears | SV1 |
+| SA4 | A restricted source withholds its derived rankings, filters, qualifications and signals, not only its column | SV1, SV1-Q1 |
+| SA5 | Player names and key ranks stay visible during horizontal scrolling | SV1 |
+| SA6 | Opening and closing a player profile preserves filters, sorting and scroll position | SV1 |
+| SA7 | Weekly heat maps and finish strips carry a non-color cue for every state and band | SV1 |
+| SA8 | Charts let an owner inspect an individual player and the underlying values, including merged points, with a table alternative | SV1 |
+| SA9 | Snap-based measures stay withheld until #1757 clears the source; cleared measures launch independently; once cleared, Statistics, Players and Market read the same data | SV1-Q1 |
+| SA10 | Boom% and Bust% keep their current definitions; tiers appear only after formal approval; no new thresholds | SV1-Q2 |
+| SA11 | Contract research separates expiring, retention options, tag eligibility, rookie extension eligibility, potential auction entry, confirmed auction eligibility and unverified circumstances, from the Front Office engines; expiring never implies auction-bound | SV1-Q3 |
+| SA12 | Contract research filters: contract type, expiration year, salary, remaining years, production, franchise | SV1-Q3 |
+| SA13 | Historical records credit the owner at the time, combine an owner's renamed franchises, keep former owners separate, distinguish rostered from started, use one ownership registry, and show owner names only to signed-in members | SV1-Q4 |
+| SA14 | One Stat Corrections history (Statistics and Reports Library): original, corrected, source, detection date; official vs internal fix; affected rankings, PPG, reports, matchups, standings and playoffs identified; historical corrections only where records exist; minimal marking in primary tables | SV1-Q6 |
+| SA15 | Waiver eligibility: the existing boundary stands (a fact, plus Market's server answer); no new acquisition workflow until P62 is ruled | SV1-Q5 (deferred) |
