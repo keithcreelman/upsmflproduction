@@ -340,6 +340,60 @@ Final sizes, weights and spacing remain subject to per-area visual review. No fu
 
 Accessibility, browser behavior, franchise artwork and functional implementation remain subject to their own validation stages.
 
+### A.8b · Data capture finding while applying HC2 (2026-12-18)
+**The problem.** The Home and Front Office study data was an MFL capture from Dec 15, taken before Will Shipley's release that evening, but several frames labeled it "Dec 17". It was checked against MFL on Dec 18:
+- Real Deal Creel released Shipley on Dec 15 ($11K salary).
+- The Dec 17 blind bids swapped Higbee, Carter and Witherspoon for D.J. Wonnum, Mack Wilson and Jordan Howden. Net 2026 salary change: $0.
+- MFL as of Dec 17:
+  - 36 players, with 29 of 30 on the active roster;
+  - 17 contracts ending;
+  - 2026 cap: $219K roster + $18K IR relief + $44K adjustments = **$281K counted, $19K room**. The Dec 15 capture had $292K and $8K; the same formula reproduces it.
+- The 2027 and 2028 commitments are unchanged, because every player involved was in his final year.
+- Shipley's drop penalty falls on the **2027** cap (canon C1 and T4.1, a cut after the auction start). MFL has not posted it yet, which is one more reason 2027 room is provisional (HC1).
+
+**Corrected in the studies:**
+- **Home frame 3** (Dec 16): contracts ending 17; League pulse rebuilt from MFL transactions.
+- **Home frame 4** (Dec 17):
+  - cap 2026 $281K counted, $19K room;
+  - contracts ending 17;
+  - roster 29 of 30;
+  - latest blind-bid results;
+  - League pulse rebuilt (Dec 17 blind-bid run, an injured-reserve move, Dec 15–16 releases).
+- **Home frame 7:** League pulse rebuilt.
+- **Home frame 1:** tags relabeled as the Dec 15 capture.
+- **Front Office:** all frames, refreshed rows (§A.10).
+- The three new rows' points, per-game figures and ranks come from MFL. The method was checked first: it reproduces the earlier rows exactly (Carter 100.5 points, 7.7 per game, LB20; Witherspoon DB21; Higbee TE26).
+
+### A.10 · V3 Front Office final visual review (presented 2026-12-18)
+**What was presented:**
+- The thirteen R03 frames (1–6 and FO-N1 to N6), redrawn in the approved direction:
+  - Front Office influence (VD1): a calm, dense workspace whose only display moment is the franchise line;
+  - one carbon header (VD2);
+  - Barlow, with Barlow Condensed only for the franchise name and group headings (VD3-F).
+- Neutral carbon themes, shared with Home, replace the navy palette.
+- Sentence case, 3 px corners, and lime for the current tab.
+- Nothing functional is reopened.
+- Private environment page plus a 20-page PDF.
+
+**Corrections in the same pass:**
+- Data refreshed to MFL as of Dec 17 (§A.8b).
+- 2027 room is marked provisional (HC1).
+- **Needs You:** 0 in frames 4, 7, 8 and 13 (was 1, 1, 1 and 2). Tags, extensions and the rookie option are optional: HC3, canon C6 and T3.7, and CR-A17. This now matches Home frame 8.
+- **Frame 5:** the stale-scenario reason is now true.
+- **IR activation:** reads "one spot open (29 of 30)".
+
+**Known weaknesses:**
+- The Display panel is drawn open in frame 1.
+- The "ends after 2026" highlight is loud across 17 rows.
+- Group headings are condensed.
+- The scenario bar repeats the frame date.
+- Tables stretch at 1920 (the same issue as Home HR3).
+- **Not verified:** measured contrast, real Safari, the twelve franchise identities, and authenticated behavior.
+
+| # | Decision | Recommendation | Status |
+|---|---|---|---|
+| **FV1** | Final visual approval of Front Office (V3) in the approved direction | Approve, with the weaknesses above carried as refinements | **Presented 2026-12-18; awaiting ChatGPT's challenge and Keith's ruling** |
+
 ### A.9 · Remaining area inventory (after Home)
 | # | Area | Approved basis | Outstanding visual refinements | Evidence state | Influence |
 |---|---|---|---|---|---|
@@ -370,6 +424,6 @@ Accessibility, browser behavior, franchise artwork and functional implementation
 ## Next
 - **VD1–VD3 and VD3-F ruled 2026-12-18**; the visual direction group is closed (§A.5–§A.7).
 - **HV1 ruled 2026-12-18**: Home approved with refinements (§A.8a).
-- **V3 Front Office final visual review** is next.
+- **FV1 (Front Office final visual approval)** is presented (§A.10). ChatGPT challenges it, then Keith rules.
 - The remaining area inventory and proposed order are in §A.9.
 - **After VD1–VD3:** the consolidated review environment (§A.3), then the Part B area approvals in the chosen direction. Home v4 predates the direction, so it will be redrawn for V2.

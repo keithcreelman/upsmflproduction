@@ -46,3 +46,6 @@ UPS Desktop 2.0 (#1739), prepared 2026-12-18 at Keith's request (R12-T6). This i
 - **2026-12-18:**
   - The review environment now also holds **V2 Home: final visual review**: fourteen frames in the approved direction, with all themes and widths, plus a 22-page PDF.
   - The auction frame's Needs You count is corrected to 1, matching Home.
+- **2026-12-18 (later):**
+  - HV1 corrections applied to Home, plus the data capture finding (P5 §A.8b).
+  - The environment now holds **V3 Front Office: final visual review**, with a 20-page PDF.
