@@ -1,6 +1,6 @@
 # P4a · UPS AI workstream and Desktop 2.0 integration (for UT10)
 
-**Status:** fact-finding for R11 UT10, 2026-12-18. Nothing was built, run or enabled. No new session or workstream was created.
+**Status:** fact-finding for R11 UT10, 2026-12-18; **UT10 ruled the same day (§10 reconciles this file with the ruling).** Nothing was built, run or enabled. No new session or workstream was created.
 
 **Why this exists:** Keith asked to find the existing AI and bot workstream before UT10 is finalized. P4 inventoried the Discord bot. It missed the Commissioner Desk, which is built but switched off. This file corrects that gap and sets out how Desktop 2.0 should connect to the existing work.
 
@@ -186,3 +186,49 @@ Keith still needs to rule on two questions:
 - What is the monthly spend ceiling for the owner surface?
 
 Signed-out access (P4 §6 Q1) remains a UT10 question.
+
+## 10. Reconciliation with the UT10 ruling (Keith, 2026-12-18)
+**Supersedes §6 and §9 where they differ.**
+
+| Topic | Before (P4, P4a, the AI plan) | Now (UT10) |
+|---|---|---|
+| Who gets AI answers | P4 asked about signed-out access; Option B was "public, rules only" | **Verified league members only** on every surface. Signed-out visitors get deterministic search and Rules & Help only |
+| Surface order | The AI plan: Discord, then mobile; the website not planned | **Coordinated rollout** across Desktop, Mobile and Discord; each launches when its own validation passes |
+| Engine | P4 Option B reused the Discord explainer | **One shared engine** (the AI Strategy core, Desk #1478). No Desktop assistant. The Desk keeps its own approval and release |
+| Owner budget | Unset; the plan estimated about $0.03–0.08 per answer | **$10 a month, one hard cap across all three surfaces.** No automatic increases. Alerts at 50/75/90%. Paid answers suspend at exhaustion while non-AI features keep working. **No paid testing, activation or recurring spend authorized** |
+| Measurement | The Desk has a ledger; existing Discord features log only to the console | **Separate spend lines:** owner pilot, Desk, existing Discord. The commissioner sees aggregates, never owner questions. 30-day review after any authorized pilot |
+| Launch | — | **Not a Desktop 2.0 launch prerequisite** |
+
+**Facts, not advice: what changes in the AI plan (owned by the AI Strategy workstream):**
+1. **Cap planner:** kept as an owner-specified calculation ("my cap if I extend X and cut Y"). It never proposes X or Y.
+2. **Trade research:**
+   - cap commitments, pick ownership and contract length are kept as facts;
+   - the **"competitive window" label is removed** or replaced by the facts behind it;
+   - model valuations, if ever shown, are labeled as model estimates and never framed as a verdict. #1637 stays tabled.
+3. **Onboarding with an owner's own roster:** kept, with facts only.
+4. **Evaluation bank:** "advice requiring UPS economics" becomes "calculations requiring UPS economics". A new set checks that requests for advice ("should I extend him?") get the facts and calculations, never a recommendation. The P10 rule against singling out "attractive" players applies.
+5. **Personalized answers** on private franchise data stay gated. They need:
+   - verified authorization;
+   - the League Record;
+   - authoritative calculations;
+   - privacy safeguards.
+   The fairness rule (no commissioner data in owner answers) is unchanged.
+
+**Dependencies this ruling adds:**
+- **Separate measurement of the existing Discord AI features** needs durable per-call logging. That is one of the parked Project A items, so unparking that single item needs Keith's go.
+- **"Verified member"** needs one definition per surface:
+  - Discord: account-to-franchise mapping;
+  - website: the TEST ENV authentication review;
+  - Mobile: #1475.
+- **Fair use:** recommended as an equal monthly share per franchise, with no rollover and no pooling that lets one owner use another's share. This is a design detail for the AI workstream.
+- **Reusing answers** is allowed only when the canon version and the data as-of both match. Otherwise the answer is regenerated or suspended.
+
+**Shared, never separately built:**
+- the owner registry and historical ownership (P54);
+- the League Record;
+- authoritative financial calculations (RR-09);
+- rules generation and versioning;
+- eligibility explanations;
+- provenance and freshness;
+- privacy, authorization and cost controls.
+

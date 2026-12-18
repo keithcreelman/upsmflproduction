@@ -1,6 +1,6 @@
 # Parking lot P4 · UPS Bot as an on-demand website assistant (investigation)
 
-**Status:** investigation only (Keith, N10, 2026-12-17). It is evaluated as an **informational** assistant, not one that executes transactions. There is no competing bot and no implementation. The findings feed R11 (Utility, Settings, Help and Commissioner). **Correction 2026-12-18:** this inventory missed the built but switched-off Commissioner Desk (draft #1478) and the AI workstream's shared-core plan; Option B below is restated in [P4a](P4a_ai_workstream_integration.md), which governs UT10.
+**Status:** investigation only (Keith, N10, 2026-12-17). It is evaluated as an **informational** assistant, not one that executes transactions. There is no competing bot and no implementation. The findings feed R11 (Utility, Settings, Help and Commissioner). **Correction 2026-12-18:** this inventory missed the built but switched-off Commissioner Desk (draft #1478) and the AI workstream's shared-core plan; Option B below is restated in [P4a](P4a_ai_workstream_integration.md). **UT10 was ruled 2026-12-18** (R11 §3a; P4a §10): AI for verified members only, coordinated rollout, a $10 monthly owner pilot cap, one shared engine. §6 questions 1–3 are answered.
 
 **Source:** a read-only code inventory on 2026-12-17, worktree at commit 8e85e9fc. Nothing was run and no data was queried.
 

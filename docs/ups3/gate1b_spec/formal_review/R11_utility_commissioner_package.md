@@ -1,6 +1,6 @@
 # R11 · Utility pages and commissioner workspace: formal review package (decision inventory)
 
-UPS Desktop 2.0 (#1739), Gate 1B formal review, prepared 2026-12-18. **Ruled 2026-12-18 (§3): UT1–UT9 and UT11 approved; UT10 pending reconciliation with the AI workstream ([P4a](P4a_ai_workstream_integration.md)).** §1 is the original inventory, superseded where §3 differs. **These are design approvals only.** No implementation, merging, deployment or canon edit is authorized. PR #1754 stays unmerged.
+UPS Desktop 2.0 (#1739), Gate 1B formal review, prepared 2026-12-18. **Ruled 2026-12-18 (§3, §3a): UT1–UT11 all resolved. R11 design review CLOSED (§9).** §1 is the original inventory, superseded where §3 differs. **These are design approvals only.** No implementation, merging, deployment or canon edit is authorized. PR #1754 stays unmerged.
 
 **Process:** decisions are ruled **one at a time, in order** (UT1 → UT11). Each is answered "Fully approve", "Partially approve" (with comments), "Discuss further", or "Defer / parking lot". ChatGPT's assessment is reconciled whenever Keith supplies it.
 
@@ -73,13 +73,58 @@ UT1 was presented first. All rulings arrived together on 2026-12-18.
 | UT8-C Man Crush Monday | **Deferred; preserved dormant** | A separate future review (P56): reconstruct the 2014 feature, its workload, and how automation could recreate something similar without substantial commissioner effort. No workstream, no implementation now |
 | UT8-D Video cameos | **Standalone retirement approved; content preserved** | Future personalized video may appear inside editorial or seasonal-event experiences |
 | UT9 Usage measurement | **Requirement approved, subject to TEST ENV assessment** | Lightweight aggregate measurement for pages, features and journeys. **No owner-level browsing histories, franchise, device or session identifiers, or private management activity.** Page views kept apart from unique users; what is measured is explained; within a database-write budget. Existing tracking records and the legacy counter need separate assessment and authorization |
-| UT10 UPS Bot | **Pending** | Reconciliation with the existing AI workstream is returned in [P4a](P4a_ai_workstream_integration.md). Search, rules and contextual help (A) stay approved through UT1, UT11 and N10. **The expanded AI assistant is not approved** |
+| UT10 UPS Bot | **Ruled 2026-12-18 (§3a)** | Q1 verified league members only; Q2 coordinated rollout across Desktop, Mobile and Discord, each launching when it validates; Q3 a $10 monthly owner pilot budget under hard safeguards. One shared AI engine (the AI Strategy workstream and Commissioner Desk #1478); no Desktop assistant of its own. **Not a Desktop 2.0 launch prerequisite. No paid testing, activation or spend authorized** |
 | UT11 Search, account menu, calendar feeds | **Fully approved** | Global search across players, franchises, **authorized** owner information, rules, reports, website features and MFL terms. Results respect permissions and link straight to the workspace. Account menu: settings, franchise access, verified commissioner access, Classic MFL, Lite Mode, authentication controls. **Personal calendar subscriptions** need verified authentication, revocable access and privacy protections. The league-wide feed stays approved |
 
 **Superseded recommendations:**
 - **UT1:** the "last-changed date" recommendation is absorbed into the rule that versions are distinct. A historical version shows its dates where known; it never invents a date (#1487).
 - **UT6/UT7:** my "keep Home, Overview one click away" and "Become Commish inside the commissioner entry" are replaced by seamless access.
 - **UT8-C:** my "retire or keep dormant" is resolved as dormant, with a review.
+
+## 3a. UT10 rulings (Keith, 2026-12-18)
+| Decision | Ruling |
+|---|---|
+| **UT10-Q1 Access** | AI-powered assistance is restricted to **verified league members**. Signed-out visitors get no AI. Ordinary search and Rules & Help stay available as approved |
+| **UT10-Q2 Rollout** | **Coordinated rollout across Desktop, Mobile and Discord.** Each platform launches on its own once its validation requirements pass |
+| **UT10-Q3 Spending** | **A $10 monthly owner-facing pilot budget**, one combined hard cap across all three surfaces |
+
+**Shared architecture:**
+- One shared AI engine, with authoritative data sources, rules definitions and cost controls, from the existing AI Strategy workstream and the Commissioner Desk (#1478).
+- No independent Desktop assistant and no duplicate workstream.
+- The Desk keeps its separate approval and release process.
+- **Finishing the AI functionality is not a prerequisite for the Desktop 2.0 launch.**
+
+**Facts, not advice (P10), on every AI surface:**
+- **Permitted:**
+  - explaining rules and deadlines;
+  - explaining eligibility and transaction restrictions;
+  - historical league questions;
+  - contract calculations and salary-cap implications;
+  - factual comparisons of financial or statistical outcomes.
+- **Not permitted:** recommending which players to acquire, drop, trade, extend, tag or start. **The assistant never executes transactions.**
+- Personalized answers from private franchise data stay gated behind verified authorization, the League Record, authoritative calculations and privacy safeguards.
+
+**Spending safeguards:**
+- a combined $10 hard cap with no automatic increases;
+- fair-use limits across owners;
+- commissioner alerts at 50%, 75% and 90%;
+- paid answers suspended at exhaustion, while search, Rules & Help and all non-AI features keep working;
+- validated answers reused without serving stale information;
+- **separate spending measurement** for the owner pilot, the Commissioner Desk and the existing Discord features;
+- aggregate usage and spend visible to the commissioner **without exposing private owner questions**;
+- a cost and usage review after the first 30 days of an authorized pilot.
+- **The $10 limit authorizes no paid testing, activation or recurring spend.**
+
+**Shared, never separately built:**
+- the owner identity registry and historical ownership;
+- the League Record;
+- authoritative financial calculations;
+- rules generation and versioning;
+- transaction eligibility explanations;
+- answer provenance and freshness;
+- privacy, authorization and cost controls.
+
+The reconciliation with the AI plan is in [P4a §10](P4a_ai_workstream_integration.md).
 
 ## 4. Cross-check: contradictions and overlaps (reported, not auto-accepted)
 | # | Item | Finding | Handling |
@@ -93,6 +138,11 @@ UT1 was presented first. All rulings arrived together on 2026-12-18.
 | 7 | UT11 "authorized owner information" | Depends on the R10 display rule and P54 | Search shows owner display names only to signed-in members, and only approved ones |
 | 8 | UT5 commissioner capabilities vs the AI Desk | The Commissioner Desk (#1478, dark) would sit in this workspace | Placement only; enabling it stays with the AI workstream (P4a) |
 | 9 | UT2 vs Discord notices | Existing Discord DMs and posts continue; the website adds its own | Duplicate suppression is an acceptance item (P55 B4). Routing ownership stays with the existing Discord flows |
+| 10 | UT10 vs the AI plan's surface order | The AI plan ran Discord, then mobile; the website was not in it | **Replaced by Q2:** coordinated rollout, independent launches. Recorded in P4a §10 for the AI workstream |
+| 11 | UT10 "separate measurement of existing Discord features" | The existing Discord AI features keep no durable per-call record today. That fix is one of the parked Project A items | **Dependency:** unparking that one item needs Keith's go. Until then, the existing Discord spend cannot be measured separately |
+| 12 | UT10 Q1 vs Discord | "Verified member" on Discord today means a Discord account mapped to a franchise; on the website it means the TEST ENV authentication review; on Mobile, #1475's identity model | TEST ENV defines one verification standard per surface; the pilot does not start on a surface without it |
+| 13 | P10 vs the AI plan's cap planner and trade research | The cap planner ("my cap if I extend X and cut Y") is a permitted owner-specified calculation. Trade research includes a "competitive window" label and a model valuation; the eval bank has an "advice requiring UPS economics" category | **Material.** "Competitive window" is a judgment and is removed or replaced by its facts. Model valuations need explicit labeling as model estimates (#1637 stays tabled). The eval category becomes "calculations requiring UPS economics", plus a test set in which advice requests are answered with facts only. Owned by the AI workstream (P4a §10) |
+| 14 | $10 cap vs the planning estimates | The plan estimated $0.03–0.08 per owner answer: about 125–330 answers a month across the league | Fair use: an equal monthly share per franchise with no rollover is recommended. A design detail, settled with the AI workstream |
 
 ## 5. Capability reconciliation (Gate 1A, today's Desktop, Mobile 2.0)
 | Capability (Gate 1A ref) | Today on Desktop | Mobile 2.0 | Desktop 2.0 home | Status |
@@ -109,7 +159,7 @@ UT1 was presented first. All rulings arrived together on 2026-12-18.
 | Search | None | Player search | Global search (UT11) | New |
 | Calendar feeds | None | — | League feed (LG9); personal feeds gated (UT11) | League feed approved |
 | First visit | None | — | Welcome screen (UT4) | New |
-| UPS Bot | Discord only | — | UT10 pending (P4a) | Not approved |
+| UPS Bot / AI answers | Discord only (rule-proposal Explain; entertainment) | — | A surface of the shared AI engine for verified members (UT10); deterministic search and Rules & Help regardless | Ruled; pilot not activated; not a launch prerequisite |
 
 **Nothing is retired without its gate (§7).**
 
@@ -149,6 +199,13 @@ Classes: **M** = must pass before launch; **G** = gated on a named dependency; *
 | H Search and account | H1 | Search covers players, franchises, rules, reports, features and MFL terms; results respect permissions | M |
 | | H2 | Owner names appear only to signed-in members and only as approved display names | G (P54) |
 | | H3 | Personal calendar feeds gated by verified sign-in; revocable | G (authentication) |
+| J AI surfaces (not a launch prerequisite) | J1 | AI answers shown only to verified members; signed-out visitors see none | G (authentication; pilot go) |
+| | J2 | Facts, calculations and explanations only; advice requests answered with facts, never a recommendation; no transaction can be executed | G |
+| | J3 | Every answer shows its sources, rules version and data as-of; reused answers are invalidated when either changes | G |
+| | J4 | One combined $10 hard cap; alerts at 50/75/90%; suspension at exhaustion leaves search and Rules & Help working | G |
+| | J5 | Spend measured separately for the owner pilot, the Desk and existing Discord features; the commissioner sees aggregates, never owner questions | G (call logging for the existing Discord features) |
+| | J6 | The Desk appears in the commissioner workspace only when its own release is approved | G (#1478 release) |
+| | J7 | 30-day cost and usage review after any authorized pilot | E |
 | I Owner notices | I1 | Owners are told where each old item moved and that Classic MFL stays | I |
 
 ## 7. Dependencies, staged enhancements and retirement gates
@@ -159,7 +216,7 @@ Classes: **M** = must pass before launch; **G** = gated on a named dependency; *
   - #1487 (A5);
   - P54 (H2);
   - R12 (C1);
-  - the AI workstream for UT10 (P4a).
+  - the AI workstream for UT10 (P4a §10). It does not block launch.
 - **Staged:**
   - screens for command-line operations (E6);
   - digests (B1 later phase);
@@ -179,6 +236,26 @@ Classes: **M** = must pass before launch; **G** = gated on a named dependency; *
 - Notification delivery and duplicate suppression with existing Discord flows (UT2).
 - The Options widget and toggle retirement gates (release approvals).
 
-## 9. Status
-R11 is **ruled except UT10**. UT10's findings are returned in P4a; its final ruling waits for Keith's and ChatGPT's review. R12 Themes is prepared in parallel ([R12](R12_themes_package.md)).
+## 9. Status: CLOSED (2026-12-18)
+**Every R11 decision is resolved.** UT1–UT9 and UT11 were ruled first, UT10 after the AI reconciliation. **No R11 decision remains outstanding.**
+
+| Kind | Items |
+|---|---|
+| **Resolved decisions** | UT1, UT2, UT3, UT4, UT5, UT6+UT7, UT8-A to UT8-D, UT9, UT10 (Q1–Q3), UT11 |
+| **Deferred enhancements (not decisions)** | Man Crush Monday review (P56); notification digests; screens for command-line operations (E6); optional walkthroughs; personalized video inside editorial or events; personalized AI answers on private franchise data; the Commissioner Desk release (its own process) |
+| **Requirements that wait on an assessment** | UT9 method and budget (TEST ENV); seamless commissioner access feasibility (TEST ENV); the legacy usage counter (separate authorization) |
+
+## 10. Launch blockers and dependencies (R11 scope)
+- **Blockers for Desktop 2.0 launch:**
+  1. The authentication review (Doc6 D1) for any owner-specific or commissioner feature.
+  2. Seamless commissioner access (E5). If TEST ENV finds it cannot be done safely for some operations, that returns to Keith before launch. The existing toggle stays until then.
+  3. The three themes are complete (R12, C1).
+  4. Server-side reasons for blocked actions (A4), shared with R03.
+- **Not blockers:**
+  - UT10 AI surfaces;
+  - P54 owner display names (the fallback is the approved team-name label);
+  - personal calendar feeds;
+  - usage measurement;
+  - widget retirements (each gated separately).
+- **Next formal review:** [R12 Themes](R12_themes_package.md), T1–T6.
 
