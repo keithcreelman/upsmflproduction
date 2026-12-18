@@ -28,3 +28,5 @@ UPS Desktop 2.0 (#1739), prepared 2026-12-18 at Keith's request (R12-T6). This i
 - Stage 1 must show regular season, playoffs, offseason, draft and auctions (R12-T6).
 
 **Excluded:** Identity Studio's own artwork reviews. They are listed only where Desktop 2.0 depends on them.
+
+**P5 evidence boards (private, links in the private index):** CR1 kinds of page board (2026-12-18): existing Market, Home, Front Office and Game Day studies; revised workspace, research, editorial and live-event frames in three themes; alternatives.

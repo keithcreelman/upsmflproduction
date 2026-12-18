@@ -14,21 +14,39 @@ UPS Desktop 2.0 (#1739), Gate 1B, prepared 2026-12-18. **This package approves n
 - **Part B** (final visual approval per area) follows, one area at a time, on corrected studies.
 - **Part C** is the return pass over anything left unresolved, then R17.
 
-## Part A · Cross-cutting consistency decisions
-| # | Decision | Recommendation | Alternatives | Known weaknesses | Evidence |
-|---|---|---|---|---|---|
-| **CR1** | Containers: cards, panels and sections | One **section** pattern (heading, optional "All →" link, content). Cards only for discrete objects (a player, a matchup, an event, a report). No card inside a card. A panel exists only when it groups actions | Keep per-area styles (faster now, but inconsistent); cards everywhere (the 2026 KPI-tile clutter) | Some approved studies (Home pulse, FO summaries) use nested cards and need redrawing | A consistency board (to prepare): the same content in today's area styles side by side |
-| **CR2** | Status and data labels | **Two separate vocabularies.** In-product labels: Official, Calculated, Simulated, Provisional, Unconfigured, Not verified, Stale, Unavailable (R10 LG2, LG9; R03). Study-only labels (Actual, Replay, Sample) never ship. One badge per value at most; words always present, color only reinforces it (R12-T1) | One merged list (blurs study evidence with product truth) | Several studies show more than one badge per figure | Board: every label in use today, mapped to the two lists |
-| **CR3** | Typography | Barlow Condensed for page and section headings only; Inter for body and data; **tabular numbers** in every table and money figure; 12 px minimum (14 px body); one scale of six sizes | A single family (simpler, but loses the sports-publication feel approved in R02-5 B) | The heading font must be confirmed with Identity Studio's wordmark direction | Type specimen in three themes |
-| **CR4** | Money and number presentation | One formatter: `$12.5K` in tables, a full `$12,500` on hover or detail. Signed deltas (+/−) with words ("over cap"). Cap year always labeled. Individual vs aggregate rounding as R03-4 ruled. Never round a bid allowance up | Full figures everywhere (too wide at 1024); $K everywhere (loses exact detail) | Existing studies mix `$12K`, `12.0K` and `$12,000` | Board: every money form found in the studies |
-| **CR5** | Franchise identity component | One franchise mark plus name component in every surface, in four sizes, with the ring-mark fallback until Identity Studio art is approved (D4). Owner name shown per D5 and R10 §13.1 (members by default; public only inside approved branding) | Area-specific identity treatments (P39 and P46 each proposed their own) | Twelve-franchise validation waits on Identity Studio art | Component sheet: twelve franchises × three themes, using current MFL art and fallbacks |
-| **CR6** | Duplicated information | **Each fact has one home** (LG7 principle). Elsewhere it appears as a one-line summary linking to that home. Specific fix: the trade-deadline spotlight and pulse no longer repeat the owner's trade (R02-5 D) | Allow repeats when "useful" (how the duplication arose) | Needs an inventory of repeated facts across the nine destinations | Duplication map (to prepare) |
-| **CR7** | Removing the "AI-generated aesthetic" | No decorative gradients, glows, glass or emoji; no hero art (R02-5 B); restrained accents; real sports-publication hierarchy; plain microcopy without filler adjectives; no invented imagery or assets | A bolder branded look now (it depends on Identity Studio, which is not ready) | A matter of taste. ChatGPT's independent read is especially useful here | Before/after pairs from Home, FO and Game Day |
-| **CR8** | Density and tables | Comfortable default, Compact option (R03 V6). One table standard: sticky header, one sort indicator, numbers right-aligned, a frozen first column at 1024, row height 40/32 px. Five widths (R12-T6) | Per-area tables (Statistics and FO differ today) | Dense Statistics tables at 1024 need a horizontal-scroll rule | Table specimen at 1024 and 2560 |
-| **CR9** | States | One pattern for each of the seven states (loading, empty, stale, unavailable, error, disabled, success), each with words, an as-of time where relevant, and the next step. "Couldn't check" is never shown as "nothing due" | Area-specific states | Few studies draw states; most need new frames | State sheet in three themes |
-| **CR10** | Navigation chrome | Header, utility bar, primary navigation, sub-tabs and side sheets in one style everywhere (R01, R03-7 P33). The account menu holds the theme quick switch (R12-T5) | — | The R01 studies predate R12 and R11 | Shell frames at five widths |
-| **CR11** | Seasonal and event presentation family | Draft Night, the Round 6 reveal, auction live views and playoffs share one "event" visual system with Identity Studio (R09 §10), with platform-appropriate layouts | Separate looks per event | Broadcast readability on TV is untested (Stage 2) | Event frames side by side |
-| **CR12** | Theme application (Stage 1) | Every corrected study is shown in Dark, Light and High Contrast with the R12 thresholds. Home v4 is the template | — | Only Home is done so far | Home v4 (private) |
+## Part A · Cross-cutting decisions (revised 2026-12-18 after Keith's direction)
+**Keith's direction (2026-12-18):**
+- Judge the visual design as a whole, rather than only making existing components consistent.
+- Avoid excessive cards, rounded containers, nested panels, decorative badges and unnecessary headings.
+- Prioritize density, readability and meaningful hierarchy, and give data-heavy workspaces room.
+- Distinguish operational workspaces, research tools, editorial content and live events.
+- Keep one coherent identity without forcing one layout everywhere.
+- Say where earlier studies need substantial improvement, not just standardization.
+- **Existing personal-data protections are confirmed preserved.**
+
+Each decision shows the existing design, its weaknesses, the recommended revision and alternatives on a private evidence board. Decisions are ruled one at a time.
+
+| # | Decision | Status |
+|---|---|---|
+| **CR1** | **Kinds of page and what holds content.** Four kinds (workspace, research, editorial, live event) within one identity, each with its own layout. Container rules: no card inside a card; cards only for peer objects; small radius on controls, not page sections; section headings only where needed, without a rule under each. Includes the list of studies needing a rebuild versus refinement | **Presented 2026-12-18**: evidence board (private), awaiting ruling |
+| CR2 | Hierarchy and headings: how importance is shown without a box or a rule on every block; when a heading is needed | Pending |
+| CR3 | Labels, badges and status: in-product status words vs study-only labels; at most one marker per value; badges replaced by plain text where possible | Pending |
+| CR4 | Typography: condensed headings only where they carry hierarchy; sizes; tabular numbers | Pending |
+| CR5 | Money and number presentation | Pending |
+| CR6 | Franchise identity presentation (D4, D5) | Pending |
+| CR7 | Duplicated information: each fact has one home | Pending |
+| CR8 | Tables and density: row height, sticky headers, frozen first column, Compact option, emphasis rules (no highlight on half the rows) | Pending |
+| CR9 | States: loading, empty, stale, unavailable, error, disabled, success | Pending |
+| CR10 | Navigation chrome and the vertical budget before content | Pending |
+| CR11 | The live-event family (Game Day live, auctions, Draft Night, playoffs) | Pending |
+| CR12 | Themes applied to every corrected study (Stage 1) | Pending |
+
+**Studies needing substantial improvement (CR1 board, four studies re-read):**
+- **Market free agents and the FAA/ERA studies:** rebuild on the workspace pattern.
+- **Home:** recompose, keeping the approved order and functions.
+- **Game Day analysis:** recompose around charts, and add a true live-event frame.
+- **Front Office roster:** refine only.
+- **Other areas** are assessed against their kind at their V decision.
 
 ## Part B · Final visual approval by area (after Part A)
 | # | Area | Refinements to apply | Evidence status |
@@ -56,5 +74,5 @@ Any partial approval or deferral from Parts A and B is revisited, then [R17](12_
 - **Identity Studio art** exists only for the RD pilot.
 
 ## Next
-- **Part A evidence:** prepare a private **consistency board** showing today's inconsistencies side by side for CR1–CR9, then present **CR1** in full.
+- **CR1** presented with its private evidence board; awaiting Keith's ruling. CR2 follows.
 - **Home (V2):** its corrected study is ready now and can be reviewed alongside Part A.
