@@ -1894,7 +1894,41 @@ The comparison is drawn, not decided.
 
 | # | Decision | Recommendation | Status |
 |---|---|---|---|
-| **NV1-T** | The owner indicator's name | "Alerts", if the injury and outbid terms are renamed to keep the counted meaning clear (Keith's preference, at a modest cost); otherwise "Needs You" | **Presented 2026-12-19** |
+| **NV1-T** | The owner indicator's name | "Alerts", if the injury and outbid terms are renamed to keep the counted meaning clear (Keith's preference, at a modest cost); otherwise "Needs You" | **Fully approved 2026-12-19: Alerts** (§A.18d) |
+
+### A.18d · NV1-T and the responsive header overflow (Keith, 2026-12-19): both fully approved
+**NV1-T · Alerts terminology** (with ChatGPT's refinements):
+- "Alerts" replaces "Needs You" throughout Desktop 2.0.
+- Only required owner actions add to the header count.
+- Required actions come first, followed by optional updates.
+- Informational notices are called "Injury update" and "Outbid update".
+- **"No actions required"** shows when optional updates remain.
+- **"No alerts"** shows only when both sections are empty and every applicable check completed successfully.
+- The Commissioner indicator stays independent.
+- The terminology is reconciled across the approved studies, specifications, help content and accessibility labels.
+- Mobile 2.0's approved navigation is preserved.
+
+This **supersedes the term** "Needs You" (and "Injury alert" and "Outbid alert" for uncounted notices) wherever it appears in earlier rulings and checklists. The rules behind those terms are unchanged. Earlier records keep their original wording as history; the term is read as "Alerts".
+
+**Responsive header overflow** (ChatGPT's revised recommendation):
+- Realistic league-calendar scenarios come first.
+- The three-marker stress case does not reflect the approved UPS calendar:
+  - Rookie Draft: Memorial Day Sunday.
+  - Expired Rookie Auction nominations: Memorial Day Monday, per Keith's ruling of May 27, 2026 establishing Monday-morning nominations.
+  - Free Agent Auction: late July into August.
+  - Game Day: the NFL season.
+- The older statement that the ERA and the Rookie Draft overlap appears to be superseded.
+
+**Required follow-up:**
+1. Verify the historical event timestamps and the authoritative calendar rules.
+2. Reconcile the outdated ERA and Rookie Draft overlap references; canon corrections go through TEST ENV.
+3. Identify and test every realistic combination of live markers, deadline indicators, Alerts and Commissioner counts.
+4. Keep the single-row header as the standard.
+5. Keep a simple responsive fallback only when necessary: accessibility zoom, longer franchise names, legitimate simultaneous indicators.
+6. Validate all five widths and all three themes.
+7. Add no design complexity for impossible event combinations.
+
+**Supersedes** the §A.18b open decision "Commissioner at 1024 px, worst case", which was based on an impossible combination.
 
 ### A.19 · What remains before Gate 1B can close (2026-12-19)
 Measured against [12_GATE1B_REMAINING_SEQUENCE.md §3.1](12_GATE1B_REMAINING_SEQUENCE.md).
@@ -1912,8 +1946,8 @@ Measured against [12_GATE1B_REMAINING_SEQUENCE.md §3.1](12_GATE1B_REMAINING_SEQ
 | 9 | R17 Gate 1B as a whole | **Not yet presented** |
 
 **Decisions still open (one at a time):**
-1. NV1-T, the owner indicator's name.
-2. The commissioner header at 1024 px in the worst case (125 px over).
+1. ~~NV1-T~~ ruled: Alerts (§A.18d).
+2. ~~Commissioner header at 1024 px~~ ruled: realistic calendar combinations only (§A.18d).
 3. Two LV1 follow-ups: whether to hide two offensive historical team names, and the label of the seventh Reports Library category.
 4. Three Rookie Draft details:
    - whether draft availability is an event status;

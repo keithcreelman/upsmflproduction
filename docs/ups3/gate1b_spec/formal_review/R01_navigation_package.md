@@ -418,3 +418,15 @@ NV1 and NV1-Q1..Q5 are fully approved. Record: [P5 §A.18a](P5_consistency_revie
 | NA7 | Responsive validation covers long franchise names, simultaneous markers, large counts, accessibility settings and all five widths | NV1, NV1-Q3 |
 | NA8 | Header identity: approved logo first, full name when space permits, initials as fallback, theme variants kept, all twelve validated; when viewing another franchise the header keeps the commissioner's own identity and a separate read-only banner names the viewed one | NV1-Q4 |
 | NA9 | One notifications panel, no bell: required actions first, optional notices below a divider, dismissible and configurable, timestamped and linked, deduplicated, facts only, commissioner items separate, unavailable checks never shown complete | NV1-Q5 |
+
+## 20. NV1-T and header overflow rulings (Keith, 2026-12-19): acceptance additions
+Record: [P5 §A.18d](P5_consistency_review_package.md). From here on, "Needs You" in R01 and the other checklists reads as **"Alerts"**; the counting rules are unchanged. **Not authorized for implementation.**
+
+| # | Check | Source |
+|---|---|---|
+| NA10 | The owner indicator is "Alerts" in the header, panel, Home, help content and accessibility labels; Mobile 2.0 navigation unchanged | NV1-T |
+| NA11 | Uncounted notices are "Injury update" and "Outbid update" (never "alert") | NV1-T |
+| NA12 | "No actions required" while optional updates remain; "No alerts" only when both sections are empty and every applicable check completed; an unavailable check never yields "No alerts" | NV1-T |
+| NA13 | The single-row header holds for every realistic combination of markers, deadline indicators, Alerts and Commissioner counts drawn from the verified league calendar, at five widths and three themes | NV1 overflow |
+| NA14 | One simple fallback, used only when necessary (accessibility zoom, long franchise names, legitimate simultaneous indicators); none for impossible combinations | NV1 overflow |
+
