@@ -77,7 +77,7 @@ import { checkMymEligibility, mymSeasonUses, MYM_MAX_PER_SEASON, MYM_WINDOW_DAYS
 import { OWNER_EXT_PATHS, ownerExtensionEnabled, buildOptions, countLoaded, getRun, submitOwnerExtension, ownerExtensionStatus, releaseOwnerExtension, HISTORY_GUARD, historyMark } from "./owner_extension.js";
 import { OWNER_USAGE_PATH, ownerUsage } from "./owner_usage.js";
 import { OWNER_MYM_PATHS, ownerMymEnabled, buildMymOptions, getMymRun, readMymRun, teamMymCount, submitOwnerMym, ownerMymStatus, releaseOwnerMym, MYM_HISTORY_GUARD, mymHistoryMark } from "./owner_mym.js";
-import { submissionKind, isDryRun, recordContractReceipt, listContractReceipts, heldResponseBody, extensionsOutsideTrade, notRecordedBody, termsOf, MESSAGE_THE_COMMISSIONER } from "./contract_containment.js";
+import { submissionKind, ownerHeldKind, isDryRun, recordContractReceipt, listContractReceipts, heldResponseBody, extensionsOutsideTrade, notRecordedBody, termsOf, MESSAGE_THE_COMMISSIONER } from "./contract_containment.js";
 import { createCommishEntry, overrideHint, mymFindings, recordCommishEntry, listCommishEntries, HELD_FOR_HISTORY } from "./commish_entry.js";
 import { checkRestructureCap, checkRestructureWindow, RESTRUCTURE_MAX_PER_SEASON } from "./restructure_cap.js";
 import { computeWeekComplete, computeFinalizedThroughWeek, shouldSkipRebuild, computeMflScoresFingerprint } from "./leaderboard_coverage.js";
@@ -61960,7 +61960,7 @@ async function _waiverMissesForRun(env, season, leagueId, addedNames, periodUnix
         // player MFL leaves off a roster doesn't cost the owner their time. A rehearsal (dry run) and a non-submission
         // (hand-written change, cleanup) record nothing.
         if (!contractCallerIsCommish) {
-          const heldKind = submissionKind({ path, body });
+          const heldKind = ownerHeldKind({ path, body });   // a rookie option is held too (canon §A1/§C6)
           if (!heldKind || isDryRun({ url, body }) || !/^\d+$/.test(playerId)) {
             const reason = "Contract changes are commissioner-only for now.";
             return new Response(JSON.stringify(notRecordedBody({ status: "unauthorized", code: "commissioner_only", message: reason, submission_id: "" })),
