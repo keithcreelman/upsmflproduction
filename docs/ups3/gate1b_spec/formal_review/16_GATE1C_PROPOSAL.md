@@ -1,5 +1,10 @@
 # Gate 1C proposal: design system and interactive prototype (UPS Desktop 2.0, #1739)
 
+> **Authorized 2026-12-19 (Keith), incorporating ChatGPT's independent assessment and refinements GC-A to GC-F (§14).**
+> - **Authorized now:** design-system development and isolated prototype construction, phases 1–6.
+> - **Waits:** phase 7 needs Identity Studio's approved deliverables.
+> - **Still not authorized:** Gate 2, production changes, deployment, merging, Mobile 2.0 changes and new workstreams.
+
 Prepared 2026-12-19, after R17 recorded Gate 1B as **Conditionally Approved — V12 Pending** ([P5 §A.22](P5_consistency_review_package.md)). **Proposal only**, for ChatGPT's independent assessment and then Keith's authorization.
 
 **Nothing here is authorized yet:**
@@ -166,3 +171,62 @@ Keith reviews at three checkpoints: after phase 2 (the system), after phase 4 (t
 
 ## 13. Decision requested (after ChatGPT's assessment)
 **Authorize Gate 1C as proposed:** phases 1–6 now and phase 7 after V12. The options are to authorize, to authorize with changes, or not yet.
+
+## 14. Authorization ruling (Keith, 2026-12-19): fully approved with refinements
+
+**GC-A · Shared design system.**
+- Preserve the four approved layout patterns (CR1): **Workspace, Research, Editorial, Live Event**.
+- Keep the distinctive UPS identity, and Barlow Condensed and Barlow, subject to validation.
+- Standardize the components without making every destination look the same.
+- Preserve every approved functional and visual requirement.
+
+**GC-B · Interactive prototype.** The six journeys include successful, unsuccessful and unconfirmed outcomes. Existing transaction safeguards and authoritative calculation boundaries are kept.
+
+| Journey | Required refinements |
+|---|---|
+| Rookie Draft | Duplicate prevention; eligibility and selection locks; unconfirmed submissions; contract application as a separate outcome |
+| Auctions | Public current bid; private proxy maximum; spending power; roster reserves; outbid updates; rejected bids |
+| Front Office | Financial previews; blocked-action reasons; direct execution; recovery from an unconfirmed transaction |
+| Alerts | Deduplication; optional updates; unavailable checks; a separate Commissioner indicator |
+| Commissioner viewing | Read-only, with a reason and audit history. Private bids, watchlists, notes and other protected information stay inaccessible |
+| Session recovery | Retained private work is restored only to the reverified individual owner, never another account or a co-owner |
+
+**GC-C · Prototype isolation.**
+- Simulated data, identities and transactions only.
+- No production MFL, D1, Discord or worker transaction calls.
+- No live credentials and no sensitive owner data.
+- Clearly distinguished from the production website.
+- Isolation is verified through request logs and repository diff checks.
+- Simulated authorization or success does not establish production readiness.
+
+**GC-D · Accessibility and responsiveness.**
+- Three themes at five widths.
+- Tested: keyboard, screen reader, contrast, responsive tables, browser zoom, reduced motion, and folding by available space.
+- Repeated where applicable after V12 artwork integration.
+
+**GC-E · Mobile 2.0 protection.** Mobile 2.0 stays unchanged. The shared-token alignment plan is prepared, and any proposed Mobile improvement goes through the existing Mobile workstream for separate approval.
+
+**GC-F · Acceptance and handoff.**
+- Traceability from approved requirements to components, prototype evidence and the Gate 2 acceptance register.
+- Each requirement is classed as one of: demonstrated in the prototype; validated within Gate 1C; awaiting implementation; TEST ENV dependency; mandatory launch blocker.
+- **No implementation acceptance item is closed on simulated functionality.**
+
+**Checkpoints.** Each is presented to ChatGPT for independent assessment before Keith's ruling:
+1. **Design system:** tokens, components, three themes and the four layout patterns.
+2. **Interactive prototype:** all six journeys, including failure and recovery.
+3. **Gate 1C final review:** accessibility, responsive validation, Mobile alignment, Gate 2 handoff and V12 integration.
+
+The Gate 1B decision process is not repeated. A settled decision is reopened only for material new evidence of a genuine conflict.
+
+### 14.1 Acceptance additions (from the ruling)
+
+| # | Criterion | Source |
+|---|---|---|
+| GC-11 | Every page template is one of Workspace, Research, Editorial or Live Event. Shared components keep each destination's character; no single generic look | GC-A, CR1 |
+| GC-12 | Each journey shows its successful, unsuccessful and unconfirmed outcomes, including the specific refinements in the GC-B table | GC-B |
+| GC-13 | Commissioner viewing never exposes private bids, watchlists, notes or other protected owner information | GC-B, UV1 |
+| GC-14 | Session recovery restores retained work only to the same reverified individual owner; another account or a co-owner sees nothing | GC-B, NV1 |
+| GC-15 | The prototype is visibly marked as a prototype on every screen. Request logs show no calls to MFL, D1, Discord or worker routes. The repository diff shows no change outside the Gate 1C design folders | GC-C |
+| GC-16 | The GC-D validation is repeated after V12 artwork is integrated | GC-D |
+| GC-17 | The traceability matrix classes every requirement into the five GC-F classes. No implementation acceptance row is marked passed on simulated evidence | GC-F |
+
