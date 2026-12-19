@@ -1117,7 +1117,116 @@ The study was reconciled against SV1 and SV1-Q1..Q6 first: 33 rows were added to
 
 | # | Decision | Recommendation | Status |
 |---|---|---|---|
-| **PV1** | Final visual approval of Players (V5) | Approve; the open points go one at a time | **Presented 2026-12-18** |
+| **PV1** | Final visual approval of Players (V5) | Approve; the open points go one at a time | **Fully approved with refinements 2026-12-18** (§A.14a) |
+
+### A.14a · PV1 rulings (Keith, 2026-12-18): all six fully approved
+ChatGPT independently reviewed the 25-page Players study first.
+
+| Decision | Ruling |
+|---|---|
+| **PV1** Final visual approval | Fully approved with ChatGPT's refinements |
+| **PV1-Q1** Acquisition eligibility and injury filters | Fully approved |
+| **PV1-Q2** Contract classification and salary accuracy | Fully approved |
+| **PV1-Q3** Injury expected-return dates | Fully approved |
+| **PV1-Q4** Practice participation | Fully approved |
+| **PV1-Q5** Stat corrections | Fully approved |
+
+**PV1 refinements.**
+- Preserve NFL team branding within player profiles. Headshots are introduced once an approved image source is available.
+- Frame 14: the Submit bid button was drawn enabled. Submission must satisfy the applicable live Market eligibility checks.
+- Commissioner franchise switching never exposes or modifies another owner's private Watchlist.
+- Contract information reconciles with Front Office's authoritative calculations.
+- Internal issue numbers, development terminology and redundant explanatory text are removed from owner-facing screens.
+- The outstanding accessibility, responsive layout and browser validation requirements are retained.
+
+**PV1-Q1 (eligibility and injury filters).**
+- **The eight acquisition states:** Bid · Add · Locked · Restricted · On a UPS roster · May enter auction · In auction pool · Not verified.
+- Ownership is distinguished from trade eligibility.
+- All actionable eligibility comes from the authoritative server.
+- **The six injury filters:** All players · UPS rostered · My roster · Free agents · Watchlist · Recently changed.
+- Shared definitions across Desktop and Mobile.
+- Injury alerts alone do not count toward Needs You.
+
+**PV1-Q2 (contracts).**
+- The Jaxon Smith-Njigba discrepancy is investigated through the existing contract reconciliation workstream.
+- Recorded MFL information is preserved. Contracts are derived independently from historical transactions and the applicable rules.
+- The original contract structure is distinguished from the remaining salary schedule.
+- Discrepancies are flagged, never silently corrected.
+- One authoritative contract record serves every destination.
+- A data validation issue, not a visual design blocker.
+
+**PV1-Q3 (expected-return dates).**
+- Distinguish confirmed return dates, estimates, unconfirmed MFL dates, known placeholders and unavailable information, each with source and date.
+- A passed expected-return date never implies the player is healthy.
+- Injury designation, UPS roster status and lineup eligibility stay separate.
+
+**PV1-Q4 (practice participation).**
+- A chronological practice participation timeline is approved once a reliable, authorized source is established.
+- It distinguishes full participation, limited participation, did not practice and missing reports, with source and date.
+- It is reused across the relevant destinations without inferring availability.
+- A staged enhancement (parking lot P63), not a launch blocker.
+
+**PV1-Q5 (stat corrections).**
+- One shared, auditable correction record distinguishes:
+  - official MFL scoring corrections;
+  - internal UPS data corrections;
+  - underlying statistical source corrections;
+  - unclassified corrections.
+- **Each record keeps:** original and corrected values, player, season, week, statistic, source, detection date and verified downstream impact.
+- The latest verified figures display normally; correction history is available from the player Game Log and the shared reporting catalog.
+- The SV1-Q6 ruling applies. A complete historical correction inventory is not required before launch.
+
+**Preserved.** Every earlier R05 and cross-area ruling. SV1-Q5 stays deferred (P62).
+
+**Scope.** Design direction only. Production implementation, merging, deployment and Gate 1B closure are not authorized. PR #1754 stays unmerged.
+
+
+### A.14b · PV1 refinements applied (2026-12-18); the Players visual review is closed
+The study was reconciled against PV1 and PV1-Q1..Q5 first: 27 rows were added to the private table. Before: 1 conform, 7 regressions, 6 omissions, 9 partial and 4 not shown. All are drawn or preserved. The study now has 19 frames and 12 width and theme variants.
+- **Branding:** NFL team-colored profile headers stay. Headshots wait for an approved source, with an initials fallback.
+- **Frame 14, blind bid:** Submit bid is disabled and reads "Checking eligibility with Market…". It becomes available only after Market confirms eligibility. No server answer is drawn; eligibility reads Not verified.
+- **Commissioner acting as another franchise (new frame 16):** "Watchlists are private to each owner. Not shown while acting as another franchise." Watch controls are disabled, and the commissioner's own Watchlist is unchanged. The earlier privacy wording that contradicted this is corrected.
+- **Contracts:** every contract figure reads "Contract from Front Office · As recorded by MFL"; extension and pre-restructure terms read Not verified.
+- **Owner-facing text:** a check of the rendered text of all 19 frames finds no internal issue numbers or development terms. Reviewer notes keep them.
+- **Q1:** the eight acquisition states and the six injury filters use the approved names. Every free-agent action reads Not verified until Market answers. Ownership is shown apart from trade eligibility.
+- **Q2, Jaxon Smith-Njigba:** MFL's figures are kept as recorded and flagged "Contract under review": a front-loaded label, but yearly salaries of $14K, $1K and $55K. The original structure and the remaining schedule are separate blocks (frames 6 and 17), and the flag also appears in Browse and Compare. Routed to the contract reconciliation workstream.
+- **Q3, expected-return dates:** the five kinds are drawn, with source and date, plus a "Date passed · status unchanged" example. Lineup eligibility has its own column in Injuries.
+  - **Feb 15, 2027:** 158 of the 492 rows in MFL's Dec 18 injury report carry this date, including all 17 retired players. The study labels it a known placeholder. **Keith to confirm this reading.**
+- **Q4, practice participation:** the real player reads "Practice reports aren't available yet". The Wednesday–Friday timeline design is drawn for an example player and labeled Sample (P63).
+- **Q5, stat corrections:** the shared record has the four types.
+  - The 14 Week 14 scores MFL changed are labeled official MFL scoring corrections, because MFL changed its own published score.
+  - The 4 added rows are unclassified, because a late-posted score can't be told apart from a correction.
+  - A corrected week in the Game Log (frame 19) opens its history.
+  - **Keith to confirm this classification.**
+
+**Still partial (preserved):**
+- the rookie prospect view (carried to V9);
+- the Front Office contract model;
+- contract history before 2025;
+- table controls (drawn, not working);
+- the 1440 and 2560 widths and Mobile layouts;
+- P44 and P45 (parked);
+- practice data (P63).
+
+**Not verified:**
+- Market's live answers;
+- Front Office's own contract calculation;
+- NFL game status;
+- the statistic behind each correction;
+- acting-as permissions;
+- contrast, keyboard and screen reader;
+- real Safari and signed-in behavior.
+
+**Routed to TEST ENV:**
+- the Smith-Njigba contract reconciliation;
+- Market eligibility gating and the eight states;
+- Watchlist privacy under franchise switching;
+- the injury filters and return-date kinds;
+- P63;
+- the shared correction record;
+- headshot sourcing (P43).
+
+**Closed:** the V5 Players final visual review. **Next:** V9 Rookie Draft, reconciled first.
 
 ### A.9 · Remaining area inventory (after Home)
 | # | Area | Approved basis | Outstanding visual refinements | Evidence state | Influence |

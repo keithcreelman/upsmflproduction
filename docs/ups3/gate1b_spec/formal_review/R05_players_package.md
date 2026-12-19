@@ -308,3 +308,27 @@ The Players design-requirements review is **closed**: PL1–PL7 are approved.
 Nothing is implemented, verified, previewed or released.
 
 **R10 LG5 note (2026-12-18):** the UPS Ownership history also shows the owner at the time of each stint: verified, or labeled "ownership not verified". It's never inferred from the franchise ID. See [R10 §12](R10_league_package.md).
+
+## 16. PV1 final visual rulings (Keith, 2026-12-18): acceptance additions
+PV1 and PV1-Q1..Q5 are fully approved. Record: [P5 §A.14a](P5_consistency_review_package.md). These checks join P40. **Not authorized for implementation.**
+
+| # | Check | Source |
+|---|---|---|
+| PA1 | Player profiles keep NFL team branding; headshots appear only from an approved image source, with an initials fallback | PV1 |
+| PA2 | A bid or add control stays disabled until the live Market eligibility check answers for that team | PV1, PV1-Q1 |
+| PA3 | A commissioner acting as another franchise never sees or changes that owner's Watchlist | PV1 |
+| PA4 | Contract figures come from Front Office's authoritative calculations; anything unreconciled reads Not verified | PV1, PV1-Q2 |
+| PA5 | Owner-facing screens carry no internal issue numbers, development terms or redundant explanations; provenance is plain source and date | PV1 |
+| PA6 | Accessibility, responsive layouts and browser validation remain open requirements until verified | PV1 |
+| PA7 | Acquisition states are exactly Bid, Add, Locked, Restricted, On a UPS roster, May enter auction, In auction pool, Not verified | PV1-Q1 |
+| PA8 | Ownership ("On a UPS roster") is never presented as trade eligibility | PV1-Q1 |
+| PA9 | Injury filters are exactly All players, UPS rostered, My roster, Free agents, Watchlist, Recently changed; one definition across Desktop and Mobile | PV1-Q1 |
+| PA10 | Injury alerts alone never count toward Needs You | PV1-Q1 |
+| PA11 | Recorded MFL contract data is preserved; an independently derived contract that disagrees is flagged, not silently corrected | PV1-Q2 |
+| PA12 | The original contract structure and the remaining salary schedule are shown as separate facts | PV1-Q2 |
+| PA13 | One authoritative contract record serves every destination | PV1-Q2 |
+| PA14 | Expected-return dates are labeled confirmed, estimate, unconfirmed MFL date, known placeholder or unavailable, with source and date | PV1-Q3 |
+| PA15 | A passed expected-return date never implies a healthy player | PV1-Q3 |
+| PA16 | Injury designation, UPS roster status and lineup eligibility are separate fields | PV1-Q3 |
+| PA17 | Practice participation (full, limited, did not practice, missing report) appears only from an authorized source, with source and date, and never implies availability (staged, P63) | PV1-Q4 |
+| PA18 | Stat corrections use the one shared record with four types and the full audit fields; latest verified figures display normally; history is reachable from the Game Log and the reporting catalog | PV1-Q5, SV1-Q6 |
