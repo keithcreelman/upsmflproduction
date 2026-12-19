@@ -1,0 +1,579 @@
+{
+ "source": "GET /admin/contract-submissions?L=74598&YEAR=2026 (read-only), rows submitted between the 09-06 snapshot commit and the 09-07 01:00Z deadline",
+ "submissions": [
+  {
+   "franchise_id": "0008",
+   "id": 736,
+   "kind": "myac",
+   "new": {
+    "aav": 1,
+    "contract_info": "CL 2|TCV 2K|AAV 1K|Y1-1K, Y2-1K|GTD: 1K",
+    "contract_status": "Vet-FAA",
+    "contract_year": 2,
+    "salary": 1000
+   },
+   "player_id": "12186",
+   "player_name": "Diggs, Stefon",
+   "position": "WR",
+   "prior": {
+    "aav": null,
+    "contract_info": "CL 1| TCV 1K| AAV 1K",
+    "contract_status": "Vet-FAA",
+    "contract_year": 1,
+    "salary": 1000
+   },
+   "revertable": true,
+   "source": "front-office-v2-myac-submit",
+   "submitted_at_utc": "2026-09-07T00:22:44.042Z",
+   "table": "ups_extension_submissions"
+  },
+  {
+   "franchise_id": "0008",
+   "id": 735,
+   "kind": "myac",
+   "new": {
+    "aav": 1,
+    "contract_info": "CL 3|TCV 3K|AAV 1K|Y1-1K, Y2-1K, Y3-1K|GTD: 1K",
+    "contract_status": "Vet-WW",
+    "contract_year": 3,
+    "salary": 1000
+   },
+   "player_id": "16850",
+   "player_name": "Saylors, Jacob",
+   "position": "RB",
+   "prior": {
+    "aav": null,
+    "contract_info": "CL 1| TCV 1K| AAV 1K",
+    "contract_status": "Vet-WW",
+    "contract_year": 1,
+    "salary": 1000
+   },
+   "revertable": true,
+   "source": "front-office-v2-myac-submit",
+   "submitted_at_utc": "2026-09-07T00:21:49.489Z",
+   "table": "ups_extension_submissions"
+  },
+  {
+   "franchise_id": "0008",
+   "id": 734,
+   "kind": "myac",
+   "new": {
+    "aav": 1,
+    "contract_info": "CL 3|TCV 3K|AAV 1K|Y1-1K, Y2-1K, Y3-1K|GTD: 1K",
+    "contract_status": "Rookie-WW",
+    "contract_year": 3,
+    "salary": 1000
+   },
+   "player_id": "17743",
+   "player_name": "Strand, Jack",
+   "position": "QB",
+   "prior": {
+    "aav": null,
+    "contract_info": "CL 1| TCV 1K| AAV 1K",
+    "contract_status": "Rookie-WW",
+    "contract_year": 1,
+    "salary": 1000
+   },
+   "revertable": true,
+   "source": "front-office-v2-myac-submit",
+   "submitted_at_utc": "2026-09-07T00:20:47.009Z",
+   "table": "ups_extension_submissions"
+  },
+  {
+   "franchise_id": "0001",
+   "id": 733,
+   "kind": "myac",
+   "new": {
+    "aav": 7,
+    "contract_info": "CL 3|TCV 21K|AAV 7K|Y1-12K, Y2-1K, Y3-8K|GTD: 15.8K",
+    "contract_status": "Vet-FAA-FL",
+    "contract_year": 3,
+    "salary": 12000
+   },
+   "player_id": "15798",
+   "player_name": "Likely, Isaiah",
+   "position": "TE",
+   "prior": {
+    "aav": null,
+    "contract_info": "CL 1| TCV 7K| AAV 7K",
+    "contract_status": "Vet-FAA",
+    "contract_year": 1,
+    "salary": 7000
+   },
+   "revertable": true,
+   "source": "ups-mobile-myac-submit",
+   "submitted_at_utc": "2026-09-06T22:34:58.569Z",
+   "table": "ups_extension_submissions"
+  },
+  {
+   "franchise_id": "0006",
+   "id": 732,
+   "kind": "myac",
+   "new": {
+    "aav": 1,
+    "contract_info": "CL 2|TCV 2K|AAV 1K|Y1-1K, Y2-1K|GTD: 1K",
+    "contract_status": "Vet-FAA",
+    "contract_year": 2,
+    "salary": 1000
+   },
+   "player_id": "14170",
+   "player_name": "Bush, Devin",
+   "position": "LB",
+   "prior": {
+    "aav": null,
+    "contract_info": "CL 1| TCV 1K| AAV 1K",
+    "contract_status": "Vet-FAA",
+    "contract_year": 1,
+    "salary": 1000
+   },
+   "revertable": true,
+   "source": "front-office-v2-myac-submit",
+   "submitted_at_utc": "2026-09-06T22:34:42.343Z",
+   "table": "ups_extension_submissions"
+  },
+  {
+   "franchise_id": "0001",
+   "id": 26,
+   "kind": "restructure",
+   "new": {
+    "contract_info": "CL 2| TCV 44K| AAV 22K| Y1-32K, Y2-12K| GTD: 33K| Ext: L.A.| Restructured 2026",
+    "contract_status": "Vet-Ext2-FL",
+    "contract_year": 2,
+    "salary": 32000
+   },
+   "player_id": "16181",
+   "player_name": "Brown, Chase",
+   "position": "RB",
+   "prior": {
+    "contract_info": "CL 2|TCV 44K|AAV 22K|Y1-22K, Y2-22K|Ext: L.A.|GTD: 33K",
+    "contract_status": "Vet-Ext2",
+    "contract_year": 2,
+    "salary": 22000
+   },
+   "revertable": true,
+   "source": "worker-offer-restructure",
+   "submitted_at_utc": "2026-09-06T22:30:57.084Z",
+   "table": "ups_restructure_submissions",
+   "voided_at_utc": ""
+  },
+  {
+   "franchise_id": "0003",
+   "id": 731,
+   "kind": "myac",
+   "new": {
+    "aav": 1,
+    "contract_info": "CL 3|TCV 3K|AAV 1K|Y1-1K, Y2-1K, Y3-1K|GTD: 1K",
+    "contract_status": "Rookie-FAA",
+    "contract_year": 3,
+    "salary": 1000
+   },
+   "player_id": "17529",
+   "player_name": "Thompson, Brenen",
+   "position": "WR",
+   "prior": {
+    "aav": null,
+    "contract_info": "CL 1| TCV 1K| AAV 1K",
+    "contract_status": "Rookie-FAA",
+    "contract_year": 1,
+    "salary": 1000
+   },
+   "revertable": true,
+   "source": "ups-mobile-myac-submit",
+   "submitted_at_utc": "2026-09-06T22:30:55.610Z",
+   "table": "ups_extension_submissions"
+  },
+  {
+   "franchise_id": "0009",
+   "id": 730,
+   "kind": "myac",
+   "new": {
+    "aav": 1,
+    "contract_info": "CL 3|TCV 3K|AAV 1K|Y1-1K, Y2-1K, Y3-1K|GTD: 1K",
+    "contract_status": "Vet-FAA",
+    "contract_year": 3,
+    "salary": 1000
+   },
+   "player_id": "14877",
+   "player_name": "Young, Chase",
+   "position": "DL",
+   "prior": {
+    "aav": null,
+    "contract_info": "CL 1| TCV 1K| AAV 1K",
+    "contract_status": "Vet-FAA",
+    "contract_year": 1,
+    "salary": 1000
+   },
+   "revertable": true,
+   "source": "front-office-v2-myac-submit",
+   "submitted_at_utc": "2026-09-06T22:30:44.957Z",
+   "table": "ups_extension_submissions"
+  },
+  {
+   "franchise_id": "0009",
+   "id": 729,
+   "kind": "myac",
+   "new": {
+    "aav": 2,
+    "contract_info": "CL 2|TCV 4K|AAV 2K|Y1-2K, Y2-2K|GTD: 1K",
+    "contract_status": "Vet-FAA",
+    "contract_year": 2,
+    "salary": 2000
+   },
+   "player_id": "14251",
+   "player_name": "Cashman, Blake",
+   "position": "LB",
+   "prior": {
+    "aav": null,
+    "contract_info": "CL 1| TCV 2K| AAV 2K",
+    "contract_status": "Vet-FAA",
+    "contract_year": 1,
+    "salary": 2000
+   },
+   "revertable": true,
+   "source": "front-office-v2-myac-submit",
+   "submitted_at_utc": "2026-09-06T22:29:54.450Z",
+   "table": "ups_extension_submissions"
+  },
+  {
+   "franchise_id": "0009",
+   "id": 728,
+   "kind": "myac",
+   "new": {
+    "aav": 1,
+    "contract_info": "CL 2|TCV 2K|AAV 1K|Y1-1K, Y2-1K|GTD: 1K",
+    "contract_status": "Vet-FAA",
+    "contract_year": 2,
+    "salary": 1000
+   },
+   "player_id": "13837",
+   "player_name": "Franklin, Zaire",
+   "position": "LB",
+   "prior": {
+    "aav": null,
+    "contract_info": "CL 1| TCV 1K| AAV 1K",
+    "contract_status": "Vet-FAA",
+    "contract_year": 1,
+    "salary": 1000
+   },
+   "revertable": true,
+   "source": "front-office-v2-myac-submit",
+   "submitted_at_utc": "2026-09-06T22:29:18.519Z",
+   "table": "ups_extension_submissions"
+  },
+  {
+   "franchise_id": "0003",
+   "id": 727,
+   "kind": "myac",
+   "new": {
+    "aav": 1,
+    "contract_info": "CL 3|TCV 3K|AAV 1K|Y1-1K, Y2-1K, Y3-1K|GTD: 1K",
+    "contract_status": "Rookie-FAA",
+    "contract_year": 3,
+    "salary": 1000
+   },
+   "player_id": "17542",
+   "player_name": "Young, Colbie",
+   "position": "WR",
+   "prior": {
+    "aav": null,
+    "contract_info": "CL 1| TCV 1K| AAV 1K",
+    "contract_status": "Rookie-FAA",
+    "contract_year": 1,
+    "salary": 1000
+   },
+   "revertable": true,
+   "source": "ups-mobile-myac-submit",
+   "submitted_at_utc": "2026-09-06T22:28:34.235Z",
+   "table": "ups_extension_submissions"
+  },
+  {
+   "franchise_id": "0009",
+   "id": 726,
+   "kind": "myac",
+   "new": {
+    "aav": 2,
+    "contract_info": "CL 2|TCV 4K|AAV 2K|Y1-2K, Y2-2K|GTD: 1K",
+    "contract_status": "Vet-FAA",
+    "contract_year": 2,
+    "salary": 2000
+   },
+   "player_id": "13737",
+   "player_name": "Bates, Jessie",
+   "position": "DB",
+   "prior": {
+    "aav": null,
+    "contract_info": "CL 1| TCV 2K| AAV 2K",
+    "contract_status": "Vet-FAA",
+    "contract_year": 1,
+    "salary": 2000
+   },
+   "revertable": true,
+   "source": "front-office-v2-myac-submit",
+   "submitted_at_utc": "2026-09-06T22:28:06.731Z",
+   "table": "ups_extension_submissions"
+  },
+  {
+   "franchise_id": "0009",
+   "id": 725,
+   "kind": "myac",
+   "new": {
+    "aav": 2,
+    "contract_info": "CL 2|TCV 4K|AAV 2K|Y1-2K, Y2-2K|GTD: 1K",
+    "contract_status": "Vet-FAA",
+    "contract_year": 2,
+    "salary": 2000
+   },
+   "player_id": "13251",
+   "player_name": "Baker, Budda",
+   "position": "DB",
+   "prior": {
+    "aav": null,
+    "contract_info": "CL 1| TCV 2K| AAV 2K",
+    "contract_status": "Vet-FAA",
+    "contract_year": 1,
+    "salary": 2000
+   },
+   "revertable": true,
+   "source": "front-office-v2-myac-submit",
+   "submitted_at_utc": "2026-09-06T22:27:55.798Z",
+   "table": "ups_extension_submissions"
+  },
+  {
+   "franchise_id": "0001",
+   "id": 25,
+   "kind": "restructure",
+   "new": {
+    "contract_info": "CL 2| TCV 46K| AAV 18K, 28K| Y1-30K, Y2-16K| GTD: 34.5K| Ext: GRID| Restructured 2026",
+    "contract_status": "Vet-Ext1-FL",
+    "contract_year": 2,
+    "salary": 30000
+   },
+   "player_id": "13592",
+   "player_name": "Darnold, Sam",
+   "position": "QB",
+   "prior": {
+    "contract_info": "CL 2|TCV 46K|AAV 18K, 28K|Y1-18K, Y2-28K|Ext: GRID|GTD: 34.5K",
+    "contract_status": "Vet-Ext1",
+    "contract_year": 2,
+    "salary": 18000
+   },
+   "revertable": true,
+   "source": "worker-offer-restructure",
+   "submitted_at_utc": "2026-09-06T22:27:50.374Z",
+   "table": "ups_restructure_submissions",
+   "voided_at_utc": ""
+  },
+  {
+   "franchise_id": "0009",
+   "id": 724,
+   "kind": "myac",
+   "new": {
+    "aav": 1,
+    "contract_info": "CL 3|TCV 3K|AAV 1K|Y1-1K, Y2-1K, Y3-1K|GTD: 1K",
+    "contract_status": "Vet-FAA",
+    "contract_year": 3,
+    "salary": 1000
+   },
+   "player_id": "14940",
+   "player_name": "Highsmith, Alex",
+   "position": "DL",
+   "prior": {
+    "aav": null,
+    "contract_info": "CL 1| TCV 1K| AAV 1K",
+    "contract_status": "Vet-FAA",
+    "contract_year": 1,
+    "salary": 1000
+   },
+   "revertable": true,
+   "source": "front-office-v2-myac-submit",
+   "submitted_at_utc": "2026-09-06T22:27:23.014Z",
+   "table": "ups_extension_submissions"
+  },
+  {
+   "franchise_id": "0003",
+   "id": 723,
+   "kind": "myac",
+   "new": {
+    "aav": 39,
+    "contract_info": "CL 2|TCV 78K|AAV 39K|Y1-39K, Y2-39K|GTD: 58.5K",
+    "contract_status": "Vet-FAA",
+    "contract_year": 2,
+    "salary": 39000
+   },
+   "player_id": "15694",
+   "player_name": "Willis, Malik",
+   "position": "QB",
+   "prior": {
+    "aav": null,
+    "contract_info": "CL 1| TCV 39K| AAV 39K",
+    "contract_status": "Vet-FAA",
+    "contract_year": 1,
+    "salary": 39000
+   },
+   "revertable": true,
+   "source": "ups-mobile-myac-submit",
+   "submitted_at_utc": "2026-09-06T22:25:56.633Z",
+   "table": "ups_extension_submissions"
+  },
+  {
+   "franchise_id": "0001",
+   "id": 722,
+   "kind": "myac",
+   "new": {
+    "aav": 2,
+    "contract_info": "CL 2|TCV 4K|AAV 2K|Y1-2K, Y2-2K|GTD: 1K",
+    "contract_status": "Vet-FAA",
+    "contract_year": 2,
+    "salary": 2000
+   },
+   "player_id": "15365",
+   "player_name": "Moehrig, Trevon",
+   "position": "S",
+   "prior": {
+    "aav": null,
+    "contract_info": "CL 1| TCV 2K| AAV 2K",
+    "contract_status": "Vet-FAA",
+    "contract_year": 1,
+    "salary": 2000
+   },
+   "revertable": true,
+   "source": "ups-mobile-myac-submit",
+   "submitted_at_utc": "2026-09-06T22:23:49.747Z",
+   "table": "ups_extension_submissions"
+  },
+  {
+   "franchise_id": "0001",
+   "id": 721,
+   "kind": "myac",
+   "new": {
+    "aav": 1,
+    "contract_info": "CL 2|TCV 2K|AAV 1K|Y1-1K, Y2-1K|GTD: 1K",
+    "contract_status": "Vet-ERA",
+    "contract_year": 2,
+    "salary": 1000
+   },
+   "player_id": "16189",
+   "player_name": "Mims, Marvin",
+   "position": "WR",
+   "prior": {
+    "aav": null,
+    "contract_info": "CL 1| TCV 1K| AAV 1K",
+    "contract_status": "Vet-ERA",
+    "contract_year": 1,
+    "salary": 1000
+   },
+   "revertable": true,
+   "source": "ups-mobile-myac-submit",
+   "submitted_at_utc": "2026-09-06T22:22:59.977Z",
+   "table": "ups_extension_submissions"
+  },
+  {
+   "franchise_id": "0004",
+   "id": 720,
+   "kind": "myac",
+   "new": {
+    "aav": 5,
+    "contract_info": "CL 2|TCV 10K|AAV 5K|Y1-5K, Y2-5K|GTD: 7.5K",
+    "contract_status": "Vet-FAA",
+    "contract_year": 2,
+    "salary": 5000
+   },
+   "player_id": "15261",
+   "player_name": "Hubbard, Chuba",
+   "position": "RB",
+   "prior": {
+    "aav": null,
+    "contract_info": "CL 1| TCV 5K| AAV 5K",
+    "contract_status": "Vet-FAA",
+    "contract_year": 1,
+    "salary": 5000
+   },
+   "revertable": true,
+   "source": "front-office-v2-myac-submit",
+   "submitted_at_utc": "2026-09-06T22:18:39.195Z",
+   "table": "ups_extension_submissions"
+  },
+  {
+   "franchise_id": "0001",
+   "id": 719,
+   "kind": "extension",
+   "new": {
+    "aav": 2,
+    "contract_info": "CL 2|TCV 14K|AAV 2K, 12K|Y1-2K, Y2-12K|Ext: L.A.|GTD: 10.5K",
+    "contract_status": "Vet-Ext1",
+    "contract_year": 2,
+    "salary": 2000
+   },
+   "player_id": "15768",
+   "player_name": "Pierce, Alec",
+   "position": "WR",
+   "prior": {
+    "aav": null,
+    "contract_info": "CL 2| TCV 4K| AAV 2K| Y1-2K, Y2-2K| GTD: 1K",
+    "contract_status": "Vet-FAA",
+    "contract_year": 1,
+    "salary": 2000
+   },
+   "revertable": true,
+   "source": "ups-mobile-extension-submit",
+   "submitted_at_utc": "2026-09-06T22:17:13.664Z",
+   "table": "ups_extension_submissions"
+  },
+  {
+   "franchise_id": "0001",
+   "id": 718,
+   "kind": "myac",
+   "new": {
+    "aav": 48,
+    "contract_info": "CL 3|TCV 144K|AAV 48K|Y1-48K, Y2-48K, Y3-48K|GTD: 108K",
+    "contract_status": "Vet-FAA",
+    "contract_year": 3,
+    "salary": 48000
+   },
+   "player_id": "15762",
+   "player_name": "Pickens, George",
+   "position": "WR",
+   "prior": {
+    "aav": null,
+    "contract_info": "CL 1| TCV 48K| AAV 48K",
+    "contract_status": "Vet-FAA",
+    "contract_year": 1,
+    "salary": 48000
+   },
+   "revertable": true,
+   "source": "ups-mobile-myac-submit",
+   "submitted_at_utc": "2026-09-06T22:15:30.854Z",
+   "table": "ups_extension_submissions"
+  },
+  {
+   "franchise_id": "0001",
+   "id": 717,
+   "kind": "myac",
+   "new": {
+    "aav": 7,
+    "contract_info": "CL 3|TCV 21K|AAV 7K|Y1-7K, Y2-7K, Y3-7K|GTD: 15.8K",
+    "contract_status": "Vet-ERA",
+    "contract_year": 3,
+    "salary": 7000
+   },
+   "player_id": "16169",
+   "player_name": "Charbonnet, Zach",
+   "position": "RB",
+   "prior": {
+    "aav": null,
+    "contract_info": "CL 1| TCV 7K| AAV 7K| GTD: 5.3K",
+    "contract_status": "Vet-ERA",
+    "contract_year": 1,
+    "salary": 7000
+   },
+   "revertable": true,
+   "source": "ups-mobile-myac-submit",
+   "submitted_at_utc": "2026-09-06T22:12:47.090Z",
+   "table": "ups_extension_submissions"
+  }
+ ],
+ "window_utc": [
+  "2026-09-06T12:49:26Z",
+  "2026-09-07T01:00:00Z"
+ ]
+}
