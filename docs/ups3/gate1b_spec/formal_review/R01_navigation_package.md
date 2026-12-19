@@ -403,3 +403,18 @@ The method (a database counter, Cloudflare Web Analytics or Workers Analytics En
 These are not reopened unless a material conflict, dependency or implementation constraint emerges.
 
 **The 14 uncovered capabilities** carry into their assigned area reviews (§17). A written proposed disposition **is not approval to remove** a capability. The discretionary widgets are evaluated individually. Operational defects and infrastructure go through Test Env.
+
+## 19. NV1 final visual rulings (Keith, 2026-12-19): acceptance additions
+NV1 and NV1-Q1..Q5 are fully approved. Record: [P5 §A.18a](P5_consistency_review_package.md). NV1-Q2 supersedes the external UPS Center ↗ in the utility bar. The owner indicator's name ("Needs You" or "Alerts") is pending the terminology comparison. **Not authorized for implementation.**
+
+| # | Check | Source |
+|---|---|---|
+| NA1 | One reusable navigation component; nine destinations in the approved order; Mobile 2.0 navigation preserved | NV1 |
+| NA2 | Separate owner (Needs You / Alerts) and Commissioner indicators | NV1, UV1-Q1 |
+| NA3 | Filters, sorting, scroll position and appropriate unsaved work are preserved; retained private work stays protected until the same owner is reverified | NV1 |
+| NA4 | Live markers only: Game Day Live; Rookie Draft Live or On the clock; Auctions Open or Live by stage; Market and Front Office Deadline today; none permanent; simultaneous events supported; removed when the condition ends; never from rehearsals; never counted | NV1-Q1 |
+| NA5 | UPS Center is an internal reading experience (no ↗), one content source, old issues and links preserved, publishing separate from reading, not a tenth destination | NV1-Q2 |
+| NA6 | Folding follows available space; destinations, Search, the owner indicator, account and authorized Commissioner access always visible; More only when populated; no excessive text shrinking | NV1-Q3 |
+| NA7 | Responsive validation covers long franchise names, simultaneous markers, large counts, accessibility settings and all five widths | NV1, NV1-Q3 |
+| NA8 | Header identity: approved logo first, full name when space permits, initials as fallback, theme variants kept, all twelve validated; when viewing another franchise the header keeps the commissioner's own identity and a separate read-only banner names the viewed one | NV1-Q4 |
+| NA9 | One notifications panel, no bell: required actions first, optional notices below a divider, dismissible and configurable, timestamped and linked, deduplicated, facts only, commissioner items separate, unavailable checks never shown complete | NV1-Q5 |

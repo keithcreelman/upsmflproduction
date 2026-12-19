@@ -1758,7 +1758,174 @@ Home, rehearsal and proxy maximums already conform. No study shows the commissio
 
 | # | Decision | Recommendation | Status |
 |---|---|---|---|
-| **NV1** | Final visual approval of the navigation and shell (V1) | Approve; the open points go one at a time | **Presented 2026-12-19** |
+| **NV1** | Final visual approval of the navigation and shell (V1) | Approve; the open points go one at a time | **Fully approved with refinements 2026-12-19** (§A.18a); the Alerts terminology comparison is pending |
+
+### A.18a · NV1 rulings (Keith, 2026-12-19): all six fully approved
+| Decision | Ruling |
+|---|---|
+| **NV1** Final visual approval | Fully approved with refinements |
+| **NV1-Q1** Live navigation markers | Fully approved (ChatGPT's refined recommendation) |
+| **NV1-Q2** UPS Center | Fully approved (ChatGPT's refined recommendation) |
+| **NV1-Q3** Responsive navigation | Fully approved (ChatGPT's refined recommendation) |
+| **NV1-Q4** Franchise identity | Fully approved (ChatGPT's refined recommendation) |
+| **NV1-Q5** Notifications | Fully approved (ChatGPT's refined recommendation), plus a terminology request: Keith prefers **"Alerts"** to "Needs You". A visual comparison of both terms across the product is presented before the name is finalized |
+
+**NV1.**
+- One reusable navigation component across Desktop 2.0.
+- The nine primary destinations in the approved order.
+- Separate owner and commissioner indicators.
+- Responsive behavior, accessibility and simultaneous event markers are validated.
+- Filters, sorting, scroll position and appropriate unsaved work are preserved.
+- Retained private work is protected until the original owner's identity is reverified.
+- Every identified cross-area correction is applied, UX1–UX6 included.
+- The 49 partial and four undemonstrated requirements are classified, never silently closed.
+- Mobile 2.0's approved navigation is preserved.
+
+**NV1-Q1 (live markers).**
+- Game Day: Live.
+- Rookie Draft: Live or On the clock.
+- Auctions: Open or Live, reflecting the actual stage.
+- Market and Front Office: Deadline today, when applicable.
+- No permanent seasonal badges or generic deadline markers.
+- Simultaneous events are supported.
+- Markers disappear automatically when their conditions end.
+- Rehearsals never activate owner-facing markers.
+- Informational markers never increase the required-action count.
+
+**NV1-Q2 (UPS Center).**
+- UPS Center is an internal reading experience in Desktop 2.0, with its distinctive Almanac-inspired editorial identity.
+- One published-content source across all surfaces.
+- Historical issues, article links and backward compatibility are preserved.
+- No external-link indicator in internal navigation.
+- Public-access and privacy boundaries are preserved.
+- Publication management stays separate from reading.
+- Not a tenth primary destination.
+- **Supersedes** the "UPS Center ↗" external link in R01's utility bar.
+
+**NV1-Q3 (responsive navigation).**
+- Folding depends on the available space, not rigid thresholds.
+- **Always visible at supported desktop widths:** primary destinations, Search, the owner-action indicator, account access and authorized Commissioner access.
+- Secondary utilities consolidate into More when necessary; More appears only when populated.
+- Text is not excessively shrunk.
+- Longer franchise names, simultaneous markers, larger counts and accessibility settings are validated, at all five desktop widths.
+- Mobile 2.0 is preserved, not unintentionally redesigned.
+
+**NV1-Q4 (franchise identity).**
+- The approved franchise logo comes first, with the full franchise name whenever space permits and initials when artwork is unavailable.
+- No rigid 1800 px threshold.
+- Original artwork and appropriate theme variants are preserved, and all twelve identities are validated.
+- When the commissioner views another franchise, the header keeps Keith's own franchise identity, and a separate read-only banner names the viewed franchise.
+- Identity Studio keeps artwork authority.
+
+**NV1-Q5 (notifications).**
+- One consolidated panel, with no separate notification bell.
+- Required actions come first; optional notifications sit below a divider.
+- Only genuine required actions count in the header.
+- Optional notifications can be dismissed and configured.
+- Timestamps and direct links.
+- Notices are deduplicated across surfaces where appropriate.
+- Facts are permitted; management recommendations are not.
+- Commissioner responsibilities stay entirely separate.
+- An unavailable compliance check never appears complete.
+
+**Scope.** Design direction only. No implementation, merge or deployment is authorized. PR #1754 stays an unmerged draft.
+
+
+### A.18b · NV1 applied (2026-12-19): shell study, cross-area corrections and classification
+**Reconciled first:** 54 NV1 rows were added to the private shell table before redrawing. Before: 18 conform, 4 regressions, 14 omissions and 18 partial. The four regressions were UPS Center drawn with ↗, fixed folding thresholds, the franchise name hidden below 1800 px, and the 1800 px rule itself.
+
+**Shell study:** 18 frames and 18 variants.
+- **Expired session:** an unsent draft is kept and hidden, and only the same owner gets it back after signing in.
+- **Markers:** the ruled markers, shown two and three at once and before, during and after an event; a rehearsal shows none.
+- **UPS Center:** the reader inside Desktop 2.0. The real Week 14 issue's existing link resolves, and ↗ is gone from every internal item.
+- **Folding:** step by step, only while the header doesn't fit, at all five widths, with stress cases and 200% zoom.
+- **Identity:** all twelve franchises with fallback initials, and the read-only banner when viewing another franchise.
+- **Panel:** one notifications panel with Dismiss and Configure, a time and a link on each item, and duplicates counted once.
+
+**Classification of the 49 partial and 4 not-shown items** (none silently closed; reasons in the private table):
+
+| Class | Count |
+|---|---|
+| Demonstrated now | 28 |
+| Needs validation (TEST ENV) | 12 |
+| Behavior only (implementation) | 8 |
+| Needs real device or browser | 3 |
+| Needs Identity Studio | 1 |
+| Staged enhancement | 1 |
+
+**Cross-area corrections applied to all ten area studies** (UX1–UX6 and the §A.18 audit), each with a new PDF:
+- **Every study:** one canonical header; "Rules & Help"; UPS Center internal with no ↗; the standard footer; More only when populated; no count shown at zero.
+- **Home:** unapproved markers removed; "Your pick" → "On the clock".
+- **Game Day:** "Playoffs" removed from 12 frames; Live only while games are in progress.
+- **Market:** Needs You no longer counts a Questionable starter (12 frames); UX1; UX2.
+- **Auctions:** the standard footer restored; the Commissioner indicator in all 18 frames, since they are viewed as the commissioner's franchise; UX5; UX6; leftover issue numbers removed from three owner frames.
+- **Front Office, Players, Rookie Draft and League:** "Viewing as" banners with a reason and the access-history note (UX3); the header keeps the commissioner's own franchise; "acting as" wording removed.
+- **League:** Calendar and Rules & Help reachable at every width; UX4.
+- **Utilities:** the "0" chip and an extra footer link removed.
+
+**Still tracked:**
+- The area studies show folding at fixed widths. Space-based folding is demonstrated in the shell study and becomes an implementation requirement (NA6).
+- Market "Deadline today" and Auctions "Open" are drawn in the shell study, but no area frame falls on those stages, so none was invented.
+- Commissioner counts are not drawn in Players and Rookie Draft (no data).
+- Rookie Draft's 768, 375 and 320 px headers are unchanged.
+- League's "Compare teams ↗" sub-tab label is unchanged.
+
+**Decisions for Keith:**
+- **Owner indicator name:** "Alerts" or "Needs You". The comparison is presented; see §A.18c.
+- **Commissioner at 1024 px, worst case:** with three simultaneous markers and counts of 12 and 99+, the header is 125 px too wide after every folding step. No fallback was invented.
+
+**Not verified:**
+- real Safari and phones;
+- text-only zoom;
+- anything signed in.
+
+### A.18c · "Alerts" or "Needs You": the terminology comparison (presented 2026-12-19)
+Keith prefers "Alerts" (NV1-Q5). The same header and panel were drawn with each word, at 1024 and 1440 px, in dark and light themes, with a product-wide usage table.
+
+| | "Needs You" | "Alerts" |
+|---|---|---|
+| Header width with a count | 83 px | 58 px. The same items fold at 1024 and 1440 either way |
+| What it promises | Exactly what is counted: actions the owner must take | Familiar, but in most products "alerts" covers every notification, which works against "only required actions count" |
+| Collisions | None | "Injury alert" is a ruled, uncounted term (GV1-Q1, PV1-Q1). It and "Outbid alert" would need renaming, e.g. "Injury note" and "Outbid update" |
+| Panel and empty state | "Needs You · 1"; "Nothing needs you" | "Alerts · 1 action required"; "No alerts" or "No actions required" |
+| Existing use | Every approved study and acceptance checklist | New. Mobile 2.0 has no such label today (checked in its code on `main`) |
+
+The comparison is drawn, not decided.
+
+| # | Decision | Recommendation | Status |
+|---|---|---|---|
+| **NV1-T** | The owner indicator's name | "Alerts", if the injury and outbid terms are renamed to keep the counted meaning clear (Keith's preference, at a modest cost); otherwise "Needs You" | **Presented 2026-12-19** |
+
+### A.19 · What remains before Gate 1B can close (2026-12-19)
+Measured against [12_GATE1B_REMAINING_SEQUENCE.md §3.1](12_GATE1B_REMAINING_SEQUENCE.md).
+
+| # | Requirement | State |
+|---|---|---|
+| 1 | Every area ruled and recorded | **Done** for R01–R12. Final visuals approved: V1 (NV1), V2 (HV1), V3–V11 |
+| 2 | D4, D5, D6 dispositions | **Done** (ruled 2026-12-18) |
+| 3 | R02 Home visual approval | **Approved with refinements** (HV1). **HR1–HR3 still open:** UPS Center editorial personality, repetitive dividers, wide-screen reading widths. LV1 and NV1-Q2 now define UPS Center's identity, so HR1 can draw on them |
+| 4 | Stage 1 design validation per area | **Mostly done:** every area study reflects its rulings, labels real, Sample and Provisional data, and lists unresolved items; the private review environment is HTTPS and opens on a phone. **Gaps:** most area studies show only some frames in all three themes, and draw 1440 and 2560 only in the shell study; the studies are static, not interactive journeys |
+| 5 | P5 whole-product consistency review | **Area by area: done.** The consistent whole still needs one final pass and approval once NV1-T is decided and HR1–HR3 are applied |
+| 6 | Acceptance checklists recorded as specifications | **Done**, with the additions from SV1, PV1, RV1, LV1, UV1 and NV1 (SA, PA, RA, LA, UA, NA rows) |
+| 7 | Parking lot classified | **Needs an update** for P62 (SV1-Q5, deferred) and P63 (practice participation, staged) |
+| 8 | V12 franchise identity presentation | **Waiting on Identity Studio** (#1761, P61): approved artwork and theme variants for all twelve franchises. Fallback initials until then |
+| 9 | R17 Gate 1B as a whole | **Not yet presented** |
+
+**Decisions still open (one at a time):**
+1. NV1-T, the owner indicator's name.
+2. The commissioner header at 1024 px in the worst case (125 px over).
+3. Two LV1 follow-ups: whether to hide two offensive historical team names, and the label of the seventh Reports Library category.
+4. Three Rookie Draft details:
+   - whether draft availability is an event status;
+   - whether an undrafted rookie is Locked;
+   - whether to show 2027 salary ranges before the order is set.
+5. Two carried points: the Market Restricted state, and the Game Day taxi sheet wording ("Held" or "Recorded for commissioner").
+
+**Not part of Gate 1B:**
+- **League-rule items:** RD11, the LG11 tiebreaker review, P17, P31, P32, and the D6 rule part.
+- **SV1-Q5** (deferred, P62).
+- **Gate 1C** (design system, interactive prototype).
+- **Gate 2** (build and Stage 2 validation).
 
 ### A.9 · Remaining area inventory (after Home)
 | # | Area | Approved basis | Outstanding visual refinements | Evidence state | Influence |
