@@ -1,5 +1,7 @@
 # Gate 1C · Checkpoint 2: interactive prototype (UPS Desktop 2.0, #1739)
 
+> **Ruled 2026-12-19 (Keith): APPROVED, subject to corrections C2-Q1 to C2-Q5 (§8).** Checkpoint 3 is authorized once the corrections are verified.
+
 Prepared 2026-12-19 for **ChatGPT's independent assessment**, then Keith's formal ruling. Checkpoint 2 was authorized in the [checkpoint 1 ruling §8](C1_CHECKPOINT1_DESIGN_SYSTEM.md). This is design work only, on simulated data. Nothing is implemented or deployed, and Mobile 2.0 is unchanged. PR #1754 stays an unmerged draft.
 
 The prototype and its evidence are held privately (custodian: the Gate 1B/1C design session) in one consolidated private interactive preview. Its link is in Keith's private project.
@@ -62,3 +64,32 @@ These would be added to the component reference at checkpoint 3, unless the asse
 
 ## 7. Decision requested (after the assessment)
 **Checkpoint 2:** approve the six journeys, approve them with changes, or list fixes. Checkpoint 3 follows: accessibility, responsive validation, the Mobile alignment plan, the Gate 2 handoff, and V12 integration when available.
+
+## 8. Ruling (Keith, 2026-12-19): approved with corrections C2-Q1 to C2-Q5
+
+ChatGPT supports the direction, but passing automated tests doesn't prove the right league rules are being tested. These corrections are mandatory.
+
+| # | Ruling | What it requires |
+|---|---|---|
+| **C2-Q1** | **Rookie Draft eligibility.** Round 6 permits defensive players, kickers and punters. This enforces an existing ruling (Conflict 5 and RD4, Keith 2026-12-16), not a new league-rule decision | **Prototype:** correct the eligibility engine, the wording, the sample draft history and the test fixtures. **Demonstrate:** a successful selection for each eligible category, and rejection of offensive positions. **Unverifiable eligibility:** blocks the selection. **Kept:** selection and contract application stay separate; no automatic live pick or enforced countdown without league authorization. **Canon:** it still reads IDP-only; the correction is routed to TEST ENV |
+| **C2-Q2** | **Front Office financial accuracy** (R03 is not reopened) | **Reconcile** against salary guarantees, penalty timing, IR treatment and roster restrictions. **Investigate** how the December release scenario splits dead money between 2026 and 2027, and whether the 27-player minimum applies at that point in the calendar. **Distinguish** prohibited transactions from permitted ones that leave a roster shortfall to resolve. **Commissioner exceptions:** confirm each is backed by an approved rule, with no invented hardship or approval process. **Expected outcomes:** calculated independently. **Amounts:** a confirmed $0 shows as $0, and zero is never substituted for an unknown. **Kept:** revalidation at execution, direct owner execution, and previews separate from confirmed outcomes |
+| **C2-Q3** | **Auction status labels and bid validation** (R08 and AV1 kept) | **Shared labels:** Leading (holds the highest bid), Outbid (another franchise does), Bid placed (submission received and confirmed), Not confirmed (outcome unverified), Won (auction closed, acquisition confirmed). Submission status stays distinct from auction position. **Visibility:** public current bids for everyone; private proxy maximums for the bidding owner only, commissioner included. **Spending power** includes committed proxy maximums and reserves. **Confirmed unsuccessful bids** release their commitments. **Revalidated at submission:** increment, eligibility, spending power and closing time. **Never:** automatic resubmission of an unconfirmed bid, or an estimated maximum shown as guaranteed purchasing power |
+| **C2-Q4** | **Commissioner privacy and session recovery** | **Shared label:** Withheld (intentionally protected), distinct from Not available and Not verified. **Commissioner:** seamless access from Keith's franchise session, subject to verified authorization; reason and a confirmed access-history record first; fail closed. Protected data is never sent to the commissioner interface just to be hidden, and there's no indirect disclosure through counts, derived values or logs. **Session recovery:** work goes back only to the same verified individual (not co-owners, other owners or commissioners). Before submission, pricing, eligibility, rules and deadlines are revalidated and changes during the expiry are shown. Restored work is never auto-submitted. Retention and expiry go to the authentication review. **Limit:** the prototype is not proof of production security |
+| **C2-Q5** | **Evidence standards and checkpoint 3 scope** | **Checkpoint 3 covers:** keyboard and focus, screen reader, 200% zoom, five widths, real Safari and mobile browsers, rendered contrast in three themes, the corrected rule and financial scenarios, self-hosted licensed Barlow, the Mobile 2.0 alignment plan (no changes), V12, authentication, server enforcement, TEST ENV dependencies, and the Gate 2 handoff. **Ribbon:** investigate the ribbon overlapping content in PDF captures (export or interface defect). **Four evidence levels:** (1) specified or shown in a design; (2) demonstrated in the simulated prototype; (3) independently validated; (4) verified against production-connected behavior in an authorized test environment. Nothing passes on simulated evidence |
+
+**Closure requirements for checkpoint 2:**
+1. Record the rulings.
+2. Reconcile the affected journeys against the full decision record.
+3. Apply the targeted corrections.
+4. Add regression tests.
+5. Rerun the tests with no regressions.
+6. Update the design system, components, acceptance register and preview.
+7. Document every remaining limitation.
+8. Provide before-and-after evidence.
+
+No new visual exploration.
+
+**Checkpoint 3** is authorized after the corrections are verified, with a comprehensive Gate 1C readiness assessment. Every outstanding item needs an owner, an acceptance criterion and an approval gate.
+
+**Not authorized:** production implementation, live transactions, Mobile 2.0 changes, merging PR #1754, deployment, Gate 2, and closing Gate 1C without V12 approval.
+
