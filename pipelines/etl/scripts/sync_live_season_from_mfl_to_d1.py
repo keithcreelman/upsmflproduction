@@ -579,6 +579,30 @@ def build_sql(table, cols, rows, pk_cols):
     return "\n".join(parts) + "\n"
 
 
+def keep_recorded_owner(sql_text):
+    """The src_franchises write from build_sql, changed to keep the season's recorded owner.
+
+    owner_map holds a PRIOR season's owners (fetch_owner_map), and build_sql deletes the season and
+    re-inserts, so unchanged this would rewrite the active season's owner with last year's after any
+    takeover. Canon docs/league_context_v1.md §D.2: the season-record owner is the auction-of-record
+    owner and a takeover never rewrites it. So: no season DELETE, and owner_name only fills a blank
+    (the nightly sync_config_to_d1.py records the owner from MFL). Raises if build_sql's shape changed,
+    so a changed writer can never fall back to overwriting."""
+    if not sql_text:
+        return sql_text
+    delete = "DELETE FROM src_franchises WHERE season = "
+    lines = sql_text.splitlines()
+    if not lines[0].startswith(delete):
+        raise RuntimeError("src_franchises SQL no longer starts with its season DELETE; owner guard not applied")
+    body = "\n".join(lines[1:])
+    plain = "owner_name = excluded.owner_name"
+    guarded = ("owner_name = CASE WHEN TRIM(COALESCE(src_franchises.owner_name, '')) = '' "
+               "THEN excluded.owner_name ELSE src_franchises.owner_name END")
+    if body.count(plain) != len(lines) - 1:
+        raise RuntimeError("src_franchises SQL owner_name update not found on every row; owner guard not applied")
+    return body.replace(plain, guarded) + "\n"
+
+
 def per_player_write_plan(season, player_rows, adddrop_rows, trade_rows):
     """[(label, sql)] for the per-player tables THIS script owns, in write
     order. src_weekly is deliberately absent -- it belongs to
@@ -785,7 +809,7 @@ def main():
         return 0
 
     print("\nWriting to D1 (remote)...")
-    d1_execute_file(build_sql("src_franchises", FRANCHISES_COLS, franchises_rows, ["season", "franchise_id"]), "src_franchises")
+    d1_execute_file(keep_recorded_owner(build_sql("src_franchises", FRANCHISES_COLS, franchises_rows, ["season", "franchise_id"])), "src_franchises")
     d1_execute_file(build_sql("src_schedule", SCHEDULE_COLS, schedule_rows, ["season", "week", "franchise_id", "opponent_franchise_id"]), "src_schedule")
     d1_execute_file(build_sql("src_franchise_weekly_score", WEEKLY_SCORE_COLS, weekly_score_rows, ["season", "week", "franchise_id"]), "src_franchise_weekly_score")
     d1_execute_file(build_sql("src_standings", STANDINGS_COLS, standings_rows, ["season", "franchise_id"]), "src_standings")
