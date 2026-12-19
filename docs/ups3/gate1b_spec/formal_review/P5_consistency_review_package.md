@@ -1548,6 +1548,59 @@ The study was reconciled against LV1 and LV1-Q1..Q4 first: 17 rows were added to
 
 **Closed:** the V10 League, UPS Center and History final visual review. **Next:** V11 Utilities and Commissioner, reconciled first.
 
+### A.17 · V11 Utilities and Commissioner: reconciled, then presented (2026-12-19)
+**Reconciliation.** Done before any frame was redrawn: 143 approved items. The sources were R11 UT1–UT11 with P55 (E1–E6), and the cross-area rulings that touch utilities and the commissioner: R01 utility bar, R02 Needs You, R03 commissioner "view as", R08 AU8, R09 RD2 Console, R10 LG5 and privacy, CR1–CR12, VD1–VD3-F, PV1 (no private data exposed when switching franchises), RV1 (rehearsal vs live) and LV1 (Reports Library metadata).
+
+**Before:** 9 conform · 14 regressions · 69 omissions · 41 partial · 10 not shown (behavior only).
+
+**Corrected (main):**
+- The commissioner workspace uses the eight-section map. All ten of today's commissioner tools have a home, and none is dropped.
+- Search results respect what each viewer may see.
+- The rulebook visually separates the official rule, explanation, worked example, earlier versions and proposals.
+- A read-only list of open proposals and decided changes.
+- Settings: Notifications, Appearance ("Match my device" by default) and Privacy.
+- Commissioner "view as" is read-only. Private owner items are withheld, and the visit is recorded in the audit history.
+- The live and rehearsal draft consoles are unmistakably different.
+- **Fallbacks:** none removed or introduced. Today's MFL identity switch stays in the commissioner's account menu until a replacement is proven.
+
+**Frames:** 18, plus Light, High Contrast, 1024 and 1920 variants:
+1. Search typeahead
+2. Search results
+3. Rulebook
+4. Proposals and changes
+5. Where did everything go?
+6. Settings: notifications
+7. Settings: appearance
+8. Settings: privacy
+9. First-visit welcome
+10. Account menu and sign-in
+11. Commissioner overview
+12. The eight-section map
+13. Transactions and repairs
+14. A fine excuse with its audit history
+15. Viewing as a franchise
+16. Seasonal events
+17. Communications and system health
+18. States
+
+**Data:**
+- rulebook v16 from main (Dec 18);
+- MFL rosters, players and league, read Fri Dec 18, 1:53 PM ET;
+- today's commissioner page from main.
+
+**Not verified:**
+- live Discord routing, safety switches and data health;
+- whether seamless commissioner sign-in is feasible (TEST ENV authentication review);
+- measured contrast;
+- the 1440 and 2560 widths;
+- real Safari;
+- owner names (withheld);
+- vote dates.
+
+| # | Decision | Recommendation | Status |
+|---|---|---|---|
+| **UV1** | Final visual approval of Utilities and Commissioner (V11) | Approve; the open points go one at a time | **Presented 2026-12-19** |
+
 ### A.9 · Remaining area inventory (after Home)
 | # | Area | Approved basis | Outstanding visual refinements | Evidence state | Influence |
 |---|---|---|---|---|---|
