@@ -1,0 +1,21 @@
+window,pos,players,short_of_n,with_zero_opp_game,with_gap,window_spans_missed_nfl_weeks,no_paired_game,xfp_ppg_moves_1pt_mat1_vs_zero,xfp_ppg_moves_3pt
+last 2 played,QB,54,4,2,0,9,1,0,0
+last 2 played,RB,86,2,14,0,19,7,4,1
+last 2 played,WR,109,1,14,0,16,4,6,4
+last 2 played,TE,48,1,7,0,9,3,4,1
+last 2 played,all,297,8,37,0,53,15,14,6
+last 4 played,QB,54,9,3,0,24,1,1,1
+last 4 played,RB,86,4,18,0,42,3,9,2
+last 4 played,WR,109,4,17,0,41,3,7,3
+last 4 played,TE,48,3,11,0,21,3,6,0
+last 4 played,all,297,20,49,0,128,10,23,6
+last 6 played,QB,54,23,4,0,30,1,2,1
+last 6 played,RB,86,10,19,0,53,1,11,1
+last 6 played,WR,109,11,22,0,63,2,14,4
+last 6 played,TE,48,3,14,0,30,2,10,2
+last 6 played,all,297,47,59,0,176,6,37,8
+season,QB,54,0,4,0,39,1,2,1
+season,RB,86,0,24,0,74,1,14,1
+season,WR,109,0,33,0,95,1,14,2
+season,TE,48,0,19,0,44,2,9,0
+season,all,297,0,80,0,252,5,39,4

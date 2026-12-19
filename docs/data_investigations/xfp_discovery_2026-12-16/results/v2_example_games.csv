@@ -1,0 +1,52 @@
+player,pos,week,date,opp,Car,RushYd,RushTD,Tgt,Rec,RecYd,RecTD,official,modeled_actual,xfp,coverage,evidence,xfp_if_scored_as_nflverse_pos,Att,Cmp,PassYd,PassTD,INT,AirYd
+"Johnson, Roschon",RB,1,2026-09-13,@CAR,0,0,0,0,0,0,0,2.0,0.0,0.0,zero_opportunity_confirmed,"gamebook snaps off 0 st 21; no pass, carry or target",0.0,,,,,,
+"Johnson, Roschon",RB,2,2026-09-20,MIN,0,0,0,0,0,0,0,0.0,0.0,0.0,zero_opportunity_confirmed,"gamebook snaps off 1 st 13; no pass, carry or target",0.0,,,,,,
+"Johnson, Roschon",RB,3,2026-09-28,PHI,0,0,0,0,0,0,0,0.0,0.0,0.0,zero_opportunity_confirmed,"gamebook snaps off 0 st 13; no pass, carry or target",0.0,,,,,,
+"Johnson, Roschon",RB,4,2026-10-04,NYJ,4,16,0,1,1,7,0,4.5,3.5,4.4,paired,"off snaps 10, st snaps 14",4.4,,,,,,
+"Johnson, Roschon",RB,5,2026-10-11,@GB,5,6,0,7,5,34,0,9.6,8.6,13.3,paired,"off snaps 27, st snaps 0",13.3,,,,,,
+"Johnson, Roschon",RB,6,2026-10-18,@ATL,13,51,1,2,2,22,0,14.9,15.7,11.3,paired,"off snaps 31, st snaps 0",11.3,,,,,,
+"Johnson, Roschon",RB,7,2026-10-22,NE,2,13,0,0,0,0,0,1.3,1.3,1.2,paired,"off snaps 10, st snaps 1",1.2,,,,,,
+"Johnson, Roschon",RB,8,2026-11-02,@SEA,5,17,0,1,1,11,0,4.0,4.0,6.1,paired,"off snaps 14, st snaps 0",6.1,,,,,,
+"Johnson, Roschon",RB,9,2026-11-08,TB,0,0,0,0,0,0,0,1.0,0.0,0.0,zero_opportunity_confirmed,"gamebook snaps off 0 st 7; no pass, carry or target",0.0,,,,,,
+"Johnson, Roschon",RB,11,2026-11-22,NO,0,0,0,0,0,0,0,0.0,0.0,0.0,zero_opportunity_confirmed,"gamebook snaps off 0 st 1; no pass, carry or target",0.0,,,,,,
+"Johnson, Roschon",RB,13,2026-12-06,JAX,0,0,0,0,0,0,0,0.5,0.0,0.0,zero_opportunity_confirmed,"gamebook snaps off 0 st 21; no pass, carry or target",0.0,,,,,,
+"Johnson, Roschon",RB,14,2026-12-13,@MIA,0,0,0,0,0,0,0,0.0,0.0,0.0,zero_opportunity_confirmed,"gamebook snaps off 2 st 17; no pass, carry or target",0.0,,,,,,
+"Young, Bryce",QB,1,2026-09-13,CHI,2,10,1,,,,,42.2,41.0,27.0,paired,"off snaps 61, st snaps 0",27.0,37,23,361,3,1,
+"Young, Bryce",QB,2,2026-09-20,@ATL,1,6,0,,,,,31.2,32.7,47.4,paired,"off snaps 62, st snaps 0",47.4,36,23,287,3,0,
+"Young, Bryce",QB,3,2026-09-27,@CLE,0,0,0,,,,,16.1,19.0,26.9,paired,"off snaps 77, st snaps 0",26.9,48,26,291,1,1,
+"Young, Bryce",QB,4,2026-10-04,DET,3,3,0,,,,,29.0,29.1,27.1,paired,"off snaps 75, st snaps 0",27.1,41,29,329,2,0,
+"Young, Bryce",QB,6,2026-10-18,@PHI,3,6,0,,,,,25.2,26.0,25.5,paired,"off snaps 79, st snaps 0",25.5,39,20,281,2,0,
+"Young, Bryce",QB,7,2026-10-25,TB,1,9,0,,,,,2.6,10.8,15.1,paired,"off snaps 43, st snaps 0",15.1,27,14,163,1,2,
+"Young, Bryce",QB,8,2026-10-29,@GB,0,0,0,,,,,12.1,14.3,17.8,paired,"off snaps 73, st snaps 0",17.8,41,23,208,1,1,
+"Young, Bryce",QB,9,2026-11-08,DEN,1,13,0,,,,,28.2,32.1,27.0,paired,"off snaps 66, st snaps 0",27.0,39,28,276,3,1,
+"Young, Bryce",QB,10,2026-11-15,@NO,1,1,0,,,,,8.3,9.7,27.4,paired,"off snaps 70, st snaps 0",27.4,30,17,200,0,0,
+"Young, Bryce",QB,11,2026-11-22,BAL,2,-2,0,,,,,20.1,22.4,22.8,paired,"off snaps 71, st snaps 0",22.8,30,22,254,2,1,
+"Young, Bryce",QB,12,2026-11-30,@TB,0,0,0,,,,,27.5,27.0,20.2,paired,"off snaps 61, st snaps 0",20.2,29,22,304,2,0,
+"Young, Bryce",QB,13,2026-12-06,@MIN,0,0,0,,,,,24.7,27.2,23.3,paired,"off snaps 58, st snaps 0",23.3,38,23,255,2,0,
+"Young, Bryce",QB,14,2026-12-13,NO,3,-3,0,,,,,39.1,39.0,19.2,paired,"off snaps 76, st snaps 0",19.2,30,23,312,4,0,
+"Laube, Dylan",RB,1,2026-09-13,MIA,0,0,0,0,0,0,0,3.4,0.0,0.0,zero_opportunity_confirmed,"gamebook snaps off 10 st 20; no pass, carry or target",0.0,,,,,,
+"Laube, Dylan",RB,2,2026-09-20,@LAC,0,0,0,0,0,0,0,0.9,0.0,0.0,zero_opportunity_confirmed,"gamebook snaps off 8 st 23; no pass, carry or target",0.0,,,,,,
+"Laube, Dylan",RB,3,2026-09-27,@NO,0,0,0,0,0,0,0,-0.8,0.0,0.0,zero_opportunity_confirmed,"gamebook snaps off 4 st 22; no pass, carry or target",0.0,,,,,,
+"Laube, Dylan",RB,4,2026-10-04,KC,0,0,0,0,0,0,0,1.9,0.0,0.0,zero_opportunity_confirmed,"gamebook snaps off 7 st 26; no pass, carry or target",0.0,,,,,,
+"Laube, Dylan",RB,5,2026-10-11,@NE,4,9,1,3,3,16,0,13.0,11.3,8.1,paired,"off snaps 23, st snaps 25",8.1,,,,,,
+"Laube, Dylan",RB,6,2026-10-18,BUF,1,0,0,1,1,-1,0,2.1,0.7,1.6,paired,"off snaps 5, st snaps 26",1.6,,,,,,
+"Laube, Dylan",RB,7,2026-10-25,LA,0,0,0,0,0,0,0,2.5,0.0,0.0,zero_opportunity_confirmed,"gamebook snaps off 0 st 22; no pass, carry or target",0.0,,,,,,
+"Laube, Dylan",RB,8,2026-11-01,@NYJ,0,0,0,0,0,0,0,11.6,0.0,0.0,zero_opportunity_confirmed,"gamebook snaps off 1 st 26; no pass, carry or target",0.0,,,,,,
+"Laube, Dylan",RB,9,2026-11-08,@SF,0,0,0,0,0,0,0,5.4,0.0,0.0,zero_opportunity_confirmed,"gamebook snaps off 1 st 18; no pass, carry or target",0.0,,,,,,
+"Laube, Dylan",RB,10,2026-11-15,SEA,0,0,0,0,0,0,0,1.2,0.0,0.0,zero_opportunity_confirmed,"gamebook snaps off 0 st 22; no pass, carry or target",0.0,,,,,,
+"Laube, Dylan",RB,11,2026-11-22,@DEN,0,0,0,0,0,0,0,4.1,0.0,0.0,zero_opportunity_confirmed,"gamebook snaps off 0 st 29; no pass, carry or target",0.0,,,,,,
+"Laube, Dylan",RB,12,2026-11-29,@CLE,0,0,0,0,0,0,0,2.6,0.0,0.0,zero_opportunity_confirmed,"gamebook snaps off 6 st 24; no pass, carry or target",0.0,,,,,,
+"Laube, Dylan",RB,14,2026-12-13,LAC,1,2,0,1,1,6,0,4.7,2.0,2.0,paired,"off snaps 17, st snaps 20",2.0,,,,,,
+"Heyward, Connor",TE,1,2026-09-13,MIA,1,1,,0,0,0,0,0.3,0.3,0.4,paired,"off snaps 32, st snaps 8",0.4,,,,,,0
+"Heyward, Connor",TE,2,2026-09-20,@LAC,1,1,,0,0,0,0,0.3,0.3,0.5,paired,"off snaps 19, st snaps 12",0.5,,,,,,0
+"Heyward, Connor",TE,3,2026-09-27,@NO,0,0,,0,0,0,0,0.0,0.0,0.0,zero_opportunity_confirmed,"gamebook snaps off 19 st 10; no pass, carry or target",0.0,,,,,,0
+"Heyward, Connor",TE,4,2026-10-04,KC,2,-4,,1,1,9,0,3.2,2.2,2.9,paired,"off snaps 19, st snaps 13",2.4,,,,,,1
+"Heyward, Connor",TE,5,2026-10-11,@NE,0,0,,0,0,0,0,0.5,0.0,0.0,zero_opportunity_confirmed,"gamebook snaps off 13 st 12; no pass, carry or target",0.0,,,,,,0
+"Heyward, Connor",TE,6,2026-10-18,BUF,0,0,,0,0,0,0,0.0,0.0,0.0,zero_opportunity_confirmed,"gamebook snaps off 13 st 13; no pass, carry or target",0.0,,,,,,0
+"Heyward, Connor",TE,7,2026-10-25,LA,0,0,,1,1,13,0,3.5,3.0,2.2,paired,"off snaps 7, st snaps 12",1.6,,,,,,-3
+"Heyward, Connor",TE,8,2026-11-01,@NYJ,1,0,,0,0,0,0,0.0,0.0,0.4,paired,"off snaps 21, st snaps 11",0.4,,,,,,0
+"Heyward, Connor",TE,9,2026-11-08,@SF,0,0,,0,0,0,0,0.0,0.0,0.0,zero_opportunity_confirmed,"gamebook snaps off 11 st 12; no pass, carry or target",0.0,,,,,,0
+"Heyward, Connor",TE,10,2026-11-15,SEA,0,0,,2,2,6,0,4.6,3.6,4.3,paired,"off snaps 16, st snaps 18",3.1,,,,,,-5
+"Heyward, Connor",TE,11,2026-11-22,@DEN,0,0,,0,0,0,0,0.5,0.0,0.0,zero_opportunity_confirmed,"gamebook snaps off 10 st 21; no pass, carry or target",0.0,,,,,,0
+"Heyward, Connor",TE,12,2026-11-29,@CLE,1,2,,2,1,8,0,3.5,2.5,4.1,paired,"off snaps 14, st snaps 18",3.1,,,,,,4
+"Heyward, Connor",TE,14,2026-12-13,LAC,0,0,,1,1,7,0,2.4,2.4,2.0,paired,"off snaps 15, st snaps 15",1.4,,,,,,-1

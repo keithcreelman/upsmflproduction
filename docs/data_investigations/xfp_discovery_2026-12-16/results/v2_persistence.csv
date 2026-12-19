@@ -1,0 +1,21 @@
+metric,pos,players_split,full_season_reliability,player_pairs_yoy,year_over_year_r
+Over Expectations per game,QB,175,0.03,104,0.27
+Over Expectations per game,RB,572,0.04,325,0.17
+Over Expectations per game,WR,847,0.16,492,0.14
+Over Expectations per game,TE,520,0.17,315,0.3
+  touchdown part,QB,175,-0.14,104,0.28
+  touchdown part,RB,572,-0.11,325,0.01
+  touchdown part,WR,847,-0.11,492,-0.01
+  touchdown part,TE,520,0.1,315,0.14
+  non-touchdown part,QB,175,0.24,104,0.08
+  non-touchdown part,RB,572,0.19,325,0.14
+  non-touchdown part,WR,847,0.28,492,0.21
+  non-touchdown part,TE,520,0.23,315,0.32
+xFP per game,QB,175,0.86,104,0.5
+xFP per game,RB,572,0.96,325,0.81
+xFP per game,WR,847,0.96,492,0.83
+xFP per game,TE,520,0.96,315,0.84
+modeled actual per game,QB,175,0.82,104,0.42
+modeled actual per game,RB,572,0.94,325,0.79
+modeled actual per game,WR,847,0.93,492,0.8
+modeled actual per game,TE,520,0.93,315,0.82
