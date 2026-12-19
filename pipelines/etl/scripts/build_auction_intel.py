@@ -6,11 +6,12 @@ The spring `TagOrExpiredRookie` auctions (Apr-Jun) are a different event and are
 excluded — the War Room is about the July/Aug free-agent auction.
 
 Reads the per-bid `transactions_auction` table (every FA AUCTION bid event,
-2014-2025, ET timestamps + proxy forcing/leader IDs) and produces two CANON files:
+2014-2025, ET timestamps + proxy forcing/leader IDs) and produces two local files
+in OUT_DIR (git-ignored; these outputs are not committed):
 
-  docs/auction/data/bids_enriched.csv   one row per bid + derived fields
-  docs/auction/data/auction_intel.json  per-owner behavioural profiles per era
-                                        + league summary + position thresholds
+  bids_enriched.csv   one row per bid + derived fields
+  auction_intel.json  per-owner behavioural profiles per era
+                      + league summary + position thresholds
 
 MFL proxy-auction semantics (verified against real lots):
   - Each lot is a sequence of bid events ordered by `bid_sequence`.
@@ -41,7 +42,9 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
 ARCHIVE_GZ = REPO / "data" / "db-archives" / "mfl_database_2026-06-05.db.gz"
-OUT_DIR = REPO / "docs" / "auction" / "data"
+# Local-only output (pipelines/etl/data/ is git-ignored). Do not point this at a
+# tracked folder: the outputs are not published.
+OUT_DIR = REPO / "pipelines" / "etl" / "data" / "private" / "auction"
 
 LOCK_WINDOW_H = 24.0          # FA Auction proxy lock window (§A2)
 POST_WIN_WINDOW_H = 8.0       # "after they win, they pounce within N hours"
@@ -139,7 +142,7 @@ def push_d1(intel: dict) -> None:
             }
         except Exception as e:
             print(f"  (scouting load failed: {e})", file=sys.stderr)
-    doc_path = REPO / "docs" / "auction" / "analysis_v6_war_room.md"
+    doc_path = OUT_DIR / "analysis_v6_war_room.md"
     if doc_path.exists():
         payload["doc_md"] = doc_path.read_text()
     blob = json.dumps(payload).replace("'", "''")
