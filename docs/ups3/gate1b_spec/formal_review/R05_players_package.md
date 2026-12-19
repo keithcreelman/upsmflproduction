@@ -327,8 +327,8 @@ PV1 and PV1-Q1..Q5 are fully approved. Record: [P5 §A.14a](P5_consistency_revie
 | PA11 | Recorded MFL contract data is preserved; an independently derived contract that disagrees is flagged, not silently corrected | PV1-Q2 |
 | PA12 | The original contract structure and the remaining salary schedule are shown as separate facts | PV1-Q2 |
 | PA13 | One authoritative contract record serves every destination | PV1-Q2 |
-| PA14 | Expected-return dates are labeled confirmed, estimate, unconfirmed MFL date, known placeholder or unavailable, with source and date | PV1-Q3 |
+| PA14 | Expected-return dates are labeled confirmed, estimate, through season end (MFL estimate, original MFL date kept, end date from the season's calendar), unconfirmed MFL date or unavailable, with source and date. Injury, retirement, roster and lineup eligibility are separate statuses | PV1-Q3; follow-up 2026-12-19 |
 | PA15 | A passed expected-return date never implies a healthy player | PV1-Q3 |
 | PA16 | Injury designation, UPS roster status and lineup eligibility are separate fields | PV1-Q3 |
 | PA17 | Practice participation (full, limited, did not practice, missing report) appears only from an authorized source, with source and date, and never implies availability (staged, P63) | PV1-Q4 |
-| PA18 | Stat corrections use the one shared record with four types and the full audit fields; latest verified figures display normally; history is reachable from the Game Log and the reporting catalog | PV1-Q5, SV1-Q6 |
+| PA18 | Stat corrections use the one shared record, classified official scoring correction (independently confirmed), MFL score updated, MFL score added or UPS data correction; an observed MFL change is never assumed to be an official NFL correction; full audit fields kept; latest verified figures display normally; history is reachable from the Game Log and the reporting catalog | PV1-Q5, SV1-Q6; follow-up 2026-12-19 |

@@ -1228,6 +1228,28 @@ The study was reconciled against PV1 and PV1-Q1..Q5 first: 27 rows were added to
 
 **Closed:** the V5 Players final visual review. **Next:** V9 Rookie Draft, reconciled first.
 
+### A.14c · PV1 follow-up rulings (Keith, 2026-12-19): both fully approved
+These resolve the two readings §A.14b asked Keith to confirm. The Players visual review stays closed; neither clarification needs another visual approval.
+
+**1. Expected-return dates: "Through season end".**
+- MFL's February 15 date represents the end-of-season timeframe. Display **Through season end**, not a specific return date, "Unknown" or "Known placeholder".
+- Identify it as an MFL estimate, and keep the original MFL date.
+- Never imply a confirmed return date.
+- Use the applicable season's calendar; February 15 is not hard-coded.
+- Injury, retirement, roster and lineup eligibility stay separate statuses.
+- **Supersedes** the "known placeholder" label in §A.14b. The return-date kinds become: confirmed return date · estimate · through season end (MFL estimate) · unconfirmed MFL date · unavailable.
+
+**2. Scoring-correction classifications.**
+- **Official scoring correction:** independently confirmed.
+- **MFL score updated:** an existing MFL score changed.
+- **MFL score added:** a previously missing score appeared.
+- **UPS data correction:** an internal calculation or data issue was corrected.
+- MFL is authoritative for league scoring, but an observed change is never assumed to be an official NFL stat correction.
+- Original and revised values, source, detection date and verified downstream impact are kept.
+- **Supersedes** the four types listed in §A.14a (PV1-Q5) and the classifications in §A.14b. The 14 changed Week 14 scores are "MFL score updated"; the 4 added rows are "MFL score added". One definition list serves Statistics (SV1-Q6), Players and the reporting catalog.
+
+**Scope.** Design direction only. No implementation, merge or deployment is authorized.
+
 ### A.15 · V9 Rookie Draft: reconciled, then presented (2026-12-19)
 **Reconciliation.** Done before any frame was redrawn: 133 approved items. The sources were:
 - R09: §0 settled, RD1–RD14, the RD3 Draft Night rulings and Q1–Q6, P52, §5, §7, §8 and §10;
