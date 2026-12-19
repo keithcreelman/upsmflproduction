@@ -1,5 +1,7 @@
 # R17 · Gate 1B readiness assessment (UPS Desktop 2.0, #1739)
 
+> **Ruled 2026-12-19:** Keith approved **Option A**. Gate 1B is **Conditionally Approved — V12 Pending**, incorporating ChatGPT's independent review and refinements ([P5 §A.22](P5_consistency_review_package.md)). This document is kept as the assessment presented.
+
 Prepared 2026-12-19 for **independent review by ChatGPT**, before Keith's formal R17 ruling. **Design and documentation only.** No implementation, merge, deployment or production change is authorized. PR #1754 stays an unmerged draft.
 
 **Evidence behind this assessment:**

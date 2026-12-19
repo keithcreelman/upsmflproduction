@@ -2121,6 +2121,36 @@ All eleven rendered studies were compared against Part A, VD1–VD3, VD3-F and e
 
 **Scope.** No implementation, merge, deployment, production change or new workstream is authorized. PR #1754 stays an unmerged draft.
 
+### A.22 · R17 Gate 1B closure ruling (Keith, 2026-12-19)
+**Ruling: Option A, conditional closure.** ChatGPT's independent review and refinements are incorporated. **Gate 1B is recorded as Conditionally Approved — V12 Pending.** The basis was the [readiness assessment](15_R17_READINESS_ASSESSMENT.md), and the 89 rows are tracked in the [disposition register](14_GATE1B_DISPOSITION_REGISTER.md).
+
+**Reconciliation applied before recording closure** (register rows refined; no visual review reopened):
+
+| Item | Refinement |
+|---|---|
+| XA-2 | "Estimate" is kept for validated win-probability figures (R04 G4). The studies already show win chance as withheld or Not available, so no study change was needed |
+| XA-10 | The Gate 1C interactive prototype covers simulated draft-pick submission, auction bidding, Front Office direct execution, Alerts, commissioner franchise viewing and session-expiry recovery |
+| XA-15 | The legacy Roster Workbench is explicitly included in the retirement safeguards |
+| XA-21 | No unapproved automatic picks in live production; isolated testing, mock drafts and commissioner rehearsals are kept |
+| XA-7, XA-18 | Presentation is standardized without rewriting historical source records, inventing missing player identities or suppressing unresolved financial entries |
+| P12, P30 | The full authentication, public-access and private-data safeguards are kept; unapproved public datasets stay withheld |
+| LG11 | Kept as a separate evidence-based tiebreaker review, without presuming it needs a league vote. Owner: Keith |
+
+**What closure preserves:** every approved functional requirement, visual standard, acceptance criterion and outstanding dependency. Routed requirements are **not** completed by this closure; they stay open with their owners.
+
+**Mandatory V12 condition.** Coordinated with the existing Identity Studio workstream (#1761); no parallel identity system. V12 must demonstrate:
+- all twelve approved franchise identities;
+- appropriate presentation in Dark, Light and High Contrast;
+- consistent use throughout Desktop 2.0 and the shared components;
+- preserved artwork authority and privacy rules;
+- appropriate fallbacks where necessary.
+
+Placeholder initials are not final artwork approval. V12 needs its own formal review and approval before the condition clears and Gate 1C is finalized.
+
+**Next:** the [Gate 1C proposal](16_GATE1C_PROPOSAL.md) goes to ChatGPT for independent assessment, then to Keith for authorization.
+
+**Not authorized:** Gate 2, production changes, deployment, merging, Mobile 2.0 changes and new workstreams. PR #1754 stays an unmerged draft.
+
 ### A.9 · Remaining area inventory (after Home)
 | # | Area | Approved basis | Outstanding visual refinements | Evidence state | Influence |
 |---|---|---|---|---|---|

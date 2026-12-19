@@ -1,5 +1,7 @@
 # Gate 1B disposition register: final (UPS Desktop 2.0, #1739)
 
+**Status at R17 (Keith, 2026-12-19):** Gate 1B is **Conditionally Approved — V12 Pending**. ChatGPT's refinements are applied to XA-2, 7, 10, 15, 18 and 21, IV-29, IV-31 and LR-03. Routed rows stay open with their owners: conditional closure does not mark them complete.
+
 The working copy of this register stays private. Frame references point to private design studies.
 
 Independent read-only re-check, 2026-12-19, of the 89-row register after the design-deficiency fixes. It is based on:
@@ -39,7 +41,7 @@ Frame references ("f") use each study's own frame numbers. No study, repository 
 | DD-16 | Money formats per R03 V3 | Design deficiency | **Closed.** "$0K" and decimal-K amounts appear 0 times (gone from mk, st and pl). Exact detail figures carry separators | CR-A3; R03 V3 | Gate 1B design session |
 | DD-17 | As-of figures carry a time where same-day events change them | Design deficiency | **Closed for the cited case.** home f1 and f2 read "As of Tue Dec 15 · time not recorded", which invents no time. The general pattern continues under DD-09 | CR-A3; HC4; XA-4 | Gate 1B design session |
 | DD-18 | Theme evidence matches the claim | Design deficiency, evidence | **Closed.** Every study exports its primary frame in Dark, Light and High Contrast at 1024, 1280, 1440, 1920 and 2560, plus at least two key frames in 3 themes at 1024 and 1920 (27–48 coverage shots per study), with PDF appendices | T-F1; CR-A15 | Gate 1B design session |
-| DD-19 | Final approval of the consistent whole, then R17 Gate 1B as a whole | Decision | **Open.** Present after the DD-04, DD-09, DD-10 and DD-15 residuals and the DA-03 redraw are fixed, with V12 as an explicit open dependency (IS-01) | 12 §3.1 items 4–7; T-F1 | Keith |
+| DD-19 | Final approval of the consistent whole, then R17 Gate 1B as a whole | Decision | **Ruled 2026-12-19 (R17): Gate 1B Conditionally Approved — V12 Pending.** Present after the DD-04, DD-09, DD-10 and DD-15 residuals and the DA-03 redraw are fixed, with V12 as an explicit open dependency (IS-01) | 12 §3.1 items 4–7; T-F1 | Keith |
 
 ## B. Identity Studio (explicit open dependency)
 
@@ -81,9 +83,9 @@ Frame references ("f") use each study's own frame numbers. No study, repository 
 | IV-26 | P15 cap-check enforcement period and canon §6.A1 wording | Implementation | Routed | R03 Q rows; XA-14 | TEST ENV |
 | IV-27 | Acceptance checklists (P14, P34, P40, P47, P48, P51, P52, P53, P55, P58, P60) | Implementation | Routed: every M item at Gate 2 | Each checklist | Gate 2 build |
 | IV-28 | Retirements: Options widget, Become toggle, legacy Workbench (P26), usage counter | Implementation | Routed; each needs its own release go | P26 assessment; XA-15 | Gate 2 build |
-| IV-29 | P30 privacy gate for server-stored plans | Implementation | Routed, before server storage is proposed | UA4; XA-16 | TEST ENV |
+| IV-29 | P30 privacy gate for server-stored plans | Implementation | Routed, before server storage is proposed. **R17: the full authentication and private-data safeguards are preserved** | UA4; XA-16 | TEST ENV |
 | IV-30 | P42 individual owner identity and co-owner authorization | Implementation | Routed: investigation | XA-17 | TEST ENV |
-| IV-31 | P12 public-access boundaries for signed-out Home and datasets | Implementation / ruling | Open ruling. home f7 now reads "which datasets may be public is not yet decided" (P12 code removed) | UA3; SA13 | Keith |
+| IV-31 | P12 public-access boundaries for signed-out Home and datasets | Implementation / ruling | Open ruling. **R17: the full authentication and public-access safeguards are preserved; unapproved public datasets stay withheld until Keith approves them.** home f7 now reads "which datasets may be public is not yet decided" (P12 code removed) | UA3; SA13 | Keith |
 
 ## D. Data dependencies
 
@@ -108,7 +110,7 @@ Frame references ("f") use each study's own frame numbers. No study, repository 
 |---|---|---|---|---|---|
 | LR-01 | RD11 proposed draft clock; automatic queue picks | League-rule decision | Own path: timing evidence and an isolated test, then a vote. rd f17 labels it a proposal | RA6; XA-21 | League vote |
 | LR-02 | GV1-Q5 late-processing lineup review (#1762), default Off | League-rule decision | Own path. gd f5 reads "Off until a league vote" | GD14 | League vote |
-| LR-03 | LG11 evidence review | League-rule decision | Own path | LG11 (R10) | League vote |
+| LR-03 | LG11 evidence-based tiebreaker review | League-rule review | Own path. **R17: a separate evidence-based review; it is not presumed to need a league vote.** The outcome decides whether a vote is needed | LG11 (R10) | Keith |
 | LR-04 | P17: can expired rookie contracts be tagged? | League-rule decision | A canon ruling, prepared from canon and history | XA-22 | Keith |
 | LR-05 | P31 salary-floor reconciliation (five questions) | League-rule decision | Parked; no rule change. fo f5 reads "Rule pending league decision" | XA-23 | Keith |
 | LR-06 | P32 cut-timing wording (Roster Lock vs auction start) | League-rule decision | Reconcile the wording; no engine change | XA-24 | TEST ENV |
@@ -143,26 +145,26 @@ Each is one testable sentence, proposed for the formal review register.
 | ID | Covers | Criterion |
 |---|---|---|
 | XA-1 | DD-04, DD-05 | Owner screens contain no study, review or capture wording ("study", "frame N", "not captured", "this copy", "review copy"). A value that can't be shown reads "Not available", or "Not verified" for eligibility and records, never "unavailable" or "N/A". |
-| XA-2 | DD-06 | Forward projections are labeled "Projected" (with "· MFL" where the source is shown). "Estimate" and "MFL estimate" appear only as injury return-date kinds. |
+| XA-2 | DD-06 | Forward projections are labeled "Projected" (with "· MFL" where the source is shown). **"Estimate" is preserved for validated win-probability figures (R04 G4)**, and "Estimate" or "MFL estimate" also labels injury return dates. Unvalidated win chance stays withheld or "Not available". *(Refined at R17.)* |
 | XA-3 | DD-08 | Internal go-links end in "→". "›" appears only between location-path segments and in pagers, "↗" only on links that leave Desktop 2.0, and "▸" only on disclosures. |
 | XA-4 | DD-09, DD-17 | Title rows read "Updated Ddd Mon D, h:mm AM/PM ET · source". An inline figure that can change within a day reads "source · As of Ddd Mon D, h:mm AM/PM ET", or "As of Ddd Mon D · time not recorded" when no time exists. One capture shows the same time on every page. |
 | XA-5 | DD-11 | Containers, cards and tiles use 3 px corners. Only controls (buttons, inputs, pills, chips) may use larger radii. |
 | XA-6 | DD-14 | NFL teams display NFL standard codes (JAX, LV, NE, NO, SF, KC, TB, GB) on every page. MFL codes appear only on "As recorded by MFL" source lines. |
-| XA-7 | DD-15 | Contract types display as Rookie · Auction · WW · Extension · MYM · Restructure · Tag, with loading or "N years added" as modifiers. Positions display as QB, RB, WR, TE, DL, LB, DB, PK and PN, including inside rule text. Raw MFL values appear only on "As recorded by MFL" lines. |
+| XA-7 | DD-15 | Presentation is standardized: contract types display as Rookie · Auction · WW · Extension · MYM · Restructure · Tag, with loading or "N years added" as modifiers; positions display as QB, RB, WR, TE, DL, LB, DB, PK and PN, including inside rule text. **Standardization never rewrites historical source records.** Raw MFL values appear on "As recorded by MFL" lines. *(Refined at R17.)* |
 | XA-8 | IV-03 | Month abbreviations are three letters ("Sep"), times read "h:mm AM/PM ET", countdowns use one format ("10h 54m"), and "Wk N" appears only under a Week heading. |
 | XA-9 | IV-04 | Win–loss and score records use an en dash ("19–18") on every page. |
-| XA-10 | IV-06 | Before Gate 2 build starts, Keith reviews an interactive prototype of the riskiest journeys: the draft pick submission, an auction bid, Front Office direct execution, and the Alerts panel. |
+| XA-10 | IV-06 | Gate 1C delivers an interactive prototype that Keith reviews before Gate 2 starts. It covers **simulated draft-pick submission, auction bidding, Front Office direct execution, the Alerts panel, commissioner franchise viewing (read-only banner, own identity kept) and session-expiry recovery** (retained private work restored only to the reverified owner). All of it runs on simulated data, with no writes. *(Refined at R17.)* |
 | XA-11 | IV-16 | Searching any legacy MFL page or tool name listed in "Where did everything go?" returns its Desktop 2.0 destination among the first results, subject to the same permissions. |
 | XA-12 | IV-20 | After the Desktop 2.0 header ships, no production page loads the old header measurement snippet. |
 | XA-13 | IV-23 | No signed-in Desktop 2.0 page is released until the TEST ENV authentication review (Doc 6 D1) is complete and every finding is closed or accepted by Keith. |
 | XA-14 | IV-26 | Canon §6.A1 cap-check wording matches the enforcement behavior verified in TEST ENV, including whether MFL refuses a server-written contract over the cap. |
-| XA-15 | IV-28 | Each retirement (Options widget, Become toggle, legacy usage counter) ships only with a replacement map, a rollback path and its own release go from Keith. |
+| XA-15 | IV-28 | Each retirement (the Options widget, the Become toggle, **the legacy Roster Workbench (P26 gate)** and the legacy usage counter) ships only with a replacement map, a rollback path and its own release go from Keith. *(Refined at R17.)* |
 | XA-16 | IV-29 | No owner plan is stored on a server until a privacy review confirms owner-only access, retention and deletion, and Keith approves. |
 | XA-17 | IV-30 | Per-owner permissions are enforced only for an owner identity verified against MFL franchise ownership (co-owners included). Identity is never inferred from a franchise ID. |
-| XA-18 | DA-06 | Adjustments & Penalties shows posted rulings and penalty records from one verified ledger with no "Player Unknown" rows. A missing record reads "Not verified", never "none". |
+| XA-18 | DA-06 | Adjustments & Penalties shows posted rulings and penalty records from one verified ledger, standardized in presentation. **Historical source records are not rewritten, missing player identities are never invented** (an unresolved row reads "Player not identified · Not verified"), and **unresolved financial entries are never suppressed**: they stay visible and labeled. A missing record reads "Not verified", never "none". *(Refined at R17.)* |
 | XA-19 | DA-07 | Every cap, room and roster figure on Home, Front Office, Market and Auctions comes from the one server cap calculation (RR-09). Where it can't answer, the page links to Front Office instead of showing a figure, and #1487 has a recorded resolution before Gate 2 release. |
 | XA-20 | DA-12 | The January 2027 tag window opens on 2027-01-08 on today's process, with no dependency on Desktop 2.0, and RR-03 and RR-05 are resolved or explicitly deferred before that date. |
-| XA-21 | LR-01 | Until a league vote approves automatic queue picks, the draft room shows no auto-pick control and the server makes no automatic pick. |
+| XA-21 | LR-01 | Until a league vote approves automatic queue picks, **live production makes no automatic pick** and the live draft room shows no auto-pick control. Isolated testing, mock drafts and commissioner rehearsals may use automatic picks, and they never affect the live draft or owner-facing markers. *(Refined at R17.)* |
 | XA-22 | LR-04 | Until the P17 canon ruling exists, tag eligibility for an expired rookie contract reads "Not verified" and no tag action is offered for it. |
 | XA-23 | LR-05 | Until Keith rules on the five P31 questions, no salary-floor warning or block beyond current canon is shown, and Front Office reads "Rule pending league decision". |
 | XA-24 | LR-06 | After TEST ENV reconciliation, cut-timing wording (Roster Lock vs auction start) reads identically in canon, Front Office and Rules & Help. |
@@ -192,8 +194,8 @@ Each is one testable sentence, proposed for the formal review register.
 | Gate 1C | 8 (IV-01 to 08) |
 | Gate 2 build | 14 (IV-09 to 12, 20, 27, 28; FE-03, 04, 06, 09, 10, 14, 15) |
 | Backlogs/data owner | 6 (DA-08 to 11; FE-01, 07) |
-| League vote | 3 (LR-01 to 03) |
-| Keith | 9 (DD-19; IV-31; LR-04, 05, 07, 08, 09; FE-11, 12) |
+| League vote | 2 (LR-01, 02) |
+| Keith | 10 (DD-19; IV-31; LR-03, 04, 05, 07, 08, 09; FE-11, 12) |
 
 Total: 18 + 28 + 3 + 8 + 14 + 6 + 3 + 9 = 89.
 
