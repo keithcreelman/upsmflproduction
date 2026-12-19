@@ -1858,7 +1858,7 @@ Home, rehearsal and proxy maximums already conform. No study shows the commissio
 - **Home:** unapproved markers removed; "Your pick" → "On the clock".
 - **Game Day:** "Playoffs" removed from 12 frames; Live only while games are in progress.
 - **Market:** Needs You no longer counts a Questionable starter (12 frames); UX1; UX2.
-- **Auctions:** the standard footer restored; the Commissioner indicator in all 18 frames, since they are viewed as the commissioner's franchise; UX5; UX6; leftover issue numbers removed from three owner frames.
+- **Auctions:** the standard footer restored, plus the approved AU2 Classic MFL backup link, which stays (consistency finding C6); the Commissioner indicator in all 18 frames, since they are viewed as the commissioner's franchise; UX5; UX6; leftover issue numbers removed from three owner frames.
 - **Front Office, Players, Rookie Draft and League:** "Viewing as" banners with a reason and the access-history note (UX3); the header keeps the commissioner's own franchise; "acting as" wording removed.
 - **League:** Calendar and Rules & Help reachable at every width; UX4.
 - **Utilities:** the "0" chip and an extra footer link removed.
@@ -1972,36 +1972,66 @@ This **supersedes the term** "Needs You" (and "Injury alert" and "Outbid alert" 
 
 **Not verified:** Safari, phones, screen readers, measured contrast, signed-in behavior.
 
-### A.19 · What remains before Gate 1B can close (2026-12-19)
-Measured against [12_GATE1B_REMAINING_SEQUENCE.md §3.1](12_GATE1B_REMAINING_SEQUENCE.md).
+### A.19 · What remains before Gate 1B can close (updated 2026-12-19, after NV1-T)
+Measured against [12_GATE1B_REMAINING_SEQUENCE.md §3.1](12_GATE1B_REMAINING_SEQUENCE.md). This supersedes the first version of this section. That version listed HR1–HR3 and NV1-T as open and the theme coverage as partial (consistency findings C4 and C5).
+
+**A. Outstanding design requirements (Gate 1B)**
 
 | # | Requirement | State |
 |---|---|---|
-| 1 | Every area ruled and recorded | **Done** for R01–R12. Final visuals approved: V1 (NV1), V2 (HV1), V3–V11 |
-| 2 | D4, D5, D6 dispositions | **Done** (ruled 2026-12-18) |
-| 3 | R02 Home visual approval | **Approved with refinements** (HV1). **HR1–HR3 still open:** UPS Center editorial personality, repetitive dividers, wide-screen reading widths. LV1 and NV1-Q2 now define UPS Center's identity, so HR1 can draw on them |
-| 4 | Stage 1 design validation per area | **Mostly done:** every area study reflects its rulings, labels real, Sample and Provisional data, and lists unresolved items; the private review environment is HTTPS and opens on a phone. **Gaps:** most area studies show only some frames in all three themes, and draw 1440 and 2560 only in the shell study; the studies are static, not interactive journeys |
-| 5 | P5 whole-product consistency review | **Area by area: done.** The consistent whole still needs one final pass and approval once NV1-T is decided and HR1–HR3 are applied |
-| 6 | Acceptance checklists recorded as specifications | **Done**, with the additions from SV1, PV1, RV1, LV1, UV1 and NV1 (SA, PA, RA, LA, UA, NA rows) |
-| 7 | Parking lot classified | **Needs an update** for P62 (SV1-Q5, deferred) and P63 (practice participation, staged) |
-| 8 | V12 franchise identity presentation | **Waiting on Identity Studio** (#1761, P61): approved artwork and theme variants for all twelve franchises. Fallback initials until then |
-| 9 | R17 Gate 1B as a whole | **Not yet presented** |
+| A1 | Every area ruled and recorded | **Done:** R01–R12; V1 (NV1, NV1-T), V2 (HV1, HR1–HR3 applied), V3–V11 |
+| A2 | D4, D5, D6 | **Done** (2026-12-18) |
+| A3 | Stage 1 coverage | **Done for key frames:** each area's primary frame in three themes at all five widths; two or more other key frames in three themes at 1024 and 1920 (§A.18e). Secondary frames are drawn in their designed theme only; this is recorded, not a gap in the rulings |
+| A4 | Whole-product consistency pass | **Audit done** (§A.20): 16 design fixes being applied; then one final approval of the consistent whole |
+| A5 | Small open decisions, one at a time | NV1-S spacing step; Market "Deadline today" for the expired-rookie trade cutoff; a Front Office deadline inside the FAA; HC5 vs a published issue title (§A.20 C2); two LV1 points; three Rookie Draft details; Market Restricted state; Game Day taxi wording |
+| A6 | Parking lot classified | **Done** (P62 deferred, P63 staged) |
+| A7 | V12 franchise identity | **Waiting on Identity Studio** (#1761, P61; DE1 open). Initials until then |
+| A8 | R17 Gate 1B as a whole | Presented after A4, A5 and the V12 disposition |
 
-**Decisions still open (one at a time):**
-1. ~~NV1-T~~ ruled: Alerts (§A.18d).
-2. ~~Commissioner header at 1024 px~~ ruled: realistic calendar combinations only (§A.18d).
-3. Two LV1 follow-ups: whether to hide two offensive historical team names, and the label of the seventh Reports Library category.
-4. Three Rookie Draft details:
-   - whether draft availability is an event status;
-   - whether an undrafted rookie is Locked;
-   - whether to show 2027 salary ranges before the order is set.
-5. Two carried points: the Market Restricted state, and the Game Day taxi sheet wording ("Held" or "Recorded for commissioner").
+**B. Later: implementation and technical validation (not Gate 1B)**
+- **TEST ENV:**
+  - canon calendar corrections (23 references);
+  - the authentication review;
+  - server checks for drafts and auctions;
+  - Alerts deduplication and preference storage;
+  - backward-compatible UPS Center links;
+  - real marker state.
+- **Gate 1C:**
+  - the design system (tokens, components, one content width, automated contrast);
+  - an interactive prototype.
+- **Gate 2:**
+  - every M item;
+  - real browsers and devices, screen readers, zoom and signed-in behavior;
+  - space-based folding as implemented (NA6);
+  - retirements, each with its own release go.
+- **Data:** P54 ownership register, P24, RR-09, #1487.
+- **League-rule path:** RD11, LG11, P17, P31, P32, the D6 rule part.
 
-**Not part of Gate 1B:**
-- **League-rule items:** RD11, the LG11 tiebreaker review, P17, P31, P32, and the D6 rule part.
-- **SV1-Q5** (deferred, P62).
-- **Gate 1C** (design system, interactive prototype).
-- **Gate 2** (build and Stage 2 validation).
+### A.20 · Whole-product consistency audit (2026-12-19)
+All eleven rendered studies were compared against Part A, VD1–VD3, VD3-F and every area ruling. The full table is in the private review folder.
+
+**Findings by class:**
+- **16 design fixes (Gate 1B).** Being applied to every study.
+- **7 implementation items (Gate 1C/2).** Design-system tokens and components.
+- **11 accepted variations.** Each is intended by a ruling.
+
+**The design fixes:**
+- **Franchise name:** the area studies still hid it below 1800 px, against NV1-Q4. The shell header is reused.
+- **Content width:** one rule replaces eight different caps. Above 1920 px, content sits in one centered 1872 px column with the header aligned to it. Reading text stays at 72 characters or fewer, and tables are sized to their columns.
+- **Codes on owner screens:** issue numbers and ruling codes are removed in Statistics, Auctions, Game Day and Front Office; the PV1 rule now applies everywhere.
+- **Status labels:** one sentence-case treatment, and "Not available" throughout.
+- **Franchise initials:** one set.
+- **Commissioner indicator:** shown in every frame of the commissioner's own session (UV1-Q1).
+- **Viewing-as banner:** one wording.
+- **Tab casing:** sentence case for tabs, sub-tabs and panel titles (CR-A14). The nine destination names and the product names stay as they are.
+- **Smaller fixes:** 3 px corners, the Light Auctions footer, no ↗ on internal links, button wording.
+
+**Possible contradictions:**
+- **C1, Home frame 8:** it showed "No actions required" beside a required check that is not configured. NV1-Q5 governs, so it is corrected to show the check as unavailable. A genuine study error, not a ruling conflict.
+- **C2, the bracket name:** HC5 ("Hawktuah Bowl") conflicts with the title of a published issue ("Hawk Tuah bracket"). **For Keith.** Does HC5 cover product labels only, leaving published issue text as printed?
+- **C3, Market tab names:** R07 MK1 named the Market tabs; CR-A14, approved later, sets sentence case. MK1 ruled the structure, not the casing, so CR-A14 applies. Not a contradiction.
+- **C4 and C5, this package:** §A.19 was stale. Corrected.
+- **C6, the Auctions footer:** the AU2 Classic MFL backup link is an approved fallback and stays; §A.18b's wording is corrected.
 
 ### A.9 · Remaining area inventory (after Home)
 | # | Area | Approved basis | Outstanding visual refinements | Evidence state | Influence |
