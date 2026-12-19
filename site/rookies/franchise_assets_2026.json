@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated_at_utc": "2026-12-18T15:56:48.158134+00:00",
+    "generated_at_utc": "2026-12-19T15:11:22.075153+00:00",
     "league_id": "74598",
     "year": "2026",
     "n_franchises": 12
@@ -4174,12 +4174,12 @@
           "taxi": false
         },
         {
-          "asset_id": "P_15140",
-          "display": "Cam Lewis",
-          "player_id": "15140",
+          "asset_id": "P_15850",
+          "display": "Jalen Pitre",
+          "player_id": "15850",
           "position": "S",
-          "nfl_team": "CHI",
-          "salary": 3000,
+          "nfl_team": "HOU",
+          "salary": 2000,
           "contract_year": 1,
           "contract_status": "Vet-WW",
           "roster_status": "ROSTER",
@@ -4282,18 +4282,6 @@
           "taxi": false
         },
         {
-          "asset_id": "P_14995",
-          "display": "Josh Metellus",
-          "player_id": "14995",
-          "position": "S",
-          "nfl_team": "MIN",
-          "salary": 1000,
-          "contract_year": 1,
-          "contract_status": "Vet-WW",
-          "roster_status": "ROSTER",
-          "taxi": false
-        },
-        {
           "asset_id": "P_14169",
           "display": "Mack Wilson",
           "player_id": "14169",
@@ -4314,6 +4302,18 @@
           "salary": 1000,
           "contract_year": 2,
           "contract_status": "Vet-FAA",
+          "roster_status": "ROSTER",
+          "taxi": false
+        },
+        {
+          "asset_id": "P_16164",
+          "display": "Tank Bigsby",
+          "player_id": "16164",
+          "position": "RB",
+          "nfl_team": "PHI",
+          "salary": 1000,
+          "contract_year": 1,
+          "contract_status": "Vet-WW",
           "roster_status": "ROSTER",
           "taxi": false
         },
@@ -5208,11 +5208,11 @@
           "taxi": false
         },
         {
-          "asset_id": "P_16896",
-          "display": "Spencer Shrader",
-          "player_id": "16896",
-          "position": "PK",
-          "nfl_team": "IND",
+          "asset_id": "P_11383",
+          "display": "Sam Martin",
+          "player_id": "11383",
+          "position": "PN",
+          "nfl_team": "CAR",
           "salary": 1000,
           "contract_year": 1,
           "contract_status": "Vet-WW",
@@ -5220,11 +5220,11 @@
           "taxi": false
         },
         {
-          "asset_id": "P_16724",
-          "display": "Tory Taylor",
-          "player_id": "16724",
-          "position": "PN",
-          "nfl_team": "CHI",
+          "asset_id": "P_16896",
+          "display": "Spencer Shrader",
+          "player_id": "16896",
+          "position": "PK",
+          "nfl_team": "IND",
           "salary": 1000,
           "contract_year": 1,
           "contract_status": "Vet-WW",
