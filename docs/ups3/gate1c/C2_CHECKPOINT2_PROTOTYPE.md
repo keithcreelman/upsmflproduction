@@ -118,3 +118,15 @@ Two older checks were replaced by stricter ones: the round 6 count, and a derive
 1. **"Nominated":** the approved status had no definition. It's defined as "your nomination was received and confirmed; the player is in the auction".
 2. **Named exceptions:** the complete list of commissioner-held exceptions isn't in the record yet. R03-1 limits holds to named exceptions, and the prototype shows only the canon-backed retired-player case. Writing the list goes to the Gate 2 handoff for Keith's approval.
 3. **Canon conflicts for TEST ENV:** six internal canon conflicts (stale earning examples, the offseason minimum, the retirement initiator, and others) are logged in the J3 evidence. None changes a ruling.
+
+## 10. Keith's direction on the corrections (2026-12-19)
+
+ChatGPT reviewed the §9 correction summary and agreed with proceeding to checkpoint 3.
+- **"Nominated" accepted** as defined: "your nomination was received and confirmed; the player is in the auction."
+- **Commissioner exceptions:** a documented list of named commissioner exceptions is kept as a **separate acceptance requirement that must be met before implementation** (acceptance row GC-18 below). The prototype shows only the canon-backed retired-player verification until that list is approved.
+- **Checkpoint 3 continues** with the approved scope. Simulated validation stays distinct from implementation verification. Discrepancies between canon and approved rulings are reported, never settled silently.
+- **Restrictions unchanged:** V12 approval is mandatory before Gate 1C closes. All production, merge and deployment restrictions remain.
+
+| # | Criterion | Gate |
+|---|---|---|
+| GC-18 | A documented list of named commissioner exceptions (each with its canon or ruling basis, trigger, outcome states and audit record) is approved by Keith. Until then, "Held for the commissioner" appears only for exceptions on that list | Before Gate 2 implementation of Front Office execution |
