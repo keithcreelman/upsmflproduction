@@ -259,3 +259,23 @@ Classes: **M** = must pass before launch; **G** = gated on a named dependency; *
   - widget retirements (each gated separately).
 - **Next formal review:** [R12 Themes](R12_themes_package.md), T1–T6.
 
+## UV1 final visual rulings (Keith, 2026-12-19): acceptance additions
+UV1 and UV1-Q1..Q4 are fully approved, subject to validation. Record: [P5 §A.17a](P5_consistency_review_package.md). These checks join P55. **Not authorized for implementation.**
+
+| # | Check | Source |
+|---|---|---|
+| UA1 | The eight-section workspace and every existing administrative capability are kept | UV1 |
+| UA2 | Commissioner tools are reachable from the franchise session after verified authorization; the MFL commissioner switch stays until a replacement is validated | UV1 |
+| UA3 | No direct or indirect exposure of private owner information; permissions apply to search results, suggestions, previews and direct links | UV1 |
+| UA4 | Privacy protections and technical limitations are published accurately, without overstating implementation | UV1, UV1-Q3 |
+| UA5 | Consequential administrative changes have a preview, appropriate confirmation and an audit record | UV1 |
+| UA6 | Communications need explicit confirmation before publishing; rehearsal and test never post to live Discord | UV1 |
+| UA7 | The first-visit welcome is simple; full guidance lives in Rules & Help | UV1 |
+| UA8 | AI integration is preserved but outside the Desktop 2.0 launch requirements | UV1 |
+| UA9 | Needs You and Commissioner indicators are separate; commissioner counts are actionable, deduplicated and visible only to verified commissioners; routine owner transactions need no approval | UV1-Q1 |
+| UA10 | The commissioner cannot see competing franchises' pending blind bids (players, amounts, priorities, conditional drops, count, or revealing calculations) in any tool, view, report, export, search, API or derived figure; published results stay visible | UV1-Q2 |
+| UA11 | Failed or unconfirmed transactions are investigated with only the information needed; exceptional access needs separate review | UV1-Q2 |
+| UA12 | Access tiers: ordinary viewing unrecorded; read-only franchise viewing recorded in the owner's access history; changes and exceptional interventions recorded and notified | UV1-Q3 |
+| UA13 | Settings › Privacy shows the owner's access history: time, commissioner, reason, viewed or changed, change details; exceptional access alerts the owner and is independently auditable; no Discord notice for read-only viewing | UV1-Q3 |
+| UA14 | Franchise research has the six canonical homes; Auctions › Prepare compares all twelve franchises on the listed facts; no standalone War Room and no duplicated calculations | UV1-Q4 |
+| UA15 | Owner tendencies follow the verified owner across renames; equal access for every owner; no predicted bids, personalized recommendations or exploitation advice | UV1-Q4 |

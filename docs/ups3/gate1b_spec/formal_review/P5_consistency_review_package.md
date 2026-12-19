@@ -1599,7 +1599,120 @@ The study was reconciled against LV1 and LV1-Q1..Q4 first: 17 rows were added to
 
 | # | Decision | Recommendation | Status |
 |---|---|---|---|
-| **UV1** | Final visual approval of Utilities and Commissioner (V11) | Approve; the open points go one at a time | **Presented 2026-12-19** |
+| **UV1** | Final visual approval of Utilities and Commissioner (V11) | Approve; the open points go one at a time | **Fully approved with refinements 2026-12-19** (§A.17a) |
+
+### A.17a · UV1 rulings (Keith, 2026-12-19): all five fully approved
+All five are subject to the refinements and validation requirements below.
+
+| Decision | Ruling |
+|---|---|
+| **UV1** Final visual approval | Fully approved with ChatGPT's refinements |
+| **UV1-Q1** Commissioner attention | Fully approved (ChatGPT's refined recommendation) |
+| **UV1-Q2** Pending blind bid privacy | Fully approved (ChatGPT's refined recommendation) |
+| **UV1-Q3** Commissioner access transparency | Fully approved (ChatGPT's refined recommendation) |
+| **UV1-Q4** Auction War Room franchise research | Fully approved (ChatGPT's refined recommendation) |
+
+**UV1 refinements.**
+- Preserve the eight-section Commissioner workspace and all existing administrative capabilities.
+- Seamless commissioner access from Keith's franchise session, subject to verified authorization. The existing MFL commissioner switch is kept where necessary until a replacement is validated.
+- Prevent direct and indirect exposure of private owner information.
+- Publish accurate privacy protections and technical limitations.
+- Consequential administrative changes need previews, appropriate confirmation and audit records.
+- Permissions are enforced across search results, suggestions, previews and direct links.
+- Communications need explicit confirmation before publishing. Rehearsal and test activity never generate live Discord messages.
+- Simplify the first-visit welcome screen; comprehensive guidance stays in Rules & Help.
+- Preserve the approved integration with the existing AI workstream. AI stays outside the Desktop 2.0 launch requirements.
+
+**UV1-Q1 (commissioner attention).**
+- Separate Needs You and Commissioner indicators.
+- Commissioner counts are actionable administrative responsibilities, not informational alerts.
+- Underlying issues are deduplicated across administrative sections.
+- Commissioner counts are visible only to verified commissioners.
+- Both indicators stay independently visible in Keith's authorized franchise session.
+- Routine owner transactions need no commissioner approval.
+
+**UV1-Q2 (pending blind bid privacy).** Competing franchises' private blind-bid information is inaccessible to the commissioner:
+- targeted players;
+- bid amounts and priorities;
+- conditional drops;
+- the number of pending bids;
+- calculations that could indirectly reveal pending bids.
+
+Published transaction results remain accessible. The protections apply across commissioner tools, franchise viewing, reports, exports, search, APIs and derived calculations. Failed or unconfirmed transactions can still be investigated, using only the information needed to resolve them. Any proposed exceptional access to protected information needs separate review and safeguards. Keith keeps normal access to his own bids as a franchise owner.
+
+**UV1-Q3 (commissioner access transparency).** Three tiers:
+1. Ordinary viewing of information available to all league members: no notification or audit entry.
+2. Read-only commissioner franchise viewing: recorded in the affected owner's access history.
+3. Commissioner modifications or exceptional interventions: recorded, and the affected owner is notified.
+
+An owner-accessible history under Settings › Privacy shows:
+- the date and time;
+- the commissioner's identity;
+- the reason for access;
+- whether information was viewed or changed;
+- the details of administrative changes.
+
+Exceptional access to protected information triggers an owner alert and is independently auditable. Ordinary read-only viewing generates no Discord notifications. The privacy controls for watchlists, cap plans, draft boards and private bids are kept. Protections and their limitations are published without overstating what has been implemented or verified.
+
+**UV1-Q4 (Auction War Room franchise research).** Useful franchise research is preserved and expanded without another standalone destination or duplicated calculations.
+
+**Canonical homes:**
+- Current roster and contractual commitments: League › Franchises.
+- Cap room and expiring contracts: Front Office › Compare Teams.
+- Historical auction spending: Auctions › History.
+- Integrated auction preparation and franchise research: Auctions › Prepare.
+- Historical draft tendencies: Rookie Draft › History.
+- Historical owner performance: League › History.
+
+Auctions › Prepare compares all twelve franchises:
+- available cap room;
+- roster composition and positional vacancies;
+- expiring contracts;
+- historical auction spending by position;
+- historical winning bid amounts;
+- nomination tendencies;
+- historical owner spending patterns;
+- previous auction acquisitions and subsequent player performance.
+
+Owner tendencies follow the verified owner identity across franchise name changes, not the permanent MFL franchise ID. Every owner has equal access to factual competitive research. There are no predicted competing bids, no personalized acquisition recommendations and no advice on exploiting another owner's tendencies.
+
+**Preserved.** All outstanding launch blockers, dependencies and separately gated enhancements.
+
+**Scope.** Design direction only. No production implementation, deployment, merging or additional workstreams. PR #1754 stays an unmerged draft.
+
+
+### A.17b · UV1 refinements applied (2026-12-19); the Utilities and Commissioner visual review is closed
+The study was reconciled against UV1 and UV1-Q1..Q4 first: 37 rows were added to the private table. Before: 6 conform, 2 regressions, 14 omissions, 14 partial and 1 not shown. The two regressions were the pending-bids line reading "To be ruled" and the commissioner count shown in two sections for one issue. All are drawn. The study now has 22 frames and 18 variants.
+- **Privacy page (new):** Rules & Help › Privacy lists each protection, every line marked "Designed · not verified".
+- **Permissions:** search suggestions leave out private items, and two direct links to private items are denied (new frame).
+- **Communications:** posting needs a confirmation dialog. Rehearsal and test show a preview only and never post. UPS AI is labeled a separate project, outside launch.
+- **Welcome:** cut to three points and two buttons. The MFL identity switch stays in the account menu.
+- **Q1:** Needs You and Commissioner appear as separate indicators in every frame of Keith's session. The Commissioner badge sits only where an issue lives. Informational items are listed, not counted.
+- **Q2:** when viewing a franchise, pending bids read Withheld, including their number and the cap room after bids. Investigating an unconfirmed bid shows only what is needed to resolve it. Exceptional access is stated as needing its own review; no mechanism is drawn.
+- **Q3 (new frame):** an owner's Access history with the three tiers. A commissioner change now notifies the owner.
+- **Q4 (new frame):** Auctions › Prepare › Franchise research, with real MFL values for all twelve franchises. "Where did everything go?" and the workspace map now place the Auction War Room research.
+
+**Cross-area corrections found** (the closed studies were not edited; they are tracked for the consolidated environment and the shell consolidation):
+
+| # | Area | Correction |
+|---|---|---|
+| UX1 | Market | My Bids states that the commissioner cannot see pending bids (UV1-Q2) |
+| UX2 | Market | Saving a Trade Block that posts to Discord shows a confirmation first (UV1) |
+| UX3 | Front Office, Rookie Draft, League | Commissioner "view as" takes a reason and writes the owner's access history (UV1-Q3) |
+| UX4 | League | The Reports Library names "Front Office › Compare Teams", not "Cap Plan › Compare teams" (UV1-Q4) |
+| UX5 | Auctions | One missed nomination is counted once in the Commissioner indicator (UV1-Q1) |
+| UX6 | Auctions | Prepare gains the franchise research comparison (UV1-Q4) |
+
+Home, rehearsal and proxy maximums already conform. No study shows the commissioner pending bids, or a commissioner count inside Needs You.
+
+**Not verified or not demonstrated:**
+- 2027 cap room and open roster spots (owned by Front Office and League › Franchises; not recalculated);
+- owner tenure (Provisional);
+- access-history and investigation rows (all Sample);
+- what MFL's own commissioner pages show;
+- the 1440 and 2560 widths, real Safari and phones.
+
+**Closed:** the V11 Utilities and Commissioner final visual review. **Next:** V1 shell consolidation, reconciled first.
 
 ### A.9 · Remaining area inventory (after Home)
 | # | Area | Approved basis | Outstanding visual refinements | Evidence state | Influence |
