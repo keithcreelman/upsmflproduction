@@ -1714,6 +1714,52 @@ Home, rehearsal and proxy maximums already conform. No study shows the commissio
 
 **Closed:** the V11 Utilities and Commissioner final visual review. **Next:** V1 shell consolidation, reconciled first.
 
+### A.18 · V1 Navigation and shell consolidation: reconciled, then presented (2026-12-19)
+**Reconciliation.** Done before any frame was drawn: 98 approved navigation and shell items. The sources were R01 (N1–N9), VD2, CR10 and the related CR-A rows, the HV1 header items, the shell parts of every area ruling, and UV1-Q1. A cross-study audit checked the header of all ten area studies.
+
+**Before:** 23 conform · 11 regressions · 11 omissions · 49 partial · 4 not shown (behavior only).
+
+**Cross-study inconsistencies found** (to be corrected in the consolidated environment; UX1–UX6 from §A.17b included):
+
+| Study | Inconsistency |
+|---|---|
+| All but Utilities | "Help" instead of "Rules & Help". UPS Center missing from the bar. Calendar and Help fold into More at 1280. No study draws 1440 or 2560 |
+| Home | Unapproved markers "Playoffs", "Deadlines" and "Cutdown"; "Your pick" instead of "On the clock" |
+| Game Day | A "Playoffs" marker in 12 frames |
+| Market | Needs You still counts a Questionable starter (stale since GV1-Q1); UX1, UX2 |
+| Auctions | A replaced footer with no Mobile 2.0 link; no Commissioner indicator in the commissioner frames; the "Open" state never used; UX5, UX6 |
+| Front Office | No Commissioner indicator in the view-as frame; UX3 |
+| Rookie Draft | No indicator in two frames; "acting as" wording instead of "viewing as"; UX3 |
+| Players | The commissioner privacy frame says "Acting as", puts that franchise in the account slot and has no indicator |
+| League | Calendar and Rules & Help unreachable below 1400 px (no More menu); UPS Center lacks ↗; UX3, UX4 |
+| Utilities | A "0" chip on Needs You (against §A.2); UPS Center lacks ↗; one extra footer link |
+
+**Frames:** 14, plus 13 width and theme variants, with all five widths drawn:
+1. The shell at 1280
+2. The five-width header comparison, measured: no overflow; the tightest strip has 6 px to spare at 1024
+3. The More menu
+4. Needs You in four states
+5. The Commissioner indicator, owner versus commissioner
+6. Calendar
+7. Permission-aware search
+8. Account menus: the MFL switch kept, and view-as with a reason
+9. Live markers
+10. Secondary navigation and the one sidebar
+11. Keyboard focus
+12. Shell states
+13. Three themes with computed contrast
+14. What each study changes
+
+**Not verified:**
+- real keyboard behavior and screen readers;
+- Safari and phone review;
+- real sign-in and commissioner verification;
+- contrast on a physical screen (ratios are computed).
+
+| # | Decision | Recommendation | Status |
+|---|---|---|---|
+| **NV1** | Final visual approval of the navigation and shell (V1) | Approve; the open points go one at a time | **Presented 2026-12-19** |
+
 ### A.9 · Remaining area inventory (after Home)
 | # | Area | Approved basis | Outstanding visual refinements | Evidence state | Influence |
 |---|---|---|---|---|---|
