@@ -424,3 +424,27 @@ These approve design requirements only. **They do not authorize** production cha
 **Next:** the isolated test demonstration (routed to TEST ENV), then a league-vote proposal draft for Keith.
 
 **R10 LG5 note (2026-12-18):** the owner-centric identity ruling applies here. Hit rates, team tendencies (now owner tendencies) and historical pick ownership credit the owner at the time, from the one verified ownership source. See [R10 §12](R10_league_package.md).
+
+## 14. RV1 final visual rulings (Keith, 2026-12-19): acceptance additions
+RV1 and RV1-Q1..Q5 are fully approved. Record: [P5 §A.15a](P5_consistency_review_package.md). These checks join P52. Visual approval is not implementation validation. **Not authorized for implementation.**
+
+| # | Check | Source |
+|---|---|---|
+| RA1 | Draft Night reads as a professional, distinctive UPS sporting presentation | RV1 |
+| RA2 | The shared broadcast features all franchises equally | RV1 |
+| RA3 | The draft board stays readable at narrower widths | RV1 |
+| RA4 | A confirmed selection and a confirmed rookie contract are separate, separately labeled facts | RV1, RV1-Q2 |
+| RA5 | Commissioner rehearsal and live environments are unmistakably different | RV1, RV1-Q4 |
+| RA6 | The proposed draft clock is shown without enforcement until a league vote | RV1, RV1-Q4, RD11 |
+| RA7 | Mobile pick submission has its own studies and validation | RV1, RV1-Q5 |
+| RA8 | Prospect statuses are exactly Available, Selected, Selection pending, On a UPS roster, Restricted, Not verified | RV1-Q1 |
+| RA9 | Eligibility, current pick ownership, round restrictions and confirmed selections come from authoritative server checks; no new league eligibility rules | RV1-Q1 |
+| RA10 | Private rankings and notes survive a prospect becoming unavailable; NFL draft position is distinct from personal rankings | RV1-Q1 |
+| RA11 | The draft advances on MFL's confirmation of the selection; the rookie contract is applied from the authoritative schedule and verified against MFL | RV1-Q2 |
+| RA12 | A failed or unconfirmed contract goes to commissioner attention, never reverses or duplicates the selection, keeps its audit history and doesn't delay the draft | RV1-Q2 |
+| RA13 | The broadcast includes franchise identity, animated announcements, headshots and bios, college and combine data, rights-cleared highlights, same-slot history, owner draft history across renames, trends, pick trades and recaps, each only when its source is cleared | RV1-Q3 |
+| RA14 | Standard and compact modes, manual commissioner controls and revocable read-only viewer access are kept | RV1-Q3 |
+| RA15 | Context rotates during natural downtime with no intermissions; unavailable content is replaced by useful verified information, not notices | RV1-Q3 |
+| RA16 | Official reporting is separate from editorial coverage; the broadcast never delays the draft | RV1-Q3 |
+| RA17 | Owner mock drafts are private and hypothetical; rehearsals are isolated from production, live Discord and league transactions, and cover the listed scenarios | RV1-Q4 |
+| RA18 | Desktop and Mobile both provide persistent current-pick info, searchable prospects, private rankings and queue, contract preview, duplicate prevention, unsent selections kept through refresh, MFL status check before retry, shared results | RV1-Q5 |

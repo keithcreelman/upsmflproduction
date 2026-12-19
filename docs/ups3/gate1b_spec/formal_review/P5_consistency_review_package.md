@@ -1314,7 +1314,105 @@ All 71 rostered 2026 rookies carry the schedule salary, and 16 picks changed han
 
 | # | Decision | Recommendation | Status |
 |---|---|---|---|
-| **RV1** | Final visual approval of Rookie Draft (V9) | Approve; the open points go one at a time | **Presented 2026-12-19** |
+| **RV1** | Final visual approval of Rookie Draft (V9) | Approve; the open points go one at a time | **Fully approved with refinements 2026-12-19** (§A.15a) |
+
+### A.15a · RV1 rulings (Keith, 2026-12-19): all six fully approved
+ChatGPT independently reviewed the 25-page Rookie Draft study first.
+
+| Decision | Ruling |
+|---|---|
+| **RV1** Final visual approval | Fully approved with ChatGPT's refinements |
+| **RV1-Q1** Prospect availability and eligibility | Fully approved |
+| **RV1-Q2** Selection and contract confirmation | Fully approved |
+| **RV1-Q3** Draft Night broadcast | Fully approved |
+| **RV1-Q4** Mock drafts and commissioner rehearsal | Fully approved |
+| **RV1-Q5** Desktop and Mobile usability | Fully approved |
+
+**RV1 refinements.**
+- Elevate Draft Night into a professional, distinctive UPS sporting presentation.
+- Feature all franchises equally in the shared broadcast.
+- Readable draft-board layouts at narrower widths.
+- Distinguish confirmed selections from confirmed rookie contracts.
+- Make commissioner rehearsal and live environments unmistakably different.
+- Show the actual mock draft experience.
+- Preserve the proposed draft-clock functionality without activating enforcement before a league vote.
+- Complete specific Mobile draft submission studies and validation.
+
+**RV1-Q1 (prospect eligibility).**
+- **Draft-specific statuses:** Available · Selected · Selection pending · On a UPS roster · Restricted · Not verified.
+- Authoritative server checks for player eligibility, current pick ownership, round restrictions and previously confirmed selections.
+- Private rankings and notes are kept when a prospect becomes unavailable.
+- NFL draft position is distinguished from personal rankings.
+- No new league eligibility rules.
+
+**RV1-Q2 (selection and contract confirmation).** Selection confirmation and rookie contract application are separate events.
+- The draft advances once MFL confirms the selection.
+- The rookie contract is applied automatically from the authoritative salary schedule, then verified against MFL.
+- Unsuccessful or unconfirmed contract applications go to commissioner attention.
+- A confirmed selection is never reversed or duplicated because its contract application failed.
+- The correction audit history is kept.
+- A contract failure does not unnecessarily delay the draft.
+
+**RV1-Q3 (Draft Night presentation).** The broadcast continues as a distinctive UPS event, incorporating:
+- franchise identity and animated pick announcements;
+- player headshots and biographies;
+- college production and combine results;
+- roughly 20-second, rights-cleared highlights;
+- the historical performance of players taken at the same draft position;
+- historical owner draft performance across franchise name changes;
+- factual draft trends and pick trades;
+- league-wide and individual franchise recaps.
+
+The approved standard and compact modes, manual commissioner controls and revocable read-only viewer access are kept. Contextual content rotates during natural downtime; there are no intermissions. Where content is unavailable, useful verified information is substituted rather than unavailable-data notices. Official reporting stays separate from editorial coverage. The broadcast never delays draft activity.
+
+**RV1-Q4 (mock drafts and rehearsal).** Distinct owner mock draft and commissioner rehearsal experiences. Owner mock drafts are private and hypothetical. Rehearsals are isolated from production, live Discord and actual league transactions.
+- **Test scenarios:**
+  - owner and commissioner selections;
+  - traded picks and Round 6 eligibility;
+  - duplicate submissions;
+  - connection failures;
+  - rookie contract applications and errors;
+  - Draft Night broadcast functionality;
+  - the proposed draft clock, actively-shopping and automatic queue selection.
+- The proposed clock and automatic-selection rules stay subject to a league vote; RD11's approval boundaries are kept.
+
+**RV1-Q5 (Desktop and Mobile).** Reliable owner pick submission on both Desktop and Mobile is a full-launch requirement. Each device's layout provides:
+- persistent current-pick information;
+- searchable prospects;
+- accessible private rankings and queues;
+- a rookie contract preview before submission;
+- duplicate-submission prevention;
+- unsent selections kept through refreshes;
+- MFL status verified before an unconfirmed submission is retried;
+- shared authoritative draft results across devices.
+
+Private board and queue synchronization follow the approved identity and privacy requirements.
+
+**Preserved.** RD1–RD14 and RD3-Q1..Q6. The artwork, media rights, Advanced Analytics, identity and TEST ENV dependencies stay open. Visual approval is distinct from implementation validation.
+
+**Scope.** Design direction only. No production implementation, deployment or activation is authorized. PR #1754 stays unmerged.
+
+
+### A.15b · RV1 refinements applied (2026-12-19); the Rookie Draft visual review is closed
+The study was reconciled against RV1 and RV1-Q1..Q5 first: 40 rows were added to the private table. Before: 5 conform, 4 regressions, 6 omissions and 25 partial. All are drawn or preserved. The study now has 23 desktop frames and 3 Mobile frames (375 px, with 320 px variants), 35 shots in all.
+- **Draft Night:** the TV frames are rebuilt as a broadcast. A new frame shows the pick announcement as six keyframes, from the sting to the lower third with the contract.
+- **Equal franchises:** every TV screen carries twelve equal franchise tiles; only the on-the-clock state is marked, and the viewer's franchise is never highlighted. The recap gives all twelve franchises equal space.
+- **Narrow widths:** the board by round at 1024 px and by franchise at 768 px.
+- **Selection vs contract:** separate indicators on the outcomes, results and commissioner frames. A Sample case shows 1.05's contract needing attention after the draft moved on, with its correction history.
+- **Live vs rehearsal:** a red Live band on the console and broadcast controls. The rehearsal frame has a striped violet band and border, and lists the scenarios.
+- **Mock draft:** a new private, hypothetical owner mock frame with simulated picks for the other franchises.
+- **Draft clock:** shown as "proposed, not enforced" under Elapsed. The clock, actively shopping and automatic queue picks read "Proposed · league vote".
+- **Mobile:** current pick, search, queue, a contract preview, a submission gated on the server check, an unsent pick kept through reloads, and "Checking MFL before retry".
+- **Q1:** the six draft statuses as ruled. My rank is separate from NFL draft position. A taken prospect stays on the private board, struck through, with the note kept.
+- **Q3:** the downtime rotation uses real content: the 16 traded picks, and earlier picks at the same slot with their first three seasons, from the league's draft history file.
+
+**Not verified:**
+- owner credit across franchise renames;
+- private board and queue sync between devices;
+- whether each 2026 contract was applied on draft night;
+- real devices, signed-in MFL behavior, Safari and TV casting.
+
+**Closed:** the V9 Rookie Draft final visual review. Visual approval is not implementation validation. **Next:** V10 League, with UPS Center and History, reconciled first.
 
 ### A.9 · Remaining area inventory (after Home)
 | # | Area | Approved basis | Outstanding visual refinements | Evidence state | Influence |
