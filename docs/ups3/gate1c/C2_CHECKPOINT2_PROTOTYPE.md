@@ -93,3 +93,28 @@ No new visual exploration.
 
 **Not authorized:** production implementation, live transactions, Mobile 2.0 changes, merging PR #1754, deployment, Gate 2, and closing Gate 1C without V12 approval.
 
+
+## 9. Corrections applied and verified (2026-12-19)
+
+**Regression:** the full run across all six journeys passes **507/507** (363 before). The targeted correction tests pass **141/141**. The J3 independent calculator passes **133/133** (the old build failed 54 of 81). Other results:
+- 489 screenshots, with the ribbon at the top in every one.
+- 0 console errors.
+- 3,425 requests, all GET to the local server or Google Fonts.
+- Keyboard pass 6/6.
+- Repository clean.
+
+Two older checks were replaced by stricter ones: the round 6 count, and a derived cap-room tile that C2-Q4 forbids.
+
+| # | Finding | Correction |
+|---|---|---|
+| C2-Q1 | The prototype followed canon's outdated "IDP only" wording | Round 6 now accepts DL, LB, DB, PK and PN and rejects QB, RB, WR and TE. Unverifiable eligibility blocks the pick. Fixtures and sample history are corrected. **The Dec 16 ruling governs; the canon correction stays routed to TEST ENV** |
+| C2-Q2 | Dead money in a December release was split between 2026 and 2027; a release at 27 that included an IR player was blocked; a "hardship" commissioner hold was invented | **December release:** canon charges the whole penalty to the following season (canon §cut timing, bucket 2), so 2026 is a confirmed $0 and 2027 carries the full amount. **27-player minimum:** it applies all season, but IR players don't count toward it. **Blocked:** dropping below 27, a player whose game has kicked off, an unknown price. **Allowed, with a follow-up alert:** the only player at a position, or exactly 27. **Commissioner hold:** the invented hardship hold is removed. The only commissioner hold left is the canon-backed verification of a retired player's cap-free release. **At execution:** the server re-prices, and nothing changes if the price moved |
+| C2-Q3 | Shared auction labels were missing | The **eight AV1-Q3 statuses** are on two axes. **Submission:** Nominated, Bid placed, Not confirmed, Not changed. **Position:** Leading, Outbid, Won, Not won. A test confirms auctions never use Held, Declined or Held for the commissioner. **Spending power:** cap room less committed proxy maximums and reserves, shown as "At most". **Confirmed losses** release their commitments. **Revalidated at submission:** increment, eligibility, spending power and closing time. A test confirms there's no automatic resubmission |
+| C2-Q4 | The commissioner view received protected data and hid it on screen; counts and derived cap room were shown | A shared **Withheld** label. A test confirms the simulated server response to the commissioner contains no protected data, counts or derived values. Fail-closed scenarios cover authorization and access recording. **J6:** a co-owner, another owner and the commissioner each see nothing; restored work is revalidated, changes during the expiry are listed, and nothing auto-submits |
+| C2-Q5 | The ribbon overlapped content in PDFs | **Mainly an export defect:** full-page captures were taken while the page was scrolled. **One real defect:** keyboard focus could land under the ribbon; fixed. The old ribbon check missed it, and a stricter check replaced it. **Evidence levels:** TRACE now uses the four levels, and nothing is at level 4 |
+| — | "Declined" outcome | Added to the shared Front Office outcome labels as the approved result when the commissioner rejects an authorized exception (R03). It's never used in auctions |
+
+**Points for the assessment (not new rulings):**
+1. **"Nominated":** the approved status had no definition. It's defined as "your nomination was received and confirmed; the player is in the auction".
+2. **Named exceptions:** the complete list of commissioner-held exceptions isn't in the record yet. R03-1 limits holds to named exceptions, and the prototype shows only the canon-backed retired-player case. Writing the list goes to the Gate 2 handoff for Keith's approval.
+3. **Canon conflicts for TEST ENV:** six internal canon conflicts (stale earning examples, the offseason minimum, the retirement initiator, and others) are logged in the J3 evidence. None changes a ruling.
