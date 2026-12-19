@@ -1414,6 +1414,60 @@ The study was reconciled against RV1 and RV1-Q1..Q5 first: 40 rows were added to
 
 **Closed:** the V9 Rookie Draft final visual review. Visual approval is not implementation validation. **Next:** V10 League, with UPS Center and History, reconciled first.
 
+### A.16 · V10 League, with UPS Center and History: reconciled, then presented (2026-12-19)
+**Reconciliation.** Done before any frame was redrawn: 135 approved items. The sources were R10 (the League rulings including LG5, with its acceptance checklist and parking items) and the cross-area rulings that touch League: R02 Home, R04 Game Day, R06 §17, R09 History, R11, CR1–CR12, VD1–VD3-F, HV1, GV1, SV1 (SV1-Q4 owner credit; SV1-Q6 Stat Corrections in the Reports Library), PV1 (§A.14a–c) and RV1.
+
+**Before:** 14 conform · 12 regressions · 77 omissions · 26 partial · 6 not shown (behavior only).
+
+**Corrected (main):**
+- Standings follow MFL's bracket seeds, C1–C6 then H1–H6. Real Deal Creel is seed 5 as a division winner, not 6th by record.
+- The approved shell, "Auctions", Needs You obligations only.
+- The Week 11 forecast reads "Not current".
+- Placement games have descriptive names; pick implications read Projected.
+- Owner-centric history: one owner's renamed franchises form one career, and two owners of the same franchise stay separate.
+- A Reports Library with seven categories, including the Stat Corrections entry.
+- Calendar labels, and owner-name visibility by viewer.
+
+**Frames:** 17, plus 1024, 1920, Light, Dark and High Contrast variants:
+1. Standings
+2. Playoff picture and both brackets
+3. Weekly
+4. Scores & Schedule
+5. Franchise profile
+6. Franchise slide-over
+7. Transactions with the pick trace
+8. Champions
+9. Owner careers
+10. Records and rivalries
+11. Reports Library
+12. 2025 season
+13. UPS Center
+14. Calendar
+15. Trackers and the rulebook link
+16. Who sees owner names
+17. States
+
+**Data:**
+- MFL standings, brackets, live scores, transactions and future picks, read Fri Dec 18, 1:53 PM ET.
+- MFL weekly results for 2026 (Dec 18, 3:14 PM ET) and for 2025.
+- 2026 trades, read Dec 18.
+- The league history files and the published UPS Center index, from main on Dec 18.
+- Standings recomputed from Weeks 1–14 match MFL exactly.
+
+**Still partial:**
+- the per-record Stat Corrections list (it lives in Statistics);
+- 2025 seeds (MFL's 2025 bracket not captured: "Unavailable").
+
+**Not verified:**
+- ownership and tenure (owner names withheld behind a placeholder);
+- forecast accuracy;
+- the effect of stat corrections on seeding;
+- signed-in MFL behavior, real Safari, Mobile and the 1440 and 2560 widths.
+
+| # | Decision | Recommendation | Status |
+|---|---|---|---|
+| **LV1** | Final visual approval of League, UPS Center and History (V10) | Approve; the open points go one at a time | **Presented 2026-12-19** |
+
 ### A.9 · Remaining area inventory (after Home)
 | # | Area | Approved basis | Outstanding visual refinements | Evidence state | Influence |
 |---|---|---|---|---|---|
