@@ -509,22 +509,34 @@ const S20 = withReasons(SEASON_2020);
 check('seed explanation: the module has NO comparator of its own — compareSeedPair and its ladder are gone', () => {
   assert.strictEqual(RACE.compareSeedPair, undefined);
   assert.ok(!/function\s+compareSeedPair\s*\(/.test(SRC) && !/CRITERION_LABEL/.test(SRC));
-  // canon §F.1 (2026-11-25): no playoff seeding step is the overall record. The word exists only for the Hawk Tuah side's order
-  // (vs_above.pool "hawk_tuah"), which the correction left unchanged (ChatGPT's review of #1529, item 3).
+  // canon §F.1 (2026-11-25, 2026-12-10): no seeding step is the overall record, the Hawk Tuah side's included. The label
+  // survives only so a row from a worker older than 2026-12-10 (vs_above.step "overall") still reads.
   const playoffSame = SRC.slice(SRC.indexOf('var SAME_BEFORE = {'), SRC.indexOf('var SAME_BEFORE_HAWK = {'));
   assert.ok(playoffSame.length > 50 && !/overall/.test(playoffSame), 'the playoff ladders\' "same ..." words never name the overall record');
-  assert.ok(/The Hawk Tuah side only[^]*overall: 'H2H record'/.test(SRC), 'the overall-record label is the Hawk Tuah side\'s only');
+  assert.ok(/An older worker's Hawk Tuah step only[^]*overall: 'H2H record'/.test(SRC), 'the overall-record label is kept for an older worker only');
+  const hawkSame = SRC.slice(SRC.indexOf('var SAME_BEFORE_HAWK = {'), SRC.indexOf('function stepPhrase('));
+  assert.ok(/points_for: 'same All-Play %'/.test(hawkSame) && !/H2H record/.test(hawkSame), 'Hawk Tuah: Points For comes right after All-Play %');
 });
 check('seed explanation: a Hawk Tuah neighbor is explained in the Hawk Tuah order, never as a playoff step', () => {
+  // 2026 Week 4 (Keith 2026-12-10): Pure Greatness and Cleon both 22-22 All-Play; Pure Greatness scored more, so it is H1.
   const rows = [
-    { franchise_id: '0011', franchise_name: 'Cleon', playoff_seed: null, seed_reason: { basis: 'ladder', pool: 'outside', step: 'all_play', rival_franchise_id: '0004', rival_name: 'Last WC' } },
-    { franchise_id: '0004', franchise_name: 'Pure Greatness', playoff_seed: null,
+    { franchise_id: '0004', franchise_name: 'Pure Greatness', playoff_seed: null, seed_reason: { basis: 'ladder', pool: 'outside', step: 'all_play', rival_franchise_id: '0009', rival_name: 'Last WC' } },
+    { franchise_id: '0011', franchise_name: 'Cleon', playoff_seed: null,
       seed_reason: { basis: 'ladder', pool: 'outside', step: 'all_play', rival_franchise_id: '0009', rival_name: 'Last WC',
-        vs_above: { franchise_id: '0011', name: 'Cleon', pool: 'hawk_tuah', step: 'overall' } } },
+        vs_above: { franchise_id: '0004', name: 'Pure Greatness', pool: 'hawk_tuah', step: 'points_for' } } },
   ];
   const w = RACE.whySeedForRow(rows[1], rows);
-  assert.ok(/Directly behind Cleon in the Hawk Tuah order on H2H record \(same All-Play %\)\./.test(w.text), w.text);
+  assert.ok(/Directly behind Pure Greatness in the Hawk Tuah order on season Points For \(same All-Play %\)\./.test(w.text), w.text);
   assert.strictEqual(w.vsAbove.pool, 'hawk_tuah');
+  // level on All-Play AND Points For: the worker says unresolved, and the page says the order is not final
+  const open = [rows[0], Object.assign({}, rows[1], { seed_reason: Object.assign({}, rows[1].seed_reason,
+    { vs_above: { franchise_id: '0004', name: 'Pure Greatness', pool: 'hawk_tuah', step: 'unresolved', pending: 'pending_ruling' } }) })];
+  const u = RACE.whySeedForRow(open[1], open);
+  assert.ok(/behind Pure Greatness for now: the two are level on every settled tiebreak, so this order is not final \(the next tiebreak for this place has not been ruled on yet\)\./.test(u.text), u.text);
+  // a row from a worker older than 2026-12-10 still reads
+  const old = [rows[0], Object.assign({}, rows[1], { seed_reason: Object.assign({}, rows[1].seed_reason,
+    { vs_above: { franchise_id: '0004', name: 'Pure Greatness', pool: 'hawk_tuah', step: 'overall' } }) })];
+  assert.ok(/in the Hawk Tuah order on H2H record \(same All-Play %\)\./.test(RACE.whySeedForRow(old[1], old).text));
 });
 check('seed explanation: seeded rows say the WORKER\'s step, pool and neighbor — each step worded', () => {
   const why = (fid) => RACE.whySeedForRow(byFid(S20, fid), S20);

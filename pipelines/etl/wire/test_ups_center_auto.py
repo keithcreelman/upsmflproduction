@@ -55,20 +55,54 @@ check("every class of claim was checked (scores, margins, records, all-play, PF,
       rep["checkedClaims"])
 check("not publishable while editor items remain", not rep["publishable"] and res["gaps"])
 check("Coffee Shop jokes are an editor gap, with verbatim candidates", any(g["id"] == "coffee:kenny" for g in res["gaps"]))
-# canon §F.1 (Keith 2026-11-25): the recorded Week 4 site order has Cutting above Mannila (both 22-22, outside the field)
-# on points for. Outside the field the order is the Hawk Tuah side's, unchanged by the correction (all-play %, overall
-# record, points for: Mannila 6-4 first), so the recorded order is flagged. Bear Dunn and Eric Martel are division
-# leaders level on all-play (34-10), a tie no settled rule decides, so the order of places 1-2 is flagged too.
-check("the recorded Week 4 site order differs from the unchanged H1-H6 order -> flagged, not hidden",
-      any(g["id"] == "landscape:site-order" for g in res["gaps"]), [g["id"] for g in res["gaps"]])
-check("division leaders level on all-play for places 1-2 -> an editor gap (no rule decides it yet), not a silent order",
-      any(g["id"] == "landscape:h2h" and "places 1 and 2" in g["why"] for g in res["gaps"]), [g for g in res["gaps"] if g["id"].startswith("landscape")])
+# canon §F.1.4-§F.1.4a (Keith 2026-12-10, DR-SEEDING-TIEBREAK-01): the byes / places 1-2 and the Hawk Tuah side go
+# All-Play %, then points for. The recorded Week 4 site order has Cutting above Mannila (both 22-22, outside the field)
+# on points for (882.6 vs 879.0): that is the ruled order, so nothing is flagged. Bear Dunn and Eric Martel are division
+# leaders level on all-play (34-10); points for (1016.8 vs 996.5) now decides places 1-2, so there is no open tie.
+check("the recorded Week 4 site order is the ruled order (H1-H6 by all-play, then points for) -> no site-order gap",
+      not any(g["id"] == "landscape:site-order" for g in res["gaps"]), [g["id"] for g in res["gaps"]])
+check("division leaders level on all-play for places 1-2 -> points for decides (Keith 2026-12-10): no open-tie gap",
+      not any(g["id"] == "landscape:h2h" for g in res["gaps"]), [g for g in res["gaps"] if g["id"].startswith("landscape")])
 _swapped = copy.deepcopy(CTX)
 _s = _swapped["site"]["standings"]
 _i = [r["owner_name"] for r in _s].index("Brian Cutting")
-_s[_i], _s[_i + 1] = _s[_i + 1], _s[_i]                  # the H1-H6 order: Mannila (6-4) above Cutting (4-6)
-check("the site order the corrected Worker serves (H1-H6 in the Hawk Tuah order) -> no site-order gap",
-      not any(g["id"] == "landscape:site-order" for g in build(ctx=_swapped)[0]["gaps"]), [g["id"] for g in build(ctx=_swapped)[0]["gaps"]])
+_s[_i], _s[_i + 1] = _s[_i + 1], _s[_i]                  # the withdrawn overall-record order: Mannila (6-4) above Cutting (4-6)
+check("a site order on the withdrawn overall-record step (Mannila above Cutting) -> flagged, not hidden",
+      any(g["id"] == "landscape:site-order" for g in build(ctx=_swapped)[0]["gaps"]), [g["id"] for g in build(ctx=_swapped)[0]["gaps"]])
+
+
+def _canon(mut):
+    c = copy.deepcopy(CTX)
+    mut(c["mfl"]["standings"])
+    r = ISSUE.render(copy.deepcopy(PACK), c, generated_at=T0, local_candidates=True, fmt="legacy")
+    return [g for g in r["gaps"] if g["id"].startswith("landscape")]
+
+
+def _level_pf(a, b):
+    def m(st):
+        st[b]["pf"] = st[a]["pf"]
+    return m
+
+
+_g = _canon(_level_pf("0009", "0005"))
+check("division leaders level on all-play AND points for (places 1-2) -> an editor gap: no rule after points for",
+      any(g["id"] == "landscape:h2h" and "places 1 and 2" in g["why"] and "points for" in g["why"] for g in _g), _g)
+_g = _canon(_level_pf("0004", "0011"))
+check("Hawk Tuah teams level on all-play AND points for -> an editor gap: no rule after points for (the owner-name order is display only)",
+      any(g["id"] == "landscape:h2h" and "Hawk Tuah order" in g["why"] for g in _g), _g)
+
+
+def _tied_week(st):
+    # Two exactly tied weekly scores: MFL reports them as W-L-T, and each counts half a win (MFL's all_play_pct is
+    # (W + T/2) / (W + L + T)). 22-20-2 is then .5227, level with 23-21-0, and points for puts Mannila first. Dropping the
+    # ties (22/42 = .5238) would have put Cutting first on all-play, the order the recorded site shows.
+    st["0004"]["allplay"], st["0011"]["allplay"] = "22-20-2", "23-21-0"
+    st["0011"]["pf"] = st["0004"]["pf"] + 50
+
+
+_g = _canon(_tied_week)
+check("a tied weekly score counts half a win: 22-20-2 is level with 23-21-0 on all-play, so points for decides (site order flagged)",
+      any(g["id"] == "landscape:site-order" and "Eric Mannila, Brian Cutting" in g["why"] for g in _g), _g)
 rows = re.findall(r"MFL proj\. ([^<]+?) ET &middot; kickoff ([^<]+?) ET", res["html"])
 check("every bust/bargain row prints its projection capture time and kickoff", len(rows) == 20, len(rows))
 check("deterministic: a second render has the same claims", ISSUE.render(copy.deepcopy(PACK), copy.deepcopy(CTX), generated_at=T0,
@@ -927,10 +961,15 @@ import ups_center_story_data as SD            # noqa: E402
 import ups_center_story_issue as SI           # noqa: E402
 FX8 = os.path.join(HERE, "..", "..", "..", "tests", "fixtures", "ups_center_auto", "2026_wk08")
 CTX8_RECORDED = json.load(open(os.path.join(FX8, "context.json")))
-# The Week 8 recording's site order came from the Worker before the playoff-ladder correction (canon §F.1, Keith
-# 2026-11-25). The field is the same under the corrected ladders, and outside it Josh Martel and Brian Cross (both
-# 22-66 All-Play) keep the Hawk Tuah order (overall record: 6-15 over 5-16), so the recorded order is the corrected one.
+# The Week 8 recording's site order came from the Worker before the playoff-ladder corrections (canon §F.1, Keith
+# 2026-11-25 and 2026-12-10). The field is the same under the corrected ladders, but outside it Josh Martel (6-15, PF
+# 1472.8) and Brian Cross (5-16, PF 1519.2) are both 22-66 All-Play: the recording has Martel first on the withdrawn
+# overall-record step; since 2026-12-10 points for puts Cross first. CTX8 carries the order the corrected Worker serves.
 CTX8 = copy.deepcopy(CTX8_RECORDED)
+_s8 = CTX8["site"]["standings"]
+_i8 = [r["franchise_id"] for r in _s8].index("0007")
+assert _s8[_i8 + 1]["franchise_id"] == "0006"
+_s8[_i8], _s8[_i8 + 1] = _s8[_i8 + 1], _s8[_i8]
 # ...and its forecast, run before the correction, is treated as a corrected run (the recorded one, with no seeding
 # rule, is a blocker: checked below)
 if (CTX8.get("forecast") or {}).get("sim"):
@@ -949,8 +988,10 @@ def build8(mut=None, local=True, fmt=None):
 
 r8, v8, _ = build8()
 _rec8 = ISSUE.render(copy.deepcopy(PACK8), copy.deepcopy(CTX8_RECORDED), generated_at=T0, local_candidates=True, fmt=None)
-check("the recorded (pre-correction) Week 8 site order equals the corrected order (same field; H1-H6 unchanged) -> no site-order gap",
-      "landscape:site-order" not in [g["id"] for g in _rec8["gaps"]], [g["id"] for g in _rec8["gaps"]])
+check("the recorded Week 8 site order (Josh Martel above Brian Cross on the withdrawn record step) -> a site-order gap",
+      "landscape:site-order" in [g["id"] for g in _rec8["gaps"]], [g["id"] for g in _rec8["gaps"]])
+check("the corrected Week 8 order (Cross above Josh Martel on points for, Keith 2026-12-10) -> no site-order gap",
+      "landscape:site-order" not in [g["id"] for g in r8["gaps"]], [g["id"] for g in r8["gaps"]])
 if (CTX8_RECORDED.get("forecast") or {}).get("sim"):
     check("the recorded Week 8 forecast (no seeding rule: simulated before the correction) is an odds blocker, never printed",
           "odds:rule" in [g["id"] for g in _rec8["gaps"]], [g["id"] for g in _rec8["gaps"]])

@@ -302,7 +302,8 @@ export function seedCurrentSeason({ franchises, weeklyScores, games, lastRegular
   // The step that kept a team BELOW its neighbor, on the ladder of the boundary between them: inside the byes the
   // bye ladder, inside seeds 3-6 (and from seed 2 to seed 3) the seeds 3-6 ladder, from seed 6 to H1 the wild-card
   // ladder, and among the teams outside the field the Hawk Tuah order (vs_above.pool "hawk_tuah": its steps are
-  // seeding.js HAWK_TUAH_STEPS, which still include the overall record). When the team above would LOSE that comparison, the gap is structural: a
+  // seeding.js HAWK_TUAH_STEPS, All-Play % then Points For since 2026-12-10; level on both = "unresolved", with
+  // pending "pending_ruling" like the byes). When the team above would LOSE that comparison, the gap is structural: a
   // bye needs a division title, and a division winner is in the field ahead of a better non-winner.
   const addAbove = () => ordered.forEach((r, i) => {
     if (i === 0) return;
@@ -312,8 +313,9 @@ export function seedCurrentSeason({ franchises, weeklyScores, games, lastRegular
     // bye at all, so only a lower All-Play % is a ladder reason (else the structural step below).
     const dwBelowBye = mySeed === 3 && upSeed === 2 && winners.has(r.franchise_id);
     if (mySeed == null && upSeed == null) {
+      const hstep = f.hawkTuah.decidingStep(up, r);
       teams[r.franchise_id].seed_reason.vs_above = { franchise_id: up.franchise_id, name: up.franchise_name || null,
-        pool: "hawk_tuah", step: f.hawkTuah.decidingStep(up, r) };
+        pool: "hawk_tuah", step: hstep, ...(hstep === "unresolved" ? { pending: f.hawkTuah.why(up, r) } : {}) };
       return;
     }
     const L = mySeed == null ? LL.wild_card : (mySeed <= 2 || dwBelowBye) ? LL.bye : LL.seeds3to6;

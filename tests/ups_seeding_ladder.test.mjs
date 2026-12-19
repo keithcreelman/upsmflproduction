@@ -1,7 +1,9 @@
-// UPS playoff ladders (worker/src/seeding.js) -- canon §F.1.2-§F.1.4, Keith's rulings 2026-11-25 (PR #1526):
+// UPS playoff ladders (worker/src/seeding.js) -- canon §F.1.2-§F.1.4a, Keith's rulings 2026-11-25 (PR #1526) and
+// 2026-12-10 (DR-SEEDING-TIEBREAK-01):
 //   wild cards  All-Play % -> season Points For -> head-to-head (then Power Rank, coin flip: not applied here)
 //   seeds 3-6   All-Play % -> season Points For (later steps pending a ruling)
-//   seeds 1-2   the two division winners with the best All-Play % (a tie among them: pending a ruling)
+//   seeds 1-2   the two division winners with the best All-Play % -> season Points For (level on both: unresolved)
+//   Hawk Tuah   All-Play % -> season Points For (level on both: unresolved; the order shown then is not a rule)
 // No overall-record step anywhere. The old comparator (OLD_CANON, the 2026-05-15 canon text: All-Play % -> Overall
 // -> Points For -> H2H, as worker/src/seeding.js applied it before this change) is kept below as logic so every
 // historical case shows what it got wrong.
@@ -12,7 +14,7 @@
 // tests/fixtures/standings_2026_wk10_ladder.json (the daily MFL snapshot the #1526 recording uses). No network, no D1.
 import fs from "node:fs";
 import { test, t, run } from "./fixtures/mini_test.mjs";
-import { playoffLadders, playoffField, modernField, legacyStandingsTiebreak, LADDERS } from "../worker/src/seeding.js";
+import { playoffLadders, playoffField, modernField, legacyStandingsTiebreak, LADDERS, HAWK_TUAH_STEPS } from "../worker/src/seeding.js";
 import { regularSeasonTotals, divisionOrder, seedCurrentSeason } from "../worker/src/standings_truth.js";
 
 const desc = (a, b) => Number(b || 0) - Number(a || 0);
@@ -29,11 +31,14 @@ const fieldOf = (rows, dwIds, games = []) => playoffField(rows, new Set(dwIds), 
 const seedsOf = (f) => [...f.byes, ...f.seeds3to6].map((r) => r.franchise_id);
 
 // ── 1. the ladders, one rule at a time ──────────────────────────────────────────────────────────────────────────
-test("the ladders as approved: no overall-record step in any pool", () => {
+test("the ladders as approved: no overall-record step in any pool, the Hawk Tuah side included", () => {
   t.deepEqual(LADDERS.wild_card.steps, ["all_play", "points_for", "head_to_head"]);
   t.deepEqual(LADDERS.seeds3to6.steps, ["all_play", "points_for"]);
-  t.deepEqual(LADDERS.bye.steps, ["all_play"]);
+  t.deepEqual(LADDERS.bye.steps, ["all_play", "points_for"]);              // Keith 2026-12-10
+  t.equal(LADDERS.bye.after, "pending_ruling", "after Points For: no rule");
+  t.deepEqual(HAWK_TUAH_STEPS, ["all_play", "points_for"]);               // Keith 2026-12-10
   for (const k of Object.keys(LADDERS)) t.ok(!LADDERS[k].steps.includes("overall"), k);
+  t.ok(!HAWK_TUAH_STEPS.includes("overall"), "hawk_tuah");
 });
 
 test("wild card: level on All-Play -> season Points For decides; the better overall record does not", () => {
@@ -93,18 +98,58 @@ test("byes: the two division winners with the best All-Play; a wild card with a 
   t.deepEqual(ids(f.seeds3to6), ["0005", "0003", "0006", "0004"], "the wild card is seed 3 (2016 shape)");
 });
 
-test("byes: two division winners level on All-Play for seed 2 -> unresolved, whatever their Points For", () => {
+test("byes: two division winners level on All-Play for seed 2 -> more Points For gets the bye (Keith 2026-12-10)", () => {
   const dw = ["0001", "0002", "0003", "0004"];
-  const rows = [team("0001", "D1", 0.70, 0.9, 1000), team("0002", "D2", 0.65, 0.6, 990), team("0003", "D3", 0.65, 0.7, 900),
+  // D3 has the better record; D2 scored more. Listed D3 first so the input order cannot be what decides it.
+  const rows = [team("0001", "D1", 0.70, 0.9, 1000), team("0003", "D3", 0.65, 0.7, 900), team("0002", "D2", 0.65, 0.6, 990),
     team("0004", "D4", 0.45, 0.5, 850), team("0005", "W1", 0.6, 0.6, 900), team("0006", "W2", 0.5, 0.5, 800)];
   const f = fieldOf(rows, dw);
-  t.deepEqual(f.unresolved, [{ pool: "bye", franchise_ids: ["0002", "0003"], seeds: [2, 3, 4, 5, 6], why: "pending_ruling" }]);
+  t.deepEqual(ids(f.byes), ["0001", "0002"], "D2 takes the second bye on 990 vs 900 Points For");
+  t.deepEqual(ids(f.seeds3to6), ["0003", "0005", "0006", "0004"]);
+  t.deepEqual(f.unresolved, []);
+  const L = playoffLadders(rows, [], new Set(dw));
+  t.equal(L.bye.decidingStep(rows[2], rows[1]), "points_for");
 });
 
-test("byes: the top two division winners level on All-Play -> the order of seeds 1 and 2 is unresolved", () => {
-  const rows = [team("0001", "D1", 0.70, 0.6, 1000), team("0002", "D2", 0.70, 0.9, 900), team("0003", "D3", 0.6, 0.5, 900), team("0004", "W", 0.5, 0.5, 800)];
+test("byes: two division winners level on All-Play AND Points For for seed 2 -> unresolved (no rule after Points For)", () => {
+  const dw = ["0001", "0002", "0003", "0004"];
+  const rows = [team("0001", "D1", 0.70, 0.9, 1000), team("0002", "D2", 0.65, 0.6, 990), team("0003", "D3", 0.65, 0.7, 990),
+    team("0004", "D4", 0.45, 0.5, 850), team("0005", "W1", 0.6, 0.6, 900), team("0006", "W2", 0.5, 0.5, 800)];
+  const f = fieldOf(rows, dw, [...game("0003", "0002", 150, 100)]);
+  t.deepEqual(f.unresolved, [{ pool: "bye", franchise_ids: ["0002", "0003"], seeds: [2, 3, 4, 5, 6], why: "pending_ruling" }],
+    "head-to-head and record do not decide it");
+});
+
+test("byes: the top two division winners level on All-Play -> more Points For is seed 1, whatever the record", () => {
+  const rows = [team("0001", "D1", 0.70, 0.9, 900), team("0002", "D2", 0.70, 0.6, 1000), team("0003", "D3", 0.6, 0.5, 900), team("0004", "W", 0.5, 0.5, 800)];
+  const f = fieldOf(rows, ["0001", "0002", "0003"]);
+  t.deepEqual(ids(f.byes), ["0002", "0001"]);
+  t.deepEqual(f.unresolved, []);
+});
+
+test("byes: the top two division winners level on All-Play AND Points For -> the order of seeds 1 and 2 is unresolved", () => {
+  const rows = [team("0001", "D1", 0.70, 0.6, 1000), team("0002", "D2", 0.70, 0.9, 1000), team("0003", "D3", 0.6, 0.5, 900), team("0004", "W", 0.5, 0.5, 800)];
   const f = fieldOf(rows, ["0001", "0002", "0003"]);
   t.deepEqual(f.unresolved, [{ pool: "seed_1_2_order", franchise_ids: ["0001", "0002"], seeds: [1, 2], why: "pending_ruling" }]);
+});
+
+test("Hawk Tuah side: level on All-Play -> more Points For is ahead, though its overall record is worse (Keith 2026-12-10)", () => {
+  const rows = [team("0001", "DW", 0.9, 0.9, 1000), team("0002", "X", 0.8, 0.8, 990), team("0003", "Y", 0.7, 0.7, 980),
+    team("0004", "Rec", 0.4, 0.8, 800.0), team("0005", "Pts", 0.4, 0.2, 800.1), team("0006", "Low", 0.3, 0.3, 700)];
+  const f = fieldOf(rows, ["0001"]);
+  t.deepEqual(ids(f.outside), ["0005", "0004", "0006"]);
+  t.equal(f.hawkTuah.decidingStep(rows[4], rows[3]), "points_for");
+  t.equal(f.hawkTuah.why(rows[4], rows[3]), null);
+});
+
+test("Hawk Tuah side: level on All-Play AND Points For -> unresolved; head-to-head only sets the display order", () => {
+  const rows = [team("0001", "DW", 0.9, 0.9, 1000), team("0002", "X", 0.8, 0.8, 990), team("0003", "Y", 0.7, 0.7, 980),
+    team("0004", "Able", 0.4, 0.8, 800), team("0005", "Zed", 0.4, 0.2, 800), team("0006", "Low", 0.3, 0.3, 700)];
+  const f = fieldOf(rows, ["0001"], [...game("0005", "0004", 120, 100)]);
+  t.deepEqual(ids(f.outside), ["0005", "0004", "0006"], "display order: Zed won the game");
+  t.equal(f.hawkTuah.decidingStep(rows[4], rows[3]), "unresolved");
+  t.equal(f.hawkTuah.why(rows[4], rows[3]), "pending_ruling");
+  t.deepEqual(f.unresolved, [], "H1-H6 are not playoff seeds: the field's unresolved list is unchanged");
 });
 
 // ── 1b. pools stay apart: the Worker and the simulator read the same cases ───────────────────────────────────────
@@ -127,10 +172,18 @@ for (const c of AGREE) {
     ex.seeds.forEach((want, i) => { if (want == null) t.ok(open.has(i + 1), "seed " + (i + 1) + " is reported open"); });
     if (ex.wildCards) t.deepEqual(ids(f.wildCards).sort(), ex.wildCards.slice().sort(), "wild cards");
     if (ex.hawk) t.deepEqual(ids(f.outside), ex.hawk, "H1-H6");
-    // documented, not a parity claim: fully level Hawk Tuah teams are ordered differently by the simulator (franchise id)
+    // documented, not a parity claim: Hawk Tuah teams level on All-Play and Points For (unresolved, no rule) are DISPLAYED
+    // in a different order by the simulator (franchise id)
     if (ex.hawkDiffers) {
       t.deepEqual(ids(f.outside), ex.hawkDiffers.worker, "the Worker's own H1-H6");
       t.ok(JSON.stringify(ex.hawkDiffers.worker) !== JSON.stringify(ex.hawkDiffers.simulator), "the case really differs");
+    }
+    if (ex.hawkUnresolved) {
+      const R = Object.fromEntries(rows.map((r) => [r.franchise_id, r]));
+      const [up, down] = ex.hawkUnresolved;
+      t.equal(f.hawkTuah.decidingStep(R[up], R[down]), "unresolved", "no rule after All-Play and Points For");
+      t.equal(f.hawkTuah.why(R[up], R[down]), "pending_ruling");
+      t.ok(ids(f.outside).indexOf(up) + 1 === ids(f.outside).indexOf(down), "listed next to each other, " + up + " first");
     }
     if (ex.nextOut) t.equal(f.wildCardRace[0].franchise_id, ex.nextOut, "next in line for the last wild card");
   });
