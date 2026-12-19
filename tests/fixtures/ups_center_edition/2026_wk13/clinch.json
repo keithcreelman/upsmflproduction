@@ -1,0 +1,51 @@
+{
+ "_note": "Playoff clinch flags after Week 13, 2026 (clinch engine, site/shared/standings_clinch.js): clinched 0009 0005 0004 0010 0008; eliminated 0001 0003 0006 0007 0011; alive 0002 0012",
+ "0001": {
+  "clinched": false,
+  "eliminated": true
+ },
+ "0002": {
+  "clinched": false,
+  "eliminated": false
+ },
+ "0003": {
+  "clinched": false,
+  "eliminated": true
+ },
+ "0004": {
+  "clinched": true,
+  "eliminated": false
+ },
+ "0005": {
+  "clinched": true,
+  "eliminated": false
+ },
+ "0006": {
+  "clinched": false,
+  "eliminated": true
+ },
+ "0007": {
+  "clinched": false,
+  "eliminated": true
+ },
+ "0008": {
+  "clinched": true,
+  "eliminated": false
+ },
+ "0009": {
+  "clinched": true,
+  "eliminated": false
+ },
+ "0010": {
+  "clinched": true,
+  "eliminated": false
+ },
+ "0011": {
+  "clinched": false,
+  "eliminated": true
+ },
+ "0012": {
+  "clinched": false,
+  "eliminated": false
+ }
+}
