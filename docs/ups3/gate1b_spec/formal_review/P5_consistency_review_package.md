@@ -1466,7 +1466,87 @@ The study was reconciled against RV1 and RV1-Q1..Q5 first: 40 rows were added to
 
 | # | Decision | Recommendation | Status |
 |---|---|---|---|
-| **LV1** | Final visual approval of League, UPS Center and History (V10) | Approve; the open points go one at a time | **Presented 2026-12-19** |
+| **LV1** | Final visual approval of League, UPS Center and History (V10) | Approve; the open points go one at a time | **Fully approved with refinements 2026-12-19** (§A.16a) |
+
+### A.16a · LV1 rulings (Keith, 2026-12-19): all five fully approved
+ChatGPT independently reviewed the 26-page League study first.
+
+| Decision | Ruling |
+|---|---|
+| **LV1** Final visual approval | Fully approved with ChatGPT's refinements |
+| **LV1-Q1** 2010 championship and founding season | Fully approved |
+| **LV1-Q2** Historical forecasts | Fully approved |
+| **LV1-Q3** Points against | Fully approved |
+| **LV1-Q4** Stat Corrections placement | Fully approved |
+
+**LV1 refinements.**
+- Clearly distinguish official playoff seeding, overall record rankings and All-Play rankings.
+- Mark unverified owner-attributed championships, records and career totals as provisional until P54 is resolved.
+- Incorporate approved Identity Studio artwork and historical franchise names.
+- Give championships, rivalries and historical achievements greater visual personality.
+- Develop UPS Center as a distinctive publication, including the actual article-reading experience and the historical archive, not merely an issue directory.
+- The Reports Library carries searchable report descriptions, coverage periods, availability and canonical destinations.
+- Historical forecasts are preserved without being presented as current.
+
+**LV1-Q1 (official founding season and historical eras).** UPS was founded in 2010.
+- **2010:** the inaugural UPS Redraft Auction season, a redraft auction league that familiarized owners with auction-based fantasy football before the move to dynasty.
+- **2011 onward:** the Dynasty era.
+- The 2010 championship is part of official UPS history and the winning owner's lifetime championship total.
+- Separate dynasty-era championship and performance views where appropriate. Materially different formats are never combined without clear labeling.
+- Reconcile with historical records, owner careers, franchise profiles, championship totals and Identity Studio's founding-year references.
+- ChatGPT confirmed frame 8 already displays the 2010 champion (R-11); the reported omission is reconciled in §A.16b.
+
+**LV1-Q2 (historical playoff forecasts).** A Forecast History report shows how playoff and championship probabilities evolved through each season.
+- Original snapshots, calculation dates and model versions are kept.
+- Historical forecasts are compared with actual outcomes.
+- Missing snapshots are identified, never reconstructed with hindsight.
+- Outdated probabilities are never presented as current.
+- One authoritative forecast history serves League, franchise profiles and UPS Center.
+- The Week 11 forecast is kept as a historical snapshot. Current forecast validation remains outstanding.
+
+**LV1-Q3 (points against and multi-opponent weeks).**
+- **Default standings:** total points scored, points per week, average opponent score.
+- **Optional columns and detail:** total points against and average scoring differential.
+- Opponent averages come from actual scheduled matchups, each opponent counted once per matchup. The matchup-based differential uses consistently weighted figures.
+- Official MFL historical totals are kept and the definitions documented.
+- Weekly points scored are never compared directly with cumulative points against across multiple opponents.
+
+**LV1-Q4 (Stat Corrections).**
+- Stat Corrections sits under Statistical research and methodology in the centralized Reports Library. No additional category.
+- Statistics is the canonical home of the league-wide correction report.
+- **Shown in context in:** Players (individual player statistics), Game Day (matchup scoring) and League History (official results, standings and records).
+- One authoritative correction record with the PV1 classifications (§A.14c). No duplicate records.
+
+**Preserved.** Every earlier R10, privacy, owner identity, historical reporting and cross-area ruling. The deferred tiebreaker review (LG11) and SV1-Q5 (P62) stay deferred and are not reopened.
+
+**Scope.** Design direction only. No production implementation, deployment or activation is authorized. PR #1754 stays unmerged.
+
+
+### A.16b · LV1 refinements applied (2026-12-19); the League, UPS Center and History visual review is closed
+The study was reconciled against LV1 and LV1-Q1..Q4 first: 17 rows were added to the private table. Before: 2 conform, 3 regressions, 5 omissions and 7 partial. All are drawn. The study now has 20 frames and 11 variants.
+- **Three orders:** Standings shows playoff seed (official, from MFL's bracket), record rank and All-Play rank as separately labeled orders.
+- **Provisional:** every owner credit reads "Provisional · ownership not yet verified".
+- **Names and art:** each season shows its historical team name. No finished franchise artwork is approved yet (only one franchise's direction and colors), so the approved fallback monograms stay.
+- **Personality:** a 16-pennant trophy case, a best-season record plaque, and four rivalry cards with series records.
+- **UPS Center:** a front page with an archive by season and week, and a reading view of the real Week 14 issue. Its prose is withheld in the study because it names owners; the real headings and tables are shown.
+- **Reports Library:** each entry shows a description, coverage, availability and destination, with a search example.
+- **Forecasts:** dated snapshots, never current; a new Forecast history view keeps the Week 11 snapshot. Model versions read Not verified.
+- **Q1:** 2010 carries a "Redraft auction" label, and an "All UPS seasons · Dynasty era 2011–" toggle is added. Totals: 16 titles and 11 champion owners overall; 15 and 10 in the Dynasty era.
+  - **R-11 reconciled:** frame 8 already credited R-11 in both the finishes list and titles by owner. The omission reported earlier is in the current site's owner-keyed champions panel (15 titles, no 2010 row), which this design does not use. Routed to TEST ENV.
+- **Q3 (2026, from MFL weekly results):** every team played 37 matchups. Example, Real Deal Creel: 3,009.5 points scored (214.96 a week), opponents averaged 211.06 (7,809.3 ÷ 37), an average differential of +5.3 per matchup. An All-Play rank error in the old franchise frame (7th; it is 5th) was also corrected.
+- **Q4:** Stat Corrections sits under Statistical research and methodology, and correction markers appear in Standings, the weekly grid and the reading view.
+
+**Two points to put to Keith, one at a time:**
+- The study hides two offensive historical team names on screen pending a ruling. This is a study choice, not an approved fallback.
+- The Reports Library's seventh category was approved earlier as "Advanced analytics"; LV1-Q4 calls it "Statistical research and methodology". It is drawn as that same seventh category, not an eighth; the label needs confirming.
+
+**Not verified:**
+- historical ownership (P54);
+- the model version of both saved forecasts;
+- current forecast validation;
+- signed-in MFL behavior, real Safari, Mobile and the 1440 and 2560 widths.
+
+**Closed:** the V10 League, UPS Center and History final visual review. **Next:** V11 Utilities and Commissioner, reconciled first.
 
 ### A.9 · Remaining area inventory (after Home)
 | # | Area | Approved basis | Outstanding visual refinements | Evidence state | Influence |

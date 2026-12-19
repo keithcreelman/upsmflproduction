@@ -340,3 +340,21 @@ LG1–LG10 are fully approved, with ChatGPT's refinements. LG11's design safegua
 
 **Update (2026-12-18, D5 ruling, R14):** owner names and verified career histories are shown **normally** to signed-in members. My follow-through above ("where none is approved, the team-name label is used even for members") is superseded. Members see owner names by default. Public visitors see no owner-identifying records outside approved franchise branding, and approved branding may include names or likenesses.
 
+## 14. LV1 final visual rulings (Keith, 2026-12-19): acceptance additions
+LV1 and LV1-Q1..Q4 are fully approved. Record: [P5 §A.16a](P5_consistency_review_package.md). These checks join P53. The deferred tiebreaker review (LG11) and SV1-Q5 stay deferred. **Not authorized for implementation.**
+
+| # | Check | Source |
+|---|---|---|
+| LA1 | Official playoff seeding, overall record rankings and All-Play rankings are separate, labeled views | LV1 |
+| LA2 | Owner-attributed championships, records and career totals read Provisional until historical ownership is verified (P54) | LV1 |
+| LA3 | Approved Identity Studio artwork and each season's historical franchise name are used | LV1 |
+| LA4 | Championships, rivalries and historical achievements have a distinctive visual treatment | LV1 |
+| LA5 | UPS Center is a publication: an article-reading experience and a historical archive, not only an issue directory | LV1 |
+| LA6 | Every Reports Library entry has a searchable description, coverage period, availability and canonical destination | LV1 |
+| LA7 | UPS was founded in 2010: 2010 is the inaugural UPS Redraft Auction season; 2011 onward is the Dynasty era | LV1-Q1 |
+| LA8 | The 2010 championship counts in official history and the winner's lifetime total; dynasty-era views are separate where appropriate; formats are never combined without labeling | LV1-Q1 |
+| LA9 | Forecast History keeps original snapshots, calculation dates and model versions, compares them with outcomes, names missing snapshots and never reconstructs with hindsight | LV1-Q2 |
+| LA10 | Outdated probabilities are never presented as current; one forecast history serves League, franchise profiles and UPS Center; current forecast validation stays outstanding | LV1-Q2, LV1 |
+| LA11 | Default standings show points scored, points per week and average opponent score; total points against and average differential are optional | LV1-Q3 |
+| LA12 | Opponent averages count each scheduled opponent once per matchup; differentials are consistently weighted; official MFL totals are kept and definitions documented | LV1-Q3 |
+| LA13 | Stat Corrections sits under Statistical research and methodology; Statistics is canonical; contextual display in Players, Game Day and League History; one record with the PV1 classes | LV1-Q4 |
