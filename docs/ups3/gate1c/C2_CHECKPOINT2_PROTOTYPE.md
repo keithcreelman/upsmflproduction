@@ -1,0 +1,64 @@
+# Gate 1C · Checkpoint 2: interactive prototype (UPS Desktop 2.0, #1739)
+
+Prepared 2026-12-19 for **ChatGPT's independent assessment**, then Keith's formal ruling. Checkpoint 2 was authorized in the [checkpoint 1 ruling §8](C1_CHECKPOINT1_DESIGN_SYSTEM.md). This is design work only, on simulated data. Nothing is implemented or deployed, and Mobile 2.0 is unchanged. PR #1754 stays an unmerged draft.
+
+The prototype and its evidence are held privately (custodian: the Gate 1B/1C design session) in one consolidated private interactive preview. Its link is in Keith's private project.
+
+## 1. Checkpoint 1 corrections, applied first (revision 1.1, tokens 0.1.3)
+
+| # | What changed | Proof |
+|---|---|---|
+| C1-Q1 | A shared `rookieSalary(slot)` function follows canon §A1. 1.04 is $12,000 and round 1 runs $5,000–$15,000. Every rookie amount comes from that function | All 72 slots checked against canon; a check fails on any rookie row not derived from the function |
+| C1-Q2 | The franchise whose historical name is withheld is restored as "Former franchise A · Name pending review" | 12 franchises, ranks 1–12 and all 61 players present; the real name appears nowhere |
+| C1-Q3 | "At most $X" for upper bounds; unknown amounts read "Not available" or "Not verified", never $0; "Verified subtotal" vs incomplete totals | No "$0" in 378 prototype screenshots; all 24 executable actions carry the validation note |
+| C1-Q4 | Each layout pattern puts approved context beside the main content when there's room; tables are sized to their columns | 60 renders (four patterns × five widths × three themes) checked |
+| CV-1 | The 17 pairs below 3:1 are each listed with their role and confirmed decorative only (dividers and banner fills) | Decorative audit in the contrast report |
+| CV-2 | The specs and contrast report read without clipping; there's a full-length print PDF | 138 renders, 0 clipped |
+| CV-3 | Barlow and Barlow Condensed are under the SIL Open Font License 1.1. Proposed delivery: self-hosted WOFF2 subsets, `font-display: swap`, no third-party font requests in production, and a fallback stack | Font license note |
+| CV-5 | Automated token validation is reported separately from rendered accessibility, which isn't validated yet | README validation section |
+
+Checks: formatting tests 71/71; contrast 543 pairs with 0 blocking failures; 0 hard-coded values.
+
+## 2. The six journeys
+
+Each journey has a scenario switcher to force every outcome, in three themes, with the "Prototype · simulated data" ribbon on every screen.
+
+| Journey (layout pattern) | What it shows |
+|---|---|
+| **J1 Rookie Draft** (Live Event) | **Picking:** on the clock, choose, confirm. **Duplicate prevention:** a request key, and the button is disabled after submitting. **Locks:** a taken player is locked, and round 6 allows IDP only. **Unconfirmed submission:** it resolves to Applied or Not changed. **Contract:** "Selection confirmed" is separate from "Contract applied" or "Contract not confirmed". Salaries come from the schedule. No automatic pick, and no enforced countdown without a league vote |
+| **J2 Auctions** (Live Event) | **Bids:** the public current bid, and your private proxy maximum shown only to you. **Money:** spending power "At most $X" and roster reserves. **Outcomes:** an outbid update, a rejected bid with its reason, and an unconfirmed bid with recovery |
+| **J3 Front Office** (Workspace) | **Preview:** cap before and after, with dead money and Projected forward years. **Blocked actions:** each shows its reason. **Execution:** direct, with confirmation. **Unconfirmed:** "Not confirmed" with a check-status recovery. **Exception:** "Held for the commissioner" is its own scenario (FV1-Q1). Unknown amounts are never $0 |
+| **J4 Alerts** (Home composition) | **Order:** required alerts first; Injury update and Outbid update below a divider. **Deduplication:** one event from two sources shows once. **States:** optional updates; an unavailable check never reads "No alerts"; "No actions required" vs "No alerts". **Commissioner:** its indicator is separate |
+| **J5 Commissioner viewing** (Workspace) | Read-only. A reason is required, and the visit is recorded before anything shows (fail closed). Private bids, watchlists, notes and draft boards show as Withheld, including derived values. The commissioner's own identity stays in the header |
+| **J6 Session recovery** (Live Event) | The session expires mid-task and the draft work is kept. It is restored only after the same individual owner reverifies. Another account, or a co-owner of the same franchise, sees nothing |
+
+## 3. Checks run
+
+| Check | Result |
+|---|---|
+| Every scenario in every journey, automated | 363/363 checks pass, no console errors |
+| Keyboard-only pass (Tab order, Enter and Escape) | All six journeys complete. Focus now moves to each result after submitting (fixed during the run) |
+| Isolation (GC-C, GC-15) | 2,747 requests, all GET to the local server or Google Fonts. A code scan found no network calls. Ribbon on every screenshot; repository status clean |
+| Screenshots | 378 screenshots: every outcome in three themes at 1280, and key screens at 1024 and 1920. 127-page PDF |
+| Traceability (GC-F, GC-17) | Distinct classes: 39 Demonstrated, 4 Validated, 30 Awaiting implementation, 10 TEST ENV dependency, 3 Mandatory launch blockers. **No row is marked passed for implementation** |
+
+## 4. Proposed shared component additions (not yet made)
+- Auction status labels: Leading, Outbid, Bid placed.
+- A shared "Withheld" label for protected information.
+
+These would be added to the component reference at checkpoint 3, unless the assessment says otherwise.
+
+## 5. Not verified
+- screen readers, real Safari and phones, and 200% zoom (all planned for checkpoint 3);
+- authenticated behavior, MFL and server-side enforcement (implementation and TEST ENV);
+- V12 artwork (initials shown as the labeled fallback);
+- simulated success does not establish production readiness (GC-C).
+
+## 6. Questions for the independent assessment
+1. Does each journey cover its GC-B refinements, including failure, unconfirmed and recovery outcomes?
+2. Are the privacy boundaries (J5, J6) convincing, and are any protected values still derivable?
+3. Is anything marked "Demonstrated" that should be stated more cautiously?
+4. Should the two proposed shared labels be added now?
+
+## 7. Decision requested (after the assessment)
+**Checkpoint 2:** approve the six journeys, approve them with changes, or list fixes. Checkpoint 3 follows: accessibility, responsive validation, the Mobile alignment plan, the Gate 2 handoff, and V12 integration when available.
