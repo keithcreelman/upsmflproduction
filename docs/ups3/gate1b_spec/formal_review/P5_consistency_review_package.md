@@ -1228,6 +1228,72 @@ The study was reconciled against PV1 and PV1-Q1..Q5 first: 27 rows were added to
 
 **Closed:** the V5 Players final visual review. **Next:** V9 Rookie Draft, reconciled first.
 
+### A.15 · V9 Rookie Draft: reconciled, then presented (2026-12-19)
+**Reconciliation.** Done before any frame was redrawn: 133 approved items. The sources were:
+- R09: §0 settled, RD1–RD14, the RD3 Draft Night rulings and Q1–Q6, P52, §5, §7, §8 and §10;
+- the cross-area rulings that touch the draft: R01, R02 (urgent obligations), R03, R05 PL2/X22, R07, R08, R10 LG5, CR1–CR12, VD1–VD3-F, HV1, FV1, MV1/AV1, GV1, SV1 and PV1.
+
+**Before:** 27 conform · 35 regressions · 29 omissions · 36 partial · 6 not shown (behavior only).
+
+**Regressions and omissions corrected (main):**
+- the four tabs Prepare · Draft Room · Results · History replace the old tab set;
+- the Commissioner Console is a separate mode, not an owner tab;
+- an invented count, an invented prospect row and a hard-coded elapsed time are removed;
+- issue numbers, development terms and redundant explanations are removed from owner-facing screens (PV1);
+- "Hold" becomes "Stop" in the commissioner views;
+- Select stays disabled until the server confirms the pick and the player's eligibility;
+- the pick-ownership check and unverified forfeits are stated plainly;
+- being on the clock counts toward Needs You (R02 urgent obligation);
+- the board fits at 1024 px;
+- the TV ticker no longer overlaps;
+- the TV on-the-clock screen gains a Round 1 strip;
+- the post-draft report gains rookie salary by franchise.
+
+**Frames:** 17, plus 1024, 1920, Light and High Contrast variants:
+1. Prepare › My picks
+2. Prospects
+3. Prospect profile
+4. Board and private queue (the commissioner's view included)
+5. Draft Room at pick 1.09
+6. Pick sheet
+7. Outcomes
+8. 2027 pick ownership
+9. 2026 results with contract check
+10. History
+11. Commissioner console
+12. TV on the clock
+13. TV reveal
+14. Broadcast controls
+15. TV post-draft report
+16. TV Round 6 reveal (Sample)
+17. Page states
+
+**Data:**
+- MFL 2026 draft results, captured Dec 15;
+- MFL rosters, future picks and players, read Fri Dec 18, 1:53 PM ET;
+- the league draft history file (2012–2017 from the league workbook);
+- the 2026 prospect list built May 11, 2026;
+- the replay moment is Sun May 24, 7:15 PM ET;
+- the queue, board tiers, broadcast state and the Round 6 reveal order are Sample.
+
+All 71 rostered 2026 rookies carry the schedule salary, and 16 picks changed hands.
+
+**Still partial:**
+- Mobile 2.0 and the phone 1.01 issue;
+- college and combine values (no cleared source);
+- hit rates and owner credit (ownership registry not read);
+- headshots and highlights (no approved source);
+- franchise artwork (Identity Studio);
+- table controls;
+- the 1440 and 2560 widths;
+- authentication, sync, rehearsal and real-device TV and casting.
+
+**Reminder to TEST ENV:** canon still says Round 6 excludes kickers and punters, contrary to Conflict 5 (Keith, 2026-12-16) and RD4. Already routed; not re-asked.
+
+| # | Decision | Recommendation | Status |
+|---|---|---|---|
+| **RV1** | Final visual approval of Rookie Draft (V9) | Approve; the open points go one at a time | **Presented 2026-12-19** |
+
 ### A.9 · Remaining area inventory (after Home)
 | # | Area | Approved basis | Outstanding visual refinements | Evidence state | Influence |
 |---|---|---|---|---|---|
