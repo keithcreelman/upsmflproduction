@@ -65,7 +65,7 @@ UPS Desktop 2.0 (#1739), Gate 1B formal review, 2026-12-17. **This package appro
 - **Why:** it mirrors the approved Auctions structure (AU1), so the two seasonal events behave the same way, and it places every hub tab.
 - **ChatGPT:** *not yet provided.*
 - **Risks:**
-  - The Rookie Draft overlaps the ERA weekend (Option C calendar). Home and Needs You must show both without merging them.
+  - ~~The Rookie Draft overlaps the ERA weekend (Option C calendar).~~ *Superseded (Keith, 2026-12-19, P5 §A.18d): the Rookie Draft is Memorial Day Sunday and ERA nominations open Memorial Day Monday (ruling of May 27, 2026). On Monday morning a draft running late can coincide with the opening of the ERA; Home and Alerts show both without merging them.*
   - The 2027 calendar isn't configured (#1750).
 - **Ruling needed:** approve the tabs, the two modes and the off-season state.
 

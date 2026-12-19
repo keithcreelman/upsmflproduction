@@ -145,7 +145,7 @@ Classed as in the other checklists: **M** = mandatory at launch, **G** = Gate 1C
 | # | Area | Refinements to apply | Evidence status |
 |---|---|---|---|
 | V1 | Navigation and shell | R01 header, N9 sequence; CR10 | Needs a corrected study (R12, R11 utility bar) |
-| **V2** | **Home** | R02-5 A–F (P13); CR1–CR12 | **HV1 approved with refinements 2026-12-18** (§A.8a); HC1–HC5 applied; HR1–HR3 open |
+| **V2** | **Home** | R02-5 A–F (P13); CR1–CR12 | **HV1 approved with refinements 2026-12-18** (§A.8a); HC1–HC5 applied; HR1–HR3 applied 2026-12-19 (§A.18e) |
 | V3 | Front Office | P19, P21, P23, P25, P29, P33 | Needs a corrected consolidated study |
 | V4 | Game Day | P39 | Needs a corrected study |
 | V5 | Players | P46 | Needs a corrected study |
@@ -333,9 +333,9 @@ Final sizes, weights and spacing remain subject to per-area visual review. No fu
 
 | # | Visual refinement (carried to implementation review) | Status |
 |---|---|---|
-| HR1 | Strengthen UPS Center's editorial personality through the approved Almanac influence | Open |
-| HR2 | Reduce repetitive horizontal dividers; improve hierarchy | Open |
-| HR3 | Comfortable reading widths and purposeful spacing at wide desktop sizes | Open |
+| HR1 | Strengthen UPS Center's editorial personality through the approved Almanac influence | Applied 2026-12-19 (§A.18e) |
+| HR2 | Reduce repetitive horizontal dividers; improve hierarchy | Applied 2026-12-19 (§A.18e) |
+| HR3 | Comfortable reading widths and purposeful spacing at wide desktop sizes | Applied 2026-12-19 (§A.18e) |
 | HR4 | Preserve seasonal adaptability, personalization, the Needs You hierarchy and the factual notification policy | Standing constraint |
 
 Accessibility, browser behavior, franchise artwork and functional implementation remain subject to their own validation stages.
@@ -1929,6 +1929,48 @@ This **supersedes the term** "Needs You" (and "Injury alert" and "Outbid alert" 
 7. Add no design complexity for impossible event combinations.
 
 **Supersedes** the §A.18b open decision "Commissioner at 1024 px, worst case", which was based on an impossible combination.
+
+### A.18e · Applied (2026-12-19): Alerts, Home refinements, coverage and the realistic calendar header
+**Alerts (NV1-T)** is applied in all eleven studies: header, panel, Home section, help content, Settings › Notifications, the Privacy page and screen-reader labels.
+- "Injury update", "Outbid update" and "No actions required" are used where those notices appear.
+- The rendered studies contain no owner-facing "Needs You", "Injury alert" or "Outbid alert". The remaining instances are reviewer notes recording the rename.
+- Mobile 2.0 is untouched.
+- The commissioner's reconciliation alert belongs to the Commissioner indicator and keeps its name.
+
+**Home HR1–HR3**, reconciled first (52 rows: 18 conform, 18 omissions, 10 partial, 6 not shown; no regressions):
+- **HR1:** the Almanac front-page treatment from the League study is brought to Home. It uses only published issue text, checked against the issues.
+- **HR2:** row and heading rules are removed in favor of heading weight and grouping. Two rules remain: the Alerts divider and the masthead rule.
+- **HR3:** from about 1700 px, content keeps a set width and reading lines a set length; League pulse becomes a third column.
+- **New frame:** a frame showing the Alerts panel open.
+
+**Coverage (Stage 1):** every area's primary frame is drawn in three themes at all five widths. Two or more further key frames per area are drawn in three themes at 1024 and 1920. Wide screens keep a set content width.
+
+**Fixes found and made:**
+- Front Office: a table overflowed at 1024.
+- Market: a button was clipped.
+- Auctions: four places clipped or overlapped at 1024.
+- Rookie Draft: the Results columns were clipped at 1024.
+- Utilities: the search suggestions were misplaced at 1920.
+
+**Calendar evidence** (MFL draft results and auction transactions; private file `CALENDAR_EVIDENCE.md`):
+- **Rookie Draft:** Memorial Day Sunday in 2023–2026; in June before 2023.
+- **ERA:** ended at least three days before the draft in 2021–2024. In 2025 its window overlapped the draft, though no bids were placed during the draft. The first 2026 nomination came on Monday after the draft.
+- **FAA:** opened between July 25 and August 3, ended between August 4 and August 13 (2021–2026), and never overlapped the ERA or the draft.
+- **Outdated references:** 23 found. The canon references go to TEST ENV; R09 is corrected here.
+
+**Realistic header combinations** (C1–C9), drawn for the commissioner's header with high-end counts at all five widths and three themes:
+- **One row** at 1280–2560 in every case.
+- **At 1024:** C4 (draft running into Monday's ERA opening) and C6 (FAA on a Front Office deadline day) fit only with one more spacing step, which leaves text size unchanged.
+- **C2** (the rookie extension deadline, if Market also shows a deadline) needs a second row at exactly 1024.
+- **Impossible, so not drawn:** Game Day with the draft or an auction; Game Day with Deadline today; three markers at once.
+- **Simple fallback:** a second row for Search, Alerts, utilities, account and Commissioner. It appears only when one row still doesn't fit after every fold step: browser zoom, long franchise names, or C2 at 1024.
+
+**Open decisions (one at a time):**
+1. The extra spacing step (NV1-S).
+2. Whether the expired-rookie trade cutoff shows as Market "Deadline today".
+3. Whether a Front Office deadline can fall inside the FAA. None did in 2021–2026.
+
+**Not verified:** Safari, phones, screen readers, measured contrast, signed-in behavior.
 
 ### A.19 · What remains before Gate 1B can close (2026-12-19)
 Measured against [12_GATE1B_REMAINING_SEQUENCE.md §3.1](12_GATE1B_REMAINING_SEQUENCE.md).
