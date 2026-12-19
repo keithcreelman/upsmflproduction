@@ -1,5 +1,7 @@
 # Gate 1C · Checkpoint 1: design system (UPS Desktop 2.0, #1739)
 
+> **Ruled 2026-12-19 (Keith): APPROVED, subject to ChatGPT's corrections C1-Q1 to C1-Q4 and the additional validation in §8.** Checkpoint 2 is authorized.
+
 Prepared 2026-12-19 for **ChatGPT's independent assessment**, then Keith's formal ruling. The authorization is in the [Gate 1C proposal §14](../gate1b_spec/formal_review/16_GATE1C_PROPOSAL.md). This is design work only: nothing is implemented or deployed, and Mobile 2.0 is unchanged. PR #1754 stays an unmerged draft.
 
 The artifacts are held privately (custodian: the Gate 1B/1C design session), with a private, phone-openable preview. This public document summarizes them, and the private links live in Keith's private project.
@@ -56,3 +58,26 @@ Checkpoint 1 is the design system: tokens, components, three themes and the four
 
 ## 7. Decision requested (after the assessment)
 **Checkpoint 1:** approve the design system, approve it with changes, or list fixes. Checkpoint 2, the six interactive journeys, follows once checkpoint 1 is approved.
+
+## 8. Ruling (Keith, 2026-12-19): approved with required corrections
+
+Keith fully approved the shared UPS design system, subject to these corrections and validation requirements from ChatGPT's assessment.
+
+| # | Required correction | Acceptance |
+|---|---|---|
+| **C1-Q1** | **Rookie salary schedule.** The first round runs $5,000 to $15,000 a year, and pick 1.04 is $12,000. Every simulated rookie contract is derived from the approved schedule (canon §A1: 1.01 $15K, falling $1K a slot to 1.10 $6K; 1.11 and later and round 2 $5K; rounds 3–5 $2K; round 6 $1K; flat for three years). A confirmed draft selection and a confirmed contract application stay separate outcomes | Every rookie salary in the components and prototype matches the schedule, checked automatically |
+| **C1-Q2** | **Historical franchise statistics.** Statistics are never omitted because a historical franchise name is withheld. A neutral label is shown until Keith approves each name under CP1. Rankings, league totals, historical records and chart distributions stay complete | No ranking, total or distribution changes when names are withheld; the withheld rows use a neutral label |
+| **C1-Q3** | **Financial uncertainty.** Upper-bound bidding power reads "At most" (or approved equivalent terminology). An unknown salary is never shown as a confirmed $0. Verified subtotals are distinguished from incomplete ledger totals. Executable transactions need authoritative validation | No unknown value renders as $0; every upper bound carries "At most"; incomplete totals are labeled |
+| **C1-Q4** | **Wide-screen information density.** Larger widths gain purposeful columns, contextual panels, comparisons and charts. Tables aren't stretched, readability isn't reduced, and no filler is added. The four layout patterns and each destination's character are kept | At 1920 and 2560, each layout demo uses the added width for approved content, with no table wider than its columns need |
+
+**Additional validation**
+- **CV-1:** Confirm that the 17 decorative color pairs below 3:1 carry no informational or interactive meaning.
+- **CV-2:** Make the complete component specifications and contrast report readable without clipping.
+- **CV-3:** Before Gate 1C closes, verify the font licensing and document the proposed font delivery approach.
+- **CV-4:** All outstanding browser, device, accessibility and V12 validation requirements stay in place.
+- **CV-5:** Automated token validation is reported separately from actual rendered accessibility.
+
+**Checkpoint 2 authorized.** Build the six journeys with the corrected components. Each journey shows successful, unsuccessful and unconfirmed outcomes, including recovery, privacy boundaries and duplicate-submission safeguards. The work goes into one consolidated private interactive preview with evidence, assessed by ChatGPT before Keith rules on it. Settled design decisions are not reopened, and the Gate 1B review is not repeated.
+
+**Not authorized:** production implementation, live transactions, deployment, merging and Mobile 2.0 changes. Prototype isolation requirements continue. PR #1754 stays an unmerged draft.
+
