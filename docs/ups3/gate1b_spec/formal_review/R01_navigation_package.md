@@ -430,3 +430,12 @@ Record: [P5 §A.18d](P5_consistency_review_package.md). From here on, "Needs You
 | NA13 | The single-row header holds for every realistic combination of markers, deadline indicators, Alerts and Commissioner counts drawn from the verified league calendar, at five widths and three themes | NV1 overflow |
 | NA14 | One simple fallback, used only when necessary (accessibility zoom, long franchise names, legitimate simultaneous indicators); none for impossible combinations | NV1 overflow |
 
+## 21. NV1-S, NV1-M and NV1-F (Keith, 2026-12-19): acceptance additions
+Record: [P5 §A.21](P5_consistency_review_package.md). **Not authorized for implementation.**
+
+| # | Check | Source |
+|---|---|---|
+| NA15 | At most one extra spacing reduction; type size, readability and hit areas unchanged; when that is not enough, the two-row fallback, never a crowded row; Alerts and Commissioner always visible and separate | NV1-S |
+| NA16 | Market shows "Deadline today" on the expired-rookie trade cutoff day, worded distinctly from the general trade deadline; it shares one calendar event with Front Office, is removed once passed, and is never counted in Alerts | NV1-M |
+| NA17 | Markers come from actual configured deadlines; an open action window is never shown as a deadline; automatic events are distinct from owner obligations; legitimate overlaps use the same pattern | NV1-F |
+

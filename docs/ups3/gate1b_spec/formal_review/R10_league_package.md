@@ -358,3 +358,11 @@ LV1 and LV1-Q1..Q4 are fully approved. Record: [P5 §A.16a](P5_consistency_revie
 | LA11 | Default standings show points scored, points per week and average opponent score; total points against and average differential are optional | LV1-Q3 |
 | LA12 | Opponent averages count each scheduled opponent once per matchup; differentials are consistently weighted; official MFL totals are kept and definitions documented | LV1-Q3 |
 | LA13 | Stat Corrections sits under Statistical research and methodology; Statistics is canonical; contextual display in Players, Game Day and League History; one record with the PV1 classes | LV1-Q4 |
+
+## 15. CP1 and CP2 (Keith, 2026-12-19): acceptance additions
+Record: [P5 §A.21](P5_consistency_review_package.md). **Not authorized for implementation.**
+
+| # | Check | Source |
+|---|---|---|
+| LA14 | Historical source records keep their original names; a neutral display name appears only after the commissioner approves it individually; statistics, championships, records and owner accomplishments are unchanged; owner careers combine across name changes; nothing is rewritten automatically | CP1 |
+| LA15 | Reports Library has seven categories; the seventh is "Statistics & Methods" (research, advanced analytics, methodology, scoring definitions, stat corrections, model validation); Statistics stays the canonical home and nothing is duplicated | CP2 |

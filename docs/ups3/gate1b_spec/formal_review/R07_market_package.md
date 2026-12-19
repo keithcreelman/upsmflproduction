@@ -372,3 +372,11 @@ The ruling text is in [P5 §A.11a](P5_consistency_review_package.md). These chec
 | M19 | New trades compute traded salary authoritatively before execution | MV1-Q7 |
 
 **Routed to TEST ENV** (shared note, 2026-12-18): M12–M15 (MFL offer behavior at the deadline and partial execution); M8 (partial-execution recovery); the validation that M11's Trends data needs.
+
+## CP6 and NV1-M (Keith, 2026-12-19): acceptance additions
+Record: [P5 §A.21](P5_consistency_review_package.md). **Not authorized for implementation.**
+
+| # | Check | Source |
+|---|---|---|
+| MA-CP6 | Restricted only when a verified league rule prevents the acquisition, with the actual reason; Locked = temporarily unavailable; Not verified = can't be established; one shared eligibility service; no invented restrictions | CP6 |
+| MA-NV1M | "Deadline today" for the expired-rookie trade cutoff, distinct from the general trade deadline, same calendar event as Front Office, removed when passed, never counted | NV1-M |

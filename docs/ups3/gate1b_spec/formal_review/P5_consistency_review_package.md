@@ -2033,6 +2033,94 @@ All eleven rendered studies were compared against Part A, VD1–VD3, VD3-F and e
 - **C4 and C5, this package:** §A.19 was stale. Corrected.
 - **C6, the Auctions footer:** the AU2 Classic MFL backup link is an approved fallback and stays; §A.18b's wording is corrected.
 
+### A.21 · Final navigation and consistency rulings (Keith, 2026-12-19): all ten fully approved
+| Decision | Ruling |
+|---|---|
+| **NV1-S** Responsive header spacing | Fully approved |
+| **NV1-M** Expired-rookie trade deadline | Fully approved |
+| **NV1-F** Front Office deadlines during the FAA | Fully approved |
+| **CP1** Historical franchise names | Fully approved, subject to individual commissioner approval |
+| **CP2** Reports Library category | Approved: **Statistics & Methods** |
+| **CP3** Rookie Draft event indicators | Fully approved |
+| **CP4** Undrafted rookie acquisition eligibility | Fully approved |
+| **CP5** Projected rookie salaries | Fully approved |
+| **CP6** Market Restricted status | Fully approved |
+| **CP7** Game Day taxi-squad transactions | Fully approved |
+
+**NV1-S.**
+- One additional reduction in spacing between navigation items is allowed.
+- Typography, readability and clickable areas are preserved.
+- The approved two-row fallback is preferred over an overcrowded single row.
+- Alerts and Commissioner stay visible and separate.
+- Folding and the fallback are decided by available space, not fixed breakpoints.
+- **Correction:** the 2026 trade deadline was **Wed Nov 25, 8:00 PM ET** (reconciled against #1750). The calendar evidence is corrected; the stale canon lines go to TEST ENV.
+
+**NV1-M.**
+- Market shows "Deadline today" when the expired-rookie trade cutoff applies, clearly distinguished from the general trade deadline.
+- Market and Front Office reference the same authoritative calendar event.
+- The indicator is removed when the deadline passes.
+- The deadline does not add to the Alerts count.
+
+**NV1-F.**
+- Design around realistic UPS calendar scenarios, and accommodate legitimate future overlaps without a separate pattern.
+- Indicators are derived from actual configured deadlines.
+- An open action window is not a deadline.
+- Automatic events stay distinct from owner obligations.
+
+**CP1.**
+- Original historical source records are preserved.
+- Commissioner-approved neutral display names are used where appropriate.
+- The two identified historical names are presented to Keith **privately**, never in this public repository, for confirmation before their display changes.
+- All historical statistics, championships, records and owner accomplishments are preserved.
+- Owner career records continue to combine across franchise name changes.
+- Historical records are never rewritten automatically.
+
+**CP2.**
+- **Statistics & Methods** is the seventh Reports Library category. It covers statistical research, advanced analytics, methodology, scoring definitions, stat corrections and model validation.
+- No eighth category and no duplicated reporting. Statistics stays the canonical home of its reports.
+
+**CP3.**
+- Preparation availability gets no extra navigation indicator.
+- Live and On the clock are kept for actual draft activity.
+- Preparation, rankings and queues stay inside Rookie Draft.
+- Informational availability is never confused with a required owner action.
+
+**CP4.**
+- Rookie Draft eligibility is distinct from Market acquisition eligibility.
+- **Locked** is used only when an actual temporary acquisition restriction exists, with the reason and the acquisition pathway.
+- Eligibility is rechecked when the draft concludes.
+- **Not verified** is shown when the authoritative check can't complete.
+- The approved acquisition statuses are kept; no new states.
+
+**CP5.**
+- Projected salaries and possible ranges are shown before draft positions are official. They are derived from the approved salary schedule and the possible draft positions, and narrow as the order is established.
+- Once the order is official, the exact scheduled salary is shown.
+- Projected obligations are distinct from confirmed contracts and cap commitments.
+- The shared Front Office calculation framework is reused.
+- No contract exists before a confirmed selection.
+
+**CP6.**
+- Restricted stays an acquisition state, used only when a verified league rule prevents the acquisition. The actual reason is given.
+- **Locked** means temporarily unavailable. **Restricted** means a league rule prohibits it. **Not verified** means eligibility can't be established.
+- One shared authoritative eligibility service.
+- No invented restrictions and no new league rules.
+
+**CP7.**
+- Routine owner-authorized taxi promotions and demotions execute directly, without commissioner approval.
+- **Outcomes:** Applied · Not confirmed · Not changed · Held for the commissioner, which is used only for authorized exceptions.
+- **"Recorded for commissioner" is removed** as an outcome.
+- Transaction and audit history are preserved.
+
+**Superseded or settled by these rulings:**
+- §A.19's open small decisions.
+- §A.20 C2, the bracket name: governed by CP1's principle. Published source records are preserved, and the display name is the commissioner-approved one.
+- The pending LV1 points (hidden historical names → CP1; seventh category label → CP2).
+- The three Rookie Draft details (→ CP3, CP4, CP5).
+- The Market Restricted state (→ CP6).
+- The Game Day taxi wording (→ CP7).
+
+**Scope.** No implementation, merge, deployment, production change or new workstream is authorized. PR #1754 stays an unmerged draft.
+
 ### A.9 · Remaining area inventory (after Home)
 | # | Area | Approved basis | Outstanding visual refinements | Evidence state | Influence |
 |---|---|---|---|---|---|

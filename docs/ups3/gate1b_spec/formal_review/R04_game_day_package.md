@@ -281,3 +281,10 @@ The ruling text is in [P5 §A.12a](P5_consistency_review_package.md). These chec
 - GD12 (Desktop and Mobile visibility parity);
 - GD13 (snapshot storage and validating each model separately);
 - GD14's test list, when the vote passes (#1762).
+
+## CP7 (Keith, 2026-12-19): acceptance additions
+Record: [P5 §A.21](P5_consistency_review_package.md). **Not authorized for implementation.**
+
+| # | Check | Source |
+|---|---|---|
+| GA-CP7 | Routine owner-authorized taxi promotions and demotions execute directly; outcomes only Applied · Not confirmed · Not changed · Held for the commissioner (authorized exceptions only); "Recorded for commissioner" never appears; transaction and audit history kept | CP7 |

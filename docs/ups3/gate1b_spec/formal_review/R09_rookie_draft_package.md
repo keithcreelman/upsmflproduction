@@ -448,3 +448,12 @@ RV1 and RV1-Q1..Q5 are fully approved. Record: [P5 §A.15a](P5_consistency_revie
 | RA16 | Official reporting is separate from editorial coverage; the broadcast never delays the draft | RV1-Q3 |
 | RA17 | Owner mock drafts are private and hypothetical; rehearsals are isolated from production, live Discord and league transactions, and cover the listed scenarios | RV1-Q4 |
 | RA18 | Desktop and Mobile both provide persistent current-pick info, searchable prospects, private rankings and queue, contract preview, duplicate prevention, unsent selections kept through refresh, MFL status check before retry, shared results | RV1-Q5 |
+
+## 15. CP3, CP4 and CP5 (Keith, 2026-12-19): acceptance additions
+Record: [P5 §A.21](P5_consistency_review_package.md). **Not authorized for implementation.**
+
+| # | Check | Source |
+|---|---|---|
+| RA19 | No navigation indicator for preparation availability; Live and On the clock only for actual draft activity; preparation, rankings and queues inside Rookie Draft | CP3 |
+| RA20 | Draft eligibility is distinct from Market acquisition eligibility; Locked only for a real temporary restriction, with reason and pathway; rechecked when the draft concludes; Not verified when the check can't complete; no new states | CP4 |
+| RA21 | Before the order is official: projected salary range from the approved schedule and possible positions, narrowing as the order forms; once official: the exact scheduled salary; projected obligations labeled apart from confirmed contracts and cap; shared Front Office calculation; no contract before a confirmed selection | CP5 |
