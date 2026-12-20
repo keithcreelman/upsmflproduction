@@ -1,0 +1,18 @@
+{
+  "_readme": "Copy to deploy_config.json (git-ignored) and fill in ONLY after the integrator authorizes hosting. Nothing here is a secret: no tokens or keys belong in this file. Authentication comes from the integrator's own environment at deploy time.",
+  "_status": "EXAMPLE ONLY. Every value is a placeholder. No project has been created.",
+  "provider": "cloudflare-pages",
+  "project_name": "REPLACE_WITH_PROJECT_NAME_AFTER_A2",
+  "production_branch": "REPLACE_WITH_BRANCH",
+  "dist_dir": "dist",
+  "access_policy": {
+    "_note": "The site must sit behind Cloudflare Access (one named email) before anything beyond a content-free placeholder is uploaded.",
+    "required": true,
+    "allowed_emails": ["REPLACE_WITH_ALLOWED_EMAIL"]
+  },
+  "tier_allowed": "simulated",
+  "require": {
+    "env_flag": "UPS_DESKTOP2_DEPLOY_APPROVED=1",
+    "confirmation_file": "apps/desktop2027/.deploy_confirmed"
+  }
+}

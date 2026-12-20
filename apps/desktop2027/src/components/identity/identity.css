@@ -13,4 +13,4 @@
 .u-ident.is-art.u-ident-matchup-band { width: var(--ups-identity-matchup-band-size); height: var(--ups-identity-matchup-band-size); }
 .u-ident.is-art.u-ident-home-spotlight { width: var(--ups-identity-home-spotlight-size); height: var(--ups-identity-home-spotlight-size); }
 .u-ident.is-art.u-ident-event-broadcast { width: var(--ups-identity-event-broadcast-size); height: var(--ups-identity-event-broadcast-size); }
-.uicon { width: 1em; height: 1em; vertical-align: -0.16em; stroke: currentColor; fill: none; stroke-width: var(--ups-border-width-emphasis); stroke-linecap: square; stroke-linejoin: miter; }
+.uicon { width: 1em; height: 1em; vertical-align: middle; stroke: currentColor; fill: none; stroke-width: var(--ups-border-width-emphasis); stroke-linecap: square; stroke-linejoin: miter; }
