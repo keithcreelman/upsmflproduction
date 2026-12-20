@@ -10,7 +10,7 @@ import { announce, releaseAnnouncement } from '../../core/announcer.js';
 import { icon } from '../icons.js';
 import { STATE } from '../../format/index.js';
 
-export function DataTable({ caption, region, columns, rows, sort, onSort, mineKey, foot, definitions }) {
+export function DataTable({ caption, region, columns, rows, sort, onSort, mineKey, foot, definitions, grouping }) {
   const state = { sort: sort ? { ...sort } : null };
   const cellClass = (c) => [c.num ? 'num' : '', c.id ? 'id' : '', c.id0 ? 'id id0' : ''].join(' ').trim();
   const sorted = () => {
@@ -41,11 +41,26 @@ export function DataTable({ caption, region, columns, rows, sort, onSort, mineKe
       } else th.append(c.label);
       return th;
     }))));
-    table.append(h('tbody', null, sorted().map((r) => h('tr', { class: mineKey && mineKey(r) ? 'mine' : null }, columns.map((c, i) => {
+    const rowNode = (r) => h('tr', { class: mineKey && mineKey(r) ? 'mine' : null }, columns.map((c) => {
       const v = c.render ? c.render(r) : r[c.key];
       const content = v == null || v === '' ? STATE.NOT_AVAILABLE : v;
       return h(c.id0 ? 'th' : 'td', { scope: c.id0 ? 'row' : null, class: cellClass(c) }, content);
-    })))));
+    }));
+    const ordered = sorted();
+    if (grouping) {
+      for (const group of grouping.groups) {
+        const members = ordered.filter(r => grouping.key(r) === group);
+        if (!members.length) continue;
+        const expanded = !grouping.collapsed.has(group);
+        const button = h('button', { type:'button', class:'dt-group-toggle', 'aria-expanded':String(expanded), 'aria-label':(expanded?'Collapse ':'Expand ')+group, dataset:{group}, on:{click:()=>{
+          if (expanded) grouping.collapsed.add(group); else grouping.collapsed.delete(group);
+          render();
+          table.querySelector(`.dt-group-toggle[data-group="${CSS.escape(group)}"]`)?.focus();
+        }}}, expanded?'Collapse':'Expand');
+        table.append(h('tbody', null, h('tr', {class:'dt-group'}, h('th', {scope:'rowgroup',colspan:columns.length}, group, ' · ', members.length, ' ', button)),
+          expanded ? members.map(rowNode) : []));
+      }
+    } else table.append(h('tbody', null, ordered.map(rowNode)));
     if (foot) table.append(h('tfoot', null, h('tr', null, columns.map((c) => h('td', { class: cellClass(c) }, foot[c.key] == null ? '' : foot[c.key])))));
     live.textContent = sortText();
   }
