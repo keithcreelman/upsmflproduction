@@ -14,3 +14,69 @@
 .srow { display: flex; flex-wrap: wrap; gap: var(--ups-space-4); align-items: center; }
 .slabel { min-width: calc(var(--ups-space-11) * 2); font-weight: var(--ups-weight-semibold); }
 .phases { max-width: var(--ups-reading-measure); }
+
+/* Approved HR1–HR3: editorial front page, one tinted team rail, restrained rules. */
+.home-page { max-width: var(--ups-content-max-width); margin-inline: auto; box-sizing: border-box; padding-inline: var(--ups-gutter); }
+.home-page .pg-title { margin-bottom: var(--ups-space-3); }
+.home-page .pg-title h1 { font-size: var(--ups-display-franchise-line); }
+.home-page .uvab { padding: var(--ups-space-2) var(--ups-space-4); }
+.home-page .hsections { margin-top: var(--ups-space-8); gap: var(--ups-space-8) var(--ups-space-9); }
+.home-page .hsections > * { min-width: 0; }
+.home-page .hsections > .ucard { padding: 0; background: transparent; border: 0; }
+.home-page .hsections > .ucard.is-pinned { border-left: var(--ups-border-width-rule) solid var(--ups-color-accent-brand-on-surface); padding-left: var(--ups-space-4); }
+.home-page .ucard-h { margin-bottom: var(--ups-space-3); }
+.home-page .ucard-toggle { border-color: transparent; height: auto; padding: var(--ups-space-1) var(--ups-space-2); }
+.home-page .ucard-toggle:hover { border-color: var(--ups-color-border-control); }
+.home-page .ulist > li { border: 0; padding-block: var(--ups-space-2); }
+.home-page .hsec .upn { max-width: none; background: transparent; border: 0; }
+.home-page .hsec .upn-h { padding: 0; }
+.home-page .hsec .upn-h b { font-size: var(--ups-size-small); }
+.home-page .hsec .upn-g, .home-page .hsec .upn-msg, .home-page .hsec .upn-ft { padding-inline: 0; }
+.home-page .hsec .upn-ft { border: 0; }
+.home-page .upn-it { background: var(--ups-color-surface-raised); border: var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); border-radius: var(--ups-radius-container); margin-block: var(--ups-space-2); }
+.home-page .upn-it .ulink { white-space: normal; text-align: right; }
+.home-page .hmatch { align-items: center; }
+.hmatch-game { flex: 1 1 30ch; border: var(--ups-border-width-hairline) solid var(--ups-color-accent-interactive); background: var(--ups-color-surface-raised); padding: var(--ups-space-4); }
+.hmatch-team { display: flex; justify-content: space-between; align-items: center; gap: var(--ups-space-3); margin-top: var(--ups-space-2); font-weight: var(--ups-weight-semibold); }
+.hmatch-meta { display: grid; gap: var(--ups-space-2); font-size: var(--ups-size-caption); justify-items: start; }
+.home-page #home-center .ucard-h { border-bottom: var(--ups-border-width-emphasis) double var(--ups-color-border-strong); padding-bottom: var(--ups-space-3); }
+.home-page #home-center .ucard-h h2 { font-size: var(--ups-display-section); }
+.hnewspaper { display: grid; gap: var(--ups-space-6); }
+.hlead::before { content: ''; display: block; width: 18ch; border-top: var(--ups-border-width-emphasis) solid var(--ups-color-text-primary); margin-bottom: var(--ups-space-4); }
+.home-page .hlead h3 { font-size: var(--ups-display-editorial-headline); max-width: 22ch; line-height: var(--ups-lh-heading); overflow-wrap: anywhere; }
+.hlead .reading { font-size: var(--ups-size-lede); color: var(--ups-color-text-secondary); margin-block: var(--ups-space-3); max-width: 60ch; }
+.hreader-links { display: flex; flex-wrap: wrap; gap: var(--ups-space-4); align-items: center; margin-top: var(--ups-space-4); }
+.hissue h3, .hsub h3 { font-family: var(--ups-font-display); font-size: var(--ups-size-lede); margin: 0 0 var(--ups-space-3); }
+.hcontents { padding-inline-start: var(--ups-space-6); margin: 0; columns: 2 22ch; column-gap: var(--ups-space-7); font-size: var(--ups-size-small); }
+.hcontents li { break-inside: avoid; margin-bottom: var(--ups-space-3); }
+.hcontents small { display: block; }
+.home-page .hsections > #home-snapshot { background: var(--ups-color-surface-raised); padding: var(--ups-space-6); align-self: start; }
+.home-page #home-snapshot .ukv { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); align-items: baseline; gap: var(--ups-space-3) var(--ups-space-4); }
+.home-page #home-snapshot dd { text-align: right; font-weight: var(--ups-weight-semibold); overflow-wrap: anywhere; }
+.home-page #home-snapshot .capfig { align-items: flex-end; }
+.home-page #home-snapshot .capfig .amt { font-size: var(--ups-size-body); }
+.home-page #home-snapshot .capfig .ctx { justify-content: flex-end; }
+.home-page #home-snapshot .capfig .lbl:empty { display: none; }
+.home-page .hsub { border: 0; padding-top: var(--ups-space-3); margin-top: var(--ups-space-6); }
+.hreview { margin-top: var(--ups-space-9); border-top: var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); }
+@media (width >= 900px) {
+  .home-page .hsections:not(.h-pinned) { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); grid-template-areas: "alerts snapshot" "spotlight snapshot" "center snapshot" "pulse snapshot"; align-items: start; }
+  .home-page .hsections.h-editorial-first:not(.h-pinned) { grid-template-areas: "alerts snapshot" "center snapshot" "spotlight snapshot" "pulse snapshot"; }
+  .home-page .hsections:not(.h-pinned) #home-alerts { grid-area: alerts; }
+  .home-page .hsections:not(.h-pinned) #spotlight { grid-area: spotlight; }
+  .home-page .hsections:not(.h-pinned) #home-center { grid-area: center; }
+  .home-page .hsections:not(.h-pinned) #home-snapshot { grid-area: snapshot; }
+  .home-page .hsections:not(.h-pinned) #home-pulse { grid-area: pulse; }
+}
+@media (width >= 2200px) {
+  .home-page .hsections:not(.h-pinned) { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "alerts snapshot pulse" "spotlight snapshot pulse" "center snapshot pulse"; }
+  .home-page .hsections.h-editorial-first:not(.h-pinned) { grid-template-areas: "alerts snapshot pulse" "center snapshot pulse" "spotlight snapshot pulse"; }
+}
+@media (width <= 600px) {
+  .home-page .hlead h3 { font-size: var(--ups-display-stat-big); }
+  .home-page .upn-it { grid-template-columns: minmax(0, 1fr); }
+  .home-page .upn-it .acts { align-items: flex-start; }
+  .home-page #home-snapshot .ucard-b .ukv { grid-template-columns: minmax(0, 1fr); }
+  .home-page #home-snapshot dd { text-align: left; }
+  .home-page #home-snapshot .capfig { align-items: flex-start; }
+}
