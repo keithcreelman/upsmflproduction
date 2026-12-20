@@ -8,11 +8,38 @@ import { Money } from '../components/money/money.js';
 import { Button } from '../components/controls/controls.js';
 import { openDialog } from '../components/dialog/dialog.js';
 import { POSITIONS, orNotAvailable } from '../format/index.js';
+import { Identity } from '../components/identity/identity.js';
+import { initialsOf } from '../format/index.js';
+import { weeklyFinish } from '../data/sim_statistics.js';
 import { YEARS } from '../data/sim_roster.js';
 import { samplePlayers, rankSamplePlayers, filterPlayers, rankText, PPG_MINIMUM, SAMPLE_WEEKS } from '../data/sim_players.js';
-const sections=['Browse','Compare','Watchlist','Injuries'];
+const sections=['Browse','Watchlist','Compare','Injuries'];
 const views=new Map();
+const compareByFranchise=new Map();
+export function compareSelection(franchiseId){let keys=compareByFranchise.get(franchiseId);if(!keys){keys=new Set();compareByFranchise.set(franchiseId,keys);}return keys;}
 export function openSampleCompare(franchiseId){views.set(franchiseId,'Compare');location.hash='#/players';}
+export function WeeklyStrip(population,p,{bars=false}={}){
+  const cells=SAMPLE_WEEKS.map((week,i)=>{
+    const score=p.weeks[i], {rank,denom}=weeklyFinish(population,p,i);
+    const missing=rank==null, zero=score===0, negative=Number.isFinite(score)&&score<0;
+    const tone=missing?'missing':zero?'zero':negative?'negative':rank<=12?'top':rank<=24?'middle':'lower';
+    return {text:missing?'—':zero?'0':negative?'−':String(rank),tone,desc:'Week '+week+': '+(missing?'No MFL score':(zero?'Scored zero, ':negative?'Negative score, ':'')+rank+' of '+denom)};
+  });
+  return h('span',{class:'research-strip'+(bars?' bars':''),role:'img','aria-label':cells.map(x=>x.desc).join('; ')},cells.map(c=>h('span',{class:'research-week '+c.tone,title:c.desc,'aria-hidden':'true'},bars&&['top','middle','lower'].includes(c.tone)?'':c.text)));
+}
+export const weeklyLegend=()=>h('p',{class:'research-legend muted cap'},h('b',null,'Weekly finish: '),'Top 12 · 13–24 · Below 24 · 0 scored zero · − negative · — no recorded score. Sample position ranks.');
+export function compareControl(selection,p,refresh){
+  return h('input',{type:'checkbox','data-compare':p.key,'aria-label':'Compare '+p.name,checked:selection.has(p.key),disabled:selection.size>=4&&!selection.has(p.key),on:{change:e=>{if(e.target.checked&&selection.size<4)selection.add(p.key);else selection.delete(p.key);refresh();}}});
+}
+export function compareTray(selection,players,onOpen,onClear){
+  const tray=h('div',{class:'research-tray',role:'group','aria-label':'Player comparison'});
+  const update=()=>{tray.replaceChildren(h('strong',{role:'status'},'Compare ('+selection.size+' of 4)'),h('span',{class:'muted'},players.filter(p=>selection.has(p.key)).map(p=>p.name).join(' · ')),Button({label:'Open Compare',variant:'pri',disabled:selection.size<2,onClick:onOpen}),Button({label:'Clear selection',disabled:!selection.size,onClick:onClear}));};
+  update();return {tray,update};
+}
+export function syncCompareControls(host,selection){
+  host.querySelectorAll('[data-compare]').forEach(c=>{c.checked=selection.has(c.dataset.compare);c.disabled=selection.size>=4&&!c.checked;});
+}
+
 const fmt=v=>orNotAvailable(v,n=>n.toFixed(1));
 const field=(label,id,options,onChange)=>h('label',{class:'fo-field',for:id},label,h('select',{id,class:'field',on:{change:e=>onChange(e.target.value)}},options.map(([v,t])=>h('option',{value:v},t))));
 const money=value=>Money({value});
@@ -56,52 +83,72 @@ export function openSamplePlayerProfile({player:p,opener,watch,toggle,onClose}){
       else content=[Note('No verified player history or scoring correction record is loaded. No history is invented.')];
       detailPanel.replaceChildren(h('h3',{id:'player-detail-heading'},detail),...content);
     }
-    body.append(h('div',{class:'fo-controls'},rowName(p),h('span',{class:'state sample'},'Sample'),watchBtn),notice,
+    body.append(h('div',{class:'player-profile-head'},h('span',{class:'player-avatar',role:'img','aria-label':'Player initials'},initialsOf(p.name)),h('div',{class:'player-profile-context'},rowName(p),h('p',{class:'muted cap'},p.ownership,' · Sample')),watchBtn),
+      h('div',{class:'player-metrics'},...[[fmt(p.points),'Fantasy points'],[fmt(p.ppg),'Points per game'],[rank(p,'points'),'Position points rank']].map(([value,label])=>h('div',null,h('strong',null,value),h('small',{class:'muted'},label)))),notice,
       h('nav',{class:'fo-nav','aria-label':'Player profile sections'},profileTabs),detailPanel);
     renderDetail();
-    openDialog({title:p.name,returnFocus:opener,size:'large',body,actions:[{label:'Close',variant:'pri'}],
-      onClose});
+    const sheet=openDialog({title:p.name,returnFocus:opener,size:'large',body,actions:[{label:'Close',variant:'pri'}],onClose});
+    sheet.layer.classList.add('player-sheet-layer');
 }
 export const playersScreen=defineScreen({id:'players',title:'Players',destination:'Players',tier: 'simulated',render:({franchise})=>{
   const players=rankSamplePlayers(samplePlayers(franchise.id));
   const {watch,toggle}=sampleWatchlist(franchise.id,players);
   let active=views.get(franchise.id)||sections[0];
-  let compareKeys=[players[0].key,players[1].key];
+  const selected=compareSelection(franchise.id);
+  let compareKeys=selected.size>=2?[...selected]:[players[0].key,players[1].key];
   const region=h('section',{id:'players-region',class:'fo-panel','aria-labelledby':'players-heading'});
-  const tabButtons=sections.map(section=>h('button',{type:'button',class:'ubtn','aria-current':section===active?'page':null,on:{click:()=>{active=section;views.set(franchise.id,section);tabButtons.forEach((b,i)=>sections[i]===active?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));draw();}}},section));
+  function switchTo(section){active=section;views.set(franchise.id,section);tabButtons.forEach((b,i)=>sections[i]===active?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));draw();}
+  const tabButtons=sections.map(section=>h('button',{type:'button',class:'ubtn','aria-current':section===active?'page':null,on:{click:()=>switchTo(section)}},section));
   const nav=h('nav',{class:'fo-nav','aria-label':'Players sections'},tabButtons);
-  const showProfile=(p,opener)=>openSamplePlayerProfile({player:p,opener,watch,toggle,onClose:()=>{if(active==='Watchlist'){draw();region.querySelector('#players-heading')?.focus();}}});
+  const showProfile=(p,opener)=>openSamplePlayerProfile({player:p,opener,watch,toggle,onClose:()=>{if(active==='Watchlist'){draw();region.querySelector('#players-heading')?.focus();}else{const b=[...region.querySelectorAll('.research-star')].find(x=>x.getAttribute('aria-label')==='Watchlist: '+p.name);if(b){b.setAttribute('aria-pressed',String(watch().has(p.key)));b.textContent=watch().has(p.key)?'★':'☆';}}}});
   function browse(mode){
     const filters={query:'',position:'all',ownership:'all',injury:'all'};
-    let sort={key:'points',dir:'desc'};
+    let sort={key:'points',dir:'desc'},preset='all',columnSet='balanced';
     const result=h('div',{class:'fo-results'});
-    const summary=h('p',{role:'status',class:'muted'});
+    const summary=h('p',{role:'status',class:'muted cap'});
+    const tray=compareTray(selected,players,()=>{compareKeys=[...selected];switchTo('Compare');region.querySelector('#players-heading')?.focus();},()=>{selected.clear();syncSelected();region.querySelector('input[data-compare]')?.focus();});
+    function syncSelected(){syncCompareControls(result,selected);tray.update();}
+    function watchButton(p){const b=h('button',{type:'button',class:'research-star','aria-label':'Watchlist: '+p.name,'aria-pressed':String(watch().has(p.key)),on:{click:()=>{const added=toggle(p);b.setAttribute('aria-pressed',String(added));b.textContent=added?'★':'☆';if(mode==='Watchlist'||preset==='watch'){refresh();summary.focus();}}}},watch().has(p.key)?'★':'☆');return b;}
+    summary.tabIndex=-1;
     function refresh(){
       const source=mode==='Watchlist'?players.filter(p=>watch().has(p.key)):mode==='Injuries'?players.filter(p=>p.injury):players;
-      const visible=filterPlayers(source,filters);
+      const visible=filterPlayers(source,filters).filter(p=>preset==='expiring'?p.end===YEARS[0]:preset==='injured'?!!p.injury:preset==='watch'?watch().has(p.key):true);
       summary.textContent=visible.length+' of '+source.length+' sample players';
       const cols=[
-        {key:'name',label:'Player',id0:true,sortable:true,render:p=>h('button',{type:'button',class:'ubtn fo-player',on:{click:e=>showProfile(p,e.currentTarget)}},rowName(p))},
-        {key:'ownership',label:'Roster status',sortable:true},
-        {key:'points',label:'Fantasy points',num:true,sortable:true,render:p=>fmt(p.points)},
-        {key:'pointsRank',label:'Points rank',num:true,sortable:true,render:p=>rank(p,'points')},
-        {key:'ppg',label:'PPG',num:true,sortable:true,render:p=>fmt(p.ppg)},
+        {key:'compare',label:'Cmp',render:p=>compareControl(selected,p,syncSelected)},
+        {key:'watch',label:'Watch',render:watchButton},
+        {key:'pointsRank',label:'Pts rank',num:true,sortable:true,render:p=>rank(p,'points')},
         {key:'ppgRank',label:'PPG rank',num:true,sortable:true,render:p=>rank(p,'ppg')},
-        {key:'games',label:'Scored games',num:true,sortable:true},
+        {key:'name',label:'Player',id0:true,sortable:true,render:p=>h('button',{type:'button',class:'ubtn fo-player',on:{click:e=>showProfile(p,e.currentTarget)}},rowName(p))},
+        {key:'ownership',label:'UPS team / status',sortable:true,render:p=>p.ownership==='My roster'?h('span',{class:'research-owner'},Identity({franchise,slot:'tableCell'}),'My roster'):p.ownership},
+        {key:'games',label:'G',num:true,sortable:true},
+        {key:'points',label:'Fantasy points',num:true,sortable:true,render:p=>fmt(p.points)},
+        {key:'ppg',label:'PPG',num:true,sortable:true,render:p=>fmt(p.ppg)},
         {key:'injury',label:'Injury status',sortable:true,render:p=>status(p)},
         ...(mode==='Injuries'?[{key:'returnEstimate',label:'Return estimate',render:p=>p.returnEstimate?p.returnEstimate+' · '+p.returnSource:'Not available'},{key:'eligibility',label:'Lineup eligibility',render:()=> 'Not verified'}]:[]),
-        {key:'salary',label:'Current salary',num:true,sortable:true,sortValue:p=>p.salaries[0],render:p=>p.ownership==='Free agent'?'No contract':money(p.salaries[0])}
+        {key:'salary',label:String(YEARS[0])+' salary',num:true,sortable:true,sortValue:p=>p.salaries[0],render:p=>p.ownership==='Free agent'?'No contract':money(p.salaries[0])},
+        {key:'end',label:'Contract',sortable:true,render:p=>p.end==null?'No contract':p.end===YEARS[0]?'Final year':'Ends after '+p.end},
+        ...(columnSet==='balanced'?[{key:'weekstrip',label:'Weeks 1–14 · weekly finish',render:p=>WeeklyStrip(players,p)}]:[])
       ];
-      result.replaceChildren(visible.length?DataTable({caption:mode+' sample players',columns:cols,rows:visible,sort,onSort:s=>{sort=s;}}):Note(mode==='Watchlist'?'No matching saved players. Open a profile in Browse to add a player.':'No sample players match.'));
+      result.replaceChildren(visible.length?DataTable({caption:mode+' sample players',columns:cols,rows:visible,sort,onSort:s=>{sort=s;},mineKey:p=>p.ownership==='My roster'}):Note(mode==='Watchlist'?'No matching saved players. Open a profile in Browse to add a player.':'No sample players match.'));
+      syncSelected();
     }
     const query=h('input',{id:'players-search',class:'field',type:'search',placeholder:'Search sample players',on:{input:e=>{filters.query=e.target.value;refresh();}}});
+    const presetList=[['all','All'],['Free agent','Free agents'],['expiring','Expiring'],['young','Young talent'],['recent','Recent performers'],['injured','Injured'],['My roster','My roster'],['watch','Watchlist']];
+    const presets=h('div',{class:'research-presets',role:'group','aria-label':'Player presets'});
+    const setPreset=v=>{preset=v;filters.ownership=['Free agent','My roster'].includes(v)?v:'all';document.getElementById('players-ownership').value=filters.ownership;markPresets();refresh();};
+    const markPresets=()=>presets.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.preset===preset)));
+    presetList.forEach(([v,label])=>presets.append(h('button',{type:'button',class:'ubtn sm','aria-label':'Preset: '+label,'aria-pressed':String(v===preset),dataset:{preset:v},disabled:['young','recent'].includes(v),title:['young','recent'].includes(v)?'Source or preset definition not available':null,on:{click:()=>setPreset(v)}},label)));
+    const positionBar=h('div',{class:'research-presets',role:'group','aria-label':'Position shortcuts'},['all',...POSITIONS].map(v=>h('button',{type:'button',class:'ubtn sm','aria-pressed':String(v==='all'),dataset:{pos:v},on:{click:()=>{filters.position=v;document.getElementById('players-pos').value=v;markPositions();refresh();}}},v==='all'?'All positions':v)));
+    function markPositions(){positionBar.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.pos===filters.position)));}
     const controls=h('div',{class:'fo-controls'},h('label',{class:'fo-field',for:'players-search'},'Player search',query),
-      field('Position','players-pos',[['all','All positions'],...POSITIONS.map(x=>[x,x])],v=>{filters.position=v;refresh();}),
-      field('Acquisition','players-ownership',[['all','All players'],['My roster','My roster'],['Free agent','Free agents']],v=>{filters.ownership=v;refresh();}),
+      field('Position','players-pos',[['all','All positions'],...POSITIONS.map(x=>[x,x])],v=>{filters.position=v;markPositions();refresh();}),
+      field('Acquisition','players-ownership',[['all','All players'],['My roster','My roster'],['Free agent','Free agents']],v=>{filters.ownership=v;preset=v==='all'?'all':v;markPresets();refresh();}),
+      field('Columns','players-columns',[['balanced','Balanced'],['compact','Compact']],v=>{columnSet=v;refresh();}),
       ...(mode==='Injuries'?[field('Injury scope','players-injury',[['all','All injuries'],...['Questionable','Out','Injured reserve'].map(x=>[x,x])],v=>{filters.injury=v;refresh();})]:[]),
-      Button({label:'Reset filters',onClick:()=>{query.value='';for(const id of ['players-pos','players-ownership','players-injury']){const node=document.getElementById(id);if(node)node.value='all';}Object.assign(filters,{query:'',position:'all',ownership:'all',injury:'all'});refresh();}}));
+      Button({label:'Reset filters',onClick:()=>{query.value='';for(const id of ['players-pos','players-ownership','players-injury']){const node=document.getElementById(id);if(node)node.value='all';}Object.assign(filters,{query:'',position:'all',ownership:'all',injury:'all'});preset='all';markPresets();markPositions();refresh();}}));
     refresh();
-    return [Note(mode==='Watchlist'?'Kept in this browser for the selected sample franchise only. No account synchronization.':mode==='Injuries'?'Sample injury statuses and estimates only. A season-end estimate does not confirm a return.':'Sample roster and free-agent pool; not a league-wide census. Filters never recalculate ranks.'),controls,summary,result];
+    return [h('div',{class:'research-context'},'Regular season '+YEARS[0]+' · Weeks 1–14 · Sample'),...(mode==='Browse'?[presets]:[]),positionBar,controls,summary,result,weeklyLegend(),tray.tray,Note(mode==='Watchlist'?'Kept in this browser for the selected sample franchise only. No account synchronization.':mode==='Injuries'?'Sample injury statuses and estimates only. A season-end estimate does not confirm a return.':'G = recorded MFL score weeks. NFL appearances, age and actual acquisition eligibility are not available. Contracts follow the simulated Front Office. Filters never recalculate ranks.')];
   }
   function compare(){
     const output=h('div',{class:'fo-results'});
@@ -124,9 +171,9 @@ export const playersScreen=defineScreen({id:'players',title:'Players',destinatio
         {metric:'Injury',values:selected.map(status)}
       ]}));
     }
-    refresh();return [Note('Ranks are by position within the sample population.'),h('div',{class:'fo-controls'},selects),output];
+    refresh();return [Note('Ranks are by position within the sample population.'),h('div',{class:'fo-controls'},selects,Button({label:'Add player',disabled:compareKeys.length>=4,onClick:()=>{compareKeys.push(players.find(p=>!compareKeys.includes(p.key)).key);draw();region.querySelector('#players-heading')?.focus();}}),Button({label:'Remove last player',disabled:compareKeys.length<=2,onClick:()=>{compareKeys.pop();draw();region.querySelector('#players-heading')?.focus();}})),output];
   }
   function draw(){region.replaceChildren(h('h2',{id:'players-heading',tabindex:'-1'},active),...(active==='Compare'?compare():browse(active)));}
   draw();
-  return Page(PageTitle('Players',franchise.name+' · Sample'),nav,region);
+  const page=Page(PageTitle('Players','Scouting across the sample player population · '+franchise.name),nav,region);page.classList.add('research-page');return page;
 }});
