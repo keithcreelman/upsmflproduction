@@ -376,3 +376,40 @@ test('Front Office: filters, sort, detail focus return, cap plan and new section
     } finally { await p.close(); }
   }
 });
+
+test('Players: Browse filters, profile, browser-local Watchlist, Compare and injury estimates', {skip}, async()=>{
+  for(const width of [375,1024,1920]){
+    const p=await openPage(browser,{route:'players',width});
+    try{
+      const pg=p.page;
+      assert.equal(await pg.locator('#players-region tbody tr').count(),39);
+      await pg.selectOption('#players-ownership','Free agent');
+      assert.equal(await pg.locator('#players-region tbody tr').count(),9);
+      await pg.fill('#players-search','nonexistent');
+      assert.match(await pg.locator('#players-region').innerText(),/No sample players match/);
+      await pg.getByRole('button',{name:'Reset filters'}).click();
+      await pg.locator('#players-region .fo-player').first().click();
+      const dialog=pg.getByRole('dialog');
+      assert.equal(await dialog.count(),1);
+      await dialog.getByRole('button',{name:'Game log',exact:true}).click();
+      assert.equal(await dialog.locator('tbody tr').count(),14);
+      await dialog.getByRole('button',{name:'Add to watchlist'}).click();
+      await pg.keyboard.press('Escape');
+      await pg.getByRole('button',{name:'Watchlist',exact:true}).click();
+      assert.equal(await pg.locator('#players-region tbody tr').count(),1);
+      await pg.reload();
+      // Page resets to Browse on reload, saved watchlist is retained.
+      await pg.getByRole('button',{name:'Watchlist',exact:true}).click();
+      assert.equal(await pg.locator('#players-region tbody tr').count(),1);
+      await pg.getByRole('button',{name:'Compare',exact:true}).click();
+      assert.equal(await pg.locator('#players-region tbody tr').count(),8);
+      await pg.selectOption('#compare-player-1','roster-1');
+      assert.match(await pg.locator('#players-region').innerText(),/Choose two different players/);
+      await pg.getByRole('button',{name:'Injuries',exact:true}).click();
+      await pg.selectOption('#players-injury','Injured reserve');
+      assert.match(await pg.locator('#players-region').innerText(),/Through season end/);
+      assert.ok(await pg.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      assert.deepEqual(p.errors,[]);
+    }finally{await p.close();}
+  }
+});
