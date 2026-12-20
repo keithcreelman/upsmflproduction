@@ -18,7 +18,7 @@ import { Page, PageTitle, Note } from './shared.js';
 export function plannedScreen(id, title, destination) {
   const phase = PHASES.find((p) => p.areas.includes(title));
   return defineScreen({ id, title, destination, tier: 'simulated', render: () => Page(PageTitle(title, 'Not built yet'),
-    StatePanel({ kind: 'empty', title: `${title} is not part of this foundation build.`, body: phase ? `Planned for ${phase.id}: ${phase.name}. The approved design is in the Gate 1C study.` : 'Planned for a later phase. The order is set by Keith after M6.',
+    StatePanel({ kind: 'empty', title: `${title} is not part of this foundation build.`, body: phase ? `Planned for ${phase.id}: ${phase.name}. The approved design is in the Gate 1C study.` : 'Planned for a later phase. The order is set by the commissioner after M6.',
       action: h('a', { class: 'ubtn', href: '#/phases' }, 'See the phase list') })) });
 }
 export const notFound = defineScreen({ id: 'not-found', title: 'Page not found', tier: 'simulated', render: () => Page(PageTitle('Page not found'), StatePanel({ kind: 'error', title: 'That address does not match a page in this build.', action: h('a', { class: 'ubtn', href: '#/home' }, 'Go to Home') })) });
