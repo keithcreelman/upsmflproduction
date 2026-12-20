@@ -326,7 +326,7 @@ test('identity slot: labeled initials fallback with an empty manifest; artwork a
   await ctx.close();
 });
 
-test('Front Office: filters, sort, detail focus return, cap plan and unbuilt areas at desktop and phone widths', { skip }, async () => {
+test('Front Office: filters, sort, detail focus return, cap plan and new sections at desktop and phone widths', { skip }, async () => {
   for (const width of [320, 375, 1024, 1920]) {
     const p = await openPage(browser, { route: 'front-office', width });
     try {
@@ -350,7 +350,28 @@ test('Front Office: filters, sort, detail focus return, cap plan and unbuilt are
       assert.equal(await pg.locator('#fo-panel tbody tr').count(), 3);
       assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await pg.getByRole('button', { name:'Contract Actions', exact:true }).click();
-      assert.match(await pg.locator('#fo-panel').innerText(), /Not built yet/);
+      await pg.getByRole('button',{name:'Preview action'}).click();
+      assert.match(await pg.getByRole('dialog').innerText(), /action validation pending/);
+      await pg.keyboard.press('Escape');
+      await pg.selectOption('#fo-response-case','unconfirmed');
+      await pg.getByRole('button',{name:'Start response rehearsal'}).click();
+      await pg.getByRole('button',{name:'Run simulation'}).click();
+      assert.match(await pg.locator('.fo-rehearsal').innerText(),/Not confirmed/);
+      assert.equal(await pg.getByRole('button',{name:'Start response rehearsal'}).isDisabled(),true);
+      await pg.getByRole('button',{name:'Check submission status'}).click();
+      assert.match(await pg.locator('.fo-rehearsal').innerText(),/Sample response: Applied/);
+      await pg.getByRole('button',{name:'Reset rehearsal'}).click();
+      assert.equal(await pg.getByRole('button',{name:'Start response rehearsal'}).isEnabled(),true);
+      await pg.getByRole('button',{name:'Draft Picks',exact:true}).click();
+      await pg.selectOption('#fo-pick-status','Forfeited');
+      assert.equal(await pg.locator('#fo-panel tbody tr').count(),1);
+      await pg.getByRole('button',{name:'Adjustments & Penalties',exact:true}).click();
+      await pg.selectOption('#fo-ledger-year','2027');
+      assert.match(await pg.locator('#fo-panel').innerText(),/Not available/);
+      await pg.getByRole('button',{name:'Activity & History',exact:true}).click();
+      await pg.selectOption('#fo-activity-filter','Rulings');
+      assert.equal(await pg.locator('#fo-panel tbody tr').count(),1);
+      assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       assert.deepEqual(p.errors, []);
     } finally { await p.close(); }
   }
