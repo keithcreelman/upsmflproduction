@@ -1,5 +1,5 @@
 // Identity slot: franchise mark. Logo first, labeled initials as the fallback (NA8, C8). F0 has no artwork: the optional manifest
-// (identity/manifest.json) is empty, so every slot shows the labeled initials. When approved artwork arrives (V12, G2-30) it drops
+// (window.__UPS_IDENTITY__) is absent, so every slot shows the labeled initials. When approved artwork arrives (V12, G2-30) it drops
 // into the same six slots with no component change. Artwork is never recolored, filtered or masked (T4).
 //
 // Props: Identity({ franchise: {id,name}, slot: 'headerLogo'|'accountMark'|'tableCell'|'matchupBand'|'homeSpotlight'|'eventBroadcast' })
@@ -9,14 +9,11 @@ import { initialsOf } from '../../format/index.js';
 
 export const SLOTS = Object.freeze({ headerLogo: 'header-logo', accountMark: 'account-mark', tableCell: 'table-cell', matchupBand: 'matchup-band', homeSpotlight: 'home-spotlight', eventBroadcast: 'event-broadcast' });
 let manifest = { version: 0, franchises: {} };
-/** Reads the optional identity manifest (same-origin static file). A missing or invalid file means "no artwork": never an error. */
-export async function loadIdentityManifest(url = './identity/manifest.json') {
-  try {
-    const r = await fetch(url);
-    if (!r.ok) return manifest;
-    const j = await r.json();
-    if (j && typeof j === 'object' && j.franchises && typeof j.franchises === 'object') manifest = { version: Number.isInteger(j.version) ? j.version : 0, franchises: j.franchises };
-  } catch { /* no manifest: initials everywhere */ }
+/** Reads the optional identity manifest from window.__UPS_IDENTITY__ (a script the page loads; never a request). Missing or invalid means
+ *  "no artwork": never an error. F0 ships none, because artwork may not ship before the artwork review (V12) passes. */
+export function loadIdentityManifest(win = typeof window === 'undefined' ? null : window) {
+  const j = win && win.__UPS_IDENTITY__;
+  if (j && typeof j === 'object' && j.franchises && typeof j.franchises === 'object') manifest = { version: Number.isInteger(j.version) ? j.version : 0, franchises: j.franchises };
   return manifest;
 }
 export const manifestSize = () => Object.keys(manifest.franchises).length;

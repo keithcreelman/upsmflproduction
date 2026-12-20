@@ -8,3 +8,5 @@ import './no_hardcoded.check.mjs';
 import './contrast.check.mjs';
 import './logic.check.mjs';
 import './build.check.mjs';
+import './deploy_private.check.mjs';
+import './verify_private.check.mjs';

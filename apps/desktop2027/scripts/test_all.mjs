@@ -5,12 +5,15 @@
 //   UPS_PLAYWRIGHT_DIR=/path/to/node_modules   (a folder containing playwright-core and axe-core)
 // Never touches the network, production, D1, MFL or Discord. Starts and stops its own loopback server.
 import { spawnSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadTools } from '../tests/browser/harness.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const offlineOnly = process.argv.includes('--offline-only');
+const gitOut = (...a) => { try { return spawnSync('git', a, { cwd: ROOT, encoding: 'utf8' }).stdout.trim(); } catch { return ''; } };
+const startedClean = gitOut('status', '--porcelain') === '';      // a record is only written for a clean tree, so it can name the exact commit
 const run = (label, args) => {
   const r = spawnSync(process.execPath, args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 26 });
   const out = (r.stdout || '') + (r.stderr || '');
@@ -33,4 +36,10 @@ if (!offlineOnly) {
 }
 const t = rows.reduce((a, r) => ({ pass: a.pass + r.pass, fail: a.fail + r.fail, skipped: a.skipped + r.skipped }), { pass: 0, fail: 0, skipped: 0 });
 console.log(`\nTOTAL pass ${t.pass}  fail ${t.fail}  skipped ${t.skipped}`);
+// The regression record the build stamps into build.json and the release note, and that deploy_private.mjs checks (git-ignored file).
+const browserRan = !offlineOnly && rows.some((r) => /^browser: /.test(r.label)) && !rows.some((r) => r.label === 'browser (skipped)');
+if (startedClean && gitOut('status', '--porcelain') === '') {
+  writeFileSync(join(ROOT, '.test_result.json'), JSON.stringify({ commit: gitOut('rev-parse', 'HEAD'), at: new Date().toISOString(), browser: browserRan, pass: t.pass, fail: t.fail, skipped: t.skipped, rows: rows.map(({ label, pass, fail, skipped }) => ({ label, pass, fail, skipped })) }, null, 2) + '\n');
+  console.log(`recorded .test_result.json for ${gitOut('rev-parse', '--short', 'HEAD')} (${browserRan ? 'offline and browser' : 'offline only'})`);
+} else console.log('no .test_result.json written: the working tree was not clean, so the result cannot be tied to a commit');
 process.exit(t.fail ? 1 : 0);

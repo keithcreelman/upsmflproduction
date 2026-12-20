@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { APP, srcFiles, read, rel } from './lib/files.mjs';
 import * as tier from '../src/core/tier.js';
-import { isAllowedStaticRequest, NETWORK_ALLOWLIST } from '../src/core/net_guard.js';
+import { installNetGuard, NETWORK_ALLOWLIST } from '../src/core/net_guard.js';
 import { LABELS, BANNED_WORDS, labelText } from '../src/components/label/label.js';
 import { MARKERS } from '../src/components/marker/marker.js';
 import { buildAlerts, headerCount, UPDATE_LABELS } from '../src/data/alerts_service.js';
@@ -36,17 +36,17 @@ test('tier: every screen file passes a tier through defineScreen (no screen can 
     assert.equal((s.match(/tier: 'simulated'/g) || []).length, n, `${rel(f)}: each defineScreen needs tier`);
   }
 });
-test('network guard: only same-origin static GET is allowed; cross-origin allowlist is empty', () => {
-  const o = 'https://t.example';
+test('network guard: no request of any kind is allowed; the cross-origin allowlist is empty; the guard never calls a real fetch', () => {
   assert.deepEqual([...NETWORK_ALLOWLIST], []);
-  assert.equal(isAllowedStaticRequest('./build.json', 'GET', o), true);
-  assert.equal(isAllowedStaticRequest('/identity/manifest.json', 'GET', o), true);
-  assert.equal(isAllowedStaticRequest('/build.json', 'POST', o), false);
-  assert.equal(isAllowedStaticRequest('https://other.example/x.json', 'GET', o), false);
-  assert.equal(isAllowedStaticRequest('/api/data', 'GET', o), false);
-  assert.equal(isAllowedStaticRequest('/build.json?x=1', 'GET', o), false);
-  assert.equal(isAllowedStaticRequest('//evil.example/a.js', 'GET', o), false);
-  assert.equal(isAllowedStaticRequest('not a url ::', 'GET', o), false);
+  const src = read(`${APP}/src/core/net_guard.js`).replace(/\/\/.*$/gm, '');
+  assert.ok(!/realFetch|\.bind\(win\)/.test(src), 'no saved reference to the real fetch');
+  const calls = []; const win = { fetch: () => calls.push('real'), XMLHttpRequest: class {}, WebSocket: class {}, EventSource: class {}, navigator: { sendBeacon: () => true } };
+  const refused = installNetGuard(win);
+  for (const u of ['./build.json', '/identity/manifest.json', 'https://other.example/x.json', '/api/data']) win.fetch(u).catch(() => {});
+  assert.throws(() => new win.XMLHttpRequest(), /refused/); assert.throws(() => new win.WebSocket('wss://x'), /refused/); assert.throws(() => new win.EventSource('/e'), /refused/);
+  assert.equal(win.navigator.sendBeacon('/b', 'x'), false);
+  assert.deepEqual(calls, [], 'the real fetch was never reached');
+  assert.equal(refused.length, 8);
 });
 test('no source file names an outside host or an MFL/Cloudflare/Discord address (GC-17)', () => {
   const bad = [];

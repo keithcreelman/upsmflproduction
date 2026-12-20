@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import fs from 'node:fs';
 import { APP, read, srcFiles, rel } from './lib/files.mjs';
 
 const stripCssComments = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -58,18 +59,16 @@ test('no owner names and no secrets anywhere in the app folder (franchise names 
   const owners = /keith|creelman/i;
   const secrets = /(api[_-]?key|secret|token)\s*[:=]\s*['"][A-Za-z0-9_\-]{12,}['"]|MFL_API|-----BEGIN [A-Z ]*PRIVATE KEY|cookie\s*[:=]/i;
   const bad = [];
-  const skip = new Set(['dist', 'node_modules']);
-  const walk = (d) => import('node:fs').then(({ default: fs }) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (skip.has(e.name) ? [] : e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)])));
-  return walk(APP).then((files) => {
-    const list = [].concat(...files.map((x) => x));
-    return Promise.all(list.map(async (x) => x)).then((all) => {
-      for (const f of all.flat(Infinity)) {
-        if (!/\.(js|mjs|css|html|json|md)$/.test(f) || /ups-tokens|reference\.css|build_manifest|tests[\\/]/.test(f)) continue;
-        const s = read(f);
-        if (owners.test(s) && !/DEPLOY_SAFETY|ARCHITECTURE|VELOCITY|OPEN_QUESTIONS|ACCEPTANCE/.test(f)) bad.push(`${rel(f)}: owner name`);
-        if (secrets.test(s)) bad.push(`${rel(f)}: secret-like text`);
-      }
-      assert.deepEqual(bad, []);
-    });
-  });
+  const skip = new Set(['dist', 'dist-placeholder', 'node_modules']);
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (skip.has(e.name) ? [] : e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
+  // The deploy and verify scripts hold the secret PATTERNS they scan for (and the one cookie name they accept), and the release-note
+  // writer holds the one name pattern it neutralizes. They hold no value: deploy_private.check.mjs proves which environment variables they read.
+  const scanners = /scripts[\\/](deploy_private|verify_private_deploy)\.mjs$|scripts[\\/]lib[\\/]release_notes\.mjs$/;
+  for (const f of walk(APP)) {
+    if (!/\.(js|mjs|css|html|json|md)$/.test(f) || /ups-tokens|reference\.css|build_manifest|tests[\\/]/.test(f)) continue;
+    const s = read(f);
+    if (owners.test(s) && !/DEPLOY_SAFETY|ARCHITECTURE|VELOCITY|OPEN_QUESTIONS|ACCEPTANCE|A2_RUNBOOK/.test(f) && !scanners.test(f)) bad.push(`${rel(f)}: owner name`);
+    if (secrets.test(s) && !scanners.test(f)) bad.push(`${rel(f)}: secret-like text`);
+  }
+  assert.deepEqual(bad, []);
 });

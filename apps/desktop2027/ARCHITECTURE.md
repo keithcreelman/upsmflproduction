@@ -32,7 +32,7 @@ F0 has one source: simulated fixtures in `src/data/`. Franchise names and ids ar
 | Every text/background token pair meets 4.5:1 in dark, light and high contrast | `tests/contrast.check.mjs` |
 | Unknown is never $0 (no `|| 0` on a possibly empty value; tables sort unknowns last and print Not available) | `tests/format_f0.check.mjs`, browser behavior test |
 | Every screen carries a data tier; F0 allows only Simulated; a screen without one cannot be defined, so it cannot render | `core/tier.js`, `tests/logic.check.mjs`, browser test on every route |
-| No network: empty cross-origin allowlist, same-origin static GET only, strict CSP (`connect-src 'self'`, no inline script or style) | `core/net_guard.js`, `scripts/lib/dist_config.mjs`, browser "no network" test |
+| No network at all: empty cross-origin allowlist, the guard refuses every request, strict CSP (`connect-src 'none'`, no inline script or style); the build stamp arrives as `build-info.js`, never through a request | `core/net_guard.js`, `scripts/lib/dist_config.mjs`, browser "no network" test |
 | One polite live region; each outcome announced once; a toast is never the only carrier (Messages list) | `core/announcer.js`, `components/toast`, browser announcements test |
 | Focus returns to the opener after a dialog, popover or toast closes; focus never lost to the page body on re-render | `components/dialog`, `components/panel`, `app.js renderScreen` |
 
@@ -42,8 +42,8 @@ F0 has one source: simulated fixtures in `src/data/`. Franchise names and ids ar
 
 ## Build and serve
 
-`node apps/desktop2027/scripts/build.mjs [--dev]` writes `dist/` (git-ignored): `index.html`, `boot.js` (pre-paint theme), `app.css`, `js/**`, `fonts/woff2/*`, `identity/manifest.json` (empty), `build.json`, `MANIFEST.sha256`, `_headers`, `robots.txt`, `phases/` (M0 to M6 landing) and `build/` (stamp page). `scripts/serve.mjs` serves `dist/` on 127.0.0.1:8830 with the same headers as `_headers`. `deploy_preview.mjs` refuses unless an environment flag AND a confirmation file naming the build and date exist, and F0 contains no upload code.
+`node apps/desktop2027/scripts/build.mjs [--dev]` writes `dist/` (git-ignored): `index.html`, `boot.js` (pre-paint theme), `app.css`, `js/**`, `fonts/woff2/*`, `build-info.js` and `build.json` (build ID, commit, UTC date, artifact digest, tests, tier), `MANIFEST.sha256`, `_headers`, `robots.txt`, `phases/` (M0 to M6 with state and release-note links), `build/` (stamp page) and `releases/` (one generated note per build). No identity manifest or artwork file ships. `scripts/serve.mjs` serves `dist/` on 127.0.0.1:8830 with the same headers as `_headers`. `deploy_preview.mjs` (F0, refuses everything, no upload code) is superseded by `deploy_private.mjs` (A2 path: dry run by default, 20 checks, the only code that can call `wrangler pages deploy`, and only with `--execute`, an environment flag and a confirmation file; see `DEPLOY_SAFETY.md` and `A2_RUNBOOK.md`). `verify_private_deploy.mjs` is the read-only post-deploy check; `build_placeholder.mjs` makes the content-free first deploy.
 
 ## Extending
 
-A new area is a new `defineScreen()` in `src/screens/` and a router registration in `app.js`; its CSS file goes in `CSS_ORDER` (`scripts/lib/dist_config.mjs`). Artwork arrives through `identity/manifest.json`; the six identity slots need no component change. The icon set switches in one line (`ICON_SET` in `components/icons.js`).
+A new area is a new `defineScreen()` in `src/screens/` and a router registration in `app.js`; its CSS file goes in `CSS_ORDER` (`scripts/lib/dist_config.mjs`). Artwork arrives (after the artwork review) as a script that sets `window.__UPS_IDENTITY__`, plus images under `identity/` and an allowlist change in `scripts/lib/dist_manifest.mjs`; the six identity slots need no component change. The icon set switches in one line (`ICON_SET` in `components/icons.js`).

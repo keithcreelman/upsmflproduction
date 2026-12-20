@@ -241,7 +241,7 @@ test('preferences persist: theme (all three plus match), Vibrant/Plain, density,
     assert.deepEqual(JSON.parse(st.raw), { theme: 'hc', pos: 'plain', density: 'compact', motion: 'reduced' });
     assert.equal(await pg.getAttribute('.useg[data-name="theme"] [aria-checked="true"]', 'role'), 'radio');
     // theme is applied before first paint: boot.js sets the class from localStorage on the very first frame
-    const early = await pg.evaluate(async () => { const r = await fetch('./boot.js'); return (await r.text()).includes("ups2.f0.prefs"); }); assert.ok(early);
+    const early = (await (await pg.request.get(`${BASE}/boot.js`)).text()).includes('ups2.f0.prefs'); assert.ok(early);
     // Match my device follows the device
     await pg.click('.useg[data-name="theme"] >> text=Match my device');
     assert.equal(await pg.evaluate(() => [...document.documentElement.classList].some((c) => c.startsWith('ups-theme-'))), false);
@@ -316,10 +316,10 @@ test('identity slot: labeled initials fallback with an empty manifest; artwork a
     const n = await p.page.locator('#lib-identity .u-ident.u-init').count(); assert.ok(n >= 5);
     assert.match(await p.page.getAttribute('#lib-identity .u-ident.u-init', 'aria-label'), /initials; artwork not available/);
     assert.equal(await p.page.locator('.u-ident.is-art').count(), 0);
-    assert.equal((await (await p.page.request.get(`${BASE}/identity/manifest.json`)).json()).franchises && Object.keys((await (await p.page.request.get(`${BASE}/identity/manifest.json`)).json()).franchises).length, 0);
+    assert.equal((await p.page.request.get(`${BASE}/identity/manifest.json`)).status(), 404, 'no identity manifest file ships in this build');
   } finally { await p.close(); }
   const ctx = await browser.newContext(); const page = await ctx.newPage();
-  await page.route('**/identity/manifest.json', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ version: 1, franchises: { '0001': { src: './identity/test.svg' } } }) }));
+  await page.addInitScript(() => { window.__UPS_IDENTITY__ = { version: 1, franchises: { '0001': { src: './identity/test.svg' } } }; });
   await page.route('**/identity/test.svg', (r) => r.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>' }));
   await page.goto(`${BASE}/#/home`); await page.waitForFunction(() => window.__upsReady);
   assert.ok(await page.locator('.u-ident.is-art img').count() >= 1, 'artwork shown from the manifest');

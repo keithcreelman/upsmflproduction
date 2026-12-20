@@ -16,3 +16,17 @@ Wall time is from commit times (UTC); tool-call counts are from this session's t
 Total: about 51 minutes and about 200 tool calls for the whole of F0 (Steps 1 to 3 plus docs), against the plan's M0 estimate of 4 to 6 days. The estimate included private hosting, which F0 does not do, and review cycles, which a single agent does not have. Treat this as a floor for foundation code, not a forecast for later phases: the heavy cost is not typing, it is the tests the first real screen will need.
 
 Where the time went: roughly a third on diagnosing three behavior bugs that only a browser test found (focus lost when a screen re-rendered on a preference change, an open Alerts panel closing itself when the header rebuilt, and Escape racing the dialog's first focus). Those are the cases the regression exists to catch.
+
+## A2 deploy-path preparation (2026-12-20, after F0)
+
+Preparation only: nothing deployed, no Cloudflare resource or API touched, nothing pushed. One agent, no parallel agents. Wall time is approximate (the session clock was not logged; it ended with the commit), tool calls are from this session's transcript.
+
+| Item | Wall time | Tool calls |
+|---|---|---|
+| `deploy_private.mjs` (20 checks, execute path with an injected runner, rollback, placeholder), `verify_private_deploy.mjs`, `build_placeholder.mjs`, shared libs (manifest and allowlist, private log, release notes, finalize, core files, app.css) | about 20 min | about 25 |
+| `_headers` per the proposal, `connect-src 'none'` migration (build stamp as a script, no identity fetch, guard refuses all), `build-info.js`, footers, `/phases/` and `/releases/`, per-build release note | about 10 min | about 15 |
+| Tests: 40 new offline tests (every refusal with fake inputs and a mock runner; local fake server for the checker), build tests, a recursive walk fix in the owner-name scan | about 12 min | about 20 |
+| Runbook, DEPLOY_SAFETY, ACCEPTANCE, OPEN_QUESTIONS, this file, full regression | about 8 min | about 10 |
+
+Total about 50 minutes and about 70 tool calls. Regression after: offline 168 (was 128), axe 75, behavior 12, phone 6; total 262 passed, 0 failed (was 222). The time that mattered was not typing but finding that the proposal's `connect-src 'none'` forbids the two same-origin fetches the page made (`build.json`, the identity manifest), which changed three files and two browser tests.
+

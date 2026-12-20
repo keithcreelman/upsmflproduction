@@ -175,11 +175,11 @@ async function start() {
   mountAnnouncer(); installToastHost(); installEventRecorder(); resetMessages();
   pop = createPopovers(els.header);
   onMessages((n) => { const m = $('#ups-messages'); if (m) m.textContent = `Messages (${n})`; });
-  try {
-    const r = await fetch('./build.json');
-    if (r.ok) { const b = await r.json(); state.build = { id: String(b.buildId || 'dev'), short: String(b.buildId || 'dev'), dateLabel: String(b.builtAt || '').slice(0, 10) || 'dev build', commit: b.commit || null, builtAt: b.builtAt || null, digest: b.digest || null }; }
-  } catch { /* dev build: keep defaults */ }
-  await loadIdentityManifest();
+  { // the build stamp arrives as a script file (build-info.js), never through the network API: the content policy forbids any request
+    const b = window.__UPS_BUILD__;
+    if (b) state.build = { id: String(b.buildId || 'dev'), short: String(b.buildId || 'dev'), dateLabel: String(b.builtDate || '').slice(0, 10) || 'dev build', commit: b.commit || null, builtAt: b.builtAt || null, digest: b.digest || null };
+  }
+  loadIdentityManifest();
   installFolding(els.bar);
   document.addEventListener('keydown', (e) => {
     if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && !document.querySelector('.udlg-layer')) { e.preventDefault(); openSearch(openers().search); }

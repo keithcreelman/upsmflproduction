@@ -23,7 +23,7 @@ export const server = createServer((req, res) => {
   if (existsSync(f) && statSync(f).isDirectory()) f = join(f, 'index.html');
   if (!existsSync(f)) return send(404, 'Not found', { 'Content-Type': 'text/plain; charset=utf-8' });
   const type = MIME[extname(f)] || 'application/octet-stream';
-  const noStore = /\.html$|build\.json$/.test(f) ? NO_STORE : {};
+  const noStore = /\.html$|build\.json$|build-info\.js$/.test(f) ? NO_STORE : {};
   send(200, req.method === 'HEAD' ? '' : readFileSync(f), { 'Content-Type': type, ...noStore });
 });
 if (process.argv[1] === fileURLToPath(import.meta.url)) server.listen(port, '127.0.0.1', () => console.log(`serving ${dir} at http://127.0.0.1:${port}/ (Ctrl-C to stop)`));
