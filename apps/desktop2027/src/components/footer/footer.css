@@ -9,3 +9,8 @@
 
 /* Motion: state changes only; zero under reduced motion (tokens handle it) */
 .upn,.udlg,.uside,.utoast{transition:opacity var(--ups-duration-base) var(--ups-ease-enter)}
+
+.ufoot-shell { display: grid; gap: var(--ups-space-4); }
+.ufoot-links, .ufoot-review { display: flex; flex-wrap: wrap; gap: var(--ups-space-3) var(--ups-space-6); align-items: center; min-width: 0; }
+.ufoot-review { border-top: var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); padding-top: var(--ups-space-3); }
+.ufoot-review .r { overflow-wrap: anywhere; }
