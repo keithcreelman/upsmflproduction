@@ -103,3 +103,18 @@ for(const theme of THEMES)test('axe: Statistics research and methods in '+theme,
     assert.deepEqual(p.errors,[]);
   }finally{await p.close();}
 });
+
+for(const theme of THEMES)test('axe: Market private draft, trade and results in '+theme,{skip},async()=>{
+  const p=await openPage(browser,{route:'market',theme});
+  try{
+    await p.page.getByRole('button',{name:'All players',exact:true}).click();
+    await p.page.getByRole('button',{name:'Bid',exact:true}).first().click();
+    let v=await runAxe(p.page,tools.axeSource);assert.equal(v.length,0,fmt(v));
+    await p.page.keyboard.press('Escape');
+    for(const section of ['My bids','Trade war room','Results']){
+      await p.page.getByRole('button',{name:section,exact:true}).click();
+      v=await runAxe(p.page,tools.axeSource);assert.equal(v.length,0,fmt(v));
+    }
+    assert.deepEqual(p.errors,[]);
+  }finally{await p.close();}
+});
