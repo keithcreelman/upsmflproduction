@@ -1,0 +1,19 @@
+/* UPS Desktop 2.0 · Card and collapsible section. Cards are for peer objects only; never a card inside a card (CR-A1). Tokens only (GC-1). */
+.ucard { background: var(--ups-color-surface-raised); border: var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); border-radius: var(--ups-radius-container); padding: var(--ups-space-6); min-width: 0; }
+.ups-theme-hc .ucard { border-color: var(--ups-color-border-strong); }
+.ucard-h { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--ups-space-3) var(--ups-space-4); margin-bottom: var(--ups-space-4); }
+.ucard-h h2, .ucard-h h3 { margin: 0; font-family: var(--ups-font-display); font-size: var(--ups-display-franchise-line); font-weight: var(--ups-weight-bold); line-height: var(--ups-lh-heading); }
+.ucard-h .r { margin-left: auto; display: inline-flex; gap: var(--ups-space-4); align-items: center; color: var(--ups-color-text-secondary); font-size: var(--ups-size-caption); }
+.ucard-toggle { font: inherit; color: inherit; background: none; border: var(--ups-border-width-hairline) solid var(--ups-color-border-control); border-radius: var(--ups-radius-control); padding: 0 var(--ups-space-4); height: var(--ups-density-control-height); cursor: pointer; font-size: var(--ups-size-small); font-weight: var(--ups-weight-semibold); }
+.ucard-toggle:hover { background: var(--ups-color-surface-hover); }
+.ucard-b > * + * { margin-top: var(--ups-space-4); }
+.ucard-b[hidden] { display: none; }
+.ucard.is-pinned { border-left: var(--ups-border-width-rule) solid var(--ups-color-accent-brand-on-surface); }
+.ulist { list-style: none; margin: 0; padding: 0; }
+.ulist > li { padding: var(--ups-space-4) 0; border-bottom: var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--ups-space-2) var(--ups-space-5); align-items: baseline; }
+.ulist > li:last-child { border-bottom: 0; }
+.ulist small { display: block; color: var(--ups-color-text-secondary); font-size: var(--ups-size-caption); }
+.ukv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--ups-space-3) var(--ups-space-6); margin: 0; font-size: var(--ups-size-small); }
+.ukv dt { color: var(--ups-color-text-secondary); }
+.ukv dd { margin: 0; min-width: 0; }
+.ugrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 44ch), 1fr)); gap: var(--ups-space-6); align-items: start; }

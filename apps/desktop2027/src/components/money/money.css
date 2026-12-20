@@ -1,0 +1,19 @@
+/* UPS Desktop 2.0 · Money and cap figures. Adapted from the Gate 1C design system (tokens 0.1.4). Every color, size, space, radius, border and width is a var(--ups-*) token (GC-1).
+   Literal values allowed: 0, 100%, 1 (flex multipliers), ch counts for measures. tests/no_hardcoded.test.mjs enforces this. */
+/* ---------- 3. Money and cap figures ---------- */
+.capfig { display: inline-flex; flex-direction: column; gap: var(--ups-space-1); min-width: 0; }
+.capfig .lbl { font-size: var(--ups-size-caption); color: var(--ups-color-text-secondary); }
+.capfig .amt { font-family: var(--ups-font-body); font-weight: var(--ups-weight-semibold); font-size: var(--ups-display-franchise-line);
+  font-variant-numeric: var(--ups-font-numeric); line-height: var(--ups-lh-heading); white-space: nowrap; }
+.capfig .ctx { display: inline-flex; gap: var(--ups-space-3); align-items: center; font-size: var(--ups-size-caption); color: var(--ups-color-text-secondary); flex-wrap: wrap; }
+.capfig.projected .amt { color: var(--ups-color-text-secondary); }
+.capfig.notavail .amt { color: var(--ups-color-data-state-not-available); font-size: var(--ups-size-lede); font-weight: var(--ups-weight-medium); }
+.caprow { display: flex; flex-wrap: wrap; gap: var(--ups-space-6) var(--ups-space-9); }
+.ledger td.amt-neg { color: var(--ups-color-text-primary); }
+.ledger tr.unresolved td { background: var(--ups-color-surface-sunken); }
+.obl { display: grid; grid-template-columns: max-content max-content 1fr; gap: var(--ups-space-2) var(--ups-space-6); align-items: baseline; font-size: var(--ups-size-small); }
+.obl .num { font-weight: var(--ups-weight-semibold); }
+/* In a narrow context panel (C1-Q4) the note moves under its figures instead of squeezing a third column */
+.w-panel .obl { grid-template-columns: max-content minmax(0, 1fr); }
+.w-panel .obl > span:nth-child(3n) { grid-column: 2; }
+.w-panel .obl > span:nth-child(3n):empty { display: none; }

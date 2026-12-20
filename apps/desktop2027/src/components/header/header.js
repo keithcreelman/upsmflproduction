@@ -1,0 +1,69 @@
+// Header and navigation shell (NA1..NA15, G2-05). One component renders every page's header.
+// Nine destinations in the approved order; Search, Alerts, account and (for a verified commissioner only) Commissioner are always visible;
+// Calendar, Rules & Help and UPS Center fold into More only when space runs out. Folding is by measured space (see fold.js).
+//
+// Header({ destinations, current, markers, utilities, franchise, alerts, commissioner, handlers })
+//   destinations: string[]            e.g. ['Home', 'Front Office', ...]
+//   current: string | null            the destination that carries aria-current="page"
+//   markers: { [destination]: Array<'live'|'otc'|'open'|'dl'> }
+//   utilities: [{ id, label, fold }]  routes: #/<id>
+//   franchise: { id, name }           the franchise being viewed (simulated in F0)
+//   alerts: { state: 'pending'|'unchecked'|'none'|'count', n, show, label }       from headerCount()
+//   commissioner: null | { n }        F0 never passes this: no verified commissioner session exists (XA-13, UA2)
+//   handlers: { onSearch, onAlerts, onMore, onAccount, onCommissioner }  receive the clicked button as the opener
+// States: signed-in view (simulated), alerts pending / count / unchecked / none, folded (any step), two-row, zoom-wrap.
+import { h } from '../../lib/dom.js';
+import { icon } from '../icons.js';
+import { Marker, destinationLabel } from '../marker/marker.js';
+import { Identity } from '../identity/identity.js';
+import { foldHeader } from './fold.js';
+
+export const routeOf = (name) => name.toLowerCase().replace(/\s+/g, '-');
+
+export function Header({ destinations, current, markers = {}, utilities = [], franchise, alerts, commissioner = null, handlers = {}, query = '', moreOpen = false, alertsOpen = false, acctOpen = false }) {
+  const nav = destinations.map((d) => {
+    const ms = markers[d] || [];
+    return h('a', { href: `#/${routeOf(d)}`, 'aria-current': d === current ? 'page' : null, 'aria-label': ms.length ? destinationLabel(d, ms) : null, dataset: { key: 'd:' + d } }, d, ms.map((k) => Marker({ kind: k })));
+  });
+  const hdr = h('header', { class: 'ush', 'data-fold': '1', 'data-two': '1' },
+    h('a', { class: 'ush-mark', href: '#/home', 'aria-label': 'UPS, Home', dataset: { key: 'mark' } }, 'UPS'),
+    h('nav', { class: 'ush-nav', 'aria-label': 'Primary' }, nav),
+    h('span', { class: 'ush-brk', 'aria-hidden': 'true' }), h('span', { class: 'ush-sp' }));
+  const search = query
+    ? h('button', { type: 'button', class: 'ush-search is-query', 'aria-label': `Search: ${query}, esc to clear`, dataset: { key: 'search' }, on: { click: (e) => handlers.onSearch && handlers.onSearch(e.currentTarget) } }, h('b', null, query), h('kbd', null, ' esc'))
+    : h('button', { type: 'button', class: 'ush-search', 'aria-label': 'Search', dataset: { key: 'search' }, on: { click: (e) => handlers.onSearch && handlers.onSearch(e.currentTarget) } }, icon('search'), h('span', { class: 'ush-st' }, ' Search'), h('kbd', null, '/'));
+  hdr.append(search);
+  const a = alerts || { state: 'pending', n: 0, label: 'Alerts, checking' };
+  let cnt = null;
+  if (a.state === 'pending') cnt = h('span', { class: 'ush-cnt is-pending', 'aria-hidden': 'true' }, ' …');
+  else if (a.state === 'unchecked') cnt = [a.n ? h('span', { class: 'ush-cnt', 'aria-hidden': 'true' }, ' ', a.n) : null, h('span', { class: 'ush-cnt is-unchecked', 'aria-hidden': 'true', title: 'A check couldn’t run' }, ' ?')];
+  else if (a.state === 'count') cnt = h('span', { class: 'ush-cnt', 'aria-hidden': 'true' }, ' ', a.show);
+  hdr.append(h('button', { type: 'button', class: `ush-alerts${alertsOpen ? ' is-on' : ''}`, 'aria-label': a.label, 'aria-expanded': String(alertsOpen), 'aria-haspopup': 'dialog', dataset: { key: 'alerts' }, on: { click: (e) => handlers.onAlerts && handlers.onAlerts(e.currentTarget) } }, 'Alerts', cnt));
+  utilities.forEach((u) => hdr.append(h('a', { class: `ush-u ${u.fold}`, href: `#/${u.id}`, dataset: { key: 'u:' + u.id } }, u.label)));
+  hdr.append(h('button', { type: 'button', class: `ush-more${moreOpen ? ' is-on' : ''}`, 'aria-expanded': String(moreOpen), dataset: { key: 'more' }, on: { click: (e) => handlers.onMore && handlers.onMore(e.currentTarget) } }, 'More ', icon('chevron-down')));
+  hdr.append(h('button', { type: 'button', class: `ush-acct${acctOpen ? ' is-on' : ''}`, 'aria-expanded': String(acctOpen), 'aria-label': `${franchise.name}, account menu`, dataset: { key: 'acct' }, on: { click: (e) => handlers.onAccount && handlers.onAccount(e.currentTarget) } },
+    h('span', { class: 'u-logo' }, Identity({ franchise, slot: 'accountMark' })), h('span', { class: 'ush-fn', title: franchise.name }, ' ', franchise.name), h('span', { 'aria-hidden': 'true' }, ' ', icon('chevron-down'))));
+  if (commissioner) {
+    const n = commissioner.n ? (commissioner.n > 99 ? '99+' : commissioner.n) : '';
+    hdr.append(h('button', { type: 'button', class: 'ush-cm', 'aria-label': `Commissioner${commissioner.n ? ', ' + n + ' items to handle' : ''}`, dataset: { key: 'cm' }, on: { click: (e) => handlers.onCommissioner && handlers.onCommissioner(e.currentTarget) } }, 'Commissioner', n ? h('span', { class: 'ush-cc', 'aria-hidden': 'true' }, ' ', n) : null));
+  }
+  return hdr;
+}
+
+/** Replaces the header in `mount`, keeps keyboard focus on the same control, and folds by measured space. */
+export function renderHeader(mount, props) {
+  const active = document.activeElement && mount.contains(document.activeElement) ? document.activeElement.dataset.key : null;
+  const el = Header(props);
+  mount.replaceChildren(el);
+  if (active) { const t = mount.querySelector(`[data-key="${CSS.escape(active)}"]`); if (t) t.focus({ preventScroll: true }); }
+  foldHeader(el);
+  return el;
+}
+export function installFolding(mount) {
+  const run = () => { const el = mount.querySelector('header.ush'); if (el) foldHeader(el); };
+  let t = 0;
+  addEventListener('resize', () => { clearTimeout(t); t = setTimeout(run, 30); });
+  if (document.fonts) document.fonts.ready.then(run);
+  if (window.ResizeObserver) new ResizeObserver(() => { clearTimeout(t); t = setTimeout(run, 30); }).observe(document.documentElement);
+  return run;
+}

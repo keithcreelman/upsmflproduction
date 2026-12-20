@@ -1,0 +1,45 @@
+/* UPS Desktop 2.0 · Data table. Adapted from the Gate 1C design system (tokens 0.1.4). Every color, size, space, radius, border and width is a var(--ups-*) token (GC-1).
+   Literal values allowed: 0, 100%, 1 (flex multipliers), ch counts for measures. tests/no_hardcoded.test.mjs enforces this. */
+/* ---------- 1. Data table ---------- */
+.dt-wrap { max-width: 100%; }
+.dt-bar { display: flex; flex-wrap: wrap; gap: var(--ups-space-4); align-items: center; margin-bottom: var(--ups-space-4); }
+.dt-bar .grow { flex: 1 1 auto; }
+.dt-scroll { overflow: auto; max-width: 100%; border-top: var(--ups-border-width-hairline) solid var(--ups-color-border-strong);
+  border-bottom: var(--ups-border-width-hairline) solid var(--ups-color-border-strong); position: relative; }
+.dt-scroll.capped { max-height: calc(var(--ups-density-table-row-height) * 12); }
+table.dt { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 0; font-size: var(--ups-size-small);
+  font-variant-numeric: var(--ups-font-numeric); background: var(--ups-color-surface-raised); }
+table.dt th, table.dt td { height: var(--ups-density-table-row-height); padding: var(--ups-density-cell-padding-y) var(--ups-density-cell-padding-x);
+  box-sizing: border-box; border-bottom: var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); white-space: nowrap; text-align: left;
+  background: var(--ups-color-surface-raised); }
+table.dt thead th { position: sticky; top: 0; z-index: var(--ups-z-sticky); font-size: var(--ups-size-caption); font-weight: var(--ups-weight-semibold);
+  color: var(--ups-color-text-secondary); vertical-align: bottom; border-bottom: var(--ups-border-width-hairline) solid var(--ups-color-border-strong); }
+table.dt thead tr.grp th, table.dt thead tr.grp td { position: static; text-align: center; color: var(--ups-color-text-tertiary); font-weight: var(--ups-weight-medium);
+  border-bottom: var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); }
+table.dt thead tr.grp + tr th { top: 0; }
+table.dt .gstart { border-left: var(--ups-border-width-hairline) solid var(--ups-color-border-strong); }
+table.dt th.num, table.dt td.num { text-align: right; }
+table.dt { --idw: var(--ups-table-frozen-lead-width); }
+table.dt .id0 { left: 0; width: var(--idw); min-width: var(--idw); max-width: var(--idw); border-right: 0 !important; }
+table.dt .id0 ~ .id { left: var(--idw); }
+table.dt .id { position: sticky; left: 0; z-index: var(--ups-z-raised); border-right: var(--ups-border-width-hairline) solid var(--ups-color-border-strong); }
+table.dt thead .id { z-index: var(--ups-z-inline-popover); }
+table.dt .rk { color: var(--ups-color-text-secondary); }
+table.dt tbody tr:hover td { background: var(--ups-color-surface-hover); }
+table.dt tbody tr.mine td { background: var(--ups-color-surface-selected); }
+table.dt tbody tr.mine td.id { box-shadow: inset var(--ups-border-width-indicator) 0 0 var(--ups-color-accent-brand-on-surface); }
+table.dt tfoot td { font-weight: var(--ups-weight-semibold); border-top: var(--ups-border-width-emphasis) solid var(--ups-color-border-strong); border-bottom: 0;
+  position: sticky; bottom: 0; z-index: var(--ups-z-raised); }
+table.dt tfoot td.id { z-index: var(--ups-z-inline-popover); }
+.sortbtn { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; display: inline-flex; gap: var(--ups-space-1); align-items: baseline; }
+th[aria-sort] .sortbtn { color: var(--ups-color-text-primary); }
+.sortbtn .ind { font-size: var(--ups-size-micro); }
+.sortbtn .prio { font-size: var(--ups-size-micro); color: var(--ups-color-text-tertiary); }
+.dt-foot { display: flex; flex-wrap: wrap; gap: var(--ups-space-3) var(--ups-space-6); margin-top: var(--ups-space-4); font-size: var(--ups-size-caption); color: var(--ups-color-text-secondary); }
+.dt-defs { margin-top: var(--ups-space-4); font-size: var(--ups-size-caption); color: var(--ups-color-text-secondary); max-width: var(--ups-reading-measure); }
+.dt-defs dt { display: inline; font-weight: var(--ups-weight-semibold); color: var(--ups-color-text-primary); }
+.dt-defs dd { display: inline; margin: 0 var(--ups-space-4) 0 var(--ups-space-2); }
+.wkbar { display: inline-flex; gap: var(--ups-space-1); align-items: flex-end; height: var(--ups-size-body); }
+.wkbar i { display: inline-block; width: var(--ups-space-3); background: var(--ups-color-accent-interactive); }
+.wkbar i.b { background: transparent; border: var(--ups-border-width-hairline) dashed var(--ups-color-text-tertiary); box-sizing: border-box; }
+.frame-1024 { max-width: calc(var(--ups-min-desktop-width) - 2 * var(--ups-gutter)); }

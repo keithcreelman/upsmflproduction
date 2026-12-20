@@ -1,0 +1,64 @@
+// Data table (CR8, CR-A1, G2-13). Sized to its columns (never stretched), frozen identity column, persistent header, sortable columns,
+// and a scrolling region that is NAMED and focusable so keyboard users can scroll it (WCAG 2.1.1).
+// DataTable({ caption, region, columns, rows, sort?, onSort?, mineKey?, foot?, definitions? })
+//   columns: [{ key, label, num?, id?, id0?, sortable?, render?(row) -> Node|string, sortValue?(row) }]
+//            a missing value renders "Not available", never "0" and never an empty cell
+//   rows: array of objects; mineKey: (row) => boolean  marks the viewing franchise's row
+// Sorting announces its result once (announcer) and keeps focus on the sort button.
+import { h, clear } from '../../lib/dom.js';
+import { announce, releaseAnnouncement } from '../../core/announcer.js';
+import { icon } from '../icons.js';
+import { STATE } from '../../format/index.js';
+
+export function DataTable({ caption, region, columns, rows, sort, onSort, mineKey, foot, definitions }) {
+  const state = { sort: sort ? { ...sort } : null };
+  const cellClass = (c) => [c.num ? 'num' : '', c.id ? 'id' : '', c.id0 ? 'id id0' : ''].join(' ').trim();
+  const sorted = () => {
+    const list = rows.slice();
+    if (!state.sort) return list;
+    const c = columns.find((x) => x.key === state.sort.key);
+    const val = (r) => (c.sortValue ? c.sortValue(r) : r[c.key]);
+    const dir = state.sort.dir === 'desc' ? -1 : 1;
+    return list.sort((a, b) => {
+      const va = val(a), vb = val(b);
+      if (va == null && vb == null) return 0;
+      if (va == null) return 1;                 // unknown values sort last in either direction; they are never treated as 0
+      if (vb == null) return -1;
+      return (va < vb ? -1 : va > vb ? 1 : 0) * dir;
+    });
+  };
+  const table = h('table', { class: 'dt' });
+  const live = h('span', { class: 'sr-only dt-sorted' });
+  const sortText = () => (state.sort ? `Sorted by ${columns.find((c) => c.key === state.sort.key).label} (${state.sort.dir === 'desc' ? 'high to low' : 'low to high'})` : 'Not sorted');
+  function render() {
+    clear(table);
+    table.append(h('caption', { class: 'sr-only' }, caption));
+    table.append(h('thead', null, h('tr', null, columns.map((c) => {
+      const s = state.sort && state.sort.key === c.key ? state.sort : null;
+      const th = h('th', { scope: 'col', class: cellClass(c), 'aria-sort': s ? (s.dir === 'desc' ? 'descending' : 'ascending') : null });
+      if (c.sortable) {
+        th.append(h('button', { type: 'button', class: 'sortbtn', dataset: { k: c.key }, on: { click: () => toggle(c) } }, c.label, s ? h('span', { class: 'ind', 'aria-hidden': 'true' }, icon(s.dir === 'desc' ? 'sort-desc' : 'sort-asc')) : null));
+      } else th.append(c.label);
+      return th;
+    }))));
+    table.append(h('tbody', null, sorted().map((r) => h('tr', { class: mineKey && mineKey(r) ? 'mine' : null }, columns.map((c, i) => {
+      const v = c.render ? c.render(r) : r[c.key];
+      const content = v == null || v === '' ? STATE.NOT_AVAILABLE : v;
+      return h(c.id0 ? 'th' : 'td', { scope: c.id0 ? 'row' : null, class: cellClass(c) }, content);
+    })))));
+    if (foot) table.append(h('tfoot', null, h('tr', null, columns.map((c) => h('td', { class: cellClass(c) }, foot[c.key] == null ? '' : foot[c.key])))));
+    live.textContent = sortText();
+  }
+  function toggle(c) {
+    const same = state.sort && state.sort.key === c.key;
+    state.sort = { key: c.key, dir: same ? (state.sort.dir === 'asc' ? 'desc' : 'asc') : (c.num ? 'desc' : 'asc') };
+    releaseAnnouncement('sort:' + caption);
+    render();
+    const b = table.querySelector(`.sortbtn[data-k="${CSS.escape(c.key)}"]`); if (b) b.focus();
+    announce('sort:' + caption, sortText());
+    onSort && onSort(state.sort);
+  }
+  render();
+  const scroll = h('div', { class: 'dt-scroll', role: 'region', tabindex: '0', 'aria-label': region || caption }, table);
+  return h('div', { class: 'dt-wrap' }, scroll, live, definitions ? h('dl', { class: 'dt-defs' }, definitions.map(([t, d]) => [h('dt', null, t), h('dd', null, d)])) : null);
+}

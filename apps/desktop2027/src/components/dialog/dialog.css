@@ -1,0 +1,30 @@
+/* UPS Desktop 2.0 · Dialogs and side panels. Adapted from the Gate 1C design system (tokens 0.1.4). Every color, size, space, radius, border and width is a var(--ups-*) token (GC-1).
+   Literal values allowed: 0, 100%, 1 (flex multipliers), ch counts for measures. tests/no_hardcoded.test.mjs enforces this. */
+/* ---------- Dialogs, side panels, toasts ---------- */
+.uscrim{background:var(--ups-color-surface-scrim);padding:var(--ups-space-9) var(--ups-space-6);display:flex;justify-content:center;align-items:flex-start;border-radius:var(--ups-radius-container)}
+.udlg{width:min(100%, var(--ups-dialog-width-small));box-sizing:border-box;background:var(--ups-color-surface-raised);color:var(--ups-color-text-primary);border:var(--ups-border-width-hairline) solid var(--ups-color-border-strong);border-radius:var(--ups-radius-container);box-shadow:var(--ups-elevation-4);font-family:var(--ups-font-body);font-size:var(--ups-size-body);line-height:var(--ups-lh-body);z-index:var(--ups-z-dialog)}
+.udlg.lg{width:min(100%, var(--ups-dialog-width-large))}
+.udlg-h{display:flex;align-items:baseline;gap:var(--ups-space-4);padding:var(--ups-space-6) var(--ups-space-8) var(--ups-space-3)}
+.udlg-h h3{margin:0;font-family:var(--ups-font-display);font-size:var(--ups-display-franchise-line);font-weight:var(--ups-weight-bold);line-height:var(--ups-lh-heading)}
+.udlg-h .r{margin-left:auto}
+.udlg-b{padding:var(--ups-space-3) var(--ups-space-8) var(--ups-space-6)}
+.udlg-b p{margin:0 0 var(--ups-space-5);max-width:var(--ups-reading-measure)}
+.udlg-f{display:flex;gap:var(--ups-space-4);justify-content:flex-end;align-items:center;padding:var(--ups-space-5) var(--ups-space-8);border-top:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle)}
+.udlg-f .l{margin-right:auto;color:var(--ups-color-text-tertiary);font-size:var(--ups-size-caption)}
+.udl-row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:var(--ups-space-2) var(--ups-space-6);padding:var(--ups-space-3) 0;border-bottom:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle);font-variant-numeric:var(--ups-font-numeric)}
+.udl-row:last-child{border-bottom:0}
+.udl-row .k{color:var(--ups-color-text-secondary)}
+.udl-row>:last-child{margin-left:auto;min-width:0;text-align:right}
+.upreview{background:var(--ups-color-surface-sunken);border:var(--ups-border-width-hairline) solid var(--ups-color-border-strong);border-radius:var(--ups-radius-container);padding:var(--ups-space-5) var(--ups-space-6);font-size:var(--ups-size-small);white-space:pre-wrap;max-width:var(--ups-reading-measure)}
+.uside{width:min(100%, var(--ups-side-panel-width));box-sizing:border-box;margin-left:auto;background:var(--ups-color-surface-raised);color:var(--ups-color-text-primary);border-left:var(--ups-border-width-hairline) solid var(--ups-color-border-strong);box-shadow:var(--ups-elevation-drawer);font-family:var(--ups-font-body);font-size:var(--ups-size-body);line-height:var(--ups-lh-body)}
+.uside-wrap{display:flex;background:var(--ups-color-surface-scrim);border-radius:var(--ups-radius-container);overflow:hidden;min-height:var(--ups-demo-frame-min-height)}
+/* Overlay layer: the dialog sits over an inert page. Focus is kept inside, Escape closes, focus returns to the opener. */
+.udlg-layer { position: fixed; inset: 0; z-index: var(--ups-z-dialog); overflow: auto; }
+.udlg-layer > .uscrim { min-height: 100%; box-sizing: border-box; border-radius: 0; }
+.udlg[data-busy="1"] .udlg-f .ubtn:not([aria-busy]) { cursor: progress; }
+.udlg label.ufield { display: grid; gap: var(--ups-space-2); font-size: var(--ups-size-small); font-weight: var(--ups-weight-semibold); }
+.udlg .ufield-input { font: inherit; font-weight: var(--ups-weight-regular); min-height: var(--ups-density-control-height); padding: var(--ups-space-2) var(--ups-space-4); box-sizing: border-box; width: 100%;
+  border: var(--ups-border-width-hairline) solid var(--ups-color-border-control); border-radius: var(--ups-radius-control); background: var(--ups-color-surface-sunken); color: var(--ups-color-text-primary); }
+.udlg textarea.ufield-input { min-height: calc(var(--ups-density-control-height) * 3); resize: vertical; }
+.udlg .ufield-input:focus-visible { outline: var(--ups-focus-width) solid var(--ups-color-border-focus); outline-offset: var(--ups-focus-offset); }
+.udlg-b .ustack > * + * { margin-top: var(--ups-space-5); }

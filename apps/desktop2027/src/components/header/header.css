@@ -1,0 +1,79 @@
+/* UPS Desktop 2.0 · Header and navigation shell. Adapted from the Gate 1C design system (tokens 0.1.4). Every color, size, space, radius, border and width is a var(--ups-*) token (GC-1).
+   Literal values allowed: 0, 100%, 1 (flex multipliers), ch counts for measures. tests/no_hardcoded.test.mjs enforces this. */
+/* ---------- 1. Header (ush) ---------- */
+.ush{
+  --g:var(--ups-fold-base-gap);--npx:var(--ups-fold-base-nav-item-padding-x);--hpx:var(--ups-fold-base-padding-x);
+  display:flex;align-items:center;gap:var(--g);
+  height:var(--ups-header-height);
+  padding-block:0;
+  padding-inline:max(var(--hpx), calc((100% - var(--ups-content-max-width)) / 2));
+  background:var(--ups-color-surface-header);
+  border-bottom:var(--ups-border-width-hairline) solid var(--ups-color-border-header);
+  font-family:var(--ups-font-body);color:var(--ups-color-text-header-secondary);
+  position:relative;z-index:var(--ups-z-header);box-sizing:border-box;white-space:nowrap;
+}
+.ush.tight{--g:var(--ups-fold-tight-gap);--npx:var(--ups-fold-tight-nav-item-padding-x);--hpx:var(--ups-fold-tight-padding-x)}
+.ush.tight2{--g:var(--ups-fold-tight2-gap);--npx:var(--ups-fold-tight2-nav-item-padding-x);--hpx:var(--ups-fold-tight2-padding-x)}
+.ush.tight3{--g:var(--ups-fold-tight3-gap);--npx:var(--ups-fold-tight3-nav-item-padding-x);--hpx:var(--ups-fold-tight3-padding-x)}
+.ush>*{flex-shrink:0}
+.ush :where(a,button){font:inherit;color:inherit;text-decoration:none;background:none;border:0;cursor:pointer;margin:0}
+.ush-mark{font-family:var(--ups-font-display);font-weight:var(--ups-weight-bold);font-size:var(--ups-header-mark);line-height:var(--ups-lh-tight);color:var(--ups-color-text-header-primary);padding-right:var(--ups-space-5);border-right:var(--ups-border-width-hairline) solid var(--ups-color-border-header);letter-spacing:0}
+.ush-nav{display:flex;height:var(--ups-header-height);gap:0}
+.ush-nav a{display:inline-flex;align-items:center;gap:var(--ups-space-3);height:var(--ups-header-height);padding:0 var(--npx);font-size:var(--ups-header-nav-text);font-weight:var(--ups-weight-semibold);line-height:var(--ups-lh-tight);color:var(--ups-color-text-header-secondary);flex-shrink:0;box-sizing:border-box}
+.ush-nav a[aria-current="page"]{color:var(--ups-color-text-header-primary);box-shadow:inset 0 calc(var(--ups-border-width-indicator) * -1) 0 var(--ups-color-accent-brand)}
+.ush-nav a:hover,.ush-nav a.is-hover,.ush-u:hover,.ush-u.is-hover,.ush-more:hover,.ush-alerts:hover,.ush-alerts.is-hover{color:var(--ups-color-text-header-primary)}
+.ush-sp{flex:1 1 0;min-width:0}
+.ush-brk{display:none}
+/* Search: always visible (NA6). Widths: layout.headerSearch */
+.ush-search{display:inline-flex;align-items:center;gap:var(--ups-space-3);height:var(--ups-density-control-height);box-sizing:border-box;
+  flex:0 1 var(--ups-header-search-preferred);min-width:var(--ups-header-search-min);
+  padding:0 var(--ups-space-4);border-radius:var(--ups-radius-control);background:var(--ups-color-surface-header-field);
+  border:var(--ups-border-width-hairline) solid var(--ups-color-border-header-control);color:var(--ups-color-text-header-secondary);font-size:var(--ups-header-utility-text);overflow:hidden;text-align:left}
+.ush-search kbd{margin-left:auto;font:inherit;font-size:var(--ups-size-micro);color:var(--ups-color-text-header-tertiary);border:var(--ups-border-width-hairline) solid var(--ups-color-border-header-control);border-radius:var(--ups-radius-control);padding:0 var(--ups-space-2)}
+.ush.s-icon .ush-search{flex:0 0 auto;min-width:0}
+.ush.s-icon .ush-st,.ush.s-icon .ush-search kbd{display:none}
+.ush-search.is-query{color:var(--ups-color-text-header-primary);border-color:var(--ups-color-border-header-focus)}
+/* Utilities */
+.ush-u,.ush-alerts,.ush-more{display:inline-flex;align-items:center;gap:var(--ups-space-2);height:var(--ups-header-height);font-size:var(--ups-header-utility-text);font-weight:var(--ups-weight-semibold);color:var(--ups-color-text-header-secondary);padding:0 var(--ups-space-1)}
+.ush-u.is-on,.ush-alerts.is-on,.ush-more.is-on,.ush-acct.is-on{color:var(--ups-color-text-header-primary);box-shadow:inset 0 calc(var(--ups-border-width-indicator) * -1) 0 var(--ups-color-accent-brand)}
+.ush-more{display:none}
+.ush.folded .ush-more{display:inline-flex}
+.ush.f-ups .ush-u.f-ups,.ush.f-rh .ush-u.f-rh,.ush.f-cal .ush-u.f-cal{display:none}
+/* Alerts count (NA9, NA10, NA12) */
+.ush-cnt{display:inline-block;min-width:calc(var(--ups-space-6) + var(--ups-space-1));box-sizing:border-box;padding:var(--ups-space-1) var(--ups-space-2);border-radius:var(--ups-radius-control);
+  background:var(--ups-color-alerts-count-bg);color:var(--ups-color-alerts-count-fg);font-size:var(--ups-header-count-text);font-weight:var(--ups-weight-bold);line-height:var(--ups-lh-label);text-align:center;font-variant-numeric:var(--ups-font-numeric)}
+.ush-cnt.is-pending{background:transparent;color:var(--ups-color-alerts-pending-count-fg);border:var(--ups-border-width-hairline) solid var(--ups-color-alerts-pending-count-border)}
+.ush-cnt.is-unchecked{background:transparent;color:var(--ups-color-alerts-optional-count-fg);border:var(--ups-border-width-hairline) dashed var(--ups-color-alerts-optional-count-border)}
+/* Account: logo slot first, full name when space permits, initials as the labeled fallback (NA8) */
+.ush-acct{display:inline-flex;align-items:center;gap:var(--ups-space-3);height:var(--ups-header-height);padding:0 var(--ups-space-2);color:var(--ups-color-text-header-primary);font-size:var(--ups-header-utility-text);font-weight:var(--ups-weight-semibold)}
+.ush-fn{display:inline-block;max-width:none;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+.ush.n-tr .ush-fn{max-width:var(--ups-franchise-name-truncated)}
+.ush.n-hide .ush-fn{display:none}
+.u-logo{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:var(--ups-identity-header-logo-size);height:var(--ups-identity-header-logo-size);box-sizing:border-box}
+.u-logo.is-art{border-radius:var(--ups-radius-container);background:var(--ups-color-surface-chip);border:var(--ups-border-width-hairline) solid var(--ups-color-border-header-control)}
+/* initials fallback: identity.initialsFallback, sizes from --ups-initials-* */
+.u-init{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:var(--ups-initials-account-mark-box);height:var(--ups-initials-account-mark-box);
+  font-family:var(--ups-initials-account-mark-family);font-weight:var(--ups-weight-bold);font-size:var(--ups-initials-account-mark-font);line-height:var(--ups-lh-label);border-radius:var(--ups-radius-control);
+  border:var(--ups-border-width-hairline) solid var(--ups-color-border-strong);background:transparent;color:var(--ups-color-text-secondary)}
+.ush .u-init{border-color:var(--ups-color-border-header-control);color:var(--ups-color-text-header-secondary)}
+/* Commissioner (NA2, UA9): separate, verified commissioners only */
+.ush-cm{display:inline-flex;align-items:center;gap:var(--ups-space-2);height:var(--ups-density-control-height);box-sizing:border-box;padding:0 var(--ups-space-4);
+  border:var(--ups-border-width-hairline) solid var(--ups-color-commissioner-border);border-radius:var(--ups-radius-control);color:var(--ups-color-commissioner-fg);font-size:var(--ups-header-utility-text);font-weight:var(--ups-weight-bold)}
+.ush-cc{display:inline-block;min-width:calc(var(--ups-space-6) + var(--ups-space-1));box-sizing:border-box;padding:var(--ups-space-1) var(--ups-space-2);border-radius:var(--ups-radius-control);background:var(--ups-color-commissioner-count-bg);color:var(--ups-color-commissioner-count-fg);font-size:var(--ups-header-count-text);line-height:var(--ups-lh-label);text-align:center;font-variant-numeric:var(--ups-font-numeric)}
+.ush-cm.is-on{background:var(--ups-color-commissioner-active-bg);color:var(--ups-color-commissioner-active-fg)}
+.ush-cm.is-on .ush-cc{background:var(--ups-color-commissioner-active-fg);color:var(--ups-color-commissioner-active-bg)}
+.ush-cm:hover,.ush-cm.is-hover{background:var(--ups-color-commissioner-count-bg)}
+.ush-signin{display:inline-flex;align-items:center;height:var(--ups-density-control-height);padding:0 var(--ups-space-5);border-radius:var(--ups-radius-control);background:var(--ups-color-accent-interactive);color:var(--ups-color-text-on-interactive);font-weight:var(--ups-weight-bold);font-size:var(--ups-header-utility-text)}
+.ush-acct.is-unavail .ush-fn{color:var(--ups-color-text-header-tertiary)}
+/* Keyboard focus: one lime ring on the dark header (border.headerFocus), inset so it is never clipped */
+.ush a:focus-visible,.ush button:focus-visible,.ush .is-focus{outline:var(--ups-focus-width) solid var(--ups-color-border-header-focus);outline-offset:calc(var(--ups-focus-offset) * -1);border-radius:var(--ups-radius-control)}
+.ush-search:focus-visible,.ush-search.is-focus,.ush-cm:focus-visible,.ush-cm.is-focus{outline-offset:var(--ups-focus-offset)}
+/* Two-row fallback (NA14, NA15): destinations and markers keep row 1 */
+.ush.two{flex-wrap:wrap;height:auto;row-gap:0}
+.ush.two .ush-brk{display:block;flex-basis:100%;height:0}
+.ush.two>.ush-search{margin-left:0}
+.ush.two .ush-row2{display:contents}
+/* C6 zoom reflow: below the two-row fallback, destinations wrap within row 1 rather than scroll sideways */
+.ush.nwrap .ush-nav{flex-wrap:wrap;height:auto;flex:1 1 0%;min-width:0}
+.ush.ovx{outline:var(--ups-border-width-indicator) solid var(--ups-color-status-danger);outline-offset:calc(var(--ups-border-width-indicator) * -1)}
+.ush a.ush-mark, .ush .ush-nav a { cursor: pointer; }

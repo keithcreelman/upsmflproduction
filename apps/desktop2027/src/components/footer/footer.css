@@ -1,0 +1,11 @@
+/* UPS Desktop 2.0 · Footer. Adapted from the Gate 1C design system (tokens 0.1.4). Every color, size, space, radius, border and width is a var(--ups-*) token (GC-1).
+   Literal values allowed: 0, 100%, 1 (flex multipliers), ch counts for measures. tests/no_hardcoded.test.mjs enforces this. */
+/* ---------- Footer ---------- */
+.ufoot{display:flex;flex-wrap:wrap;gap:var(--ups-space-6);align-items:center;padding:var(--ups-space-6) max(var(--ups-gutter), calc((100% - var(--ups-content-max-width)) / 2));border-top:var(--ups-border-width-hairline) solid var(--ups-color-border-strong);background:var(--ups-color-surface-sunken);color:var(--ups-color-text-secondary);font-family:var(--ups-font-body);font-size:var(--ups-size-caption)}
+.ufoot a{color:inherit;text-decoration:none;font-weight:var(--ups-weight-semibold)}
+.ufoot a:hover,.ufoot a.is-hover{color:var(--ups-color-text-primary);text-decoration:underline}
+.ufoot a:focus-visible,.ufoot a.is-focus{outline:var(--ups-focus-width) solid var(--ups-color-border-focus);outline-offset:var(--ups-focus-offset)}
+.ufoot .r{margin-left:auto;color:var(--ups-color-text-tertiary)}
+
+/* Motion: state changes only; zero under reduced motion (tokens handle it) */
+.upn,.udlg,.uside,.utoast{transition:opacity var(--ups-duration-base) var(--ups-ease-enter)}

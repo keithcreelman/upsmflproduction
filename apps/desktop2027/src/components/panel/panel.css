@@ -1,0 +1,34 @@
+/* UPS Desktop 2.0 · Panels (Alerts, More, account). Adapted from the Gate 1C design system (tokens 0.1.4). Every color, size, space, radius, border and width is a var(--ups-*) token (GC-1).
+   Literal values allowed: 0, 100%, 1 (flex multipliers), ch counts for measures. tests/no_hardcoded.test.mjs enforces this. */
+/* ---------- Panels: Alerts, More, account ---------- */
+.upn{background:var(--ups-color-surface-raised);color:var(--ups-color-text-primary);border:var(--ups-border-width-hairline) solid var(--ups-color-border-strong);border-top:var(--ups-border-width-emphasis) solid var(--ups-color-alerts-panel-top-rule);border-radius:0 0 var(--ups-radius-container) var(--ups-radius-container);box-shadow:var(--ups-elevation-3);font-family:var(--ups-font-body);font-size:var(--ups-size-small);line-height:var(--ups-lh-body);width:min(100%, var(--ups-alerts-panel-width));box-sizing:border-box}
+.upn.is-narrow{width:min(100%, var(--ups-menu-width))}
+.upn-h{display:flex;align-items:baseline;gap:var(--ups-space-4);padding:var(--ups-space-5) var(--ups-space-6) var(--ups-space-3)}
+.upn-h b{font-size:var(--ups-size-lede);font-weight:var(--ups-weight-bold)}
+.upn-h .r{margin-left:auto;color:var(--ups-color-text-tertiary);font-size:var(--ups-size-caption)}
+.upn-g{display:flex;align-items:baseline;gap:var(--ups-space-3);padding:var(--ups-space-4) var(--ups-space-6) var(--ups-space-2);font-size:var(--ups-size-caption);font-weight:var(--ups-weight-bold);color:var(--ups-color-text-secondary)}
+.upn-g span{font-weight:var(--ups-weight-medium);color:var(--ups-color-text-tertiary)}
+.upn-g .r{margin-left:auto}
+.upn-dv{border-top:var(--ups-border-width-emphasis) solid var(--ups-color-border-strong);margin-top:var(--ups-space-2)}
+.upn-it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--ups-space-2) var(--ups-space-5);padding:var(--ups-space-4) var(--ups-space-6);align-items:baseline}
+.upn-it small{display:block;color:var(--ups-color-text-tertiary);font-size:var(--ups-size-caption);line-height:var(--ups-lh-body)}
+.upn-it .acts{display:flex;flex-direction:column;align-items:flex-end;gap:var(--ups-space-2)}
+.upn-it.is-hover{background:var(--ups-color-surface-hover)}
+.upn-it.is-sel{background:var(--ups-color-surface-selected);box-shadow:inset var(--ups-border-width-indicator) 0 0 var(--ups-color-accent-interactive)}
+.upn-msg{display:flex;gap:var(--ups-space-4);align-items:baseline;padding:var(--ups-space-4) var(--ups-space-6)}
+.upn-msg b{font-size:var(--ups-size-body)}
+.upn-ft{display:flex;gap:var(--ups-space-5);align-items:center;padding:var(--ups-space-4) var(--ups-space-6);border-top:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle);font-size:var(--ups-size-caption);color:var(--ups-color-text-tertiary)}
+.ulink{color:var(--ups-color-accent-interactive);font-weight:var(--ups-weight-semibold);text-decoration:none;white-space:nowrap}
+.ulink:hover,.ulink.is-hover{text-decoration:underline}
+.umenu{list-style:none;margin:0;padding:var(--ups-space-2) 0}
+.umenu li{display:flex;align-items:center;gap:var(--ups-space-4);padding:var(--ups-space-3) var(--ups-space-6);min-height:var(--ups-density-control-height);box-sizing:border-box}
+.umenu li.sep{min-height:0;padding:0;margin:var(--ups-space-2) 0;border-top:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle)}
+.umenu li .r{margin-left:auto;color:var(--ups-color-text-tertiary);font-size:var(--ups-size-caption)}
+.umenu li.is-hover{background:var(--ups-color-surface-hover)}
+.upop { position: absolute; right: var(--ups-gutter); top: 100%; width: min(calc(100% - var(--ups-gutter) * 2), var(--ups-alerts-panel-width)); z-index: var(--ups-z-header-menu); }
+.upop .upn.is-narrow { width: min(100%, var(--ups-menu-width)); margin-left: auto; }
+.ulink-row { display: flex; align-items: center; gap: var(--ups-space-4); width: 100%; min-height: var(--ups-density-control-height); font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; text-decoration: none; }
+.ulink-row:hover { text-decoration: underline; }
+.ulink-row:focus-visible, .btnlink:focus-visible { outline: var(--ups-focus-width) solid var(--ups-color-border-focus); outline-offset: var(--ups-focus-offset); }
+.btnlink { font: inherit; background: none; border: 0; padding: var(--ups-space-2) 0; cursor: pointer; }
+.umenu li { padding-block: 0; }

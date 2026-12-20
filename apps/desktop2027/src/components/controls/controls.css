@@ -1,0 +1,25 @@
+/* UPS Desktop 2.0 · Buttons and controls. Adapted from the Gate 1C design system (tokens 0.1.4). Every color, size, space, radius, border and width is a var(--ups-*) token (GC-1).
+   Literal values allowed: 0, 100%, 1 (flex multipliers), ch counts for measures. tests/no_hardcoded.test.mjs enforces this. */
+/* ---------- Buttons and controls ---------- */
+.ubtn{display:inline-flex;align-items:center;justify-content:center;gap:var(--ups-space-3);height:var(--ups-density-control-height);box-sizing:border-box;padding:0 var(--ups-space-5);border-radius:var(--ups-radius-control);
+  border:var(--ups-border-width-hairline) solid var(--ups-color-border-control);background:transparent;color:var(--ups-color-text-primary);font-family:var(--ups-font-body);font-size:var(--ups-size-small);font-weight:var(--ups-weight-semibold);cursor:pointer;white-space:nowrap;text-decoration:none}
+.ubtn:hover,.ubtn.is-hover{background:var(--ups-color-surface-hover)}
+.ubtn.pri{background:var(--ups-color-accent-interactive);border-color:var(--ups-color-accent-interactive);color:var(--ups-color-text-on-interactive)}
+.ubtn.pri:hover,.ubtn.pri.is-hover{box-shadow:inset 0 0 0 var(--ups-border-width-emphasis) var(--ups-color-text-on-interactive)}
+.ubtn.sm{height:auto;padding:var(--ups-space-1) var(--ups-space-3);font-size:var(--ups-size-caption)}
+.ubtn[disabled],.ubtn.is-disabled{background:var(--ups-color-surface-disabled);border-color:var(--ups-color-border-disabled);border-style:dashed;color:var(--ups-color-text-disabled);cursor:not-allowed;box-shadow:none}
+.ubtn[aria-busy="true"]{cursor:progress}
+.ubtn:focus-visible,.ubtn.is-focus,.ulink:focus-visible,.ulink.is-focus,.useg button:focus-visible,.useg .is-focus,.uchk.is-focus .box,.uchk input:focus-visible+.box,.upn-it.is-focus{outline:var(--ups-focus-width) solid var(--ups-color-border-focus);outline-offset:var(--ups-focus-offset)}
+.useg{display:inline-flex;flex-wrap:wrap;max-width:100%;border:var(--ups-border-width-hairline) solid var(--ups-color-border-control);border-radius:var(--ups-radius-control);overflow:visible}
+.useg button{font-family:var(--ups-font-body);font-size:var(--ups-size-small);font-weight:var(--ups-weight-semibold);height:var(--ups-density-control-height);padding:0 var(--ups-space-5);border:0;border-right:var(--ups-border-width-hairline) solid var(--ups-color-border-control);background:transparent;color:var(--ups-color-text-secondary);cursor:pointer}
+.useg button:last-child{border-right:0}
+.useg button[aria-checked="true"]{background:var(--ups-color-surface-selected);color:var(--ups-color-text-primary);box-shadow:inset 0 calc(var(--ups-border-width-indicator) * -1) 0 var(--ups-color-accent-interactive)}
+.useg button.is-hover{color:var(--ups-color-text-primary);background:var(--ups-color-surface-hover)}
+.useg button[disabled]{color:var(--ups-color-text-disabled);background:var(--ups-color-surface-disabled);box-shadow:none;cursor:not-allowed}
+.uchk{display:inline-flex;align-items:center;gap:var(--ups-space-4);font-size:var(--ups-size-small);color:var(--ups-color-text-primary);cursor:pointer}
+.uchk input{position:absolute;opacity:0}
+.uchk .box{display:inline-flex;align-items:center;justify-content:center;width:var(--ups-space-6);height:var(--ups-space-6);border:var(--ups-border-width-emphasis) solid var(--ups-color-border-control);border-radius:var(--ups-radius-control);font-size:var(--ups-size-caption);font-weight:var(--ups-weight-bold);color:var(--ups-color-text-on-interactive)}
+.uchk input:checked+.box{background:var(--ups-color-accent-interactive);border-color:var(--ups-color-accent-interactive)}
+.uchk input:checked+.box::after{content:"\2713"}
+.uchk input:disabled+.box{background:var(--ups-color-surface-disabled);border-color:var(--ups-color-border-disabled);border-style:dashed;color:var(--ups-color-text-disabled)}
+.uchk:has(input:disabled){color:var(--ups-color-text-secondary);cursor:not-allowed}

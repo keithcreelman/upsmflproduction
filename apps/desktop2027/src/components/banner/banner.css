@@ -1,0 +1,17 @@
+/* UPS Desktop 2.0 · Banners (viewing as, page states). Adapted from the Gate 1C design system (tokens 0.1.4). Every color, size, space, radius, border and width is a var(--ups-*) token (GC-1).
+   Literal values allowed: 0, 100%, 1 (flex multipliers), ch counts for measures. tests/no_hardcoded.test.mjs enforces this. */
+/* ---------- Banners: viewing-as, page states ---------- */
+.uvab{display:flex;align-items:center;gap:var(--ups-space-5);flex-wrap:wrap;padding:var(--ups-space-4) var(--ups-gutter);background:var(--ups-color-viewing-as-bg);color:var(--ups-color-viewing-as-fg);border-bottom:var(--ups-border-width-emphasis) solid var(--ups-color-viewing-as-border);font-family:var(--ups-font-body);font-size:var(--ups-size-small);font-weight:var(--ups-weight-semibold);line-height:var(--ups-lh-body)}
+.uvab .sp{flex:1}
+.uvab .ro{font-weight:var(--ups-weight-bold);border:var(--ups-border-width-hairline) solid var(--ups-color-viewing-as-border);border-radius:var(--ups-radius-control);padding:0 var(--ups-space-3);font-size:var(--ups-size-caption)}
+.uvab .u-init{border-color:var(--ups-color-viewing-as-border);color:var(--ups-color-viewing-as-fg)}
+.uvab .ubtn{color:var(--ups-color-viewing-as-fg);border-color:var(--ups-color-viewing-as-border)}
+.uban{display:flex;align-items:baseline;gap:var(--ups-space-5);padding:var(--ups-space-4) var(--ups-space-6);border:var(--ups-border-width-hairline) solid var(--ups-color-border-strong);border-left:var(--ups-border-width-rule) solid var(--c,var(--ups-color-border-control));border-radius:var(--ups-radius-container);background:var(--ups-color-surface-sunken);color:var(--ups-color-text-primary);font-size:var(--ups-size-small);line-height:var(--ups-lh-body)} /* stale, error and info banners add status.*Surface (tokens 0.1.2) */
+.uban .t{font-weight:var(--ups-weight-bold);white-space:nowrap}
+.uban .r{margin-left:auto}
+.uban.st-stale{--c:var(--ups-color-status-warning);background:var(--ups-color-status-warning-surface)}
+.uban.st-error{--c:var(--ups-color-status-danger);background:var(--ups-color-status-danger-surface)}
+.uban.st-unavail{--c:var(--ups-color-data-state-not-available)}
+.uban.st-success{--c:var(--ups-color-status-success);background:var(--ups-color-status-success-surface)}
+.uban.st-info{--c:var(--ups-color-status-info);background:var(--ups-color-status-info-surface)}
+.uban.st-proto{--c:var(--ups-color-data-state-sample)}

@@ -1,0 +1,38 @@
+/* UPS Desktop 2.0 · Status labels. Adapted from the Gate 1C design system (tokens 0.1.4). Every color, size, space, radius, border and width is a var(--ups-*) token (GC-1).
+   Literal values allowed: 0, 100%, 1 (flex multipliers), ch counts for measures. tests/no_hardcoded.test.mjs enforces this. */
+/* ---------- Labels: data states, acquisition, draft, outcomes ---------- */
+.ulab{display:inline-flex;align-items:center;gap:var(--ups-space-2);font-family:var(--ups-font-body);font-size:var(--ups-size-caption);font-weight:var(--ups-weight-bold);line-height:var(--ups-lh-label);
+  padding:0 var(--ups-space-3);border-radius:var(--ups-radius-control);border:var(--ups-border-width-hairline) solid var(--c,var(--ups-color-border-control));color:var(--c,var(--ups-color-text-secondary));white-space:nowrap;background:transparent}
+.ds-actual{--c:var(--ups-color-data-state-actual)}
+.ds-sample{--c:var(--ups-color-data-state-sample)}
+.ds-replay{--c:var(--ups-color-data-state-replay);border-color:var(--ups-color-border-control)}
+.ds-provisional{--c:var(--ups-color-data-state-provisional)}
+.ds-notverified{--c:var(--ups-color-data-state-not-verified);border-style:dashed}
+.ds-notavailable{--c:var(--ups-color-data-state-not-available);border-style:dotted}
+.aq-bid,.aq-add{--c:var(--ups-color-accent-interactive)}
+.aq-locked{--c:var(--ups-color-status-warning)}
+.aq-restricted{--c:var(--ups-color-status-danger)}
+.aq-rostered{--c:var(--ups-color-text-secondary)}
+.aq-mayenter,.aq-pool{--c:var(--ups-color-status-info);border-style:dashed}
+.dr-available{--c:var(--ups-color-status-success)}
+.dr-selected{--c:var(--ups-color-text-primary)}
+.dr-pending{--c:var(--ups-color-status-warning);border-style:dashed}
+.oc-applied{--c:var(--ups-color-status-success)}
+.oc-notconfirmed{--c:var(--ups-color-status-warning);border-style:dashed}
+.oc-notchanged{--c:var(--ups-color-text-secondary);border-style:dotted}
+.oc-held{--c:var(--ups-color-status-info)}
+.oc-declined{--c:var(--ups-color-status-danger)}
+.ds-withheld{--c:var(--ups-color-data-state-not-available);border-style:double;border-width:var(--ups-border-width-indicator)}
+/* Auction position (C2-Q3): where the owner stands. Separate from submission status (Bid placed, Not confirmed, Not changed). */
+.au-leading{--c:var(--ups-color-status-success)}
+.au-outbid{--c:var(--ups-color-status-warning)}
+.au-won{--c:var(--ups-color-status-success);border-width:var(--ups-border-width-emphasis)}
+.au-notwon{--c:var(--ups-color-text-secondary);border-style:dotted}
+/* Submission status (C2-Q3): what happened to the owner's submission. */
+.sb-nominated{--c:var(--ups-color-status-info)}
+.sb-placed{--c:var(--ups-color-text-primary)}
+.sb-notconfirmed{--c:var(--ups-color-status-warning);border-style:dashed}
+.sb-notchanged{--c:var(--ups-color-text-secondary);border-style:dotted}
+.ulab.urg{background:var(--ups-color-status-live-bg);color:var(--ups-color-status-live-fg);border-color:var(--ups-color-status-live-bg)}
+.ulab.todo{--c:var(--ups-color-commissioner-fg-on-surface)}
+.ulab .gl{font-weight:var(--ups-weight-bold)}

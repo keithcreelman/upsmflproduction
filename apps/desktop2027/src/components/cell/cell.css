@@ -1,0 +1,26 @@
+/* UPS Desktop 2.0 · Player and franchise cells, position chips. Adapted from the Gate 1C design system (tokens 0.1.4). Every color, size, space, radius, border and width is a var(--ups-*) token (GC-1).
+   Literal values allowed: 0, 100%, 1 (flex multipliers), ch counts for measures. tests/no_hardcoded.test.mjs enforces this. */
+/* ---------- 2. Player and franchise cells ---------- */
+.pc { display: inline-flex; align-items: center; gap: var(--ups-space-3); min-width: 0; max-width: 100%; }
+.pc .nm { font-weight: var(--ups-weight-semibold); color: var(--ups-color-text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+a.pc:hover .nm { text-decoration: underline; }
+.pc .nfl { font-size: var(--ups-size-caption); color: var(--ups-color-text-tertiary); white-space: nowrap; }
+.pc .tag { font-size: var(--ups-size-micro); }
+.pending-note { font-size: var(--ups-size-caption); color: var(--ups-color-text-secondary); white-space: nowrap; } /* C1-Q2 neutral-label note */
+.fc { display: inline-flex; align-items: center; gap: var(--ups-space-3); min-width: 0; max-width: 100%; }
+.fc .fname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slot { display: inline-flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box; border-radius: var(--ups-radius-control); }
+.slot img { width: 100%; height: 100%; object-fit: contain; } /* never filter, tint or mask (T4) */
+.slot.initials { font-family: var(--ups-font-body); font-weight: var(--ups-weight-bold); color: var(--ups-color-text-secondary);
+  border: var(--ups-border-width-hairline) solid var(--ups-color-border-strong); background: transparent; letter-spacing: 0; }
+.slot.cell { height: var(--ups-initials-table-cell-box); min-width: var(--ups-identity-table-cell-min-width); padding: 0 var(--ups-space-2);
+  font-size: var(--ups-initials-table-cell-font); }
+.slot.band { height: var(--ups-initials-matchup-band-box); min-width: var(--ups-initials-matchup-band-box); padding: 0 var(--ups-space-2); font-size: var(--ups-initials-matchup-band-font); }
+.slot.header { height: var(--ups-initials-header-logo-box); min-width: var(--ups-initials-header-logo-box); padding: 0 var(--ups-space-2); font-size: var(--ups-initials-header-logo-font); }
+.slot.spot { width: var(--ups-initials-home-spotlight-box); height: var(--ups-initials-home-spotlight-box); font-size: var(--ups-initials-home-spotlight-font);
+  font-family: var(--ups-initials-home-spotlight-family); }
+.slot.broadcast { width: var(--ups-initials-event-broadcast-box); height: var(--ups-initials-event-broadcast-box); font-size: var(--ups-initials-event-broadcast-font);
+  font-family: var(--ups-initials-event-broadcast-family); }
+.slot.outline { border: var(--ups-border-width-hairline) dashed var(--ups-color-border-control); color: var(--ups-color-text-tertiary); font-size: var(--ups-size-micro);
+  font-family: var(--ups-font-body); font-weight: var(--ups-weight-regular); text-align: center; line-height: var(--ups-lh-label); padding: var(--ups-space-1); }
+.nflcode { font-size: var(--ups-size-caption); color: var(--ups-color-text-tertiary); font-weight: var(--ups-weight-regular); letter-spacing: 0; }
