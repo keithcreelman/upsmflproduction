@@ -1,0 +1,5 @@
+.player-facts { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:var(--ups-space-3); margin:var(--ups-space-5) 0; }
+.player-facts dt { color:var(--ups-color-text-secondary); }
+.player-facts dd { margin:0; overflow-wrap:anywhere; }
+.player-profile { min-width:0; }
+.player-profile .fo-controls { align-items:center; }
