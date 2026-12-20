@@ -1,5 +1,5 @@
 /* UPS Desktop 2.0 · State patterns. Adapted from the Gate 1C design system (tokens 0.1.4). Every color, size, space, radius, border and width is a var(--ups-*) token (GC-1).
-   Literal values allowed: 0, 100%, 1 (flex multipliers), ch counts for measures. tests/no_hardcoded.test.mjs enforces this. */
+   Literal values allowed: 0, 100%, 1 (flex multipliers), ch counts for measures. tests/no_hardcoded.check.mjs enforces this. */
 /* ---------- State patterns ---------- */
 .ust{border:var(--ups-border-width-hairline) solid var(--ups-color-border-strong);border-radius:var(--ups-radius-container);background:var(--ups-color-surface-raised);color:var(--ups-color-text-primary);font-family:var(--ups-font-body);font-size:var(--ups-size-small);line-height:var(--ups-lh-body);overflow:hidden}
 .ust-h{display:flex;align-items:baseline;gap:var(--ups-space-4);padding:var(--ups-space-4) var(--ups-space-6);border-bottom:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle)}

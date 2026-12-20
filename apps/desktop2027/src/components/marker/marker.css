@@ -1,5 +1,5 @@
 /* UPS Desktop 2.0 · Markers. Adapted from the Gate 1C design system (tokens 0.1.4). Every color, size, space, radius, border and width is a var(--ups-*) token (GC-1).
-   Literal values allowed: 0, 100%, 1 (flex multipliers), ch counts for measures. tests/no_hardcoded.test.mjs enforces this. */
+   Literal values allowed: 0, 100%, 1 (flex multipliers), ch counts for measures. tests/no_hardcoded.check.mjs enforces this. */
 /* ---------- Markers (NA4, NA16, NA17) ---------- */
 .mk{display:inline-flex;align-items:center;gap:var(--ups-space-1);font-family:var(--ups-font-body);font-size:var(--ups-header-marker-text);font-weight:var(--ups-weight-bold);line-height:var(--ups-lh-tight);border-radius:var(--ups-radius-control);padding:var(--ups-space-1) var(--ups-space-3);white-space:nowrap;box-sizing:border-box;border:var(--ups-border-width-hairline) solid transparent}
 .mk-live,.mk-otc{background:var(--ups-color-status-live-bg);color:var(--ups-color-status-live-fg)}

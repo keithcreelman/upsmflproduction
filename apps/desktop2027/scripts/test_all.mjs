@@ -26,9 +26,9 @@ rows.push(run('offline tests', ['--test', 'tests/offline.all.mjs']));
 if (!offlineOnly) {
   if (!loadTools()) { console.log('browser tests SKIPPED: set UPS_PLAYWRIGHT_DIR (a node_modules folder with playwright-core and axe-core)'); rows.push({ label: 'browser (skipped)', pass: 0, fail: 0, skipped: 1 }); }
   else {
-    rows.push(run('browser: axe, 3 themes, all states', ['--test', 'tests/browser/a11y.test.mjs']));
-    rows.push(run('browser: behavior', ['--test', 'tests/browser/behavior.test.mjs']));
-    rows.push(run('browser: WebKit phone emulation', ['--test', 'tests/browser/phone.test.mjs']));
+    rows.push(run('browser: axe, 3 themes, all states', ['--test', 'tests/browser/a11y.check.mjs']));
+    rows.push(run('browser: behavior', ['--test', 'tests/browser/behavior.check.mjs']));
+    rows.push(run('browser: WebKit phone emulation', ['--test', 'tests/browser/phone.check.mjs']));
   }
 }
 const t = rows.reduce((a, r) => ({ pass: a.pass + r.pass, fail: a.fail + r.fail, skipped: a.skipped + r.skipped }), { pass: 0, fail: 0, skipped: 0 });

@@ -1,5 +1,5 @@
 /* UPS Desktop 2.0 · Toasts. Adapted from the Gate 1C design system (tokens 0.1.4). Every color, size, space, radius, border and width is a var(--ups-*) token (GC-1).
-   Literal values allowed: 0, 100%, 1 (flex multipliers), ch counts for measures. tests/no_hardcoded.test.mjs enforces this. */
+   Literal values allowed: 0, 100%, 1 (flex multipliers), ch counts for measures. tests/no_hardcoded.check.mjs enforces this. */
 .utoast{display:flex;align-items:baseline;gap:var(--ups-space-5);width:min(100%, var(--ups-reading-measure));box-sizing:border-box;padding:var(--ups-space-5) var(--ups-space-6);background:var(--ups-color-surface-raised);color:var(--ups-color-text-primary);border:var(--ups-border-width-hairline) solid var(--ups-color-border-strong);border-left:var(--ups-border-width-rule) solid var(--c,var(--ups-color-border-control));border-radius:var(--ups-radius-container);box-shadow:var(--ups-elevation-2);font-family:var(--ups-font-body);font-size:var(--ups-size-small);line-height:var(--ups-lh-body);z-index:var(--ups-z-toast)}
 .utoast .t{font-weight:var(--ups-weight-bold)}
 .utoast .r{margin-left:auto;display:flex;gap:var(--ups-space-4);align-items:baseline}

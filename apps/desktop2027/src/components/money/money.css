@@ -1,5 +1,5 @@
 /* UPS Desktop 2.0 · Money and cap figures. Adapted from the Gate 1C design system (tokens 0.1.4). Every color, size, space, radius, border and width is a var(--ups-*) token (GC-1).
-   Literal values allowed: 0, 100%, 1 (flex multipliers), ch counts for measures. tests/no_hardcoded.test.mjs enforces this. */
+   Literal values allowed: 0, 100%, 1 (flex multipliers), ch counts for measures. tests/no_hardcoded.check.mjs enforces this. */
 /* ---------- 3. Money and cap figures ---------- */
 .capfig { display: inline-flex; flex-direction: column; gap: var(--ups-space-1); min-width: 0; }
 .capfig .lbl { font-size: var(--ups-size-caption); color: var(--ups-color-text-secondary); }

@@ -1,4 +1,4 @@
-// Ported from Gate 1C tokens/format.test.js (71 tests, unchanged assertions). Run: node --test apps/desktop2027/tests/format.test.mjs
+// Ported from Gate 1C tokens/format.test.js (71 tests, unchanged assertions). Run: node --test apps/desktop2027/tests/format.check.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/format/index.js';

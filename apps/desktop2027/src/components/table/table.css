@@ -1,5 +1,5 @@
 /* UPS Desktop 2.0 · Data table. Adapted from the Gate 1C design system (tokens 0.1.4). Every color, size, space, radius, border and width is a var(--ups-*) token (GC-1).
-   Literal values allowed: 0, 100%, 1 (flex multipliers), ch counts for measures. tests/no_hardcoded.test.mjs enforces this. */
+   Literal values allowed: 0, 100%, 1 (flex multipliers), ch counts for measures. tests/no_hardcoded.check.mjs enforces this. */
 /* ---------- 1. Data table ---------- */
 .dt-wrap { max-width: 100%; }
 .dt-bar { display: flex; flex-wrap: wrap; gap: var(--ups-space-4); align-items: center; margin-bottom: var(--ups-space-4); }

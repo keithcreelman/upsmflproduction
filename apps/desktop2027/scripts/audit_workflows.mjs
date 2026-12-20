@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Prints, for each workflow, what starts it and whether a push of the foundation branch or a pull request from it would.
 //   node apps/desktop2027/scripts/audit_workflows.mjs [--ref origin/main]
-// Local files and local git only. Used to write DEPLOY_SAFETY.md; the pass/fail rules live in tests/deploy_guard.test.mjs.
+// Local files and local git only. Used to write DEPLOY_SAFETY.md; the pass/fail rules live in tests/deploy_guard.check.mjs.
 import { auditAll, repoRoot, workflowsFromRef, workflowsFromTree } from "../tests/lib/workflows.mjs";
 const i = process.argv.indexOf("--ref");
 const ws = i > 0 ? workflowsFromRef(process.argv[i + 1], repoRoot()) : workflowsFromTree(repoRoot());

@@ -26,12 +26,12 @@ F0 has one source: simulated fixtures in `src/data/`. Franchise names and ids ar
 
 | Rule | Where |
 |---|---|
-| No hard-coded design values: every color, size, space, radius and width is a `--ups-*` token (CSS literals only 0, 100%, 1, ch counts) | `tests/no_hardcoded.test.mjs` |
+| No hard-coded design values: every color, size, space, radius and width is a `--ups-*` token (CSS literals only 0, 100%, 1, ch counts) | `tests/no_hardcoded.check.mjs` |
 | No hard-coded league values outside `src/data` and `src/format` (GC-1) | same |
-| Generated token CSS equals the reviewed v0.1.4 CSS; three themes only | `tests/tokens.test.mjs` |
-| Every text/background token pair meets 4.5:1 in dark, light and high contrast | `tests/contrast.test.mjs` |
-| Unknown is never $0 (no `|| 0` on a possibly empty value; tables sort unknowns last and print Not available) | `tests/format_f0.test.mjs`, browser behavior test |
-| Every screen carries a data tier; F0 allows only Simulated; a screen without one cannot be defined, so it cannot render | `core/tier.js`, `tests/logic.test.mjs`, browser test on every route |
+| Generated token CSS equals the reviewed v0.1.4 CSS; three themes only | `tests/tokens.check.mjs` |
+| Every text/background token pair meets 4.5:1 in dark, light and high contrast | `tests/contrast.check.mjs` |
+| Unknown is never $0 (no `|| 0` on a possibly empty value; tables sort unknowns last and print Not available) | `tests/format_f0.check.mjs`, browser behavior test |
+| Every screen carries a data tier; F0 allows only Simulated; a screen without one cannot be defined, so it cannot render | `core/tier.js`, `tests/logic.check.mjs`, browser test on every route |
 | No network: empty cross-origin allowlist, same-origin static GET only, strict CSP (`connect-src 'self'`, no inline script or style) | `core/net_guard.js`, `scripts/lib/dist_config.mjs`, browser "no network" test |
 | One polite live region; each outcome announced once; a toast is never the only carrier (Messages list) | `core/announcer.js`, `components/toast`, browser announcements test |
 | Focus returns to the opener after a dialog, popover or toast closes; focus never lost to the page body on re-render | `components/dialog`, `components/panel`, `app.js renderScreen` |

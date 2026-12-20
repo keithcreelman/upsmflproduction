@@ -10,7 +10,7 @@ import { auditAll, deployMarkers, globToRegExp, matchesFilter, parseOn, repoRoot
 const ROOT = repoRoot();
 const HERE = path.join(ROOT, "apps", "desktop2027");
 const BRANCH = "claude/desktop2-foundation-f0";
-const OUR_FILES = ["apps/desktop2027/src/app.js", "apps/desktop2027/dist/index.html", "apps/desktop2027/tests/deploy_guard.test.mjs"];
+const OUR_FILES = ["apps/desktop2027/src/app.js", "apps/desktop2027/dist/index.html", "apps/desktop2027/tests/deploy_guard.check.mjs"];
 
 // Workflows a pull request from this branch may legitimately start, each with what was reviewed (see DEPLOY_SAFETY.md).
 // Anything else that starts fails the test, so a new workflow has to be reviewed before it can reach this folder.

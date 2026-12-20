@@ -1,5 +1,5 @@
 /* UPS Desktop 2.0 · Banners (viewing as, page states). Adapted from the Gate 1C design system (tokens 0.1.4). Every color, size, space, radius, border and width is a var(--ups-*) token (GC-1).
-   Literal values allowed: 0, 100%, 1 (flex multipliers), ch counts for measures. tests/no_hardcoded.test.mjs enforces this. */
+   Literal values allowed: 0, 100%, 1 (flex multipliers), ch counts for measures. tests/no_hardcoded.check.mjs enforces this. */
 /* ---------- Banners: viewing-as, page states ---------- */
 .uvab{display:flex;align-items:center;gap:var(--ups-space-5);flex-wrap:wrap;padding:var(--ups-space-4) var(--ups-gutter);background:var(--ups-color-viewing-as-bg);color:var(--ups-color-viewing-as-fg);border-bottom:var(--ups-border-width-emphasis) solid var(--ups-color-viewing-as-border);font-family:var(--ups-font-body);font-size:var(--ups-size-small);font-weight:var(--ups-weight-semibold);line-height:var(--ups-lh-body)}
 .uvab .sp{flex:1}

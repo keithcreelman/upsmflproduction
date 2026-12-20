@@ -1,5 +1,5 @@
 /* UPS formatting library v0.1.3 (Gate 1C deliverable C2, GC-3), ported to an ES module for Desktop 2.0 F0.
-   Pure functions: no I/O, no network, no globals. Unchanged behavior; the 71 Gate 1C tests pass against it (tests/format.test.mjs).
+   Pure functions: no I/O, no network, no globals. Unchanged behavior; the 71 Gate 1C tests pass against it (tests/format.check.mjs).
    Rules: XA-1 (Not available / Not verified), XA-2 (Projected / Estimate), XA-4 (stamps), XA-6 (NFL codes), XA-7 (contract types,
    positions), XA-8 (months, times, countdowns), XA-9 (en dash), CR4 / CR-A3 (money), C1-Q3 (financial uncertainty).
    G2-02: no function turns an unknown amount into $0. Only a finite number, including a real 0, ever reads as money. */
@@ -268,7 +268,7 @@ export function orNotAvailable(v, fmt) {
   return v == null || v === '' ? STATE.NOT_AVAILABLE : (fmt ? fmt(v) : String(v));
 }
 
-// ---------- additions in F0 (new functions; each has tests in tests/format_f0.test.mjs) ----------
+// ---------- additions in F0 (new functions; each has tests in tests/format_f0.check.mjs) ----------
 /** Parses text that should hold dollars ("14,000", "$14,000", "−$1,200", "14000") into a whole number, or null.
     Empty, blank, null, undefined, "n/a", NaN and anything unparseable are null: never 0 (G2-02, C1-Q3). Only an explicit "0" or "$0" is 0. */
 export function parseAmount(raw) {

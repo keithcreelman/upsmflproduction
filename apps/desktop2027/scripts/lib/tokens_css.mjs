@@ -1,5 +1,5 @@
 // Generates ups-tokens.css from tokens/ups-tokens.json. A line-for-line port of the Gate 1C generator (build_css.py), so the
-// shipped CSS is a pure function of the one token file. tests/tokens.test.mjs proves the output equals the reviewed v0.1.4 CSS.
+// shipped CSS is a pure function of the one token file. tests/tokens.check.mjs proves the output equals the reviewed v0.1.4 CSS.
 const kebab = (s) => String(s).replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
 
 function flat(prefix, obj, out) {

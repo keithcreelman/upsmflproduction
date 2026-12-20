@@ -1,7 +1,7 @@
 // Status labels: one component for every approved label family (XA-1, PA7, RA8, CP4, CP6, CP7, C2-Q3, C2-Q4).
 // Text is always present and color is never the only cue: the border style (solid, dashed, dotted, double) is the second cue (T-A3).
 // Props: Label({ family, value, text? })   `text` overrides the default words only where a caller adds a reason; the words below are the approved ones.
-// Families and their exact value sets are in LABELS; tests/labels.test.mjs checks them against the approved lists and the banned words.
+// Families and their exact value sets are in LABELS; tests/logic.check.mjs checks them against the approved lists and the banned words.
 import { h } from '../../lib/dom.js';
 
 export const LABELS = Object.freeze({

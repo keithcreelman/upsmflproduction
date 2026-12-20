@@ -7,7 +7,7 @@ Everything here was read from files and local git. Nothing was fetched or run ag
 
 | Question | Answer | Evidence |
 |---|---|---|
-| Does a **push of the branch** start any workflow? | **No.** All 8 workflows with a `push` trigger are limited to `branches: [main]`. | Re-derived for every workflow by `tests/deploy_guard.test.mjs` ("a push of this branch starts nothing"). Deploy triggers: `.github/workflows/deploy-worker.yml:29-35` (`push`, `branches: [main]`, paths `worker/**`, `docs/league_context_v1.md`, `site/shared/contract_windows.js`); `.github/workflows/pages-deploy.yml:21-28` (`push`, `branches: [main]`, paths `site/**` and the two header/footer files). |
+| Does a **push of the branch** start any workflow? | **No.** All 8 workflows with a `push` trigger are limited to `branches: [main]`. | Re-derived for every workflow by `tests/deploy_guard.check.mjs` ("a push of this branch starts nothing"). Deploy triggers: `.github/workflows/deploy-worker.yml:29-35` (`push`, `branches: [main]`, paths `worker/**`, `docs/league_context_v1.md`, `site/shared/contract_windows.js`); `.github/workflows/pages-deploy.yml:21-28` (`push`, `branches: [main]`, paths `site/**` and the two header/footer files). |
 | Does a **draft PR** from it start anything that deploys or writes? | **No.** Four workflows start (list below); none has a deploy or write step, and none that reads a secret can run for this branch. | `node apps/desktop2027/scripts/audit_workflows.mjs` (and `--ref origin/main`). |
 | Does a **change under `apps/desktop2027/**`** match any path filter? | **No.** No workflow names `apps/desktop2027`, and no `apps/**` or `**` pattern exists in a deploy workflow. The only `apps/` filters are `apps/mobile2027/**` (`beta-shared-check.yml:20`, absent on current main) and `apps/mfl_site/**` (`purge-jsdelivr.yml:31`, a `push` to `main` that only purges a CDN cache). | Test "no workflow path filter names apps/desktop2027...". |
 | Is `apps/` a **bundle input for the worker**? | **No.** `worker/wrangler.toml:2` `main = "src/index.js"`. The worker imports exactly three files from outside `worker/src`: `docs/league_context_v1.md` (`worker/src/anthropic_explain.js:11`, `worker/src/rule_draft_agent.js:20`) and `site/shared/contract_windows.js` (`worker/src/acquisition_index.js:10`). The static assets folder is `./fpa_store` (`worker/wrangler.toml:289-291`); the text rule is `**/league_context_v1.md` (`:321-323`). `scripts/check_worker_bundle_paths.mjs` already proves bundle membership on every PR. | Test "the worker bundle cannot read apps/desktop2027". |
@@ -43,14 +43,14 @@ None is required. If an extra layer is wanted, the smallest is a `paths-ignore: 
 
 ## Registration with the safe test runner (one minimal entry, optional)
 
-`scripts/safe_tests/run.mjs` discovers `tests/*.test.mjs` only. To run this folder's offline unit tests (format library, deploy guard, build/token generation: no browser, no server, no network) in CI and in `node scripts/safe_tests/run.mjs`, one file is added: `tests/desktop2027_f0.test.mjs`. It imports the offline tests and nothing else. It touches no workflow and no manifest. Browser tests (axe, keyboard, widths, network log) need Playwright and a local server; they run only through `apps/desktop2027/scripts/test_all.mjs`.
+`scripts/safe_tests/run.mjs` discovers `tests/*.test.mjs` only, and its self-test fails if a file a stock `node --test` would collect is not classified in `tests/safe_suite.json`. So this folder's test files are named `*.check.mjs` (not collected by stock `node --test`) and are reached only through the registration file below. To run this folder's offline unit tests (format library, deploy guard, build/token generation: no browser, no server, no network) in CI and in `node scripts/safe_tests/run.mjs`, one file is added: `tests/desktop2027_f0.test.mjs`. It imports the offline tests and nothing else. It touches no workflow and no manifest. Browser tests (axe, keyboard, widths, network log) need Playwright and a local server; they run only through `apps/desktop2027/scripts/test_all.mjs`.
 
 ## How to re-run this audit
 
 ```
 node apps/desktop2027/scripts/audit_workflows.mjs              # working tree
 node apps/desktop2027/scripts/audit_workflows.mjs --ref origin/main
-node --test apps/desktop2027/tests/deploy_guard.test.mjs
+node --test apps/desktop2027/tests/deploy_guard.check.mjs
 ```
 
 The guard test also proves it can fail: a synthetic workflow with a path-less `push` and `wrangler deploy` is flagged, and it fails if any new workflow starts for this branch without being added to its reviewed list.

@@ -4,13 +4,13 @@ Wall time is from commit times (UTC); tool-call counts are from this session's t
 
 | Step | Item | Window (UTC) | Wall time | Tool calls |
 |---|---|---|---|---|
-| 1 | DEPLOY_SAFETY.md and `deploy_guard.test.mjs` (90 workflows parsed, 15 tests) | 13:34:11 to 13:39:43 | 5m 32s | 60 |
+| 1 | DEPLOY_SAFETY.md and `deploy_guard.check.mjs` (90 workflows parsed, 15 tests) | 13:34:11 to 13:39:43 | 5m 32s | 60 |
 | 3.1 | Tokens generator, fonts, format library with tests (71 + 6), component CSS adapted from the Gate 1C design system, core modules (tier, net guard, store, prefs, events, announcer) | 13:39:43 to 13:49:41 | 9m 58s | 36 |
 | 3.2 to 3.7 | Component JS (header and fold, markers, labels, money, cards, tables, cells, identity, ribbon, panels, dialog, toast, controls, icons), simulated data and alerts service, shell and Home, Settings and other screens, Report an issue, build and serve scripts | 13:49:41 to 13:56:30 | 6m 49s | 27 |
 | 3.7, 3.8 | Deploy script and example config; offline tests (tokens, hard-coded values, contrast, logic, build and deploy guards) | 13:56:30 to 13:59:06 | 2m 36s | 13 |
 | 3.8 | axe on every page and state in three themes (75 runs) and the fixes it found (landmarks, names, marker contrast) | 13:59:06 to 14:06:26 | 7m 20s | 11 |
 | 3.8 | Behavior regression: keyboard, focus, announcements, widths, network, preferences, Home, identity, Report an issue; fixes for a focus loss on re-render, a popover that closed itself, a dialog Escape race | 14:06:26 to 14:14:16 | 7m 50s | 16 |
-| 3.9 | WebKit phone emulation at 375 and 320, `test_all.mjs`, safe-runner registration, `format.test.mjs` converted to `node:test` | 14:14:16 to 14:15:32 | 1m 16s | 14 |
+| 3.9 | WebKit phone emulation at 375 and 320, `test_all.mjs`, safe-runner registration, `format.check.mjs` converted to `node:test` | 14:14:16 to 14:15:32 | 1m 16s | 14 |
 | 2 | ARCHITECTURE.md, OPEN_QUESTIONS.md, ACCEPTANCE_F0.md, VELOCITY.md, full regression and safe-runner run | 14:15:32 to about 14:25 | about 10m | about 25 |
 
 Total: about 51 minutes and about 200 tool calls for the whole of F0 (Steps 1 to 3 plus docs), against the plan's M0 estimate of 4 to 6 days. The estimate included private hosting, which F0 does not do, and review cycles, which a single agent does not have. Treat this as a floor for foundation code, not a forecast for later phases: the heavy cost is not typing, it is the tests the first real screen will need.
