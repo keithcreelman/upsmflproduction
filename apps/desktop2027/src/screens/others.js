@@ -24,8 +24,8 @@ export function plannedScreen(id, title, destination) {
 export const notFound = defineScreen({ id: 'not-found', title: 'Page not found', tier: 'simulated', render: () => Page(PageTitle('Page not found'), StatePanel({ kind: 'error', title: 'That address does not match a page in this build.', action: h('a', { class: 'ubtn', href: '#/home' }, 'Go to Home') })) });
 
 export const phasesScreen = defineScreen({ id: 'phases', title: 'Phase list', tier: 'simulated', render: () => Page(PageTitle('Phase list', 'Milestones M0 to M6'),
-  Note('Each phase ships as a draft you can open on a phone. M0 and M1 are available. M2 through M4 are in progress, with sample Front Office, Players and Statistics views.'),
-  h('ol', { class: 'ulist phases' }, PHASES.map((p) => h('li', null, h('span', null, h('b', null, `${p.id} · ${p.name}`), h('small', null, p.note)), Label({ family: 'data', value: p.built ? 'sample' : 'notAvailable', text: p.built ? 'In this build' : ['M2','M3','M4'].includes(p.id) ? 'In progress' : 'Not built yet' })))),
+  Note('Each phase ships as a draft you can open on a phone. M0 and M1 are available. M2 through M5 are in progress, with sample Front Office, Players, Statistics and Market views.'),
+  h('ol', { class: 'ulist phases' }, PHASES.map((p) => h('li', null, h('span', null, h('b', null, `${p.id} · ${p.name}`), h('small', null, p.note)), Label({ family: 'data', value: p.built ? 'sample' : 'notAvailable', text: p.built ? 'In this build' : ['M2','M3','M4','M5'].includes(p.id) ? 'In progress' : 'Not built yet' })))),
   Note('Estimates are not shown here: they are a judgment, to be re-set after M0 with measured velocity.')) });
 
 export const settingsScreen = defineScreen({ id: 'settings', title: 'Settings', tier: 'simulated', render(ctx) {
