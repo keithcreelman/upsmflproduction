@@ -325,3 +325,33 @@ test('identity slot: labeled initials fallback with an empty manifest; artwork a
   assert.ok(await page.locator('.u-ident.is-art img').count() >= 1, 'artwork shown from the manifest');
   await ctx.close();
 });
+
+test('Front Office: filters, sort, detail focus return, cap plan and unbuilt areas at desktop and phone widths', { skip }, async () => {
+  for (const width of [320, 375, 1024, 1920]) {
+    const p = await openPage(browser, { route: 'front-office', width });
+    try {
+      const pg = p.page;
+      assert.equal(await pg.locator('.fo-results tbody tr').count(), 30);
+      assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await pg.selectOption('#fo-term', 'tag');
+      await pg.selectOption('#fo-pos', 'QB');
+      assert.equal(await pg.locator('.fo-results tbody tr').count(), 2);
+      await pg.fill('#fo-search', 'nonexistent');
+      assert.match(await pg.locator('.fo-results').innerText(), /No sample players/);
+      await pg.getByRole('button', {name:'Reset filters'}).click();
+      assert.equal(await pg.locator('.fo-results tbody tr').count(), 30);
+      await pg.locator('.fo-results button[data-k="salary"]').click();
+      assert.equal(await pg.locator('.fo-results th[aria-sort="descending"]').count(), 1);
+      await pg.locator('.fo-player').first().click();
+      assert.equal(await pg.getByRole('dialog').count(), 1);
+      await pg.keyboard.press('Escape');
+      assert.equal(await pg.locator('.fo-player').first().evaluate(el => el === document.activeElement), true);
+      await pg.getByRole('button', { name:'Cap Plan', exact:true }).click();
+      assert.equal(await pg.locator('#fo-panel tbody tr').count(), 3);
+      assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await pg.getByRole('button', { name:'Contract Actions', exact:true }).click();
+      assert.match(await pg.locator('#fo-panel').innerText(), /Not built yet/);
+      assert.deepEqual(p.errors, []);
+    } finally { await p.close(); }
+  }
+});
