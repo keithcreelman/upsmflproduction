@@ -641,3 +641,24 @@ test('Game Day: stage a sample starter, review without sending, keep draft on na
   assert.deepEqual(p.errors,[]);
  }finally{await p.close();}
 });
+
+test('Rookie Draft: private board, Round 6 practice, stale and restricted picks never submit',{skip},async()=>{
+ const p=await openPage(browser,{route:'rookie-draft',scenario:'quiet'});
+ try{
+  await p.page.getByRole('button',{name:'Prospects',exact:true}).click();
+  await p.page.getByRole('button',{name:'Rank Sample Prospect 01',exact:true}).click();
+  await p.page.getByRole('button',{name:'My board',exact:true}).click();
+  await p.page.getByRole('textbox',{name:'Note for Sample Prospect 01'}).fill('My sample note');
+  await p.page.getByRole('button',{name:'Queue Sample Prospect 01'}).click();
+  assert.match(await p.page.locator('#rd-heading').locator('..').innerText(),/My queue/);
+  await p.page.getByRole('button',{name:'Mock draft',exact:true}).click();
+  await p.page.getByRole('button',{name:'Practice Round 6',exact:true}).click();
+  assert.ok(await p.page.getByRole('button',{name:'Mock select Sample Prospect 64',exact:true}).isDisabled());
+  await p.page.getByRole('button',{name:'Mock select Sample Prospect 68',exact:true}).click();
+  await p.page.getByRole('button',{name:'Confirm mock pick',exact:true}).click();
+  assert.ok(await p.page.getByRole('button',{name:'Mock select Sample Prospect 68',exact:true}).isDisabled());
+  await p.page.getByRole('button',{name:'Results',exact:true}).click();
+  assert.match(await p.page.locator('#rd-heading').locator('..').innerText(),/Not applied/);
+  assert.deepEqual(p.errors,[]);
+ }finally{await p.close();}
+});
