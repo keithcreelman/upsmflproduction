@@ -7,5 +7,5 @@
 .mk-open{border-color:var(--ups-color-status-open-fg);color:var(--ups-color-status-open-fg)}
 .mk-dl{border-style:dashed;border-color:var(--ups-color-status-header-deadline-border);color:var(--ups-color-status-header-deadline-fg)}
 /* on page surfaces (outside the dark header) */
-.on-surface .mk-dl{border-color:var(--ups-color-status-deadline-fg);color:var(--ups-color-status-deadline-fg)}
-.on-surface .mk-open{border-color:var(--ups-color-status-open-fg-on-surface);color:var(--ups-color-status-open-fg-on-surface)}
+.on-surface .mk-dl,.mk-dl.on-surface{border-color:var(--ups-color-status-deadline-fg);color:var(--ups-color-status-deadline-fg)}
+.on-surface .mk-open,.mk-open.on-surface{border-color:var(--ups-color-status-open-fg-on-surface);color:var(--ups-color-status-open-fg-on-surface)}

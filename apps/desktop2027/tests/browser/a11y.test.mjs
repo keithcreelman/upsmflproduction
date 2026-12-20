@@ -1,0 +1,64 @@
+// Accessibility regression (Chromium): axe on every page in all three themes, plus the interactive states (panels, menus, dialogs, toast).
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { loadTools, startServer, stopServer, openPage, runAxe, ROUTES, THEMES, SCENARIOS, BASE } from './harness.mjs';
+
+const tools = loadTools();
+const skip = tools ? false : 'Playwright/axe-core not found: set UPS_PLAYWRIGHT_DIR to a node_modules folder that has playwright-core and axe-core';
+let browser;
+before(async () => { if (!tools) return; await startServer(); browser = await tools.pw.chromium.launch(); });
+after(async () => { if (browser) await browser.close(); await stopServer(); });
+
+const fmt = (v) => v.map((x) => `${x.id} (${x.impact}): ${x.nodes.join(' || ')}`).join('\n');
+for (const route of ROUTES) for (const theme of THEMES) {
+  test(`axe: #/${route} in ${theme}`, { skip }, async () => {
+    const p = await openPage(browser, { theme, route });
+    try { const v = await runAxe(p.page, tools.axeSource); assert.deepEqual(p.errors, [], 'no page errors'); assert.equal(v.length, 0, fmt(v)); } finally { await p.close(); }
+  });
+}
+for (const sc of SCENARIOS.filter((s) => s !== 'week')) for (const theme of THEMES) {
+  test(`axe: Home, scenario "${sc}" in ${theme}`, { skip }, async () => {
+    const p = await openPage(browser, { theme, scenario: sc });
+    try { const v = await runAxe(p.page, tools.axeSource); assert.equal(v.length, 0, fmt(v)); } finally { await p.close(); }
+  });
+}
+for (const theme of THEMES) {
+  test(`axe: static pages /phases/ and /build/ in ${theme}`, { skip }, async () => {
+    for (const path of ['phases/', 'build/']) {
+      const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+      const page = await ctx.newPage();
+      await page.addInitScript((t) => localStorage.setItem('ups2.f0.prefs', JSON.stringify({ theme: t })), theme);
+      await page.goto(`${BASE}/${path}`);
+      const v = await runAxe(page, tools.axeSource); await ctx.close();
+      assert.equal(v.length, 0, `${path}\n${fmt(v)}`);
+    }
+  });
+  test(`axe: open states (Alerts panel, More, account, dialogs, search, messages, toast, collapsed card) in ${theme}`, { skip }, async () => {
+    for (const scenario of ['week', 'unavailable', 'clear']) {
+      const p = await openPage(browser, { theme, scenario });
+      try {
+        await p.page.click('[data-key="alerts"]'); await p.page.waitForSelector('.upop .upn');
+        let v = await runAxe(p.page, tools.axeSource); assert.equal(v.length, 0, `alerts panel ${scenario}\n${fmt(v)}`);
+        await p.page.keyboard.press('Escape');
+      } finally { await p.close(); }
+    }
+    const p = await openPage(browser, { theme });
+    try {
+      const check = async (label, fn) => { await fn(); const v = await runAxe(p.page, tools.axeSource); assert.equal(v.length, 0, `${label}\n${fmt(v)}`); };
+      await check('More menu', async () => { await p.page.click('[data-key="more"]'); await p.page.waitForSelector('.upop .umenu'); });
+      await p.page.keyboard.press('Escape');
+      await check('account menu', async () => { await p.page.click('[data-key="acct"]'); await p.page.waitForSelector('.upop .umenu'); });
+      await p.page.keyboard.press('Escape');
+      await check('franchise picker', async () => { await p.page.click('.uvab button'); await p.page.waitForSelector('.udlg'); });
+      await p.page.keyboard.press('Escape');
+      await check('report dialog', async () => { await p.page.click('#ups-report-issue'); await p.page.waitForSelector('#rep-note'); });
+      await p.page.keyboard.press('Escape');
+      await check('search dialog', async () => { await p.page.click('[data-key="search"]'); await p.page.waitForSelector('#srch-q'); });
+      await p.page.keyboard.press('Escape');
+      await check('collapsed My snapshot', async () => { await p.page.click('[data-fk="home-snapshot-toggle"]'); });
+      await p.page.goto(`${BASE}/#/library`); await p.page.waitForSelector('#lib-feedback');
+      await check('toast shown', async () => { await p.page.click('text=Show a toast'); await p.page.waitForSelector('.utoast'); });
+      await check('messages dialog', async () => { await p.page.click('#ups-messages'); await p.page.waitForSelector('.udlg'); });
+    } finally { await p.close(); }
+  });
+}

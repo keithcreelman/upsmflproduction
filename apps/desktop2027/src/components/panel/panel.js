@@ -19,9 +19,9 @@ export function createPopovers(host) {
       if (opener) { opener.setAttribute('aria-expanded', 'false'); if (returnFocus && opener.isConnected) opener.focus(); }
       host.dispatchEvent(new CustomEvent('popover-closed', { detail: key }));
     },
-    open(key, node, opener, { focus = true } = {}) {
+    open(key, node, opener, { focus = true, label = key } = {}) {
       if (current) api.close(false);
-      const wrap = h('div', { class: 'upop' }, node);
+      const wrap = h('div', { class: 'upop', role: 'region', 'aria-label': label }, node);
       host.append(wrap);
       current = { key, node: wrap, opener };
       if (opener) opener.setAttribute('aria-expanded', 'true');

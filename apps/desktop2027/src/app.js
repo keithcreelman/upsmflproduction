@@ -39,12 +39,11 @@ const AREA_LINKS = [...DESTINATIONS.map((d) => ({ label: d, href: '#/' + routeOf
   { label: 'Settings', href: '#/settings' }, { label: 'My reports', href: '#/reports' }, { label: 'Components', href: '#/library' }, { label: 'Phase list', href: '#/phases' }, { label: 'About this build', href: '#/build' }];
 const AREAS = AREA_LINKS.map((a) => a.label);
 
-const els = { ribbon: $('#ups-ribbon'), header: $('#ups-header'), main: $('#ups-main'), footer: $('#ups-footer') };
+const els = { ribbon: $('#ups-ribbon'), header: $('#ups-header'), bar: $('#ups-bar'), main: $('#ups-main'), footer: $('#ups-footer') };
 let current = { screen: null, id: 'home' };
 let pop = null;
 
-function openers() { return { alerts: $('[data-key="alerts"]', els.header), more: $('[data-key="more"]', els.header), acct: $('[data-key="acct"]', els.header), search: $('[data-key="search"]', els.header) }; }
-const popoverHost = () => els.header;
+function openers() { return { alerts: $('[data-key="alerts"]', els.bar), more: $('[data-key="more"]', els.bar), acct: $('[data-key="acct"]', els.bar), search: $('[data-key="search"]', els.bar) }; }
 
 function alertsNode(inPanel = true) {
   const view = S.alertsView();
@@ -100,16 +99,16 @@ function openMessages(opener) {
 }
 
 const headerHandlers = {
-  onAlerts: (btn) => { if (pop.isOpen('alerts')) return pop.close(true); pop.open('alerts', alertsNode(), btn); },
+  onAlerts: (btn) => { if (pop.isOpen('alerts')) return pop.close(true); pop.open('alerts', alertsNode(), btn, { label: 'Alerts panel' }); },
   onMore: (btn) => {
     if (pop.isOpen('more')) return pop.close(true);
     const go = (hash) => ({ href: hash, onSelect: closeAfterNav });
-    pop.open('more', Menu({ title: 'More', items: [...UTILITIES.map((u) => ({ label: u.label, ...go('#/' + u.id) })), 'sep', { label: 'Settings', ...go('#/settings') }, { label: 'My reports', ...go('#/reports') }, { label: 'Components', ...go('#/library') }, { label: 'Phase list', ...go('#/phases') }] }), btn);
+    pop.open('more', Menu({ title: 'More', items: [...UTILITIES.map((u) => ({ label: u.label, ...go('#/' + u.id) })), 'sep', { label: 'Settings', ...go('#/settings') }, { label: 'My reports', ...go('#/reports') }, { label: 'Components', ...go('#/library') }, { label: 'Phase list', ...go('#/phases') }] }), btn, { label: 'More menu' });
   },
   onAccount: (btn) => {
     if (pop.isOpen('acct')) return pop.close(true);
     const f = S.franchise();
-    pop.open('acct', Menu({ title: `${f.name} (simulated)`, items: [{ label: 'Change franchise', hint: 'simulated', onSelect: () => { pop.close(false); openFranchisePicker(btn); } }, { label: 'Settings', href: '#/settings', onSelect: closeAfterNav }, { label: 'My reports', href: '#/reports', onSelect: closeAfterNav }, 'sep', { label: 'Report an issue', onSelect: () => { pop.close(false); reportIssue(btn); } }, { label: 'Sign out', disabled: true, hint: 'no sign-in in this build' }] }), btn);
+    pop.open('acct', Menu({ title: `${f.name} (simulated)`, items: [{ label: 'Change franchise', hint: 'simulated', onSelect: () => { pop.close(false); openFranchisePicker(btn); } }, { label: 'Settings', href: '#/settings', onSelect: closeAfterNav }, { label: 'My reports', href: '#/reports', onSelect: closeAfterNav }, 'sep', { label: 'Report an issue', onSelect: () => { pop.close(false); reportIssue(btn); } }, { label: 'Sign out', disabled: true, hint: 'no sign-in in this build' }] }), btn, { label: 'Account menu' });
   },
   onSearch: (btn) => openSearch(btn),
 };
@@ -120,7 +119,7 @@ function reportIssue(opener) {
 function renderChrome() {
   const sc = S.scenario();
   const markers = {}; for (const [k, v] of Object.entries(sc.markers)) markers[k] = v;
-  renderHeader(els.header, { destinations: DESTINATIONS, current: current.screen ? current.screen.destination : 'Home', markers, utilities: UTILITIES, franchise: S.franchise(), alerts: S.alertsHeader(), handlers: headerHandlers,
+  renderHeader(els.bar, { destinations: DESTINATIONS, current: current.screen ? current.screen.destination : 'Home', markers, utilities: UTILITIES, franchise: S.franchise(), alerts: S.alertsHeader(), handlers: headerHandlers,
     alertsOpen: pop.isOpen('alerts'), moreOpen: pop.isOpen('more'), acctOpen: pop.isOpen('acct') });
   els.footer.replaceChildren(Footer({ build: state.build, messageCount: getMessages().length, onMessages: openMessages, onReport: reportIssue }));
 }
@@ -138,6 +137,7 @@ function renderScreen() {
 }
 function render() {
   renderChrome(); renderScreen();
+  if (pop.current) { const o = openers()[pop.current.key]; if (o) { pop.current.opener = o; o.setAttribute('aria-expanded', 'true'); } }   // the header was rebuilt: re-point the open panel at the new button
   if (pop.isOpen('alerts')) { const cur = pop.current; const body = alertsNode(); cur.node.replaceChildren(body); }
   const m = $('#ups-messages'); if (m) m.textContent = `Messages (${getMessages().length})`;
 }
@@ -176,10 +176,12 @@ async function start() {
     if (r.ok) { const b = await r.json(); state.build = { id: String(b.buildId || 'dev'), short: String(b.buildId || 'dev').slice(0, 12), dateLabel: String(b.builtAt || '').slice(0, 10) || 'dev build', commit: b.commit || null, builtAt: b.builtAt || null, digest: b.digest || null }; }
   } catch { /* dev build: keep defaults */ }
   await loadIdentityManifest();
-  installFolding(els.header);
+  installFolding(els.bar);
   document.addEventListener('keydown', (e) => {
     if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && !document.querySelector('.udlg-layer')) { e.preventDefault(); openSearch(openers().search); }
   });
+  // The skip link must not change the hash (the hash is the route): move focus to the main region instead.
+  document.querySelector('.uskip').addEventListener('click', (e) => { e.preventDefault(); els.main.focus(); });
   startRouter(onRoute);
   S.settleAlerts();
   window.__upsReady = true;

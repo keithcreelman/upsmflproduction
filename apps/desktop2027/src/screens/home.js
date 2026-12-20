@@ -26,19 +26,19 @@ function spotlight(ctx, fx) {
   const sc = ctx.scenario;
   if (sc.spotlight === 'live') {
     const e = fx.live;
-    return Card({ id: 'spotlight', title: `${e.event}: live now`, right: [Marker({ kind: 'otc' }), Marker({ kind: 'live' })], collapse: { locked: true }, children: [
+    return Card({ id: 'spotlight', title: `${e.event}: live now`, right: [Marker({ kind: 'otc', onSurface: true }), Marker({ kind: 'live', onSurface: true })], collapse: { locked: true }, children: [
       h('p', null, `You are on the clock in round ${e.round}. `, h('b', null, `${countdown(e.clockMs)} left`), '.'),
       h('p', { class: 'muted' }, e.note), link('Open the Draft Room', 'rookie-draft')] });
   }
   if (sc.spotlight === 'deadline') {
     const d = fx.deadline;
-    return Card({ id: 'spotlight', title: d.title, right: Marker({ kind: 'dl' }), collapse: { locked: true }, children: [
+    return Card({ id: 'spotlight', title: d.title, right: Marker({ kind: 'dl', onSurface: true }), collapse: { locked: true }, children: [
       h('ul', { class: 'ulist' }, d.items.map((i) => h('li', null, h('span', null, i.state === 'done' ? h('span', null, icon('check'), ' ') : null, i.text, h('small', null, `Due in ${countdown(i.dueMs)}`)),
         i.state === 'done' ? Label({ family: 'outcome', value: 'applied', text: 'Done' }) : Label({ family: 'urgency', value: urgencyOf(i.dueMs), text: `Due · ${countdown(i.dueMs)}` })))),
       link('Open Front Office', 'front-office')] });
   }
   const m = fx.matchup;
-  return Card({ id: 'spotlight', title: `${m.week} matchup`, right: Marker({ kind: 'live' }), collapse: { locked: true }, children: m.opponents.map((o) => h('div', { class: 'hmatch' },
+  return Card({ id: 'spotlight', title: `${m.week} matchup`, right: Marker({ kind: 'live', onSurface: true }), collapse: { locked: true }, children: m.opponents.map((o) => h('div', { class: 'hmatch' },
     FranchiseCell({ franchise: franchiseById(o.franchiseId), slot: 'matchupBand' }),
     h('span', { class: 'num' }, `Projected ${o.projected}`), Label({ family: 'data', value: 'sample' }),
     h('span', { class: 'muted' }, `Kickoff ${dateTimeLabel(o.kickoff)}`))).concat([h('p', { class: 'muted reading' }, m.stakes), link('Open My Matchups', 'game-day')]) });

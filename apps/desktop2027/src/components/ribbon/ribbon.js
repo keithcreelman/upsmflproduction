@@ -1,12 +1,12 @@
 // Data-tier ribbon: every screen names the tier of the data it shows (Simulated | Verified read-only | Authorized test transaction).
 // Reviewer chrome for the test site: it never ships in a production build and cannot be dismissed. The tier comes ONLY from core/tier.js.
-// Ribbon({ tier })  -> role="note", first in the reading order.
+// Ribbon({ tier })  -> a labeled region (a landmark, so the page has no content outside landmarks), first in the reading order.
 import { h } from '../../lib/dom.js';
 import { requireTier } from '../../core/tier.js';
 
 export function Ribbon({ tier }) {
   const t = requireTier(tier, 'Ribbon');
-  return h('div', { class: 'utier', role: 'note', 'aria-label': 'Data tier', dataset: { tier: t.id } },
+  return h('div', { class: 'utier', role: 'region', 'aria-label': 'Data tier', dataset: { tier: t.id } },
     h('span', { class: 'tier' }, t.short), h('span', { class: 'what' }, t.detail), h('span', { class: 'what' }, 'Test site, not the UPS website.'),
     h('a', { href: '#/build' }, 'About this build'));
 }

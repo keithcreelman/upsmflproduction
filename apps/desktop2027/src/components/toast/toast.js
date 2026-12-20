@@ -14,7 +14,7 @@ export const onMessages = (fn) => { listeners.add(fn); return () => listeners.de
 export function resetMessages() { messages.length = 0; }
 let lastTrigger = null;
 export function installToastHost(root = document.body) {
-  const host = h('div', { class: 'utoasts', id: 'ups-toasts' });   // not a live region on purpose
+  const host = h('div', { class: 'utoasts', id: 'ups-toasts', role: 'region', 'aria-label': 'Notifications' });   // a landmark, NOT a live region, on purpose
   root.append(host);
   document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('a,button'); if (b && !b.closest('.utoast')) lastTrigger = b; }, true);
   return host;
