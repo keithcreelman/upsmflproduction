@@ -32,5 +32,5 @@ export const CSS_ORDER = Object.freeze([
   'styles/base.css', 'components/header/header.css', 'components/marker/marker.css', 'components/label/label.css', 'components/panel/panel.css',
   'components/banner/banner.css', 'components/controls/controls.css', 'components/dialog/dialog.css', 'components/toast/toast.css', 'components/state/state.css',
   'components/footer/footer.css', 'components/table/table.css', 'components/cell/cell.css', 'components/money/money.css', 'components/calendar/calendar.css',
-  'components/identity/identity.css', 'components/ribbon/ribbon.css', 'components/card/card.css', 'screens/home.css', 'screens/front_office.css', 'screens/players.css', 'screens/market.css', 'screens/game_day.css', 'styles/app.css',
+  'components/identity/identity.css', 'components/ribbon/ribbon.css', 'components/card/card.css', 'screens/home.css', 'screens/front_office.css', 'screens/players.css', 'screens/market.css', 'screens/game_day.css', 'screens/rookie_draft.css', 'styles/app.css',
 ]);
