@@ -24,7 +24,7 @@ export function plannedScreen(id, title, destination) {
 export const notFound = defineScreen({ id: 'not-found', title: 'Page not found', tier: 'simulated', render: () => Page(PageTitle('Page not found'), StatePanel({ kind: 'error', title: 'That address does not match a page in this build.', action: h('a', { class: 'ubtn', href: '#/home' }, 'Go to Home') })) });
 
 export const phasesScreen = defineScreen({ id: 'phases', title: 'Phase list', tier: 'simulated', render: () => Page(PageTitle('Phase list', 'Milestones M0 to M6'),
-  Note('Each phase ships as a draft you can open on a phone. M0 and M1 are available. M2 is in progress; Roster & Contracts and a sample Cap Plan are available.'),
+  Note('Each phase ships as a draft you can open on a phone. M0 and M1 are available. M2 is in progress; all six Front Office sections are available on sample data; execution remains pending.'),
   h('ol', { class: 'ulist phases' }, PHASES.map((p) => h('li', null, h('span', null, h('b', null, `${p.id} · ${p.name}`), h('small', null, p.note)), Label({ family: 'data', value: p.built ? 'sample' : 'notAvailable', text: p.built ? 'In this build' : p.id === 'M2' ? 'In progress' : 'Not built yet' })))),
   Note('Estimates are not shown here: they are a judgment, to be re-set after M0 with measured velocity.')) });
 
