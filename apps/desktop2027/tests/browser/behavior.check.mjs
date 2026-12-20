@@ -449,3 +449,26 @@ test('Statistics: filters retain rank, weekly finishes, saved view and shared pr
     }finally{await p.close();}
   }
 });
+
+
+test('Home visual reconciliation: editorial rail, wide layout, narrow reflow and full-page evidence', { skip }, async () => {
+  for (const theme of ['dark', 'light', 'hc']) for (const width of [375, 1280, 2560]) {
+    const p = await openPage(browser, { width, theme, scenario: 'week' });
+    try {
+      await p.page.evaluate(() => document.fonts.ready);
+      const boxes = await p.page.evaluate(() => {
+        const box = (id) => { const r = document.getElementById(id).getBoundingClientRect(); return { x: r.x, y: r.y, right: r.right, bottom: r.bottom }; };
+        return { a: box('home-alerts'), s: box('home-snapshot'), c: box('home-center'), p: box('home-pulse'), review: document.querySelector('.hreview').getBoundingClientRect().top, doc: document.documentElement.scrollWidth, win: document.documentElement.clientWidth };
+      });
+      if (width >= 1280) {
+        assert.ok(boxes.s.x >= boxes.a.right, 'team snapshot is beside the main editorial column');
+        assert.ok(Math.abs(boxes.a.y - boxes.s.y) < 2, 'top edges align');
+      } else assert.ok(boxes.s.y >= boxes.c.bottom, 'single-column reading order on phones');
+      if (width === 2560) assert.ok(boxes.p.x >= boxes.s.right, 'wide league pulse column');
+      assert.ok(boxes.review >= Math.max(boxes.s.bottom, boxes.p.bottom, boxes.c.bottom), 'test tools follow content');
+      if (width >= 1280) assert.ok(boxes.doc <= boxes.win, 'no desktop document overflow');
+      assert.equal(await p.page.locator('.hcontents li').count(), 8);
+      await p.page.screenshot({ path: path.join(EVIDENCE, `home-editorial-${theme}-${width}.png`), fullPage: true });
+    } finally { await p.close(); }
+  }
+});
