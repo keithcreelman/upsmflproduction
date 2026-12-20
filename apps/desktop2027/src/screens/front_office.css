@@ -9,3 +9,24 @@
 .fo-player { text-align:left; }
 .fo-results { min-width:0; }
 .fo-rehearsal { margin-top:var(--ups-space-8); padding-top:var(--ups-space-5); border-top:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); }
+
+/* R03: compact context, underline tabs, grouped salary ledger. */
+.fo-page { box-sizing:border-box; max-width:var(--ups-content-max-width); margin-inline:auto; padding-inline:var(--ups-gutter); }
+.fo-page .pg-title h1 { font-size:var(--ups-display-franchise-line); }
+.fo-summary { background:var(--ups-color-surface-raised); border:0; padding:var(--ups-space-3) var(--ups-space-4); gap:var(--ups-space-4) var(--ups-space-8); margin:var(--ups-space-4) 0; align-items:center; }
+.fo-summary .capfig .amt { font-size:var(--ups-size-lede); }
+.fo-nav { border-bottom:var(--ups-border-width-hairline) solid var(--ups-color-border-strong); gap:var(--ups-space-1) var(--ups-space-5); }
+.fo-nav button { border:0; background:transparent; border-radius:0; padding-inline:var(--ups-space-3); }
+.fo-nav button[aria-current="page"] { text-decoration:none; box-shadow:inset 0 calc(var(--ups-border-width-indicator) * -1) 0 var(--ups-color-accent-brand-on-surface); }
+.fo-panel > h2 { font-size:var(--ups-display-franchise-line); font-family:var(--ups-font-display); margin:var(--ups-space-4) 0; }
+.fo-presets { display:flex; flex-wrap:wrap; gap:var(--ups-space-3); align-items:center; }
+.fo-presets button[aria-pressed="true"] { background:var(--ups-color-surface-selected); border-color:var(--ups-color-accent-interactive); }
+.fo-controls .fo-display { position:relative; max-width:100%; }
+.fo-display summary { cursor:pointer; }
+.fo-display-option { display:flex; align-items:center; gap:var(--ups-space-3); padding:var(--ups-space-3); background:var(--ups-color-surface-raised); }
+.fo-page .fo-results .fo-player { border:0; background:transparent; font-weight:var(--ups-weight-semibold); padding:0; height:auto; min-height:0; white-space:nowrap; }
+.fo-page .fo-results .fo-player:hover { text-decoration:underline; }
+.fo-page .fo-results table.dt th.id0 { text-align:left; }
+.fo-final-year { font-weight:var(--ups-weight-semibold); }
+.fo-reconcile { margin-top:var(--ups-space-8); }
+.fo-reconcile h3 { font-family:var(--ups-font-display); margin-bottom:var(--ups-space-3); }
