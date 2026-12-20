@@ -621,3 +621,23 @@ test('Market visual evidence across themes and sample first-come window', {skip}
     }finally{await p.close();}
   }
 });
+
+test('Game Day: stage a sample starter, review without sending, keep draft on navigation, discard',{skip},async()=>{
+ const p=await openPage(browser,{route:'game-day',scenario:'week'});
+ try{
+  assert.ok(await p.page.getByRole('button',{name:'Swap QB',exact:true}).isDisabled());
+  await p.page.getByRole('button',{name:'Fill Def flex',exact:true}).click();
+  await p.page.getByRole('button',{name:/^Choose Sample Player/}).first().click();
+  assert.match(await p.page.locator('.gd-sticky').innerText(),/18 of 18 slots filled/);
+  await p.page.getByRole('button',{name:'Review and save',exact:true}).click();
+  assert.ok(await p.page.getByRole('button',{name:'Save lineup',exact:true}).isDisabled());
+  await p.page.keyboard.press('Escape');
+  await p.page.getByRole('button',{name:'Scoreboard',exact:true}).click();
+  assert.equal(await p.page.getByRole('region',{name:'Week 13 sample scoreboard'}).locator('tbody tr').count(),12);
+  await p.page.getByRole('button',{name:'Lineup',exact:true}).click();
+  assert.match(await p.page.locator('.gd-sticky').innerText(),/18 of 18 slots filled/);
+  await p.page.getByRole('button',{name:'Discard',exact:true}).click();
+  assert.match(await p.page.locator('.gd-sticky').innerText(),/17 of 18 slots filled/);
+  assert.deepEqual(p.errors,[]);
+ }finally{await p.close();}
+});
