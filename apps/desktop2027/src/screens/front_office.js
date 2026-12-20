@@ -4,6 +4,7 @@ import { Page, PageTitle, Note } from './shared.js';
 import { DataTable } from '../components/table/table.js';
 import { PositionChip } from '../components/cell/cell.js';
 import { Money, CapFigure } from '../components/money/money.js';
+import { samplePlayers, rankSamplePlayers, rankText } from '../data/sim_players.js';
 import { Button } from '../components/controls/controls.js';
 import { openDialog } from '../components/dialog/dialog.js';
 import { homeFixtures } from '../data/sim_scenarios.js';
@@ -16,6 +17,10 @@ const tabsByFranchise = new Map();
 const field = (label, id, options, onChange) => h('label', { class: 'fo-field', for: id }, label,
   h('select', { id, class: 'field', on: { change: e => onChange(e.target.value) } }, options.map(([value, text]) => h('option', { value }, text))));
 const money = value => Money({ value });
+const metric = value => Number.isFinite(value)?value.toFixed(1):'Not available';
+const groups = ['Quarterbacks','Running backs','Receivers','Tight ends','Kicker · punter','Defense'];
+const rosterGroup = r => ({QB:groups[0],RB:groups[1],WR:groups[2],TE:groups[3],PK:groups[4],PN:groups[4],DL:groups[5],LB:groups[5],DB:groups[5]})[r.pos];
+
 const rosterDetails = (row, opener) => openDialog({ title: row.name + ' · contract', returnFocus: opener, size: 'large',
   body: [Note('Sample contract · active roster · simulated data only'),
     h('p', null, PositionChip(row.pos), ' · Final contract year ', row.end),
@@ -25,7 +30,7 @@ const rosterDetails = (row, opener) => openDialog({ title: row.name + ' · contr
 
 export const frontOfficeScreen = defineScreen({ id:'front-office', title:'Front Office', destination:'Front Office', tier: 'simulated', render: ({franchise}) => {
   const records = sampleOfficeRecords(franchise.id);
-  const rows = sampleRoster(franchise.id), counts = rosterSummary(rows), cap = homeFixtures(franchise.id).snapshot.cap;
+  const rows = rankSamplePlayers(samplePlayers(franchise.id)).filter(r=>r.ownership==='My roster'), counts = rosterSummary(rows), cap = homeFixtures(franchise.id).snapshot.cap;
   let active = tabsByFranchise.get(franchise.id) || areas[0];
   const panel = h('section', { id:'fo-panel', 'aria-labelledby':'fo-panel-title', class:'fo-panel' });
   const tabs = h('nav', { class:'fo-nav', 'aria-label':'Front Office sections' });
@@ -37,32 +42,48 @@ export const frontOfficeScreen = defineScreen({ id:'front-office', title:'Front 
   tabs.append(...tabButtons);
   function roster() {
     const filters = {query:'',pos:'all',term:'all'};
-    let sort = {key:'pos',dir:'asc'};
+    let sort = {key:'pos',dir:'asc'}, showCut = false;
+    const collapsed=new Set();
     const results = h('div', {class:'fo-results'});
     const count = h('p', {role:'status',class:'muted'});
     function update() {
       const filtered = filterRoster(rows,filters);
       count.textContent = filtered.length + ' of ' + rows.length + ' sample players';
       const cols = [
-        {key:'name',label:'Player',id0:true,sortable:true,render:r=>h('button',{class:'fo-player ubtn', type:'button',on:{click:e=>rosterDetails(r,e.currentTarget)}},r.name)},
+        {key:'name',label:'Player',id0:true,sortable:true,render:r=>h('button',{class:'fo-player ubtn', type:'button',on:{click:e=>rosterDetails(r,e.currentTarget)}},r.name, ' ', h('span',{class:'muted cap'},r.team))},
         {key:'pos',label:'Pos',sortable:true, render:r=>PositionChip(r.pos)},
-        {key:'salary',label:String(YEARS[0])+' salary',num:true,sortable:true,sortValue:r=>r.salaries[0],render:r=>money(r.salaries[0])},
-        ...YEARS.slice(1).map((year,i)=>({key:'salary'+year,label:year+' salary',num:true,sortable:true,sortValue:r=>r.salaries[i+1],render:r=>r.end<year?'No contract':money(r.salaries[i+1])})),
-        {key:'end',label:'Final year',sortable:true,num:true},
-        {key:'years',label:'Years left',sortable:true,num:true,sortValue:r=>r.end-YEARS[0]+1,render:r=>r.end-YEARS[0]+1},
-        {key:'cut',label:'If cut now',num:true,render:r=>money(r.cut)},
-        {key:'tag',label:'Tag candidate',sortable:true,render:r=>r.tag?'Sample candidate':'—'}
+        {key:'injury',label:'Injury status',render:r=>r.injury||'—'},
+        {key:'points',label:'Points',num:true,sortable:true,render:r=>metric(r.points)},
+        {key:'ppg',label:'Per game',num:true,sortable:true,render:r=>metric(r.ppg)},
+        {key:'pointsRank',label:'Pos rank',num:true,sortable:true,render:r=>rankText(r.pointsRank,r.pointsDenom)},
+        {key:'end',label:'Contract',sortable:true,render:r=>h('span', {class:r.end===YEARS[0]?'fo-final-year':''},r.end===YEARS[0]?'Final year · ends after '+r.end:'Ends after '+r.end)},
+        {key:'salary',label:String(YEARS[0]),num:true,sortable:true,sortValue:r=>r.salaries[0],render:r=>money(r.salaries[0])},
+        ...YEARS.slice(1).map((year,i)=>({key:'salary'+year,label:String(year),num:true,sortable:true,sortValue:r=>r.salaries[i+1],render:r=>r.end<year?'—':money(r.salaries[i+1])})),
+        ...(showCut?[{key:'cut',label:'If cut now',num:true,render:r=>money(r.cut)}]:[]),
+        {key:'tag',label:'To do',sortable:true,render:r=>r.tag?h('span',{class:'state sample'},'Tag candidate'):'—'}
       ];
-      results.replaceChildren(filtered.length ? DataTable({caption:'Roster and contracts',region:'Scrollable roster and contracts',columns:cols,rows:filtered,sort,onSort:s=>{sort=s;}}) : Note('No sample players match these filters.'));
+      results.replaceChildren(filtered.length ? DataTable({caption:'Roster and contracts',region:'Scrollable roster and contracts',columns:cols,rows:filtered,sort,onSort:s=>{sort=s;},grouping:{groups,key:rosterGroup,collapsed}}) : Note('No sample players match these filters.'));
     }
     const input = h('input',{id:'fo-search',type:'search',class:'field',placeholder:'Search players',on:{input:e=>{filters.query=e.target.value;update();}}});
+    const presets = h('div',{class:'fo-presets','aria-label':'Roster presets',role:'group'});
+    const presetButtons = [['all','All '+rows.length],['expiring','Ending after '+YEARS[0]+' · '+counts.expiring],['tag','Tag candidates · '+counts.tagCandidates]].map(([v,label])=>h('button',{type:'button',class:'ubtn sm','aria-pressed':String(v==='all'),on:{click:()=>{filters.term=v;document.getElementById('fo-term').value=v;syncPreset();update();}}},label));
+    function syncPreset(){presetButtons.forEach((b,i)=>b.setAttribute('aria-pressed',String(filters.term===['all','expiring','tag'][i])));}
+    presets.append(...presetButtons);
     const controls = h('div',{class:'fo-controls'},
       h('label',{class:'fo-field',for:'fo-search'},'Player search',input),
       field('Position','fo-pos',[['all','All positions'],...[...new Set(rows.map(r=>r.pos))].map(p=>[p,p])],value=>{filters.pos=value;update();}),
-      field('Contract','fo-term',[['all','All contracts'],['expiring','Final year'],['tag','Tag candidates']],value=>{filters.term=value;update();}),
-      Button({label:'Reset filters',onClick:()=>{input.value='';document.getElementById('fo-pos').value='all';document.getElementById('fo-term').value='all';Object.assign(filters,{query:'',pos:'all',term:'all'});update();}}));
+      field('Contract','fo-term',[['all','All contracts'],['expiring','Final year'],['tag','Tag candidates']],value=>{filters.term=value;syncPreset();update();}),
+      Button({label:'Reset filters',onClick:()=>{input.value='';document.getElementById('fo-pos').value='all';document.getElementById('fo-term').value='all';Object.assign(filters,{query:'',pos:'all',term:'all'});collapsed.clear();syncPreset();update();}}),
+      Button({label:'Expand all',onClick:()=>{collapsed.clear();update();}}),
+      Button({label:'Collapse all',onClick:()=>{groups.forEach(g=>collapsed.add(g));update();}}),
+      h('details',{class:'fo-display'},h('summary',{class:'ubtn'},'Display'),h('label',{class:'fo-display-option'},h('input',{type:'checkbox',id:'fo-display-cut',on:{change:e=>{showCut=e.target.checked;update();}}}),'If cut now')));
+    const reconciliation = h('section',{class:'fo-reconcile','aria-label':'How the cap is counted'},h('h3',null,'How the cap is counted'),
+      DataTable({caption:'Sample contract salary reconciliation',columns:[{key:'item',label:'Ledger item',id0:true},...YEARS.map(year=>({key:String(year),label:String(year),num:true,render:r=>money(r[year])}))],rows:[
+        {item:'Active contract salaries',...Object.fromEntries(YEARS.map(year=>[year,salaryCommitments(rows,year)]))},
+        {item:'Taxi relief'}, {item:'Injured reserve relief'}, {item:'Salary adjustments and penalties'}, {item:'Cap counted'}
+      ]}),Note('The salary subtotal is calculated from the full sample roster, not the filtered rows. Relief, adjustments and counted cap are not available.'));
     update();
-    return [controls,count,results,Note('Sample regular-season roster. Cut costs are not available; no contract is changed.')];
+    return [presets,controls,count,results,reconciliation,Note('Sample regular-season roster. Position ranks use the same sample universe as Players and Statistics. A dash means no contract or no recorded injury or tag; cut costs remain unavailable.')];
   }
   function plan() {
     return [Note('Three-season view · sample salary commitments only. Active salary commitments do not equal cap counted; cap relief, adjustments and dead money are not verified.'),
@@ -173,10 +194,12 @@ export const frontOfficeScreen = defineScreen({ id:'front-office', title:'Front 
       ...({[areas[0]]:roster,[areas[1]]:plan,[areas[2]]:contractActions,[areas[3]]:picks,[areas[4]]:adjustments,[areas[5]]:history}[active]()));
   }
   draw();
-  return Page(PageTitle('Front Office',franchise.name+' · Sample'),h('div',{class:'fo-summary'},
+  const page=Page(PageTitle('Front Office',franchise.name+' · Sample'),h('div',{class:'fo-summary'},
     CapFigure({label:'Cap room',value:cap.room,year:cap.year,status:cap.status}),
     h('div',null,h('span',{class:'muted small'},'Active roster'),h('div',{class:'fo-number'},counts.count+' / '+SAMPLE_ROSTER_MAX)),
     h('div',null,h('span',{class:'muted small'},'Contracts end after '+YEARS[0]),h('div',{class:'fo-number'},counts.expiring)),
     h('div',null,h('span',{class:'muted small'},'Tag candidates'),h('div',{class:'fo-number'},counts.tagCandidates))),
     tabs,panel);
+  page.classList.add('fo-page');
+  return page;
 }});
