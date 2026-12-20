@@ -36,8 +36,8 @@ Everything Gate 1C can do without Identity Studio is done, and checkpoints 1 and
 | C9 | Gate 2 handoff pack | **Draft (this checkpoint)** |
 
 **C9 in numbers:**
-- **190 requirement rows** traced: requirement → component → Gate 1C evidence → one of 33 Gate 2 acceptance rows.
-- **Evidence levels (C2-Q5):** level 1 = 130, level 2 = 52, level 3 = 8, **level 4 = 0**.
+- **200 requirement rows** (222 after splitting 18 mixed-evidence rows) traced: requirement → component → Gate 1C evidence → one of 33 Gate 2 acceptance rows.
+- **Evidence levels (C2-Q5):** level 1 = 154, level 2 = 59, level 3 = 9, **level 4 = 0**.
 - **No implementation row passes on simulated evidence** (GC-17).
 
 ## 2. Acceptance
@@ -66,20 +66,20 @@ None changes a ruling, a token value or a layout pattern. **DF-01, DF-03, DF-05 
 | # | Deficiency | Proposed disposition |
 |---|---|---|
 | DF-01 | 21 accessibility-scan findings on the shell **reference** pages: repeated landmark names where several header examples share a page, and small scaled illustrations. Product pages and journeys have 0 | **Done 2026-12-19 (FX-5):** each example renamed; the scan shows 0 findings on every page. The scaled width illustrations still clip at 200% by design (an intentional demonstration) |
-| DF-02 | Barlow lacks →, ↗, ✓, ▲, ▼, ▾ and ⌕; no SVG icon set yet | Approve the icon-set proposal; build it in Gate 2 (FX-4) |
+| DF-02 | Barlow lacks →, ↗, ✓, ▲, ▼, ▾ and ⌕; no SVG icon set yet | Approve the icon-set proposal (DEC-1); build it in Gate 2 (FX-4) |
 | DF-03 | The checkpoint 1 request log is outdated (from before the self-hosted fonts) | **Done 2026-12-19 (FX-2):** re-captured on every checkpoint 1 page; local requests only. The original is kept for history |
-| DF-04 | Possible double announcement of J1–J3 outcomes; toasts dismiss after 7 s | Manual VoiceOver pass (FX-1) |
+| DF-04 | Double announcement of J1–J3 outcomes and pop-up notices: **fixed in the prototype 2026-12-19**, not yet confirmed with a real screen reader | Manual VoiceOver pass confirms (FX-1) |
 | DF-05 | The combined checkpoint 1 traceability file is outdated. It described a commissioner count that C2-Q4 removed | **Done 2026-12-19 (FX-2):** regenerated with the C2-Q4 wording, tokens 0.1.4 and an evidence level on every row |
 | DF-06 | Component reference PDFs predated the corrections | **Done 2026-12-19 (FX-3):** both regenerated in three themes |
 | DF-07 | A prototype default that turns a missing value into 0, harmless where used | Annotate it; Gate 2 rule: never default an unknown to 0 (FX-6) |
 | DF-08 | Not demonstrated: sticky spending power, the nomination step, projected rookie ranges, broadcast and rehearsal, the league tracker, ERA rules | Built and proven in Gate 2 |
-| DF-09 | High Contrast "thicker borders" is delivered through color and the focus ring | Keith confirms |
+| DF-09 | The approved wording is "stronger boundaries", not "thicker borders"; High Contrast delivers it through color and the focus ring | Keith confirms (DEC-2) |
 | DF-10 | Older theme blocks remain in three Gate 1B studies | Remove when those studies are next touched |
 
 ## 4. Not verified
-- **Real VoiceOver, NVDA and JAWS:** an accessibility-tree audit was run instead. A 10-minute manual script is ready.
+- **Real VoiceOver, NVDA and JAWS:** an accessibility-tree audit was run instead. A 10-minute manual script is ready. Duplicate announcements were measured and fixed.
 - **Real iPhone and the iOS Simulator:** the simulator isn't installed, so WebKit emulation was used. Doc 16 §6 planned real iPhone Safari; it's carried to Gate 2 Stage 2.
-- **Real browser zoom:** emulated at 640 CSS px.
+- **Real Safari zoom:** not done. Real Chrome zoom at 200% passed (level 3, Chrome only).
 - **Signed-in behavior**, server enforcement, and MFL's auction clock and proxy behavior.
 - **Physical-screen contrast.**
 - **V12 artwork:** the labeled initials fallback is shown.
@@ -90,10 +90,10 @@ None changes a ruling, a token value or a layout pattern. **DF-01, DF-03, DF-05 
 
 | # | Decision | Recommendation |
 |---|---|---|
-| MD-2 | Vibrant scope | **A:** position colors only, on both platforms |
-| MD-1 | Surface palette | **A:** one hue family, with a platform card-elevation step |
-| MD-3 | Mobile font | **A:** system stack until the final font (P61) |
-| MD-4 | Mobile brand presence | **A:** decide after V12 and P61 |
+| DEC-3b (MD-2) | Vibrant scope | **A:** position colors only, on both platforms |
+| DEC-3a (MD-1) | Surface palette | **A:** one hue family, with a platform card-elevation step |
+| DEC-3c (MD-3) | Mobile font | **A:** system stack until the final font (P61) |
+| DEC-3d (MD-4) | Mobile brand presence | **A:** decide after V12 and P61 |
 | C-29 | High Contrast control border (a Desktop change) | Adopt the Mobile value; rerun contrast |
 
 **Canon vs approved rulings.** The ruling governs, and canon catches up through TEST ENV. Each was checked against canon on `main` on 2026-12-19, and none is corrected yet.
@@ -128,7 +128,7 @@ Path: Identity Studio approves → V12 formal review (ChatGPT, then Keith) → C
 - D1 efficiency: measure `rows_read`, use indexed filters, write only changed rows, and **no production D1 in tests**;
 - the Mobile workstream's separate approval for any shared-token adoption.
 
-**21 mandatory launch blockers:**
+**25 mandatory launch blockers:**
 1. The authentication review.
 2. Verified commissioner authorization.
 3. Commissioner privacy enforced on the server.
@@ -150,6 +150,10 @@ Path: Identity Studio approves → V12 formal review (ChatGPT, then Keith) → C
 19. The privacy gate for server-stored plans.
 20. Rendered accessibility on the built product.
 21. V12.
+22. Identity by context (prominent where it should be, restrained in research).
+23. One table system.
+24. No duplicate content and no capability removed.
+25. Vibrant and Plain independent of theme, and the same on Desktop and Mobile.
 
 **Security, privacy and data validation:**
 - **Server-side enforcement** of every check.
@@ -162,7 +166,8 @@ Path: Identity Studio approves → V12 formal review (ChatGPT, then Keith) → C
 
 **33 TEST ENV dependencies:**
 - 27 services and verifications;
-- 6 canon correction groups (§5).
+- 6 canon correction groups (§5), 20 individual corrections;
+- each is listed as its own row in the private dependency register (136 rows with the authentication-review, server-enforcement, Identity Studio, Mobile, league-vote and open-canon-question dependencies).
 
 **Deferred, and separate decisions (not Gate 2 launch scope):**
 - **League vote:** the draft clock and automatic queue picks (RD11); the late-processing lineup review (#1762).
@@ -181,12 +186,12 @@ Path: Identity Studio approves → V12 formal review (ChatGPT, then Keith) → C
 | FX-1 | Keith runs the 10-minute VoiceOver script and records each step | **Open: the only Keith-dependent fix** |
 | FX-2 | Regenerate the outdated traceability file and request log, or mark them superseded | **Done 2026-12-19** |
 | FX-3 | Regenerate the component reference PDFs | **Done 2026-12-19** |
-| FX-4 | Rule on the SVG icon-set proposal | Open (a Keith ruling, not a fix) |
+| FX-4 | Rule on the SVG icon-set proposal (DEC-1) | Open (a Keith ruling, not a fix) |
 | FX-5 | Accept or fix the reference-page scan findings | **Done 2026-12-19 (fixed)** |
 | FX-6 | Annotate the zero-default pattern; add the rule to Gate 2 | Done 2026-12-19 |
 
 ## 8. Outstanding items by owner
-**66 items.** Each has an acceptance criterion and an approval gate in the private assessment.
+**92 items** (rebuilt 2026-12-19; it was 66). Each has an acceptance criterion and an approval gate in the private assessment.
 
 | Owner | Items | Examples |
 |---|---|---|
@@ -195,7 +200,7 @@ Path: Identity Studio approves → V12 formal review (ChatGPT, then Keith) → C
 | Authentication review | 3 | Review findings; session retention, expiry and reverification; verified commissioner authorization |
 | Identity Studio | 3 | The V12 package; the final font and wordmark; answers to the C8 questions |
 | Mobile workstream | 4 | 18 align rows; required contrast fixes; recording platform tokens; pick-submission parity |
-| Gate 2 implementer | 7 | G2-01 to G2-33 at level 4; icon set; font delivery; undemonstrated behaviors; real devices and assistive technology; native bids |
+| Gate 2 implementer | 23 | The 16 server-enforcement requirements; G2-01 to G2-33 at level 4; icon set; font delivery; undemonstrated behaviors; real devices and assistive technology; native bids |
 | League vote | 2 | RD11; the late-processing lineup review |
 
 ## 9. Options for Keith's ruling
@@ -214,3 +219,6 @@ Path: Identity Studio approves → V12 formal review (ChatGPT, then Keith) → C
 - **The traceability matrix is script-generated.** Its Gate 2 mapping is rule-based, so spot checks are invited.
 - **Evidence levels are judgments.** Level 3 is used only where an independent tool produced the result.
 - **TEST ENV and Identity Studio state** come from dated routing notes. Only canon on `main` and the open PR list were re-checked today.
+
+## Matrix audit note (2026-12-19, second pass)
+The traceability matrix was audited and regenerated: **200 requirements (222 rows after splitting 18 mixed-evidence rows)**; level 1 = 154, level 2 = 59, level 3 = 9, **level 4 = 0**; 25 launch blockers, each with its own acceptance row; 33 TEST ENV dependencies (6 canon groups, 20 individual corrections), each tracked as its own row; 92 outstanding items by owner. New in this pass: an independent calculation of the Front Office outcomes from canon (10 of 12 scenarios match, 0 mismatch, 2 ambiguous; level 3 means independent of the prototype, not checked against production); four open canon questions; real Chrome zoom at 200% passes; High Contrast passes 7:1. Earlier counts above are superseded by this note.
