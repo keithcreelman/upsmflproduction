@@ -80,3 +80,6 @@
   .home-page #home-snapshot dd { text-align: left; }
   .home-page #home-snapshot .capfig { align-items: flex-start; }
 }
+
+.home-page .hcalendar { display:flex; flex-wrap:wrap; align-items:baseline; gap:var(--ups-space-2) var(--ups-space-5); padding:var(--ups-space-3) var(--ups-space-4); background:var(--ups-color-surface-raised); font-size:var(--ups-size-small); }
+.home-page .hcalendar strong { font-family:var(--ups-font-display); font-size:var(--ups-size-lede); }
