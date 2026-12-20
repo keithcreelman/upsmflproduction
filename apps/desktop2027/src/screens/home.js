@@ -19,7 +19,7 @@ import { SCENARIOS, homeFixtures, simAt, SIM_NOW } from '../data/sim_scenarios.j
 import { homeOrder, leadRuleHolds } from './home_order.js';
 import { Page, PageTitle } from './shared.js';
 
-const TITLES = { center: 'UPS Center and Wire', snapshot: 'My snapshot', pulse: 'League pulse' };
+const TITLES = { center: 'UPS Center', snapshot: 'My snapshot', pulse: 'League pulse' };
 const link = (text, route) => h('a', { class: 'ulink', href: `#/${route}` }, text, ' ', icon('arrow-right'));
 
 function spotlight(ctx, fx) {
@@ -38,16 +38,18 @@ function spotlight(ctx, fx) {
       link('Open Front Office', 'front-office')] });
   }
   const m = fx.matchup;
-  return Card({ id: 'spotlight', title: `${m.week} matchup`, right: Marker({ kind: 'live', onSurface: true }), collapse: { locked: true }, children: m.opponents.map((o) => h('div', { class: 'hmatch' },
-    FranchiseCell({ franchise: franchiseById(o.franchiseId), slot: 'matchupBand' }),
-    h('span', { class: 'num' }, `Projected ${o.projected}`), Label({ family: 'data', value: 'sample' }),
-    h('span', { class: 'muted' }, `Kickoff ${dateTimeLabel(o.kickoff)}`))).concat([h('p', { class: 'muted reading' }, m.stakes), link('Open My Matchups', 'game-day')]) });
+  return Card({ id: 'spotlight', title: `${m.week} matchup`, right: sc.markers['Game Day']?.includes('live') ? Marker({ kind: 'live', onSurface: true }) : null, collapse: { locked: true }, children: m.opponents.map((o) => h('div', { class: 'hmatch' },
+    h('div', { class: 'hmatch-game' }, h('div', { class: 'cap muted' }, 'YOUR GAME'), h('div', { class: 'hmatch-team' }, FranchiseCell({ franchise: ctx.franchise }), h('span', { class: 'num' }, m.myProjected)), h('div', { class: 'hmatch-team' }, FranchiseCell({ franchise: franchiseById(o.franchiseId) }), h('span', { class: 'num' }, o.projected))),
+    h('div', { class: 'hmatch-meta' }, Label({ family: 'data', value: 'sample' }), h('span', { class: 'muted' }, 'Projected points'), h('span', { class: 'muted' }, `Kickoff ${dateTimeLabel(o.kickoff)}`)))).concat([h('p', { class: 'muted reading' }, m.stakes), link('Open My Matchups', 'game-day')]) });
 }
 function center(fx) {
   const c = fx.center;
   const age = Math.round((SIM_NOW - c.lead.issued) / 3600000);
-  return [h('article', { class: 'hlead' }, h('div', { class: 'muted cap' }, c.lead.section, ' · ', c.lead.read, ' · ', `Issued ${age}h ago`), h('h3', { class: 'fline' }, c.lead.headline), h('p', { class: 'reading' }, c.lead.dek)),
-    h('ul', { class: 'ulist' }, c.more.map((m) => h('li', null, h('span', null, m.headline, h('small', null, m.section))))), link('Read UPS Center', 'ups-center')];
+  return [h('div', { class: 'hnewspaper' },
+    h('article', { class: 'hlead' }, h('div', { class: 'muted cap strong' }, c.lead.section, ' · Sample editorial'), h('h3', { class: 'fline' }, c.lead.headline), h('p', { class: 'reading' }, c.lead.dek),
+      h('div', { class: 'cap muted' }, `Issued ${age}h ago · ${c.lead.read}`, ' · ', Label({ family: 'data', value: 'sample' })),
+      h('div', { class: 'hreader-links' }, h('a', { class: 'ubtn pri', href: '#/ups-center' }, 'Read the issue'), link('Earlier issues', 'ups-center'))),
+    h('div', { class: 'hissue' }, h('h3', null, 'In this issue'), h('ol', { class: 'hcontents' }, c.more.map((m) => h('li', null, h('b', null, m.headline), h('small', { class: 'muted' }, m.section))))))];
 }
 function snapshot(ctx, fx) {
   const s = fx.snapshot;
@@ -56,14 +58,13 @@ function snapshot(ctx, fx) {
     h('dt', null, 'Record'), h('dd', null, h('span', { class: 'num' }, record(s.record.w, s.record.l, s.record.t)), ' ', Label({ family: 'data', value: 'sample' })),
     h('dt', null, 'Cap room'), h('dd', null, CapFigure({ label: '', value: s.cap.room, year: s.cap.year, status: s.cap.status })),
     h('dt', null, 'Dead money room'), h('dd', null, CapFigure({ label: '', value: s.deadMoney.room, year: s.deadMoney.year, status: 'notAvailable', linkTo: { label: 'Open Front Office', route: 'front-office' } })),
-    h('dt', null, 'Contracts'), h('dd', null, `${s.contracts.count} on roster · ${s.contracts.tagCandidates} tag candidates`),
+    h('dt', null, 'Contracts'), h('dd', null, `${s.contracts.count} end after ${s.contracts.endYear} · ${s.contracts.tagCandidates} tag candidates`),
     h('dt', null, 'Lineup'), h('dd', null, s.lineup.saved ? 'Saved lineup in place' : STATE.NOT_AVAILABLE)),
-    h('div', { class: 'hsub' }, h('h3', { class: 'sec-h' }, 'Market'),
-      h('p', null, `Next blind-bid run in ${countdown(m.nextRunMs)} · ${m.pendingBids} pending bids`),
-      h('p', { class: 'muted' }, `Roster ${m.roster.have} of ${m.roster.max}: any add needs a drop.`),
-      h('p', { class: 'muted' }, `Cap room ${moneyExact(m.bidWarning.capRoom)}: bids above it will fail. Your bid becomes his salary.`), link('Open Market', 'market')),
-    h('div', { class: 'hsub' }, h('h3', { class: 'sec-h' }, 'My team news ', h('span', { class: 'muted' }, '(facts only)')),
-      h('ul', { class: 'ulist' }, s.news.map((n) => h('li', null, h('span', null, PlayerCell({ name: n.player }), ' ', n.text), Label({ family: 'data', value: 'actual', text: n.kind })))), link('Open full news', 'players'))];
+    h('section', { class: 'hsub' }, h('h3', null, 'My team news'), h('ul', { class: 'ulist' }, s.news.map((n) => h('li', null, h('span', null, h('b', null, n.player), h('small', null, n.text)), Label({ family: 'data', value: 'sample' })))), link('Open full news', 'players')),
+    h('section', { class: 'hsub' }, h('h3', null, 'Market'),
+      h('dl', { class: 'ukv' }, h('dt', null, 'Next blind-bid run'), h('dd', null, countdown(m.nextRunMs)), h('dt', null, 'My pending bids'), h('dd', null, m.pendingBids),
+        h('dt', null, 'Roster'), h('dd', null, `${m.roster.have} of ${m.roster.max}`), h('dt', null, 'Cap room'), h('dd', null, moneyExact(m.bidWarning.capRoom))),
+      h('p', { class: 'muted cap' }, 'Any add needs a drop. Bids above cap room will fail. Your bid becomes his salary.'), link('Open Market', 'market'))];
 }
 function pulse(ctx, fx) {
   return [h('ul', { class: 'ulist' }, fx.pulse.map((p) => h('li', null, h('span', null, FranchiseCell({ franchise: franchiseById(p.franchiseId) }), ' ', p.text, h('small', null, dateTimeLabel(simAt(p.atMs)))),
@@ -80,14 +81,10 @@ export const homeScreen = defineScreen({
     const order = homeOrder({ lead: sc.lead, pinned: state.home.pinned });
     const view = ctx.alertsView;
     const root = Page(
-      PageTitle('Home', `${ctx.franchise.name} · simulated`, h('span', { class: 'sub' }, Stamp({ kind: 'updated', when: SIM_NOW, source: 'Sample' }))),
+      PageTitle('Home', `${sc.label} · ${ctx.franchise.name}`, h('span', { class: 'sub' }, Stamp({ kind: 'updated', when: SIM_NOW, source: 'Sample' }))),
       ViewingAsBanner({ franchise: ctx.franchise, onChange: (e) => actions.pickFranchise(e.currentTarget) }),
-      h('div', { class: 'hsim' },
-        h('label', { for: 'sim-scn' }, 'Simulated scenario '),
-        (() => { const s = h('select', { id: 'sim-scn', class: 'field', 'data-no-record': '', on: { change: (e) => actions.setScenario(e.target.value) } }, SCENARIOS.map((x) => h('option', { value: x.id }, x.label))); s.value = sc.id; return s; })(),
-        h('span', { class: 'muted', id: 'sim-blurb' }, sc.blurb)),
-      h('p', { class: 'muted cap', id: 'home-order-note' }, `Order today: ${order.map((k) => ({ alerts: 'Alerts', spotlight: 'Spotlight', center: 'UPS Center', snapshot: 'My snapshot', pulse: 'League pulse' }[k])).join(' · ')}${leadRuleHolds(sc.lead) ? ' (the editorial lead rule holds)' : ''}${state.home.pinned ? ` (you pinned ${TITLES[state.home.pinned]})` : ''}`),
-      h('div', { class: 'hsections' }));
+      h('div', { class: `hsections${state.home.pinned ? ' h-pinned' : ''}${leadRuleHolds(sc.lead) ? ' h-editorial-first' : ''}` }));
+    root.classList.add('home-page');
     const host = root.querySelector('.hsections');
     const rest = { center: () => center(fx), snapshot: () => snapshot(ctx, fx), pulse: () => pulse(ctx, fx) };
     for (const key of order) {
@@ -105,6 +102,11 @@ export const homeScreen = defineScreen({
           children: rest[key]() }));
       }
     }
+    root.append(h('section', { class: 'hreview', 'aria-label': 'Test controls' }, h('div', { class: 'hsim' },
+        h('label', { for: 'sim-scn' }, 'Simulated scenario '),
+        (() => { const s = h('select', { id: 'sim-scn', class: 'field', 'data-no-record': '', on: { change: (e) => actions.setScenario(e.target.value) } }, SCENARIOS.map((x) => h('option', { value: x.id }, x.label))); s.value = sc.id; return s; })(),
+        h('span', { class: 'muted', id: 'sim-blurb' }, sc.blurb)),
+      h('p', { class: 'muted cap', id: 'home-order-note' }, `Order today: ${order.map((k) => ({ alerts: 'Alerts', spotlight: 'Spotlight', center: 'UPS Center', snapshot: 'My snapshot', pulse: 'League pulse' }[k])).join(' · ')}${leadRuleHolds(sc.lead) ? ' (the editorial lead rule holds)' : ''}${state.home.pinned ? ` (you pinned ${TITLES[state.home.pinned]})` : ''}`)));
     root.append(h('p', { class: 'muted cap' }, 'Pin one section to sit under the spotlight; collapse the optional ones. Alerts and the spotlight cannot be hidden. ',
       h('button', { type: 'button', class: 'ubtn sm', 'data-fk': 'home-reset', on: { click: () => actions.resetHome() } }, 'Reset to the default layout')));
     return root;
