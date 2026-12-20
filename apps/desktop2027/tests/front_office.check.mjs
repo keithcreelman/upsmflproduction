@@ -22,3 +22,33 @@ test('filters combine and no results stay empty',()=>{
   assert.equal(filterRoster(rows,{query:' sample player a '}).length,2);
   assert.equal(salaryCommitments(rows,2099),null);
 });
+
+import { sampleOfficeRecords, sampleSubtotal, filterOfficeRecords, createRehearsal } from '../src/data/sim_front_office.js';
+test('draft inventory preserves forfeiture and acquisition, projected slots unknown',()=>{
+  for(const f of SIM_FRANCHISES){
+    const {picks}=sampleOfficeRecords(f.id);
+    assert.equal(picks.length,13);
+    for(const status of ['Acquired','Forfeited']) assert.equal(filterOfficeRecords(picks,'status',status).length,1);
+    assert.ok(picks.every(p=>p.slot===null));
+    assert.equal(picks.filter(p=>p.original===f.name).length,12);
+  }
+});
+test('ledger subtotal is incomplete and unknown never becomes zero',()=>{
+  const {adjustments}=sampleOfficeRecords('0008');
+  assert.deepEqual(sampleSubtotal(adjustments),{total:2000,known:1,count:2});
+  assert.deepEqual(sampleSubtotal(filterOfficeRecords(adjustments,'year','2027')),{total:null,known:0,count:1});
+  assert.deepEqual(sampleSubtotal([]),{total:null,known:0,count:0});
+});
+test('rehearsal checks instead of resubmitting and never changes sample roster',()=>{
+  const pre=sampleRoster('0008');
+  const run=createRehearsal('unconfirmed');
+  assert.equal(run.check(),'Ready');
+  assert.equal(run.submit(),'Not confirmed');
+  assert.equal(run.submit(),'Not confirmed');
+  assert.equal(run.check(),'Applied');
+  assert.equal(run.submit(),'Applied');
+  assert.equal(run.submissions,1);
+  assert.equal(createRehearsal('rejected').submit(),'Not changed');
+  assert.equal(createRehearsal('confirmed').submit(),'Applied');
+  assert.deepEqual(sampleRoster('0008'),pre);
+});
