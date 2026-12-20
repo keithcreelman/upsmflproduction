@@ -331,15 +331,26 @@ test('Front Office: filters, sort, detail focus return, cap plan and new section
     const p = await openPage(browser, { route: 'front-office', width });
     try {
       const pg = p.page;
-      assert.equal(await pg.locator('.fo-results tbody tr').count(), 30);
+      assert.equal(await pg.locator('.fo-results tbody tr:not(.dt-group)').count(), 30);
       assert.ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      assert.equal(await pg.locator('.fo-results .dt-group').count(), 6);
+      await pg.getByRole('button',{name:'Collapse all',exact:true}).click();
+      assert.equal(await pg.locator('.fo-player').count(),0);
+      await pg.getByRole('button',{name:'Expand all',exact:true}).click();
+      assert.equal(await pg.locator('.fo-player').count(),30);
+      await pg.getByText('Display',{exact:true}).click();
+      await pg.check('#fo-display-cut');
+      assert.ok(await pg.getByRole('columnheader',{name:'If cut now'}).count());
+      await pg.uncheck('#fo-display-cut');
+      assert.equal(await pg.getByRole('columnheader',{name:'If cut now'}).count(),0);
+      await pg.getByText('Display',{exact:true}).click();
       await pg.selectOption('#fo-term', 'tag');
       await pg.selectOption('#fo-pos', 'QB');
-      assert.equal(await pg.locator('.fo-results tbody tr').count(), 2);
+      assert.equal(await pg.locator('.fo-results tbody tr:not(.dt-group)').count(), 2);
       await pg.fill('#fo-search', 'nonexistent');
       assert.match(await pg.locator('.fo-results').innerText(), /No sample players/);
       await pg.getByRole('button', {name:'Reset filters'}).click();
-      assert.equal(await pg.locator('.fo-results tbody tr').count(), 30);
+      assert.equal(await pg.locator('.fo-results tbody tr:not(.dt-group)').count(), 30);
       await pg.locator('.fo-results button[data-k="salary"]').click();
       assert.equal(await pg.locator('.fo-results th[aria-sort="descending"]').count(), 1);
       await pg.locator('.fo-player').first().click();
@@ -470,5 +481,33 @@ test('Home visual reconciliation: editorial rail, wide layout, narrow reflow and
       assert.equal(await p.page.locator('.hcontents li').count(), 8);
       await p.page.screenshot({ path: path.join(EVIDENCE, `home-editorial-${theme}-${width}.png`), fullPage: true });
     } finally { await p.close(); }
+  }
+});
+
+
+test('Shell: More contains only folded navigation items and footer distinguishes test controls', {skip}, async()=>{
+  for (const width of [1024,1280,2560]) {
+    const p=await openPage(browser,{width,scenario:'draft'});
+    try {
+      const pg=p.page, folded=await pg.evaluate(()=>[...document.querySelectorAll('.ush-u')].filter(e=>getComputedStyle(e).display==='none').map(e=>e.textContent));
+      const more=pg.locator('[data-key="more"]');
+      assert.equal(await more.isVisible(),folded.length>0);
+      if(folded.length){await more.click();assert.deepEqual(await pg.locator('.upop .umenu a').allTextContents(),folded);await pg.keyboard.press('Escape');}
+      assert.equal(await pg.locator('.ufoot-links a').allTextContents().then(a=>a.join('|')),'UPS Center|About this data');
+      assert.ok(await pg.locator('.ufoot-review #ups-report-issue').count());
+    } finally { await p.close(); }
+  }
+});
+
+test('Front Office visual evidence: grouped roster, cap reconciliation and contract display in all themes', {skip}, async()=>{
+  for (const theme of ['dark','light','hc']) {
+    const p=await openPage(browser,{route:'front-office',width:1280,theme});
+    try {
+      await p.page.evaluate(()=>document.fonts.ready);
+      assert.equal(await p.page.locator('.fo-results .dt-group').count(),6);
+      assert.equal(await p.page.locator('.fo-reconcile tbody tr').count(),5);
+      assert.equal(await p.page.getByRole('columnheader',{name:'If cut now'}).count(),0);
+      await p.page.screenshot({path:path.join(EVIDENCE,`front-office-reconciled-${theme}.png`),fullPage:true});
+    } finally {await p.close();}
   }
 });
