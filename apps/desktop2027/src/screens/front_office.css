@@ -8,3 +8,4 @@
 .fo-field .field { box-sizing:border-box; max-width:100%; }
 .fo-player { text-align:left; }
 .fo-results { min-width:0; }
+.fo-rehearsal { margin-top:var(--ups-space-8); padding-top:var(--ups-space-5); border-top:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); }
