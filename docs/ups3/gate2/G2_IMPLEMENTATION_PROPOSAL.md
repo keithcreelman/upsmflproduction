@@ -113,3 +113,18 @@ The first usable site is about a week after M0 is authorized; the seven early ar
 - **Private hosting depends on an account change** I haven't verified; option C covers the manual passes meanwhile.
 
 **Decision needed:** one choice: **authorize A1 now (recommended), with A2 to follow once you've seen the foundation plan accepted.**
+
+## 12. Ruling recorded: Gate 2 A1 (Keith, 2026-12-20)
+**A1 is approved as a limited authorization. It does not declare Gate 1C closed, and V12 approval is still mandatory before Gate 1C closure.**
+
+| Authorized now | Separately authorized later (not given) |
+|---|---|
+| Isolated F0 foundation on a draft branch: reusable architecture, shared design system, tokens, self-hosted fonts, formatting, shared components, navigation, themes, shell, Home, simulated data and test states, user feedback, automated regression | Private hosting (A2) and deployment to the test site |
+| Verification that branch commits, draft PRs and workflows cannot trigger a production deployment | Additional implementation milestones |
+| Preparation of the A2 hosting proposal, including whether routine simulated updates can be authorized collectively | Actual data access, authentication, test transactions, commissioner operations, production release |
+| Private import and validation of the returned franchise identity artwork; private review screens for Desktop and Mobile | Any Mobile 2.0 modification, merge or deployment |
+| Preparation of the branding-workstream requirements (creative generation stays with ChatGPT) | |
+
+Conditions: build real reusable code, not a prototype; keep previously approved functionality and design; reuse shared logic (no competing engines); keep Simulated, Verified read-only and Authorized test-transaction data distinct; measure velocity in F0 and re-estimate; escalate architectural conflicts; do not redesign or replace artwork (report concerns and recommended corrections); preserve owner approvals, artwork authority and publishing safeguards. **No production change, live transaction, Mobile 2.0 modification, merge or deployment is authorized.**
+
+Next deliverable: the first working foundation build with acceptance results, the A2 private-hosting proposal, and progress on the integrated franchise identity review.
