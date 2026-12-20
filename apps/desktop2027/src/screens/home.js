@@ -106,7 +106,7 @@ export const homeScreen = defineScreen({
       }
     }
     root.append(h('p', { class: 'muted cap' }, 'Pin one section to sit under the spotlight; collapse the optional ones. Alerts and the spotlight cannot be hidden. ',
-      h('button', { type: 'button', class: 'ubtn sm', on: { click: () => actions.resetHome() } }, 'Reset to the default layout')));
+      h('button', { type: 'button', class: 'ubtn sm', 'data-fk': 'home-reset', on: { click: () => actions.resetHome() } }, 'Reset to the default layout')));
     return root;
   },
 });

@@ -30,16 +30,18 @@ export function createPopovers(host) {
     },
     get current() { return current; },
   };
+  // The header is rebuilt on state changes, so the opener may be a newer copy of the same button: match it by its data-key too.
+  const isOpener = (t) => !!current && !!current.opener && (current.opener.contains(t) || (!!t.closest && !!t.closest('[data-key]') && !!current.opener.dataset.key && t.closest('[data-key]').dataset.key === current.opener.dataset.key));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && current && !document.querySelector('.udlg-layer')) { e.preventDefault(); api.close(true); } });
   document.addEventListener('focusin', (e) => {
     if (!current) return;
     const t = e.target;
-    if (current.node.contains(t) || (current.opener && current.opener.contains(t)) || (t.closest && t.closest('.udlg-layer'))) return;
+    if (current.node.contains(t) || isOpener(t) || (t.closest && t.closest('.udlg-layer'))) return;
     api.close(false);
   });
   document.addEventListener('pointerdown', (e) => {
     if (!current) return;
-    if (current.node.contains(e.target) || (current.opener && current.opener.contains(e.target))) return;
+    if (current.node.contains(e.target) || isOpener(e.target)) return;
     api.close(false);
   });
   return api;

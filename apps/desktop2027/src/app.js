@@ -132,7 +132,11 @@ function renderScreen() {
   requireTier(s.tier, `screen "${s.id}"`);
   els.ribbon.replaceChildren(Ribbon({ tier: s.tier }));
   els.main.replaceChildren(s.render({ state, actions, franchise: S.franchise(), scenario: S.scenario(), alertsView: S.alertsView() }));
-  if (key) { const t = els.main.querySelector(`[id="${CSS.escape(key)}"], [data-fk="${CSS.escape(key)}"]`); if (t) t.focus({ preventScroll: true }); }
+  if (active) {
+    const t = key && els.main.querySelector(`[id="${CSS.escape(key)}"], [data-fk="${CSS.escape(key)}"]`);
+    if (t) t.focus({ preventScroll: true });
+    else { const h1 = $('#ups-h1'); if (h1) h1.focus({ preventScroll: true }); }   // the control is gone (for example a dismissed update): never drop focus to the page body
+  }
   scrollTo(0, sy);
 }
 function render() {

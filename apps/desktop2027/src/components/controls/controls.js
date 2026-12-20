@@ -10,7 +10,7 @@ export function Button({ label, variant, onClick, disabled, busy, type = 'button
 export function Segmented({ name, label, options, value, onChange }) {
   const gid = uid('seg');
   const group = h('div', { class: 'useg', role: 'radiogroup', 'aria-label': label, id: gid });
-  const buttons = options.map((o) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(o.id === value), tabindex: o.id === value ? '0' : '-1', dataset: { value: o.id }, 'data-no-record': null }, o.label));
+  const buttons = options.map((o) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(o.id === value), tabindex: o.id === value ? '0' : '-1', dataset: { value: o.id }, 'data-fk': `${name}:${o.id}` }, o.label));
   const select = (i, focus) => {
     buttons.forEach((b, j) => { b.setAttribute('aria-checked', String(i === j)); b.tabIndex = i === j ? 0 : -1; });
     if (focus) buttons[i].focus();
@@ -31,7 +31,7 @@ export function Segmented({ name, label, options, value, onChange }) {
   return group;
 }
 export function Checkbox({ label, checked, disabled, onChange, note }) {
-  const input = h('input', { type: 'checkbox', checked: checked ? true : null, disabled: disabled ? true : null, on: { change: (e) => onChange && onChange(e.target.checked) } });
+  const input = h('input', { type: 'checkbox', 'data-fk': `chk:${String(label).toLowerCase().replace(/[^a-z0-9]+/g, '-')}`, checked: checked ? true : null, disabled: disabled ? true : null, on: { change: (e) => onChange && onChange(e.target.checked) } });
   input.checked = !!checked;
   return h('label', { class: 'uchk' }, input, h('span', { class: 'box', 'aria-hidden': 'true' }), h('span', null, label, note ? h('span', { class: 'muted' }, ' ', note) : null));
 }

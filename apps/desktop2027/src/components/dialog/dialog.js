@@ -22,6 +22,7 @@ export function openDialog({ title, body, actions = [], size = 'small', initial,
     close(reason = 'close') {
       if (!layer.isConnected) return;
       layer.remove();
+      document.removeEventListener('keydown', onEsc, true);
       const i = stack.indexOf(api); if (i >= 0) stack.splice(i, 1);
       if (!stack.length && app) app.removeAttribute('inert');
       if (onClose) onClose(reason);
@@ -30,23 +31,26 @@ export function openDialog({ title, body, actions = [], size = 'small', initial,
   };
   const foot = $('.udlg-f', dlg);
   for (const a of actions) foot.append(h('button', { type: 'button', class: `ubtn${a.variant ? ' ' + a.variant : ''}`, disabled: a.disabled ? true : null, on: { click: () => { a.onClick && a.onClick(api); if (!a.keepOpen) api.close(a.reason || 'action'); } } }, a.label));
+  // Escape is handled at the document, so it works even before focus has moved into the dialog; only the top dialog reacts.
+  const onEsc = (e) => {
+    if (e.key !== 'Escape' || stack[stack.length - 1] !== api) return;
+    e.stopPropagation();
+    if (api.busy) { announce('dialog-busy:' + titleId, 'Please wait: the request is in progress.'); return; }
+    api.close('escape');
+  };
+  document.addEventListener('keydown', onEsc, true);
   layer.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      e.stopPropagation();
-      if (api.busy) { announce('dialog-busy:' + titleId, 'Please wait: the request is in progress.'); return; }
-      api.close('escape');
-    } else if (e.key === 'Tab') {
-      const f = focusables(dlg);
-      if (!f.length) { e.preventDefault(); return; }
-      const first = f[0], last = f[f.length - 1];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-    }
+    if (e.key !== 'Tab') return;
+    const f = focusables(dlg);
+    if (!f.length) { e.preventDefault(); return; }
+    const first = f[0], last = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   });
   document.body.append(layer);
   if (app) app.setAttribute('inert', '');
   stack.push(api);
   const target = (initial && $(initial, dlg)) || focusables(dlg)[0] || dlg;
-  setTimeout(() => target.focus(), 0);
+  target.focus();
   return api;
 }
