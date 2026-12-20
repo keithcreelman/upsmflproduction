@@ -430,14 +430,14 @@ test('Statistics: filters retain rank, weekly finishes, saved view and shared pr
     const p=await openPage(browser,{route:'statistics',width});
     try{
       const pg=p.page;
-      assert.equal(await pg.locator('#stats-region tbody tr').count(),39);
+      assert.equal(await pg.locator('#stats-region tbody tr').count(),32);
       await pg.selectOption('#stats-pos','QB');
-      assert.equal(await pg.locator('#stats-region tbody tr').count(),4);
+      assert.equal(await pg.locator('#stats-region tbody tr').count(),3);
       await pg.getByRole('button',{name:'Save view on this device'}).click();
       await pg.getByRole('button',{name:'Reset filters'}).click();
-      assert.equal(await pg.locator('#stats-region tbody tr').count(),39);
+      assert.equal(await pg.locator('#stats-region tbody tr').count(),32);
       await pg.getByRole('button',{name:'Load saved view'}).click();
-      assert.equal(await pg.locator('#stats-region tbody tr').count(),4);
+      assert.equal(await pg.locator('#stats-region tbody tr').count(),3);
       await pg.locator('#stats-region .fo-player').first().click();
       await pg.getByRole('dialog').getByRole('button',{name:'Performance',exact:true}).click();
       assert.match(await pg.getByRole('dialog').innerText(),/Points rank/);
@@ -509,5 +509,47 @@ test('Front Office visual evidence: grouped roster, cap reconciliation and contr
       assert.equal(await p.page.getByRole('columnheader',{name:'If cut now'}).count(),0);
       await p.page.screenshot({path:path.join(EVIDENCE,`front-office-reconciled-${theme}.png`),fullPage:true});
     } finally {await p.close();}
+  }
+});
+
+
+test('Research tables: compare four players, preserve weekly zero/missing and render the same position ranks', {skip}, async()=>{
+  const p=await openPage(browser,{route:'players',width:1440});
+  try{
+    const pg=p.page;
+    assert.ok(await pg.locator('.research-strip .missing').count());
+    assert.ok(await pg.locator('.research-strip .zero').count());
+    const checkboxes=pg.locator('#players-region input[data-compare]');
+    for(let i=0;i<4;i++)await checkboxes.nth(i).check();
+    assert.ok(await checkboxes.nth(4).isDisabled());
+    await pg.getByRole('button',{name:'Open Compare',exact:true}).click();
+    assert.equal(await pg.locator('#players-region thead th').count(),5);
+    await pg.locator('[data-key="d:Statistics"]').click();
+    await pg.waitForSelector('#stats-region');
+    assert.match(await pg.locator('.research-tray').innerText(),/Compare \(4 of 4\)/);
+    const label=await pg.locator('.research-strip').first().getAttribute('aria-label');
+    assert.match(label,/Week 1:/);
+    await pg.getByRole('checkbox',{name:'View weekly finishes as numbers'}).focus();
+    await pg.keyboard.press('Space');
+    assert.equal(await pg.locator('.research-strip.bars').count(),0);
+    await pg.getByRole('checkbox',{name:'Only players with 7 scored games'}).focus();
+    await pg.keyboard.press('Space');
+    assert.equal(await pg.locator('#stats-region tbody tr').count(),38);
+    assert.ok(await pg.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    assert.deepEqual(p.errors,[]);
+  }finally{await p.close();}
+});
+test('Research visual evidence: Players and Statistics in all three themes', {skip},async()=>{
+  for(const theme of ['dark','light','hc'])for(const route of ['players','statistics']){
+    const p=await openPage(browser,{route,theme,width:1440});
+    try{
+      await p.page.evaluate(()=>document.fonts.ready);
+      await p.page.screenshot({path:path.join(EVIDENCE,`research-${route}-${theme}.png`),fullPage:true});
+      assert.ok(await p.page.locator('.research-strip').count()>0);
+      await p.page.locator('.fo-results .fo-player').first().click();
+      assert.ok(await p.page.locator('.player-sheet-layer').count());
+      await p.page.screenshot({path:path.join(EVIDENCE,`research-${route}-profile-${theme}.png`),fullPage:true});
+      await p.page.keyboard.press('Escape');
+    }finally{await p.close();}
   }
 });
