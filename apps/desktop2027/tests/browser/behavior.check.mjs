@@ -413,3 +413,39 @@ test('Players: Browse filters, profile, browser-local Watchlist, Compare and inj
     }finally{await p.close();}
   }
 });
+
+test('Statistics: filters retain rank, weekly finishes, saved view and shared profile', {skip}, async()=>{
+  for(const width of [375,1024,1920]){
+    const p=await openPage(browser,{route:'statistics',width});
+    try{
+      const pg=p.page;
+      assert.equal(await pg.locator('#stats-region tbody tr').count(),39);
+      await pg.selectOption('#stats-pos','QB');
+      assert.equal(await pg.locator('#stats-region tbody tr').count(),4);
+      await pg.getByRole('button',{name:'Save view on this device'}).click();
+      await pg.getByRole('button',{name:'Reset filters'}).click();
+      assert.equal(await pg.locator('#stats-region tbody tr').count(),39);
+      await pg.getByRole('button',{name:'Load saved view'}).click();
+      assert.equal(await pg.locator('#stats-region tbody tr').count(),4);
+      await pg.locator('#stats-region .fo-player').first().click();
+      await pg.getByRole('dialog').getByRole('button',{name:'Performance',exact:true}).click();
+      assert.match(await pg.getByRole('dialog').innerText(),/Points rank/);
+      await pg.keyboard.press('Escape');
+      await pg.getByRole('button',{name:'Weekly finishes',exact:true}).click();
+      await pg.selectOption('#stats-week','1');
+      assert.match(await pg.locator('#stats-region thead').innerText(),/Week 1 points/);
+      await pg.getByRole('checkbox',{name:'Show week-by-week finishes'}).focus();
+      await pg.keyboard.press('Space');
+      assert.match(await pg.locator('#stats-region thead').innerText(),/W14 finish/);
+      await pg.getByRole('button',{name:'Opportunity',exact:true}).click();
+      assert.match(await pg.locator('#stats-region').innerText(),/Source review/);
+      await pg.getByRole('button',{name:'Waiver',exact:true}).click();
+      assert.equal(await pg.locator('#stats-region tbody tr').count(),9);
+      assert.ok(await pg.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      await pg.getByRole('button',{name:'Compare players',exact:true}).click();
+      await pg.waitForSelector('#players-region');
+      assert.match(await pg.locator('#players-heading').innerText(),/Compare/);
+      assert.deepEqual(p.errors,[]);
+    }finally{await p.close();}
+  }
+});
