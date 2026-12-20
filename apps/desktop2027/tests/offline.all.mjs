@@ -13,3 +13,4 @@ import './verify_private.check.mjs';
 import './front_office.check.mjs';
 import './players.check.mjs';
 import './statistics.check.mjs';
+import './market.check.mjs';
