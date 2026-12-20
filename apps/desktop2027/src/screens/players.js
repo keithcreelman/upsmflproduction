@@ -12,6 +12,7 @@ import { YEARS } from '../data/sim_roster.js';
 import { samplePlayers, rankSamplePlayers, filterPlayers, rankText, PPG_MINIMUM, SAMPLE_WEEKS } from '../data/sim_players.js';
 const sections=['Browse','Compare','Watchlist','Injuries'];
 const views=new Map();
+export function openSampleCompare(franchiseId){views.set(franchiseId,'Compare');location.hash='#/players';}
 const fmt=v=>orNotAvailable(v,n=>n.toFixed(1));
 const field=(label,id,options,onChange)=>h('label',{class:'fo-field',for:id},label,h('select',{id,class:'field',on:{change:e=>onChange(e.target.value)}},options.map(([v,t])=>h('option',{value:v},t))));
 const money=value=>Money({value});
@@ -26,17 +27,13 @@ function gameLog(p){
     {key:'state',label:'Score status',render:r=>r.points===null?'No score recorded':'Sample'}
   ],rows:SAMPLE_WEEKS.map((week,i)=>({week,points:p.weeks[i]})),sort:{key:'week',dir:'desc'}});
 }
-export const playersScreen=defineScreen({id:'players',title:'Players',destination:'Players',tier: 'simulated',render:({franchise})=>{
-  const players=rankSamplePlayers(samplePlayers(franchise.id));
-  const key='sampleWatchlist.'+franchise.id;
+export function sampleWatchlist(franchiseId,players){
+  const key='sampleWatchlist.'+franchiseId;
   const watch=()=>{const value=store.get(key,[]);return new Set(Array.isArray(value)?value.filter(k=>players.some(p=>p.key===k)):[]);};
   const toggle=p=>{const list=watch();if(list.has(p.key))list.delete(p.key);else list.add(p.key);store.set(key,[...list]);return list.has(p.key);};
-  let active=views.get(franchise.id)||sections[0];
-  let compareKeys=[players[0].key,players[1].key];
-  const region=h('section',{id:'players-region',class:'fo-panel','aria-labelledby':'players-heading'});
-  const tabButtons=sections.map(section=>h('button',{type:'button',class:'ubtn','aria-current':section===active?'page':null,on:{click:()=>{active=section;views.set(franchise.id,section);tabButtons.forEach((b,i)=>sections[i]===active?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));draw();}}},section));
-  const nav=h('nav',{class:'fo-nav','aria-label':'Players sections'},tabButtons);
-  const showProfile=(p,opener)=>{
+  return {watch,toggle};
+}
+export function openSamplePlayerProfile({player:p,opener,watch,toggle,onClose}){
     const tabs=['Contract','Overview','Performance','Game log','History'];
     let detail=p.ownership==='My roster'?'Contract':'Overview';
     const body=h('div',{class:'player-profile'});
@@ -63,8 +60,17 @@ export const playersScreen=defineScreen({id:'players',title:'Players',destinatio
       h('nav',{class:'fo-nav','aria-label':'Player profile sections'},profileTabs),detailPanel);
     renderDetail();
     openDialog({title:p.name,returnFocus:opener,size:'large',body,actions:[{label:'Close',variant:'pri'}],
-      onClose:()=>{if(active==='Watchlist'){draw();region.querySelector('#players-heading')?.focus();}}});
-  };
+      onClose});
+}
+export const playersScreen=defineScreen({id:'players',title:'Players',destination:'Players',tier: 'simulated',render:({franchise})=>{
+  const players=rankSamplePlayers(samplePlayers(franchise.id));
+  const {watch,toggle}=sampleWatchlist(franchise.id,players);
+  let active=views.get(franchise.id)||sections[0];
+  let compareKeys=[players[0].key,players[1].key];
+  const region=h('section',{id:'players-region',class:'fo-panel','aria-labelledby':'players-heading'});
+  const tabButtons=sections.map(section=>h('button',{type:'button',class:'ubtn','aria-current':section===active?'page':null,on:{click:()=>{active=section;views.set(franchise.id,section);tabButtons.forEach((b,i)=>sections[i]===active?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));draw();}}},section));
+  const nav=h('nav',{class:'fo-nav','aria-label':'Players sections'},tabButtons);
+  const showProfile=(p,opener)=>openSamplePlayerProfile({player:p,opener,watch,toggle,onClose:()=>{if(active==='Watchlist'){draw();region.querySelector('#players-heading')?.focus();}}});
   function browse(mode){
     const filters={query:'',position:'all',ownership:'all',injury:'all'};
     let sort={key:'points',dir:'desc'};
