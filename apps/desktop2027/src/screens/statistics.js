@@ -10,7 +10,7 @@ import {POSITIONS,orNotAvailable} from '../format/index.js';
 import {rankText,PPG_MINIMUM,SAMPLE_WEEKS} from '../data/sim_players.js';
 import {YEARS} from '../data/sim_roster.js';
 import {STAT_SECTIONS,statisticsPopulation,weeklyFinish,researchRow,displayStatistics} from '../data/sim_statistics.js';
-import {openSamplePlayerProfile,sampleWatchlist,openSampleCompare} from './players.js';
+import {openSamplePlayerProfile,sampleWatchlist,openSampleCompare,WeeklyStrip,weeklyLegend,compareSelection,compareControl,compareTray,syncCompareControls} from './players.js';
 
 const views=new Map();
 const fmt=v=>orNotAvailable(v,n=>n.toFixed(1));
@@ -27,7 +27,7 @@ const researchNotes={
 export const statisticsScreen=defineScreen({id:'statistics',title:'Statistics',destination:'Statistics',tier: 'simulated',render:({franchise})=>{
   const population=statisticsPopulation(franchise.id),{watch,toggle}=sampleWatchlist(franchise.id,population);
   const research=population.map(researchRow);
-  const defaults={position:'all',query:'',mine:'all',minimum:false};
+  const selection=compareSelection(franchise.id);
   const key='sampleStatisticsView.'+franchise.id;
   let active=views.get(franchise.id)||STAT_SECTIONS[0];
   const region=h('section',{id:'stats-region','aria-labelledby':'stats-heading',class:'fo-panel'});
@@ -56,21 +56,24 @@ export const statisticsScreen=defineScreen({id:'statistics',title:'Statistics',d
       ]}),Note('Not available, stale and empty source states must not be reported as zero. No verified source refresh occurred in this build.')];
   }
   function tableView(section){
+    const defaults={position:'all',query:'',mine:'all',minimum:section==='Player stats'};
     const filters={...defaults};
     let sort={key:section==='Movers'?'move':section==='Value'?'value':section==='Records'?'high':'points',dir:'desc'};
     let week=SAMPLE_WEEKS[SAMPLE_WEEKS.length-1];
-    let showStrip=false;
+    let showStrip=false, numericStrip=false;
     const result=h('div',{class:'fo-results'});
-    const message=h('p',{role:'status',class:'muted'});
+    const message=h('p',{role:'status',class:'muted cap'});
+    const tray=compareTray(selection,population,()=>openSampleCompare(franchise.id),()=>{selection.clear();syncSelected();result.querySelector('input[data-compare]')?.focus();});
+    function syncSelected(){syncCompareControls(result,selection);tray.update();}
     const saveStatus=h('p',{role:'status',class:'muted'});
     const input=h('input',{id:'stats-search',class:'field',type:'search',placeholder:'Search sample players',on:{input:e=>{filters.query=e.target.value;refresh();}}});
-    const pos=field('Position','stats-pos',[['all','All positions'],...POSITIONS.map(p=>[p,p])],v=>{filters.position=v;refresh();});
+    const pos=field('Position','stats-pos',[['all','All positions'],...POSITIONS.map(p=>[p,p])],v=>{filters.position=v;markPositions();refresh();});
     const mine=field('Roster status','stats-mine',[['all','All players'],['My roster','My roster'],['Free agent','Free agents']],v=>{filters.mine=v;refresh();});
-    const minimum=Checkbox({label:'Only players with '+PPG_MINIMUM+' scored games',checked:false,onChange:v=>{filters.minimum=v;refresh();}});
+    const minimum=Checkbox({label:'Only players with '+PPG_MINIMUM+' scored games',checked:defaults.minimum,onChange:v=>{filters.minimum=v;refresh();}});
     const valueCol=(key,label)=>({key,label,num:true,sortable:true,render:r=>fmt(r[key])});
     const moneyCol=(key,label,access)=>({key,label,num:true,sortable:true,sortValue:access,render:r=>Money({value:access(r)})});
     function refresh(){
-      const source=section==='Waiver'?research.filter(p=>p.ownership==='Free agent'):research;
+      const source=section==='Waiver'?research.filter(p=>p.ownership==='Free agent'):section==='Player stats'?research.filter(p=>Number.isFinite(p.points)):research;
       let rows=displayStatistics(source,filters);
       let cols;
       if(section==='Weekly finishes'){
@@ -84,9 +87,18 @@ export const statisticsScreen=defineScreen({id:'statistics',title:'Statistics',d
       else if(section==='Consistency'||section==='Records')cols=[...baseCols,...pointsCols,valueCol('low','Lowest scored week'),valueCol('high','Highest scored week')];
       else if(section==='Waiver')cols=[...baseCols,...pointsCols,{key:'eligibility',label:'Acquisition eligibility',render:()=> 'Not verified'}];
       else cols=[...baseCols,...pointsCols];
+      if(section==='Player stats')cols=[
+        {key:'compare',label:'Cmp',render:p=>compareControl(selection,p,syncSelected)},
+        pointsCols[1],pointsCols[3],...baseCols,pointsCols[4],pointsCols[0],pointsCols[2],
+        {key:'weekstrip',label:'Weeks 1–14 · weekly finish',render:p=>WeeklyStrip(population,p,{bars:!numericStrip})},
+        {key:'top12',label:'Top 12',num:true,render:p=>SAMPLE_WEEKS.filter((w,i)=>{const r=weeklyFinish(population,p,i).rank;return r!=null&&r<=12;}).length},
+        {key:'top24',label:'Top 24',num:true,render:p=>SAMPLE_WEEKS.filter((w,i)=>{const r=weeklyFinish(population,p,i).rank;return r!=null&&r<=24;}).length},
+        {key:'xfp',label:'xFP PPG',render:()=> 'Not available'}
+      ];
       const chosenSort=cols.some(c=>c.key===sort.key&&c.sortable)?sort:undefined;
-      message.textContent=rows.length+' of '+source.length+' sample players';
-      result.replaceChildren(rows.length?DataTable({caption:section+' sample statistics',columns:cols,rows,sort:chosenSort,onSort:s=>{sort=s;}}):Note('No sample players match these filters.'));
+      message.textContent=rows.length+' of '+source.length+' sample players'+(section==='Player stats'?' with a recorded score · position ranks use the full sample population':'');
+      result.replaceChildren(rows.length?DataTable({caption:section+' sample statistics',columns:cols,rows,sort:chosenSort,onSort:s=>{sort=s;},mineKey:p=>p.ownership==='My roster'}):Note('No sample players match these filters.'));
+      syncSelected();
     }
     function applyFilters(v){
       const candidate=v&&typeof v==='object'?v:{};
@@ -95,10 +107,13 @@ export const statisticsScreen=defineScreen({id:'statistics',title:'Statistics',d
       filters.mine=['My roster','Free agent'].includes(candidate.mine)?candidate.mine:'all';
       filters.minimum=candidate.minimum===true;
       input.value=filters.query;pos.querySelector('select').value=filters.position;mine.querySelector('select').value=filters.mine;minimum.querySelector('input').checked=filters.minimum;
-      refresh();
+      markPositions();refresh();
     }
+    const positionBar=h('div',{class:'research-presets',role:'group','aria-label':'Position shortcuts'},['all',...POSITIONS].map(v=>h('button',{type:'button',class:'ubtn sm',dataset:{pos:v},'aria-pressed':String(v==='all'),on:{click:()=>{filters.position=v;pos.querySelector('select').value=v;markPositions();refresh();}}},v==='all'?'All positions':v)));
+    function markPositions(){positionBar.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.pos===filters.position)));}
     const controls=h('div',{class:'fo-controls'},h('label',{class:'fo-field',for:'stats-search'},'Search',input),pos,mine,minimum,
       Button({label:'Reset filters',onClick:()=>applyFilters(defaults)}),Button({label:'Compare players',onClick:()=>openSampleCompare(franchise.id)}));
+    if(section==='Player stats') controls.append(Checkbox({label:'View weekly finishes as numbers',checked:false,onChange:v=>{numericStrip=v;refresh();}}));
     if(section==='Weekly finishes'){
       const weekControl=field('Week','stats-week',SAMPLE_WEEKS.map(w=>[String(w),'Week '+w]),v=>{week=Number(v);refresh();});
       weekControl.querySelector('select').value=String(week);
@@ -108,11 +123,11 @@ export const statisticsScreen=defineScreen({id:'statistics',title:'Statistics',d
     const saveControls=h('div',{class:'fo-controls'},Button({label:'Save view on this device',onClick:()=>{const saved=store.set(key,{...filters});saveStatus.textContent=saved?'Filters saved in this browser.':'Filters saved for this session only.';}}),
       Button({label:'Load saved view',onClick:()=>{const saved=store.get(key);if(saved){applyFilters(saved);saveStatus.textContent='Saved filters loaded.';}else saveStatus.textContent='No saved view on this device.';}}));
     refresh();
-    return [Note(researchNotes[section]||'2026 sample season · points and PPG position ranks use the full sample population. Display filters do not change ranks.'),controls,saveControls,saveStatus,message,result];
+    return [h('div',{class:'research-context'},'Regular season '+YEARS[0]+' · Weeks 1–14 · Sample'),positionBar,controls,message,result,...(section==='Player stats'?[weeklyLegend(),tray.tray]:[]),h('div',{class:'research-saved'},saveControls,saveStatus),Note(researchNotes[section]||'Points and PPG position ranks use the full sample population. Display filters do not change ranks. Usage and snap sources remain under review.')];
   }
   function draw(){
     const content=active==='Methods'?methods():active==='Opportunity'?[h('p',{class:'state not-available'},'Source review'),Note('Snap share and defensive opportunity remain unavailable until the source review clears. Expected points and performance tiers are also withheld.')]:tableView(active);
     region.replaceChildren(h('h2',{id:'stats-heading'},active),...content);
   }
-  draw();return Page(PageTitle('Statistics',franchise.name+' · Sample'),nav,region);
+  draw();const page=Page(PageTitle('Statistics','Research across the sample player population · '+franchise.name),nav,region);page.classList.add('research-page');return page;
 }});
