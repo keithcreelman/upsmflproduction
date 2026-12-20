@@ -553,3 +553,71 @@ test('Research visual evidence: Players and Statistics in all three themes', {sk
     }finally{await p.close();}
   }
 });
+
+test('Market: sample research, recent releases, local bid drafts, disabled transactions and trade workspace', {skip}, async()=>{
+  for(const width of [375,1280]){
+    const p=await openPage(browser,{route:'market',width});
+    try{
+      const pg=p.page;
+      assert.equal(await pg.locator('#market-panel tbody tr').count(),7);
+      await pg.getByRole('button',{name:'Recently released',exact:true}).first().click();
+      assert.equal(await pg.locator('#market-panel tbody tr').count(),2);
+      assert.match(await pg.locator('.market-results').innerText(),/Locked/);
+      await pg.getByRole('button',{name:'All players',exact:true}).click();
+      assert.equal(await pg.locator('#market-panel tbody tr').count(),9);
+      await pg.getByRole('button',{name:'Bid',exact:true}).first().click();
+      const dialog=pg.getByRole('dialog');
+      assert.ok(await dialog.getByRole('button',{name:'Submit bid',exact:true}).isDisabled());
+      assert.ok(await dialog.getByRole('button',{name:'Save sample draft',exact:true}).isDisabled());
+      await pg.fill('#market-amount','2000');
+      await pg.selectOption('#market-drop','1');
+      assert.ok(await dialog.getByRole('button',{name:'Save sample draft',exact:true}).isEnabled());
+      await dialog.getByRole('button',{name:'Save sample draft',exact:true}).click();
+      assert.match(await pg.locator('#market-heading').innerText(),/My bids/);
+      assert.ok(await pg.getByRole('button',{name:'Submit group',exact:true}).isDisabled());
+      assert.equal(await pg.locator('.market-bid-plan tbody tr').count(),3);
+      await pg.evaluate(()=>location.hash='#/settings');await pg.waitForSelector('#set-fr');
+      const oldId=await pg.locator('#set-fr').inputValue();
+      await pg.selectOption('#set-fr',oldId==='0001'?'0002':'0001');
+      await pg.locator('[data-key="d:Market"]').click();
+      await pg.getByRole('button',{name:'My bids',exact:true}).click();
+      assert.equal(await pg.locator('.market-bid-plan tbody tr').count(),2,'draft is not shown for another simulated franchise');
+      await pg.locator('[data-key="d:Home"]').click();
+      await pg.evaluate(()=>location.hash='#/settings');await pg.waitForSelector('#set-fr');
+      await pg.selectOption('#set-fr',oldId);
+      await pg.locator('[data-key="d:Market"]').click();
+      await pg.getByRole('button',{name:'My bids',exact:true}).click();
+      assert.equal(await pg.locator('.market-bid-plan tbody tr').count(),3,'draft remains in the original simulated franchise session');
+      await pg.getByRole('button',{name:'Trade war room',exact:true}).click();
+      await pg.selectOption('#trade-mine','2');
+      assert.ok(await pg.getByRole('button',{name:'Send offer',exact:true}).isDisabled());
+      await pg.getByRole('button',{name:'Offers',exact:true}).click();
+      assert.match(await pg.locator('.market-trade-content').innerText(),/No sample incoming/);
+      await pg.getByRole('button',{name:'Results',exact:true}).click();
+      assert.equal(await pg.locator('#market-panel tbody tr').count(),2);
+      assert.ok(await pg.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      assert.deepEqual(p.errors,[]);
+    }finally{await p.close();}
+  }
+});
+
+
+test('Market visual evidence across themes and sample first-come window', {skip}, async()=>{
+  for(const theme of ['dark','light','hc']){
+    const p=await openPage(browser,{route:'market',width:1440,theme});
+    try{
+      const pg=p.page;
+      await pg.evaluate(()=>document.fonts.ready);
+      await pg.screenshot({path:path.join(EVIDENCE,`market-free-agents-${theme}.png`),fullPage:true});
+      await pg.getByText('Test controls',{exact:true}).click();
+      await pg.selectOption('#market-window','first-come');
+      await pg.getByRole('button',{name:'All players',exact:true}).click();
+      await pg.getByRole('button',{name:'Add',exact:true}).first().click();
+      assert.ok(await pg.getByRole('button',{name:'Confirm add',exact:true}).isDisabled());
+      await pg.keyboard.press('Escape');
+      await pg.getByRole('button',{name:'My bids',exact:true}).click();
+      await pg.screenshot({path:path.join(EVIDENCE,`market-bids-${theme}.png`),fullPage:true});
+      assert.deepEqual(p.errors,[]);
+    }finally{await p.close();}
+  }
+});
