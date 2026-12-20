@@ -118,3 +118,17 @@ for(const theme of THEMES)test('axe: Market private draft, trade and results in 
     assert.deepEqual(p.errors,[]);
   }finally{await p.close();}
 });
+
+for(const theme of THEMES)test('axe: Game Day sample lineup and scoreboard in '+theme,{skip},async()=>{
+ const p=await openPage(browser,{route:'game-day',theme,scenario:'week'});
+ try{
+  await p.page.getByRole('button',{name:'Fill Def flex',exact:true}).click();
+  let v=await runAxe(p.page,tools.axeSource);assert.equal(v.length,0,fmt(v));
+  await p.page.keyboard.press('Escape');
+  for(const section of ['Lineup','Scoreboard','Playoffs']){
+   await p.page.getByRole('button',{name:section,exact:true}).click();
+   v=await runAxe(p.page,tools.axeSource);assert.equal(v.length,0,fmt(v));
+  }
+  assert.deepEqual(p.errors,[]);
+ }finally{await p.close();}
+});
