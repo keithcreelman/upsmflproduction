@@ -92,3 +92,14 @@ for(const theme of THEMES)test('axe: Players sections and profile in '+theme,{sk
     assert.deepEqual(p.errors,[]);
   }finally{await p.close();}
 });
+
+for(const theme of THEMES)test('axe: Statistics research and methods in '+theme,{skip},async()=>{
+  const p=await openPage(browser,{route:'statistics',theme});
+  try{
+    for(const section of ['Weekly finishes','Movers','Opportunity','Waiver','Escalation','Value','Consistency','Records','Methods']){
+      await p.page.getByRole('button',{name:section,exact:true}).click();
+      const v=await runAxe(p.page,tools.axeSource);assert.equal(v.length,0,fmt(v));
+    }
+    assert.deepEqual(p.errors,[]);
+  }finally{await p.close();}
+});
