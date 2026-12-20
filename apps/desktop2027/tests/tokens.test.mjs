@@ -23,8 +23,8 @@ test('every --ups-* custom property used in src exists in the token CSS (or is a
   }
   assert.deepEqual([...new Set(missing)], [], 'tokens used but not defined');
 });
-test('component-local custom properties (--pos-*, --c, --g) are only the documented ones', () => {
+test('component-local custom properties (--pos-*, --c, --g, --hpx, --idw, --npx) are only the documented ones', () => {
   const local = new Set();
   for (const f of srcFiles('.css')) for (const m of read(f).matchAll(/var\((--(?!ups-)[a-z0-9-]+)/g)) local.add(m[1]);
-  for (const n of local) assert.ok(['--pos-bg', '--pos-fg', '--pos-border', '--c', '--g'].includes(n), `undocumented local property ${n}`);
+  for (const n of local) assert.ok(['--pos-bg', '--pos-fg', '--pos-border', '--c', '--g', '--hpx', '--idw', '--npx'].includes(n), `undocumented local property ${n}`);
 });

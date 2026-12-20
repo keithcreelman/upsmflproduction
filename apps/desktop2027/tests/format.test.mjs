@@ -1,13 +1,9 @@
-// Ported from Gate 1C tokens/format.test.js (71 tests, unchanged assertions). Run: node apps/desktop2027/tests/format.test.mjs
+// Ported from Gate 1C tokens/format.test.js (71 tests, unchanged assertions). Run: node --test apps/desktop2027/tests/format.test.mjs
+import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as F from '../src/format/index.js';
 
-let n = 0, failed = 0;
-function t(name, fn) {
-  n++;
-  try { fn(); console.log('ok  ', name); }
-  catch (e) { failed++; console.log('FAIL', name, '\n     ', e.message); }
-}
+const t = (name, fn) => test(name, fn);
 
 // Fri Dec 18 2026, 3:14 PM EST = 20:14Z
 const DEC18 = new Date('2026-12-18T20:14:00Z');
@@ -152,5 +148,3 @@ t('rookie contract is flat for three years with a Round 1 option', () => {
 });
 t('rookie slot label', () => { assert.equal(F.rookieSlotLabel({ round: 1, pick: 4 }), '1.04'); assert.equal(F.rookieSlotLabel('zz'), 'Not available'); });
 
-console.log(`\n${n - failed}/${n} passed`);
-process.exit(failed ? 1 : 0);

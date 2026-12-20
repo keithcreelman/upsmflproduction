@@ -177,7 +177,7 @@ async function start() {
   onMessages((n) => { const m = $('#ups-messages'); if (m) m.textContent = `Messages (${n})`; });
   try {
     const r = await fetch('./build.json');
-    if (r.ok) { const b = await r.json(); state.build = { id: String(b.buildId || 'dev'), short: String(b.buildId || 'dev').slice(0, 12), dateLabel: String(b.builtAt || '').slice(0, 10) || 'dev build', commit: b.commit || null, builtAt: b.builtAt || null, digest: b.digest || null }; }
+    if (r.ok) { const b = await r.json(); state.build = { id: String(b.buildId || 'dev'), short: String(b.buildId || 'dev'), dateLabel: String(b.builtAt || '').slice(0, 10) || 'dev build', commit: b.commit || null, builtAt: b.builtAt || null, digest: b.digest || null }; }
   } catch { /* dev build: keep defaults */ }
   await loadIdentityManifest();
   installFolding(els.bar);

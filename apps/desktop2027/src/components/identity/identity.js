@@ -15,7 +15,7 @@ export async function loadIdentityManifest(url = './identity/manifest.json') {
     const r = await fetch(url);
     if (!r.ok) return manifest;
     const j = await r.json();
-    if (j && typeof j === 'object' && j.franchises && typeof j.franchises === 'object') manifest = { version: Number(j.version) || 0, franchises: j.franchises };
+    if (j && typeof j === 'object' && j.franchises && typeof j.franchises === 'object') manifest = { version: Number.isInteger(j.version) ? j.version : 0, franchises: j.franchises };
   } catch { /* no manifest: initials everywhere */ }
   return manifest;
 }
