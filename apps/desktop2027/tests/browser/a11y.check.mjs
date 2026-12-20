@@ -78,3 +78,17 @@ for (const theme of THEMES) test('axe: Front Office detail and cap plan in '+the
     assert.deepEqual(p.errors,[]);
   } finally { await p.close(); }
 });
+
+for(const theme of THEMES)test('axe: Players sections and profile in '+theme,{skip},async()=>{
+  const p=await openPage(browser,{route:'players',theme});
+  try{
+    await p.page.locator('#players-region .fo-player').first().click();
+    let v=await runAxe(p.page,tools.axeSource);assert.equal(v.length,0,fmt(v));
+    await p.page.keyboard.press('Escape');
+    for(const section of ['Compare','Watchlist','Injuries']){
+      await p.page.getByRole('button',{name:section,exact:true}).click();
+      v=await runAxe(p.page,tools.axeSource);assert.equal(v.length,0,fmt(v));
+    }
+    assert.deepEqual(p.errors,[]);
+  }finally{await p.close();}
+});
