@@ -106,12 +106,14 @@ const headerHandlers = {
   onMore: (btn) => {
     if (pop.isOpen('more')) return pop.close(true);
     const go = (hash) => ({ href: hash, onSelect: closeAfterNav });
-    pop.open('more', Menu({ title: 'More', items: [...UTILITIES.map((u) => ({ label: u.label, ...go('#/' + u.id) })), 'sep', { label: 'Settings', ...go('#/settings') }, { label: 'My reports', ...go('#/reports') }, { label: 'Components', ...go('#/library') }, { label: 'Phase list', ...go('#/phases') }] }), btn, { label: 'More menu' });
+    const folded = UTILITIES.filter((u) => btn.closest('header').classList.contains(u.fold));
+    if (!folded.length) return;
+    pop.open('more', Menu({ title: 'More', items: folded.map((u) => ({ label: u.label, ...go('#/' + u.id) })) }), btn, { label: 'More menu' });
   },
   onAccount: (btn) => {
     if (pop.isOpen('acct')) return pop.close(true);
     const f = S.franchise();
-    pop.open('acct', Menu({ title: `${f.name} (simulated)`, items: [{ label: 'Change franchise', hint: 'simulated', onSelect: () => { pop.close(false); openFranchisePicker(btn); } }, { label: 'Settings', href: '#/settings', onSelect: closeAfterNav }, { label: 'My reports', href: '#/reports', onSelect: closeAfterNav }, 'sep', { label: 'Report an issue', onSelect: () => { pop.close(false); reportIssue(btn); } }, { label: 'Sign out', disabled: true, hint: 'no sign-in in this build' }] }), btn, { label: 'Account menu' });
+    pop.open('acct', Menu({ title: `${f.name} (simulated)`, items: [{ label: 'Change franchise', hint: 'simulated', onSelect: () => { pop.close(false); openFranchisePicker(btn); } }, { label: 'Settings', href: '#/settings', onSelect: closeAfterNav }, { label: 'My reports', href: '#/reports', onSelect: closeAfterNav }, 'sep', { label: 'Report an issue', onSelect: () => { pop.close(false); reportIssue(btn); } }, { label: 'Classic MFL', disabled: true, hint: 'not connected' }, { label: 'Sign out', disabled: true, hint: 'no sign-in in this build' }] }), btn, { label: 'Account menu' });
   },
   onSearch: (btn) => openSearch(btn),
 };
