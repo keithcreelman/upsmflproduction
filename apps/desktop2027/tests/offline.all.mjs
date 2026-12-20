@@ -15,3 +15,4 @@ import './players.check.mjs';
 import './statistics.check.mjs';
 import './market.check.mjs';
 import './game_day.check.mjs';
+import './rookie_draft.check.mjs';
