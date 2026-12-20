@@ -24,8 +24,8 @@ export function plannedScreen(id, title, destination) {
 export const notFound = defineScreen({ id: 'not-found', title: 'Page not found', tier: 'simulated', render: () => Page(PageTitle('Page not found'), StatePanel({ kind: 'error', title: 'That address does not match a page in this build.', action: h('a', { class: 'ubtn', href: '#/home' }, 'Go to Home') })) });
 
 export const phasesScreen = defineScreen({ id: 'phases', title: 'Phase list', tier: 'simulated', render: () => Page(PageTitle('Phase list', 'Milestones M0 to M6'),
-  Note('Each phase ships as a draft you can open on a phone. M0 and M1 are available. M2 and M3 are in progress, with sample Front Office and Players views.'),
-  h('ol', { class: 'ulist phases' }, PHASES.map((p) => h('li', null, h('span', null, h('b', null, `${p.id} · ${p.name}`), h('small', null, p.note)), Label({ family: 'data', value: p.built ? 'sample' : 'notAvailable', text: p.built ? 'In this build' : ['M2','M3'].includes(p.id) ? 'In progress' : 'Not built yet' })))),
+  Note('Each phase ships as a draft you can open on a phone. M0 and M1 are available. M2 through M4 are in progress, with sample Front Office, Players and Statistics views.'),
+  h('ol', { class: 'ulist phases' }, PHASES.map((p) => h('li', null, h('span', null, h('b', null, `${p.id} · ${p.name}`), h('small', null, p.note)), Label({ family: 'data', value: p.built ? 'sample' : 'notAvailable', text: p.built ? 'In this build' : ['M2','M3','M4'].includes(p.id) ? 'In progress' : 'Not built yet' })))),
   Note('Estimates are not shown here: they are a judgment, to be re-set after M0 with measured velocity.')) });
 
 export const settingsScreen = defineScreen({ id: 'settings', title: 'Settings', tier: 'simulated', render(ctx) {
@@ -43,7 +43,7 @@ export const settingsScreen = defineScreen({ id: 'settings', title: 'Settings', 
       h('label', { for: 'set-fr' }, 'Viewing as ', (() => { const s = h('select', { id: 'set-fr', class: 'field', 'data-no-record': '', on: { change: (e) => actions.setFranchise(e.target.value) } }, SIM_FRANCHISES.map((f) => h('option', { value: f.id }, f.name))); s.value = state.franchiseId; return s; })()),
       h('label', { for: 'set-sc' }, 'Scenario ', (() => { const s = h('select', { id: 'set-sc', class: 'field', 'data-no-record': '', on: { change: (e) => actions.setScenario(e.target.value) } }, SCENARIOS.map((x) => h('option', { value: x.id }, x.label))); s.value = state.scenarioId; return s; })())] }),
     Card({ id: 'set-local', title: 'Work kept on this device', children: [local.length ? h('ul', { class: 'ulist' }, local.map((k) => h('li', null, h('span', null, k)))) : Note('Nothing is stored yet.'),
-      Note('Preferences, Home layout, dismissed updates, sample watchlists, report drafts and saved reports live in this browser only. Clearing the browser removes them.'),
+      Note('Preferences, Home layout, dismissed updates, sample watchlists, saved Statistics filters, report drafts and saved reports live in this browser only. Clearing the browser removes them.'),
       Button({ label: 'Clear everything kept here', onClick: () => actions.clearAllLocal() })] }));
 } });
 
