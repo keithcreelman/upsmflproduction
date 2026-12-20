@@ -2,7 +2,7 @@
 export const PHASES = Object.freeze([
   { id: 'M0', name: 'Foundation, including private hosting', built: true, areas: [], note: 'Tokens, fonts, formats, components, data tiers, report an issue, regression tests.' },
   { id: 'M1', name: 'Shell and Home', built: true, areas: ['Home'], note: 'Header, navigation, Alerts, Home on simulated data.' },
-  { id: 'M2', name: 'Front Office (read-only and simulated flows)', built: false, areas: ['Front Office'], note: '' },
+  { id: 'M2', name: 'Front Office (read-only and simulated flows)', built: false, areas: ['Front Office'], note: 'In progress: Roster & Contracts and a sample Cap Plan are available; other sections remain pending.' },
   { id: 'M3', name: 'Players', built: false, areas: ['Players'], note: '' },
   { id: 'M4', name: 'Statistics', built: false, areas: ['Statistics'], note: '' },
   { id: 'M5', name: 'Market (views only)', built: false, areas: ['Market'], note: '' },
