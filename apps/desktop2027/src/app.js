@@ -25,14 +25,15 @@ import { headerCount } from './data/alerts_service.js';
 import { routeOf } from './components/header/header.js';
 import { openReport } from './feedback/feedback.js';
 import { captureContext, loadQueue, exportQueueText, clearQueue } from './feedback/report.js';
+import { frontOfficeScreen } from './screens/front_office.js';
 import { homeScreen } from './screens/home.js';
 import { settingsScreen, reportsScreen, phasesScreen, buildScreen, notFound, plannedScreen } from './screens/others.js';
 import { libraryScreen } from './screens/library.js';
 import { plural } from './format/index.js';
 
 const state = S.state;
-const PLANNED = DESTINATIONS.filter((d) => d !== 'Home');
-[homeScreen, settingsScreen, reportsScreen, phasesScreen, buildScreen, libraryScreen, notFound,
+const PLANNED = DESTINATIONS.filter((d) => d !== 'Home' && d !== 'Front Office');
+[homeScreen, frontOfficeScreen, settingsScreen, reportsScreen, phasesScreen, buildScreen, libraryScreen, notFound,
   ...PLANNED.map((d) => plannedScreen(routeOf(d), d, d)),
   ...UTILITIES.map((u) => plannedScreen(u.id, u.label, null))].forEach(register);
 const AREA_LINKS = [...DESTINATIONS.map((d) => ({ label: d, href: '#/' + routeOf(d) })), ...UTILITIES.map((u) => ({ label: u.label, href: '#/' + u.id })),
