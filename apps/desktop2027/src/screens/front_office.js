@@ -9,14 +9,10 @@ import { openDialog } from '../components/dialog/dialog.js';
 import { homeFixtures } from '../data/sim_scenarios.js';
 import { YEARS, SAMPLE_ROSTER_MAX, sampleRoster, rosterSummary, salaryCommitments, filterRoster } from '../data/sim_roster.js';
 
+import { ACTION_TYPES, REHEARSAL_CASES, sampleOfficeRecords, filterOfficeRecords, sampleSubtotal, createRehearsal } from '../data/sim_front_office.js';
+
 const areas = ['Roster & Contracts','Cap Plan','Contract Actions','Draft Picks','Adjustments & Penalties','Activity & History'];
 const tabsByFranchise = new Map();
-const pending = {
-  'Contract Actions': 'Contract execution, financial and roster validation, and recovery are not available in this drop. No transaction is sent.',
-  'Draft Picks': 'Draft-pick inventory and traded-pick history are not in this drop.',
-  'Adjustments & Penalties': 'Penalty calculations, cap relief and adjustments are not available in this drop. Unknown amounts are not zero.',
-  'Activity & History': 'Transaction history and audit records are not in this drop.'
-};
 const field = (label, id, options, onChange) => h('label', { class: 'fo-field', for: id }, label,
   h('select', { id, class: 'field', on: { change: e => onChange(e.target.value) } }, options.map(([value, text]) => h('option', { value }, text))));
 const money = value => Money({ value });
@@ -28,6 +24,7 @@ const rosterDetails = (row, opener) => openDialog({ title: row.name + ' · contr
   actions: [{label:'Close',variant:'pri'}] });
 
 export const frontOfficeScreen = defineScreen({ id:'front-office', title:'Front Office', destination:'Front Office', tier: 'simulated', render: ({franchise}) => {
+  const records = sampleOfficeRecords(franchise.id);
   const rows = sampleRoster(franchise.id), counts = rosterSummary(rows), cap = homeFixtures(franchise.id).snapshot.cap;
   let active = tabsByFranchise.get(franchise.id) || areas[0];
   const panel = h('section', { id:'fo-panel', 'aria-labelledby':'fo-panel-title', class:'fo-panel' });
@@ -50,6 +47,7 @@ export const frontOfficeScreen = defineScreen({ id:'front-office', title:'Front 
         {key:'name',label:'Player',id0:true,sortable:true,render:r=>h('button',{class:'fo-player ubtn', type:'button',on:{click:e=>rosterDetails(r,e.currentTarget)}},r.name)},
         {key:'pos',label:'Pos',sortable:true, render:r=>PositionChip(r.pos)},
         {key:'salary',label:String(YEARS[0])+' salary',num:true,sortable:true,sortValue:r=>r.salaries[0],render:r=>money(r.salaries[0])},
+        ...YEARS.slice(1).map((year,i)=>({key:'salary'+year,label:year+' salary',num:true,sortable:true,sortValue:r=>r.salaries[i+1],render:r=>r.end<year?'No contract':money(r.salaries[i+1])})),
         {key:'end',label:'Final year',sortable:true,num:true},
         {key:'years',label:'Years left',sortable:true,num:true,sortValue:r=>r.end-YEARS[0]+1,render:r=>r.end-YEARS[0]+1},
         {key:'cut',label:'If cut now',num:true,render:r=>money(r.cut)},
@@ -78,9 +76,101 @@ export const frontOfficeScreen = defineScreen({ id:'front-office', title:'Front 
       ],rows:YEARS.map(year=>({year,salaries:salaryCommitments(rows,year)}))}),
       Note('The provisional cap-room example matches Home; it is not derived from the incomplete salary-only illustration.')];
   }
+  function recordDetails(title, detail, opener) {
+    openDialog({title,returnFocus:opener,body:[Note('Simulated record'),h('p',null,detail)],actions:[{label:'Close',variant:'pri'}]});
+  }
+  function picks() {
+    let yr=String(YEARS[1]), state='all';
+    const output=h('div',{class:'fo-results'});
+    const count=h('p',{role:'status',class:'muted'});
+    function refresh(){
+      const visible=filterOfficeRecords(filterOfficeRecords(records.picks,'year',yr),'status',state);
+      count.textContent=visible.length+' sample picks';
+      output.replaceChildren(visible.length?DataTable({caption:'Sample draft picks',columns:[
+        {key:'round',label:'Round',id0:true,num:true,sortable:true},
+        {key:'original',label:'Original franchise',sortable:true},
+        {key:'status',label:'Status',sortable:true},
+        {key:'slot',label:'Draft position'},
+        {key:'detail',label:'Details',render:r=>Button({label:'View pick',onClick:e=>recordDetails(r.year+' · Round '+r.round,r.detail,e.currentTarget)})}
+      ],rows:visible}):Note('No picks match these filters.'));
+    }
+    const season=field('Draft year','fo-pick-year',YEARS.slice(1).map(y=>[String(y),String(y)]),v=>{yr=v;refresh();});
+    const states=field('Status','fo-pick-status',[['all','All statuses'],...['Owned','Acquired','Forfeited'].map(v=>[v,v])],v=>{state=v;refresh();});
+    refresh();return [Note('Sample inventory for this franchise. No projected position is treated as official.'),h('div',{class:'fo-controls'},season,states),count,output];
+  }
+  function adjustments() {
+    const output=h('div',{class:'fo-results'});
+    const total=h('p',{role:'status'});
+    function refresh(year){
+      const filtered=filterOfficeRecords(records.adjustments,'year',year);
+      const sub=sampleSubtotal(filtered);
+      total.replaceChildren('Known sample subtotal: ',money(sub.total),' · ',sub.known,' of ',sub.count,' amounts known. Complete ledger total: ',money(null));
+      output.replaceChildren(filtered.length?DataTable({caption:'Sample adjustments and penalties',columns:[
+        {key:'year',label:'Season',id0:true,num:true,sortable:true},
+        {key:'type',label:'Category',sortable:true},
+        {key:'player',label:'Player'},
+        {key:'amount',label:'Amount',num:true,sortable:true,render:r=>money(r.amount)},
+        {key:'state',label:'Status'},
+        {key:'detail',label:'Source',render:r=>Button({label:'View entry',onClick:e=>recordDetails(r.type,r.detail,e.currentTarget)})}
+      ],rows:filtered}):Note('No sample entries for this season. This is not proof of zero adjustments.'));
+    }
+    refresh('all');return [Note('Illustrative ledger only. Values are not added to the provisional cap figure.'),h('div',{class:'fo-controls'},field('Season','fo-ledger-year',[['all','All seasons'],...YEARS.map(y=>[String(y),String(y)])],refresh)),total,output];
+  }
+  function history() {
+    const output=h('div',{class:'fo-results'});
+    const count=h('p',{role:'status',class:'muted'});
+    function refresh(category){
+      const filtered=filterOfficeRecords(records.activity,'category',category);
+      count.textContent=filtered.length+' sample records';
+      output.replaceChildren(filtered.length?DataTable({caption:'Sample activity and history',columns:[
+        {key:'id',label:'Reference',id0:true},
+        {key:'category',label:'Category',sortable:true},
+        {key:'text',label:'Activity'},
+        {key:'year',label:'Affected season',num:true,sortable:true},
+        {key:'state',label:'Status'},
+        {key:'detail',label:'Details',render:r=>Button({label:'View record',onClick:e=>recordDetails(r.text,r.detail,e.currentTarget)})}
+      ],rows:filtered}):Note('No sample records match.'));
+    }
+    refresh('all');return [Note('Only the selected sample franchise’s activity is shown. There are no real owner rulings or transaction records here.'),h('div',{class:'fo-controls'},field('Activity filter','fo-activity-filter',[['all','All activity'],...['Contracts','Trades','Rulings'].map(x=>[x,x])],refresh)),count,output];
+  }
+  function contractActions() {
+    const selection=h('div',{class:'fo-controls'});
+    let player=rows[0], action=ACTION_TYPES[0];
+    const choice=field('Player','fo-action-player',rows.map(r=>[String(r.id),r.name+' · '+r.pos]),v=>{player=rows.find(r=>String(r.id)===v);});
+    const type=field('Action','fo-action-type',ACTION_TYPES.map(a=>[a,a]),v=>{action=v;});
+    selection.append(choice,type,Button({label:'Preview action',variant:'pri',onClick:e=>{
+      openDialog({title:action+' · '+player.name,returnFocus:e.currentTarget,size:'large',body:[
+        Note('Sample preview only. Eligibility, price and roster rules must be validated before any real or test transaction.'),
+        DataTable({caption:'Current salary and unavailable proposed salary',columns:[{key:'year',label:'Season',id0:true},{key:'current',label:'Current salary',num:true,render:r=>r.current===null?'No contract':money(r.current)},{key:'after',label:'Proposed salary',num:true,render:()=>money(null)}],rows:YEARS.map((year,i)=>({year,current:player.salaries[i]}))}),
+        h('p',null,'Cap impact: ',money(null)),h('p',{class:'state not-available'},'Not available · action validation pending'),
+        Note('No submission is available for this player. The response rehearsal below is separate from the sample roster.')
+      ],actions:[{label:'Close',variant:'pri'}]});
+    }}));
+    let exercise=null,caseId=REHEARSAL_CASES[0].id;
+    const result=h('div',{class:'fo-rehearsal'});
+    const status=h('p',{role:'status'},'Ready · no sample request submitted.');
+    const controls=h('div',{class:'fo-controls'});
+    const submit=Button({label:'Start response rehearsal',variant:'pri',onClick:e=>{
+      if(exercise)return;
+      openDialog({title:'Confirm simulated response rehearsal',returnFocus:e.currentTarget,onClose:()=>{if(exercise)(check.disabled?reset:check).focus();},body:Note('This rehearses an invented response only. No roster, cap, history or league record changes.'),actions:[
+        {label:'Cancel'},{label:'Run simulation',variant:'pri',onClick:()=>{exercise=createRehearsal(caseId);exercise.submit();renderResult();}}
+      ]});
+    }});
+    const check=Button({label:'Check submission status',onClick:()=>{if(exercise){exercise.check();renderResult();reset.focus();}}});
+    const reset=Button({label:'Reset rehearsal',onClick:()=>{exercise=null;renderResult();submit.focus();}});
+    function renderResult(){
+      status.textContent=exercise?'Sample response: '+exercise.status+' · no league submission.':'Ready · no sample request submitted.';
+      submit.disabled=Boolean(exercise);check.disabled=!exercise||exercise.status!=='Not confirmed';reset.disabled=!exercise;
+      result.querySelector('select').disabled=Boolean(exercise);
+    }
+    controls.append(field('Response scenario','fo-response-case',REHEARSAL_CASES.map(x=>[x.id,x.label]),v=>{caseId=v;}),submit,check,reset);
+    result.append(h('h3',null,'Response rehearsal'),Note('Try confirmed, unconfirmed or rejected responses. An unconfirmed response is checked, never resubmitted.'),controls,status);
+    renderResult();
+    return [Note('Choose an action and review a sample salary schedule. Execution requires a validated quote, eligibility and an authorized test connection.'),selection,result];
+  }
   function draw() {
     panel.replaceChildren(h('h2',{id:'fo-panel-title'},active),
-      ...(active === areas[0] ? roster() : active===areas[1] ? plan() : [h('p',{class:'state not-available'},'Not built yet'),Note(pending[active])]));
+      ...({[areas[0]]:roster,[areas[1]]:plan,[areas[2]]:contractActions,[areas[3]]:picks,[areas[4]]:adjustments,[areas[5]]:history}[active]()));
   }
   draw();
   return Page(PageTitle('Front Office',franchise.name+' · Sample'),h('div',{class:'fo-summary'},
