@@ -1,0 +1,16 @@
+/* UPS Desktop 2.0 · Home layout. Tokens only (GC-1). */
+.hsections { display: flex; flex-direction: column; gap: var(--ups-density-section-gap); margin-top: var(--ups-space-6); }
+.hsec > h2 { font-family: var(--ups-font-display); font-size: var(--ups-display-franchise-line); font-weight: var(--ups-weight-bold); margin: 0 0 var(--ups-space-4); line-height: var(--ups-lh-heading); }
+.hsec .upn { width: 100%; max-width: var(--ups-alerts-panel-width); box-shadow: none; }
+.hsim { display: flex; flex-wrap: wrap; gap: var(--ups-space-4); align-items: center; margin-top: var(--ups-space-5); font-size: var(--ups-size-small); }
+.hmatch { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ups-space-4) var(--ups-space-6); }
+.hlead h3 { margin: var(--ups-space-3) 0; }
+.hsub { border-top: var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); padding-top: var(--ups-space-4); }
+.hsub p { margin: var(--ups-space-2) 0; }
+.hsub .sec-h { margin: 0 0 var(--ups-space-3); }
+.ulink { font-weight: var(--ups-weight-semibold); text-decoration: underline; }
+.lrow { display: flex; flex-wrap: wrap; gap: var(--ups-space-4) var(--ups-space-6); align-items: center; }
+.licon { display: inline-flex; gap: var(--ups-space-2); align-items: center; font-size: var(--ups-size-small); }
+.srow { display: flex; flex-wrap: wrap; gap: var(--ups-space-4); align-items: center; }
+.slabel { min-width: calc(var(--ups-space-11) * 2); font-weight: var(--ups-weight-semibold); }
+.phases { max-width: var(--ups-reading-measure); }

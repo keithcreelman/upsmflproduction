@@ -1,0 +1,10 @@
+/* UPS Desktop 2.0 · application frame. Tokens only (GC-1). */
+#ups-header { position: relative; }
+#ups-main { min-height: 60vh; }
+#ups-main:focus, #ups-h1:focus { outline: none; }
+#ups-h1:focus-visible { outline: var(--ups-focus-width) solid var(--ups-color-border-focus); outline-offset: var(--ups-focus-offset); }
+.uscrim-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ups-space-3); }
+.uradio { display: flex; align-items: center; gap: var(--ups-space-4); min-height: var(--ups-density-control-height); }
+.uradio input { width: var(--ups-space-6); height: var(--ups-space-6); }
+.usearch-hit { display: block; padding: var(--ups-space-3) 0; }
+noscript .pg { padding: var(--ups-space-8); }

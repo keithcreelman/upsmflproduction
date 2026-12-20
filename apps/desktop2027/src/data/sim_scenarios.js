@@ -32,26 +32,27 @@ const okChecks = [
   { id: 'deadlines', name: 'Contract deadlines', ok: true, note: 'none due in the next 7 days' },
 ];
 
-/** Each scenario drives the shell (markers), the Alerts service, the Home spotlight and the editorial lead rule inputs. */
+/** `lead` feeds the editorial lead rule: liveWithinHours = hours until the nearest live game, draft clock or auction closing (0 = happening now, null = none).
+ *  Each scenario drives the shell (markers), the Alerts service, the Home spotlight and the editorial lead rule inputs. */
 export const SCENARIOS = Object.freeze([
   { id: 'week', label: 'Regular season, Week 13', blurb: 'A matchup week with two required actions and two updates.',
     markers: { 'Game Day': ['live'] }, spotlight: 'matchup', events: [lineup, lineupDup, roster, injury, injuryDup, outbid], checkFailsFirst: false,
     lead: { issueAgeHours: 20, nextDueHours: 1.5, liveWithinHours: 0 } },
   { id: 'deadline', label: 'Contract deadline day', blurb: 'A deadline within 24 hours; Market and Front Office show Deadline today.',
     markers: { Market: ['dl'], 'Front Office': ['dl'] }, spotlight: 'deadline', events: [contract, injury], checkFailsFirst: false,
-    lead: { issueAgeHours: 20, nextDueHours: 20, liveWithinHours: 0 } },
+    lead: { issueAgeHours: 20, nextDueHours: 20, liveWithinHours: null } },
   { id: 'draft', label: 'Rookie Draft live', blurb: 'You are on the clock. The editorial lead rule cannot apply during a live event.',
     markers: { 'Rookie Draft': ['otc'] }, spotlight: 'live', events: [otc], checkFailsFirst: false,
-    lead: { issueAgeHours: 20, nextDueHours: 0.1, liveWithinHours: 0.1 } },
+    lead: { issueAgeHours: 20, nextDueHours: 0.1, liveWithinHours: 0 } },
   { id: 'quiet', label: 'Quiet day', blurb: 'No required actions, one update, and a fresh issue: the editorial lead rule holds.',
     markers: {}, spotlight: 'matchup', events: [outbid], checkFailsFirst: false,
-    lead: { issueAgeHours: 20, nextDueHours: 100, liveWithinHours: 0 } },
+    lead: { issueAgeHours: 20, nextDueHours: 100, liveWithinHours: null } },
   { id: 'clear', label: 'All clear', blurb: 'Every check ran; nothing is required and there are no updates.',
     markers: {}, spotlight: 'matchup', events: [], checkFailsFirst: false,
-    lead: { issueAgeHours: 80, nextDueHours: 100, liveWithinHours: 0 } },
+    lead: { issueAgeHours: 80, nextDueHours: 100, liveWithinHours: null } },
   { id: 'unavailable', label: 'A check could not run', blurb: 'The roster check cannot run. Alerts never say "No alerts" then.',
     markers: {}, spotlight: 'matchup', events: [injury], checkFailsFirst: true,
-    lead: { issueAgeHours: 80, nextDueHours: 100, liveWithinHours: 0 } },
+    lead: { issueAgeHours: 80, nextDueHours: 100, liveWithinHours: null } },
 ]);
 export const DEFAULT_SCENARIO = 'week';
 export const scenarioById = (id) => SCENARIOS.find((s) => s.id === id) || SCENARIOS.find((s) => s.id === DEFAULT_SCENARIO);
