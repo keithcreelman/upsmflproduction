@@ -1,0 +1,10 @@
+/* Front Office workspace: existing tokens and shared table, controls, and dialogs. */
+.fo-summary { display:flex; flex-wrap:wrap; gap:var(--ups-space-6) var(--ups-space-11); margin:var(--ups-space-6) 0; padding:var(--ups-space-5) 0; border-bottom:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); }
+.fo-number { font-size:var(--ups-size-body); font-weight:var(--ups-weight-bold); }
+.fo-nav,.fo-controls { display:flex; flex-wrap:wrap; align-items:end; gap:var(--ups-space-3); margin:var(--ups-space-5) 0; }
+.fo-nav button[aria-current="page"] { border-color:var(--ups-color-accent-interactive); font-weight:var(--ups-weight-bold); text-decoration:underline; }
+.fo-panel { min-width:0; margin-top:var(--ups-space-5); }
+.fo-field { display:flex; flex-direction:column; gap:var(--ups-space-2); max-width:100%; }
+.fo-field .field { box-sizing:border-box; max-width:100%; }
+.fo-player { text-align:left; }
+.fo-results { min-width:0; }
