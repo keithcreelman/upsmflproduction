@@ -1,0 +1,132 @@
+/* UPS Desktop 2.0 · Base, layout and shared primitives. Adapted from the Gate 1C design system (tokens 0.1.4). Every color, size, space, radius, border and width is a var(--ups-*) token (GC-1).
+   Literal values allowed: 0, 100%, 1 (flex multipliers), ch counts for measures. tests/no_hardcoded.test.mjs enforces this. */
+/* ---------- base ---------- */
+html { background: var(--ups-color-surface-page); }
+body {
+  margin: 0; background: var(--ups-color-surface-page); color: var(--ups-color-text-primary);
+  font-family: var(--ups-font-body); font-size: var(--ups-size-body); line-height: var(--ups-lh-body);
+  font-variant-numeric: var(--ups-font-numeric);
+}
+a { color: var(--ups-color-accent-interactive); text-decoration: none; }
+a:hover { text-decoration: underline; }
+:focus-visible { outline: var(--ups-focus-width) solid var(--ups-color-border-focus); outline-offset: var(--ups-focus-offset); }
+.sr-only { position: absolute; width: var(--ups-border-width-hairline); height: var(--ups-border-width-hairline); overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.num { text-align: right; font-variant-numeric: var(--ups-font-numeric); white-space: nowrap; }
+.muted { color: var(--ups-color-text-secondary); }
+.faint { color: var(--ups-color-text-tertiary); }
+.cap { font-size: var(--ups-size-caption); }
+.small { font-size: var(--ups-size-small); }
+.micro { font-size: var(--ups-size-micro); }
+.strong { font-weight: var(--ups-weight-semibold); }
+
+/* ---------- shared primitives used by the components ---------- */
+.state { display: inline-flex; align-items: center; gap: var(--ups-space-2); font-size: var(--ups-size-micro); font-weight: var(--ups-weight-semibold);
+  line-height: var(--ups-lh-label); padding: 0 var(--ups-space-3); border-radius: var(--ups-radius-control);
+  border: var(--ups-border-width-hairline) solid currentColor; white-space: nowrap; }
+.state.actual { color: var(--ups-color-data-state-actual); }
+.state.sample { color: var(--ups-color-data-state-sample); }
+.state.replay { color: var(--ups-color-data-state-replay); border-color: var(--ups-color-border-control); } /* CV-1: the outline is a second cue, so it meets 3:1 */
+.state.provisional, .state.projected { color: var(--ups-color-data-state-provisional); }
+.state.not-verified { color: var(--ups-color-data-state-not-verified); border-style: dashed; }
+.state.not-available { color: var(--ups-color-data-state-not-available); border-style: dotted; }
+.state.confirmed { color: var(--ups-color-data-state-actual); }
+.state.estimate { color: var(--ups-color-data-state-estimate); }
+.state.stale { color: var(--ups-color-data-state-stale); border-style: dashed; }
+.state.error { color: var(--ups-color-status-danger); }
+.stamp { font-size: var(--ups-size-caption); color: var(--ups-color-text-secondary); }
+
+.field { font: inherit; font-size: var(--ups-size-small); height: var(--ups-density-control-height); padding: 0 var(--ups-space-4);
+  border: var(--ups-border-width-hairline) solid var(--ups-color-border-control); border-radius: var(--ups-radius-control);
+  background: var(--ups-color-surface-sunken); color: var(--ups-color-text-primary); min-width: var(--ups-table-field-min); }
+.field::placeholder { color: var(--ups-color-text-tertiary); }
+
+/* Position chip (tokens: --ups-pos-chip-*, position groups) */
+.pos { display: inline-flex; align-items: center; justify-content: center; min-width: var(--ups-pos-chip-min-width); height: var(--ups-pos-chip-height);
+  padding: 0 var(--ups-pos-chip-padding-x); font-size: var(--ups-pos-chip-font-size); font-weight: var(--ups-pos-chip-font-weight);
+  border-radius: var(--ups-pos-chip-radius); border: var(--ups-border-width-hairline) solid var(--pos-border); background: var(--pos-bg); color: var(--pos-fg);
+  box-sizing: border-box; line-height: 1; }
+.pos.qb { --pos-bg: var(--ups-pos-qb-bg); --pos-fg: var(--ups-pos-qb-fg); --pos-border: var(--ups-pos-qb-border); }
+.pos.rb { --pos-bg: var(--ups-pos-rb-bg); --pos-fg: var(--ups-pos-rb-fg); --pos-border: var(--ups-pos-rb-border); }
+.pos.wr { --pos-bg: var(--ups-pos-wr-bg); --pos-fg: var(--ups-pos-wr-fg); --pos-border: var(--ups-pos-wr-border); }
+.pos.te { --pos-bg: var(--ups-pos-te-bg); --pos-fg: var(--ups-pos-te-fg); --pos-border: var(--ups-pos-te-border); }
+.pos.idp { --pos-bg: var(--ups-pos-idp-bg); --pos-fg: var(--ups-pos-idp-fg); --pos-border: var(--ups-pos-idp-border); }
+.pos.neutral { --pos-bg: var(--ups-pos-neutral-bg); --pos-fg: var(--ups-pos-neutral-fg); --pos-border: var(--ups-pos-neutral-border); }
+
+/* Skeleton (loading) — no shimmer animation; static blocks plus a text label (reduced-motion safe) */
+.skel { display: inline-block; height: var(--ups-size-caption); background: var(--ups-color-state-loading-fill); border-radius: var(--ups-radius-control); vertical-align: middle; }
+
+/* State message (empty / stale / unavailable / error / success) */
+.msg { display: flex; gap: var(--ups-space-4); align-items: flex-start; flex-wrap: wrap; padding: var(--ups-space-5) var(--ups-space-6);
+  border: var(--ups-border-width-hairline) solid var(--ups-color-border-strong); border-left-width: var(--ups-border-width-indicator);
+  border-radius: var(--ups-radius-container); background: var(--ups-color-surface-raised); font-size: var(--ups-size-small); }
+.msg .msg-body { flex: 1 1 30ch; min-width: 0; }
+.msg .msg-title { font-weight: var(--ups-weight-semibold); }
+.msg.empty { border-left-color: var(--ups-color-border-control); }
+.msg.stale { border-left-color: var(--ups-color-status-warning); border-left-style: dashed; background: var(--ups-color-status-warning-surface); }
+.msg.unavailable { border-left-color: var(--ups-color-data-state-not-available); border-left-style: dotted; }
+.msg.error { border-left-color: var(--ups-color-status-danger); background: var(--ups-color-status-danger-surface); }
+.msg.success { border-left-color: var(--ups-color-status-success); background: var(--ups-color-status-success-surface); }
+.msg.loading { border-left-color: var(--ups-color-status-info); background: var(--ups-color-status-info-surface); }
+
+/* ---------- dark band (Live Event; dark in every theme) ---------- */
+.ondark { background: var(--ups-color-surface-header); color: var(--ups-color-text-header-primary); }
+.ondark .muted { color: var(--ups-color-text-header-secondary); }
+.ondark .faint { color: var(--ups-color-text-header-tertiary); }
+.ondark .slot.initials { color: var(--ups-color-text-header-secondary); border-color: var(--ups-color-border-header-control); }
+.ondark a { color: var(--ups-color-text-header-primary); }
+/* Data-state chips on the dark band: no on-header data-state tokens exist, so header text tokens are used (gap listed) */
+.ondark .state { color: var(--ups-color-text-header-secondary); border-color: var(--ups-color-border-header-control); }
+.ondark .state.actual, .ondark .state.confirmed { color: var(--ups-color-data-state-on-band-actual); border-color: currentColor; }
+.ondark .state.replay { color: var(--ups-color-data-state-on-band-replay); }
+.ondark .state.not-verified { color: var(--ups-color-data-state-on-band-not-verified); border-color: currentColor; }
+.ondark .state.stale { color: var(--ups-color-data-state-on-band-stale); border-color: currentColor; }
+.ondark .state.estimate { color: var(--ups-color-data-state-on-band-estimate); border-color: currentColor; }
+.ondark .state.sample { color: var(--ups-color-data-state-on-band-sample); border-color: currentColor; }
+.ondark .state.provisional, .ondark .state.projected { color: var(--ups-color-data-state-on-band-provisional); border-color: currentColor; }
+.ondark .state.not-available { color: var(--ups-color-data-state-on-band-not-available); }
+
+/* ---------- page layout ---------- */
+.pg { padding: var(--ups-space-8) var(--ups-column-margin) var(--ups-space-11); }
+.pg-title { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: var(--ups-space-3) var(--ups-space-6); }
+.pg-title h1 { font-family: var(--ups-font-display); font-size: var(--ups-display-page-title); font-weight: var(--ups-weight-bold); margin: 0; line-height: var(--ups-lh-heading); }
+.pg-title .sub { color: var(--ups-color-text-secondary); }
+.tabs { display: flex; gap: var(--ups-space-6); border-bottom: var(--ups-border-width-hairline) solid var(--ups-color-border-strong); margin: var(--ups-space-5) 0 var(--ups-space-6); flex-wrap: wrap; }
+.tabs a { color: var(--ups-color-text-secondary); padding: var(--ups-space-4) var(--ups-space-2); font-weight: var(--ups-weight-medium); }
+.tabs a[aria-current="page"] { color: var(--ups-color-text-primary); font-weight: var(--ups-weight-semibold); box-shadow: inset 0 calc(-1 * var(--ups-border-width-indicator)) 0 var(--ups-color-accent-brand-on-surface); }
+.fline { font-family: var(--ups-font-display); font-size: var(--ups-display-franchise-line); font-weight: var(--ups-weight-bold); line-height: var(--ups-lh-heading); }
+.sec { margin-top: var(--ups-density-section-gap); }
+.sec-h { font-size: var(--ups-size-caption); font-weight: var(--ups-weight-semibold); color: var(--ups-color-text-secondary); margin: 0 0 var(--ups-space-4); }
+.filters { display: flex; flex-wrap: wrap; gap: var(--ups-space-4); align-items: center; padding: var(--ups-space-4) 0; }
+.reading { max-width: var(--ups-reading-measure); }
+
+/* ---------- C1-Q4 wide-screen density (tokens layout.wide) ----------
+   Primary content keeps its natural width (tables sized to their columns); approved contextual content sits beside it
+   when the available width holds both minimums, and wraps underneath when it doesn't. Space decides, not a breakpoint. */
+.wide { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--ups-wide-gap); }
+.wide > .w-main { flex: 0 1 auto; width: min-content; min-width: 0; max-width: 100%; } /* as wide as its table; notes wrap under it */
+.wide > .w-ctx { flex: 1 1 var(--ups-wide-context-min); min-width: min(100%, var(--ups-wide-context-min)); max-width: var(--ups-wide-context-max); }
+.wide > .w-charts { flex: 1 1 var(--ups-wide-chart-column); min-width: min(100%, var(--ups-wide-chart-column)); display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--ups-wide-chart-column)), 1fr)); gap: var(--ups-space-9); align-items: start; }
+.w-panel { background: var(--ups-color-surface-raised); border: var(--ups-border-width-hairline) solid var(--ups-color-border-subtle);
+  border-radius: var(--ups-radius-container); padding: var(--ups-space-6); }
+.w-panel + .w-panel { margin-top: var(--ups-space-6); }
+.w-panel .sec-h { margin-top: 0; }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* Skip link: first in the Tab order; hidden until it receives keyboard focus (WCAG 2.4.1) */
+.uskip { position: fixed; left: var(--ups-gutter); top: var(--ups-space-2); z-index: calc(var(--ups-z-toast) + 1); padding: var(--ups-space-4) var(--ups-space-6);
+  background: var(--ups-color-surface-raised); color: var(--ups-color-text-primary); font-family: var(--ups-font-body); font-size: var(--ups-size-body);
+  font-weight: var(--ups-weight-semibold); border: var(--ups-border-width-hairline) solid var(--ups-color-border-control); border-radius: var(--ups-radius-control);
+  transform: translateY(-200%); }
+.uskip:focus { transform: none; outline: var(--ups-focus-width) solid var(--ups-color-border-focus); outline-offset: var(--ups-focus-offset); }
+/* Links inside running text are underlined, not told apart by color alone (WCAG 1.4.1) */
+.reading a, .msg-body a, .ulink-text { text-decoration: underline; }
+/* Focus inside a scrolling table stays clear of its sticky header row, total row and frozen identity column (WCAG 2.4.11) */
+.dt-scroll { scroll-padding: var(--ups-density-table-row-height) 0 var(--ups-density-table-row-height) var(--ups-table-frozen-lead-width); }
+
+@media print {
+  .dt-scroll, .dt-scroll.capped { overflow: visible; max-height: none; }
+  table.dt thead th, table.dt .id, table.dt .id0 { position: static; }
+  .capfig, figure, tr, .w-panel { break-inside: avoid; }
+}

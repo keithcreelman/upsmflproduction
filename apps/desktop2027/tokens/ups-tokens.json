@@ -1,0 +1,973 @@
+{
+  "name": "UPS design system tokens",
+  "version": "0.1.4",
+  "status": "Gate 1C phase 1 draft (design artifact, not production). Authorized by Keith 2026-12-19 (16_GATE1C_PROPOSAL §14).",
+  "consumers": [
+    "Desktop 2.0",
+    "Mobile 2.0 (only through its own approved change, C7)",
+    "Draft Night"
+  ],
+  "sources": {
+    "themeColors": "Reconciled Gate 1B studies, canonical .th-dark/.th-light/.th-hc blocks (identical in sh5, st5, ut5, pl5, rd5, lg5, mk5, gd5 and the later block in home_v5, fo5, au5)",
+    "header": "sh5/sh.css and p5fix/hdr.css (NV1, NV1-T, NV1-S)",
+    "positionColors": "Mobile 2.0 live commit 6180ab9d apps/mobile2027/src/styles.css, data-vib palettes (R12 T2, T-B2; R12 §6 item 2 makes Mobile the reference)",
+    "rulings": [
+      "R12 T1-T6",
+      "CR1-CR12",
+      "VD1-VD3",
+      "VD3-F",
+      "NV1, NV1-Q1..Q5, NV1-T, NV1-S",
+      "P5 §A.20 content width",
+      "XA-1..XA-9"
+    ],
+    "mobile2": "Mobile 2.0 = apps/mobile2027/src/styles.css at 6180ab9d (live 2.0 base), read only. Legacy site/m/app.css read only. Both unchanged."
+  },
+  "themes": {
+    "list": [
+      "dark",
+      "light",
+      "hc"
+    ],
+    "default": "match-device",
+    "rules": [
+      "Exactly three themes: Dark, Light, High Contrast (R11 UT3, R12 T1). No franchise or league themes (T4).",
+      "Match my device is the default choice and picks Light or Dark; it is not a fourth theme (T2).",
+      "High Contrast is dark-based: text >= 7:1, controls, icons and boundaries >= 3:1, never below Dark for any pair (T1).",
+      "The header (carbon band) stays dark in every theme (VD1 Broadcast; A.1 trade-off accepted)."
+    ]
+  },
+  "color": {
+    "dark": {
+      "surface": {
+        "page": "#0C111C",
+        "raised": "#111827",
+        "sunken": "#151D2D",
+        "chip": "#1B2335",
+        "selected": "#1A2747",
+        "header": "#06090F",
+        "headerField": "#151D2D",
+        "scrim": "rgba(0,0,0,0.50)",
+        "hover": "#172034",
+        "disabled": "#1B2335"
+      },
+      "text": {
+        "primary": "#F2F4F8",
+        "secondary": "#B3BBCC",
+        "tertiary": "#949EB3",
+        "onInteractive": "#07102A",
+        "onBrand": "#16181D",
+        "headerPrimary": "#FFFFFF",
+        "headerSecondary": "#B3BBCC",
+        "headerTertiary": "#949EB3",
+        "disabled": "#949EB3"
+      },
+      "border": {
+        "strong": "#2A3449",
+        "control": "#6B7A96",
+        "subtle": "#1B2335",
+        "header": "#1E2638",
+        "headerControl": "#6B7A96",
+        "focus": "#7FA2FF",
+        "headerFocus": "#C6FF00",
+        "disabled": "#2A3449"
+      },
+      "accent": {
+        "brand": "#C6FF00",
+        "brandOnSurface": "#C6FF00",
+        "interactive": "#7FA2FF",
+        "brandText": "#C6FF00"
+      },
+      "status": {
+        "success": "#3EDB8C",
+        "successSurface": "#0D3324",
+        "warning": "#FFC24A",
+        "danger": "#FF7A85",
+        "info": "#7FA2FF",
+        "liveBg": "#FF5B4F",
+        "liveFg": "#06090F",
+        "openFg": "#FF8A80",
+        "deadlineFg": "#FFC24A",
+        "headerDeadlineFg": "#FFD27A",
+        "headerDeadlineBorder": "#FFC24A",
+        "warningSurface": "#33270A",
+        "dangerSurface": "#3A1418",
+        "infoSurface": "#14213F",
+        "openFgOnSurface": "#FF8A80"
+      },
+      "dataState": {
+        "actual": "#3EDB8C",
+        "sample": "#FFC24A",
+        "replay": "#B3BBCC",
+        "provisional": "#FFC24A",
+        "notVerified": "#FFC24A",
+        "notAvailable": "#949EB3",
+        "stale": "#FFC24A",
+        "estimate": "#7FA2FF"
+      },
+      "alerts": {
+        "countBg": "#C8261A",
+        "countFg": "#FFFFFF",
+        "optionalCountBorder": "#B3BBCC",
+        "optionalCountFg": "#FFFFFF",
+        "pendingCountFg": "#949EB3",
+        "pendingCountBorder": "#6B7A96",
+        "panelTopRule": "#C6FF00"
+      },
+      "commissioner": {
+        "border": "#FFC24A",
+        "fg": "#FFD27A",
+        "countBg": "#2A1E00",
+        "countFg": "#FFD27A",
+        "activeBg": "#FFC24A",
+        "activeFg": "#1A1200",
+        "fgOnSurface": "#FFC24A",
+        "borderOnSurface": "#FFC24A"
+      },
+      "viewingAs": {
+        "bg": "#16213D",
+        "fg": "#DCE6FF",
+        "border": "#7FA2FF"
+      },
+      "prototype": {
+        "bg": "#06090F",
+        "fg": "#FFD27A",
+        "border": "#FFC24A"
+      },
+      "chart": {
+        "series1": "#7FA2FF",
+        "series2": "#B3BBCC",
+        "series3": "#FFC24A",
+        "series4": "#3EDB8C",
+        "series5": "#FF7A85",
+        "series6": "#B99AFF",
+        "grid": "#1B2335",
+        "axis": "#6B7A96",
+        "reference": "#F2F4F8"
+      },
+      "dataStateOnBand": {
+        "actual": "#3EDB8C",
+        "sample": "#FFC24A",
+        "replay": "#B3BBCC",
+        "provisional": "#FFC24A",
+        "notVerified": "#FFC24A",
+        "notAvailable": "#949EB3",
+        "stale": "#FFC24A",
+        "estimate": "#8FB4FF"
+      },
+      "state": {
+        "loadingFill": "#1B2335"
+      }
+    },
+    "light": {
+      "surface": {
+        "page": "#F2F3F6",
+        "raised": "#FFFFFF",
+        "sunken": "#F7F8FA",
+        "chip": "#E5E8EE",
+        "selected": "#DCE6FF",
+        "header": "#0B1020",
+        "headerField": "#151D2D",
+        "scrim": "rgba(20,30,60,0.32)",
+        "hover": "#EEF1F6",
+        "disabled": "#E5E8EE"
+      },
+      "text": {
+        "primary": "#0D1220",
+        "secondary": "#3F4860",
+        "tertiary": "#555E75",
+        "onInteractive": "#FFFFFF",
+        "onBrand": "#16181D",
+        "headerPrimary": "#FFFFFF",
+        "headerSecondary": "#B3BBCC",
+        "headerTertiary": "#949EB3",
+        "disabled": "#555E75"
+      },
+      "border": {
+        "strong": "#D3D8E2",
+        "control": "#6F86A8",
+        "subtle": "#E5E8EE",
+        "header": "#1E2638",
+        "headerControl": "#6B7A96",
+        "focus": "#1F4FD1",
+        "headerFocus": "#C6FF00",
+        "disabled": "#C3C9D4"
+      },
+      "accent": {
+        "brand": "#C6FF00",
+        "brandOnSurface": "#5E7A00",
+        "interactive": "#1F4FD1",
+        "brandText": "#4A6000"
+      },
+      "status": {
+        "success": "#0B6B3A",
+        "successSurface": "#DDF3E6",
+        "warning": "#875800",
+        "danger": "#B4233A",
+        "info": "#1F4FD1",
+        "liveBg": "#C8261A",
+        "liveFg": "#FFFFFF",
+        "openFg": "#FF8A80",
+        "deadlineFg": "#875800",
+        "headerDeadlineFg": "#FFD27A",
+        "headerDeadlineBorder": "#FFC24A",
+        "warningSurface": "#FFF3D6",
+        "dangerSurface": "#FBE4E7",
+        "infoSurface": "#E4ECFF",
+        "openFgOnSurface": "#B3261E"
+      },
+      "dataState": {
+        "actual": "#0B6B3A",
+        "sample": "#875800",
+        "replay": "#3F4860",
+        "provisional": "#875800",
+        "notVerified": "#875800",
+        "notAvailable": "#555E75",
+        "stale": "#875800",
+        "estimate": "#1F4FD1"
+      },
+      "alerts": {
+        "countBg": "#C8261A",
+        "countFg": "#FFFFFF",
+        "optionalCountBorder": "#B3BBCC",
+        "optionalCountFg": "#FFFFFF",
+        "pendingCountFg": "#949EB3",
+        "pendingCountBorder": "#6B7A96",
+        "panelTopRule": "#5E7A00"
+      },
+      "commissioner": {
+        "border": "#FFC24A",
+        "fg": "#FFD27A",
+        "countBg": "#2A1E00",
+        "countFg": "#FFD27A",
+        "activeBg": "#FFC24A",
+        "activeFg": "#1A1200",
+        "fgOnSurface": "#875800",
+        "borderOnSurface": "#875800"
+      },
+      "viewingAs": {
+        "bg": "#DCE6FF",
+        "fg": "#0D1A40",
+        "border": "#1F4FD1"
+      },
+      "prototype": {
+        "bg": "#0B1020",
+        "fg": "#FFD27A",
+        "border": "#FFC24A"
+      },
+      "chart": {
+        "series1": "#1F4FD1",
+        "series2": "#3F4860",
+        "series3": "#875800",
+        "series4": "#0B6B3A",
+        "series5": "#B4233A",
+        "series6": "#6A2FC9",
+        "grid": "#E5E8EE",
+        "axis": "#6F86A8",
+        "reference": "#0D1220"
+      },
+      "dataStateOnBand": {
+        "actual": "#3EDB8C",
+        "sample": "#FFC24A",
+        "replay": "#B3BBCC",
+        "provisional": "#FFC24A",
+        "notVerified": "#FFC24A",
+        "notAvailable": "#949EB3",
+        "stale": "#FFC24A",
+        "estimate": "#8FB4FF"
+      },
+      "state": {
+        "loadingFill": "#E5E8EE"
+      }
+    },
+    "hc": {
+      "surface": {
+        "page": "#000000",
+        "raised": "#000000",
+        "sunken": "#0A0A0A",
+        "chip": "#141414",
+        "selected": "#101E4D",
+        "header": "#000000",
+        "headerField": "#000000",
+        "scrim": "rgba(0,0,0,0.72)",
+        "hover": "#1A1A1A",
+        "disabled": "#141414"
+      },
+      "text": {
+        "primary": "#FFFFFF",
+        "secondary": "#FFFFFF",
+        "tertiary": "#E6E6E6",
+        "onInteractive": "#000000",
+        "onBrand": "#16181D",
+        "headerPrimary": "#FFFFFF",
+        "headerSecondary": "#FFFFFF",
+        "headerTertiary": "#E6E6E6",
+        "disabled": "#E6E6E6"
+      },
+      "border": {
+        "strong": "#CFCFCF",
+        "control": "#CFCFCF",
+        "subtle": "#707070",
+        "header": "#CFCFCF",
+        "headerControl": "#CFCFCF",
+        "focus": "#A8C2FF",
+        "headerFocus": "#C6FF00",
+        "disabled": "#707070"
+      },
+      "accent": {
+        "brand": "#C6FF00",
+        "brandOnSurface": "#C6FF00",
+        "interactive": "#A8C2FF",
+        "brandText": "#C6FF00"
+      },
+      "status": {
+        "success": "#6BFFA8",
+        "successSurface": "#003C1F",
+        "warning": "#FFD84D",
+        "danger": "#FF9CB3",
+        "info": "#A8C2FF",
+        "liveBg": "#FF9C94",
+        "liveFg": "#000000",
+        "openFg": "#FFB3AD",
+        "deadlineFg": "#FFD84D",
+        "headerDeadlineFg": "#FFD27A",
+        "headerDeadlineBorder": "#FFC24A",
+        "warningSurface": "#2A2000",
+        "dangerSurface": "#330010",
+        "infoSurface": "#0A1633",
+        "openFgOnSurface": "#FFB3AD"
+      },
+      "dataState": {
+        "actual": "#6BFFA8",
+        "sample": "#FFD84D",
+        "replay": "#FFFFFF",
+        "provisional": "#FFD84D",
+        "notVerified": "#FFD84D",
+        "notAvailable": "#E6E6E6",
+        "stale": "#FFD84D",
+        "estimate": "#A8C2FF"
+      },
+      "alerts": {
+        "countBg": "#FF9C94",
+        "countFg": "#000000",
+        "optionalCountBorder": "#B3BBCC",
+        "optionalCountFg": "#FFFFFF",
+        "pendingCountFg": "#949EB3",
+        "pendingCountBorder": "#CFCFCF",
+        "panelTopRule": "#C6FF00"
+      },
+      "commissioner": {
+        "border": "#FFD84D",
+        "fg": "#FFD84D",
+        "countBg": "#2A1E00",
+        "countFg": "#FFD27A",
+        "activeBg": "#FFD84D",
+        "activeFg": "#000000",
+        "fgOnSurface": "#FFD84D",
+        "borderOnSurface": "#FFD84D"
+      },
+      "viewingAs": {
+        "bg": "#000000",
+        "fg": "#FFFFFF",
+        "border": "#A8C2FF"
+      },
+      "prototype": {
+        "bg": "#000000",
+        "fg": "#FFD84D",
+        "border": "#FFD84D"
+      },
+      "chart": {
+        "series1": "#A8C2FF",
+        "series2": "#FFFFFF",
+        "series3": "#FFD84D",
+        "series4": "#6BFFA8",
+        "series5": "#FF9CB3",
+        "series6": "#C9B3FF",
+        "grid": "#707070",
+        "axis": "#CFCFCF",
+        "reference": "#FFFFFF"
+      },
+      "dataStateOnBand": {
+        "actual": "#6BFFA8",
+        "sample": "#FFD84D",
+        "replay": "#FFFFFF",
+        "provisional": "#FFD84D",
+        "notVerified": "#FFD84D",
+        "notAvailable": "#E6E6E6",
+        "stale": "#FFD84D",
+        "estimate": "#A8C2FF"
+      },
+      "state": {
+        "loadingFill": "#141414"
+      }
+    },
+    "_notes": {
+      "text.disabled": "Disabled controls stay readable (text thresholds apply). They are distinguished by a dashed border.disabled, cursor, aria-disabled and the visible blocked-action reason, never by fading.",
+      "chart": "Series colors never imply status: every series also has its own dash and marker (chart.dash, chart.marker) and a legend label (T-A3). Grid is decorative; axis and series are marks (>= 3:1).",
+      "dataStateOnBand": "Used on the dark score/clock band and the header in every theme (the band stays dark), so Dark and Light share the values.",
+      "onSurface": "status.openFgOnSurface, commissioner.*OnSurface and accent.brandText are for page surfaces; the unsuffixed values are header-only."
+    }
+  },
+  "dataStateStyle": {
+    "_rule": "Text label always present; color is never the only cue (T1, T-A3). Border style is the second cue.",
+    "actual": {
+      "label": "Actual",
+      "border": "solid"
+    },
+    "sample": {
+      "label": "Sample",
+      "border": "solid"
+    },
+    "replay": {
+      "label": "Replay",
+      "border": "solid",
+      "borderColor": "border.strong"
+    },
+    "provisional": {
+      "label": "Provisional",
+      "border": "solid"
+    },
+    "notVerified": {
+      "label": "Not verified",
+      "border": "dashed"
+    },
+    "notAvailable": {
+      "label": "Not available",
+      "border": "dotted"
+    },
+    "stale": {
+      "label": "Stale",
+      "border": "dashed",
+      "note": "CR9 stale state; always with the as-of stamp"
+    },
+    "estimate": {
+      "label": "Estimate",
+      "border": "solid",
+      "note": "XA-2: validated win probability and injury return dates only"
+    }
+  },
+  "position": {
+    "_rule": "Vibrant and Plain are preferences offered on Desktop and Mobile, independent of theme (R12 T2). Identical across surfaces for the same choice (T-B2). The label text always shows; color is never the only cue. High Contrast overrides decorative preferences.",
+    "groups": {
+      "QB": "qb",
+      "RB": "rb",
+      "WR": "wr",
+      "TE": "te",
+      "DL": "idp",
+      "LB": "idp",
+      "DB": "idp",
+      "PK": "neutral",
+      "PN": "neutral"
+    },
+    "vibrant": {
+      "dark": {
+        "qb": {
+          "bg": "#FF7AA2",
+          "fg": "#2A0614"
+        },
+        "rb": {
+          "bg": "#37E8A8",
+          "fg": "#03231A"
+        },
+        "wr": {
+          "bg": "#58C4FF",
+          "fg": "#021B2E"
+        },
+        "te": {
+          "bg": "#FFB347",
+          "fg": "#2B1700"
+        },
+        "idp": {
+          "bg": "#B99AFF",
+          "fg": "#150A33"
+        }
+      },
+      "light": {
+        "qb": {
+          "bg": "#C2185B",
+          "fg": "#FFFFFF"
+        },
+        "rb": {
+          "bg": "#00695C",
+          "fg": "#FFFFFF"
+        },
+        "wr": {
+          "bg": "#0B57D0",
+          "fg": "#FFFFFF"
+        },
+        "te": {
+          "bg": "#B34700",
+          "fg": "#FFFFFF"
+        },
+        "idp": {
+          "bg": "#6A2FC9",
+          "fg": "#FFFFFF"
+        }
+      },
+      "hc": {
+        "qb": {
+          "bg": "#FF8FB3",
+          "fg": "#000000"
+        },
+        "rb": {
+          "bg": "#5CFFB8",
+          "fg": "#000000"
+        },
+        "wr": {
+          "bg": "#7FD4FF",
+          "fg": "#000000"
+        },
+        "te": {
+          "bg": "#FFC266",
+          "fg": "#000000"
+        },
+        "idp": {
+          "bg": "#C9B3FF",
+          "fg": "#000000"
+        }
+      }
+    },
+    "plain": {
+      "_rule": "Every position, and PK/PN in Vibrant: neutral chip (surface.chip), text.primary, 1px border.control.",
+      "bg": "surface.chip",
+      "fg": "text.primary",
+      "border": "border.control"
+    },
+    "chip": {
+      "minWidth": "28px",
+      "height": "20px",
+      "paddingX": "5px",
+      "fontSize": "11px",
+      "fontWeight": 700,
+      "radius": "3px"
+    },
+    "plainMark": {
+      "color": "text.secondary",
+      "shapes": {
+        "qb": "circle",
+        "rb": "square",
+        "wr": "triangle",
+        "te": "diamond",
+        "idp": "cross",
+        "neutral": "ring"
+      }
+    },
+    "highContrast": {
+      "decision": "Keep both sets (F2, R12 T2 / T-B1)",
+      "test": "Both High Contrast sets meet the High Contrast thresholds: Vibrant chip labels 9.83-16.45:1 (>= 7:1), Vibrant marks 8.63-16.45:1 on page and chip (>= 3:1); Plain label 18.42:1, Plain outline 13.48:1, Plain shape-coded mark 21.0:1. HC is >= Dark for every position pair.",
+      "rule": "If a future value fails a High Contrast threshold, High Contrast collapses to the Plain set for both preferences (High Contrast overrides decorative choices)."
+    }
+  },
+  "typography": {
+    "family": {
+      "display": "'Barlow Condensed', 'UPS Barlow Condensed Fallback', 'Archivo', 'Arial Narrow', sans-serif",
+      "body": "'Barlow', 'UPS Barlow Fallback', 'Archivo', -apple-system, 'Segoe UI', Roboto, sans-serif",
+      "_rule": "VD3-F: Barlow Condensed for scores, clocks, prominent headlines and live-event presentation; Barlow for navigation, tables, financial figures, controls and content. Archivo is the approved fallback if Barlow fails validation (CR-A16). At most two primary families (CR-A4). Swappable after P61 (Identity Studio wordmark). Mono is reviewer chrome only (token chips in the component reference), never owner-facing.",
+      "mono": "ui-monospace, Menlo, Consolas, monospace",
+      "_delivery": "Self-hosted (CV-3): fonts/barlow.css declares the six WOFF2 subsets (google/fonts @ ba5b6e57, SIL OFL 1.1) with font-display: swap, and the two metric-matched local fallbacks named in these stacks. No third-party font requests. Barlow has no glyph for U+2192 or U+2197; those become inline SVG icons (fonts/FONT_LICENSE.md)."
+    },
+    "numeric": {
+      "fontVariantNumeric": "tabular-nums",
+      "_rule": "Aligned figures in every table, money figure, score and clock (CR-A4, VD3)."
+    },
+    "weight": {
+      "regular": 400,
+      "medium": 500,
+      "semibold": 600,
+      "bold": 700
+    },
+    "lineHeight": {
+      "tight": 1,
+      "heading": 1.1,
+      "label": 1.2,
+      "body": 1.45,
+      "reading": 1.5
+    },
+    "size": {
+      "micro": "11px",
+      "caption": "12px",
+      "small": "13px",
+      "body": "14px",
+      "lede": "16px",
+      "dek": "17px"
+    },
+    "displaySize": {
+      "franchiseLine": "22px",
+      "headerMark": "22px",
+      "pageTitle": "26px",
+      "section": "30px",
+      "statBig": "34px",
+      "clock": "40px",
+      "editorialHeadline": "52px",
+      "scoreBand": "64px"
+    },
+    "header": {
+      "navText": "14px",
+      "utilityText": "13.5px",
+      "markerText": "11px",
+      "countText": "11px",
+      "mark": "22px",
+      "_rule": "NV1-S: folding changes spacing only. Type never shrinks at any fold step; the two-row fallback is preferred over smaller text."
+    },
+    "case": {
+      "sentence": [
+        "navigation",
+        "tabs",
+        "sub-tabs",
+        "controls",
+        "buttons",
+        "table headings",
+        "panel titles",
+        "status chips"
+      ],
+      "displayUppercaseAllowed": [
+        "score band",
+        "event presentation (editorial and sporting content only)"
+      ],
+      "unchanged": [
+        "the nine destination names",
+        "product names (UPS Center, Front Office, etc.)",
+        "NFL and position codes"
+      ],
+      "_rule": "CR-A5, CR-A14, VD1 refinement (less uppercase and condensed type). letter-spacing 0 for body text."
+    },
+    "minimumSize": {
+      "text": "11px",
+      "_note": "Markers and counts floor (NV1-Q3). Studies also drew 10.5px and 9px in places; tokens do not provide those sizes."
+    },
+    "measure": {
+      "editorialHeadline": "22ch",
+      "editorialDek": "68ch",
+      "editorialSide": "40ch"
+    }
+  },
+  "space": {
+    "scale": {
+      "0": "0px",
+      "1": "2px",
+      "2": "4px",
+      "3": "6px",
+      "4": "8px",
+      "5": "12px",
+      "6": "16px",
+      "7": "20px",
+      "8": "24px",
+      "9": "32px",
+      "10": "40px",
+      "11": "48px"
+    },
+    "pageGutter": "24px",
+    "headerPaddingX": "18px",
+    "headerFoldSteps": {
+      "_rule": "Space-based folding (NV1-Q3, NV1-S): apply the next step only while the header overflows. Never folded: destinations and markers, Search, Alerts, account, Commissioner.",
+      "base": {
+        "gap": "9px",
+        "navItemPaddingX": "7px",
+        "paddingX": "18px"
+      },
+      "tight": {
+        "gap": "6px",
+        "navItemPaddingX": "5px",
+        "paddingX": "18px"
+      },
+      "tight2": {
+        "gap": "5px",
+        "navItemPaddingX": "4px",
+        "paddingX": "10px"
+      },
+      "tight3": {
+        "gap": "3px",
+        "navItemPaddingX": "3px",
+        "paddingX": "6px",
+        "_note": "NV1-S extra spacing step"
+      },
+      "fallback": "second row for Search, Alerts, utilities, account and Commissioner"
+    }
+  },
+  "density": {
+    "_rule": "Comfortable and Compact (R11 UT3, CR1). Density changes padding and row height only, never type size.",
+    "comfortable": {
+      "tableRowHeight": "32px",
+      "cellPaddingY": "6px",
+      "cellPaddingX": "8px",
+      "controlHeight": "32px",
+      "sectionGap": "24px"
+    },
+    "compact": {
+      "tableRowHeight": "26px",
+      "cellPaddingY": "4px",
+      "cellPaddingX": "6px",
+      "controlHeight": "28px",
+      "sectionGap": "16px"
+    }
+  },
+  "radius": {
+    "container": "3px",
+    "control": "3px",
+    "dot": "50%",
+    "_rule": "XA-5: containers, cards and tiles use 3px. Controls may use larger radii, but the approved studies use 3px for controls too."
+  },
+  "border": {
+    "width": {
+      "hairline": "1px",
+      "emphasis": "2px",
+      "indicator": "3px",
+      "rule": "4px"
+    },
+    "focus": {
+      "width": "2px",
+      "offset": "2px",
+      "hcWidth": "3px"
+    },
+    "currentIndicator": "inset 0 -3px 0 (accent.brand on the header; accent.brandOnSurface in page)",
+    "_rule": "border.strong = dividers and table rules only; border.control = input, select, segmented-control and checkbox boundaries (>= 3:1, T-A2). HC: stronger boundaries come from color (#CFCFCF) and a 3px focus ring (T1). No card inside a card (CR-A1)."
+  },
+  "elevation": {
+    "0": "none",
+    "1": "0 14px 36px rgba(0,0,0,0.30)",
+    "2": "0 18px 50px rgba(0,0,0,0.40)",
+    "3": "0 22px 50px rgba(0,0,0,0.45)",
+    "4": "0 24px 60px rgba(0,0,0,0.50)",
+    "drawer": "-24px 0 60px rgba(0,0,0,0.45)",
+    "use": {
+      "popover": "1",
+      "menu": "2",
+      "alertsPanel": "3",
+      "dialog": "4",
+      "sidePanel": "drawer"
+    },
+    "_rule": "High Contrast: shadows are not relied on; every elevated surface also carries a 1px border.strong. Light uses lighter, blue-gray shadows (elevation.light; from the shell study's Light Alerts panel).",
+    "light": {
+      "1": "0 10px 28px rgba(20,30,60,0.14)",
+      "2": "0 14px 36px rgba(20,30,60,0.18)",
+      "3": "0 18px 40px rgba(20,30,60,0.22)",
+      "4": "0 22px 50px rgba(20,30,60,0.24)",
+      "drawer": "-18px 0 44px rgba(20,30,60,0.20)"
+    }
+  },
+  "layout": {
+    "minDesktopWidth": "1024px",
+    "validationWidths": [
+      1024,
+      1280,
+      1440,
+      1920,
+      2560
+    ],
+    "contentMaxWidth": "1872px",
+    "fullBleedUpTo": "1920px",
+    "column": "Full width with 24px gutters up to 1920px; above 1920px one centered 1872px column, header aligned to it (P5 §A.20).",
+    "columnMarginFormula": "max(24px, calc((100% - 1872px) / 2))",
+    "readingMeasure": "72ch",
+    "headerHeight": "50px",
+    "alertsPanelTop": "50px",
+    "sidePanelWidth": "600px",
+    "dialogWidth": {
+      "small": "720px",
+      "large": "820px"
+    },
+    "tables": "Sized to their columns; frozen player column and persistent headers (CR8).",
+    "headerSearch": {
+      "preferred": "300px",
+      "min": "124px",
+      "icon": "34px"
+    },
+    "alertsPanelWidth": "430px",
+    "menuWidth": "330px",
+    "franchiseNameTruncated": "96px",
+    "demoFrameMinHeight": "384px",
+    "table": {
+      "frozenLeadWidth": "52px",
+      "frozenLeadMin": "24ch",
+      "fieldMin": "24ch"
+    },
+    "calendar": {
+      "dateColumn": "15ch",
+      "timeColumn": "11ch"
+    },
+    "editorial": {
+      "rule": "Two columns (reading column + side column) whenever the available width holds both measures plus the gap; otherwise one column. Implemented with flex-wrap on the measures, not a width breakpoint.",
+      "mainMeasure": "72ch",
+      "sideMeasure": "40ch",
+      "gap": "32px",
+      "retired": "The 1280 px media query in data.css is removed (NV1-Q3: space, not breakpoints). 1280 remains only as a validation width."
+    },
+    "navigationBreakpoints": "none — header folding is decided by measured available space (NV1-Q3, NV1-S); no media query or container breakpoint may change navigation",
+    "wide": {
+      "_rule": "C1-Q4 wide-screen density. Above the primary content's natural width, the extra width goes to approved contextual content placed beside it: context panels, comparison columns and charts already in the approved studies. Placement is by available space (flex-wrap on these minimums), never a breakpoint; below the minimum the panel wraps under the primary content. Tables stay sized to their columns (max-content); reading measures never grow; no filler is added.",
+      "contextMin": "50ch",
+      "contextMax": "60ch",
+      "chartColumn": "640px",
+      "gap": "40px"
+    }
+  },
+  "motion": {
+    "duration": {
+      "instant": "0ms",
+      "fast": "120ms",
+      "base": "180ms",
+      "slow": "240ms"
+    },
+    "easing": {
+      "standard": "ease-out",
+      "enter": "cubic-bezier(0.2, 0, 0, 1)",
+      "exit": "cubic-bezier(0.4, 0, 1, 1)"
+    },
+    "reduced": {
+      "duration": "0ms",
+      "_rule": "prefers-reduced-motion or the Settings > Appearance choice: no transforms, slides or pulses; state changes are immediate. Live scores and clocks never flash or pulse in any mode."
+    }
+  },
+  "zIndex": {
+    "base": 0,
+    "raised": 1,
+    "sticky": 2,
+    "inlinePopover": 3,
+    "header": 4,
+    "dialog": 5,
+    "headerMenu": 6,
+    "toast": 7
+  },
+  "identity": {
+    "_status": "SLOTS ONLY. V12 pending (Identity Studio #1761). No franchise colors, artwork or per-franchise values are defined here.",
+    "rules": [
+      "Identity Studio is the authority for franchise and league artwork (R12 T4).",
+      "Original logos are never recolored, tinted, filtered or masked (T4). Approved monochrome treatments are used only where Identity Studio supplies them.",
+      "Interface accents derived from franchise colors adapt per theme through one shared function: >= 3:1 for marks, >= 4.5:1 text (7:1 HC); too-close colors fall back to neutral.",
+      "Logo first, then the full franchise name whenever space permits; initials only when artwork is unavailable (NV1-Q4).",
+      "Initials are a labeled fallback, never presented as final artwork (GC-9, R17).",
+      "NFL teams are never styled as UPS franchises (CR-A6)."
+    ],
+    "slots": {
+      "headerLogo": {
+        "size": "32px",
+        "context": "Header, logo-first (NV1-Q4)"
+      },
+      "accountMark": {
+        "size": "28px",
+        "context": "Account menu"
+      },
+      "tableCell": {
+        "height": "20px",
+        "minWidth": "30px",
+        "context": "Research tables (restrained, CR5)"
+      },
+      "matchupBand": {
+        "size": "28px",
+        "context": "Game Day score band, opponents"
+      },
+      "homeSpotlight": {
+        "size": "64px",
+        "context": "Home (prominent, CR5)"
+      },
+      "eventBroadcast": {
+        "size": "96px",
+        "context": "Draft Night, auctions, Championship (prominent, CR5)"
+      }
+    },
+    "initialsFallback": {
+      "fontFamily": "body",
+      "fontWeight": 700,
+      "fontSize": "11px",
+      "lineHeight": "18px",
+      "radius": "3px",
+      "border": "1px solid border.strong",
+      "background": "transparent",
+      "color": "text.secondary",
+      "accessibleName": "<Franchise name> (initials; artwork not available)",
+      "_note": "The RD pilot lime-filled ring seen in studies is an Identity Studio direction pending approval, not a token.",
+      "sizes": {
+        "headerLogo": {
+          "box": "32px",
+          "font": "13px",
+          "family": "body"
+        },
+        "accountMark": {
+          "box": "28px",
+          "font": "12px",
+          "family": "body"
+        },
+        "tableCell": {
+          "box": "20px",
+          "font": "11px",
+          "family": "body"
+        },
+        "matchupBand": {
+          "box": "28px",
+          "font": "12px",
+          "family": "body"
+        },
+        "homeSpotlight": {
+          "box": "64px",
+          "font": "22px",
+          "family": "display"
+        },
+        "eventBroadcast": {
+          "box": "96px",
+          "font": "34px",
+          "family": "display"
+        }
+      }
+    },
+    "pendingV12": [
+      "per-franchise accent values",
+      "theme variants per franchise",
+      "final header and account mark artwork",
+      "league Dark-safe brown"
+    ],
+    "franchiseAccent": {
+      "status": "V12 SLOT — no values until Identity Studio approves artwork and colors",
+      "cssVariable": "--ups-franchise-accent (set per franchise at runtime by the shared contrast function; falls back to text.secondary)"
+    }
+  },
+  "changelog": [
+    {
+      "version": "0.1.4",
+      "date": "2026-12-19",
+      "change": "CV-3, checkpoint 3: fonts are self-hosted. typography.family.display and .body gain the metric-matched local fallbacks 'UPS Barlow Condensed Fallback' and 'UPS Barlow Fallback' (declared in fonts/barlow.css); every page loads fonts/barlow.css instead of Google Fonts. No color, size, weight or spacing value changed. Screens affected: every page that uses the font stacks (shell and data component references, the four layout demos, the six prototype journeys); glyph shapes are unchanged because the files are the same Barlow 1.408 upstream, subset."
+    },
+    {
+      "version": "0.1.3",
+      "date": "2026-12-19",
+      "change": "Checkpoint 1 corrections (Keith's ruling, C1-Q4): added layout.wide (contextMin 50ch, contextMax 60ch, chartColumn 640px = the chart viewBox width, gap 40px) for contextual panels, comparison columns and chart columns placed beside primary content by available space. No color changed; contrast unchanged. Screens affected: the four layout demos (Workspace, Research, Editorial, Live Event) at widths where the extra content fits beside the primary content (in practice 1440 and above for some patterns, 1920 and 2560 for all); below that the same content wraps underneath."
+    },
+    {
+      "version": "0.1.2",
+      "date": "2026-12-19",
+      "change": "Added the tokens both component sets listed as gaps: hover and disabled colors; warning, danger and info surfaces; on-surface variants for Open, Commissioner and brand text; prototype ribbon pair; chart series, dash and marker styles; Stale and Estimate data states; data-state colors on the dark band; loading fill; Light-theme elevation; mono font for reviewer chrome; search, Alerts panel, menu and truncation widths; initials sizes for every slot (incl. 64 and 96); editorial measures; frozen-column and calendar widths; validation widths as variables. No approved color changed. Screens affected: shell and data component references and the four layout demos (values unchanged where they were composed before)."
+    },
+    {
+      "version": "0.1.1",
+      "date": "2026-12-19",
+      "change": "Corrections applied to meet T-A2 (R12 T1): new border.control token (Mobile 2.0 approved --bs values); header control and Alerts loading-count outlines use it; Light Alerts panel rule #C6FF00 -> #5E7A00; HC success surface #003D1F -> #003C1F; border.strong is now dividers only. Forward cap figures read 'Projected' (XA-2). Screens affected: every input, select, segmented control, checkbox and Plain position chip; header Search; Alerts count while loading; Alerts panel (Light); HC success banners."
+    },
+    {
+      "version": "0.1.0",
+      "date": "2026-12-19",
+      "change": "Initial token source extracted from the reconciled Gate 1B studies."
+    }
+  ],
+  "chart": {
+    "dash": {
+      "series1": "none",
+      "series2": "6 4",
+      "series3": "2 3",
+      "series4": "8 3 2 3",
+      "series5": "10 4",
+      "series6": "1 3",
+      "reference": "2 3"
+    },
+    "marker": {
+      "series1": "circle",
+      "series2": "square",
+      "series3": "triangle",
+      "series4": "diamond",
+      "series5": "cross",
+      "series6": "ring"
+    },
+    "markerSize": "6px",
+    "lineWidth": "2px",
+    "gridWidth": "1px",
+    "plainPositionMark": "text.secondary with the position's marker shape (Plain preference; no hue)",
+    "_rule": "Axis titles sit outside tick labels (A.2). Charts always have a table alternative (CR8)."
+  }
+}
