@@ -83,6 +83,7 @@ export const homeScreen = defineScreen({
     const root = Page(
       PageTitle('Home', `${sc.label} · ${ctx.franchise.name}`, h('span', { class: 'sub' }, Stamp({ kind: 'updated', when: SIM_NOW, source: 'Sample' }))),
       ViewingAsBanner({ franchise: ctx.franchise, onChange: (e) => actions.pickFranchise(e.currentTarget) }),
+      h('div', { class: 'hcalendar' }, h('strong', null, sc.label), h('span', { class: 'muted' }, sc.blurb)),
       h('div', { class: `hsections${state.home.pinned ? ' h-pinned' : ''}${leadRuleHolds(sc.lead) ? ' h-editorial-first' : ''}` }));
     root.classList.add('home-page');
     const host = root.querySelector('.hsections');
