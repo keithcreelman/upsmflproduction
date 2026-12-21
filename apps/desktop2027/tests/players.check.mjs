@@ -1,9 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { samplePlayers, rankSamplePlayers, filterPlayers, rankText, PPG_MINIMUM, SAMPLE_WEEKS } from '../src/data/sim_players.js';
+import { samplePlayers, rankSamplePlayers, filterPlayers, rankText, PPG_MINIMUM, SAMPLE_WEEKS, lastFourScoredPPG } from '../src/data/sim_players.js';
 import { SIM_FRANCHISES } from '../src/data/sim_franchises.js';
 import { sampleRoster } from '../src/data/sim_roster.js';
 test('research source uses same contracts as Front Office and keeps no score distinct from zero',()=>{
+  assert.equal(lastFourScoredPPG({weeks:[100,10,null,0,20,null,30]}),15);
+  assert.equal(lastFourScoredPPG({weeks:[null,null]}),null);
+  assert.equal(lastFourScoredPPG({weeks:[null,0]}),0);
   for(const f of SIM_FRANCHISES){
     const rows=samplePlayers(f.id);
     const owned=filterPlayers(rows,{ownership:'My roster'});
