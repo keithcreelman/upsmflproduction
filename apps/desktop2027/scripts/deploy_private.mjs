@@ -19,6 +19,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { PROJECT, logPath, archiveDir, notesDir, authorizationPath, tokenDeclarationPath } from './lib/paths.mjs';
+import { reviewFiles, reviewMatches } from './lib/identity_review.mjs';
 import { sha256, digestOf, isStamped, isAllowed, parseManifest } from './lib/dist_manifest.mjs';
 import { headersFileText, ROBOTS_TXT } from './lib/dist_config.mjs';
 import { assembleCss } from './lib/app_css.mjs';
@@ -126,7 +127,7 @@ export function evaluate(argv, ctx = {}) {
   if (!fsx.existsSync(dist)) { add('folder', false, `The built folder does not exist: ${path.basename(dist)}. Build it first (rollback: it must be in the private archive).`); return result(); }
   const { files, bad } = listFiles(fsx, dist);
   add('folder', true, `${files.length} files`);
-  const extra = files.filter((f) => !isAllowed(f, kind)); const missing = (kind === 'full' ? REQUIRED_FULL : REQUIRED_PLACEHOLDER).filter((f) => !files.includes(f));
+  const extra = files.filter((f) => !isAllowed(f, kind) && !(kind === 'full' && reviewFiles.includes(f))); const missing = (kind === 'full' ? REQUIRED_FULL : REQUIRED_PLACEHOLDER).filter((f) => !files.includes(f));
   add('allowlist', !extra.length && !missing.length && !bad.length, extra.length || missing.length || bad.length
     ? `Not exactly the build allowlist. ${extra.length ? `Not allowed: ${extra.slice(0, 5).join(', ')}. ` : ''}${missing.length ? `Missing: ${missing.slice(0, 5).join(', ')}. ` : ''}${bad.length ? `Not regular files: ${bad.slice(0, 3).join(', ')}.` : ''}`
     : 'every file is on the allowlist; none missing; no links or devices');
@@ -141,7 +142,9 @@ export function evaluate(argv, ctx = {}) {
   add('stamp', stampOk, stampOk ? `build ${stamp.buildId}` : 'build.json is missing fields, names a dirty or dev build, is the wrong kind, or its build ID does not match its commit and digest.');
   if (!stampOk) return result();
   add('tier', stamp.tier === 'simulated', stamp.tier === 'simulated' ? 'Simulated' : `The build tier is "${stamp.tier}". Only Simulated may be deployed here.`);
-  add('stamp_flags', stamp.network === 'none' && stamp.artwork === 'none', stamp.network === 'none' && stamp.artwork === 'none' ? 'no network, no artwork' : 'The stamp must say network "none" and artwork "none" (artwork is flagged out until the artwork review passes).');
+  const review = kind === 'full' && stamp.artwork === 'review';
+  const artOK = review ? reviewMatches(files,read) : stamp.artwork === 'none' && !files.some(f=>f.startsWith('identity/'));
+  add('stamp_flags', stamp.network === 'none' && artOK, stamp.network === 'none' && artOK ? (review ? 'no network; exact private V12 review assets only' : 'no network, no artwork') : 'Artwork must be absent or match every pinned private review export; network must be none.');
 
   // 3. every hash, the manifest and the digest, recomputed
   const hashed = files.map((f) => ({ path: f, sha256: sha256(read(f)) }));
@@ -189,7 +192,7 @@ export function evaluate(argv, ctx = {}) {
   // 6. regression record (full builds): the suite passed at this exact commit, offline and browser
   if (kind === 'full') {
     const t = stamp.tests;
-    const ok = !!t && t.commit === stamp.commit && t.fail === 0 && t.pass > 0 && t.browser === true;
+    const ok = !!t && t.commit === stamp.commit && t.fail === 0 && t.pass > 0 && t.browser === true && (t.artwork || 'none') === stamp.artwork && (!review || t.skipped === 0);
     add('tests', ok, ok ? `${t.pass} passed, 0 failed (offline and browser)` : 'The build has no passing regression record at this exact commit (run scripts/test_all.mjs on the clean commit, then rebuild). The browser suite must have run.');
   }
 
@@ -251,8 +254,8 @@ export function evaluate(argv, ctx = {}) {
   const g = tsOf(auth && auth.granted_utc); const e = tsOf(auth && auth.expires_utc);
   const standing = !!auth && auth.first_m0_approved === true && Number.isFinite(g) && Number.isFinite(e) && g <= now.getTime() && now.getTime() < e && e - g <= 31 * 864e5;
   const firstFull = !hasDeployedFull(entries, PROJECT);
-  const needConfirm = !(standing && !firstFull && kind === 'full');
-  const why = !needConfirm ? 'standing authorization is in force' : kind === 'placeholder' ? 'a placeholder deploy is a first deploy' : firstFull ? 'the first full deploy needs the commissioner\'s confirmation' : auth && Number.isFinite(e) && now.getTime() >= e ? 'the standing authorization has expired' : 'no valid standing authorization';
+  const needConfirm = review || !(standing && !firstFull && kind === 'full');
+  const why = review ? 'private identity review requires confirmation for this exact build' : !needConfirm ? 'standing authorization is in force' : kind === 'placeholder' ? 'a placeholder deploy is a first deploy' : firstFull ? 'the first full deploy needs the commissioner\'s confirmation' : auth && Number.isFinite(e) && now.getTime() >= e ? 'the standing authorization has expired' : 'no valid standing authorization';
   const confPath = ctx.confirmPath || path.join(root, '.deploy_confirmed');
   let conf = ''; try { conf = fsx.readFileSync(confPath, 'utf8'); } catch { conf = ''; }
   const confOk = conf.includes(stamp.buildId) && conf.includes(today);
