@@ -35,3 +35,53 @@
 @media (width >= 900px) {
   .market-workspace { grid-template-columns:minmax(0,23ch) minmax(0,1fr); }
 }
+
+/* MV1 visual reconciliation: continuous context strip, single research toolbar
+   and dense ledger, as in the approved Free agents study. Token-driven, all themes. */
+.market-page { padding-block:var(--ups-space-5) var(--ups-space-8); }
+.market-page .pg-title { justify-content:flex-start; align-items:baseline; }
+.market-page .fo-nav { margin-block:var(--ups-space-3) 0; }
+.market-summary { gap:0; padding:0; background:var(--ups-color-surface-page); grid-template-columns:repeat(2,minmax(0,1fr)); }
+.market-summary > div { padding:var(--ups-space-3) var(--ups-space-4); background:transparent; border-bottom:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); }
+.market-summary > div:nth-child(odd) { border-right:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); }
+.market-summary .market-summary-label { margin-bottom:var(--ups-space-2); font-weight:var(--ups-weight-semibold); }
+.market-summary .ukv { margin:0; align-items:baseline; font-size:var(--ups-size-caption); grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+.market-summary .ukv .money { white-space:normal; }
+.market-summary .market-big { font-family:var(--ups-font-body); font-size:var(--ups-size-body); }
+.market-summary .state { margin-inline-start:var(--ups-space-2); }
+.market-page .fo-panel { margin-top:var(--ups-space-3); }
+.market-page .market-subheading:not(:focus) { position:absolute; width:var(--ups-border-width-hairline); height:var(--ups-border-width-hairline); overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+.market-toolbar { display:flex; flex-direction:column; gap:var(--ups-space-2); margin-bottom:var(--ups-space-3); }
+.market-toolbar .research-presets,.market-toolbar .fo-controls { margin:0; }
+.market-toolbar .fo-controls { gap:var(--ups-space-2); }
+.market-toolbar .fo-field { font-size:var(--ups-size-caption); gap:var(--ups-space-1); }
+.market-toolbar .fo-field .field { min-width:0; width:100%; }
+.market-workspace { gap:var(--ups-space-4); }
+.market-side { gap:0; font-size:var(--ups-size-small); }
+.market-side h3 { font-size:var(--ups-size-body); margin:0 0 var(--ups-space-2); }
+.market-side .market-preset { padding:var(--ups-space-2) var(--ups-space-3); }
+.market-side .market-yours,.market-side .market-preset-note { margin-top:var(--ups-space-4); }
+.market-results > p { margin:0 0 var(--ups-space-2); }
+.market-results table.dt { background:transparent; }
+.market-results table.dt td,.market-results table.dt th { background:var(--ups-color-surface-page); padding-inline:var(--ups-space-3); }
+.market-results table.dt thead th { background:var(--ups-color-surface-page); }
+.market-results table.dt .id0 { --idw:24ch; }
+.market-results .research-star { padding:0 var(--ups-space-2); }
+.market-player { display:flex; gap:var(--ups-space-2); align-items:baseline; flex-wrap:wrap; text-align:left; }
+.market-player strong { overflow-wrap:anywhere; }
+.market-period { white-space:nowrap; font-variant-numeric:var(--ups-font-numeric); }
+.market-action { max-width:23ch; gap:var(--ups-space-2); }
+.market-action small { font-size:var(--ups-size-caption); }
+.market-legend { gap:var(--ups-space-2) var(--ups-space-4); padding-block:var(--ups-space-3); margin-top:var(--ups-space-3); font-size:var(--ups-size-caption); }
+.market-definitions,.market-review { font-size:var(--ups-size-caption); margin-top:var(--ups-space-3); }
+@media (width >= 1200px) {
+  .market-summary { grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1.5fr) minmax(0,1fr); }
+  .market-summary > div { border-right:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); border-bottom:0; }
+  .market-summary > div:last-child { border-right:0; }
+  .market-workspace { grid-template-columns:minmax(0,22ch) minmax(0,1fr); }
+}
+@media (width < 600px) {
+  .market-summary { grid-template-columns:minmax(0,1fr); }
+  .market-summary > div:nth-child(odd) { border-right:0; }
+  .market-toolbar .fo-field { flex:1 1 16ch; }
+}
