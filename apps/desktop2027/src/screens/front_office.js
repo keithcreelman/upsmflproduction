@@ -64,7 +64,7 @@ export const frontOfficeScreen = defineScreen({ id:'front-office', title:'Front 
       const filtered = filterRoster(rows,filters);
       count.textContent = filtered.length + ' of ' + rows.length + ' sample players';
       const cols = [
-        {key:'name',label:'Player',id0:true,sortable:true,render:r=>h('button',{class:'fo-player ubtn', type:'button',on:{click:e=>rosterDetails(r,e.currentTarget,player=>{selectedActionPlayer=player;navigate('Contract Actions');panel.querySelector('#fo-action-player').focus();})}},r.name, ' ', h('span',{class:'muted cap'},r.team))},
+        {key:'name',label:'Player',id0:true,sortable:true,render:r=>h('button',{class:'fo-player ubtn', type:'button','data-player-id':String(r.id),on:{click:e=>rosterDetails(r,e.currentTarget,player=>{selectedActionPlayer=player;navigate('Contract Actions');panel.querySelector('#fo-action-player').focus();})}},r.name, ' ', h('span',{class:'muted cap'},r.team))},
         {key:'pos',label:'Pos',sortable:true, render:r=>PositionChip(r.pos)},
         {key:'injury',label:'Injury status',render:r=>r.injury||'—'},
         {key:'points',label:'Points',num:true,sortable:true,render:r=>metric(r.points)},
