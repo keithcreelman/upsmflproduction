@@ -724,6 +724,41 @@ test('Game Day: stage a sample starter, review without sending, keep draft on na
  }finally{await p.close();}
 });
 
+test('Game Day visual evidence: score band, lineup, kickoff rail and scoreboard in all themes',{skip},async()=>{
+ for(const theme of ['dark','light','hc']){
+  const p=await openPage(browser,{route:'game-day',theme,scenario:'week',width:1920});
+  try{
+   const pg=p.page;
+   await pg.evaluate(()=>document.fonts.ready);
+   assert.equal(await pg.locator('.gd-match .gd-score').count(),1,'one score card per opponent');
+   assert.equal(await pg.locator('.gd-score .gd-team').count(),2);
+   assert.match(await pg.locator('.gd-team').first().innerText(),/Live win chance: Not available/);
+   assert.equal(await pg.locator('.gd-starters tbody tr:not(.dt-group)').count(),18);
+   assert.equal(await pg.locator('.gd-starters tbody [data-column="opponent"]').count(),18);
+   assert.ok((await pg.locator('.gd-starters tbody [data-column="opponent"]').allTextContents()).every(v=>v==='Not available'));
+   assert.equal(await pg.locator('.gd-kickoff-group').count(),2,'same kickoff times are grouped together');
+   const position=await pg.locator('.gd-workspace').evaluate(w=>{
+     const ledger=w.querySelector('.gd-ledger').getBoundingClientRect(),rail=w.querySelector('.gd-rail').getBoundingClientRect();
+     return {side:rail.left>=ledger.right-1,sticky:getComputedStyle(document.querySelector('.gd-sticky')).position};
+   });
+   assert.ok(position.side && position.sticky==='sticky');
+   await pg.screenshot({path:path.join(EVIDENCE,`game-day-matchup-${theme}.png`),fullPage:true});
+   await pg.setViewportSize({width:1024,height:900});
+   assert.ok(await pg.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'1024 keeps scroll inside the table');
+   await pg.getByRole('button',{name:'Scoreboard',exact:true}).click();
+   assert.equal(await pg.locator('.gd-board tbody tr').count(),12);
+   assert.ok((await pg.locator('.gd-board tbody [data-column="chance"]').allTextContents()).every(v=>v==='Not available'));
+   await pg.screenshot({path:path.join(EVIDENCE,`game-day-scoreboard-${theme}.png`),fullPage:true});
+   await pg.getByRole('button',{name:'By game',exact:true}).click();
+   assert.equal(await pg.locator('.gd-game-pair').count(),1,'only known sample matchup is drawn');
+   assert.match(await pg.locator('.gd-by-game').innerText(),/Other matchups: Not available/);
+   await pg.getByRole('button',{name:'All teams',exact:true}).click();
+   assert.equal(await pg.locator('.gd-board tbody tr').count(),12);
+   assert.deepEqual(p.errors,[]);
+  }finally{await p.close();}
+ }
+});
+
 test('Rookie Draft: private board, Round 6 practice, stale and restricted picks never submit',{skip},async()=>{
  const p=await openPage(browser,{route:'rookie-draft',scenario:'quiet'});
  try{
