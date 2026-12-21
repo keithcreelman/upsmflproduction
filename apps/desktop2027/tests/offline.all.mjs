@@ -30,3 +30,4 @@ import './standings_snapshot.check.mjs';
 import './rosters_snapshot.check.mjs';
 
 import './player_scores_snapshot.check.mjs';
+import './contracts_snapshot.check.mjs';

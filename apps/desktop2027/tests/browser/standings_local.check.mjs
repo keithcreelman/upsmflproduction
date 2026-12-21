@@ -12,6 +12,9 @@ test('Local standings, scores, rosters and player research: verified views, all 
     matchups:seasonReplay().games.map(g=>({week:g.week,franchiseA:g.a,franchiseB:g.b,pointsA:g.x,pointsB:g.y,resultA:g.x>g.y?'W':g.x<g.y?'L':'T',resultB:g.y>g.x?'W':g.y<g.x?'L':'T'})),
     rosters:{season:2026,week:15,snapshotDate:'2026-12-20',rosterCommit:'f'.repeat(40),assetsCommit:'e'.repeat(40),assetsAt:'2026-12-20T15:26:28Z',rows:seasonReplay().rows.flatMap((r,i)=>['ROSTER','INJURED_RESERVE','TAXI_SQUAD'].map((status,j)=>({franchiseId:r.id,playerId:String(i*3+j+1),name:'Sample Player '+i+' '+j,position:'QB',nflTeam:'NEP',rosterStatus:status})))}};
   snapshot.playerScores={season:2026,throughWeek:14,snapshotDate:'2026-12-20',sourceCommit:'f'.repeat(40),uniquePlayerWeeks:5010,teamWeeks:168,rows:snapshot.rosters.rows.map((p,i)=>({playerId:p.playerId,weeks:[i,0,...Array(12).fill(null)],scoredWeeks:2,points:i,ppg:i/2}))};
+  snapshot.contracts={season:2026,snapshotDate:'2026-12-20',sourceCommit:'f'.repeat(40),irPercent:50,
+    rows:snapshot.rosters.rows.map(p=>({...p,currentSalary:5000,remainingYears:1,term:1,contractStatus:'Vet-WW',tcv:5000,aavSegments:[5000],recordedGuarantee:null,salarySchedule:[5000,null,null],endSeason:2026})),
+    summaries:snapshot.rows.map(r=>({franchiseId:r.franchiseId,capSetting:300000,reportedSalary:12000,reportedDifference:288000,operativeRoom:null,gross:[15000,0,0],subtotals:['ROSTER','INJURED_RESERVE','TAXI_SQUAD'].map(status=>({status,amounts:[5000,0,0]}))}))};
   const server=createLocalPreview(snapshot);
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const base='http://127.0.0.1:'+server.address().port;
@@ -77,6 +80,21 @@ test('Local standings, scores, rosters and player research: verified views, all 
       assert.ok(await panel.getByRole('heading',{name:'Player research · Verified read-only'}).isVisible());
       assert.ok(await panel.getByRole('columnheader',{name:'xFP PPG'}).isVisible());
       await page.getByRole('button',{name:'Methods',exact:true}).click();
+      assert.equal(await panel.count(),0);
+      await page.goto(base+'/#/front-office');
+      await panel.getByRole('heading',{name:'Roster & Contracts · Verified read-only'}).waitFor();
+      assert.equal(await panel.locator('tbody tr').count(),3);
+      await panel.getByRole('combobox',{name:'Roster status'}).selectOption('TAXI_SQUAD');
+      assert.equal(await panel.locator('tbody tr').count(),1);
+      await panel.locator('tbody tr button').first().click();
+      assert.ok(await page.getByRole('dialog').getByText('Recorded total contract value').isVisible());
+      await page.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).last().click();
+      assert.deepEqual(await runAxe(page,tools.axeSource),[]);
+      await page.getByRole('button',{name:'Cap Plan',exact:true}).click();
+      assert.ok(await panel.getByText('Operative cap room').isVisible());
+      assert.ok(await panel.getByText('Not verified',{exact:true}).isVisible());
+      assert.deepEqual(await runAxe(page,tools.axeSource),[]);
+      await page.getByRole('button',{name:'Contract Actions',exact:true}).click();
       assert.equal(await panel.count(),0);
       assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
       await page.close();

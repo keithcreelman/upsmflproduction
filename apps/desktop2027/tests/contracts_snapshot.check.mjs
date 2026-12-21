@@ -1,0 +1,22 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {parseContract,checkedContracts} from '../scripts/lib/contracts_snapshot.mjs';
+const p={salary:'5000',contractYear:'2',contractStatus:'Vet-Ext2-FL',contractInfo:'CL 3| TCV 24K| AAV 8K| Y1-5, Y2-5, Y3-14| GTD: 18K| Ext: private text'};
+test('recorded contract uses remaining schedule and does not emit raw text',()=>{
+ const r=parseContract(p);
+ assert.deepEqual(r.salarySchedule,[5000,14000,null]);
+ assert.equal(r.tcv,24000);assert.equal(r.endSeason,2027);assert.equal(r.recordedGuarantee,18000);
+ assert.ok(!JSON.stringify(r).includes('private text'));
+});
+test('single-year schedule can be inferred from matching total; no future obligation',()=>{
+ const r=parseContract({...p,contractYear:'1',contractInfo:'CL 1| TCV 5K| AAV 5K'});
+ assert.deepEqual(r.salarySchedule,[5000,null,null]);assert.equal(r.explicitSchedule,false);
+});
+test('ambiguous guarantee is withheld, rather than silently choosing a value',()=>{
+ const r=parseContract({...p,contractInfo:p.contractInfo+'| GTD: 17950'});
+ assert.equal(r.recordedGuarantee,null);assert.equal(r.guaranteeAmbiguous,true);
+});
+test('contract mismatches and unpinned bytes refuse',()=>{
+ for(const changes of [{salary:'6000'},{contractYear:'4'},{contractStatus:'unknown'},{contractInfo:'CL 3| TCV 15K| AAV 5K'},{contractInfo:p.contractInfo.replace('24K','25K')}])assert.throws(()=>parseContract({...p,...changes}),/refused/);
+ assert.throws(()=>checkedContracts(()=>Buffer.from('{}'),{}),/source digest mismatch/);
+});
