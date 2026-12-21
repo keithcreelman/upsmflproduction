@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Runs the whole F0 regression: offline tests first, then the browser tests (Chromium axe/behavior, WebKit phone emulation).
 //   node apps/desktop2027/scripts/test_all.mjs [--offline-only]
-// Builds dist/ with --dev first (the browser tests serve dist/ on 127.0.0.1:8830). Browser tests need Playwright and axe-core:
+// Builds dist/ with --dev after the offline tests (the browser tests serve dist/ on 127.0.0.1:8830). Browser tests need Playwright and axe-core:
 //   UPS_PLAYWRIGHT_DIR=/path/to/node_modules   (a folder containing playwright-core and axe-core)
 // Never touches the network, production, D1, MFL or Discord. Starts and stops its own loopback server.
 import { spawnSync } from 'node:child_process';
@@ -25,8 +25,9 @@ const run = (label, args) => {
   return row;
 };
 const rows = [];
-rows.push(run('build (--dev)', ['scripts/build.mjs', '--dev']).status === 0 ? { label: 'build', pass: 1, fail: 0, skipped: 0 } : { label: 'build', pass: 0, fail: 1, skipped: 0 });
 rows.push(run('offline tests', ['--test', 'tests/offline.all.mjs']));
+// The offline build checks deliberately overwrite dist/ with a no-art baseline. Restore the requested build before browser tests.
+rows.push(run('build (--dev)', ['scripts/build.mjs', '--dev']).status === 0 ? { label: 'build', pass: 1, fail: 0, skipped: 0 } : { label: 'build', pass: 0, fail: 1, skipped: 0 });
 if (!offlineOnly) {
   if (!loadTools()) { console.log('browser tests SKIPPED: set UPS_PLAYWRIGHT_DIR (a node_modules folder with playwright-core and axe-core)'); rows.push({ label: 'browser (skipped)', pass: 0, fail: 0, skipped: 1 }); }
   else {
