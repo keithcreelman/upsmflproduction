@@ -12,7 +12,7 @@ import { Identity } from '../components/identity/identity.js';
 import { initialsOf } from '../format/index.js';
 import { weeklyFinish } from '../data/sim_statistics.js';
 import { YEARS } from '../data/sim_roster.js';
-import { samplePlayers, rankSamplePlayers, filterPlayers, rankText, PPG_MINIMUM, SAMPLE_WEEKS } from '../data/sim_players.js';
+import { samplePlayers, rankSamplePlayers, filterPlayers, rankText, PPG_MINIMUM, SAMPLE_WEEKS, lastFourScoredPPG } from '../data/sim_players.js';
 const sections=['Browse','Watchlist','Compare','Injuries'];
 const views=new Map();
 const compareByFranchise=new Map();
@@ -121,25 +121,26 @@ export const playersScreen=defineScreen({id:'players',title:'Players',destinatio
         {key:'ppgRank',label:'PPG rank',num:true,sortable:true,render:p=>rank(p,'ppg')},
         {key:'name',label:'Player',id0:true,sortable:true,render:p=>h('button',{type:'button',class:'ubtn fo-player',on:{click:e=>showProfile(p,e.currentTarget)}},rowName(p))},
         {key:'ownership',label:'UPS team / status',sortable:true,render:p=>p.ownership==='My roster'?h('span',{class:'research-owner'},Identity({franchise,slot:'tableCell'}),'My roster'):p.ownership},
-        {key:'games',label:'G',num:true,sortable:true},
+        {key:'games',label:'G',num:true,sortable:true},{key:'nflGames',label:'NFL G',render:()=> 'Not available'},
         {key:'points',label:'Fantasy points',num:true,sortable:true,render:p=>fmt(p.points)},
-        {key:'ppg',label:'PPG',num:true,sortable:true,render:p=>fmt(p.ppg)},
+        {key:'ppg',label:'PPG',num:true,sortable:true,render:p=>fmt(p.ppg)},{key:'lastFour',label:'Last 4 G · PPG',num:true,sortable:true,sortValue:lastFourScoredPPG,render:p=>fmt(lastFourScoredPPG(p))},
         {key:'injury',label:'Injury status',sortable:true,render:p=>status(p)},
         ...(mode==='Injuries'?[{key:'returnEstimate',label:'Return estimate',render:p=>p.returnEstimate?p.returnEstimate+' · '+p.returnSource:'Not available'},{key:'eligibility',label:'Lineup eligibility',render:()=> 'Not verified'}]:[]),
         {key:'salary',label:String(YEARS[0])+' salary',num:true,sortable:true,sortValue:p=>p.salaries[0],render:p=>p.ownership==='Free agent'?'No contract':money(p.salaries[0])},
         {key:'end',label:'Contract',sortable:true,render:p=>p.end==null?'No contract':p.end===YEARS[0]?'Final year':'Ends after '+p.end},
+        {key:'eligibilityState',label:'Acquisition · Market',render:p=>h('span',{class:'state '+(p.ownership==='My roster'?'replay':'not-verified')},p.ownership==='My roster'?'On a UPS roster':'Not verified')},
         ...(columnSet==='balanced'?[{key:'weekstrip',label:'Weeks 1–14 · weekly finish',render:p=>WeeklyStrip(players,p)}]:[])
       ];
-      result.replaceChildren(visible.length?DataTable({caption:mode+' sample players',columns:cols,rows:visible,sort,onSort:s=>{sort=s;},mineKey:p=>p.ownership==='My roster'}):Note(mode==='Watchlist'?'No matching saved players. Open a profile in Browse to add a player.':'No sample players match.'));
+      result.replaceChildren(visible.length?DataTable({caption:mode+' sample players',tableClass:'research-ledger players-ledger',columns:cols,rows:visible,sort,onSort:s=>{sort=s;},mineKey:p=>p.ownership==='My roster'}):Note(mode==='Watchlist'?'No matching saved players. Open a profile in Browse to add a player.':'No sample players match.'));
       syncSelected();
     }
     const query=h('input',{id:'players-search',class:'field',type:'search',placeholder:'Search sample players',on:{input:e=>{filters.query=e.target.value;refresh();}}});
     const presetList=[['all','All'],['Free agent','Free agents'],['expiring','Expiring'],['young','Young talent'],['recent','Recent performers'],['injured','Injured'],['My roster','My roster'],['watch','Watchlist']];
-    const presets=h('div',{class:'research-presets',role:'group','aria-label':'Player presets'});
+    const presets=h('div',{class:'research-presets',role:'group','aria-label':'Player presets'},h('span',{class:'research-filter-label'},'Preset'));
     const setPreset=v=>{preset=v;filters.ownership=['Free agent','My roster'].includes(v)?v:'all';document.getElementById('players-ownership').value=filters.ownership;markPresets();refresh();};
     const markPresets=()=>presets.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.preset===preset)));
     presetList.forEach(([v,label])=>presets.append(h('button',{type:'button',class:'ubtn sm','aria-label':'Preset: '+label,'aria-pressed':String(v===preset),dataset:{preset:v},disabled:['young','recent'].includes(v),title:['young','recent'].includes(v)?'Source or preset definition not available':null,on:{click:()=>setPreset(v)}},label)));
-    const positionBar=h('div',{class:'research-presets',role:'group','aria-label':'Position shortcuts'},['all',...POSITIONS].map(v=>h('button',{type:'button',class:'ubtn sm','aria-pressed':String(v==='all'),dataset:{pos:v},on:{click:()=>{filters.position=v;document.getElementById('players-pos').value=v;markPositions();refresh();}}},v==='all'?'All positions':v)));
+    const positionBar=h('div',{class:'research-presets',role:'group','aria-label':'Position shortcuts'},h('span',{class:'research-filter-label'},'Position'),['all',...POSITIONS].map(v=>h('button',{type:'button',class:'ubtn sm','aria-pressed':String(v==='all'),dataset:{pos:v},on:{click:()=>{filters.position=v;document.getElementById('players-pos').value=v;markPositions();refresh();}}},v==='all'?'All positions':v)));
     function markPositions(){positionBar.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.pos===filters.position)));}
     const controls=h('div',{class:'fo-controls'},h('label',{class:'fo-field',for:'players-search'},'Player search',query),
       field('Position','players-pos',[['all','All positions'],...POSITIONS.map(x=>[x,x])],v=>{filters.position=v;markPositions();refresh();}),
@@ -148,7 +149,7 @@ export const playersScreen=defineScreen({id:'players',title:'Players',destinatio
       ...(mode==='Injuries'?[field('Injury scope','players-injury',[['all','All injuries'],...['Questionable','Out','Injured reserve'].map(x=>[x,x])],v=>{filters.injury=v;refresh();})]:[]),
       Button({label:'Reset filters',onClick:()=>{query.value='';for(const id of ['players-pos','players-ownership','players-injury']){const node=document.getElementById(id);if(node)node.value='all';}Object.assign(filters,{query:'',position:'all',ownership:'all',injury:'all'});preset='all';markPresets();markPositions();refresh();}}));
     refresh();
-    return [h('div',{class:'research-context'},'Regular season '+YEARS[0]+' · Weeks 1–14 · Sample'),...(mode==='Browse'?[presets]:[]),positionBar,controls,summary,result,weeklyLegend(),tray.tray,Note(mode==='Watchlist'?'Kept in this browser for the selected sample franchise only. No account synchronization.':mode==='Injuries'?'Sample injury statuses and estimates only. A season-end estimate does not confirm a return.':'G = recorded MFL score weeks. NFL appearances, age and actual acquisition eligibility are not available. Contracts follow the simulated Front Office. Filters never recalculate ranks.')];
+    return [...(mode==='Browse'?[presets]:[]),positionBar,controls,h('div',{class:'research-context'},'Regular season '+YEARS[0]+' · Weeks 1–14 · Sample'),summary,result,weeklyLegend(),tray.tray,Note(mode==='Watchlist'?'Kept in this browser for the selected sample franchise only. No account synchronization.':mode==='Injuries'?'Sample injury statuses and estimates only. A season-end estimate does not confirm a return.':'G = recorded MFL score weeks; NFL G is unavailable. Last 4 G = last four scored games, not the last four calendar weeks. Salary and contract: from simulated Front Office. Acquisition requires a Market answer; roster ownership is not trade eligibility. Filters never recalculate ranks.')];
   }
   function compare(){
     const output=h('div',{class:'fo-results'});
@@ -173,7 +174,7 @@ export const playersScreen=defineScreen({id:'players',title:'Players',destinatio
     }
     refresh();return [Note('Ranks are by position within the sample population.'),h('div',{class:'fo-controls'},selects,Button({label:'Add player',disabled:compareKeys.length>=4,onClick:()=>{compareKeys.push(players.find(p=>!compareKeys.includes(p.key)).key);draw();region.querySelector('#players-heading')?.focus();}}),Button({label:'Remove last player',disabled:compareKeys.length<=2,onClick:()=>{compareKeys.pop();draw();region.querySelector('#players-heading')?.focus();}})),output];
   }
-  function draw(){region.replaceChildren(h('h2',{id:'players-heading',tabindex:'-1'},active),...(active==='Compare'?compare():browse(active)));}
+  function draw(){region.replaceChildren(h('h2',{id:'players-heading',tabindex:'-1',class:active==='Browse'?'research-section-heading':null},active),...(active==='Compare'?compare():browse(active)));}
   draw();
-  const page=Page(PageTitle('Players','Scouting across the sample player population · '+franchise.name),nav,region);page.classList.add('research-page');return page;
+  const page=Page(PageTitle('Players','Scouting across the sample player population · '+franchise.name),nav,region);page.classList.add('research-page','players-page');return page;
 }});
