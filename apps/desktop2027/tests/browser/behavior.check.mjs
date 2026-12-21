@@ -526,15 +526,22 @@ test('Front Office visual evidence: grouped roster, cap reconciliation and contr
       }));
       assert.ok(groupSums.every(g=>g.subtotal===g.sum),'position salary subtotals reconcile to each group');
       await p.page.screenshot({path:path.join(EVIDENCE,`front-office-reconciled-${theme}.png`),fullPage:true});
-      const player=await p.page.locator('.fo-player').first().innerText();
-      await p.page.locator('.fo-player').first().click();
+      // Select a non-default row and compare stable identity rather than
+      // innerText, which can include line breaks around the NFL team code.
+      const playerRow=p.page.locator('.fo-player[data-player-id="2"]');
+      const playerId=await playerRow.getAttribute('data-player-id');
+      await playerRow.click();
       assert.equal(await p.page.locator('.fo-contract-layer').count(),1);
       assert.match(await p.page.getByRole('dialog').innerText(),/Net cap impact/);
       await p.page.screenshot({path:path.join(EVIDENCE,`front-office-contract-sheet-${theme}.png`),fullPage:true});
       await p.page.getByRole('button',{name:'Review contract actions',exact:true}).click();
       assert.match(await p.page.locator('#fo-panel-title').innerText(),/Contract Actions/);
-      const selected=await p.page.locator('#fo-action-player option:checked').innerText();
-      assert.ok(selected.includes(player.split(' ').slice(0,3).join(' ')),'contract action preselects the player from the ledger');
+      const selected=await p.page.locator('#fo-action-player').inputValue();
+      assert.equal(selected,playerId,'contract action preselects the exact player ID from the ledger');
+      const label=await p.page.locator('#fo-action-player option:checked').textContent();
+      await p.page.getByRole('button',{name:'Preview action',exact:true}).click();
+      assert.ok((await p.page.getByRole('dialog').locator('h2').innerText()).endsWith(label.split(' · ')[0]),'quote preview uses the same player');
+      await p.page.keyboard.press('Escape');
     } finally {await p.close();}
   }
 });
