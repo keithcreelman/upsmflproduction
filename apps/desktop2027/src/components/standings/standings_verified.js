@@ -10,7 +10,7 @@ export function VerifiedStandings(snapshot, viewingId){
   const t=TIERS.verified;
   return h('section',{class:'fo-panel','aria-labelledby':'verified-standings-title',dataset:{tier:t.id}},
     h('h3',{id:'verified-standings-title'},'Overall standings · ',t.label),
-    Note(snapshot.season+' regular season · through Week '+snapshot.throughWeek+' · snapshot '+snapshot.snapshotDate+' (UTC date)'),
+    Note(snapshot.observedAtUtc? snapshot.season+' regular season · through Week '+snapshot.throughWeek+' · observed from MFL '+snapshot.observedAtUtc+' · source update time unknown. Not continuously refreshed.':snapshot.season+' regular season · through Week '+snapshot.throughWeek+' · snapshot '+snapshot.snapshotDate+' (UTC date)'),
     DataTable({caption:'Verified regular-season overall standings',rows:snapshot.rows,mineKey:r=>r.franchiseId===viewingId,
       columns:[
         {key:'franchiseId',label:'Franchise',id0:true,render:r=>FranchiseCell({franchise:franchiseById(r.franchiseId),slot:'standingsMark'})},
@@ -20,5 +20,5 @@ export function VerifiedStandings(snapshot, viewingId){
       ]}),
     Note('Points scored counts each weekly score once. Average opponent points counts every regular-season matchup. Franchise ID order is not a playoff ranking. Scores & Schedule and franchise rosters have separate verified local views; other league views remain sample data.'),
     h('details',null,h('summary',null,'Source and verification'),
-      Note('Recorded MFL standings, schedule and weekly results; 12 franchises, 222 matchups. Two exports reconciled; no current live feed or live-worker parity claim. Git revision '+snapshot.sourceCommit.slice(0,8)+', committed '+snapshot.sourceCommitUtc+'. Capture time was not recorded. Local review only.')));
+      Note(snapshot.observedAtUtc?'MFL schedule, weekly results and standings reconciled during this local one-time observation. Other views retain the recorded snapshot. Source update time unknown; no automatic refresh, current playoff scores or live-worker parity claim.':'Recorded MFL standings, schedule and weekly results; 12 franchises, 222 matchups. Two exports reconciled; no current live feed or live-worker parity claim. Git revision '+snapshot.sourceCommit.slice(0,8)+', committed '+snapshot.sourceCommitUtc+'. Capture time was not recorded. Local review only.')));
 }

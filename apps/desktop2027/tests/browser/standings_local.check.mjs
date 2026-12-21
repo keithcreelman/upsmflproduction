@@ -6,7 +6,7 @@ import {createLocalPreview} from '../../scripts/preview_standings.mjs';
 import {seasonReplay} from '../../src/data/sim_league.js';
 
 const tools=loadTools();
-test('Local standings, scores, rosters and player research: verified views, all themes, sorting and no outside requests',{skip:!tools},async()=>{
+function sampleSnapshot(){
   const snapshot={season:2026,throughWeek:14,snapshotDate:'2026-12-20',sourceCommit:'f'.repeat(40),sourceCommitUtc:'2026-12-20T15:11:12Z',
     rows:seasonReplay().rows.map(r=>({franchiseId:r.id,wins:r.w,losses:r.l,ties:r.t,pointsFor:r.pf,pointsAgainst:r.avgOpp})),
     matchups:seasonReplay().games.map(g=>({week:g.week,franchiseA:g.a,franchiseB:g.b,pointsA:g.x,pointsB:g.y,resultA:g.x>g.y?'W':g.x<g.y?'L':'T',resultB:g.y>g.x?'W':g.y<g.x?'L':'T'})),
@@ -26,6 +26,10 @@ test('Local standings, scores, rosters and player research: verified views, all 
   snapshot.contracts={season:2026,snapshotDate:'2026-12-20',sourceCommit:'f'.repeat(40),irPercent:50,
     rows:snapshot.rosters.rows.map(p=>({...p,currentSalary:5000,remainingYears:1,term:1,contractStatus:'Vet-WW',tcv:5000,aavSegments:[5000],recordedGuarantee:null,salarySchedule:[5000,null,null],endSeason:2026})),
     summaries:snapshot.rows.map(r=>({franchiseId:r.franchiseId,capSetting:300000,reportedSalary:12000,reportedDifference:288000,operativeRoom:null,gross:[15000,0,0],subtotals:['ROSTER','INJURED_RESERVE','TAXI_SQUAD'].map(status=>({status,amounts:[5000,0,0]}))}))};
+  return snapshot;
+}
+test('Local standings, scores, rosters and player research: verified views, all themes, sorting and no outside requests',{skip:!tools},async()=>{
+  const snapshot=sampleSnapshot();
   const server=createLocalPreview(snapshot,{reviewZip:process.env.UPS_IDENTITY_REVIEW_ZIP||null});
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const base='http://127.0.0.1:'+server.address().port;
@@ -187,4 +191,44 @@ test('Local standings, scores, rosters and player research: verified views, all 
       await page.close();
     }
   }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
+});
+
+test('T2 observed views use separate league rows, preserve T1 sources elsewhere and remain loopback only',{skip:!tools},async()=>{
+ const snapshot=sampleSnapshot();
+ const rows=structuredClone(snapshot.rows),matchups=structuredClone(snapshot.matchups);
+ rows[0].pointsFor+=500;
+ const game=matchups.find(g=>g.week===14);game.pointsA+=500;
+ const observedLeague={season:snapshot.season,throughWeek:snapshot.throughWeek,rows,matchups,observedFromUtc:'2026-12-21T17:33:00Z',observedAtUtc:'2026-12-21T17:33:03Z',sourceUpdatedUtc:null};
+ const server=createLocalPreview(snapshot,{observedLeague});
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const base='http://127.0.0.1:'+server.address().port;
+ let browser;
+ try{
+  browser=await tools.pw.chromium.launch();
+  for(const theme of THEMES){
+   const page=await browser.newPage({viewport:{width:1280,height:900}}),outside=[],errors=[];
+   page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(!r.url().startsWith(base+'/'))outside.push(r.url());});
+   await page.addInitScript(theme=>localStorage.setItem('ups2.f0.prefs',JSON.stringify({theme,pos:'vibrant',density:'comfortable',motion:'system'})),theme);
+   await page.goto(base+'/#/league');await page.waitForFunction(()=>window.__upsReady===true);
+   const panel=page.locator('section[aria-labelledby="verified-standings-title"]');
+   assert.ok(await panel.getByText(/observed from MFL.*source update time unknown/).isVisible());
+   assert.equal(await panel.locator('tbody tr').count(),12);
+   const pts=rows[0].pointsFor.toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:2});
+   assert.ok(await panel.locator('tbody tr').first().getByText(pts,{exact:true}).isVisible());
+   assert.deepEqual(await runAxe(page,tools.axeSource),[]);
+   await page.getByRole('button',{name:'Scores & Schedule',exact:true}).click();
+   const scores=page.locator('section[aria-labelledby="verified-scores-title"]');
+   assert.ok(await scores.getByText(/observed from MFL.*source update time unknown/).isVisible());
+   assert.ok(await scores.locator('tbody tr').filter({hasText:game.pointsA.toFixed(1)}).count()>0);
+   assert.deepEqual(await runAxe(page,tools.axeSource),[]);
+   await page.getByRole('button',{name:'Franchises',exact:true}).click();
+   const roster=page.locator('[data-tier="verified"]');
+   assert.equal(await roster.getByText(/observed from MFL/).count(),0);
+   await page.goto(base+'/#/home');await page.getByRole('heading',{name:'My matchups · Week 14'}).waitFor();
+   const source=await page.evaluate(async()=> (await import('/js/data/standings_local.js')).LOCAL_STANDINGS);
+   assert.equal(source.rows[0].pointsFor,snapshot.rows[0].pointsFor);assert.equal(source.observedLeague.rows[0].pointsFor,rows[0].pointsFor);
+   assert.equal(await page.locator('#spotlight').getByText(/observed from MFL/).count(),0);
+   assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);await page.close();
+  }
+ }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
 });

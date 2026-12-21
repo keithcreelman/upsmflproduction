@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {seasonReplay} from '../src/data/sim_league.js';
 import {reconcileSnapshot} from '../scripts/lib/standings_snapshot.mjs';
-import {EXPORTS,inspectObservation} from '../scripts/lib/standings_observation.mjs';
+import {EXPORTS,inspectObservation,reconcileObservation} from '../scripts/lib/standings_observation.mjs';
 const T=Date.parse('2026-12-21T16:00:00Z');
 function fixture(){
  const {rows,games}=seasonReplay();
@@ -40,4 +40,14 @@ test('baseline comparison reports differences without publishing values or ident
  const r=inspectObservation(f.records,baseline);
  assert.deepEqual(r.differences,{changedFields:1,changedFranchises:1,changedMatchups:1,comparedFields:60});
  assert.equal(r.differences.rows,undefined);
+});
+
+test('observed projection contains only reconciled league rows; baseline remains unchanged and receipt stays aggregate-only',()=>{
+ const f=fixture(),before=JSON.stringify(f.baseline),r=reconcileObservation(f.records,f.baseline);
+ assert.equal(JSON.stringify(f.baseline),before);
+ assert.equal(r.projection.rows.length,12);assert.equal(r.projection.matchups.length,222);
+ assert.equal(r.projection.sourceUpdatedUtc,null);assert.equal(r.projection.snapshotDate,undefined);
+ assert.equal(r.projection.observedAtUtc,r.receipt.observationEndedUtc);
+ assert.equal(r.projection.rosters,undefined);assert.equal(r.receipt.rows,undefined);
+ assert.ok(Object.isFrozen(r.projection));
 });

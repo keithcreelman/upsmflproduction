@@ -13,7 +13,7 @@ import {readTrackedSnapshot} from './lib/standings_snapshot.mjs';
 import {privateDir} from './lib/paths.mjs';
 
 const ROOT=path.join(path.dirname(fileURLToPath(import.meta.url)),'..');
-function requestStep(url,referer){
+export function requestStep(url,referer){
  return new Promise((resolve,reject)=>{
   let timer;
   const req=https.get(url,{headers:{'User-Agent':'UPS-Desktop2-read-only-review','Accept':'application/json','Accept-Encoding':'identity',...(referer?{'Referer':referer}:{})},agent:false},res=>{

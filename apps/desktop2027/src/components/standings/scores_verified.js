@@ -16,7 +16,7 @@ export function VerifiedScores(snapshot,viewingId,selectedWeek,onWeek){
   const own=games.filter(g=>mine(g,viewingId));
   return h('section',{class:'fo-panel','aria-labelledby':'verified-scores-title',dataset:{tier:TIERS.verified.id}},
     h('h3',{id:'verified-scores-title'},'Scores & Schedule · ',TIERS.verified.label),
-    Note(snapshot.season+' regular season · verified through Week '+snapshot.throughWeek+' · snapshot '+snapshot.snapshotDate+' (UTC date)'),
+    Note(snapshot.observedAtUtc? snapshot.season+' regular season · through Week '+snapshot.throughWeek+' · observed from MFL '+snapshot.observedAtUtc+' · source update time unknown. Not continuously refreshed.':snapshot.season+' regular season · verified through Week '+snapshot.throughWeek+' · snapshot '+snapshot.snapshotDate+' (UTC date)'),
     h('div',{class:'fo-controls'},
       h('label',{for:'lg-verified-week'},'Week'),
       h('select',{class:'field',id:'lg-verified-week',on:{change:e=>onWeek(Number(e.target.value))}},
@@ -37,5 +37,5 @@ export function VerifiedScores(snapshot,viewingId,selectedWeek,onWeek){
     ]}),
     Note('Every row is a completed matchup, including multiple opponents in the same week. A/B ordering is by franchise ID, not home/away. Playoff and future-week scores are not verified in this preview.'),
     h('details',null,h('summary',null,'Source and verification'),
-      Note('Schedule and weekly results agree on all 222 regular-season matchups. Git revision '+snapshot.sourceCommit.slice(0,8)+'; committed '+snapshot.sourceCommitUtc+'. This is a recorded snapshot, not live scoring.')));
+      Note(snapshot.observedAtUtc?'Schedule and weekly results agree on all 222 regular-season matchups in the local MFL observation. Not in-game live scoring or an automatic refresh. Other views retain their recorded snapshot dates.':'Schedule and weekly results agree on all 222 regular-season matchups. Git revision '+snapshot.sourceCommit.slice(0,8)+'; committed '+snapshot.sourceCommitUtc+'. This is a recorded snapshot, not live scoring.')));
 }

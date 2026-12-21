@@ -31,7 +31,7 @@ export function compareBaseline(actual,baseline){
  for(const k of new Set([...old.keys(),...current.keys()]))if(old.get(k)!==current.get(k))changedMatchups++;
  return Object.freeze({changedFields,changedFranchises,changedMatchups,comparedFields:60});
 }
-export function inspectObservation(records,baseline){
+export function reconcileObservation(records,baseline){
  if(!Array.isArray(records)||records.length!==NAMES.length||new Set(records.map(r=>r.name)).size!==NAMES.length||records.some(r=>!NAMES.includes(r.name)))refuse('incomplete or unexpected export set');
  const raw={},receipts=[];
  for(const n of NAMES){
@@ -45,10 +45,14 @@ export function inspectObservation(records,baseline){
  const start=Math.min(...records.map(r=>r.started)),end=Math.max(...records.map(r=>r.ended));
  if(end-start>MAX_WINDOW_MS)refuse('capture window exceeds 30 seconds');
  // Strict existing reconciliation uses the current regular-season scope only.
- // Discard its frozen T1 source metadata; keep only aggregate counts.
+ // Discard its frozen T1 source metadata; keep only projected league rows.
  const p=reconcileSnapshot(raw);
- return Object.freeze({status:'reconciled-live-observation',season:SOURCE.season,throughWeek:SOURCE.throughWeek,franchises:p.rows.length,matchups:p.matchups.length,
+ const receipt=Object.freeze({status:'reconciled-live-observation',season:SOURCE.season,throughWeek:SOURCE.throughWeek,franchises:p.rows.length,matchups:p.matchups.length,
   standingsFieldComparisons:60,summaryChecks:48,observationStartedUtc:iso(start),observationEndedUtc:iso(end),observationWindowMs:end-start,
   sourceUpdatedUtc:null,sourceFreshness:'unknown',exports:Object.freeze(receipts),baseline:SOURCE.commit,
   differences:compareBaseline(p,baseline)});
+ const projection=Object.freeze({season:p.season,throughWeek:p.throughWeek,rows:p.rows,matchups:p.matchups,observedFromUtc:receipt.observationStartedUtc,observedAtUtc:receipt.observationEndedUtc,sourceUpdatedUtc:null});
+ return Object.freeze({receipt,projection});
 }
+export function inspectObservation(records,baseline){return reconcileObservation(records,baseline).receipt;}
+

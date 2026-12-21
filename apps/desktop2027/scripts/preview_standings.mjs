@@ -22,7 +22,7 @@ import {readTrackedContracts} from "./lib/contracts_snapshot.mjs";
 const ROOT=join(dirname(fileURLToPath(import.meta.url)),'..');
 const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2','.txt':'text/plain; charset=utf-8'};
 
-export function createLocalPreview(snapshot,{commit='unknown',reviewZip=null}={}){
+export function createLocalPreview(snapshot,{commit='unknown',reviewZip=null,observedLeague=null}={}){
   // Build public/simulated source into a private temporary folder; never write
   // actual standings there. Only the memory-backed module differs.
   const temp=mkdtempSync(join(tmpdir(),'ups-t1-core-'));
@@ -34,11 +34,12 @@ export function createLocalPreview(snapshot,{commit='unknown',reviewZip=null}={}
   } finally {rmSync(temp,{recursive:true,force:true});}
   const module='/js/data/standings_local.js';
   if(!files.has(module))throw Error('Missing local standings source stub');
-  files.set(module,Buffer.from('export const LOCAL_STANDINGS = '+JSON.stringify(snapshot)+';\n'));
+  const data=observedLeague?{...snapshot,observedLeague}:snapshot;
+  files.set(module,Buffer.from('export const LOCAL_STANDINGS = '+JSON.stringify(data)+';\n'));
   const digest=digestOf([...files].map(([path,b])=>({path:path.slice(1),sha256:sha256(b)})));
   const builtAt=new Date().toISOString();
-  const stamp={buildId:'local-t1-'+commit.slice(0,8)+'-'+digest.slice(0,8),commit,builtAt,builtDate:builtAt.slice(0,10),digest,
-    tier:'local-only-mixed',dirty:true,artwork:reviewZip?'review':'none',network:'none'};
+  const stamp={buildId:(observedLeague?'local-t2-':'local-t1-')+commit.slice(0,8)+'-'+digest.slice(0,8),commit,builtAt,builtDate:builtAt.slice(0,10),digest,
+    tier:observedLeague?'local-observed-league':'local-only-mixed',dirty:true,artwork:reviewZip?'review':'none',network:'none'};
   files.set('/build-info.js',Buffer.from('window.__UPS_BUILD__ = Object.freeze('+JSON.stringify(stamp)+');\n'));
   files.set('/build.json',Buffer.from(JSON.stringify(stamp)+'\n'));
   // There is no release artifact, manifest, or deployment entry point.
