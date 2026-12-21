@@ -206,7 +206,7 @@ test('no network: every request is a same-origin static GET; outside and non-GET
     assert.deepEqual({ ...attempts, refused: undefined }, { 'fetch-outside': 'refused', 'fetch-post': 'refused', 'fetch-api': 'refused', xhr: 'refused', websocket: 'refused', eventsource: 'refused', beacon: false, refused: undefined });
     assert.ok(attempts.refused >= 7);
     assert.ok(p.requests.length > 10);
-    for (const r of p.requests) { const u = new URL(r.url); assert.equal(u.origin, BASE, `request to ${r.url}`); assert.equal(r.method, 'GET'); assert.ok(/\.(html|js|css|json|woff2|txt)$|\/$/.test(u.pathname), `static: ${r.url}`); }
+    for (const r of p.requests) { const u = new URL(r.url); assert.equal(u.origin, BASE, `request to ${r.url}`); assert.equal(r.method, 'GET'); assert.ok(/\.(html|js|css|json|woff2|txt)$|\/$/.test(u.pathname) || (!!process.env.UPS_IDENTITY_REVIEW_ZIP && /^\/identity\/00(?:0[1-9]|1[0-2])-[a-f0-9]{16}\.(?:png|svg)$/.test(u.pathname)), `static: ${r.url}`); }
     assert.deepEqual(violations, [], 'no CSP violations in normal use');
     assert.deepEqual(p.errors, []);
   } finally { await p.close(); }
@@ -312,6 +312,10 @@ test('Home: Alerts wording, the editorial lead rule, the live-event spotlight, m
 
 test('identity slot: labeled initials fallback with an empty manifest; artwork appears when a manifest names it (no component change)', { skip }, async () => {
   let p = await openPage(browser, { route: 'library' });
+  if (process.env.UPS_IDENTITY_REVIEW_ZIP) {
+    await p.page.addInitScript(()=>{window.__UPS_IDENTITY__={version:0,franchises:{}};});
+    await p.page.reload();await p.page.waitForFunction(()=>window.__upsReady);
+  }
   try {
     const n = await p.page.locator('#lib-identity .u-ident.u-init').count(); assert.ok(n >= 5);
     assert.match(await p.page.getAttribute('#lib-identity .u-ident.u-init', 'aria-label'), /initials; artwork not available/);
@@ -989,6 +993,43 @@ test('Utilities visual evidence: rule context, settings navigation and commissio
    await pg.setViewportSize({width:1024,height:900});
    const main=await pg.locator('#ups-main').evaluate(el=>({scroll:el.scrollWidth,width:el.clientWidth}));
    assert.ok(main.scroll<=main.width,JSON.stringify(main));
+   assert.deepEqual(p.errors,[]);
+  }finally{await p.close();}
+ }
+});
+
+test('Identity review: every franchise, slot and theme loads its pinned asset; empty manifest falls back',{skip},async()=>{
+ const review=!!process.env.UPS_IDENTITY_REVIEW_ZIP;
+ for(const theme of ['dark','light','hc']){
+  const p=await openPage(browser,{route:'league',theme,scenario:'quiet',width:1920});
+  try {
+   const pg=p.page;
+   const result=await pg.evaluate(async()=>{
+    const {Identity,SLOTS}=await import('./js/components/identity/identity.js');
+    const {SIM_FRANCHISES}=await import('./js/data/sim_franchises.js');
+    const {REVIEW_FRANCHISES}=await import('./js/data/identity_review.js');
+    const wrap=document.createElement('div');document.querySelector('#ups-main').append(wrap);
+    const checks=[];
+    for(const f of SIM_FRANCHISES)for(const slot of Object.keys(SLOTS)){
+     const el=Identity({franchise:f,slot});wrap.append(el);
+     const img=el.querySelector('img');
+     const expected=REVIEW_FRANCHISES[f.id][['tableCell','accountMark','headerLogo'].includes(slot)?'small':'large'][document.documentElement.classList.contains('ups-theme-hc')?'hc':document.documentElement.classList.contains('ups-theme-dark')?'dark':'light'];
+     if(img) await img.decode().catch(()=>{});
+     checks.push({art:!!img,valid:!!img&&img.naturalWidth>0&&img.getAttribute('src')===expected, fallback:el.classList.contains('u-init')});
+    }
+    wrap.remove();return checks;
+   });
+   assert.equal(result.length,72);
+   assert.ok(result.every(r=>review?r.art&&r.valid:r.fallback),JSON.stringify(result));
+   if(review){
+    assert.match(await pg.locator('.utier').innerText(),/V12 pending/);
+    for(const route of ['home','front-office','game-day','league']){
+     await pg.evaluate(r=>location.hash='#/'+r,route);
+     await pg.waitForURL('**/#/'+route);
+     await pg.locator('.u-ident.is-art img').first().waitFor();
+     await pg.screenshot({path:path.join(EVIDENCE,`identity-${route}-${theme}.png`),fullPage:true});
+    }
+   }
    assert.deepEqual(p.errors,[]);
   }finally{await p.close();}
  }
