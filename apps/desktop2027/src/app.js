@@ -25,6 +25,7 @@ import { headerCount } from './data/alerts_service.js';
 import { routeOf } from './components/header/header.js';
 import { openReport } from './feedback/feedback.js';
 import { captureContext, loadQueue, exportQueueText, clearQueue } from './feedback/report.js';
+import { auctionsScreen } from './screens/auctions.js';
 import { rookieDraftScreen } from './screens/rookie_draft.js';
 import { gameDayScreen } from './screens/game_day.js';
 import { marketScreen } from './screens/market.js';
@@ -37,8 +38,8 @@ import { libraryScreen } from './screens/library.js';
 import { plural } from './format/index.js';
 
 const state = S.state;
-const PLANNED = DESTINATIONS.filter((d) => d !== 'Home' && d !== 'Front Office' && d !== 'Players' && d !== 'Statistics' && d !== 'Market' && d !== 'Game Day' && d !== 'Rookie Draft');
-[homeScreen, frontOfficeScreen, playersScreen, statisticsScreen, marketScreen, gameDayScreen, rookieDraftScreen, settingsScreen, reportsScreen, phasesScreen, buildScreen, libraryScreen, notFound,
+const PLANNED = DESTINATIONS.filter((d) => d !== 'Home' && d !== 'Front Office' && d !== 'Players' && d !== 'Statistics' && d !== 'Market' && d !== 'Game Day' && d !== 'Rookie Draft' && d !== 'Auctions');
+[homeScreen, frontOfficeScreen, playersScreen, statisticsScreen, marketScreen, gameDayScreen, rookieDraftScreen, auctionsScreen, settingsScreen, reportsScreen, phasesScreen, buildScreen, libraryScreen, notFound,
   ...PLANNED.map((d) => plannedScreen(routeOf(d), d, d)),
   ...UTILITIES.map((u) => plannedScreen(u.id, u.label, null))].forEach(register);
 const AREA_LINKS = [...DESTINATIONS.map((d) => ({ label: d, href: '#/' + routeOf(d) })), ...UTILITIES.map((u) => ({ label: u.label, href: '#/' + u.id })),
