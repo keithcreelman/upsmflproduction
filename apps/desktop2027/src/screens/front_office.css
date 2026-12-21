@@ -30,3 +30,36 @@
 .fo-final-year { font-weight:var(--ups-weight-semibold); }
 .fo-reconcile { margin-top:var(--ups-space-8); }
 .fo-reconcile h3 { font-family:var(--ups-font-display); margin-bottom:var(--ups-space-3); }
+
+/* Approved R03 ledger: one compact team context, grouped contract salaries,
+   optional controls and a continuous financial ledger rather than cards. */
+.fo-page { padding-block:var(--ups-space-5) var(--ups-space-8); }
+.fo-context { display:flex; flex-wrap:wrap; gap:var(--ups-space-3) var(--ups-space-6); align-items:center; border-bottom:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); padding-bottom:var(--ups-space-3); }
+.fo-context .pg-title { justify-content:flex-start; }
+.fo-context .pg-title .sub { font-size:var(--ups-size-caption); }
+.fo-context .fo-summary { flex:1 1 60ch; margin:0; background:transparent; padding:0; gap:var(--ups-space-3) var(--ups-space-6); }
+.fo-context .fo-summary .capfig .amt { font-size:var(--ups-size-body); }
+.fo-page .fo-nav { margin-block:var(--ups-space-3); }
+.fo-page .fo-panel { margin-top:var(--ups-space-3); }
+.fo-page .fo-roster-heading { position:absolute; width:var(--ups-border-width-hairline); height:var(--ups-border-width-hairline); overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+.fo-ledger-tools { display:flex; flex-wrap:wrap; align-items:end; gap:var(--ups-space-3) var(--ups-space-5); }
+.fo-ledger-tools .fo-controls { margin:0; }
+.fo-ledger-tools .fo-field { font-size:var(--ups-size-caption); gap:var(--ups-space-1); }
+.fo-ledger-tools .fo-field .field { min-width:0; max-width:100%; }
+.fo-roster-count { margin:var(--ups-space-3) 0 var(--ups-space-2); }
+.fo-page .fo-results table.dt { background:transparent; }
+.fo-page .fo-results table.dt td,.fo-page .fo-results table.dt th { background:var(--ups-color-surface-page); padding-inline:var(--ups-space-3); }
+.fo-page .fo-results table.dt .dt-group th,.fo-page .fo-results table.dt .dt-group td { background:var(--ups-color-surface-raised); font-weight:var(--ups-weight-semibold); border-top:var(--ups-border-width-hairline) solid var(--ups-color-border-strong); }
+.fo-page .fo-results table.dt .dt-group-toggle { min-height:var(--ups-density-control-height); }
+.fo-page .fo-results table.dt tbody tr:not(.dt-group):hover td { background:var(--ups-color-surface-hover); }
+.fo-page .fo-final-year { white-space:nowrap; }
+.fo-reconcile { margin-top:var(--ups-space-6); }
+.fo-reconcile h3 { margin-block:0 var(--ups-space-3); }
+.fo-contract-sheet .ukv { grid-template-columns:minmax(0,1fr) minmax(0,1fr); margin-block:var(--ups-space-4); }
+.fo-contract-sheet .ukv dd { text-align:right; overflow-wrap:anywhere; }
+.fo-contract-sheet h3 { font-family:var(--ups-font-display); font-size:var(--ups-size-lede); margin-block:var(--ups-space-6) var(--ups-space-3); }
+.fo-contract-layer .udlg-f { flex-wrap:wrap; }
+@media (width < 600px) {
+  .fo-ledger-tools .fo-field { flex:1 1 16ch; }
+  .fo-context .fo-summary { flex-basis:100%; }
+}
