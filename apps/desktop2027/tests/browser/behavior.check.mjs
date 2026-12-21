@@ -950,3 +950,46 @@ test('Commissioner rehearsal: reason required, account unchanged, protected fiel
   assert.deepEqual(p.errors,[]);
  }finally{await p.close();}
 });
+
+test('Utilities visual evidence: rule context, settings navigation and commissioner workspace in all themes',{skip},async()=>{
+ for(const theme of ['dark','light','hc']){
+  const p=await openPage(browser,{route:'rules-help',theme,scenario:'quiet',width:1920});
+  try{
+   const pg=p.page;
+   await pg.getByRole('button',{name:'Contracts, tags and cap',exact:true}).click();
+   assert.match(await pg.locator('.ut-rule').innerText(),/\$12,000/);
+   assert.match(await pg.locator('.ut-context').innerText(),/Not imported/);
+   await pg.screenshot({path:path.join(EVIDENCE,`rules-help-${theme}.png`),fullPage:true});
+   await pg.evaluate(()=>location.hash='#/settings');
+   await pg.getByRole('navigation',{name:'Settings sections'}).getByRole('button',{name:'Privacy and data',exact:true}).click();
+   assert.equal(await pg.evaluate(()=>document.activeElement.closest('section')?.id),'set-privacy');
+   await pg.screenshot({path:path.join(EVIDENCE,`settings-${theme}.png`),fullPage:true});
+   await pg.getByRole('link',{name:'Open Privacy and data'}).click();
+   await pg.getByRole('region',{name:'Privacy protections and evidence'}).waitFor();
+   assert.equal(await pg.getByRole('region',{name:'Privacy protections and evidence'}).locator('tbody tr').count(),6);
+   await pg.screenshot({path:path.join(EVIDENCE,`privacy-${theme}.png`),fullPage:true});
+   await pg.evaluate(()=>location.hash='#/commissioner');
+   await pg.getByRole('button',{name:'Start commissioner rehearsal'}).click();
+   assert.equal(await pg.getByRole('navigation',{name:'Commissioner sections'}).getByRole('button').count(),8);
+   assert.match(await pg.locator('.ut-cmbanner').innerText(),/no verified authority/);
+   assert.equal(await pg.locator('.ut-cm-queue li').count(),2);
+   await pg.screenshot({path:path.join(EVIDENCE,`commissioner-overview-${theme}.png`),fullPage:true});
+   await pg.getByRole('button',{name:'View sample franchise'}).click();
+   await pg.getByLabel('Reason required').selectOption('Verify roster display');
+   await pg.getByRole('button',{name:'Record reason and view'}).click();
+   assert.match(await pg.locator('.ut-viewbanner').innerText(),/Read only/);
+   assert.equal(await pg.getByRole('region',{name:'Withheld private fields'}).locator('tbody tr').count(),6);
+   await pg.screenshot({path:path.join(EVIDENCE,`commissioner-view-${theme}.png`),fullPage:true});
+   await pg.getByRole('button',{name:'End franchise view'}).click();
+   await pg.getByRole('button',{name:'Audit history',exact:true}).click();
+   assert.match(await pg.getByRole('region',{name:'Sample commissioner audit history'}).innerText(),/Verify roster display/);
+   await pg.getByRole('button',{name:'Seasonal events',exact:true}).click();
+   assert.ok(await pg.getByRole('button',{name:'Open live console'}).isDisabled());
+   assert.equal(await pg.locator('.ut-rehearsal a').count(),1);
+   await pg.setViewportSize({width:1024,height:900});
+   const main=await pg.locator('#ups-main').evaluate(el=>({scroll:el.scrollWidth,width:el.clientWidth}));
+   assert.ok(main.scroll<=main.width,JSON.stringify(main));
+   assert.deepEqual(p.errors,[]);
+  }finally{await p.close();}
+ }
+});
