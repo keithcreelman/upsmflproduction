@@ -178,3 +178,22 @@ for(const theme of THEMES)test('axe: League standings, brackets, reports and UPS
   const v=await runAxe(p.page,tools.axeSource);assert.equal(v.length,0,fmt(v));assert.deepEqual(p.errors,[]);
  }finally{await p.close();}
 });
+
+for(const theme of THEMES)test('axe: Rules & Help, commissioner rehearsal and privacy in '+theme,{skip},async()=>{
+ const p=await openPage(browser,{route:'rules-help',theme,scenario:'quiet'});
+ try{
+  for(const section of ['Proposals and changes','Where did everything go?','Glossary','Rulebook']){
+   await p.page.getByRole('button',{name:section,exact:true}).click();
+   const v=await runAxe(p.page,tools.axeSource);assert.equal(v.length,0,fmt(v));
+  }
+  await p.page.evaluate(()=>location.hash='#/commissioner');
+  await p.page.getByRole('button',{name:'Start commissioner rehearsal'}).click();
+  await p.page.getByRole('button',{name:'View sample franchise'}).click();
+  let v=await runAxe(p.page,tools.axeSource);assert.equal(v.length,0,fmt(v));
+  await p.page.keyboard.press('Escape');
+  await p.page.evaluate(()=>location.hash='#/settings-privacy');
+  await p.page.getByRole('heading',{name:'Access history',exact:true}).waitFor();
+  v=await runAxe(p.page,tools.axeSource);assert.equal(v.length,0,fmt(v));
+  assert.deepEqual(p.errors,[]);
+ }finally{await p.close();}
+});
