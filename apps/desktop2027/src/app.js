@@ -25,6 +25,8 @@ import { headerCount } from './data/alerts_service.js';
 import { routeOf } from './components/header/header.js';
 import { openReport } from './feedback/feedback.js';
 import { captureContext, loadQueue, exportQueueText, clearQueue } from './feedback/report.js';
+import { rulesHelpScreen, privacyScreen, commissionerScreen } from './screens/utilities.js';
+import { publicHelpIndex, commissionerActive, commissionerItems, stopCommissioner } from './data/sim_utilities.js';
 import { leagueScreen, calendarScreen, upsCenterScreen } from './screens/league.js';
 import { auctionsScreen } from './screens/auctions.js';
 import { rookieDraftScreen } from './screens/rookie_draft.js';
@@ -40,12 +42,12 @@ import { plural } from './format/index.js';
 
 const state = S.state;
 const PLANNED = DESTINATIONS.filter((d) => d !== 'Home' && d !== 'Front Office' && d !== 'Players' && d !== 'Statistics' && d !== 'Market' && d !== 'Game Day' && d !== 'Rookie Draft' && d !== 'Auctions' && d !== 'League');
-[homeScreen, frontOfficeScreen, playersScreen, statisticsScreen, marketScreen, gameDayScreen, rookieDraftScreen, auctionsScreen, leagueScreen, calendarScreen, upsCenterScreen, settingsScreen, reportsScreen, phasesScreen, buildScreen, libraryScreen, notFound,
+[homeScreen, frontOfficeScreen, playersScreen, statisticsScreen, marketScreen, gameDayScreen, rookieDraftScreen, auctionsScreen, leagueScreen, calendarScreen, upsCenterScreen, rulesHelpScreen, privacyScreen, commissionerScreen, settingsScreen, reportsScreen, phasesScreen, buildScreen, libraryScreen, notFound,
   ...PLANNED.map((d) => plannedScreen(routeOf(d), d, d)),
-  ...UTILITIES.filter(u=>u.id!=='calendar'&&u.id!=='ups-center').map((u) => plannedScreen(u.id, u.label, null))].forEach(register);
+].forEach(register);
 const AREA_LINKS = [...DESTINATIONS.map((d) => ({ label: d, href: '#/' + routeOf(d) })), ...UTILITIES.map((u) => ({ label: u.label, href: '#/' + u.id })),
   { label: 'Settings', href: '#/settings' }, { label: 'My reports', href: '#/reports' }, { label: 'Components', href: '#/library' }, { label: 'Phase list', href: '#/phases' }, { label: 'About this build', href: '#/build' }];
-const AREAS = AREA_LINKS.map((a) => a.label);
+const AREAS = [...AREA_LINKS.map((a) => a.label),'Privacy and data','Commissioner rehearsal'];
 
 const els = { ribbon: $('#ups-ribbon'), header: $('#ups-header'), bar: $('#ups-bar'), main: $('#ups-main'), footer: $('#ups-footer') };
 let current = { screen: null, id: 'home' };
@@ -60,8 +62,9 @@ function alertsNode(inPanel = true) {
 const closeAfterNav = (e) => { setTimeout(() => pop.close(false), 0); };
 
 const actions = {
+  refresh: S.notify, reportIssue: (opener) => reportIssue(opener),
   setPrefs: S.setPrefs, setHome: S.setHome, resetHome: () => { S.resetHomeLayout(); announce('home-reset:' + Date.now(), 'Home layout reset to the default.'); },
-  setAlertPrefs: S.setAlertPrefs, setFranchise: (id) => { S.setFranchise(id); }, setScenario: S.setScenario, dismiss: S.dismissAlert, resetDismissed: S.resetDismissed,
+  setAlertPrefs: S.setAlertPrefs, setFranchise: (id) => { stopCommissioner(); S.setFranchise(id); }, setScenario: S.setScenario, dismiss: S.dismissAlert, resetDismissed: S.resetDismissed,
   recheck: () => setTimeout(S.recheck, 300), configureAlerts: () => { location.hash = '#/settings'; },
   localKeys: S.localKeys,
   clearAllLocal: (e) => confirmDialog({ title: 'Clear everything kept on this device?', body: 'This removes your preferences, Home layout, dismissed updates, report drafts and saved reports from this browser. It cannot be undone.', confirm: 'Clear everything', opener: e && e.currentTarget, onConfirm: () => { S.clearLocal(S.localKeys()); location.reload(); } }),
@@ -91,15 +94,15 @@ function openFranchisePicker(opener) {
   }));
   return openDialog({ title: 'View as a simulated franchise', returnFocus: opener, size: 'large', initial: 'input:checked',
     body: [h('p', { class: 'muted' }, 'These twelve franchises are a made-up picker for the test site. Choosing one signs nobody in and changes nothing in the league.'), h('fieldset', { class: 'ufieldset' }, h('legend', { class: 'sr-only' }, 'Franchise'), list)],
-    actions: [{ label: 'Cancel', reason: 'cancel' }, { label: 'View as this franchise', variant: 'pri', onClick: () => { S.setFranchise(chosen); const f = S.franchise(); releaseAnnouncement('viewing-as'); announce('viewing-as', `Now viewing as ${f.name}, a simulated franchise.`); toast({ title: 'Franchise changed', body: `Viewing as ${f.name} (simulated).`, kind: 'ok' }); } }] });
+    actions: [{ label: 'Cancel', reason: 'cancel' }, { label: 'View as this franchise', variant: 'pri', onClick: () => { stopCommissioner(); S.setFranchise(chosen); const f = S.franchise(); releaseAnnouncement('viewing-as'); announce('viewing-as', `Now viewing as ${f.name}, a simulated franchise.`); toast({ title: 'Franchise changed', body: `Viewing as ${f.name} (simulated).`, kind: 'ok' }); } }] });
 }
 function openSearch(opener) {
   const input = h('input', { type: 'search', class: 'ufield-input', id: 'srch-q', 'aria-label': 'Search destinations and pages', 'data-no-record': '', autocomplete: 'off' });
   const results = h('ul', { class: 'uscrim-list', id: 'srch-res' });
-  const all = AREA_LINKS;
+  const all = [...AREA_LINKS, ...publicHelpIndex()];
   const draw = () => { const q = input.value.trim().toLowerCase(); results.replaceChildren(...all.filter((x) => !q || x.label.toLowerCase().includes(q)).map((x) => h('li', null, h('a', { class: 'usearch-hit', href: x.href, on: { click: () => dlg.close('go') } }, x.label)))); };
   input.addEventListener('input', draw); draw();
-  const dlg = openDialog({ title: 'Search', returnFocus: opener, initial: '#srch-q', body: [h('p', { class: 'muted' }, 'This foundation build searches page names only. Players, contracts and news arrive with their phases.'), input, results], actions: [{ label: 'Close' }] });
+  const dlg = openDialog({ title: 'Search', returnFocus: opener, initial: '#srch-q', body: [h('p', { class: 'muted' }, 'Search pages and public design guidance. Private bids, notes, draft boards and commissioner records are excluded; real permissions are not verified.'), input, results], actions: [{ label: 'Close' }] });
 }
 function openMessages(opener) {
   const msgs = getMessages();
@@ -118,9 +121,10 @@ const headerHandlers = {
   onAccount: (btn) => {
     if (pop.isOpen('acct')) return pop.close(true);
     const f = S.franchise();
-    pop.open('acct', Menu({ title: `${f.name} (simulated)`, items: [{ label: 'Change franchise', hint: 'simulated', onSelect: () => { pop.close(false); openFranchisePicker(btn); } }, { label: 'Settings', href: '#/settings', onSelect: closeAfterNav }, { label: 'My reports', href: '#/reports', onSelect: closeAfterNav }, 'sep', { label: 'Report an issue', onSelect: () => { pop.close(false); reportIssue(btn); } }, { label: 'Classic MFL', disabled: true, hint: 'not connected' }, { label: 'Sign out', disabled: true, hint: 'no sign-in in this build' }] }), btn, { label: 'Account menu' });
+    pop.open('acct', Menu({ title: `${f.name} (simulated)`, items: [{ label: 'Change franchise', hint: 'simulated', onSelect: () => { pop.close(false); openFranchisePicker(btn); } }, { label: 'Settings', href: '#/settings', onSelect: closeAfterNav }, { label: 'My reports', href: '#/reports', onSelect: closeAfterNav }, { label: 'Commissioner rehearsal', href: '#/commissioner', onSelect: closeAfterNav }, 'sep', { label: 'Report an issue', onSelect: () => { pop.close(false); reportIssue(btn); } }, { label: 'Classic MFL', disabled: true, hint: 'not connected' }, { label: 'Sign out', disabled: true, hint: 'no sign-in in this build' }] }), btn, { label: 'Account menu' });
   },
   onSearch: (btn) => openSearch(btn),
+  onCommissioner: () => { location.hash='#/commissioner'; },
 };
 function reportIssue(opener) {
   openReport({ opener, areas: AREAS, getContext: () => captureContext({ route: location.hash || '#/home', area: (current.screen && current.screen.title) || 'Home', build: state.build.id, theme: effectiveTheme(state.prefs), viewport: { w: innerWidth, h: innerHeight }, tier: TIERS[current.screen ? current.screen.tier : 'simulated'].label, viewingAs: S.franchise(), scenario: S.scenario().label }) });
@@ -129,7 +133,7 @@ function reportIssue(opener) {
 function renderChrome() {
   const sc = S.scenario();
   const markers = {}; for (const [k, v] of Object.entries(sc.markers)) markers[k] = v;
-  renderHeader(els.bar, { destinations: DESTINATIONS, current: current.screen ? current.screen.destination : 'Home', markers, utilities: UTILITIES, franchise: S.franchise(), alerts: S.alertsHeader(), handlers: headerHandlers,
+  renderHeader(els.bar, { destinations: DESTINATIONS, current: current.screen ? current.screen.destination : 'Home', markers, utilities: UTILITIES, franchise: S.franchise(), alerts: S.alertsHeader(), commissioner: current.id==='commissioner'&&commissionerActive(S.franchise().id)?{n:commissionerItems(S.franchise().id).length,simulated:true}:null, handlers: headerHandlers,
     alertsOpen: pop.isOpen('alerts'), moreOpen: pop.isOpen('more'), acctOpen: pop.isOpen('acct') });
   els.footer.replaceChildren(Footer({ build: state.build, messageCount: getMessages().length, onMessages: openMessages, onReport: reportIssue }));
 }
@@ -158,6 +162,7 @@ function render() {
 
 function onRoute(screen, id) {
   const first = !current.screen;
+  if(id!=='commissioner')stopCommissioner();
   current = { screen, id };
   pop && pop.close(false);
   document.title = `${screen.title} · UPS Desktop 2.0 test site`;
