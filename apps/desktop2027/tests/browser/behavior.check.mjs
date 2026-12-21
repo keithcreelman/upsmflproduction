@@ -479,7 +479,20 @@ test('Home visual reconciliation: editorial rail, wide layout, narrow reflow and
       assert.ok(boxes.review >= Math.max(boxes.s.bottom, boxes.p.bottom, boxes.c.bottom), 'test tools follow content');
       if (width >= 1280) assert.ok(boxes.doc <= boxes.win, 'no desktop document overflow');
       assert.equal(await p.page.locator('.hcontents li').count(), 8);
+      assert.equal(await p.page.locator('.hmatch-own').count(),1,'the viewing franchise projection is rendered only once');
+      assert.equal(await p.page.locator('.hmatch-opponent').count(),1,'one sample opponent, no invented games');
+      assert.match(await p.page.locator('.hmatch-own').innerText(),/Projected points · Sample/);
       await p.page.screenshot({ path: path.join(EVIDENCE, `home-editorial-${theme}-${width}.png`), fullPage: true });
+      if(width===1280){
+        await p.page.getByRole('link',{name:'Read the issue',exact:true}).click();
+        await p.page.waitForSelector('.lg-reader');
+        assert.match(await p.page.locator('.lg-reader').innerText(),/not published/);
+        await p.page.screenshot({path:path.join(EVIDENCE,`center-reader-${theme}.png`),fullPage:true});
+        await p.page.goto(`${BASE}/#/home`);
+        await p.page.getByRole('link',{name:'Earlier issues',exact:true}).click();
+        await p.page.waitForSelector('#center-heading');
+        assert.equal(await p.page.locator('#center-heading').innerText(),'Earlier issues');
+      }
     } finally { await p.close(); }
   }
 });
