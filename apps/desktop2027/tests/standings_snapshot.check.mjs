@@ -28,6 +28,30 @@ test('snapshot reconciliation: 12 teams, totals and average, only allowed keys, 
   assert.doesNotMatch(JSON.stringify(result),/EXCLUDED|salary|ownerName/);
   assert.equal(LOCAL_STANDINGS,null);
 });
+test('score results: 222 complete, normalized matchups; no playoff, source-only or owner fields',()=>{
+  const raw=fixture();
+  raw.schedule.schedule.weeklySchedule.push({week:'15',matchup:[{franchise:[{id:'0001',score:'999.0',result:'W'},{id:'0002',score:'0.0',result:'L'}]}]});
+  raw.weeklyResults.allWeeklyResults.weeklyResults.push({week:'15',matchup:[{regularSeason:'0',franchise:[{id:'0001',score:'999.0',result:'W'},{id:'0002',score:'0.0',result:'L'}]}]});
+  const snapshot=reconcileSnapshot(raw);
+  assert.equal(snapshot.matchups.length,222);
+  assert.ok(Object.isFrozen(snapshot.matchups));
+  const expected=seasonReplay().games;
+  for(let week=1;week<=14;week++){
+    const rows=snapshot.matchups.filter(g=>g.week===week);
+    assert.equal(rows.length,expected.filter(g=>g.week===week).length);
+    for(const g of rows){
+      assert.deepEqual(Object.keys(g),['week','franchiseA','franchiseB','pointsA','pointsB','resultA','resultB']);
+      assert.ok(Object.isFrozen(g));
+      const match=expected.find(e=>e.week===week&&((e.a===g.franchiseA&&e.b===g.franchiseB)||(e.b===g.franchiseA&&e.a===g.franchiseB)));
+      assert.ok(match);
+      assert.equal(g.pointsA,match.a===g.franchiseA?match.x:match.y);
+      assert.equal(g.pointsB,match.b===g.franchiseB?match.y:match.x);
+      assert.equal(g.resultA,g.pointsA>g.pointsB?'W':g.pointsA<g.pointsB?'L':'T');
+      assert.equal(g.resultB,g.pointsB>g.pointsA?'W':g.pointsB<g.pointsA?'L':'T');
+    }
+  }
+  assert.doesNotMatch(JSON.stringify(snapshot.matchups),/EXCLUDED|ownerName|salary|999/);
+});
 test('snapshot reconciliation fails closed for altered matchup, incomplete week, wrong flag and standings mismatch',()=>{
   for(const mutate of [
     r=>r.schedule.schedule.weeklySchedule[0].matchup.pop(),
@@ -48,7 +72,7 @@ test('local preview refuses non-loopback hosts and writes, uses no-store CSP, ex
   });
   try {
     const r=await ask('/js/data/standings_local.js');
-    assert.equal(r.status,200);assert.match(r.body,/LOCAL_STANDINGS = \{/);assert.match(r.headers['content-security-policy'],/connect-src 'none'/);assert.equal(r.headers['cache-control'],'no-store');
+    assert.equal(r.status,200);assert.match(r.body,/LOCAL_STANDINGS = \{/);assert.match(r.body,/"matchups":\[/);assert.match(r.headers['content-security-policy'],/connect-src 'none'/);assert.equal(r.headers['cache-control'],'no-store');
     assert.equal((await ask('/js/data/standings_local.js','GET','untrusted.invalid')).status,403);
     assert.equal((await ask('/','POST')).status,405);
     assert.equal((await ask('/MANIFEST.sha256')).status,404);

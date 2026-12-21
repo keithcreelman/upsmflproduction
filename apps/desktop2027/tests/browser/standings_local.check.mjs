@@ -6,9 +6,10 @@ import {createLocalPreview} from '../../scripts/preview_standings.mjs';
 import {seasonReplay} from '../../src/data/sim_league.js';
 
 const tools=loadTools();
-test('Local standings: verified-only Overall, all themes, sorting and no outside requests',{skip:!tools},async()=>{
+test('Local standings and scores: verified views, all themes, sorting and no outside requests',{skip:!tools},async()=>{
   const snapshot={season:2026,throughWeek:14,snapshotDate:'2026-12-20',sourceCommit:'f'.repeat(40),sourceCommitUtc:'2026-12-20T15:11:12Z',
-    rows:seasonReplay().rows.map(r=>({franchiseId:r.id,wins:r.w,losses:r.l,ties:r.t,pointsFor:r.pf,pointsAgainst:r.avgOpp}))};
+    rows:seasonReplay().rows.map(r=>({franchiseId:r.id,wins:r.w,losses:r.l,ties:r.t,pointsFor:r.pf,pointsAgainst:r.avgOpp})),
+    matchups:seasonReplay().games.map(g=>({week:g.week,franchiseA:g.a,franchiseB:g.b,pointsA:g.x,pointsB:g.y,resultA:g.x>g.y?'W':g.x<g.y?'L':'T',resultB:g.y>g.x?'W':g.y<g.x?'L':'T'}))};
   const server=createLocalPreview(snapshot);
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const base='http://127.0.0.1:'+server.address().port;
@@ -33,6 +34,16 @@ test('Local standings: verified-only Overall, all themes, sorting and no outside
       assert.equal(await panel.count(),0);
       await page.getByRole('button',{name:'Overall',exact:true}).click();
       assert.equal(await panel.locator('tbody tr').count(),12);
+      await page.getByRole('button',{name:'Scores & Schedule',exact:true}).click();
+      assert.ok(await panel.getByRole('heading',{name:'Scores & Schedule · Verified read-only'}).isVisible());
+      const select=panel.getByRole('combobox',{name:'Week'});
+      assert.equal(await select.locator('option').count(),14);
+      assert.equal(await panel.locator('tbody tr').count(),snapshot.matchups.filter(g=>g.week===14).length);
+      await select.selectOption('1');
+      assert.equal(await panel.locator('tbody tr').count(),snapshot.matchups.filter(g=>g.week===1).length);
+      assert.deepEqual(await runAxe(page,tools.axeSource),[]);
+      await page.getByRole('button',{name:'Franchises',exact:true}).click();
+      assert.equal(await panel.count(),0);
       assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
       await page.close();
     }

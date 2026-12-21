@@ -40,3 +40,10 @@ Approve source-specific offline adapter and narrowly labeled historical-as-of st
 - Run on the Mac: `git fetch origin main` if the pinned snapshot object is not present, then `node apps/desktop2027/scripts/preview_standings.mjs`. Visit `http://127.0.0.1:8831/#/league`. Set the existing identity ZIP environment variable to show the exact candidate logos if desired. Ctrl-C stops the server.
 - Local evidence: source-minimized actual exports passed 60/60 and 48/48 checks; 31 targeted offline tests passed. Full repo tests require the full checkout; browser launch in the assistant environment is not available. Added a three-theme browser regression for the Mac run. Private hosted delivery remains separate.
 
+
+## A4-T1-02: Scores & Schedule — local-only follow-on (2026-12-21)
+
+- Scope: completed 2026 regular-season Week 1–14 results only; the same already-inspected pinned snapshot, not current MFL or D1. The commissioner asked to proceed after the 6521ba2d Mac run (364 passed, no failures or skips) and successful loopback snapshot check. This is the subsequent read-only local implementation, not hosted delivery.
+- The previously compared schedule and weeklyResults matchup keys become immutable normalized rows containing only week, two franchise IDs, their scores and W/L/T outcomes. The 222 matchup comparison and the existing 60/60 and 48/48 standings checks must succeed before any row is served. Week 15 onward is excluded, no fabricated dates or home/away status. A/B order is by franchise ID.
+- League > Scores & Schedule now displays a verified label, source date, week selector, viewing-franchise matchups and all completed matchup results for the selected week. No live scoring, playoff seeds, owner information or transactions. Other screens and League views remain simulated.
+- Validated against the reduced actual tracked exports: 12 franchises, 222 matchups, 14 weekly groups; 32 targeted offline tests passed. Updated the Mac browser test to check both verified views, Week 14/1 switching, theme accessibility and isolation from other views; Mac run is outstanding. Actual data stays in memory and normal deploy artifacts remain unchanged.

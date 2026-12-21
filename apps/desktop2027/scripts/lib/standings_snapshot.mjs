@@ -1,4 +1,4 @@
-// A4-T1-01: frozen regular-season sources only, no live reads, no private fields emitted.
+// A4-T1-01/02: frozen regular-season sources only, no live reads, no private fields emitted.
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { validateStandingsCandidate, compareStandingsCandidates } from './standings_candidate.mjs';
@@ -49,7 +49,7 @@ function derive(weeks,flagged){
         r.weekly.set(n,x.score);r.opponent+=y.score;r.games++;
         r[{W:'wins',L:'losses',T:'ties'}[x.result]]++;
       }
-      // Retain only sanitized matchup values for comparison; not in emitted data.
+      // Retain only sanitized matchup values for comparison and local score review.
       matches.add(JSON.stringify([n,...pair.map(f=>[f.id,f.score,f.result])]));
     }
   }
@@ -79,8 +79,13 @@ export function reconcileSnapshot(raw){
     if(!s||count(s.h2hw)!==r.wins||count(s.h2hl)!==r.losses||count(s.h2ht??'0')!==r.ties||tenths(s.pf)!==Math.round(r.pointsFor*10))
       refuse('standings summary disagrees');
   }
+  // Emit only the already cross-checked normalized regular-season matchup values.
+  const matchups=b.keys.map(key=>{
+    const [week,[franchiseA,scoreA,resultA],[franchiseB,scoreB,resultB]]=JSON.parse(key);
+    return Object.freeze({week,franchiseA,franchiseB,pointsA:scoreA/10,pointsB:scoreB/10,resultA,resultB});
+  }).sort((x,y)=>x.week-y.week||x.franchiseA.localeCompare(y.franchiseA)||x.franchiseB.localeCompare(y.franchiseB));
   return Object.freeze({snapshotDate:SOURCE.snapshotDate,season:SOURCE.season,throughWeek:SOURCE.throughWeek,
-    sourceCommit:SOURCE.commit,sourceCommitUtc:SOURCE.commitUtc,rows:candidate.rows});
+    sourceCommit:SOURCE.commit,sourceCommitUtc:SOURCE.commitUtc,rows:candidate.rows,matchups:Object.freeze(matchups)});
 }
 export function checkedSnapshot(read){
   const raw={};

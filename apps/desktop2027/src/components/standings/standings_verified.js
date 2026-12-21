@@ -18,7 +18,7 @@ export function VerifiedStandings(snapshot, viewingId){
         {key:'pointsFor',label:'Points scored · season total',num:true,sortable:true,render:r=>points(r.pointsFor)},
         {key:'pointsAgainst',label:'Avg opponent / matchup',num:true,sortable:true,render:r=>points(r.pointsAgainst)}
       ]}),
-    Note('Points scored counts each weekly score once. Average opponent points counts every regular-season matchup. Franchise ID order is not a playoff ranking. Other league views remain sample data.'),
+    Note('Points scored counts each weekly score once. Average opponent points counts every regular-season matchup. Franchise ID order is not a playoff ranking. Scores & Schedule uses the same reconciled snapshot; all other league views remain sample data.'),
     h('details',null,h('summary',null,'Source and verification'),
       Note('Recorded MFL standings, schedule and weekly results; 12 franchises, 222 matchups. Two exports reconciled; no current live feed or live-worker parity claim. Git revision '+snapshot.sourceCommit.slice(0,8)+', committed '+snapshot.sourceCommitUtc+'. Capture time was not recorded. Local review only.')));
 }
