@@ -1,6 +1,6 @@
 # T1-01: League overall standings — preparation (2026-12-21)
 
-Status: **offline candidate validation only; A4 approval pending**. The deployed branded site stays T0. No snapshot has been read, no worker request or D1 query has run, no real data is bundled, and no tier or deploy guard has changed.
+Status: **A4-T1-01 inspection approved; offline source reconciliation completed 2026-12-21.** The deployed branded site stays T0. No worker request, MFL API call or D1 query has run, no real data is bundled, and no tier or deploy guard has changed.
 
 ## Recommended first A4 scope
 - League > Standings > Overall only, current-season final/through-week results from an existing tracked snapshot. Identify the source revision, timestamp and field definitions first.
@@ -12,5 +12,24 @@ Status: **offline candidate validation only; A4 approval pending**. The deployed
 ## Prepared
 `scripts/lib/standings_candidate.mjs` validates a normalized in-memory fixture with a closed field set and compares candidate/reference rows by ID without coercion. `tests/standings_candidate.check.mjs` exercises four cases. This is not a source adapter or source verification: a well-shaped input can still be wrong.
 
-## Decision requested
-A4-T1-01: approve inspection and reconciliation of existing tracked league standings snapshots only, for the named current-season page. No other read route is included. Source-specific validation and private preview authorization follow separately.
+## Approval and source reconciliation (2026-12-21)
+Commissioner approved A4-T1-01 inspection/reconciliation only. Existing Git-tracked public-export snapshot, not a fresh production read:
+- Commit `09eaf39d5220b7973b81faee8c07f7221401ab21`, commit time 2026-12-20T15:11:12Z; `data/mfl-snapshots/2026-12-20/`.
+- `_snapshot_meta.json`: season 2026, snapshot UTC date 2026-12-20, ingest run 50642027431, ingest revision `853683ccd9927e6820d8c9304c7c6617841aa8e7`. Exact export capture time not present; commit time must be labeled as commit time, not capture time.
+- Source content digests (SHA-256 of ASCII file contents returned by GitHub), with Git blob SHA for independent identification:
+
+| File | SHA-256 | Git blob |
+|---|---|---|
+| leagueStandings.json | `8d792bfb7dfc8e2b926002c799fb2cf72563a044af53e8c1129ba90cee4c6a78` | `89f2ae659fe5cc05b8a9ac56a005bc7a4c9a6eb3` |
+| schedule.json | `6629f402d55d12433aa6749ac8fb0df16e00ccd537cbc5c428d76633e1ce5b47` | `943ce1d7f497a0b37e6e5680f4deb615adc01a32` |
+| weeklyResults.json | `be242e71f36a1640cb884b922db05ffe19657c421eb20a4afbd303ac8cee41b7` | `f127197758cbed17b57015b6d34d2023f3309558` |
+
+### Observed reconciliation
+- `weeklyResults.json` explicitly flags Weeks 1–14 regular season, Week 15 playoff; Weeks 16–17 have no completed matchups in these exports. Excluded the playoffs, including Week 15 placeholders.
+- Independently aggregate matchup records from `schedule.json` and `weeklyResults.json`: exactly 222 matchups, all matchup keys (week, opposing IDs, result, score) identical. Twelve franchise IDs, all with 14 unique weekly scores and 37 matchup records. No duplicated-week score conflicts, malformed rows or mismatches.
+- W/L/T and per-matchup PF/PA averages: 60/60 normalized fields match across the two exports. Separate `leagueStandings.json` check: 48/48 W/L/T and season PF totals match the weekly-results derivation (missing h2ht treated as zero here, corroborated by actual matchup results). No PA field in leagueStandings; PA is derived from matchup scores, not a direct MFL standings value. These are separately recorded exports from the same upstream MFL system, not independent upstream providers or proof of current deployed-worker parity.
+- Display semantics: the draft Desktop table labels season PF as 'Points scored' (one score per week) and PA as 'Avg opponent / matchup'; preserve that asymmetry with explicit labels. The existing `/api/standings` implementation at the pinned source revision instead returns `pf_total` plus `pf`/`pa` averages of positive scores per played matchup; direct current app/worker response parity is not tested. Do not present averages as totals. The candidate's `pointsFor` is proposed to represent season total for this Desktop view; `pointsAgainst` is proposed to represent average opponent per matchup (rounded to two decimals, shown as explicitly labeled). No source-level nulls observed for these five fields; no invented rank, seeds or divisional classification.
+- No raw source or derived real franchise row values committed; only provenance and aggregate comparison evidence. No live API or D1 calls made. The snapshot captures completed regular season, not today's live standings.
+
+## Next decision: isolated T1 preview implementation
+Approve source-specific offline adapter and narrowly labeled historical-as-of standings table in the Desktop draft, with dedicated tests, excluded fields and separate simulated content. Exact source capture time is unavailable; display snapshot date, and separately the commit time if needed. Keep verified data out of Git commits and deployment artifacts until an explicit private delivery review. Verify static manifest, source hashes, mixed-tier UI, and access before a separately confirmed private test deploy. No broader read authorization, live parity claim, auth, transaction, Mobile, merge or production change.
