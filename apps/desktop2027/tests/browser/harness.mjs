@@ -19,7 +19,7 @@ export function loadTools() {
   }
   return null;
 }
-export const ROUTES = ['home', 'front-office', 'game-day', 'players', 'market', 'rookie-draft', 'auctions', 'statistics', 'league', 'calendar', 'rules-help', 'ups-center', 'settings', 'reports', 'library', 'phases', 'build', 'no-such-page'];
+export const ROUTES = ['home', 'front-office', 'game-day', 'players', 'market', 'rookie-draft', 'auctions', 'statistics', 'league', 'calendar', 'rules-help', 'ups-center', 'settings', 'settings-privacy', 'commissioner', 'reports', 'library', 'phases', 'build', 'no-such-page'];
 export const THEMES = ['dark', 'light', 'hc'];
 export const SCENARIOS = ['week', 'deadline', 'draft', 'quiet', 'clear', 'unavailable'];
 export const WIDTHS = [1024, 1280, 1440, 1920, 2560];
