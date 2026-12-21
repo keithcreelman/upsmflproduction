@@ -42,12 +42,12 @@ function spotlight(ctx, fx) {
   const m = fx.matchup;
   return Card({ id: 'spotlight', title: `My matchups · ${m.week}`, right: [sc.markers['Game Day']?.includes('live') ? Marker({ kind: 'live', onSurface: true }) : null, link('Open My Matchups', 'game-day')], collapse: { locked: true }, children: [
     h('div', { class: 'hmatch-board' },
-      h('div', { class: 'hmatch-own' }, FranchiseCell({ franchise: ctx.franchise }),
+      h('div', { class: 'hmatch-own' }, FranchiseCell({ franchise: ctx.franchise, slot: 'homeSpotlight' }),
         h('strong', { class: 'hmatch-own-score num' }, m.myProjected),
         h('span', { class: 'muted cap' }, 'Projected points · Sample')),
       h('div', { class: 'hmatch-opponents' }, m.opponents.map(o =>
         h('div', { class: 'hmatch-opponent' },
-          h('div', { class: 'hmatch-opponent-name' }, FranchiseCell({ franchise: franchiseById(o.franchiseId) }),
+          h('div', { class: 'hmatch-opponent-name' }, FranchiseCell({ franchise: franchiseById(o.franchiseId), slot: 'matchupBand' }),
             h('small', { class: 'muted' }, `Kickoff ${dateTimeLabel(o.kickoff)}`)),
           h('div', { class: 'hmatch-opponent-score' }, h('strong', { class: 'num' }, o.projected), h('small', { class: 'muted' }, 'Projected points')))))),
     h('p', { class: 'muted cap' }, m.stakes)] });

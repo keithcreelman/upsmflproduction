@@ -1013,20 +1013,26 @@ test('Identity review: every franchise, slot and theme loads its pinned asset; e
     for(const f of SIM_FRANCHISES)for(const slot of Object.keys(SLOTS)){
      const el=Identity({franchise:f,slot});wrap.append(el);
      const img=el.querySelector('img');
-     const expected=REVIEW_FRANCHISES[f.id][['tableCell','accountMark','headerLogo'].includes(slot)?'small':'large'][document.documentElement.classList.contains('ups-theme-hc')?'hc':document.documentElement.classList.contains('ups-theme-dark')?'dark':'light'];
+     const families={tableCell:'small',headerLogo:'large',accountMark:'large',standingsMark:'large',homeSpotlight:'primary',matchupBand:'primary',eventBroadcast:'primary',franchiseLockup:'lockup',franchiseBanner:'banner'};
+     const expected=REVIEW_FRANCHISES[f.id][families[slot]][document.documentElement.classList.contains('ups-theme-hc')?'hc':document.documentElement.classList.contains('ups-theme-dark')?'dark':'light'];
      if(img) await img.decode().catch(()=>{});
      checks.push({art:!!img,valid:!!img&&img.naturalWidth>0&&img.getAttribute('src')===expected, fallback:el.classList.contains('u-init')});
     }
     wrap.remove();return checks;
    });
-   assert.equal(result.length,72);
+   assert.equal(result.length,108);
    assert.ok(result.every(r=>review?r.art&&r.valid:r.fallback),JSON.stringify(result));
    if(review){
     assert.match(await pg.locator('.utier').innerText(),/V12 pending/);
-    for(const route of ['home','front-office','game-day','league']){
+    for(const route of ['home','front-office','game-day','league','rookie-draft','auctions']){
      await pg.evaluate(r=>location.hash='#/'+r,route);
      await pg.waitForURL('**/#/'+route);
      await pg.locator('.u-ident.is-art img').first().waitFor();
+     const slot={home:'#spotlight .u-ident-home-spotlight', 'front-office':'.fo-context .u-ident-franchise-lockup','game-day':'.gd-score .u-ident-matchup-band',league:'.u-ident-standings-mark','rookie-draft':'.pg-title .u-ident-event-broadcast',auctions:'.au-title .u-ident-event-broadcast'}[route];
+     const mark=pg.locator(slot+'.is-art').first();
+     await mark.waitFor();
+     const w=await mark.evaluate(el=>el.getBoundingClientRect().width);
+     assert.ok(w>=({home:90,'front-office':180,'game-day':76,league:30,'rookie-draft':90,auctions:90}[route]),route+' uses a prominent mark, width '+w);
      await pg.screenshot({path:path.join(EVIDENCE,`identity-${route}-${theme}.png`),fullPage:true});
     }
    }

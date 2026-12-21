@@ -74,3 +74,5 @@
 }
 .gd-verified-comparison { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--ups-space-5); min-width:0; }
 @media (width >= 1024px) { .gd-verified-comparison { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+
+.gd-score .fc:has(.is-art) { flex-wrap:wrap; }

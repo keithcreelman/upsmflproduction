@@ -49,7 +49,7 @@
 .ush-fn{display:inline-block;max-width:none;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
 .ush.n-tr .ush-fn{max-width:var(--ups-franchise-name-truncated)}
 .ush.n-hide .ush-fn{display:none}
-.u-logo{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:var(--ups-identity-header-logo-size);height:var(--ups-identity-header-logo-size);box-sizing:border-box}
+.u-logo{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:calc(var(--ups-identity-table-cell-height) * 2);height:calc(var(--ups-identity-table-cell-height) * 2);box-sizing:border-box}
 .u-logo.is-art{border-radius:var(--ups-radius-container);background:var(--ups-color-surface-chip);border:var(--ups-border-width-hairline) solid var(--ups-color-border-header-control)}
 /* initials fallback: identity.initialsFallback, sizes from --ups-initials-* */
 .u-init{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:var(--ups-initials-account-mark-box);height:var(--ups-initials-account-mark-box);

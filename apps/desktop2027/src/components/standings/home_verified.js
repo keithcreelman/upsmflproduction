@@ -10,7 +10,7 @@ import {TIERS} from '../../core/tier.js';
 const count=v=>v==null?STATE.NOT_AVAILABLE:String(v);
 const points=v=>v==null?STATE.NOT_AVAILABLE:v.toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:2});
 const link=(text,route)=>h('a',{class:'ulink',href:'#/'+route},text);
-const team=id=>FranchiseCell({franchise:franchiseById(id)});
+const team=(id,slot)=>FranchiseCell({franchise:franchiseById(id),slot});
 const resultLabel=value=>({W:'Win',L:'Loss',T:'Tie'})[value]??STATE.NOT_AVAILABLE;
 const badge=()=>h('p',{class:'muted cap'},TIERS.verified.label);
 const kv=entries=>h('dl',{class:'ukv'},entries.flatMap(([label,v])=>[h('dt',null,label),h('dd',null,v)]));
@@ -43,9 +43,9 @@ export function RecordedHomeSpotlight(model,franchise){
  return Card({id:'spotlight',title:'My matchups · Week '+model.week,right:link('Open Game Day','game-day'),collapse:{locked:true},children:[
   h('div',{dataset:{tier:TIERS.verified.id},class:'h-recorded'},badge(),
    h('div',{class:'hmatch-board'},
-    h('div',{class:'hmatch-own'},FranchiseCell({franchise}),h('strong',{class:'hmatch-own-score num'},points(own)),h('span',{class:'muted cap'},'Recorded final score')),
+    h('div',{class:'hmatch-own'},FranchiseCell({franchise,slot:'homeSpotlight'}),h('strong',{class:'hmatch-own-score num'},points(own)),h('span',{class:'muted cap'},'Recorded final score')),
     h('div',{class:'hmatch-opponents'},model.mine.map(g=>h('div',{class:'hmatch-opponent'},
-     h('div',{class:'hmatch-opponent-name'},team(g.opponentId),h('small',{class:'muted'},resultLabel(g.result))),
+     h('div',{class:'hmatch-opponent-name'},team(g.opponentId,'matchupBand'),h('small',{class:'muted'},resultLabel(g.result))),
      h('div',{class:'hmatch-opponent-score'},h('strong',{class:'num'},points(g.opponentPoints)),h('small',{class:'muted'},'Recorded final score')))))),
    h('p',{class:'muted cap'},'Last completed regular-season week in the snapshot. No live scores, playoff outcomes or projections.'))]});
 }

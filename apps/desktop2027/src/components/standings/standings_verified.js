@@ -13,7 +13,7 @@ export function VerifiedStandings(snapshot, viewingId){
     Note(snapshot.season+' regular season · through Week '+snapshot.throughWeek+' · snapshot '+snapshot.snapshotDate+' (UTC date)'),
     DataTable({caption:'Verified regular-season overall standings',rows:snapshot.rows,mineKey:r=>r.franchiseId===viewingId,
       columns:[
-        {key:'franchiseId',label:'Franchise',id0:true,render:r=>FranchiseCell({franchise:franchiseById(r.franchiseId)})},
+        {key:'franchiseId',label:'Franchise',id0:true,render:r=>FranchiseCell({franchise:franchiseById(r.franchiseId),slot:'standingsMark'})},
         {key:'wins',label:'Record (W-L-T)',render:r=>record(r.wins,r.losses,r.ties)},
         {key:'pointsFor',label:'Points scored · season total',num:true,sortable:true,render:r=>points(r.pointsFor)},
         {key:'pointsAgainst',label:'Avg opponent / matchup',num:true,sortable:true,render:r=>points(r.pointsAgainst)}

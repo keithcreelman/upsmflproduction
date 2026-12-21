@@ -1,3 +1,4 @@
+import { Identity } from '../components/identity/identity.js';
 import {h,append} from '../lib/dom.js';
 import {defineScreen} from '../core/tier.js';
 import {PageTitle,Note} from './shared.js';
@@ -100,5 +101,5 @@ export const auctionsScreen=defineScreen({id:'auctions',title:'Auctions',destina
  }
  draw();
  const picker=h('select',{id:'au-event',class:'field',on:{change:e=>{event=e.target.value;message='';filter='All';redraw();}}},AUCTION_EVENTS.map(v=>h('option',{value:v,selected:v===event},v)));
- return h('div',{class:'pg research-page au-page'},h('div',{class:'au-title'},PageTitle('Auctions','Sample'),h('div',{class:'fo-controls'},h('label',{for:'au-event'},'Event'),picker)),h('nav',{class:'fo-nav','aria-label':'Auction sections'},nav),panel);
+ return h('div',{class:'pg research-page au-page'},h('div',{class:'au-title'},PageTitle('Auctions','Sample',Identity({franchise,slot:'eventBroadcast',optional:true})),h('div',{class:'fo-controls'},h('label',{for:'au-event'},'Event'),picker)),h('nav',{class:'fo-nav','aria-label':'Auction sections'},nav),panel);
 }});

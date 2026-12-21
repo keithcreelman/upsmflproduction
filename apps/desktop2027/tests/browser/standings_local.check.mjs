@@ -26,7 +26,7 @@ test('Local standings, scores, rosters and player research: verified views, all 
   snapshot.contracts={season:2026,snapshotDate:'2026-12-20',sourceCommit:'f'.repeat(40),irPercent:50,
     rows:snapshot.rosters.rows.map(p=>({...p,currentSalary:5000,remainingYears:1,term:1,contractStatus:'Vet-WW',tcv:5000,aavSegments:[5000],recordedGuarantee:null,salarySchedule:[5000,null,null],endSeason:2026})),
     summaries:snapshot.rows.map(r=>({franchiseId:r.franchiseId,capSetting:300000,reportedSalary:12000,reportedDifference:288000,operativeRoom:null,gross:[15000,0,0],subtotals:['ROSTER','INJURED_RESERVE','TAXI_SQUAD'].map(status=>({status,amounts:[5000,0,0]}))}))};
-  const server=createLocalPreview(snapshot);
+  const server=createLocalPreview(snapshot,{reviewZip:process.env.UPS_IDENTITY_REVIEW_ZIP||null});
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const base='http://127.0.0.1:'+server.address().port;
   let browser;
@@ -171,6 +171,12 @@ test('Local standings, scores, rosters and player research: verified views, all 
       assert.ok(await page.locator('#home-snapshot').getByText('Not verified',{exact:true}).isVisible());
       assert.ok(await page.locator('#home-snapshot').getByText('Recorded gross salary',{exact:true}).isVisible());
       assert.equal(await page.locator('#spotlight .hmatch-opponent').count(),snapshot.matchups.filter(g=>g.week===14&&(g.franchiseA==='0001'||g.franchiseB==='0001')).length);
+      if(process.env.UPS_IDENTITY_REVIEW_ZIP){
+        const own=page.locator('#spotlight .u-ident-home-spotlight.is-art');
+        assert.equal(await own.count(),1);
+        assert.ok(await own.evaluate(el=>el.getBoundingClientRect().width>=90));
+        assert.ok(await own.locator('img').evaluate(async img=>{await img.decode();return img.naturalWidth>0;}));
+      }
       assert.equal(await page.locator('#sim-scn').count(),0);
       assert.equal(await page.locator('#home-center').getByText('Current editorial issue not connected',{exact:true}).count(),1);
       await page.getByRole('button',{name:'Alerts, live checks not run'}).click();

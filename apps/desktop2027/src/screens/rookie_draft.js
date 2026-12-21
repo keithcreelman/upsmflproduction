@@ -1,3 +1,4 @@
+import { Identity } from '../components/identity/identity.js';
 import {LOCAL_STANDINGS} from '../data/standings_local.js';
 import {RecordedDraftPicks,RecordedDraftResults} from '../components/standings/draft_verified.js';
 import {h} from '../lib/dom.js';
@@ -131,5 +132,5 @@ export const rookieDraftScreen=defineScreen({id:'rookie-draft',title:'Rookie Dra
   }else panel.append(Note('Verified historical drafts are not available in this build. No historical picks or compensation records are invented.'));
  }
  draw();
- return h('div',{class:'pg research-page rd-page'},PageTitle('Rookie Draft',local?'Recorded picks and results · Local review':DRAFT_YEAR+' · Sample'),h('nav',{class:'fo-nav','aria-label':'Rookie Draft sections'},tabs),panel);
+ return h('div',{class:'pg research-page rd-page'},PageTitle('Rookie Draft',local?'Recorded picks and results · Local review':DRAFT_YEAR+' · Sample',Identity({franchise,slot:'eventBroadcast',optional:true})),h('nav',{class:'fo-nav','aria-label':'Rookie Draft sections'},tabs),panel);
 }});

@@ -108,3 +108,6 @@
 @media (width >= 900px) {
   .hmatch-board { grid-template-columns:minmax(0,1fr) minmax(0,2.4fr); }
 }
+
+.hmatch-own .fc:has(.is-art),.hmatch-opponent-name .fc:has(.is-art) { flex-wrap:wrap; }
+.hmatch-own .fname,.hmatch-opponent-name .fname { white-space:normal; overflow-wrap:anywhere; }

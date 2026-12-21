@@ -6,7 +6,7 @@ import {TIERS} from '../../core/tier.js';
 import {Note} from '../../screens/shared.js';
 const score=n=>n==null?'Not recorded':n.toFixed(1);
 const result=r=>({W:'Win',L:'Loss',T:'Tie'})[r];
-const team=id=>FranchiseCell({franchise:franchiseById(id)});
+const team=(id,slot)=>FranchiseCell({franchise:franchiseById(id),slot});
 const contains=(g,id)=>g.franchiseA===id||g.franchiseB===id;
 const other=(g,id)=>g.franchiseA===id?g.franchiseB:g.franchiseA;
 const outcome=(g,id)=>g.franchiseA===id?g.resultA:g.resultB;
@@ -32,7 +32,7 @@ export function VerifiedGameDay(snapshot,id,area,selectedWeek,onWeek){
  function matchupCards(){
   return h('div',{class:'gd-matches'},ownGames.map(g=>h('section',{class:'gd-match','aria-label':'Recorded matchup against '+franchiseById(other(g,id)).name},
    h('div',{class:'gd-match-context'},h('strong',null,'Week '+week),h('span',null,result(outcome(g,id)))),
-   h('div',{class:'gd-score'},[[id,g.franchiseA===id?g.pointsA:g.pointsB],[other(g,id),g.franchiseA===id?g.pointsB:g.pointsA]].map(([f,p])=>h('div',{class:'gd-team'},team(f),h('strong',{class:'gd-points'},score(p)),h('span',{class:'muted gd-score-label'},'Recorded final')))))));
+   h('div',{class:'gd-score'},[[id,g.franchiseA===id?g.pointsA:g.pointsB],[other(g,id),g.franchiseA===id?g.pointsB:g.pointsA]].map(([f,p])=>h('div',{class:'gd-team'},team(f,'matchupBand'),h('strong',{class:'gd-points'},score(p)),h('span',{class:'muted gd-score-label'},'Recorded final')))))));
  }
  if(area==='My Matchups'){
   const opponents=ownGames.map(g=>other(g,id));

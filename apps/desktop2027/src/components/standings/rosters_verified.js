@@ -1,3 +1,4 @@
+import { Identity } from '../identity/identity.js';
 import {h} from '../../lib/dom.js';
 import {DataTable} from '../table/table.js';
 import {FranchiseCell,PositionChip} from '../cell/cell.js';
@@ -21,7 +22,7 @@ export function VerifiedRosters(snapshot,franchiseId,status,onChange){
       h('label',{for:'lg-roster-status'},'Roster status'),
       h('select',{class:'field',id:'lg-roster-status',on:{change:e=>onChange(franchiseId,e.target.value,'lg-roster-status')}},
         [['all','All players'],...Object.entries(statusNames)].map(([value,label])=>h('option',{value,selected:value===status},label)))),
-    h('h4',null,FranchiseCell({franchise})),
+    h('h4',null,FranchiseCell({franchise,slot:'standingsMark'})),Identity({franchise,slot:'franchiseBanner',optional:true}),
     h('div',{class:'lg-summary'},[['Total',roster.length],...Object.entries(statusNames).map(([s,label])=>[label,roster.filter(p=>p.rosterStatus===s).length])]
       .map(([label,n])=>h('div',null,h('small',{class:'muted'},label),h('strong',null,n)))),
     DataTable({caption:franchise.name+' · roster players',rows,columns:[

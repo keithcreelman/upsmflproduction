@@ -42,7 +42,7 @@ export function Header({ destinations, current, markers = {}, utilities = [], fr
   utilities.forEach((u) => hdr.append(h('a', { class: `ush-u ${u.fold}`, href: `#/${u.id}`, dataset: { key: 'u:' + u.id } }, u.label)));
   hdr.append(h('button', { type: 'button', class: `ush-more${moreOpen ? ' is-on' : ''}`, 'aria-expanded': String(moreOpen), dataset: { key: 'more' }, on: { click: (e) => handlers.onMore && handlers.onMore(e.currentTarget) } }, 'More ', icon('chevron-down')));
   hdr.append(h('button', { type: 'button', class: `ush-acct${acctOpen ? ' is-on' : ''}`, 'aria-expanded': String(acctOpen), dataset: { key: 'acct' }, on: { click: (e) => handlers.onAccount && handlers.onAccount(e.currentTarget) } },
-    h('span', { class: 'u-logo', 'aria-hidden': 'true' }, Identity({ franchise, slot: 'accountMark' })), h('span', { class: 'ush-fn', 'aria-hidden': 'true', title: franchise.name }, ' ', franchise.name), h('span', { class: 'sr-only' }, `${franchise.name}, account menu`), h('span', { 'aria-hidden': 'true' }, ' ', icon('chevron-down'))));
+    h('span', { class: 'u-logo', 'aria-hidden': 'true' }, Identity({ franchise, slot: 'headerLogo' })), h('span', { class: 'ush-fn', 'aria-hidden': 'true', title: franchise.name }, ' ', franchise.name), h('span', { class: 'sr-only' }, `${franchise.name}, account menu`), h('span', { 'aria-hidden': 'true' }, ' ', icon('chevron-down'))));
   if (commissioner) {
     const label=commissioner.simulated?'Commissioner rehearsal':'Commissioner';
     const n = commissioner.n ? (commissioner.n > 99 ? '99+' : commissioner.n) : '';
