@@ -1,4 +1,4 @@
-import {h} from '../lib/dom.js';
+import {h,append} from '../lib/dom.js';
 import {defineScreen} from '../core/tier.js';
 import {PageTitle,Note} from './shared.js';
 import {DataTable} from '../components/table/table.js';
@@ -45,7 +45,7 @@ export const commissionerScreen=defineScreen({id:'commissioner',title:'Commissio
  let section=cmViews.get(actor)||'Overview',view=null,msg='';
  function choose(v){section=v;cmViews.set(actor,v);view=null;draw();heading.focus();}
  function start(){if(startCommissioner(actor))ctx.actions.refresh();}
- function end(){stopCommissioner();cmViews.delete(actor);location.hash='#/home';}
+ function end(){stopCommissioner();cmViews.delete(actor);ctx.actions.refresh();location.hash='#/home';}
  function viewDialog(opener){
   const target=h('select',{id:'cm-target',class:'field'},SIM_FRANCHISES.filter(f=>f.id!==actor).map(f=>h('option',{value:f.id},f.name)));
   const why=h('select',{id:'cm-reason',class:'field','data-no-record':''},h('option',{value:''},'Choose a reason'),ACCESS_REASONS.map(v=>h('option',{value:v},v)));
@@ -72,7 +72,7 @@ export const commissionerScreen=defineScreen({id:'commissioner',title:'Commissio
    default:return [];
   }
  }
- function draw(){heading.textContent=view?'Franchise view':section;rail.replaceChildren(...COMMISSIONER_SECTIONS.map(([v])=>h('button',{type:'button',class:'ubtn','aria-current':v===section&&!view?'page':null,on:{click:()=>choose(v)}},v,commissionerItems(actor).some(p=>p.section===v)?h('small',{class:'muted'},' · 1'):null)));panel.replaceChildren(heading,h('p',{role:'status'},msg),...(view?preview():page()));}
+ function draw(){heading.textContent=view?'Franchise view':section;rail.replaceChildren(...COMMISSIONER_SECTIONS.map(([v])=>h('button',{type:'button',class:'ubtn','aria-current':v===section&&!view?'page':null,on:{click:()=>choose(v)}},v,commissionerItems(actor).some(p=>p.section===v)?h('small',{class:'muted'},' · 1'):null)));panel.replaceChildren(heading,h('p',{role:'status'},msg));append(panel,view?preview():page());}
  if(!commissionerActive(actor))return h('div',{class:'pg research-page ut-page'},PageTitle('Commissioner rehearsal','Authority not verified'),Note('Only isolated sample workflows are available. Entering does not sign in, grant commissioner access or connect to MFL.'),Button({label:'Start commissioner rehearsal',variant:'pri',onClick:start}),h('p',null,link('Back to Home','home')));
  draw();return h('div',{class:'pg research-page ut-page'},PageTitle('Commissioner workspace','Rehearsal only'),h('div',{class:'ut-cmbanner'},h('strong',null,'Simulated commissioner · no verified authority'),h('span',null,'Account: ',team(actor)),Button({label:'View sample franchise',onClick:e=>viewDialog(e.currentTarget)}),Button({label:'Back to my franchise',onClick:end})),h('div',{class:'ut-split'},rail,panel));
 }});
