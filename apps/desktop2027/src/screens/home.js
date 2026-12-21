@@ -38,17 +38,26 @@ function spotlight(ctx, fx) {
       link('Open Front Office', 'front-office')] });
   }
   const m = fx.matchup;
-  return Card({ id: 'spotlight', title: `${m.week} matchup`, right: sc.markers['Game Day']?.includes('live') ? Marker({ kind: 'live', onSurface: true }) : null, collapse: { locked: true }, children: m.opponents.map((o) => h('div', { class: 'hmatch' },
-    h('div', { class: 'hmatch-game' }, h('div', { class: 'cap muted' }, 'YOUR GAME'), h('div', { class: 'hmatch-team' }, FranchiseCell({ franchise: ctx.franchise }), h('span', { class: 'num' }, m.myProjected)), h('div', { class: 'hmatch-team' }, FranchiseCell({ franchise: franchiseById(o.franchiseId) }), h('span', { class: 'num' }, o.projected))),
-    h('div', { class: 'hmatch-meta' }, Label({ family: 'data', value: 'sample' }), h('span', { class: 'muted' }, 'Projected points'), h('span', { class: 'muted' }, `Kickoff ${dateTimeLabel(o.kickoff)}`)))).concat([h('p', { class: 'muted reading' }, m.stakes), link('Open My Matchups', 'game-day')]) });
+  return Card({ id: 'spotlight', title: `My matchups · ${m.week}`, right: [sc.markers['Game Day']?.includes('live') ? Marker({ kind: 'live', onSurface: true }) : null, link('Open My Matchups', 'game-day')], collapse: { locked: true }, children: [
+    h('div', { class: 'hmatch-board' },
+      h('div', { class: 'hmatch-own' }, FranchiseCell({ franchise: ctx.franchise }),
+        h('strong', { class: 'hmatch-own-score num' }, m.myProjected),
+        h('span', { class: 'muted cap' }, 'Projected points · Sample')),
+      h('div', { class: 'hmatch-opponents' }, m.opponents.map(o =>
+        h('div', { class: 'hmatch-opponent' },
+          h('div', { class: 'hmatch-opponent-name' }, FranchiseCell({ franchise: franchiseById(o.franchiseId) }),
+            h('small', { class: 'muted' }, `Kickoff ${dateTimeLabel(o.kickoff)}`)),
+          h('div', { class: 'hmatch-opponent-score' }, h('strong', { class: 'num' }, o.projected), h('small', { class: 'muted' }, 'Projected points')))))),
+    h('p', { class: 'muted cap' }, m.stakes)] });
 }
-function center(fx) {
+function center(fx, editorialFirst) {
   const c = fx.center;
   const age = Math.round((SIM_NOW - c.lead.issued) / 3600000);
-  return [h('div', { class: 'hnewspaper' },
+  return [editorialFirst ? h('p', { class: 'h-editorial-reason cap' }, 'Leads Home today: the editorial lead rule holds — fresh coverage, no action due within 24 hours and no live event within 2 hours.') : null,
+    h('div', { class: 'hnewspaper' },
     h('article', { class: 'hlead' }, h('div', { class: 'muted cap strong' }, c.lead.section, ' · Sample editorial'), h('h3', { class: 'fline' }, c.lead.headline), h('p', { class: 'reading' }, c.lead.dek),
-      h('div', { class: 'cap muted' }, `Issued ${age}h ago · ${c.lead.read}`, ' · ', Label({ family: 'data', value: 'sample' })),
-      h('div', { class: 'hreader-links' }, h('a', { class: 'ubtn pri', href: '#/ups-center' }, 'Read the issue'), link('Earlier issues', 'ups-center'))),
+      h('div', { class: 'cap muted' }, `Issued ${dateTimeLabel(c.lead.issued)} · ${age}h ago · ${c.lead.read}`, ' · ', Label({ family: 'data', value: 'sample' })),
+      h('div', { class: 'hreader-links' }, h('a', { class: 'ubtn pri', href: '#/ups-center/read' }, 'Read the issue'), link('Earlier issues', 'ups-center/archive'))),
     h('div', { class: 'hissue' }, h('h3', null, 'In this issue'), h('ol', { class: 'hcontents' }, c.more.map((m) => h('li', null, h('b', null, m.headline), h('small', { class: 'muted' }, m.section))))))];
 }
 function snapshot(ctx, fx) {
@@ -81,17 +90,18 @@ export const homeScreen = defineScreen({
     const order = homeOrder({ lead: sc.lead, pinned: state.home.pinned });
     const view = ctx.alertsView;
     const root = Page(
-      PageTitle('Home', `${sc.label} · ${ctx.franchise.name}`, h('span', { class: 'sub' }, Stamp({ kind: 'updated', when: SIM_NOW, source: 'Sample' }))),
+      PageTitle('Home', null, h('span', { class: 'sub' }, Stamp({ kind: 'updated', when: SIM_NOW, source: 'Sample' }))),
       ViewingAsBanner({ franchise: ctx.franchise, onChange: (e) => actions.pickFranchise(e.currentTarget) }),
       h('div', { class: 'hcalendar' }, h('strong', null, sc.label), h('span', { class: 'muted' }, sc.blurb)),
       h('div', { class: `hsections${state.home.pinned ? ' h-pinned' : ''}${leadRuleHolds(sc.lead) ? ' h-editorial-first' : ''}` }));
     root.classList.add('home-page');
     const host = root.querySelector('.hsections');
-    const rest = { center: () => center(fx), snapshot: () => snapshot(ctx, fx), pulse: () => pulse(ctx, fx) };
+    const rest = { center: () => center(fx, leadRuleHolds(sc.lead)), snapshot: () => snapshot(ctx, fx), pulse: () => pulse(ctx, fx) };
     for (const key of order) {
       if (key === 'alerts') {
         host.append(h('section', { class: 'hsec', id: 'home-alerts', 'aria-labelledby': 'home-alerts-h' }, h('h2', { id: 'home-alerts-h' }, 'Alerts'),
-          view ? AlertsPanel({ view, checkedAt: simAt(-2 * 60000), inPanel: false, onDismiss: actions.dismiss, onConfigure: actions.configureAlerts, onRecheck: actions.recheck, onGo: () => {} })
+          view?.summary === 'noalerts' ? h('p', { class: 'h-clear' }, h('strong', { class: 'h-clear-check' }, '✓ No alerts'), h('span', { class: 'muted cap' }, ' · all checks ran · ' + dateTimeLabel(simAt(-2 * 60000))))
+          : view ? AlertsPanel({ view, checkedAt: simAt(-2 * 60000), inPanel: false, onDismiss: actions.dismiss, onConfigure: actions.configureAlerts, onRecheck: actions.recheck, onGo: () => {} })
                : StatePanel({ kind: 'loading', title: 'Checking…', body: 'Nothing is reported complete until every check finishes.' })));
       } else if (key === 'spotlight') host.append(spotlight(ctx, fx));
       else {
