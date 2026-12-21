@@ -83,3 +83,28 @@
 
 .home-page .hcalendar { display:flex; flex-wrap:wrap; align-items:baseline; gap:var(--ups-space-2) var(--ups-space-5); padding:var(--ups-space-3) var(--ups-space-4); background:var(--ups-color-surface-raised); font-size:var(--ups-size-small); }
 .home-page .hcalendar strong { font-family:var(--ups-font-display); font-size:var(--ups-size-lede); }
+
+/* HR approved matchups: one franchise projection, independent opponent rows.
+   No actual scores or win chances are inferred from projections. */
+.home-page .hsections { margin-top:var(--ups-space-6); }
+.home-page .ucard-h .r { flex-wrap:wrap; }
+.home-page .ucard-toggle { min-height:var(--ups-density-control-height); }
+.home-page #spotlight .ucard-h .ulink { display:inline-flex; align-items:center; min-height:var(--ups-density-control-height); }
+.hmatch-board { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--ups-space-3); }
+.hmatch-own,.hmatch-opponent { background:var(--ups-color-surface-raised); border:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); padding:var(--ups-space-4); min-width:0; }
+.hmatch-own { border-left:var(--ups-border-width-indicator) solid var(--ups-color-accent-brand-on-surface); display:flex; flex-direction:column; align-items:flex-start; gap:var(--ups-space-2); justify-content:center; }
+.hmatch-own-score { font-family:var(--ups-font-display); font-size:var(--ups-display-editorial-headline); line-height:var(--ups-lh-heading); }
+.hmatch-opponents { display:grid; gap:var(--ups-space-2); }
+.hmatch-opponent { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:var(--ups-space-3); }
+.hmatch-opponent-name,.hmatch-opponent-score { display:flex; flex-direction:column; gap:var(--ups-space-1); min-width:0; }
+.hmatch-opponent-score { text-align:right; }
+.hmatch-opponent-score strong { font-family:var(--ups-font-display); font-size:var(--ups-display-stat-big); line-height:var(--ups-lh-heading); }
+.h-editorial-reason { color:var(--ups-color-status-warning); font-weight:var(--ups-weight-semibold); margin:0 0 var(--ups-space-4); }
+.home-page .hlead .reading { line-height:var(--ups-lh-body); }
+.home-page .hcontents { column-gap:var(--ups-space-8); }
+.home-page .hcontents li::marker { color:var(--ups-color-text-secondary); font-variant-numeric:var(--ups-font-numeric); }
+.home-page .h-clear { margin:0; }
+.h-clear-check { color:var(--ups-color-status-success); }
+@media (width >= 900px) {
+  .hmatch-board { grid-template-columns:minmax(0,1fr) minmax(0,2.4fr); }
+}
