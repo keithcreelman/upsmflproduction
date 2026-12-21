@@ -48,3 +48,5 @@ import './standings_bundle.check.mjs';
 import './standings_observation.check.mjs';
 
 import './standings_redirect.check.mjs';
+
+import './observed_league_service.check.mjs';
