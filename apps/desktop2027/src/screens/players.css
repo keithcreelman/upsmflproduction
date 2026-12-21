@@ -66,9 +66,10 @@ table.dt.research-ledger .research-star { padding-inline:var(--ups-space-2); }
 .research-ledger .fo-player { text-align:left; }
 .research-ledger .research-owner { white-space:nowrap; }
 @media (width >= 1024px) {
-  table.dt.research-ledger { --idw:calc(var(--ups-space-11) * 5); }
+  .research-page .fo-results table.dt.research-ledger { --idw:calc(var(--ups-space-11) * 5); }
   table.dt.research-ledger :is([data-column="compare"],[data-column="watch"],[data-column="pointsRank"],[data-column="ppgRank"],[data-column="name"]) { position:sticky; z-index:var(--ups-z-raised); box-sizing:border-box; }
   table.dt.research-ledger thead :is([data-column="compare"],[data-column="watch"],[data-column="pointsRank"],[data-column="ppgRank"],[data-column="name"]) { z-index:var(--ups-z-inline-popover); }
+  table.dt.research-ledger :is([data-column="compare"],[data-column="watch"]) { padding-inline:var(--ups-space-1); text-align:center; }
   table.dt.research-ledger [data-column="compare"] { left:0; width:var(--ups-space-10); min-width:var(--ups-space-10); max-width:var(--ups-space-10); }
   table.dt.research-ledger [data-column="watch"] { left:var(--ups-space-10); width:var(--ups-space-10); min-width:var(--ups-space-10); max-width:var(--ups-space-10); }
   table.dt.research-ledger [data-column="pointsRank"] { left:calc(var(--ups-space-10) * 2); width:calc(var(--ups-space-11) * 2); min-width:calc(var(--ups-space-11) * 2); max-width:calc(var(--ups-space-11) * 2); }
