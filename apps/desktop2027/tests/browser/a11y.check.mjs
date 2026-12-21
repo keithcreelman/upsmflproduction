@@ -149,3 +149,19 @@ for(const theme of THEMES)test('axe: Rookie Draft preparation, board and mock in
   assert.deepEqual(p.errors,[]);
  }finally{await p.close();}
 });
+
+for(const theme of THEMES)test('axe: Auctions rehearsal, proxy and results in '+theme,{skip},async()=>{
+ const p=await openPage(browser,{route:'auctions',theme,scenario:'quiet'});
+ try{
+  let v=await runAxe(p.page,tools.axeSource);assert.equal(v.length,0,fmt(v));
+  await p.page.getByRole('button',{name:'Room',exact:true}).click();
+  await p.page.getByRole('button',{name:/^Raise max ·/}).first().click();
+  v=await runAxe(p.page,tools.axeSource);assert.equal(v.length,0,fmt(v));
+  await p.page.keyboard.press('Escape');
+  for(const section of ['Results','History']){
+   await p.page.getByRole('button',{name:section,exact:true}).click();
+   v=await runAxe(p.page,tools.axeSource);assert.equal(v.length,0,fmt(v));
+  }
+  assert.deepEqual(p.errors,[]);
+ }finally{await p.close();}
+});
