@@ -662,3 +662,17 @@ test('Rookie Draft: private board, Round 6 practice, stale and restricted picks 
   assert.deepEqual(p.errors,[]);
  }finally{await p.close();}
 });
+
+test('Auctions: proxy uncertainty blocks resubmission and recovers via status',{skip},async()=>{
+ const p=await openPage(browser,{route:'auctions',scenario:'quiet'});
+ try{
+  await p.page.getByRole('button',{name:'Room',exact:true}).click();
+  await p.page.getByRole('button',{name:/^Raise max ·/}).first().click();
+  await p.page.getByLabel('Rehearsal outcome').selectOption('unconfirmed');
+  await p.page.getByRole('button',{name:'Confirm rehearsal bid',exact:true}).click();
+  assert.ok(await p.page.getByRole('button',{name:/^Raise max ·/}).first().isDisabled());
+  await p.page.getByRole('button',{name:'Check status · applied',exact:true}).click();
+  assert.ok(await p.page.getByRole('button',{name:/^Raise max ·/}).first().isEnabled());
+  assert.deepEqual(p.errors,[]);
+ }finally{await p.close();}
+});
