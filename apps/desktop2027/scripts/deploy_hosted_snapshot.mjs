@@ -86,7 +86,7 @@ async function main(args,env=process.env){
  const started=new Date().toISOString();
  if(dropsOnDay(parseLog(fs.readFileSync(log,'utf8')),started.slice(0,10))>=MAX_DROPS_PER_UTC_DAY)refuse('daily drop limit');
  fs.writeFileSync(marker,started+' '+PIN.manifest+'\n',{flag:'wx',mode:0o600});
- const append=(kind,note)=>fs.appendFileSync(log,formatLine(new Date().toISOString(),kind,PIN.commit,PIN.digest,PROJECT,'Keith',note)+'\n');
+ const append=(kind,note)=>fs.appendFileSync(log,formatLine(new Date().toISOString(),kind,PIN.commit,PIN.digest,PROJECT,'Commissioner',note)+'\n');
  append('attempt','snapshot candidate; '+PIN.buildId);
  const r=spawnSync('npx',command(candidate),{cwd:ROOT,env,encoding:'utf8',maxBuffer:4*1024*1024});
  const hash=((r.stdout||'')+'\n'+(r.stderr||'')).match(/https:\/\/[a-z0-9]+\.ups-desktop2-test\.pages\.dev\b/g)?.at(-1);
