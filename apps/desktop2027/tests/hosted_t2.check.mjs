@@ -27,9 +27,10 @@ test('persisted observation must reconcile and reject altered timestamps, counts
 });
 test('transactional CAS serializes competing reservations and rejects corrupt records',async()=>{
  const s=storage(),a=atomicStore(s),b=atomicStore(s);
- const record={revision:1,phase:'refreshing',attemptAt:T,leaseUntil:T+POLICY.leaseMs,lastGood:null};
+ const record={revision:1,phase:'refreshing',attemptAt:T,leaseUntil:T+POLICY.leaseMs,lastGood:null,failure:null};
  assert.deepEqual(await Promise.all([a.compareAndSwap(0,record),b.compareAndSwap(0,record)]),[true,false]);
  s.corrupt({...record,leaseUntil:null});await assert.rejects(()=>a.read());
+ s.corrupt({...record,failure:'unexpected payload'});await assert.rejects(()=>a.read());
 });
 test('bounded transport follows only pinned shard redirects; six GETs and aborts after failure',async()=>{
  const {raw}=fixtures(),calls=[];

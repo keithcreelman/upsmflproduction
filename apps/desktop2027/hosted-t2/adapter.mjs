@@ -3,7 +3,7 @@ import {Buffer} from 'node:buffer';
 import {EXPORTS,MAX_RESPONSE_BYTES,reconcileObservedProjection} from '../scripts/lib/standings_observation.mjs';
 import {observeExport} from '../scripts/lib/standings_redirect.mjs';
 import {reconcileSnapshot,SOURCE} from '../scripts/lib/standings_reconcile.mjs';
-import {createObservedLeagueService,OBSERVATION_ROUTE} from '../scripts/lib/observed_league_service.mjs';
+import {createObservedLeagueService,OBSERVATION_ROUTE,REFRESH_FAILURES,ObservationDeadlineError} from '../scripts/lib/observed_league_service.mjs';
 export const POLICY=Object.freeze({minIntervalMs:3_600_000,maxAgeMs:7_200_000,leaseMs:60_000});
 export const CRON='0 * * * *';
 const requireThat=(v)=>{if(!v)throw Error('invalid observation state or configuration');};
@@ -27,7 +27,8 @@ export function validateProjection(p){
 }
 export function validateRecord(r){
  if(r===undefined||r===null)return null;
- requireThat(exact(r,'revision phase attemptAt leaseUntil lastGood')&&Number.isSafeInteger(r.revision)&&r.revision>0&&['refreshing','accepted','failed'].includes(r.phase)&&ms(r.attemptAt)&&ms(r.leaseUntil)&&r.leaseUntil-r.attemptAt===POLICY.leaseMs);
+ requireThat(exact(r,'revision phase attemptAt leaseUntil lastGood failure')&&Number.isSafeInteger(r.revision)&&r.revision>0&&['refreshing','accepted','failed'].includes(r.phase)&&ms(r.attemptAt)&&ms(r.leaseUntil)&&r.leaseUntil-r.attemptAt===POLICY.leaseMs);
+ requireThat(r.phase==='failed'?REFRESH_FAILURES.includes(r.failure):r.failure===null);
  if(r.lastGood!==null){validateProjection(r.lastGood);requireThat(Date.parse(r.lastGood.observedAtUtc)<=r.leaseUntil);}
  requireThat(r.phase!=='accepted'||(r.lastGood!==null&&Date.parse(r.lastGood.observedFromUtc)>=r.attemptAt));
  return r;
@@ -44,8 +45,9 @@ export function atomicStore(storage){
 export async function boundedCapture(fetcher,{clock=Date.now,timeoutMs=25_000}={}){
  requireThat(typeof fetcher==='function'&&Number.isInteger(timeoutMs)&&timeoutMs>0&&timeoutMs<=25_000);
  const controller=new AbortController(),deadline=clock()+timeoutMs;
- const timer=setTimeout(()=>controller.abort(),timeoutMs);
- const alive=()=>{if(controller.signal.aborted||clock()>=deadline)throw Error('observation deadline');};
+ let timedOut=false;
+ const timer=setTimeout(()=>{timedOut=true;controller.abort();},timeoutMs);
+ const alive=()=>{if(controller.signal.aborted||clock()>=deadline)throw new ObservationDeadlineError();};
  async function get(url,referer){
   alive();
   const headers={Accept:'application/json'};if(referer)headers.Referer=referer;
@@ -62,6 +64,7 @@ export async function boundedCapture(fetcher,{clock=Date.now,timeoutMs=25_000}={
  try{
   const jobs=EXPORTS.map(e=>observeExport(e,get,clock).catch(err=>{controller.abort();throw err;}));
   const all=await Promise.allSettled(jobs);
+  if(timedOut||clock()>=deadline)throw new ObservationDeadlineError();
   requireThat(all.every(r=>r.status==='fulfilled'));alive();return all.map(r=>r.value);
  }finally{clearTimeout(timer);controller.abort();}
 }
@@ -85,10 +88,10 @@ export function createGateway({authorize,lookup,enabled,clock=Date.now}){
   if(u.pathname!==OBSERVATION_ROUTE||u.search)return response(404,{status:'not-found'});
   if(request.method!=='GET')return response(405,{status:'read-only'});
   try{if(await authorize(request)!==true)return response(403,{status:'denied'});}catch{return response(403,{status:'denied'});}
-  try{const result=await lookup().readObservation();return response(result.status,result.body);}catch{return response(503,{status:'unavailable'});}
+  try{const result=await lookup().readObservation();return response(result.status,result.body);}catch{return response(503,{status:'unavailable',failure:'storage'});}
  },async scheduled(event){
   const t=clock();if(enabled!==true||event.cron!==CRON||!ms(event.scheduledTime)||event.scheduledTime%POLICY.minIntervalMs!==0||t<event.scheduledTime||t-event.scheduledTime>300_000)return {result:'disabled-or-invalid-event'};
-  return lookup().scheduledRefresh();
+  try{return await lookup().scheduledRefresh();}catch{return {result:'failed',failure:'storage'};}
  }};
 }
 export function durableService({storage,capture,clock=Date.now}){
