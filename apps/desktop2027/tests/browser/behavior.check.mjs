@@ -520,7 +520,21 @@ test('Front Office visual evidence: grouped roster, cap reconciliation and contr
       assert.equal(await p.page.locator('.fo-results .dt-group').count(),6);
       assert.equal(await p.page.locator('.fo-reconcile tbody tr').count(),5);
       assert.equal(await p.page.getByRole('columnheader',{name:'If cut now'}).count(),0);
+      const groupSums=await p.page.locator('.fo-results tbody').evaluateAll(groups=>groups.map(g=>{
+        const dollars=t=>Number(t.replace(/[^0-9]/g,''));
+        return {subtotal:dollars(g.querySelector('.dt-group-total .money').textContent),sum:[...g.querySelectorAll('tr:not(.dt-group)')].reduce((sum,row)=>sum+dollars(row.cells[7].textContent),0)};
+      }));
+      assert.ok(groupSums.every(g=>g.subtotal===g.sum),'position salary subtotals reconcile to each group');
       await p.page.screenshot({path:path.join(EVIDENCE,`front-office-reconciled-${theme}.png`),fullPage:true});
+      const player=await p.page.locator('.fo-player').first().innerText();
+      await p.page.locator('.fo-player').first().click();
+      assert.equal(await p.page.locator('.fo-contract-layer').count(),1);
+      assert.match(await p.page.getByRole('dialog').innerText(),/Net cap impact/);
+      await p.page.screenshot({path:path.join(EVIDENCE,`front-office-contract-sheet-${theme}.png`),fullPage:true});
+      await p.page.getByRole('button',{name:'Review contract actions',exact:true}).click();
+      assert.match(await p.page.locator('#fo-panel-title').innerText(),/Contract Actions/);
+      const selected=await p.page.locator('#fo-action-player option:checked').innerText();
+      assert.ok(selected.includes(player.split(' ').slice(0,3).join(' ')),'contract action preselects the player from the ledger');
     } finally {await p.close();}
   }
 });
