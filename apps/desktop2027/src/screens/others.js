@@ -69,5 +69,5 @@ export const buildScreen = defineScreen({ id: 'build', title: 'About this build'
   const b = ctx.state.build;
   return Page(PageTitle('About this build'), Card({ id: 'build-card', title: 'Build', children: [h('dl', { class: 'ukv' },
     ...[['Build ID', b.id], ['Commit', b.commit || 'Not available'], ['Built', b.builtAt || 'Not available'], ['Data tier', LOCAL_STANDINGS ? 'Local-only mixed: verified Home snapshot and completed matchups, Overall standings, Scores & Schedule, franchise rosters, player research and recorded Front Office contracts, Game Day, Market free agents and Draft picks/results; otherwise simulated' : 'Simulated'], ['Network', 'No requests except this site’s own files'], ['Files digest', b.digest || 'Not available']].flatMap(([k, v]) => [h('dt', null, k), h('dd', null, v)]))] }),
-    Note(LOCAL_STANDINGS?'Local snapshot review only. No live league access or write.':'This is a test site. It does not read or change anything in the league.'));
+    Note(LOCAL_STANDINGS?(window.__UPS_BUILD__?.tier==='hosted-snapshot-candidate'?'Private snapshot candidate. All allowed reviewers can read the entire snapshot. No live league access or write.':'Local snapshot review only. No live league access or write.'):'This is a test site. It does not read or change anything in the league.'));
 } });

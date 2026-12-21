@@ -130,7 +130,7 @@ const headerHandlers = {
   onCommissioner: () => { location.hash='#/commissioner'; },
 };
 function reportIssue(opener) {
-  openReport({ opener, areas: AREAS, getContext: () => captureContext({ route: location.hash || '#/home', area: (current.screen && current.screen.title) || 'Home', build: state.build.id, theme: effectiveTheme(state.prefs), viewport: { w: innerWidth, h: innerHeight }, tier: LOCAL_STANDINGS?'Local snapshot review (mixed read-only and simulated)':TIERS[current.screen ? current.screen.tier : 'simulated'].label, viewingAs: S.franchise(), scenario: S.scenario().label }) });
+  openReport({ opener, areas: AREAS, getContext: () => captureContext({ route: location.hash || '#/home', area: (current.screen && current.screen.title) || 'Home', build: state.build.id, theme: effectiveTheme(state.prefs), viewport: { w: innerWidth, h: innerHeight }, tier: LOCAL_STANDINGS?(window.__UPS_BUILD__?.tier==='hosted-snapshot-candidate'?'Private snapshot candidate (mixed read-only and simulated)':'Local snapshot review (mixed read-only and simulated)'):TIERS[current.screen ? current.screen.tier : 'simulated'].label, viewingAs: S.franchise(), scenario: S.scenario().label }) });
 }
 
 function renderChrome() {

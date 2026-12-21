@@ -1,0 +1,23 @@
+#!/usr/bin/env node
+// Separate private candidate path, deliberately incapable of uploading anything.
+import fs from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {checkedInputs,readPinnedProjection,privateTemp,assertPrivateCandidate,buildCandidate,verifyCandidate,candidateServer} from './lib/hosted_snapshot.mjs';
+const ROOT=path.join(path.dirname(fileURLToPath(import.meta.url)),'..');
+let created;
+try{
+ const args=process.argv.slice(2);
+ if(args.length&&!(args.length===2&&['--verify','--preview'].includes(args[0])))throw Error('Use no arguments to build or --verify <private candidate folder> to compare every byte, or --preview <folder> to view locally. No upload option.');
+ const options=checkedInputs(ROOT);
+ const snapshot=readPinnedProjection(ROOT);
+ const dir=args.length?assertPrivateCandidate(args[1],options.repo):(created=privateTemp(options.repo));
+ if(!args.length)buildCandidate(ROOT,dir,snapshot,options);
+ const {stamp,manifestSha256}=verifyCandidate(ROOT,dir,snapshot,options);
+ console.log('PRIVATE CANDIDATE ONLY — nothing uploaded.\nFolder: '+dir+'\nBuild: '+stamp.buildId+'\nContent digest: '+stamp.digest+'\nExact manifest SHA-256: '+manifestSha256+'\nSnapshot module SHA-256: '+stamp.snapshotSha256+'\nSource date: '+stamp.sourceDate+'\nAll candidate bytes match reconstruction. Separate deployment approval required.');
+ if(args[0]==='--preview'){
+  const server=candidateServer(dir);
+  server.on('error',e=>{console.error('Candidate preview:',e.message);process.exitCode=1;});
+  server.listen(8832,'127.0.0.1',()=>console.log('Exact candidate, loopback only: http://127.0.0.1:8832/#/home (Ctrl-C to stop).'));
+ }
+}catch(e){if(created)fs.rmSync(created,{recursive:true,force:true});console.error('Candidate not ready: '+String(e.message).split('\n')[0]);process.exitCode=1;}

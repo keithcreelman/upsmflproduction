@@ -1,0 +1,81 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import http from 'node:http';
+import {tmpdir} from 'node:os';
+import {APP} from './lib/files.mjs';
+import {SOURCE} from '../scripts/lib/standings_snapshot.mjs';
+import {buildCandidate,verifyCandidate,validateProjection,candidateHeaders,DATA_PATH,validTestRecord,TIER,candidateServer} from '../scripts/lib/hosted_snapshot.mjs';
+import {evaluate} from '../scripts/deploy_private.mjs';
+import {makeWorld} from './lib/fake_world.mjs';
+
+const fid='0001',pid='1',sourceCommit=SOURCE.commit,snapshotDate=SOURCE.snapshotDate,season=2026,throughWeek=14;
+const repeat=(n,x)=>Array.from({length:n},()=>structuredClone(x));
+const sample=()=>({
+ snapshotDate,season,throughWeek,sourceCommit,sourceCommitUtc:SOURCE.commitUtc,
+ rows:repeat(12,{franchiseId:fid,wins:1,losses:0,ties:0,pointsFor:10,pointsAgainst:8}),
+ matchups:repeat(222,{week:14,franchiseA:fid,franchiseB:'0002',pointsA:10,pointsB:8,resultA:'W',resultB:'L'}),
+ rosters:{snapshotDate,season,week:15,rosterCommit:sourceCommit,assetsCommit:sourceCommit,assetsAt:SOURCE.commitUtc,rows:repeat(482,{franchiseId:fid,playerId:pid,name:'Sample Player',position:'QB',nflTeam:'NEP',rosterStatus:'ROSTER'})},
+ playerScores:{snapshotDate,season,throughWeek,sourceCommit,uniquePlayerWeeks:5010,teamWeeks:168,rows:repeat(482,{playerId:pid,weeks:Array(14).fill(null),scoredWeeks:0,points:null,ppg:null}),lineups:repeat(168,{week:14,franchiseId:fid,points:10,players:[{playerId:pid,points:10,status:'starter'}]})},
+ contracts:{snapshotDate,season,sourceCommit,irPercent:50,rows:repeat(482,{playerId:pid,franchiseId:fid,rosterStatus:'ROSTER',currentSalary:5000,remainingYears:1,term:1,contractStatus:'Vet-WW',tcv:5000,aavSegments:[5000],recordedGuarantee:null,guaranteeAmbiguous:false,explicitSchedule:false,salarySchedule:[5000,null,null],endSeason:2026}),summaries:repeat(12,{franchiseId:fid,reportedSalary:5000,capSetting:300000,reportedDifference:295000,subtotals:repeat(3,{status:'ROSTER',amounts:[5000,0,0]}),gross:[5000,0,0],operativeRoom:null})},
+ market:{snapshotDate,sourceCommit,throughWeek,identified:0,rows:repeat(1839,{playerId:pid,name:null,position:null,nameSource:null,locked:false,scoredWeeks:0,ppg:null,recentWeeks:0,recentPPG:null})},
+ draft:{inventory:repeat(60,{year:2027,round:1,originalFranchiseId:fid,holderFranchiseId:fid,olderRecordDiffers:false}),history:repeat(1007,{year:2026,round:1,slot:1,franchiseId:fid,playerId:pid,name:'Sample Player',position:'QB'}),snapshotDate,inventoryAt:SOURCE.commitUtc,olderAt:SOURCE.commitUtc,historyAt:SOURCE.commitUtc,sourceCommit,assetsCommit:sourceCommit,verifiedSelections:72,olderMismatches:34}
+});
+const commit='a'.repeat(40),tests={commit,artwork:'none',at:'2026-12-21T15:00:00Z',pass:384,fail:0,skipped:0,browser:true,rows:['offline tests','browser: axe, 3 themes, all states','browser: behavior','browser: WebKit phone emulation','browser: local standings preview'].map(label=>({label,pass:1,fail:0,skipped:0}))};
+const options={commit,tests};
+function inTemp(fn){const dir=fs.mkdtempSync(path.join(tmpdir(),'ups-t1-test-'));try{return fn(dir);}finally{fs.rmSync(dir,{recursive:true,force:true});}}
+
+test('hosted candidate rejects extra nested fields, unsafe scalar, missing coverage and unverified cap room',()=>{
+ assert.ok(validateProjection(sample()));
+ for(const mutate of [s=>s.rosters.rows[0].email='sample@example.invalid',s=>s.playerScores.lineups[0].players[0].owner='sample',s=>s.draft.history[0].name='sample@example.invalid',s=>s.market.rows[0].name={name:'sample'},s=>s.contracts.summaries[0].operativeRoom=10,s=>s.market.rows.pop()]){
+  const s=sample();mutate(s);assert.throws(()=>validateProjection(s),/refused/);
+ }
+});
+test('exact commit, artwork and full test groups required',()=>{
+ assert.ok(validTestRecord(tests,commit,'none'));
+ for(const t of [{...tests,skipped:1},{...tests,browser:false},{...tests,artwork:'review'},{...tests,rows:tests.rows.slice(0,-1)}])assert.equal(validTestRecord(t,commit,'none'),false);
+});
+test('candidate no-store headers cover all paths, network is disabled and no immutable cache exception',()=>{
+ const h=candidateHeaders();assert.match(h,/\/\*\n/);assert.match(h,/! Cache-Control\n  Cache-Control: no-store/);assert.match(h,/connect-src 'none'/);assert.doesNotMatch(h,/immutable|max-age/);
+});
+test('candidate contains pinned module, deterministic manifest and distinct tier; normal source stub stays unchanged',()=>inTemp(dir=>{
+ const snapshot=sample(),r=buildCandidate(APP,dir,snapshot,options);
+ assert.equal(r.stamp.tier,TIER);assert.match(r.stamp.buildId,/^t1c-/);
+ assert.match(fs.readFileSync(path.join(dir,DATA_PATH),'utf8'),/export const LOCAL_STANDINGS = \{/);
+ assert.match(fs.readFileSync(path.join(APP,'src/data/standings_local.js'),'utf8'),/LOCAL_STANDINGS = null/);
+ assert.deepEqual(verifyCandidate(APP,dir,snapshot,options),r);
+ assert.equal(fs.statSync(dir).mode&0o077,0);
+ assert.equal(fs.statSync(path.join(dir,DATA_PATH)).mode&0o077,0);
+ fs.appendFileSync(path.join(dir,DATA_PATH),'// tampered');
+ assert.throws(()=>verifyCandidate(APP,dir,snapshot,options),/bytes differ/);
+}));
+test('existing A2 deploy refuses candidate even with execute flag; unknown extra files fail reconstruction',()=>inTemp(dir=>{
+ const snapshot=sample();buildCandidate(APP,dir,snapshot,options);
+ const w=makeWorld();
+ try{
+  const r=evaluate(['--execute'],{...w.ctx,distDir:dir,env:{...w.env,UPS_DESKTOP2_DEPLOY_APPROVED:'1'}});
+  assert.equal(r.ready,false);assert.equal(r.ok,false);assert.equal(w.calls.length,0);
+ }finally{w.cleanup();}
+ fs.writeFileSync(path.join(dir,'extra.txt'),'unexpected');
+ assert.throws(()=>verifyCandidate(APP,dir,snapshot,options),/bytes differ/);
+}));
+
+test('exact candidate loopback serves private module with no-store; refuses writes and non-loopback Host',async()=>{
+ const dir=fs.mkdtempSync(path.join(tmpdir(),'ups-t1-test-'));
+ let server;
+ try{
+  buildCandidate(APP,dir,sample(),options);
+  server=candidateServer(dir);await new Promise(r=>server.listen(0,'127.0.0.1',r));
+  const get=(method,host)=>new Promise((resolve,reject)=>{
+   const req=http.request({hostname:'127.0.0.1',port:server.address().port,path:'/'+DATA_PATH,method,headers:{Host:host}},res=>{
+    let body='';res.on('data',x=>body+=x);res.on('end',()=>resolve({status:res.statusCode,headers:res.headers,body}));
+   });req.on('error',reject);req.end();
+  });
+  const r=await get('GET','127.0.0.1');
+  assert.equal(r.status,200);assert.equal(r.headers['cache-control'],'no-store');
+  assert.equal(r.body,fs.readFileSync(path.join(dir,DATA_PATH),'utf8'));
+  assert.equal((await get('POST','127.0.0.1')).status,405);
+  assert.equal((await get('GET','example.invalid')).status,403);
+ }finally{if(server)await new Promise(r=>server.close(r));fs.rmSync(dir,{recursive:true,force:true});}
+});

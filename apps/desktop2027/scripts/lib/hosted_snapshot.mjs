@@ -1,0 +1,189 @@
+// A4-T1: candidate only. No upload, live API, credential read or publication path.
+import fs from 'node:fs';
+import path from 'node:path';
+import {tmpdir} from 'node:os';
+import {createServer} from 'node:http';
+import {execFileSync} from 'node:child_process';
+import {writeCoreFiles} from './core_files.mjs';
+import {stageReview,reviewMatches,reviewFiles} from './identity_review.mjs';
+import {headersFileText,ROBOTS_TXT,HEADERS,NO_STORE} from './dist_config.mjs';
+import {sha256,digestOf,isAllowed} from './dist_manifest.mjs';
+import {readTrackedSnapshot,SOURCE} from './standings_snapshot.mjs';
+import {readTrackedRosters} from './rosters_snapshot.mjs';
+import {readTrackedPlayerScores} from './player_scores_snapshot.mjs';
+import {readTrackedContracts} from './contracts_snapshot.mjs';
+import {readTrackedMarket} from './market_snapshot.mjs';
+import {readTrackedDraft} from './draft_snapshot.mjs';
+import {SECRET_PATTERNS,NETWORK_CODE_PATTERNS} from '../deploy_private.mjs';
+
+export const TIER='hosted-snapshot-candidate';
+export const DATA_PATH='js/data/standings_local.js';
+const refuse=message=>{throw Error('Hosted snapshot candidate refused: '+message);};
+const keys=s=>s.split(' ');
+const obj=(v,fields,label)=>{
+ if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).length!==fields.length||fields.some(k=>!Object.hasOwn(v,k)))refuse('unexpected or missing field in '+label);
+};
+const list=(v,n,fields,label)=>{
+ if(!Array.isArray(v)||(n!==null&&v.length!==n))refuse('unexpected row count in '+label);
+ for(const row of v)obj(row,fields,label);
+};
+// Exact keys at EVERY object level. Provenance, values and counts are in addition
+// independently reconstructed by the existing pinned Git blob readers below.
+export function validateProjection(s){
+ obj(s,keys('snapshotDate season throughWeek sourceCommit sourceCommitUtc rows matchups rosters playerScores contracts market draft'),'root');
+ if(s.snapshotDate!==SOURCE.snapshotDate||s.season!==SOURCE.season||s.throughWeek!==SOURCE.throughWeek||s.sourceCommit!==SOURCE.commit||s.sourceCommitUtc!==SOURCE.commitUtc)refuse('snapshot provenance');
+ list(s.rows,12,keys('franchiseId wins losses ties pointsFor pointsAgainst'),'standings');
+ list(s.matchups,222,keys('week franchiseA franchiseB pointsA pointsB resultA resultB'),'matchups');
+ obj(s.rosters,keys('snapshotDate season week rosterCommit assetsCommit assetsAt rows'),'rosters');
+ list(s.rosters.rows,482,keys('franchiseId playerId name position nflTeam rosterStatus'),'roster rows');
+ obj(s.playerScores,keys('sourceCommit snapshotDate season throughWeek uniquePlayerWeeks teamWeeks lineups rows'),'player scores');
+ list(s.playerScores.rows,482,keys('playerId weeks scoredWeeks points ppg'),'player rows');
+ list(s.playerScores.lineups,168,keys('week franchiseId points players'),'lineups');
+ for(const row of s.playerScores.rows)if(!Array.isArray(row.weeks)||row.weeks.length!==14||row.weeks.some(x=>x!==null&&!Number.isFinite(x)))refuse('weekly score array');
+ for(const row of s.playerScores.lineups)list(row.players,null,keys('playerId points status'),'lineup players');
+ if(s.playerScores.uniquePlayerWeeks!==5010||s.playerScores.teamWeeks!==168)refuse('player coverage');
+ obj(s.contracts,keys('season snapshotDate sourceCommit irPercent rows summaries'),'contracts');
+ list(s.contracts.rows,482,keys('playerId franchiseId rosterStatus currentSalary remainingYears term contractStatus tcv aavSegments recordedGuarantee guaranteeAmbiguous explicitSchedule salarySchedule endSeason'),'contract rows');
+ list(s.contracts.summaries,12,keys('franchiseId reportedSalary capSetting reportedDifference subtotals gross operativeRoom'),'cap summaries');
+ for(const row of s.contracts.rows)for(const k of ['aavSegments','salarySchedule'])if(!Array.isArray(row[k])||row[k].some(x=>x!==null&&!Number.isFinite(x)))refuse('contract numeric array');
+ for(const row of s.contracts.summaries){
+  list(row.subtotals,3,keys('status amounts'),'cap subtotals');
+  if(row.operativeRoom!==null||![row.gross,...row.subtotals.map(x=>x.amounts)].every(a=>Array.isArray(a)&&a.length===3&&a.every(Number.isFinite)))refuse('cap values');
+ }
+ obj(s.market,keys('snapshotDate sourceCommit throughWeek rows identified'),'market');
+ list(s.market.rows,1839,keys('playerId name position nameSource locked scoredWeeks ppg recentWeeks recentPPG'),'market rows');
+ obj(s.draft,keys('inventory history snapshotDate inventoryAt olderAt historyAt sourceCommit assetsCommit verifiedSelections olderMismatches'),'draft');
+ list(s.draft.inventory,60,keys('year round originalFranchiseId holderFranchiseId olderRecordDiffers'),'draft picks');
+ list(s.draft.history,1007,keys('year round slot franchiseId playerId name position'),'draft history');
+ if(s.draft.verifiedSelections!==72||s.draft.olderMismatches!==34)refuse('draft coverage');
+ // No objects are permitted in scalar slots, even inside arrays. Reject email,
+ // URL, control characters or markup in string values; never print the values.
+ const scalar=(v)=>{
+  if(v===null||typeof v==='boolean'||Number.isFinite(v))return;
+  if(typeof v==='string'&&v.length<=160&&!/[@<>\\/\x00-\x1f\x7f]/.test(v))return;
+  refuse('unsafe scalar value');
+ };
+ // The schema above covers all deliberately nested objects. Reject object/array
+ // substitution into every ordinary scalar field by checking allowed paths.
+ const nested=new Set(['rows','matchups','rosters','playerScores','contracts','market','draft','lineups','players','weeks','summaries','subtotals','gross','amounts','aavSegments','salarySchedule','inventory','history']);
+ const check=(v)=>{
+  if(Array.isArray(v)){for(const x of v)check(x);return;}
+  if(v&&typeof v==='object'){for(const [k,x] of Object.entries(v)){if(x!==null&&typeof x==='object'&&!nested.has(k))refuse('nested scalar field');check(x);}return;}
+  scalar(v);
+ };
+ check(s);
+ return s;
+}
+export function readPinnedProjection(root){
+ const s={...readTrackedSnapshot(root),rosters:readTrackedRosters(root)};
+ s.playerScores=readTrackedPlayerScores(root,s);
+ s.contracts=readTrackedContracts(root,s);
+ s.market=readTrackedMarket(root,s);
+ s.draft=readTrackedDraft(root);
+ return validateProjection(s);
+}
+export function candidateHeaders(){
+ const base=headersFileText().split('\n\n')[0]; // all response security headers
+ return base+'\n  ! Cache-Control\n  Cache-Control: no-store\n';
+}
+function filesAt(dir){
+ const files=new Map();
+ function visit(d){
+  for(const e of fs.readdirSync(d,{withFileTypes:true})){
+   const p=path.join(d,e.name);
+   if(e.isDirectory())visit(p);
+   else if(e.isFile()&&fs.lstatSync(p).nlink===1)files.set(path.relative(dir,p).split(path.sep).join('/'),fs.readFileSync(p));
+   else refuse('not a regular private file');
+  }
+ }
+ visit(dir);return files;
+}
+const hashes=files=>[...files.entries()].map(([path,b])=>({path,sha256:sha256(b)})).sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0);
+const manifest=files=>hashes(files).map(f=>f.sha256+'  '+f.path).join('\n')+'\n';
+const write=(dir,rel,bytes)=>{const p=path.join(dir,rel);fs.mkdirSync(path.dirname(p),{recursive:true,mode:0o700});fs.writeFileSync(p,bytes,{mode:0o600});};
+function secureModes(dir){
+ fs.chmodSync(dir,0o700);
+ for(const e of fs.readdirSync(dir,{withFileTypes:true})){
+  const p=path.join(dir,e.name);
+  if(e.isDirectory())secureModes(p);else fs.chmodSync(p,0o600);
+ }
+}
+export function validTestRecord(record,commit,artwork){
+ return record?.commit===commit&&record.artwork===artwork&&record.browser===true&&record.fail===0&&record.skipped===0&&Number.isInteger(record.pass)&&record.pass>0&&Number.isFinite(Date.parse(record.at))&&
+ Array.isArray(record.rows)&&['offline tests','browser: axe, 3 themes, all states','browser: behavior','browser: WebKit phone emulation','browser: local standings preview'].every(label=>record.rows.some(r=>r.label===label&&r.pass>0&&r.fail===0&&r.skipped===0));
+}
+export function buildCandidate(root,dir,snapshot,{commit,tests,reviewZip=null}){
+ const artwork=reviewZip?'review':'none';
+ if(!/^[0-9a-f]{40}$/.test(commit)||!validTestRecord(tests,commit,artwork))refuse('passing complete Mac test record for exact commit and artwork required');
+ validateProjection(snapshot);
+ if(fs.readdirSync(dir).length)refuse('candidate folder not empty');
+ writeCoreFiles(root,dir);
+ if(reviewZip)stageReview(dir,reviewZip);
+ write(dir,DATA_PATH,'export const LOCAL_STANDINGS = '+JSON.stringify(snapshot)+';\n');
+ write(dir,'_headers',candidateHeaders());write(dir,'robots.txt',ROBOTS_TXT);
+ const core=filesAt(dir),read=p=>core.get(p);
+ if(reviewZip&&!reviewMatches([...core.keys()],read))refuse('identity exports do not match');
+ if([...core.keys()].some(p=>!isAllowed(p,'full')&&!(reviewZip&&reviewFiles.includes(p))))refuse('file allowlist');
+ for(const [p,b] of core){
+  if(!/\.(js|html|css|json|txt)$/.test(p))continue;
+  const t=b.toString('utf8');
+  if(SECRET_PATTERNS.some(([,re])=>re.test(t)))refuse('secret pattern in '+p);
+  if(p.endsWith('.js')&&NETWORK_CODE_PATTERNS.some(([,re])=>re.test(t.replace(/^\s*\/\/.*$/gm,''))))refuse('network pattern in '+p);
+ }
+ const digest=digestOf(hashes(core));
+ const stamp={kind:'snapshot-candidate',tier:TIER,buildId:'t1c-'+commit.slice(0,8)+'-'+digest.slice(0,8),commit,digest,
+  builtAt:tests.at,builtDate:tests.at.slice(0,10),validatedAt:tests.at,sourceDate:SOURCE.snapshotDate,network:'none',artwork,
+  snapshotSha256:sha256(read(DATA_PATH)),files:core.size,tests:{pass:tests.pass,fail:0,skipped:0,browser:true}};
+ write(dir,'build.json',JSON.stringify(stamp,null,2)+'\n');
+ write(dir,'build-info.js','window.__UPS_BUILD__ = Object.freeze('+JSON.stringify(stamp)+');\n');
+ write(dir,'MANIFEST.sha256',manifest(filesAt(dir)));
+ secureModes(dir);
+ return {stamp,manifestSha256:sha256(fs.readFileSync(path.join(dir,'MANIFEST.sha256')))};
+}
+// Rebuild from the exact sources and compare EVERY byte including stamps and
+// manifest. This is candidate review, not deployment permission.
+export function verifyCandidate(root,dir,snapshot,options){
+ const temp=fs.mkdtempSync(path.join(tmpdir(),'ups-t1-verify-'));
+ try{
+  const result=buildCandidate(root,temp,snapshot,options);
+  const expected=filesAt(temp),actual=filesAt(dir);
+  if(expected.size!==actual.size||[...expected].some(([p,b])=>!actual.has(p)||!b.equals(actual.get(p))))refuse('candidate bytes differ from reconstruction');
+  return result;
+ }finally{fs.rmSync(temp,{recursive:true,force:true});}
+}
+export function checkedInputs(root,env=process.env){
+ const git=(...args)=>execFileSync('git',args,{cwd:root,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
+ const commit=git('rev-parse','HEAD'),repo=fs.realpathSync(git('rev-parse','--show-toplevel'));
+ if(git('status','--porcelain')!=='')refuse('dirty working tree');
+ if(!git('branch','-r','--contains',commit).split('\n').some(x=>x.trim().startsWith('origin/claude/desktop2')))refuse('not on approved pushed draft branch');
+ const reviewZip=env.UPS_IDENTITY_REVIEW_ZIP||null;
+ if(!reviewZip)refuse('exact private identity ZIP required; use UPS_IDENTITY_REVIEW_ZIP');
+ const tests=JSON.parse(fs.readFileSync(path.join(root,'.test_result.json'),'utf8'));
+ if(!validTestRecord(tests,commit,'review'))refuse('run full Mac tests with the exact artwork ZIP first');
+ return {repo,commit,tests,reviewZip};
+}
+export function privateTemp(repo){
+ const base=fs.realpathSync(tmpdir());
+ if(base===repo||base.startsWith(repo+path.sep))refuse('temporary root inside repository');
+ return fs.mkdtempSync(path.join(base,'ups-desktop2-t1-candidate-'));
+}
+export function assertPrivateCandidate(dir,repo){
+ const real=fs.realpathSync(dir),base=fs.realpathSync(tmpdir());
+ if(real===repo||real.startsWith(repo+path.sep)||path.dirname(real)!==base||!path.basename(real).startsWith('ups-desktop2-t1-candidate-')||fs.lstatSync(dir).isSymbolicLink()||(fs.statSync(real).mode&0o077)!==0)refuse('candidate must be the private generated temporary directory');
+ return real;
+}
+
+// Serve the exact candidate bytes after reconstruction; never listen on a LAN.
+export function candidateServer(dir){
+ const files=filesAt(dir);
+ const mime={'.js':'text/javascript; charset=utf-8','.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2','.txt':'text/plain; charset=utf-8'};
+ return createServer((req,res)=>{
+  const send=(status,b,type='text/plain; charset=utf-8')=>{res.writeHead(status,{...HEADERS,...NO_STORE,'Content-Type':type});res.end(req.method==='HEAD'?undefined:b);};
+  if(!/^127\.0\.0\.1(?::\d+)?$/.test(req.headers.host||''))return send(403,'Loopback host required');
+  if(!['GET','HEAD'].includes(req.method))return send(405,'Read only');
+  let p;try{p=new URL(req.url,'http://127.0.0.1').pathname.slice(1);}catch{return send(400,'Invalid path');}
+  if(!p)p='index.html';
+  if(p==='_headers'||!files.has(p))return send(404,'Not found');
+  return send(200,files.get(p),mime[path.extname(p)]);
+ });
+}

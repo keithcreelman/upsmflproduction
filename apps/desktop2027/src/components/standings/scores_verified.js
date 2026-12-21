@@ -37,5 +37,5 @@ export function VerifiedScores(snapshot,viewingId,selectedWeek,onWeek){
     ]}),
     Note('Every row is a completed matchup, including multiple opponents in the same week. A/B ordering is by franchise ID, not home/away. Playoff and future-week scores are not verified in this preview.'),
     h('details',null,h('summary',null,'Source and verification'),
-      Note('Schedule and weekly results agree on all 222 regular-season matchups. Git revision '+snapshot.sourceCommit.slice(0,8)+'; committed '+snapshot.sourceCommitUtc+'. This is a local snapshot, not live scoring.')));
+      Note('Schedule and weekly results agree on all 222 regular-season matchups. Git revision '+snapshot.sourceCommit.slice(0,8)+'; committed '+snapshot.sourceCommitUtc+'. This is a recorded snapshot, not live scoring.')));
 }
