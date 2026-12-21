@@ -1,4 +1,4 @@
-import {h} from '../lib/dom.js';
+import {h,append} from '../lib/dom.js';
 import {defineScreen} from '../core/tier.js';
 import {PageTitle,Note} from './shared.js';
 import {DataTable} from '../components/table/table.js';
@@ -21,8 +21,8 @@ const views=new Map();
 const link=(label,route)=>h('a',{class:'ulink',href:'#/'+route},label);
 const sampleRecord=r=>record(r.w,r.l,r.t);
 const subnav=(items,selected,fn,label)=>h('div',{class:'research-presets',role:'group','aria-label':label},items.map(v=>h('button',{type:'button',class:'ubtn sm','aria-pressed':String(selected===v),on:{click:()=>fn(v)}},v)));
-function scheduleNotice(){return h('div',{class:'rd-two'},h('div',null,h('h3',null,'League calendar'),Note('No verified event dates are configured in this test build.'),h('ul',{class:'ulist'},['Rookie Draft','Expired Rookie Auction','Free Agent Auction','Trade deadline','Contract deadlines'].map(v=>h('li',null,h('span',null,v),h('small',null,'Not verified'))))),h('aside',{class:'rd-side'},h('h3',null,'Calendar subscription'),Note('Calendar feeds, reminders and real deadlines require verified configuration.'),Button({label:'Subscribe',disabled:true})));}
-export const calendarScreen=defineScreen({id:'calendar',title:'Calendar',destination:null,tier: 'simulated',render:()=>h('div',{class:'pg research-page'},PageTitle('Calendar','Sample'),scheduleNotice(),link('League','league'))});
+function scheduleNotice(level='h3'){return h('div',{class:'rd-two'},h('div',null,h(level,null,'League calendar'),Note('No verified event dates are configured in this test build.'),h('ul',{class:'ulist'},['Rookie Draft','Expired Rookie Auction','Free Agent Auction','Trade deadline','Contract deadlines'].map(v=>h('li',null,h('span',null,v),h('small',null,'Not verified'))))),h('aside',{class:'rd-side'},h(level,null,'Calendar subscription'),Note('Calendar feeds, reminders and real deadlines require verified configuration.'),Button({label:'Subscribe',disabled:true})));}
+export const calendarScreen=defineScreen({id:'calendar',title:'Calendar',destination:null,tier: 'simulated',render:()=>h('div',{class:'pg research-page'},PageTitle('Calendar','Sample'),scheduleNotice('h2'),link('League','league'))});
 export const leagueScreen=defineScreen({id:'league',title:'League',destination:'League',tier: 'simulated',render:({franchise})=>{
  const {rows,games}=seasonReplay(),id=franchise.id;
  let [active,sub]=views.get(id)||['Standings','Overall'],optional=false,week=WEEKS,query='',category='All',franchiseId=id;
@@ -67,11 +67,11 @@ export const leagueScreen=defineScreen({id:'league',title:'League',destination:'
  }
  function transactions(){const pulse=samplePulse(id);return [Note('Sample league pulse · same illustrative transactions as Home, not official transaction history.'),DataTable({caption:'Sample league transactions',rows:pulse,columns:[{key:'atMs',label:'When',render:r=>dateTimeLabel(simAt(r.atMs))},{key:'franchiseId',label:'Franchise',id0:true,render:r=>team(r.franchiseId)},{key:'text',label:'Transaction'},{key:'amount',label:'Recorded amount',num:true,render:r=>Money({value:r.amount})}]}),h('h3',null,'Traded pick history'),Note('Original pick, successive owners, compensation and actual selected player require verified records. No missing money or players are invented.')];}
  function draw(){views.set(id,[active,sub]);nav.forEach((b,i)=>groups[i]===active?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));heading.textContent=active;panel.replaceChildren(heading);
- if(active==='Standings')panel.append(subnav(standingTabs,sub,choose,'Standings views'),...standings());
+ if(active==='Standings')append(panel,[subnav(standingTabs,sub,choose,'Standings views'),standings()]);
  else if(active==='Scores & Schedule')panel.append(...scores());
- else if(active==='Franchises')panel.append(subnav(franchiseTabs,sub,choose,'Franchise views'),...franchises());
+ else if(active==='Franchises')append(panel,[subnav(franchiseTabs,sub,choose,'Franchise views'),franchises()]);
  else if(active==='Transactions')panel.append(...transactions());
- else if(active==='History')panel.append(subnav(historyTabs,sub,choose,'History views'),...history());
+ else if(active==='History')append(panel,[subnav(historyTabs,sub,choose,'History views'),history()]);
  else panel.append(scheduleNotice());}
  draw();return h('div',{class:'pg research-page lg-page'},PageTitle('League',SEASON+' · Sample completed-season replay'),Note('Independent fictional replay of Weeks 1–14, not the Week 13 Home/Game Day rehearsal.'),h('nav',{class:'fo-nav','aria-label':'League sections'},nav),panel);
 }});
