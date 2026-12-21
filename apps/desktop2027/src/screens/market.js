@@ -20,6 +20,9 @@ const field=(label,id,options,change)=>h('label',{class:'fo-field',for:id},label
 const stateClass=s=>s==='Bid'?'sample':s==='Add'?'confirmed':s==='Locked'?'provisional':s==='Restricted'?'error':s==='Not verified'?'not-verified':'replay';
 const status=s=>h('span',{class:'state '+stateClass(s)},s);
 const playerCell=p=>PlayerCell({name:p.name,pos:p.pos,team:p.team});
+const researchPlayer=p=>h('span',{class:'market-player'},h('strong',null,p.name),h('span',{class:'muted cap'},p.pos+' · '+p.team));
+const period=(games,ppg)=>h('span',{class:'market-period'},h('span',{class:'muted'},games==null?'Not available':String(games)),' · ',h('strong',null,fmt(ppg)));
+const shortReason={'Bid':'Blind bids','Add':'First-come','Locked':'Recently released','Restricted':'Position limit','On a UPS roster':'Ownership only','May enter auction':'Not in pool','In auction pool':'Use Auctions','Not verified':'Server check needed'};
 const facts=entries=>h('dl',{class:'ukv'},entries.map(([k,v])=>[h('dt',null,k),h('dd',null,v)]));
 
 export const marketScreen=defineScreen({id:'market',title:'Market',destination:'Market',tier: 'simulated',render:({franchise})=>{
@@ -39,7 +42,7 @@ export const marketScreen=defineScreen({id:'market',title:'Market',destination:'
       h('div',null,h('p',{class:'market-summary-label'},'Cap room'),facts([['Current '+model.season,money(model.capRoom)],['Provisional '+s.cap.year,CapFigure({label:'',value:s.cap.room,year:s.cap.year,status:s.cap.status})],['Projected',money(model.projectedRoom)]])),
       h('div',null,h('p',{class:'market-summary-label'},'Active roster'),h('b',{class:'market-big'},m.roster.have+' of '+m.roster.max),h('p',{class:'muted cap'},'Add requires a replacement drop.')),
       h('div',null,h('p',{class:'market-summary-label'},'Window'),h('b',{class:'market-big'},window==='first-come'?'First-come · sample scenario':'Blind bids · next sample run'),h('p',{class:'muted cap'},window==='first-come'?'First-come add preview only':dateTimeLabel(model.nextRun))),
-      h('div',null,h('p',{class:'market-summary-label'},'Your bid groups'),h('b',{class:'market-big'},'1 submitted group'),h('p',{class:'muted cap'},model.submitted.entries.length+' sample alternatives · private'),h('a',{href:'#/market',class:'ulink',on:{click:e=>{e.preventDefault();navigate('My bids');panel.querySelector('h2').focus();}}},'My bids →')));
+      h('div',null,h('p',{class:'market-summary-label'},'Your bid groups'),h('b',{class:'market-big'},'1 submitted group'),h('span',{class:'state sample'},'Sample'),h('p',{class:'muted cap'},model.submitted.entries.length+' sample alternatives · private'),h('a',{href:'#/market',class:'ulink',on:{click:e=>{e.preventDefault();navigate('My bids');panel.querySelector('h2').focus();}}},'My bids →')));
   }
   function preview(p,opener){
     const bid=p.state==='Bid';
@@ -74,33 +77,43 @@ export const marketScreen=defineScreen({id:'market',title:'Market',destination:'
     const count=h('p',{role:'status',class:'muted cap'});
     const sidebar=h('aside',{class:'market-side','aria-label':'Market views'},h('h3',null,'Saved views'),h('p',{class:'muted cap'},'Acquisition presets'));
     const presetButtons=MARKET_PRESETS.map(([k,label])=>h('button',{type:'button',class:'market-preset','aria-pressed':String(k===preset),disabled:k==='opportunity',title:k==='opportunity'?'Opportunity source under review':null,on:{click:()=>{preset=k;sort={key:k==='released'?'name':'recent',dir:k==='released'?'asc':'desc'};mark();refresh();}}},label));
-    sidebar.append(...presetButtons,Note('Presets are filters you choose, not recommendations.'));
+    sidebar.append(...presetButtons.slice(0,5),h('p',{class:'muted cap market-yours'},'Yours'),...presetButtons.slice(5),h('p',{class:'muted cap market-preset-note'},'Presets are filters you choose, not recommendations.'));
     function mark(){presetButtons.forEach((b,i)=>b.setAttribute('aria-pressed',String(MARKET_PRESETS[i][0]===preset)));}
     function star(p){
       const b=h('button',{class:'research-star',type:'button','aria-label':'Watchlist: '+p.name,'aria-pressed':String(watch().has(p.key)),on:{click:()=>{const added=toggle(p);b.textContent=added?'★':'☆';b.setAttribute('aria-pressed',String(added));if(preset==='watch'){refresh();count.focus();}}}},watch().has(p.key)?'★':'☆');return b;
     }
     count.tabIndex=-1;
-    const playerCol={key:'name',label:'Player',id0:true,sortable:true,render:p=>h('button',{type:'button',class:'ubtn fo-player',on:{click:e=>profile(p,e.currentTarget)}},playerCell(p))};
-    const actionCol={key:'state',label:'Action for your team',sortable:true,render:p=>['Bid','Add'].includes(p.state)?h('span',{class:'market-action'},Button({label:p.state,variant:'pri',onClick:e=>preview(p,e.currentTarget)}),h('small',{class:'muted'},'Sample response')):h('span',{class:'market-action'},status(p.state),h('small',{class:'muted'},p.reason))};
+    const playerCol={key:'name',label:'Player',id0:true,sortable:true,render:p=>h('button',{type:'button',class:'ubtn fo-player',on:{click:e=>profile(p,e.currentTarget)}},researchPlayer(p))};
+    const actionCol={key:'state',label:'Action for your team',sortable:true,render:p=>['Bid','Add'].includes(p.state)?h('span',{class:'market-action'},Button({label:p.state,variant:'pri',onClick:e=>preview(p,e.currentTarget)}),h('small',{class:'muted'},shortReason[p.state])):h('span',{class:'market-action'},status(p.state),h('small',{class:'muted',title:p.reason},shortReason[p.state]))};
     function refresh(){
       const rows=filterMarket(model.players,{preset,scope,position,query,watched:watch()});
+      if(['games','recentGames'].includes(sort.key))rows.sort((a,b)=>a[sort.key]==null?(b[sort.key]==null?0:1):b[sort.key]==null?-1:b[sort.key]-a[sort.key]);
       const cols=preset==='released'?[playerCol,{key:'pos',label:'Position'},{key:'from',label:'Released by',render:p=>FranchiseCell({franchise:franchiseById(p.release.from)})},{key:'when',label:'Release time',render:p=>dateTimeLabel(p.release.when)},{key:'prev',label:'Previous salary',render:p=>money(p.release.salary)},actionCol,{key:'eligible',label:'Next eligible window',render:p=>dateTimeLabel(p.release.eligible)}]:[
-        {key:'watch',label:'Watch',render:star},playerCol,{key:'recentGames',label:'Recent G',num:true,sortable:true},
-        {key:'recent',label:'Recent PPG',num:true,sortable:true,render:p=>fmt(p.recent)},{key:'games',label:'Season G',num:true,sortable:true},
-        {key:'ppg',label:'Season PPG',num:true,sortable:true,render:p=>fmt(p.ppg)},{key:'pointsRank',label:'Pos rank',num:true,sortable:true,render:p=>p.pointsRank==null?'Not available':p.pointsRank+' of '+p.pointsDenom},
+        {key:'watch',label:'Watch',render:star},playerCol,
+        {key:'recent',label:'Recent G · PPG',num:true,sortable:true,render:p=>period(p.recentGames,p.recent)},
+        {key:'ppg',label:'Season G · PPG',num:true,sortable:true,render:p=>period(p.games,p.ppg)},
+        {key:'pointsRank',label:'Pos rank',num:true,sortable:true,render:p=>p.pointsRank==null?'Not available':p.pointsRank+' of '+p.pointsDenom},
         {key:'opportunity',label:'Opportunities/G',render:()=> 'Source review'},{key:'snaps',label:'Snap share',render:()=> 'Source review'}, actionCol];
+      const select=panel.querySelector('#market-sort');
+      if(select){
+        [...select.options].forEach(o=>{o.disabled=preset==='released'&&!['name','state'].includes(o.value);});
+        if([...select.options].some(o=>o.value===sort.key))select.value=sort.key;
+      }
       count.textContent=rows.length+' sample players · '+(preset==='released'?'Recently released; same sample events for every franchise.':'Latest four weeks · sample scores; eligibility is simulated.');
-      result.replaceChildren(rows.length?DataTable({caption:'Market '+(preset==='released'?'recent releases':'sample player research'),columns:cols,rows,sort:cols.some(c=>c.key===sort.key)?sort:undefined,onSort:s=>{sort=s;}}):Note('No sample players match these filters.'));
+      result.replaceChildren(rows.length?DataTable({caption:'Market '+(preset==='released'?'recent releases':'sample player research'),columns:cols,rows,sort:cols.some(c=>c.key===sort.key)?sort:undefined,onSort:s=>{sort=s;const select=panel.querySelector('#market-sort');if(select&&[...select.options].some(o=>o.value===s.key))select.value=s.key;}}):Note('No sample players match these filters.'));
     }
     const search=h('input',{class:'field',id:'market-search',type:'search',placeholder:'Search sample players',on:{input:e=>{query=e.target.value;refresh();}}});
     const pos=field('Position','market-pos',[['all','All positions'],...POSITIONS.map(p=>[p,p])],v=>{position=v;markPositions();refresh();});
     const positionBar=h('div',{class:'research-presets',role:'group','aria-label':'Market position shortcuts'},['all',...POSITIONS].map(v=>h('button',{class:'ubtn sm',type:'button','aria-pressed':String(v==='all'),dataset:{pos:v},on:{click:()=>{position=v;pos.querySelector('select').value=v;markPositions();refresh();}}},v==='all'?'All positions':v)));
     function markPositions(){positionBar.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.pos===position)));}
     const windowSelect=field('Sample acquisition window','market-window',[['blind','Blind bids'],['first-come','First-come']],v=>{window=v;scenarioByFranchise.set(id,v);model=marketModel(id,v);drawSummary();refresh();});windowSelect.querySelector('select').value=window;
-    const legend=h('div',{class:'market-legend'},MARKET_STATES.map(s=>h('span',null,status(s),' ',h('small',{class:'muted'},MARKET_REASONS[s]))));
+    const legend=h('div',{class:'market-legend'},MARKET_STATES.map(s=>h('span',null,status(s),' ',h('small',{class:'muted'},shortReason[s]))));
+    const sortBy=field('Sort by','market-sort',[['recent','Recent PPG'],['recentGames','Recent games'],['ppg','Season PPG'],['games','Season games'],['pointsRank','Position rank'],['name','Player name'],['state','Acquisition state']],v=>{sort={key:v,dir:['name','pointsRank'].includes(v)?'asc':'desc'};refresh();});
+    // A sort selected in the toolbar can include the games fields paired with PPG in the table.
+    // Their ordering is applied to the rows before rendering; other sorts use DataTable.
     refresh();
-    return [positionBar,h('div',{class:'fo-controls'},h('label',{class:'fo-field',for:'market-search'},'Search',search),pos,field('Player scope','market-scope',[['free','Free agents'],['all','All players']],v=>{scope=v;refresh();}),Button({label:'Recently released',onClick:()=>{preset='released';sort={key:'name',dir:'asc'};mark();refresh();}})),
-      h('div',{class:'market-workspace'},sidebar,h('div',{class:'market-results'},count,result)),legend,
+    return [h('div',{class:'market-toolbar'},positionBar,h('div',{class:'fo-controls'},h('label',{class:'fo-field',for:'market-search'},'Search',search),pos,field('Player scope','market-scope',[['free','Free agents'],['all','All players']],v=>{scope=v;refresh();}),sortBy,Button({label:'Recently released',onClick:()=>{preset='released';sort={key:'name',dir:'asc'};mark();refresh();}}))),
+      h('div',{class:'market-workspace'},sidebar,h('div',{class:'market-results'},count,result)),legend,h('details',{class:'market-definitions'},h('summary',null,'Action states and column definitions'),h('dl',{class:'ukv'},MARKET_STATES.map(s=>[h('dt',null,s),h('dd',null,MARKET_REASONS[s])])),Note('Recent = latest four sample weeks. G = games played; PPG = points per game. Opportunity and snap data remain under source review.')),
       h('details',{class:'market-review'},h('summary',null,'Test controls'),windowSelect,Note('The window switch changes invented eligibility responses only.'))];
   }
   function myBids(){
@@ -144,8 +157,8 @@ export const marketScreen=defineScreen({id:'market',title:'Market',destination:'
     return [Note('Completed example release events only. Private bid amounts and unsuccessful claims are withheld; no live result has been read.'),
       DataTable({caption:'Sample completed Market activity',columns:[{key:'name',label:'Player',id0:true,render:playerCell},{key:'from',label:'Franchise',render:p=>FranchiseCell({franchise:franchiseById(p.release.from)})},{key:'event',label:'Outcome',render:()=> 'Released'},{key:'time',label:'Sample run',render:p=>dateTimeLabel(p.release.when)}],rows:releases})];
   }
-  function draw(){panel.replaceChildren(h('h2',{id:'market-heading',tabindex:'-1'},active),...({'Free agents':freeAgents,'My bids':myBids,'Trade war room':trades,'Results':results}[active]()));}
+  function draw(){panel.dataset.view=active;panel.replaceChildren(h('h2',{id:'market-heading',tabindex:'-1',class:active==='Free agents'?'market-subheading':null},active),...({'Free agents':freeAgents,'My bids':myBids,'Trade war room':trades,'Results':results}[active]()));}
   drawSummary();draw();
-  const page=Page(PageTitle('Market','Free agents, waivers and trades · '+franchise.name),h('nav',{class:'fo-nav','aria-label':'Market sections'},buttons),summary,panel);
+  const page=Page(PageTitle('Market','Free agents, waivers and trades'),h('nav',{class:'fo-nav','aria-label':'Market sections'},buttons),summary,panel);
   page.classList.add('research-page','market-page');return page;
 }});
