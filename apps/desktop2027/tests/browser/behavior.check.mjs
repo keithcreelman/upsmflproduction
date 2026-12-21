@@ -699,3 +699,24 @@ test('League: independent rank columns, franchise preview, report search and in-
   assert.deepEqual(p.errors,[]);
  }finally{await p.close();}
 });
+
+test('Commissioner rehearsal: reason required, account unchanged, protected fields withheld, no owner alerts added',{skip},async()=>{
+ const p=await openPage(browser,{route:'commissioner',scenario:'quiet'});
+ try{
+  const pg=p.page;assert.equal(await pg.locator('[data-key="cm"]').count(),0);
+  const account=await pg.locator('[data-key="acct"]').innerText();
+  await pg.getByRole('button',{name:'Start commissioner rehearsal'}).click();
+  assert.match(await pg.locator('[data-key="cm"]').innerText(),/rehearsal/);
+  await pg.getByRole('button',{name:'View sample franchise'}).click();
+  await pg.getByRole('button',{name:'Record reason and view'}).click();
+  assert.match(await pg.getByRole('dialog').innerText(),/Choose a reason/);
+  await pg.getByLabel('Reason required').selectOption('Review reported problem');
+  await pg.getByRole('button',{name:'Record reason and view'}).click();
+  assert.equal(await pg.getByRole('region',{name:'Withheld private fields'}).locator('tbody tr').count(),6);
+  assert.equal(await pg.locator('[data-key="acct"]').innerText(),account);
+  await pg.getByRole('button',{name:'Back to my franchise'}).click();
+  await pg.waitForURL('**/#/home');
+  assert.equal(await pg.locator('[data-key="cm"]').count(),0);
+  assert.deepEqual(p.errors,[]);
+ }finally{await p.close();}
+});
