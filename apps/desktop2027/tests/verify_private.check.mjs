@@ -81,3 +81,36 @@ test('the script sends only GET with no body, follows no redirect, reads the coo
   assert.deepEqual([...new Set([...code.matchAll(/\benv\.([A-Za-z0-9_]+)/g)].map((m) => m[1]))], ['UPS_DESKTOP2_ACCESS_COOKIE']);
   const r = spawnSync(process.execPath, [path.join(APP, 'scripts/verify_private_deploy.mjs'), 'https://example.com/'], { encoding: 'utf8' }); assert.equal(r.status, 2); assert.match(r.stdout, /Refused/);
 });
+
+test('snapshot preflight checks direct snapshot module and other assets on both addresses, without cookies or redirects', () => withServer((req,res) => {
+  res.writeHead(302,{location:ACCESS});res.end('');
+}, async (base,hits) => {
+  const o=logged();
+  assert.equal(await vf.main([base,'--snapshot-preflight'],{},o.log),2);
+  assert.equal(hits.length,0);
+  assert.equal(await vf.main([base,'--hash-address',base,'--snapshot-preflight'],{},o.log),0);
+  assert.deepEqual(hits.map(h=>h.url),[...vf.SNAPSHOT_PATHS,...vf.SNAPSHOT_PATHS]);
+  assert.ok(hits.every(h=>h.cookie===null&&h.method==='GET'));
+  assert.match(o.lines.join('\n'),/No deployment is authorized/);
+}));
+
+test('snapshot preflight fails if direct module is exposed even though the shell is protected', () => withServer((req,res) => {
+  if(req.url==='/js/data/standings_local.js'){res.writeHead(200);res.end('export const LOCAL_STANDINGS = {};');}
+  else {res.writeHead(302,{location:ACCESS});res.end('');}
+},async (base)=>{
+  const o=logged();
+  assert.equal(await vf.main([base,'--hash-address',base,'--snapshot-preflight'],{},o.log),1);
+  assert.match(o.lines.join('\n'),/FAIL .*standings_local\.js.*PUBLIC/);
+}));
+
+test('an unrelated redirect cannot masquerade as Access and a redirect cannot include the snapshot', async()=>{
+  for(const [location,body] of [
+    ['https://example.test/cdn-cgi/access/login',''],
+    ['https://team.cloudflareaccess.com.evil.test/cdn-cgi/access/login',''],
+    ['https://team.cloudflareaccess.com/other',''],
+    [ACCESS,'export const LOCAL_STANDINGS = {};']]){
+    await withServer((req,res)=>{res.writeHead(302,{location});res.end(body);},async base=>{
+      assert.equal((await vf.checkLoggedOut(base,'/js/data/standings_local.js')).ok,false);
+    });
+  }
+});
