@@ -580,17 +580,36 @@ test('Research visual evidence: Players and Statistics in all three themes', {sk
       await p.page.evaluate(()=>document.fonts.ready);
       await p.page.screenshot({path:path.join(EVIDENCE,`research-${route}-${theme}.png`),fullPage:true});
       assert.ok(await p.page.locator('.research-strip').count()>0);
-      const anchored=await p.page.locator('.fo-results .dt-scroll').evaluate(sc=>{
-        const row=sc.querySelector('tbody tr');
-        const cells=[...row.querySelectorAll('[data-column="compare"],[data-column="watch"],[data-column="pointsRank"],[data-column="ppgRank"],[data-column="name"]')];
-        const before=cells.map(c=>c.getBoundingClientRect().left);
-        sc.scrollLeft=160;
-        const after=cells.map(c=>c.getBoundingClientRect().left);
-        const moved=sc.scrollLeft;
+      // A wide ledger may fit without scrolling. Exercise the frozen columns
+      // at the narrow desktop breakpoint, where both ledgers must overflow.
+      await p.page.setViewportSize({width:1024,height:900});
+      const anchored=await p.page.locator('.fo-results .dt-scroll').evaluate(async sc=>{
+        const settle=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+        await settle();
+        const keys=['compare','watch','pointsRank','ppgRank','name'];
+        const read=()=>[sc.querySelector('thead tr'),sc.querySelector('tbody tr')].map(row=>
+          [...row.querySelectorAll('[data-column]')].filter(c=>keys.includes(c.dataset.column)).map(c=>{
+            const r=c.getBoundingClientRect();
+            return {key:c.dataset.column,left:r.left,right:r.right,sticky:getComputedStyle(c).position==='sticky'};
+          }));
         sc.scrollLeft=0;
-        return {moved,stable:before.every((x,i)=>Math.abs(x-after[i])<2)};
+        await settle();
+        const before=read();
+        sc.scrollLeft=Math.min(160,sc.scrollWidth-sc.clientWidth);
+        await settle();
+        const after=read();
+        const moved=sc.scrollLeft;
+        // Both headers and body must remain anchored, with no gaps or overlaps.
+        const stable=before.every((row,j)=>row.every((c,i)=>c.sticky &&
+          Math.abs(c.left-after[j][i].left)<2 &&
+          (i===0 || Math.abs(c.left-row[i-1].right)<2) &&
+          (i===0 || Math.abs(after[j][i].left-after[j][i-1].right)<2)));
+        sc.scrollLeft=0;
+        return {moved,stable,before,after,scrollWidth:sc.scrollWidth,clientWidth:sc.clientWidth};
       });
-      assert.ok(anchored.moved>0 && anchored.stable,'compare, ranks and player remain anchored during horizontal scrolling');
+      assert.ok(anchored.moved>0 && anchored.stable,
+        `compare, ranks and player remain anchored: ${route}/${theme} ${JSON.stringify(anchored)}`);
+      await p.page.setViewportSize({width:1440,height:900});
       if(route==='players'){
         assert.ok(await p.page.getByRole('columnheader',{name:'Last 4 G · PPG'}).count());
         assert.match(await p.page.locator('.fo-results').innerText(),/Not verified/);
