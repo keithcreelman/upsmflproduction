@@ -873,6 +873,7 @@ test('Auctions visual evidence: private bid sheet, public room and spending powe
    assert.equal(await pg.locator('.au-private-max').count(),1,'only own maximum is present');
    assert.match(await pg.locator('.au-rail').innerText(),/Rehearsal only · not cap room/);
    assert.match(await pg.locator('.au-available').innerText(),/\$27,000/);
+   assert.match(await pg.locator('.au-summary').innerText(),/\$27,000/,'summary and rail must both render the same figure');
    await pg.screenshot({path:path.join(EVIDENCE,`auction-room-${theme}.png`),fullPage:true});
    await pg.getByRole('button',{name:/^Raise max ·/}).first().click();
    const sheet=pg.locator('.au-bid-layer');
@@ -885,6 +886,7 @@ test('Auctions visual evidence: private bid sheet, public room and spending powe
    await pg.getByRole('button',{name:'Confirm rehearsal bid',exact:true}).click();
    assert.equal(await pg.locator('.au-private-max').count(),0);
    assert.match(await pg.locator('.au-available').innerText(),/\$32,000/);
+   assert.match(await pg.locator('.au-summary').innerText(),/\$32,000/,'both placements update after release');
    assert.equal(await pg.locator('.au-outbid li').count(),1);
    await pg.setViewportSize({width:1024,height:900});
    await pg.waitForTimeout(150);
