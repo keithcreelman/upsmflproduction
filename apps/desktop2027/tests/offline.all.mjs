@@ -28,3 +28,5 @@ import './standings_candidate.check.mjs';
 import './standings_snapshot.check.mjs';
 
 import './rosters_snapshot.check.mjs';
+
+import './player_scores_snapshot.check.mjs';

@@ -1,6 +1,8 @@
 import {h} from '../lib/dom.js';
 import {Identity} from '../components/identity/identity.js';
 import {defineScreen} from '../core/tier.js';
+import {LOCAL_STANDINGS} from '../data/standings_local.js';
+import {VerifiedPlayerScores} from '../components/standings/player_scores_verified.js';
 import {store} from '../core/store.js';
 import {Page,PageTitle,Note} from './shared.js';
 import {DataTable} from '../components/table/table.js';
@@ -127,8 +129,8 @@ export const statisticsScreen=defineScreen({id:'statistics',title:'Statistics',d
     return [positionBar,controls,h('div',{class:'research-context'},'Regular season '+YEARS[0]+' · Weeks 1–14 · Sample'),message,result,...(section==='Player stats'?[weeklyLegend(),tray.tray]:[]),h('div',{class:'research-saved'},saveControls,saveStatus),Note(researchNotes[section]||'Points and PPG position ranks use the full sample population. Display filters do not change ranks. Usage and snap sources remain under review.')];
   }
   function draw(){
-    const content=active==='Methods'?methods():active==='Opportunity'?[h('p',{class:'state not-available'},'Source review'),Note('Snap share and defensive opportunity remain unavailable until the source review clears. Expected points and performance tiers are also withheld.')]:tableView(active);
+    const content=active==='Player stats'&&LOCAL_STANDINGS?.playerScores?[VerifiedPlayerScores(LOCAL_STANDINGS,franchise.id)]:active==='Methods'?methods():active==='Opportunity'?[h('p',{class:'state not-available'},'Source review'),Note('Snap share and defensive opportunity remain unavailable until the source review clears. Expected points and performance tiers are also withheld.')]:tableView(active);
     region.replaceChildren(h('h2',{id:'stats-heading',class:active==='Player stats'?'research-section-heading':null},active),...content);
   }
-  draw();const page=Page(PageTitle('Statistics','Research across the sample player population · '+franchise.name),nav,region);page.classList.add('research-page','statistics-page');return page;
+  draw();const page=Page(PageTitle('Statistics',(LOCAL_STANDINGS?.playerScores?'Player stats: local verified current roster research · other views sample · ':'Research across the sample player population · ')+franchise.name),nav,region);page.classList.add('research-page','statistics-page');return page;
 }});

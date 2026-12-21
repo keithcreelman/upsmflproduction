@@ -1,5 +1,7 @@
 import { h } from '../lib/dom.js';
 import { defineScreen } from '../core/tier.js';
+import {LOCAL_STANDINGS} from '../data/standings_local.js';
+import {VerifiedPlayerScores} from '../components/standings/player_scores_verified.js';
 import { store } from '../core/store.js';
 import { Page, PageTitle, Note } from './shared.js';
 import { DataTable } from '../components/table/table.js';
@@ -174,7 +176,7 @@ export const playersScreen=defineScreen({id:'players',title:'Players',destinatio
     }
     refresh();return [Note('Ranks are by position within the sample population.'),h('div',{class:'fo-controls'},selects,Button({label:'Add player',disabled:compareKeys.length>=4,onClick:()=>{compareKeys.push(players.find(p=>!compareKeys.includes(p.key)).key);draw();region.querySelector('#players-heading')?.focus();}}),Button({label:'Remove last player',disabled:compareKeys.length<=2,onClick:()=>{compareKeys.pop();draw();region.querySelector('#players-heading')?.focus();}})),output];
   }
-  function draw(){region.replaceChildren(h('h2',{id:'players-heading',tabindex:'-1',class:active==='Browse'?'research-section-heading':null},active),...(active==='Compare'?compare():browse(active)));}
+  function draw(){region.replaceChildren(h('h2',{id:'players-heading',tabindex:'-1',class:active==='Browse'?'research-section-heading':null},active),...(active==='Browse'&&LOCAL_STANDINGS?.playerScores?[VerifiedPlayerScores(LOCAL_STANDINGS,franchise.id)]:active==='Compare'?compare():browse(active)));}
   draw();
-  const page=Page(PageTitle('Players','Scouting across the sample player population · '+franchise.name),nav,region);page.classList.add('research-page','players-page');return page;
+  const page=Page(PageTitle('Players',(LOCAL_STANDINGS?.playerScores?'Browse: local verified current roster research · other views sample · ':'Scouting across the sample player population · ')+franchise.name),nav,region);page.classList.add('research-page','players-page');return page;
 }});

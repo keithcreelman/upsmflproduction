@@ -6,11 +6,12 @@ import {createLocalPreview} from '../../scripts/preview_standings.mjs';
 import {seasonReplay} from '../../src/data/sim_league.js';
 
 const tools=loadTools();
-test('Local standings, scores and rosters: verified views, all themes, sorting and no outside requests',{skip:!tools},async()=>{
+test('Local standings, scores, rosters and player research: verified views, all themes, sorting and no outside requests',{skip:!tools},async()=>{
   const snapshot={season:2026,throughWeek:14,snapshotDate:'2026-12-20',sourceCommit:'f'.repeat(40),sourceCommitUtc:'2026-12-20T15:11:12Z',
     rows:seasonReplay().rows.map(r=>({franchiseId:r.id,wins:r.w,losses:r.l,ties:r.t,pointsFor:r.pf,pointsAgainst:r.avgOpp})),
     matchups:seasonReplay().games.map(g=>({week:g.week,franchiseA:g.a,franchiseB:g.b,pointsA:g.x,pointsB:g.y,resultA:g.x>g.y?'W':g.x<g.y?'L':'T',resultB:g.y>g.x?'W':g.y<g.x?'L':'T'})),
     rosters:{season:2026,week:15,snapshotDate:'2026-12-20',rosterCommit:'f'.repeat(40),assetsCommit:'e'.repeat(40),assetsAt:'2026-12-20T15:26:28Z',rows:seasonReplay().rows.flatMap((r,i)=>['ROSTER','INJURED_RESERVE','TAXI_SQUAD'].map((status,j)=>({franchiseId:r.id,playerId:String(i*3+j+1),name:'Sample Player '+i+' '+j,position:'QB',nflTeam:'NEP',rosterStatus:status})))}};
+  snapshot.playerScores={season:2026,throughWeek:14,snapshotDate:'2026-12-20',sourceCommit:'f'.repeat(40),uniquePlayerWeeks:5010,teamWeeks:168,rows:snapshot.rosters.rows.map((p,i)=>({playerId:p.playerId,weeks:[i,0,...Array(12).fill(null)],scoredWeeks:2,points:i,ppg:i/2}))};
   const server=createLocalPreview(snapshot);
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const base='http://127.0.0.1:'+server.address().port;
@@ -54,6 +55,28 @@ test('Local standings, scores and rosters: verified views, all themes, sorting a
       assert.equal(await panel.locator('tbody tr').count(),1);
       assert.deepEqual(await runAxe(page,tools.axeSource),[]);
       await page.getByRole('button',{name:'Compare teams',exact:true}).click();
+      assert.equal(await panel.count(),0);
+      await page.goto(base+'/#/players');
+      await panel.getByRole('heading',{name:'Player research · Verified read-only'}).waitFor();
+      assert.ok(await panel.getByRole('heading',{name:'Player research · Verified read-only'}).isVisible());
+      assert.equal(await panel.locator('tbody tr').count(),36);
+      await panel.getByRole('combobox',{name:'UPS franchise'}).selectOption('0008');
+      assert.equal(await panel.locator('tbody tr').count(),3);
+      await panel.getByRole('searchbox',{name:'Player search'}).fill('No such player');
+      assert.equal(await panel.locator('tbody tr').count(),0);
+      await panel.getByRole('searchbox',{name:'Player search'}).fill('');
+      assert.equal(await panel.locator('tbody tr').count(),3);
+      await panel.locator('tbody tr button').first().click();
+      assert.equal(await page.getByRole('dialog').locator('tbody tr').count(),14);
+      await page.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).last().click();
+      assert.deepEqual(await runAxe(page,tools.axeSource),[]);
+      await page.getByRole('button',{name:'Watchlist',exact:true}).click();
+      assert.equal(await panel.count(),0);
+      await page.goto(base+'/#/statistics');
+      await panel.getByRole('heading',{name:'Player research · Verified read-only'}).waitFor();
+      assert.ok(await panel.getByRole('heading',{name:'Player research · Verified read-only'}).isVisible());
+      assert.ok(await panel.getByRole('columnheader',{name:'xFP PPG'}).isVisible());
+      await page.getByRole('button',{name:'Methods',exact:true}).click();
       assert.equal(await panel.count(),0);
       assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
       await page.close();
