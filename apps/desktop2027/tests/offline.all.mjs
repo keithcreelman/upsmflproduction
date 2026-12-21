@@ -42,3 +42,5 @@ import './deploy_hosted_snapshot.check.mjs';
 import './verify_hosted_snapshot.check.mjs';
 
 import './standings_refresh.check.mjs';
+
+import './standings_bundle.check.mjs';
