@@ -40,6 +40,8 @@ test('Local standings, scores, rosters and player research: verified views, all 
       await page.addInitScript(theme=>localStorage.setItem('ups2.f0.prefs',JSON.stringify({theme,pos:'vibrant',density:'comfortable',motion:'system'})),theme);
       await page.goto(base+'/#/league');
       await page.waitForFunction(()=>window.__upsReady===true);
+      // The snapshot must not start the simulation's delayed alert check.
+      // Observe the state after its normal 350ms settlement window, not just at startup.
       const panel=page.locator('[data-tier="verified"]');
       assert.equal(await panel.locator('tbody tr').count(),12);
       assert.ok(await panel.getByRole('heading',{name:'Overall standings · Verified read-only'}).isVisible());
@@ -67,6 +69,13 @@ test('Local standings, scores, rosters and player research: verified views, all 
       assert.equal(await panel.locator('tbody tr').count(),3);
       await panel.getByRole('combobox',{name:'Roster status'}).selectOption('TAXI_SQUAD');
       assert.equal(await panel.locator('tbody tr').count(),1);
+      // A deferred global render used to reset both controls to their defaults.
+      // Keep this assertion after the alert timer window to catch that regression.
+      await page.waitForTimeout(450);
+      assert.equal(await panel.getByRole('combobox',{name:'Franchise'}).inputValue(),'0008');
+      assert.equal(await panel.getByRole('combobox',{name:'Roster status'}).inputValue(),'TAXI_SQUAD');
+      assert.equal(await panel.locator('tbody tr').count(),1);
+      assert.equal(await page.evaluate(async()=> (await import('/js/core/app_state.js')).state.alertsReady),false,'snapshot never runs simulated alert startup');
       assert.deepEqual(await runAxe(page,tools.axeSource),[]);
       await page.getByRole('button',{name:'Compare teams',exact:true}).click();
       assert.equal(await panel.count(),0);

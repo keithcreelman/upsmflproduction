@@ -205,7 +205,9 @@ async function start() {
   // The skip link must not change the hash (the hash is the route): move focus to the main region instead.
   document.querySelector('.uskip').addEventListener('click', (e) => { e.preventDefault(); els.main.focus(); });
   startRouter(onRoute);
-  S.settleAlerts();
+  // Snapshot mode has no alert checks. A delayed simulation notification would
+  // also rebuild the screen and discard in-progress read-only filters.
+  if (!LOCAL_STANDINGS) S.settleAlerts();
   window.__upsReady = true;
 }
 start();
