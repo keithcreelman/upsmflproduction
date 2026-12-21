@@ -40,3 +40,10 @@ export function filterPlayers(players,{query='',position='all',ownership='all',i
     (injury==='all'||injury===p.injury));
 }
 export function rankText(rank,denom){return Number.isInteger(rank)?rank+' of '+denom:'Not available';}
+
+// Last four scored games, not the last four NFL calendar weeks.
+// Genuine zero scores count; absent games do not.
+export function lastFourScoredPPG(player){
+  const scores=player.weeks.filter(Number.isFinite).slice(-4);
+  return scores.length?scores.reduce((sum,score)=>sum+score,0)/scores.length:null;
+}
