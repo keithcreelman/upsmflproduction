@@ -803,6 +803,48 @@ test('Rookie Draft: private board, Round 6 practice, stale and restricted picks 
  }finally{await p.close();}
 });
 
+test('Rookie Draft visual evidence: round board, private context and safe sample room in all themes',{skip},async()=>{
+ for(const theme of ['dark','light','hc']){
+  const wide=await openPage(browser,{route:'rookie-draft',theme,scenario:'draft',width:1920});
+  try{
+   const pg=wide.page;
+   await pg.evaluate(()=>document.fonts.ready);
+   assert.equal(await pg.locator('.rd-grid-round').count(),6);
+   assert.equal(await pg.locator('.rd-grid .rd-cell').count(),72);
+   assert.equal(await pg.locator('.rd-grid [data-pick-state="current"]').count(),1);
+   assert.equal(await pg.locator('.rd-grid [data-pick-state="confirmed"]').count(),12);
+   assert.match(await pg.locator('.rd-clock').innerText(),/Draft clock: proposed, not enforced/);
+   assert.equal(await pg.locator('.rd-queue .ulist li').count(),3,'only three latest sample selections');
+   assert.ok(await pg.getByRole('button',{name:'Select Sample Prospect 13',exact:true}).isDisabled());
+   await pg.screenshot({path:path.join(EVIDENCE,`rookie-draft-grid-${theme}.png`),fullPage:true});
+   await pg.getByRole('button',{name:'By round',exact:true}).click();
+   assert.equal(await pg.locator('.rd-round-list').count(),2);
+   await pg.getByRole('button',{name:'Round 1',exact:true}).click();
+   assert.equal(await pg.locator('.rd-round-list [data-pick-state="confirmed"]').count(),12);
+   await pg.getByRole('button',{name:'By franchise',exact:true}).click();
+   assert.equal(await pg.locator('.rd-franchise-list .rd-cell').count(),6);
+   assert.deepEqual(wide.errors,[]);
+  }finally{await wide.close();}
+  const narrow=await openPage(browser,{route:'rookie-draft',theme,scenario:'draft',width:1024});
+  try{
+   const pg=narrow.page;
+   await pg.evaluate(()=>document.fonts.ready);
+   assert.equal(await pg.locator('.rd-round-list').count(),2);
+   const geometry=await pg.locator('.rd-rounds').evaluate(el=>{
+    const [a,b]=Array.from(el.children).map(e=>e.getBoundingClientRect());
+    const main=document.querySelector('#ups-main');
+    return {columns:b.left>=a.right-1,mainWidth:main.clientWidth,mainScroll:main.scrollWidth};
+   });
+   assert.ok(geometry.columns && geometry.mainScroll<=geometry.mainWidth,JSON.stringify(geometry));
+   await pg.screenshot({path:path.join(EVIDENCE,`rookie-draft-rounds-1024-${theme}.png`),fullPage:true});
+   await pg.getByRole('button',{name:'Prepare',exact:true}).click();
+   assert.match(await pg.locator('.rd-side').innerText(),/Not remaining cap room/);
+   await pg.screenshot({path:path.join(EVIDENCE,`rookie-draft-preparation-${theme}.png`),fullPage:true});
+   assert.deepEqual(narrow.errors,[]);
+  }finally{await narrow.close();}
+ }
+});
+
 test('Auctions: proxy uncertainty blocks resubmission and recovers via status',{skip},async()=>{
  const p=await openPage(browser,{route:'auctions',scenario:'quiet'});
  try{
