@@ -13,3 +13,19 @@
 .lg-reader { max-width:var(--ups-reading-measure); margin-inline:auto; }
 .center-page .fo-panel { border-top:var(--ups-border-width-emphasis) double var(--ups-color-border-strong); padding-block:var(--ups-space-4); }
 @media (width >= 1200px) { .lg-editorial { grid-template-columns:minmax(0,2fr) minmax(0,1fr); } }
+
+/* UPS Center is an editorial publication, not a dashboard of widgets. */
+.center-page .pg-title { justify-content:flex-start; }
+.center-page .pg-title h1 { font-size:var(--ups-display-section); }
+.center-page .fo-panel { padding-block:var(--ups-space-5); }
+.center-page .lg-editorial { gap:var(--ups-space-8); align-items:start; }
+.center-page .lg-editorial > aside { border-left:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); padding-left:var(--ups-space-5); }
+.center-page .lg-editorial h3:not(.lg-headline) { font-family:var(--ups-font-display); font-size:var(--ups-size-lede); margin-top:0; }
+.center-page .center-dek { font-size:var(--ups-size-lede); color:var(--ups-color-text-secondary); max-width:60ch; }
+.center-page .lg-reader { padding-block:var(--ups-space-6); }
+.center-page .lg-reader::before { content:''; display:block; width:18ch; border-top:var(--ups-border-width-emphasis) solid var(--ups-color-text-primary); }
+.center-page .lg-reader .hcontents,.center-page .lg-editorial .hcontents { columns:1; }
+@media (width < 900px) {
+  .center-page .lg-headline { font-size:var(--ups-display-stat-big); }
+  .center-page .lg-editorial > aside { border-left:0; padding-left:0; }
+}
