@@ -46,3 +46,5 @@ import './standings_refresh.check.mjs';
 import './standings_bundle.check.mjs';
 
 import './standings_observation.check.mjs';
+
+import './standings_redirect.check.mjs';

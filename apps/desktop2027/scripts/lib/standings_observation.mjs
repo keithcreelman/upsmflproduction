@@ -40,7 +40,7 @@ export function inspectObservation(records,baseline){
   if(!time(r.started)||!time(r.ended)||r.ended<r.started||r.ended-r.started>MAX_WINDOW_MS)refuse('invalid observation timing: '+n);
   try{raw[n]=JSON.parse(r.bytes.toString('utf8'));}catch{refuse('invalid JSON: '+n);}
   if(!raw[n]||typeof raw[n]!=='object'||Array.isArray(raw[n])||Object.hasOwn(raw[n],'error'))refuse('error envelope: '+n);
-  receipts.push(Object.freeze({name:n,startedUtc:iso(r.started),endedUtc:iso(r.ended),bytes:r.bytes.length,sha256:sha256(r.bytes)}));
+  receipts.push(Object.freeze({name:n,...(r.finalHost?{finalHost:r.finalHost,redirected:r.redirected===true}:{}),startedUtc:iso(r.started),endedUtc:iso(r.ended),bytes:r.bytes.length,sha256:sha256(r.bytes)}));
  }
  const start=Math.min(...records.map(r=>r.started)),end=Math.max(...records.map(r=>r.ended));
  if(end-start>MAX_WINDOW_MS)refuse('capture window exceeds 30 seconds');
