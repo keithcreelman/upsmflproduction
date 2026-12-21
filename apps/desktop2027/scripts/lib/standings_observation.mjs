@@ -1,8 +1,9 @@
 // T2-03: bounded, in-memory observation and comparison. No transport here.
 // The existing MFL public export endpoint is authoritative for raw results;
 // timestamps record our observation window, NOT MFL's data update time.
+import {Buffer} from 'node:buffer';
 import {sha256} from './dist_manifest.mjs';
-import {reconcileSnapshot,SOURCE} from './standings_snapshot.mjs';
+import {reconcileSnapshot,SOURCE} from './standings_reconcile.mjs';
 
 const NAMES=Object.freeze(['schedule','weeklyResults','leagueStandings']);
 const MAX_BYTES=8*1024*1024;
@@ -31,7 +32,7 @@ export function compareBaseline(actual,baseline){
  for(const k of new Set([...old.keys(),...current.keys()]))if(old.get(k)!==current.get(k))changedMatchups++;
  return Object.freeze({changedFields,changedFranchises,changedMatchups,comparedFields:60});
 }
-export function reconcileObservation(records,baseline){
+function observe(records){
  if(!Array.isArray(records)||records.length!==NAMES.length||new Set(records.map(r=>r.name)).size!==NAMES.length||records.some(r=>!NAMES.includes(r.name)))refuse('incomplete or unexpected export set');
  const raw={},receipts=[];
  for(const n of NAMES){
@@ -49,10 +50,12 @@ export function reconcileObservation(records,baseline){
  const p=reconcileSnapshot(raw);
  const receipt=Object.freeze({status:'reconciled-live-observation',season:SOURCE.season,throughWeek:SOURCE.throughWeek,franchises:p.rows.length,matchups:p.matchups.length,
   standingsFieldComparisons:60,summaryChecks:48,observationStartedUtc:iso(start),observationEndedUtc:iso(end),observationWindowMs:end-start,
-  sourceUpdatedUtc:null,sourceFreshness:'unknown',exports:Object.freeze(receipts),baseline:SOURCE.commit,
-  differences:compareBaseline(p,baseline)});
+  sourceUpdatedUtc:null,sourceFreshness:'unknown',exports:Object.freeze(receipts),baseline:SOURCE.commit});
  const projection=Object.freeze({season:p.season,throughWeek:p.throughWeek,rows:p.rows,matchups:p.matchups,observedFromUtc:receipt.observationStartedUtc,observedAtUtc:receipt.observationEndedUtc,sourceUpdatedUtc:null});
  return Object.freeze({receipt,projection});
 }
+export function reconcileObservation(records,baseline){const {receipt,projection}=observe(records);return Object.freeze({receipt:Object.freeze({...receipt,differences:compareBaseline(projection,baseline)}),projection});}
+// Scheduled publishing needs reconciliation, not a second private baseline copy.
+export function reconcileObservedProjection(records){return observe(records).projection;}
 export function inspectObservation(records,baseline){return reconcileObservation(records,baseline).receipt;}
 

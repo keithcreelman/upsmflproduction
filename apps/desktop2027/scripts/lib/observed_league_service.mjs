@@ -7,10 +7,10 @@ export const OBSERVATION_ROUTE='/api/t2/league-observation';
 const validMs=n=>Number.isSafeInteger(n)&&n>=0&&n<=8.64e15;
 const iso=n=>new Date(n).toISOString();
 const check=(v,message)=>{if(!v)throw Error(message);};
-export function createObservedLeagueService({store,capture,baseline,authorize,clock=Date.now,policy}){
+export function createObservedLeagueService({store,capture,baseline,authorize,clock=Date.now,policy,project=records=>reconcileObservation(records,baseline).projection}){
  const {minIntervalMs,maxAgeMs,leaseMs}=policy||{};
  check([minIntervalMs,maxAgeMs,leaseMs].every(n=>validMs(n)&&n>0)&&maxAgeMs>=minIntervalMs&&leaseMs>=30_000&&leaseMs<minIntervalMs,'invalid observation service policy');
- check(typeof store?.read==='function'&&typeof store?.compareAndSwap==='function'&&typeof capture==='function'&&typeof authorize==='function','explicit service dependencies required');
+ check(typeof store?.read==='function'&&typeof store?.compareAndSwap==='function'&&typeof capture==='function'&&typeof authorize==='function'&&typeof project==='function','explicit service dependencies required');
  const now=()=>{const n=clock();check(validMs(n),'invalid clock');return n;};
  function view(record,t){
   const last=record?.lastGood??null,age=last?t-Date.parse(last.observedAtUtc):null;
@@ -30,7 +30,7 @@ export function createObservedLeagueService({store,capture,baseline,authorize,cl
   let next;
   try{
    const records=await capture();
-   const {projection}=reconcileObservation(records,baseline);
+   const projection=project(records);
    const done=now(),start=Date.parse(projection.observedFromUtc),end=Date.parse(projection.observedAtUtc);
    check(done<=reserved.leaseUntil&&start>=t&&end<=done,'observation outside reserved attempt');
    if(reserved.lastGood)check(end>Date.parse(reserved.lastGood.observedAtUtc),'non-advancing observation');
