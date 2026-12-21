@@ -711,8 +711,19 @@ test('Game Day: stage a sample starter, review without sending, keep draft on na
   await p.page.getByRole('button',{name:'Fill Def flex',exact:true}).click();
   await p.page.getByRole('button',{name:/^Choose Sample Player/}).first().click();
   assert.match(await p.page.locator('.gd-sticky').innerText(),/18 of 18 slots filled/);
-  await p.page.getByRole('button',{name:'Review and save',exact:true}).click();
-  assert.ok(await p.page.getByRole('button',{name:'Save lineup',exact:true}).isDisabled());
+  // Staging focuses the section heading. Verify that moving focus to the review
+  // control does not change its position, then exercise a real pointer click.
+  const review=p.page.getByRole('button',{name:'Review and save',exact:true});
+  const heading=p.page.locator('#gd-heading');
+  await heading.focus();
+  const headingHeight=await heading.evaluate(el=>el.getBoundingClientRect().height);
+  await review.focus();
+  assert.equal(await heading.evaluate(el=>el.getBoundingClientRect().height),headingHeight,'heading does not reflow on blur');
+  await heading.focus();
+  await review.click();
+  const reviewDialog=p.page.getByRole('dialog',{name:'Review your sample lineup'});
+  await reviewDialog.waitFor({state:'visible'});
+  assert.ok(await reviewDialog.getByRole('button',{name:'Save lineup',exact:true}).isDisabled());
   await p.page.keyboard.press('Escape');
   await p.page.getByRole('button',{name:'Scoreboard',exact:true}).click();
   assert.equal(await p.page.getByRole('region',{name:'Week 13 sample scoreboard'}).locator('tbody tr').count(),12);
@@ -744,7 +755,19 @@ test('Game Day visual evidence: score band, lineup, kickoff rail and scoreboard 
    assert.ok(position.side && position.sticky==='sticky');
    await pg.screenshot({path:path.join(EVIDENCE,`game-day-matchup-${theme}.png`),fullPage:true});
    await pg.setViewportSize({width:1024,height:900});
-   assert.ok(await pg.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'1024 keeps scroll inside the table');
+   // The shared header folds on a debounced resize, so wait for the settled
+   // layout, not the transient frame with the 1920px header still expanded.
+   await pg.waitForTimeout(150);
+   const overflow=await pg.evaluate(()=>{
+     const doc=document.documentElement,main=document.querySelector('#ups-main'),head=document.querySelector('header.ush');
+     const boxes=[...document.querySelectorAll('.gd-page,.gd-matches,.gd-sticky,.gd-workspace,.gd-ledger,.gd-rail,.gd-page .dt-scroll')].map(el=>{
+       const b=el.getBoundingClientRect();
+       return {name:el.className,right:Math.round(b.right),width:Math.round(b.width),client:el.clientWidth,scroll:el.scrollWidth};
+     });
+     return {document:doc.scrollWidth,viewport:doc.clientWidth,main:main.scrollWidth,mainWidth:main.clientWidth,header:head.scrollWidth,headerWidth:head.clientWidth,boxes};
+   });
+   assert.ok(overflow.document<=overflow.viewport && overflow.main<=overflow.mainWidth && overflow.header<=overflow.headerWidth,
+     '1024 keeps scroll inside the table: '+JSON.stringify(overflow));
    await pg.getByRole('button',{name:'Scoreboard',exact:true}).click();
    assert.equal(await pg.locator('.gd-board tbody tr').count(),12);
    assert.ok((await pg.locator('.gd-board tbody [data-column="chance"]').allTextContents()).every(v=>v==='Not available'));
