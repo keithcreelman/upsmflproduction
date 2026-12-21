@@ -29,7 +29,7 @@ export function unverifiedItems(stamp) {
     'Real Safari on an iPhone, and VoiceOver or NVDA passes: only WebKit emulation and automated checks were run.',
     'The live address, the sign-in step and the response headers are confirmed by the post-deploy check after the drop, not by this note.',
     'Every figure is simulated. Nothing here was checked against league data.',
-    'Artwork: none. Franchise marks are labeled initials until the artwork review passes.',
+    stamp.artwork === 'review' ? 'Artwork: private candidate review only; V12 approval pending.' : 'Artwork: none. Franchise marks are labeled initials until the artwork review passes.',
   ];
   if (!stamp.tests) items.unshift('No regression record exists for this commit.');
   else if (!stamp.tests.browser) items.unshift('The browser regression (accessibility, behavior, phone emulation) was not run for this build.');
