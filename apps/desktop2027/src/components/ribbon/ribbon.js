@@ -8,5 +8,6 @@ export function Ribbon({ tier }) {
   const t = requireTier(tier, 'Ribbon');
   return h('div', { class: 'utier', role: 'region', 'aria-label': 'Data tier', dataset: { tier: t.id } },
     h('span', { class: 'tier' }, t.short), h('span', { class: 'what' }, t.detail), h('span', { class: 'what' }, 'Test site, not the UPS website.'),
+    window.__UPS_BUILD__?.artwork === 'review' ? h('span',{class:'what'},'Franchise artwork · private review · V12 pending') : null,
     h('a', { href: '#/build' }, 'About this build'));
 }
