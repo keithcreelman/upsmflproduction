@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { APP, read } from './lib/files.mjs';
 import { makeWorld, logLine, failedIds, pendingIds, COMMIT, NOW, TODAY } from './lib/fake_world.mjs';
 import * as dp from '../scripts/deploy_private.mjs';
+import { stageReview, reviewFiles } from '../scripts/lib/identity_review.mjs';
 import { finalizeDist } from '../scripts/lib/finalize.mjs';
 import { parseLog, formatLine, dropsOnDay, MAX_DROPS_PER_UTC_DAY } from '../scripts/lib/private_log.mjs';
 
@@ -257,4 +258,26 @@ test('release notes and pages stay neutral: a personal name in a commit subject 
   const { neutral } = await import('../scripts/lib/release_notes.mjs');
   assert.equal(neutral('docs: Keith ruling on A2'), 'docs: the commissioner ruling on A2');
   assert.equal(neutral('Keith Creelman signed off'), 'the commissioner signed off');
+});
+
+test('private identity review refuses an incomplete or altered pinned asset set and requires a review-mode test record',()=>withWorld({},w=>{
+ const st=JSON.parse(read(path.join(w.dist,'build.json')));
+ st.artwork='review';w.write('build.json',JSON.stringify(st));
+ expectFail(ev(w),'stamp_flags');expectFail(ev(w),'tests');
+}));
+
+test('private review: exact assets pass only with an explicit confirmation, and a changed export is refused',()=>{
+ const zip=process.env.UPS_IDENTITY_REVIEW_ZIP;
+ if(!zip){
+  // Even a file whose name is pinned is forbidden in an ordinary build.
+  return withWorld({},w=>{w.write(reviewFiles[0],'not artwork');expectFail(ev(w),'stamp_flags');});
+ }
+ withWorld({artwork:'review',beforeFinalize:d=>stageReview(d,zip)},w=>{
+  const r=ev(w);
+  assert.deepEqual(failedIds(r),[],JSON.stringify(r.checks));
+  fs.rmSync(w.confirmPath);
+  assert.ok(pendingIds(ev(w)).includes('confirmation'));
+  w.write(reviewFiles[0],'changed');
+  expectFail(ev(w),'stamp_flags');
+ });
 });
