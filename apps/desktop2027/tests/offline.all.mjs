@@ -20,3 +20,5 @@ import './rookie_draft.check.mjs';
 import './auctions.check.mjs';
 
 import './league.check.mjs';
+
+import './utilities.check.mjs';
