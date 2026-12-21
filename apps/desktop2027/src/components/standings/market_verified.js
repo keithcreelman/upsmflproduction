@@ -7,12 +7,15 @@ import {Note} from '../../screens/shared.js';
 import {TIERS} from '../../core/tier.js';
 const fmt=v=>v==null?'Not recorded':v.toFixed(1);
 const size=50;
+const countText=n=>n==null?'Not recorded':String(n);
+export function recordedMarketRosterRow(p,s){
+ const recent=Array.isArray(s?.weeks)?s.weeks.slice(-4).filter(v=>v!==null):null;
+ return {...p,nameSource:'Current roster directory',scoredWeeks:s?.scoredWeeks??null,ppg:s?.ppg??null,
+   recentWeeks:recent===null?null:recent.length,recentPPG:recent?.length?recent.reduce((sum,v)=>sum+v,0)/recent.length:null};
+}
 export function VerifiedMarket(snapshot){
  const market=snapshot.market,stats=new Map(snapshot.playerScores.rows.map(p=>[p.playerId,p]));
- const owned=snapshot.rosters.rows.map(p=>{
-   const s=stats.get(p.playerId),recent=(s?.weeks??[]).slice(-4).filter(v=>v!==null);
-   return {...p,nameSource:'Current roster directory',scoredWeeks:s?.scoredWeeks??0,ppg:s?.ppg??null,recentWeeks:recent.length,recentPPG:recent.length?recent.reduce((sum,v)=>sum+v,0)/recent.length:null};
- });
+ const owned=snapshot.rosters.rows.map(p=>recordedMarketRosterRow(p,stats.get(p.playerId)));
  const all=[...market.rows,...owned];
  let scope='free',query='',pos='all',coverage='all',order='recentPPG',page=0;
  const result=h('div',{class:'fo-results'}),count=h('p',{role:'status',class:'muted'}),pager=h('div',{class:'fo-controls'});
@@ -20,8 +23,8 @@ export function VerifiedMarket(snapshot){
  const columns=[
   {key:'name',label:'Player',id0:true,render:p=>h('span',{class:'market-player'},h('strong',null,p.name??'MFL player '+p.playerId),h('span',{class:'muted cap'},p.name?('ID '+p.playerId+' · '+p.nameSource):'Name not verified'))},
   {key:'position',label:'Recorded position',render:p=>p.position?PositionChip(p.position):'Not verified'},
-  {key:'recentPPG',label:'Recent scored weeks · PPG',num:true,render:p=>p.recentWeeks+' · '+fmt(p.recentPPG)},
-  {key:'ppg',label:'Season scored weeks · PPG',num:true,render:p=>p.scoredWeeks+' · '+fmt(p.ppg)},
+  {key:'recentPPG',label:'Recent scored weeks · PPG',num:true,render:p=>countText(p.recentWeeks)+' · '+fmt(p.recentPPG)},
+  {key:'ppg',label:'Season scored weeks · PPG',num:true,render:p=>countText(p.scoredWeeks)+' · '+fmt(p.ppg)},
   {key:'status',label:'Snapshot status',render:p=>p.franchiseId?FranchiseCell({franchise:franchiseById(p.franchiseId)}):h('span',null,p.locked?'Locked (recorded)':'Listed free agent',h('small',{class:'muted gd-block'},'Current eligibility not verified'))}
  ];
  function refresh(){

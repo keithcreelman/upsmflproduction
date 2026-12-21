@@ -24,3 +24,16 @@ test('market refuses overlap, duplicates, unknown status, conflicting weekly sco
  }
  assert.throws(()=>checkedMarket(()=>Buffer.from('{}'),{}),/source digest mismatch/);
 });
+
+test('rostered Market scoring preserves missing coverage, explicit zero, and a scored zero week',async()=>{
+ const {recordedMarketRosterRow}=await import('../src/components/standings/market_verified.js');
+ const p={playerId:'2000',name:'Sample Roster Player'};
+ const missing=recordedMarketRosterRow(p,undefined);
+ assert.equal(missing.scoredWeeks,null);assert.equal(missing.recentWeeks,null);
+ assert.equal(missing.ppg,null);assert.equal(missing.recentPPG,null);
+ const empty=recordedMarketRosterRow(p,{scoredWeeks:0,ppg:null,weeks:[null,null,null,null]});
+ assert.equal(empty.scoredWeeks,0);assert.equal(empty.recentWeeks,0);
+ assert.equal(empty.recentPPG,null);
+ const zero=recordedMarketRosterRow(p,{scoredWeeks:1,ppg:0,weeks:[null,null,null,0]});
+ assert.equal(zero.recentWeeks,1);assert.equal(zero.recentPPG,0);
+});
