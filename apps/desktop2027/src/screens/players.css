@@ -44,3 +44,41 @@
 .player-sheet-layer .udlg-b { padding-inline:var(--ups-space-5); }
 .player-profile .fo-nav { gap:var(--ups-space-2); }
 .player-profile .fo-nav button { padding-inline:var(--ups-space-2); }
+
+/* PV1/SV1: flat, dense research ledger with an anchored identity group.
+   Each frozen column has a fixed token width so the sticky offsets are exact. */
+.players-page,.statistics-page { padding-block:var(--ups-space-5) var(--ups-space-8); }
+.players-page .pg-title,.statistics-page .pg-title { justify-content:flex-start; }
+.players-page .fo-nav,.statistics-page .fo-nav { margin-block:var(--ups-space-3); }
+.players-page .fo-panel,.statistics-page .fo-panel { margin-top:var(--ups-space-3); }
+.research-section-heading:not(:focus) { position:absolute; width:var(--ups-border-width-hairline); height:var(--ups-border-width-hairline); overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+.research-filter-label { color:var(--ups-color-text-secondary); font-size:var(--ups-size-caption); min-width:var(--ups-space-11); }
+.players-page .fo-controls,.statistics-page .fo-controls { gap:var(--ups-space-2) var(--ups-space-4); margin-block:var(--ups-space-3); }
+.players-page .fo-field,.statistics-page .fo-field { font-size:var(--ups-size-caption); gap:var(--ups-space-1); }
+.players-page .fo-field .field,.statistics-page .fo-field .field { min-width:0; }
+.players-page .fo-results .dt-scroll,.statistics-page .fo-results .dt-scroll { border-top-color:var(--ups-color-border-subtle); }
+table.dt.research-ledger { background:transparent; }
+table.dt.research-ledger th,table.dt.research-ledger td { background:var(--ups-color-surface-page); padding-inline:var(--ups-space-3); }
+table.dt.research-ledger tbody tr.mine th,table.dt.research-ledger tbody tr.mine td { background:var(--ups-color-surface-selected); }
+table.dt.research-ledger tbody tr:not(.mine):hover th,table.dt.research-ledger tbody tr:not(.mine):hover td { background:var(--ups-color-surface-hover); }
+table.dt.research-ledger [data-column="points"],table.dt.research-ledger [data-column="ppg"] { font-weight:var(--ups-weight-semibold); }
+table.dt.research-ledger .research-star { padding-inline:var(--ups-space-2); }
+.research-ledger .fo-player { text-align:left; }
+.research-ledger .research-owner { white-space:nowrap; }
+@media (width >= 1024px) {
+  table.dt.research-ledger { --idw:calc(var(--ups-space-11) * 5); }
+  table.dt.research-ledger :is([data-column="compare"],[data-column="watch"],[data-column="pointsRank"],[data-column="ppgRank"],[data-column="name"]) { position:sticky; z-index:var(--ups-z-raised); box-sizing:border-box; }
+  table.dt.research-ledger thead :is([data-column="compare"],[data-column="watch"],[data-column="pointsRank"],[data-column="ppgRank"],[data-column="name"]) { z-index:var(--ups-z-inline-popover); }
+  table.dt.research-ledger [data-column="compare"] { left:0; width:var(--ups-space-10); min-width:var(--ups-space-10); max-width:var(--ups-space-10); }
+  table.dt.research-ledger [data-column="watch"] { left:var(--ups-space-10); width:var(--ups-space-10); min-width:var(--ups-space-10); max-width:var(--ups-space-10); }
+  table.dt.research-ledger [data-column="pointsRank"] { left:calc(var(--ups-space-10) * 2); width:calc(var(--ups-space-11) * 2); min-width:calc(var(--ups-space-11) * 2); max-width:calc(var(--ups-space-11) * 2); }
+  table.dt.research-ledger [data-column="ppgRank"] { left:calc(var(--ups-space-10) * 2 + var(--ups-space-11) * 2); width:calc(var(--ups-space-11) * 2); min-width:calc(var(--ups-space-11) * 2); max-width:calc(var(--ups-space-11) * 2); }
+  table.dt.research-ledger [data-column="name"] { left:calc(var(--ups-space-10) * 2 + var(--ups-space-11) * 4); box-shadow:var(--ups-border-width-hairline) 0 0 var(--ups-color-border-strong); }
+  table.dt.stats-ledger [data-column="pointsRank"] { left:var(--ups-space-10); }
+  table.dt.stats-ledger [data-column="ppgRank"] { left:calc(var(--ups-space-10) + var(--ups-space-11) * 2); }
+  table.dt.stats-ledger [data-column="name"] { left:calc(var(--ups-space-10) + var(--ups-space-11) * 4); }
+  .players-page .fo-results .dt-scroll:has(.research-ledger),.statistics-page .fo-results .dt-scroll:has(.research-ledger) { max-height:calc(var(--ups-density-table-row-height) * 17); }
+}
+@media (width < 600px) {
+  .players-page .fo-controls .fo-field,.statistics-page .fo-controls .fo-field { flex:1 1 16ch; }
+}
