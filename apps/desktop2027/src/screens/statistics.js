@@ -1,4 +1,5 @@
 import {h} from '../lib/dom.js';
+import {Identity} from '../components/identity/identity.js';
 import {defineScreen} from '../core/tier.js';
 import {store} from '../core/store.js';
 import {Page,PageTitle,Note} from './shared.js';
@@ -34,7 +35,7 @@ export const statisticsScreen=defineScreen({id:'statistics',title:'Statistics',d
   const navButtons=STAT_SECTIONS.map(s=>h('button',{type:'button',class:'ubtn','aria-current':active===s?'page':null,on:{click:()=>{active=s;views.set(franchise.id,s);navButtons.forEach((b,i)=>STAT_SECTIONS[i]===s?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));draw();}}},s));
   const nav=h('nav',{class:'fo-nav','aria-label':'Statistics sections'},navButtons);
   const playerColumn={key:'name',label:'Player',id0:true,sortable:true,render:p=>h('button',{type:'button',class:'ubtn fo-player',on:{click:e=>openSamplePlayerProfile({player:p,opener:e.currentTarget,watch,toggle})}},PlayerCell({name:p.name,pos:p.pos,team:p.team}))};
-  const baseCols=[playerColumn,{key:'ownership',label:'Roster status',sortable:true}];
+  const baseCols=[playerColumn,{key:'ownership',label:'UPS team / status',sortable:true,render:p=>p.ownership==='My roster'?h('span',{class:'research-owner'},Identity({franchise,slot:'tableCell'}),'My roster'):p.ownership}];
   const pointsCols=[
     {key:'points',label:'Fantasy points',num:true,sortable:true,render:p=>fmt(p.points)},
     {key:'pointsRank',label:'Points rank',num:true,sortable:true,render:p=>rank(p,'points')},
@@ -89,15 +90,15 @@ export const statisticsScreen=defineScreen({id:'statistics',title:'Statistics',d
       else cols=[...baseCols,...pointsCols];
       if(section==='Player stats')cols=[
         {key:'compare',label:'Cmp',render:p=>compareControl(selection,p,syncSelected)},
-        pointsCols[1],pointsCols[3],...baseCols,pointsCols[4],pointsCols[0],pointsCols[2],
+        pointsCols[1],pointsCols[3],...baseCols,pointsCols[4],pointsCols[0],{...pointsCols[2],label:'Actual PPG'},
         {key:'weekstrip',label:'Weeks 1–14 · weekly finish',render:p=>WeeklyStrip(population,p,{bars:!numericStrip})},
         {key:'top12',label:'Top 12',num:true,render:p=>SAMPLE_WEEKS.filter((w,i)=>{const r=weeklyFinish(population,p,i).rank;return r!=null&&r<=12;}).length},
         {key:'top24',label:'Top 24',num:true,render:p=>SAMPLE_WEEKS.filter((w,i)=>{const r=weeklyFinish(population,p,i).rank;return r!=null&&r<=24;}).length},
-        {key:'xfp',label:'xFP PPG',render:()=> 'Not available'}
+        {key:'xfp',label:'xFP PPG',render:()=> 'Not available'},{key:'overExpected',label:'Over expectations',render:()=> 'Not available'}
       ];
       const chosenSort=cols.some(c=>c.key===sort.key&&c.sortable)?sort:undefined;
       message.textContent=rows.length+' of '+source.length+' sample players'+(section==='Player stats'?' with a recorded score · position ranks use the full sample population':'');
-      result.replaceChildren(rows.length?DataTable({caption:section+' sample statistics',columns:cols,rows,sort:chosenSort,onSort:s=>{sort=s;},mineKey:p=>p.ownership==='My roster'}):Note('No sample players match these filters.'));
+      result.replaceChildren(rows.length?DataTable({caption:section+' sample statistics',tableClass:section==='Player stats'?'research-ledger stats-ledger':undefined,columns:cols,rows,sort:chosenSort,onSort:s=>{sort=s;},mineKey:p=>p.ownership==='My roster'}):Note('No sample players match these filters.'));
       syncSelected();
     }
     function applyFilters(v){
@@ -109,7 +110,7 @@ export const statisticsScreen=defineScreen({id:'statistics',title:'Statistics',d
       input.value=filters.query;pos.querySelector('select').value=filters.position;mine.querySelector('select').value=filters.mine;minimum.querySelector('input').checked=filters.minimum;
       markPositions();refresh();
     }
-    const positionBar=h('div',{class:'research-presets',role:'group','aria-label':'Position shortcuts'},['all',...POSITIONS].map(v=>h('button',{type:'button',class:'ubtn sm',dataset:{pos:v},'aria-pressed':String(v==='all'),on:{click:()=>{filters.position=v;pos.querySelector('select').value=v;markPositions();refresh();}}},v==='all'?'All positions':v)));
+    const positionBar=h('div',{class:'research-presets',role:'group','aria-label':'Position shortcuts'},h('span',{class:'research-filter-label'},'Position'),['all',...POSITIONS].map(v=>h('button',{type:'button',class:'ubtn sm',dataset:{pos:v},'aria-pressed':String(v==='all'),on:{click:()=>{filters.position=v;pos.querySelector('select').value=v;markPositions();refresh();}}},v==='all'?'All positions':v)));
     function markPositions(){positionBar.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.pos===filters.position)));}
     const controls=h('div',{class:'fo-controls'},h('label',{class:'fo-field',for:'stats-search'},'Search',input),pos,mine,minimum,
       Button({label:'Reset filters',onClick:()=>applyFilters(defaults)}),Button({label:'Compare players',onClick:()=>openSampleCompare(franchise.id)}));
@@ -123,11 +124,11 @@ export const statisticsScreen=defineScreen({id:'statistics',title:'Statistics',d
     const saveControls=h('div',{class:'fo-controls'},Button({label:'Save view on this device',onClick:()=>{const saved=store.set(key,{...filters});saveStatus.textContent=saved?'Filters saved in this browser.':'Filters saved for this session only.';}}),
       Button({label:'Load saved view',onClick:()=>{const saved=store.get(key);if(saved){applyFilters(saved);saveStatus.textContent='Saved filters loaded.';}else saveStatus.textContent='No saved view on this device.';}}));
     refresh();
-    return [h('div',{class:'research-context'},'Regular season '+YEARS[0]+' · Weeks 1–14 · Sample'),positionBar,controls,message,result,...(section==='Player stats'?[weeklyLegend(),tray.tray]:[]),h('div',{class:'research-saved'},saveControls,saveStatus),Note(researchNotes[section]||'Points and PPG position ranks use the full sample population. Display filters do not change ranks. Usage and snap sources remain under review.')];
+    return [positionBar,controls,h('div',{class:'research-context'},'Regular season '+YEARS[0]+' · Weeks 1–14 · Sample'),message,result,...(section==='Player stats'?[weeklyLegend(),tray.tray]:[]),h('div',{class:'research-saved'},saveControls,saveStatus),Note(researchNotes[section]||'Points and PPG position ranks use the full sample population. Display filters do not change ranks. Usage and snap sources remain under review.')];
   }
   function draw(){
     const content=active==='Methods'?methods():active==='Opportunity'?[h('p',{class:'state not-available'},'Source review'),Note('Snap share and defensive opportunity remain unavailable until the source review clears. Expected points and performance tiers are also withheld.')]:tableView(active);
-    region.replaceChildren(h('h2',{id:'stats-heading'},active),...content);
+    region.replaceChildren(h('h2',{id:'stats-heading',class:active==='Player stats'?'research-section-heading':null},active),...content);
   }
-  draw();const page=Page(PageTitle('Statistics','Research across the sample player population · '+franchise.name),nav,region);page.classList.add('research-page');return page;
+  draw();const page=Page(PageTitle('Statistics','Research across the sample player population · '+franchise.name),nav,region);page.classList.add('research-page','statistics-page');return page;
 }});
