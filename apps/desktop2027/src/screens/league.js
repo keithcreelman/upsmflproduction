@@ -1,4 +1,6 @@
 import {h,append} from '../lib/dom.js';
+import {LOCAL_STANDINGS} from '../data/standings_local.js';
+import {VerifiedStandings} from '../components/standings/standings_verified.js';
 import {defineScreen} from '../core/tier.js';
 import {PageTitle,Note} from './shared.js';
 import {DataTable} from '../components/table/table.js';
@@ -35,6 +37,7 @@ export const leagueScreen=defineScreen({id:'league',title:'League',destination:'
  function table(data,caption){const cols=[{key:'seed',label:'Seed · Sample'},{key:'recordRank',label:'Record rank',num:true,sortable:true},{key:'allRank',label:'All-Play rank',num:true,sortable:true},identityCol,{key:'division',label:'Division'},{key:'w',label:'Record',render:sampleRecord},{key:'dw',label:'Div. record',render:r=>record(r.dw,r.dl,r.dt)},{key:'aw',label:'All-Play',render:r=>record(r.aw,r.al,r.at)},{key:'allPct',label:'All-Play %',num:true,sortable:true,render:r=>(r.allPct*100).toFixed(1)+'%'},{key:'pf',label:'Points scored',num:true,sortable:true,render:r=>fmt(r.pf)},{key:'ppw',label:'Pts / week',num:true,render:r=>fmt(r.ppw)},{key:'avgOpp',label:'Avg opponent / matchup',num:true,render:r=>fmt(r.avgOpp)},...(optional?[{key:'pa',label:'Total points against',num:true,render:r=>fmt(r.pa)},{key:'diff',label:'Avg differential / matchup',num:true,render:r=>fmt(r.avgDiff)}]:[]),{key:'status',label:'Status'}];return DataTable({caption,rows:data,columns:cols,mineKey:r=>r.id===id});}
  function brackets(){return h('div',{class:'lg-brackets'},[false,true].map(p=>h('section',null,h('h3',null,p?'Hawktush Bowl · placement bracket':'UPS Championship'),h('div',{class:'lg-rounds'},sampleBracket(rows,p).map(round=>h('div',{class:'lg-round'},h('h4',null,round.round),round.matches.map((match,i)=>h('div',{class:'lg-match'},h('small',{class:'muted'},'Match '+(i+1)),match.map(r=>h('div',null,r?h('span',null,r.seed,' ',team(r.id)):'To be determined'))))))),Note(p?'Placement game draft stakes are Projected; actual pick slots not verified.':'Sample bracket only. No winner or official advancement inferred.'))));}
  function standings(){
+  if(sub==='Overall'&&LOCAL_STANDINGS)return [VerifiedStandings(LOCAL_STANDINGS,id)];
   if(sub==='Forecast history')return [h('h3',null,'Forecast snapshots'),Note('Not current · Week 11 forecast archive requires its original snapshot. No accuracy or probabilities are invented.'),Button({label:'Open Reports Library',onClick:()=>go('History','Reports Library')})];
   if(sub==='Brackets'||sub==='Playoff picture')return [h('div',{class:'lg-summary'},[['Championship field','Six sample seeds'],['Placement field','Six sample seeds'],['Official bracket','Not verified'],['Draft implications','Projected']].map(([k,v])=>h('div',null,h('small',{class:'muted'},k),h('strong',null,v)))),brackets(),Note('The standings use an illustrative bracket order, never a substitute for MFL seeding.')];
   if(sub==='Weekly'||sub==='Trends')return [Note('Weekly points counted once even in multi-opponent weeks.'),DataTable({caption:'Sample weekly scores',rows,columns:[identityCol,...Array.from({length:WEEKS},(_,i)=>({key:'w'+i,label:'W'+(i+1),num:true,render:r=>fmt(r.weekly[i])})),{key:'pf',label:'Total',num:true,render:r=>fmt(r.pf)}],mineKey:r=>r.id===id})];
@@ -73,7 +76,7 @@ export const leagueScreen=defineScreen({id:'league',title:'League',destination:'
  else if(active==='Transactions')panel.append(...transactions());
  else if(active==='History')append(panel,[subnav(historyTabs,sub,choose,'History views'),history()]);
  else panel.append(scheduleNotice());}
- draw();return h('div',{class:'pg research-page lg-page'},PageTitle('League',SEASON+' · Sample completed-season replay'),Note('Independent fictional replay of Weeks 1–14, not the Week 13 Home/Game Day rehearsal.'),h('nav',{class:'fo-nav','aria-label':'League sections'},nav),panel);
+ draw();return h('div',{class:'pg research-page lg-page'},PageTitle('League',LOCAL_STANDINGS?'Snapshot review · other views simulated':SEASON+' · Sample completed-season replay'),Note(LOCAL_STANDINGS?'Only Overall standings uses reconciled snapshot data. All other League views remain fictional.':'Independent fictional replay of Weeks 1–14, not the Week 13 Home/Game Day rehearsal.'),h('nav',{class:'fo-nav','aria-label':'League sections'},nav),panel);
 }});
 export const upsCenterScreen=defineScreen({id:'ups-center',title:'UPS Center',destination:null,tier: 'simulated',render:({franchise})=>{
  const issue=sampleIssue(franchise.id);let section=location.hash==='#/ups-center/read'?'Read issue':location.hash==='#/ups-center/archive'?'Earlier issues':'Front page';

@@ -1,0 +1,40 @@
+// Dedicated local-only UI regression; synthetic rows only. Never downloads a league snapshot.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {loadTools,runAxe,THEMES} from './harness.mjs';
+import {createLocalPreview} from '../../scripts/preview_standings.mjs';
+import {seasonReplay} from '../../src/data/sim_league.js';
+
+const tools=loadTools();
+test('Local standings: verified-only Overall, all themes, sorting and no outside requests',{skip:!tools},async()=>{
+  const snapshot={season:2026,throughWeek:14,snapshotDate:'2026-12-20',sourceCommit:'f'.repeat(40),sourceCommitUtc:'2026-12-20T15:11:12Z',
+    rows:seasonReplay().rows.map(r=>({franchiseId:r.id,wins:r.w,losses:r.l,ties:r.t,pointsFor:r.pf,pointsAgainst:r.avgOpp}))};
+  const server=createLocalPreview(snapshot);
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const base='http://127.0.0.1:'+server.address().port;
+  let browser;
+  try{
+    browser=await tools.pw.chromium.launch();
+    for(const theme of THEMES){
+      const page=await browser.newPage({viewport:{width:1280,height:900}});
+      const errors=[],outside=[];
+      page.on('pageerror',e=>errors.push(e.message));
+      page.on('request',r=>{if(!r.url().startsWith(base+'/'))outside.push(r.url());});
+      await page.addInitScript(theme=>localStorage.setItem('ups2.f0.prefs',JSON.stringify({theme,pos:'vibrant',density:'comfortable',motion:'system'})),theme);
+      await page.goto(base+'/#/league');
+      await page.waitForFunction(()=>window.__upsReady===true);
+      const panel=page.locator('[data-tier="verified"]');
+      assert.equal(await panel.locator('tbody tr').count(),12);
+      assert.ok(await panel.getByRole('heading',{name:'Overall standings · Verified read-only'}).isVisible());
+      assert.deepEqual(await runAxe(page,tools.axeSource),[]);
+      await panel.getByRole('button',{name:'Points scored · season total'}).click();
+      assert.equal(await panel.locator('th[data-column="pointsFor"]').getAttribute('aria-sort'),'descending');
+      await page.getByRole('button',{name:'Divisions',exact:true}).click();
+      assert.equal(await panel.count(),0);
+      await page.getByRole('button',{name:'Overall',exact:true}).click();
+      assert.equal(await panel.locator('tbody tr').count(),12);
+      assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
+      await page.close();
+    }
+  }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
+});

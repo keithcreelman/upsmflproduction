@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {seasonReplay} from '../src/data/sim_league.js';
+import {reconcileSnapshot,checkedSnapshot} from '../scripts/lib/standings_snapshot.mjs';
+import {LOCAL_STANDINGS} from '../src/data/standings_local.js';
+import {createLocalPreview} from '../scripts/preview_standings.mjs';
+import {request} from 'node:http';
+
+function fixture(){
+  const {rows,games}=seasonReplay();
+  const weeks=Array.from({length:14},(_,i)=>({week:String(i+1),matchup:games.filter(g=>g.week===i+1).map(g=>({regularSeason:'1',franchise:[
+    {id:g.a,score:g.x.toFixed(1),result:g.x>g.y?'W':g.x<g.y?'L':'T',ownerName:'EXCLUDED'},
+    {id:g.b,score:g.y.toFixed(1),result:g.y>g.x?'W':g.y<g.x?'L':'T'}
+  ]}))}));
+  return {schedule:{schedule:{weeklySchedule:structuredClone(weeks)}},weeklyResults:{allWeeklyResults:{weeklyResults:weeks}},
+    leagueStandings:{leagueStandings:{franchise:rows.map(r=>({id:r.id,h2hw:String(r.w),h2hl:String(r.l),h2ht:String(r.t),pf:r.pf.toFixed(1),salary:'EXCLUDED'}))}}};
+}
+test('snapshot reconciliation: 12 teams, totals and average, only allowed keys, standard build empty',()=>{
+  const result=reconcileSnapshot(fixture());
+  assert.equal(result.rows.length,12);
+  for(const r of result.rows){
+    assert.equal(r.wins+r.losses+r.ties,37);
+    assert.deepEqual(Object.keys(r),['franchiseId','wins','losses','ties','pointsFor','pointsAgainst']);
+    const expected=seasonReplay().rows.find(v=>v.id===r.franchiseId);
+    assert.equal(r.pointsFor,Number(expected.pf.toFixed(1)));
+    assert.equal(r.pointsAgainst,Number(expected.avgOpp.toFixed(2)));
+  }
+  assert.doesNotMatch(JSON.stringify(result),/EXCLUDED|salary|ownerName/);
+  assert.equal(LOCAL_STANDINGS,null);
+});
+test('snapshot reconciliation fails closed for altered matchup, incomplete week, wrong flag and standings mismatch',()=>{
+  for(const mutate of [
+    r=>r.schedule.schedule.weeklySchedule[0].matchup.pop(),
+    r=>r.weeklyResults.allWeeklyResults.weeklyResults[0].matchup[0].regularSeason='0',
+    r=>r.leagueStandings.leagueStandings.franchise[0].pf='9999',
+    r=>r.weeklyResults.allWeeklyResults.weeklyResults[0].matchup.push(r.weeklyResults.allWeeklyResults.weeklyResults[0].matchup[0]),
+    r=>r.schedule.schedule.weeklySchedule[0].matchup[0].franchise[0].result='T'
+  ]){const r=fixture();mutate(r);assert.throws(()=>reconcileSnapshot(r),/refused/);}
+  assert.throws(()=>checkedSnapshot(()=>Buffer.from('{}')),/source digest mismatch/);
+});
+test('local preview refuses non-loopback hosts and writes, uses no-store CSP, exposes no publish artifact',async()=>{
+  const server=createLocalPreview(reconcileSnapshot(fixture()));
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const ask=(path,method='GET',host='127.0.0.1')=>new Promise((resolve,reject)=>{
+    const req=request({host:'127.0.0.1',port:server.address().port,path,method,headers:{Host:host}},res=>{
+      let body='';res.setEncoding('utf8');res.on('data',c=>body+=c);res.on('end',()=>resolve({body,status:res.statusCode,headers:res.headers}));
+    });req.on('error',reject);req.end();
+  });
+  try {
+    const r=await ask('/js/data/standings_local.js');
+    assert.equal(r.status,200);assert.match(r.body,/LOCAL_STANDINGS = \{/);assert.match(r.headers['content-security-policy'],/connect-src 'none'/);assert.equal(r.headers['cache-control'],'no-store');
+    assert.equal((await ask('/js/data/standings_local.js','GET','untrusted.invalid')).status,403);
+    assert.equal((await ask('/','POST')).status,405);
+    assert.equal((await ask('/MANIFEST.sha256')).status,404);
+    const stamp=JSON.parse((await ask('/build.json')).body);assert.equal(stamp.dirty,true);assert.equal(stamp.tier,'local-only-mixed');
+  }finally{await new Promise(resolve=>server.close(resolve));}
+});

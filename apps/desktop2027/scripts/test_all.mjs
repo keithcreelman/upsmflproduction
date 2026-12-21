@@ -34,6 +34,7 @@ if (!offlineOnly) {
     rows.push(run('browser: axe, 3 themes, all states', ['--test', 'tests/browser/a11y.check.mjs']));
     rows.push(run('browser: behavior', ['--test', 'tests/browser/behavior.check.mjs']));
     rows.push(run('browser: WebKit phone emulation', ['--test', 'tests/browser/phone.check.mjs']));
+    rows.push(run('browser: local standings preview', ['--test', 'tests/browser/standings_local.check.mjs']));
   }
 }
 const t = rows.reduce((a, r) => ({ pass: a.pass + r.pass, fail: a.fail + r.fail, skipped: a.skipped + r.skipped }), { pass: 0, fail: 0, skipped: 0 });
@@ -45,3 +46,4 @@ if (startedClean && gitOut('status', '--porcelain') === '') {
   console.log(`recorded .test_result.json for ${gitOut('rev-parse', '--short', 'HEAD')} (${browserRan ? 'offline and browser' : 'offline only'})`);
 } else console.log('no .test_result.json written: the working tree was not clean, so the result cannot be tied to a commit');
 process.exit(t.fail ? 1 : 0);
+
