@@ -681,12 +681,15 @@ test('League: independent rank columns, franchise preview, report search and in-
  const p=await openPage(browser,{route:'league',scenario:'quiet'});
  try{
   const standings=p.page.getByRole('region',{name:'Sample championship standings'});
+  await standings.waitFor();
   assert.equal(await standings.locator('tbody tr').count(),6);
   await p.page.getByLabel('Optional columns').check();
   assert.equal(await standings.getByRole('columnheader',{name:'Total points against'}).count(),1);
   await standings.locator('tbody button').first().click();
   assert.match(await p.page.getByRole('dialog').innerText(),/Owner name and tenure/);
   await p.page.keyboard.press('Escape');
+  await p.page.getByRole('button',{name:'Divisions',exact:true}).click();
+  assert.equal(await p.page.getByRole('region',{name:/Division [A-D] sample standings/}).count(),4);
   await p.page.getByRole('button',{name:'History',exact:true}).click();
   await p.page.getByRole('button',{name:'Reports Library',exact:true}).click();
   await p.page.getByRole('searchbox',{name:'Search Reports Library'}).fill('Stat Corrections');
@@ -714,8 +717,13 @@ test('Commissioner rehearsal: reason required, account unchanged, protected fiel
   await pg.getByRole('button',{name:'Record reason and view'}).click();
   assert.equal(await pg.getByRole('region',{name:'Withheld private fields'}).locator('tbody tr').count(),6);
   assert.equal(await pg.locator('[data-key="acct"]').innerText(),account);
+  await pg.getByRole('button',{name:'End franchise view'}).click();
+  await pg.getByRole('button',{name:/^Rules and compliance/}).click();
+  await pg.getByRole('button',{name:'Review sample excuse'}).click();
+  await pg.keyboard.press('Escape');
   await pg.getByRole('button',{name:'Back to my franchise'}).click();
   await pg.waitForURL('**/#/home');
+  await pg.locator('[data-key="cm"]').waitFor({state:'detached'});
   assert.equal(await pg.locator('[data-key="cm"]').count(),0);
   assert.deepEqual(p.errors,[]);
  }finally{await p.close();}
