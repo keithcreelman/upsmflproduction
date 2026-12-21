@@ -1,0 +1,7 @@
+.au-summary { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,16ch),1fr)); gap:var(--ups-space-3); background:var(--ups-color-surface-raised); padding:var(--ups-space-4); margin-block:var(--ups-space-4); border:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); }
+.au-summary strong { display:block; font-family:var(--ups-font-display); font-size:var(--ups-display-franchise-line); }
+.au-ticker { display:flex; flex-wrap:wrap; align-items:center; gap:var(--ups-space-2); padding-block:var(--ups-space-2); }
+.au-pending { border:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); padding:var(--ups-space-3); margin-block:var(--ups-space-3); }
+.au-page .rd-two { margin-block:var(--ups-space-4); }
+.au-page .fo-controls { align-items:center; }
+.au-page .dt { --idw:var(--ups-table-frozen-lead-min); }
