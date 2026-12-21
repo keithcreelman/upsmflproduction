@@ -859,6 +859,44 @@ test('Auctions: proxy uncertainty blocks resubmission and recovers via status',{
  }finally{await p.close();}
 });
 
+test('Auctions visual evidence: private bid sheet, public room and spending power in all themes',{skip},async()=>{
+ for(const theme of ['dark','light','hc']){
+  const p=await openPage(browser,{route:'auctions',theme,scenario:'quiet',width:1920});
+  try{
+   const pg=p.page;
+   await pg.evaluate(()=>document.fonts.ready);
+   assert.equal(await pg.locator('.au-milestones tbody tr').count(),5);
+   await pg.screenshot({path:path.join(EVIDENCE,`auction-prepare-${theme}.png`),fullPage:true});
+   await pg.getByRole('button',{name:'Room',exact:true}).click();
+   assert.equal(await pg.locator('.au-active tbody tr').count(),5);
+   assert.equal(await pg.locator('.au-tracker tbody tr').count(),12);
+   assert.equal(await pg.locator('.au-private-max').count(),1,'only own maximum is present');
+   assert.match(await pg.locator('.au-rail').innerText(),/Rehearsal only · not cap room/);
+   assert.match(await pg.locator('.au-available').innerText(),/\$27,000/);
+   await pg.screenshot({path:path.join(EVIDENCE,`auction-room-${theme}.png`),fullPage:true});
+   await pg.getByRole('button',{name:/^Raise max ·/}).first().click();
+   const sheet=pg.locator('.au-bid-layer');
+   assert.match(await sheet.innerText(),/Other owners’ proxy maxima\s*Withheld/);
+   assert.match(await sheet.locator('.au-impact').innerText(),/\$26,000/);
+   await pg.getByLabel('Your new maximum (private)').fill('7000');
+   assert.match(await sheet.locator('.au-impact').innerText(),/\$25,000/);
+   await pg.screenshot({path:path.join(EVIDENCE,`auction-bid-sheet-${theme}.png`),fullPage:true});
+   await pg.getByLabel('Rehearsal outcome').selectOption('outbid');
+   await pg.getByRole('button',{name:'Confirm rehearsal bid',exact:true}).click();
+   assert.equal(await pg.locator('.au-private-max').count(),0);
+   assert.match(await pg.locator('.au-available').innerText(),/\$32,000/);
+   assert.equal(await pg.locator('.au-outbid li').count(),1);
+   await pg.setViewportSize({width:1024,height:900});
+   await pg.waitForTimeout(150);
+   const main=await pg.locator('#ups-main').evaluate(el=>({scroll:el.scrollWidth,width:el.clientWidth}));
+   assert.ok(main.scroll<=main.width,JSON.stringify(main));
+   await pg.getByRole('button',{name:'Results',exact:true}).click();
+   assert.match(await pg.locator('.au-results').innerText(),/Not applied/);
+   assert.deepEqual(p.errors,[]);
+  }finally{await p.close();}
+ }
+});
+
 test('League: independent rank columns, franchise preview, report search and in-site reading',{skip},async()=>{
  const p=await openPage(browser,{route:'league',scenario:'quiet'});
  try{
