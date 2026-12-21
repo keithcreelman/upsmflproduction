@@ -13,15 +13,15 @@ export const NOW = '2026-12-21T15:00:00Z';
 export const TODAY = '2026-12-21';
 const iso = (ms) => new Date(ms).toISOString().replace(/\.\d+Z$/, 'Z');
 
-export function makeWorld({ kind = 'full', beforeFinalize, tests, commit = COMMIT, tokenDays = 30, tokenPerms = ['pages_edit'] } = {}) {
+export function makeWorld({ kind = 'full', artwork = 'none', beforeFinalize, tests, commit = COMMIT, tokenDays = 30, tokenPerms = ['pages_edit'] } = {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ups-d2-world-'));
   const dist = path.join(tmp, kind === 'placeholder' ? 'dist-placeholder' : 'dist');
   const priv = path.join(tmp, 'priv');
   fs.mkdirSync(dist, { recursive: true }); fs.mkdirSync(priv, { recursive: true });
   if (kind === 'full') writeCoreFiles(APP, dist);
   if (beforeFinalize) beforeFinalize(dist);
-  const passing = { commit, at: NOW, browser: true, pass: 222, fail: 0, skipped: 0, rows: [{ label: 'offline tests', pass: 140, fail: 0, skipped: 0 }, { label: 'browser: behavior', pass: 12, fail: 0, skipped: 0 }] };
-  const { stamp } = finalizeDist(dist, { kind, commit, dirty: false, builtAtMs: Date.parse(NOW), tests: tests === undefined ? passing : tests, previousCommit: null, changes: [] });
+  const passing = { artwork, commit, at: NOW, browser: true, pass: 222, fail: 0, skipped: 0, rows: [{ label: 'offline tests', pass: 140, fail: 0, skipped: 0 }, { label: 'browser: behavior', pass: 12, fail: 0, skipped: 0 }] };
+  const { stamp } = finalizeDist(dist, { kind, artwork, commit, dirty: false, builtAtMs: Date.parse(NOW), tests: tests === undefined ? passing : tests, previousCommit: null, changes: [] });
   const tokenPath = path.join(tmp, 'token_declaration.json');
   fs.writeFileSync(tokenPath, JSON.stringify({ expires_utc: iso(Date.parse(NOW) + tokenDays * 864e5), permissions: tokenPerms, declared_utc: NOW }));
   const confirmPath = path.join(tmp, '.deploy_confirmed');
