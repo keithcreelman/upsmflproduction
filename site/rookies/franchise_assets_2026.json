@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated_at_utc": "2026-12-20T15:26:28.959982+00:00",
+    "generated_at_utc": "2026-12-21T19:27:08.060757+00:00",
     "league_id": "74598",
     "year": "2026",
     "n_franchises": 12
@@ -751,18 +751,6 @@
           "taxi": false
         },
         {
-          "asset_id": "P_14871",
-          "display": "Colby Parkinson",
-          "player_id": "14871",
-          "position": "TE",
-          "nfl_team": "LAR",
-          "salary": 2000,
-          "contract_year": 1,
-          "contract_status": "Vet-WW",
-          "roster_status": "ROSTER",
-          "taxi": false
-        },
-        {
           "asset_id": "P_15428",
           "display": "Jamien Sherwood",
           "player_id": "15428",
@@ -864,6 +852,18 @@
           "player_id": "13782",
           "position": "PN",
           "nfl_team": "SEA",
+          "salary": 1000,
+          "contract_year": 1,
+          "contract_status": "Vet-WW",
+          "roster_status": "ROSTER",
+          "taxi": false
+        },
+        {
+          "asset_id": "P_16887",
+          "display": "Ryan Rehkow",
+          "player_id": "16887",
+          "position": "PN",
+          "nfl_team": "CIN",
           "salary": 1000,
           "contract_year": 1,
           "contract_status": "Vet-WW",
@@ -6194,11 +6194,11 @@
           "taxi": false
         },
         {
-          "asset_id": "P_16734",
-          "display": "Austin Booker",
-          "player_id": "16734",
-          "position": "DE",
-          "nfl_team": "CHI",
+          "asset_id": "P_17220",
+          "display": "Andres Borregales",
+          "player_id": "17220",
+          "position": "PK",
+          "nfl_team": "NEP",
           "salary": 1000,
           "contract_year": 1,
           "contract_status": "Vet-WW",
@@ -6206,11 +6206,11 @@
           "taxi": false
         },
         {
-          "asset_id": "P_11936",
-          "display": "Chris Boswell",
-          "player_id": "11936",
-          "position": "PK",
-          "nfl_team": "PIT",
+          "asset_id": "P_16734",
+          "display": "Austin Booker",
+          "player_id": "16734",
+          "position": "DE",
+          "nfl_team": "CHI",
           "salary": 1000,
           "contract_year": 1,
           "contract_status": "Vet-WW",
