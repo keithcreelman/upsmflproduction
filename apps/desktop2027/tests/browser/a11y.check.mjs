@@ -165,3 +165,16 @@ for(const theme of THEMES)test('axe: Auctions rehearsal, proxy and results in '+
   assert.deepEqual(p.errors,[]);
  }finally{await p.close();}
 });
+
+for(const theme of THEMES)test('axe: League standings, brackets, reports and UPS Center in '+theme,{skip},async()=>{
+ const p=await openPage(browser,{route:'league',theme,scenario:'quiet'});
+ try{
+  for(const section of ['Brackets','Scores & Schedule','Franchises','Transactions','History','Reports Library','Calendar']){
+   await p.page.getByRole('button',{name:section,exact:true}).click();
+   const v=await runAxe(p.page,tools.axeSource);assert.equal(v.length,0,fmt(v));
+  }
+  await p.page.evaluate(()=>location.hash='#/ups-center');
+  await p.page.getByRole('button',{name:'Read sample issue',exact:true}).click();
+  const v=await runAxe(p.page,tools.axeSource);assert.equal(v.length,0,fmt(v));assert.deepEqual(p.errors,[]);
+ }finally{await p.close();}
+});
