@@ -68,6 +68,6 @@ export const reportsScreen = defineScreen({ id: 'reports', title: 'My reports', 
 export const buildScreen = defineScreen({ id: 'build', title: 'About this build', tier: 'simulated', render(ctx) {
   const b = ctx.state.build;
   return Page(PageTitle('About this build'), Card({ id: 'build-card', title: 'Build', children: [h('dl', { class: 'ukv' },
-    ...[['Build ID', b.id], ['Commit', b.commit || 'Not available'], ['Built', b.builtAt || 'Not available'], ['Data tier', LOCAL_STANDINGS ? 'Local-only mixed: verified Overall standings, Scores & Schedule, franchise rosters, player research and recorded Front Office contracts and Game Day; otherwise simulated' : 'Simulated'], ['Network', 'No requests except this site’s own files'], ['Files digest', b.digest || 'Not available']].flatMap(([k, v]) => [h('dt', null, k), h('dd', null, v)]))] }),
+    ...[['Build ID', b.id], ['Commit', b.commit || 'Not available'], ['Built', b.builtAt || 'Not available'], ['Data tier', LOCAL_STANDINGS ? 'Local-only mixed: verified Overall standings, Scores & Schedule, franchise rosters, player research and recorded Front Office contracts, Game Day and Market free agents; otherwise simulated' : 'Simulated'], ['Network', 'No requests except this site’s own files'], ['Files digest', b.digest || 'Not available']].flatMap(([k, v]) => [h('dt', null, k), h('dd', null, v)]))] }),
     Note(LOCAL_STANDINGS?'Local snapshot review only. No live league access or write.':'This is a test site. It does not read or change anything in the league.'));
 } });

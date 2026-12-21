@@ -18,6 +18,8 @@ test('Local standings, scores, rosters and player research: verified views, all 
     const own=snapshot.rosters.rows.filter(p=>p.franchiseId===r.franchiseId);
     return {week,franchiseId:r.franchiseId,points,players:[{playerId:own[0].playerId,points,status:'starter'},{playerId:'99999',points:null,status:'nonstarter'}]};
   })).flat();
+  snapshot.market={snapshotDate:'2026-12-20',sourceCommit:'f'.repeat(40),throughWeek:14,identified:1,
+    rows:Array.from({length:60},(_,i)=>({playerId:String(1000+i),name:i===0?'Sample Free Agent':null,position:i===0?'QB':null,nameSource:i===0?'Historical rookie draft':null,locked:i===0,scoredWeeks:i===0?1:0,ppg:i===0?7:null,recentWeeks:i===0?1:0,recentPPG:i===0?7:null}))};
   snapshot.contracts={season:2026,snapshotDate:'2026-12-20',sourceCommit:'f'.repeat(40),irPercent:50,
     rows:snapshot.rosters.rows.map(p=>({...p,currentSalary:5000,remainingYears:1,term:1,contractStatus:'Vet-WW',tcv:5000,aavSegments:[5000],recordedGuarantee:null,salarySchedule:[5000,null,null],endSeason:2026})),
     summaries:snapshot.rows.map(r=>({franchiseId:r.franchiseId,capSetting:300000,reportedSalary:12000,reportedDifference:288000,operativeRoom:null,gross:[15000,0,0],subtotals:['ROSTER','INJURED_RESERVE','TAXI_SQUAD'].map(status=>({status,amounts:[5000,0,0]}))}))};
@@ -115,6 +117,20 @@ test('Local standings, scores, rosters and player research: verified views, all 
       assert.equal(await panel.locator('tbody tr').count(),2);
       assert.deepEqual(await runAxe(page,tools.axeSource),[]);
       await page.getByRole('button',{name:'Lineup rehearsal',exact:true}).click();
+      assert.equal(await panel.count(),0);
+      await page.goto(base+'/#/market');
+      await panel.getByRole('heading',{name:'Free agents · Verified read-only'}).waitFor();
+      assert.equal(await panel.locator('tbody tr').count(),50);
+      assert.equal(await page.locator('.market-summary').isVisible(),false);
+      await panel.getByRole('button',{name:'Next page'}).click();
+      assert.equal(await panel.locator('tbody tr').count(),10);
+      await panel.getByRole('combobox',{name:'Player scope'}).selectOption('locked');
+      assert.equal(await panel.locator('tbody tr').count(),1);
+      assert.ok(await panel.getByText('Sample Free Agent',{exact:true}).isVisible());
+      assert.deepEqual(await runAxe(page,tools.axeSource),[]);
+      await panel.getByRole('searchbox',{name:'Search player or MFL ID'}).fill('1000');
+      assert.equal(await panel.locator('tbody tr').count(),1);
+      await page.getByRole('button',{name:'Acquisition rehearsal',exact:true}).click();
       assert.equal(await panel.count(),0);
       assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
       await page.close();

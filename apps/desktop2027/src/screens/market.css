@@ -86,3 +86,4 @@
   .market-summary > div:nth-child(odd) { border-right:0; }
   .market-toolbar .fo-field { flex:1 1 16ch; }
 }
+.market-summary[hidden] { display:none; }
