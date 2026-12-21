@@ -1,0 +1,99 @@
+#!/usr/bin/env node
+// One-build, one-attempt A4-T1 release. Never used by normal simulated deploys.
+import fs from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {execFileSync,spawnSync} from 'node:child_process';
+import {assertPrivateCandidate,candidateHeaders,DATA_PATH} from './lib/hosted_snapshot.mjs';
+import {sha256,digestOf,isAllowed,parseManifest} from './lib/dist_manifest.mjs';
+import {reviewFiles,reviewMatches} from './lib/identity_review.mjs';
+import {privateDir,logPath,tokenDeclarationPath,PROJECT} from './lib/paths.mjs';
+import {parseLog,dropsOnDay,formatLine,MAX_DROPS_PER_UTC_DAY} from './lib/private_log.mjs';
+import {MIN_TOKEN_HOURS} from './deploy_private.mjs';
+import {checkLoggedOut,SNAPSHOT_PATHS} from './verify_private_deploy.mjs';
+
+const ROOT=path.join(path.dirname(fileURLToPath(import.meta.url)),'..');
+export const PIN=Object.freeze({
+ commit:'e8174acf3c896a54f5afbf6d7f8fb9ac40a72ef6',
+ buildId:'t1c-e8174acf-dcfef9d0',
+ digest:'dcfef9d0301ad2097923da46693c73ee7b9426105c5879e91c0eaa0c8c4272c0',
+ manifest:'40f06606c4999360c268f92a9b0010bdac6f502aa0ae014a1be124ee936bcaeb',
+ snapshotSha256:'0d6dffc16635277e8cd5f519f76e45f0d6abfdba532272721b56c2d4e91caf9b',
+ sourceDate:'2026-12-20',pass:392
+});
+const MAIN='https://ups-desktop2-test.pages.dev';
+const PREVIOUS='https://4a662196.ups-desktop2-test.pages.dev';
+const refuse=m=>{throw Error(m);};
+export function inspect(dir,pin=PIN){
+ const files=new Map();
+ function walk(d){
+  for(const e of fs.readdirSync(d,{withFileTypes:true})){
+   const p=path.join(d,e.name),s=fs.lstatSync(p);
+   if((s.mode&0o077)!==0)refuse('candidate permissions not private');
+   if(s.isDirectory())walk(p);
+   else if(s.isFile()&&s.nlink===1)files.set(path.relative(dir,p).split(path.sep).join('/'),fs.readFileSync(p));
+   else refuse('candidate contains links or non-regular files');
+  }
+ }
+ walk(dir);
+ const read=p=>files.get(p)||refuse('missing candidate file');
+ const manifest=read('MANIFEST.sha256');
+ if(sha256(manifest)!==pin.manifest)refuse('exact approved manifest differs');
+ const rows=parseManifest(manifest.toString('utf8'));
+ if(rows.length!==files.size-1||new Set(rows.map(r=>r.path)).size!==rows.length||rows.some(r=>r.path==='MANIFEST.sha256'||!files.has(r.path)||sha256(read(r.path))!==r.sha256))refuse('candidate files differ from approved manifest');
+ if([...files.keys()].some(p=>!isAllowed(p,'full')&&!reviewFiles.includes(p))||!reviewMatches([...files.keys()],read))refuse('file or artwork allowlist');
+ if(digestOf(rows)!==pin.digest||sha256(read(DATA_PATH))!==pin.snapshotSha256)refuse('content or data digest differs');
+ if(read('_headers').toString()!==candidateHeaders())refuse('security headers differ');
+ const stamp=JSON.parse(read('build.json').toString());
+ if(['commit','buildId','digest','snapshotSha256','sourceDate'].some(k=>stamp[k]!==pin[k])||stamp.kind!=='snapshot-candidate'||stamp.tier!=='hosted-snapshot-candidate'||stamp.network!=='none'||stamp.artwork!=='review'||stamp.tests?.pass!==pin.pass||stamp.tests?.fail!==0||stamp.tests?.skipped!==0||stamp.tests?.browser!==true)refuse('build stamp differs');
+ return files.size;
+}
+export function parseArgs(args){
+ const a=args.slice();const dir=a.shift();
+ if(!dir||dir.startsWith('--'))refuse('candidate directory required');
+ if(a.length!==new Set(a).size||a.some(x=>!['--access-confirmed','--execute'].includes(x)))refuse('unexpected argument');
+ if(a.includes('--execute')&&!a.includes('--access-confirmed'))refuse('review BOTH Access applications and attest before upload');
+ return {dir,execute:a.includes('--execute'),access:a.includes('--access-confirmed')};
+}
+export async function anonymous(addresses,check=checkLoggedOut){
+ let ok=true;
+ for(const a of addresses)for(const p of SNAPSHOT_PATHS){
+  const r=await check(a,p); console.log((r.ok?'PASS ':'FAIL ')+r.detail);ok=ok&&r.ok;
+ }
+ return ok;
+}
+export function command(dir){return ['--no-install','wrangler','pages','deploy',dir,'--project-name',PROJECT,'--branch','main','--commit-hash',PIN.commit,'--commit-message',PIN.buildId];}
+async function main(args,env=process.env){
+ const {dir,execute,access}=parseArgs(args);
+ const git=(...a)=>execFileSync('git',a,{cwd:ROOT,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
+ const repo=fs.realpathSync(git('rev-parse','--show-toplevel'));
+ if(git('status','--porcelain')||git('branch','--show-current')!=='claude/desktop2-chatgpt-m2'||git('rev-parse','HEAD')!==git('rev-parse','origin/claude/desktop2-chatgpt-m2'))refuse('clean pushed approved draft branch required');
+ execFileSync('git',['merge-base','--is-ancestor',PIN.commit,'HEAD'],{cwd:ROOT,stdio:'ignore'});
+ const candidate=assertPrivateCandidate(dir,repo);
+ console.log('PASS exact approved candidate: '+PIN.buildId+' ('+inspect(candidate)+' files)');
+ const decl=JSON.parse(fs.readFileSync(tokenDeclarationPath(env),'utf8'));
+ if(!Array.isArray(decl.permissions)||decl.permissions.length!==1||decl.permissions[0]!=='pages_edit'||!(Date.parse(decl.expires_utc)-Date.now()>=MIN_TOKEN_HOURS*36e5))refuse('Pages-only token declaration/expiry');
+ const log=logPath(env),marker=path.join(privateDir(env),'t1-'+PIN.buildId+'.attempt');
+ if(fs.existsSync(marker))refuse('this exact release already attempted; inspect dashboard, do not retry');
+ const now=new Date().toISOString(),entries=parseLog(fs.readFileSync(log,'utf8'));
+ if(dropsOnDay(entries,now.slice(0,10))>=MAX_DROPS_PER_UTC_DAY)refuse('daily drop limit');
+ console.log('PASS token declaration and daily limit');
+ if(!await anonymous([MAIN,PREVIOUS]))refuse('logged-out preflight failed');
+ if(!execute){console.log('DRY RUN: nothing uploaded. Access membership/aliases and retention must be checked in dashboard.');return;}
+ if(!access||env.UPS_DESKTOP2_DEPLOY_APPROVED!=='1'||!env.CLOUDFLARE_API_TOKEN||!/^[a-fA-F0-9]{32}$/.test(env.CLOUDFLARE_ACCOUNT_ID||''))refuse('explicit approval flag, local token and correct account ID required');
+ // Recheck bytes immediately before upload. No archive or release-note copy.
+ inspect(candidate);
+ const started=new Date().toISOString();
+ if(dropsOnDay(parseLog(fs.readFileSync(log,'utf8')),started.slice(0,10))>=MAX_DROPS_PER_UTC_DAY)refuse('daily drop limit');
+ fs.writeFileSync(marker,started+' '+PIN.manifest+'\n',{flag:'wx',mode:0o600});
+ const append=(kind,note)=>fs.appendFileSync(log,formatLine(new Date().toISOString(),kind,PIN.commit,PIN.digest,PROJECT,'Keith',note)+'\n');
+ append('attempt','snapshot candidate; '+PIN.buildId);
+ const r=spawnSync('npx',command(candidate),{cwd:ROOT,env,encoding:'utf8',maxBuffer:4*1024*1024});
+ const hash=((r.stdout||'')+'\n'+(r.stderr||'')).match(/https:\/\/[a-z0-9]+\.ups-desktop2-test\.pages\.dev\b/g)?.at(-1);
+ if(r.status!==0||!hash)refuse('upload result uncertain; inspect Pages deployment history immediately. Remove any new data-bearing deployment if not verified. Do not retry.');
+ console.log('Uploaded exact candidate: '+hash);
+ if(!await anonymous([MAIN,hash]))refuse('POST-UPLOAD PRIVACY FAILURE: restore prior simulated deployment, remove this data-bearing deployment and verify its hash no longer serves data: '+hash);
+ append('deployed','snapshot candidate; '+PIN.buildId+'; '+hash);
+ console.log('Logged-out checks passed. Signed-in verification still required on both addresses. Confirm build ID and direct data-module no-store headers; if any failure restore prior simulated deployment and delete this data-bearing deployment.');
+}
+if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))main(process.argv.slice(2)).catch(e=>{console.error('Snapshot release STOPPED: '+e.message);process.exitCode=1;});

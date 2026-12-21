@@ -36,3 +36,5 @@ import './draft_snapshot.check.mjs';
 import './home_snapshot.check.mjs';
 import './hosted_snapshot.check.mjs';
 import './identity_family.check.mjs';
+
+import './deploy_hosted_snapshot.check.mjs';
