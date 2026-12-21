@@ -26,3 +26,5 @@ import './utilities.check.mjs';
 import './standings_candidate.check.mjs';
 
 import './standings_snapshot.check.mjs';
+
+import './rosters_snapshot.check.mjs';

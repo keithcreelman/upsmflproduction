@@ -2,6 +2,7 @@ import {h,append} from '../lib/dom.js';
 import {LOCAL_STANDINGS} from '../data/standings_local.js';
 import {VerifiedStandings} from '../components/standings/standings_verified.js';
 import {VerifiedScores} from '../components/standings/scores_verified.js';
+import {VerifiedRosters} from '../components/standings/rosters_verified.js';
 import {defineScreen} from '../core/tier.js';
 import {PageTitle,Note} from './shared.js';
 import {DataTable} from '../components/table/table.js';
@@ -28,7 +29,7 @@ function scheduleNotice(level='h3'){return h('div',{class:'rd-two'},h('div',null
 export const calendarScreen=defineScreen({id:'calendar',title:'Calendar',destination:null,tier: 'simulated',render:()=>h('div',{class:'pg research-page'},PageTitle('Calendar','Sample'),scheduleNotice('h2'),link('League','league'))});
 export const leagueScreen=defineScreen({id:'league',title:'League',destination:'League',tier: 'simulated',render:({franchise})=>{
  const {rows,games}=seasonReplay(),id=franchise.id;
- let [active,sub]=views.get(id)||['Standings','Overall'],optional=false,week=WEEKS,query='',category='All',franchiseId=id;
+ let [active,sub]=views.get(id)||['Standings','Overall'],optional=false,week=WEEKS,query='',category='All',franchiseId=id,rosterStatus='all';
  const heading=h('h2',{id:'lg-heading',tabindex:'-1'}),panel=h('section',{class:'fo-panel','aria-labelledby':'lg-heading'});
  const nav=groups.map(v=>h('button',{type:'button',class:'ubtn','aria-current':active===v?'page':null,on:{click:()=>go(v)}},v));
  function go(v,s){active=v;sub=s||(v==='Standings'?'Overall':v==='History'?'Champions':v==='Franchises'?'All franchises':'');draw();heading.focus();}
@@ -49,6 +50,7 @@ export const leagueScreen=defineScreen({id:'league',title:'League',destination:'
  }
  function scores(){if(LOCAL_STANDINGS)return [VerifiedScores(LOCAL_STANDINGS,id,week,value=>{week=value;draw();panel.querySelector('#lg-verified-week')?.focus();})];const list=games.filter(g=>g.week===week);return [h('div',{class:'fo-controls'},h('label',{for:'lg-week'},'Week'),h('select',{class:'field',id:'lg-week',on:{change:e=>{week=Number(e.target.value);draw();panel.querySelector('#lg-week')?.focus();}}},Array.from({length:WEEKS},(_,i)=>h('option',{value:i+1,selected:week===i+1},'Week '+(i+1))))),h('div',{class:'lg-scores'},list.filter(g=>g.a===id||g.b===id).map(g=>h('div',{class:'gd-score'},h('div',{class:'gd-team'},team(g.a),h('strong',{class:'gd-points'},fmt(g.x))),h('div',{class:'gd-team'},team(g.b),h('strong',{class:'gd-points'},fmt(g.y)))))),DataTable({caption:'Week '+week+' sample results',rows:list,columns:[{key:'a',label:'Franchise',id0:true,render:g=>team(g.a)},{key:'x',label:'Points',num:true,render:g=>fmt(g.x)},{key:'b',label:'Opponent',render:g=>team(g.b)},{key:'y',label:'Points',num:true,render:g=>fmt(g.y)},{key:'status',label:'Status',render:()=> 'Sample final'}]}),link('Open current matchup rehearsal','game-day')];}
  function franchises(){
+  if(sub==='All franchises'&&LOCAL_STANDINGS?.rosters)return [VerifiedRosters(LOCAL_STANDINGS.rosters,franchiseId,rosterStatus,(fid,status,focus)=>{franchiseId=fid;rosterStatus=status;draw();panel.querySelector('#'+focus)?.focus();})];
   if(sub==='League trackers')return [DataTable({caption:'League trackers',rows:[['Franchise tags','Front Office'],['Contract extensions','Front Office'],['Draft picks','Rookie Draft'],['Auction nominations','Auctions'],['Stat corrections','Statistics']].map(([name,area])=>({name,area})),columns:[{key:'name',label:'Tracker',id0:true},{key:'area',label:'Destination'},{key:'status',label:'Status',render:()=> 'Not verified'}]}),link('Rules & Help','rules-help')];
   if(sub==='Pending and compliance')return [Note('Formal findings and compliance records require commissioner-approved source data. No franchise is marked in violation.')];
   if(sub==='Compare teams')return [table(rows,'Sample franchise comparison')];
@@ -77,7 +79,7 @@ export const leagueScreen=defineScreen({id:'league',title:'League',destination:'
  else if(active==='Transactions')panel.append(...transactions());
  else if(active==='History')append(panel,[subnav(historyTabs,sub,choose,'History views'),history()]);
  else panel.append(scheduleNotice());}
- draw();return h('div',{class:'pg research-page lg-page'},PageTitle('League',LOCAL_STANDINGS?'Snapshot review · other views simulated':SEASON+' · Sample completed-season replay'),Note(LOCAL_STANDINGS?'Overall standings and Scores & Schedule use reconciled snapshot data. All other League views remain fictional.':'Independent fictional replay of Weeks 1–14, not the Week 13 Home/Game Day rehearsal.'),h('nav',{class:'fo-nav','aria-label':'League sections'},nav),panel);
+ draw();return h('div',{class:'pg research-page lg-page'},PageTitle('League',LOCAL_STANDINGS?'Snapshot review · other views simulated':SEASON+' · Sample completed-season replay'),Note(LOCAL_STANDINGS?'Overall standings, Scores & Schedule and All franchises rosters use reconciled snapshots. Other League views remain fictional.':'Independent fictional replay of Weeks 1–14, not the Week 13 Home/Game Day rehearsal.'),h('nav',{class:'fo-nav','aria-label':'League sections'},nav),panel);
 }});
 export const upsCenterScreen=defineScreen({id:'ups-center',title:'UPS Center',destination:null,tier: 'simulated',render:({franchise})=>{
  const issue=sampleIssue(franchise.id);let section=location.hash==='#/ups-center/read'?'Read issue':location.hash==='#/ups-center/archive'?'Earlier issues':'Front page';
