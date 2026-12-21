@@ -21,36 +21,50 @@ const metric = value => Number.isFinite(value)?value.toFixed(1):'Not available';
 const groups = ['Quarterbacks','Running backs','Receivers','Tight ends','Kicker · punter','Defense'];
 const rosterGroup = r => ({QB:groups[0],RB:groups[1],WR:groups[2],TE:groups[3],PK:groups[4],PN:groups[4],DL:groups[5],LB:groups[5],DB:groups[5]})[r.pos];
 
-const rosterDetails = (row, opener) => openDialog({ title: row.name + ' · contract', returnFocus: opener, size: 'large',
-  body: [Note('Sample contract · active roster · simulated data only'),
-    h('p', null, PositionChip(row.pos), ' · Final contract year ', row.end),
-    DataTable({ caption: 'Sample salary schedule', columns: [{key:'year', label:'Season', id0:true},{key:'salary',label:'Salary',num:true,render:r => r.salary === null ? 'No contract' : money(r.salary)}], rows: YEARS.map((year,i)=>({year,salary:row.salaries[i]})) }),
-    h('p', null, 'If cut now: ', money(row.cut)), Note('Release costs and actual cap effects require validated contract and cap rules. This view does not apply an action.')],
-  actions: [{label:'Close',variant:'pri'}] });
+const rosterDetails = (row, opener, review) => {
+  const facts=h('dl',{class:'ukv fo-contract-facts'},
+    h('dt',null,'Position'),h('dd',null,PositionChip(row.pos),' · ',row.team),
+    h('dt',null,'Fantasy points'),h('dd',null,metric(row.points)),
+    h('dt',null,'Points per game'),h('dd',null,metric(row.ppg)),
+    h('dt',null,'Position rank'),h('dd',null,rankText(row.pointsRank,row.pointsDenom)),
+    h('dt',null,'Final contract year'),h('dd',null,row.end),
+    h('dt',null,'Guarantee'),h('dd',null,'Not available'));
+  const sheet=openDialog({ title: row.name + ' · contract', returnFocus: opener, size: 'large',
+    body: [h('div',{class:'fo-contract-sheet'},
+      h('p',{class:'muted cap'},'Sample contract · active roster'),
+      facts,h('h3',null,'Salary schedule'),
+      DataTable({ caption: 'Sample salary schedule', columns: [{key:'year', label:'Season', id0:true},{key:'salary',label:'Salary',num:true,render:r => r.salary === null ? 'No contract' : money(r.salary)}], rows: YEARS.map((year,i)=>({year,salary:row.salaries[i]})) }),
+      h('h3',null,'If cut now'),
+      h('dl',{class:'ukv fo-contract-facts'},h('dt',null,'Cut penalty'),h('dd',null,money(row.cut)),h('dt',null,'Salary removed from cap'),h('dd',null,money(null)),h('dt',null,'Net cap impact'),h('dd',null,money(null))),
+      Note('Cut timing, eligibility and the exact charge require validated rules and a server quote. No action is applied from this sheet.'))],
+    actions: [{label:'Close'},{label:'Review contract actions',variant:'pri',keepOpen:true,onClick:api=>{api.close();review(row);}}] });
+  sheet.layer.classList.add('player-sheet-layer','fo-contract-layer');
+};
 
 export const frontOfficeScreen = defineScreen({ id:'front-office', title:'Front Office', destination:'Front Office', tier: 'simulated', render: ({franchise}) => {
   const records = sampleOfficeRecords(franchise.id);
   const rows = rankSamplePlayers(samplePlayers(franchise.id)).filter(r=>r.ownership==='My roster'), counts = rosterSummary(rows), cap = homeFixtures(franchise.id).snapshot.cap;
-  let active = tabsByFranchise.get(franchise.id) || areas[0];
+  let active = tabsByFranchise.get(franchise.id) || areas[0], selectedActionPlayer = rows[0];
   const panel = h('section', { id:'fo-panel', 'aria-labelledby':'fo-panel-title', class:'fo-panel' });
   const tabs = h('nav', { class:'fo-nav', 'aria-label':'Front Office sections' });
-  const tabButtons = areas.map(area => h('button', { type:'button', class:'ubtn', 'aria-current':area === active ? 'page' : null, on:{click:() => {
-    active = area; tabsByFranchise.set(franchise.id, area);
-    tabButtons.forEach((b,i)=> areas[i] === active ? b.setAttribute('aria-current','page') : b.removeAttribute('aria-current'));
+  function navigate(area) {
+    active=area; tabsByFranchise.set(franchise.id,area);
+    tabButtons.forEach((b,i)=>areas[i]===active?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
     draw();
-  }}}, area));
+  }
+  const tabButtons = areas.map(area => h('button', { type:'button', class:'ubtn', 'aria-current':area === active ? 'page' : null, on:{click:() => navigate(area)}},area));
   tabs.append(...tabButtons);
   function roster() {
     const filters = {query:'',pos:'all',term:'all'};
     let sort = {key:'pos',dir:'asc'}, showCut = false;
     const collapsed=new Set();
     const results = h('div', {class:'fo-results'});
-    const count = h('p', {role:'status',class:'muted'});
+    const count = h('p', {role:'status',class:'muted cap fo-roster-count'});
     function update() {
       const filtered = filterRoster(rows,filters);
       count.textContent = filtered.length + ' of ' + rows.length + ' sample players';
       const cols = [
-        {key:'name',label:'Player',id0:true,sortable:true,render:r=>h('button',{class:'fo-player ubtn', type:'button',on:{click:e=>rosterDetails(r,e.currentTarget)}},r.name, ' ', h('span',{class:'muted cap'},r.team))},
+        {key:'name',label:'Player',id0:true,sortable:true,render:r=>h('button',{class:'fo-player ubtn', type:'button',on:{click:e=>rosterDetails(r,e.currentTarget,player=>{selectedActionPlayer=player;navigate('Contract Actions');panel.querySelector('#fo-action-player').focus();})}},r.name, ' ', h('span',{class:'muted cap'},r.team))},
         {key:'pos',label:'Pos',sortable:true, render:r=>PositionChip(r.pos)},
         {key:'injury',label:'Injury status',render:r=>r.injury||'—'},
         {key:'points',label:'Points',num:true,sortable:true,render:r=>metric(r.points)},
@@ -62,7 +76,7 @@ export const frontOfficeScreen = defineScreen({ id:'front-office', title:'Front 
         ...(showCut?[{key:'cut',label:'If cut now',num:true,render:r=>money(r.cut)}]:[]),
         {key:'tag',label:'To do',sortable:true,render:r=>r.tag?h('span',{class:'state sample'},'Tag candidate'):'—'}
       ];
-      results.replaceChildren(filtered.length ? DataTable({caption:'Roster and contracts',region:'Scrollable roster and contracts',columns:cols,rows:filtered,sort,onSort:s=>{sort=s;},grouping:{groups,key:rosterGroup,collapsed}}) : Note('No sample players match these filters.'));
+      results.replaceChildren(filtered.length ? DataTable({caption:'Roster and contracts',region:'Scrollable roster and contracts',columns:cols,rows:filtered,sort,onSort:s=>{sort=s;},grouping:{groups,key:rosterGroup,collapsed,summaryFrom:'salary',summary:(c,members)=>{const year=c.key==='salary'?YEARS[0]:YEARS.slice(1).find(y=>c.key==='salary'+y);return year!==undefined?money(salaryCommitments(members,year)):c.key==='tag'?'Salary subtotal':'';}}}) : Note('No sample players match these filters.'));
     }
     const input = h('input',{id:'fo-search',type:'search',class:'field',placeholder:'Search players',on:{input:e=>{filters.query=e.target.value;update();}}});
     const presets = h('div',{class:'fo-presets','aria-label':'Roster presets',role:'group'});
@@ -77,13 +91,13 @@ export const frontOfficeScreen = defineScreen({ id:'front-office', title:'Front 
       Button({label:'Expand all',onClick:()=>{collapsed.clear();update();}}),
       Button({label:'Collapse all',onClick:()=>{groups.forEach(g=>collapsed.add(g));update();}}),
       h('details',{class:'fo-display'},h('summary',{class:'ubtn'},'Display'),h('label',{class:'fo-display-option'},h('input',{type:'checkbox',id:'fo-display-cut',on:{change:e=>{showCut=e.target.checked;update();}}}),'If cut now')));
-    const reconciliation = h('section',{class:'fo-reconcile','aria-label':'How the cap is counted'},h('h3',null,'How the cap is counted'),
+    const reconciliation = h('section',{class:'fo-reconcile',id:'fo-reconciliation',tabindex:'-1','aria-label':'How the cap is counted'},h('h3',null,'How the cap is counted'),
       DataTable({caption:'Sample contract salary reconciliation',columns:[{key:'item',label:'Ledger item',id0:true},...YEARS.map(year=>({key:String(year),label:String(year),num:true,render:r=>money(r[year])}))],rows:[
         {item:'Active contract salaries',...Object.fromEntries(YEARS.map(year=>[year,salaryCommitments(rows,year)]))},
         {item:'Taxi relief'}, {item:'Injured reserve relief'}, {item:'Salary adjustments and penalties'}, {item:'Cap counted'}
-      ]}),Note('The salary subtotal is calculated from the full sample roster, not the filtered rows. Relief, adjustments and counted cap are not available.'));
+      ]}),Note('Position subtotals use the players matching the current filters, including collapsed groups. This reconciliation uses the full sample roster. Relief, adjustments and counted cap are not available.'));
     update();
-    return [presets,controls,count,results,reconciliation,Note('Sample regular-season roster. Position ranks use the same sample universe as Players and Statistics. A dash means no contract or no recorded injury or tag; cut costs remain unavailable.')];
+    return [h('div',{class:'fo-ledger-tools'},presets,controls),count,results,reconciliation,Note('Sample regular-season roster. Position ranks use the same sample universe as Players and Statistics. A dash means no contract or no recorded injury or tag; cut costs remain unavailable.')];
   }
   function plan() {
     return [Note('Three-season view · sample salary commitments only. Active salary commitments do not equal cap counted; cap relief, adjustments and dead money are not verified.'),
@@ -156,8 +170,9 @@ export const frontOfficeScreen = defineScreen({ id:'front-office', title:'Front 
   }
   function contractActions() {
     const selection=h('div',{class:'fo-controls'});
-    let player=rows[0], action=ACTION_TYPES[0];
-    const choice=field('Player','fo-action-player',rows.map(r=>[String(r.id),r.name+' · '+r.pos]),v=>{player=rows.find(r=>String(r.id)===v);});
+    let player=selectedActionPlayer, action=ACTION_TYPES[0];
+    const choice=field('Player','fo-action-player',rows.map(r=>[String(r.id),r.name+' · '+r.pos]),v=>{player=rows.find(r=>String(r.id)===v);selectedActionPlayer=player;});
+    choice.querySelector('select').value=String(player.id);
     const type=field('Action','fo-action-type',ACTION_TYPES.map(a=>[a,a]),v=>{action=v;});
     selection.append(choice,type,Button({label:'Preview action',variant:'pri',onClick:e=>{
       openDialog({title:action+' · '+player.name,returnFocus:e.currentTarget,size:'large',body:[
@@ -190,15 +205,17 @@ export const frontOfficeScreen = defineScreen({ id:'front-office', title:'Front 
     return [Note('Choose an action and review a sample salary schedule. Execution requires a validated quote, eligibility and an authorized test connection.'),selection,result];
   }
   function draw() {
-    panel.replaceChildren(h('h2',{id:'fo-panel-title'},active),
+    panel.replaceChildren(h('h2',{id:'fo-panel-title',class:active===areas[0]?'fo-roster-heading':null},active),
       ...({[areas[0]]:roster,[areas[1]]:plan,[areas[2]]:contractActions,[areas[3]]:picks,[areas[4]]:adjustments,[areas[5]]:history}[active]()));
   }
   draw();
-  const page=Page(PageTitle('Front Office',franchise.name+' · Sample'),h('div',{class:'fo-summary'},
+  const page=Page(h('div',{class:'fo-context'},PageTitle('Front Office',franchise.name+' · Sample'),h('div',{class:'fo-summary'},
+    h('div',null,h('span',{class:'muted cap'},YEARS[0]+' contract salaries'),h('div',{class:'fo-number'},money(salaryCommitments(rows,YEARS[0])))),
     CapFigure({label:'Cap room',value:cap.room,year:cap.year,status:cap.status}),
     h('div',null,h('span',{class:'muted small'},'Active roster'),h('div',{class:'fo-number'},counts.count+' / '+SAMPLE_ROSTER_MAX)),
     h('div',null,h('span',{class:'muted small'},'Contracts end after '+YEARS[0]),h('div',{class:'fo-number'},counts.expiring)),
-    h('div',null,h('span',{class:'muted small'},'Tag candidates'),h('div',{class:'fo-number'},counts.tagCandidates))),
+    h('div',null,h('span',{class:'muted small'},'Tag candidates'),h('div',{class:'fo-number'},counts.tagCandidates)),
+    Button({label:'Reconcile',onClick:()=>{if(active!==areas[0])navigate(areas[0]);panel.querySelector('#fo-reconciliation')?.focus();}}))),
     tabs,panel);
   page.classList.add('fo-page');
   return page;
