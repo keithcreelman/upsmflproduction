@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {seasonReplay} from '../src/data/sim_league.js';
 import {reconcileSnapshot} from '../scripts/lib/standings_reconcile.mjs';
 import {POLICY,CRON,validateProjection,atomicStore,boundedCapture,accessAuthorizer,createGateway,durableService} from '../hosted-t2/adapter.mjs';
-import {OBSERVATION_ROUTE,EXPORTS} from '../scripts/lib/standings_observation.mjs';
+import {EXPORTS} from '../scripts/lib/standings_observation.mjs';
+import {OBSERVATION_ROUTE} from '../scripts/lib/observed_league_service.mjs';
 const T=Date.parse('2026-12-21T19:00:00Z'),issuer='https://test-fixture.cloudflareaccess.com',audience='a'.repeat(64);
 function fixtures(){
  const {rows,games}=seasonReplay();
