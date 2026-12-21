@@ -17,7 +17,7 @@ export function reconcilePlayerScores(raw,snapshot){
   if(expected.size!==222)refuse('matchup coverage');
   const weeks=raw.allWeeklyResults?.weeklyResults;
   if(!Array.isArray(weeks))refuse('missing weekly results');
-  const matchKeys=new Set(),weekKeys=new Set(),teamWeeks=new Map(),playerWeeks=new Map();
+  const matchKeys=new Set(),weekKeys=new Set(),teamWeeks=new Map(),playerWeeks=new Map(),lineups=new Map();
   for(const w of weeks){
     const week=Number(w.week);
     if(!Number.isInteger(week)||week<1||week>17||weekKeys.has(week))refuse('invalid week');
@@ -48,9 +48,15 @@ export function reconcilePlayerScores(raw,snapshot){
           playerWeeks.set(k,{signature:v,score});
         }
         if(starterSum!==teamScore)refuse('starter total disagrees with recorded franchise score');
+        // Check the explicit submitted starter/nonstarter ID lists against the player rows.
+        for(const [field,status] of [['starters','starter'],['nonstarters','nonstarter']]){
+          if(typeof f[field]!=='string'||f[field].split(',').filter(Boolean).sort().join(',')!==entries.filter(e=>e[2]===status).map(e=>e[0]).sort().join(','))refuse('lineup membership disagreement');
+        }
         const teamKey=week+'|'+f.id,signature=JSON.stringify(entries.sort((x,y)=>x[0].localeCompare(y[0])));
         if(teamWeeks.has(teamKey)&&teamWeeks.get(teamKey)!==signature)refuse('conflicting repeated franchise-week player list');
         teamWeeks.set(teamKey,signature);
+        const lineup={week,franchiseId:f.id,points:teamScore/10,players:entries.map(([playerId,score,status])=>({playerId,points:score===null?null:score/10,status}))};
+        lineups.set(teamKey,lineup);
       }
     }
   }
@@ -64,7 +70,7 @@ export function reconcilePlayerScores(raw,snapshot){
   if(rows.length!==482||new Set(rows.map(p=>p.playerId)).size!==482||
     rows.filter(p=>p.scoredWeeks>0).length!==385||rows.reduce((n,p)=>n+p.scoredWeeks,0)!==3590)refuse('current roster score coverage');
   return Object.freeze({sourceCommit:SOURCE.commit,snapshotDate:SOURCE.snapshotDate,season:SOURCE.season,throughWeek:through,
-    uniquePlayerWeeks:playerWeeks.size,teamWeeks:teamWeeks.size,rows:Object.freeze(rows)});
+    uniquePlayerWeeks:playerWeeks.size,teamWeeks:teamWeeks.size,lineups:Object.freeze([...lineups.values()].sort((a,b)=>a.week-b.week||a.franchiseId.localeCompare(b.franchiseId))),rows:Object.freeze(rows)});
 }
 export function checkedPlayerScores(read,snapshot){
   const bytes=read();

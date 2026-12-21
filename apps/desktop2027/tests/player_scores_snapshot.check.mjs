@@ -22,8 +22,8 @@ function fixture(){
       }
     }
     return {week:String(week),matchup:matchups.filter(g=>g.week===week).map(g=>({regularSeason:'1',franchise:[
-      {id:g.franchiseA,score:g.pointsA.toFixed(1),result:g.resultA,player:structuredClone(byTeam.get(g.franchiseA))},
-      {id:g.franchiseB,score:g.pointsB.toFixed(1),result:g.resultB,player:structuredClone(byTeam.get(g.franchiseB))}
+      {id:g.franchiseA,score:g.pointsA.toFixed(1),result:g.resultA,starters:byTeam.get(g.franchiseA).filter(p=>p.status==='starter').map(p=>p.id).join(','),nonstarters:byTeam.get(g.franchiseA).filter(p=>p.status==='nonstarter').map(p=>p.id).join(','),player:structuredClone(byTeam.get(g.franchiseA))},
+      {id:g.franchiseB,score:g.pointsB.toFixed(1),result:g.resultB,starters:byTeam.get(g.franchiseB).filter(p=>p.status==='starter').map(p=>p.id).join(','),nonstarters:byTeam.get(g.franchiseB).filter(p=>p.status==='nonstarter').map(p=>p.id).join(','),player:structuredClone(byTeam.get(g.franchiseB))}
     ]}))};
   });
   return [{allWeeklyResults:{weeklyResults}},{throughWeek:14,matchups,rosters:{rows:players}}];
@@ -33,6 +33,11 @@ test('score projection: exact coverage, deduplicates multiple opponents, separat
   assert.equal(result.rows.length,482);
   assert.equal(result.uniquePlayerWeeks,5010);
   assert.equal(result.teamWeeks,168);
+  assert.equal(result.lineups.length,168);
+  for(const lineup of result.lineups){
+    assert.equal(Math.round(lineup.players.filter(p=>p.status==='starter').reduce((sum,p)=>sum+(p.points??0),0)*10),Math.round(lineup.points*10));
+    assert.ok(lineup.players.every(p=>Object.keys(p).sort().join() === 'playerId,points,status'));
+  }
   assert.equal(result.rows.filter(p=>p.scoredWeeks>0).length,385);
   assert.equal(result.rows.reduce((n,p)=>n+p.scoredWeeks,0),3590);
   const missing=result.rows.find(p=>p.playerId==='386');
@@ -50,6 +55,7 @@ test('score projection: exact coverage, deduplicates multiple opponents, separat
 });
 test('score snapshot refuses changed team totals, missing rows, repeated player conflict, score mutation and digest',()=>{
   const mutations=[
+    r=>r.allWeeklyResults.weeklyResults[0].matchup[0].franchise[0].starters='99999',
     r=>r.allWeeklyResults.weeklyResults[0].matchup[0].franchise[0].score='9999.0',
     r=>r.allWeeklyResults.weeklyResults[0].matchup[0].franchise[0].player.pop(),
     r=>r.allWeeklyResults.weeklyResults[0].matchup[0].franchise[0].player[0].score='9999.0',

@@ -60,6 +60,6 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
     const commit=execFileSync('git',['rev-parse','HEAD'],{cwd:ROOT,encoding:'utf8'}).trim();
     const server=createLocalPreview(snapshot,{commit,reviewZip:process.env.UPS_IDENTITY_REVIEW_ZIP||null});
     server.on('error',e=>{console.error('Local preview:',e.message);process.exitCode=1;});
-    server.listen(8831,'127.0.0.1',()=>console.log('Verified standings: 60/60 fields, 48/48 summary checks; 222/222 regular-season matchups and 482/482 roster players reconciled; 5,010 unique player-week records checked; 482 contracts reconciled. Local only: http://127.0.0.1:8831/#/league (Ctrl-C to stop).'));
+    server.listen(8831,'127.0.0.1',()=>console.log('Verified standings: 60/60 fields, 48/48 summary checks; 222/222 regular-season matchups and 482/482 roster players reconciled; 5,010 unique player-week records checked; 482 contracts reconciled; 168 recorded lineups verified. Local only: http://127.0.0.1:8831/#/league (Ctrl-C to stop).'));
   }catch(e){console.error('Local standings preview refused:',e.message.split('\n')[0]);console.error('Check the pinned snapshot exists locally; no data was deployed.');process.exitCode=1;}
 }

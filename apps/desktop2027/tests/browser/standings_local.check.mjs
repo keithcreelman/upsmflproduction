@@ -12,6 +12,12 @@ test('Local standings, scores, rosters and player research: verified views, all 
     matchups:seasonReplay().games.map(g=>({week:g.week,franchiseA:g.a,franchiseB:g.b,pointsA:g.x,pointsB:g.y,resultA:g.x>g.y?'W':g.x<g.y?'L':'T',resultB:g.y>g.x?'W':g.y<g.x?'L':'T'})),
     rosters:{season:2026,week:15,snapshotDate:'2026-12-20',rosterCommit:'f'.repeat(40),assetsCommit:'e'.repeat(40),assetsAt:'2026-12-20T15:26:28Z',rows:seasonReplay().rows.flatMap((r,i)=>['ROSTER','INJURED_RESERVE','TAXI_SQUAD'].map((status,j)=>({franchiseId:r.id,playerId:String(i*3+j+1),name:'Sample Player '+i+' '+j,position:'QB',nflTeam:'NEP',rosterStatus:status})))}};
   snapshot.playerScores={season:2026,throughWeek:14,snapshotDate:'2026-12-20',sourceCommit:'f'.repeat(40),uniquePlayerWeeks:5010,teamWeeks:168,rows:snapshot.rosters.rows.map((p,i)=>({playerId:p.playerId,weeks:[i,0,...Array(12).fill(null)],scoredWeeks:2,points:i,ppg:i/2}))};
+  snapshot.playerScores.lineups=Array.from({length:14},(_,i)=>snapshot.rows.map(r=>{
+    const week=i+1,g=snapshot.matchups.find(g=>g.week===week&&(g.franchiseA===r.franchiseId||g.franchiseB===r.franchiseId));
+    const points=g.franchiseA===r.franchiseId?g.pointsA:g.pointsB;
+    const own=snapshot.rosters.rows.filter(p=>p.franchiseId===r.franchiseId);
+    return {week,franchiseId:r.franchiseId,points,players:[{playerId:own[0].playerId,points,status:'starter'},{playerId:'99999',points:null,status:'nonstarter'}]};
+  })).flat();
   snapshot.contracts={season:2026,snapshotDate:'2026-12-20',sourceCommit:'f'.repeat(40),irPercent:50,
     rows:snapshot.rosters.rows.map(p=>({...p,currentSalary:5000,remainingYears:1,term:1,contractStatus:'Vet-WW',tcv:5000,aavSegments:[5000],recordedGuarantee:null,salarySchedule:[5000,null,null],endSeason:2026})),
     summaries:snapshot.rows.map(r=>({franchiseId:r.franchiseId,capSetting:300000,reportedSalary:12000,reportedDifference:288000,operativeRoom:null,gross:[15000,0,0],subtotals:['ROSTER','INJURED_RESERVE','TAXI_SQUAD'].map(status=>({status,amounts:[5000,0,0]}))}))};
@@ -95,6 +101,20 @@ test('Local standings, scores, rosters and player research: verified views, all 
       assert.ok(await panel.getByText('Not verified',{exact:true}).isVisible());
       assert.deepEqual(await runAxe(page,tools.axeSource),[]);
       await page.getByRole('button',{name:'Contract Actions',exact:true}).click();
+      assert.equal(await panel.count(),0);
+      await page.goto(base+'/#/game-day');
+      await panel.getByRole('heading',{name:'My Matchups · Verified read-only'}).waitFor();
+      assert.equal(await panel.getByRole('combobox',{name:'Week'}).locator('option').count(),14);
+      await panel.getByRole('combobox',{name:'Week'}).selectOption('2');
+      assert.ok(await panel.getByRole('combobox',{name:'Compare lineups against'}).locator('option').count()>=1);
+      assert.ok(await panel.getByText('Not recorded',{exact:true}).first().isVisible());
+      assert.deepEqual(await runAxe(page,tools.axeSource),[]);
+      await page.getByRole('button',{name:'Scoreboard',exact:true}).click();
+      assert.equal(await panel.locator('tbody tr').count(),12);
+      await page.getByRole('button',{name:'Lineup',exact:true}).click();
+      assert.equal(await panel.locator('tbody tr').count(),2);
+      assert.deepEqual(await runAxe(page,tools.axeSource),[]);
+      await page.getByRole('button',{name:'Lineup rehearsal',exact:true}).click();
       assert.equal(await panel.count(),0);
       assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
       await page.close();

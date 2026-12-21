@@ -1,3 +1,5 @@
+import {LOCAL_STANDINGS} from '../data/standings_local.js';
+import {VerifiedGameDay} from '../components/standings/game_day_verified.js';
 import {h} from '../lib/dom.js';
 import {defineScreen} from '../core/tier.js';
 import {PageTitle,Note} from './shared.js';
@@ -8,14 +10,16 @@ import {openDialog} from '../components/dialog/dialog.js';
 import {dateTimeLabel,orNotAvailable} from '../format/index.js';
 import {franchiseById} from '../data/sim_franchises.js';
 import {gameModel,lineupRows,availablePlayers,projection} from '../data/sim_game_day.js';
-const sections=['My Matchups','Lineup','Scoreboard','Playoffs'];
+const sampleSections=['My Matchups','Lineup','Scoreboard','Playoffs'];
 const views=new Map(), drafts=new Map();
 const fmt=n=>orNotAvailable(n,v=>v.toFixed(1));
 const player=p=>p?h('span',null,PlayerCell({name:p.name,pos:p.pos,team:p.team}),p.injury?h('small',{class:'state sample'},p.injury):null):'Empty slot';
 const lock=p=>p?h('span',null,h('span',{class:'state '+(p.locked?'replay':'confirmed')},p.locked?'Locked':'Unlocked'),h('small',{class:'muted gd-block'},dateTimeLabel(p.kickoff))):'Not set';
 export const gameDayScreen=defineScreen({id:'game-day',title:'Game Day',destination:'Game Day',tier: 'simulated',render:({franchise,scenario})=>{
+ const local=Boolean(LOCAL_STANDINGS?.playerScores?.lineups),sections=local?[...sampleSections,'Lineup rehearsal']:sampleSections;
+ let selectedWeek=LOCAL_STANDINGS?.throughWeek;
  const model=gameModel(franchise.id,scenario.id),key=franchise.id+':'+scenario.id;
- let active=views.get(franchise.id)||sections[0],changes=drafts.get(key)||{}, filter='All', scoreboardView='All teams';
+ let active=sections.includes(views.get(franchise.id))?views.get(franchise.id):sections[0],changes=drafts.get(key)||{}, filter='All', scoreboardView='All teams';
  const body=h('section',{class:'fo-panel',id:'gd-body','aria-labelledby':'gd-heading'});
  const tabs=sections.map(name=>h('button',{type:'button',class:'ubtn','aria-current':name===active?'page':null,on:{click:()=>navigate(name)}},name));
  const title=h('h2',{id:'gd-heading',tabindex:'-1',class:'gd-section-heading'},active);
@@ -93,7 +97,10 @@ export const gameDayScreen=defineScreen({id:'game-day',title:'Game Day',destinat
  function draw(){
    title.textContent=active;
    body.replaceChildren(title);
-   if(active==='My Matchups'||active==='Lineup'){
+   if(local&&['My Matchups','Lineup','Scoreboard'].includes(active)){
+     body.append(VerifiedGameDay(LOCAL_STANDINGS,franchise.id,active,selectedWeek,week=>{selectedWeek=week;draw();body.querySelector('#gd-verified-week')?.focus();}));
+   }else if(active==='My Matchups'||active==='Lineup'||active==='Lineup rehearsal'){
+     if(local)body.append(Note('Simulated lineup rehearsal only. No historical or current lineup is edited.'));
      if(active==='My Matchups')body.append(h('div',{class:'gd-matches'},matchCards()));
      body.append(...lineup());
    }else if(active==='Scoreboard'){
@@ -101,5 +108,5 @@ export const gameDayScreen=defineScreen({id:'game-day',title:'Game Day',destinat
    }else body.append(Note('Playoff seeds, placement games and draft implications require the verified bracket. None is inferred from sample projections.'),h('a',{class:'ulink',href:'#/league'},'League › playoff picture'));
  }
  draw();
- return h('div',{class:'pg research-page gd-page'},PageTitle('Game Day',model.home.week+' · Sample'),h('nav',{class:'fo-nav','aria-label':'Game Day sections'},tabs),body);
+ return h('div',{class:'pg research-page gd-page'},PageTitle('Game Day',local?'Completed regular season · Local review':model.home.week+' · Sample'),h('nav',{class:'fo-nav','aria-label':'Game Day sections'},tabs),body);
 }});
