@@ -1,3 +1,5 @@
+import {LOCAL_STANDINGS} from '../data/standings_local.js';
+import {RecordedDraftPicks,RecordedDraftResults} from '../components/standings/draft_verified.js';
 import {h} from '../lib/dom.js';
 import {defineScreen} from '../core/tier.js';
 import {PageTitle,Note} from './shared.js';
@@ -9,7 +11,7 @@ import {ROOKIE_SCHEDULE} from '../format/index.js';
 import {openDialog} from '../components/dialog/dialog.js';
 import {franchiseById,SIM_FRANCHISES} from '../data/sim_franchises.js';
 import {DRAFT_YEAR,DRAFT_STATES,DRAFT_REASONS,ROUND_SIX,sampleProspects,makeMock,currentPick,draftStatus,selectMock,projectedPickCosts,contractForPick} from '../data/sim_rookie.js';
-const top=['Prepare','Draft Room','Results','History'],sub=['My picks','Prospects','My board','Mock draft'];
+const sampleTop=['Prepare','Draft Room','Results','History'],sub=['My picks','Prospects','My board','Mock draft'];
 const views=new Map(),boards=new Map(),mocks=new Map();
 const money=v=>Money({value:v});
 const range=r=>r?r.min===r.max?money(r.min):h('span',null,money(r.min),'–',money(r.max)):'Not applicable';
@@ -17,11 +19,13 @@ const status=s=>h('span',{class:'state '+(s==='Available'?'confirmed':s==='Restr
 const prospect=p=>PlayerCell({name:p.name,pos:p.pos,team:p.team});
 const facts=rows=>h('dl',{class:'ukv'},rows.flatMap(([k,v])=>[h('dt',null,k),h('dd',null,v)]));
 export const rookieDraftScreen=defineScreen({id:'rookie-draft',title:'Rookie Draft',destination:'Rookie Draft',tier: 'simulated',render:({franchise,scenario})=>{
+ const local=Boolean(LOCAL_STANDINGS?.draft),top=local?[...sampleTop,'Mock results']:sampleTop;
  const id=franchise.id,players=sampleProspects(),room=makeMock(id,{room:true});
  const prepModel=scenario.id==='draft'?room:makeMock(id);
  if(!boards.has(id))boards.set(id,{entries:[],queue:[]});
  const personal=boards.get(id);
  let [active,section]=views.get(id+':'+scenario.id)||(scenario.id==='draft'?['Draft Room','My picks']:['Prepare','My picks']);
+ if(!top.includes(active))active='Prepare';
  let round=scenario.id==='draft'?2:1,layout=innerWidth>=1200?'Grid':'By round',mine=false,boardFranchise=id,selectedFilter='All',query='',onlyAvailable=false;
  let mock=mocks.get(id)||null;
  const panel=h('section',{class:'fo-panel','aria-labelledby':'rd-heading'}),heading=h('h2',{id:'rd-heading',tabindex:'-1'});
@@ -106,7 +110,7 @@ export const rookieDraftScreen=defineScreen({id:'rookie-draft',title:'Rookie Dra
   panel.replaceChildren(heading);
   if(active==='Prepare'){
    panel.append(h('div',{class:'research-presets','aria-label':'Preparation views'},sub.map(s=>h('button',{type:'button',class:'ubtn sm','aria-pressed':String(section===s),on:{click:()=>navigate('Prepare',s)}},s))));
-   if(section==='My picks')panel.append(...picks());
+   if(section==='My picks')panel.append(...(local?[RecordedDraftPicks(LOCAL_STANDINGS.draft,id)]:picks()));
    else if(section==='Prospects')panel.append(...research(prepModel));
    else if(section==='My board')panel.append(...board(prepModel));
    else {
@@ -117,11 +121,15 @@ export const rookieDraftScreen=defineScreen({id:'rookie-draft',title:'Rookie Dra
   }else if(active==='Draft Room'){
    if(scenario.id!=='draft')panel.append(Note('The draft isn’t running. No official order or selection authority is available.'),Button({label:'Open mock draft',onClick:()=>navigate('Prepare','Mock draft')}));
    else panel.append(...draftBoard(room),h('div',{class:'rd-two rd-research'},h('div',null,h('h3',null,'Prospects'),...research(room,{live:true}),Note('Select stays disabled until server eligibility is available.')),queueRail(room)));
-  }else if(active==='Results'){
+  }else if(local&&active==='Results'){
+   panel.append(RecordedDraftResults(LOCAL_STANDINGS.draft,{viewingId:id}));
+  }else if(local&&active==='History'){
+   panel.append(RecordedDraftResults(LOCAL_STANDINGS.draft,{historical:true,viewingId:id}));
+  }else if(active==='Results'||active==='Mock results'){
    const m=mock||room;
    panel.append(Note(mock?'Mock results only · contracts not applied.':'Sample replay only · not official results.'),DataTable({caption:'Sample draft results',tableClass:'rd-results',rows:m.picks,columns:[{key:'slot',label:'Pick',id0:true},{key:'franchiseId',label:'Franchise',render:r=>FranchiseCell({franchise:franchiseById(r.franchiseId)})},{key:'playerId',label:'Player',render:r=>prospect(getPlayer(r.playerId))},{key:'status',label:'Selection',render:()=>status('Selected')},{key:'salary',label:'Projected annual salary',render:r=>money(contractForPick(r.slot).salary)},{key:'contract',label:'Contract application',render:()=> 'Not applied'}]}));
   }else panel.append(Note('Verified historical drafts are not available in this build. No historical picks or compensation records are invented.'));
  }
  draw();
- return h('div',{class:'pg research-page rd-page'},PageTitle('Rookie Draft',DRAFT_YEAR+' · Sample'),h('nav',{class:'fo-nav','aria-label':'Rookie Draft sections'},tabs),panel);
+ return h('div',{class:'pg research-page rd-page'},PageTitle('Rookie Draft',local?'Recorded picks and results · Local review':DRAFT_YEAR+' · Sample'),h('nav',{class:'fo-nav','aria-label':'Rookie Draft sections'},tabs),panel);
 }});

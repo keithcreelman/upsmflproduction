@@ -15,6 +15,7 @@ import { digestOf,sha256 } from './lib/dist_manifest.mjs';
 import { readTrackedSnapshot } from './lib/standings_snapshot.mjs';
 import {readTrackedRosters} from './lib/rosters_snapshot.mjs';
 import {readTrackedPlayerScores} from './lib/player_scores_snapshot.mjs';
+import {readTrackedDraft} from './lib/draft_snapshot.mjs';
 import {readTrackedMarket} from './lib/market_snapshot.mjs';
 import {readTrackedContracts} from "./lib/contracts_snapshot.mjs";
 
@@ -59,9 +60,10 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
     snapshot.playerScores=readTrackedPlayerScores(ROOT,snapshot);
     snapshot.contracts=readTrackedContracts(ROOT,snapshot);
     snapshot.market=readTrackedMarket(ROOT,snapshot);
+    snapshot.draft=readTrackedDraft(ROOT);
     const commit=execFileSync('git',['rev-parse','HEAD'],{cwd:ROOT,encoding:'utf8'}).trim();
     const server=createLocalPreview(snapshot,{commit,reviewZip:process.env.UPS_IDENTITY_REVIEW_ZIP||null});
     server.on('error',e=>{console.error('Local preview:',e.message);process.exitCode=1;});
-    server.listen(8831,'127.0.0.1',()=>console.log('Verified standings: 60/60 fields, 48/48 summary checks; 222/222 regular-season matchups and 482/482 roster players reconciled; 5,010 unique player-week records checked; 482 contracts reconciled; 168 recorded lineups verified; 1,839 free-agent records checked. Local only: http://127.0.0.1:8831/#/league (Ctrl-C to stop).'));
+    server.listen(8831,'127.0.0.1',()=>console.log('Verified standings: 60/60 fields, 48/48 summary checks; 222/222 regular-season matchups and 482/482 roster players reconciled; 5,010 unique player-week records checked; 482 contracts reconciled; 168 recorded lineups verified; 1,839 free-agent records checked; 60 future pick records and 72 matched draft selections. Local only: http://127.0.0.1:8831/#/league (Ctrl-C to stop).'));
   }catch(e){console.error('Local standings preview refused:',e.message.split('\n')[0]);console.error('Check the pinned snapshot exists locally; no data was deployed.');process.exitCode=1;}
 }

@@ -20,6 +20,9 @@ test('Local standings, scores, rosters and player research: verified views, all 
   })).flat();
   snapshot.market={snapshotDate:'2026-12-20',sourceCommit:'f'.repeat(40),throughWeek:14,identified:1,
     rows:Array.from({length:60},(_,i)=>({playerId:String(1000+i),name:i===0?'Sample Free Agent':null,position:i===0?'QB':null,nameSource:i===0?'Historical rookie draft':null,locked:i===0,scoredWeeks:i===0?1:0,ppg:i===0?7:null,recentWeeks:i===0?1:0,recentPPG:i===0?7:null}))};
+  snapshot.draft={snapshotDate:'2026-12-20',assetsCommit:'f'.repeat(40),sourceCommit:'f'.repeat(40),inventoryAt:'2026-12-20T15:26:28Z',olderAt:'2026-04-20T21:10:07Z',historyAt:'2026-06-02T13:19:44Z',verifiedSelections:72,olderMismatches:34,
+    inventory:snapshot.rows.flatMap(r=>Array.from({length:5},(_,i)=>({year:2027,round:i+1,originalFranchiseId:r.franchiseId,holderFranchiseId:r.franchiseId,olderRecordDiffers:false}))),
+    history:[2026,2025].flatMap(year=>Array.from({length:72},(_,i)=>({year,round:Math.floor(i/12)+1,slot:i%12+1,franchiseId:snapshot.rows[i%12].franchiseId,playerId:String(i+1),name:'Sample Draftee '+i,position:'QB'})))};
   snapshot.contracts={season:2026,snapshotDate:'2026-12-20',sourceCommit:'f'.repeat(40),irPercent:50,
     rows:snapshot.rosters.rows.map(p=>({...p,currentSalary:5000,remainingYears:1,term:1,contractStatus:'Vet-WW',tcv:5000,aavSegments:[5000],recordedGuarantee:null,salarySchedule:[5000,null,null],endSeason:2026})),
     summaries:snapshot.rows.map(r=>({franchiseId:r.franchiseId,capSetting:300000,reportedSalary:12000,reportedDifference:288000,operativeRoom:null,gross:[15000,0,0],subtotals:['ROSTER','INJURED_RESERVE','TAXI_SQUAD'].map(status=>({status,amounts:[5000,0,0]}))}))};
@@ -131,6 +134,26 @@ test('Local standings, scores, rosters and player research: verified views, all 
       await panel.getByRole('searchbox',{name:'Search player or MFL ID'}).fill('1000');
       assert.equal(await panel.locator('tbody tr').count(),1);
       await page.getByRole('button',{name:'Acquisition rehearsal',exact:true}).click();
+      assert.equal(await panel.count(),0);
+      await page.goto(base+'/#/front-office');
+      await page.getByRole('button',{name:'Draft Picks',exact:true}).click();
+      assert.equal(await panel.locator('tbody tr').count(),5);
+      await panel.getByRole('combobox',{name:'Recorded holder'}).selectOption('all');
+      assert.equal(await panel.locator('tbody tr').count(),60);
+      await panel.getByRole('combobox',{name:'Round',exact:true}).selectOption('1');
+      assert.equal(await panel.locator('tbody tr').count(),12);
+      assert.deepEqual(await runAxe(page,tools.axeSource),[]);
+      await page.goto(base+'/#/rookie-draft');
+      await page.getByRole('button',{name:'Prepare',exact:true}).click();
+      await page.getByRole('button',{name:'My picks',exact:true}).click();
+      assert.equal(await panel.locator('tbody tr').count(),5);
+      await page.getByRole('button',{name:'Results',exact:true}).click();
+      assert.equal(await panel.locator('tbody tr').count(),72);
+      await page.getByRole('button',{name:'History',exact:true}).click();
+      await panel.getByRole('combobox',{name:'Draft season'}).selectOption('2026');
+      assert.equal(await panel.locator('tbody tr').count(),72);
+      assert.deepEqual(await runAxe(page,tools.axeSource),[]);
+      await page.getByRole('button',{name:'Mock results',exact:true}).click();
       assert.equal(await panel.count(),0);
       assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
       await page.close();
