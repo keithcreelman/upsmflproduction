@@ -13,7 +13,9 @@ try{
  const git=(...a)=>execFileSync('git',a,{cwd:ROOT,stdio:['ignore','pipe','pipe'],maxBuffer:8*1024*1024});
  // Resolve a single immutable local remote-tracking head; never run git fetch.
  const tip=git('rev-parse','origin/main').toString().trim();
- const commits=paths.map(p=>git('log','-1','--format=%H',tip,'--',p).toString().trim());
+ // Git history pathspecs are relative to ROOT (the app folder) unless
+ // explicitly anchored at the repository root. Git show uses tree paths instead.
+ const commits=paths.map(p=>git('log','-1','--format=%H',tip,'--',':(top,literal)'+p).toString().trim());
  if(!commits[0]||new Set(commits).size!==1)throw Error('bundle missing or files last changed in different commits; capture atomicity unproven');
  const commit=commits[0],files=Object.fromEntries(paths.map((p,i)=>[BUNDLE_FILES[i],git('show',commit+':'+p)]));
  const receipt=inspectStandingsBundle({date,commit,files});
