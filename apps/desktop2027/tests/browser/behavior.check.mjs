@@ -580,6 +580,21 @@ test('Research visual evidence: Players and Statistics in all three themes', {sk
       await p.page.evaluate(()=>document.fonts.ready);
       await p.page.screenshot({path:path.join(EVIDENCE,`research-${route}-${theme}.png`),fullPage:true});
       assert.ok(await p.page.locator('.research-strip').count()>0);
+      const anchored=await p.page.locator('.fo-results .dt-scroll').evaluate(sc=>{
+        const row=sc.querySelector('tbody tr');
+        const cells=[...row.querySelectorAll('[data-column="compare"],[data-column="watch"],[data-column="pointsRank"],[data-column="ppgRank"],[data-column="name"]')];
+        const before=cells.map(c=>c.getBoundingClientRect().left);
+        sc.scrollLeft=160;
+        const after=cells.map(c=>c.getBoundingClientRect().left);
+        const moved=sc.scrollLeft;
+        sc.scrollLeft=0;
+        return {moved,stable:before.every((x,i)=>Math.abs(x-after[i])<2)};
+      });
+      assert.ok(anchored.moved>0 && anchored.stable,'compare, ranks and player remain anchored during horizontal scrolling');
+      if(route==='players'){
+        assert.ok(await p.page.getByRole('columnheader',{name:'Last 4 G · PPG'}).count());
+        assert.match(await p.page.locator('.fo-results').innerText(),/Not verified/);
+      } else assert.match(await p.page.locator('.fo-results thead').innerText(),/Over expectations/);
       await p.page.locator('.fo-results .fo-player').first().click();
       assert.ok(await p.page.locator('.player-sheet-layer').count());
       await p.page.screenshot({path:path.join(EVIDENCE,`research-${route}-profile-${theme}.png`),fullPage:true});
