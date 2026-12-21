@@ -1,4 +1,4 @@
-import {h} from '../lib/dom.js';
+import {h,append} from '../lib/dom.js';
 import {defineScreen} from '../core/tier.js';
 import {PageTitle,Note} from './shared.js';
 import {DataTable} from '../components/table/table.js';
@@ -51,7 +51,7 @@ export const auctionsScreen=defineScreen({id:'auctions',title:'Auctions',destina
   views.set(id,[event,active]);nav.forEach((b,i)=>tabs[i]===active?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));heading.textContent=active;const m=model();
   panel.replaceChildren(heading);
   if(active==='Prepare')panel.append(...prepare(m));
-  else if(active==='Room')panel.append(...room(m));
+  else if(active==='Room')append(panel,room(m));
   else if(active==='Results')panel.append(Note('Sample results only. No contracts applied.'),DataTable({caption:'Sample winning bids',rows:m.won,columns:[{key:'name',label:'Player',id0:true,render:player},{key:'leader',label:'Winner',render:r=>team(r.leader)},{key:'bid',label:'Winning bid',render:r=>money(r.bid)},{key:'status',label:'Outcome',render:()=>state('Won')},{key:'contract',label:'Contract',render:()=> 'Not applied'}]}));
   else panel.append(Note('Verified historical auction results are not available. No historical winners or amounts are invented.'));
  }
