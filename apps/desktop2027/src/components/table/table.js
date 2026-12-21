@@ -57,7 +57,11 @@ export function DataTable({ caption, region, columns, rows, sort, onSort, mineKe
           render();
           table.querySelector(`.dt-group-toggle[data-group="${CSS.escape(group)}"]`)?.focus();
         }}}, expanded?'Collapse':'Expand');
-        table.append(h('tbody', null, h('tr', {class:'dt-group'}, h('th', {scope:'rowgroup',colspan:columns.length}, group, ' · ', members.length, ' ', button)),
+        // An optional trailing summary starts at a named column. Remaining columns
+        // retain their normal alignment; other grouped tables keep a single spanning header.
+        const start=grouping.summaryFrom ? columns.findIndex(c=>c.key===grouping.summaryFrom) : -1;
+        const summaries=start>0 ? columns.slice(start).map(c=>h('td',{class:cellClass(c)+' dt-group-total'},grouping.summary(c,members))) : [];
+        table.append(h('tbody', null, h('tr', {class:'dt-group'}, h('th', {scope:'rowgroup',colspan:start>0?start:columns.length}, group, ' · ', members.length, ' ', button), summaries),
           expanded ? members.map(rowNode) : []));
       }
     } else table.append(h('tbody', null, ordered.map(rowNode)));
