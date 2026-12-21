@@ -38,3 +38,5 @@ import './hosted_snapshot.check.mjs';
 import './identity_family.check.mjs';
 
 import './deploy_hosted_snapshot.check.mjs';
+
+import './verify_hosted_snapshot.check.mjs';
