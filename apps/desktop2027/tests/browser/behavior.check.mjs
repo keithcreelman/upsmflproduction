@@ -560,6 +560,13 @@ test('Market: sample research, recent releases, local bid drafts, disabled trans
     try{
       const pg=p.page;
       assert.equal(await pg.locator('#market-panel tbody tr').count(),7);
+      assert.equal(await pg.locator('.market-summary > div').count(),4);
+      assert.equal(await pg.locator('.market-results thead th').count(),8,'paired G / PPG research columns');
+      assert.equal(await pg.locator('.market-legend > span').count(),8);
+      await pg.selectOption('#market-sort','recentGames');
+      const gameCounts=await pg.locator('.market-period').evaluateAll(cells=>cells.filter((_,i)=>i%2===0).map(c=>Number(c.querySelector('span').textContent)));
+      assert.deepEqual(gameCounts,[...gameCounts].sort((a,b)=>b-a));
+      assert.ok(await pg.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       await pg.getByRole('button',{name:'Recently released',exact:true}).first().click();
       assert.equal(await pg.locator('#market-panel tbody tr').count(),2);
       assert.match(await pg.locator('.market-results').innerText(),/Locked/);
@@ -608,6 +615,13 @@ test('Market visual evidence across themes and sample first-come window', {skip}
     try{
       const pg=p.page;
       await pg.evaluate(()=>document.fonts.ready);
+      const layout=await pg.evaluate(()=>{
+        const panels=[...document.querySelectorAll('.market-summary > div')].map(e=>e.getBoundingClientRect());
+        const sidebar=document.querySelector('.market-side').getBoundingClientRect();
+        const results=document.querySelector('.market-results').getBoundingClientRect();
+        return {oneStrip:panels.every(r=>r.top===panels[0].top),sideBySide:sidebar.right<=results.left,overflow:document.documentElement.scrollWidth>innerWidth};
+      });
+      assert.deepEqual(layout,{oneStrip:true,sideBySide:true,overflow:false});
       await pg.screenshot({path:path.join(EVIDENCE,`market-free-agents-${theme}.png`),fullPage:true});
       await pg.getByText('Test controls',{exact:true}).click();
       await pg.selectOption('#market-window','first-come');
