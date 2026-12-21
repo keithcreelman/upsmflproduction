@@ -32,7 +32,14 @@ export const settingsScreen = defineScreen({ id: 'settings', title: 'Settings', 
   const { state, actions } = ctx;
   const seg = (key, label, list) => h('div', { class: 'srow' }, h('span', { class: 'slabel', id: `s-${key}` }, label), Segmented({ name: key, label, options: list, value: state.prefs[key], onChange: (v) => actions.setPrefs({ [key]: v }) }));
   const local = actions.localKeys();
-  return Page(PageTitle('Settings', 'Kept on this device only'),
+  const sections = [['set-appearance','Appearance'],['set-alerts','Alerts'],['set-sim','Simulation'],['set-privacy','Privacy and data'],['set-local','On this device']];
+  const jump = id => {
+    const title = document.getElementById(id)?.querySelector('h2');
+    if (title) { title.tabIndex = -1; title.focus(); title.scrollIntoView({block:'start'}); }
+  };
+  return h('div',{class:'pg research-page ut-page ut-settings'},PageTitle('Settings', 'Kept on this device only'),
+    h('div',{class:'ut-split ut-settings-layout'},h('nav',{class:'ut-rail','aria-label':'Settings sections'},sections.map(([id,label])=>Button({label,onClick:()=>jump(id)}))),
+    h('div',{class:'ut-settings-content'},
     Card({ id: 'set-appearance', title: 'Appearance', children: [seg('theme', 'Theme', THEMES), seg('pos', 'Position colors', POS_STYLES), seg('density', 'Density', DENSITIES), seg('motion', 'Motion', MOTIONS),
       Note('Match my device follows your device between Dark and Light. High Contrast is chosen here and stays until you change it.')] }),
     Card({ id: 'set-alerts', title: 'Alerts', children: [Note('Required actions cannot be turned off. These optional updates can.'),
@@ -45,7 +52,7 @@ export const settingsScreen = defineScreen({ id: 'settings', title: 'Settings', 
     Card({ id: 'set-privacy', title: 'Privacy and data', children: [Note('Review designed protections and sample access history.'), h('a',{class:'ulink',href:'#/settings-privacy'},'Open Privacy and data')] }),
     Card({ id: 'set-local', title: 'Work kept on this device', children: [local.length ? h('ul', { class: 'ulist' }, local.map((k) => h('li', null, h('span', null, k)))) : Note('Nothing is stored yet.'),
       Note('Preferences, Home layout, dismissed updates, sample watchlists, saved Statistics filters, report drafts and saved reports live in this browser only. Clearing the browser removes them.'),
-      Button({ label: 'Clear everything kept here', onClick: () => actions.clearAllLocal() })] }));
+      Button({ label: 'Clear everything kept here', onClick: () => actions.clearAllLocal() })] }), h('aside',{class:'ut-context ut-settings-context'},h('h2',null,'Session and data'),Note('These settings apply only in this browser. No league account is connected.'),h('a',{class:'ulink',href:'#/build'},'About this build')))));
 } });
 
 export const reportsScreen = defineScreen({ id: 'reports', title: 'My reports', tier: 'simulated', render(ctx) {
