@@ -676,3 +676,26 @@ test('Auctions: proxy uncertainty blocks resubmission and recovers via status',{
   assert.deepEqual(p.errors,[]);
  }finally{await p.close();}
 });
+
+test('League: independent rank columns, franchise preview, report search and in-site reading',{skip},async()=>{
+ const p=await openPage(browser,{route:'league',scenario:'quiet'});
+ try{
+  const standings=p.page.getByRole('region',{name:'Sample championship standings'});
+  assert.equal(await standings.locator('tbody tr').count(),6);
+  await p.page.getByLabel('Optional columns').check();
+  assert.equal(await standings.getByRole('columnheader',{name:'Total points against'}).count(),1);
+  await standings.locator('tbody button').first().click();
+  assert.match(await p.page.getByRole('dialog').innerText(),/Owner name and tenure/);
+  await p.page.keyboard.press('Escape');
+  await p.page.getByRole('button',{name:'History',exact:true}).click();
+  await p.page.getByRole('button',{name:'Reports Library',exact:true}).click();
+  await p.page.getByRole('searchbox',{name:'Search Reports Library'}).fill('Stat Corrections');
+  const report=p.page.getByRole('region',{name:'Reports Library'});
+  assert.equal(await report.locator('tbody tr').count(),1);
+  assert.match(await report.innerText(),/Statistics & Methods/);
+  await p.page.evaluate(()=>location.hash='#/ups-center');
+  await p.page.getByRole('button',{name:'Read sample issue',exact:true}).click();
+  assert.match(await p.page.locator('#center-heading').locator('..').innerText(),/not published/);
+  assert.deepEqual(p.errors,[]);
+ }finally{await p.close();}
+});
