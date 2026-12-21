@@ -9,7 +9,7 @@
 //   utilities: [{ id, label, fold }]  routes: #/<id>
 //   franchise: { id, name }           the franchise being viewed (simulated in F0)
 //   alerts: { state: 'pending'|'unchecked'|'none'|'count', n, show, label }       from headerCount()
-//   commissioner: null | { n }        F0 never passes this: no verified commissioner session exists (XA-13, UA2)
+//   commissioner: null | { n }        Only explicit simulated rehearsal passes {n, simulated:true}; no verified commissioner session exists
 //   handlers: { onSearch, onAlerts, onMore, onAccount, onCommissioner }  receive the clicked button as the opener
 // States: signed-in view (simulated), alerts pending / count / unchecked / none, folded (any step), two-row, zoom-wrap.
 import { h } from '../../lib/dom.js';
@@ -44,8 +44,9 @@ export function Header({ destinations, current, markers = {}, utilities = [], fr
   hdr.append(h('button', { type: 'button', class: `ush-acct${acctOpen ? ' is-on' : ''}`, 'aria-expanded': String(acctOpen), dataset: { key: 'acct' }, on: { click: (e) => handlers.onAccount && handlers.onAccount(e.currentTarget) } },
     h('span', { class: 'u-logo', 'aria-hidden': 'true' }, Identity({ franchise, slot: 'accountMark' })), h('span', { class: 'ush-fn', 'aria-hidden': 'true', title: franchise.name }, ' ', franchise.name), h('span', { class: 'sr-only' }, `${franchise.name}, account menu`), h('span', { 'aria-hidden': 'true' }, ' ', icon('chevron-down'))));
   if (commissioner) {
+    const label=commissioner.simulated?'Commissioner rehearsal':'Commissioner';
     const n = commissioner.n ? (commissioner.n > 99 ? '99+' : commissioner.n) : '';
-    hdr.append(h('button', { type: 'button', class: 'ush-cm', 'aria-label': `Commissioner${commissioner.n ? ', ' + n + ' items to handle' : ''}`, dataset: { key: 'cm' }, on: { click: (e) => handlers.onCommissioner && handlers.onCommissioner(e.currentTarget) } }, 'Commissioner', n ? h('span', { class: 'ush-cc', 'aria-hidden': 'true' }, ' ', n) : null));
+    hdr.append(h('button', { type: 'button', class: 'ush-cm', 'aria-label': `${label}${commissioner.n ? ', ' + n + ' items to handle' : ''}`, dataset: { key: 'cm' }, on: { click: (e) => handlers.onCommissioner && handlers.onCommissioner(e.currentTarget) } }, label, n ? h('span', { class: 'ush-cc', 'aria-hidden': 'true' }, ' ', n) : null));
   }
   return hdr;
 }
