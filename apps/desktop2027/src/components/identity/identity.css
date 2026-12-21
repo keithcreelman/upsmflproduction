@@ -9,7 +9,7 @@
 .u-ident-home-spotlight.u-init { width: var(--ups-initials-home-spotlight-box); height: var(--ups-initials-home-spotlight-box); font-size: var(--ups-initials-home-spotlight-font); font-family: var(--ups-initials-home-spotlight-family); }
 .u-ident-event-broadcast.u-init { width: var(--ups-initials-event-broadcast-box); height: var(--ups-initials-event-broadcast-box); font-size: var(--ups-initials-event-broadcast-font); font-family: var(--ups-initials-event-broadcast-family); }
 .u-ident.is-art.u-ident-header-logo, .u-ident.is-art.u-ident-account-mark { width: var(--ups-identity-header-logo-size); height: var(--ups-identity-header-logo-size); }
-.u-ident.is-art.u-ident-table-cell { height: var(--ups-identity-table-cell-height); min-width: var(--ups-identity-table-cell-min-width); }
+.u-ident.is-art.u-ident-table-cell { width:var(--ups-identity-table-cell-height); height: var(--ups-identity-table-cell-height); min-width: var(--ups-identity-table-cell-min-width); }
 .u-ident.is-art.u-ident-matchup-band { width: var(--ups-identity-matchup-band-size); height: var(--ups-identity-matchup-band-size); }
 .u-ident.is-art.u-ident-home-spotlight { width: var(--ups-identity-home-spotlight-size); height: var(--ups-identity-home-spotlight-size); }
 .u-ident.is-art.u-ident-event-broadcast { width: var(--ups-identity-event-broadcast-size); height: var(--ups-identity-event-broadcast-size); }
