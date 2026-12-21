@@ -35,6 +35,8 @@ import { marketScreen } from './screens/market.js';
 import { statisticsScreen } from './screens/statistics.js';
 import { playersScreen } from './screens/players.js';
 import { frontOfficeScreen } from './screens/front_office.js';
+import {LOCAL_STANDINGS} from './data/standings_local.js';
+import {LocalAlertsUnavailable} from './components/standings/home_verified.js';
 import { homeScreen } from './screens/home.js';
 import { settingsScreen, reportsScreen, phasesScreen, buildScreen, notFound, plannedScreen } from './screens/others.js';
 import { libraryScreen } from './screens/library.js';
@@ -56,6 +58,7 @@ let pop = null;
 function openers() { return { alerts: $('[data-key="alerts"]', els.bar), more: $('[data-key="more"]', els.bar), acct: $('[data-key="acct"]', els.bar), search: $('[data-key="search"]', els.bar) }; }
 
 function alertsNode(inPanel = true) {
+  if(LOCAL_STANDINGS)return h('div',{class:'upn',role:'dialog','aria-label':'Alerts'},LocalAlertsUnavailable(),Button({label:'Close',onClick:()=>pop.close(true)}));
   const view = S.alertsView();
   return AlertsPanel({ view, checkedAt: simAt(-2 * 60000), inPanel, onDismiss: S.dismissAlert, onConfigure: () => { pop.close(false); location.hash = '#/settings'; }, onRecheck: () => setTimeout(S.recheck, 300), onGo: () => pop.close(false) });
 }
@@ -127,13 +130,13 @@ const headerHandlers = {
   onCommissioner: () => { location.hash='#/commissioner'; },
 };
 function reportIssue(opener) {
-  openReport({ opener, areas: AREAS, getContext: () => captureContext({ route: location.hash || '#/home', area: (current.screen && current.screen.title) || 'Home', build: state.build.id, theme: effectiveTheme(state.prefs), viewport: { w: innerWidth, h: innerHeight }, tier: TIERS[current.screen ? current.screen.tier : 'simulated'].label, viewingAs: S.franchise(), scenario: S.scenario().label }) });
+  openReport({ opener, areas: AREAS, getContext: () => captureContext({ route: location.hash || '#/home', area: (current.screen && current.screen.title) || 'Home', build: state.build.id, theme: effectiveTheme(state.prefs), viewport: { w: innerWidth, h: innerHeight }, tier: LOCAL_STANDINGS?'Local snapshot review (mixed read-only and simulated)':TIERS[current.screen ? current.screen.tier : 'simulated'].label, viewingAs: S.franchise(), scenario: S.scenario().label }) });
 }
 
 function renderChrome() {
   const sc = S.scenario();
-  const markers = {}; for (const [k, v] of Object.entries(sc.markers)) markers[k] = v;
-  renderHeader(els.bar, { destinations: DESTINATIONS, current: current.screen ? current.screen.destination : 'Home', markers, utilities: UTILITIES, franchise: S.franchise(), alerts: S.alertsHeader(), commissioner: current.id==='commissioner'&&commissionerActive(S.franchise().id)?{n:commissionerItems(S.franchise().id).length,simulated:true}:null, handlers: headerHandlers,
+  const markers = {}; for (const [k, v] of Object.entries(LOCAL_STANDINGS?{}:sc.markers)) markers[k] = v;
+  renderHeader(els.bar, { destinations: DESTINATIONS, current: current.screen ? current.screen.destination : 'Home', markers, utilities: UTILITIES, franchise: S.franchise(), alerts: LOCAL_STANDINGS?{state:"unchecked",label:"Alerts, live checks not run"}:S.alertsHeader(), commissioner: current.id==='commissioner'&&commissionerActive(S.franchise().id)?{n:commissionerItems(S.franchise().id).length,simulated:true}:null, handlers: headerHandlers,
     alertsOpen: pop.isOpen('alerts'), moreOpen: pop.isOpen('more'), acctOpen: pop.isOpen('acct') });
   els.footer.replaceChildren(Footer({ build: state.build, messageCount: getMessages().length, onMessages: openMessages, onReport: reportIssue }));
 }
@@ -177,7 +180,7 @@ let lastSummary = null;
 S.subscribe(() => {
   render();
   const v = S.alertsView();
-  if (v && v.summary !== lastSummary + '') {
+  if (!LOCAL_STANDINGS && v && v.summary !== lastSummary + '') {
     const k = `alerts:${S.scenario().id}:${v.summary}:${v.required.length}`;
     const hc = headerCount(v);
     announce(k, hc.label.replace(/^Alerts, /, 'Alerts: '));

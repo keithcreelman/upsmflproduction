@@ -33,3 +33,4 @@ import './player_scores_snapshot.check.mjs';
 import './contracts_snapshot.check.mjs';
 import './market_snapshot.check.mjs';
 import './draft_snapshot.check.mjs';
+import './home_snapshot.check.mjs';

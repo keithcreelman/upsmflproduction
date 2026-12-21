@@ -1,3 +1,5 @@
+import {LOCAL_STANDINGS} from '../data/standings_local.js';
+import {recordedHomeModel,RecordedHomeSpotlight,RecordedHomeSnapshot,RecordedHomePulse,LocalAlertsUnavailable} from '../components/standings/home_verified.js';
 // Home (R02, approved structure; F0 shows it on SIMULATED data). Five sections in the approved order, reordered only by the editorial
 // lead rule and the owner's single pin. The first section is "Alerts" (NV1-T renamed Needs You; see OPEN_QUESTIONS OQ-1).
 import { h } from '../lib/dom.js';
@@ -87,23 +89,25 @@ export const homeScreen = defineScreen({
     const { state, actions } = ctx;
     const fx = homeFixtures(state.franchiseId);
     const sc = ctx.scenario;
-    const order = homeOrder({ lead: sc.lead, pinned: state.home.pinned });
+    const local=LOCAL_STANDINGS,model=local?recordedHomeModel(local,ctx.franchise.id):null;
+    const lead=local?null:sc.lead;
+    const order = homeOrder({ lead, pinned: state.home.pinned });
     const view = ctx.alertsView;
     const root = Page(
-      PageTitle('Home', null, h('span', { class: 'sub' }, Stamp({ kind: 'updated', when: SIM_NOW, source: 'Sample' }))),
-      ViewingAsBanner({ franchise: ctx.franchise, onChange: (e) => actions.pickFranchise(e.currentTarget) }),
-      h('div', { class: 'hcalendar' }, h('strong', null, sc.label), h('span', { class: 'muted' }, sc.blurb)),
-      h('div', { class: `hsections${state.home.pinned ? ' h-pinned' : ''}${leadRuleHolds(sc.lead) ? ' h-editorial-first' : ''}` }));
+      PageTitle('Home', null, h('span', { class: 'sub' }, local?'Snapshot '+local.snapshotDate+' (UTC date)':Stamp({ kind: 'updated', when: SIM_NOW, source: 'Sample' }))),
+      ViewingAsBanner({ franchise: ctx.franchise, recorded:!!local, onChange: (e) => actions.pickFranchise(e.currentTarget) }),
+      h('div', { class: 'hcalendar' }, h('strong', null, local?local.season+' · regular season through Week '+local.throughWeek:sc.label), h('span', { class: 'muted' }, local?'Recorded snapshot · not live':sc.blurb)),
+      h('div', { class: `hsections${state.home.pinned ? ' h-pinned' : ''}${leadRuleHolds(lead) ? ' h-editorial-first' : ''}` }));
     root.classList.add('home-page');
     const host = root.querySelector('.hsections');
-    const rest = { center: () => center(fx, leadRuleHolds(sc.lead)), snapshot: () => snapshot(ctx, fx), pulse: () => pulse(ctx, fx) };
+    const rest = local?{center:()=>[StatePanel({kind:'unavailable',title:'Current editorial issue not connected',body:'No verified UPS Center or Wire issue is loaded in this snapshot.'}),link('Open UPS Center sample','ups-center')],snapshot:()=>RecordedHomeSnapshot(model,local.season),pulse:()=>RecordedHomePulse(model)}:{ center: () => center(fx, leadRuleHolds(lead)), snapshot: () => snapshot(ctx, fx), pulse: () => pulse(ctx, fx) };
     for (const key of order) {
       if (key === 'alerts') {
         host.append(h('section', { class: 'hsec', id: 'home-alerts', 'aria-labelledby': 'home-alerts-h' }, h('h2', { id: 'home-alerts-h' }, 'Alerts'),
-          view?.summary === 'noalerts' ? h('p', { class: 'h-clear' }, h('strong', { class: 'h-clear-check' }, '✓ No alerts'), h('span', { class: 'muted cap' }, ' · all checks ran · ' + dateTimeLabel(simAt(-2 * 60000))))
+          local ? LocalAlertsUnavailable() : view?.summary === 'noalerts' ? h('p', { class: 'h-clear' }, h('strong', { class: 'h-clear-check' }, '✓ No alerts'), h('span', { class: 'muted cap' }, ' · all checks ran · ' + dateTimeLabel(simAt(-2 * 60000))))
           : view ? AlertsPanel({ view, checkedAt: simAt(-2 * 60000), inPanel: false, onDismiss: actions.dismiss, onConfigure: actions.configureAlerts, onRecheck: actions.recheck, onGo: () => {} })
                : StatePanel({ kind: 'loading', title: 'Checking…', body: 'Nothing is reported complete until every check finishes.' })));
-      } else if (key === 'spotlight') host.append(spotlight(ctx, fx));
+      } else if (key === 'spotlight') host.append(local?RecordedHomeSpotlight(model,ctx.franchise):spotlight(ctx, fx));
       else {
         const collapsed = state.home.collapsed.includes(key);
         const pinned = state.home.pinned === key;
@@ -113,11 +117,11 @@ export const homeScreen = defineScreen({
           children: rest[key]() }));
       }
     }
-    root.append(h('section', { class: 'hreview', 'aria-label': 'Test controls' }, h('div', { class: 'hsim' },
+    if(!local)root.append(h('section', { class: 'hreview', 'aria-label': 'Test controls' }, h('div', { class: 'hsim' },
         h('label', { for: 'sim-scn' }, 'Simulated scenario '),
         (() => { const s = h('select', { id: 'sim-scn', class: 'field', 'data-no-record': '', on: { change: (e) => actions.setScenario(e.target.value) } }, SCENARIOS.map((x) => h('option', { value: x.id }, x.label))); s.value = sc.id; return s; })(),
         h('span', { class: 'muted', id: 'sim-blurb' }, sc.blurb)),
-      h('p', { class: 'muted cap', id: 'home-order-note' }, `Order today: ${order.map((k) => ({ alerts: 'Alerts', spotlight: 'Spotlight', center: 'UPS Center', snapshot: 'My snapshot', pulse: 'League pulse' }[k])).join(' · ')}${leadRuleHolds(sc.lead) ? ' (the editorial lead rule holds)' : ''}${state.home.pinned ? ` (you pinned ${TITLES[state.home.pinned]})` : ''}`)));
+      h('p', { class: 'muted cap', id: 'home-order-note' }, `Order today: ${order.map((k) => ({ alerts: 'Alerts', spotlight: 'Spotlight', center: 'UPS Center', snapshot: 'My snapshot', pulse: 'League pulse' }[k])).join(' · ')}${leadRuleHolds(lead) ? ' (the editorial lead rule holds)' : ''}${state.home.pinned ? ` (you pinned ${TITLES[state.home.pinned]})` : ''}`)));
     root.append(h('p', { class: 'muted cap' }, 'Pin one section to sit under the spotlight; collapse the optional ones. Alerts and the spotlight cannot be hidden. ',
       h('button', { type: 'button', class: 'ubtn sm', 'data-fk': 'home-reset', on: { click: () => actions.resetHome() } }, 'Reset to the default layout')));
     return root;

@@ -3,11 +3,11 @@
 import { h } from '../../lib/dom.js';
 import { Identity } from '../identity/identity.js';
 
-export function ViewingAsBanner({ franchise, onChange }) {
+export function ViewingAsBanner({ franchise, onChange, recorded=false }) {
   return h('div', { class: 'uvab', role: 'region', 'aria-label': 'Viewing as' },
     Identity({ franchise, slot: 'accountMark' }),
     h('span', null, 'Viewing as ', h('b', null, franchise.name)),
-    h('span', { class: 'ro' }, 'Simulated franchise · read only'),
+    h('span', { class: 'ro' }, recorded?'Snapshot franchise · no owner sign-in':'Simulated franchise · read only'),
     h('span', { class: 'sp' }),
     onChange ? h('button', { type: 'button', class: 'ubtn sm', on: { click: onChange } }, 'Change franchise') : null);
 }

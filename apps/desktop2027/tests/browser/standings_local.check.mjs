@@ -155,6 +155,19 @@ test('Local standings, scores, rosters and player research: verified views, all 
       assert.deepEqual(await runAxe(page,tools.axeSource),[]);
       await page.getByRole('button',{name:'Mock results',exact:true}).click();
       assert.equal(await panel.count(),0);
+      await page.goto(base+'/#/home');
+      await page.getByRole('heading',{name:'My matchups · Week 14'}).waitFor();
+      assert.ok(await page.locator('#home-alerts').getByText('Live alerts not checked',{exact:true}).isVisible());
+      assert.ok(await page.locator('#home-snapshot').getByText('Operative cap room',{exact:true}).isVisible());
+      assert.ok(await page.locator('#home-snapshot').getByText('Not verified',{exact:true}).isVisible());
+      assert.ok(await page.locator('#home-snapshot').getByText('Recorded gross salary',{exact:true}).isVisible());
+      assert.equal(await page.locator('#spotlight .hmatch-opponent').count(),snapshot.matchups.filter(g=>g.week===14&&(g.franchiseA==='0001'||g.franchiseB==='0001')).length);
+      assert.equal(await page.locator('#sim-scn').count(),0);
+      assert.equal(await page.locator('#home-center').getByText('Current editorial issue not connected',{exact:true}).count(),1);
+      await page.getByRole('button',{name:'Alerts, live checks not run'}).click();
+      assert.ok(await page.getByRole('dialog',{name:'Alerts'}).getByText('Live alerts not checked',{exact:true}).isVisible());
+      await page.getByRole('dialog',{name:'Alerts'}).getByRole('button',{name:'Close'}).click();
+      assert.deepEqual(await runAxe(page,tools.axeSource),[]);
       assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
       await page.close();
     }
