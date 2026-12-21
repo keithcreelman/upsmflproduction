@@ -10,7 +10,7 @@ import { announce, releaseAnnouncement } from '../../core/announcer.js';
 import { icon } from '../icons.js';
 import { STATE } from '../../format/index.js';
 
-export function DataTable({ caption, region, columns, rows, sort, onSort, mineKey, foot, definitions, grouping }) {
+export function DataTable({ caption, region, columns, rows, sort, onSort, mineKey, foot, definitions, grouping, tableClass }) {
   const state = { sort: sort ? { ...sort } : null };
   const cellClass = (c) => [c.num ? 'num' : '', c.id ? 'id' : '', c.id0 ? 'id id0' : ''].join(' ').trim();
   const sorted = () => {
@@ -27,7 +27,7 @@ export function DataTable({ caption, region, columns, rows, sort, onSort, mineKe
       return (va < vb ? -1 : va > vb ? 1 : 0) * dir;
     });
   };
-  const table = h('table', { class: 'dt' });
+  const table = h('table', { class: 'dt'+(tableClass?' '+tableClass:'') });
   const live = h('span', { class: 'sr-only dt-sorted' });
   const sortText = () => (state.sort ? `Sorted by ${columns.find((c) => c.key === state.sort.key).label} (${state.sort.dir === 'desc' ? 'high to low' : 'low to high'})` : 'Not sorted');
   function render() {
@@ -35,7 +35,7 @@ export function DataTable({ caption, region, columns, rows, sort, onSort, mineKe
     table.append(h('caption', { class: 'sr-only' }, caption));
     table.append(h('thead', null, h('tr', null, columns.map((c) => {
       const s = state.sort && state.sort.key === c.key ? state.sort : null;
-      const th = h('th', { scope: 'col', class: cellClass(c), 'aria-sort': s ? (s.dir === 'desc' ? 'descending' : 'ascending') : null });
+      const th = h('th', { scope: 'col', class: cellClass(c), 'data-column':c.key, 'aria-sort': s ? (s.dir === 'desc' ? 'descending' : 'ascending') : null });
       if (c.sortable) {
         th.append(h('button', { type: 'button', class: 'sortbtn', dataset: { k: c.key }, on: { click: () => toggle(c) } }, c.label, s ? h('span', { class: 'ind', 'aria-hidden': 'true' }, icon(s.dir === 'desc' ? 'sort-desc' : 'sort-asc')) : null));
       } else th.append(c.label);
@@ -44,7 +44,7 @@ export function DataTable({ caption, region, columns, rows, sort, onSort, mineKe
     const rowNode = (r) => h('tr', { class: mineKey && mineKey(r) ? 'mine' : null }, columns.map((c) => {
       const v = c.render ? c.render(r) : r[c.key];
       const content = v == null || v === '' ? STATE.NOT_AVAILABLE : v;
-      return h(c.id0 ? 'th' : 'td', { scope: c.id0 ? 'row' : null, class: cellClass(c) }, content);
+      return h(c.id0 ? 'th' : 'td', { scope: c.id0 ? 'row' : null, class: cellClass(c), 'data-column':c.key }, content);
     }));
     const ordered = sorted();
     if (grouping) {
