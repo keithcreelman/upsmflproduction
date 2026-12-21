@@ -18,3 +18,5 @@ import './game_day.check.mjs';
 import './rookie_draft.check.mjs';
 
 import './auctions.check.mjs';
+
+import './league.check.mjs';
