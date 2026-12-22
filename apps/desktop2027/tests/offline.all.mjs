@@ -53,3 +53,4 @@ import './standings_redirect.check.mjs';
 import './observed_league_service.check.mjs';
 
 import './hosted_t2.check.mjs';
+import './calendar_center.check.mjs';

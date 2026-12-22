@@ -33,6 +33,10 @@ function sampleSnapshot(){
     upcoming:SIX.map(([franchiseA,franchiseB])=>({week:16,franchiseA,franchiseB}))};
   const playerOf=id=>snapshot.rosters.rows.find(p=>p.franchiseId===id).playerId;
   snapshot.injuries={snapshotDate:'2026-12-20',sourceCommit:'f'.repeat(40),rows:[{playerId:playerOf('0001'),status:'Questionable',detail:'Knee',expectedReturn:'Dec 27, 2026'},{playerId:playerOf('0008'),status:'IR',detail:null,expectedReturn:null}]};
+  const row=(season,key,basis,start=null,end=null,time=null)=>({season,key,basis,start,end,time});
+  snapshot.calendar={snapshotDate:'2026-12-20',rows:[row(2026,'expiredRookieAuction','recorded','2026-05-25','2026-05-29'),row(2026,'tradeDeadline','set','2026-11-25',null,'20:00'),row(2026,'playoffs2','set','2026-12-24'),row(2027,'rookieDraft','rule','2027-05-30'),row(2027,'freeAgentAuction','unset')]};
+  const issue=(week,rest={})=>({id:'2026-wk'+String(week).padStart(2,'0')+'-ups-center',kind:'weekly',week,playoffPreviewWeek:null,franchiseId:null,publishedOn:'2026-12-15',updatedOn:null,readMinutes:20,sections:['The Big Story','Elias'],sectionsWithheld:0,...rest});
+  snapshot.center={snapshotDate:'2026-12-20',issues:[issue(14,{playoffPreviewWeek:15}),issue(12,{sections:['Heat Check'],sectionsWithheld:1}),{...issue(1),id:'2026-team-0001',kind:'team',week:null,franchiseId:'0001'}]};
   return snapshot;
 }
 test('Local standings, scores, rosters and player research: verified views, all themes, sorting and no outside requests',{skip:!tools},async()=>{
@@ -203,7 +207,8 @@ test('Local standings, scores, rosters and player research: verified views, all 
         assert.ok(await own.locator('img').evaluate(async img=>{await img.decode();return img.naturalWidth>0;}));
       }
       assert.equal(await page.locator('#sim-scn').count(),0);
-      assert.equal(await page.locator('#home-center').getByText('Current editorial issue not connected',{exact:true}).count(),1);
+      assert.ok(await page.locator('#home-center').getByRole('heading',{name:'UPS Center: Week 14 · Week 15 Playoff Preview'}).isVisible());
+      assert.ok(await page.locator('.hcalendar').getByText('Next: Playoffs, round 2 · Week 16 begins · Thu, Dec 24, 2026',{exact:true}).isVisible());
       await page.getByRole('button',{name:'Alerts, live checks not run'}).click();
       assert.ok(await page.getByRole('dialog',{name:'Alerts'}).getByText('Live alerts not checked',{exact:true}).isVisible());
       await page.getByRole('dialog',{name:'Alerts'}).getByRole('button',{name:'Close'}).click();
@@ -252,4 +257,42 @@ test('T2 observed views use separate league rows, preserve T1 sources elsewhere 
    assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);await page.close();
   }
  }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
+});
+
+test('Calendar and UPS Center show recorded dates and issues, at desktop and phone width, all themes',{skip:!tools},async()=>{
+  const server=createLocalPreview(sampleSnapshot());
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const base='http://127.0.0.1:'+server.address().port;let browser;
+  try{
+    browser=await tools.pw.chromium.launch();
+    for(const theme of THEMES)for(const width of [1440,375]){
+      const page=await browser.newPage({viewport:{width,height:900}}),errors=[],outside=[];
+      page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(!r.url().startsWith(base))outside.push(r.url());});
+      const go=async route=>{await page.goto(base+'/#/'+route);await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);};
+      // True when the page scrolls sideways or any table text runs past its own cell into the next one.
+      const wide=()=>page.evaluate(()=>document.documentElement.scrollWidth>document.documentElement.clientWidth||[...document.querySelectorAll('table.dt-text')].some(t=>t.getBoundingClientRect().right>document.documentElement.clientWidth)||[...document.querySelectorAll('table.dt th, table.dt td')].some(c=>{const r=document.createRange();r.selectNodeContents(c);return r.getBoundingClientRect().right>c.getBoundingClientRect().right+1;}));
+      await go('calendar');
+      const table=name=>page.getByRole('table',{name});
+      assert.ok(await table('Coming up').getByText('Thu, Dec 24, 2026',{exact:true}).isVisible());
+      assert.ok(await table('Coming up').getByText('Expected by league rule',{exact:true}).isVisible());
+      assert.ok(await table('Not set yet').getByText('Free Agent Auction 2027',{exact:true}).isVisible());
+      assert.ok(await table('Already happened').getByText('Wed, Nov 25, 2026 · 8:00 PM ET',{exact:true}).isVisible());
+      assert.equal(await page.getByText('No verified event dates',{exact:false}).count(),0);
+      assert.deepEqual(await runAxe(page,tools.axeSource),[]);assert.equal(await wide(),false);
+      await go('ups-center');
+      assert.ok(await page.getByRole('heading',{name:'UPS Center: Week 14 · Week 15 Playoff Preview'}).isVisible());
+      assert.equal(await page.getByText('Sample editorial',{exact:false}).count(),0);
+      assert.deepEqual(await runAxe(page,tools.axeSource),[]);assert.equal(await wide(),false);
+      await page.getByRole('button',{name:'Weekly issues',exact:true}).click();
+      assert.ok(await page.getByText('No published issue for Week 13.',{exact:true}).isVisible());
+      await page.getByRole('button',{name:'Show sections for Week 12'}).click();
+      assert.equal(await page.getByRole('button',{name:'Show sections for Week 12'}).getAttribute('aria-pressed'),'true');
+      assert.ok(await page.getByText('1 more, title withheld',{exact:true}).isVisible());
+      assert.deepEqual(await runAxe(page,tools.axeSource),[]);assert.equal(await wide(),false);
+      await page.getByRole('button',{name:'Preseason previews',exact:true}).click();
+      assert.equal(await wide(),false);assert.ok(await page.getByRole('table',{name:'Published preseason previews'}).locator('.fname').first().isVisible());
+      assert.deepEqual(await runAxe(page,tools.axeSource),[]);
+      assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);await page.close();
+    }
+  }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
 });

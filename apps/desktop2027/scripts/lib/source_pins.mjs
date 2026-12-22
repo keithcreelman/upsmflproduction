@@ -17,7 +17,8 @@ export const PINS=deep({
   "draftResults": "d121f1dee058dfe5e1cac2cd5ad4d70ffb91bb2c9624f6bbe047c36be633981e",
   "salaries": "ffbafe1f931dcb4a3c15ec293eb1c9b7558d1bcebf7c64fb853139b536063a84",
   "league": "b534dfc88d1da3f8f2e63edb895c5566c28ae7bc391a96f0f229be080f1bc126",
-  "injuries": "db4b514dd9914dc39b53d0a42b97dbac943b9be75ab1c9f44e309886f8369c10"
+  "injuries": "db4b514dd9914dc39b53d0a42b97dbac943b9be75ab1c9f44e309886f8369c10",
+  "transactions": "c859a7eed1d47f36bf9c2ae61a6708d616b0f71d7f47603d9036c7f5efd71b0e"
  },
  "assets": {
   "commit": "749b71116c779c9b0c4a36614e206cf46cd699e1",
@@ -37,6 +38,13 @@ export const PINS=deep({
   "path": "site/rookies/rookie_future_picks.json",
   "blob": "8fd2a6a993f1cc01c5047d0bb6c5288da4747684",
   "generatedAt": "2026-04-20T21:10:07.161456+00:00"
+ },
+ "league": {
+  "events": "d584e3009327bad7d9fb2d7f9750cc69c8b4e69bef164a57e1d5b93cdb271184",
+  "correction": "f787ce44bcdb30ea19ae4ade7f2957d72fa36c51dda58b963c6645a3260e10c7",
+  "reminders": "2707b7044604a67ea39232e28228af61182afd789901003e8d8d0a0fba2ef684",
+  "rules": "d5b00daa7db6f294546123881dcac978e88bf40c8859da606ff74e22b99fd077",
+  "center": "6705f49f7c66c4fc53d426dc1a10a0ff963d59d470e7aef181caaeed0b926bcb"
  },
  "directory": {
   "path": "docs/wire/2026-wk07/build/players.json",

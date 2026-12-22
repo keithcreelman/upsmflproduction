@@ -297,3 +297,14 @@ export function snapshotDateLabel(value) {
   const month = m && ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(m[2]) - 1];
   return month ? month + ' ' + Number(m[3]) + ', ' + m[1] : 'Not available';
 }
+// '2026-12-24' -> 'Thu, Dec 24, 2026'.
+export function weekdayDateLabel(value) {
+  const label = snapshotDateLabel(value);
+  if (label === 'Not available') return label;
+  return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(value + 'T00:00:00Z').getUTCDay()] + ', ' + label;
+}
+// A clock time already recorded in Eastern Time: '20:00' -> '8:00 PM ET'.
+export function easternTimeLabel(value) {
+  const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(value || '');
+  return m ? (Number(m[1]) % 12 || 12) + ':' + m[2] + (Number(m[1]) < 12 ? ' AM' : ' PM') + ' ET' : 'Not available';
+}

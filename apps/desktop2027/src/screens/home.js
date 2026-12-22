@@ -20,6 +20,8 @@ import { SIM_FRANCHISES, franchiseById } from '../data/sim_franchises.js';
 import { SCENARIOS, homeFixtures, simAt, SIM_NOW } from '../data/sim_scenarios.js';
 import { homeOrder, leadRuleHolds } from './home_order.js';
 import { Page, PageTitle } from './shared.js';
+import { LatestIssue } from '../components/standings/center_verified.js';
+import { nextLeagueDate } from '../components/standings/calendar_verified.js';
 
 const TITLES = { center: 'UPS Center', snapshot: 'My snapshot', pulse: 'League pulse' };
 const link = (text, route) => h('a', { class: 'ulink', href: `#/${route}` }, text, ' ', icon('arrow-right'));
@@ -96,11 +98,11 @@ export const homeScreen = defineScreen({
     const root = Page(
       PageTitle('Home', null, h('span', { class: 'sub' }, local?'League data from '+snapshotDateLabel(local.snapshotDate):Stamp({ kind: 'updated', when: SIM_NOW, source: 'Sample' }))),
       ViewingAsBanner({ franchise: ctx.franchise, recorded:!!local, onChange: (e) => actions.pickFranchise(e.currentTarget) }),
-      h('div', { class: 'hcalendar' }, h('strong', null, local?local.season+(local.postseason?.upcoming.length?' · Week '+local.postseason.currentWeek+' · postseason':' · regular season through Week '+local.throughWeek):sc.label), h('span', { class: 'muted' }, local?'Recorded snapshot · not live':sc.blurb)),
+      h('div', { class: 'hcalendar' }, h('strong', null, local?local.season+(local.postseason?.upcoming.length?' · Week '+local.postseason.currentWeek+' · postseason':' · regular season through Week '+local.throughWeek):sc.label), h('span', { class: 'muted' }, local?(nextLeagueDate(local.calendar)?'Next: '+nextLeagueDate(local.calendar):'Recorded snapshot · not live'):sc.blurb)),
       h('div', { class: `hsections${state.home.pinned ? ' h-pinned' : ''}${leadRuleHolds(lead) ? ' h-editorial-first' : ''}` }));
     root.classList.add('home-page');
     const host = root.querySelector('.hsections');
-    const rest = local?{center:()=>[StatePanel({kind:'unavailable',title:'Current editorial issue not connected',body:'No verified UPS Center or Wire issue is loaded in this snapshot.'}),link('Open UPS Center sample','ups-center')],snapshot:()=>RecordedHomeSnapshot(model,local.season),pulse:()=>RecordedHomePulse(model)}:{ center: () => center(fx, leadRuleHolds(lead)), snapshot: () => snapshot(ctx, fx), pulse: () => pulse(ctx, fx) };
+    const rest = local?{center:()=>local.center?[LatestIssue(local.center,{actions:h('div',{class:'hreader-links'},link('Weekly issues','ups-center/archive'))})]:[StatePanel({kind:'unavailable',title:'Current editorial issue not connected',body:'No verified UPS Center or Wire issue is loaded in this snapshot.'}),link('Open UPS Center sample','ups-center')],snapshot:()=>RecordedHomeSnapshot(model,local.season),pulse:()=>RecordedHomePulse(model)}:{ center: () => center(fx, leadRuleHolds(lead)), snapshot: () => snapshot(ctx, fx), pulse: () => pulse(ctx, fx) };
     for (const key of order) {
       if (key === 'alerts') {
         host.append(h('section', { class: 'hsec', id: 'home-alerts', 'aria-labelledby': 'home-alerts-h' }, h('h2', { id: 'home-alerts-h' }, 'Alerts'),

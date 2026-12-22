@@ -4,6 +4,8 @@ import {LOCAL_STANDINGS} from '../data/standings_local.js';
 import {VerifiedStandings} from '../components/standings/standings_verified.js';
 import {VerifiedScores} from '../components/standings/scores_verified.js';
 import {VerifiedRosters} from '../components/standings/rosters_verified.js';
+import {VerifiedCalendar} from '../components/standings/calendar_verified.js';
+import {LatestIssue,IssueArchive,PreviewList} from '../components/standings/center_verified.js';
 import {defineScreen} from '../core/tier.js';
 import {PageTitle,Note} from './shared.js';
 import {DataTable} from '../components/table/table.js';
@@ -26,8 +28,8 @@ const views=new Map();
 const link=(label,route)=>h('a',{class:'ulink',href:'#/'+route},label);
 const sampleRecord=r=>record(r.w,r.l,r.t);
 const subnav=(items,selected,fn,label)=>h('div',{class:'research-presets',role:'group','aria-label':label},items.map(v=>h('button',{type:'button',class:'ubtn sm','aria-pressed':String(selected===v),on:{click:()=>fn(v)}},v)));
-function scheduleNotice(level='h3'){return h('div',{class:'rd-two'},h('div',null,h(level,null,'League calendar'),Note('No verified event dates are configured in this test build.'),h('ul',{class:'ulist'},['Rookie Draft','Expired Rookie Auction','Free Agent Auction','Trade deadline','Contract deadlines'].map(v=>h('li',null,h('span',null,v),h('small',null,'Not verified'))))),h('aside',{class:'rd-side'},h(level,null,'Calendar subscription'),Note('Calendar feeds, reminders and real deadlines require verified configuration.'),Button({label:'Subscribe',disabled:true})));}
-export const calendarScreen=defineScreen({id:'calendar',title:'Calendar',destination:null,tier: 'simulated',render:()=>h('div',{class:'pg research-page'},PageTitle('Calendar','Sample'),scheduleNotice('h2'),link('League','league'))});
+function scheduleNotice(level='h3'){if(LOCAL_STANDINGS?.calendar)return VerifiedCalendar(LOCAL_STANDINGS.calendar,level);return h('div',{class:'rd-two'},h('div',null,h(level,null,'League calendar'),Note('No verified event dates are configured in this test build.'),h('ul',{class:'ulist'},['Rookie Draft','Expired Rookie Auction','Free Agent Auction','Trade deadline','Contract deadlines'].map(v=>h('li',null,h('span',null,v),h('small',null,'Not verified'))))),h('aside',{class:'rd-side'},h(level,null,'Calendar subscription'),Note('Calendar feeds, reminders and real deadlines require verified configuration.'),Button({label:'Subscribe',disabled:true})));}
+export const calendarScreen=defineScreen({id:'calendar',title:'Calendar',destination:null,tier: 'simulated',render:()=>h('div',{class:'pg research-page'},PageTitle('Calendar',LOCAL_STANDINGS?.calendar?'League dates':'Sample'),scheduleNotice('h2'),link('League','league'))});
 export const leagueScreen=defineScreen({id:'league',title:'League',destination:'League',tier: 'simulated',render:({franchise})=>{
  const {rows,games}=seasonReplay(),id=franchise.id;
  let [active,sub]=views.get(id)||['Standings','Overall'],optional=false,week=WEEKS,query='',category='All',franchiseId=id,rosterStatus='all';
@@ -82,7 +84,15 @@ export const leagueScreen=defineScreen({id:'league',title:'League',destination:'
  else panel.append(scheduleNotice());}
  draw();return h('div',{class:'pg research-page lg-page'},PageTitle('League',LOCAL_STANDINGS?.observedLeague?'Observed standings and scores · mixed source dates':LOCAL_STANDINGS?'Snapshot review · other views simulated':SEASON+' · Sample completed-season replay'),Note(LOCAL_STANDINGS?.observedLeague?'Overall and Scores & Schedule use one reconciled MFL observation. Franchise rosters and other verified views retain their recorded snapshot dates; other views remain simulated.':LOCAL_STANDINGS?'Overall standings, Scores & Schedule and All franchises rosters use reconciled snapshots. Other League views remain fictional.':'Independent fictional replay of Weeks 1–14, not the Week 13 Home/Game Day rehearsal.'),h('nav',{class:'fo-nav','aria-label':'League sections'},nav),panel);
 }});
+function publishedCenter(center){
+ const views={'Latest issue':()=>LatestIssue(center),'Weekly issues':()=>IssueArchive(center),'Preseason previews':()=>PreviewList(center)};
+ let view=location.hash==='#/ups-center/archive'?'Weekly issues':'Latest issue';
+ const heading=h('h2',{id:'center-heading',tabindex:'-1'}),panel=h('section',{'aria-labelledby':'center-heading',class:'fo-panel'});
+ function draw(){heading.textContent=view;panel.replaceChildren(heading,subnav(Object.keys(views),view,v=>{view=v;draw();heading.focus();},'UPS Center views'),views[view]());}
+ draw();return h('div',{class:'pg research-page center-page'},PageTitle('UPS Center','Published issues'),panel);
+}
 export const upsCenterScreen=defineScreen({id:'ups-center',title:'UPS Center',destination:null,tier: 'simulated',render:({franchise})=>{
+ if(LOCAL_STANDINGS?.center)return publishedCenter(LOCAL_STANDINGS.center);
  const issue=sampleIssue(franchise.id);let section=location.hash==='#/ups-center/read'?'Read issue':location.hash==='#/ups-center/archive'?'Earlier issues':'Front page';
  const heading=h('h2',{id:'center-heading',tabindex:'-1'}),panel=h('section',{'aria-labelledby':'center-heading',class:'fo-panel'});
  const tabs=['Front page','Read issue','Earlier issues','UPS Wire coverage'];
