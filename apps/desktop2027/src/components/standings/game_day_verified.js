@@ -54,6 +54,6 @@ export function VerifiedGameDay(snapshot,id,area,selectedWeek,onWeek){
   Note(snapshot.season+' completed regular season · snapshot '+snapshot.snapshotDate+' (UTC date)'),
   h('div',{class:'fo-controls'},h('label',{for:'gd-verified-week'},'Week'),h('select',{id:'gd-verified-week',class:'field',on:{change:e=>onWeek(Number(e.target.value))}},Array.from({length:snapshot.throughWeek},(_,i)=>h('option',{value:i+1,selected:week===i+1},'Week '+(i+1))))),
   content,
-  Note('Historical starter and nonstarter lists, not current roster eligibility or slot order. Names, positions and NFL teams are from the current snapshot directory; other players retain their MFL IDs. Missing individual scores are not zero. No live scores, kickoffs, projections or playoff results are verified here.'),
+  Note('Historical starter and nonstarter lists, not current roster eligibility or slot order. Names, positions and NFL teams are from the current snapshot directory; other players retain their MFL IDs. Missing individual scores are not zero. No live scores, kickoffs or projections are shown here. Postseason results are in League › Scores & Schedule.'),
   h('details',null,h('summary',null,'Source and verification'),Note(stats.teamWeeks+' unique franchise-week lists; starter totals reconcile to recorded scores. Git revision '+stats.sourceCommit.slice(0,8)+'. Local read-only review.')));
 }

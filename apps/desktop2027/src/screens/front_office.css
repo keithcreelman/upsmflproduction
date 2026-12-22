@@ -24,7 +24,11 @@
 .fo-controls .fo-display { position:relative; max-width:100%; }
 .fo-display summary { cursor:pointer; }
 .fo-display-option { display:flex; align-items:center; gap:var(--ups-space-3); padding:var(--ups-space-3); background:var(--ups-color-surface-raised); }
-.fo-page .fo-results .fo-player { border:0; background:transparent; font-weight:var(--ups-weight-semibold); padding:0; height:auto; min-height:0; white-space:nowrap; }
+.fo-page .fo-results .fo-player { border:0; background:transparent; font-weight:var(--ups-weight-semibold); padding:0; height:auto; min-height:0; max-width:100%; white-space:nowrap; }
+/* A long name shortens inside its own column; it never runs into the next one. */
+.fo-page .fo-results .id0 .pc, .research-page .fo-results .id0 .pc { max-width:100%; }
+.fo-page .fo-results .id0 .pc .state, .research-page .fo-results .id0 .pc .state { overflow:hidden; text-overflow:ellipsis; flex:0 1 auto; }
+.fo-page .fo-results .id0 .pc .nm, .research-page .fo-results .id0 .pc .nm { flex:0 1 auto; min-width:0; }
 .fo-page .fo-results .fo-player:hover { text-decoration:underline; }
 .fo-page .fo-results table.dt th.id0 { text-align:left; }
 .fo-final-year { font-weight:var(--ups-weight-semibold); }

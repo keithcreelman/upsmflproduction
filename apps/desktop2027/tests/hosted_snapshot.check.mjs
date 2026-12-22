@@ -5,6 +5,7 @@ import path from 'node:path';
 import http from 'node:http';
 import {tmpdir} from 'node:os';
 import {APP} from './lib/files.mjs';
+import {PINS} from '../scripts/lib/source_pins.mjs';
 import {SOURCE} from '../scripts/lib/standings_snapshot.mjs';
 import {buildCandidate,verifyCandidate,validateProjection,candidateHeaders,DATA_PATH,validTestRecord,TIER,candidateServer} from '../scripts/lib/hosted_snapshot.mjs';
 import {evaluate} from '../scripts/deploy_private.mjs';
@@ -16,11 +17,14 @@ const sample=()=>({
  snapshotDate,season,throughWeek,sourceCommit,sourceCommitUtc:SOURCE.commitUtc,
  rows:repeat(12,{franchiseId:fid,wins:1,losses:0,ties:0,pointsFor:10,pointsAgainst:8}),
  matchups:repeat(222,{week:14,franchiseA:fid,franchiseB:'0002',pointsA:10,pointsB:8,resultA:'W',resultB:'L'}),
- rosters:{snapshotDate,season,week:15,rosterCommit:sourceCommit,assetsCommit:sourceCommit,assetsAt:SOURCE.commitUtc,rows:repeat(482,{franchiseId:fid,playerId:pid,name:'Sample Player',position:'QB',nflTeam:'NEP',rosterStatus:'ROSTER'})},
- playerScores:{snapshotDate,season,throughWeek,sourceCommit,uniquePlayerWeeks:5010,teamWeeks:168,rows:repeat(482,{playerId:pid,weeks:Array(14).fill(null),scoredWeeks:0,points:null,ppg:null}),lineups:repeat(168,{week:14,franchiseId:fid,points:10,players:[{playerId:pid,points:10,status:'starter'}]})},
- contracts:{snapshotDate,season,sourceCommit,irPercent:50,rows:repeat(482,{playerId:pid,franchiseId:fid,rosterStatus:'ROSTER',currentSalary:5000,remainingYears:1,term:1,contractStatus:'Vet-WW',tcv:5000,aavSegments:[5000],recordedGuarantee:null,guaranteeAmbiguous:false,explicitSchedule:false,salarySchedule:[5000,null,null],endSeason:2026}),summaries:repeat(12,{franchiseId:fid,reportedSalary:5000,capSetting:300000,reportedDifference:295000,subtotals:repeat(3,{status:'ROSTER',amounts:[5000,0,0]}),gross:[5000,0,0],operativeRoom:null})},
- market:{snapshotDate,sourceCommit,throughWeek,identified:0,rows:repeat(1839,{playerId:pid,name:null,position:null,nameSource:null,locked:false,scoredWeeks:0,ppg:null,recentWeeks:0,recentPPG:null})},
- draft:{inventory:repeat(60,{year:2027,round:1,originalFranchiseId:fid,holderFranchiseId:fid,olderRecordDiffers:false}),history:repeat(1007,{year:2026,round:1,slot:1,franchiseId:fid,playerId:pid,name:'Sample Player',position:'QB'}),snapshotDate,inventoryAt:SOURCE.commitUtc,olderAt:SOURCE.commitUtc,historyAt:SOURCE.commitUtc,sourceCommit,assetsCommit:sourceCommit,verifiedSelections:72,olderMismatches:34}
+ rosters:{snapshotDate,season,week:15,rosterCommit:sourceCommit,assetsCommit:sourceCommit,assetsAt:SOURCE.commitUtc,rows:repeat(PINS.totals.rostered,{franchiseId:fid,playerId:pid,name:'Sample Player',position:'QB',nflTeam:'NEP',rosterStatus:'ROSTER'})},
+ playerScores:{snapshotDate,season,throughWeek,sourceCommit,uniquePlayerWeeks:PINS.totals.playerWeeks,teamWeeks:168,rows:repeat(PINS.totals.rostered,{playerId:pid,weeks:Array(14).fill(null),scoredWeeks:0,points:null,ppg:null}),lineups:repeat(168,{week:14,franchiseId:fid,points:10,players:[{playerId:pid,points:10,status:'starter'}]})},
+ contracts:{snapshotDate,season,sourceCommit,irPercent:50,rows:repeat(PINS.totals.rostered,{playerId:pid,franchiseId:fid,rosterStatus:'ROSTER',currentSalary:5000,remainingYears:1,term:1,contractStatus:'Vet-WW',tcv:5000,aavSegments:[5000],recordedGuarantee:null,guaranteeAmbiguous:false,explicitSchedule:false,salarySchedule:[5000,null,null],endSeason:2026}),summaries:repeat(12,{franchiseId:fid,reportedSalary:5000,capSetting:300000,reportedDifference:295000,subtotals:repeat(3,{status:'ROSTER',amounts:[5000,0,0]}),gross:[5000,0,0],operativeRoom:null})},
+ market:{snapshotDate,sourceCommit,throughWeek,directoryAsOf:'2026-10-27',identified:0,rows:repeat(PINS.totals.free,{playerId:pid,name:null,position:null,nameSource:null,locked:false,scoredWeeks:0,ppg:null,recentWeeks:0,recentPPG:null})},
+ draft:{inventory:repeat(60,{year:2027,round:1,originalFranchiseId:fid,holderFranchiseId:fid,olderRecordDiffers:false}),history:repeat(PINS.totals.history,{year:2026,round:1,slot:1,franchiseId:fid,playerId:pid,name:'Sample Player',position:'QB'}),snapshotDate,inventoryAt:SOURCE.commitUtc,olderAt:SOURCE.commitUtc,historyAt:SOURCE.commitUtc,sourceCommit,assetsCommit:sourceCommit,verifiedSelections:72,olderMismatches:PINS.totals.olderDiffers},
+ postseason:{currentWeek:16,completed:repeat(4,{week:15,franchiseA:fid,franchiseB:'0002',pointsA:10,pointsB:8,resultA:'W',resultB:'L'}),upcoming:repeat(6,{week:16,franchiseA:fid,franchiseB:'0002'})},
+ injuries:{snapshotDate,sourceCommit,rows:[{playerId:pid,status:'IR',detail:'Knee',expectedReturn:null}]},
+ seeds:{throughWeek,pairingWeeksChecked:2,rows:repeat(12,{franchiseId:fid,seed:'H1',order:7,allPlayWins:1,allPlayLosses:0,allPlayTies:0})}
 });
 const commit='a'.repeat(40),tests={commit,artwork:'none',at:'2026-12-21T15:00:00Z',pass:384,fail:0,skipped:0,browser:true,rows:['offline tests','browser: axe, 3 themes, all states','browser: behavior','browser: WebKit phone emulation','browser: local standings preview'].map(label=>({label,pass:1,fail:0,skipped:0}))};
 const options={commit,tests};
@@ -28,7 +32,7 @@ function inTemp(fn){const dir=fs.mkdtempSync(path.join(tmpdir(),'ups-t1-test-'))
 
 test('hosted candidate rejects extra nested fields, unsafe scalar, missing coverage and unverified cap room',()=>{
  assert.ok(validateProjection(sample()));
- for(const mutate of [s=>s.rosters.rows[0].email='sample@example.invalid',s=>s.playerScores.lineups[0].players[0].owner='sample',s=>s.draft.history[0].name='sample@example.invalid',s=>s.market.rows[0].name={name:'sample'},s=>s.contracts.summaries[0].operativeRoom=10,s=>s.market.rows.pop()]){
+ for(const mutate of [s=>s.rosters.rows[0].email='sample@example.invalid',s=>s.playerScores.lineups[0].players[0].owner='sample',s=>s.draft.history[0].name='sample@example.invalid',s=>s.market.rows[0].name={name:'sample'},s=>s.contracts.summaries[0].operativeRoom=10,s=>s.market.rows.pop(),s=>s.injuries.rows[0].note='x',s=>s.seeds.rows.pop(),s=>s.postseason.upcoming[0].pointsA=1,s=>delete s.injuries]){
   const s=sample();mutate(s);assert.throws(()=>validateProjection(s),/refused/);
  }
 });

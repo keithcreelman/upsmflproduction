@@ -14,6 +14,10 @@ import {readTrackedPlayerScores} from './player_scores_snapshot.mjs';
 import {readTrackedContracts} from './contracts_snapshot.mjs';
 import {readTrackedMarket} from './market_snapshot.mjs';
 import {readTrackedDraft} from './draft_snapshot.mjs';
+import {readTrackedPostseason} from './postseason_snapshot.mjs';
+import {readTrackedInjuries} from './injuries_snapshot.mjs';
+import {readTrackedSeeds} from './seeds_snapshot.mjs';
+import {PINS} from './source_pins.mjs';
 import {SECRET_PATTERNS,NETWORK_CODE_PATTERNS} from '../deploy_private.mjs';
 
 export const TIER='hosted-snapshot-candidate';
@@ -30,32 +34,40 @@ const list=(v,n,fields,label)=>{
 // Exact keys at EVERY object level. Provenance, values and counts are in addition
 // independently reconstructed by the existing pinned Git blob readers below.
 export function validateProjection(s){
- obj(s,keys('snapshotDate season throughWeek sourceCommit sourceCommitUtc rows matchups rosters playerScores contracts market draft'),'root');
+ const T=PINS.totals;
+ obj(s,keys('snapshotDate season throughWeek sourceCommit sourceCommitUtc rows matchups rosters playerScores contracts market draft postseason injuries seeds'),'root');
  if(s.snapshotDate!==SOURCE.snapshotDate||s.season!==SOURCE.season||s.throughWeek!==SOURCE.throughWeek||s.sourceCommit!==SOURCE.commit||s.sourceCommitUtc!==SOURCE.commitUtc)refuse('snapshot provenance');
  list(s.rows,12,keys('franchiseId wins losses ties pointsFor pointsAgainst'),'standings');
  list(s.matchups,222,keys('week franchiseA franchiseB pointsA pointsB resultA resultB'),'matchups');
  obj(s.rosters,keys('snapshotDate season week rosterCommit assetsCommit assetsAt rows'),'rosters');
- list(s.rosters.rows,482,keys('franchiseId playerId name position nflTeam rosterStatus'),'roster rows');
+ list(s.rosters.rows,T.rostered,keys('franchiseId playerId name position nflTeam rosterStatus'),'roster rows');
  obj(s.playerScores,keys('sourceCommit snapshotDate season throughWeek uniquePlayerWeeks teamWeeks lineups rows'),'player scores');
- list(s.playerScores.rows,482,keys('playerId weeks scoredWeeks points ppg'),'player rows');
+ list(s.playerScores.rows,T.rostered,keys('playerId weeks scoredWeeks points ppg'),'player rows');
  list(s.playerScores.lineups,168,keys('week franchiseId points players'),'lineups');
  for(const row of s.playerScores.rows)if(!Array.isArray(row.weeks)||row.weeks.length!==14||row.weeks.some(x=>x!==null&&!Number.isFinite(x)))refuse('weekly score array');
  for(const row of s.playerScores.lineups)list(row.players,null,keys('playerId points status'),'lineup players');
- if(s.playerScores.uniquePlayerWeeks!==5010||s.playerScores.teamWeeks!==168)refuse('player coverage');
+ if(s.playerScores.uniquePlayerWeeks!==T.playerWeeks||s.playerScores.teamWeeks!==168)refuse('player coverage');
  obj(s.contracts,keys('season snapshotDate sourceCommit irPercent rows summaries'),'contracts');
- list(s.contracts.rows,482,keys('playerId franchiseId rosterStatus currentSalary remainingYears term contractStatus tcv aavSegments recordedGuarantee guaranteeAmbiguous explicitSchedule salarySchedule endSeason'),'contract rows');
+ list(s.contracts.rows,T.rostered,keys('playerId franchiseId rosterStatus currentSalary remainingYears term contractStatus tcv aavSegments recordedGuarantee guaranteeAmbiguous explicitSchedule salarySchedule endSeason'),'contract rows');
  list(s.contracts.summaries,12,keys('franchiseId reportedSalary capSetting reportedDifference subtotals gross operativeRoom'),'cap summaries');
  for(const row of s.contracts.rows)for(const k of ['aavSegments','salarySchedule'])if(!Array.isArray(row[k])||row[k].some(x=>x!==null&&!Number.isFinite(x)))refuse('contract numeric array');
  for(const row of s.contracts.summaries){
   list(row.subtotals,3,keys('status amounts'),'cap subtotals');
   if(row.operativeRoom!==null||![row.gross,...row.subtotals.map(x=>x.amounts)].every(a=>Array.isArray(a)&&a.length===3&&a.every(Number.isFinite)))refuse('cap values');
  }
- obj(s.market,keys('snapshotDate sourceCommit throughWeek rows identified'),'market');
- list(s.market.rows,1839,keys('playerId name position nameSource locked scoredWeeks ppg recentWeeks recentPPG'),'market rows');
+ obj(s.market,keys('snapshotDate sourceCommit throughWeek directoryAsOf rows identified'),'market');
+ list(s.market.rows,T.free,keys('playerId name position nameSource locked scoredWeeks ppg recentWeeks recentPPG'),'market rows');
  obj(s.draft,keys('inventory history snapshotDate inventoryAt olderAt historyAt sourceCommit assetsCommit verifiedSelections olderMismatches'),'draft');
  list(s.draft.inventory,60,keys('year round originalFranchiseId holderFranchiseId olderRecordDiffers'),'draft picks');
- list(s.draft.history,1007,keys('year round slot franchiseId playerId name position'),'draft history');
- if(s.draft.verifiedSelections!==72||s.draft.olderMismatches!==34)refuse('draft coverage');
+ list(s.draft.history,T.history,keys('year round slot franchiseId playerId name position'),'draft history');
+ if(s.draft.verifiedSelections!==72||s.draft.olderMismatches!==T.olderDiffers)refuse('draft coverage');
+ obj(s.postseason,keys('currentWeek completed upcoming'),'postseason');
+ list(s.postseason.completed,null,keys('week franchiseA franchiseB pointsA pointsB resultA resultB'),'postseason results');
+ list(s.postseason.upcoming,null,keys('week franchiseA franchiseB'),'postseason pairings');
+ obj(s.seeds,keys('throughWeek pairingWeeksChecked rows'),'seeds');
+ list(s.seeds.rows,12,keys('franchiseId seed order allPlayWins allPlayLosses allPlayTies'),'seed rows');
+ obj(s.injuries,keys('snapshotDate sourceCommit rows'),'injuries');
+ list(s.injuries.rows,null,keys('playerId status detail expectedReturn'),'injury rows');
  // No objects are permitted in scalar slots, even inside arrays. Reject email,
  // URL, control characters or markup in string values; never print the values.
  const scalar=(v)=>{
@@ -65,7 +77,7 @@ export function validateProjection(s){
  };
  // The schema above covers all deliberately nested objects. Reject object/array
  // substitution into every ordinary scalar field by checking allowed paths.
- const nested=new Set(['rows','matchups','rosters','playerScores','contracts','market','draft','lineups','players','weeks','summaries','subtotals','gross','amounts','aavSegments','salarySchedule','inventory','history']);
+ const nested=new Set(['rows','matchups','rosters','playerScores','contracts','market','draft','lineups','players','weeks','summaries','subtotals','gross','amounts','aavSegments','salarySchedule','inventory','history','postseason','completed','upcoming','injuries','seeds']);
  const check=(v)=>{
   if(Array.isArray(v)){for(const x of v)check(x);return;}
   if(v&&typeof v==='object'){for(const [k,x] of Object.entries(v)){if(x!==null&&typeof x==='object'&&!nested.has(k))refuse('nested scalar field');check(x);}return;}
@@ -80,6 +92,9 @@ export function readPinnedProjection(root){
  s.contracts=readTrackedContracts(root,s);
  s.market=readTrackedMarket(root,s);
  s.draft=readTrackedDraft(root);
+ s.postseason=readTrackedPostseason(root);
+ s.injuries=readTrackedInjuries(root,s);
+ s.seeds=readTrackedSeeds(root,s);
  return validateProjection(s);
 }
 export function candidateHeaders(){

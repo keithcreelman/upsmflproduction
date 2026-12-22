@@ -3,12 +3,13 @@ import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {SOURCE} from './standings_snapshot.mjs';
 import {ROSTER_SOURCE,reconcileRosters} from './rosters_snapshot.mjs';
-const pin=(name,sha256)=>({commit:SOURCE.commit,path:SOURCE.folder+'/'+name+'.json',sha256});
+import {PINS} from './source_pins.mjs';
+const pin=name=>({commit:SOURCE.commit,path:SOURCE.folder+'/'+name+'.json',sha256:PINS.digests[name]});
 export const CONTRACT_SOURCES=Object.freeze({
  rosters:ROSTER_SOURCE.roster,assets:ROSTER_SOURCE.assets,
- salaries:pin('salaries','df328013adedc13dd402a71a549daa0a149d71e40721a7d3d5def31f92c5a47a'),
- league:pin('league','30718d23d9e6e912c35c44799c1d14db77238d9d27be25e9111159fec2ace201'),
- leagueStandings:pin('leagueStandings',SOURCE.digests.leagueStandings)
+ salaries:pin('salaries'),
+ league:pin('league'),
+ leagueStandings:pin('leagueStandings')
 });
 const fail=why=>{throw Error('Contract snapshot refused: '+why);};
 const int=v=>{if(!/^\d+$/.test(String(v))||!Number.isSafeInteger(Number(v)))fail('invalid amount');return Number(v);};

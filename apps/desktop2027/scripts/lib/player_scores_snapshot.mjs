@@ -3,6 +3,7 @@
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {SOURCE} from './standings_snapshot.mjs';
+import {PINS} from './source_pins.mjs';
 const refuse=why=>{throw new Error('Player scores snapshot refused: '+why);};
 const pidOk=id=>typeof id==='string'&&/^\d{1,10}$/.test(id);
 function tenths(v){
@@ -10,7 +11,7 @@ function tenths(v){
   return Math.round(Number(v)*10);
 }
 function matchKey(week,a,b){return JSON.stringify([week,...[a,b].sort()]);}
-export function reconcilePlayerScores(raw,snapshot){
+export function reconcilePlayerScores(raw,snapshot,pins=PINS){
   const through=snapshot.throughWeek;
   if(through!==SOURCE.throughWeek||!Array.isArray(snapshot.matchups)||!Array.isArray(snapshot.rosters?.rows))refuse('missing verified standings or rosters');
   const expected=new Map(snapshot.matchups.map(m=>[matchKey(m.week,m.franchiseA,m.franchiseB),m]));
@@ -60,15 +61,15 @@ export function reconcilePlayerScores(raw,snapshot){
       }
     }
   }
-  if(matchKeys.size!==222||teamWeeks.size!==168||playerWeeks.size!==5010)refuse('incomplete player-week coverage');
+  if(matchKeys.size!==222||teamWeeks.size!==168||playerWeeks.size!==pins.totals.playerWeeks)refuse('incomplete player-week coverage');
   const rows=snapshot.rosters.rows.map(p=>{
     const scores=Array.from({length:through},(_,i)=>playerWeeks.get((i+1)+'|'+p.playerId)?.score??null);
     const available=scores.filter(s=>s!==null),total=available.reduce((a,b)=>a+b,0);
     return Object.freeze({playerId:p.playerId,weeks:Object.freeze(scores.map(s=>s===null?null:s/10)),scoredWeeks:available.length,
       points:available.length?total/10:null,ppg:available.length?total/10/available.length:null});
   });
-  if(rows.length!==482||new Set(rows.map(p=>p.playerId)).size!==482||
-    rows.filter(p=>p.scoredWeeks>0).length!==385||rows.reduce((n,p)=>n+p.scoredWeeks,0)!==3590)refuse('current roster score coverage');
+  if(rows.length!==pins.totals.rostered||new Set(rows.map(p=>p.playerId)).size!==pins.totals.rostered||
+    rows.filter(p=>p.scoredWeeks>0).length!==pins.totals.rosterScored||rows.reduce((n,p)=>n+p.scoredWeeks,0)!==pins.totals.rosterScoredWeeks)refuse('current roster score coverage');
   return Object.freeze({sourceCommit:SOURCE.commit,snapshotDate:SOURCE.snapshotDate,season:SOURCE.season,throughWeek:through,
     uniquePlayerWeeks:playerWeeks.size,teamWeeks:teamWeeks.size,lineups:Object.freeze([...lineups.values()].sort((a,b)=>a.week-b.week||a.franchiseId.localeCompare(b.franchiseId))),rows:Object.freeze(rows)});
 }

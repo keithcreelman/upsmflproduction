@@ -1,5 +1,16 @@
 # Desktop 2.0 — T2 read-only synchronization
 
+## Status 2026-12-22: PARKED (commissioner decision)
+The hourly refresh stays undeployed and unscheduled. Its reconciler covers the 2026 regular season only, which ended with Week 14, so it could never show anything new this season. `hosted-t2/` and its tests stay in the repository as a finished, unused prototype; nothing below is authorized to run.
+
+**What replaces it:** the daily MFL snapshot already committed to this repository. To move the site to a newer day:
+
+1. `git fetch origin main`
+2. `node apps/desktop2027/scripts/pin_snapshot.mjs YYYY-MM-DD` rewrites `scripts/lib/source_pins.mjs` (source revisions, hashes, expected totals) and runs every reconciler. If any source disagrees, it restores the previous pins and says why.
+3. Review the diff, commit, run `scripts/test_all.mjs`, then `scripts/build_hosted_snapshot.mjs`. Uploading a real-data build still needs approval of that exact build.
+
+The script reads local Git objects only: no MFL request, credential, database or upload.
+
 ## Starting point (2026-12-21)
 T1 actual-data snapshot accepted technically (see A4-T1-15); the private website remains at the December 20 snapshot. T2 is not permission to contact MFL, publish a new build, change the existing publisher, enable any scheduled job, or widen access. Production, Mobile, trade bot and commissioner write paths remain out of scope.
 

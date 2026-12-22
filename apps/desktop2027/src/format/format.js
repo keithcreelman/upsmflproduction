@@ -291,3 +291,9 @@ export function initialsOf(name) {
 }
 /** "1 action", "2 actions". */
 export function plural(n, one, many) { return `${n} ${n === 1 ? one : (many || one + 's')}`; }
+// '2026-12-22' -> 'Dec 22, 2026'. A calendar date with no time or zone; anything else reads as not available.
+export function snapshotDateLabel(value) {
+  const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(value || '');
+  const month = m && ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(m[2]) - 1];
+  return month ? month + ' ' + Number(m[3]) + ', ' + m[1] : 'Not available';
+}

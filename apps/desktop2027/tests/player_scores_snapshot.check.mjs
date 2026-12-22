@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {FIXTURE_PINS as P} from './lib/pins_fixture.mjs';
 import {seasonReplay} from '../src/data/sim_league.js';
 import {reconcilePlayerScores,checkedPlayerScores} from '../scripts/lib/player_scores_snapshot.mjs';
 
@@ -29,7 +30,7 @@ function fixture(){
   return [{allWeeklyResults:{weeklyResults}},{throughWeek:14,matchups,rosters:{rows:players}}];
 }
 test('score projection: exact coverage, deduplicates multiple opponents, separates missing, zero and negative',()=>{
-  const result=reconcilePlayerScores(...fixture());
+  const result=reconcilePlayerScores(...fixture(),P);
   assert.equal(result.rows.length,482);
   assert.equal(result.uniquePlayerWeeks,5010);
   assert.equal(result.teamWeeks,168);
@@ -62,6 +63,6 @@ test('score snapshot refuses changed team totals, missing rows, repeated player 
     r=>r.allWeeklyResults.weeklyResults[0].matchup[0].franchise[0].player[1].score='1.1',
     r=>r.allWeeklyResults.weeklyResults[0].matchup[0].franchise[0].player[1].score='not a number'
   ];
-  for(const mutate of mutations){const [r,s]=fixture();mutate(r);assert.throws(()=>reconcilePlayerScores(r,s),/refused/);}
+  for(const mutate of mutations){const [r,s]=fixture();mutate(r);assert.throws(()=>reconcilePlayerScores(r,s,P),/refused/);}
   assert.throws(()=>checkedPlayerScores(()=>Buffer.from('{}'),{}),/source digest mismatch/);
 });

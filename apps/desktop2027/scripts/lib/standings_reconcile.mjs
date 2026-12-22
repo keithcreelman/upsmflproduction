@@ -1,17 +1,10 @@
 // A4-T1-01/02: frozen regular-season sources only, no live reads, no private fields emitted.
 import { validateStandingsCandidate, compareStandingsCandidates } from './standings_candidate.mjs';
 import { SIM_FRANCHISES } from '../../src/data/sim_franchises.js';
-export const SOURCE = Object.freeze({
-  commit:'09eaf39d5220b7973b81faee8c07f7221401ab21',
-  commitUtc:'2026-12-20T15:11:12Z',
-  snapshotDate:'2026-12-20', season:2026, throughWeek:14,
-  folder:'data/mfl-snapshots/2026-12-20',
-  digests:Object.freeze({
-    leagueStandings:'8d792bfb7dfc8e2b926002c799fb2cf72563a044af53e8c1129ba90cee4c6a78',
-    schedule:'6629f402d55d12433aa6749ac8fb0df16e00ccd537cbc5c428d76633e1ce5b47',
-    weeklyResults:'be242e71f36a1640cb884b922db05ffe19657c421eb20a4afbd303ac8cee41b7'
-  })
-});
+import { PINS } from './source_pins.mjs';
+export const SOURCE = Object.freeze({commit:PINS.commit,commitUtc:PINS.commitUtc,snapshotDate:PINS.snapshotDate,season:PINS.season,
+  throughWeek:PINS.throughWeek,folder:PINS.folder,
+  digests:Object.freeze({leagueStandings:PINS.digests.leagueStandings,schedule:PINS.digests.schedule,weeklyResults:PINS.digests.weeklyResults})});
 const IDS=SIM_FRANCHISES.map(f=>f.id).sort();
 const refuse=(why)=>{throw new Error('Standings snapshot refused: '+why);};
 function count(v){if(typeof v!=='string'||!/^\d+$/.test(v)||!Number.isSafeInteger(Number(v)))refuse('invalid record');return Number(v);}
@@ -61,6 +54,19 @@ function derive(weeks,flagged){
   });
   return {rows,keys:[...matches].sort()};
 }
+// MFL's standings summary keeps the regular-season record but adds every completed postseason week to its points total.
+// Bye teams are listed beside the matchups. A completed week must score all 12 franchises once, so the expected total stays exact.
+function laterPoints(weeks){
+  const later=new Map(IDS.map(id=>[id,0]));
+  for(const week of weeks){
+    const n=count(week.week);
+    if(n<=SOURCE.throughWeek||n>=PINS.rosterWeek)continue;
+    const teams=[...(week.matchup||[]).flatMap(m=>m.franchise),...(week.franchise||[])];
+    if(teams.length!==IDS.length||new Set(teams.map(f=>f.id)).size!==IDS.length)refuse('incomplete postseason week');
+    for(const f of teams){if(!later.has(f.id))refuse('unknown postseason franchise');later.set(f.id,later.get(f.id)+tenths(f.score));}
+  }
+  return later;
+}
 export function reconcileSnapshot(raw){
   const a=derive(raw.schedule?.schedule?.weeklySchedule,false);
   const b=derive(raw.weeklyResults?.allWeeklyResults?.weeklyResults,true);
@@ -72,9 +78,10 @@ export function reconcileSnapshot(raw){
   if(!comparison.matched||comparison.comparedFields!==60)refuse('normalized exports disagree');
   const summary=raw.leagueStandings?.leagueStandings?.franchise;
   if(!Array.isArray(summary)||summary.length!==IDS.length||new Set(summary.map(f=>f.id)).size!==IDS.length)refuse('invalid standings summary coverage');
+  const later=laterPoints(raw.weeklyResults.allWeeklyResults.weeklyResults);
   for(const r of candidate.rows){
     const s=summary.find(f=>f.id===r.franchiseId);
-    if(!s||count(s.h2hw)!==r.wins||count(s.h2hl)!==r.losses||count(s.h2ht??'0')!==r.ties||tenths(s.pf)!==Math.round(r.pointsFor*10))
+    if(!s||count(s.h2hw)!==r.wins||count(s.h2hl)!==r.losses||count(s.h2ht??'0')!==r.ties||tenths(s.pf)!==Math.round(r.pointsFor*10)+later.get(r.franchiseId))
       refuse('standings summary disagrees');
   }
   // Emit only the already cross-checked normalized regular-season matchup values.

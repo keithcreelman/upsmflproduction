@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {FIXTURE_PINS as P} from './lib/pins_fixture.mjs';
 import {reconcileRosters,checkedRosters} from '../scripts/lib/rosters_snapshot.mjs';
 import {SIM_FRANCHISES} from '../src/data/sim_franchises.js';
 import {createLocalPreview} from '../scripts/preview_standings.mjs';
@@ -20,7 +21,7 @@ function fixture(){
   return [a,b];
 }
 test('roster parity: 482 players and statuses; only sanitized fields; source metadata separate',()=>{
-  const result=reconcileRosters(...fixture());
+  const result=reconcileRosters(...fixture(),P);
   assert.equal(result.rows.length,482);
   assert.equal(new Set(result.rows.map(p=>p.franchiseId)).size,12);
   assert.deepEqual(Object.keys(result.rows[0]),['franchiseId','playerId','name','position','nflTeam','rosterStatus']);
@@ -39,11 +40,11 @@ test('roster mismatch, duplicate, missing record, unknown status, wrong week and
     (a,b)=>a.rosters.franchise[0].player[0].status='OTHER',
     (a,b)=>a.rosters.franchise[0].week='16',
     (a,b)=>b.by_fid['0001'].players[0].display=''
-  ]){const [a,b]=fixture();mutate(a,b);assert.throws(()=>reconcileRosters(a,b),/refused/);}
+  ]){const [a,b]=fixture();mutate(a,b);assert.throws(()=>reconcileRosters(a,b,P),/refused/);}
   assert.throws(()=>checkedRosters(()=>Buffer.from('{}')),/source digest mismatch/);
 });
 test('local roster module only includes the reconciled projection, no deploy artifact',async()=>{
-  const server=createLocalPreview({rosters:reconcileRosters(...fixture())});
+  const server=createLocalPreview({rosters:reconcileRosters(...fixture(),P)});
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const get=path=>new Promise((resolve,reject)=>{
     const req=request({host:'127.0.0.1',port:server.address().port,path},res=>{

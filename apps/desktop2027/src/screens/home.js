@@ -14,7 +14,7 @@ import { Stamp } from '../components/stamp/stamp.js';
 import { CapFigure, Money } from '../components/money/money.js';
 import { Marker } from '../components/marker/marker.js';
 import { icon } from '../components/icons.js';
-import { countdown, dateTimeLabel, record, amountOrUnknown, moneyExact, STATE } from '../format/index.js';
+import { countdown, dateTimeLabel, record, amountOrUnknown, moneyExact, STATE, snapshotDateLabel } from '../format/index.js';
 import { urgencyOf } from '../core/urgency.js';
 import { SIM_FRANCHISES, franchiseById } from '../data/sim_franchises.js';
 import { SCENARIOS, homeFixtures, simAt, SIM_NOW } from '../data/sim_scenarios.js';
@@ -94,9 +94,9 @@ export const homeScreen = defineScreen({
     const order = homeOrder({ lead, pinned: state.home.pinned });
     const view = ctx.alertsView;
     const root = Page(
-      PageTitle('Home', null, h('span', { class: 'sub' }, local?'Snapshot '+local.snapshotDate+' (UTC date)':Stamp({ kind: 'updated', when: SIM_NOW, source: 'Sample' }))),
+      PageTitle('Home', null, h('span', { class: 'sub' }, local?'League data from '+snapshotDateLabel(local.snapshotDate):Stamp({ kind: 'updated', when: SIM_NOW, source: 'Sample' }))),
       ViewingAsBanner({ franchise: ctx.franchise, recorded:!!local, onChange: (e) => actions.pickFranchise(e.currentTarget) }),
-      h('div', { class: 'hcalendar' }, h('strong', null, local?local.season+' · regular season through Week '+local.throughWeek:sc.label), h('span', { class: 'muted' }, local?'Recorded snapshot · not live':sc.blurb)),
+      h('div', { class: 'hcalendar' }, h('strong', null, local?local.season+(local.postseason?.upcoming.length?' · Week '+local.postseason.currentWeek+' · postseason':' · regular season through Week '+local.throughWeek):sc.label), h('span', { class: 'muted' }, local?'Recorded snapshot · not live':sc.blurb)),
       h('div', { class: `hsections${state.home.pinned ? ' h-pinned' : ''}${leadRuleHolds(lead) ? ' h-editorial-first' : ''}` }));
     root.classList.add('home-page');
     const host = root.querySelector('.hsections');

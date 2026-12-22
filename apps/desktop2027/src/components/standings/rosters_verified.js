@@ -34,5 +34,5 @@ export function VerifiedRosters(snapshot,franchiseId,status,onChange){
     rows.length===0?Note('No players in this roster status.'):null,
     Note('Roster assignment and status agree across both exports. Names, positions and NFL team codes come from the franchise-assets snapshot; not live injury or lineup eligibility. Salaries, contract actions and cap figures are not included.'),
     h('details',null,h('summary',null,'Source and verification'),
-      Note('482 matched player IDs across 12 franchises. MFL roster revision '+snapshot.rosterCommit.slice(0,8)+'; franchise-assets revision '+snapshot.assetsCommit.slice(0,8)+' generated '+snapshot.assetsAt+'. Local snapshot only.')));
+      Note(snapshot.rows.length+' matched player IDs across 12 franchises. MFL roster revision '+snapshot.rosterCommit.slice(0,8)+'; franchise-assets revision '+snapshot.assetsCommit.slice(0,8)+' generated '+snapshot.assetsAt+'. Local snapshot only.')));
 }

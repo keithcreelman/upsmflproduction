@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {FIXTURE_PINS as P} from './lib/pins_fixture.mjs';
 import {reconcileDraft,checkedDraft} from '../scripts/lib/draft_snapshot.mjs';
 import {SIM_FRANCHISES} from '../src/data/sim_franchises.js';
 function fixture(){
@@ -22,7 +23,7 @@ function fixture(){
  return {assets:{by_fid,meta:{year:'2026',league_id:'74598',generated_at_utc:'2026-12-20T15:26:28.959982+00:00'}},older:{meta:{generated_at_utc:'2026-04-20T21:10:07.161456+00:00'},picks:old},history:{meta:{generated_at_utc:'2026-06-02T13:19:44.823507+00:00'},picks:history},results:{draftResults:{draftUnit:{unit:'LEAGUE',draftPick:results}}}};
 }
 test('draft inventory: exact pick coverage, stale discrepancies, and matched selections',()=>{
- const d=reconcileDraft(fixture());
+ const d=reconcileDraft(fixture(),P);
  assert.equal(d.inventory.length,60);assert.equal(d.inventory.filter(p=>p.olderRecordDiffers).length,34);
  assert.equal(d.verifiedSelections,72);assert.equal(d.history.length,1007);
  assert.equal(d.history.filter(p=>p.franchiseId===null).length,20);
@@ -31,7 +32,7 @@ test('draft inventory: exact pick coverage, stale discrepancies, and matched sel
 });
 test('draft refuses duplicate/missing asset, unknown original ID, mismatched historical result and changed digest',()=>{
  for(const mutate of [r=>r.assets.by_fid['0001'].future_picks.pop(),r=>r.assets.by_fid['0001'].future_picks[0].original_fid='9999',r=>r.results.draftResults.draftUnit.draftPick[0].player='99999',r=>r.history.picks[1].slot=r.history.picks[0].slot]){
-  const r=fixture();mutate(r);assert.throws(()=>reconcileDraft(r),/refused/);
+  const r=fixture();mutate(r);assert.throws(()=>reconcileDraft(r,P),/refused/);
  }
  assert.throws(()=>checkedDraft(()=>Buffer.from('{}')),/source digest mismatch/);
 });

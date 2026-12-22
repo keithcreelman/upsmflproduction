@@ -4,23 +4,24 @@ import {execFileSync} from 'node:child_process';
 import {SOURCE} from './standings_snapshot.mjs';
 import {ROSTER_SOURCE} from './rosters_snapshot.mjs';
 import {MARKET_SOURCES} from './market_snapshot.mjs';
+import {PINS} from './source_pins.mjs';
 import {SIM_FRANCHISES} from '../../src/data/sim_franchises.js';
 const IDS=SIM_FRANCHISES.map(f=>f.id).sort();
 export const DRAFT_SOURCES=Object.freeze({
  assets:ROSTER_SOURCE.assets,
- results:{commit:SOURCE.commit,path:SOURCE.folder+'/draftResults.json',sha256:'d121f1dee058dfe5e1cac2cd5ad4d70ffb91bb2c9624f6bbe047c36be633981e'},
+ results:{commit:SOURCE.commit,path:SOURCE.folder+'/draftResults.json',sha256:PINS.digests.draftResults},
  history:MARKET_SOURCES.history,
- older:{commit:SOURCE.commit,path:'site/rookies/rookie_future_picks.json',blob:'8fd2a6a993f1cc01c5047d0bb6c5288da4747684'}
+ older:{commit:SOURCE.commit,path:PINS.older.path,blob:PINS.older.blob}
 });
 const refuse=why=>{throw Error('Draft snapshot refused: '+why);};
 const key=(year,round,original)=>[year,round,original].join('|');
 const idOk=id=>typeof id==='string'&&/^\d{1,10}$/.test(id);
 const nameOk=name=>typeof name==='string'&&name.trim()===name&&name.length>0&&name.length<=120&&!/[\x00-\x1f\x7f]/.test(name);
 const official=(year,round,slot)=>key(year,round,slot);
-export function reconcileDraft(raw){
+export function reconcileDraft(raw,pins=PINS){
  const assets=raw.assets?.by_fid,meta=raw.assets?.meta,old=raw.older?.picks,history=raw.history?.picks,results=raw.results?.draftResults?.draftUnit;
- if(!assets||Object.keys(assets).sort().join()!==IDS.join()||meta?.year!=='2026'||meta.league_id!=='74598'||meta.generated_at_utc!=='2026-12-20T15:26:28.959982+00:00'||
- !Array.isArray(old)||old.length!==72||raw.older?.meta?.generated_at_utc!=='2026-04-20T21:10:07.161456+00:00'||!Array.isArray(history)||history.length!==1007||
+ if(!assets||Object.keys(assets).sort().join()!==IDS.join()||meta?.year!=='2026'||meta.league_id!=='74598'||meta.generated_at_utc!==pins.assets.generatedAt||
+ !Array.isArray(old)||old.length!==72||raw.older?.meta?.generated_at_utc!==pins.older.generatedAt||!Array.isArray(history)||history.length!==pins.totals.history||
  !Array.isArray(results?.draftPick)||results.draftPick.length!==72||results.unit!=='LEAGUE')refuse('source coverage');
  const oldByPick=new Map();
  for(const p of old){
@@ -38,7 +39,7 @@ export function reconcileDraft(raw){
    seen.add(k);inventory.push({year:2027,round:Number(p.round),originalFranchiseId:p.original_fid,holderFranchiseId:fid,olderRecordDiffers:oldByPick.get(k)!==fid});
   }
  }
- if(inventory.length!==60||inventory.filter(p=>p.olderRecordDiffers).length!==34)refuse('inventory or comparison totals');
+ if(inventory.length!==60||inventory.filter(p=>p.olderRecordDiffers).length!==pins.totals.olderDiffers)refuse('inventory or comparison totals');
  for(const id of IDS)for(let round=1;round<=5;round++)if(!seen.has(key('2027',round,id)))refuse('missing original franchise round');
  const historyRows=[],bySlot=new Map(),playersBySeason=new Set();
  for(const p of history){
@@ -58,8 +59,8 @@ export function reconcileDraft(raw){
   if(checked.has(k)||!h||h.playerId!==p.player||h.franchiseId!==p.franchise)refuse('MFL result and history disagreement');
   checked.add(k);
  }
- if(checked.size!==72||historyRows.filter(p=>p.year===2026).length!==72||historyRows.filter(p=>p.franchiseId===null).length!==20)refuse('historical verification totals');
- return {inventory,history:historyRows.sort((a,b)=>b.year-a.year||a.round-b.round||a.slot-b.slot),snapshotDate:SOURCE.snapshotDate,inventoryAt:meta.generated_at_utc,olderAt:raw.older.meta.generated_at_utc,historyAt:raw.history.meta?.generated_at_utc,sourceCommit:SOURCE.commit,assetsCommit:ROSTER_SOURCE.assets.commit,verifiedSelections:checked.size,olderMismatches:34};
+ if(checked.size!==72||historyRows.filter(p=>p.year===2026).length!==72||historyRows.filter(p=>p.franchiseId===null).length!==pins.totals.historyUnmapped)refuse('historical verification totals');
+ return {inventory,history:historyRows.sort((a,b)=>b.year-a.year||a.round-b.round||a.slot-b.slot),snapshotDate:SOURCE.snapshotDate,inventoryAt:meta.generated_at_utc,olderAt:raw.older.meta.generated_at_utc,historyAt:raw.history.meta?.generated_at_utc,sourceCommit:SOURCE.commit,assetsCommit:ROSTER_SOURCE.assets.commit,verifiedSelections:checked.size,olderMismatches:pins.totals.olderDiffers};
 }
 export function checkedDraft(read){
  const raw=Object.fromEntries(Object.entries(DRAFT_SOURCES).map(([k,p])=>{

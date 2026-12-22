@@ -15,6 +15,23 @@ function fixture(){
   return {schedule:{schedule:{weeklySchedule:structuredClone(weeks)}},weeklyResults:{allWeeklyResults:{weeklyResults:weeks}},
     leagueStandings:{leagueStandings:{franchise:rows.map(r=>({id:r.id,h2hw:String(r.w),h2hl:String(r.l),h2ht:String(r.t),pf:r.pf.toFixed(1),salary:'EXCLUDED'}))}}};
 }
+// A completed postseason week: two teams meet, ten are listed beside the matchup, and MFL's season points include all twelve.
+function withWeek15(raw){
+  const ids=raw.leagueStandings.leagueStandings.franchise.map(f=>f.id).sort();
+  const pair=[{id:ids[0],score:'999.0',result:'W'},{id:ids[1],score:'0.0',result:'L'}],idle=ids.slice(2).map((id,i)=>({id,score:(100+i).toFixed(1)}));
+  raw.schedule.schedule.weeklySchedule.push({week:'15',matchup:[{franchise:pair}]});
+  raw.weeklyResults.allWeeklyResults.weeklyResults.push({week:'15',matchup:[{regularSeason:'0',franchise:pair}],franchise:idle});
+  for(const f of raw.leagueStandings.leagueStandings.franchise)f.pf=(Number(f.pf)+Number([...pair,...idle].find(p=>p.id===f.id).score)).toFixed(1);
+  return raw;
+}
+test('season points include a completed postseason week exactly; a missing, repeated or mis-scored team refuses',()=>{
+  const plain=reconcileSnapshot(fixture()),later=reconcileSnapshot(withWeek15(fixture()));
+  assert.deepEqual(later.rows,plain.rows,'regular-season points never absorb postseason points');
+  const week=r=>r.weeklyResults.allWeeklyResults.weeklyResults.at(-1);
+  for(const mutate of [r=>week(r).franchise.pop(),r=>week(r).franchise[0]=week(r).franchise[1],r=>week(r).franchise[0].score='100.1',r=>delete week(r).franchise[0].score]){
+    const r=withWeek15(fixture());mutate(r);assert.throws(()=>reconcileSnapshot(r),/refused/);
+  }
+});
 test('snapshot reconciliation: 12 teams, totals and average, only allowed keys, standard build empty',()=>{
   const result=reconcileSnapshot(fixture());
   assert.equal(result.rows.length,12);
@@ -29,9 +46,7 @@ test('snapshot reconciliation: 12 teams, totals and average, only allowed keys, 
   assert.equal(LOCAL_STANDINGS,null);
 });
 test('score results: 222 complete, normalized matchups; no playoff, source-only or owner fields',()=>{
-  const raw=fixture();
-  raw.schedule.schedule.weeklySchedule.push({week:'15',matchup:[{franchise:[{id:'0001',score:'999.0',result:'W'},{id:'0002',score:'0.0',result:'L'}]}]});
-  raw.weeklyResults.allWeeklyResults.weeklyResults.push({week:'15',matchup:[{regularSeason:'0',franchise:[{id:'0001',score:'999.0',result:'W'},{id:'0002',score:'0.0',result:'L'}]}]});
+  const raw=withWeek15(fixture());
   const snapshot=reconcileSnapshot(raw);
   assert.equal(snapshot.matchups.length,222);
   assert.ok(Object.isFrozen(snapshot.matchups));
