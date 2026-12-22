@@ -102,7 +102,7 @@ export const homeScreen = defineScreen({
       h('div', { class: `hsections${state.home.pinned ? ' h-pinned' : ''}${leadRuleHolds(lead) ? ' h-editorial-first' : ''}` }));
     root.classList.add('home-page');
     const host = root.querySelector('.hsections');
-    const rest = local?{center:()=>local.center?[LatestIssue(local.center,{actions:h('div',{class:'hreader-links'},link('Weekly issues','ups-center/archive'))})]:[StatePanel({kind:'unavailable',title:'Current editorial issue not connected',body:'No verified UPS Center or Wire issue is loaded in this snapshot.'}),link('Open UPS Center sample','ups-center')],snapshot:()=>RecordedHomeSnapshot(model,local.season),pulse:()=>RecordedHomePulse(model)}:{ center: () => center(fx, leadRuleHolds(lead)), snapshot: () => snapshot(ctx, fx), pulse: () => pulse(ctx, fx) };
+    const rest = local?{center:()=>local.center?[LatestIssue(local.center,{home:true,actions:h('div',{class:'hreader-links'},link('Weekly issues','ups-center/archive'))})]:[StatePanel({kind:'unavailable',title:'Current editorial issue not connected',body:'No verified UPS Center or Wire issue is loaded in this snapshot.'}),link('Open UPS Center sample','ups-center')],snapshot:()=>RecordedHomeSnapshot(model,local.season),pulse:()=>RecordedHomePulse(model)}:{ center: () => center(fx, leadRuleHolds(lead)), snapshot: () => snapshot(ctx, fx), pulse: () => pulse(ctx, fx) };
     for (const key of order) {
       if (key === 'alerts') {
         host.append(h('section', { class: 'hsec', id: 'home-alerts', 'aria-labelledby': 'home-alerts-h' }, h('h2', { id: 'home-alerts-h' }, 'Alerts'),

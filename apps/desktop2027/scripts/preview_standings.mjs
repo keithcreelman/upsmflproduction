@@ -16,7 +16,7 @@ import { digestOf,sha256 } from './lib/dist_manifest.mjs';
 const ROOT=join(dirname(fileURLToPath(import.meta.url)),'..');
 const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2','.txt':'text/plain; charset=utf-8'};
 
-export function createLocalPreview(snapshot,{commit='unknown',reviewZip=null,observedLeague=null}={}){
+export function createLocalPreview(snapshot,{commit='unknown',reviewZip=null,observedLeague=null,articles=null}={}){
   // Build public/simulated source into a private temporary folder; never write
   // actual standings there. Only the memory-backed module differs.
   const temp=mkdtempSync(join(tmpdir(),'ups-t1-core-'));
@@ -30,6 +30,7 @@ export function createLocalPreview(snapshot,{commit='unknown',reviewZip=null,obs
   if(!files.has(module))throw Error('Missing local standings source stub');
   const data=observedLeague?{...snapshot,observedLeague}:snapshot;
   files.set(module,Buffer.from('export const LOCAL_STANDINGS = '+JSON.stringify(data)+';\n'));
+  if(articles)files.set('/js/data/center_articles.js',Buffer.from('export const CENTER_ARTICLES = '+JSON.stringify(articles)+';\n'));
   const digest=digestOf([...files].map(([path,b])=>({path:path.slice(1),sha256:sha256(b)})));
   const builtAt=new Date().toISOString();
   const stamp={buildId:(observedLeague?'local-t2-':'local-t1-')+commit.slice(0,8)+'-'+digest.slice(0,8),commit,builtAt,builtDate:builtAt.slice(0,10),digest,
@@ -51,10 +52,10 @@ export function createLocalPreview(snapshot,{commit='unknown',reviewZip=null,obs
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)){
   try{
-    const {readPinnedProjection}=await import('./lib/hosted_snapshot.mjs');
+    const {readPinnedProjection,readPinnedArticles}=await import('./lib/hosted_snapshot.mjs');
     const snapshot=readPinnedProjection(ROOT);
     const commit=execFileSync('git',['rev-parse','HEAD'],{cwd:ROOT,encoding:'utf8'}).trim();
-    const server=createLocalPreview(snapshot,{commit,reviewZip:process.env.UPS_IDENTITY_REVIEW_ZIP||null});
+    const server=createLocalPreview(snapshot,{commit,articles:readPinnedArticles(ROOT,snapshot),reviewZip:process.env.UPS_IDENTITY_REVIEW_ZIP||null});
     server.on('error',e=>{console.error('Local preview:',e.message);process.exitCode=1;});
     server.listen(8831,'127.0.0.1',()=>console.log('Snapshot '+snapshot.snapshotDate+': '+snapshot.rosters.rows.length+' roster players and contracts, '+snapshot.market.rows.length+' free agents ('+snapshot.market.identified+' named), '+snapshot.matchups.length+' regular-season and '+snapshot.postseason.completed.length+' postseason results reconciled. Local only: http://127.0.0.1:8831/#/league (Ctrl-C to stop).'));
   }catch(e){console.error('Local standings preview refused:',e.message.split('\n')[0]);console.error('Check the pinned snapshot exists locally; no data was deployed.');process.exitCode=1;}

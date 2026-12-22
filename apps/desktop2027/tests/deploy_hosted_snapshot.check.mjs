@@ -31,5 +31,5 @@ test('a refused token stops before the attempt is recorded, with one read-only r
 test('preflight fails if any direct path is exposed',async()=>{
  const seen=[];
  assert.equal(await anonymous(['first','second'],async(a,p)=>{seen.push([a,p]);return {ok:p!=='/js/data/standings_local.js',detail:p};}),false);
- assert.equal(seen.length,10);
+ assert.equal(seen.length,12);
 });

@@ -1,4 +1,4 @@
-// Published UPS Center issues: what came out, when, and what each covered. The articles themselves are not in this build.
+// Published UPS Center issues: what came out, when, and what each covered. Full text, when this build has it, opens in center_reader.js.
 import {h} from '../../lib/dom.js';
 import {DataTable} from '../table/table.js';
 import {FranchiseCell} from '../cell/cell.js';
@@ -6,17 +6,19 @@ import {franchiseById} from '../../data/sim_franchises.js';
 import {TIERS} from '../../core/tier.js';
 import {Note} from '../../screens/shared.js';
 import {snapshotDateLabel} from '../../format/index.js';
+import {hasArticle,articleFor,issueHref} from './center_reader.js';
 export const issueTitle=i=>i.kind==='weekly'?'Week '+i.week+(i.playoffPreviewWeek?' · Week '+i.playoffPreviewWeek+' Playoff Preview':''):i.kind==='forecast'?'Season forecast':'Team preview';
 export const latestIssue=center=>center?.issues.find(i=>i.kind==='weekly')??null;
 /** Weeks between the first and latest issue with no published issue. */
 export function missingWeeks(center){const have=new Set(center.issues.filter(i=>i.kind==='weekly').map(i=>i.week)),out=[];for(let w=Math.min(...have);w<Math.max(...have);w++)if(!have.has(w))out.push(w);return out;}
-const dates=i=>'Published '+snapshotDateLabel(i.publishedOn)+(i.updatedOn?' · Updated '+snapshotDateLabel(i.updatedOn):'')+' · '+i.readMinutes+' min read';
+export const issueDates=i=>'Published '+snapshotDateLabel(i.publishedOn)+(i.updatedOn?' · Updated '+snapshotDateLabel(i.updatedOn):'')+' · '+i.readMinutes+' min read';
 export const FULL_TEXT_NOTE='The full issue is on the league site. This test site lists what was published.';
-const contents=i=>h('ol',{class:'hcontents'},i.sections.map(s=>h('li',null,h('b',null,s))),i.sectionsWithheld?h('li',null,i.sectionsWithheld+' more, title withheld'):null);
-export function LatestIssue(center,{level='h3',actions=null}={}){
+// Section titles can name an owner. With the full issue in this build, UPS Center lists every title; Home keeps the reviewed ones only.
+const contents=(i,full=true)=>{const a=full?articleFor(i):null;return h('ol',{class:'hcontents'},(a?a.sections.map(s=>s.title):i.sections).map(t=>h('li',null,h('b',null,t))),!a&&i.sectionsWithheld?h('li',null,hasArticle(i)?i.sectionsWithheld+' more in the issue':i.sectionsWithheld+' more, title withheld'):null);};
+export function LatestIssue(center,{level='h3',actions=null,home=false}={}){
  const i=latestIssue(center),sub='h'+(Number(level[1])+1);
- return h('div',{class:'lg-editorial',dataset:{tier:TIERS.verified.id}},h('article',{class:'hlead'},h('p',{class:'muted cap'},'Latest issue'),h(level,{class:'lg-headline'},'UPS Center: '+issueTitle(i)),h('p',{class:'muted'},dates(i)),Note(FULL_TEXT_NOTE),actions),
-  h('aside',null,h(sub,null,'In this issue'),contents(i)));
+ return h('div',{class:'lg-editorial',dataset:{tier:TIERS.verified.id}},h('article',{class:'hlead'},h('p',{class:'muted cap'},'Latest issue'),h(level,{class:'lg-headline'},'UPS Center: '+issueTitle(i)),!home&&articleFor(i)?h('p',{class:'center-dek'},articleFor(i).dek):null,h('p',{class:'muted'},issueDates(i)),hasArticle(i)?h('p',null,h('a',{class:'ubtn pri',href:issueHref(i)},'Read the issue')):Note(FULL_TEXT_NOTE),actions),
+  h('aside',null,h(sub,null,'In this issue'),contents(i,!home)));
 }
 export function IssueArchive(center){
  const rows=center.issues.filter(i=>i.kind==='weekly'),gaps=missingWeeks(center);let open=rows[0].id;
@@ -24,7 +26,7 @@ export function IssueArchive(center){
  const buttons=new Map(rows.map(i=>[i.id,h('button',{type:'button',class:'ubtn sm','aria-label':'Show sections for Week '+i.week,on:{click:()=>{open=i.id;draw();}}},'Sections')]));
  function draw(){const i=rows.find(r=>r.id===open);for(const [id,b] of buttons)b.setAttribute('aria-pressed',String(id===open));detail.replaceChildren(h('h3',null,'In Week '+i.week),contents(i));}
  draw();
- return h('div',{dataset:{tier:TIERS.verified.id}},DataTable({caption:'Published weekly issues',tableClass:'dt-text',rows,columns:[{key:'week',label:'Issue',id0:true,render:issueTitle},{key:'publishedOn',label:'Published',render:i=>snapshotDateLabel(i.publishedOn)+(i.updatedOn?' · updated '+snapshotDateLabel(i.updatedOn):'')},{key:'readMinutes',label:'Minutes',num:true},{key:'id',label:'Contents',render:i=>buttons.get(i.id)}]}),
+ return h('div',{dataset:{tier:TIERS.verified.id}},DataTable({caption:'Published weekly issues',tableClass:'dt-text',rows,columns:[{key:'week',label:'Issue',id0:true,render:issueTitle},{key:'publishedOn',label:'Published',render:i=>snapshotDateLabel(i.publishedOn)+(i.updatedOn?' · updated '+snapshotDateLabel(i.updatedOn):'')},{key:'readMinutes',label:'Minutes',num:true},{key:'id',label:'Contents',render:i=>hasArticle(i)?h('span',{class:'rd-actions'},h('a',{class:'ubtn sm pri',href:issueHref(i),'aria-label':'Read Week '+i.week},'Read'),buttons.get(i.id)):buttons.get(i.id)}]}),
   gaps.length?Note('No published issue for Week '+gaps.join(', ')+'.'):null,detail);
 }
 export function PreviewList(center){

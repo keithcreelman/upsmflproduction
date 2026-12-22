@@ -8,6 +8,7 @@ import {APP} from './lib/files.mjs';
 import {PINS} from '../scripts/lib/source_pins.mjs';
 import {SOURCE} from '../scripts/lib/standings_snapshot.mjs';
 import {buildCandidate,verifyCandidate,validateProjection,candidateHeaders,DATA_PATH,validTestRecord,TIER,candidateServer} from '../scripts/lib/hosted_snapshot.mjs';
+import {ARTICLES_PATH} from '../scripts/lib/hosted_snapshot.mjs';
 import {evaluate} from '../scripts/deploy_private.mjs';
 import {makeWorld} from './lib/fake_world.mjs';
 
@@ -55,6 +56,18 @@ test('candidate contains pinned module, deterministic manifest and distinct tier
  assert.equal(fs.statSync(path.join(dir,DATA_PATH)).mode&0o077,0);
  fs.appendFileSync(path.join(dir,DATA_PATH),'// tampered');
  assert.throws(()=>verifyCandidate(APP,dir,snapshot,options),/bytes differ/);
+}));
+test('UPS Center issues: owner names reach one file only, the stamp pins it, and a bad issue refuses the build',()=>inTemp(dir=>{
+ const articles={snapshotDate,issues:[{id:'2026-wk14-ups-center',kicker:'Week 14',desk:'At the desk',dek:'Sample Owner wins',sections:[{title:'The Sample Owner Slide',note:null,body:[['p',0,'Sample Owner scored 10.0.']]}],left:{links:0,pictures:0}}]};
+ const r=buildCandidate(APP,dir,sample(),{...options,articles});
+ assert.match(r.stamp.articlesSha256,/^[0-9a-f]{64}$/);
+ const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(path.join(d,e.name)):[path.join(d,e.name)]);
+ assert.deepEqual(walk(dir).filter(f=>fs.readFileSync(f).includes('Sample Owner')).map(f=>path.relative(dir,f)),[ARTICLES_PATH]);
+ assert.deepEqual(verifyCandidate(APP,dir,sample(),{...options,articles}),r);
+ assert.throws(()=>verifyCandidate(APP,dir,sample(),options),/differ/);
+ assert.match(fs.readFileSync(path.join(APP,'src/data/center_articles.js'),'utf8'),/CENTER_ARTICLES = null/);
+ const bad=structuredClone(articles);bad.issues[0].sections[0].body=[['script',0,'x']];
+ inTemp(d=>assert.throws(()=>buildCandidate(APP,d,sample(),{...options,articles:bad}),/refused/));
 }));
 test('existing A2 deploy refuses candidate even with execute flag; unknown extra files fail reconstruction',()=>inTemp(dir=>{
  const snapshot=sample();buildCandidate(APP,dir,snapshot,options);

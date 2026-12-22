@@ -27,7 +27,7 @@ export const HOST_OK = new RegExp(`^([a-z0-9-]+\\.)?${PROJECT.replace(/-/g, '\\-
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]']);
 const SITE_MARKERS = /UPS Desktop 2\.0|"buildId"|ups-app|export\s+const\s+LOCAL_STANDINGS/;
 const STANDARD_PATHS = Object.freeze(['/', '/build.json']);
-export const SNAPSHOT_PATHS = Object.freeze([...STANDARD_PATHS, '/js/data/standings_local.js', '/js/app.js', '/MANIFEST.sha256']);
+export const SNAPSHOT_PATHS = Object.freeze([...STANDARD_PATHS, '/js/data/standings_local.js', '/js/data/center_articles.js', '/js/app.js', '/MANIFEST.sha256']);
 function accessRedirect(location, base) {
   if (!location) return false;
   try {

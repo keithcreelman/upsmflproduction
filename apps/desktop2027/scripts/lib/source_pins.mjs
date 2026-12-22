@@ -46,6 +46,21 @@ export const PINS=deep({
   "rules": "d5b00daa7db6f294546123881dcac978e88bf40c8859da606ff74e22b99fd077",
   "center": "6705f49f7c66c4fc53d426dc1a10a0ff963d59d470e7aef181caaeed0b926bcb"
  },
+ "articles": {
+  "2026-wk01-ups-center": "55f6b9d4cff7c739ab94b0e48abb2e9c372de9ccfe8033fe3881a1af8a513e01",
+  "2026-wk02-ups-center": "3d614aad6787bee5a24c84c1a9fbae868b2577e06ff9de86cccd4b5a5cb26b4d",
+  "2026-wk03-ups-center": "22c7f169fb591520eef837330724995061cb11afa07ebe15800c03472bfe4eb6",
+  "2026-wk04-ups-center": "fcdc33dfa3761b478fa542c2a46e297fa1cdaf41837668ac52f2b63a085bd598",
+  "2026-wk05-ups-center": "fce1af4a3e411b846bafea99ed3cc6caad271ba099ae7638919356f366a22677",
+  "2026-wk06-ups-center": "4e132004397183b2c0b781b6ae1dfa484c8e8886cc0a7cf7ab972995db3bd6e8",
+  "2026-wk07-ups-center": "76600a66e07c01b97560bef7b7ea9b0a2051dcdbb243f3bbaf1acc55f6d00071",
+  "2026-wk08-ups-center": "491e5d000b93af32080902c27d1ae2638d6e9b30ecc965f6a8c724358c21d651",
+  "2026-wk09-ups-center": "19f0d6e10b7a4227c7e3b291096ca46c353a6888a4123ab240e5a5c4f5051ba4",
+  "2026-wk10-ups-center": "77fcff705f449232a8e2a4ee15cd10eeb0c6ab9d2c21defd8640b740028963b8",
+  "2026-wk12-ups-center": "425f711ae8be76756a46a4a9b842b285096ee5a850ec7adf67d139a1a3b3231a",
+  "2026-wk13-ups-center": "566891cd5a51cb5916095717751952d7941c41313daf222eaeaa944c1dc533ec",
+  "2026-wk14-ups-center": "bb4139bc92c678173a3658ab7ea6c83415e3aea7a9619cf806be688ee6cb7330"
+ },
  "directory": {
   "path": "docs/wire/2026-wk07/build/players.json",
   "sha256": "2676dc71cd1e5405c8d50aa583647d428bf9b05f6075e06d43836bff67f963fa",

@@ -1,0 +1,167 @@
+// Turns each published weekly UPS Center issue into plain structured text for the in-app reader. The words are never rewritten.
+// Issues name owners, so they live in their own file (js/data/center_articles.js) and nowhere else in a build.
+// Left out, and counted where a reader would miss them: outside links and pictures, and the old page's navigation and scripts.
+import {PINS} from './source_pins.mjs';
+import {readPinnedFile} from './league_calendar_snapshot.mjs';
+import {CENTER_SOURCE} from './center_snapshot.mjs';
+const refuse=why=>{throw Error('UPS Center article refused: '+why);};
+export const articlePath=id=>'site/wire/articles/'+id.slice(0,4)+'/'+id+'.html';
+const ENT={amp:'&',lt:'<',gt:'>',quot:'"',nbsp:'\u00a0',middot:'·',ndash:'–',mdash:'—',lsquo:'‘',rsquo:'’',ldquo:'“',rdquo:'”',rarr:'→',minus:'−',hellip:'…',dagger:'†'};
+const decode=s=>s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi,(m,e)=>e[0]==='#'?String.fromCodePoint(e[1]==='x'?parseInt(e.slice(2),16):Number(e.slice(1))):ENT[e]??refuse('unknown character code'));
+const VOID=new Set(['br','img','col']);
+/** Strict parser for the league's own generated markup: every opened tag must close in order. */
+export function parse(html){
+ const root={tag:'root',attrs:{},children:[]},stack=[root],re=/<!--[\s\S]*?-->|<(\/?)([a-z][a-z0-9]*)((?:\s+[a-z][a-z0-9-]*(?:\s*=\s*"[^"]*")?)*)\s*\/?>|([^<]+)|(<)/gi;
+ for(const m of html.matchAll(re)){
+  const top=stack.at(-1);
+  if(m[5])refuse('unreadable markup');
+  if(m[4]!==undefined){top.children.push(decode(m[4]));continue;}
+  if(!m[2])continue;
+  const tag=m[2].toLowerCase();
+  if(m[1]){if(top.tag===tag)stack.pop();else if(stack.some(n=>n.tag===tag))refuse('tags out of order');continue;} // a stray close with nothing open is ignored, as browsers do
+  const attrs={};for(const a of m[3].matchAll(/([a-z][a-z0-9-]*)(?:\s*=\s*"([^"]*)")?/gi))attrs[a[1].toLowerCase()]=decode(a[2]??'');
+  const node={tag,attrs,children:[]};top.children.push(node);if(!VOID.has(tag))stack.push(node);
+ }
+ if(stack.length!==1)refuse('tag left open');
+ return root;
+}
+// Source tag -> reader tag. Anything not listed refuses the build, so a new kind of content is reviewed before it is shown.
+const TAG={div:'div',section:'div',article:'div',footer:'p',figure:'div',figcaption:'div',span:'span',a:'span',b:'b',i:'i',small:'small',p:'p',br:'br',h2:'h4',h3:'h4',h4:'h4',ol:'ol',ul:'ul',li:'li',dl:'dl',dt:'dt',dd:'dd',table:'table',caption:'caption',thead:'thead',tbody:'tbody',tr:'tr',th:'th',td:'td',details:'details',summary:'summary'};
+export const NODE_TAGS=Object.freeze(new Set([...Object.values(TAG),'crest','graph','axis']));
+// Source classes the reader has a style for. The rest are layout helpers of the old page and are dropped with no text lost.
+const CLASS={lt:'line',who:'who',caption:'cap',num:'num','qb-lead':'num',up:'up',down:'down','tx-tag':'tag',chat:'quote',meta:'meta',play:'play',pname:'pname',pmeta:'meta',div:'meta',card:'card',lead:'lead',bbl:'moves',bp:'num',bg:'num',side:'side',nm:'nm',rec:'meta',face:'face',final:'final',k:'meta',n:'big',m:'meta',pts:'pts',standings:'standings',st:'st','qb-vs':'versus','qb-side':'half','qb-mid':'meta','qb-owner':'nm','qb-total':'pts','hos-row':'row3','hos-head':'pair','hos-nums':'pair','pk-row':'row3','pk-strip':'strip','pk-c':'cell','pk-n':'cell','pk-0':'none','pk-scale':'strip','pk-bands':'bands','pk-band':'band','pk-lab':'sr-only','pk-dir':'meta','pk-side':'meta','qb-fig':'fig','tape-row':'tape','tape-val':'half','tape-label':'meta','tape-rank':'meta',src:'cap',bn:'name',t:'name',fr:'team',sub:'meta',prov:'meta','qb-table':'nums','vs-mid':'num','wk3-margin':'num',xline:'meta',xu:'meta',hx:'meta',sr:'sr-only'};
+export const NODE_CLASSES=Object.freeze(new Set([...Object.values(CLASS),'bar','long','rowhead','c2','c3','c4','c5','c6','c7','c8','c9','c10','c11','c12']));
+const has=(n,c)=>(n.attrs.class??'').split(/\s+/).includes(c);
+const classes=n=>{const out=new Set((n.attrs.class??'').split(/\s+/).map(c=>CLASS[c]).filter(Boolean)),style=n.attrs.style??'';
+ if(/text-align:\s*right/.test(style))out.add('num');
+ if(n.tag==='div'&&/display:\s*flex/.test(style)&&/space-between/.test(style))out.add('pair');
+ if(n.attrs.colspan){const c=Number(n.attrs.colspan);if(!Number.isInteger(c)||c<1||c>12)refuse('table column span');if(c>1)out.add('c'+c);}
+ return [...out].join(' ')||0;};
+export const GRAPH_TONES=Object.freeze(new Set(['up','down','flat','won','need','open']));
+export const nodeText=n=>typeof n==='string'?n:n[0]==='br'?' ':['crest','graph'].includes(n[0])?'':n[0]==='axis'?n[1].map(l=>l[1]).join(' '):n.slice(2).map(nodeText).join('');
+const BLOCK=new Set(['div','p','ol','ul','dl','table','details','h4']);
+/** Numbers line up on the right, words on the left, heading included. Some published tables right-align words; the reader does not. */
+function alignColumns(kids,all){
+ const rows=kids.filter(k=>k[0]==='thead'||k[0]==='tbody').flatMap(k=>k.slice(2).filter(r=>r[0]==='tr')),cols=[];
+ const cells=r=>{let at=0;return r.slice(2).filter(Array.isArray).map(c=>{const span=Number(/\bc(\d+)\b/.exec(c[1]||'')?.[1]??1),o={c,at,span};at+=span;return o;});};
+ for(const r of rows)for(const {c,at,span} of cells(r)){if(c[0]!=='td'||span>1)continue;const t=nodeText(c).trim(),x=cols[at]??={n:0,num:0,marked:all,max:0};if(!t)continue;x.n++;x.max=Math.max(x.max,t.length);if(!/[A-Za-z]{3}/.test(t)&&/[\d–—−-]/.test(t))x.num++;if(/\bnum\b/.test(c[1]||''))x.marked=true;}
+ for(const r of rows)for(const {c,at,span} of cells(r)){
+  const x=cols[at],on=span===1&&Boolean(x?.marked&&x.num>=x.n*0.6),rest=(c[1]||'').split(' ').filter(v=>v&&v!=='num');
+  c[1]=(on?['num',...rest]:c[0]==='td'&&span===1&&x?.max>16?['long',...rest]:rest).join(' ')||0; // a column of longer text keeps a readable width on a phone
+ }
+}
+function convert(n,count){
+ if(typeof n==='string'){const t=n.replace(/[^\S\u00a0]+/g,' ');return t?[t]:[];}
+ const {tag,attrs}=n;
+ if(tag==='nav'||tag==='col'||tag==='colgroup')return [];
+ if(tag==='img'){
+  const f=/^https:\/\/www48\.myfantasyleague\.com\/fflnetdynamic\d{4}\/74598_franchise_(?:logo|icon)(00(?:0[1-9]|1[0-2]))\.(?:png|jpg)$/.exec(attrs.src??'');
+  if(f)return [['crest',f[1]]];
+  if(!/^https:\/\/(?:a\.espncdn\.com\/combiner\/i\?img=\/i\/headshots\/nfl\/|i\.ytimg\.com\/vi\/)/.test(attrs.src??''))refuse('unrecognized picture');
+  count.pictures++;return [];
+ }
+ // Buttons that only lead off the site. A link inside a sentence keeps its words.
+ if(tag==='a'){if(!/^https:\/\//.test(attrs.href??''))refuse('unrecognized link');
+  if(has(n,'clip')||has(n,'wire-play-watch')||(!attrs.class&&n.children.join('')==='open in Discord')){count.links++;return [];}
+  if(!has(n,'rcpt')&&!has(n,'srcl'))refuse('unrecognized link');}
+ if(tag==='i'&&has(n,'tri'))return [];
+ if(!TAG[tag])refuse('unrecognized content: '+tag);
+ // Drawn bars keep their exact positions (percent across), marks and meaning. Every number they show is also in the text beside them.
+ const css=(x,k)=>{const v=new RegExp('(?:^|;)\\s*'+k+':\\s*([^;]+)').exec(x?.attrs?.style??'')?.[1];return v===undefined?null:v.trim();};
+ const pct=v=>{const m=/^([\d.]+)%$/.exec(v??'');if(v!=='0'&&!m)refuse('drawn bar');return m?Number(m[1]):0;};
+ if(has(n,'hos-track')){
+  const part=c=>n.children.find(x=>x.attrs&&has(x,c)),w=part('hos-w'),need=part('hos-need'),open=part('hos-left'),line=part('hos-line');if(!w||!line)refuse('wins bar');
+  return [['graph',[[0,pct(css(w,'width')),'won'],...(need?[[pct(css(need,'left')),pct(css(need,'width')),'need']]:[]),...(open?[[pct(css(open,'left')),pct(css(open,'width')),'open']]:[])],[pct(css(line,'left'))]]];
+ }
+ if(tag==='div'&&css(n,'height')==='14px'){
+  const [bar,mark]=n.children,tone={'#3f7d4e':'up','#a8473a':'down','#7a6a5a':'flat'}[css(bar,'background')];if(n.children.length!==2||!tone)refuse('score bar');
+  return [['graph',[[0,pct(css(bar,'width')),tone]],[pct(css(mark,'left'))]]];
+ }
+ if(tag==='div'&&css(n,'height')==='22px'){
+  const [bar,mark]=n.children,m=/^calc\(([\d.]+)% - ([\d.]+)%\)$/.exec(css(bar,'width')??''),from=pct(css(bar,'left'));if(n.children.length!==2||!m||Number(m[2])!==from)refuse('range bar');
+  return [['graph',[[from,Math.round((Number(m[1])-from)*100)/100,'flat']],[pct(css(mark,'left'))]]];
+ }
+ if(tag==='div'&&css(n,'height')==='16px')return [['axis',n.children.map(c=>[pct(css(c,'left')),c.children.join('')])]];
+ if(tag==='br')return [['br']];
+ if(attrs.role==='img'&&!/^Expected range: /.test(attrs['aria-label']??''))refuse('unrecognized chart');
+ const kids=n.children.flatMap(c=>convert(c,count));
+ let cls=classes(n);
+ if(attrs.role==='img')return [['div','bar',['p','sr-only',attrs['aria-label']],...kids]];
+ if(has(n,'pk-0')&&!kids.length)return [['span',cls,['span','sr-only','no runs']]];
+ if(tag==='div'&&!cls&&kids.some(k=>k[0]==='graph'))cls='bar';
+ if(tag==='table')alignColumns(kids,has(n,'qb-table'));
+ const inner=kids.filter((k,i)=>!(typeof k==='string'&&!k.trim()&&(BLOCK.has(tag)||['tr','thead','tbody'].includes(tag))&&(i===0||i===kids.length-1||Array.isArray(kids[i-1])&&BLOCK.has(kids[i-1][0]))));
+ if(!inner.length&&tag!=='td'&&tag!=='th')return [];
+ let out=TAG[tag];
+ if(tag==='th'&&attrs.scope==='row')cls=cls?cls+' rowhead':'rowhead';
+ if(out==='div'&&!cls&&inner.length===1&&Array.isArray(inner[0]))return inner; // a wrapper that only held one thing
+ if((out==='span')&&!cls)return inner;
+ return [[out,cls,...inner]];
+}
+const find=(n,test)=>{if(typeof n==='string')return null;if(test(n))return n;for(const c of n.children){const r=find(c,test);if(r)return r;}return null;};
+const plainText=(n,count)=>convert(n,count).map(nodeText).join('').replace(/\s+/g,' ').trim();
+/** One issue: {id, kicker, desk, dek, sections:[{title, body}], left:{links,pictures}}. */
+export function reconcileArticle(html,entry){
+ const start=html.indexOf('<body>'),end=html.indexOf('<script data-wire-runtime');
+ if(start<0||end<start||html.slice(0,end).slice(start).includes('<script'))refuse('page shape');
+ let inner=html.slice(start+6,end).trim();
+ // The page and wrapper divs close before or after the runtime script depending on the issue.
+ const opens=(inner.match(/<div\b/g)??[]).length-(inner.match(/<\/div>/g)??[]).length;if(opens<0||opens>2)refuse('page shape');
+ const root=parse(inner+'</div>'.repeat(opens)),count={links:0,pictures:0};
+ const wrap=find(root,n=>has(n,'uc')),hero=find(root,n=>n.tag==='header'&&has(n,'mast'));if(!wrap||!hero)refuse('masthead');
+ const part=c=>{const n=find(hero,x=>has(x,c));if(!n)refuse('masthead '+c);return plainText(n,count);};
+ const out={id:entry.id,kicker:part('wire-eyebrow'),desk:part('show'),dek:part('wire-dek'),sections:[],left:count};
+ const sources=[];
+ for(const n of wrap.children){
+  if(typeof n==='string'){if(n.trim())refuse('text outside a section');continue;}
+  // The old page's navigation and footer, and its production notes, which name internal files and systems.
+  if(n===hero||n.tag==='nav'||n.tag==='footer'||has(n,'wire-topbar')||has(n,'wire-method'))continue;
+  if(n.tag==='section'&&has(n,'wire-sec')){
+   const label=n.children.find(c=>c.attrs&&has(c,'label'));if(!label||!n.attrs.id||!n.attrs['data-title'])refuse('section heading');
+   const rest=label.children.filter(c=>!(c.attrs&&has(c,'seg')));
+   const asides=rest.filter(c=>c.tag==='small'||c.attrs&&has(c,'prov')),title=rest.filter(c=>!asides.includes(c)).map(c=>plainText(typeof c==='string'?{tag:'span',attrs:{},children:[c]}:c,count)).join(' ').replace(/\s+/g,' ').trim();
+   if(!title)refuse('section title');
+   sources.push(n.attrs.id);
+   out.sections.push({title,note:asides.map(c=>plainText(c,count).replace(/^—\s*/,'')).join(' · ')||null,body:n.children.filter(c=>c!==label).flatMap(c=>convert(c,count)).filter(c=>typeof c!=='string'||c.trim())});
+  }else refuse('content outside a section');
+ }
+ const listed=entry.sections.map(s=>s.id);
+ if(JSON.stringify(sources)!==JSON.stringify(listed))refuse('sections differ from the published index');
+ return out;
+}
+/** Every weekly issue the reviewed list carries, at the pinned commit, each matching its pinned file hash. */
+export function readTrackedArticles(cwd,center,pins=PINS){
+ const index=JSON.parse(readPinnedFile(cwd,pins,CENTER_SOURCE,pins.league.center)),byId=new Map(index.articles.map(a=>[a.id,a]));
+ const issues=center.issues.filter(i=>i.kind==='weekly'),listed=Object.keys(pins.articles);
+ if(JSON.stringify(issues.map(i=>i.id).sort())!==JSON.stringify([...listed].sort()))refuse('pinned issues differ from the published list');
+ return validateArticles({snapshotDate:pins.snapshotDate,issues:issues.map(i=>{
+  const entry=byId.get(i.id);if(entry?.status!=='live')refuse('issue is not published');
+  return reconcileArticle(readPinnedFile(cwd,pins,articlePath(i.id),pins.articles[i.id]),entry);
+ })});
+}
+/** The shape and characters the reader accepts. Runs again on the assembled build. */
+export function validateArticles(a){
+ const exact=(o,k)=>{if(!o||typeof o!=='object'||Array.isArray(o)||Object.keys(o).join()!==k)refuse('unexpected field');};
+ const text=(t,max=6000)=>{if(typeof t!=='string'||t.length>max||/[\x00-\x1f\x7f]|https?:|www\.|[\w.+-]+@[\w-]+\.\w/.test(t))refuse('unsafe text');};
+ const node=(n,depth)=>{
+  if(typeof n==='string')return text(n);
+  if(!Array.isArray(n)||depth>24||!NODE_TAGS.has(n[0]))refuse('unexpected content');
+  if(n[0]==='br'){if(n.length!==1)refuse('unexpected content');return;}
+  if(n[0]==='crest'){if(n.length!==2||!/^00(0[1-9]|1[0-2])$/.test(n[1]))refuse('franchise mark');return;}
+  const at=v=>{if(!Number.isFinite(v)||v<0||v>100.01)refuse('bar position');};
+  if(n[0]==='graph'){if(n.length!==3||!n[1].length)refuse('bar');for(const b of n[1]){if(b.length!==3||!GRAPH_TONES.has(b[2]))refuse('bar');at(b[0]);at(b[1]);}n[2].forEach(at);return;}
+  if(n[0]==='axis'){if(n.length!==2)refuse('axis');for(const l of n[1]){at(l[0]);text(l[1],12);}return;}
+  if(n[1]!==0&&(typeof n[1]!=='string'||n[1].split(' ').some(c=>!NODE_CLASSES.has(c))))refuse('unexpected style');
+  for(const c of n.slice(2))node(c,depth+1);
+ };
+ exact(a,'snapshotDate,issues');if(a.snapshotDate!==PINS.snapshotDate)refuse('date');
+ if(!Array.isArray(a.issues)||!a.issues.length)refuse('no issues');
+ for(const i of a.issues){
+  exact(i,'id,kicker,desk,dek,sections,left');exact(i.left,'links,pictures');
+  if(!/^\d{4}-wk\d\d-ups-center$/.test(i.id)||Object.values(i.left).some(v=>!Number.isInteger(v)))refuse('issue');
+  [i.kicker,i.desk,i.dek].forEach(t=>text(t,600));
+  if(!i.sections.length)refuse('empty issue');
+  for(const s of i.sections){exact(s,'title,note,body');text(s.title,200);if(s.note!==null)text(s.note,400);if(!s.body.length)refuse('empty section');s.body.forEach(n=>node(n,0));}
+ }
+ return a;
+}

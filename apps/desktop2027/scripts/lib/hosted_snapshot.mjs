@@ -19,11 +19,14 @@ import {readTrackedInjuries} from './injuries_snapshot.mjs';
 import {readTrackedSeeds} from './seeds_snapshot.mjs';
 import {readTrackedCalendar,CALENDAR_KEYS} from './league_calendar_snapshot.mjs';
 import {readTrackedCenter,allowedSection} from './center_snapshot.mjs';
+import {readTrackedArticles,validateArticles} from './center_articles.mjs';
 import {PINS} from './source_pins.mjs';
 import {SECRET_PATTERNS,NETWORK_CODE_PATTERNS} from '../deploy_private.mjs';
 
 export const TIER='hosted-snapshot-candidate';
 export const DATA_PATH='js/data/standings_local.js';
+// The published issues name owners. They are the only file that may, and they sit behind the same sign-in and checks as the league data.
+export const ARTICLES_PATH='js/data/center_articles.js';
 const refuse=message=>{throw Error('Hosted snapshot candidate refused: '+message);};
 const keys=s=>s.split(' ');
 const obj=(v,fields,label)=>{
@@ -107,6 +110,7 @@ export function readPinnedProjection(root){
  s.center=readTrackedCenter(root);
  return validateProjection(s);
 }
+export const readPinnedArticles=(root,s)=>readTrackedArticles(root,s.center);
 export function candidateHeaders(){
  const base=headersFileText().split('\n\n')[0]; // all response security headers
  return base+'\n  ! Cache-Control\n  Cache-Control: no-store\n';
@@ -137,14 +141,15 @@ export function validTestRecord(record,commit,artwork){
  return record?.commit===commit&&record.artwork===artwork&&record.browser===true&&record.fail===0&&record.skipped===0&&Number.isInteger(record.pass)&&record.pass>0&&Number.isFinite(Date.parse(record.at))&&
  Array.isArray(record.rows)&&['offline tests','browser: axe, 3 themes, all states','browser: behavior','browser: WebKit phone emulation','browser: local standings preview'].every(label=>record.rows.some(r=>r.label===label&&r.pass>0&&r.fail===0&&r.skipped===0));
 }
-export function buildCandidate(root,dir,snapshot,{commit,tests,reviewZip=null}){
+export function buildCandidate(root,dir,snapshot,{commit,tests,reviewZip=null,articles=null}){
  const artwork=reviewZip?'review':'none';
  if(!/^[0-9a-f]{40}$/.test(commit)||!validTestRecord(tests,commit,artwork))refuse('passing complete Mac test record for exact commit and artwork required');
- validateProjection(snapshot);
+ validateProjection(snapshot);if(articles)validateArticles(articles);
  if(fs.readdirSync(dir).length)refuse('candidate folder not empty');
  writeCoreFiles(root,dir);
  if(reviewZip)stageReview(dir,reviewZip);
  write(dir,DATA_PATH,'export const LOCAL_STANDINGS = '+JSON.stringify(snapshot)+';\n');
+ if(articles)write(dir,ARTICLES_PATH,'export const CENTER_ARTICLES = '+JSON.stringify(articles)+';\n');
  write(dir,'_headers',candidateHeaders());write(dir,'robots.txt',ROBOTS_TXT);
  const core=filesAt(dir),read=p=>core.get(p);
  if(reviewZip&&!reviewMatches([...core.keys()],read))refuse('identity exports do not match');
@@ -158,7 +163,7 @@ export function buildCandidate(root,dir,snapshot,{commit,tests,reviewZip=null}){
  const digest=digestOf(hashes(core));
  const stamp={kind:'snapshot-candidate',tier:TIER,buildId:'t1c-'+commit.slice(0,8)+'-'+digest.slice(0,8),commit,digest,
   builtAt:tests.at,builtDate:tests.at.slice(0,10),validatedAt:tests.at,sourceDate:SOURCE.snapshotDate,network:'none',artwork,
-  snapshotSha256:sha256(read(DATA_PATH)),files:core.size,tests:{pass:tests.pass,fail:0,skipped:0,browser:true}};
+  snapshotSha256:sha256(read(DATA_PATH)),articlesSha256:articles?sha256(read(ARTICLES_PATH)):null,files:core.size,tests:{pass:tests.pass,fail:0,skipped:0,browser:true}};
  write(dir,'build.json',JSON.stringify(stamp,null,2)+'\n');
  write(dir,'build-info.js','window.__UPS_BUILD__ = Object.freeze('+JSON.stringify(stamp)+');\n');
  write(dir,'MANIFEST.sha256',manifest(filesAt(dir)));

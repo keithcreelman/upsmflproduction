@@ -10,6 +10,8 @@ import {PIN} from './deploy_hosted_snapshot.mjs';
 
 export const HOSTS=Object.freeze(['https://ups-desktop2-test.pages.dev','https://af4b9a81.ups-desktop2-test.pages.dev']);
 export const FILES=Object.freeze([['/','index.html'],['/build.json','build.json'],['/js/data/standings_local.js','js/data/standings_local.js'],['/js/app.js','js/app.js']]);
+// Checked in every build that has it. The full UPS Center issues name owners, so a build pinned with them must serve exactly those bytes.
+export const ARTICLES=Object.freeze(['/js/data/center_articles.js','js/data/center_articles.js']);
 function fail(message){throw Error(message);}
 export function checkResponse(response,expectedHash,expectedUrl){
  if(response.status!==200||response.url!==expectedUrl)fail('expected direct authenticated HTTP 200');
@@ -29,7 +31,9 @@ export async function verifyHost(base,read,pin=PIN,log=console.log){
  const hashes=new Map(entries.map(r=>[r.path,r.sha256]));
  if(hashes.size!==entries.length)fail('duplicate manifest entry');
  log('PASS '+manifestUrl+' — exact bytes, no-store, security headers');
- for(const [route,file] of FILES){
+ if(pin.articlesSha256&&hashes.get(ARTICLES[1])!==pin.articlesSha256)fail('snapshot digest differs');
+ const files=hashes.has(ARTICLES[1])?[...FILES,ARTICLES]:FILES;
+ for(const [route,file] of files){
   const expected=hashes.get(file);
   if(!expected)fail('missing manifest entry: '+file);
   if(file==='js/data/standings_local.js'&&expected!==pin.snapshotSha256)fail('snapshot digest differs');
@@ -41,11 +45,13 @@ export async function verifyHost(base,read,pin=PIN,log=console.log){
   }
   log('PASS '+url+' — exact bytes, no-store, security headers');
  }
+ return files.length+1;
 }
 async function main(){
  if(process.argv.length!==2)fail('no command-line options or alternate hosts accepted');
  const tools=loadTools();
  if(!tools)fail('Playwright tools unavailable; use the same UPS_PLAYWRIGHT_DIR as the browser tests');
+ let checks=0;
  const browser=await tools.pw.chromium.launch({headless:false});
  try{
   const context=await browser.newContext({acceptDownloads:false});
@@ -56,13 +62,13 @@ async function main(){
    await page.waitForURL(u=>u.origin===base&&u.pathname==='/build.json',{timeout:300000});
    // Browser request context shares the manually authenticated session without
    // extracting its cookies. Refuse redirects for every artifact GET.
-   await verifyHost(base,async url=>{
+   checks+=await verifyHost(base,async url=>{
     const r=await context.request.get(url,{maxRedirects:0,timeout:30000,headers:{'Cache-Control':'no-cache'}});
     try{return {status:r.status(),url:r.url(),headers:r.headers(),body:await r.body()};}
     finally{await r.dispose();}
    });
   }
-  console.log('SIGNED-IN RESULT: PASS — '+PIN.buildId+' on both addresses. 10 exact artifact/header checks.');
+  console.log('SIGNED-IN RESULT: PASS — '+PIN.buildId+' on both addresses. '+checks+' exact artifact/header checks.');
  }finally{await browser.close();}
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))main().catch(e=>{

@@ -259,6 +259,41 @@ test('T2 observed views use separate league rows, preserve T1 sources elsewhere 
  }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
 });
 
+test('A published UPS Center issue opens in the app, at desktop and phone width, all themes',{skip:!tools},async()=>{
+  const issue=(week,body)=>({id:'2026-wk'+week+'-ups-center',kicker:'After Week '+week,desk:'At the desk: Stuart',dek:'Sample Owner wins it',sections:[{title:'The Sample Owner Slide',note:'updated',body},{title:'Second part',note:null,body:[['p',0,'<b>Not markup</b>']]}],left:{links:2,pictures:1}});
+  const body=[['div','line',['div','who','Stuart'],['p',0,'Sample Owner scored ',['b',0,'10.0'],'.']],['h4',0,'Bars'],['div','bar',['graph',[[0,41.1,'down']],[60]]],['div','strip',...Array.from({length:12},()=>['span','cell','35.2'])],
+    ['table',0,['thead',0,['tr',0,['th',0,' '],['th','num','Points']]],['tbody',0,['tr',0,['th','rowhead',['crest','0003'],'Sample Owner'],['td','num','10.0']]]],['table',0,['tbody',0,['tr',0,['td','long','Second table in the section'],['td','num','1']]]]];
+  const server=createLocalPreview(sampleSnapshot(),{articles:{snapshotDate:'2026-12-20',issues:[issue(14,body),issue(12,body)]}});
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const base='http://127.0.0.1:'+server.address().port;let browser;
+  try{
+    browser=await tools.pw.chromium.launch();
+    for(const theme of THEMES)for(const width of [1440,375,320]){
+      const page=await browser.newPage({viewport:{width,height:900}}),errors=[],outside=[];
+      page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(!r.url().startsWith(base))outside.push(r.url());});
+      const wide=()=>page.evaluate(()=>document.documentElement.scrollWidth>document.documentElement.clientWidth||[...document.querySelectorAll('.rd-cell')].some(c=>c.scrollWidth>c.clientWidth+1));
+      await page.goto(base+'/#/home');await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+      assert.ok(await page.getByRole('link',{name:'Read the issue'}).isVisible());
+      assert.equal((await page.locator('body').innerText()).includes('Sample Owner'),false,'Home names no owner');
+      await page.getByRole('link',{name:'Read the issue'}).click();await page.locator('.rd').waitFor();
+      assert.ok(await page.getByRole('heading',{name:'UPS Center: Week 14 · Week 15 Playoff Preview'}).isVisible());
+      assert.ok(await page.getByText('<b>Not markup</b>',{exact:true}).isVisible());
+      assert.ok(await page.getByText('Not included here: 2 outside links and 1 picture.',{exact:false}).isVisible());
+      assert.equal(await page.locator('.rd-graph line').count(),2);assert.equal(await page.locator('.rd-table th .u-ident').count(),1);
+      assert.deepEqual(await runAxe(page,tools.axeSource),[]);assert.equal(await wide(),false);
+      await page.getByRole('button',{name:'Second part'}).click();
+      assert.equal(await page.evaluate(()=>document.activeElement.textContent),'Second part');assert.ok(page.url().endsWith('/week-14'));
+      await page.getByRole('link',{name:'Earlier: Week 12'}).first().click();await page.waitForURL(/week-12$/);
+      await page.getByText('After Week 12',{exact:true}).waitFor();assert.equal(await page.evaluate(()=>scrollY),0,'a new issue starts at the top');
+      await page.goBack();await page.getByText('After Week 14',{exact:true}).waitFor();
+      await page.goto(base+'/#/ups-center/archive');await page.getByRole('link',{name:'Read Week 12'}).waitFor();assert.equal(await wide(),false);
+      assert.deepEqual(await runAxe(page,tools.axeSource),[]);
+      await page.goto(base+'/#/ups-center/week-3');await page.getByRole('link',{name:'Read the issue'}).waitFor();
+      assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);await page.close();
+    }
+  }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
+});
+
 test('Calendar and UPS Center show recorded dates and issues, at desktop and phone width, all themes',{skip:!tools},async()=>{
   const server=createLocalPreview(sampleSnapshot());
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));

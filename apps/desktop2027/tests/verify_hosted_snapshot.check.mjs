@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {verifyHost,checkResponse,HOSTS,FILES} from '../scripts/verify_hosted_snapshot.mjs';
+import {verifyHost,checkResponse,HOSTS,FILES,ARTICLES} from '../scripts/verify_hosted_snapshot.mjs';
 import {sha256} from '../scripts/lib/dist_manifest.mjs';
 import {HEADERS} from '../scripts/lib/dist_config.mjs';
 const url=HOSTS[0]+'/build.json',headers={...HEADERS,'Cache-Control':'no-store'};
@@ -26,6 +26,11 @@ test('verify both approved host paths using pinned synthetic manifest; reject mo
  const read=async url=>{seen.push(url);return {status:200,url,headers,body:bodies.get(new URL(url).pathname)};};
  for(const host of HOSTS)await verifyHost(host,read,pin,()=>{});
  assert.equal(seen.length,10);
+ // A build with the full UPS Center issues has that file checked too, and it must be the pinned one.
+ bodies.set(ARTICLES[0],bytes);const longer=Buffer.from(manifest.toString()+sha256(bytes)+'  '+ARTICLES[1]+'\n'),with14={...pin,manifest:sha256(longer),articlesSha256:sha256(bytes)};
+ bodies.set('/MANIFEST.sha256',longer);assert.equal(await verifyHost(HOSTS[0],read,with14,()=>{}),6);
+ await assert.rejects(()=>verifyHost(HOSTS[0],read,{...with14,articlesSha256:'0'.repeat(64)},()=>{}),/digest/);
+ bodies.set('/MANIFEST.sha256',manifest);await assert.rejects(()=>verifyHost(HOSTS[0],read,{...pin,articlesSha256:sha256(bytes)},()=>{}),/digest/);
  bodies.set('/js/data/standings_local.js',Buffer.from('modified'));
  await assert.rejects(()=>verifyHost(HOSTS[0],read,pin,()=>{}),/response bytes/);
  await assert.rejects(()=>verifyHost('https://other.example',read,pin,()=>{}),/unapproved host/);

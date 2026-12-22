@@ -5,7 +5,8 @@ import {VerifiedStandings} from '../components/standings/standings_verified.js';
 import {VerifiedScores} from '../components/standings/scores_verified.js';
 import {VerifiedRosters} from '../components/standings/rosters_verified.js';
 import {VerifiedCalendar} from '../components/standings/calendar_verified.js';
-import {LatestIssue,IssueArchive,PreviewList} from '../components/standings/center_verified.js';
+import {LatestIssue,IssueArchive,PreviewList,issueTitle,issueDates} from '../components/standings/center_verified.js';
+import {IssueReader,hasArticle,weekFromHash} from '../components/standings/center_reader.js';
 import {defineScreen} from '../core/tier.js';
 import {PageTitle,Note} from './shared.js';
 import {DataTable} from '../components/table/table.js';
@@ -85,6 +86,8 @@ export const leagueScreen=defineScreen({id:'league',title:'League',destination:'
  draw();return h('div',{class:'pg research-page lg-page'},PageTitle('League',LOCAL_STANDINGS?.observedLeague?'Observed standings and scores · mixed source dates':LOCAL_STANDINGS?'Snapshot review · other views simulated':SEASON+' · Sample completed-season replay'),Note(LOCAL_STANDINGS?.observedLeague?'Overall and Scores & Schedule use one reconciled MFL observation. Franchise rosters and other verified views retain their recorded snapshot dates; other views remain simulated.':LOCAL_STANDINGS?'Overall standings, Scores & Schedule and All franchises rosters use reconciled snapshots. Other League views remain fictional.':'Independent fictional replay of Weeks 1–14, not the Week 13 Home/Game Day rehearsal.'),h('nav',{class:'fo-nav','aria-label':'League sections'},nav),panel);
 }});
 function publishedCenter(center){
+ const week=weekFromHash(location.hash),weekly=center.issues.filter(i=>i.kind==='weekly'),at=weekly.findIndex(i=>i.week===week);
+ if(at>=0&&hasArticle(weekly[at])){const issue=weekly[at];return h('div',{class:'pg research-page center-page'},PageTitle('UPS Center','Published issues'),h('div',{class:'fo-panel'},IssueReader({issue,title:'UPS Center: '+issueTitle(issue),dates:issueDates(issue),older:weekly[at+1]??null,newer:weekly[at-1]??null})));}
  const views={'Latest issue':()=>LatestIssue(center),'Weekly issues':()=>IssueArchive(center),'Preseason previews':()=>PreviewList(center)};
  let view=location.hash==='#/ups-center/archive'?'Weekly issues':'Latest issue';
  const heading=h('h2',{id:'center-heading',tabindex:'-1'}),panel=h('section',{'aria-labelledby':'center-heading',class:'fo-panel'});
