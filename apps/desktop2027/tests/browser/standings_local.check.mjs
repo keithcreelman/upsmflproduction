@@ -36,7 +36,7 @@ function sampleSnapshot(){
   const row=(season,key,basis,start=null,end=null,time=null)=>({season,key,basis,start,end,time});
   snapshot.calendar={snapshotDate:'2026-12-20',rows:[row(2026,'expiredRookieAuction','recorded','2026-05-25','2026-05-29'),row(2026,'tradeDeadline','set','2026-11-25',null,'20:00'),row(2026,'playoffs2','set','2026-12-24'),row(2027,'rookieDraft','rule','2027-05-30'),row(2027,'freeAgentAuction','unset')]};
   const issue=(week,rest={})=>({id:'2026-wk'+String(week).padStart(2,'0')+'-ups-center',kind:'weekly',week,playoffPreviewWeek:null,franchiseId:null,publishedOn:'2026-12-15',updatedOn:null,readMinutes:20,sections:['The Big Story','Elias'],sectionsWithheld:0,...rest});
-  snapshot.center={snapshotDate:'2026-12-20',issues:[issue(14,{playoffPreviewWeek:15}),issue(12,{sections:['Heat Check'],sectionsWithheld:1}),{...issue(1),id:'2026-team-0001',kind:'team',week:null,franchiseId:'0001'}]};
+  snapshot.center={snapshotDate:'2026-12-20',issues:[issue(14,{playoffPreviewWeek:15}),issue(12,{sections:['Heat Check'],sectionsWithheld:1}),{...issue(1),id:'2026-season-forecast',kind:'forecast',week:null},{...issue(1),id:'2026-team-0001',kind:'team',week:null,franchiseId:'0001'},{...issue(1),id:'2026-team-0002',kind:'team',week:null,franchiseId:'0002'}]};
   return snapshot;
 }
 test('Local standings, scores, rosters and player research: verified views, all themes, sorting and no outside requests',{skip:!tools},async()=>{
@@ -260,10 +260,11 @@ test('T2 observed views use separate league rows, preserve T1 sources elsewhere 
 });
 
 test('A published UPS Center issue opens in the app, at desktop and phone width, all themes',{skip:!tools},async()=>{
-  const issue=(week,body)=>({id:'2026-wk'+week+'-ups-center',kicker:'After Week '+week,desk:'At the desk: Stuart',dek:'Sample Owner wins it',sections:[{title:'The Sample Owner Slide',note:'updated',body},{title:'Second part',note:null,body:[['p',0,'<b>Not markup</b>']]}],left:{links:2,pictures:1}});
+  const issue=(week,body)=>({id:'2026-wk'+week+'-ups-center',headline:null,kicker:'After Week '+week,desk:'At the desk: Stuart',dek:'Sample Owner wins it',facts:[],sections:[{title:'The Sample Owner Slide',note:'updated',body},{title:'Second part',note:null,body:[['p',0,'<b>Not markup</b>']]}],left:{links:2,pictures:1,notes:1}});
+  const preview=(id,headline)=>({...issue(14,[['p',0,'Sample Owner stood still.'],['blockquote','quote',['p',0,'Torn apart.'],['p','cap','— Sample Owner']],['h4',0,'Moves'],['div','stack',['table',0,['thead',0,['tr',0,['th',0,'Date'],['th',0,'Move'],['th',0,'Detail'],['th',0,'Grade']]],['tbody',0,['tr',0,['td',0,'2026-05-24'],['td',0,'Trade'],['td','long','A long description of the sample trade, both sides of it'],['td',0]]]]]]),id,headline,kicker:'Sample preview',desk:null,facts:[['Power rank','11th of 12'],['Cap room','$5,000']],left:{links:0,pictures:0,notes:1}});
   const body=[['div','line',['div','who','Stuart'],['p',0,'Sample Owner scored ',['b',0,'10.0'],'.']],['h4',0,'Bars'],['div','bar',['graph',[[0,41.1,'down']],[60]]],['div','strip',...Array.from({length:12},()=>['span','cell','35.2'])],
     ['table',0,['thead',0,['tr',0,['th',0,' '],['th','num','Points']]],['tbody',0,['tr',0,['th','rowhead',['crest','0003'],'Sample Owner'],['td','num','10.0']]]],['table',0,['tbody',0,['tr',0,['td','long','Second table in the section'],['td','num','1']]]]];
-  const server=createLocalPreview(sampleSnapshot(),{articles:{snapshotDate:'2026-12-20',issues:[issue(14,body),issue(12,body)]}});
+  const server=createLocalPreview(sampleSnapshot(),{articles:{snapshotDate:'2026-12-20',issues:[issue(14,body),issue(12,body),preview('2026-season-forecast','Sample Owner Asked for a Forecast'),preview('2026-team-0001','Sample Owner Stood Still All Summer and Then Bought a Quarterback'),preview('2026-team-0002','Sample Owner Waited')]}});
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const base='http://127.0.0.1:'+server.address().port;let browser;
   try{
@@ -278,7 +279,7 @@ test('A published UPS Center issue opens in the app, at desktop and phone width,
       await page.getByRole('link',{name:'Read the issue'}).click();await page.locator('.rd').waitFor();
       assert.ok(await page.getByRole('heading',{name:'UPS Center: Week 14 · Week 15 Playoff Preview'}).isVisible());
       assert.ok(await page.getByText('<b>Not markup</b>',{exact:true}).isVisible());
-      assert.ok(await page.getByText('Not included here: 2 outside links and 1 picture.',{exact:false}).isVisible());
+      assert.ok(await page.getByText('Not included here: 2 outside links, 1 picture and the notes on sources and method.',{exact:false}).isVisible());
       assert.equal(await page.locator('.rd-graph line').count(),2);assert.equal(await page.locator('.rd-table th .u-ident').count(),1);
       assert.deepEqual(await runAxe(page,tools.axeSource),[]);assert.equal(await wide(),false);
       await page.getByRole('button',{name:'Second part'}).click();
@@ -288,6 +289,15 @@ test('A published UPS Center issue opens in the app, at desktop and phone width,
       await page.goBack();await page.getByText('After Week 14',{exact:true}).waitFor();
       await page.goto(base+'/#/ups-center/archive');await page.getByRole('link',{name:'Read Week 12'}).waitFor();assert.equal(await wide(),false);
       assert.deepEqual(await runAxe(page,tools.axeSource),[]);
+      await page.goto(base+'/#/ups-center/previews');const story=page.getByRole('link',{name:'Sample Owner Stood Still All Summer and Then Bought a Quarterback'});await story.waitFor();
+      assert.equal(await wide(),false);assert.ok(await story.evaluate(e=>e.getBoundingClientRect().right<=document.documentElement.clientWidth&&e.scrollWidth<=e.clientWidth),'the story title is not cut off');
+      assert.deepEqual(await runAxe(page,tools.axeSource),[]);await story.click();await page.waitForURL(/team-1$/);await page.locator('.rd-facts').waitFor();
+      assert.ok(await page.getByText('11th of 12',{exact:true}).isVisible());assert.ok(await page.getByText('Rosters, ranks and odds are from the day this was published, not today.',{exact:true}).isVisible());
+      assert.equal(await page.locator('.rd-stack thead').isVisible(),width===1440);assert.equal(await page.locator('.rd-stack td').first().getAttribute('data-label'),'Date');
+      assert.deepEqual(await runAxe(page,tools.axeSource),[]);assert.equal(await wide(),false);
+      await page.getByRole('link',{name:'Previous: Season forecast'}).first().click();await page.waitForURL(/forecast$/);await page.getByRole('heading',{name:'Sample Owner Asked for a Forecast'}).waitFor();
+      assert.equal(await page.getByRole('link',{name:/^Previous/}).count(),0);
+      await page.goto(base+'/#/ups-center/team-9');await page.getByRole('link',{name:'Read the issue'}).waitFor();
       await page.goto(base+'/#/ups-center/week-3');await page.getByRole('link',{name:'Read the issue'}).waitFor();
       assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);await page.close();
     }

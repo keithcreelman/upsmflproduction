@@ -10,7 +10,7 @@ import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {CALENDAR_SOURCES} from './lib/league_calendar_snapshot.mjs';
 import {CENTER_SOURCE} from './lib/center_snapshot.mjs';
-import {articlePath} from './lib/center_articles.mjs';
+import {articlePath,ISSUE_ID} from './lib/center_articles.mjs';
 const HERE=path.dirname(fileURLToPath(import.meta.url)),FILE=path.join(HERE,'lib/source_pins.mjs');
 const root=execFileSync('git',['rev-parse','--show-toplevel'],{cwd:HERE,encoding:'utf8'}).trim();
 const git=(...a)=>execFileSync('git',a,{cwd:root,maxBuffer:32*1024*1024,stdio:['ignore','pipe','pipe']});
@@ -54,8 +54,8 @@ export function measure(date){
   assets:{commit:assets.commit,path:ASSETS,sha256:assets.sha256,generatedAt:assets.generatedAt},
   prospects:{path:PROSPECTS,blob:blob(PROSPECTS)},history:{path:HISTORY,blob:blob(HISTORY)},older:{path:OLDER,blob:blob(OLDER),generatedAt:older.meta.generated_at_utc},
   league:Object.fromEntries(Object.entries({...CALENDAR_SOURCES,center:CENTER_SOURCE}).map(([k,p])=>[k,sha(git('show',commit+':'+p))])),
-  // Weekly issues published for this season, each pinned to its exact file.
-  articles:Object.fromEntries(JSON.parse(git('show',commit+':'+CENTER_SOURCE)).articles.filter(a=>a.status==='live'&&a.season===Number(meta.season_year)&&/^\d{4}-wk\d\d-ups-center$/.test(a.id)).map(a=>a.id).sort().map(id=>[id,sha(git('show',commit+':'+articlePath(id)))])),
+  // Issues published for this season, each pinned to its exact file.
+  articles:Object.fromEntries(JSON.parse(git('show',commit+':'+CENTER_SOURCE)).articles.filter(a=>a.status==='live'&&a.season===Number(meta.season_year)&&ISSUE_ID.test(a.id)).map(a=>a.id).sort().map(id=>[id,sha(git('show',commit+':'+articlePath(id)))])),
   directory:{path:DIRECTORY,sha256:sha(dir),asOf:new Date(Number(directory.timestamp)*1000).toISOString().slice(0,10)},
   totals:{rostered:ids.length,active:status('ROSTER'),ir:status('INJURED_RESERVE'),taxi:status('TAXI_SQUAD'),free:free.length,locked:free.filter(p=>p.status==='locked').length,
    playerWeeks:played.size,rosterScored:scored.filter(Boolean).length,rosterScoredWeeks:scored.reduce((a,b)=>a+b,0),

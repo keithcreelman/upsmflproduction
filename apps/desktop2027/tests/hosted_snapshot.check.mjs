@@ -58,7 +58,7 @@ test('candidate contains pinned module, deterministic manifest and distinct tier
  assert.throws(()=>verifyCandidate(APP,dir,snapshot,options),/bytes differ/);
 }));
 test('UPS Center issues: owner names reach one file only, the stamp pins it, and a bad issue refuses the build',()=>inTemp(dir=>{
- const articles={snapshotDate,issues:[{id:'2026-wk14-ups-center',kicker:'Week 14',desk:'At the desk',dek:'Sample Owner wins',sections:[{title:'The Sample Owner Slide',note:null,body:[['p',0,'Sample Owner scored 10.0.']]}],left:{links:0,pictures:0}}]};
+ const articles={snapshotDate,issues:[{id:'2026-wk14-ups-center',headline:null,kicker:'Week 14',desk:'At the desk',dek:'Sample Owner wins',facts:[],sections:[{title:'The Sample Owner Slide',note:null,body:[['p',0,'Sample Owner scored 10.0.']]}],left:{links:0,pictures:0,notes:0}}]};
  const r=buildCandidate(APP,dir,sample(),{...options,articles});
  assert.match(r.stamp.articlesSha256,/^[0-9a-f]{64}$/);
  const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(path.join(d,e.name)):[path.join(d,e.name)]);

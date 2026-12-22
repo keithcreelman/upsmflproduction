@@ -1,4 +1,4 @@
-// Turns each published weekly UPS Center issue into plain structured text for the in-app reader. The words are never rewritten.
+// Turns each published UPS Center issue (weekly issues, team previews and the season forecast) into plain structured text for the in-app reader. The words are never rewritten.
 // Issues name owners, so they live in their own file (js/data/center_articles.js) and nowhere else in a build.
 // Left out, and counted where a reader would miss them: outside links and pictures, and the old page's navigation and scripts.
 import {PINS} from './source_pins.mjs';
@@ -26,11 +26,11 @@ export function parse(html){
  return root;
 }
 // Source tag -> reader tag. Anything not listed refuses the build, so a new kind of content is reviewed before it is shown.
-const TAG={div:'div',section:'div',article:'div',footer:'p',figure:'div',figcaption:'div',span:'span',a:'span',b:'b',i:'i',small:'small',p:'p',br:'br',h2:'h4',h3:'h4',h4:'h4',ol:'ol',ul:'ul',li:'li',dl:'dl',dt:'dt',dd:'dd',table:'table',caption:'caption',thead:'thead',tbody:'tbody',tr:'tr',th:'th',td:'td',details:'details',summary:'summary'};
+const TAG={div:'div',section:'div',article:'div',footer:'p',blockquote:'blockquote',figure:'div',figcaption:'div',span:'span',a:'span',b:'b',i:'i',small:'small',p:'p',br:'br',h2:'h4',h3:'h4',h4:'h4',ol:'ol',ul:'ul',li:'li',dl:'dl',dt:'dt',dd:'dd',table:'table',caption:'caption',thead:'thead',tbody:'tbody',tr:'tr',th:'th',td:'td',details:'details',summary:'summary'};
 export const NODE_TAGS=Object.freeze(new Set([...Object.values(TAG),'crest','graph','axis']));
 // Source classes the reader has a style for. The rest are layout helpers of the old page and are dropped with no text lost.
 const CLASS={lt:'line',who:'who',caption:'cap',num:'num','qb-lead':'num',up:'up',down:'down','tx-tag':'tag',chat:'quote',meta:'meta',play:'play',pname:'pname',pmeta:'meta',div:'meta',card:'card',lead:'lead',bbl:'moves',bp:'num',bg:'num',side:'side',nm:'nm',rec:'meta',face:'face',final:'final',k:'meta',n:'big',m:'meta',pts:'pts',standings:'standings',st:'st','qb-vs':'versus','qb-side':'half','qb-mid':'meta','qb-owner':'nm','qb-total':'pts','hos-row':'row3','hos-head':'pair','hos-nums':'pair','pk-row':'row3','pk-strip':'strip','pk-c':'cell','pk-n':'cell','pk-0':'none','pk-scale':'strip','pk-bands':'bands','pk-band':'band','pk-lab':'sr-only','pk-dir':'meta','pk-side':'meta','qb-fig':'fig','tape-row':'tape','tape-val':'half','tape-label':'meta','tape-rank':'meta',src:'cap',bn:'name',t:'name',fr:'team',sub:'meta',prov:'meta','qb-table':'nums','vs-mid':'num','wk3-margin':'num',xline:'meta',xu:'meta',hx:'meta',sr:'sr-only'};
-export const NODE_CLASSES=Object.freeze(new Set([...Object.values(CLASS),'bar','long','rowhead','c2','c3','c4','c5','c6','c7','c8','c9','c10','c11','c12']));
+export const NODE_CLASSES=Object.freeze(new Set([...Object.values(CLASS),'bar','stack','long','rowhead','c2','c3','c4','c5','c6','c7','c8','c9','c10','c11','c12']));
 const has=(n,c)=>(n.attrs.class??'').split(/\s+/).includes(c);
 const classes=n=>{const out=new Set((n.attrs.class??'').split(/\s+/).map(c=>CLASS[c]).filter(Boolean)),style=n.attrs.style??'';
  if(/text-align:\s*right/.test(style))out.add('num');
@@ -39,6 +39,7 @@ const classes=n=>{const out=new Set((n.attrs.class??'').split(/\s+/).map(c=>CLAS
  return [...out].join(' ')||0;};
 export const GRAPH_TONES=Object.freeze(new Set(['up','down','flat','won','need','open']));
 export const nodeText=n=>typeof n==='string'?n:n[0]==='br'?' ':['crest','graph'].includes(n[0])?'':n[0]==='axis'?n[1].map(l=>l[1]).join(' '):n.slice(2).map(nodeText).join('');
+const hasNotes=root=>find(root,n=>has(n,'wire-method'))?1:0;
 const BLOCK=new Set(['div','p','ol','ul','dl','table','details','h4']);
 /** Numbers line up on the right, words on the left, heading included. Some published tables right-align words; the reader does not. */
 function alignColumns(kids,all){
@@ -107,10 +108,10 @@ export function reconcileArticle(html,entry){
  let inner=html.slice(start+6,end).trim();
  // The page and wrapper divs close before or after the runtime script depending on the issue.
  const opens=(inner.match(/<div\b/g)??[]).length-(inner.match(/<\/div>/g)??[]).length;if(opens<0||opens>2)refuse('page shape');
- const root=parse(inner+'</div>'.repeat(opens)),count={links:0,pictures:0};
+ const root=parse(inner+'</div>'.repeat(opens)),count={links:0,pictures:0,notes:hasNotes(root)};
  const wrap=find(root,n=>has(n,'uc')),hero=find(root,n=>n.tag==='header'&&has(n,'mast'));if(!wrap||!hero)refuse('masthead');
  const part=c=>{const n=find(hero,x=>has(x,c));if(!n)refuse('masthead '+c);return plainText(n,count);};
- const out={id:entry.id,kicker:part('wire-eyebrow'),desk:part('show'),dek:part('wire-dek'),sections:[],left:count};
+ const out={id:entry.id,headline:null,kicker:part('wire-eyebrow'),desk:part('show'),dek:part('wire-dek'),facts:[],sections:[],left:count};
  const sources=[];
  for(const n of wrap.children){
   if(typeof n==='string'){if(n.trim())refuse('text outside a section');continue;}
@@ -129,14 +130,64 @@ export function reconcileArticle(html,entry){
  if(JSON.stringify(sources)!==JSON.stringify(listed))refuse('sections differ from the published index');
  return out;
 }
-/** Every weekly issue the reviewed list carries, at the pinned commit, each matching its pinned file hash. */
+// The preseason previews and the season forecast share a second, simpler page: text, quotes and titled tables.
+const PLAIN=new Set(['b','table','thead','tbody','tr','th','td']);
+const LONG_TEXT=40; // a table of four or more columns with cells this long reads better as one card per row on a phone
+function convertPreview(n){
+ if(typeof n==='string'){const t=n.replace(/[^\S\u00a0]+/g,' ');return t?[t]:[];}
+ const {tag,attrs}=n,cls=attrs.class??'',words=()=>n.children.flatMap(convertPreview),solid=()=>words().filter(k=>typeof k!=='string'||k.trim()),only=kids=>{if(kids.some(k=>typeof k==='string'))refuse('text outside a table');return kids;};
+ if(attrs.style||attrs.role||attrs.colspan||attrs.rowspan)refuse('unrecognized layout');
+ if(tag==='span'&&cls==='wire-num')return words();
+ if(tag==='p'&&!cls)return [['p',0,...words()]];
+ if(tag==='blockquote'&&!cls){
+  const by=n.children.at(-1),said=n.children.slice(0,-1);if(by?.tag!=='span'||by.attrs.class||!said.length)refuse('quote');
+  return [['blockquote','quote',['p',0,...said.flatMap(convertPreview)],['p','cap',...by.children.flatMap(convertPreview)]]];
+ }
+ if(tag==='figure'&&(cls==='wire-fig'||cls==='wire-fig wire-stack')){
+  const kids=only(solid()),at=kids.findIndex(k=>k[0]==='table');if(kids[0]?.[0]!=='h4'||at!==1)refuse('titled table');
+  const rows=kids[1].slice(2).flatMap(k=>k.slice(2)),wide=rows[0].length-2>=4&&rows.slice(1).some(r=>r.slice(2).some(c=>nodeText(c).length>LONG_TEXT));
+  if(rows.some(r=>r.length!==rows[0].length))refuse('table columns');
+  return [kids[0],wide?['div','stack',kids[1]]:kids[1],...kids.slice(2)];
+ }
+ if(tag==='div'&&cls==='wire-fig-title')return [['h4',0,...words()]];
+ if(tag==='div'&&cls==='wire-tablewrap')return only(solid());
+ if(tag==='figcaption'&&!cls)return [['p','cap',...words()]];
+ if(!PLAIN.has(tag)||(cls&&!(tag==='td'&&cls==='wire-num')))refuse('unrecognized content: '+tag);
+ const kids=['table','thead','tbody','tr'].includes(tag)?only(solid()):words();
+ if(tag==='table')alignColumns(kids,false);
+ return [[tag,cls?'num':0,...kids]];
+}
+/** One preview or the forecast, in the same shape as a weekly issue plus its own headline and headline numbers. */
+export function reconcilePreview(html,entry){
+ const start=html.indexOf('<body>'),end=html.indexOf('</body>');if(start<0||end<start)refuse('page shape');
+ const body=html.slice(start+6,end).replace(/<script\b[\s\S]*?<\/script>/g,'').trim(); // the old page's own script, never its words
+ const root=parse(body),wrap=find(root,n=>has(n,'wire-article')),hero=find(root,n=>n.tag==='header'&&has(n,'wire-hero'));if(!wrap||!hero)refuse('masthead');
+ const plain=n=>n.children.flatMap(c=>typeof c==='string'?[c]:c.tag==='small'?c.children:convertPreview(c)).map(nodeText).join('').replace(/\s+/g,' ').trim();
+ const part=test=>{const n=find(hero,test);if(!n)refuse('masthead');return plain(n);};
+ const known=n=>typeof n==='string'?!n.trim():n.tag==='h1'||['wire-eyebrow','wire-dek','wire-kpis'].includes(n.attrs.class);if(!hero.children.every(known))refuse('masthead');
+ const facts=(find(hero,n=>has(n,'wire-kpis'))??refuse('headline numbers')).children.filter(k=>typeof k!=='string'||k.trim()).map(k=>{
+  const v=c=>find(k,x=>has(x,c));if(!k.attrs||!has(k,'wire-kpi')||k.children.length!==2||!v('wire-kpi-l')||!v('wire-kpi-v'))refuse('headline numbers');return [plain(v('wire-kpi-l')),plain(v('wire-kpi-v'))];});
+ const out={id:entry.id,headline:part(n=>n.tag==='h1'),kicker:part(n=>has(n,'wire-eyebrow')),desk:null,dek:part(n=>has(n,'wire-dek')),facts,sections:[],left:{links:0,pictures:0,notes:hasNotes(root)}},sources=[];
+ for(const n of wrap.children){
+  if(typeof n==='string'){if(n.trim())refuse('text outside a section');continue;}
+  if(n===hero||n.tag==='nav'||n.tag==='footer'||has(n,'wire-topbar')||has(n,'wire-method'))continue;
+  if(n.tag!=='section'||!has(n,'wire-sec'))refuse('content outside a section');
+  const head=n.children.find(c=>c.tag==='h2'&&has(c,'wire-sechead'));if(!head||!n.attrs.id)refuse('section heading');
+  const body=n.children.filter(c=>c!==head).flatMap(convertPreview).filter(c=>typeof c!=='string'||c.trim());if(body.some(c=>typeof c==='string'))refuse('text outside a paragraph');
+  sources.push(n.attrs.id);out.sections.push({title:plain(head),note:null,body});
+ }
+ if(JSON.stringify(sources)!==JSON.stringify(entry.sections.map(s=>s.id)))refuse('sections differ from the published index');
+ return out;
+}
+export const ISSUE_ID=/^\d{4}-(?:wk\d\d-ups-center|team-00(?:0[1-9]|1[0-2])|season-forecast)$/;
+/** Every issue the reviewed list carries, at the pinned commit, each matching its pinned file hash. */
 export function readTrackedArticles(cwd,center,pins=PINS){
  const index=JSON.parse(readPinnedFile(cwd,pins,CENTER_SOURCE,pins.league.center)),byId=new Map(index.articles.map(a=>[a.id,a]));
- const issues=center.issues.filter(i=>i.kind==='weekly'),listed=Object.keys(pins.articles);
+ const issues=center.issues,listed=Object.keys(pins.articles);
  if(JSON.stringify(issues.map(i=>i.id).sort())!==JSON.stringify([...listed].sort()))refuse('pinned issues differ from the published list');
  return validateArticles({snapshotDate:pins.snapshotDate,issues:issues.map(i=>{
   const entry=byId.get(i.id);if(entry?.status!=='live')refuse('issue is not published');
-  return reconcileArticle(readPinnedFile(cwd,pins,articlePath(i.id),pins.articles[i.id]),entry);
+  return (i.kind==='weekly'?reconcileArticle:reconcilePreview)(readPinnedFile(cwd,pins,articlePath(i.id),pins.articles[i.id]),entry);
  })});
 }
 /** The shape and characters the reader accepts. Runs again on the assembled build. */
@@ -157,9 +208,11 @@ export function validateArticles(a){
  exact(a,'snapshotDate,issues');if(a.snapshotDate!==PINS.snapshotDate)refuse('date');
  if(!Array.isArray(a.issues)||!a.issues.length)refuse('no issues');
  for(const i of a.issues){
-  exact(i,'id,kicker,desk,dek,sections,left');exact(i.left,'links,pictures');
-  if(!/^\d{4}-wk\d\d-ups-center$/.test(i.id)||Object.values(i.left).some(v=>!Number.isInteger(v)))refuse('issue');
-  [i.kicker,i.desk,i.dek].forEach(t=>text(t,600));
+  exact(i,'id,headline,kicker,desk,dek,facts,sections,left');exact(i.left,'links,pictures,notes');
+  if(!ISSUE_ID.test(i.id)||Object.values(i.left).some(v=>!Number.isInteger(v)))refuse('issue');
+  const weekly=/-wk\d\d-/.test(i.id);if((i.headline===null)!==weekly||(i.desk===null)===weekly)refuse('issue');
+  [i.kicker,i.dek,weekly?i.desk:i.headline].forEach(t=>text(t,600));
+  if(!Array.isArray(i.facts)||weekly&&i.facts.length)refuse('headline numbers');for(const f of i.facts){if(f.length!==2)refuse('headline numbers');f.forEach(t=>text(t,60));}
   if(!i.sections.length)refuse('empty issue');
   for(const s of i.sections){exact(s,'title,note,body');text(s.title,200);if(s.note!==null)text(s.note,400);if(!s.body.length)refuse('empty section');s.body.forEach(n=>node(n,0));}
  }

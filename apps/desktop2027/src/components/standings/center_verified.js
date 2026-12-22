@@ -30,6 +30,9 @@ export function IssueArchive(center){
   gaps.length?Note('No published issue for Week '+gaps.join(', ')+'.'):null,detail);
 }
 export function PreviewList(center){
- const all=center.issues.filter(i=>i.kind!=='weekly');
- return h('div',{dataset:{tier:TIERS.verified.id}},DataTable({caption:'Published preseason previews',tableClass:'dt-text',rows:all,columns:[{key:'id',label:'Preview',id0:true,render:i=>i.franchiseId?FranchiseCell({franchise:franchiseById(i.franchiseId)}):issueTitle(i)},{key:'publishedOn',label:'Published',render:i=>snapshotDateLabel(i.publishedOn)},{key:'readMinutes',label:'Minutes',num:true}]}));
+ const all=center.issues.filter(i=>i.kind!=='weekly'),full=all.some(i=>hasArticle(i));
+ const name={key:'id',label:'Preview',id0:true,render:i=>i.franchiseId?FranchiseCell({franchise:franchiseById(i.franchiseId)}):issueTitle(i)};
+ const listed=[{key:'publishedOn',label:'Published',render:i=>snapshotDateLabel(i.publishedOn)},{key:'readMinutes',label:'Minutes',num:true}];
+ const story={key:'kind',label:'Story',render:i=>[hasArticle(i)?h('a',{class:'center-story',href:issueHref(i)},articleFor(i).headline):'Full text not available',h('small',{class:'muted cap'},issueDates(i))]};
+ return h('div',{dataset:{tier:TIERS.verified.id}},DataTable({caption:'Published preseason previews',tableClass:'dt-text',rows:all,columns:full?[name,story]:[name,...listed]}));
 }

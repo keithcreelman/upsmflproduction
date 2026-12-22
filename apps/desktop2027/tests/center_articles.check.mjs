@@ -1,7 +1,7 @@
 // The converter that turns a published issue into reader text. Synthetic issues only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {reconcileArticle,validateArticles,nodeText,parse} from '../scripts/lib/center_articles.mjs';
+import {reconcileArticle,reconcilePreview,validateArticles,nodeText,parse} from '../scripts/lib/center_articles.mjs';
 import {PINS} from '../scripts/lib/source_pins.mjs';
 const entry={id:'2026-wk01-ups-center',sections:[{id:'one'}]};
 const page=(body,{head='The Big Story',id='one'}={})=>'<html><body><div class="wire-page"><div class="uc"><header class="mast"><div class="wire-eyebrow">Week 1</div><h1 class="wire-hl">Title</h1><p class="show">At the desk</p><p class="wire-dek">Sample Owner &amp; co</p></header><section class="wire-sec" id="'+id+'" data-title="x"><h2 class="label">'+head+' <small>a note</small></h2>'+body+'</section></div></div><script data-wire-runtime></script></body></html>';
@@ -16,7 +16,7 @@ test('words, speaker lines and notes carry over exactly; character codes are dec
 });
 test('a link keeps its words, a link-only button and an outside picture are counted, a franchise logo becomes our own mark',()=>{
  const a=reconcileArticle(page('<p>See <a class="rcpt" href="https://example.com/a">the post</a>.</p><p><a class="clip" href="https://example.com/v">Watch</a><img src="https://i.ytimg.com/vi/x/0.jpg"><img src="https://www48.myfantasyleague.com/fflnetdynamic2026/74598_franchise_icon0003.png"></p>'),entry);
- assert.deepEqual(a.left,{links:1,pictures:1});const s=JSON.stringify(a);assert.ok(s.includes('["crest","0003"]')&&s.includes('the post')&&!s.includes('example.com')&&!s.includes('Watch'));
+ assert.deepEqual(a.left,{links:1,pictures:1,notes:0});const s=JSON.stringify(a);assert.ok(s.includes('["crest","0003"]')&&s.includes('the post')&&!s.includes('example.com')&&!s.includes('Watch'));
 });
 test('table numbers line up right with their heading; words and mixed columns stay left',()=>{
  const t=body('<table><thead><tr><th>Owner</th><th>Points</th></tr></thead><tbody><tr><td class="num">Sample Owner</td><td class="num">10.0</td></tr><tr><td class="num">Another Owner</td><td class="num">9</td></tr></tbody></table>')[0];
@@ -31,6 +31,25 @@ test('anything unrecognized refuses the build instead of being dropped or guesse
  assert.throws(()=>reconcileArticle(page('<p>x</p>',{id:'other'}),entry),/published index/);
  assert.throws(()=>reconcileArticle(page('<p>x</p>').replace('<section','<p>stray</p><section'),entry),/outside a section/);
  assert.equal(parse('<p>x</p></article>').children.length,1);
+});
+const teamEntry={id:'2026-team-0003',sections:[{id:'s1'}]};
+const preview=(b,{id='s1',hero=''}={})=>'<html><body><div class="wire-page"><div class="wire-wrap wire-article"><div class="wire-topbar">Old menu</div><header class="wire-hero"><div class="wire-eyebrow">Sample Team &middot; Sample Owner</div><h1>Sample Owner Stood Still</h1><p class="wire-dek">Ranked <span class="wire-num" data-fact="f.x">11th</span>.</p>'+hero+'<div class="wire-kpis"><div class="wire-kpi wire-kpi-lead"><span class="wire-kpi-l">Power rank</span><span class="wire-kpi-v">11th <small>of 12</small></span></div></div></header><section class="wire-sec" id="'+id+'"><h2 class="wire-sechead">Early Preseason</h2>'+b+'</section><div class="wire-method"><details><summary>How this was built</summary>internal_file.json</details></div><footer>x</footer></div></div><script>1<2</script></body></html>';
+const table=(rows,cap='')=>'<figure class="wire-fig"><div class="wire-fig-title">Moves</div><div class="wire-tablewrap"><table><thead><tr><th>Date</th><th>Move</th><th>Detail</th><th>Points</th></tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>'<td data-label="x">'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'+cap+'</figure>';
+test('a team preview keeps its headline, headline numbers, quotes and titled tables; production notes are left out and counted',()=>{
+ const a=reconcilePreview(preview('<p>It cost <span class="wire-num" data-fact="f.y">$48,000</span>.</p><blockquote>Torn apart.<span>&mdash; Sample Owner</span></blockquote>'+table([['May 1','Trade','x'.repeat(41),'1.0'],['May 2','Cut','','2.0']],'<figcaption>A note.</figcaption>')),teamEntry);
+ assert.deepEqual([a.headline,a.kicker,a.desk,a.dek],['Sample Owner Stood Still','Sample Team · Sample Owner',null,'Ranked 11th.']);
+ assert.deepEqual(a.facts,[['Power rank','11th of 12']]);assert.deepEqual(a.left,{links:0,pictures:0,notes:1});
+ const [p,q,title,wide,cap]=a.sections[0].body;
+ assert.equal(nodeText(p),'It cost $48,000.');assert.deepEqual(q,['blockquote','quote',['p',0,'Torn apart.'],['p','cap','— Sample Owner']]);
+ assert.deepEqual([title,cap],[['h4',0,'Moves'],['p','cap','A note.']]);assert.deepEqual(wide.slice(0,2),['div','stack']);
+ assert.equal(JSON.stringify(a).includes('internal_file'),false);assert.ok(validateArticles({snapshotDate:PINS.snapshotDate,issues:[a]}));
+ assert.equal(reconcilePreview(preview(table([['May 1','Trade','short','1.0']])),teamEntry).sections[0].body[1][0],'table','a table of short cells stays a table');
+});
+test('an unrecognized preview refuses the build',()=>{
+ for(const b of ['<p><a href="https://example.com">x</a></p>','<p class="new">x</p>','<img src="x">','<p style="color:red">x</p>','loose words','<blockquote>No name</blockquote>','<figure class="wire-fig"><p>x</p></figure>',table([['only','three','cells']])])assert.throws(()=>reconcilePreview(preview(b),teamEntry),/refused/,b);
+ assert.throws(()=>reconcilePreview(preview('<p>x</p>',{id:'other'}),teamEntry),/published index/);
+ assert.throws(()=>reconcilePreview(preview('<p>x</p>',{hero:'<p>Extra line</p>'}),teamEntry),/masthead/);
+ const a=reconcilePreview(preview('<p>x</p>'),teamEntry);for(const m of [v=>v.headline=null,v=>v.id='2026-team-0013',v=>v.facts=[['x']],v=>v.desk='x']){const v=structuredClone(a);m(v);assert.throws(()=>validateArticles({snapshotDate:PINS.snapshotDate,issues:[v]}),/refused/);}
 });
 test('the build check refuses unknown tags, styles, addresses, emails and extra fields',()=>{
  const ok=()=>({snapshotDate:PINS.snapshotDate,issues:[reconcileArticle(page('<p>Fine.</p>'),entry)]});assert.ok(validateArticles(ok()));assert.equal(text('<p>Fine.</p>'),'Fine.');
