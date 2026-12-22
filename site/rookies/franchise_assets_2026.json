@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated_at_utc": "2026-12-21T19:27:08.060757+00:00",
+    "generated_at_utc": "2026-12-22T17:14:41.572441+00:00",
     "league_id": "74598",
     "year": "2026",
     "n_franchises": 12
@@ -3470,18 +3470,6 @@
           "salary": 5000,
           "contract_year": 2,
           "contract_status": "Rookie-Draft",
-          "roster_status": "ROSTER",
-          "taxi": false
-        },
-        {
-          "asset_id": "P_17726",
-          "display": "Drew Stevens",
-          "player_id": "17726",
-          "position": "PK",
-          "nfl_team": "WAS",
-          "salary": 4000,
-          "contract_year": 1,
-          "contract_status": "Rookie-WW",
           "roster_status": "ROSTER",
           "taxi": false
         },
