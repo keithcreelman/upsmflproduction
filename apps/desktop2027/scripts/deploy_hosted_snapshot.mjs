@@ -63,6 +63,11 @@ export async function anonymous(addresses,check=checkLoggedOut){
  return ok;
 }
 export function command(dir){return ['--no-install','wrangler','pages','deploy',dir,'--project-name',PROJECT,'--branch','main','--commit-hash',PIN.commit,'--commit-message',PIN.buildId];}
+// The same first read wrangler makes. A refused token or wrong account stops here, before the one attempt is recorded and before any upload.
+export async function tokenWorks(env,get=fetch){
+ const r=await get('https://api.cloudflare.com/client/v4/accounts/'+env.CLOUDFLARE_ACCOUNT_ID+'/pages/projects/'+PROJECT,{method:'GET',redirect:'error',headers:{Authorization:'Bearer '+env.CLOUDFLARE_API_TOKEN}});
+ if(r.status!==200)refuse('Cloudflare did not accept the token or account ID ('+r.status+'). Nothing was uploaded and no attempt was used.');
+}
 async function main(args,env=process.env){
  const {dir,execute,access}=parseArgs(args);
  const git=(...a)=>execFileSync('git',a,{cwd:ROOT,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
@@ -81,6 +86,8 @@ async function main(args,env=process.env){
  if(!await anonymous([MAIN,PREVIOUS]))refuse('logged-out preflight failed');
  if(!execute){console.log('DRY RUN: nothing uploaded. Access membership/aliases and retention must be checked in dashboard.');return;}
  if(!access||env.UPS_DESKTOP2_DEPLOY_APPROVED!=='1'||!env.CLOUDFLARE_API_TOKEN||!/^[a-fA-F0-9]{32}$/.test(env.CLOUDFLARE_ACCOUNT_ID||''))refuse('explicit approval flag, local token and correct account ID required');
+ await tokenWorks(env);
+ console.log('PASS Cloudflare accepts the token for this project');
  // Recheck bytes immediately before upload. No archive or release-note copy.
  inspect(candidate);
  const started=new Date().toISOString();
