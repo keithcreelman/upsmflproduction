@@ -8,7 +8,7 @@ import {sha256,parseManifest} from './lib/dist_manifest.mjs';
 import {HEADERS} from './lib/dist_config.mjs';
 import {PIN} from './deploy_hosted_snapshot.mjs';
 
-export const HOSTS=Object.freeze(['https://ups-desktop2-test.pages.dev','https://4c7baa42.ups-desktop2-test.pages.dev']);
+export const HOSTS=Object.freeze(['https://ups-desktop2-test.pages.dev','https://af4b9a81.ups-desktop2-test.pages.dev']);
 export const FILES=Object.freeze([['/','index.html'],['/build.json','build.json'],['/js/data/standings_local.js','js/data/standings_local.js'],['/js/app.js','js/app.js']]);
 function fail(message){throw Error(message);}
 export function checkResponse(response,expectedHash,expectedUrl){

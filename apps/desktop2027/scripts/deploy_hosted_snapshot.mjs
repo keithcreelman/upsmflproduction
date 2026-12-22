@@ -22,7 +22,7 @@ export const PIN=Object.freeze({
  sourceDate:'2026-12-22',pass:446
 });
 const MAIN='https://ups-desktop2-test.pages.dev';
-const PREVIOUS='https://4c7baa42.ups-desktop2-test.pages.dev';
+const PREVIOUS='https://af4b9a81.ups-desktop2-test.pages.dev';
 const refuse=m=>{throw Error(m);};
 export function inspect(dir,pin=PIN){
  const files=new Map();
