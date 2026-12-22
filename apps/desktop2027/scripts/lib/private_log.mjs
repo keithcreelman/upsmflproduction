@@ -1,7 +1,8 @@
 // The private deploy log (kept outside this repository) and the drop limits. One line per event, machine readable:
 //   - 2026-12-21T14:03:11Z | attempt | <commit> | <digest> | ups-desktop2-test | Claude | <note>
 // Only "attempt" lines count toward the daily limit (an upload that fails midway still counts). "rollback" lines do not.
-export const MAX_DROPS_PER_UTC_DAY = 3;
+// Raised from 3 to 6 by the commissioner on 2026-12-22.
+export const MAX_DROPS_PER_UTC_DAY = 6;
 const LINE = /^- (\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})Z \| (attempt|deployed|rollback) \| ([0-9a-f]{40}) \| ([0-9a-f]{64}|-) \| ([a-z0-9-]+) \| ([A-Za-z]+) \|(.*)$/;
 export function parseLog(text) {
   return String(text || '').split('\n').filter((l) => l.startsWith('- ')).map((l) => {

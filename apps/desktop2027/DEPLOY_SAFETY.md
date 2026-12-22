@@ -76,7 +76,7 @@ The guard test also proves it can fail: a synthetic workflow with a path-less `p
 | scan_secrets | any of 10 secret patterns (private key, GitHub, `sk-`, AWS, Slack, bearer, JWT, key or password assignment, Cloudflare or MFL credential lines, session cookie values) in any built text file |
 | scan_network | `fetch(`, `new XMLHttpRequest`, `new WebSocket`, `new EventSource`, `sendBeacon(`, workers or service workers, dynamic `import(`, a protocol-relative address, or any `http(s)://` address other than the W3C SVG namespace in JS; an outside `src`, `href`, `url()` or `@import` in HTML and CSS |
 | token | no token declaration; expired; under 24 hours left; not exactly one permission `pages_edit` (the token itself is never read) |
-| daily_limit | 3 or more `attempt` lines for today (UTC) in the private log; the log exists but cannot be read. Rollbacks do not count |
+| daily_limit | 6 or more `attempt` lines for today (UTC) in the private log; the log exists but cannot be read. Rollbacks do not count |
 | rollback_known | (`--rollback`) the stored build is not a logged drop with the same commit and digest |
 | confirmation | (needed unless a valid standing authorization is in force after a first full deploy) `.deploy_confirmed` does not name this build ID and today's UTC date. A placeholder always needs it. Pending in a dry run; refused with `--execute` |
 | env_flag | (`--execute`) `UPS_DESKTOP2_DEPLOY_APPROVED` is not exactly `1`. Pending in a dry run |
