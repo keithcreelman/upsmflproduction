@@ -1530,7 +1530,7 @@ There is **no automatic fine for late dues** — the $3K/week cap fine was retir
 1. **2026 ERA window + FA Auction start/close exact dates** — historical ranges documented above; live 2026 dates need MFL `TYPE=calendar&L=74598` confirmation OR addition to `event_window_matrix.csv` with audit trail.
 2. **2025 ERA post-draft anomaly** — auction_date for 2025 ERA picks is 2025-05-26/27 (after rookie draft May 25). Either ERA was held post-draft in 2025 or the date represents something else. Worth confirming.
 3. ~~**MFL waiver lock duration** — exact hours from drop → waiver clear (verify in MFL settings).~~ — **CLOSED 2026-10-17 (Keith):** the first waiver run more than 24 hours after the drop; see §B "dropped-player lock".
-4. **Earning checkpoints (25%/50%/75%)** — confirm convention is calendar month-end vs NFL week boundary.
+4. ~~**Earning checkpoints (25%/50%/75%)** — confirm convention is calendar month-end vs NFL week boundary.~~ — **CLOSED:** per completed NFL week (Section 6.B, 2026-05-08); monthly earning is retired.
 5. **Roster Lock Date future** — Keith may eliminate this; consolidate into auction-start auto-unlock.
 
 ---
@@ -2182,7 +2182,7 @@ Salary Earned (year's actual salary basis)
 
 **Worked rates:**
 - Auction acquisition, dropped after **Week 9** completes: 9/17 = ~53% of year's actual salary earned.
-- WW pickup in **Week 9**, dropped after Week 13 completes (4 weeks active in a 9-week eligible window): 4/9 ≈ 44% earned.
+- WW pickup in **Week 9**, dropped after Week 13 completes (Weeks 9–13 = 5 weeks active in a 9-week eligible window): 5/9 ≈ 56% earned.
 - Auction acquisition, dropped at season end (Week 17 complete): 17/17 = 100%.
 - Auction acquisition, dropped before Week 1 (preseason cut): 0/17 = 0%.
 
@@ -2246,13 +2246,13 @@ where Salary Earned = (completed_weeks_active / total_eligible_weeks) × salary
 
 **WW $4K-and-under stays cap-free** (preserved by the 2026-05-08 rule — see Bot Grounding appendix).
 
-**Worked WW examples under the new rule** (assumes player picked up Week W and dropped after Week W+N completes; eligible_weeks = 18 − W):
+**Worked WW examples under the new rule** (the pickup week counts: picked up in Week W and dropped after Week D completes = D − W + 1 weeks active; eligible_weeks = 18 − W):
 
 | Pickup | Drop after | Active weeks | Eligible weeks | Earned | Penalty |
 |---|---|---|---|---|---|
-| WW $25K, Week 5 pickup | Week 9 (4 weeks active) | 4 | 13 | (4/13) × $25K = $7.69K | ($25K × 75%) − $7.69K = **$11.06K** |
-| WW $25K, Week 9 pickup | Week 12 (3 weeks active) | 3 | 9 | (3/9) × $25K = $8.33K | ($25K × 75%) − $8.33K = **$10.42K** |
-| WW $50K, Week 1 pickup | Week 8 (7 weeks active) | 7 | 17 | (7/17) × $50K = $20.59K | ($50K × 75%) − $20.59K = **$16.91K** |
+| WW $25K, Week 5 pickup | Week 9 (5 weeks active) | 5 | 13 | (5/13) × $25K = $9,615 | ($25K × 75%) − $9,615 = **$9,135** |
+| WW $25K, Week 9 pickup | Week 12 (4 weeks active) | 4 | 9 | (4/9) × $25K = $11,111 | ($25K × 75%) − $11,111 = **$7,639** |
+| WW $50K, Week 1 pickup | Week 8 (8 weeks active) | 8 | 17 | (8/17) × $50K = $23,529 | ($50K × 75%) − $23,529 = **$13,971** |
 | WW any $, post-season cut | end of Week 17 | full | full | 100% × salary | $0 (full earning achieved) |
 | WW under $4K, any time | any | n/a | n/a | n/a | **$0 (cap-free, preserved)** |
 
@@ -2267,9 +2267,9 @@ where Salary Earned = (completed_weeks_active / total_eligible_weeks) × salary
 - Penalty = (75% × $90K) − $30K = $67.5K − $30K = **$37.5K**
 - Hits **current season cap** (bucket 1 — offseason before FA Auction).
 
-**C4.2: Same 3-yr $30K, cut Oct 15 (Y1 in-season)** — recomputed v10
-- Earned through Oct 15: 25% × $30K = **$7.5K** (in 10/1–10/31 bucket)
-- Penalty = (75% × $90K) − $7.5K = $67.5K − $7.5K = **$60K**
+**C4.2: Same 3-yr $30K, cut October 15, 2026 (Y1, 5 weeks complete)**
+- Earned: 5/17 × $30K = **$8,824**
+- Penalty = (75% × $90K) − $8,824 = $67,500 − $8,824 = **$58,676**
 - Hits **following season cap** (bucket 2 — between FA Auction start and season end).
 
 **C4.3: 3-year Front-Loaded ($40K Y1 / $30K Y2 / $20K Y3, TCV $90K), cut March of Y2 (offseason, Y1 sunk)** — LOCKED v11
@@ -2278,14 +2278,14 @@ where Salary Earned = (completed_weeks_active / total_eligible_weeks) × salary
 - Penalty = (75% × $90K) − $40K = $67.5K − $40K = **$27.5K**
 - Hits **current season cap**.
 
-**C4.4: 1-yr Veteran $20K, cut December 5 (Week 14)** — recomputed v10
-- Earned through Dec 5: 75% × $20K = **$15K** (in 12/1–season-end bucket)
-- Penalty = (75% × $20K) − $15K = $15K − $15K = **$0**
-- This is the case where 75% guarantee equals what's already been paid — no further charge.
+**C4.4: 1-yr Veteran $20K, cut December 5, 2026 (during Week 13, 12 weeks complete)**
+- Earned: 12/17 × $20K = **$14,118**
+- Penalty = (75% × $20K) − $14,118 = $15,000 − $14,118 = **$882**
+- Once Week 13 is complete, 13/17 × $20K = $15,294 is more than the $15,000 guarantee, so the penalty is **$0**.
 
-**C4.5: 1.01 Rookie ($15K flat × 3yr = $45K TCV), cut October Y2 (Y1 sunk, mid-Y2)** — recomputed v10
-- Earned: $15K (Y1 sunk) + 25% × $15K (Y2 in Oct bucket) = $15K + $3.75K = **$18.75K**
-- Penalty = (75% × $45K) − $18.75K = $33.75K − $18.75K = **$15K**
+**C4.5: 1.01 Rookie ($15K flat × 3yr = $45K TCV), cut October 15, 2026 in Y2 (Y1 sunk, 5 weeks of Y2 complete)**
+- Earned: $15K (Y1 sunk) + 5/17 × $15K ($4,412) = **$19,412**
+- Penalty = (75% × $45K) − $19,412 = $33,750 − $19,412 = **$14,338**
 - Hits **following season cap**.
 
 **C4.6: 1-yr contract $25K extended Ext1 (+$10K → ext year AAV $35K). At time of extension: TCV = $25K + $35K = $60K. Cut March of extension year (offseason, original Y1 sunk).** — LOCKED v11
@@ -2296,26 +2296,26 @@ where Salary Earned = (completed_weeks_active / total_eligible_weeks) × salary
 - Penalty = (75% × $60K) − $25K = $45K − $25K = **$20K**
 - Hits **current season cap**.
 
-**C4.7: WW $25K pickup picked up Oct 5, dropped Nov 5 (in-season WW — UPDATED 2026-05-08, per-week pro-rated)**
-- Pickup week ≈ Week 5 (early Oct 2026; Week 1 Thursday is Sept 10). Eligible weeks = 18 − 5 = **13** (Weeks 5–17).
-- Drop ~Nov 5 ≈ end of Week 8 / start of Week 9. Active weeks completed = **4** (Weeks 5, 6, 7, 8).
+**C4.7: WW $25K pickup picked up Oct 7, dropped Nov 5 (in-season WW — UPDATED 2026-05-08, per-week pro-rated)**
+- Pickup week = Week 5 (Wednesday, October 7, 2026). Eligible weeks = 18 − 5 = **13** (Weeks 5–17).
+- Drop Thursday, November 5, before the Week 9 kickoff. Active weeks completed = **4** (Weeks 5, 6, 7, 8).
 - Earned = (4 / 13) × $25K = **$7,692**.
 - Penalty = (75% × $25K) − $7,692 = $18,750 − $7,692 = **$11,058**.
 - Hits **following season cap** (in-season cut bucket).
 - *Old rule (retired 2026-05-08): flat 35% × $25K = $8.75K. Retained here for audit-trail clarity; new rule above is canonical.*
 
-**C4.8: WW $4K pickup Oct 5, dropped Nov 5 (under $5K threshold)**
+**C4.8: WW $4K pickup Oct 7, dropped Nov 5 (under $5K threshold)**
 - Penalty = **$0** (1-yr Veteran/WW under $5K cap-free)
 
 **C4.9: Tagged player ($30K tag), cut May before FA Auction starts**
 - Penalty = **$0** (tag-cut-pre-auction special case — tag nullified)
 - **NOTE:** the team that cut the tagged player CAN bid on / nominate them in the FA Auction (tagged-player exception to cut-then-rebid prohibition).
 
-**C4.10: Tagged player ($30K tag), cut October 15 in-season** — recomputed v10 (no week numbers; calendar month controls)
-- Earned through Oct 15: 25% × $30K = $7.5K (10/1–10/31 bucket)
-- Penalty = (75% × $30K) − $7.5K = $22.5K − $7.5K = **$15K**
+**C4.10: Tagged player ($30K tag), cut October 15, 2026 in-season (5 weeks complete)**
+- Earned: 5/17 × $30K = **$8,824**
+- Penalty = (75% × $30K) − $8,824 = $22,500 − $8,824 = **$13,676**
 - Hits **following season cap**.
-- (Keith correction: don't reference "Week 8" — calendar month is what matters, not NFL week. A Week 8 in early Nov would yield a different penalty than Week 8 in late Oct.)
+- Earning counts completed NFL weeks, not calendar months (§6.B).
 
 ### C5. Worked examples — cap-free categories
 
@@ -2719,7 +2719,7 @@ Consolidated parking lot for things flagged across Sections 1–3 + Section 6 th
 8. **Cut-then-rebid prohibition future** — Keith wants to consider eliminating; auto-unlock at auction start would handle the underlying compile-cut-list need.
 9. **Comprehensive UPS site / homepage review** (Keith L3, L20) — go through every home-page message + every doc + every script to identify possible issues / inconsistencies. Schedule a dedicated session.
 10. **Jail Bird Rule** — vague by design (commissioner discretion). Aaron Hernandez canonical case; "released by NFL" alone is not sufficient. No formal definition needed but flag at decision time.
-11. **⚠️ Earning curve discrepancy (Section 6.B.3)** — rulebook says 0% / Oct / Nov / Dec / March (start at Oct 31); code says 0% / Sep30 / Oct / Nov / SeasonEnd (start at Sep 30). **CRITICAL — affects every cap penalty calc.** Decide which is canonical so bid sheet matches. Code is more lenient by 25%.
+11. ~~**⚠️ Earning curve discrepancy (Section 6.B.3)** — monthly milestones, rulebook vs code.~~ — **CLOSED:** replaced by per-week earning (Section 6.B, 2026-05-08); monthly earning is retired.
 12. **Trade cap-money cap when multi-player trade** — is the 50% rule per traded-away player or 50% of total traded-away salary?
 13. **Cut-then-rebid pre-auction reset window** — exact window length (3 days? 7 days? Roster Lock + after?) not pinned down.
 
