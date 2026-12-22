@@ -14,12 +14,13 @@ import {checkLoggedOut,SNAPSHOT_PATHS} from './verify_private_deploy.mjs';
 
 const ROOT=path.join(path.dirname(fileURLToPath(import.meta.url)),'..');
 export const PIN=Object.freeze({
- commit:'6ecbd02169360a3b103e1524b713346795e2f3a5',
- buildId:'t1c-6ecbd021-e856530d',
- digest:'e856530d1f91153f1a4057c055df513b400eb8a364832fa8d04d3734d32cc231',
- manifest:'b429baa28b0b53c04fcb9c0cd0ef4ac2d75fe419e3451b755f8a72392c0fdf01',
+ commit:'1b06cc8bebde3a12aef84e97a6aa38d1e603e548',
+ buildId:'t1c-1b06cc8b-4f6949b4',
+ digest:'4f6949b4e2f49b05955b434df16669573fa7219c657f0471d95c3775ed920526',
+ manifest:'29a1af664c686a0ed22df2690565cd178e35ca34eff98122666583e0157eac10',
  snapshotSha256:'24c71d34745b27092310733496284a660f2d6e2be72ec254cb477e056bc32de1',
- sourceDate:'2026-12-22',pass:446
+ articlesSha256:'9cb3fe8e5e8ebac8e0003994050ded09fd5adb88d150ad188e5b5893d37bc445',
+ sourceDate:'2026-12-22',pass:454
 });
 const MAIN='https://ups-desktop2-test.pages.dev';
 const PREVIOUS='https://af4b9a81.ups-desktop2-test.pages.dev';
