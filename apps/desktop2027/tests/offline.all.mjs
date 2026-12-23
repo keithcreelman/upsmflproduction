@@ -55,3 +55,13 @@ import './observed_league_service.check.mjs';
 
 import './hosted_t2.check.mjs';
 import './calendar_center.check.mjs';
+import './transactions_snapshot.check.mjs';
+
+// A test file missing from this list would pass on its own and never run here.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readdirSync,readFileSync} from 'node:fs';
+test('every offline test file is in this list',()=>{
+  const here=new URL('.',import.meta.url),listed=readFileSync(new URL('offline.all.mjs',here),'utf8');
+  assert.deepEqual(readdirSync(here).filter(f=>f.endsWith('.check.mjs')&&!listed.includes(`import './${f}';`)),[]);
+});
