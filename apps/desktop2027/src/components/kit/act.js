@@ -10,6 +10,8 @@ import { openSignIn } from '../league/sign_in.js';
 
 let live = null;
 export const setLive = (l) => { live = l; };
+/** Whether this copy can ask the league at all. */
+export const connected = () => !!live && live.connected;
 export const session = () => (live ? live.session.current() : { state: 'not_connected', signedIn: false, fid: '', why: '' });
 export const canSend = () => !!live && !!live.actions && live.actions.sending();
 /** One live read for a component: { state, data, readAt, why }, or null when this copy isn't connected. */

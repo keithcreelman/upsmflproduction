@@ -54,7 +54,8 @@ function site(snapshot) {
   });
 }
 test('Connected site: sign in, live updates, reviewed actions, and nothing but permitted reads reaches the league', { skip: !tools }, async () => {
-  const { s } = season(); s.market = { ...s.market, rows: [{ playerId: '9001', name: 'Sample Free Agent', position: 'TE', nameSource: 'MFL rosters', locked: false, scoredWeeks: 3, ppg: 5, recentWeeks: 2, recentPPG: 6 }], identified: 1 };
+  const { s } = season(); s.calendar.rows.push({ season: 2026, key: 'freeAgentAuction', basis: 'recorded', start: '2026-07-25', end: '2026-08-02', time: null });   // it decides which season a cut is charged to
+  s.market = { ...s.market, rows: [{ playerId: '9001', name: 'Sample Free Agent', position: 'TE', nameSource: 'MFL rosters', locked: false, scoredWeeks: 3, ppg: 5, recentWeeks: 2, recentPPG: 6 }], identified: 1 };
   s.playerScores.lineups.find((l) => l.week === 13).players.push({ playerId: '9001', points: 6, status: 'nonstarter' });   // a free agent's scores come from the lineups he was in
   const league = leagueServer(s), server = site(s); await new Promise((r) => server.listen(0, '127.0.0.1', r)); const base = 'http://127.0.0.1:' + server.address().port; let browser; const errors = [];
   try {
@@ -86,6 +87,10 @@ test('Connected site: sign in, live updates, reviewed actions, and nothing but p
     await to('market/free-agents'); await page.getByRole('button', { name: 'Bid on Sample Free Agent' }).click(); await page.locator('#bid-amount').fill('1500'); await axe();
     await dialog.getByRole('button', { name: 'Review bid' }).click(); assert.match(await dialog.innerText(), /whole thousands/); await page.locator('#bid-amount').fill('4000'); await dialog.getByRole('button', { name: 'Review bid' }).click(); assert.match(await dialog.innerText(), /already in that group/);
     await page.locator('#bid-group').selectOption('2'); await dialog.getByRole('button', { name: 'Review bid' }).click(); await dialog.getByText('1. Sample Free Agent, $4,000').waitFor(); await dialog.getByRole('button', { name: 'Submit bids' }).click(); await dialog.getByText('Nothing was sent').waitFor(); await finish();
+    await to('market/free-agents'); await page.getByRole('button', { name: 'Bid on Sample Free Agent' }).click(); await page.locator('#bid-group').selectOption('2'); await page.locator('#bid-amount').fill('250000');
+    await dialog.getByRole('button', { name: 'Review bid' }).click(); assert.match(await dialog.innerText(), /The most you can bid is \$204,000/, 'a bid the cap can’t hold never reaches review'); await page.locator('#bid-drop').selectOption(league.star.playerId);
+    await dialog.getByRole('button', { name: 'Review bid' }).click(); assert.match(await dialog.innerText(), /The most you can bid with this drop is \$213,000/, 'the $9,000 he frees counts'); await page.keyboard.press('Escape');
+    await page.locator('[data-key="alerts"]').click(); assert.match(await page.locator('.upop, .upn').first().innerText(), /injury list|starter/i, 'the menu says what Home says'); await page.keyboard.press('Escape');
     await to('market/my-bids'); await page.getByRole('button', { name: 'Remove Sample Free Agent' }).click(); await page.getByRole('button', { name: 'Undo changes' }).click(); await page.getByRole('button', { name: 'Withdraw group' }).click(); await dialog.getByText('Every bid in this group comes off MFL.').waitFor(); await page.keyboard.press('Escape'); await axe();
 
     // another team: nothing can be started for it

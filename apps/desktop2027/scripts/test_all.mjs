@@ -9,6 +9,7 @@ import { writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadTools } from '../tests/browser/harness.mjs';
+import { BROWSER_SUITES } from './lib/test_suites.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const artwork = process.env.UPS_IDENTITY_REVIEW_ZIP ? 'review' : 'none';
@@ -35,11 +36,8 @@ rows.push(run('build (--dev)', ['scripts/build.mjs', '--dev']).status === 0 ? { 
 if (!offlineOnly) {
   if (!loadTools()) { console.log('browser tests SKIPPED: set UPS_PLAYWRIGHT_DIR (a node_modules folder with playwright-core and axe-core)'); rows.push({ label: 'browser (skipped)', pass: 0, fail: 0, skipped: 1 }); }
   else {
-    // Side by side, each on its own port. A suite in parts: every part but the last names its tests, and the last runs all the others, so none can be missed.
-    const parts = (label, file, names) => [...names.map((n) => [`${label}, ${n}`, file, [`--test-name-pattern=${n}`]]), [`${label}, the rest`, file, [`--test-skip-pattern=${names.join('|')}`]]];
-    const jobs = [...parts('behavior', 'behavior', ['^(?:Front Office|Players|Statistics)', '^(?:Research|Market)', '^(?:Game Day|Rookie Draft|Auctions)', '^(?:widths|preferences|Home)']),
-      ...parts('axe', 'a11y', [' in dark$', ' in light$']), ['WebKit phone emulation', 'phone', []], ['local standings preview', 'standings_local', []], ['every page, every theme', 'pages_real', []],
-      ['Game Day and League', 'game_day_league', []], ['Players and Market', 'players_market', []], ['connected site', 'connected', []]].map((j, i) => [...j, 18830 + i]);
+    // Side by side, each on its own port (the list is in lib/test_suites.mjs).
+    const jobs = BROWSER_SUITES.map((j, i) => [...j, 18830 + i]);
     const next = async () => { for (let j; (j = jobs.shift());) rows.push(await runBeside(`browser: ${j[0]}`, ['--test', ...j[2], `tests/browser/${j[1]}.check.mjs`], j[3])); };
     await Promise.all(Array.from({ length: 5 }, next));
   }

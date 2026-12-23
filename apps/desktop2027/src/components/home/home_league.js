@@ -57,13 +57,16 @@ const playerLink=p=>h('button',{type:'button',class:'btnlink hplayer',on:{click:
 const comma=nodes=>nodes.flatMap((n,i)=>i?[', ',n]:[n]);
 /** Updates we can prove from the injury list. Checks that need a signed-in read are named as not running yet; they are never reported as clear. */
 export function HomeUpdates(snapshot,facts){
+ return h('section',{class:'hsec',id:'home-alerts','aria-labelledby':'home-alerts-h'},h('h2',{id:'home-alerts-h'},'Alerts'),h('h3',{class:'hlabel'},'Updates'),UpdateCard(snapshot,facts),
+  h('p',{class:'muted cap'},alertsNote()));
+}
+/** The one update both Home and the Alerts menu show. */
+export function UpdateCard(snapshot,facts){
  const hurt=facts.hurtStarters;
- const card=hurt?.length?h('div',{class:'hupdate'},h('div',null,h('div',{class:'hupdate-h'},h('span',{class:'htag'},'Injury update'),h('b',null,plural(hurt.length,'Week '+facts.starterWeek+' starter')+' on the injury list')),
+ return hurt?.length?h('div',{class:'hupdate'},h('div',null,h('div',{class:'hupdate-h'},h('span',{class:'htag'},'Injury update'),h('b',null,plural(hurt.length,'Week '+facts.starterWeek+' starter')+' on the injury list')),
     h('p',{class:'muted cap'},comma(hurt.map(p=>h('span',null,playerLink(p),' ('+p.injury.status.toLowerCase()+')')))),
     h('p',{class:'muted cap'},'MFL injury list, '+snapshotDateLabel(snapshot.injuries.snapshotDate))),h('a',{class:'ubtn pri',href:'#/game-day/lineup'},'Review lineup'))
   :hurt?h('p',null,'None of your Week '+facts.starterWeek+' starters are on MFL’s injury list from '+snapshotDateLabel(snapshot.injuries.snapshotDate)+'.'):h('p',null,'The injury list isn’t available.');
- return h('section',{class:'hsec',id:'home-alerts','aria-labelledby':'home-alerts-h'},h('h2',{id:'home-alerts-h'},'Alerts'),h('h3',{class:'hlabel'},'Updates'),card,
-  h('p',{class:'muted cap'},alertsNote()));
 }
 /** Says plainly which alerts exist. Injury updates need no sign-in; the others are private to the team. */
 export const alertsNote=()=>session().signedIn?'Injury updates only for now. Lineup, bid and trade alerts aren’t ready yet.':'Lineup, bid and trade alerts are private to your team and aren’t ready yet.';

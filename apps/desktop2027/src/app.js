@@ -41,7 +41,7 @@ import { LEAGUE as LOCAL_STANDINGS } from './data/league_now.js';
 import { createRefresh } from './live/refresh.js';
 import { openSiteSearch } from './components/player/search.js';
 import { openSignIn, sessionLine } from './components/league/sign_in.js';
-import { alertsNote } from './components/home/home_league.js';
+import { alertsNote, UpdateCard, homeFacts } from './components/home/home_league.js';
 import { Page } from './screens/shared.js';
 import { StatePanel } from './components/state/state.js';
 import { setLive } from './components/kit/act.js';
@@ -70,7 +70,7 @@ let pop = null;
 function openers() { return { alerts: $('[data-key="alerts"]', els.bar), more: $('[data-key="more"]', els.bar), acct: $('[data-key="acct"]', els.bar), search: $('[data-key="search"]', els.bar) }; }
 
 function alertsNode(inPanel = true) {
-  if(LOCAL_STANDINGS)return h('div',{class:'upn',role:'dialog','aria-label':'Alerts'},h('div',{class:'upn-h'},h('b',null,'Alerts')),h('div',{class:'upn-msg'},alertsNote()),Button({label:'Close',onClick:()=>pop.close(true)}));
+  if(LOCAL_STANDINGS)return h('div',{class:'upn',role:'dialog','aria-label':'Alerts'},h('div',{class:'upn-h'},h('b',null,'Alerts')),h('div',{class:'upn-body',on:{click:e=>{if(e.target.closest('a,button'))closeAfterNav();}}},UpdateCard(LOCAL_STANDINGS,homeFacts(LOCAL_STANDINGS,S.franchise().id)),h('p',{class:'muted cap'},alertsNote())),Button({label:'Close',onClick:()=>pop.close(true)}));
   const view = S.alertsView();
   return AlertsPanel({ view, checkedAt: simAt(-2 * 60000), inPanel, onDismiss: S.dismissAlert, onConfigure: () => { pop.close(false); location.hash = '#/settings'; }, onRecheck: () => setTimeout(S.recheck, 300), onGo: () => pop.close(false) });
 }

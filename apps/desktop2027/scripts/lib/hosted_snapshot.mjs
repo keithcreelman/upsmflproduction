@@ -1,4 +1,5 @@
 // A4-T1: candidate only. No upload, live API, credential read or publication path.
+import {REQUIRED_LABELS} from './test_suites.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {tmpdir} from 'node:os';
@@ -162,7 +163,7 @@ function secureModes(dir){
 }
 export function validTestRecord(record,commit,artwork){
  return record?.commit===commit&&record.artwork===artwork&&record.browser===true&&record.fail===0&&record.skipped===0&&Number.isInteger(record.pass)&&record.pass>0&&Number.isFinite(Date.parse(record.at))&&
- Array.isArray(record.rows)&&['offline tests','browser: axe, 3 themes, all states','browser: behavior','browser: WebKit phone emulation','browser: local standings preview'].every(label=>record.rows.some(r=>r.label===label&&r.pass>0&&r.fail===0&&r.skipped===0));
+ Array.isArray(record.rows)&&REQUIRED_LABELS.every(label=>record.rows.some(r=>r.label===label&&r.pass>0&&r.fail===0&&r.skipped===0));
 }
 export function buildCandidate(root,dir,snapshot,{commit,tests,reviewZip=null,articles=null}){
  const artwork=reviewZip?'review':'none';

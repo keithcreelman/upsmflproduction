@@ -113,7 +113,7 @@ button.gd-card:focus-visible { outline:var(--ups-focus-width) solid var(--ups-co
 .gd-player { display:inline-flex; align-items:baseline; gap:var(--ups-space-3); min-width:0; }
 .gd-benches,.gd-two { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,44ch),1fr)); gap:0 var(--ups-space-8); }
 .gd-lineup { align-items:start; }
-@media (width >= 1200px) { .gd-page .gd-lineup { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:var(--ups-space-8); } .gd-lineup h3 { margin-top:0; } }
+@media (width >= 1320px) { .gd-page .gd-lineup { grid-template-columns:minmax(0,3fr) minmax(0,2fr); gap:var(--ups-space-8); } .gd-lineup h3 { margin-top:0; } }
 .gd-page table.dt.gd-compare { --idw:28ch; }
 .gd-meet,.gd-opps { list-style:none; margin:0; padding:0; }
 .gd-meet li { display:flex; flex-wrap:wrap; gap:var(--ups-space-3); padding-block:var(--ups-space-3); border-bottom:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); font-size:var(--ups-size-small); }

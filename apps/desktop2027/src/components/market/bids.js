@@ -8,27 +8,41 @@ import { Button } from '../controls/controls.js';
 import { moneyExact, timeLabel } from '../../format/index.js';
 import { playerIndex, playerName, ACTIVE_ROSTER_LIMIT } from '../../data/player_index.js';
 import { capRoom } from '../../data/cap_room.js';
+import { officeTeam, whatIf } from '../../data/cap_team.js';
 import { startAction, canStart, actionNote, liveRead, session } from '../kit/act.js';
 export const BID_STEP = 1000, GROUPS = 8;
 const plain = (picks) => picks.map((p) => ({ add: p.add, amount: p.amount, drop: p.drop || '' }));
 /** The signed-in owner's bids as this page uses them: [{ group, picks: [{ add, amount, drop }] }], or null when they couldn't be read. */
 export const bidGroups = (r) => (r && r.data ? r.data.groups.map((g) => ({ group: g.round, picks: g.picks.map((p) => ({ add: String(p.add_pid), amount: p.bid_dollars, drop: p.drop_pid || '' })) })) : null);
 const label = (index, id) => { const p = index.byId.get(String(id)); return p ? playerName(p) : `Player ${id}`; };
+/** This season's cap room once `drop` is gone: What-if's own answer (src/data/cap_team.js). null when it can't be known. */
+export function roomAfterDrop(snapshot, franchiseId, drop) {
+  const cap = capRoom({ snapshot, franchiseId }), now = cap && !cap.missing?.length ? cap.room : null;
+  if (!drop) return now;
+  const team = officeTeam(snapshot, franchiseId), row = team.rows.find((r) => r.id === String(drop)), cut = row ? whatIf(team, row, { kind: 'cut' }) : null;
+  return cut?.ok ? cut.years[0].roomAfter : null;
+}
 /** Why a bid can't be reviewed yet, or ''. The league's own checks come later, in startAction. */
 export function bidProblem({ amount, drop, room, full, taken }) {
   if (!Number.isInteger(amount) || amount < BID_STEP || amount % BID_STEP) return `Bid at least ${moneyExact(BID_STEP)}, in whole thousands.`;
   if (taken) return 'He’s already in that group.';
   if (full && !drop) return 'Your active roster is full. Choose a player to drop.';
-  if (!drop && Number.isFinite(room) && amount > room) return `That’s ${moneyExact(amount - room)} more than your cap room.`;
+  if (!Number.isFinite(room)) return 'Your cap room couldn’t be worked out, so this bid can’t be checked.';
+  if (amount > room) return room < BID_STEP ? `You have no cap room for a bid${drop ? ', even with this drop' : '. Choose a player to drop'}.` : `That’s more than your cap room. The most you can bid${drop ? ' with this drop' : ''} is ${moneyExact(Math.floor(room / BID_STEP) * BID_STEP)}.`;
   return '';
 }
-const reviewGroup = (index, group, picks, opener) => startAction({ id: 'waiver_bids', args: { group, bids: plain(picks) }, opener, estimate: {
+function reviewGroup({ snapshot, franchiseId, index }, group, picks, opener) {
+  // every bid in the group again: room or a drop may have changed since it was saved
+  const bad = picks.map((p) => { const room = roomAfterDrop(snapshot, franchiseId, p.drop); return Number.isFinite(room) && p.amount <= room ? null : `${label(index, p.add)}, ${moneyExact(p.amount)}: ${Number.isFinite(room) ? 'more than your cap room' : 'your cap room couldn’t be worked out'}.`; }).filter(Boolean);
+  if (bad.length) return openDialog({ title: 'These bids can’t be reviewed yet', returnFocus: opener, body: h('ul', { class: 'kit-lines' }, bad.map((t) => h('li', null, t))), actions: [{ label: 'Close', reason: 'cancel' }] });
+  return startAction({ id: 'waiver_bids', args: { group, bids: plain(picks) }, opener, estimate: {
   title: picks.length ? `Bids for group ${group}` : `Withdraw group ${group}`, confirm: picks.length ? 'Submit bids' : 'Withdraw bids', source: 'Checked here against your roster and cap room.',
   lines: picks.length ? picks.map((p, i) => `${i + 1}. ${label(index, p.add)}, ${moneyExact(p.amount)}${p.drop ? `, dropping ${label(index, p.drop)}` : ''}`) : ['Every bid in this group comes off MFL.'] } });
+}
 
 export async function openBidSheet({ snapshot, franchiseId, playerId, opener }) {
   if (!session().signedIn) return startAction({ id: 'waiver_bids', opener });   // opens the sign-in panel
-  const index = playerIndex(snapshot), cap = capRoom({ snapshot, franchiseId }), room = cap && !cap.missing?.length ? cap.room : null;
+  const index = playerIndex(snapshot), room = roomAfterDrop(snapshot, franchiseId, ''), at = { snapshot, franchiseId, index };
   const mine = index.players.filter((p) => p.franchiseId === franchiseId && p.rosterStatus === 'ROSTER').sort((a, b) => playerName(a).localeCompare(playerName(b)));
   const full = mine.length >= ACTIVE_ROSTER_LIMIT, held = bidGroups(await liveRead('myBids'));
   if (!held) return openDialog({ title: 'Your bids didn’t load', returnFocus: opener, body: h('p', null, 'A new bid is added to a group, so your current bids are needed first. Try again in a minute.'), actions: [{ label: 'Close', reason: 'cancel' }] });
@@ -43,9 +57,9 @@ export async function openBidSheet({ snapshot, franchiseId, playerId, opener }) 
     field('Bid', amount), field('Player to drop', drop), field('Bid group', group), h('p', { class: 'muted' }, 'You win at most one player per group. The first one still available wins, not the highest bid.'), error),
   actions: [{ label: 'Cancel', reason: 'cancel' }, { label: 'Review bid', variant: 'pri', keepOpen: true, onClick: () => {
     const g = Number(group.value), bid = { add: String(playerId), amount: Number(amount.value), drop: drop.value };
-    const bad = bidProblem({ ...bid, room, full, taken: picks(g).some((p) => p.add === bid.add) });
+    const bad = bidProblem({ ...bid, room: roomAfterDrop(snapshot, franchiseId, bid.drop), full, taken: picks(g).some((p) => p.add === bid.add) });
     error.textContent = bad; if (bad) return (/drop/.test(bad) ? drop : /group/.test(bad) ? group : amount).focus();
-    sheet.close('go'); reviewGroup(index, g, [...picks(g), bid], opener);
+    sheet.close('go'); reviewGroup(at, g, [...picks(g), bid], opener);
   } }] });
   return sheet;
 }
@@ -62,11 +76,12 @@ export function MyBids(snapshot, franchiseId) {
     const groups = bidGroups(r);
     if (!groups) return empty('Your bids didn’t load', r?.why || 'Try again in a minute.');
     if (!groups.length) return empty('No bids in', 'Bid on a free agent and he shows here.', find());
-    host.replaceChildren(...groups.map((g) => Group(index, g)), h('p', { class: 'muted' }, `Read from MFL at ${timeLabel(r.readAt)}. ${actionNote(franchiseId) ?? ''}`.trim()), find());
+    host.replaceChildren(...groups.map((g) => Group({ snapshot, franchiseId, index }, g)), h('p', { class: 'muted' }, `Read from MFL at ${timeLabel(r.readAt)}. ${actionNote(franchiseId) ?? ''}`.trim()), find());
   });
   return [host];
 }
-function Group(index, { group, picks: saved }) {
+function Group(at, { group, picks: saved }) {
+  const { index } = at;
   let picks = plain(saved);
   const host = h('section', { class: 'bid-group', 'aria-labelledby': `bid-group-${group}` });
   const act = (text, name, i, change, disabled) => h('button', { type: 'button', class: 'ubtn sm', disabled: disabled || null, 'aria-label': `${name} ${label(index, picks[i].add)}`, 'data-bid': `${name}-${i}`, on: { click: () => { change(i); draw(`[data-bid="${name}-${Math.max(0, name === 'Move up' ? i - 1 : i)}"]`); } } }, text);
@@ -76,7 +91,7 @@ function Group(index, { group, picks: saved }) {
       picks.length ? DataTable({ caption: `Bids in group ${group}, in order`, tableClass: 'dt-text', rows: picks.map((p, i) => ({ ...p, i })), columns: [{ key: 'i', label: 'Order', num: true, render: (r) => String(r.i + 1) }, { key: 'add', label: 'Player', id0: true, render: (r) => label(index, r.add) },
         { key: 'amount', label: 'Bid', num: true, render: (r) => moneyExact(r.amount) }, { key: 'drop', label: 'Drops', render: (r) => (r.drop ? label(index, r.drop) : h('span', { class: 'muted' }, 'No one')) },
         { key: 'go', label: 'Change', render: (r) => h('span', { class: 'fo-go' }, act('Up', 'Move up', r.i, (i) => { [picks[i - 1], picks[i]] = [picks[i], picks[i - 1]]; }, r.i === 0), act('Remove', 'Remove', r.i, (i) => { picks.splice(i, 1); })) }] }) : h('p', { class: 'muted' }, 'Nothing left in this group. Review to withdraw it.'),
-      h('div', { class: 'fo-go' }, Button({ label: 'Review changes', variant: 'pri', disabled: !changed, onClick: (e) => reviewGroup(index, group, picks, e.currentTarget) }), changed ? Button({ label: 'Undo changes', onClick: () => { picks = plain(saved); draw('h3'); } }) : Button({ label: 'Withdraw group', onClick: (e) => reviewGroup(index, group, [], e.currentTarget) })));
+      h('div', { class: 'fo-go' }, Button({ label: 'Review changes', variant: 'pri', disabled: !changed, onClick: (e) => reviewGroup(at, group, picks, e.currentTarget) }), changed ? Button({ label: 'Undo changes', onClick: () => { picks = plain(saved); draw('h3'); } }) : Button({ label: 'Withdraw group', onClick: (e) => reviewGroup(index, group, [], e.currentTarget) })));
     if (focus) (host.querySelector(`${focus}:not([disabled])`) ?? host.querySelector('h3')).focus();
   };
   draw(); return host;

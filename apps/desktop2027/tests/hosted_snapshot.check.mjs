@@ -7,6 +7,7 @@ import {tmpdir} from 'node:os';
 import {APP} from './lib/files.mjs';
 import {PINS} from '../scripts/lib/source_pins.mjs';
 import {SOURCE} from '../scripts/lib/standings_snapshot.mjs';
+import {REQUIRED_LABELS} from '../scripts/lib/test_suites.mjs';
 import {buildCandidate,verifyCandidate,validateProjection,candidateHeaders,DATA_PATH,validTestRecord,TIER,candidateServer} from '../scripts/lib/hosted_snapshot.mjs';
 import {ARTICLES_PATH} from '../scripts/lib/hosted_snapshot.mjs';
 import {evaluate} from '../scripts/deploy_private.mjs';
@@ -35,7 +36,7 @@ const sample=()=>({
   {at:1797775200,kind:'trade',franchiseId:fid,partnerId:'0002',added:['p1','m2000'],removed:['f2027-4-0001','d2026-1-04'],amount:null,byCommissioner:false},
   {at:1797775100,kind:'blindBid',franchiseId:fid,partnerId:null,added:['p1'],removed:[],amount:1000,byCommissioner:false}]}
 });
-const commit='a'.repeat(40),tests={commit,artwork:'none',at:'2026-12-21T15:00:00Z',pass:384,fail:0,skipped:0,browser:true,rows:['offline tests','browser: axe, 3 themes, all states','browser: behavior','browser: WebKit phone emulation','browser: local standings preview'].map(label=>({label,pass:1,fail:0,skipped:0}))};
+const commit='a'.repeat(40),tests={commit,artwork:'none',at:'2026-12-21T15:00:00Z',pass:384,fail:0,skipped:0,browser:true,rows:REQUIRED_LABELS.map(label=>({label,pass:1,fail:0,skipped:0}))};
 const options={commit,tests};
 function inTemp(fn){const dir=fs.mkdtempSync(path.join(tmpdir(),'ups-t1-test-'));try{return fn(dir);}finally{fs.rmSync(dir,{recursive:true,force:true});}}
 
@@ -47,7 +48,7 @@ test('hosted candidate rejects extra nested fields, unsafe scalar, missing cover
 });
 test('exact commit, artwork and full test groups required',()=>{
  assert.ok(validTestRecord(tests,commit,'none'));
- for(const t of [{...tests,skipped:1},{...tests,browser:false},{...tests,artwork:'review'},{...tests,rows:tests.rows.slice(0,-1)}])assert.equal(validTestRecord(t,commit,'none'),false);
+ for(const t of [{...tests,skipped:1},{...tests,browser:false},{...tests,artwork:'review'},...tests.rows.map((_,i)=>({...tests,rows:tests.rows.filter((_,j)=>j!==i)})),{...tests,rows:tests.rows.map((r,i)=>i===3?{...r,fail:1}:r)}])assert.equal(validTestRecord(t,commit,'none'),false);
 });
 test('candidate no-store headers cover all paths, the page may ask its own address only, and no immutable cache exception',()=>{
  const h=candidateHeaders();assert.match(h,/\/\*\n/);assert.match(h,/! Cache-Control\n  Cache-Control: no-store/);assert.match(h,/connect-src 'self';/);assert.doesNotMatch(h,/https?:|\*;|unsafe/);assert.doesNotMatch(h,/immutable|max-age/);
