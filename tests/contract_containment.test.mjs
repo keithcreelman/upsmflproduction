@@ -6,6 +6,7 @@
 // commissioner key). An owner's request for their own player writes ONE thing: a receipt with the time it arrived.
 // A trade writes a contract only for an extension that was priced and checked at the accept, for a player that deal moves.
 import fs from "node:fs";
+import vm from "node:vm";
 import { t, test, run } from "./fixtures/mini_test.mjs";
 import { makeWorkerEnv, makeMfl, callWorker, bindSelf, quiet, ADMIN_KEY } from "./fixtures/worker_harness.mjs";
 const { RECEIPT_LIMIT } = await import("../worker/src/contract_containment.js");
@@ -1016,6 +1017,128 @@ test("R1-C (round 32): a league named in a list or nested anywhere counts; anoth
   const { env } = fresh();
   const ok = await sendQ(env, path, "L=74598&YEAR=2026&MFL_USER_ID=tok-O", body({ ...extra, league: ["74598"] }));
   t.equal(ok.json.code, "held_for_commissioner", ok.text.slice(0, 160)); t.equal(receipts(env).length, 1);
+});
+
+// ---------- the 1st-round rookie option (canon §A1/§C6) ----------
+// Both desktop pages send it as a MANUAL_CONTRACT_UPDATE with no kind of its own. Until this was fixed, an owner's
+// request was refused with "commissioner-only" and NOTHING recorded, while a tag, MYAC or extension got a receipt.
+// The payloads come from the pages' own submit code, run here in a sandbox: what the pages send is what is checked.
+const pageSource = (file, head) => {
+  const src = fs.readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+  const at = src.indexOf(head);
+  if (at < 0) throw new Error(`${file}: ${head} not found`);
+  const indent = src.slice(src.lastIndexOf("\n", at) + 1, at);
+  return src.slice(at, src.indexOf(`\n${indent}}\n`, at) + indent.length + 2);
+};
+const ROOKIE = { id: "15000", name: "Test Rookie", fid: "0003", franchise: "Gride", teamName: "Gride", position: "RB", positionGroup: "RB",
+  salary: 15000, years: 1, type: "Rookie-Draft", rookieOptionEligible: true, rookieOptionExercised: false, rookieOptionClassSeason: 2025,
+  rookieOptionDeadlineSeason: 2027, rookieOptionBaseSalary: 15000, rookieOptionYearSalary: 20000 };
+async function rookieOptionPayloads() {
+  const text = (v) => String(v == null ? "" : v).trim(), int = (v) => Number.parseInt(v, 10) || 0;
+  // the same logic as the pages' K formatting (front_office.js fmtK without its "$", roster_workbench.js formatContractK); a copy, not their code
+  const k = (v) => { const d = Math.round(Number(v) || 0); return d <= 0 ? "0K" : String(Math.round((d / 1000) * 10) / 10).replace(/\.0$/, "") + "K"; };
+  const sent = {};
+  const fo = vm.createContext({ window: { confirm: () => true }, console, safeInt: int, safeStr: text, fmtUSD: String, fmtK: (v) => `$${k(v)}`,
+    LEAGUE_ID: "74598", SEASON: "2026", IS_DRY_RUN: false, EP_CONTRACT_UPDATE: () => "https://w/commish-contract-update", commishOverrideFor: () => false,
+    flashToast: () => {}, loadRosterData: async () => {}, renderRosterTable: () => {}, closeSlideover: () => {},
+    parseDraftSlotDetail: () => ({}), postContractUpdate: async (u, p) => { sent.desktop_front_office = p; } });
+  vm.runInContext([pageSource("site/rosters/v2/front_office.js", "function rookieOptionStateForPlayer(p)"),
+    pageSource("site/rosters/v2/front_office.js", "async function submitRookieOption(p)")].join("\n"), fo);
+  await vm.runInContext(`submitRookieOption(${JSON.stringify(ROOKIE)})`, fo);
+  const rw = vm.createContext({ window: { confirm: () => true }, console, safeInt: int, safeStr: text, formatContractK: k, money: String,
+    inlineContractInfoText: String, state: { ctx: { leagueId: "74598", year: "2026" } }, viewerCanManageAnyRoster: () => false, isOwnRosterPlayer: () => true,
+    resolveWorkerContractUpdateEndpoint: () => "https://w/commish-contract-update", setFlash: () => {}, closePlayerActionModal: () => {}, renderTeams: () => {},
+    persistState: () => {}, refreshData: async () => {}, summarizeError: (e) => e.message,
+    postContractUpdate: async (u, p) => { sent.older_roster_page = p; return {}; } });
+  const RW = "site/rosters/roster_workbench.js";
+  vm.runInContext(["function rookieOptionStateForPlayer(player)", "function buildRookieOptionInfoToken(optionState, exercised)",
+    "function buildRookieOptionContractPayload(player)", "function submitRookieOptionUpdate(player)"].map((h) => pageSource(RW, h)).join("\n"), rw);
+  await vm.runInContext(`submitRookieOptionUpdate(${JSON.stringify(ROOKIE)})`, rw);
+  return sent;
+}
+
+test("rookie option: what both desktop pages send is a rookie option with no kind of its own", async () => {
+  const sent = await rookieOptionPayloads();
+  t.deepEqual(Object.keys(sent).sort(), ["desktop_front_office", "older_roster_page"]);
+  for (const [page, p] of Object.entries(sent)) {
+    t.equal(p.type, "MANUAL_CONTRACT_UPDATE", page); t.equal(p.submission_kind, undefined, page);
+    t.match(p.source, /rookie-option-submit$/, page); t.match(p.contract_status, /^R-?OPT$/, page); t.equal(p.player_id, "15000", page);
+  }
+});
+
+test("rookie option: the owner's request, as each page sends it (JSON and the form resend), is held with its time; nothing else is written", async () => {
+  for (const [page, payload] of Object.entries(await rookieOptionPayloads())) {
+    for (const asForm of [false, true]) {
+      const { env, mfl } = fresh();
+      const before = dbState(env);
+      outbound = [];
+      const r = await send(env, "/commish-contract-update", "&MFL_USER_ID=tok-O", payload, undefined, asForm);
+      const label = `${page} ${asForm ? "form" : "json"}`;
+      t.equal(r.status, 403, `${label}: ${r.text.slice(0, 200)}`);
+      t.equal(r.json.code, "held_for_commissioner", `${label}: ${r.text.slice(0, 200)}`);
+      t.equal(r.json.recorded, true, label); t.match(r.json.message, /^Received .* ET\./, label);
+      const saved = receipts(env);
+      t.equal(saved.length, 1, label); t.equal(saved[0].kind, "rookie_option", label); t.equal(saved[0].received_at_utc, r.json.received_at_utc, label);
+      t.equal(saved[0].franchise_id, "0003", label); t.equal(saved[0].player_id, "15000", label);
+      t.equal(saved[0].terms.contract_info, payload.contract_info, `${label}: the terms asked for are kept`);
+      t.equal(added(before, dbState(env)).length, 1, `${label}: the receipt is the only row`);
+      t.equal(mfl.writes().length, 0, label); t.equal(sideEffects().length, 0, `${label}: ${JSON.stringify(sideEffects())}`);
+    }
+  }
+});
+
+test("rookie option: one click, its form resend and a later click of the same request are ONE receipt with the first time; a changed request is its own", async () => {
+  for (const [page, payload] of Object.entries(await rookieOptionPayloads())) {
+    const { env, mfl } = fresh();
+    const first = await send(env, "/commish-contract-update", "&MFL_USER_ID=tok-O", payload);
+    const resend = await send(env, "/commish-contract-update", "&MFL_USER_ID=tok-O", payload, undefined, true);
+    await new Promise((r) => setTimeout(r, 15));
+    const later = await send(env, "/commish-contract-update", "&MFL_USER_ID=tok-O", { ...payload, submitted_at_utc: new Date().toISOString() });
+    for (const [label, r] of [["first", first], ["form resend", resend], ["later click", later]]) {
+      t.equal(r.json.code, "held_for_commissioner", `${page} ${label}: ${r.text.slice(0, 160)}`);
+      t.equal(r.json.received_at_utc, first.json.received_at_utc, `${page} ${label}: keeps the first time`);
+    }
+    t.equal(receipts(env).length, 1, `${page}: one receipt`);
+    const changed = await send(env, "/commish-contract-update", "&MFL_USER_ID=tok-O", { ...payload, contract_info: `${payload.contract_info} ` + "changed" });
+    t.notEqual(changed.json.received_at_utc, first.json.received_at_utc, page);
+    t.equal(receipts(env).length, 2, `${page}: a changed request is its own receipt`);
+    t.equal(receipts(env)[0].received_at_utc, first.json.received_at_utc, `${page}: the first receipt is untouched`);
+    t.equal(mfl.writes().length, 0, page);
+  }
+});
+
+test("rookie option: a page that names the kind is held the same way; a rehearsal, another owner and other kinds are not", async () => {
+  const held = [{ submission_kind: "rookie_option", contract_status: "ROPT" }, { submission_kind: "ROOKIE_OPTION" }, { source: "front-office-rookie-option-submit" }, { contract_status: "R-OPT" }];
+  for (const extra of held) {
+    const { env } = fresh();
+    const r = await send(env, "/commish-contract-update", "&MFL_USER_ID=tok-O", body(extra));
+    t.equal(r.json.code, "held_for_commissioner", `${JSON.stringify(extra)}: ${r.text.slice(0, 160)}`); t.equal(receipts(env)[0].kind, "rookie_option");
+  }
+  const refused = [
+    ["a rehearsal", "&MFL_USER_ID=tok-O", { source: "front-office-v2-rookie-option-submit", contract_status: "ROPT", dry_run: 1 }],
+    ["a hand-written change carrying the status", "&MFL_USER_ID=tok-O", { submission_kind: "manual", contract_status: "ROPT" }],
+    ["a cleanup carrying the source", "&MFL_USER_ID=tok-O", { submission_kind: "stale_tag_cleanup", source: "front-office-rookie-option-submit" }],
+    ["a status that only contains the letters", "&MFL_USER_ID=tok-O", { contract_status: "Vet-ROPT-X" }],
+  ];
+  for (const [label, who, extra] of refused) {
+    const { env, mfl } = fresh(); const before = dbState(env);
+    const r = await send(env, "/commish-contract-update", who, body(extra));
+    t.equal(r.status, 403, `${label}: ${r.text.slice(0, 160)}`); t.equal(r.json.code, "commissioner_only", label);
+    t.deepEqual(added(before, dbState(env)), [], `${label}: nothing recorded`); t.equal(mfl.writes().length, 0, label);
+  }
+  // another owner's request for this team's player: refused before anything is read or written
+  const { env, mfl } = fresh(); const before = dbState(env);
+  const r = await send(env, "/commish-contract-update", "&MFL_USER_ID=tok-B", body({ source: "front-office-v2-rookie-option-submit", contract_status: "ROPT" }));
+  t.ok([401, 403].includes(r.status), r.text.slice(0, 160)); t.notEqual(r.json.code, "held_for_commissioner");
+  t.deepEqual(added(before, dbState(env)), []); t.equal(mfl.writes().length, 0);
+});
+
+test("rookie option: the commissioner's entry is unchanged — still a hand-written change, on file before MFL", async () => {
+  const { env, mfl } = fresh();
+  const r = await send(env, "/commish-contract-update", A, body({ source: "front-office-v2-rookie-option-submit", contract_status: "ROPT" }));
+  t.equal(r.status, 200, r.text.slice(0, 300)); t.ok(mfl.writes("salaries").length >= 1);
+  t.deepEqual(entries(env).flatMap((e) => e.waived.map((w) => w.rule)), ["hand_written_change"]);
+  t.equal(receipts(env).length, 0, "the commissioner gets no receipt");
 });
 
 await run("contract_containment");
