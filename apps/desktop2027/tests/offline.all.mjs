@@ -36,6 +36,7 @@ import './everyone_snapshot.check.mjs';
 import './projections.check.mjs';
 import './draft_snapshot.check.mjs';
 import './home_snapshot.check.mjs';
+import './alerts_league.check.mjs';
 import './postseason_seeds_injuries.check.mjs';
 import './hosted_snapshot.check.mjs';
 import './center_articles.check.mjs';

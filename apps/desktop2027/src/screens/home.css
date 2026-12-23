@@ -123,6 +123,7 @@
   background:var(--ups-color-surface-raised); border:var(--ups-border-width-hairline) solid var(--ups-color-border-strong); border-radius:var(--ups-radius-control); }
 .hupdate > div { flex:1 1 40ch; min-width:0; }
 .hupdate p { margin:var(--ups-space-1) 0 0; }
+.hupdate > p { flex:1 1 40ch; min-width:0; margin:0; }
 .hupdate-h { display:flex; flex-wrap:wrap; gap:var(--ups-space-2) var(--ups-space-3); align-items:center; }
 .htag { font-size:var(--ups-size-caption); font-weight:var(--ups-weight-semibold); padding:0 var(--ups-space-2); border:var(--ups-border-width-hairline) solid currentColor; border-radius:var(--ups-radius-control); }
 .hplayer { padding:0; text-align:left; font-weight:inherit; color:inherit; text-decoration:underline; text-decoration-color:var(--ups-color-border-control); }
@@ -142,3 +143,9 @@
 @media (width <= 600px) { .hpath-to { display:none; } .hcalendar-next { margin-left:0; } }
 
 .hpulse { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ups-space-1) var(--ups-space-4); }
+/* Alerts: what has to be done stands out from the updates under it. The words say it too, never the color alone. */
+.halerts { display:grid; gap:var(--ups-space-3); }
+.halerts > * { margin:0; }
+.halerts > .hlabel:not(:first-child) { margin-top:var(--ups-space-3); }
+.hupdate.is-required { border-color:var(--ups-color-status-warning); }
+.htag.is-required,.halert-failed strong { color:var(--ups-color-status-warning); }

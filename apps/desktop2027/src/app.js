@@ -42,7 +42,8 @@ import { createRefresh } from './live/refresh.js';
 import { openSiteSearch } from './components/player/search.js';
 import { sitePages } from './data/site_pages.js';
 import { openSignIn, sessionLine } from './components/league/sign_in.js';
-import { alertsNote, UpdateCard, homeFacts } from './components/home/home_league.js';
+import { leagueCount } from './data/alerts_league.js';
+import { AlertList, alertsFor, homeFacts } from './components/home/home_league.js';
 import { Page } from './screens/shared.js';
 import { StatePanel } from './components/state/state.js';
 import { setLive } from './components/kit/act.js';
@@ -71,7 +72,7 @@ let pop = null;
 function openers() { return { alerts: $('[data-key="alerts"]', els.bar), more: $('[data-key="more"]', els.bar), acct: $('[data-key="acct"]', els.bar), search: $('[data-key="search"]', els.bar) }; }
 
 function alertsNode(inPanel = true) {
-  if(LOCAL_STANDINGS)return h('div',{class:'upn',role:'dialog','aria-label':'Alerts'},h('div',{class:'upn-h'},h('b',null,'Alerts')),h('div',{class:'upn-body',on:{click:e=>{if(e.target.closest('a,button'))closeAfterNav();}}},UpdateCard(LOCAL_STANDINGS,homeFacts(LOCAL_STANDINGS,S.franchise().id)),h('p',{class:'muted cap'},alertsNote())),Button({label:'Close',onClick:()=>pop.close(true)}));
+  if(LOCAL_STANDINGS)return h('div',{class:'upn',role:'dialog','aria-label':'Alerts'},h('div',{class:'upn-h'},h('b',null,'Alerts')),h('div',{class:'upn-body',on:{click:e=>{if(e.target.closest('a,button'))closeAfterNav();}}},AlertList(LOCAL_STANDINGS,homeFacts(LOCAL_STANDINGS,S.franchise().id),S.franchise().id)),Button({label:'Close',onClick:()=>pop.close(true)}));
   const view = S.alertsView();
   return AlertsPanel({ view, checkedAt: simAt(-2 * 60000), inPanel, onDismiss: S.dismissAlert, onConfigure: () => { pop.close(false); location.hash = '#/settings'; }, onRecheck: () => setTimeout(S.recheck, 300), onGo: () => pop.close(false) });
 }
@@ -161,7 +162,7 @@ function reportIssue(opener) {
 function renderChrome() {
   const sc = S.scenario();
   const markers = {}; for (const [k, v] of Object.entries(LOCAL_STANDINGS?{}:sc.markers)) markers[k] = v;
-  renderHeader(els.bar, { destinations: DESTINATIONS, current: current.screen ? current.screen.destination : 'Home', markers, utilities: UTILITIES, franchise: S.franchise(), alerts: LOCAL_STANDINGS?{state:"none",n:0,label:"Alerts, live checks not run"}:S.alertsHeader(), commissioner: current.id==='commissioner'&&commissionerActive(S.franchise().id)?{n:commissionerItems(S.franchise().id).length,simulated:true}:null, handlers: headerHandlers,
+  renderHeader(els.bar, { destinations: DESTINATIONS, current: current.screen ? current.screen.destination : 'Home', markers, utilities: UTILITIES, franchise: S.franchise(), alerts: LOCAL_STANDINGS?leagueCount(alertsFor(LOCAL_STANDINGS,S.franchise().id)):S.alertsHeader(), commissioner: current.id==='commissioner'&&commissionerActive(S.franchise().id)?{n:commissionerItems(S.franchise().id).length,simulated:true}:null, handlers: headerHandlers,
     alertsOpen: pop.isOpen('alerts'), moreOpen: pop.isOpen('more'), acctOpen: pop.isOpen('acct') });
   els.footer.replaceChildren(Footer({ build: state.build, messageCount: getMessages().length, onMessages: openMessages, onReport: reportIssue }));
 }

@@ -11,15 +11,17 @@ import {store} from '../../core/store.js';
 import {money,field,block,facts} from './parts.js';
 import {salaryBox,Checks,RoomTable,plansFor} from './deals.js';
 export function PlanBuilder(team){
- const saved=plansFor(team),{season}=team.off,list=team.rows.filter(r=>r.contract).sort((a,b)=>b.contract.currentSalary-a.contract.currentSalary);
- if(!list.length)return [block('What if',h('p',{class:'muted'},'No contracts to try.'))];
+ const saved=plansFor(team),{season}=team.off;
  const has=(r,...keys)=>r.actions.some(a=>keys.includes(a.key));
- const kindsFor=r=>[['cut','Cut him'],...(has(r,'extend','extendLater')?[['1','Extend one year'],['2','Extend two years'],['loaded','Extend two years, loaded']]:[]),...(has(r,'tag')&&team.off.ahead?[['tag','Tag him']]:[]),...(has(r,'restructure')?[['restructure','Restructure']]:[])];
- let row=list[0],kind='cut',first=null,to=null,charges=null;
+ // a contract that ends before the planned season has nothing left to cut
+ const kindsFor=r=>[...(r.nextYears[0]>0?[['cut','Cut him']]:[]),...(has(r,'extend','extendLater')?[['1','Extend one year'],['2','Extend two years'],['loaded','Extend two years, loaded']]:[]),...(has(r,'tag')&&team.off.ahead?[['tag','Tag him']]:[]),...(has(r,'restructure')?[['restructure','Restructure']]:[])];
+ const planned=new Set(saved.all().map(m=>m.id)),list=team.rows.filter(r=>r.contract&&(kindsFor(r).length||planned.has(r.id))).sort((a,b)=>Number(b.nextYears[0]>0)-Number(a.nextYears[0]>0)||(a.nextYears[0]>0?b.nextYears[0]-a.nextYears[0]:b.contract.currentSalary-a.contract.currentSalary));
+ if(!list.some(r=>kindsFor(r).length))return [block('What if',h('p',{class:'muted'},'None of your contracts can be changed for '+season+'.'))];
+ let row=list.find(r=>kindsFor(r).length),kind=kindsFor(row)[0][0],first=null,to=null,charges=null;
  const maker=h('div'),result=h('div'),said=h('p',{role:'status',class:'muted cap'});
  const move=()=>kind==='cut'||kind==='tag'?{id:row.id,kind}:kind==='restructure'?{id:row.id,kind,to:to.slice()}:{id:row.id,kind:'extend',years:kind==='1'?1:2,...(kind==='loaded'?{first}:{})};
  function drawMaker(){
-  const kinds=kindsFor(row);if(!kinds.some(([k])=>k===kind))kind='cut';
+  const kinds=kindsFor(row);if(!kinds.length)kinds.push(['cut','Cut him']);if(!kinds.some(([k])=>k===kind))kind=kinds[0][0];
   const preview=h('div'),even=kind==='loaded'?extensionPrice(row,2,team.season):null,extra=[];
   const show=()=>{const blank=kind==='loaded'&&first===null||kind==='restructure'&&to.includes(null),e=blank?{ok:false,reason:'Enter a salary for each year.'}:moveEffect(team,row,move());
    preview.replaceChildren(h('p',{id:'fo-try'},e.ok?null:h('strong',null,'Not possible. '),e.ok?e.text:e.reason),Button({label:saved.all().some(m=>m.id===row.id)?'Replace his move':'Add to plan',variant:'pri',disabled:!e.ok,onClick:()=>{const kept=saved.put(move());said.textContent=row.name+' is in your plan.'+(kept?'':' This browser won’t save it after this visit.');drawMaker();drawPlan();}}));};

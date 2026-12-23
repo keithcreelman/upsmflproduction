@@ -20,7 +20,7 @@ export function TagsView(snapshot,team){
  const table=([side,title,who])=>{
   const rows=list.filter(r=>r.tag.side===side).sort((a,b)=>(b.tag.price??-1)-(a.tag.price??-1)||a.name.localeCompare(b.name));
   return block(title,h('p',{class:'muted cap'},who+'. You get one.'),rows.length?DataTable({caption:title+' players you can tag',tableClass:'dt-text fo-wide',rows,columns:[
-   {key:'name',label:'Player',id0:true,render:r=>Name(r,{pos:true})},{key:'rank',label:'Points rank',num:true,sortable:true,sortValue:r=>r.tag.rank??null,render:r=>r.tag.rank?r.tag.group+' '+r.tag.rank:h('span',{class:'muted'},'None')},
+   {key:'name',label:'Player',id0:true,render:r=>Name(r,{pos:true})},{key:'rank',label:'Points rank',num:true,sortable:true,sortValue:r=>r.tag.group==='PK'?null:r.tag.rank??null,render:r=>r.tag.group==='PK'?h('span',{class:'muted'},'Not used'):r.tag.rank?r.tag.group+' '+r.tag.rank:h('span',{class:'muted'},'None')},
    {key:'price',label:'Estimate',num:true,sortable:true,sortValue:r=>r.tag.price,render:r=>priceOf(r.tag)},
    {key:'why',label:'Why',render:r=>h('span',{class:'fo-why'},[r.tag.why,...(r.tag.notes??[]),r.kind==='Extension'&&r.joined?.kind==='trade'?'If his last team extended him, he can’t be tagged.':null].filter(Boolean).join(' '))},
    {key:'pick',label:'Your pick',render:r=>{const on=picks[side]===r.id,b=Button({label:on?'Picked':'Pick',variant:'sm',onClick:()=>{if(on)delete picks[side];else picks[side]=r.id;draw();out.querySelector('[data-pick="'+r.id+'"]')?.focus();}});b.setAttribute('aria-pressed',String(on));b.setAttribute('aria-label',(on?'Picked: ':'Pick ')+r.name);b.dataset.pick=r.id;return b;}}]})

@@ -12,7 +12,8 @@ import {session,liveRead} from '../kit/act.js';
 import {bidGroups} from '../market/bids.js';
 import {currentWeek,seasonRows,pathOf,bracketGames,picksDecided,firstRoundHolder,weekName,lineupsOf,allGames,has,otherTeam,pointsOf,resultOf} from '../league/season_model.js';
 import {moveTitle,moveLines,seenBy,pickLabel} from '../standings/transactions_verified.js';
-import {nextLeagueDate} from '../standings/calendar_verified.js';
+import {nextLeagueDate,whenLabel} from '../standings/calendar_verified.js';
+import {leagueAlerts} from '../../data/alerts_league.js';
 
 const link=(text,route)=>h('a',{class:'ulink',href:'#/'+route},text,' ',icon('arrow-right'));
 const name=id=>franchiseById(id)?.name??'Not available';
@@ -55,10 +56,23 @@ export function SeasonStrip(snapshot,facts,id){
 
 const playerLink=p=>h('button',{type:'button',class:'btnlink hplayer',on:{click:e=>openPlayerProfile(p.id,e.currentTarget)}},playerName(p));
 const comma=nodes=>nodes.flatMap((n,i)=>i?[', ',n]:[n]);
-/** Updates we can prove from the injury list. Checks that need a signed-in read are named as not running yet; they are never reported as clear. */
-export function HomeUpdates(snapshot,facts){
- return h('section',{class:'hsec',id:'home-alerts','aria-labelledby':'home-alerts-h'},h('h2',{id:'home-alerts-h'},'Alerts'),h('h3',{class:'hlabel'},'Updates'),UpdateCard(snapshot,facts),
-  h('p',{class:'muted cap'},alertsNote()));
+/** Alerts on Home: what the team has to do first, then updates. The menu under the header shows the same list. */
+export function HomeUpdates(snapshot,facts,id){
+ return h('section',{class:'hsec',id:'home-alerts','aria-labelledby':'home-alerts-h'},h('h2',{id:'home-alerts-h'},'Alerts'),AlertList(snapshot,facts,id));
+}
+/** Only the signed-in owner's own team has alerts; looking at another team, or signed out, shows public updates alone. */
+export const alertsFor=(snapshot,id)=>session().signedIn&&session().fid===id?leagueAlerts(snapshot,id):null;
+const action=([label,route],first)=>h('a',{class:'ubtn'+(first?' pri':''),href:'#/'+route},label);
+export function AlertList(snapshot,facts,id){
+ const view=alertsFor(snapshot,id),day=n=>n===0?'today':n===1?'tomorrow':'in '+n+' days';
+ if(!view)return h('div',{class:'halerts'},h('h3',{class:'hlabel'},'Updates'),UpdateCard(snapshot,facts),h('p',{class:'muted cap'},alertsNote()));
+ return h('div',{class:'halerts'},h('h3',{class:'hlabel'},'Action required'),
+  ...view.required.map(a=>h('div',{class:'hupdate is-required'},h('div',null,h('div',{class:'hupdate-h'},h('span',{class:'htag is-required'},'Action required'),h('b',null,a.title)),h('p',{class:'muted cap'},a.text)),action(a.link,true))),
+  ...view.failed.map(c=>h('div',{class:'hupdate halert-failed'},h('p',null,h('strong',null,'Couldn’t check: '+c.name+'.'),' '+c.text),c.link?action(c.link):null)),
+  view.clear?h('p',{class:'h-clear'},h('strong',{class:'h-clear-check'},'✓ No actions required'),h('span',{class:'muted cap'},' · '+view.checks.map(c=>c.name+': '+c.text).join(' '))):null,
+  h('h3',{class:'hlabel'},'Updates'),
+  ...view.deadlines.map(d=>h('div',{class:'hupdate'},h('div',null,h('div',{class:'hupdate-h'},h('span',{class:'htag'},'Deadline'),h('b',null,d.title+' '+day(d.left))),h('p',{class:'muted cap'},whenLabel(d.row))),action(d.link))),
+  UpdateCard(snapshot,facts),h('p',{class:'muted cap'},alertsNote()));
 }
 /** The one update both Home and the Alerts menu show. */
 export function UpdateCard(snapshot,facts){
@@ -70,7 +84,7 @@ export function UpdateCard(snapshot,facts){
   :hurt?h('p',null,'None of your Week '+facts.starterWeek+' starters are on MFL’s injury list from '+snapshotDateLabel(snapshot.injuries.snapshotDate)+'.'):h('p',null,'The injury list isn’t available.');
 }
 /** Says plainly which alerts exist. Injury updates need no sign-in; the others are private to the team. */
-export const alertsNote=()=>session().signedIn?'Injury updates only for now. Lineup, bid and trade alerts aren’t ready yet.':'Lineup, bid and trade alerts are private to your team and aren’t ready yet.';
+export const alertsNote=()=>session().signedIn?'Bid and trade offer alerts aren’t ready yet.':'Sign in to see lineup, roster and deadline alerts for your team.';
 
 /** This week's score as it stands, or null when the team hasn't started or nothing live was read. */
 export const liveTeam=(snapshot,week,id)=>(snapshot.liveWeek?.week===week&&snapshot.liveWeek.teams.find(t=>t.franchiseId===id))||null;

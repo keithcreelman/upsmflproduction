@@ -95,7 +95,7 @@ function leagueHome({ state, actions, franchise }, snapshot) {
       collapse: { collapsed, onToggle: (c) => actions.setHome({ collapsed: c ? [...new Set([...state.home.collapsed, key])] : state.home.collapsed.filter((x) => x !== key) }) } });
   };
   const page = h('div', { class: 'pg home-page is-league' }, h('h1', { id: 'ups-h1', tabindex: '-1', class: 'sr-only' }, 'Home'), SeasonStrip(snapshot, facts, id),
-    h('div', { class: `hsections${state.home.pinned ? ' h-pinned' : ''}` }, HomeUpdates(snapshot, facts), MyPath(snapshot, facts, id),
+    h('div', { class: `hsections${state.home.pinned ? ' h-pinned' : ''}` }, HomeUpdates(snapshot, facts, id), MyPath(snapshot, facts, id),
       optional('center', TITLES.center, snapshot.center && latestIssue(snapshot.center) ? [LatestIssue(snapshot.center, { home: true, actions: h('div', { class: 'hreader-links' }, link('Earlier issues', 'ups-center/archive')) })] : [h('p', null, 'No issue is available.')]),
       optional('snapshot', TITLES.snapshot, TeamPanel(snapshot, facts, id)), optional('pulse', TITLES.pulse, PulseList(snapshot, facts, id))));
   if (state.home.pinned) { const pin = page.querySelector(`#home-${state.home.pinned}`), path = page.querySelector('#spotlight'); if (pin && path) path.after(pin); }
