@@ -28,6 +28,9 @@ const sample=()=>({
  seeds:{throughWeek,pairingWeeksChecked:2,rows:repeat(12,{franchiseId:fid,seed:'H1',order:7,allPlayWins:1,allPlayLosses:0,allPlayTies:0})},
  calendar:{snapshotDate,rows:[{season,key:'finals',basis:'set',start:'2026-12-31',end:null,time:null},{season:2027,key:'freeAgentAuction',basis:'unset',start:null,end:null,time:null}]},
  center:{snapshotDate,issues:[{id:'2026-wk14-ups-center',kind:'weekly',week:14,playoffPreviewWeek:15,franchiseId:null,publishedOn:'2026-12-15',updatedOn:null,readMinutes:28,sections:['The Big Story'],sectionsWithheld:0}]},
+ seedDetail:{rows:repeat(12,{franchiseId:fid,division:'A',divisionRank:1,place:'bye',divisionWins:1,divisionLosses:0,divisionTies:0,belowBecause:null})},
+ postseasonLineups:{rows:[{week:15,franchiseId:fid,points:1,players:[{playerId:pid,points:1,status:'starter'}]}]},
+ champions:{rows:[{year:2025,franchiseId:fid,teamName:'Sample Team',sources:1}]},
  transactions:{snapshotDate,sourceCommit,players:[{playerId:pid,name:'Sample Player',position:'QB'}],bidsNotListed:3,otherAuctionWins:0,otherAuctionFrom:null,otherAuctionTo:null,rows:[
   {at:1797775200,kind:'trade',franchiseId:fid,partnerId:'0002',added:['p1','m2000'],removed:['f2027-4-0001','d2026-1-04'],amount:null,byCommissioner:false},
   {at:1797775100,kind:'blindBid',franchiseId:fid,partnerId:null,added:['p1'],removed:[],amount:1000,byCommissioner:false}]}
@@ -46,14 +49,16 @@ test('exact commit, artwork and full test groups required',()=>{
  assert.ok(validTestRecord(tests,commit,'none'));
  for(const t of [{...tests,skipped:1},{...tests,browser:false},{...tests,artwork:'review'},{...tests,rows:tests.rows.slice(0,-1)}])assert.equal(validTestRecord(t,commit,'none'),false);
 });
-test('candidate no-store headers cover all paths, network is disabled and no immutable cache exception',()=>{
- const h=candidateHeaders();assert.match(h,/\/\*\n/);assert.match(h,/! Cache-Control\n  Cache-Control: no-store/);assert.match(h,/connect-src 'none'/);assert.doesNotMatch(h,/immutable|max-age/);
+test('candidate no-store headers cover all paths, the page may ask its own address only, and no immutable cache exception',()=>{
+ const h=candidateHeaders();assert.match(h,/\/\*\n/);assert.match(h,/! Cache-Control\n  Cache-Control: no-store/);assert.match(h,/connect-src 'self';/);assert.doesNotMatch(h,/https?:|\*;|unsafe/);assert.doesNotMatch(h,/immutable|max-age/);
 });
 test('candidate contains pinned module, deterministic manifest and distinct tier; normal source stub stays unchanged',()=>inTemp(dir=>{
  const snapshot=sample(),r=buildCandidate(APP,dir,snapshot,options);
  assert.equal(r.stamp.tier,TIER);assert.match(r.stamp.buildId,/^t1c-/);
  assert.match(fs.readFileSync(path.join(dir,DATA_PATH),'utf8'),/export const LOCAL_STANDINGS = \{/);
  assert.match(fs.readFileSync(path.join(APP,'src/data/standings_local.js'),'utf8'),/LOCAL_STANDINGS = null/);
+ assert.equal(r.stamp.network,'read-only');assert.equal(fs.readFileSync(path.join(dir,'_routes.json'),'utf8'),'{"version":1,"include":["/live/*"],"exclude":[]}\n');
+ assert.equal(fs.readFileSync(path.join(dir,'_worker.js'),'utf8'),fs.readFileSync(path.join(APP,'hosted-live/read_relay.js'),'utf8'));
  assert.deepEqual(verifyCandidate(APP,dir,snapshot,options),r);
  assert.equal(fs.statSync(dir).mode&0o077,0);
  assert.equal(fs.statSync(path.join(dir,DATA_PATH)).mode&0o077,0);

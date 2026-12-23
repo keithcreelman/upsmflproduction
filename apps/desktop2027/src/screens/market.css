@@ -87,3 +87,27 @@
   .market-toolbar .fo-field { flex:1 1 16ch; }
 }
 .market-summary[hidden] { display:none; }
+
+/* Market with league data. */
+.market-real .market-side h3 { margin-bottom:var(--ups-space-3); }
+.market-real .market-results table.dt .id0 { --idw:38ch; }
+.market-two { display:inline-flex; flex-direction:column; align-items:flex-end; }
+.market-two small { font-weight:var(--ups-weight-regular); }
+.market-bid-note { margin:0 0 var(--ups-space-4); padding:var(--ups-space-3) var(--ups-space-4); border-left:var(--ups-border-width-rule) solid var(--ups-color-accent-interactive); background:var(--ups-color-surface-raised); font-size:var(--ups-size-small); }
+.market-people { display:flex; flex-direction:column; align-items:flex-start; }
+.market-empty { padding-block:var(--ups-space-4); }
+.market-empty h3 { font-family:var(--ups-font-display); font-size:var(--ups-size-lede); margin:0 0 var(--ups-space-3); }
+.market-real .market-trade-table .id0 { --idw:32ch; }
+.market-real .market-results table.dt [data-column="watch"] { width:var(--ups-space-10); padding-inline:var(--ups-space-2); }
+.market-real .market-toolbar .player-search { flex:0 1 48ch; }
+.research-page.market-real .fo-results table.dt.market-ledger { --idw:36ch; }
+
+.bid-sheet { display:grid; gap:var(--ups-space-4); }
+.bid-sheet p { margin:0; }
+.bid-error { color:var(--ups-color-status-danger); font-weight:var(--ups-weight-semibold); }
+.bid-error:empty { display:none; }
+.bid-groups { display:grid; gap:var(--ups-space-6); justify-items:start; }
+.bid-group { width:100%; }
+.bid-group .fo-go { display:flex; flex-wrap:wrap; gap:var(--ups-space-2); }
+.bid-group > .fo-go { margin-top:var(--ups-space-4); }
+.bid-group h3 { margin:0 0 var(--ups-space-3); }

@@ -1,59 +1,38 @@
+// Game Day from the recorded season: the week's score band, both lineups slot by slot, the scoreboard and the brackets.
 import {h} from '../../lib/dom.js';
-import {DataTable} from '../table/table.js';
-import {PlayerCell,FranchiseCell} from '../cell/cell.js';
-import {franchiseById} from '../../data/sim_franchises.js';
 import {TIERS} from '../../core/tier.js';
-import {Note} from '../../screens/shared.js';
-const score=n=>n==null?'Not recorded':n.toFixed(1);
-const result=r=>({W:'Win',L:'Loss',T:'Tie'})[r];
-const team=(id,slot)=>FranchiseCell({franchise:franchiseById(id),slot});
-const contains=(g,id)=>g.franchiseA===id||g.franchiseB===id;
-const other=(g,id)=>g.franchiseA===id?g.franchiseB:g.franchiseA;
-const outcome=(g,id)=>g.franchiseA===id?g.resultA:g.resultB;
-export function VerifiedGameDay(snapshot,id,area,selectedWeek,onWeek){
- const week=selectedWeek,stats=snapshot.playerScores,all=stats.lineups.filter(r=>r.week===week);
- const games=snapshot.matchups.filter(g=>g.week===week),ownGames=games.filter(g=>contains(g,id));
- const directory=new Map(snapshot.rosters.rows.map(p=>[p.playerId,p]));
- const own=all.find(r=>r.franchiseId===id);
- const content=h('div',{class:'fo-results'});
- function lineup(record){
-  const players=record.players.map(p=>({...p,name:directory.get(p.playerId)?.name??'MFL player '+p.playerId}));
-  const columns=[
-   {key:'name',label:'Player',id0:true,sortable:true,render:p=>{const d=directory.get(p.playerId);return d?PlayerCell({name:d.name,pos:d.position,team:d.nflTeam}):h('span',null,p.name,h('small',{class:'muted gd-block'},'Name not in current roster directory'));}},
-   {key:'points',label:'Recorded points',num:true,sortable:true,render:p=>score(p.points)}
-  ];
-  return h('section',{class:'gd-ledger','aria-label':franchiseById(record.franchiseId).name+' recorded lineup'},
-   h('h4',null,team(record.franchiseId),' · ',score(record.points)),
-   h('h5',null,'Recorded starters'),
-   DataTable({caption:franchiseById(record.franchiseId).name+' starters',rows:players.filter(p=>p.status==='starter'),columns}),
-   h('h5',null,'Recorded nonstarters'),
-   DataTable({caption:franchiseById(record.franchiseId).name+' nonstarters',rows:players.filter(p=>p.status==='nonstarter'),columns}));
- }
- function matchupCards(){
-  return h('div',{class:'gd-matches'},ownGames.map(g=>h('section',{class:'gd-match','aria-label':'Recorded matchup against '+franchiseById(other(g,id)).name},
-   h('div',{class:'gd-match-context'},h('strong',null,'Week '+week),h('span',null,result(outcome(g,id)))),
-   h('div',{class:'gd-score'},[[id,g.franchiseA===id?g.pointsA:g.pointsB],[other(g,id),g.franchiseA===id?g.pointsB:g.pointsA]].map(([f,p])=>h('div',{class:'gd-team'},team(f,'matchupBand'),h('strong',{class:'gd-points'},score(p)),h('span',{class:'muted gd-score-label'},'Recorded final')))))));
- }
- if(area==='My Matchups'){
-  const opponents=ownGames.map(g=>other(g,id));
-  const comparison=h('div',{class:'gd-verified-comparison'});
-  function draw(opponent){comparison.replaceChildren(lineup(own),lineup(all.find(r=>r.franchiseId===opponent)));}
-  draw(opponents[0]);
-  content.append(matchupCards(),h('div',{class:'fo-controls'},h('label',{for:'gd-verified-opponent'},'Compare lineups against'),h('select',{id:'gd-verified-opponent',class:'field',on:{change:e=>draw(e.target.value)}},opponents.map(f=>h('option',{value:f},franchiseById(f).name)))),comparison);
- }else if(area==='Lineup'){
-  content.append(lineup(own));
+import {snapshotDateLabel,timeLabel} from '../../format/index.js';
+import {LiveLineup} from '../game_day/lineup_live.js';
+import {otherTeam,currentWeek,lastWeek,isFinal,lineupsOf,fname} from '../league/season_model.js';
+import {Brackets} from '../league/brackets.js';
+import {teamWeek,WeekPicker,ScoreBand,Stakes,SlotTable,Bench,HeadToHead,Scoreboard} from '../game_day/matchup.js';
+export {currentWeek};
+export const GAME_DAY_SECTIONS=Object.freeze(['My Matchups','Lineup','Scoreboard','Playoffs']);
+const said=text=>h('p',{class:'muted reading'},text);
+/** state: {week, opponent, view}. set(change, focusId) redraws the page with the change. */
+export function VerifiedGameDay(snapshot,id,area,state,set){
+ const last=lastWeek(snapshot),week=Math.min(Math.max(1,state.week??currentWeek(snapshot)),last),mine=teamWeek(snapshot,id,week);
+ const opponents=mine.games.map(g=>otherTeam(g,id)),opponent=opponents.includes(state.opponent)?state.opponent:opponents[0]??null;
+ const theirs=opponent?lineupsOf(snapshot,week).find(r=>r.franchiseId===opponent)??null:null;
+ const picker=WeekPicker(snapshot,week,last,(w,focus)=>set({week:w,opponent:null},focus));
+ const lastPlayed=[...Array(last)].map((_,i)=>last-i).find(w=>lineupsOf(snapshot,w).some(r=>r.franchiseId===id));
+ const go=lastPlayed&&lastPlayed!==week?h('button',{type:'button',class:'ubtn',on:{click:()=>set({week:lastPlayed,opponent:null},'gd-week')}},'See your Week '+lastPlayed+' lineup'):null;
+ const content=[];
+ if(area==='Playoffs')content.push(Brackets(snapshot,id));
+ else if(area==='Scoreboard')content.push(picker,...Scoreboard(snapshot,id,week,state.view??'All teams',(view,focus)=>set({view},focus)));
+ else if(area==='Lineup'){
+  content.push(picker);
+  if(mine.lineup)content.push(h('h3',null,'Week '+week+' lineup · '+mine.points.toFixed(1)),h('div',{class:'gd-workspace gd-lineup'},SlotTable(snapshot,mine.lineup,null),Bench(snapshot,[mine.lineup])));
+  else if(isFinal(snapshot,week))content.push(said('No lineup is recorded for Week '+week+'.'),go);
+  else content.push(h('h3',null,'Week '+week+' lineup'),LiveLineup({snapshot,ids:[id],week,edit:true,fallback:[said('Your Week '+week+' lineup isn’t available here yet. Set it on the MFL site.'),go]}));
  }else{
-  content.append(DataTable({caption:'Week '+week+' recorded scoreboard',rows:all,mineKey:r=>r.franchiseId===id,columns:[
-   {key:'franchiseId',label:'Franchise',id0:true,render:r=>team(r.franchiseId)},
-   {key:'points',label:'Recorded score',num:true,sortable:true,render:r=>score(r.points)},
-   {key:'opponents',label:'Opponents and results',render:r=>h('span',null,games.filter(g=>contains(g,r.franchiseId)).map(g=>h('span',{class:'gd-block'},franchiseById(other(g,r.franchiseId)).name+' · '+result(outcome(g,r.franchiseId)))))}
-  ]}),Note('One score per franchise; each opponent’s result is shown independently.'));
+  content.push(picker,ScoreBand(snapshot,id,mine,opponent,(o,focus)=>set({opponent:o},focus)),Stakes(snapshot,id,mine.games,week));
+  if(mine.lineup&&(theirs||!opponent))content.push(opponents.length>1?h('h3',null,'Lineups · '+fname(id)+' and '+fname(opponent)):h('h3',null,opponent?'Lineups':'Your lineup'),SlotTable(snapshot,mine.lineup,theirs),Bench(snapshot,[mine.lineup,theirs]));
+  else if(opponent&&!isFinal(snapshot,week))content.push(HeadToHead(snapshot,id,opponent),h('h3',null,'Week '+week+' lineups'),LiveLineup({snapshot,ids:[id,opponent],week,fallback:[said('Lineups and kickoff times for Week '+week+' aren’t available here yet.'),go]}));
+  else if(opponent)content.push(HeadToHead(snapshot,id,opponent),go);
+  else content.push(said('No matchup is recorded for your team in Week '+week+'.'),go);
  }
- return h('section',{class:'fo-panel',dataset:{tier:TIERS.verified.id},'aria-labelledby':'gd-verified-title'},
-  h('h3',{id:'gd-verified-title'},area+' · '+TIERS.verified.label),
-  Note(snapshot.season+' completed regular season · snapshot '+snapshot.snapshotDate+' (UTC date)'),
-  h('div',{class:'fo-controls'},h('label',{for:'gd-verified-week'},'Week'),h('select',{id:'gd-verified-week',class:'field',on:{change:e=>onWeek(Number(e.target.value))}},Array.from({length:snapshot.throughWeek},(_,i)=>h('option',{value:i+1,selected:week===i+1},'Week '+(i+1))))),
-  content,
-  Note('Historical starter and nonstarter lists, not current roster eligibility or slot order. Names, positions and NFL teams are from the current snapshot directory; other players retain their MFL IDs. Missing individual scores are not zero. No live scores, kickoffs or projections are shown here. Postseason results are in League › Scores & Schedule.'),
-  h('details',null,h('summary',null,'Source and verification'),Note(stats.teamWeeks+' unique franchise-week lists; starter totals reconcile to recorded scores. Git revision '+stats.sourceCommit.slice(0,8)+'. Local read-only review.')));
+ return h('div',{class:'gd-verified',dataset:{tier:TIERS.verified.id}},content,
+  h('details',{class:'gd-about'},h('summary',null,'About these numbers'),said('Scores, results and starters are the ones MFL recorded, as of '+snapshotDateLabel(snapshot.snapshotDate)+'.'+(snapshot.liveWeek?.week===week&&!isFinal(snapshot,week)?' This week’s scores were read at '+timeLabel(snapshot.liveWeek.readAt)+'.':' This page does not update on its own.')),
+   area==='My Matchups'||area==='Lineup'?said('MFL records who started, not which slot each player filled. UPS arranges starters into slots, best scores first, for reading. A dash means MFL recorded no score.'):null));
 }

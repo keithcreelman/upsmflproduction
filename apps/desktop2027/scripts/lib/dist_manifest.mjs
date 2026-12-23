@@ -22,3 +22,5 @@ export const isAllowed = (rel, kind) => (kind === 'placeholder' ? PLACEHOLDER_AL
 export function parseManifest(text) {
   return text.split('\n').filter(Boolean).map((l) => { const m = /^([0-9a-f]{64}) {2}(\S.*)$/.exec(l); if (!m) throw new Error(`malformed manifest line: ${l.slice(0, 80)}`); return { sha256: m[1], path: m[2] }; });
 }
+// The two league links in the footer: a person clicks them; the page never asks them for anything. Exactly these, in exactly this file.
+export const CLICKABLE_LINKS = Object.freeze({ 'js/data/league_links.js': ['https://www48.myfantasyleague.com/2026/home/74598', 'https://ups-2027-beta.pages.dev/'] });

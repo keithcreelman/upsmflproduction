@@ -61,3 +61,16 @@
  .au-room-tools .pri { margin-inline-start:0; }
  .au-summary.ondark strong { font-size:var(--ups-display-franchise-line); }
 }
+
+/* With league data (page frame in rookie_draft.css). */
+.au-bar { display:block; height:var(--ups-space-4); min-width:18ch; }
+.au-bar line { stroke:var(--ups-color-accent-interactive); stroke-width:var(--ups-space-7); }
+.au-league td[data-column="bar"] { width:40%; }
+.au-top { display:block; }
+.au-over { color:var(--ups-color-status-danger); font-weight:var(--ups-weight-semibold); }
+.au-dates { list-style:none; margin:0; padding:0; }
+.au-dates li { display:grid; gap:var(--ups-space-1); padding-block:var(--ups-space-3); border-bottom:var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); }
+@media (width >= 1200px) { .dr-two.au-halves { grid-template-columns:minmax(0,1fr) minmax(0,1fr); } }
+table.dt.tx-table { width:100%; }
+.tx-table .tx-player.ubtn { border:0; background:transparent; padding:0; height:auto; min-height:0; font-weight:var(--ups-weight-semibold); text-align:left; white-space:normal; }
+.tx-table .tx-player.ubtn:hover { text-decoration:underline; }

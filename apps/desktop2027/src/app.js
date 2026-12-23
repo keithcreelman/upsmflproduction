@@ -1,7 +1,9 @@
 // UPS Desktop 2.0 test site: application entry. Plain ES modules, no framework.
 // Order matters: the network guard is installed before anything else can make a request.
 import { installNetGuard } from './core/net_guard.js';
+import { openLive } from './live/client.js';
 installNetGuard();
+const live = openLive();   // takes a sign-in out of the address before anything else reads it
 
 import { h, $ } from './lib/dom.js';
 import { mountAnnouncer, announce, releaseAnnouncement } from './core/announcer.js';
@@ -35,12 +37,21 @@ import { marketScreen } from './screens/market.js';
 import { statisticsScreen } from './screens/statistics.js';
 import { playersScreen } from './screens/players.js';
 import { frontOfficeScreen } from './screens/front_office.js';
-import {LOCAL_STANDINGS} from './data/standings_local.js';
-import {LocalAlertsUnavailable} from './components/standings/home_verified.js';
+import { LEAGUE as LOCAL_STANDINGS } from './data/league_now.js';
+import { createRefresh } from './live/refresh.js';
+import { openSiteSearch } from './components/player/search.js';
+import { openSignIn, sessionLine } from './components/league/sign_in.js';
+import { alertsNote } from './components/home/home_league.js';
+import { Page } from './screens/shared.js';
+import { StatePanel } from './components/state/state.js';
+import { setLive } from './components/kit/act.js';
+import { LEAGUE_LINKS } from './data/league_links.js';
 import { homeScreen } from './screens/home.js';
 import { settingsScreen, reportsScreen, phasesScreen, buildScreen, notFound, plannedScreen } from './screens/others.js';
 import { libraryScreen } from './screens/library.js';
 import { plural } from './format/index.js';
+import { RULEBOOK } from './data/rulebook.js';
+import { topicHref } from './components/rules/rulebook.js';
 
 const state = S.state;
 const PLANNED = DESTINATIONS.filter((d) => d !== 'Home' && d !== 'Front Office' && d !== 'Players' && d !== 'Statistics' && d !== 'Market' && d !== 'Game Day' && d !== 'Rookie Draft' && d !== 'Auctions' && d !== 'League');
@@ -48,8 +59,9 @@ const PLANNED = DESTINATIONS.filter((d) => d !== 'Home' && d !== 'Front Office' 
   ...PLANNED.map((d) => plannedScreen(routeOf(d), d, d)),
 ].forEach(register);
 const AREA_LINKS = [...DESTINATIONS.map((d) => ({ label: d, href: '#/' + routeOf(d) })), ...UTILITIES.map((u) => ({ label: u.label, href: '#/' + u.id })),
-  { label: 'Settings', href: '#/settings' }, { label: 'My reports', href: '#/reports' }, { label: 'Components', href: '#/library' }, { label: 'Phase list', href: '#/phases' }, { label: 'About this build', href: '#/build' }];
-const AREAS = [...AREA_LINKS.map((a) => a.label),'Privacy and data','Commissioner rehearsal'];
+  { label: 'Settings', href: '#/settings' }, { label: 'My reports', href: '#/reports' }, ...(LOCAL_STANDINGS ? [{ label: 'Privacy and data', href: '#/settings-privacy' }, { label: 'About this data', href: '#/build' }, ...RULEBOOK.topics.map((t) => ({ label: 'Rules: ' + t.title, href: topicHref(t.id) }))]
+    : [{ label: 'Components', href: '#/library' }, { label: 'Phase list', href: '#/phases' }, { label: 'About this build', href: '#/build' }])];
+const AREAS = LOCAL_STANDINGS ? AREA_LINKS.map((a) => a.label).filter((l) => !l.startsWith('Rules: ')) : [...AREA_LINKS.map((a) => a.label),'Privacy and data','Commissioner rehearsal'];
 
 const els = { ribbon: $('#ups-ribbon'), header: $('#ups-header'), bar: $('#ups-bar'), main: $('#ups-main'), footer: $('#ups-footer') };
 let current = { screen: null, id: 'home' };
@@ -58,7 +70,7 @@ let pop = null;
 function openers() { return { alerts: $('[data-key="alerts"]', els.bar), more: $('[data-key="more"]', els.bar), acct: $('[data-key="acct"]', els.bar), search: $('[data-key="search"]', els.bar) }; }
 
 function alertsNode(inPanel = true) {
-  if(LOCAL_STANDINGS)return h('div',{class:'upn',role:'dialog','aria-label':'Alerts'},LocalAlertsUnavailable(),Button({label:'Close',onClick:()=>pop.close(true)}));
+  if(LOCAL_STANDINGS)return h('div',{class:'upn',role:'dialog','aria-label':'Alerts'},h('div',{class:'upn-h'},h('b',null,'Alerts')),h('div',{class:'upn-msg'},alertsNote()),Button({label:'Close',onClick:()=>pop.close(true)}));
   const view = S.alertsView();
   return AlertsPanel({ view, checkedAt: simAt(-2 * 60000), inPanel, onDismiss: S.dismissAlert, onConfigure: () => { pop.close(false); location.hash = '#/settings'; }, onRecheck: () => setTimeout(S.recheck, 300), onGo: () => pop.close(false) });
 }
@@ -90,16 +102,18 @@ function confirmDialog({ title, body, confirm, onConfirm, opener }) {
 }
 function openFranchisePicker(opener) {
   let chosen = state.franchiseId;
+  const real = !!LOCAL_STANDINGS;
   const list = h('ul', { class: 'uscrim-list', role: 'none' }, SIM_FRANCHISES.map((f) => {
     const input = h('input', { type: 'radio', name: 'viewing-as', id: `va-${f.id}`, value: f.id, 'data-no-record': '', on: { change: () => { chosen = f.id; } } });
     input.checked = f.id === chosen;
     return h('li', null, h('label', { class: 'uradio', for: `va-${f.id}` }, input, Identity({ franchise: f, slot: 'tableCell' }), h('span', null, f.name)));
   }));
-  return openDialog({ title: 'View as a simulated franchise', returnFocus: opener, size: 'large', initial: 'input:checked',
-    body: [h('p', { class: 'muted' }, 'These twelve franchises are a made-up picker for the test site. Choosing one signs nobody in and changes nothing in the league.'), h('fieldset', { class: 'ufieldset' }, h('legend', { class: 'sr-only' }, 'Franchise'), list)],
-    actions: [{ label: 'Cancel', reason: 'cancel' }, { label: 'View as this franchise', variant: 'pri', onClick: () => { stopCommissioner(); S.setFranchise(chosen); const f = S.franchise(); releaseAnnouncement('viewing-as'); announce('viewing-as', `Now viewing as ${f.name}, a simulated franchise.`); toast({ title: 'Franchise changed', body: `Viewing as ${f.name} (simulated).`, kind: 'ok' }); } }] });
+  return openDialog({ title: real ? 'View another team' : 'View as a simulated franchise', returnFocus: opener, size: 'large', initial: 'input:checked',
+    body: [h('p', { class: 'muted' }, real ? 'See the site as any team would. This is not a sign-in and changes nothing in the league.' : 'These twelve franchises are a made-up picker for the test site. Choosing one signs nobody in and changes nothing in the league.'), h('fieldset', { class: 'ufieldset' }, h('legend', { class: 'sr-only' }, 'Franchise'), list)],
+    actions: [{ label: 'Cancel', reason: 'cancel' }, { label: real ? 'View this team' : 'View as this franchise', variant: 'pri', onClick: () => { stopCommissioner(); S.setFranchise(chosen); const f = S.franchise(); releaseAnnouncement('viewing-as'); announce('viewing-as', real ? `Now viewing ${f.name}.` : `Now viewing as ${f.name}, a simulated franchise.`); toast(real ? { title: 'Team changed', body: `Now viewing ${f.name}.`, kind: 'ok' } : { title: 'Franchise changed', body: `Viewing as ${f.name} (simulated).`, kind: 'ok' }); } }] });
 }
 function openSearch(opener) {
+  if (LOCAL_STANDINGS) return openSiteSearch({ opener, pages: AREA_LINKS });
   const input = h('input', { type: 'search', class: 'ufield-input', id: 'srch-q', 'aria-label': 'Search destinations and pages', 'data-no-record': '', autocomplete: 'off' });
   const results = h('ul', { class: 'uscrim-list', id: 'srch-res' });
   const all = [...AREA_LINKS, ...publicHelpIndex()];
@@ -124,6 +138,16 @@ const headerHandlers = {
   onAccount: (btn) => {
     if (pop.isOpen('acct')) return pop.close(true);
     const f = S.franchise();
+    if (LOCAL_STANDINGS) {
+      const s = live.session.current(), mine = s.signedIn && s.fid === f.id;
+      return pop.open('acct', Menu({ title: mine ? f.name : `Viewing ${f.name}`, items: [
+        { label: s.signedIn ? sessionLine(s) : 'Sign in with MFL', onSelect: () => { pop.close(false); openSignIn({ live, opener: btn }); } },
+        s.signedIn && !mine ? { label: 'Back to my team', onSelect: () => { pop.close(true); S.setFranchise(s.fid); } } : null,
+        { label: 'View another team', onSelect: () => { pop.close(false); openFranchisePicker(btn); } }, 'sep',
+        { label: 'Settings', href: '#/settings', onSelect: closeAfterNav }, { label: 'My reports', href: '#/reports', onSelect: closeAfterNav },
+        { label: 'Report an issue', onSelect: () => { pop.close(false); reportIssue(btn); } },
+      ].filter(Boolean) }), btn, { label: 'Account menu' });
+    }
     pop.open('acct', Menu({ title: `${f.name} (simulated)`, items: [{ label: 'Change franchise', hint: 'simulated', onSelect: () => { pop.close(false); openFranchisePicker(btn); } }, { label: 'Settings', href: '#/settings', onSelect: closeAfterNav }, { label: 'My reports', href: '#/reports', onSelect: closeAfterNav }, { label: 'Commissioner rehearsal', href: '#/commissioner', onSelect: closeAfterNav }, 'sep', { label: 'Report an issue', onSelect: () => { pop.close(false); reportIssue(btn); } }, { label: 'Classic MFL', disabled: true, hint: 'not connected' }, { label: 'Sign out', disabled: true, hint: 'no sign-in in this build' }] }), btn, { label: 'Account menu' });
   },
   onSearch: (btn) => openSearch(btn),
@@ -136,10 +160,12 @@ function reportIssue(opener) {
 function renderChrome() {
   const sc = S.scenario();
   const markers = {}; for (const [k, v] of Object.entries(LOCAL_STANDINGS?{}:sc.markers)) markers[k] = v;
-  renderHeader(els.bar, { destinations: DESTINATIONS, current: current.screen ? current.screen.destination : 'Home', markers, utilities: UTILITIES, franchise: S.franchise(), alerts: LOCAL_STANDINGS?{state:"unchecked",label:"Alerts, live checks not run"}:S.alertsHeader(), commissioner: current.id==='commissioner'&&commissionerActive(S.franchise().id)?{n:commissionerItems(S.franchise().id).length,simulated:true}:null, handlers: headerHandlers,
+  renderHeader(els.bar, { destinations: DESTINATIONS, current: current.screen ? current.screen.destination : 'Home', markers, utilities: UTILITIES, franchise: S.franchise(), alerts: LOCAL_STANDINGS?{state:"none",n:0,label:"Alerts, live checks not run"}:S.alertsHeader(), commissioner: current.id==='commissioner'&&commissionerActive(S.franchise().id)?{n:commissionerItems(S.franchise().id).length,simulated:true}:null, handlers: headerHandlers,
     alertsOpen: pop.isOpen('alerts'), moreOpen: pop.isOpen('more'), acctOpen: pop.isOpen('acct') });
   els.footer.replaceChildren(Footer({ build: state.build, messageCount: getMessages().length, onMessages: openMessages, onReport: reportIssue }));
 }
+const refresh = createRefresh({ live, onChange: () => { if (!current.screen) return; if (document.querySelector('.udlg-layer')) drawRibbon(); else render(); } });
+function drawRibbon() { els.ribbon.replaceChildren(Ribbon({ tier: current.screen.tier, now: refresh.current(), onRefresh: () => refresh.run({ force: true }) })); }
 const focusKey = (el) => (el && (el.id || (el.dataset && (el.dataset.fk || el.dataset.key)))) || null;
 function renderScreen() {
   const active = document.activeElement && els.main.contains(document.activeElement) ? document.activeElement : null;
@@ -147,8 +173,14 @@ function renderScreen() {
   const sy = scrollY;
   const s = current.screen;
   requireTier(s.tier, `screen "${s.id}"`);
-  els.ribbon.replaceChildren(Ribbon({ tier: s.tier }));
-  els.main.replaceChildren(s.render({ state, actions, franchise: S.franchise(), scenario: S.scenario(), alertsView: S.alertsView() }));
+  drawRibbon();
+  let page;
+  try { page = s.render({ state, actions, franchise: S.franchise(), scenario: S.scenario(), alertsView: S.alertsView() }); }
+  catch (e) {   // one page that can't be drawn never takes the rest of the site, or the live connection, with it
+    setTimeout(() => { throw e; });
+    page = Page(h('h1', { id: 'ups-h1', tabindex: '-1' }, s.title), StatePanel({ kind: 'error', title: 'This page didn’t open.', body: 'The other pages still work. Try again, and report it if it keeps happening.', action: Button({ label: 'Try again', onClick: () => render() }) }));
+  }
+  els.main.replaceChildren(page);
   if (active) {
     const t = key && els.main.querySelector(`[id="${CSS.escape(key)}"], [data-fk="${CSS.escape(key)}"]`);
     if (t) t.focus({ preventScroll: true });
@@ -164,15 +196,16 @@ function render() {
 }
 
 function onRoute(screen, id) {
-  const first = !current.screen;
+  const first = !current.screen, sameScreen = !first && current.id === id;
   if(id!=='commissioner')stopCommissioner();
   current = { screen, id };
   pop && pop.close(false);
-  document.title = `${screen.title} · UPS Desktop 2.0 test site`;
+  document.title = LOCAL_STANDINGS ? `${screen.title} · UPS` : `${screen.title} · UPS Desktop 2.0 test site`;
   render();
   recordEvent('screen', screen.title);
   releaseAnnouncement('route');
   announce('route', `${screen.title} page`);
+  if (sameScreen) { const tab = els.main.querySelector('.kit-tabs [aria-current="page"]'); if (tab) { tab.focus({ preventScroll: true }); return; } }
   if (!first) { scrollTo(0, 0); const h1 = $('#ups-h1'); if (h1) h1.focus({ preventScroll: true }); }
 }
 
@@ -204,7 +237,14 @@ async function start() {
   });
   // The skip link must not change the hash (the hash is the route): move focus to the main region instead.
   document.querySelector('.uskip').addEventListener('click', (e) => { e.preventDefault(); els.main.focus(); });
+  setLive(live);
   startRouter(onRoute);
+  if (live.connected) {
+    let was = '';
+    live.session.subscribe((s) => { if (s.signedIn && was !== s.fid) { was = s.fid; S.setFranchise(s.fid); announce('signed-in', sessionLine(s)); } else if (!s.signedIn) was = ''; if (s.state === 'no_team' || s.state === 'check_failed') toast({ title: 'Not signed in', body: s.why, kind: 'warn' }); });
+    live.session.check();
+    refresh.run();
+  }
   // Snapshot mode has no alert checks. A delayed simulation notification would
   // also rebuild the screen and discard in-progress read-only filters.
   if (!LOCAL_STANDINGS) S.settleAlerts();

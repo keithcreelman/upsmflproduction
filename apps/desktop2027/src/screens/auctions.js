@@ -8,6 +8,8 @@ import {PlayerCell,FranchiseCell} from '../components/cell/cell.js';
 import {Money} from '../components/money/money.js';
 import {openDialog} from '../components/dialog/dialog.js';
 import {franchiseById} from '../data/sim_franchises.js';
+import {LEAGUE as LOCAL_STANDINGS} from '../data/league_now.js';
+import {LeagueAuctions} from '../components/auction/league_auctions.js';
 import {AUCTION_EVENTS,INCREMENT,makeAuction,spending,priorCommitment,myStatus,validateBid,rehearseBid,checkBid,availableNominations,nominate,franchiseTracker} from '../data/sim_auctions.js';
 const models=new Map(),views=new Map(),tabs=['Prepare','Room','Results','History'];
 const money=value=>Money({value,unknown:'notVerified'});
@@ -16,6 +18,7 @@ const team=id=>FranchiseCell({franchise:franchiseById(id)});
 const state=s=>h('span',{class:'state '+(['Leading','Bid placed','Won'].includes(s)?'confirmed':['Rejected','Outbid'].includes(s)?'error':s==='Not confirmed'?'not-verified':'replay')},s);
 const facts=rows=>h('dl',{class:'ukv'},rows.flatMap(([k,v])=>[h('dt',null,k),h('dd',null,v)]));
 export const auctionsScreen=defineScreen({id:'auctions',title:'Auctions',destination:'Auctions',tier: 'simulated',render:({franchise})=>{
+ if(LOCAL_STANDINGS?.transactions)return LeagueAuctions({snapshot:LOCAL_STANDINGS,franchise});
  const id=franchise.id;let [event,active]=views.get(id)||[AUCTION_EVENTS[0],'Prepare'],filter='All',message='';
  const model=()=>{const key=id+':'+event;if(!models.has(key))models.set(key,makeAuction(id,event));return models.get(key);};
  const heading=h('h2',{id:'au-heading',tabindex:'-1'}),panel=h('section',{class:'fo-panel','aria-labelledby':'au-heading'});

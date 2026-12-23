@@ -1,7 +1,6 @@
 /* UPS Desktop 2.0 · application frame. Tokens only (GC-1). */
 #ups-header { position: relative; }
-#ups-main:focus, #ups-h1:focus { outline: none; }
-#ups-h1:focus-visible { outline: var(--ups-focus-width) solid var(--ups-color-border-focus); outline-offset: var(--ups-focus-offset); }
+#ups-main:focus, #ups-h1:focus { outline: none; } /* moved there for screen readers after a page change; it isn't a control */
 .uscrim-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ups-space-3); }
 .uradio { display: flex; align-items: center; gap: var(--ups-space-4); min-height: var(--ups-density-control-height); }
 .uradio input { width: var(--ups-space-6); height: var(--ups-space-6); }

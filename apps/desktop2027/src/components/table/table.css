@@ -30,7 +30,7 @@ table.dt .id { position: sticky; left: 0; z-index: var(--ups-z-raised); border-r
 table.dt thead .id { z-index: var(--ups-z-inline-popover); }
 table.dt .rk { color: var(--ups-color-text-secondary); }
 table.dt tbody tr:hover td { background: var(--ups-color-surface-hover); }
-table.dt tbody tr.mine td { background: var(--ups-color-surface-selected); }
+table.dt tbody tr.mine td, table.dt tbody tr.mine th { background: var(--ups-color-surface-selected); }
 table.dt tbody tr.mine td.id { box-shadow: inset var(--ups-border-width-indicator) 0 0 var(--ups-color-accent-brand-on-surface); }
 table.dt tfoot td { font-weight: var(--ups-weight-semibold); border-top: var(--ups-border-width-emphasis) solid var(--ups-color-border-strong); border-bottom: 0;
   position: sticky; bottom: 0; z-index: var(--ups-z-raised); }

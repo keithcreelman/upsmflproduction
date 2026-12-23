@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {SNAPSHOT_PATHS} from '../scripts/verify_private_deploy.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -8,7 +9,7 @@ test('one-time snapshot command targets only the private project and pinned comm
  assert.throws(()=>parseArgs(['/tmp/candidate','--execute']),/attest/);
  assert.throws(()=>parseArgs(['/tmp/candidate','--project-name','other']),/unexpected/);
  assert.deepEqual(parseArgs(['/tmp/candidate']),{dir:'/tmp/candidate',execute:false,access:false});
- assert.deepEqual(command('/tmp/candidate'),['--no-install','wrangler','pages','deploy','/tmp/candidate','--project-name','ups-desktop2-test','--branch','main','--commit-hash',PIN.commit,'--commit-message',PIN.buildId]);
+ assert.deepEqual(command('/tmp/candidate'),['--no-install','wrangler','pages','deploy','/tmp/candidate','--project-name','ups-desktop2-test','--branch','main','--commit-hash',PIN.commit,'--commit-message',PIN.buildId,'--no-bundle']);
 });
 test('rejects substituted manifest and symlink before upload',()=>{
  const d=fs.mkdtempSync(path.join(os.tmpdir(),'t1-release-test-'));
@@ -31,5 +32,6 @@ test('a refused token stops before the attempt is recorded, with one read-only r
 test('preflight fails if any direct path is exposed',async()=>{
  const seen=[];
  assert.equal(await anonymous(['first','second'],async(a,p)=>{seen.push([a,p]);return {ok:p!=='/js/data/standings_local.js',detail:p};}),false);
- assert.equal(seen.length,12);
+ assert.deepEqual(seen.map(([,p])=>p),[...SNAPSHOT_PATHS,...SNAPSHOT_PATHS]);
+ assert.ok(SNAPSHOT_PATHS.includes('/live/api/me'),'the live door is checked signed out too');
 });

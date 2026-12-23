@@ -4,9 +4,8 @@ import assert from 'node:assert/strict';
 import {FIXTURE_PINS} from './lib/pins_fixture.mjs';
 import {reconcilePostseason} from '../scripts/lib/postseason_snapshot.mjs';
 import {reconcileInjuries} from '../scripts/lib/injuries_snapshot.mjs';
-import {reconcileSeeds,expectedPairs} from '../scripts/lib/seeds_snapshot.mjs';
+import {reconcileSeeds,reconcileSeedDetail,expectedPairs} from '../scripts/lib/seeds_snapshot.mjs';
 import {standingsRows} from '../src/components/standings/standings_verified.js';
-import {recordedHomeModel} from '../src/components/standings/home_verified.js';
 import {snapshotDateLabel} from '../src/format/index.js';
 import {PINS} from '../scripts/lib/source_pins.mjs';
 import {render} from '../scripts/pin_snapshot.mjs';
@@ -49,6 +48,11 @@ test('seeds: 1-6 then H1-H6 by the league rules, and they must reproduce both we
   const [r,snap]=season(),copy=structuredClone(snap);mutate(r,copy);assert.throws(()=>reconcileSeeds(r,copy,P),/refused/);
  }
 });
+test('seed detail: two byes, two more division winners, two wild cards, and the step that placed each team',()=>{
+ const {rows}=reconcileSeedDetail(...season());
+ assert.deepEqual(rows.map(r=>r.franchiseId),ids);assert.deepEqual(rows.slice(0,4).map(r=>[r.division,r.divisionRank,r.place]),[['A',1,'bye'],['B',1,'bye'],['C',1,'divisionWinner'],['D',1,'divisionWinner']]);
+ assert.deepEqual(rows.slice(4,7).map(r=>r.place),['wildCard','wildCard','outside']);assert.equal(rows[0].belowBecause,null);assert.ok(rows.slice(1).every(r=>r.belowBecause==='all_play'));
+});
 test('seeds refuse to settle a tie the league rules leave open',()=>{
  const [r,s]=season(),copy=structuredClone(s);
  // Seeds 1 and 2 (both division winners) level on All-Play: each outscores the other in seven weeks.
@@ -69,13 +73,6 @@ test('standings view: seed order when seeds exist, franchise order and no rankin
  const rows=[{franchiseId:'0001',wins:1},{franchiseId:'0002',wins:2}];
  assert.deepEqual(standingsRows({rows}).map(r=>r.franchiseId),['0001','0002']);
  assert.deepEqual(standingsRows({rows,seeds:{rows:[{franchiseId:'0002',seed:'1'},{franchiseId:'0001',seed:'2'}]}}).map(r=>[r.seed,r.franchiseId,r.wins]),[['1','0002',2],['2','0001',1]]);
-});
-test('Home: the open week pairing has no score; a bye team says so; without postseason data nothing changes',()=>{
- const base={season:2026,throughWeek:14,rows:[],matchups:[]},post=reconcilePostseason(posts(),P);
- const m=recordedHomeModel({...base,postseason:post,seeds:{rows:[{franchiseId:'0001',seed:'1'}]}},'0001');
- assert.deepEqual(m.next,[{week:16,opponentId:'0005',ownPoints:null,opponentPoints:null,result:null}]);assert.deepEqual(m.postseason,[]);assert.equal(m.seed,'1');assert.equal(m.recentWeek,15);
- assert.equal(recordedHomeModel({...base,postseason:post},'0006').postseason[0].result,'L');
- const plain=recordedHomeModel(base,'0001');assert.deepEqual([plain.next,plain.recentGames,plain.recentWeek,plain.seed],[[],null,14,null]);
 });
 test('snapshot date label; the pins file is exactly what the generator writes',()=>{
  assert.equal(snapshotDateLabel('2026-12-02'),'Dec 2, 2026');for(const v of [null,'','2026-13-02','Dec 2'])assert.equal(snapshotDateLabel(v),'Not available');

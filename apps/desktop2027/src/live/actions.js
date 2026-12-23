@@ -1,0 +1,327 @@
+// League actions: the ones the released phone app already proves, with its own checks, its own confirmation facts and its own read-back.
+//
+//   const plan = await actions.prepare('lineup', {...})   checks everything and says exactly what would change, or why it can't be done
+//   openAction({ title: plan.title, review: <plan.lines>, confirm: plan.confirm, run: () => actions.send(plan) })
+//
+// send() answers { outcome, message, lines? } with exactly the outcomes in src/components/kit/kit.js: confirmed | not_confirmed | refused | sending_off.
+// "confirmed" is said only after MFL was read back and showed the change. A plan can be sent once; a second click gets the first click's answer.
+//
+// SENDING IS OFF. The line below is the only switch. It is a constant: no address, stored setting or console value reaches it. Turning it on is a separate
+// decision and is not enough by itself: the page's connection (src/live/connect.js) and this site's relay (hosted-live/read_relay.js) pass reads only.
+export const SENDS_ENABLED = false;
+
+const OFF = 'Sending is turned off in this version. Nothing was sent.';
+const PLAN_KEPT_MS = 5 * 60 * 1000;
+
+export const AVAILABLE = Object.freeze([
+  Object.freeze({ id: 'lineup', name: 'Set this week’s lineup' }), Object.freeze({ id: 'roster_move', name: 'Drop, injured reserve and taxi moves' }),
+  Object.freeze({ id: 'extension', name: 'Extend a contract' }), Object.freeze({ id: 'mym', name: 'Make an MYM contract' }),
+  Object.freeze({ id: 'waiver_bids', name: 'Set or withdraw waiver bids' }), Object.freeze({ id: 'add_player', name: 'Add a free agent' }),
+  Object.freeze({ id: 'trade_offer', name: 'Offer a trade or counter one' }), Object.freeze({ id: 'trade_answer', name: 'Accept, decline or cancel a trade offer' }),
+]);
+/** What the phone app can't do either, or what wasn't brought over. Never offered as working. */
+export const NOT_AVAILABLE = Object.freeze([
+  ['restructure', 'Restructure a contract'], ['tag', 'Tag a player'], ['auction_contract', 'Set the years on an auction win'], ['auction_bid', 'Bid or nominate in an auction'],
+  ['rookie_pick', 'Make a rookie draft pick'], ['future_lineup', 'Set a later week’s lineup'], ['three_team_trade', 'Three-team trades'],
+].map(([id, name]) => Object.freeze({ id, name, why: 'This can’t be done here yet.' })));
+
+const MOVES = Object.freeze({ drop: 'drop_player', to_ir: 'deactivate_ir', from_ir: 'activate_ir', to_taxi: 'demote_taxi', from_taxi: 'promote_taxi' });
+const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
+const ids = (list) => (Array.isArray(list) ? list.map(String) : []);
+
+export function createActions({ phone, session, reads, now = Date.now, setTimeout: wait = globalThis.setTimeout }) {
+  const { U, cfg, loader } = phone;
+  const inside = new WeakMap();   // plan → what is needed to send it; a page never sees or changes it
+  const busy = new Set();
+  const no = (why, more = {}) => Object.freeze({ ok: false, why, ...more });
+  const say = (outcome, message, lines) => Object.freeze({ outcome, message, ...(lines && lines.length ? { lines: Object.freeze(lines) } : {}) });
+  const money = (n) => U.format.money(n);
+  class Stop extends Error {}
+  const stop = (why) => { throw new Stop(why); };
+  const usable = (r, path, what) => { if (r && r.state === 'ok') return r; return stop(phone.notOffered(path) ? `This can’t be done here yet: ${what} can’t be read safely.` : `${what[0].toUpperCase()}${what.slice(1)} didn’t load. Try again.`); };
+
+  /** Who is asking, and the rosters the phone's rules read. Everything unknown stops here. */
+  async function ready() {
+    if (!phone.connected) stop('Not connected to the league.');
+    const who = session.current().state === 'signed_in' ? session.current() : await session.check();
+    if (!who.signedIn) stop(who.why || 'Not signed in.');
+    const read = await reads.load('rosters');
+    if (read.state !== 'ready') stop('Your roster isn’t up to date here. Refresh and try again.');
+    const held = reads.forActions();
+    if (!held.model || !held.leagueKnown) stop('The league’s settings didn’t load. Refresh and try again.');
+    const team = held.model.teams.find((t) => t.id === who.fid); if (!team) stop('Your team wasn’t found in the league’s rosters.');
+    const S = { model: held.model, me: { signedIn: true, fid: who.fid, name: who.name }, submitMode: true, nowMs: now(), wk: held.week, plans: {}, penalty: { state: 'idle' }, intel: { mu: {} }, sheet: null };
+    return { S, team, fid: who.fid, week: held.week };
+  }
+  const mine = (team, id) => team.players.find((p) => p.id === String(id)) || stop('He isn’t on your roster.');
+  const nameOf = (S, id) => S.model.byId[String(id)]?.name || S.intel.players?.data?.byId[String(id)]?.name.split(', ').reverse().join(' ') || 'That player';
+  const games = async (S, week) => { const r = await loader.loadMatchups(week, true); usable(r, '/api/lineup-matchups', 'this week’s game times'); S.intel.mu[week] = { state: 'ok', data: r.data, at: r.at }; };
+  const cutPrices = async (S) => { S.penalty = usable(await loader.loadPenalty(), '/api/cap-penalty/preview', 'the cut price'); };
+
+  const build = {
+    // ---- lineup: { starters: [player id] } ----
+    async lineup({ starters }) {
+      const { S, team, fid, week } = await ready();
+      if (!week) stop('This week couldn’t be confirmed.');
+      if (team.lineup.state !== 'ok') stop('Your current lineup didn’t load. Refresh and try again.');
+      await games(S, week);
+      const want = ids(starters); if (!want.length) stop('Choose your starters first.');
+      if (new Set(want).size !== want.length) stop('A player is in the lineup twice.');
+      const P = U.planner; const chosen = want.map((id) => mine(team, id));
+      const D = P.draftOf(S, team); if (!D.ok) stop('Your current lineup couldn’t be matched to its slots. Set it on MFL.');
+      const fit = U.roster.assignSlots(chosen, U.roster.kickoffFn(S, week)); if (fit.extra.length) stop(`${fit.extra.map((p) => p.name).join(', ')} doesn’t fit an open slot.`);
+      const draft = {}; for (const x of fit.slots) if (x.player) draft[x.slot.id] = x.player.id;
+      const was = Object.values(D.base); const into = want.filter((id) => !was.includes(id)); const out = was.filter((id) => !want.includes(id));
+      if (!P.playerChanges(D.base, draft)) stop('That’s already your lineup.');
+      for (const id of into) { const st = P.startable(S, S.model.byId[id], week); if (!st.ok) stop(`${nameOf(S, id)} can’t be started: ${st.why.toLowerCase()}.`); }
+      for (const id of out) { const p = S.model.byId[id]; const st = P.lockOf(S, p, week); if (st.locked && !U.roster.onBye(p, week)) stop(`${p.name} can’t be benched: ${st.why.toLowerCase()}.`); }
+      const v = P.validate(S, team, draft); if (v.problems) stop(`${v.errors[0]}.`);
+      return { key: `${fid}:lineup`, fid, title: `Week ${week} lineup`, confirm: 'Submit lineup',
+        lines: [`Starting: ${into.map((id) => nameOf(S, id)).join(', ') || 'no one new'}`, `To the bench: ${out.map((id) => nameOf(S, id)).join(', ') || 'no one'}`, ...(v.complete ? [] : [`${plural(v.total - v.filled, 'slot')} left empty`])],
+        async run() {
+          const wrong = U.submit.weekCheck(await loader.loadWeekNow(), week, false);   // MFL's week again, right before sending
+          return result(wrong || await U.submit.lineup(cfg, fid, week, P.SLOTS.map((s) => draft[s.id]).filter(Boolean)));
+        } };
+    },
+
+    // ---- drop, injured reserve, taxi: { playerId, move: drop | to_ir | from_ir | to_taxi | from_taxi } ----
+    async roster_move({ playerId, move }) {
+      const { S, team, fid, week } = await ready(); const act = Object.hasOwn(MOVES, move) ? MOVES[move] : stop('That move isn’t available.'); const p = mine(team, playerId);
+      if (move === 'to_ir') S.intel.status = { ...usable(await loader.loadStatus(true), '/api/player-status', 'the injury list') };
+      if (move === 'to_taxi' && p.taxi.used === null) stop('This can’t be done here yet: his taxi eligibility can’t be read safely.');
+      if (move === 'drop') { await cutPrices(S); if (p.status === 'active') { if (!week) stop('This week couldn’t be confirmed.'); await games(S, week); } }
+      const offer = U.moves.movesFor(S, p).find((x) => x.act === act);
+      if (!offer) stop({ to_ir: 'He isn’t listed on injured reserve, PUP or suspended, so he can’t go on your injured reserve.', from_ir: 'He isn’t on injured reserve.', from_taxi: 'He isn’t on the taxi squad.', to_taxi: 'He isn’t eligible for the taxi squad.' }[move] || 'That move isn’t available.');
+      if (!offer.ok) stop(offer.why || 'That move isn’t available.');
+      const lines = [];
+      if (move === 'drop') { const d = U.moves.dropCheck(S, p); lines.push(d.exempt || !d.penalty ? 'No cap charge.' : `Cap charge: ${money(d.penalty)}, ${d.season} season.`); }
+      if (move === 'to_ir') lines.push('50% of his salary counts while on injured reserve.');
+      if (move === 'from_ir') lines.push('His full salary counts again.');
+      if (move === 'to_taxi') lines.push('Off the cap while on taxi.');
+      if (move === 'from_taxi') lines.push(p.taxi.used === null ? 'His call-up count can’t be read here. After three, he can’t go back to taxi.' : p.taxi.used + 1 > (p.taxi.max || 3) ? '4th call-up: permanent.' : `Call-up ${p.taxi.used + 1} of ${p.taxi.max || 3}.`);
+      const cap = U.market.moveCapText(S, p, act); if (cap) lines.push(`${cap}.`);
+      if (move === 'drop') lines.push('Can’t be undone.');
+      return { key: `${fid}:player:${p.id}`, fid, title: `${U.moves.MOVE_LABEL[act]}: ${p.name}`, confirm: U.moves.MOVE_LABEL[act], lines, danger: move === 'drop', run: async () => result(await U.submit.rosterMove(cfg, fid, p.id, act)) };
+    },
+
+    // ---- extension: { playerId, years: 1 | 2, nextSeason?: dollars for the first added year (a loaded two-year extension) } ----
+    extension: ({ playerId, years, nextSeason }) => contract({ playerId, kind: 'extension', option: nextSeason != null ? 'ext2-loaded' : `ext${years}`, first: nextSeason }),
+    // ---- MYM: { playerId, years: 2 | 3 } ----
+    mym: ({ playerId, years }) => contract({ playerId, kind: 'mym', option: `mym${years}` }),
+
+    // ---- waiver bids: { group, bids: [{ add, amount, drop? }] }. An empty list withdraws the group. ----
+    async waiver_bids({ group, bids }) {
+      const { S, fid } = await market(); const M = U.market; const g = Number(group); const run = Number(S.mk.av.data.next_run_unix) * 1000;
+      const L = S.mk.st.data.limits || {}; if (!Number.isInteger(g) || g < 1 || g > (Number(L.max_rounds) || 8)) stop('Choose a bid group.');
+      if (S.mk.st.data.write_enabled !== true) stop('Bids are off right now.');
+      if (!(run > now())) stop('The next waiver run isn’t known yet. Try again in a minute.');
+      const bs = M.openBid(S, null, g); const list = Array.isArray(bids) ? bids : [];
+      if (list.some((b) => b.drop) || S.mk.pend.data.some((x) => x.picks.some((q) => q.drop_pid))) await cutPrices(S); else S.penalty = { state: 'ok', data: {}, meta: {} };
+      bs.work = list.map((b) => {
+        const amount = Number(b.amount); if (!Number.isInteger(amount) || amount < bs.min || amount % bs.step) stop(`Each bid must be at least ${money(bs.min)}, in steps of ${money(bs.step)}.`);
+        const held = bs.mfl.some((x) => x.add_pid === String(b.add));
+        if (!held) { const a = M.action(S, String(b.add)); if (a.kind !== 'bid') stop(`${nameOf(S, b.add)}: ${a.why || a.badge}`); }
+        if (b.drop) { const p = S.model.byId[String(b.drop)]; if (!p || p.franchiseId !== fid) stop('The player to drop isn’t on your roster.'); const d = U.moves.dropCheck(S, p, true); if (!d.ok && !/^Locked/.test(d.why)) stop(`${p.name} can’t be the drop: ${d.why}`); }
+        return { add_pid: String(b.add), bid_dollars: amount, drop_pid: b.drop ? String(b.drop) : '' };
+      });
+      if (new Set(bs.work.map((p) => p.add_pid)).size !== bs.work.length) stop('A player is in this group twice.');
+      M.cartPut(S, bs, run, fid); if (!S.mk.cart) stop('MFL already has exactly these bids.');
+      const problem = () => {
+        const sent = [{ round: g, picks: bs.work }]; const cap = M.capCheck(S, sent, M.planWithSheet(S, [g]));
+        if (cap.blocked.length) return `${nameOf(S, cap.blocked[0].pid)}: ${money(cap.blocked[0].over)} more than your cap room.`;
+        if (bs.work.length && (cap.unknown || cap.gap)) return 'Your cap room couldn’t be checked.';
+        if (M.bidsMissingDrop(S, sent).length) return 'Your roster is full, so each bid needs an active player to drop.';
+        const fit = M.fitAll(S, [g]); const bad = fit.rows.find((r) => r.draft && r.bad); if (bad) return bad.lines[0] || 'These bids don’t fit your roster or cap.';
+        return fit.waiting ? 'Still checking your cap room. Try again.' : '';
+      };
+      const bad = problem(); if (bad) stop(bad);
+      return { key: `${fid}:waivers`, fid, title: bs.work.length ? `Bids for group ${g}` : `Withdraw group ${g}`, confirm: bs.work.length ? 'Submit bids' : 'Withdraw bids',
+        lines: bs.work.length ? bs.work.map((p, i) => `${i + 1}. ${nameOf(S, p.add_pid)}, ${money(p.bid_dollars)}${p.drop_pid ? `, dropping ${nameOf(S, p.drop_pid)}` : ''}`) : ['Every bid in this group comes off MFL.'],
+        async run() {
+          const W = U.submit.waivers; const readBids = () => W.pending(cfg).then((r) => (r && r.ok ? M.pendRounds(r.body) : null), () => null);
+          const before = await readBids(); if (!before) return say('refused', 'Your bids on MFL couldn’t be checked. Nothing was sent.');
+          S.mk.pend = { state: 'ok', data: before };
+          if (M.cartStale(S, before, [g]).length) return say('refused', 'This group changed on MFL since you started. Nothing was sent; review it again.');
+          if (now() >= run) return say('refused', 'The waiver run has started. Nothing was sent.');
+          const late = problem(); if (late) return say('refused', `${late} Nothing was sent.`);
+          const d = M.draftOf(S, g); const plan = [{ round: g, picks: M.wire(d.work), base: d.base }];
+          const answer = await W.bidPlan(cfg, fid, plan.map((x) => ({ round: x.round, picks: x.picks }))).catch((e) => { if (e && e.local) throw e; return null; });
+          const row = M.cartGrade(answer, plan, await readBids())[0];
+          if (row.state === 'saved') return say('confirmed', row.withdraw ? 'MFL shows the group is empty.' : 'MFL shows these bids.');
+          return row.state === 'not' ? say('refused', `MFL still has the earlier bids. ${row.reason || ''}`.trim()) : say('not_confirmed', 'MFL doesn’t show exactly these bids. Check your bids before sending again.');
+        } };
+    },
+
+    // ---- first come, first served: { add, drop? } ----
+    async add_player({ add, drop }) {
+      const { S, fid, team } = await market(); const M = U.market; const id = String(add);
+      const a = M.action(S, id); if (a.kind !== 'add') stop(a.kind === 'bid' ? 'He’s on waivers. Bid on him instead.' : a.why || a.badge);
+      if (drop) { const p = mine(team, drop); await cutPrices(S); const d = U.moves.dropCheck(S, p, true); if (!d.ok) stop(`${p.name} can’t be dropped: ${d.why}`); }
+      if (U.trades.capRoom(S, fid) === null) stop('Your cap room couldn’t be checked.');
+      const block = M.addBlock(S, drop ? String(drop) : ''); if (block) stop(block);
+      return { key: `${fid}:player:${id}`, fid, title: `Add ${nameOf(S, id)}`, confirm: 'Add player', lines: [drop ? `Dropping ${nameOf(S, drop)}` : 'No one is dropped.'], danger: !!drop,
+        async run() {
+          const look = async () => { const on = await U.submit.trades.rosterIds(cfg, fid).catch(() => null); return on && on.includes(id) ? say('confirmed', 'He’s on your MFL roster.') : say('not_confirmed', 'He isn’t on your MFL roster yet. Check MFL before trying again.'); };
+          let r; try { r = await U.submit.waivers.add(cfg, fid, id, drop ? [String(drop)] : []); } catch (e) { if (e && e.local) throw e; return look(); }
+          const o = M.addOutcome(r);
+          if (o.state === 'confirmed' || o.unsure) return look();
+          return o.state === 'refused' ? say('refused', o.reason || 'Nothing changed on MFL.') : say('not_confirmed', 'Check your roster on MFL before trying again.');
+        } };
+    },
+
+    // ---- two-team trade: { to, give: ['P_<player>' | 'FP_<team>_<season>_<round>'], get, capGive?, capGet? (thousands), note?, counterOf?, overCapOk? } ----
+    async trade_offer({ to, give, get, capGive = 0, capGet = 0, note = '', counterOf, overCapOk }) {
+      const { S, fid } = await trading(); const T = U.trades; const other = `0000${String(to || '')}`.slice(-4);
+      if (other === fid || !S.model.teams.some((t) => t.id === other)) stop('Choose another team.');
+      const gate = T.gate(S, now()); if (!gate.ok) stop(gate.text);
+      let original = null; if (counterOf) original = findOffer(await offers(S, fid), counterOf);
+      if (original && !original.incoming) stop('Only an offer made to you can be countered.');
+      for (const team of [fid, other]) { const r = await U.submit.trades.assets(cfg, team).catch(() => null); S.tr.inv[team] = r && r.ok && r.body && Array.isArray(r.body.players) ? { state: 'ok', players: r.body.players, future_picks: r.body.future_picks || [] } : stop('A team’s players and picks didn’t load. Try again.'); }
+      const pick = (l) => Object.fromEntries(ids(l).map((t) => [t, true]));
+      S.tr.d = { ...T.blankDraft(), to: other, give: pick(give), get: pick(get), capGive: capGive ? Number(capGive) : 0, capGet: capGet ? Number(capGet) : 0, note: String(note) };
+      const B = T.build(S, fid); if (!B.ready) stop('Choose something from each side.');
+      if (B.give.length !== new Set(ids(give)).size || B.get.length !== new Set(ids(get)).size) stop('Something in this trade isn’t available from that team.');
+      if (B.capGive !== S.tr.d.capGive || B.capGet !== S.tr.d.capGet) stop('That’s more cap money than half the salary being traded.');
+      const lines = [`You send: ${label(S, B.give, B.capGive)}`, `You get: ${label(S, B.get, B.capGet)}`];
+      if (SENDS_ENABLED === true) {   // the league's own cap and contract check is a request the relay does not pass, so it waits for sending
+        const r = await U.submit.trades.check(cfg, fid, B.movements).catch(() => null); const c = r && r.ok && r.body && r.body.ok !== false && r.body.compliance;
+        if (!c) stop(T.why(r, 'The league couldn’t check this trade.'));
+        S.tr.chk = { state: 'ok', sig: B.sig, c }; if (!T.canSend(S, B, gate)) stop('This trade would put a team over the loaded-contract limit.');
+      } else lines.push('The league’s cap and contract check hasn’t been run.');
+      return { key: `${fid}:trades`, fid, title: `${original ? 'Counter' : 'Trade'} offer to ${S.model.teams.find((t) => t.id === other).name}`, confirm: original ? 'Send counter' : 'Send offer', lines,
+        async run() {
+          let before; try { before = (await offers(S, fid)).map((o) => o.id); } catch { return say('refused', 'Your offers on MFL couldn’t be checked first. Nothing was sent.'); }   // so a new one can be told from an old one
+          let r = null;
+          try { r = original ? await U.submit.trades.counter(cfg, fid, original.id, B.body) : await U.submit.trades.create(cfg, B.body, overCapOk); } catch (e) { if (e && e.local) throw e; }
+          const b = (r && r.body) || {};
+          if (r && r.status === 409 && b.code === 'cap_overage_ack_required' && b.cap_ack_needed) return Object.freeze({ ...say('refused', 'This would put a team over the salary cap. Review it again and accept that first.'), overCap: String(b.cap_ack_needed.signature || '') });
+          if (r && (!r.ok || b.ok === false) && !vague(r)) return say('refused', T.why(r, 'Nothing was sent to MFL.'));
+          const after = await offers(S, fid).catch(() => null);
+          const found = after && T.findSent(after.filter((o) => !o.incoming && !before.includes(o.id)).map((o) => o.raw), other, B.expect);
+          return found && !(original && after.some((o) => o.id === original.id)) ? say('confirmed', 'MFL shows your offer.') : say('not_confirmed', 'It isn’t on MFL’s list of offers. Check MFL before sending it again.');
+        } };
+    },
+
+    // ---- { offerId, answer: accept | decline | cancel } ----
+    async trade_answer({ offerId, answer }) {
+      const { S, fid } = await trading(); const verb = { accept: 'accept', decline: 'reject', cancel: 'revoke' }[answer] || stop('Choose accept, decline or cancel.');
+      const T = U.trades; const o = findOffer(await offers(S, fid), offerId); const x = T.offerSides(S, o.raw, fid);
+      if (o.incoming === (answer === 'cancel')) stop(o.incoming ? 'This offer was made to you. You can accept or decline it.' : 'You made this offer. You can only cancel it.');
+      const side = (toks) => toks.map((t) => T.tokenLabel(S, t)).join(', ') || 'nothing'; const lines = [`You send: ${side(x.give)}`, `You get: ${side(x.get)}`];
+      if (verb === 'accept') {
+        const gate = T.gate(S, now()); if (!gate.ok) stop(gate.text);
+        if (SENDS_ENABLED === true) { const r = T.review(await U.submit.trades.action(cfg, fid, 'preview', o.id, '').catch(() => null)); if (r.state !== 'ok') stop(r.why); if (!r.data.canAccept) stop(r.data.message || 'This trade can’t be accepted now.'); } else lines.push('The league’s cap and contract check hasn’t been run.');
+        lines.push('Can’t be undone.');
+      }
+      return { key: `${fid}:trades`, fid, title: { accept: 'Accept this trade', decline: 'Decline this trade', cancel: 'Cancel your offer' }[answer], confirm: { accept: 'Accept trade', decline: 'Decline', cancel: 'Cancel offer' }[answer], lines, danger: verb === 'accept',
+        async run() {
+          let r = null; try { r = await U.submit.trades.action(cfg, fid, verb, o.id, ''); } catch (e) { if (e && e.local) throw e; }
+          const b = (r && r.body) || {};
+          if (b.code === 'execution_unconfirmed' || b.code === 'execution_in_progress') return say('not_confirmed', 'MFL hasn’t confirmed it. It wasn’t sent again.');
+          if (r && (!r.ok || b.ok === false) && b.code !== 'already_executed' && !vague(r)) return say('refused', T.why(r, 'Nothing changed on MFL.'));
+          const [after, roster] = await Promise.all([offers(S, fid).catch(() => null), verb === 'accept' ? U.submit.trades.rosterIds(cfg, fid).catch(() => null) : []]);
+          const gone = !!after && !after.some((q) => q.id === o.id); const here = verb !== 'accept' || (!!roster && x.get.filter((t) => /^\d+$/.test(t)).every((t) => roster.includes(t)));
+          return gone && here ? say('confirmed', verb === 'accept' ? 'MFL shows the trade on your roster.' : 'The offer is off MFL’s list.') : say('not_confirmed', verb === 'accept' ? 'MFL doesn’t show the trade yet. Check MFL before trying again.' : 'MFL still lists the offer. Check MFL before trying again.');
+        } };
+    },
+  };
+  const vague = (r) => U.format.writeOutcome(r).kind === 'unsure';
+  const label = (S, assets, capK) => [...assets.map((a) => (a.type === 'PLAYER' ? a.player_name || nameOf(S, a.player_id) : a.description)), ...(capK ? [`${money(capK * 1000)} of cap`] : [])].join(', ');
+
+  async function contract({ playerId, kind, option, first }) {
+    const { S, team, fid } = await ready(); const p = mine(team, playerId); const ext = kind === 'extension';
+    const path = ext ? '/api/contracts/extension-options' : '/api/contracts/mym-options'; const box = ext ? 'ox' : 'om'; const rules = ext ? U.ownerExt : U.ownerMym;
+    if (!ext && !U.ownerMym.KEYS.includes(option)) stop('Choose 2 or 3 years.'); if (ext && !['ext1', 'ext2', 'ext2-loaded'].includes(option)) stop('Choose 1 or 2 more years.');
+    S[ext ? 'oxOn' : 'omOn'] = true; S[box] = rules.fresh();
+    const C = rules.controller({ S, cfg, submit: U.submit, render() {}, reload() {}, setTimeout: wait });
+    await C.open(p.id);
+    const X = S[box].sheet; const what = ext ? 'extension' : 'MYM';
+    if (!X) stop(phone.notOffered(path) ? `This can’t be done here yet: his ${what} prices can’t be read safely.` : `His ${what} options didn’t load. Try again.`);
+    if (X.step === 'result') stop(X.result.text);
+    if (!X.res.eligible) stop(String(X.res.detail || '') || (ext ? 'He can’t be extended now.' : 'He can’t get an MYM contract now.'));
+    C.choose(option); if (X.opt !== option) stop('That length isn’t available for him.');
+    if (option === 'ext2-loaded') { C.typed(String(first)); const L = X.res.options.find((o) => o.key === option); const pv = rules.loadedPreview(L.constraints, X.y2 == null ? 0 : X.y2); if (pv.error) stop(pv.error); if (pv.y2 !== Number(first)) stop('Use whole thousands.'); }
+    C.review(); const c = rules.chosen(X); if (X.step !== 'confirm' || !c) stop('Those terms couldn’t be worked out.');
+    const season = Number(S.model.season);
+    return { key: `${fid}:player:${p.id}`, fid, title: ext ? `Extend ${p.name}` : `MYM contract: ${p.name}`, confirm: ext ? 'Extend him' : 'Make the contract', danger: true,
+      terms: Object.freeze({ years: Object.freeze(c.years.map((amount, i) => Object.freeze({ season: season + i, amount }))), total: c.tcv, guaranteed: c.gtd }),
+      lines: [...c.years.map((v, i) => `${season + i}: ${money(v)}`), `Total ${money(c.tcv)}, guaranteed ${money(c.gtd)}`],
+      async run() {
+        let r = await C.confirm();
+        if (X.step !== 'result') return say('refused', X.note || 'The price changed. Nothing was changed; review the new terms.');
+        if (r && r.check) r = (await C.check()) || r;   // one look at MFL's own record before saying it isn't confirmed
+        if (r && (r.kind === 'applied' || r.kind === 'already_extended')) return onMfl(fid, p.id, c.expected, r.text);
+        return r && (r.kind === 'refused' || r.kind === 'mfl_refused') ? say('refused', r.text) : say('not_confirmed', (r && r.text) || 'Check MFL before trying again.');
+      } };
+  }
+  /** The contract as MFL has it now. "Confirmed" needs MFL to show the terms that were sent. */
+  async function onMfl(fid, id, expected, fine) {
+    const flat = (x) => String(x || '').replace(/\s+/g, '').toLowerCase();
+    const live = await U.submit.contractOnMfl(cfg, fid, id).catch(() => null); const info = live && (live.info ?? live.contractInfo ?? live.contract_info);
+    return info && flat(info) === flat(expected) ? say('confirmed', fine) : say('not_confirmed', 'The league took it, but MFL’s roster doesn’t show these terms yet. Check MFL before trying again.');
+  }
+
+  async function market() {
+    const base = await ready(); const { S, week } = base; const W = U.submit.waivers; const M = U.market;
+    if (!week) stop('This week couldn’t be confirmed.');
+    S.mk = M.fresh(); S.dropCheck = U.moves.dropCheck;
+    const got = async (ask, take) => { try { const r = await ask; const d = r && r.ok && r.body && r.body.ok !== false ? take(r.body) : null; return d ? { state: 'ok', data: d } : { state: 'error' }; } catch { return { state: 'error' }; } };
+    const [players, st, av, fa, pend, dates] = await Promise.all([loader.loadPlayers(), got(W.state(cfg), (b) => b), got(W.availability(cfg), (b) => b), got(W.freeAgents(cfg), M.faIds), got(W.pending(cfg), M.pendRounds), loader.loadContractCalendar(), games(S, week)]);
+    S.intel.players = usable(players, '/api/mfl-export', 'the player list'); S.intel.lcal = usable(dates, '/api/league-events', 'the league’s dates');
+    S.mk.st = usable(st, '/api/waivers/state', 'the bidding window'); S.mk.av = usable(av, '/api/waivers/availability', 'the waiver schedule');
+    S.mk.fa = usable(fa, '/api/mfl-export', 'the free agent list'); S.mk.pend = usable(pend, '/api/waivers/pending', 'your current bids');
+    return base;
+  }
+  async function trading() {
+    const base = await ready(); const { S } = base; S.tr = Object.assign(U.trades.fresh(), { league: cfg.leagueId, season: cfg.season });
+    const r = await U.submit.trades.lock(cfg).catch(() => null); S.tr.lock = r && r.ok && r.body && r.body.trade_lock ? { state: 'ok', data: r.body.trade_lock } : { state: 'error' };
+    return base;
+  }
+  async function offers(S, fid) {
+    const r = await U.submit.trades.offers(cfg, fid).catch(() => null);
+    if (!(r && r.ok && r.body && r.body.ok !== false && Array.isArray(r.body.incoming) && Array.isArray(r.body.outgoing))) usable(null, '/api/trades/proposals', 'the list of offers');
+    return [...r.body.incoming.map((raw) => [raw, true]), ...r.body.outgoing.map((raw) => [raw, false])].map(([raw, incoming]) => ({ raw, incoming, id: String(raw.trade_id || raw.proposal_id || '').replace(/\D/g, '') }));
+  }
+  const findOffer = (list, id) => list.find((o) => o.id && o.id === String(id)) || stop('That offer is no longer on MFL’s list.');
+
+  /** The phone's own result, in the kit's four outcomes. Only its "confirmed" (MFL read back and matched) is confirmed here. */
+  function result(r) {
+    const text = [r && r.text, r && r.reason].filter(Boolean).join(' ');
+    return r && r.state === 'confirmed' ? say('confirmed', text) : r && r.state === 'refused' ? say('refused', text || 'Nothing changed on MFL.') : say('not_confirmed', text || 'Check MFL before trying again.');
+  }
+
+  async function prepare(id, args = {}) {
+    const missing = NOT_AVAILABLE.find((a) => a.id === id); if (missing) return no(missing.why, { notAvailable: true });
+    if (!Object.hasOwn(build, id)) return no('That action doesn’t exist.', { notAvailable: true });
+    try {
+      const { key, fid, run, lines, ...shown } = await build[id](args || {});
+      const plan = Object.freeze({ ok: true, id, danger: false, ...shown, lines: Object.freeze(lines) });
+      inside.set(plan, { key, fid, run, at: now(), answer: null });
+      return plan;
+    } catch (e) { return no(e instanceof Stop ? e.message : 'This couldn’t be checked. Try again.'); }
+  }
+
+  function send(plan) {
+    if (SENDS_ENABLED !== true) return Promise.resolve(say('sending_off', OFF));
+    const held = plan && inside.get(plan);
+    if (!held) return Promise.resolve(say('refused', 'Review it again first. Nothing was sent.'));
+    if (!held.answer) held.answer = once(held);   // a second click gets the first one's answer
+    return held.answer;
+  }
+  async function once({ key, fid, run, at }) {
+    if (busy.has(key)) return say('refused', 'Something else for this is still being sent. Nothing more was sent.');
+    if (now() - at > PLAN_KEPT_MS) return say('refused', 'This was reviewed a while ago. Review it again; nothing was sent.');
+    busy.add(key);
+    try {
+      const who = await session.check();   // asked again now: a sign-in can end, or change, between the review and the click
+      if (!who.signedIn) return say('refused', `${who.why} Nothing was sent.`);
+      if (who.fid !== fid) return say('refused', 'You’re signed in as another team now. Nothing was sent.');
+      if (reads.snapshot('rosters').state !== 'ready') return say('refused', 'Your roster has changed or is out of date. Review it again; nothing was sent.');
+      try { return await run(); } finally { reads.invalidate(); }
+    } catch (e) {
+      return e && (e.local || e instanceof Stop) ? say('refused', `${e instanceof Stop ? e.message : 'It couldn’t be sent.'} Nothing was sent.`) : say('not_confirmed', 'Something went wrong while sending. Check MFL before trying again.');
+    } finally { busy.delete(key); }
+  }
+
+  return Object.freeze({ prepare, send, sending: () => SENDS_ENABLED === true, available: AVAILABLE, notAvailable: NOT_AVAILABLE });
+}

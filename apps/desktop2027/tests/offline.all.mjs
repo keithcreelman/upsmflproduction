@@ -56,6 +56,14 @@ import './observed_league_service.check.mjs';
 import './hosted_t2.check.mjs';
 import './calendar_center.check.mjs';
 import './transactions_snapshot.check.mjs';
+import './front_office_real.check.mjs';
+import './player_profile.check.mjs';
+import './live_connect.check.mjs';
+import './live_phone_copy.check.mjs';
+import './live_relay.check.mjs';
+import './live_services.check.mjs';
+import './live_overlay.check.mjs';
+import './season_model.check.mjs';
 
 // A test file missing from this list would pass on its own and never run here.
 import test from 'node:test';

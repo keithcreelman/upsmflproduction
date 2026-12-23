@@ -4,6 +4,8 @@
   font-family: var(--ups-font-body); font-size: var(--ups-size-caption); font-weight: var(--ups-weight-bold); line-height: var(--ups-lh-label); letter-spacing: 0; }
 .utier a { color: inherit; text-decoration: underline; }
 .utier a:focus-visible { outline: var(--ups-focus-width) solid var(--ups-color-prototype-border); outline-offset: var(--ups-focus-offset); }
+.utier .utier-btn { background: transparent; border: 0; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; padding: 0; }
+.utier .utier-btn:focus-visible { outline: var(--ups-focus-width) solid var(--ups-color-prototype-border); outline-offset: var(--ups-focus-offset); }
 .utier .tier { border: var(--ups-border-width-hairline) solid var(--ups-color-prototype-border); border-radius: var(--ups-radius-control); padding: 0 var(--ups-space-3); }
 .utier .what { font-weight: var(--ups-weight-regular); }
 @media print { .utier { position: static; } }

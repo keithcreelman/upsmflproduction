@@ -1,8 +1,9 @@
 import { h } from '../lib/dom.js';
-import { defineScreen } from '../core/tier.js';
+import { defineScreen, TIERS } from '../core/tier.js';
 import {VerifiedInjuries} from '../components/standings/injuries_verified.js';
-import {LOCAL_STANDINGS} from '../data/standings_local.js';
-import {VerifiedPlayerScores} from '../components/standings/player_scores_verified.js';
+import {PageHead,SectionTabs,sectionFrom,sectionHref} from '../components/kit/kit.js';
+import {LEAGUE as LOCAL_STANDINGS} from '../data/league_now.js';
+import {PlayerTable,PlayerCompare,playersStamp} from '../components/player/browse.js';
 import { store } from '../core/store.js';
 import { Page, PageTitle, Note } from './shared.js';
 import { DataTable } from '../components/table/table.js';
@@ -17,10 +18,10 @@ import { weeklyFinish } from '../data/sim_statistics.js';
 import { YEARS } from '../data/sim_roster.js';
 import { samplePlayers, rankSamplePlayers, filterPlayers, rankText, PPG_MINIMUM, SAMPLE_WEEKS, lastFourScoredPPG } from '../data/sim_players.js';
 const sections=['Browse','Watchlist','Compare','Injuries'];
-const views=new Map();
 const compareByFranchise=new Map();
 export function compareSelection(franchiseId){let keys=compareByFranchise.get(franchiseId);if(!keys){keys=new Set();compareByFranchise.set(franchiseId,keys);}return keys;}
-export function openSampleCompare(franchiseId){views.set(franchiseId,'Compare');location.hash='#/players';}
+const goTo=section=>{location.hash=sectionHref('players',section);};
+export function openSampleCompare(){goTo('Compare');}
 export function WeeklyStrip(population,p,{bars=false}={}){
   const cells=SAMPLE_WEEKS.map((week,i)=>{
     const score=p.weeks[i], {rank,denom}=weeklyFinish(population,p,i);
@@ -93,23 +94,33 @@ export function openSamplePlayerProfile({player:p,opener,watch,toggle,onClose}){
     const sheet=openDialog({title:p.name,returnFocus:opener,size:'large',body,actions:[{label:'Close',variant:'pri'}],onClose});
     sheet.layer.classList.add('player-sheet-layer');
 }
+// With league data every section is real; the sample version below is only for a build without it. The two are never mixed on a page.
+function leaguePlayers(franchise,snapshot){
+  const active=sectionFrom(sections);
+  const region=h('section',{id:'players-region',class:'fo-panel','aria-labelledby':'players-heading',dataset:{tier:TIERS.verified.id}});
+  const toCompare=()=>goTo('Compare');
+  const build={Browse:()=>PlayerTable({snapshot,franchiseId:franchise.id,onCompare:toCompare}),Watchlist:()=>PlayerTable({snapshot,franchiseId:franchise.id,mode:'Watchlist',onCompare:toCompare}),
+    Compare:()=>PlayerCompare({snapshot,franchiseId:franchise.id}),Injuries:()=>snapshot.injuries?[VerifiedInjuries(snapshot,franchise.id)]:[Note('No injury list in this build.')]};
+  region.append(h('h2',{id:'players-heading',tabindex:'-1',class:'research-section-heading'},active),...build[active]());
+  const page=Page(PageHead({title:'Players',stamp:playersStamp(snapshot)}),SectionTabs({area:'players',label:'Players sections',sections,active}),region);
+  page.classList.add('research-page','players-page','players-real');return page;
+}
 export const playersScreen=defineScreen({id:'players',title:'Players',destination:'Players',tier: 'simulated',render:({franchise})=>{
+  if(LOCAL_STANDINGS?.playerScores)return leaguePlayers(franchise,LOCAL_STANDINGS);
   const players=rankSamplePlayers(samplePlayers(franchise.id));
   const {watch,toggle}=sampleWatchlist(franchise.id,players);
-  let active=views.get(franchise.id)||sections[0];
+  const active=sectionFrom(sections);
   const selected=compareSelection(franchise.id);
   let compareKeys=selected.size>=2?[...selected]:[players[0].key,players[1].key];
   const region=h('section',{id:'players-region',class:'fo-panel','aria-labelledby':'players-heading'});
-  function switchTo(section){active=section;views.set(franchise.id,section);tabButtons.forEach((b,i)=>sections[i]===active?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));draw();}
-  const tabButtons=sections.map(section=>h('button',{type:'button',class:'ubtn','aria-current':section===active?'page':null,on:{click:()=>switchTo(section)}},section));
-  const nav=h('nav',{class:'fo-nav','aria-label':'Players sections'},tabButtons);
+  const nav=SectionTabs({area:'players',label:'Players sections',sections,active});
   const showProfile=(p,opener)=>openSamplePlayerProfile({player:p,opener,watch,toggle,onClose:()=>{if(active==='Watchlist'){draw();region.querySelector('#players-heading')?.focus();}else{const b=[...region.querySelectorAll('.research-star')].find(x=>x.getAttribute('aria-label')==='Watchlist: '+p.name);if(b){b.setAttribute('aria-pressed',String(watch().has(p.key)));b.textContent=watch().has(p.key)?'★':'☆';}}}});
   function browse(mode){
     const filters={query:'',position:'all',ownership:'all',injury:'all'};
     let sort={key:'points',dir:'desc'},preset='all',columnSet='balanced';
     const result=h('div',{class:'fo-results'});
     const summary=h('p',{role:'status',class:'muted cap'});
-    const tray=compareTray(selected,players,()=>{compareKeys=[...selected];switchTo('Compare');region.querySelector('#players-heading')?.focus();},()=>{selected.clear();syncSelected();region.querySelector('input[data-compare]')?.focus();});
+    const tray=compareTray(selected,players,()=>{goTo('Compare');},()=>{selected.clear();syncSelected();region.querySelector('input[data-compare]')?.focus();});
     function syncSelected(){syncCompareControls(result,selected);tray.update();}
     function watchButton(p){const b=h('button',{type:'button',class:'research-star','aria-label':'Watchlist: '+p.name,'aria-pressed':String(watch().has(p.key)),on:{click:()=>{const added=toggle(p);b.setAttribute('aria-pressed',String(added));b.textContent=added?'★':'☆';if(mode==='Watchlist'||preset==='watch'){refresh();summary.focus();}}}},watch().has(p.key)?'★':'☆');return b;}
     summary.tabIndex=-1;
@@ -177,7 +188,7 @@ export const playersScreen=defineScreen({id:'players',title:'Players',destinatio
     }
     refresh();return [Note('Ranks are by position within the sample population.'),h('div',{class:'fo-controls'},selects,Button({label:'Add player',disabled:compareKeys.length>=4,onClick:()=>{compareKeys.push(players.find(p=>!compareKeys.includes(p.key)).key);draw();region.querySelector('#players-heading')?.focus();}}),Button({label:'Remove last player',disabled:compareKeys.length<=2,onClick:()=>{compareKeys.pop();draw();region.querySelector('#players-heading')?.focus();}})),output];
   }
-  function draw(){region.replaceChildren(h('h2',{id:'players-heading',tabindex:'-1',class:active==='Browse'?'research-section-heading':null},active),...(active==='Browse'&&LOCAL_STANDINGS?.playerScores?[VerifiedPlayerScores(LOCAL_STANDINGS,franchise.id)]:active==='Injuries'&&LOCAL_STANDINGS?.injuries?[VerifiedInjuries(LOCAL_STANDINGS,franchise.id)]:active==='Compare'?compare():browse(active)));}
+  function draw(){region.replaceChildren(h('h2',{id:'players-heading',tabindex:'-1',class:active==='Browse'?'research-section-heading':null},active),...(active==='Compare'?compare():browse(active)));}
   draw();
-  const page=Page(PageTitle('Players',(LOCAL_STANDINGS?.playerScores?'Browse and Injuries use league data · other views are samples · ':'Scouting across the sample player population · ')+franchise.name),nav,region);page.classList.add('research-page','players-page');return page;
+  const page=Page(PageTitle('Players','Scouting across the sample player population · '+franchise.name),nav,region);page.classList.add('research-page','players-page');return page;
 }});

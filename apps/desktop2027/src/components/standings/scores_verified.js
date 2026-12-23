@@ -1,45 +1,32 @@
+// Every recorded matchup of the season, by week, with the bracket game named in the postseason. A game not yet played has no score.
 import { h } from '../../lib/dom.js';
 import { DataTable } from '../table/table.js';
 import { FranchiseCell } from '../cell/cell.js';
 import { franchiseById } from '../../data/sim_franchises.js';
-import { Note } from '../../screens/shared.js';
 import { TIERS } from '../../core/tier.js';
-
+import { snapshotDateLabel, EN_DASH } from '../../format/index.js';
+import { has, otherTeam, pointsOf, resultOf, allGames, lastWeek, isFinal, weekName, bracketGame, fname } from '../league/season_model.js';
 const team=id=>FranchiseCell({franchise:franchiseById(id)});
-const points=n=>n==null?'Not played':n.toFixed(1);
-const result=r=>({W:'Win',L:'Loss',T:'Tie'})[r]??'Not played';
-const mine=(g,id)=>g.franchiseA===id||g.franchiseB===id;
-
+const points=n=>n==null?EN_DASH:n.toFixed(1);
+const chip=r=>r?h('span',{class:'gd-chip gd-'+r.toLowerCase()},{W:'Won',L:'Lost',T:'Tied'}[r]):'Not played yet';
 export function VerifiedScores(snapshot,viewingId,selectedWeek,onWeek){
-  const post=snapshot.postseason?[...snapshot.postseason.completed,...snapshot.postseason.upcoming]:[];
-  const lastWeek=Math.max(snapshot.throughWeek,...post.map(g=>g.week));
-  const week=Math.min(Math.max(1,selectedWeek),lastWeek);
-  const games=[...snapshot.matchups,...post].filter(g=>g.week===week),postseason=week>snapshot.throughWeek;
-  const weekName=n=>'Week '+n+(n<=snapshot.throughWeek?'':snapshot.postseason.upcoming.some(g=>g.week===n)?' · postseason, not played':' · postseason');
-  const own=games.filter(g=>mine(g,viewingId));
-  return h('section',{class:'fo-panel','aria-labelledby':'verified-scores-title',dataset:{tier:TIERS.verified.id}},
-    h('h3',{id:'verified-scores-title'},'Scores & Schedule · ',TIERS.verified.label),
-    Note(snapshot.observedAtUtc? snapshot.season+' regular season · through Week '+snapshot.throughWeek+' · observed from MFL '+snapshot.observedAtUtc+' · source update time unknown. Not continuously refreshed.':snapshot.season+' regular season · verified through Week '+snapshot.throughWeek+' · snapshot '+snapshot.snapshotDate+' (UTC date)'),
-    h('div',{class:'fo-controls'},
-      h('label',{for:'lg-verified-week'},'Week'),
-      h('select',{class:'field',id:'lg-verified-week',on:{change:e=>onWeek(Number(e.target.value))}},
-        Array.from({length:lastWeek},(_,i)=>h('option',{value:i+1,selected:week===i+1},weekName(i+1))))),
-    h('h4',null,'Your franchise · Week '+week),
-    own.length?null:Note('No matchup recorded for your franchise this week.'),
-    h('div',{class:'lg-scores'},own.map(g=>h('div',{class:'gd-score'},
-      h('div',{class:'gd-team'},team(g.franchiseA),h('strong',{class:'gd-points'},points(g.pointsA))),
-      h('div',{class:'gd-team'},team(g.franchiseB),h('strong',{class:'gd-points'},points(g.pointsB))),
-      h('small',{class:'muted'},'Your result: '+result(g.franchiseA===viewingId?g.resultA:g.resultB))))),
-    h('h4',null,'All matchups · Week '+week),
-    DataTable({caption:'Week '+week+' verified '+(postseason?'postseason matchups':'regular-season results'),rows:games,mineKey:g=>mine(g,viewingId),columns:[
-      {key:'franchiseA',label:'Franchise A',id0:true,render:g=>team(g.franchiseA)},
-      {key:'pointsA',label:'Points',num:true,render:g=>points(g.pointsA)},
-      {key:'resultA',label:'Result A',render:g=>result(g.resultA)},
-      {key:'franchiseB',label:'Franchise B',render:g=>team(g.franchiseB)},
-      {key:'pointsB',label:'Points',num:true,render:g=>points(g.pointsB)},
-      {key:'resultB',label:'Result B',render:g=>result(g.resultB)}
-    ]}),
-    Note(postseason?'Postseason matchups as MFL lists them. A franchise not shown had no matchup that week. A/B order is by franchise ID, not home/away.':'Every row is a completed matchup, including multiple opponents in the same week. A/B order is by franchise ID, not home/away.'),
-    h('details',null,h('summary',null,'Source and verification'),
-      Note(snapshot.observedAtUtc?'Schedule and weekly results agree on all 222 regular-season matchups in the local MFL observation. Not in-game live scoring or an automatic refresh. Other views retain their recorded snapshot dates.':'Schedule and weekly results agree on all 222 regular-season matchups'+(post.length?' and '+post.length+' postseason matchups':'')+'. Git revision '+snapshot.sourceCommit.slice(0,8)+'; committed '+snapshot.sourceCommitUtc+'. This is a recorded snapshot, not live scoring.')));
+  const last=lastWeek(snapshot),week=Math.min(Math.max(1,selectedWeek),last),post=week>snapshot.throughWeek,final=isFinal(snapshot,week);
+  const games=allGames(snapshot).filter(g=>g.week===week).sort((a,b)=>Number(has(b,viewingId))-Number(has(a,viewingId)));
+  const season=allGames(snapshot).filter(g=>has(g,viewingId)).sort((a,b)=>a.week-b.week);
+  const round=g=>{const f=bracketGame(snapshot,g.week,g.franchiseA,g.franchiseB);return f?f.side.name+' · '+f.name:'Postseason';};
+  return h('section',{class:'lg-real','aria-labelledby':'verified-scores-title',dataset:{tier:TIERS.verified.id}},
+    snapshot.observedAtUtc?h('p',{class:'muted reading'},snapshot.season+' regular season · through Week '+snapshot.throughWeek+' · observed from MFL '+snapshot.observedAtUtc+' · source update time unknown. Not continuously refreshed.'):null,
+    h('div',{class:'gd-weekbar'},h('label',{for:'lg-verified-week',class:'sr-only'},'Week'),
+      h('select',{class:'field',id:'lg-verified-week',on:{change:e=>onWeek(Number(e.target.value))}},Array.from({length:last},(_,i)=>h('option',{value:i+1,selected:week===i+1},'Week '+(i+1)+(i+1>snapshot.throughWeek?' · '+weekName(snapshot,i+1):'')+(isFinal(snapshot,i+1)?'':' · not played yet'))))),
+    h('div',{class:'lg-two'},
+      h('section',null,h('h3',{id:'verified-scores-title'},'Week '+week+' matchups'),games.length?DataTable({caption:'Week '+week+' teams and scores',tableClass:'lg-scoretable',rows:games,mineKey:g=>has(g,viewingId),columns:[
+        ...(post?[{key:'round',label:'Game',render:round}]:[]),
+        {key:'franchiseA',label:'Team',id0:true,render:g=>team(g.franchiseA)},{key:'pointsA',label:'Score',num:true,render:g=>points(g.pointsA)},
+        {key:'pointsB',label:'Score',num:true,render:g=>points(g.pointsB)},{key:'franchiseB',label:'Opponent',render:g=>team(g.franchiseB)},
+        {key:'winner',label:'Winner',render:g=>!final?'Not played yet':g.resultA==='T'?'Tie':fname(g.resultA==='W'?g.franchiseA:g.franchiseB)}]}):h('p',{class:'muted'},'No matchups are recorded for this week.'),
+        h('p',{class:'muted cap'},post?'Teams with no matchup listed had a bye or no game.':'Most teams play two or three opponents a week. One score counts against each of them.')),
+      h('section',null,h('h3',null,fname(viewingId)+' this season'),DataTable({caption:fname(viewingId)+' schedule and results',tableClass:'lg-season',rows:season,mineKey:g=>g.week===week,columns:[
+        {key:'week',label:'Week',num:true},{key:'opponent',label:'Opponent',id0:true,render:g=>team(otherTeam(g,viewingId))},{key:'result',label:'Result',render:g=>chip(resultOf(g,viewingId))},
+        {key:'score',label:'Score',num:true,render:g=>pointsOf(g,viewingId)==null?EN_DASH:points(pointsOf(g,viewingId))+' to '+points(pointsOf(g,otherTeam(g,viewingId)))}]}))),
+    snapshot.observedAtUtc?null:h('p',{class:'muted cap'},'Results from MFL as of '+snapshotDateLabel(snapshot.snapshotDate)));
 }

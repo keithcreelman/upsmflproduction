@@ -6,7 +6,7 @@ import {createServer} from 'node:http';
 import {execFileSync} from 'node:child_process';
 import {writeCoreFiles} from './core_files.mjs';
 import {stageReview,reviewMatches,reviewFiles} from './identity_review.mjs';
-import {headersFileText,ROBOTS_TXT,HEADERS,NO_STORE} from './dist_config.mjs';
+import {headersFileText,ROBOTS_TXT,NO_STORE,CSP,HOSTED_CSP,HOSTED_HEADERS} from './dist_config.mjs';
 import {sha256,digestOf,isAllowed} from './dist_manifest.mjs';
 import {readTrackedSnapshot,SOURCE} from './standings_snapshot.mjs';
 import {readTrackedRosters} from './rosters_snapshot.mjs';
@@ -14,9 +14,9 @@ import {readTrackedPlayerScores} from './player_scores_snapshot.mjs';
 import {readTrackedContracts} from './contracts_snapshot.mjs';
 import {readTrackedMarket} from './market_snapshot.mjs';
 import {readTrackedDraft} from './draft_snapshot.mjs';
-import {readTrackedPostseason} from './postseason_snapshot.mjs';
+import {readTrackedPostseason,readTrackedPostseasonLineups,readTrackedChampions} from './postseason_snapshot.mjs';
 import {readTrackedInjuries} from './injuries_snapshot.mjs';
-import {readTrackedSeeds} from './seeds_snapshot.mjs';
+import {readTrackedSeeds,readTrackedSeedDetail} from './seeds_snapshot.mjs';
 import {readTrackedCalendar,CALENDAR_KEYS} from './league_calendar_snapshot.mjs';
 import {readTrackedCenter,allowedSection} from './center_snapshot.mjs';
 import {readTrackedTransactions,MOVE_KINDS,REF} from './transactions_snapshot.mjs';
@@ -25,6 +25,10 @@ import {PINS} from './source_pins.mjs';
 import {SECRET_PATTERNS,NETWORK_CODE_PATTERNS} from '../deploy_private.mjs';
 
 export const TIER='hosted-snapshot-candidate';
+// The live connection: the relay is the only code that runs on the host, and only for /live/. Everything else stays a static file.
+export const RELAY_SOURCE='hosted-live/read_relay.js',RELAY_PATH='_worker.js',ROUTES_PATH='_routes.json',CONNECT_PATH='js/live/connect.js';
+export const ROUTES_TEXT=JSON.stringify({version:1,include:['/live/*'],exclude:[]})+'\n';
+export const isHostedAllowed=p=>isAllowed(p,'full')||p===RELAY_PATH||p===ROUTES_PATH;
 export const DATA_PATH='js/data/standings_local.js';
 // The published issues name owners. They are the only file that may, and they sit behind the same sign-in and checks as the league data.
 export const ARTICLES_PATH='js/data/center_articles.js';
@@ -41,7 +45,7 @@ const list=(v,n,fields,label)=>{
 // independently reconstructed by the existing pinned Git blob readers below.
 export function validateProjection(s){
  const T=PINS.totals;
- obj(s,keys('snapshotDate season throughWeek sourceCommit sourceCommitUtc rows matchups rosters playerScores contracts market draft postseason injuries seeds calendar center transactions'),'root');
+ obj(s,keys('snapshotDate season throughWeek sourceCommit sourceCommitUtc rows matchups rosters playerScores contracts market draft postseason injuries seeds calendar center transactions seedDetail postseasonLineups champions'),'root');
  if(s.snapshotDate!==SOURCE.snapshotDate||s.season!==SOURCE.season||s.throughWeek!==SOURCE.throughWeek||s.sourceCommit!==SOURCE.commit||s.sourceCommitUtc!==SOURCE.commitUtc)refuse('snapshot provenance');
  list(s.rows,12,keys('franchiseId wins losses ties pointsFor pointsAgainst'),'standings');
  list(s.matchups,222,keys('week franchiseA franchiseB pointsA pointsB resultA resultB'),'matchups');
@@ -72,6 +76,13 @@ export function validateProjection(s){
  list(s.postseason.upcoming,null,keys('week franchiseA franchiseB'),'postseason pairings');
  obj(s.seeds,keys('throughWeek pairingWeeksChecked rows'),'seeds');
  list(s.seeds.rows,12,keys('franchiseId seed order allPlayWins allPlayLosses allPlayTies'),'seed rows');
+ obj(s.seedDetail,keys('rows'),'seed detail');
+ list(s.seedDetail.rows,12,keys('franchiseId division divisionRank place divisionWins divisionLosses divisionTies belowBecause'),'seed detail rows');
+ obj(s.postseasonLineups,keys('rows'),'postseason lineups');
+ list(s.postseasonLineups.rows,null,keys('week franchiseId points players'),'postseason lineup rows');
+ for(const row of s.postseasonLineups.rows)list(row.players,null,keys('playerId points status'),'postseason lineup players');
+ obj(s.champions,keys('rows'),'champions');
+ list(s.champions.rows,null,keys('year franchiseId teamName sources'),'champion rows');
  obj(s.injuries,keys('snapshotDate sourceCommit rows'),'injuries');
  list(s.injuries.rows,null,keys('playerId status detail expectedReturn'),'injury rows');
  obj(s.calendar,keys('snapshotDate rows'),'calendar');
@@ -95,7 +106,7 @@ export function validateProjection(s){
  };
  // The schema above covers all deliberately nested objects. Reject object/array
  // substitution into every ordinary scalar field by checking allowed paths.
- const nested=new Set(['rows','matchups','rosters','playerScores','contracts','market','draft','lineups','players','weeks','summaries','subtotals','gross','amounts','aavSegments','salarySchedule','inventory','history','postseason','completed','upcoming','injuries','seeds','calendar','center','issues','sections','transactions','added','removed']);
+ const nested=new Set(['rows','matchups','rosters','playerScores','contracts','market','draft','lineups','players','weeks','summaries','subtotals','gross','amounts','aavSegments','salarySchedule','inventory','history','postseason','completed','upcoming','injuries','seeds','calendar','center','issues','sections','transactions','added','removed','seedDetail','postseasonLineups','champions']);
  const check=(v)=>{
   if(Array.isArray(v)){for(const x of v)check(x);return;}
   if(v&&typeof v==='object'){for(const [k,x] of Object.entries(v)){if(x!==null&&typeof x==='object'&&!nested.has(k))refuse('nested scalar field');check(x);}return;}
@@ -113,6 +124,9 @@ export function readPinnedProjection(root){
  s.postseason=readTrackedPostseason(root);
  s.injuries=readTrackedInjuries(root,s);
  s.seeds=readTrackedSeeds(root,s);
+ s.seedDetail=readTrackedSeedDetail(root,s);
+ s.postseasonLineups=readTrackedPostseasonLineups(root,s.postseason);
+ s.champions=readTrackedChampions(root);
  s.calendar=readTrackedCalendar(root);
  s.center=readTrackedCenter(root);
  s.transactions=readTrackedTransactions(root,s);
@@ -120,7 +134,8 @@ export function readPinnedProjection(root){
 }
 export const readPinnedArticles=(root,s)=>readTrackedArticles(root,s.center);
 export function candidateHeaders(){
- const base=headersFileText().split('\n\n')[0]; // all response security headers
+ const base=headersFileText().split('\n\n')[0].replace(/^# .*\n/,'# Generated by scripts/build_hosted_snapshot.mjs. Same-origin files and same-origin reads only, no search indexing.\n').replace(CSP,HOSTED_CSP); // all response security headers
+ if(!base.includes(HOSTED_CSP))refuse('content policy');
  return base+'\n  ! Cache-Control\n  Cache-Control: no-store\n';
 }
 function filesAt(dir){
@@ -158,19 +173,20 @@ export function buildCandidate(root,dir,snapshot,{commit,tests,reviewZip=null,ar
  if(reviewZip)stageReview(dir,reviewZip);
  write(dir,DATA_PATH,'export const LOCAL_STANDINGS = '+JSON.stringify(snapshot)+';\n');
  if(articles)write(dir,ARTICLES_PATH,'export const CENTER_ARTICLES = '+JSON.stringify(articles)+';\n');
+ write(dir,RELAY_PATH,fs.readFileSync(path.join(root,RELAY_SOURCE),'utf8'));write(dir,ROUTES_PATH,ROUTES_TEXT);
  write(dir,'_headers',candidateHeaders());write(dir,'robots.txt',ROBOTS_TXT);
  const core=filesAt(dir),read=p=>core.get(p);
  if(reviewZip&&!reviewMatches([...core.keys()],read))refuse('identity exports do not match');
- if([...core.keys()].some(p=>!isAllowed(p,'full')&&!(reviewZip&&reviewFiles.includes(p))))refuse('file allowlist');
+ if([...core.keys()].some(p=>!isHostedAllowed(p)&&!(reviewZip&&reviewFiles.includes(p))))refuse('file allowlist');
  for(const [p,b] of core){
   if(!/\.(js|html|css|json|txt)$/.test(p))continue;
   const t=b.toString('utf8');
   if(SECRET_PATTERNS.some(([,re])=>re.test(t)))refuse('secret pattern in '+p);
-  if(p.endsWith('.js')&&NETWORK_CODE_PATTERNS.some(([,re])=>re.test(t.replace(/^\s*\/\/.*$/gm,''))))refuse('network pattern in '+p);
+  if(p.endsWith('.js')&&p!==RELAY_PATH&&NETWORK_CODE_PATTERNS.some(([,re])=>re.test(t.replace(/^\s*\/\/.*$/gm,''))))refuse('network pattern in '+p);
  }
  const digest=digestOf(hashes(core));
  const stamp={kind:'snapshot-candidate',tier:TIER,buildId:'t1c-'+commit.slice(0,8)+'-'+digest.slice(0,8),commit,digest,
-  builtAt:tests.at,builtDate:tests.at.slice(0,10),validatedAt:tests.at,sourceDate:SOURCE.snapshotDate,network:'none',artwork,
+  builtAt:tests.at,builtDate:tests.at.slice(0,10),validatedAt:tests.at,sourceDate:SOURCE.snapshotDate,network:'read-only',artwork,
   snapshotSha256:sha256(read(DATA_PATH)),articlesSha256:articles?sha256(read(ARTICLES_PATH)):null,files:core.size,tests:{pass:tests.pass,fail:0,skipped:0,browser:true}};
  write(dir,'build.json',JSON.stringify(stamp,null,2)+'\n');
  write(dir,'build-info.js','window.__UPS_BUILD__ = Object.freeze('+JSON.stringify(stamp)+');\n');
@@ -216,7 +232,7 @@ export function candidateServer(dir){
  const files=filesAt(dir);
  const mime={'.js':'text/javascript; charset=utf-8','.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2','.txt':'text/plain; charset=utf-8'};
  return createServer((req,res)=>{
-  const send=(status,b,type='text/plain; charset=utf-8')=>{res.writeHead(status,{...HEADERS,...NO_STORE,'Content-Type':type});res.end(req.method==='HEAD'?undefined:b);};
+  const send=(status,b,type='text/plain; charset=utf-8')=>{res.writeHead(status,{...HOSTED_HEADERS,...NO_STORE,'Content-Type':type});res.end(req.method==='HEAD'?undefined:b);};
   if(!/^127\.0\.0\.1(?::\d+)?$/.test(req.headers.host||''))return send(403,'Loopback host required');
   if(!['GET','HEAD'].includes(req.method))return send(405,'Read only');
   let p;try{p=new URL(req.url,'http://127.0.0.1').pathname.slice(1);}catch{return send(400,'Invalid path');}

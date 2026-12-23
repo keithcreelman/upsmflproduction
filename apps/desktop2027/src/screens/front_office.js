@@ -1,7 +1,6 @@
 import { Identity } from '../components/identity/identity.js';
-import {RecordedDraftPicks} from '../components/standings/draft_verified.js';
-import {LOCAL_STANDINGS} from '../data/standings_local.js';
-import {VerifiedContracts} from '../components/standings/contracts_verified.js';
+import {LEAGUE as LOCAL_STANDINGS} from '../data/league_now.js';
+import {FrontOffice} from '../components/front_office/office.js';
 import { h } from '../lib/dom.js';
 import { defineScreen } from '../core/tier.js';
 import { Page, PageTitle, Note } from './shared.js';
@@ -46,7 +45,7 @@ const rosterDetails = (row, opener, review) => {
 };
 
 export const frontOfficeScreen = defineScreen({ id:'front-office', title:'Front Office', destination:'Front Office', tier: 'simulated', render: ({franchise}) => {
-  const local=Boolean(LOCAL_STANDINGS?.contracts);
+  if(LOCAL_STANDINGS?.contracts)return FrontOffice(LOCAL_STANDINGS,franchise);
   const records = sampleOfficeRecords(franchise.id);
   const rows = rankSamplePlayers(samplePlayers(franchise.id)).filter(r=>r.ownership==='My roster'), counts = rosterSummary(rows), cap = homeFixtures(franchise.id).snapshot.cap;
   let active = tabsByFranchise.get(franchise.id) || areas[0], selectedActionPlayer = rows[0];
@@ -211,10 +210,10 @@ export const frontOfficeScreen = defineScreen({ id:'front-office', title:'Front 
   }
   function draw() {
     panel.replaceChildren(h('h2',{id:'fo-panel-title',class:active===areas[0]?'fo-roster-heading':null},active),
-      ...(LOCAL_STANDINGS?.draft&&active===areas[3]?[RecordedDraftPicks(LOCAL_STANDINGS.draft,franchise.id)]:local&&areas.slice(0,2).includes(active)?[VerifiedContracts(LOCAL_STANDINGS,franchise.id,active)]:({[areas[0]]:roster,[areas[1]]:plan,[areas[2]]:contractActions,[areas[3]]:picks,[areas[4]]:adjustments,[areas[5]]:history}[active]())));
+      ...({[areas[0]]:roster,[areas[1]]:plan,[areas[2]]:contractActions,[areas[3]]:picks,[areas[4]]:adjustments,[areas[5]]:history}[active]()));
   }
   draw();
-  const page=Page(h('div',{class:'fo-context'},PageTitle('Front Office',franchise.name+(local?' · Local review':' · Sample')),Identity({franchise,slot:'franchiseLockup',optional:true}),local?Note('Roster & Contracts, Cap Plan and Draft Picks are recorded-data views. Other tabs are simulated only.'):h('div',{class:'fo-summary'},
+  const page=Page(h('div',{class:'fo-context'},PageTitle('Front Office',franchise.name+' · Sample'),Identity({franchise,slot:'franchiseLockup',optional:true}),h('div',{class:'fo-summary'},
     h('div',null,h('span',{class:'muted cap'},YEARS[0]+' contract salaries'),h('div',{class:'fo-number'},money(salaryCommitments(rows,YEARS[0])))),
     CapFigure({label:'Cap room',value:cap.room,year:cap.year,status:cap.status}),
     h('div',null,h('span',{class:'muted small'},'Active roster'),h('div',{class:'fo-number'},counts.count+' / '+SAMPLE_ROSTER_MAX)),

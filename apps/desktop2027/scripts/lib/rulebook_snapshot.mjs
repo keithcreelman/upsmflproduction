@@ -1,0 +1,98 @@
+// Turns the league's generated rules file (site/m/data/rules.json, made from docs/league_context_v1.md) into src/data/rulebook.js.
+//
+//   node scripts/lib/rulebook_snapshot.mjs            write src/data/rulebook.js
+//   node scripts/lib/rulebook_snapshot.mjs --check    exit 1 if the committed file is out of date
+//
+// Rule text is copied word for word; only British spellings become American ones. Nothing is reworded here. A line that can't be shown as it stands is left out and counted, so the page
+// can say so. LEAVE_OUT names each one and why; a line that is listed but no longer in the rules file stops the build, so the list
+// can't go stale without someone noticing.
+import fs from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+export const LEAVE_OUT=Object.freeze([
+ // newer: a later ruling says something else. draft: working notes about the rules document. date: the league calendar has the date.
+ ['acquiring','today','The Expired Rookie Auction is smaller','wording'],
+ ['acquiring','gotchas','Round 6 must be an IDP','newer'],
+ ['acquiring','gotchas','Waiver bid groups are not','newer'],
+ ['contracts','examples','Rounds 3-5 = $2K. Round 6 (IDP only)','newer'],
+ ['contracts','table','MYM','newer'],
+ ['contracts','era_notes','The full contract-type list was written','draft'],
+ ['cutting','era_notes','The loaded-contract settlement dates to 2013','draft'],
+ ['deadlines','timeline','Six rounds, 12 picks, live in Discord','newer'],
+ ['deadlines','table','Round 6 must be an IDP','newer'],
+ ['deadlines','numbers','Trade deadline','date'],
+ ['deadlines','timeline','MFL stops accepting trades at','date'],
+ ['deadlines','table','Trade deadline','date'],
+]);
+/** Words that mean a line was written for whoever maintains the rules, or uses a term this league doesn't. */
+export const NOT_FOR_THE_PAGE=/\bcanon|\blots?\b|\bD1\b|\bworker\b|\bendpoint\b|#\d{2,}|\.(?:js|md|py)\b|§|discord\.com|DISCORD_/i;
+/** The one change made to rule text: American spelling. The words stay the same. */
+const SPELLING=[[/\b(c)ancell(ed|ing)\b/gi,'$1ancel$2'],[/\b(d)efenc(e)\b/gi,'$1efens$2']];
+export const american=text=>SPELLING.reduce((t,[from,to])=>t.replace(from,to),text);
+const spelled=v=>typeof v==='string'?american(v):Array.isArray(v)?v.map(spelled):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).map(([k,x])=>[k,spelled(x)])):v;
+const BLOCKS=['today','numbers','table','timeline','examples','gotchas','era_notes'];
+
+const plain=html=>html.replace(/<[^>]+>/g,'').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#x27;|&#39;/g,"'").replace(/&amp;/g,'&').replace(/\s+/g,' ').trim();
+/** Proposal text as headings, paragraphs and points. Line breaks inside a sentence are joined; the words don't change. */
+export function proposalText(html){
+ const out=[];
+ for(const line of html.replace(/<\/?blockquote[^>]*>/g,'').split(/<br\s*\/?>/)){
+  const text=plain(line);
+  if(!text)continue;
+  const last=out.at(-1);
+  if(/^\s*<b>[^<]*<\/b>\s*$/.test(line))out.push(['h',text]);
+  else if(/^- /.test(text))out.push(['li',text.slice(2)]);
+  else if(last?.[0]==='p')last[1]+=' '+text;
+  else out.push(['p',text]);
+ }
+ return out;
+}
+const cleanTitle=t=>t.replace(/\s*\([^()]*\)/g,'').replace(/^§F RULE 2 — /,'').replace(/ — STILL ACTIVE$/,'').trim();
+/** What the league decided. The title says so for most changes; a vote count is only shown when the record has one. */
+function outcome(entry){
+ const m=/\s*\((PASSED|REJECTED|COMMISSIONER RULING)\)$/.exec(entry.title),word=m?.[1]??(entry.tally?entry.result:null);
+ if(!word)return null;
+ return {title:m?entry.title.slice(0,m.index):entry.title,result:word==='PASSED'?'Passed':word==='REJECTED'?'Rejected':'Commissioner ruling',vote:entry.tally?entry.tally.split('-').slice(0,2).join('–'):null};
+}
+export function buildRulebook(rules){
+ const used=new Set();
+ const leave=(topic,block,text)=>{
+  const at=LEAVE_OUT.findIndex(([t,b,start])=>t===topic&&b===block&&text.startsWith(start));
+  if(at>=0)used.add(at);
+  return at<0?null:LEAVE_OUT[at][3];
+ };
+ const topics=rules.topics.map(t=>{
+  let out=0;
+  const drop=(block,text)=>{const why=leave(t.key,block,text);if(why&&why!=='date'&&why!=='draft')out++;return Boolean(why);};
+  const lines=block=>(t[block]??[]).filter(x=>!drop(block,x));
+  const topic={id:t.key,title:t.title,group:t.group,summary:t.one_liner,order:t.layout.filter(b=>BLOCKS.includes(b)&&(b==='table'?t.table:t[b]?.length)),
+   today:lines('today'),numbers:(t.numbers??[]).filter(n=>!drop('numbers',n.label)).map(n=>[n.label,n.value]),
+   table:t.table?{caption:t.table.caption,head:t.table.head,rows:t.table.rows.filter(r=>!drop('table',r[0]))}:null,
+   timeline:(t.timeline??[]).map(e=>{const gone=drop('timeline',e.detail),date=leave(t.key,'timeline',e.detail)==='date';return {when:date?null:e.when,what:e.what,detail:gone?null:e.detail};}),
+   examples:(t.examples??[]).map(e=>({title:e.title,lines:e.lines.filter(x=>!drop('examples',x))})),
+   gotchas:lines('gotchas'),history:lines('era_notes')};
+  const seen=new Set();
+  topic.rules=(t.cites??[]).map(c=>cleanTitle(c.title)).filter(x=>!seen.has(x)&&seen.add(x));
+  topic.leftOut=out;topic.calendarDates=t.live_trade_lock===true;
+  return topic;
+ });
+ const unused=LEAVE_OUT.filter((_,i)=>!used.has(i));
+ if(unused.length)throw new Error('Rulebook: these left-out lines are no longer in the rules file, so check them again: '+unused.map(u=>u.slice(0,3).join(' / ')).join('; '));
+ const changes=rules.changelog.map(c=>{const o=outcome(c);return o&&{date:c.date,...o,affects:c.affected.filter(a=>/^[A-FT]\d/.test(a)).map(a=>cleanTitle(a.replace(/^[A-Z][\d.a-z]*\.\s*/,''))),text:c.proposal.flatMap(p=>proposalText(p.html))};}).filter(Boolean);
+ const book=spelled({version:rules.version,textDate:rules.canon_date.slice(0,10),groups:rules.groups.map(g=>({id:g.key,title:g.title,blurb:g.blurb})),topics,questions:rules.quick.map(q=>({q:q.q,topic:q.topic})),changes});
+ const bad=[];
+ const walk=(v,at)=>{if(typeof v==='string'){if(NOT_FOR_THE_PAGE.test(v))bad.push(at+': '+v.slice(0,90));}else if(v&&typeof v==='object')for(const [k,x] of Object.entries(v))walk(x,at+'/'+k);};
+ walk(book,'');
+ if(bad.length)throw new Error('Rulebook: text that needs a look before it can be shown:\n'+bad.join('\n'));
+ for(const t of topics)if(!book.groups.some(g=>g.id===t.group))throw new Error('Rulebook: unknown group '+t.group);
+ return book;
+}
+export const rulebookModule=book=>'// Generated by scripts/lib/rulebook_snapshot.mjs from site/m/data/rules.json. Do not edit: change the league rules document instead.\nexport const RULEBOOK=Object.freeze('+JSON.stringify(book,null,1)+');\n';
+const here=path.dirname(fileURLToPath(import.meta.url));
+export const RULES_FILE=path.resolve(here,'../../../../site/m/data/rules.json'),MODULE_FILE=path.resolve(here,'../../src/data/rulebook.js');
+if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+ const text=rulebookModule(buildRulebook(JSON.parse(fs.readFileSync(RULES_FILE,'utf8'))));
+ if(process.argv.includes('--check')){if(fs.readFileSync(MODULE_FILE,'utf8')!==text){console.error('src/data/rulebook.js is out of date. Run: node scripts/lib/rulebook_snapshot.mjs');process.exit(1);}console.log('Rulebook is up to date.');}
+ else{fs.writeFileSync(MODULE_FILE,text);console.log('Wrote src/data/rulebook.js');}
+}

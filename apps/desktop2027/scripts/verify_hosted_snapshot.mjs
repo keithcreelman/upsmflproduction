@@ -5,7 +5,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {loadTools} from '../tests/browser/harness.mjs';
 import {sha256,parseManifest} from './lib/dist_manifest.mjs';
-import {HEADERS} from './lib/dist_config.mjs';
+import {HOSTED_HEADERS as HEADERS} from './lib/dist_config.mjs';
 import {PIN} from './deploy_hosted_snapshot.mjs';
 
 export const HOSTS=Object.freeze(['https://ups-desktop2-test.pages.dev','https://9d9af2ce.ups-desktop2-test.pages.dev']);
@@ -47,6 +47,23 @@ export async function verifyHost(base,read,pin=PIN,log=console.log){
  }
  return files.length+1;
 }
+// The read-only door to the league (hosted-live/read_relay.js), for a build that has it. The refused questions name no real route, so nothing could happen
+// even if the door were wrong. No sign-in is used and no answer is printed.
+export const DOOR=Object.freeze([['GET','/live/api/mfl-export?L=74598&YEAR=2026&TYPE=league&JSON=1',200],['GET','/live/not-a-route',403],['POST','/live/not-a-route',405],['PUT','/live/not-a-route',405],['DELETE','/live/not-a-route',405]]);
+export async function verifyDoor(base,ask,log=console.log){
+ if(!HOSTS.includes(base))fail('unapproved host');
+ for(const [method,route,want] of DOOR){
+  const url=base+route,r=await ask(method,url),type=String(r.headers['content-type']||'');
+  if(r.status!==want||r.url!==url||!/^application\/json/.test(type))fail('live door differs: '+method+' '+route.split('?')[0]);
+  if(String(r.headers['cache-control'])!=='private, no-store')fail('live door differs: an answer could be stored');
+  if(want===200){
+   let league;try{league=JSON.parse(r.body.toString('utf8')).league;}catch{league=null;}
+   if(!league?.franchises||/"(?:owner_name|email|cell|address)"\s*:/i.test(r.body.toString('utf8')))fail('live door differs: league answer');
+  }
+ }
+ log('PASS '+base+'/live/ — reads answered, everything else refused');
+ return DOOR.length;
+}
 async function main(){
  if(process.argv.length!==2)fail('no command-line options or alternate hosts accepted');
  const tools=loadTools();
@@ -67,14 +84,19 @@ async function main(){
     try{return {status:r.status(),url:r.url(),headers:r.headers(),body:await r.body()};}
     finally{await r.dispose();}
    });
+   if(PIN.network==='read-only')checks+=await verifyDoor(base,async(method,url)=>{
+    const r=await context.request.fetch(url,{method,maxRedirects:0,timeout:30000});
+    try{return {status:r.status(),url:r.url(),headers:r.headers(),body:await r.body()};}
+    finally{await r.dispose();}
+   });
   }
-  console.log('SIGNED-IN RESULT: PASS — '+PIN.buildId+' on both addresses. '+checks+' exact artifact/header checks.');
+  console.log('SIGNED-IN RESULT: PASS — '+PIN.buildId+' on both addresses. '+checks+' exact checks.');
  }finally{await browser.close();}
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))main().catch(e=>{
  // Avoid network/browser diagnostics that could contain authentication URLs.
  const m=String(e.message);
- const allowed=/^(expected direct|Cache-Control must|security header differs|response bytes differ|duplicate manifest|snapshot digest|missing manifest|incorrect build|no command-line|Playwright tools|unapproved host)/;
+ const allowed=/^(expected direct|Cache-Control must|security header differs|response bytes differ|duplicate manifest|snapshot digest|missing manifest|incorrect build|no command-line|Playwright tools|unapproved host|live door)/;
  console.error('SIGNED-IN RESULT: NOT VERIFIED — '+(allowed.test(m)?m:'browser or request did not complete. Check sign-in and connectivity.'));
  console.error('Do not widen Access or share the site. If an authenticated artifact/header check failed, restore the previous simulated deployment and remove the data-bearing deployment per the release plan.');
  process.exitCode=1;

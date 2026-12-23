@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // Runs the whole F0 regression: offline tests first, then the browser tests (Chromium axe/behavior, WebKit phone emulation).
 //   node apps/desktop2027/scripts/test_all.mjs [--offline-only]
-// Builds dist/ with --dev after the offline tests (the browser tests serve dist/ on 127.0.0.1:8830). Browser tests need Playwright and axe-core:
+// Builds dist/ with --dev after the offline tests (the browser tests serve dist/, each part on its own port of 127.0.0.1). Browser tests need Playwright and axe-core:
 //   UPS_PLAYWRIGHT_DIR=/path/to/node_modules   (a folder containing playwright-core and axe-core)
 // Never touches the network, production, D1, MFL or Discord. Starts and stops its own loopback server.
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,15 +15,19 @@ const artwork = process.env.UPS_IDENTITY_REVIEW_ZIP ? 'review' : 'none';
 const offlineOnly = process.argv.includes('--offline-only');
 const gitOut = (...a) => { try { return spawnSync('git', a, { cwd: ROOT, encoding: 'utf8' }).stdout.trim(); } catch { return ''; } };
 const startedClean = gitOut('status', '--porcelain') === '';      // a record is only written for a clean tree, so it can name the exact commit
-const run = (label, args) => {
-  const r = spawnSync(process.execPath, args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 26 });
-  const out = (r.stdout || '') + (r.stderr || '');
+const run = (label, args) => { const r = spawnSync(process.execPath, args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 26 }); return report(label, r.status, (r.stdout || '') + (r.stderr || '')); };
+const runBeside = (label, args, port) => new Promise((done) => {
+  const p = spawn(process.execPath, args, { cwd: ROOT, env: { ...process.env, UPS_TEST_PORT: String(port) } }), parts = [];
+  p.stdout.on('data', (d) => parts.push(d)); p.stderr.on('data', (d) => parts.push(d));
+  p.on('close', (status) => done(report(label, status, Buffer.concat(parts).toString('utf8'))));
+});
+function report(label, status, out) {
   const num = (k) => Number((new RegExp(`^# ${k} (\\d+)`, 'm').exec(out) || [0, 0])[1]);
-  const row = { label, pass: num('pass'), fail: num('fail'), skipped: num('skipped'), status: r.status };
-  if (r.status !== 0) console.log(out.split('\n').filter((l) => /^not ok|^\s+error:|^\s{4}\S/.test(l)).slice(0, 60).join('\n'));
+  const row = { label, pass: num('pass'), fail: num('fail') || (status === 0 ? 0 : 1), skipped: num('skipped'), status };   // a suite that stopped without counting is a failure
+  if (status !== 0) console.log(out.split('\n').filter((l) => /^not ok|^\s+error:|^\s{4}\S/.test(l)).slice(0, 60).join('\n'));
   console.log(`${label.padEnd(34)} pass ${row.pass}  fail ${row.fail}  skipped ${row.skipped}`);
   return row;
-};
+}
 const rows = [];
 rows.push(run('offline tests', ['--test', 'tests/offline.all.mjs']));
 // The offline build checks deliberately overwrite dist/ with a no-art baseline. Restore the requested build before browser tests.
@@ -31,10 +35,13 @@ rows.push(run('build (--dev)', ['scripts/build.mjs', '--dev']).status === 0 ? { 
 if (!offlineOnly) {
   if (!loadTools()) { console.log('browser tests SKIPPED: set UPS_PLAYWRIGHT_DIR (a node_modules folder with playwright-core and axe-core)'); rows.push({ label: 'browser (skipped)', pass: 0, fail: 0, skipped: 1 }); }
   else {
-    rows.push(run('browser: axe, 3 themes, all states', ['--test', 'tests/browser/a11y.check.mjs']));
-    rows.push(run('browser: behavior', ['--test', 'tests/browser/behavior.check.mjs']));
-    rows.push(run('browser: WebKit phone emulation', ['--test', 'tests/browser/phone.check.mjs']));
-    rows.push(run('browser: local standings preview', ['--test', 'tests/browser/standings_local.check.mjs']));
+    // Side by side, each on its own port. A suite in parts: every part but the last names its tests, and the last runs all the others, so none can be missed.
+    const parts = (label, file, names) => [...names.map((n) => [`${label}, ${n}`, file, [`--test-name-pattern=${n}`]]), [`${label}, the rest`, file, [`--test-skip-pattern=${names.join('|')}`]]];
+    const jobs = [...parts('behavior', 'behavior', ['^(?:Front Office|Players|Statistics)', '^(?:Research|Market)', '^(?:Game Day|Rookie Draft|Auctions)', '^(?:widths|preferences|Home)']),
+      ...parts('axe', 'a11y', [' in dark$', ' in light$']), ['WebKit phone emulation', 'phone', []], ['local standings preview', 'standings_local', []], ['every page, every theme', 'pages_real', []],
+      ['Game Day and League', 'game_day_league', []], ['Players and Market', 'players_market', []], ['connected site', 'connected', []]].map((j, i) => [...j, 18830 + i]);
+    const next = async () => { for (let j; (j = jobs.shift());) rows.push(await runBeside(`browser: ${j[0]}`, ['--test', ...j[2], `tests/browser/${j[1]}.check.mjs`], j[3])); };
+    await Promise.all(Array.from({ length: 5 }, next));
   }
 }
 const t = rows.reduce((a, r) => ({ pass: a.pass + r.pass, fail: a.fail + r.fail, skipped: a.skipped + r.skipped }), { pass: 0, fail: 0, skipped: 0 });

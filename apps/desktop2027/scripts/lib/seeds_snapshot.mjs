@@ -17,7 +17,8 @@ export function expectedPairs(side,firstRound){
  if(winners.length!==2||losers.length!==2)refuse('first round results');
  return {one,two:[pairKey(side[0],winners[1]),pairKey(side[1],winners[0]),pairKey(losers[0],losers[1])]};
 }
-export function reconcileSeeds(raw,snapshot,pins=PINS){
+// The league's own seeding code on the reconciled regular season; refuses an unfinished or unsettled order.
+function seededField(raw,snapshot){
  const league=raw.league?.league,franchises=league?.franchises?.franchise;
  if(!Array.isArray(franchises)||franchises.length!==12||league.divisions?.count!=='4')refuse('league divisions');
  const names=new Map(SIM_FRANCHISES.map(f=>[f.id,f.name])),divisions=new Map(franchises.map(f=>[f.id,f.division]));
@@ -30,7 +31,10 @@ export function reconcileSeeds(raw,snapshot,pins=PINS){
  const field=seedCurrentSeason({franchises:[...names].map(([franchise_id,franchise_name])=>({franchise_id,franchise_name,division:divisions.get(franchise_id)})),
   weeklyScores:[...weekly.values()],games,lastRegularSeasonWeek:snapshot.throughWeek,standingsSort:league.standingsSort,ladder:{playoffLadders,playoffField},history:false});
  if(field.status!=='ok'||!field.complete||field.unresolved.length)refuse('order is not settled: '+(field.problems?.[0]?JSON.stringify(field.problems[0]):field.status));
- const order=field.order;
+ return {field,divisions,weekly};
+}
+export function reconcileSeeds(raw,snapshot,pins=PINS){
+ const {field,weekly}=seededField(raw,snapshot),order=field.order;
  if(order.length!==12||new Set(order).size!==12)refuse('order coverage');
  // All-Play shown beside each seed: every franchise against the other 11, every regular-season week.
  const wins=new Map(order.map(id=>[id,[0,0,0]]));
@@ -51,8 +55,25 @@ export function reconcileSeeds(raw,snapshot,pins=PINS){
  return {throughWeek:snapshot.throughWeek,pairingWeeksChecked:checked,
   rows:order.map((franchiseId,i)=>{const [w,l,t]=wins.get(franchiseId);return {franchiseId,seed:i<6?String(i+1):'H'+(i-5),order:i+1,allPlayWins:w,allPlayLosses:l,allPlayTies:t};})};
 }
-export function readTrackedSeeds(cwd,snapshot,pins=PINS){
+// What the seeding code says about each franchise: division (a generic letter), how it entered the field, division record, and the step that
+// kept it below the franchise one place above. Carried exactly as computed; the page explains these and decides nothing.
+const PLACE={bye:'bye',division_winner:'divisionWinner',wild_card:'wildCard',non_playoff:'outside'};
+const STEPS=['all_play','overall','points_for','head_to_head','bye_requires_division_title','division_winner_in_field'];
+export function reconcileSeedDetail(raw,snapshot){
+ const {field,divisions}=seededField(raw,snapshot);
+ const rows=field.order.map((franchiseId,i)=>{
+  const t=field.teams[franchiseId],d=t.regular_season.division,below=i?t.seed_reason?.vs_above?.step:null;
+  if(!PLACE[t.playoff_status]||![d.w,d.l,d.t].every(Number.isInteger)||(i&&!STEPS.includes(below)))refuse('seed detail');
+  return {franchiseId,division:'ABCD'[Number(divisions.get(franchiseId))],divisionRank:t.division_rank,place:PLACE[t.playoff_status],divisionWins:d.w,divisionLosses:d.l,divisionTies:d.t,belowBecause:below};
+ });
+ const count=p=>rows.filter(r=>r.place===p).length;
+ if(count('bye')!==2||count('divisionWinner')!==2||count('wildCard')!==2||rows.filter(r=>r.divisionRank===1).length!==4)refuse('seed detail coverage');
+ return {rows};
+}
+function readLeague(cwd,pins){
  const bytes=execFileSync('git',['show',pins.commit+':'+pins.folder+'/league.json'],{cwd,maxBuffer:8*1024*1024,stdio:['ignore','pipe','pipe']});
  if(createHash('sha256').update(bytes).digest('hex')!==pins.digests.league)refuse('source digest mismatch');
- return reconcileSeeds({league:JSON.parse(bytes.toString('utf8'))},snapshot,pins);
+ return {league:JSON.parse(bytes.toString('utf8'))};
 }
+export const readTrackedSeeds=(cwd,snapshot,pins=PINS)=>reconcileSeeds(readLeague(cwd,pins),snapshot,pins);
+export const readTrackedSeedDetail=(cwd,snapshot,pins=PINS)=>reconcileSeedDetail(readLeague(cwd,pins),snapshot);

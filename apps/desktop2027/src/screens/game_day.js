@@ -1,29 +1,39 @@
-import {LOCAL_STANDINGS} from '../data/standings_local.js';
-import {VerifiedGameDay} from '../components/standings/game_day_verified.js';
+import {LEAGUE as LOCAL_STANDINGS} from '../data/league_now.js';
+import {VerifiedGameDay,GAME_DAY_SECTIONS,currentWeek} from '../components/standings/game_day_verified.js';
 import {h} from '../lib/dom.js';
 import {defineScreen} from '../core/tier.js';
 import {PageTitle,Note} from './shared.js';
+import {PageHead,SectionTabs,sectionFrom,sectionHref} from '../components/kit/kit.js';
 import {DataTable} from '../components/table/table.js';
 import {Button} from '../components/controls/controls.js';
 import {PlayerCell,FranchiseCell} from '../components/cell/cell.js';
 import {openDialog} from '../components/dialog/dialog.js';
-import {dateTimeLabel,orNotAvailable} from '../format/index.js';
+import {dateTimeLabel,timeLabel,orNotAvailable,snapshotDateLabel} from '../format/index.js';
 import {franchiseById} from '../data/sim_franchises.js';
 import {gameModel,lineupRows,availablePlayers,projection} from '../data/sim_game_day.js';
 const sampleSections=['My Matchups','Lineup','Scoreboard','Playoffs'];
-const views=new Map(), drafts=new Map();
+const drafts=new Map(),chosen=new Map();   // staged sample lineups; the week and opponent picked during this visit
 const fmt=n=>orNotAvailable(n,v=>v.toFixed(1));
 const player=p=>p?h('span',null,PlayerCell({name:p.name,pos:p.pos,team:p.team}),p.injury?h('small',{class:'state sample'},p.injury):null):'Empty slot';
 const lock=p=>p?h('span',null,h('span',{class:'state '+(p.locked?'replay':'confirmed')},p.locked?'Locked':'Unlocked'),h('small',{class:'muted gd-block'},dateTimeLabel(p.kickoff))):'Not set';
+// With league data in the build, every section is recorded data and the sample lineup is not offered at all.
+function recordedGameDay(snapshot,franchise){
+ const active=sectionFrom(GAME_DAY_SECTIONS);let state={week:currentWeek(snapshot),opponent:null,view:'All teams',...chosen.get(franchise.id)};
+ const heading=h('h2',{id:'gd-heading',tabindex:'-1',class:'sr-only'},active),body=h('section',{class:'fo-panel',id:'gd-body','aria-labelledby':'gd-heading'});
+ function draw(){
+  body.replaceChildren(heading,VerifiedGameDay(snapshot,franchise.id,active,state,(change,focus)=>{state={...state,...change};chosen.set(franchise.id,state);draw();if(focus)(body.querySelector('#'+focus+':not([disabled])')??body.querySelector('#gd-week'))?.focus();}));
+ }
+ draw();
+ return h('div',{class:'pg research-page gd-page'},PageHead({title:'Game Day',stamp:snapshot.live?.week?'Live · as of '+timeLabel(snapshot.live.week):'Updated '+snapshotDateLabel(snapshot.snapshotDate)}),SectionTabs({area:'game-day',label:'Game Day sections',sections:GAME_DAY_SECTIONS,active}),body);
+}
 export const gameDayScreen=defineScreen({id:'game-day',title:'Game Day',destination:'Game Day',tier: 'simulated',render:({franchise,scenario})=>{
- const local=Boolean(LOCAL_STANDINGS?.playerScores?.lineups),sections=local?[...sampleSections,'Lineup rehearsal']:sampleSections;
- let selectedWeek=LOCAL_STANDINGS?.throughWeek;
+ if(LOCAL_STANDINGS?.playerScores?.lineups)return recordedGameDay(LOCAL_STANDINGS,franchise);
+ const sections=sampleSections;
  const model=gameModel(franchise.id,scenario.id),key=franchise.id+':'+scenario.id;
- let active=sections.includes(views.get(franchise.id))?views.get(franchise.id):sections[0],changes=drafts.get(key)||{}, filter='All', scoreboardView='All teams';
+ const active=sectionFrom(sections);let changes=drafts.get(key)||{}, filter='All', scoreboardView='All teams';
  const body=h('section',{class:'fo-panel',id:'gd-body','aria-labelledby':'gd-heading'});
- const tabs=sections.map(name=>h('button',{type:'button',class:'ubtn','aria-current':name===active?'page':null,on:{click:()=>navigate(name)}},name));
  const title=h('h2',{id:'gd-heading',tabindex:'-1',class:'gd-section-heading'},active);
- function navigate(name){active=name;views.set(franchise.id,name);tabs.forEach((b,i)=>sections[i]===name?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));draw();}
+ const navigate=name=>{location.hash=sectionHref('game-day',name);};
  function setChange(slot,p){changes={...changes};if(p===slot.playerId)delete changes[slot.key];else changes[slot.key]=p;drafts.set(key,changes);draw();title.focus();}
  function matchCards(){return model.home.opponents.map(o=>h('section',{class:'gd-match','aria-label':'Sample matchup against '+franchiseById(o.franchiseId).name},
    h('div',{class:'gd-match-context'},h('strong',null,model.home.week),h('span',null,model.home.stakes),h('button',{type:'button',class:'ubtn sm',on:{click:()=>navigate('Playoffs')}},'Bracket and pick implications')),
@@ -97,16 +107,13 @@ export const gameDayScreen=defineScreen({id:'game-day',title:'Game Day',destinat
  function draw(){
    title.textContent=active;
    body.replaceChildren(title);
-   if(local&&['My Matchups','Lineup','Scoreboard'].includes(active)){
-     body.append(VerifiedGameDay(LOCAL_STANDINGS,franchise.id,active,selectedWeek,week=>{selectedWeek=week;draw();body.querySelector('#gd-verified-week')?.focus();}));
-   }else if(active==='My Matchups'||active==='Lineup'||active==='Lineup rehearsal'){
-     if(local)body.append(Note('Simulated lineup rehearsal only. No historical or current lineup is edited.'));
+   if(active==='My Matchups'||active==='Lineup'){
      if(active==='My Matchups')body.append(h('div',{class:'gd-matches'},matchCards()));
      body.append(...lineup());
    }else if(active==='Scoreboard'){
      body.append(...scoreboard());
-   }else body.append(Note('Playoff seeds, placement games and draft implications require the verified bracket. None is inferred from sample projections.'),h('a',{class:'ulink',href:'#/league'},'League › playoff picture'));
+   }else body.append(Note('Playoff seeds, placement games and draft implications require the verified bracket. None is inferred from sample projections.'),h('a',{class:'ulink',href:'#/league/standings/playoff-picture'},'League › playoff picture'));
  }
  draw();
- return h('div',{class:'pg research-page gd-page'},PageTitle('Game Day',local?'Completed regular season · Local review':model.home.week+' · Sample'),h('nav',{class:'fo-nav','aria-label':'Game Day sections'},tabs),body);
+ return h('div',{class:'pg research-page gd-page'},PageTitle('Game Day',model.home.week+' · Sample'),SectionTabs({area:'game-day',label:'Game Day sections',sections,active}),body);
 }});

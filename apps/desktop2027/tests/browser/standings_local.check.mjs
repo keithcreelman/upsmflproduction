@@ -45,183 +45,54 @@ function sampleSnapshot(){
   Object.assign(snapshot.draft.inventory.find(p=>p.originalFranchiseId==='0002'&&p.round===4),{holderFranchiseId:'0001'});
   return snapshot;
 }
-test('Local standings, scores, rosters and player research: verified views, all themes, sorting and no outside requests',{skip:!tools},async()=>{
-  const snapshot=sampleSnapshot();
-  const server=createLocalPreview(snapshot,{reviewZip:process.env.UPS_IDENTITY_REVIEW_ZIP||null});
+// Players, Market, Game Day and League have their own tests; pages_real.check.mjs opens every page in every theme.
+test('Home and Front Office with league data: facts, filters, the shared profile and draft picks, all themes, no outside requests',{skip:!tools},async()=>{
+  const server=createLocalPreview(sampleSnapshot(),{reviewZip:process.env.UPS_IDENTITY_REVIEW_ZIP||null});
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const base='http://127.0.0.1:'+server.address().port;
   let browser;
   try{
     browser=await tools.pw.chromium.launch();
-    for(const theme of THEMES){
-      const page=await browser.newPage({viewport:{width:1280,height:900}});
-      const errors=[],outside=[];
+    await Promise.all(THEMES.map(async theme=>{
+      const page=await browser.newPage({viewport:{width:1280,height:900}}),errors=[],outside=[];page.setDefaultTimeout(8000);
       page.on('pageerror',e=>errors.push(e.message));
       page.on('request',r=>{if(!r.url().startsWith(base+'/'))outside.push(r.url());});
       await page.addInitScript(theme=>localStorage.setItem('ups2.f0.prefs',JSON.stringify({theme,pos:'vibrant',density:'comfortable',motion:'system'})),theme);
-      await page.goto(base+'/#/league');
-      await page.waitForFunction(()=>window.__upsReady===true);
-      // The snapshot must not start the simulation's delayed alert check.
-      // Observe the state after its normal 350ms settlement window, not just at startup.
-      const panel=page.locator('[data-tier="verified"]');
-      assert.equal(await panel.locator('tbody tr').count(),12);
-      assert.deepEqual(await panel.locator('tbody tr td:first-child').allInnerTexts(),['1','2','3','4','5','6','H1','H2','H3','H4','H5','H6']);
-      assert.ok(await page.locator('.utier').evaluate(el=>el.innerText.length)<170,'the test banner stays one short line');
-      assert.ok(await panel.getByRole('heading',{name:'Overall standings · Verified read-only'}).isVisible());
-      assert.deepEqual(await runAxe(page,tools.axeSource),[]);
-      await panel.getByRole('button',{name:'Points scored · season total'}).click();
-      assert.equal(await panel.locator('th[data-column="pointsFor"]').getAttribute('aria-sort'),'descending');
-      await page.getByRole('button',{name:'Divisions',exact:true}).click();
-      assert.equal(await panel.count(),0);
-      await page.getByRole('button',{name:'Overall',exact:true}).click();
-      assert.equal(await panel.locator('tbody tr').count(),12);
-      await page.getByRole('button',{name:'Scores & Schedule',exact:true}).click();
-      assert.ok(await panel.getByRole('heading',{name:'Scores & Schedule · Verified read-only'}).isVisible());
-      const select=panel.getByRole('combobox',{name:'Week'});
-      assert.equal(await select.locator('option').count(),16);
-      assert.equal(await panel.locator('tbody tr').count(),snapshot.matchups.filter(g=>g.week===14).length);
-      await select.selectOption('16');
-      assert.equal(await panel.locator('tbody tr').count(),6);
-      assert.equal(await panel.locator('tbody').getByText('Tie').count(),0,'an unplayed game is never a tie');
-      assert.equal(await panel.locator('tbody').getByText('Not played').count(),24);
-      await select.selectOption('15');
-      assert.equal(await panel.locator('tbody tr').count(),2);
-      await select.selectOption('1');
-      assert.equal(await panel.locator('tbody tr').count(),snapshot.matchups.filter(g=>g.week===1).length);
-      assert.deepEqual(await runAxe(page,tools.axeSource),[]);
-      await page.getByRole('button',{name:'Franchises',exact:true}).click();
-      assert.ok(await panel.getByRole('heading',{name:'Franchise rosters · Verified read-only'}).isVisible());
-      assert.equal(await panel.locator('tbody tr').count(),3);
-      const franchise=panel.getByRole('combobox',{name:'Franchise'});
-      assert.equal(await franchise.locator('option').count(),12);
-      await franchise.selectOption('0008');
-      assert.equal(await panel.locator('tbody tr').count(),3);
-      await panel.getByRole('combobox',{name:'Roster status'}).selectOption('TAXI_SQUAD');
-      assert.equal(await panel.locator('tbody tr').count(),1);
-      // A deferred global render used to reset both controls to their defaults.
-      // Keep this assertion after the alert timer window to catch that regression.
-      await page.waitForTimeout(450);
-      assert.equal(await panel.getByRole('combobox',{name:'Franchise'}).inputValue(),'0008');
-      assert.equal(await panel.getByRole('combobox',{name:'Roster status'}).inputValue(),'TAXI_SQUAD');
-      assert.equal(await panel.locator('tbody tr').count(),1);
-      assert.equal(await page.evaluate(async()=> (await import('/js/core/app_state.js')).state.alertsReady),false,'snapshot never runs simulated alert startup');
-      assert.deepEqual(await runAxe(page,tools.axeSource),[]);
-      await page.getByRole('button',{name:'Compare teams',exact:true}).click();
-      assert.equal(await panel.count(),0);
-      await page.goto(base+'/#/players');
-      await panel.getByRole('heading',{name:'Player research · Verified read-only'}).waitFor();
-      assert.ok(await panel.getByRole('heading',{name:'Player research · Verified read-only'}).isVisible());
-      assert.equal(await panel.locator('tbody tr').count(),36);
-      await panel.getByRole('combobox',{name:'UPS franchise'}).selectOption('0008');
-      assert.equal(await panel.locator('tbody tr').count(),3);
-      await panel.getByRole('searchbox',{name:'Player search'}).fill('No such player');
-      assert.equal(await panel.locator('tbody tr').count(),0);
-      await panel.getByRole('searchbox',{name:'Player search'}).fill('');
-      assert.equal(await panel.locator('tbody tr').count(),3);
-      await panel.locator('tbody tr button').first().click();
-      assert.equal(await page.getByRole('dialog').locator('tbody tr').count(),14);
-      await page.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).last().click();
-      assert.deepEqual(await runAxe(page,tools.axeSource),[]);
-      await page.getByRole('button',{name:'Injuries',exact:true}).click();
-      assert.equal(await panel.locator('tbody tr').count(),1);
-      await panel.getByRole('combobox',{name:'UPS franchise'}).selectOption('all');
-      assert.equal(await panel.locator('tbody tr').count(),2);
-      assert.deepEqual(await runAxe(page,tools.axeSource),[]);
-      await page.getByRole('button',{name:'Watchlist',exact:true}).click();
-      assert.equal(await panel.count(),0);
-      await page.goto(base+'/#/statistics');
-      await panel.getByRole('heading',{name:'Player research · Verified read-only'}).waitFor();
-      assert.ok(await panel.getByRole('heading',{name:'Player research · Verified read-only'}).isVisible());
-      assert.ok(await panel.getByRole('columnheader',{name:'xFP PPG'}).isVisible());
-      await page.getByRole('button',{name:'Methods',exact:true}).click();
-      assert.equal(await panel.count(),0);
-      await page.goto(base+'/#/front-office');
-      await panel.getByRole('heading',{name:'Roster & Contracts · Verified read-only'}).waitFor();
-      assert.equal(await panel.locator('tbody tr').count(),3);
-      await panel.getByRole('combobox',{name:'Roster status'}).selectOption('TAXI_SQUAD');
-      assert.equal(await panel.locator('tbody tr').count(),1);
-      await panel.locator('tbody tr button').first().click();
-      assert.ok(await page.getByRole('dialog').getByText('Recorded total contract value').isVisible());
-      await page.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).last().click();
-      assert.deepEqual(await runAxe(page,tools.axeSource),[]);
-      await page.getByRole('button',{name:'Cap Plan',exact:true}).click();
-      assert.ok(await panel.getByText('Operative cap room').isVisible());
-      assert.ok(await panel.getByText('Not verified',{exact:true}).isVisible());
-      assert.deepEqual(await runAxe(page,tools.axeSource),[]);
-      await page.getByRole('button',{name:'Contract Actions',exact:true}).click();
-      assert.equal(await panel.count(),0);
-      await page.goto(base+'/#/game-day');
-      await panel.getByRole('heading',{name:'My Matchups · Verified read-only'}).waitFor();
-      assert.equal(await panel.getByRole('combobox',{name:'Week'}).locator('option').count(),14);
-      await panel.getByRole('combobox',{name:'Week'}).selectOption('2');
-      assert.ok(await panel.getByRole('combobox',{name:'Compare lineups against'}).locator('option').count()>=1);
-      assert.ok(await panel.getByText('Not recorded',{exact:true}).first().isVisible());
-      assert.deepEqual(await runAxe(page,tools.axeSource),[]);
-      await page.getByRole('button',{name:'Scoreboard',exact:true}).click();
-      assert.equal(await panel.locator('tbody tr').count(),12);
-      await page.getByRole('button',{name:'Lineup',exact:true}).click();
-      assert.equal(await panel.locator('tbody tr').count(),2);
-      assert.deepEqual(await runAxe(page,tools.axeSource),[]);
-      await page.getByRole('button',{name:'Lineup rehearsal',exact:true}).click();
-      assert.equal(await panel.count(),0);
-      await page.goto(base+'/#/market');
-      await panel.getByRole('heading',{name:'Free agents · Verified read-only'}).waitFor();
-      assert.equal(await panel.locator('tbody tr').count(),50);
-      assert.equal(await page.locator('.market-summary').isVisible(),false);
-      await panel.getByRole('button',{name:'Next page'}).click();
-      assert.equal(await panel.locator('tbody tr').count(),10);
-      await panel.getByRole('combobox',{name:'Player scope'}).selectOption('locked');
-      assert.equal(await panel.locator('tbody tr').count(),1);
-      assert.ok(await panel.getByText('Sample Free Agent',{exact:true}).isVisible());
-      assert.deepEqual(await runAxe(page,tools.axeSource),[]);
-      await panel.getByRole('searchbox',{name:'Search player or MFL ID'}).fill('1000');
-      assert.equal(await panel.locator('tbody tr').count(),1);
-      await page.getByRole('button',{name:'Acquisition rehearsal',exact:true}).click();
-      assert.equal(await panel.count(),0);
-      await page.goto(base+'/#/front-office');
-      await page.getByRole('button',{name:'Draft Picks',exact:true}).click();
-      assert.equal(await panel.locator('tbody tr').count(),6); // its own five and the one it received in the sample trade
-      await panel.getByRole('combobox',{name:'Recorded holder'}).selectOption('all');
-      assert.equal(await panel.locator('tbody tr').count(),60);
-      await panel.getByRole('combobox',{name:'Round',exact:true}).selectOption('1');
-      assert.equal(await panel.locator('tbody tr').count(),12);
-      assert.deepEqual(await runAxe(page,tools.axeSource),[]);
-      await page.goto(base+'/#/rookie-draft');
-      await page.getByRole('button',{name:'Prepare',exact:true}).click();
-      await page.getByRole('button',{name:'My picks',exact:true}).click();
-      assert.equal(await panel.locator('tbody tr').count(),6);
-      await page.getByRole('button',{name:'Results',exact:true}).click();
-      assert.equal(await panel.locator('tbody tr').count(),72);
-      await page.getByRole('button',{name:'History',exact:true}).click();
-      await panel.getByRole('combobox',{name:'Draft season'}).selectOption('2026');
-      assert.equal(await panel.locator('tbody tr').count(),72);
-      assert.deepEqual(await runAxe(page,tools.axeSource),[]);
-      await page.getByRole('button',{name:'Mock results',exact:true}).click();
-      assert.equal(await panel.count(),0);
+      const clean=async()=>assert.deepEqual(await runAxe(page,tools.axeSource),[]);
       await page.goto(base+'/#/home');
-      await page.getByRole('heading',{name:'My matchup · Week 16'}).waitFor();
-      assert.ok(await page.locator('#home-alerts').getByText('Live alerts not checked',{exact:true}).isVisible());
-      assert.ok(await page.locator('#home-snapshot').getByText('Operative cap room',{exact:true}).isVisible());
-      assert.ok(await page.locator('#home-snapshot').getByText('Not verified',{exact:true}).isVisible());
-      assert.ok(await page.locator('#home-snapshot').getByText('Recorded gross salary',{exact:true}).isVisible());
-      assert.equal(await page.locator('#spotlight .hmatch-opponent').count(),1);
-      assert.ok(await page.locator('#spotlight').getByText('Week 15: Win, 101.5 to 99.5',{exact:false}).isVisible());
-      if(process.env.UPS_IDENTITY_REVIEW_ZIP){
-        const own=page.locator('#spotlight .u-ident-home-spotlight.is-art');
-        assert.equal(await own.count(),1);
-        assert.ok(await own.evaluate(el=>el.getBoundingClientRect().width>=90));
-        assert.ok(await own.locator('img').evaluate(async img=>{await img.decode();return img.naturalWidth>0;}));
-      }
-      assert.equal(await page.locator('#sim-scn').count(),0);
+      await page.waitForFunction(()=>window.__upsReady===true);
+      assert.match(await page.locator('#home-snapshot').innerText(),/Cap 2026\s+\$288,000 room/);
+      assert.ok(await page.getByText('Playoffs, round 2 · Week 16 begins · Thu, Dec 24, 2026',{exact:false}).first().isVisible());
       assert.ok(await page.locator('#home-center').getByRole('heading',{name:'UPS Center: Week 14 · Week 15 Playoff Preview'}).isVisible());
-      assert.ok(await page.locator('.hcalendar').getByText('Next: Playoffs, round 2 · Week 16 begins · Thu, Dec 24, 2026',{exact:true}).isVisible());
-      await page.getByRole('button',{name:'Alerts, live checks not run'}).click();
-      assert.ok(await page.getByRole('dialog',{name:'Alerts'}).getByText('Live alerts not checked',{exact:true}).isVisible());
-      await page.getByRole('dialog',{name:'Alerts'}).getByRole('button',{name:'Close'}).click();
-      assert.deepEqual(await runAxe(page,tools.axeSource),[]);
+      assert.equal(await page.locator('#sim-scn').count(),0);
+      await clean();
+      // The recorded copy never starts the simulation's delayed alert check: look after its normal window, not only at startup.
+      await page.waitForTimeout(450);
+      assert.equal(await page.evaluate(async()=>(await import('/js/core/app_state.js')).state.alertsReady),false);
+      await page.goto(base+'/#/front-office');
+      const office=page.locator('.fo-real'),names=office.locator('.fo-roster tbody .fo-player,.fo-roster tbody .player-name button');
+      await office.waitFor();
+      assert.match(await page.locator('.kit-cap').innerText(),/2026 cap \$12,000 counted[\s\S]*\$288,000 room[\s\S]*Roster 1 of 30 · IR 1 · taxi 1/);
+      assert.equal(await names.count(),3);
+      await clean();
+      await names.first().click();
+      assert.match(await page.getByRole('dialog').innerText(),/Overview/);
+      await page.keyboard.press('Escape');
+      const section=async name=>{await page.getByRole('navigation',{name:'Front Office sections'}).getByRole('link',{name,exact:true}).click();await page.waitForFunction(n=>document.querySelector('#fo-panel-title')?.textContent===n,name);};
+      await section('Contract Actions');
+      assert.match(await office.innerText(),/isn’t connected to the league/);
+      for(const b of await office.locator('.fo-one .fo-go button').all())assert.ok(await b.isDisabled());
+      await clean();
+      await section('Draft Picks');
+      assert.equal(await office.locator('tbody tr').count(),6); // its own five and the one it received in the sample trade
+      await page.locator('#fo-pick-team').selectOption('all');
+      assert.equal(await office.locator('tbody tr').count(),60);
+      await clean();
+      await page.goBack();
+      await page.waitForFunction(()=>document.querySelector('#fo-panel-title')?.textContent==='Contract Actions');
       assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);
       await page.close();
-    }
+    }));
   }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
 });
 
@@ -238,7 +109,7 @@ test('T2 observed views use separate league rows, preserve T1 sources elsewhere 
  try{
   browser=await tools.pw.chromium.launch();
   for(const theme of THEMES){
-   const page=await browser.newPage({viewport:{width:1280,height:900}}),outside=[],errors=[];
+   const page=await browser.newPage({viewport:{width:1280,height:900}}),outside=[],errors=[];page.setDefaultTimeout(8000);
    page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(!r.url().startsWith(base+'/'))outside.push(r.url());});
    await page.addInitScript(theme=>localStorage.setItem('ups2.f0.prefs',JSON.stringify({theme,pos:'vibrant',density:'comfortable',motion:'system'})),theme);
    await page.goto(base+'/#/league');await page.waitForFunction(()=>window.__upsReady===true);
@@ -246,17 +117,18 @@ test('T2 observed views use separate league rows, preserve T1 sources elsewhere 
    assert.ok(await panel.getByText(/observed from MFL.*source update time unknown/).isVisible());
    assert.equal(await panel.locator('tbody tr').count(),12);
    const pts=rows[0].pointsFor.toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:2});
-   assert.ok(await panel.locator('tbody tr').first().getByText(pts,{exact:true}).isVisible());
+   assert.equal(await panel.locator('tbody').getByText(pts,{exact:true}).count(),1);
    assert.deepEqual(await runAxe(page,tools.axeSource),[]);
-   await page.getByRole('button',{name:'Scores & Schedule',exact:true}).click();
+   await page.getByRole('link',{name:'Scores & Schedule',exact:true}).click();
    const scores=page.locator('section[aria-labelledby="verified-scores-title"]');
-   assert.ok(await scores.getByText(/observed from MFL.*source update time unknown/).isVisible());
+   await scores.getByText(/observed from MFL.*source update time unknown/).waitFor();
    assert.ok(await scores.locator('tbody tr').filter({hasText:game.pointsA.toFixed(1)}).count()>0);
    assert.deepEqual(await runAxe(page,tools.axeSource),[]);
-   await page.getByRole('button',{name:'Franchises',exact:true}).click();
-   const roster=page.locator('[data-tier="verified"]');
+   await page.getByRole('link',{name:'Franchises',exact:true}).click();
+   await page.waitForFunction(()=>location.hash==='#/league/franchises'&&!document.querySelector('section[aria-labelledby="verified-scores-title"]'));
+   const roster=page.locator('#ups-main');
    assert.equal(await roster.getByText(/observed from MFL/).count(),0);
-   await page.goto(base+'/#/home');await page.getByRole('heading',{name:'My matchup · Week 16'}).waitFor();
+   await page.goto(base+'/#/home');await page.locator('#spotlight').waitFor();
    const source=await page.evaluate(async()=> (await import('/js/data/standings_local.js')).LOCAL_STANDINGS);
    assert.equal(source.rows[0].pointsFor,snapshot.rows[0].pointsFor);assert.equal(source.observedLeague.rows[0].pointsFor,rows[0].pointsFor);
    assert.equal(await page.locator('#spotlight').getByText(/observed from MFL/).count(),0);
@@ -276,7 +148,7 @@ test('A published UPS Center issue opens in the app, at desktop and phone width,
   try{
     browser=await tools.pw.chromium.launch();
     for(const theme of THEMES)for(const width of [1440,375,320]){
-      const page=await browser.newPage({viewport:{width,height:900}}),errors=[],outside=[];
+      const page=await browser.newPage({viewport:{width,height:900}}),errors=[],outside=[];page.setDefaultTimeout(8000);
       page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(!r.url().startsWith(base))outside.push(r.url());});
       const wide=()=>page.evaluate(()=>document.documentElement.scrollWidth>document.documentElement.clientWidth||[...document.querySelectorAll('.rd-cell')].some(c=>c.scrollWidth>c.clientWidth+1));
       await page.goto(base+'/#/home');await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
@@ -317,17 +189,18 @@ test('Calendar and UPS Center show recorded dates and issues, at desktop and pho
   try{
     browser=await tools.pw.chromium.launch();
     for(const theme of THEMES)for(const width of [1440,375]){
-      const page=await browser.newPage({viewport:{width,height:900}}),errors=[],outside=[];
+      const page=await browser.newPage({viewport:{width,height:900}}),errors=[],outside=[];page.setDefaultTimeout(8000);
       page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(!r.url().startsWith(base))outside.push(r.url());});
       const go=async route=>{await page.goto(base+'/#/'+route);await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);};
       // True when the page scrolls sideways or any table text runs past its own cell into the next one.
       const wide=()=>page.evaluate(()=>document.documentElement.scrollWidth>document.documentElement.clientWidth||[...document.querySelectorAll('table.dt-text')].some(t=>t.getBoundingClientRect().right>document.documentElement.clientWidth)||[...document.querySelectorAll('table.dt th, table.dt td')].some(c=>{const r=document.createRange();r.selectNodeContents(c);return r.getBoundingClientRect().right>c.getBoundingClientRect().right+1;}));
       await go('calendar');
-      const table=name=>page.getByRole('table',{name});
-      assert.ok(await table('Coming up').getByText('Thu, Dec 24, 2026',{exact:true}).isVisible());
-      assert.ok(await table('Coming up').getByText('Expected by league rule',{exact:true}).isVisible());
-      assert.ok(await table('Not set yet').getByText('Free Agent Auction 2027',{exact:true}).isVisible());
-      assert.ok(await table('Already happened').getByText('Wed, Nov 25, 2026 · 8:00 PM ET',{exact:true}).isVisible());
+      const text=(await page.locator('#ups-main').innerText()).replace(/\s+/g,' ');
+      assert.match(text,/Coming up Thu, Dec 24, 2026 Playoffs, round 2 · Week 16 begins Set/);
+      assert.match(text,/Sun, May 30, 2027 Rookie Draft Expected By league rule\. The commissioner has not confirmed it\./);
+      assert.match(text,/Not set for 2027 Free Agent Auction Not set/);
+      await page.getByText('Already happened this season').click();
+      assert.ok(await page.getByText('Wed, Nov 25, 2026 · 8:00 PM ET',{exact:false}).first().isVisible());
       assert.equal(await page.getByText('No verified event dates',{exact:false}).count(),0);
       assert.deepEqual(await runAxe(page,tools.axeSource),[]);assert.equal(await wide(),false);
       await go('ups-center');
@@ -338,7 +211,7 @@ test('Calendar and UPS Center show recorded dates and issues, at desktop and pho
       assert.ok(await page.getByText('No published issue for Week 13.',{exact:true}).isVisible());
       await page.getByRole('button',{name:'Show sections for Week 12'}).click();
       assert.equal(await page.getByRole('button',{name:'Show sections for Week 12'}).getAttribute('aria-pressed'),'true');
-      assert.ok(await page.getByText('1 more, title withheld',{exact:true}).isVisible());
+      assert.ok(await page.getByText(/^1 more (?:section|in the issue)/).isVisible());
       assert.deepEqual(await runAxe(page,tools.axeSource),[]);assert.equal(await wide(),false);
       await page.getByRole('button',{name:'Preseason previews',exact:true}).click();
       assert.equal(await wide(),false);assert.ok(await page.getByRole('table',{name:'Published preseason previews'}).locator('.fname').first().isVisible());
@@ -355,21 +228,21 @@ test('League transactions: real moves, filters, both sides of a trade and traded
   try{
     browser=await tools.pw.chromium.launch();
     const run=async(theme,width)=>{
-      const page=await browser.newPage({viewport:{width,height:900}}),errors=[],outside=[];
+      const page=await browser.newPage({viewport:{width,height:900}}),errors=[],outside=[];page.setDefaultTimeout(8000);
       page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(!r.url().startsWith(base))outside.push(r.url());});
       await page.addInitScript(theme=>localStorage.setItem('ups2.f0.prefs',JSON.stringify({theme,pos:'vibrant',density:'comfortable',motion:'system'})),theme);
       await page.goto(base+'/#/league');await page.waitForFunction(()=>window.__upsReady===true);
       const clean=async()=>{assert.deepEqual(await runAxe(page,tools.axeSource),[]);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>document.documentElement.clientWidth||[...document.querySelectorAll('.dt-scroll')].some(e=>e.scrollWidth>e.clientWidth)),false);};
       const pick=(id,v)=>page.locator('#'+id).selectOption(v),count=page.locator('.fo-panel [role=status]'),rows=page.locator('.tx-table tbody tr');
-      await page.getByRole('button',{name:'Transactions',exact:true}).click();
-      assert.ok(await page.getByRole('heading',{name:'2026 moves · Verified read-only'}).isVisible());
+      await page.getByRole('link',{name:'Transactions',exact:true}).click();
+      await page.getByRole('heading',{name:'2026 moves',exact:true}).waitFor();
       assert.equal(await page.getByText('Sample league',{exact:false}).count(),0);
       // 60 moves: the commissioner entry is counted apart, never mixed in silently.
       assert.equal(await count.innerText(),'60 moves · 1–50 shown, newest first');assert.equal(await rows.count(),50);await clean();
       await page.getByRole('button',{name:'Older moves'}).click();assert.equal(await count.innerText(),'60 moves · 51–60 shown, newest first');
       await pick('verified-move-category','commissioner');assert.equal(await rows.count(),1);
       await pick('verified-move-category','trade');assert.equal(await rows.count(),3);
-      assert.ok(await rows.nth(1).getByText('Nothing recorded',{exact:true}).isVisible());assert.ok(await rows.nth(1).getByText('Entered by the commissioner',{exact:true}).isVisible());assert.ok(await rows.nth(1).getByText('MFL player 3',{exact:true}).isVisible());
+      assert.ok(await rows.nth(1).getByText('Nothing recorded',{exact:true}).isVisible());assert.ok(await rows.nth(1).getByText('Entered by the commissioner',{exact:true}).isVisible());assert.ok(await rows.nth(1).getByText('Name not listed',{exact:true}).isVisible());
       await pick('verified-move-team','0001');assert.equal(await rows.count(),1);
       // Read from the other side: this franchise sent the player and the salary, and received the pick.
       assert.match((await rows.first().innerText()).replace(/\s+/g,' '),/Trade with .* Received 2027 Round 4 pick \(.*\) Sent QB Sample Player With A Long Name \$6,000 in traded salary/);await clean();
@@ -380,6 +253,6 @@ test('League transactions: real moves, filters, both sides of a trade and traded
       await pick('verified-pick-year','2026');assert.match(await rows.first().innerText(),/Pick 1\.04/);assert.match(await rows.first().innerText(),/Not recorded/);await clean();
       assert.deepEqual(errors,[]);assert.deepEqual(outside,[]);await page.close();
     };
-    for(const theme of THEMES)await Promise.all([1440,375,320].map(w=>run(theme,w)));
+    await Promise.all(THEMES.flatMap(theme=>[1440,375,320].map(w=>run(theme,w))));
   }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
 });

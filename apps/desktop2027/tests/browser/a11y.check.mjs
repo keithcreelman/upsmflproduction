@@ -86,7 +86,7 @@ for(const theme of THEMES)test('axe: Players sections and profile in '+theme,{sk
     let v=await runAxe(p.page,tools.axeSource);assert.equal(v.length,0,fmt(v));
     await p.page.keyboard.press('Escape');
     for(const section of ['Compare','Watchlist','Injuries']){
-      await p.page.getByRole('button',{name:section,exact:true}).click();
+      await p.page.getByRole('link',{name:section,exact:true}).click();await p.page.waitForFunction(n=>document.querySelector('.kit-tabs [aria-current=page]')?.textContent===n,section);
       v=await runAxe(p.page,tools.axeSource);assert.equal(v.length,0,fmt(v));
     }
     assert.deepEqual(p.errors,[]);
@@ -112,7 +112,7 @@ for(const theme of THEMES)test('axe: Market private draft, trade and results in 
     let v=await runAxe(p.page,tools.axeSource);assert.equal(v.length,0,fmt(v));
     await p.page.keyboard.press('Escape');
     for(const section of ['My bids','Trade war room','Results']){
-      await p.page.getByRole('button',{name:section,exact:true}).click();
+      await p.page.getByRole('link',{name:section,exact:true}).click();await p.page.waitForFunction(n=>document.querySelector('.kit-tabs [aria-current=page]')?.textContent===n,section);
       v=await runAxe(p.page,tools.axeSource);assert.equal(v.length,0,fmt(v));
     }
     assert.deepEqual(p.errors,[]);
@@ -126,7 +126,8 @@ for(const theme of THEMES)test('axe: Game Day sample lineup and scoreboard in '+
   let v=await runAxe(p.page,tools.axeSource);assert.equal(v.length,0,fmt(v));
   await p.page.keyboard.press('Escape');
   for(const section of ['Lineup','Scoreboard','Playoffs']){
-   await p.page.getByRole('button',{name:section,exact:true}).click();
+   await p.page.getByRole('navigation',{name:'Game Day sections'}).getByRole('link',{name:section,exact:true}).click();
+   await p.page.waitForFunction(name=>document.querySelector('.kit-tabs a[aria-current]')?.textContent===name,section);
    v=await runAxe(p.page,tools.axeSource);assert.equal(v.length,0,fmt(v));
   }
   assert.deepEqual(p.errors,[]);
@@ -170,7 +171,9 @@ for(const theme of THEMES)test('axe: League standings, brackets, reports and UPS
  const p=await openPage(browser,{route:'league',theme,scenario:'quiet'});
  try{
   for(const section of ['Brackets','Scores & Schedule','Franchises','Transactions','History','Reports Library','Calendar']){
-   await p.page.getByRole('button',{name:section,exact:true}).click();
+   // sections are links with their own address; the views inside a section are buttons
+   if(['Brackets','Reports Library'].includes(section))await p.page.getByRole('button',{name:section,exact:true}).click();
+   else{await p.page.getByRole('navigation',{name:'League sections'}).getByRole('link',{name:section,exact:true}).click();await p.page.waitForFunction(name=>document.querySelector('.kit-tabs a[aria-current]')?.textContent===name,section);}
    const v=await runAxe(p.page,tools.axeSource);assert.equal(v.length,0,fmt(v));
   }
   await p.page.evaluate(()=>location.hash='#/ups-center');

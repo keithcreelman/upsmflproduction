@@ -4,7 +4,6 @@ import {h} from '../../lib/dom.js';
 import {CENTER_ARTICLES} from '../../data/center_articles.js';
 import {Identity} from '../identity/identity.js';
 import {franchiseById} from '../../data/sim_franchises.js';
-import {TIERS} from '../../core/tier.js';
 import {Note} from '../../screens/shared.js';
 import {plural} from '../../format/index.js';
 export const hasArticle=(issue,all=CENTER_ARTICLES)=>Boolean(issue&&all?.issues.some(a=>a.id===issue.id));
@@ -48,7 +47,7 @@ export function IssueReader({issue,title,dates,older=null,newer=null}){
  const jump=el=>{el.scrollIntoView({block:'start'});el.focus({preventScroll:true});};
  const go=(i,label)=>i?h('a',{class:'ubtn sm',href:issueHref(i)},label+': '+(i.kind==='weekly'?'Week '+i.week:i.franchiseId?franchiseById(i.franchiseId).name:'Season forecast')):null;
  const nav=label=>h('nav',{class:'rd-nav','aria-label':label},h('a',{class:'ubtn sm',href:weekly?'#/ups-center/archive':'#/ups-center/previews'},weekly?'All weekly issues':'All preseason previews'),go(older,weekly?'Earlier':'Previous'),go(newer,weekly?'Later':'Next'));
- return h('article',{class:'rd',dataset:{tier:TIERS.verified.id}},nav('Issues'),h('p',{class:'muted cap rd-kicker'},team?Identity({franchise:team,slot:'tableCell'}):null,a.kicker),h('h2',{class:'lg-headline',id:'center-heading',tabindex:'-1'},title),h('p',{class:'center-dek'},a.dek),a.desk?h('p',{class:'muted cap'},a.desk):null,h('p',{class:'muted cap'},dates),
+ return h('article',{class:'rd'},nav('Issues'),h('p',{class:'muted cap rd-kicker'},team?Identity({franchise:team,slot:'tableCell'}):null,a.kicker),h('h2',{class:'lg-headline',id:'center-heading',tabindex:'-1'},title),h('p',{class:'center-dek'},a.dek),a.desk?h('p',{class:'muted cap'},a.desk):null,h('p',{class:'muted cap'},dates),
   weekly?null:Note('Rosters, ranks and odds are from the day this was published, not today.'),
   a.facts.length?h('dl',{class:'rd-facts'},a.facts.map(([k,v])=>h('div',null,h('dt',null,k),h('dd',null,v)))):null,
   h('nav',{class:'rd-contents','aria-label':'In this issue'},h('ol',null,a.sections.map((s,i)=>h('li',null,h('button',{type:'button',class:'linklike',on:{click:()=>jump(heads[i])}},s.title))))),

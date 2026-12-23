@@ -1,6 +1,6 @@
 // The smaller screens: planned destinations, Settings, My reports, Phase list, Build, Not found. All carry a data tier.
 import { h } from '../lib/dom.js';
-import { LOCAL_STANDINGS } from '../data/standings_local.js';
+import { LEAGUE as LOCAL_STANDINGS } from '../data/league_now.js';
 import { defineScreen } from '../core/tier.js';
 import { Card } from '../components/card/card.js';
 import { Segmented, Checkbox, Button } from '../components/controls/controls.js';
@@ -14,6 +14,10 @@ import { SCENARIOS } from '../data/sim_scenarios.js';
 import { PHASES } from '../data/phases.js';
 import { loadQueue } from '../feedback/report.js';
 import { Page, PageTitle, Note } from './shared.js';
+import { DataTable } from '../components/table/table.js';
+import { PageHead } from '../components/kit/kit.js';
+import { snapshotDateLabel } from '../format/index.js';
+import { RULEBOOK } from '../data/rulebook.js';
 
 /** One screen per destination that is not built yet. It says so plainly and names the phase; it never shows fake content. */
 export function plannedScreen(id, title, destination) {
@@ -22,14 +26,58 @@ export function plannedScreen(id, title, destination) {
     StatePanel({ kind: 'empty', title: `${title} is not part of this foundation build.`, body: phase ? `Planned for ${phase.id}: ${phase.name}. The approved design is in the Gate 1C study.` : 'Planned for a later phase. The order is set by the commissioner after M6.',
       action: h('a', { class: 'ubtn', href: '#/phases' }, 'See the phase list') })) });
 }
-export const notFound = defineScreen({ id: 'not-found', title: 'Page not found', tier: 'simulated', render: () => Page(PageTitle('Page not found'), StatePanel({ kind: 'error', title: 'That address does not match a page in this build.', action: h('a', { class: 'ubtn', href: '#/home' }, 'Go to Home') })) });
+export const notFound = defineScreen({ id: 'not-found', title: 'Page not found', tier: 'simulated', render: () => Page(PageTitle('Page not found'), StatePanel({ kind: 'error', title: LOCAL_STANDINGS ? 'That address doesn’t match a page.' : 'That address does not match a page in this build.', action: h('a', { class: 'ubtn', href: '#/home' }, 'Go to Home') })) });
 
-export const phasesScreen = defineScreen({ id: 'phases', title: 'Phase list', tier: 'simulated', render: () => Page(PageTitle('Phase list', 'Milestones M0 to M6'),
+export const phasesScreen = defineScreen({ id: 'phases', title: 'Phase list', tier: 'simulated', render: () => LOCAL_STANDINGS ? notFound.render() : Page(PageTitle('Phase list', 'Milestones M0 to M6'),
   Note('Each phase ships as a draft you can open on a phone. M0 and M1 are available. M2 through M6 are in progress, with sample Front Office, Players, Statistics, Market and Game Day views. Rookie Draft, Auctions, League, UPS Center, Rules & Help and the commissioner rehearsal are also available as sample-only follow-ons.'),
   h('ol', { class: 'ulist phases' }, PHASES.map((p) => h('li', null, h('span', null, h('b', null, `${p.id} · ${p.name}`), h('small', null, p.note)), Label({ family: 'data', value: p.built ? 'sample' : 'notAvailable', text: p.built ? 'In this build' : ['M2','M3','M4','M5','M6'].includes(p.id) ? 'In progress' : 'Not built yet' })))),
   Note('Estimates are not shown here: they are a judgment, to be re-set after M0 with measured velocity.')) });
 
+// ---------- with league data ----------
+const STORED = [[/^prefs$/, 'Appearance choices'], [/^home$/, 'Home layout'], [/^watchlist\./, 'Watchlist'], [/^viewingAs$/, 'The team you’re viewing'], [/report|queue|draft/i, 'Reports you’ve saved or started']];
+/** What this browser keeps, in plain words. Anything unnamed is counted, never hidden. */
+export function storedNames(keys) {
+  const names = keys.map((k) => (STORED.find(([re]) => re.test(k)) || [])[1]), other = names.filter((n) => !n).length;
+  return [...new Set(names.filter(Boolean)), ...(other ? [plural(other, 'other setting')] : [])];
+}
+function LeagueSettings({ state, actions }) {
+  const seg = (key, label, list) => h('div', { class: 'srow' }, h('span', { class: 'slabel', id: `s-${key}` }, label), Segmented({ name: key, label, options: list, value: state.prefs[key], onChange: (v) => actions.setPrefs({ [key]: v }) }));
+  const names = storedNames(actions.localKeys());
+  const team = h('select', { id: 'set-fr', class: 'field', 'data-no-record': '', on: { change: (e) => actions.setFranchise(e.target.value) } }, SIM_FRANCHISES.map((f) => h('option', { value: f.id }, f.name)));
+  team.value = state.franchiseId;
+  return h('div', { class: 'pg research-page ut-page ut-settings' }, PageHead({ title: 'Settings', stamp: 'Kept in this browser only' }), h('div', { class: 'ut-settings-league' },
+    Card({ id: 'set-appearance', title: 'Appearance', children: [seg('theme', 'Theme', THEMES), seg('density', 'Spacing', DENSITIES), seg('pos', 'Position colors', POS_STYLES), seg('motion', 'Motion', MOTIONS),
+      Note('Match my device follows your device between Dark and Light. High Contrast stays on until you change it. To make text larger, use your browser’s zoom.')] }),
+    Card({ id: 'set-team', title: 'View as another team', children: [h('label', { class: 'fo-field', for: 'set-fr' }, 'Team', team), Note('See the site the way another team would. This isn’t a sign-in, and it can’t change anything in the league.')] }),
+    Card({ id: 'set-local', title: 'Kept in this browser', children: [names.length ? h('ul', { class: 'ulist' }, names.map((n) => h('li', null, h('span', null, n)))) : Note('Nothing yet.'), Button({ label: 'Clear everything kept here', onClick: (e) => actions.clearAllLocal(e) })] }),
+    h('p', null, h('a', { class: 'ulink', href: '#/settings-privacy' }, 'Privacy and data'), ' · ', h('a', { class: 'ulink', href: '#/build' }, 'About this data'))));
+}
+/** [what, where it comes from, how current]. A part this version doesn't have is left out, never dated. */
+export function dataSources(s) {
+  const day = snapshotDateLabel, rows = [
+    ['Standings, scores and player points', 'MFL', `Through Week ${s.throughWeek}`],
+    s.postseason && ['Playoff games', 'MFL', day(s.snapshotDate)],
+    s.rosters && ['Rosters', 'MFL', day(s.rosters.snapshotDate)],
+    s.contracts && ['Contracts and cap', 'MFL and the league’s contract records', day(s.contracts.snapshotDate)],
+    s.injuries && ['Injuries', 'MFL', day(s.injuries.snapshotDate)],
+    s.transactions && ['Moves, trades and auction wins', 'MFL’s transaction log', day(s.transactions.snapshotDate)],
+    s.draft && ['Draft picks and results', 'MFL, and the league’s workbook for drafts through 2017', day(s.draft.snapshotDate)],
+    s.calendar && ['League dates', 'The league calendar. Dates marked Expected come from league rules', day(s.calendar.snapshotDate)],
+    s.center && ['UPS Center', 'Published issues, word for word', day(s.center.snapshotDate)],
+    ['Rules', 'The league rulebook', day(RULEBOOK.textDate)]];
+  return rows.filter(Boolean).map(([what, from, asOf]) => ({ what, from, asOf }));
+}
+const LeagueData = ({ state }) => h('div', { class: 'pg research-page ut-page ut-help' }, PageHead({ title: 'About this data', stamp: 'League data from ' + snapshotDateLabel(LOCAL_STANDINGS.snapshotDate) }), h('div', { class: 'ut-about ut-rule' },
+  DataTable({ caption: 'Where each part comes from and how current it is', tableClass: 'dt-text ut-table', rows: dataSources(LOCAL_STANDINGS), columns: [{ key: 'what', label: 'What you see', id0: true }, { key: 'from', label: 'Where it comes from' }, { key: 'asOf', label: 'As of' }] }),
+  h('section', null, h('h2', null, 'Good to know'), h('ul', { class: 'ut-lines' }, [
+    'Pages show the league as of the dates above. A part that reads MFL live shows its own time.',
+    'Not available means the number isn’t known. It never means zero.',
+    'Teams are shown under the name they use today, including in past seasons.',
+    'Nothing on this site changes your roster, contracts, bids or trades in MFL. Keep using the current site for league moves.'].map((x) => h('li', null, x)))),
+  h('p', { class: 'muted cap' }, `Version ${state.build.short}`)));
+
 export const settingsScreen = defineScreen({ id: 'settings', title: 'Settings', tier: 'simulated', render(ctx) {
+  if (LOCAL_STANDINGS) return LeagueSettings(ctx);
   const { state, actions } = ctx;
   const seg = (key, label, list) => h('div', { class: 'srow' }, h('span', { class: 'slabel', id: `s-${key}` }, label), Segmented({ name: key, label, options: list, value: state.prefs[key], onChange: (v) => actions.setPrefs({ [key]: v }) }));
   const local = actions.localKeys();
@@ -61,13 +109,14 @@ export const reportsScreen = defineScreen({ id: 'reports', title: 'My reports', 
   return Page(PageTitle('My reports', `${plural(q.length, 'report')} saved on this device`),
     Note('Nothing is sent from this site. Export the queue as a file or copy it, and send it yourself.'),
     h('div', { class: 'filters' }, Button({ label: 'Export as a file', onClick: () => ctx.actions.exportReports(), disabled: !q.length }), Button({ label: 'Copy all', onClick: () => ctx.actions.copyReports(), disabled: !q.length }), Button({ label: 'Clear saved reports', onClick: () => ctx.actions.clearReports(), disabled: !q.length })),
-    q.length ? h('ul', { class: 'ulist' }, q.map((r) => h('li', null, h('span', null, h('b', null, r.area), ' · ', r.note || '(no note)', h('small', null, `${dateTimeLabel(new Date(r.at))} · build ${r.build} · ${r.theme} · ${r.viewport}`)), Label({ family: 'data', value: r.status === 'shared' ? 'actual' : 'notVerified', text: r.status === 'shared' ? 'Shared' : r.status === 'copied' ? 'Copied' : 'Saved' }))))
+    q.length ? h('ul', { class: 'ulist' }, q.map((r) => h('li', null, h('span', null, h('b', null, r.area), ' · ', r.note || '(no note)', h('small', null, LOCAL_STANDINGS ? dateTimeLabel(new Date(r.at)) : `${dateTimeLabel(new Date(r.at))} · build ${r.build} · ${r.theme} · ${r.viewport}`)), Label({ family: 'data', value: r.status === 'shared' ? 'actual' : 'notVerified', text: r.status === 'shared' ? 'Shared' : r.status === 'copied' ? 'Copied' : 'Saved' }))))
       : StatePanel({ kind: 'empty', title: 'No reports yet.', body: 'Use Report an issue in the footer on any page.' }));
 } });
 
-export const buildScreen = defineScreen({ id: 'build', title: 'About this build', tier: 'simulated', render(ctx) {
+export const buildScreen = defineScreen({ id: 'build', title: LOCAL_STANDINGS ? 'About this data' : 'About this build', tier: 'simulated', render(ctx) {
+  if (LOCAL_STANDINGS) return LeagueData(ctx);
   const b = ctx.state.build;
   return Page(PageTitle('About this build'), Card({ id: 'build-card', title: 'Build', children: [h('dl', { class: 'ukv' },
-    ...[['Build ID', b.id], ['Commit', b.commit || 'Not available'], ['Built', b.builtAt || 'Not available'], ['Data tier', LOCAL_STANDINGS?.observedLeague ? 'Local-only mixed: one observed MFL standings and scores capture; all other verified data retains its recorded snapshot date; otherwise simulated' : LOCAL_STANDINGS ? 'Local-only mixed: verified Home snapshot and completed matchups, Overall standings, Scores & Schedule, franchise rosters, player research and recorded Front Office contracts, Game Day, Market free agents, injury listings and Draft picks/results; otherwise simulated' : 'Simulated'], ['Network', 'No requests except this site’s own files'], ['Files digest', b.digest || 'Not available']].flatMap(([k, v]) => [h('dt', null, k), h('dd', null, v)]))] }),
-    Note(LOCAL_STANDINGS?(window.__UPS_BUILD__?.tier==='hosted-snapshot-candidate'?'Private snapshot candidate. All allowed reviewers can read the entire snapshot. No live league access or write.':LOCAL_STANDINGS.observedLeague?'Local one-time read-only MFL observation; no browser live request, recurring sync, or writes.':'Local snapshot review only. No live league access or write.'):'This is a test site. It does not read or change anything in the league.'));
+    ...[['Build ID', b.id], ['Commit', b.commit || 'Not available'], ['Built', b.builtAt || 'Not available'], ['Data tier', 'Simulated'], ['Network', 'No requests except this site’s own files'], ['Files digest', b.digest || 'Not available']].flatMap(([k, v]) => [h('dt', null, k), h('dd', null, v)]))] }),
+    Note('This is a test site. It does not read or change anything in the league.'));
 } });

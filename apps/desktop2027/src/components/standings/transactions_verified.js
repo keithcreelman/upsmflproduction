@@ -2,7 +2,8 @@
 import {h} from '../../lib/dom.js';
 import {DataTable} from '../table/table.js';
 import {FranchiseCell,PositionChip} from '../cell/cell.js';
-import {TIERS} from '../../core/tier.js';
+import {playerIndex} from '../../data/player_index.js';
+import {openPlayerProfile} from '../player/profile.js';
 import {Note} from '../../screens/shared.js';
 import {franchiseById,SIM_FRANCHISES} from '../../data/sim_franchises.js';
 import {amountOrUnknown,dateLabel,timeLabel,position,snapshotDateLabel} from '../../format/index.js';
@@ -55,10 +56,10 @@ const team=id=>FranchiseCell({franchise:franchiseById(id)});
 const field=(id,label,values,change,selected)=>h('label',{class:'fo-field',for:id},label,h('select',{class:'field',id,on:{change:e=>change(e.target.value)}},values.map(([v,t])=>h('option',{value:v,selected:v===selected},t))));
 const teams=[['all','All franchises'],...SIM_FRANCHISES.map(f=>[f.id,f.name])];
 export function VerifiedMoves(snapshot,viewingId){
- const t=snapshot.transactions,names=new Map(t.players.map(p=>['p'+p.playerId,p]));
+ const t=snapshot.transactions,known=playerIndex(snapshot)?.byId??new Map(),names=new Map(t.players.map(p=>['p'+p.playerId,p]));
  let category='all',who='all',when='all',query='',page=0;
- const label=ref=>ref[0]==='p'?names.get(ref).name??'MFL player '+ref.slice(1):ref[0]==='m'?amountOrUnknown(Number(ref.slice(1)))+' in traded salary':pickLabel(ref);
- const item=ref=>{const p=ref[0]==='p'?names.get(ref):null;return h('li',null,p&&position(p.position)?[PositionChip(p.position),' ']:null,label(ref));};
+ const label=ref=>ref[0]==='p'?names.get(ref).name??'Name not listed':ref[0]==='m'?amountOrUnknown(Number(ref.slice(1)))+' in traded salary':pickLabel(ref);
+ const item=ref=>{const p=ref[0]==='p'?names.get(ref):null;return h('li',null,p&&position(p.position)?[PositionChip(p.position),' ']:null,p&&known.has(p.playerId)?h('button',{type:'button',class:'ubtn fo-player tx-player',on:{click:e=>openPlayerProfile(p.playerId,e.currentTarget,{snapshot})}},label(ref)):label(ref));};
  const text=new Map(t.rows.map(r=>[r,[fname(r.franchiseId),r.partnerId?fname(r.partnerId):'',...[...r.added,...r.removed].flatMap(x=>[label(x),x[0]==='p'?x.slice(1):''])].join(' ').toLowerCase()]));
  const result=h('div',{class:'fo-results'}),count=h('p',{role:'status',class:'muted'}),pager=h('div',{class:'fo-controls'});
  const columns=[
@@ -80,9 +81,9 @@ export function VerifiedMoves(snapshot,viewingId){
  const change=set=>v=>{set(v);page=0;refresh();},months=[...new Set(t.rows.map(r=>month(r.at)))];
  refresh();
  const entries=t.rows.filter(r=>r.kind==='commissioner').length;
- return h('section',{dataset:{tier:TIERS.verified.id},'aria-labelledby':'moves-title'},
-  h('h3',{id:'moves-title'},snapshot.season+' moves · '+TIERS.verified.label),
-  Note('From MFL’s transaction log, '+dateLabel(t.rows.at(-1).at*1000)+' to '+dateLabel(t.rows[0].at*1000)+'. This page does not update on its own.'),
+ return h('section',{'aria-labelledby':'moves-title'},
+  h('h3',{id:'moves-title'},snapshot.season+' moves'),
+  Note('From MFL’s transaction log, '+dateLabel(t.rows.at(-1).at*1000)+' to '+dateLabel(t.rows[0].at*1000)+'.'),
   h('div',{class:'fo-controls'},
    h('label',{class:'fo-field',for:'verified-move-search'},'Search player, pick or franchise',h('input',{class:'field',type:'search',id:'verified-move-search',on:{input:e=>change(v=>{query=v.trim().toLowerCase();})(e.target.value)}})),
    field('verified-move-category','Type',CATEGORIES,change(v=>{category=v;}),category),
@@ -90,8 +91,8 @@ export function VerifiedMoves(snapshot,viewingId){
    field('verified-move-month','Month',[['all','All months'],...months.map(m=>[m,MONTHS[m-1]])],change(v=>{when=v;}),when)),
   count,result,pager,
   Note('Contract terms are not in this log, and neither is the salary of a free agent added without a bid. Losing blind bids are never shown.'),
-  h('details',null,h('summary',null,'What is and is not listed'),
-   Note('Every move was checked against the '+snapshotDateLabel(t.snapshotDate)+' rosters, the draft results and the current holder of every future pick.'),
+  h('details',null,h('summary',null,'What’s listed and what isn’t'),
+   Note('The moves add up to the '+snapshotDateLabel(t.snapshotDate)+' rosters, the draft results and who holds every future pick.'),
    Note('MFL logs a trade between two franchises at a time, so a three-team trade appears as separate trades, and a side can be empty.'),
    entries?Note(entries+' commissioner roster entries, mostly a player removed and put straight back, are under their own type instead of All moves.'):null,
    t.otherAuctionWins?Note('MFL also logged '+t.otherAuctionWins+' auction wins from '+snapshotDateLabel(t.otherAuctionFrom)+' to '+snapshotDateLabel(t.otherAuctionTo)+', outside both league auctions. None of those players joined a roster from them, so they are not listed.'):null,
@@ -112,8 +113,8 @@ export function VerifiedTradedPicks(snapshot,viewingId){
   ]})]:[]));
  }
  refresh();
- return h('section',{dataset:{tier:TIERS.verified.id},'aria-labelledby':'traded-picks-title'},
-  h('h3',{id:'traded-picks-title'},'Traded picks · '+TIERS.verified.label),
+ return h('section',{'aria-labelledby':'traded-picks-title'},
+  h('h3',{id:'traded-picks-title'},'Traded picks'),
   Note('Every pick traded since '+dateLabel(snapshot.transactions.rows.at(-1).at*1000)+', followed trade by trade. Holders as of '+snapshotDateLabel(snapshot.transactions.snapshotDate)+'.'),
   h('div',{class:'fo-controls'},field('verified-pick-year','Draft',years.map(y=>[String(y),String(y)]),v=>{year=Number(v);refresh();},String(year)),field('verified-pick-team','Franchise',teams,v=>{who=v;refresh();},who)),
   count,result,

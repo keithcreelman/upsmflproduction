@@ -1,5 +1,5 @@
-import {LOCAL_STANDINGS} from '../data/standings_local.js';
-import {recordedHomeModel,RecordedHomeSpotlight,RecordedHomeSnapshot,RecordedHomePulse,LocalAlertsUnavailable} from '../components/standings/home_verified.js';
+import { LEAGUE as LOCAL_STANDINGS } from '../data/league_now.js';
+import {homeFacts,SeasonStrip,HomeUpdates,MyPath,TeamPanel,PulseList} from '../components/home/home_league.js';
 // Home (R02, approved structure; F0 shows it on SIMULATED data). Five sections in the approved order, reordered only by the editorial
 // lead rule and the owner's single pin. The first section is "Alerts" (NV1-T renamed Needs You; see OPEN_QUESTIONS OQ-1).
 import { h } from '../lib/dom.js';
@@ -20,7 +20,7 @@ import { SIM_FRANCHISES, franchiseById } from '../data/sim_franchises.js';
 import { SCENARIOS, homeFixtures, simAt, SIM_NOW } from '../data/sim_scenarios.js';
 import { homeOrder, leadRuleHolds } from './home_order.js';
 import { Page, PageTitle } from './shared.js';
-import { LatestIssue } from '../components/standings/center_verified.js';
+import { LatestIssue, latestIssue } from '../components/standings/center_verified.js';
 import { nextLeagueDate } from '../components/standings/calendar_verified.js';
 
 const TITLES = { center: 'UPS Center', snapshot: 'My snapshot', pulse: 'League pulse' };
@@ -85,31 +85,48 @@ function pulse(ctx, fx) {
     , link('Open League activity', 'league')];
 }
 
+// Home on league data: the approved board, in one fixed order (the pin moves one optional section up under My path).
+function leagueHome({ state, actions, franchise }, snapshot) {
+  const id = franchise.id, facts = homeFacts(snapshot, id);
+  const optional = (key, title, children) => {
+    const collapsed = state.home.collapsed.includes(key), pinned = state.home.pinned === key;
+    return Card({ id: `home-${key}`, title, pinned, children,
+      right: h('button', { type: 'button', class: 'ucard-toggle', 'aria-pressed': String(pinned), 'data-fk': `home-${key}-pin`, 'aria-label': `${pinned ? 'Unpin' : 'Pin'} ${title}`, on: { click: () => actions.setHome({ pinned: pinned ? null : key }) } }, pinned ? 'Unpin' : 'Pin'),
+      collapse: { collapsed, onToggle: (c) => actions.setHome({ collapsed: c ? [...new Set([...state.home.collapsed, key])] : state.home.collapsed.filter((x) => x !== key) }) } });
+  };
+  const page = h('div', { class: 'pg home-page is-league' }, h('h1', { id: 'ups-h1', tabindex: '-1', class: 'sr-only' }, 'Home'), SeasonStrip(snapshot, facts, id),
+    h('div', { class: `hsections${state.home.pinned ? ' h-pinned' : ''}` }, HomeUpdates(snapshot, facts), MyPath(snapshot, facts, id),
+      optional('center', TITLES.center, snapshot.center && latestIssue(snapshot.center) ? [LatestIssue(snapshot.center, { home: true, actions: h('div', { class: 'hreader-links' }, link('Earlier issues', 'ups-center/archive')) })] : [h('p', null, 'No issue is available.')]),
+      optional('snapshot', TITLES.snapshot, TeamPanel(snapshot, facts, id)), optional('pulse', TITLES.pulse, PulseList(snapshot, facts, id))));
+  if (state.home.pinned) { const pin = page.querySelector(`#home-${state.home.pinned}`), path = page.querySelector('#spotlight'); if (pin && path) path.after(pin); }
+  return page;
+}
+
 export const homeScreen = defineScreen({
   id: 'home', title: 'Home', destination: 'Home', tier: 'simulated',
   render(ctx) {
+    if (LOCAL_STANDINGS) return leagueHome(ctx, LOCAL_STANDINGS);
     const { state, actions } = ctx;
     const fx = homeFixtures(state.franchiseId);
     const sc = ctx.scenario;
-    const local=LOCAL_STANDINGS,model=local?recordedHomeModel(local,ctx.franchise.id):null;
-    const lead=local?null:sc.lead;
+        const lead = sc.lead;
     const order = homeOrder({ lead, pinned: state.home.pinned });
     const view = ctx.alertsView;
     const root = Page(
-      PageTitle('Home', null, h('span', { class: 'sub' }, local?'League data from '+snapshotDateLabel(local.snapshotDate):Stamp({ kind: 'updated', when: SIM_NOW, source: 'Sample' }))),
-      ViewingAsBanner({ franchise: ctx.franchise, recorded:!!local, onChange: (e) => actions.pickFranchise(e.currentTarget) }),
-      h('div', { class: 'hcalendar' }, h('strong', null, local?local.season+(local.postseason?.upcoming.length?' · Week '+local.postseason.currentWeek+' · postseason':' · regular season through Week '+local.throughWeek):sc.label), h('span', { class: 'muted' }, local?(nextLeagueDate(local.calendar)?'Next: '+nextLeagueDate(local.calendar):'Recorded snapshot · not live'):sc.blurb)),
+      PageTitle('Home', null, h('span', { class: 'sub' }, Stamp({ kind: 'updated', when: SIM_NOW, source: 'Sample' }))),
+      ViewingAsBanner({ franchise: ctx.franchise, onChange: (e) => actions.pickFranchise(e.currentTarget) }),
+      h('div', { class: 'hcalendar' }, h('strong', null, sc.label), h('span', { class: 'muted' }, sc.blurb)),
       h('div', { class: `hsections${state.home.pinned ? ' h-pinned' : ''}${leadRuleHolds(lead) ? ' h-editorial-first' : ''}` }));
     root.classList.add('home-page');
     const host = root.querySelector('.hsections');
-    const rest = local?{center:()=>local.center?[LatestIssue(local.center,{home:true,actions:h('div',{class:'hreader-links'},link('Weekly issues','ups-center/archive'))})]:[StatePanel({kind:'unavailable',title:'Current editorial issue not connected',body:'No verified UPS Center or Wire issue is loaded in this snapshot.'}),link('Open UPS Center sample','ups-center')],snapshot:()=>RecordedHomeSnapshot(model,local.season),pulse:()=>RecordedHomePulse(model)}:{ center: () => center(fx, leadRuleHolds(lead)), snapshot: () => snapshot(ctx, fx), pulse: () => pulse(ctx, fx) };
+    const rest = { center: () => center(fx, leadRuleHolds(lead)), snapshot: () => snapshot(ctx, fx), pulse: () => pulse(ctx, fx) };
     for (const key of order) {
       if (key === 'alerts') {
         host.append(h('section', { class: 'hsec', id: 'home-alerts', 'aria-labelledby': 'home-alerts-h' }, h('h2', { id: 'home-alerts-h' }, 'Alerts'),
-          local ? LocalAlertsUnavailable() : view?.summary === 'noalerts' ? h('p', { class: 'h-clear' }, h('strong', { class: 'h-clear-check' }, '✓ No alerts'), h('span', { class: 'muted cap' }, ' · all checks ran · ' + dateTimeLabel(simAt(-2 * 60000))))
+          view?.summary === 'noalerts' ? h('p', { class: 'h-clear' }, h('strong', { class: 'h-clear-check' }, '✓ No alerts'), h('span', { class: 'muted cap' }, ' · all checks ran · ' + dateTimeLabel(simAt(-2 * 60000))))
           : view ? AlertsPanel({ view, checkedAt: simAt(-2 * 60000), inPanel: false, onDismiss: actions.dismiss, onConfigure: actions.configureAlerts, onRecheck: actions.recheck, onGo: () => {} })
                : StatePanel({ kind: 'loading', title: 'Checking…', body: 'Nothing is reported complete until every check finishes.' })));
-      } else if (key === 'spotlight') host.append(local?RecordedHomeSpotlight(model,ctx.franchise):spotlight(ctx, fx));
+      } else if (key === 'spotlight') host.append(spotlight(ctx, fx));
       else {
         const collapsed = state.home.collapsed.includes(key);
         const pinned = state.home.pinned === key;
@@ -119,7 +136,7 @@ export const homeScreen = defineScreen({
           children: rest[key]() }));
       }
     }
-    if(!local)root.append(h('section', { class: 'hreview', 'aria-label': 'Test controls' }, h('div', { class: 'hsim' },
+    root.append(h('section', { class: 'hreview', 'aria-label': 'Test controls' }, h('div', { class: 'hsim' },
         h('label', { for: 'sim-scn' }, 'Simulated scenario '),
         (() => { const s = h('select', { id: 'sim-scn', class: 'field', 'data-no-record': '', on: { change: (e) => actions.setScenario(e.target.value) } }, SCENARIOS.map((x) => h('option', { value: x.id }, x.label))); s.value = sc.id; return s; })(),
         h('span', { class: 'muted', id: 'sim-blurb' }, sc.blurb)),

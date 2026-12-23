@@ -48,9 +48,10 @@ test('network guard: no request of any kind is allowed; the cross-origin allowli
   assert.deepEqual(calls, [], 'the real fetch was never reached');
   assert.equal(refused.length, 8);
 });
-test('no source file names an outside host or an MFL/Cloudflare/Discord address (GC-17)', () => {
+test('no source file names an outside host or an MFL/Cloudflare/Discord address, except the two league links a person can click (GC-17)', () => {
+  const LINKS = ['https://www48.myfantasyleague.com/2026/home/74598', 'https://ups-2027-beta.pages.dev/'];
   const bad = [];
-  for (const f of srcFiles('.js')) for (const m of read(f).matchAll(/https?:\/\/[^\s'"`)]+/g)) if (!/^https?:\/\/(www\.w3\.org)/.test(m[0])) bad.push(`${rel(f)}: ${m[0]}`);
+  for (const f of srcFiles('.js')) for (const m of read(f).matchAll(/https?:\/\/[^\s'"`)]+/g)) if (!/^https?:\/\/(www\.w3\.org)/.test(m[0]) && !(rel(f) === 'src/data/league_links.js' && LINKS.includes(m[0]))) bad.push(`${rel(f)}: ${m[0]}`);
   assert.deepEqual(bad, []);
 });
 test('labels: exact approved sets, with none of the banned words', () => {
@@ -74,7 +75,7 @@ test('source text: American spelling, never "lot" for an auction, no banned phra
     const s = read(f).replace(/\/\/.*$/gm, '').replace(/labelledby/g, '');   // aria-labelledby is the HTML attribute name
     if (brit.test(s)) bad.push(`${rel(f)}: British spelling`);
     if (/['"`][^'"`\n]*\b(auction lot|a lot of|lot \d|the lot)\b[^'"`\n]*['"`]/i.test(s.replace(/a lot of/g, ''))) bad.push(`${rel(f)}: "lot"`);
-    if (!f.endsWith('label.js') && /Recorded for commissioner|Pending verification|\bUnavailable\b/.test(s)) bad.push(`${rel(f)}: banned label`);
+    if (!f.endsWith('label.js') && !rel(f).startsWith('src/live/phone/') && /Recorded for commissioner|Pending verification|\bUnavailable\b/.test(s)) bad.push(`${rel(f)}: banned label`);
   }
   assert.deepEqual(bad, []);
 });

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {verifyHost,checkResponse,HOSTS,FILES,ARTICLES} from '../scripts/verify_hosted_snapshot.mjs';
+import {verifyDoor,DOOR,verifyHost,checkResponse,HOSTS,FILES,ARTICLES} from '../scripts/verify_hosted_snapshot.mjs';
 import {sha256} from '../scripts/lib/dist_manifest.mjs';
-import {HEADERS} from '../scripts/lib/dist_config.mjs';
+import {HOSTED_HEADERS as HEADERS} from '../scripts/lib/dist_config.mjs';
 const url=HOSTS[0]+'/build.json',headers={...HEADERS,'Cache-Control':'no-store'};
 const bytes=Buffer.from('synthetic bytes');
 const response={status:200,url,headers,body:bytes};
@@ -34,4 +34,17 @@ test('verify both approved host paths using pinned synthetic manifest; reject mo
  bodies.set('/js/data/standings_local.js',Buffer.from('modified'));
  await assert.rejects(()=>verifyHost(HOSTS[0],read,pin,()=>{}),/response bytes/);
  await assert.rejects(()=>verifyHost('https://other.example',read,pin,()=>{}),/unapproved host/);
+});
+
+test('the live door check passes for the shipped relay and fails for one that lets anything else through',async()=>{
+ const relay=(await import('../hosted-live/read_relay.js')).default,real=globalThis.fetch;let asked=[],leak={};
+ globalThis.fetch=async(u,o)=>{asked.push(o.method+' '+new URL(u).pathname);return new Response(JSON.stringify({league:{auction_kind:'email',franchises:{franchise:[{id:'0001',owner_name:'Private Person',email:'p@example.com'}]}}}),{status:200});};
+ const ask=async(method,url)=>{const r=await relay.fetch(new Request(url,{method}));return {status:leak[method]??r.status,url,headers:Object.fromEntries(r.headers),body:Buffer.from(await r.arrayBuffer())};};
+ try{
+  assert.equal(await verifyDoor(HOSTS[0],ask,()=>{}),DOOR.length);
+  assert.deepEqual(asked,['GET /api/mfl-export'],'only the read reached the league');
+  for(const m of ['POST','PUT','DELETE']){leak={[m]:200};await assert.rejects(()=>verifyDoor(HOSTS[0],ask,()=>{}),/live door/);}
+  leak={};await assert.rejects(()=>verifyDoor(HOSTS[0],async(m,u)=>({...await ask(m,u),body:Buffer.from('{"league":{"franchises":{"franchise":[{"email":"x"}]}}}')}),()=>{}),/live door/);
+  await assert.rejects(()=>verifyDoor('https://other.example',ask,()=>{}),/unapproved/);
+ }finally{globalThis.fetch=real;}
 });

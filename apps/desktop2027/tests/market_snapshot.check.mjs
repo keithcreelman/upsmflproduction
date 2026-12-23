@@ -34,15 +34,22 @@ test('market refuses overlap, duplicates, unknown status, conflicting weekly sco
  assert.throws(()=>checkedMarket(()=>Buffer.from('{}'),{}),/source digest mismatch/);
 });
 
-test('rostered Market scoring preserves missing coverage, explicit zero, and a scored zero week',async()=>{
- const {recordedMarketRosterRow}=await import('../src/components/standings/market_verified.js');
- const p={playerId:'2000',name:'Sample Roster Player'};
- const missing=recordedMarketRosterRow(p,undefined);
- assert.equal(missing.scoredWeeks,null);assert.equal(missing.recentWeeks,null);
- assert.equal(missing.ppg,null);assert.equal(missing.recentPPG,null);
- const empty=recordedMarketRosterRow(p,{scoredWeeks:0,ppg:null,weeks:[null,null,null,null]});
- assert.equal(empty.scoredWeeks,0);assert.equal(empty.recentWeeks,0);
- assert.equal(empty.recentPPG,null);
- const zero=recordedMarketRosterRow(p,{scoredWeeks:1,ppg:0,weeks:[null,null,null,0]});
- assert.equal(zero.recentWeeks,1);assert.equal(zero.recentPPG,0);
+test('Market views: score views need a recent score, a name search reaches everyone, and releases come from the move log',async()=>{
+ const {freeAgentView,recentReleases,marketResults}=await import('../src/components/standings/market_verified.js'),{playerIndex}=await import('../src/data/player_index.js');
+ const at=1797775200,day=86400,free=(playerId,name,position)=>({playerId,name,position,locked:true});
+ const line=(week,players)=>({week,franchiseId:'0001',points:0,players});
+ const snapshot={season:2026,throughWeek:14,snapshotDate:'2026-12-20',rosters:{rows:[{franchiseId:'0001',playerId:'1',name:'Rostered Player',position:'QB',nflTeam:'NEP',rosterStatus:'ROSTER'}]},
+  market:{rows:[free('2','Zero Kicker','PK'),free('3','Recent Backer','LB'),free('4','Early Receiver','WR'),free('5',null,null)]},
+  playerScores:{throughWeek:14,rows:[{playerId:'1',weeks:Array(14).fill(5)}],lineups:[line(2,[{playerId:'4',points:20,status:'starter'}]),line(13,[{playerId:'2',points:0,status:'starter'},{playerId:'3',points:8.5,status:'nonstarter'}])]},
+  transactions:{players:[],rows:[{at,kind:'freeAgent',franchiseId:'0002',partnerId:null,added:['p1'],removed:['p3'],amount:null,byCommissioner:false},{at:at-15*day,kind:'freeAgent',franchiseId:'0002',partnerId:null,added:[],removed:['p4'],amount:null,byCommissioner:false},
+   {at:at-16*day,kind:'blindBid',franchiseId:'0002',partnerId:null,added:['p4'],removed:[],amount:1000,byCommissioner:false},{at:at-17*day,kind:'trade',franchiseId:'0002',partnerId:'0001',added:['p1'],removed:[],amount:null,byCommissioner:false}]}};
+ const index=playerIndex(snapshot),ids=list=>list.map(p=>p.id);
+ assert.deepEqual(ids(freeAgentView(index,'recent')),['3','2'],'a scored zero stays in the list; a missing score does not');
+ assert.equal(index.byId.get('2').recentPPG,0);assert.equal(index.byId.get('5').recentPPG,null);assert.equal(index.byId.get('5').points,null);
+ assert.deepEqual(ids(freeAgentView(index,'linebackers')),['3']);assert.deepEqual(ids(freeAgentView(index,'kickers')),['2']);
+ assert.deepEqual(ids(freeAgentView(index,'every',{query:'early rec'})),['4']);assert.equal(freeAgentView(index,'every').length,4,'rostered players never appear');
+ assert.deepEqual(ids(freeAgentView(index,'watch',{watched:new Set(['5','1'])})),['5']);
+ const gone=recentReleases(index,snapshot.transactions);assert.deepEqual(gone.map(x=>x.player.id),['3'],'only the last 14 days');
+ assert.deepEqual(recentReleases(index,undefined),[]);
+ assert.deepEqual(marketResults(snapshot.transactions).map(r=>r.kind),['freeAgent','blindBid'],'trades and plain releases are not bid results');
 });

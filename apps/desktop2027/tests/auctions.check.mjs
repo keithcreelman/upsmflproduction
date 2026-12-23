@@ -27,3 +27,28 @@ test('sample nomination allowance, duplicate protection and complete tracker',()
  assert.equal(nominate(m,availableNominations(m)[0].key),false);
  assert.equal(franchiseTracker(m).length,12);
 });
+// ---------- with league data ----------
+import {auctionWins,totals,byTeam,byPosition,byDay,teamStanding} from '../src/components/auction/auction_model.js';
+const at=Date.parse('2026-07-27T03:30:00Z')/1000; // still July 26 in the league's time zone
+const log={players:[{playerId:'1',name:'One'},{playerId:'2',name:'Two'},{playerId:'3',name:'Three'}],rows:[
+ {at,kind:'freeAgentAuction',franchiseId:'0001',added:['p1'],removed:[],amount:5000},{at:at+86400,kind:'freeAgentAuction',franchiseId:'0001',added:['p2'],removed:[],amount:1000},
+ {at,kind:'expiredRookieAuction',franchiseId:'0002',added:['p3'],removed:[],amount:null},{at,kind:'trade',franchiseId:'0002',added:['p1'],removed:[],amount:null}]};
+const index={byId:new Map([['1',{id:'1',name:'One',pos:'QB',franchiseId:'0001'}],['2',{id:'2',name:'Two',pos:'RB',franchiseId:null}]])};
+test('auction results: only the chosen auction, totals by team, position and Eastern day',()=>{
+ const wins=auctionWins(log,index,'freeAgentAuction');
+ assert.deepEqual(wins.map(w=>[w.name,w.pos,w.amount]),[['One','QB',5000],['Two','RB',1000]]);
+ const t=totals(wins);assert.deepEqual([t.won,t.spent,t.average,t.top.name,t.low,t.atLow],[2,6000,3000,'One',1000,1]);
+ const teams=byTeam(wins,['0001','0002']);assert.deepEqual([teams[0].franchiseId,teams[0].won,teams[0].spent,teams[1].won],['0001',2,6000,0]);
+ assert.deepEqual(byPosition(wins,['QB','RB','WR']).map(r=>r.pos),['QB','RB']);
+ assert.deepEqual(byDay(wins).map(d=>[d.date,d.won]),[['2026-07-26',1],['2026-07-27',1]]);
+});
+test('auction results: one unknown bid makes the total unknown, never smaller',()=>{
+ const wins=auctionWins(log,index,'expiredRookieAuction');
+ assert.equal(wins[0].player,null);assert.equal(wins[0].name,'Three');
+ const t=totals([...wins,...auctionWins(log,index,'freeAgentAuction')]);
+ assert.equal(t.spent,null);assert.equal(t.average,null);assert.equal(t.top.amount,5000);
+});
+test('where a team stands: no contracts recorded means unknown, not zero players',()=>{
+ const s=teamStanding({season:2026,contracts:{rows:[],summaries:[]}},'0001');
+ assert.equal(s.signed,null);assert.equal(s.ending,null);assert.equal(s.next.room,null);
+});

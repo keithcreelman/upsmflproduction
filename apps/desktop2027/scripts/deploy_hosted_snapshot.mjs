@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {execFileSync,spawnSync} from 'node:child_process';
-import {assertPrivateCandidate,candidateHeaders,DATA_PATH,ARTICLES_PATH} from './lib/hosted_snapshot.mjs';
-import {sha256,digestOf,isAllowed,parseManifest} from './lib/dist_manifest.mjs';
+import {assertPrivateCandidate,candidateHeaders,isHostedAllowed,ROUTES_PATH,ROUTES_TEXT,DATA_PATH,ARTICLES_PATH} from './lib/hosted_snapshot.mjs';
+import {sha256,digestOf,parseManifest} from './lib/dist_manifest.mjs';
 import {reviewFiles,reviewMatches} from './lib/identity_review.mjs';
 import {privateDir,logPath,tokenDeclarationPath,PROJECT} from './lib/paths.mjs';
 import {parseLog,dropsOnDay,formatLine,MAX_DROPS_PER_UTC_DAY} from './lib/private_log.mjs';
@@ -42,12 +42,13 @@ export function inspect(dir,pin=PIN){
  if(sha256(manifest)!==pin.manifest)refuse('exact approved manifest differs');
  const rows=parseManifest(manifest.toString('utf8'));
  if(rows.length!==files.size-1||new Set(rows.map(r=>r.path)).size!==rows.length||rows.some(r=>r.path==='MANIFEST.sha256'||!files.has(r.path)||sha256(read(r.path))!==r.sha256))refuse('candidate files differ from approved manifest');
- if([...files.keys()].some(p=>!isAllowed(p,'full')&&!reviewFiles.includes(p))||!reviewMatches([...files.keys()],read))refuse('file or artwork allowlist');
+ if([...files.keys()].some(p=>!isHostedAllowed(p)&&!reviewFiles.includes(p))||!reviewMatches([...files.keys()],read))refuse('file or artwork allowlist');
  if(digestOf(rows)!==pin.digest||sha256(read(DATA_PATH))!==pin.snapshotSha256)refuse('content or data digest differs');
  if(pin.articlesSha256?sha256(read(ARTICLES_PATH))!==pin.articlesSha256:files.has(ARTICLES_PATH)&&!/CENTER_ARTICLES = null;\s*$/.test(read(ARTICLES_PATH).toString()))refuse('UPS Center issues differ from the approved ones');
  if(read('_headers').toString()!==candidateHeaders())refuse('security headers differ');
+ if(read(ROUTES_PATH).toString()!==ROUTES_TEXT)refuse('the relay must answer /live/ only');
  const stamp=JSON.parse(read('build.json').toString());
- if(['commit','buildId','digest','snapshotSha256','sourceDate'].some(k=>stamp[k]!==pin[k])||stamp.kind!=='snapshot-candidate'||stamp.tier!=='hosted-snapshot-candidate'||stamp.network!=='none'||stamp.artwork!=='review'||stamp.tests?.pass!==pin.pass||stamp.tests?.fail!==0||stamp.tests?.skipped!==0||stamp.tests?.browser!==true)refuse('build stamp differs');
+ if(['commit','buildId','digest','snapshotSha256','sourceDate'].some(k=>stamp[k]!==pin[k])||stamp.kind!=='snapshot-candidate'||stamp.tier!=='hosted-snapshot-candidate'||stamp.network!=='read-only'||stamp.artwork!=='review'||stamp.tests?.pass!==pin.pass||stamp.tests?.fail!==0||stamp.tests?.skipped!==0||stamp.tests?.browser!==true)refuse('build stamp differs');
  return files.size;
 }
 export function parseArgs(args){
@@ -64,7 +65,7 @@ export async function anonymous(addresses,check=checkLoggedOut){
  }
  return ok;
 }
-export function command(dir){return ['--no-install','wrangler','pages','deploy',dir,'--project-name',PROJECT,'--branch','main','--commit-hash',PIN.commit,'--commit-message',PIN.buildId];}
+export function command(dir){return ['--no-install','wrangler','pages','deploy',dir,'--project-name',PROJECT,'--branch','main','--commit-hash',PIN.commit,'--commit-message',PIN.buildId,'--no-bundle'];}
 // The same first read wrangler makes. A refused token or wrong account stops here, before the one attempt is recorded and before any upload.
 export async function tokenWorks(env,get=fetch){
  const r=await get('https://api.cloudflare.com/client/v4/accounts/'+env.CLOUDFLARE_ACCOUNT_ID+'/pages/projects/'+PROJECT,{method:'GET',redirect:'error',headers:{Authorization:'Bearer '+env.CLOUDFLARE_API_TOKEN}});

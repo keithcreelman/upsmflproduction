@@ -32,3 +32,41 @@ test('search allowlist contains only public help guidance',()=>{
  assert.ok(publicHelpIndex().every(r=>r.href.startsWith('#/rules-help?topic=')));
  assert.ok(publicHelpIndex().every(r=>!Object.hasOwn(r,'owner')&&!Object.hasOwn(r,'bid')));
 });
+// ---------- the rulebook ----------
+import fs from 'node:fs';
+import {RULEBOOK} from '../src/data/rulebook.js';
+import {buildRulebook,rulebookModule,american,proposalText,LEAVE_OUT,NOT_FOR_THE_PAGE,RULES_FILE,MODULE_FILE} from '../scripts/lib/rulebook_snapshot.mjs';
+import {searchRules,helpPlace,MOVED} from '../src/components/rules/rulebook.js';
+import {storedNames,dataSources} from '../src/screens/others.js';
+const source=JSON.parse(fs.readFileSync(RULES_FILE,'utf8')),strings=v=>typeof v==='string'?[v]:v&&typeof v==='object'?Object.values(v).flatMap(strings):[];
+test('the rulebook is exactly what the league rules file generates',()=>{
+ assert.equal(fs.readFileSync(MODULE_FILE,'utf8'),rulebookModule(buildRulebook(source)));
+});
+test('every rule line shown is in the league rules word for word, apart from American spelling',()=>{
+ const known=new Set(strings(source.topics).map(american));
+ for(const t of RULEBOOK.topics)for(const x of [t.summary,...t.today,...t.gotchas,...t.history,...strings(t.table)])assert.ok(known.has(x),t.id+': '+x);
+});
+test('the rulebook names no owner and holds no working notes, and a changed source stops the build',()=>{
+ for(const x of strings(RULEBOOK)){assert.doesNotMatch(x,NOT_FOR_THE_PAGE);assert.doesNotMatch(x,/keith|creelman/i);}
+ assert.ok(LEAVE_OUT.length>0);
+ const gone=structuredClone(source);gone.topics.find(t=>t.key==='acquiring').gotchas=[];gone.topics.find(t=>t.key==='acquiring').today=[];
+ assert.throws(()=>buildRulebook(gone));
+ const leak=structuredClone(source);leak.topics[0].today.push('Fixed in #1234.');
+ assert.throws(()=>buildRulebook(leak));
+});
+test('rule search needs every word and puts title matches first; proposals keep their words',()=>{
+ assert.equal(searchRules('').length,RULEBOOK.topics.length);
+ assert.equal(searchRules('taxi squad')[0].topic.id,'taxi');
+ assert.equal(searchRules('zebra taxi').length,0);
+ assert.deepEqual(proposalText('<blockquote class="x"><b>The change</b><br>One two<br>three.<br>- A &amp; B</blockquote>'),[['h','The change'],['p','One two three.'],['li','A & B']]);
+});
+test('Rules & Help addresses: topics, tabs, old links and anything unknown',()=>{
+ assert.equal(helpPlace('#/rules-help/taxi').topic.id,'taxi');assert.equal(helpPlace('#/rules-help/glossary').tab,'Glossary');
+ assert.equal(helpPlace('#/rules-help?topic=trades').topic.id,'trades');assert.deepEqual(helpPlace('#/rules-help/nope'),helpPlace('#/rules-help'));
+ assert.ok(MOVED.every(([,,href])=>/^#\/[a-z-]+(\/[a-z-]+)?$/.test(href)));
+ assert.ok(RULEBOOK.questions.every(q=>RULEBOOK.topics.some(t=>t.id===q.topic)));
+});
+test('Settings names what is stored and counts what it can’t name; sources leave out what the build doesn’t have',()=>{
+ assert.deepEqual(storedNames(['prefs','watchlist.0001','watchlist.0002','zzz']),['Appearance choices','Watchlist','1 other setting']);
+ assert.deepEqual(dataSources({snapshotDate:'2026-12-22',throughWeek:14}).map(r=>r.what),['Standings, scores and player points','Rules']);
+});

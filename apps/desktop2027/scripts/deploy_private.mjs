@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { PROJECT, logPath, archiveDir, notesDir, authorizationPath, tokenDeclarationPath } from './lib/paths.mjs';
 import { reviewFiles, reviewMatches } from './lib/identity_review.mjs';
-import { sha256, digestOf, isStamped, isAllowed, parseManifest } from './lib/dist_manifest.mjs';
+import { sha256, digestOf, isStamped, isAllowed, parseManifest, CLICKABLE_LINKS } from './lib/dist_manifest.mjs';
 import { headersFileText, ROBOTS_TXT } from './lib/dist_config.mjs';
 import { assembleCss } from './lib/app_css.mjs';
 import { parseLog, formatLine, dropsOnDay, hasDeployedFull, MAX_DROPS_PER_UTC_DAY } from './lib/private_log.mjs';
@@ -219,7 +219,7 @@ export function evaluate(argv, ctx = {}) {
     for (const [name, re] of SECRET_PATTERNS) if (re.test(t)) hits.secret.push(`${f}: ${name}`);
     if (/\.js$/.test(f)) {
       for (const [name, re] of NETWORK_CODE_PATTERNS) if (re.test(t.replace(/^\s*\/\/.*$/gm, ''))) hits.network.push(`${f}: ${name}`);
-      for (const m of t.matchAll(EXTERNAL_URL)) hits.url.push(`${f}: ${m[0].slice(0, 60)}`);
+      for (const m of t.matchAll(EXTERNAL_URL)) if (!(CLICKABLE_LINKS[f] || []).includes(m[0])) hits.url.push(`${f}: ${m[0].slice(0, 60)}`);
     } else if (/\.(html|css)$/.test(f)) { if (HTML_EXTERNAL.test(t)) hits.url.push(`${f}: an outside address or @import`); for (const m of t.matchAll(EXTERNAL_URL)) hits.url.push(`${f}: ${m[0].slice(0, 60)}`); }
   }
   add('scan_secrets', !hits.secret.length, hits.secret.length ? `A secret pattern is in the files: ${hits.secret.slice(0, 4).join('; ')}` : 'no secret pattern');

@@ -4,6 +4,8 @@ import {execFileSync} from 'node:child_process';
 import {SOURCE} from './standings_snapshot.mjs';
 import {ROSTER_SOURCE,reconcileRosters} from './rosters_snapshot.mjs';
 import {PINS} from './source_pins.mjs';
+import {parseTeamRows,etDate} from '../../src/data/cap_adjustments.js';
+import {parseContract as readContract,wholeDollars as int} from '../../src/data/contract_text.js';
 const pin=name=>({commit:SOURCE.commit,path:SOURCE.folder+'/'+name+'.json',sha256:PINS.digests[name]});
 export const CONTRACT_SOURCES=Object.freeze({
  rosters:ROSTER_SOURCE.roster,assets:ROSTER_SOURCE.assets,
@@ -12,32 +14,7 @@ export const CONTRACT_SOURCES=Object.freeze({
  leagueStandings:pin('leagueStandings')
 });
 const fail=why=>{throw Error('Contract snapshot refused: '+why);};
-const int=v=>{if(!/^\d+$/.test(String(v))||!Number.isSafeInteger(Number(v)))fail('invalid amount');return Number(v);};
-const k=v=>{if(!/^\d+(?:\.\d{1,3})?$/.test(v))fail('invalid contract money');return Math.round(Number(v)*1000);};
-const codes=new Set('Rookie-Draft Vet-Ext2-FL Vet-WW-BL Vet-Ext1-FL Vet-Ext1 Vet-FAA-FL Vet-FAA Vet-WW Vet-ERA Rookie-WW Vet-MYM Vet-Ext1-BL Vet-Ext2-BL Vet-Ext2 Vet-FAA-BL Tag Rookie-FAA Rookie-MYM Vet-ERA-BL'.split(' '));
-export function parseContract(p){
- const salary=int(p.salary),remainingYears=int(p.contractYear),info=p.contractInfo;
- if(typeof info!=='string'||!codes.has(p.contractStatus))fail('unknown contract status or missing info');
- const parts=info.split('|').map(s=>s.trim());
- const get=(re)=>{const found=parts.filter(s=>re.test(s));if(found.length!==1)fail('missing or duplicate contract field');return found[0].match(re);};
- const term=Number(get(/^CL\s+([123])$/i)[1]);
- const tcv=k(get(/^TCV\s+(\d+(?:\.\d+)?)K?$/i)[1]);
- const aavSegments=get(/^AAV\s+(\d+(?:\.\d+)?K?(?:,\s*\d+(?:\.\d+)?K?)*)$/i)[1].split(',').map(v=>k(v.trim().replace(/K$/i,'')));
- if(remainingYears<1||remainingYears>term)fail('remaining years exceed term');
- const schedule=[...info.matchAll(/\bY([123])\s*[-:]\s*(\d+(?:\.\d+)?)\s*K?/gi)];
- let values;
- if(schedule.length){
-  if(schedule.length!==term||schedule.some((m,i)=>Number(m[1])!==i+1))fail('invalid explicit schedule');
-  values=schedule.map(m=>k(m[2]));
- }else if(term===1){values=[salary];}else fail('missing multiyear schedule');
- if(values.reduce((a,b)=>a+b,0)!==tcv||values[term-remainingYears]!==salary)fail('schedule disagrees with recorded salary or total');
- const g=parts.filter(s=>/^GTD:/i.test(s));
- const guarantees=g.map(v=>v.match(/^GTD:\s*(\d+(?:\.\d+)?)(K?)$/i));
- const guarantee=g.length===1?guarantees[0]:null;
- if(guarantees.some(v=>!v))fail('invalid guarantee');
- return {currentSalary:salary,remainingYears,term,contractStatus:p.contractStatus,tcv,aavSegments,recordedGuarantee:guarantee?(guarantee[2]?k(guarantee[1]):int(guarantee[1])):null,
-  guaranteeAmbiguous:g.length>1,explicitSchedule:!!schedule.length,salarySchedule:Array.from({length:3},(_,i)=>i<remainingYears?values[term-remainingYears+i]:null),endSeason:SOURCE.season+remainingYears-1};
-}
+export const parseContract=p=>readContract(p,SOURCE.season);
 export function reconcileContracts(raw,snapshot){
  const directory=reconcileRosters(raw.rosters,raw.assets);
  if(snapshot.rosters.rows.length!==directory.rows.length||directory.rows.some((p,i)=>JSON.stringify(p)!==JSON.stringify(snapshot.rosters.rows[i])))fail('roster projection disagreement');
@@ -74,4 +51,29 @@ export function checkedContracts(read,snapshot){
 }
 export function readTrackedContracts(cwd,snapshot){
  return checkedContracts(p=>execFileSync('git',['show',p.commit+':'+p.path],{cwd,maxBuffer:8*1024*1024,stdio:['ignore','pipe','pipe']}),snapshot);
+}
+
+/**
+ * MFL's salary adjustments for one season, team by team: {season,snapshotDate,teams:[{franchiseId,total,items}]}. raw: the salaryAdjustments export.
+ * names: playerId -> name. The entry's own text never leaves this function, because it can hold ids and names; only the parts the page shows do.
+ * Refuses unless every row belongs to a known team and every team's entries add up to MFL's salary total less its salaries.
+ */
+export function reconcileAdjustments(raw,contracts,names=new Map()){
+ const list=raw?.salaryAdjustments?.salaryAdjustment,season=contracts.season,known=new Set(contracts.summaries.map(s=>s.franchiseId));
+ if(!list)fail('salary adjustments missing');
+ const all=[].concat(list),byTeam=new Map([...known].map(id=>[id,[]]));
+ for(const r of all){
+  if(!known.has(r?.franchise_id))fail('adjustment for an unknown franchise');
+  const posted=etDate(r.timestamp);
+  if(!posted||!/^-?\d+$/.test(r.amount??''))fail('invalid adjustment');
+  byTeam.get(r.franchise_id).push({amount:r.amount,franchise_id:r.franchise_id,explanation:r.description,posted:r.timestamp});
+ }
+ const teams=contracts.summaries.map(s=>{
+  const own=status=>s.subtotals.find(x=>x.status===status).amounts[0],expected=s.reportedSalary-own('ROSTER')-own('INJURED_RESERVE')*contracts.irPercent/100;
+  const parsed=parseTeamRows(byTeam.get(s.franchiseId),{fid:s.franchiseId,season,total:expected,resolveName:id=>names.get(id)??null});
+  if(parsed.unverified||parsed.duplicates||!parsed.reconciled||parsed.total!==expected)fail('adjustments do not add up to the reported salary');
+  const items=parsed.items.map(({category,amount,playerId,playerName,posted,cutDate,detail})=>({category,amount,playerId,playerName:playerName?.replace(/^([^,]+), (.+)$/,'$2 $1')??null,posted:posted??null,cutDate,detail}));
+  return {franchiseId:s.franchiseId,total:parsed.total,items};
+ });
+ return {season,snapshotDate:contracts.snapshotDate,teams};
 }

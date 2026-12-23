@@ -7,6 +7,9 @@ import {FranchiseCell} from '../components/cell/cell.js';
 import {Money} from '../components/money/money.js';
 import {openDialog} from '../components/dialog/dialog.js';
 import {dateTimeLabel} from '../format/index.js';
+import {LEAGUE as LOCAL_STANDINGS} from '../data/league_now.js';
+import {LeagueHelp} from '../components/rules/rulebook.js';
+import {PageHead} from '../components/kit/kit.js';
 import {SIM_FRANCHISES,franchiseById} from '../data/sim_franchises.js';
 import {COMMISSIONER_SECTIONS,ACCESS_REASONS,RULE_TOPICS,rookieRuleExample,commissionerActive,startCommissioner,stopCommissioner,commissionerItems,openFranchiseSample,excuseSample,ownerAccessHistory,commissionerHistory} from '../data/sim_utilities.js';
 const link=(label,route)=>h('a',{class:'ulink',href:'#/'+route},label);
@@ -16,6 +19,7 @@ const helpTabs=['Rulebook','Proposals and changes','Where did everything go?','G
 const subnav=(labels,active,fn,name)=>h('div',{class:'research-presets',role:'group','aria-label':name},labels.map(v=>h('button',{type:'button',class:'ubtn sm','aria-pressed':String(v===active),on:{click:()=>fn(v)}},v)));
 const mappings=[['Roster Workbench','Front Office','front-office'],['My Team','Front Office','front-office'],['Contract actions','Front Office','front-office'],['Auction War Room franchise research','Auctions › Prepare','auctions'],['Auction War Room live monitoring','Commissioner rehearsal › Seasonal events','commissioner'],['Player research','Players','players'],['Matchups and lineup','Game Day','game-day'],['Reports','League › History','league'],['Published issues','UPS Center','ups-center'],['Rulebook and proposals','Rules & Help','rules-help']];
 export const rulesHelpScreen=defineScreen({id:'rules-help',title:'Rules & Help',destination:null,tier: 'simulated',render:ctx=>{
+ if(LOCAL_STANDINGS)return LeagueHelp(ctx);
  let tab='Rulebook',topic=RULE_TOPICS.find(t=>t.id===new URLSearchParams(location.hash.split('?')[1]||'').get('topic'))||RULE_TOPICS[0],q='';
  const heading=h('h2',{id:'help-heading',tabindex:'-1'}),panel=h('section',{class:'fo-panel','aria-labelledby':'help-heading'});
  function redraw(){draw();heading.focus();}
@@ -37,9 +41,17 @@ export const rulesHelpScreen=defineScreen({id:'rules-help',title:'Rules & Help',
  return h('div',{class:'pg research-page ut-page'},PageTitle('Rules & Help','Design guidance · Sample'),panel);
 }});
 function auditTable(rows,caption){return rows.length?DataTable({caption,rows,columns:[{key:'time',label:'Time',render:r=>dateTimeLabel(r.time)},{key:'actor',label:'Actor (simulated)',render:r=>team(r.actor)},{key:'target',label:'Franchise',render:r=>team(r.target)},{key:'action',label:'Access or action',id0:true},{key:'reason',label:'Reason'}]}):Note('No sample access records for this view.');}
-export const privacyScreen=defineScreen({id:'settings-privacy',title:'Privacy and data',destination:null,tier: 'simulated',render:({franchise})=>h('div',{class:'pg research-page ut-page'},PageTitle('Privacy and data',franchise.name+' · Sample'),link('Back to Settings','settings'),h('div',{class:'ut-split ut-privacy-layout'},h('section',{class:'ut-privacy-main'},h('h2',null,'Privacy protections'),DataTable({caption:'Privacy protections and evidence',rows:['Permission-aware search','Private bid protection','Private notes and watchlists','Read-only commissioner viewing','Access history','Session recovery'].map(name=>({name,status:'Designed · not verified'})),columns:[{key:'name',label:'Protection',id0:true},{key:'status',label:'Evidence'}]}),h('h2',null,'Access history'),Note('Only this selected sample franchise’s entries are listed. Records are in-memory rehearsal events, not a secure or persistent audit log.'),auditTable(ownerAccessHistory(franchise.id),'My sample access history')),h('aside',{class:'ut-context'},h('h2',null,'On this device'),Note('Preferences and reports are kept in this browser. UI event capture excludes typed values. The simulation does not authenticate owners or prove server-side privacy.'),link('About this build','build'))))});
+/** What this browser keeps and what the site never shows, in plain words. */
+const leaguePrivacy=()=>h('div',{class:'pg research-page ut-page'},PageHead({title:'Privacy and data',right:link('Back to Settings','settings')}),h('div',{class:'ut-rule'},
+ h('section',null,h('h2',null,'Kept in this browser'),h('p',null,'Your appearance choices, watchlist, Home layout and saved reports stay in this browser. Clearing the browser removes them, and they don’t follow you to another device.')),
+ h('section',null,h('h2',null,'Not shown to anyone'),h('p',null,'Pending and losing blind bids, trade notes and private messages aren’t on this site. Only moves MFL has already recorded are listed.')),
+ h('section',null,h('h2',null,'Viewing another team'),h('p',null,'Choosing another team only changes which team the pages are about. It isn’t a sign-in and it can’t change anything in the league.')),
+ h('section',null,h('h2',null,'Reports'),h('p',null,'Report an issue saves your note in this browser. Nothing is sent until you copy or export it yourself.')),
+ h('p',null,link('About this data','build'))));
+export const privacyScreen=defineScreen({id:'settings-privacy',title:'Privacy and data',destination:null,tier: 'simulated',render:({franchise})=>LOCAL_STANDINGS?leaguePrivacy():h('div',{class:'pg research-page ut-page'},PageTitle('Privacy and data',franchise.name+' · Sample'),link('Back to Settings','settings'),h('div',{class:'ut-split ut-privacy-layout'},h('section',{class:'ut-privacy-main'},h('h2',null,'Privacy protections'),DataTable({caption:'Privacy protections and evidence',rows:['Permission-aware search','Private bid protection','Private notes and watchlists','Read-only commissioner viewing','Access history','Session recovery'].map(name=>({name,status:'Designed · not verified'})),columns:[{key:'name',label:'Protection',id0:true},{key:'status',label:'Evidence'}]}),h('h2',null,'Access history'),Note('Only this selected sample franchise’s entries are listed. Records are in-memory rehearsal events, not a secure or persistent audit log.'),auditTable(ownerAccessHistory(franchise.id),'My sample access history')),h('aside',{class:'ut-context'},h('h2',null,'On this device'),Note('Preferences and reports are kept in this browser. UI event capture excludes typed values. The simulation does not authenticate owners or prove server-side privacy.'),link('About this build','build'))))});
 const cmViews=new Map();
 export const commissionerScreen=defineScreen({id:'commissioner',title:'Commissioner rehearsal',destination:null,tier: 'simulated',render:ctx=>{
+ if(LOCAL_STANDINGS)return h('div',{class:'pg research-page ut-page'},PageHead({title:'Commissioner tools'}),Note('Commissioner tools aren’t on this site yet. Keep using the current site for them.'),h('p',null,link('Go to Home','home')));
  const actor=ctx.franchise.id;
  const heading=h('h2',{id:'cm-heading',tabindex:'-1'}),panel=h('section',{class:'fo-panel','aria-labelledby':'cm-heading'}),rail=h('nav',{class:'ut-rail','aria-label':'Commissioner sections'});
  let section=cmViews.get(actor)||'Overview',view=null,msg='';

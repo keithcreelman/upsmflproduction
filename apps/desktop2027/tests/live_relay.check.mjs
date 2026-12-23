@@ -1,0 +1,94 @@
+// The private site's read-only relay, against made-up league answers. Every upstream request goes to a stand-in in this file; none leaves it.
+import test, { beforeEach, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { APP } from './lib/files.mjs';
+import relayModule, * as everything from '../hosted-live/read_relay.js';
+import { LIVE_CONFIG } from '../src/live/config.js';
+import { createConnect, SIGN_IN_HEADER } from '../src/live/connect.js';
+import { createPhone } from '../src/live/phone.js';
+
+const SERVER = /^const LEAGUE_SERVER = '([^']+)';$/m.exec(fs.readFileSync(path.join(APP, 'hosted-live/read_relay.js'), 'utf8'))[1]; const SITE = 'https://private.example'; const SECRET = 'made+up/value==';
+const real = { ask: globalThis.fetch, log: {} }; let asked = []; let next; const spoken = [];
+const json = (body, init = {}) => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' }, ...init });
+beforeEach(() => {
+  asked = []; next = () => json({ ok: true }); spoken.length = 0;
+  globalThis.fetch = async (url, init) => { asked.push({ url: new URL(url), init }); return next(url, init); };
+  for (const k of ['log', 'info', 'warn', 'error', 'debug']) { real.log[k] = console[k]; console[k] = (...a) => spoken.push(a.join(' ')); }
+});
+afterEach(() => { globalThis.fetch = real.ask; Object.assign(console, real.log); });
+const call = (at, init = {}) => relayModule.fetch(new Request(`${SITE}${at}`, init));
+const refused = async (at, init, status, why) => { const n = asked.length; const r = await call(at, init); assert.equal(r.status, status, `${init?.method || 'GET'} ${at}: ${r.status}`); if (why) assert.equal(r.headers.get('x-relay-refused'), why, at); assert.equal(asked.length, n, `${at} reached the league server`); return r; };
+
+const READS = ['/api/current-lineup-week?YEAR=2026', '/api/lineup-matchups?YEAR=2026&W=15', '/api/player-status?season=2026&L=74598', '/api/league-events?season=2026&from=all', '/api/standings?year=2026', '/api/franchise-assets?L=74598&YEAR=2026&fid=0001', '/api/player-weekly-box?season=2026&mfl_id=12345&L=74598', '/api/hot-cold?YEAR=2026'];
+const TYPES = ['league', 'rosters', 'salaryAdjustments', 'players', 'weeklyResults', 'playerScores', 'projectedScores', 'liveScoring', 'schedule', 'nflSchedule', 'nflByeWeeks', 'leagueStandings', 'playoffBrackets', 'playoffBracket', 'transactions', 'futureDraftPicks', 'freeAgents'];
+const WRITES = ['/api/submit-lineup', '/roster-workbench/action', '/api/trades/proposals', '/api/trades/proposals/action', '/api/trades/compliance-preview', '/api/trades/3way', '/api/trades/3way/cancel', '/api/trades/3way/recheck', '/api/trades/3way/respond', '/api/waivers/bbid-plan', '/api/waivers/fcfs', '/commish-contract-update', '/offer-mym', '/api/contracts/extension', '/api/contracts/mym'];
+const LEFT_OUT = ['/roster-workbench', '/api/cap-penalty/preview', '/api/waivers/availability', '/api/waivers/state', '/api/cap-adjustments/next-season', '/api/contracts/extension-options', '/api/contracts/extension-status', '/api/contracts/mym-options', '/api/contracts/mym-status', '/api/contracts/usage', '/admin/contract-submissions', '/admin/import-rosters', '/api/player-seasons', '/', '/api', '/api/mfl-import'];
+
+test('the relay offers one thing, a request handler, and reaches one server', () => {
+  assert.deepEqual(Object.keys(everything), ['default']); assert.deepEqual(Object.keys(relayModule), ['fetch']);
+  const text = fs.readFileSync(path.join(APP, 'hosted-live/read_relay.js'), 'utf8');
+  assert.doesNotMatch(text, /^\s*import\b|\benv\b|console\.|caches|POST|PUT|DELETE|PATCH/m); assert.equal(new URL(SERVER).origin, SERVER); assert.ok(!('workerBase' in LIVE_CONFIG), 'the page never learns the league server’s address'); assert.deepEqual([...new Set(text.match(/https?:\/\/[^'"`\s]+/g))], [SERVER]);
+});
+test('every listed read goes to the one league server, league and season, as a plain GET', async () => {
+  for (const at of [...READS, ...TYPES.map((t) => `/api/mfl-export?TYPE=${t}&L=74598&YEAR=2026&JSON=1`)]) {
+    asked = []; const r = await call(`/live${at}`); assert.equal(r.status, 200, at); assert.equal(asked.length, 1); const { url, init } = asked[0];
+    assert.equal(url.origin, SERVER); assert.equal(url.pathname, at.split('?')[0]); assert.equal(url.searchParams.get('L'), '74598'); assert.equal(init.method, 'GET'); assert.equal(init.redirect, 'manual'); assert.equal(init.body, undefined); assert.deepEqual(Object.keys(init.headers), ['accept']);
+    assert.match(r.headers.get('cache-control'), /no-store/); assert.equal(r.headers.get('x-content-type-options'), 'nosniff'); assert.match(r.headers.get('x-robots-tag'), /noindex/); assert.match(r.headers.get('content-type'), /application\/json/);
+  }
+});
+test('every send the phone app has is refused, however it is asked, before the league server hears of it', async () => {
+  const source = fs.readFileSync(path.join(APP, 'src/live/phone/submit.js'), 'utf8'); const posts = [...source.matchAll(/\bpost\(cfg, "([^"]+)"/g)].map((m) => m[1]); assert.equal(posts.length, 11); for (const p of posts) assert.ok(WRITES.includes(p), `${p} isn’t in this test's list`);
+  for (const at of WRITES) for (const method of ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'HEAD']) for (const headers of [{}, { [SIGN_IN_HEADER]: encodeURIComponent(SECRET) }]) {
+    const body = ['GET', 'HEAD'].includes(method) ? undefined : '{"L":"74598"}';
+    await refused(`/live${at}?L=74598&YEAR=2026`, { method, headers, body }, method === 'GET' ? 403 : 405, method === 'GET' ? 'not_offered' : 'read_only');
+  }
+  for (const at of READS) await refused(`/live${at}`, { method: 'POST', body: '{}' }, 405, 'read_only');
+  // a header asking for another method changes nothing: the league server still gets a plain GET without it
+  await call(`/live${READS[0]}`, { headers: { 'x-http-method-override': 'POST' } }); assert.equal(asked.length, 1); assert.equal(asked[0].init.method, 'GET'); assert.deepEqual(Object.keys(asked[0].init.headers), ['accept']);
+});
+test('reads left out for a side effect, and look-alike addresses, are refused', async () => {
+  for (const at of LEFT_OUT) await refused(`/live${at}?L=74598`, {}, 403, 'not_offered');
+  for (const at of ['/api/me', '/livex/api/me', '/live//api/standings?year=2026', '/live/api/standings/?year=2026', '/live/API/standings?year=2026', '/live/api%2Fstandings?year=2026', '/live/api/standings/../submit-lineup', '/live/https://other.example/', '/live/__proto__', '/live/constructor']) await refused(at, {}, 403, 'not_offered');
+});
+test('another league, season, type, field or a doubled field is refused', async () => {
+  const x = '/live/api/mfl-export?YEAR=2026&JSON=1';
+  for (const at of [`${x}&TYPE=league&L=25625`, '/live/api/mfl-export?TYPE=league&YEAR=2025', `${x}&TYPE=league&W=1`, `${x}&TYPE=weeklyResults&W=99`, `${x}&TYPE=rosters&FRANCHISE=0013`, `${x}&TYPE=league&APIKEY=x`, `${x}&TYPE=league&HOST=other.example`, `${x}&TYPE=rosters&TYPE=rosters`, `${x}&TYPE=league&L=74598&L=1`, '/live/api/franchise-assets?YEAR=2026', '/live/api/standings?year=2026&F=0001']) await refused(at, {}, 403);
+  for (const type of ['import', 'salaries', 'myfranchise', 'pendingWaivers', 'messageBoard', 'LEAGUE', 'constructor', '__proto__', '']) await refused(`${x}&TYPE=${type}`, {}, 403, 'not_offered');
+  await refused('/live/api/me?franchise_id=0001', { headers: { [SIGN_IN_HEADER]: 'x' } }, 403, 'field_not_allowed');
+});
+test('the sign-in: header only, own reads only, never in an answer, a log or anywhere it wasn’t wanted', async () => {
+  const held = { [SIGN_IN_HEADER]: encodeURIComponent(SECRET) };
+  for (const at of ['/live/api/me?L=74598', '/live/api/waivers/pending?L=74598&YEAR=2026']) {
+    asked = []; const r = await call(at, { headers: { ...held, cookie: 'CF_Authorization=door; other=1', authorization: 'Bearer x', 'cf-access-jwt-assertion': 'door' } }); assert.equal(r.status, 200);
+    assert.equal(asked[0].url.searchParams.get('MFL_USER_ID'), SECRET); assert.deepEqual(Object.keys(asked[0].init.headers), ['accept']); assert.match(r.headers.get('cache-control'), /private, no-store/);
+    await refused(at, {}, 401, 'signed_out'); await refused(at, { headers: { [SIGN_IN_HEADER]: '%0d%0aX' } }, 403, 'sign_in_unreadable'); await refused(at, { headers: { [SIGN_IN_HEADER]: 'a'.repeat(513) } }, 403, 'sign_in_unreadable');
+    for (const name of ['MFL_USER_ID', 'mfl_user_id']) { const said = await refused(`${at}&${name}=${encodeURIComponent(SECRET)}`, {}, 400, 'sign_in_in_address'); assert.doesNotMatch(await said.text(), /made/); }
+  }
+  for (const at of READS) await refused(`/live${at}`, { headers: held }, 403, 'sign_in_not_wanted');
+  for (const echo of [{ you: SECRET }, { you: `x${encodeURIComponent(SECRET)}y` }]) { next = () => json(echo); const r = await call('/live/api/me?L=74598', { headers: held }); assert.equal(r.status, 502); assert.doesNotMatch(await r.text(), /made/); }
+  next = () => { throw new Error(`failed at ${SECRET}`); }; const r = await call('/live/api/me?L=74598', { headers: held }); assert.equal(r.status, 504); assert.doesNotMatch(await r.text(), /made|failed at/); assert.deepEqual(spoken, []);
+});
+test('another site’s page cannot use it', async () => {
+  for (const headers of [{ 'sec-fetch-site': 'cross-site' }, { 'sec-fetch-site': 'same-site' }, { 'sec-fetch-site': 'none' }, { origin: 'https://other.example' }, { origin: 'null' }]) await refused(`/live${READS[4]}`, { headers }, 403, 'other_site');
+  assert.equal((await call(`/live${READS[4]}`, { headers: { 'sec-fetch-site': 'same-origin' } })).status, 200); assert.equal((await call(`/live${READS[4]}`)).headers.get('access-control-allow-origin'), null);
+});
+test('a redirect, a fault, a page of HTML, too much, or no answer never passes for data', async () => {
+  const at = `/live${READS[4]}`;
+  for (const [answer, status] of [[() => new Response(null, { status: 302, headers: { location: 'https://other.example/' } }), 502], [() => json({ error: 'stack' }, { status: 500 }), 502], [() => new Response('<html>sign in</html>'), 502], [() => new Response('x', { headers: { 'content-length': '99999999' } }), 502], [() => new Response(new Uint8Array(9 * 1024 * 1024)), 502], [() => { throw new Error('down'); }, 504]]) {
+    asked = []; next = answer; const r = await call(at); assert.equal(r.status, status); assert.equal(asked.length, 1); assert.deepEqual(Object.keys(await r.json()).sort(), ['ok', 'relay']);
+  }
+});
+test('cookies and people’s details are taken out of an answer; league data is left as it was', async () => {
+  next = () => json({ league: { name: 'UPS', franchise: [{ id: '0001', name: 'Alpha', owner_name: 'Private Person', email: 'p@example.com', cell: '555', address: '1 Road', city: 'Town', state: 'ZZ', zip: '1', comments: 'hi' }], blank: null, zero: 0 } }, { headers: { 'set-cookie': 'a=b', 'content-type': 'application/json' } });
+  const r = await call('/live/api/mfl-export?TYPE=league&YEAR=2026'); assert.equal(r.headers.get('set-cookie'), null); assert.deepEqual(await r.json(), { league: { name: 'UPS', franchise: [{ id: '0001', name: 'Alpha' }], blank: null, zero: 0 } });
+  next = () => json({ trade_lock: { state: 'closed' } }); assert.deepEqual(await (await call('/live/api/league-events?season=2026')).json(), { trade_lock: { state: 'closed' } });   // not an address
+});
+test('page to relay, end to end: a read arrives, and the phone’s own sends reach nothing', async () => {
+  const connect = createConnect({ server: SITE, ask: (at, init) => call(at, { method: init.method, headers: init.headers }) });
+  const kept = new Map([['ups_mfl_user_id', SECRET]]); const env = { location: { href: `${SITE}/` }, history: { replaceState() {} }, crypto: globalThis.crypto, localStorage: { getItem: (k) => kept.get(k) ?? null, setItem() {}, removeItem() {} } };
+  const phone = createPhone({ env, config: { ...LIVE_CONFIG, workerBase: SITE }, connect }); next = (u) => json(new URL(u).pathname === '/api/me' ? { configured: true, franchise_id: '0001' } : { ok: true });
+  const me = await phone.U.submit.whoami(phone.cfg); assert.equal(asked.length, 1); assert.ok(JSON.stringify(me).includes('0001'));
+  asked = []; assert.equal((await phone.U.submit.lineup(phone.cfg, '0001', 15, ['1'])).state, 'refused'); await assert.rejects(connect(`${SITE}/api/submit-lineup`, { method: 'POST', body: '{}' })); assert.equal(asked.length, 0);
+});

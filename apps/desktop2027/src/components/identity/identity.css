@@ -2,6 +2,7 @@
 .u-ident { display: inline-flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box; border-radius: var(--ups-radius-control); }
 .u-ident img { width: 100%; height: 100%; object-fit: contain; } /* never filter, tint or mask artwork (T4) */
 .u-ident.u-init { padding: 0 var(--ups-space-2); min-width: var(--ups-identity-table-cell-min-width); }
+.u-ident.u-init.is-lime { color: var(--ups-color-text-on-brand); background: var(--ups-color-accent-brand); border-color: var(--ups-color-accent-brand-on-surface); }
 .u-ident-header-logo.u-init { width: auto; height: var(--ups-initials-header-logo-box); min-width: var(--ups-initials-header-logo-box); font-size: var(--ups-initials-header-logo-font); font-family: var(--ups-initials-header-logo-family); }
 .u-ident-account-mark.u-init { width: auto; height: var(--ups-initials-account-mark-box); min-width: var(--ups-initials-account-mark-box); font-size: var(--ups-initials-account-mark-font); font-family: var(--ups-initials-account-mark-family); }
 .u-ident-table-cell.u-init { width: auto; height: var(--ups-initials-table-cell-box); font-size: var(--ups-initials-table-cell-font); font-family: var(--ups-initials-table-cell-family); }

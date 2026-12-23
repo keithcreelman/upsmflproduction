@@ -1,21 +1,23 @@
-import {LOCAL_STANDINGS} from '../data/standings_local.js';
-import {VerifiedMarket} from '../components/standings/market_verified.js';
+import {PageHead,SectionTabs,sectionFrom,sectionHref} from '../components/kit/kit.js';
+import {LEAGUE as LOCAL_STANDINGS} from '../data/league_now.js';
+import {VerifiedMarket,MarketSummary,MarketBids,MarketTrades,MarketResults} from '../components/standings/market_verified.js';
 import {h} from '../lib/dom.js';
-import {defineScreen} from '../core/tier.js';
+import {defineScreen,TIERS} from '../core/tier.js';
 import {Page,PageTitle,Note} from './shared.js';
 import {DataTable} from '../components/table/table.js';
 import {Button} from '../components/controls/controls.js';
 import {PlayerCell,FranchiseCell} from '../components/cell/cell.js';
 import {Money,CapFigure} from '../components/money/money.js';
 import {openDialog} from '../components/dialog/dialog.js';
-import {dateTimeLabel,orNotAvailable,POSITIONS} from '../format/index.js';
+import {dateTimeLabel,orNotAvailable,POSITIONS,snapshotDateLabel} from '../format/index.js';
 import {franchiseById,SIM_FRANCHISES} from '../data/sim_franchises.js';
 import {sampleRoster,YEARS} from '../data/sim_roster.js';
 import {sampleWatchlist,openSamplePlayerProfile} from './players.js';
+import {capRoom} from '../data/cap_room.js';
 import {MARKET_STATES,MARKET_REASONS,MARKET_PRESETS,marketModel,filterMarket,validateSampleDraft} from '../data/sim_market.js';
 
-const sampleSections=['Free agents','My bids','Trade war room','Results'];
-const views=new Map(), drafts=new Map(), scenarioByFranchise=new Map();
+const sections=['Free agents','My bids','Trade war room','Results'];
+const drafts=new Map(), scenarioByFranchise=new Map();
 const fmt=v=>orNotAvailable(v,n=>n.toFixed(1));
 const money=value=>Money({value});
 const field=(label,id,options,change)=>h('label',{class:'fo-field',for:id},label,h('select',{id,class:'field',on:{change:e=>change(e.target.value)}},options.map(([v,t])=>h('option',{value:v},t))));
@@ -27,16 +29,26 @@ const period=(games,ppg)=>h('span',{class:'market-period'},h('span',{class:'mute
 const shortReason={'Bid':'Blind bids','Add':'First-come','Locked':'Recently released','Restricted':'Position limit','On a UPS roster':'Ownership only','May enter auction':'Not in pool','In auction pool':'Use Auctions','Not verified':'Server check needed'};
 const facts=entries=>h('dl',{class:'ukv'},entries.map(([k,v])=>[h('dt',null,k),h('dd',null,v)]));
 
+// With league data every section is real; the sample version below is only for a build without it. The two are never mixed on a page.
+function leagueMarket(franchise,snapshot){
+  const id=franchise.id,active=sectionFrom(sections);
+  const panel=h('section',{id:'market-panel',class:'fo-panel','aria-labelledby':'market-heading',dataset:{tier:TIERS.verified.id}});
+  const build={'Free agents':()=>VerifiedMarket(snapshot,id),'My bids':()=>MarketBids(snapshot,id),'Trade war room':()=>MarketTrades(snapshot,id),Results:()=>MarketResults(snapshot,id)};
+  panel.dataset.view=active;panel.append(h('h2',{id:'market-heading',tabindex:'-1',class:'market-subheading'},active),...build[active]());
+  const page=Page(PageHead({title:'Market',stamp:'Free agents and rosters '+snapshotDateLabel(snapshot.market.snapshotDate)+' · scores through Week '+snapshot.playerScores.throughWeek}),
+    SectionTabs({area:'market',label:'Market sections',sections,active}),MarketSummary(snapshot,id,capRoom({snapshot,franchiseId:id})),panel);
+  page.classList.add('research-page','market-page','market-real');return page;
+}
 export const marketScreen=defineScreen({id:'market',title:'Market',destination:'Market',tier: 'simulated',render:({franchise})=>{
-  const id=franchise.id,local=Boolean(LOCAL_STANDINGS?.market),sections=local?[...sampleSections,'Acquisition rehearsal']:sampleSections;
+  if(LOCAL_STANDINGS?.market&&LOCAL_STANDINGS.playerScores)return leagueMarket(franchise,LOCAL_STANDINGS);
+  const id=franchise.id;
   let window=scenarioByFranchise.get(id)||'blind',model=marketModel(id,window);
-  let active=sections.includes(views.get(id))?views.get(id):sections[0];
+  const active=sectionFrom(sections);
   if(!drafts.has(id))drafts.set(id,[]);
   const draft=drafts.get(id);
   const {watch,toggle}=sampleWatchlist(id,model.players);
   const panel=h('section',{id:'market-panel',class:'fo-panel','aria-labelledby':'market-heading'});
-  function navigate(section){active=section;views.set(id,section);buttons.forEach((b,i)=>sections[i]===active?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));draw();}
-  const buttons=sections.map(section=>h('button',{type:'button',class:'ubtn','aria-current':active===section?'page':null,on:{click:()=>navigate(section)}},section));
+  const navigate=section=>{location.hash=sectionHref('market',section);};
   const summary=h('div',{class:'market-summary','aria-label':'Sample Market context'});
   function drawSummary(){
     const s=model.home, m=s.market;
@@ -44,7 +56,7 @@ export const marketScreen=defineScreen({id:'market',title:'Market',destination:'
       h('div',null,h('p',{class:'market-summary-label'},'Cap room'),facts([['Current '+model.season,money(model.capRoom)],['Provisional '+s.cap.year,CapFigure({label:'',value:s.cap.room,year:s.cap.year,status:s.cap.status})],['Projected',money(model.projectedRoom)]])),
       h('div',null,h('p',{class:'market-summary-label'},'Active roster'),h('b',{class:'market-big'},m.roster.have+' of '+m.roster.max),h('p',{class:'muted cap'},'Add requires a replacement drop.')),
       h('div',null,h('p',{class:'market-summary-label'},'Window'),h('b',{class:'market-big'},window==='first-come'?'First-come · sample scenario':'Blind bids · next sample run'),h('p',{class:'muted cap'},window==='first-come'?'First-come add preview only':dateTimeLabel(model.nextRun))),
-      h('div',null,h('p',{class:'market-summary-label'},'Your bid groups'),h('b',{class:'market-big'},'1 submitted group'),h('span',{class:'state sample'},'Sample'),h('p',{class:'muted cap'},model.submitted.entries.length+' sample alternatives · private'),h('a',{href:'#/market',class:'ulink',on:{click:e=>{e.preventDefault();navigate('My bids');panel.querySelector('h2').focus();}}},'My bids →')));
+      h('div',null,h('p',{class:'market-summary-label'},'Your bid groups'),h('b',{class:'market-big'},'1 submitted group'),h('span',{class:'state sample'},'Sample'),h('p',{class:'muted cap'},model.submitted.entries.length+' sample alternatives · private'),h('a',{href:'#/market',class:'ulink',on:{click:e=>{e.preventDefault();navigate('My bids');}}},'My bids →')));
   }
   function preview(p,opener){
     const bid=p.state==='Bid';
@@ -57,7 +69,7 @@ export const marketScreen=defineScreen({id:'market',title:'Market',destination:'
       if(!check.canPrepare)return;
       const entry={key:p.key,amount:Number(amount.value),drop:Number(drop.querySelector('select').value)};
       const i=draft.findIndex(d=>d.key===p.key);if(i>=0)draft[i]=entry;else draft.push(entry);
-      dialog.close('saved');navigate('My bids');panel.querySelector('h2').focus();
+      dialog.close('saved');navigate('My bids');
     }});
     function update(){
       const result=validateSampleDraft({player:p,amount:Number(amount.value),drop:drop.querySelector('select').value,model});
@@ -127,7 +139,7 @@ export const marketScreen=defineScreen({id:'market',title:'Market',destination:'
     const plan=h('div',{class:'market-bid-plan'},h('h3',null,'Group 1 · Sample priority group'),status(model.submitted.status),entries(model.submitted.entries,false),
       Note('A sample submitted group is not an acquisition. At most one alternative wins.'),h('h3',null,'Group 2 · Draft'),h('span',{class:'state not-verified'},'Draft · not sent'),
       draft.length?entries(draft,true):Note('No alternatives prepared yet. Choose a sample Bid or Add in Free agents.'),
-      Button({label:'Add a sample player',onClick:()=>{navigate(local?'Acquisition rehearsal':'Free agents');panel.querySelector('h2').focus();}}));
+      Button({label:'Add a sample player',onClick:()=>{navigate('Free agents');}}));
     const outcome=h('div',{class:'market-outcomes'},h('h3',null,'Before you submit'),facts([['Nothing won',money(model.capRoom)],['Group 1 wins',money(model.projectedRoom)],['Draft group wins',money(model.projectedRoom)],['Both groups win',money(model.projectedRoom)],['Drop penalty',money(model.dropPenalty)]]),
       Note('The roster is full. Any winning group needs a replacement drop. Cross-group cap, roster and drop validation require the server. Unknown penalties never become zero.'),
       h('h3',null,'Checks'),h('p',null,status('Not verified'),' · Server eligibility and accounting unavailable'),Button({label:'Submit group',disabled:true}),Note('The commissioner cannot see pending bids in the approved design. This sample is scoped to the selected simulated franchise.'));
@@ -159,8 +171,8 @@ export const marketScreen=defineScreen({id:'market',title:'Market',destination:'
     return [Note('Completed example release events only. Private bid amounts and unsuccessful claims are withheld; no live result has been read.'),
       DataTable({caption:'Sample completed Market activity',columns:[{key:'name',label:'Player',id0:true,render:playerCell},{key:'from',label:'Franchise',render:p=>FranchiseCell({franchise:franchiseById(p.release.from)})},{key:'event',label:'Outcome',render:()=> 'Released'},{key:'time',label:'Sample run',render:p=>dateTimeLabel(p.release.when)}],rows:releases})];
   }
-  function draw(){summary.hidden=local&&active==='Free agents';panel.dataset.view=active;panel.replaceChildren(h('h2',{id:'market-heading',tabindex:'-1',class:active==='Free agents'?'market-subheading':null},active),...(local&&active==='Free agents'?[VerifiedMarket(LOCAL_STANDINGS)]:({'Free agents':freeAgents,'My bids':myBids,'Trade war room':trades,'Results':results,'Acquisition rehearsal':freeAgents}[active]())));}
+  function draw(){panel.dataset.view=active;panel.replaceChildren(h('h2',{id:'market-heading',tabindex:'-1',class:active==='Free agents'?'market-subheading':null},active),...({'Free agents':freeAgents,'My bids':myBids,'Trade war room':trades,'Results':results}[active]()));}
   drawSummary();draw();
-  const page=Page(PageTitle('Market','Free agents, waivers and trades'),h('nav',{class:'fo-nav','aria-label':'Market sections'},buttons),summary,panel);
+  const page=Page(PageTitle('Market','Free agents, waivers and trades'),SectionTabs({area:'market',label:'Market sections',sections,active}),summary,panel);
   page.classList.add('research-page','market-page');return page;
 }});

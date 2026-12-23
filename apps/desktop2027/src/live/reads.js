@@ -1,0 +1,214 @@
+// The league reads, each with one honest state:
+//   not_connected  no connection was supplied          loading      asked, nothing to show yet
+//   ready          read, and recent enough             stale        what is shown is older than its limit, or the last try to update it failed
+//   unavailable    the source has none of it           failed       asked, and no usable answer came back
+//   signed_out     only the signed-in owner may see it
+// These are exactly the READ states in src/components/kit/kit.js.
+// `readAt` is when the shown data was read (never when a refresh was tried). A value the source left out is null, never 0 and never an empty list.
+// Built on the phone app's loader and roster model; what leaves here is reduced to league data (no owner names, contacts or messages).
+const MIN = 60 * 1000;
+export const MAX_AGE = Object.freeze({ league: 5 * MIN, rosters: 5 * MIN, contracts: 5 * MIN, adjustments: 5 * MIN, nextSeason: 10 * MIN, schedule: 6 * 60 * MIN, scores: 5 * MIN,
+  liveScores: MIN, standings: 10 * MIN, players: 6 * 60 * MIN, transactions: 5 * MIN, injuries: 5 * MIN, games: 5 * MIN, myBids: 2 * MIN });
+const CORE = ['league', 'rosters', 'contracts', 'adjustments'];
+const WEEKLY = ['scores', 'liveScores', 'games'];
+export const READS = Object.freeze(Object.keys(MAX_AGE));
+
+const arr = (x) => (x == null ? [] : Array.isArray(x) ? x : [x]);
+const text = (x) => (x == null ? '' : String(x).trim());
+/** A number, or null when the source left it out or sent something that is not a number. Never 0 for "missing". */
+export const known = (x) => { if (x == null || typeof x === 'boolean' || text(x) === '') return null; const n = Number(x); return Number.isFinite(n) ? n : null; };
+const pad4 = (x) => { const s = text(x); return s ? `0000${s}`.slice(-4) : ''; };
+const PRIVATE = /owner|email|phone|address|user|discord|comment|message|note|password|cookie|token|login|real_?name/i;
+/** A copy without any field that could hold a person's details or words. */
+function plain(x) {
+  if (Array.isArray(x)) return x.map(plain);
+  if (!x || typeof x !== 'object') return x;
+  return Object.fromEntries(Object.entries(x).filter(([k]) => !PRIVATE.test(k)).map(([k, v]) => [k, plain(v)]));
+}
+function whyFailed(e) {
+  const m = text(e);
+  if (/^HTTP 401$|^signed out$/.test(m)) return { state: 'signed_out', why: 'Sign in to see this.' };
+  if (/^HTTP 40[34]$/.test(m)) return { state: 'unavailable', why: 'This isn’t available.' };
+  if (/timed out/i.test(m)) return { state: 'failed', why: 'The league took too long to answer. Try again.' };
+  if (/unexpected answer|JSON/i.test(m)) return { state: 'failed', why: 'The answer couldn’t be read. Try again.' };
+  if (/week unknown/i.test(m)) return { state: 'failed', why: 'This week couldn’t be confirmed.' };
+  return { state: 'failed', why: 'Couldn’t load this. Try again.' };
+}
+
+const MFL_STATUS = { active: 'ROSTER', ir: 'INJURED_RESERVE', taxi: 'TAXI_SQUAD' };
+/**
+ * The live contracts and adjustments in the shape capRoom() in src/data/cap_room.js takes, so live and built-in data get one cap answer from one place.
+ * calendar and day (from the page's own dates) are only for whether the limit binds today.
+ */
+export function capSnapshot({ contracts, adjustments, season, calendar, day }) {
+  if (!contracts) return null;
+  return { season, snapshotDate: day, calendar,
+    adjustments: adjustments ? { teams: adjustments.teams.filter((t) => t.total !== null).map((t) => ({ franchiseId: t.id, total: t.total })) } : undefined,
+    contracts: { rows: contracts.teams.flatMap((t) => (t.players || []).map((p) => ({ franchiseId: t.id, playerId: p.id, rosterStatus: MFL_STATUS[p.status], salary: p.salary, remainingYears: p.years, salarySchedule: p.byYear ? p.byYear.map((y) => y.amount) : null }))),
+      summaries: contracts.teams.map((t) => ({ franchiseId: t.id, capSetting: contracts.salaryCap, reportedSalary: t.salaryTotal })) } };
+}
+
+export function createReads({ phone, now = Date.now }) {
+  const U = phone.U; const loader = phone.loader;
+  const kept = new Map();     // key → { data, readAt, failed, loading, promise, gen }
+  const listeners = new Set();
+  const raw = { roster: null, league: null, model: null, week: null, weekly: null };   // for the actions, which use the phone's own rules on it
+  const key = (name, args) => (WEEKLY.includes(name) ? `${name}:${args.week ?? ''}` : name);
+  const tell = (name, args) => { const s = snapshot(name, args); for (const fn of listeners) fn(name, s, args); };
+
+  function snapshot(name, args = {}) {
+    if (!READS.includes(name)) throw new Error(`Unknown read: ${name}`);
+    const base = { name, data: null, readAt: null, why: '', updating: false };
+    if (!phone.connected) return Object.freeze({ ...base, state: 'not_connected', why: 'Not connected to the league.' });
+    let r = kept.get(key(name, args));
+    if (name === 'myBids' && r && r.who !== U.submit.token()) { kept.delete('myBids'); r = undefined; }   // one owner's bids are never shown to the next person on this browser
+    if (name === 'myBids' && !U.submit.token()) return Object.freeze({ ...base, state: 'signed_out', why: 'Sign in to see this.' });
+    if (!r) return Object.freeze({ ...base, state: 'loading' });
+    if (r.data == null) return Object.freeze(r.failed && !r.loading ? { ...base, state: r.failed.state, why: r.failed.why } : { ...base, state: 'loading', updating: r.loading });
+    const old = now() - r.readAt > MAX_AGE[name];
+    const why = r.outdated ? 'Something was just sent, so this needs to be read again.' : r.failed ? 'The last update didn’t load, so this is an earlier copy.' : old ? 'This may be out of date.' : r.gaps || '';
+    return Object.freeze({ ...base, state: r.failed || old || r.outdated ? 'stale' : 'ready', data: r.data, readAt: r.readAt, why, updating: !!r.loading });
+  }
+
+  // one result for one read: an earlier copy is kept, with its own time, when the new answer is no use
+  function keep(k, res) {
+    const r = kept.get(k) || {};
+    if (res.state === 'ok') kept.set(k, { ...r, data: res.data, readAt: res.at, failed: null, gaps: res.gaps || '', outdated: false, loading: false });
+    else kept.set(k, { ...r, failed: res.state === 'absent' ? { state: 'unavailable', why: 'This isn’t available.' } : whyFailed(res.error), loading: false });
+  }
+  const settle = (p) => Promise.resolve(p).then((r) => r, (e) => ({ state: 'error', error: e && e.message }));
+  const shaped = (r, f) => { if (r.state !== 'ok') return r; let d = null; try { d = f(r.data); } catch { d = null; } return d == null ? { state: 'error', error: 'Unexpected answer' } : { state: 'ok', data: d, at: r.at || now(), gaps: r.gaps }; };
+
+  // ---- league, rosters, contracts and adjustments: one set of answers, the phone's own core read ----
+  let core = null; let coreGen = 0;
+  function loadCore() {
+    if (core) return core;
+    const g = ++coreGen;
+    for (const n of CORE) kept.set(n, { ...(kept.get(n) || {}), loading: true });
+    for (const n of CORE) tell(n, {});
+    core = loader.loadCore().then((r) => {
+      if (g !== coreGen) return;
+      const at = now(); const rw = r.roster.state === 'ok' ? r.roster.data : null;
+      const rosterOk = !!rw && rw.ok === true && Array.isArray(rw.teams) && rw.teams.length > 0;
+      const leagueOk = r.league.state === 'ok' && !!(r.league.data && r.league.data.league);
+      if (rosterOk) {
+        raw.roster = rw; raw.league = leagueOk ? r.league.data : null; raw.week = r.week; raw.weekly = r.weekly.state === 'ok' ? r.weekly.data : null; raw.at = at;
+        raw.model = U.model.build(rw, raw.league, raw.weekly, r.week, Number(phone.cfg.season));
+      }
+      const gaps = !r.week ? 'This week couldn’t be confirmed, so starters aren’t shown.' : r.weekly.state !== 'ok' ? 'Lineups didn’t load, so starters aren’t shown.' : '';
+      const bad = r.roster.state === 'ok' ? { state: 'error', error: 'Unexpected answer' } : r.roster;
+      keep('league', leagueOk ? { state: 'ok', data: leagueOf(r.league.data, rosterOk ? raw.model : null, r.week), at } : r.league.state === 'ok' ? { state: 'error', error: 'Unexpected answer' } : r.league);
+      keep('rosters', rosterOk ? { state: 'ok', data: rostersOf(raw), at, gaps } : bad);
+      keep('contracts', rosterOk ? { state: 'ok', data: contractsOf(raw), at } : bad);
+      keep('adjustments', rosterOk ? { state: 'ok', data: adjustmentsOf(raw), at } : bad);
+    }, (e) => { if (g === coreGen) for (const n of CORE) keep(n, { state: 'error', error: e && e.message }); }).finally(() => { if (g === coreGen) core = null; for (const n of CORE) tell(n, {}); });
+    return core;
+  }
+
+  function leagueOf(json, model, week) {
+    const l = json.league; const names = {};
+    for (const d of arr(l.divisions && l.divisions.division)) names[text(d.id)] = text(d.name);
+    const lim = { roster: known(l.rosterSize), ir: known(l.injuredReserve), taxi: known(l.taxiSquad), starters: known(l.starters && l.starters.count) };
+    const teams = arr(l.franchises && l.franchises.franchise).map((f) => ({ id: pad4(f.id), name: text(f.name) || null, division: names[text(f.division)] || null }));
+    return { season: Number(phone.cfg.season), week: week || null, lastRegularWeek: known(l.lastRegularSeasonWeek), limits: lim, salaryCap: model ? model.capLimit : null, teams: teams.length ? teams : null };
+  }
+  const rawPlayers = (r) => { const m = new Map(); for (const t of r.roster.teams) for (const p of arr(t.players)) m.set(String(p.id), p); return m; };
+  const listed = (r, id) => { const t = r.roster.teams.find((x) => pad4(x.franchise_id) === id); return !!t && Array.isArray(t.players); };
+  function rostersOf(r) {
+    return { week: r.week || null, teams: r.model.teams.map((t) => ({ id: t.id, name: t.name || null, counts: listed(r, t.id) ? { ...t.counts } : null, starters: t.lineup.state === 'ok' ? t.lineup.ids.slice() : null,
+      players: listed(r, t.id) ? t.players.map((p) => ({ id: p.id, name: p.name, position: p.pos, nflTeam: p.nflTeam || null, status: p.status, bye: p.bye, starting: t.lineup.state === 'ok' ? p.starter : null })) : null })) };
+  }
+  // the contract text without its extension note, which names the owners who extended him
+  const termsOf = (s) => text(s).split('|').map((x) => x.trim()).filter((x) => x && !/^Ext\s*:/i.test(x)).join(' | ') || null;
+  function contractsOf(r) {
+    const src = rawPlayers(r);
+    return { salaryCap: r.model.capLimit, teams: r.model.teams.map((t) => {
+      const has = listed(r, t.id); const b = t.cap && has ? U.adjust.capBreakdown(t, t.cap) : null;
+      return { id: t.id, name: t.name || null, salaryTotal: b ? b.capCharge : null, salariesAgree: b ? b.ok : null, salariesMissing: b ? b.missing : null,
+        players: has ? t.players.map((p) => { const s = src.get(p.id) || {}; const y = known(s.years);
+          return { id: p.id, name: p.name, position: p.pos, status: p.status, salary: p.salary, years: y, aav: p.aav, type: p.type || null, terms: termsOf(p.special),
+            byYear: y == null ? null : U.contract.schedule(p, r.model.season).rows.map((x) => ({ season: x.year, amount: x.amount })) }; }) : null };
+    }) };
+  }
+  const rowsOf = (a) => a.items.map((i) => ({ kind: i.category, amount: i.amount, season: i.season, playerId: i.playerId || null, playerName: i.playerName || null, cutDate: i.cutDate || null }));
+  function adjustmentsOf(r) {
+    return { season: r.model.season, teams: r.model.teams.map((t) => {
+      const a = t.adjust;
+      // the amount in force is the league's own total; the rows explain it, and say so when they don't add up to it
+      return !a || a.unavailable ? { id: t.id, total: t.cap ? t.cap.adjTotal : null, rows: null, unread: null, agrees: false }
+        : { id: t.id, total: t.cap ? t.cap.adjTotal : null, rows: rowsOf(a), unread: a.unverified, agrees: a.reconciled === true };
+    }) };
+  }
+
+  // ---- everything else ----
+  const wk = async (args) => { if (args.week == null && !raw.model) await loadCore(); const w = known(args.week ?? raw.week); return w && w >= 1 && w <= 18 && Number.isInteger(w) ? w : null; };
+  const noWeek = { state: 'error', error: 'Lineup week unknown' };
+  const RUN = {
+    nextSeason: async (args, force) => {
+      if (!raw.model) await loadCore();
+      if (!raw.model) return { state: 'error', error: 'Unexpected answer' };
+      const season = Number(phone.cfg.season) + 1; const resolveName = U.adjust.nameResolver(raw.model);
+      return shaped(await loader.loadNextSeason(force), (d) => {
+        const teams = raw.model.teams.map((t) => ({ id: t.id, r: U.adjust.parseNextSeason(d, { fid: t.id, season, resolveName }) }));
+        if (teams.some((t) => t.r.state !== 'ok')) return null;
+        return { season, teams: teams.map((t) => ({ id: t.id, total: t.r.unverified ? null : t.r.total, rows: rowsOf(t.r), unread: t.r.unverified, waiting: t.r.waiting + t.r.review, complete: t.r.complete })) };
+      });
+    },
+    schedule: async (args, force) => shaped(await loader.loadFantasySchedule(force), (d) => ({ weeks: Object.keys(d.byWeek).map(Number).sort((a, b) => a - b).map((w) => ({ week: w, games: d.byWeek[w].map((g) => g.map(pad4)) })) })),
+    scores: async (args, force) => { const w = await wk(args); return w ? shaped(await loader.loadWeekly(w, force), (d) => scoresOf(d, w)) : noWeek; },
+    liveScores: async (args) => { const w = await wk(args); if (!w) return noWeek; const r = await U.submit.trades.liveScoring(phone.cfg, w); return r.ok ? shaped({ state: 'ok', data: r.body }, (d) => liveOf(d, w)) : { state: 'error', error: `HTTP ${r.status}` }; },
+    games: async (args, force) => { const w = await wk(args); return w ? shaped(await loader.loadMatchups(w, force), (d) => (Object.keys(d.games).length ? { week: d.week, teams: d.games, lastCompleteWeek: d.lastComplete } : null)) : noWeek; },
+    standings: async (args, force) => shaped(await loader.loadStandings(force), (d) => (d.rows.length ? plain(d) : null)),
+    players: async (args, force) => shaped(await loader.loadPlayers(force), (d) => d),
+    transactions: async (args, force) => shaped(await loader.loadTransactions(force), (d) => ({ rows: arr(d.transactions.transaction).map(plain) })),
+    // the owner's own waiver bids, as MFL holds them; null is "couldn't be read", an empty list is "none"
+    myBids: async () => { if (!U.submit.token()) return { state: 'error', error: 'signed out' }; const r = await U.submit.waivers.pending(phone.cfg); return r.ok ? shaped({ state: 'ok', data: r.body }, (d) => { const g = U.market.pendRounds(d); return g && { groups: g }; }) : { state: 'error', error: `HTTP ${r.status}` }; },
+    injuries: async (args, force) => shaped(await loader.loadStatus(force), (d) => ({ players: d.players })),
+  };
+  function scoresOf(d, w) {
+    const W = d.weeklyResults; if (known(W.week) !== null && known(W.week) !== w) return null;
+    const side = (f) => {
+      const ps = arr(f.player); const any = ps.some((p) => known(p.score) !== null); const n = known(f.score);
+      return { id: pad4(f.id), score: n === 0 && !any ? null : n, result: text(f.result) || null, starters: f.starters || ps.length ? ps.filter((p) => p.status === 'starter').map((p) => ({ id: String(p.id), score: known(p.score) })) : null };
+    };
+    const games = arr(W.matchup).map((m) => arr(m.franchise).map(side)); const alone = arr(W.franchise).map(side);
+    return games.length || alone.length ? { week: w, games, withoutOpponent: alone } : null;
+  }
+  function liveOf(d, w) {
+    const L = d && d.liveScoring; if (!L || (known(L.week) !== null && known(L.week) !== w)) return null;
+    const side = (f) => {
+      const ps = arr(f.players && f.players.player); const n = known(f.score); const left = known(f.gameSecondsRemaining);
+      const begun = (n !== null && n !== 0) || ps.some((p) => { const s = known(p.gameSecondsRemaining); return s !== null && s < 3600; });
+      return { id: pad4(f.id), started: begun, score: begun ? n : null, secondsLeft: left, playing: known(f.playersCurrentlyPlaying), toPlay: known(f.playersYetToPlay) };
+    };
+    const games = arr(L.matchup).map((m) => arr(m.franchise).map(side));
+    return games.length || arr(L.franchise).length ? { week: w, games, withoutOpponent: arr(L.franchise).map(side) } : null;
+  }
+
+  /** Reads `name`; the answer is its snapshot. Asking again while it is out joins the same question. force: ask now, whatever its age. */
+  function load(name, args = {}, { force = false } = {}) {
+    const s = snapshot(name, args);
+    if (!phone.connected) return Promise.resolve(s);
+    if (s.state === 'ready' && !force) return Promise.resolve(s);
+    if (CORE.includes(name)) return loadCore().then(() => snapshot(name, args));
+    const k = key(name, args); const r = kept.get(k) || {};   // (an earlier owner's bids were dropped by snapshot() above)
+    if (r.promise) return r.promise;
+    const run = settle(RUN[name](args, force || !!r.data || !!r.failed)).then((res) => { if (kept.get(k)?.promise !== run) return snapshot(name, args); keep(k, res); kept.get(k).promise = null; tell(name, args); return snapshot(name, args); });
+    kept.set(k, { ...r, loading: true, promise: run, ...(name === 'myBids' ? { who: U.submit.token() } : {}) }); tell(name, args);
+    return run;
+  }
+
+  return Object.freeze({
+    load, snapshot, subscribe: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
+    /** After anything was sent: what is held may no longer be true, so the next use asks again and nothing old is treated as ready. */
+    invalidate: () => { coreGen++; core = null; for (const n of [...CORE, 'nextSeason', 'transactions', 'myBids']) { const r = kept.get(n); if (r) kept.set(n, { ...r, outdated: true, loading: false, promise: null }); } },
+    /** For src/live/actions.js only: the phone's own model of the last roster read. */
+    /** The league's own adjustment entries from the last roster read, for parseTeamRows() in src/data/cap_adjustments.js, which knows the reviewed names.
+     *  null before a read; a team's rows are null when its entries didn't load. `explanation` is for matching only and is never drawn. */
+    adjustmentRows: () => (!raw.roster ? null : raw.roster.teams.map((t) => {
+      const rows = t.summary && t.summary.salary_adjustment_raw_rows; const franchiseId = pad4(t.franchise_id);
+      return { franchiseId, rows: Array.isArray(rows) ? rows.map((r) => ({ amount: r.amount, franchise_id: pad4(r.franchise_id), explanation: text(r.explanation), posted: text(r.timestamp) })) : null };
+    })),
+    forActions: () => ({ model: raw.model, week: raw.week, weekly: raw.weekly, leagueKnown: !!raw.league, readAt: raw.at ?? null }),
+  });
+}

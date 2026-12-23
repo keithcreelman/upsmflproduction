@@ -410,17 +410,17 @@ test('Players: Browse filters, profile, browser-local Watchlist, Compare and inj
       assert.equal(await dialog.locator('tbody tr').count(),14);
       await dialog.getByRole('button',{name:'Add to watchlist'}).click();
       await pg.keyboard.press('Escape');
-      await pg.getByRole('button',{name:'Watchlist',exact:true}).click();
+      await pg.getByRole('link',{name:'Watchlist',exact:true}).click();await pg.waitForFunction(n=>document.querySelector('.kit-tabs [aria-current=page]')?.textContent===n,'Watchlist');
       assert.equal(await pg.locator('#players-region tbody tr').count(),1);
       await pg.reload();
-      // Page resets to Browse on reload, saved watchlist is retained.
-      await pg.getByRole('button',{name:'Watchlist',exact:true}).click();
+      // The address keeps the section on reload; the saved watchlist is retained.
+      await pg.getByRole('link',{name:'Watchlist',exact:true}).click();await pg.waitForFunction(n=>document.querySelector('.kit-tabs [aria-current=page]')?.textContent===n,'Watchlist');
       assert.equal(await pg.locator('#players-region tbody tr').count(),1);
-      await pg.getByRole('button',{name:'Compare',exact:true}).click();
+      await pg.getByRole('link',{name:'Compare',exact:true}).click();await pg.waitForFunction(n=>document.querySelector('.kit-tabs [aria-current=page]')?.textContent===n,'Compare');
       assert.equal(await pg.locator('#players-region tbody tr').count(),8);
       await pg.selectOption('#compare-player-1','roster-1');
       assert.match(await pg.locator('#players-region').innerText(),/Choose two different players/);
-      await pg.getByRole('button',{name:'Injuries',exact:true}).click();
+      await pg.getByRole('link',{name:'Injuries',exact:true}).click();await pg.waitForFunction(n=>document.querySelector('.kit-tabs [aria-current=page]')?.textContent===n,'Injuries');
       await pg.selectOption('#players-injury','Injured reserve');
       assert.match(await pg.locator('#players-region').innerText(),/Through season end/);
       assert.ok(await pg.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
@@ -510,7 +510,7 @@ test('Shell: More contains only folded navigation items and footer distinguishes
       const more=pg.locator('[data-key="more"]');
       assert.equal(await more.isVisible(),folded.length>0);
       if(folded.length){await more.click();assert.deepEqual(await pg.locator('.upop .umenu a').allTextContents(),folded);await pg.keyboard.press('Escape');}
-      assert.equal(await pg.locator('.ufoot-links a').allTextContents().then(a=>a.join('|')),'UPS Center|About this data');
+      assert.equal(await pg.locator('.ufoot-links a').allTextContents().then(a=>a.join('|')),'Classic MFL ↗ (opens outside Desktop 2.0)|UPS Center|Mobile 2.0 ↗ (opens outside Desktop 2.0)|About this data');
       assert.ok(await pg.locator('.ufoot-review #ups-report-issue').count());
     } finally { await p.close(); }
   }
@@ -560,7 +560,7 @@ test('Research tables: compare four players, preserve weekly zero/missing and re
     const checkboxes=pg.locator('#players-region input[data-compare]');
     for(let i=0;i<4;i++)await checkboxes.nth(i).check();
     assert.ok(await checkboxes.nth(4).isDisabled());
-    await pg.getByRole('button',{name:'Open Compare',exact:true}).click();
+    await pg.getByRole('button',{name:'Open Compare',exact:true}).click();await pg.waitForSelector('#compare-player-0');
     assert.equal(await pg.locator('#players-region thead th').count(),5);
     await pg.locator('[data-key="d:Statistics"]').click();
     await pg.waitForSelector('#stats-region');
@@ -651,7 +651,7 @@ test('Market: sample research, recent releases, local bid drafts, disabled trans
       await pg.fill('#market-amount','2000');
       await pg.selectOption('#market-drop','1');
       assert.ok(await dialog.getByRole('button',{name:'Save sample draft',exact:true}).isEnabled());
-      await dialog.getByRole('button',{name:'Save sample draft',exact:true}).click();
+      await dialog.getByRole('button',{name:'Save sample draft',exact:true}).click();await pg.waitForSelector('.market-bid-plan');
       assert.match(await pg.locator('#market-heading').innerText(),/My bids/);
       assert.ok(await pg.getByRole('button',{name:'Submit group',exact:true}).isDisabled());
       assert.equal(await pg.locator('.market-bid-plan tbody tr').count(),3);
@@ -659,20 +659,20 @@ test('Market: sample research, recent releases, local bid drafts, disabled trans
       const oldId=await pg.locator('#set-fr').inputValue();
       await pg.selectOption('#set-fr',oldId==='0001'?'0002':'0001');
       await pg.locator('[data-key="d:Market"]').click();
-      await pg.getByRole('button',{name:'My bids',exact:true}).click();
+      await pg.getByRole('link',{name:'My bids',exact:true}).click();await pg.waitForFunction(n=>document.querySelector('.kit-tabs [aria-current=page]')?.textContent===n,'My bids');
       assert.equal(await pg.locator('.market-bid-plan tbody tr').count(),2,'draft is not shown for another simulated franchise');
       await pg.locator('[data-key="d:Home"]').click();
       await pg.evaluate(()=>location.hash='#/settings');await pg.waitForSelector('#set-fr');
       await pg.selectOption('#set-fr',oldId);
       await pg.locator('[data-key="d:Market"]').click();
-      await pg.getByRole('button',{name:'My bids',exact:true}).click();
+      await pg.getByRole('link',{name:'My bids',exact:true}).click();await pg.waitForFunction(n=>document.querySelector('.kit-tabs [aria-current=page]')?.textContent===n,'My bids');
       assert.equal(await pg.locator('.market-bid-plan tbody tr').count(),3,'draft remains in the original simulated franchise session');
-      await pg.getByRole('button',{name:'Trade war room',exact:true}).click();
+      await pg.getByRole('link',{name:'Trade war room',exact:true}).click();await pg.waitForFunction(n=>document.querySelector('.kit-tabs [aria-current=page]')?.textContent===n,'Trade war room');
       await pg.selectOption('#trade-mine','2');
       assert.ok(await pg.getByRole('button',{name:'Send offer',exact:true}).isDisabled());
       await pg.getByRole('button',{name:'Offers',exact:true}).click();
       assert.match(await pg.locator('.market-trade-content').innerText(),/No sample incoming/);
-      await pg.getByRole('button',{name:'Results',exact:true}).click();
+      await pg.getByRole('link',{name:'Results',exact:true}).click();await pg.waitForFunction(n=>document.querySelector('.kit-tabs [aria-current=page]')?.textContent===n,'Results');
       assert.equal(await pg.locator('#market-panel tbody tr').count(),2);
       assert.ok(await pg.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       assert.deepEqual(p.errors,[]);
@@ -701,7 +701,7 @@ test('Market visual evidence across themes and sample first-come window', {skip}
       await pg.getByRole('button',{name:'Add',exact:true}).first().click();
       assert.ok(await pg.getByRole('button',{name:'Confirm add',exact:true}).isDisabled());
       await pg.keyboard.press('Escape');
-      await pg.getByRole('button',{name:'My bids',exact:true}).click();
+      await pg.getByRole('link',{name:'My bids',exact:true}).click();await pg.waitForFunction(n=>document.querySelector('.kit-tabs [aria-current=page]')?.textContent===n,'My bids');
       await pg.screenshot({path:path.join(EVIDENCE,`market-bids-${theme}.png`),fullPage:true});
       assert.deepEqual(p.errors,[]);
     }finally{await p.close();}
@@ -729,9 +729,11 @@ test('Game Day: stage a sample starter, review without sending, keep draft on na
   await reviewDialog.waitFor({state:'visible'});
   assert.ok(await reviewDialog.getByRole('button',{name:'Save lineup',exact:true}).isDisabled());
   await p.page.keyboard.press('Escape');
-  await p.page.getByRole('button',{name:'Scoreboard',exact:true}).click();
+  await p.page.getByRole('link',{name:'Scoreboard',exact:true}).click();
+  await p.page.getByRole('region',{name:'Week 13 sample scoreboard'}).waitFor();
   assert.equal(await p.page.getByRole('region',{name:'Week 13 sample scoreboard'}).locator('tbody tr').count(),12);
-  await p.page.getByRole('button',{name:'Lineup',exact:true}).click();
+  await p.page.getByRole('link',{name:'Lineup',exact:true}).click();
+  await p.page.locator('.gd-sticky').waitFor();
   assert.match(await p.page.locator('.gd-sticky').innerText(),/18 of 18 slots filled/);
   await p.page.getByRole('button',{name:'Discard',exact:true}).click();
   assert.match(await p.page.locator('.gd-sticky').innerText(),/17 of 18 slots filled/);
@@ -772,7 +774,8 @@ test('Game Day visual evidence: score band, lineup, kickoff rail and scoreboard 
    });
    assert.ok(overflow.document<=overflow.viewport && overflow.main<=overflow.mainWidth && overflow.header<=overflow.headerWidth,
      '1024 keeps scroll inside the table: '+JSON.stringify(overflow));
-   await pg.getByRole('button',{name:'Scoreboard',exact:true}).click();
+   await pg.getByRole('link',{name:'Scoreboard',exact:true}).click();
+   await pg.locator('.gd-board').waitFor();
    assert.equal(await pg.locator('.gd-board tbody tr').count(),12);
    assert.ok((await pg.locator('.gd-board tbody [data-column="chance"]').allTextContents()).every(v=>v==='Not available'));
    await pg.screenshot({path:path.join(EVIDENCE,`game-day-scoreboard-${theme}.png`),fullPage:true});
@@ -916,7 +919,8 @@ test('League: independent rank columns, franchise preview, report search and in-
   await p.page.keyboard.press('Escape');
   await p.page.getByRole('button',{name:'Divisions',exact:true}).click();
   assert.equal(await p.page.getByRole('region',{name:/Division [A-D] sample standings/}).count(),4);
-  await p.page.getByRole('button',{name:'History',exact:true}).click();
+  await p.page.getByRole('link',{name:'History',exact:true}).click();
+  await p.page.getByRole('button',{name:'Reports Library',exact:true}).waitFor();
   await p.page.getByRole('button',{name:'Reports Library',exact:true}).click();
   await p.page.getByRole('searchbox',{name:'Search Reports Library'}).fill('Stat Corrections');
   const report=p.page.getByRole('region',{name:'Reports Library'});

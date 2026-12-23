@@ -9,6 +9,10 @@ import { initialsOf } from '../../format/index.js';
 
 export const SLOTS = Object.freeze({ headerLogo: 'header-logo', accountMark: 'account-mark', tableCell: 'table-cell', matchupBand: 'matchup-band', homeSpotlight: 'home-spotlight', eventBroadcast: 'event-broadcast', standingsMark: 'standings-mark', franchiseLockup: 'franchise-lockup', franchiseBanner: 'franchise-banner' });
 export const SLOT_FAMILY=Object.freeze({headerLogo:'large',accountMark:'large',tableCell:'small',standingsMark:'large',matchupBand:'primary',homeSpotlight:'primary',eventBroadcast:'primary',franchiseLockup:'lockup',franchiseBanner:'banner'});
+// The short codes on the approved boards, each tied to the name it was drawn for: after a rename the plain initials show until a new code is approved.
+const CODES = Object.freeze({ 'C-Town Chivalry': 'CTC', HammerTime: 'HT', 'Blake Bombers': 'BB', 'Pure Greatness': 'PG', 'Real Deal Creel': 'RDC', Hawks: 'HWK', CBP: 'CBP', 'Cleon Ca$h': 'CC', 'L.A. Looks': 'LAL', 'Sex Manther': 'SM', Gride: 'GRI', 'The Long Haulers': 'LH' });
+const LIME = 'Real Deal Creel';   // its approved colors; no other franchise has any yet
+const codeFor = (name) => (Object.hasOwn(CODES, name) ? CODES[name] : initialsOf(name));
 let manifest = { version: 0, franchises: {} };
 /** Reads the optional identity manifest from window.__UPS_IDENTITY__ (a script the page loads; never a request). Missing or invalid means
  *  "no artwork": never an error. The stamped review mode is explicitly not V12 approval. */
@@ -30,7 +34,7 @@ export function Identity({ franchise, slot = 'accountMark', optional = false }) 
   const root = document.documentElement;
   const theme = root.classList.contains('ups-theme-hc') ? 'hc' : root.classList.contains('ups-theme-dark') ? 'dark' : root.classList.contains('ups-theme-light') ? 'light' : window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   const src = art?.[SLOT_FAMILY[slot]]?.[theme] || art?.large?.[theme] || art?.src;
-  const fallback = () => h('span', { class: `${cls} u-init`, role: 'img', 'aria-label': `${name} (initials; artwork not available)`, title: 'Initials · artwork not available' }, initialsOf(name));
+  const fallback = () => h('span', { class: `${cls} u-init${name === LIME ? ' is-lime' : ''}`, role: 'img', 'aria-label': `${name} (initials; artwork not available)`, title: 'Initials · artwork not available' }, codeFor(name));
   if (typeof src === 'string' && /^\.?\/?identity\/[A-Za-z0-9_.-]+\.(svg|png|webp)$/.test(src)) {
     const img = h('img', {alt:'',on:{error:()=>img.parentElement?.replaceWith(fallback())}});
     img.src=src;

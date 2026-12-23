@@ -1,0 +1,16 @@
+/* The shared kit (kit.js). Tokens only. */
+.kit-cap { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--ups-space-2) 0; margin-block: var(--ups-space-2) var(--ups-space-3); font-size: var(--ups-size-small); }
+.kit-cap-fig { padding-inline: var(--ups-space-5); border-left: var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); }
+.kit-cap-fig:first-child { padding-left: 0; border-left: 0; }
+.kit-cap-fig.is-over .kit-cap-room { color: var(--ups-color-status-danger); }
+.kit-cap-soft { color: var(--ups-color-status-warning); font-weight: var(--ups-weight-semibold); }
+.kit-action { display: grid; gap: var(--ups-space-4); }
+/* Section tabs: one look on every page. */
+.kit-tabs { display: flex; flex-wrap: wrap; gap: var(--ups-space-2) var(--ups-space-5); margin: var(--ups-space-4) 0; border-bottom: var(--ups-border-width-hairline) solid var(--ups-color-border-subtle); }
+.kit-tabs a.ubtn { display: inline-flex; align-items: center; background: transparent; border: 0; border-bottom: var(--ups-border-width-rule) solid transparent; border-radius: 0; padding-inline: var(--ups-space-2);
+  color: var(--ups-color-text-primary); font-weight: var(--ups-weight-semibold); text-decoration: none; }
+.kit-tabs a.ubtn:hover { border-bottom-color: var(--ups-color-border-strong); }
+.kit-tabs a.ubtn[aria-current="page"] { border-bottom-color: var(--ups-color-accent-brand-on-surface); }
+/* The viewer's own row is highlighted all the way across, frozen cells included. */
+table.dt tbody tr.mine td.id, table.dt tbody tr.mine td.id0 { background: var(--ups-color-surface-selected); }
+.kit-lines { margin: 0 0 var(--ups-space-4); padding-left: var(--ups-space-6); display: grid; gap: var(--ups-space-2); }

@@ -1,0 +1,129 @@
+// One index of every player in the league data the page was built with: who he is, who has him, contract, recorded weekly scores, injury listing
+// and this season's moves. Players, Market, the shared player profile and search all read it, so a player can't differ from page to page.
+// Pure data, no page code. Unknown stays null, never 0.
+//
+// What the scores cover: MFL's weekly results list only players on a UPS ACTIVE roster that week. A week on the taxi squad, on injured reserve
+// or as a free agent has no score here, so a season total can be lower than the player's full season. Every view that ranks says so.
+import {position,nflTeam,contractType,POSITIONS} from '../format/index.js';
+import {franchiseById} from './sim_franchises.js';
+
+// League setting: at most 30 players on the active roster. Taxi squad and injured reserve don't count.
+export const ACTIVE_ROSTER_LIMIT=30;
+// NFL bye weeks by season (public MFL list; tests/player_profile.check.mjs compares it with the repository's saved copy).
+export const NFL_BYES=Object.freeze({2026:Object.freeze({ARI:14,ATL:11,BAL:13,BUF:7,CAR:5,CHI:10,CIN:6,CLE:11,DAL:14,DEN:10,DET:6,GB:11,HOU:8,IND:13,JAX:7,KC:5,LAC:7,LAR:11,LV:13,MIA:6,MIN:6,NE:11,NO:8,NYG:8,NYJ:13,PHI:10,PIT:9,SEA:11,SF:8,TB:10,TEN:9,WAS:7})});
+export const ROSTER_STATUS=Object.freeze({ROSTER:'Active roster',INJURED_RESERVE:'Injured reserve',TAXI_SQUAD:'Taxi squad'});
+const MOVE_WORDS=Object.freeze({trade:['Acquired by trade','Traded away'],blindBid:['Won on a blind bid','Dropped'],freeAgent:['Added as a free agent','Dropped'],
+ freeAgentAuction:['Won in the Free Agent Auction','Dropped'],expiredRookieAuction:['Won in the Expired Rookie Auction','Dropped'],draft:['Drafted','Removed'],
+ commissioner:['Added by the commissioner','Removed by the commissioner']});
+
+const sumOf=weeks=>Math.round(weeks.reduce((n,v)=>n+Math.round(v*10),0))/10;
+const average=weeks=>weeks.length?sumOf(weeks)/weeks.length:null;
+/** Competition ranks (1, 2, 2, 4) of `value` inside each position. Players without a value are not ranked. */
+function rankInto(players,value,field){
+ for(const pos of POSITIONS){
+  const group=players.filter(p=>p.pos===pos&&value(p)!==null).sort((a,b)=>value(b)-value(a));
+  let place=0;
+  group.forEach((p,i)=>{
+   if(i===0||Math.abs(value(p)-value(group[i-1]))>1e-9)place=i+1;
+   p[field]=Object.freeze({rank:place,of:group.length});
+  });
+ }
+}
+function build(s){
+ const season=s.season,through=s.playerScores?.throughWeek??s.throughWeek,byes=NFL_BYES[season]||{};
+ const scores=new Map((s.playerScores?.rows||[]).map(r=>[r.playerId,r.weeks]));
+ const contracts=new Map((s.contracts?.rows||[]).map(r=>[r.playerId,r])),injuries=new Map((s.injuries?.rows||[]).map(r=>[r.playerId,r]));
+ const named=new Map((s.transactions?.players||[]).map(p=>[p.playerId,p]));
+ // Free agents aren't in the roster score rows; their recorded weeks come from the lineups they were in.
+ const lineupWeeks=new Map(),lineupTeams=new Map();
+ for(const line of s.playerScores?.lineups||[])for(const p of line.players){
+  if(line.week<1||line.week>through)continue;
+  if(!lineupWeeks.has(p.playerId)){lineupWeeks.set(p.playerId,Array(through).fill(null));lineupTeams.set(p.playerId,Array(through).fill(null));}
+  lineupWeeks.get(p.playerId)[line.week-1]=p.points;
+  lineupTeams.get(p.playerId)[line.week-1]=Object.freeze({franchiseId:line.franchiseId,started:p.status==='starter'});
+ }
+ const moves=new Map();
+ for(const r of s.transactions?.rows||[]){
+  const add=(ref,side)=>{if(ref[0]!=='p')return;const id=ref.slice(1);if(!moves.has(id))moves.set(id,[]);moves.get(id).push(Object.freeze({at:r.at,kind:r.kind,franchiseId:r.franchiseId,partnerId:r.partnerId,amount:r.amount,side,byCommissioner:r.byCommissioner}));};
+  r.added.forEach(x=>add(x,'added'));r.removed.forEach(x=>add(x,'removed'));
+ }
+ const make=(row,rostered)=>{
+  const id=row.playerId,label=named.get(id);
+  const name=row.name??label?.name??null,rawPos=row.position??label?.position??null;
+  const weeks=(rostered?scores.get(id):lineupWeeks.get(id))||null,scored=weeks?weeks.filter(v=>v!==null):[];
+  const team=rostered&&row.nflTeam?nflTeam(row.nflTeam):null,bye=byes[team]??null;
+  const recent=weeks?weeks.slice(-4).filter(v=>v!==null):[],lastFour=scored.slice(-4);
+  return {id,name,pos:position(rawPos),rawPos,team,bye,franchiseId:rostered?row.franchiseId:null,rosterStatus:rostered?row.rosterStatus:null,locked:rostered?false:row.locked===true,
+   // Who had him in a weekly lineup list, and whether he started. Null: he wasn't on a UPS active roster that week.
+   lineups:Object.freeze(lineupTeams.get(id)??Array(through).fill(null)),
+   weeks:Object.freeze(weeks?weeks.slice():Array(through).fill(null)),games:scored.length,points:scored.length?sumOf(scored):null,ppg:average(scored),
+   lastFour:average(lastFour),lastFourGames:lastFour.length,recentGames:recent.length,recentPPG:average(recent),
+   // Weeks with no score that the bye doesn't explain. Only said for players who have some scores.
+   gaps:scored.length&&weeks?weeks.filter((v,i)=>v===null&&i+1!==bye).length:null,
+   contract:contracts.get(id)||null,injury:injuries.get(id)||null,moves:Object.freeze((moves.get(id)||[]).slice().sort((a,b)=>b.at-a.at)),
+   pointsRank:null,ppgRank:null,finishes:null};
+ };
+ const players=[...(s.rosters?.rows||[]).map(r=>make(r,true)),...(s.market?.rows||[]).map(r=>make(r,false))];
+ const ppgMinimum=Math.ceil(through/2);
+ rankInto(players,p=>p.points,'pointsRank');
+ rankInto(players,p=>p.games>=ppgMinimum?p.ppg:null,'ppgRank');
+ // Weekly finish: place that week among players at the position with a score that week.
+ const weekly=Array.from({length:through},(_,i)=>{const at=new Map();for(const pos of POSITIONS){const list=players.filter(p=>p.pos===pos&&p.weeks[i]!==null).map(p=>p.weeks[i]).sort((a,b)=>b-a);at.set(pos,list);}return at;});
+ for(const p of players)p.finishes=Object.freeze(p.weeks.map((v,i)=>{
+  if(v===null)return Object.freeze({week:i+1,points:null,place:null,of:null,bye:p.bye===i+1});
+  const list=weekly[i].get(p.pos);
+  return Object.freeze({week:i+1,points:v,place:list?list.indexOf(v)+1:null,of:list?list.length:null,bye:false});
+ }));
+ const byId=new Map(players.map(p=>[p.id,Object.freeze(p)]));
+ return Object.freeze({season,through,ppgMinimum,snapshotDate:s.snapshotDate??null,players:Object.freeze(players),byId});
+}
+const built=new WeakMap();
+/** The index for a set of league data, built once. */
+export function playerIndex(snapshot){
+ if(!snapshot)return null;
+ if(!built.has(snapshot))built.set(snapshot,build(snapshot));
+ return built.get(snapshot);
+}
+export const playerName=p=>p.name??'MFL player '+p.id;
+/** "2 yrs · Extension · back-loaded" and "Final year · Tag". Null when no contract is recorded. */
+export function contractText(contract){
+ if(!contract)return null;
+ const {label,modifiers}=contractType(contract.contractStatus),load=modifiers.find(m=>/loaded/.test(m));
+ return [contract.remainingYears===1?'Final year':contract.remainingYears+' yrs',label,load?load.toLowerCase():null].filter(Boolean).join(' · ');
+}
+/** Plain words for one recorded move, read from the player's side. */
+export function moveText(move){
+ const words=MOVE_WORDS[move.kind];
+ if(move.kind==='ir')return move.side==='added'?'Moved to injured reserve':'Activated from injured reserve';
+ if(move.kind==='taxi')return move.side==='added'?'Moved to the taxi squad':'Called up from the taxi squad';
+ return words?words[move.side==='added'?0:1]:'Roster move';
+}
+/** The move that brought the player to the team that has him now, or null when it isn't in this season's log. */
+export function acquisition(p){
+ return p.franchiseId?p.moves.find(m=>m.side==='added'&&m.franchiseId===p.franchiseId&&!['ir','taxi'].includes(m.kind))
+  ||p.moves.find(m=>m.kind==='trade'&&m.side==='removed'&&m.partnerId===p.franchiseId)||null:null;
+}
+/** The last team to drop a player who is now a free agent, or null when nobody dropped him this season. */
+export function release(p){
+ return p.franchiseId?null:p.moves.find(m=>m.side==='removed'&&['freeAgent','blindBid','commissioner'].includes(m.kind))||null;
+}
+// ---------- search ----------
+export const searchKey=text=>String(text??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/['’.]/g,'').replace(/[^a-z0-9$]+/g,' ').trim();
+const keys=new WeakMap();
+const keyOf=p=>{if(!keys.has(p))keys.set(p,{name:searchKey(p.name),rest:searchKey([p.team,p.pos,p.franchiseId&&franchiseById(p.franchiseId)?.name].filter(Boolean).join(' '))});return keys.get(p);};
+/** True when every word of the query starts a word of the name, team, position or UPS franchise. */
+export function matchesPlayer(p,query){
+ const words=searchKey(query).split(' ').filter(Boolean);
+ if(!words.length)return true;
+ const k=keyOf(p),all=(k.name+' '+k.rest).split(' ');
+ return words.every(w=>all.some(x=>x.startsWith(w)));
+}
+/** Best matches first: exact name, name starts with the query, then the rest; rostered players and higher scorers lead ties. */
+export function searchPlayers(index,query,limit=8){
+ const q=searchKey(query);
+ if(!index||q.length<2)return {players:[],total:0};
+ const score=p=>{const n=keyOf(p).name;return n===q?0:n.startsWith(q)?1:n.split(' ').some(w=>w.startsWith(q))?2:3;};
+ const found=index.players.filter(p=>p.name&&matchesPlayer(p,query)).map(p=>[score(p),p]);
+ found.sort(([a,p],[b,r])=>a-b||(r.franchiseId?1:0)-(p.franchiseId?1:0)||(r.points??-Infinity)-(p.points??-Infinity)||p.name.localeCompare(r.name));
+ return {players:found.slice(0,limit).map(([,p])=>p),total:found.length};
+}

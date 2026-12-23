@@ -58,3 +58,6 @@ test('UPS Center: published issues only, and no headline, summary or unreviewed 
  for(const mutate of [r=>r.articles[0].title='Sample Owner beats everybody',r=>r.articles[0].week=2,r=>r.articles[0].id='2026-special',r=>r.articles[0].status='review',r=>r.articles.pop(),r=>r.articles[0].publishedAt='soon',
   r=>r.articles[0].updatedAt='2026-12-25T15:00:00Z',r=>r.articles[1].id=r.articles[0].id]){const r=index();mutate(r);assert.throws(()=>reconcileCenter(r,P),/refused/);}
 });
+test('UPS Center before the first issue: no latest issue and no missing weeks',()=>{
+ assert.equal(latestIssue({issues:[]}),null);assert.equal(latestIssue(null),null);assert.deepEqual(missingWeeks({issues:[]}),[]);
+});

@@ -2,6 +2,7 @@
 // the person shares it (device share sheet), copies it, or exports the saved queue and sends it themselves.
 import { store } from '../core/store.js';
 import { describeEvents } from '../core/events.js';
+import { LEAGUE as LOCAL_STANDINGS } from '../data/league_now.js';
 
 export const QUEUE_KEY = 'reports';
 export const DRAFT_KEY = 'reportDraft';
@@ -13,7 +14,7 @@ export function captureContext({ route, area, build, theme, viewport, tier, view
   return {
     route: String(route || ''), area: String(area || ''), build: String(build || 'unknown'), theme: String(theme || ''),
     viewport: viewport ? `${viewport.w} x ${viewport.h}` : 'unknown', tier: String(tier || ''),
-    viewingAs: viewingAs ? `${viewingAs.name} (simulated, ${viewingAs.id})` : 'none', scenario: scenario || '',
+    viewingAs: viewingAs ? `${viewingAs.name} (${LOCAL_STANDINGS ? '' : 'simulated, '}${viewingAs.id})` : 'none', scenario: scenario || '',
   };
 }
 /** The "what I was doing" prefill: the last five UI events, names only. Empty when there are none. */
