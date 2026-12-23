@@ -12,7 +12,7 @@ const sb = {}; vm.createContext(sb);
 vm.runInContext(fs.readFileSync(new URL("../site/shared/contract_windows.js", import.meta.url), "utf8"), sb);
 const CW = sb.UPS_CONTRACT_WINDOWS;
 const { hooks: H } = loadFrontOfficeV2({ UPS_CONTRACT_WINDOWS: CW }, { hooks: ["contractWindowClose", "extensionCloseIsExact", "extensionWindowPassed",
-  "extensionDeadlineForPlayer", "rosterContractEligibility", "openContractWindows", "windowsLineHtml", "windowsLineState"] });
+  "extensionDeadlineForPlayer", "rosterContractEligibility", "openContractWindows", "windowsLineHtml", "windowsLineState", "windowClockState", "windowCells"] });
 const at = (iso) => Date.parse(iso);
 const NOW = at("2026-12-23T16:15:00-05:00"), DAY = 86400000;
 const TRADE = at("2026-11-25T19:58:06-05:00"), CLAIM = at("2026-11-26T09:00:00-05:00");
@@ -69,5 +69,17 @@ test("the line waits for the kickoffs and never shows a short count", () => {
 test("the Mid-Year closing time is the rule's own instant", () => {
   const start = Date.now() - 13 * DAY, e = H.rosterContractEligibility({ ...claimed, acquisitionUnix: start / 1000 | 0, acquisitionMymStartUnix: start / 1000 | 0, acquisitionDate: new Date(start).toISOString().slice(0, 10) });
   t("14 whole days from the claim", e.mymClosesMs, (start / 1000 | 0) * 1000 + 14 * DAY);
+});
+test("a page left open wakes at the closing instant and knows a window was crossed", () => {
+  const s = (list, since, now) => { const r = H.windowClockState(list, since, now); return r.crossed + " " + r.waitMs; };
+  t("nothing near: every 15 seconds", s([NOW + DAY], NOW - 15000, NOW), "false 15000");
+  t("closing in 4 seconds: wakes just after it", s([NOW + 4000, NOW + DAY], NOW - 15000, NOW), "false 4050");
+  t("crossed since the last look", s([NOW - 1000, NOW + DAY], NOW - 15000, NOW), "true 15000");
+  t("a laptop asleep for ten hours", s([NOW - 5 * 3600000], NOW - 10 * 3600000, NOW), "true 15000");
+  t("already handled", s([NOW - 20000], NOW - 15000, NOW), "false 15000");
+  t("at the instant itself it is still open, as the rule says", s([NOW], NOW - 15000, NOW), "false 250");
+  t("an unknown time never triggers", s([null, NaN, Infinity], 0, NOW), "false 15000");
+  t("an unknown time is never written on a row", H.windowCells(null, undefined), "");
+  t("a known one is", H.windowCells(NOW, null), ' data-fo-closes="' + NOW + '"');
 });
 await run("Front Office: contract window times");

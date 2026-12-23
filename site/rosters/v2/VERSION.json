@@ -3,6 +3,6 @@
   "version": "2.2.3",
   "released": "2026-12-23",
   "checkpoint": 19,
-  "scope": "Contracts: extension and Mid-Year windows show the exact closing time (ET) and time left, soonest first; a closed window leaves the list at once; Rosters says what closes within 48 hours.",
+  "scope": "Contracts: extension and Mid-Year windows show the exact closing time (ET) and time left, soonest first; a page left open keeps counting down and drops each window as it closes; Rosters says what closes within 48 hours.",
   "next": "Extend the next-season ledger route to cover 2+ years out if a future need requires it; Full contract-history performance, Trade Hub player preselect, 2027 tag-VALUE projection (parked until season start)"
 }
